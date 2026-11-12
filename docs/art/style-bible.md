@@ -1,7 +1,12 @@
 # Style bible: the living miniature
 
-The look in one sentence: **a museum-grade model railway layout, alive, photographed with a
-tilt-shift lens on a golden late-spring afternoon.**
+The look in one sentence: **a real, lived-in countryside that is alive, seen as a miniature:
+real light, real materials and real wear, photographed with a tilt-shift lens on a golden
+late-spring afternoon.**
+
+That verdict overrides everything below that sounds tidy. A master model builder weathers
+every piece; an unweathered model looks like a toy, and a world without wear, clutter and
+movement looks like a showroom.
 
 ![Key art](keyart_hollowbrook_spring.jpg)
 
@@ -12,13 +17,44 @@ target.** Where the key art and this text disagree, this text wins.
 
 | It is | It is not |
 |---|---|
-| Real materials and real light on slightly idealized shapes | Photoreal grit, dirt and decay |
-| Crisp, clean, saturated, warm | Cartoon outlines, flat colour, low-poly facets |
-| The craft of a master model builder | Toy plastic, glossy and rubbery |
-| Dense with small charming detail | Noise without big shapes |
-| Readable from 300 m, rewarding from 10 m | Detail that turns to shimmer at distance |
+| Real materials and real light on slightly idealized shapes | CG-clean, showroom-new, sterile |
+| Lived-in: worn, weathered, repaired, cluttered, used | Uniform, too-perfect repetition |
+| Alive: something moves in every part of the frame | A still model under glass |
+| A sharp image with rich, warm colour | Cartoon outlines, flat colour, low-poly facets |
+| Dense with small detail that tells a story | Noise without big shapes |
+| Readable from 300 m, rewarding from 10 m | Toy plastic, glossy and rubbery |
+| A working, cared-for place around 1905 | A ruin: this is wear from use, not decay from neglect |
 
-No film grain, no chromatic aberration, no lens dirt, no vignette you can notice, no mud.
+The image itself stays clean: no film grain, no chromatic aberration, no lens dirt, no vignette
+you can notice, no murky grey-brown cast over the frame. The dirt is in the world, not on the lens.
+
+## Real and alive, never clean
+
+Every surface answers the question "what happened here?". Wear and dirt go where use and
+weather put them, in clusters with calm areas between, never as an even coat.
+
+- **Locomotives and stock.** Soot on the smokebox, chimney and cab roof. Oil and grease on the
+  rods and around the axle boxes. Brake dust and ballast dust low on the frames, fading upward.
+  Rain streaks down tender and coach sides. Handrails and rod faces polished by use. Coal dust
+  on the tender, scuffed footplates, coach roofs greyed by smoke. No two vehicles equally dirty;
+  the express is the best kept, the goods engine the worst.
+- **Track.** Rust-brown rail sides under a bright polished head. A dark stripe of oil and ash
+  down the middle of the track, heavier at stations. Stained sleepers, uneven ballast colour,
+  cinders, weeds and grass creeping in from the edges and thick in sidings, puddles in the yard.
+- **Buildings.** Soot-blackened chimneys. Rain streaks under sills and eaves. Damp and green
+  algae at the foot of walls, splashed earth above the ground. Moss and lichen on roofs, more on
+  the north side. Slipped and replaced tiles in slightly different colours, sagging ridges,
+  patched repairs. Faded and peeling paint on timber, rust runs from iron fixings, stained
+  plaster, ivy, worn stone steps, a cracked pane, bird droppings on the ridge.
+- **Ground.** Worn earth paths where people walk. Cart ruts and puddles in the lanes. Trampled
+  ground at gates and troughs, muddy farmyards with scattered straw, tall grass and nettles
+  along fences and walls, weeds between the cobbles, ragged field edges, molehills, fallen leaves.
+- **Clutter.** Tools and ladders leaning on walls, barrels, buckets, crates, stacked firewood,
+  washing on lines, carts parked in yards, chickens, a dog kennel, a bicycle. A place where
+  people are in the middle of doing things.
+- **Movement.** Smoke from every lived-in chimney, steam, wind in trees, grass and washing,
+  flowing water, drifting cloud shadows, birds, people walking and working, animals grazing,
+  carts on the lanes, sails turning. If a part of the frame is completely still, add life to it.
 
 ## Scale
 
@@ -44,16 +80,18 @@ little lean in a fence post, no two houses the same.
 
 Think of how a model builder finishes a piece:
 
-- **Painted metal**: satin, deep colour, a soft highlight. Brass and copper accents, polished.
-- **Edge wear as dry-brushing**: a thin lighter line on exposed edges, not chipped rust.
-- **Soot and weather as an airbrush pass**: soft, directional, sparse. Never grime.
+- **Painted metal**: satin, deep colour, a soft highlight, with visible variation: dust, streaks,
+  soot, oil. Brass and copper accents, polished where hands and cloths reach, dull elsewhere.
+- **Edge wear**: paint rubbed thin and metal showing on exposed edges, steps and handles.
+- **Soot, rain and dirt**: directional, layered and uneven, heavy where they collect.
 - **Roofs** are matte: clay tile in warm orange-red, slate in blue-grey, some moss on the north side.
 - **Walls**: warm brick, cream and ochre plaster, pale limestone, dark timber.
 - **Grass is flock**: fuzzy, soft, with visible tone patches. Meadows have flowers.
 - **Trees are model trees**: lumpy sculpted foliage masses on a real trunk and branch structure,
   with a fine leafy surface. Never a smooth blob, never a cloud of flat cards.
 - **Water is poured resin**: deep teal-green, glassy, with gentle moving ripples and clear reflections.
-- **Ballast** is fine crushed stone, grey-brown, clean, with a neat shoulder.
+- **Ballast** is fine crushed stone, grey-brown, stained and uneven, with a shoulder that weeds are
+  starting to claim.
 
 ## Colour
 
@@ -67,7 +105,8 @@ Think of how a model builder finishes a piece:
 | Accents | Signal red, post-box red, white fences, flower beds |
 
 Values: keep a full range. The land is mid, roofs and locomotives are the darkest big shapes,
-plaster walls, steam and clouds are the lightest. Saturation is a notch above reality, never neon.
+plaster walls, steam and clouds are the lightest. Colour is rich and warm but believable: dirt
+and weather pull local colours toward each other, as they do in a real place.
 
 ## Light
 
@@ -100,6 +139,7 @@ branches, snow on every upward surface, long blue shadows, lit warm by a low sun
 
 ## The failures to avoid
 
-Blobby primitive assemblies. Uniform, too-perfect repetition. Floating parts. Wrong scale. Noise
-without big shapes. Faceting on curved surfaces. Stretched textures. Flat values. No contact
-shadow where a thing meets the ground. CG-clean surfaces with no story.
+**CG-clean surfaces with no story: the most common failure so far.** Blobby primitive
+assemblies. Uniform, too-perfect repetition. Floating parts. Wrong scale. Noise without big
+shapes. Faceting on curved surfaces. Stretched textures. Flat values. No contact shadow or dirt
+where a thing meets the ground. Anything that looks like it was unboxed this morning.

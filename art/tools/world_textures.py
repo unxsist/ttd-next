@@ -256,6 +256,8 @@ def main(argv):
     for nme in every:
         with open(os.path.join(WORLD, nme, "meta.json")) as f:
             meta = json.load(f)
+        if meta.get("status") == "todo":  # rejected on the small machine: the image still lying in this workspace is the old one
+            continue
         src = os.path.join(WORLD, nme, "albedo.png")
         dst = os.path.join(lib, nme)
         bj = os.path.join(dst, "build.json")

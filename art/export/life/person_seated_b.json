@@ -1,0 +1,32 @@
+{
+ "id": "person_seated_b",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2851,
+   -0.5245,
+   -0.0119
+  ],
+  "max": [
+   0.2929,
+   0.1576,
+   1.3346
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_seated_b"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 927716,
+ "problems": [],
+ "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Put the origin on the bench's seat anchor.",
+ "about": "a woman in a mauve skirt sitting on a bench with a bag on her lap",
+ "height": 1.62,
+ "seat_height": 0.46
+}

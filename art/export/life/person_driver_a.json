@@ -1,0 +1,32 @@
+{
+ "id": "person_driver_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3134,
+   -0.9517,
+   -0.0123
+  ],
+  "max": [
+   0.3157,
+   0.1351,
+   1.3615
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2849,
+ "materials": [
+  "m_person_driver_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 920432,
+ "problems": [],
+ "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Put the origin on the bench's seat anchor.",
+ "about": "a carter in a waistcoat and flat cap, seated, hands forward on the reins",
+ "height": 1.72,
+ "seat_height": 0.46
+}

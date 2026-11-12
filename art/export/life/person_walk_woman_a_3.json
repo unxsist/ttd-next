@@ -1,0 +1,33 @@
+{
+ "id": "person_walk_woman_a_3",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.278,
+   -0.467,
+   -0.012
+  ],
+  "max": [
+   0.2756,
+   0.3667,
+   1.6209
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2849,
+ "materials": [
+  "m_person_walk_woman_a_3"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 975876,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm. Pose 3 of the walking pose set 'person_walk_woman_a': the renderer swaps the meshes of a set in place.",
+ "about": "a woman in a green jacket and a long mauve skirt walking with a bag",
+ "height": 1.65,
+ "pose_set": "person_walk_woman_a",
+ "pose_index": 3
+}

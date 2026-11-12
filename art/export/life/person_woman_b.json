@@ -1,0 +1,31 @@
+{
+ "id": "person_woman_b",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2217,
+   -0.3078,
+   -0.0124
+  ],
+  "max": [
+   0.3155,
+   0.3504,
+   1.6834
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_woman_b"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 947132,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a woman in a long claret coat and a small hat, a furled umbrella as a stick",
+ "height": 1.67
+}

@@ -1,0 +1,31 @@
+{
+ "id": "person_woman_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3336,
+   -0.2451,
+   -0.0123
+  ],
+  "max": [
+   0.2391,
+   0.3751,
+   1.6472
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2845,
+ "materials": [
+  "m_person_woman_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 883672,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a woman in a long deep-blue skirt, a white blouse and a wide flowered hat, hands folded",
+ "height": 1.64
+}

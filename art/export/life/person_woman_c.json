@@ -1,0 +1,31 @@
+{
+ "id": "person_woman_c",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3175,
+   -0.4583,
+   -0.0121
+  ],
+  "max": [
+   0.2248,
+   0.3484,
+   1.6167
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_woman_c"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 1006748,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a countrywoman in a grey-green dress, a white apron, a shawl and a bonnet, a basket on her arm",
+ "height": 1.59
+}

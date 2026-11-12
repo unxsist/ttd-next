@@ -1,0 +1,31 @@
+{
+ "id": "person_child_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1516,
+   -0.1734,
+   -0.012
+  ],
+  "max": [
+   0.2223,
+   0.1907,
+   1.2772
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_child_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 928968,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a girl of about eight in a blue dress with a white pinafore and a straw hat",
+ "height": 1.26
+}

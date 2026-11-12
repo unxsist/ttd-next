@@ -1,0 +1,31 @@
+{
+ "id": "person_man_c",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2426,
+   -0.4532,
+   -0.012
+  ],
+  "max": [
+   0.3374,
+   0.2276,
+   1.7912
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_man_c"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 932472,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a young man in a cream linen jacket and a straw boater, a parcel under his arm",
+ "height": 1.79
+}

@@ -1,0 +1,32 @@
+{
+ "id": "person_seated_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3605,
+   -0.6627,
+   -0.012
+  ],
+  "max": [
+   0.36,
+   0.1577,
+   1.3751
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_seated_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 941272,
+ "problems": [],
+ "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Put the origin on the bench's seat anchor.",
+ "about": "a man in a flat cap sitting on a bench with a folded paper",
+ "height": 1.74,
+ "seat_height": 0.46
+}

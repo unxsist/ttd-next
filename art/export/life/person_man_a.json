@@ -1,0 +1,31 @@
+{
+ "id": "person_man_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2049,
+   -0.2333,
+   -0.012
+  ],
+  "max": [
+   0.3663,
+   0.1902,
+   1.8025
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2850,
+ "materials": [
+  "m_person_man_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 816344,
+ "problems": [],
+ "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "about": "a man in a charcoal three-piece suit and a bowler, one hand in his pocket",
+ "height": 1.76
+}

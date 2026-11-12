@@ -228,7 +228,8 @@ A house of 6 people offers a passenger roughly every three periods. A village of
 generates 150 passengers and about 37 bags of mail a month.
 
 Everything offered is added to the town's "generated" statistic; whatever a station takes
-is added to "transported". During a recession (spec 09, by tier) both rates are halved.
+is added to "transported". During a recession both rates are multiplied by the tier's
+recession factor (spec 09 4.8).
 
 ### 4.6 Wants
 

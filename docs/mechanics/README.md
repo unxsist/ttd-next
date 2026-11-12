@@ -27,7 +27,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 06 | [Stations and ratings](06-stations-and-ratings.md) | Parts with reach and comfort, acceptance points, a station collects only what its lines carry, a four-factor rating that names its weakest factor, deterministic losses | Draft 1 |
 | 07 | [Cargo payment](07-cargo-payment.md) | Units x straight-line distance x one-slope time factor x rate, a boarding distance for short hops, transfer income shared by leg, subsidies, equal inflation plus a capped per-tier squeeze | Draft 1 |
 | 08 | [Town growth](08-town-growth.md) | A fixed street plan per town, growth budget from the share of passengers and mail carried and from wants, renewal with the era, decline on harder tiers, a council opinion with a visible log | Draft 1 |
-| 09 | Industries | Production, chains, changes, closures, new industries | Planned |
+| 09 | [Industries](09-industries.md) | Levels that follow the share carried by rule, rare named events, recipes with capacity, farm fields that count, closure with a year's warning, new industries, recessions by tier | Draft 1 |
 | 10 | Vehicle life cycle | Introduction, reliability, breakdowns, ageing, renewal, running costs | Planned |
 | 11 | Orders and lines | Lines first, expert orders inside, timetables, groups | Planned |
 | 12 | Company finance | Loans, interest, cost categories, company value, bankruptcy by tier | Planned |

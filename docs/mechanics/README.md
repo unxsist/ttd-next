@@ -20,9 +20,9 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | # | Spec | One line | Status |
 |---|---|---|---|
 | 01 | [Tiles and terrain](01-tiles-and-terrain.md) | Heights at grid points in 1 m levels, a stored per-tile formation instead of foundations, decks and bores for out-of-reach ground, water that never creeps, terraforming | Draft 1 |
-| 02 | Track and building | Track pieces, junctions, bridges, tunnels, costs, the drag tool, undo | Planned |
-| 03 | Train movement | Physics, gradients, curve limits from kink spacing, braking, length | Planned |
-| 04 | Path signals | Reservation, safe waiting places, deadlocks and their explanation | Planned |
+| 02 | [Track and building](02-track-and-building.md) | Six pieces per tile joined at edge midpoints, no 90-degree turns, bridges and tunnels as ordinary track on their own layer, one all-or-nothing drag with ghost and price, undo by tier | Draft 1 |
+| 03 | [Train movement](03-train-movement.md) | True-scale speeds, force model with a dynamics scale, gradient felt per vehicle, curve limits from bend spacing, real braking curves, run-round instead of flip | Draft 1 |
+| 04 | [Path signals](04-path-signals.md) | One signal, movement authority to the next place the whole train fits, head-on rule, first come first served, deadlocks detected and explained, no collisions | Draft 1 |
 | 05 | Pathfinding | Route choice, penalties, look-ahead, lost trains | Planned |
 | 06 | Stations and ratings | Parts, catchment, acceptance, waiting cargo, the rating | Planned |
 | 07 | Cargo payment | Income by distance, time and amount, transfers, subsidies, inflation | Planned |

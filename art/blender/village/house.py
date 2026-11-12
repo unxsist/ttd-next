@@ -387,7 +387,8 @@ def _timber(g, shell, wall, z0, piece, rng, tm, ops, gable=False, z_plate=None):
 
     def beam(sa, za, sb, zb, wd):
         c = vg.tint(base_c, rng, 0.1, 0.03)
-        g.beam(P3(sa, za), P3(sb, zb), wd * (1 + rng.uniform(-0.06, 0.06)), th, "m_timber", c, up=n3, uvoff=(rng.uniform(0, 1), rng.uniform(0, 1)))
+        # the main timbers get a real chamfer; the studs stay sharp to keep the count down
+        g.beam(P3(sa, za), P3(sb, zb), wd * (1 + rng.uniform(-0.06, 0.06)), th, "m_timber", c, up=n3, uvoff=(rng.uniform(0, 1), rng.uniform(0, 1)), bevel=wd >= 0.145)
 
     def blocked(sa, sb, za, zb):
         for o in ops:
@@ -686,7 +687,7 @@ HOUSES = {
                           win=dict(kind="sash", panes=(2, 2), w=1.05, h=1.75, head="keystone"), win_up=dict(h=1.5), door=dict(col="bottle", panels=6, fanlight=0.4, w=1.05, h=2.15),
                           quoins=mats.STONE, string=mats.STONE, cornice=("m_plaster", mats.STONE), bay=dict(x=1.35, w=2.9, d=0.85, cant=0.7),
                           porch=dict(x=-1.55, w=1.9, d=1.0, h=2.45), chimneys=(dict(pos="left", pots=3, w=0.95, inset=2.6, rise=1.5), dict(pos="right", pots=3, w=0.95, inset=2.6, rise=1.5)),
-                          garden=dict(kind="wall", h=0.8, ball=True, bed_spacing=0.8, shrubs=((-6.3, -2.4, 0.5, 1.0), (6.2, -2.3, 0.55, 1.1), (-5.9, 0.6, 0.7, 1.5), (6.1, 1.0, 0.75, 1.6))),
+                          garden=dict(kind="wall", h=0.8, ball=True, bed_spacing=0.95, shrubs=((-6.3, -2.4, 0.5, 1.0), (6.2, -2.3, 0.55, 1.1), (-5.9, 0.6, 0.7, 1.5), (6.1, 1.0, 0.75, 1.6))),
                           side_windows=1, flowerboxes=0.0, gable_win=False, sag=0.03, climbers=(dict(s=5.2, z1=5.2, spread=0.6, flowers=mats.FLOWERS[5]),)),
     # timber-framed and jettied, gable to the street, steep old clay roof, an outside brick stack
     "house_timber_a": dict(seed=71, footprint=(1, 1), w=5.3, d=4.6, x=-0.25, stone=mats.srgb("#4A382A"), y_front=-1.45, storeys=1, h_ground=2.5, knee=2.25, pitch=53.0, axis="y", roof="clay",

@@ -726,14 +726,24 @@ def path(g, a, b, rng, w=0.95, slot="m_cobble", col=(1, 1, 1), flags=True):
 
 
 def shrub(g, x, y, rng, r=0.45, h=0.7, col=None, flowers=None, n_flowers=14, detail=2):
+    """A garden shrub: two or three sculpted lobes grown into each other (never one ball), flowers scattered over them in clusters."""
     col = col or mats.LEAF
-    g.blob((x, y, h * 0.42), (r, r * rng.uniform(0.8, 1.0), h * 0.62), "foliage_hedge", vg.tint(col, rng, 0.12, 0.05), seed=rng.randrange(99999), detail=detail, lump=0.28, col_var=0.22,
-           flat_base=0.12)
+    # (lobes stay rounder than they are tall: a mound, never an egg on end)
+    v0 = min(h * 0.56, r * 1.15)
+    lobes = [(x, y, v0 * 0.82, r * 0.85, v0, 1)]
+    for i in range(2 if detail >= 2 else 1):
+        a = rng.uniform(0, 2 * math.pi)
+        k = rng.uniform(0.6, 0.78)
+        lobes.append((x + r * 0.62 * math.cos(a), y + r * 0.55 * math.sin(a), v0 * k * 0.75, r * k, v0 * k, 1 if detail >= 2 else 0))
+    for (lx, ly, lz, lr, lh, det) in lobes:
+        g.blob((lx, ly, lz), (lr, lr * rng.uniform(0.82, 1.0), lh), "foliage_hedge", vg.tint(col, rng, 0.12, 0.05), seed=rng.randrange(99999), detail=det, lump=0.3, col_var=0.22,
+               flat_base=0.1)
     if flowers is not None:
         for _ in range(n_flowers):
+            (lx, ly, lz, lr, lh, det) = rng.choice(lobes)
             a = rng.uniform(0, 2 * math.pi)
-            el = rng.uniform(0.15, 1.3)
-            px, py, pz = x + r * 0.98 * math.cos(a) * math.cos(el), y + r * 0.9 * math.sin(a) * math.cos(el), h * 0.42 + h * 0.62 * math.sin(el)
+            el = rng.uniform(0.2, 1.35)
+            px, py, pz = lx + lr * 0.97 * math.cos(a) * math.cos(el), ly + lr * 0.9 * math.sin(a) * math.cos(el), lz + lh * 0.98 * math.sin(el)
             g.blob((px, py, pz), (0.034, 0.034, 0.028), "foliage_flower", vg.tint(flowers, rng, 0.1, 0.03), seed=rng.randrange(9999), detail=0, lump=0.3)
 
 
@@ -754,7 +764,7 @@ def flower_bed(g, a, b, rng, depth=0.5, colours=None, tall=False, spacing=0.42):
         off = depth * (0.68 if back else 0.36) + rng.uniform(-0.05, 0.05)
         p = a2 + t * s + side * off
         fc = rng.choice(colours)
-        shrub(g, p[0], p[1], rng, r=rng.uniform(0.17, 0.27), h=hh, col=vg.tint(mats.LEAF, rng, 0.15, 0.06), flowers=fc, n_flowers=rng.randint(6, 10), detail=1)
+        shrub(g, p[0], p[1], rng, r=rng.uniform(0.17, 0.27), h=hh, col=vg.tint(mats.LEAF, rng, 0.15, 0.06), flowers=fc, n_flowers=rng.randint(8, 13), detail=1)
 
 
 def climber(g, shell, wall, s, z0, z1, rng, spread=0.8, flowers=None, col=None):

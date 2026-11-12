@@ -39,7 +39,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 28025464,
+ "bytes": 28166788,
  "problems": [],
  "notes": "Brick threshing barn, 1 tile wide and 2 deep, gable and great doors toward the street, half-hipped at the back. Anchor: door. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "footprint_m": [

@@ -26,7 +26,7 @@
  ],
  "vertex_color": true,
  "textures": 9,
- "bytes": 14778936,
+ "bytes": 16075172,
  "problems": [],
  "notes": "An 8 m stone wall segment with a 2.4 m gateway in the middle: ashlar piers and a white five-bar field gate standing a little open. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
  "footprint_m": null,

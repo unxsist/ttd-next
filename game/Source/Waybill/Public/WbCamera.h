@@ -1,0 +1,68 @@
+// The classic tilted long-lens camera with tilt-shift depth of field.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "WbCamera.generated.h"
+
+class UCameraComponent;
+
+/** Everything that defines a view. Map metres and compass degrees. */
+struct FWbCamPose
+{
+	FVector2D Look = FVector2D(256.0, 232.0);   // the ground point the camera looks at (x east, y north)
+	double LookZ = TNumericLimits<double>::Lowest();   // metres; Lowest() = follow the ground
+	double Bearing = 0.0;    // compass direction the camera looks toward (0 = north)
+	double Pitch = 40.0;     // degrees below the horizon
+	double Dist = 640.0;     // metres from the look-at point
+	double Fov = 15.0;       // horizontal field of view, degrees (the long lens)
+	double Blur = 1.0;       // tilt-shift strength; 1 = the gentle gameplay amount
+};
+
+/**
+ * The player's eye. Two ways to drive it:
+ *  - the player: mouse and keyboard move a target pose, the view eases toward it;
+ *  - the director (or any other system): SetDirected() places the view exactly, each frame.
+ * Both end in the same ApplyPose(), which keeps the camera above the ground, focuses the
+ * tilt-shift on the look-at point and tells the sky how far away the subject is.
+ *
+ * To follow a vehicle later: each frame, write its interpolated position into Target.Look and
+ * Target.LookZ (player mode) or into the directed pose; nothing else is needed.
+ */
+UCLASS()
+class WAYBILL_API AWbCameraPawn : public APawn
+{
+	GENERATED_BODY()
+
+public:
+	AWbCameraPawn();
+	static AWbCameraPawn* Get(const UObject* WorldContext);
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+
+	/** Place the view exactly this frame (director). Stays directed until ReleaseDirected(). */
+	void SetDirected(const FWbCamPose& Pose, bool bCut);
+	void ReleaseDirected();
+	/** Move the player camera's target; the view eases there (also what input does). */
+	void SetTarget(const FWbCamPose& Pose) { Target = Pose; }
+	const FWbCamPose& GetPose() const { return Current; }
+	const FWbCamPose& GetTarget() const { return Target; }
+	static FWbCamPose DefaultPose();
+
+	/** Ground height in metres at a map position; set by the terrain. */
+	static TFunction<double(double X, double Y)> GroundHeight;
+
+private:
+	void ReadInput(float DeltaTime);
+	void ClampTarget();
+	void ApplyPose(const FWbCamPose& Pose, float DeltaTime);
+
+	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
+
+	FWbCamPose Target, Current;
+	bool bDirected = false;
+	bool bCutPending = false;
+	double SmoothLookZ = 0.0;
+	bool bHaveLookZ = false;
+};

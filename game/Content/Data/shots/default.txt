@@ -1,0 +1,6 @@
+# The default shot list: the classic view, then a slow look around the valley.
+# Format: see Source/Waybill/Public/WbDirector.h
+shot classic   dur=6  look=256,236 dist=620 bearing=0 pitch=40 fov=15 blur=1
+shot valley    dur=8  look=256,256 dist=1950>1700 bearing=0>12 pitch=42 blur=2.2
+shot orbit     dur=8  look=256,250 dist=520 bearing=-30>40 pitch=34 blur=1.2
+shot low       dur=8  look=300,250 dist=300>240 bearing=20>35 pitch=18>14 blur=1.6

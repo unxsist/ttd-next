@@ -1,0 +1,17 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Description": "Waybill",
+	"Modules": [
+		{ "Name": "WaybillCore", "Type": "Runtime", "LoadingPhase": "PreDefault" },
+		{ "Name": "Waybill", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine" ] }
+	],
+	"Plugins": [
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true },
+		{ "Name": "Interchange", "Enabled": true },
+		{ "Name": "InterchangeEditor", "Enabled": true },
+		{ "Name": "GLTFExporter", "Enabled": false }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}

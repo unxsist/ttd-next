@@ -1,0 +1,528 @@
+#include "WbCapture.h"
+#include "WbCamera.h"
+#include "WbCommon.h"
+#include "WbSky.h"
+#include "WbTune.h"
+
+#include "Dom/JsonObject.h"
+#include "DynamicRHI.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/Runnable.h"
+#include "HAL/RunnableThread.h"
+#include "ImageUtils.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "RenderTimer.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "UnrealClient.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
+
+/** Feeds raw frames to an ffmpeg process over its standard input, on its own thread. */
+class FWbVideoEncoder : public FRunnable
+{
+public:
+	~FWbVideoEncoder() { Close(); }
+
+	bool Open(const FString& Ffmpeg, const FString& OutFile, int32 Width, int32 Height, int32 Fps)
+	{
+		FString Codec;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("wbcodec="), Codec) || Codec.IsEmpty())
+		{
+			// Visually lossless on the Radeon's encoder: constant quantiser, quality preset.
+			Codec = TEXT("-c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 14 -qp_p 16 -qp_b 18 -g 60");
+		}
+		else
+		{
+			Codec.ReplaceInline(TEXT("+"), TEXT(" "));
+		}
+		const FString Args = FString::Printf(
+			TEXT("-y -loglevel error -f rawvideo -pix_fmt bgra -s %dx%d -r %d -i - ")
+			TEXT("-vf scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p %s ")
+			TEXT("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart \"%s\""),
+			Width, Height, Fps, *Codec, *OutFile);
+		if (!FPlatformProcess::CreatePipe(PipeRead, PipeWrite, true))
+		{
+			return false;
+		}
+		Proc = FPlatformProcess::CreateProc(*Ffmpeg, *Args, false, true, true, nullptr, 0, nullptr, nullptr, PipeRead);
+		if (!Proc.IsValid())
+		{
+			UE_LOG(LogWb, Error, TEXT("LogWb: could not start ffmpeg: %s"), *Ffmpeg);
+			FPlatformProcess::ClosePipe(PipeRead, PipeWrite);
+			PipeRead = PipeWrite = nullptr;
+			return false;
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: encoder: %s %s"), *Ffmpeg, *Args);
+		Wake = FPlatformProcess::GetSynchEventFromPool(false);
+		Thread = FRunnableThread::Create(this, TEXT("WbVideoEncoder"));
+		return true;
+	}
+
+	/** Hands a frame over. Blocks while the encoder is more than a few frames behind. */
+	void Push(TArray<FColor>&& Frame)
+	{
+		while (!bFailed)
+		{
+			{
+				FScopeLock Lock(&Mutex);
+				if (Queue.Num() < 4)
+				{
+					Queue.Add(MoveTemp(Frame));
+					break;
+				}
+			}
+			FPlatformProcess::Sleep(0.002f);
+		}
+		if (Wake) { Wake->Trigger(); }
+	}
+
+	void Close()
+	{
+		if (Thread)
+		{
+			bStop = true;
+			Wake->Trigger();
+			Thread->WaitForCompletion();
+			delete Thread;
+			Thread = nullptr;
+			FPlatformProcess::ReturnSynchEventToPool(Wake);
+			Wake = nullptr;
+		}
+		if (PipeWrite || PipeRead)
+		{
+			// Closing our end is ffmpeg's end of input: it finishes the file and exits.
+			FPlatformProcess::ClosePipe(PipeRead, PipeWrite);
+			PipeRead = PipeWrite = nullptr;
+		}
+		if (Proc.IsValid())
+		{
+			for (int32 i = 0; i < 1200 && FPlatformProcess::IsProcRunning(Proc); ++i)
+			{
+				FPlatformProcess::Sleep(0.05f);
+			}
+			int32 Code = -1;
+			FPlatformProcess::GetProcReturnCode(Proc, &Code);
+			UE_LOG(LogWb, Display, TEXT("LogWb: encoder finished, exit %d, %d frames%s"), Code, Written, bFailed ? TEXT(" (WRITE FAILED)") : TEXT(""));
+			FPlatformProcess::CloseProc(Proc);
+		}
+	}
+
+	virtual uint32 Run() override
+	{
+		for (;;)
+		{
+			TArray<FColor> Frame;
+			{
+				FScopeLock Lock(&Mutex);
+				if (Queue.Num() > 0)
+				{
+					Frame = MoveTemp(Queue[0]);
+					Queue.RemoveAt(0);
+				}
+			}
+			if (Frame.Num() == 0)
+			{
+				if (bStop) { break; }
+				Wake->Wait(20);
+				continue;
+			}
+			const uint8* Data = reinterpret_cast<const uint8*>(Frame.GetData());
+			int64 Left = int64(Frame.Num()) * sizeof(FColor);
+			while (Left > 0 && !bFailed)
+			{
+				const int32 Chunk = int32(FMath::Min<int64>(Left, 4 << 20));
+				int32 Done = 0;
+				if (!FPlatformProcess::WritePipe(PipeWrite, Data, Chunk, &Done) || Done <= 0)
+				{
+					bFailed = true;
+					break;
+				}
+				Data += Done;
+				Left -= Done;
+			}
+			++Written;
+		}
+		return 0;
+	}
+
+	bool HasFailed() const { return bFailed; }
+
+private:
+	void* PipeRead = nullptr;
+	void* PipeWrite = nullptr;
+	FProcHandle Proc;
+	FRunnableThread* Thread = nullptr;
+	FEvent* Wake = nullptr;
+	FCriticalSection Mutex;
+	TArray<TArray<FColor>> Queue;
+	TAtomic<bool> bStop { false };
+	TAtomic<bool> bFailed { false };
+	int32 Written = 0;
+};
+
+AWbCapture::AWbCapture()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+}
+
+void AWbCapture::BeginPlay()
+{
+	Super::BeginPlay();
+	const TCHAR* Cmd = FCommandLine::Get();
+	FString ModeName;
+	FParse::Value(Cmd, TEXT("wbmode="), ModeName);
+	Mode = ModeName == TEXT("capture") ? EMode::Capture : ModeName == TEXT("perf") ? EMode::Perf : ModeName == TEXT("shots") ? EMode::Shots : EMode::None;
+	float S = 30.0f;
+	FParse::Value(Cmd, TEXT("wbseconds="), S);
+	Seconds = S;
+	FParse::Value(Cmd, TEXT("wbfps="), Fps);
+	Fps = FMath::Clamp(Fps, 10, 240);
+
+	FString ShotFile;
+	const bool bAsked = FParse::Value(Cmd, TEXT("shots="), ShotFile);
+	if (!bAsked)
+	{
+		FString Name = FParse::Param(Cmd, TEXT("gallery")) ? TEXT("gallery") : TEXT("default");
+		FParse::Value(Cmd, TEXT("shotlist="), Name);
+		ShotFile = Wb::DataDir() / TEXT("shots") / (Name + TEXT(".txt"));
+	}
+	if (Mode != EMode::None || bAsked || FParse::Param(Cmd, TEXT("director")))
+	{
+		bHaveDirector = Director.LoadFile(ShotFile);
+	}
+	if (Mode == EMode::None && !bHaveDirector)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+	if (Seconds <= 0.0 || Mode == EMode::Shots)
+	{
+		Seconds = bHaveDirector ? Director.GetDuration() : 10.0;
+	}
+	WarmFrames = Mode == EMode::Capture ? 180 : Mode == EMode::Perf ? 240 : 30;
+	FrameHandle = UGameViewportClient::OnScreenshotCaptured().AddUObject(this, &AWbCapture::OnFrame);
+	IFileManager::Get().MakeDirectory(*(Wb::OutDir() / TEXT("stills")), true);
+	UE_LOG(LogWb, Display, TEXT("LogWb: run mode=%s seconds=%.1f fps=%d out=%s"), *ModeName, Seconds, Fps, *Wb::OutDir());
+}
+
+void AWbCapture::EndPlay(const EEndPlayReason::Type Reason)
+{
+	UGameViewportClient::OnScreenshotCaptured().Remove(FrameHandle);
+	Encoder.Reset();
+	Super::EndPlay(Reason);
+}
+
+bool AWbCapture::StillLoading() const
+{
+#if WITH_EDITOR
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+	{
+		return true;
+	}
+#endif
+	return IsAsyncLoading();
+}
+
+void AWbCapture::DoEvent(FWbDirector::FEvent& Event, bool bStillsToo)
+{
+	Event.bFired = true;
+	AWbSky* Sky = AWbSky::Get(this);
+	if (Event.Verb == TEXT("season") && Event.Args.Num() >= 1 && Sky)
+	{
+		float Over = 0.0f;
+		if (Event.Args.Num() >= 3 && Event.Args[1] == TEXT("over")) { Over = FCString::Atof(*Event.Args[2]); }
+		Sky->SetSeasonRun(0.0f);
+		Sky->SetSeason(FCString::Atof(*Event.Args[0]), Mode == EMode::Shots ? 0.0f : Over);
+	}
+	else if (Event.Verb == TEXT("seasonrun") && Event.Args.Num() >= 1 && Sky)
+	{
+		Sky->SetSeasonRun(Mode == EMode::Shots ? 0.0f : FCString::Atof(*Event.Args[0]));
+	}
+	else if (Event.Verb == TEXT("still") && Event.Args.Num() >= 1)
+	{
+		if (bStillsToo) { PendingStill = Event.Args[0]; }
+	}
+	else if (Event.Verb == TEXT("cmd") && GEngine)
+	{
+		GEngine->Exec(GetWorld(), *FString::Join(Event.Args, TEXT(" ")));
+	}
+}
+
+void AWbCapture::FireEvents(double UpTo, bool bStillsToo)
+{
+	for (FWbDirector::FEvent& Event : Director.GetEvents())
+	{
+		if (!Event.bFired && Event.Time <= UpTo + 1e-6)
+		{
+			DoEvent(Event, bStillsToo);
+		}
+	}
+}
+
+void AWbCapture::RequestStill(const FString& Name)
+{
+	PendingStill = Name;
+	FScreenshotRequest::RequestScreenshot(false);
+}
+
+void AWbCapture::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (bFinished)
+	{
+		return;
+	}
+	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
+	auto Place = [&](double At, bool bCut)
+	{
+		if (bHaveDirector && Cam)
+		{
+			bool bUser = false;
+			const FWbCamPose Pose = Director.Evaluate(At, &bUser);
+			if (bUser) { Cam->ReleaseDirected(); Cam->SetTarget(Pose); }
+			else { Cam->SetDirected(Pose, bCut); }
+		}
+	};
+
+	if (StillLoading())
+	{
+		WarmFrames = FMath::Max(WarmFrames, 60);
+	}
+	if (WarmFrames > 0)
+	{
+		// Let shaders, streaming, the surface cache and the temporal histories settle on the first view.
+		const bool bFirst = LastShot == INDEX_NONE;
+		LastShot = 0;
+		if (Mode != EMode::Shots)
+		{
+			FireEvents(0.0, false);
+			Place(0.0, bFirst);
+		}
+		--WarmFrames;
+		WallStart = FPlatformTime::Seconds();
+		return;
+	}
+
+	if (Mode == EMode::Shots)
+	{
+		const TArray<FWbDirector::FShot>& Shots = Director.GetShots();
+		if (ShotCursor >= Shots.Num())
+		{
+			if (PendingStill.IsEmpty()) { Finish(); }
+			return;
+		}
+		const FWbDirector::FShot& Shot = Shots[ShotCursor];
+		const double At = Shot.Start + Shot.Duration * FMath::Clamp(Shot.StillAt, 0.0, 1.0);
+		const int32 Settle = FMath::RoundToInt32(FWbTune::Get().F(TEXT("capture.still_settle_frames"), 120.0f));
+		if (ShotWait == 0)
+		{
+			FireEvents(At, false);
+			Place(At, true);
+			ShotWait = Settle;
+		}
+		else
+		{
+			Place(At, false);
+			if (--ShotWait == 1)
+			{
+				RequestStill(Shot.Name);
+			}
+			else if (ShotWait == 0)
+			{
+				++ShotCursor;
+			}
+		}
+		return;
+	}
+
+	// Capture and perf: the clock runs.
+	const int32 Shot = bHaveDirector ? Director.ShotIndexAt(Time) : 0;
+	bool bCut = false;
+	if (Shot != LastShot)
+	{
+		LastShot = Shot;
+		bCut = bHaveDirector && Director.GetShots()[Shot].bCut;
+		if (bCut && Mode == EMode::Capture)
+		{
+			SettleFrames = FMath::RoundToInt32(FWbTune::Get().F(TEXT("capture.cut_settle_frames"), 40.0f));
+		}
+	}
+	FireEvents(Time, Mode == EMode::Capture);
+	Place(Time, bCut);
+
+	if (Mode == EMode::Capture)
+	{
+		if (SettleFrames > 0)
+		{
+			--SettleFrames;       // rendered, not recorded; the clock holds
+			return;
+		}
+		const int32 Wanted = FMath::RoundToInt32(Seconds * Fps);
+		if (FramesRecorded >= Wanted || (Encoder && Encoder->HasFailed()))
+		{
+			Finish();
+			return;
+		}
+		if (!bRecordThisFrame)
+		{
+			bRecordThisFrame = true;
+			FScreenshotRequest::RequestScreenshot(false);
+			Time += 1.0 / Fps;
+		}
+	}
+	else if (Mode == EMode::Perf)
+	{
+		FSample Sample;
+		Sample.Frame = float(FApp::GetDeltaTime() * 1000.0);
+		Sample.Game = FPlatformTime::ToMilliseconds(GGameThreadTime);
+		Sample.Render = FPlatformTime::ToMilliseconds(GRenderThreadTime);
+		Sample.Gpu = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+		Sample.Shot = Shot;
+		Samples.Add(Sample);
+		Time += DeltaTime;
+		if (FPlatformTime::Seconds() - WallStart >= Seconds)
+		{
+			Finish();
+		}
+	}
+	else
+	{
+		// Interactive with -director: just play, then hand the camera back.
+		Time += DeltaTime;
+		if (Time >= Director.GetDuration() && Cam)
+		{
+			Cam->ReleaseDirected();
+			bFinished = true;
+		}
+	}
+}
+
+void AWbCapture::OnFrame(int32 Width, int32 Height, const TArray<FColor>& Pixels)
+{
+	FrameSize = FIntPoint(Width, Height);
+	if (!PendingStill.IsEmpty())
+	{
+		const FString File = FString::Printf(TEXT("still_%03d_%s.png"), StillCount++, *PendingStill);
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
+		FFileHelper::SaveArrayToFile(Png, *(Wb::OutDir() / TEXT("stills") / File));
+		StillNames.Add(File);
+		UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%dx%d)"), *File, Width, Height);
+		PendingStill.Reset();
+	}
+	if (Mode == EMode::Capture && bRecordThisFrame)
+	{
+		bRecordThisFrame = false;
+		if (!Encoder)
+		{
+			FString Ffmpeg = TEXT("ffmpeg");
+			FParse::Value(FCommandLine::Get(), TEXT("wbffmpeg="), Ffmpeg);
+			Encoder = MakeUnique<FWbVideoEncoder>();
+			if (!Encoder->Open(Ffmpeg, Wb::OutDir() / TEXT("capture.mp4"), Width, Height, Fps))
+			{
+				UE_LOG(LogWb, Error, TEXT("LogWb: capture cannot start the encoder; stopping"));
+				Finish();
+				return;
+			}
+			WallStart = FPlatformTime::Seconds();
+		}
+		TArray<FColor> Copy(Pixels);
+		Encoder->Push(MoveTemp(Copy));
+		++FramesRecorded;
+	}
+}
+
+void AWbCapture::Finish()
+{
+	if (bFinished)
+	{
+		return;
+	}
+	bFinished = true;
+	const double Wall = FPlatformTime::Seconds() - WallStart;
+	if (Encoder)
+	{
+		Encoder->Close();
+	}
+
+	TSharedRef<FJsonObject> Report = MakeShared<FJsonObject>();
+	Report->SetStringField(TEXT("mode"), Mode == EMode::Capture ? TEXT("capture") : Mode == EMode::Perf ? TEXT("perf") : TEXT("shots"));
+	Report->SetNumberField(TEXT("width"), FrameSize.X > 0 ? FrameSize.X : (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY().X : 0));
+	Report->SetNumberField(TEXT("height"), FrameSize.Y > 0 ? FrameSize.Y : (GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport ? GEngine->GameViewport->Viewport->GetSizeXY().Y : 0));
+	Report->SetNumberField(TEXT("wall_seconds"), Wall);
+	if (Mode == EMode::Capture)
+	{
+		Report->SetNumberField(TEXT("frames"), FramesRecorded);
+		Report->SetNumberField(TEXT("fps"), Fps);
+		Report->SetNumberField(TEXT("video_seconds"), double(FramesRecorded) / Fps);
+		Report->SetNumberField(TEXT("capture_speed_fps"), Wall > 0.0 ? FramesRecorded / Wall : 0.0);
+		Report->SetBoolField(TEXT("encoder_ok"), Encoder && !Encoder->HasFailed());
+	}
+	if (Mode == EMode::Perf && Samples.Num() > 0)
+	{
+		auto Stats = [&](TFunctionRef<float(const FSample&)> Get, const TCHAR* Prefix)
+		{
+			TArray<float> V;
+			V.Reserve(Samples.Num());
+			double Sum = 0.0;
+			for (const FSample& X : Samples) { V.Add(Get(X)); Sum += Get(X); }
+			V.Sort();
+			const int32 N = V.Num();
+			const int32 Worst = FMath::Max(1, N / 100);
+			double WorstSum = 0.0;
+			for (int32 i = N - Worst; i < N; ++i) { WorstSum += V[i]; }
+			Report->SetNumberField(FString(Prefix) + TEXT("_ms_avg"), Sum / N);
+			Report->SetNumberField(FString(Prefix) + TEXT("_ms_p50"), V[N / 2]);
+			Report->SetNumberField(FString(Prefix) + TEXT("_ms_p99"), V[FMath::Min(N - 1, int32(N * 0.99))]);
+			Report->SetNumberField(FString(Prefix) + TEXT("_ms_max"), V[N - 1]);
+			Report->SetNumberField(FString(Prefix) + TEXT("_ms_worst1pct_avg"), WorstSum / Worst);
+			return TPair<double, double>(Sum / N, WorstSum / Worst);
+		};
+		const TPair<double, double> Frame = Stats([](const FSample& X) { return X.Frame; }, TEXT("frame"));
+		Stats([](const FSample& X) { return X.Game; }, TEXT("game"));
+		Stats([](const FSample& X) { return X.Render; }, TEXT("render"));
+		Stats([](const FSample& X) { return X.Gpu; }, TEXT("gpu"));
+		Report->SetNumberField(TEXT("frames"), Samples.Num());
+		Report->SetNumberField(TEXT("avg_fps"), 1000.0 / Frame.Key);
+		Report->SetNumberField(TEXT("one_percent_low_fps"), 1000.0 / Frame.Value);
+		int32 Hitches = 0;
+		for (const FSample& X : Samples) { Hitches += X.Frame > 25.0f ? 1 : 0; }
+		Report->SetNumberField(TEXT("frames_over_25ms"), Hitches);
+		if (bHaveDirector)
+		{
+			TArray<TSharedPtr<FJsonValue>> PerShot;
+			for (int32 i = 0; i < Director.GetShots().Num(); ++i)
+			{
+				double F = 0.0, G = 0.0; int32 N = 0;
+				for (const FSample& X : Samples) { if (X.Shot == i) { F += X.Frame; G += X.Gpu; ++N; } }
+				if (N > 0)
+				{
+					TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+					O->SetStringField(TEXT("shot"), Director.GetShots()[i].Name);
+					O->SetNumberField(TEXT("frames"), N);
+					O->SetNumberField(TEXT("avg_fps"), 1000.0 * N / F);
+					O->SetNumberField(TEXT("gpu_ms_avg"), G / N);
+					PerShot.Add(MakeShared<FJsonValueObject>(O));
+				}
+			}
+			Report->SetArrayField(TEXT("shots"), PerShot);
+		}
+	}
+	FString Json;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Json);
+	FJsonSerializer::Serialize(Report, Writer);
+	FFileHelper::SaveStringToFile(Json, *(Wb::OutDir() / TEXT("report.json")));
+	FFileHelper::SaveStringToFile(FString::Join(StillNames, TEXT("\n")) + TEXT("\n"), *(Wb::OutDir() / TEXT("stills.txt")));
+	FFileHelper::SaveStringToFile(FWbTune::Get().Dump(), *(Wb::OutDir() / TEXT("tune-used.txt")));
+	UE_LOG(LogWb, Display, TEXT("LogWb: run finished: %s"), *Json.Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\t"), TEXT("")));
+	FPlatformMisc::RequestExit(false);
+}

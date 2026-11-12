@@ -79,6 +79,11 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                     return text_error(err, ln.line_no, "height needs metres from 0 to 200");
                 t.height_m = static_cast<u8>(a);
                 i += 1;
+            } else if (k == "radius") {
+                if (!parse_i32(ln[i + 1], a) || a < 0 || a > 255)
+                    return text_error(err, ln.line_no, "radius needs decimetres from 0 to 255");
+                t.radius_dm = static_cast<u8>(a);
+                i += 1;
             } else if (k == "asset") {
                 if (ln[i + 1].empty()) return text_error(err, ln.line_no, "asset needs an id");
                 t.asset = std::string(ln[i + 1]);
@@ -172,6 +177,7 @@ void finish_content(Content& content) {
         w.put_u8(t.fp_h);
         w.put_u8(t.flags);
         w.put_u8(t.height_m);
+        w.put_u8(t.radius_dm);
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));
     for (const VehicleType& v : content.vehicles) {

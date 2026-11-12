@@ -26,6 +26,7 @@ struct ObjectType {
     u8 fp_h = 0;
     u8 flags = 0;
     u8 height_m = 0;      // rough height, for bridge clearance and the debug viewer
+    u8 radius_dm = 0;     // rough radius of a free-standing object (a tree crown), decimetres
 };
 
 // ---- Vehicles ----------------------------------------------------------------

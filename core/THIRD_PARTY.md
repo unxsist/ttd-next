@@ -5,7 +5,7 @@ C++20 standard library. Nothing here is GPL, and nothing was taken from OpenTTD.
 
 | What | Where | Licence | Used by |
 |---|---|---|---|
-| stb_image_write 1.16 (Sean Barrett) | `tools/simview/third_party/stb_image_write.h` | Public domain (Unlicense) or MIT, at the user's choice | The debug viewer only, to write PNG files. Not part of the game. |
+| stb_image_write 1.18 (Sean Barrett) | `tools/simview/third_party/stb_image_write.h` | Public domain (Unlicense) or MIT, at the user's choice | The debug viewer only, to write PNG files. Not part of the game. |
 
 Algorithms implemented here from their published descriptions (no code copied):
 

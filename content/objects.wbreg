@@ -1,7 +1,7 @@
 # Waybill object registry: every object type a map can place.
 # Read by the simulation core (core/src/content.cpp). One line per type:
 #
-#   object <id> <category> [footprint <w> <h>] [height <m>] [edge] [water] [asset <asset id>]
+#   object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge] [water] [asset <asset id>]
 #
 #   category   building | nature | prop | life | structure
 #   footprint  tiles covered at rotation 0 (x extent, y extent). Such an object blocks its
@@ -9,6 +9,7 @@
 #              Its position is the centre of the footprint. Without a footprint the object
 #              is free-standing decoration at any position.
 #   height     rough height in metres (bridge clearance, debug viewer shadows)
+#   radius     rough radius in decimetres of a free-standing object (a tree's crown)
 #   edge       sits on a tile edge midpoint and runs along that edge (hedges, fences)
 #   water      may stand on water
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
@@ -56,21 +57,21 @@ object prop_buffer_stop_a   prop height 2
 object bridge_road_stone_a  structure footprint 1 3 height 3 water
 object weir_a               structure height 1 water
 object prop_boat_a          prop height 1 water
-object reeds_a              nature height 2 water
+object reeds_a              nature height 2 radius 5 water
 
 # ---- nature ----------------------------------------------------------------
-object tree_oak_a           nature height 16 asset tree_oak_a_wood
-object tree_oak_b           nature height 17 asset tree_oak_b_wood
-object tree_oak_c           nature height 15 asset tree_oak_c_wood
-object tree_beech_a         nature height 18
-object tree_birch_a         nature height 14
-object tree_spruce_a        nature height 20
-object tree_spruce_b        nature height 16
-object tree_pine_a          nature height 17
-object tree_willow_a        nature height 11
-object tree_poplar_a        nature height 22
-object tree_apple_a         nature height 5
-object bush_a               nature height 2
+object tree_oak_a           nature height 16 radius 60 asset tree_oak_a_wood
+object tree_oak_b           nature height 17 radius 62 asset tree_oak_b_wood
+object tree_oak_c           nature height 15 radius 58 asset tree_oak_c_wood
+object tree_beech_a         nature height 18 radius 54
+object tree_birch_a         nature height 14 radius 34
+object tree_spruce_a        nature height 20 radius 30
+object tree_spruce_b        nature height 16 radius 26
+object tree_pine_a          nature height 17 radius 33
+object tree_willow_a        nature height 11 radius 44
+object tree_poplar_a        nature height 22 radius 20
+object tree_apple_a         nature height 5 radius 23
+object bush_a               nature height 2 radius 13
 object hedge_straight       nature height 2 edge
 object fence_wood           prop height 1 edge
 object wall_stone           prop height 1 edge

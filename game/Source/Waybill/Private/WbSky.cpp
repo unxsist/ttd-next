@@ -275,6 +275,7 @@ void AWbSky::Apply(float DeltaTime)
 			P->SetScalarParameterValue(TEXT("GrassDry"), State.GrassDry);
 			P->SetScalarParameterValue(TEXT("CropGrowth"), State.CropGrowth);
 			P->SetScalarParameterValue(TEXT("CropRipe"), State.CropRipe);
+			P->SetScalarParameterValue(TEXT("Stubble"), State.Stubble);
 			P->SetScalarParameterValue(TEXT("RapeBloom"), State.RapeBloom);
 			P->SetScalarParameterValue(TEXT("WindTime"), float(WindTime));
 			P->SetScalarParameterValue(TEXT("WindStrength"), T.F(TEXT("wind.strength"), 1.0f));

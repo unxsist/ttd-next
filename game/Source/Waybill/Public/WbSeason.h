@@ -34,6 +34,7 @@ struct WAYBILL_API FWbSeasonState
 	float GrassDry = 0.0f;           // 0 lush .. 1 straw
 	float CropGrowth = 0.0f;         // 0 bare soil .. 1 standing crop
 	float CropRipe = 0.0f;           // 0 green .. 1 ripe gold; after harvest CropGrowth falls
+	float Stubble = 0.0f;            // 1 = cut fields lie as stubble; 0 = ploughed under
 	float RapeBloom = 0.0f;          // rapeseed in yellow flower
 	FLinearColor FoliageTint = FLinearColor::White;   // multiplies broadleaf foliage
 	FLinearColor FoliageTint2 = FLinearColor::White;  // second autumn colour, mixed per tree

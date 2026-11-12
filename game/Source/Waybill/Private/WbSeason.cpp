@@ -64,6 +64,7 @@ FWbSeasonState FWbSeasonState::Evaluate(float Season)
 	// Cereals: green in spring, ripe gold by high summer, cut to stubble in autumn, bare in winter.
 	R.CropGrowth = 1.0f - Window(S, 0.40f, 0.47f, 0.82f, 0.93f);
 	R.CropRipe = Window(S, 0.12f, 0.24f, 0.48f, 0.56f);
+	R.Stubble = Window(S, 0.38f, 0.45f, 0.58f, 0.68f);
 	R.RapeBloom = Window(S, 0.90f, 0.96f, 0.06f, 0.14f);
 
 	R.FoliageTint = Key4(S, T.C(TEXT("foliage.spring"), FLinearColor(1.06f, 1.08f, 0.80f)), T.C(TEXT("foliage.summer"), FLinearColor(0.80f, 0.92f, 0.72f)),

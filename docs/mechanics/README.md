@@ -25,7 +25,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 04 | [Path signals](04-path-signals.md) | One signal, movement authority to the next place the whole train fits, head-on rule, first come first served, deadlocks detected and explained, no collisions | Draft 1 |
 | 05 | [Pathfinding](05-pathfinding.md) | A* on directed pieces, one cost table, traffic terms within a horizon, platform choice by cost, lost trains stand still and say what is missing | Draft 1 |
 | 06 | [Stations and ratings](06-stations-and-ratings.md) | Parts with reach and comfort, acceptance points, a station collects only what its lines carry, a four-factor rating that names its weakest factor, deterministic losses | Draft 1 |
-| 07 | Cargo payment | Income by distance, time and amount, transfers, subsidies, inflation | Planned |
+| 07 | [Cargo payment](07-cargo-payment.md) | Units x straight-line distance x one-slope time factor x rate, a boarding distance for short hops, transfer income shared by leg, subsidies, equal inflation plus a capped per-tier squeeze | Draft 1 |
 | 08 | Town growth | Roads, houses, growth from service, passengers and mail, the council | Planned |
 | 09 | Industries | Production, chains, changes, closures, new industries | Planned |
 | 10 | Vehicle life cycle | Introduction, reliability, breakdowns, ageing, renewal, running costs | Planned |

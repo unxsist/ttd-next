@@ -256,7 +256,7 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
 - **Mini-map**: bottom left, 236 wide, mode tabs Map, Lines, Cargo, Owners, zoom and full-map buttons.
 - **News toasts**: stack under the top bar at the right. **Snack**: centred, above the tool options.
 - A **safe frame**: on screens wider than 21:9 the docked parts stay inside a centred 21:9 frame unless the
-  player chooses "HUD across the whole screen".
+  player chooses "HUD across the whole screen". (A rule for the game; the prototype does not build it.)
 
 ### 4.2 Windows
 
@@ -316,6 +316,12 @@ borders may become 2 px; hairlines inside a pane stay 1 px).
 - **Cursors** (`ui/prototype/img/cursors/`): arrow, hand over anything clickable, build crosshair with a tool,
   remove, Why?, grab while dragging the world, move on a window title, not-allowed over disabled controls.
 
+What the prototype builds of this: every hotkey above, the Escape and right-click order, undo and redo, Why?
+mode, the wheel on sliders, arrow keys and Enter in menus, and **any key shown on a button works where that
+button is on top** (Enter for the primary action, Esc for Back, the letters in the main menu). Specified here but
+not built in the prototype: arrow keys in tabs, lists and tables, wheel zoom on the mini-map, focus moving into
+and out of modals, rebinding keys, line patterns.
+
 ## 6. Writing
 
 - **Plain words.** "Wait until full", not "full load any". "Send to depot", not "service at nearest". If a
@@ -360,7 +366,21 @@ by code.
 
 Everything is logged in the working notes.
 
-## 8. Sound
+## 8. Tools
+
+All in `tools/ui/`, python3 with ImageMagick and headless Chromium, no packages.
+
+| Tool | Does |
+|---|---|
+| `icon_specs.py` | The icon list per sheet text |
+| `icons.py slice`, `css`, `tint`, `preview` | Sheets to masks, masks to `icons.css`, a tinted PNG of one icon, kit screenshots |
+| `assets.py` | Cursors from the magenta sheet; web-sized pictures for the prototype |
+| `palette_check.py`, `palette_tune.py` | The colour-blind check and the tuner for the line colours |
+| `kit_states.py` | Forced hover, press and focus styles for `kit.html` |
+| `selftest.sh` | Syntax check and the 38-step behaviour test in three eras. Run before committing |
+| `shot.sh`, `review.sh` | One capture; all review captures into `docs/ui/review/` |
+
+## 9. Sound
 
 The interface names its sound events; the engine plays them. The list with descriptions is `SOUNDS` in
 `ui/prototype/js/ui.js` (press F8 in the prototype to watch them fire): hover, press, toggle, tab, sort, slider,

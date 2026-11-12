@@ -1,0 +1,154 @@
+// The tile map: corner heights, ground, water, track layers, objects and the
+// low-resolution backdrop beyond the map edge.
+//
+// Coordinates: x east, y north. Tile (x, y) covers [x, x+1] x [y, y+1] tiles;
+// corner (x, y) is its south-west corner. One tile is 8 m, one level is 1 m.
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "wb/pool.h"
+#include "wb/serial.h"
+#include "wb/types.h"
+
+namespace wb {
+
+enum class Ground : u8 {
+    Grass = 0,
+    Meadow = 1,        // long grass and flowers
+    Pasture = 2,       // grazed grass
+    FieldCereal = 3,
+    FieldRapeseed = 4,
+    FieldRoots = 5,    // beet, potatoes: green rows
+    FieldPloughed = 6, // bare earth
+    ForestFloor = 7,
+    Rock = 8,
+    Sand = 9,
+    Water = 10,
+    RoadCobble = 11,
+    LaneDirt = 12,
+    Paving = 13,       // flagstones: squares, forecourts
+    Gravel = 14,       // yards, sidings
+    Garden = 15,
+    Count = 16
+};
+
+// Tile::ground_var layout for field kinds (other kinds: free tone variant).
+constexpr u8 kVarRowsMask = 0x03;  // 0 rows run east-west, 1 north-south, 2 NE-SW, 3 NW-SE
+constexpr u8 kVarStageMask = 0x0C; // 0 follows the season, 1 young, 2 ripe, 3 cut (shifted by 2)
+constexpr u8 kVarToneMask = 0xF0;  // tone variant so neighbouring patches differ (shifted by 4)
+
+enum Edge : u8 { kEdgeS = 0, kEdgeE = 1, kEdgeN = 2, kEdgeW = 3 };
+enum Axis : u8 { kAxisNone = 0, kAxisNS = 1, kAxisEW = 2 };
+
+constexpr i8 kNoWater = -128;
+
+constexpr u8 kTileBlocked = 0x01;   // covered by the footprint of a blocking object
+constexpr u8 kTilePlatformA = 0x02; // station platform on the west side (NS track) or south side (EW track)
+constexpr u8 kTilePlatformB = 0x04; // station platform on the east side (NS track) or north side (EW track)
+
+struct Tile {
+    u8 ground = 0;       // Ground
+    u8 ground_var = 0;
+    i8 water_level = kNoWater; // surface level of the water, when ground == Water
+    u8 track = 0;        // surface track pieces, bit (1 << Piece)
+    u8 flags = 0;
+    u8 bridge = 0;       // Axis of a rail bridge deck above this tile, or kAxisNone
+    i8 bridge_level = 0; // level of the deck (track level on the bridge)
+    u8 tunnel = 0;       // Axis of a rail tunnel below this tile, or kAxisNone
+    i8 tunnel_level = 0; // track level in the tunnel
+    u8 owner = 0xFF;     // company that owns the track here
+    u16 station = 0;     // station slot index + 1, or 0
+    u8 forest_type = 0;  // optional scattered forest: object type index + 1 of the tree, or 0
+    u8 forest_density = 0;
+};
+
+struct MapObject {
+    u16 type = 0;     // index into Content::objects
+    u8 rot = 0;       // quarter turns counter-clockwise seen from above; 0 = front faces south (-y)
+    u8 reserved = 0;
+    i32 x_mm = 0;     // position: footprint centre, edge midpoint, or free position
+    i32 y_mm = 0;
+    u32 variant = 0;  // seed for visual variation
+};
+
+enum class SlopeKind : u8 { Flat = 0, RampN = 1, RampE = 2, RampS = 3, RampW = 4, Uneven = 5 };
+
+struct TileSlope {
+    SlopeKind kind = SlopeKind::Flat;
+    i8 low = 0;
+    i8 high = 0;
+};
+
+// Scenery beyond the map edge: a coarse height grid a renderer can continue the land with.
+struct Backdrop {
+    i32 cell_mm = 0;      // spacing of the samples; 0 = no backdrop
+    i32 origin_x_mm = 0;  // position of sample (0, 0)
+    i32 origin_y_mm = 0;
+    i32 w = 0;            // samples per row
+    i32 h = 0;            // rows
+    std::vector<i16> height_dm; // decimetres, row-major, south row first
+    std::vector<u8> cover;      // Ground per sample (what the land looks like there)
+};
+
+class Map {
+public:
+    void reset(i32 width, i32 height, i32 base_level);
+
+    i32 width() const { return w_; }
+    i32 height() const { return h_; }
+    u32 tile_count() const { return static_cast<u32>(w_) * static_cast<u32>(h_); }
+
+    bool has_tile(i32 x, i32 y) const { return x >= 0 && y >= 0 && x < w_ && y < h_; }
+    bool has_corner(i32 x, i32 y) const { return x >= 0 && y >= 0 && x <= w_ && y <= h_; }
+    u32 tile_index(i32 x, i32 y) const { return static_cast<u32>(y) * static_cast<u32>(w_) + static_cast<u32>(x); }
+    i32 tile_x(u32 index) const { return static_cast<i32>(index % static_cast<u32>(w_)); }
+    i32 tile_y(u32 index) const { return static_cast<i32>(index / static_cast<u32>(w_)); }
+
+    Tile& tile(i32 x, i32 y) { return tiles_[tile_index(x, y)]; }
+    const Tile& tile(i32 x, i32 y) const { return tiles_[tile_index(x, y)]; }
+    Tile& tile_at(u32 index) { return tiles_[index]; }
+    const Tile& tile_at(u32 index) const { return tiles_[index]; }
+
+    i32 corner(i32 x, i32 y) const { return corners_[corner_index(x, y)]; }
+    void set_corner(i32 x, i32 y, i32 level) { corners_[corner_index(x, y)] = static_cast<i8>(level); }
+
+    TileSlope slope(i32 x, i32 y) const;
+    bool tile_flat(i32 x, i32 y) const { return slope(x, y).kind == SlopeKind::Flat; }
+    i32 tile_low(i32 x, i32 y) const { return slope(x, y).low; }
+    i32 tile_high(i32 x, i32 y) const { return slope(x, y).high; }
+
+    // Level of a tile edge when both of its corners are equal (a track node can sit there).
+    bool edge_level(i32 x, i32 y, Edge e, i32& level) const;
+
+    // True when every pair of corners along a tile edge differs by at most
+    // kMaxCornerStep and every corner is within [0, kMaxHeight].
+    bool heights_valid(i32* bad_x = nullptr, i32* bad_y = nullptr) const;
+
+    void save(Writer& w) const;
+    bool load(Reader& r);
+
+    std::string name;
+    Pool<MapObject> objects;
+    Backdrop backdrop;
+
+private:
+    std::size_t corner_index(i32 x, i32 y) const {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(w_ + 1) + static_cast<std::size_t>(x);
+    }
+    i32 w_ = 0;
+    i32 h_ = 0;
+    std::vector<i8> corners_;
+    std::vector<Tile> tiles_;
+};
+
+constexpr int kEdgeDx[4] = {0, 1, 0, -1};
+constexpr int kEdgeDy[4] = {-1, 0, 1, 0};
+constexpr Edge opposite_edge(Edge e) { return static_cast<Edge>((e + 2) & 3); }
+
+const char* ground_name(Ground g);
+char ground_code(Ground g);              // one character, used in map files
+bool ground_from_code(char c, Ground& out);
+
+} // namespace wb

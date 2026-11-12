@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.20)
+project(wb_core LANGUAGES CXX)
+
+# Waybill simulation core. Build (from the repository root):
+#   cmake -S core -B build/core -G Ninja && cmake --build build/core && ctest --test-dir build/core
+# One optimised build with assertions kept and no debug info: the disk is small.
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_CXX_FLAGS_RELEASE "-O2")
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(WB_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -Werror)
+# The library is also compiled inside Unreal: no exceptions, no RTTI.
+set(WB_LIB_FLAGS -fno-exceptions -fno-rtti)
+
+file(GLOB WB_CORE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
+list(REMOVE_ITEM WB_CORE_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/wb_core_unity.cpp)
+
+add_library(wb_core STATIC ${WB_CORE_SOURCES})
+target_include_directories(wb_core PUBLIC include PRIVATE src)
+target_compile_options(wb_core PRIVATE ${WB_WARNINGS} ${WB_LIB_FLAGS})
+
+# The same sources as one translation unit, the way Unreal builds them.
+add_library(wb_core_unity STATIC src/wb_core_unity.cpp)
+target_include_directories(wb_core_unity PUBLIC include PRIVATE src)
+target_compile_options(wb_core_unity PRIVATE ${WB_WARNINGS} ${WB_LIB_FLAGS})
+
+# ---- Tests ---------------------------------------------------------------
+enable_testing()
+file(GLOB WB_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
+add_executable(wb_tests ${WB_TEST_SOURCES})
+target_link_libraries(wb_tests PRIVATE wb_core)
+target_compile_options(wb_tests PRIVATE ${WB_WARNINGS})
+target_compile_definitions(wb_tests PRIVATE
+  WB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  WB_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content")
+add_test(NAME wb_tests COMMAND wb_tests)
+# The same tests against the single-translation-unit build.
+add_executable(wb_tests_unity ${WB_TEST_SOURCES})
+target_link_libraries(wb_tests_unity PRIVATE wb_core_unity)
+target_compile_options(wb_tests_unity PRIVATE ${WB_WARNINGS})
+target_compile_definitions(wb_tests_unity PRIVATE
+  WB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
+  WB_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content")
+add_test(NAME wb_tests_unity COMMAND wb_tests_unity)
+add_test(NAME wb_source_checks
+  COMMAND ${CMAKE_COMMAND} -DCORE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_sources.cmake)

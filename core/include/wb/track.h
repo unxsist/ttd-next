@@ -1,0 +1,151 @@
+// Track pieces, the connections between them, and the derived track graph.
+//
+// Each tile can hold six surface pieces: two straights between opposite edge
+// midpoints and four diagonals between adjacent edge midpoints. A bridge deck
+// or a tunnel adds one straight piece on its own layer. Pieces meet at tile
+// edge midpoints ("nodes"); two pieces connect when they share a node at the
+// same level and their headings differ by at most 45 degrees.
+// See docs/core/design.md, "Track".
+#pragma once
+
+#include <vector>
+
+#include "wb/map.h"
+#include "wb/types.h"
+
+namespace wb {
+
+enum Piece : u8 {
+    kPieceNS = 0, // south edge to north edge
+    kPieceEW = 1, // west edge to east edge
+    kPieceNE = 2, // north edge to east edge
+    kPieceSE = 3, // south edge to east edge
+    kPieceSW = 4, // south edge to west edge
+    kPieceNW = 5, // north edge to west edge
+    kPieceCount = 6
+};
+
+enum Layer : u8 { kLayerSurface = 0, kLayerBridge = 1, kLayerTunnel = 2 };
+
+// A piece runs from end A to end B; direction 0 travels A to B, direction 1 B to A.
+constexpr Edge kPieceEndA[kPieceCount] = {kEdgeS, kEdgeW, kEdgeN, kEdgeS, kEdgeS, kEdgeN};
+constexpr Edge kPieceEndB[kPieceCount] = {kEdgeN, kEdgeE, kEdgeE, kEdgeE, kEdgeW, kEdgeW};
+// Compass heading per piece and direction: 0 N, 1 NE, 2 E, 3 SE, 4 S, 5 SW, 6 W, 7 NW.
+constexpr u8 kPieceHeading[kPieceCount][2] = {{0, 4}, {2, 6}, {3, 7}, {1, 5}, {7, 3}, {5, 1}};
+constexpr i32 kPieceLenMm[kPieceCount] = {kStraightMm, kStraightMm, kDiagonalMm, kDiagonalMm, kDiagonalMm, kDiagonalMm};
+// Edge midpoints in half-tile units relative to the tile's south-west corner.
+constexpr int kEdgeHx[4] = {1, 2, 1, 0};
+constexpr int kEdgeHy[4] = {0, 1, 2, 1};
+
+constexpr u8 piece_bit(Piece p) { return static_cast<u8>(1u << p); }
+constexpr bool piece_is_straight(Piece p) { return p == kPieceNS || p == kPieceEW; }
+constexpr Piece axis_piece(u8 axis) { return axis == kAxisNS ? kPieceNS : kPieceEW; }
+
+// ---- PieceRef: a directed track piece packed into 32 bits --------------------
+// bit 0 direction, bits 1-3 piece, bits 4-5 layer, bits 6-31 tile index.
+using PieceRef = u32;
+
+constexpr PieceRef make_ref(u32 tile, Layer layer, Piece piece, u32 dir) {
+    return (tile << 6) | (static_cast<u32>(layer) << 4) | (static_cast<u32>(piece) << 1) | (dir & 1u);
+}
+constexpr u32 ref_tile(PieceRef r) { return r >> 6; }
+constexpr Layer ref_layer(PieceRef r) { return static_cast<Layer>((r >> 4) & 3u); }
+constexpr Piece ref_piece(PieceRef r) { return static_cast<Piece>((r >> 1) & 7u); }
+constexpr u32 ref_dir(PieceRef r) { return r & 1u; }
+constexpr PieceRef ref_reverse(PieceRef r) { return r ^ 1u; }
+constexpr PieceRef ref_key(PieceRef r) { return r & ~1u; } // the undirected piece
+constexpr Edge ref_entry_edge(PieceRef r) { return ref_dir(r) != 0 ? kPieceEndB[ref_piece(r)] : kPieceEndA[ref_piece(r)]; }
+constexpr Edge ref_exit_edge(PieceRef r) { return ref_dir(r) != 0 ? kPieceEndA[ref_piece(r)] : kPieceEndB[ref_piece(r)]; }
+constexpr u32 ref_heading(PieceRef r) { return kPieceHeading[ref_piece(r)][ref_dir(r)]; }
+constexpr i32 ref_base_len(PieceRef r) { return kPieceLenMm[ref_piece(r)]; }
+
+// 0 straight on, +1 a 45 degree turn to the right, -1 to the left, 2 not connectable.
+constexpr int heading_turn(u32 from, u32 to) {
+    const u32 d = (to - from) & 7u;
+    return d == 0 ? 0 : (d == 1 ? 1 : (d == 7 ? -1 : 2));
+}
+
+struct RefList {
+    PieceRef v[6] = {};
+    int n = 0;
+    void add(PieceRef r) {
+        if (n < 6) v[n++] = r;
+    }
+};
+
+bool piece_present(const Map& map, PieceRef r);
+// Level of the track node where the piece meets edge e of its tile.
+i32 ref_node_level(const Map& map, PieceRef r, Edge e);
+inline i32 ref_entry_level(const Map& map, PieceRef r) { return ref_node_level(map, r, ref_entry_edge(r)); }
+inline i32 ref_exit_level(const Map& map, PieceRef r) { return ref_node_level(map, r, ref_exit_edge(r)); }
+
+// Every piece of tile (x, y) with a node at edge e and the given level, directed away from that edge.
+void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& out);
+// The pieces a train on r can continue onto beyond r's exit node.
+void successors(const Map& map, PieceRef r, RefList& out);
+
+// ---- Curves ----------------------------------------------------------------
+// A "kink" is a 45 degree connection. How sharp it is, on screen and for the
+// speed limit, depends on its spacing: the length of plain straight track on
+// either side of it, up to the nearest other kink, junction or track end.
+constexpr i32 kKinkSpacingCapMm = 64000; // speed stops improving beyond this
+constexpr i32 kKinkTangentCapMm = 12400; // the fillet tangent never exceeds this
+constexpr i64 kCurveAccelMmS2 = 6279;    // v_limit^2 = kCurveAccelMmS2 * spacing
+// A fillet arc is shorter than the two tangents it replaces by this fraction
+// of their length: 1 - (pi/4) / (2 tan(pi/8)), in parts per million.
+constexpr i64 kArcShortenPpm = 51941;
+
+i32 run_length(const Map& map, PieceRef first, i32 cap);
+i32 kink_spacing(const Map& map, PieceRef arriving, PieceRef departing);
+constexpr i32 kink_tangent_mm(i32 spacing) { return min_of(spacing / 2, kKinkTangentCapMm); }
+inline i32 kink_speed_limit_mm_s(i32 spacing) { return static_cast<i32>(isqrt64(kCurveAccelMmS2 * spacing)); }
+
+// ---- Paths -----------------------------------------------------------------
+// One step of a train's path. `len` is the length of the smooth centre line
+// over this piece: the base length minus what the curve fillets cut off.
+struct PathStep {
+    PieceRef ref = 0;
+    u16 len = 0;  // mm
+    u16 kink = 0; // spacing (mm) of the kink at the entry node, 0 when the path runs straight on
+};
+
+// Fills `kink` for steps [from, end) and `len` for every step the new kinks can
+// affect: the new steps and a few before them, but never one below `first_len`
+// (steps a train has already passed keep the lengths it measured them with).
+void finish_path_steps(const Map& map, std::vector<PathStep>& steps, std::size_t from, std::size_t first_len);
+
+// ---- Track graph (derived from the map, rebuilt when track changes) ----------
+// Nodes are directed pieces, edges are the allowed connections.
+class TrackGraph {
+public:
+    void build(const Map& map);
+    u32 directed_count() const { return static_cast<u32>(keys_.size() * 2); }
+    u32 piece_count() const { return static_cast<u32>(keys_.size()); }
+    i32 find(PieceRef ref) const; // dense directed index, or -1
+    PieceRef ref_at(u32 d) const { return keys_[d >> 1] | (d & 1u); }
+    u32 succ_first(u32 d) const { return first_[d]; }
+    u32 succ_end(u32 d) const { return first_[d + 1]; }
+    u32 succ(u32 k) const { return succ_[k]; }
+
+private:
+    std::vector<PieceRef> keys_; // undirected pieces in ascending order
+    std::vector<u32> first_;
+    std::vector<u32> succ_;
+};
+
+// ---- Reservations (derived from the trains, rebuilt on load) ------------------
+// A piece is held by at most one train. Two pieces of the same tile and layer
+// exclude each other unless they are the two diagonals that never touch.
+class Reservations {
+public:
+    void reset(u32 tile_count);
+    bool can_reserve(PieceRef ref) const;
+    bool try_reserve(PieceRef ref, u32 train_index);
+    void release(PieceRef ref, u32 train_index);
+    u32 holder(PieceRef ref) const; // train index holding exactly this piece, or kNoId
+
+private:
+    std::vector<u32> slots_; // 4 per tile: surface, surface, bridge, tunnel
+};
+
+} // namespace wb

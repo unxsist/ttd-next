@@ -1,0 +1,529 @@
+// Trains, determinism, snapshots, map files and the golden replay.
+#include <algorithm>
+
+#include "test_util.h"
+
+using namespace wb;
+
+namespace {
+
+// Distance of the head along the row-6 main line, for the loop scenario (mm from x = 0).
+struct Seen {
+    int arrivals = 0;
+    int departures = 0;
+    int whistles = 0;
+    u32 first_arrival_tick = 0;
+    u32 second_arrival_tick = 0;
+};
+
+void drain(World& w, Seen& seen) {
+    for (const Event& e : w.events) {
+        if (e.type == EventType::TrainArrived) {
+            ++seen.arrivals;
+            if (seen.arrivals == 1) seen.first_arrival_tick = e.tick;
+            if (seen.arrivals == 2) seen.second_arrival_tick = e.tick;
+        } else if (e.type == EventType::TrainDeparted) {
+            ++seen.departures;
+        } else if (e.type == EventType::TrainWhistle) {
+            ++seen.whistles;
+        }
+    }
+    w.events.clear();
+}
+
+std::vector<u8> snapshot_of(const World& w) {
+    std::vector<u8> out;
+    w.save_snapshot(out);
+    return out;
+}
+
+} // namespace
+
+WB_TEST(train_runs_laps_and_stops_centred) {
+    World w;
+    const wbt::LoopScenario sc = wbt::make_loop_world(w, wbt::test_content(), 11);
+    const Train& t = *w.trains.get(sc.train);
+    WB_EXPECT(t.state == TrainState::Dwelling);
+    WB_EXPECT_EQ(t.spec.length_mm, 9600 + 6800 + 4 * 16600 + 16600);
+    Seen seen;
+    i32 top_speed = 0;
+    const u32 head_tile = w.map.tile_index(28, 6);
+    for (int i = 0; i < 30 * 60 * 12; ++i) {
+        w.step();
+        top_speed = max_of(top_speed, mm_s_from_speed_q(t.speed_q));
+        // The plan always reaches beyond the head: two legs are kept.
+        if (t.state != TrainState::Dwelling) WB_EXPECT(t.leg_count >= 1);
+        if (t.state == TrainState::Dwelling && t.dwell_left > 0) {
+            // Standing exactly where it was first placed: centred on the platform.
+            WB_EXPECT_EQ(ref_tile(t.path[t.head_idx].ref), head_tile);
+            WB_EXPECT_EQ(t.head_off, 1700);
+            WB_EXPECT_EQ(t.speed_q, 0);
+        }
+        drain(w, seen);
+    }
+    WB_EXPECT(seen.arrivals >= 4);
+    WB_EXPECT(seen.departures >= 4);
+    WB_EXPECT(seen.whistles >= 4);
+    WB_EXPECT(top_speed > 8000);                       // it gets going
+    WB_EXPECT(top_speed <= t.spec.max_speed_mm_s + 40);
+    const u32 lap = seen.second_arrival_tick - seen.first_arrival_tick;
+    WB_EXPECT(lap > 30 * 60 && lap < 30 * 240);        // between one and four minutes
+    // The path does not grow without bound.
+    WB_EXPECT(t.path.size() < 400);
+}
+
+WB_TEST(train_obeys_curve_and_line_limits) {
+    World w;
+    const wbt::LoopScenario sc = wbt::make_loop_world(w, wbt::test_content(), 11);
+    const Train& t = *w.trains.get(sc.train);
+    const i32 curve_limit = kink_speed_limit_mm_s(5 * kDiagonalMm);
+    for (int i = 0; i < 30 * 60 * 5; ++i) {
+        w.step();
+        // Whenever any part of the train is on a kink, it is within that kink's limit.
+        i64 behind = t.head_off;
+        for (u32 k = t.head_idx; k > 0 && behind <= t.spec.length_mm; --k) {
+            if (t.path[k].kink != 0) WB_EXPECT(mm_s_from_speed_q(t.speed_q) <= curve_limit + 40);
+            behind += t.path[k - 1].len;
+        }
+    }
+    WB_MUST(w, cmd::line_set_speed(sc.line, 6000));
+    for (int i = 0; i < 30 * 30; ++i) w.step(); // time to brake down to the new limit
+    for (int i = 0; i < 30 * 60 * 3; ++i) {
+        w.step();
+        WB_EXPECT(mm_s_from_speed_q(t.speed_q) <= 6040);
+    }
+}
+
+WB_TEST(train_slows_uphill) {
+    // Two straight lines, one level and one climbing a level per tile; the same train on each.
+    i64 run_mm[2] = {0, 0};
+    i32 speed[2] = {0, 0};
+    for (int variant = 0; variant < 2; ++variant) {
+        World w;
+        w.init(wbt::test_content(), 150, 8, 4, 5);
+        if (variant == 1) {
+            for (i32 x = 24; x <= 150; ++x) {
+                const i32 level = min_of(4 + (x - 24), 54);
+                for (i32 y = 0; y <= 8; ++y) w.map.set_corner(x, y, level);
+            }
+            WB_EXPECT(w.map.heights_valid());
+        }
+        Turtle turtle = Turtle::at(2, 4, kEdgeW, 2);
+        WB_EXPECT(wbt::lay(w, turtle, 140));
+        const u32 far_station = WB_MUST(w, cmd::build_station(120, 4, kAxisEW, 14, kTilePlatformA)).id;
+        const u32 line = WB_MUST(w, cmd::create_line()).id;
+        WB_MUST(w, cmd::line_add_stop(line, far_station, 0, 60));
+        const u32 train = WB_MUST(w, cmd::create_train(line)).id;
+        for (const char* v : {"loco_express_a", "tender_express_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_brake_a"})
+            WB_MUST(w, cmd::train_add_vehicle(train, w.content->find_vehicle(v)));
+        WB_MUST(w, cmd::place_train(train, 17, 4, kLayerSurface, kPieceEW, 0, 4000));
+        for (int i = 0; i < 30 * 60; ++i) w.step();
+        run_mm[variant] = w.trains.get(train)->odometer_mm;
+        speed[variant] = mm_s_from_speed_q(w.trains.get(train)->speed_q);
+    }
+    if (!(run_mm[1] > 100000 && run_mm[1] < run_mm[0] - 50000))
+        std::printf("  level: %lld mm at %d mm/s; uphill: %lld mm at %d mm/s\n", static_cast<long long>(run_mm[0]), speed[0],
+                    static_cast<long long>(run_mm[1]), speed[1]);
+    WB_EXPECT(run_mm[1] > 100000);            // it does climb
+    WB_EXPECT(run_mm[1] < run_mm[0] - 50000); // but clearly slower than on the level
+    WB_EXPECT(speed[1] < speed[0]);
+}
+
+WB_TEST(same_seed_and_commands_give_the_same_hash) {
+    u64 hashes[2] = {0, 0};
+    for (int run = 0; run < 2; ++run) {
+        World w;
+        wbt::make_loop_world(w, wbt::test_content(), 42);
+        for (int i = 0; i < 2000; ++i) w.step();
+        wbt::add_goods_train(w);
+        for (int i = 0; i < 6000; ++i) w.step();
+        hashes[run] = w.hash();
+    }
+    WB_EXPECT(hashes[0] == hashes[1]);
+    World other;
+    wbt::make_loop_world(other, wbt::test_content(), 43); // only the seed differs
+    WB_EXPECT(other.hash() != hashes[0]);
+}
+
+WB_TEST(save_load_continue_equals_uninterrupted) {
+    World straight;
+    wbt::make_loop_world(straight, wbt::test_content(), 9);
+    wbt::add_goods_train(straight);
+    World broken;
+    wbt::make_loop_world(broken, wbt::test_content(), 9);
+    wbt::add_goods_train(broken);
+    // Interrupt at awkward moments: mid-dwell, while pulling away, at speed, while braking.
+    const int cuts[] = {1, 137, 599, 640, 1500, 2977, 3001, 4444};
+    int done = 0;
+    for (const int cut : cuts) {
+        while (done < cut) {
+            straight.step();
+            broken.step();
+            ++done;
+        }
+        const std::vector<u8> bytes = snapshot_of(broken);
+        World loaded;
+        std::string err;
+        WB_EXPECT(loaded.load_snapshot(bytes.data(), bytes.size(), wbt::test_content(), &err));
+        WB_EXPECT(loaded.hash() == broken.hash());
+        WB_EXPECT(snapshot_of(loaded) == bytes); // saving again gives the same bytes
+        broken = loaded;
+        WB_EXPECT(broken.hash() == straight.hash());
+    }
+    for (int i = 0; i < 3000; ++i) {
+        straight.step();
+        broken.step();
+    }
+    WB_EXPECT(broken.hash() == straight.hash());
+    WB_EXPECT_EQ(broken.tick, straight.tick);
+}
+
+WB_TEST(snapshot_rejects_damage) {
+    World w;
+    wbt::make_loop_world(w, wbt::test_content(), 9);
+    for (int i = 0; i < 700; ++i) w.step();
+    std::vector<u8> bytes = snapshot_of(w);
+    std::string err;
+    World out;
+    WB_EXPECT(!out.load_snapshot(bytes.data(), bytes.size() - 1, wbt::test_content(), &err));
+    WB_EXPECT(!out.load_snapshot(bytes.data(), 3, wbt::test_content(), &err));
+    std::vector<u8> wrong = bytes;
+    wrong[0] ^= 0xFF;
+    WB_EXPECT(!out.load_snapshot(wrong.data(), wrong.size(), wbt::test_content(), &err));
+    wrong = bytes;
+    wrong[4] = 99; // version
+    WB_EXPECT(!out.load_snapshot(wrong.data(), wrong.size(), wbt::test_content(), &err));
+    // Random corruption must never crash; it either fails or loads something self-consistent.
+    Rng rng;
+    rng.seed(77);
+    for (int i = 0; i < 300; ++i) {
+        wrong = bytes;
+        wrong[rng.below(static_cast<u32>(wrong.size()))] = static_cast<u8>(rng.next_u32());
+        World probe;
+        if (probe.load_snapshot(wrong.data(), wrong.size(), wbt::test_content(), &err)) {
+            for (int k = 0; k < 5; ++k) probe.step();
+        }
+    }
+    WB_EXPECT(out.load_snapshot(bytes.data(), bytes.size(), wbt::test_content(), &err));
+}
+
+WB_TEST(commands_apply_on_their_tick_in_order) {
+    World a;
+    wbt::make_loop_world(a, wbt::test_content(), 5);
+    World b = a;
+    // Submitted early for tick 50 ...
+    Command c1 = cmd::build_track(40, 40, piece_bit(kPieceNS));
+    c1.tick = 50;
+    Command c2 = cmd::remove_track(40, 40, piece_bit(kPieceNS));
+    c2.tick = 50;
+    Command c3 = cmd::build_track(41, 40, piece_bit(kPieceNS));
+    c3.tick = 20;
+    a.submit(c1);
+    a.submit(c2);
+    a.submit(c3); // earlier tick, submitted later: still runs first
+    WB_EXPECT_EQ(a.queue[0].tick, 20);
+    for (int i = 0; i < 20; ++i) a.step();
+    WB_EXPECT_EQ(a.map.tile(41, 40).track, 0);
+    a.step();
+    WB_EXPECT(a.map.tile(41, 40).track != 0);
+    for (int i = 0; i < 40; ++i) a.step();
+    WB_EXPECT_EQ(a.map.tile(40, 40).track, 0); // built then removed, in submission order
+    // ... equals submitting on the tick itself.
+    for (int i = 0; i < 20; ++i) b.step();
+    b.submit(cmd::build_track(41, 40, piece_bit(kPieceNS)));
+    for (int i = 0; i < 30; ++i) b.step();
+    b.submit(cmd::build_track(40, 40, piece_bit(kPieceNS)));
+    b.submit(cmd::remove_track(40, 40, piece_bit(kPieceNS)));
+    for (int i = 0; i < 11; ++i) b.step();
+    WB_EXPECT(a.hash() == b.hash());
+    // Pending commands are part of a snapshot.
+    Command late = cmd::build_track(42, 40, piece_bit(kPieceNS));
+    late.tick = a.tick + 30;
+    a.submit(late);
+    const std::vector<u8> bytes = snapshot_of(a);
+    World loaded;
+    std::string err;
+    WB_EXPECT(loaded.load_snapshot(bytes.data(), bytes.size(), wbt::test_content(), &err));
+    for (int i = 0; i < 40; ++i) {
+        a.step();
+        loaded.step();
+    }
+    WB_EXPECT(loaded.map.tile(42, 40).track != 0);
+    WB_EXPECT(loaded.hash() == a.hash());
+}
+
+WB_TEST(two_trains_never_share_track) {
+    World w;
+    const wbt::LoopScenario sc = wbt::make_loop_world(w, wbt::test_content(), 21);
+    const u32 goods = wbt::add_goods_train(w);
+    const Train& a = *w.trains.get(sc.train);
+    const Train& b = *w.trains.get(goods);
+    // A slow goods train, so that the express catches it up on the single line.
+    WB_MUST(w, cmd::line_set_speed(b.line, 5000));
+    Seen seen;
+    const int failures_before = wbt::g_failures;
+    int blocked_ticks = 0;
+    i64 goods_start = b.odometer_mm;
+    std::vector<PieceRef> held;
+    for (int i = 0; i < 30 * 60 * 25; ++i) {
+        w.step();
+        // The pieces under and ahead of each train are held by that train alone.
+        held.clear();
+        for (const Train* t : {&a, &b}) {
+            const u32 index = t == &a ? pool_index(sc.train) : pool_index(goods);
+            for (u32 k = t->tail_idx; k <= t->res_idx; ++k) {
+                WB_EXPECT_EQ(w.res.holder(t->path[k].ref), index);
+                held.push_back(ref_key(t->path[k].ref));
+            }
+            WB_EXPECT(t->head_idx >= t->tail_idx && t->head_idx <= t->res_idx);
+        }
+        std::sort(held.begin(), held.end());
+        WB_EXPECT(std::adjacent_find(held.begin(), held.end()) == held.end());
+        if (a.state == TrainState::Blocked || b.state == TrainState::Blocked) ++blocked_ticks;
+        if (wbt::g_failures > failures_before + 10) break;
+        drain(w, seen);
+    }
+    WB_EXPECT(seen.arrivals >= 6);          // both keep running: no deadlock
+    WB_EXPECT(b.odometer_mm - goods_start > 2000000);
+    WB_EXPECT(blocked_ticks > 0);           // and they did get in each other's way
+}
+
+WB_TEST(editing_track_reroutes_or_stops_trains) {
+    World w;
+    const wbt::LoopScenario sc = wbt::make_loop_world(w, wbt::test_content(), 8);
+    const Train& t = *w.trains.get(sc.train);
+    for (int i = 0; i < 1500; ++i) w.step(); // well on its way
+    WB_EXPECT(t.state != TrainState::Dwelling);
+    // Track under or just ahead of the train cannot be removed.
+    const PieceRef head = t.path[t.head_idx].ref;
+    const i32 hx = w.map.tile_x(ref_tile(head));
+    const i32 hy = w.map.tile_y(ref_tile(head));
+    WB_EXPECT(w.validate(cmd::remove_track(hx, hy, piece_bit(ref_piece(head)))).err == Err::TrainInTheWay);
+    // Cut the loop on the far (north) side: the plan beyond is dropped and the train stops before the gap.
+    WB_MUST(w, cmd::remove_track(20, 31, piece_bit(kPieceEW)));
+    for (int i = 0; i < 30 * 240; ++i) w.step();
+    WB_EXPECT_EQ(t.speed_q, 0);
+    WB_EXPECT(t.state == TrainState::NoRoute);
+    for (u32 k = t.tail_idx; k < t.path.size(); ++k) WB_EXPECT(piece_present(w.map, t.path[k].ref));
+    // Mend it: the train finds its way again and arrives.
+    WB_MUST(w, cmd::build_track(20, 31, piece_bit(kPieceEW)));
+    Seen seen;
+    w.events.clear();
+    for (int i = 0; i < 30 * 240; ++i) w.step();
+    drain(w, seen);
+    WB_EXPECT(seen.arrivals >= 1);
+}
+
+WB_TEST(map_file_round_trip) {
+    World w;
+    wbt::make_loop_world(w, wbt::test_content(), 77);
+    wbt::add_goods_train(w);
+    Map& m = w.map;
+    // Dress it up: a pond, fields, objects, a bridge, a tunnel hill, a backdrop.
+    for (i32 y = 20; y <= 23; ++y)
+        for (i32 x = 18; x <= 22; ++x) m.set_corner(x, y, 2);
+    WB_MUST(w, cmd::set_water(18, 20, 21, 22, 3));
+    WB_MUST(w, cmd::set_ground(16, 12, 24, 18, static_cast<i32>(Ground::FieldCereal), 0x25));
+    WB_MUST(w, cmd::set_ground(25, 12, 30, 18, static_cast<i32>(Ground::RoadCobble), 0));
+    WB_MUST(w, cmd::place_object(w.content->find_object("church_a"), 28 * kTileMm, 22 * kTileMm + 4000, 0, 5));
+    WB_MUST(w, cmd::place_object(w.content->find_object("tree_oak_b"), 300000, 170000, 3, 4000000000u));
+    WB_MUST(w, cmd::place_object(w.content->find_object("hedge_straight"), 16 * kTileMm + 4000, 12 * kTileMm, 0, 1));
+    WB_MUST(w, cmd::set_forest(2, 40, 6, 44, w.content->find_object("tree_spruce_a"), 180));
+    WB_MUST(w, cmd::build_bridge(18, 21, 21, 21, 6));
+    WB_MUST(w, cmd::set_name(0, 0, "Test Valley"));
+    WB_MUST(w, cmd::set_calendar_date(1905, 131));
+    w.companies[0].name = "Valley Railway";
+    m.backdrop.cell_mm = 64000;
+    m.backdrop.origin_x_mm = -128000;
+    m.backdrop.origin_y_mm = -128000;
+    m.backdrop.w = 3;
+    m.backdrop.h = 2;
+    m.backdrop.height_dm = {10, 20, 30, 40, 50, -5};
+    m.backdrop.cover = {0, 1, 7, 7, 0, 10};
+    std::string text;
+    map_save_text(w, text);
+    World loaded;
+    std::string err;
+    const bool ok = map_load_text(loaded, wbt::test_content(), text, &err);
+    if (!ok) std::printf("  map load error: %s\n", err.c_str());
+    WB_EXPECT(ok);
+    if (!ok) return;
+    std::string again;
+    map_save_text(loaded, again);
+    WB_EXPECT(again == text);
+    // A map holds the starting state, not what trains remember of track that was
+    // edited behind them, so compare two loads rather than the edited original.
+    World second;
+    WB_EXPECT(map_load_text(second, wbt::test_content(), again, &err));
+    WB_EXPECT(loaded.hash() == second.hash());
+    WB_EXPECT_EQ(loaded.map.objects.live_count(), w.map.objects.live_count());
+    WB_EXPECT_EQ(loaded.trains.live_count(), 2);
+    WB_EXPECT(loaded.map.name == "Test Valley");
+    WB_EXPECT(loaded.cal.day_of_year() == 131 && loaded.cal.year == 1905);
+    WB_EXPECT_EQ(loaded.map.tile(19, 21).water_level, 3);
+    WB_EXPECT_EQ(loaded.map.tile(19, 21).bridge, kAxisEW);
+    for (int i = 0; i < 4000; ++i) {
+        second.step();
+        loaded.step();
+    }
+    WB_EXPECT(loaded.hash() == second.hash());
+    WB_EXPECT(loaded.trains.at(0).odometer_mm > 100000);
+    // Errors carry a line number.
+    std::string bad = text;
+    const std::size_t pos = bad.find("\ntrack ");
+    bad.replace(pos + 1, 5, "trakc");
+    WB_EXPECT(!map_load_text(loaded, wbt::test_content(), bad, &err));
+    WB_EXPECT(err.find("line ") == 0);
+}
+
+// ---- The golden replay ---------------------------------------------------------
+// tests/golden/loop.wbreplay records a game: its commands and the state hash at
+// several ticks. It must reproduce exactly, on every platform and compiler,
+// forever. If it fails, the simulation's behaviour changed. See docs/core/testing.md.
+
+WB_TEST(golden_replay) {
+    std::string text;
+    if (!read_file(wbt::data_path("golden/loop.wbreplay").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read tests/golden/loop.wbreplay");
+        return;
+    }
+    Replay rp;
+    std::string err;
+    const bool parsed = replay_parse(text, rp, &err);
+    if (!parsed) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(parsed);
+    if (!parsed) return;
+    WB_EXPECT(rp.checks.size() >= 4);
+    WB_EXPECT(rp.end_tick >= 9000);
+    World w;
+    const bool ran = replay_run(rp, wbt::test_content(), std::string_view(), w, &err);
+    if (!ran) std::printf("  %s\n  (if the change in behaviour is intended: docs/core/testing.md, \"Blessing\")\n", err.c_str());
+    WB_EXPECT(ran);
+    // Writing it back gives the same text: the format is canonical.
+    std::string again;
+    replay_write(rp, again);
+    WB_EXPECT(again == text);
+}
+
+WB_TEST(recorded_log_replays_to_the_same_state) {
+    // Record a game through World::log, then run the recording as a replay.
+    Replay rp;
+    rp.width = 48;
+    rp.height = 48;
+    rp.base_level = 4;
+    rp.seed = 99;
+    World w;
+    w.log = &rp.commands;
+    wbt::make_loop_world(w, wbt::test_content(), 99);
+    for (int i = 0; i < 900; ++i) w.step();
+    wbt::add_goods_train(w);
+    for (int i = 0; i < 2100; ++i) w.step();
+    w.log = nullptr;
+    rp.end_tick = w.tick;
+    rp.checks.push_back({w.tick, w.hash()});
+    std::string text;
+    replay_write(rp, text);
+    Replay parsed;
+    std::string err;
+    WB_EXPECT(replay_parse(text, parsed, &err));
+    World again;
+    const bool ran = replay_run(parsed, wbt::test_content(), std::string_view(), again, &err);
+    if (!ran) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(ran);
+    WB_EXPECT(again.hash() == w.hash());
+}
+
+// ---- Writing and blessing the golden replay ------------------------------------
+
+namespace wbt {
+
+namespace {
+std::string golden_path() { return data_path("golden/loop.wbreplay"); }
+} // namespace
+
+bool write_golden_replay() {
+    // A scripted game that touches most of the simulation: two trains sharing a
+    // line, a speed limit, terraforming, building and removing track under way,
+    // objects, water, a bridge, the calendar.
+    Replay rp;
+    rp.width = 48;
+    rp.height = 48;
+    rp.base_level = 4;
+    rp.seed = 19050512;
+    World w;
+    w.log = &rp.commands;
+    make_loop_world(w, test_content(), rp.seed);
+    const auto run_to = [&](u32 tick) {
+        while (w.tick < tick) w.step();
+        rp.checks.push_back({w.tick, w.hash()});
+    };
+    run_to(900);
+    const u32 goods = add_goods_train(w);
+    WB_MUST(w, cmd::line_set_speed(w.trains.get(goods)->line, 6000));
+    run_to(3000);
+    for (int i = 0; i < 9; ++i) WB_MUST(w, cmd::terraform(22, 20, 1));
+    for (int i = 0; i < 3; ++i) WB_MUST(w, cmd::terraform(40, 6, -1));
+    WB_MUST(w, cmd::set_ground(16, 10, 24, 14, static_cast<i32>(Ground::FieldRapeseed), 0x31));
+    WB_MUST(w, cmd::place_object(w.content->find_object("windmill_tower_a"), 30 * kTileMm + 4000, 20 * kTileMm + 4000, 0, 3));
+    WB_MUST(w, cmd::place_object(w.content->find_object("tree_oak_a"), 233333, 99999, 1, 12));
+    run_to(5000);
+    // A spur off the north side of the loop, and a siding with a diamond.
+    Turtle t = Turtle::at(22, 31, kEdgeE, 6);
+    lay(w, t, 1);
+    t.turn_left();
+    lay(w, t, 3);
+    t.turn_right();
+    lay(w, t, 4);
+    WB_MUST(w, cmd::build_track(30, 31, piece_bit(kPieceNS)));
+    WB_MUST(w, cmd::set_calendar_pace(9000));
+    run_to(7000);
+    WB_MUST(w, cmd::remove_track(30, 31, piece_bit(kPieceNS)));
+    for (i32 y = 40; y <= 44; ++y)
+        for (i32 x = 4; x <= 9; ++x)
+            for (int k = 0; k < 2; ++k) w.execute(cmd::terraform(x, y, -1));
+    WB_MUST(w, cmd::set_water(5, 41, 7, 42, 3));
+    WB_MUST(w, cmd::build_bridge(4, 42, 8, 42, 5));
+    WB_MUST(w, cmd::line_set_speed(w.trains.get(goods)->line, 0));
+    run_to(9500);
+    WB_MUST(w, cmd::remove_train(goods));
+    run_to(12000);
+    w.log = nullptr;
+    rp.end_tick = w.tick;
+    std::string text;
+    replay_write(rp, text);
+    if (!write_file(golden_path().c_str(), text.data(), text.size())) {
+        std::printf("cannot write %s\n", golden_path().c_str());
+        return false;
+    }
+    std::printf("wrote %s: %zu commands, %zu checks, end hash ", golden_path().c_str(), rp.commands.size(), rp.checks.size());
+    std::string hex;
+    append_hex_u64(hex, rp.checks.back().hash);
+    std::printf("%s\n", hex.c_str());
+    return g_failures == 0;
+}
+
+bool bless_golden_replay() {
+    std::string text;
+    std::string err;
+    Replay rp;
+    if (!read_file(golden_path().c_str(), text) || !replay_parse(text, rp, &err)) {
+        std::printf("cannot read %s: %s\n", golden_path().c_str(), err.c_str());
+        return false;
+    }
+    World w;
+    std::vector<ReplayCheck> computed;
+    if (!replay_run(rp, test_content(), std::string_view(), w, &err, &computed)) {
+        std::printf("replay failed: %s\n", err.c_str());
+        return false;
+    }
+    int changed = 0;
+    for (std::size_t i = 0; i < computed.size() && i < rp.checks.size(); ++i)
+        if (computed[i].hash != rp.checks[i].hash) ++changed;
+    rp.checks = computed;
+    replay_write(rp, text);
+    if (!write_file(golden_path().c_str(), text.data(), text.size())) return false;
+    std::printf("blessed %s: %d of %zu hashes changed\n", golden_path().c_str(), changed, computed.size());
+    return true;
+}
+
+} // namespace wbt

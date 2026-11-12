@@ -1,0 +1,93 @@
+# FROZEN COPY for the golden replay test. Do not edit: see docs/core/testing.md.
+# Waybill object registry: every object type a map can place.
+# Read by the simulation core (core/src/content.cpp). One line per type:
+#
+#   object <id> <category> [footprint <w> <h>] [height <m>] [edge] [water] [asset <asset id>]
+#
+#   category   building | nature | prop | life | structure
+#   footprint  tiles covered at rotation 0 (x extent, y extent). Such an object blocks its
+#              tiles: they must be level and free, and nothing else can be built there.
+#              Its position is the centre of the footprint. Without a footprint the object
+#              is free-standing decoration at any position.
+#   height     rough height in metres (bridge clearance, debug viewer shadows)
+#   edge       sits on a tile edge midpoint and runs along that edge (hedges, fences)
+#   water      may stand on water
+#   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
+#
+# Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
+# quarter turn counter-clockwise seen from above (1 = front faces east).
+
+# ---- village --------------------------------------------------------------
+object house_cottage_a      building footprint 1 1 height 8
+object house_cottage_b      building footprint 1 1 height 8
+object house_cottage_c      building footprint 1 1 height 8
+object house_terrace_a      building footprint 1 1 height 9
+object house_terrace_b      building footprint 1 1 height 9
+object house_detached_a     building footprint 1 1 height 9
+object house_detached_b     building footprint 1 1 height 9
+object house_shop_a         building footprint 1 1 height 9
+object house_shop_b         building footprint 1 1 height 9
+object house_inn_a          building footprint 2 1 height 10
+object house_school_a       building footprint 2 1 height 9
+object house_smithy_a       building footprint 1 1 height 7
+object church_a             building footprint 2 3 height 30
+object house_watermill_a    building footprint 1 1 height 9
+
+# ---- farms and landmarks ----------------------------------------------------
+object farm_house_a         building footprint 1 1 height 8
+object farm_barn_a          building footprint 2 1 height 9
+object farm_shed_a          building footprint 1 1 height 5
+object windmill_tower_a     building footprint 1 1 height 18
+
+# ---- railway ---------------------------------------------------------------
+object station_building_a   building footprint 2 1 height 12
+object station_goods_shed_a building footprint 2 1 height 8
+object station_signal_box_a prop height 7
+object station_water_tower_a prop height 8
+object station_coal_stage_a prop height 3
+object footbridge_a         structure height 7
+object prop_water_crane_a   prop height 4
+object prop_signal_semaphore_a prop height 7
+object prop_lamp_platform_a prop height 4
+object prop_bench_a         prop height 1
+object prop_luggage_a       prop height 1
+object prop_buffer_stop_a   prop height 2
+
+# ---- water -----------------------------------------------------------------
+object bridge_road_stone_a  structure footprint 1 3 height 3 water
+object weir_a               structure height 1 water
+object prop_boat_a          prop height 1 water
+object reeds_a              nature height 2 water
+
+# ---- nature ----------------------------------------------------------------
+object tree_oak_a           nature height 16 asset tree_oak_a_wood
+object tree_oak_b           nature height 17 asset tree_oak_b_wood
+object tree_oak_c           nature height 15 asset tree_oak_c_wood
+object tree_beech_a         nature height 18
+object tree_birch_a         nature height 14
+object tree_spruce_a        nature height 20
+object tree_spruce_b        nature height 16
+object tree_pine_a          nature height 17
+object tree_willow_a        nature height 11
+object tree_poplar_a        nature height 22
+object tree_apple_a         nature height 5
+object bush_a               nature height 2
+object hedge_straight       nature height 2 edge
+object fence_wood           prop height 1 edge
+object wall_stone           prop height 1 edge
+
+# ---- props -----------------------------------------------------------------
+object prop_haystack_a      prop height 3
+object prop_well_a          prop height 3
+object prop_market_stall_a  prop height 3
+object prop_cart_a          prop height 2
+object prop_gate_a          prop height 1
+object prop_coal_heap_a     prop height 2
+object prop_crate_stack_a   prop height 2
+
+# ---- life (starting positions; the renderer animates them) ---------------------
+object animal_cow_a         life height 2
+object animal_cow_b         life height 2
+object animal_cow_c         life height 1
+object animal_sheep_a       life height 1
+object animal_duck_a        life height 1 water

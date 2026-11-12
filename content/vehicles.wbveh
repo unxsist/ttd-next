@@ -1,0 +1,112 @@
+# Waybill vehicle roster, era 1905. Read by the simulation core (core/src/content.cpp).
+#
+# All lengths in millimetres, measured from the FRONT of the vehicle towards the rear.
+#   length     over couplers: vehicles in a consist touch end to end
+#   mass       kg (wagons: tare plus a typical load)
+#   power      W at the rail, 0 for unpowered vehicles
+#   tractive   N, starting tractive effort
+#   max_speed  mm/s design speed (0 = no limit of its own)
+#   brake      mm/s^2 service braking this vehicle can sustain
+#   guide      the two points that ride on the track centre line and place the body
+#   bogie      <pivot> <wheel radius> <axle offsets relative to the pivot...>   (swivels)
+#   axle       <position> <wheel radius> [driver]                              (fixed in the frame)
+#   asset      id of the 3D asset, when it differs from the vehicle id
+#
+# The names are our own. Geometry follows the art sidecars in art/export/rolling/ where they exist.
+
+vehicle loco_express_a
+  name "Kestrel class 4-4-0"
+  role loco
+  length 9600
+  mass 47000
+  power 560000
+  tractive 62000
+  max_speed 27800
+  brake 800
+  bogie 2200 525 -1100 1100
+  axle 5300 950 driver
+  axle 8000 950 driver
+  guide 2200 6650
+end
+
+vehicle tender_express_a
+  name "Kestrel six-wheel tender"
+  role tender
+  length 6800
+  mass 34000
+  brake 800
+  axle 1350 580
+  axle 3400 580
+  axle 5450 580
+  guide 1350 5450
+end
+
+vehicle loco_tank_a
+  name "Wren class 0-6-0 tank"
+  role loco
+  length 8600
+  mass 42000
+  power 300000
+  tractive 58000
+  max_speed 16700
+  brake 700
+  axle 2300 640 driver
+  axle 4150 640 driver
+  axle 6000 640 driver
+  guide 2300 6000
+end
+
+vehicle coach_bogie_a
+  name "Valley bogie coach"
+  role coach
+  length 16600
+  mass 26000
+  brake 800
+  bogie 2900 470 -1150 1150
+  bogie 13700 470 -1150 1150
+  guide 2900 13700
+end
+
+vehicle coach_brake_a
+  name "Valley brake coach"
+  role brake
+  length 16600
+  mass 27000
+  brake 800
+  bogie 2900 470 -1150 1150
+  bogie 13700 470 -1150 1150
+  guide 2900 13700
+end
+
+vehicle wagon_coal_a
+  name "Seven-plank coal wagon"
+  role wagon
+  length 6200
+  mass 14000
+  brake 550
+  axle 1500 480
+  axle 4700 480
+  guide 1500 4700
+end
+
+vehicle wagon_van_a
+  name "Covered goods van"
+  role wagon
+  length 6600
+  mass 11000
+  brake 550
+  axle 1600 480
+  axle 5000 480
+  guide 1600 5000
+end
+
+vehicle wagon_brake_a
+  name "Goods brake van"
+  role brake
+  length 6400
+  mass 16000
+  brake 700
+  axle 1500 480
+  axle 4900 480
+  guide 1500 4900
+end

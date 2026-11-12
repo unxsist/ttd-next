@@ -1,0 +1,16 @@
+// Every source file of the simulation core in one translation unit.
+//
+// Unreal compiles the core through this file (include it from the module's own
+// .cpp), and the CMake target wb_core_unity builds it on every run so that it
+// stays valid: file-local helpers must have unique names across all files.
+// tests/check_sources.cmake fails when a .cpp in this directory is not listed.
+#include "command.cpp"
+#include "content.cpp"
+#include "map.cpp"
+#include "mapfile.cpp"
+#include "replay.cpp"
+#include "route.cpp"
+#include "text.cpp"
+#include "track.cpp"
+#include "train.cpp"
+#include "world.cpp"

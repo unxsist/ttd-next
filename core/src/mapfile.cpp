@@ -1,0 +1,675 @@
+#include "wb/mapfile.h"
+
+#include <vector>
+
+#include "wb/text.h"
+
+namespace wb {
+
+namespace mapfile_impl {
+
+const char* const kPieceNames[kPieceCount] = {"ns", "ew", "ne", "se", "sw", "nw"};
+const char* const kLayerNames[3] = {"surface", "bridge", "tunnel"};
+
+bool pieces_from(std::string_view s, i32& mask) {
+    mask = 0;
+    while (!s.empty()) {
+        const std::size_t plus = s.find('+');
+        const std::string_view name = s.substr(0, plus);
+        bool found = false;
+        for (int p = 0; p < kPieceCount; ++p) {
+            if (name == kPieceNames[p]) {
+                mask |= 1 << p;
+                found = true;
+            }
+        }
+        if (!found) return false;
+        if (plus == std::string_view::npos) break;
+        s.remove_prefix(plus + 1);
+    }
+    return mask != 0;
+}
+
+void append_pieces(std::string& out, u8 mask) {
+    bool first = true;
+    for (int p = 0; p < kPieceCount; ++p) {
+        if ((mask & (1u << p)) == 0) continue;
+        if (!first) out.push_back('+');
+        out.append(kPieceNames[p]);
+        first = false;
+    }
+}
+
+bool axis_from(std::string_view s, i32& axis) {
+    if (s == "ns") axis = kAxisNS;
+    else if (s == "ew") axis = kAxisEW;
+    else return false;
+    return true;
+}
+
+int hex_digit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+enum class Section { None, Heights, Ground, GroundVar, Backdrop, BackdropCover };
+
+struct Loader {
+    World& w;
+    std::string* err;
+    int line_no = 0;
+
+    bool fail(std::string_view message) const { return text_error(err, line_no, message); }
+
+    bool run(const Command& c, u32* id = nullptr) {
+        const CmdResult r = w.execute(c);
+        if (!r.ok()) {
+            std::string msg = cmd_name(c.type);
+            msg += ": ";
+            msg += err_text(r.err);
+            if (r.x >= 0) {
+                msg += " at ";
+                append_int(msg, r.x);
+                msg += ",";
+                append_int(msg, r.y);
+            }
+            return fail(msg);
+        }
+        if (id != nullptr) *id = r.id;
+        return true;
+    }
+};
+
+} // namespace mapfile_impl
+
+bool map_load_text(World& world, ContentPtr content, std::string_view text, std::string* err) {
+    using namespace mapfile_impl;
+    Loader ld{world, err};
+    if (content == nullptr) return ld.fail("no content loaded");
+    TextScanner sc(text);
+    TextLine ln;
+    if (!sc.next(ln) || !ln.is("wbmap") || ln[1] != "1") return text_error(err, 1, "not a wbmap version 1 file");
+
+    bool sized = false;
+    bool have_heights = false;
+    Section section = Section::None;
+    i32 row = 0;
+    i32 rows_wanted = 0;
+    i32 width = 0;
+    i32 height = 0;
+    std::vector<u32> station_ids;
+    std::vector<bool> station_built;
+    std::vector<std::string> station_names;
+    std::vector<u32> line_ids;
+    Map& m = world.map;
+
+    while (sc.next(ln)) {
+        ld.line_no = ln.line_no;
+        const std::string_view k = ln[0];
+        if (k == "r") {
+            if (section == Section::None || row >= rows_wanted) return ld.fail("unexpected data row");
+            const i32 y_tile = rows_wanted - 1 - row; // rows are written north first
+            switch (section) {
+            case Section::Heights: {
+                if (static_cast<i32>(ln.size()) != width + 2) return ld.fail("wrong number of heights in row");
+                for (i32 x = 0; x <= width; ++x) {
+                    i32 v = 0;
+                    if (!parse_i32(ln[static_cast<std::size_t>(x) + 1], v) || v < 0 || v > kMaxHeight) return ld.fail("bad height");
+                    m.set_corner(x, y_tile, v);
+                }
+                break;
+            }
+            case Section::Ground: {
+                const std::string_view s = ln[1];
+                if (static_cast<i32>(s.size()) != width) return ld.fail("wrong number of ground codes in row");
+                for (i32 x = 0; x < width; ++x) {
+                    Ground g = Ground::Grass;
+                    if (!ground_from_code(s[static_cast<std::size_t>(x)], g) || g == Ground::Water)
+                        return ld.fail("unknown ground code (water is given with 'water' lines)");
+                    m.tile(x, y_tile).ground = static_cast<u8>(g);
+                }
+                break;
+            }
+            case Section::GroundVar: {
+                const std::string_view s = ln[1];
+                if (static_cast<i32>(s.size()) != width * 2) return ld.fail("wrong number of ground variants in row");
+                for (i32 x = 0; x < width; ++x) {
+                    const int hi = hex_digit(s[static_cast<std::size_t>(x) * 2]);
+                    const int lo = hex_digit(s[static_cast<std::size_t>(x) * 2 + 1]);
+                    if (hi < 0 || lo < 0) return ld.fail("bad ground variant");
+                    m.tile(x, y_tile).ground_var = static_cast<u8>(hi * 16 + lo);
+                }
+                break;
+            }
+            case Section::Backdrop: {
+                if (static_cast<i32>(ln.size()) != m.backdrop.w + 1) return ld.fail("wrong number of backdrop heights in row");
+                for (i32 x = 0; x < m.backdrop.w; ++x) {
+                    i32 v = 0;
+                    if (!parse_i32(ln[static_cast<std::size_t>(x) + 1], v) || v < -30000 || v > 30000) return ld.fail("bad backdrop height");
+                    m.backdrop.height_dm[static_cast<std::size_t>(y_tile) * static_cast<std::size_t>(m.backdrop.w) + static_cast<std::size_t>(x)] = static_cast<i16>(v);
+                }
+                break;
+            }
+            case Section::BackdropCover: {
+                const std::string_view s = ln[1];
+                if (static_cast<i32>(s.size()) != m.backdrop.w) return ld.fail("wrong number of backdrop cover codes in row");
+                for (i32 x = 0; x < m.backdrop.w; ++x) {
+                    Ground g = Ground::Grass;
+                    if (!ground_from_code(s[static_cast<std::size_t>(x)], g)) return ld.fail("unknown ground code");
+                    m.backdrop.cover[static_cast<std::size_t>(y_tile) * static_cast<std::size_t>(m.backdrop.w) + static_cast<std::size_t>(x)] = static_cast<u8>(g);
+                }
+                break;
+            }
+            default: break;
+            }
+            ++row;
+            if (row == rows_wanted && section == Section::Heights) {
+                i32 bx = 0;
+                i32 by = 0;
+                if (!m.heights_valid(&bx, &by)) {
+                    std::string msg = "heights break the slope rule at corner ";
+                    append_int(msg, bx);
+                    msg += ",";
+                    append_int(msg, by);
+                    return ld.fail(msg);
+                }
+                have_heights = true;
+            }
+            continue;
+        }
+        if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing before this line");
+        section = Section::None;
+
+        if (k == "size") {
+            if (sized) return ld.fail("size given twice");
+            if (!parse_i32(ln[1], width) || !parse_i32(ln[2], height) || width < 1 || height < 1 || width > kMaxMapSize || height > kMaxMapSize)
+                return ld.fail("bad size");
+            const std::string keep_name = m.name;
+            const u64 keep_seed = world.seed;
+            world.init(content, width, height, 0, keep_seed);
+            m.name = keep_name;
+            sized = true;
+        } else if (k == "name") {
+            m.name = std::string(ln[1]);
+        } else if (k == "seed") {
+            i64 v = 0;
+            if (!parse_i64(ln[1], v) || v < 0) return ld.fail("bad seed");
+            world.seed = static_cast<u64>(v);
+            world.rng.seed(world.seed);
+        } else if (k == "end") {
+            break;
+        } else if (!sized) {
+            return ld.fail("'size' must come first");
+        } else if (k == "calendar") {
+            i32 year = 0;
+            i32 day = 0;
+            i32 pace = 0;
+            if (!parse_i32(ln[1], year) || !parse_i32(ln[2], day) || !parse_i32(ln[3], pace) || pace == 0) return ld.fail("calendar needs: year day ticks-per-year [frozen]");
+            if (!ld.run(cmd::set_calendar_pace(pace)) || !ld.run(cmd::set_calendar_date(year, day))) return false;
+            if (ln[4] == "frozen" && !ld.run(cmd::set_calendar_pace(0))) return false;
+        } else if (k == "company") {
+            i32 idx = 0;
+            i64 money = 0;
+            if (!parse_i32(ln[1], idx) || idx < 0 || idx >= kMaxCompanies || !parse_i64(ln[3], money)) return ld.fail("company needs: index \"name\" money unlimited|limited");
+            Company& c = world.companies[idx];
+            c.active = true;
+            c.name = std::string(ln[2]);
+            c.money = money;
+            c.unlimited = ln[4] == "unlimited";
+        } else if (k == "heights") {
+            section = Section::Heights;
+            row = 0;
+            rows_wanted = height + 1;
+        } else if (k == "ground") {
+            section = Section::Ground;
+            row = 0;
+            rows_wanted = height;
+        } else if (k == "groundvar") {
+            section = Section::GroundVar;
+            row = 0;
+            rows_wanted = height;
+        } else if (k == "backdrop") {
+            Backdrop& b = m.backdrop;
+            if (!parse_i32(ln[1], b.cell_mm) || !parse_i32(ln[2], b.origin_x_mm) || !parse_i32(ln[3], b.origin_y_mm) || !parse_i32(ln[4], b.w) ||
+                !parse_i32(ln[5], b.h) || b.cell_mm < 1000 || b.w < 2 || b.h < 2 || b.w > 4096 || b.h > 4096)
+                return ld.fail("backdrop needs: cell-mm origin-x-mm origin-y-mm width height");
+            const std::size_t n = static_cast<std::size_t>(b.w) * static_cast<std::size_t>(b.h);
+            b.height_dm.assign(n, 0);
+            b.cover.assign(n, 0);
+            section = Section::Backdrop;
+            row = 0;
+            rows_wanted = b.h;
+        } else if (k == "backdropcover") {
+            if (m.backdrop.cell_mm == 0) return ld.fail("backdropcover before backdrop");
+            section = Section::BackdropCover;
+            row = 0;
+            rows_wanted = m.backdrop.h;
+        } else if (!have_heights) {
+            return ld.fail("'heights' must come before the rest of the map");
+        } else if (k == "water" || k == "forest" || k == "bridge" || k == "tunnel") {
+            i32 a[5] = {0, 0, 0, 0, 0};
+            const std::size_t nums = k == "forest" ? 4 : 5;
+            for (std::size_t i = 0; i < nums; ++i)
+                if (!parse_i32(ln[i + 1], a[i])) return ld.fail("bad number");
+            if (k == "water") {
+                if (!ld.run(cmd::set_water(a[0], a[1], a[2], a[3], a[4]))) return false;
+            } else if (k == "forest") {
+                const int type = content->find_object(ln[5]);
+                i32 density = 0;
+                if (type < 0 || !parse_i32(ln[6], density)) return ld.fail("forest needs: x0 y0 x1 y1 tree-id density");
+                if (!ld.run(cmd::set_forest(a[0], a[1], a[2], a[3], type, density))) return false;
+            } else {
+                i32 axis = 0;
+                if (ln.size() > 6 && !axis_from(ln[6], axis)) return ld.fail("bad axis");
+                if (!ld.run(k == "bridge" ? cmd::build_bridge(a[0], a[1], a[2], a[3], a[4], axis) : cmd::build_tunnel(a[0], a[1], a[2], a[3], a[4], axis)))
+                    return false;
+            }
+        } else if (k == "object") {
+            const int type = content->find_object(ln[1]);
+            i32 x = 0;
+            i32 y = 0;
+            i32 rot = 0;
+            u32 variant = 0;
+            if (type < 0) return ld.fail("unknown object id");
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !parse_i32(ln[4], rot) || !parse_u32(ln[5], variant)) return ld.fail("object needs: id x-mm y-mm rotation variant");
+            if (!ld.run(cmd::place_object(type, x, y, rot, static_cast<i32>(variant)))) return false;
+        } else if (k == "track") {
+            i32 x = 0;
+            i32 y = 0;
+            i32 mask = 0;
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || !pieces_from(ln[3], mask)) return ld.fail("track needs: x y pieces (ns, ew, ne, se, sw, nw joined by +)");
+            if (!ld.run(cmd::build_track(x, y, mask))) return false;
+        } else if (k == "station") {
+            station_ids.push_back(kNoId);
+            station_built.push_back(false);
+            station_names.emplace_back(ln[1]);
+        } else if (k == "platform") {
+            i32 n = 0;
+            i32 x = 0;
+            i32 y = 0;
+            i32 axis = 0;
+            i32 length = 0;
+            if (!parse_i32(ln[1], n) || n < 1 || n > static_cast<i32>(station_ids.size())) return ld.fail("platform refers to an unknown station number");
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !axis_from(ln[4], axis) || !parse_i32(ln[5], length)) return ld.fail("platform needs: station x y ns|ew length none|a|b|ab");
+            i32 sides = 0;
+            const std::string_view sd = ln[6];
+            if (sd == "a") sides = kTilePlatformA;
+            else if (sd == "b") sides = kTilePlatformB;
+            else if (sd == "ab") sides = kTilePlatformA | kTilePlatformB;
+            else if (sd != "none") return ld.fail("platform sides must be none, a, b or ab");
+            const std::size_t si = static_cast<std::size_t>(n - 1);
+            u32 id = kNoId;
+            if (!ld.run(cmd::build_station(x, y, axis, length, sides, station_ids[si]), &id)) return false;
+            if (!station_built[si]) {
+                station_ids[si] = id;
+                station_built[si] = true;
+                if (!station_names[si].empty() && !ld.run(cmd::set_name(1, id, station_names[si]))) return false;
+            }
+        } else if (k == "line") {
+            u32 id = kNoId;
+            i32 speed = 0;
+            if (!parse_i32(ln[2], speed)) return ld.fail("line needs: \"name\" speed-limit-mm/s");
+            if (!ld.run(cmd::create_line(), &id)) return false;
+            if (!ld.run(cmd::set_name(2, id, ln[1])) || !ld.run(cmd::line_set_speed(id, speed))) return false;
+            line_ids.push_back(id);
+        } else if (k == "stop") {
+            i32 n = 0;
+            i32 s = 0;
+            i32 platform = 0;
+            i32 dwell = 0;
+            if (!parse_i32(ln[1], n) || n < 1 || n > static_cast<i32>(line_ids.size())) return ld.fail("stop refers to an unknown line number");
+            if (!parse_i32(ln[2], s) || s < 1 || s > static_cast<i32>(station_ids.size()) || !station_built[static_cast<std::size_t>(s - 1)]) return ld.fail("stop refers to an unknown station number");
+            if (!parse_i32(ln[3], platform) || !parse_i32(ln[4], dwell)) return ld.fail("stop needs: line station platform dwell-ticks");
+            if (!ld.run(cmd::line_add_stop(line_ids[static_cast<std::size_t>(n - 1)], station_ids[static_cast<std::size_t>(s - 1)], platform, dwell))) return false;
+        } else if (k == "train") {
+            i32 n = 0;
+            i32 x = 0;
+            i32 y = 0;
+            i32 off = 0;
+            i32 layer = -1;
+            i32 piece = -1;
+            if (!parse_i32(ln[1], n) || n < 0 || n > static_cast<i32>(line_ids.size())) return ld.fail("train refers to an unknown line number");
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !parse_i32(ln[7], off)) return ld.fail("train needs: line x y layer piece fwd|rev offset-mm vehicles...");
+            for (int i = 0; i < 3; ++i)
+                if (ln[4] == kLayerNames[i]) layer = i;
+            for (int i = 0; i < kPieceCount; ++i)
+                if (ln[5] == kPieceNames[i]) piece = i;
+            if (layer < 0 || piece < 0 || (ln[6] != "fwd" && ln[6] != "rev")) return ld.fail("bad train position");
+            u32 id = kNoId;
+            if (!ld.run(cmd::create_train(n == 0 ? kNoId : line_ids[static_cast<std::size_t>(n - 1)]), &id)) return false;
+            if (ln.size() < 9) return ld.fail("train has no vehicles");
+            for (std::size_t i = 8; i < ln.size(); ++i) {
+                const int vt = content->find_vehicle(ln[i]);
+                if (vt < 0) return ld.fail("unknown vehicle id");
+                if (!ld.run(cmd::train_add_vehicle(id, vt))) return false;
+            }
+            if (!ld.run(cmd::place_train(id, x, y, layer, piece, ln[6] == "rev" ? 1 : 0, off))) return false;
+        } else {
+            return ld.fail("unknown keyword");
+        }
+    }
+    if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
+    if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
+    world.events.clear();
+    return true;
+}
+
+void map_save_text(const World& world, std::string& out) {
+    using namespace mapfile_impl;
+    const Map& m = world.map;
+    const i32 w = m.width();
+    const i32 h = m.height();
+    out.clear();
+    out += "wbmap 1\n";
+    out += "# Waybill map. Format: docs/core/formats.md. Rows of every grid run north to south.\n";
+    out += "name ";
+    append_quoted(out, m.name);
+    out += "\nseed ";
+    append_int(out, static_cast<i64>(world.seed));
+    out += "\nsize ";
+    append_int(out, w);
+    out += " ";
+    append_int(out, h);
+    out += "\ncalendar ";
+    append_int(out, world.cal.year);
+    out += " ";
+    append_int(out, world.cal.day_of_year());
+    out += " ";
+    append_int(out, world.cal.den);
+    if (world.cal.frozen) out += " frozen";
+    out += "\n";
+    for (int i = 0; i < kMaxCompanies; ++i) {
+        const Company& c = world.companies[i];
+        if (!c.active) continue;
+        out += "company ";
+        append_int(out, i);
+        out += " ";
+        append_quoted(out, c.name);
+        out += " ";
+        append_int(out, c.money);
+        out += c.unlimited ? " unlimited\n" : " limited\n";
+    }
+
+    out += "\n# Corner heights in levels (1 level = 1 m): ";
+    append_int(out, h + 1);
+    out += " rows of ";
+    append_int(out, w + 1);
+    out += ".\nheights\n";
+    for (i32 y = h; y >= 0; --y) {
+        out += "r";
+        for (i32 x = 0; x <= w; ++x) {
+            out += " ";
+            append_int(out, m.corner(x, y));
+        }
+        out += "\n";
+    }
+
+    out += "\n# Ground per tile:";
+    for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
+        if (static_cast<Ground>(g) == Ground::Water) continue;
+        out += " ";
+        out.push_back(ground_code(static_cast<Ground>(g)));
+        out += "=";
+        out += ground_name(static_cast<Ground>(g));
+    }
+    out += ". Water tiles show what lies under the water.\nground\n";
+    bool any_var = false;
+    for (i32 y = h - 1; y >= 0; --y) {
+        out += "r ";
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            const Ground g = static_cast<Ground>(t.ground);
+            out.push_back(g == Ground::Water ? ground_code(Ground::Sand) : ground_code(g));
+            any_var = any_var || t.ground_var != 0;
+        }
+        out += "\n";
+    }
+    if (any_var) {
+        out += "\n# Ground variant per tile, two hex digits: bits 0-1 row direction, 2-3 growth stage, 4-7 tone.\ngroundvar\n";
+        static const char digits[] = "0123456789abcdef";
+        for (i32 y = h - 1; y >= 0; --y) {
+            out += "r ";
+            for (i32 x = 0; x < w; ++x) {
+                const u8 v = m.tile(x, y).ground_var;
+                out.push_back(digits[v >> 4]);
+                out.push_back(digits[v & 15]);
+            }
+            out += "\n";
+        }
+    }
+
+    out += "\n# water x0 y0 x1 y1 level\n";
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.ground != static_cast<u8>(Ground::Water)) continue;
+            i32 x1 = x;
+            while (x1 + 1 < w && m.tile(x1 + 1, y).ground == static_cast<u8>(Ground::Water) && m.tile(x1 + 1, y).water_level == t.water_level) ++x1;
+            out += "water ";
+            append_int(out, x);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_int(out, x1);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_int(out, t.water_level);
+            out += "\n";
+            x = x1;
+        }
+    }
+    bool forest_header = false;
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.forest_type == 0) continue;
+            i32 x1 = x;
+            while (x1 + 1 < w && m.tile(x1 + 1, y).forest_type == t.forest_type && m.tile(x1 + 1, y).forest_density == t.forest_density) ++x1;
+            if (!forest_header) out += "\n# forest x0 y0 x1 y1 tree-id density(0-255)\n";
+            forest_header = true;
+            out += "forest ";
+            append_int(out, x);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_int(out, x1);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            out += world.content->objects[t.forest_type - 1u].id;
+            out += " ";
+            append_int(out, t.forest_density);
+            out += "\n";
+            x = x1;
+        }
+    }
+
+    out += "\n# track x y pieces\n";
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.track == 0) continue;
+            out += "track ";
+            append_int(out, x);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_pieces(out, t.track);
+            out += "\n";
+        }
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        // Maximal rows of bridge (pass 0) or tunnel (pass 1) tiles with one axis and level.
+        for (i32 y = 0; y < h; ++y) {
+            for (i32 x = 0; x < w; ++x) {
+                const Tile& t = m.tile(x, y);
+                const u8 axis = pass == 0 ? t.bridge : t.tunnel;
+                const i8 level = pass == 0 ? t.bridge_level : t.tunnel_level;
+                if (axis == kAxisNone) continue;
+                const i32 dx = axis == kAxisEW ? 1 : 0;
+                const i32 dy = axis == kAxisNS ? 1 : 0;
+                const auto same = [&](i32 tx, i32 ty) {
+                    if (!m.has_tile(tx, ty)) return false;
+                    const Tile& o = m.tile(tx, ty);
+                    return pass == 0 ? (o.bridge == axis && o.bridge_level == level) : (o.tunnel == axis && o.tunnel_level == level);
+                };
+                if (same(x - dx, y - dy)) continue;
+                i32 n = 1;
+                while (same(x + dx * n, y + dy * n)) ++n;
+                out += pass == 0 ? "bridge " : "tunnel ";
+                append_int(out, x);
+                out += " ";
+                append_int(out, y);
+                out += " ";
+                append_int(out, x + dx * (n - 1));
+                out += " ";
+                append_int(out, y + dy * (n - 1));
+                out += " ";
+                append_int(out, level);
+                out += axis == kAxisNS ? " ns\n" : " ew\n";
+            }
+        }
+    }
+
+    out += "\n# station \"name\", then its tracks: platform station-number x y ns|ew length sides\n";
+    out += "# (sides: a = platform on the west or south side of the track, b = east or north side)\n";
+    std::vector<i32> station_number(world.stations.slot_count(), 0);
+    i32 next_station = 0;
+    for (u32 i = 0; i < world.stations.slot_count(); ++i) {
+        if (!world.stations.alive_at(i)) continue;
+        const Station& st = world.stations.at(i);
+        station_number[i] = ++next_station;
+        out += "station ";
+        append_quoted(out, st.name);
+        out += "\n";
+        std::vector<PlatformRun> runs;
+        world.station_runs(st, runs);
+        for (const PlatformRun& run : runs) {
+            const i32 dx = run.axis == kAxisEW ? 1 : 0;
+            const i32 dy = run.axis == kAxisNS ? 1 : 0;
+            const i32 x0 = m.tile_x(run.first_tile);
+            const i32 y0 = m.tile_y(run.first_tile);
+            i32 start = 0;
+            while (start < run.tiles) {
+                const u8 sides = static_cast<u8>(m.tile(x0 + dx * start, y0 + dy * start).flags & (kTilePlatformA | kTilePlatformB));
+                i32 n = 1;
+                while (start + n < run.tiles && (m.tile(x0 + dx * (start + n), y0 + dy * (start + n)).flags & (kTilePlatformA | kTilePlatformB)) == sides) ++n;
+                out += "platform ";
+                append_int(out, station_number[i]);
+                out += " ";
+                append_int(out, x0 + dx * start);
+                out += " ";
+                append_int(out, y0 + dy * start);
+                out += run.axis == kAxisNS ? " ns " : " ew ";
+                append_int(out, n);
+                out += sides == 0 ? " none" : (sides == kTilePlatformA ? " a" : (sides == kTilePlatformB ? " b" : " ab"));
+                out += "\n";
+                start += n;
+            }
+        }
+    }
+
+    out += "\n# line \"name\" speed-limit-mm/s, then: stop line-number station-number platform dwell-ticks\n";
+    std::vector<i32> line_number(world.lines.slot_count(), 0);
+    i32 next_line = 0;
+    for (u32 i = 0; i < world.lines.slot_count(); ++i) {
+        if (!world.lines.alive_at(i)) continue;
+        const Line& l = world.lines.at(i);
+        line_number[i] = ++next_line;
+        out += "line ";
+        append_quoted(out, l.name);
+        out += " ";
+        append_int(out, l.speed_limit_mm_s);
+        out += "\n";
+        for (const LineStop& s : l.stops) {
+            if (!world.stations.valid(s.station)) continue;
+            out += "stop ";
+            append_int(out, line_number[i]);
+            out += " ";
+            append_int(out, station_number[pool_index(s.station)]);
+            out += " ";
+            append_int(out, s.platform);
+            out += " ";
+            append_int(out, s.dwell_ticks);
+            out += "\n";
+        }
+    }
+
+    out += "\n# train line-number x y layer piece fwd|rev head-offset-mm vehicles (front first)\n";
+    for (u32 i = 0; i < world.trains.slot_count(); ++i) {
+        if (!world.trains.alive_at(i)) continue;
+        const Train& t = world.trains.at(i);
+        if (t.state == TrainState::Limbo || t.path.empty()) continue;
+        const PieceRef head = t.path[t.head_idx].ref;
+        out += "train ";
+        append_int(out, world.lines.valid(t.line) ? line_number[pool_index(t.line)] : 0);
+        out += " ";
+        append_int(out, m.tile_x(ref_tile(head)));
+        out += " ";
+        append_int(out, m.tile_y(ref_tile(head)));
+        out += " ";
+        out += kLayerNames[ref_layer(head)];
+        out += " ";
+        out += kPieceNames[ref_piece(head)];
+        out += ref_dir(head) != 0 ? " rev " : " fwd ";
+        append_int(out, t.head_off);
+        for (const u16 v : t.vehicles) {
+            out += " ";
+            out += world.content->vehicles[v].id;
+        }
+        out += "\n";
+    }
+
+    out += "\n# object id x-mm y-mm rotation variant\n";
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        out += "object ";
+        out += world.content->objects[o.type].id;
+        out += " ";
+        append_int(out, o.x_mm);
+        out += " ";
+        append_int(out, o.y_mm);
+        out += " ";
+        append_int(out, o.rot);
+        out += " ";
+        append_int(out, o.variant);
+        out += "\n";
+    }
+
+    const Backdrop& b = m.backdrop;
+    if (b.cell_mm > 0) {
+        out += "\n# Scenery beyond the map edge: heights in decimetres on a coarse grid.\n";
+        out += "# backdrop cell-mm origin-x-mm origin-y-mm width height\nbackdrop ";
+        append_int(out, b.cell_mm);
+        out += " ";
+        append_int(out, b.origin_x_mm);
+        out += " ";
+        append_int(out, b.origin_y_mm);
+        out += " ";
+        append_int(out, b.w);
+        out += " ";
+        append_int(out, b.h);
+        out += "\n";
+        for (i32 y = b.h - 1; y >= 0; --y) {
+            out += "r";
+            for (i32 x = 0; x < b.w; ++x) {
+                out += " ";
+                append_int(out, b.height_dm[static_cast<std::size_t>(y) * static_cast<std::size_t>(b.w) + static_cast<std::size_t>(x)]);
+            }
+            out += "\n";
+        }
+        out += "backdropcover\n";
+        for (i32 y = b.h - 1; y >= 0; --y) {
+            out += "r ";
+            for (i32 x = 0; x < b.w; ++x)
+                out.push_back(ground_code(static_cast<Ground>(b.cover[static_cast<std::size_t>(y) * static_cast<std::size_t>(b.w) + static_cast<std::size_t>(x)])));
+            out += "\n";
+        }
+    }
+    out += "end\n";
+}
+
+} // namespace wb

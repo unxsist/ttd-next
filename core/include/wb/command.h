@@ -1,0 +1,150 @@
+// Commands: the only way game state changes. A command is a plain value that
+// names the tick it applies on and the company that issued it. It can be
+// validated without being executed (cost, or the reason it would fail).
+#pragma once
+
+#include <string_view>
+
+#include "wb/types.h"
+
+namespace wb {
+
+enum class CmdType : u8 {
+    Nop = 0,
+    // Land
+    Terraform = 1,       // a0 corner x, a1 corner y, a2 delta (+1 or -1). Neighbours follow to keep the slope rule.
+    SetGround = 2,       // a0..a3 tile rectangle x0 y0 x1 y1 (inclusive), a4 Ground, a5 ground_var
+    SetWater = 3,        // a0..a3 tile rectangle, a4 water level
+    SetForest = 4,       // a0..a3 tile rectangle, a4 object type index of the tree (or -1 to clear), a5 density 0..255
+    PlaceObject = 5,     // a0 object type index, a1 x mm, a2 y mm, a3 rotation (quarter turns), a4 variant seed
+    RemoveObject = 6,    // a0 object id
+    // Track
+    BuildTrack = 7,      // a0 x, a1 y, a2 piece mask (bit 1 << Piece)
+    RemoveTrack = 8,     // a0 x, a1 y, a2 piece mask
+    BuildBridge = 9,     // a0 x0, a1 y0, a2 x1, a3 y1 (a straight row of tiles), a4 deck level,
+                         // a5 Axis (only needed for a single tile, where the row has no direction)
+    RemoveBridge = 10,   // a0 x0, a1 y0, a2 x1, a3 y1
+    BuildTunnel = 11,    // a0 x0, a1 y0, a2 x1, a3 y1, a4 track level, a5 Axis (single tile only)
+    RemoveTunnel = 12,   // a0 x0, a1 y0, a2 x1, a3 y1
+    BuildStation = 13,   // a0 x, a1 y (first tile), a2 Axis, a3 length in tiles, a4 platform flags
+                         // (kTilePlatformA | kTilePlatformB), a5 station id to extend or -1 for a new one
+    RemoveStation = 14,  // a0..a3 tile rectangle: those tiles stop being station tiles
+    // Lines and trains
+    CreateLine = 15,     // result id = line
+    DeleteLine = 16,     // a0 line
+    LineAddStop = 17,    // a0 line, a1 station, a2 platform (0 any, n = the n-th track of the station), a3 dwell ticks
+    LineClearStops = 18, // a0 line
+    LineSetSpeed = 19,   // a0 line, a1 speed limit in mm/s (0 = none)
+    CreateTrain = 20,    // a0 line or -1; result id = train
+    TrainAddVehicle = 21,// a0 train, a1 vehicle type index (appended at the rear; only before placing)
+    PlaceTrain = 22,     // a0 train, a1 x, a2 y, a3 (layer << 4) | (piece << 1) | direction, a4 head offset mm
+    RemoveTrain = 23,    // a0 train
+    TrainSetLine = 24,   // a0 train, a1 line or -1
+    // World
+    SetCalendarPace = 25,// a0 ticks per calendar year (0 freezes the calendar)
+    SetCalendarDate = 26,// a0 year, a1 day of the year (0..364)
+    SetName = 27,        // a0 kind (0 map, 1 station, 2 line, 3 company), a1 id; text = the name
+    Count = 28
+};
+
+struct Command {
+    u32 tick = 0;      // the tick this command applies on (0 = as soon as possible)
+    u8 company = 0;
+    CmdType type = CmdType::Nop;
+    i32 a[6] = {0, 0, 0, 0, 0, 0};
+    char text[32] = {}; // zero-terminated, only used by SetName
+};
+
+enum class Err : u16 {
+    Ok = 0,
+    UnknownCommand,
+    BadArgument,
+    OutOfMap,
+    NeedsFlatLand,
+    SlopeNotAllowed,   // track needs level land, or a one-level ramp along a straight piece
+    HeightLimit,
+    ObjectInTheWay,
+    TrackInTheWay,
+    WaterInTheWay,
+    StationInTheWay,
+    TrainInTheWay,
+    AlreadyBuilt,
+    NothingThere,
+    NotOwner,
+    NoClearance,       // a bridge needs room above what it crosses
+    NoCover,           // a tunnel needs ground above it
+    NotAligned,
+    NotStraight,
+    UnknownType,
+    NoSuchEntity,
+    NotEnoughMoney,
+    TrackTooShort,
+    TrainNotReady,
+    TooMany,
+    Count
+};
+
+const char* err_text(Err e);
+const char* cmd_name(CmdType t);
+bool cmd_from_name(std::string_view name, CmdType& out);
+
+struct CmdResult {
+    Err err = Err::Ok;
+    i64 cost = 0;      // what executing costs (or would cost); negative is income
+    u32 id = kNoId;    // entity created, when there is one
+    i32 x = -1;        // where it failed, when that is a place
+    i32 y = -1;
+    bool ok() const { return err == Err::Ok; }
+};
+
+// ---- Factories: the readable way to make commands ----------------------------
+namespace cmd {
+
+inline Command make(CmdType t, i32 a0 = 0, i32 a1 = 0, i32 a2 = 0, i32 a3 = 0, i32 a4 = 0, i32 a5 = 0) {
+    Command c;
+    c.type = t;
+    c.a[0] = a0; c.a[1] = a1; c.a[2] = a2; c.a[3] = a3; c.a[4] = a4; c.a[5] = a5;
+    return c;
+}
+inline Command terraform(i32 cx, i32 cy, i32 delta) { return make(CmdType::Terraform, cx, cy, delta); }
+inline Command set_ground(i32 x0, i32 y0, i32 x1, i32 y1, i32 ground, i32 var) { return make(CmdType::SetGround, x0, y0, x1, y1, ground, var); }
+inline Command set_water(i32 x0, i32 y0, i32 x1, i32 y1, i32 level) { return make(CmdType::SetWater, x0, y0, x1, y1, level); }
+inline Command set_forest(i32 x0, i32 y0, i32 x1, i32 y1, i32 type, i32 density) { return make(CmdType::SetForest, x0, y0, x1, y1, type, density); }
+inline Command place_object(i32 type, i32 x_mm, i32 y_mm, i32 rot, i32 variant) { return make(CmdType::PlaceObject, type, x_mm, y_mm, rot, variant); }
+inline Command remove_object(u32 id) { return make(CmdType::RemoveObject, static_cast<i32>(id)); }
+inline Command build_track(i32 x, i32 y, i32 piece_mask) { return make(CmdType::BuildTrack, x, y, piece_mask); }
+inline Command remove_track(i32 x, i32 y, i32 piece_mask) { return make(CmdType::RemoveTrack, x, y, piece_mask); }
+inline Command build_bridge(i32 x0, i32 y0, i32 x1, i32 y1, i32 level, i32 axis = 0) { return make(CmdType::BuildBridge, x0, y0, x1, y1, level, axis); }
+inline Command remove_bridge(i32 x0, i32 y0, i32 x1, i32 y1) { return make(CmdType::RemoveBridge, x0, y0, x1, y1); }
+inline Command build_tunnel(i32 x0, i32 y0, i32 x1, i32 y1, i32 level, i32 axis = 0) { return make(CmdType::BuildTunnel, x0, y0, x1, y1, level, axis); }
+inline Command remove_tunnel(i32 x0, i32 y0, i32 x1, i32 y1) { return make(CmdType::RemoveTunnel, x0, y0, x1, y1); }
+inline Command build_station(i32 x, i32 y, i32 axis, i32 length, i32 platforms, u32 station = kNoId) {
+    return make(CmdType::BuildStation, x, y, axis, length, platforms, static_cast<i32>(station));
+}
+inline Command remove_station(i32 x0, i32 y0, i32 x1, i32 y1) { return make(CmdType::RemoveStation, x0, y0, x1, y1); }
+inline Command create_line() { return make(CmdType::CreateLine); }
+inline Command delete_line(u32 line) { return make(CmdType::DeleteLine, static_cast<i32>(line)); }
+inline Command line_add_stop(u32 line, u32 station, i32 platform, i32 dwell_ticks) {
+    return make(CmdType::LineAddStop, static_cast<i32>(line), static_cast<i32>(station), platform, dwell_ticks);
+}
+inline Command line_clear_stops(u32 line) { return make(CmdType::LineClearStops, static_cast<i32>(line)); }
+inline Command line_set_speed(u32 line, i32 mm_s) { return make(CmdType::LineSetSpeed, static_cast<i32>(line), mm_s); }
+inline Command create_train(u32 line = kNoId) { return make(CmdType::CreateTrain, static_cast<i32>(line)); }
+inline Command train_add_vehicle(u32 train, i32 vehicle_type) { return make(CmdType::TrainAddVehicle, static_cast<i32>(train), vehicle_type); }
+inline Command place_train(u32 train, i32 x, i32 y, i32 layer, i32 piece, i32 dir, i32 offset_mm) {
+    return make(CmdType::PlaceTrain, static_cast<i32>(train), x, y, (layer << 4) | (piece << 1) | (dir & 1), offset_mm);
+}
+inline Command remove_train(u32 train) { return make(CmdType::RemoveTrain, static_cast<i32>(train)); }
+inline Command train_set_line(u32 train, u32 line) { return make(CmdType::TrainSetLine, static_cast<i32>(train), static_cast<i32>(line)); }
+inline Command set_calendar_pace(i32 ticks_per_year) { return make(CmdType::SetCalendarPace, ticks_per_year); }
+inline Command set_calendar_date(i32 year, i32 day_of_year) { return make(CmdType::SetCalendarDate, year, day_of_year); }
+inline Command set_name(i32 kind, u32 id, std::string_view name) {
+    Command c = make(CmdType::SetName, kind, static_cast<i32>(id));
+    std::size_t n = name.size() < sizeof(c.text) - 1 ? name.size() : sizeof(c.text) - 1;
+    for (std::size_t i = 0; i < n; ++i) c.text[i] = name[i];
+    return c;
+}
+
+} // namespace cmd
+
+} // namespace wb

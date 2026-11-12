@@ -24,7 +24,8 @@ import unreal  # noqa: E402
 from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, get_or_create, import_file, load, log  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
-MANIFEST = os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
+# WB_MANIFEST: write the manifest somewhere else (an import running in a second checkout writes the first one's).
+MANIFEST = os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
 PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_", "M_Foliage"), ("emit_", "M_Emit"), ("m_", "M_Asset")]
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)

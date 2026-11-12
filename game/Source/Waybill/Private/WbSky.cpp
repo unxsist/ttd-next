@@ -229,8 +229,9 @@ void AWbSky::Apply(float DeltaTime)
 	if (CloudMaterial)
 	{
 		// Parameter names of the cloud material: see Tools/Editor/build_materials.py (MI_Cloud).
-		CloudMaterial->SetScalarParameterValue(TEXT("Coverage"), State.CloudCover);
-		CloudMaterial->SetScalarParameterValue(TEXT("WbWindTime"), float(WindTime));
+		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), State.CloudCover);
+		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.05f));
+		CloudMaterial->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 30.0f));
 	}
 
 	FPostProcessSettings& S = Post->Settings;

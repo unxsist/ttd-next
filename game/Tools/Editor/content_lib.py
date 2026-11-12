@@ -41,6 +41,20 @@ def load(path):
     return unreal.load_asset(path) if EAL.does_asset_exist(path) else None
 
 
+def get_or_create(name, path, cls, factory):
+    """Reuses the asset when it exists (rebuilding in place keeps every reference to it alive;
+    deleting assets from a headless commandlet is unreliable), creates it otherwise."""
+    asset = load(f"{path}/{name}")
+    if asset is not None and isinstance(asset, cls):
+        return asset, False
+    if asset is not None:
+        EAL.delete_asset(f"{path}/{name}")
+    asset = ASSET_TOOLS.create_asset(name, path, cls, factory)
+    if asset is None:
+        raise RuntimeError(f"could not create {path}/{name}")
+    return asset, True
+
+
 def import_file(filename, dest_path, dest_name=None, replace=True):
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", filename)
@@ -88,12 +102,15 @@ class Graph:
 
     def __init__(self, path, name, function=False, **props):
         full = f"{path}/{name}"
-        ensure_deleted(full)
         self.is_function = function
         if function:
-            self.mat = ASSET_TOOLS.create_asset(name, path, unreal.MaterialFunction, unreal.MaterialFunctionFactoryNew())
+            self.mat, created = get_or_create(name, path, unreal.MaterialFunction, unreal.MaterialFunctionFactoryNew())
+            if not created:
+                MEL.delete_all_material_expressions_in_function(self.mat)
         else:
-            self.mat = ASSET_TOOLS.create_asset(name, path, unreal.Material, unreal.MaterialFactoryNew())
+            self.mat, created = get_or_create(name, path, unreal.Material, unreal.MaterialFactoryNew())
+            if not created:
+                MEL.delete_all_material_expressions(self.mat)
         self.path = full
         for k, v in props.items():
             self.mat.set_editor_property(k, v)
@@ -164,7 +181,8 @@ class Graph:
         props = dict(input_name=name, input_type=types[kind], sort_priority=order)
         if preview is not None:
             props["use_preview_value_as_default"] = True
-            props["preview_value"] = unreal.Vector4f(*(tuple(preview) + (0.0,) * (4 - len(preview))))
+            v = tuple(preview) + (0.0,) * (4 - len(preview))
+            props["preview_value"] = struct(unreal.Vector4f, x=v[0], y=v[1], z=v[2], w=v[3])
         return self.node(unreal.MaterialExpressionFunctionInput, **props)
 
     def fn_output(self, name, src, pin="", order=0):
@@ -193,9 +211,9 @@ class Graph:
 
 
 def make_instance(parent, path, name, scalars=None, vectors=None, textures=None, switches=None):
-    full = f"{path}/{name}"
-    ensure_deleted(full)
-    mi = ASSET_TOOLS.create_asset(name, path, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mi, created = get_or_create(name, path, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    if not created:
+        MEL.clear_all_material_instance_parameters(mi)
     MEL.set_material_instance_parent(mi, parent)
     for k, v in (scalars or {}).items():
         MEL.set_material_instance_scalar_parameter_value(mi, k, v)

@@ -19,7 +19,7 @@ import sys
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
-from content_lib import (ASSET_TOOLS, EAL, F1, F2, F3, GEN, MAT, MEL, MP, TEX, TEXTURE_DIR, Graph, ensure_deleted,  # noqa: E402
+from content_lib import (ASSET_TOOLS, EAL, F1, F2, F3, GEN, MAT, MEL, MP, TEX, TEXTURE_DIR, Graph, get_or_create,  # noqa: E402
                          import_texture, load, log, make_instance, struct)
 import wb_hlsl  # noqa: E402
 
@@ -44,9 +44,7 @@ def world_index():
 
 
 def build_mpc():
-    path = f"{MAT}/MPC_Season"
-    ensure_deleted(path)
-    mpc = ASSET_TOOLS.create_asset("MPC_Season", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    mpc, _ = get_or_create("MPC_Season", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     scalars = {"Season": 0.0, "Snow": 0.0, "Leaf": 1.0, "Blossom": 0.0, "Flowers": 1.0, "GrassDry": 0.0, "CropGrowth": 1.0,
                "CropRipe": 0.0, "Stubble": 0.0, "RapeBloom": 1.0, "WindTime": 0.0, "WindStrength": 1.0}
     vectors = {"FoliageTint": (1, 1, 1, 1), "FoliageTint2": (1, 1, 1, 1), "GrassTint": (1, 1, 1, 1), "WindDir": (1, 0, 0, 0), "SunDir": (0, 0, 1, 0)}
@@ -116,9 +114,7 @@ def build_terrain_arrays(index):
     arrays = {}
     C = unreal.TextureCompressionSettings
     for kind, asset_name, comp, srgb in (("albedo", "TA_TerrainD", C.TC_DEFAULT, True), ("normal", "TA_TerrainN", C.TC_NORMALMAP, False), ("orm", "TA_TerrainORM", C.TC_MASKS, False)):
-        path = f"{TEX}/{asset_name}"
-        ensure_deleted(path)
-        arr = ASSET_TOOLS.create_asset(asset_name, TEX, unreal.Texture2DArray, unreal.Texture2DArrayFactory())
+        arr, _ = get_or_create(asset_name, TEX, unreal.Texture2DArray, unreal.Texture2DArrayFactory())
         arr.set_editor_property("source_textures", sources[kind])
         arr.set_editor_property("compression_settings", comp)
         arr.set_editor_property("srgb", srgb)

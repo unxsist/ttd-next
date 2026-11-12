@@ -103,7 +103,7 @@ def inner_paint(shirt="white", waistcoat=None, tie=None, belt=None, belt_z=1.06,
     return paint_where(*rules, default=shirt)
 
 
-def skirt_fn(top=1.08, hem=0.035, r_top=(0.120, 0.100), r_hip=(0.197, 0.163), r_hem=(0.285, 0.30), folds=9, fold_amp=0.02, back=0.05, sway=(0.0, 0.0),
+def skirt_fn(top=1.08, hem=0.035, r_top=(0.120, 0.100), r_hip=(0.197, 0.163), r_hem=(0.285, 0.30), folds=9, fold_amp=0.027, back=0.05, sway=(0.0, 0.0),
              phase=0.0, grow=0.0):
     """A long bell skirt of 1905: fitted over the hips, flaring like a trumpet to the hem, with uneven folds that deepen downward."""
     def fn(P):
@@ -344,8 +344,8 @@ def build_person(spec, voxel=0.0045):
     if lower == "trousers":
         F.ell((0, 0.005, B["pelvis_z"] - 0.03), (B["hip_r"][0] + 0.004, B["hip_r"][1] + 0.002, 0.125), lp, k=0.0, frame=T, cloth=0.003)
         for sd in (1, -1):
-            F.cap(hips[sd], knees[sd], 0.092, 0.070, lp, k=0.045, cloth=0.007)
-            F.cap(knees[sd], ankles[sd] + np.array([0, 0, 0.012]), 0.068, 0.060, lp, k=0.03, cloth=0.007)
+            F.cap(hips[sd], knees[sd], 0.092, 0.071, lp, k=0.045, cloth=0.009, cloth_f=(10.0, 10.0, 5.0))
+            F.cap(knees[sd], ankles[sd] + np.array([0, 0, 0.012]), 0.069, 0.061, lp, k=0.03, cloth=0.009, cloth_f=(10.0, 10.0, 6.0))
     elif lower == "dress_short":      # a child's legs under a short dress
         lgp = out.get("legs_paint", "charcoal")
         for sd in (1, -1):
@@ -365,7 +365,7 @@ def build_person(spec, voxel=0.0045):
                "frock": dict(hem=0.56, flare=0.040, vee=(1.43, 1.30, 0.050)),
                "coat": dict(hem=0.98, flare=0.0, vee=(1.43, 1.30, 0.045), grow=0.012)}[top]
         cfg.update(out.get("top_cfg", {}))
-        F.local(jacket_fn(B, **cfg), tl, th, tp, frame=T, cloth=0.006)
+        F.local(jacket_fn(B, **cfg), tl, th, tp, frame=T, cloth=0.008, cloth_f=(9.0, 9.0, 6.0))
         nb = out.get("buttons", {"jacket": 2, "waistcoat": 4, "uniform": 5, "frock": 4, "coat": 3}[top])
         bp = out.get("button_paint", "black")
         ztop = (cfg["vee"][1] - 0.035) if cfg.get("vee") else 1.40
@@ -492,21 +492,21 @@ def build_person(spec, voxel=0.0045):
             el, wr = ik2(sh, tgt, B["uarm"], B["farm"], pl)
             fd = (wr - el) / np.linalg.norm(wr - el)
         r0, r1, r2 = 0.058 + wide, 0.049 + wide, 0.042 + wide
-        F.cap(sh, el, r0, r1, sleeve, k=0.03, cloth=0.006)
+        F.cap(sh, el, r0, r1, sleeve, k=0.03, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
         if out.get("shawl"):
             F.cap(sh, sh + (el - sh) * 0.72, r0 + 0.022, r1 + 0.026, out["shawl"], k=0.03, cloth=0.006)
         if rolled:
             F.cap(el, el + fd * 0.05, r1 + 0.006, r1 + 0.004, sleeve, k=0.0)
             F.cap(el, wr, 0.040, 0.031, skin, k=0.01)
         else:
-            F.cap(el, wr - fd * 0.01, r1, r2, sleeve, k=0.025, cloth=0.006)
+            F.cap(el, wr - fd * 0.01, r1, r2, sleeve, k=0.025, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
             cuff = out.get("cuff", "white" if (sex == "m" and top in ("jacket", "frock", "uniform")) else None)
             if cuff:
                 F.cap(wr - fd * 0.02, wr + fd * 0.012, r2 - 0.005, r2 - 0.006, cuff, k=0.0)
         hands[sd] = wr + fd * 0.055
         if a[-1] != "nohand":
             hp_ = out.get("gloves", skin)
-            F.cap(wr, wr + fd * 0.085, 0.030, 0.025, hp_, k=0.012)
+            F.cap(wr, wr + fd * 0.094, 0.034, 0.028, hp_, k=0.012)
             th_ = np.cross(fd, np.array([0.0, 0.0, 1.0]))
             F.cap(wr + fd * 0.03, wr + fd * 0.07 - np.array([0, 0.028, 0.0]), 0.013, 0.011, hp_, k=0.012)
     info.update(hands={k_: (v * s).tolist() for k_, v in hands.items()}, pelvis=(pelvis * s).tolist())

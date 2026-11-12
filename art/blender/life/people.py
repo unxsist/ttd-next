@@ -72,7 +72,7 @@ PEOPLE = [
          carry=[("umbrella", -1)]),
     dict(id="person_woman_c", sex="f", height=1.59, seed=23, about="a countrywoman in a grey-green dress, a white apron, a shawl and a bonnet, a basket on her arm",
          pose=dict(weight=-1, head=(-8, 4, 0), arm_l=("fk", 6, 5, 86, 10), arm_r=("fk", -2, 6, 12, 3)),
-         outfit=dict(top="dress", top_paint="grey_green", lower="skirt", lower_paint="grey_green", apron="white", shawl="ochre", hat="bonnet",
+         outfit=dict(top="dress", top_paint="grey_green", lower="skirt", lower_paint="grey_green", apron="white", shawl="brick", hat="bonnet",
                      hat_paints=("cream", "cream", "cream"), hair="none", hat_z=1.70, skirt_cfg=dict(r_hem=(0.275, 0.285), fold_amp=0.022, folds=10)),
          carry=[("basket", 1, "red")]),
     dict(id="person_child_a", sex="f", height=1.26, head_k=1.19, seed=31, about="a girl of about eight in a blue dress with a white pinafore and a straw hat",
@@ -98,8 +98,8 @@ PEOPLE = [
     dict(id="person_seated_a", sex="m", height=1.74, seed=51, about="a man in a flat cap sitting on a bench with a folded paper",
          pose=dict(stance="sit", seat_h=0.46, torso=(-3.0, 0.0, 0.0), head=(0, 14, 0), feet_out=0.40, ankles=(0.0, 0.06),
                    arm_l=("ik", (0.13, -0.27, 1.13), (1.0, 0.3, -0.6)), arm_r=("ik", (-0.13, -0.27, 1.13), (-1.0, 0.3, -0.6))),
-         outfit=dict(top="jacket", top_paint="navy", waistcoat="grey", tie="ochre", lower_paint="khaki", hat="flatcap", hat_paints=("grey", "grey", "red"),
-                     hair_paint="hair_grey", shoes="leather_dark"),
+         outfit=dict(top="jacket", top_paint="navy", waistcoat="grey", tie="ochre", lower_paint="khaki", hat="flatcap", hat_paints=("tweed", "tweed", "red"),
+                     hair_paint="hair_brown", shoes="leather_dark"),
          carry=[("paper", 1)]),
     dict(id="person_seated_b", sex="f", height=1.62, seed=52, about="a woman in a mauve skirt sitting on a bench with a bag on her lap",
          pose=dict(stance="sit", seat_h=0.46, torso=(-2.0, 0.0, 0.0), head=(18, 0, 0), feet_out=0.36,
@@ -124,10 +124,7 @@ for i in (1, 2, 3):
 
 def build(spec, review_it=True, debug=False):
     high, info = figure.build_person(spec)
-    low = C.sdf.low_from_high(high, spec.get("tris", 2850), spec["id"])
-    C.shapes.cleanup(low)
-    low.data.validate()
-    low.data.shade_smooth()
+    low = C.game_mesh(high, spec.get("tris", 2850), spec["id"])
     pose = spec.get("pose", {})
     seated = pose.get("stance") == "sit"
     extra = {"about": spec.get("about", ""), "height": round(info["height"], 3)}
@@ -142,7 +139,7 @@ def build(spec, review_it=True, debug=False):
                  "the feet reach forward (-Y). Put the origin on the bench's seat anchor.")
     if spec.get("pose_set"):
         notes += f" Pose {spec['pose_index']} of the walking pose set '{spec['pose_set']}': the renderer swaps the meshes of a set in place."
-    ob = C.finish(spec["id"], "life", low, [high], sculpt=True, tex=512, notes=notes, extra=extra, ground=False, plan_kind=None)
+    ob = C.finish(spec["id"], "life", low, [high], sculpt=True, tex=512, notes=notes, extra=extra, ground=False, plan_kind=None, wash=1.35, edge=0.65)
     C.shapes.remove(high)
     if debug:
         C.rig.render_view([ob], C.wb.out("debug", spec["id"] + "_a.png"), az=205, el=12, res=900)

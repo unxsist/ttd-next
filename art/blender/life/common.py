@@ -32,6 +32,13 @@ from ttd import wb  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(os.getcwd(), "work", "life")          # bake maps: stay on the build PC
+if "cpu" in ARGS:      # --cpu: bake and render on the CPU (when the GPU is busy with other jobs this is the faster road)
+    def _cpu(scene=None, want_gpu=True):
+        scene = scene or bpy.context.scene
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        return "CPU"
+    compat.setup_hip = _cpu
 SUMMARY = {}
 T0 = time.time()
 
@@ -76,7 +83,7 @@ PAINT = {
     "leather": ((0.36, 0.19, 0.09), 0.55, 0.0, 0.9),
     "leather_dark": ((0.21, 0.12, 0.07), 0.50, 0.0, 0.9),
     "wicker": ((0.66, 0.48, 0.24), 0.85, 0.0, 1.2),
-    "wood": ((0.52, 0.36, 0.20), 0.85, 0.0, 1.1),
+    "wood": ((0.58, 0.36, 0.17), 0.80, 0.0, 1.1),
     "wood_pale": ((0.70, 0.56, 0.36), 0.85, 0.0, 1.1),
     "wood_dark": ((0.27, 0.18, 0.11), 0.85, 0.0, 1.0),
     "wood_grey": ((0.47, 0.43, 0.37), 0.90, 0.0, 1.1),
@@ -90,7 +97,7 @@ PAINT = {
     "iron": ((0.085, 0.09, 0.10), 0.45, 0.0, 0.6),
     "iron_green": ((0.06, 0.17, 0.11), 0.42, 0.0, 0.7),
     "steel": ((0.52, 0.53, 0.55), 0.38, 1.0, 0.9),
-    "zinc": ((0.62, 0.65, 0.67), 0.42, 1.0, 1.0),
+    "zinc": ((0.66, 0.68, 0.69), 0.52, 1.0, 1.0),
     "brass": ((0.86, 0.62, 0.22), 0.30, 1.0, 0.8),
     "copper": ((0.80, 0.42, 0.24), 0.32, 1.0, 0.8),
     "stone": ((0.66, 0.62, 0.54), 0.92, 0.0, 1.1),
@@ -127,6 +134,12 @@ INDEX = {n: i for i, n in enumerate(NAMES)}
 _srgb = np.array([PAINT[n][0] for n in NAMES], np.float32)
 PAL_LIN = np.where(_srgb <= 0.04045, _srgb / 12.92, ((_srgb + 0.055) / 1.055) ** 2.4).astype(np.float32)
 PAL_SURF = np.array([[PAINT[n][1], PAINT[n][2], min(PAINT[n][3] / 1.5, 1.0)] for n in NAMES], np.float32)
+# How strongly a paint shows the grain of the timber under it (the shared world texture timber_dark): bare wood fully, painted boards faintly.
+GRAIN = {"wood": 1.0, "wood_pale": 1.0, "wood_dark": 1.0, "wood_grey": 1.0, "paint_green": 0.4, "paint_red": 0.4, "paint_cream": 0.4, "paint_white": 0.4, "paint_blue": 0.4,
+         "paint_claret": 0.35, "paint_yellow": 0.4}
+PAL_AUX = np.array([[GRAIN.get(n, 0.0), 0.0, 0.0] for n in NAMES], np.float32)
+GRAIN_TEX = os.path.join(lib.ROOT, "art", "2d", "world", "timber_dark", "albedo.png")
+GRAIN_SIZE = (1.83, 1.80)      # metres the swatch covers (art/2d/world/README.md); 11 boards across, grain along v
 
 
 def pidx(name):
@@ -144,7 +157,7 @@ def set_paint(ob, idx, value_jitter=None):
     col = PAL_LIN[idx]
     if value_jitter is not None:
         col = np.clip(col * np.asarray(value_jitter, np.float32).reshape(-1, 1), 0.0, 1.0)
-    for name, rgb in (("paint", col), ("surf", PAL_SURF[idx])):
+    for name, rgb in (("paint", col), ("surf", PAL_SURF[idx]), ("aux", PAL_AUX[idx])):
         if name in me.color_attributes:
             me.color_attributes.remove(me.color_attributes[name])
         a = me.color_attributes.new(name, "FLOAT_COLOR", "POINT")
@@ -157,6 +170,17 @@ def tint(ob, paint, jitter=0.0, seed=0):
     rng = random.Random(seed)
     k = 1.0 + rng.uniform(-jitter, jitter)
     set_paint(ob, paint, np.full(len(ob.data.vertices), k, np.float32))
+    if GRAIN.get(paint):       # metre UVs (u across, v along the grain); every part picks its own board of the swatch and its own place along it
+        if not ob.data.uv_layers:
+            uv.box_metres(ob)
+        import zlib
+        key = repr((paint, seed, len(ob.data.vertices), round(float(ob.data.vertices[0].co.x), 3), round(float(ob.data.vertices[0].co.z), 3)))
+        rr = random.Random(zlib.crc32(key.encode()))
+        a, _ = compat.active_uv_data(ob)
+        a = a.copy()
+        a[:, 0] = np.clip(a[:, 0] - a[:, 0].min(), 0.0, 9.5) + 10.0 * rr.randrange(0, 11)
+        a[:, 1] += rr.uniform(0.0, GRAIN_SIZE[1])
+        compat.set_uv_data(ob, a)
     ob["paint"] = paint
     return ob
 
@@ -327,6 +351,31 @@ class Field:
         return ob
 
 
+def game_mesh(high, tris, name):
+    """The decimated game mesh of a sculpt, made watertight again: collapse decimation sometimes leaves a lone vertex or a small hole."""
+    import bmesh
+    low = sdf.low_from_high(high, tris, name)
+    bm = bmesh.new()
+    bm.from_mesh(low.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    wire = [e for e in bm.edges if not e.link_faces]
+    if wire:
+        bmesh.ops.delete(bm, geom=wire, context="EDGES")
+    edges = [e for e in bm.edges if e.is_boundary]
+    if edges:
+        bmesh.ops.holes_fill(bm, edges=edges, sides=0)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(low.data)
+    bm.free()
+    low.data.validate()
+    low.data.update()
+    low.data.shade_smooth()
+    return low
+
+
 def paint_where(*rules, default="grey"):
     """A paint function from (predicate(P) -> bool array, paint name) rules; the first rule that holds wins."""
     def fn(P):
@@ -374,25 +423,26 @@ def rod(path, r=0.02, paint="iron", n=8, name="rod", subdiv=0, flat=None, vj=0.0
     return tint(ob, paint, vj, seed)
 
 
-def wheel(radius=0.6, width=0.07, spokes=12, hub_r=0.11, hub_w=0.2, paint="wood", tyre="iron", hub="wood_dark", seed=0, name="wheel"):
+def wheel(radius=0.6, width=0.07, spokes=12, hub_r=0.11, hub_w=0.2, paint="wood", tyre="iron", hub="wood_dark", seed=0, name="wheel", seg=None):
     """A spoked cart wheel in the YZ plane, axle along X, centred on the origin: felloe, iron tyre, turned hub, tapered spokes.
     Returns a list of painted parts."""
     rng = random.Random(seed)
     parts = []
+    seg = seg or (32 if radius > 0.4 else 16)
     fel = 0.075 * radius / 0.6 + 0.02
     rim = shapes.lathe([(radius - fel, -width / 2), (radius - 0.012, -width / 2), (radius - 0.006, -width / 2 + 0.006), (radius - 0.006, width / 2 - 0.006),
-                        (radius - 0.012, width / 2), (radius - fel, width / 2), (radius - fel - 0.008, width / 2 - 0.012), (radius - fel - 0.008, -width / 2 + 0.012)],
-                       36, name=name + "_felloe", close_bottom=False)
+                        (radius - 0.012, width / 2), (radius - fel, width / 2), (radius - fel - 0.008, width / 2 - 0.012), (radius - fel - 0.008, -width / 2 + 0.012), (radius - fel, -width / 2)],
+                       seg, name=name + "_felloe", close_bottom=False)
     _close_ring(rim)
     shapes.smooth_shade(rim, 40.0)
     parts.append(tint(at(rim, rot=(0, 90, 0)), paint, 0.04, seed))
     ty = shapes.lathe([(radius - 0.014, -width / 2 - 0.004), (radius, -width / 2 - 0.004), (radius + 0.004, -width / 2 + 0.004), (radius + 0.004, width / 2 - 0.004),
-                       (radius, width / 2 + 0.004), (radius - 0.014, width / 2 + 0.004)], 36, name=name + "_tyre", close_bottom=False)
+                       (radius, width / 2 + 0.004), (radius - 0.014, width / 2 + 0.004), (radius - 0.014, -width / 2 - 0.004)], seg, name=name + "_tyre", close_bottom=False)
     _close_ring(ty)
     shapes.smooth_shade(ty, 40.0)
     parts.append(tint(at(ty, rot=(0, 90, 0)), tyre, 0.0, seed))
     hb = shapes.lathe([(0.0, -hub_w / 2), (hub_r * 0.55, -hub_w / 2), (hub_r * 0.62, -hub_w / 2 + 0.015), (hub_r, -hub_w * 0.18), (hub_r, hub_w * 0.18),
-                       (hub_r * 0.7, hub_w / 2 - 0.02), (hub_r * 0.5, hub_w / 2), (0.0, hub_w / 2)], 16, name=name + "_hub")
+                       (hub_r * 0.7, hub_w / 2 - 0.02), (hub_r * 0.5, hub_w / 2), (0.0, hub_w / 2)], 12, name=name + "_hub")
     shapes.smooth_shade(hb, 40.0)
     parts.append(tint(at(hb, rot=(0, 90, 0)), hub, 0.0, seed))
     a0 = rng.uniform(0, 360)
@@ -410,6 +460,7 @@ def wheel(radius=0.6, width=0.07, spokes=12, hub_r=0.11, hub_w=0.2, paint="wood"
 def _close_ring(ob):
     """A lathe whose profile is a closed loop leaves the seam between its last and first ring open: bridge it."""
     import bmesh
+    return shapes.cleanup(ob, merge=2e-4)
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     edges = [e for e in bm.edges if e.is_boundary]
@@ -443,6 +494,14 @@ def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, pref
     d = os.path.join(WORK, asset_id)
     os.makedirs(d, exist_ok=True)
     shapes.triangulate(low)
+    grain = (not sculpt) and len(low.data.uv_layers) > 0 and os.path.exists(GRAIN_TEX)
+    if grain:
+        src, layer = compat.active_uv_data(low)
+        compat.set_uv_data(low, src.copy(), "metres")
+        low.data.uv_layers.active = layer
+        layer.active_render = True
+    elif not low.data.uv_layers:
+        low.data.uv_layers.new(name="UVMap")
     st = uv.smart(low, 66.0, 0.012 if tex <= 512 else 0.008)
     maps = ("normal", "ao", "curvature") if sculpt else ("ao", "edge")
     srcs = highs if sculpt else None
@@ -455,6 +514,23 @@ def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, pref
     bpy.data.materials.remove(em)
     ao = np.clip(baked["ao"]["array"][..., 0], 0.0, 1.0)
     lin = np.clip(paint[..., :3], 0.0, 1.0)
+    if grain:
+        em = bake.emit_attribute_material("aux")
+        aux = bake.bake_one(low, [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)
+        bpy.data.materials.remove(em)
+        coords = bake.uv_coords(low, "metres", tex, margin=8)
+        uv.drop_layer(low, "metres")
+        g = img.to_lin(img.load(GRAIN_TEX)[..., :3])
+        board = np.mod(np.floor(coords[..., 0] / 10.0), 11.0)
+        w = 0.125
+        t = np.mod(coords[..., 0], 2 * w)
+        t = np.where(t < w, t, 2 * w - t)
+        pitch = GRAIN_SIZE[0] / 11.0
+        tc = np.stack([(board * pitch + 0.02 + t) / GRAIN_SIZE[0], coords[..., 1] / GRAIN_SIZE[1]], -1)
+        gs = bake.sample_tiled(g, tc, (1.0, 1.0))[..., :3]
+        ratio = gs / np.maximum(g.reshape(-1, 3).mean(0), 1e-4)
+        k = np.clip(aux[..., 0:1], 0.0, 1.0)
+        lin = np.clip(lin * (1.0 + (ratio - 1.0) * 1.7 * k), 0.0, 1.0)
     # a ray that found no sculpt leaves a black texel: every paint has some roughness, so roughness 0 marks the misses; fill them from their neighbours
     valid = (surf[..., 0] > 0.05).astype(np.float32)
     if valid.min() < 0.5:
@@ -534,6 +610,9 @@ def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1
             low["part"] = asset_id
             rep = report.check([low], plan, verbose=False)
             info["report_failed"] = [f for f in rep["failed"]]
+            for c in rep["checks"]:
+                if not c["pass"]:
+                    print("LIFE check", asset_id, c["check"], str(c["detail"])[:260].replace("\n", " "))
         st = _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, 0.12 if sculpt else extrusion * 2.5, prefix)
         info["uv"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in st.items() if k in ("px_per_m", "uv_coverage", "stretch_p95")}
         if smooth is not None:
@@ -575,7 +654,7 @@ def hide(obs, state=True):
         o.hide_viewport = state
 
 
-def review(obs, name, shots=("far", "near"), figure=True, res=(1280, 720), samples=64, az=195.0, **kw):
+def review(obs, name, shots=("far", "near"), figure=True, res=(960, 540), samples=36, az=195.0, **kw):
     """The game-camera review renders of one asset (or a group): <name>_far.jpg, <name>_near.jpg under TTD_OUT/review."""
     obs = obs if isinstance(obs, (list, tuple)) else [obs]
     for s in shots:

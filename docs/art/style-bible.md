@@ -110,11 +110,13 @@ and weather pull local colours toward each other, as they do in a real place.
 
 ## Light
 
-One curated sun per season, no day/night cycle. Spring and the default: sun about 35 degrees
-above the horizon from the west-south-west while the default camera looks north, so the light
-rakes across from the left: long soft shadows that describe every form, drifting
-cloud shadows across the land, a little warm haze in the distance. Global illumination fills the
-shadows with bounced colour.
+One curated sun per season, no day/night cycle. Spring and the default: the camera looks
+north-east, along the diagonal of the tile grid (the classic view of the genre: grid-aligned
+fields, streets and track read as diamonds, never as boxes), and the sun stands about 35
+degrees up in the west-north-west, so the light rakes across from the left and a little from
+behind: west faces lit, south faces in soft shade filled by bounced light, long shadows falling
+toward the lower right, steam and tree crowns rimmed with light. Drifting cloud shadows across
+the land, a little warm haze in the distance.
 
 ## Camera
 

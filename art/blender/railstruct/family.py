@@ -88,10 +88,10 @@ def viaduct_scene():
     water.data.materials.append(water_mat)
     rs.preview_tints(True)
     kw = dict(ground=False, figure=False)
-    wb.gamecam(obs, wb.out("family_viaduct_01_far.jpg"), shot=(170.0, 105.0, 2.0, 30.0), az=247.0, target=(0, 0, -6.5), **kw)
-    wb.gamecam(obs, wb.out("family_viaduct_02_side.jpg"), shot=(150.0, 100.0, 2.8, 12.0), az=262.0, target=(0, 0, -7.0), **kw)
-    wb.gamecam(obs, wb.out("family_viaduct_03_near.jpg"), shot=(42.0, 70.0, 2.8, 20.0), az=232.0, target=(0, 2.0, -5.0), **kw)
-    wb.gamecam(obs, wb.out("family_viaduct_04_gamecam.jpg"), shot="far", az=215.0, target=(0, 0, -6.0), **kw)
+    rs.gamecam(obs, wb.out("family_viaduct_01_far.jpg"), shot=(170.0, 105.0, 2.0, 30.0), az=247.0, target=(0, 0, -6.5), **kw)
+    rs.gamecam(obs, wb.out("family_viaduct_02_side.jpg"), shot=(150.0, 100.0, 2.8, 12.0), az=262.0, target=(0, 0, -7.0), **kw)
+    rs.gamecam(obs, wb.out("family_viaduct_03_near.jpg"), shot=(42.0, 70.0, 2.8, 20.0), az=232.0, target=(0, 2.0, -5.0), **kw)
+    rs.gamecam(obs, wb.out("family_viaduct_04_gamecam.jpg"), shot="far", az=215.0, target=(0, 0, -6.0), **kw)
 
 
 # ---------------------------------------------------------------- the station
@@ -156,9 +156,9 @@ def station_scene():
     for o in [stn] + list(built.values()):
         o.hide_render = True
     rs.preview_tints(True)
-    wb.gamecam(obs, wb.out("family_station_01_far.jpg"), shot=(170.0, 85.0, 1.8, 40.0), target=(-3.0, -12.0, 2.0), figure=False)
-    wb.gamecam(obs, wb.out("family_station_02_near.jpg"), shot=(48.0, 70.0, 2.4, 30.0), az=200.0, target=(-5.0, -8.0, 3.0), figure=False)
-    wb.gamecam(obs, wb.out("family_station_03_mid_east.jpg"), shot=(80.0, 100.0, 2.0, 34.0), az=150.0, target=(2.0, -11.0, 3.0), figure=False)
+    rs.gamecam(obs, wb.out("family_station_01_far.jpg"), shot=(170.0, 85.0, 1.8, 40.0), target=(-3.0, -12.0, 2.0), figure=False)
+    rs.gamecam(obs, wb.out("family_station_02_near.jpg"), shot=(48.0, 70.0, 2.4, 30.0), az=200.0, target=(-5.0, -8.0, 3.0), figure=False)
+    rs.gamecam(obs, wb.out("family_station_03_mid_east.jpg"), shot=(80.0, 100.0, 2.0, 34.0), az=150.0, target=(2.0, -11.0, 3.0), figure=False)
 
 
 def main():

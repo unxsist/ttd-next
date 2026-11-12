@@ -351,16 +351,16 @@ def main():
     if "noexport" not in rs.ARGS:
         rs.export_asset(ob, "station_building_a", anchors=g.anchors, footprint=[2, 1], notes=NOTES, extra=EXTRA)
     rs.preview_tints(True)
-    wb.gamecam(ob, wb.out("station_building_a_01_far.jpg"), shot="far")
-    wb.gamecam(ob, wb.out("station_building_a_02_near.jpg"), shot="near")
+    rs.gamecam(ob, wb.out("station_building_a_01_far.jpg"), shot="far")
+    rs.gamecam(ob, wb.out("station_building_a_02_near.jpg"), shot="near")
     if "fast" not in rs.ARGS:
-        wb.gamecam(ob, wb.out("station_building_a_03_macro.jpg"), shot="macro", az=205.0, target=(4.9, -2.3, 4.3), figure=False)
-        wb.gamecam(ob, wb.out("station_building_a_06_macro_canopy.jpg"), shot="macro", target=(-2.2, -2.6, 3.0), figure=False)
-        wb.gamecam(ob, wb.out("station_building_a_04_road.jpg"), shot="mid", az=20.0)
-        wb.gamecam(ob, wb.out("station_building_a_05_near_east.jpg"), shot="near", az=150.0, target=(4.0, -1.5, 4.0))
+        rs.gamecam(ob, wb.out("station_building_a_03_macro.jpg"), shot="macro", az=205.0, target=(4.9, -2.3, 4.3), figure=False)
+        rs.gamecam(ob, wb.out("station_building_a_06_macro_canopy.jpg"), shot="macro", target=(-2.2, -2.6, 3.0), figure=False)
+        rs.gamecam(ob, wb.out("station_building_a_04_road.jpg"), shot="mid", az=20.0)
+        rs.gamecam(ob, wb.out("station_building_a_05_near_east.jpg"), shot="near", az=150.0, target=(4.0, -1.5, 4.0))
         views = {"front": {"az": 180, "el": 0, "index": 0}, "side": {"az": 90, "el": 0, "index": 1}, "three": {"az": 215, "el": 35, "index": 2}}
         try:        # the pairwise critique: the concept's three-quarter view against the same view of the asset, in both orders
-            view = wb.gamecam(ob, wb.out("station_building_a_view.png"), shot=(62.0, 85.0, 16.0, 35.0), az=215.0, tilt_shift=False, res=(1280, 1280))
+            view = rs.gamecam(ob, wb.out("station_building_a_view.png"), shot=(62.0, 85.0, 16.0, 35.0), az=215.0, tilt_shift=False, res=(1280, 1280))
             rig.pair(rig.concept_crop(CONCEPT, 2), view, wb.out("station_building_a_pair"), ("CONCEPT", "RENDER"))
         except Exception as e:  # noqa: BLE001
             print("pair failed:", repr(e))

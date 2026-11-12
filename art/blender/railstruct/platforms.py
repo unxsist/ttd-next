@@ -116,11 +116,18 @@ def build_canopy(seed=3):
         with g.at(M=rs.roof_frame(p0, along, up)):
             g.box(P, (0, 0, -0.085), (8.0, S, -0.004), tint=CREAM_LT, skip=("-x", "+x"))
             n = 14
+            SG = S * 0.56                 # zinc below, a band of glazing above it up to the ridge
             for i in range(n):
-                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, S, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z", "-x", "+x"))
-            for i in range(1, n + 1):       # a roll on every joint; the one on the module boundary belongs to this module's far end
+                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, SG, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z", "-x", "+x"))
+                a, b = i * 8.0 / n + 0.03, (i + 1) * 8.0 / n - 0.03
+                g.poly("glass_window", [(a, SG + 0.03, 0.022), (b, SG + 0.03, 0.022), (b, S - 0.07, 0.022), (a, S - 0.07, 0.022)], (0, 0, 1))
+            g.box(P, (0.0, SG, 0.0), (8.0, SG + 0.05, 0.05), ch=0.012, tint=CREAM_LT, skip=("-x", "+x"))            # the glazing's bottom rail
+            g.box(P, (0.0, S - 0.09, 0.0), (8.0, S, 0.04), tint=CREAM_LT, skip=("-x", "+x"))
+            g.poly("nosnow_paint", [(0.0, SG, 0.004), (8.0, SG, 0.004), (8.0, S, 0.004), (0.0, S, 0.004)], (0, 0, 1), (0.06, 0.06, 0.055))      # dark under the glass
+            for i in range(1, n + 1):       # a roll (below) and a glazing bar (above) on every joint; the one on the module boundary belongs to this module's far end
                 x = i * 8.0 / n if side > 0 else (i - 1) * 8.0 / n
-                g.box("m_matte", (x - 0.024, -0.02, 0.008), (x + 0.024, S, 0.052), ch=0.012, tint=g.jit(ZINC, 0.05))
+                g.box("m_matte", (x - 0.024, -0.02, 0.008), (x + 0.024, SG + 0.01, 0.052), ch=0.012, tint=g.jit(ZINC, 0.05))
+                g.box(P, (x - 0.02, SG + 0.04, 0.006), (x + 0.02, S - 0.02, 0.05), ch=0.01, tint=CREAM_LT)
             for yy in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5):
                 g.box(P, (yy - 0.04, 0.05, -0.22), (yy + 0.04, S, -0.08), ch=0.008, tint=CREAM)
         xe = side * CAN_HALF

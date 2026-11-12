@@ -75,45 +75,98 @@ MATS = {
     "nosnow_stone": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain", tile=1.5),
     "nosnow_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar", tile=2.4),
 }
+# Textured slots. `world` names a texture of the shared world library (art/2d/world, built on the build PC into C:\ttd\textures\world):
+# the walls here are the same brick and ashlar as the village's. `tex` is this area's own swatch, used for what the library
+# does not have (dressed stone without joints) and as the fall-back when the library is not there.
 TEX_SRC = {"brick_rail": "swatch_brick_rail", "limestone_plain": "swatch_limestone_plain", "limestone_ashlar": "swatch_limestone_ashlar"}
 TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limestone_plain": dict(normal=0.5, rough=(0.82, -0.05, 0.03)),
             "limestone_ashlar": dict(normal=1.1, rough=(0.82, -0.06, 0.03))}
 TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4}
+WORLD = {"brick_rail": "brick_red", "limestone_ashlar": "limestone_ashlar"}          # own swatch -> the world texture used instead
+MATCH = {"limestone_plain": "limestone_ashlar"}                                     # own swatch -> world texture whose colour it is levelled to
+WORLD_LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 TEX_DIR = os.path.join(lib.ROOT, "art", "work", "railstruct", "tex")
 _tex_cache = {}
+_world_index = None
+USED_TEXTURES = {}          # slot texture -> where it came from, for the asset log
+
+
+def world_entry(name):
+    """The world library's index entry for a texture, or None when the library (or the texture) is not there."""
+    global _world_index
+    if _world_index is None:
+        try:
+            import json
+            with open(os.path.join(WORLD_LIB, "index.json"), encoding="utf-8") as f:
+                _world_index = {e["name"]: e for e in json.load(f)["textures"]}
+        except Exception as e:  # noqa: BLE001
+            print("texture: no world library at", WORLD_LIB, repr(e))
+            _world_index = {}
+    e = _world_index.get(name)
+    if e and all(os.path.exists(os.path.join(WORLD_LIB, e["files"][k])) for k in ("albedo", "normal", "orm")):
+        return e
+    return None
+
+
+def _hex_lin(h):
+    c = np.array([int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5)], np.float32)
+    return img.to_lin(c)
 
 
 def texture_set(name):
-    """Processes the GPT swatch `name` once (delight, heal the seams, derive normal and roughness) and returns the three PNG
-    paths (albedo, normal, ORM), or None when the swatch isn't there yet."""
+    """The three maps of a textured slot and the metres one tile covers: (albedo, normal, ORM, (tile_u, tile_v)), or None.
+    From the shared world library when it has the texture; otherwise this area's GPT swatch, processed once (delight,
+    heal the seams, grade, derive normal and roughness)."""
     if name in _tex_cache:
         return _tex_cache[name]
-    src = os.path.join(lib.ROOT, "art", "2d", "railstruct", TEX_SRC[name], name + ".png")
     res = None
-    if os.path.exists(src):
-        os.makedirs(TEX_DIR, exist_ok=True)
-        a, n, o = (os.path.join(TEX_DIR, f"{name}_v5_{k}.png") for k in ("a", "n", "orm"))
-        if not (os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(src)):
-            import asset_textures as tex
-            opts = TEX_OPTS[name]
-            rgb = img.load(src)[..., :3]
-            alb, nrm, r, h, info = tex.process_swatch(rgb, TEX_TILE[name], 1024, opts["normal"], opts["rough"])
-            print("texture:", name, info["seam_before"], "->", info["seam_after"], info["gates"])
-            # grade the swatch into the key art's palette (maps derived from the GPT image, nothing painted): the limestone
-            # came back mustard under the warm sun, the brick a little too orange
-            lum = alb.mean(-1, keepdims=True)
-            if name.startswith("limestone"):
-                alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
-            else:
-                alb = np.clip((lum + (alb - lum) * 0.90) * np.array([0.93, 0.90, 0.90], np.float32), 0.0, 1.0)
-            img.save(a, alb)
-            img.save(n, nrm)
-            bake.pack_orm(1.0, r, 0.0, o)
-        res = (a, n, o)
+    we = world_entry(WORLD[name]) if name in WORLD else None
+    if we:
+        res = tuple(os.path.join(WORLD_LIB, we["files"][k]) for k in ("albedo", "normal", "orm")) + ((float(we["covers_m"][0]), float(we["covers_m"][1])),)
+        USED_TEXTURES[name] = "world/" + WORLD[name]
+        print("texture:", name, "-> world library", WORLD[name], we["covers_m"])
     else:
-        print("texture:", name, "is not there yet, the slot stays a flat colour")
+        src = os.path.join(lib.ROOT, "art", "2d", "railstruct", TEX_SRC[name], name + ".png")
+        if os.path.exists(src):
+            os.makedirs(TEX_DIR, exist_ok=True)
+            me = world_entry(MATCH[name]) if name in MATCH else None
+            tag = ("m" + me["mean_colour"].strip("#")) if (me and me.get("mean_colour")) else "v5"
+            a, n, o = (os.path.join(TEX_DIR, f"{name}_{tag}_{k}.png") for k in ("a", "n", "orm"))
+            if not (os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(src)):
+                import asset_textures as tex
+                opts = TEX_OPTS[name]
+                rgb = img.load(src)[..., :3]
+                alb, nrm, r, h, info = tex.process_swatch(rgb, TEX_TILE[name], 1024, opts["normal"], opts["rough"])
+                print("texture:", name, info["seam_before"], "->", info["seam_after"], info["gates"])
+                # grade the swatch into the key art's palette (maps derived from the GPT image, nothing painted)
+                lum = alb.mean(-1, keepdims=True)
+                if tag != "v5":          # level the dressed stone to the world library's limestone, so trim and walling are one stone
+                    lin = img.to_lin(alb)
+                    lin = lin * (_hex_lin(me["mean_colour"]) / np.maximum(lin.reshape(-1, 3).mean(0), 1e-4)) * 1.06
+                    alb = np.clip(img.to_srgb(lin), 0.0, 1.0)
+                elif name.startswith("limestone"):
+                    alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
+                else:
+                    alb = np.clip((lum + (alb - lum) * 0.90) * np.array([0.93, 0.90, 0.90], np.float32), 0.0, 1.0)
+                img.save(a, alb)
+                img.save(n, nrm)
+                bake.pack_orm(1.0, r, 0.0, o)
+            res = (a, n, o, (TEX_TILE[name], TEX_TILE[name]))
+            USED_TEXTURES[name] = "railstruct/" + TEX_SRC[name] + ("" if tag == "v5" else " levelled to world/" + MATCH[name])
+        else:
+            print("texture:", name, "is not there yet, the slot stays a flat colour")
     _tex_cache[name] = res
     return res
+
+
+def slot_tile(slot):
+    """Metres covered by one tile of a slot's texture, (u, v); (1, 1) for flat slots."""
+    spec = MATS[slot]
+    if spec.get("tex"):
+        t = texture_set(spec["tex"])
+        if t:
+            return t[3]
+    return (1.0, 1.0)
 
 
 def material(name):
@@ -488,7 +541,8 @@ class Geo:
             me.color_attributes.active_color = ca
             me.color_attributes.render_color_index = 0
             # box UVs in metres / tile
-            tile = np.repeat(np.array([MATS[self.fmat[i]].get("tile", 1.0) for i in idx], np.float64), tot)
+            tiles = {m_: slot_tile(m_) for m_ in slots}
+            tile = np.repeat(np.array([tiles[self.fmat[i]] for i in idx], np.float64), tot, 0)
             uvo = np.repeat(np.array([self.fuvo[i] for i in idx], np.float64), tot, 0)
             # walls of any heading: u runs along the wall's own horizontal direction (z x n), v is height, so courses stay level
             # and a bond is not squashed on a wing wall set at an angle; everything flatter than 60 degrees is mapped from above
@@ -497,7 +551,7 @@ class Geo:
             nrm = np.maximum(np.sqrt(tx * tx + ty * ty), 1e-9)
             u = np.where(vert, (P[:, 0] * tx + P[:, 1] * ty) / nrm, P[:, 0])
             w = np.where(vert, P[:, 2], P[:, 1])
-            uv = np.stack([u / tile + uvo[:, 0], w / tile + uvo[:, 1]], 1).astype(np.float32)
+            uv = np.stack([u / tile[:, 0] + uvo[:, 0], w / tile[:, 1] + uvo[:, 1]], 1).astype(np.float32)
             layer = me.uv_layers.new(name="UVMap")
             layer.data.foreach_set("uv", uv.ravel())
             me.set_sharp_from_angle(angle=math.radians(42.0))
@@ -1232,7 +1286,7 @@ def wall_lamp(g, x, z, arm=0.55, name=None, tint=BLACK):
     g.sweep(P, sec, [(x, 0.0, z + 0.08), (x, -arm, z + 0.08)], tint=tint, up=(1, 0, 0))
     g.sweep(P, sec, [(x, -0.01 - 0.34 * (1 - math.cos(a)), z - 0.26 + 0.34 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 7)], tint=tint, up=(1, 0, 0))
     cy, cz = -arm, z + 0.08
-    g.lathe(P, [(0.012, 0.0), (0.012, -0.10), (0.03, -0.12), (0.17, -0.20), (0.185, -0.215), (0.16, -0.225)], 6, center=(x, cy, cz), tint=tint, smooth=False)       # the hood
+    g.lathe(P, [(0.16, -0.225), (0.185, -0.215), (0.17, -0.20), (0.03, -0.12), (0.012, -0.10), (0.012, 0.0)], 6, center=(x, cy, cz), tint=tint, smooth=False)       # the hood
     g.lathe("emit_lamp", [(0.085, -0.50), (0.15, -0.225)], 6, center=(x, cy, cz), smooth=False)                                                             # the panes
     g.lathe(P, [(0, -0.56), (0.05, -0.55), (0.095, -0.52), (0.095, -0.50), (0.0, -0.50)], 6, center=(x, cy, cz), tint=tint, smooth=False)                      # the base
     for k in range(6):
@@ -1279,10 +1333,16 @@ def export_asset(ob, asset_id, anchors=None, footprint=None, notes="", ground=Tr
     return side
 
 
-def shots(objects, asset_id, which=("far", "near"), **kw):
+def gamecam(objects, path, **kw):
+    """wb.gamecam with this area's sample count (the build PC is shared: 64 samples and the denoiser are enough for review)."""
+    kw.setdefault("samples", 64)
     preview_tints(True)
+    return wb.gamecam(objects, path, **kw)
+
+
+def shots(objects, asset_id, which=("far", "near"), **kw):
     for i, s in enumerate(which):
-        wb.gamecam(objects, wb.out(f"{asset_id}_{i + 1:02d}_{s}.jpg"), shot=s, **kw)
+        gamecam(objects, wb.out(f"{asset_id}_{i + 1:02d}_{s}.jpg"), shot=s, **kw)
 
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))

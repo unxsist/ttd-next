@@ -277,16 +277,16 @@ def main():
                      "sections: close each end of a row with viaduct_abutment. Piers reach z = -17.0 with a plinth and cutwaters from -17.0 to -12.5; bury what is not needed, or "
                      "for a shallower valley add viaduct_pier_base at the water line. Half a refuge at each end of both parapets." + common, ex)
         rs.preview_tints(True)
-        wb.gamecam(ob, wb.out("viaduct_arch_8m_01_far.jpg"), shot="far", az=250.0, ground_z=-15.0, target=(0, 0, -7.0), figure=False)
-        wb.gamecam(ob, wb.out("viaduct_arch_8m_02_near.jpg"), shot="near", az=245.0, ground_z=-15.0, target=(0, 0.0, -2.5), figure=False)
-        wb.gamecam(ob, wb.out("viaduct_arch_8m_03_soffit.jpg"), shot=(30.0, 50.0, 4.0, -18.0), az=235.0, ground_z=-15.0, target=(0, 0.0, -5.0), figure=False)
+        rs.gamecam(ob, wb.out("viaduct_arch_8m_01_far.jpg"), shot="far", az=250.0, ground_z=-15.0, target=(0, 0, -7.0), figure=False)
+        rs.gamecam(ob, wb.out("viaduct_arch_8m_02_near.jpg"), shot="near", az=245.0, ground_z=-15.0, target=(0, 0.0, -2.5), figure=False)
+        rs.gamecam(ob, wb.out("viaduct_arch_8m_03_soffit.jpg"), shot=(30.0, 50.0, 4.0, -18.0), az=235.0, ground_z=-15.0, target=(0, 0.0, -5.0), figure=False)
     if "abutment" in only:
         lib.reset()
         ob = _finish(build_abutment(), "viaduct_abutment", "The end of a row of viaduct_arch_8m: its y = 0 plane meets the last module's open end and completes that pier; 5 m of solid "
                      "wall and two wing walls retreat toward +Y into the embankment, their copings falling with a 1 in 1.5 fill behind them. Rotate 180 degrees about Z for the other end. Bury it in the "
                      "embankment up to the wing copings." + common, ex)
         rs.preview_tints(True)
-        wb.gamecam(ob, wb.out("viaduct_abutment_01_far.jpg"), shot="far", az=235.0, ground_z=-15.0, target=(0, 3, -7.0), figure=False)
+        rs.gamecam(ob, wb.out("viaduct_abutment_01_far.jpg"), shot="far", az=235.0, ground_z=-15.0, target=(0, 3, -7.0), figure=False)
     if "base" in only:
         lib.reset()
         _finish(build_pier_base(), "viaduct_pier_base", "A whole pier plinth with both cutwaters, a sleeve round a pier of viaduct_arch_8m for valleys shallower than 12.5 m below the "

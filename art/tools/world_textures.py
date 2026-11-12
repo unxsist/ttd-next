@@ -35,14 +35,14 @@ import numpy as np  # noqa: E402
 import asset_textures as AT  # noqa: E402
 from lib import img  # noqa: E402
 
-VERSION = 4
+VERSION = 5
 WORLD = os.path.join(ROOT, "art", "2d", "world")
 READY = ("accepted", "weak")
 
 
 # ---------------------------------------------------------------- seams
 
-def best_overlap(a, lo=0.05, hi=0.30, default=0.10):
+def best_overlap(a, lo=0.05, hi=0.30, default=0.10, force=False):
     """The overlap (pixels, along x) at which the right edge of `a` best continues its left edge. For courses, rows and boards that is the
     overlap that leaves a whole number of periods, so the bond carries on across the seam; for an even random surface every overlap is as good
     as another and the default is returned. Returns (overlap, found a period)."""
@@ -51,25 +51,91 @@ def best_overlap(a, lo=0.05, hi=0.30, default=0.10):
     cands = np.arange(max(8, int(w * lo)), int(w * hi))
     errs = np.array([float(((y[:, w - ov:] - y[:, :ov]) ** 2).mean()) for ov in cands])
     best = float(errs.min())
-    if best < 0.6 * float(np.median(errs)):
+    if force or best < 0.6 * float(np.median(errs)):
         good = cands[errs <= best * 1.15]
         return int(good.min()), True
     return int(w * default), False
 
 
+def course_bounds(a):
+    """The rows of the image where the horizontal joints of a coursed surface lie (brick, setts, ashlar, roof tiles): the peaks of the
+    row-mean profile, dark or pale joints alike. Returns a sorted list of rows, or [] when no regular courses are found."""
+    prof = img.blur(img.luma(a), 1.2, wrap=False).mean(1).astype(np.float64)
+    h = len(prof)
+    k = max(9, h // 10) | 1
+    trend = np.convolve(np.pad(prof, k // 2, mode="reflect"), np.ones(k) / k, mode="valid")
+    sig = prof - trend
+    sd = sig.std()
+    if sd < 1e-5:
+        return []
+    if ((sig / sd) ** 3).mean() < 0:  # thin dark lines on a lighter surface
+        sig = -sig
+    ac = np.correlate(sig, sig, mode="full")[h - 1:]
+    lo = 8
+    while lo < h // 3 and ac[lo] > ac[lo + 1]:  # walk down from the zero-lag peak
+        lo += 1
+    if lo >= h // 3:
+        return []
+    period = lo + int(np.argmax(ac[lo:h // 3]))
+    order = np.argsort(-sig)
+    taken = []
+    thresh = sig.mean() + 0.6 * sd
+    for i in order:
+        if sig[i] < thresh:
+            break
+        if all(abs(int(i) - t) > 0.6 * period for t in taken):
+            taken.append(int(i))
+    taken.sort()
+    return taken if len(taken) >= 3 else []
+
+
+def _resize_x_periodic(b, w):
+    big = np.concatenate([b, b, b], 1)
+    return img.resize(big, w * 3, b.shape[0], "lanczos")[:, w:2 * w]
+
+
+def heal_courses_x(a):
+    """Makes a coursed surface tile along x course by course: every course is a row of blocks with its own joint positions, so each gets
+    the overlap at which its own joints line up, and is then stretched a few percent to the common width. The courses meet in their bed
+    joints, where nothing shows. Returns (image, overlaps) or (None, None) when no courses are found."""
+    rows = course_bounds(a)
+    if not rows:
+        return None, None
+    h, w = a.shape[:2]
+    cuts = [0] + [r for r in rows if 6 < r < h - 6] + [h]
+    bands, ovs = [], []
+    for y0, y1 in zip(cuts[:-1], cuts[1:]):
+        band = a[y0:y1]
+        ov, _ = best_overlap(band, 0.04, 0.26, force=True)
+        ov = max(ov, 20)
+        bands.append(AT._seam_x(band, ov, cyclic=False))
+        ovs.append(ov)
+    wt = int(round(float(np.median([b.shape[1] for b in bands]))))
+    return np.concatenate([_resize_x_periodic(b, wt) for b in bands], 0), ovs
+
+
 def heal(a, mode):
     """Makes `a` tile. Returns (healed, info). "quilt": a tenth of each side overlaps along a minimum-error cut. "period": the same, with the
-    overlap searched per axis so that structure lines up. "none": untouched."""
+    overlap searched per axis so that structure lines up. "courses": along x every course is healed on its own (brick, setts, ashlar, tiles).
+    "none": untouched."""
     h, w = a.shape[:2]
     if mode == "none":
         return a, {"mode": "none", "overlap_px": [0, 0], "periodic": [False, False]}
-    if mode == "period":
-        ovx, px = best_overlap(a)
-    else:
-        ovx, px = int(w * 0.10), False
-    out = AT._seam_x(a, ovx, cyclic=False)
+    out = None
+    if mode == "courses":
+        out, ovs = heal_courses_x(a)
+        if out is not None:
+            ovx, px = w - out.shape[1], True
+        else:
+            mode = "period"
+    if out is None:
+        if mode == "period":
+            ovx, px = best_overlap(a)
+        else:
+            ovx, px = int(w * 0.10), False
+        out = AT._seam_x(a, ovx, cyclic=False)
     t = out.transpose(1, 0, 2)
-    if mode == "period":
+    if mode in ("period", "courses"):
         ovy, py = best_overlap(t)
     else:
         ovy, py = int(h * 0.10), False

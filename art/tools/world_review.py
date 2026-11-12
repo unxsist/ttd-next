@@ -166,7 +166,7 @@ def main(argv):
     names = [n for n in names if n in index]
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
-    big = all(index[n]["view"] == "top-down" for n in names)
+    big = any(index[n]["view"] == "top-down" or n in GROUND for n in names)  # any 8 m ground slab sets the grid
     step = (8.0, 8.0) if big else (5.2, 6.0)
     cols = int(opt.get("cols", "5" if big else "5"))
     rows = (len(names) + cols - 1) // cols

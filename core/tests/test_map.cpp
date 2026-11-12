@@ -164,6 +164,8 @@ WB_TEST(objects_block_and_need_flat_land) {
     WB_MUST(w, cmd::place_object(oak, 12345, 54321, 2, 77));
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0)).ok());
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000 + 4000, 0, 0)).err == Err::NotAligned);
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 1, 0)).err == Err::NotAligned); // it must run along its edge
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000, 8000 + 4000, 1, 0)).ok());
     WB_MUST(w, cmd::remove_object(r.id));
     WB_EXPECT((w.map.tile(3, 4).flags & kTileBlocked) == 0);
     WB_EXPECT(w.validate(cmd::remove_object(r.id)).err == Err::NoSuchEntity);

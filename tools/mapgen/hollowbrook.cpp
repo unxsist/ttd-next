@@ -61,12 +61,18 @@ double fbm(double x, double y, int salt) { return (vnoise(x, y, salt) + 0.5 * vn
 // Each water body is a signed distance to its shore, in tiles (negative inside).
 // Corner heights near the water follow from that distance, so the banks curve
 // with the river instead of following the tile grid.
-double river_y(double x) { return 33.1 + 2.0 * std::sin((x - 16.5) / 6.5) + 0.4 * std::sin(x / 2.9 + 2.0); }
+double river_y(double x) {
+    const double y = 33.1 + 2.0 * std::sin((x - 16.5) / 6.5) + 0.4 * std::sin(x / 2.9 + 2.0);
+    // At Bridge Street (x = 36.5) the stream is pulled onto the corner row y = 34, so that
+    // the one-arch road bridge stands exactly over it.
+    const double pull = std::exp(-((x - 36.5) / 2.4) * ((x - 36.5) / 2.4));
+    return y + (34.0 - y) * pull;
+}
 
 double d_river(double cx, double cy) {
     if (cx > 47.0) return 99.0;
-    // 22 m wide, narrowing to 16 m where the railway bridge crosses.
-    const double half = 1.4 - 0.4 * std::exp(-((cx - 16.5) / 2.5) * ((cx - 16.5) / 2.5));
+    // 22 m wide; 16 m where the railway bridge crosses, 8 m under the road bridge.
+    const double half = 1.4 - 0.4 * std::exp(-((cx - 16.5) / 2.5) * ((cx - 16.5) / 2.5)) - 0.9 * std::exp(-((cx - 36.5) / 2.0) * ((cx - 36.5) / 2.0));
     return std::fabs(cy - river_y(cx)) - half;
 }
 double d_pond(double cx, double cy) {
@@ -84,7 +90,7 @@ int water_corner(double cx, double cy) {
     int h = -1;
     const int upper = shape(std::min(d_river(cx, cy), d_pond(cx, cy)), kWater);
     const int lower = cx >= 60.0 ? shape(d_lower(cx, cy), kWaterLow) : -1;
-    const int pool = shape(d_pool(cx, cy), kValley + 1);
+    const int pool = shape(d_pool(cx, cy), kValley - 1);
     for (const int v : {upper, lower, pool})
         if (v >= 0 && (h < 0 || v < h)) h = v;
     return h;
@@ -94,7 +100,7 @@ int water_corner(double cx, double cy) {
 int water_level_near(int x, int y) {
     const double cx = x + 0.5;
     const double cy = y + 0.5;
-    if (d_pool(cx, cy) < 0.5) return kValley + 1;
+    if (d_pool(cx, cy) < 0.5) return kValley - 1;
     if (x >= 60) return d_lower(cx, cy) < 0.5 ? kWaterLow : 0;
     return std::min(d_river(cx, cy), d_pond(cx, cy)) < 0.5 ? kWater : 0;
 }
@@ -211,6 +217,9 @@ struct Gen {
         return t;
     }
     u32 variant() { return rng.next_u32(); }
+    // Crown radius of a tree (or the room any free-standing object needs), from the registry.
+    double rad(const char* id) { return content->objects[static_cast<std::size_t>(type(id))].radius_dm / 10.0; }
+    const char* hedge() { return rng.below(3) == 0 ? "hedge_8m_b" : "hedge_8m_a"; }
 
     void ground(int x0, int y0, int x1, int y1, Ground g, int var = 0) {
         run(cmd::set_ground(std::clamp(x0, 0, kW - 1), std::clamp(y0, 0, kH - 1), std::clamp(x1, 0, kW - 1), std::clamp(y1, 0, kH - 1), static_cast<i32>(g), var), "ground");
@@ -282,6 +291,22 @@ struct Gen {
         return best;
     }
 
+    // Distance from a point to the nearest tile a building stands on (metres).
+    double built_dist(double x, double y) const {
+        const int tx = static_cast<int>(x / 8);
+        const int ty = static_cast<int>(y / 8);
+        double best = 99.0;
+        for (int ny = ty - 2; ny <= ty + 2; ++ny)
+            for (int nx = tx - 2; nx <= tx + 2; ++nx) {
+                if (!w.map.has_tile(nx, ny) || (w.map.tile(nx, ny).flags & kTileBlocked) == 0) continue;
+                // Buildings stand about a metre inside their plot.
+                const double dx = std::max({nx * 8.0 + 0.9 - x, 0.0, x - (nx + 1) * 8.0 + 0.9});
+                const double dy = std::max({ny * 8.0 + 0.9 - y, 0.0, y - (ny + 1) * 8.0 + 0.9});
+                best = std::min(best, std::hypot(dx, dy));
+            }
+        return best;
+    }
+
     bool room(double x, double y, double r, double overlap) const {
         const int tx = static_cast<int>(x / 8);
         const int ty = static_cast<int>(y / 8);
@@ -313,6 +338,7 @@ struct Gen {
         if (static_cast<Ground>(t.ground) == Ground::Water || (t.flags & kTileBlocked) != 0) return false;
         if (tdist(x, y) < r * 0.8 + track_clear) return false;
         if (hard_dist(x, y, false) < r * 0.75 + 0.4) return false;
+        if (built_dist(x, y) < rad(id) + 0.5) return false; // no crown over a roof
         if (hard_dist(x, y, true) < std::min(r * 0.4, 1.6)) return false;
         if (!room(x, y, r, overlap)) return false;
         return place(id, x, y, r, rot);
@@ -344,7 +370,7 @@ struct Gen {
         if (!a || !b) return;
         if (tdist(hx * 4.0, hy * 4.0) < 5.5) return;
         if (!w.execute(cmd::place_object(type(id), hx * kHalfTileMm, hy * kHalfTileMm, along_x ? 0 : 1, static_cast<i32>(variant()))).ok()) return;
-        edge_used[{hx, hy}] = true;
+        edge_used[{hx, hy}] = std::strncmp(id, "hedge", 5) == 0; // true for hedges: trees grow in them
         ++counts[id];
     }
     void fence_rect(const char* id, int x0, int y0, int x1, int y1) { // round a block of tiles
@@ -359,11 +385,11 @@ struct Gen {
     }
 
     // A field: ground, then a hedge round it. Tiles that are not open land are left alone.
-    void field(int x0, int y0, int x1, int y1, Ground g, int rows, int stage, int tone, const char* boundary = "hedge_straight") {
+    void field(int x0, int y0, int x1, int y1, Ground g, int rows, int stage, int tone, const char* boundary = nullptr) {
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x)
                 if (soft(x, y) && tdist(x * 8.0 + 4, y * 8.0 + 4) > 7.0) ground(x, y, x, y, g, rows | (stage << 2) | (tone << 4));
-        if (boundary != nullptr) fence_rect(boundary, x0, y0, x1, y1);
+        fence_rect(boundary != nullptr ? boundary : hedge(), x0, y0, x1, y1);
     }
 };
 
@@ -485,7 +511,7 @@ int main(int argc, char** argv) {
     g.fix_rect(24, 12, 46, 26, kValley);  // the village
     g.fix_rect(48, 4, 48, 18, kValley);   // the lane to the level crossing
     g.fix_rect(40, 42, 45, 45, 8);        // Home Farm, north of the river
-    g.fix_rect(5, 15, 10, 19, 6);         // Meadow Farm, in the west
+    g.fix_rect(5, 15, 10, 20, 6);         // Meadow Farm, in the west
     g.fix_rect(8, 43, 9, 44, 16);         // the top of the mill knoll
     // Fixed corners next to each other must already agree with the slope rule.
     for (int y = 0; y <= kH; ++y)
@@ -645,14 +671,14 @@ int main(int argc, char** argv) {
     g.ground(42, 19, 42, 21, Ground::RoadCobble);    // Church Lane
     g.ground(48, 5, 48, 18, Ground::RoadCobble);     // Crossing Lane, over the line at tile 48
     g.ground(28, 5, 63, 5, Ground::RoadCobble);      // the poplar road, east to the edge of the map
-    g.ground(4, 18, 24, 18, Ground::LaneDirt);       // west out of the village, over the line, to Meadow Farm
+    g.ground(10, 18, 24, 18, Ground::LaneDirt);      // west out of the village, over the line, to Meadow Farm
     g.ground(30, 19, 30, 24, Ground::LaneDirt);      // Back Lane
     g.ground(31, 24, 35, 24, Ground::LaneDirt);
     g.ground(9, 38, 9, 42, Ground::LaneDirt);        // down the knoll from the mill ...
     g.ground(9, 37, 35, 37, Ground::LaneDirt);       // ... along the north bank, over the line, to the bridge lane
     g.ground(37, 43, 40, 43, Ground::LaneDirt);      // to Home Farm
     g.ground(41, 43, 45, 43, Ground::Gravel);        // its yard
-    g.ground(6, 17, 9, 17, Ground::Gravel);          // Meadow Farm's yard
+    g.ground(6, 18, 9, 18, Ground::Gravel);          // Meadow Farm's yard
     // Bridge Street runs north from the square to the stone bridge; beyond it a lane goes on through the fields.
     {
         int y0 = 99;
@@ -662,10 +688,10 @@ int main(int argc, char** argv) {
                 y0 = std::min(y0, y);
                 y1 = std::max(y1, y);
             }
-        if (y1 - y0 == 2) {
+        if (y1 - y0 == 1) {
             g.building("bridge_road_stone_a", 36, y0, 0);
         } else {
-            std::fprintf(stderr, "mapgen: the river is %d tiles wide at Bridge Street (y %d..%d), the bridge needs 3\n", y1 - y0 + 1, y0, y1);
+            std::fprintf(stderr, "mapgen: the river is %d tiles wide at Bridge Street (y %d..%d), the bridge needs 2\n", y1 - y0 + 1, y0, y1);
             ++g.failures;
         }
         g.ground(36, 21, 36, y0 - 1, Ground::RoadCobble);
@@ -674,64 +700,87 @@ int main(int argc, char** argv) {
 
     // ---- 7. The station ---------------------------------------------------------------
     g.building("station_building_a", 35, 11, 0);  // front to the platform, back to the forecourt
-    g.building("station_goods_shed_a", 33, 7, 2); // faces the siding
+    g.building("signal_box_a", 28, 11, 0);        // looks out over the west end of the station
+    g.building("water_tower_a", 45, 11, 0);
+    g.building("coal_stage_a", 38, 7, 2);         // faces the siding
+    g.put("goods_shed_a", 31 * 8.0, 68.0, 1, 3.0);  // the siding runs through it (tiles 30 and 31)
     g.put("footbridge_a", 41 * 8.0 + 4.0, 80.0, 1, 1.0); // across platform tracks 1 and 2, east of the building
-    g.put("station_signal_box_a", 28 * 8.0 + 2.0, 91.5, 0, 2.6);
-    g.put("station_water_tower_a", 45 * 8.0 + 4.0, 92.0, 0, 2.4);
-    g.put("prop_water_crane_a", 43 * 8.0 + 5.5, 87.0, 3);
-    g.put("prop_water_crane_a", 43 * 8.0 + 5.5, 73.0, 1);
-    g.put("station_coal_stage_a", 38 * 8.0 + 4.0, 59.6, 0, 3.0);
+    g.put("prop_rail_water_crane", 43 * 8.0 + 5.5, 87.0, 3);
+    g.put("prop_rail_water_crane", 43 * 8.0 + 5.5, 73.0, 1);
     for (int k = 0; k < 7; ++k) {
-        g.put("prop_lamp_platform_a", 30 * 8.0 + 8.0 + k * 16.0, 87.4, 0, 0.3);
-        g.put("prop_lamp_platform_a", 30 * 8.0 + 8.0 + k * 16.0, 72.6, 0, 0.3);
+        g.put("prop_life_lamp_gas_a", 30 * 8.0 + 8.0 + k * 16.0, 87.4, 0, 0.3);
+        g.put("prop_life_lamp_gas_a", 30 * 8.0 + 8.0 + k * 16.0, 72.6, 0, 0.3);
     }
-    for (const double x : {262.0, 270.5, 318.0}) g.put("prop_bench_a", x, 87.6, 0);
-    for (const double x : {266.0, 310.0}) g.put("prop_bench_a", x, 72.4, 2);
-    g.put("prop_luggage_a", 300.5, 87.2, 0);
-    g.put("prop_luggage_a", 276.5, 87.0, 1);
-    g.put("prop_luggage_a", 298.0, 72.8, 0);
+    for (const double x : {262.0, 270.5, 318.0}) g.put("prop_life_bench_a", x, 87.6, 0);
+    for (const double x : {266.0, 310.0}) g.put("prop_life_bench_a", x, 72.4, 2);
+    g.put("prop_life_luggage_trolley", 300.5, 87.2, 1);
+    g.put("prop_life_trunks", 276.5, 87.0, 1);
+    g.put("prop_life_trunks", 298.0, 72.8, 0);
+    g.put("prop_life_milk_churns", 322.5, 87.3, 0);
     // Semaphores: a starter at the departure end of each track, a home signal on the approach.
-    g.put("prop_signal_semaphore_a", 44 * 8.0 + 2.0, 86.9, 1);
-    g.put("prop_signal_semaphore_a", 44 * 8.0 + 2.0, 69.1, 1);
-    g.put("prop_signal_semaphore_a", 45 * 8.0 - 2.0, 61.1, 1);
-    g.put("prop_signal_semaphore_a", 23 * 8.0, 86.9, 1);
-    for (const double x : {318.0, 323.5}) g.put("prop_coal_heap_a", x, 59.4, 0, 1.4);
-    for (const double x : {252.0, 256.0, 290.0}) g.put("prop_crate_stack_a", x, 61.2, 0, 0.8);
-    g.put("prop_cart_a", 296.0, 52.5, 1, 1.4);
-    g.put("prop_cart_a", 314.0, 99.5, 0, 1.4);
+    g.put("prop_rail_signal_semaphore_a", 44 * 8.0 + 2.0, 86.9, 1);
+    g.put("prop_rail_signal_semaphore_a", 44 * 8.0 + 2.0, 69.1, 1);
+    g.put("prop_rail_signal_semaphore_a", 45 * 8.0 - 2.0, 61.1, 1);
+    g.put("prop_rail_signal_semaphore_a", 23 * 8.0, 86.9, 1);
+    for (const double x : {266.0, 270.0}) g.put("prop_life_crates", x, 61.2, 0, 0.8);
+    g.put("prop_life_sacks", 274.5, 61.0, 0, 0.8);
+    g.put("prop_life_barrels", 262.0, 60.8, 0, 0.8);
+    g.put("prop_life_wagon_delivery", 286.0, 53.0, 1, 1.6);
+    g.put("prop_life_cart_hay", 318.0, 53.0, 3, 1.6);
+    g.put("prop_life_wagon_delivery", 314.0, 99.5, 0, 1.6);
+    g.put("prop_life_postbox", 292.5, 97.2, 0, 0.3);
+    // Level crossings: a timber deck and four gates each.
+    const auto crossing = [&](int tx, int ty, bool track_ew) {
+        const double cx = tx * 8.0 + 4.0;
+        const double cy = ty * 8.0 + 4.0;
+        g.put("prop_rail_crossing_deck", cx, cy, track_ew ? 1 : 0, 0.5);
+        for (const double side : {-1.0, 1.0}) {
+            if (track_ew) { // the road runs north-south
+                g.put("prop_rail_crossing_gate", cx - 3.0, cy + side * 3.6, 0, 0.3);
+                g.put("prop_rail_crossing_gate", cx + 3.0, cy + side * 3.6, 2, 0.3);
+            } else {
+                g.put("prop_rail_crossing_gate", cx + side * 3.6, cy - 3.0, 1, 0.3);
+                g.put("prop_rail_crossing_gate", cx + side * 3.6, cy + 3.0, 3, 0.3);
+            }
+        }
+    };
+    crossing(48, 10, true);
+    crossing(16, 18, false);
+    crossing(16, 37, false);
 
     // ---- 8. The village ---------------------------------------------------------------
-    const char* const kCottages[] = {"house_cottage_a", "house_cottage_b", "house_cottage_c", "house_detached_a", "house_detached_b"};
-    const char* const kTerraces[] = {"house_terrace_a", "house_terrace_b", "house_shop_a", "house_shop_b"};
-    const auto cottage = [&](int tx, int ty, int rot) { return g.building(kCottages[g.rng.below(5)], tx, ty, rot); };
+    const char* const kCottages[] = {"house_cottage_a", "house_cottage_b", "house_cottage_c", "house_timber_a"};
+    const char* const kTerraces[] = {"house_terrace_a", "house_terrace_b", "shop_a", "shop_b"};
+    const auto cottage = [&](int tx, int ty, int rot) { return g.building(kCottages[g.rng.below(4)], tx, ty, rot); };
     const auto terrace = [&](int tx, int ty, int rot) { return g.building(kTerraces[g.rng.below(4)], tx, ty, rot); };
     for (int y = 13; y <= 15; ++y) { // Station Road: terraces and shops facing each other
         terrace(35, y, 1);
         terrace(37, y, 3);
     }
-    g.building("house_inn_a", 33, 21, 0); // the inn looks south across the square
+    g.building("inn_a", 33, 21, 0); // the inn looks south across the square
     terrace(35, 21, 0);
-    g.building("house_shop_a", 37, 21, 0);
-    terrace(38, 21, 0);
-    terrace(33, 16, 2); // the south side of the square
-    g.building("house_shop_b", 34, 16, 2);
+    g.building("shop_a", 37, 21, 0);
+    g.building("house_corner_a", 38, 21, 0);
+    g.building("house_corner_a", 33, 16, 2); // the south side of the square
+    g.building("shop_b", 34, 16, 2);
     terrace(35, 16, 2);
-    g.building("house_shop_a", 37, 16, 2);
+    g.building("shop_a", 37, 16, 2);
     terrace(38, 16, 2);
     for (const int y : {17, 19}) terrace(32, y, 1); // its west and east sides
     for (const int y : {17, 19}) terrace(39, y, 3);
-    g.building("house_school_a", 27, 19, 0); // West Street
+    g.building("school_a", 27, 19, 0); // West Street
+    cottage(28, 19, 0);
     cottage(26, 17, 2);
     cottage(28, 17, 2);
     cottage(31, 17, 2);
-    g.building("house_smithy_a", 43, 19, 0); // East Street
+    g.building("smithy_a", 43, 19, 0); // East Street
     cottage(40, 19, 0);
     cottage(41, 17, 2);
     cottage(44, 17, 2);
-    cottage(46, 19, 0);
+    g.building("house_villa_a", 45, 19, 0);
     g.building("church_a", 41, 22, 0); // at the head of Church Lane
     cottage(35, 22, 1); // Bridge Street
-    cottage(37, 23, 3);
+    g.building("house_villa_a", 37, 22, 3);
     cottage(35, 26, 1);
     cottage(37, 26, 3);
     cottage(29, 21, 1); // Back Lane
@@ -763,32 +812,48 @@ int main(int argc, char** argv) {
     for (int y = 12; y <= 27; ++y)
         for (int x = 24; x <= 47; ++x) {
             if (g.ground_at(x, y) != Ground::Garden) continue;
-            for (int e = 0; e < 4; ++e) { // a fence where a garden meets open land
+            for (int e = 0; e < 4; ++e) { // a fence or a hedge where a garden meets open land
                 const int nx = x + kEdgeDx[e];
                 const int ny = y + kEdgeDy[e];
                 if (!g.soft(nx, ny) || g.ground_at(nx, ny) == Ground::Garden) continue;
-                g.edge_object((x + y) % 3 == 0 ? "hedge_straight" : "fence_wood", x * 2 + 1 + kEdgeDx[e], y * 2 + 1 + kEdgeDy[e]);
+                g.edge_object((x + y) % 3 == 0 ? "hedge_8m_a" : "prop_village_fence_picket_8m", x * 2 + 1 + kEdgeDx[e], y * 2 + 1 + kEdgeDy[e]);
             }
         }
-    g.fence_rect("wall_stone", 40, 22, 43, 25); // the churchyard wall
-    g.put("prop_well_a", 35 * 8.0 + 8.0, 18 * 8.0 + 8.0, 0, 1.6);
-    for (const auto& st : {std::pair<double, double>{275.0, 141.0}, {282.5, 141.5}, {297.0, 141.0}, {304.5, 141.5}, {272.5, 160.5}, {303.0, 161.0}})
-        g.put("prop_market_stall_a", st.first, st.second, static_cast<int>(g.rng.below(2)), 1.8);
-    g.put("prop_cart_a", 300.0, 150.0, 0, 1.4);
-    for (const auto& st : {std::pair<double, double>{266.6, 162.4}, {309.4, 162.4}, {266.6, 138.2}, {309.4, 138.2}}) g.put("tree_beech_a", st.first, st.second, -1, 3.0);
+    g.fence_rect("prop_village_wall_stone_8m", 40, 22, 43, 25); // the churchyard wall
+    g.put("prop_life_well", 288.0, 152.0, 0, 1.6);
+    const double stalls[5][3] = {{279.0, 145.5, 2}, {297.0, 145.5, 2}, {279.0, 158.5, 0}, {297.0, 158.5, 0}, {288.0, 163.5, 0}};
+    for (int k = 0; k < 5; ++k)
+        g.put((k & 1) != 0 ? "prop_village_market_stall_a" : "prop_village_market_stall_b", stalls[k][0], stalls[k][1], static_cast<int>(stalls[k][2]), 2.2);
+    g.put("prop_life_handcart", 303.5, 152.0, 0, 1.0);
+    g.put("prop_life_barrels", 279.5, 166.6, 0, 0.8); // outside the inn
+    g.put("prop_life_signpost", 291.0, 131.0, 0, 0.3);
+    // Lime trees at the corners of the square, clear of the houses round it.
+    for (const auto& st : {std::pair<double, double>{270.6, 142.6}, {305.4, 142.6}, {270.6, 161.4}, {305.4, 161.4}})
+        g.put(g.rng.below(2) != 0 ? "tree_lime_a" : "tree_lime_b", st.first, st.second, -1, 3.2);
+    g.put("prop_life_clothesline", 254.0, 174.0, 0, 1.2);
+    g.put("prop_life_clothesline", 330.0, 124.0, 1, 1.2);
+    g.put("prop_life_woodpile", 226.0, 131.5, 0, 0.8);
 
     // ---- 9. Farms and the mill ------------------------------------------------------------
-    g.building("farm_house_a", 41, 44, 0);
-    g.building("farm_barn_a", 43, 44, 0);
-    g.building("farm_shed_a", 45, 42, 3);
-    g.building("farm_shed_a", 41, 42, 1);
-    for (const auto& st : {std::pair<double, double>{346.0, 339.0}, {352.5, 340.5}, {357.0, 350.5}}) g.put("prop_haystack_a", st.first, st.second, 0, 2.3);
-    g.put("prop_cart_a", 338.0, 349.0, 1, 1.4);
-    g.building("farm_house_a", 6, 18, 2);
-    g.building("farm_barn_a", 8, 18, 2);
-    g.building("farm_shed_a", 6, 16, 0);
-    for (const auto& st : {std::pair<double, double>{76.0, 131.5}, {82.0, 128.5}}) g.put("prop_haystack_a", st.first, st.second, 0, 2.3);
-    g.building("windmill_tower_a", 8, 43, 0);
+    // Home Farm, north of the river: house, barn and cart sheds round a yard.
+    g.building("farmhouse_a", 41, 44, 0);
+    g.building("barn_a", 43, 44, 0);
+    g.building("shed_cart_a", 45, 44, 0);
+    g.building("shed_cart_a", 42, 42, 2);
+    for (const auto& st : {std::pair<double, double>{355.0, 339.0}, {361.5, 340.5}, {349.5, 340.0}}) g.put("haystack_a", st.first, st.second, 0, 2.3);
+    g.put("prop_life_cart_hay", 334.0, 349.0, 1, 1.6);
+    g.put("prop_life_plough", 366.0, 349.5, 0, 0.8);
+    g.put("prop_life_beehives", 331.0, 363.5, 0, 0.8);
+    g.put("prop_life_water_trough", 317.0, 354.0, 0, 0.8);
+    // Meadow Farm, in the west, at the end of the lane.
+    g.building("farmhouse_a", 7, 19, 0);
+    g.building("barn_a", 8, 16, 2);
+    g.building("shed_cart_a", 6, 17, 2);
+    for (const auto& st : {std::pair<double, double>{76.0, 123.0}, {81.5, 126.5}}) g.put("haystack_a", st.first, st.second, 0, 2.3);
+    g.put("prop_life_woodpile", 52.0, 157.0, 0, 0.8);
+    g.put("prop_life_water_trough", 86.0, 190.0, 0, 0.8);
+    g.building("windmill_tower_a", 8, 43, 0); // on the knoll; its sails face south over the valley
+    g.put("prop_life_sacks", 77.0, 340.5, 0, 0.6);
 
     // ---- 10. Fields, hedges, the orchard ---------------------------------------------------
     // rows: 0 east-west, 1 north-south. stage: 1 young green, 2 ripe gold. tone 0..15.
@@ -821,7 +886,7 @@ int main(int argc, char** argv) {
     g.field(7, 8, 14, 13, Ground::FieldPloughed, 1, 0, 2);
     g.field(11, 15, 14, 17, Ground::Pasture, 0, 0, 0);
     g.field(1, 38, 5, 42, Ground::FieldCereal, 1, 1, 6);
-    g.field(11, 38, 14, 41, Ground::Pasture, 0, 0, 4, "fence_wood");
+    g.field(11, 38, 14, 41, Ground::Pasture, 0, 0, 4, "prop_village_fence_picket_8m");
     // South of the line and the poplar road.
     g.field(1, 0, 6, 2, Ground::FieldRapeseed, 0, 0, 10);
     g.field(14, 0, 27, 3, Ground::FieldCereal, 0, 1, 2);
@@ -840,18 +905,20 @@ int main(int argc, char** argv) {
         for (int col = 0; col < 12; ++col) {
             const double x = 22 * 8.0 + 3.6 + col * 5.4 + ((row & 1) != 0 ? 2.7 : 0.0) + (static_cast<int>(g.rng.below(100)) - 50) / 80.0;
             const double y = 38 * 8.0 + 3.6 + row * 5.2 + (static_cast<int>(g.rng.below(100)) - 50) / 80.0;
-            if (x < 30 * 8.0 - 2.6 && y < 44 * 8.0 - 2.6) g.thing("tree_apple_a", x, y, 2.3, -1, 0.9);
+            if (x < 30 * 8.0 - 2.6 && y < 44 * 8.0 - 2.6) g.thing(g.rng.below(3) == 0 ? "tree_apple_b" : "tree_apple_a", x, y, 2.3, -1, 0.9);
         }
+    g.put("prop_life_scarecrow", 262.0, 386.0, 0, 0.4); // in the ploughed field beside it
 
     // ---- 11. Trees ----------------------------------------------------------------------
+    const auto tree = [&](const char* id, double x, double y, double overlap, double track_clear = 6.0) { return g.thing(id, x, y, g.rad(id), -1, overlap, track_clear); };
     // Poplars along the road.
     for (double x = 49 * 8.0 + 6.0; x < kW * 8.0 - 2; x += 11.0) {
-        g.thing("tree_poplar_a", x, 5 * 8.0 + 4.0 + 5.2, 2.0, -1, 1.0, 5.0);
-        g.thing("tree_poplar_a", x + 5.5, 5 * 8.0 + 4.0 - 5.2, 2.0, -1, 1.0, 5.0);
+        tree("tree_poplar_a", x, 5 * 8.0 + 4.0 + 5.2, 1.0, 5.0);
+        tree("tree_poplar_b", x + 5.5, 5 * 8.0 + 4.0 - 5.2, 1.0, 5.0);
     }
-    for (double x = 42 * 8.0 + 4.0; x < 47 * 8.0; x += 11.0) g.thing("tree_poplar_a", x, 5 * 8.0 + 4.0 - 5.2, 2.0);
-    for (double y = 6 * 8.0; y < 9 * 8.0; y += 10.0) g.thing("tree_poplar_a", 48 * 8.0 + 4.0 + 5.2, y, 2.0);
-    // Willows and bushes on the banks, reeds at the water's edge.
+    for (double x = 42 * 8.0 + 4.0; x < 47 * 8.0; x += 11.0) tree("tree_poplar_a", x, 5 * 8.0 + 4.0 - 5.2, 1.0);
+    for (double y = 6 * 8.0; y < 9 * 8.0; y += 10.0) tree("tree_poplar_b", 48 * 8.0 + 4.0 + 5.2, y, 1.0);
+    // Willows and bushes on the banks, reeds and lily pads at the water's edge.
     for (int y = 1; y < kH - 1; ++y) {
         for (int x = 1; x < kW - 1; ++x) {
             const bool wet = g.ground_at(x, y) == Ground::Water;
@@ -863,38 +930,41 @@ int main(int argc, char** argv) {
             const double py = y * 8.0 + 1.0 + 6.0 * hash01(x, y, 72);
             if (wet) {
                 if (pick < 0.34 && (x >= 38 || pick < 0.12))
-                    for (int k = 0; k < 4; ++k) g.afloat("reeds_a", px + 2.4 * (hash01(x + k, y, 81) - 0.5), py + 2.4 * (hash01(x, y + k, 82) - 0.5), 0.5);
-            } else if (pick < 0.27) {
-                g.thing("tree_willow_a", px, py, 4.4, -1, 0.85, 7.0);
+                    for (int k = 0; k < 4; ++k) g.afloat("reeds_clump_a", px + 2.4 * (hash01(x + k, y, 81) - 0.5), py + 2.4 * (hash01(x, y + k, 82) - 0.5), 0.5);
+                else if (pick > 0.93 && x >= 40) g.afloat("lily_pads_a", px, py, 0.8);
+            } else if (pick < 0.24) {
+                tree(pick < 0.12 ? "tree_willow_a" : "tree_willow_b", px, py, 0.6, 9.0);
             } else if (pick < 0.40) {
-                g.thing("bush_a", px, py, 1.3);
+                g.thing(pick < 0.32 ? "bush_a" : "bush_c", px, py, 1.3);
             }
         }
     }
-    g.afloat("prop_boat_a", 45 * 8.0, 31 * 8.0 + 6.0, 2.2, 0);
-    g.afloat("prop_boat_a", 50 * 8.0 + 3.0, 34 * 8.0, 2.2, 1);
+    // A jetty with a rowing boat on the village side of the pond, a punt out on the water, ducks.
+    g.afloat("prop_life_jetty", 43 * 8.0 + 4.0, 30 * 8.0 + 1.5, 1.0, 2);
+    g.afloat("prop_life_rowboat", 43 * 8.0 + 6.6, 30 * 8.0 + 2.5, 1.2, 0);
+    g.afloat("prop_life_punt", 50 * 8.0 + 3.0, 34 * 8.0, 2.2, 1);
     for (const auto& d : {std::pair<double, double>{372.0, 266.0}, {374.5, 267.5}, {377.0, 265.0}, {410.0, 276.0}, {412.5, 274.5}, {428.0, 262.0}}) g.afloat("animal_duck_a", d.first, d.second, 0.3);
     for (int y = 29; y <= 35; ++y)
         if (g.ground_at(59, y) == Ground::Water && g.ground_at(60, y) == Ground::Water) g.afloat("weir_a", 60 * 8.0, y * 8.0 + 4.0, 0.2, 0);
 
     // The woods: conifers on the high ground, with birch and pine at the edges and on the spur.
-    for (double y = 2.0; y < kH * 8.0 - 2.0; y += 4.4) {
-        for (double x = 2.0; x < kW * 8.0 - 2.0; x += 4.4) {
+    for (double y = 2.0; y < kH * 8.0 - 2.0; y += 5.2) {
+        for (double x = 2.0; x < kW * 8.0 - 2.0; x += 5.2) {
             const int tx = static_cast<int>(x / 8);
             const int ty = static_cast<int>(y / 8);
             if (g.ground_at(tx, ty) != Ground::ForestFloor) continue;
             const int kx = static_cast<int>(x * 10);
             const int ky = static_cast<int>(y * 10);
-            const double jx = x + (hash01(kx, ky, 50) - 0.5) * 3.6;
-            const double jy = y + (hash01(kx, ky, 51) - 0.5) * 3.6;
+            const double jx = x + (hash01(kx, ky, 50) - 0.5) * 4.0;
+            const double jy = y + (hash01(kx, ky, 51) - 0.5) * 4.0;
             const double pick = hash01(kx, ky, 52);
             if (fbm(x / 26.0, y / 26.0, 53) + 0.25 * pick < -0.13) continue; // glades
             int edge = 0; // how much open land is next to this tile
             for (int e = 0; e < 4; ++e) edge += g.w.map.has_tile(tx + kEdgeDx[e], ty + kEdgeDy[e]) && g.ground_at(tx + kEdgeDx[e], ty + kEdgeDy[e]) != Ground::ForestFloor ? 1 : 0;
             const bool light = edge > 0 || (x > 300.0 && fbm(x / 30.0, y / 30.0, 54) > 0.05);
-            if (light && pick < 0.3) g.thing("tree_birch_a", jx, jy, 3.2, -1, 0.78, 5.0);
-            else if (light && pick < 0.55) g.thing("tree_pine_a", jx, jy, 3.3, -1, 0.74, 5.0);
-            else g.thing(pick < 0.6 ? "tree_spruce_a" : "tree_spruce_b", jx, jy, pick < 0.6 ? 3.0 : 2.6, -1, 0.72, 5.0);
+            if (light && pick < 0.3) tree(pick < 0.15 ? "tree_birch_a" : "tree_birch_b", jx, jy, 0.8, 5.5);
+            else if (light && pick < 0.55) tree("tree_pine_a", jx, jy, 0.56, 5.5);
+            else tree(pick < 0.7 ? "tree_spruce_a" : (pick < 0.85 ? "tree_spruce_b" : "tree_spruce_c"), jx, jy, 0.56, 5.5);
         }
     }
     // Broadleaf copses in the valley.
@@ -903,51 +973,49 @@ int main(int argc, char** argv) {
         int n;
     };
     const Copse copses[] = {
-        {104.0, 300.0, 20.0, 12}, // the north bank by the river bridge, west of the line
-        {426.0, 116.0, 18.0, 10}, // inside the south-east curve
-        {492.0, 224.0, 20.0, 12}, // east of the viaduct, south bank
-        {494.0, 296.0, 20.0, 12}, // east of the viaduct, north bank
-        {432.0, 308.0, 14.0, 6},  // the north shore of the pond
-        {166.0, 236.0, 14.0, 7},  // between the village and the west line
-        {52.0, 52.0, 18.0, 10},   // by the willow pool
-        {150.0, 388.0, 14.0, 7},  // the north-west corner, inside the loop
-        {88.0, 252.0, 12.0, 5},   // the river bank in the cow meadow
-        {478.0, 404.0, 16.0, 8},  // the north-east corner, outside the loop
+        {104.0, 300.0, 22.0, 9},  // the north bank by the river bridge, west of the line
+        {426.0, 116.0, 20.0, 8},  // inside the south-east curve
+        {492.0, 224.0, 22.0, 9},  // east of the viaduct, south bank
+        {494.0, 296.0, 22.0, 9},  // east of the viaduct, north bank
+        {432.0, 310.0, 15.0, 5},  // the north shore of the pond
+        {166.0, 236.0, 15.0, 5},  // between the village and the west line
+        {52.0, 52.0, 20.0, 8},    // by the willow pool
+        {150.0, 388.0, 15.0, 5},  // the north-west corner, inside the loop
+        {88.0, 252.0, 13.0, 4},   // the river bank in the cow meadow
+        {478.0, 404.0, 18.0, 7},  // the north-east corner, outside the loop
     };
-    const char* const kBroad[] = {"tree_oak_a", "tree_oak_b", "tree_oak_c", "tree_beech_a", "tree_birch_a", "tree_birch_a"};
-    const double kBroadR[] = {6.0, 6.2, 5.8, 5.4, 3.4, 3.4};
+    const char* const kBroad[] = {"tree_oak_a", "tree_oak_b", "tree_oak_c", "tree_beech_a", "tree_lime_a", "tree_birch_a", "tree_birch_b"};
     for (const Copse& c : copses) {
         int made = 0;
-        for (int tries = 0; tries < c.n * 30 && made < c.n; ++tries) {
+        for (int tries = 0; tries < c.n * 40 && made < c.n; ++tries) {
             const double a = g.rng.below(6283) / 1000.0;
             const double d = c.r * std::sqrt(g.rng.below(1000) / 1000.0);
-            const u32 k = g.rng.below(6);
-            if (g.thing(kBroad[k], c.x + std::cos(a) * d, c.y + std::sin(a) * d, kBroadR[k], -1, 0.62, 6.0)) ++made;
+            if (tree(kBroad[g.rng.below(7)], c.x + std::cos(a) * d, c.y + std::sin(a) * d, 0.55)) ++made;
         }
     }
     // Trees in the village, then single trees in the hedgerows and out in the fields.
-    g.thing("tree_oak_b", 345.0, 204.0, 5.0, -1, 0.9); // in the churchyard
-    g.thing("tree_birch_a", 325.0, 201.0, 3.2);
-    g.thing("tree_oak_a", 232.0, 185.0, 5.5);
-    g.thing("tree_beech_a", 372.0, 132.0, 4.6);
-    for (int tries = 0, made = 0; tries < 1500 && made < 44; ++tries) {
+    tree("tree_birch_b", 347.5, 204.0, 1.0); // in the churchyard
+    tree("tree_birch_a", 325.0, 201.0, 1.0);
+    tree("tree_lime_b", 232.0, 185.0, 0.8);
+    tree("tree_beech_a", 372.0, 130.0, 0.6);
+    for (int tries = 0, made = 0; tries < 2500 && made < 40; ++tries) {
         const int hx = static_cast<int>(g.rng.below(kW * 2 - 4)) + 2;
         const int hy = static_cast<int>(g.rng.below(kH * 2 - 4)) + 2;
         const auto found = g.edge_used.find({hx, hy});
-        if (found == g.edge_used.end()) continue; // only where a hedge runs
-        const u32 k = g.rng.below(4);
+        if (found == g.edge_used.end() || !found->second) continue; // only where a hedge runs
+        if (hx > 46 && hx < 96 && hy > 22 && hy < 58) continue;     // not in the village
+        const char* id = kBroad[g.rng.below(5)];
         const double off = (g.rng.below(2) != 0 ? 1.0 : -1.0) * 0.5;
         const bool along_x = (hx & 1) != 0;
-        if (g.thing(kBroad[k], hx * 4.0 + (along_x ? 0.0 : off), hy * 4.0 + (along_x ? off : 0.0), kBroadR[k] * 0.8, -1, 1.5, 7.0)) ++made;
+        if (g.thing(id, hx * 4.0 + (along_x ? 0.0 : off), hy * 4.0 + (along_x ? off : 0.0), g.rad(id) * 0.7, -1, 1.5, 9.0)) ++made;
     }
-    for (int tries = 0, made = 0; tries < 600 && made < 12; ++tries) {
+    for (int tries = 0, made = 0; tries < 800 && made < 12; ++tries) {
         const double x = 8.0 + g.rng.below(kW * 8 - 16);
         const double y = 8.0 + g.rng.below(kH * 8 - 16);
         const Ground gr = g.ground_at(static_cast<int>(x / 8), static_cast<int>(y / 8));
         if (gr != Ground::Meadow && gr != Ground::Pasture && gr != Ground::Grass) continue;
         if (y < 28 * 8.0 && x > 24 * 8.0 && x < 47 * 8.0) continue; // not in the village
-        const u32 k = g.rng.below(3);
-        if (g.thing(kBroad[k], x, y, kBroadR[k], -1, 2.2, 9.0)) ++made;
+        if (tree(kBroad[g.rng.below(4)], x, y, 1.6, 11.0)) ++made;
     }
     // Bushes on the railway banks.
     for (int tries = 0, made = 0; tries < 900 && made < 46; ++tries) {
@@ -956,7 +1024,38 @@ int main(int argc, char** argv) {
         const double d = g.tdist(x, y);
         if (d < 6.0 || d > 10.5) continue;
         if (y < 30 * 8.0 && x > 24 * 8.0 && x < 48 * 8.0) continue;
-        if (g.thing("bush_a", x, y, 1.3, -1, 1.0, 4.6)) ++made;
+        const u32 k = g.rng.below(3);
+        if (g.thing(k == 0 ? "bush_a" : (k == 1 ? "bush_b" : "bush_c"), x, y, 1.3, -1, 1.0, 4.6)) ++made;
+    }
+    // Telegraph poles along the line, on the outside of the loop, every 48 m of plain track.
+    {
+        present::Terrain terrain;
+        terrain.build(g.w.map);
+        present::TrackGeometry geo;
+        present::build_track_geometry(g.w.map, &terrain, present::GeometryOptions(), geo);
+        for (const present::CentreLine& line : geo.lines) {
+            if (line.kind != present::LineKind::Trunk || line.samples.back().dist < 150.0) continue;
+            double next = 20.0;
+            for (const present::RailSample& sm : line.samples) {
+                if (sm.dist < next) continue;
+                next = sm.dist + 48.0;
+                if (sm.layer != kLayerSurface) continue;
+                // The outside is the side away from the middle of the map.
+                double nx = -sm.tangent.y;
+                double ny = sm.tangent.x;
+                if (nx * (sm.pos.x - 256.0) + ny * (sm.pos.y - 256.0) < 0) {
+                    nx = -nx;
+                    ny = -ny;
+                }
+                const double px = sm.pos.x + nx * 4.4;
+                const double py = sm.pos.y + ny * 4.4;
+                if (px < 2 || py < 2 || px > kW * 8 - 2 || py > kH * 8 - 2) continue;
+                const Tile& tile = g.w.map.tile(static_cast<int>(px / 8), static_cast<int>(py / 8));
+                if (tile.station != 0 || tile.track != 0 || (tile.flags & kTileBlocked) != 0 || static_cast<Ground>(tile.ground) == Ground::Water) continue;
+                if (Gen::is_hard(static_cast<Ground>(tile.ground)) || !g.room(px, py, 0.6, 1.0)) continue;
+                g.place("prop_rail_telegraph_pole", px, py, 0.5, std::fabs(sm.tangent.x) > std::fabs(sm.tangent.y) ? 0 : 1);
+            }
+        }
     }
 
     // ---- 12. Life: where the animals start ---------------------------------------------
@@ -967,12 +1066,14 @@ int main(int argc, char** argv) {
             if (g.thing(ids[g.rng.below(static_cast<u32>(kinds))], x, y, 1.5, -1, 1.0, 8.0)) ++made;
         }
     };
-    const char* const kCows[] = {"animal_cow_a", "animal_cow_b", "animal_cow_c"};
-    const char* const kSheep[] = {"animal_sheep_a"};
-    herd(kCows, 3, 58.0, 198.0, 30.0, 9);   // the cow meadow in the west
-    herd(kCows, 3, 304.0, 362.0, 9.0, 4);   // Home Farm's paddock
-    herd(kSheep, 1, 158.0, 322.0, 12.0, 9); // sheep by the orchard
-    herd(kSheep, 1, 100.0, 318.0, 10.0, 6); // and below the mill
+    const char* const kCows[] = {"animal_cow_a", "animal_cow_a_brown", "animal_cow_b", "animal_cow_b_brown", "animal_cow_c"};
+    const char* const kSheep[] = {"animal_sheep_a", "animal_sheep_b"};
+    const char* const kHorses[] = {"animal_horse_a"};
+    herd(kCows, 5, 58.0, 198.0, 30.0, 9);   // the cow meadow in the west
+    herd(kCows, 5, 304.0, 362.0, 9.0, 4);   // Home Farm's paddock
+    herd(kSheep, 2, 158.0, 322.0, 12.0, 9); // sheep by the orchard
+    herd(kSheep, 2, 100.0, 318.0, 10.0, 6); // and below the mill
+    herd(kHorses, 1, 370.0, 196.0, 8.0, 2); // two horses in the paddock behind the church
 
     // ---- 13. Lines and trains ----------------------------------------------------------
     const u32 express_line = g.run(cmd::create_line(), "line").id;
@@ -994,10 +1095,10 @@ int main(int argc, char** argv) {
         g.run(cmd::place_train(id, tx, ty, kLayerSurface, kPieceEW, 0, off), "place train");
         return id;
     };
-    // The express, centred on platform 1 (112 m of platform, 99.4 m of train).
-    make_train(express_line, {"loco_express_a", "tender_express_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_brake_a"}, 43, 10, 1700);
-    // The goods, waiting in the siding (52.2 m of train).
-    make_train(goods_line, {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a", "wagon_brake_a"}, 40, 8, 2100);
+    // The express, centred on platform 1 (112 m of platform, 84.1 m of train).
+    make_train(express_line, {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"}, 42, 10, 2050);
+    // The goods, waiting in the siding (51 m of train).
+    make_train(goods_line, {"loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a", "wagon_brake_a"}, 40, 8, 1500);
 
     // ---- 14. The land beyond the edge --------------------------------------------------
     {

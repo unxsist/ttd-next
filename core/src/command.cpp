@@ -269,6 +269,8 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
         const bool x_odd = ((x_mm / kHalfTileMm) & 1) != 0;
         const bool y_odd = ((y_mm / kHalfTileMm) & 1) != 0;
         if (x_odd == y_odd) return fail(Err::NotAligned);
+        // It runs along its edge: east-west (rotation 0 or 2) on a tile's south or north edge.
+        if (x_odd != ((rot & 1) == 0)) return fail(Err::NotAligned);
     } else {
         const i32 tx = min_of(x_mm / kTileMm, m.width() - 1);
         const i32 ty = min_of(y_mm / kTileMm, m.height() - 1);

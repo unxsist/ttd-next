@@ -90,6 +90,8 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 i += 1;
             } else if (k == "edge") {
                 t.flags = static_cast<u8>(t.flags | kObjEdge);
+            } else if (k == "edge_y") {
+                t.flags = static_cast<u8>(t.flags | kObjEdge | kObjEdgeAssetY);
             } else if (k == "water") {
                 t.flags = static_cast<u8>(t.flags | kObjOnWater);
             } else {

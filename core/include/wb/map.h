@@ -66,7 +66,8 @@ struct Tile {
 
 struct MapObject {
     u16 type = 0;     // index into Content::objects
-    u8 rot = 0;       // quarter turns counter-clockwise seen from above; 0 = front faces south (-y)
+    u8 rot = 0;       // quarter turns counter-clockwise seen from above; 0 = front faces south (-y).
+                      // Edge objects: 0 or 2 = runs east-west, 1 or 3 = runs north-south.
     u8 reserved = 0;
     i32 x_mm = 0;     // position: footprint centre, edge midpoint, or free position
     i32 y_mm = 0;

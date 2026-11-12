@@ -502,7 +502,7 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
     int buildings = 0;
     for (u32 i = 0; i < m.objects.slot_count(); ++i)
         if (m.objects.alive_at(i) && w.content->objects[m.objects.at(i).type].category == ObjCategory::Building) ++buildings;
-    WB_EXPECT(buildings >= 36 && buildings <= 50);
+    WB_EXPECT(buildings >= 40 && buildings <= 60); // the village, the station, two farms and the mills
     WB_EXPECT(m.backdrop.w == 57 && m.backdrop.cell_mm == 64000); // 1.5 km of land beyond every edge
     WB_EXPECT_EQ(w.cal.year, 1905);
 }

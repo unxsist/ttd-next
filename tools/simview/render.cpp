@@ -326,9 +326,9 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
             double hx = 0;
             double hy = 0;
             footprint(ob, hx, hy);
-            const double inset = has(t.id, "windmill") ? 1.6 : 0.9;
+            const double inset = has(t.id, "windmill") ? 3.6 : 0.9;
             cv.box_shadow(ob.x - hx + inset, ob.y - hy + inset, ob.x + hx - inset, ob.y + hy - inset, t.height_m);
-        } else if (t.category == ObjCategory::Nature && (t.flags & kObjEdge) == 0 && ob.r > 1.0) {
+        } else if (t.category == ObjCategory::Nature && (t.flags & (kObjEdge | kObjOnWater)) == 0 && ob.r > 1.0) {
             const double reach = ob.r * 0.6 + t.height_m * 0.22;
             cv.disc(ob.x + kShadowX * reach, ob.y + kShadowY * reach, ob.r * 0.95, rgb(20, 30, 40), 0.24);
         } else if (has(t.id, "haystack") || has(t.id, "water_tower") || has(t.id, "signal_box")) {
@@ -460,22 +460,40 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
     // ---- Small things -----------------------------------------------------------
     for (const Obj& ob : objs) {
         const ObjectType& t = *ob.t;
-        if ((t.flags & (kObjBlocks | kObjEdge)) != 0 || t.category == ObjCategory::Nature) continue;
+        if ((t.flags & (kObjBlocks | kObjEdge)) != 0 || (t.category == ObjCategory::Nature && !has(t.id, "haystack"))) continue;
         const double fx = (ob.o->rot & 1) != 0 ? 0.0 : 1.0;
         const double fy = (ob.o->rot & 1) != 0 ? 1.0 : 0.0;
         if (has(t.id, "haystack")) {
             cv.disc(ob.x, ob.y, 2.1, rgb(204, 172, 92), 1.0);
             cv.disc(ob.x - 0.5, ob.y - 0.3, 1.2, rgb(228, 200, 118), 1.0);
         } else if (has(t.id, "cow")) {
-            cv.box(ob.x, ob.y, fx, fy, 1.2, 0.42, (ob.o->variant & 1) != 0 ? rgb(120, 78, 50) : rgb(238, 236, 228), 1.0);
+            cv.box(ob.x, ob.y, fx, fy, 1.2, 0.42, has(t.id, "brown") ? rgb(120, 78, 50) : rgb(238, 236, 228), 1.0);
             cv.disc(ob.x + fx * 0.5, ob.y + fy * 0.5, 0.3, rgb(40, 36, 34), 1.0);
+        } else if (has(t.id, "horse")) {
+            cv.box(ob.x, ob.y, fx, fy, 1.3, 0.4, rgb(96, 62, 42), 1.0);
         } else if (has(t.id, "sheep")) {
             cv.disc(ob.x, ob.y, 0.6, rgb(240, 238, 226), 1.0);
         } else if (has(t.id, "duck")) {
             cv.disc(ob.x, ob.y, 0.35, rgb(246, 246, 240), 1.0);
-        } else if (has(t.id, "boat")) {
+        } else if (has(t.id, "boat") || has(t.id, "punt")) {
             cv.box(ob.x, ob.y, fx, fy, 2.2, 0.75, rgb(130, 88, 56), 1.0);
             cv.box(ob.x, ob.y, fx, fy, 1.5, 0.45, rgb(196, 168, 124), 1.0);
+        } else if (has(t.id, "jetty")) {
+            cv.box(ob.x, ob.y, fy, fx, 2.1, 0.8, rgb(150, 122, 90), 1.0);
+        } else if (has(t.id, "goods_shed")) {
+            // Long axis along y at rotation 0; the track runs through it.
+            cv.box(ob.x + kShadowX * 3, ob.y + kShadowY * 3, fy, fx, 7.5, 3.4, rgb(20, 30, 40), 0.24);
+            cv.box(ob.x, ob.y, fy, fx, 7.5, 3.4, rgb(150, 86, 60), 1.0);
+            cv.box(ob.x, ob.y, fy, fx, 7.5, 0.15, rgb(96, 56, 40), 1.0);
+        } else if (has(t.id, "crossing_deck")) {
+            cv.box(ob.x, ob.y, fx, fy, 4.0, 3.0, rgb(140, 112, 84), 0.9);
+        } else if (has(t.id, "crossing_gate")) {
+            const double gx = ob.o->rot == 0 ? 1.0 : (ob.o->rot == 2 ? -1.0 : 0.0);
+            const double gy = ob.o->rot == 1 ? 1.0 : (ob.o->rot == 3 ? -1.0 : 0.0);
+            cv.capsule(ob.x, ob.y, ob.x + gx * 3.0, ob.y + gy * 3.0, 0.14, rgb(246, 244, 236), 1.0);
+            cv.disc(ob.x + gx * 2.2, ob.y + gy * 2.2, 0.3, rgb(206, 44, 40), 1.0);
+        } else if (has(t.id, "telegraph")) {
+            cv.disc(ob.x, ob.y, 0.28, rgb(70, 52, 40), 1.0);
         } else if (has(t.id, "water_tower")) {
             cv.disc(ob.x, ob.y, 2.1, rgb(126, 74, 54), 1.0);
             cv.disc(ob.x - 0.4, ob.y - 0.2, 1.3, rgb(164, 100, 72), 1.0);
@@ -504,7 +522,7 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
         } else if (has(t.id, "stall")) {
             cv.box(ob.x, ob.y, fx, fy, 1.8, 1.2, (ob.o->variant & 1) != 0 ? rgb(196, 70, 60) : rgb(232, 222, 190), 1.0);
             cv.box(ob.x, ob.y, fx, fy, 1.8, 0.4, rgb(240, 236, 226), 1.0);
-        } else if (has(t.id, "cart")) {
+        } else if (has(t.id, "cart") || has(t.id, "wagon_delivery")) {
             cv.box(ob.x, ob.y, fx, fy, 1.6, 0.7, rgb(126, 92, 60), 1.0);
         } else if (has(t.id, "buffer")) {
             cv.box(ob.x, ob.y, fx, fy, 0.4, 1.3, rgb(170, 44, 40), 1.0);
@@ -525,9 +543,9 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
         const u32 v = hash3(ob.o->variant, static_cast<u32>(ob.o->x_mm), static_cast<u32>(ob.o->y_mm));
         const double tint = 0.9 + 0.2 * ((v & 255) / 255.0);
         if (has(t.id, "windmill")) {
-            cv.disc(ob.x, ob.y, 3.0, rgb(214, 204, 180), 1.0);
-            cv.disc(ob.x - 0.5, ob.y - 0.3, 1.9, rgb(236, 228, 206), 1.0);
-            cv.disc(ob.x, ob.y, 1.2, rgb(90, 84, 80), 1.0);
+            cv.disc(ob.x, ob.y, 4.6, rgb(214, 204, 180), 1.0);
+            cv.disc(ob.x - 0.6, ob.y - 0.4, 3.2, rgb(240, 236, 224), 1.0);
+            cv.disc(ob.x, ob.y, 1.9, rgb(70, 66, 64), 1.0);
             for (const double ang : {0.6, 0.6 + 1.5708}) {
                 const double ax = std::cos(ang) * 10.5;
                 const double ay = std::sin(ang) * 10.5;
@@ -536,8 +554,18 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
             }
             continue;
         }
+        if (has(t.id, "water_tower")) {
+            cv.disc(ob.x, ob.y, 2.5, rgb(120, 70, 52), 1.0);
+            cv.disc(ob.x, ob.y, 2.1, rgb(70, 110, 120), 1.0);
+            continue;
+        }
+        if (has(t.id, "coal_stage")) {
+            cv.rect(ob.x - 3.3, ob.y - 2.5, ob.x + 3.3, ob.y + 2.5, rgb(140, 96, 76), 1.0);
+            cv.rect(ob.x - 2.6, ob.y - 1.8, ob.x + 2.6, ob.y + 1.8, rgb(40, 38, 40), 1.0);
+            continue;
+        }
         Col roof = scalec(rgb(196, 104, 66), tint); // clay tile
-        if (has(t.id, "church") || has(t.id, "station") || has(t.id, "school") || has(t.id, "inn") || has(t.id, "watermill") || (v >> 8) % 5 == 0)
+        if (has(t.id, "church") || has(t.id, "station") || has(t.id, "signal_box") || has(t.id, "school") || has(t.id, "villa") || has(t.id, "watermill") || (v >> 8) % 6 == 0)
             roof = scalec(rgb(98, 110, 130), tint); // slate
         if (has(t.id, "barn") || has(t.id, "shed") || has(t.id, "smithy")) roof = scalec(rgb(150, 86, 60), tint);
         const double inset = 0.9;
@@ -583,11 +611,13 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
     std::sort(objs.begin(), objs.end(), [](const Obj& a, const Obj& b) { return a.y > b.y; });
     for (const Obj& ob : objs) {
         const ObjectType& t = *ob.t;
-        if (t.category != ObjCategory::Nature || (t.flags & kObjEdge) != 0) continue;
+        if (t.category != ObjCategory::Nature || (t.flags & kObjEdge) != 0 || has(t.id, "haystack")) continue;
         const u32 v = hash3(ob.o->variant, static_cast<u32>(ob.o->x_mm), 7);
         const double tint = 0.92 + 0.16 * ((v & 255) / 255.0);
         Col c = rgb(72, 128, 54);
         if (has(t.id, "beech")) c = rgb(66, 124, 60);
+        else if (has(t.id, "lime")) c = rgb(104, 152, 66);
+        else if (has(t.id, "lily")) c = rgb(118, 170, 110);
         else if (has(t.id, "birch")) c = rgb(124, 168, 82);
         else if (has(t.id, "spruce")) c = rgb(36, 82, 62);
         else if (has(t.id, "pine")) c = rgb(50, 96, 68);

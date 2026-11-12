@@ -39,9 +39,28 @@ status line names. All 14 are first drafts: complete enough to implement from, w
 numbers still to be tuned by balance simulation and play-test. Each ends with its open
 questions.
 
-`docs/core/` did not exist when these were written. Where the core's notes later choose a
-different convention (coordinate names, unit of speed, tick phases), the core's notes win
-on representation and these specs win on rules; reconcile by editing here.
+`docs/core/` did not exist when these were written. Where the core chooses a different
+representation (coordinate names, unit of speed, how a position is stored), the core wins
+and the spec's numbers are converted. Where it chooses a different rule or constant, the
+difference is listed below until one side is changed.
+
+## Differences from `core/` as first committed (checked 2026-11-12)
+
+The first core (built for the M1 diorama) already agrees with these specs on the grid, the
+six pieces, the three layers, the 45-degree rule, piece conflicts, a 4-level slope limit,
+the force model and the braking curve. These points differ and need a decision or a change:
+
+| Topic | Core today | Spec | What to do |
+|---|---|---|---|
+| Economy month | 1,800 ticks (30 "days" of 60 ticks) | 3,000 ticks, so that an economy year equals the default calendar year (README, Time) | One decision for the whole project. Every "per month" rate in specs 06 to 12 assumes 3,000. |
+| Track on uneven ground | Track needs level land or an exact one-level ramp; bridges and tunnels are separate commands with an explicit level | A stored formation with 3 m of fill and 6 m of cut, structures chosen by arithmetic (spec 01 4.3, 4.4; spec 02 4.4) | Core to adopt for M2. It is what makes drag-building over rolling 1 m terrain possible. |
+| Curve speed | Limit from spacing, capped at 64 m of spacing: no bend is ever faster than about 72 km/h; junctions and track ends also count as spacing | Capped at 512 m; a lone bend is free; only bends count (spec 03 4.5) | Core's numbers suit the diorama. The spec's range is needed once trains exceed 70 km/h. |
+| Dynamics | Real-scale acceleration; gradient from head-to-tail height difference at 0.16 of the drawn slope; braking planned at 85 % | A dynamics scale of 4; gradient per vehicle at a per-tier physical value; braking curve followed exactly (spec 03 4.3, 4.6) | Tune together on the diorama, then fix in spec 03. |
+| Distance along a route | Measured along the smooth centre line (fillets shorten it) | Logical piece lengths; smoothing left to the renderer (spec 03 4.2) | Keep the core's. Spec 03's lengths then mean centre-line lengths; pathfinding cost keeps logical lengths. |
+| Maximum height | 60 levels | 255 | Raise when maps need it. |
+| Randomness | One stream generator, plus a stateless hash for variants | Keyed draws only, no stream (spec 13 4.6) | Switch before any gameplay rule draws. |
+| Command results | One error per command; validate and execute as two calls | A plan that execution applies; every problem reported (spec 13 4.3) | Needed for the ghost preview of spec 02. |
+| Speed unit | Q16.16 mm per tick | mm/s with accumulators | Representation only. Spec 03's exact force figures hold; its tolerant ranges were written to survive this. |
 
 ## Conventions used in every spec
 

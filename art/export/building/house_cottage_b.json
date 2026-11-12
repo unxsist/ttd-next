@@ -1,0 +1,57 @@
+{
+ "id": "house_cottage_b",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.3427,
+   -3.4396,
+   -0.2
+  ],
+  "max": [
+   3.3387,
+   3.4484,
+   8.7865
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -2.05,
+   0.17
+  ],
+  "chimney_a": [
+   -0.1803,
+   0.6309,
+   8.7865
+  ]
+ },
+ "tris": 27910,
+ "materials": [
+  "m_plaster",
+  "m_paint",
+  "m_brick_red",
+  "m_matte",
+  "glass_window",
+  "nosnow_interior",
+  "m_roof_clay",
+  "m_timber",
+  "foliage_hedge",
+  "foliage_flower"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 27346552,
+ "problems": [],
+ "notes": "Cream-plaster cottage with sage shutters and a half-hipped roof. Hedge boundary. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

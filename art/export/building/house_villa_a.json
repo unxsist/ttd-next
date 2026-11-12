@@ -1,0 +1,62 @@
+{
+ "id": "house_villa_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.455,
+   -3.435,
+   -0.21
+  ],
+  "max": [
+   7.455,
+   3.4984,
+   10.4239
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -1.55,
+   -1.85,
+   0.5
+  ],
+  "chimney_a": [
+   -2.8117,
+   0.7326,
+   10.3633
+  ],
+  "chimney_b": [
+   2.1969,
+   0.7595,
+   10.4239
+  ]
+ },
+ "tris": 59237,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_paint",
+  "m_matte",
+  "glass_window",
+  "nosnow_interior",
+  "m_roof_slate",
+  "m_timber",
+  "foliage_hedge",
+  "foliage_flower"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 29535416,
+ "problems": [],
+ "notes": "Villa on 2 x 1 tiles: hipped slate roof, two-storey canted bay, open porch, walled garden. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
+ "footprint_m": [
+  15.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

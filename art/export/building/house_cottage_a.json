@@ -1,0 +1,62 @@
+{
+ "id": "house_cottage_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.4845,
+   -3.459,
+   -0.2
+  ],
+  "max": [
+   3.4809,
+   3.3984,
+   7.9498
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -2.05,
+   0.17
+  ],
+  "chimney_a": [
+   -2.6817,
+   0.6064,
+   7.9498
+  ],
+  "chimney_b": [
+   2.527,
+   0.606,
+   7.865
+  ]
+ },
+ "tris": 31667,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_paint",
+  "m_matte",
+  "glass_window",
+  "nosnow_interior",
+  "m_roof_clay",
+  "m_timber",
+  "foliage_hedge",
+  "foliage_flower"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 27771836,
+ "problems": [],
+ "notes": "Red-brick cottage, ridge along the street, two wall dormers. Front garden with picket fence inside the footprint. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

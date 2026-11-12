@@ -265,7 +265,7 @@ void FWbSimBridge::Start()
 
 void FWbSimBridge::Stop()
 {
-	Impl->Thread.Stop();
+	Impl->Thread.Shutdown();
 }
 
 void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)

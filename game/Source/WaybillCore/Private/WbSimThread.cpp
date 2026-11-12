@@ -7,12 +7,12 @@
 
 FWbSimThread::~FWbSimThread()
 {
-	Stop();
+	Shutdown();
 }
 
 void FWbSimThread::Start(double InTicksPerSecond, TFunction<void(uint64)> InTickFn)
 {
-	Stop();
+	Shutdown();
 	TicksPerSecond = FMath::Max(InTicksPerSecond, 1.0);
 	TickFn = MoveTemp(InTickFn);
 	Target = 0;
@@ -25,7 +25,7 @@ void FWbSimThread::Start(double InTicksPerSecond, TFunction<void(uint64)> InTick
 	Thread = FRunnableThread::Create(this, TEXT("WbSimulation"), 0, TPri_AboveNormal);
 }
 
-void FWbSimThread::Stop()
+void FWbSimThread::Shutdown()
 {
 	if (!Thread)
 	{
@@ -34,8 +34,9 @@ void FWbSimThread::Stop()
 	bStop = true;
 	Wake->Trigger();
 	Thread->WaitForCompletion();
-	delete Thread;
+	FRunnableThread* Old = Thread;
 	Thread = nullptr;
+	delete Old;
 	FPlatformProcess::ReturnSynchEventToPool(Wake);
 	FPlatformProcess::ReturnSynchEventToPool(Done);
 	Wake = Done = nullptr;

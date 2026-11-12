@@ -1,0 +1,109 @@
+// Vehicle poses. Presentation only: floating point is allowed here and
+// nothing in this file is ever read by the simulation.
+#include "wb/present/pose.h"
+
+#include <cmath>
+
+namespace wb::present {
+
+namespace pose_impl {
+
+// The train's path as a smooth curve, with the simulation's own step lengths
+// for finding a position by distance.
+struct PathCurve {
+    RouteCurve rc;
+    std::vector<double> start_mm; // cumulative PathStep::len, one entry per step plus the total
+    double head_mm = 0;           // position of the head at the requested moment
+
+    void build(const Map& map, const TrainView& v, double alpha) {
+        rc.build(map, v.path.data(), v.path.size());
+        start_mm.assign(v.path.size() + 1, 0.0);
+        for (std::size_t i = 0; i < v.path.size(); ++i) start_mm[i + 1] = start_mm[i] + v.path[i].len;
+        const double a = clamp_of(alpha, 0.0, 1.0);
+        const std::size_t hi = min_of<std::size_t>(v.head_idx, v.path.empty() ? 0 : v.path.size() - 1);
+        head_mm = start_mm[hi] + v.head_off + v.frac_q / 65536.0 - (1.0 - a) * (v.last_move_q / 65536.0);
+    }
+
+    // The point `behind_mm` behind the head.
+    void at(const TrainView& v, double behind_mm, RailSample& out) const {
+        const std::size_t n = v.path.size();
+        if (n == 0) {
+            out = RailSample();
+            return;
+        }
+        const double e = head_mm - behind_mm;
+        std::size_t i = min_of<std::size_t>(v.head_idx, n - 1);
+        while (i > 0 && start_mm[i] > e) --i;
+        while (i + 1 < n && start_mm[i + 1] < e) ++i;
+        const double len = v.path[i].len > 0 ? v.path[i].len : 1.0;
+        const double off = e - start_mm[i]; // may run past either end of the known path
+        double s = 0.0;
+        if (off <= 0.0) s = rc.logical_start(i) + off / 1000.0;
+        else if (off >= len) s = rc.logical_start(i) + rc.base_len(i) + (off - len) / 1000.0;
+        else s = rc.logical_start(i) + rc.logical_from_smooth(i, off / len * rc.smooth_len(i));
+        rc.eval(s, out);
+        out.pos.z += kRailTopM;
+    }
+};
+
+Xform frame(Vec3 pos, Vec3 forward, double bank) {
+    Xform x;
+    x.pos = pos;
+    x.forward = unit3(forward);
+    Vec3 right = cross3(x.forward, Vec3{0, 0, 1});
+    if (dot3(right, right) < 1e-12) right = Vec3{1, 0, 0};
+    right = unit3(right);
+    const Vec3 up = cross3(right, x.forward);
+    // Positive bank leans to the left: up tips towards the left side.
+    x.up = unit3(add3(mul3(up, std::cos(bank)), mul3(right, -std::sin(bank))));
+    return x;
+}
+
+} // namespace pose_impl
+
+void pose_point(const Map& map, const TrainView& view, double alpha, double behind_m, RailSample& out) {
+    pose_impl::PathCurve pc;
+    pc.build(map, view, alpha);
+    pc.at(view, behind_m * 1000.0, out);
+}
+
+void pose_train(const Map& map, const Content& content, const TrainView& view, double alpha, TrainPose& out) {
+    using namespace pose_impl;
+    out.id = view.id;
+    out.vehicles.clear();
+    const double a = clamp_of(alpha, 0.0, 1.0);
+    out.rolled_m = (static_cast<double>(view.odometer_mm) + view.frac_q / 65536.0 - (1.0 - a) * (view.last_move_q / 65536.0)) / 1000.0;
+    out.speed_m_s = view.speed_q / 65536.0 * kTicksPerSecond / 1000.0;
+    if (view.path.empty()) return;
+    PathCurve pc;
+    pc.build(map, view, alpha);
+    double front_mm = 0.0; // distance from the head of the train to the front of this vehicle
+    RailSample p1;
+    RailSample p2;
+    RailSample p;
+    for (const u16 type_index : view.vehicles) {
+        if (type_index >= content.vehicles.size()) continue;
+        const VehicleType& vt = content.vehicles[type_index];
+        VehiclePose vp;
+        vp.type = type_index;
+        pc.at(view, front_mm + vt.guide_front_mm, p1);
+        pc.at(view, front_mm + vt.guide_rear_mm, p2);
+        const Vec3 axis = unit3(sub3(p1.pos, p2.pos));
+        const double mid_behind_front_guide = (vt.length_mm * 0.5 - vt.guide_front_mm) / 1000.0;
+        vp.body = frame(sub3(p1.pos, mul3(axis, mid_behind_front_guide)), axis, 0.5 * (p1.bank + p2.bank));
+        for (const BogieDef& b : vt.bogies) {
+            pc.at(view, front_mm + b.pivot_mm, p);
+            vp.bogies.push_back(frame(p.pos, p.tangent, p.bank));
+        }
+        for (const AxleDef& ax : vt.axles) {
+            const double ahead_of_mid = (vt.length_mm * 0.5 - ax.pos_mm) / 1000.0;
+            Xform x = vp.body;
+            x.pos = add3(vp.body.pos, mul3(vp.body.forward, ahead_of_mid));
+            vp.axles.push_back(x);
+        }
+        out.vehicles.push_back(std::move(vp));
+        front_mm += vt.length_mm;
+    }
+}
+
+} // namespace wb::present

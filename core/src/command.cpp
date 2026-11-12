@@ -608,6 +608,7 @@ void reset_trains_of_line(World& w, u32 line_id, bool detach) {
 }
 
 CmdResult do_line(World& w, const Command& c, bool exec) {
+    if (exec) ++w.meta_revision;
     if (c.type == CmdType::CreateLine) {
         if (w.lines.slot_count() >= 65534) return fail(Err::TooMany);
         if (!exec) return done();
@@ -825,6 +826,7 @@ CmdResult do_world(World& w, const Command& c, bool exec) {
         return done();
     }
     case CmdType::SetName: {
+        if (exec) ++w.meta_revision;
         const u32 id = static_cast<u32>(c.a[1]);
         std::size_t n = 0;
         while (n < sizeof(c.text) && c.text[n] != 0) ++n;

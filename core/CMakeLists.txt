@@ -34,7 +34,8 @@ target_compile_options(wb_core_unity PRIVATE ${WB_WARNINGS} ${WB_LIB_FLAGS})
 enable_testing()
 file(GLOB WB_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/*.cpp)
 add_executable(wb_tests ${WB_TEST_SOURCES})
-target_link_libraries(wb_tests PRIVATE wb_core)
+find_package(Threads REQUIRED)
+target_link_libraries(wb_tests PRIVATE wb_core Threads::Threads)
 target_compile_options(wb_tests PRIVATE ${WB_WARNINGS})
 target_compile_definitions(wb_tests PRIVATE
   WB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
@@ -42,7 +43,7 @@ target_compile_definitions(wb_tests PRIVATE
 add_test(NAME wb_tests COMMAND wb_tests)
 # The same tests against the single-translation-unit build.
 add_executable(wb_tests_unity ${WB_TEST_SOURCES})
-target_link_libraries(wb_tests_unity PRIVATE wb_core_unity)
+target_link_libraries(wb_tests_unity PRIVATE wb_core_unity Threads::Threads)
 target_compile_options(wb_tests_unity PRIVATE ${WB_WARNINGS})
 target_compile_definitions(wb_tests_unity PRIVATE
   WB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"

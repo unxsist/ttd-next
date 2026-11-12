@@ -1,0 +1,121 @@
+// wb::Sim: the one interface a front end needs. See docs/core/api.md.
+//
+// Thread model. One thread (the "simulation thread") calls step(). Any thread
+// may call submit(), validate(), snapshot(), drain_events() and state_hash().
+// step() publishes an immutable snapshot when it returns; readers get it by
+// shared pointer and keep it for as long as they like. Nothing a reader holds
+// is ever modified.
+#pragma once
+
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "wb/command.h"
+#include "wb/content.h"
+#include "wb/map.h"
+#include "wb/present/pose.h"
+#include "wb/world.h"
+
+namespace wb {
+
+struct StationView {
+    u32 id = 0;
+    std::string name;
+    u8 owner = 0;
+    std::vector<u32> tiles; // tile indices, ascending
+};
+
+struct LineView {
+    u32 id = 0;
+    std::string name;
+    u8 owner = 0;
+    i32 speed_limit_mm_s = 0;
+    std::vector<LineStop> stops;
+};
+
+// The slowly changing part of the world. A new copy is made only when the
+// map, the track, a station or a line changes; in between, snapshots share it.
+struct MapSnapshot {
+    u32 land_revision = 0;  // changes when heights, ground, water or objects change
+    u32 track_revision = 0; // changes when track, bridges, tunnels or stations change
+    u32 meta_revision = 0;  // changes when lines or names change
+    Map map;                // heights, tiles (ground, water, track, platforms), objects, backdrop
+    std::vector<StationView> stations;
+    std::vector<LineView> lines;
+    ContentPtr content;
+};
+
+struct CompanyView {
+    bool active = false;
+    bool unlimited = false;
+    i64 money = 0;
+    std::string name;
+};
+
+// The state of the world after `tick` ticks.
+struct Snapshot {
+    u32 tick = 0;
+    // Calendar.
+    i32 year = 0;
+    i32 day_of_year = 0;   // 0..364
+    i32 month = 1;         // 1..12
+    i32 day = 1;           // 1..31
+    u32 year_q16 = 0;      // fraction of the year elapsed, Q16 (0 = 1 January)
+    u32 season_q16 = 0;    // 0 = start of spring (1 March), 0x4000 summer, 0x8000 autumn, 0xC000 winter
+    u32 ticks_per_year = 0;
+    bool calendar_frozen = false;
+
+    std::shared_ptr<const MapSnapshot> map;
+    std::vector<present::TrainView> trains; // every train that is on the map
+    CompanyView companies[kMaxCompanies];
+
+    double season() const { return season_q16 / 65536.0; }
+    double year_fraction() const { return year_q16 / 65536.0; }
+};
+
+class Sim {
+public:
+    explicit Sim(ContentPtr content);
+
+    // ---- Setting up (simulation thread, or before any thread is started) ----
+    bool load_map(std::string_view map_text, std::string* err);
+    bool load_state(const u8* data, std::size_t size, std::string* err);
+    void new_world(i32 width, i32 height, i32 base_level, u64 seed);
+
+    // ---- Running (simulation thread) ----
+    // Advances the simulation by `ticks` ticks (30 ticks are one second of game
+    // time at normal speed), applying submitted commands on the way, and
+    // publishes a snapshot.
+    void step(int ticks = 1);
+
+    // ---- From any thread ----
+    void submit(const Command& c);              // applies at the start of the next tick (or on c.tick if later)
+    CmdResult validate(const Command& c) const; // cost or the reason for failure; waits while a step is running
+    std::shared_ptr<const Snapshot> snapshot() const;
+    void drain_events(std::vector<Event>& out); // appends everything that happened since the last call
+    u64 state_hash() const;
+    void save_state(std::vector<u8>& out) const;
+    u32 tick() const;
+
+    // Direct access for tools and tests. Simulation thread only.
+    World& world() { return world_; }
+    const World& world() const { return world_; }
+    void publish(); // call after changing world() directly
+
+private:
+    void publish_locked();
+
+    ContentPtr content_;
+    World world_;
+    mutable std::mutex world_mutex_; // held while world_ is stepped or read
+    mutable std::mutex out_mutex_;   // guards the fields below
+    std::shared_ptr<const Snapshot> snapshot_;
+    std::shared_ptr<const MapSnapshot> map_snapshot_;
+    std::vector<Event> events_;
+    std::vector<Command> inbox_;
+};
+
+} // namespace wb

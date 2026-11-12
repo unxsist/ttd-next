@@ -177,6 +177,7 @@ struct World {
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
+    u32 meta_revision = 0;  // bumped when lines or names change
     std::vector<Event> events;       // appended by step(); the player drains it
     std::vector<Command>* log = nullptr; // when set, every applied command is appended (replays)
     struct RouteScratch {

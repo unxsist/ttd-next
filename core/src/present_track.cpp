@@ -1,0 +1,523 @@
+// Smooth track geometry. Presentation only: floating point is allowed here
+// and nothing in this file is ever read by the simulation.
+#include "wb/present/track_geom.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+#include "wb/hash.h"
+#include "wb/present/terrain.h"
+
+namespace wb::present {
+
+namespace track_geom_impl {
+
+// tan(pi / 8): fillet radius = tangent length / kTan22.
+const double kTan22 = 0.41421356237309503;
+// A fillet arc is this much shorter than its two tangents, per unit of tangent length.
+const double kArcShorten = 1.0 - (kPiD / 4.0) / (2.0 * kTan22);
+const double kMaxBankRad = 4.0 * kPiD / 180.0;
+
+double smoothstep01(double t) {
+    if (t <= 0.0) return 0.0;
+    if (t >= 1.0) return 1.0;
+    return t * t * (3.0 - 2.0 * t);
+}
+
+Vec2 node_pos(const Map& m, PieceRef r, Edge e) {
+    const u32 ti = ref_tile(r);
+    return Vec2{(m.tile_x(ti) * 2 + kEdgeHx[e]) * (kTileM / 2.0), (m.tile_y(ti) * 2 + kEdgeHy[e]) * (kTileM / 2.0)};
+}
+
+// Gradient of the track at one end of a piece: a ramp keeps its gradient only
+// where the next tile along continues the same ramp (see Terrain::build).
+double end_gradient(const Map& m, PieceRef r, Edge e, double gradient) {
+    if (ref_layer(r) != kLayerSurface || gradient == 0.0) return 0.0;
+    const u32 ti = ref_tile(r);
+    const int x = m.tile_x(ti);
+    const int y = m.tile_y(ti);
+    const int nx = x + kEdgeDx[e];
+    const int ny = y + kEdgeDy[e];
+    if (!m.has_tile(nx, ny)) return 0.0;
+    if (m.tile(nx, ny).track != m.tile(x, y).track || m.slope(nx, ny).kind != m.slope(x, y).kind) return 0.0;
+    return gradient;
+}
+
+// The one piece a route on `r` continues onto when the node beyond is plain
+// track: exactly one piece on each side, connected. Junctions and ends return false.
+bool plain_next(const Map& m, PieceRef r, PieceRef& next) {
+    const u32 ti = ref_tile(r);
+    const int x = m.tile_x(ti);
+    const int y = m.tile_y(ti);
+    const Edge e = ref_exit_edge(r);
+    const i32 level = ref_node_level(m, r, e);
+    RefList own;
+    pieces_from_edge(m, x, y, e, level, own);
+    RefList beyond;
+    pieces_from_edge(m, x + kEdgeDx[e], y + kEdgeDy[e], opposite_edge(e), level, beyond);
+    if (own.n != 1 || beyond.n != 1 || heading_turn(ref_heading(r), ref_heading(beyond.v[0])) == 2) return false;
+    next = beyond.v[0];
+    return true;
+}
+
+bool exit_is_junction(const Map& m, PieceRef r) {
+    const u32 ti = ref_tile(r);
+    const int x = m.tile_x(ti);
+    const int y = m.tile_y(ti);
+    const Edge e = ref_exit_edge(r);
+    const i32 level = ref_node_level(m, r, e);
+    RefList own;
+    pieces_from_edge(m, x, y, e, level, own);
+    RefList beyond;
+    pieces_from_edge(m, x + kEdgeDx[e], y + kEdgeDy[e], opposite_edge(e), level, beyond);
+    return own.n > 1 || beyond.n > 1;
+}
+
+// How far back from its exit node the piece `r` is shared by routes that part there:
+// the longest fillet tangent among the kinked connections it has at that node.
+double junction_reach_m(const Map& m, PieceRef r) {
+    if (!exit_is_junction(m, r)) return 0.0;
+    RefList next;
+    successors(m, r, next);
+    double reach = 0.0;
+    for (int i = 0; i < next.n; ++i) {
+        if (ref_heading(next.v[i]) == ref_heading(r)) continue;
+        reach = max_of(reach, kink_tangent_m(kink_spacing(m, r, next.v[i])));
+    }
+    return reach;
+}
+
+void sample_range(const RouteCurve& rc, double s0, double s1, const GeometryOptions& opt, std::vector<RailSample>& out) {
+    std::vector<double> cuts;
+    rc.breakpoints(s0, s1, cuts);
+    double dist = 0.0;
+    RailSample sample;
+    for (std::size_t k = 0; k + 1 < cuts.size(); ++k) {
+        const double a = cuts[k];
+        const double b = cuts[k + 1];
+        const double mid = 0.5 * (a + b);
+        const bool fine = rc.on_curve_or_grade(mid);
+        const double step = fine ? opt.curve_step_m : opt.straight_step_m;
+        const int n = max_of(1, static_cast<int>(std::ceil((b - a) / max_of(step, 0.05) - 1e-9)));
+        for (int i = 0; i < n; ++i) {
+            const double s = a + (b - a) * i / n;
+            rc.eval(s, sample);
+            if (!out.empty()) {
+                const RailSample& prev = out.back();
+                dist += std::hypot(sample.pos.x - prev.pos.x, sample.pos.y - prev.pos.y);
+            }
+            sample.dist = dist;
+            out.push_back(sample);
+        }
+    }
+    rc.eval(s1, sample);
+    if (!out.empty()) {
+        const RailSample& prev = out.back();
+        dist += std::hypot(sample.pos.x - prev.pos.x, sample.pos.y - prev.pos.y);
+    }
+    sample.dist = dist;
+    out.push_back(sample);
+}
+
+u64 shape_hash_of(const std::vector<RailSample>& samples) {
+    Hasher64 h(0x534841504Eull);
+    for (const RailSample& s : samples) {
+        const i64 q[4] = {static_cast<i64>(std::llround(s.pos.x * 10000.0)), static_cast<i64>(std::llround(s.pos.y * 10000.0)),
+                          static_cast<i64>(std::llround(s.pos.z * 10000.0)), static_cast<i64>(std::llround(s.bank * 100000.0))};
+        h.bytes(q, sizeof(q));
+    }
+    return h.finish();
+}
+
+} // namespace track_geom_impl
+
+double kink_tangent_m(i32 spacing_mm) {
+    if (spacing_mm <= 0) return 0.0;
+    double spacing = spacing_mm / 1000.0;
+    // A run is all straight pieces or all diagonal pieces, so a spacing that is
+    // a whole number of diagonals is a diagonal run.
+    if (spacing_mm % kDiagonalMm == 0 && spacing_mm % kStraightMm != 0) spacing = (spacing_mm / kDiagonalMm) * (kTileM / 2.0) * 1.4142135623730951;
+    return min_of(spacing / 2.0, kKinkTangentCapMm / 1000.0);
+}
+
+// ---- RouteCurve ------------------------------------------------------------
+
+void RouteCurve::build(const Map& map, const PathStep* steps, std::size_t count) {
+    using namespace track_geom_impl;
+    node_.assign(count + 1, Vec2());
+    dir_.assign(count, Vec2());
+    s_.assign(count + 1, 0.0);
+    base_.assign(count, 0.0);
+    smooth_.assign(count, 0.0);
+    t_.assign(count + 1, 0.0);
+    prof_.assign(count, Profile());
+    ref_.assign(count, 0);
+    for (std::size_t i = 0; i < count; ++i) {
+        const PieceRef r = steps[i].ref;
+        ref_[i] = r;
+        const Vec2 a = node_pos(map, r, ref_entry_edge(r));
+        const Vec2 b = node_pos(map, r, ref_exit_edge(r));
+        node_[i] = a;
+        if (i + 1 == count) node_[count] = b;
+        const double len = std::hypot(b.x - a.x, b.y - a.y);
+        base_[i] = len;
+        dir_[i] = Vec2{(b.x - a.x) / len, (b.y - a.y) / len};
+        s_[i + 1] = s_[i] + len;
+        if (i > 0 && steps[i].kink != 0) t_[i] = kink_tangent_m(steps[i].kink);
+        Profile& p = prof_[i];
+        p.z0 = ref_entry_level(map, r);
+        p.z1 = ref_exit_level(map, r);
+        const double gradient = (p.z1 - p.z0) / len;
+        p.m0 = end_gradient(map, r, ref_entry_edge(r), gradient);
+        p.m1 = end_gradient(map, r, ref_exit_edge(r), gradient);
+    }
+    for (std::size_t i = 0; i < count; ++i) {
+        double overlap = 0.0;
+        const std::size_t j0 = i > 4 ? i - 4 : 1;
+        for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j) {
+            if (t_[j] <= 0.0) continue;
+            const double lo = max_of(s_[i], s_[j] - t_[j]);
+            const double hi = min_of(s_[i + 1], s_[j] + t_[j]);
+            if (hi > lo) overlap += hi - lo;
+        }
+        smooth_[i] = base_[i] - kArcShorten * overlap;
+    }
+}
+
+std::size_t RouteCurve::step_at(double s) const {
+    const std::size_t n = base_.size();
+    if (n == 0) return 0;
+    std::size_t lo = 0;
+    std::size_t hi = n - 1;
+    while (lo < hi) {
+        const std::size_t mid = (lo + hi + 1) / 2;
+        if (s_[mid] <= s) lo = mid;
+        else hi = mid - 1;
+    }
+    return lo;
+}
+
+double RouteCurve::logical_from_smooth(std::size_t i, double smooth_m) const {
+    using namespace track_geom_impl;
+    const std::size_t count = base_.size();
+    double pos = 0.0; // logical offset reached
+    double acc = 0.0; // smooth length used
+    if (smooth_m <= 0.0) return 0.0;
+    const std::size_t j0 = i > 4 ? i - 4 : 1;
+    for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j) {
+        if (t_[j] <= 0.0) continue;
+        const double a = max_of(0.0, s_[j] - t_[j] - s_[i]);
+        const double b = min_of(base_[i], s_[j] + t_[j] - s_[i]);
+        if (b <= a) continue;
+        if (smooth_m <= acc + (a - pos)) return pos + (smooth_m - acc);
+        acc += a - pos;
+        pos = a;
+        const double arc = (b - a) * (1.0 - kArcShorten);
+        if (smooth_m <= acc + arc) return a + (smooth_m - acc) / (1.0 - kArcShorten);
+        acc += arc;
+        pos = b;
+    }
+    return min_of(base_[i], pos + (smooth_m - acc));
+}
+
+void RouteCurve::eval(double s, RailSample& out) const {
+    using namespace track_geom_impl;
+    const std::size_t count = base_.size();
+    out = RailSample();
+    if (count == 0) return;
+    const std::size_t i = step_at(s);
+    const double u = s - s_[i]; // may run past either end: the line continues straight
+    out.piece = ref_key(ref_[i]);
+    out.layer = static_cast<u8>(ref_layer(ref_[i]));
+
+    // Height along the piece: a cubic through the two node levels.
+    const Profile& p = prof_[i];
+    const double tt = clamp_of(u / base_[i], 0.0, 1.0);
+    double z = p.z0;
+    double dzds = 0.0;
+    if (p.z0 != p.z1) {
+        const double h0 = (2.0 * tt - 3.0) * tt * tt + 1.0;
+        const double g0 = ((tt - 2.0) * tt + 1.0) * tt;
+        const double g1 = (tt - 1.0) * tt * tt;
+        z = h0 * p.z0 + (1.0 - h0) * p.z1 + base_[i] * (g0 * p.m0 + g1 * p.m1);
+        dzds = (6.0 * tt * tt - 6.0 * tt) * (p.z0 - p.z1) / base_[i] + (3.0 * tt * tt - 4.0 * tt + 1.0) * p.m0 + (3.0 * tt * tt - 2.0 * tt) * p.m1;
+    }
+
+    // Inside a fillet?
+    const std::size_t j0 = i > 4 ? i - 4 : 1;
+    for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j) {
+        const double t = t_[j];
+        if (t <= 0.0 || s <= s_[j] - t || s >= s_[j] + t) continue;
+        const Vec2 din = dir_[j - 1];
+        const Vec2 dout = dir_[j];
+        const double side = (din.x * dout.y - din.y * dout.x) >= 0.0 ? 1.0 : -1.0; // +1: turns left
+        const double radius = t / kTan22;
+        const Vec2 t1{node_[j].x - din.x * t, node_[j].y - din.y * t};
+        const Vec2 centre{t1.x - din.y * side * radius, t1.y + din.x * side * radius};
+        const double frac = (s - (s_[j] - t)) / (2.0 * t);
+        const double phi = side * frac * (kPiD / 4.0);
+        const double c = std::cos(phi);
+        const double sn = std::sin(phi);
+        const double rx = t1.x - centre.x;
+        const double ry = t1.y - centre.y;
+        out.pos = Vec3{centre.x + rx * c - ry * sn, centre.y + rx * sn + ry * c, z};
+        const double k = 1.0 - kArcShorten; // plan metres per logical metre on the arc
+        out.tangent = unit3(Vec3{(din.x * c - din.y * sn) * k, (din.x * sn + din.y * c) * k, dzds});
+        const double bank = min_of(kMaxBankRad, (60.0 / radius) * kPiD / 180.0);
+        out.bank = static_cast<float>(side * bank * smoothstep01(frac / 0.3) * smoothstep01((1.0 - frac) / 0.3));
+        return;
+    }
+    out.pos = Vec3{node_[i].x + dir_[i].x * u, node_[i].y + dir_[i].y * u, z};
+    out.tangent = unit3(Vec3{dir_[i].x, dir_[i].y, dzds});
+}
+
+void RouteCurve::breakpoints(double s0, double s1, std::vector<double>& out) const {
+    out.clear();
+    out.push_back(s0);
+    for (std::size_t i = 0; i < s_.size(); ++i) {
+        if (s_[i] > s0 && s_[i] < s1) out.push_back(s_[i]);
+        if (t_[i] > 0.0) {
+            const double a = s_[i] - t_[i];
+            const double b = s_[i] + t_[i];
+            if (a > s0 && a < s1) out.push_back(a);
+            if (b > s0 && b < s1) out.push_back(b);
+        }
+    }
+    out.push_back(s1);
+    std::sort(out.begin(), out.end());
+    std::size_t kept = 1;
+    for (std::size_t i = 1; i < out.size(); ++i)
+        if (out[i] - out[kept - 1] > 1e-6) out[kept++] = out[i];
+    out.resize(kept);
+    if (out.size() < 2) out.push_back(s1);
+}
+
+bool RouteCurve::on_curve_or_grade(double s) const {
+    const std::size_t count = base_.size();
+    if (count == 0) return false;
+    const std::size_t i = step_at(s);
+    if (prof_[i].z0 != prof_[i].z1) return true;
+    const std::size_t j0 = i > 4 ? i - 4 : 1;
+    for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j)
+        if (t_[j] > 0.0 && s > s_[j] - t_[j] && s < s_[j] + t_[j]) return true;
+    return false;
+}
+
+// ---- Whole-map geometry ------------------------------------------------------
+
+void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out) {
+    using namespace track_geom_impl;
+    out.lines.clear();
+    out.junctions.clear();
+    out.structures.clear();
+
+    // Every piece on the map, in ascending key order.
+    std::vector<PieceRef> keys;
+    const u32 tiles = map.tile_count();
+    for (u32 ti = 0; ti < tiles; ++ti) {
+        const Tile& t = map.tile_at(ti);
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.track & (1u << p)) != 0) keys.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
+        if (t.bridge != kAxisNone) keys.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
+        if (t.tunnel != kAxisNone) keys.push_back(make_ref(ti, kLayerTunnel, axis_piece(t.tunnel), 0));
+    }
+    const auto index_of = [&](PieceRef r) {
+        return static_cast<std::size_t>(std::lower_bound(keys.begin(), keys.end(), ref_key(r)) - keys.begin());
+    };
+
+    // Trunks: chains of pieces joined by plain nodes.
+    std::vector<u8> visited(keys.size(), 0);
+    std::vector<PathStep> steps;
+    for (std::size_t k = 0; k < keys.size(); ++k) {
+        if (visited[k] != 0) continue;
+        PieceRef first = keys[k]; // direction 0
+        bool closed = false;
+        for (;;) { // walk back to the start of the chain
+            PieceRef prev = 0;
+            if (!plain_next(map, ref_reverse(first), prev)) break;
+            prev = ref_reverse(prev);
+            if (ref_key(prev) == keys[k]) {
+                closed = true;
+                break;
+            }
+            first = prev;
+        }
+        if (closed) first = keys[k];
+        std::vector<PieceRef> chain;
+        for (PieceRef cur = first;;) {
+            chain.push_back(cur);
+            visited[index_of(cur)] = 1;
+            PieceRef next = 0;
+            if (!plain_next(map, cur, next) || ref_key(next) == ref_key(first)) break;
+            cur = next;
+        }
+        const std::size_t n = chain.size();
+        const std::size_t wrap = closed ? min_of<std::size_t>(4, n) : 0; // context round the join of a loop
+        steps.assign(n + 2 * wrap, PathStep());
+        for (std::size_t i = 0; i < wrap; ++i) steps[i].ref = chain[n - wrap + i];
+        for (std::size_t i = 0; i < n; ++i) steps[wrap + i].ref = chain[i];
+        for (std::size_t i = 0; i < wrap; ++i) steps[wrap + n + i].ref = chain[i];
+        finish_path_steps(map, steps, 0, 0);
+        RouteCurve rc;
+        rc.build(map, steps.data(), steps.size());
+        double s0 = rc.logical_start(wrap);
+        double s1 = rc.logical_start(wrap + n - 1) + rc.base_len(wrap + n - 1);
+        if (!closed) {
+            s0 += junction_reach_m(map, ref_reverse(chain.front()));
+            s1 -= junction_reach_m(map, chain.back());
+        }
+        if (s1 - s0 < 1e-4) continue; // the whole chain lies inside junction curves
+        CentreLine line;
+        line.kind = LineKind::Trunk;
+        line.closed = closed;
+        line.from = chain.front();
+        line.to = chain.back();
+        line.id = (static_cast<u64>(1) << 60) | static_cast<u64>(chain.front());
+        sample_range(rc, s0, s1, options, line.samples);
+        line.shape_hash = shape_hash_of(line.samples);
+        out.lines.push_back(std::move(line));
+    }
+
+    // Connections: every way through every junction node.
+    std::map<u64, u32> junction_index;
+    for (std::size_t k = 0; k < keys.size(); ++k) {
+        for (u32 dir = 0; dir < 2; ++dir) {
+            const PieceRef a = keys[k] | dir;
+            if (!exit_is_junction(map, a)) continue;
+            RefList next;
+            successors(map, a, next);
+            for (int ni = 0; ni < next.n; ++ni) {
+                const PieceRef b = next.v[ni];
+                if (ref_key(a) >= ref_key(b)) continue; // each connection once
+                const double reach_a = junction_reach_m(map, a);
+                const double reach_b = junction_reach_m(map, ref_reverse(b));
+                // The route: back along a's straight run, forward along b's.
+                std::vector<PieceRef> back;
+                double got = 0.0;
+                for (PieceRef cur = ref_reverse(a);;) {
+                    back.push_back(ref_reverse(cur));
+                    got += ref_base_len(cur) / 1000.0;
+                    PieceRef more = 0;
+                    if (got >= reach_a + 0.5 || !plain_next(map, cur, more) || ref_heading(more) != ref_heading(cur)) break;
+                    cur = more;
+                }
+                steps.clear();
+                for (std::size_t i = back.size(); i-- > 0;) {
+                    PathStep st;
+                    st.ref = back[i];
+                    steps.push_back(st);
+                }
+                const std::size_t node_step = steps.size();
+                got = 0.0;
+                for (PieceRef cur = b;;) {
+                    PathStep st;
+                    st.ref = cur;
+                    steps.push_back(st);
+                    got += ref_base_len(cur) / 1000.0;
+                    PieceRef more = 0;
+                    if (got >= reach_b + 0.5 || !plain_next(map, cur, more) || ref_heading(more) != ref_heading(cur)) break;
+                    cur = more;
+                }
+                const int turn = heading_turn(ref_heading(a), ref_heading(b));
+                i32 spacing = 0;
+                if (turn != 0) {
+                    spacing = kink_spacing(map, a, b);
+                    steps[node_step].kink = static_cast<u16>(spacing);
+                }
+                RouteCurve rc;
+                rc.build(map, steps.data(), steps.size());
+                const double sj = rc.logical_start(node_step);
+
+                JunctionBranch branch;
+                branch.from = a;
+                branch.to = b;
+                branch.turn = static_cast<i8>(turn);
+                branch.tangent_m = static_cast<float>(kink_tangent_m(spacing));
+                branch.radius_m = static_cast<float>(kink_tangent_m(spacing) / kTan22);
+                branch.line = 0xFFFFFFFFu;
+                if (reach_a + reach_b > 1e-4) {
+                    CentreLine line;
+                    line.kind = LineKind::Connection;
+                    line.from = a;
+                    line.to = b;
+                    line.id = (static_cast<u64>(2) << 60) | (static_cast<u64>(a) << 30) | static_cast<u64>(b);
+                    sample_range(rc, sj - reach_a, sj + reach_b, options, line.samples);
+                    line.shape_hash = shape_hash_of(line.samples);
+                    branch.line = static_cast<u32>(out.lines.size());
+                    out.lines.push_back(std::move(line));
+                }
+
+                const u32 ti = ref_tile(a);
+                const Edge e = ref_exit_edge(a);
+                const i32 hx = map.tile_x(ti) * 2 + kEdgeHx[e];
+                const i32 hy = map.tile_y(ti) * 2 + kEdgeHy[e];
+                const i32 level = ref_node_level(map, a, e);
+                const u64 node_key = (static_cast<u64>(hx) << 40) | (static_cast<u64>(hy) << 16) | static_cast<u64>(level & 0xFFFF);
+                auto found = junction_index.find(node_key);
+                if (found == junction_index.end()) {
+                    Junction j;
+                    j.hx = hx;
+                    j.hy = hy;
+                    j.level = level;
+                    j.pos = Vec3{hx * (kTileM / 2.0), hy * (kTileM / 2.0), static_cast<double>(level)};
+                    found = junction_index.emplace(node_key, static_cast<u32>(out.junctions.size())).first;
+                    out.junctions.push_back(std::move(j));
+                }
+                out.junctions[found->second].branches.push_back(branch);
+            }
+        }
+    }
+
+    // Bridges and tunnels.
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int y = 0; y < map.height(); ++y) {
+            for (int x = 0; x < map.width(); ++x) {
+                const Tile& t = map.tile(x, y);
+                const u8 axis = pass == 0 ? t.bridge : t.tunnel;
+                const i32 level = pass == 0 ? t.bridge_level : t.tunnel_level;
+                if (axis == kAxisNone) continue;
+                const int dx = axis == kAxisEW ? 1 : 0;
+                const int dy = axis == kAxisNS ? 1 : 0;
+                const auto same = [&](int tx, int ty) {
+                    if (!map.has_tile(tx, ty)) return false;
+                    const Tile& o = map.tile(tx, ty);
+                    return pass == 0 ? (o.bridge == axis && o.bridge_level == level) : (o.tunnel == axis && o.tunnel_level == level);
+                };
+                if (same(x - dx, y - dy)) continue;
+                StructureRun run;
+                run.layer = pass == 0 ? kLayerBridge : kLayerTunnel;
+                run.axis = axis;
+                run.x = x;
+                run.y = y;
+                run.level = level;
+                run.tiles = 1;
+                while (same(x + dx * run.tiles, y + dy * run.tiles)) ++run.tiles;
+                if (pass == 1) {
+                    const double length = run.tiles * kTileM;
+                    run.portal_a_m = length;
+                    run.portal_b_m = length;
+                    if (terrain != nullptr) {
+                        const double ox = axis == kAxisEW ? x * kTileM : (x + 0.5) * kTileM;
+                        const double oy = axis == kAxisNS ? y * kTileM : (y + 0.5) * kTileM;
+                        for (double d = 0.0; d <= length; d += 0.25) {
+                            if (terrain->natural_height(ox + dx * d, oy + dy * d) >= level + kTunnelBoreM) {
+                                run.portal_a_m = d;
+                                break;
+                            }
+                        }
+                        for (double d = 0.0; d <= length; d += 0.25) {
+                            if (terrain->natural_height(ox + dx * (length - d), oy + dy * (length - d)) >= level + kTunnelBoreM) {
+                                run.portal_b_m = d;
+                                break;
+                            }
+                        }
+                    }
+                }
+                out.structures.push_back(run);
+            }
+        }
+    }
+}
+
+} // namespace wb::present

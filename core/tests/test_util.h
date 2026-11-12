@@ -29,9 +29,12 @@ struct Registrar {
     Registrar(const char* name, void (*fn)()) { registry().push_back({name, fn}); }
 };
 
+extern int g_failures_in_test;
+
 inline void report_failure(const char* file, int line, const char* what) {
     ++g_failures;
-    std::printf("  FAIL %s:%d  %s   [%s]\n", file, line, what, g_current);
+    if (++g_failures_in_test <= 6) std::printf("  FAIL %s:%d  %s   [%s]\n", file, line, what, g_current);
+    else if (g_failures_in_test == 7) std::printf("  ... more failures in this test not shown\n");
 }
 
 #define WB_TEST(name)                                         \

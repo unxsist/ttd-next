@@ -25,6 +25,7 @@ inline void world_event(World& w, EventType type, u32 a, u32 b) {
     e.type = type;
     e.a = a;
     e.b = b;
+    if (w.events.size() >= 200000) w.events.clear(); // nobody is draining them
     w.events.push_back(e);
 }
 

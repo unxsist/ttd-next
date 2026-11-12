@@ -9,6 +9,7 @@ std::vector<TestCase>& registry() {
     return cases;
 }
 int g_failures = 0;
+int g_failures_in_test = 0;
 const char* g_current = "";
 
 std::string data_path(const char* name) { return std::string(WB_TEST_DATA_DIR) + "/" + name; }
@@ -116,6 +117,7 @@ int main(int argc, char** argv) {
     for (const wbt::TestCase& tc : wbt::registry()) {
         if (filter != nullptr && std::strstr(tc.name, filter) == nullptr) continue;
         wbt::g_current = tc.name;
+        wbt::g_failures_in_test = 0;
         const int before = wbt::g_failures;
         tc.fn();
         ++run;

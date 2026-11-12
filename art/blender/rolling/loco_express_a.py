@@ -389,6 +389,18 @@ def platework():
     o += rs.both(val)
     val2 = rs.plate(rs.rect(yb0 + S.BEAM_THICK, Z_RP - 0.11, ys - 0.02, Z_RP - 0.03), 0.02, K, "+X", X_FRONT - 0.004, name="valance_front")
     o += rs.both(val2)
+    # a row of rivets along the bottom of each valance, where the angle iron is fixed
+    pts = [(X_RP - 0.004, yy, Z_RP - 0.158) for yy in np.arange(ys + 0.34, Y(S_END) - 0.05, 0.115)]
+    o += rs.both(rs.studs(pts, (1, 0, 0), 0.0085, 0.006, K, "valance_rivets"))
+    # under the cab: the injector with its copper feed and overflow pipes
+    yi = Y(8.62)
+    inj = [rs.revolve([(0, -0.16), (0.03, -0.16), (0.045, -0.13), (0.045, -0.05), (0.06, -0.04), (0.06, 0.04), (0.045, 0.05), (0.045, 0.13), (0.03, 0.16), (0, 0.16)], "Y", (0.98, yi, 0.92), 14, "m_brass", "injector"),
+           rs.tube([(0.98, yi + 0.14, 0.92), (0.98, yi + 0.30, 0.92), (0.98, yi + 0.34, 1.10), (0.98, yi + 0.34, Z_RP - 0.02)], 0.022, "m_copper", 8, fillet=0.05, name="injector_steam", part="injector"),
+           rs.tube([(1.0, yi - 0.14, 0.92), (1.0, yi - 0.24, 0.92), (1.0, yi - 0.28, 1.10), (1.0, yi - 0.28, Z_RP - 0.02)], 0.022, "m_copper", 8, fillet=0.05, name="injector_delivery", part="injector"),
+           rs.tube([(0.98, yi, 0.88), (0.98, yi, 0.62), (0.98, yi + 0.06, 0.50)], 0.018, "m_copper", 8, fillet=0.04, name="injector_overflow", part="injector"),
+           rs.box(0.62, 1.0, yi - 0.03, yi + 0.03, 0.94, 1.0, NB, 0.006, "injector_bracket", "injector")]
+    for q in inj:
+        o += rs.both(q)
     # rivets along the buffer beam, lamps for the express headcode
     pts = [(x, yb0, z) for z in (S.BEAM_Z0 + 0.065, Z_RP - 0.10) for x in np.linspace(-1.12, 1.12, 17) if abs(abs(x) - S.BUFFER_X) > 0.2 and abs(x) > 0.16]
     o.append(rs.studs(pts, (0, -1, 0), 0.013, 0.008, "m_paint_red", "beam_rivets"))

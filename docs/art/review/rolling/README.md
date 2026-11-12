@@ -22,14 +22,17 @@ something you stop to look at) / **not yet**.
 
 | Asset | Far (150 m) | Near (30 m) | Macro (12 m) | Verdict | Why |
 |---|---|---|---|---|---|
-| `loco_express_a` | ![](loco_express_a_01_far.jpg) | ![](loco_express_a_02_near.jpg) | ![](loco_express_a_03_macro.jpg) | **good, premium only from far and near** | Silhouette (copper-capped chimney, bell dome, cab) and livery read at once; the sweeping lined splasher with its brass beading and the complete working motion (crosshead in its slide bars, fluted rods, strap big end, spoked wheels with balance weights) are the best things here. Not premium at macro: no surface texture at all (flat paint, baked occlusion and soot only), a bare front platform, plain frames, a simplified cab. See "weakest" below |
+| `loco_express_a` | ![](loco_express_a_01_far.jpg) | ![](loco_express_a_02_near.jpg) | ![](loco_express_a_03_macro.jpg) | **good, premium only from far and near** | Silhouette (copper-capped chimney, bell dome, cab) and livery read at once; the sweeping lined splasher with its brass beading and the complete working motion (crosshead in its slide bars, fluted rods, strap big end, spoked wheels with balance weights) are the best things here. Fittings carry the close-up: lubricators, clack valves and copper feed pipes, injectors under the cab, reversing rod, lamps with lit lenses, riveted valances. Not premium at macro: no surface texture at all (flat paint with baked occlusion and soot only), a plain front platform, no brake rigging, a simplified cab. See "weakest" below |
 | `tender_a` | ![](tender_a_01_far.jpg) | ![](tender_a_02_near.jpg) | | **good** | Lined panels, flared coping, coal, springs and axleboxes are right. The coal is a faceted mound, convincing from 30 m and plainly polygonal closer; the frames are plain black plate |
 | `coach_a` | ![](coach_a_01_far.jpg) | ![](coach_a_02_near.jpg) | | **good** | From far it is the key art's coach: claret, a cream band of windows, grey roof with its row of lamp tops. Near: real beading, brass handles, seats behind the glass. Flat sides (no tumblehome), beading with little contrast below the waist, simple bogies |
 | `coach_brake_a` | ![](coach_brake_a_01_far.jpg) | ![](coach_brake_a_02_near.jpg) | | **good** | Clearly a sibling and clearly different: duckets, double luggage doors, tail lamp. Same limits as the coach; the guard's van is nearly empty inside |
 | `loco_tank_a` | ![](loco_tank_a_01_far.jpg) | ![](loco_tank_a_02_near.jpg) | | **good** | A characterful small engine; black-on-black holds together through the red lining and the brass. Less detail than the express (no brake rigging, plain cab), dome a touch large |
-| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | | **good** | Separate planks, strapping, corner plates, hand brake on one side. Reads right; the grey paint is flat |
+| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | | **good** | Separate planks of slightly different widths, strapping, corner plates, hand brake on one side, three-link couplings. Reads right; the grey paint is flat |
 | `wagon_van_a` | ![](wagon_van_a_01_far.jpg) | ![](wagon_van_a_02_near.jpg) | | **good, plain** | Correct and tidy, but the large grey sides and roof are calm to the point of dull: it needs wood grain and weather |
 | `wagon_brake_a` | ![](wagon_brake_a_01_far.jpg) | ![](wagon_brake_a_02_near.jpg) | | **good, plain** | Verandah, stove chimney, red side lamps and footboards give it character; same flat grey |
+
+Dimensions, axle positions and part meshes for the simulation: [dimensions.md](dimensions.md) (generated from the
+sidecars).
 
 Critique sheet of the express (clay, silhouettes, true-size panels, value pass, overlays on the concept):
 ![](loco_express_a_04_sheet.jpg)
@@ -77,8 +80,8 @@ Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the ro
    any zoom) and the fleet could share material instances, but paint, wood and coal are too clean in close-up. Needs: a
    tiling satin-paint detail and a wood-grain normal in the Unreal master materials (the UVs are box-projected in metres,
    ready for that), and GPT image swatches for planks and coal.
-2. **The express at macro**: front platform is bare, frames and cab are plain, no brake rigging between the wheels, no
-   reversing rod or lubricators. Half a day of fittings.
+2. **The express at macro**: the front platform is plain black plate, there is no brake rigging between the wheels, the
+   cab has no side windows or seats, and the bogie shows no springs. Half a day of fittings.
 3. **Coal** is a faceted height field. Needs real lumps along the edges, or a normal map.
 4. **Wagon bodies** are calm and grey: plank grain, a little weather, perhaps one repaired plank.
 5. **Coaches** have flat sides; a 6 cm tumblehome below the waist would lift them.
@@ -105,7 +108,10 @@ Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the ro
   asin(-r cos(a+p) / L). `kit.pose()` is 30 lines that do exactly this.
 - **Materials.** 21 slot names for the whole fleet (`standards.MATERIALS`), flat factors, no textures. `COLOR_0` is
   linear grey: occlusion times soot; multiply base colour by its RGB; its alpha is 0 (the contract's "rigid") and is
-  not opacity. New slot `emit_tail` (red tail and side lamps).
+  not opacity. New slot `emit_tail` (red tail and side lamps). This is what `game/Tools/Editor/import_assets.py`
+  already expects: it takes the glTF base colour factor as `Tint`, the roughness and metallic factors when there is no
+  ORM texture, and multiplies vertex colour. `dev/check_glb.py` reads every exported file back and compares the factors
+  with `standards.py`. The same numbers are in each sidecar under `material_params` if the factors do not survive import.
 - **Anchors.** Engines: `smoke`, `steam_left`, `steam_right`, `whistle`, `safety_valve`, `cab`, `firebox_glow`,
   `light_front*`, `coupler_*`. Tender: `coal`, `water_filler`, `light_rear`. Brake coach: `light_rear`. Brake van:
   `chimney_a`, `light_rear_left/right`, `verandah`. Van: `door_left/right`.

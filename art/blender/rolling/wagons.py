@@ -137,11 +137,7 @@ def body_coal(seed=2):
     planks, h = 5, 0.90
     z1 = Z0 + h
     side = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks", seed=seed)
-    o.append(side)
-    # the other side has had its third plank replaced: new wood, not yet painted
-    side_l = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks_l", part="side_planks", seed=seed + 20, odd=(2, WD))
-    o.append(rs.mirror_x(side_l))
-    shapes.remove(side_l)
+    o += rs.both(side)
     for sy, fr in ((-1, "-Y"), (1, "+Y")):
         o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.05, X_BODY - 0.05, Z0, z1, h / planks, "a", GR, 0.065, name="end_planks", seed=seed + 3 + sy))
         for x in (-0.55, 0.55):   # end stanchions

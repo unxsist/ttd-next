@@ -260,7 +260,7 @@ def heal_fade(a, frac=0.22):
     return out, {"mode": "fade", "overlap_px": [int(w * frac), int(h * frac)], "periodic": [False, False]}
 
 
-def heal(a, mode, feather_y=2.0):
+def heal(a, mode, feather_y=2.0, axes="xy"):
     """Makes `a` tile. Returns (healed, info). "quilt": a tenth of each side overlaps along a minimum-error cut. "period": the same, with the
     overlap searched per axis so that structure lines up. "courses" (setts, ashlar, flagstones) and "tiles" (roof tiles, slates): cropped from course edge to course
     edge, see heal_courses and below. "none": untouched."""
@@ -269,6 +269,10 @@ def heal(a, mode, feather_y=2.0):
         return a, {"mode": "none", "overlap_px": [0, 0], "periodic": [False, False]}
     if mode == "fade":
         return heal_fade(a)
+    if axes == "y":  # a strip that only repeats along its length (a lane): the left and right edges stay as they are
+        ov = int(h * 0.10)
+        out = AT._seam_x(a.transpose(1, 0, 2), ov, cyclic=False, feather=feather_y).transpose(1, 0, 2)
+        return out, {"mode": "quilt", "axes": "y", "overlap_px": [0, ov], "periodic": [False, False]}
     if mode == "courses":
         out, info = heal_courses(a)
         if out is not None:
@@ -420,7 +424,7 @@ def build(meta, src, size):
     before = AT.seam_score(rgb)
     a = AT.delight(rgb, d["delight"], wrap=False) if d.get("delight") else rgb
     h0, w0 = a.shape[:2]
-    a, hinfo = heal(a, d.get("heal", "quilt"), float(d.get("feather_y", 2.0)))
+    a, hinfo = heal(a, d.get("heal", "quilt"), float(d.get("feather_y", 2.0)), d.get("axes", "xy"))
     covers = [round(cov[0] * a.shape[1] / w0, 4), round(cov[1] * a.shape[0] / h0, 4)]
     if d.get("delight"):
         a = AT.delight(a, d["delight"], 0.8, wrap=True)
@@ -430,6 +434,8 @@ def build(meta, src, size):
     a = np.clip(a, 0.0, 1.0)
     after = AT.seam_score(a)
     after["rank"] = seam_rank(a)
+    if d.get("axes") == "y":
+        after["score"] = after["y"]  # only the top and bottom edges have to meet
     if hinfo["mode"] in ("courses", "tiles"):
         after["note"] = "the seams lie in joint lines by construction, so the score reads high; checked by eye"
     h = height_map(a, d.get("height", "luma"), d.get("bands", "default"))
@@ -442,7 +448,7 @@ def build(meta, src, size):
     rng = AT.albedo_range(a)
     nm = nrm.reshape(-1, 3).mean(0)
     entry = {"name": meta["name"], "title": meta["title"], "use": meta["use"], "class": meta["class"], "view": meta["view"], "batch": meta["batch"],
-             "covers_m": covers, "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
+             "covers_m": covers, "tiles": "v" if d.get("axes") == "y" else "uv", "look": meta.get("look", "clean"), "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
              "files": {"albedo": f"{meta['name']}/albedo.png", "normal": f"{meta['name']}/normal.png", "orm": f"{meta['name']}/orm.png", "height": f"{meta['name']}/height.png"},
              "seam_before": before, "seam_after": after, "heal": hinfo, "mean_colour": to_hex(mean_colour(a)), "albedo_range": rng,
              "nominal_colour": meta.get("nominal_colour"), "roughness_mean": round(float(r.mean()), 3), "normal_rms_slope": float(d.get("normal", 0.3)), "normal_mean": [round(float(x), 3) for x in nm],
@@ -534,6 +540,8 @@ def main(argv):
             continue
         entry = dict(entry)
         entry.update({k: meta[k] for k in ("title", "use", "class", "view", "batch")})  # labels may change without a rebuild
+        entry["look"] = meta.get("look", "clean")
+        entry.setdefault("tiles", "uv")
         entry["status"] = meta.get("status", "candidate")
         entry["notes"] = meta.get("notes", "")
         entries[nme] = entry

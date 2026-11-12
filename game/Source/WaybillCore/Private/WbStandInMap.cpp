@@ -65,10 +65,11 @@ namespace wbstandin
 		const int W = m.w, H = m.h;
 		m.corner.assign(size_t(W + 1) * size_t(H + 1), 0);
 		m.ground.assign(size_t(W) * size_t(H), uint8_t(Ground::Grass));
-		m.field.assign(size_t(W) * size_t(H), 0);
-		m.water.assign(size_t(W) * size_t(H), 0);
+		m.ground_var.assign(size_t(W) * size_t(H), 0);
+		std::vector<uint8_t> field(size_t(W) * size_t(H), 0);   // field id per tile while generating
+		m.water_level.assign(size_t(W) * size_t(H), kNoWater);
+		const int water_level = 2;
 		m.flat.assign(size_t(W) * size_t(H), 0);
-		m.water_level = 2;
 
 		// --- Heights: a flat valley floor in the south, the river through the middle, land rising
 		// to wooded hills in the north and north-west, a knoll for the mill in the west.
@@ -85,8 +86,8 @@ namespace wbstandin
 			h += 1.6f * smooth(6.0f, 26.0f, river_y(x) - y) * fbm(x * 0.07f, y * 0.07f, 29); // a little roll in the south
 			// The valley dips to the river: banks one level above the water.
 			const float bank = smooth(0.0f, 4.5f, sd);
-			h = float(m.water_level) + 1.0f + (h - float(m.water_level) - 1.0f) * bank;
-			if (sd < 0.25f) { h = float(m.water_level); }
+			h = float(water_level) + 1.0f + (h - float(water_level) - 1.0f) * bank;
+			if (sd < 0.25f) { h = float(water_level); }
 			return h;
 		};
 		// Flat ground where things will be built: the station along the south, the village north of it.
@@ -107,7 +108,7 @@ namespace wbstandin
 				float level = 4;
 				const float w = flat_level(float(x), float(y), level);
 				h = h + (level - h) * w;
-				m.corner[size_t(y) * size_t(W + 1) + size_t(x)] = int16_t(std::lround(h));
+				m.corner[size_t(y) * size_t(W + 1) + size_t(x)] = int8_t(std::lround(h));
 			}
 		}
 
@@ -118,16 +119,17 @@ namespace wbstandin
 			{
 				if (water_sd(x + 0.5f, y + 0.5f) < 0.0f)
 				{
-					m.water[m.tile(x, y)] = 1;
+					m.water_level[m.tile(x, y)] = int8_t(water_level);
+					m.ground[m.tile(x, y)] = uint8_t(Ground::Water);
 					for (int dy = 0; dy <= 1; ++dy)
 						for (int dx = 0; dx <= 1; ++dx)
-							m.corner[size_t(y + dy) * size_t(W + 1) + size_t(x + dx)] = int16_t(m.water_level);
+							m.corner[size_t(y + dy) * size_t(W + 1) + size_t(x + dx)] = int8_t(water_level);
 				}
 			}
 		}
 
 		// --- Ground kinds.
-		auto set = [&](int x, int y, Ground g) { if (x >= 0 && y >= 0 && x < W && y < H && !m.water[m.tile(x, y)]) { m.ground[m.tile(x, y)] = uint8_t(g); } };
+		auto set = [&](int x, int y, Ground g) { if (x >= 0 && y >= 0 && x < W && y < H && !m.is_water(x, y)) { m.ground[m.tile(x, y)] = uint8_t(g); } };
 		auto tile_h = [&](int x, int y) { return 0.25f * float(m.corner_at(x, y) + m.corner_at(x + 1, y) + m.corner_at(x, y + 1) + m.corner_at(x + 1, y + 1)); };
 		for (int y = 0; y < H; ++y)
 		{
@@ -138,11 +140,10 @@ namespace wbstandin
 				const float n = fbm(cx * 0.13f, cy * 0.13f, 41);
 				Ground g = Ground::Grass;
 				const float wood = 0.55f * bump(cx, cy, 11.0f, 57.0f, 22.0f) + 0.55f * bump(cx, cy, 42.0f, 64.0f, 19.0f) + 0.45f * bump(cx, cy, 63.0f, 52.0f, 13.0f) + 0.5f * (n - 0.5f);
-				if (wood > 0.36f && tile_h(x, y) > 10.5f) { g = Ground::Forest; }
-				else if (sd < 2.2f) { g = n > 0.5f ? Ground::Meadow : Ground::RoughGrass; }
+				if (wood > 0.36f && tile_h(x, y) > 10.5f) { g = Ground::ForestFloor; }
+				else if (sd < 2.2f) { g = Ground::Meadow; }
 				else if (cy < river_y(cx) && cx < 21.0f) { g = n > 0.52f ? Ground::Meadow : Ground::Pasture; }     // the south-west meadow, cows
-				else if (n < 0.34f) { g = Ground::RoughGrass; }
-				set(x, y, g);
+								set(x, y, g);
 			}
 		}
 
@@ -166,7 +167,7 @@ namespace wbstandin
 			}
 			else { fields.push_back(r); }
 		}
-		static const Ground crops[] = { Ground::Cereal, Ground::Ploughed, Ground::Rapeseed, Ground::Cereal, Ground::Pasture, Ground::Meadow, Ground::Cereal, Ground::Ploughed };
+		static const Ground crops[] = { Ground::FieldCereal, Ground::FieldPloughed, Ground::FieldRapeseed, Ground::FieldCereal, Ground::Pasture, Ground::FieldRoots, Ground::FieldCereal, Ground::Meadow };
 		for (const Rect& r : fields)
 		{
 			const uint8_t id = next_field++;
@@ -175,26 +176,28 @@ namespace wbstandin
 			{
 				for (int x = r.x0; x < r.x1; ++x)
 				{
-					if (x < 0 || y < 0 || x >= W || y >= H || m.water[m.tile(x, y)]) { continue; }
-					if (water_sd(x + 0.5f, y + 0.5f) < 1.6f || Ground(m.ground[m.tile(x, y)]) == Ground::Forest) { continue; }
+					if (x < 0 || y < 0 || x >= W || y >= H || m.is_water(x, y)) { continue; }
+					if (water_sd(x + 0.5f, y + 0.5f) < 1.6f || Ground(m.ground[m.tile(x, y)]) == Ground::ForestFloor) { continue; }
 					m.ground[m.tile(x, y)] = uint8_t(crop);
-					m.field[m.tile(x, y)] = id;
+					field[m.tile(x, y)] = id;
+					// rows along the field's long side; a tone of its own
+					m.ground_var[m.tile(x, y)] = uint8_t(((r.x1 - r.x0) >= (r.y1 - r.y0) ? 0 : 1) | ((hash(id, 78) & 15u) << 4));
 				}
 			}
 		}
 
 		// The village: a cobbled square and streets, gardens around; the station yard to the south.
 		for (int y = 11; y <= 24; ++y)
-			for (int x = 22; x <= 42; ++x) { set(x, y, Ground::Garden); m.flat[m.tile(x, y)] = 1; m.field[m.tile(x, y)] = 0; }
-		for (int y = 15; y <= 19; ++y) for (int x = 29; x <= 34; ++x) { set(x, y, Ground::Cobbles); }
-		for (int x = 22; x <= 42; ++x) { set(x, 17, Ground::Cobbles); }
-		for (int y = 10; y <= 24; ++y) { set(31, y, Ground::Cobbles); set(32, y, Ground::Cobbles); }
-		for (int y = 25; y <= 40; ++y) { if (!m.water[m.tile(31, y)]) { set(31, y, Ground::Lane); m.field[m.tile(31, y)] = 0; } }   // lane north to the farms
-		for (int x = 14; x <= 48; ++x) for (int y = 5; y <= 9; ++y) { set(x, y, y == 9 ? Ground::Lane : Ground::Grass); m.flat[m.tile(x, y)] = 1; m.field[m.tile(x, y)] = 0; }
-		for (int x = 43; x <= 63; ++x) { set(x, 10, Ground::Lane); m.field[m.tile(x, 10)] = 0; }   // the poplar road east
+			for (int x = 22; x <= 42; ++x) { set(x, y, Ground::Garden); m.flat[m.tile(x, y)] = 1; field[m.tile(x, y)] = 0; }
+		for (int y = 15; y <= 19; ++y) for (int x = 29; x <= 34; ++x) { set(x, y, Ground::RoadCobble); }
+		for (int x = 22; x <= 42; ++x) { set(x, 17, Ground::RoadCobble); }
+		for (int y = 10; y <= 24; ++y) { set(31, y, Ground::RoadCobble); set(32, y, Ground::RoadCobble); }
+		for (int y = 25; y <= 40; ++y) { if (!m.is_water(31, y)) { set(31, y, Ground::LaneDirt); field[m.tile(31, y)] = 0; } }   // lane north to the farms
+		for (int x = 14; x <= 48; ++x) for (int y = 5; y <= 9; ++y) { set(x, y, y == 9 ? Ground::Paving : (y >= 6 ? Ground::Gravel : Ground::Grass)); m.flat[m.tile(x, y)] = 1; field[m.tile(x, y)] = 0; }
+		for (int x = 43; x <= 63; ++x) { set(x, 10, Ground::LaneDirt); field[m.tile(x, 10)] = 0; }   // the poplar road east
 
 		// --- Objects. Ids follow the asset contract; most do not exist yet and draw as marker boxes.
-		auto add = [&](const char* id, float x, float y, float bearing, float scale, uint32_t seed, int w = 1, int h = 1)
+		auto add = [&](const char* id, float x, float y, float bearing, float scale, uint32_t seed, int w = 0, int h = 0)
 		{
 			Object o; o.id = id; o.x = x; o.y = y; o.bearing = bearing; o.scale = scale; o.seed = seed; o.w = uint8_t(w); o.h = uint8_t(h);
 			m.objects.push_back(o);
@@ -205,10 +208,10 @@ namespace wbstandin
 			for (int x = 0; x < W; ++x)
 			{
 				const Ground g = Ground(m.ground[m.tile(x, y)]);
-				if (m.water[m.tile(x, y)]) { continue; }
+				if (m.is_water(x, y)) { continue; }
 				const uint32_t s = hash(uint32_t(x), uint32_t(y), 5);
 				const float sd = water_sd(x + 0.5f, y + 0.5f);
-				if (g == Ground::Forest)
+				if (g == Ground::ForestFloor)
 				{
 					const int count = 2 + int(s % 2);
 					for (int i = 0; i < count; ++i)
@@ -222,7 +225,7 @@ namespace wbstandin
 				{
 					add("tree_willow_a", (x + 0.5f) * T, (y + 0.5f) * T, rnd(s, 1) * 360.0f, 0.85f + 0.3f * rnd(s, 2), s);
 				}
-				else if ((g == Ground::Grass || g == Ground::RoughGrass || g == Ground::Meadow) && (s % 23) == 0 && !m.flat[m.tile(x, y)])
+				else if ((g == Ground::Grass || g == Ground::Meadow) && (s % 23) == 0 && !m.flat[m.tile(x, y)])
 				{
 					add("tree_broadleaf_a", (x + 0.3f + 0.4f * rnd(s, 1)) * T, (y + 0.3f + 0.4f * rnd(s, 2)) * T, rnd(s, 3) * 360.0f, 0.9f + 0.4f * rnd(s, 4), s);
 				}
@@ -233,17 +236,17 @@ namespace wbstandin
 		{
 			for (int x = 1; x < W; ++x)
 			{
-				const uint8_t f = m.field[m.tile(x, y)];
-				if (f != m.field[m.tile(x - 1, y)] && (f || m.field[m.tile(x - 1, y)]) && hash(uint32_t(x), uint32_t(y), 91) % 7 != 0)
-					add("hedge_a", x * T, (y + 0.5f) * T, 0.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 92));
-				if (f != m.field[m.tile(x, y - 1)] && (f || m.field[m.tile(x, y - 1)]) && hash(uint32_t(x), uint32_t(y), 93) % 7 != 0)
-					add("hedge_a", (x + 0.5f) * T, y * T, 90.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 94));
+				const uint8_t f = field[m.tile(x, y)];
+				if (f != field[m.tile(x - 1, y)] && (f || field[m.tile(x - 1, y)]) && hash(uint32_t(x), uint32_t(y), 91) % 7 != 0)
+					add("hedge_a", x * T, (y + 0.5f) * T, 90.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 92));
+				if (f != field[m.tile(x, y - 1)] && (f || field[m.tile(x, y - 1)]) && hash(uint32_t(x), uint32_t(y), 93) % 7 != 0)
+					add("hedge_a", (x + 0.5f) * T, y * T, 180.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 94));
 			}
 		}
 		for (int y = 26; y <= 29; ++y)
 			for (int x = 36; x <= 42; ++x)
 			{
-				if (m.water[m.tile(x, y)] || water_sd(x + 0.5f, y + 0.5f) < 1.0f) { continue; }
+				if (m.is_water(x, y) || water_sd(x + 0.5f, y + 0.5f) < 1.0f) { continue; }
 				m.ground[m.tile(x, y)] = uint8_t(Ground::Garden);
 				add("tree_fruit_a", (x + 0.5f) * T, (y + 0.5f) * T, rnd(uint32_t(x), uint32_t(y), 8) * 360.0f, 0.9f + 0.2f * rnd(uint32_t(x), uint32_t(y), 9), hash(uint32_t(x), uint32_t(y), 10));
 			}
@@ -253,6 +256,7 @@ namespace wbstandin
 		add("station_a", 31.0f * T, 9.0f * T + 4.0f, 180.0f, 1.0f, 1, 3, 1);
 		add("church_a", 36.5f * T, 20.5f * T, 180.0f, 1.0f, 2, 2, 3);
 		add("mill_tower_a", 8.5f * T, 41.5f * T, 135.0f, 1.0f, 3, 1, 1);
+		m.flat[m.tile(8, 41)] = 1;
 		add("barn_a", 29.5f * T, 42.5f * T, 90.0f, 1.0f, 4, 2, 1);
 		add("barn_a", 52.5f * T, 21.5f * T, 0.0f, 1.0f, 5, 2, 1);
 		static const char* houses[] = { "house_a", "house_b", "house_c", "house_terrace_a", "shop_a", "inn_a" };
@@ -263,7 +267,48 @@ namespace wbstandin
 				if (Ground(m.ground[m.tile(x, y)]) != Ground::Garden) { continue; }
 				const uint32_t s = hash(uint32_t(x), uint32_t(y), 55);
 				if (s % 4 == 0 || (x >= 35 && x <= 38 && y >= 19 && y <= 22)) { continue; }
-				add(houses[s % 6], (x + 0.5f) * T, (y + 0.5f) * T, float((s >> 8) % 4) * 90.0f, 1.0f, s);
+				add(houses[s % 6], (x + 0.5f) * T, (y + 0.5f) * T, float((s >> 8) % 4) * 90.0f, 1.0f, s, 1, 1);
+			}
+		}
+		// --- Backdrop: rolling land out to about 2 km, hills rising toward the horizon, the river
+		// valley running on to the west and the east.
+		m.back_cell_m = 32;
+		m.back_origin_x_m = -1792; m.back_origin_y_m = -1792;
+		m.back_w = 4096 / 32 + 1; m.back_h = 4096 / 32 + 1;
+		m.back_height_dm.assign(size_t(m.back_w) * size_t(m.back_h), 0);
+		m.back_cover.assign(size_t(m.back_w) * size_t(m.back_h), uint8_t(Ground::Grass));
+		for (int j = 0; j < m.back_h; ++j)
+		{
+			for (int i = 0; i < m.back_w; ++i)
+			{
+				const float xm = float(m.back_origin_x_m + i * m.back_cell_m), ym = float(m.back_origin_y_m + j * m.back_cell_m);
+				const float tx = xm / T, ty = ym / T;                       // tiles
+				const float cx = std::clamp(tx, 0.0f, float(W)), cy = std::clamp(ty, 0.0f, float(H));
+				const float edge = height(cx, cy);                           // the land at the nearest map edge
+				const float out = std::sqrt((tx - cx) * (tx - cx) + (ty - cy) * (ty - cy)) * T;   // metres beyond the edge
+				const float far = smooth(0.0f, 900.0f, out);
+				const float roll = 14.0f * (fbm(xm * 0.0021f, ym * 0.0021f, 71) - 0.45f) + 5.0f * (fbm(xm * 0.006f, ym * 0.006f, 73) - 0.5f);
+				const float rim = 70.0f * smooth(700.0f, 1900.0f, out) * (0.55f + 0.9f * fbm(xm * 0.0012f, ym * 0.0012f, 79));
+				// the valley: low along the river's line, which keeps to the map's middle latitude with slow bends
+				const float valley_y = (river_y(std::clamp(tx, 0.0f, float(W))) + 9.0f * std::sin(tx * 0.021f)) * T;
+				const float v = std::fabs(ym - valley_y);
+				const float valley = smooth(40.0f, 420.0f, v);
+				float h = edge + (roll + rim) * far;
+				h = (float(water_level) + 1.2f) + (h - float(water_level) - 1.2f) * (0.25f + 0.75f * valley);
+				h += 8.0f * far * smooth(0.0f, 600.0f, ty * T - 512.0f);     // the north stays higher
+				const bool river = v < 26.0f && (tx < 0.0f || tx > float(W));
+				if (river) { h = float(water_level) - 1.0f; }
+				m.back_height_dm[size_t(j) * size_t(m.back_w) + size_t(i)] = int16_t(std::lround(h * 10.0f));
+				uint8_t cover = uint8_t(Ground::Grass);
+				const float n = fbm(xm * 0.004f, ym * 0.004f, 83);
+				if (river) { cover = uint8_t(Ground::Water); }
+				else if (n > 0.56f || rim * far > 28.0f) { cover = uint8_t(Ground::ForestFloor); }
+				else
+				{
+					static const Ground far_crops[] = { Ground::FieldCereal, Ground::Pasture, Ground::FieldPloughed, Ground::Grass, Ground::FieldRapeseed, Ground::Meadow, Ground::FieldRoots, Ground::Grass };
+					cover = uint8_t(far_crops[hash(uint32_t(int(std::floor(xm / 96.0f)) + 4096), uint32_t(int(std::floor(ym / 80.0f)) + 4096), 87) % 8]);
+				}
+				m.back_cover[size_t(j) * size_t(m.back_w) + size_t(i)] = cover;
 			}
 		}
 		return m;

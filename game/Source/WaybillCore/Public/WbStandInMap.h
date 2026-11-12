@@ -18,46 +18,45 @@
 
 namespace wbstandin
 {
-	/** What the ground of a tile is. The renderer maps these to terrain materials. */
+	/** Ground kinds: the same values as wb::Ground in core/include/wb/map.h. */
 	enum class Ground : uint8_t
 	{
-		Grass = 0,      // flock grass, the default
-		RoughGrass,     // darker, damp or shaded grass
-		Meadow,         // flower meadow
-		Pasture,        // short grazed turf
-		Ploughed,       // bare ploughed field
-		Cereal,         // wheat: green in spring, gold in summer, stubble in autumn
-		Rapeseed,       // yellow in spring
-		Cobbles,        // square and village streets
-		Lane,           // dirt lane, cart track, yard
-		Forest,         // woodland floor
-		Garden,         // village gardens, orchard grass
-		Count
+		Grass = 0, Meadow = 1, Pasture = 2, FieldCereal = 3, FieldRapeseed = 4, FieldRoots = 5, FieldPloughed = 6,
+		ForestFloor = 7, Rock = 8, Sand = 9, Water = 10, RoadCobble = 11, LaneDirt = 12, Paving = 13, Gravel = 14, Garden = 15,
+		Count = 16
 	};
+
+	constexpr int8_t kNoWater = -128;
 
 	struct Object
 	{
 		std::string id;         // asset id as in docs/art/asset-contract.md (or a made-up one until it exists)
 		float x = 0, y = 0;     // map metres (x east, y north)
-		float bearing = 0;      // degrees clockwise from north that the asset's front faces
+		float bearing = 180;    // compass direction the asset's front faces (180 = south = unrotated)
 		float scale = 1;
 		uint32_t seed = 0;      // for per-instance variation
-		uint8_t w = 1, h = 1;   // footprint in tiles (for marker boxes)
+		uint8_t w = 0, h = 0;   // footprint in tiles (0 = none: trees, hedges, props)
 	};
 
+	/** Shaped like wb::Map so the renderer's loader is the same for both. */
 	struct Map
 	{
 		int w = 64, h = 64;                 // tiles
-		std::vector<int16_t> corner;        // (w+1)*(h+1) corner heights, in levels of 1 m
+		std::vector<int8_t> corner;         // (w+1)*(h+1) corner heights, in levels of 1 m
 		std::vector<uint8_t> ground;        // w*h Ground
-		std::vector<uint8_t> field;         // w*h field id (0 = not a field): tint and row direction per field
-		std::vector<uint8_t> water;         // w*h 1 = water tile
+		std::vector<uint8_t> ground_var;    // w*h: bits 0-1 row direction, 2-3 crop stage, 4-7 tone
+		std::vector<int8_t> water_level;    // w*h: surface level of a water tile, or kNoWater
 		std::vector<uint8_t> flat;          // w*h 1 = must be rendered exactly as the tile plane (buildings, track, streets)
-		int water_level = 2;                // height level of the water tiles
 		std::vector<Object> objects;
 
-		int16_t corner_at(int x, int y) const { return corner[size_t(y) * size_t(w + 1) + size_t(x)]; }
+		// Scenery beyond the map edge (like wb::Backdrop): a coarse grid of heights and cover.
+		int back_cell_m = 0, back_origin_x_m = 0, back_origin_y_m = 0, back_w = 0, back_h = 0;
+		std::vector<int16_t> back_height_dm;
+		std::vector<uint8_t> back_cover;
+
+		int corner_at(int x, int y) const { return corner[size_t(y) * size_t(w + 1) + size_t(x)]; }
 		size_t tile(int x, int y) const { return size_t(y) * size_t(w) + size_t(x); }
+		bool is_water(int x, int y) const { return water_level[tile(x, y)] != kNoWater; }
 	};
 
 	WAYBILLCORE_API Map make_hollowbrook();

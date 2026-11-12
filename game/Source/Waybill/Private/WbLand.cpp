@@ -1,0 +1,365 @@
+#include "WbLand.h"
+#include "WbCommon.h"
+#include "WbTune.h"
+
+namespace
+{
+	/** Uniform cubic B-spline weights for the four samples around t in [0, 1). */
+	FORCEINLINE void SplineWeights(double T, double W[4])
+	{
+		const double T2 = T * T, T3 = T2 * T;
+		W[0] = (1.0 - 3.0 * T + 3.0 * T2 - T3) / 6.0;
+		W[1] = (3.0 * T3 - 6.0 * T2 + 4.0) / 6.0;
+		W[2] = (-3.0 * T3 + 3.0 * T2 + 3.0 * T + 1.0) / 6.0;
+		W[3] = T3 / 6.0;
+	}
+
+	/** Exact Euclidean distance (in cells) to the nearest set cell: Felzenszwalb and Huttenlocher. */
+	void DistanceToMask(const TArray<uint8>& Mask, int32 N, TArray<float>& Out)
+	{
+		const float Inf = 1e12f;
+		Out.SetNumUninitialized(N * N);
+		TArray<float> F, D;
+		TArray<int32> V;
+		TArray<float> Z;
+		F.SetNumUninitialized(N); D.SetNumUninitialized(N); V.SetNumUninitialized(N); Z.SetNumUninitialized(N + 1);
+		auto Pass = [&](int32 Count)
+		{
+			int32 K = 0;
+			V[0] = 0; Z[0] = -Inf; Z[1] = Inf;
+			for (int32 Q = 1; Q < Count; ++Q)
+			{
+				float S;
+				for (;;)
+				{
+					const int32 P = V[K];
+					S = ((F[Q] + float(Q) * Q) - (F[P] + float(P) * P)) / (2.0f * (Q - P));
+					if (S > Z[K] || K == 0) { if (S <= Z[K]) { --K; continue; } break; }
+					--K;
+				}
+				if (S <= Z[K]) { V[K] = Q; Z[K + 1] = Inf; }
+				else { ++K; V[K] = Q; Z[K] = S; Z[K + 1] = Inf; }
+			}
+			K = 0;
+			for (int32 Q = 0; Q < Count; ++Q)
+			{
+				while (Z[K + 1] < float(Q)) { ++K; }
+				const int32 P = V[K];
+				D[Q] = float(Q - P) * float(Q - P) + F[P];
+			}
+		};
+		// Columns, then rows.
+		for (int32 X = 0; X < N; ++X)
+		{
+			for (int32 Y = 0; Y < N; ++Y) { F[Y] = Mask[Y * N + X] ? 0.0f : Inf; }
+			Pass(N);
+			for (int32 Y = 0; Y < N; ++Y) { Out[Y * N + X] = D[Y]; }
+		}
+		for (int32 Y = 0; Y < N; ++Y)
+		{
+			for (int32 X = 0; X < N; ++X) { F[X] = Out[Y * N + X]; }
+			Pass(N);
+			for (int32 X = 0; X < N; ++X) { Out[Y * N + X] = FMath::Sqrt(D[X]); }
+		}
+	}
+
+	void BoxBlur(TArray<float>& A, int32 N, int32 Radius)
+	{
+		TArray<float> Tmp;
+		Tmp.SetNumUninitialized(N * N);
+		const float Inv = 1.0f / float(2 * Radius + 1);
+		for (int32 Y = 0; Y < N; ++Y)
+		{
+			float Sum = 0.0f;
+			for (int32 K = -Radius; K <= Radius; ++K) { Sum += A[Y * N + FMath::Clamp(K, 0, N - 1)]; }
+			for (int32 X = 0; X < N; ++X)
+			{
+				Tmp[Y * N + X] = Sum * Inv;
+				Sum += A[Y * N + FMath::Min(X + Radius + 1, N - 1)] - A[Y * N + FMath::Max(X - Radius, 0)];
+			}
+		}
+		for (int32 X = 0; X < N; ++X)
+		{
+			float Sum = 0.0f;
+			for (int32 K = -Radius; K <= Radius; ++K) { Sum += Tmp[FMath::Clamp(K, 0, N - 1) * N + X]; }
+			for (int32 Y = 0; Y < N; ++Y)
+			{
+				A[Y * N + X] = Sum * Inv;
+				Sum += Tmp[FMath::Min(Y + Radius + 1, N - 1) * N + X] - Tmp[FMath::Max(Y - Radius, 0) * N + X];
+			}
+		}
+	}
+}
+
+void FWbLand::Build(const TSharedRef<FWbMapData>& InMap)
+{
+	Map = InMap;
+	RebuildMasks();
+}
+
+void FWbLand::RebuildMasks()
+{
+	const FWbMapData& M = *Map;
+	const int32 N = DetailN;
+	const double T0 = FPlatformTime::Seconds();
+
+	// Where is water? Inside the map the tiles say; outside, the backdrop's cover (and the map's
+	// edge tiles are carried outward a little so a river never stops at the edge).
+	TArray<float> Soft;
+	Soft.SetNumZeroed(N * N);
+	TArray<float> Level;
+	Level.Init(-1000.0f, N * N);
+	TArray<int32> Queue;
+	Queue.Reserve(N * N);
+	for (int32 J = 0; J < N; ++J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const double X = DetailMin + (I + 0.5) * DetailCell, Y = DetailMin + (J + 0.5) * DetailCell;
+			const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+			bool bWater = false;
+			if (M.HasTile(TX, TY))
+			{
+				bWater = M.IsWater(TX, TY);
+				if (bWater)
+				{
+					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(WaterDrop);
+					Queue.Add(J * N + I);
+				}
+			}
+			else
+			{
+				const int32 CX = FMath::Clamp(TX, 0, M.W - 1), CY = FMath::Clamp(TY, 0, M.H - 1);
+				const double Out = FMath::Max(FMath::Max(-X, X - M.SizeX()), FMath::Max(-Y, Y - M.SizeY()));
+				if (Out < 40.0 && M.IsWater(CX, CY)) { bWater = true; }
+				if (!bWater && M.BackCell > 0)
+				{
+					const int32 BI = FMath::RoundToInt32((X - M.BackX) / M.BackCell), BJ = FMath::RoundToInt32((Y - M.BackY) / M.BackCell);
+					if (BI >= 0 && BJ >= 0 && BI < M.BackW && BJ < M.BackH)
+					{
+						bWater = M.BackCover[BJ * M.BackW + BI] == uint8(EWbGround::Water);
+					}
+				}
+			}
+			Soft[J * N + I] = bWater ? 1.0f : 0.0f;
+		}
+	}
+	// Round the tile corners off: blur, then cut at one half.
+	BoxBlur(Soft, N, 2);
+	BoxBlur(Soft, N, 1);
+	TArray<uint8> Wet, Dry;
+	Wet.SetNumUninitialized(N * N);
+	Dry.SetNumUninitialized(N * N);
+	for (int32 K = 0; K < N * N; ++K)
+	{
+		Wet[K] = Soft[K] > 0.5f ? 1 : 0;
+		Dry[K] = Wet[K] ? 0 : 1;
+	}
+	TArray<float> ToWater, ToLand;
+	DistanceToMask(Wet, N, ToWater);
+	DistanceToMask(Dry, N, ToLand);
+	ShoreSD.SetNumUninitialized(N * N);
+	for (int32 K = 0; K < N * N; ++K)
+	{
+		const float Cells = Wet[K] ? -(ToLand[K] - 0.5f) : (ToWater[K] - 0.5f);
+		ShoreSD[K] = FMath::Clamp(Cells * float(DetailCell), -48.0f, 48.0f);
+	}
+
+	// Every cell learns the surface height of its nearest water: a flood from the water tiles.
+	float Lowest = 1000.0f;
+	for (int32 Index : Queue) { Lowest = FMath::Min(Lowest, Level[Index]); }
+	if (Queue.Num() == 0) { Lowest = 0.0f; }
+	for (int32 Head = 0; Head < Queue.Num(); ++Head)
+	{
+		const int32 Index = Queue[Head];
+		const int32 I = Index % N, J = Index / N;
+		const float L = Level[Index];
+		static const int32 DI[4] = { 1, -1, 0, 0 }, DJ[4] = { 0, 0, 1, -1 };
+		for (int32 D = 0; D < 4; ++D)
+		{
+			const int32 NI = I + DI[D], NJ = J + DJ[D];
+			if (NI < 0 || NJ < 0 || NI >= N || NJ >= N) { continue; }
+			const int32 NIndex = NJ * N + NI;
+			if (Level[NIndex] < -999.0f)
+			{
+				Level[NIndex] = L;
+				Queue.Add(NIndex);
+			}
+		}
+	}
+	for (float& L : Level) { if (L < -999.0f) { L = Lowest; } }
+	BoxBlur(Level, N, 1);
+	ShoreWaterZ = MoveTemp(Level);
+
+	// Flat ground: full weight on the tile, a soft shoulder of a few metres around it.
+	TArray<uint8> FlatMask;
+	FlatMask.SetNumZeroed(N * N);
+	bool bAnyFlat = false;
+	for (int32 J = 0; J < N; ++J)
+	{
+		for (int32 I = 0; I < N; ++I)
+		{
+			const double X = DetailMin + (I + 0.5) * DetailCell, Y = DetailMin + (J + 0.5) * DetailCell;
+			const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+			if (M.HasTile(TX, TY) && M.Flat[M.TileIndex(TX, TY)])
+			{
+				FlatMask[J * N + I] = 1;
+				bAnyFlat = true;
+			}
+		}
+	}
+	FlatW.SetNumZeroed(N * N);
+	if (bAnyFlat)
+	{
+		TArray<float> ToFlat;
+		DistanceToMask(FlatMask, N, ToFlat);
+		const float Shoulder = FWbTune::Get().F(TEXT("land.flat_shoulder_m"), 6.0f);
+		for (int32 K = 0; K < N * N; ++K)
+		{
+			const float Metres = FMath::Max(ToFlat[K] - 0.5f, 0.0f) * float(DetailCell);
+			FlatW[K] = 1.0f - FMath::SmoothStep(0.0f, Shoulder, Metres);
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: land masks rebuilt in %.1f ms"), (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+bool FWbLand::DetailSample(const TArray<float>& Raster, double X, double Y, float& Out) const
+{
+	const double U = (X - DetailMin) / DetailCell - 0.5, V = (Y - DetailMin) / DetailCell - 0.5;
+	if (U < -0.5 || V < -0.5 || U > DetailN - 0.5 || V > DetailN - 0.5 || Raster.Num() == 0)
+	{
+		return false;
+	}
+	const double CU = FMath::Clamp(U, 0.0, double(DetailN - 1) - 1e-6), CV = FMath::Clamp(V, 0.0, double(DetailN - 1) - 1e-6);
+	const int32 I = FMath::FloorToInt32(CU), J = FMath::FloorToInt32(CV);
+	const float FX = float(CU - I), FY = float(CV - J);
+	const float* Row0 = &Raster[J * DetailN + I];
+	const float* Row1 = Row0 + DetailN;
+	Out = FMath::Lerp(FMath::Lerp(Row0[0], Row0[1], FX), FMath::Lerp(Row1[0], Row1[1], FX), FY);
+	return true;
+}
+
+bool FWbLand::Shore(double X, double Y, float& OutDistance, float& OutWaterZ) const
+{
+	return DetailSample(ShoreSD, X, Y, OutDistance) && DetailSample(ShoreWaterZ, X, Y, OutWaterZ);
+}
+
+float FWbLand::FlatWeight(double X, double Y) const
+{
+	float W = 0.0f;
+	return DetailSample(FlatW, X, Y, W) ? W : 0.0f;
+}
+
+double FWbLand::SmoothMapHeight(double X, double Y) const
+{
+	const FWbMapData& M = *Map;
+	const double U = FMath::Clamp(X / 8.0, 0.0, double(M.W)), V = FMath::Clamp(Y / 8.0, 0.0, double(M.H));
+	const int32 I = FMath::Min(FMath::FloorToInt32(U), M.W - 1), J = FMath::Min(FMath::FloorToInt32(V), M.H - 1);
+	double WX[4], WY[4];
+	SplineWeights(U - I, WX);
+	SplineWeights(V - J, WY);
+	double Sum = 0.0;
+	for (int32 B = 0; B < 4; ++B)
+	{
+		double Row = 0.0;
+		for (int32 A = 0; A < 4; ++A) { Row += WX[A] * M.CornerAt(I - 1 + A, J - 1 + B); }
+		Sum += WY[B] * Row;
+	}
+	return Sum;
+}
+
+double FWbLand::TilePlaneHeight(double X, double Y) const
+{
+	const FWbMapData& M = *Map;
+	const double U = FMath::Clamp(X / 8.0, 0.0, double(M.W)), V = FMath::Clamp(Y / 8.0, 0.0, double(M.H));
+	const int32 I = FMath::Min(FMath::FloorToInt32(U), M.W - 1), J = FMath::Min(FMath::FloorToInt32(V), M.H - 1);
+	const double FX = U - I, FY = V - J;
+	return FMath::Lerp(FMath::Lerp(double(M.CornerAt(I, J)), double(M.CornerAt(I + 1, J)), FX),
+	                   FMath::Lerp(double(M.CornerAt(I, J + 1)), double(M.CornerAt(I + 1, J + 1)), FX), FY);
+}
+
+double FWbLand::BackdropHeight(double X, double Y) const
+{
+	const FWbMapData& M = *Map;
+	if (M.BackCell <= 0 || M.BackW < 2 || M.BackH < 2)
+	{
+		return SmoothMapHeight(X, Y);
+	}
+	const double U = FMath::Clamp((X - M.BackX) / M.BackCell, 0.0, double(M.BackW - 1) - 1e-6);
+	const double V = FMath::Clamp((Y - M.BackY) / M.BackCell, 0.0, double(M.BackH - 1) - 1e-6);
+	const int32 I = FMath::FloorToInt32(U), J = FMath::FloorToInt32(V);
+	double WX[4], WY[4];
+	SplineWeights(U - I, WX);
+	SplineWeights(V - J, WY);
+	double Sum = 0.0;
+	for (int32 B = 0; B < 4; ++B)
+	{
+		const int32 JJ = FMath::Clamp(J - 1 + B, 0, M.BackH - 1);
+		double Row = 0.0;
+		for (int32 A = 0; A < 4; ++A) { Row += WX[A] * M.BackHeight[JJ * M.BackW + FMath::Clamp(I - 1 + A, 0, M.BackW - 1)]; }
+		Sum += WY[B] * Row;
+	}
+	return Sum;
+}
+
+double FWbLand::Height(double X, double Y) const
+{
+	const FWbMapData& M = *Map;
+	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());
+	const double Out = FMath::Sqrt(DX * DX + DY * DY);
+
+	double H = 0.0;
+	const double Blend = 96.0;
+	if (Out < Blend || M.BackCell <= 0)
+	{
+		H = SmoothMapHeight(X, Y);
+		const float Flat = Out <= 0.0 ? FlatWeight(X, Y) : 0.0f;
+		if (Flat > 0.0f)
+		{
+			H = FMath::Lerp(H, TilePlaneHeight(X, Y), double(Flat));
+		}
+	}
+	if (Out > 0.0 && M.BackCell > 0)
+	{
+		const double T = FMath::SmoothStep(0.0, Blend, Out);
+		H = FMath::Lerp(H, BackdropHeight(X, Y), T);
+	}
+
+	// Water: a bed below the surface, a bank rising out of it, blended back into the land.
+	float SD = 0.0f, WZ = 0.0f;
+	const double Bank = 6.5;
+	if (Shore(X, Y, SD, WZ) && SD < Bank)
+	{
+		const double Depth = 2.1;
+		const double Bed = SD <= 0.0f ? WZ - 0.14 - Depth * FMath::SmoothStep(0.0, 9.0, double(-SD)) : WZ - 0.14 + SD * 0.21;
+		const double K = FMath::SmoothStep(0.8, Bank, double(SD));
+		double Carved = FMath::Lerp(Bed, FMath::Max(H, Bed), K);
+		// Fade the carving out toward the edge of the detail region.
+		const double Edge = FMath::Min(FMath::Min(X - DetailMin, DetailMin + DetailSize - X), FMath::Min(Y - DetailMin, DetailMin + DetailSize - Y));
+		H = FMath::Lerp(H, Carved, FMath::Clamp(Edge / 64.0, 0.0, 1.0));
+	}
+	return H;
+}
+
+void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
+{
+	const FWbMapData& M = *Map;
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	if (M.HasTile(TX, TY))
+	{
+		OutKind = M.Ground[M.TileIndex(TX, TY)];
+		OutVar = M.GroundVar[M.TileIndex(TX, TY)];
+		return;
+	}
+	OutKind = uint8(EWbGround::Grass);
+	OutVar = 0;
+	if (M.BackCell > 0)
+	{
+		const int32 BI = FMath::Clamp(FMath::RoundToInt32((X - M.BackX) / M.BackCell), 0, M.BackW - 1);
+		const int32 BJ = FMath::Clamp(FMath::RoundToInt32((Y - M.BackY) / M.BackCell), 0, M.BackH - 1);
+		OutKind = M.BackCover[BJ * M.BackW + BI];
+		// A tone and a row direction per patch of backdrop, so distant fields differ too.
+		const uint32 Hash = HashCombineFast(GetTypeHash(FMath::FloorToInt32(X / 96.0)), GetTypeHash(FMath::FloorToInt32(Y / 80.0)));
+		OutVar = uint8((Hash & 1u) | (((Hash >> 4) & 15u) << 4));
+	}
+}

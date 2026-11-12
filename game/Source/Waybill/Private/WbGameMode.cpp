@@ -2,7 +2,9 @@
 #include "WbCamera.h"
 #include "WbCapture.h"
 #include "WbCommon.h"
+#include "WbMapData.h"
 #include "WbSky.h"
+#include "WbTerrain.h"
 #include "WbTune.h"
 
 #include "Engine/Engine.h"
@@ -119,6 +121,8 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 
 	UWorld* World = GetWorld();
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
+	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
+	Terrain->BuildWorld(FWbMapData::Load());
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 

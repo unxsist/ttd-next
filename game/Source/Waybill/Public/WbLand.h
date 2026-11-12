@@ -1,0 +1,60 @@
+// The land's shape as it is drawn: smooth, with water carved in.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WbMapData.h"
+
+/**
+ * Turns the simulation's stepped tile corners into the rolling surface the player sees, and
+ * answers "how high is the ground here" for everything that stands on it.
+ *
+ *  - Between corners the height is a cubic B-spline of the corner levels: no visible tiles,
+ *    no creases. It does not pass exactly through the corners (it is up to about half a level
+ *    off on sharp ground), which is why ...
+ *  - ... tiles marked flat (track, buildings, paving) pull the surface onto their exact tile
+ *    plane, with a soft shoulder into the neighbours.
+ *  - Water tiles become a bed below the water surface with a sloped bank; the shoreline is the
+ *    intersection, rounded off, never the tile edge.
+ *  - Beyond the map edge the land continues from the map's backdrop grid.
+ *
+ * All positions are map metres (x east, y north, z up). Queries are const and thread-safe.
+ * This is presentation only: the simulation never reads it. The core will offer the same
+ * interpolation in wb::present; when it does, Height() becomes a call into it.
+ */
+class WAYBILL_API FWbLand
+{
+public:
+	/** The detail region: where shore, bank and flat masks exist. Map metres. */
+	static constexpr double DetailMin = -512.0, DetailSize = 1536.0, DetailCell = 2.0;
+	static constexpr int32 DetailN = 768;
+	/** How far the water surface sits below its tile level, so banks show. */
+	static constexpr double WaterDrop = 0.35;
+
+	void Build(const TSharedRef<FWbMapData>& InMap);
+	/** After corner heights, water or flat flags changed inside a tile rectangle. */
+	void RebuildMasks();
+
+	const FWbMapData& GetMap() const { return *Map; }
+	bool IsValid() const { return Map.IsValid(); }
+
+	/** The drawn ground height. */
+	double Height(double X, double Y) const;
+	/** Signed distance to the shoreline in metres (negative in water) and the water surface height there. False far from any water. */
+	bool Shore(double X, double Y, float& OutDistance, float& OutWaterZ) const;
+	/** 1 where the surface is held on the exact tile plane. */
+	float FlatWeight(double X, double Y) const;
+	/** Ground kind and variation at a position (map tiles inside, backdrop cover outside). */
+	void GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const;
+
+	double SmoothMapHeight(double X, double Y) const;   // the spline alone
+	double TilePlaneHeight(double X, double Y) const;   // the simulation's exact surface
+	double BackdropHeight(double X, double Y) const;
+
+private:
+	bool DetailSample(const TArray<float>& Raster, double X, double Y, float& Out) const;
+
+	TSharedPtr<FWbMapData> Map;
+	TArray<float> ShoreSD;     // DetailN^2, metres, clamped
+	TArray<float> ShoreWaterZ; // DetailN^2, metres
+	TArray<float> FlatW;       // DetailN^2, 0..1
+};

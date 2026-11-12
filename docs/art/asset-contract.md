@@ -1,0 +1,130 @@
+# Asset contract
+
+How every 3D asset is built, named and handed to Unreal. Art jobs build to this; the Unreal
+import reads it. If the contract is wrong or missing something, say so in your report and note
+what you did instead; do not silently diverge.
+
+## Units, axes, origin
+
+- Blender, metres, Z up, true scale (`docs/art/style-bible.md`, "Scale").
+- **The front of every asset faces Blender -Y.** Vehicles are modelled along the Y axis with
+  the nose at -Y. A building's entrance or street side faces -Y.
+- Scale and rotation applied. One asset = one mesh object per exported file.
+- **Buildings, props, nature:** origin on the ground (z = 0) at the centre of the footprint.
+  Let the mesh sink 5 to 15 cm below z = 0 so it never floats on uneven ground.
+- **Rolling stock:** origin at the middle of the vehicle's length, on the track centre line,
+  **at the top of the rail** (z = 0 is rail top). Gauge is 1.435 m, so wheel treads sit at
+  x = +/- 0.7175 m.
+- **Track parts:** origin at the track centre line, z = 0 at the **top of the sleeper bed's
+  ground contact** (the terrain surface); rail top ends up at z = +0.45 m.
+
+## The tile grid
+
+One tile is 8 x 8 m. Buildings occupy whole tiles (1x1, 1x2, 2x2, ...) and must fit inside
+their footprint with at least 0.5 m margin on each side, gardens and fences included. The
+sidecar states the footprint.
+
+## Files
+
+Blender runs on the build PC. Exports go to `%TTD_EXPORT%` (`C:\ttd\export`):
+
+```
+<category>/<asset_id>.glb      one mesh, textures embedded
+<category>/<asset_id>.json     the sidecar (pulled back to art/export/ and committed)
+```
+
+Categories: `rolling`, `track`, `building`, `nature`, `prop`, `life`. Asset ids are
+`snake_case`, unique across categories, prefixed by kind: `loco_`, `wagon_`, `coach_`,
+`track_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
+
+Each area has one entry point that rebuilds everything it owns:
+`art/blender/<area>/build_all.py` (run with `tools/buildpc/bl.sh <label> art/blender/<area>/build_all.py`).
+
+## Moving parts
+
+Unreal animates by transforming separate meshes, not by skeletons. Anything that moves is its
+own `.glb` with its own origin at the pivot, listed in the parent's sidecar:
+
+```json
+{
+  "id": "loco_tender_a",
+  "category": "rolling",
+  "footprint_tiles": null,
+  "length": 9.6,
+  "bounds": {"min": [-1.4, -4.8, 0.0], "max": [1.4, 4.8, 4.1]},
+  "parts": [
+    {"mesh": "loco_tender_a_driver", "kind": "wheelset", "at": [0, -1.2, 0.86], "radius": 0.86},
+    {"mesh": "loco_tender_a_rod", "kind": "coupling_rod", "side": "left", "at": [-0.95, 0.4, 0.86], "crank_radius": 0.30, "phase_deg": 0}
+  ],
+  "anchors": {
+    "smoke": [0, -3.6, 4.05],
+    "steam_left": [-1.1, -3.9, 0.9],
+    "whistle": [0, -1.0, 3.9],
+    "coupler_front": [0, -4.8, 0.95],
+    "coupler_rear": [0, 4.8, 0.95]
+  },
+  "tris": 61234,
+  "materials": ["m_loco_paint", "m_loco_metal", "glass_cab"],
+  "notes": "free text: anything the importer or a reviewer should know"
+}
+```
+
+All positions are Blender metres relative to the parent origin. Part kinds in use:
+
+| Kind | Motion | Origin of the part |
+|---|---|---|
+| `wheelset` | Spins about the X axis by distance travelled / radius | Axle centre |
+| `coupling_rod`, `connecting_rod` | Stays level, travels on a circle of `crank_radius` in the YZ plane, in step with the drivers. Left and right are 90 degrees apart | The crank pin at phase 0 (pin straight down) |
+| `bogie` | Yaws to follow the track; carries its own wheelsets | Pivot centre at rail top |
+| `rotor` | Spins about the stated `axis` (windmill sails, water wheel, weather vane) | Hub centre |
+| `foliage` | Shown, tinted, thinned and hidden by season | Same origin as the tree |
+
+Anchors are named points for effects and attachment: `smoke`, `steam_*`, `whistle`,
+`chimney_*`, `door`, `coupler_front`, `coupler_rear`, `light_*`, `platform_edge_*`.
+
+## Materials and textures
+
+Standard glTF PBR, embedded: base colour (sRGB), normal (OpenGL convention), and one ORM
+texture (occlusion R, roughness G, metallic B). Unreal re-parents every slot to its own master
+materials by **slot name prefix**:
+
+| Prefix | Meaning in Unreal |
+|---|---|
+| `m_` | Opaque surface. Gets snow on upward faces in winter, wetness later |
+| `glass_` | Window glass: reflective, dark interior, no snow |
+| `foliage_` | Leaves and grass: season tint and thinning, soft fuzzy shading, two-sided |
+| `emit_` | Lit lamp or firebox: base colour is the emission |
+| `nosnow_` | Opaque, never takes snow (undersides, wheels, running gear, water) |
+
+- Vertex colour, if present: RGB multiplies base colour (baked ambient occlusion and tint),
+  A is wind sway for foliage (0 = rigid). Leave it out if unused.
+- Texel density: about 256 px/m on hero rolling stock, 128 px/m on buildings and trees,
+  64 px/m on large simple surfaces. At most 2048 x 2048 per texture, at most two texture sets
+  per asset. Prefer tiling and trim textures shared across a kit.
+- Snow, season tint and wetness are done in Unreal. Do not bake them. Do give upward surfaces
+  real geometry (sills, ledges, roof courses) so snow has somewhere to sit.
+
+## Geometry
+
+Meshes are imported with Nanite, so use real geometry for bevels, panel lines, rivets worth
+seeing, roof tile courses and window reveals rather than leaning on normal maps. Guideline
+ceilings: hero locomotive 250k triangles, wagon 80k, building 60k, tree 40k, prop 8k,
+figure or animal 3k. Curved surfaces must not show facets at 10 m. No interior faces, no
+overlapping coplanar faces (they flicker), closed where it can be seen.
+
+Trees: the trunk and branch structure is one mesh (`tree_x_wood`), the foliage is a separate
+part (`tree_x_foliage`, kind `foliage`) made of **opaque sculpted masses with a leafy surface**,
+not alpha cards. Winter shows the bare wood, so the branches must hold up on their own.
+
+## Review images
+
+Every asset gets a critique sheet from the rig and at least one render **from the game
+camera**: 40 degrees down, long lens, the asset about 150 m away and again about 30 m away, in
+the spring sun described in the style bible, on grass, with a 1.7 m figure for scale. Put the
+few best JPGs (under 400 KB each) in `docs/art/review/<area>/` and commit them. Name them so
+the order tells the story: `loco_tender_a_01_gamecam.jpg`, `..._02_close.jpg`.
+
+## Asset log
+
+Add a line per asset to `docs/ASSETS.md` under your area's heading: id, how it was made
+(scripted Blender, which GPT image textures or concepts), date.

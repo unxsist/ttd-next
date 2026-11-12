@@ -1,0 +1,21 @@
+# generated
+build/
+art/out/
+art/work/
+art/.sync/
+art/export/**/*.glb
+art/export/**/*.png
+__pycache__/
+*.pyc
+
+# Unreal
+game/Binaries/
+game/Intermediate/
+game/Saved/
+game/DerivedDataCache/
+game/Content/Generated/
+game/.vs/
+*.sln
+*.suo
+
+# local

@@ -28,7 +28,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 07 | [Cargo payment](07-cargo-payment.md) | Units x straight-line distance x one-slope time factor x rate, a boarding distance for short hops, transfer income shared by leg, subsidies, equal inflation plus a capped per-tier squeeze | Draft 1 |
 | 08 | [Town growth](08-town-growth.md) | A fixed street plan per town, growth budget from the share of passengers and mail carried and from wants, renewal with the era, decline on harder tiers, a council opinion with a visible log | Draft 1 |
 | 09 | [Industries](09-industries.md) | Levels that follow the share carried by rule, rare named events, recipes with capacity, farm fields that count, closure with a year's warning, new industries, recessions by tier | Draft 1 |
-| 10 | Vehicle life cycle | Introduction, reliability, breakdowns, ageing, renewal, running costs | Planned |
+| 10 | [Vehicle life cycle](10-vehicles-lifecycle.md) | Models with jittered introduction and a prototype offer, buying a train for a line, age that costs on every tier, wear and limps from Medium up, one-sentence renewal and replacement policies | Draft 1 |
 | 11 | Orders and lines | Lines first, expert orders inside, timetables, groups | Planned |
 | 12 | Company finance | Loans, interest, cost categories, company value, bankruptcy by tier | Planned |
 | 13 | Commands and multiplayer | Lockstep commands, validation, estimates, desync detection, saves, replays | Planned |

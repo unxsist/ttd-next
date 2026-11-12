@@ -217,7 +217,8 @@ void AWbCapture::BeginPlay()
 void AWbCapture::EndPlay(const EEndPlayReason::Type Reason)
 {
 	UGameViewportClient::OnScreenshotCaptured().Remove(FrameHandle);
-	Encoder.Reset();
+	delete Encoder;
+	Encoder = nullptr;
 	Super::EndPlay(Reason);
 }
 
@@ -411,12 +412,13 @@ void AWbCapture::OnFrame(int32 Width, int32 Height, const TArray<FColor>& Pixels
 	FrameSize = FIntPoint(Width, Height);
 	if (!PendingStill.IsEmpty())
 	{
-		const FString File = FString::Printf(TEXT("still_%03d_%s.png"), StillCount++, *PendingStill);
+		// Numbered for the contact sheet; stills.txt maps the numbers to names.
+		const FString File = FString::Printf(TEXT("still_%03d.png"), StillCount++);
 		TArray64<uint8> Png;
 		FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Pixels.GetData(), Pixels.Num()), Png);
 		FFileHelper::SaveArrayToFile(Png, *(Wb::OutDir() / TEXT("stills") / File));
-		StillNames.Add(File);
-		UE_LOG(LogWb, Display, TEXT("LogWb: still %s (%dx%d)"), *File, Width, Height);
+		StillNames.Add(FPaths::GetBaseFilename(File) + TEXT(" ") + PendingStill);
+		UE_LOG(LogWb, Display, TEXT("LogWb: still %s %s (%dx%d)"), *File, *PendingStill, Width, Height);
 		PendingStill.Reset();
 	}
 	if (Mode == EMode::Capture && bRecordThisFrame)
@@ -426,7 +428,7 @@ void AWbCapture::OnFrame(int32 Width, int32 Height, const TArray<FColor>& Pixels
 		{
 			FString Ffmpeg = TEXT("ffmpeg");
 			FParse::Value(FCommandLine::Get(), TEXT("wbffmpeg="), Ffmpeg);
-			Encoder = MakeUnique<FWbVideoEncoder>();
+			Encoder = new FWbVideoEncoder();
 			if (!Encoder->Open(Ffmpeg, Wb::OutDir() / TEXT("capture.mp4"), Width, Height, Fps))
 			{
 				UE_LOG(LogWb, Error, TEXT("LogWb: capture cannot start the encoder; stopping"));

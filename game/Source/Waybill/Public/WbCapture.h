@@ -55,7 +55,7 @@ private:
 	FString PendingStill;
 	TArray<FString> StillNames;
 	FDelegateHandle FrameHandle;
-	TUniquePtr<FWbVideoEncoder> Encoder;
+	FWbVideoEncoder* Encoder = nullptr;   // owned; deleted in EndPlay
 	FIntPoint FrameSize = FIntPoint::ZeroValue;
 
 	// shots mode

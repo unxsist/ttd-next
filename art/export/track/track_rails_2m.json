@@ -1,0 +1,45 @@
+{
+ "id": "track_rails_2m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 2.0,
+ "bounds": {
+  "min": [
+   -0.9575,
+   0.0,
+   0.254
+  ],
+  "max": [
+   0.9575,
+   2.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4024,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 8115736,
+ "problems": [],
+ "notes": "Rails and chairs only (chairs at chair_ys, their bases at z = sleeper_top). For junctions and bridges: lay over track_bed_2m and timbers. PLACEHOLDER TEXTURES in use for: brick.",
+ "rail_top": 0.45,
+ "gauge": 1.435,
+ "sleeper_spacing": null,
+ "sleeper_top": 0.26,
+ "tiles_along_y": true,
+ "bend_loop_spacing": 0.25,
+ "bed_width_top": null,
+ "bed_width_base": null,
+ "chair_ys": [
+  0.3333,
+  1.0,
+  1.6667
+ ],
+ "texture_sets": [
+  "track_trim"
+ ]
+}

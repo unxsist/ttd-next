@@ -1,0 +1,35 @@
+{
+ "id": "track_chair",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.185,
+   -0.1178,
+   0.254
+  ],
+  "max": [
+   0.195,
+   0.1,
+   0.4138
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 500,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7848764,
+ "problems": [],
+ "notes": "One chair with key and bolts, for junction timbers. Origin under the centre of the rail foot in plan, z = 0 at the terrain surface; the rail runs along Y; the key is on +X (the outside of a right-hand rail): mirror in X for a left-hand rail. PLACEHOLDER TEXTURES in use for: brick.",
+ "sleeper_top": 0.26,
+ "rail_foot_x_from_centre": 0.7625,
+ "key_side": "+X",
+ "texture_sets": [
+  "track_trim"
+ ]
+}

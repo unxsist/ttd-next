@@ -1,0 +1,37 @@
+{
+ "id": "track_sleeper",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.3193,
+   -0.1321,
+   0.1242
+  ],
+  "max": [
+   1.2811,
+   0.1325,
+   0.4124
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1330,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7915360,
+ "problems": [],
+ "notes": "One sleeper with its two chairs and keys. Origin at the sleeper's centre in plan, z = 0 at the terrain surface (sleeper top at z = sleeper_top). Lies across the track: its length along X. PLACEHOLDER TEXTURES in use for: brick.",
+ "sleeper_length": 2.6,
+ "sleeper_width": 0.25,
+ "sleeper_top": 0.26,
+ "rail_top": 0.45,
+ "chair_x": 0.7625,
+ "texture_sets": [
+  "track_trim"
+ ]
+}

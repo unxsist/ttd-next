@@ -1,0 +1,57 @@
+{
+ "id": "track_panel_8m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 8.0,
+ "bounds": {
+  "min": [
+   -2.6488,
+   0.0,
+   -0.12
+  ],
+  "max": [
+   2.6483,
+   8.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 56824,
+ "materials": [
+  "m_track_ballast",
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 17027760,
+ "problems": [],
+ "notes": "Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO. PLACEHOLDER TEXTURES in use for: brick.",
+ "rail_top": 0.45,
+ "gauge": 1.435,
+ "sleeper_spacing": 0.6667,
+ "sleeper_top": 0.26,
+ "tiles_along_y": true,
+ "bend_loop_spacing": 0.25,
+ "bed_width_top": 3.4,
+ "bed_width_base": 4.6,
+ "sleeper_ys": [
+  0.3333,
+  1.0,
+  1.6667,
+  2.3333,
+  3.0,
+  3.6667,
+  4.3333,
+  5.0,
+  5.6667,
+  6.3333,
+  7.0,
+  7.6667
+ ],
+ "rail_joint_y": 4.0,
+ "texture_sets": [
+  "track_ballast",
+  "track_trim"
+ ]
+}

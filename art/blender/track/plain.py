@@ -1,0 +1,589 @@
+"""The plain line: ballast bed, sleepers, cast chairs with keys, bullhead rail, fishplates, and the panels built from them.
+
+Every part runs along +Y from y = 0, centred on x = 0, z = 0 at the terrain surface, rail top at z = RAIL_TOP. All panels share one bed
+cross-section and one set of end rows (geometry, UVs and vertex colour), so they tile with each other in any order.
+"""
+import math
+import random
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+import kit
+from kit import (BED_BASE_HALF, BED_CROWN, BED_EDGE, BED_NARROW_HALF, BED_TOP_HALF, CANT, GAUGE, HEAD_W, RAIL_FOOT_X, RAIL_H, RAIL_TOP, SEAT, SLEEPER_L,
+                 SLEEPER_T, SLEEPER_TOP, SLEEPER_W, SPACING)
+from lib import shapes
+
+BALLAST = "m_track_ballast"
+TRIM = "m_track_trim"
+
+# ---------------------------------------------------------------- the ballast bed
+
+# half cross-sections as (distance from the centre line, height): crowned top, rounded shoulder, slope to the terrain, a skirt below it
+PROFILES = {
+    "plain": [(0.0, BED_CROWN), (0.6, BED_CROWN - 0.003), (1.2, BED_CROWN - 0.0125), (BED_TOP_HALF, BED_EDGE), (1.80, 0.176), (1.90, 0.148),
+              (2.10, 0.074), (BED_BASE_HALF, 0.0), (2.46, -0.06), (2.62, -0.12)],
+    # the deck / platform side: the ballast stops against a kerb or platform wall 1.5 m out
+    "narrow": [(0.0, BED_CROWN), (0.6, BED_CROWN - 0.003), (1.2, BED_CROWN - 0.0125), (1.40, 0.196), (1.455, 0.190), (1.485, 0.172), (BED_NARROW_HALF, 0.13),
+               (BED_NARROW_HALF + 0.004, 0.0), (BED_NARROW_HALF + 0.004, -0.12)],
+}
+
+
+def _half_columns(kind):
+    if kind == "plain":
+        a = np.linspace(0.0, 1.76, 56)                       # 3.2 cm
+        b = np.linspace(1.76, BED_BASE_HALF, 13)[1:]          # 4.5 cm down the shoulder
+        return np.concatenate([a, b, [2.46, 2.62]])
+    a = np.linspace(0.0, 1.376, 44)
+    return np.concatenate([a, [1.405, 1.43, 1.455, 1.472, 1.487, BED_NARROW_HALF, BED_NARROW_HALF + 0.004, BED_NARROW_HALF + 0.0041]])
+
+
+def _half_z(kind, xs):
+    pts = PROFILES[kind]
+    if kind == "plain":
+        fine = shapes.smooth_polyline(pts[:-2], 6) + [pts[-2], pts[-1]]
+        px, pz = np.array([p[0] for p in fine]), np.array([p[1] for p in fine])
+        return np.interp(xs, px, pz)
+    z = np.interp(xs, [p[0] for p in pts[:-2]], [p[1] for p in pts[:-2]])
+    z[-2], z[-1] = 0.0, -0.12
+    return z
+
+
+def sleeper_ys(length):
+    n = int(round(length / SPACING))
+    return [SPACING * (i + 0.5) for i in range(n)]
+
+
+def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=0.0065, name="bed"):
+    """The ballast bed: a displaced grid over the cross-section. Stones come from the swatch's height map (low-passed for the vertices, the full
+    map as the normal texture), so geometry and texture agree and both tile every 2 m. laps: the ballast banks up a little against the sleepers'
+    sides at the standard sleeper positions. Sides: "plain" (shoulder) or "narrow" (deck or platform edge) for -X and +X."""
+    H = kit.ballast_height()
+    row = row or (2.0 / 64 if length <= 2.01 else 2.0 / 32)
+    ny = int(round(length / row))
+    ys = np.linspace(0.0, length, ny + 1)
+    xl, xr = _half_columns(left), _half_columns(right)
+    xs = np.concatenate([-xl[::-1], xr[1:]])
+    z0 = np.concatenate([_half_z(left, xl)[::-1], _half_z(right, xr)[1:]])
+    nl = len(xl)
+    # arc length across the profile (texture u) and the profile's normal
+    ds = np.hypot(np.diff(xs), np.diff(z0))
+    s = np.concatenate([[0.0], np.cumsum(ds)])
+    s -= s[nl - 1]
+    tx = np.gradient(xs, s)
+    tz = np.gradient(z0, s)
+    nx, nz = -tz, tx
+    X, Y = np.meshgrid(xs, ys)
+    S = np.meshgrid(s, ys)[0]
+    Z0 = np.meshgrid(z0, ys)[0]
+    U, Vv = S / kit.BALLAST_TILE_M + 0.5, Y / kit.BALLAST_TILE_M
+    d = kit.sample_periodic(H["lp"], U, Vv) * amp                         # stones and clumps
+    fade = np.clip((Z0 + 0.015) / 0.05, 0.0, 1.0)                         # nothing moves below the terrain
+    narrow_l = (left == "narrow") & (X < -(BED_NARROW_HALF - 0.05))
+    narrow_r = (right == "narrow") & (X > (BED_NARROW_HALF - 0.05))
+    wall = np.where(narrow_l | narrow_r, np.clip((BED_NARROW_HALF - np.abs(X)) / 0.05, 0.0, 1.0), 1.0)   # a clean face against the kerb
+    d = d * fade * wall
+    Zl = np.zeros_like(X)
+    if laps:
+        dist = np.full(X.shape, 9.0)
+        for yc in sleeper_ys(length):
+            dx = np.maximum(np.abs(X) - SLEEPER_L / 2, 0.0)
+            dy = np.maximum(np.abs(Y - yc) - SLEEPER_W / 2, 0.0)
+            dist = np.minimum(dist, np.hypot(dx, dy))
+        Zl = 0.015 * np.exp(-dist / 0.04) * (0.75 + 0.35 * kit.sample_periodic(H["lp"], U * 1.0 + 0.37, Vv + 0.11))
+    # the foot of the shoulder wanders a few centimetres, so the line against the grass is not ruled
+    wander = kit.sample_periodic(H["big"], U * 0.0 + 0.13 + np.sign(X) * 0.21, Vv) * 0.018
+    wsel = np.clip((np.abs(X) - 1.78) / 0.3, 0.0, 1.0) * np.where(((X < 0) & (left == "plain")) | ((X > 0) & (right == "plain")), 1.0, 0.0)
+    Xo = X + np.meshgrid(nx, ys)[0] * d + np.sign(X) * wander * wsel
+    Zo = Z0 + np.meshgrid(nz, ys)[0] * d + Zl * fade * wall
+    V = np.stack([Xo, Y, Zo], -1).reshape(-1, 3)
+    nxc = len(xs)
+    F, UV = [], []
+    uu, vv = U.reshape(-1), Vv.reshape(-1)
+    for i in range(ny):
+        for j in range(nxc - 1):
+            a, b, c, e = i * nxc + j, i * nxc + j + 1, (i + 1) * nxc + j + 1, (i + 1) * nxc + j
+            F.append((a, b, c, e))
+            UV += [(uu[a], vv[a]), (uu[b], vv[b]), (uu[c], vv[c]), (uu[e], vv[e])]
+    ob = shapes.from_arrays(name, V, F, UV, mat=BALLAST, part=name)
+    ob["cols"] = nxc
+    ob["rows"] = ny + 1
+    kit.tint(ob, (1.0, 1.0, 1.0))
+    return ob
+
+
+# ---------------------------------------------------------------- sleepers
+
+def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, name="sleeper", shade=None):
+    """One timber sleeper, its length along X, centre at the origin, top at z = 0: sawn faces that are not quite straight, worn top arrises,
+    drying splits running in from the ends (real grooves), creosote of its own shade. Timber from the trim sheet, end grain on the ends."""
+    rng = random.Random(seed)
+    e = length / 2
+    xs = [-e, -e + 0.010, -e + 0.07, -e + 0.16, -e + 0.30, -e + 0.5, -0.45, 0.0, 0.45, e - 0.5, e - 0.30, e - 0.16, e - 0.07, e - 0.010, e]
+    splits = []
+    for end in (-1, 1):
+        if rng.random() < 0.8:
+            splits.append({"end": end, "c": rng.uniform(-0.07, 0.07), "reach": rng.uniform(0.16, 0.48), "depth": rng.uniform(0.016, 0.030), "w": rng.uniform(0.006, 0.011),
+                           "drift": rng.uniform(-0.02, 0.02)})
+        else:
+            splits.append({"end": end, "c": rng.uniform(-0.05, 0.05), "reach": 0.0, "depth": 0.0, "w": 0.0, "drift": 0.0})
+    bow = rng.uniform(-0.006, 0.006)
+    hump = rng.uniform(-0.003, 0.003)
+    w_end = [rng.uniform(-0.006, 0.006) for _ in range(2)]
+    ct = rng.uniform(0.007, 0.012)      # worn top arris
+    cb = 0.006
+    rings = []
+    for x in xs:
+        f = x / e
+        hw = width / 2 + (w_end[0] if f < 0 else w_end[1]) * abs(f) + rng.uniform(-0.0015, 0.0015)
+        yc = bow * (1 - f * f)
+        zt = hump * (1 - f * f)
+        sp = splits[0] if x < 0 else splits[1]
+        t = e - abs(x)
+        k = max(0.0, 1.0 - t / sp["reach"]) if sp["reach"] > 0 else 0.0
+        k = k ** 0.7
+        cs = sp["c"] + sp["drift"] * (t / max(sp["reach"], 1e-6) if sp["reach"] else 0.0)
+        sw = max(0.0012, sp["w"] * k)
+        sd = sp["depth"] * k
+        inset = 0.006 if abs(abs(x) - e) < 1e-9 else 0.0     # the sawn end's arris
+        hw -= inset
+        sec = [(-hw + cb, -thick + inset), (hw - cb, -thick + inset), (hw, -thick + cb + inset), (hw, -ct), (hw - ct, -inset * 0.5), (cs + sw, -inset * 0.5),
+               (cs, -sd - inset * 0.5), (cs - sw, -inset * 0.5), (-hw + ct, -inset * 0.5), (-hw, -ct), (-hw, -thick + cb + inset)]
+        rings.append([(x, y + yc, z + zt) for y, z in sec])
+    ob = kit.loft(rings, name, smooth=38.0, part=name)
+    # UVs: the four long faces unroll into one piece of timber; the ends get end grain
+    n_side = ob["n_side"]
+    uv, _ = kit.compat.active_uv_data(ob)
+    uv = uv.astype(np.float64)
+    me = ob.data
+    total = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_total", total)
+    side_loops = int(total[:n_side].sum())
+    rs = np.random.RandomState(seed * 31 + 5)
+    s = kit.ATLAS["strips"]["timber"]
+    per = uv[:side_loops, 0]
+    band = rs.uniform(0.01, s["h_m"] - float(per.max()) - 0.01)
+    out = np.zeros_like(uv)
+    out[:side_loops, 0] = (uv[:side_loops, 1] + rs.uniform(0, kit.ATLAS_M)) / kit.ATLAS_M
+    out[:side_loops, 1] = kit.strip_v("timber", band, per)
+    vi = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", vi)
+    P = shapes.verts_of(ob)[vi]
+    for sl in (slice(side_loops, side_loops + (len(P) - side_loops) // 2), slice(side_loops + (len(P) - side_loops) // 2, len(P))):
+        tile = rs.randint(0, 8)
+        oy, oz = rs.uniform(0.03, 0.5 - width - 0.03), rs.uniform(0.03, 0.5 - thick - 0.03)
+        out[sl, 0] = (tile * 0.5 + oy + (P[sl, 1] + width / 2)) / kit.ATLAS_M
+        out[sl, 1] = kit.strip_v("endgrain", oz, -P[sl, 2])
+    kit.compat.set_uv_data(ob, out)
+    shapes.set_material(ob, TRIM)
+    if shade is None:
+        v = rng.uniform(0.8, 1.0)
+        shade = (v * rng.uniform(0.97, 1.0), v * rng.uniform(0.95, 1.0), v * rng.uniform(0.9, 1.0))
+    kit.tint(ob, shade)
+    return ob
+
+
+# ---------------------------------------------------------------- chairs
+
+def build_chair(seed=0, side=1, key=True, name="chair", wear=None):
+    """A cast-iron rail chair with its oak key and four bolts. Origin on the sleeper top under the centre of the rail foot; the rail runs along
+    Y; the key is on +X (the outside of a right-hand rail). side = -1 mirrors it for the left rail."""
+    rng = random.Random(seed)
+    parts = []
+    base = kit.prism([(-0.185, -0.005), (0.195, -0.005), (0.195, 0.018), (0.180, 0.027), (0.070, 0.031), (0.052, 0.043), (-0.052, 0.043), (-0.066, 0.031),
+                      (-0.170, 0.027), (-0.185, 0.018)], -0.100, 0.100, "Y", "chair_base", chamfer=0.008)
+    # the inner jaw fits the rail's web; the outer jaw stands off it and holds the key
+    inner = kit.prism([(-0.150, 0.022), (-0.008, 0.022), (-0.008, 0.122), (-0.034, 0.126), (-0.052, 0.114), (-0.082, 0.066), (-0.150, 0.044)], -0.046, 0.046, "Y",
+                      "chair_jaw_in", chamfer=0.007)
+    outer = kit.prism([(0.066, 0.022), (0.172, 0.022), (0.172, 0.044), (0.126, 0.074), (0.114, 0.118), (0.100, 0.128), (0.078, 0.128), (0.066, 0.118)], -0.046, 0.046, "Y",
+                      "chair_jaw_out", chamfer=0.007)
+    # a web under each jaw, the way the casting is braced
+    rib_i = kit.prism([(-0.166, 0.022), (-0.060, 0.022), (-0.060, 0.100), (-0.166, 0.034)], -0.012, 0.012, "Y", "chair_rib_in", chamfer=0.003)
+    rib_o = kit.prism([(0.110, 0.022), (0.186, 0.022), (0.186, 0.034), (0.110, 0.106)], -0.012, 0.012, "Y", "chair_rib_out", chamfer=0.003)
+    iron = [base, inner, outer, rib_i, rib_o]
+    for bx, by in ((-0.128, -0.070), (-0.128, 0.070), (0.148, -0.072), (0.148, 0.072)):
+        iron.append(kit.dome_bolt((bx + rng.uniform(-0.004, 0.004), by + rng.uniform(-0.003, 0.003), 0.024), 0.019, 0.019, "chair_bolt"))
+    w = wear if wear is not None else rng.uniform(0.0, 1.0)
+    shade = 0.74 + 0.18 * w
+    for i, o in enumerate(iron):
+        kit.box_map(o, "iron", "Y", seed * 17 + i)
+        dark = 0.72 if i > 4 else 1.0
+        kit.tint(o, (shade * dark, shade * 0.95 * dark, shade * 0.9 * dark))
+    parts += iron
+    if key:
+        ky = rng.uniform(-0.024, 0.024)
+        k = shapes.chamfered_box((0.060, 0.205 + rng.uniform(-0.015, 0.015), 0.070), 0.007, 0.0015, seed, name="chair_key")
+        shapes.taper(k, 0.14, "Y")
+        k.matrix_world = Matrix.Translation((0.0385, ky, 0.119)) @ Matrix.Rotation(math.radians(rng.uniform(-1.6, 1.6)), 4, "Z")
+        shapes.apply_transform(k)
+        kit.box_map(k, "white", "Y", seed * 17 + 9, end_strip="endgrain")
+        t = rng.uniform(0.84, 1.0)
+        kit.tint(k, (0.86 * t, 0.66 * t, 0.40 * t))      # oak, weathered more or less
+        parts.append(k)
+    ob = shapes.join(parts, name, part=name)
+    shapes.set_material(ob, TRIM)
+    if side < 0:
+        kit.mirror_x(ob)
+    return ob
+
+
+# ---------------------------------------------------------------- rails
+
+_HALF = [(0.0, 0.0), (0.027, 0.0), (0.0325, 0.0028), (0.035, 0.009), (0.035, 0.026), (0.031, 0.0335), (0.0135, 0.0455), (0.011, 0.053), (0.011, 0.097), (0.0135, 0.1045),
+         (0.033, 0.116), (0.0375, 0.1225), (0.0375, 0.1395), (0.0352, 0.1455), (0.0295, 0.1492), (0.014, 0.1502)]
+N_TOP = 3   # the last three points of the half profile (and the crown) are the running surface
+
+
+def rail_profile(scale_head=1.0, drop=0.0):
+    """The bullhead section, CCW seen looking along +Y (x right, z up), origin at the middle of the foot's underside. Returns (points, is_top per segment).
+    scale_head < 1 planes the head narrower (switch blades); drop lowers the top."""
+    k = HEAD_W / 0.075
+    h = RAIL_H / 0.150
+    right = [(x * k, z * h) for x, z in _HALF]
+    if scale_head != 1.0 or drop:
+        right = [((x * scale_head if z > 0.10 * h else x), (z - drop * max(0.0, (z - 0.10 * h) / (0.05 * h)) if z > 0.10 * h else z)) for x, z in right]
+    top = (0.0, right[-1][1] + 0.0004)
+    pts = right + [top] + [(-x, z) for x, z in reversed(right[1:])]
+    n = len(pts)
+    nr = len(right)
+    is_top = [False] * n
+    for j in range(nr - N_TOP, nr + N_TOP):       # segments j -> j+1 across the head's top
+        is_top[j] = True
+    return np.array(pts), is_top
+
+
+def rail_ring_xz(side, profile):
+    """Places the canted profile for the right (+1) or left (-1) rail: gauge face at +-GAUGE/2, highest point at RAIL_TOP."""
+    th = side * CANT
+    x = profile[:, 0] * math.cos(th) - profile[:, 1] * math.sin(th)
+    z = profile[:, 0] * math.sin(th) + profile[:, 1] * math.cos(th)
+    head = profile[:, 1] > 0.115 * RAIL_H / 0.150
+    if side > 0:
+        x += GAUGE / 2 - x[head].min()
+    else:
+        x += -GAUGE / 2 - x[head].max()
+    z += RAIL_TOP - z.max()
+    return x, z
+
+
+def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25, name="rail", shade=1.0, path=None, profile_fn=None):
+    """One rail between y0 and y1 with an edge loop every `seg` metres (so the panel bends smoothly). The running surface maps to polished
+    steel, everything else to rail iron. path(y) -> (dx, dz) offsets the section (switch blades, wing rails); profile_fn(t) -> (profile, is_top)."""
+    n = max(1, int(round((y1 - y0) / seg)))
+    ys = np.linspace(y0, y1, n + 1)
+    prof, is_top = rail_profile()
+    rings = []
+    for i, y in enumerate(ys):
+        p = prof
+        if profile_fn:
+            p, is_top = profile_fn(i / n)
+        x, z = rail_ring_xz(side, p)
+        if path:
+            dx, dz = path(y)
+            x, z = x + dx, z + dz
+        rings.append(np.stack([x, np.full(len(x), y), z], 1))
+    R = np.array(rings)
+    m = R.shape[1]
+    V = R.reshape(-1, 3)
+    seglen = np.hypot(np.diff(np.append(prof[:, 0], prof[0, 0])), np.diff(np.append(prof[:, 1], prof[0, 1])))
+    rs = np.random.RandomState(seed * 13 + 3)
+    u_off = rs.uniform(0, kit.ATLAS_M)
+    # across coordinates: the top run in the steel strip, the two sides in two bands of the iron strip
+    top_idx = [j for j in range(m) if is_top[j]]
+    t0 = top_idx[0]
+    arc_top = {}
+    acc = 0.0
+    for j in top_idx:
+        arc_top[j] = acc
+        acc += seglen[j]
+    top_len = acc
+    arcs = {}
+    acc = 0.0
+    j = (top_idx[-1] + 1) % m
+    while not is_top[j]:
+        arcs[j] = acc
+        acc += seglen[j]
+        j = (j + 1) % m
+    side_len = acc
+    st = kit.ATLAS["strips"]
+    k_top = min(1.0, (st["steel"]["h_m"] - 0.012) / top_len)
+    k_side = min(1.0, (st["iron"]["h_m"] - 0.012) / side_len)
+    band = rs.uniform(0.004, max(st["iron"]["h_m"] - side_len * k_side - 0.004, 0.004))
+    F, UV = [], []
+    for i in range(n):
+        ua, ub = (ys[i] + u_off) / kit.ATLAS_M, (ys[i + 1] + u_off) / kit.ATLAS_M
+        for j in range(m):
+            j1 = (j + 1) % m
+            F.append((i * m + j, (i + 1) * m + j, (i + 1) * m + j1, i * m + j1))
+            if is_top[j]:
+                va = kit.strip_v("steel", 0.006, arc_top[j] * k_top)
+                vb = kit.strip_v("steel", 0.006, (arc_top[j] + seglen[j]) * k_top)
+            else:
+                va = kit.strip_v("iron", band, arcs[j] * k_side)
+                vb = kit.strip_v("iron", band, (arcs[j] + seglen[j]) * k_side)
+            UV += [(ua, va), (ub, va), (ub, vb), (ua, vb)]
+    extra = []
+    for which, ring, on in ((0, 0, cap0), (1, n, cap1)):
+        if not on:
+            continue
+        c = len(V) + len(extra)
+        extra.append(R[ring].mean(0))
+        for j in range(m):
+            j1 = (j + 1) % m
+            F.append((c, ring * m + j, ring * m + j1) if which == 0 else (c, ring * m + j1, ring * m + j))
+            uvv = kit.strip_v("iron", 0.05, 0.02)
+            UV += [(0.1, uvv), (0.11, uvv), (0.11, uvv - 0.004)]
+    if extra:
+        V = np.concatenate([V, np.array(extra)], 0)
+    ob = shapes.from_arrays(name, V, F, UV, mat=TRIM, part=name)
+    shapes.smooth_shade(ob, 50.0)
+    # tint: the web and foot a rail's own brown; the running surface untouched
+    col = np.ones((len(V), 3), np.float32) * np.array((shade, shade * 0.98, shade * 0.95), np.float32)
+    top_pts = set()
+    for j in top_idx:
+        top_pts.add(j)
+        top_pts.add((j + 1) % m)
+    idx = np.array(sorted(top_pts))
+    for i in range(n + 1):
+        col[i * m + idx] = 1.0
+    me = ob.data
+    ca = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+    ca.data.foreach_set("color", np.concatenate([col, np.ones((len(V), 1), np.float32)], 1).ravel())
+    ob["m"] = m
+    return ob
+
+
+def build_fishplates(side=1, y=1.0, seed=0, name="fishplate"):
+    """A rail joint's pair of fishplates with four bolts: square nuts outside, round heads inside."""
+    rng = random.Random(seed)
+    prof, _ = rail_profile()
+    x, z = rail_ring_xz(side, prof)
+    cx = (x[prof[:, 1] < 0.02].mean())          # the foot's centre
+    zb = z.min()
+    lean = -side * math.sin(CANT)
+    parts = []
+    for s in (-1, 1):
+        zc = zb + 0.075
+        xc = cx + lean * 0.075 + s * 0.0215
+        p = kit.prism([(-0.0105, -0.034), (0.006, -0.036), (0.0105, -0.026), (0.0105, 0.026), (0.006, 0.036), (-0.0105, 0.034)] if s > 0 else
+                      [(-0.006, -0.036), (0.0105, -0.034), (0.0105, 0.034), (-0.006, 0.036), (-0.0105, 0.026), (-0.0105, -0.026)], y - 0.235, y + 0.235, "Y",
+                      "fishplate_bar", chamfer=0.006)
+        kit.place(p, (xc, 0, zc), (0, math.degrees(-side * CANT), 0))
+        kit.box_map(p, "iron", "Y", seed + s)
+        kit.tint(p, (0.92, 0.88, 0.84))
+        parts.append(p)
+        for by in (-0.178, -0.066, 0.066, 0.178):
+            at = (xc + s * 0.010, y + by + rng.uniform(-0.003, 0.003), zc + rng.uniform(-0.002, 0.002))
+            if s * side > 0:   # outside: a square nut on the bolt's end
+                nut = kit.block((0.016, 0.032, 0.032), (at[0] + s * 0.006, at[1], at[2]), 0.004, rot=(rng.uniform(0, 90), 0, 0), name="fish_nut")
+                end = kit.dome_bolt((at[0] + s * 0.012, at[1], at[2]), 0.0085, 0.010, "fish_end", up=(s, 0, 0))
+                bits = [nut, end]
+            else:
+                bits = [kit.dome_bolt(at, 0.017, 0.013, "fish_head", up=(s, 0, 0))]
+            for b in bits:
+                kit.box_map(b, "iron", "Y", seed + 5)
+                kit.tint(b, (0.66, 0.6, 0.56))
+            parts += bits
+    ob = shapes.join(parts, name, part=name)
+    shapes.set_material(ob, TRIM)
+    return ob
+
+
+# ---------------------------------------------------------------- panels
+
+VARIANTS = {
+    #        seed, sleeper width +-, skew deg, shade range, chair wear range, joint at
+    "a": {"seed": 11, "width": (0.250, 0.262), "skew": 0.5, "shade": (0.88, 1.0), "wear": (0.5, 1.0), "joint": None},
+    "b": {"seed": 23, "width": (0.236, 0.252), "skew": 1.1, "shade": (0.76, 0.93), "wear": (0.0, 0.6), "joint": None},
+    "c": {"seed": 37, "width": (0.244, 0.258), "skew": 0.8, "shade": (0.80, 0.98), "wear": (0.2, 0.9), "joint": 2 * SPACING},
+    "8m": {"seed": 53, "width": (0.236, 0.262), "skew": 1.0, "shade": (0.76, 1.0), "wear": (0.0, 1.0), "joint": 6 * SPACING},
+    "deck": {"seed": 71, "width": (0.240, 0.258), "skew": 0.7, "shade": (0.76, 0.98), "wear": (0.2, 0.9), "joint": None},
+    "platform": {"seed": 83, "width": (0.240, 0.258), "skew": 0.7, "shade": (0.76, 0.98), "wear": (0.2, 0.9), "joint": None},
+}
+JOINT_GAP = 0.007
+
+
+def build_sleeper_set(seed, yc, cfg, rng, chairs=True, key="s"):
+    """A sleeper at y = yc with its two chairs, placed: returns [sleeper, chair_left, chair_right]."""
+    w = rng.uniform(*cfg["width"])
+    v = rng.uniform(*cfg["shade"])
+    shade = (v * rng.uniform(0.97, 1.0), v * rng.uniform(0.94, 1.0), v * rng.uniform(0.88, 1.0))
+    sl = build_sleeper(seed, width=w, name=f"sleeper_{key}", shade=shade)
+    skew = math.radians(rng.uniform(-cfg["skew"], cfg["skew"]))
+    dx = rng.uniform(-0.02, 0.02)
+    dz = rng.uniform(-0.004, 0.003)
+    roll = math.radians(rng.uniform(-0.25, 0.25))
+    sl.matrix_world = Matrix.Translation((dx, yc, SLEEPER_TOP + dz)) @ Matrix.Rotation(skew, 4, "Z") @ Matrix.Rotation(roll, 4, "Y")
+    shapes.apply_transform(sl)
+    out = [sl]
+    if chairs:
+        for side in (-1, 1):
+            ch = build_chair(seed * 3 + side, side, name=f"chair_{key}_{'l' if side < 0 else 'r'}", wear=rng.uniform(*cfg["wear"]))
+            x = side * RAIL_FOOT_X
+            ch.matrix_world = Matrix.Translation((x, yc + x * math.tan(skew), SLEEPER_TOP + dz - 0.001)) @ Matrix.Rotation(math.radians(rng.uniform(-0.8, 0.8)), 4, "Z")
+            shapes.apply_transform(ch)
+            out.append(ch)
+    return out
+
+
+def build_rails(length, joint=None, seed=0, chairs_at=None, cfg=None):
+    """Both rails for a panel, with fishplated joints at y = joint when given. chairs_at: also put chairs at these y (rails-only parts)."""
+    rng = random.Random(seed)
+    parts = []
+    for side in (-1, 1):
+        sh = rng.uniform(0.9, 1.0)
+        if joint is None:
+            parts.append(build_rail(side, 0.0, length, seed=seed + side, name=f"rail_{'l' if side < 0 else 'r'}", shade=sh))
+        else:
+            parts.append(build_rail(side, 0.0, joint - JOINT_GAP / 2, cap1=True, seed=seed + side, seg=(joint - JOINT_GAP / 2) / round(joint / 0.25),
+                                    name=f"rail_{'l' if side < 0 else 'r'}_0", shade=sh))
+            parts.append(build_rail(side, joint + JOINT_GAP / 2, length, cap0=True, seed=seed + side + 7, seg=(length - joint - JOINT_GAP / 2) / round((length - joint) / 0.25),
+                                    name=f"rail_{'l' if side < 0 else 'r'}_1", shade=rng.uniform(0.9, 1.0)))
+            parts.append(build_fishplates(side, joint, seed + side * 5, name=f"fishplate_{'l' if side < 0 else 'r'}"))
+    if chairs_at:
+        for i, yc in enumerate(chairs_at):
+            for side in (-1, 1):
+                ch = build_chair(seed * 5 + i * 2 + side, side, name=f"chair_{i}_{'l' if side < 0 else 'r'}", wear=rng.uniform(0.2, 0.9))
+                ch.matrix_world = Matrix.Translation((side * RAIL_FOOT_X, yc, SLEEPER_TOP - 0.001))
+                shapes.apply_transform(ch)
+                parts.append(ch)
+    return parts
+
+
+def build_panel_parts(variant="a", length=2.0, bed=True, sleepers=True, rails=True, left="plain", right="plain", laps=True):
+    """The separate parts of a panel, for the geometry report: {"bed": ob, "sleepers": [...], "chairs": [...], "rails": [...]}."""
+    cfg = VARIANTS[variant]
+    rng = random.Random(cfg["seed"])
+    out = {"bed": None, "sleepers": [], "chairs": [], "rails": []}
+    if bed:
+        out["bed"] = build_bed(length, left, right, laps=laps and sleepers)
+    if sleepers:
+        for i, yc in enumerate(sleeper_ys(length)):
+            sset = build_sleeper_set(cfg["seed"] * 100 + i, yc, cfg, rng, chairs=rails, key=str(i))
+            out["sleepers"].append(sset[0])
+            out["chairs"] += sset[1:]
+    if rails:
+        out["rails"] = build_rails(length, cfg["joint"], cfg["seed"], chairs_at=None if sleepers else sleeper_ys(length), cfg=cfg)
+    return out
+
+
+def flat(parts):
+    return [p for p in ([parts["bed"]] + parts["sleepers"] + parts["chairs"] + parts["rails"]) if p]
+
+
+# The end rows of every panel must carry the same vertex colour, or the baked occlusion shows a step at each panel joint. The first panel
+# baked sets the reference (per position in the cross-section); every later part's end rows are matched to it.
+_CANON = {"pos": np.zeros((0, 2)), "col": np.zeros((0, 3), np.float32)}
+
+
+def _copy_shifted(obs, dy):
+    out = []
+    for o in obs:
+        d = shapes.duplicate(o, o.name + "_occ")
+        v = shapes.verts_of(d)
+        v[:, 1] += dy
+        shapes.set_verts(d, v)
+        out.append(d)
+    return out
+
+
+def finish_panel(obs, name, length, samples=48, occluders=()):
+    """Joins the parts of something that tiles along Y and bakes tint x AO with copies of itself (and of `occluders`: parts that will stand on
+    it in the game but are not in this mesh) before and behind it. Then its end rows take the reference colours, so every part meets every other."""
+    obs = [o for o in obs if o]
+    occluders = [o for o in occluders if o]
+    occ = _copy_shifted(obs + occluders, -length) + _copy_shifted(obs + occluders, length)
+    ob = kit.finish(obs, name, samples=samples, strength=0.9, floor=0.48)
+    for o in occ:
+        shapes.remove(o)
+    V = shapes.verts_of(ob)
+    col = kit.get_colour(ob)
+    end0 = np.abs(V[:, 1]) < 1e-4
+    end1 = np.abs(V[:, 1] - length) < 1e-4
+    for mask, other in ((end0, end1), (end1, end0)):
+        idx = np.nonzero(mask)[0]
+        oth = np.nonzero(other)[0]
+        for i in idx:
+            q = V[i, [0, 2]]
+            if len(_CANON["pos"]):
+                d = np.abs(_CANON["pos"] - q).max(1)
+                k = int(np.argmin(d))
+                if d[k] < 0.002:
+                    col[i, :3] = _CANON["col"][k]
+                    continue
+            c = col[i, :3].copy()
+            if len(oth):       # the mean of this vertex and its twin at the other end, so a panel also tiles with itself
+                d2 = np.abs(V[oth][:, [0, 2]] - q).max(1)
+                j = int(np.argmin(d2))
+                if d2[j] < 0.002:
+                    c = (col[i, :3] + col[oth[j], :3]) / 2
+            _CANON["pos"] = np.concatenate([_CANON["pos"], q[None]], 0)
+            _CANON["col"] = np.concatenate([_CANON["col"], c[None].astype(np.float32)], 0)
+            col[i, :3] = c
+    kit.set_colour(ob, col)
+    return ob
+
+
+def bed_note(left, right):
+    return {"bed_width_top": round((BED_TOP_HALF if left == "plain" else BED_NARROW_HALF) + (BED_TOP_HALF if right == "plain" else BED_NARROW_HALF), 3),
+            "bed_width_base": round((BED_BASE_HALF if left == "plain" else BED_NARROW_HALF) + (BED_BASE_HALF if right == "plain" else BED_NARROW_HALF), 3)}
+
+
+def panel_extra(length, left="plain", right="plain", joint=None, sleepers=True):
+    e = {"length": length, "rail_top": RAIL_TOP, "gauge": GAUGE, "sleeper_spacing": round(SPACING, 4) if sleepers else None,
+         "sleeper_top": round(SLEEPER_TOP, 3), "tiles_along_y": True, "bend_loop_spacing": 0.25}
+    e.update(bed_note(left, right))
+    if sleepers:
+        e["sleeper_ys"] = [round(y, 4) for y in sleeper_ys(length)]
+    if joint is not None:
+        e["rail_joint_y"] = round(joint, 4)
+    return e
+
+
+# ---------------------------------------------------------------- review helpers
+
+def bend_copy(ob, y_offset, centre, name=None):
+    """A copy of a straight part moved to y_offset along a centre line and bent to follow it, the way the game's spline deformation does.
+    centre(s) -> ((x, y), heading radians, z): position, direction and height of the centre line at distance s."""
+    d = shapes.duplicate(ob, name or ob.name + "_bent")
+    d.hide_render = d.hide_viewport = False
+    v = shapes.verts_of(d)
+    s = v[:, 1] + y_offset
+    out = np.empty_like(v)
+    for i in range(len(v)):
+        (cx, cy), hd, cz = centre(float(s[i]))
+        nx, ny = math.cos(hd), -math.sin(hd)        # the track's right-hand side
+        out[i] = (cx + v[i, 0] * nx, cy + v[i, 0] * ny, cz + v[i, 2])
+    shapes.set_verts(d, out)
+    return d
+
+
+def centre_line(straight=8.0, radius=14.0):
+    """A straight then a right-hand curve of the given radius (the game's curves are 7 to 30 m)."""
+    def fn(s):
+        if s <= straight:
+            return (0.0, s), 0.0, 0.0
+        a = (s - straight) / radius
+        return (radius * (1 - math.cos(a)), straight + radius * math.sin(a)), a, 0.0
+    return fn
+
+
+def assemble(panels, order, centre=None, name="run"):
+    """Lays panels end to end ({key: (object, length)}; order: list of keys). Bent along centre when given. Returns the list of copies."""
+    out = []
+    y = 0.0
+    for i, k in enumerate(order):
+        ob, ln = panels[k]
+        if centre:
+            out.append(bend_copy(ob, y, centre, f"{name}_{i}"))
+        else:
+            d = shapes.duplicate(ob, f"{name}_{i}")
+            d.hide_render = d.hide_viewport = False
+            v = shapes.verts_of(d)
+            v[:, 1] += y
+            shapes.set_verts(d, v)
+            out.append(d)
+        y += ln
+    return out

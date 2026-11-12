@@ -52,7 +52,7 @@ def material(slot):
         bsdf.inputs["Emission Color"].default_value = (*col, 1.0)
         bsdf.inputs["Emission Strength"].default_value = 6.0
     if slot.startswith("glass_"):
-        bsdf.inputs["Alpha"].default_value = 0.45
+        bsdf.inputs["Alpha"].default_value = 0.28
         try:
             m.surface_render_method = "BLENDED"
         except Exception:  # noqa: BLE001
@@ -409,6 +409,67 @@ def plate(outline, thick, slot, frame="+X", at=0.0, lines=None, chamfer=None, na
     sm[flat] = False
     me.polygons.foreach_set("use_smooth", sm)
     me.update()
+    return ob
+
+
+def holed_plate(a0, a1, b0, b1, holes, thick, slot, frame="+X", at=0.0, wall_slot=None, back_slot=None, name="panel", part=None, grid=0.30, cuts_a=(), front=None):
+    """A rectangular slab with rectangular openings (window and door lights), built on a lattice so every face is a small
+    rectangle. Plane coordinates as plate(). holes: [(a_lo, a_hi, b_lo, b_hi)]. The reveals get wall_slot."""
+    def axis(lo, hi, cuts):
+        pts = sorted(set([round(lo, 5), round(hi, 5)] + [round(c, 5) for c in cuts if lo < c < hi]))
+        out = [pts[0]]
+        for q in pts[1:]:
+            n = max(1, int(math.ceil((q - out[-1]) / grid - 1e-6)))
+            p0 = out[-1]
+            out += [p0 + (q - p0) * k / n for k in range(1, n + 1)]
+        return out
+    As = axis(a0, a1, [h[0] for h in holes] + [h[1] for h in holes] + list(cuts_a))
+    Bs = axis(b0, b1, [h[2] for h in holes] + [h[3] for h in holes])
+    na, nb = len(As) - 1, len(Bs) - 1
+
+    def solid(i, j):
+        if i < 0 or j < 0 or i >= na or j >= nb:
+            return False
+        ca, cb = (As[i] + As[i + 1]) / 2, (Bs[j] + Bs[j + 1]) / 2
+        return not any(h[0] < ca < h[1] and h[2] < cb < h[3] for h in holes)
+
+    index, verts, faces, fslots = {}, [], [], []
+
+    def v(i, j, k):
+        key = (i, j, k)
+        if key not in index:
+            index[key] = len(verts)
+            verts.append((As[i], Bs[j], -thick * k))
+        return index[key]
+
+    ws = wall_slot or slot
+    for i in range(na):
+        for j in range(nb):
+            if not solid(i, j):
+                continue
+            faces.append((v(i, j, 0), v(i + 1, j, 0), v(i + 1, j + 1, 0), v(i, j + 1, 0)))
+            fslots.append((front((As[i] + As[i + 1]) / 2, (Bs[j] + Bs[j + 1]) / 2) if front else None) or slot)
+            faces.append((v(i, j, 1), v(i, j + 1, 1), v(i + 1, j + 1, 1), v(i + 1, j, 1)))
+            fslots.append(back_slot or slot)
+            if not solid(i + 1, j):
+                faces.append((v(i + 1, j, 0), v(i + 1, j, 1), v(i + 1, j + 1, 1), v(i + 1, j + 1, 0)))
+                fslots.append(ws)
+            if not solid(i - 1, j):
+                faces.append((v(i, j, 0), v(i, j + 1, 0), v(i, j + 1, 1), v(i, j, 1)))
+                fslots.append(ws)
+            if not solid(i, j + 1):
+                faces.append((v(i, j + 1, 0), v(i + 1, j + 1, 0), v(i + 1, j + 1, 1), v(i, j + 1, 1)))
+                fslots.append(ws)
+            if not solid(i, j - 1):
+                faces.append((v(i, j, 0), v(i, j, 1), v(i + 1, j, 1), v(i + 1, j, 0)))
+                fslots.append(ws)
+    A, B, Nn = (np.array(q, np.float64) for q in FRAMES[frame])
+    V = np.array(verts, np.float64)
+    W = V[:, 0:1] * A + V[:, 1:2] * B + V[:, 2:3] * Nn + np.abs(Nn) * at
+    if float(np.dot(np.cross(A, B), Nn)) < 0:
+        faces = [tuple(reversed(f)) for f in faces]
+    ob = mesh(name, W, faces, slot, part, False, fslots)
+    ob.data.shade_flat()
     return ob
 
 

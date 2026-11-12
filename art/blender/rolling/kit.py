@@ -121,7 +121,7 @@ def report(asset_id, body_objs, meshes, entries, budget=80000, angle_deg=0.0, ex
     parts = {}
     for o in list(body_objs) + posed:
         parts.setdefault(o.get("part") or o.name.split(".")[0], []).append(o)
-    plan = {"asset": asset_id, "budget_tris": budget, "ground": {"sink_min": 0.0, "sink_max": 0.06}, "thresholds": {"primitive_share_max": 1.0, "faceted_share_max": 1.0}, "parts": []}
+    plan = {"asset": asset_id, "budget_tris": budget, "ground": {"sink_min": 0.0, "sink_max": 0.06}, "thresholds": {"primitive_share_max": 1.0, "faceted_share_max": 1.0, "mirror_min": 0.0004}, "parts": []}
     for name in parts:
         p = {"name": name, "islands": [1, 99999], "allow_primitive": True, "flat_ok": True}
         if expect and name in expect:
@@ -147,9 +147,11 @@ def _material_params(objs):
     return out
 
 
-def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None):
-    """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts."""
-    total = shapes.tri_count(body) + sum(shapes.tri_count(o) for o in meshes.values())
+def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None):
+    """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts.
+    meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling)."""
+    export_now = meshes
+    meshes = all_meshes or meshes
     mp = _material_params([body] + list(meshes.values()))
     used = {}
 
@@ -167,7 +169,7 @@ def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axle
     print(f"{asset_id}: body {shapes.tri_count(body)} tris, {len(meshes)} part meshes, {drawn} tris with every part drawn")
     if dry:
         return info
-    for mid, ob in meshes.items():
+    for mid, ob in export_now.items():
         wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {asset_id}; its origin is its pivot", extra={"part_of": asset_id})
     side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info)
     return side

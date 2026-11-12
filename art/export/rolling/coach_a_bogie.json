@@ -1,0 +1,31 @@
+{
+ "id": "coach_a_bogie",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.345,
+   -1.665,
+   0.33
+  ],
+  "max": [
+   1.345,
+   1.665,
+   0.96
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 7688,
+ "materials": [
+  "nosnow_black",
+  "m_wood"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 513756,
+ "problems": [],
+ "notes": "moving part of coach_a; its origin is its pivot",
+ "part_of": "coach_a"
+}

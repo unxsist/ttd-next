@@ -1,0 +1,323 @@
+"""coach_a and coach_brake_a: the company's short bogie compartment coach and its brake sibling, from one kit.
+
+    tools/buildpc/bl.sh rolling art/blender/rolling/coaches.py [-- --only=coach_a] [--noexport] [--shots=far,near]
+
+Panelled body with real beading: claret lower panels, doors and mouldings, cream upper panels; droplights and
+quarterlights with glass and a hint of the compartments behind; arched grey roof with gas lamp tops, ventilators and rain
+strips; underframe with truss rods and gas cylinders; long footboards; two bogies (one mesh, used twice, shared by both
+coaches) with leaf springs.
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for p in (os.path.join(HERE, ".."), HERE):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import numpy as np  # noqa: E402
+
+from lib import shapes  # noqa: E402
+import rs  # noqa: E402
+import standards as S  # noqa: E402
+import kit  # noqa: E402
+
+L = 13.52                      # over couplers
+BODY = 12.50
+
+
+def Y(s):
+    return s - L / 2
+
+
+YA, YB = -BODY / 2, BODY / 2   # body ends (= the faces of the headstocks)
+X_BODY = 1.20
+Z_SILL, Z_FLOOR, Z_WAIST, Z_W0, Z_W1, Z_EAVE, Z_CANT, Z_ROOF = 1.16, S.FLOOR_Z, 2.18, 2.30, 3.02, 3.095, 3.30, 3.78
+BAY = 1.95
+BOGIE_Y = 4.20
+BOGIE_WB = 2.40
+D_W = S.WHEEL_DIAMETER["coach"]
+R_W = D_W / 2
+C, CR, NB, ST, BR, IN = "m_paint_claret", "m_paint_cream", "nosnow_black", "nosnow_steel", "m_brass", "nosnow_interior"
+BOGIE_ID, WHEEL_ID = "coach_a_bogie", "coach_a_wheelset"
+
+# A bay is a stretch of body side. Openings are (u0, u1, z0, z1) from the bay's start; doors (u0, u1, hinge at u0?).
+BAYS = {
+    "C": {"len": BAY, "lights": [(0.17, 0.57, Z_W0, Z_W1), (0.725, 1.225, Z_W0, Z_W1), (1.38, 1.78, Z_W0, Z_W1)], "doors": [(0.655, 1.295)], "droplights": [1], "seats": True},
+    "G": {"len": 2 * BAY, "lights": [(0.32, 0.82, Z_W0, Z_W1), (2.07, 2.43, Z_W0 + 0.14, Z_W1), (2.67, 3.03, Z_W0 + 0.14, Z_W1)], "doors": [(0.25, 0.89), (1.95, 2.55), (2.55, 3.15)], "droplights": [0],
+          "ducket": (1.12, 1.62), "seats": False},
+}
+LAYOUTS = {"coach_a": ["C"] * 6, "coach_brake_a": ["C"] * 4 + ["G"]}
+
+
+def _roof_z(x, a=1.265, b=Z_ROOF - Z_CANT + 0.01, z0=Z_CANT - 0.01):
+    return z0 + b * math.sqrt(max(0.0, 1.0 - (x / a) ** 2))
+
+
+def _roof_outline(a=1.265, proud=0.0, band=None):
+    b = Z_ROOF - Z_CANT + 0.01
+    z0 = Z_CANT - 0.01
+    top = [((a + proud) * math.cos(math.radians(t)), z0 + (b + proud) * math.sin(math.radians(t))) for t in np.linspace(0, 180, 37)]
+    if band:   # a rib: just the skin
+        inner = [((a - band) * math.cos(math.radians(t)), z0 + (b - band) * math.sin(math.radians(t))) for t in np.linspace(180, 0, 37)]
+        return [(top[0][0], top[0][1], 0.0)] + top[1:-1] + [(top[-1][0], top[-1][1], 0.0), (inner[0][0], inner[0][1], 0.0)] + inner[1:-1] + [(inner[-1][0], inner[-1][1], 0.0)]
+    return [(a + proud, z0 - 0.02, 0.012)] + top + [(-(a + proud), z0 - 0.02, 0.012)]
+
+
+def side(layout):
+    """The +X body side: sheets, beading, windows, door furniture. Returns (objects, bay starts, door list, lights)."""
+    o = []
+    y = YA + (BODY - sum(BAYS[b]["len"] for b in layout)) / 2
+    lights, doors, verticals, starts, duckets, drops = [], [], [y], [], [], []
+    for b in layout:
+        spec = BAYS[b]
+        starts.append((y, spec))
+        for i, (u0, u1, z0, z1) in enumerate(spec["lights"]):
+            lights.append((y + u0, y + u1, z0, z1))
+            if i in spec["droplights"]:
+                drops.append((y + u0, y + u1, z0, z1))
+        for (u0, u1) in spec["doors"]:
+            doors.append((y + u0, y + u1))
+        if "ducket" in spec:
+            duckets.append((y + spec["ducket"][0], y + spec["ducket"][1]))
+        y += spec["len"]
+        verticals.append(y)
+    door_edges = sorted(set(round(v, 4) for d in doors for v in d))
+
+    def in_door(ca, cb):
+        return C if any(d0 < ca < d1 for d0, d1 in doors) else None
+
+    o.append(rs.plate(rs.rect(YA, Z_SILL, YB, Z_WAIST - 0.004), 0.04, C, "+X", X_BODY, name="side_lower", part="sides", back_slot=IN, chamfer=0.004))
+    o.append(rs.holed_plate(YA, YB, Z_WAIST, Z_CANT, lights, 0.04, CR, "+X", X_BODY, wall_slot=C, back_slot=IN, name="side_upper", part="sides", cuts_a=door_edges, front=in_door))
+    # beading: horizontals a hair prouder than verticals, so nothing is coplanar where they cross
+    xb = X_BODY - 0.004
+
+    def bead(y0, y1, z0, z1, proud, slot=C, name="bead", back=0.0):
+        return rs.box(xb + back, X_BODY + proud, y0, y1, z0, z1, slot, 0.004, name, "beading", frame="+X")
+
+    for z0, z1 in ((Z_SILL - 0.005, Z_SILL + 0.05), (Z_WAIST - 0.03, Z_WAIST + 0.03), (Z_EAVE - 0.02, Z_EAVE + 0.02), (Z_CANT - 0.045, Z_CANT + 0.004)):
+        o.append(bead(YA - 0.004, YB + 0.004, z0, z1, 0.014))
+    for v in sorted(set([round(q, 4) for q in verticals] + door_edges + [round(YA + 0.022, 4), round(YB - 0.022, 4)])):
+        o.append(bead(v - 0.022, v + 0.022, Z_SILL, Z_CANT, 0.011, back=0.0015))
+    # a fine gold line along the waist and the eaves mouldings
+    for zc in (Z_WAIST, Z_EAVE):
+        o.append(rs.box(X_BODY + 0.008, X_BODY + 0.0162, YA + 0.03, YB - 0.03, zc - 0.006, zc + 0.006, "m_lining", 0.0015, "gold_line", "beading", frame="+X"))
+    # window frames (bolection mouldings), droplight frames in varnished wood, glass set back
+    for (y0, y1, z0, z1) in lights:
+        f = 0.028
+        o.append(bead(y0 - f, y1 + f, z1, z1 + f, 0.0085, name="frame"))
+        o.append(bead(y0 - f, y1 + f, z0 - f, z0, 0.0085, name="frame"))
+        o.append(bead(y0 - f, y0, z0 - f, z1 + f, 0.0068, name="frame", back=0.0015))
+        o.append(bead(y1, y1 + f, z0 - f, z1 + f, 0.0068, name="frame", back=0.0015))
+        o.append(rs.box(X_BODY - 0.030, X_BODY - 0.024, y0 - 0.004, y1 + 0.004, z0 - 0.004, z1 + 0.004, "glass_window", 0.0, "glass", "glass", frame="+X"))
+    for (y0, y1, z0, z1) in drops:
+        g = 0.03
+        e = 0.003   # the frame sits a hair into the reveal
+        for (a0, a1, b0, b1, dx) in ((y0 - e, y1 + e, z1 - g, z1 + e, 0.0), (y0 - e, y1 + e, z0 - e, z0 + g, 0.0), (y0 - e, y0 + g, z0 - e, z1 + e, 0.002), (y1 - g, y1 + e, z0 - e, z1 + e, 0.002)):
+            o.append(rs.box(X_BODY - 0.022 - dx, X_BODY - 0.008 - dx, a0, a1, b0, b1, IN, 0.003, "droplight_frame", "droplights", frame="+X"))
+    # doors: ventilator bonnet above, brass handle and grab rail, hinge knuckles
+    hinge_pts = []
+    for (d0, d1) in doors:
+        dc = (d0 + d1) / 2
+        o.append(rs.box(X_BODY - 0.004, X_BODY + 0.022, dc - 0.19, dc + 0.19, Z_EAVE + 0.045, Z_EAVE + 0.14, C, 0.008, "door_vent", "beading", frame="+X"))
+        hy = d1 - 0.075
+        o.append(rs.revolve([(0, 0.0), (0.024, 0.0), (0.024, 0.012), (0.012, 0.02), (0.012, 0.045), (0, 0.045)], "X", (X_BODY + 0.008, hy, Z_WAIST + 0.0), 10, BR, "door_handle", "door_furniture"))
+        o.append(rs.bar([(X_BODY + 0.05, hy - 0.05, Z_WAIST), (X_BODY + 0.05, hy + 0.05, Z_WAIST)], 0.012, 0.02, BR, 0.003, "door_handle_bar", "door_furniture"))
+        gy = d1 + 0.065
+        o.append(rs.tube([(X_BODY - 0.005, gy, Z_W0 + 0.02), (X_BODY + 0.045, gy, Z_W0 + 0.02), (X_BODY + 0.045, gy, Z_W0 + 0.50), (X_BODY - 0.005, gy, Z_W0 + 0.50)], 0.011, BR, 8, fillet=0.03, name="grab_rail",
+                         part="door_furniture"))
+        hinge_pts += [(X_BODY + 0.011, d0, z) for z in (Z_SILL + 0.22, Z_WAIST - 0.14, Z_W1 + 0.0)]
+    if hinge_pts:
+        o.append(rs.studs(hinge_pts, (1, 0, 0), 0.016, 0.012, NB, "hinges", "door_furniture"))
+    # the guard's lookout: a ducket with a window fore and aft
+    for (y0, y1) in duckets:
+        prof = [(X_BODY - 0.01, Z_WAIST - 0.10, 0.0), (X_BODY + 0.135, Z_WAIST + 0.05, 0.03), (X_BODY + 0.135, Z_W1 + 0.06, 0.03), (X_BODY - 0.01, Z_W1 + 0.20, 0.0)]
+        o.append(rs.plate(prof, y1 - y0, C, "-Y", y0, name="ducket", chamfer=0.008))
+        for yy, fr in ((y0 - 0.003, "-Y"), (y1 + 0.003, "+Y")):
+            o.append(rs.plate(rs.rect(X_BODY + 0.025, Z_W0 + 0.08, X_BODY + 0.105, Z_W1 - 0.08), 0.008, "glass_window", fr, yy, name="ducket_glass", part="glass", chamfer=0.0))
+        o.append(rs.plate(rs.rect(y0 + 0.06, Z_WAIST + 0.12, y1 - 0.06, Z_W1 - 0.02), 0.012, C, "+X", X_BODY + 0.141, lines=None, name="ducket_panel", part="beading", chamfer=0.004))
+    return o, starts
+
+
+def body(variant):
+    layout = LAYOUTS[variant]
+    o = []
+    sd, starts = side(layout)
+    for q in sd:
+        o += rs.both(q)
+    # ---- ends
+    arc = [(1.20 * math.cos(math.radians(t)), Z_CANT + 0.44 * math.sin(math.radians(t))) for t in np.linspace(0, 180, 25)][1:-1]
+    xe = X_BODY - 0.02    # the end sheet fits between the side sheets
+    arc = [(xe * math.cos(math.radians(t)), Z_CANT + 0.44 * math.sin(math.radians(t))) for t in np.linspace(0, 180, 25)][1:-1]
+    end_outline = [(-xe, Z_SILL, 0.0), (xe, Z_SILL, 0.0), (xe, Z_CANT, 0.0)] + arc + [(-xe, Z_CANT, 0.0)]
+    for yy, fr, sgn in ((YA, "-Y", -1), (YB, "+Y", 1)):
+        o.append(rs.plate(end_outline, 0.04, C, fr, yy, name="end", part="ends", back_slot=IN, chamfer=0.004))
+        for x in (-0.60, 0.0, 0.60):
+            o.append(rs.box(x - 0.022, x + 0.022, yy + sgn * -0.004 if sgn > 0 else yy - 0.011, yy + 0.011 if sgn > 0 else yy + 0.004, Z_SILL, Z_CANT + 0.3, C, 0.004, "end_bead", "beading", frame=fr))
+        o.append(rs.box(-X_BODY, X_BODY, yy - 0.004 if sgn > 0 else yy - 0.013, yy + 0.013 if sgn > 0 else yy + 0.004, Z_WAIST - 0.03, Z_WAIST + 0.03, C, 0.004, "end_waist", "beading", frame=fr))
+        # lamp-lighter's steps and handrail up one corner, lamp iron, vacuum pipe
+        ye = yy + sgn * 0.035
+        for k, z in enumerate((1.50, 1.90, 2.30, 2.70, 3.10) if sgn > 0 else ()):   # the lamp-lighter's steps are at one end only
+            o.append(rs.box(sgn * -0.95, sgn * -0.72, min(yy - sgn * 0.012, yy + sgn * 0.11), max(yy - sgn * 0.012, yy + sgn * 0.11), z, z + 0.022, NB, 0.004, "end_step", "end_fittings"))
+        if sgn > 0:
+            o.append(rs.tube([(sgn * -1.05, yy - sgn * 0.01, 1.55), (sgn * -1.05, ye + sgn * 0.02, 1.55), (sgn * -1.05, ye + sgn * 0.02, 3.20), (sgn * -1.05, yy - sgn * 0.01, 3.20)], 0.013, ST, 8, fillet=0.03,
+                             name="end_handrail", part="end_fittings"))
+        o.append(rs.bar([(0.55 * sgn, yy + sgn * 0.02, Z_SILL + 0.30), (0.55 * sgn, yy + sgn * 0.02, Z_SILL + 0.46)], 0.045, 0.012, NB, 0.003, "lamp_iron", "end_fittings", up=(1, 0, 0)))
+        yb_ = yy
+        o.append(rs.tube([(0.36 * sgn, yb_ - sgn * 0.03, S.BEAM_Z0 + 0.02), (0.36 * sgn, yb_ + sgn * 0.07, S.BEAM_Z0 + 0.04), (0.36 * sgn, yb_ + sgn * 0.07, Z_SILL + 0.22), (0.36 * sgn, yb_ + sgn * 0.14, Z_SILL + 0.28),
+                          (0.42 * sgn, yb_ + sgn * 0.16, Z_SILL - 0.05), (0.48 * sgn, yb_ + sgn * 0.08, S.BEAM_Z0 + 0.12)], 0.026, NB, 10, fillet=0.06, name="vacuum_pipe", part="end_fittings"))
+        for q in rs.buffer(sgn * (L / 2 - S.BUFFER_CLEAR), sgn, name="buffer"):
+            o += rs.both(q)
+        o += rs.draw_hook(sgn * L / 2, sgn, name="hook")
+        o.append(rs.plate(rs.rect(-1.22, S.BEAM_Z0, 1.22, Z_SILL + 0.012), S.BEAM_THICK, NB, fr, yy, name="headstock", chamfer=0.006))
+    # ---- roof: arched, with ribs, rain strips, lamp tops, ventilators and the gas pipe
+    o.append(rs.plate(_roof_outline(), BODY + 0.12, "m_roof", "-Y", YA - 0.06, name="roof", chamfer=0.006, cuts=list(np.arange(0.52, BODY, 0.52))))
+    ribs = [YA + 0.02] + [s for s, _ in starts][1:] + [YB - 0.05]
+    for yr in ribs:
+        o.append(rs.plate(_roof_outline(proud=0.010, band=0.03), 0.035, "m_roof", "-Y", yr - 0.0175, name="roof_rib", part="roof_ribs", chamfer=0.003, grid=0.0))
+    for sx in (-1, 1):
+        o.append(rs.bar([(sx * 1.02, YA + 0.02, _roof_z(1.02) + 0.008), (sx * 1.02, YB - 0.02, _roof_z(1.02) + 0.008)], 0.034, 0.022, "m_roof", 0.004, "rain_strip", "roof_fittings"))
+    lamps = []
+    for (ys, spec) in starts:
+        n = 1 if spec["len"] <= BAY else 1
+        yc = ys + spec["len"] / 2 if spec["seats"] else ys + 0.9
+        zt = Z_ROOF - 0.012
+        o.append(rs.revolve([(0, zt), (0.125, zt), (0.12, zt + 0.02), (0.085, zt + 0.045), (0.08, zt + 0.10), (0.105, zt + 0.112), (0.11, zt + 0.135), (0.06, zt + 0.165), (0.025, zt + 0.17), (0.025, zt + 0.185),
+                             (0, zt + 0.187)], "Z", (0, yc, 0), 18, "m_paint_black", "lamp_top", "roof_fittings"))
+        o.append(rs.revolve([(0.079, zt + 0.05), (0.09, zt + 0.05), (0.09, zt + 0.07), (0.079, zt + 0.07), (0.079, zt + 0.05)], "Z", (0, yc, 0), 18, BR, "lamp_band", "roof_fittings"))
+        lamps.append(yc)
+        for sx in (-1, 1):
+            xv = sx * 0.66
+            zv = _roof_z(0.66)
+            o.append(rs.revolve([(0, zv - 0.03), (0.04, zv - 0.03), (0.035, zv + 0.06), (0, zv + 0.06)], "Z", (xv, yc + 0.46, 0), 10, "m_paint_black", "vent_stem", "roof_fittings"))
+            o.append(rs.revolve([(0, -0.17), (0.03, -0.155), (0.058, -0.09), (0.066, 0.0), (0.058, 0.09), (0.03, 0.155), (0, 0.17)], "Y", (xv, yc + 0.46, zv + 0.085), 12, "m_paint_black", "vent", "roof_fittings"))
+    o.append(rs.tube([(0.16, lamps[0], Z_ROOF + 0.004), (0.16, lamps[-1], Z_ROOF + 0.004)], 0.014, "m_paint_black", 8, name="gas_pipe", part="roof_fittings"))
+    for yc in lamps:
+        o.append(rs.tube([(0.16, yc, Z_ROOF + 0.004), (0.07, yc, Z_ROOF + 0.02)], 0.012, "m_paint_black", 6, name="gas_branch", part="roof_fittings"))
+    # ---- inside: floor, partitions, seats; the guard's van is left open with a brake standard
+    o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor"))
+    walls = [YA + 0.05] + [s for s, _ in starts][1:] + [YB - 0.05]
+    for yw in walls[1:-1]:
+        o.append(rs.box(-X_BODY + 0.035, X_BODY - 0.035, yw - 0.02, yw + 0.02, Z_FLOOR - 0.01, Z_CANT - 0.015, "m_paint_cream", 0.0, "partition", "partitions"))
+    for i, (ys, spec) in enumerate(starts):
+        y0, y1 = walls[i], walls[i + 1]
+        if spec["seats"]:
+            for a, d in ((y0, 1), (y1, -1)):
+                o.append(rs.box(-X_BODY + 0.05, X_BODY - 0.05, min(a + d * 0.015, a + d * 0.52), max(a + d * 0.015, a + d * 0.52), Z_FLOOR - 0.01, Z_FLOOR + 0.46, "nosnow_seat", 0.03, "seat", "seats"))
+                o.append(rs.box(-X_BODY + 0.05, X_BODY - 0.05, min(a + d * 0.01, a + d * 0.15), max(a + d * 0.01, a + d * 0.15), Z_FLOOR + 0.40, Z_FLOOR + 1.22, "nosnow_seat", 0.03, "seat_back", "seats"))
+        else:
+            o.append(rs.revolve([(0, Z_FLOOR - 0.01), (0.07, Z_FLOOR - 0.01), (0.07, Z_FLOOR + 0.03), (0.03, Z_FLOOR + 0.05), (0.03, Z_FLOOR + 0.95), (0, Z_FLOOR + 0.95)], "Z", (0.55, ys + 1.3, 0), 10, ST, "guard_brake", "guard"))
+            o.append(rs.revolve([(0.14, -0.012), (0.17, -0.012), (0.17, 0.012), (0.14, 0.012), (0.14, -0.012)], "Z", (0.55, ys + 1.3, Z_FLOOR + 0.95), 16, ST, "guard_brake_wheel", "guard"))
+            o.append(rs.box(0.53, 0.57, ys + 1.14, ys + 1.46, Z_FLOOR + 0.94, Z_FLOOR + 0.96, ST, 0.0, "guard_brake_spoke", "guard"))
+    # ---- underframe
+    o += rs.both(rs.box(1.00, 1.15, YA + 0.02, YB - 0.02, S.SOLEBAR_Z0, S.SOLEBAR_Z0 + S.SOLEBAR_H + 0.005, NB, 0.008, "solebar", frame="+X"))
+    o.append(rs.box(-1.16, 1.16, YA + 0.03, YB - 0.03, 1.08, Z_SILL - 0.02, NB, 0.0, "underfloor"))
+    for sy in (-1, 1):
+        o.append(rs.box(-1.03, 1.03, sy * BOGIE_Y - 0.16, sy * BOGIE_Y + 0.16, 0.90, 1.10, NB, 0.012, "body_bolster", "bolsters"))
+    for sx in (-1, 1):   # truss: queen posts and the rod
+        for sy in (-1, 1):
+            o.append(rs.box(sx * 0.80 - 0.03, sx * 0.80 + 0.03, sy * 1.25 - 0.03, sy * 1.25 + 0.03, 0.44, 1.09, NB, 0.006, "queen_post", "truss"))
+        o.append(rs.tube([(sx * 0.80, -BOGIE_Y + 1.75, 1.04), (sx * 0.80, -1.25, 0.47), (sx * 0.80, 1.25, 0.47), (sx * 0.80, BOGIE_Y - 1.75, 1.04)], 0.022, NB, 8, name="truss_rod", part="truss"))
+        o.append(rs.box(sx * 0.80 - 0.05, sx * 0.80 + 0.05, -BOGIE_Y + 1.62, -BOGIE_Y + 1.80, 1.0, 1.09, NB, 0.006, "truss_anchor", "truss"))
+        o.append(rs.box(sx * 0.80 - 0.05, sx * 0.80 + 0.05, BOGIE_Y - 1.80, BOGIE_Y - 1.62, 1.0, 1.09, NB, 0.006, "truss_anchor", "truss"))
+    for sx in (-1, 1):   # gas cylinders with brass bands, slung under the floor
+        cyl = rs.revolve([(0, -1.25), (0.10, -1.24), (0.19, -1.19), (0.215, -1.10), (0.215, 1.10), (0.19, 1.19), (0.10, 1.24), (0, 1.25)], "Y", (sx * 0.36, 0.0, 0.70), 24, NB, "gas_cylinder", "gas_cylinders")
+        o.append(cyl)
+        for yy in (-0.75, 0.0, 0.75):
+            o.append(rs.revolve([(0.21, -0.03), (0.224, -0.03), (0.224, 0.03), (0.21, 0.03), (0.21, -0.03)], "Y", (sx * 0.36, yy, 0.70), 24, BR, "gas_band", "gas_cylinders"))
+            o.append(rs.box(sx * 0.36 - 0.03, sx * 0.36 + 0.03, yy - 0.02, yy + 0.02, 0.88, 1.09, NB, 0.004, "gas_strap", "gas_cylinders"))
+    o.append(rs.revolve([(0, -0.30), (0.15, -0.29), (0.17, -0.26), (0.17, 0.26), (0.15, 0.29), (0, 0.30)], "Y", (0.0, 2.05, 0.80), 18, NB, "brake_cylinder", "brake_gear"))
+    o.append(rs.box(-0.04, 0.04, 2.0, 2.10, 0.94, 1.09, NB, 0.004, "brake_hanger", "brake_gear"))
+    # one side only: the battery box and the brake V-hanger (nothing under a coach is symmetrical)
+    o.append(rs.box(-1.12, -0.62, -2.95, -2.05, 0.56, 0.90, NB, 0.015, "battery_box", "brake_gear", lines=None, frame="-X"))
+    o.append(rs.box(-1.127, -1.11, -2.80, -2.20, 0.62, 0.84, NB, 0.004, "battery_box_door", "brake_gear", frame="-X"))
+    for yy in (-2.85, -2.15):
+        o.append(rs.box(-0.95, -0.89, yy - 0.02, yy + 0.02, 0.88, 1.09, NB, 0.004, "battery_strap", "brake_gear"))
+    o.append(rs.plate([(1.75, 1.09, 0.0), (2.05, 0.50, 0.03), (2.35, 1.09, 0.0), (2.27, 1.09, 0.0), (2.05, 0.66, 0.02), (1.83, 1.09, 0.0)], 0.016, NB, "+X", 0.99, name="v_hanger", part="brake_gear", chamfer=0.003, grid=0.0))
+    o.append(rs.tube([(-0.2, 2.05, 0.56), (1.02, 2.05, 0.56)], 0.022, NB, 8, name="brake_shaft", part="brake_gear"))
+    # ---- footboards on brackets
+    fb = [rs.box(1.14, 1.345, YA + 0.22, YB - 0.22, 1.085, 1.12, "m_wood", 0.006, "footboard", "footboards")]
+    for yy in np.linspace(YA + 0.6, YB - 0.6, 9):
+        fb.append(rs.box(1.10, 1.32, yy - 0.02, yy + 0.02, 1.05, 1.09, NB, 0.004, "footboard_bracket", "footboards"))
+    for q in fb:
+        o += rs.both(q)
+    anchors = {"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)}
+    if variant == "coach_brake_a":   # the tail lamp of the train
+        y_l = YB + 0.02
+        o.append(rs.box(0.55 - 0.08, 0.55 + 0.08, y_l, y_l + 0.15, Z_SILL + 0.44, Z_SILL + 0.66, "m_paint_black", 0.012, "tail_lamp", "tail_lamp", frame="+Y"))
+        o.append(rs.revolve([(0, -0.012), (0.06, -0.008), (0.062, 0.0), (0, 0.0)], "Y", (0.55, y_l + 0.162, Z_SILL + 0.55), 16, "emit_tail", "tail_lens", "tail_lamp"))
+        for q in o[-1:]:
+            q.data.transform(__import__("mathutils").Matrix.Scale(-1.0, 4, (0, 1, 0)))
+            q.data.transform(__import__("mathutils").Matrix.Translation((0, 2 * (y_l + 0.156), 0)))
+            q.data.flip_normals()
+        anchors["light_rear"] = (0.55, y_l + 0.17, Z_SILL + 0.55)
+    return o, anchors
+
+
+def bogie():
+    """The coach bogie: outside frames with horn cheeks, axleboxes with leaf springs, bolster, lower footboards."""
+    b = []
+    half = BOGIE_WB / 2
+    fr = [(-half - 0.42, 0.62, 0.05)]
+    for yy in (-half, half):
+        fr += [(yy - 0.34, 0.62, 0.05), (yy - 0.23, 0.33, 0.04), (yy + 0.23, 0.33, 0.04), (yy + 0.34, 0.62, 0.05)]
+    fr += [(half + 0.42, 0.62, 0.05), (half + 0.42, 0.84, 0.05), (-half - 0.42, 0.84, 0.05)]
+    b += rs.both(rs.plate(fr, 0.03, NB, "+X", 0.955, name="bogie_frame", chamfer=0.005, grid=0.0))
+    for i, yy in enumerate((-half, half)):
+        for q in rs.axlebox(yy, R_W, 1.085, f"bogie_axlebox{i}", NB, depth=0.15, guard=False, hang_to=0.82, spring_len=0.86, h=0.28):
+            q["part"] = "bogie_axleboxes"
+            b += rs.both(q)
+    b.append(rs.box(-0.97, 0.97, -0.17, 0.17, 0.60, 0.83, NB, 0.02, "bogie_bolster"))
+    b.append(rs.revolve([(0, 0.80), (0.22, 0.80), (0.22, 0.86), (0.12, 0.88), (0.12, 0.96), (0, 0.96)], "Z", (0, 0, 0), 20, NB, "bogie_pivot"))
+    for sy in (-1, 1):
+        b.append(rs.box(-0.95, 0.95, sy * (half + 0.36) - 0.03, sy * (half + 0.36) + 0.03, 0.64, 0.82, NB, 0.006, "bogie_end_stretcher", "bogie_stretchers"))
+    b.append(rs.box(-0.95, 0.95, -0.22, 0.22, 0.34, 0.40, NB, 0.01, "spring_plank"))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.append(rs.revolve([(0, 0.38), (0.075, 0.38), (0.075, 0.62), (0, 0.62)], "Z", (sx * 0.80, sy * 0.10, 0), 12, NB, "bolster_spring", "bolster_springs"))
+    fb = [rs.box(1.14, 1.345, -half + 0.45, half - 0.45, 0.60, 0.635, "m_wood", 0.006, "lower_footboard", "lower_footboards")]
+    for yy in (-half + 0.6, 0.0, half - 0.6):
+        fb.append(rs.bar([(0.95, yy, 0.74), (1.20, yy, 0.74), (1.20, yy, 0.62)], 0.04, 0.016, NB, 0.003, "lower_footboard_bracket", "lower_footboards", up=(0, 1, 0), fillet=0.03))
+    for q in fb:
+        b += rs.both(q)
+    return b
+
+
+def build_parts():
+    meshes = {WHEEL_ID: rs.finish([rs.wheelset(D_W, S.WHEEL_SPOKES["coach"], WHEEL_ID, NB)], WHEEL_ID), BOGIE_ID: rs.finish(bogie(), BOGIE_ID)}
+    half = BOGIE_WB / 2
+    entries = [{"mesh": BOGIE_ID, "kind": "bogie", "at": [0, sy * BOGIE_Y, 0], "wheelbase": BOGIE_WB,
+                "parts": [{"mesh": WHEEL_ID, "kind": "wheelset", "at": [0, -half, R_W], "radius": R_W}, {"mesh": WHEEL_ID, "kind": "wheelset", "at": [0, half, R_W], "radius": R_W}]} for sy in (-1, 1)]
+    return meshes, entries
+
+
+NOTES = ("Short bogie compartment coach. Both coaches of the family share ONE bogie mesh (coach_a_bogie) and ONE wheelset mesh (coach_a_wheelset): each bogie entry lists its two wheelsets, positions relative to the bogie pivot. "
+         "The bogie yaws about Z at its origin (rail top under the pivot). glass_window panes are thin closed slabs set 24 mm behind the panelling; the seats and partitions behind them are real geometry. "
+         "Flat PBR factors per slot (material_params), no textures, no vertex colours. left = -X, right = +X.")
+
+
+def main():
+    args = kit.args()
+    only = args.get("only")
+    first = True
+    for variant in LAYOUTS:
+        if only and variant != only:
+            continue
+        rs.init()
+        body_objs, anchors = body(variant)
+        meshes, entries = build_parts()
+        rep = None
+        if "noreport" not in args:
+            rep = kit.report(variant, body_objs, meshes, entries, budget=120000)
+        ob = rs.finish(body_objs, variant)
+        note = NOTES if variant == "coach_a" else NOTES + " coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail)."
+        # the shared bogie and wheelset meshes are exported once, with coach_a
+        exp = meshes if (variant == "coach_a" or only) else {}
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, note, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [BOGIE_ID, WHEEL_ID]}, all_meshes=meshes)
+        scene = [ob] + kit.pose(meshes, entries, 25.0)
+        kit.review(variant, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
+
+
+if __name__ == "__main__":
+    main()

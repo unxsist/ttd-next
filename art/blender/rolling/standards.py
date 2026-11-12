@@ -81,11 +81,11 @@ MATERIALS = {
     "m_paint_green":      (_srgb(22, 78, 44), 0.30, 0.0),     # deep bottle green
     "m_paint_black":      (_srgb(24, 24, 26), 0.42, 0.0),     # smokebox, cab roof, running plate, tank engine
     "m_paint_red":        (_srgb(178, 30, 24), 0.36, 0.0),    # buffer beams, the tank engine's lining
-    "m_paint_claret":     (_srgb(104, 22, 34), 0.30, 0.0),    # coach lower panels and beading
+    "m_paint_claret":     (_srgb(92, 16, 36), 0.30, 0.0),     # coach lower panels, doors and beading: deep wine red
     "m_paint_cream":      (_srgb(236, 220, 176), 0.36, 0.0),  # coach upper panels
     "m_paint_grey":       (_srgb(118, 122, 122), 0.55, 0.0),  # goods wagon bodies
     "m_lining":           (_srgb(226, 178, 64), 0.34, 0.0),   # straw-gold lining
-    "m_roof":             (_srgb(196, 194, 184), 0.75, 0.0),  # coach and van roofs: white lead gone light grey
+    "m_roof":             (_srgb(172, 172, 166), 0.75, 0.0),  # coach and van roofs: white lead gone grey
     "m_wood":             (_srgb(126, 88, 54), 0.70, 0.0),    # footboards, cab floor, wagon floors
     "m_coal":             (_srgb(20, 20, 22), 0.55, 0.0),
     # bright metal: polished
@@ -95,12 +95,13 @@ MATERIALS = {
     # running gear and undersides
     "nosnow_wheel_green": (_srgb(22, 78, 44), 0.34, 0.0),     # the express engine's and tender's wheel centres
     "nosnow_black":       (_srgb(22, 22, 24), 0.50, 0.0),     # frames, wheels, brake gear, underframes
-    "nosnow_interior":    (_srgb(92, 70, 50), 0.70, 0.0),     # cab and compartment insides: warm, dim wood
-    "nosnow_seat":        (_srgb(52, 60, 108), 0.85, 0.0),    # compartment seats: blue moquette
+    "nosnow_interior":    (_srgb(132, 98, 66), 0.70, 0.0),    # cab and compartment insides: warm varnished wood
+    "nosnow_seat":        (_srgb(64, 78, 140), 0.85, 0.0),    # compartment seats: blue moquette
     # special
     "glass_window":       (_srgb(30, 40, 46), 0.06, 0.0),
     "emit_firebox":       (_srgb(255, 150, 50), 0.50, 0.0),
     "emit_lamp":          (_srgb(255, 236, 190), 0.50, 0.0),
+    "emit_tail":          (_srgb(255, 40, 24), 0.50, 0.0),    # the red tail lamp of the last vehicle
 }
 
 # Lining of the green engines: a black band between two thin straw lines, set in from the edge of each panel.

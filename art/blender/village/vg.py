@@ -137,7 +137,7 @@ class Geo:
             f = [tuple(reversed(q)) for q in f]
         self.add(v, f, mat, col, bevel=bevel, **kw)
 
-    def beam(self, a, b, w, h, mat, col=(1, 1, 1), up=(0, 0, 1), anchor="center", bevel=False, ext=(0.0, 0.0), taper=1.0, **kw):
+    def beam(self, a, b, w, h, mat, col=(1, 1, 1), up=(0, 0, 1), anchor="center", bevel=False, ext=(0.0, 0.0), taper=1.0, courses=False, **kw):
         """A timber: a box from a to b, w wide and h deep. `up` fixes the roll. anchor: "center", "top" (a-b runs along the
         middle of the top face) or "bottom". ext lengthens the ends. UV v runs along the length (the grain)."""
         a, b = _arr(a), _arr(b)
@@ -164,6 +164,8 @@ class Geo:
         uvs = [(0, 0), (0, h), (w, h), (w, 0), (0, 0), (w, 0), (w, h), (0, h)]
         for j in range(4):
             uvs += [(per[j], 0), (per[j + 1], 0), (per[j + 1], L), (per[j], L)]
+        if courses:   # masonry: the courses run along the length, so u is the length and v goes up the section
+            uvs = [(q[1], q[0]) for q in uvs]
         self.add(v, faces, mat, col, uv=uvs, bevel=bevel, **kw)
 
     def lathe(self, profile, segs, mat, col=(1, 1, 1), center=(0, 0, 0), arc=(0.0, 360.0), bevel=False, cap_ends=True, squash=(1.0, 1.0), **kw):

@@ -1,0 +1,32 @@
+{
+ "id": "prop_village_wall_brick_8m",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -0.17,
+   -0.15
+  ],
+  "max": [
+   4.0,
+   0.17,
+   0.9338
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1620,
+ "materials": [
+  "m_brick_red",
+  "m_plaster"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 9895560,
+ "problems": [],
+ "notes": "Brick garden wall, 8 m, 0.85 m high with a stone coping. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

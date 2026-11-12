@@ -1,0 +1,29 @@
+{
+ "id": "windmill_tower_a_fantail",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2,
+   -1.42,
+   -1.42
+  ],
+  "max": [
+   0.2,
+   1.42,
+   1.42
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 348,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 41032,
+ "problems": [],
+ "notes": "moving part of windmill_tower_a: rotor"
+}

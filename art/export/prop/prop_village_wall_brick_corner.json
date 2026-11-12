@@ -1,0 +1,32 @@
+{
+ "id": "prop_village_wall_brick_corner",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.255,
+   -0.255,
+   -0.15
+  ],
+  "max": [
+   0.255,
+   0.255,
+   1.65
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 340,
+ "materials": [
+  "m_brick_red",
+  "m_plaster"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 9816784,
+ "problems": [],
+ "notes": "Corner pier with a ball finial for the brick wall. Origin at the corner.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

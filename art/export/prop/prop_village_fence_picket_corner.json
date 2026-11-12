@@ -1,0 +1,31 @@
+{
+ "id": "prop_village_fence_picket_corner",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.08,
+   -0.08,
+   -0.15
+  ],
+  "max": [
+   0.08,
+   0.08,
+   1.27
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 114,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 9792,
+ "problems": [],
+ "notes": "Corner post for the picket fence. Origin at the corner.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

@@ -1,0 +1,32 @@
+{
+ "id": "prop_village_wall_stone_corner",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.295,
+   -0.295,
+   -0.15
+  ],
+  "max": [
+   0.295,
+   0.295,
+   1.53
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 220,
+ "materials": [
+  "m_stone_rubble",
+  "m_plaster"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10141536,
+ "problems": [],
+ "notes": "Corner pier for the stone wall. Origin at the corner.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

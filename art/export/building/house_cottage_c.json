@@ -47,7 +47,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 31759816,
+ "bytes": 31778228,
  "problems": [],
  "notes": "Limestone cottage, gable to the street, slate roof. Low stone garden wall. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

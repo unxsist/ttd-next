@@ -1,0 +1,74 @@
+{
+ "id": "inn_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.4,
+   -3.4,
+   -0.2
+  ],
+  "max": [
+   7.4,
+   3.4484,
+   10.2117
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -3.35,
+   -2.05,
+   0.17
+  ],
+  "chimney_a": [
+   -6.5616,
+   0.6226,
+   10.015
+  ],
+  "chimney_b": [
+   0.4439,
+   0.6363,
+   9.881
+  ],
+  "chimney_c": [
+   4.313,
+   0.5973,
+   10.2117
+  ],
+  "light_lantern": [
+   2.2,
+   -2.25,
+   3.27
+  ]
+ },
+ "tris": 48523,
+ "materials": [
+  "m_plaster",
+  "m_paint",
+  "m_brick_red",
+  "m_cobble",
+  "glass_window",
+  "nosnow_interior",
+  "m_matte",
+  "m_roof_clay",
+  "m_timber",
+  "emit_window",
+  "foliage_hedge",
+  "foliage_flower"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 35293388,
+ "problems": [],
+ "notes": "Coaching inn on 2 x 1 tiles: ochre plaster, old clay roof half-hipped at the east end, a carriage arch right through to the yard behind (open, 2.7 m wide), a hanging sign with a gilded sun and no lettering, a lit lantern over the arch (emit_window slot, anchor light_lantern). Anchors: door, chimney_a..c. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  15.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "windmill_tower_a_sails",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.05,
+   -1.9636,
+   -10.9452
+  ],
+  "max": [
+   11.05,
+   1.7747,
+   10.9507
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2452,
+ "materials": [
+  "m_paint",
+  "m_timber",
+  "m_matte"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 4651492,
+ "problems": [],
+ "notes": "moving part of windmill_tower_a: rotor"
+}

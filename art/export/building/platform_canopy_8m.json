@@ -1,0 +1,50 @@
+{
+ "id": "platform_canopy_8m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.292,
+   -4.0,
+   1.35
+  ],
+  "max": [
+   2.292,
+   4.024,
+   4.9567
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "column_a": [
+   0.0,
+   -2.0,
+   1.4
+  ],
+  "column_b": [
+   0.0,
+   2.0,
+   1.4
+  ]
+ },
+ "tris": 6864,
+ "materials": [
+  "m_paint",
+  "m_matte",
+  "m_stone"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5807892,
+ "problems": [],
+ "notes": "Free-standing island canopy, 8 m along Y, chains seamlessly. Origin on the island's centre line on the TERRAIN (ground=False): the columns stand on the platform top at z = 1.40, at y = -2 and +2. 4.5 m wide, so its valances hang 0.20 m inside the faces of a 4.90 m island made of two platform_side_plain_8m back to back. Close each end of a run with platform_canopy_end.",
+ "DIMS": {
+  "tile": 8.0,
+  "rail_top_z": 0.45,
+  "platform_face_x": 1.55,
+  "platform_top_z": 1.4,
+  "platform_back_x": 4.0,
+  "platform_width": 2.45
+ }
+}

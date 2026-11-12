@@ -1,0 +1,37 @@
+{
+ "id": "platform_canopy_end",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.28,
+   -0.06,
+   3.9765
+  ],
+  "max": [
+   2.28,
+   0.08,
+   5.0992
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 828,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 72076,
+ "problems": [],
+ "notes": "The gable-end valance of platform_canopy_8m. Same origin convention (island centre line, terrain); it stands in the plane y = 0 facing -Y: place it at the canopy run's -Y end (y = -4 of the last module), or rotated 180 degrees at the +Y end.",
+ "DIMS": {
+  "tile": 8.0,
+  "rail_top_z": 0.45,
+  "platform_face_x": 1.55,
+  "platform_top_z": 1.4,
+  "platform_back_x": 4.0,
+  "platform_width": 2.45
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "id": "platform_side_8m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   1.55,
+   -4.0,
+   -0.12
+  ],
+  "max": [
+   4.0,
+   4.0,
+   2.67
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "platform_edge_a": [
+   1.55,
+   -4.0,
+   1.4
+  ],
+  "platform_edge_b": [
+   1.55,
+   4.0,
+   1.4
+  ]
+ },
+ "tris": 2678,
+ "materials": [
+  "m_brick",
+  "m_stone",
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10068816,
+ "problems": [],
+ "notes": "Platform kit module, 8 m along Y, chains seamlessly. Origin on the track centre line on the terrain (not the footprint centre: exported with ground=False); the platform is on the +X side, x = 1.55 .. 4.00, top at z = 1.40. Rotate 180 degrees about Z for a platform on the other side of the track. The ends are closed with brick so a module can stand alone. Vertex colour RGB is tint and must multiply base colour. The back edge has a white paling fence with posts at y = -3, -1, 1, 3, so chained modules keep an even 2 m rhythm.",
+ "DIMS": {
+  "tile": 8.0,
+  "rail_top_z": 0.45,
+  "platform_face_x": 1.55,
+  "platform_top_z": 1.4,
+  "platform_back_x": 4.0,
+  "platform_width": 2.45
+ }
+}

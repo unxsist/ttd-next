@@ -1,0 +1,90 @@
+{
+ "id": "station_building_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.48,
+   -3.98,
+   -0.13
+  ],
+  "max": [
+   7.495,
+   2.995,
+   11.7969
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -2.5,
+   -2.2,
+   1.4
+  ],
+  "door_road": [
+   -2.5,
+   3.05,
+   0.0
+  ],
+  "chimney_a": [
+   -4.3,
+   0.425,
+   9.7
+  ],
+  "chimney_b": [
+   4.6,
+   0.85,
+   11.7969
+  ],
+  "clock": [
+   6.35,
+   -2.98,
+   4.2
+  ]
+ },
+ "tris": 44441,
+ "materials": [
+  "m_brick",
+  "m_stone",
+  "m_paint",
+  "glass_window",
+  "m_metal",
+  "m_enamel",
+  "nosnow_dark",
+  "m_slate",
+  "m_matte"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 14084688,
+ "problems": [],
+ "notes": "Split level: the platform-side floor and the paved apron under the canopy are at z = 1.40 (platform top above terrain); the road side (+Y) stands on the terrain at z = 0 with the public entrance at road level. The mesh is 15.0 x 7.0 m and is set 0.5 m toward -Y in its 2 x 1 footprint so the apron edge (y = -3.98) meets the back of the platform in the track tile; use platform_side_plain_8m (no fence) in front of it. Vertex colour RGB is the tint of every painted, slate, clay and stone part: it must multiply base colour. Anchors: chimney_a, chimney_b (pot tops), door (platform side), door_road, clock (centre of the blank drum clock). No text anywhere.",
+ "floor_z": 1.4,
+ "platform_side": {
+  "apron_edge_y": -3.98,
+  "apron_top_z": 1.4,
+  "note": "meets the back edge of platform_side_plain_8m standing in the track tile (track centre at y = -8.0)"
+ },
+ "dims": {
+  "range": [
+   -7.1,
+   -1.7,
+   2.1,
+   2.55
+  ],
+  "house": [
+   2.1,
+   -2.0,
+   7.1,
+   2.55
+  ],
+  "eaves_z": [
+   5.2,
+   7.4
+  ]
+ }
+}

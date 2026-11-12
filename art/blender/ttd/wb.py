@@ -279,7 +279,9 @@ def gamecam(objects, path, shot="far", az=195.0, target=None, res=(1920, 1080), 
     compat.set_image_format(scene.render.image_settings, "JPEG" if is_jpg else "PNG", "RGB", "8", 90)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     scene.render.filepath = os.path.abspath(path)
-    bpy.ops.render.render(write_still=True)
+    from lib.gpulock import gpu_lock
+    with gpu_lock(label="(gamecam)"):
+        bpy.ops.render.render(write_still=True)
     print(f"gamecam: {path} ({shot}, {dist:.0f} m, {lens:.0f} mm)")
 
     if not keep:

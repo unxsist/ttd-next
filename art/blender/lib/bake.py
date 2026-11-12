@@ -232,7 +232,9 @@ def bake_one(low, highs, kind, size, samples, extrusion, ray, margin=16, cage=No
         kw.update(normal_space=normal_space, normal_r="POS_X", normal_g="POS_Y", normal_b="POS_Z")
     if pass_filter:
         kw["pass_filter"] = pass_filter
-    res = bpy.ops.object.bake(**kw)
+    from .gpulock import gpu_lock
+    with gpu_lock(label="(bake)"):
+        res = bpy.ops.object.bake(**kw)
     if res != {"FINISHED"}:
         raise RuntimeError(f"bake {kind} returned {res}")
     a = _read(im)
@@ -423,7 +425,9 @@ def vertex_ao(ob, samples=64, name="Color", tint=(1.0, 1.0, 1.0), sway=0.0, grou
     compat.select_only(ob)
     sc.render.bake.target = "VERTEX_COLORS"
     try:
-        res = bpy.ops.object.bake(type="AO", use_selected_to_active=False, target="VERTEX_COLORS", margin=0)
+        from .gpulock import gpu_lock
+        with gpu_lock(label="(vertex bake)"):
+            res = bpy.ops.object.bake(type="AO", use_selected_to_active=False, target="VERTEX_COLORS", margin=0)
     finally:
         sc.render.bake.target = "IMAGE_TEXTURES"
         if g:

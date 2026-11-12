@@ -280,7 +280,9 @@ class _Rig:
     def _write(self, tag):
         p = self._path(tag)
         self.scene.render.filepath = p
-        bpy.ops.render.render(write_still=True)
+        from .gpulock import gpu_lock
+        with gpu_lock(label="(rig)"):
+            bpy.ops.render.render(write_still=True)
         return img.load(p)
 
     def workbench(self, res, mode="clay", tag="wb"):

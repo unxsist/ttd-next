@@ -115,7 +115,7 @@
         clear(holder).append(Table({
           rows: list, sort: { col: "profit", dir: "desc" },
           cols: [
-            { id: "name", label: "Line", get: l => l.name, cell: l => h(".cell-line", Code(l), h("span.ell", { style: "font-size:var(--fs-body);font-weight:500" }, l.name), icon(l.cargo)) },
+            { id: "name", label: "Line", get: l => l.name, cell: l => h(".cell-line", Code(l), h("span.ell", { style: "font-size:var(--fs-body);font-weight:500" }, l.name), icon(l.cargo, "s14")) },
             { id: "veh", label: "Vehicles", num: true, w: 58, get: l => l.vehicles },
             { id: "load", label: "Load", num: true, w: 72, get: l => l.load, cell: l => h(".cell-load", Bar(l.load, l.load < 50 ? "warn" : ""), h("span", fmt.pct(l.load))), tip: { t: "Load", d: "How full the vehicles are on average when they leave a stop." } },
             { id: "profit", label: "Profit", num: true, w: 74, tip: { t: "Profit", d: "Income minus running costs, this year so far." }, get: l => l.profit, cell: l => h("span", { cls: fmt.signCls(l.profit) }, fmt.compact(l.profit, true)) },

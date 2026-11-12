@@ -20,7 +20,7 @@
     Screens.pause();
   }
   Keys.on("Escape", "Close, cancel, then menu", back, "General");
-  Keys.on("F2", "Switch theme (prototype)", () => Theme.toggle(), "Prototype");
+  Keys.on("F6", "Switch theme (prototype)", () => Theme.toggle(), "Prototype");
   Keys.on("F3", "UI scale down (prototype)", () => Stage.setUser(Stage.user - 5), "Prototype");
   Keys.on("F4", "UI scale up (prototype)", () => Stage.setUser(Stage.user + 5), "Prototype");
   Keys.on("F8", "Show sound events (prototype)", () => document.body.classList.toggle("show-sfx"), "Prototype");

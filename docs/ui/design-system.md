@@ -344,8 +344,9 @@ Icons, the logo, cursors and pictures are GPT image outputs, never drawn in code
 borders, blur and shadows are styling; charts, sparklines, the mini-map and the network diagram are data drawn
 by code.
 
-- **Icon family:** 96 single-colour line icons in four sheets (`art/2d/ui/kit/icons_*`), one constant line
-  weight, round caps and joins, geometric and era-neutral. `tools/ui/icons.py` cuts each sheet, measures its
+- **Icon family:** 120 single-colour line icons in five sheets (`art/2d/ui/kit/icons_*`), one constant line
+  weight, round caps and joins, geometric and era-neutral. Twelve busy subjects (vehicles, town, bulldozer ...)
+  also have a simplified drawing named `<name>_s`, used automatically at 16 px and below. `tools/ui/icons.py` cuts each sheet, measures its
   line weight, thickens every sheet to the same target (1.4 px at 24, 1.2 px at 20) and writes white masks with
   the ink in the alpha channel, 96 px for the engine and 48 px embedded in `css/icons.css`. Colour is always
   applied where the icon is used. `ui/prototype/kit.html` shows them all at 16, 20 and 24.

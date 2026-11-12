@@ -15,7 +15,7 @@ the design. The game view behind it is a still picture, the live views are crops
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | F1 | Why? mode: then click a label in the world |
 | Esc or right-click | Put away the smallest thing: menu, tool, window, then the pause menu |
-| F2, F3, F4, F8 | Prototype only: switch theme, UI scale down and up, show the sound events as they fire |
+| F6, F3, F4, F8 | Prototype only: switch theme, UI scale down and up, show the sound events as they fire |
 
 The small "Prototype" tab at the bottom right lists every screen, the theme, the UI scale and the era (1905, 1960, 2040).
 

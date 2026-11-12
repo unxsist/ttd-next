@@ -8,7 +8,8 @@
   const Row = (label, hint, control) => h(".set-row", h(".col.grow", h("span.strong", label), hint && h("span.caption", hint)), control);
   const BigList = items => h(".big-list", items.map(it => {
     if (it === "-") return h(".sep-h");
-    const b = h("button.big-item", { type: "button", disabled: it.disabled, cls: it.primary ? "is-on" : "" }, it.icon && icon(it.icon), h(".col.grow", h("span.t", it.label), it.sub && h("span.caption", it.sub)), it.key && h("span.key", it.key));
+    const b = h("button.big-item", { type: "button", disabled: it.disabled, cls: it.primary ? "is-on" : "" }, it.icon && icon(it.icon), it.thumb && h("span.shot", { style: { "background-image": "url(" + it.thumb + ")" } }),
+      h(".col.grow", h("span.t", it.label), it.sub && h("span.caption", it.sub)), it.key && h("span.key", it.key));
     b.addEventListener("click", () => { sfx("ui.press"); it.on && it.on(); });
     return b;
   }));
@@ -17,8 +18,9 @@
   Screens.menu = function () {
     const m = Modal.open({ bare: true, body: h(".mainmenu.pane",
       h(".brand", icon("logo"), h(".col", h("span.wordmark", "Waybill"), h("span.caption", "Working title"))),
+      h(".tagline", "A living model railway you run as a business, from 1850 to 2050."),
       BigList([
-        { label: "Continue", sub: G.company.name + " · " + fmt.date(G.date), key: "Enter", primary: true, on: () => m.close() },
+        { label: "Continue", sub: G.company.name + " · " + fmt.date(G.date) + " · " + fmt.compact(G.company.balance), key: "Enter", primary: true, thumb: G.world, on: () => m.close() },
         { label: "New game", key: "N", on: () => { close(); document.body.classList.add("in-menu"); Screens.newgame(); } },
         { label: "Load game", sub: "12 saved games", key: "L" },
         { label: "Multiplayer", sub: "Comes later", disabled: true },
@@ -110,7 +112,7 @@
     };
     const page = h(".set-page");
     const show = () => { clear(page); add(page, pages[tab]()); page.scrollTop = 0; };
-    const nav = h(".set-nav", [["interface", "Interface", "eye"], ["display", "Display", "expand"], ["sound", "Sound", "sound"], ["game", "Game", "settings"], ["keys", "Keys", "grip"]].map(([id, label, ic]) => {
+    const nav = h(".set-nav", [["interface", "Interface", "eye"], ["display", "Display", "monitor"], ["sound", "Sound", "sound"], ["game", "Game", "settings"], ["keys", "Keys", "keyboard"]].map(([id, label, ic]) => {
       const b = h("button.big-item", { type: "button", cls: id === tab ? "is-on" : "" }, icon(ic), h("span.t.grow", label));
       b.addEventListener("click", () => { tab = id; [...nav.children].forEach(c => c.classList.toggle("is-on", c === b)); sfx("ui.tab"); show(); });
       return b;
@@ -197,7 +199,7 @@
       { icon: "diagram", label: "Network diagram", key: "N", on: () => Screens.diagram() }, { icon: "camera", label: "Postcard mode", key: "P", on: () => Screens.postcard() },
       "-", { icon: "home", label: "Main menu", on: () => Screens.menu() }, { icon: "plus", label: "New game", on: () => Screens.newgame() }, { icon: "settings", label: "Settings", on: () => Screens.settings() }, { icon: "pause", label: "Pause menu", key: "Esc", on: () => Screens.pause() },
       "-", { head: "Look" },
-      { label: "Dark theme", checked: Theme.get() === "dark", key: "F2", on: () => Theme.set("dark") }, { label: "Light theme", checked: Theme.get() === "light", key: "F2", on: () => Theme.set("light") },
+      { label: "Dark theme", checked: Theme.get() === "dark", key: "F6", on: () => Theme.set("dark") }, { label: "Light theme", checked: Theme.get() === "light", key: "F6", on: () => Theme.set("light") },
       { label: "Interface size " + Stage.user + "%: smaller", key: "F3", on: () => Stage.setUser(Stage.user - 5) }, { label: "Interface size " + Stage.user + "%: larger", key: "F4", on: () => Stage.setUser(Stage.user + 5) },
       { label: "Show sound events", key: "F8", checked: document.body.classList.contains("show-sfx"), on: () => document.body.classList.toggle("show-sfx") },
       "-", { head: "Era (reloads)" },

@@ -99,8 +99,8 @@
   card("Colour tokens", "",
     h(".cols2", ["pane", "pane-over", "well", "raise", "hover", "press", "select", "line", "line-strong", "text", "text-2", "text-3", "accent", "accent-hi", "accent-text", "pos", "neg", "warn", "info"].map(t => h(".sw", h("i", { style: { "--c": "var(--" + t + ")" } }), t))));
 
-  const all = card("Icons, each at 24, 20 and 16 px", "wide");
-  for (const [sheet, names] of window.ICON_SHEETS) add(all, h("h3", sheet), h(".icons", names.map(n => h(".cell", icon(n), icon(n), icon(n), n))));
+  const all = card("Icons, each at 24, 20 and 16 px (at 16 the simplified drawing is used where the family has one)", "wide");
+  for (const [sheet, names] of window.ICON_SHEETS) add(all, h("h3", sheet), h(".icons", names.map(n => h(".cell", icon(n), icon(n), icon(n, "s16"), n))));
 })();
 </script>
 </body>

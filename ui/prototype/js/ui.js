@@ -32,7 +32,10 @@
     return el;
   }
   function clear(el) { while (el.firstChild) el.firstChild.remove(); return el; }
-  const icon = (name, cls) => h("i.i.i-" + name + (cls ? "." + cls.split(" ").join(".") : ""));
+  /* At 16 px and below an icon uses its simplified drawing (<name>_s) when the family has one. */
+  let smallSet = null;
+  const hasSmall = name => (smallSet || (smallSet = new Set((window.ICON_SHEETS || []).flatMap(s => s[1])))).has(name + "_s");
+  const icon = (name, cls) => h("i.i.i-" + name + (cls && /(^| )s1[246]( |$)/.test(cls) && hasSmall(name) ? "_s" : "") + (cls ? "." + cls.split(" ").join(".") : ""));
   function setTip(el, v) {
     if (typeof v === "string") v = { t: v };
     el.dataset.tip = v.t || "";
@@ -186,8 +189,16 @@
         let k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
         if (k === " ") k = "Space";
         const combo = ((e.ctrlKey || e.metaKey) ? "ctrl+" : "") + (e.shiftKey && k.length > 1 || (e.shiftKey && (e.ctrlKey || e.metaKey)) ? "shift+" : "") + k.toLowerCase();
+        /* A key shown on a button works where that button is: first in the popover or modal on top, which takes
+           every other key too; then the global hotkeys; then the buttons of the focused window. */
+        const chip = ((e.ctrlKey || e.metaKey) ? "Ctrl+" : "") + (k === "Escape" ? "Esc" : k.length === 1 ? k.toUpperCase() : k);
+        const press = root => { const c = [...root.querySelectorAll("button:not([disabled]) .key")].find(x => x.textContent === chip); if (c) { e.preventDefault(); c.closest("button").click(); } return !!c; };
+        const top = Pop.el || (Modal.stack.length ? Modal.stack[Modal.stack.length - 1].el : null);
+        if (top && !Menu.el) { if (press(top)) return; if (k !== "Escape" && !/^F\d+$/.test(k)) return; }
         const fn = this.map.get(combo);
-        if (fn) { e.preventDefault(); fn(e); }
+        if (fn) { e.preventDefault(); return fn(e); }
+        const win = WM.list.find(w => w.el.classList.contains("focus"));
+        if (win && !Menu.el) press(win.el);
       });
     },
   };
@@ -195,7 +206,7 @@
   /* ---------- Small controls ---------- */
   function Btn(label, opts = {}) {
     const b = h("button.btn", { cls: opts.cls, tip: opts.tip, disabled: opts.disabled, type: "button" },
-      opts.icon && icon(opts.icon), label, opts.key && h("span.key", opts.key));
+      opts.icon && icon(opts.icon, "s16"), label, opts.key && h("span.key", opts.key));
     b.addEventListener("click", e => { sfx(opts.sfx || "ui.press"); opts.on && opts.on(e, b); });
     return b;
   }
@@ -383,7 +394,7 @@
         if (it === "-") return el.append(h(".sep-h"));
         if (it.head) return el.append(h(".menu-head", it.head));
         const b = h("button.menu-item", { type: "button", cls: (it.danger ? "danger " : "") + (it.checked ? "is-on" : ""), disabled: it.disabled },
-          h("span.lead", it.icon ? icon(it.icon) : it.checked ? icon("check", "s14") : null), h("span.grow", it.label), it.key && h("span.key", it.key));
+          h("span.lead", it.icon ? icon(it.icon, "s16") : it.checked ? icon("check", "s14") : null), h("span.grow", it.label), it.key && h("span.key", it.key));
         b.addEventListener("click", () => { this.close(); sfx("ui.menu.pick"); it.on && it.on(); });
         el.append(b);
       });
@@ -513,7 +524,7 @@
       const c = win.def.build(win.key, win, opts);
       win.el.style.width = (c.width || win.def.width || 380) + "px";
       const title = h(".win-title",
-        c.icon && icon(c.icon), h("span.name.ell", c.title), c.pill, c.sub && h("span.sub.ell", c.sub),
+        c.icon && icon(c.icon, "s16"), h("span.name.ell", c.title), c.pill, c.sub && h("span.sub.ell", c.sub),
         h(".tools",
           c.why && IBtn("why", { cls: "sm", tip: { t: "Why?", d: c.whyTip || "Explain what is going on here." }, on: (e, b) => c.why(b) }),
           win.pinBtn = IBtn("pin", { cls: "sm", tip: { t: "Pin", d: "A pinned window stays open when you look at something else." }, on: () => this.pin(win, !win.pinned) }),

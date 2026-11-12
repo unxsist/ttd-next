@@ -4,6 +4,7 @@ window.ICON_SHEETS = [
   ["logo", ["logo_1", "logo_2", "logo_3", "logo_4"]],
   ["a_tools", ["select", "track", "station", "signals", "depot", "road", "bridge", "tunnel", "raise_land", "lower_land", "level_land", "trees", "remove", "vehicles", "lines", "finances", "map", "news", "settings", "bell", "menu", "diagram", "camera", "town"]],
   ["b_controls", ["pause", "play", "fast", "fastest", "follow", "pin", "unpin", "close", "edit", "undo", "redo", "why", "search", "filter", "sort", "chevron_down", "chevron_right", "check", "plus", "minus", "info", "warning", "more", "industry"]],
-  ["c_cargo", ["passengers", "mail", "coal", "grain", "flour", "food", "goods", "livestock", "timber", "iron_ore", "steel", "wagon", "steam", "diesel", "electric", "maglev", "bus", "truck", "tram", "spring", "summer", "autumn", "winter", "calendar"]],
-  ["d_states", ["running", "waiting", "loading", "broken", "lost", "profit", "loss", "rating_up", "rating_down", "new", "replace", "clone", "lock", "eye", "sound", "expand", "save", "trash", "star", "arrow_right", "grip", "flag", "power", "home"]]
+  ["c_cargo", ["passengers", "mail", "coal_v1", "grain", "flour", "food_v1", "goods", "livestock", "timber", "iron_ore_v1", "steel", "wagon", "steam", "diesel", "electric", "maglev", "bus", "truck", "tram", "spring", "summer", "autumn", "winter", "calendar"]],
+  ["d_states", ["running_v1", "waiting", "loading", "broken", "lost", "profit", "loss", "rating_up", "rating_down", "new", "replace", "clone", "lock_v1", "eye", "sound", "expand", "save", "trash", "star", "arrow_right", "grip", "flag", "power", "home"]],
+  ["e_extra", ["coal", "iron_ore", "food", "running", "lock", "steam_s", "van", "electric_s", "maglev_s", "bus_s", "truck_s", "tram_s", "wagon_s", "livestock_s", "town_s", "home_s", "remove_s", "bridge_s", "keyboard", "monitor", "music", "globe", "ship", "aircraft"]]
 ];

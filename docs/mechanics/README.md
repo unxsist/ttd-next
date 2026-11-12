@@ -24,7 +24,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 03 | [Train movement](03-train-movement.md) | True-scale speeds, force model with a dynamics scale, gradient felt per vehicle, curve limits from bend spacing, real braking curves, run-round instead of flip | Draft 1 |
 | 04 | [Path signals](04-path-signals.md) | One signal, movement authority to the next place the whole train fits, head-on rule, first come first served, deadlocks detected and explained, no collisions | Draft 1 |
 | 05 | [Pathfinding](05-pathfinding.md) | A* on directed pieces, one cost table, traffic terms within a horizon, platform choice by cost, lost trains stand still and say what is missing | Draft 1 |
-| 06 | Stations and ratings | Parts, catchment, acceptance, waiting cargo, the rating | Planned |
+| 06 | [Stations and ratings](06-stations-and-ratings.md) | Parts with reach and comfort, acceptance points, a station collects only what its lines carry, a four-factor rating that names its weakest factor, deterministic losses | Draft 1 |
 | 07 | Cargo payment | Income by distance, time and amount, transfers, subsidies, inflation | Planned |
 | 08 | Town growth | Roads, houses, growth from service, passengers and mail, the council | Planned |
 | 09 | Industries | Production, chains, changes, closures, new industries | Planned |

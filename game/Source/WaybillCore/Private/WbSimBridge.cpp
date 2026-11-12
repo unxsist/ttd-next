@@ -1,0 +1,366 @@
+#include "WbSimBridge.h"
+#include "WbSimThread.h"
+
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+THIRD_PARTY_INCLUDES_START
+#include "wb/api.h"
+#include "wb/present/pose.h"
+#include "wb/present/terrain.h"
+#include "wb/present/track_geom.h"
+THIRD_PARTY_INCLUDES_END
+
+#include <memory>
+#include <string>
+
+DEFINE_LOG_CATEGORY_STATIC(LogWbSim, Log, All);
+
+namespace
+{
+	bool ReadUtf8(const FString& Path, std::string& Out)
+	{
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *Path))
+		{
+			return false;
+		}
+		Out.assign(reinterpret_cast<const char*>(Bytes.GetData()), size_t(Bytes.Num()));
+		return true;
+	}
+
+	FORCEINLINE FVector V(const wb::present::Vec3& A) { return FVector(A.x, A.y, A.z); }
+
+	FWbPose ToPose(const wb::present::Xform& X)
+	{
+		FWbPose P;
+		P.Pos = V(X.pos);
+		P.Forward = V(X.forward);
+		P.Up = V(X.up);
+		return P;
+	}
+
+	/** The simulation's season starts on 1 March; the presentation's 0 is the late-spring look of mid May. */
+	float PresentationSeason(double CoreSeason)
+	{
+		return float(FMath::Frac(CoreSeason - 0.19 + 1.0));
+	}
+}
+
+struct FWbSimBridge::FImpl
+{
+	wb::ContentPtr Content;
+	TUniquePtr<wb::Sim> Sim;
+	wb::present::Terrain Terrain;
+	std::shared_ptr<const wb::MapSnapshot> BuiltFrom;     // what Terrain was built from
+	uint32 SeenLand = 0, SeenTrack = 0;
+	bool bSeenAny = false;
+	FWbSimThread Thread;
+	uint32 TickAtStart = 0;
+
+	/** Keeps the terrain in step with the map. Game thread. */
+	std::shared_ptr<const wb::Snapshot> Refresh()
+	{
+		std::shared_ptr<const wb::Snapshot> Snap = Sim->snapshot();
+		if (Snap && Snap->map != BuiltFrom)
+		{
+			Terrain.build(Snap->map->map);
+			BuiltFrom = Snap->map;
+		}
+		return Snap;
+	}
+};
+
+FWbSimBridge::FWbSimBridge() : Impl(MakeUnique<FImpl>()) {}
+
+FWbSimBridge::~FWbSimBridge()
+{
+	Stop();
+}
+
+bool FWbSimBridge::IsLoaded() const
+{
+	return Impl->Sim.IsValid();
+}
+
+bool FWbSimBridge::Load(const FString& ContentDir, const FString& MapName, FString& OutError)
+{
+	std::string Objects, Vehicles, MapText, Err;
+	if (!ReadUtf8(ContentDir / TEXT("objects.wbreg"), Objects) || !ReadUtf8(ContentDir / TEXT("vehicles.wbveh"), Vehicles))
+	{
+		OutError = FString::Printf(TEXT("content not found in %s"), *ContentDir);
+		return false;
+	}
+	const FString MapPath = ContentDir / TEXT("maps") / (MapName + TEXT(".wbmap"));
+	if (!ReadUtf8(MapPath, MapText))
+	{
+		OutError = FString::Printf(TEXT("map not found: %s"), *MapPath);
+		return false;
+	}
+	std::shared_ptr<wb::Content> Content = std::make_shared<wb::Content>();
+	if (!wb::load_objects_text(Objects, *Content, &Err) || !wb::load_vehicles_text(Vehicles, *Content, &Err))
+	{
+		OutError = FString::Printf(TEXT("content: %s"), UTF8_TO_TCHAR(Err.c_str()));
+		return false;
+	}
+	wb::finish_content(*Content);
+	Impl->Content = Content;
+	Impl->Sim = MakeUnique<wb::Sim>(Impl->Content);
+	if (!Impl->Sim->load_map(MapText, &Err))
+	{
+		OutError = FString::Printf(TEXT("%s: %s"), *MapPath, UTF8_TO_TCHAR(Err.c_str()));
+		Impl->Sim.Reset();
+		return false;
+	}
+	Impl->Refresh();
+	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation loaded %s: %d object types, %d vehicle types, state hash %016llx"),
+		*MapPath, int32(Content->objects.size()), int32(Content->vehicles.size()), Impl->Sim->state_hash());
+	return true;
+}
+
+TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
+{
+	TSharedRef<FWbMapData> Out = MakeShared<FWbMapData>();
+	FWbMapData& M = *Out;
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	const wb::Map& Map = Snap->map->map;
+	const wb::Content& Content = *Impl->Content;
+	M.W = Map.width();
+	M.H = Map.height();
+	M.Corner.SetNumUninitialized((M.W + 1) * (M.H + 1));
+	for (int32 Y = 0; Y <= M.H; ++Y)
+	{
+		for (int32 X = 0; X <= M.W; ++X) { M.Corner[Y * (M.W + 1) + X] = int8(Map.corner(X, Y)); }
+	}
+	M.Ground.SetNumUninitialized(M.W * M.H);
+	M.GroundVar.SetNumUninitialized(M.W * M.H);
+	M.WaterLevel.SetNumUninitialized(M.W * M.H);
+	M.Flat.SetNumUninitialized(M.W * M.H);
+	for (int32 Y = 0; Y < M.H; ++Y)
+	{
+		for (int32 X = 0; X < M.W; ++X)
+		{
+			const wb::Tile& T = Map.tile(X, Y);
+			const int32 I = Y * M.W + X;
+			M.Ground[I] = T.ground;
+			M.GroundVar[I] = T.ground_var;
+			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
+			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
+			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0
+				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+			M.Flat[I] = bBuilt ? 1 : 0;
+		}
+	}
+	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
+	{
+		if (!Map.objects.alive_at(I))
+		{
+			continue;
+		}
+		const wb::MapObject& O = Map.objects.at(I);
+		if (O.type >= Content.objects.size())
+		{
+			continue;
+		}
+		const wb::ObjectType& Type = Content.objects[O.type];
+		FWbMapObject Obj;
+		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
+		// rot is quarter turns counter-clockwise with the front facing south at 0. An edge object
+		// whose asset runs along its Y axis needs a quarter turn more (docs/core/api.md, section 3).
+		double YawCcw = (O.rot & 3) * 90.0;
+		if ((Type.flags & wb::kObjEdge) && (Type.flags & wb::kObjEdgeAssetY))
+		{
+			YawCcw += 90.0;
+		}
+		Obj.Bearing = float(180.0 - YawCcw);
+		Obj.Seed = O.variant;
+		Obj.FootW = Type.fp_w;
+		Obj.FootH = Type.fp_h;
+		Obj.bOnWater = (Type.flags & wb::kObjOnWater) != 0 && Type.fp_w == 0;
+		M.Objects.Add(Obj);
+	}
+	const wb::Backdrop& B = Map.backdrop;
+	if (B.cell_mm > 0 && B.w > 1 && B.h > 1)
+	{
+		M.BackCell = B.cell_mm / 1000;
+		M.BackX = B.origin_x_mm / 1000;
+		M.BackY = B.origin_y_mm / 1000;
+		M.BackW = B.w;
+		M.BackH = B.h;
+		M.BackHeight.Reserve(int32(B.height_dm.size()));
+		for (wb::i16 Dm : B.height_dm) { M.BackHeight.Add(Dm * 0.1f); }
+		M.BackCover.Append(B.cover.data(), int32(B.cover.size()));
+	}
+	M.Source = FString::Printf(TEXT("simulation core, map \"%s\""), UTF8_TO_TCHAR(Map.name.c_str()));
+	M.WaterDrop = 0.0;
+	M.StartSeason = PresentationSeason(Snap->season());
+	return Out;
+}
+
+double FWbSimBridge::TerrainHeight(double X, double Y) const
+{
+	return Impl->Terrain.height(X, Y);
+}
+
+void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
+{
+	OutLines.Reset();
+	OutStructures.Reset();
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	wb::present::TrackGeometry Geo;
+	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
+	OutLines.Reserve(int32(Geo.lines.size()));
+	for (const wb::present::CentreLine& L : Geo.lines)
+	{
+		FWbTrackLine& Line = OutLines.AddDefaulted_GetRef();
+		Line.Id = L.id;
+		Line.ShapeHash = L.shape_hash;
+		Line.bConnection = L.kind == wb::present::LineKind::Connection;
+		Line.bClosed = L.closed;
+		Line.Samples.Reserve(int32(L.samples.size()));
+		for (const wb::present::RailSample& S : L.samples)
+		{
+			FWbTrackSample& Sample = Line.Samples.AddDefaulted_GetRef();
+			Sample.Pos = V(S.pos);
+			Sample.Tangent = V(S.tangent);
+			Sample.Dist = float(S.dist);
+			Sample.Bank = S.bank;
+			Sample.Layer = S.layer;
+		}
+	}
+	for (const wb::present::StructureRun& R : Geo.structures)
+	{
+		FWbTrackStructure& S = OutStructures.AddDefaulted_GetRef();
+		S.Layer = R.layer;
+		S.bNorthSouth = R.axis == wb::kAxisNS;
+		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
+		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
+	}
+}
+
+bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	const uint32 Land = Snap->map->land_revision, Track = Snap->map->track_revision;
+	bOutLand = Impl->bSeenAny && Land != Impl->SeenLand;
+	bOutTrack = Impl->bSeenAny && Track != Impl->SeenTrack;
+	Impl->SeenLand = Land;
+	Impl->SeenTrack = Track;
+	Impl->bSeenAny = true;
+	return bOutLand || bOutTrack;
+}
+
+void FWbSimBridge::Start()
+{
+	if (!Impl->Sim || Impl->Thread.IsRunning())
+	{
+		return;
+	}
+	Impl->TickAtStart = Impl->Sim->tick();
+	SimSeconds = 0.0;
+	wb::Sim* Sim = Impl->Sim.Get();
+	Impl->Thread.Start(double(wb::kTicksPerSecond), [Sim](uint64) { Sim->step(1); });
+}
+
+void FWbSimBridge::Stop()
+{
+	Impl->Thread.Stop();
+}
+
+void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)
+{
+	SimSeconds += DeltaSeconds * Speed;
+	Impl->Thread.AdvanceTo(SimSeconds, bLockstep);
+}
+
+void FWbSimBridge::GetTrains(TArray<FWbTrainPose>& Out)
+{
+	Out.Reset();
+	if (!Impl->Sim)
+	{
+		return;
+	}
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	// The snapshot is the world after tick T, and a train can be placed anywhere between T - 1
+	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
+	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
+	const double Alpha = FMath::Clamp(ClockTicks - double(Snap->tick - Impl->TickAtStart), 0.0, 1.0);
+	LastAlpha = Alpha;
+	const wb::Map& Map = Snap->map->map;
+	const wb::Content& Content = *Impl->Content;
+	wb::present::TrainPose Pose;
+	Out.Reserve(int32(Snap->trains.size()));
+	for (const wb::present::TrainView& View : Snap->trains)
+	{
+		wb::present::pose_train(Map, Content, View, Alpha, Pose);
+		FWbTrainPose& T = Out.AddDefaulted_GetRef();
+		T.Id = View.id;
+		T.State = View.state;
+		T.RolledM = Pose.rolled_m;
+		T.SpeedMS = Pose.speed_m_s;
+		T.Vehicles.Reserve(int32(Pose.vehicles.size()));
+		for (const wb::present::VehiclePose& VP : Pose.vehicles)
+		{
+			FWbVehiclePose& Vehicle = T.Vehicles.AddDefaulted_GetRef();
+			Vehicle.Type = VP.type;
+			Vehicle.Body = ToPose(VP.body);
+			if (VP.type < Content.vehicles.size())
+			{
+				const wb::VehicleType& Type = Content.vehicles[VP.type];
+				Vehicle.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+				for (const wb::BogieDef& B : Type.bogies) { Vehicle.BogieRadius.Add(B.wheel_radius_mm * 0.001f); }
+				for (const wb::AxleDef& A : Type.axles) { Vehicle.AxleRadius.Add(A.wheel_radius_mm * 0.001f); }
+			}
+			for (const wb::present::Xform& X : VP.bogies) { Vehicle.Bogies.Add(ToPose(X)); }
+			for (const wb::present::Xform& X : VP.axles) { Vehicle.Axles.Add(ToPose(X)); }
+		}
+	}
+}
+
+void FWbSimBridge::DrainEvents(TArray<FWbSimEvent>& Out)
+{
+	if (!Impl->Sim)
+	{
+		return;
+	}
+	std::vector<wb::Event> Events;
+	Impl->Sim->drain_events(Events);
+	for (const wb::Event& E : Events)
+	{
+		FWbSimEvent& O = Out.AddDefaulted_GetRef();
+		O.Tick = E.tick;
+		O.Type = uint8(E.type);
+		O.A = E.a;
+		O.B = E.b;
+	}
+}
+
+float FWbSimBridge::GetCalendarSeason() const
+{
+	if (!Impl->Sim)
+	{
+		return 0.0f;
+	}
+	return PresentationSeason(Impl->Sim->snapshot()->season());
+}
+
+uint32 FWbSimBridge::GetTick() const
+{
+	return Impl->Sim ? Impl->Sim->tick() : 0;
+}
+
+double FWbSimBridge::GetAverageTickMs() const
+{
+	return Impl->Thread.GetAverageTickMs();
+}
+
+double FWbSimBridge::GetWorstTickMs() const
+{
+	return Impl->Thread.GetWorstTickMs();
+}
+
+uint64 FWbSimBridge::GetStateHash() const
+{
+	return Impl->Sim ? Impl->Sim->state_hash() : 0;
+}

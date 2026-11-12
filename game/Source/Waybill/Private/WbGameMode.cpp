@@ -6,6 +6,7 @@
 #include "WbObjects.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
+#include "WbTrains.h"
 #include "WbTune.h"
 
 #include "Engine/Engine.h"
@@ -21,6 +22,34 @@ AWbGameMode::AWbGameMode()
 {
 	DefaultPawnClass = AWbCameraPawn::StaticClass();
 	HUDClass = nullptr;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+}
+
+FWbSimBridge* AWbGameMode::GetSim(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const AWbGameMode* Mode = World ? Cast<AWbGameMode>(World->GetAuthGameMode()) : nullptr;
+	return Mode ? Mode->GetSim() : nullptr;
+}
+
+void AWbGameMode::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (FWbSimBridge* Bridge = GetSim())
+	{
+		// In a fixed-step run (capture, stills) every frame waits for its ticks: repeatable.
+		Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep());
+	}
+}
+
+void AWbGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Sim)
+	{
+		Sim->Stop();
+	}
+	Super::EndPlay(Reason);
 }
 
 void AWbGameMode::ApplyRendererSettings()
@@ -126,9 +155,46 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	// -gallery or -gallery=<id prefix>: the imported assets in rows on flat grass, for review.
 	FString GalleryFilter;
 	const bool bGallery = FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
-	const TSharedRef<FWbMapData> Map = bGallery ? FWbMapData::MakeFlat() : FWbMapData::Load();
+	// The simulation's map, or the stand-in when it cannot be loaded (or with -standin).
+	TSharedPtr<FWbMapData> MapPtr;
+	TFunction<double(double, double)> CoreHeight;
+	if (bGallery)
+	{
+		MapPtr = FWbMapData::MakeFlat();
+	}
+	else
+	{
+		if (!FParse::Param(Cmd, TEXT("standin")))
+		{
+			FString MapName = TEXT("hollowbrook"), Error;
+			FParse::Value(Cmd, TEXT("map="), MapName);
+			Sim = MakeUnique<FWbSimBridge>();
+			if (Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error))
+			{
+				MapPtr = Sim->MakeMapData();
+				FWbSimBridge* Bridge = Sim.Get();
+				CoreHeight = [Bridge](double X, double Y) { return Bridge->TerrainHeight(X, Y); };
+			}
+			else
+			{
+				UE_LOG(LogWb, Warning, TEXT("LogWb: the simulation's map did not load (%s); showing the stand-in"), *Error);
+				Sim.Reset();
+			}
+		}
+		if (!MapPtr)
+		{
+			MapPtr = FWbMapData::LoadStandIn();
+		}
+	}
+	const TSharedRef<FWbMapData> Map = MapPtr.ToSharedRef();
+	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
+		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(Map);
+	Terrain->BuildWorld(Map, MoveTemp(CoreHeight));
+	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
+	{
+		Sky->SetSeason(Map->StartSeason);
+	}
 	AWbObjects* Objects = World->SpawnActor<AWbObjects>(AWbObjects::StaticClass(), FTransform::Identity);
 	if (bGallery)
 	{
@@ -141,10 +207,15 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		Objects->Build(AWbObjects::FromMap(*Map), Terrain);
 	}
+	if (FWbSimBridge* Bridge = GetSim())
+	{
+		AWbTrains* Trains = World->SpawnActor<AWbTrains>(AWbTrains::StaticClass(), FTransform::Identity);
+		Trains->Init(Bridge);
+		Trains->AddTickPrerequisiteActor(this);
+		float GameSpeed = 1.0f;
+		if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Bridge->SetSpeed(GameSpeed); }
+		Bridge->Start();
+	}
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 
-void AWbGameMode::StartPlay()
-{
-	Super::StartPlay();
-}

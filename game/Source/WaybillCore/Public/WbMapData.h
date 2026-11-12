@@ -19,17 +19,18 @@ struct FWbMapObject
 	float Scale = 1.0f;
 	uint32 Seed = 0;
 	uint8 FootW = 0, FootH = 0; // footprint in tiles, 0 = none
+	bool bOnWater = false;      // floats: stands on the water surface, not on the bed
 };
 
 /**
  * The land as the presentation layer reads it. Filled from the simulation's map (or, until that
- * exists, from the stand-in in WaybillCore); the renderer never looks at simulation types
- * directly, so swapping the source touches one loader function.
+ * cannot be loaded, from the stand-in); the renderer never looks at simulation types directly:
+ * FWbSimBridge::MakeMapData() is the one place that reads wb::Map.
  *
  * Tile (x, y) covers [x, x+1] x [y, y+1] tiles, x east, y north; corner (x, y) is its
  * south-west corner. One tile is 8 m, one level 1 m.
  */
-struct WAYBILL_API FWbMapData
+struct WAYBILLCORE_API FWbMapData
 {
 	static constexpr int8 NoWater = -128;
 
@@ -47,6 +48,10 @@ struct WAYBILL_API FWbMapData
 	TArray<uint8> BackCover;    // EWbGround per sample
 
 	FString Source;
+	/** How far below its tile level the water surface is drawn. The simulation's maps say exactly where the surface is (0). */
+	double WaterDrop = 0.0;
+	/** Presentation season (0 = late spring) the map starts in. */
+	float StartSeason = 0.0f;
 
 	double SizeX() const { return W * 8.0; }
 	double SizeY() const { return H * 8.0; }
@@ -55,8 +60,7 @@ struct WAYBILL_API FWbMapData
 	int32 CornerAt(int32 X, int32 Y) const { return Corner[FMath::Clamp(Y, 0, H) * (W + 1) + FMath::Clamp(X, 0, W)]; }
 	bool IsWater(int32 X, int32 Y) const { return HasTile(X, Y) && WaterLevel[TileIndex(X, Y)] != NoWater; }
 
-	/** The map the game shows: the simulation's when it can be loaded, the stand-in otherwise. */
-	static TSharedRef<FWbMapData> Load();
+	/** The stand-in map (no simulation behind it): used when the real one cannot be loaded. */
 	static TSharedRef<FWbMapData> LoadStandIn();
 	/** Flat grass, for the asset gallery. */
 	static TSharedRef<FWbMapData> MakeFlat(int32 Tiles = 64, int32 Level = 4);

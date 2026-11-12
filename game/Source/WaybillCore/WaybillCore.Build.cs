@@ -22,7 +22,8 @@ public class WaybillCore : ModuleRules
 		PrivateIncludePaths.Add(Path.Combine(CoreRoot, "src"));
 		PublicDefinitions.Add("WB_CORE_IN_UNREAL=1");
 
-		// Only "Core" for the module boilerplate; the simulation itself never sees an engine type.
+		// Only "Core": the shell needs threads, containers and files; the simulation itself never
+		// sees an engine type.
 		PublicDependencyModuleNames.AddRange(new string[] { "Core" });
 	}
 }

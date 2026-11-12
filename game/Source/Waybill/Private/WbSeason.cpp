@@ -40,7 +40,7 @@ FWbSeasonState FWbSeasonState::Evaluate(float Season)
 	// One curated sun per season: late-spring gold, high bright summer, low amber autumn,
 	// very low warm winter sun over blue snow shadows.
 	R.SunElevation = Key4(S, T.F(TEXT("sun.elev.spring"), 35.0f), T.F(TEXT("sun.elev.summer"), 47.0f), T.F(TEXT("sun.elev.autumn"), 27.0f), T.F(TEXT("sun.elev.winter"), 17.0f));
-	R.SunBearing = Key4(S, T.F(TEXT("sun.bearing.spring"), 247.5f), T.F(TEXT("sun.bearing.summer"), 240.0f), T.F(TEXT("sun.bearing.autumn"), 245.0f), T.F(TEXT("sun.bearing.winter"), 232.0f));
+	R.SunBearing = Key4(S, T.F(TEXT("sun.bearing.spring"), 292.5f), T.F(TEXT("sun.bearing.summer"), 286.0f), T.F(TEXT("sun.bearing.autumn"), 290.0f), T.F(TEXT("sun.bearing.winter"), 280.0f));
 	R.SunColor = Key4(S, T.C(TEXT("sun.color.spring"), FLinearColor(1.0f, 0.90f, 0.74f)), T.C(TEXT("sun.color.summer"), FLinearColor(1.0f, 0.94f, 0.82f)),
 	                     T.C(TEXT("sun.color.autumn"), FLinearColor(1.0f, 0.84f, 0.62f)), T.C(TEXT("sun.color.winter"), FLinearColor(1.0f, 0.83f, 0.66f)));
 	R.SunLux = T.F(TEXT("sun.lux"), 9.0f) * Key4(S, 1.0f, 1.12f, 0.92f, 0.80f);

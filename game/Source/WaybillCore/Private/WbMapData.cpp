@@ -1,5 +1,4 @@
 #include "WbMapData.h"
-#include "WbCommon.h"
 #include "WbStandInMap.h"
 
 TSharedRef<FWbMapData> FWbMapData::LoadStandIn()
@@ -35,16 +34,8 @@ TSharedRef<FWbMapData> FWbMapData::LoadStandIn()
 	for (int16_t Dm : Src.back_height_dm) { M.BackHeight.Add(Dm * 0.1f); }
 	M.BackCover.Append(Src.back_cover.data(), int32(Src.back_cover.size()));
 	M.Source = TEXT("stand-in (WaybillCore/WbStandInMap.cpp)");
+	M.WaterDrop = 0.35;
 	return Out;
-}
-
-TSharedRef<FWbMapData> FWbMapData::Load()
-{
-	// The simulation's map (content/maps/hollowbrook.wbmap through the core) plugs in here.
-	TSharedRef<FWbMapData> Map = LoadStandIn();
-	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
-		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
-	return Map;
 }
 
 TSharedRef<FWbMapData> FWbMapData::MakeFlat(int32 Tiles, int32 Level)

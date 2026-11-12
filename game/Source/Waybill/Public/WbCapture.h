@@ -48,6 +48,7 @@ private:
 	int32 WarmFrames = 0;          // frames to let pass before the clock starts
 	int32 SettleFrames = 0;        // unrecorded frames after a hard cut
 	int32 LastShot = INDEX_NONE;
+	int32 FollowTrain = 0;
 	int32 FramesRecorded = 0;
 	int32 StillCount = 0;
 	bool bRecordThisFrame = false;

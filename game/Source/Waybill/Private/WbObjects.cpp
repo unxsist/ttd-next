@@ -57,6 +57,7 @@ TArray<FWbPlacement> AWbObjects::FromMap(const FWbMapData& Map)
 		P.Seed = O.Seed;
 		P.FootW = O.FootW;
 		P.FootH = O.FootH;
+		P.bOnWater = O.bOnWater;
 		Out.Add(P);
 	}
 	return Out;
@@ -83,7 +84,13 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 
 	for (const FWbPlacement& P : Placements)
 	{
-		const double Ground = P.Pos.Z > -1e8 ? P.Pos.Z : (Terrain ? Terrain->HeightAt(P.Pos.X, P.Pos.Y) : 0.0);
+		double Ground = P.Pos.Z > -1e8 ? P.Pos.Z : (Terrain ? Terrain->HeightAt(P.Pos.X, P.Pos.Y) : 0.0);
+		if (P.bOnWater && Terrain)
+		{
+			// Boats, ducks and lily pads ride on the water, wherever the bed is.
+			float SD = 0.0f, WZ = 0.0f;
+			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
+		}
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
 		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
 		const FTransform Transform(Rotation, Location, FVector(P.Scale));

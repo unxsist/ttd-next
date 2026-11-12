@@ -56,11 +56,11 @@ void AWbTerrain::AddRing(int32 Ring, double Min, double Max, double HoleMin, dou
 	}
 }
 
-void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap)
+void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight)
 {
 	const double T0 = FPlatformTime::Seconds();
 	Map = InMap;
-	Land.Build(InMap);
+	Land.Build(InMap, MoveTemp(CoreHeight));
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
 
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Terrain.M_Terrain"));

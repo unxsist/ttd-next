@@ -21,6 +21,7 @@ struct FWbPlacement
 	float Scale = 1.0f;
 	uint32 Seed = 0;
 	uint8 FootW = 0, FootH = 0;
+	bool bOnWater = false;
 };
 
 /**

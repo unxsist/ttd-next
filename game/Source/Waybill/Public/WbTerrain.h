@@ -33,7 +33,7 @@ public:
 	static AWbTerrain* Get(const UObject* WorldContext);
 
 	/** Builds everything. Called once by the game mode, before anything that stands on the land. */
-	void BuildWorld(const TSharedRef<FWbMapData>& Map);
+	void BuildWorld(const TSharedRef<FWbMapData>& Map, TFunction<double(double, double)> CoreHeight = nullptr);
 
 	const FWbLand& GetLand() const { return Land; }
 	double HeightAt(double X, double Y) const { return Land.Height(X, Y); }

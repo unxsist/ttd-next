@@ -181,7 +181,11 @@
     const end = e => {
       if (!start) return;
       ghost.remove(); tag.remove(); start = null;
-      if (e.type === "pointerup" && count > 0) built(count);
+      if (e.type === "pointerup" && count > 0) {
+        built(count);
+        const p = Stage.pt(e), ping = h(".ping", { style: { left: p.x + "px", top: p.y + "px" } });   // the small "done" ring where the build ended
+        Stage.el.append(ping); setTimeout(() => ping.remove(), 500);
+      }
       showCost(0);
     };
     worldEl.addEventListener("pointerup", end); worldEl.addEventListener("pointercancel", end);

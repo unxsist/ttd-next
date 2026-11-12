@@ -19,7 +19,7 @@
       h(".brand", icon("logo"), h(".col", h("span.wordmark", "Waybill"), h("span.caption", "Working title"))),
       BigList([
         { label: "Continue", sub: G.company.name + " · " + fmt.date(G.date), key: "Enter", primary: true, on: () => m.close() },
-        { label: "New game", key: "N", on: () => { m.close(); Screens.newgame(); } },
+        { label: "New game", key: "N", on: () => { close(); document.body.classList.add("in-menu"); Screens.newgame(); } },
         { label: "Load game", sub: "12 saved games", key: "L" },
         { label: "Multiplayer", sub: "Comes later", disabled: true },
         { label: "Postcards", sub: "Your album: 34 pictures", key: "P" },
@@ -29,6 +29,8 @@
       ]),
       h(".grow"), h(".caption.ver", "Interface prototype · not the game")) });
     m.el.classList.add("screen-left");
+    document.body.classList.add("in-menu");       // no game is running behind the main menu: the HUD is gone
+    const close = m.close; m.close = () => { document.body.classList.remove("in-menu"); close(); };
     return m;
   };
 
@@ -62,7 +64,9 @@
             Row("Length of a year", "How long a game year lasts at normal speed.", h(".row", { style: "width:200px" }, Slider({ min: 10, max: 60, step: 5, value: 20, onInput: v => (lenVal.textContent = v + " min") }), lenVal)),
             Row("Seed", "The same seed makes the same world.", h(".row", h("label.field", { style: "width:136px" }, h("input", { value: "HOLLOW-1905" })), IBtn("replace", { tip: "Roll a new seed" }))))),
         h(".col", h(".sect", h(".sect-head", "How hard", h("span.more", "You can change this later, except Godlike")), tiers), h(".sect", h(".sect-head", "What that means"), factBox))),
+      onClose: () => document.body.classList.remove("in-menu"),
       foot: [Btn("Back", { cls: "ghost", key: "Esc", on: () => { m.close(); Screens.menu(); } }), h(".spacer"), h("span.caption", "Making the world takes about ten seconds."), Btn("Start", { cls: "primary lg", key: "Enter", on: () => m.close() })] });
+    if (q.get("screen") === "newgame") document.body.classList.add("in-menu");
     return m;
   };
 
@@ -101,7 +105,7 @@
       keys: () => {
         const groups = {};
         Keys.list.forEach(k => (groups[k.group] = groups[k.group] || []).push(k));
-        return Object.entries(groups).map(([g, list]) => [h(".keys-head", g), list.map(k => h(".set-row.key-row", h("span.grow", k.label), h("button.keycap", { type: "button", tip: { t: "Change key", d: "Click, then press the new key." } }, k.combo.split("+").map(s => h("span.key", s.length === 1 ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1))))))]);
+        return Object.entries(groups).map(([g, list]) => [h(".keys-head", g), list.map(k => h(".set-row.key-row", h("span.grow", k.label), h("button.keycap", { type: "button", tip: { t: "Change key", d: "Click, then press the new key." } }, (k.combo === "+" ? ["+"] : k.combo.split("+")).map(s => h("span.key", s.length === 1 ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1))))))]);
       },
     };
     const page = h(".set-page");
@@ -134,12 +138,12 @@
   };
 
   /* ---------------- Network diagram: the world as a clean line map, generated from the lines ---------------- */
-  const NODES = { hollowbrook: [4, 3], millford: [9, 6], ashby: [13, 2], blackmoor: [7, 1], millford_power: [11, 8], fenwick: [5, 7], hollowbrook_mill: [2, 5], stonegate: [14, 8], millford_works: [11, 4.5], ashby_market: [15, 1] };
+  const NODES = { hollowbrook: [4, 3], millford: [9, 5], ashby: [13, 2], blackmoor: [7, 1], millford_power: [11, 7], fenwick: [5, 7], hollowbrook_mill: [2, 5], stonegate: [14, 7], millford_works: [12, 5], ashby_market: [15, 1] };
   Screens.diagram = function () {
     if (document.querySelector(".diagram")) return Modal.closeTop();
     const U = 86, ox = 300, oy = 150, W = 16 * U + ox, H = 9 * U + oy;
     const P = (id, off) => { const n = NODES[id]; return [ox + n[0] * U + off[0], oy + n[1] * U + off[1]]; };
-    const paths = [], offs = [[0, 0], [5, 5], [-5, 5], [5, -5], [0, 7], [0, 0], [7, 0], [0, 0]];
+    const paths = [], offs = [[0, -5], [0, 0], [0, 5], [0, -14], [0, 0], [0, 0], [0, 14], [0, 0]];
     G.lines.forEach((l, i) => {
       const off = offs[i % offs.length];
       let d = "";
@@ -147,7 +151,8 @@
         const p = P(s, off);
         if (!k) { d += "M" + p[0] + " " + p[1]; return; }
         const a = P(l.stops[k - 1], off), dx = p[0] - a[0], dy = p[1] - a[1], diag = Math.min(Math.abs(dx), Math.abs(dy));
-        const mid = Math.abs(dx) > Math.abs(dy) ? [p[0] - Math.sign(dx) * diag, a[1]] : [a[0], p[1] - Math.sign(dy) * diag];
+        const mid = i % 2 ? (Math.abs(dx) > Math.abs(dy) ? [p[0] - Math.sign(dx) * diag, a[1]] : [a[0], p[1] - Math.sign(dy) * diag])   // straight, then diagonal
+          : [a[0] + Math.sign(dx) * diag, a[1] + Math.sign(dy) * diag];                                                                     // diagonal, then straight
         d += " L" + mid[0] + " " + mid[1] + " L" + p[0] + " " + p[1];
       });
       paths.push(svg("path", { d, class: "dg-case" }), svg("path", { d, class: "dg-line", style: "stroke:var(--ln-" + l.colour + ")" }));

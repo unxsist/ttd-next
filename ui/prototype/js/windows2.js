@@ -60,7 +60,7 @@
           { id: "n", label: "Vehicle", get: v => v[0], cell: v => h("span.strong", v[0]) },
           { id: "s", label: "Doing", w: 168, get: v => v[2], cell: v => h("span.state", icon(STATE[v[1]][0], STATE[v[1]][1]), h("span.ell", v[2])) },
           { id: "l", label: "Load", num: true, w: 46, get: v => v[3], cell: v => fmt.pct(v[3]) },
-          { id: "p", label: "Profit", num: true, w: 66, get: v => v[4], cell: v => h("span", { cls: fmt.signCls(v[4]) }, fmt.money(v[4], true)) },
+          { id: "p", label: "Profit", num: true, w: 66, get: v => v[4], cell: v => h("span", { cls: fmt.signCls(v[4]) }, fmt.compact(v[4], true)) },
         ],
         onRow: v => WM.open("vehicle", v[5] || "e3"),
       });
@@ -89,7 +89,7 @@
   });
   function colourMenu(anchor, line) {
     const grid = h(".swatches", LINE_COLOURS.map((n, i) => i && h("button.swatch", { type: "button", cls: i === line.colour ? "is-on" : "", style: { "--c": "var(--ln-" + i + ")" }, tip: n,
-      onclick: () => { line.colour = i; line.darkInk = [3, 10, 13].includes(i); Pop.close(); sfx("line.change"); WM.list.filter(w => w.kind === "line" || w.kind === "lines").forEach(w => WM.fill(w, {})); } })));
+      onclick: () => { line.colour = i; Pop.close(); sfx("line.change"); WM.list.filter(w => w.kind === "line" || w.kind === "lines").forEach(w => WM.fill(w, {})); } })));
     Pop.open([h(".pop-head", "Line colour"), grid, h(".detail", "Fourteen colours that stay apart for colour-blind players. A line is never told by colour alone: it also has a letter.")], { anchor, width: 236 });
   }
 
@@ -230,16 +230,16 @@
         h("tbody", f.rows.filter(r => r[2] === "in").map(r => line(r[0], r[1])), line("Income", inc, "subtotal"),
           f.rows.filter(r => r[2] === "out").map(r => line(r[0], r[1])), line("Costs", out, "subtotal"), line("Profit", profit, "total", true), line("Balance at year end", f.balance, "")));
       /* Chart: profit bars per year and the balance as a line. Data drawn by code. */
-      const W = 618, H = 120, pad = { l: 8, r: 8, t: 10, b: 18 }, bw = (W - pad.l - pad.r) / n;
-      const maxP = Math.max(...profit.map(Math.abs)), maxB = Math.max(...f.balance);
-      const zero = pad.t + (H - pad.t - pad.b) * 0.62;
-      const bars = profit.map((p, i) => { const hh = (Math.abs(p) / maxP) * (zero - pad.t - 14); return svg("rect", { x: pad.l + i * bw + bw * 0.3, y: p >= 0 ? zero - hh : zero, width: bw * 0.4, height: Math.max(1, hh), rx: 2, class: (p >= 0 ? "bar-pos" : "bar-neg") + (i === n - 1 ? " partial" : "") }); });
-      const pts = f.balance.map((b, i) => [pad.l + i * bw + bw / 2, pad.t + 4 + (1 - b / maxB) * (H - pad.t - pad.b - 8)]);
+      const W = 618, H = 132, pad = 8, bw = (W - pad * 2) / n, top = 46, zero = 92, reach = 26;   // balance lane above, profit lane below
+      const maxP = Math.max(...profit.map(Math.abs)), maxB = Math.max(...f.balance), cx = i => pad + i * bw + bw / 2;
+      const text = (x, y, cls, s) => { const t = svg("text", { x, y, class: cls }); t.textContent = s; return t; };
+      const bars = profit.map((p, i) => { const hh = Math.max(1, (Math.abs(p) / maxP) * reach); return svg("rect", { x: cx(i) - 22, y: p >= 0 ? zero - hh : zero, width: 44, height: hh, rx: 2, class: (p >= 0 ? "bar-pos" : "bar-neg") + (i === n - 1 ? " partial" : "") }); });
+      const pts = f.balance.map((b, i) => [cx(i), 20 + (1 - b / maxB) * (top - 24)]);
       const chart = svg("svg", { class: "chart", width: W, height: H, viewBox: `0 0 ${W} ${H}` },
-        svg("line", { x1: pad.l, x2: W - pad.r, y1: zero, y2: zero, class: "axis" }), bars,
+        svg("line", { x1: pad, x2: W - pad, y1: top + 8, y2: top + 8, class: "lane" }), svg("line", { x1: pad, x2: W - pad, y1: zero, y2: zero, class: "axis" }), bars,
         svg("path", { class: "balance", d: pts.map((p, i) => (i ? "L" : "M") + p[0] + " " + p[1]).join(" ") }), pts.map(p => svg("circle", { cx: p[0], cy: p[1], r: 2.5, class: "balance-dot" })),
-        f.years.map((y, i) => { const t = svg("text", { x: pad.l + i * bw + bw / 2, y: H - 4, class: "tick" }); t.textContent = y; return t; }),
-        profit.map((p, i) => { const t = svg("text", { x: pad.l + i * bw + bw / 2, y: (p >= 0 ? zero - (Math.abs(p) / maxP) * (zero - pad.t - 14) - 4 : zero + (Math.abs(p) / maxP) * (zero - pad.t - 14) + 11), class: "val " + (p >= 0 ? "pos" : "neg") }); t.textContent = fmt.money(p, true); return t; }));
+        pts.map((p, i) => text(p[0], p[1] - 7, "val", fmt.compact(f.balance[i]))),
+        f.years.map((y, i) => text(cx(i), H - 3, "tick", y + (i === n - 1 ? " so far" : ""))));
       let loan = c.loan;
       const step = c.maxLoan / 12, loanFig = h("span.big"), intFig = h("span.caption");
       const slider = Slider({ min: 0, max: c.maxLoan, step, value: loan, ticks: 12, onInput: v => setLoan(v) });
@@ -254,7 +254,7 @@
         body: [
           h(".sect.figs", h(".fig", h("span.label", "Balance"), h("span.big", fmt.money(Game.balance))), h(".fig", h("span.label", "Profit this year"), h("span.big.pos", fmt.money(profit[n - 1], true))),
             h(".fig", h("span.label", "Loan"), h("span.big", fmt.money(c.loan))), h(".fig", h("span.label", "Company value"), h("span.big", fmt.money(c.value)))),
-          h(".sect", h(".sect-head", "Profit per year", h("span.legend", h("i.lg.bar"), "profit", h("i.lg.line"), "balance")), chart),
+          h(".sect", h(".sect-head", "Balance and profit per year", h("span.legend", h("i.lg.line"), "balance at year end", h("i.lg.bar"), "profit")), chart),
           h(".sect.flush", table),
           h(".sect", h(".sect-head", "Loan"), h(".row", h(".fig", { style: "width:130px" }, loanFig), slider, Btn("Repay " + fmt.money(step), { cls: "sm", on: () => setLoan(loan - step) }), Btn("Borrow " + fmt.money(step), { cls: "sm", on: () => setLoan(loan + step) })), intFig),
         ],

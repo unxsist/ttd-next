@@ -9,7 +9,8 @@ out=docs/ui/review; tmp=art/out/ui/review; mkdir -p $out $tmp
 # name | query | optional size "W H"
 SCREENS=(
   "hud|open=lines,vehicle:e3,liveview:g7&show=news&tool=track"
-  "hud_build|show=snack,tip&open=liveview:g7"
+  "hud_build|show=snack&open=liveview:g7"
+  "hud_tooltip|show=tip&open=liveview:g7"
   "vehicle_tabs|open=vehicle:e3:orders,liveview:g7"
   "lines_editor|open=lines,line:valley"
   "station_town_industry|open=station:hollowbrook,town:hollowbrook,industry:mill"
@@ -39,7 +40,9 @@ for entry in "${SCREENS[@]}"; do
     case $name in res_*|scale_*) [ $theme = light ] && continue;; esac
     f=${name}_${theme}
     tools/ui/shot.sh $tmp/$f.png "theme=$theme&$query" ${size:-2560 1440}
-    magick $tmp/$f.png -sampling-factor 4:2:0 -define jpeg:extent=480KB $out/$f.jpg
+    crop=""; [ "$name" = res_4k ] && crop="-crop 2560x1440+0+0 +repage"     # 4K: the top left 2560 x 1440 at true pixels
+    magick $tmp/$f.png $crop -sampling-factor 4:2:0 -define jpeg:extent=480KB $out/$f.jpg
+    [ "$name" = hud ] && cp $out/$f.jpg $out/hud_${theme}_01.jpg      # the two images the player was promised first
     echo "$f $(( $(stat -c%s $out/$f.jpg) / 1024 )) KB"
   done
 done

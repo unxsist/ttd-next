@@ -69,7 +69,7 @@
       const history = () => {
         const max = Math.max(...v.history.map(y => Math.abs(y.profit)));
         return [
-          h(".sect", h(".sect-head", "Profit by year"), h(".yearbars", v.history.map(y => h(".yb", { cls: (y.profit < 0 ? "neg " : "") + (y.partial ? "partial" : "") }, h("b", fmt.money(y.profit, true)), h("i", { style: { height: (Math.abs(y.profit) / max) * 32 + "px" } }), h("span", y.y + (y.partial ? " so far" : "")))))),
+          h(".sect", h(".sect-head", "Profit by year"), h(".yearbars", v.history.map(y => h(".yb", { cls: (y.profit < 0 ? "neg " : "") + (y.partial ? "partial" : "") }, h("b", fmt.compact(y.profit, true)), h("i", { style: { height: (Math.abs(y.profit) / max) * 32 + "px" } }), h("span", y.y + (y.partial ? " so far" : "")))))),
           h(".list.log", v.log.map(([d, t]) => h(".list-row", h("span.when", d), h("span", t)))),
         ];
       };
@@ -118,15 +118,15 @@
             { id: "name", label: "Line", get: l => l.name, cell: l => h(".cell-line", Code(l), h("span.ell", { style: "font-size:var(--fs-body);font-weight:500" }, l.name), icon(l.cargo)) },
             { id: "veh", label: "Vehicles", num: true, w: 58, get: l => l.vehicles },
             { id: "load", label: "Load", num: true, w: 72, get: l => l.load, cell: l => h(".cell-load", Bar(l.load, l.load < 50 ? "warn" : ""), h("span", fmt.pct(l.load))), tip: { t: "Load", d: "How full the vehicles are on average when they leave a stop." } },
-            { id: "profit", label: "Profit", num: true, w: 74, tip: { t: "Profit", d: "Income minus running costs, this year so far." }, get: l => l.profit, cell: l => h("span", { cls: fmt.signCls(l.profit) }, fmt.money(l.profit, true)) },
+            { id: "profit", label: "Profit", num: true, w: 74, tip: { t: "Profit", d: "Income minus running costs, this year so far." }, get: l => l.profit, cell: l => h("span", { cls: fmt.signCls(l.profit) }, fmt.compact(l.profit, true)) },
             { id: "trend", label: "12 months", w: 72, num: true, sort: false, cell: l => Spark(l.trend, { cls: l.profit < 0 ? "neg" : "", zero: true }) },
-            { id: "flag", label: "", w: 26, sort: false, cell: l => l.issue ? h("i.i.i-warning.flag", { tip: { t: "Needs attention", d: l.issue } }) : null },
+            { id: "flag", label: "", w: 32, sort: false, cell: l => l.issue ? h("i.i.i-warning.flag", { tip: { t: "Needs attention", d: l.issue } }) : null },
           ],
           onRow: l => openLine(l.id),
           selected: l => WM.list.some(w => w.kind === "line" && w.key === l.id),
           onMenu: (l, e) => Menu.open([{ head: l.name }, { icon: "edit", label: "Edit line", on: () => openLine(l.id) }, { icon: "plus", label: "Add a vehicle", on: () => WM.open("catalogue") }, { icon: "eye", label: "Show on the map" },
             { icon: "clone", label: "Copy as a new line" }, "-", { icon: "trash", label: "Close this line", danger: true }], Stage.pt(e)),
-          foot: [list.length + " lines", fmt.int(list.reduce((a, l) => a + l.vehicles, 0)), fmt.pct(list.reduce((a, l) => a + l.load, 0) / (list.length || 1)), h("span", { cls: "pos" }, fmt.money(list.reduce((a, l) => a + l.profit, 0), true)), "", ""],
+          foot: [list.length + " lines", fmt.int(list.reduce((a, l) => a + l.vehicles, 0)), fmt.pct(list.reduce((a, l) => a + l.load, 0) / (list.length || 1)), h("span", { cls: "pos" }, fmt.compact(list.reduce((a, l) => a + l.profit, 0), true)), "", ""],
         }));
       };
       draw();

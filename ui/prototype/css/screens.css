@@ -66,6 +66,8 @@
 .readout .total { color: var(--accent-text); }
 #toolopts .hint { font-size: var(--fs-label); color: var(--text-3); padding-left: 6px; }
 .dragline { position: absolute; height: 0; border-top: 2px dashed var(--accent); transform-origin: 0 0; z-index: 3; pointer-events: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .9)); }
+.ping { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 2px solid var(--accent); pointer-events: none; z-index: 3; animation: ping 420ms var(--ease-out) both; }
+@keyframes ping { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 .dragtag { position: absolute; z-index: 950; display: flex; gap: 6px; padding: 2px 7px; border-radius: var(--r-ctl); font-size: var(--fs-small); pointer-events: none; white-space: nowrap; }
 
 /* ---------- Mini-map ---------- */
@@ -217,14 +219,14 @@ button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 
 /* ---------- Finances ---------- */
 .chart { display: block; }
-.chart .axis { stroke: var(--line-strong); stroke-width: 1; }
+.chart .axis { stroke: var(--line-strong); stroke-width: 1; } .chart .lane { stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 3; }
 .chart .bar-pos { fill: var(--pos); opacity: .85; } .chart .bar-neg { fill: var(--neg); opacity: .85; } .chart .partial { opacity: .4; }
 .chart .balance { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
 .chart .balance-dot { fill: var(--pane-flat); stroke: var(--accent); stroke-width: 1.5; }
 .chart text { font: 500 11px var(--font); text-anchor: middle; fill: var(--text-3); }
-.chart text.val { font-weight: 600; } .chart text.pos { fill: var(--pos); } .chart text.neg { fill: var(--neg); }
+.chart text.val { font-weight: 600; fill: var(--text-2); }
 .legend { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text-3); }
-.lg { display: inline-block; } .lg.bar { width: 8px; height: 8px; border-radius: 2px; background: var(--pos); } .lg.line { width: 12px; height: 2px; background: var(--accent); margin-left: 8px; }
+.lg { display: inline-block; } .lg.bar { width: 8px; height: 8px; border-radius: 2px; background: var(--pos); margin-left: 8px; } .lg.line { width: 12px; height: 2px; background: var(--accent); }
 .fin td:first-child { color: var(--text-2); } .fin th.now, .fin td.now { background: var(--select); }
 .fin thead th.now { color: var(--text); }
 .fin tr.subtotal td { font-weight: 600; border-top: 1px solid var(--line-strong); } .fin tr.subtotal td:first-child, .fin tr.total td:first-child { color: var(--text); }
@@ -291,8 +293,9 @@ button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 .pausemenu .win-body { overflow: visible; }
 
 /* ---------- Network diagram ---------- */
-.scrim.screen-full { background: color-mix(in srgb, var(--pane-flat) 93%, transparent); -webkit-backdrop-filter: blur(18px) saturate(.6); backdrop-filter: blur(18px) saturate(.6); }
-.diagram { position: absolute; inset: var(--h-topbar) 0 0 0; }
+.scrim.screen-full { top: var(--h-topbar); z-index: 950; background: color-mix(in srgb, var(--pane-flat) 93%, transparent); -webkit-backdrop-filter: blur(18px) saturate(.6); backdrop-filter: blur(18px) saturate(.6); }
+.diagram { position: absolute; inset: 0; }
+.in-menu #topbar, .in-menu #toolbar, .in-menu #toolopts, .in-menu #minimap, .in-menu #worldui, .in-menu #toasts, .in-menu #snack, .in-menu .win, .in-menu #proto { display: none; }
 .dg-case { fill: none; stroke: var(--pane-flat); stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; }
 .dg-line { fill: none; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
 .dg-stop { fill: var(--pane-flat); stroke: var(--text); stroke-width: 3; }

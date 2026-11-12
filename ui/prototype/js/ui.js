@@ -46,6 +46,12 @@
   const fmt = {
     int: n => Math.round(n).toLocaleString("en-GB"),
     money: (n, signed) => (n < 0 ? "−" : signed && n > 0 ? "+" : "") + "£" + Math.abs(Math.round(n)).toLocaleString("en-GB"),
+    /* In dense tables: whole pounds below 100,000, then 118k, then 1.82m (three significant figures). */
+    compact: (n, signed) => {
+      const a = Math.abs(n), sign = n < 0 ? "\u2212" : signed && n > 0 ? "+" : "";
+      if (a < 100000) return fmt.money(n, signed);
+      return sign + "\u00A3" + (a < 1e6 ? Math.round(a / 1000) + "k" : (a / 1e6).toFixed(a < 1e7 ? 2 : 1) + "m");
+    },
     pct: n => Math.round(n) + "%",
     date: d => d.d + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.m] + " " + d.y,
     signCls: n => (n > 0 ? "pos" : n < 0 ? "neg" : ""),
@@ -135,6 +141,13 @@
         this.timer = setTimeout(() => this.show(t), warm ? 60 : 350);
       });
       document.addEventListener("pointerdown", () => this.hide(), true);
+      /* The hover tick: once per control, at most eight a second. */
+      let lastHover = null, lastTick = 0;
+      document.addEventListener("pointerover", e => {
+        const c = e.target.closest && e.target.closest("button, .table tbody tr, .list-row.click, .wlabel");
+        if (c && c !== lastHover && performance.now() - lastTick > 120) { lastTick = performance.now(); sfx("ui.hover"); }
+        lastHover = c;
+      });
       document.addEventListener("keydown", () => this.hide(), true);
       document.addEventListener("wheel", () => this.hide(), true);
     },
@@ -148,6 +161,8 @@
       const r = Stage.rect(t), me = Stage.rect(this.el);
       const side = d.side || (r.y > Stage.h * 0.6 ? "top" : "bottom");
       let x = r.x + r.w / 2 - me.w / 2, y = side === "top" ? r.y - me.h - 8 : r.y + r.h + 8;
+      const strip = document.getElementById("toolopts");            // a build-bar tooltip sits above the options strip, not on it
+      if (strip && !strip.hidden && t.closest("#toolbar")) y = Stage.rect(strip).y - me.h - 6;
       if (side === "left") { x = r.x - me.w - 8; y = r.y + r.h / 2 - me.h / 2; }
       if (side === "right") { x = r.x + r.w + 8; y = r.y + r.h / 2 - me.h / 2; }
       x = Math.max(6, Math.min(Stage.w - me.w - 6, x)); y = Math.max(6, Math.min(Stage.h - me.h - 6, y));
@@ -246,11 +261,21 @@
   function Bar(pct, cls, mark) {
     return h(".bar", { cls, style: { "--v": Math.max(0, Math.min(100, pct)) + "%", "--m": mark != null ? mark + "%" : null } }, h("i"), mark != null && h("b"));
   }
+  /* Text on a line colour is white or near-black, whichever reads better on that colour. */
+  const inkCache = {};
+  function darkInk(n) {
+    if (!(n in inkCache)) {
+      const c = getComputedStyle(document.documentElement).getPropertyValue("--ln-" + n).trim();
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+      inkCache[n] = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.36;
+    }
+    return inkCache[n];
+  }
   function Pill(line, click) {
-    return h("span.pill", { cls: (line.darkInk ? "dark-ink " : "") + (click ? "click" : ""), style: { "--c": "var(--ln-" + line.colour + ")" }, onclick: click }, line.name);
+    return h("span.pill", { cls: (darkInk(line.colour) ? "dark-ink " : "") + (click ? "click" : ""), style: { "--c": "var(--ln-" + line.colour + ")" }, onclick: click }, line.name);
   }
   function Code(line) {
-    return h("span.code", { cls: line.darkInk ? "dark-ink" : "", style: { "--c": "var(--ln-" + line.colour + ")" } }, line.code);
+    return h("span.code", { cls: darkInk(line.colour) ? "dark-ink" : "", style: { "--c": "var(--ln-" + line.colour + ")" } }, line.code);
   }
 
   /* ---------- Sparkline and charts (data drawn by code; never icons or pictures) ---------- */
@@ -258,7 +283,7 @@
   function svg(tag, attrs, ...kids) {
     const el = document.createElementNS(SVG, tag);
     for (const k in attrs || {}) el.setAttribute(k, attrs[k]);
-    kids.flat().forEach(k => k && el.append(k));
+    kids.flat(Infinity).forEach(k => k && el.append(k));
     return el;
   }
   function Spark(values, { w = 56, hgt = 16, cls = "", area = false, zero = false } = {}) {
@@ -369,12 +394,24 @@
       el.style.left = Math.round(Math.max(6, Math.min(Stage.w - me.w - 6, x))) + "px";
       el.style.top = Math.round(Math.max(6, Math.min(Stage.h - me.h - 6, y))) + "px";
       this.onClose = onClose; sfx("ui.menu.open");
+      /* Arrow keys move through the items, Enter picks. */
+      const items = () => [...el.querySelectorAll(".menu-item:not([disabled])")];
+      this._key = e => {
+        if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+        e.preventDefault(); e.stopPropagation();
+        const list = items(), i = list.indexOf(el.querySelector(".is-hot"));
+        if (e.key === "Enter") return i >= 0 && list[i].click();
+        list.forEach(b => b.classList.remove("is-hot"));
+        list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length].classList.add("is-hot");
+      };
+      addEventListener("keydown", this._key, true);
       setTimeout(() => document.addEventListener("pointerdown", this._out = e => { if (!el.contains(e.target)) this.close(); }, true));
     },
     close() {
       if (!this.el) return false;
       this.el.remove(); this.el = null;
       document.removeEventListener("pointerdown", this._out, true);
+      removeEventListener("keydown", this._key, true);
       if (this.onClose) this.onClose(); this.onClose = null;
       return true;
     },

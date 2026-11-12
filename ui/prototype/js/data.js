@@ -142,7 +142,7 @@
   E2040.lines[0].issue = "Too few trains: passengers wait up to 9 minutes at peak times.";
   Object.assign(E2040.vehicles.e3, {
     name: "Meridian No. 3", kind: "maglev", model: "Meridian X4", speed: 486, maxSpeed: 520, load: 312, cap: 380, income: 584000, costs: 96400, profitLast: 742000, reliability: 98, age: 1, life: 30,
-    live: { u: 0.56, v: 0.47, zoom: 1.0 },
+    live: { u: 0.605, v: 0.468, zoom: 1.0 },
     consist: [{ t: "loco", w: 40, name: "Meridian X4 lead car" }, { t: "car", name: "Car 2", load: 82, cap: 95 }, { t: "car", name: "Car 3", load: 88, cap: 95 }, { t: "car", name: "Car 4", load: 79, cap: 95 }, { t: "loco", w: 40, name: "Meridian X4 rear car", load: 63 }],
     cargo: [{ cargo: "passengers", amount: 204, to: "Millford" }, { cargo: "passengers", amount: 108, to: "Ashby" }],
     history: [{ y: 2039, profit: 742000 }, { y: 2040, profit: 487600, partial: true }],
@@ -179,9 +179,9 @@
   E2040.labels = [
     { kind: "town", u: 0.232, v: 0.318, icon: "town", text: "Hollowbrook", n: "48,600", open: ["town", "hollowbrook"], tip: "Town" },
     { kind: "station", u: 0.322, v: 0.438, icon: "station", text: "Hollowbrook", n: "64%", warn: true, open: ["station", "hollowbrook"], tip: "Station" },
-    { kind: "vehicle", u: 0.56, v: 0.40, code: "valley", text: "Meridian No. 3", open: ["vehicle", "e3"], tip: "Train" },
+    { kind: "vehicle", u: 0.60, v: 0.405, code: "valley", text: "Meridian No. 3", open: ["vehicle", "e3"], tip: "Train" },
   ];
-  E2040.callout = { u: 0.368, v: 0.517, text: "Passengers are waiting too long", why: "station" };
+  E2040.callout = { u: 0.40, v: 0.525, text: "Passengers are waiting too long", why: "station" };
 
   /* ---------------- 1960: only the Gazette differs here (a photograph instead of an engraving) ---------------- */
   const E1960 = clone(E1905);
@@ -201,7 +201,7 @@
   G.line = id => G.lines.find(l => l.id === id);
 
   /* Line colours: names and codes for the palette in tokens.css. */
-  window.LINE_COLOURS = [null, "Claret", "Azure", "Sun", "Green", "Violet", "Orange", "Cyan", "Rose", "Navy", "Lime", "Umber", "Slate", "Chalk", "Ink"];
+  window.LINE_COLOURS = [null, "Signal red", "Sky", "Sun", "Jade", "Violet", "Apricot", "Cyan", "Rose", "Navy", "Mint", "Umber", "Slate", "Chalk", "Ink"];
 
   /* The difficulty tiers, from the plan section 7. */
   window.TIERS = [

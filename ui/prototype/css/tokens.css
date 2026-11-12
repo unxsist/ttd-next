@@ -39,10 +39,10 @@
   --ease-in: cubic-bezier(.5, 0, .9, .3);
   --ease-move: cubic-bezier(.3, 0, .1, 1);
 
-  /* Line colours: the same in both themes, see the design system for names, codes and the colour-blind check */
-  --ln-1: #D6374F; --ln-2: #2F8FE8; --ln-3: #F2C230; --ln-4: #25A565; --ln-5: #9166E0; --ln-6: #F47B20;
-  --ln-7: #19BFD3; --ln-8: #E660A8; --ln-9: #2D4C9E; --ln-10: #A5CF3F; --ln-11: #8A5A3B; --ln-12: #66727F;
-  --ln-13: #F4F1EA; --ln-14: #1E232B;
+  /* Line colours: the same in both themes. Tuned by tools/ui/palette_tune.py, checked by tools/ui/palette_check.py. */
+  --ln-1: #BF3024; --ln-2: #71A8FE; --ln-3: #F0D011; --ln-4: #0E9770; --ln-5: #9468E9; --ln-6: #F6A05B;
+  --ln-7: #1BD9EF; --ln-8: #FC5BAC; --ln-9: #1E3D93; --ln-10: #A8FF97; --ln-11: #592F00; --ln-12: #5C6574;
+  --ln-13: #F9F5ED; --ln-14: #191F28;
 }
 
 :root, [data-theme="dark"] {

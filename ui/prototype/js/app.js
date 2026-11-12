@@ -38,4 +38,5 @@
   if (show.includes("tip")) setTimeout(() => Tip.show(document.querySelector("#toolbar .tool:nth-child(3)")), 50);
   if (q.get("screen") && Screens[q.get("screen")]) Screens[q.get("screen")](q.get("arg"));
   if (!CAPTURE) Screens.protoPanel();
+  if (q.has("selftest")) setTimeout(() => document.head.append(Object.assign(document.createElement("script"), { src: "js/selftest.js" })), 300);
 })();

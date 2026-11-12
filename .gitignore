@@ -19,3 +19,4 @@ game/.vs/
 *.suo
 
 # local
+art/2d/**/ref_keyart.png

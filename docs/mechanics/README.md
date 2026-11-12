@@ -31,7 +31,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 10 | [Vehicle life cycle](10-vehicles-lifecycle.md) | Models with jittered introduction and a prototype offer, buying a train for a line, age that costs on every tier, wear and limps from Medium up, one-sentence renewal and replacement policies | Draft 1 |
 | 11 | [Orders and lines](11-orders-and-lines.md) | A line owns stops, a consist and vehicles; automatic load and wait rules; no implicit stops; self-spacing; conditions as sentences; how every OpenTTD order maps | Draft 1 |
 | 12 | [Company finance](12-company-finance.md) | Start with cash and no debt, borrowing offered when needed, a loan limit that grows with the company, linear upkeep, every figure traceable to a line, six answers to running out of money | Draft 1 |
-| 13 | Commands and multiplayer | Lockstep commands, validation, estimates, desync detection, saves, replays | Planned |
+| 13 | [Commands and multiplayer](13-commands-and-multiplayer.md) | Commands planned then applied (estimate equals charge), a fixed tick order, keyed randomness with no stream, per-subsystem state hashes, saves and replays that reproduce exactly, lockstep outline | Draft 1 |
 | 14 | Road vehicles | Road pieces, stops, queuing, overtaking, level crossings, trams | Planned |
 
 M2 ("First Haul") needs 01 to 08.

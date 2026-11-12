@@ -104,7 +104,7 @@
 
   /* ---------------- Lines: the manager ---------------- */
   WM.register("lines", {
-    width: 452,
+    width: 468,
     at: () => ({ x: 8, y: 44 }),
     build() {
       let mode = "all", text = "";

@@ -169,7 +169,7 @@
     worldEl.addEventListener("pointerdown", e => {
       if (e.button !== 0 || !Game.tool) return;
       start = Stage.pt(e); count = 0; worldEl.setPointerCapture(e.pointerId);
-      ghost = h(".ghost"); tag = h(".ghost-tag.pane-over"); add(Stage.el, ghost, tag);
+      ghost = h(".dragline"); tag = h(".dragtag.pane-over"); add(Stage.el, ghost, tag);
     });
     worldEl.addEventListener("pointermove", e => {
       if (!start) return;

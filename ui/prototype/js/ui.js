@@ -465,7 +465,7 @@
       const n = this.list.filter(w => w.kind === kind).length;
       let p = opts.at || (n === 0 && saved) || (def.at ? def.at(me, Stage) : { x: 400, y: 80 });
       p = { x: p.x + (opts.at ? 0 : n * 24), y: p.y + (opts.at ? 0 : n * 24) };
-      this.place(win, p.x, p.y);
+      this.place(win, Math.min(p.x, Stage.w - me.w - 8), Math.max(44, Math.min(p.y, Stage.h - me.h - 8)));
       this.list.push(win);
       if (opts.pinned || (n === 0 && store.get("pinned", {})[kind])) this.pin(win, true, true);
       win.el.addEventListener("pointerdown", () => this.focus(win), true);

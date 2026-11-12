@@ -59,7 +59,7 @@
    1.05
   ]
  },
- "tris": 23748,
+ "tris": 31284,
  "materials": [
   "m_paint_grey",
   "nosnow_black",
@@ -70,11 +70,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 1822712,
+ "bytes": 2289960,
  "problems": [],
  "notes": "Covered van; the sliding doors are modelled closed and do not move. Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_wheelset_a), exported with wagon_coal_a. The hand brake is on the +X side only. Every board is separate geometry; no textures, flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 6.0,
- "tris_all_parts_drawn": 35892,
+ "tris_all_parts_drawn": 43428,
  "material_params": {
   "m_paint_grey": {
    "base_color_linear": [

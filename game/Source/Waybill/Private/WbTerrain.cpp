@@ -428,7 +428,6 @@ static FAutoConsoleCommandWithWorldAndArgs GWbTerraformTest(
 	{
 		if (AWbTerrain* Terrain = AWbTerrain::Get(World))
 		{
-			struct FWbTerrainCommands { static void Start(AWbTerrain* T, int32 Steps) { T->TestSteps = Steps; T->TestFrame = 0; T->TestMs.Reset(); } };
-			FWbTerrainCommands::Start(Terrain, Args.Num() >= 1 ? FCString::Atoi(*Args[0]) : 16);
+			Terrain->StartTerraformTest(Args.Num() >= 1 ? FCString::Atoi(*Args[0]) : 16);
 		}
 	}));

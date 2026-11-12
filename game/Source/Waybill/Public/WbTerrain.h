@@ -49,8 +49,13 @@ public:
 	UTexture2D* GetKindMap() const { return KindMap; }
 
 	/** The kind map's placement, for other materials (water) that want the shore distance. Map metres. */
-	static constexpr double KindMin = -1792.0, KindSize = 4096.0, KindCell = 2.0;
+	static constexpr double KindMin = -1792.0;
+	static constexpr double KindSize = 4096.0;
+	static constexpr double KindCell = 2.0;
 	static constexpr int32 KindN = 2048;
+
+	/** wb.TerraformTest: raise a hill step by step and log what each edit costs. */
+	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); }
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -86,5 +91,4 @@ private:
 	int32 TestSteps = 0;
 	int32 TestFrame = 0;
 	TArray<double> TestMs;
-	friend struct FWbTerrainCommands;
 };

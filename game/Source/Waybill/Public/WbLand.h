@@ -25,7 +25,9 @@ class WAYBILL_API FWbLand
 {
 public:
 	/** The detail region: where shore, bank and flat masks exist. Map metres. */
-	static constexpr double DetailMin = -512.0, DetailSize = 1536.0, DetailCell = 2.0;
+	static constexpr double DetailMin = -512.0;
+	static constexpr double DetailSize = 1536.0;
+	static constexpr double DetailCell = 2.0;
 	static constexpr int32 DetailN = 768;
 	/** How far the water surface sits below its tile level, so banks show. */
 	static constexpr double WaterDrop = 0.35;

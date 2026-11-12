@@ -1,3 +1,7 @@
 # Generated on the build PC by Tools/Pc/stage-data.ps1 (copies of../content and the asset sidecars)
 Content/Data/content/
 Content/Data/sidecars/
+
+# Generated on the build PC by Tools/Pc/trust.ps1
+Source/WbNonce/
+Source/*/Private/WbNonce.gen.cpp

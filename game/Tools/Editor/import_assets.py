@@ -28,7 +28,6 @@ MANIFEST = os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
 PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_", "M_Foliage"), ("emit_", "M_Emit"), ("m_", "M_Asset")]
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
-SMS = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 
 
 def master_for(slot):
@@ -119,7 +118,6 @@ def import_one(category, asset_id, glb, sidecar, force):
     # Materials: one instance of a master per slot, with the textures the glTF brought.
     slots = mesh.get_editor_property("static_materials")
     low_id = asset_id.lower()
-    translucent = False
     for index, slot in enumerate(slots):
         slot_name = str(slot.get_editor_property("material_slot_name"))
         imported = slot.get_editor_property("material_interface")
@@ -144,11 +142,11 @@ def import_one(category, asset_id, glb, sidecar, force):
         mi = make_instance(unreal.load_asset(f"{MAT}/{master_name}"), folder, f"MI_{asset_id}_{name}", scalars=scalars, vectors=vectors, textures=params)
         mesh.set_material(index, mi)
 
-    # Nanite, with a modest fallback mesh for ray tracing and Lumen's surface cache.
+    # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     settings = mesh.get_editor_property("nanite_settings")
-    settings.set_editor_property("enabled", not translucent)
-    settings.set_editor_property("fallback_relative_error", 2.0)
-    SMS.set_nanite_settings(mesh, settings, apply_changes=True)
+    if not settings.get_editor_property("enabled"):
+        settings.set_editor_property("enabled", True)
+        mesh.set_editor_property("nanite_settings", settings)
     EAL.set_metadata_tag(mesh, "wb_src_mtime", stamp)
     EAL.save_directory(folder, only_if_is_dirty=False, recursive=True)
     return mesh, True

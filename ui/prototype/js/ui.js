@@ -395,11 +395,10 @@
       el.style.top = Math.round(Math.max(6, Math.min(Stage.h - me.h - 6, y))) + "px";
       this.onClose = onClose; sfx("ui.menu.open");
       /* Arrow keys move through the items, Enter picks. */
-      const items = () => [...el.querySelectorAll(".menu-item:not([disabled])")];
       this._key = e => {
         if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
         e.preventDefault(); e.stopPropagation();
-        const list = items(), i = list.indexOf(el.querySelector(".is-hot"));
+        const list = [...el.querySelectorAll(".menu-item:not([disabled])")], i = list.indexOf(el.querySelector(".is-hot"));
         if (e.key === "Enter") return i >= 0 && list[i].click();
         list.forEach(b => b.classList.remove("is-hot"));
         list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length].classList.add("is-hot");

@@ -1,0 +1,33 @@
+{
+ "id": "prop_rail_crossing_gate_leaf",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.01,
+   -0.075,
+   0.2093
+  ],
+  "max": [
+   2.9984,
+   0.068,
+   1.5312
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 912,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2193608,
+ "problems": [],
+ "notes": "Moving part of prop_rail_crossing_gate: the gate leaf, origin on the hinge axis at ground level, lying along +X.",
+ "leaf_length": 3.0,
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

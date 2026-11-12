@@ -1,0 +1,34 @@
+{
+ "id": "prop_rail_signal_semaphore_a_arm",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.28,
+   -0.03,
+   -0.405
+  ],
+  "max": [
+   0.49,
+   0.03,
+   0.1372
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 840,
+ "materials": [
+  "m_rail_trim",
+  "glass_rail_red",
+  "glass_rail_green"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2156572,
+ "problems": [],
+ "notes": "Moving part of prop_rail_signal_semaphore_a: the arm with its spectacle, origin at the pivot, horizontal (danger).",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

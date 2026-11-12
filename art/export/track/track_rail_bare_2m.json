@@ -1,0 +1,37 @@
+{
+ "id": "track_rail_bare_2m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 2.0,
+ "bounds": {
+  "min": [
+   0.7175,
+   0.0,
+   0.2979
+  ],
+  "max": [
+   0.7964,
+   2.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 512,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7503480,
+ "problems": [],
+ "notes": "One bare rail in the right-hand position, no chairs: for stock rails beside the switch blades, closure rails and anywhere the renderer places track_chair itself. Tiles along Y.",
+ "rail_top": 0.45,
+ "gauge": 1.435,
+ "tiles_along_y": true,
+ "bend_loop_spacing": 0.25,
+ "side": "+X (the right-hand rail); mirror in X for the left",
+ "texture_sets": [
+  "track_trim"
+ ]
+}

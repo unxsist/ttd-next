@@ -64,7 +64,7 @@ SRC = {  # GPT image sources: (path, tile size in metres)
     "steel": ("art/2d/track/steel/rail_steel.png", 0.5),
     "paint_white": ("art/2d/track/paint_white/paint_white_timber.png", 1.0),
     "endgrain": ("art/2d/track/endgrain/timber_endgrain.png", 0.5),
-    "brick": ("art/2d/world/brick_red/brick_red.png", 2.0),
+    "brick": ("art/2d/track/brick/brick.png", 1.0),
 }
 PLACEHOLDER_COLOUR = {"ballast": (0.52, 0.49, 0.44), "timber": (0.36, 0.26, 0.18), "iron": (0.40, 0.27, 0.19), "steel": (0.76, 0.75, 0.73),
                       "paint_white": (0.9, 0.88, 0.82), "endgrain": (0.38, 0.28, 0.2), "brick": (0.58, 0.3, 0.22)}
@@ -72,12 +72,12 @@ PLACEHOLDER_COLOUR = {"ballast": (0.52, 0.49, 0.44), "timber": (0.36, 0.26, 0.18
 STRIPS = [
     ("timber", 1.5, "timber", {"normal": 1.15, "rough": 0.86, "grade": "sleeper"}),
     ("iron", 0.5, "iron", {"normal": 0.4, "rough": 0.78, "grade": "rust"}),
-    ("iron_dark", 0.125, "iron", {"normal": 0.4, "rough": 0.6, "grade": "black"}),
+    ("paint", 0.1875, "iron", {"normal": 0.3, "rough": 0.45, "grade": "paint"}),
     ("steel", 0.125, "steel", {"normal": 0.35, "rough": 0.3, "metal": 1.0}),
     ("white", 0.375, "paint_white", {"normal": 0.9, "rough": 0.62}),
     ("red", 0.125, "paint_white", {"normal": 0.9, "rough": 0.55, "grade": "red"}),
     ("endgrain", 0.5, "endgrain", {"normal": 1.4, "rough": 0.9, "heal": False, "grade": "sleeper"}),
-    ("brick", 0.375, "brick", {"normal": 1.3, "rough": 0.88}),
+    ("brick", 0.375, "brick", {"normal": 1.3, "rough": 0.88, "heal": False, "within": True}),
 ]
 GUTTER = 16
 ATLAS = {}        # filled by textures(): {"strips": {name: {"v0", "v1", "h_m", "y0", "y1"}}, "placeholders": [...]}
@@ -118,8 +118,8 @@ def _grade(a, kind):
         lin = lin * np.array((0.86, 0.84, 0.86), np.float32) * 1.12
     elif kind == "rust":       # rail sides on a well-kept line: a warm, clean orange-brown (the concept), not chocolate
         lin = (y + (lin - y) * 1.18) * np.array((1.42, 1.22, 1.05), np.float32)
-    elif kind == "black":      # black-painted ironwork: the iron swatch's mottle, very dark and nearly neutral
-        lin = (y + (lin - y) * 0.2) * 0.16 + 0.006
+    elif kind == "paint":      # satin paint on ironwork: the iron swatch's faint mottle in neutral light grey; the vertex tint gives the colour
+        lin = np.clip(0.62 * (1.0 + (y / max(float(y.mean()), 1e-4) - 1.0) * 0.35), 0.0, 1.0) * np.ones(3, np.float32)
     elif kind == "red":        # signal red over the painted-wood grain
         lin = y / max(float(y.mean()), 1e-4) * np.array((0.50, 0.035, 0.03), np.float32)
     return img.to_srgb(np.clip(lin, 0.0, 1.0))
@@ -189,13 +189,27 @@ def textures(force=False):
             if ph:
                 placeholders.append(key)
             tile_px = int(round(SRC[key][1] * PX_PER_M))
-            a, _, _, _, inf = tex.process_swatch(rgb, SRC[key][1], tile_px, do_heal=opt.get("heal", True) and not ph, delight_radius=0.125 if key != "endgrain" else 0.3)
+            a, _, _, _, inf = tex.process_swatch(rgb, SRC[key][1], tile_px, do_heal=opt.get("heal", True) and not ph,
+                                                 delight_radius=0.3 if key in ("endgrain", "brick") else 0.125)
             info[key] = inf
             cache[key] = a
         a = cache[key]
         if opt.get("grade"):
             a = _grade(a, opt["grade"])
         h_px = int(round(h_m * PX_PER_M))
+        if name == "brick" and key not in placeholders:
+            # the strip must hold a whole number of courses, so stacked lengths of brickwork carry their courses through
+            prof = img.luma(a).mean(1)
+            prof = prof - prof.mean()
+            ac = np.correlate(np.concatenate([prof, prof]), prof, mode="valid")[:len(prof)]
+            lo_, hi_ = int(0.045 * PX_PER_M), int(0.11 * PX_PER_M)
+            lag = lo_ + int(np.argmax(ac[lo_:hi_]))
+            courses = max(1, int(round(a.shape[0] / lag)))
+            period = a.shape[0] / courses
+            n_c = max(k for k in (4, 2, 1) if k * period <= 206 or k == 1)      # an even number of courses, so the bond alternates when lengths are stacked
+            h_px = int(round(n_c * period))
+            h_m = h_px / PX_PER_M
+            info["brick_courses"] = {"per_tile": courses, "in_strip": n_c, "course_m": round(period / PX_PER_M, 4)}
         reps_x = int(math.ceil(S / a.shape[1]))
         reps_y = int(math.ceil(h_px / a.shape[0]))
         block = np.tile(a, (reps_y, reps_x, 1))[:h_px, :S]
@@ -212,7 +226,8 @@ def textures(force=False):
             for arr in (albedo, normal, orm):
                 arr[ypx - g] = arr[ypx]
                 arr[ypx + h_px + g - 1] = arr[ypx + h_px - 1]
-        strips[name] = {"y0": ypx, "y1": ypx + h_px, "v0": 1.0 - (ypx + h_px) / S, "v1": 1.0 - ypx / S, "h_m": h_m, "source": key}
+        strips[name] = {"y0": ypx, "y1": ypx + h_px, "v0": 1.0 - (ypx + h_px) / S, "v1": 1.0 - ypx / S, "h_m": h_m, "source": key, "tile_m": SRC[key][1],
+                        "within": bool(opt.get("within"))}
         ypx += h_px + GUTTER
         if ypx > S:
             raise ValueError("trim sheet overflow")
@@ -226,6 +241,9 @@ def textures(force=False):
         json.dump(ATLAS, f, indent=1)
     print("textures: done; placeholders:", ATLAS["placeholders"] or "none")
     for k, v in info.items():
+        if "seam_before" not in v:
+            print(f"  {k}: {v}")
+            continue
         print(f"  {k}: seam {v['seam_before']['score']} -> {v['seam_after']['score']}, gates {v['gates']}")
     return ATLAS
 
@@ -357,7 +375,7 @@ def box_map(ob, strip, grain="X", seed=0, end_strip=None, mat=None):
     direction gets its own random place on the strip. Call it per piece, before joining."""
     P, N, total = _loop_data(ob)
     g = "XYZ".index(grain)
-    rs = np.random.RandomState(seed * 7919 + 13)
+    rs = np.random.RandomState(abs(seed * 7919 + 13) % (2 ** 31))
     dom = np.argmax(np.abs(N), axis=1)
     uvs = np.zeros((len(P), 2), np.float64)
     s = ATLAS["strips"][strip]
@@ -375,7 +393,12 @@ def box_map(ob, strip, grain="X", seed=0, end_strip=None, mat=None):
                     a0 = a0 * (s["h_m"] - 0.004) / ext
                     ext = s["h_m"] - 0.004
                 band = rs.uniform(0.002, max(s["h_m"] - ext - 0.002, 0.002))
-                uvs[m, 0] = (along - along.min() + rs.uniform(0, ATLAS_M)) / ATLAS_M
+                run = float(along.max() - along.min())
+                if s.get("within") and run <= s["tile_m"]:        # a source that does not tile along U: stay inside one copy of it
+                    u0 = rs.randint(0, int(ATLAS_M / s["tile_m"])) * s["tile_m"] + rs.uniform(0, s["tile_m"] - run)
+                else:
+                    u0 = rs.uniform(0, ATLAS_M)
+                uvs[m, 0] = (along - along.min() + u0) / ATLAS_M
                 uvs[m, 1] = strip_v(strip, band, a0)
             else:
                 es_name = end_strip or strip
@@ -393,7 +416,11 @@ def box_map(ob, strip, grain="X", seed=0, end_strip=None, mat=None):
                     if e2 > es["h_m"] - 0.004:
                         p2 = p2 * (es["h_m"] - 0.004) / e2
                         e2 = es["h_m"] - 0.004
-                    uvs[m, 0] = (p1 + rs.uniform(0, ATLAS_M)) / ATLAS_M
+                    if es.get("within") and e1 <= es["tile_m"]:
+                        u0 = rs.randint(0, int(ATLAS_M / es["tile_m"])) * es["tile_m"] + rs.uniform(0, es["tile_m"] - e1)
+                    else:
+                        u0 = rs.uniform(0, ATLAS_M)
+                    uvs[m, 0] = (p1 + u0) / ATLAS_M
                     uvs[m, 1] = strip_v(es_name, rs.uniform(0.002, max(es["h_m"] - e2 - 0.002, 0.002)), p2)
     compat.set_uv_data(ob, uvs)
     if mat:
@@ -408,7 +435,7 @@ def metre_map(ob, strip, along="v", seed=0, mat=None, fit=False):
     a = uv[:, 1] if along == "v" else uv[:, 0]
     b = uv[:, 0] if along == "v" else uv[:, 1]
     s = ATLAS["strips"][strip]
-    rs = np.random.RandomState(seed * 104729 + 7)
+    rs = np.random.RandomState(abs(seed * 104729 + 7) % (2 ** 31))
     b0 = b - b.min()
     ext = float(b0.max())
     if ext > s["h_m"] - 0.004 or fit:
@@ -476,6 +503,16 @@ def get_colour(ob):
 def set_colour(ob, a):
     ob.data.color_attributes["Color"].data.foreach_set("color", np.asarray(a, np.float32).ravel())
     ob.data.update()
+
+
+# tints for the neutral "paint" strip and the white paint strip (linear RGB multipliers)
+BLACK = (0.045, 0.045, 0.05)
+GREEN = (0.045, 0.16, 0.085)        # the company's bottle green
+RED = (0.98, 0.10, 0.075)           # signal red on the paint strip
+GREY = (0.33, 0.33, 0.34)
+WHITE = (1.0, 0.99, 0.96)           # on the white strip
+TAR = (0.42, 0.40, 0.42)            # on the timber strip: tarred or very old timber
+OAK = (0.86, 0.66, 0.40)            # on the white strip: bare weathered oak or larch
 
 
 # ---------------------------------------------------------------- small builders
@@ -613,7 +650,7 @@ def dome_bolt(at, r=0.015, h=0.014, name="bolt", segs=8, up=(0, 0, 1)):
 def export_part(ob, asset_id, category, **kw):
     """wb.export_asset with the kit's defaults: vertex colour on. Notes placeholder textures in the sidecar."""
     notes = kw.pop("notes", "")
-    if ATLAS.get("placeholders"):
+    if ATLAS.get("placeholders") and (category == "prop" or ATLAS["placeholders"] != ["brick"]):
         notes = (notes + " " if notes else "") + f"PLACEHOLDER TEXTURES in use for: {', '.join(ATLAS['placeholders'])}."
     extra = kw.pop("extra", {}) or {}
     extra.setdefault("texture_sets", sorted({"track_ballast" if m.name == "m_track_ballast" else "track_trim" if m.name == "m_track_trim" else "rail_trim"

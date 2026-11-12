@@ -1,0 +1,32 @@
+{
+ "id": "prop_rail_gradient_post",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.7836,
+   -0.0945,
+   -0.2
+  ],
+  "max": [
+   0.7836,
+   0.0945,
+   1.47
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 336,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2132448,
+ "problems": [],
+ "notes": "Gradient post, blank arms. Front (-Y) faces the track; the arms run along the line (X).",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

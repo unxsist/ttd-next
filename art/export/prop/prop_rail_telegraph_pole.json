@@ -1,0 +1,74 @@
+{
+ "id": "prop_rail_telegraph_pole",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.7408,
+   -0.1377,
+   -0.3
+  ],
+  "max": [
+   0.8162,
+   0.2185,
+   7.46
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "wire_0": [
+   -0.6227,
+   -0.0074,
+   7.125
+  ],
+  "wire_1": [
+   -0.2627,
+   -0.0074,
+   7.125
+  ],
+  "wire_2": [
+   0.3373,
+   -0.0074,
+   7.125
+  ],
+  "wire_3": [
+   0.6973,
+   -0.0074,
+   7.125
+  ],
+  "wire_4": [
+   -0.4853,
+   -0.0148,
+   6.625
+  ],
+  "wire_5": [
+   -0.1853,
+   -0.0148,
+   6.625
+  ],
+  "wire_6": [
+   0.2547,
+   -0.0148,
+   6.625
+  ],
+  "wire_7": [
+   0.5547,
+   -0.0148,
+   6.625
+  ]
+ },
+ "tris": 1468,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2182652,
+ "problems": [],
+ "notes": "Telegraph pole, no wires: anchors wire_0..7 are the insulator tops (upper arm 0..3, lower arm 4..7, -X to +X). The cross-arms are on the -Y face and run along X: turn the pole so X is square to the line of poles.",
+ "height": 7.46,
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "id": "track_check_rail_2m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 2.0,
+ "bounds": {
+  "min": [
+   -0.705,
+   0.0,
+   0.257
+  ],
+  "max": [
+   -0.505,
+   2.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1532,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7571608,
+ "problems": [],
+ "notes": "One check rail, 2 m, both ends flared: it does not tile. Lay it like a panel (y = 0 to 2 along the track, same centre line) opposite a crossing or round a tight curve.",
+ "flangeway": 0.045,
+ "side": "-X (inside the left running rail); mirror in X for the right",
+ "bracket_ys": [
+  0.3333,
+  1.0,
+  1.6667
+ ],
+ "rail_top": 0.45,
+ "bend_loop_spacing": 0.125,
+ "texture_sets": [
+  "track_trim"
+ ]
+}

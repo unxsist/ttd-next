@@ -34,6 +34,7 @@ FAST = "fast" in kit.ARGS
 SAMPLES = 40 if FAST else 128
 T0 = time.time()
 MADE = {}       # asset id -> (object, sidecar)
+SKIP_EXPORT = [False]
 
 
 def want(stage):
@@ -45,7 +46,7 @@ def log(msg):
 
 
 def export(ob, asset_id, category, **kw):
-    if not EXPORT:
+    if not EXPORT or SKIP_EXPORT[0]:
         MADE[asset_id] = (ob, {"tris": shapes.tri_count(ob)})
         log(f"{asset_id}: {shapes.tri_count(ob)} tris (not exported)")
         return None
@@ -137,6 +138,7 @@ def do_plain():
            notes="One chair with key and bolts, for junction timbers. Origin under the centre of the rail foot in plan, z = 0 at the terrain surface; the rail runs along Y; the key is on +X "
                  "(the outside of a right-hand rail): mirror in X for a left-hand rail.")
     made["chair"] = (cho, 0.0)
+    hide(cho)
     shapes.remove(floor_)
     return made
 
@@ -218,12 +220,21 @@ def sheet(parts_fn, name, title, rep=None, rubric="prop"):
 
 
 def main():
-    made = {}
-    if want("plain") or want("review") or want("family"):
-        made = do_plain()
+    SKIP_EXPORT[0] = not want("plain")       # the later stages always need the plain parts (and their reference end colours), but not their export
+    made = do_plain()
+    SKIP_EXPORT[0] = False
     if want("review"):
         review_plain(made)
-    if want("junction") or want("variants") or want("props") or want("family"):
+    if "sheets" in ONLY:
+        log("critique sheet: track_panel_a")
+        ob = made["a"][0]
+        hide(ob, False)
+        try:
+            rig.critique_sheet([ob], wb.out("sheet", "track_panel_a_sheet.png"), "TRACK PANEL A", rubric=rig.RUBRICS["prop"], fast=FAST)
+        except Exception as e:  # noqa: BLE001
+            log(f"critique sheet failed: {e!r}")
+        hide(ob)
+    if want("junction") or want("variants") or want("props") or want("family") or "sheets" in ONLY:
         import stages
         stages.run(sys.modules[__name__], made)
     log("build_all finished; placeholders: " + (", ".join(kit.ATLAS.get("placeholders", [])) or "none"))

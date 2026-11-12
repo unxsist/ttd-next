@@ -1,0 +1,45 @@
+{
+ "id": "prop_rail_water_crane",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.36,
+   -0.36,
+   -0.12
+  ],
+  "max": [
+   2.42,
+   0.36,
+   3.8
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "spout": [
+   2.34,
+   -0.015,
+   1.98
+  ],
+  "valve_wheel": [
+   0.0,
+   -0.3,
+   1.18
+  ]
+ },
+ "tris": 1884,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2174672,
+ "problems": [],
+ "notes": "Water column. Origin at the column's base. The arm is parked along +X, parallel to the track; the track is on the -Y side, its centre line about 2.6 m away.",
+ "height": 3.8,
+ "origin": "column base (not the footprint centre: the arm reaches 2.4 m to +X)",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

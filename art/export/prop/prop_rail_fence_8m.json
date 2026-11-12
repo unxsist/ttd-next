@@ -1,0 +1,48 @@
+{
+ "id": "prop_rail_fence_8m",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": 8.0,
+ "bounds": {
+  "min": [
+   -4.0001,
+   -0.0783,
+   -0.22
+  ],
+  "max": [
+   4.0001,
+   0.0736,
+   1.3991
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1072,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2148948,
+ "problems": [],
+ "notes": "Post-and-wire lineside fence, 8 m along X (x = -4 to 4), tiles end to end. The wires are on the -Y face of the posts: that side faces the railway.",
+ "tiles_along": "X",
+ "post_xs": [
+  -3.0,
+  -1.0,
+  1.0,
+  3.0
+ ],
+ "wire_zs": [
+  0.24,
+  0.44,
+  0.64,
+  0.84,
+  1.04,
+  1.22
+ ],
+ "height": 1.37,
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

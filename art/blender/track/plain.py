@@ -161,7 +161,7 @@ def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, na
     total = np.empty(len(me.polygons), np.int32)
     me.polygons.foreach_get("loop_total", total)
     side_loops = int(total[:n_side].sum())
-    rs = np.random.RandomState(seed * 31 + 5)
+    rs = np.random.RandomState(abs(seed * 31 + 5) % (2 ** 31))
     s = kit.ATLAS["strips"]["timber"]
     per = uv[:side_loops, 0]
     band = rs.uniform(0.01, s["h_m"] - float(per.max()) - 0.01)
@@ -254,9 +254,9 @@ def rail_profile(scale_head=1.0, drop=0.0):
     return np.array(pts), is_top
 
 
-def rail_ring_xz(side, profile):
+def rail_ring_xz(side, profile, cant=True):
     """Places the canted profile for the right (+1) or left (-1) rail: gauge face at +-GAUGE/2, highest point at RAIL_TOP."""
-    th = side * CANT
+    th = side * CANT if cant else 0.0
     x = profile[:, 0] * math.cos(th) - profile[:, 1] * math.sin(th)
     z = profile[:, 0] * math.sin(th) + profile[:, 1] * math.cos(th)
     head = profile[:, 1] > 0.115 * RAIL_H / 0.150
@@ -268,41 +268,53 @@ def rail_ring_xz(side, profile):
     return x, z
 
 
-def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25, name="rail", shade=1.0, path=None, profile_fn=None):
+def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25, name="rail", shade=1.0, path=None, profile_fn=None, cant=True, xfit=None,
+               xscale=None, dzf=None, polished=True):
     """One rail between y0 and y1 with an edge loop every `seg` metres (so the panel bends smoothly). The running surface maps to polished
-    steel, everything else to rail iron. path(y) -> (dx, dz) offsets the section (switch blades, wing rails); profile_fn(t) -> (profile, is_top)."""
+    steel, everything else to rail iron. path(y) -> (dx, dz) offsets the section; xfit(y) puts a head face on a line (blades, wing rails);
+    xscale(t) planes the section narrower; dzf(y) lowers it; cant=False stands it upright."""
     n = max(1, int(round((y1 - y0) / seg)))
     ys = np.linspace(y0, y1, n + 1)
     prof, is_top = rail_profile()
+    if not polished:
+        is_top = [False] * len(is_top)
     rings = []
     for i, y in enumerate(ys):
         p = prof
         if profile_fn:
             p, is_top = profile_fn(i / n)
-        x, z = rail_ring_xz(side, p)
+        if xscale:                                   # a planed section (switch blades, crossing noses): the whole profile narrower
+            p = p.copy()
+            p[:, 0] *= xscale(i / n)
+        x, z = rail_ring_xz(side, p, cant)
         if path:
             dx, dz = path(y)
             x, z = x + dx, z + dz
+        if xfit:                                     # put one face of the head on a line: xfit(y) -> ("min" | "max", x)
+            which, val = xfit(y)
+            hd = p[:, 1] > 0.115 * RAIL_H / 0.150
+            x = x + (val - (x[hd].min() if which == "min" else x[hd].max()))
+        if dzf:
+            z = z + dzf(y)
         rings.append(np.stack([x, np.full(len(x), y), z], 1))
     R = np.array(rings)
     m = R.shape[1]
     V = R.reshape(-1, 3)
     seglen = np.hypot(np.diff(np.append(prof[:, 0], prof[0, 0])), np.diff(np.append(prof[:, 1], prof[0, 1])))
-    rs = np.random.RandomState(seed * 13 + 3)
+    rs = np.random.RandomState(abs(seed * 13 + 3) % (2 ** 31))
     u_off = rs.uniform(0, kit.ATLAS_M)
     # across coordinates: the top run in the steel strip, the two sides in two bands of the iron strip
     top_idx = [j for j in range(m) if is_top[j]]
-    t0 = top_idx[0]
     arc_top = {}
     acc = 0.0
     for j in top_idx:
         arc_top[j] = acc
         acc += seglen[j]
-    top_len = acc
+    top_len = max(acc, 1e-6)
     arcs = {}
     acc = 0.0
-    j = (top_idx[-1] + 1) % m
-    while not is_top[j]:
+    j = (top_idx[-1] + 1) % m if top_idx else 0
+    for _ in range(m - len(top_idx)):
         arcs[j] = acc
         acc += seglen[j]
         j = (j + 1) % m
@@ -345,9 +357,10 @@ def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25,
     for j in top_idx:
         top_pts.add(j)
         top_pts.add((j + 1) % m)
-    idx = np.array(sorted(top_pts))
+    idx = np.array(sorted(top_pts), dtype=int)
     for i in range(n + 1):
-        col[i * m + idx] = 1.0
+        if len(idx):
+            col[i * m + idx] = 1.0
     me = ob.data
     ca = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
     ca.data.foreach_set("color", np.concatenate([col, np.ones((len(V), 1), np.float32)], 1).ravel())

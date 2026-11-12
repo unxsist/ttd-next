@@ -1,0 +1,61 @@
+{
+ "id": "prop_rail_point_lever",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.46,
+   -1.25,
+   -0.064
+  ],
+  "max": [
+   0.46,
+   0.6532,
+   0.43
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "prop_rail_point_lever_arm",
+   "kind": "rotor",
+   "at": [
+    0.0,
+    0.0,
+    0.36
+   ],
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "rest_deg": -38.0,
+   "thrown_deg": 38.0
+  }
+ ],
+ "anchors": {
+  "rod_end": [
+   0.0,
+   -1.25,
+   0.272
+  ],
+  "arm_pivot": [
+   0.0,
+   0.0,
+   0.36
+  ]
+ },
+ "tris": 552,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2141684,
+ "problems": [],
+ "notes": "Ground lever for hand points. Front (-Y) faces the track: its rod reaches 1.25 m toward it and meets the blades' drive rod (track_point_blades.drive_rod_end) when the lever stands 2.87 m from the track centre line, level with the toe + 0.03 m. The arm swings parallel to the track between rest_deg and thrown_deg about +Y.",
+ "origin": "centre of the lever's base (not the footprint centre: the rod reaches 1.25 m to -Y)",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

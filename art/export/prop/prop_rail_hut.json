@@ -1,0 +1,48 @@
+{
+ "id": "prop_rail_hut",
+ "category": "prop",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.136,
+   -1.5637,
+   -0.125
+  ],
+  "max": [
+   2.136,
+   1.5637,
+   3.7545
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -0.134,
+   -1.3002,
+   0.0
+  ],
+  "chimney_a": [
+   1.826,
+   -0.0002,
+   3.7745
+  ]
+ },
+ "tris": 3452,
+ "materials": [
+  "m_rail_trim",
+  "glass_rail_lamp"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2551836,
+ "problems": [],
+ "notes": "Platelayers' hut of old sleepers, 4.0 x 3.1 m over the roof and chimney. Door and window on the front (-Y), which faces the track. Brick chimney on +X.",
+ "height": 3.9,
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

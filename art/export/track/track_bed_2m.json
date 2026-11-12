@@ -25,7 +25,7 @@
  "textures": 3,
  "bytes": 6995184,
  "problems": [],
- "notes": "Ballast only: the bed of the 2 m panels. The ballast banks up against sleepers at sleeper_ys and its baked AO has their contact shadow there, so put timbers at those positions. PLACEHOLDER TEXTURES in use for: brick.",
+ "notes": "Ballast only: the bed of the 2 m panels. The ballast banks up against sleepers at sleeper_ys and its baked AO has their contact shadow there, so put timbers at those positions.",
  "rail_top": 0.45,
  "gauge": 1.435,
  "sleeper_spacing": null,

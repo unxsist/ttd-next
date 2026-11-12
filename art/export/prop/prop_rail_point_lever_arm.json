@@ -1,0 +1,32 @@
+{
+ "id": "prop_rail_point_lever_arm",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.16,
+   -0.05,
+   -0.1
+  ],
+  "max": [
+   0.16,
+   0.05,
+   1.15
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 352,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2113620,
+ "problems": [],
+ "notes": "Moving part of prop_rail_point_lever: the lever arm, origin at the pivot, standing straight up.",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

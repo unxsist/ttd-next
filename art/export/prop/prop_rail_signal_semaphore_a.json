@@ -1,0 +1,63 @@
+{
+ "id": "prop_rail_signal_semaphore_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.21,
+   -0.2025,
+   -0.25
+  ],
+  "max": [
+   0.785,
+   1.0722,
+   7.16
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "prop_rail_signal_semaphore_a_arm",
+   "kind": "rotor",
+   "at": [
+    0.0,
+    -0.17,
+    5.75
+   ],
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "rest_deg": 0.0,
+   "clear_deg": -50.0
+  }
+ ],
+ "anchors": {
+  "light_lamp": [
+   0.36,
+   -0.146,
+   5.75
+  ],
+  "arm_pivot": [
+   0.0,
+   -0.17,
+   5.75
+  ]
+ },
+ "tris": 1590,
+ "materials": [
+  "m_rail_trim",
+  "emit_rail_lamp"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2206716,
+ "problems": [],
+ "notes": "Lower-quadrant home signal. Origin at the post's base. Front (-Y) faces the approaching train; the arm points to -X; it stands on the left of its track. The arm drops to clear: rotate the arm part by clear_deg about +Y at the pivot; the green glass then stands before the lamp (anchor light_lamp).",
+ "height": 7.16,
+ "origin": "post base (not the footprint centre: the ladder leans back to +Y)",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

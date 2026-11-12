@@ -1,0 +1,32 @@
+{
+ "id": "prop_rail_milepost",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2985,
+   -0.1694,
+   -0.2
+  ],
+  "max": [
+   0.2985,
+   0.1694,
+   1.07
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 288,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2129352,
+ "problems": [],
+ "notes": "Milepost, blank faces angled to both directions of the line. Front (-Y) faces the track.",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

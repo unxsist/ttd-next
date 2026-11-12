@@ -1,0 +1,60 @@
+{
+ "id": "prop_rail_crossing_gate",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1725,
+   -0.135,
+   -0.25
+  ],
+  "max": [
+   0.1725,
+   0.135,
+   1.81
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "prop_rail_crossing_gate_leaf",
+   "kind": "rotor",
+   "at": [
+    0.1525,
+    0.0,
+    0.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "rest_deg": 0.0,
+   "swing_deg": [
+    -90.0,
+    90.0
+   ]
+  }
+ ],
+ "anchors": {
+  "hinge": [
+   0.1525,
+   0.0,
+   0.0
+  ]
+ },
+ "tris": 200,
+ "materials": [
+  "m_rail_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2108432,
+ "problems": [],
+ "notes": "Level-crossing gate: the post is this mesh, the leaf its moving part. At rest the leaf lies along +X from the hinge (3 m): two gates close a 6 m road, four a crossing. The red disc faces -Y.",
+ "leaf_length": 3.0,
+ "height": 1.81,
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

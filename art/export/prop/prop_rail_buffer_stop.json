@@ -1,0 +1,45 @@
+{
+ "id": "prop_rail_buffer_stop",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": 2.8,
+ "bounds": {
+  "min": [
+   -1.3139,
+   -1.434,
+   -0.1239
+  ],
+  "max": [
+   1.3127,
+   1.3936,
+   2.0188
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "buffer_face": [
+   0.0,
+   -1.4,
+   1.5
+  ],
+  "light_lamp": [
+   0.0,
+   -1.341,
+   1.8
+  ]
+ },
+ "tris": 3614,
+ "materials": [
+  "m_rail_trim",
+  "glass_rail_red"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 2301652,
+ "problems": [],
+ "notes": "Rail-built buffer stop over the last 2.8 m of a track: the beam toward -Y, where the train comes from. Its frame stands outside the running rails (x = +-1.02), so the plain panel under it can run through to y = +1.4.",
+ "stands_on": "track: origin on the centre line, z = 0 at the terrain surface",
+ "texture_sets": [
+  "rail_trim"
+ ]
+}

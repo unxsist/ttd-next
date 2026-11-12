@@ -1,0 +1,61 @@
+{
+ "id": "prop_rail_crossing_deck",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0374,
+   -3.1079,
+   -0.1468
+  ],
+  "max": [
+   4.0349,
+   3.1082,
+   0.5274
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "gate_post_0": [
+   -2.75,
+   -3.25,
+   0.0
+  ],
+  "gate_post_1": [
+   -2.75,
+   3.25,
+   0.0
+  ],
+  "gate_post_2": [
+   2.75,
+   -3.25,
+   0.0
+  ],
+  "gate_post_3": [
+   2.75,
+   3.25,
+   0.0
+  ]
+ },
+ "tris": 3540,
+ "materials": [
+  "m_rail_trim",
+  "m_track_ballast"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 8805528,
+ "problems": [],
+ "notes": "Timber level-crossing deck for one track. The road runs along X from x = -4 to 4 and is 6 m wide (y = -3 to 3); the track runs along Y under it. Lay it over plain panels: the baulks stand between and outside the rails, flush with the rail top; the stone ramps (ballast material) cover the shoulders and fall to the road at x = +-4.",
+ "road_along": "X",
+ "road_length": 8.0,
+ "road_width": 6.0,
+ "deck_top": 0.446,
+ "flangeway": 0.07,
+ "stands_on": "a plain track panel: origin on the track centre line",
+ "texture_sets": [
+  "rail_trim",
+  "track_ballast"
+ ]
+}

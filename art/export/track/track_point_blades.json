@@ -1,0 +1,52 @@
+{
+ "id": "track_point_blades",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 3.0,
+ "bounds": {
+  "min": [
+   -0.9475,
+   -0.004,
+   0.2495
+  ],
+  "max": [
+   1.655,
+   3.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3840,
+ "materials": [
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7746368,
+ "problems": [],
+ "notes": "A pair of switch blades with two stretcher bars and the drive rod. Origin at the toe on the track centre line; the blades run along +Y to the heel at y = 3. Modelled with the left blade closed against its stock rail: mirror in X to throw the points (the drive rod then points to -X: put the lever on that side or accept it). Its slide chairs (at slide_chair_ys) also carry the stock rails: leave the standard chairs off the stock rails at those timbers. Put the toe midway between two timbers.",
+ "blade_length": 3.0,
+ "toe_at": [
+  0,
+  0,
+  0
+ ],
+ "heel_y": 3.0,
+ "thrown": "left blade closed; mirror in X for the other position",
+ "slide_chair_ys": [
+  0.3333,
+  1.0,
+  1.6667,
+  2.3333
+ ],
+ "drive_rod_end": [
+  1.62,
+  0.03,
+  0.272
+ ],
+ "rail_top": 0.45,
+ "texture_sets": [
+  "track_trim"
+ ]
+}

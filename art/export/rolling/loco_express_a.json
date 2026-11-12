@@ -1,0 +1,422 @@
+{
+ "id": "loco_express_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 9.6,
+ "bounds": {
+  "min": [
+   -1.33,
+   -4.77,
+   0.1292
+  ],
+  "max": [
+   1.33,
+   5.0,
+   3.975
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_express_a_driver_lead",
+   "kind": "wheelset",
+   "at": [
+    0,
+    0.5,
+    0.95
+   ],
+   "radius": 0.95,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_express_a_driver_trail",
+   "kind": "wheelset",
+   "at": [
+    0,
+    3.2,
+    0.95
+   ],
+   "radius": 0.95,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_express_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -2.5999999999999996,
+    0
+   ],
+   "wheelbase": 2.2,
+   "parts": [
+    {
+     "mesh": "loco_express_a_bogie_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.1,
+      0.525
+     ],
+     "radius": 0.525
+    },
+    {
+     "mesh": "loco_express_a_bogie_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.1,
+      0.525
+     ],
+     "radius": 0.525
+    }
+   ]
+  },
+  {
+   "mesh": "loco_express_a_coupling_rod_right",
+   "kind": "coupling_rod",
+   "side": "right",
+   "at": [
+    0.905,
+    0.5,
+    0.6199999999999999
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "length": 2.7
+  },
+  {
+   "mesh": "loco_express_a_crosshead_right",
+   "kind": "crosshead",
+   "side": "right",
+   "at": [
+    1.02,
+    -1.4499999999999997,
+    0.95
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "rod_length": 1.9499999999999997
+  },
+  {
+   "mesh": "loco_express_a_connecting_rod_right",
+   "kind": "connecting_rod",
+   "side": "right",
+   "at": [
+    1.02,
+    -1.4499999999999997,
+    0.95
+   ],
+   "length": 1.9499999999999997,
+   "pin_axle_at": [
+    1.02,
+    0.5,
+    0.95
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90
+  },
+  {
+   "mesh": "loco_express_a_coupling_rod_left",
+   "kind": "coupling_rod",
+   "side": "left",
+   "at": [
+    -0.905,
+    0.5,
+    0.6199999999999999
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "length": 2.7
+  },
+  {
+   "mesh": "loco_express_a_crosshead_left",
+   "kind": "crosshead",
+   "side": "left",
+   "at": [
+    -1.02,
+    -1.4499999999999997,
+    0.95
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "rod_length": 1.9499999999999997
+  },
+  {
+   "mesh": "loco_express_a_connecting_rod_left",
+   "kind": "connecting_rod",
+   "side": "left",
+   "at": [
+    -1.02,
+    -1.4499999999999997,
+    0.95
+   ],
+   "length": 1.9499999999999997,
+   "pin_axle_at": [
+    -1.02,
+    0.5,
+    0.95
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0
+  }
+ ],
+ "anchors": {
+  "safety_valve": [
+   0.0,
+   1.75,
+   3.465
+  ],
+  "whistle": [
+   0.0,
+   2.48,
+   3.475
+  ],
+  "smoke": [
+   0.0,
+   -2.7,
+   3.975
+  ],
+  "steam_left": [
+   -1.02,
+   -3.33,
+   0.56
+  ],
+  "steam_right": [
+   1.02,
+   -3.33,
+   0.56
+  ],
+  "coupler_front": [
+   0.0,
+   -4.8,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   4.8,
+   1.05
+  ],
+  "cab": [
+   0.0,
+   3.75,
+   2.93
+  ],
+  "firebox_glow": [
+   0.0,
+   2.9,
+   1.98
+  ],
+  "light_front_left": [
+   -0.8,
+   -4.36,
+   1.547
+  ],
+  "light_front_right": [
+   0.8,
+   -4.36,
+   1.547
+  ]
+ },
+ "tris": 55538,
+ "materials": [
+  "m_paint_green",
+  "m_paint_black",
+  "m_lining",
+  "nosnow_steel",
+  "m_copper",
+  "m_brass",
+  "nosnow_interior",
+  "glass_window",
+  "m_wood",
+  "nosnow_black",
+  "emit_firebox",
+  "m_paint_red",
+  "emit_lamp"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 3158948,
+ "problems": [],
+ "notes": "4-4-0, outside cylinders. Sides: left = -X, right = +X (the contract example's meaning; with the nose at -Y, -X is the crew's right hand). Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s is at angle a + phase_deg(s), measured from straight down towards +Y. Driver wheelset meshes are modelled at a = 0: -X pin straight down, +X pin 90 deg ahead. coupling_rod: origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)), never rotates. crosshead: exact slide along Y = r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)) with L = rod_length (the contract's r sin() is the first-order term; the exact form keeps the big end on the pin). connecting_rod: origin = small end, modelled pointing +Y; move it with the crosshead and pitch it about X so its far end (at +length) meets the pin: pitch = asin(-r cos(a+p) / L) upward for positive. bogie: yaws about Z at its origin; its two wheelsets are listed under it, positions relative to the bogie. Materials are flat PBR factors per slot (see material_params); slot names are shared by the whole fleet. No textures, no vertex colours.",
+ "length_over_couplers": 9.6,
+ "tris_all_parts_drawn": 101858,
+ "material_params": {
+  "m_paint_green": {
+   "base_color_linear": [
+    0.008,
+    0.0762,
+    0.0252
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_lining": {
+   "base_color_linear": [
+    0.7605,
+    0.4452,
+    0.0513
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.107,
+    0.0612,
+    0.0319
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.2086,
+    0.0976,
+    0.0369
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_firebox": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.0319
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_wheel_green": {
+   "base_color_linear": [
+    0.008,
+    0.0762,
+    0.0252
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -3.7,
+   "radius": 0.525,
+   "on": "loco_express_a_bogie",
+   "mesh": "loco_express_a_bogie_wheelset",
+   "driven": false
+  },
+  {
+   "y": -1.5,
+   "radius": 0.525,
+   "on": "loco_express_a_bogie",
+   "mesh": "loco_express_a_bogie_wheelset",
+   "driven": false
+  },
+  {
+   "y": 0.5,
+   "radius": 0.95,
+   "on": "body",
+   "mesh": "loco_express_a_driver_lead",
+   "driven": true
+  },
+  {
+   "y": 3.2,
+   "radius": 0.95,
+   "on": "body",
+   "mesh": "loco_express_a_driver_trail",
+   "driven": true
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -2.6,
+   "mesh": "loco_express_a_bogie",
+   "wheelbase": 2.2
+  }
+ ],
+ "rigid_span": 5.8
+}

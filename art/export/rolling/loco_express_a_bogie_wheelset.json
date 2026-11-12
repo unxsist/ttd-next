@@ -1,0 +1,32 @@
+{
+ "id": "loco_express_a_bogie_wheelset",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8607,
+   -0.555,
+   -0.555
+  ],
+  "max": [
+   0.8607,
+   0.555,
+   0.555
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 6616,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_wheel_green",
+  "nosnow_black"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 357840,
+ "problems": [],
+ "notes": "moving part of loco_express_a; its origin is its pivot",
+ "part_of": "loco_express_a"
+}

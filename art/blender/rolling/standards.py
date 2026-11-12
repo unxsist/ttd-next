@@ -1,0 +1,116 @@
+"""The dimensions every rail vehicle of the Hollowbrook company shares, so they couple and line up.
+
+Everything is in Blender metres. z = 0 is the TOP OF THE RAIL, the vehicle runs along Y with its nose at -Y, the origin is
+at the middle of the length over couplers on the track centre line (docs/art/asset-contract.md).
+
+Sides: the contract's example puts "left" at -X. With the nose at -Y that is the side on the left of the screen in the
+default game camera (which looks north), and it is the crew's own right hand. Every sidecar here uses the contract's
+meaning: left = -X, right = +X.
+
+No engine types, no simulation code: pure numbers, imported by every builder in this folder.
+"""
+
+# ---------------------------------------------------------------- track
+GAUGE = 1.435                 # between the inner rail faces
+RAIL_HEAD = 0.07              # width of the rail head
+RAIL_TOP_ABOVE_GROUND = 0.45  # the terrain is at z = -0.45 for rolling stock (wb.RAIL_TOP)
+MIN_CURVE_RADIUS = 30.0       # the tight model-railway curves of the layout
+MAX_RIGID_SPAN = 12.5         # no vehicle is longer than this between its outer axles or bogie pivots
+
+# ---------------------------------------------------------------- loading gauge
+MAX_WIDTH = 2.70              # over everything that does not move
+MAX_HEIGHT = 4.00             # chimney top, above the rail
+
+# ---------------------------------------------------------------- wheels (every wheel, whatever its diameter)
+WHEEL_BACK_X = 0.680          # the back (inner) face of every tyre: back-to-back 1.360
+TYRE_WIDTH = 0.135            # so the outer face of a tyre is at x = 0.815
+FLANGE_DEPTH = 0.030          # below the tread, i.e. the flange tip is at radius + 0.030
+FLANGE_THICK = 0.032
+TREAD_X = 0.7525              # where the tread rides on the rail head centre (GAUGE / 2 + RAIL_HEAD / 2)
+AXLE_RADIUS = 0.085
+
+# Wheel diameters per class (on the tread). The radius is the height of the axle above the rail.
+WHEEL_DIAMETER = {
+    "driver_express": 1.90,   # the 4-4-0's coupled wheels
+    "driver_goods": 1.30,     # the 0-6-0 tank
+    "bogie_loco": 1.05,       # leading bogie of the express engine
+    "tender": 1.20,
+    "coach": 1.05,
+    "wagon": 0.95,
+}
+WHEEL_SPOKES = {"driver_express": 20, "driver_goods": 14, "bogie_loco": 10, "tender": 12, "coach": 8, "wagon": 8}
+
+# ---------------------------------------------------------------- buffers and couplings
+BUFFER_Z = 1.05               # centre of the buffers above the rail
+BUFFER_X = 0.86               # buffers are 1.72 m apart
+BUFFER_HEAD_R = 0.20          # the round head (0.40 m across)
+BUFFER_HEAD_THICK = 0.045
+BUFFER_LENGTH = 0.48          # head face to the face of the buffer beam
+BUFFER_CLEAR = 0.03           # each buffer face stops this far short of the coupling plane (6 cm of air between two heads)
+COUPLER_Z = 1.05              # the draw hook is on the buffer centre line
+HOOK_REACH = 0.24             # the hook's throat is this far behind the coupling plane; the link hangs between two hooks
+BEAM_HEIGHT = 0.46            # buffer beam / headstock: centred a little above the buffers
+BEAM_THICK = 0.11
+BEAM_Z0 = 0.84                # bottom of the buffer beam
+# A vehicle's "length over couplers" L is the distance between its two coupling planes at y = -L/2 and y = +L/2. Couple two
+# vehicles by putting those planes together: the buffer heads then stand 6 cm apart and the hooks 0.48 m apart.
+# On a 30 m curve the inner buffers of two 14 m coaches overlap by about 0.2 m: that is how tight model curves look, and the
+# simulation may open the gap on curves if it wants to hide it.
+
+# ---------------------------------------------------------------- underframe heights shared by the hauled stock
+SOLEBAR_Z0 = 0.86             # bottom of the solebar (the long side girder) of coaches and wagons
+SOLEBAR_H = 0.26
+FLOOR_Z = 1.22                # top of the floor of coaches and wagons
+FOOTPLATE_Z = 1.38            # running plate of the engines and the tender's front platform
+
+# ---------------------------------------------------------------- the livery: slot name -> (linear RGB, roughness, metallic)
+# Slot prefixes are the contract's: m_ takes snow, nosnow_ never does (wheels, running gear, undersides), glass_, emit_.
+# The same slot names are used on every vehicle, so Unreal needs one material instance per name for the whole fleet.
+# Colours are linear (scene-referred) RGB, picked against the key art: saturation a notch above reality, never neon.
+
+
+def _srgb(r, g, b):
+    def lin(c):
+        c /= 255.0
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    return (round(lin(r), 4), round(lin(g), 4), round(lin(b), 4))
+
+
+MATERIALS = {
+    # paint: satin, deep colour, a soft highlight
+    "m_paint_green":      (_srgb(22, 78, 44), 0.30, 0.0),     # deep bottle green
+    "m_paint_black":      (_srgb(24, 24, 26), 0.42, 0.0),     # smokebox, cab roof, running plate, tank engine
+    "m_paint_red":        (_srgb(178, 30, 24), 0.36, 0.0),    # buffer beams, the tank engine's lining
+    "m_paint_claret":     (_srgb(104, 22, 34), 0.30, 0.0),    # coach lower panels and beading
+    "m_paint_cream":      (_srgb(236, 220, 176), 0.36, 0.0),  # coach upper panels
+    "m_paint_grey":       (_srgb(118, 122, 122), 0.55, 0.0),  # goods wagon bodies
+    "m_lining":           (_srgb(226, 178, 64), 0.34, 0.0),   # straw-gold lining
+    "m_roof":             (_srgb(196, 194, 184), 0.75, 0.0),  # coach and van roofs: white lead gone light grey
+    "m_wood":             (_srgb(126, 88, 54), 0.70, 0.0),    # footboards, cab floor, wagon floors
+    "m_coal":             (_srgb(20, 20, 22), 0.55, 0.0),
+    # bright metal: polished
+    "m_brass":            (_srgb(224, 172, 72), 0.22, 1.0),
+    "m_copper":           (_srgb(206, 112, 72), 0.24, 1.0),
+    "nosnow_steel":       (_srgb(196, 198, 202), 0.28, 1.0),  # rods, slide bars, buffer heads, tyre treads, handrails
+    # running gear and undersides
+    "nosnow_wheel_green": (_srgb(22, 78, 44), 0.34, 0.0),     # the express engine's and tender's wheel centres
+    "nosnow_black":       (_srgb(22, 22, 24), 0.50, 0.0),     # frames, wheels, brake gear, underframes
+    "nosnow_interior":    (_srgb(92, 70, 50), 0.70, 0.0),     # cab and compartment insides: warm, dim wood
+    "nosnow_seat":        (_srgb(52, 60, 108), 0.85, 0.0),    # compartment seats: blue moquette
+    # special
+    "glass_window":       (_srgb(30, 40, 46), 0.06, 0.0),
+    "emit_firebox":       (_srgb(255, 150, 50), 0.50, 0.0),
+    "emit_lamp":          (_srgb(255, 236, 190), 0.50, 0.0),
+}
+
+# Lining of the green engines: a black band between two thin straw lines, set in from the edge of each panel.
+LINING_INSET = 0.060
+LINING_LINE = 0.011
+LINING_BAND = 0.028
+LINING_CORNER = 0.085
+
+# ---------------------------------------------------------------- style: "slightly idealized" (style bible)
+THIN_SCALE = 1.2              # handrails, rods, pipes are 20 % thicker than real
+HANDRAIL_R = 0.019            # radius of a handrail (real: 0.016)
+PIPE_R = 0.022
+BEVEL = 0.006                 # the default real bevel on plate edges

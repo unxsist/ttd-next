@@ -1,0 +1,32 @@
+{
+ "id": "loco_express_a_driver_lead",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.09,
+   -0.9793,
+   -0.9798
+  ],
+  "max": [
+   1.09,
+   0.98,
+   0.9798
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 13148,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_wheel_green",
+  "nosnow_black"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 712484,
+ "problems": [],
+ "notes": "moving part of loco_express_a; its origin is its pivot",
+ "part_of": "loco_express_a"
+}

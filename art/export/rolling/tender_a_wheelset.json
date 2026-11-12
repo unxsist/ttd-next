@@ -1,0 +1,32 @@
+{
+ "id": "tender_a_wheelset",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8628,
+   -0.63,
+   -0.63
+  ],
+  "max": [
+   0.8628,
+   0.63,
+   0.63
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 7400,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_wheel_green",
+  "nosnow_black"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 401780,
+ "problems": [],
+ "notes": "moving part of tender_a; its origin is its pivot",
+ "part_of": "tender_a"
+}

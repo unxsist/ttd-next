@@ -1,0 +1,31 @@
+{
+ "id": "loco_express_a_connecting_rod_left",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.048,
+   -0.068,
+   -0.121
+  ],
+  "max": [
+   0.033,
+   2.0634,
+   0.162
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1112,
+ "materials": [
+  "nosnow_steel",
+  "m_brass"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 76224,
+ "problems": [],
+ "notes": "moving part of loco_express_a; its origin is its pivot",
+ "part_of": "loco_express_a"
+}

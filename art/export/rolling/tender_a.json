@@ -1,0 +1,229 @@
+{
+ "id": "tender_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 6.9,
+ "bounds": {
+  "min": [
+   -1.33,
+   -3.35,
+   0.42
+  ],
+  "max": [
+   1.33,
+   3.42,
+   3.1196
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tender_a_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -2.2,
+    0.6
+   ],
+   "radius": 0.6
+  },
+  {
+   "mesh": "tender_a_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -0.25,
+    0.6
+   ],
+   "radius": 0.6
+  },
+  {
+   "mesh": "tender_a_wheelset",
+   "kind": "wheelset",
+   "at": [
+    0,
+    1.7000000000000002,
+    0.6
+   ],
+   "radius": 0.6
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -3.45,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   3.45,
+   1.05
+  ],
+  "coal": [
+   0.0,
+   -1.05,
+   2.95
+  ],
+  "water_filler": [
+   0.0,
+   1.9,
+   2.7
+  ],
+  "light_rear": [
+   0.0,
+   2.89,
+   1.58
+  ]
+ },
+ "tris": 26962,
+ "materials": [
+  "m_paint_black",
+  "m_lining",
+  "m_paint_red",
+  "nosnow_black",
+  "m_paint_green",
+  "m_coal",
+  "nosnow_steel",
+  "m_copper",
+  "m_wood",
+  "m_brass"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 1705460,
+ "problems": [],
+ "notes": "Six-wheel tender for loco_express_a (the id follows the task plan; the contract's kind prefixes have no 'tender_'). The front coupling plane is the drawbar: couple it to the engine's coupler_rear. One wheelset mesh, used three times. Flat PBR factors per slot (material_params), no textures, no vertex colours. left = -X, right = +X.",
+ "length_over_couplers": 6.9,
+ "tris_all_parts_drawn": 49162,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_lining": {
+   "base_color_linear": [
+    0.7605,
+    0.4452,
+    0.0513
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_green": {
+   "base_color_linear": [
+    0.008,
+    0.0762,
+    0.0252
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.2086,
+    0.0976,
+    0.0369
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "nosnow_wheel_green": {
+   "base_color_linear": [
+    0.008,
+    0.0762,
+    0.0252
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -2.2,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -0.25,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 1.7,
+   "radius": 0.6,
+   "on": "body",
+   "mesh": "tender_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 3.9
+}

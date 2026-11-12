@@ -1,0 +1,30 @@
+{
+ "id": "loco_express_a_bogie",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.782,
+   -1.7366,
+   0.11
+  ],
+  "max": [
+   0.782,
+   1.52,
+   0.99
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1808,
+ "materials": [
+  "nosnow_black"
+ ],
+ "vertex_color": false,
+ "textures": 0,
+ "bytes": 111888,
+ "problems": [],
+ "notes": "moving part of loco_express_a; its origin is its pivot",
+ "part_of": "loco_express_a"
+}

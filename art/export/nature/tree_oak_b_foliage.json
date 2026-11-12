@@ -1,0 +1,36 @@
+{
+ "id": "tree_oak_b_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -9.1072,
+   -8.5033,
+   7.1247
+  ],
+  "max": [
+   7.5588,
+   9.1304,
+   17.3717
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 38676,
+ "materials": [
+  "foliage_oak"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 8910584,
+ "problems": [],
+ "notes": "Opaque foliage pads with leafy tufts and flakes. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring green: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_oak_b_wood",
+ "kind": "foliage",
+ "tree": "tree_oak_b",
+ "species": "oak",
+ "evergreen": false,
+ "height": 17.37,
+ "crown_width": 17.63
+}

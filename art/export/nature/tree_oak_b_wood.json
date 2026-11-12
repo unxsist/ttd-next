@@ -1,0 +1,44 @@
+{
+ "id": "tree_oak_b_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.8685,
+   -7.2111,
+   -0.3553
+  ],
+  "max": [
+   6.3802,
+   7.7991,
+   16.2726
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_oak_b_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 32198,
+ "materials": [
+  "m_bark_oak"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6906216,
+ "problems": [],
+ "notes": "oak: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway.",
+ "tree": "tree_oak_b",
+ "species": "oak",
+ "evergreen": false,
+ "height": 17.37,
+ "crown_width": 17.63
+}

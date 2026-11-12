@@ -31,7 +31,7 @@ from ttd import wb  # noqa: E402
 ONLY = kit.ARGS.get("only", "all").split(",")
 EXPORT = "noexport" not in kit.ARGS
 FAST = "fast" in kit.ARGS
-SAMPLES = 40 if FAST else 128
+SAMPLES = 40 if FAST else 72
 T0 = time.time()
 MADE = {}       # asset id -> (object, sidecar)
 SKIP_EXPORT = [False]
@@ -65,7 +65,7 @@ def hide(ob, yes=True):
 PANEL_PLAN = {
     "asset": "track_panel_a", "budget_tris": [15000, 60000], "ground": {"sink_min": 0.05, "sink_max": 0.15},
     "thresholds": {"gap_m": 0.012, "mirror_min": 0.0006},   # a track panel is mirror-symmetric by nature; its variation is in the sleepers and chairs
-    "parts": [{"name": "bed", "center": [0, 1.0, 0.05], "size": [5.3, 2.0, 0.37], "attach": "ground", "open": True, "tol": 0.15}]
+    "parts": [{"name": "bed", "center": [0, 1.0, 0.05], "size": [5.3, 2.0, 0.37], "attach": "ground", "open": True, "tol": 0.15, "islands": [1, 400], "flat_ok": True}]
     + [{"name": f"sleeper_{i}", "center": [0, plain.SPACING * (i + 0.5), 0.195], "size": [2.6, 0.27, 0.14], "attach": "bed", "repeat": "sleepers", "tol": 0.2} for i in range(3)]
     + [{"name": f"chair_{i}_{s}", "center": [x, plain.SPACING * (i + 0.5), 0.34], "size": [0.37, 0.2, 0.18], "attach": f"sleeper_{i}", "repeat": "chairs", "islands": [10, 10], "tol": 0.3}
        for i in range(3) for s, x in (("l", -kit.RAIL_FOOT_X), ("r", kit.RAIL_FOOT_X))]

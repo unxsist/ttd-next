@@ -33,17 +33,19 @@ def _iron(ob, seed=0, shade=0.9, grain="Y"):
 def do_variants(main, made):
     main.log("variants: deck and platform panels")
     for key, left, right, asset_id, note in (
-            ("deck", "narrow", "narrow", "track_panel_deck_2m",
-             "For the stone viaduct: no shoulders. The ballast stops in a clean vertical face at x = +-1.504 and wants a kerb or parapet there at least 0.22 m high above z = 0 "
-             "(z = 0 is the deck surface). Tiles with itself; meets the plain panels over the middle 2.75 m."),
+            ("deck", "deck", "deck", "track_panel_deck_2m",
+             "For the stone viaduct: no shoulders. A ballast trough 4.39 m wide that fills the deck between the parapets (inner faces at x = +-2.20); it stops in a clean vertical "
+             "face at x = +-2.199. z = 0 is the deck surface. Tiles with itself; meets the plain panels over the middle 3.5 m."),
             ("platform", "plain", "narrow", "track_panel_platform_2m",
              "For a platform track: the +X side has no shoulder (the ballast stops at x = +1.504, inside a platform face 1.55 m from the centre line); the -X side is the plain shoulder. "
-             "Mirror in X for a platform on the other side; use track_panel_deck_2m between two platforms.")):
+             "Mirror in X for a platform on the other side; between two platforms use track_panel_platforms_2m."),
+            ("platforms", "narrow", "narrow", "track_panel_platforms_2m",
+             "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504).")):
         parts = plain.build_panel_parts(key, 2.0, left=left, right=right)
         walls = []
         for side, kind in ((-1, left), (1, right)):
-            if kind == "narrow":
-                x = side * (BED_NARROW_HALF + 0.006)
+            if kind in plain.EDGE:
+                x = side * (plain.EDGE[kind] + 0.006)
                 walls.append(shapes.from_arrays("_kerb", [(x, -2, -0.2), (x, 4, -0.2), (x, 4, 0.9), (x, -2, 0.9)], [(0, 1, 2, 3)], smooth=False))
         ob = plain.finish_panel(plain.flat(parts), asset_id, 2.0, occluders=[])
         for w in walls:
@@ -297,11 +299,13 @@ def review_variants(main, made):
         main.hide(o)
     for key, name in (("deck", "variant_01_deck"), ("platform", "variant_02_platform")):
         run = plain.assemble({key: made[key]}, [key] * 5, name="rv")
-        # stand-ins for the kerbs or the platform wall, so the edge is judged the way it will be seen
+        # stand-ins for the viaduct's parapets or the platform, so the edge is judged the way it will be seen
         walls = []
         for side in ((-1, 1) if key == "deck" else (1,)):
-            h = 0.42 if key == "deck" else 0.95
-            w = kit.block((0.5 if key == "deck" else 3.0, 10.0, h + 0.2), (side * (BED_NARROW_HALF + 0.004 + (0.25 if key == "deck" else 1.5)), 5.0, (h - 0.2) / 2), 0.02, name="_wall")
+            h = 1.12 if key == "deck" else 0.95
+            wdt = 0.45 if key == "deck" else 3.0
+            edge = plain.EDGE["deck" if key == "deck" else "narrow"] + 0.005
+            w = kit.block((wdt, 10.0, h + 0.2), (side * (edge + wdt / 2), 5.0, (h - 0.2) / 2), 0.02, name="_wall")
             mat = bpy.data.materials.get("_standin") or bpy.data.materials.new("_standin")
             mat.diffuse_color = (0.62, 0.58, 0.5, 1)
             mat.use_nodes = True
@@ -309,7 +313,7 @@ def review_variants(main, made):
             w.data.materials.clear()
             w.data.materials.append(mat)
             walls.append(w)
-        fig = main.figure((2.4 if key == "platform" else 3.4, 4.2, 0.95 if key == "platform" else 0.0), 200)
+        fig = main.figure((2.4 if key == "platform" else 3.6, 4.2, 0.95 if key == "platform" else 0.0), 200)
         all_ = run + walls + [fig]
         m = main.rotate_all(all_, 35.0, (0, 5, 0))
         main.shoot(all_, name + "_near.jpg", "near", m @ Vector((0.3, 5.0, 0.3)))

@@ -74,8 +74,8 @@ STRIPS = [
     ("iron", 0.5, "iron", {"normal": 0.4, "rough": 0.78, "grade": "rust"}),
     ("paint", 0.1875, "iron", {"normal": 0.3, "rough": 0.45, "grade": "paint"}),
     ("steel", 0.125, "steel", {"normal": 0.35, "rough": 0.3, "metal": 1.0}),
-    ("white", 0.375, "paint_white", {"normal": 0.9, "rough": 0.62}),
-    ("red", 0.125, "paint_white", {"normal": 0.9, "rough": 0.55, "grade": "red"}),
+    ("white", 0.375, "paint_white", {"normal": 0.4, "rough": 0.62}),
+    ("red", 0.125, "paint_white", {"normal": 0.4, "rough": 0.55, "grade": "red"}),
     ("endgrain", 0.5, "endgrain", {"normal": 1.4, "rough": 0.9, "heal": False, "grade": "sleeper"}),
     ("brick", 0.375, "brick", {"normal": 1.3, "rough": 0.88, "heal": False, "within": True}),
 ]

@@ -5,6 +5,7 @@ Painted ironwork uses the neutral "paint" strip with a vertex tint (black, bottl
 tarred and creosoted wood the "timber" strip; brass the polished "steel" strip with a yellow tint.
 """
 import math
+import os
 import random
 
 import bpy
@@ -113,7 +114,7 @@ def lamp(a, at, lens_dir=(0, -1, 0), lens_slot="emit_rail_lamp", size=0.19):
     a.iron((size, size, size * 1.3), at, BLACK, chamfer=0.012, name="lamp_case")
     top = shapes.lathe([(size * 0.36, 0.0), (size * 0.4, 0.02), (size * 0.2, 0.05), (size * 0.26, 0.07), (size * 0.26, 0.085), (0.0, 0.11)], 10, name="lamp_top", close_bottom=False,
                        center=(x, y, z + size * 0.64))
-    a.wrap(top, "paint", BLACK)
+    a.wrap(top, "steel", BRASS)
     d = Vector(lens_dir)
     axis = "Y" if abs(d.y) > 0.5 else "X"
     lens_at = (x + d.x * (size / 2 + 0.006), y + d.y * (size / 2 + 0.006), z)
@@ -139,11 +140,17 @@ def build_semaphore():
     a.box(post(_sig_w(-0.25), _sig_w(1.15), -0.25, 1.15, name="post_base"), "white", BLACKWOOD, "Z", "white")
     a.box(post(_sig_w(1.15), _sig_w(SIG_H), 1.15, SIG_H, name="post"), "white", WHITE, "Z", "white")
     a.white((0.215, 0.215, 0.05), (0, 0, SIG_H + 0.02), name="post_cap")
-    fin = shapes.lathe([(0.075, 0.0), (0.082, 0.03), (0.045, 0.06), (0.06, 0.10), (0.085, 0.16), (0.085, 0.20), (0.06, 0.26), (0.028, 0.30), (0.02, 0.44), (0.0, 0.52)], 12, name="finial",
-                       close_bottom=False, center=(0, 0, SIG_H + 0.04))
+    fin = shapes.lathe([(0.085, 0.0), (0.09, 0.025), (0.06, 0.05), (0.04, 0.075), (0.045, 0.10), (0.075, 0.125), (0.095, 0.165), (0.095, 0.195), (0.075, 0.235), (0.04, 0.262),
+                        (0.024, 0.285), (0.017, 0.40), (0.0, 0.56)], 14, name="finial", close_bottom=False, center=(0, 0, SIG_H + 0.04))
     a.wrap(fin, "paint", RED)
+    a.iron((0.37, 0.37, 0.07), (0, 0, 0.02), BLACK, chamfer=0.012, name="post_shoe")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            a.bolt((sx * 0.15, sy * 0.15, 0.052), 0.02, 0.016, BRASS, strip="steel")
     px, py, pz = SIG_PIVOT
     a.iron((0.15, 0.085, 0.15), (0, py + 0.047, pz), BLACK, name="bearing")
+    for gz in (1.9, 3.2, 4.5):
+        a.iron((0.05, 0.03, 0.035), (0.152 - 0.008 * (gz - 1.0) / 4.7, -0.137, gz), BRASS, strip="steel", name="rod_guide")
     # the lamp behind the red glass
     lx = 0.36
     a.iron((0.22, 0.05, 0.045), (0.19, -0.05, pz - 0.14), BLACK, name="lamp_bracket")
@@ -222,7 +229,8 @@ def build_water_crane():
     col = shapes.lathe([(0.0, -0.12), (0.36, -0.12), (0.36, 0.05), (0.33, 0.08), (0.24, 0.10), (0.22, 0.26), (0.165, 0.36), (0.15, 0.44), (0.135, 0.50), (0.125, 1.6), (0.115, 2.95),
                         (0.15, 3.0), (0.15, 3.10), (0.12, 3.15), (0.105, 3.45), (0.135, 3.50), (0.135, 3.58), (0.09, 3.64), (0.045, 3.76), (0.0, 3.80)], 20, name="column", seed=4)
     a.wrap(col, "paint", GREEN)
-    a.wrap(shapes.lathe([(0.122, 0.0), (0.138, 0.012), (0.138, 0.05), (0.122, 0.062)], 20, name="column_band", close_bottom=False, center=(0, 0, 1.52)), "paint", BLACK)
+    for bz, br in ((0.52, 0.136), (1.52, 0.127), (2.90, 0.117)):
+        a.wrap(shapes.lathe([(br - 0.004, 0.0), (br + 0.012, 0.012), (br + 0.012, 0.05), (br - 0.004, 0.062)], 20, name="column_band", close_bottom=False, center=(0, 0, bz)), "steel", BRASS)
     arm = shapes.sweep(shapes.circle_section(0.078, 12), [(0.0, 0, 3.28), (0.22, 0, 3.36), (0.7, 0, 3.40), (1.7, 0, 3.40), (2.12, 0, 3.34), (2.30, 0, 3.12), (2.32, 0, 2.95)], name="crane_arm", path_subdiv=3)
     a.wrap(arm, "paint", GREEN)
     a.wrap(ring(0.07, 0.10, 0.05, (2.32, 0, 2.96), "Z", 12, "arm_collar"), "steel", BRASS)
@@ -231,10 +239,10 @@ def build_water_crane():
     a.rod([(0.0, 0, 3.74), (1.35, 0, 3.46)], 0.016, BLACK, name="arm_stay")
     # the handwheel
     a.rod([(0, -0.10, 1.18), (0, -0.30, 1.18)], 0.02, BLACK, name="wheel_spindle")
-    a.wrap(ring(0.15, 0.185, 0.03, (0, -0.28, 1.18), "Y", 18, "wheel_rim"), "steel", BRASS)
+    a.wrap(ring(0.18, 0.22, 0.034, (0, -0.28, 1.18), "Y", 20, "wheel_rim"), "steel", BRASS)
     for k in range(4):
         ang = math.radians(45 + 90 * k)
-        a.rod([(0, -0.28, 1.18), (0.16 * math.cos(ang), -0.28, 1.18 + 0.16 * math.sin(ang))], 0.012, BRASS, 5, strip="steel", name="wheel_spoke")
+        a.rod([(0, -0.28, 1.18), (0.19 * math.cos(ang), -0.28, 1.18 + 0.19 * math.sin(ang))], 0.013, BRASS, 5, strip="steel", name="wheel_spoke")
     a.wrap(disc(0.04, 0.05, (0, -0.28, 1.18), "Y", 10, "wheel_hub"), "steel", BRASS)
     return a, {"spout": (2.34, -0.015, 1.98), "valve_wheel": (0, -0.30, 1.18)}
 
@@ -365,10 +373,10 @@ def build_hut():
     for s in (-1, 1):
         ym = s * (half + over) / 2
         zm = HUT_EAVES + HUT_RISE * (1 - abs(ym) / half) + 0.045
-        a.iron((HUT_W + 0.56, slope, 0.05), (0, ym, zm), (0.20, 0.20, 0.215), grain="X", chamfer=0.012, rot=(-s * pitch, 0, 0), name="hut_roof")
+        a.timber((HUT_W + 0.56, slope, 0.05), (0, ym, zm), "X", (0.50, 0.49, 0.52), chamfer=0.012, rot=(-s * pitch, 0, 0), name="hut_roof")      # tarred: matte and dark
         for bx in (-1.65, -0.83, 0.0, 0.83, 1.65):
-            a.timber((0.055, slope + 0.01, 0.022), (bx, ym, zm + 0.036 / math.cos(math.radians(pitch))), "Y", (0.55, 0.53, 0.52), chamfer=0.006, rot=(-s * pitch, 0, 0), name="hut_batten")
-    a.timber((HUT_W + 0.6, 0.15, 0.055), (0, 0, HUT_EAVES + HUT_RISE + 0.085), "X", (0.55, 0.53, 0.52), name="hut_ridge")
+            a.timber((0.055, slope + 0.01, 0.022), (bx, ym, zm + 0.036 / math.cos(math.radians(pitch))), "Y", (0.36, 0.35, 0.37), chamfer=0.006, rot=(-s * pitch, 0, 0), name="hut_batten")
+    a.timber((HUT_W + 0.6, 0.15, 0.055), (0, 0, HUT_EAVES + HUT_RISE + 0.085), "X", (0.36, 0.35, 0.37), name="hut_ridge")
     # the door: three planks, two ledges, a latch
     fy = -half - 0.02
     for i in range(3):
@@ -377,6 +385,16 @@ def build_hut():
         a.white((0.78, 0.03, 0.11), (0, fy - 0.03, z), "X", (GREEN[0] * 1.55, GREEN[1] * 1.55, GREEN[2] * 1.55), name="hut_ledge")
     a.timber((1.10, 0.15, 0.13), (0, -half - 0.005, 1.90), "X", (0.7, 0.68, 0.66), name="hut_lintel")
     a.iron((0.035, 0.03, 0.12), (0.30, fy - 0.03, 0.98), BLACK, name="hut_latch")
+    a.timber((0.95, 0.34, 0.16), (0, -half - 0.21, 0.02), "X", (0.72, 0.7, 0.68), name="hut_step")
+    # a shovel and a pick leaning on the wall beside the door
+    for tx, tilt, head in ((-0.72, 9.0, "shovel"), (-0.95, -7.0, "pick")):
+        top = (tx + math.sin(math.radians(tilt)) * 1.25, -half - 0.075, 1.27)
+        foot = (tx, -half - 0.26, 0.02)
+        a.rod([foot, top], 0.019, OAK, 6, strip="white", name="tool_shaft")
+        if head == "shovel":
+            a.iron((0.2, 0.02, 0.27), (foot[0], foot[1] + 0.012, 0.14), (0.42, 0.42, 0.44), chamfer=0.006, rot=(16, 0, 0), name="shovel_blade")
+        else:
+            a.iron((0.5, 0.04, 0.045), (top[0], top[1] - 0.004, top[2] - 0.03), (0.34, 0.33, 0.33), grain="X", chamfer=0.008, rot=(0, 6, 0), name="pick_head")
     # the window
     wx = 1.05
     a.white((0.56, 0.05, 0.56), (wx, -half - 0.075, 1.28), "X", name="hut_window_frame")
@@ -545,7 +563,10 @@ def run(main, made):
         for o in objs:
             o.hide_render = False
         for i, s in enumerate(which):
-            wb.gamecam(objs, wb.out(f"{asset_id}_{i + 1:02d}_{s}.jpg"), shot=s, samples=main.SAMPLES)
+            path = wb.out(f"{asset_id}_{i + 1:02d}_{s}.jpg")
+            if "resume" in kit.ARGS and os.path.exists(path):      # a crashed run (the GPU is shared) carries on where it stopped
+                continue
+            wb.gamecam(objs, path, shot=s, samples=main.SAMPLES)
         for o in objs:
             o.hide_render = True
 
@@ -660,7 +681,8 @@ def run(main, made):
             for o in objs:
                 o.hide_render = False
             top = 5.7 if "signal" in asset_id else 6.8
-            wb.gamecam(objs, wb.out(f"{asset_id}_03_top.jpg"), shot=(13.0, 85.0, 2.8, 14.0), target=(0, 0, top), figure=False, samples=main.SAMPLES)
+            if not ("resume" in kit.ARGS and os.path.exists(wb.out(f"{asset_id}_03_top.jpg"))):
+                wb.gamecam(objs, wb.out(f"{asset_id}_03_top.jpg"), shot=(13.0, 85.0, 2.8, 14.0), target=(0, 0, top), figure=False, samples=main.SAMPLES)
             for o in objs:
                 o.hide_render = True
         for o in posed:
@@ -737,13 +759,13 @@ def family(main, made, P):
     for yy in (8.0, 8.667, 9.333, 10.0):
         put(made["sleeper_long"][0], (sx + 4.6, yy, 0))
     # along the main line
-    prop("prop_rail_signal_semaphore_a", (-3.2, 3.0, 0), 0)
-    prop("prop_rail_telegraph_pole", (-4.7, 1.0, 0), 0)
-    prop("prop_rail_telegraph_pole", (-4.7, 25.0, 0), 0)
+    prop("prop_rail_signal_semaphore_a", (-3.2, 2.2, 0), 0)
+    prop("prop_rail_telegraph_pole", (-4.9, 9.5, 0), 0)
+    prop("prop_rail_telegraph_pole", (-4.9, 26.5, 0), 0)
     for i in range(3):
         prop("prop_rail_fence_8m", (-6.0, 4.0 + 8.0 * i, 0), 90)
-    prop("prop_rail_milepost", (-3.0, 8.5, 0), 90)
-    prop("prop_rail_gradient_post", (-3.0, 11.5, 0), 90)
+    prop("prop_rail_milepost", (-3.0, 6.0, 0), 90)
+    prop("prop_rail_gradient_post", (-3.0, 11.8, 0), 90)
     prop("prop_rail_water_crane", (2.9, 16.5, 0), -90)
     prop("prop_rail_hut", (-4.4, 14.6, 0), 90)
     prop("prop_rail_crossing_deck", (0, 21.0, 0), 0)

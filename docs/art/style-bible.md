@@ -3,8 +3,10 @@
 The look in one sentence: **a museum-grade model railway layout, alive, photographed with a
 tilt-shift lens on a golden late-spring afternoon.**
 
-Key art lives in `art/2d/keyart/`. Where the key art and this text disagree, this text wins and
-the key art gets redone.
+![Key art](keyart_hollowbrook_spring.jpg)
+
+Key art lives in `art/2d/keyart/` (the image above is `hollowbrook_spring`). **It is the
+target.** Where the key art and this text disagree, this text wins.
 
 ## What it is and is not
 

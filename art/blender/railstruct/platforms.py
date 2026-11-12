@@ -117,7 +117,7 @@ def build_canopy(seed=3):
             g.box(P, (0, 0, -0.085), (8.0, S, -0.004), tint=CREAM_LT, skip=("-x", "+x"))
             n = 14
             for i in range(n):
-                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, S, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z",))
+                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, S, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z", "-x", "+x"))
             for i in range(1, n + 1):       # a roll on every joint; the one on the module boundary belongs to this module's far end
                 x = i * 8.0 / n if side > 0 else (i - 1) * 8.0 / n
                 g.box("m_matte", (x - 0.024, -0.02, 0.008), (x + 0.024, S, 0.052), ch=0.012, tint=g.jit(ZINC, 0.05))
@@ -260,6 +260,7 @@ def build_footbridge(seed=5):
 # ---------------------------------------------------------------- the run
 
 def _one(g, asset_id, notes, footprint=None, extra=None, ground=False, cam=("far", "near"), export=True, **kw):
+    rs.quick_report(g, asset_id, ignore=("ground_contact",))
     ob = rs.finish(g, asset_id, shade=rs.ground_shade(0.8, 0.5))
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:

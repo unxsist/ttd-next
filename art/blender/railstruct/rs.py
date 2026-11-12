@@ -65,6 +65,10 @@ MATS = {
     "m_metal": dict(color=WHITE, rough=0.32, metal=1.0),
     "m_iron": dict(color=WHITE, rough=0.5, metal=0.6),
     "glass_window": dict(color=(0.015, 0.022, 0.03), rough=0.04),
+    "glass_water": dict(color=(0.012, 0.06, 0.055), rough=0.03),
+    "m_coal": dict(color=WHITE, rough=0.38),
+    "m_road": dict(color=(0.20, 0.185, 0.165), rough=0.9),
+    "emit_lamp": dict(color=(1.0, 0.78, 0.42), rough=0.3),
     "nosnow_dark": dict(color=WHITE, rough=0.9),
     "nosnow_paint": dict(color=WHITE, rough=0.45),
     "nosnow_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail", tile=2.25),
@@ -88,13 +92,20 @@ def texture_set(name):
     res = None
     if os.path.exists(src):
         os.makedirs(TEX_DIR, exist_ok=True)
-        a, n, o = (os.path.join(TEX_DIR, f"{name}_{k}.png") for k in ("a", "n", "orm"))
+        a, n, o = (os.path.join(TEX_DIR, f"{name}_v5_{k}.png") for k in ("a", "n", "orm"))
         if not (os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(src)):
             import asset_textures as tex
             opts = TEX_OPTS[name]
             rgb = img.load(src)[..., :3]
             alb, nrm, r, h, info = tex.process_swatch(rgb, TEX_TILE[name], 1024, opts["normal"], opts["rough"])
             print("texture:", name, info["seam_before"], "->", info["seam_after"], info["gates"])
+            # grade the swatch into the key art's palette (maps derived from the GPT image, nothing painted): the limestone
+            # came back mustard under the warm sun, the brick a little too orange
+            lum = alb.mean(-1, keepdims=True)
+            if name.startswith("limestone"):
+                alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
+            else:
+                alb = np.clip((lum + (alb - lum) * 0.90) * np.array([0.93, 0.90, 0.90], np.float32), 0.0, 1.0)
             img.save(a, alb)
             img.save(n, nrm)
             bake.pack_orm(1.0, r, 0.0, o)
@@ -198,6 +209,8 @@ class Geo:
         self.fsmooth = []
         self.fpart = []
         self.fuvo = []
+        self.fadd = []
+        self.nadd = 0
         self.M = np.eye(4)
         self.rng = random.Random(seed)
         self.part = "body"
@@ -243,7 +256,9 @@ class Geo:
         self.nv += len(w)
         if uvo is None:
             uvo = (self.rng.random(), self.rng.random()) if mat in ("m_stone", "nosnow_stone") else (0.0, 0.0)
+        self.nadd += 1
         for f in faces:
+            self.fadd.append(self.nadd)
             f = tuple(base + i for i in (reversed(f) if flip else f))
             self.faces.append(f)
             self.fmat.append(mat)
@@ -475,13 +490,14 @@ class Geo:
             # box UVs in metres / tile
             tile = np.repeat(np.array([MATS[self.fmat[i]].get("tile", 1.0) for i in idx], np.float64), tot)
             uvo = np.repeat(np.array([self.fuvo[i] for i in idx], np.float64), tot, 0)
-            ax = np.abs(fn).argmax(1)
-            u = np.where(ax == 0, P[:, 1], P[:, 0])
-            w = np.where(ax == 2, P[:, 1], P[:, 2])
-            # a mirrored projection would flip the brick bond's reading direction only; keep u increasing to the right from outside
-            sgn = np.where(ax == 0, np.sign(fn[:, 0]), np.where(ax == 1, -np.sign(fn[:, 1]), 1.0))
-            sgn[sgn == 0] = 1.0
-            uv = np.stack([u * sgn / tile + uvo[:, 0], w / tile + uvo[:, 1]], 1).astype(np.float32)
+            # walls of any heading: u runs along the wall's own horizontal direction (z x n), v is height, so courses stay level
+            # and a bond is not squashed on a wing wall set at an angle; everything flatter than 60 degrees is mapped from above
+            vert = np.abs(fn[:, 2]) < 0.5
+            tx, ty = -fn[:, 1], fn[:, 0]
+            nrm = np.maximum(np.sqrt(tx * tx + ty * ty), 1e-9)
+            u = np.where(vert, (P[:, 0] * tx + P[:, 1] * ty) / nrm, P[:, 0])
+            w = np.where(vert, P[:, 2], P[:, 1])
+            uv = np.stack([u / tile + uvo[:, 0], w / tile + uvo[:, 1]], 1).astype(np.float32)
             layer = me.uv_layers.new(name="UVMap")
             layer.data.foreach_set("uv", uv.ravel())
             me.set_sharp_from_angle(angle=math.radians(42.0))
@@ -490,6 +506,39 @@ class Geo:
             ob["part"] = part or name
             obs.append(ob)
         return obs
+
+    def coincident(self, part=None, top=10):
+        """Faces of different pieces that lie on one another (z-fighting): the centre of one within 0.8 mm of the other's
+        plane, inside its bounds, normals parallel. Prints the worst pairs of pieces."""
+        V = np.concatenate(self.verts, 0)
+        F = []
+        for i, f in enumerate(self.faces):
+            if part is not None and self.fpart[i] != part:
+                continue
+            p = V[list(f)]
+            n = np.zeros(3)
+            for k in range(len(p)):
+                n += np.cross(p[k], p[(k + 1) % len(p)])
+            area = np.linalg.norm(n) / 2
+            if area > 1e-5:
+                F.append((self.fadd[i], n / (2 * area), p.mean(0), p.min(0) - 1e-3, p.max(0) + 1e-3, area, self.fmat[i], self.ftint[i]))
+        C = np.array([f[2] for f in F])
+        N = np.array([f[1] for f in F])
+        pairs = {}
+        for i, (ad, n, c, lo, hi, area, mat, tint) in enumerate(F):
+            d = np.abs((C - c) @ n)
+            inside = np.all((C >= lo) & (C <= hi), axis=1)
+            par = np.abs(N @ n) > 0.995
+            for j in np.flatnonzero((d < 0.0008) & inside & par):
+                if F[j][0] != ad:
+                    key = (min(ad, F[j][0]), max(ad, F[j][0]))
+                    e = pairs.setdefault(key, [0.0, c, mat, tint, F[j][6], F[j][7]])
+                    e[0] += min(area, F[j][5])
+        out = sorted(pairs.values(), key=lambda e: -e[0])
+        print(f"coincident: {sum(e[0] for e in out) * 1e4:.0f} cm2 in {len(out)} pairs of pieces")
+        for e in out[:top]:
+            print(f"coincident: {e[0] * 1e4:.0f} cm2 near {np.round(e[1], 2)}: {e[2]} {np.round(e[3], 2)} on {e[4]} {np.round(e[5], 2)}")
+        return out
 
     def to_object(self, name, shade=None):
         return self.to_objects(name, False, shade)[0]
@@ -543,6 +592,8 @@ def wall(g, mat, w, z0, z1, openings=(), reveal=0.15, tint=WHITE, x0=0.0):
             g.poly(mat, [(xs[i], 0, zs[j]), (xs[i + 1], 0, zs[j]), (xs[i + 1], 0, zs[j + 1]), (xs[i], 0, zs[j + 1])], out, tint)
     for o in openings:
         d = o.reveal if o.reveal is not None else reveal
+        if d <= 1e-6:
+            continue
         g.poly(mat, [(o.x0, 0, o.z0), (o.x0, d, o.z0), (o.x0, d, o.z1), (o.x0, 0, o.z1)], (1, 0, 0), tint)
         g.poly(mat, [(o.x1, 0, o.z0), (o.x1, d, o.z0), (o.x1, d, o.z1), (o.x1, 0, o.z1)], (-1, 0, 0), tint)
         if o.sill and o.z0 > z0 + 1e-6:
@@ -609,7 +660,7 @@ def chamfer_unit(lo, hi, c):
 
 
 def arch_ring(g, cx, cz, r, a0, a1, y0, y1, ring=0.45, n=None, key=None, key_grow=1.2, key_proud=0.03, mat="m_stone", tint=STONE,
-              ch=0.02, jit=0.07, gap=0.006, block=0.34, smooth_soffit=False):
+              ch=0.02, jit=0.07, gap=0.006, block=0.34, key_proud_back=0.0):
     """An arch ring of separate wedge stones in the local XZ plane: centre (cx, cz), intrados radius r, from angle a0 to a1
     (radians from straight up, positive toward +x), from y0 (front) to y1 (back). key: index of the keystone, or None."""
     arc = abs(a1 - a0) * (r + ring / 2)
@@ -623,7 +674,7 @@ def arch_ring(g, cx, cz, r, a0, a1, y0, y1, ring=0.45, n=None, key=None, key_gro
         gm = gap / (r + rr / 2) * (1 if da > 0 else -1)
         b0, b1 = b0 + gm, b1 - gm
         rm = r + rr / 2
-        v, faces = chamfer_unit((0, yy0, 0), (1, y1, 1), (ch / (abs(b1 - b0) * rm), ch, ch / rr))
+        v, faces = chamfer_unit((0, yy0, 0), (1, y1 + (key_proud_back if is_key else 0.0), 1), (ch / (abs(b1 - b0) * rm), ch, ch / rr))
         ang = b0 + (b1 - b0) * v[:, 0]
         rad = r + v[:, 2] * rr
         w = np.stack([cx + rad * np.sin(ang), v[:, 1], cz + rad * np.cos(ang)], 1)
@@ -645,20 +696,21 @@ def window(g, x, z, w=1.05, h=1.95, d=0.10, bars=(1, 1), lintel=True, sill=True,
     P = "m_paint"
     g.box(P, (x0, d, z), (x0 + fw, d + fd, z + h), ch=0.008, tint=frame_tint)
     g.box(P, (x1 - fw, d, z), (x1, d + fd, z + h), ch=0.008, tint=frame_tint)
-    g.box(P, (x0 + fw, d, z + h - fw), (x1 - fw, d + fd, z + h), ch=0.008, tint=frame_tint)
-    g.box(P, (x0 + fw, d - 0.012, z), (x1 - fw, d + fd, z + 0.05), ch=0.008, tint=frame_tint)
+    g.box(P, (x0 + fw - 0.004, d + 0.002, z + h - fw), (x1 - fw + 0.004, d + fd - 0.002, z + h - 0.002), ch=0.008, tint=frame_tint)
+    g.box(P, (x0 + fw - 0.004, d - 0.012, z + 0.002), (x1 - fw + 0.004, d + fd - 0.002, z + 0.05), ch=0.008, tint=frame_tint)
     zi0, zi1 = z + 0.05, z + h - fw
     zm = (zi0 + zi1) / 2
     sw = 0.052
-    for (za, zb, yy, nb) in ((zm - 0.02, zi1, d + 0.012, bars[0]), (zi0, zm + 0.02, d + 0.042, bars[1])):
-        a, b = x0 + fw, x1 - fw
+    e = 0.004       # every member is let 4 mm into the one it meets: no face lies on another
+    for (za, zb, yy, nb) in ((zm - 0.02, zi1 + e, d + 0.012, bars[0]), (zi0 - e, zm + 0.02, d + 0.042, bars[1])):
+        a, b = x0 + fw - e, x1 - fw + e
         g.box(P, (a, yy, za), (a + sw, yy + 0.04, zb), ch=0.006, tint=frame_tint)
         g.box(P, (b - sw, yy, za), (b, yy + 0.04, zb), ch=0.006, tint=frame_tint)
-        g.box(P, (a + sw, yy, zb - sw), (b - sw, yy + 0.04, zb), ch=0.006, tint=frame_tint)
-        g.box(P, (a + sw, yy, za), (b - sw, yy + 0.04, za + sw), ch=0.006, tint=frame_tint)
+        g.box(P, (a + sw - e, yy + 0.001, zb - sw), (b - sw + e, yy + 0.039, zb), ch=0.006, tint=frame_tint)
+        g.box(P, (a + sw - e, yy + 0.001, za), (b - sw + e, yy + 0.039, za + sw), ch=0.006, tint=frame_tint)
         for i in range(nb):
             bx = a + (b - a) * (i + 1) / (nb + 1)
-            g.box(P, (bx - 0.016, yy + 0.004, za + sw), (bx + 0.016, yy + 0.034, zb - sw), tint=frame_tint)
+            g.box(P, (bx - 0.016, yy + 0.004, za + sw - e), (bx + 0.016, yy + 0.034, zb - sw + e), tint=frame_tint)
     g.poly("glass_window", [(x0 + fw, d + 0.06, z), (x1 - fw, d + 0.06, z), (x1 - fw, d + 0.06, z + h), (x0 + fw, d + 0.06, z + h)], (0, -1, 0))
     return Opening(x0, x1, z, z + h, reveal=d + 0.06)
 
@@ -693,7 +745,7 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
     # frame
     g.box(P, (x0, d, z), (x0 + fw, d + 0.10, ztop), ch=0.008, tint=frame_tint)
     g.box(P, (x1 - fw, d, z), (x1, d + 0.10, ztop), ch=0.008, tint=frame_tint)
-    g.box(P, (x0 + fw, d, z + h), (x1 - fw, d + 0.10, z + h + 0.07), ch=0.008, tint=frame_tint)      # transom
+    g.box(P, (x0 + fw - 0.004, d + 0.002, z + h), (x1 - fw + 0.004, d + 0.098, z + h + 0.07), ch=0.008, tint=frame_tint)      # transom
     if rise > 0:
         pts, _ = o.arc(12)
         ins, _ = o.arc(12, grow=-fw)
@@ -712,13 +764,13 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
                      [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], frame_tint)
         g.poly("glass_window", [(p[0], d + 0.07, p[1]) for p in pts], (0, -1, 0))
     else:
-        g.box(P, (x0 + fw, d, ztop - fw), (x1 - fw, d + 0.10, ztop), ch=0.008, tint=frame_tint)
-        g.box(P, (x - 0.016, d + 0.03, z + h + 0.07), (x + 0.016, d + 0.06, ztop - fw), tint=frame_tint)
+        g.box(P, (x0 + fw - 0.004, d + 0.002, ztop - fw), (x1 - fw + 0.004, d + 0.098, ztop - 0.002), ch=0.008, tint=frame_tint)
+        g.box(P, (x - 0.016, d + 0.03, z + h + 0.066), (x + 0.016, d + 0.06, ztop - fw + 0.004), tint=frame_tint)
         g.poly("glass_window", [(x0 + fw, d + 0.07, z + h), (x1 - fw, d + 0.07, z + h), (x1 - fw, d + 0.07, ztop), (x0 + fw, d + 0.07, ztop)], (0, -1, 0))
     # leaves
-    leaves = [(x0 + fw, x - 0.006), (x + 0.006, x1 - fw)] if double else [(x0 + fw, x1 - fw)]
+    leaves = [(x0 + fw - 0.004, x - 0.006), (x + 0.006, x1 - fw + 0.004)] if double else [(x0 + fw - 0.004, x1 - fw + 0.004)]
     for li, (a, b) in enumerate(leaves):
-        g.box(P, (a, d + 0.035, z + 0.012), (b, d + 0.085, z + h), ch=0.006, tint=tint)
+        g.box(P, (a, d + 0.035, z + 0.012), (b, d + 0.085, z + h + 0.004), ch=0.006, tint=tint)
         cols = 1 if double else 2
         st = 0.11
         pw = ((b - a) - st * (cols + 1)) / cols
@@ -737,7 +789,7 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
 
 def enamel_sign(g, x, z, w=0.9, h=0.45, colour=ENAMEL_BLUE, border=CREAM_LT):
     """A blank enamel plate on a wall (wall-local frame): a cream rim round a coloured field. No lettering, ever."""
-    g.box("m_enamel", (x - w / 2, -0.022, z), (x + w / 2, 0.0, z + h), ch=0.006, tint=border)
+    g.box("m_enamel", (x - w / 2, -0.022, z), (x + w / 2, 0.012, z + h), ch=0.006, tint=border)
     g.box("m_enamel", (x - w / 2 + 0.035, -0.028, z + 0.035), (x + w / 2 - 0.035, -0.02, z + h - 0.035), ch=0.004, tint=colour)
     for sx in (-1, 1):
         for sz in (0, 1):
@@ -757,20 +809,31 @@ def roof_frame(p0, along, up):
 
 
 def slate_slope(g, length, slope, gauge=0.25, slate_w=0.30, thick=0.022, tint=SLATE, jit=0.085, hue=0.035, deck=0.11, soffit=CREAM_LT,
-                skip=None, mat="m_slate", stagger=True, sag=0.0, verge_l=True, verge_r=True, top_trim=0.0):
+                skip=None, mat="m_slate", stagger=True, hip=(0.0, 0.0), top_trim=0.0, moss=0.0):
     """One roof slope in a roof_frame: a deck with a painted underside and fascia, covered with real slates in courses,
-    each slate its own tilted slab with its own tone, width and butt line. skip(x, y) -> True leaves a slate out."""
-    g.box("m_paint", (0, 0, -deck), (length, slope, -0.004), ch=0.01, tint=soffit, skip=("+z",))
-    g.poly(mat, [(0, 0, -0.003), (length, 0, -0.003), (length, slope, -0.003), (0, slope, -0.003)], (0, 0, 1), SLATE_DK)
+    each slate its own tilted slab with its own tone, width and butt line. skip(x, y) -> True leaves a slate out.
+    hip = (left, right): how far each end closes in per metre up the slope (cos(pitch) for a 45 degree hip on plan)."""
+    kl, kr = hip
+    if kl or kr:
+        outline = [(0, 0), (length, 0), (length - kr * slope, slope), (kl * slope, slope)]
+        if outline[2][0] - outline[3][0] < 0.02:
+            outline = outline[:2] + [((outline[2][0] + outline[3][0]) / 2, slope)]
+        g.prism("m_paint", outline, -deck, -0.004, axis="z", tint=soffit)
+        g.poly(mat, [(p[0], p[1], -0.003) for p in outline], (0, 0, 1), SLATE_DK)
+    else:
+        g.box("m_paint", (0, 0, -deck), (length, slope, -0.004), ch=0.01, tint=soffit, skip=("+z",))
+        g.poly(mat, [(0, 0, -0.003), (length, 0, -0.003), (length, slope, -0.003), (0, slope, -0.003)], (0, 0, 1), SLATE_DK)
     n = int(math.ceil((slope - top_trim) / gauge))
     lap = 0.03
     for i in range(n):
         s0 = i * gauge - 0.035
         s1 = min(s0 + gauge + lap, slope)
-        x = -0.02 - (slate_w / 2 if (stagger and i % 2) else 0.0) - g.rng.uniform(0, 0.03)
-        while x < length + 0.02:
+        sm = max(s0 + gauge * 0.5, 0.0)
+        lo, hi = kl * sm - 0.02, length - kr * sm + 0.02
+        x = lo - (slate_w / 2 if (stagger and i % 2) else 0.0) - g.rng.uniform(0, 0.03)
+        while x < hi:
             wv = slate_w * (1 + g.rng.uniform(-0.07, 0.07))
-            xa, xb = max(x, -0.02), min(x + wv, length + 0.02)
+            xa, xb = max(x, lo), min(x + wv, hi)
             x += wv
             if xb - xa < 0.04:
                 continue
@@ -779,9 +842,38 @@ def slate_slope(g, length, slope, gauge=0.25, slate_w=0.30, thick=0.022, tint=SL
             dz = g.rng.uniform(-0.007, 0.007)
             t = thick * (1 + g.rng.uniform(-0.2, 0.25))
             s = s0 + dz
-            v = [(xa, s, t), (xb, s, t), (xb, s1, 0.006), (xa, s1, 0.006), (xa, s, 0.0), (xb, s, 0.0)]
+            v = [(xa, s, t), (xb, s, t), (xb, s1, 0.006), (xa, s1, 0.006), (xa, s, -0.002), (xb, s, -0.002)]
             tt = g.jit(tint, jit * (2.4 if g.rng.random() < 0.06 else 1.0), hue)     # a few odd slates from another batch
-            g.add(mat, v, [(0, 1, 2, 3), (4, 5, 1, 0), (0, 3, 4), (1, 5, 2)], tt)
+            if moss:      # the north side: moss in drifts on the lower courses, an airbrush pass and no more
+                drift = 0.5 + 0.5 * math.sin(xa * 1.7 + 0.6 * i) * math.sin(xa * 0.53 + 2.0)
+                k = moss * max(0.0, 1.0 - (s0 / max(slope, 1e-6)) * 1.8) * drift * g.rng.uniform(0.3, 1.0)
+                tt = tuple(c * (1 - k) + m * k for c, m in zip(tt, (0.085, 0.125, 0.045)))
+            g.add(mat, v, [(0, 1, 2, 3), (4, 5, 1, 0)], tt)       # top and butt; the sides would only lie against the next slate's
+
+
+def hipped_roof(g, x0, y0, x1, y1, z_e, pitch=32.0, ov=0.45, finials=True, tint=SLATE, ridge=CLAY):
+    """A hipped slate roof over the wall rectangle x0..x1, y0..y1 (long axis along X) with its eaves at z_e on the wall
+    line: four slopes, clay ridge and hip tiles, a finial at each end of the ridge. Returns the ridge height."""
+    c, s, t = math.cos(math.radians(pitch)), math.sin(math.radians(pitch)), math.tan(math.radians(pitch))
+    hd = (y1 - y0) / 2
+    S = (hd + ov) / c
+    ze = z_e - ov * t
+    yc = (y0 + y1) / 2
+    zr = z_e + hd * t
+    for p0, along, up, L in (((x0 - ov, y0 - ov, ze), (1, 0, 0), (0, c, s), x1 - x0 + 2 * ov), ((x1 + ov, y1 + ov, ze), (-1, 0, 0), (0, -c, s), x1 - x0 + 2 * ov),
+                             ((x1 + ov, y0 - ov, ze), (0, 1, 0), (-c, 0, s), y1 - y0 + 2 * ov), ((x0 - ov, y1 + ov, ze), (0, -1, 0), (c, 0, s), y1 - y0 + 2 * ov)):
+        with g.at(M=roof_frame(p0, along, up)):
+            slate_slope(g, L, S, hip=(c, c), tint=tint)
+    ra, rb = (x0 + hd, yc, zr + 0.035), (x1 - hd, yc, zr + 0.035)
+    ridge_tiles(g, ra, rb, pitch, tint=ridge)
+    hp = math.degrees(math.atan(t / math.sqrt(2.0)))
+    for (cx, cy), end in (((x0 - ov, y0 - ov), ra), ((x0 - ov, y1 + ov), ra), ((x1 + ov, y0 - ov), rb), ((x1 + ov, y1 + ov), rb)):
+        ridge_tiles(g, (cx, cy, ze + 0.045), (end[0], end[1], end[2] + 0.01), hp, tint=ridge)
+    if finials:
+        for e in (ra, rb):
+            g.lathe("m_paint", [(0, 0.0), (0.07, 0.0), (0.075, 0.06), (0.04, 0.10), (0.03, 0.22), (0.06, 0.27), (0.065, 0.33), (0.03, 0.40), (0.015, 0.62), (0, 0.66)], 10,
+                    center=(e[0], e[1], e[2] + 0.04), tint=GREEN)
+    return zr
 
 
 def ridge_tiles(g, p0, p1, pitch_deg, tile_len=0.46, r=0.11, tint=CLAY, mat="m_matte", roll=True):
@@ -909,7 +1001,7 @@ def picket_fence(g, x0, x1, z, h=1.1, pitch=0.16, tint=OFFWHITE, mat="m_paint", 
     if posts:
         npst = max(2, int(round(L / post_every)) + 1)
         for px in (post_xs if post_xs is not None else [x0 + 0.06 + (L - 0.12) * i / (npst - 1) for i in range(npst)]):
-            g.box(mat, (px - 0.055, 0.02, z - 0.02), (px + 0.055, 0.13, z + h + 0.06), ch=0.01, tint=tint)
+            g.box(mat, (px - 0.055, 0.02, z - 0.02), (px + 0.055, 0.13, z + h + 0.066), ch=0.01, tint=tint)
             g.box(mat, (px - 0.07, 0.005, z + h + 0.06), (px + 0.07, 0.145, z + h + 0.10), ch=0.012, tint=tint)
             g.convex(mat, [(px - 0.055, 0.02, z + h + 0.10), (px + 0.055, 0.02, z + h + 0.10), (px + 0.055, 0.13, z + h + 0.10), (px - 0.055, 0.13, z + h + 0.10), (px, 0.075, z + h + 0.17)],
                      [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], tint)
@@ -939,6 +1031,120 @@ def coping_row(g, x0, x1, y0, y1, z0, z1, block=0.75, mat="m_stone", tint=STONE,
     st = (x1 - x0) / n
     for i in range(n):
         g.box(mat, (x0 + i * st + 0.004, y0, z0), (x0 + (i + 1) * st - 0.004, y1, z1), ch=ch, tint=tint, jit=jit)
+
+
+def rusticated(g, w, z0, z1, x0=0.0, course=0.42, block=(0.70, 1.05), proud=0.05, bevel=0.045, rough=0.03, mat="m_stone", tint=STONE, jit=0.08, start=0):
+    """Rock-faced ashlar in a wall-local frame (y = 0 is the joint plane, outside is -y), from x0 to w and z0 to z1: every
+    block is its own piece with deep V joints all round and a rough-hewn face (an off-centre peak, a different one per
+    block), courses breaking joint."""
+    n = max(1, round((z1 - z0) / course))
+    chh = (z1 - z0) / n
+    for i in range(n):
+        za, zb = z0 + i * chh, z0 + (i + 1) * chh
+        x = x0 - (g.rng.uniform(0.35, 0.6) * block[0] if (i + start) % 2 else 0.0)
+        while x < w - 1e-6:
+            L = g.rng.uniform(*block)
+            a, b = max(x, x0), min(x + L, w)
+            if w - b < 0.30:
+                b = w
+            x = x + L if b < w else w
+            if b - a < 0.05:
+                continue
+            p = proud * (1 + g.rng.uniform(-0.25, 0.25))
+            bv = min(bevel, (b - a) * 0.3, chh * 0.3)
+            us = [a, a + bv, (a + b) / 2 + g.rng.uniform(-0.2, 0.2) * (b - a), b - bv, b]
+            vs = [za, za + bv, (za + zb) / 2 + g.rng.uniform(-0.2, 0.2) * chh, zb - bv, zb]
+            verts = []
+            for jz in range(5):
+                for jx in range(5):
+                    edge = jx in (0, 4) or jz in (0, 4)
+                    inner = jx in (1, 3) or jz in (1, 3)
+                    yy = 0.0 if edge else (-p + g.rng.uniform(-0.006, 0.006) if inner else -p - g.rng.uniform(0.4, 1.0) * rough)
+                    verts.append((us[jx], yy, vs[jz]))
+            faces = [(jz * 5 + jx, jz * 5 + jx + 1, (jz + 1) * 5 + jx + 1, (jz + 1) * 5 + jx) for jz in range(4) for jx in range(4)]
+            g.add(mat, verts, faces, g.jit(tint, jit, 0.015))
+
+
+def face_with_hole(g, mat, outline, x0, x1, z0, z1, centre, tint=WHITE, y=0.0):
+    """A wall face in the wall-local frame (outside is -y) with an opening of any shape that reaches its bottom edge:
+    outline is the opening's edge [(x, z)] from its bottom left corner up and over to its bottom right, centre a point
+    inside it. The face is a fan of pieces between the opening and the rectangle x0..x1, z0..z1."""
+    def hit(p):
+        dx, dz = p[0] - centre[0], p[1] - centre[1]
+        best = None
+        for edge, (lim, ax) in enumerate(((x0, 0), (z1, 1), (x1, 0), (z0, 1))):
+            d = dx if ax == 0 else dz
+            if abs(d) < 1e-9:
+                continue
+            tt = (lim - centre[ax]) / d
+            if tt <= 0:
+                continue
+            q = (centre[0] + dx * tt, centre[1] + dz * tt)
+            if x0 - 1e-6 <= q[0] <= x1 + 1e-6 and z0 - 1e-6 <= q[1] <= z1 + 1e-6 and (best is None or tt < best[0]):
+                best = (tt, q, edge)
+        return best[1], best[2]
+
+    corners = {(3, 0): (x0, z0), (0, 1): (x0, z1), (1, 2): (x1, z1), (2, 3): (x1, z0)}
+    Q = [hit(p) for p in outline]
+    for k in range(len(outline) - 1):
+        (qa, ea), (qb, eb) = Q[k], Q[k + 1]
+        pts = [outline[k], outline[k + 1], qb]
+        if ea != eb and (ea, eb) in corners:
+            pts.append(corners[(ea, eb)])
+        pts.append(qa)
+        clean = []
+        for p in pts:
+            if not clean or math.hypot(p[0] - clean[-1][0], p[1] - clean[-1][1]) > 1e-5:
+                clean.append(p)
+        if len(clean) > 2 and math.hypot(clean[0][0] - clean[-1][0], clean[0][1] - clean[-1][1]) < 1e-5:
+            clean.pop()
+        if len(clean) >= 3:
+            g.poly(mat, [(p[0], y, p[1]) for p in clean], (0, -1, 0), tint)
+
+
+def wing_wall(g, wl, z_top, kf, z_bot, d=1, thick=0.9, mat="m_ashlar", tint=WHITE, pier=True, cope=True):
+    """A retaining wing wall in a wall-local frame, from the origin along d * x for wl metres: its top falls kf per metre
+    under sheared coping stones and it ends in a square pier with a pyramid cap."""
+    def top(u):
+        return z_top - abs(u) * kf
+
+    xa, xb = (0.0, wl) if d > 0 else (-wl, 0.0)
+    pts = [(xa, z_bot), (xb, z_bot), (xb, top(xb)), (xa, top(xa))]
+    g.poly(mat, [(p[0], 0.0, p[1]) for p in pts], (0, -1, 0), tint)
+    g.poly(mat, [(p[0], thick, p[1]) for p in pts], (0, 1, 0), tint)
+    if cope:
+        with g.at(M=frame_axes((0, 0, z_top), (1, 0, -kf * d), (0, 1, 0), (0, 0, 1))):
+            coping_row(g, xa + (0.05 if d > 0 else 0.5), xb - (0.5 if d > 0 else 0.05), -0.07, thick + 0.07, -0.02, 0.20, block=0.95, ch=0.035)
+    if pier:
+        xe = xb if d > 0 else xa
+        ze = top(xe)
+        g.box(mat, (xe - 0.55, -0.12, z_bot), (xe + 0.55, thick + 0.12, ze + 0.35), tint=tint, skip=("-z",))
+        g.box("m_stone", (xe - 0.63, -0.20, ze + 0.35), (xe + 0.63, thick + 0.20, ze + 0.55), ch=0.04, tint=STONE, jit=0.05)
+        g.convex("m_stone", [(xe - 0.55, -0.12, ze + 0.55), (xe + 0.55, -0.12, ze + 0.55), (xe + 0.55, thick + 0.12, ze + 0.55), (xe - 0.55, thick + 0.12, ze + 0.55),
+                             (xe, thick / 2, ze + 0.85)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.04))
+
+
+def heap(g, cx, cy, z, rx, ry, h, mat="m_coal", tint=COAL, rings=5, seg=14, rough=0.22):
+    """A heap of loose lumps (coal, stone): a faceted mound, every facet a little different."""
+    v = [(cx + g.rng.uniform(-0.1, 0.1) * rx, cy + g.rng.uniform(-0.1, 0.1) * ry, z + h)]
+    for i in range(1, rings + 1):
+        t = i / rings
+        for j in range(seg):
+            a = 2 * math.pi * (j + 0.5 * (i % 2)) / seg
+            k = t * (1 + g.rng.uniform(-rough, rough) * 0.5)
+            zz = z + h * max(0.0, (1 - t) ** 1.25) * (1 + g.rng.uniform(-rough, rough)) - (0.05 if i == rings else 0.0)
+            v.append((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), zz))
+    faces = [(0, 1 + j, 1 + (j + 1) % seg) for j in range(seg)]
+    for i in range(1, rings):
+        a0, b0 = 1 + (i - 1) * seg, 1 + i * seg
+        for j in range(seg):
+            j1 = (j + 1) % seg
+            if i % 2:
+                faces += [(a0 + j, b0 + j, a0 + j1), (a0 + j1, b0 + j, b0 + j1)]
+            else:
+                faces += [(a0 + j, b0 + j, b0 + j1), (a0 + j, b0 + j1, a0 + j1)]
+    for f in faces:
+        g.add(mat, [v[i] for i in f], [(0, 1, 2)], g.jit(tint, 0.5))
 
 
 # ---------------------------------------------------------------- ironwork and canopy parts
@@ -1015,6 +1221,45 @@ def lattice(g, x0, x1, z0, z1, pitch=0.42, bar=0.05, t=0.014, tint=CREAM_LT, mat
             poly = _clip_x(poly, x0, x1)
             if len(poly) >= 3:
                 g.prism(mat, poly, layer * t, (layer + 1) * t, axis="y", tint=g.jit(tint, 0.03))
+
+
+def wall_lamp(g, x, z, arm=0.55, name=None, tint=BLACK):
+    """A gas lantern on a scrolled iron bracket, in a wall-local frame (it stands out toward -y). The panes are the
+    emit_lamp slot, so the engine can light it at dusk and in winter; the anchor is the flame."""
+    P = "m_paint"
+    sec = [(-0.014, -0.014), (0.014, -0.014), (0.014, 0.014), (-0.014, 0.014)]
+    g.box(P, (x - 0.05, -0.02, z - 0.30), (x + 0.05, 0.012, z + 0.14), ch=0.008, tint=tint)
+    g.sweep(P, sec, [(x, 0.0, z + 0.08), (x, -arm, z + 0.08)], tint=tint, up=(1, 0, 0))
+    g.sweep(P, sec, [(x, -0.01 - 0.34 * (1 - math.cos(a)), z - 0.26 + 0.34 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 7)], tint=tint, up=(1, 0, 0))
+    cy, cz = -arm, z + 0.08
+    g.lathe(P, [(0.012, 0.0), (0.012, -0.10), (0.03, -0.12), (0.17, -0.20), (0.185, -0.215), (0.16, -0.225)], 6, center=(x, cy, cz), tint=tint, smooth=False)       # the hood
+    g.lathe("emit_lamp", [(0.085, -0.50), (0.15, -0.225)], 6, center=(x, cy, cz), smooth=False)                                                             # the panes
+    g.lathe(P, [(0, -0.56), (0.05, -0.55), (0.095, -0.52), (0.095, -0.50), (0.0, -0.50)], 6, center=(x, cy, cz), tint=tint, smooth=False)                      # the base
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        g.sweep(P, [(-0.007, -0.007), (0.007, -0.007), (0.007, 0.007), (-0.007, 0.007)],
+                [(x + 0.087 * math.cos(a), cy + 0.087 * math.sin(a), cz - 0.50), (x + 0.152 * math.cos(a), cy + 0.152 * math.sin(a), cz - 0.225)], tint=tint, smooth=False)
+    g.lathe("m_metal", [(0, 0.0), (0.022, 0.0), (0.012, 0.03), (0.02, 0.05), (0, 0.075)], 6, center=(x, cy, cz), tint=BRASS)
+    if name:
+        g.anchor(name, (x, cy, cz - 0.36))
+
+
+def quick_report(g, asset_id, budget=(20, 60000), ignore=(), gap=0.07):
+    """The geometry report for a kit-built asset, as one part in which every stone, slate and board is its own island by
+    design. The gap threshold is 7 cm because the report samples gaps at vertices and cannot see a rail crossing a pale
+    mid-span or a collar round a stack. ignore: checks that do not apply (ground_contact for pieces whose origin is not
+    on the ground: platforms' canopies, the footbridge, the viaduct). Returns the report; prints one line."""
+    from lib import report
+    plan = {"asset": asset_id, "budget_tris": list(budget), "ground": {"sink_min": 0.0, "sink_max": 0.2}, "thresholds": {"gap_m": gap},
+            "parts": [{"name": asset_id, "attach": "ground", "islands": [1, 99999], "open": True, "flat_ok": True, "allow_primitive": True}]}
+    ob = self_ob = g.to_object(asset_id)
+    ob["part"] = asset_id
+    rep = report.check([ob], plan, out=wb.out(asset_id + "_report.json"), verbose=False)
+    shapes.remove(self_ob)
+    bad = [c for c in rep["checks"] if not c["pass"] and c["check"] not in ignore]
+    print(f"report: {asset_id}: " + ("PASS" if not bad else "FAIL " + "; ".join(f"{c['check']}: {str(c['detail'])[:260]}" for c in bad)))
+    rep["pass_applicable"] = not bad
+    return rep
 
 
 # ---------------------------------------------------------------- finishing, export, review

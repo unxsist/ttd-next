@@ -32,9 +32,16 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 11 | [Orders and lines](11-orders-and-lines.md) | A line owns stops, a consist and vehicles; automatic load and wait rules; no implicit stops; self-spacing; conditions as sentences; how every OpenTTD order maps | Draft 1 |
 | 12 | [Company finance](12-company-finance.md) | Start with cash and no debt, borrowing offered when needed, a loan limit that grows with the company, linear upkeep, every figure traceable to a line, six answers to running out of money | Draft 1 |
 | 13 | [Commands and multiplayer](13-commands-and-multiplayer.md) | Commands planned then applied (estimate equals charge), a fixed tick order, keyed randomness with no stream, per-subsystem state hashes, saves and replays that reproduce exactly, lockstep outline | Draft 1 |
-| 14 | Road vehicles | Road pieces, stops, queuing, overtaking, level crossings, trams | Planned |
+| 14 | [Road vehicles](14-road-vehicles.md) | Road arms and lanes, following distances, junction boxes with first-come priority, passing only on one-way roads, roadside stops and yards, trams, no crashes | Draft 1 |
 
-M2 ("First Haul") needs 01 to 08.
+M2 ("First Haul") needs 01 to 08, and the parts of 10, 11, 12 and 13 that each spec's
+status line names. All 14 are first drafts: complete enough to implement from, with the
+numbers still to be tuned by balance simulation and play-test. Each ends with its open
+questions.
+
+`docs/core/` did not exist when these were written. Where the core's notes later choose a
+different convention (coordinate names, unit of speed, tick phases), the core's notes win
+on representation and these specs win on rules; reconcile by editing here.
 
 ## Conventions used in every spec
 
@@ -97,3 +104,33 @@ The sentence is presentation; the code and its numbers are simulation output.
 | Bank | A tile that is partly under water. |
 | Economy month, economy year | 3,000 and 36,000 ticks of simulation, whatever the calendar says. |
 | ¤ | The currency unit. |
+| Piece | One of the six track pieces a tile can hold; with a direction of travel, a directed piece (spec 02). |
+| Conflict | Two pieces of a tile that share a node or cross; they can never be used by two trains at once. |
+| Turnout, diamond, end | Two pieces sharing a node; the crossing of the two straights; a piece end with nothing connected. |
+| Bend | A node where a route changes heading by 45 degrees. Curve speed depends on the distance between bends (spec 03). |
+| Dynamics scale | The single factor by which accelerations are larger than real ones (spec 03). |
+| Movement authority | The track a train has reserved ahead of it, ending where it could stand (spec 04). |
+| Stopping place | A place an authority may end: a signal the train fits at, a platform stop, a depot entry, a line end. |
+| Fit | A train fits a stopping place when it stands clear of every junction and crossing behind it. |
+| Dispatcher | The per-tick step that extends movement authorities, first come first served. |
+| Cost millimetre | The pathfinder's unit: one millimetre of plain level track at the vehicle's top speed (spec 05). |
+| Station part, reach, catchment | What a station is built from; how far a part collects and delivers; the union of the parts' reach (spec 06). |
+| Acceptance points | What a building contributes toward a station accepting a cargo; 100 are needed. |
+| Comfort | The amount of a cargo that can wait at a station without loss. |
+| Rating | 0 to 1,000 per station and cargo: service exists, frequency, room, vehicle (spec 06). |
+| Batch | A quantity of one cargo with its origin, transit time and leg list. |
+| Transit time | Ticks a batch has spent on board vehicles. Waiting in stations does not count. |
+| Squeeze | The per-tier rate at which payment falls behind prices, with a cap (spec 07). |
+| Street plan | The fixed irregular grid along which a town will build its roads (spec 08). |
+| Service (of a town) | The per-mille figure that drives growth: share of passengers and mail carried, wants met. |
+| Want | A cargo a town asks for, with a monthly amount. |
+| Opinion | A town council's view of a company, 0 to 1,000. |
+| Level (of an industry) | Its production per economy month; it follows the share carried (spec 09). |
+| Wear | 0 to 1,000 per engine; removed by servicing; drives breakdowns on Medium and above (spec 10). |
+| Line | A named list of stops with a consist and vehicles; the unit of service (spec 11). |
+| Consist | The ordered list of vehicle models a line's trains are built to. |
+| Spacing | The rule that holds a line's vehicles apart at its timing point. |
+| Distress | Negative cash with no credit left (spec 12). |
+| Plan (of a command) | The complete list of changes and costs produced by validating a command; execution applies it (spec 13). |
+| State hash | The per-subsystem checksum of the world state, computed every second. |
+| Arm, lane, movement, box | A road tile's link to an edge; one direction of travel on it; a path through a tile; a junction or level crossing that is entered only when it can be cleared (spec 14). |

@@ -1,0 +1,311 @@
+{
+ "id": "loco_tank_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 9.0,
+ "bounds": {
+  "min": [
+   -1.3366,
+   -4.47,
+   0.12
+  ],
+  "max": [
+   1.3366,
+   4.47,
+   3.682
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_tank_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -2.3,
+    0.65
+   ],
+   "radius": 0.65,
+   "crank_radius": 0.28,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_tank_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    0.0,
+    0.65
+   ],
+   "radius": 0.65,
+   "crank_radius": 0.28,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_tank_a_driver",
+   "kind": "wheelset",
+   "at": [
+    0,
+    2.3,
+    0.65
+   ],
+   "radius": 0.65,
+   "crank_radius": 0.28,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_tank_a_coupling_rod_right",
+   "kind": "coupling_rod",
+   "side": "right",
+   "at": [
+    0.905,
+    -2.3,
+    0.37
+   ],
+   "crank_radius": 0.28,
+   "phase_deg": 90,
+   "length": 4.6
+  },
+  {
+   "mesh": "loco_tank_a_coupling_rod_left",
+   "kind": "coupling_rod",
+   "side": "left",
+   "at": [
+    -0.905,
+    -2.3,
+    0.37
+   ],
+   "crank_radius": 0.28,
+   "phase_deg": 0,
+   "length": 4.6
+  }
+ ],
+ "anchors": {
+  "light_front": [
+   0.0,
+   -4.06,
+   1.547
+  ],
+  "smoke": [
+   0.0,
+   -3.15,
+   3.68
+  ],
+  "safety_valve": [
+   0.0,
+   0.35,
+   3.1
+  ],
+  "whistle": [
+   0.0,
+   0.88,
+   3.15
+  ],
+  "firebox_glow": [
+   0.0,
+   1.23,
+   1.86
+  ],
+  "coal": [
+   0.0,
+   3.03,
+   2.96
+  ],
+  "steam_left": [
+   -0.45,
+   -3.74,
+   0.55
+  ],
+  "steam_right": [
+   0.45,
+   -3.74,
+   0.55
+  ],
+  "coupler_front": [
+   0.0,
+   -4.5,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   4.5,
+   1.05
+  ],
+  "cab": [
+   0.0,
+   2.04,
+   2.88
+  ]
+ },
+ "tris": 40980,
+ "materials": [
+  "m_paint_black",
+  "m_paint_red",
+  "nosnow_black",
+  "nosnow_steel",
+  "m_brass",
+  "emit_lamp",
+  "m_copper",
+  "nosnow_interior",
+  "glass_window",
+  "m_wood",
+  "emit_firebox",
+  "m_coal"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2767756,
+ "problems": [],
+ "notes": "0-6-0 side tank, inside cylinders: the three coupled wheelsets share one mesh, and one coupling rod a side spans all three crank pins. Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). steam_* are the drain cocks between the frames at the front. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 9.0,
+ "tris_all_parts_drawn": 73464,
+ "material_params": {
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.2307,
+    0.1221,
+    0.0545
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.2086,
+    0.0976,
+    0.0369
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "emit_firebox": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.0319
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -2.3,
+   "radius": 0.65,
+   "on": "body",
+   "mesh": "loco_tank_a_driver",
+   "driven": true
+  },
+  {
+   "y": 0.0,
+   "radius": 0.65,
+   "on": "body",
+   "mesh": "loco_tank_a_driver",
+   "driven": true
+  },
+  {
+   "y": 2.3,
+   "radius": 0.65,
+   "on": "body",
+   "mesh": "loco_tank_a_driver",
+   "driven": true
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 4.6
+}

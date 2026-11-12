@@ -23,9 +23,9 @@
   "nosnow_wheel_green",
   "nosnow_black"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 401780,
+ "bytes": 461248,
  "problems": [],
  "notes": "moving part of tender_a; its origin is its pivot",
  "part_of": "tender_a"

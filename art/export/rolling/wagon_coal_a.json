@@ -1,0 +1,146 @@
+{
+ "id": "wagon_coal_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 6.0,
+ "bounds": {
+  "min": [
+   -1.225,
+   -2.97,
+   0.262
+  ],
+  "max": [
+   1.225,
+   2.97,
+   2.4336
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wagon_wheelset_a",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -1.45,
+    0.475
+   ],
+   "radius": 0.475
+  },
+  {
+   "mesh": "wagon_wheelset_a",
+   "kind": "wheelset",
+   "at": [
+    0,
+    1.45,
+    0.475
+   ],
+   "radius": 0.475
+  }
+ ],
+ "anchors": {
+  "load": [
+   0.0,
+   0.0,
+   2.29
+  ],
+  "coupler_front": [
+   0.0,
+   -3.0,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   3.0,
+   1.05
+  ]
+ },
+ "tris": 18380,
+ "materials": [
+  "m_paint_grey",
+  "nosnow_black",
+  "m_coal",
+  "m_wood",
+  "nosnow_steel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1600636,
+ "problems": [],
+ "notes": "Five-plank open wagon with a coal load (the load is part of the mesh: slot m_coal). Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_wheelset_a), exported with wagon_coal_a. The hand brake is on the +X side only. Every board is separate geometry; no textures, flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 6.0,
+ "tris_all_parts_drawn": 30524,
+ "material_params": {
+  "m_paint_grey": {
+   "base_color_linear": [
+    0.1946,
+    0.1946,
+    0.1746
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.2086,
+    0.0976,
+    0.0369
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -1.45,
+   "radius": 0.475,
+   "on": "body",
+   "mesh": "wagon_wheelset_a",
+   "driven": false
+  },
+  {
+   "y": 1.45,
+   "radius": 0.475,
+   "on": "body",
+   "mesh": "wagon_wheelset_a",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 2.9,
+ "shared_part_meshes": [
+  "wagon_wheelset_a"
+ ]
+}

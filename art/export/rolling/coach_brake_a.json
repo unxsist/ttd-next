@@ -114,11 +114,11 @@
   "m_wood",
   "emit_tail"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 3394328,
+ "bytes": 3901804,
  "problems": [],
- "notes": "Short bogie compartment coach. Both coaches of the family share ONE bogie mesh (coach_a_bogie) and ONE wheelset mesh (coach_a_wheelset): each bogie entry lists its two wheelsets, positions relative to the bogie pivot. The bogie yaws about Z at its origin (rail top under the pivot). glass_window panes are thin closed slabs set 24 mm behind the panelling; the seats and partitions behind them are real geometry. Flat PBR factors per slot (material_params), no textures, no vertex colours. left = -X, right = +X. coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail).",
+ "notes": "Short bogie compartment coach. Both coaches of the family share ONE bogie mesh (coach_a_bogie) and ONE wheelset mesh (coach_a_wheelset): each bogie entry lists its two wheelsets, positions relative to the bogie pivot. The bogie yaws about Z at its origin (rail top under the pivot). glass_window panes are thin closed slabs set 24 mm behind the panelling; the seats and partitions behind them are real geometry. Flat PBR factors per slot (material_params), no textures. left = -X, right = +X. coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 13.52,
  "tris_all_parts_drawn": 97640,
  "material_params": {

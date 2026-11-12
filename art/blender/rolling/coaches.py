@@ -140,6 +140,22 @@ def side(layout):
     return o, starts
 
 
+TUMBLE_PARTS = {"sides", "beading", "door_furniture", "glass", "droplights", "ends", "seats", "partitions", "floor", "guard", "ducket"}
+
+
+def tumblehome(objs, depth=0.055):
+    """The turn-under of a panelled coach: below the waist the sides curve in towards the solebar."""
+    for ob in objs:
+        if ob.get("part") not in TUMBLE_PARTS:
+            continue
+        v = shapes.verts_of(ob)
+        t = np.clip((Z_WAIST - v[:, 2]) / (Z_WAIST - Z_SILL), 0.0, 1.05)
+        v[:, 0] -= np.sign(v[:, 0]) * depth * t ** 2 * (np.abs(v[:, 0]) > 0.9)
+        shapes.set_verts(ob, v)
+        if ob.get("part") == "sides":
+            rs.sharp(ob, 30.0)
+
+
 def body(variant):
     layout = LAYOUTS[variant]
     o = []
@@ -196,7 +212,7 @@ def body(variant):
     for yc in lamps:
         o.append(rs.tube([(0.16, yc, Z_ROOF + 0.004), (0.07, yc, Z_ROOF + 0.02)], 0.012, "m_paint_black", 6, name="gas_branch", part="roof_fittings"))
     # ---- inside: floor, partitions, seats; the guard's van is left open with a brake standard
-    o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor"))
+    o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor", "floor"))
     walls = [YA + 0.05] + [s for s, _ in starts][1:] + [YB - 0.05]
     for yw in walls[1:-1]:
         o.append(rs.box(-X_BODY + 0.035, X_BODY - 0.035, yw - 0.02, yw + 0.02, Z_FLOOR - 0.01, Z_CANT - 0.015, "m_paint_cream", 0.0, "partition", "partitions"))
@@ -242,6 +258,7 @@ def body(variant):
         fb.append(rs.box(1.10, 1.32, yy - 0.02, yy + 0.02, 1.05, 1.09, NB, 0.004, "footboard_bracket", "footboards"))
     for q in fb:
         o += rs.both(q)
+    tumblehome(o)
     anchors = {"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)}
     if variant == "coach_brake_a":   # the tail lamp of the train
         y_l = YB + 0.02
@@ -314,7 +331,7 @@ def main():
         note = NOTES if variant == "coach_a" else NOTES + " coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail)."
         # the shared bogie and wheelset meshes are exported once, with coach_a
         exp = meshes if (variant == "coach_a" or only) else {}
-        kit.export_vehicle(variant, ob, exp, entries, anchors, L, note, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [BOGIE_ID, WHEEL_ID]}, all_meshes=meshes)
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, note, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [BOGIE_ID, WHEEL_ID]}, all_meshes=meshes, soot=kit.soot_roof(Z_CANT))
         scene = [ob] + kit.pose(meshes, entries, 25.0)
         kit.review(variant, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
 

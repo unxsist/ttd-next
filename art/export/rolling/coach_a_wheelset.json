@@ -22,9 +22,9 @@
   "nosnow_steel",
   "nosnow_black"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 327164,
+ "bytes": 375540,
  "problems": [],
  "notes": "moving part of coach_a; its origin is its pivot",
  "part_of": "coach_a"

@@ -68,6 +68,43 @@ def init():
         material(slot)
 
 
+def use_vertex_colours(on=True):
+    """Review renders only: makes every livery material multiply its colour by the mesh's "Color" attribute, the way the
+    game's master materials will (contract: vertex colour RGB multiplies base colour). The exported materials stay plain
+    factors, so call this AFTER exporting."""
+    for m in bpy.data.materials:
+        if not m.get("rs") or m.name.startswith(("emit_", "glass_")):
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        for l in list(bsdf.inputs["Base Color"].links):
+            nt.links.remove(l)
+        if not on:
+            continue
+        col, _, _ = S.MATERIALS[m.name]
+        attr = nt.nodes.get("rs_vc") or nt.nodes.new("ShaderNodeVertexColor")
+        attr.name = "rs_vc"
+        attr.layer_name = "Color"
+        mix = nt.nodes.get("rs_mix") or nt.nodes.new("ShaderNodeMix")
+        mix.name = "rs_mix"
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        mix.inputs[7].default_value = (*col, 1.0)
+        nt.links.new(attr.outputs["Color"], mix.inputs[6])
+        nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+
+
+def white_vertex_colour(ob):
+    """Gives a mesh a white "Color" attribute if it has none (so materials that multiply by it stay unchanged)."""
+    me = ob.data
+    if "Color" not in me.color_attributes:
+        ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+        ca.data.foreach_set("color", np.ones(len(me.vertices) * 4, np.float32))
+    me.color_attributes.active_color = me.color_attributes["Color"]
+    return ob
+
+
 def set_slot(ob, slot):
     material(slot)
     shapes.set_material(ob, slot)
@@ -751,7 +788,7 @@ def _i_section(t, h, flute=0.009, flange=0.2):
             (-t / 2 + flute, -h / 2 + hf + 0.004), (-t / 2, -h / 2 + hf)]
 
 
-def side_rod(length, x, name, r0=0.095, r1=0.095, thick=0.052, h0=0.10, h1=0.10, belly=0.22, strap=False, oil=True):
+def side_rod(length, x, name, r0=0.095, r1=0.095, thick=0.052, h0=0.10, h1=0.10, belly=0.22, strap=False, oil=True, first_eye=True):
     """A fluted steel rod along +Y from a pin eye at the origin (y = 0, z = 0) to one at y = length, centred on the plane
     x. Coupling rod: equal eyes and a fish-belly. Connecting rod: r0 small end, r1 big end (strap=True makes the big end a
     strapped block). Returns ONE object with its origin at the first eye, ready to be a moving part."""
@@ -769,6 +806,8 @@ def side_rod(length, x, name, r0=0.095, r1=0.095, thick=0.052, h0=0.10, h1=0.10,
     sharp(b, 30.0)
     objs.append(b)
     for yy, rr, big in ((0.0, r0, False), (length, r1, strap)):
+        if yy == 0.0 and not first_eye:
+            continue
         if big:
             blk = box(x - t / 2 - 0.004, x + t / 2 + 0.004, yy - rr * 0.95, yy + rr * 1.05, -rr * 1.12, rr * 1.12, "nosnow_steel", chamfer=0.01, name=name + "_strap", frame="+X")
             objs.append(blk)
@@ -885,8 +924,11 @@ def axlebox(y, z_axle, x_face, name="axlebox", slot="nosnow_black", w=0.26, h=0.
 
 def steps(y0, y1, x_plate, z_top, treads=(0.43, 0.88), slot="nosnow_black", name="steps", out=0.11, inn=0.18):
     """Footsteps on the +X side: a backing plate hanging from z_top with treads through it. Mirror for the other side."""
-    lo = min(treads)
-    objs = [plate([(y0, lo + 0.014, 0.0), (y1, lo + 0.014, 0.0), (y1, z_top, 0.0), (y0, z_top, 0.0)], 0.014, slot, "+X", x_plate, name=name + "_plate", part=name, chamfer=0.004)]
+    zs = sorted(treads) + [z_top]
+    objs = []
+    for k, (za, zb) in enumerate(zip(zs, zs[1:])):   # the backing plate in lapped lengths that end inside a tread
+        objs.append(plate([(y0, za + 0.008, 0.0), (y1, za + 0.008, 0.0), (y1, zb + (0.018 if zb != z_top else 0.0), 0.0), (y0, zb + (0.018 if zb != z_top else 0.0), 0.0)], 0.014, slot, "+X",
+                          x_plate - 0.0015 * k, name=name + "_plate", part=name, chamfer=0.003, grid=0.0))
     for z in treads:
         objs.append(box(x_plate - inn, x_plate + out, y0 - 0.02, y1 + 0.02, z, z + 0.028, slot, 0.006, name + "_tread", name))
     return objs

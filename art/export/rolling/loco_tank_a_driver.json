@@ -1,0 +1,31 @@
+{
+ "id": "loco_tank_a_driver",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.967,
+   -0.679,
+   -0.6797
+  ],
+  "max": [
+   0.967,
+   0.68,
+   0.6797
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 9476,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_black"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 593308,
+ "problems": [],
+ "notes": "moving part of loco_tank_a; its origin is its pivot",
+ "part_of": "loco_tank_a"
+}

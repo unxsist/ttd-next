@@ -170,6 +170,14 @@ def smokebox():
     # the short curved handrail over the door
     pts = [(0.66 * math.cos(math.radians(a)), y0 - 0.075, Z_B + 0.66 * math.sin(math.radians(a))) for a in np.linspace(38, 142, 15)]
     o.append(rs.tube([(pts[0][0], y0 + 0.0, pts[0][2])] + pts + [(pts[-1][0], y0 + 0.0, pts[-1][2])], S.HANDRAIL_R * 0.9, ST, 10, fillet=0.05, name="door_handrail", part="door_furniture"))
+    # lubricators on the smokebox sides: small brass cups on a pipe
+    for sx in (-1, 1):
+        for a_deg in (18.0, 34.0):
+            a = math.radians(a_deg)
+            px, pz = sx * (R + 0.012) * math.cos(a), Z_B + (R + 0.012) * math.sin(a)
+            lub = rs.revolve([(0, -0.02), (0.016, -0.02), (0.016, 0.03), (0.034, 0.04), (0.034, 0.085), (0.026, 0.095), (0.008, 0.10), (0.008, 0.115), (0, 0.117)], "Z", (0, 0, 0), 12, "m_brass", "lubricator", "lubricators")
+            rs.xf(lub, rs._frame_from_normal((px, y0 + 0.42, pz), (sx * math.cos(a), 0, math.sin(a))))
+            o.append(lub)
     # lamp iron on top of the smokebox front
     o.append(rs.bar([(0, y0 + 0.03, Z_B + R - 0.02), (0, y0 + 0.03, Z_B + R + 0.07), (0, y0 - 0.03, Z_B + R + 0.07), (0, y0 - 0.03, Z_B + R + 0.17)], 0.045, 0.012, K, 0.003, "lamp_iron_top",
                     "lamp_irons", up=(1, 0, 0), fillet=0.015))
@@ -227,7 +235,7 @@ def handrails():
     xh, zh = rr * math.cos(ang), Z_B + rr * math.sin(ang)
     rs_ = R_SMOKE + 0.05
     xs, zs = rs_ * math.cos(ang), Z_B + rs_ * math.sin(ang)
-    path = [(xh, Y(S_CAB0) + 0.0, zh), (xh, Y(S_SB1 + 0.22), zh), (xs, Y(S_SB1 - 0.06), zs), (xs, Y(S_SB0 + 0.06), zs)]
+    path = [(xh, Y(S_CAB0) + 0.012, zh), (xh, Y(S_SB1 + 0.22), zh), (xs, Y(S_SB1 - 0.06), zs), (xs, Y(S_SB0 + 0.06), zs)]
     rail = rs.tube(path, S.HANDRAIL_R, ST, 10, fillet=0.10, name="handrail", part="handrails")
     o += rs.both(rail)
     # knobs
@@ -250,7 +258,8 @@ def cab():
     o = []
     R, zc, half_ang = _roof_arc()
     # the spectacle plate
-    out = [(-X_SIDE, Z_RP - 0.02, 0.0), (X_SIDE, Z_RP - 0.02, 0.0), (X_SIDE, Z_EAVES, 0.0)] + rs.arc(0, zc, R, 90 - half_ang, 90 + half_ang, 18)[1:-1] + [(-X_SIDE, Z_EAVES, 0.0)]
+    xs_ = X_SIDE - 0.012     # the spectacle plate fits between the side sheets
+    out = [(-xs_, Z_RP - 0.03, 0.0), (xs_, Z_RP - 0.03, 0.0), (xs_, Z_EAVES, 0.0)] + rs.arc(0, zc, R, 90 - half_ang, 90 + half_ang, 18)[1:-1] + [(-xs_, Z_EAVES, 0.0)]
     o.append(rs.plate(out, 0.024, G, "-Y", Y(S_CAB0), name="cab_front", back_slot="nosnow_interior"))
     for sx in (-1, 1):
         cx, cz, wr = sx * 0.80, 3.00, 0.19
@@ -334,6 +343,15 @@ def side_panels():
         pts.append((R_FIRE * math.cos(a), Y(s_), Z_B + R_FIRE * math.sin(a)))
         nrm.append((math.cos(a), 0, math.sin(a)))
     o += rs.both(rs.studs(pts, nrm, 0.03, 0.014, "m_brass", "washout_plugs", n=10))
+    # brass beading round the cab cut-out, like the splashers'
+    cb = [(X_SIDE + 0.001, yr, Z_EAVES - 0.98)] + [(X_SIDE + 0.001, q[0], q[1]) for q in cut] + [(X_SIDE + 0.001, yr - 0.70, Z_EAVES - 0.004)]
+    o += rs.both(rs.tube(cb, 0.0125, "m_brass", 8, name="cab_beading"))
+    # the reversing rod, on one side only: from the cab along above the splashers and down to the weighshaft
+    zr_ = R_DRV + R_SPL + 0.075
+    rr_ = rs.bar([(-0.80, Y(S_CAB0) + 0.02, zr_), (-0.80, Y(S_LEAD - 0.62), zr_), (-0.80, Y(S_LEAD - 1.02), Z_RP + 0.10), (-0.80, Y(S_LEAD - 1.05), Z_RP - 0.02)], 0.022, 0.06, ST, 0.004, "reversing_rod",
+                 up=(1, 0, 0), fillet=0.12)
+    o.append(rr_)
+    o.append(rs.box(-0.84, -0.76, Y(S_LEAD - 0.30), Y(S_LEAD - 0.22), R_DRV + R_SPL - 0.02, zr_ + 0.04, K, 0.006, "reversing_rod_guide", "reversing_rod"))
     # cab handrail at the entrance
     hr = rs.tube([(X_SIDE - 0.03, yr - 0.045, Z_RP + 0.16), (X_SIDE + 0.05, yr - 0.045, Z_RP + 0.16), (X_SIDE + 0.05, yr - 0.045, Z_EAVES - 1.06), (X_SIDE - 0.03, yr - 0.045, Z_EAVES - 1.06)], S.HANDRAIL_R, ST, 10,
                  fillet=0.035, name="cab_handrail")
@@ -390,6 +408,17 @@ def platework():
         st.append(rs.box(X_SIDE - 0.12, X_SIDE + 0.17, Y(8.95), Y(9.395), z, z + 0.028, NB, 0.006, "step_tread", "cab_steps"))
     for q in st:
         o += rs.both(q)
+    # front steps behind the buffer beam, and the screw coupling hanging from the hook
+    for q in rs.steps(yb0 + S.BEAM_THICK + 0.02, yb0 + S.BEAM_THICK + 0.36, X_RP - 0.05, S.BEAM_Z0 + 0.10, treads=(0.46,), name="front_steps", inn=0.14, out=0.10):
+        o += rs.both(q)
+    o += rs.both(rs.box(X_RP - 0.075, X_RP - 0.035, yb0 + S.BEAM_THICK - 0.01, yb0 + S.BEAM_THICK + 0.40, S.BEAM_Z0 + 0.02, S.BEAM_Z0 + 0.12, NB, 0.006, "front_step_bracket", "front_steps"))
+    yh = -L / 2 + S.HOOK_REACH
+    for dz, plane in ((-0.17, "x"), (-0.36, "y")):
+        pts = []
+        for t in np.linspace(0, 2 * math.pi, 14, endpoint=False):
+            u, v = 0.045 * math.cos(t), 0.11 * math.sin(t)
+            pts.append((u, yh, S.COUPLER_Z + dz + v) if plane == "x" else (0.0, yh + u, S.COUPLER_Z + dz + v))
+        o.append(rs.tube(pts, 0.016, ST, 6, name="coupling_link", part="coupling", closed=True))
     # lamp irons on the front of the running plate
     o.append(rs.bar([(0.0, yb0 + 0.05, Z_RP - 0.01), (0.0, yb0 + 0.05, Z_RP + 0.13)], 0.045, 0.012, K, 0.003, "lamp_iron", "lamp_irons", up=(1, 0, 0)))
     # vacuum brake standpipe on the buffer beam
@@ -443,7 +472,7 @@ def brakes_and_pipes():
         yc = Y(s)
         blk = rs.plate(rs.arc(yc, R_DRV, R_DRV + 0.008, 197, 163, 6) + rs.arc(yc, R_DRV, R_DRV + 0.085, 163, 197, 6), 0.10, NB, "+X", 0.80, name="brake_block", part="brakes", chamfer=0.008)
         o += rs.both(blk)
-        hg = rs.bar([(0.75, yc - R_DRV - 0.05, R_DRV - 0.05), (0.75, yc - R_DRV - 0.035, Z_RP - 0.04)], 0.03, 0.05, NB, 0.004, "brake_hanger", "brakes", up=(1, 0, 0))
+        hg = rs.bar([(0.75, yc - R_DRV - 0.05, R_DRV - 0.05), (0.75, yc - R_DRV - 0.035, Z_RP - 0.02)], 0.03, 0.05, NB, 0.004, "brake_hanger", "brakes", up=(1, 0, 0))
         o += rs.both(hg)
     # clack valves and feed pipes, both sides
     yv = Y(3.30)
@@ -597,7 +626,7 @@ def main():
     if "noreport" not in args:
         rep_ = kit.report(ID, body_objs, meshes, entries, budget=250000)
     body = rs.finish(body_objs, ID)
-    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args)
+    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args, soot=kit.soot_from(Y(S_CHIM), z_min=2.5))
     scene = assemble(body, meshes, entries)
     kit.review(ID, scene, args, shots=("far", "near", "macro"), length=L, hide=list(meshes.values()), macro_target=(-1.0, Y(4.1), 1.25), rep=rep_,
                concept="art/2d/rolling/loco_express_a_turnaround/loco_express_a_turnaround.png")

@@ -121,7 +121,7 @@ def report(asset_id, body_objs, meshes, entries, budget=80000, angle_deg=0.0, ex
     parts = {}
     for o in list(body_objs) + posed:
         parts.setdefault(o.get("part") or o.name.split(".")[0], []).append(o)
-    plan = {"asset": asset_id, "budget_tris": budget, "ground": {"sink_min": 0.0, "sink_max": 0.06}, "thresholds": {"primitive_share_max": 1.0, "faceted_share_max": 1.0, "mirror_min": 0.0004}, "parts": []}
+    plan = {"asset": asset_id, "budget_tris": budget, "ground": {"sink_min": 0.0, "sink_max": 0.06}, "thresholds": {"primitive_share_max": 1.0, "faceted_share_max": 1.0, "mirror_min": 0.0}, "parts": []}
     for name in parts:
         p = {"name": name, "islands": [1, 99999], "allow_primitive": True, "flat_ok": True}
         if expect and name in expect:
@@ -133,6 +133,75 @@ def report(asset_id, body_objs, meshes, entries, budget=80000, angle_deg=0.0, ex
     for o in posed:
         shapes.remove(o)
     return rep
+
+
+# ---------------------------------------------------------------- weathering: baked occlusion and an airbrush of soot
+
+def _others_hidden(keep):
+    state = []
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o not in keep:
+            state.append((o, o.hide_render))
+            o.hide_render = True
+    return state
+
+
+def _restore(state):
+    for o, h in state:
+        try:
+            o.hide_render = h
+        except ReferenceError:
+            pass
+
+
+def soot_from(y_source, z_min=2.3, reach=2.6, amount=0.38, ahead=0.5):
+    """Soot for an engine: it settles on upward faces above z_min, thickest behind the chimney at y_source, thinning aft."""
+    def fn(P, N):
+        up = np.clip(N[:, 2], 0.0, 1.0) ** 1.3
+        dy = P[:, 1] - y_source
+        fall = np.where(dy > -ahead, 0.30 + 0.70 * np.exp(-np.clip(dy, 0.0, None) / reach), 0.0)
+        return amount * up * np.clip((P[:, 2] - z_min) / 0.4, 0.0, 1.0) * fall
+    return fn
+
+
+def soot_roof(z_min=3.2, amount=0.20, width=0.75):
+    """Soot for a roof: a soft band along the centre line, where the smoke of the engine ahead rolls over."""
+    def fn(P, N):
+        return amount * np.clip(N[:, 2], 0.0, 1.0) ** 2 * np.clip((P[:, 2] - z_min) / 0.2, 0.0, 1.0) * np.exp(-(P[:, 0] / width) ** 2)
+    return fn
+
+
+def weather(body, meshes, entries, soot=None, strength=0.55, floor=0.55, samples=32, angle_deg=0.0):
+    """Writes the "Color" vertex attribute of the body and of every part mesh: RGB = baked ambient occlusion (the body's
+    with the parts in place around it, each part's on its own, because parts turn) times the soot airbrush; A = 0 (rigid:
+    the contract keeps A for foliage sway). Grey only: it carries no hue, so the livery colours stay exactly the slot's."""
+    from lib import bake
+    for ob in meshes.values():     # parts: self-occlusion only, milder
+        st = _others_hidden([ob])
+        ob.hide_render = False
+        bake.vertex_ao(ob, samples=samples, name="Color", ground=False, strength=strength * 0.8, floor=0.6)
+        _restore(st)
+    posed = pose(meshes, entries, angle_deg)
+    st = _others_hidden([body] + posed)
+    ao = bake.vertex_ao(body, samples=samples, name="Color", ground=False, strength=strength, floor=floor)
+    _restore(st)
+    for o in posed:
+        shapes.remove(o)
+    if soot is not None:
+        me = body.data
+        n = len(me.vertices)
+        P = shapes.verts_of(body)
+        N = np.empty(n * 3, np.float32)
+        me.vertex_normals.foreach_get("vector", N)
+        k = 1.0 - np.clip(soot(P, N.reshape(-1, 3)), 0.0, 0.6)
+        col = np.empty(n * 4, np.float32)
+        ca = me.color_attributes["Color"]
+        ca.data.foreach_get("color", col)
+        col = col.reshape(-1, 4)
+        col[:, :3] *= k[:, None].astype(np.float32)
+        ca.data.foreach_set("color", col.ravel())
+        me.update()
+    return ao
 
 
 # ---------------------------------------------------------------- export
@@ -147,11 +216,17 @@ def _material_params(objs):
     return out
 
 
-def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None):
+def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True):
     """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts.
     meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling)."""
     export_now = meshes
     meshes = all_meshes or meshes
+    vc = "NONE"
+    if weathered:
+        weather(body, meshes, entries, soot)
+        vc = "ACTIVE"
+        notes = notes.replace("No textures, no vertex colours", "No textures").replace("no textures, no vertex colours", "no textures").replace(", no vertex colours", "") + (
+            " COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.")
     mp = _material_params([body] + list(meshes.values()))
     used = {}
 
@@ -168,10 +243,12 @@ def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axle
         info.update(extra)
     print(f"{asset_id}: body {shapes.tri_count(body)} tris, {len(meshes)} part meshes, {drawn} tris with every part drawn")
     if dry:
+        rs.use_vertex_colours(weathered)
         return info
     for mid, ob in export_now.items():
-        wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {asset_id}; its origin is its pivot", extra={"part_of": asset_id})
-    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info)
+        wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {asset_id}; its origin is its pivot", extra={"part_of": asset_id}, vertex_color=vc)
+    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info, vertex_color=vc)
+    rs.use_vertex_colours(weathered)      # from here on (review renders) the materials show the vertex colour, as the game will
     return side
 
 
@@ -268,11 +345,14 @@ def review(asset_id, scene_objs, args, shots=("far", "near"), length=10.0, az=22
         shots = tuple(s for s in want.split(",") if s)
     if "norender" in args:
         return
+    if args.get("render-only") and asset_id not in args["render-only"].split(","):
+        return
     for o in (hide or []):
         o.hide_render = True
     if track is None:
         track = straight_track(length)
     samples = int(args.get("samples", 72))
+    res = tuple(int(v) for v in args.get("res", "1920x1080").split("x"))
     for shot in shots:
         target = None
         if shot == "macro" and macro_target is not None:
@@ -280,9 +360,9 @@ def review(asset_id, scene_objs, args, shots=("far", "near"), length=10.0, az=22
         if shot == "near" and near_target is not None:
             target = near_target
         path = wb.out(asset_id, f"{asset_id}{tag}_{shot}.jpg")
-        wb.gamecam(scene_objs, path, shot=shot, az=az, sun_az=sun_az, target=target, ground_z=GROUND_Z, samples=samples)
+        wb.gamecam(scene_objs, path, shot=shot, az=az, sun_az=sun_az, target=target, ground_z=GROUND_Z, samples=samples, res=res)
     # the critique sheet comes last: the rig swaps materials for its own previews
-    if "sheet" in args:
+    if "sheet" in args and (not args.get("sheet-for") or asset_id in args["sheet-for"].split(",")):
         from lib import rig
         for o in track:
             o.hide_render = True

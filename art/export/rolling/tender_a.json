@@ -74,7 +74,7 @@
    1.58
   ]
  },
- "tris": 26962,
+ "tris": 26762,
  "materials": [
   "m_paint_black",
   "m_lining",
@@ -87,13 +87,13 @@
   "m_wood",
   "m_brass"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 1705460,
+ "bytes": 1952732,
  "problems": [],
- "notes": "Six-wheel tender for loco_express_a (the id follows the task plan; the contract's kind prefixes have no 'tender_'). The front coupling plane is the drawbar: couple it to the engine's coupler_rear. One wheelset mesh, used three times. Flat PBR factors per slot (material_params), no textures, no vertex colours. left = -X, right = +X.",
+ "notes": "Six-wheel tender for loco_express_a (the id follows the task plan; the contract's kind prefixes have no 'tender_'). The front coupling plane is the drawbar: couple it to the engine's coupler_rear. One wheelset mesh, used three times. Flat PBR factors per slot (material_params), no textures. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 6.9,
- "tris_all_parts_drawn": 49162,
+ "tris_all_parts_drawn": 48962,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [

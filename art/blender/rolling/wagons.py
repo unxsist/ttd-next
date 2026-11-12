@@ -1,0 +1,327 @@
+"""The four-wheel goods stock, about 6 m over couplers, from one underframe and one planking kit:
+
+    wagon_coal_a    five-plank open wagon with a coal load
+    wagon_van_a     covered van with sliding doors
+    wagon_brake_a   goods brake van with a verandah and a stove chimney
+
+    tools/buildpc/bl.sh rolling art/blender/rolling/wagons.py [-- --only=wagon_van_a] [--noexport] [--shots=far,near]
+
+Every board is its own piece of geometry with chamfered edges (the grooves between planks are real), the ironwork is black
+strap on top with bolt heads, nothing is lettered. All three share one wheelset mesh (wagon_wheelset_a).
+"""
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for p in (os.path.join(HERE, ".."), HERE):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import numpy as np  # noqa: E402
+
+from lib import shapes  # noqa: E402
+import rs  # noqa: E402
+import standards as S  # noqa: E402
+import kit  # noqa: E402
+
+L = 6.00
+BODY = L - 2 * (S.BUFFER_CLEAR + S.BUFFER_LENGTH)     # 4.98: the headstock faces
+YA, YB = -BODY / 2, BODY / 2
+AXLE_Y = 1.45                                         # wheelbase 2.90
+D_W = S.WHEEL_DIAMETER["wagon"]
+R_W = D_W / 2
+X_BODY = 1.175
+Z0 = S.FLOOR_Z - 0.03                                 # bottom edge of the body sides
+WHEEL_ID = "wagon_wheelset_a"
+GR, NB, ST, WD, K = "m_paint_grey", "nosnow_black", "nosnow_steel", "m_wood", "m_paint_black"
+
+
+def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(), name="boards", part=None, seed=0, odd=None):
+    """A wall of separate boards in the plane `frame` at `at` (plate() coordinates). along = "a": horizontal planks stacked
+    up b; "b": upright boards side by side. holes: [(a_lo, a_hi, b_lo, b_hi)] openings (uprights only). Each board is a
+    chamfered slab a millimetre shy of its neighbour, and no two are exactly the same width."""
+    rng = np.random.RandomState(seed)
+    objs = []
+    if along == "a":
+        n = max(1, int(round((b1 - b0) / pitch)))
+        cuts = np.linspace(b0, b1, n + 1)
+        cuts[1:-1] += rng.uniform(-0.006, 0.006, n - 1)
+        for k in range(n):
+            sl = odd[1] if (odd and odd[0] == k) else slot     # one plank replaced and not yet painted
+            objs.append(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26,
+                                 cuts=None))
+    else:
+        n = max(1, int(round((a1 - a0) / pitch)))
+        cuts = np.linspace(a0, a1, n + 1)
+        cuts[1:-1] += rng.uniform(-0.008, 0.008, n - 1)
+        for k in range(n):
+            lo, hi = cuts[k] + 0.0006, cuts[k + 1] - 0.0006
+            spans = [(b0, b1)]
+            for (ha0, ha1, hb0, hb1) in holes:
+                if ha0 - 1e-6 < (lo + hi) / 2 < ha1 + 1e-6:
+                    nxt = []
+                    for (s0, s1) in spans:
+                        if hb0 > s0 + 0.02:
+                            nxt.append((s0, min(hb0, s1)))
+                        if hb1 < s1 - 0.02:
+                            nxt.append((max(hb1, s0), s1))
+                    spans = nxt
+            for (s0, s1) in spans:
+                objs.append(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26))
+    return rs.join(objs, name, part or name)
+
+
+def strap(frame, at, a0, b0, a1, b1, slot=NB, proud=0.012, name="strap", part="ironwork", bolts=0, bolt_slot=NB):
+    """A flat iron strap (a0, b0)-(a1, b1) on a wall, with a row of bolt heads. Horizontal straps sit 4 mm lower than
+    upright ones, so where they cross nothing is coplanar."""
+    if abs(a1 - a0) > abs(b1 - b0):
+        proud = proud - 0.004
+    o = [rs.plate(rs.rect(min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1)), proud + 0.004, slot, frame, at + (proud if frame[0] == "+" else -proud), chamfer=0.003, name=name, part=part, grid=0.0)]
+    if bolts:
+        A, B, N = (np.array(v, float) for v in rs.FRAMES[frame])
+        horizontal = abs(a1 - a0) > abs(b1 - b0)
+        pts = []
+        for k in range(bolts):
+            f = (k + 0.5) / bolts
+            a, b = (a0 + (a1 - a0) * f, (b0 + b1) / 2) if horizontal else ((a0 + a1) / 2, b0 + (b1 - b0) * f)
+            pts.append(tuple(A * a + B * b + np.abs(N) * (at + (proud if frame[0] == "+" else -proud))))
+        o.append(rs.studs(pts, tuple(N), 0.012, 0.008, bolt_slot, name + "_bolts", part))
+    return o
+
+
+def underframe(brake_side=1):
+    """Solebars, headstocks, floor, W-irons with axleboxes and springs, buffers, hooks, and a hand brake on one side."""
+    o = []
+    o += rs.both(rs.box(0.98, 1.10, YA + 0.02, YB - 0.02, S.SOLEBAR_Z0, S.SOLEBAR_Z0 + S.SOLEBAR_H + 0.02, NB, 0.008, "solebar", frame="+X"))
+    o.append(rs.box(-X_BODY + 0.07, X_BODY - 0.07, YA + 0.07, YB - 0.07, S.SOLEBAR_Z0 + S.SOLEBAR_H - 0.02, S.FLOOR_Z, WD, 0.004, "floor"))
+    o += rs.both(rs.box(1.06, X_BODY - 0.004, YA + 0.01, YB - 0.01, S.SOLEBAR_Z0 + S.SOLEBAR_H - 0.03, Z0 + 0.012, NB, 0.006, "curb_rail", frame="+X"))
+    for sy in (-1, 1):
+        fr = "-Y" if sy < 0 else "+Y"
+        o.append(rs.plate(rs.rect(-1.20, S.BEAM_Z0, 1.20, Z0 + 0.012), S.BEAM_THICK, NB, fr, sy * BODY / 2, name="headstock", chamfer=0.006))
+        for q in rs.buffer(sy * (L / 2 - S.BUFFER_CLEAR), sy, name="buffer"):
+            o += rs.both(q)
+        o += rs.draw_hook(sy * L / 2, sy, name="hook")
+        # three-link coupling hanging from the hook
+        yh = sy * (L / 2 - S.HOOK_REACH)
+        for k, (dz, plane) in enumerate(((-0.17, "x"), (-0.36, "y"))):
+            pts = []
+            for t in np.linspace(0, 2 * math.pi, 14, endpoint=False):
+                u, v = 0.045 * math.cos(t), 0.11 * math.sin(t)
+                pts.append((u, yh, S.COUPLER_Z + dz + v) if plane == "x" else (0.0, yh + u, S.COUPLER_Z + dz + v))
+            o.append(rs.tube(pts, 0.016, ST, 6, name="coupling_link", part="coupling", closed=True))
+        o.append(rs.box(-0.94, 0.94, sy * AXLE_Y - 0.035, sy * AXLE_Y + 0.035, 0.90, 1.11, NB, 0.006, "cross_member", "cross_members"))
+        for q in rs.axlebox(sy * AXLE_Y, R_W, 1.19, f"axlebox{0 if sy < 0 else 1}", NB, spring_len=0.92, hang_to=S.SOLEBAR_Z0 + 0.03):
+            q["part"] = "running_gear"
+            o += rs.both(q)
+    o.append(rs.box(-0.07, 0.07, YA + 0.05, YB - 0.05, 0.92, 1.115, NB, 0.006, "centre_girder"))
+    # hand brake on one side: V-hanger, cross shaft, lever with its guard, one block per wheel
+    sx = brake_side
+    o.append(rs.plate([(-0.26, 1.10, 0.0), (0.0, 0.50, 0.03), (0.26, 1.10, 0.0), (0.19, 1.10, 0.0), (0.0, 0.66, 0.02), (-0.19, 1.10, 0.0)], 0.016, NB, "+X" if sx > 0 else "-X", sx * 1.12, name="v_hanger", part="brake_gear",
+                      chamfer=0.003, grid=0.0))
+    o.append(rs.tube([(sx * 0.2, 0.0, 0.57), (sx * 1.16, 0.0, 0.57)], 0.024, NB, 8, name="brake_shaft", part="brake_gear"))
+    o.append(rs.bar([(sx * 1.165, 0.0, 0.57), (sx * 1.165, 1.2, 0.80), (sx * 1.165, 2.05, 0.93), (sx * 1.165, 2.32, 0.93)], 0.014, 0.045, NB, 0.003, "brake_lever", "brake_gear", up=(1, 0, 0), fillet=0.2))
+    o.append(rs.plate(rs.rect(2.00, 0.62, 2.07, 1.02), 0.012, NB, "+X" if sx > 0 else "-X", sx * 1.145, name="lever_guard", part="brake_gear", chamfer=0.003, grid=0.0))
+    for yy in (-AXLE_Y, AXLE_Y):
+        d = 1 if yy < 0 else -1      # the blocks bear on the inner side of each wheel
+        a0, a1 = (-20, 20) if d > 0 else (160, 200)
+        blk = rs.plate(rs.arc(yy, R_W, R_W + 0.008, a1, a0, 6) + rs.arc(yy, R_W, R_W + 0.075, a0, a1, 6), 0.09, NB, "+X" if sx > 0 else "-X", sx * 0.80, name="brake_block", part="brake_gear", chamfer=0.006, grid=0.0)
+        o.append(blk)
+        o.append(rs.tube([(sx * 0.75, yy + d * (R_W + 0.04), R_W), (sx * 0.75, d * 0.10, 0.57)], 0.018, NB, 6, name="push_rod", part="brake_gear"))
+        o.append(rs.bar([(sx * 0.75, yy + d * (R_W + 0.045), R_W + 0.02), (sx * 0.75, yy + d * (R_W + 0.03), 0.93)], 0.03, 0.045, NB, 0.003, "block_hanger", "brake_gear", up=(1, 0, 0)))
+    return o
+
+
+def body_coal(seed=2):
+    o = []
+    planks, h = 5, 0.90
+    z1 = Z0 + h
+    side = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks", seed=seed)
+    o.append(side)
+    # the other side has had its third plank replaced: new wood, not yet painted
+    side_l = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks_l", part="side_planks", seed=seed + 20, odd=(2, WD))
+    o.append(rs.mirror_x(side_l))
+    shapes.remove(side_l)
+    for sy, fr in ((-1, "-Y"), (1, "+Y")):
+        o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.05, X_BODY - 0.05, Z0, z1, h / planks, "a", GR, 0.065, name="end_planks", seed=seed + 3 + sy))
+        for x in (-0.55, 0.55):   # end stanchions
+            o += strap(fr, sy * BODY / 2, x - 0.045, Z0 - 0.25, x + 0.045, z1 + 0.02, proud=0.05, name="end_stanchion", bolts=5)
+        o += strap(fr, sy * BODY / 2, -X_BODY, z1 - 0.07, X_BODY, z1 + 0.012, proud=0.012, name="end_capping", bolts=0)
+    iron = []
+    for y0 in (YA, YB - 0.11):   # corner plates
+        iron += strap("+X", X_BODY, y0, Z0, y0 + 0.11, z1, name="corner_plate", bolts=5)
+    for yh in (-0.66, 0.66):     # the side door's strap hinges, and the diagonals that carry the load to the corners
+        iron += strap("+X", X_BODY, yh - 0.035, Z0 - 0.06, yh + 0.035, z1, name="door_strap", bolts=5)
+        d = 1 if yh > 0 else -1
+        iron.append(rs.bar([(X_BODY + 0.012, yh + d * 0.10, z1 - 0.05), (X_BODY + 0.012, d * (BODY / 2 - 0.16), Z0 + 0.05)], 0.012, 0.06, NB, 0.003, "diagonal", "ironwork", up=(1, 0, 0)))
+    iron += strap("+X", X_BODY, YA, z1 - 0.012, YB, z1 + 0.012, proud=0.014, name="side_capping", bolts=0)
+    iron.append(rs.box(X_BODY + 0.005, X_BODY + 0.05, -0.10, 0.10, Z0 + 0.36, Z0 + 0.44, NB, 0.006, "door_banger", "ironwork", frame="+X"))
+    for q in iron:
+        o += rs.both(q)
+    o.append(rs.coal_heap(-X_BODY + 0.067, X_BODY - 0.067, YA + 0.067, YB - 0.067, z1 - 0.16, 0.42, seed, "coal", lump=0.105))
+    return o, {"load": (0, 0, z1 + 0.2)}
+
+
+def _roof(o, z_cant, rise=0.36, a=1.25, ribs=(-1.6, 0.0, 1.6), over=0.07):
+    def outline(proud=0.0, band=None):
+        top = [((a + proud) * math.cos(math.radians(t)), z_cant + (rise + proud) * math.sin(math.radians(t))) for t in np.linspace(0, 180, 31)]
+        if band:
+            inner = [((a - band) * math.cos(math.radians(t)), z_cant + (rise - band) * math.sin(math.radians(t))) for t in np.linspace(180, 0, 31)]
+            return [(top[0][0], top[0][1], 0.0)] + top[1:-1] + [(top[-1][0], top[-1][1], 0.0), (inner[0][0], inner[0][1], 0.0)] + inner[1:-1] + [(inner[-1][0], inner[-1][1], 0.0)]
+        return [(a + proud, z_cant - 0.03, 0.012)] + top + [(-(a + proud), z_cant - 0.03, 0.012)]
+    o.append(rs.plate(outline(), BODY + 2 * over, "m_roof", "-Y", YA - over, name="roof", chamfer=0.006, cuts=list(np.arange(0.5, BODY + 2 * over, 0.5))))
+    for yr in list(ribs) + [YA - over + 0.03, YB + over - 0.03]:
+        o.append(rs.plate(outline(0.010, 0.03), 0.04, "m_roof", "-Y", yr - 0.02, name="roof_rib", part="roof_ribs", chamfer=0.003, grid=0.0))
+    return lambda x: z_cant + rise * math.sqrt(max(0.0, 1 - (x / a) ** 2))
+
+
+def gable(o, fr, at, z_cant, rise=0.36, a=1.25, slot=GR):
+    """The arched top of an end wall, under the roof."""
+    xg = X_BODY - 0.05
+    arc = [((a - 0.03) * math.cos(math.radians(t)), z_cant + (rise - 0.03) * math.sin(math.radians(t))) for t in np.linspace(0, 180, 25)]
+    arc = [q for q in arc if abs(q[0]) < xg - 0.01]
+    zc = z_cant + (rise - 0.03) * math.sqrt(max(0.0, 1 - (xg / (a - 0.03)) ** 2))
+    o.append(rs.plate([(-xg, z_cant - 0.045, 0.0), (xg, z_cant - 0.045, 0.0), (xg, zc, 0.0)] + arc + [(-xg, zc, 0.0)], 0.05, slot, fr, at, name="gable", chamfer=0.004, grid=0.0))
+
+
+def grime(z_roof=2.9, roof=0.18, low=0.16):
+    """The wagons' airbrush pass: soot along the middle of a roof, and road dust darkening the bottom of the body."""
+    roof_fn = kit.soot_roof(z_roof, amount=roof)
+
+    def fn(P, N):
+        dust = low * np.clip((Z0 + 0.55 - P[:, 2]) / 0.55, 0.0, 1.0) * (np.abs(N[:, 2]) < 0.5) * (P[:, 2] > Z0 - 0.05)
+        return roof_fn(P, N) + dust
+    return fn
+
+
+def body_van(seed=4):
+    o = []
+    z1 = Z0 + 1.86
+    door = (-0.78, 0.78)
+    side = boards("+X", X_BODY, YA, YB, Z0, z1, 0.166, "b", GR, 0.055, name="side_boards", seed=seed)
+    o += rs.both(side)
+    fr_ = []
+    for (a0, b0, a1, b1, nb) in ((YA, Z0, YA + 0.10, z1, 6), (YB - 0.10, Z0, YB, z1, 6), (YA, Z0, YB, Z0 + 0.09, 0), (YA, z1 - 0.10, YB, z1, 0), (door[0] - 0.14, Z0, door[0] - 0.05, z1, 6), (door[1] + 0.05, Z0, door[1] + 0.14, z1, 6)):
+        fr_ += strap("+X", X_BODY, a0, b0, a1, b1, slot=GR, proud=0.03, name="framing", part="framing", bolts=nb)
+    for d in (-1, 1):   # diagonal braces in the end panels
+        fr_.append(rs.bar([(X_BODY + 0.016, d * (BODY / 2 - 0.12), Z0 + 0.10), (X_BODY + 0.016, d * (door[1] + 0.16), z1 - 0.12)], 0.026, 0.085, GR, 0.004, "brace", "framing", up=(1, 0, 0)))
+    # the sliding door: its own boards, hung from a rail on two rollers
+    xd = X_BODY + 0.034
+    fr_.append(boards("+X", xd + 0.03, door[0], door[1], Z0 + 0.03, z1 - 0.20, 0.156, "b", GR, 0.03, name="door_boards", part="door", seed=seed + 9))
+    for (a0, b0, a1, b1) in ((door[0], Z0 + 0.03, door[1], Z0 + 0.12), (door[0], z1 - 0.29, door[1], z1 - 0.20), (door[0], Z0 + 0.03, door[0] + 0.09, z1 - 0.20), (door[1] - 0.09, Z0 + 0.03, door[1], z1 - 0.20)):
+        fr_ += strap("+X", xd + 0.03, a0, b0, a1, b1, slot=GR, proud=0.022, name="door_frame", part="door", bolts=0)
+    fr_.append(rs.bar([(xd + 0.046, door[0] + 0.11, Z0 + 0.14), (xd + 0.046, door[1] - 0.11, z1 - 0.31)], 0.02, 0.08, GR, 0.004, "door_brace", "door", up=(1, 0, 0)))
+    fr_.append(rs.bar([(xd + 0.02, door[0] - 0.75, z1 - 0.12), (xd + 0.02, door[1] + 0.05, z1 - 0.12)], 0.022, 0.05, NB, 0.004, "door_rail", "door", up=(1, 0, 0)))
+    for yy in (door[0] + 0.25, door[1] - 0.25):
+        fr_.append(rs.box(xd + 0.0, xd + 0.06, yy - 0.05, yy + 0.05, z1 - 0.27, z1 - 0.07, NB, 0.006, "door_roller", "door", frame="+X"))
+    for yy in (door[0] - 0.70, door[0] - 0.10, door[1] - 0.05):   # the rail's brackets
+        fr_.append(rs.box(X_BODY - 0.01, xd + 0.03, yy - 0.03, yy + 0.03, z1 - 0.16, z1 - 0.08, NB, 0.004, "rail_bracket", "door", frame="+X"))
+    fr_.append(rs.tube([(xd + 0.02, door[1] - 0.20, Z0 + 0.80), (xd + 0.10, door[1] - 0.20, Z0 + 0.80), (xd + 0.10, door[1] - 0.20, Z0 + 1.05), (xd + 0.02, door[1] - 0.20, Z0 + 1.05)], 0.012, ST, 6, fillet=0.03, name="door_handle",
+                       part="door"))
+    fr_.append(rs.bar([(xd + 0.015, door[0] - 0.75, Z0 + 0.0), (xd + 0.015, door[1] + 0.05, Z0 + 0.0)], 0.03, 0.04, NB, 0.004, "door_guide", "door", up=(1, 0, 0)))
+    for q in fr_:
+        o += rs.both(q)
+    for sy, fr in ((-1, "-Y"), (1, "+Y")):
+        o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.045, X_BODY - 0.045, Z0, z1 - 0.02, 0.166, "b", GR, 0.055, name="end_boards", seed=seed + 5 + sy))
+        gable(o, fr, sy * BODY / 2, z1 - 0.01)
+        for x in (-0.45, 0.45):
+            o += strap(fr, sy * BODY / 2, x - 0.045, Z0 - 0.25, x + 0.045, z1 + 0.18, slot=GR, proud=0.05, name="end_stanchion", part="framing", bolts=6)
+        o += strap(fr, sy * BODY / 2, -X_BODY, Z0, X_BODY, Z0 + 0.09, slot=GR, proud=0.03, name="end_rail", part="framing")
+        o.append(rs.plate([(-0.20, z1 - 0.12, 0.0), (0.20, z1 - 0.12, 0.0), (0.20, z1 + 0.04, 0.0), (-0.20, z1 + 0.04, 0.0)], 0.07, NB, fr, sy * (BODY / 2 + 0.06), name="end_vent", part="vents", chamfer=0.012, grid=0.0))
+    _roof(o, z1 - 0.01)
+    o.append(rs.box(-X_BODY + 0.06, X_BODY - 0.06, YA + 0.06, YB - 0.06, z1 - 0.06, z1 - 0.02, "nosnow_interior", 0.0, "ceiling"))
+    return o, {"door_left": (-X_BODY, 0, Z0 + 0.9), "door_right": (X_BODY, 0, Z0 + 0.9)}
+
+
+def body_brake(seed=6):
+    o = []
+    z1 = Z0 + 1.92
+    yv = 0.95                                   # the cabin ends here; the verandah is beyond, at the +Y end
+    win = [(-1.75, -1.25, Z0 + 1.02, Z0 + 1.56), (-0.35, 0.15, Z0 + 1.02, Z0 + 1.56)]
+    side = boards("+X", X_BODY, YA, yv, Z0, z1, 0.166, "b", GR, 0.055, holes=win, name="side_boards", seed=seed)
+    ver = boards("+X", X_BODY, yv, YB, Z0, Z0 + 1.02, 0.166, "b", GR, 0.055, name="verandah_boards", seed=seed + 1)
+    fr_ = [side, ver]
+    for (a0, b0, a1, b1, nb) in ((YA, Z0, YA + 0.10, z1, 6), (yv - 0.10, Z0, yv, z1, 6), (YB - 0.10, Z0, YB, z1, 6), (YA, Z0, YB, Z0 + 0.09, 0), (YA, z1 - 0.10, YB, z1, 0), (yv, Z0 + 0.96, YB, Z0 + 1.05, 0)):
+        fr_ += strap("+X", X_BODY, a0, b0, a1, b1, slot=GR, proud=0.03, name="framing", part="framing", bolts=nb)
+    for (a0, a1, b0, b1) in win:
+        f = 0.035
+        for (p0, q0, p1, q1) in ((a0 - f, b1, a1 + f, b1 + f), (a0 - f, b0 - f, a1 + f, b0), (a0 - f, b0, a0, b1), (a1, b0, a1 + f, b1)):
+            fr_ += strap("+X", X_BODY, p0, q0, p1, q1, slot=GR, proud=0.018, name="window_frame", part="framing")
+        fr_.append(rs.box(X_BODY - 0.04, X_BODY - 0.032, a0 - 0.01, a1 + 0.01, b0 - 0.01, b1 + 0.01, "glass_window", 0.0, "glass", "glass", frame="+X"))
+    # footboards the whole length, on brackets, and handrails by the verandah
+    fr_.append(rs.box(1.19, 1.345, YA + 0.12, YB - 0.12, Z0 - 0.50, Z0 - 0.465, WD, 0.006, "footboard", "footboards"))
+    for yy in np.linspace(YA + 0.4, YB - 0.4, 5):
+        fr_.append(rs.bar([(1.08, yy, S.SOLEBAR_Z0 + 0.06), (1.26, yy, S.SOLEBAR_Z0 + 0.06), (1.26, yy, Z0 - 0.49)], 0.04, 0.016, NB, 0.003, "footboard_bracket", "footboards", up=(0, 1, 0), fillet=0.03))
+    for yy in (yv - 0.05, YB - 0.05):
+        fr_.append(rs.tube([(X_BODY - 0.01, yy, Z0 + 1.10), (X_BODY + 0.05, yy, Z0 + 1.10), (X_BODY + 0.05, yy, z1 - 0.16), (X_BODY - 0.01, yy, z1 - 0.16)], 0.014, ST, 8, fillet=0.03, name="verandah_handrail",
+                           part="handrails"))
+    # side lamp on a bracket at the verandah end
+    fr_.append(rs.box(X_BODY + 0.0, X_BODY + 0.15, YB - 0.21, YB - 0.07, Z0 + 1.30, Z0 + 1.50, K, 0.012, "side_lamp", "lamps", frame="+X"))
+    fr_.append(rs.revolve([(0, -0.012), (0.045, -0.012), (0.048, 0.0), (0.045, 0.012), (0, 0.012)], "Y", (X_BODY + 0.085, YB - 0.07, Z0 + 1.40), 12, "emit_tail", "side_lamp_lens", "lamps"))
+    for q in fr_:
+        o += rs.both(q)
+    # ends: the solid cabin end, the cabin wall on the verandah with a door and a window, the verandah end with its rail
+    o.append(boards("-Y", YA, -X_BODY + 0.045, X_BODY - 0.045, Z0, z1 - 0.02, 0.166, "b", GR, 0.055, name="end_boards", seed=seed + 2))
+    gable(o, "-Y", YA, z1 - 0.01)
+    gable(o, "+Y", yv, z1 - 0.01)
+    for x in (-0.45, 0.45):
+        o += strap("-Y", YA, x - 0.045, Z0 - 0.25, x + 0.045, z1 + 0.18, slot=GR, proud=0.05, name="end_stanchion", part="framing", bolts=6)
+    inner = [(-0.95, -0.55, Z0 + 1.02, Z0 + 1.56), (0.10, 0.76, Z0 + 0.0, Z0 + 1.80)]
+    o.append(boards("+Y", yv, -X_BODY + 0.045, X_BODY - 0.045, Z0, z1 - 0.02, 0.166, "b", GR, 0.055, holes=inner, name="cabin_wall", seed=seed + 3))
+    o.append(rs.box(-0.96, -0.54, yv - 0.04, yv - 0.032, Z0 + 1.01, Z0 + 1.57, "glass_window", 0.0, "glass", "glass", frame="+Y"))
+    o.append(rs.box(0.10, 0.76, yv - 0.05, yv - 0.02, Z0, Z0 + 1.80, "nosnow_interior", 0.004, "cabin_door", frame="+Y"))
+    o.append(rs.revolve([(0, 0), (0.022, 0), (0.022, 0.012), (0.012, 0.02), (0.012, 0.05), (0, 0.05)], "Y", (0.66, yv - 0.02, Z0 + 0.95), 10, "m_brass", "cabin_door_handle"))
+    o.append(boards("+Y", YB, -X_BODY + 0.045, X_BODY - 0.045, Z0, Z0 + 1.02, 0.166, "b", GR, 0.055, name="verandah_end", seed=seed + 4))
+    o += strap("+Y", YB, -X_BODY, Z0 + 0.96, X_BODY, Z0 + 1.05, slot=GR, proud=0.03, name="verandah_rail", part="framing")
+    for x in (-X_BODY + 0.06, X_BODY - 0.06):   # corner posts carrying the roof over the verandah
+        o.append(rs.box(x - 0.045, x + 0.045, YB - 0.09, YB, Z0 + 1.0, z1, GR, 0.008, "verandah_post", "framing"))
+    o.append(rs.box(-X_BODY + 0.02, X_BODY - 0.02, yv, YB - 0.02, S.FLOOR_Z - 0.005, S.FLOOR_Z + 0.02, WD, 0.004, "verandah_floor"))
+    # the brake standard on the verandah
+    o.append(rs.revolve([(0, S.FLOOR_Z), (0.07, S.FLOOR_Z), (0.07, S.FLOOR_Z + 0.04), (0.03, S.FLOOR_Z + 0.06), (0.03, S.FLOOR_Z + 0.98), (0, S.FLOOR_Z + 0.98)], "Z", (-0.55, yv + 0.75, 0), 10, ST, "brake_standard"))
+    o.append(rs.revolve([(0.15, -0.012), (0.18, -0.012), (0.18, 0.012), (0.15, 0.012), (0.15, -0.012)], "Z", (-0.55, yv + 0.75, S.FLOOR_Z + 0.98), 16, ST, "brake_wheel", "brake_standard"))
+    o.append(rs.box(-0.57, -0.53, yv + 0.58, yv + 0.92, S.FLOOR_Z + 0.97, S.FLOOR_Z + 0.99, ST, 0.0, "brake_wheel_spoke", "brake_standard"))
+    roof_z = _roof(o, z1 - 0.01, ribs=(-1.5, yv))
+    o.append(rs.box(-X_BODY + 0.06, X_BODY - 0.06, YA + 0.06, yv - 0.06, z1 - 0.06, z1 - 0.02, "nosnow_interior", 0.0, "ceiling"))
+    o.append(rs.box(-X_BODY + 0.06, X_BODY - 0.06, YA + 0.06, yv - 0.06, S.FLOOR_Z - 0.005, S.FLOOR_Z + 0.01, "nosnow_interior", 0.0, "cabin_floor"))
+    # stove chimney
+    xs, ys = 0.55, -1.0
+    zr = roof_z(xs)
+    o.append(rs.revolve([(0, zr - 0.05), (0.10, zr - 0.05), (0.095, zr + 0.02), (0.06, zr + 0.04), (0.055, zr + 0.36), (0.075, zr + 0.37), (0.10, zr + 0.40), (0.10, zr + 0.42), (0.04, zr + 0.46), (0, zr + 0.465)], "Z",
+                        (xs, ys, 0), 14, K, "stove_chimney"))
+    return o, {"chimney_a": (xs, ys, zr + 0.47), "light_rear_left": (-(X_BODY + 0.085), YB - 0.05, Z0 + 1.40), "light_rear_right": (X_BODY + 0.085, YB - 0.05, Z0 + 1.40), "verandah": (0, yv + 0.7, S.FLOOR_Z)}
+
+
+BODIES = {"wagon_coal_a": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake}
+NOTES = {
+    "wagon_coal_a": "Five-plank open wagon with a coal load (the load is part of the mesh: slot m_coal). ",
+    "wagon_van_a": "Covered van; the sliding doors are modelled closed and do not move. ",
+    "wagon_brake_a": "Goods brake van: cabin at -Y, open verandah at +Y; red side lamps (emit_tail) by the verandah, a stove chimney (anchor chimney_a) for smoke. ",
+}
+COMMON = ("Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_wheelset_a), exported with wagon_coal_a. The hand brake is on the +X side only. "
+          "Every board is separate geometry; no textures, flat PBR factors per slot (material_params). left = -X, right = +X.")
+
+
+def main():
+    args = kit.args()
+    only = args.get("only")
+    for variant, fn in BODIES.items():
+        if only and variant != only:
+            continue
+        rs.init()
+        body_objs, anchors = fn()
+        body_objs += underframe()
+        anchors.update({"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)})
+        meshes = {WHEEL_ID: rs.finish([rs.wheelset(D_W, S.WHEEL_SPOKES["wagon"], WHEEL_ID, NB)], WHEEL_ID)}
+        entries = [{"mesh": WHEEL_ID, "kind": "wheelset", "at": [0, sy * AXLE_Y, R_W], "radius": R_W} for sy in (-1, 1)]
+        rep = None
+        if "noreport" not in args:
+            rep = kit.report(variant, body_objs, meshes, entries, budget=80000)
+        ob = rs.finish(body_objs, variant)
+        exp = meshes if (variant == "wagon_coal_a" or only) else {}
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, NOTES[variant] + COMMON, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [WHEEL_ID]}, all_meshes=meshes, soot=grime())
+        scene = [ob] + kit.pose(meshes, entries, 30.0)
+        kit.review(variant, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
+
+
+if __name__ == "__main__":
+    main()

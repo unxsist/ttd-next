@@ -145,24 +145,33 @@
     if (document.querySelector(".diagram")) return Modal.closeTop();
     const U = 86, ox = 300, oy = 150, W = 16 * U + ox, H = 9 * U + oy;
     const P = (id, off) => { const n = NODES[id]; return [ox + n[0] * U + off[0], oy + n[1] * U + off[1]]; };
-    const paths = [], offs = [[0, -5], [0, 0], [0, 5], [0, -14], [0, 0], [0, 0], [0, 14], [0, 0]];
+    /* Each line is routed stop to stop with one 45 degree bend, then moved sideways into its own lane (a true
+       offset of the whole polyline), so lines that share a stretch run side by side instead of on top of each other. */
+    const paths = [], lanes = [0, 0, 1, -1, -1, 0, 1, 0];
     G.lines.forEach((l, i) => {
-      const off = offs[i % offs.length];
-      let d = "";
+      const pts = [];
       l.stops.forEach((s, k) => {
-        const p = P(s, off);
-        if (!k) { d += "M" + p[0] + " " + p[1]; return; }
-        const a = P(l.stops[k - 1], off), dx = p[0] - a[0], dy = p[1] - a[1], diag = Math.min(Math.abs(dx), Math.abs(dy));
+        const p = P(s, [0, 0]);
+        if (!k) return pts.push(p);
+        const a = pts[pts.length - 1], dx = p[0] - a[0], dy = p[1] - a[1], diag = Math.min(Math.abs(dx), Math.abs(dy));
         const mid = i % 2 ? (Math.abs(dx) > Math.abs(dy) ? [p[0] - Math.sign(dx) * diag, a[1]] : [a[0], p[1] - Math.sign(dy) * diag])   // straight, then diagonal
           : [a[0] + Math.sign(dx) * diag, a[1] + Math.sign(dy) * diag];                                                                     // diagonal, then straight
-        d += " L" + mid[0] + " " + mid[1] + " L" + p[0] + " " + p[1];
+        if (Math.hypot(mid[0] - a[0], mid[1] - a[1]) > 1 && Math.hypot(mid[0] - p[0], mid[1] - p[1]) > 1) pts.push(mid);
+        pts.push(p);
       });
+      const side = lanes[i % lanes.length] * 9, normal = (a, b) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / len, (b[0] - a[0]) / len]; };
+      const moved = pts.map((p, k) => {
+        const n1 = k ? normal(pts[k - 1], p) : normal(p, pts[k + 1]), n2 = k < pts.length - 1 ? normal(p, pts[k + 1]) : n1;
+        const mx = n1[0] + n2[0], my = n1[1] + n2[1], len = Math.hypot(mx, my) || 1, cos = Math.max(0.5, (mx * n1[0] + my * n1[1]) / len);
+        return [p[0] + (mx / len) * side / cos, p[1] + (my / len) * side / cos];
+      });
+      const d = moved.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
       paths.push(svg("path", { d, class: "dg-case" }), svg("path", { d, class: "dg-line", style: "stroke:var(--ln-" + l.colour + ")" }));
     });
     const used = [...new Set(G.lines.flatMap(l => l.stops))];
     const nodes = used.map(id => { const p = P(id, [0, 0]), n = G.lines.filter(l => l.stops.includes(id)).length;
-      const t = svg("text", { x: p[0] + 14, y: p[1] - 12, class: "dg-name" + (n > 1 ? " hub" : "") }); t.textContent = G.places[id];
-      return [svg("circle", { cx: p[0], cy: p[1], r: n > 1 ? 9 : 6, class: "dg-stop" }), t]; });
+      const t = svg("text", { x: p[0] + 18, y: p[1] - 16, class: "dg-name" + (n > 1 ? " hub" : "") }); t.textContent = G.places[id];
+      return [svg("circle", { cx: p[0], cy: p[1], r: n > 2 ? 14 : n > 1 ? 11 : 6, class: "dg-stop" }), t]; });
     const legend = h(".dg-legend.pane", h(".sect-head", { style: "padding:0 10px;height:28px;margin:0" }, "Lines", h("span.more", G.lines.length)),
       G.lines.map(l => h("button.list-row.click", { type: "button", onclick: () => { m.close(); WM.open("line", l.id); } }, Code(l), h("span.name.grow", l.name), icon(l.cargo), h("span.num.t2", { style: "width:36px" }, fmt.pct(l.load)))));
     const body = h(".diagram", svg("svg", { width: "100%", height: "100%", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMidYMid meet" }, paths, nodes), legend,

@@ -10,7 +10,8 @@ be; is anything themed or ornamental; would it look right over a maglev.
 
 **Overall.** The direction holds: nothing themed, nothing chunky, and `hud_2040` and `catalogue_2040` look as
 right as their 1905 twins without one pixel of chrome changing. The strongest screens are the vehicle window,
-the Why? inspector, the catalogue and the Gazette. The weakest are the network diagram and the mini-map. Dark
+the Why? inspector, the catalogue and the Gazette. The weakest are the mini-map (a code-drawn placeholder) and
+the finance screen (the nearest to a dashboard). Dark
 is the better theme over this bright world; light is clean but competes more with the picture.
 Measured coverage: the bare HUD takes 5 % of the screen, the full default layout 16 %.
 
@@ -36,7 +37,7 @@ Measured coverage: the bare HUD takes 5 % of the screen, the full default layout
 | `catalogue_1905`, `catalogue_2040` | Buying a vehicle: three models compared, best value marked, the new arrival flagged | **Good, and era-proof.** Honest limits: built for three models; with thirty it needs the pick-to-compare list, which is not designed. The pictures are GPT image stand-ins for engine renders. A "low is better" bar (price) being short and green is correct but takes a second to read. |
 | `finances` | Key figures, balance and profit per year, the year table, the loan | **Fine.** Clean and readable; of all screens the closest to a web dashboard, kept on the right side by density and type. The chart is modest. |
 | `gazette_1905`, `gazette_1960`, `gazette_2040` | The news reader with an engraving, a press photograph and a digital picture | **Good.** The chrome is identical in all three; the picture and the tone carry the era, as intended. Some will find the reader too sober for a "Gazette": that is the price of the era-neutral rule, and I think it is the right price. |
-| `diagram` | The network diagram | **A sketch, not a design.** The routing is naive (lines share diagonals, labels will collide on a real network) and it has no interaction beyond the legend. It shows the intent and the colour palette; it needs its own pass. |
+| `diagram` | The network diagram, generated from the lines | **Fine as a first pass.** Lines that share a stretch now run side by side in their own lanes and interchanges are larger rings, so it reads as a proper line map. It is still a simple router: one bend per leg, station positions given by hand, labels that will collide on a real network, and no interaction beyond the legend. The real one needs a layout pass of its own. |
 
 ## Full screens
 

@@ -3,6 +3,7 @@
 #include "WbCapture.h"
 #include "WbCommon.h"
 #include "WbMapData.h"
+#include "WbObjects.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -14,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 
 AWbGameMode::AWbGameMode()
 {
@@ -121,8 +123,24 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 
 	UWorld* World = GetWorld();
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
+	// -gallery or -gallery=<id prefix>: the imported assets in rows on flat grass, for review.
+	FString GalleryFilter;
+	const bool bGallery = FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
+	const TSharedRef<FWbMapData> Map = bGallery ? FWbMapData::MakeFlat() : FWbMapData::Load();
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(FWbMapData::Load());
+	Terrain->BuildWorld(Map);
+	AWbObjects* Objects = World->SpawnActor<AWbObjects>(AWbObjects::StaticClass(), FTransform::Identity);
+	if (bGallery)
+	{
+		FString Shots;
+		Objects->Build(AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
+		Wb::ShotListOverride() = Wb::OutDir() / TEXT("gallery-shots.txt");
+		FFileHelper::SaveStringToFile(Shots, *Wb::ShotListOverride());
+	}
+	else
+	{
+		Objects->Build(AWbObjects::FromMap(*Map), Terrain);
+	}
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 

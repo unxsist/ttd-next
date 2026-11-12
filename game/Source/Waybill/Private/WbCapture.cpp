@@ -188,10 +188,15 @@ void AWbCapture::BeginPlay()
 	Fps = FMath::Clamp(Fps, 10, 240);
 
 	FString ShotFile;
-	const bool bAsked = FParse::Value(Cmd, TEXT("shots="), ShotFile);
-	if (!bAsked)
+	bool bAsked = FParse::Value(Cmd, TEXT("shots="), ShotFile);
+	if (!bAsked && !Wb::ShotListOverride().IsEmpty())
 	{
-		FString Name = FParse::Param(Cmd, TEXT("gallery")) ? TEXT("gallery") : TEXT("default");
+		ShotFile = Wb::ShotListOverride();
+		bAsked = Mode != EMode::None;
+	}
+	else if (!bAsked)
+	{
+		FString Name = TEXT("default");
 		FParse::Value(Cmd, TEXT("shotlist="), Name);
 		ShotFile = Wb::DataDir() / TEXT("shots") / (Name + TEXT(".txt"));
 	}

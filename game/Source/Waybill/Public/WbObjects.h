@@ -1,0 +1,79 @@
+// Everything that stands on the land: buildings, trees, hedges, props.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Dom/JsonObject.h"
+#include "WbMapData.h"
+#include "WbObjects.generated.h"
+
+class UHierarchicalInstancedStaticMeshComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class AWbTerrain;
+
+/** One thing to place. Positions are map metres; Z < -1e8 means "on the ground". */
+struct FWbPlacement
+{
+	FName Asset;
+	FVector Pos = FVector(0, 0, -1e9);
+	float Bearing = 180.0f;
+	float Scale = 1.0f;
+	uint32 Seed = 0;
+	uint8 FootW = 0, FootH = 0;
+};
+
+/**
+ * Draws placements as instanced static meshes: one hierarchical instanced component per mesh,
+ * however many copies there are. Per-instance custom data (three floats) reaches the materials:
+ *   0  random 0..1     which autumn colour a tree takes, when it drops its leaves
+ *   1  shade           a brightness multiplier around 1, so no two neighbours match
+ *   2  reserved        (a per-instance season offset)
+ *
+ * An asset's "foliage" and "blossom" parts are instanced alongside it, so the season can tint,
+ * thin and hide them (bare trees cost nothing in winter). Its moving parts (rotors, later wheels
+ * and rods) become separate components listed in MovingParts, each with its pivot and axis: the
+ * place to drive them from.
+ *
+ * Objects whose asset does not exist yet are counted and, with -markers, drawn as plain boxes.
+ */
+UCLASS()
+class WAYBILL_API AWbObjects : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	struct FMovingPart
+	{
+		TObjectPtr<UStaticMeshComponent> Component;
+		FString Kind;
+		FVector AxisUE = FVector::UpVector;
+		FRotator BaseRotation = FRotator::ZeroRotator;
+		TSharedPtr<FJsonObject> Json;
+		FName Owner;
+		double Phase = 0.0;
+	};
+
+	AWbObjects();
+	static AWbObjects* Get(const UObject* WorldContext);
+
+	void Build(const TArray<FWbPlacement>& Placements, const AWbTerrain* Terrain);
+	static TArray<FWbPlacement> FromMap(const FWbMapData& Map);
+
+	virtual void Tick(float DeltaTime) override;
+
+	TArray<FMovingPart>& GetMovingParts() { return MovingParts; }
+
+	/**
+	 * The gallery: every imported asset (or those whose id starts with Filter) in rows on grass,
+	 * each with a 1.7 m figure, and a shot list that visits them one by one.
+	 */
+	static TArray<FWbPlacement> Gallery(const FString& Filter, FString& OutShotList);
+
+private:
+	UPROPERTY() TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Components;
+	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
+	TArray<FMovingPart> MovingParts;
+	bool bLeavesShown = true;
+};

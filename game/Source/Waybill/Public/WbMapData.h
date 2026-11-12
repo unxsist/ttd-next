@@ -58,4 +58,6 @@ struct WAYBILL_API FWbMapData
 	/** The map the game shows: the simulation's when it can be loaded, the stand-in otherwise. */
 	static TSharedRef<FWbMapData> Load();
 	static TSharedRef<FWbMapData> LoadStandIn();
+	/** Flat grass, for the asset gallery. */
+	static TSharedRef<FWbMapData> MakeFlat(int32 Tiles = 64, int32 Level = 4);
 };

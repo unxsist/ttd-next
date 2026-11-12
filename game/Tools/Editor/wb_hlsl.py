@@ -65,14 +65,21 @@ return lerp(Base, snowCol, cover);
 # Returns rgb; extra output OMask (opacity mask, 1 = leaf present).
 SEASON_FOLIAGE = FN + r"""
 float3 tint = lerp(Tint1, Tint2, smoothstep(0.25, 0.75, Rnd));
-// Each tree turns at its own pace: a random tree is a little ahead or behind.
-float3 col = Base * lerp(tint, float3(1, 1, 1), Evergreen);
 float cell = fn.noise3(WP * (1.0 / 22.0));
 float speck = fn.noise3(WP * (1.0 / 6.0));
-float bl = saturate(Blossom * 1.25 - Rnd * 0.25) * CanBlossom;
-col = lerp(col, float3(0.96, 0.90, 0.88), bl * smoothstep(0.30, 0.55, speck) * 0.92);
-// Leaves drop in clumps: a cell of the crown is there or it is not.
-float leaf = lerp(saturate(Leaf * 1.35 - Rnd * 0.35), 1.0, Evergreen);
-OMask = cell * 0.8 + speck * 0.2 < leaf * 1.02 - 0.01 ? 1.0 : 0.0;
+float3 col = Base;
+if (CanBlossom > 0.5)
+{
+    // A blossom layer: its own mesh, there only while the trees flower, coming and going in specks.
+    float bl = saturate(Blossom * 1.25 - Rnd * 0.25);
+    OMask = speck * 0.65 + cell * 0.35 < bl * 1.04 - 0.02 ? 1.0 : 0.0;
+}
+else
+{
+    col = Base * lerp(tint, float3(1, 1, 1), Evergreen);
+    // Leaves drop in clumps, each tree at its own pace: a cell of the crown is there or it is not.
+    float leaf = lerp(saturate(Leaf * 1.35 - Rnd * 0.35), 1.0, Evergreen);
+    OMask = cell * 0.8 + speck * 0.2 < leaf * 1.02 - 0.01 ? 1.0 : 0.0;
+}
 return col;
 """

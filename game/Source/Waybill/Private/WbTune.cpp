@@ -24,6 +24,12 @@ namespace Wb
 		return Dir;
 	}
 
+	FString& ShotListOverride()
+	{
+		static FString Path;
+		return Path;
+	}
+
 	FString DataDir()
 	{
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Data"));

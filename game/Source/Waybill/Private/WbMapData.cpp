@@ -46,3 +46,17 @@ TSharedRef<FWbMapData> FWbMapData::Load()
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	return Map;
 }
+
+TSharedRef<FWbMapData> FWbMapData::MakeFlat(int32 Tiles, int32 Level)
+{
+	TSharedRef<FWbMapData> Out = MakeShared<FWbMapData>();
+	FWbMapData& M = *Out;
+	M.W = M.H = Tiles;
+	M.Corner.Init(int8(Level), (Tiles + 1) * (Tiles + 1));
+	M.Ground.Init(uint8(EWbGround::Grass), Tiles * Tiles);
+	M.GroundVar.Init(0, Tiles * Tiles);
+	M.WaterLevel.Init(NoWater, Tiles * Tiles);
+	M.Flat.Init(0, Tiles * Tiles);
+	M.Source = TEXT("flat grass (gallery)");
+	return Out;
+}

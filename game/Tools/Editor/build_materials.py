@@ -397,7 +397,8 @@ def build_water():
     g.out(g.scalar("Roughness", 0.035), "", MP.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.30), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
-    g.out(g.const(1.0), "", MP.MP_OPACITY)
+    # Opacity is the coverage of a lit layer on top of the water (foam, scum). None: pure water.
+    g.out(g.scalar("TopCoverage", 0.0), "", MP.MP_OPACITY)
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Deep teal: red is swallowed first, green last; a little scatter keeps the depths luminous.
     g.link(g.vector("Absorption", (0.0105, 0.0026, 0.0040)), "", slw, "AbsorptionCoefficients")

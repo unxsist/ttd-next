@@ -144,9 +144,9 @@ void FWbLand::RebuildMasks()
 			Soft[J * N + I] = bWater ? 1.0f : 0.0f;
 		}
 	}
-	// Round the tile corners off: blur, then cut at one half.
-	BoxBlur(Soft, N, 2);
-	BoxBlur(Soft, N, 1);
+	// The shoreline. Distance to the tile-shaped water first, then the distance field itself is
+	// smoothed: its zero line rounds the 8 m steps of the tiles into a flowing bank, and a river
+	// one tile wide keeps its width (blurring the mask instead would thin it away).
 	TArray<uint8> Wet, Dry;
 	Wet.SetNumUninitialized(N * N);
 	Dry.SetNumUninitialized(N * N);
@@ -163,6 +163,13 @@ void FWbLand::RebuildMasks()
 	{
 		const float Cells = Wet[K] ? -(ToLand[K] - 0.5f) : (ToWater[K] - 0.5f);
 		ShoreSD[K] = FMath::Clamp(Cells * float(DetailCell), -48.0f, 48.0f);
+	}
+	const int32 Smooth = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.shore_smooth_cells"), 3.0f));
+	if (Smooth > 0)
+	{
+		BoxBlur(ShoreSD, N, Smooth);
+		BoxBlur(ShoreSD, N, Smooth);
+		BoxBlur(ShoreSD, N, Smooth);
 	}
 
 	// Every cell learns the surface height of its nearest water: a flood from the water tiles.

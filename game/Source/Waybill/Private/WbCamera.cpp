@@ -206,7 +206,7 @@ void AWbCameraPawn::ApplyPose(const FWbCamPose& Pose, float DeltaTime)
 	// K is the blur circle (fraction of the frame width) per unit of relative depth error, so
 	// the look is the same at every zoom: sharp through the subject, soft above and below.
 	FPostProcessSettings& S = Camera->PostProcessSettings;
-	const double K = T.F(TEXT("cam.blur"), 0.045f) * Pose.Blur;
+	const double K = T.F(TEXT("cam.blur"), 0.010f) * Pose.Blur;
 	const double Fstop = 2.8;
 	const double TanHalf = FMath::Tan(FMath::DegreesToRadians(Pose.Fov * 0.5));
 	S.bOverride_DepthOfFieldFocalDistance = true;

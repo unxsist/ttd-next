@@ -426,9 +426,11 @@ def asset_inputs(g):
     """The textures an imported glTF material brings: base colour, normal, ORM; vertex colour multiplies the base."""
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    # A default of the right kind (linear masks) for slots that bring no ORM; the importer then sets the scales.
+    masks = unreal.load_asset(f"{TEX}/World/grass_flock_a/T_grass_flock_a_ORM")
     base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
     normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
-    orm = g.tex_param("ORM", white, S.SAMPLERTYPE_MASKS)
+    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS)
     tint = g.vector("Tint", (1, 1, 1, 1))
     vc = g.node(unreal.MaterialExpressionVertexColor)
     use_vc = g.scalar("UseVertexColor", 1.0)

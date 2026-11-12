@@ -23,7 +23,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 02 | [Track and building](02-track-and-building.md) | Six pieces per tile joined at edge midpoints, no 90-degree turns, bridges and tunnels as ordinary track on their own layer, one all-or-nothing drag with ghost and price, undo by tier | Draft 1 |
 | 03 | [Train movement](03-train-movement.md) | True-scale speeds, force model with a dynamics scale, gradient felt per vehicle, curve limits from bend spacing, real braking curves, run-round instead of flip | Draft 1 |
 | 04 | [Path signals](04-path-signals.md) | One signal, movement authority to the next place the whole train fits, head-on rule, first come first served, deadlocks detected and explained, no collisions | Draft 1 |
-| 05 | Pathfinding | Route choice, penalties, look-ahead, lost trains | Planned |
+| 05 | [Pathfinding](05-pathfinding.md) | A* on directed pieces, one cost table, traffic terms within a horizon, platform choice by cost, lost trains stand still and say what is missing | Draft 1 |
 | 06 | Stations and ratings | Parts, catchment, acceptance, waiting cargo, the rating | Planned |
 | 07 | Cargo payment | Income by distance, time and amount, transfers, subsidies, inflation | Planned |
 | 08 | Town growth | Roads, houses, growth from service, passengers and mail, the council | Planned |

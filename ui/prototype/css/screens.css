@@ -125,9 +125,10 @@ button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 .orders .list-row { min-height: 28px; }
 .orders .n { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 600 var(--fs-micro)/1 var(--font-tight); color: #fff; background: var(--c); flex: none; }
 .orders .rule { color: var(--text-2); margin-left: auto; font-size: var(--fs-label); }
-.yearbars { display: flex; align-items: flex-end; gap: 6px; height: 64px; padding-top: 6px; }
+.yearbars { display: flex; align-items: flex-end; gap: 6px; height: 74px; padding-top: 6px; }
 .yearbars .yb { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: var(--fs-label); color: var(--text-2); height: 100%; justify-content: flex-end; }
-.yearbars .yb i { width: 100%; max-width: 44px; border-radius: 2px 2px 0 0; background: var(--pos); opacity: .85; min-height: 2px; }
+.yearbars .yb i { flex: none; width: 100%; max-width: 44px; border-radius: 2px 2px 0 0; background: var(--pos); opacity: .85; min-height: 2px; }
+.yearbars .yb b, .yearbars .yb span { line-height: 14px; }
 .yearbars .yb.neg i { background: var(--neg); } .yearbars .yb.partial i { opacity: .45; }
 .yearbars .yb b { font-weight: 600; color: var(--text); }
 .log .list-row { font-size: var(--fs-small); } .log .when { width: 52px; color: var(--text-3); flex: none; }

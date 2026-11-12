@@ -28,7 +28,10 @@
 
   /* What is on screen at the start. */
   const openList = (q.get("open") || (CAPTURE ? "" : "lines,vehicle:e3,liveview:g7")).split(",").filter(Boolean);
-  openList.forEach(s => { const [kind, key, tab] = s.split(":"); if (WM.kinds[kind]) WM.open(kind, key, { tab, pinned: kind === "liveview" }); });
+  openList.forEach(s => {                                       // kind:key:tab:pin:x:y, everything after the kind optional
+    const [kind, key, tab, pin, x, y] = s.split(":");
+    if (WM.kinds[kind]) WM.open(kind, key || undefined, { tab: tab || undefined, pinned: kind === "liveview" || pin === "pin", at: x ? { x: +x, y: +y } : undefined });
+  });
   if (q.get("tool")) HUD.setTool(q.get("tool"));
   const show = (q.get("show") || (CAPTURE ? "" : "news")).split(",");
   const news = () => Toast.news({ thumb: G.news.picture, kicker: "The Gazette · " + UI.fmt.date(G.date), headline: G.news.stories[0].headline, on: () => { sfx("news.open"); WM.open("gazette"); } });

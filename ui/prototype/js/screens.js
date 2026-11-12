@@ -202,7 +202,8 @@
       { label: "Show sound events", key: "F8", checked: document.body.classList.contains("show-sfx"), on: () => document.body.classList.toggle("show-sfx") },
       "-", { head: "Era (reloads)" },
       { label: "1905: steam", checked: G.year === 1905, on: () => go({ era: 1905 }) }, { label: "1960: the Gazette prints photographs", checked: G.year === 1960, on: () => go({ era: 1960 }) }, { label: "2040: maglev", checked: G.year === 2040, on: () => go({ era: 2040 }) },
-      "-", { icon: "undo", label: "Forget window positions", on: () => { localStorage.removeItem("waybill.ui.v1"); location.reload(); } },
+      "-", { icon: "eye", label: "Component and icon gallery (new tab)", on: () => window.open("kit.html?theme=" + Theme.get()) },
+      { icon: "undo", label: "Forget window positions", on: () => { localStorage.removeItem("waybill.ui.v1"); location.reload(); } },
     ], { anchor: b }));
     Stage.el.append(b);
   };

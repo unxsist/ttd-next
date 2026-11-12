@@ -11,7 +11,7 @@ SCREENS=(
   "hud|open=lines,vehicle:e3,liveview:g7&show=news&tool=track"
   "hud_build|show=snack&open=liveview:g7"
   "hud_tooltip|show=tip&open=liveview:g7"
-  "vehicle_tabs|open=vehicle:e3:orders,liveview:g7"
+  "vehicle_tabs|open=vehicle:e3:orders:pin:1780:60,vehicle:g7:cargo:pin:2172:60,vehicle:e4:history:pin:1780:560,liveview:g7"
   "lines_editor|open=lines,line:valley"
   "station_town_industry|open=station:hollowbrook,town:hollowbrook,industry:mill"
   "why|open=station:hollowbrook&show=why"
@@ -33,6 +33,16 @@ SCREENS=(
   "scale_75|open=lines,vehicle:e3&tool=track&scale=75"
   "scale_150|open=lines,vehicle:e3&tool=track&scale=150"
 )
+# The kit page (every component in every state, every icon) is taller than a screen: one long capture per theme.
+if [ $# -eq 0 ] || [[ " $* " == *" kit "* ]]; then
+  python3 tools/ui/kit_states.py > /dev/null
+  for theme in dark light; do
+    chromium --headless --hide-scrollbars --force-device-scale-factor=1 --window-size=2560,2120 --virtual-time-budget=3000 \
+      --screenshot=$tmp/kit_$theme.png "file://$PWD/ui/prototype/kit.html?theme=$theme" 2>/dev/null
+    magick $tmp/kit_$theme.png -sampling-factor 4:2:0 -define jpeg:extent=480KB $out/kit_$theme.jpg
+    echo "kit_$theme $(( $(stat -c%s $out/kit_$theme.jpg) / 1024 )) KB"
+  done
+fi
 for entry in "${SCREENS[@]}"; do
   IFS='|' read -r name query size <<< "$entry"
   if [ $# -gt 0 ]; then hit=0; for w in "$@"; do [[ $name == *$w* ]] && hit=1; done; [ $hit = 1 ] || continue; fi

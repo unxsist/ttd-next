@@ -136,11 +136,10 @@ def build(spec, review_it=True, debug=False):
     notes = "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm."
     if seated:
         notes = (f"Seated figure for a bench with its seat {extra['seat_height']} m above the ground: the origin is on the ground under the hips, "
-                 "the feet reach forward (-Y). Put the origin on the bench's seat anchor.")
+                 "the feet reach forward (-Y). Place the origin seat_height below a seat anchor (a bench's seat_left, a vehicle's seat).")
     if spec.get("pose_set"):
         notes += f" Pose {spec['pose_index']} of the walking pose set '{spec['pose_set']}': the renderer swaps the meshes of a set in place."
-    ob = C.finish(spec["id"], "life", low, [high], sculpt=True, tex=512, notes=notes, extra=extra, ground=False, plan_kind=None, wash=1.35, edge=0.65)
-    C.shapes.remove(high)
+    ob = C.finish(spec["id"], "life", low, [high], sculpt=True, tex=512, notes=notes, extra=extra, ground=False, plan_kind=None, wash=1.35, edge=0.65, weather=0.7, foot="none")
     if debug:
         C.rig.render_view([ob], C.wb.out("debug", spec["id"] + "_a.png"), az=205, el=12, res=900)
         C.rig.render_view([ob], C.wb.out("debug", spec["id"] + "_b.png"), az=100, el=12, res=900)

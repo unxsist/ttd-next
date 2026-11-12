@@ -16,7 +16,7 @@ REV = os.path.join(ROOT, "art", "out", "life", "review")
 DST = os.path.join(ROOT, "docs", "art", "review", "life")
 DATE = "2026-11-12"
 
-from verdicts import VERDICTS, FAMILY, INTRO, WEAKEST  # noqa: E402
+from verdicts import CONVENTIONS, VERDICTS, FAMILY, INTRO, WEAKEST  # noqa: E402
 
 
 def sidecars():
@@ -45,8 +45,31 @@ def img(src, dst, crop=None, width=960, q=80):
     return True
 
 
+def tile(sheets, aid, kind, dst):
+    """Cuts one asset out of a contact frame (sheets.py): near = 640 x 600 px of the 3840 frame, far = the same area of the 1280 frame, doubled."""
+    b = sheets.get(aid)
+    if not b:
+        return False
+    src = os.path.join(REV, f"sheet_{b['group']}_{kind}.jpg")
+    if not os.path.exists(src):
+        return False
+    W, H = (3840, 2160) if kind == "near" else (1280, 720)
+    k = 1.0 if kind == "near" else 1.0 / 3.0
+    w, h = int(700 * k), int(620 * k)
+    x = int(min(max(b["u"] * W - w / 2, 0), W - w))
+    y = int(min(max(b["v"] * H - h * 0.58, 0), H - h))
+    cmd = ["magick", src, "-crop", f"{w}x{h}+{x}+{y}", "+repage"]
+    if kind == "far":
+        cmd += ["-filter", "point", "-resize", "300%"]
+    cmd += ["-quality", "84", "-strip", dst]
+    subprocess.run(cmd, check=True)
+    return True
+
+
 def main():
     os.makedirs(DST, exist_ok=True)
+    sp = os.path.join(REV, "sheets.json")
+    sheets = json.load(open(sp)) if os.path.exists(sp) else {}
     for f in glob.glob(os.path.join(DST, "*.jpg")):
         os.remove(f)
     sc = sidecars()
@@ -54,10 +77,12 @@ def main():
     for aid, d in sc.items():
         if aid.endswith(("_wheels", "_wheels_front", "_wheels_rear")):
             continue
-        far = img(os.path.join(REV, aid + "_far.jpg"), os.path.join(DST, aid + "_01_far.jpg"), "50%x50%+0+0", 640, 82)
-        near = img(os.path.join(REV, aid + "_near.jpg"), os.path.join(DST, aid + "_02_near.jpg"), None, 800, 80)
+        far = tile(sheets, aid, "far", os.path.join(DST, aid + "_01_far.jpg"))
+        near = tile(sheets, aid, "near", os.path.join(DST, aid + "_02_near.jpg"))
+        macro = img(os.path.join(REV, aid + "_macro.jpg"), os.path.join(DST, aid + "_03_macro.jpg"), None, 1200, 82)
+        sheet = img(os.path.join(REV, "..", "sheet", aid + "_sheet.jpg"), os.path.join(DST, aid + "_04_sheet.jpg"), None, 1600, 72)
         v, why = VERDICTS.get(aid, ("not yet", "no verdict written"))
-        pics = " ".join(f"[{n}]({aid}_{k}.jpg)" for n, k, ok in (("far", "01_far", far), ("near", "02_near", near)) if ok)
+        pics = " ".join(f"[{n}]({aid}_{k}.jpg)" for n, k, ok in (("far", "01_far", far), ("near", "02_near", near), ("macro", "03_macro", macro), ("sheet", "04_sheet", sheet)) if ok)
         rows.append(f"| `{aid}` | {d.get('about', '')} | {d['tris']} | **{v}** | {why} | {pics} |")
     fam = []
     for name, text in FAMILY:
@@ -66,8 +91,10 @@ def main():
             fam.append(f"### {text}\n\n![{name}]({name}.jpg)\n")
     with open(os.path.join(DST, "README.md"), "w") as f:
         f.write(INTRO.strip() + "\n\n## Family shots\n\n" + "\n".join(fam) + "\n## Every asset\n\n"
-                "Far = the game camera at 150 m (the middle of the frame), near = at 30 m. The red figure in prop and animal renders is the 1.7 m scale proxy of the review rig.\n\n"
-                "| Asset | What | Tris | Verdict | Why | Renders |\n|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n" + WEAKEST.strip() + "\n")
+                "Near and far are tiles cut from contact frames rendered through `wb.gamecam` (`sheets.py`): the near camera's lens, elevation, sun and grass, at the near camera's "
+                "pixel density (148 px per metre) and at the far camera's (48 px per metre, shown at 3x so the pixels are visible). They are not 160 separate renders because the build PC's GPU was "
+                "shared and queued. The red figure beside props and animals is the 1.7 m scale proxy of the review rig.\n\n"
+                "| Asset | What | Tris | Verdict | Why | Renders |\n|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n" + WEAKEST.strip() + "\n\n" + CONVENTIONS.strip() + "\n")
     os.makedirs(os.path.join(ROOT, "docs", "assets-log"), exist_ok=True)
     with open(os.path.join(ROOT, "docs", "assets-log", "life.md"), "w") as f:
         f.write("# Asset log: life (figures, animals, props of daily life)\n\n"

@@ -113,7 +113,10 @@ def prop_life_lamp_gas_a():
         for sy in (-1, 1):
             ps.append(rod([(sx * 0.02, sy * 0.02, 2.46), (sx * 0.10, sy * 0.10, 2.52), (sx * 0.13, sy * 0.13, z0)], 0.012, paint, 6, subdiv=2))
     lp, extras, light = lantern(z0, 1.25)
-    return dict(parts=ps + lp, extras=extras, anchors={"light": light}, about="a cast-iron gas lamp post, 3.4 m, glazed lantern",
+    for o in ps + lp + extras:
+        at(o, rot=(0.5, -0.7, 0))          # nothing stands perfectly plumb after thirty years
+    extras = extras + [C.weeds([(0.20, 0.06, 0.8), (-0.16, 0.14, 0.7), (0.02, -0.21, 0.6)], 3)]
+    return dict(parts=ps + lp, extras=extras, anchors={"light": light}, keep_origin=True, about="a cast-iron gas lamp post, 3.4 m, glazed lantern",
                 notes="Slots: m_ (painted iron), glass_lamp (four panes), emit_lamp (the mantle). Anchor `light` is the mantle. The pedestal goes 12 cm into the ground.")
 
 
@@ -127,7 +130,7 @@ def prop_life_lamp_wall_a():
     lp, extras, light = lantern(0.14, 0.82)
     for o in lp + extras:
         at(o, (0, -0.50, 0))
-    return dict(parts=ps + lp, extras=extras, anchors={"light": (0.0, -0.50, light[2])}, ground=False, about="a bracket gas lamp for building walls",
+    return dict(parts=ps + lp, extras=extras, anchors={"light": (0.0, -0.50, light[2])}, ground=False, foot="none", about="a bracket gas lamp for building walls",
                 notes="Origin on the wall face at the middle of the back plate; the lamp reaches 0.5 m out toward -Y. Mount it about 2.6 m up. Slots as the lamp post.")
 
 
@@ -196,7 +199,7 @@ def prop_life_trunks():
     ps += trunk((0.70, 0.42, 0.24), (-0.06, 0.06, 0.494), -9, "tan", 2, brass=False)
     ps += trunk((0.62, 0.20, 0.42), (0.52, -0.42, -0.02), 80, "bottle", 3, brass=False, tilt=-9)
     ps += hatbox((-0.58, -0.30, -0.01))
-    return dict(parts=ps, tex=1024, about="a small stack of luggage: a cabin trunk, two cases and a hat box")
+    return dict(parts=ps, tex=1024, weather=0.6, foot="none", about="a small stack of luggage: a cabin trunk, two cases and a hat box")
 
 
 @asset
@@ -334,7 +337,8 @@ def prop_life_postbox():
     ps.append(block((0.105, 0.012, 0.15), (0, -0.200, 1.02), "paint_cream", 0.004))
     ps.append(block((0.125, 0.010, 0.17), (0, -0.196, 1.02), "black", 0.004))
     ps.append(block((0.012, 0.014, 0.05), (0.13, -0.158, 0.72), "brass", 0.003))
-    return dict(parts=ps, about="a red pillar box, no lettering", notes="The posting slot faces -Y. The blank cream plate is deliberate: no text on any asset.")
+    return dict(parts=ps, weather=0.85, extras=[C.weeds([(0.24, 0.10, 0.7), (-0.22, 0.16, 0.8), (0.05, 0.26, 0.6)], 5)], keep_origin=True, about="a red pillar box, no lettering",
+                notes="The posting slot faces -Y. The blank cream plate is deliberate: no text on any asset.")
 
 
 @asset
@@ -345,8 +349,11 @@ def prop_life_signpost():
     for i, (z, yaw, k) in enumerate(((2.46, 14, 1.0), (2.26, 172, 0.86), (2.06, -84, 0.74))):
         ps.append(prism([(x * k, zz) for x, zz in arm], 0.036, "paint_white", (0, 0, z), (0, 0, yaw), 0.006, seed=i))
         ps.append(prism([(0.05, -0.097), (0.80 * k - 0.02, -0.097), (0.80 * k - 0.02, -0.079), (0.05, -0.079)], 0.040, "black", (0, 0, z), (0, 0, yaw), 0.0))
-        ps.append(ring(0.068, z, 0.21, 0.007, "black", 8))
-    return dict(parts=ps, keep_origin=True, about="a white finger post with three blank arms",
+        ps.append(ring(0.068, z, 0.21, 0.007, "iron", 8))
+    for o in ps:
+        at(o, rot=(1.8, -1.2, 0))          # it leans a little
+    return dict(parts=ps, keep_origin=True, extras=[C.weeds([(0.12, 0.05), (-0.10, 0.10, 0.8), (0.03, -0.13, 0.9), (-0.06, -0.08, 0.6)], 7, 0.30)],
+                about="a white finger post with three blank arms",
                 notes="The origin is the foot of the post (the arms overhang, so it is not the centre of the bounds). The arms are blank on purpose (no text on any asset).")
 
 
@@ -379,7 +386,8 @@ def prop_life_well():
     ps.append(turned([(0.0, 0.0), (0.105, 0.0), (0.13, 0.25), (0.118, 0.25), (0.098, 0.03), (0.0, 0.03)], (0.10, 0.0, 0.78), "wood_pale", 12))
     ps.append(ring(0.118, 0.12, 0.03, 0.005, "iron", 12, (0.10, 0, 0.78)))
     ps.append(rod([(-0.02, 0, 1.02), (0.10, 0, 1.11), (0.22, 0, 1.02)], 0.008, "iron", 6, subdiv=2))
-    return dict(parts=ps, tex=1024, about="a round stone well with a windlass, a bucket and a little board roof")
+    wd = [(0.92 * math.cos(a), 0.92 * math.sin(a), random.Random(i).uniform(0.6, 1.2)) for i, a in enumerate((0.3, 1.1, 2.0, 2.6, 3.7, 4.4, 5.1, 5.9))]
+    return dict(parts=ps, tex=1024, extras=[C.weeds(wd, 11, 0.30)], about="a round stone well with a windlass, a bucket and a little board roof")
 
 
 @asset
@@ -394,7 +402,11 @@ def prop_life_water_trough():
     ps.append(turned([(0.0, 0.0), (0.10, 0.0), (0.10, 0.05), (0.068, 0.08), (0.062, 0.86), (0.085, 0.88), (0.085, 1.18), (0.095, 1.20), (0.06, 1.24), (0.03, 1.28), (0.0, 1.30)], (1.25, 0, 0.04), "iron_green", 14))
     ps.append(rod([(1.19, 0, 1.02), (1.02, 0, 1.04), (0.93, 0, 0.98), (0.92, 0, 0.90)], 0.032, "iron_green", 8, subdiv=2))
     ps.append(rod([(1.27, 0, 1.22), (1.42, 0.0, 1.30), (1.62, 0.0, 1.06), (1.66, 0, 0.82)], 0.016, "iron_green", 8, subdiv=2))
-    return dict(parts=ps, about="a stone water trough with a cast-iron hand pump")
+    ps.append(turned([(0.0, 0.0), (0.12, 0.0), (0.15, 0.27), (0.137, 0.27), (0.112, 0.03), (0.0, 0.03)], (-1.22, -0.48, -0.01), "wood_pale", 12, rot=(0, 0, 0)))      # a bucket left by the trough
+    ps.append(ring(0.133, 0.13, 0.03, 0.005, "iron", 12, (-1.22, -0.48, -0.01)))
+    ps.append(rod([(-1.35, -0.48, 0.25), (-1.22, -0.48, 0.40), (-1.09, -0.48, 0.25)], 0.008, "iron", 6, subdiv=2))
+    wd = [(-0.8, 0.36), (-0.2, 0.38, 0.8), (0.5, 0.37, 1.1), (0.98, 0.2, 0.7), (-1.0, -0.2, 0.6), (1.5, 0.22, 0.9), (1.05, -0.3, 0.7)]
+    return dict(parts=ps, extras=[C.weeds(wd, 13, 0.28)], about="a stone water trough with a cast-iron hand pump and a bucket")
 
 
 @asset
@@ -466,6 +478,7 @@ def prop_life_cart_hay():
     F.add(hayfn, (-1.05, -1.25, z), (1.05, 1.45, z + 1.3), haypaint)
     F.add(lambda P: P[:, 2] - (z + 0.03), (-3, -3, -1), (3, 3, z + 0.03), "hay", cut=True)
     ps.append(lump(F, 0.014, 3800, "hay"))
+    ps.append(rod([(0.20, 0.55, z + 0.95), (0.52, 0.95, z + 1.78)], 0.019, "wood_pale", 6, name="pitchfork"))
     wid = "prop_life_cart_hay_wheels"
     return dict(parts=ps, tex=1024, anchors={"hitch": (0.0, -2.55, 0.0), "seat": (0.0, -1.10, z + 0.48)},
                 wheels=[dict(id=wid, radius=0.72, track=1.60, at=(0.0, 0.10, 0.72), spokes=12, paint="paint_red", width=0.075, hub_r=0.12)],
@@ -615,7 +628,7 @@ def prop_life_rowboat():
         ps.append(block((0.11, 0.62, 0.022), (s * 0.375, 1.52, 0.21), "wood_pale", 0.006, rot=(0, 0, s * 1.5)))
         ps.append(block((0.04, 0.10, 0.06), (s * 0.615, 0.42, 0.40), "brass", 0.01))
     ps.append(rod([(0.0, -1.70, 0.44), (0.05, -1.45, 0.30), (0.0, -1.30, 0.26)], 0.012, "rope", 6, subdiv=2))
-    return dict(parts=ps, tex=1024, ground=False, anchors={"seat": (0.0, 0.25, 0.19), "mooring": (0.0, -1.78, 0.42)}, extra={"waterline": 0.0},
+    return dict(parts=ps, tex=1024, ground=False, foot="water", anchors={"seat": (0.0, 0.25, 0.19), "mooring": (0.0, -1.78, 0.42)}, extra={"waterline": 0.0},
                 about="a clinker rowing boat, white with a green sheer strake, oars shipped",
                 notes="Origin at the waterline (z = 0) amidships; the bow points to -Y. The keel is 13 cm under water.")
 
@@ -634,7 +647,7 @@ def prop_life_punt():
     ps.append(block((0.82, 0.52, 0.09), (0, 0.9, 0.06), "claret", 0.04, seed=3))
     ps.append(block((0.82, 0.10, 0.36), (0, 1.22, 0.20), "claret", 0.04, rot=(-18, 0, 0), seed=4))
     ps.append(rod([(0.36, -2.5, 0.30), (0.33, 1.9, 0.26)], 0.024, "wood_pale", 8))                       # the pole
-    return dict(parts=ps, tex=1024, ground=False, anchors={"seat": (0.0, 0.9, 0.105), "stand": (0.0, -2.2, 0.25)}, extra={"waterline": 0.0},
+    return dict(parts=ps, tex=1024, ground=False, foot="water", anchors={"seat": (0.0, 0.9, 0.105), "stand": (0.0, -2.2, 0.25)}, extra={"waterline": 0.0},
                 about="a flat-bottomed river punt with a cushioned seat and its pole", notes="Origin at the waterline (z = 0) amidships; the till (where the punter stands) is at -Y.")
 
 
@@ -661,7 +674,7 @@ def prop_life_jetty():
         ps.append(rod([(-0.2, -2.06, zt - 0.15 - i * 0.26), (0.2, -2.06, zt - 0.15 - i * 0.26)], 0.018, "wood_pale", 6))
     for s in (-1, 1):
         ps.append(block((0.045, 0.045, 1.2), (s * 0.2, -2.06, zt - 0.5), "wood_pale", 0.008))
-    return dict(parts=ps, tex=1024, anchors={"mooring_left": (-0.8, -1.2, 0.0), "mooring_right": (0.8, -1.2, 0.0), "shore": (0.0, 2.05, zt)},
+    return dict(parts=ps, tex=1024, foot="water", weather=1.2, keep_origin=True, anchors={"mooring_left": (-0.8, -1.2, 0.0), "mooring_right": (0.8, -1.2, 0.0), "shore": (0.0, 2.05, zt)},
                 extra={"waterline": 0.0, "deck_height": zt + 0.02},
                 about="a short timber jetty on round piles, 4.1 m long, with a rope coil and a ladder",
                 notes="z = 0 is the water surface: the deck is 0.57 m above it and the piles go 1.25 m down. The shore end is at +Y, the water end at -Y.")
@@ -691,7 +704,8 @@ def prop_life_scarecrow():
         F.local(fn, lo_, hi_, p, frame=Hh)
     high = F.mesh(0.007, name="scarecrow_h")
     low = C.game_mesh(high, 2600, "scarecrow")
-    return dict(low=low, highs=[high], about="a scarecrow: an old coat and a sack head on a cross of poles")
+    return dict(low=low, highs=[high], weather=1.3, extras=[C.weeds([(0.08, 0.04), (-0.07, 0.06, 0.8), (0.0, -0.09, 0.9)], 31, 0.32)],
+                about="a scarecrow: an old coat and a sack head on a cross of poles")
 
 
 @asset
@@ -729,7 +743,8 @@ def prop_life_beehives():
     shapes.smooth_shade(skep, 60.0)
     ps.append(tint(at(skep, (0.92, -0.02, 0.385)), "straw"))
     ps.append(block((0.07, 0.03, 0.035), (0.92, -0.225, 0.40), "black", 0.006))
-    return dict(parts=ps, about="two white hives with gabled roofs and a straw skep on a stool")
+    wd = [(-1.0, 0.3), (-0.5, 0.36, 0.8), (0.1, 0.42, 1.1), (0.45, -0.2, 0.7), (1.2, 0.2, 0.9), (0.7, 0.25, 0.8), (-0.75, -0.25, 0.6)]
+    return dict(parts=ps, extras=[C.weeds(wd, 17, 0.30)], about="two white hives with gabled roofs and a straw skep on a stool")
 
 
 def cloth(w, h, paint, loc, seed=0, yaw=0.0, nx=9, nz=7, thick=0.012, shape=None):
@@ -791,7 +806,9 @@ def prop_life_clothesline():
     ps.append(rod([(0.62, 0.30, -0.05), (0.60, 0.02, sag(0.6) - 0.01), (0.60, -0.06, sag(0.6) + 0.12)], 0.02, "wood_pale", 6))             # the prop
     ps.append(turned([(0.0, 0.0), (0.22, 0.0), (0.27, 0.26), (0.255, 0.26), (0.21, 0.03), (0.0, 0.03)], (-1.2, -0.55, -0.01), "wicker", 14))
     ps.append(turned([(0.0, 0.0), (0.21, 0.0), (0.16, 0.10), (0.0, 0.13)], (-1.2, -0.55, 0.14), "paint_white", 12, wobble=0.08, seed=4))
-    return dict(parts=ps, tex=1024, about="a clothesline between two posts with washing, a prop and a laundry basket", notes="4.4 m between the posts, along X.")
+    wd = [(-2.28, 0.08), (-2.12, -0.1, 0.7), (2.28, -0.06), (2.1, 0.1, 0.8), (0.66, 0.34, 0.6)]
+    return dict(parts=ps, tex=1024, extras=[C.weeds(wd, 19, 0.30)], about="a clothesline between two posts with washing, a prop and a laundry basket",
+                notes="4.4 m between the posts, along X.")
 
 
 @asset
@@ -824,7 +841,8 @@ def prop_life_woodpile():
     ps.append(turned([(0.0, 0.0), (0.20, 0.0), (0.0, 0.004)], (1.55, -0.25, 0.402), "wood_pale", 12))
     ps.append(rod([(1.55, -0.28, 0.44), (1.32, -0.42, 0.98)], 0.018, "wood_pale", 6))
     ps.append(prism([(-0.05, 0.0), (0.05, -0.012), (0.075, 0.13), (-0.05, 0.11)], 0.03, "steel", (1.57, -0.265, 0.385), (0, -25, 30), 0.004))
-    return dict(parts=ps, tex=1024, about="a stack of split firewood between stakes, with the chopping block and an axe")
+    wd = [(-1.08, 0.1), (-0.6, 0.3, 0.8), (0.2, 0.3, 1.0), (1.06, 0.12, 0.8), (1.3, -0.05, 0.6), (1.75, -0.1, 0.7)]
+    return dict(parts=ps, tex=1024, extras=[C.weeds(wd, 23, 0.30)], about="a stack of split firewood between stakes, with the chopping block and an axe")
 
 
 @asset
@@ -859,7 +877,8 @@ def prop_life_plough():
     ps += placed(wheel(0.28, 0.035, 8, 0.04, 0.08, "paint_red", "iron", "iron", seed=2), (0.24, -1.02, 0.28))
     ps.append(rod([(0, -1.25, 0.52), (0, -1.42, 0.50)], 0.012, "iron", 6))
     ps.append(ring(0.045, 0.0, 0.016, 0.008, "iron", 8, (0, -1.46, 0.50), (0, 90, 0)))
-    return dict(parts=ps, about="a horse plough: blue beam, steel mouldboard and share, two wheels, wooden stilts",
+    wd = [(0.25, 0.1, 0.9), (-0.2, -0.5, 0.8), (0.3, -0.95, 0.7), (-0.15, 0.6, 0.9), (0.05, -0.2, 1.1)]
+    return dict(parts=ps, weather=1.25, extras=[C.weeds(wd, 29, 0.34)], about="a horse plough: blue beam, steel mouldboard and share, two wheels, wooden stilts",
                 notes="The hake (hitch ring) is at -Y, the handles at +Y. Stands with its share on the ground.", anchors={"hitch_ring": (0.0, -1.46, 0.50)})
 
 
@@ -874,9 +893,8 @@ def build(aid, review_it=True):
     extra = {"about": spec.get("about", "")}
     extra.update(spec.get("extra", {}))
     if "low" in spec:
-        ob = C.finish(aid, cat, spec["low"], spec["highs"], sculpt=True, tex=spec.get("tex", 512), anchors=spec.get("anchors"), notes=spec.get("notes", ""), extra=extra, ground=ground)
-        for h in spec["highs"]:
-            shapes.remove(h)
+        ob = C.finish(aid, cat, spec["low"], spec["highs"], sculpt=True, tex=spec.get("tex", 512), anchors=spec.get("anchors"), notes=spec.get("notes", ""), extra=extra, ground=ground,
+                      extras=spec.get("extras", ()), weather=spec.get("weather", 1.0), foot=spec.get("foot", "ground"))
     else:
         low = shapes.join(spec["parts"], aid)
         centred = ground and not wheels and not spec.get("keep_origin")
@@ -888,14 +906,16 @@ def build(aid, review_it=True):
             if spec.get("anchors"):
                 spec["anchors"] = {k: (v[0] + dx, v[1] + dy, v[2]) for k, v in spec["anchors"].items()}
         ob = C.finish(aid, cat, low, None, sculpt=False, tex=spec.get("tex", 512), anchors=spec.get("anchors"), parts=parts_side, notes=spec.get("notes", ""), extra=extra,
-                      ground=ground and not wheels and not spec.get("keep_origin"), extras=spec.get("extras", ()))
+                      ground=ground and not wheels and not spec.get("keep_origin"), extras=spec.get("extras", ()), weather=spec.get("weather", 1.0),
+                      foot=spec.get("foot", "ground" if (ground or wheels) else "none"))
     shown = [ob]
     for w in wheels:
         ws = wheelset(w["id"], w["radius"], w["track"], w.get("width", 0.07), w.get("spokes", 12), w.get("paint", "wood"), w.get("hub_r", 0.11), seed=len(w["id"]))
-        wo = C.finish(w["id"], cat, ws, None, sculpt=False, tex=512, prefix="nosnow_", ground=False, check=False,
+        wo = C.finish(w["id"], cat, ws, None, sculpt=False, tex=512, prefix="nosnow_", ground=False, check=False, foot="none", weather=1.1,
                       notes=f"Wheelset of {aid}: two spoked wheels on their axle, origin at the axle centre, spins about X. Radius {w['radius']} m, track {w['track']} m.",
                       extra={"about": "wheelset", "parent": aid, "radius": w["radius"]})
-        wo.matrix_world = Matrix.Translation(w["at"])
+        if review_it:
+            wo.matrix_world = Matrix.Translation(w["at"])
         shown.append(wo)
     bpy.context.view_layer.update()
     if review_it:
@@ -906,7 +926,7 @@ def build(aid, review_it=True):
             C.review(shown, aid, figure=True, shots=("macro",), res=(1600, 900), samples=64, target=((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, tz))
         if aid in HERO and "nosheet" not in C.ARGS:
             try:
-                C.rig.critique_sheet(shown, C.wb.out("sheet", aid + "_sheet.png"), aid.upper(), rubric=C.rig.RUBRICS["prop"], fast="cpu" in C.ARGS)
+                C.rig.critique_sheet(shown, C.wb.out("sheet", aid + "_sheet.png"), aid.upper(), rubric=C.rig.RUBRICS["prop"], fast=True)
             except Exception:  # noqa: BLE001
                 import traceback
                 traceback.print_exc()

@@ -7,17 +7,26 @@ Hollowbrook, spring 1905: the platform crowd, the farm animals, the horse-drawn 
 the lane, the water and the farm. 81 exported meshes (19 figure meshes, 17 animal meshes, 41 props and 4 wheelsets), all built by
 `tools/buildpc/bl.sh life art/blender/life/build_all.py`.
 
-**How they are made.** Everything is finished like a painted miniature (`art/blender/life/common.py`): the form is either an SDF
-sculpt (figures, animals, sacks, hay, hulls) or hard-surface parts with real chamfers; every vertex carries a flat paint from one
-palette; Cycles bakes that paint, a darker wash (ambient occlusion and concave curvature) and a dry-brushed highlight (convex edges)
-into one 512 or 1024 texture set per asset, plus a tangent normal map for the sculpts. Bare and painted timber takes its grain from
-the shared world texture `timber_dark`. All people come from one parametric figure (`figure.py`): a small skeleton with two-bone IK,
-clothes as painted SDF parts, 4.5 mm voxels, decimated to under 3,000 triangles.
+**How they are made.** Everything is finished the way a model builder finishes a piece (`art/blender/life/common.py`): the form is
+either an SDF sculpt (figures, animals, sacks, hay, hulls) or hard-surface parts with real chamfers; every vertex carries a flat paint
+from one palette; Cycles bakes that paint, ambient occlusion, curvature or edges, world position and normal, and a tangent normal map
+for the sculpts; numpy then paints the texture: the wash in the recesses, the dry-brushed edges, the grain of the shared world texture
+`timber_dark` on bare and painted timber, and the **weathering**. All people come from one parametric figure (`figure.py`): a small
+skeleton with two-bone IK, clothes as painted SDF parts, 4.5 mm voxels, decimated to under 3,000 triangles.
 
-**How to read the verdicts.** Judged from the game camera only, far (150 m) and near (30 m), against the key art and the three
-concept paintings in `art/2d/life/`. Premium = I would put it in the showcase video as it is. Good = right silhouette, right
-palette, holds up at both distances, but something a model builder would still improve. Not yet = do not show it close.
-Figures were never judged or rendered closer than the near camera.
+**Real and lived in, not clean.** The weathering pass was added after it and answers "what happened here?" from the
+geometry alone, broken up by 3D noise so nothing is an even coat: bare wood greys where the weather reaches it and
+stays warm where sheltered; paint chips to the wood at edges and in patches, fades on top and takes rain streaks;
+iron rusts in its joints and near the ground and polishes on its edges; zinc stains; stone grows moss on tops,
+shaded sides and low down; earth splashes up the foot of everything that stands on the ground; boats and the jetty
+carry a green band at the waterline; hems and shoes are dusty; cattle and the horse have mud up their legs. Things
+that have stood a while lean a little and have weeds at their foot (a `foliage_weeds` slot). Luggage and the post
+box are looked after and get less of it. Figures stay painted miniatures, as their plan asks.
+
+**How to read the verdicts.** Judged from the game camera only, at the far (150 m) and near (30 m) pixel densities, against the key art
+and the three concept paintings in `art/2d/life/`, and against the question "does this look lived in?". Premium = I would put it in the
+showcase video as it is. Good = right silhouette, right palette, holds up at both distances, but something a model builder would still
+improve. Not yet = do not show it close. Figures were never judged or rendered closer than the near camera.
 
 **Known limits of the review renders.** They come from the shared review rig: one hard sun, no global illumination, plain
 procedural grass. Shadow sides go nearly black, which Unreal's sky light and bounce will not do.
@@ -124,4 +133,30 @@ WEAKEST = """
 4. **Geometry reports** ran with a plan derived from each built mesh (bounds, budget, ground contact, floating parts, coplanar faces, manifold),
    not with hand-written part plans, so `part_bbox` checks nothing. Decimated figures and animals have some non-manifold edges.
 5. **No LODs, no separate collision.** Nanite and the importer are expected to handle that.
+"""
+
+CONVENTIONS = """
+## What the Unreal import must know
+
+- **Categories and ids.** `life/person_*`, `life/animal_*`, `prop/prop_life_*`. Everything faces Blender -Y. No vertex colours anywhere.
+- **Slots.** One textured slot per asset, named `m_<asset id>` (albedo sRGB, ORM; a tangent normal map on the sculpted ones: figures, animals, sacks,
+  scarecrow). Wheelsets use `nosnow_<wheelset id>`. The two lamps add `glass_lamp` (four panes) and `emit_lamp` (the mantle), both untextured.
+  The bird is one untextured dark slot `m_animal_bird_a`. Textures are 512 (figures, animals, small props; the duck 256) or 1024 (vehicles and the larger timber props).
+- **Origins.** Standing and walking figures: on the ground between the feet; the soles go 1.2 cm under z = 0 (not the 5 to 15 cm of the contract: they stand on platforms).
+  Seated figures (`person_seated_a/b`, `person_driver_a`): on the ground straight under the hips, with `seat_height` (0.46) in the sidecar: place the origin
+  `seat_height` below a seat surface. Animals: on the ground under the middle of the body. `animal_duck_a`, `prop_life_rowboat`, `prop_life_punt` and `prop_life_jetty`:
+  z = 0 is the waterline (`"waterline": 0.0`; the jetty also gives `deck_height`). `prop_life_lamp_wall_a`: on the wall face, mount about 2.6 m up.
+  `prop_life_signpost`: the foot of the post. Other props: the centre of their footprint, sunk a few centimetres.
+- **Pose sets.** `"pose_set"` and `"pose_index"` in the sidecar; the meshes of a set share one origin and are swapped in place.
+  `person_walk_man_a_1..3`, `person_walk_woman_a_1..3` and `animal_horse_b_1..3`: 1 = left foot (left fore) forward, 2 = passing, 3 = right forward; play 1-2-3-2.
+  One step (1 to 3) covers about 0.56 m for the people and 0.54 m for the horse: swap by distance travelled so feet do not slide much.
+  `animal_bird_a_1/2`: wings up, wings down; swap a few times a second.
+- **Vehicles.** `prop_life_cart_hay`, `prop_life_wagon_delivery`, `prop_life_carriage` have their origin on the ground under the body and list their wheels as
+  `parts` of kind `wheelset` (`at` = axle centre, `radius`, and `track`); each wheelset is its own .glb with the origin at the axle centre and spins about X.
+  Anchors: `hitch` = where the horse's origin goes, on the ground between the shafts (same heading as the vehicle); `seat` = the top of the driver's seat
+  (put `person_driver_a` `seat_height` below it). The pony trap wants a pony: the sidecar says to scale the horse to about 0.8.
+- **Other anchors.** `prop_life_bench_a`: `seat_left`, `seat_middle`, `seat_right` on the seat surface (0.462 m). Lamps: `light` at the mantle.
+  `prop_life_rowboat`: `seat`, `mooring`. `prop_life_punt`: `seat`, `stand`. `prop_life_jetty`: `mooring_left`, `mooring_right`, `shore`. `prop_life_plough`: `hitch_ring`.
+- **Extra sidecar fields** beyond the contract: `about`, `height`, `seat_height`, `pose_set`, `pose_index`, `waterline`, `deck_height`, `draught`, `parent` and `radius` (wheelsets).
+- **Static wheels.** The luggage trolley, hand cart, wheelbarrow and plough are furniture: their wheels are part of the mesh.
 """

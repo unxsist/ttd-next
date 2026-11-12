@@ -9,6 +9,7 @@ Every asset here is finished the way a model builder paints a figure:
 
 Nothing here draws a texture: colours are flat paints, everything else is baked from the geometry.
 """
+import contextlib
 import json
 import math
 import os
@@ -32,13 +33,6 @@ from ttd import wb  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(os.getcwd(), "work", "life")          # bake maps: stay on the build PC
-if "cpu" in ARGS:      # --cpu: bake and render on the CPU (when the GPU is busy with other jobs this is the faster road)
-    def _cpu(scene=None, want_gpu=True):
-        scene = scene or bpy.context.scene
-        scene.render.engine = "CYCLES"
-        scene.cycles.device = "CPU"
-        return "CPU"
-    compat.setup_hip = _cpu
 SUMMARY = {}
 T0 = time.time()
 
@@ -137,7 +131,27 @@ PAL_SURF = np.array([[PAINT[n][1], PAINT[n][2], min(PAINT[n][3] / 1.5, 1.0)] for
 # How strongly a paint shows the grain of the timber under it (the shared world texture timber_dark): bare wood fully, painted boards faintly.
 GRAIN = {"wood": 1.0, "wood_pale": 1.0, "wood_dark": 1.0, "wood_grey": 1.0, "paint_green": 0.4, "paint_red": 0.4, "paint_cream": 0.4, "paint_white": 0.4, "paint_blue": 0.4,
          "paint_claret": 0.35, "paint_yellow": 0.4}
-PAL_AUX = np.array([[GRAIN.get(n, 0.0), 0.0, 0.0] for n in NAMES], np.float32)
+# What a surface is, for the weathering pass: 0 nothing (skin, hair, water), 1 bare wood, 2 painted timber, 3 painted iron, 4 bright metal, 5 stone,
+# 6 cloth and other soft things, 7 hide, wool and feathers.
+def _cls(n):
+    if n.startswith(("skin", "hair")) or n in ("water", "beak", "horn"):
+        return 0
+    if n in ("wood", "wood_pale", "wood_dark", "wood_grey", "wicker"):
+        return 1
+    if n.startswith("paint_"):
+        return 2
+    if n in ("iron", "iron_green"):
+        return 3
+    if n in ("zinc", "steel", "brass", "copper"):
+        return 4
+    if n in ("stone", "stone_dark", "brick"):
+        return 5
+    if n.startswith(("cow_", "horse_", "feather_", "duck_", "sheep_")) or n in ("wool", "hoof", "bird_dark"):
+        return 7
+    return 6
+
+
+PAL_AUX = np.array([[GRAIN.get(n, 0.0), _cls(n) / 10.0, 0.0] for n in NAMES], np.float32)
 GRAIN_TEX = os.path.join(lib.ROOT, "art", "2d", "world", "timber_dark", "albedo.png")
 GRAIN_SIZE = (1.83, 1.80)      # metres the swatch covers (art/2d/world/README.md); 11 boards across, grain along v
 
@@ -363,6 +377,12 @@ def game_mesh(high, tris, name):
     wire = [e for e in bm.edges if not e.link_faces]
     if wire:
         bmesh.ops.delete(bm, geom=wire, context="EDGES")
+    for _ in range(6):      # fins: triangles left hanging by one edge where a thin part collapsed
+        fins = [f for f in bm.faces if sum(1 for e in f.edges if e.is_boundary) >= 2]
+        if not fins:
+            break
+        bmesh.ops.delete(bm, geom=fins, context="FACES")
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     edges = [e for e in bm.edges if e.is_boundary]
     if edges:
         bmesh.ops.holes_fill(bm, edges=edges, sides=0)
@@ -490,9 +510,161 @@ def wheelset(asset_id, radius, track, width=0.07, spokes=12, paint="wood", hub_r
 
 # ---------------------------------------------------------------- finishing: bake, material, export, review
 
-def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, prefix="m_"):
-    d = os.path.join(WORK, asset_id)
-    os.makedirs(d, exist_ok=True)
+def _emit_geometry(kind):
+    """An emission material that shows world position (x * 0.08 + 0.5) or the world normal (x * 0.5 + 0.5), for EMIT bakes."""
+    m = bpy.data.materials.new("_emit_" + kind)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    vm = nt.nodes.new("ShaderNodeVectorMath")
+    vm.operation = "MULTIPLY_ADD"
+    k = 0.08 if kind == "position" else 0.5
+    vm.inputs[1].default_value = (k, k, k)
+    vm.inputs[2].default_value = (0.5, 0.5, 0.5)
+    nt.links.new(geo.outputs["Position" if kind == "position" else "Normal"], vm.inputs[0])
+    nt.links.new(vm.outputs[0], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return m
+
+
+def _lin(rgb):
+    a = np.asarray(rgb, np.float32)
+    return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4).astype(np.float32)
+
+
+DIRT, DUST, RUST, MOSS, ALGAE = _lin((0.36, 0.28, 0.19)), _lin((0.66, 0.60, 0.50)), _lin((0.42, 0.20, 0.09)), _lin((0.27, 0.33, 0.13)), _lin((0.13, 0.17, 0.10))
+GREY_WOOD, BARE_WOOD = _lin((0.52, 0.50, 0.46)), _lin((0.56, 0.45, 0.32))
+
+
+def _weather(lin, rough, pos, nrm, cls, ao, wear, valid, strength, foot, seed):
+    """What happened here: the weathering of a baked albedo, from the geometry alone (height above the ground, which way a face looks, how
+    hidden it is, where its edges are) broken up by 3D noise, so nothing is an even coat. Per kind of surface:
+      bare wood   greys where the weather reaches it, stays warm where sheltered; damp and green low down
+      paint       chips to the wood at edges and in patches, fades on top, takes dirty rain streaks on its sides
+      iron        rusts in its joints and near the ground, dust on top, edges polished by use
+      metal       water stains and rust specks (zinc, steel), tarnish in the recesses (brass)
+      stone       moss on tops, shaded sides and low down; streaks; pale lichen spots
+      cloth       dust on hems and shoes;  hide: mud on the legs and the belly
+    foot = "ground" adds splashed earth near z = 0; "water" a dark green band at the waterline; "none" neither."""
+    if strength <= 0.0:
+        return lin, rough
+    v = valid > 0.5
+    P = pos[v].astype(np.float32)
+    nz_ = sdf.Noise(seed)
+    f = lambda q: np.clip(0.5 + 0.95 * nz_.fbm(q.astype(np.float32), 2), 0.0, 1.0).astype(np.float32)  # noqa: E731
+    n1 = f(P * 2.1 + 3.0)
+    n2 = f(P * 8.5 + 11.0)
+    n3 = f(P * np.array([27.0, 27.0, 2.0], np.float32) + 5.0)
+    N = nrm[v]
+    h = P[:, 2]
+    up = np.clip(N[:, 2], 0.0, 1.0)
+    side = np.clip(1.0 - np.abs(N[:, 2]) * 1.6, 0.0, 1.0)
+    north = np.clip(N[:, 1], 0.0, 1.0)
+    low = np.clip(1.0 - h / 0.5, 0.0, 1.0) ** 1.6
+    blotch = np.clip((n1 - 0.45) * 3.0, 0.0, 1.0)
+    streak = side * np.clip((n3 - 0.52) * 4.0, 0.0, 1.0) * (0.4 + 0.6 * n1)
+    occl = np.clip(1.0 - ao[v] * 1.1, 0.0, 1.0)
+    wr = wear[v]
+    c = np.rint(cls[v] * 10.0).astype(np.int32)
+    col = lin[v].copy()
+    ro = rough[v].copy()
+    W = float(strength)
+
+    def mix(mask, target, amount):
+        k = np.clip(amount, 0.0, 1.0)[mask][:, None]
+        col[mask] = col[mask] * (1.0 - k) + np.asarray(target, np.float32) * k
+
+    m = c == 1          # bare wood
+    if m.any():
+        grey = (0.25 + 0.75 * up) * (0.35 + 0.65 * blotch) * (0.55 + 0.45 * ao[v])
+        luma = col @ np.array([0.3, 0.55, 0.15], np.float32)
+        k = np.clip(0.62 * W * grey, 0, 1)[m][:, None]
+        col[m] = col[m] * (1 - k) + (GREY_WOOD * (0.55 + 1.6 * luma[m][:, None])) * k
+        mix(m, ALGAE, 0.42 * W * low * n1 * (0.5 + 0.5 * north))
+        col[m] *= (1.0 - 0.20 * W * streak[m])[:, None]
+    m = c == 2          # painted timber
+    if m.any():
+        chip = np.clip(wr * 1.5 + (n2 - 0.66) * 2.4 * (0.4 + 0.6 * up), 0.0, 1.0) * np.clip((n2 - 0.34) * 3.0, 0.0, 1.0)
+        fade = up * (0.35 + 0.65 * n1)
+        luma = col @ np.array([0.3, 0.55, 0.15], np.float32)
+        k = np.clip(0.30 * W * fade, 0, 1)[m][:, None]
+        col[m] = col[m] * (1 - k) + (luma[m][:, None] * 1.15 + 0.02) * k
+        mix(m, BARE_WOOD, 0.85 * W * chip)
+        col[m] *= (1.0 - 0.26 * W * streak[m])[:, None]
+        ro[m] += 0.16 * W * (fade + chip)[m]
+    m = c == 3          # painted iron
+    if m.any():
+        rust = np.clip(occl * 1.4 + low * 0.55 + (n2 - 0.62) * 1.6, 0.0, 1.0) * (0.3 + 0.7 * n1)
+        mix(m, RUST, 0.55 * W * rust)
+        mix(m, DUST, 0.24 * W * up * n1 + 0.14 * W * streak)
+        k = np.clip(0.35 * wr, 0, 1)[m][:, None]
+        col[m] = col[m] * (1 - k) + np.clip(col[m] * 2.4 + 0.04, 0, 1) * k
+        ro[m] += 0.22 * W * rust[m]
+    m = c == 4          # bright metal
+    if m.any():
+        col[m] *= (1.0 - 0.30 * W * blotch[m] - 0.35 * W * occl[m])[:, None]
+        mix(m, RUST, 0.45 * W * np.clip((n2 - 0.70) * 6.0, 0.0, 1.0) * (0.3 + 0.7 * low))
+        col[m] *= (1.0 - 0.22 * W * streak[m])[:, None]
+        ro[m] += 0.20 * W * blotch[m]
+    m = c == 5          # stone
+    if m.any():
+        moss = np.clip(up * 0.7 + north * 0.5 + low * 0.6 - 0.35, 0.0, 1.0) * np.clip((n1 - 0.40) * 3.0, 0.0, 1.0)
+        mix(m, MOSS, 0.62 * W * moss)
+        col[m] *= (1.0 - 0.26 * W * streak[m])[:, None]
+        mix(m, DUST * 1.25, 0.32 * W * np.clip((n2 - 0.70) * 6.0, 0.0, 1.0))
+    m = c == 6          # cloth, leather, straw
+    if m.any():
+        mix(m, DUST, 0.42 * W * np.clip(1.0 - h / 0.30, 0.0, 1.0) * (0.45 + 0.55 * n2))
+        col[m] *= (1.0 - 0.10 * W * blotch[m])[:, None]
+    m = c == 7          # hide, wool, feathers
+    if m.any():
+        mix(m, DIRT, 0.55 * W * np.clip(1.0 - h / 0.42, 0.0, 1.0) * (0.35 + 0.65 * n2) + 0.22 * W * np.clip(-N[:, 2] - 0.25, 0.0, 1.0) * n1)
+    if foot == "ground":
+        splash = np.clip(1.0 - h / 0.30, 0.0, 1.0) ** 1.4 * (0.30 + 0.80 * n2)
+        mix((c >= 1) & (c <= 5), DIRT, 0.62 * W * splash)
+    elif foot == "water":
+        band = np.clip(1.0 - np.abs(h - 0.04) / 0.16, 0.0, 1.0) * (0.55 + 0.45 * n2) + np.clip(-h / 0.1, 0.0, 1.0)
+        mix(c >= 1, ALGAE, 0.75 * W * band)
+    lin = lin.copy()
+    rough = rough.copy()
+    lin[v] = np.clip(col, 0.0, 1.0)
+    rough[v] = np.clip(ro, 0.2, 1.0)
+    return lin, rough
+
+
+@contextlib.contextmanager
+def gpu_turn(label="(life bakes)"):
+    """One turn at the build PC's shared GPU for all the bakes of one asset. lib.bake takes the lock per bake; an asset here needs nine small bakes, and
+    queueing nine times behind other renders made a 3 s job take a minute. So take the lock once, let lib.bake's own lock be a no-op
+    while it is held, and give it back before any numpy work. A turn is a few seconds, about one render's worth."""
+    import lib.gpulock as gl
+    real = gl.gpu_lock
+
+    @contextlib.contextmanager
+    def held(*a, **k):
+        yield True
+    with real(label=label):
+        gl.gpu_lock = held
+        try:
+            yield
+        finally:
+            gl.gpu_lock = real
+
+
+def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, prefix="m_", weather=1.0, foot="ground"):
+    """Unwrap, bake, paint: one asset on its own (flush() runs the three steps over a batch, with the bakes of all of them in one GPU turn)."""
+    st, grain = _prep(asset_id, low, sculpt, tex)
+    with gpu_turn():
+        B = _bakes(asset_id, low, highs, tex, sculpt, extrusion, ray, grain)
+    _paint(asset_id, low, tex, sculpt, wash, edge, prefix, weather, foot, grain, *B)
+    return st
+
+
+def _prep(asset_id, low, sculpt, tex):
+    os.makedirs(os.path.join(WORK, asset_id), exist_ok=True)
     shapes.triangulate(low)
     grain = (not sculpt) and len(low.data.uv_layers) > 0 and os.path.exists(GRAIN_TEX)
     if grain:
@@ -503,22 +675,38 @@ def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, pref
     elif not low.data.uv_layers:
         low.data.uv_layers.new(name="UVMap")
     st = uv.smart(low, 66.0, 0.012 if tex <= 512 else 0.008)
+    return st, grain
+
+
+def _bakes(asset_id, low, highs, tex, sculpt, extrusion, ray, grain):
+    """Every Cycles bake of one asset. Call it inside gpu_turn()."""
+    d = os.path.join(WORK, asset_id)
     maps = ("normal", "ao", "curvature") if sculpt else ("ao", "edge")
     srcs = highs if sculpt else None
+    geo, coords = {}, None
     baked = bake.bake_maps(low, srcs, tex, maps, d, asset_id, ao_samples=48, extrusion=extrusion, ray=ray, margin=8, bevel_radius=0.012)
-    em = bake.emit_attribute_material("paint")
-    paint = bake.bake_one(low, srcs or [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)
-    bpy.data.materials.remove(em)
-    em = bake.emit_attribute_material("surf")
-    surf = bake.bake_one(low, srcs or [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)
-    bpy.data.materials.remove(em)
+    for name in ("paint", "surf", "aux"):
+        em = bake.emit_attribute_material(name)
+        geo[name] = bake.bake_one(low, srcs or [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)
+        bpy.data.materials.remove(em)
+    for kind in ("position", "normal"):
+        em = _emit_geometry(kind)
+        geo[kind] = bake.bake_one(low, srcs or [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)[..., :3]
+        bpy.data.materials.remove(em)
+    if grain:
+        coords = bake.uv_coords(low, "metres", tex, margin=8)
+    return baked, geo, coords
+
+
+def _paint(asset_id, low, tex, sculpt, wash, edge, prefix, weather, foot, grain, baked, geo, coords):
+    """The painter's part, in numpy: paint, grain, wash, dry-brush, weathering; then the material."""
+    d = os.path.join(WORK, asset_id)
+    paint, surf, aux = geo["paint"], geo["surf"], geo["aux"]
     ao = np.clip(baked["ao"]["array"][..., 0], 0.0, 1.0)
     lin = np.clip(paint[..., :3], 0.0, 1.0)
+    pos = (geo["position"] - 0.5) / 0.08
+    nrm = geo["normal"] * 2.0 - 1.0
     if grain:
-        em = bake.emit_attribute_material("aux")
-        aux = bake.bake_one(low, [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)
-        bpy.data.materials.remove(em)
-        coords = bake.uv_coords(low, "metres", tex, margin=8)
         uv.drop_layer(low, "metres")
         g = img.to_lin(img.load(GRAIN_TEX)[..., :3])
         board = np.mod(np.floor(coords[..., 0] / 10.0), 11.0)
@@ -549,19 +737,56 @@ def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, pref
     lin = lin * (1.0 - shade[..., None]) + washed * shade[..., None]
     hi = np.clip(wear * edge, 0.0, 0.6)[..., None]
     lin = lin + (np.clip(lin * 2.1 + 0.07, 0.0, 1.0) - lin) * hi
+    rough = np.clip(surf[..., 0] + shade * 0.1 - wear * 0.08, 0.2, 1.0)
+    import zlib
+    lin, rough = _weather(lin, rough, pos, nrm, aux[..., 1], ao, np.clip(wear, 0.0, 1.0), (surf[..., 0] > 0.05).astype(np.float32), weather, foot,
+                          zlib.crc32(asset_id.encode()) % 100000)
     alb = os.path.join(d, asset_id + "_albedo.png")
     img.save(alb, img.to_srgb(np.clip(lin, 0.0, 1.0)))
-    rough = np.clip(surf[..., 0] + shade * 0.1 - wear * 0.08, 0.2, 1.0)
     orm = os.path.join(d, asset_id + "_orm.png")
     bake.pack_orm(np.clip(0.35 + 0.65 * ao, 0, 1), rough, np.clip(surf[..., 1], 0.0, 1.0), orm)
     mat = export.pbr_material(prefix + asset_id, alb, baked["normal"]["path"] if sculpt else None, orm)
     low.data.materials.clear()
     low.data.materials.append(mat)
     low.data.polygons.foreach_set("material_index", [0] * len(low.data.polygons))
-    for name in ("paint", "surf", "curvature", "_ao"):
+    for name in ("paint", "surf", "aux", "curvature", "_ao"):
         if name in low.data.color_attributes:
             low.data.color_attributes.remove(low.data.color_attributes[name])
-    return st
+
+
+def weeds(spots, seed=0, height=0.22, blades=7, name="weeds"):
+    """Grass and weeds at the foot of a thing that has stood there a while: tufts of bent blades at (x, y[, scale]) spots, in their own
+    `foliage_weeds` slot (Unreal's foliage master tints and sways it; two-sided). About 14 triangles a tuft."""
+    rng = random.Random(seed)
+    v, f = [], []
+    for sp in spots:
+        x, y = sp[0], sp[1]
+        k = sp[2] if len(sp) > 2 else 1.0
+        for _ in range(blades):
+            a = rng.uniform(0, 2 * math.pi)
+            r0 = rng.uniform(0.0, 0.05) * k
+            hh = height * k * rng.uniform(0.55, 1.25)
+            out = rng.uniform(0.25, 0.75) * hh
+            w = rng.uniform(0.012, 0.022) * k
+            bx, by = x + math.cos(a) * r0, y + math.sin(a) * r0
+            tx, ty = -math.sin(a) * w, math.cos(a) * w
+            n = len(v)
+            v += [(bx - tx, by - ty, -0.03), (bx + tx, by + ty, -0.03),
+                  (bx + math.cos(a) * out * 0.45 + tx * 0.6, by + math.sin(a) * out * 0.45 + ty * 0.6, hh * 0.62),
+                  (bx + math.cos(a) * out * 0.45 - tx * 0.6, by + math.sin(a) * out * 0.45 - ty * 0.6, hh * 0.62),
+                  (bx + math.cos(a) * out, by + math.sin(a) * out, hh)]
+            f += [(n, n + 1, n + 2, n + 3), (n + 3, n + 2, n + 4)]
+    ob = shapes.from_arrays(name, v, f, smooth=True)
+    m = bpy.data.materials.get("foliage_weeds")
+    if not m:
+        m = bpy.data.materials.new("foliage_weeds")
+        m.use_nodes = True
+        m.use_backface_culling = False
+        b = m.node_tree.nodes.get("Principled BSDF")
+        b.inputs["Base Color"].default_value = (0.13, 0.24, 0.045, 1.0)
+        b.inputs["Roughness"].default_value = 0.9
+    ob.data.materials.append(m)
+    return ob
 
 
 def simple_material(name, color, roughness=0.3, emission=0.0, alpha=1.0):
@@ -587,51 +812,106 @@ def simple_material(name, color, roughness=0.3, emission=0.0, alpha=1.0):
     return m
 
 
+QUEUE = []
+BATCH = int(ARGS.get("batch", 8)) if "noreview" in ARGS else 1      # assets baked per GPU turn; with review renders each asset is finished at once
+
+
 def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1.0, edge=0.5, anchors=None, parts=None, notes="", extra=None,
-           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True):
-    """Bakes, builds the material, joins untextured extras (glass_, emit_ slots), checks and exports. Returns the exported object.
+           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True, weather=1.0, foot="ground"):
+    """Bakes, paints, joins untextured extras (glass_, emit_, foliage_ slots), checks and exports. Returns the game mesh object.
       low     the game mesh (one object, painted for hard-surface assets)
-      highs   the sculpt(s) the bakes read when sculpt=True
-      extras  objects that keep their own simple material slot"""
-    t0 = time.time()
+      highs   the sculpt(s) the bakes read when sculpt=True; they are deleted afterwards
+      extras  objects that keep their own simple material slot
+    With --noreview the work is queued and done in batches (flush), so the bakes of several assets share one turn at the build PC's GPU."""
     low.name = asset_id
     low.data.name = asset_id
-    size = max(shapes.bounds([low])[1] - shapes.bounds([low])[0])
-    extrusion = max(0.01, min(0.02, size * 0.012))
-    info = {"id": asset_id, "category": category}
-    try:
-        if check:
-            lo, hi = shapes.bounds([low])
-            plan = {"asset": asset_id, "budget_tris": budget or wb.TRI_CEILING.get(category, 8000),
-                    "ground": {"sink_min": -0.002, "sink_max": 0.2},
-                    "parts": [{"name": asset_id, "center": list((lo + hi) / 2), "size": list(hi - lo), "attach": "ground" if ground else "free",
-                               "islands": [1, 9999], "allow_primitive": True, "flat_ok": True, **({"kind": plan_kind} if plan_kind else {})}],
-                    "thresholds": {"mirror_min": 0.0, "repeat_cv_min": 0.0}}
-            low["part"] = asset_id
-            rep = report.check([low], plan, verbose=False)
-            info["report_failed"] = [f for f in rep["failed"]]
-            for c in rep["checks"]:
-                if not c["pass"]:
-                    print("LIFE check", asset_id, c["check"], str(c["detail"])[:260].replace("\n", " "))
-        st = _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, 0.12 if sculpt else extrusion * 2.5, prefix)
-        info["uv"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in st.items() if k in ("px_per_m", "uv_coverage", "stretch_p95")}
-        if smooth is not None:
-            shapes.smooth_shade(low, smooth)
-        ob = low
-        if extras:
-            ob = shapes.join([low] + list(extras), asset_id)
-        side = wb.export_asset(ob, asset_id, category, anchors=anchors, parts=parts, notes=notes, ground=ground, strict=False, extra=extra)
-        info.update(tris=side["tris"], bytes=side["bytes"], problems=side["problems"], seconds=round(time.time() - t0, 1))
-    except Exception as e:  # noqa: BLE001
-        traceback.print_exc()
-        info["error"] = repr(e)
-        ob = low
-    SUMMARY[asset_id] = info
-    print("LIFE", json.dumps(info))
-    return ob
+    QUEUE.append(dict(id=asset_id, category=category, low=low, highs=list(highs or []), tex=tex, sculpt=sculpt, wash=wash, edge=edge, anchors=anchors, parts=parts,
+                      notes=notes, extra=extra, ground=ground, extras=list(extras), prefix=prefix, plan_kind=plan_kind, budget=budget, smooth=smooth, check=check,
+                      weather=weather, foot=foot))
+    if BATCH > 1:
+        hide([low] + list(highs or []) + list(extras))
+    if len(QUEUE) >= BATCH:
+        flush()
+    return low
+
+
+def flush():
+    """Finishes every queued asset: unwrap them all (CPU), bake them all in ONE turn at the shared GPU, then paint and export them (CPU)."""
+    jobs = QUEUE[:]
+    del QUEUE[:]
+    if not jobs:
+        return
+    batch = len(jobs) > 1 or BATCH > 1
+    for j in jobs:
+        j["t0"] = time.time()
+        j["info"] = {"id": j["id"], "category": j["category"]}
+        low = j["low"]
+        try:
+            hide([low], False)
+            size = max(shapes.bounds([low])[1] - shapes.bounds([low])[0])
+            j["extrusion"] = max(0.01, min(0.02, size * 0.012))
+            if j["check"]:
+                lo, hi = shapes.bounds([low])
+                plan = {"asset": j["id"], "budget_tris": j["budget"] or wb.TRI_CEILING.get(j["category"], 8000),
+                        "ground": {"sink_min": -0.002, "sink_max": 0.2},
+                        "parts": [{"name": j["id"], "center": list((lo + hi) / 2), "size": list(hi - lo), "attach": "ground" if j["ground"] else "free",
+                                   "islands": [1, 9999], "allow_primitive": True, "flat_ok": True, **({"kind": j["plan_kind"]} if j["plan_kind"] else {})}],
+                        "thresholds": {"mirror_min": 0.0, "repeat_cv_min": 0.0}}
+                low["part"] = j["id"]
+                rep = report.check([low], plan, verbose=False)
+                j["info"]["report_failed"] = [f for f in rep["failed"]]
+                for c in rep["checks"]:
+                    if not c["pass"]:
+                        print("LIFE check", j["id"], c["check"], str(c["detail"])[:260].replace("\n", " "))
+            j["st"], j["grain"] = _prep(j["id"], low, j["sculpt"], j["tex"])
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            j["info"]["error"] = repr(e)
+        finally:
+            if batch:
+                hide([low])
+    with gpu_turn(f"(life: bakes of {len(jobs)} assets)"):
+        for j in jobs:
+            if "error" in j["info"]:
+                continue
+            try:
+                hide([j["low"]] + j["highs"], False)
+                j["B"] = _bakes(j["id"], j["low"], j["highs"], j["tex"], j["sculpt"], j["extrusion"], 0.12 if j["sculpt"] else j["extrusion"] * 2.5, j["grain"])
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                j["info"]["error"] = repr(e)
+            finally:
+                if batch:
+                    hide([j["low"]] + j["highs"])
+    for j in jobs:
+        info, low = j["info"], j["low"]
+        try:
+            if "error" not in info:
+                hide([low] + j["extras"], False)
+                _paint(j["id"], low, j["tex"], j["sculpt"], j["wash"], j["edge"], j["prefix"], j["weather"], j["foot"], j["grain"], *j["B"])
+                info["uv"] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in j["st"].items() if k in ("px_per_m", "uv_coverage", "stretch_p95")}
+                if j["smooth"] is not None:
+                    shapes.smooth_shade(low, j["smooth"])
+                ob = shapes.join([low] + j["extras"], j["id"]) if j["extras"] else low
+                side = wb.export_asset(ob, j["id"], j["category"], anchors=j["anchors"], parts=j["parts"], notes=j["notes"], ground=j["ground"], strict=False, extra=j["extra"])
+                info.update(tris=side["tris"], bytes=side["bytes"], problems=side["problems"], seconds=round(time.time() - j["t0"], 1))
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            info["error"] = repr(e)
+        for h in j["highs"]:
+            try:
+                shapes.remove(h)
+            except Exception:  # noqa: BLE001
+                pass
+        j.pop("B", None)
+        if batch:
+            hide([low])
+        SUMMARY[j["id"]] = info
+        print("LIFE", json.dumps(info))
 
 
 def write_summary(name="summary.json"):
+    flush()
     p = wb.out(name)
     old = {}
     if os.path.exists(p):
@@ -654,12 +934,12 @@ def hide(obs, state=True):
         o.hide_viewport = state
 
 
-def review(obs, name, shots=("far", "near"), figure=True, res=(960, 540), samples=36, az=195.0, **kw):
+def review(obs, name, shots=("far", "near"), figure=True, res=(960, 540), samples=36, **kw):
     """The game-camera review renders of one asset (or a group): <name>_far.jpg, <name>_near.jpg under TTD_OUT/review."""
     obs = obs if isinstance(obs, (list, tuple)) else [obs]
     for s in shots:
         try:
-            wb.gamecam(obs, wb.out("review", f"{name}_{s}.jpg"), shot=s, figure=figure, res=res, samples=samples, az=az, **kw)
+            wb.gamecam(obs, wb.out("review", f"{name}_{s}.jpg"), shot=s, figure=figure, res=res, samples=samples, **kw)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 

@@ -109,7 +109,7 @@ def flat(size, loc, color, rough=0.9, name="flat", chamfer=0.02, tex=None, tile=
 ALL = []
 
 
-def shoot(name, target, shots=("far", "mid", "near"), ground_z=0.0, az=195.0):
+def shoot(name, target, shots=("far", "mid", "near"), ground_z=0.0, az=225.0):
     bpy.context.view_layer.update()
     for s in shots:
         wb.gamecam(ALL, wb.out("review", f"family_{name}_{s}.jpg"), shot=s, target=target[s] if isinstance(target, dict) else target, figure=False, ground_z=ground_z,
@@ -152,6 +152,9 @@ def platform():
              ("person_woman_a", -11.9, 1.0, -150), ("person_woman_c", 7.3, 0.3, 200)]
     for aid, x, y, yaw in crowd:
         put(aid, (x, y, 0), yaw + rng.uniform(-8, 8))
+    tufts = [(rng.uniform(-17.5, 17.5), rng.uniform(2.3, 2.95), rng.uniform(0.5, 1.0)) for _ in range(46)] + \
+            [(rng.uniform(-17.5, 17.5), rng.uniform(-2.5, -2.3), rng.uniform(0.4, 0.7)) for _ in range(14)]
+    ALL.append(C.weeds(tufts, 9, 0.22))                      # weeds in the joints along the back of the platform and at its edge
     shoot("platform", {"far": (0, 0, 0.6), "mid": (0.5, -0.2, 0.8), "near": (1.2, -0.3, 0.9)}, ground_z=-0.25)
     wb.gamecam(ALL, wb.out("review", "family_platform_near_b.jpg"), shot="near", target=(-6.2, 0.3, 0.9), figure=False, ground_z=-0.25, res=(1920, 1080), samples=48)
     clear()

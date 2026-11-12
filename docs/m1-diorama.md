@@ -6,7 +6,8 @@ the real game will be: the simulation holds the map and runs the train, Unreal d
 ## The place: Hollowbrook, spring 1905
 
 A 64 x 64 tile map (512 x 512 m; tile 8 m, height level 1 m) in a gentle river valley. North is
-+Y. The default camera looks roughly north-east; the sun comes from the south-west.
++Y. The default camera looks north; the sun comes from the west-south-west, so light rakes across
+from the left.
 
 ```
         N

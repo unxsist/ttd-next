@@ -74,7 +74,9 @@ All positions are Blender metres relative to the parent origin. Part kinds in us
 | Kind | Motion | Origin of the part |
 |---|---|---|
 | `wheelset` | Spins about the X axis by distance travelled / radius | Axle centre |
-| `coupling_rod`, `connecting_rod` | Stays level, travels on a circle of `crank_radius` in the YZ plane, in step with the drivers. Left and right are 90 degrees apart | The crank pin at phase 0 (pin straight down) |
+| `coupling_rod` | Stays level, travels on a circle of `crank_radius` in the YZ plane, in step with the drivers. Left and right are 90 degrees apart (`phase_deg`) | The crank pin position when the pin is straight down |
+| `crosshead` | Slides along Y by `crank_radius * sin(wheel angle + phase)`. Includes the piston rod | Its position at mid stroke |
+| `connecting_rod` | Small end rides with the crosshead, big end follows the driving crank pin; give `length` and `pin_axle_at` (the driving axle centre) | The small end (crosshead pin) at mid stroke |
 | `bogie` | Yaws to follow the track; carries its own wheelsets | Pivot centre at rail top |
 | `rotor` | Spins about the stated `axis` (windmill sails, water wheel, weather vane) | Hub centre |
 | `foliage` | Shown, tinted, thinned and hidden by season | Same origin as the tree |

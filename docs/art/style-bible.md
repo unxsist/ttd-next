@@ -70,7 +70,8 @@ plaster walls, steam and clouds are the lightest. Saturation is a notch above re
 ## Light
 
 One curated sun per season, no day/night cycle. Spring and the default: sun about 35 degrees
-above the horizon from the south-west, long soft shadows that describe every form, drifting
+above the horizon from the west-south-west while the default camera looks north, so the light
+rakes across from the left: long soft shadows that describe every form, drifting
 cloud shadows across the land, a little warm haze in the distance. Global illumination fills the
 shadows with bounced colour.
 

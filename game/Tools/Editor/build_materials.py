@@ -164,7 +164,7 @@ float wsum = 0.0;
 for (int q2 = 0; q2 < 4; q2++) { ws[q2] = pow(ws[q2], 5.0); wsum += ws[q2]; }
 
 // ---- slow noises shared by everything
-float patch = fn.fbm(m / 21.0);                    // tone patches in the flock
+float patch = 0.6 * fn.fbm(m / 17.0) + 0.4 * fn.fbm(m / 4.7 + 9.0);   // tone patches in the flock
 float mac1 = fn.fbm(m / 47.0 + 3.7);
 float mac2 = fn.fbm(m / 8.3 + 15.1);
 float harvest = fn.noise(m / 31.0 + 5.0) * 0.5 + fn.noise(m / 7.0) * 0.2;   // fields are cut and sown strip by strip
@@ -202,7 +202,7 @@ for (int L = 0; L < 4; L++)
 
     if (kind == 0)        // grass: two tones of flock in soft patches
     {
-        es[0] = S_GRASS_A; es[1] = S_GRASS_B; ew[1] = smoothstep(0.38, 0.66, patch); ew[0] = 1.0 - ew[1]; isVeg = 1.0;
+        es[0] = S_GRASS_A; es[1] = S_GRASS_B; ew[1] = smoothstep(0.43, 0.57, patch); ew[0] = 1.0 - ew[1]; isVeg = 1.0;
     }
     else if (kind == 1)   // meadow: flowers in season, long grass otherwise
     {
@@ -280,7 +280,18 @@ for (int L = 0; L < 4; L++)
 }
 
 // ---- growing things: tone patches, a slow warm and cool drift, the season's tint, drying out
-float3 vegCol = col * (0.84 + 0.34 * mac1) * (0.93 + 0.14 * mac2);
+float3 vegCol = col * (0.90 + 0.22 * mac1) * (0.95 + 0.10 * mac2);
+if (veg > 0.01)
+{
+    // From far away the flock's grain is smaller than a pixel and grass would go flat. The same
+    // texture, read seven times larger and compared with its own average, gives the mottle back.
+    float2 bx = float2(0.9063, -0.4226), by = float2(0.4226, 0.9063);
+    float2 uvb = float2(dot(m, bx), dot(m, by)) / (COVER[int(S_GRASS_B)] * 7.3);
+    float3 big = TexD.SampleGrad(TexDSampler, float3(uvb, S_GRASS_B), float2(dot(mdx, bx), dot(mdx, by)) / (COVER[int(S_GRASS_B)] * 7.3), float2(dot(mdy, bx), dot(mdy, by)) / (COVER[int(S_GRASS_B)] * 7.3)).rgb;
+    float3 avg = TexD.SampleLevel(TexDSampler, float3(uvb, S_GRASS_B), 7.0).rgb;
+    float mottle = dot(big, float3(0.3, 0.55, 0.15)) / max(dot(avg, float3(0.3, 0.55, 0.15)), 0.02);
+    vegCol *= lerp(1.0, clamp(mottle, 0.6, 1.5), 0.55 * saturate(px * 14.0));
+}
 vegCol = lerp(vegCol, vegCol * float3(1.10, 1.03, 0.78), saturate((mac2 - 0.42) * 2.2) * 0.55);
 vegCol *= GrassTint;
 float lum = dot(vegCol, float3(0.3, 0.55, 0.15));
@@ -290,20 +301,20 @@ col = lerp(soilCol, vegCol, veg);
 
 // ---- the water's edge: a strip of bank, darker where wet, the bed below
 float bankN = fn.noise(m * 0.63) - 0.5;
-float bank = smoothstep(1.9, 0.15, sd + bankN * 1.5);
+float bank = smoothstep(1.0, 0.0, sd + bankN * 0.9);
 if (bank > 0.01)
 {
     float2 uv = m / COVER[int(S_BANK)];
     float3 c = TexD.SampleGrad(TexDSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rgb;
     float2 nn = TexN.SampleGrad(TexNSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rg * 2.0 - 1.0;
     float3 o = TexO.SampleGrad(TexOSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rgb;
-    col = lerp(col, c * float3(0.96, 0.94, 0.88), bank);
+    col = lerp(col, c * float3(1.06, 1.02, 0.94), bank);
     nrm = lerp(nrm, nn, bank);
     orm = lerp(orm, o, bank);
     veg *= 1.0 - bank;
 }
-float wet = smoothstep(0.55, -0.25, sd + bankN * 0.5);
-col *= lerp(float3(1, 1, 1), float3(0.50, 0.55, 0.50), wet);
+float wet = smoothstep(0.20, -0.30, sd + bankN * 0.3);
+col *= lerp(float3(1, 1, 1), float3(0.62, 0.66, 0.60), wet);
 orm.g = lerp(orm.g, 0.35, wet * 0.8);
 
 // ---- steep ground is rock
@@ -395,14 +406,14 @@ def build_water():
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(g.vector("WaterTint", (0.0, 0.0, 0.0)), "", MP.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.035), "", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.30), "", MP.MP_SPECULAR)
+    g.out(g.scalar("Specular", 0.75), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
     # Opacity is the coverage of a lit layer on top of the water (foam, scum). None: pure water.
     g.out(g.scalar("TopCoverage", 0.0), "", MP.MP_OPACITY)
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Deep teal: red is swallowed first, green last; a little scatter keeps the depths luminous.
-    g.link(g.vector("Absorption", (0.0105, 0.0026, 0.0040)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.00018, 0.00070, 0.00058)), "", slw, "ScatteringCoefficients")
+    g.link(g.vector("Absorption", (0.0080, 0.0026, 0.0031)), "", slw, "AbsorptionCoefficients")
+    g.link(g.vector("Scattering", (0.00040, 0.00190, 0.00160)), "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.4), "", slw, "PhaseG")
     g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
     return g.finish()

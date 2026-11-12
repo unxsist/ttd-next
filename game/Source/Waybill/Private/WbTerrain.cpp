@@ -132,7 +132,7 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 		for (int32 I = 0; I < N; ++I)
 		{
 			const uint32 A = At(I, J), B = At(I + 1, J), C = At(I, J + 1), D = At(I + 1, J + 1);
-			Indices.Append({ A, C, B, B, C, D });
+			Indices.Append({ A, B, C, B, D, C });
 		}
 	}
 	// A skirt hides the hairline gaps where rings of different resolution meet.
@@ -312,7 +312,7 @@ void AWbTerrain::BuildWater()
 			if (MinSD < 7.0f)
 			{
 				const uint32 A = Vertex(I, J), B = Vertex(I + 1, J), C = Vertex(I, J + 1), D = Vertex(I + 1, J + 1);
-				Indices.Append({ A, C, B, B, C, D });
+				Indices.Append({ A, B, C, B, D, C });
 			}
 		}
 	}
@@ -346,7 +346,7 @@ void AWbTerrain::BuildWater()
 				V.UV = FVector2f(float(VX), float(VY));
 				Vertices.Add(V);
 			}
-			Indices.Append({ Base, Base + 2, Base + 1, Base + 1, Base + 2, Base + 3 });
+			Indices.Append({ Base, Base + 1, Base + 2, Base + 1, Base + 3, Base + 2 });
 		}
 	}
 	if (Indices.Num() == 0)

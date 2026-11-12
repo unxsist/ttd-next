@@ -19,7 +19,8 @@ namespace WbMesh
 	/**
 	 * Builds a static mesh at run time (no editor, works in the packaged game): render data,
 	 * ray tracing geometry, and one top-down Lumen card so the surface takes part in global
-	 * illumination. Triangles are clockwise seen from their front. Game thread only.
+	 * illumination. Winding: for a surface facing up, (x, y), (x+1, y), (x, y+1) in Unreal axes,
+	 * which is map (east, south). Game thread only.
 	 * bTopCard: add the +Z card (heightfield-like surfaces). bCollision: none is built here.
 	 */
 	WAYBILL_API UStaticMesh* Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices, const TArray<uint32>& Indices,

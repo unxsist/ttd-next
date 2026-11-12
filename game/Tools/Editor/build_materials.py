@@ -340,7 +340,7 @@ def build_terrain(mpc, season_surface, arrays, covers):
     td = g.tex_object("TerrainD", arrays["albedo"], S.SAMPLERTYPE_COLOR)
     tn = g.tex_object("TerrainN", arrays["normal"], S.SAMPLERTYPE_NORMAL)
     to = g.tex_object("TerrainORM", arrays["orm"], S.SAMPLERTYPE_MASKS)
-    inputs = [("WP", wp), ("VN", vn), ("KindMap", kind_map), ("KindRect", kind_rect), ("TexD", td), ("TexN", tn), ("TexO", to),
+    inputs = [("WP", wp), ("VN", vn), ("KindMap", kind_map), ("KindRect", kind_rect, "RGBA"), ("TexD", td), ("TexN", tn), ("TexO", to),
               ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("CropGrowth", g.mpc(mpc, "CropGrowth")),
               ("CropRipe", g.mpc(mpc, "CropRipe")), ("Stubble", g.mpc(mpc, "Stubble")), ("RapeBloom", g.mpc(mpc, "RapeBloom")),
               ("Flowers", g.mpc(mpc, "Flowers")), ("NormalStrength", g.scalar("NormalStrength", 1.0))]
@@ -391,7 +391,7 @@ def build_water():
     g.vector("KindRect", (0, 0, 1e-6, 2048))
     flow = g.vector("Flow", (1.0, 0.05, 0.35, 0))
     ripple = g.scalar("Ripple", 1.0)
-    c = g.custom(WATER, [("WP", wp), ("Time", time), ("Flow", flow), ("Ripple", ripple)], F1, "Water", outputs=[("ONormal", F3)])
+    c = g.custom(WATER, [("WP", wp), ("Time", time), ("Flow", flow, "RGBA"), ("Ripple", ripple)], F1, "Water", outputs=[("ONormal", F3)])
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(g.vector("WaterTint", (0.0, 0.0, 0.0)), "", MP.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.035), "", MP.MP_ROUGHNESS)

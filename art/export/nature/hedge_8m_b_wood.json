@@ -1,0 +1,44 @@
+{
+ "id": "hedge_8m_b_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.5612,
+   -3.9962,
+   -0.1236
+  ],
+  "max": [
+   0.5474,
+   4.0169,
+   2.0507
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "hedge_8m_b_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 4106,
+ "materials": [
+  "m_bark_hedge"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5572556,
+ "problems": [],
+ "notes": "Hedgerow segment, 8 m along Y (y = -4 to +4), about 1.2 m wide and 1.6 m high. Segments overlap their neighbours by 15 cm at each end, so a row needs no end caps.",
+ "tree": "hedge_8m_b",
+ "species": "hedge",
+ "evergreen": false,
+ "height": 2.42,
+ "crown_width": 8.6
+}

@@ -25,7 +25,7 @@
  "textures": 3,
  "bytes": 8843728,
  "problems": [],
- "notes": "Opaque foliage pads with leafy tufts and flakes. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring green: shift hue for the season in the material. Two-sided.",
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
  "part_of": "tree_oak_c_wood",
  "kind": "foliage",
  "tree": "tree_oak_c",

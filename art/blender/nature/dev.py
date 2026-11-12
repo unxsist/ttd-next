@@ -25,6 +25,9 @@ def main():
     samples = int(ARGS.get("samples", "48"))
     t0 = time.time()
     tree = getattr(trees, "build_" + what)(seed, f"tree_{what}_a")
+    if "noblossom" in ARGS and tree.get("blossom"):
+        tree["blossom"].hide_render = True
+        tree.pop("blossom")
     az = float(ARGS.get("az", "195"))
     print(f"built in {time.time() - t0:.1f} s")
     objs = [o for o in (tree["wood"], tree.get("foliage"), tree.get("blossom")) if o]

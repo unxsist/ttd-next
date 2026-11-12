@@ -1,0 +1,51 @@
+{
+ "id": "hedge_gap_8m_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4782,
+   -4.0165,
+   -0.3545
+  ],
+  "max": [
+   0.4608,
+   4.0201,
+   1.623
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "hedge_gap_8m_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {
+  "gate_centre": [
+   0.0,
+   0.0,
+   0.75
+  ]
+ },
+ "tris": 2397,
+ "materials": [
+  "m_bark_hedge",
+  "m_timber_gate"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11004048,
+ "problems": [],
+ "notes": "Hedgerow segment, 8 m along Y (y = -4 to +4), about 1.2 m wide and 1.6 m high. Segments overlap their neighbours by 15 cm at each end, so a row needs no end caps. The gap holds a five-bar field gate on its own slot m_timber_gate (anchor gate_centre).",
+ "tree": "hedge_gap_8m",
+ "species": "hedge",
+ "evergreen": false,
+ "height": 1.79,
+ "crown_width": 8.61
+}

@@ -1,0 +1,44 @@
+{
+ "id": "tree_poplar_b_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.0325,
+   -2.0833,
+   -0.3256
+  ],
+  "max": [
+   2.0559,
+   1.9711,
+   20.1747
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_poplar_b_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 16044,
+ "materials": [
+  "m_bark_poplar"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6075148,
+ "problems": [],
+ "notes": "poplar: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_poplar_b",
+ "species": "poplar",
+ "evergreen": false,
+ "height": 20.95,
+ "crown_width": 6.4
+}

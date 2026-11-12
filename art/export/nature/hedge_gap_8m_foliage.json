@@ -1,0 +1,36 @@
+{
+ "id": "hedge_gap_8m_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.9763,
+   -4.3448,
+   -0.1937
+  ],
+  "max": [
+   0.829,
+   4.2687,
+   1.7888
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 30600,
+ "materials": [
+  "foliage_hedge"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7812212,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "hedge_gap_8m_wood",
+ "kind": "foliage",
+ "tree": "hedge_gap_8m",
+ "species": "hedge",
+ "evergreen": false,
+ "height": 1.79,
+ "crown_width": 8.61
+}

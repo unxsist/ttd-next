@@ -1,0 +1,44 @@
+{
+ "id": "tree_beech_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.1871,
+   -7.2612,
+   -0.3489
+  ],
+  "max": [
+   6.6995,
+   7.53,
+   19.797
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_beech_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 36275,
+ "materials": [
+  "m_bark_beech"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6611044,
+ "problems": [],
+ "notes": "beech: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_beech_a",
+ "species": "beech",
+ "evergreen": false,
+ "height": 21.1,
+ "crown_width": 17.24
+}

@@ -1,0 +1,44 @@
+{
+ "id": "tree_willow_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -6.8625,
+   -6.7095,
+   -0.3564
+  ],
+  "max": [
+   6.5599,
+   6.8392,
+   10.77
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_willow_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 12550,
+ "materials": [
+  "m_bark_willow"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5936664,
+ "problems": [],
+ "notes": "willow: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_willow_a",
+ "species": "willow",
+ "evergreen": false,
+ "height": 11.53,
+ "crown_width": 14.76
+}

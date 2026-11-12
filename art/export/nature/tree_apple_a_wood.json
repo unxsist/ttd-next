@@ -1,0 +1,54 @@
+{
+ "id": "tree_apple_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.3901,
+   -2.0945,
+   -0.3111
+  ],
+  "max": [
+   2.1347,
+   2.2355,
+   4.4075
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_apple_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "mesh": "tree_apple_a_blossom",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "season": "spring"
+  }
+ ],
+ "anchors": {},
+ "tris": 5269,
+ "materials": [
+  "m_bark_apple"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5607768,
+ "problems": [],
+ "notes": "apple: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_apple_a",
+ "species": "apple",
+ "evergreen": false,
+ "height": 4.98,
+ "crown_width": 5.93
+}

@@ -1,0 +1,36 @@
+{
+ "id": "tree_spruce_c_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -5.0145,
+   -5.468,
+   -0.2633
+  ],
+  "max": [
+   5.0224,
+   5.3065,
+   20.5877
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 39342,
+ "materials": [
+  "foliage_spruce"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 9072104,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided. Evergreen: keep it in winter (snow goes on top).",
+ "part_of": "tree_spruce_c_wood",
+ "kind": "foliage",
+ "tree": "tree_spruce_c",
+ "species": "spruce",
+ "evergreen": true,
+ "height": 20.59,
+ "crown_width": 10.77
+}

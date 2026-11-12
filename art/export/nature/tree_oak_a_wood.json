@@ -35,10 +35,10 @@
  "textures": 3,
  "bytes": 6872712,
  "problems": [],
- "notes": "oak: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway.",
+ "notes": "oak: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
  "tree": "tree_oak_a",
  "species": "oak",
  "evergreen": false,
- "height": 16.09,
- "crown_width": 17.19
+ "height": 16.07,
+ "crown_width": 17.17
 }

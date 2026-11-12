@@ -34,12 +34,30 @@ def main():
     only = [x for x in ARGS.get("only", "").split(",") if x]
     render = "render" in ARGS
     t00 = time.time()
-    done = []
+    done, failed = [], []
     for aid, fn, seed, kind in registry():
         if only and not any(aid.startswith(o) for o in only):
             continue
         lib.reset()
         t0 = time.time()
+        try:
+            build_one(aid, fn, seed, kind, render)
+            done.append(aid)
+        except Exception as e:  # noqa: BLE001  (one bad asset must not stop the rest)
+            import traceback
+            traceback.print_exc()
+            failed.append(aid)
+            print(f"== {aid}: FAILED {e!r}")
+            continue
+        print(f"== {aid}: {time.time() - t0:.1f} s")
+    print(f"build_all: {len(done)} assets in {time.time() - t00:.0f} s: {done}")
+    if failed:
+        print(f"build_all: FAILED {failed}")
+        sys.exit(1)
+
+
+def build_one(aid, fn, seed, kind, render):
+    if True:
         asset = fn(seed, aid)
         if "noexport" not in ARGS:
             if kind == "tree":
@@ -56,9 +74,6 @@ def main():
                     if asset.get(k):
                         asset[k].hide_render = True
                 wb.gamecam([asset["wood"]], wb.out("review", f"{aid}_{len(shots) + 1:02d}_bare.jpg"), shot="far", samples=96)
-        done.append(aid)
-        print(f"== {aid}: {time.time() - t0:.1f} s")
-    print(f"build_all: {len(done)} assets in {time.time() - t00:.0f} s: {done}")
 
 
 main()

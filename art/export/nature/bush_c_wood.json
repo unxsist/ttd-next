@@ -1,0 +1,54 @@
+{
+ "id": "bush_c_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8634,
+   -0.9298,
+   -0.3343
+  ],
+  "max": [
+   0.919,
+   0.9075,
+   1.5368
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "bush_c_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "mesh": "bush_c_blossom",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "season": "spring"
+  }
+ ],
+ "anchors": {},
+ "tris": 2625,
+ "materials": [
+  "m_bark_bush"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5470536,
+ "problems": [],
+ "notes": "bush: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "bush_c",
+ "species": "bush",
+ "evergreen": false,
+ "height": 1.72,
+ "crown_width": 2.21
+}

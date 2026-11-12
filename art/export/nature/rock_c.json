@@ -1,0 +1,29 @@
+{
+ "id": "rock_c",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.8222,
+   -1.4181,
+   -0.3946
+  ],
+  "max": [
+   1.8222,
+   1.4181,
+   2.6705
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 8000,
+ "materials": [
+  "m_limestone"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6580284,
+ "problems": [],
+ "notes": "Weathered limestone with lichen (in the texture). Vertex colour RGB = AO. Sunk into the ground."
+}

@@ -1,0 +1,36 @@
+{
+ "id": "tree_willow_a_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.0852,
+   -7.4537,
+   0.1345
+  ],
+  "max": [
+   7.2676,
+   7.3097,
+   11.5273
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 39550,
+ "materials": [
+  "foliage_willow"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7788972,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_willow_a_wood",
+ "kind": "foliage",
+ "tree": "tree_willow_a",
+ "species": "willow",
+ "evergreen": false,
+ "height": 11.53,
+ "crown_width": 14.76
+}

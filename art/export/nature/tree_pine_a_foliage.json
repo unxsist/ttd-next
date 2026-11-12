@@ -1,0 +1,36 @@
+{
+ "id": "tree_pine_a_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -5.7942,
+   -5.3187,
+   10.5725
+  ],
+  "max": [
+   5.4797,
+   4.6707,
+   18.411
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 28774,
+ "materials": [
+  "foliage_pine"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 8217268,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_pine_a_wood",
+ "kind": "foliage",
+ "tree": "tree_pine_a",
+ "species": "pine",
+ "evergreen": true,
+ "height": 18.41,
+ "crown_width": 11.27
+}

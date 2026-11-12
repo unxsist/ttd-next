@@ -1,0 +1,30 @@
+{
+ "id": "flowers_patch_a",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.5883,
+   -0.6559,
+   0.0
+  ],
+  "max": [
+   0.6755,
+   0.7057,
+   0.3498
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 712,
+ "materials": [
+  "foliage_grass",
+  "foliage_petal"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 3558244,
+ "problems": [],
+ "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. White ox-eye daisies and yellow buttercups. foliage_petal is the flower heads: plain vertex colour, no season tint; hide with the season."
+}

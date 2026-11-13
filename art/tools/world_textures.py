@@ -519,9 +519,11 @@ def build(meta, src, size, out=None):
         if os.path.exists(dsrc):
             g = load_depth(dsrc, a.shape[:2])
             depth_info = depth_alignment(a, g)
-            # an unrelated map scores about 0.03; one that lines up scores 0.28 (speckled granite setts: the photograph has many edges the
-            # map has not) to 0.49 (slate), and about as much in every ninth of the frame. A map that drifts fails in the ninths.
-            ok = depth_info["match"] >= float(d.get("depth_min", 0.18)) and depth_info["blocks"] >= max(0.1, 0.5 * depth_info["match"])
+            # an unrelated map scores about 0.03. One that lines up scores from 0.15 (a lichened rubble wall: the photograph is full of
+            # edges the map rightly has not) through 0.28 (speckled setts) and 0.4 to 0.5 (brick, tiles, slate) to 0.7 (plain flags), and
+            # about as much in every ninth of the frame; a map that drifts fails in the ninths. The number is a guard: every map that
+            # passed was also looked at as an overlay (<name>_depthfit.jpg) before its texture was accepted.
+            ok = depth_info["match"] >= float(d.get("depth_min", 0.12)) and depth_info["blocks"] >= max(0.06, 0.5 * depth_info["match"])
             depth_info["used"] = bool(ok or d.get("depth_force"))
             if out:
                 img.save_jpg(os.path.join(out, meta["name"] + "_depthfit.jpg"), img.resize(overlay_check(a, g, depth_info["shift"]), 1000, 1000, "box"), 86)

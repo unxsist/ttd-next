@@ -98,14 +98,19 @@ Corner `(x, y)` is the south-west corner of tile `(x, y)`; a map of W x H tiles 
 **Rotation of map objects** (`MapObject::rot`): quarter turns counter-clockwise seen from above.
 At 0 the asset's front (Blender -Y, see `docs/art/asset-contract.md`) faces south; 1 east,
 2 north, 3 west. So yaw = `rot * 90` degrees counter-clockwise about +z, applied to an asset
-whose front is -y. Free-standing objects (no footprint, not an edge object) also carry
-`MapObject::fine`: 0..63 sixty-fourths of a quarter turn more, so people, carts and animals
-need not line up with the grid. **`wb::present::object_yaw_deg(object, type)`
-(`wb/present/object.h`) returns the whole yaw in degrees**, counter-clockwise, including the
-edge-object rule below: use it rather than `rot` alone. Edge objects (hedges, fences, walls; registry flag `kObjEdge`): `rot` 0 or 2
-means the object **runs east-west**, 1 or 3 north-south. The registry says which way the *asset*
-runs at rest: flag `kObjEdgeAssetY` set = along its Y axis (hedges), clear = along its X axis
-(walls, fences). Yaw for an edge object = `rot * 90` plus 90 if `kObjEdgeAssetY` is set.
+whose front is -y. Every object without a footprint also carries `MapObject::fine`: 0..63
+sixty-fourths of a quarter turn more, so people, carts, animals and boundaries need not line up
+with the grid. **`wb::present::object_yaw_deg(object, type)` (`wb/present/object.h`) returns
+the whole yaw in degrees**, counter-clockwise, including the edge-object rule below: use it
+rather than `rot` alone.
+
+Edge objects (hedges, fences, walls; registry flag `kObjEdge`) are 8 m lengths of boundary,
+centred on their position. **They lie anywhere at any angle** (since 13 November; before that
+they sat on tile edge midpoints): at `rot` 0 a length **runs east-west**, and `rot` and `fine`
+turn it counter-clockwise from there. The registry says which way the *asset* runs at rest:
+flag `kObjEdgeAssetY` set = along its Y axis (hedges), clear = along its X axis (walls,
+fences). Yaw for an edge object = `rot * 90 + fine * 90 / 64`, plus 90 if `kObjEdgeAssetY` is
+set. Do not derive a hedge's direction from where it stands.
 
 **Rail top** is `present::kRailTopM` = 0.45 m above the track base. Centre lines are given at
 the track base (the terrain surface or the bridge deck); vehicle transforms are at rail top.

@@ -1,0 +1,91 @@
+# Spike 6: the comparison captures. Flat mid-grey instead of the world, the prototype's stand-in state,
+# every motion in its final state. Run: tools/ui/ue_run.sh spike6 tools/ui/ue_scripts/spike6.txt
+bg flat 808080
+sim off
+capture on
+theme dark
+calib on
+wait 12
+shot calib
+calib off
+probe
+hinting 1
+probe
+hinting 2
+probe
+hinting 3
+probe
+hinting 0
+open vehicle:e3:orders:pin:1780:60
+open vehicle:g7:cargo:pin:2172:60
+open vehicle:e4:history:pin:1780:560
+open liveview:g7
+wait 20
+shot vehicle_tabs_dark
+layout vehicle_tabs
+# the same with Slate's own glyph bitmaps on whole pixels (the fallback)
+glyphs slate
+wait 8
+shot vehicle_tabs_dark_slateglyphs
+glyphs own
+theme light
+wait 8
+shot vehicle_tabs_light
+theme dark
+hinting 1
+wait 8
+shot vehicle_tabs_dark_h1
+hinting 3
+wait 8
+shot vehicle_tabs_dark_h3
+hinting 0
+subpixel off
+wait 8
+shot vehicle_tabs_dark_slateadvance
+subpixel on
+reset
+open lines
+open vehicle:e3
+open liveview:g7
+news
+tool track
+wait 20
+shot hud_dark
+reset
+open liveview:g7
+snack
+tool track
+drag 14
+wait 12
+shot hud_build_dark
+reset
+open liveview:g7
+tip
+wait 12
+shot hud_tooltip_dark
+reset
+open station:hollowbrook
+why station
+wait 12
+shot why_dark
+reset
+open lines
+maxh 220
+wait 4
+mouse 240 180
+wait 3
+wheel -2
+wait 6
+shot scroll_dark
+mouse -100 -100
+maxh 0
+reset
+open catalogue
+wait 12
+shot catalogue_dark
+reset
+open finances
+wait 12
+shot finances_dark
+reset
+quit

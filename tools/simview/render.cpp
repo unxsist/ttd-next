@@ -443,10 +443,10 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
     for (const Obj& ob : objs) {
         const ObjectType& t = *ob.t;
         if ((t.flags & kObjEdge) == 0) continue;
-        // Which edge it sits on decides which way it runs.
-        const bool along_x = ((ob.o->x_mm / kHalfTileMm) & 1) != 0;
-        const double hx = along_x ? 4.0 : 0.0;
-        const double hy = along_x ? 0.0 : 4.0;
+        // An 8 m length: it runs east-west at rotation 0 and is turned from there.
+        const double run = ((ob.o->rot & 3) * 90.0 + ob.o->fine * (90.0 / 64.0)) * kPiD / 180.0;
+        const double hx = 4.0 * std::cos(run);
+        const double hy = 4.0 * std::sin(run);
         if (has(t.id, "hedge")) {
             cv.capsule(ob.x - hx + kShadowX * 0.8, ob.y - hy + kShadowY * 0.8, ob.x + hx + kShadowX * 0.8, ob.y + hy + kShadowY * 0.8, 0.8, rgb(20, 30, 40), 0.22);
             cv.capsule(ob.x - hx, ob.y - hy, ob.x + hx, ob.y + hy, 0.85, rgb(58, 104, 52), 1.0);
@@ -1092,9 +1092,8 @@ void render_oblique(const Snapshot& snap, const ViewOptions& view, Image& out) {
         const u32 v = hash3(b.o->variant, static_cast<u32>(b.o->x_mm), static_cast<u32>(b.o->y_mm));
         const double tint = 0.9 + 0.2 * ((v & 255) / 255.0);
         if ((t.flags & kObjEdge) != 0) {
-            const bool along_x = ((b.o->x_mm / kHalfTileMm) & 1) != 0;
-            const double fx = along_x ? 1.0 : 0.0;
-            const double fy = along_x ? 0.0 : 1.0;
+            const double fx = -b.fy; // it runs east-west at rotation 0 and is turned from there
+            const double fy = b.fx;
             if (has(id, "hedge")) ob.box(b.x, b.y, b.z, fx, fy, has(id, "gap") ? 2.6 : 4.0, 0.6, has(id, "8m_b") ? 2.2 : 1.6, scalec(rgb(58, 104, 52), tint), scalec(rgb(84, 134, 66), tint));
             else if (has(id, "wall") || has(id, "gate")) ob.box(b.x, b.y, b.z, fx, fy, 4.0, 0.3, 1.2, has(id, "brick") ? rgb(168, 104, 80) : rgb(176, 170, 156), rgb(200, 194, 180));
             else ob.box(b.x, b.y, b.z, fx, fy, 4.0, 0.12, 1.0, has(id, "picket") ? rgb(236, 232, 220) : rgb(150, 128, 100), rgb(236, 232, 220));

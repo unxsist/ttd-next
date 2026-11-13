@@ -10,15 +10,16 @@
 #              is free-standing decoration at any position.
 #   height     rough height in metres (bridge clearance, debug viewer shadows)
 #   radius     rough radius in decimetres of a free-standing object (a tree's crown)
-#   edge       sits on a tile edge midpoint and runs along that edge (hedges, fences, walls).
-#              In a map, rotation 0 or 2 means it runs east-west and 1 or 3 north-south.
-#              "edge" says the asset runs along its X axis, "edge_y" along its Y axis.
+#   edge       an 8 m length of boundary (hedges, fences, walls), centred on its position. It
+#              lies anywhere at any angle: in a map, rotation 0 means it runs east-west, and it
+#              is turned counter-clockwise from there (1 = north-south, 0+32 = south-west to
+#              north-east). "edge" says the asset runs along its X axis, "edge_y" along its Y axis.
 #   water      may stand on water
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
 #
 # Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
-# quarter turn counter-clockwise seen from above (1 = front faces east). Free-standing
-# objects may also carry a fine turn: in a map, rotation "q+f" is q quarter turns plus f
+# quarter turn counter-clockwise seen from above (1 = front faces east). Objects without a
+# footprint may also carry a fine turn: in a map, rotation "q+f" is q quarter turns plus f
 # sixty-fourths of a quarter turn (docs/core/formats.md).
 #
 # The ids are the asset ids of art/export/ wherever such an asset exists (trees: the asset is

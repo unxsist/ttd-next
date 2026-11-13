@@ -1249,7 +1249,7 @@ void UWbUiSubsystem::UpdateWorld()
 	if (!S || !S->map) { return; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
 	if (S->map.get() != WS->BuiltFor) { BuildPlaces(*S); }
-	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace)
+	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{
 		// A new game opens looking at its largest town. The camera's own start view and pan limits are still
 		// the diorama's (cam.default.*, map.size_m = 512): until the camera takes them from the map, the

@@ -36,7 +36,7 @@ import numpy as np  # noqa: E402
 import asset_textures as AT  # noqa: E402
 from lib import img  # noqa: E402
 
-VERSION = 15
+VERSION = 16
 WORLD = os.path.join(ROOT, "art", "2d", "world")
 READY = ("accepted", "weak")
 
@@ -410,9 +410,76 @@ def relight(a, nrm, elev_deg=32.0):
     return img.to_srgb(np.clip(img.to_lin(a) * (0.25 + 0.75 * shade[..., None]), 0.0, 1.0))
 
 
+# ---------------------------------------------------------------- generated depth maps
+
+def _edges(y):
+    """Edge strength of a greyscale image, zero mean and unit spread."""
+    b = img.blur(y, 1.6, wrap=False)
+    gx = np.zeros_like(b)
+    gy = np.zeros_like(b)
+    gx[:, 1:-1] = b[:, 2:] - b[:, :-2]
+    gy[1:-1] = b[2:] - b[:-2]
+    e = np.sqrt(gx * gx + gy * gy)
+    return (e - e.mean()) / (e.std() + 1e-9)
+
+
+def depth_alignment(rgb, depth, reach=14):
+    """Does a generated depth map lie on the photograph it was made from? The edges of the two are laid over each other: `match` is their
+    correlation at the best shift within `reach` pixels (1 = the same edges, 0 = unrelated), `shift` that shift (dx, dy), `blocks` the lowest
+    correlation of the nine parts of the frame (a map that fits in one corner and drifts in another fails there)."""
+    ea, ed = _edges(img.luma(rgb)), _edges(depth)
+    h, w = ea.shape
+    xc = np.fft.irfft2(np.fft.rfft2(ea) * np.conj(np.fft.rfft2(ed)), s=(h, w)) / float(h * w)
+    best = (-1.0, 0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            v = float(xc[dy % h, dx % w])
+            if v > best[0]:
+                best = (v, dx, dy)
+    v, dx, dy = best
+    moved = np.roll(ed, (dy, dx), (0, 1))
+    blocks = []
+    for by in range(3):
+        for bx in range(3):
+            a_ = ea[by * h // 3:(by + 1) * h // 3, bx * w // 3:(bx + 1) * w // 3]
+            d_ = moved[by * h // 3:(by + 1) * h // 3, bx * w // 3:(bx + 1) * w // 3]
+            blocks.append(float(((a_ - a_.mean()) * (d_ - d_.mean())).mean() / (a_.std() * d_.std() + 1e-9)))
+    return {"match": round(v, 3), "shift": [int(dx), int(dy)], "blocks": round(min(blocks), 3), "unshifted": round(float(xc[0, 0]), 3)}
+
+
+def load_depth(path, shape):
+    """The generated depth map as one channel 0..1 at the photograph's size."""
+    g = img.luma(img.load(path)[..., :3])
+    n = min(g.shape[:2])
+    g = g[(g.shape[0] - n) // 2:(g.shape[0] + n) // 2, (g.shape[1] - n) // 2:(g.shape[1] + n) // 2]
+    if g.shape != tuple(shape):
+        g = img.resize(g[..., None], shape[1], shape[0], "lanczos")[..., 0]
+    return np.clip(g, 0.0, 1.0)
+
+
+def depth_height(a, g, micro):
+    """Height from the generated depth map (the big relief: joints, laps, ridges), with a little of the photograph's finest detail on top
+    (the grit a depth map drawn by an image model leaves out)."""
+    g = img.blur(g, 0.8)
+    lo, hi = np.percentile(g, [0.5, 99.5])
+    h = np.clip((g - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+    if micro > 0:
+        p = np.sqrt(np.maximum(img.luma(img.to_lin(a)), 0.0))
+        fine = img.blur(p, 0.7) - img.blur(p, 3.0)
+        h = np.clip(h + micro * fine / (fine.std() + 1e-6), 0.0, 1.0)
+    return h
+
+
+def overlay_check(rgb, depth, shift):
+    """The photograph in grey with the depth map's edges in red over it: where the red lines sit in the joints, the map is aligned."""
+    y = img.luma(rgb)
+    e = np.clip(_edges(np.roll(depth, (shift[1], shift[0]), (0, 1))) * 0.5, 0.0, 1.0)
+    return np.stack([np.clip(y * 0.75 + e, 0, 1), y * 0.75 * (1 - e), y * 0.75 * (1 - e)], -1)
+
+
 # ---------------------------------------------------------------- one texture
 
-def build(meta, src, size):
+def build(meta, src, size, out=None):
     d = meta["derive"]
     rgb = img.load(src)[..., :3]
     n = min(rgb.shape[:2])
@@ -423,14 +490,35 @@ def build(meta, src, size):
     cov = meta.get("covers_measured_m") or [meta["covers_m"], meta["covers_m"]]
     before = AT.seam_score(rgb)
     a = AT.delight(rgb, d["delight"], wrap=False) if d.get("delight") else rgb
+    # a generated depth map (height_src.png) rides through the seam healing as a fourth channel, so it is cut exactly where the photograph is
+    hmode, depth_info = d.get("height", "luma"), None
+    dsrc = os.path.join(os.path.dirname(src), "height_src.png")
+    if hmode == "depth":
+        hmode = d.get("height_fallback", "luma")
+        if os.path.exists(dsrc):
+            g = load_depth(dsrc, a.shape[:2])
+            depth_info = depth_alignment(a, g)
+            ok = depth_info["match"] >= float(d.get("depth_min", 0.3)) and depth_info["blocks"] >= float(d.get("depth_min_block", 0.12))
+            depth_info["used"] = bool(ok or d.get("depth_force"))
+            if out:
+                img.save_jpg(os.path.join(out, meta["name"] + "_depthfit.jpg"), img.resize(overlay_check(a, g, depth_info["shift"]), 1000, 1000, "box"), 86)
+            if depth_info["used"]:
+                g = np.roll(g, (depth_info["shift"][1], depth_info["shift"][0]), (0, 1))
+                a = np.concatenate([a, g[..., None]], -1)
+                hmode = "depth"
     h0, w0 = a.shape[:2]
     a, hinfo = heal(a, d.get("heal", "quilt"), float(d.get("feather_y", 2.0)), d.get("axes", "xy"))
     covers = [round(cov[0] * a.shape[1] / w0, 4), round(cov[1] * a.shape[0] / h0, 4)]
+    g = None
+    if a.shape[2] == 4:
+        a, g = a[..., :3], a[..., 3]
     if d.get("delight"):
         a = AT.delight(a, d["delight"], 0.8, wrap=True)
     a = level(a, d)
     if a.shape[0] != size or a.shape[1] != size:
         a = AT.resize_periodic(a, size, size)
+        if g is not None:
+            g = AT.resize_periodic(g[..., None], size, size)[..., 0]
     a = np.clip(a, 0.0, 1.0)
     after = AT.seam_score(a)
     after["rank"] = seam_rank(a)
@@ -438,7 +526,10 @@ def build(meta, src, size):
         after["score"] = after["y"]  # only the top and bottom edges have to meet
     if hinfo["mode"] in ("courses", "tiles"):
         after["note"] = "the seams lie in joint lines by construction, so the score reads high; checked by eye"
-    h = height_map(a, d.get("height", "luma"), d.get("bands", "default"))
+    if g is not None:
+        h = depth_height(a, g, float(d.get("depth_micro", 0.05)))
+    else:
+        h = height_map(a, hmode, d.get("bands", "default"))
     nrm = normal_map(h, float(d.get("normal", 0.3)))
     if d["height"] == "direct":
         r = np.full_like(h, float(d["rough"][0]))
@@ -451,6 +542,7 @@ def build(meta, src, size):
              "covers_m": covers, "tiles": "v" if d.get("axes") == "y" else "uv", "look": meta.get("look", "clean"), "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
              "files": {"albedo": f"{meta['name']}/albedo.png", "normal": f"{meta['name']}/normal.png", "orm": f"{meta['name']}/orm.png", "height": f"{meta['name']}/height.png"},
              "seam_before": before, "seam_after": after, "heal": hinfo, "mean_colour": to_hex(mean_colour(a)), "albedo_range": rng,
+             "height_from": {"depth": "depth map", "luma": "brightness", "inv": "brightness, inverted", "sat": "saturation", "direct": "the image is a height map"}[hmode], "depth_fit": depth_info,
              "nominal_colour": meta.get("nominal_colour"), "roughness_mean": round(float(r.mean()), 3), "normal_rms_slope": float(d.get("normal", 0.3)), "normal_mean": [round(float(x), 3) for x in nm],
              "gates": {"seam_ok": bool(after["score"] < 1.3 or after["rank"] < 0.95 or (hinfo["mode"] == "period" and after["rank"] < 0.985) or hinfo["mode"] in ("courses", "tiles")), "lowfreq_ok": bool(after["lowfreq"] < 0.02), "normal_ok": bool(np.abs(nm - [0.5, 0.5, 1.0]).max() < 0.15),
                        "albedo_ok": bool((rng["too_dark"] < 0.02 or meta["class"] in ("coal", "heightmap")) and (rng["too_bright"] < 0.02 or meta["class"] in ("snow", "heightmap")))}}
@@ -461,6 +553,10 @@ def digest(meta, src):
     hsh = hashlib.sha1()
     with open(src, "rb") as f:
         hsh.update(f.read())
+    dsrc = os.path.join(os.path.dirname(src), "height_src.png")
+    if os.path.exists(dsrc):
+        with open(dsrc, "rb") as f:
+            hsh.update(f.read())
     hsh.update(json.dumps([meta["derive"], meta.get("covers_measured_m"), meta["covers_m"], VERSION], sort_keys=True).encode())
     return hsh.hexdigest()
 
@@ -518,7 +614,7 @@ def main(argv):
                 old = json.load(f)
         fresh = old is not None and old.get("digest") == dg and old.get("size") == size and all(os.path.exists(os.path.join(dst, k + ".png")) for k in ("albedo", "normal", "orm", "height"))
         if nme in todo and ("force" in opt or not fresh):
-            a, nrm, orm, h, entry = build(meta, src, size)
+            a, nrm, orm, h, entry = build(meta, src, size, out)
             os.makedirs(dst, exist_ok=True)
             img.save(os.path.join(dst, "albedo.png"), a)
             img.save(os.path.join(dst, "normal.png"), nrm)
@@ -533,7 +629,7 @@ def main(argv):
             img.save_jpg(os.path.join(out, nme + "_seam.jpg"), np.roll(a, (c, c), (0, 1))[c - 400:c + 400, c - 400:c + 400], 90)
             s0, s1 = entry["seam_before"], entry["seam_after"]
             print(f"built {nme}: seam {s0['score']} -> {s1['score']} lowfreq {s0['lowfreq']} -> {s1['lowfreq']} heal {entry['heal']} covers {entry['covers_m']} mean {entry['mean_colour']} (nominal {entry['nominal_colour']}) "
-                  f"gates {entry['gates']}")
+                  f"height from {entry['height_from']} {entry['depth_fit'] or ''} gates {entry['gates']}")
         elif old is not None:
             entry = old["entry"]
         else:
@@ -541,6 +637,11 @@ def main(argv):
         entry = dict(entry)
         entry.update({k: meta[k] for k in ("title", "use", "class", "view", "batch")})  # labels may change without a rebuild
         entry["look"] = meta.get("look", "clean")
+        for k in ("detail", "detail_of"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
+            entry.pop(k, None)
+            if meta.get(k):
+                entry[k] = meta[k]
+        entry.setdefault("height_from", "brightness")
         entry.setdefault("tiles", "uv")
         entry["status"] = meta.get("status", "candidate")
         entry["notes"] = meta.get("notes", "")
@@ -552,7 +653,12 @@ def main(argv):
     except Exception:
         pass
     ordered = sorted(entries.values(), key=lambda e: order.get(e["name"], 999))
-    head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear."}
+    ready = {e["name"] for e in ordered if e["status"] in READY}
+    for e in ordered:
+        if e.get("detail") not in ready:
+            e.pop("detail", None)
+    head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear. "
+            "A ground surface with a `detail` key has a second, close-up tile of that name (about 1.5 m) to lay over it near the camera: see art/2d/world/README.md, 'Two scales'."}
     with open(os.path.join(lib, "index.json"), "w", newline="\n") as f:
         json.dump(dict(head, root=lib, textures=[e for e in ordered if e["status"] in READY]), f, indent=1)
     with open(os.path.join(out, "index.json"), "w", newline="\n") as f:

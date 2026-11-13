@@ -76,6 +76,7 @@ perf six_frozen 5
 live every=1 mode=0
 wait 20
 perf six_full_every1 5
+shot live_six_full
 live every=1 mode=1
 wait 20
 perf six_light_every1 5
@@ -92,6 +93,7 @@ perf six_light_every6 5
 live every=2 mode=2
 wait 20
 perf six_lighter_every2 5
+shot live_six_lighter
 live every=2 mode=1 res=0.5
 wait 20
 perf six_light_every2_half 5

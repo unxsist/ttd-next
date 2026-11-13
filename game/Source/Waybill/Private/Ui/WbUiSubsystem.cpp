@@ -530,11 +530,10 @@ void UWbUiSubsystem::ApplyLiveSettings(USceneCaptureComponent2D* C) const
 	C->bCaptureOnMovement = false;
 	C->bAlwaysPersistRenderingState = true;
 	C->CaptureSource = SCS_FinalColorLDR;
-	C->FOVAngle = 24.0f;
+	C->FOVAngle = 28.0f;
 	C->MaxViewDistanceOverride = LiveMaxDistance > 0.0f ? LiveMaxDistance * 100.0f : -1.0f;
 	C->ShowFlags.SetMotionBlur(false);
 	C->ShowFlags.SetLensFlares(false);
-	C->ShowFlags.SetEyeAdaptation(false);
 	const bool bLight = LiveMode >= 1;
 	// Light: the second camera gives up global illumination, reflections, fog and temporal upscaling.
 	C->ShowFlags.SetLumenGlobalIllumination(!bLight);
@@ -634,7 +633,8 @@ void UWbUiSubsystem::UpdateLiveViews()
 		FVector Target = FVector(0.0, 0.0, 300.0), Dir = FVector::ForwardVector;
 		if (V && V->bInWorld) { Target = V->WorldPos + FVector(0.0, 0.0, 250.0); Dir = V->WorldDir; }
 		const FVector Right = FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal();
-		const FVector Eye = Target + Dir * 1400.0 + Right * (2600.0 + 300.0 * (i % 3)) + FVector(0.0, 0.0, 900.0);
+		// About a hundred metres off: the engine and two coaches fill the view, as on a model railway.
+		const FVector Eye = Target + Dir * 2500.0 + Right * (8500.0 + 600.0 * (i % 3)) + FVector(0.0, 0.0, 3800.0);
 		C->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
 		// Budget: each view renders every LiveEvery-th frame, staggered so they never land on the same frame.
 		// A paused game stops live-view motion, not the interface.

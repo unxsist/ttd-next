@@ -18,7 +18,10 @@
 #include "WbRailSim.h"
 #include "WbSimBridge.h"
 #include "WbSky.h"
+#include "WbTerrain.h"
 #include "WbTune.h"
+
+#include "wb/present/object.h"
 
 namespace
 {
@@ -262,7 +265,36 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		const wb::u16 Type = Map.objects.at(i).type;
 		if (Type < Content.objects.size()) { Placed.Add(FName(UTF8_TO_TCHAR(Content.objects[Type].id.c_str()))); }
 	}
-	Lineside.Build(this, Map, Geometry, Track, Placed, [](double X, double Y) { return GroundAt(X, Y); });
+	const FWbSite Site = FWbSite::Of(AWbTerrain::Get(this), WbRail::Origin());
+	Lineside.Build(this, Map, Geometry, Track, Placed, Site);
+
+	// The site-fit check (WbRailSite.h): what the lineside laid is in it already; add what the map places
+	// by or over the railway (its buildings, structures and railway props), then test the lot. It runs
+	// again whenever the track changes, so a line the player builds is checked like the map's own.
+	FWbSiteFit& Fit = Lineside.GetFit();
+	const WbSite::FTiles Tiles = WbSite::TilesOf(Map);
+	TArray<FWbWeirWater::FPlaced> WeirPieces;
+	for (wb::u32 i = 0; i < Map.objects.slot_count(); ++i)
+	{
+		if (!Map.objects.alive_at(i)) { continue; }
+		const wb::MapObject& Object = Map.objects.at(i);
+		if (Object.type >= Content.objects.size()) { continue; }
+		const wb::ObjectType& Type = Content.objects[Object.type];
+		const FString Id = UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str());
+		const bool bRailProp = Id.StartsWith(TEXT("prop_rail_"));
+		if (!bRailProp && Type.category != wb::ObjCategory::Building && Type.category != wb::ObjCategory::Structure) { continue; }
+		// As the object renderer places it: counter-clockwise from the front facing south.
+		const double Bearing = 180.0 - wb::present::object_yaw_deg(Object, Type);
+		const FVector2D Pos(Object.x_mm / 1000.0, Object.y_mm / 1000.0);
+		double Z = 0.0;
+		if (!WbSite::SeatHeight(FName(*Id), Pos, Bearing, Type.fp_w, Type.fp_h, Tiles, Z)) { Z = Site.GroundAt(Pos.X, Pos.Y); }
+		const FVector Front(FMath::Sin(FMath::DegreesToRadians(Bearing)), FMath::Cos(FMath::DegreesToRadians(Bearing)), 0.0);
+		const FWbRailFrame Frame = FWbRailFrame::Facing(FVector(Pos.X, Pos.Y, Z), Front, FVector::UpVector);
+		Fit.Add(FName(*Id), Frame, 0, bRailProp && !Id.Contains(TEXT("fence")) && !Id.Contains(TEXT("crossing_deck")), true);
+		if (Id.StartsWith(TEXT("weir_"))) { WeirPieces.Add({ FName(*Id), Frame }); }
+	}
+	SiteProblems = Fit.Run(Map, Site);
+	Weir.Build(this, WeirPieces);
 
 	BuildBoreDarkness();
 
@@ -465,6 +497,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
 	}
 	Lineside.Update(Trains, Dt);
+	Weir.Update(this, SimSeconds + WarpTicks / 30.0);   // the game's clock: the water stops when the game is paused
 	if (!MapObjects.IsValid()) { MapObjects = AWbObjects::Get(this); }
 	if (AWbObjects* Objects = MapObjects.Get()) { Lineside.DriveMapSignals(Objects->GetMovingParts(), Trains); }
 

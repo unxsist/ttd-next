@@ -1,0 +1,45 @@
+tune C:\ttd\captures-rail\sitefit-before\tune.txt: 1 override(s)
+sitefit: bridge kit 'girder': clearance 0.9 to 5.4 m, springing 0.60 m below the deck, 2 span lengths (longest 16 m), one-piece piers
+sitefit: bridge kit 'arch_low': clearance 5.4 to 10.0 m, springing 4.80 m below the deck, 2 span lengths (longest 16 m), one-piece piers
+sitefit: bridge kit 'viaduct': clearance 10.0 to any m, springing 4.60 m below the deck, 1 span lengths (longest 8 m), piers stacked from 2 shaft units on a base
+sitefit: bridge kit 'viaduct_retired': clearance 12.0 to 17.0 m, springing 4.35 m below the deck, 1 span lengths (longest 8 m), piers part of the span (retired pieces)
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: clearance 4.1 m -> kit 'viaduct_retired': 5 spans (8+8+8+8+8), 4 piers, 7 pieces; 5 problems
+sitefit: bridge at tile (25, 31), 10 tiles north, deck at 9 m: clearance 6.0 m -> kit 'viaduct_retired': 10 spans (8+8+8+8+8+8+8+8+8+8), 9 piers, 19 pieces; 2 problems
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: clearance 4.1 m is outside every kit's range (drawn with 'viaduct_retired', made for 12.0 m to 17.0 m)
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: the pier at (420.0, 200.0) is under water to 0.35 m above the springing of its arches
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: the pier at (420.0, 208.0) is under water to 0.35 m above the springing of its arches
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: the pier at (420.0, 216.0) is under water to 0.35 m above the springing of its arches
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: drawn with the retired viaduct pieces (no bridge kit is imported yet)
+sitefit: bridge at tile (25, 31), 10 tiles north, deck at 9 m: clearance 6.0 m is outside every kit's range (drawn with 'viaduct_retired', made for 12.0 m to 17.0 m)
+sitefit: bridge at tile (25, 31), 10 tiles north, deck at 9 m: drawn with the retired viaduct pieces (no bridge kit is imported yet)
+sitefit: platform_ramp_8m at (172.0, 92.0) stands 4.38 m inside the loading gauge of the track at (167.7, 92.4)
+sitefit: platform_ramp_8m at (172.0, 92.0) reaches out of its station onto tile (21, 11)
+sitefit: platform_ramp_8m_m at (180.0, 92.0) reaches out of its station onto tile (22, 11)
+sitefit: platform_ramp_8m_m at (172.0, 196.0) stands 3.94 m inside the loading gauge of the track at (166.2, 193.7)
+sitefit: platform_ramp_8m_m at (172.0, 196.0) reaches out of its station onto tile (21, 24)
+sitefit: platform_ramp_8m at (180.0, 204.0) stands 0.23 m inside the loading gauge of the track at (180.0, 204.1)
+sitefit: platform_ramp_8m at (180.0, 204.0) reaches out of its station onto tile (22, 25)
+sitefit: viaduct_arch_8m at (204.0, 252.0) stands 3.80 m inside the loading gauge of the track at (203.6, 247.3)
+sitefit: viaduct_abutment at (204.0, 248.0) stands 3.80 m inside the loading gauge of the track at (199.8, 237.1)
+sitefit: bridge_road_stone_a at (268.0, 288.0): the lane at (268.0, 279.4) is 2.10 m above the bridge's road (road_a)
+sitefit: bridge_road_stone_a at (268.0, 288.0): the lane at (268.0, 296.6) is 2.04 m above the bridge's road (road_b)
+sitefit: bridge_road_stone_a at (268.0, 288.0): the water (2.00 m) stands 2.90 m above the springing of its arch (road at 1.00 m): the road must be 1.9 m above the water
+sitefit: bridge_road_stone_a at (268.0, 288.0): its road is 1.00 m under water
+sitefit: prop_rail_water_crane at (182.4, 203.0) stands inside platform_ramp_8m
+sitefit: prop_rail_water_crane at (169.6, 195.0) stands 2.02 m inside the loading gauge of the track at (168.1, 196.1)
+sitefit: prop_rail_water_crane at (169.6, 195.0) stands inside platform_ramp_8m_m
+sitefit: prop_rail_signal_semaphore_a at (182.5, 209.0) stands 0.24 m inside the loading gauge of the track at (180.5, 209.1)
+sitefit: prop_rail_signal_semaphore_a at (169.4, 201.0) stands 1.28 m inside the loading gauge of the track at (171.1, 200.0)
+sitefit: prop_rail_signal_semaphore_a at (161.4, 189.0) stands 0.32 m inside the loading gauge of the track at (164.1, 188.2)
+sitefit: prop_rail_signal_semaphore_a at (182.5, 58.0) stands 0.90 m inside the loading gauge of the track at (183.7, 60.6)
+sitefit: prop_rail_point_lever at (178.0, 82.0) stands 2.45 m inside the loading gauge of the track at (178.0, 81.5)
+sitefit: prop_rail_point_lever at (170.0, 90.0) stands 1.64 m inside the loading gauge of the track at (169.8, 90.2)
+sitefit: prop_rail_point_lever at (170.0, 90.0) stands inside platform_ramp_8m
+sitefit: prop_rail_point_lever at (162.0, 98.0) stands 2.45 m inside the loading gauge of the track at (162.0, 97.5)
+sitefit: prop_rail_point_lever at (154.0, 106.0) stands 2.27 m inside the loading gauge of the track at (153.7, 106.3)
+sitefit: prop_rail_point_lever at (169.8, 196.0) stands 0.66 m inside the loading gauge of the track at (168.8, 196.8)
+sitefit: prop_rail_point_lever at (169.8, 196.0) stands inside platform_ramp_8m_m
+sitefit: prop_rail_crossing_gate at (183.6, 65.0) stands 0.08 m inside the loading gauge of the track at (181.7, 64.1)
+sitefit: 35 problems (288 things checked against 1549 m of track, 12.9 ms)
+shot list C:\ttd\captures-rail\sitefit-before\shots.txt: 20 shots, 0 events, 40.0 s
+run mode=shots seconds=40.0 fps=60 out=C:\ttd\captures-rail\sitefit-before

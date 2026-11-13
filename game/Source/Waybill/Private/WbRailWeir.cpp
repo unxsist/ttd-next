@@ -1,0 +1,220 @@
+#include "WbRailWeir.h"
+
+#include "WbAssets.h"
+#include "WbMeshBuild.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+namespace
+{
+	/** One point of the falling sheet's section: metres downstream of the crest line, metres relative to the upper water, how white. */
+	struct FSection
+	{
+		double D = 0.0, Z = 0.0;
+		float White = 0.0f;
+	};
+}
+
+FWbWeirPiece FWbWeirPiece::Of(FName Asset)
+{
+	FWbWeirPiece P;
+	const FWbAssetInfo* Info = FWbAssets::Get().Find(Asset);
+	const TSharedPtr<FJsonObject>* Water = nullptr;
+	if (!Info || !Info->Sidecar.IsValid() || !Info->Sidecar->TryGetObjectField(TEXT("water"), Water)) { return P; }
+	P.bValid = true;
+	(*Water)->TryGetNumberField(TEXT("upper_z"), P.Upper);
+	(*Water)->TryGetNumberField(TEXT("lower_z"), P.Lower);
+	(*Water)->TryGetNumberField(TEXT("apron_end_y"), P.ApronEndY);
+	const TArray<TSharedPtr<FJsonValue>>* Crest = nullptr;
+	if ((*Water)->TryGetArrayField(TEXT("crest_y"), Crest) && Crest->Num() == 2)
+	{
+		P.CrestLip = FMath::Min((*Crest)[0]->AsNumber(), (*Crest)[1]->AsNumber());
+		P.CrestBack = FMath::Max((*Crest)[0]->AsNumber(), (*Crest)[1]->AsNumber());
+	}
+	// Where the fall meets the lower water: the anchor "foot", or the block's own "foot_y".
+	if (const FVector* Foot = Info->Anchors.Find(TEXT("foot"))) { P.FootY = Foot->Y; }
+	(*Water)->TryGetNumberField(TEXT("foot_y"), P.FootY);
+	P.FootY = FMath::Min(P.FootY, P.CrestLip - 0.3);
+	// An end piece: the water stops at its wing wall, or sooner at a sluice; the bed is lowered as far as the wall's back.
+	// (The block may say so itself with "run_x": [a, b]; until it does, the numbers of weir_end_a.)
+	FString Bank;
+	bool bSluice = false;
+	Info->Sidecar->TryGetStringField(TEXT("bank"), Bank);
+	Info->Sidecar->TryGetBoolField(TEXT("sluice"), bSluice);
+	if (Bank == TEXT("+X")) { P.RunB = bSluice ? -0.65 : 1.15; P.BodyB = 2.1; }
+	else if (Bank == TEXT("-X")) { P.RunA = bSluice ? 0.65 : -1.15; P.BodyA = -2.1; }
+	const TArray<TSharedPtr<FJsonValue>>* Run = nullptr;
+	if ((*Water)->TryGetArrayField(TEXT("run_x"), Run) && Run->Num() == 2)
+	{
+		P.RunA = FMath::Min((*Run)[0]->AsNumber(), (*Run)[1]->AsNumber());
+		P.RunB = FMath::Max((*Run)[0]->AsNumber(), (*Run)[1]->AsNumber());
+	}
+	return P;
+}
+
+void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
+{
+	if (UStaticMeshComponent* Old = Sheet.Get()) { Old->DestroyComponent(); }
+	Sheet = nullptr;
+	Runs.Reset();
+	if (!Owner) { return; }
+
+	// ---- The stretches of crest the water runs over, joined end to end into runs.
+	for (const FPlaced& Placed : Pieces)
+	{
+		const FWbWeirPiece Piece = FWbWeirPiece::Of(Placed.Asset);
+		if (!Piece.bValid || Piece.RunB - Piece.RunA < 0.2) { continue; }
+		FRun Run;
+		Run.Down = -Placed.Frame.Y;
+		Run.A = Placed.Frame.Point(FVector(Piece.RunA, 0, Piece.Upper));
+		Run.B = Placed.Frame.Point(FVector(Piece.RunB, 0, Piece.Upper));
+		Run.Upper = Placed.Frame.O.Z + Piece.Upper;
+		Run.Lower = Placed.Frame.O.Z + Piece.Lower;
+		Run.Lip = -Piece.CrestLip;
+		Run.Foot = -Piece.FootY;
+		// The river's upper surface ends on the tile line where its level steps (AWbTerrain::BuildWater): the
+		// sheet takes over exactly there. The crest stands on that line, give or take a hand's width.
+		const double Along = FVector::DotProduct(Placed.Frame.O, Run.Down);
+		Run.Start = FMath::Clamp(FMath::RoundToDouble(Along / 8.0) * 8.0 - Along, -Piece.CrestBack + 0.05, Run.Lip - 0.1);
+		bool bJoined = false;
+		for (FRun& Other : Runs)
+		{
+			if (FVector::DotProduct(Other.Down, Run.Down) < 0.999 || FMath::Abs(Other.Upper - Run.Upper) > 0.02 || FMath::Abs(Other.Start - Run.Start) > 0.02) { continue; }
+			if (FVector::Dist(Other.B, Run.A) < 0.3) { Other.B = Run.B; bJoined = true; break; }
+			if (FVector::Dist(Other.A, Run.B) < 0.3) { Other.A = Run.A; bJoined = true; break; }
+		}
+		if (!bJoined) { Runs.Add(Run); }
+	}
+	// Pieces come in any order: join the runs that now meet.
+	for (int32 i = 0; i < Runs.Num(); ++i)
+	{
+		for (int32 j = Runs.Num() - 1; j > i; --j)
+		{
+			if (FVector::DotProduct(Runs[i].Down, Runs[j].Down) < 0.999 || FMath::Abs(Runs[i].Upper - Runs[j].Upper) > 0.02) { continue; }
+			if (FVector::Dist(Runs[i].B, Runs[j].A) < 0.3) { Runs[i].B = Runs[j].B; Runs.RemoveAt(j); j = Runs.Num(); }
+			else if (FVector::Dist(Runs[i].A, Runs[j].B) < 0.3) { Runs[i].A = Runs[j].A; Runs.RemoveAt(j); j = Runs.Num(); }
+		}
+	}
+	if (Runs.Num() == 0) { return; }
+
+	// ---- The sheet: one mesh for all runs. Along the crest a column every half metre; down the fall the section below.
+	TArray<FWbMeshVertex> Vertices;
+	TArray<uint32> Indices;
+	const FWbTune& Tune = FWbTune::Get();
+	const double Film = Tune.F(TEXT("weir.film_m"), 0.035f);        // how far the sheet stands off the stones
+	for (const FRun& Run : Runs)
+	{
+		const double Drop = Run.Upper - Run.Lower;
+		// Over the crest stones (3 cm under the upper water) the pool's surface runs on level, dips as it gathers
+		// speed and rounds over the lip; then it slides down the face, a film over the stones, to the lower water
+		// and a little under it, so the river's own surface cuts it off.
+		TArray<FSection> Section;
+		Section.Add({ Run.Start, 0.0, 0.0f });
+		if (Run.Lip - Run.Start > 0.35) { Section.Add({ Run.Lip - 0.25, -0.004, 0.0f }); }
+		Section.Add({ Run.Lip - 0.06, -0.009, 0.02f });
+		const double FaceRun = FMath::Max(Run.Foot - Run.Lip, 0.3);
+		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FaceRun / 0.3), 3, 24);
+		for (int32 k = 0; k <= Steps; ++k)
+		{
+			const double T = double(k) / Steps;
+			// The face: a straight fall from the lip (the crest stones' edge, 3 cm under the pool) to the foot.
+			// On a glacis that is the stone itself; over steps it skims their noses.
+			const double D = Run.Lip + FaceRun * T;
+			const double Z = FMath::Lerp(-0.03, -Drop, T) + FMath::Lerp(0.018, Film, T);
+			// It whitens as it falls: clear for the first hand's width, all air by a third of the way down.
+			Section.Add({ D, Z, float(FMath::SmoothStep(0.02, 0.38, T)) });
+		}
+		Section.Add({ Run.Foot + 0.35, -Drop - 0.07, 1.0f });
+
+		const FVector Crest = (Run.B - Run.A).GetSafeNormal();
+		const double Length = FVector::Dist(Run.A, Run.B);
+		const int32 Columns = FMath::Max(FMath::CeilToInt32(Length / 0.5), 1);
+		const uint32 Base = uint32(Vertices.Num());
+		const int32 Rows = Section.Num();
+		for (int32 c = 0; c <= Columns; ++c)
+		{
+			const double U = Length * c / Columns;
+			double Path = 0.0;
+			for (int32 r = 0; r < Rows; ++r)
+			{
+				const FSection& S = Section[r];
+				if (r > 0) { Path += FVector2D(S.D - Section[r - 1].D, S.Z - Section[r - 1].Z).Size(); }
+				// The normal of the section, in the plane of the fall.
+				const FSection& Before = Section[FMath::Max(r - 1, 0)];
+				const FSection& After = Section[FMath::Min(r + 1, Rows - 1)];
+				const FVector2D Tangent = FVector2D(After.D - Before.D, After.Z - Before.Z).GetSafeNormal();
+				const FVector Normal = (Run.Down * -Tangent.Y + FVector(0, 0, 1) * Tangent.X).GetSafeNormal();
+				const FVector P = Run.A + Crest * U + Run.Down * S.D + FVector(0, 0, S.Z);
+				FWbMeshVertex V;
+				V.Position = FVector3f(Wb::ToUE(P));
+				V.Normal = FVector3f(float(Normal.X), float(-Normal.Y), float(Normal.Z));
+				V.UV = FVector2f(float(U), float(Path));
+				V.Color = FColor(uint8(FMath::Clamp(FMath::RoundToInt32(S.White * 255.0f), 0, 255)), 255, uint8(FMath::Clamp(FMath::RoundToInt32(255.0 * (S.D - Run.Start) / FMath::Max(Run.Foot - Run.Start, 0.1)), 0, 255)), 255);
+				Vertices.Add(V);
+			}
+		}
+		// Winding for a face that looks up and downstream, whichever way the crest runs.
+		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(Wb::ToUE(Crest), Wb::ToUE(Run.Down)), FVector(0, 0, 1)) < 0.0;
+		for (int32 c = 0; c < Columns; ++c)
+		{
+			for (int32 r = 0; r + 1 < Rows; ++r)
+			{
+				const uint32 A = Base + c * Rows + r, B = A + Rows, C = A + 1, D = B + 1;
+				if (bFlip) { Indices.Append({ A, C, B, B, C, D }); }
+				else { Indices.Append({ A, B, C, B, D, C }); }
+			}
+		}
+	}
+
+	UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Water.M_Water"));
+	if (!Water || Indices.Num() == 0) { return; }
+	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Water, Owner);
+	SheetMaterial = Material;
+	UStaticMesh* Mesh = WbMesh::Build(Owner, Vertices, Indices, Material, false, false);
+	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Owner);
+	Component->SetMobility(EComponentMobility::Static);
+	Component->SetStaticMesh(Mesh);
+	Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Component->SetCastShadow(false);
+	Component->bAffectDynamicIndirectLighting = false;
+	Component->bAffectDistanceFieldLighting = false;
+	Component->bVisibleInRayTracing = false;
+	Component->SetupAttachment(Owner->GetRootComponent());
+	Component->RegisterComponent();
+	Sheet = Component;
+	double Total = 0.0;
+	for (const FRun& Run : Runs) { Total += FVector::Dist(Run.A, Run.B); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: weir: %d run(s) of falling water, %.1f m of crest in all, %d triangles; the first falls %.2f m over %.2f m toward (%.0f, %.0f), from (%.1f, %.1f) to (%.1f, %.1f)"),
+		Runs.Num(), Total, Indices.Num() / 3, Runs[0].Upper - Runs[0].Lower, Runs[0].Foot - Runs[0].Lip, Runs[0].Down.X, Runs[0].Down.Y, Runs[0].A.X, Runs[0].A.Y, Runs[0].B.X, Runs[0].B.Y);
+}
+
+void FWbWeirWater::ApplyTo(UMaterialInstanceDynamic* Material, double GameSeconds, bool bSheet) const
+{
+	if (!Material) { return; }
+	Material->SetScalarParameterValue(TEXT("WeirTime"), float(FMath::Fmod(GameSeconds, 3600.0)));
+	Material->SetScalarParameterValue(TEXT("Sheet"), bSheet ? 1.0f : 0.0f);
+	// The river's material knows one weir (the longest): where its crest is, which way it falls and how far.
+	const FRun* Best = nullptr;
+	for (const FRun& Run : Runs) { if (!Best || FVector::DistSquared(Run.A, Run.B) > FVector::DistSquared(Best->A, Best->B)) { Best = &Run; } }
+	if (!Best)
+	{
+		Material->SetVectorParameterValue(TEXT("WeirC"), FLinearColor(1, 0, 0, 0));
+		return;
+	}
+	Material->SetVectorParameterValue(TEXT("WeirA"), FLinearColor(float(Best->A.X), float(Best->A.Y), float(Best->Upper), 0.0f));
+	Material->SetVectorParameterValue(TEXT("WeirB"), FLinearColor(float(Best->B.X), float(Best->B.Y), float(Best->Lower), 0.0f));
+	Material->SetVectorParameterValue(TEXT("WeirC"), FLinearColor(float(Best->Down.X), float(Best->Down.Y), float(Best->Lip), float(Best->Foot)));
+}
+
+void FWbWeirWater::Update(const UObject* WorldContext, double GameSeconds)
+{
+	if (Runs.Num() == 0) { return; }
+	ApplyTo(SheetMaterial.Get(), GameSeconds, true);
+	// The terrain makes a new water material whenever it rebuilds its water: ask for it every frame.
+	if (const AWbTerrain* Terrain = AWbTerrain::Get(WorldContext)) { ApplyTo(Terrain->GetWaterMaterial(), GameSeconds, false); }
+}

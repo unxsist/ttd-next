@@ -389,15 +389,43 @@ void AWbTerrain::BuildWater()
 	{
 		for (int32 I = 0; I < N; ++I)
 		{
-			float MinSD = 1000.0f;
+			float MinSD = 1000.0f, MinWZ = 1e9f, MaxWZ = -1e9f;
 			for (int32 C = 0; C < 4; ++C)
 			{
 				float SD = 1000.0f, WZ = 0.0f;
 				Land.Shore(FWbLand::DetailMin + (I + (C & 1)) * Cell, FWbLand::DetailMin + (J + (C >> 1)) * Cell, SD, WZ);
 				MinSD = FMath::Min(MinSD, SD);
+				MinWZ = FMath::Min(MinWZ, WZ);
+				MaxWZ = FMath::Max(MaxWZ, WZ);
 			}
 			if (MinSD < 7.0f)
 			{
+				// >>> rail (the weir, WbRailWeir.h): where the water's level steps, a cell does not slope from one
+				// level to the other (a tilted slab of water through the weir's stones): it is flat at the level
+				// of the water its own middle lies in, and the step is a clean edge on the tile line. The sheet
+				// that falls over the weir joins the two.
+				if (MaxWZ - MinWZ > 0.2f)
+				{
+					const double CX = FWbLand::DetailMin + (I + 0.5) * Cell, CY = FWbLand::DetailMin + (J + 0.5) * Cell;
+					const int32 TX = FMath::FloorToInt32(CX / 8.0), TY = FMath::FloorToInt32(CY / 8.0);
+					float SD = 0.0f, Level = 0.0f;
+					Land.Shore(CX, CY, SD, Level);
+					const float Drop = float(Map->WaterDrop);
+					Level = Map->IsWater(TX, TY) ? float(Map->WaterLevel[Map->TileIndex(TX, TY)]) - Drop : FMath::RoundToFloat(Level + Drop) - Drop;
+					const uint32 Base = uint32(Vertices.Num());
+					for (int32 C = 0; C < 4; ++C)
+					{
+						const double X = FWbLand::DetailMin + (I + (C & 1)) * Cell, Y = FWbLand::DetailMin + (J + (C >> 1)) * Cell;
+						FWbMeshVertex V;
+						V.Position = FVector3f(Wb::ToUE(X, Y, Level));
+						V.Normal = FVector3f(0, 0, 1);
+						V.UV = FVector2f(float(X), float(Y));
+						Vertices.Add(V);
+					}
+					Indices.Append({ Base, Base + 1, Base + 2, Base + 1, Base + 3, Base + 2 });
+					continue;
+				}
+				// <<< rail
 				const uint32 A = Vertex(I, J), B = Vertex(I + 1, J), C = Vertex(I, J + 1), D = Vertex(I + 1, J + 1);
 				Indices.Append({ A, B, C, B, D, C });
 			}

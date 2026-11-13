@@ -21,18 +21,28 @@ namespace
 	}
 }
 
-void FWbLineside::Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror)
+void FWbLineside::Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror, uint16 Station, bool bStands)
 {
 	if (Skip.Contains(Mesh)) { return; }
 	Batches.FindOrAdd(Mesh).Add(Frame.ToUE(FVector::ZeroVector, bMirror));
+	Fit.Add(Mesh, Frame, Station, bStands);
 }
 
-void FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir)
+bool FWbLineside::AddIfItFits(FName Mesh, const FWbRailFrame& Frame, const FWbSite& Site)
 {
-	if (Skip.Contains(SignalPost)) { return; }
+	if (Skip.Contains(Mesh)) { return false; }
+	if (Fit.Fouls(Mesh, Frame) || Site.IsWet(Frame.O.X, Frame.O.Y) || Fit.InsideAny(Frame.O + FVector(0, 0, 0.5), TEXT("platform_"))) { return false; }
+	Add(Mesh, Frame, false, 0, true);
+	return true;
+}
+
+bool FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir, const FWbSite& Site)
+{
+	if (Skip.Contains(SignalPost)) { return false; }
 	// 3.2 m left of its track, its front toward the approaching train.
 	FWbRailFrame F = FWbRailFrame::Along(TrackPoint, TravelDir, Up);
 	F.O = TrackPoint - F.X * 3.2;
+	if (Fit.Fouls(SignalPost, F) || Site.IsWet(F.O.X, F.O.Y) || Fit.InsideAny(F.O + FVector(0, 0, 0.5), TEXT("platform_"))) { return false; }
 	FSignal S;
 	S.Frame = F;
 	S.Dir = TravelDir.GetSafeNormal();
@@ -42,11 +52,14 @@ void FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir)
 		if (P.Kind == EWbRailPart::Rotor) { S.ArmAt = P.At; S.ClearDeg = P.ActiveDeg; S.Angle = P.RestDeg; }
 	}
 	Signals.Add(S);
-	Add(SignalPost, F);
+	Add(SignalPost, F, false, 0, true);
+	return true;
 }
 
-void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground)
+void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site)
 {
+	const auto Ground = [&Site](double X, double Y) { return Site.GroundAt(X, Y); };
+	Fit.Begin(Map, Geometry);
 	Skip = Placed;
 	// A lever placed by the map brings its arm with it.
 	if (Skip.Contains(TEXT("prop_rail_point_lever"))) { Skip.Add(TEXT("prop_rail_point_lever_arm")); }
@@ -57,12 +70,15 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	Stats = FStats();
 	const int32 W = Map.width(), H = Map.height();
 
-	// ---- Platforms: a module per platform tile, ramps beyond both ends, a canopy along an island.
-	const auto PlatformSide = [&](int32 X, int32 Y, uint8 Flag, FVector& OutSide, FVector& OutAlong) -> bool
+	// ---- Platforms: a module per platform tile, a canopy along an island.
+	// Everything a station draws stays on the station's own tiles: the ramp down at each end of a platform is
+	// the platform's last tile, never the tile beyond it (which may hold a curve or a turnout today, and
+	// whatever the player builds there tomorrow).
+	const auto PlatformSide = [&](int32 X, int32 Y, uint8 Flag, uint16 Station, FVector& OutSide, FVector& OutAlong) -> bool
 	{
 		if (!Map.has_tile(X, Y)) { return false; }
 		const wb::Tile& Tile = Map.tile(X, Y);
-		if (Tile.station == 0 || (Tile.flags & Flag) == 0) { return false; }
+		if (Tile.station == 0 || (Station != 0 && Tile.station != Station) || (Tile.flags & Flag) == 0) { return false; }
 		const bool bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
 		// A is the west side of a north-south track, the south side of an east-west one.
 		OutSide = bNS ? FVector(-1, 0, 0) : FVector(0, -1, 0);
@@ -77,39 +93,56 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 			for (const uint8 Flag : { wb::kTilePlatformA, wb::kTilePlatformB })
 			{
 				FVector Side, Along;
-				if (!PlatformSide(X, Y, Flag, Side, Along)) { continue; }
+				if (!PlatformSide(X, Y, Flag, 0, Side, Along)) { continue; }
+				const uint16 Station = Map.tile(X, Y).station;
 				const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y)));
 				// An island: the next track over has a platform facing this one.
 				const int32 Nx = X + FMath::RoundToInt32(Side.X), Ny = Y + FMath::RoundToInt32(Side.Y);
-				FVector OtherSide, OtherAlong;
+				FVector S2, A2;
 				const uint8 Facing = Flag == wb::kTilePlatformA ? wb::kTilePlatformB : wb::kTilePlatformA;
-				const bool bIsland = PlatformSide(Nx, Ny, Facing, OtherSide, OtherAlong);
+				const bool bIsland = PlatformSide(Nx, Ny, Facing, Station, S2, A2);
+				// A building behind the platform brings its own apron to the platform's back edge: no fence there.
+				const bool bBuildingBehind = !bIsland && Map.has_tile(Nx, Ny) && Map.tile(Nx, Ny).track == 0 && (Map.tile(Nx, Ny).flags & wb::kTileBlocked) != 0;
+				const bool bPlain = bIsland || bBuildingBehind;
 				const FWbRailFrame F = SideFrame(Centre, Side);
-				Add(bIsland ? FName(TEXT("platform_side_plain_8m")) : FName(TEXT("platform_side_8m")), F);
-				// Ramps where the platform ends. platform_ramp_8m goes after the last module toward the frame's +Y.
-				for (const int32 Step : { 1, -1 })
+				// Which ends of the platform this tile is: the frame's +Y end, its -Y end, both (a platform one tile long) or neither.
+				const bool bEndFwd = !PlatformSide(X + FMath::RoundToInt32(F.Y.X), Y + FMath::RoundToInt32(F.Y.Y), Flag, Station, S2, A2);
+				const bool bEndBack = !PlatformSide(X - FMath::RoundToInt32(F.Y.X), Y - FMath::RoundToInt32(F.Y.Y), Flag, Station, S2, A2);
+				FName Module = bPlain ? FName(TEXT("platform_side_plain_8m")) : FName(TEXT("platform_side_8m"));
+				if (WbSite::Before())
 				{
-					const FVector Next = F.Y * double(Step);
-					const int32 Ex = X + FMath::RoundToInt32(Next.X), Ey = Y + FMath::RoundToInt32(Next.Y);
-					FVector S2, A2;
-					if (PlatformSide(Ex, Ey, Flag, S2, A2) || !Map.has_tile(Ex, Ey)) { continue; }
-					const FVector C2((Ex + 0.5) * 8.0, (Ey + 0.5) * 8.0, Centre.Z);
-					Add(Step > 0 ? FName(TEXT("platform_ramp_8m")) : FName(TEXT("platform_ramp_8m_m")), SideFrame(C2, Side));
+					// As the first build had it: a fenced module on every tile and the ramps on the tiles beyond.
+					Add(bIsland ? FName(TEXT("platform_side_plain_8m")) : FName(TEXT("platform_side_8m")), F, false, Station);
+					for (const int32 Step : { 1, -1 })
+					{
+						const int32 Ex = X + FMath::RoundToInt32(F.Y.X) * Step, Ey = Y + FMath::RoundToInt32(F.Y.Y) * Step;
+						if (PlatformSide(Ex, Ey, Flag, Station, S2, A2) || !Map.has_tile(Ex, Ey)) { continue; }
+						const FVector C2((Ex + 0.5) * 8.0, (Ey + 0.5) * 8.0, Centre.Z);
+						Add(Step > 0 ? FName(TEXT("platform_ramp_8m")) : FName(TEXT("platform_ramp_8m_m")), SideFrame(C2, Side), false, Station);
+					}
+					continue;
 				}
-				// The canopy stands on the island's centre line (the tile edge between the two tracks); placed once, from the A side.
+				if (bEndFwd != bEndBack)
+				{
+					// The ramp is level with the platform at one end of its tile and on the ground 0.4 m short of the other.
+					Module = bEndFwd ? (bPlain ? FName(TEXT("platform_ramp_plain_8m")) : FName(TEXT("platform_ramp_8m")))
+						: (bPlain ? FName(TEXT("platform_ramp_plain_8m_m")) : FName(TEXT("platform_ramp_8m_m")));
+				}
+				Add(Module, F, false, Station);
+				// The canopy stands on the island's centre line (the tile edge between the two tracks); placed once, from the B side.
 				if (bIsland && Flag == wb::kTilePlatformB)
 				{
 					int32 Before = 0, After = 0;
-					FVector S2, A2;
-					while (PlatformSide(X - FMath::RoundToInt32(Along.X) * (Before + 1), Y - FMath::RoundToInt32(Along.Y) * (Before + 1), Flag, S2, A2)) { ++Before; }
-					while (PlatformSide(X + FMath::RoundToInt32(Along.X) * (After + 1), Y + FMath::RoundToInt32(Along.Y) * (After + 1), Flag, S2, A2)) { ++After; }
+					while (PlatformSide(X - FMath::RoundToInt32(Along.X) * (Before + 1), Y - FMath::RoundToInt32(Along.Y) * (Before + 1), Flag, Station, S2, A2)) { ++Before; }
+					while (PlatformSide(X + FMath::RoundToInt32(Along.X) * (After + 1), Y + FMath::RoundToInt32(Along.Y) * (After + 1), Flag, Station, S2, A2)) { ++After; }
 					const int32 Keep = FMath::RoundToInt32(FWbTune::Get().F(TEXT("rail.canopy_margin_tiles"), 3.0f));
 					if (Before >= Keep && After >= Keep)
 					{
 						const FWbRailFrame Cf = FWbRailFrame::Along(Centre + Side * 4.0, Along, Up);
-						Add(TEXT("platform_canopy_8m"), Cf);
-						if (Before == Keep) { Add(TEXT("platform_canopy_end"), Cf.Child(FVector(0, -4, 0))); }
-						if (After == Keep) { Add(TEXT("platform_canopy_end"), FWbRailFrame::Along(Cf.Point(FVector(0, 4, 0)), -Along, Up)); }
+						Add(TEXT("platform_canopy_8m"), Cf, false, Station);
+						// The gable ends close the run at the outer edge of its last module (level tiles on both sides of it).
+						if (Before == Keep) { Add(TEXT("platform_canopy_end"), Cf.Child(FVector(0, -4, 0)), false, Station); }
+						if (After == Keep) { Add(TEXT("platform_canopy_end"), FWbRailFrame::Along(Cf.Point(FVector(0, 4, 0)), -Along, Up), false, Station); }
 					}
 				}
 			}
@@ -136,14 +169,15 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 					bRunsOn = bRunsOn && Map.has_tile(Tx, Ty) && Map.tile(Tx, Ty).track != 0;
 				}
 				if (!bRunsOn) { continue; }
+				// The starter stands at the very end of the station's last tile (beside the foot of the platform
+				// ramp), not out on the next tile.
 				const FVector Dir(Dx * Step, Dy * Step, 0);
-				const FVector End = FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y))) + Dir * 4.0;
-				AddSignal(End + Dir * 10.5, Dir);
+				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y))) + Dir * 3.92, Dir, Site);
 			}
 		}
 	}
 
-	// ---- The viaduct under every bridge run; portals at both mouths of every tunnel.
+	// ---- The bridge under every bridge run, chosen by its clearance; portals at both mouths of every tunnel.
 	for (const wb::present::StructureRun& Run : Geometry.structures)
 	{
 		const bool bEW = Run.axis == wb::kAxisEW;
@@ -152,30 +186,21 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		const double Length = Run.tiles * 8.0;
 		if (Run.layer == wb::kLayerBridge)
 		{
-			for (int32 i = 0; i < Run.tiles; ++i)
-			{
-				Add(TEXT("viaduct_arch_8m"), FWbRailFrame::Along(Start + Along * (i * 8.0 + 4.0), Along, Up));
-			}
-			Add(TEXT("viaduct_abutment"), FWbRailFrame::Along(Start + Along * Length, Along, Up));
-			Add(TEXT("viaduct_abutment"), FWbRailFrame::Along(Start, -Along, Up));
-			// Where the valley is shallow a pier gets a plinth sleeve at the ground or the water line.
-			for (int32 i = 0; i <= Run.tiles; ++i)
-			{
-				const FVector Pier = Start + Along * (i * 8.0);
-				const double G = Ground(Pier.X, Pier.Y);
-				if (G > Run.level - 12.0 && G < Run.level - 5.5)
-				{
-					FWbRailFrame F = FWbRailFrame::Along(Pier, Along, Up);
-					F.O.Z = G + 1.0;
-					Add(TEXT("viaduct_pier_base"), F);
-				}
-			}
+			const FWbBridgePlan Plan = WbBridge::Plan(Run, Site);
+			for (const FWbBridgePlan::FPiece& Piece : Plan.Pieces) { Add(Piece.Id, Piece.Frame); }
+			for (const FString& Problem : Plan.Problems) { Fit.AddProblem(Problem); }
+			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s"), *Plan.Summary);
 		}
 		else if (Run.layer == wb::kLayerTunnel)
 		{
 			// The portal's open air is its -Y, the hill its +Y.
-			Add(TEXT("tunnel_portal_a"), FWbRailFrame::Along(Start + Along * PortalInset(Run.portal_a_m), Along, Up));
-			Add(TEXT("tunnel_portal_a"), FWbRailFrame::Along(Start + Along * (Length - PortalInset(Run.portal_b_m)), -Along, Up));
+			const FWbRailFrame A = FWbRailFrame::Along(Start + Along * PortalInset(Run.portal_a_m), Along, Up);
+			const FWbRailFrame B = FWbRailFrame::Along(Start + Along * (Length - PortalInset(Run.portal_b_m)), -Along, Up);
+			Add(TEXT("tunnel_portal_a"), A);
+			Add(TEXT("tunnel_portal_a"), B);
+			const FString Where = FString::Printf(TEXT("tunnel at tile (%d, %d), %d tiles %s"), Run.x, Run.y, Run.tiles, bEW ? TEXT("east") : TEXT("north"));
+			Fit.AddPortal(A, Where + (bEW ? TEXT(", west mouth") : TEXT(", south mouth")));
+			Fit.AddPortal(B, Where + (bEW ? TEXT(", east mouth") : TEXT(", north mouth")));
 		}
 	}
 
@@ -198,7 +223,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		{
 			if (P.Kind == EWbRailPart::Rotor) { Add(P.Mesh, Lf.Child(P.At).AboutY(FMath::DegreesToRadians(P.RestDeg))); }
 		}
-		if (T.bMainLine) { AddSignal(T.Toe - T.Dir * 14.0, T.Dir); }
+		if (T.bMainLine) { AddSignal(T.Toe - T.Dir * 14.0, T.Dir, Site); }
 	}
 
 	// ---- Along the long plain lines: telegraph poles on one side, mileposts on the other.
@@ -240,13 +265,13 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 			Pole.Z = Up;
 			Pole.Y = FVector(F.Y.X, F.Y.Y, 0).GetSafeNormal();
 			Pole.X = FVector::CrossProduct(Pole.Y, Up);
-			Add(TEXT("prop_rail_telegraph_pole"), Pole);
+			AddIfItFits(TEXT("prop_rail_telegraph_pole"), Pole, Site);
 			if (Index % 4 == 1)
 			{
 				// 3 m from the centre line on the other side, facing the track.
 				FVector Post = F.O - F.X * 3.0;
 				Post.Z = Ground(Post.X, Post.Y);
-				Add(TEXT("prop_rail_milepost"), FWbRailFrame::Along(Post, -Pole.X, Up));
+				AddIfItFits(TEXT("prop_rail_milepost"), FWbRailFrame::Along(Post, -Pole.X, Up), Site);
 			}
 		}
 		// A gradient post where the line starts to climb or fall.
@@ -258,7 +283,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				const FWbRailFrame F = Curve.FrameAt(Curve.S[i]);
 				FVector Post = F.O - F.X * 3.0;
 				Post.Z = Ground(Post.X, Post.Y);
-				Add(TEXT("prop_rail_gradient_post"), FWbRailFrame::Along(Post, FVector(F.X.X, F.X.Y, 0).GetSafeNormal() * -1.0, Up));
+				AddIfItFits(TEXT("prop_rail_gradient_post"), FWbRailFrame::Along(Post, FVector(F.X.X, F.X.Y, 0).GetSafeNormal() * -1.0, Up), Site);
 				i += 8;
 			}
 		}
@@ -271,10 +296,17 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		const FVector TrackPoint = S.Frame.O + S.Frame.X * 3.2;
 		const int32 Tx = FMath::FloorToInt32((TrackPoint.X - S.Dir.X * 12.0) / 8.0), Ty = FMath::FloorToInt32((TrackPoint.Y - S.Dir.Y * 12.0) / 8.0);
 		if (!Map.has_tile(Tx, Ty) || Map.tile(Tx, Ty).station == 0) { continue; }
-		// Abreast of where an engine's tender stands when its train is drawn up at the platform.
-		const FVector Pos = TrackPoint - S.Dir * 28.5 + S.Frame.X * 2.75;
-		Add(TEXT("prop_rail_water_crane"), FWbRailFrame::Along(Pos, S.Frame.X, Up));   // its front (-Y) toward the track
-		break;
+		// Abreast of where an engine's tender stands when its train is drawn up at the platform: on the side
+		// that has room for it (no platform, no other track), and nowhere if neither has.
+		bool bPlaced = false;
+		for (const double SideSign : { 1.0, -1.0 })
+		{
+			const FVector Pos = TrackPoint - S.Dir * 18.0 + S.Frame.X * (2.75 * SideSign);
+			const int32 Cx = FMath::FloorToInt32(Pos.X / 8.0), Cy = FMath::FloorToInt32(Pos.Y / 8.0);
+			if (!Map.has_tile(Cx, Cy) || Map.tile(Cx, Cy).station == 0) { continue; }
+			if (AddIfItFits(TEXT("prop_rail_water_crane"), FWbRailFrame::Along(Pos, S.Frame.X * SideSign, Up), Site)) { bPlaced = true; break; }   // its front (-Y) toward the track
+		}
+		if (bPlaced) { break; }
 	}
 
 	Flush(Owner);

@@ -1,0 +1,24 @@
+# Stills for the site-fit pass on Hollowbrook (bridges by clearance, station ends, the weir, the road bridge):
+#   tools/rail/run.sh sitefit shots 0 --shots game/Content/Data/shots/rail_sitefit.txt --pull all
+# "Before" (the first build's placement): add --tune game/Content/Data/shots/rail_sitefit_before.txt
+# The first is the film's low viaduct angle with the express on the bridge; the _game ones are the player's camera.
+shot viaduct_film dur=2 t=20.5 cam=126,250,5.6 look=204,286,9.5 fov=30 blur=0.8
+shot viaduct_game dur=2 look=204,288 dist=300 bearing=45 pitch=40 fov=15 blur=1
+shot viaduct_side dur=2 look=204,290,6 dist=95 bearing=80 pitch=9 fov=30 blur=0.5
+shot viaduct_pier dur=2 look=204,296,5 dist=30 bearing=60 pitch=10 fov=32 blur=0.3
+shot viaduct_end dur=2 look=204,322,7 dist=42 bearing=110 pitch=14 fov=30 blur=0.3
+shot river_bridge_game dur=2 look=420,204 dist=260 bearing=45 pitch=40 fov=15 blur=1
+shot river_bridge_low dur=2 look=420,204,4 dist=62 bearing=78 pitch=8 fov=30 blur=0.4
+shot river_bridge_pier dur=2 look=420,206,3.5 dist=26 bearing=60 pitch=12 fov=32 blur=0.3
+shot station_game dur=2 look=176,150 dist=320 bearing=45 pitch=40 fov=15 blur=1
+shot station_north_game dur=2 look=172,196 dist=130 bearing=45 pitch=40 fov=15 blur=0.8
+shot station_north dur=2 look=170,193,10 dist=36 bearing=25 pitch=26 fov=30 blur=0.3
+shot station_south dur=2 look=171,96,10 dist=36 bearing=205 pitch=26 fov=30 blur=0.3
+shot station_building dur=2 look=183,152,10.5 dist=34 bearing=60 pitch=22 fov=30 blur=0.3
+shot road_bridge_game dur=2 look=268,288 dist=170 bearing=45 pitch=40 fov=15 blur=0.8
+shot road_bridge_low dur=2 look=268,288,3.5 dist=34 bearing=80 pitch=9 fov=30 blur=0.3
+shot road_bridge_lane dur=2 look=268,286,5.5 dist=26 bearing=350 pitch=20 fov=32 blur=0.3
+shot weir_game dur=2 look=232,288 dist=190 bearing=45 pitch=40 fov=15 blur=0.8
+shot weir_low dur=2 look=232,288,2.6 dist=36 bearing=262 pitch=9 fov=30 blur=0.3
+shot weir_close dur=2 look=232.5,292,2.6 dist=13 bearing=300 pitch=18 fov=34 blur=0.2
+shot tunnel_west dur=2 cam=272,411,17.5 look=302,420,16.2 fov=32 blur=0.4

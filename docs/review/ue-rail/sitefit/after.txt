@@ -1,0 +1,26 @@
+sitefit: made ground for bridge_road_stone_a: the lane runs on from (268.0, 280.0) to (268.0, 280.2) at 4.97 m
+sitefit: made ground for bridge_road_stone_a: the lane runs on from (268.0, 296.0) to (268.0, 295.8) at 4.97 m
+sitefit: bridge_road_stone_a at (268.0, 288.0) stands at 5.00 m
+sitefit: weir_a at (231.9, 276.0) stands at 3.00 m
+sitefit: weir_a at (231.9, 284.0) stands at 3.00 m
+sitefit: weir_a at (231.9, 292.0) stands at 3.00 m
+sitefit: weir_a at (231.9, 300.0) stands at 3.00 m
+sitefit: weir_end_a at (231.9, 308.0) stands at 3.00 m
+sitefit: weir_end_a_m at (231.9, 268.0) stands at 3.00 m
+sitefit: bridge kit 'girder': clearance 0.9 to 5.4 m, springing 0.60 m below the deck, 2 span lengths (longest 16 m), one-piece piers
+sitefit: bridge kit 'arch_low': clearance 5.4 to 10.0 m, springing 4.80 m below the deck, 2 span lengths (longest 16 m), one-piece piers
+sitefit: bridge kit 'viaduct': clearance 10.0 to any m, springing 4.60 m below the deck, 1 span lengths (longest 8 m), piers stacked from 2 shaft units on a base
+sitefit: bridge kit 'viaduct_retired': clearance 12.0 to 17.0 m, springing 4.35 m below the deck, 1 span lengths (longest 8 m), piers part of the span (retired pieces)
+sitefit: bridge at tile (52, 23), 5 tiles north, deck at 6 m: clearance 4.1 m -> kit 'girder': 3 spans (8+16+16), 2 piers, 7 pieces
+sitefit: bridge at tile (25, 31), 10 tiles north, deck at 9 m: clearance 6.0 m -> kit 'arch_low': 5 spans (16+16+16+16+16), 4 piers, 11 pieces
+sitefit: bridge_arch_span_16m at (204.0, 256.0): the loading gauge of the track at (203.6, 247.3) reaches 0.06 m outside the way through it
+sitefit: bridge_arch_abutment at (204.0, 248.0): the loading gauge of the track at (201.6, 240.6) reaches 2.03 m outside the way through it
+sitefit: prop_rail_signal_semaphore_a at (168.8, 203.5) stands 0.21 m inside the loading gauge of the track at (172.0, 204.5)
+sitefit: prop_rail_signal_semaphore_a at (161.4, 189.0) stands 0.46 m inside the loading gauge of the track at (164.1, 188.2)
+sitefit: prop_rail_signal_semaphore_a at (182.5, 58.0) stands 1.01 m inside the loading gauge of the track at (185.0, 59.1)
+sitefit: prop_rail_point_lever at (166.4, 98.5) stands 0.38 m inside the loading gauge of the track at (164.6, 97.5)
+sitefit: prop_rail_point_lever at (158.4, 106.5) stands 0.38 m inside the loading gauge of the track at (156.6, 105.5)
+sitefit: 7 problems (282 things checked against 1549 m of track, 6.4 ms)
+weir: 1 run(s) of falling water, 40.5 m of crest in all, 3402 triangles; the first falls 1.00 m over 4.60 m toward (1, 0), from (231.9, 268.6) to (231.9, 309.1)
+shot list C:\ttd\captures-rail\sitefit-after\shots.txt: 23 shots, 0 events, 46.0 s
+run mode=shots seconds=46.0 fps=60 out=C:\ttd\captures-rail\sitefit-after

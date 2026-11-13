@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "WbObjects.h"
 #include "WbRailAssets.h"
+#include "WbRailSite.h"
 #include "WbRailTrack.h"
 #include "WbTrainRender.h"
 
@@ -17,9 +18,13 @@ class WAYBILL_API FWbLineside
 public:
 	struct FStats { int32 Instances = 0, Components = 0, Signals = 0; };
 
-	/** Ground: the drawn land's height at a map position (metres). */
-	/** Placed: object types the map already places itself (they are drawn by the game's object renderer, not again here). */
-	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground);
+	/**
+	 * Site: the drawn land and water (WbRailSite.h). Every bridge is chosen by its clearance over them.
+	 * Placed: object types the map already places itself (they are drawn by the game's object renderer, not again here).
+	 * Everything laid is also handed to the site-fit check (GetFit()); the caller adds what the map places and runs it.
+	 */
+	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site);
+	FWbSiteFit& GetFit() { return Fit; }
 	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
 	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
 	/**
@@ -47,12 +52,16 @@ private:
 		double ClearDeg = -50.0;
 		double Angle = 0.0, Rate = 0.0;       // degrees, degrees per second
 	};
-	void Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror = false);
-	void AddSignal(const FVector& TrackPoint, const FVector& TravelDir);
+	/** Station: the station that draws it (it must then stay on that station's tiles). bStands: it stands on the ground. */
+	void Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror = false, uint16 Station = 0, bool bStands = false);
+	/** Furniture that is only placed where it fits: clear of every track, not in water, not inside a platform. */
+	bool AddIfItFits(FName Mesh, const FWbRailFrame& Frame, const FWbSite& Site);
+	bool AddSignal(const FVector& TrackPoint, const FVector& TravelDir, const FWbSite& Site);
 	void Flush(AActor* Owner);
 
 	TMap<FName, TArray<FTransform>> Batches;
 	TSet<FName> Skip;
+	FWbSiteFit Fit;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
 	TArray<FSignal> Signals;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Arms;

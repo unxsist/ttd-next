@@ -57,6 +57,7 @@ float FWbTune::F(const TCHAR* Key, float Default) const
 	const FName Name(Key);
 	const FVector4f* V = Values.Find(Name);
 	const float Result = V ? V->X : Default;
+	FScopeLock Lock(&SeenLock);
 	Seen.Add(Name, FVector4f(Result, 0, 0, -1.0f));
 	return Result;
 }
@@ -66,6 +67,7 @@ FLinearColor FWbTune::C(const TCHAR* Key, const FLinearColor& Default) const
 	const FName Name(Key);
 	const FVector4f* V = Values.Find(Name);
 	const FLinearColor Result = V ? FLinearColor(V->X, V->Y, V->Z, V->W) : Default;
+	FScopeLock Lock(&SeenLock);
 	Seen.Add(Name, FVector4f(Result.R, Result.G, Result.B, Result.A));
 	return Result;
 }

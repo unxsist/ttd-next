@@ -23,6 +23,29 @@ struct FWbMapObject
 };
 
 /**
+ * rail (site fit): ground the land shapes for a structure the map places (WbRailSite.h, WbSite::AddPads).
+ *  - Made ground, held level, with a lane on it: the approach to a road bridge. The bridge stands on
+ *    water tiles, its arch in the middle of them; between the bank and the bridge's end the lane
+ *    needs something to run on.
+ *  - A cut (bCut): the river bed lowered under a weir, whose stones go down into it. The map makes a
+ *    weir as a sill in the bed as high as the upper water, which would stand above the crest stones.
+ */
+struct FWbPad
+{
+	FVector2D From = FVector2D::ZeroVector;   // made ground: on the bank, where the lane arrives. A cut: one end of its centre line
+	FVector2D To = FVector2D::ZeroVector;     // made ground: where the structure takes over. A cut: the other end
+	float HalfWidth = 2.9f;                   // of the level top (or the level floor of a cut)
+	float Level = 0.0f;                       // metres
+	uint8 Kind = 12;                          // made ground: the ground drawn on it, the lane's
+	bool bCut = false;
+	// A weir's cut also says where the river's level steps: on the crest line, which lies Crest metres from the
+	// cut's centre line along Down (the way the water falls). Above it the surface is WaterUpper, below WaterLower.
+	FVector2D Down = FVector2D(1.0, 0.0);
+	float Crest = 0.0f;
+	float WaterUpper = 0.0f, WaterLower = 0.0f;   // equal: no step
+};
+
+/**
  * The land as the presentation layer reads it. Filled from the simulation's map (or, until that
  * cannot be loaded, from the stand-in); the renderer never looks at simulation types directly:
  * FWbSimBridge::MakeMapData() is the one place that reads wb::Map.
@@ -41,6 +64,7 @@ struct WAYBILLCORE_API FWbMapData
 	TArray<int8> WaterLevel;    // W*H: surface level of a water tile, or NoWater
 	TArray<uint8> Flat;         // W*H: 1 = show exactly the tile plane (buildings, track, paving)
 	TArray<FWbMapObject> Objects;
+	TArray<FWbPad> Pads;        // rail (site fit): made ground (see FWbPad); presentation only
 
 	// The backdrop: a coarse grid that continues the land beyond the map edge.
 	int32 BackCell = 0, BackX = 0, BackY = 0, BackW = 0, BackH = 0;   // metres; samples per row, rows

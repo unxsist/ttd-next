@@ -69,11 +69,25 @@ a macro (a test enforces all of that).
    compiled inside an Unreal module yet: if Unreal's own settings object to something, tell the
    core's owner rather than patching `core/` locally.
 5. `wb::read_file`, `wb::write_file` and `wb::load_content_dir` use the C runtime (`fopen`).
-   Use them, or read files with Unreal and call `load_objects_text`, `load_vehicles_text`,
-   `finish_content` and `Sim::load_map(text)` with the bytes.
+   Use them, or read files with Unreal and hand the bytes over: `Sim::load_map(text)` for a
+   map, and for the content **`wb::load_content(read, user, &err)`** (`wb/content.h`). That one
+   call is the only way the game should load content: you give it a function that returns the
+   text of a content file by name (from disk, a package or memory), and the core asks for every
+   file it knows, in the order they depend on each other. Do not call the per-file parsers
+   (`load_objects_text`, ...) yourself: a content file added later would be missed, and the
+   roster would fail to load because it names cargo the game never read.
 
-The data files the game needs at run time: `content/objects.wbreg`, `content/vehicles.wbveh`,
-`content/maps/hollowbrook.wbmap`.
+   ```cpp
+   static bool ReadContent(void* user, const char* name, std::string& out) {   // name: "cargo.wbdata", ...
+       return ReadTextFromPackage(static_cast<FMyPak*>(user), name, out);       // false = no such file
+   }
+   wb::ContentPtr content = wb::load_content(&ReadContent, &Pak, &err);
+   ```
+
+The data files the game needs at run time are exactly those `wb::content_file_name(i)` lists
+for `i < wb::content_file_count()` (today `cargo.wbdata`, `bridges.wbdata`, `objects.wbreg`,
+`vehicles.wbveh`, read in that order: the roster names its cargo), all in `content/`, and the
+map (`content/maps/marlvale.wbmap`; `hollowbrook.wbmap` for the M1 scene).
 
 ## 3. Conventions
 
@@ -445,9 +459,8 @@ only the visible ones.
 Everything a player does is a command; everything the screen shows is in the snapshot or in
 an event. Headers: `wb/command.h`, `wb/plan.h`, `wb/tool.h`, `wb/api.h`, `wb/balance.h`.
 
-> **Status.** Every name in this section exists and compiles. What already works is marked
-> "works" in the table at the end of the section; the rest returns `Err::NotImplemented` (or an
-> empty plan) until it is filled in. The table is kept up to date with each commit.
+> **Status.** Everything in this section works and is tested (`core/tests/test_game.cpp` plays
+> a whole game with it). What is simplified against the mechanics specs is listed in 14.8.
 
 ### 14.1 Plans: the ghost and the price
 
@@ -469,8 +482,9 @@ if (plan.ok()) sim.submit(command);    // builds exactly what the plan showed, f
 | `ok()` | no problems: the command would be executed as planned |
 
 `Sim::plan` takes the world lock for a moment (like `validate`); call it when the pointer's
-node changes rather than every frame, though every frame is affordable: a 100-tile drag plans
-in well under a millisecond. `Sim::validate` still exists and returns the plan's total and
+node changes rather than every frame, though every frame is affordable. Measured on the county
+map (Marlvale, 256 x 256): a 140-tile drag takes 0.3 ms in `tool::drag_track` and 0.1 ms in
+`plan`; 150 tiles with a river bridge 0.5 ms and 0.13 ms. `Sim::validate` still exists and returns the plan's total and
 first problem.
 
 A drag's ghost is drawn from the plan's items. Each item is one track piece on one tile; the
@@ -495,18 +509,28 @@ Plan ghost = sim.plan(lay);                              // draw ghost.items, sh
 if (ghost.ok()) sim.submit(lay);
 ```
 
-- **The route** is a run in one of the eight headings, at most one 45 degree bend, then a run
-  in the neighbouring heading. `bend_late` picks the other of the two shapes. If the pointer's
-  node cannot be reached exactly, the route ends at the nearest node that can (returned through
-  `reached`).
+- **The route** is a run along an axis and a run at 45 degrees to it, joined by one bend: by
+  default the axis run comes first, with `bend_late` the diagonal run. If the pointer's node
+  cannot be reached exactly (nodes on north-south and east-west track alternate), the route
+  ends at the nearest node that can (returned through `reached`).
 - **The profile.** Every tile of the route gets a level. Track may climb or fall one level per
   straight tile; diagonals, junctions, platforms and depots are level. The land is never
   changed: each tile gets a **formation** (`Tile::formation`, `formation_level`), which may
-  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Where
-  the ground is further below, the tile becomes a **bridge** deck (`layer` 1); where it is
-  further above, a **tunnel** (`layer` 2). The tool chooses the cheapest profile, with a
-  dislike for gradients; `Profile::StayLevel` keeps the starting level and bridges and tunnels
-  freely. A drag that starts or ends on existing track takes its level there.
+  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Only
+  where the ground or water is further below does the tile become a **bridge** deck (`layer`
+  1), and only where it is further above a **tunnel** (`layer` 2); both are level and straight,
+  and both also carry the route over or under track that is already there. The tool chooses the
+  cheapest profile, with a dislike for gradients (`balance::kProfileLevelCost`,
+  `kProfileBendCost`); `Profile::StayLevel` keeps the starting level. A drag starts at the level
+  of the track at its first node, else at `start_level`, else on the ground; it ends at the
+  level of track at its last node, else at `end_level`, else wherever is cheapest.
+- **When nothing fits** a tile (a house in the way, open water under a diagonal, a slope a
+  diagonal cannot climb) the route is still returned, on the ground there, and the plan names
+  the tile and the reason. The command is empty only when there is no route at all, or the two
+  ends are further apart in height than the track between them can climb.
+- **A limit worth knowing:** diagonal pieces cannot climb. A long diagonal across rolling land
+  therefore fails where the land leaves a 9 m band; the straight part of a dogleg does the
+  climbing. (See 14.8.)
 - **Turnouts** are not built: wherever two pieces of a tile share a node there is one, and the
   track geometry (section 8) shows it. A surcharge is in the price.
 - **Bridges** take the cheapest kind (`Content::bridges`) that can stand that tall, unless
@@ -528,8 +552,19 @@ Prices are in `wb/balance.h` (straight piece 100, diagonal 71, turnout 150, eart
 corner-metre, platform tile 400, depot 1,500, tunnel tile 900 and portal 1,500; bridges by
 kind). Reading what was built: `Tile::formation` / `formation_level` (surface track level:
 `formation_edge_level`), `Tile::bridge` / `bridge_level` / `bridge_kind`, `Tile::tunnel` /
-`tunnel_level`, `Tile::depot`, `Tile::station`. `present::Terrain` already draws the banks and
-cuttings: under a formation the land is at the formation's height.
+`tunnel_level`, `Tile::depot`, `Tile::station`.
+
+**Who draws the earthworks.** The core does not: `present::Terrain` is still the land as it
+lies (plus the M1 rules of section 7), and the track geometry follows the formation, so track
+on a bank is above `Terrain::height` and track in a cutting below it. The engine's land layer
+draws the bank or cutting from each tile's formation (it does today, with 1 in 1.5 sides). If
+this ever moves into `present::Terrain`, it will be announced here first, so that the two do
+not double up.
+
+`LayTrack` checks everything itself, also when it does not come from the tool: reach of fill
+and cut, water, clearances, the abutment rule, and that **rails meet at one level** (two
+pieces that end at the same point from either side at different levels, less than 7 m apart,
+are refused with `Err::FormationDiffers`).
 
 ### 14.3 Lines and trains
 
@@ -545,16 +580,23 @@ sim.submit(cmd::buy_train(line, depot));
   and back), and a **consist**: the list of vehicle types its trains are built to.
   `cmd::buy_train(line, depot)` builds one such train in the depot and charges the sum of the
   vehicles' `VehicleType::price`. Its plan gives the price, seats and length before buying.
-- The train leaves the depot when the way to its first stop is clear, finds its own route over
-  whatever track exists (and takes a free platform when a station has several), stops,
-  unloads and loads, and goes on. At a dead-end station it **turns round**: an engine with a
-  cab at both ends just reverses (5 s); otherwise the engine runs round its train (15 s) and
-  the vehicles that stayed put now face backwards (`TrainView::vehicle_flags`).
-- **More than one train.** New games use station blocks (`cmd::set_rules(1)`, set by the map):
-  the track from one stopping place to the next is one block, and a train only starts when the
-  whole way to its next platform is free. A second train waits (`TrainState::Blocked`,
-  `reason == WaitReason::TrackOccupied`, `blocked_by` = the train in its way). Two trains can
-  share a single line if each station has a platform for each. Path signals come in slice 2.
+- The train leaves the depot when the way to its first stop is clear (its first call is the
+  first stop of the line that track leads to from the depot), finds its own route over whatever
+  track exists (and takes a free platform when a station has several), stops, unloads and
+  loads, and goes on. Where its next stop lies behind it, it **turns round** on arrival, while
+  the passengers board: a train with a cab at what becomes its front just reverses (5 s);
+  otherwise the engine (with its tender) runs round its train (15 s) and the vehicles that
+  stayed put now face backwards (`TrainView::vehicle_flags`, `VehiclePose::reversed`). Event
+  `TrainTurned`. While it leaves the depot it moves at 15 km/h and its rear is still inside
+  (`TrainView::emerged_mm`, `VehiclePose::visible`).
+- **More than one train.** New games use station blocks (`cmd::set_rules(1)`, which the map
+  sets: `rules station_blocks`): the track from one stopping place to the next is one block,
+  and a train only starts when the whole way to its next platform is its own. A second train
+  waits where it stands (at its platform it stays `Dwelling`, in the depot `InDepot`, out on
+  the line `Blocked`) with `reason == WaitReason::TrackOccupied` and `blocked_by` = the train in
+  its way, and looks again every second. Two trains can share a single line only if each
+  station has a platform for each; with one platform at each end they block each other for
+  good, and the reason shows it. Path signals come in slice 2.
 - Ids: `create_line`, `build_platform` (new station), `build_depot` and `buy_train` create
   entities. The id is in the `CmdResult` of `World::execute`; through `Sim::submit` it arrives
   in the next snapshot (`map->lines`, `map->stations`, `map->depots`, `trains`), and for
@@ -562,10 +604,12 @@ sim.submit(cmd::buy_train(line, depot));
 
 ### 14.4 Passengers, mail and money
 
-- Houses (`ObjectType::population > 0`) belong to the nearest **town**. Ten times a month each
-  offers passengers and mail to the stations that reach it, in proportion to the stations'
-  ratings; what no station takes is lost.
-- A station **collects** a cargo once a train that carries it has called, and **accepts** a
+- Houses (`ObjectType::population > 0`) belong to the nearest **town** (`cmd::create_town`, or
+  the map's `town` lines, which come before the objects). Ten times a month each offers
+  passengers and mail to the best-rated station that reaches it; the station's rating is the
+  share that comes, the rest stays at home.
+- A station **collects** a cargo from the moment a train that carries it is bought for a line
+  that calls there (so people are waiting when the first train arrives), and **accepts** a
   cargo when the buildings in reach add up to 100 acceptance points
   (`ObjectType::accept_passengers`, `accept_mail`): roughly a dozen houses.
 - A train unloads what the station accepts (unless it boarded there) and is paid at once:
@@ -602,15 +646,52 @@ leaving) and gives its `load`.
 `wb::write_file` (or Unreal's own file API). A game saved, loaded and continued is identical to
 one that never stopped.
 
-### 14.7 Status
+### 14.7 Starting money
 
-| Part | State |
+`balance::kStartMoney = 150,000`. The sum behind it, at today's prices, for a first line between
+two of the county's places on the Cozy tier:
+
+| | |
 |---|---|
-| Headers, plans as a type, `Sim::plan`, cargo and bridge content, the snapshot fields, the event types | compile; `Sim::plan` works for every existing command |
-| `tool::nearest_node`, `tool::platform`, `tool::depot` | work (return commands) |
-| `LayTrack`, `LiftTrack`, `tool::drag_track`, `tool::drag_remove` | **stub**: `Err::NotImplemented`, empty command |
-| `BuildPlatform`, `BuildDepot`, `RemoveDepot`, `CreateTown`, `LineSetConsist`, `BuyTrain`, `SetRules` | **stub**: `Err::NotImplemented` |
-| Snapshot: `stations`, `towns`, `lines`, `depots`, books, train extras | **present, not yet filled** |
+| 110 to 140 tiles of track | 11,000 to 14,000 |
+| Earthworks on rolling land (measured on Marlvale: 2,700 to 5,600 per line) | about 4,000 |
+| One short river bridge (four tiles of arch over water, measured: 6,630) | about 6,600 |
+| Two stations of 13 tiles (a five-coach train), track included | 13,000 |
+| A depot and its turnout | 1,800 |
+| An express engine with tender, four coaches and a brake coach | 19,200 |
+| **A first line** | **about 57,000** |
+
+150,000 is a little over two and a half first lines: the player can build one, make a
+mistake, and still afford a second line or a second train before the first has earned
+anything. A map's `company` line says what its company starts with; the county should use this
+constant.
+
+### 14.8 Status, and what is simplified
+
+Everything above works. Against the mechanics specs, slice 1 leaves out or simplifies:
+
+| What | Now | Spec |
+|---|---|---|
+| Bridge decks and tunnel bores | level only | may incline one level (01) |
+| Diagonal track | level only | the same in 01; in rolling land this bites (see 14.2) |
+| Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
+| Vehicles beyond the platform | load all the same | do not load (06, 11) |
+| Lines | stations in order, round and round | orders with load and unload flags (11) |
+| What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
+| Waiting cargo | a count per station and cargo | batches with origin and age, transfers (06 4.5, 07 4.4) |
+| Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
+| Vehicle age in the rating | always new | by age (06, 10) |
+| Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |
+| Bridge speed limits (`BridgeKind::top_speed_mm_s`) | not enforced | enforced (03) |
+| A train with no way forward out on the line | reports `NoRoute` | may reverse (05, lost trains) |
+| Trains | cannot return to a depot or be sold | spec 10 |
+| Station spacing, station buildings, catchment by building | none: 12 tiles round every platform tile | 06 4.1 |
+| Terraforming | the M1 command; it refuses any tile with track | on formations (01) |
+| Balance numbers | `wb/balance.h` | content data, by difficulty tier (the Cozy values are used) |
+
+The M1 commands (`build_track`, `build_station`, `build_bridge`, `build_tunnel`) still exist
+for Hollowbrook and old maps: they lay track on the land as it is and derive the formation from
+it. New code should use the slice-1 commands.
 
 ## 15. Not there yet
 
@@ -618,5 +699,6 @@ one that never stopped.
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.
-- Building track does not clear trees that stand in the way (non-blocking objects are ignored).
-- Verified with GCC, Clang and MSVC, but not yet compiled inside an Unreal module (section 2).
+- `LayTrack`, `BuildPlatform` and `BuildDepot` clear the trees, hedges and props that stand on
+  the tiles they build on (and the scattered forest there). The M1 commands still do not.
+- Verified with GCC, Clang and MSVC.

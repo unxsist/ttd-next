@@ -1,0 +1,3 @@
+# One long shot without cuts: the rail review captures (-railshot=<name>) place the camera
+# themselves, and a cut in the director's list would pause the recording while the train runs on.
+shot rail dur=600 look=256,200 dist=620 bearing=0 pitch=40 fov=15 blur=1

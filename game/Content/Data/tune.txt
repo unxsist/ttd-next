@@ -38,7 +38,7 @@ haze.color.autumn = 1.0, 0.82, 0.60
 haze.color.winter = 0.86, 0.91, 1.0
 
 # ---- clouds: fair-weather cumulus low enough to be in the frame of a low shot, bright where the sun is on them
-cloud.cover.spring = -0.14
+cloud.cover.spring = -0.24
 cloud.cover.summer = -0.20
 cloud.cover.autumn = -0.08
 cloud.cover.winter = -0.18
@@ -48,10 +48,12 @@ cloud.height_km = 1.4
 cloud.scale = 120
 cloud.lit = 2.1, 2.15, 2.3
 cloud.base_shade = 0.25
-cloud.shadow.strength = 0.65
+cloud.shadow.strength = 0.55
 
 # ---- camera and grade: natural colour, as a good camera records a contrasty evening
-exposure = -1.2
+exposure = -0.95
+# A low shot looks into bright haze and sky: it is exposed a little under the game's view.
+exposure.low = -0.25
 exposure.winter = -0.55
 exposure.autumn = 0.25
 sun.lux.winter = 1.0

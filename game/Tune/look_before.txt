@@ -2,6 +2,8 @@
 #   tools/look/stills.sh before --tune game/Tune/look_before.txt
 # The first air (one uniform haze beginning just behind the subject), the first steam sprites,
 # and the values game/Content/Data/tune.txt had at commit earlier.
+# (Only light, air, camera and steam: the ground's and the trees' own tints stay as the game has them.)
+cloud.engine_material = 0
 look.legacy = 1
 steam.legacy = 1
 sun.lux = 9.5
@@ -32,20 +34,3 @@ grade.saturation = 0.80
 grade.contrast = 1.06
 bloom = 0.35
 cloud.shadow.strength = 0.85
-grass.spring = 0.80, 0.80, 0.66
-grass.summer = 0.74, 0.77, 0.60
-grass.autumn = 0.86, 0.78, 0.54
-grass.winter = 0.80, 0.76, 0.62
-foliage.spring = 0.82, 0.84, 0.72
-foliage2.spring = 0.78, 0.86, 0.68
-foliage.summer = 0.68, 0.74, 0.58
-foliage2.summer = 0.64, 0.74, 0.54
-foliage.autumn = 1.55, 0.86, 0.32
-foliage2.autumn = 1.85, 1.22, 0.30
-lumen.final_gather = 1
-lumen.scene_lighting = 1
-lumen.scene_detail = 1
-lumen.reflection = 1
-lumen.view_distance_m = 3000
-backdrop.trees_per_cell = 24
-backdrop.tree_reach_m = 1100

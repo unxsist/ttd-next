@@ -407,7 +407,12 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
 	}
 	bBuilt = true;
-	if (Mode == TEXT("map") && !MapName.IsEmpty()) { ScanLaps(MapName); }   // look: the film's lap clock
+	if (Bridge)   // look: the film's lap clock
+	{
+		FString MapName = TEXT("hollowbrook");
+		FParse::Value(Cmd, TEXT("map="), MapName);
+		ScanLaps(MapName);
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
 	return !Snap->trains.empty();
 }
@@ -761,8 +766,9 @@ void AWbRailWorld::ScanLaps(const FString& MapName)
 
 double AWbRailWorld::GetLapSeconds() const
 {
-	if (!bBuilt || LapStarts.Num() == 0) { return -1.0; }
-	const double Now = double(WarpTicks) + SimSeconds * 30.0;
+	if (!bBuilt || !Sim || LapStarts.Num() == 0) { return -1.0; }
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	const double Now = Snap ? double(Snap->tick) : 0.0;
 	double Best = -1.0;
 	for (const int64 Start : LapStarts) { if (double(Start) <= Now) { Best = (Now - double(Start)) / 30.0; } else { break; } }
 	return Best;
@@ -770,9 +776,15 @@ double AWbRailWorld::GetLapSeconds() const
 
 void AWbRailWorld::WarpToLap(double LapSeconds)
 {
-	if (!bBuilt || !Sim || LapStarts.Num() == 0) { return; }
-	SimThread.AdvanceTo(SimSeconds, true);   // every due tick has run; from here until we return the thread is idle and we step ourselves
-	const int64 Now = WarpTicks + int64(SimThread.GetCompletedTicks());
+	// On the game's map the one simulation is the bridge's, and its clock is the game's: the railway is
+	// run forward by moving that clock (in lockstep, so every tick has run when the call returns).
+	if (!bBuilt || !Sim || !Bridge || LapStarts.Num() == 0) { return; }
+	const double TickSeconds = 1.0 / (30.0 * FMath::Max(Bridge->GetSpeed(), 1e-3));
+	Bridge->SetHold(false);
+	Bridge->Advance(0.0, true);
+	std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	if (!Snap) { return; }
+	const int64 Now = int64(Snap->tick);
 	const int64 Offset = FMath::RoundToInt64(LapSeconds * 30.0);
 	int64 Target = -1;
 	for (const int64 Start : LapStarts) { if (Start + Offset > Now) { Target = Start + Offset; break; } }
@@ -783,7 +795,7 @@ void AWbRailWorld::WarpToLap(double LapSeconds)
 	}
 	const int64 Replay = FMath::Min<int64>(Target - Now, FMath::RoundToInt64(FWbTune::Get().F(TEXT("film.replay_seconds"), 14.0f) * 30.0));
 	const int64 Skip = Target - Now - Replay;
-	if (Skip > 0) { Sim->Step(int(Skip)); }
+	if (Skip > 0) { Bridge->Advance((double(Skip) - 0.5) * TickSeconds, true); }
 	std::vector<wb::Event> Events;
 	Sim->DrainEvents(Events);
 	Steam.Reset();
@@ -798,11 +810,15 @@ void AWbRailWorld::WarpToLap(double LapSeconds)
 	const AWbSky* Sky = AWbSky::Get(this);
 	const FVector SunDir = Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal();
 	const double Dt = 1.0 / 30.0;
-	for (int64 i = 0; i < Replay; ++i)
+	uint32 LastTick = Snap->tick;
+	for (int32 Guard = 0; Guard < 4000; ++Guard)
 	{
-		Sim->Step(1);
-		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
-		if (!Snap || !Snap->map) { continue; }
+		Snap = Sim->Snapshot();
+		if (!Snap || int64(Snap->tick) >= Target) { break; }
+		Bridge->Advance(TickSeconds, true);
+		Snap = Sim->Snapshot();
+		if (!Snap || !Snap->map || Snap->tick == LastTick) { continue; }
+		LastTick = Snap->tick;
 		Trains.Update(*Snap, 1.0, Dt);
 		Events.clear();
 		Sim->DrainEvents(Events);
@@ -811,9 +827,10 @@ void AWbRailWorld::WarpToLap(double LapSeconds)
 			if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
 		}
 		Lineside.Update(Trains, Dt);
-		Steam.Update(Trains, Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), SunDir, Sky ? Sky->GetState().SunLux : 10.0f, i + 1 == Replay);
+		Steam.Update(Trains, Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), SunDir, Sky ? Sky->GetState().SunLux : 10.0f, int64(Snap->tick) >= Target);
 	}
-	WarpTicks += Target - Now;
+	SimSeconds = Bridge->GetSimSeconds();
+	Bridge->SetHold(bHoldForCapture);
 	bHaveSmoothLook = false;
 	UE_LOG(LogWb, Display, TEXT("LogWb: look: railway run forward %.1f s to lap second %.2f (tick %lld)"), double(Target - Now) / 30.0, LapSeconds, Target);
 }

@@ -28,7 +28,7 @@ struct FWbRailVehicleInfo
 /** Somewhere along the line worth a shot. Map metres; Bearing is the compass direction of the track there. */
 struct FWbRailPoiInfo
 {
-	FName Kind;       // station, junction, viaduct, tunnel_west, tunnel_east, curve_tight, curve_generous, gradient, siding_end
+	FName Kind;       // junction, viaduct, tunnel_west/east/south/north; the test layout adds station, curve_tight, curve_generous, gradient, siding_end
 	FVector Position = FVector::ZeroVector;
 	double Bearing = 0.0;
 };
@@ -117,6 +117,7 @@ private:
 	FVector SmoothLook = FVector::ZeroVector;
 	bool bHaveSmoothLook = false;
 	bool bShotStarted = false;
+	bool bChimneysLit = false;
 	FVector ShotOrigin = FVector::ZeroVector, ShotForward = FVector::ForwardVector, ShotSide = FVector::RightVector;
 
 	// running averages for the report

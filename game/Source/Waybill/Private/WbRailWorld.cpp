@@ -258,6 +258,38 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		if (Type < Content.objects.size()) { Placed.Add(FName(UTF8_TO_TCHAR(Content.objects[Type].id.c_str()))); }
 	}
 	Lineside.Build(this, Map, Geometry, Track, Placed, [](double X, double Y) { return GroundAt(X, Y); });
+
+	// Smoke from the chimneys of the map's buildings (anchors named chimney_*): about one hearth in three is lit.
+	if (!bChimneysLit && FWbTune::Get().F(TEXT("steam.chimneys"), 1.0f) > 0.5f)
+	{
+		bChimneysLit = true;
+		int32 Lit = 0;
+		for (wb::u32 i = 0; i < Map.objects.slot_count() && Lit < 40; ++i)
+		{
+			if (!Map.objects.alive_at(i)) { continue; }
+			const wb::MapObject& Object = Map.objects.at(i);
+			if (Object.type >= Content.objects.size() || Content.objects[Object.type].category != wb::ObjCategory::Building) { continue; }
+			const wb::ObjectType& Type = Content.objects[Object.type];
+			const FWbRailAssetDef& Def = WbRail::Asset(FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str())));
+			if (!Def.bValid) { continue; }
+			// Quarter turns counter-clockwise; at 0 the front faces south.
+			const double Turn = (Object.rot & 3) * UE_DOUBLE_HALF_PI;
+			const FVector Front(FMath::Sin(Turn), -FMath::Cos(Turn), 0.0);
+			const FVector Origin(Object.x_mm / 1000.0, Object.y_mm / 1000.0, GroundAt(Object.x_mm / 1000.0, Object.y_mm / 1000.0));
+			const FWbRailFrame Frame = FWbRailFrame::Facing(Origin, Front, FVector::UpVector);
+			int32 Index = 0;
+			for (const TPair<FName, FVector>& Anchor : Def.Anchors)
+			{
+				if (!Anchor.Key.ToString().StartsWith(TEXT("chimney"))) { continue; }
+				if (((Object.variant >> (Index++ * 3)) % 3) == 0)
+				{
+					Steam.AddChimney(Frame.Point(Anchor.Value) + FVector(0, 0, 0.1), 0.7f + 0.1f * float(Object.variant % 4));
+					++Lit;
+				}
+			}
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d chimneys smoking"), Lit);
+	}
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
@@ -435,6 +467,26 @@ TArray<FWbRailPoiInfo> AWbRailWorld::GetPointsOfInterest() const
 	for (const FWbRailPoi& P : Sim->Pois())
 	{
 		Out.Add({ FName(UTF8_TO_TCHAR(P.Kind.c_str())), FVector(P.X, P.Y, P.Z) + WbRail::Origin(), P.Bearing });
+	}
+	if (Out.Num() > 0) { return Out; }
+	// A loaded map names no places: they are read off the track. Bridges, tunnel mouths, turnouts.
+	const FVector O = WbRail::Origin();
+	for (const wb::present::StructureRun& Run : Geometry.structures)
+	{
+		const bool bEW = Run.axis == wb::kAxisEW;
+		const FVector Along = bEW ? FVector(1, 0, 0) : FVector(0, 1, 0);
+		const FVector Start = bEW ? FVector(Run.x * 8.0, (Run.y + 0.5) * 8.0, Run.level + 0.45) : FVector((Run.x + 0.5) * 8.0, Run.y * 8.0, Run.level + 0.45);
+		const double Length = Run.tiles * 8.0, Bearing = bEW ? 90.0 : 0.0;
+		if (Run.layer == wb::kLayerBridge) { Out.Add({ TEXT("viaduct"), Start + Along * (Length * 0.5) + O, Bearing }); }
+		else if (Run.layer == wb::kLayerTunnel)
+		{
+			Out.Add({ bEW ? FName(TEXT("tunnel_west")) : FName(TEXT("tunnel_south")), Start + Along * FWbLineside::PortalInset(Run.portal_a_m) + O, Bearing });
+			Out.Add({ bEW ? FName(TEXT("tunnel_east")) : FName(TEXT("tunnel_north")), Start + Along * (Length - FWbLineside::PortalInset(Run.portal_b_m)) + O, Bearing });
+		}
+	}
+	for (const FWbRailTrack::FTurnout& Turnout : Track.GetTurnouts())
+	{
+		Out.Add({ TEXT("junction"), Turnout.Toe + FVector(0, 0, 0.45) + O, FMath::RadiansToDegrees(FMath::Atan2(Turnout.Dir.X, Turnout.Dir.Y)) });
 	}
 	return Out;
 }

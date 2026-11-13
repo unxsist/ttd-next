@@ -1,6 +1,7 @@
 #include "WbSimBridge.h"
 #include "WbRailSim.h"
 #include "WbSimThread.h"
+#include "WbUiSimHost.h"
 
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -270,6 +271,14 @@ void FWbSimBridge::AttachRail(FWbRailSim& Rail)
 	if (Impl->Sim)
 	{
 		Rail.Attach(Impl->Sim.Get(), Impl->Content);
+	}
+}
+
+void FWbSimBridge::AttachUi(FWbUiSimHost& Host)
+{
+	if (Impl->Sim)
+	{
+		Host.Attach(Impl->Sim.Get());
 	}
 }
 

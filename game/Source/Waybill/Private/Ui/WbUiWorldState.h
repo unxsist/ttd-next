@@ -120,4 +120,21 @@ struct FWbUiWorldState
 	uint64 SunRead = 0;
 
 	FString TestAlert;              // a vehicle id: scripts force an alert on it to exercise the callout and the edge arrow
+
+	// ---- playing (slice 1) ----
+	uint8 Company = 0;              // the player's company
+	// What the simulation does not keep: a number for a line and a train until they are named, a line's colour.
+	TMap<uint32, int32> LineNumber, LineColour, TrainNumber;
+	int32 LinesSeen = 0, TrainsSeen = 0;
+	TMap<uint32, bool> TownVisited; // to tell the first train's arrival from a town that had one already
+	// A line that was asked for and has not appeared in a snapshot yet, and what to do with it when it does.
+	struct FPendingLine { bool bOn = false; TArray<int32> Types; uint32 Depot = 0xFFFFFFFFu; FString Name; double Since = 0.0; TSet<uint32> Known; };
+	FPendingLine Pending;
+	// A train asked for with a new line: the simulation sells a train only for a line with two stops, so it
+	// is bought when the player has given the line its stations and finishes.
+	struct FBuyWhenReady { bool bOn = false; uint32 Line = 0xFFFFFFFFu, Depot = 0xFFFFFFFFu; };
+	FBuyWhenReady BuyWhenReady;
+	// Where a new game opens: the largest town (until the simulation publishes its towns: the thickest cluster of houses).
+	FVector2D MainPlace = FVector2D::ZeroVector;
+	bool bHaveMainPlace = false, bCameraPlaced = false;
 };

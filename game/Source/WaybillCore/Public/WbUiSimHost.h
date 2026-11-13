@@ -12,12 +12,14 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #if defined(WB_CORE_IN_UNREAL)
 #include "HAL/Platform.h"   // DLLEXPORT, which WAYBILLCORE_API expands to
 #endif
 
 #include "wb/api.h"
+#include "wb/tool.h"
 
 #if !defined(WAYBILLCORE_API)
 #define WAYBILLCORE_API
@@ -37,6 +39,23 @@ public:
 	bool IsRunning() const { return Sim_ != nullptr; }
 	void Step(int Ticks);
 	std::shared_ptr<const wb::Snapshot> Snapshot() const;
+
+	// ---- Playing (slice 1): everything the player does is a command (docs/core/api.md, section 14) ----
+	/** What the command would build and cost, and every problem it has. Changes nothing. */
+	wb::Plan Plan(const wb::Command& Command) const;
+	/** Hands the command to the simulation; it applies at the start of its next tick. */
+	void Submit(const wb::Command& Command);
+	/** The whole game as bytes, and back (the simulation must not be stepping: the caller holds the game). */
+	bool Save(std::vector<wb::u8>& Out) const;
+	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */
+	static const char* ErrText(wb::Err Code);
+	/**
+	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
+	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.
+	 */
+	wb::Command DragTrack(int X0Mm, int Y0Mm, int X1Mm, int Y1Mm, bool bBendLate, bool bRemove) const;
+	wb::Command Platform(int TileX, int TileY, bool bNorthSouth, int Length) const;
+	wb::Command Depot(int TileX, int TileY, int EntryEdge) const;
 
 	/** A point on the track under a train, BehindM metres behind its head: position and travel direction in map metres. */
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);

@@ -1,0 +1,23 @@
+# A first look at the county a new game starts on, with the slice's interface.
+#   tools/ui/ue_run.sh marl tools/ui/ue_scripts/marlvale.txt --res 1920x1080 -map=marlvale
+capture off
+mode real
+cam set 984 760 45 40 900
+wait 420
+jshot c0_madderbridge
+xkey B
+wait 20
+jshot c1_books
+xkey B
+xkey L
+wait 20
+jshot c2_lines
+xkey L
+cam to 1024 1024 45 55 2300
+wait 200
+jshot c3_county
+xkey Two
+wait 10
+jshot c4_tool_station
+xkey Escape
+quit

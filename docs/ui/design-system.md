@@ -261,8 +261,11 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
   notifications, postcard mode, menu; the next goal with its progress stands left of them **only once there is
   a goal**, and the bell carries a count **only while the simulation reports something**. The three groups stay
   left, centred and right at any width.
-- **Build bar**: centred, 8 px above the bottom edge. Select, eight build tools (digits 1 to 8), a divider, the
-  five windows a player opens most (letters). The active tool shows an accent bar on its top edge.
+- **Build bar**: centred, 8 px above the bottom edge. Select, the build tools (digits in bar order), a divider,
+  the windows a player opens most (letters). The active tool shows an accent bar on its top edge. **The bar
+  holds only what the game can do**: in the first playable slice that is Track 1, Station 2, Depot 3, Remove 4,
+  then Buy a train V, Lines L, Finances B. The prototype's fuller bar (signals, road, land, trees; the Gazette,
+  the network diagram) is where it grows to; a tool or window joins the bar when it works.
 - **Tool options**: a 38 high strip directly above the build bar, only while a tool is active: the tool's
   options (Q W E R T), then what is being built and **the cost as you go** ("£120 per tile" at rest,
   "14 tiles · £1,680" while dragging, and the same figures at the pointer).
@@ -344,13 +347,41 @@ thing in the world.
   Nothing in the world has a tooltip: what the world has to say is on its tag, which is anchored. So no tooltip
   can be left behind when the world moves.
 
+### 4.5 Playing: the first slice
+
+What a player needs to go from an empty county to a train that earns, each at the prototype's standard and
+on the simulation's numbers only.
+
+- **Start screen**: one pane over the living diorama: New game (N), Continue (C) and Load (L) once the game can
+  load, Quit (Q). No options wall. The camera's keys still work behind it.
+- **Tools**: a digit takes the tool in hand, Escape or a right-click puts it away. The ghost, the price by the
+  pointer and the problems are drawn in the world; the strip above the bar names the tool and what the drag
+  costs, and the balance in the top bar moves when something is built, with the month's result beside it.
+- **The depot's window** (a click on a depot, or V): what the roster offers this year, one row each with what
+  it carries and its price; a click adds it to the train (an engine goes in front and brings the tender it
+  needs). The train is drawn as blocks (a click takes one off) with its seats, mail room, top speed, length,
+  running cost and price; one button buys it. The prototype's catalogue is the design, cut to what works.
+- **A line** is made by clicking its stations in the world in order: while one is being drawn every station
+  shows its name, a strip above the bar says what has been clicked and what to do next, Enter finishes. The
+  game sells a train only for a line with two stops, so a train asked for with a new line is bought when
+  the line is finished, and a snack says so. A line has a name (click it and type) and one of eight colours.
+- **Why the balance moved**: Finances (B) is the simulation's books, this month and last: fares and mail,
+  building, trains bought, running the trains, upkeep, the result, what is in the bank. The lines table, the
+  line's window and the train's window say what each earned and cost in the same two months.
+- **A text field** is a name shown as text until it is clicked: then a well with an accent border and a
+  caret; Enter or a click elsewhere keeps the new name, Escape the old one. While one is being typed into no
+  hotkey fires and the camera gets no key.
+- **When the game says no** (not enough money, a line that needs a second stop), its own sentence appears in a
+  snack where the player is looking. Nothing fails silently.
+- **News**: a toast only for something the simulation reports: the first train to reach a town.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build
   tools are the digits **1 to 8** in bar order; the options of the active tool are **Q W E R T** in strip order,
   so every build action is "a digit, then a letter" under the left hand. Windows are letters that name them:
-  **V** vehicles, **L** lines, **B** finances ("the books"), **G** the Gazette, **N** network diagram, **M** full
-  map, **P** postcard mode. **H** hides and shows every world label; **C** makes the camera follow the vehicle of
+  **V** buy a train (the depot's window), **L** lines, **B** finances ("the books"), **P** postcard mode; and when
+  they exist, **G** the Gazette, **N** network diagram, **M** full map. **H** hides and shows every world label; **C** makes the camera follow the vehicle of
   the front window.
 - **The camera's keys are the camera's.** W A S D and the arrows pan, Q and E turn, R and F tilt, Z and X zoom,
   Home returns. No window or tool takes one of these while no tool is in hand (finances was F and opened over a

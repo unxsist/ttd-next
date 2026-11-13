@@ -17,6 +17,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"   // ui: ParseOption, for the travel option above
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -179,6 +180,13 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		{
 			FString MapName = TEXT("hollowbrook"), Error;
 			FParse::Value(Cmd, TEXT("map="), MapName);
+			// >>> ui (interface engineer): a new game, or the way back to the main menu, arrives as a travel option of
+			// this same level (UGameplayStatics::OpenLevel(..., "map=<name>")), and wins over the command line.
+			{
+				const FString Travel = UGameplayStatics::ParseOption(Options, TEXT("map"));
+				if (!Travel.IsEmpty()) { MapName = Travel; }
+			}
+			// <<< ui
 			Sim = MakeUnique<FWbSimBridge>();
 			if (Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error))
 			{

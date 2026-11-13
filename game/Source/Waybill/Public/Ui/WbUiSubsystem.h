@@ -46,6 +46,20 @@ public:
 	/** Takes the main camera to a place in map metres and lets go of whatever it was following. */
 	void GoTo(const FVector2f& MapM);
 	TSharedPtr<IInputProcessor> GetInput() const { return Input; }
+
+	// ---- for the world's build tools (the engine side draws the ghost and the price and submits the command) ----
+	/** The tool in hand: "track", "station", "depot", "remove", or empty for none; and its option (the strip above the bar). */
+	FString GetTool() const;
+	int32 GetToolOption() const;
+	/** Called whenever the bar, a hotkey, Escape or a right-click changes the tool in hand. */
+	DECLARE_MULTICAST_DELEGATE_TwoParams(FOnToolChanged, const FString& /*Tool*/, int32 /*Option*/);
+	FOnToolChanged OnToolChanged;
+	/** The world's tools put the tool away themselves (after a depot is placed, say) or take one in hand. */
+	void SetTool(const FString& Tool, int32 Option = 0);
+	/** While a tool is being dragged: how much it is building and what it costs, for the strip above the bar (0 pieces: at rest). */
+	void SetToolReadout(int32 Pieces, int64 Cost);
+	/** True while the pointer is over a pane of the interface or the interface holds the mouse: the tools must not act on that press. */
+	bool IsPointerOverUi() const;
 	/** Called by the root widget: runs one interface frame and hands the draw list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }
@@ -72,6 +86,11 @@ private:
 	FVector LiveEye(const FString& LiveId, const FVector& Target, const FVector& Dir, float DeltaTime);
 	void OpenDemoLayout();
 	bool Expect(const TArray<FString>& A);
+	/** What the player asked for, as commands to the simulation. False with a sentence when it cannot be done. */
+	bool HandleAction(const struct FWbUiAction& Action, FString& OutProblem);
+	bool HandleGameAction(const struct FWbUiAction& Action, FString& OutProblem);
+	/** Scripts play the part of the world's build tools: "core track|platform|depot ..." plans and submits a building command. */
+	void CoreCommand(const TArray<FString>& A);
 	UTexture* LiveTextureFor(const FString& VehicleId, int32 W, int32 H);
 	void UpdateLiveViews();
 	void ApplyLiveSettings(USceneCaptureComponent2D* Capture) const;
@@ -90,6 +109,7 @@ private:
 	 */
 	int32 Mode = 2;
 	bool bUiOff = false;          // scripts: draw nothing at all (the "no interface" side of a measurement)
+	bool bPlaceCamera = false;    // a new game: the view is placed on the largest town once the map is read
 	TSharedPtr<SWidget> Root;
 	TSharedPtr<IInputProcessor> Input;
 	FDelegateHandle ShotHandle;

@@ -417,6 +417,7 @@ float FWbUi::BtnWidth(const FString& Label, const TCHAR* Icon, const TCHAR* Key,
 bool FWbUi::Btn(uint32 Id, const FWbRect& R, const FString& Label, const TCHAR* Icon, EWbBtn Style, const FWbTip* T, const TCHAR* Key, int32 Size, bool bOn, bool bDisabled)
 {
 	bool bHover = false, bHeld = false;
+	Marks.Add(Label, R);
 	const bool bClicked = !bDisabled && Click(Id, R, &bHover, &bHeld);
 	if (bHover && T) { Tip(R, *T); }
 	const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, Theme.Ms(TEXT("t-hover"), 80.0f));

@@ -30,7 +30,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 13016256,
+ "bytes": 13014656,
  "problems": [],
  "notes": "Tall viaduct, the abutment with its wing walls: origin on the run's end at deck level, +Y into the bank. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
@@ -38,11 +38,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 23.2,
-  "coverage": 0.672,
-  "area_m2": 1311.7,
+  "px_per_m": 23.3,
+  "coverage": 0.677,
+  "area_m2": 1310.21,
   "borrowed_faces": 0,
-  "seconds": 5.3,
+  "seconds": 5.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -57,7 +57,7 @@
   "mean": [
    0.105,
    0.03,
-   0.132,
+   0.131,
    0.706
   ]
  },
@@ -75,8 +75,23 @@
   "shaft_unit_m": 4.0,
   "into_bank_m": 10.5,
   "base_depth_m": 17.0,
-  "half_width_m": 9.59
+  "half_width_m": 9.59,
+  "clear_width_m": 4.402
  },
  "age": 0.7,
- "damp": 0.6
+ "damp": 0.6,
+ "track_openings": [
+  {
+   "min": [
+    -2.2,
+    -100.0,
+    -0.05
+   ],
+   "max": [
+    2.2,
+    100.0,
+    100.0
+   ]
+  }
+ ]
 }

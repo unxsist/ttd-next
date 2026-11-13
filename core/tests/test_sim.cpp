@@ -5,6 +5,7 @@
 #include "test_util.h"
 
 #include "wb/present/object.h"
+#include "wb/present/terrain.h"
 
 using namespace wb;
 
@@ -638,6 +639,43 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
     }
     WB_EXPECT(stepping >= 14 && stepping <= 22);
     WB_EXPECT_EQ(stones_wrong, 0);
+    // About one sheep in six lies down, and never alone: another sheep is within 10 m of her.
+    // An angler stands where his float can ride: his feet 0.2 to 0.4 m above the water (his
+    // sidecar's water_below_m is 0.30), and water, not bank, 3 m in front of him.
+    present::Terrain land;
+    land.build(m);
+    int sheep = 0;
+    int lying = 0;
+    int anglers = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& type = w.content->objects[o.type];
+        if (type.id.rfind("animal_sheep", 0) == 0) ++sheep;
+        if (type.id == "animal_sheep_c") {
+            ++lying;
+            bool company = false;
+            for (u32 k = 0; k < m.objects.slot_count(); ++k) {
+                if (k == i || !m.objects.alive_at(k)) continue;
+                const MapObject& other = m.objects.at(k);
+                company = company || (w.content->objects[other.type].id.rfind("animal_sheep", 0) == 0 && std::hypot((other.x_mm - o.x_mm) / 1000.0, (other.y_mm - o.y_mm) / 1000.0) < 10.0);
+            }
+            WB_EXPECT(company);
+        }
+        if (type.id == "person_angler_a") {
+            ++anglers;
+            const double x = o.x_mm / 1000.0;
+            const double y = o.y_mm / 1000.0;
+            const Tile& tile = m.tile(o.x_mm / kTileMm, o.y_mm / kTileMm);
+            WB_EXPECT_EQ(tile.ground, static_cast<u8>(Ground::Water)); // on the bank's slope: a water tile's dry margin
+            const double above = land.height(x, y) - tile.water_level;
+            WB_EXPECT(above > 0.2 && above < 0.4);
+            const double yaw = present::object_yaw_deg(o, type) * 3.14159265358979 / 180.0;
+            WB_EXPECT(land.height(x + 3.0 * std::sin(yaw), y - 3.0 * std::cos(yaw)) < tile.water_level - 0.15);
+        }
+    }
+    WB_EXPECT(lying * 8 >= sheep && lying * 4 <= sheep);
+    WB_EXPECT_EQ(anglers, 3);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

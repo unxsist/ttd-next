@@ -69,6 +69,35 @@ under the lower water; rubble wing walls that rise out of the banks and sink bac
 fallen, ferns in the joints; a bar of silt and shingle below one wall; the sluice as it was. The white water in
 these images is a review prop.
 
+### After the engine: three corrections (13 November)
+
+The kits and the weir were imported and seen in Unreal (`docs/review/ue-rail/sitefit/`). Three things came back.
+
+- **The way through the arch abutment was 3.54 m, not 4.4 m**: its end pillars' caps reached in to 1.768 m and the
+  express rubbed them. The pillars now stand wholly outside the way through (wider than the wall only outward and
+  along the track), the parapet copings of every stone piece no longer oversail on the track side, and the ivy is
+  kept off it. Measured on the exported meshes, nothing above the deck stands nearer the centre line than 2.200 m on
+  any span or abutment of the three kits (arch 4.400 m clear, tall viaduct 4.402 m, girders 4.406 m). Every span and
+  abutment sidecar carries `track_openings` and `bridge_kit.clear_width_m`, and the generator now refuses to export
+  a piece that breaks it. `footbridge_a` and `goods_shed_a` carry the contract's boxes too.
+- **The weir's end walls stopped in the water**, because in the engine the tile under each end is water, not bank.
+  Each wing wall now returns square into the bank at both ends, runs 2.6 m beyond the slot's edge and sinks into the
+  ground, and the pocket behind it is made ground up to the copings (new slot `m_earth`, the library's trodden
+  earth). The review site now has water under the end tiles as the engine does.
+
+  ![from the bank behind the +X end: no water behind the wall](site_weir_06_behind_the_wall.jpg)
+  ![the same end from below the fall](site_weir_07_behind_the_wall_below.jpg)
+  ![the sluice end from behind](site_weir_08_behind_the_sluice_end.jpg)
+
+- **The ferns were flat cut-outs.** Each frond is now a thin arched stalk with a row of separate leaflets down each
+  side (about 600 triangles a fern). The flora set has no fern to borrow.
+
+  ![ferns in the wing wall's joints](site_weir_09_ferns.jpg)
+
+Also: the sill's lifted stones broke the pond's surface by a centimetre or two and showed in the engine as a row of
+bright green squares along the crest; every sill stone now lies at least 3 cm under the pond. The `water` block
+carries `run_x`, `lip_z`, `toe_z` and `dish_m`.
+
 ### The road bridge and the platform ends
 
 ![Bridge Street's bridge: the lane 3.0 m over the river](site_road_02_near.jpg)
@@ -79,6 +108,9 @@ these images is a review prop.
 Mine and harsh. **None of this has been seen in Unreal**: the engine still lays the old viaduct until it switches
 to the kits, and the weir has never had the engine's water on it.
 
+- **The weir's ends** (after the engine round): the made ground behind the walls is a plain apron of trodden earth
+  two metres wide with a ring of copings round it, neat where an old bank would be ragged; nothing but a few tufts
+  grows on it. The ferns are real fronds now but sparse and all of one kind.
 - **The weir** now reads as a weir from the game camera: one low wet slope with a bright lip, tied into both banks.
   It is still unproven where it matters: the sheet, the streaks and the foam are the engine's, on the slots ending in
   `_wet`, and what is shown here is my prop. The copings of the wing walls are still slabs more than stones; the

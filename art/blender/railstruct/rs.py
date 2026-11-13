@@ -66,6 +66,7 @@ MATS = {
     "m_cobble_wet": dict(color=(0.17, 0.155, 0.13), rough=0.30, tex="cobblestone"),   # a weir's glacis of pitched setts, under the sheet: the library's worn setts
     "m_stone_rubble": dict(color=STONE_FLAT, rough=0.85, tex="stone_rubble"),         # coursed rubble walling: the library's old limestone wall
     "m_gravel": dict(color=(0.17, 0.15, 0.12), rough=0.9, tex="river_bank_detail"),   # silt and shingle: the library's river margin, close up
+    "m_earth": dict(color=(0.20, 0.17, 0.13), rough=0.93, tex="earth_path"),          # made ground behind a wall: the library's trodden earth
     "m_paving": dict(color=(0.20, 0.18, 0.15), rough=0.85, tex="paving_flagstone"),   # flags: the library's York stone
     "m_roof_slate": dict(color=(0.14, 0.14, 0.15), rough=0.62, tex="roof_slate"),      # the library's old Welsh slate roof
     "m_roof_clay": dict(color=WHITE, rough=0.86),                                     # ridge tiles, chimney pots
@@ -126,7 +127,7 @@ TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limeston
             "limestone_ashlar": dict(normal=1.1, rough=(0.82, -0.06, 0.03))}
 TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4}
 WORLD = {"brick_rail": "brick_red", "limestone_ashlar": "limestone_ashlar", "roof_slate": "roof_slate", "paving_flagstone": "paving_flagstone",
-         "coal": "coal", "cobblestone": "cobblestone", "stone_rubble": "stone_rubble", "river_bank_detail": "river_bank_detail"}                                                             # texture -> the world photograph used for it
+         "coal": "coal", "cobblestone": "cobblestone", "stone_rubble": "stone_rubble", "river_bank_detail": "river_bank_detail", "earth_path": "earth_path"}                                                             # texture -> the world photograph used for it
 MATCH = {"limestone_plain": "limestone_ashlar"}                                     # own swatch -> world texture whose colour it is levelled to
 WORLD_LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 TEX_DIR = os.path.join(lib.ROOT, "art", "work", "railstruct", "tex")

@@ -137,9 +137,9 @@ def parapet_run(g, y0, y1, refuge_at=(), wall=True):
                 g.box(S_, (r0 - (0.012 if lin < lbd else 0.0), -o - 0.21, Z_STR0), (r1 + (0.012 if lin > lbd else 0.0), 0.05, Z_STR1), ch=0.035, tint=STONE, jit=0.10)
                 g.box(A, (r0, -o, Z_STR1), (r1, -o + 0.35, Z_PAR), tint=ASH_T, skip=("-z",))                    # the bay's outer wall
                 wa, wb_ = (lin - 0.30, lin) if lin > lbd else (lin, lin + 0.30)
-                g.box(A, (wa, -o + 0.35, Z_STR1), (wb_, T, Z_PAR), tint=ASH_T, skip=("-z",))                    # its return to the parapet
+                g.box(A, (wa, -o + 0.35, Z_STR1), (wb_, T - 0.004, Z_PAR), tint=ASH_T, skip=("-z",))                    # its return to the parapet
                 g.box(S_, (r0, -o - 0.06, Z_PAR), (r1, -o + 0.41, Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
-                g.box(S_, (wa, -o + 0.41, Z_PAR), (wb_, T + 0.06, Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
+                g.box(S_, (wa, -o + 0.41, Z_PAR), (wb_, T - 0.006, Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
                 fa, fb = (r0, wa + 0.01) if wa > r0 + 1e-6 else (wb_ - 0.01, r1)
                 g.box(S_, (fa, -o + 0.36, -0.045), (fb, T - 0.012, 0.0), tint=g.jit(rs.PAVING, 0.04), skip=("-z",))      # the niche floor
             n = max(1, round((rb - ra) / 0.56))
@@ -148,8 +148,8 @@ def parapet_run(g, y0, y1, refuge_at=(), wall=True):
                 g.box(S_, (cx - 0.11, -0.17, Z_STR0 - 0.23), (cx + 0.11, 0.03, Z_STR0 + 0.01), ch=0.022, tint=STONE, jit=0.06)
             rs.coping_row(g, ra, rb, -0.23, 0.05, Z_STR0, Z_STR1, block=1.0, ch=0.035)
             if wall:
-                g.box(A, (ra, 0.0, Z_STR1), (rb, T, Z_PAR), tint=ASH_T, skip=("-z",))
-            rs.coping_row(g, ra, rb, -0.06, T + 0.06, Z_PAR, Z_PAR + 0.15, block=1.15, ch=0.016)
+                g.box(A, (ra, 0.0, Z_STR1), (rb, T - 0.004, Z_PAR), tint=ASH_T, skip=("-z",))
+            rs.coping_row(g, ra, rb, -0.06, T - 0.006, Z_PAR, Z_PAR + 0.15, block=1.15, ch=0.016)      # no overhang on the track side: the way through is the full 4.4 m
 
 
 SPOUT_Y = (-2.72, 2.72)          # the deck drains, over the haunches: their water runs down the spandrel onto the ring

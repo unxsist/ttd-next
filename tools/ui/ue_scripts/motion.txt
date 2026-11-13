@@ -1,0 +1,110 @@
+# Proof in motion: a pan, a rotate and a zoom across the village with the labels on, then a train followed
+# with its tag. Every run of frames is captured with the interface in it, and beside each frame the place of
+# every label's foot is written down (tools/ui/ue_anchor_sheet.py cuts the frames there). The anchor
+# self-check is written after each move (anchors_*.json): the worst distance in pixels between the foot of a
+# label as drawn and the place its anchor has in the same frame's picture.
+#   tools/ui/ue_run.sh motion tools/ui/ue_scripts/motion.txt --res 1920x1080
+capture off
+mode real
+cam set 296 150 45 40 900
+wait 300
+anchors settle
+jshot m0_start
+
+# ---- pan: across the village and the station, as W A S D do ----
+cam to 180 110 45 40 900
+film pan 14 3
+wait 30
+anchors pan
+
+# ---- rotate: half way round the village, as Q and E do ----
+cam to 180 110 170 40 900
+film rot 14 4
+wait 40
+anchors rotate
+
+# ---- zoom: in to the square, then out to the whole valley (the station label is put away, the town stays) ----
+cam to 230 150 170 40 260
+film zin 10 4
+wait 30
+cam to 256 256 45 50 2300
+film zout 16 5
+wait 60
+anchors zoom
+expect label town on
+expect label station off
+jshot m4_far
+
+# ---- a train followed with its tag: selected by a click on it, then the camera keeps on it ----
+cam set 200 130 45 40 420
+cam follow t0
+wait 60
+cam follow off
+xmouse @vehicle:t0
+wait 20
+expect hover vehicle
+expect label vehicle on
+jshot m5_hover
+xclick
+wait 30
+expect open vehicle:t0
+xmouse 1100 300
+xkey C
+expect key used
+wait 20
+expect follow on
+speed 3
+cam to 200 130 45 36 300
+film follow 24 12
+anchors follow
+jshot m6_follow
+
+# ---- the tag leaves with the thing: the pointer stays, the camera carries the train out from under it ----
+xkey Escape
+wait 20
+expect closed vehicle
+speed 0
+cam follow t1
+wait 60
+cam follow off
+wait 30
+xmouse @vehicle:t1
+wait 20
+expect hover vehicle
+expect label vehicle on
+jshot m7_hover_goods
+expect label vehicle:t1 on
+cam to 256 420 45 40 420
+film leave 8 4
+wait 90
+# (whatever the camera stops over may be under the pointer now, even the other train: the goods train's tag is what must be gone)
+expect label vehicle:t1 off
+jshot m8_camera_moved_tag_gone
+speed 1
+
+# ---- an alert off screen leaves an arrow at the screen edge (a scripted alert on the goods train) ----
+testalert t1
+wait 40
+jshot m9_edge_arrow
+cam follow t1
+wait 90
+cam follow off
+jshot m10_callout
+testalert off
+
+# ---- one key puts every world label away ----
+cam set 296 150 45 40 900
+wait 60
+expect label town on
+xkey H
+wait 30
+expect labels off
+expect label town off
+expect label station off
+jshot m11_labels_off
+xkey H
+wait 30
+expect labels on
+expect label town on
+anchors rest
+quit

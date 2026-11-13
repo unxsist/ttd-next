@@ -1,5 +1,9 @@
 # The railway in Unreal: review images
 
+**The site-fit pass of 13 November** (bridges chosen by clearance, station ends, the road bridge, the weir's
+water, the check that runs on every map load) is in [sitefit/](sitefit/README.md), with frames before and after.
+What follows is the first night's review.
+
 Everything here was rendered on the build PC (RX 9070 XT) at 2560 x 1440 from the railway branch, with the game's own camera and capture path, offscreen.
 
 **The commits after that one have not been run.** They merge main once more (its 20 newer commits). That merge

@@ -31,7 +31,7 @@
   const PANELS = [
     { id: "vehicles", icon: "vehicles", name: "Vehicles", key: "V", desc: "Buy and compare vehicles.", open: () => WM.toggle("catalogue") },
     { id: "lines", icon: "lines", name: "Lines", key: "L", desc: "Every line, its vehicles and its profit.", open: () => WM.toggle("lines") },
-    { id: "finances", icon: "finances", name: "Finances", key: "F", desc: "Income, costs and the loan, year by year.", open: () => WM.toggle("finances") },
+    { id: "finances", icon: "finances", name: "Finances", key: "B", desc: "Income, costs and the loan, year by year.", open: () => WM.toggle("finances") },   // B, "the books": F and R tilt the camera
     { id: "gazette", icon: "news", name: "The Gazette", key: "G", desc: "The news, and what it means for you.", open: () => WM.toggle("gazette") },
     { id: "diagram", icon: "diagram", name: "Network diagram", key: "N", desc: "See the whole network as a clean line map.", open: () => window.Screens.diagram() },
   ];
@@ -53,7 +53,7 @@
       h(".tb.left",
         h("button.tb-btn.company", { tip: { t: c.name, d: "Company overview: value, history and headquarters." }, onclick: () => WM.toggle("finances") }, icon(window.ICON_HAS_LOGO ? "logo" : "lines", "s20"), h("span.name", c.name)),
         h(".sep-v"),
-        h("button.tb-btn.money", { tip: { t: "Finances", k: "F", d: "Balance now, and profit so far this year." }, onclick: () => WM.toggle("finances") }, bal, chg)),
+        h("button.tb-btn.money", { tip: { t: "Finances", k: "B", d: "Balance now, and profit so far this year." }, onclick: () => WM.toggle("finances") }, bal, chg)),
       h(".tb.centre",
         h("button.tb-btn.when", { tip: { t: "Spring", d: G.nextSeason + " Farms deliver most grain in late summer.", x: "Year length|20 minutes" } }, icon(G.season, "s16"), h(".col", date, year)),
         speed),
@@ -302,12 +302,15 @@
     const items = [];
     G.labels.forEach(l => {
       const line = l.code && G.line(l.code);
-      const el = h("button.wlabel", { type: "button", tip: { t: l.tip + ": " + l.text, d: "Click to open. Right-click for more." } },
+      const el = h("button.wlabel", { type: "button", cls: "k-" + l.kind, tip: { t: l.tip + ": " + l.text, d: "Click to open. Right-click for more." } },
         line ? Code(line) : icon(l.icon, "s14"), l.text, l.n && h("span.n", { cls: l.warn ? "warn" : "" }, l.n));
       el.addEventListener("click", e => { sfx("ui.press"); if (Game.whyMode) { setWhyMode(false); window.Screens.why(l.open[0] === "vehicle" ? "vehicle:" + l.open[1] : l.open[0], { anchor: el }); } else WM.open(l.open[0], l.open[1]); });
       el.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); const p = Stage.pt(e);
         Menu.open([{ head: l.text }, { icon: "expand", label: "Open", on: () => WM.open(l.open[0], l.open[1]) }, { icon: "pin", label: "Open and pin", on: () => WM.open(l.open[0], l.open[1], { pinned: true }) }, { icon: "follow", label: "Go there", key: "Z" }, "-", { icon: "why", label: "Why?", key: "F1", on: () => window.Screens.why(l.open[0] === "vehicle" ? "vehicle:" + l.open[1] : l.open[0], { anchor: el }) }], p); });
       items.push([el, l.u, l.v]); layer.append(el);
+      /* A vehicle's tag is up only while it is selected (its window or its live view is open) or under the pointer;
+         in this still picture there is nothing to point at, so: while selected. */
+      if (l.kind === "vehicle") setInterval(() => el.classList.toggle("sel", WM.list.some(w => (w.kind === "vehicle" || w.kind === "liveview") && w.key === l.open[1])), 150);
     });
     if (G.callout) {
       const co = h("button.callout.pane", { type: "button", tip: { t: "Why?", d: "Click for the cause and a fix." } }, icon("why"), G.callout.text);

@@ -521,17 +521,20 @@ def build_retaining_wall(seed=71, h=4.0, _p=8.0):
 # ---------------------------------------------------------------- bridge_road_stone_a
 
 def build_road_bridge(seed=81):
-    """A small humpback stone bridge carrying a lane over the river: one segmental arch of 5 m inside one 8 m tile. The
-    road runs along Y; z = 0 is the road level at both ends (y = -4, +4) and the crown of the hump is 0.85 m higher."""
+    """A small humpback stone bridge carrying a lane over the river: one segmental arch of 5 m in the middle of its two
+    tiles (16 m). The road runs along Y; z = 0 is the road level where the lane meets it (y = -8, +8), level approaches
+    between walls for 4 m at either end, then the hump, its crown 0.85 m higher. The banks fall away under the
+    approaches (the land is 2 m below the road at y = +/-4), so the approach walls go down like the abutments."""
     g = rs.Geo(seed)
     HWD, RW = 2.15, 1.80              # half width over the spandrels, half width of the carriageway
-    SP, ZS, RISE, RING, ZB = 2.5, -1.9, 1.9, 0.42, -3.6
+    SP, ZS, RISE, RING, ZB = 2.5, -1.9, 1.9, 0.42, -6.0
+    AP = 8.0                          # where the approaches end
     r = (SP * SP + RISE * RISE) / (2 * RISE)
     cz = ZS + RISE - r
     a = math.asin(SP / r)
 
     def zr(y):
-        return 0.85 * math.cos(math.pi * y / 8.0) ** 2
+        return 0.85 * math.cos(math.pi * y / 8.0) ** 2 if abs(y) < 4.0 else 0.0
 
     with g.group("arch"):
         nv = 15
@@ -552,7 +555,7 @@ def build_road_bridge(seed=81):
                            (rb * math.sin(a0), HWD, cz + rb * math.cos(a0))], (-math.sin(am), 0, -math.cos(am)), (0.3, 0.29, 0.27))
     with g.group("walls"):
         rr = r + 0.22
-        ys = sorted(set([-4.0, 4.0, -SP, SP] + [rr * math.sin(t) for t in np.linspace(-a, a, 15)] + list(np.linspace(-4.0, 4.0, 17))))
+        ys = sorted(set([-4.0, 4.0, -SP, SP] + [rr * math.sin(t) for t in np.linspace(-a, a, 15)] + list(np.linspace(-AP, AP, 33))))
 
         def bottom(y):
             return cz + math.sqrt(max(rr * rr - y * y, 0.0)) if abs(y) < SP + 0.1 else ZB
@@ -560,16 +563,20 @@ def build_road_bridge(seed=81):
         for sx in (-1, 1):
             for i in range(len(ys) - 1):
                 y0, y1 = ys[i], ys[i + 1]
-                g.poly(A, [(sx * HWD, y0, bottom(y0)), (sx * HWD, y1, bottom(y1)), (sx * HWD, y1, zr(y1) + 0.02), (sx * HWD, y0, zr(y0) + 0.02)], (sx, 0, 0), ASH_T)
+                nz_ = max(1, int(math.ceil((zr(y0) - min(bottom(y0), bottom(y1))) / 0.6)))
+                for j in range(nz_):                 # in cells: the river's line needs vertices
+                    b0, b1, t0, t1 = bottom(y0), bottom(y1), zr(y0) + 0.02, zr(y1) + 0.02
+                    g.poly(A, [(sx * HWD, y0, b0 + (t0 - b0) * j / nz_), (sx * HWD, y1, b1 + (t1 - b1) * j / nz_), (sx * HWD, y1, b1 + (t1 - b1) * (j + 1) / nz_),
+                               (sx * HWD, y0, b0 + (t0 - b0) * (j + 1) / nz_)], (sx, 0, 0), ASH_T)
         for sy in (-1, 1):              # the abutment faces the river runs past, with a springer course
             g.poly(A, [(-HWD, sy * SP, ZB), (HWD, sy * SP, ZB), (HWD, sy * SP, ZS + 0.12), (-HWD, sy * SP, ZS + 0.12)], (0, -sy, 0), ASH_T)
             with g.at((-sy * (HWD + 0.03), sy * SP, 0), n=(0, -sy, 0)):
                 rs.coping_row(g, -0.05, 2 * HWD + 0.11, -0.10, 0.05, ZS - 0.22, ZS + 0.0, block=0.9, ch=0.03)
-            g.poly(A, [(-HWD, sy * 4.0, ZB), (HWD, sy * 4.0, ZB), (HWD, sy * 4.0, -0.02), (-HWD, sy * 4.0, -0.02)], (0, sy, 0), ASH_T)
+            g.poly(A, [(-HWD, sy * AP, ZB), (HWD, sy * AP, ZB), (HWD, sy * AP, -0.02), (-HWD, sy * AP, -0.02)], (0, sy, 0), ASH_T)
     with g.group("deck"):
-        n = 16
+        n = 32
         for i in range(n):
-            y0, y1 = -4.0 + i * 8.0 / n, -4.0 + (i + 1) * 8.0 / n
+            y0, y1 = -AP + i * 2 * AP / n, -AP + (i + 1) * 2 * AP / n
             sl = (zr(y1) - zr(y0)) / (y1 - y0)
             g.poly("m_road", [(-RW, y0, zr(y0)), (RW, y0, zr(y0)), (RW, y1, zr(y1)), (-RW, y1, zr(y1))], (0, 0, 1), g.jit((1.0, 1.0, 1.0), 0.05))
             for sx in (-1, 1):
@@ -580,17 +587,17 @@ def build_road_bridge(seed=81):
                     T = HWD - RW
                     end0, end1 = i == 0, i == n - 1
                     g.box(A, (0, 0.0, -0.05), (L, T, 0.82), tint=ASH_T, skip=("-z", "-x", "+x"))
-                    g.box(S_, (0.004, -0.06, 0.82), (L - 0.004, T + 0.06, 0.97), ch=0.035, tint=STONE, jit=0.06)
-                    g.box(S_, (0.004, T - 0.02, -0.16), (L - 0.004, T + 0.09, 0.0), ch=0.03, tint=STONE, jit=0.06)       # the string course under the parapet
+                    g.box(S_, (0.004, -0.06, 0.82), (L - 0.004, T + 0.06, 0.97), ch=0.016, tint=STONE, jit=0.10)
+                    g.box(S_, (0.004, T - 0.02, -0.16), (L - 0.004, T + 0.09, 0.0), ch=0.018, tint=STONE, jit=0.10)       # the string course under the parapet
         for sx in (-1, 1):
-            for sy in (-1, 1):          # end piers
+            for sy in (-AP / 3.7 + 0.08, AP / 3.7 - 0.08):          # terminal piers where the lane comes on
                 px, py = sx * (RW + (HWD - RW) / 2), sy * 3.70
                 g.box(A, (px - 0.30, py - 0.28, ZB), (px + 0.30, py + 0.28, 1.12), tint=ASH_T, skip=("-z",))
                 g.box(S_, (px - 0.37, py - 0.35 if sy < 0 else py - 0.35, 1.12), (px + 0.37, py + 0.35, 1.30), ch=0.04, tint=STONE, jit=0.11)
                 g.convex(S_, [(px - 0.30, py - 0.28, 1.30), (px + 0.30, py - 0.28, 1.30), (px + 0.30, py + 0.28, 1.30), (px - 0.30, py + 0.28, 1.30), (px, py, 1.52)],
                          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.04))
-    g.anchor("road_a", (0.0, -4.0, 0.0))
-    g.anchor("road_b", (0.0, 4.0, 0.0))
+    g.anchor("road_a", (0.0, -AP, 0.0))
+    g.anchor("road_b", (0.0, AP, 0.0))
     g.anchor("crown", (0.0, 0.0, 0.85))
     return g
 
@@ -623,13 +630,13 @@ def yard_shade(asset_id, g):
         return rs.weather(seed=41, peel=0.55, drips=[(-1.0, -1.95, 5.6, 0.0)],
                           stains=[(sx * 2.4, sy * 2.4, 6.70, 0.5, 2.6, (0.80, 0.62, 0.50), 0.7) for sx in (-1, 1) for sy in (-1, 1)])
     if asset_id == "bridge_road_stone_a":
-        return rs.weather(seed=81, tide=(-2.35, 1.3))
+        return rs.weather(seed=81, tide=(-2.75, 2.2))
     if asset_id == "retaining_wall_8m":
         return rs.weather(seed=71, along="y")
     return rs.weather(seed=len(asset_id) * 7)
 
 
-GROUND_Z = {"bridge_road_stone_a": -2.6}          # where the weathering mask's ground is, when it is not z = 0
+GROUND_Z = {"bridge_road_stone_a": -3.0}          # where the weathering mask's ground is, when it is not z = 0
 
 
 VC = " Vertex colour RGB is tint and must multiply base colour."
@@ -667,10 +674,12 @@ def main():
 
     if "roadbridge" in only:
         lib.reset()
-        _one(build_road_bridge(), "bridge_road_stone_a", "Humpback stone road bridge over the river, one 8 m tile. Origin at the road centre at road level; the road runs along Y "
-             "and meets the lane at z = 0 at y = -4 and +4, rising 0.85 m over the crown (anchors road_a, road_b, crown). One segmental arch of 5.0 m; the soffit is 1.9 m above "
-             "its springing at z = -1.9, the abutments go down to z = -3.6. 4.3 m over the parapets, 3.6 m of carriageway on slot m_road (a plain strip: give it the lane's "
-             "material). ground=False: z = 0 is the road, not the river bed." + VC, None, ex, ground=False, az=250.0, ground_z=-2.6)
+        _one(build_road_bridge(), "bridge_road_stone_a", "Humpback stone road bridge over the river: 16 m, the whole of its two-tile footprint. Origin at the road centre over the "
+             "crown's foot, at road level; the road runs along Y and meets the lane at z = 0 at y = -8 and +8 (anchors road_a, road_b), level between walls for 4 m, then rising "
+             "0.85 m over the crown (anchor crown). One segmental arch of 5.0 m springing at z = -1.9; abutments and approach walls go down to z = -6.0, so the banks may fall "
+             "away under the approaches (Hollowbrook: water at z = -3.0, the land 2 m under the road at y = +/-4). 4.3 m over the parapets, 3.6 m of carriageway on slot "
+             "m_road (a plain strip: give it the lane's material). ground=False: z = 0 is the road, not the river bed." + VC, None, ex, ground=False, az=250.0, ground_z=-3.0,
+             extra=dict(site=dict(road_z=0.0, length_m=16.0, springing_z=-1.9, water_below_springing_m=">= 0.6", body_bottom_z=-6.0)))
     if "wall" in only:
         lib.reset()
         _one(build_retaining_wall(), "retaining_wall_8m", "Retaining wall module, 8 m along Y, 4.0 m high: rock-faced limestone on a plinth course under coping stones. The face is "

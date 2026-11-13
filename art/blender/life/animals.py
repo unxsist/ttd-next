@@ -364,6 +364,7 @@ def sculpt_asset(asset_id, high, tris, notes, extra=None, tex=512, ground=True, 
 
 
 def main():
+    C.guard_animated()          # the animated figures own these ids now (motion_all.py)
     C.reset()
     dbg = "debug" in C.ARGS
     built = {}

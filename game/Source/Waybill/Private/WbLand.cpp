@@ -98,6 +98,33 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	RebuildMasks();
 }
 
+// >>> rail (site fit): made ground (FWbPad in WbMapData.h)
+namespace
+{
+	/** Where a point lies by a pad: metres along it from its land end, and sideways from its centre line. False for a pad of no length. */
+	bool PadCoords(const FWbPad& Pad, double X, double Y, double& OutAlong, double& OutSide, double& OutLength)
+	{
+		const FVector2D Dir = Pad.To - Pad.From;
+		OutLength = Dir.Size();
+		if (OutLength < 1e-3) { return false; }
+		const FVector2D U = Dir / OutLength, P(X - Pad.From.X, Y - Pad.From.Y);
+		OutAlong = FVector2D::DotProduct(P, U);
+		OutSide = FMath::Abs(P.X * U.Y - P.Y * U.X);
+		return true;
+	}
+
+	bool OnPad(const FWbMapData& M, double X, double Y, double SideMargin, double EndMargin)
+	{
+		for (const FWbPad& Pad : M.Pads)
+		{
+			double Along = 0.0, Side = 0.0, Length = 0.0;
+			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along >= 0.0 && Along <= Length + EndMargin && Side <= Pad.HalfWidth + SideMargin) { return true; }
+		}
+		return false;
+	}
+}
+// <<< rail
+
 void FWbLand::RebuildMasks()
 {
 	const FWbMapData& M = *Map;
@@ -121,7 +148,7 @@ void FWbLand::RebuildMasks()
 			bool bWater = false;
 			if (M.HasTile(TX, TY))
 			{
-				bWater = M.IsWater(TX, TY);
+				bWater = M.IsWater(TX, TY) && !OnPad(M, X, Y, 2.5, 1.0);   // rail (site fit): made ground is not water
 				if (bWater)
 				{
 					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(M.WaterDrop);
@@ -323,13 +350,35 @@ double FWbLand::Height(double X, double Y) const
 		// The simulation's surface. Its river is tile-shaped: within a few metres of the smoothed
 		// shoreline the ground follows a bank profile instead, so the water's edge flows.
 		double H = CoreHeight(X, Y);
+		// >>> rail (site fit): made ground (FWbPad). On it and on the lane running up to it there is no river
+		// bank; the land rises to the pad's level over the last metres and holds it to the structure.
+		double PadHold = 0.0, PadZ = -1e9, PadRise = 0.0, PadLevel = 0.0, PadCut = 1e9;
+		for (const FWbPad& Pad : M.Pads)
+		{
+			double Along = 0.0, Side = 0.0, Length = 0.0;
+			if (!PadCoords(Pad, X, Y, Along, Side, Length) || Along < -9.0 || Along > Length + (Pad.bCut ? 9.0 : 2.0) || Side > Pad.HalfWidth + 9.0) { continue; }
+			if (Pad.bCut)
+			{
+				// A level floor; beyond it the bed climbs back at 1 in 1.5 until it meets the land as it was.
+				const double Out = FMath::Max3(Side - Pad.HalfWidth, -Along, Along - Length);
+				PadCut = FMath::Min(PadCut, double(Pad.Level) + FMath::Max(Out, 0.0) / 1.5);
+				continue;
+			}
+			PadHold = FMath::Max(PadHold, (1.0 - FMath::SmoothStep(Pad.HalfWidth + 0.5, Pad.HalfWidth + 3.5, Side)) * FMath::SmoothStep(-9.0, -5.5, Along));
+			// The top is level, its sides fall at 1 in 1.2, and it ends under the structure that stands on it.
+			const double Fill = double(Pad.Level) - FMath::Max(Side - Pad.HalfWidth, 0.0) / 1.2 - FMath::Max(Along - Length, 0.0) * 3.0;
+			if (Along >= 0.0) { PadZ = FMath::Max(PadZ, Fill); }
+			else if (Fill > PadLevel || PadRise <= 0.0) { PadRise = FMath::SmoothStep(-4.0, 0.0, Along); PadLevel = Fill; }
+		}
+		// <<< rail
 		if (EdgeFade > 0.0 && Shore(X, Y, SD, WZ) && FMath::Abs(SD) < 5.5f)
 		{
-			const double W = (1.0 - FMath::SmoothStep(1.2, 5.5, double(FMath::Abs(SD)))) * (1.0 - FlatWeight(X, Y)) * EdgeFade;
+			const double W = (1.0 - FMath::SmoothStep(1.2, 5.5, double(FMath::Abs(SD)))) * (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);   // rail: PadHold
 			const double Profile = WZ - 0.10 + (SD > 0.0f ? SD * 0.26 : SD * 0.34);
 			H = FMath::Lerp(H, Profile, W);
 		}
-		return H;
+		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
+		return FMath::Min(FMath::Max(H, PadZ), PadCut);   // rail
 	}
 
 	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());
@@ -371,6 +420,12 @@ void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
 	{
 		OutKind = M.Ground[M.TileIndex(TX, TY)];
 		OutVar = M.GroundVar[M.TileIndex(TX, TY)];
+		// rail (site fit): made ground carries its lane
+		for (const FWbPad& Pad : M.Pads)
+		{
+			double Along = 0.0, Side = 0.0, Length = 0.0;
+			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along > -0.5 && Along < Length + 0.5 && Side < Pad.HalfWidth + 1.0) { OutKind = Pad.Kind; OutVar = 0; }
+		}
 		return;
 	}
 	OutKind = uint8(EWbGround::Grass);

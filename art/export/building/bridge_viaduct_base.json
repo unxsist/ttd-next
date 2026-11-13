@@ -1,0 +1,82 @@
+{
+ "id": "bridge_viaduct_base",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.0,
+   -1.35,
+   -6.0
+  ],
+  "max": [
+   3.0,
+   1.35,
+   1.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "top": [
+   0.0,
+   0.0,
+   1.0
+  ]
+ },
+ "tris": 798,
+ "materials": [
+  "m_ashlar",
+  "m_ashlar_trim"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11202952,
+ "problems": [],
+ "notes": "Tall viaduct, the plinth a pier stands on: origin on the joint at the GROUND OR WATER LINE. Plain, for a pier on land. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "bridge_viaduct_base_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 79.0,
+  "coverage": 0.82,
+  "area_m2": 137.69,
+  "borrowed_faces": 0,
+  "seconds": 3.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.051,
+   0.007,
+   0.135,
+   1.0
+  ]
+ },
+ "bridge_kit": {
+  "kit": "viaduct",
+  "role": "base",
+  "clearance_m": [
+   10.0,
+   null
+  ],
+  "span_modules_m": [
+   8.0
+  ],
+  "springing_z": -4.6,
+  "shaft_unit_m": 4.0,
+  "base_top_m": 1.0,
+  "base_depth_m": 6.0,
+  "in": "land",
+  "half_width_m": 3.0
+ },
+ "age": 0.7
+}

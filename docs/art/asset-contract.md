@@ -161,6 +161,40 @@ An animated asset `<id>` exports to `life/`:
 list them here. Things carried (a suitcase, a basket, a flag) are part of the mesh. Wheels of
 carts and barrows stay separate `wheelset` parts as above.
 
+**As built** (life artist, 2026-11-13; `art/blender/life/`: `rig.py` bakes, `actors.py` people,
+`herd.py` animals, `washing.py`; `playback.py` reads the exported files back the way the engine
+will and films them). Where the build adds to or departs from the text above:
+
+- **Names added:** people `run` (the children), `drive` (the carter on his seat, hands on the
+  reins); the dog `sit` (and `trot`, `walk`, `idle`); the hen `peck`; the washing `wind`.
+- **`step_up` is the one clip that is not on the spot.** It is `"loop": false` and the figure
+  really climbs: its entry carries `advance_m` (forward, along -Y) and `rise_m` (up), which is
+  where the body is in the last frame. Play it once at a coach door, then hide the instance or
+  carry on from origin + (advance, rise). The step it is made for is 0.30 m high, 0.50 m in.
+- **More per clip than the example shows:** `speed_mps` (= `stride_m` x fps / `frames`);
+  `foot_slide_cm_per_frame` `{max, mean}`, the planted-foot check above measured on the baked
+  frames after adding the stride (limit 1 cm; walks here are under 0.2); `leg_overreach_m`, only
+  present when a leg could not reach where its foot was put (none in this build); `pulling` on
+  the harness horse's `walk`; `note`. The block also carries `exr_readback_error_m`, the largest
+  difference between the offsets written and the 16-bit file read back (0.25 mm here).
+- **Origins that are not "on the ground under the figure":** seated figures (`sit`, `drive`) have
+  the origin on the ground under the hips and `seat_height` in the sidecar: put the origin that
+  far below a seat. Birds: in `fly` and `glide` the origin is the middle of the body (they carry
+  `stride_m`: move the instance through the air by it), in `perch` it is under the feet. The
+  duck: in `swim` and `dabble` the origin is at the waterline, in `waddle` on the ground. The
+  lying cows (`animal_cow_c*`) are their own meshes with the one clip `lie`.
+- **A departure, on purpose:** tools are part of the figure's mesh and move as bones of their own
+  (shovel, hoe, scythe, hammer and anvil, rod, flag), and so is the porter's sack truck,
+  *including its wheel*, which turns in `push` by exactly the ground it covers. A separate
+  `wheelset` cannot follow a truck that tilts in a man's hands, and a figure has to stay one
+  mesh. Carts and wagons keep separate wheelsets as above.
+- **The washing** (`prop_life_washing_a`) is animated the same way and exports to `life/` like
+  every vertex-animated asset, though its id says `prop_`. It hangs on the static
+  `prop_life_clothesline_bare` (category `prop`) and shares its origin.
+- **How the rig is made:** not a Blender armature. Each figure is an SDF sculpt whose parts are
+  tagged with the bone that owns them; skin weights come from that ownership, smoothed over the
+  mesh, and a small numpy skeleton (feet placed, legs solved by two-bone IK) poses it. The files
+  are exactly what this section describes; only the route to them differs.
 ### In the engine (added by the life engineer, 13 November)
 
 What the import and the game do with an animated asset, and what that asks of the art. Code:
@@ -306,7 +340,7 @@ The ranges meet without gaps. Below 0.9 m the `girder` kit is still the answer (
 | `pier` (kits `girder`, `arch_low`) | on a joint between two spans, on the centre line, **at the deck** (the same frame as the spans: no height to work out) | its top is at `springing_z`, its foot at z = -`base_depth_m`. Uniform below its cap, cutwaters full height: water or ground may cut it at any level and it looks right |
 | `shaft` (kit `viaduct`) | on a joint, on the centre line, **at its own top** | z = 0 .. -`shaft_unit_m` (4 m). Stacks |
 | `base` (kit `viaduct`) | on a joint, on the centre line, **at the ground or water line** | the plinth: top at z = +`base_top_m`, foot at z = -`base_depth_m` |
-| `abutment` | on the run's end (the tile boundary, the face the last span meets), on the centre line, at the deck. **+Y points into the bank** | y = 0 .. +`into_bank_m`: the end pier, the return walls and parapets running back along the track, terminal piers. Its body goes down to z = -`base_depth_m`, uniform, so a bank of any height can lie against it |
+| `abutment` | on the run's end (the tile boundary, the face the last span meets), on the centre line, at the deck. **+Y points into the bank** | y = 0 .. +`into_bank_m`: the end pier, the return walls and parapets running back along the track, terminal piers. Below `springing_z` its front stands about a metre forward (y < 0) under the last span: it is the half pier that span has no joint for. Its body goes down to z = -`base_depth_m`, uniform, so a bank of any height can lie against it |
 
 ### Assets
 
@@ -319,7 +353,8 @@ The ranges meet without gaps. Below 0.9 m the `girder` kit is still the answer (
 **Retired:** `viaduct_arch_8m` (its piers were fixed at 17 m), `viaduct_abutment` and
 `viaduct_pier_base`. They stay exported and unchanged until the engine has switched to the
 kits, then they are deleted. Every other id of the railway structures is unchanged.
-`bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece.
+`bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece: see
+"Structures that stand in water" below.
 
 ### Assembling a run of N tiles at deck level L
 
@@ -380,6 +415,78 @@ Every piece carries it. The kit-wide numbers (`clearance_m`, `springing_z`, `sha
 | `turn_180_ok` | `shaft` | `true`: a unit may be turned half round about Z |
 | `into_bank_m` | `abutment` | how far it runs beyond the run's end along +Y |
 | `half_width_m` | all | the piece's greatest half width in X (cutwaters, return walls), for keeping other things clear |
+
+## Structures that stand in water or beside the track
+
+Written with the bridge kits, for the same reason: a structure that is right in itself and
+wrong for its site reads as a mistake. Three rules for whoever builds one, then the pieces.
+
+- **Nothing has a feature at a fixed depth.** Whatever goes into water or a bank is the same
+  masonry from its cap to its foot and reaches well below any bed (the sidecar says how far),
+  so the water or the ground may cut it anywhere.
+- **Water is the engine's.** An asset never contains a water surface or a falling sheet. Every
+  face that water runs over is in a slot of its own whose name ends in `_wet`, and the sidecar's
+  `water` block names it and gives the levels.
+- **A station draws inside its own tiles.** Nothing of a platform, a canopy or a fence lies on
+  the tile beyond the last station tile: there the line curves or a turnout begins.
+
+### The weir: `weir_a`, `weir_end_a`, `weir_end_a_m`
+
+A masonry mill weir of about 1860. Category `building`, `ground = False`.
+
+- **The crest runs along the asset's X; the water falls toward -Y. The origin is on the crest
+  line, at the upper water level (z = 0). The lower water stands at z = -1.0.**
+- All three are 8 m slots along the crest (x = -4 .. +4), origin at the slot's centre. `weir_a`
+  chains. `weir_end_a` closes the **+X** end against the bank; `weir_end_a_m` closes the **-X**
+  end and carries the mill's sluice (so it is not an exact mirror: place each where its bank is).
+- From the pond downstream: one worn stone **sill** (y = -0.30 .. +0.42, its top about 5 cm under
+  the upper water, sagging up to 7 cm more and with a stone lifted here and there, so the sheet
+  over it is thicker in places); a long shallow **glacis** of pitched setts, one continuous
+  dished surface from the sill's lip (y = -0.30) to the toe (y = -4.90, z = -1.28), about 1 in
+  4; the **toe**, a line of rough set stones whose tops lie between 0.3 m under and just at the
+  lower water, and a rubble apron thinning out under the lower water to y = -8.6. The body
+  reaches z = -4.0.
+- The ends' wing walls are battered rubble walls that rise out of the pond bank (y = +4.0), stand
+  1.25 m above the upper water by the pond, come down with the fall to 0.35 m, and sink into the
+  river bank at y = -7.8: the banks they are made for stand one metre above each water.
+  `weir_end_a` also carries a bar of silt and shingle along the bank below the wall (to
+  y = -13) and a stranded bough; `weir_end_a_m` carries the sluice.
+- **Wet slots.** `m_cobble_wet` is the glacis, the slope the sheet runs down; `m_ashlar_wet` is
+  the sill it comes over, the toe stones where it boils, and the sluice floor. Treat every slot
+  ending in `_wet` as under water, and do not weather them (no lichen grows under a weir).
+- **The flow is in UV0 of `m_cobble_wet`:** U runs across the weir (one tile per 2 m, so slots
+  meet), V runs down the slope from 0 at the sill's lip to 2 at the toe. `flow01 = V / 2`; pan
+  the sheet and the foam along +V. The sidecar's `water` block repeats this (`flow.v_at_lip`,
+  `flow.v_at_toe`, `flow.u_per_m`) with `wet_slot`, `wet_slots`, `upper_z`, `lower_z`,
+  `crest_y`, `lip_y`, `toe_y`, `fall_toward`, `apron_end_y` and `body_bottom_z`.
+
+### The stone road bridge: `bridge_road_stone_a`
+
+It fills its two-tile footprint: 16 m along the road (the asset's Y), origin at the road centre
+over the middle of the arch, **z = 0 where the lane meets it at y = -8 and y = +8** (anchors
+`road_a`, `road_b`). Level approaches between parapet walls for 4 m at either end, then the
+hump (crown +0.85). One arch of 5 m springing at z = -1.9; abutments and approach walls go
+down to z = -6.0. **The water must stand at least 0.6 m below the springing**, so the lane
+crosses at least 2.5 m above the river (Hollowbrook: 3.0 m).
+
+### Platform ends
+
+The four ramps (`platform_ramp_8m`, `platform_ramp_8m_m`, `platform_ramp_plain_8m`,
+`platform_ramp_plain_8m_m`) are each complete inside one 8 m tile: level with the platform at
+one tile edge, down to the ground 7.6 m on, a kerb and a white gate across the foot.
+
+- **A ramp stands on the platform's own first and last tile, in place of the level module,
+  never on the tile beyond.** A platform of N station tiles is ramp, N - 2 level modules, ramp;
+  its level part is (N - 2) x 8 m long.
+- In the platform module's own frame (track centre line at x = 0, the platform on +X, the
+  module along Y): `platform_ramp_8m` on the last tile toward **+Y**, `platform_ramp_8m_m` on
+  the last tile toward **-Y**. Same origin and rotation as the level module it replaces.
+- A side platform takes the fenced ramps with `platform_side_8m`; an island (two platforms back
+  to back) takes the `_plain` ramps with `platform_side_plain_8m` on both sides, and their two
+  half gates meet on the centre line.
+- **The island canopy stands on level tiles only**, and not on the level tile next to a ramp:
+  close the run with `platform_canopy_end` at the outer edge of its last module. The footbridge
+  lands on level tiles only.
 
 ## Review images
 

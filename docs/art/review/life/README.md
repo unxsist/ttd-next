@@ -1,5 +1,7 @@
 # Review: life (figures, animals, props of daily life)
 
+**Since 2026-11-13 the people, animals and birds move.** Everything alive is vertex-animated and has its own page: [MOTION.md](MOTION.md). The figures and animals below are the first pass's static meshes; the ones the map names keep their ids and now carry clips, the pose sets (`person_walk_*_1/2/3`, `animal_horse_b_1/2/3`, `animal_bird_a_1/2`) are retired, and their finish is no longer the painted-miniature one described here (the target became photoreal). The props on this page are unchanged, apart from a new `prop_life_clothesline_bare` for the washing that moves in the wind.
+
 Hollowbrook, spring 1905: the platform crowd, the farm animals, the horse-drawn vehicles and the furniture of the platform,
 the lane, the water and the farm. 64 exported meshes (19 figure meshes, 15 animal meshes, 26 props and 4 wheelsets), all built by
 `tools/buildpc/bl.sh life art/blender/life/build_all.py`.

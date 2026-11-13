@@ -3,7 +3,7 @@
                  &open=vehicle:e3,lines,liveview:g7,...  &tool=track  &show=news,snack,why,tip,menu  &screen=menu|newgame|settings|pause|diagram */
 (function () {
   "use strict";
-  const { h, sfx, Stage, Theme, Tip, Keys, Menu, Pop, Modal, WM, Toast, Snack, CAPTURE, q } = UI;
+  const { h, sfx, Stage, Theme, Tip, Keys, Menu, Pop, Modal, WM, Toast, Snack, CAPTURE, DEMO, q } = UI;
   Stage.el = document.getElementById("ui");
   Stage.fit();
   addEventListener("resize", () => Stage.fit());
@@ -30,14 +30,16 @@
      pixel for pixel with the engine's interface drawn over the same colour (tools/ui/ue_compare.py). */
   if (q.get("bg")) { document.documentElement.classList.add("flat-bg"); document.getElementById("world").style.background = "#" + q.get("bg"); }
 
-  /* What is on screen at the start. */
-  const openList = (q.get("open") || (CAPTURE ? "" : "lines,vehicle:e3,liveview:g7")).split(",").filter(Boolean);
+  /* What is on screen at the start: nothing but the docked parts. Windows open because the player clicks something;
+     the old full layout is the showcase (&demo), for stills. */
+  const showcase = DEMO && !CAPTURE;
+  const openList = (q.get("open") || (showcase ? "lines,vehicle:e3,liveview:g7" : "")).split(",").filter(Boolean);
   openList.forEach(s => {                                       // kind:key:tab:pin:x:y, everything after the kind optional
     const [kind, key, tab, pin, x, y] = s.split(":");
     if (WM.kinds[kind]) WM.open(kind, key || undefined, { tab: tab || undefined, pinned: kind === "liveview" || pin === "pin", at: x ? { x: +x, y: +y } : undefined });
   });
   if (q.get("tool")) HUD.setTool(q.get("tool"));
-  const show = (q.get("show") || (CAPTURE ? "" : "news")).split(",");
+  const show = (q.get("show") || (showcase ? "news" : "")).split(",");
   const news = () => Toast.news({ thumb: G.news.picture, kicker: "The Gazette · " + UI.fmt.date(G.date), headline: G.news.stories[0].headline, on: () => { sfx("news.open"); WM.open("gazette"); } });
   if (show.includes("news")) setTimeout(news, CAPTURE ? 0 : 1800);
   if (show.includes("snack")) { Game.tool || HUD.setTool("track"); HUD.showCost(14); Snack.show({ iconName: "check", cls: "pos", text: "Lay track: 14 tiles", detail: "−£1,680", action: { label: "Undo", key: "Ctrl+Z", on: HUD.undo } }); }

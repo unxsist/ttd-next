@@ -40,4 +40,7 @@ public:
 private:
 	TMap<FName, FVector4f> Values;
 	mutable TMap<FName, FVector4f> Seen;
+	// rail: F() and C() are called from parallel loops (the ground cover's Grow); two threads adding to Seen
+	// at once crashed a start ("Assertion failed: !AllocationFlags[Index]", 2026-11-13).
+	mutable FCriticalSection SeenLock;
 };

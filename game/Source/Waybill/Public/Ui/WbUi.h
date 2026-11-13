@@ -17,8 +17,9 @@ class UTexture;
 // and are listed in FWbUiModel::StandIns.
 // ------------------------------------------------------------------------------------------------
 
-struct FWbVmCompany { FString Name; int64 Balance = 0; int64 YearChange = 0; };
-struct FWbVmClock { int32 Day = 1; int32 Month = 1; int32 Year = 1905; float YearFrac = 0.0f; FString Season = TEXT("spring"); FString NextSeason; int32 Speed = 1; };
+/** bMoneyKnown: false when the simulation keeps no accounts for the company (a sandbox); the top bar then shows no balance. */
+struct FWbVmCompany { FString Name; int64 Balance = 0; int64 YearChange = 0; bool bMoneyKnown = true; };
+struct FWbVmClock { int32 Day = 1; int32 Month = 1; int32 Year = 1905; float YearFrac = 0.0f; FString Season = TEXT("spring"); FString NextSeason; FString YearLength = TEXT("20 minutes"); int32 Speed = 1; };
 struct FWbVmGoal { FString Title; int32 Done = 0; int32 Of = 1; int64 Reward = 0; bool bThousands = false; TArray<FString> Steps; };
 struct FWbVmLine
 {
@@ -28,6 +29,8 @@ struct FWbVmLine
 	int64 Profit = 0;
 	TArray<float> Trend;
 	TArray<FString> Stops;     // station names in order
+	TArray<FString> StopNotes; // what a train does at each stop, when the simulation says (else the prototype's wording)
+	bool bFiguresKnown = true; // false: load, profit and the trend are not kept by the simulation yet and show as a dash
 };
 struct FWbVmConsist { FString Type, Name; float Width = 30.0f; int32 Load = 0, Cap = 0; };
 struct FWbVmCargoOnBoard { FString Cargo; int32 Amount = 0; FString To; };
@@ -50,11 +53,48 @@ struct FWbVmVehicle
 	FVector WorldPos = FVector::ZeroVector;
 	FVector WorldDir = FVector::ForwardVector;
 	uint32 SimTrain = 0xFFFFFFFFu;
+	bool bReal = false;        // a train of the running simulation: state, speed, stops and consist are the simulation's, and
+	                           // what it keeps no figure for (load, money, reliability, age, cargo, history) shows as a dash
+	bool bLegKnown = true;     // false: where it is between two stops is not known yet (no lap measured)
+	FVector LabelAnchor = FVector::ZeroVector;   // above the engine, Unreal world space: where its tag stands
+	FVector2f MapPos = FVector2f::ZeroVector;    // map metres
+	FString Alert;             // what the simulation says is wrong with it, or empty
 };
 struct FWbVmStationCargo { FString Cargo, Name, Unit; int32 Waiting = 0, Rating = -1, Was = -1; TArray<TPair<FString, int32>> Causes; };
-struct FWbVmStation { FString Id, Name, Town; int32 Built = 0, Platforms = 0; TArray<FString> Lines; TArray<FWbVmStationCargo> Cargo; TArray<FString> Accepts; FWbVmWhy Why; };
+struct FWbVmStation
+{
+	FString Id, Name, Town;
+	int32 Built = 0, Platforms = 0;
+	TArray<FString> Lines;
+	TArray<FWbVmStationCargo> Cargo;
+	TArray<FString> Accepts;
+	FWbVmWhy Why;
+	bool bReal = false;                 // a station of the running simulation
+	TArray<FString> AtPlatform;         // vehicle ids standing here now
+};
+/** A town as far as the simulation knows one: the map's name and the buildings that stand in the village. */
+struct FWbVmTown { FString Id, Name, StationId; int32 Buildings = 0; TArray<TPair<FString, int32>> Kinds; };
 struct FWbVmLabel { FString Kind, Icon, Text, N, LineId, OpenKind, OpenKey, Tip; bool bWarn = false; float U = 0, V = 0; bool bInWorld = false; FVector WorldPos = FVector::ZeroVector; };
 struct FWbVmCallout { FString Text, Why; float U = 0, V = 0; bool bValid = false; };
+
+/**
+ * Something in the world the interface names, points at and opens: a town, a station, a train.
+ * The game fills the list every frame. Anchor is a place in the world (the top of the thing); the label
+ * stands above it on a short leader and is projected again every frame from the camera that draws the frame.
+ * Nothing that points at the world is ever placed in screen coordinates.
+ */
+struct FWbWorldThing
+{
+	uint32 Id = 0;                      // stable from frame to frame
+	uint8 Type = 0;                     // 0 town, 1 station, 2 vehicle, 3 landmark
+	FString Icon, Text, Note, LineId, OpenKind, OpenKey;
+	bool bNoteWarn = false;
+	FVector Anchor = FVector::ZeroVector;   // Unreal world space
+	float ShowWithin = 0.0f;            // metres from the camera beyond which the label is put away; 0 = at any distance
+	bool bOnDemand = false;             // drawn only under the pointer or while selected (vehicles)
+	FString Alert, AlertWhy;            // the simulation says something is wrong here: a callout, and an arrow at the screen edge when off screen
+	FVector2f MapPos = FVector2f::ZeroVector;   // map metres, for the mini-map and "go there"
+};
 struct FWbVmToolOption { FString Icon, Name, Desc; };
 struct FWbVmTool { FString Id, Icon, Name, Key, Desc, Unit; int64 Price = 0; TArray<FWbVmToolOption> Options; };
 struct FWbVmNews { FString Kicker, Headline, Picture; };
@@ -70,6 +110,8 @@ struct WAYBILL_API FWbUiModel
 	TArray<FWbVmLine> Lines;
 	TArray<FWbVmVehicle> Vehicles;
 	FWbVmStation Station;
+	TArray<FWbVmStation> Stations;      // the simulation's stations (the windows of the running game read these)
+	TArray<FWbVmTown> Towns;
 	TArray<FWbVmLabel> Labels;
 	FWbVmCallout Callout;
 	TArray<FWbVmTool> Tools, Panels;
@@ -85,6 +127,8 @@ struct WAYBILL_API FWbUiModel
 
 	const FWbVmLine* Line(const FString& Id) const { for (const FWbVmLine& L : Lines) { if (L.Id == Id) { return &L; } } return nullptr; }
 	FWbVmVehicle* Vehicle(const FString& Id) { for (FWbVmVehicle& V : Vehicles) { if (V.Id == Id) { return &V; } } return nullptr; }
+	const FWbVmStation* RealStation(const FString& Id) const { for (const FWbVmStation& S : Stations) { if (S.Id == Id) { return &S; } } return nullptr; }
+	const FWbVmTown* Town(const FString& Id) const { for (const FWbVmTown& T : Towns) { if (T.Id == Id) { return &T; } } return Towns.Num() > 0 ? &Towns[0] : nullptr; }
 
 	/** The prototype's stand-in state for an era ("1905", "2040"). */
 	bool LoadStandIn(const FString& InEra, FString& OutError);
@@ -181,6 +225,12 @@ public:
 	bool bFlatBackground = false;     // comparison captures: a flat colour instead of the world
 	FWbCol FlatColour = FWbCol::Hex(0x808080);
 	bool bHud = true;
+	/**
+	 * The showcase layout for stills (-wbdemo): the prototype's sample company, goal, news and callout.
+	 * Never the default: the game starts calm (docs/ui/design-system.md, "Calm by default").
+	 */
+	bool bDemo = false;
+	bool bWorldLabels = true;         // H: every label that stands in the world, at once
 	bool bCalibration = false;        // the colour and line test card
 	float MaxWindowH = 0.0f;          // 0: the screen height minus 100 (design system 4.2); set by scripts to show scrolling
 	float Scale = 1.0f;               // effective: automatic x user
@@ -276,11 +326,47 @@ public:
 	// ---- live views ----
 	TArray<FWbLiveRequest> LiveRequests;                 // filled each frame
 	TFunction<UTexture*(const FString& VehicleId, int32 W, int32 H)> LiveTexture;
-	/** World to screen for labels that follow things; returns false when behind the camera. */
+	/**
+	 * World to screen, with the camera that draws this frame. False when the point is behind the camera;
+	 * OutRefPx then still lies in the direction of the point, far off screen (for the edge arrows).
+	 */
 	TFunction<bool(const FVector& World, FVector2f& OutRefPx)> Project;
 
-	// ---- statistics ----
+	// ---- the world (WbUiWorld.cpp) ----
+	TArray<FWbWorldThing> Things;       // filled by the game every frame, before Frame()
+	FVector ViewOrigin = FVector::ZeroVector;   // the camera of this frame, Unreal world space
+	uint32 HoverThing = 0;              // the thing under the pointer, picked by the game every frame (0: none)
+	/** Where the hover tag of a long thing stands: over the part under the pointer (the coach, not always the engine). */
+	FVector HoverAnchor = FVector::ZeroVector;
+	bool bHoverAnchor = false;
+	const FWbWorldThing* Thing(uint32 Id) const { for (const FWbWorldThing& T : Things) { if (T.Id == Id) { return &T; } } return nullptr; }
+	/** The world label under a point, from the frame last drawn (labels are part of the world: they never take the mouse). */
+	uint32 PickLabel(const FVector2f& RefPx) const;
+	/** A click on the world that was not a drag: opens the thing (or explains it in Why? mode). */
+	void WorldClick(uint32 ThingId, int32 Button, bool bOnLabel = false);
+	bool IsSelected(const FWbWorldThing& T) const;
+	/** The game moves the camera to a place in map metres (mini-map, edge arrows). */
+	TFunction<void(const FVector2f& MapM)> OnGoTo;
+	/** Where each world label was drawn this frame, for the anchor self-check: the anchor, its projection, the device-pixel place of the leader's foot. */
+	struct FAnchorDrawn { FVector World; FVector2f Foot, Drawn; uint32 Thing = 0; };
+	TArray<FAnchorDrawn> AnchorsDrawn;
+	/** The mini-map of the running game: a picture made from the simulation's map, the camera's footprint, the trains. */
+	struct FMiniMap
+	{
+		TWeakObjectPtr<UTexture> Texture;
+		FVector2f SizeM = FVector2f(512.0f, 512.0f);
+		TArray<FVector2f> View;            // the camera's footprint on the ground, map metres, a closed outline
+		struct FDot { FVector2f P; int32 Colour = 12; bool bSelected = false; };
+		TArray<FDot> Dots;
+		bool bValid = false;
+	} Mini;
+
+	// ---- statistics and the hand test's questions ----
 	int32 NumSurfaces() const { return Surfaces.Num(); }
+	bool TipVisible() const { return bTipVisible; }
+	bool WhyOpen() const { return Why.bOn; }
+	int32 NumToasts() const { return Toasts.Num(); }
+	bool LabelShown(uint32 ThingId) const { for (const FLabelHit& Hit : LabelHits) { if (Hit.Thing == ThingId) { return true; } } return false; }
 	FString DescribeLayout() const;
 
 private:
@@ -292,7 +378,9 @@ private:
 	void DrawBuildBar();
 	void DrawToolOptions();
 	void DrawMiniMap();
-	void DrawWorldLabels();
+	void DrawWorld();
+	void DrawProtoLabels();
+	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();
 	void DrawSnack();
 	void DrawTooltip();
@@ -308,6 +396,8 @@ private:
 	float BuildCatalogue(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildFinances(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildLine(FWbWindow& Win, float X, float Y, float Wd);
+	float BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, float Y, float Wd);
+	float BuildTown(FWbWindow& Win, float X, float Y, float Wd);
 
 	struct FSurface { uint32 Id = 0; FWbRect R; };
 	TArray<FSurface> Surfaces, PrevSurfaces;
@@ -346,6 +436,8 @@ private:
 	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey; int32 IconKind = 0; } Snack;
 	struct FMenu { bool bOn = false; TArray<FString> Items; FWbRect Anchor; double At = 0.0; } Menu;
 	struct FWhy { bool bOn = false; FWbVmWhy Data; FWbRect Anchor; bool bAnchor = false; FVector2f At = FVector2f::ZeroVector; double OpenedAt = 0.0; } Why;
+	struct FLabelHit { uint32 Thing = 0; FWbRect R; };
+	TArray<FLabelHit> LabelHits, PrevLabelHits;
 	int32 MapMode = 0;
 	int32 LinesSortCol = 3; bool bLinesSortAsc = false; int32 LinesMode = 0;
 	double BalanceShown = 0.0; bool bBalanceInit = false;

@@ -5,28 +5,70 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3139,
-   -0.9517,
+   -0.3117,
+   -0.9697,
    -0.0123
   ],
   "max": [
-   0.3158,
-   0.1339,
-   1.3615
+   0.3182,
+   0.1338,
+   1.3658
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2900,
  "materials": [
   "m_person_driver_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 939408,
+ "bytes": 722636,
  "problems": [],
- "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Place the origin seat_height below a seat anchor (a bench's seat_left, a vehicle's seat).",
- "about": "a carter in a waistcoat and flat cap, seated, hands forward on the reins",
+ "notes": "Animated seated figure: the origin is on the ground under the hips, the feet reach forward (-Y); place the origin seat_height below a seat anchor. The .glb is frame 0 of the first clip; clips as the vat block says.",
+ "about": "a carter in a waistcoat and flat cap, seated, the reins in his hands",
  "height": 1.72,
- "seat_height": 0.46
+ "seat_height": 0.46,
+ "vat": {
+  "pos": "person_driver_a_vat_pos.exr",
+  "nrm": "person_driver_a_vat_nrm.png",
+  "verts": 1452,
+  "rows": 362,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.408,
+    -0.9871,
+    -0.0123
+   ],
+   "max": [
+    0.3383,
+    0.1348,
+    1.3712
+   ]
+  },
+  "clips": [
+   {
+    "name": "drive",
+    "row": 0,
+    "frames": 120,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.033,
+     "mean": 0.001
+    }
+   },
+   {
+    "name": "sit",
+    "row": 121,
+    "frames": 240,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.02,
+     "mean": 0.0
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000121
+ }
 }

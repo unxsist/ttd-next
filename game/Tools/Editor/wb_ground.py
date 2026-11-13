@@ -1131,8 +1131,82 @@ float2 hg = (float2(mdy.y, -mdy.x) * ddx(hz) + float2(-mdx.y, mdx.x) * ddy(hz)) 
 float fall = saturate(length(hg) * 7.0 - 0.12);
 g += (float2(fn.noise(m * 3.1 + Time * 2.1), fn.noise(m * 3.1 - Time * 2.4 + 7.0)) - 0.5) * fall * 1.3;
 OFoam = saturate(fall * (0.35 + 0.9 * fn.noise(m * 2.3 + float2(Time * 1.7, Time * 0.4))) * 1.2);
+// >>> the weir (rail: Source/Waybill/Public/WbRailWeir.h). WeirA, WeirB: the ends of the crest line the water runs over (map
+// metres); WeirC: xy the way the water falls, z metres from the crest line to the lip, w to the foot of the fall (0: no weir).
+// WeirTime is the game's clock: the water stands still when the game is paused.
+OBright = 1.0;
+if (WeirC.w > 0.01 && Sheet < 0.5)
+{
+    float2 weAB = WeirB.xy - WeirA.xy;
+    float weLen = max(length(weAB), 0.01);
+    float weAl = dot(m - WeirA.xy, weAB / weLen);
+    float weDw = dot(m - WeirA.xy, WeirC.xy);
+    float weRun = smoothstep(-2.5, 0.5, weAl) * (1.0 - smoothstep(weLen - 0.5, weLen + 2.5, weAl));
+    // above the crest the wind's riffles die away: the pool lies dark and smooth and slides toward the lip
+    float weCalm = weRun * smoothstep(-18.0, -2.0, weDw) * (1.0 - step(WeirC.z + 0.3, weDw));
+    g *= 1.0 - 0.93 * weCalm;
+    g += WeirC.xy * (fn.noise(float2(weAl * 0.45, weDw * 0.16 + WeirTime * 0.35)) - 0.5) * 0.045 * weCalm;
+    // below: a narrow boil where the fall meets the lower water ...
+    float wePast = weDw - WeirC.w;
+    float weBoilZ = weRun * smoothstep(-0.7, -0.1, wePast) * (1.0 - smoothstep(0.5, 2.3, wePast));
+    float weB1 = fn.noise(float2(weAl * 2.1 + WeirTime * 0.7, wePast * 2.3 - WeirTime * 1.6));
+    float weB2 = fn.noise(float2(weAl * 5.3 - WeirTime * 1.3, wePast * 5.1 + WeirTime * 2.9) + 5.0);
+    float weBoil = weBoilZ * saturate(0.72 + (weB1 * 0.55 + weB2 * 0.45 - 0.5) * 1.9);
+    // ... then foam drawn out downstream: rafts and streaks with open water between them, ragged at the edges, thinning
+    // and gone in fifteen metres
+    float2 weF = float2(weAl, wePast - WeirTime * 0.8);
+    float weN1 = fn.noise(weF * float2(0.60, 0.16));
+    float weN2 = fn.noise(weF * float2(1.7, 0.42) + 17.0);
+    float weN3 = fn.noise(weF * float2(4.4, 1.3) + 31.0);
+    float weN4 = fn.noise(weF * float2(11.0, 6.0) + 43.0);
+    float weLeft = exp(-max(wePast, 0.0) / 4.8);                                       // how much foam is left this far down
+    float weEnv = weRun * smoothstep(0.1, 1.2, wePast) * (1.0 - smoothstep(11.0, 17.0, wePast));
+    float weBody = weN1 * 0.42 + weN2 * 0.30 + weN3 * 0.18 + weN4 * 0.10;
+    float weThr = lerp(0.70, 0.40, weLeft);
+    float weRaft = smoothstep(weThr, weThr + 0.10, weBody) * (0.72 + 0.28 * smoothstep(0.30, 0.55, weN4));
+    float weStreak = weEnv * weRaft * (0.50 + 0.50 * smoothstep(weThr, weThr + 0.24, weBody));
+    g += (float2(fn.noise(m * 2.9 + WeirTime * 1.9), fn.noise(m * 2.9 - WeirTime * 2.3 + 7.0)) - 0.5) * (weBoilZ * 1.3 + weEnv * weLeft * 0.5);
+    OFoam = saturate(max(OFoam, max(weBoil, weStreak)));
+    OBright = 0.80 + 0.38 * weBoil + 0.22 * weStreak * weN4;
+}
 ONormal = normalize(float3(g.x, -g.y, 1.0));
-return lerp(Rough, 0.55, OFoam);
+float rough = lerp(Rough, 0.55, OFoam);
+if (Sheet > 0.5)
+{
+    // The falling sheet's own mesh. UV: x metres along the crest, y metres down the fall. Vertex colour: r how white the fall has
+    // become, b how far down it is (0 at the lip, 1 at the foot). Glass over the crest; then white threads start in it, widen into
+    // ribbons as it gathers speed, and by the foot it is all air with a few dark seams.
+    float shW = VC.r;
+    // The water gathers speed down the fall (0.9 m/s at the lip, 3.4 at the toe). The pattern rides on the time each
+    // point's water left the lip, so streaks draw out as it speeds up and never shear as the clock runs on.
+    float shLen = max(WeirC.w - WeirC.z, 0.3);
+    float shSince = shLen / 2.5 * log(1.0 + 2.5 / 0.9 * saturate(VC.b));
+    float shFall = (shSince - WeirTime) * 0.9 + UV.y * step(VC.b, 0.0);
+    float shR1 = fn.noise(float2(UV.x * 1.9, shFall * 0.55));
+    float shR2 = fn.noise(float2(UV.x * 6.1 + 11.0, shFall * 1.7));
+    float shR3 = fn.noise(float2(UV.x * 17.0 + 5.0, shFall * 5.2));
+    float shR4 = fn.noise(float2(UV.x * 41.0 + 3.0, shFall * 15.0));
+    float shRib = shR1 * 0.38 + shR2 * 0.30 + shR3 * 0.20 + shR4 * 0.12;
+    // where the sill sags the sheet is thick and stays glass further down; where it is thin it breaks at once
+    float shTongue = fn.noise(float2(UV.x * 0.16, 3.0)) * 0.6 + fn.noise(float2(UV.x * 0.52, 7.0 + WeirTime * 0.03)) * 0.4;
+    float shWhite = saturate(shW * 1.5 - (1.0 - shW) * shTongue * 1.9 + (0.5 - shTongue) * 0.5 * shW * (1.0 - shW));
+    float shThr = lerp(0.74, 0.33, shWhite);
+    float shCover = smoothstep(shThr, shThr + 0.10, shRib) * step(0.004, shW);
+    float shCore = smoothstep(shThr, shThr + 0.34, shRib);
+    OFoam = saturate(shCover * (0.50 + 0.50 * shCore));
+    // at the toe it runs into the lower water and boils: the same boil the river's surface carries on with
+    float shToe = smoothstep(0.84, 0.98, VC.b);
+    float shB1 = fn.noise(float2(UV.x * 2.1 + WeirTime * 0.7, UV.y * 2.3 - WeirTime * 1.6));
+    float shB2 = fn.noise(float2(UV.x * 5.3 - WeirTime * 1.3, UV.y * 5.1 + WeirTime * 2.9) + 5.0);
+    float shBoil = shToe * saturate(0.72 + (shB1 * 0.55 + shB2 * 0.45 - 0.5) * 1.9);
+    OFoam = max(OFoam, shBoil);
+    float2 shG = (float2(shR2, shR3) - 0.5) * lerp(0.04, 0.5, shW);
+    ONormal = normalize(normalize(VN) + float3(shG.x, shG.y, 0.0));
+    rough = lerp(Rough * 0.7, 0.62, OFoam);
+    OBright = max(lerp(0.74, 1.34, shCore * (0.6 + 0.4 * shR4)), 0.80 + 0.38 * shBoil);
+}
+// <<< the weir
+return rough;
 """
 
 
@@ -1149,11 +1223,18 @@ def build_water(mpc, index, world_dir):
     c = g.custom(WATER, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Time", g.node(unreal.MaterialExpressionTime)),
                          ("Ripples", g.tex_object("Ripples", ripples, S.SAMPLERTYPE_NORMAL)), ("Cover", g.scalar("RippleCover", cover)),
                          ("Flow", g.vector("Flow", (1.0, 0.05, 0.22, 0)), "RGBA"), ("Ripple", g.scalar("Ripple", 1.0)), ("Rough", g.scalar("Roughness", 0.045)),
-                         ("WindDir", g.mpc(mpc, "WindDir")), ("WindTime", g.mpc(mpc, "WindTime"))],
-                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1)])
+                         ("WindDir", g.mpc(mpc, "WindDir")), ("WindTime", g.mpc(mpc, "WindTime")),
+                         # the weir (rail, WbRailWeir.h): set by the game every frame; the sheet's own instance sets Sheet = 1
+                         ("WeirA", g.vector("WeirA", (0, 0, 0, 0)), "RGBA"), ("WeirB", g.vector("WeirB", (0, 0, 0, 0)), "RGBA"),
+                         ("WeirC", g.vector("WeirC", (1, 0, 0, 0)), "RGBA"), ("WeirTime", g.scalar("WeirTime", 0.0)), ("Sheet", g.scalar("Sheet", 0.0)),
+                         ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
+                         ("VN", g.node(unreal.MaterialExpressionVertexNormalWS))],
+                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1)])
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(c, "return", MP.MP_ROUGHNESS)
-    g.out(g.vector("FoamColour", (0.62, 0.60, 0.54)), "", MP.MP_BASE_COLOR)
+    # the foam's colour; whiter where the weir churns air into it (OBright)
+    foam = g.custom("return min(C.rgb * B, 0.92);", [("C", g.vector("FoamColour", (0.62, 0.60, 0.54))), ("B", c, "OBright")], F3, "FoamColour")
+    g.out(foam, "", MP.MP_BASE_COLOR)
     g.out(g.scalar("Specular", 0.75), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
     g.out(c, "OFoam", MP.MP_OPACITY)          # the coverage of a lit layer on top of the water: foam at the weir
@@ -1170,7 +1251,8 @@ def check_others():
     """The water and the ground cover as stand-alone functions, for the same syntax check."""
     return "\n".join([
         "Texture2D Ripples; SamplerState RipplesSampler;",
-        "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime, out float3 ONormal, out float OFoam)\n{\n" + WATER + "\n}",
+        "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime,"
+        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright)\n{\n" + WATER + "\n}",
         "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
         "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
         "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float Brightness, float Occlusion, float FlowerTint,"
@@ -1179,7 +1261,7 @@ def check_others():
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
-        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, n, f);\n"
+        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, wp.xy, 1, 1, n, f, f);\n"
         "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 1, 0.6, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])

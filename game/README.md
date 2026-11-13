@@ -55,6 +55,8 @@ tools/buildpc/ue-package.sh               # the packaged game: C:\Games\Waybill\
 | `-markers` | draw objects whose asset does not exist yet as plain boxes |
 | `-debugtrack` | plain rails and ballast along the track centre lines (until the track kit is in) |
 | `-notrains`, `-speed=4`, `-standin`, `-map=<name>` | simulation options (`docs/spikes/05-sim-bridge.md`) |
+| `-wbdemo` | the interface's showcase for stills: windows open, sample company, goal, news and callout. Never the default: the game starts calm (`docs/ui/design-system.md`, principle 7) |
+| `-wbnoui`, `-wbuiscript=<file>` | no interface; run an interface script (`tools/ui/ue_run.sh`, `docs/spikes/06-ui.md`) |
 
 Console: `wb.Season <0..1> [seconds]`, `wb.SeasonRun <seconds per year>`, `wb.Set <key> <value>`
 (any tuning value, live), `wb.TerraformTest [steps]`.
@@ -84,6 +86,9 @@ own timers (steps 0.08 to 0.2, poses 0.05, handing the instances over 0.1) and 3
 against 3.3 for the whole frame with `-nolife`; GPU 15.3 ms against 15.1 (median), shadows
 included. A route costs 0.3 to 1 ms on the step it is planned (two a second). A packaged build on
 a quiet machine is still owed.
+Interface (interactive): click a train, the station or a house to open its window (a drag is the
+camera's); H hides the world labels, C follows the train of the front window, L lines, V vehicles,
+B finances, Space and + - for time, F1 Why?, P postcard mode, Esc puts away the smallest thing.
 
 ## Notes that save time
 

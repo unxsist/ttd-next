@@ -1,0 +1,96 @@
+{
+ "id": "animal_dog_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1427,
+   -0.6198,
+   -0.0067
+  ],
+  "max": [
+   0.1441,
+   0.6716,
+   0.7527
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1800,
+ "materials": [
+  "m_animal_dog_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 268236,
+ "problems": [],
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a black-and-white farm collie",
+ "vat": {
+  "pos": "animal_dog_a_vat_pos.exr",
+  "nrm": "animal_dog_a_vat_nrm.png",
+  "verts": 902,
+  "rows": 403,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.2257,
+    -0.6246,
+    -0.0743
+   ],
+   "max": [
+    0.2284,
+    0.6736,
+    0.858
+   ]
+  },
+  "clips": [
+   {
+    "name": "trot",
+    "row": 0,
+    "frames": 11,
+    "loop": true,
+    "stride_m": 0.7496,
+    "speed_mps": 2.044,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 12,
+    "frames": 18,
+    "loop": true,
+    "stride_m": 0.5918,
+    "speed_mps": 0.986,
+    "foot_slide_cm_per_frame": {
+     "max": 0.071,
+     "mean": 0.002
+    }
+   },
+   {
+    "name": "sit",
+    "row": 31,
+    "frames": 200,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "idle",
+    "row": 232,
+    "frames": 170,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.183,
+     "mean": 0.008
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000122
+ }
+}

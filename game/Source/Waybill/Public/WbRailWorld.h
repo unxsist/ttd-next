@@ -7,6 +7,7 @@
 #include "WbLineside.h"
 #include "WbRailSim.h"
 #include "WbRailTrack.h"
+#include "WbRailWeir.h"
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTrainRender.h"
@@ -82,6 +83,8 @@ public:
 	int32 AddChimneySmoke(const FVector& MapPos, float Strength = 1.0f) { return Steam.AddChimney(MapPos, Strength); }
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
+	/** What the site-fit check found when the railway was last built (WbRailSite.h): 0 on a map that is fit to ship. */
+	int32 GetSiteProblems() const { return SiteProblems; }
 
 	// ---- look (the film's director): the express's lap clock and trains by number ----
 	/** Vehicle VehicleIndex of the TrainIndex-th train (0 = the express), this frame. */
@@ -113,6 +116,7 @@ private:
 	wb::present::TrackGeometry Geometry;
 	FWbRailTrack Track;
 	FWbLineside Lineside;
+	FWbWeirWater Weir;   // the water falling over the weirs the map places
 	FWbTrainRender Trains;
 	FWbSteam Steam;
 
@@ -136,6 +140,7 @@ private:
 	bool bHaveSmoothLook = false;
 	bool bShotStarted = false;
 	bool bChimneysLit = false;
+	int32 SiteProblems = 0;
 	FVector ShotOrigin = FVector::ZeroVector, ShotForward = FVector::ForwardVector, ShotSide = FVector::RightVector;
 
 	// look: when the express starts from its platform, in simulation ticks (read off a second copy of the simulation run ahead)

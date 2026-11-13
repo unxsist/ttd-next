@@ -78,7 +78,9 @@ def build_platform(seed=1, fence=True):
 
 
 def build_ramp(seed=2, mirror=False, fence=True):
-    """The sloping end: level with the platform at y = -4, down to the ground 7.6 m on."""
+    """The sloping end, all of it inside one tile: level with the platform at y = -4, down to the ground 7.6 m on, a white
+    gate across its foot. It stands ON the platform's last tile (never on the tile beyond: there the line curves or a
+    turnout begins)."""
     g = rs.Geo(seed, period_y=8.0)
     run = 7.6
     t = (F - 0.02) / run
@@ -91,6 +93,10 @@ def build_ramp(seed=2, mirror=False, fence=True):
         g.poly(B, [(FACE + 0.07, -HALF, -0.12), (BACK - 0.04, -HALF, -0.12), (BACK - 0.04, -HALF, F - 0.012), (FACE + 0.07, -HALF, F - 0.012)], (0, -1, 0))
         _platform_top(g, 0.0, run, fall=t, fence=fence, posts=(1.0, 3.0, 5.0, 7.0))
         g.box(S_, (FACE, ye - 0.02, -0.12), (BACK, ye + 0.22, 0.045), ch=0.02, tint=g.jit(STONE, 0.05))     # the kerb at the foot
+        # a white paling gate across the foot: the platform ends here, inside its own tile, and nobody walks on down the line
+        W = (BACK - 0.10) - (FACE + 0.30)
+        with g.at(M=rs.frame_axes((BACK - 0.10, ye - 0.36, 0.0), (-1, 0, 0), (0, -1, 0), (0, 0, 1))):
+            rs.picket_fence(g, 0.0, W, 0.07, h=1.10, post_xs=[0.06, W - 0.06])
         g.anchor("platform_edge_a", (FACE, -HALF, F))
         g.anchor("ramp_foot", ((FACE + BACK) / 2, ye, 0.0))
     return g

@@ -275,7 +275,7 @@ bool FWbUi::WantsMouse(const FVector2f& DevicePos) const
 {
 	if (Active != 0 || DragWin != 0) { return true; }
 	const FVector2f Ref = DevicePos / FMath::Max(Scale, 0.01f);
-	for (const FSurface& S : PrevSurfaces)
+	for (const FSurface& S : Surfaces)      // the frame last drawn (asked between frames, by the input processor)
 	{
 		if (S.R.Contains(Ref)) { return true; }
 	}

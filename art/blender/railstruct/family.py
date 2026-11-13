@@ -248,7 +248,7 @@ def water_mat():
         t.image.colorspace_settings.name = "Non-Color"
         link(mp.outputs[0], t.inputs[0])
         nm = new("ShaderNodeNormalMap")
-        nm.inputs["Strength"].default_value = 0.10
+        nm.inputs["Strength"].default_value = 0.045
         link(t.outputs["Color"], nm.inputs["Color"])
         link(nm.outputs[0], b.inputs["Normal"])
     else:

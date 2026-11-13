@@ -200,6 +200,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	const TSharedRef<FWbMapData> Map = MapPtr.ToSharedRef();
 	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
+	WbSite::AddPads(*Map);   // rail (site fit): made ground for the lane between a bank and a road bridge's end, before the land is built
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
 	Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get());   // ground: the land reads the track lines (cess, cinder strip)
 	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
@@ -220,6 +221,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	else
 	{
 		TArray<FWbPlacement> Placements = AWbObjects::FromMap(*Map);
+		WbSite::SeatMapStructures(Placements, *Map);   // rail (site fit): a road bridge stands at its approaches' level, a weir with its crest at the upper water
 		AWbObjects::AddBackdropTrees(*Map, Placements);
 		Objects->Build(Placements, Terrain);
 	}

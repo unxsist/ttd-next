@@ -100,13 +100,34 @@ void FWbUi::RegisterWindows()
 	{
 		FWbWindowKind K;
 		K.Width = 380.0f;
-		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(FMath::RoundToFloat(U.W * 0.36f), FMath::RoundToFloat(U.H * 0.5f)); };
+		// The prototype opens it beside its label in the middle of the picture; the game keeps the middle free.
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return U.bFlatBackground ? FVector2f(FMath::RoundToFloat(U.W * 0.36f), FMath::RoundToFloat(U.H * 0.5f)) : FVector2f(8.0f, 44.0f); };
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildStation(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
-			Title = U.Model.Station.Name; Icon = TEXT("station"); Sub = FString::Printf(TEXT("station · %d platforms · built %d"), U.Model.Station.Platforms, U.Model.Station.Built); bWhy = true;
+			Icon = TEXT("station"); bWhy = true;
+			if (const FWbVmStation* S = U.bDemo ? nullptr : U.Model.RealStation(Win.Key))
+			{
+				// The simulation's station: its name and how many tracks it has. It keeps no building year.
+				Title = S->Name; Sub = FString::Printf(TEXT("station · %d %s"), S->Platforms, S->Platforms == 1 ? TEXT("track") : TEXT("tracks"));
+				return;
+			}
+			Title = U.Model.Station.Name; Sub = FString::Printf(TEXT("station · %d platforms · built %d"), U.Model.Station.Platforms, U.Model.Station.Built);
 		};
 		Kinds.Add(TEXT("station"), K);
+	}
+	{
+		// The town, as far as the simulation knows one (the prototype's town window needs an economy: population, wants, the council).
+		FWbWindowKind K;
+		K.Width = 320.0f;
+		K.DefaultAt = [](FWbUi& U, float Wd, float Ht) { return FVector2f(8.0f, 44.0f); };
+		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildTown(Win, X, Y, Wd); };
+		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
+		{
+			Icon = TEXT("town");
+			if (const FWbVmTown* T = U.Model.Town(Win.Key)) { Title = T->Name; Sub = FString::Printf(TEXT("village · %d buildings"), T->Buildings); }
+		};
+		Kinds.Add(TEXT("town"), K);
 	}
 	{
 		FWbWindowKind K;
@@ -115,7 +136,7 @@ void FWbUi::RegisterWindows()
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildCatalogue(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
-			Title = TEXT("Buy a vehicle"); Icon = TEXT("vehicles"); Sub = U.Model.CatalogueTitle;
+			Title = TEXT("Buy a vehicle"); Icon = TEXT("vehicles"); Sub = U.Model.CatalogueTitle + (U.bDemo ? TEXT("") : TEXT(" · sample figures"));
 		};
 		Kinds.Add(TEXT("catalogue"), K);
 	}
@@ -126,7 +147,7 @@ void FWbUi::RegisterWindows()
 		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildFinances(Win, X, Y, Wd); };
 		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
 		{
-			Title = TEXT("Finances"); Icon = TEXT("finances"); Sub = U.Model.Company.Name;
+			Title = TEXT("Finances"); Icon = TEXT("finances"); Sub = U.Model.Company.Name + (U.bDemo ? TEXT("") : TEXT(" · sample figures"));
 		};
 		Kinds.Add(TEXT("finances"), K);
 	}
@@ -367,7 +388,7 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 		Bx -= 23.0f;
 		const FWbTip WhyTip{ TEXT("Why?"), FString(), TEXT("Explain what is going on here.") };
 		const FWbRect R(Bx, Y + 3.5f, 22.0f, 22.0f);
-		if (IconBtn(MakeId(Win.Id, 9004), R, TEXT("why"), false, &WhyTip)) { ShowWhy(Win.Kind == TEXT("station") ? TEXT("station") : TEXT("vehicle:") + Win.Key, &R); }
+		if (IconBtn(MakeId(Win.Id, 9004), R, TEXT("why"), false, &WhyTip)) { ShowWhy(Win.Kind == TEXT("station") ? (bDemo ? FString(TEXT("station")) : TEXT("station:") + Win.Key) : TEXT("vehicle:") + Win.Key, &R); }
 	}
 	// A pinned window: an accent line in the top edge of the title.
 	if (Win.bPinned) { D.Fill(FWbRect(X + 1.0f, Y, Wd - 2.0f, 1.0f), P->Accent); }
@@ -411,6 +432,23 @@ void FWbUi::DrawWindow(FWbWindow& Win)
 		const FVector2f At = Def.DefaultAt ? Def.DefaultAt(*this, Win.W, Win.H) : FVector2f(400.0f, 80.0f);
 		Win.X = FMath::Min(At.X + Cascade, W - Win.W - 8.0f);
 		Win.Y = FMath::Max(44.0f, FMath::Min(At.Y + Cascade, H - Win.H - 8.0f));
+		if (!bFlatBackground)
+		{
+			// A new window does not open on top of another: it goes below the one in its way, or beside it when there is no room below.
+			for (int32 Try = 0; Try < 8; ++Try)
+			{
+				const FWbWindow* InWay = nullptr;
+				for (const FWbWindow& O : Windows)
+				{
+					if (&O == &Win || O.bClosing || O.X < -9000.0f) { continue; }
+					if (Win.X < O.X + O.W && O.X < Win.X + Win.W && Win.Y < O.Y + O.H && O.Y < Win.Y + Win.H) { InWay = &O; break; }
+				}
+				if (!InWay) { break; }
+				if (InWay->Y + InWay->H + 4.0f + Win.H <= H - 64.0f) { Win.Y = InWay->Y + InWay->H + 4.0f; }
+				else if (InWay->X + InWay->W + 4.0f + Win.W <= W - 8.0f) { Win.X = InWay->X + InWay->W + 4.0f; Win.Y = 44.0f; }
+				else { break; }
+			}
+		}
 		Win.OpenedAt = Now;
 	}
 	else
@@ -612,12 +650,19 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 					if (C.Cap > 0 && C.Load > 0) { D.FillR(FWbRect(Cx, Y + 5.0f, CarW * float(C.Load) / float(C.Cap), 11.0f), P->Text2.MulA(0.8f), FVector4f(2, 0, 0, 2)); }
 					const bool bHover = Hover(R);
 					D.Stroke(R, bHover ? P->Accent : P->LineStrong, 2.0f);
-					if (bHover) { Tip(R, FWbTip{ C.Name, FString(), FString::Printf(TEXT("%d of %d %s"), C.Load, C.Cap, *V->Unit) }); }
+					if (bHover) { Tip(R, FWbTip{ C.Name, FString(), V->bReal ? FString() : FString::Printf(TEXT("%d of %d %s"), C.Load, C.Cap, *V->Unit) }); }
 					Cx += CarW + 2.0f;
 				}
 			}
 		}
 		Y += 16.0f + 4.0f;      // the consist's 2 px bottom margin and the row's 4 px top margin collapse to 4
+		if (V->bReal)
+		{
+			// The simulation carries no cargo yet: the load row says so with a dash instead of a made-up figure.
+			const float Tx = L + D.Text(L, FWbDraw::Baseline(Y + 2.0f, 16.0f, 11.0f), TEXT("Load"), Label, P->Text2) + 8.0f;
+			RowText(D, Tx, Y, 20.0f, TEXT("\u2014"), FWbFont::W(600, 13.0f), P->Text3);
+		}
+		else
 		{
 			float Tx = L + D.Text(L, FWbDraw::Baseline(Y + 2.0f, 16.0f, 11.0f), TEXT("Load"), Label, P->Text2) + 8.0f;
 			const FString Amount = WbFmt::Int(V->Load) + TEXT(" / ") + WbFmt::Int(V->Cap);
@@ -634,11 +679,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		{
 			struct FRow { FString K1, V1; FWbCol C1; FString K2, V2; FWbCol C2; };
 			const FString Su = TEXT(" ") + Model.SpeedUnit;
+			const FString Dash = TEXT("\u2014");
+			const bool bKnown = !V->bReal;      // the simulation keeps no accounts, reliability or age yet
 			const FRow Rows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
-				{ TEXT("Income this year"), WbFmt::Money(V->Income, true), P->Pos, TEXT("Running costs"), WbFmt::Money(-V->Costs), P->Text },
-				{ TEXT("Profit last year"), WbFmt::Money(V->ProfitLast, true), V->ProfitLast > 0 ? P->Pos : V->ProfitLast < 0 ? P->Neg : P->Text, TEXT("Reliability"), WbFmt::Pct(float(V->Reliability)), P->Text },
-				{ TEXT("Model"), V->Model, P->Text, TEXT("Age"), FString::Printf(TEXT("%d of %d years"), V->Age, V->Life), P->Text },
+				{ TEXT("Income this year"), bKnown ? WbFmt::Money(V->Income, true) : Dash, bKnown ? P->Pos : P->Text3, TEXT("Running costs"), bKnown ? WbFmt::Money(-V->Costs) : Dash, bKnown ? P->Text : P->Text3 },
+				{ TEXT("Profit last year"), bKnown ? WbFmt::Money(V->ProfitLast, true) : Dash, !bKnown ? P->Text3 : V->ProfitLast > 0 ? P->Pos : V->ProfitLast < 0 ? P->Neg : P->Text, TEXT("Reliability"), bKnown ? WbFmt::Pct(float(V->Reliability)) : Dash, bKnown ? P->Text : P->Text3 },
+				{ TEXT("Model"), V->Model, P->Text, TEXT("Age"), bKnown ? FString::Printf(TEXT("%d of %d years"), V->Age, V->Life) : Dash, bKnown ? P->Text : P->Text3 },
 			};
 			float K1 = 0.0f, K2 = 0.0f;
 			for (const FRow& R : Rows) { K1 = FMath::Max(K1, D.TextW(R.K1, Body)); K2 = FMath::Max(K2, D.TextW(R.K2, Body)); }
@@ -664,36 +711,40 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		D.Text(L, Y + 14.0f, TEXT("Route"), FWbFont::W(600, 11.0f, 0.01f), P->Text2);
 		if (Line)
 		{
-			RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("every %d days"), Line->Headway), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+			if (Line->Headway > 0) { RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("every %d days"), Line->Headway), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 			Y += 22.0f;
 			const float Rx = L + 4.0f, Rw = Inner - 8.0f;
 			const FWbCol Lc = Theme.Line(Line->Colour);
 			D.Fill(FWbRect(Rx, Y + 6.0f, Rw, 2.0f), Lc.MulA(0.9f), 1.0f);
-			const int32 N = FMath::Max(1, Line->Stops.Num() - 1);
-			for (int32 i = 0; i < Line->Stops.Num(); ++i)
+			// A line with one stop is a circle: the train leaves the station and comes back to it.
+			TArray<FString> RouteStops = Line->Stops;
+			if (RouteStops.Num() == 1) { const FString Same = RouteStops[0]; RouteStops.Add(Same); }
+			const int32 N = FMath::Max(1, RouteStops.Num() - 1);
+			for (int32 i = 0; i < RouteStops.Num(); ++i)
 			{
 				const float Sx = Rx + Rw * float(i) / float(N);
 				D.Fill(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), P->PaneFlat, 4.0f);
 				D.Stroke(FWbRect(Sx - 4.0f, Y + 3.0f, 8.0f, 8.0f), Lc, 4.0f, 2.0f, false);
 			}
-			const float Pos = Rx + Rw * (float(V->Leg) + V->LegPos) / float(N);
-			D.Fill(FWbRect(Pos - 9.0f, Y - 2.0f, 18.0f, 18.0f), Lc, 9.0f);
-			D.Fill(FWbRect(Pos - 8.0f, Y - 1.0f, 16.0f, 16.0f), P->PaneFlat, 8.0f);
-			D.Fill(FWbRect(Pos - 6.0f, Y + 1.0f, 12.0f, 12.0f), P->Text, 6.0f);
+			if (V->bLegKnown)
+			{
+				const float Pos = Rx + Rw * (float(V->Leg) + V->LegPos) / float(N);
+				D.Fill(FWbRect(Pos - 9.0f, Y - 2.0f, 18.0f, 18.0f), Lc, 9.0f);
+				D.Fill(FWbRect(Pos - 8.0f, Y - 1.0f, 16.0f, 16.0f), P->PaneFlat, 8.0f);
+				D.Fill(FWbRect(Pos - 6.0f, Y + 1.0f, 12.0f, 12.0f), P->Text, 6.0f);
+			}
 			Y += 14.0f + 2.0f;
-			for (int32 i = 0; i < Line->Stops.Num(); ++i)
+			for (int32 i = 0; i < RouteStops.Num(); ++i)
 			{
 				const bool bNext = i == V->Leg + 1;
 				const FWbFont F = FWbFont::W(bNext ? 600 : 400, 11.0f);
-				const float Tw = D.TextW(Line->Stops[i], F);
 				// justify-content: space-between
 				float Total = 0.0f;
-				for (int32 j = 0; j < Line->Stops.Num(); ++j) { Total += D.TextW(Line->Stops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				for (int32 j = 0; j < RouteStops.Num(); ++j) { Total += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
 				float Before = 0.0f;
-				for (int32 j = 0; j < i; ++j) { Before += D.TextW(Line->Stops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
-				const float Gap = Line->Stops.Num() > 1 ? (Rw - Total) / float(Line->Stops.Num() - 1) : 0.0f;
-				D.Text(Rx + Before + Gap * i, Y + 1.0f + 11.0f, Line->Stops[i], F, bNext ? P->Text : P->Text2);
-				(void)Tw;
+				for (int32 j = 0; j < i; ++j) { Before += D.TextW(RouteStops[j], FWbFont::W(j == V->Leg + 1 ? 600 : 400, 11.0f)); }
+				const float Gap = RouteStops.Num() > 1 ? (Rw - Total) / float(RouteStops.Num() - 1) : 0.0f;
+				D.Text(Rx + Before + Gap * i, Y + 1.0f + 11.0f, RouteStops[i], F, bNext ? P->Text : P->Text2);
 			}
 			Y += 16.0f;
 		}
@@ -738,7 +789,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				const FWbFont Nf = FWbFont::Tight(10.0f);
 				D.Text(L + 8.0f, FWbDraw::Baseline(Cy + (Ch - 10.0f) * 0.5f, 10.0f, 10.0f), Num, Nf, FWbCol(1, 1, 1, 1), 0.5f);
 				RowText(D, L + 24.0f, Cy, Ch, Line->Stops[i], FWbFont::W(500, 13.0f), P->Text);
-				RowTextRight(D, Rr, Cy, Ch, i == 0 ? TEXT("Wait until full, at most 10 days") : TEXT("Load what is there and go"), FWbFont::W(400, 11.0f), P->Text2);
+				RowTextRight(D, Rr, Cy, Ch, Line->StopNotes.IsValidIndex(i) ? *Line->StopNotes[i] : i == 0 ? TEXT("Wait until full, at most 10 days") : TEXT("Load what is there and go"), FWbFont::W(400, 11.0f), P->Text2);
 				Y += 28.0f;
 			}
 		}
@@ -749,6 +800,13 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		Badge(L + 22.0f + Tw + 8.0f, Y + 3.0f, TEXT("Expert"), 4);
 		Y += 20.0f + 8.0f;
 		Y -= 1.0f;
+	}
+	else if (V->bReal)
+	{
+		// Cargo and History: the simulation carries nothing and keeps no accounts yet. One quiet line, no made-up rows.
+		Y += 8.0f;
+		RowText(D, L, Y, 24.0f, Win.Tab == 2 ? TEXT("Trains carry no cargo yet.") : TEXT("No years on the books yet."), Small, P->Text3);
+		Y += 24.0f + 8.0f;
 	}
 	else if (Win.Tab == 2)
 	{
@@ -829,7 +887,8 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbTip T1{ TEXT("Send to depot"), TEXT("D"), TEXT("It finishes its run, then goes for service. Sell or replace it there.") };
 		if (Btn(MakeId(Win.Id, 120), FWbRect(Bx, Y + 8.0f, W1, 26.0f), TEXT("Send to depot"), TEXT("depot"), EWbBtn::Default, &T1))
 		{
-			ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" will go to Millford depot"), FString(), TEXT("Undo"), TEXT("Ctrl+Z"));
+			if (V->bReal) { ShowSnack(TEXT("depot"), 0, TEXT("There is no depot on this railway yet"), FString(), FString(), FString(), 3.0f); }
+			else { ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" will go to Millford depot"), FString(), TEXT("Undo"), TEXT("Ctrl+Z")); }
 		}
 		Bx += W1 + 6.0f;
 		const float W2 = BtnWidth(TEXT("Replace"), TEXT("replace"));
@@ -869,7 +928,11 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		RowText(D, Field.X + 27.0f, Field.Y, 26.0f, TEXT("Find a line"), FWbFont::W(400, 12.0f), P->Text3);
 		LinesMode = Seg(MakeId(Win.Id, 200), SegX - Probe, By - 1.0f, Modes, TArray<FString>(), LinesMode, true, &SegW);
 		const FWbTip T{ TEXT("New line"), TEXT("Ctrl+L"), TEXT("Click the stops in order on the map. Vehicles are added afterwards.") };
-		if (Btn(MakeId(Win.Id, 201), FWbRect(X + Wd - 8.0f - NewW, By, NewW, 26.0f), TEXT("New line"), TEXT("plus"), EWbBtn::Primary, &T)) { Open(TEXT("line"), TEXT("valley")); }
+		if (Btn(MakeId(Win.Id, 201), FWbRect(X + Wd - 8.0f - NewW, By, NewW, 26.0f), TEXT("New line"), TEXT("plus"), EWbBtn::Primary, &T))
+		{
+			if (Model.Line(TEXT("valley"))) { Open(TEXT("line"), TEXT("valley")); }
+			else { ShowSnack(TEXT("lines"), 0, TEXT("Lines cannot be drawn in this build yet"), FString(), FString(), FString(), 3.0f); }
+		}
 		HLine(X, Y + 40.0f, Wd, P->Line);
 		Y += 41.0f;
 	}
@@ -922,10 +985,13 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 	int64 SumProfit = 0;
 	int32 SumVehicles = 0;
 	float SumLoad = 0.0f;
+	bool bAllKnown = true;
+	const FString Dash = TEXT("\u2014");
 	for (int32 r = 0; r < Rows.Num(); ++r)
 	{
 		const FWbVmLine& L = *Rows[r];
 		SumProfit += L.Profit; SumVehicles += L.Vehicles; SumLoad += L.Load;
+		bAllKnown &= L.bFiguresKnown;
 		const FWbRect R(X, Y, Wd, 24.0f);
 		bool bHover = false, bHeld = false;
 		if (Click(MakeId(Win.Id, 300 + r), R, &bHover, &bHeld)) { Open(TEXT("line"), L.Id); }
@@ -937,14 +1003,24 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		const float Rh = 23.0f;
 		Code(X + 10.0f, Y + (Rh - 14.0f) * 0.5f, L);
 		RowText(D, X + 10.0f + 18.0f + 7.0f, Y, Rh, L.Name, FWbFont::W(500, 13.0f), P->Text);
-		Ico(L.Cargo, ColX[1] - 6.0f - 14.0f, Y + (Rh - 14.0f) * 0.5f, 14.0f, P->Text3);
+		if (!L.Cargo.IsEmpty()) { Ico(L.Cargo, ColX[1] - 6.0f - 14.0f, Y + (Rh - 14.0f) * 0.5f, 14.0f, P->Text3); }
 		const FWbFont Cell = FWbFont::W(400, 12.0f);
 		RowTextRight(D, ColX[2] - 6.0f, Y, Rh, FString::FromInt(L.Vehicles), Cell, P->Text);
-		RowTextRight(D, ColX[3] - 6.0f, Y, Rh, WbFmt::Pct(L.Load), Cell, P->Text);
-		// The cell is 60 wide for a 26 px bar, a 6 px gap and a 30 px figure: the bar keeps its place at the cell's left.
-		Bar(FWbRect(ColX[2] + 6.0f, Y + (Rh - 4.0f) * 0.5f, 26.0f, 4.0f), L.Load, L.Load < 50.0f ? 4 : 0);
-		RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Compact(L.Profit, true), Cell, L.Profit > 0 ? P->Pos : L.Profit < 0 ? P->Neg : P->Text);
-		Spark(ColX[5] - 6.0f - 56.0f, Y + (Rh - 16.0f) * 0.5f, L.Trend, L.Profit < 0 ? 2 : 0, true);
+		if (L.bFiguresKnown)
+		{
+			RowTextRight(D, ColX[3] - 6.0f, Y, Rh, WbFmt::Pct(L.Load), Cell, P->Text);
+			// The cell is 60 wide for a 26 px bar, a 6 px gap and a 30 px figure: the bar keeps its place at the cell's left.
+			Bar(FWbRect(ColX[2] + 6.0f, Y + (Rh - 4.0f) * 0.5f, 26.0f, 4.0f), L.Load, L.Load < 50.0f ? 4 : 0);
+			RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Compact(L.Profit, true), Cell, L.Profit > 0 ? P->Pos : L.Profit < 0 ? P->Neg : P->Text);
+			Spark(ColX[5] - 6.0f - 56.0f, Y + (Rh - 16.0f) * 0.5f, L.Trend, L.Profit < 0 ? 2 : 0, true);
+		}
+		else
+		{
+			// The simulation keeps no loads or accounts yet: a dash, never a made-up figure.
+			RowTextRight(D, ColX[3] - 6.0f, Y, Rh, Dash, Cell, P->Text3);
+			RowTextRight(D, ColX[4] - 6.0f, Y, Rh, Dash, Cell, P->Text3);
+			RowTextRight(D, ColX[5] - 6.0f, Y, Rh, Dash, Cell, P->Text3);
+		}
 		if (!L.Issue.IsEmpty())
 		{
 			const FWbRect Flag(ColX[5] + 3.0f, Y + (Rh - 14.0f) * 0.5f, 14.0f, 14.0f);
@@ -960,8 +1036,8 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbFont F = FWbFont::W(600, 12.0f);
 		RowText(D, X + 10.0f, Y + 1.0f, 23.0f, FString::Printf(TEXT("%d lines"), Rows.Num()), F, P->Text);
 		RowTextRight(D, ColX[2] - 6.0f, Y + 1.0f, 23.0f, WbFmt::Int(SumVehicles), F, P->Text);
-		RowTextRight(D, ColX[3] - 6.0f, Y + 1.0f, 23.0f, WbFmt::Pct(Rows.Num() > 0 ? SumLoad / Rows.Num() : 0.0f), F, P->Text);
-		RowTextRight(D, ColX[4] - 6.0f, Y + 1.0f, 23.0f, WbFmt::Compact(SumProfit, true), F, P->Pos);
+		RowTextRight(D, ColX[3] - 6.0f, Y + 1.0f, 23.0f, bAllKnown ? WbFmt::Pct(Rows.Num() > 0 ? SumLoad / Rows.Num() : 0.0f) : Dash, F, bAllKnown ? P->Text : P->Text3);
+		RowTextRight(D, ColX[4] - 6.0f, Y + 1.0f, 23.0f, bAllKnown ? WbFmt::Compact(SumProfit, true) : Dash, F, bAllKnown ? P->Pos : P->Text3);
 		Y += 24.0f;
 	}
 	return Y - Y0;
@@ -976,7 +1052,7 @@ float FWbUi::BuildLine(FWbWindow& Win, float X, float Y0, float Wd)
 	float Y = Y0 + 8.0f;
 	const float Lx = X + 10.0f, Rr = X + Wd - 10.0f;
 	D.Text(Lx, Y + 14.0f, TEXT("Stops"), FWbFont::W(600, 11.0f, 0.01f), P->Text2);
-	RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("every %d days"), L->Headway), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+	if (L->Headway > 0) { RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("every %d days"), L->Headway), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 	Y += 22.0f;
 	const FWbCol Lc = Theme.Line(L->Colour);
 	for (int32 i = 0; i < L->Stops.Num(); ++i)
@@ -986,7 +1062,7 @@ float FWbUi::BuildLine(FWbWindow& Win, float X, float Y0, float Wd)
 		const FString Num = FString::FromInt(i + 1);
 		D.Text(Lx + 2.0f + (16.0f - D.TextW(Num, FWbFont::Tight(10.0f))) * 0.5f, Y + 7.0f + 12.0f, Num, FWbFont::Tight(10.0f), FWbCol(1, 1, 1, 1));
 		RowText(D, Lx + 26.0f, Y, 30.0f, L->Stops[i], FWbFont::W(500, 13.0f), P->Text);
-		RowTextRight(D, Rr, Y, 30.0f, i == 0 ? TEXT("Wait until full, at most 10 days") : TEXT("Load what is there and go"), FWbFont::W(400, 11.0f), P->Text2);
+		RowTextRight(D, Rr, Y, 30.0f, L->StopNotes.IsValidIndex(i) ? *L->StopNotes[i] : i == 0 ? TEXT("Wait until full, at most 10 days") : TEXT("Load what is there and go"), FWbFont::W(400, 11.0f), P->Text2);
 		Y += 30.0f;
 	}
 	Y += 8.0f;
@@ -994,7 +1070,9 @@ float FWbUi::BuildLine(FWbWindow& Win, float X, float Y0, float Wd)
 	Y += 9.0f;
 	{
 		struct FKv { const TCHAR* K; FString V; FWbCol C; };
-		const FKv Rows[3] = { { TEXT("Vehicles"), FString::FromInt(L->Vehicles), P->Text }, { TEXT("Load"), WbFmt::Pct(L->Load), P->Text }, { TEXT("Profit this year"), WbFmt::Money(L->Profit, true), L->Profit < 0 ? P->Neg : P->Pos } };
+		const FString Dash = TEXT("\u2014");
+		const FKv Rows[3] = { { TEXT("Vehicles"), FString::FromInt(L->Vehicles), P->Text }, { TEXT("Load"), L->bFiguresKnown ? WbFmt::Pct(L->Load) : Dash, L->bFiguresKnown ? P->Text : P->Text3 },
+			{ TEXT("Profit this year"), L->bFiguresKnown ? WbFmt::Money(L->Profit, true) : Dash, !L->bFiguresKnown ? P->Text3 : L->Profit < 0 ? P->Neg : P->Pos } };
 		for (const FKv& R : Rows)
 		{
 			D.Text(Lx, FWbDraw::Baseline(Y, 22.0f, 13.0f), R.K, FWbFont::W(400, 13.0f), P->Text2);
@@ -1021,8 +1099,105 @@ float FWbUi::BuildLine(FWbWindow& Win, float X, float Y0, float Wd)
 
 // ------------------------------------------------------------------------------------------------ station
 
+float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, float Y0, float Wd)
+{
+	// What the simulation knows of a station: which trains stand at it now and which lines call. It keeps no
+	// waiting cargo and no ratings yet, so the window shows none (the prototype's are in the showcase).
+	float Y = Y0 + 8.0f;
+	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 12.0f);
+	D.Text(L, Y + 14.0f, TEXT("At the platforms now"), Head, P->Text2);
+	Y += 22.0f;
+	int32 Row = 0;
+	for (const FString& Id : S.AtPlatform)
+	{
+		const FWbVmVehicle* V = Model.Vehicle(Id);
+		if (!V) { continue; }
+		const FWbRect R(X, Y, Wd, 26.0f);
+		bool bHover = false, bHeld = false;
+		if (Click(MakeId(Win.Id, 600 + Row), R, &bHover, &bHeld)) { Open(TEXT("vehicle"), V->Id); }
+		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+		Ico(StateIcon(V->State), L, Y + 5.0f, 16.0f, StateColour(V->State));
+		float Tx = L + 24.0f;
+		Tx += RowText(D, Tx, Y, 26.0f, V->Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
+		if (const FWbVmLine* Ln = Model.Line(V->LineId)) { Pill(MakeId(Win.Id, 620 + Row), Tx, Y + 5.0f, *Ln, false); }
+		RowTextRight(D, Rr, Y, 26.0f, V->Model, Small, P->Text2);
+		Y += 26.0f;
+		++Row;
+	}
+	if (Row == 0)
+	{
+		RowText(D, L, Y, 24.0f, TEXT("No train is standing here."), Small, P->Text3);
+		Y += 24.0f;
+	}
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	D.Text(L, Y + 14.0f, TEXT("Lines that call here"), Head, P->Text2);
+	Y += 22.0f;
+	{
+		float Px = L;
+		int32 Count = 0;
+		for (const FString& Id : S.Lines)
+		{
+			if (const FWbVmLine* Ln = Model.Line(Id))
+			{
+				if (Pill(MakeId(Win.Id, 520 + Count++), Px, Y, *Ln, true)) { Open(TEXT("line"), Id); }
+				Px += PillWidth(Ln->Name) + 4.0f;
+			}
+		}
+		if (Count == 0) { RowText(D, L, Y - 2.0f, 20.0f, TEXT("No line calls here."), Small, P->Text3); }
+	}
+	Y += 16.0f + 10.0f;
+	return Y - Y0;
+}
+
+float FWbUi::BuildTown(FWbWindow& Win, float X, float Y0, float Wd)
+{
+	// What the simulation knows of a town: the map's name and the buildings that stand in the village.
+	// It keeps no people, no growth and no council yet, so none are shown.
+	const FWbVmTown* T = Model.Town(Win.Key);
+	if (!T) { return 20.0f; }
+	float Y = Y0 + 8.0f;
+	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Body = FWbFont::W(400, 13.0f);
+	D.Text(L, Y + 14.0f, TEXT("Buildings"), Head, P->Text2);
+	RowTextRight(D, Rr, Y, 20.0f, WbFmt::Int(T->Buildings), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+	Y += 22.0f;
+	for (int32 i = 0; i < T->Kinds.Num(); ++i)
+	{
+		if (i > 0) { HLine(L, Y, Inner, P->Line); }
+		const float Top = i > 0 ? 1.0f : 0.0f;
+		RowText(D, L, Y + Top, 24.0f - Top, T->Kinds[i].Key, Body, P->Text);
+		RowTextRight(D, Rr, Y + Top, 24.0f - Top, WbFmt::Int(T->Kinds[i].Value), FWbFont::W(500, 13.0f), P->Text);
+		Y += 24.0f;
+	}
+	if (const FWbVmStation* S = Model.RealStation(T->StationId))
+	{
+		Y += 8.0f;
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 8.0f;
+		D.Text(L, Y + 14.0f, TEXT("Station"), Head, P->Text2);
+		Y += 22.0f;
+		const FWbRect R(X, Y, Wd, 26.0f);
+		bool bHover = false, bHeld = false;
+		if (Click(MakeId(Win.Id, 700), R, &bHover, &bHeld)) { Open(TEXT("station"), S->Id); }
+		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+		Ico(TEXT("station"), L, Y + 5.0f, 16.0f, P->Text2);
+		RowText(D, L + 24.0f, Y, 26.0f, S->Name, FWbFont::W(500, 13.0f), P->Text);
+		RowTextRight(D, Rr, Y, 26.0f, FString::Printf(TEXT("%d %s"), S->Lines.Num(), S->Lines.Num() == 1 ? TEXT("line") : TEXT("lines")), FWbFont::W(400, 12.0f), P->Text2);
+		Y += 26.0f;
+	}
+	Y += 8.0f;
+	return Y - Y0;
+}
+
 float FWbUi::BuildStation(FWbWindow& Win, float X, float Y0, float Wd)
 {
+	if (!bDemo)
+	{
+		if (const FWbVmStation* Real = Model.RealStation(Win.Key)) { return BuildStationReal(Win, *Real, X, Y0, Wd); }
+	}
 	const FWbVmStation& S = Model.Station;
 	float Y = Y0;
 	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;

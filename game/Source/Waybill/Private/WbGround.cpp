@@ -409,6 +409,14 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			}
 		}
 	}
+	// rail (site fit): the lane runs on over made ground to the structure it leads to (a road bridge):
+	// from the middle of the lane's last tile, where its own line stops short of the water.
+	for (const FWbPad& Pad : M.Pads)
+	{
+		if (Pad.bCut) { continue; }
+		const FVector2D Dir = (Pad.To - Pad.From).GetSafeNormal();
+		SplatSegment(Road, Pad.From - Dir * 4.0, Pad.To + Dir * 1.0, 24.0f);
+	}
 
 	// ---- The railway on the ground (not on bridges, not in tunnels).
 	int32 TrackSegments = 0;

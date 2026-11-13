@@ -1,6 +1,11 @@
-// The frame loop and the HUD: top bar, build bar and tool options, mini-map, world labels and the
-// callout, news toast, undo snack, tooltip, menu, the Why? inspector, hotkeys. Numbers are the
-// prototype's (css/screens.css, js/hud.js); tools/ui/ue_rects.sh prints the boxes they were checked against.
+// The frame loop and the HUD: top bar, build bar and tool options, mini-map, news toast, undo snack,
+// tooltip, menu, the Why? inspector, hotkeys. Numbers are the prototype's (css/screens.css, js/hud.js);
+// tools/ui/ue_rects.sh prints the boxes they were checked against. What stands in the world (labels,
+// tags, callouts) is WbUiWorld.cpp.
+//
+// Calm by default (docs/ui/design-system.md): the running game shows the top bar, the build bar and a
+// small mini-map and nothing else. The goal chip, the bell's count, news and callouts are the prototype's
+// sample state and appear only in the showcase (bDemo: -wbdemo and the comparison captures).
 #include "Ui/WbUi.h"
 #include "WbCommon.h"
 
@@ -75,7 +80,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawWorldLabels(); }
+		if (bHud) { DrawWorld(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -92,6 +97,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	if (Tool.Len() > 0 && HotSurface == 0) { Cursor = Tool == TEXT("remove") ? EWbCursor::Remove : EWbCursor::Build; }
 	else if (bWhyMode && HotSurface == 0) { Cursor = EWbCursor::Why; }
+	else if (HoverThing != 0 && HotSurface == 0 && Active == 0 && DragWin == 0) { Cursor = EWbCursor::Hand; }
 	if (Active != 0 && !In.Down[0] && !In.Down[1] && !In.Released[0] && !In.Released[1]) { Active = 0; }
 	for (int32 i = 0; i < 3; ++i) { In.Pressed[i] = In.Released[i] = false; }
 	In.Wheel = 0.0f;
@@ -133,6 +139,7 @@ void FWbUi::DrawTopBar()
 		VLine(X + 2.0f, 6.0f, 23.0f, P->Line);
 		X += 5.0f + 4.0f;
 	}
+	if (Model.Company.bMoneyKnown)
 	{
 		// The balance rolls to a new value over 450 ms.
 		if (!bBalanceInit || bCapture) { BalanceShown = double(Model.Company.Balance); bBalanceInit = true; }
@@ -140,7 +147,7 @@ void FWbUi::DrawTopBar()
 		const FString Bal = WbFmt::Money(int64(FMath::RoundToDouble(BalanceShown))), Chg = WbFmt::Money(Model.Company.YearChange, true);
 		const FWbFont Fb = FWbFont::W(600, 14.0f), Fc = FWbFont::W(500, 12.0f);
 		const float Wd = 8.0f + D.TextW(Bal, Fb) + 10.0f + D.TextW(Chg, Fc) + 8.0f;
-		const FWbTip T{ TEXT("Finances"), TEXT("F"), TEXT("Balance now, and profit so far this year.") };
+		const FWbTip T{ TEXT("Finances"), TEXT("B"), TEXT("Balance now, and profit so far this year.") };
 		if (TbBtn(MakeId(TEXT("tb.money")), FWbRect(X, By, Wd, Bh), &T)) { Toggle(TEXT("finances")); }
 		const float Tx = X + 8.0f + RowText(D, X + 8.0f, By, Bh, Bal, Fb, P->Text) + 10.0f;
 		RowText(D, Tx, By, Bh, Chg, Fc, Model.Company.YearChange > 0 ? P->Pos : Model.Company.YearChange < 0 ? P->Neg : P->Text);
@@ -150,7 +157,7 @@ void FWbUi::DrawTopBar()
 		const float Cw = 122.0f + 10.0f + 121.0f;
 		const float Cx = 6.0f + (W - 12.0f - Cw) * 0.5f;
 		FString SeasonName = Model.Clock.Season.Left(1).ToUpper() + Model.Clock.Season.Mid(1);
-		const FWbTip T{ SeasonName, FString(), Model.Clock.NextSeason + TEXT(" Farms deliver most grain in late summer."), TEXT("Year length|20 minutes") };
+		const FWbTip T{ SeasonName, FString(), Model.Clock.NextSeason + (bDemo ? TEXT(" Farms deliver most grain in late summer.") : TEXT("")), TEXT("Year length|") + Model.Clock.YearLength };
 		TbBtn(MakeId(TEXT("tb.when")), FWbRect(Cx, By, 122.0f, Bh), &T);
 		Ico(Model.Clock.Season, Cx + 8.0f, By + 6.0f, 16.0f, P->Text2);
 		D.Text(Cx + 32.0f, FWbDraw::Baseline(By + 4.0f, 15.0f, 13.0f), WbFmt::Date(Model.Clock.Day, Model.Clock.Month, Model.Clock.Year), FWbFont::W(600, 13.0f), P->Text);
@@ -172,15 +179,24 @@ void FWbUi::DrawTopBar()
 	{
 		float Rx = W - 6.0f - 28.0f;
 		const FWbTip Tm{ TEXT("Menu"), TEXT("Esc") }, Tc{ TEXT("Postcard mode"), TEXT("P"), TEXT("Hide the interface and take a picture.") };
-		const FWbTip Tn{ TEXT("Notifications"), FString(), TEXT("Three things want your attention.") }, Tw{ TEXT("Why?"), TEXT("F1"), TEXT("Click, then click anything in the world to have it explained.") };
+		const FWbTip Tn{ TEXT("Notifications"), FString(), bDemo ? TEXT("Three things want your attention.") : TEXT("Nothing needs you.") }, Tw{ TEXT("Why?"), TEXT("F1"), TEXT("Click, then click anything in the world to have it explained.") };
 		IconBtn(MakeId(TEXT("tb.menu")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("menu"), false, &Tm);
 		Rx -= 32.0f;
 		if (IconBtn(MakeId(TEXT("tb.camera")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("camera"), false, &Tc)) { bHud = false; }
 		Rx -= 32.0f;
 		const FWbRect Bell(Rx, By, 28.0f, 28.0f);
-		if (IconBtn(MakeId(TEXT("tb.bell")), Bell, TEXT("bell"), false, &Tn, false, TEXT("3")))
+		if (IconBtn(MakeId(TEXT("tb.bell")), Bell, TEXT("bell"), false, &Tn, false, bDemo ? TEXT("3") : nullptr))
 		{
-			OpenMenu({ TEXT("#Notifications"), TEXT("warning|Hollowbrook: passengers are waiting too long|"), TEXT("broken|Local No. 9 has broken down|"), TEXT("new|Kestrel 4-4-0 express is now on sale|"), TEXT("-"), TEXT("news|Open the Gazette|G") }, Bell);
+			if (bDemo) { OpenMenu({ TEXT("#Notifications"), TEXT("warning|Hollowbrook: passengers are waiting too long|"), TEXT("broken|Local No. 9 has broken down|"), TEXT("new|Kestrel 4-4-0 express is now on sale|"), TEXT("-"), TEXT("news|Open the Gazette|G") }, Bell); }
+			else
+			{
+				// Only what the simulation itself reports (a train that cannot find its way): never an invented alert.
+				TArray<FString> Items;
+				Items.Add(TEXT("#Notifications"));
+				for (const FWbWorldThing& T : Things) { if (!T.Alert.IsEmpty()) { Items.Add(TEXT("warning|") + T.Alert + TEXT("|")); } }
+				if (Items.Num() == 1) { Items.Add(TEXT("check|Nothing needs you|")); }
+				OpenMenu(Items, Bell);
+			}
 		}
 		Rx -= 32.0f;
 		if (IconBtn(MakeId(TEXT("tb.why")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("why"), bWhyMode, &Tw))
@@ -188,6 +204,8 @@ void FWbUi::DrawTopBar()
 			bWhyMode = !bWhyMode;
 			if (bWhyMode) { SetTool(FString()); ShowSnack(TEXT("why"), 1, TEXT("Why? mode"), TEXT("Click a train, a station, a town or an industry."), FString(), FString(), 5.0f); }
 		}
+		// The goal chip is the prototype's sample goal: the simulation sets no goals yet, so the running game shows none.
+		if (!bDemo) { EndSurface(); return; }
 		Rx -= 4.0f + 2.0f + 1.0f;
 		VLine(Rx, 6.0f, 23.0f, P->Line);
 		Rx -= 2.0f + 4.0f;
@@ -326,6 +344,45 @@ void FWbUi::DrawToolOptions()
 
 void FWbUi::DrawMiniMap()
 {
+	if (Mini.bValid && !bFlatBackground)
+	{
+		// The running game's mini-map: small, no modes, drawn from the simulation's map. North is up; the
+		// outline is what the camera sees; a dot is a train. A click or a drag takes the camera there.
+		const float Side = 178.0f;
+		const FWbRect R(8.0f, H - 8.0f - Side, Side, Side);
+		const uint32 Id = MakeId(TEXT("minimap"));
+		BeginSurface(Id, R);
+		Pane(R);
+		const FWbRect View(R.X + 1.0f, R.Y + 1.0f, Side - 2.0f, Side - 2.0f);
+		if (UTexture* Tex = Mini.Texture.Get()) { D.Image(Tex, View, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(5, 5, 5, 5), true); }
+		auto ToView = [&](const FVector2f& M) { return FVector2f(View.X + View.W * M.X / FMath::Max(Mini.SizeM.X, 1.0f), View.Y + View.H * (1.0f - M.Y / FMath::Max(Mini.SizeM.Y, 1.0f))); };
+		D.PushClip(View);
+		if (Mini.View.Num() >= 3)
+		{
+			TArray<FVector2f> Pts;
+			for (const FVector2f& M : Mini.View) { Pts.Add(ToView(M)); }
+			const FVector2f First = Pts[0];
+			Pts.Add(First);
+			D.Lines(Pts, FWbCol(0, 0, 0, 0.6f), 3.0f);
+			D.Lines(Pts, FWbCol(1, 1, 1, 0.95f), 1.5f);
+		}
+		for (const FMiniMap::FDot& Dot : Mini.Dots)
+		{
+			const FVector2f At = ToView(Dot.P);
+			D.Fill(FWbRect(At.X - 4.0f, At.Y - 4.0f, 8.0f, 8.0f), Dot.bSelected ? P->Accent : FWbCol(0, 0, 0, 0.7f), 4.0f);
+			D.Fill(FWbRect(At.X - 2.5f, At.Y - 2.5f, 5.0f, 5.0f), Theme.Line(Dot.Colour), 2.5f);
+		}
+		D.PopClip();
+		bool bHover = false, bHeld = false;
+		Click(Id, View, &bHover, &bHeld);
+		if (Held(Id) && In.Down[0] && OnGoTo)
+		{
+			const FVector2f M((In.Mouse.X - View.X) / View.W * Mini.SizeM.X, (1.0f - (In.Mouse.Y - View.Y) / View.H) * Mini.SizeM.Y);
+			OnGoTo(FVector2f(FMath::Clamp(M.X, 0.0f, Mini.SizeM.X), FMath::Clamp(M.Y, 0.0f, Mini.SizeM.Y)));
+		}
+		EndSurface();
+		return;
+	}
 	const FWbRect R(8.0f, H - 8.0f - 228.0f, 236.0f, 228.0f);
 	BeginSurface(MakeId(TEXT("minimap")), R);
 	Pane(R);
@@ -352,80 +409,6 @@ void FWbUi::DrawMiniMap()
 	D.Stroke(Foot.Inset(-1.0f), FWbCol(0, 0, 0, 0.65f), 2.0f, 1.0f, false);
 	D.Stroke(Foot, FWbCol(1, 1, 1, 1), 1.0f, 1.5f, false);
 	EndSurface();
-}
-
-// ------------------------------------------------------------------------------------------------ world labels, callout
-
-void FWbUi::DrawWorldLabels()
-{
-	const float Vw = FMath::Max(W, H * 16.0f / 9.0f), Vh = Vw * 9.0f / 16.0f;
-	auto Place = [&](const FWbVmLabel& L, FVector2f& Out)
-	{
-		if (L.bInWorld) { return Project && Project(L.WorldPos, Out); }
-		Out = FVector2f((W - Vw) * 0.5f + L.U * Vw, (H - Vh) * 0.5f + L.V * Vh);
-		return true;
-	};
-	const FWbFont F = FWbFont::W(600, 12.0f), Fn = FWbFont::W(500, 12.0f);
-	for (int32 i = 0; i < Model.Labels.Num(); ++i)
-	{
-		const FWbVmLabel& L = Model.Labels[i];
-		FVector2f At;
-		if (!Place(L, At)) { continue; }
-		const FWbVmLine* Line = Model.Line(L.LineId);
-		const float LeadW = Line ? 18.0f : 14.0f;
-		const float Wd = 5.0f + LeadW + 5.0f + D.TextW(L.Text, F) + (L.N.IsEmpty() ? 0.0f : 5.0f + D.TextW(L.N, Fn)) + 7.0f;
-		const FWbRect R(FMath::RoundToFloat(At.X) - Wd * 0.5f, FMath::RoundToFloat(At.Y) - 10.0f, Wd, 20.0f);
-		const uint32 Id = MakeId(MakeId(TEXT("wlabel")), uint32(i));
-		BeginSurface(Id, R);
-		bool bHover = false, bHeld = false;
-		const bool bClicked = Click(Id, R, &bHover, &bHeld);
-		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
-		D.Stroke(R.Inset(-1.0f), (bHover || bWhyMode) ? P->Accent : P->EdgeLo, 4.0f, 1.0f, false);
-		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
-		D.Fill(R, P->WorldLabel, 3.0f);
-		if (Line) { Code(R.X + 5.0f, R.Y + 3.0f, *Line); }
-		else { Ico(L.Icon, R.X + 5.0f, R.Y + 3.0f, 14.0f, P->Text2); }
-		float Tx = R.X + 5.0f + LeadW + 5.0f;
-		Tx += RowText(D, Tx, R.Y, 20.0f, L.Text, F, P->Text);
-		if (!L.N.IsEmpty()) { RowText(D, Tx + 5.0f, R.Y, 20.0f, L.N, Fn, L.bWarn ? P->Warn : P->Text2); }
-		if (bHover) { Tip(R, FWbTip{ L.Tip + TEXT(": ") + L.Text, FString(), TEXT("Click to open. Right-click for more.") }); }
-		if (bClicked)
-		{
-			if (bWhyMode) { bWhyMode = false; ShowWhy(L.OpenKind == TEXT("vehicle") ? TEXT("vehicle:") + L.OpenKey : L.OpenKind, &R); }
-			else { Open(L.OpenKind, L.OpenKey); }
-		}
-		EndSurface();
-	}
-	if (Model.Callout.bValid)
-	{
-		FWbVmLabel Tmp;
-		Tmp.U = Model.Callout.U; Tmp.V = Model.Callout.V;
-		FVector2f At;
-		Place(Tmp, At);
-		const FWbFont Fc = FWbFont::W(500, 12.0f);
-		const float Wd = 1.0f + 5.0f + 16.0f + 6.0f + D.TextW(Model.Callout.Text, Fc) + 8.0f + 1.0f;
-		const FWbRect R(FMath::RoundToFloat(At.X - 16.0f), FMath::RoundToFloat(At.Y - 24.0f - 30.0f), Wd, 24.0f);
-		const uint32 Id = MakeId(TEXT("callout"));
-		BeginSurface(Id, R);
-		bool bHover = false;
-		const bool bClicked = Click(Id, R, &bHover);
-		// The hairline and dot that attach it to the thing in the world.
-		VLine(R.X + 16.0f, R.B() + 1.0f, 28.0f, P->Text.MulA(0.7f));
-		D.Fill(FWbRect(R.X + 14.0f - 1.0f, R.B() + 28.0f - 1.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
-		D.Fill(FWbRect(R.X + 14.0f, R.B() + 28.0f, 5.0f, 5.0f), P->Text, 2.5f);
-		FWbRect Rd = R;
-		if (bHover) { Rd.Y -= 1.0f; }
-		for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(Rd, L); }
-		D.Stroke(Rd.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
-		if (bBlur) { D.Blur(Rd, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
-		D.Fill(Rd, bBlur ? P->Pane : P->PaneFlat, 12.0f);
-		D.Stroke(Rd, bHover ? P->Accent : P->LineStrong, 12.0f, 1.0f, false);
-		Ico(TEXT("why"), Rd.X + 6.0f, Rd.Y + 4.0f, 16.0f, P->AccentText);
-		RowText(D, Rd.X + 28.0f, Rd.Y + 1.0f, 22.0f, Model.Callout.Text, Fc, P->Text);
-		if (bHover) { Tip(R, FWbTip{ TEXT("Why?"), FString(), TEXT("Click for the cause and a fix.") }); }
-		if (bClicked) { ShowWhy(Model.Callout.Why, &R); }
-		EndSurface();
-	}
 }
 
 // ------------------------------------------------------------------------------------------------ toast, snack
@@ -668,6 +651,11 @@ void FWbUi::ShowWhy(const FString& What, const FWbRect* Anchor, const FVector2f*
 		if (const FWbVmVehicle* V = Model.Vehicle(What.Mid(8))) { Src = &V->Why; }
 	}
 	else if (What == TEXT("station")) { Src = &Model.Station.Why; }
+	else if (What.StartsWith(TEXT("station:")))
+	{
+		const FWbVmStation* S = Model.RealStation(What.Mid(8));
+		Src = S ? &S->Why : &Model.Station.Why;
+	}
 	if (!Src || Src->Cause.IsEmpty()) { return; }
 	Why.bOn = true; Why.Data = *Src; Why.OpenedAt = Now;
 	Why.bAnchor = Anchor != nullptr;
@@ -795,8 +783,26 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 	}
 	if (Key == EKeys::V) { Toggle(TEXT("catalogue")); return true; }
 	if (Key == EKeys::L) { Toggle(TEXT("lines")); return true; }
-	if (Key == EKeys::F) { Toggle(TEXT("finances")); return true; }
-	if (Key == EKeys::G) { ShowNews(); return true; }
+	// F and R tilt the camera (game/README.md): finances is B, "the books".
+	if (Key == EKeys::B) { Toggle(TEXT("finances")); return true; }
+	if (Key == EKeys::G && bDemo) { ShowNews(); return true; }     // the Gazette is sample news: only in the showcase
+	if (Key == EKeys::H)
+	{
+		bWorldLabels = !bWorldLabels;
+		ShowSnack(TEXT("town"), 0, bWorldLabels ? TEXT("World labels on") : TEXT("World labels off"), FString(), FString(), TEXT("H"), 2.0f);
+		return true;
+	}
+	if (Key == EKeys::C)
+	{
+		// Follow: the main camera keeps on the vehicle of the front window (the key shown on the live view's button).
+		FWbWindow* Front = Focused();
+		if (!Front || (Front->Kind != TEXT("vehicle") && Front->Kind != TEXT("liveview"))) { return false; }
+		const bool bOn = !Front->bFollow;
+		for (FWbWindow& Other : Windows) { Other.bFollow = false; }
+		Front->bFollow = bOn;
+		if (OnFollow) { OnFollow(Front->Key, bOn); }
+		return true;
+	}
 	if (Key == EKeys::SpaceBar) { SetSpeed(Model.Clock.Speed == 0 ? 1 : 0); return true; }
 	if (Key == EKeys::Equals || Key == EKeys::Add) { SetSpeed(Model.Clock.Speed + 1); return true; }
 	if (Key == EKeys::Hyphen || Key == EKeys::Subtract) { SetSpeed(Model.Clock.Speed - 1); return true; }

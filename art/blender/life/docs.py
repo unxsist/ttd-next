@@ -65,6 +65,55 @@ def tile(sheets, aid, kind, dst):
     return True
 
 
+RETIRED = {"person_walk_man_a": "person_traveller_a (walk)", "person_walk_woman_a": "person_traveller_b (walk)", "animal_horse_b": "animal_horse_a (walk)",
+           "animal_bird_a": "animal_rook_a and animal_starling_a (fly, glide, perch)"}
+ANIMATED = ("; **animated** (2026-11-13): a numpy skeleton, skin weights from the sculpt's bone-tagged parts, every clip written as poses in code, each frame's vertex "
+            "positions and normals baked to `<id>_vat_pos.exr` / `<id>_vat_nrm.png` (`rig.py`)")
+
+
+def write_log(sc):
+    """the working notes from the sidecars."""
+    os.makedirs(os.path.join(ROOT, "docs", "assets-log"), exist_ok=True)
+    with open(os.path.join(ROOT, "docs", "assets-log", "life.md"), "w") as f:
+        f.write("# Asset log: life (figures, animals, props of daily life)\n\n"
+                "Every 3D asset below is scripted Blender 5.2 (headless on the build PC), built by `art/blender/life/build_all.py` (the static props and the first-pass figures) and, for "
+                "everything that moves, by `actors.py`, `herd.py` and `washing.py`. No asset packs, no image-to-3D, no scans, no motion capture: every movement is written in code. "
+                "Their textures are painted in numpy from Cycles bakes of that geometry: flat paints chosen in `common.py`, ambient occlusion, curvature, edges, "
+                "world position and normal, tangent normals. Two things in the albedo are not pure geometry and are disclosed here: the grain on bare and painted timber is sampled "
+                "from the shared world texture `art/2d/world/timber_dark/albedo.png` (an AI-generated GPT image swatch made by the texture work), and the weathering "
+                "(dirt, streaks, chipped paint, rust, moss) is flat colours laid through masks computed from the bakes and 3D noise. The GPT image outputs listed first are "
+                "concept art only and are not in the game.\n\n"
+                "## Generated images (AI: GPT image )\n\n| File | What | Tool | Date |\n|---|---|---|---|\n")
+        for job, what in (("figures_concept", "concept sheet: a row of twelve painted model-railway figures of 1905, the target for the figure generator"),
+                          ("platform_gamecam", "game-camera concept of the platform scene with furniture, luggage and the waiting crowd"),
+                          ("meadow_gamecam", "game-camera concept of the meadow: cows, sheep, hay cart, pony trap, farm dressing")):
+            p = os.path.join(ROOT, "art", "2d", "life", job, job + ".png")
+            if os.path.exists(p):
+                f.write(f"| `art/2d/life/{job}/{job}.png` | {what} | GPT image  | {DATE} |\n")
+        f.write("\n## 3D assets (scripted Blender, no AI-generated content in the shipped files)\n\n| Asset | Category | What | Made how | Date |\n|---|---|---|---|---|\n")
+        for aid, d in sc.items():
+            how = "SDF sculpt in numpy, meshed with OpenVDB, decimated; paint, wash, dry-brush, weathering and normal map from Cycles bakes" if d.get("textures", 0) >= 3 else \
+                  ("hand-written 16-triangle mesh, one flat material" if "bird" in aid else "chamfered boards, lathed and swept parts (some with an SDF-sculpted load or hull); paint, wash, edge wear and weathering from Cycles bakes; timber grain from the shared world texture timber_dark (GPT image)")
+            gen = "people.py + figure.py" if aid.startswith("person_") else "animals.py" if aid.startswith("animal_") else "props.py"
+            date = DATE
+            if d.get("vat"):
+                clips = ", ".join(c["name"] for c in d["vat"]["clips"])
+                gen = ("actors.py + figure.py + motion.py" if aid.startswith("person_") else "washing.py + props.py" if aid.startswith("prop_") else
+                       "herd.py + birds.py" if aid.split("_")[1] in ("duck", "hen", "rook", "starling") else "herd.py + quad.py")
+                if aid.startswith("prop_"):
+                    how = ("thin sheets on a grid with pegs, paint and weathering from Cycles bakes; **animated** (2026-11-13): the wind written straight into every frame's vertex "
+                           "positions in numpy, baked to `<id>_vat_pos.exr` / `<id>_vat_nrm.png` (`rig.py`)")
+                else:
+                    how = how.replace("wash, dry-brush, weathering", "wash, weathering") + ANIMATED
+                how += f". Clips: {clips}"
+                date = "2026-11-13"
+            old = [v for k, v in RETIRED.items() if aid.startswith(k + "_")]
+            if old:
+                how += f". **Retired** 2026-11-13: replaced by {old[0]}; the file stays until the map's registry no longer names it"
+            f.write(f"| `{aid}` | {d['category']} | {d.get('about', '')} | {how} (`art/blender/life/{gen}`) | {date} |\n")
+
+
+
 def main():
     os.makedirs(DST, exist_ok=True)
     sp = os.path.join(REV, "sheets.json")
@@ -95,28 +144,7 @@ def main():
                 "separate render from 150 m.** They are not 160 separate renders because the build PC's GPU was shared and queued; the family shots are real far, mid and near renders. "
                 "The red figure beside props and animals is the 1.7 m scale proxy of the review rig.\n\n"
                 "| Asset | What | Tris | Verdict | Why | Renders |\n|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n" + WEAKEST.strip() + "\n\n" + CONVENTIONS.strip() + "\n")
-    os.makedirs(os.path.join(ROOT, "docs", "assets-log"), exist_ok=True)
-    with open(os.path.join(ROOT, "docs", "assets-log", "life.md"), "w") as f:
-        f.write("# Asset log: life (figures, animals, props of daily life)\n\n"
-                "Every 3D asset below is scripted Blender 5.2 (headless on the build PC), built by `art/blender/life/build_all.py`. No asset packs, no image-to-3D, no scans. "
-                "Their textures are painted in numpy from Cycles bakes of that geometry: flat paints chosen in `common.py`, ambient occlusion, curvature, edges, "
-                "world position and normal, tangent normals. Two things in the albedo are not pure geometry and are disclosed here: the grain on bare and painted timber is sampled "
-                "from the shared world texture `art/2d/world/timber_dark/albedo.png` (an AI-generated GPT image swatch made by the texture work), and the weathering "
-                "(dirt, streaks, chipped paint, rust, moss) is flat colours laid through masks computed from the bakes and 3D noise. The GPT image outputs listed first are "
-                "concept art only and are not in the game.\n\n"
-                "## Generated images (AI: GPT image )\n\n| File | What | Tool | Date |\n|---|---|---|---|\n")
-        for job, what in (("figures_concept", "concept sheet: a row of twelve painted model-railway figures of 1905, the target for the figure generator"),
-                          ("platform_gamecam", "game-camera concept of the platform scene with furniture, luggage and the waiting crowd"),
-                          ("meadow_gamecam", "game-camera concept of the meadow: cows, sheep, hay cart, pony trap, farm dressing")):
-            p = os.path.join(ROOT, "art", "2d", "life", job, job + ".png")
-            if os.path.exists(p):
-                f.write(f"| `art/2d/life/{job}/{job}.png` | {what} | GPT image  | {DATE} |\n")
-        f.write("\n## 3D assets (scripted Blender, no AI-generated content in the shipped files)\n\n| Asset | Category | What | Made how | Date |\n|---|---|---|---|---|\n")
-        for aid, d in sc.items():
-            how = "SDF sculpt in numpy, meshed with OpenVDB, decimated; paint, wash, dry-brush, weathering and normal map from Cycles bakes" if d.get("textures", 0) >= 3 else \
-                  ("hand-written 16-triangle mesh, one flat material" if "bird" in aid else "chamfered boards, lathed and swept parts (some with an SDF-sculpted load or hull); paint, wash, edge wear and weathering from Cycles bakes; timber grain from the shared world texture timber_dark (GPT image)")
-            gen = "people.py + figure.py" if aid.startswith("person_") else "animals.py" if aid.startswith("animal_") else "props.py"
-            f.write(f"| `{aid}` | {d['category']} | {d.get('about', '')} | {how} (`art/blender/life/{gen}`) | {DATE} |\n")
+    write_log(sc)
     print(len(rows), "assets,", len(fam), "family shots ->", DST)
 
 

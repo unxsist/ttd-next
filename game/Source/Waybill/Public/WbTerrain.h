@@ -60,6 +60,7 @@ public:
 	double OnMapChanged(const FWbMapData& NewMap, int32* OutChunks = nullptr);
 
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
+	UMaterialInstanceDynamic* GetWaterMaterial() const { return WaterMaterial; }   // rail (the weir's water, WbRailWeir.h)
 	UTexture2D* GetKindMap() const { return KindMap; }
 
 	/** The kind map's placement, for other materials (water) that want the shore distance. Map metres. */

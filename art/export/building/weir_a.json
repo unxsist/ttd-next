@@ -1,0 +1,107 @@
+{
+ "id": "weir_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0063,
+   -8.6,
+   -4.0
+  ],
+  "max": [
+   4.0,
+   0.4419,
+   -0.003
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "crest_a": [
+   -4.0,
+   0.0,
+   0.0
+  ],
+  "crest_b": [
+   4.0,
+   0.0,
+   0.0
+  ],
+  "foot": [
+   0.0,
+   -4.9,
+   -1.0
+  ]
+ },
+ "tris": 4402,
+ "materials": [
+  "m_ashlar_wet",
+  "m_cobble_wet",
+  "m_ashlar_trim",
+  "m_gravel",
+  "m_ashlar"
+ ],
+ "vertex_color": true,
+ "textures": 12,
+ "bytes": 23469660,
+ "problems": [],
+ "notes": "The mill weir, one 8 m module (x = -4 .. 4) that chains: a worn stone sill, a dished glacis of pitched setts 4.6 m long at about 1 in 4, a toe of rough set stones and a rubble apron under the lower water to y = -8.6. Crest along X, the water falls toward -Y; origin on the crest line at the UPPER water level (z = 0), the lower water at z = -1.0; exported with ground=False. Water is the engine's: what it runs over is in the slots m_cobble_wet (the glacis; UV0 is the flow, V from 0 at the lip to 2 at the toe) and m_ashlar_wet (sill, toe, sluice floor); see the sidecar's `water` block. Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "weir_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 62.5,
+  "coverage": 0.769,
+  "area_m2": 206.65,
+  "borrowed_faces": 0,
+  "seconds": 10.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.299,
+   0.041,
+   0.153,
+   0.609
+  ]
+ },
+ "water": {
+  "wet_slot": "m_cobble_wet",
+  "wet_slots": [
+   "m_cobble_wet",
+   "m_ashlar_wet"
+  ],
+  "upper_z": 0.0,
+  "lower_z": -1.0,
+  "crest_y": [
+   -0.3,
+   0.42
+  ],
+  "lip_y": -0.3,
+  "toe_y": -4.9,
+  "fall_toward": "-Y",
+  "apron_end_y": -8.6,
+  "body_bottom_z": -4.0,
+  "flow": {
+   "slot": "m_cobble_wet",
+   "uv_set": 0,
+   "v_at_lip": 0.0,
+   "v_at_toe": 2.0,
+   "u_per_m": 0.5,
+   "note": "On m_cobble_wet UV0 is the flow: U runs across the weir, V runs down the slope from 0 at the crest's lip to 2 at the toe (flow01 = V / 2). Pan the sheet and the foam along +V."
+  },
+  "note": "The whole glacis is wet now (it was three steps): slot m_cobble_wet is the slope the sheet runs down, m_ashlar_wet is the sill it comes over (top about 5 cm under the upper water, sagging up to 7 cm more, so the sheet is thicker in places), the rough toe stones where it boils (their tops between 0.3 m under and just at the lower water) and the sluice floor. Treat every slot ending in _wet as under water."
+ },
+ "age": 0.8,
+ "module_m": 8.0,
+ "chains_along": "X"
+}

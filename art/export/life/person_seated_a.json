@@ -5,28 +5,60 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3603,
+   -0.3647,
    -0.6627,
    -0.0121
   ],
   "max": [
-   0.3617,
-   0.1578,
-   1.3751
+   0.3572,
+   0.1548,
+   1.3738
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2900,
  "materials": [
   "m_person_seated_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 919552,
+ "bytes": 938956,
  "problems": [],
- "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Place the origin seat_height below a seat anchor (a bench's seat_left, a vehicle's seat).",
- "about": "a man in a flat cap sitting on a bench with a folded paper",
+ "notes": "Animated seated figure: the origin is on the ground under the hips, the feet reach forward (-Y); place the origin seat_height below a seat anchor. The .glb is frame 0 of the first clip; clips as the vat block says.",
+ "about": "a man in a flat cap sitting with a folded paper",
  "height": 1.74,
- "seat_height": 0.46
+ "seat_height": 0.46,
+ "vat": {
+  "pos": "person_seated_a_vat_pos.exr",
+  "nrm": "person_seated_a_vat_nrm.png",
+  "verts": 1450,
+  "rows": 301,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3666,
+    -0.6627,
+    -0.0121
+   ],
+   "max": [
+    0.3792,
+    0.1641,
+    1.3773
+   ]
+  },
+  "clips": [
+   {
+    "name": "sit",
+    "row": 0,
+    "frames": 300,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.04,
+     "mean": 0.001
+    }
+   }
+  ],
+  "exr_readback_error_m": 6.1e-05
+ }
 }

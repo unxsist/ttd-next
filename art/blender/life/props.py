@@ -787,6 +787,44 @@ def cloth(w, h, paint, loc, seed=0, yaw=0.0, nx=9, nz=7, thick=0.012, shape=None
     return tint(ob, paint, 0.03, seed)
 
 
+WASHING = [(-1.55, 0.95, 1.05, "paint_white", None), (-0.55, 0.62, 0.72, "dusty_blue", lambda u, v: not (v < 0.25 and (u < 0.2 or u > 0.8)) or v < 0.12),
+           (0.25, 0.50, 0.82, "cream", lambda u, v: v < 0.3 or abs(u - 0.5) > 0.1), (1.0, 0.70, 0.52, "red", None), (1.70, 0.40, 0.44, "paint_white", None)]
+LINE_HALF = 2.2
+
+
+def line_sag(x):
+    return 1.98 - 0.16 * (1 - (x / LINE_HALF) ** 2)
+
+
+def washing_parts():
+    """The washing alone, with its pegs, where it hangs on the clothesline: the animated prop_life_washing_a is made of these (washing.py)."""
+    ps = []
+    for i, (x, w, h, p, shp) in enumerate(WASHING):
+        ps.append(cloth(w, h, p, (x, -0.006, line_sag(x) + 0.012), i + 2, shape=shp, nx=11, nz=9))
+        for dx in (-w * 0.38, w * 0.38):
+            ps.append(block((0.016, 0.03, 0.07), (x + dx, 0, line_sag(x) + 0.01), "wood_pale", 0.004))
+    return ps
+
+
+@asset
+def prop_life_clothesline_bare():
+    """The clothesline without its washing: posts, line, prop and basket. The washing that moves in the wind (prop_life_washing_a) hangs on it:
+    same origin, the middle of the line."""
+    ps = []
+    half = LINE_HALF
+    for s in (-1, 1):
+        ps.append(block((0.09, 0.09, 2.35), (s * half, 0, 0.98), "wood_grey", 0.012, rot=(0, -s * 2.5, 0), seed=s + 3, vj=0.1))
+        ps.append(block((0.07, 0.55, 0.06), (s * (half - 0.04), 0, 2.05), "wood_grey", 0.01, seed=s + 6))
+    xs = np.linspace(-half, half, 15)
+    ps.append(rod([(float(x), 0.0, line_sag(float(x))) for x in xs], 0.008, "rope", 5))
+    ps.append(rod([(0.62, 0.30, -0.05), (0.60, 0.02, line_sag(0.6) - 0.01), (0.60, -0.06, line_sag(0.6) + 0.12)], 0.02, "wood_pale", 6))             # the prop
+    ps.append(turned([(0.0, 0.0), (0.22, 0.0), (0.27, 0.26), (0.255, 0.26), (0.21, 0.03), (0.0, 0.03)], (-1.2, -0.55, -0.01), "wicker", 14))
+    ps.append(turned([(0.0, 0.0), (0.21, 0.0), (0.16, 0.10), (0.0, 0.13)], (-1.2, -0.55, 0.14), "paint_white", 12, wobble=0.08, seed=4))
+    wd = [(-2.28, 0.08), (-2.12, -0.1, 0.7), (2.28, -0.06), (2.1, 0.1, 0.8), (0.66, 0.34, 0.6)]
+    return dict(parts=ps, tex=1024, extras=[C.weeds(wd, 19, 0.30)], keep_origin=True, about="a clothesline between two posts, a prop and a laundry basket; the washing is prop_life_washing_a",
+                notes="4.4 m between the posts, along X. The origin is the middle of the line on the ground: prop_life_washing_a (animated) shares it.")
+
+
 @asset
 def prop_life_clothesline():
     ps = []

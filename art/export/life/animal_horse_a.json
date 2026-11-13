@@ -5,26 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.4462,
-   -1.3536,
-   -0.02
+   -0.4449,
+   -1.3539,
+   -0.0199
   ],
   "max": [
-   0.4464,
-   1.4156,
-   2.0945
+   0.448,
+   1.4101,
+   2.0847
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2950,
+ "tris": 2948,
  "materials": [
   "m_animal_horse_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 963820,
+ "bytes": 866636,
  "problems": [],
- "notes": "A draught horse standing in harness (collar, hames, pad, breeching). Faces -Y; origin on the ground under the middle of the body: put it on a vehicle's `hitch` anchor.",
- "about": "a bay draught horse standing in harness"
+ "notes": "Animated (vertex animation): a draught horse in harness, faces -Y, origin on the ground. `walk` is the horse pulling: put it between the shafts and move cart and horse by stride_m per loop. The .glb is frame 0 of `idle`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
+ "about": "a bay draught horse in harness",
+ "vat": {
+  "pos": "animal_horse_a_vat_pos.exr",
+  "nrm": "animal_horse_a_vat_nrm.png",
+  "verts": 1476,
+  "rows": 268,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.5957,
+    -1.3608,
+    -0.0199
+   ],
+   "max": [
+    0.7577,
+    1.6271,
+    2.0971
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 230,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.408,
+     "mean": 0.019
+    }
+   },
+   {
+    "name": "walk",
+    "row": 231,
+    "frames": 36,
+    "loop": true,
+    "stride_m": 1.4618,
+    "speed_mps": 1.218,
+    "foot_slide_cm_per_frame": {
+     "max": 0.082,
+     "mean": 0.002
+    },
+    "pulling": true
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

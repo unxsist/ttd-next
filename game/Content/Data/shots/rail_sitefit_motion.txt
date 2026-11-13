@@ -1,0 +1,10 @@
+# The site-fit pass in motion (capture): the film's low viaduct angle with the express crossing, the girder bridge
+# as it comes onto it, the weir's water from three distances, and the express leaving past the platform ends.
+#   tools/rail/run.sh sitefit-motion capture 0 --shots game/Content/Data/shots/rail_sitefit_motion.txt -wbnoui
+#   tools/rail/frames.sh sitefit-motion --sheet 6x4 3 12 20 27 33 40
+shot viaduct_film dur=9 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=0.8
+shot river_bridge dur=7 t=67 look=420,204,4.5 dist=75 bearing=45 pitch=28 fov=24 blur=0.4
+shot weir_mid dur=7 t=10 look=235,288,2.5 dist=70 bearing=300 pitch=28 fov=24 blur=0.4
+shot weir_game dur=6 t=17 look=234,288 dist=190 bearing=45 pitch=40 fov=15 blur=0.8
+shot weir_close dur=6 t=23 look=234.5,292,2.2 dist=13 bearing=300 pitch=18 fov=34 blur=0.2
+shot station_depart dur=9 t=-2 look=172,196 dist=130 bearing=45 pitch=40 fov=15 blur=0.8

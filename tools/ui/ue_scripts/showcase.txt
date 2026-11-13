@@ -1,0 +1,18 @@
+# The showcase (-wbdemo): the old full layout, for stills. Its labels and its callout stand on the real things.
+#   tools/ui/ue_run.sh showcase tools/ui/ue_scripts/showcase.txt --res 1920x1080
+capture off
+mode demo
+demolayout
+cam set 296 150 45 40 900
+wait 300
+expect mode demo
+expect open lines
+expect open vehicle:e3
+expect open liveview:g7
+expect label town on
+expect label station on
+jshot showcase
+cam to 200 120 80 40 700
+film showcase_move 8 5
+anchors showcase
+quit

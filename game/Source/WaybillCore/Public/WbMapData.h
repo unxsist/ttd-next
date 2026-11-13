@@ -38,6 +38,11 @@ struct FWbPad
 	float Level = 0.0f;                       // metres
 	uint8 Kind = 12;                          // made ground: the ground drawn on it, the lane's
 	bool bCut = false;
+	// A road bridge's deck: the land under it is left as it is, but the ground's kind and the lane's centre line
+	// run on across it, so the land's own material, put on the bridge's carriageway, draws the lane there.
+	// RoadNarrow: how much nearer its edge the carriageway's surface ends than the lane's does.
+	bool bDeck = false;
+	float RoadNarrow = 0.0f;
 	// A weir's cut also says where the river's level steps: on the crest line, which lies Crest metres from the
 	// cut's centre line along Down (the way the water falls). Above it the surface is WaterUpper, below WaterLower.
 	FVector2D Down = FVector2D(1.0, 0.0);

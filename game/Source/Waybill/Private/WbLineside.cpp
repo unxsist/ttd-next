@@ -21,10 +21,11 @@ namespace
 	}
 }
 
-void FWbLineside::Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror, uint16 Station, bool bStands)
+void FWbLineside::Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror, uint16 Station, bool bStands, float GroundAbove)
 {
 	if (Skip.Contains(Mesh)) { return; }
 	Batches.FindOrAdd(Mesh).Add(Frame.ToUE(FVector::ZeroVector, bMirror));
+	BatchGround.FindOrAdd(Mesh).Add(GroundAbove);
 	Fit.Add(Mesh, Frame, Station, bStands);
 }
 
@@ -66,6 +67,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	for (const TWeakObjectPtr<UInstancedStaticMeshComponent>& C : Components) { if (C.IsValid()) { C->DestroyComponent(); } }
 	Components.Reset();
 	Batches.Reset();
+	BatchGround.Reset();
 	Signals.Reset();
 	Stats = FStats();
 	const int32 W = Map.width(), H = Map.height();
@@ -187,7 +189,12 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		if (Run.layer == wb::kLayerBridge)
 		{
 			const FWbBridgePlan Plan = WbBridge::Plan(Run, Site);
-			for (const FWbBridgePlan::FPiece& Piece : Plan.Pieces) { Add(Piece.Id, Piece.Frame); }
+			// Each piece is told where the water or the ground under it is (its origin is at the deck, or at its own
+			// top): its damp foot, the wet band and the green begin there, not 14 m down at its buried foot.
+			for (const FWbBridgePlan::FPiece& Piece : Plan.Pieces)
+			{
+				Add(Piece.Id, Piece.Frame, false, 0, false, float(Site.SurfaceAt(Piece.Frame.O.X, Piece.Frame.O.Y) - Piece.Frame.O.Z));
+			}
 			for (const FString& Problem : Plan.Problems) { Fit.AddProblem(Problem); }
 			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s"), *Plan.Summary);
 		}
@@ -339,10 +346,17 @@ void FWbLineside::Flush(AActor* Owner)
 			// Everything beside the line weathers by where it stands: its own seed and an age from its kind's range
 			// (platforms, walls and viaduct arches share theirs over a stretch, so a run of them reads as one thing).
 			const FWbAssetInfo* Info = FWbAssets::Get().Find(Pair.Key);
+			// A sidecar may say how damp its piece stands (a pier in water: 0.9).
+			double SidecarDamp = -1.0;
+			if (Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("damp"), SidecarDamp); }
+			const TArray<float>* Grounds = BatchGround.Find(Pair.Key);
 			for (int32 i = 0; i < Pair.Value.Num(); ++i)
 			{
 				float Data[WbWeather::NumFloats];
-				WbWeather::Fill(Data, 0.5f, 1.0f, Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance());
+				FWbWeatherInstance Weather = Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance();
+				if (SidecarDamp >= 0.0) { Weather.Damp = FMath::Max(Weather.Damp, float(SidecarDamp)); }
+				if (Grounds && Grounds->IsValidIndex(i)) { Weather.Ground = (*Grounds)[i]; }
+				WbWeather::Fill(Data, 0.5f, 1.0f, Weather);
 				C->SetCustomData(i, MakeArrayView(Data, WbWeather::NumFloats), i + 1 == Pair.Value.Num());
 			}
 		}
@@ -351,6 +365,7 @@ void FWbLineside::Flush(AActor* Owner)
 		++Stats.Components;
 	}
 	Batches.Reset();
+	BatchGround.Reset();
 }
 
 void FWbLineside::Update(const FWbTrainRender& Trains, double DeltaSeconds)

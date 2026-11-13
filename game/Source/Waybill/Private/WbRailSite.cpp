@@ -608,6 +608,7 @@ void WbSite::AddPads(FWbMapData& Map)
 		// Where the bridge's own road ends (its anchors road_a, road_b), and where its footprint does.
 		const double HalfBridge = Def.bValid ? FMath::Max(FMath::Abs(Def.Anchor(TEXT("road_a"), FVector(0, -4, 0)).Y), FMath::Abs(Def.Anchor(TEXT("road_b"), FVector(0, 4, 0)).Y)) : 4.0;
 		const double HalfFoot = FMath::Max(int32(Object.FootH), 1) * 4.0;
+		uint8 DeckKind = uint8(EWbGround::LaneDirt);
 		for (const double End : { 1.0, -1.0 })
 		{
 			// From the edge of the footprint (the bank) to a hand's width under the bridge's first stones. A bridge
@@ -626,8 +627,22 @@ void WbSite::AddPads(FWbMapData& Map)
 			Pad.HalfWidth = Pad.Kind == uint8(EWbGround::LaneDirt) ? 2.4f : 2.9f;
 			if (Def.bValid && Def.Bounds.IsValid) { Pad.HalfWidth = FMath::Max(Pad.HalfWidth, float(Def.Bounds.Max.X) + 0.15f); }
 			Map.Pads.Add(Pad);
+			if (Pad.Kind != uint8(EWbGround::LaneDirt)) { DeckKind = Pad.Kind; }   // a paved lane at either end paves the bridge
 			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: made ground for %s: the lane runs on from (%.1f, %.1f) to (%.1f, %.1f) at %.2f m"), *Object.Asset.ToString(), Pad.From.X, Pad.From.Y, Pad.To.X, Pad.To.Y, Pad.Level);
 		}
+		// The deck: the lane's kind and centre line run on across the bridge, for the land's own material on its
+		// carriageway (AWbRailWorld puts it on the slot m_road). 4 m either side, so the kind map's two-metre
+		// squares and its wandering borders stay off the carriageway.
+		FWbPad Deck;
+		Deck.bDeck = true;
+		Deck.From = Object.Pos - Front * HalfFoot;
+		Deck.To = Object.Pos + Front * HalfFoot;
+		Deck.HalfWidth = 4.0f;
+		Deck.Kind = DeckKind;
+		// The street's setts end 2.55 m from its line; the carriageway is narrower (the parapets stand at the mesh's edge).
+		const double Carriageway = Def.bValid && Def.Bounds.IsValid ? Def.Bounds.Max.X - 0.45 : 1.9;
+		Deck.RoadNarrow = float(FMath::Clamp(2.4 - Carriageway, 0.0, 1.5));
+		Map.Pads.Add(Deck);
 	}
 }
 

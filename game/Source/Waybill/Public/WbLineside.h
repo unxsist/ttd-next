@@ -52,14 +52,19 @@ private:
 		double ClearDeg = -50.0;
 		double Angle = 0.0, Rate = 0.0;       // degrees, degrees per second
 	};
-	/** Station: the station that draws it (it must then stay on that station's tiles). bStands: it stands on the ground. */
-	void Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror = false, uint16 Station = 0, bool bStands = false);
+	/**
+	 * Station: the station that draws it (it must then stay on that station's tiles). bStands: it stands on the ground.
+	 * GroundAbove: where the ground or water it stands in is, metres above its origin, for its weathering (a bridge
+	 * piece's origin is at the deck); below -500 when its origin is on the ground, as most things' is.
+	 */
+	void Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror = false, uint16 Station = 0, bool bStands = false, float GroundAbove = -1000.0f);
 	/** Furniture that is only placed where it fits: clear of every track, not in water, not inside a platform. */
 	bool AddIfItFits(FName Mesh, const FWbRailFrame& Frame, const FWbSite& Site);
 	bool AddSignal(const FVector& TrackPoint, const FVector& TravelDir, const FWbSite& Site);
 	void Flush(AActor* Owner);
 
 	TMap<FName, TArray<FTransform>> Batches;
+	TMap<FName, TArray<float>> BatchGround;   // per instance: FWbWeatherInstance::Ground
 	TSet<FName> Skip;
 	FWbSiteFit Fit;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;

@@ -45,6 +45,14 @@ public:
 	double Height(double X, double Y) const;
 	/** Signed distance to the shoreline in metres (negative in water) and the water surface height there. False far from any water. */
 	bool Shore(double X, double Y, float& OutDistance, float& OutWaterZ) const;
+	/**
+	 * rail (site fit): the shore and the ground as they are seen. Inside a water tile the land can stand well
+	 * above the water (the bank under a road bridge's approach, where the lane's level is held up to the bridge):
+	 * that is bank, not river bed. Its kind is grass and its distance to the water follows its height above it,
+	 * so the material and the ground cover grow it over down to the water. Elsewhere as Shore() and GroundAt().
+	 */
+	bool ShoreSeen(double X, double Y, float& OutDistance, float& OutWaterZ) const;
+	void GroundSeen(double X, double Y, uint8& OutKind, uint8& OutVar) const;
 	/** 1 where the surface is held on the exact tile plane. */
 	float FlatWeight(double X, double Y) const;
 	/** Ground kind and variation at a position (map tiles inside, backdrop cover outside). */

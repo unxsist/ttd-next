@@ -954,7 +954,8 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     import unreal
     from content_lib import F1, F3, MAT, MP, TEX, Graph, import_texture
     S = unreal.MaterialSamplerType
-    g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False)
+    # rail (site fit): the land's material is also put on a road bridge's carriageway (an instanced, Nanite mesh), so the lane runs over it
+    g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     black = unreal.load_asset("/Engine/EngineResources/Black")
     wx = import_texture(os.path.normpath(os.path.join(weather_dir, "packed", "wx_macro.png")), f"{TEX}/Weather", "T_wx_macro", "mask")
     nodes = {
@@ -1132,9 +1133,10 @@ float fall = saturate(length(hg) * 7.0 - 0.12);
 g += (float2(fn.noise(m * 3.1 + Time * 2.1), fn.noise(m * 3.1 - Time * 2.4 + 7.0)) - 0.5) * fall * 1.3;
 OFoam = saturate(fall * (0.35 + 0.9 * fn.noise(m * 2.3 + float2(Time * 1.7, Time * 0.4))) * 1.2);
 // >>> the weir (rail: Source/Waybill/Public/WbRailWeir.h). WeirA, WeirB: the ends of the crest line the water runs over (map
-// metres); WeirC: xy the way the water falls, z metres from the crest line to the lip, w to the foot of the fall (0: no weir).
-// WeirTime is the game's clock: the water stands still when the game is paused.
+// metres); WeirC: xy the way the water falls, z metres from the crest line to the lip, w to where the fall meets the lower water
+// (0: no weir). WeirTime is the game's clock: the water stands still when the game is paused.
 OBright = 1.0;
+OLift = 0.0;
 if (WeirC.w > 0.01 && Sheet < 0.5)
 {
     float2 weAB = WeirB.xy - WeirA.xy;
@@ -1146,64 +1148,73 @@ if (WeirC.w > 0.01 && Sheet < 0.5)
     float weCalm = weRun * smoothstep(-18.0, -2.0, weDw) * (1.0 - step(WeirC.z + 0.3, weDw));
     g *= 1.0 - 0.93 * weCalm;
     g += WeirC.xy * (fn.noise(float2(weAl * 0.45, weDw * 0.16 + WeirTime * 0.35)) - 0.5) * 0.045 * weCalm;
-    // below: a narrow boil where the fall meets the lower water ...
+    // below: the boil where the fall meets the lower water (the fall's own skirt lies over the first of it) ...
     float wePast = weDw - WeirC.w;
-    float weBoilZ = weRun * smoothstep(-0.7, -0.1, wePast) * (1.0 - smoothstep(0.5, 2.3, wePast));
-    float weB1 = fn.noise(float2(weAl * 2.1 + WeirTime * 0.7, wePast * 2.3 - WeirTime * 1.6));
-    float weB2 = fn.noise(float2(weAl * 5.3 - WeirTime * 1.3, wePast * 5.1 + WeirTime * 2.9) + 5.0);
-    float weBoil = weBoilZ * saturate(0.72 + (weB1 * 0.55 + weB2 * 0.45 - 0.5) * 1.9);
-    // ... then foam drawn out downstream: rafts and streaks with open water between them, ragged at the edges, thinning
-    // and gone in fifteen metres
-    float2 weF = float2(weAl, wePast - WeirTime * 0.8);
-    float weN1 = fn.noise(weF * float2(0.60, 0.16));
-    float weN2 = fn.noise(weF * float2(1.7, 0.42) + 17.0);
-    float weN3 = fn.noise(weF * float2(4.4, 1.3) + 31.0);
-    float weN4 = fn.noise(weF * float2(11.0, 6.0) + 43.0);
-    float weLeft = exp(-max(wePast, 0.0) / 4.8);                                       // how much foam is left this far down
-    float weEnv = weRun * smoothstep(0.1, 1.2, wePast) * (1.0 - smoothstep(11.0, 17.0, wePast));
-    float weBody = weN1 * 0.42 + weN2 * 0.30 + weN3 * 0.18 + weN4 * 0.10;
-    float weThr = lerp(0.70, 0.40, weLeft);
-    float weRaft = smoothstep(weThr, weThr + 0.10, weBody) * (0.72 + 0.28 * smoothstep(0.30, 0.55, weN4));
-    float weStreak = weEnv * weRaft * (0.50 + 0.50 * smoothstep(weThr, weThr + 0.24, weBody));
+    float weBoilZ = weRun * smoothstep(-0.7, -0.1, wePast) * (1.0 - smoothstep(1.2, 3.6, wePast));
+    float weB1 = fn.noise(float2(weAl * 1.6 + WeirTime * 0.5, wePast * 1.7 - WeirTime * 1.3));
+    float weB2 = fn.noise(float2(weAl * 4.3 - WeirTime * 1.1, wePast * 4.1 + WeirTime * 2.4) + 5.0);
+    float weB3 = fn.noise(float2(weAl * 0.37, 9.0 + WeirTime * 0.11));                       // strong and weak stretches of the toe
+    float weBoil = weBoilZ * saturate(0.55 + (weB1 * 0.6 + weB2 * 0.4 - 0.5) * 1.6 + (weB3 - 0.5) * 0.7);
+    // ... then foam drawn out along the current: soft-edged streaks, densest at the toe, thinning and breaking up, gone
+    // in twenty metres. The layers are each turned a little and the whole is bent by a slow warp, so nothing lines up
+    // with the noise's own grid and nothing repeats.
+    float2 weQ = float2(weAl, wePast - WeirTime * 0.75);
+    float2 weWarp = (float2(fn.noise(weQ * float2(0.21, 0.09) + 3.0), fn.noise(weQ * float2(0.21, 0.09) + 19.0)) - 0.5) * float2(2.4, 5.0);
+    float2 weR = weQ + weWarp;
+    float weF1 = fn.noise(float2(weR.x * 0.50 + weR.y * 0.050, weR.y * 0.13 - weR.x * 0.030));
+    float weF2 = fn.noise(float2(weR.x * 1.25 - weR.y * 0.090, weR.y * 0.32 + weR.x * 0.070) + 17.0);
+    float weF3 = fn.noise(float2(weR.x * 3.10 + weR.y * 0.170, weR.y * 0.85 - weR.x * 0.180) + 31.0);
+    float weF4 = fn.noise(float2(weR.x * 7.70 - weR.y * 0.450, weR.y * 2.30 + weR.x * 0.600) + 43.0);
+    float weBody = weF1 * 0.36 + weF2 * 0.30 + weF3 * 0.20 + weF4 * 0.14;
+    float weLeft = exp(-max(wePast, 0.0) / 6.0);                                             // how much foam is left this far down
+    float weEnv = weRun * smoothstep(-0.3, 0.6, wePast) * (1.0 - smoothstep(13.0, 20.0, wePast));
+    float weThr = lerp(0.70, 0.30, weLeft);
+    float weStreak = weEnv * smoothstep(weThr, weThr + 0.24, weBody) * (0.62 + 0.38 * weLeft);
     g += (float2(fn.noise(m * 2.9 + WeirTime * 1.9), fn.noise(m * 2.9 - WeirTime * 2.3 + 7.0)) - 0.5) * (weBoilZ * 1.3 + weEnv * weLeft * 0.5);
     OFoam = saturate(max(OFoam, max(weBoil, weStreak)));
-    OBright = 0.80 + 0.38 * weBoil + 0.22 * weStreak * weN4;
+    OBright = 0.84 + 0.50 * weBoil + 0.16 * weStreak;
+    OLift = max(weBoil * 0.70, weStreak * 0.40);
 }
 ONormal = normalize(float3(g.x, -g.y, 1.0));
 float rough = lerp(Rough, 0.55, OFoam);
 if (Sheet > 0.5)
 {
-    // The falling sheet's own mesh. UV: x metres along the crest, y metres down the fall. Vertex colour: r how white the fall has
-    // become, b how far down it is (0 at the lip, 1 at the foot). Glass over the crest; then white threads start in it, widen into
-    // ribbons as it gathers speed, and by the foot it is all air with a few dark seams.
-    float shW = VC.r;
-    // The water gathers speed down the fall (0.9 m/s at the lip, 3.4 at the toe). The pattern rides on the time each
-    // point's water left the lip, so streaks draw out as it speeds up and never shear as the clock runs on.
+    // The falling sheet's own mesh. UV: x metres along the crest, y metres down the fall. Vertex colour: r how far the fall has
+    // broken white (on the skirt at its foot: 1 at the fall, 0 at the skirt's outer edge), g 1 on that skirt, b how far down
+    // the fall (0 at the lip, 1 where it meets the lower water).
+    float shDown = saturate(VC.b);
+    // The water gathers speed down the fall (0.9 m/s at the lip, 3.4 at the foot). The pattern rides on the time each
+    // point's water left the lip, so it draws out as it speeds up and never shears as the clock runs on.
     float shLen = max(WeirC.w - WeirC.z, 0.3);
-    float shSince = shLen / 2.5 * log(1.0 + 2.5 / 0.9 * saturate(VC.b));
-    float shFall = (shSince - WeirTime) * 0.9 + UV.y * step(VC.b, 0.0);
-    float shR1 = fn.noise(float2(UV.x * 1.9, shFall * 0.55));
-    float shR2 = fn.noise(float2(UV.x * 6.1 + 11.0, shFall * 1.7));
-    float shR3 = fn.noise(float2(UV.x * 17.0 + 5.0, shFall * 5.2));
-    float shR4 = fn.noise(float2(UV.x * 41.0 + 3.0, shFall * 15.0));
-    float shRib = shR1 * 0.38 + shR2 * 0.30 + shR3 * 0.20 + shR4 * 0.12;
-    // where the sill sags the sheet is thick and stays glass further down; where it is thin it breaks at once
-    float shTongue = fn.noise(float2(UV.x * 0.16, 3.0)) * 0.6 + fn.noise(float2(UV.x * 0.52, 7.0 + WeirTime * 0.03)) * 0.4;
-    float shWhite = saturate(shW * 1.5 - (1.0 - shW) * shTongue * 1.9 + (0.5 - shTongue) * 0.5 * shW * (1.0 - shW));
-    float shThr = lerp(0.74, 0.33, shWhite);
-    float shCover = smoothstep(shThr, shThr + 0.10, shRib) * step(0.004, shW);
-    float shCore = smoothstep(shThr, shThr + 0.34, shRib);
-    OFoam = saturate(shCover * (0.50 + 0.50 * shCore));
-    // at the toe it runs into the lower water and boils: the same boil the river's surface carries on with
-    float shToe = smoothstep(0.84, 0.98, VC.b);
-    float shB1 = fn.noise(float2(UV.x * 2.1 + WeirTime * 0.7, UV.y * 2.3 - WeirTime * 1.6));
-    float shB2 = fn.noise(float2(UV.x * 5.3 - WeirTime * 1.3, UV.y * 5.1 + WeirTime * 2.9) + 5.0);
-    float shBoil = shToe * saturate(0.72 + (shB1 * 0.55 + shB2 * 0.45 - 0.5) * 1.9);
-    OFoam = max(OFoam, shBoil);
-    float2 shG = (float2(shR2, shR3) - 0.5) * lerp(0.04, 0.5, shW);
+    float shFlow = (shLen / 2.5 * log(1.0 + 2.5 / 0.9 * shDown) - WeirTime) * 0.9;
+    // Streaks straight down the slope: what a thread of the sheet is like is set by where along the crest it is, and
+    // changes only slowly down the flow. Broad thick and thin parts, ribbons, threads.
+    float shS1 = fn.noise(float2(UV.x * 0.55 + 3.0, shFlow * 0.07));
+    float shS2 = fn.noise(float2(UV.x * 1.70 + 11.0, shFlow * 0.16));
+    float shS3 = fn.noise(float2(UV.x * 5.30 + 5.0, shFlow * 0.45));
+    float shS4 = fn.noise(float2(UV.x * 14.0 + 7.0, shFlow * 1.60));
+    float shStreak = shS1 * 0.34 + shS2 * 0.30 + shS3 * 0.22 + shS4 * 0.14;
+    // The dark glassy tongue: over the sill and on down the slope until the sheet breaks. Where the sill sags the sheet
+    // is thick and stays glass half way down; where it is thin it breaks almost at the lip.
+    float shThick = fn.noise(float2(UV.x * 0.13, 3.0)) * 0.55 + fn.noise(float2(UV.x * 0.41, 7.0)) * 0.30 + shS2 * 0.15;
+    float shBreak = lerp(0.05, 0.50, smoothstep(0.28, 0.72, shThick));
+    float shWhite = smoothstep(shBreak - 0.04, shBreak + 0.24, shDown + (shStreak - 0.5) * 0.34) * step(0.002, VC.r + VC.g);
+    // and it moves: clots of thicker and thinner water travel down each thread
+    float shMove = fn.noise(float2(UV.x * 2.3 + 20.0, shFlow * 0.95)) * 0.6 + fn.noise(float2(UV.x * 6.1 + 31.0, shFlow * 2.7)) * 0.4;
+    float shBody = saturate(0.45 + (shStreak - 0.5) * 2.4 + (shMove - 0.5) * 1.0);            // thin threads .. thick ribbons
+    float shFall = shWhite * lerp(0.48, 1.0, shBody);
+    // the skirt at the foot: it boils, ragged at its outer edge, and is the brightest of all
+    float shB1 = fn.noise(float2(UV.x * 1.6 + WeirTime * 0.5, UV.y * 1.7 - WeirTime * 1.3));
+    float shB2 = fn.noise(float2(UV.x * 4.3 - WeirTime * 1.1, UV.y * 4.1 + WeirTime * 2.4) + 5.0);
+    float shB3 = fn.noise(float2(UV.x * 0.37, 9.0 + WeirTime * 0.11));
+    float shBoil = saturate(0.55 + (shB1 * 0.6 + shB2 * 0.4 - 0.5) * 1.6 + (shB3 - 0.5) * 0.7);
+    float shSkirt = smoothstep(0.0, 0.42, VC.r * 1.15 + (shBoil - 0.5) * 0.75);
+    OFoam = saturate(lerp(shFall, shSkirt, saturate(VC.g)));
+    float2 shG = (float2(shS3, shS4) - 0.5) * lerp(0.04, 0.45, shWhite) + (float2(shB1, shB2) - 0.5) * 0.9 * VC.g;
     ONormal = normalize(normalize(VN) + float3(shG.x, shG.y, 0.0));
     rough = lerp(Rough * 0.7, 0.62, OFoam);
-    OBright = max(lerp(0.74, 1.34, shCore * (0.6 + 0.4 * shR4)), 0.80 + 0.38 * shBoil);
+    OBright = lerp(lerp(0.62, 1.25, shBody), 1.18 + 0.30 * shBoil, saturate(VC.g));
+    OLift = OFoam * lerp(0.20 + 0.25 * shBody, 0.70, saturate(VC.g));
 }
 // <<< the weir
 return rough;
@@ -1229,12 +1240,31 @@ def build_water(mpc, index, world_dir):
                          ("WeirC", g.vector("WeirC", (1, 0, 0, 0)), "RGBA"), ("WeirTime", g.scalar("WeirTime", 0.0)), ("Sheet", g.scalar("Sheet", 0.0)),
                          ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
                          ("VN", g.node(unreal.MaterialExpressionVertexNormalWS))],
-                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1)])
+                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1)])
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(c, "return", MP.MP_ROUGHNESS)
     # the foam's colour; whiter where the weir churns air into it (OBright)
     foam = g.custom("return min(C.rgb * B, 0.92);", [("C", g.vector("FoamColour", (0.62, 0.60, 0.54))), ("B", c, "OBright")], F3, "FoamColour")
     g.out(foam, "", MP.MP_BASE_COLOR)
+    # the weir (rail): aerated water scatters the light inside itself and stays bright in shade, where a painted surface
+    # would go blue-grey under the sky alone. A share of the sky's own brightness, without its colour, is added where the
+    # weir's white water is (OLift): it follows the daylight, so it never glows.
+    sky = g.node(unreal.MaterialExpressionSkyLightEnvMapSample)
+    g.link(g.const3(0.0, 0.0, 1.0), "", sky, "Direction")
+    g.link(g.const(1.0), "", sky, "Roughness")
+    lift = g.custom("return dot(S.rgb, float3(0.30, 0.59, 0.11)) * L * K * float3(1.0, 0.99, 0.96);",
+                    [("S", sky), ("L", c, "OLift"), ("K", g.scalar("ShadeLift", 0.5))], F3, "ShadeLift")
+    g.out(lift, "", MP.MP_EMISSIVE_COLOR)
+    # the weir (rail): the skirt at the foot of the fall heaves (vertex colour g marks it; only the sheet's own mesh has any)
+    heave = g.custom(wb_hlsl.FN + """
+float k = saturate(VC.g) * step(0.5, Sheet);
+float h = (fn.noise(float2(UV.x * 1.7 + T * 0.45, UV.y * 1.9 - T * 0.9)) - 0.40) * 7.0
+        + (fn.noise(float2(UV.x * 4.4 - T * 0.8, UV.y * 4.1 + T * 1.7) + 9.0) - 0.5) * 3.5
+        + (fn.noise(float2(UV.x * 0.33, 4.0 + T * 0.13)) - 0.5) * 6.0;
+return float3(0.0, 0.0, h * k);
+""", [("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
+      ("T", g.scalar("WeirTime", 0.0)), ("Sheet", g.scalar("Sheet", 0.0))], F3, "WeirHeave")
+    g.out(heave, "", MP.MP_WORLD_POSITION_OFFSET)
     g.out(g.scalar("Specular", 0.75), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
     g.out(c, "OFoam", MP.MP_OPACITY)          # the coverage of a lit layer on top of the water: foam at the weir
@@ -1252,7 +1282,7 @@ def check_others():
     return "\n".join([
         "Texture2D Ripples; SamplerState RipplesSampler;",
         "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime,"
-        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright)\n{\n" + WATER + "\n}",
+        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright, out float OLift)\n{\n" + WATER + "\n}",
         "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
         "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
         "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float Brightness, float Occlusion, float FlowerTint,"
@@ -1261,7 +1291,7 @@ def check_others():
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
-        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, wp.xy, 1, 1, n, f, f);\n"
+        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, wp.xy, 1, 1, n, f, f, f);\n"
         "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 1, 0.6, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])

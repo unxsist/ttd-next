@@ -133,6 +133,7 @@ void WbWeather::Write(float* Custom, const FWbWeatherInstance& W)
 	Custom[FirstFloat + 1] = W.Damp;
 	Custom[FirstFloat + 2] = W.Soot;
 	Custom[FirstFloat + 3] = W.Seed;
+	Custom[FirstFloat + 4] = W.Ground;   // rail (site fit)
 }
 
 void WbWeather::Fill(float* Custom, float Random, float Shade, const FWbWeatherInstance& W)

@@ -429,6 +429,34 @@ A masonry mill weir of about 1860. Category `building`, `ground = False`.
   `flow.v_at_toe`, `flow.u_per_m`) with `wet_slot`, `wet_slots`, `upper_z`, `lower_z`,
   `crest_y`, `lip_y`, `toe_y`, `fall_toward`, `apron_end_y` and `body_bottom_z`.
 
+- **Optional keys in the `water` block that the engine reads when they are there** (it uses the
+  numbers of this section, written into `WbRailWeir.cpp`, until they are): `lip_z` (the top of
+  the glacis at the lip, -0.14 here: a step below the sill), `toe_z` (the glacis's toe, -1.28),
+  `dish_m` (how far the glacis is dished below a straight line from lip to toe, 0.055), and
+  `run_x`: `[a, b]`, the stretch of the slot's X the water runs over. A plain slot is
+  `[-4, 4]`; `weir_end_a` is `[-4, 1.15]` (to its wing wall) and `weir_end_a_m` `[0.65, 4]`
+  (from its sluice). The engine lays its falling sheet from `lip_y` down that face to where it
+  goes under `lower_z`, 10 cm off the stone, so nothing of the glacis or the sill may stand
+  more than about 8 cm above the line those numbers describe.
+
+### Openings for the track: `track_openings`
+
+The engine checks every structure against the loading gauge of every track (`FWbSiteFit`,
+`game/Source/Waybill/Public/WbRailSite.h`): a box 1.5 m either side of the centre line, wider
+on curves, from 0.5 m to 4.45 m above the track's base. It takes a structure to be solid
+throughout its bounds, so **a structure a track passes through or under must say where**:
+
+```json
+"track_openings": [ { "min": [-5.55, -100, -1.0], "max": [5.55, 100, 5.26] } ]
+```
+
+One box per way through, in the asset's own space (metres), generous along the track. Wanted
+on `footbridge_a` (the box above: between the platform faces, under the girders) and on
+`goods_shed_a` (`min` [-1.52, -100, -1.0], `max` [1.55, 100, 5.27]: through the doors, beside
+the inside platform); until they carry it, those two boxes are in the engine's code. Bridge
+kit spans and abutments need none (their deck is known to be 4.4 m clear above z = 0), and a
+portal's `opening` block (`min_width`, `crown_z`) is read as it is.
+
 ### The stone road bridge: `bridge_road_stone_a`
 
 It fills its two-tile footprint: 16 m along the road (the asset's Y), origin at the road centre
@@ -436,7 +464,11 @@ over the middle of the arch, **z = 0 where the lane meets it at y = -8 and y = +
 `road_a`, `road_b`). Level approaches between parapet walls for 4 m at either end, then the
 hump (crown +0.85). One arch of 5 m springing at z = -1.9; abutments and approach walls go
 down to z = -6.0. **The water must stand at least 0.6 m below the springing**, so the lane
-crosses at least 2.5 m above the river (Hollowbrook: 3.0 m).
+crosses at least 2.5 m above the river (Hollowbrook: 3.0 m). The engine reads the springing
+from the sidecar's `site` block (`springing_z`) and checks the water against it. The
+carriageway's slot `m_road` is drawn with the land's own material, so the lane's cobbles or
+ruts run on over the bridge: keep that slot a plain strip, inside the parapets, with nothing
+modelled on it.
 
 ### Platform ends
 

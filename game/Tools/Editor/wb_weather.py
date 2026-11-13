@@ -46,6 +46,9 @@ SOOT_RADIUS = {"smoke": 2.4, "chimney": 1.8, "soot": 2.0}
 
 # Per-instance custom data (shared layout: WbWeather.h, rail_materials.py uses 2..6 for the track bend).
 PID_AGE, PID_DAMP, PID_SOOT, PID_SEED = 7, 8, 9, 10
+# rail (site fit): where the ground or the water an instance stands in is, in metres above its origin; below -500 = not
+# set, the asset's own WxGround. A bridge pier's origin is at the deck: only whoever places it knows where the water is.
+PID_GROUND = 11
 
 # The class numbers travel as eight vectors. Order matters only here.
 PACK = [
@@ -636,8 +639,9 @@ def build_function(stamp, mpc=None):
                                                       ("D", g.node(pid, data_index=PID_DAMP, const_default_value=-1.0)),
                                                       ("S", g.node(pid, data_index=PID_SOOT, const_default_value=-1.0)),
                                                       ("Seed", g.node(pid, data_index=PID_SEED, const_default_value=0.0))], F4, "WxInstance")
-    asset = g.custom("return float4(G, Sp, W, A);", [("G", g.scalar("WxGround", 0.0)), ("Sp", g.scalar("WxSpin", 0.0)), ("W", g.scalar("WxWorld", 0.0)),
-                                                     ("A", g.scalar("WxAge", 0.5))], F4, "WxAsset")
+    asset = g.custom("return float4(GI < -500.0 ? G : GI, Sp, W, A);",
+                     [("G", g.scalar("WxGround", 0.0)), ("GI", g.node(pid, data_index=PID_GROUND, const_default_value=-1000.0)),
+                      ("Sp", g.scalar("WxSpin", 0.0)), ("W", g.scalar("WxWorld", 0.0)), ("A", g.scalar("WxAge", 0.5))], F4, "WxAsset")
     glob = g.custom("return float4(D, B, O, S);", [("D", g.mpc(mpc, "WxDampGlobal")), ("B", g.mpc(mpc, "WxAgeBias")), ("O", g.mpc(mpc, "WxAgeOverride")),
                                                    ("S", g.mpc(mpc, "WxSootOverride"))], F4, "WxGlobal")
     glob2 = g.custom("return float4(Off, Det, Lod, Patch);", [("Off", g.mpc(mpc, "WxOff")), ("Det", g.mpc(mpc, "WxDetail")), ("Lod", g.mpc(mpc, "WxLodBias")),

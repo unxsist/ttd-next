@@ -5,25 +5,74 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.2532,
-   -0.8825,
-   -0.1882
+   -1.2243,
+   -0.939,
+   -0.5
   ],
   "max": [
-   1.2532,
-   0.8825,
-   1.0471
+   1.2242,
+   0.9392,
+   0.8373
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 4994,
+ "tris": 26000,
  "materials": [
-  "m_limestone"
+  "m_stone_rubble"
  ],
- "vertex_color": true,
+ "vertex_color": false,
  "textures": 3,
- "bytes": 6408920,
+ "bytes": 18062756,
  "problems": [],
- "notes": "Weathered limestone with lichen (in the texture). Vertex colour RGB = AO. Sunk into the ground."
+ "notes": "A boulder about 1.7 m long and 0.8 m high with a smaller one against it and cobbles in its lee. One local stone, a grey-buff gritstone, river-worn: lichen on the dry tops, moss and soil in the hollows and creases, a darker damp foot (all in the textures; no vertex colour). THE WATER LINE IS LOCAL z = 0: the engine stands a water object with its origin at the water surface, so in water everything below z = 0 is under water (the mesh goes on down 0.50 m and is dark and green there) and on land z = 0 is the ground. No water line is painted: when the instance stands in water, darken and gloss the stone below about local z = +0.10 m (the wet band) from the engine's water height. Any rotation. Weathering class rubble (slot m_stone_rubble), mask in <id>_wmask.png; suggested age 0.35, as lichen and moss are already in the albedo.",
+ "wmask": {
+  "file": "rock_b_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 54.2,
+  "coverage": 0.522,
+  "area_m2": 11.65,
+  "borrowed_faces": 0,
+  "seconds": 23.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.111,
+   0.013,
+   0.021,
+   0.682
+  ]
+ },
+ "species": "gritstone",
+ "age": 0.35,
+ "water_line_z": 0.0,
+ "wet_band_m": 0.1,
+ "above_line_m": 0.84,
+ "land_only_parts": [
+  {
+   "mesh": "rock_b_collar",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "variant_of": null,
+ "variants": [
+  "rock_b2",
+  "rock_b3"
+ ]
 }

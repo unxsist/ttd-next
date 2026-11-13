@@ -14,7 +14,7 @@ EXP = os.path.join(ROOT, "art", "export", "nature")
 OUT = os.path.join(ROOT, "docs", "art", "review", "flora", "README.md")
 
 ORDER = ["tree_oak", "tree_willow", "tree_poplar", "tree_spruce", "tree_pine", "tree_lime", "tree_birch", "tree_beech", "tree_apple", "hedge", "bush",
-         "grass", "flowers", "reeds", "lily"]
+         "grass", "flowers", "reeds", "lily", "rock"]
 
 
 def side(name):
@@ -25,7 +25,7 @@ def side(name):
 def flora_made(d):
     """Only sidecars this area wrote (the first set's files for rocks and the like are still in the folder)."""
     n = d.get("notes", "")
-    return "cut to" in n or "photographed" in n or "orders of branching" in n or "Hawthorn hedgerow" in n
+    return "cut to" in n or "photographed" in n or "orders of branching" in n or "Hawthorn hedgerow" in n or "gritstone" in n
 
 
 def table():
@@ -48,6 +48,15 @@ def table():
             total_bytes += mb
             rows.append(f"| `{base}` | {d['tris']:,} | {fo['tris']:,} | {bl['tris'] if bl else 0:,} | **{tot:,}** | {fo.get('leaves') or 0:,} | {d.get('height', 0):.1f} | "
                         f"{d.get('crown_width', 0):.1f} | {mb:.0f} |")
+        elif name.endswith("_collar"):
+            continue
+        elif name.startswith("rock_") and flora_made(d):         # a stone: its own triangles, and its land-only grass collar as "foliage"
+            col = side(name + "_collar")
+            mb = (d["bytes"] + (col["bytes"] if col else 0)) / 1e6
+            total_bytes += mb
+            b = d["bounds"]
+            rows.append(f"| `{name}` (stone, collar) | {d['tris']:,} | {col['tris'] if col else 0:,} | | **{d['tris'] + (col['tris'] if col else 0):,}** | | {b['max'][2]:.2f} | "
+                        f"{max(b['max'][0] - b['min'][0], b['max'][1] - b['min'][1]):.1f} | {mb:.0f} |")
         elif flora_made(d):
             mb = d["bytes"] / 1e6
             total_bytes += mb

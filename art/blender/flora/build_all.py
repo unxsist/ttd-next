@@ -3,7 +3,8 @@
     tools/buildpc/bl.sh flora art/blender/flora/build_all.py [--only=tree_oak,hedge] [--render=1] [--noexport=1]
 
 Exports go to %TTD_EXPORT%\\nature under the asset ids of the first vegetation set, so the map and the engine pick them up
-unchanged. Review renders go to art/out/flora/review/. An asset whose photograph (art/2d/flora) is not generated yet is
+unchanged. Review renders go to art/out/flora/review/. The stones (rock_*) are not built here: they bake their own textures and
+have their own entry point, stones.py. An asset whose photograph (art/2d/flora) is not generated yet is
 skipped with a message; run art/2d/flora/run_jobs.sh and build again.
 """
 import os

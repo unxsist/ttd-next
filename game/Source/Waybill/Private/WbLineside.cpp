@@ -365,3 +365,27 @@ void FWbLineside::Update(const FWbTrainRender& Trains, double DeltaSeconds)
 	}
 	if (bMoved) { C->BatchUpdateInstancesTransforms(0, Xf, true, true, false); }
 }
+
+void FWbLineside::DriveMapSignals(TArray<AWbObjects::FMovingPart>& Parts, const FWbTrainRender& Trains) const
+{
+	const TArray<FWbTrainState>& States = Trains.GetTrains();
+	const TArray<FWbRailFrame>& Bodies = Trains.GetBodies();
+	for (AWbObjects::FMovingPart& M : Parts)
+	{
+		if (!M.bSignal) { continue; }
+		bool bClear = false;
+		for (const FWbTrainState& Train : States)
+		{
+			if (Train.NumVehicles == 0 || !Bodies.IsValidIndex(Train.FirstVehicle)) { continue; }
+			const FWbRailFrame& Loco = Bodies[Train.FirstVehicle];
+			const FVector Heading = FVector(-Loco.Y.X, -Loco.Y.Y, 0.0).GetSafeNormal();
+			const FVector ToSignal = FVector(M.PosM.X - Loco.O.X, M.PosM.Y - Loco.O.Y, 0.0);
+			const double Ahead = FVector::DotProduct(ToSignal, Heading);
+			const double Aside = (ToSignal - Heading * Ahead).Size();
+			const bool bComing = Ahead > -18.0 && Ahead < 200.0 && Aside < FMath::Max(8.0, Ahead * 0.5);
+			const bool bGoing = Train.Speed > 0.05 || Whistled.Contains(Train.Id) || wb::TrainState(Train.State) == wb::TrainState::Starting;
+			if (bComing && bGoing) { bClear = true; break; }
+		}
+		M.Target = bClear ? M.ClearDeg : M.RestDeg;
+	}
+}

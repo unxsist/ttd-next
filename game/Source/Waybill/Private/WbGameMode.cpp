@@ -200,7 +200,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(Map, MoveTemp(CoreHeight));
+	Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get());   // ground: the land reads the track lines (cess, cinder strip)
 	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
 	{
 		Sky->SetSeason(Map->StartSeason);
@@ -219,14 +219,10 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		AWbObjects::AddBackdropTrees(*Map, Placements);
 		Objects->Build(Placements, Terrain);
 	}
-	// >>> rail (second engineer): track, structures, lineside, trains and steam. For a map loaded above the
-	// railway reads the same map file into the rail simulation (it runs in step with the bridge's); it then
-	// draws the trains, and AWbTrains only answers the follow camera.
-	{
-		FString RailMap = TEXT("hollowbrook");
-		FParse::Value(Cmd, TEXT("map="), RailMap);
-		if (!bGallery && Rail->BuildRailway(GetSim() ? RailMap : FString())) { FCommandLine::Append(TEXT(" -notrains")); }
-	}
+	// >>> rail: track, structures, lineside, trains and steam. For a map loaded above the railway reads the
+	// bridge's simulation (one world, stepped by the bridge); it then draws the trains, and AWbTrains only
+	// answers the follow camera. Before Bridge->Start(): a rail shot may run the world on to its moment.
+	if (!bGallery && Rail->BuildRailway(GetSim())) { FCommandLine::Append(TEXT(" -notrains")); }
 	// <<< rail
 	if (FWbSimBridge* Bridge = GetSim())
 	{

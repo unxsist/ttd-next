@@ -8,11 +8,11 @@ src=art/out/flora; rev=$src/review; dst=docs/art/review/flora
 mkdir -p $dst
 one() {   # one <source> <dest name>
   [[ -f "$1" ]] || { echo "missing $1"; return; }
-  for q in 82 76 70 62; do magick "$1" -resize 1280x -quality $q "$dst/$2.jpg"; [[ $(stat -c %s "$dst/$2.jpg") -lt 400000 ]] && break; done
+  for q in 74 68 60; do magick "$1" -resize 1280x -quality $q "$dst/$2.jpg"; [[ $(stat -c %s "$dst/$2.jpg") -lt 400000 ]] && break; done
 }
 pair() {  # pair <left> <right> <dest name>
   [[ -f "$1" && -f "$2" ]] || { echo "missing $1 or $2"; return; }
-  for q in 82 76 70 62; do magick "$1" "$2" +append -resize 1280x -quality $q "$dst/$3.jpg"; [[ $(stat -c %s "$dst/$3.jpg") -lt 400000 ]] && break; done
+  for q in 74 68 60; do magick "$1" "$2" +append -resize 1280x -quality $q "$dst/$3.jpg"; [[ $(stat -c %s "$dst/$3.jpg") -lt 400000 ]] && break; done
 }
 one $src/family_${tag}_wide.jpg family_01_wide
 one $src/family_${tag}_far_a.jpg family_02_far_oak

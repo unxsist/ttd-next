@@ -513,8 +513,16 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
         if (w.content->objects[m.objects.at(i).type].id.rfind("person_", 0) == 0) ++people;
         if (m.objects.at(i).fine != 0) ++turned;
     }
-    WB_EXPECT(people >= 100);
-    WB_EXPECT(turned >= 200);
+    WB_EXPECT(people >= 150);
+    WB_EXPECT(turned >= 1000); // boundaries are laid as lines across country, not along tile edges
+    // Half the valley is under trees: hedgerow trees, belts by the river and the line, copses, orchards.
+    int growing = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const std::string& oid = w.content->objects[m.objects.at(i).type].id;
+        if (oid.rfind("tree_", 0) == 0 || oid.rfind("bush_", 0) == 0) ++growing;
+    }
+    WB_EXPECT(growing >= 3400 && growing <= 4600);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

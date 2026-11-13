@@ -365,6 +365,17 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask):
     if not settings.get_editor_property("enabled"):
         settings.set_editor_property("enabled", True)
         mesh.set_editor_property("nanite_settings", settings)
+    # >>> integration (the vegetation artist's first request, docs/art/review/flora/README.md): leaves, blossom and
+    # ground cover are many small separate triangles. Nanite drops those as a mesh gets small on screen, so a crown
+    # thins to bare wood at the distance the game is played from; Preserve Area enlarges what is left to keep the
+    # coverage. For every mesh with a foliage_ slot (foliage_setup.py does the same for meshes already imported).
+    slots = [str(m.get_editor_property("material_slot_name")).lower() for m in mesh.get_editor_property("static_materials")]
+    # (Unreal 5.8 names it shape_preservation; the older preserve_area property is gone from Python.)
+    keep_area = unreal.NaniteShapePreservation.PRESERVE_AREA
+    if any(n.startswith("foliage_") for n in slots) and settings.get_editor_property("shape_preservation") != keep_area:
+        settings.set_editor_property("shape_preservation", keep_area)
+        mesh.set_editor_property("nanite_settings", settings)   # setting the property rebuilds the mesh
+    # <<< integration
     return mesh
 
 

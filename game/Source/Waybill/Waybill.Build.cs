@@ -5,15 +5,19 @@ public class Waybill : ModuleRules
 	public Waybill(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		// Every source file is its own translation unit. In a unity build which files share one depends on
-		// their sizes, and the files of this module reuse names in their anonymous namespaces (ReadVec, V3, Up):
-		// adding a file moved the boundaries and the build broke with redefinitions that nobody had written.
+		// >>> ground (fourth engineer): every file is compiled on its own. In a unity build the files are
+		// glued together in an order that changes whenever a file is added, and the helpers that
+		// several files keep in their anonymous namespaces (ReadVec, V3, Up, Mix, BoxBlur) then collide:
+		// the merge of the railway and the ground did not compile until this was set.
 		bUseUnity = false;
+		// <<< ground
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI", "RenderCore", "Renderer",
 			"MeshDescription", "StaticMeshDescription", "Slate", "SlateCore", "WaybillCore"
 		});
+		// [interface] The interface rasterises its own glyphs at quarter-pixel offsets (Ui/WbUiGlyphs.cpp).
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "FreeType2", "UElibPNG", "zlib");   // FreeType needs the other two
 		// >>> rail (second engineer): the steam's sorted quads are one procedural mesh (WbSteam.cpp)
 		PublicDependencyModuleNames.Add("ProceduralMeshComponent");
 		// <<< rail

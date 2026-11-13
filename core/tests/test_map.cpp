@@ -163,12 +163,13 @@ WB_TEST(objects_block_and_need_flat_land) {
     // Not on a slope.
     w.map.set_corner(12, 3, 6);
     WB_EXPECT(w.validate(cmd::place_object(church, 12 * kTileMm, 3 * kTileMm + 4000, 0, 0)).err == Err::NeedsFlatLand);
-    // Trees stand anywhere on land; hedges only on tile edges.
+    // Trees stand anywhere on land. So do lengths of hedge: along a tile edge, or across country.
     WB_MUST(w, cmd::place_object(oak, 12345, 54321, 2, 77));
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0)).ok());
-    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000 + 4000, 0, 0)).err == Err::NotAligned);
-    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 1, 0)).err == Err::NotAligned); // it must run along its edge
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000, 8000 + 4000, 1, 0)).ok());
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000 + 4000, 0, 0)).ok());
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 13370, 9210, 1, 0, 23)).ok());
+    WB_EXPECT((w.map.tile(1, 1).flags & kTileBlocked) == 0);
     WB_MUST(w, cmd::remove_object(r.id));
     WB_EXPECT((w.map.tile(3, 4).flags & kTileBlocked) == 0);
     WB_EXPECT(w.validate(cmd::remove_object(r.id)).err == Err::NoSuchEntity);
@@ -179,11 +180,15 @@ WB_TEST(free_standing_objects_turn_freely) {
     const int church = w.content->find_object("church_a");
     const int oak = w.content->find_object("tree_oak_a");
     const int hedge = w.content->find_object("hedge_straight");
-    // A fine turn is 0..63 sixty-fourths of a quarter turn, for free-standing objects only.
+    // A fine turn is 0..63 sixty-fourths of a quarter turn, for anything without a footprint.
     WB_EXPECT(w.validate(cmd::place_object(oak, 20500, 30250, 1, 5, 64)).err == Err::BadArgument);
     WB_EXPECT(w.validate(cmd::place_object(oak, 20500, 30250, 1, 5, -1)).err == Err::BadArgument);
     WB_EXPECT(w.validate(cmd::place_object(church, 4 * kTileMm, 5 * kTileMm + 4000, 0, 0, 9)).err == Err::NotAligned);
-    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0, 9)).err == Err::NotAligned);
+    // A length of hedge laid at an angle: it runs east-west at rotation 0, so this one runs
+    // 12.7 degrees round from there, and an asset built along its Y axis is turned 90 more.
+    const CmdResult laid = WB_MUST(w, cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0, 9));
+    const double hedge_yaw = present::object_yaw_deg(*w.map.objects.get(laid.id), w.content->objects[static_cast<std::size_t>(hedge)]);
+    WB_EXPECT(hedge_yaw == 9 * 90.0 / 64.0 || hedge_yaw == 90.0 + 9 * 90.0 / 64.0);
     const u64 before = w.hash();
     const CmdResult r = WB_MUST(w, cmd::place_object(oak, 20500, 30250, 3, 5, 41));
     const MapObject* o = w.map.objects.get(r.id);

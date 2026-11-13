@@ -52,8 +52,8 @@ minutes) per year by default; it can be changed or frozen without touching the e
   corner below its level. The shore is wherever the (smooth) land crosses the level.
 - **Objects**: buildings have a footprint of whole tiles, which must be level, dry and free;
   they block those tiles. Everything else (trees, props, animals) is free-standing at any
-  position and blocks nothing. Hedges, fences and walls sit on tile edge midpoints and run
-  along their edge.
+  position and blocks nothing. Hedges, fences and walls are 8 m lengths, centred on their
+  position, that lie anywhere at any angle: real boundaries are not drawn on the tile grid.
 
 ## Track
 

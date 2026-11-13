@@ -37,11 +37,16 @@ grade.contrast = 1.06
 bloom = 0.35
 cloud.shadow.strength = 0.85
 
-# ---- growing things: the flock-green textures pulled toward real grass and leaf
-grass.spring = 0.80, 0.80, 0.66
-grass.summer = 0.74, 0.77, 0.60
-grass.autumn = 0.86, 0.78, 0.54
-grass.winter = 0.80, 0.76, 0.62
+# ---- the ground (ground engineer; docs/spikes/08-ground.md). The grass is photographs now, used in
+# their own colour: the season only shifts it. ground.grass_tint pulls the photographs' dry olive
+# toward the green that grass shows in warm low sun (judged against keyart_real_valley.jpg).
+grass.spring = 1.0, 1.0, 1.0
+grass.summer = 0.94, 0.97, 0.90
+grass.autumn = 1.06, 0.96, 0.80
+grass.winter = 1.0, 0.95, 0.92
+ground.grass_tint = 0.90, 1.10, 0.90
+
+# ---- growing things: leaf
 foliage.spring = 0.82, 0.84, 0.72
 foliage2.spring = 0.78, 0.86, 0.68
 foliage.summer = 0.68, 0.74, 0.58

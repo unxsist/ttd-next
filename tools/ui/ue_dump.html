@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Waybill: prototype dump for the engine (tools/ui/ue_export.py)</title>
+<!-- Loads the prototype's own scripts and writes what the engine needs as JSON into the "out" element:
+     the stand-in game state, the tool and panel lists, the code-drawn mini-map per mode and theme, and the
+     widths Chromium gives a list of probe strings. Nothing here is a second copy of prototype data. -->
+<link rel="stylesheet" href="../../ui/prototype/css/tokens.css">
+<link rel="stylesheet" href="../../ui/prototype/css/icons.css">
+<link rel="stylesheet" href="../../ui/prototype/css/components.css">
+<link rel="stylesheet" href="../../ui/prototype/css/screens.css">
+</head>
+<body>
+<div id="world"><div class="view"></div></div>
+<div id="ui"></div>
+<pre id="out"></pre>
+<script src="../../ui/prototype/js/icons.js"></script>
+<script src="../../ui/prototype/js/ui.js"></script>
+<script src="../../ui/prototype/js/data.js"></script>
+<script src="../../ui/prototype/js/hud.js"></script>
+<script>
+(async function () {
+ try {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  UI.Stage.el = document.getElementById("ui");
+  UI.Stage.fit();
+  HUD.build();
+  await document.fonts.ready;
+  await wait(200);
+  const minimaps = {};
+  const canvas = () => document.querySelector("#minimap canvas");
+  const tabs = [...document.querySelectorAll("#minimap .tab")];
+  for (const theme of ["dark", "light"]) {
+    UI.Theme.set(theme);
+    for (let i = 0; i < tabs.length; i++) {
+      tabs[i].click();
+      await wait(60);
+      minimaps[["map", "lines", "cargo", "owner"][i] + "_" + theme] = canvas().toDataURL("image/png");
+    }
+  }
+  /* Text widths as Chromium lays them out (tabular numerals on, as in the prototype's body style). */
+  let probe = null;
+  try { const x = new XMLHttpRequest(); x.open("GET", "../../game/Content/Ui/tokens.json", false); x.send(); probe = JSON.parse(x.responseText).probe; } catch (e) { probe = null; }
+  const widths = [];
+  if (probe) {
+    const span = document.createElement("span");
+    span.style.cssText = "position:absolute;left:0;top:0;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;line-height:1";
+    document.body.append(span);
+    for (const [family, weight, size, ls] of probe.styles) {
+      span.style.fontFamily = '"' + family + '"'; span.style.fontWeight = weight; span.style.fontSize = size + "px"; span.style.letterSpacing = ls ? ls + "em" : "normal";
+      const row = [];
+      for (const text of probe.text) { span.textContent = text; row.push(Math.round(span.getBoundingClientRect().width * 1000) / 1000); }
+      widths.push(row);
+    }
+    span.remove();
+  }
+  const strip = o => JSON.parse(JSON.stringify(o));
+  const out = { G: strip(G), tools: strip(HUD.TOOLS), panels: strip(HUD.PANELS), optKeys: ["Q", "W", "E", "R", "T"], lineColours: LINE_COLOURS, minimaps, probe: { styles: probe && probe.styles, text: probe && probe.text, widths } };
+  document.getElementById("out").textContent = JSON.stringify(out);
+ } catch (e) { document.getElementById("out").textContent = JSON.stringify({ error: String(e && e.stack || e) }); }
+})();
+</script>
+</body>
+</html>

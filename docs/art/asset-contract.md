@@ -263,7 +263,7 @@ The ranges meet without gaps. Below 0.9 m the `girder` kit is still the answer (
 | `pier` (kits `girder`, `arch_low`) | on a joint between two spans, on the centre line, **at the deck** (the same frame as the spans: no height to work out) | its top is at `springing_z`, its foot at z = -`base_depth_m`. Uniform below its cap, cutwaters full height: water or ground may cut it at any level and it looks right |
 | `shaft` (kit `viaduct`) | on a joint, on the centre line, **at its own top** | z = 0 .. -`shaft_unit_m` (4 m). Stacks |
 | `base` (kit `viaduct`) | on a joint, on the centre line, **at the ground or water line** | the plinth: top at z = +`base_top_m`, foot at z = -`base_depth_m` |
-| `abutment` | on the run's end (the tile boundary, the face the last span meets), on the centre line, at the deck. **+Y points into the bank** | y = 0 .. +`into_bank_m`: the end pier, the return walls and parapets running back along the track, terminal piers. Its body goes down to z = -`base_depth_m`, uniform, so a bank of any height can lie against it |
+| `abutment` | on the run's end (the tile boundary, the face the last span meets), on the centre line, at the deck. **+Y points into the bank** | y = 0 .. +`into_bank_m`: the end pier, the return walls and parapets running back along the track, terminal piers. Below `springing_z` its front stands about a metre forward (y < 0) under the last span: it is the half pier that span has no joint for. Its body goes down to z = -`base_depth_m`, uniform, so a bank of any height can lie against it |
 
 ### Assets
 
@@ -276,7 +276,8 @@ The ranges meet without gaps. Below 0.9 m the `girder` kit is still the answer (
 **Retired:** `viaduct_arch_8m` (its piers were fixed at 17 m), `viaduct_abutment` and
 `viaduct_pier_base`. They stay exported and unchanged until the engine has switched to the
 kits, then they are deleted. Every other id of the railway structures is unchanged.
-`bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece.
+`bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece: see
+"Structures that stand in water" below.
 
 ### Assembling a run of N tiles at deck level L
 
@@ -337,6 +338,67 @@ Every piece carries it. The kit-wide numbers (`clearance_m`, `springing_z`, `sha
 | `turn_180_ok` | `shaft` | `true`: a unit may be turned half round about Z |
 | `into_bank_m` | `abutment` | how far it runs beyond the run's end along +Y |
 | `half_width_m` | all | the piece's greatest half width in X (cutwaters, return walls), for keeping other things clear |
+
+## Structures that stand in water or beside the track
+
+Written with the bridge kits, for the same reason: a structure that is right in itself and
+wrong for its site reads as a mistake. Three rules for whoever builds one, then the pieces.
+
+- **Nothing has a feature at a fixed depth.** Whatever goes into water or a bank is the same
+  masonry from its cap to its foot and reaches well below any bed (the sidecar says how far),
+  so the water or the ground may cut it anywhere.
+- **Water is the engine's.** An asset never contains a water surface or a falling sheet. Every
+  face that water runs over is in a slot of its own whose name ends in `_wet`, and the sidecar's
+  `water` block names it and gives the levels.
+- **A station draws inside its own tiles.** Nothing of a platform, a canopy or a fence lies on
+  the tile beyond the last station tile: there the line curves or a turnout begins.
+
+### The weir: `weir_a`, `weir_end_a`, `weir_end_a_m`
+
+A masonry mill weir of about 1860. Category `building`, `ground = False`.
+
+- **The crest runs along the asset's X; the water falls toward -Y. The origin is on the crest
+  line, at the upper water level (z = 0). The lower water stands at z = -1.0.**
+- All three are 8 m slots along the crest (x = -4 .. +4), origin at the slot's centre. `weir_a`
+  chains. `weir_end_a` closes the **+X** end against the bank; `weir_end_a_m` closes the **-X**
+  end and carries the mill's sluice (so it is not an exact mirror: place each where its bank is).
+- Downstream of the crest: three stone steps (0.33 m each), then a pitched apron running out
+  under the lower water to y = -5.5. Upstream the wall goes straight down. The body reaches
+  z = -4.0. The ends' wing walls run from y = +3.5 to y = -6.5, their tops 1.25 m above the
+  upper water by the pond and 0.35 m above it below the fall, with returns into the bank: the
+  banks they are made for stand one metre above each water.
+- The sidecar's `water` block: `wet_slot` (`m_ashlar_wet`: lay the falling sheet and the foam on
+  the faces of this slot and nowhere else), `upper_z`, `lower_z`, `crest_y` (the crest stones'
+  extent), `fall_toward`, `apron_end_y`, `body_bottom_z`. The crest stones' top is 3 cm under
+  the upper water, so a thin sheet goes over the whole length.
+
+### The stone road bridge: `bridge_road_stone_a`
+
+It fills its two-tile footprint: 16 m along the road (the asset's Y), origin at the road centre
+over the middle of the arch, **z = 0 where the lane meets it at y = -8 and y = +8** (anchors
+`road_a`, `road_b`). Level approaches between parapet walls for 4 m at either end, then the
+hump (crown +0.85). One arch of 5 m springing at z = -1.9; abutments and approach walls go
+down to z = -6.0. **The water must stand at least 0.6 m below the springing**, so the lane
+crosses at least 2.5 m above the river (Hollowbrook: 3.0 m).
+
+### Platform ends
+
+The four ramps (`platform_ramp_8m`, `platform_ramp_8m_m`, `platform_ramp_plain_8m`,
+`platform_ramp_plain_8m_m`) are each complete inside one 8 m tile: level with the platform at
+one tile edge, down to the ground 7.6 m on, a kerb and a white gate across the foot.
+
+- **A ramp stands on the platform's own first and last tile, in place of the level module,
+  never on the tile beyond.** A platform of N station tiles is ramp, N - 2 level modules, ramp;
+  its level part is (N - 2) x 8 m long.
+- In the platform module's own frame (track centre line at x = 0, the platform on +X, the
+  module along Y): `platform_ramp_8m` on the last tile toward **+Y**, `platform_ramp_8m_m` on
+  the last tile toward **-Y**. Same origin and rotation as the level module it replaces.
+- A side platform takes the fenced ramps with `platform_side_8m`; an island (two platforms back
+  to back) takes the `_plain` ramps with `platform_side_plain_8m` on both sides, and their two
+  half gates meet on the centre line.
+- **The island canopy stands on level tiles only**, and not on the level tile next to a ramp:
+  close the run with `platform_canopy_end` at the outer edge of its last module. The footbridge
+  lands on level tiles only.
 
 ## Review images
 

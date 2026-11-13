@@ -229,12 +229,13 @@
    3.85
   ]
  },
- "tris": 128920,
+ "tris": 131692,
  "materials": [
   "m_paint_green",
   "m_paint_black",
   "m_lining",
   "m_paint_scale",
+  "m_paint_black_matt",
   "nosnow_steel",
   "m_brass",
   "m_copper",
@@ -250,39 +251,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 11882036,
+ "bytes": 12013132,
  "problems": [],
  "notes": "4-4-0, outside cylinders. Sides: left = -X, right = +X (the contract example's meaning; with the nose at -Y, -X is the crew's right hand). Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s is at angle a + phase_deg(s), measured from straight down towards +Y. Driver wheelset meshes are modelled at a = 0: -X pin straight down, +X pin 90 deg ahead. coupling_rod: origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)), never rotates. crosshead: exact slide along Y = r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)) with L = rod_length (the contract's r sin() is the first-order term; the exact form keeps the big end on the pin). connecting_rod: origin = small end, modelled pointing +Y; move it with the crosshead and pitch it about X so its far end (at +length) meets the pin: pitch = asin(-r cos(a+p) / L) upward for positive. bogie: yaws about Z at its origin; its two wheelsets are listed under it, positions relative to the bogie. Materials are flat PBR factors per slot (see material_params); slot names are shared by the whole fleet. No textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
- "wmask": {
-  "file": "loco_express_a_wmask.png",
-  "size": 1024,
-  "uv": "wmask",
-  "uv_index": 1,
-  "px_per_m": 44.1,
-  "coverage": 0.478,
-  "area_m2": 257.5,
-  "borrowed_faces": 31568,
-  "seconds": 6.9,
-  "device": "GPU",
-  "version": 9,
-  "run_max_m": 2.5,
-  "sky_dist_m": 12.0,
-  "spin": false,
-  "channels": {
-   "r": "grime",
-   "g": "edge",
-   "b": "runoff = 1 - distance / run_max_m",
-   "a": "sky (0 sheltered, 1 open)"
-  },
-  "mean": [
-   0.421,
-   0.092,
-   0.141,
-   0.224
-  ]
- },
  "length_over_couplers": 9.6,
- "tris_all_parts_drawn": 178668,
+ "tris_all_parts_drawn": 181440,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -318,6 +291,15 @@
     0.552
    ],
    "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
    "metallic": 0.0
   },
   "nosnow_steel": {
@@ -367,9 +349,9 @@
   },
   "m_wood_dark": {
    "base_color_linear": [
-    0.0685,
-    0.0343,
-    0.0176
+    0.0423,
+    0.0232,
+    0.013
    ],
    "roughness": 0.72,
    "metallic": 0.0
@@ -508,11 +490,23 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
   "nosnow_interior": {
    "texture": "timber_dark",
    "library": "world",
    "covers_m": [
-    1.8341,
+    1.9011,
     1.8006
    ],
    "albedo_gain": 0.6,
@@ -524,7 +518,7 @@
    "texture": "timber_dark",
    "library": "world",
    "covers_m": [
-    1.8341,
+    1.9011,
     1.8006
    ],
    "albedo_gain": 0.8,
@@ -560,8 +554,8 @@
    "texture": "coal",
    "library": "world",
    "covers_m": [
-    0.9003,
-    0.9003
+    1.3505,
+    1.3505
    ],
    "albedo_gain": 0.9,
    "normal_strength": 1.6,
@@ -572,13 +566,41 @@
    "texture": "coal",
    "library": "world",
    "covers_m": [
-    0.9003,
-    0.9003
+    1.3505,
+    1.3505
    ],
    "albedo_gain": 0.9,
    "normal_strength": 1.2,
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   }
+ },
+ "wmask": {
+  "file": "loco_express_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 96.5,
+  "coverage": 0.572,
+  "area_m2": 257.53,
+  "borrowed_faces": 27872,
+  "seconds": 29.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.421,
+   0.091,
+   0.145,
+   0.226
+  ]
  }
 }

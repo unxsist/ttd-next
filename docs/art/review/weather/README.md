@@ -3,8 +3,8 @@
 What the shared weathering system does to other areas' exported assets, with nothing authored per
 asset. Every "after" is the generic recipe of `docs/art/weathering.md` in the Blender preview
 material (`art/blender/weather/preview.py`), on the automatically baked mask of each asset, with
-the numbers of `art/blender/weather/recipe.json`. Rendered with `wb.gamecam` (Cycles, on the CPU
-because the GPU was shared), 1280 x 720 per frame.
+the numbers of `art/blender/weather/recipe.json`. Rendered with `wb.gamecam` (Cycles): the asset pairs at 1280 x 720 per frame, the scene at
+1920 x 1080.
 
 Made with:
 
@@ -37,13 +37,13 @@ ballast shoulder, fences and walls, ten props and five figures from the life exp
 
 | Asset class | Verdict | Why |
 |---|---|---|
-| Painted locomotive and tender (`01_loco`) | **good** | The strongest result. Matt sooty smokebox and cab roof, dust skirt on frames and wheels, streaks down tender and cab sides from the top edge and from the boiler fittings, uneven gloss on the boiler, brass still bright. It reads as an engine in service, and stays green at 150 m (the first version went grey there). Not premium: the streaks on the boiler barrel are a little combed and even; there is no limescale from the valves, no scorched smokebox door, and the handrails chip like paint because they are on a paint slot |
+| Painted locomotive and tender (`01_loco`) | **good** | The strongest result. Matt sooty smokebox and cab roof, dust on frames and wheels, streaks down tender and cab sides from the top edge and from the boiler fittings, uneven gloss on the boiler, brass still bright. It reads as an engine in service and stays green at 150 m (the first version went grey there). Not premium: at the macro camera the streaks on the smokebox side break into short pale bars (the mask is 2 cm per texel there), the boiler streaks are a little even, there is no limescale from the valves and no scorched smokebox door, and the handrails chip like paint because they are on a paint slot |
 | Coach (`02_coach`) | **good** | Roof goes from showroom white to a soft sooty grey, sides keep their claret under streaks and a dusty lower panel, underframe dusty. The first version's roof was camouflage blotches; calmed. Panels still fade in slightly cloud-shaped patches |
 | Track (`03_track`) | **good** | The oil and ash stripe down the four-foot, brown ballast at the rails, sleepers that bleach with age, a green shoulder at 0.9. Quiet but right, and it is most of what makes the scene's railway read as used. Needs the scatter (weeds) and per-sleeper variation to be premium |
-| Brick cottage (`04_cottage`) | **not yet** | Chimney soot, stains under the sills, a dark damp foot, a toned roof: all correct and all too polite at 0.5. From 150 m the before and after are hard to tell apart. The roof needs authored story (replaced tiles, a sagging ridge) and the visible slopes face the sun, so the moss is on the far side |
-| Terrace house (`05_terrace`) | **good** | The gable's leak streaks from the verge, the stained string course and lintels and the salt bloom on the blank wall read as a real house end. Slate roof changes little (as slate does) |
-| Station building (`06_station`) | **good** | Sooted stack with a pale run down the slates below it, streaked valance, dirty quoins, lichen specks on the roof, sheltered platform under the canopy. The canopy's metal roof stays too new: its slot falls to the default class |
-| Viaduct (`07_viaduct`) | **not yet** | Dark sheltered soffits against paler weather faces is the right idea, and the streaks under the string course are good, but the piers have no waterline and no lime runs from deck drains, and the first render was far too dark (two bugs, both fixed: the sky channel, and the ground height of a piece that hangs below its origin). Judge the final image, not the idea |
+| Brick cottage (`04_cottage`) | **good** | After the last tuning round the default age shows it: moss patches and darkened courses on the tile roof, a sooted stack, stains under the sills, a dark damp foot, grey in the joints of the white paint. Age 0.9 (mossy roof, salt bloom on the gable, black stack) is the most convincing house in the set. Still generic: no replaced tiles, no sagging ridge, no patched brickwork; from 150 m it reads as "an older roof", not yet as a particular house |
+| Terrace house (`05_terrace`) | **good** | The gable's leak streaks from the verge, the stained string course and lintels and the salt bloom on the blank wall read as a real house end. The moss on the slates sits in every lap, a little too evenly sprinkled |
+| Station building (`06_station`) | **good** | Sooted stack with a pale run down the slates below it, streaked valance, dirty quoins, moss in the slate laps, a sheltered platform under the canopy. The slate moss is a little busy and even; the canopy's metal roof stays too new (its slot falls to the default class) |
+| Viaduct (`07_viaduct`) | **good**, restrained | Pale washed stone with dark runs under the cornice, the dentils and every string course, stained plinths, darker soffits. It took two bug fixes to get here (the first renders were nearly black: the sky channel, and the ground height of a piece that hangs 17 m below its origin). Missing what only the scene knows: a waterline on the piers, lime runs from deck drains, soot where a line or road passes under |
 | Platforms and paving (in the scene) | **not yet** | Dirt in the joints works; there is no worn strip along the edge and at the doors, which is what a platform is. Needs authoring or a use mask |
 | Props (in the scene) | **not yet** | One slot per prop means one class for wood, iron and paint together. They are dirtied, not weathered |
 | The ground (in the scene) | **good**, by hand | Worn earth, cess, damp hollow, tufts along every edge. It is the half of "alive" that no asset can carry. It is hand-placed here; the game needs the rules in `weathering.md`, "The ground" |
@@ -60,9 +60,12 @@ canopy; the locomotive's edges and recesses.
 
 ## What is still weak in the system itself
 
-- **Age 0.5 on houses is too gentle.** Vehicles took the recipe well; buildings need either
-  stronger numbers for roofs and walls or (better) the authored story listed in
-  `weathering.md`, "What the generic layer cannot do". Two tuning rounds were not enough.
+- **Houses are aged, not yet storied.** After three tuning rounds the default age reads as
+  lived-in on every building, but what makes one house different from the next (replaced tiles,
+  a patch of new render, a sagging ridge) is not something a shared layer can invent: see
+  `weathering.md`, "What the generic layer cannot do".
+- **Moss on slate is sprinkled too evenly.** It follows the grime channel into every lap; it
+  wants larger clumps with bare stretches between (a stronger large-scale gate in the recipe).
 - **Mask resolution.** A 15 m station gets 22 px per metre: enough for soot, damp and beards,
   too coarse for crisp streak starts at the macro camera. Hero buildings could take 2048.
 - **Streaks on curved boilers** start from the "top of the face" rule and from fittings; they are

@@ -1,0 +1,59 @@
+// Building tools: they turn what the player points at into a command. They only read the
+// map (so the front end can run them on a snapshot, on any thread), choose nothing at random,
+// and change nothing. What comes out is an ordinary command: hand it to Sim::plan() for the
+// ghost and the price, and to Sim::submit() to build. See docs/core/api.md, "Building".
+#pragma once
+
+#include "wb/command.h"
+#include "wb/content.h"
+#include "wb/map.h"
+#include "wb/track.h"
+
+namespace wb::tool {
+
+// A track node: the midpoint of a tile edge, in half-tile units (4 m). Exactly one of hx, hy
+// is odd. Node (hx, hy) is at (4 hx, 4 hy) metres.
+struct Node {
+    i32 hx = 0;
+    i32 hy = 0;
+};
+
+// The node nearest to a point on the map (millimetres).
+Node nearest_node(i32 x_mm, i32 y_mm);
+
+enum class Profile : u8 {
+    FollowGround = 0, // the cheapest sensible profile: banks and cuttings, bridges and tunnels where needed
+    StayLevel = 1,    // keep the starting level, bridging and tunnelling freely
+};
+
+struct DragOptions {
+    u8 company = 0;
+    bool bend_late = false;  // the dogleg has two shapes: bend first (default) or bend last
+    Profile profile = Profile::FollowGround;
+    i32 start_level = -1;    // level at the start when it is not on existing track; -1 = the ground there
+    i32 end_level = -1;      // level at the end; -1 = whatever is cheapest (existing track there always wins)
+    i32 bridge_kind = -1;    // index into Content::bridges; -1 = the cheapest kind that fits each bridge
+};
+
+// Track from one node to another: a run in one of the eight headings, at most one 45 degree
+// bend, then a run in the neighbouring heading. Every tile gets a level: earthworks within
+// 3 m of fill and 6 m of cut, a bridge where the ground is further below, a tunnel where it
+// is further above. If `to` cannot be reached exactly by such a route, the route ends at the
+// nearest node that can. The result is a BuildTrack command listing every piece.
+// `reached`, when given, receives the node the route really ends at.
+Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
+
+// The same route, as a RemoveTrack command for the pieces that exist along it.
+Command drag_remove(const Map& map, Node from, Node to, const DragOptions& options);
+
+// Platforms: `length` tiles of platform along `axis` starting at tile (x, y) and running
+// east or north. Where there is no track yet it is laid; the level is that of track already
+// under or next to the run, else the ground. `station` joins an existing station (kNoId: a
+// new one, or the station the run touches).
+Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 station = kNoId, u8 company = 0);
+
+// A depot on tile (x, y) whose track leaves through `entry`. The level is that of track
+// already at that node, else the ground.
+Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company = 0);
+
+} // namespace wb::tool

@@ -1,0 +1,73 @@
+// The plan of a command: everything it would build or remove, what it costs, and every
+// problem it has, with the place. World::plan() (and Sim::plan()) compute it without
+// changing anything; executing the command applies exactly this plan and charges exactly
+// this cost. The ghost preview draws a plan. See docs/core/api.md, "Plans".
+#pragma once
+
+#include <vector>
+
+#include "wb/command.h"
+#include "wb/types.h"
+
+namespace wb {
+
+enum class PlanAction : u8 {
+    Build = 0,  // will be built
+    Remove = 1, // will be removed
+    Keep = 2,   // is there already and stays (dragging over your own track costs nothing)
+};
+
+enum class PlanWhat : u8 {
+    Track = 0,    // one track piece
+    Platform = 1, // a platform tile (its track piece is a separate item when it is new)
+    Depot = 2,
+};
+
+struct PlanItem {
+    PlanAction action = PlanAction::Build;
+    PlanWhat what = PlanWhat::Track;
+    i32 x = 0;          // tile
+    i32 y = 0;
+    u8 layer = 0;       // Layer: surface, bridge, tunnel
+    u8 piece = 0;       // Piece
+    u8 formation = 0;   // Formation of a surface item (flat, or rising one level to a side)
+    i8 level = 0;       // formation's low level, deck level or bore level, in metres
+    u8 bridge_kind = 0; // index into Content::bridges, for bridge items
+    bool bad = false;   // some problem names this item: draw it red
+    i32 cost = 0;       // this item's price: piece, earthworks and structure together
+    i8 d[4] = {0, 0, 0, 0}; // surface items: formation minus ground at the SW, SE, NE, NW corner
+                            // (positive is fill, negative is cut): the banks the ghost shows
+};
+
+struct PlanProblem {
+    Err code = Err::Ok;
+    i32 x = -1;    // tile, when the problem is a place
+    i32 y = -1;
+    i32 item = -1; // index into Plan::items, or -1
+    i32 n1 = 0;    // the numbers the sentence needs (see err_text and docs/core/api.md)
+    i32 n2 = 0;
+};
+
+struct Plan {
+    std::vector<PlanItem> items;
+    std::vector<PlanProblem> problems;
+    i64 cost = 0;           // total; negative means the company receives money (salvage)
+    // The total split by what it pays for (the price label next to the pointer).
+    i64 cost_track = 0;     // pieces, turnouts, platforms, depots
+    i64 cost_earth = 0;     // fill and cut
+    i64 cost_bridge = 0;
+    i64 cost_tunnel = 0;
+    i64 cost_vehicles = 0;
+    i64 available = 0;      // what the company can spend now
+    u32 id = kNoId;         // the entity the command creates, once executed
+    // Extra figures, by command:
+    //   BuildPlatform: info[0] houses in reach, info[1] people in reach,
+    //                  info[2] passenger acceptance points, info[3] mail acceptance points
+    //   BuyTrain:      info[0] seats (passenger capacity), info[1] mail capacity, info[2] length mm
+    i64 info[4] = {0, 0, 0, 0};
+
+    bool ok() const { return problems.empty(); }
+    Err first_error() const { return problems.empty() ? Err::Ok : problems[0].code; }
+};
+
+} // namespace wb

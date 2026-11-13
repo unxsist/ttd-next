@@ -440,10 +440,181 @@ Measured on the small machine (one core of an i5-12400, GCC -O2):
 `pose_train` builds a small curve per train per call; with thousands of trains on screen, pose
 only the visible ones.
 
-## 14. Not there yet
+## 14. Playing: build, run, earn (slice 1)
 
-- No signals, depots, reversing, cargo, economy, towns or AI. Trains keep apart by reserving the
-  track ahead of them (they can queue, they cannot collide).
+Everything a player does is a command; everything the screen shows is in the snapshot or in
+an event. Headers: `wb/command.h`, `wb/plan.h`, `wb/tool.h`, `wb/api.h`, `wb/balance.h`.
+
+> **Status.** Every name in this section exists and compiles. What already works is marked
+> "works" in the table at the end of the section; the rest returns `Err::NotImplemented` (or an
+> empty plan) until it is filled in. The table is kept up to date with each commit.
+
+### 14.1 Plans: the ghost and the price
+
+```cpp
+wb::Plan plan = sim.plan(command);     // any thread; changes nothing; microseconds
+if (plan.ok()) sim.submit(command);    // builds exactly what the plan showed, for exactly plan.cost
+```
+
+`wb::Plan` (`wb/plan.h`):
+
+| Field | |
+|---|---|
+| `items` | every piece, platform tile or depot the command would build (`PlanAction::Build`), remove (`Remove`) or finds already there (`Keep`): tile `x`, `y`, `layer`, `piece`, `formation`, `level`, `bridge_kind`, its own `cost`, `bad` (draw it red), and for surface items `d[4]`: formation minus ground at the SW, SE, NE, NW corner, in metres (positive fill, negative cut): the banks and cuttings the ghost shows |
+| `problems` | **every** problem, not only the first: `code` (`wb::Err`, sentence from `wb::err_text`), tile `x`, `y`, the `item` it belongs to (or -1), and the numbers `n1`, `n2` the sentence needs (documented at each `Err` in `wb/command.h`) |
+| `cost` | the total. Negative = the company receives money (salvage) |
+| `cost_track`, `cost_earth`, `cost_bridge`, `cost_tunnel`, `cost_vehicles` | the total split for the label next to the pointer |
+| `available` | what the company can spend now (`cost > available` is reported as `Err::NotEnoughMoney`) |
+| `info[4]` | extra figures per command (see `wb/plan.h`): for a platform the houses, people and acceptance points in reach; for a train its seats, mail capacity and length |
+| `ok()` | no problems: the command would be executed as planned |
+
+`Sim::plan` takes the world lock for a moment (like `validate`); call it when the pointer's
+node changes rather than every frame, though every frame is affordable: a 100-tile drag plans
+in well under a millisecond. `Sim::validate` still exists and returns the plan's total and
+first problem.
+
+A drag's ghost is drawn from the plan's items. Each item is one track piece on one tile; the
+node positions are section 3's. For smooth ghost rails, feed consecutive `Track` items to
+`present::RouteCurve` as `PathStep`s (`ref = make_ref(tile index, layer, piece, direction)`,
+`kink = 0`) or simply draw the straight pieces: the ghost need not be filleted.
+
+### 14.2 Building
+
+The tools in `wb/tool.h` turn pointer positions into commands. They read only a `wb::Map`
+(use `snapshot()->map->map`) and `wb::Content`, so they run on the render thread without
+locks.
+
+```cpp
+using namespace wb;
+tool::Node a = tool::nearest_node(x_mm, y_mm);          // press
+tool::Node b = tool::nearest_node(x2_mm, y2_mm);        // drag
+tool::DragOptions opt;                                  // bend_late, profile, start_level, end_level, bridge_kind
+Command lay = tool::drag_track(map, content, a, b, opt); // a LayTrack command listing every piece
+Plan ghost = sim.plan(lay);                              // draw ghost.items, show ghost.cost, mark ghost.problems
+// release:
+if (ghost.ok()) sim.submit(lay);
+```
+
+- **The route** is a run in one of the eight headings, at most one 45 degree bend, then a run
+  in the neighbouring heading. `bend_late` picks the other of the two shapes. If the pointer's
+  node cannot be reached exactly, the route ends at the nearest node that can (returned through
+  `reached`).
+- **The profile.** Every tile of the route gets a level. Track may climb or fall one level per
+  straight tile; diagonals, junctions, platforms and depots are level. The land is never
+  changed: each tile gets a **formation** (`Tile::formation`, `formation_level`), which may
+  stand up to 3 m above the ground (a bank) or 6 m below it (a cutting) at each corner. Where
+  the ground is further below, the tile becomes a **bridge** deck (`layer` 1); where it is
+  further above, a **tunnel** (`layer` 2). The tool chooses the cheapest profile, with a
+  dislike for gradients; `Profile::StayLevel` keeps the starting level and bridges and tunnels
+  freely. A drag that starts or ends on existing track takes its level there.
+- **Turnouts** are not built: wherever two pieces of a tile share a node there is one, and the
+  track geometry (section 8) shows it. A surcharge is in the price.
+- **Bridges** take the cheapest kind (`Content::bridges`) that can stand that tall, unless
+  `bridge_kind` names one. Track must run **straight on from each end of a bridge** for the
+  kind's `abutment_mm`, rounded up to whole tiles (`Err::BridgeNeedsStraight`): the abutment
+  stands there.
+- `tool::drag_remove(map, a, b, opt)` is the same route as a `LiftTrack` command for the pieces
+  that exist along it; its plan shows what goes and the salvage (20 % of the pieces).
+  Track a train stands on or has reserved cannot be removed (`Err::TrainInTheWay`).
+- `tool::platform(map, x, y, axis, length, station)`: a `BuildPlatform` command. Platform tiles
+  go on straight level track, laying it where there is none. Tiles that touch an existing
+  station of the company join it; otherwise a new station is created (the plan's `id`, once
+  executed). A station collects from and delivers to every tile within 12 tiles
+  (`balance::kReachTiles`) of one of its platform tiles.
+- `tool::depot(map, x, y, entry)`: a `BuildDepot` command: one tile with a stub of track that
+  leaves by edge `entry`. Trains are bought into a depot and come out there.
+
+Prices are in `wb/balance.h` (straight piece 100, diagonal 71, turnout 150, earthworks 40 per
+corner-metre, platform tile 400, depot 1,500, tunnel tile 900 and portal 1,500; bridges by
+kind). Reading what was built: `Tile::formation` / `formation_level` (surface track level:
+`formation_edge_level`), `Tile::bridge` / `bridge_level` / `bridge_kind`, `Tile::tunnel` /
+`tunnel_level`, `Tile::depot`, `Tile::station`. `present::Terrain` already draws the banks and
+cuttings: under a formation the land is at the formation's height.
+
+### 14.3 Lines and trains
+
+```cpp
+sim.submit(cmd::create_line());                               // TrainBought / plan.id give ids; see below
+sim.submit(cmd::line_add_stop(line, station_a, 0, 0));        // platform 0 = any, dwell 0 = automatic
+sim.submit(cmd::line_add_stop(line, station_b, 0, 0));
+sim.submit(cmd::line_set_consist(line, {loco, tender, coach, coach, brake}));   // vehicle type indices
+sim.submit(cmd::buy_train(line, depot));
+```
+
+- A **line** is an ordered list of stations, run round and round (with two stations: there
+  and back), and a **consist**: the list of vehicle types its trains are built to.
+  `cmd::buy_train(line, depot)` builds one such train in the depot and charges the sum of the
+  vehicles' `VehicleType::price`. Its plan gives the price, seats and length before buying.
+- The train leaves the depot when the way to its first stop is clear, finds its own route over
+  whatever track exists (and takes a free platform when a station has several), stops,
+  unloads and loads, and goes on. At a dead-end station it **turns round**: an engine with a
+  cab at both ends just reverses (5 s); otherwise the engine runs round its train (15 s) and
+  the vehicles that stayed put now face backwards (`TrainView::vehicle_flags`).
+- **More than one train.** New games use station blocks (`cmd::set_rules(1)`, set by the map):
+  the track from one stopping place to the next is one block, and a train only starts when the
+  whole way to its next platform is free. A second train waits (`TrainState::Blocked`,
+  `reason == WaitReason::TrackOccupied`, `blocked_by` = the train in its way). Two trains can
+  share a single line if each station has a platform for each. Path signals come in slice 2.
+- Ids: `create_line`, `build_platform` (new station), `build_depot` and `buy_train` create
+  entities. The id is in the `CmdResult` of `World::execute`; through `Sim::submit` it arrives
+  in the next snapshot (`map->lines`, `map->stations`, `map->depots`, `trains`), and for
+  trains as a `TrainBought` event.
+
+### 14.4 Passengers, mail and money
+
+- Houses (`ObjectType::population > 0`) belong to the nearest **town**. Ten times a month each
+  offers passengers and mail to the stations that reach it, in proportion to the stations'
+  ratings; what no station takes is lost.
+- A station **collects** a cargo once a train that carries it has called, and **accepts** a
+  cargo when the buildings in reach add up to 100 acceptance points
+  (`ObjectType::accept_passengers`, `accept_mail`): roughly a dozen houses.
+- A train unloads what the station accepts (unless it boarded there) and is paid at once:
+  `units x (distance in km + boarding distance) x rate x time factor`, distance in a straight
+  line between the two stations, nothing under 160 m. Then it loads what is waiting, up to each
+  vehicle's `capacity`, and leaves after at least 5 s, when nothing more came aboard in the
+  last second, or after 20 s.
+- **Rating** per station and cargo, 0 to 1,000: 200 for being served, up to 400 for how
+  recently a train loaded, up to 250 for room on the platform, up to 150 for the train's speed
+  and age. It moves by 8 every 5 s towards that target, and scales what the houses offer.
+- **Costs**: building (charged when built), buying trains, running costs of trains and upkeep
+  of track and stations (charged at the start of each economy month). A month is 3,000 ticks
+  (100 s); `Snapshot::economy_month`, `month_tick`.
+
+### 14.5 What the screen reads
+
+| Shown | Where |
+|---|---|
+| Money; this month's and last month's income and expenses by kind | `Snapshot::companies[c]`: `money`, `month`, `last_month`, `total` (`wb::Books`: `income`, `construction`, `vehicles`, `running`, `upkeep`) |
+| Date | `Snapshot::year`, `month`, `day`; economy month and ticks into it |
+| A train | `Snapshot::trains[i]` (`present::TrainView`): `state`, `next_station`, `reason` (`wb::WaitReason`), `blocked_by`, `load` per vehicle, `income_month`, `income_last_month`, `income_total`, `cost_month`, `line`, `depot`, `speed_q`. Trains waiting in a depot are listed too (`state == InDepot`, no path): do not pose them |
+| A line | `Snapshot::map->lines[i]` (name, stops, consist) and `Snapshot::lines[i]` (same order): trains, income and running cost this month and last, units carried per cargo |
+| A station | `Snapshot::map->stations[i]` (name, tiles, town) and `Snapshot::stations[i]` (same order): per cargo `waiting`, `rating`, `active`, `accepted`, `accept_points`, loaded / delivered / lost last month |
+| A town | `Snapshot::towns[i]`: name, centre tile, population, houses, passengers and mail offered and carried this month and last, `visited` |
+| A depot | `Snapshot::map->depots[i]` |
+| News and floating numbers | events: `CargoDelivered` (train, station, cargo, units, `value` = payment), `TrainBought`, `TrainLeftDepot`, `FirstTrainAtTown` (train, station, town), `TrainLost` (no route), `TrainTurned`, `MonthClosed` (company, month, `value` = result) |
+
+`pose_train` marks each vehicle `visible` (false while it is still inside the depot the train is
+leaving) and gives its `load`.
+
+### 14.6 Saving
+
+`Sim::save_state(bytes)` and `load_state` hold all of the above; write the bytes to a file with
+`wb::write_file` (or Unreal's own file API). A game saved, loaded and continued is identical to
+one that never stopped.
+
+### 14.7 Status
+
+| Part | State |
+|---|---|
+| Headers, plans as a type, `Sim::plan`, cargo and bridge content, the snapshot fields, the event types | compile; `Sim::plan` works for every existing command |
+| `tool::nearest_node`, `tool::platform`, `tool::depot` | work (return commands) |
+| `LayTrack`, `LiftTrack`, `tool::drag_track`, `tool::drag_remove` | **stub**: `Err::NotImplemented`, empty command |
+| `BuildPlatform`, `BuildDepot`, `RemoveDepot`, `CreateTown`, `LineSetConsist`, `BuyTrain`, `SetRules` | **stub**: `Err::NotImplemented` |
+| Snapshot: `stations`, `towns`, `lines`, `depots`, books, train extras | **present, not yet filled** |
+
+## 15. Not there yet
+
+- No path signals, industries, town growth, loans, undo or AI (slices 2 and 3).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

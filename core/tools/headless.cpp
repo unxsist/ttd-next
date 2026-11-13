@@ -91,6 +91,12 @@ int main(int argc, char** argv) {
         std::printf("trains: %u, arrivals of the first train: %d", w.trains.live_count(), arrivals);
         if (lap_ticks != 0) std::printf(", last lap %.1f s", lap_ticks / 30.0);
         std::printf("\n");
+        // Positions do not depend on how the state is laid out in a save: use them to check
+        // that a change to the save format did not change behaviour.
+        for (wb::u32 i = 0; i < w.trains.slot_count(); ++i)
+            if (w.trains.alive_at(i))
+                std::printf("train %u: ran %lld mm, state %d, money %lld\n", i, static_cast<long long>(w.trains.at(i).odometer_mm),
+                            static_cast<int>(w.trains.at(i).state), static_cast<long long>(w.companies[w.trains.at(i).owner].money));
         print_hash("hash at the end:", w.hash());
         return 0;
     }

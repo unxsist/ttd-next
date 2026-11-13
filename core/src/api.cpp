@@ -63,6 +63,11 @@ CmdResult Sim::validate(const Command& c) const {
     return world_.validate(c);
 }
 
+Plan Sim::plan(const Command& c) const {
+    std::lock_guard<std::mutex> lock(world_mutex_);
+    return world_.plan(c);
+}
+
 std::shared_ptr<const Snapshot> Sim::snapshot() const {
     std::lock_guard<std::mutex> lock(out_mutex_);
     return snapshot_;

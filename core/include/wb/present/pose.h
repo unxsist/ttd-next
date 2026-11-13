@@ -30,6 +30,21 @@ struct TrainView {
     i32 speed_q = 0;       // Q16 mm per tick
     i64 odometer_mm = 0;
     i32 length_mm = 0;
+    // Slice 1: what the interface shows about a train.
+    u32 next_station = kNoId; // the station it is bound for (or stands at)
+    u8 reason = 0;            // WaitReason: why it stands, when it stands
+    u32 blocked_by = kNoId;   // the train in its way, when reason is TrackOccupied
+    u32 depot = kNoId;        // the depot it is in or leaving
+    std::vector<u8> vehicle_flags; // per vehicle: bit 0 = faces backwards (draw it turned end for end)
+    std::vector<u32> load;         // per vehicle: units aboard
+    i64 income_month = 0;     // earned this economy month, last month, and ever
+    i64 income_last_month = 0;
+    i64 income_total = 0;
+    i64 cost_month = 0;       // running cost charged this month and last
+    i64 cost_last_month = 0;
+    // While a train leaves a depot its rear is still inside: vehicles further back than this
+    // many millimetres behind the head are not on the map yet. -1 when the whole train is out.
+    i32 emerged_mm = -1;
 };
 
 struct Xform {
@@ -43,6 +58,10 @@ struct VehiclePose {
     Xform body;                // origin at mid length, on the track centre line, at rail top
     std::vector<Xform> bogies; // one per BogieDef: origin at the pivot, at rail top
     std::vector<Xform> axles;  // one per AxleDef: origin on the vehicle centre line under the axle, at rail top
+    bool reversed = false;     // the vehicle faces against the direction of travel: `body.forward` is
+                               // already its own front, so draw it as usual (only wheels roll backwards)
+    bool visible = true;       // false while it is still inside the depot the train is leaving
+    u32 load = 0;              // units aboard
 };
 
 struct TrainPose {

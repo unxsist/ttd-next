@@ -17,6 +17,18 @@ int Content::find_vehicle(std::string_view id) const {
     return -1;
 }
 
+int Content::find_cargo(std::string_view id) const {
+    for (std::size_t i = 0; i < cargo.size(); ++i)
+        if (cargo[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+int Content::find_bridge(std::string_view id) const {
+    for (std::size_t i = 0; i < bridges.size(); ++i)
+        if (bridges[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
 namespace content_impl {
 
 bool category_from(std::string_view s, ObjCategory& out) {
@@ -88,6 +100,17 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 if (ln[i + 1].empty()) return text_error(err, ln.line_no, "asset needs an id");
                 t.asset = std::string(ln[i + 1]);
                 i += 1;
+            } else if (k == "population") {
+                if (!parse_i32(ln[i + 1], a) || a < 0 || a > 60000) return text_error(err, ln.line_no, "population needs a number of people");
+                t.population = static_cast<u16>(a);
+                i += 1;
+            } else if (k == "accept") {
+                // accept <passenger points> <mail points>
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 0 || b < 0 || a > 255 || b > 255)
+                    return text_error(err, ln.line_no, "accept needs passenger and mail points, 0 to 255");
+                t.accept_passengers = static_cast<u8>(a);
+                t.accept_mail = static_cast<u8>(b);
+                i += 2;
             } else if (k == "edge") {
                 t.flags = static_cast<u8>(t.flags | kObjEdge);
             } else if (k == "edge_y") {
@@ -133,6 +156,19 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             v.asset = std::string(ln[1]);
         } else if (k == "role") {
             if (!content_impl::role_from(ln[1], v.role)) return text_error(err, ln.line_no, "unknown role");
+        } else if (k == "capacity") {
+            // capacity <cargo id> <units>
+            const int cargo = content.find_cargo(ln[1]);
+            if (cargo < 0 || !parse_i32(ln[2], v.capacity) || v.capacity < 0 || v.capacity > 60000)
+                return text_error(err, ln.line_no, "capacity needs a known cargo id (load cargo first) and units");
+            v.cargo = static_cast<i16>(cargo);
+        } else if (k == "cab") {
+            if (ln[1] == "none") v.cab = 0;
+            else if (ln[1] == "front") v.cab = 1;
+            else if (ln[1] == "both") v.cab = 2;
+            else return text_error(err, ln.line_no, "cab must be none, front or both");
+        } else if (k == "stays_with_engine") {
+            v.stays_with_engine = true;
         } else if (k == "guide") {
             if (!parse_i32(ln[1], v.guide_front_mm) || !parse_i32(ln[2], v.guide_rear_mm))
                 return text_error(err, ln.line_no, "guide needs two positions");
@@ -160,6 +196,8 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             else if (k == "tractive") field = &v.tractive_n;
             else if (k == "max_speed") field = &v.max_speed_mm_s;
             else if (k == "brake") field = &v.brake_mm_s2;
+            else if (k == "price") field = &v.price;
+            else if (k == "running_cost") field = &v.running_cost;
             if (field == nullptr) return text_error(err, ln.line_no, "unknown vehicle attribute");
             if (!parse_i32(ln[1], *field) || *field < 0) return text_error(err, ln.line_no, "bad number");
         }
@@ -168,7 +206,68 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
     return true;
 }
 
+bool load_cargo_text(std::string_view text, Content& content, std::string* err) {
+    // cargo <id> "<name>" <unit> rate <m per unit-km> base <m> fast <ticks> slow <ticks> floor <permille>
+    //       mass <kg> handling <units> patience <ticks>
+    TextScanner sc(text);
+    TextLine ln;
+    while (sc.next(ln)) {
+        if (!ln.is("cargo") || ln.size() < 4) return text_error(err, ln.line_no, "expected: cargo <id> \"name\" <unit> ...");
+        CargoType c;
+        c.id = std::string(ln[1]);
+        c.name = std::string(ln[2]);
+        c.unit = std::string(ln[3]);
+        if (content.find_cargo(c.id) >= 0) return text_error(err, ln.line_no, "duplicate cargo id");
+        for (std::size_t i = 4; i + 1 < ln.size(); i += 2) {
+            i32* field = nullptr;
+            const std::string_view k = ln[i];
+            if (k == "rate") field = &c.rate_milli;
+            else if (k == "base") field = &c.base_m;
+            else if (k == "fast") field = &c.fast_ticks;
+            else if (k == "slow") field = &c.slow_ticks;
+            else if (k == "floor") field = &c.floor_permille;
+            else if (k == "mass") field = &c.mass_kg;
+            else if (k == "handling") field = &c.handling;
+            else if (k == "patience") field = &c.patience_ticks;
+            if (field == nullptr || !parse_i32(ln[i + 1], *field) || *field < 0) return text_error(err, ln.line_no, "bad cargo attribute");
+        }
+        if (c.handling < 1 || c.slow_ticks < 1 || c.patience_ticks < 1) return text_error(err, ln.line_no, "cargo needs handling, slow and patience above zero");
+        if (content.cargo.size() >= 8) return text_error(err, ln.line_no, "too many cargo types");
+        content.cargo.push_back(std::move(c));
+    }
+    return true;
+}
+
+bool load_bridges_text(std::string_view text, Content& content, std::string* err) {
+    // bridge <id> "<name>" tile <price> level <price> max_height <levels> top_speed <mm/s> abutment <mm>
+    TextScanner sc(text);
+    TextLine ln;
+    while (sc.next(ln)) {
+        if (!ln.is("bridge") || ln.size() < 3) return text_error(err, ln.line_no, "expected: bridge <id> \"name\" ...");
+        BridgeKind b;
+        b.id = std::string(ln[1]);
+        b.name = std::string(ln[2]);
+        if (content.find_bridge(b.id) >= 0) return text_error(err, ln.line_no, "duplicate bridge id");
+        for (std::size_t i = 3; i + 1 < ln.size(); i += 2) {
+            i32* field = nullptr;
+            const std::string_view k = ln[i];
+            if (k == "tile") field = &b.price_tile;
+            else if (k == "level") field = &b.price_level;
+            else if (k == "max_height") field = &b.max_height;
+            else if (k == "top_speed") field = &b.top_speed_mm_s;
+            else if (k == "abutment") field = &b.abutment_mm;
+            if (field == nullptr || !parse_i32(ln[i + 1], *field) || *field < 0) return text_error(err, ln.line_no, "bad bridge attribute");
+        }
+        if (b.max_height < 1) return text_error(err, ln.line_no, "bridge needs max_height");
+        if (content.bridges.size() >= 250) return text_error(err, ln.line_no, "too many bridge kinds");
+        content.bridges.push_back(std::move(b));
+    }
+    return true;
+}
+
 void finish_content(Content& content) {
+    content.passengers = static_cast<i16>(content.find_cargo("passengers"));
+    content.mail = static_cast<i16>(content.find_cargo("mail"));
     Hasher64 h(0x57425F434F4E54ull);
     Writer w(&h);
     w.put_u32(static_cast<u32>(content.objects.size()));
@@ -180,6 +279,9 @@ void finish_content(Content& content) {
         w.put_u8(t.flags);
         w.put_u8(t.height_m);
         w.put_u8(t.radius_dm);
+        w.put_u16(t.population);
+        w.put_u8(t.accept_passengers);
+        w.put_u8(t.accept_mail);
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));
     for (const VehicleType& v : content.vehicles) {
@@ -206,6 +308,22 @@ void finish_content(Content& content) {
             w.put_i32(a.wheel_radius_mm);
             w.put_bool(a.driver);
         }
+        w.put_i32(v.price);
+        w.put_i32(v.running_cost);
+        w.put_i16(v.cargo);
+        w.put_i32(v.capacity);
+        w.put_u8(v.cab);
+        w.put_bool(v.stays_with_engine);
+    }
+    w.put_u32(static_cast<u32>(content.cargo.size()));
+    for (const CargoType& c : content.cargo) {
+        w.put_str(c.id);
+        for (const i32 f : {c.rate_milli, c.base_m, c.fast_ticks, c.slow_ticks, c.floor_permille, c.mass_kg, c.handling, c.patience_ticks}) w.put_i32(f);
+    }
+    w.put_u32(static_cast<u32>(content.bridges.size()));
+    for (const BridgeKind& b : content.bridges) {
+        w.put_str(b.id);
+        for (const i32 f : {b.price_tile, b.price_level, b.max_height, b.top_speed_mm_s, b.abutment_mm}) w.put_i32(f);
     }
     content.hash = h.finish();
 }
@@ -214,6 +332,18 @@ ContentPtr load_content_dir(const char* dir, std::string* err) {
     auto content = std::make_shared<Content>();
     std::string path;
     std::string text;
+    // Cargo and bridge kinds are optional (older content has neither); cargo comes before the
+    // vehicles, which name what they carry.
+    path = std::string(dir) + "/cargo.wbdata";
+    if (read_file(path.c_str(), text) && !load_cargo_text(text, *content, err)) {
+        if (err != nullptr) *err = path + ": " + *err;
+        return nullptr;
+    }
+    path = std::string(dir) + "/bridges.wbdata";
+    if (read_file(path.c_str(), text) && !load_bridges_text(text, *content, err)) {
+        if (err != nullptr) *err = path + ": " + *err;
+        return nullptr;
+    }
     path = std::string(dir) + "/objects.wbreg";
     if (!read_file(path.c_str(), text)) {
         text_error(err, 0, "cannot read " + path);

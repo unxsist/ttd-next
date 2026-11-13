@@ -140,6 +140,25 @@ CmdResult World::validate(const Command& c) const {
     return command_apply(const_cast<World&>(*this), c, false);
 }
 
+Plan World::plan(const Command& c) const {
+    // Until a command has a planner of its own, its plan is its validation: the cost, or the
+    // one problem found.
+    Plan p;
+    const CmdResult r = validate(c);
+    p.cost = r.cost;
+    p.cost_track = r.cost;
+    p.id = r.id;
+    if (c.company < kMaxCompanies) p.available = companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : companies[c.company].money;
+    if (!r.ok()) {
+        PlanProblem pr;
+        pr.code = r.err;
+        pr.x = r.x;
+        pr.y = r.y;
+        p.problems.push_back(pr);
+    }
+    return p;
+}
+
 CmdResult World::execute(const Command& c) {
     Command applied = c;
     applied.tick = tick;
@@ -179,6 +198,8 @@ void save_command(Writer& w, const Command& c) {
     w.put_u8(static_cast<u8>(c.type));
     for (const i32 v : c.a) w.put_i32(v);
     w.put_bytes(c.text, sizeof(c.text));
+    w.put_u32(static_cast<u32>(c.ext.size()));
+    for (const i32 v : c.ext) w.put_i32(v);
 }
 
 void load_command(Reader& r, Command& c) {
@@ -188,6 +209,8 @@ void load_command(Reader& r, Command& c) {
     for (i32& v : c.a) v = r.get_i32();
     r.get_bytes(c.text, sizeof(c.text));
     c.text[sizeof(c.text) - 1] = 0;
+    c.ext.resize(r.get_count(4));
+    for (i32& v : c.ext) v = r.get_i32();
 }
 
 void save_train(Writer& w, const Train& t) {
@@ -385,7 +408,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         c.active = r.get_bool();
         c.unlimited = r.get_bool();
     }
-    tmp.queue.resize(r.get_count(62));
+    tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
     if (!r.ok() || !r.at_end()) return text_error(err, 0, "snapshot is damaged");
 

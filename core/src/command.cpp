@@ -894,6 +894,15 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
+    case CmdType::LayTrack:
+    case CmdType::LiftTrack:
+    case CmdType::BuildPlatform:
+    case CmdType::BuildDepot:
+    case CmdType::RemoveDepot:
+    case CmdType::CreateTown:
+    case CmdType::LineSetConsist:
+    case CmdType::BuyTrain:
+    case CmdType::SetRules: return fail(Err::NotImplemented);
     default: break;
     }
     return fail(Err::UnknownCommand);
@@ -932,6 +941,15 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SetCalendarPace, "set_calendar_pace"},
     {CmdType::SetCalendarDate, "set_calendar_date"},
     {CmdType::SetName, "set_name"},
+    {CmdType::LayTrack, "lay_track"},
+    {CmdType::LiftTrack, "lift_track"},
+    {CmdType::BuildPlatform, "build_platform"},
+    {CmdType::BuildDepot, "build_depot"},
+    {CmdType::RemoveDepot, "remove_depot"},
+    {CmdType::CreateTown, "create_town"},
+    {CmdType::LineSetConsist, "line_set_consist"},
+    {CmdType::BuyTrain, "buy_train"},
+    {CmdType::SetRules, "set_rules"},
 };
 
 } // namespace command_impl
@@ -978,9 +996,58 @@ const char* err_text(Err e) {
     case Err::TrackTooShort: return "the track behind is too short for the train";
     case Err::TrainNotReady: return "the train is not in the right state for this";
     case Err::TooMany: return "too many";
+    case Err::GroundTooLow: return "the ground is too far below the track for an embankment";
+    case Err::GroundTooHigh: return "the ground is too far above the track for a cutting";
+    case Err::GroundUneven: return "the ground changes too sharply here for a bank, a bridge or a tunnel mouth";
+    case Err::NeedsLevelTrack: return "this needs level track, and the track here is climbing";
+    case Err::FormationDiffers: return "this tile is already built on at another level";
+    case Err::BridgeTooHigh: return "this kind of bridge cannot stand that tall";
+    case Err::BridgeNeedsStraight: return "track must run straight on from a bridge, for its abutment";
+    case Err::BankInWater: return "a bank must stand a metre clear of the water";
+    case Err::NoConsist: return "the line has no train design yet";
+    case Err::NoPower: return "the train has no engine";
+    case Err::NotConnected: return "no track leads there";
+    case Err::LineIncomplete: return "a line needs at least two stops";
+    case Err::NotImplemented: return "not implemented yet";
     default: break;
     }
     return "?";
+}
+
+namespace cmd {
+
+namespace {
+Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
+    Command c = make(type);
+    c.ext.reserve(items.size() * 4);
+    for (const TrackItem& it : items) {
+        c.ext.push_back(it.x);
+        c.ext.push_back(it.y);
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8));
+        c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8));
+    }
+    return c;
+}
+} // namespace
+
+Command lay_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LayTrack, items); }
+Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
+
+} // namespace cmd
+
+void track_items_of(const Command& c, std::vector<TrackItem>& out) {
+    out.clear();
+    for (std::size_t i = 0; i + 3 < c.ext.size(); i += 4) {
+        TrackItem it;
+        it.x = c.ext[i];
+        it.y = c.ext[i + 1];
+        it.layer = static_cast<u8>(c.ext[i + 2] & 0xF);
+        it.piece = static_cast<u8>((c.ext[i + 2] >> 4) & 0xF);
+        it.formation = static_cast<u8>((c.ext[i + 2] >> 8) & 0xFF);
+        it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
+        it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
+        out.push_back(it);
+    }
 }
 
 const char* cmd_name(CmdType t) {

@@ -11,6 +11,12 @@
 #   bogie      <pivot> <wheel radius> <axle offsets relative to the pivot...>   (swivels)
 #   axle       <position> <wheel radius> [driver]                              (fixed in the frame)
 #   asset      id of the 3D asset, when it differs from the vehicle id
+#   price      to buy
+#   running_cost  per economy year in service
+#   capacity   <cargo id> <units>: what it carries (cargo ids from cargo.wbdata)
+#   cab        none | front | both: whether it can lead a train, and facing which way.
+#              An engine with "both" simply reverses at a terminus; with "front" it runs round.
+#   stays_with_engine   a tender: it moves with its engine when the engine runs round
 #
 # The ids are the asset ids of art/export/rolling/, and lengths, bogie pivots, axle positions
 # and wheel radii are taken from those sidecars (position from front = length / 2 + sidecar y).
@@ -29,6 +35,9 @@ vehicle loco_express_a
   axle 5300 950 driver
   axle 8000 950 driver
   guide 2200 6650
+  price 8500
+  running_cost 1400
+  cab front
 end
 
 vehicle tender_a
@@ -41,6 +50,9 @@ vehicle tender_a
   axle 3200 600
   axle 5150 600
   guide 1250 5150
+  price 1500
+  running_cost 100
+  stays_with_engine
 end
 
 vehicle loco_tank_a
@@ -56,6 +68,9 @@ vehicle loco_tank_a
   axle 4500 650 driver
   axle 6800 650 driver
   guide 2200 6800
+  price 5500
+  running_cost 900
+  cab both
 end
 
 vehicle coach_a
@@ -67,6 +82,9 @@ vehicle coach_a
   bogie 2560 525 -1200 1200
   bogie 10960 525 -1200 1200
   guide 2560 10960
+  price 1800
+  running_cost 180
+  capacity passengers 40
 end
 
 vehicle coach_brake_a
@@ -78,6 +96,9 @@ vehicle coach_brake_a
   bogie 2560 525 -1200 1200
   bogie 10960 525 -1200 1200
   guide 2560 10960
+  price 2000
+  running_cost 200
+  capacity mail 40
 end
 
 vehicle wagon_coal_a
@@ -89,6 +110,8 @@ vehicle wagon_coal_a
   axle 1550 475
   axle 4450 475
   guide 1550 4450
+  price 600
+  running_cost 60
 end
 
 vehicle wagon_van_a
@@ -100,6 +123,8 @@ vehicle wagon_van_a
   axle 1550 475
   axle 4450 475
   guide 1550 4450
+  price 700
+  running_cost 70
 end
 
 vehicle wagon_brake_a
@@ -111,4 +136,6 @@ vehicle wagon_brake_a
   axle 1550 475
   axle 4450 475
   guide 1550 4450
+  price 800
+  running_cost 90
 end

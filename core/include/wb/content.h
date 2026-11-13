@@ -28,6 +28,37 @@ struct ObjectType {
     u8 flags = 0;
     u8 height_m = 0;      // rough height, for bridge clearance and the debug viewer
     u8 radius_dm = 0;     // rough radius of a free-standing object (a tree crown), decimetres
+    // Houses (and anything else people live or work in):
+    u16 population = 0;   // people; they produce passengers and mail
+    u8 accept_passengers = 0; // acceptance points: a station accepts a cargo when the buildings
+    u8 accept_mail = 0;       // in its reach add up to 100
+};
+
+// ---- Cargo -----------------------------------------------------------------------
+struct CargoType {
+    std::string id;       // "passengers", "mail", ...
+    std::string name;
+    std::string unit;     // "passenger", "bag", "tonne"
+    i32 rate_milli = 0;   // payment: thousandths of the currency unit per unit and kilometre
+    i32 base_m = 0;       // metres added to every journey (the boarding distance)
+    i32 fast_ticks = 0;   // full payment up to this time on board ...
+    i32 slow_ticks = 0;   // ... falling over this much more ...
+    i32 floor_permille = 0; // ... to this share
+    i32 mass_kg = 0;      // per unit
+    i32 handling = 0;     // units one vehicle loads or unloads in a loading step (one second)
+    i32 patience_ticks = 0; // how long a pick-up may be awaited before the rating suffers
+};
+
+// ---- Bridge kinds ------------------------------------------------------------------
+struct BridgeKind {
+    std::string id;       // also the prefix of its art kit: <id>_span, <id>_abutment, ...
+    std::string name;
+    i32 price_tile = 0;   // per deck tile
+    i32 price_level = 0;  // per level of pier height, per tile
+    i32 max_height = 0;   // tallest pier, levels
+    i32 top_speed_mm_s = 0; // 0 = no limit of its own
+    i32 abutment_mm = 0;  // how far each abutment reaches into the bank: the track there must
+                          // run straight on from the bridge (the kit's into_bank_m)
 };
 
 // ---- Vehicles ----------------------------------------------------------------
@@ -62,15 +93,28 @@ struct VehicleType {
     i32 guide_rear_mm = 0;     // centre line and define the body transform
     std::vector<BogieDef> bogies;
     std::vector<AxleDef> axles;
+    // Buying and running:
+    i32 price = 0;             // to buy
+    i32 running_cost = 0;      // per economy year in service
+    i16 cargo = -1;            // index into Content::cargo of what it carries, or -1
+    i32 capacity = 0;          // units of that cargo
+    u8 cab = 0;                // 0 cannot lead a train, 1 can lead facing forward, 2 can lead either way
+    bool stays_with_engine = false; // a tender: moves with its engine when the engine runs round
 };
 
 struct Content {
     std::vector<ObjectType> objects;
     std::vector<VehicleType> vehicles;
+    std::vector<CargoType> cargo;
+    std::vector<BridgeKind> bridges;
+    i16 passengers = -1; // index of the cargo with id "passengers", or -1
+    i16 mail = -1;       // index of the cargo with id "mail", or -1
     u64 hash = 0; // of the parsed tables; part of the state hash
 
     int find_object(std::string_view id) const;  // -1 if unknown
     int find_vehicle(std::string_view id) const; // -1 if unknown
+    int find_cargo(std::string_view id) const;   // -1 if unknown
+    int find_bridge(std::string_view id) const;  // -1 if unknown
 };
 
 using ContentPtr = std::shared_ptr<const Content>;
@@ -78,9 +122,12 @@ using ContentPtr = std::shared_ptr<const Content>;
 // Parsers append to `content`. Call finish_content() once after loading everything.
 bool load_objects_text(std::string_view text, Content& content, std::string* err);
 bool load_vehicles_text(std::string_view text, Content& content, std::string* err);
+bool load_cargo_text(std::string_view text, Content& content, std::string* err);    // before the vehicles
+bool load_bridges_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
-// Convenience for tools and tests: loads <dir>/objects.wbreg and <dir>/vehicles.wbveh.
+// Convenience for tools and tests: loads <dir>/cargo.wbdata and <dir>/bridges.wbdata (both
+// optional), <dir>/objects.wbreg and <dir>/vehicles.wbveh.
 ContentPtr load_content_dir(const char* dir, std::string* err);
 
 } // namespace wb

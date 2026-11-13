@@ -11,6 +11,7 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/map.h"
+#include "wb/plan.h"
 #include "wb/pool.h"
 #include "wb/rng.h"
 #include "wb/track.h"
@@ -18,17 +19,17 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 1;
+constexpr u32 kSnapshotVersion = 2;
 constexpr int kMaxCompanies = 8;
+constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
 // ---- Calendar --------------------------------------------------------------
 // Calendar time (the date, the season) runs at its own pace, separate from
 // economy time (the tick counter). A calendar year has 365 days.
 constexpr i32 kDaysPerYear = 365;
 constexpr u32 kDefaultTicksPerYear = 20 * 60 * kTicksPerSecond; // 20 minutes at normal speed
-// Economy time is fixed: it never changes with the calendar pace.
-constexpr u32 kEconomyDayTicks = 2 * kTicksPerSecond;
-constexpr u32 kEconomyMonthDays = 30;
+// Economy time is fixed: it never changes with the calendar pace. An economy month is
+// 3,000 ticks (balance::kMonthTicks), so by default an economy year is a calendar year.
 
 struct Calendar {
     i32 year = 1905;
@@ -46,11 +47,68 @@ struct Calendar {
 
 void calendar_month_day(i32 day_of_year, i32& month, i32& day); // month 1..12, day 1..31
 
+// ---- Towns -------------------------------------------------------------------
+// A house is a map object whose type has a population. It belongs to the nearest town.
+struct House {
+    u32 object = kNoId;   // the map object
+    u32 tile = 0;         // the tile it stands on (its footprint's south-west tile)
+    u16 population = 0;
+    u16 rem_passengers = 0; // thousandths of a passenger not yet offered
+    u16 rem_mail = 0;
+};
+
+struct TownMonth {
+    u32 passengers_offered = 0; // what the houses produced ...
+    u32 passengers_carried = 0; // ... and what a station took
+    u32 mail_offered = 0;
+    u32 mail_carried = 0;
+};
+
+struct Town {
+    std::string name;
+    i32 cx = 0; // centre tile
+    i32 cy = 0;
+    std::vector<House> houses;
+    u32 population = 0;
+    TownMonth month;      // the economy month so far
+    TownMonth last_month;
+    bool visited = false; // a train has called at a station of this town
+};
+
+// ---- Depots --------------------------------------------------------------------
+// One tile with a stub of track. Trains are bought here and enter the network through `entry`.
+struct Depot {
+    std::string name;
+    u8 owner = 0;
+    u32 tile = 0;
+    u8 entry = kEdgeS; // the edge its track leaves by
+};
+
 // ---- Stations, lines, trains -------------------------------------------------
+struct StationCargo {
+    bool active = false;   // a train that carries this cargo calls here: the station collects it
+    bool accepted = false; // the buildings in reach want it: deliveries here are paid
+    u16 accept_points = 0; // 100 are needed
+    u32 waiting = 0;       // units on the platform
+    i32 rating = 0;        // 0..1000
+    u32 since = 0;         // ticks since a train last loaded some
+    u32 served_tick = 0;   // when a train that carries it last called
+    i32 last_speed_mm_s = 0; // top speed of the last train that loaded some
+    u32 loaded_month = 0;  // statistics, this economy month and last
+    u32 loaded_last = 0;
+    u32 delivered_month = 0;
+    u32 delivered_last = 0;
+    u32 lost_month = 0;    // gave up waiting
+    u32 lost_last = 0;
+};
+
 struct Station {
     std::string name;
     u8 owner = 0;
     std::vector<u32> tiles; // station track tiles, ascending tile index
+    u32 ref_tile = 0;       // its oldest tile: distances for payment are measured from here
+    u32 town = kNoId;       // the town it was built nearest to
+    StationCargo cargo[kMaxCargo];
 };
 
 // A maximal row of station tiles along their track.
@@ -66,11 +124,21 @@ struct LineStop {
     u32 dwell_ticks = 0;
 };
 
+struct MoneyPair {
+    i64 income = 0;
+    i64 cost = 0;
+};
+
 struct Line {
     std::string name;
     u8 owner = 0;
     i32 speed_limit_mm_s = 0; // 0 = none
     std::vector<LineStop> stops;
+    std::vector<u16> consist; // vehicle type indices, front first: what BuyTrain builds
+    MoneyPair month;          // this economy month: what its trains earned and cost to run
+    MoneyPair last_month;
+    u32 carried_month[kMaxCargo] = {}; // units delivered, per cargo
+    u32 carried_last[kMaxCargo] = {};
 };
 
 enum class TrainState : u8 {
@@ -81,7 +149,30 @@ enum class TrainState : u8 {
     Dwelling = 4, // standing at a platform
     Starting = 5, // pulling away from a stand
     Blocked = 6,  // standing because the track ahead is taken
-    NoRoute = 7   // standing because the next stop cannot be reached
+    NoRoute = 7,  // standing because the next stop cannot be reached
+    InDepot = 8,  // bought and waiting in its depot for the way out to be clear
+    Turning = 9   // standing while the driver changes ends or the engine runs round
+};
+
+// Why a train that is not moving is not moving. Train::blocked_by names the other train.
+enum class WaitReason : u8 {
+    None = 0,
+    Loading = 1,        // at a platform, exchanging passengers and goods (or keeping its booked stop)
+    TrackOccupied = 2,  // the track to the next stopping place is held by another train
+    NoRoute = 3,        // no track leads to the next stop
+    NoLine = 4,         // it has no line, or the line has fewer than two stops
+    Turning = 5,        // changing direction
+    NoPower = 6,        // it has no engine
+};
+
+// What a train carries: part of a vehicle's load, with where and when it boarded.
+struct CargoLoad {
+    u8 vehicle = 0;         // index into Train::vehicles
+    u8 cargo = 0;           // index into Content::cargo
+    u16 amount = 0;
+    u32 origin_station = kNoId;
+    u32 origin_tile = 0;
+    u32 loaded_tick = 0;
 };
 
 // One planned leg: the path leads to a stop at a platform.
@@ -128,7 +219,31 @@ struct Train {
     u32 dwell_left = 0;
     u32 retry_in = 0;      // ticks until the next attempt to find a route
 
+    // Slice 1.
+    std::vector<u8> vflags;     // per vehicle: bit 0 = it faces backwards (it kept its place when the train turned)
+    std::vector<CargoLoad> cargo;
+    u32 depot = kNoId;          // InDepot: the depot it stands in
+    WaitReason reason = WaitReason::None;
+    u32 blocked_by = kNoId;     // TrackOccupied: the train that holds the track
+    u32 turn_left = 0;          // Turning: ticks to go
+    u32 stood = 0;              // ticks at the current platform
+    bool loaded_last_step = false;
+    bool emerging = false;      // leaving a depot: path[0] is the depot's track and the tail is still inside
+    MoneyPair month;            // this economy month: earned, and cost to run
+    MoneyPair last_month;
+    i64 income_total = 0;
+
     TrainSpec spec;        // derived
+};
+
+// One economy month of a company's books. Every movement of money is in exactly one column.
+struct Books {
+    i64 income = 0;       // fares and freight
+    i64 construction = 0; // track, earthworks, bridges, tunnels, stations, depots (salvage is negative)
+    i64 vehicles = 0;     // trains bought
+    i64 running = 0;      // running costs of trains
+    i64 upkeep = 0;       // track and buildings
+    i64 expenses() const { return construction + vehicles + running + upkeep; }
 };
 
 struct Company {
@@ -136,6 +251,11 @@ struct Company {
     i64 money = 0;
     bool active = false;
     bool unlimited = false; // sandbox: nothing costs anything
+    Books month;            // the economy month so far
+    Books last_month;
+    Books total;            // since the game began
+    i64 running_carry = 0;  // twelfths of running cost and upkeep not yet charged
+    i64 upkeep_carry = 0;
 };
 
 // ---- Events (output only, never read by the simulation) ----------------------
@@ -145,6 +265,13 @@ enum class EventType : u8 {
     TrainWhistle = 3,  // a train id, b 0 = about to depart
     TrackChanged = 4,  // track, bridges, tunnels or stations were edited
     LandChanged = 5,   // heights, ground, water or objects were edited
+    CargoDelivered = 6,   // a train id, b station id, c cargo type, d units, value = what it paid
+    TrainBought = 7,      // a train id, b depot id, value = the price
+    TrainLeftDepot = 8,   // a train id, b depot id
+    FirstTrainAtTown = 9, // a train id, b station id, c town id: worth a line in the news
+    TrainLost = 10,       // a train id: no track leads to its next stop (b = the stop's station id)
+    TrainTurned = 11,     // a train id, b station id, c 0 = reversed, 1 = the engine ran round
+    MonthClosed = 12,     // a company, b the economy month that ended, value = its result (income minus expenses)
 };
 
 struct Event {
@@ -152,6 +279,9 @@ struct Event {
     EventType type = EventType::TrackChanged;
     u32 a = 0;
     u32 b = 0;
+    u32 c = 0;
+    u32 d = 0;
+    i64 value = 0;
 };
 
 // ---- World -----------------------------------------------------------------
@@ -165,6 +295,9 @@ struct World {
     Pool<Station> stations;
     Pool<Line> lines;
     Pool<Train> trains;
+    Pool<Town> towns;
+    Pool<Depot> depots;
+    u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
     Company companies[kMaxCompanies];
     std::vector<Command> queue; // submitted, not yet applied; ordered by tick, then by arrival
 
@@ -197,6 +330,9 @@ struct World {
     void step();                   // one tick: due commands, trains, calendar
     CmdResult validate(const Command& c) const; // what execute() would return, without changing anything
     CmdResult execute(const Command& c);        // apply now (map loading, tools, and step() itself)
+    // Everything the command would build or remove, its price, and every problem with its
+    // place. Changes nothing. execute() applies exactly this.
+    Plan plan(const Command& c) const;
 
     // ---- snapshots and hashing ----
     void save(Writer& w) const;                                   // the canonical state stream
@@ -208,6 +344,7 @@ struct World {
     void station_runs(const Station& st, std::vector<PlatformRun>& out) const;
     const TrackGraph& track_graph(); // rebuilds if needed
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
+    u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
 };
 
 // Height of the track, in mm, `off` mm into a path step of length `len`.

@@ -15,6 +15,7 @@
 #include "replay.cpp"
 #include "route.cpp"
 #include "text.cpp"
+#include "tool.cpp"
 #include "track.cpp"
 #include "train.cpp"
 #include "world.cpp"

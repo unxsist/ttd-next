@@ -1,7 +1,8 @@
 # Waybill object registry: every object type a map can place.
 # Read by the simulation core (core/src/content.cpp). One line per type:
 #
-#   object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge | edge_y] [water] [asset <asset id>]
+#   object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge | edge_y] [water]
+#          [population <n>] [accept <passengers> <mail>] [asset <asset id>]
 #
 #   category   building | nature | prop | life | structure
 #   footprint  tiles covered at rotation 0 (x extent, y extent). Such an object blocks its
@@ -15,6 +16,10 @@
 #              is turned counter-clockwise from there (1 = north-south, 0+32 = south-west to
 #              north-east). "edge" says the asset runs along its X axis, "edge_y" along its Y axis.
 #   water      may stand on water
+#   population people living or working there: they produce passengers and mail (the house then
+#              belongs to the nearest town of the map)
+#   accept     <passenger points> <mail points>: a station accepts a cargo when the buildings
+#              within its reach add up to 100 points
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
 #
 # Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
@@ -26,24 +31,24 @@
 # the "<id>_wood" mesh with its foliage part). Marked NO ASSET YET: nothing has been built.
 
 # ---- village --------------------------------------------------------------
-object house_cottage_a      building footprint 1 1 height 8
-object house_cottage_b      building footprint 1 1 height 9
-object house_cottage_c      building footprint 1 1 height 8
-object house_terrace_a      building footprint 1 1 height 10
-object house_terrace_b      building footprint 1 1 height 8
-object house_timber_a       building footprint 1 1 height 10
-object house_corner_a       building footprint 1 1 height 9
-object house_villa_a        building footprint 2 1 height 10
-object shop_a               building footprint 1 1 height 10
-object shop_b               building footprint 1 1 height 10
-object inn_a                building footprint 2 1 height 10
-object school_a             building footprint 1 1 height 10
-object smithy_a             building footprint 1 1 height 7
-object church_a             building footprint 2 3 height 31
+object house_cottage_a      building footprint 1 1 height 8 population 5 accept 8 4
+object house_cottage_b      building footprint 1 1 height 9 population 6 accept 8 4
+object house_cottage_c      building footprint 1 1 height 8 population 5 accept 8 4
+object house_terrace_a      building footprint 1 1 height 10 population 8 accept 10 5
+object house_terrace_b      building footprint 1 1 height 8 population 7 accept 10 5
+object house_timber_a       building footprint 1 1 height 10 population 6 accept 8 4
+object house_corner_a       building footprint 1 1 height 9 population 8 accept 10 5
+object house_villa_a        building footprint 2 1 height 10 population 7 accept 10 6
+object shop_a               building footprint 1 1 height 10 population 4 accept 20 10
+object shop_b               building footprint 1 1 height 10 population 4 accept 20 10
+object inn_a                building footprint 2 1 height 10 population 10 accept 25 8
+object school_a             building footprint 1 1 height 10 population 0 accept 10 4
+object smithy_a             building footprint 1 1 height 7 population 3 accept 6 3
+object church_a             building footprint 2 3 height 31 population 0 accept 15 2
 object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 
 # ---- farms and landmarks ----------------------------------------------------
-object farmhouse_a          building footprint 1 1 height 9
+object farmhouse_a          building footprint 1 1 height 9 population 6 accept 6 4
 object barn_a               building footprint 1 2 height 8
 object shed_cart_a          building footprint 1 1 height 4
 object windmill_tower_a     building footprint 2 2 height 18

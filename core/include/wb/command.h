@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string_view>
+#include <vector>
 
 #include "wb/types.h"
 
@@ -43,8 +44,23 @@ enum class CmdType : u8 {
     // World
     SetCalendarPace = 25,// a0 ticks per calendar year (0 freezes the calendar)
     SetCalendarDate = 26,// a0 year, a1 day of the year (0..364)
-    SetName = 27,        // a0 kind (0 map, 1 station, 2 line, 3 company), a1 id; text = the name
-    Count = 28
+    SetName = 27,        // a0 kind (0 map, 1 station, 2 line, 3 company, 4 town, 5 depot), a1 id; text = the name
+    // Building a railway (slice 1). Some carry a list in Command::ext; make them with the
+    // tools in wb/tool.h or the factories below.
+    LayTrack = 28,       // ext: TrackItems (4 integers each). Every piece with its tile, layer and level:
+                         // the command chooses nothing, so what is built is what the plan showed.
+    LiftTrack = 29,      // ext: TrackItems. Removes those pieces; a layer left empty loses its formation.
+    BuildPlatform = 30,  // a0 x, a1 y (first tile), a2 Axis, a3 length in tiles (the run goes east or north),
+                         // a4 level, a5 station id to join or -1. Lays the track where there is none.
+    BuildDepot = 31,     // a0 x, a1 y, a2 Edge the track leaves by, a3 level. Result id = depot.
+    RemoveDepot = 32,    // a0 depot
+    CreateTown = 33,     // a0 centre tile x, a1 y; text = the name. Result id = town. (Map making.)
+    LineSetConsist = 34, // a0 line; ext: vehicle type indices, front first. What BuyTrain builds.
+    BuyTrain = 35,       // a0 line, a1 depot. Builds the line's consist in the depot; it leaves when the
+                         // way is clear. Result id = train.
+    SetRules = 36,       // a0 signalling: 0 = trains keep apart by braking distance (the M1 diorama),
+                         // 1 = the track between stopping places is one block (new games). (Map making.)
+    Count = 37
 };
 
 struct Command {
@@ -52,7 +68,19 @@ struct Command {
     u8 company = 0;
     CmdType type = CmdType::Nop;
     i32 a[6] = {0, 0, 0, 0, 0, 0};
-    char text[32] = {}; // zero-terminated, only used by SetName
+    char text[32] = {}; // zero-terminated, only used by SetName and CreateTown
+    std::vector<i32> ext; // a list, for the commands that say so
+};
+
+// One piece of a LayTrack or LiftTrack command.
+struct TrackItem {
+    i32 x = 0;          // tile
+    i32 y = 0;
+    u8 layer = 0;       // Layer: 0 surface, 1 bridge, 2 tunnel
+    u8 piece = 0;       // Piece
+    u8 formation = 1;   // surface: Formation (flat, or rising to a side). Ignored on other layers and by LiftTrack.
+    i8 level = 0;       // surface: the formation's low level. Bridge: deck level. Tunnel: track level.
+    u8 bridge_kind = 0; // bridge: index into Content::bridges
 };
 
 enum class Err : u16 {
@@ -81,6 +109,20 @@ enum class Err : u16 {
     TrackTooShort,
     TrainNotReady,
     TooMany,
+    // Slice 1. n1 and n2 are the numbers PlanProblem carries for the sentence.
+    GroundTooLow,      // n1 = metres the ground is below the track (an embankment can be 3 m)
+    GroundTooHigh,     // n1 = metres the ground is above the track (a cutting can be 6 m)
+    GroundUneven,      // neither bank, bridge nor tunnel fits this tile
+    NeedsLevelTrack,   // a junction, a diagonal, a platform or a depot on climbing track
+    FormationDiffers,  // the tile is already built on at another level (n1 = that level)
+    BridgeTooHigh,     // n1 = the height here, n2 = the tallest this kind stands
+    BridgeNeedsStraight, // track must run straight on from a bridge for its abutment (n1 = tiles)
+    BankInWater,       // a bank must stand a metre clear of the water (n1 = water level)
+    NoConsist,         // the line has no consist to build
+    NoPower,           // the consist has no engine
+    NotConnected,      // no track leads there
+    LineIncomplete,    // a line needs two stops
+    NotImplemented,
     Count
 };
 
@@ -146,6 +188,33 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
     return c;
 }
 
+
+// ---- Slice 1 ----------------------------------------------------------------
+Command lay_track(const std::vector<TrackItem>& items);
+Command lift_track(const std::vector<TrackItem>& items);
+inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId) {
+    return make(CmdType::BuildPlatform, x, y, axis, length, level, static_cast<i32>(station));
+}
+inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level) { return make(CmdType::BuildDepot, x, y, entry_edge, level); }
+inline Command remove_depot(u32 depot) { return make(CmdType::RemoveDepot, static_cast<i32>(depot)); }
+inline Command create_town(i32 cx, i32 cy, std::string_view name) {
+    Command c = set_name(0, 0, name);
+    c.type = CmdType::CreateTown;
+    c.a[0] = cx;
+    c.a[1] = cy;
+    return c;
+}
+inline Command line_set_consist(u32 line, const std::vector<i32>& vehicle_types) {
+    Command c = make(CmdType::LineSetConsist, static_cast<i32>(line));
+    c.ext = vehicle_types;
+    return c;
+}
+inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, static_cast<i32>(line), static_cast<i32>(depot)); }
+inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
+
 } // namespace cmd
+
+// The pieces listed in a LayTrack or LiftTrack command.
+void track_items_of(const Command& c, std::vector<TrackItem>& out);
 
 } // namespace wb

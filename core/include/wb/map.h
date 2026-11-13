@@ -62,7 +62,33 @@ struct Tile {
     u16 station = 0;     // station slot index + 1, or 0
     u8 forest_type = 0;  // optional scattered forest: object type index + 1 of the tree, or 0
     u8 forest_density = 0;
+    // The formation: the prepared surface everything built on this tile stands on. It is set
+    // when the first thing is built and goes when the last is removed; the land itself (the
+    // corner heights) is never changed by building. kFormNone when nothing is built.
+    u8 formation = 0;        // Formation
+    i8 formation_level = 0;  // its level; for a rising formation, the level of its low edge
+    u8 bridge_kind = 0;      // index into Content::bridges of the deck above this tile
+    u16 depot = 0;           // depot slot index + 1, or 0
 };
+
+// A formation is level, or rises exactly one level across the tile towards one side.
+enum Formation : u8 { kFormNone = 0, kFormFlat = 1, kFormRiseN = 2, kFormRiseE = 3, kFormRiseS = 4, kFormRiseW = 5 };
+
+// Height of a formation (levels) where it meets edge e of its tile. Track runs along the
+// rise, so only the low and the high edge matter; the side edges report the low level.
+constexpr i32 formation_edge_level(u8 formation, i32 level, Edge e) {
+    return (formation >= kFormRiseN && static_cast<Edge>((formation - kFormRiseN + 2) & 3) == e) ? level + 1 : level;
+}
+// Height of a formation at a corner: 0 south-west, 1 south-east, 2 north-east, 3 north-west.
+constexpr i32 formation_corner_level(u8 formation, i32 level, int corner) {
+    switch (formation) {
+    case kFormRiseN: return corner >= 2 ? level + 1 : level;
+    case kFormRiseS: return corner <= 1 ? level + 1 : level;
+    case kFormRiseE: return (corner == 1 || corner == 2) ? level + 1 : level;
+    case kFormRiseW: return (corner == 0 || corner == 3) ? level + 1 : level;
+    default: return level;
+    }
+}
 
 struct MapObject {
     u16 type = 0;     // index into Content::objects

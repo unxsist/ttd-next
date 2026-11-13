@@ -26,6 +26,18 @@ struct StationView {
     std::string name;
     u8 owner = 0;
     std::vector<u32> tiles; // tile indices, ascending
+    u32 ref_tile = 0;       // the tile distances are paid from
+    u32 town = kNoId;       // its town
+};
+
+struct DepotView {
+    u32 id = 0;
+    std::string name;
+    u8 owner = 0;
+    i32 x = 0;     // tile
+    i32 y = 0;
+    u8 entry = 0;  // Edge its track leaves by
+    i32 level = 0; // track level
 };
 
 struct LineView {
@@ -34,6 +46,7 @@ struct LineView {
     u8 owner = 0;
     i32 speed_limit_mm_s = 0;
     std::vector<LineStop> stops;
+    std::vector<u16> consist; // vehicle type indices
 };
 
 // The slowly changing part of the world. A new copy is made only when the
@@ -45,7 +58,48 @@ struct MapSnapshot {
     Map map;                // heights, tiles (ground, water, track, platforms), objects, backdrop
     std::vector<StationView> stations;
     std::vector<LineView> lines;
+    std::vector<DepotView> depots;
     ContentPtr content;
+};
+
+// ---- What changes every tick (slice 1) ------------------------------------------
+struct CargoStatus {
+    bool active = false;   // collected here: a train that carries it calls
+    bool accepted = false; // deliveries here are paid
+    u16 accept_points = 0; // of the 100 needed
+    u32 waiting = 0;
+    u16 rating = 0;        // 0..1000 (show as per cent)
+    u32 loaded_last_month = 0;
+    u32 delivered_last_month = 0;
+    u32 lost_last_month = 0;
+};
+
+struct StationStatus {
+    u32 id = 0;
+    std::vector<CargoStatus> cargo; // one per Content::cargo
+};
+
+struct TownStatus {
+    u32 id = 0;
+    std::string name;
+    i32 cx = 0; // centre tile
+    i32 cy = 0;
+    u32 population = 0;
+    u32 houses = 0;
+    bool visited = false; // a train has called
+    TownMonth month;      // passengers and mail offered and carried, this month so far
+    TownMonth last_month;
+};
+
+struct LineStatus {
+    u32 id = 0;
+    u32 trains = 0;
+    i64 income_month = 0;
+    i64 income_last_month = 0;
+    i64 cost_month = 0;       // running costs of its trains
+    i64 cost_last_month = 0;
+    std::vector<u32> carried_month;      // units delivered, per Content::cargo
+    std::vector<u32> carried_last_month;
 };
 
 struct CompanyView {
@@ -53,6 +107,9 @@ struct CompanyView {
     bool unlimited = false;
     i64 money = 0;
     std::string name;
+    Books month;      // income and expenses by kind: this economy month so far,
+    Books last_month; // the month before,
+    Books total;      // and since the game began
 };
 
 // The state of the world after `tick` ticks.
@@ -69,8 +126,14 @@ struct Snapshot {
     bool calendar_frozen = false;
 
     std::shared_ptr<const MapSnapshot> map;
-    std::vector<present::TrainView> trains; // every train that is on the map
+    std::vector<present::TrainView> trains; // every train that is on the map, and those waiting in depots
     CompanyView companies[kMaxCompanies];
+    // Economy time: months of 3,000 ticks, twelve to the year.
+    u32 economy_month = 0;  // months completed since the game began
+    u32 month_tick = 0;     // ticks into the current month (0..2999)
+    std::vector<StationStatus> stations; // same order as map->stations
+    std::vector<TownStatus> towns;
+    std::vector<LineStatus> lines;       // same order as map->lines
 
     double season() const { return season_q16 / 65536.0; }
     double year_fraction() const { return year_q16 / 65536.0; }
@@ -94,6 +157,7 @@ public:
     // ---- From any thread ----
     void submit(const Command& c);              // applies at the start of the next tick (or on c.tick if later)
     CmdResult validate(const Command& c) const; // cost or the reason for failure; waits while a step is running
+    Plan plan(const Command& c) const;          // the full plan: items to draw, price by kind, every problem
     std::shared_ptr<const Snapshot> snapshot() const;
     void drain_events(std::vector<Event>& out); // appends everything that happened since the last call
     u64 state_hash() const;

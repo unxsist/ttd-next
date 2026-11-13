@@ -1,0 +1,18 @@
+# Waybill cargo table. Read by the simulation core (core/src/content.cpp), before the vehicles.
+#
+#   cargo <id> "<name>" <unit> rate <n> base <m> fast <ticks> slow <ticks> floor <permille>
+#         mass <kg> handling <units> patience <ticks>
+#
+#   rate      payment in thousandths of the currency unit per unit and kilometre
+#   base      metres added to every journey (boarding distance)
+#   fast      full payment up to this many ticks on board ...
+#   slow      ... falling in a straight line over this many more ...
+#   floor     ... to this share (per mille)
+#   mass      kg per unit
+#   handling  units one vehicle loads or unloads per second
+#   patience  ticks a pick-up may be awaited before the station's rating suffers
+#
+# Values are the starting values of docs/mechanics/07-cargo-payment.md (4.3), 06 (4.6), 11 (4.4).
+
+cargo passengers "Passengers" passenger rate 4000 base 250 fast 1800 slow 7200 floor 300 mass 80 handling 6 patience 1500
+cargo mail       "Mail"       bag       rate 5500 base 250 fast 2400 slow 9000 floor 300 mass 50 handling 4 patience 3000

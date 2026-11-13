@@ -1,0 +1,83 @@
+// Balance constants of slice 1 ("Lay, run, earn"). One place, so they are easy to find and
+// tune; they move into data under content/ when balance work starts. The numbers come from
+// docs/mechanics (01, 02, 03, 05, 06, 07, 08, 11, 12).
+#pragma once
+
+#include "wb/types.h"
+
+namespace wb::balance {
+
+// ---- Time ------------------------------------------------------------------
+constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
+constexpr u32 kYearTicks = 36000;  // twelve of them
+
+// ---- Earthworks, bridges, tunnels (spec 01) -----------------------------------
+constexpr i32 kFillMax = 3;        // a formation may stand this far above the ground at a corner
+constexpr i32 kCutMax = 6;         // ... or this far below it
+constexpr i32 kBoreCoverMin = 3;   // ground over a tunnel floor, at every corner
+constexpr i32 kDeckHeightMax = 40;
+constexpr i32 kUnderRail = 7;      // a deck over track on the ground
+constexpr i32 kUnderWater = 2;     // a deck over water
+constexpr i32 kBoreHeadroom = 7;   // a bore under anything built on the ground
+
+// ---- Building prices (spec 02 4.8, spec 06 4.1) --------------------------------
+constexpr i64 kPriceStraight = 100;
+constexpr i64 kPriceDiagonal = 71;
+constexpr i64 kPriceTurnout = 150;   // per pair of pieces of one tile that share a node
+constexpr i64 kPriceDiamond = 100;   // the two straights crossing
+constexpr i64 kEarthUnit = 40;       // per corner-level of fill or cut
+constexpr i64 kTunnelTile = 900;     // times (100 + 2k) / 100, k tiles from the nearer mouth
+constexpr i64 kTunnelPortal = 1500;  // per end of a bore run
+constexpr i64 kPricePlatformTile = 400;
+constexpr i64 kPriceDepot = 1500;
+constexpr i64 kSalvagePercent = 20;  // of the piece price, on removal
+constexpr i64 kWaterFactorPercent = 150; // a deck tile standing in water
+
+// ---- Upkeep per economy year (spec 12 4.6) and start -----------------------------
+constexpr i64 kUpkeepPiece = 4;
+constexpr i64 kUpkeepTurnout = 10;
+constexpr i64 kUpkeepDeck = 20;
+constexpr i64 kUpkeepBore = 25;
+constexpr i64 kUpkeepPlatformTile = 20;
+constexpr i64 kUpkeepDepot = 150;
+
+// ---- The drag tool's taste (spec 02 4.10): not charged, only steers the profile ----
+constexpr i64 kProfileLevelCost = 150; // per level climbed or descended
+constexpr i64 kProfileBendCost = 200;  // per change of gradient
+
+// ---- Stations (spec 06) -------------------------------------------------------
+constexpr i32 kReachTiles = 12;        // how far a platform tile collects and delivers
+constexpr i32 kAcceptMin = 100;        // acceptance points a station needs to accept a cargo
+constexpr i32 kComfortBase = 100;      // units that can wait without anyone minding ...
+constexpr i32 kComfortPlatformTile = 20; // ... plus this per platform tile
+constexpr u32 kRatingPeriod = 150;
+constexpr i32 kRatingStep = 8;
+constexpr i32 kRatingStart = 700;      // Cozy; tiers arrive with slice 3
+constexpr i32 kRatingFloor = 400;
+constexpr u32 kLapseTicks = 36000;     // an unserved cargo is forgotten after a year
+constexpr i32 kExpectedSpeedMmS = 20556; // 74 km/h: what customers expect of a train in 1905
+
+// ---- Towns (spec 08 4.5) ------------------------------------------------------
+constexpr u32 kGenPeriod = 300;        // houses offer passengers and mail ten times a month
+constexpr i32 kPaxRate = 600;          // per mille per person per month
+constexpr i32 kMailRate = 150;
+constexpr i32 kTownReachTiles = 40;    // a house belongs to the nearest town within this distance
+
+// ---- Lines and loading (spec 11) -----------------------------------------------
+constexpr u32 kLoadStep = 30;
+constexpr u32 kDwellMin = 150;
+constexpr u32 kDwellMax = 600;
+
+// ---- Payment (spec 07) ----------------------------------------------------------
+constexpr i64 kMinPaidM = 160;         // deliveries pay from 20 tiles
+
+// ---- Trains (spec 03 4.7, spec 05 4.2) -------------------------------------------
+constexpr u32 kReverseTicks = 150;     // the driver changes ends
+constexpr u32 kRunRoundTicks = 450;    // the engine runs round its train
+constexpr i32 kReverseCostMm = 240000; // routing: what turning round is worth in track length
+constexpr i32 kRunRoundCostMm = 160000;
+constexpr i32 kClaimCostMm = 24000;    // routing: a piece another train holds
+constexpr i32 kPlatformBusyMm = 400000; // routing: a platform another train stands at or is bound for
+constexpr i32 kDepotSpeedMmS = 4167;   // 15 km/h while leaving a depot
+
+} // namespace wb::balance

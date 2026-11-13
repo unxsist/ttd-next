@@ -31,7 +31,7 @@
    9.6013
   ]
  },
- "tris": 18781,
+ "tris": 20683,
  "materials": [
   "m_plaster",
   "m_ashlar_trim",
@@ -49,7 +49,7 @@
  ],
  "vertex_color": true,
  "textures": 22,
- "bytes": 41172740,
+ "bytes": 41426412,
  "problems": [],
  "notes": "Timber-framed house with a jettied upper floor, gable to the street, outside brick chimney stack. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
  "wmask": {
@@ -57,11 +57,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 29.7,
-  "coverage": 0.458,
-  "area_m2": 543.16,
-  "borrowed_faces": 2238,
-  "seconds": 7.4,
+  "px_per_m": 28.7,
+  "coverage": 0.447,
+  "area_m2": 568.41,
+  "borrowed_faces": 2247,
+  "seconds": 8.6,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -74,10 +74,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.695,
-   0.027,
-   0.346,
-   0.33
+   0.71,
+   0.028,
+   0.333,
+   0.311
   ]
  },
  "footprint_m": [

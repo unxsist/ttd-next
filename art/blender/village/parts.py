@@ -844,6 +844,51 @@ def barrel(g, x, y, rng, h=0.9, r=0.3):
                 cap_ends=False)
 
 
+def woodpile(g, shell, wall, s0, s1, rng, h=0.75, out=0.07):
+    """Split firewood stacked against a wall: every billet lies end-on to the wall, rows staggered, the top uneven, a few
+    freshly split ones paler than the grey rest. Real billets, about a foot long and a hand across."""
+    w = shell.walls[wall]
+    n3 = np.array([w["n"][0], w["n"][1], 0.0])
+    d3 = np.array([w["d"][0], w["d"][1], 0.0])
+    z, k = -0.02, 0
+    while z < h:
+        a, b = s0 + k * rng.uniform(0.02, 0.07), s1 - k * rng.uniform(0.02, 0.07)
+        top = z > h - 0.24
+        s, hs = a, []
+        while s < b:
+            ww, hh = rng.uniform(0.08, 0.14), rng.uniform(0.08, 0.115)
+            if not (top and rng.random() < 0.4):
+                p0 = shell.point(wall, s + ww / 2, z + hh / 2, out + rng.uniform(0.0, 0.035))
+                roll = rng.uniform(-0.45, 0.45)
+                fresh = rng.random() < 0.18
+                c = vg.tint((1.0, 0.9, 0.74) if fresh else (0.8, 0.76, 0.7), rng, 0.12, 0.03)
+                g.beam(p0, p0 + n3 * rng.uniform(0.3, 0.38), ww, hh, "m_timber_bare", c, up=Z * math.cos(roll) + d3 * math.sin(roll))
+            hs.append(hh)
+            s += ww + rng.uniform(0.0, 0.012)
+        if not hs:
+            break
+        z += sum(hs) / len(hs) * 0.94
+        k += 1
+
+
+def sack(g, x, y, rz, rng, L=0.78, r=0.22, col=(0.6, 0.5, 0.36), z=0.0):
+    """A filled sack lying on its side, rz degrees round: a flattened bag drawn in to a tied neck. Never a ball."""
+    a = math.radians(rz)
+    ax = np.array([math.cos(a), math.sin(a), 0.0])
+    side = np.array([-math.sin(a), math.cos(a), 0.0])
+    f = 0.6 + rng.uniform(-0.05, 0.06)
+    g.push(vg.frame((x - ax[0] * L / 2, y - ax[1] * L / 2, z + r * f), side, Z, ax))
+    g.lathe([(0.0, 0.0), (r * 0.72, 0.015), (r * 0.97, L * 0.14), (r, L * 0.45), (r * 0.9, L * 0.74), (r * 0.34, L * 0.9), (r * 0.3, L * 0.93), (r * 0.5, L), (0.0, L * 0.985)],
+            12, "m_matte", vg.tint(col, rng, 0.07, 0.02), squash=(1.0, f))
+    g.pop()
+
+
+def bucket(g, x, y, rng, r=0.145, h=0.27):
+    """A galvanised pail, open, standing on the ground."""
+    c = vg.tint((0.46, 0.47, 0.48), rng, 0.06, 0.01)
+    g.lathe([(r * 0.76, 0.0), (r, h), (r * 0.94, h), (r * 0.72, 0.015), (0.0, 0.015)], 10, "m_iron", c, center=(x, y, -0.01))
+
+
 def ladder(g, foot, top, rng, w=0.4):
     """A wooden ladder leaning where somebody left it: two stiles and rungs, bare weathered wood."""
     foot, top = np.asarray(foot, np.float64), np.asarray(top, np.float64)

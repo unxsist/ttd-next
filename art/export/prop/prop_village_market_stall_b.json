@@ -5,7 +5,7 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.8795,
+   -1.9601,
    -1.2225,
    -0.1203
   ],
@@ -17,7 +17,7 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 6122,
+ "tris": 6210,
  "materials": [
   "m_timber",
   "m_matte",
@@ -25,7 +25,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5860004,
+ "bytes": 5868852,
  "problems": [],
  "notes": "Market stall, blue and cream canopy, crates of produce. A free prop: about 3.1 x 2.4 m, the customer side is -Y.",
  "wmask": {
@@ -33,11 +33,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 53.1,
-  "coverage": 0.48,
-  "area_m2": 44.69,
+  "px_per_m": 52.6,
+  "coverage": 0.473,
+  "area_m2": 44.74,
   "borrowed_faces": 0,
-  "seconds": 2.4,
+  "seconds": 1.9,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -50,10 +50,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.468,
-   0.061,
-   0.088,
-   0.212
+   0.467,
+   0.06,
+   0.085,
+   0.214
   ]
  },
  "footprint_m": [

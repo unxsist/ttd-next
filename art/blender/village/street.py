@@ -39,14 +39,14 @@ STREET = [
     ("prop_village_market_stall_a", 30, -9, 12), ("prop_village_market_stall_b", 37, -9.5, -8),
 ]
 VIEWS = {"near": ((62.0, 85.0, 2.0, 30.0), (-20, -1, 3.0)), "far": ((215.0, 135.0, 2.4, 38.0), (4, 4, 3.0)), "near2": ((62.0, 85.0, 2.0, 30.0), (30, -3, 3.0)),
-         "church": ((70.0, 85.0, 2.0, 30.0), (-4, 27, 8.0))}
+         "church": ((70.0, 85.0, 2.0, 30.0), (-4, 27, 8.0)), "wood_a": ((38.0, 85.0, 2.0, 30.0), (-33, -0.5, 1.5)), "wood_t": ((55.0, 85.0, 2.0, 30.0), (20, -6, 1.5))}
 # --scene=mill: the windmill, the farm buildings and the boundary kit (weathered only)
 MILL = [("windmill_tower_a", 0, 0, 0), ("barn_a", -20, -6, 20), ("shed_cart_a", -20, 8, 90), ("farmhouse_a", 18, -8, -15),
         ("prop_village_wall_stone_8m", 10, -14, 0), ("prop_village_wall_stone_corner", 14, -14, 0), ("prop_village_fence_picket_8m", 10, 6, 0), ("prop_village_gate", 2, -14, 0),
         ("prop_village_wall_brick_8m", -8, -14, 0)]
 if ARGS.get("scene") == "mill":
     STREET = MILL
-    VIEWS = {"near": ((80.0, 85.0, 2.0, 28.0), (0, -1, 9.0)), "far": ((230.0, 135.0, 2.0, 38.0), (0, 0, 6.0))}
+    VIEWS = {"near": ((80.0, 85.0, 2.0, 28.0), (0, -1, 9.0)), "far": ((230.0, 135.0, 2.0, 38.0), (0, 0, 6.0)), "foot": ((36.0, 85.0, 2.0, 28.0), (0, -4, 1.5))}
 
 
 def ground():

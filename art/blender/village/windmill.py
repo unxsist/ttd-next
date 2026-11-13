@@ -10,6 +10,7 @@ import random
 import numpy as np
 
 import mats
+import parts as pt
 import vg
 from lib.sdf import Noise
 
@@ -305,9 +306,7 @@ def build_windmill(seed=9):
     for (ang, dr, rz) in ((20, 0.5, 10), (26, 0.95, 70), (14, 1.0, -30)):
         a = math.radians(ang)
         px, py = -math.sin(a) * (R_BASE + dr), -math.cos(a) * (R_BASE + dr)
-        g.push(vg.translate(px, py, 0.05) @ vg.rot_z(rz))
-        g.blob((0, 0, 0.2), (0.42, 0.27, 0.2), "m_matte", vg.tint(mats.srgb("#D8CBA8"), rng, 0.06, 0.02), seed=rng.randrange(999), detail=1, lump=0.12, flat_base=0.1)
-        g.pop()
+        pt.sack(g, px, py, rz, rng, L=0.85, r=0.24, col=mats.srgb("#B9AD90"), z=0.04)
     return {"main": g, "parts": [
         dict(mesh="windmill_tower_a_sails", kind="rotor", at=[round(v, 3) for v in HUB], axis=[0.0, round(-math.cos(math.radians(TILT)), 4), round(math.sin(math.radians(TILT)), 4)],
              radius=11.05, geo=sails(), show_deg=28.0, axis_vec=(0.0, -math.cos(math.radians(TILT)), math.sin(math.radians(TILT))),

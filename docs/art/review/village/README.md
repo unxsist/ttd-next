@@ -11,10 +11,16 @@ the images in this section.**
 | Near | ![near, weathered](street_near_weathered.jpg) | ![near, clean](street_near_clean.jpg) |
 | Far | ![far, weathered](street_far_weathered.jpg) | ![far, clean](street_far_clean.jpg) |
 
+The square end (corner house, shop, inn, stalls) and the church, weathered:
+
+![the square, near](square_near_weathered.jpg)
+![the church, near](church_near_weathered.jpg)
+
 The windmill, the farm buildings and the boundary kit, weathered:
 
 ![the mill, near](mill_near_weathered.jpg)
 ![the mill and farm, far](mill_far_weathered.jpg)
+![the foot of the mill](mill_foot_weathered.jpg)
 
 The street beside the target (`docs/art/keyart_real_valley.jpg`):
 
@@ -38,7 +44,7 @@ with its own mask and suggested age, a ground of the library's photographed gras
 - **A history per house, different on each.** Paint gone to bare wood at the foot of doors and along the bottom rail of
   sashes (older houses only), a boarded or a cracked pane on the old ones, render come away with brick showing and a
   made-good patch on the plaster houses, tie plates on two brick fronts, a water butt under a downpipe, a ladder left
-  against a wall. Each sidecar has a `suggested_age` from 0.15 (the villa, freshly painted) to 0.85 (the timber house).
+  against a wall, split firewood stacked against a gable with a pail beside it (`house_cottage_a`, `house_timber_a`). Each sidecar has a `suggested_age` from 0.15 (the villa, freshly painted) to 0.85 (the timber house).
 - **Planting is out of the meshes.** Hedges, shrubs, flower beds, window-box plants, climbers and the churchyard yews were
   sculpted masses with a leaf texture: exactly the look that was rejected. There was not the time to rebuild them well from
   the flora toolkit, so they are gone; gardens keep their walls, fences, gates and paths. The map and the ground engine place
@@ -75,7 +81,7 @@ Closer than I expected in one pass, and not there. From the game camera the roof
 as a real, weathered place and no longer as a model: the photographs do most of that, the geometry keeps the courses and
 the sag honest. With the weathering preview on, the street has old and new houses side by side. **What still separates it
 from `keyart_real_valley.jpg`:** the gardens are bare (no planting in the meshes, and none placed in these shots), there is
-no clutter beyond a barrel and a ladder, the glass is flat and dark, the church and windmill have had only a light touch (the church tracery is still simple),
+little clutter beyond a barrel, a ladder and a stack of firewood, the glass is flat and dark, the church and windmill have had only a light touch (the church tracery is still simple),
 and close up the brick arches and stone dressings are still too regular. Nothing here has been judged in motion or in the
 engine.
 

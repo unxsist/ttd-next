@@ -69,12 +69,13 @@ jshot g05_train_put_together
 xmouse ui:buy
 xclick
 wait 60
-expect trains 1
+# the game sells a train only for a line with two stops: the line is made first, the train is bought when it is finished
+expect trains 0
 expect lines 1
-expect money 193348
+expect money 210748
 expect open line
 expect lineedit on
-jshot g06_bought_now_the_stops
+jshot g06_now_the_stops
 # ---- its line: click the two stations in the world, in order ----
 xmouse @station:s0
 wait 10
@@ -92,8 +93,11 @@ wait 30
 expect stops 2
 jshot g07_two_stops
 xkey Enter
-wait 10
+wait 40
 expect lineedit off
+expect trains 1
+expect money 193348
+jshot g07b_bought
 # its name
 xmouse ui:line_name
 xclick
@@ -163,8 +167,11 @@ wait 10
 xclick
 wait 30
 expect open station
-xmouse @town
+cam set 988 796 45 40 560
+wait 90
+xmouse @town:w0
 wait 10
+expect hover town
 xclick
 wait 30
 expect open town

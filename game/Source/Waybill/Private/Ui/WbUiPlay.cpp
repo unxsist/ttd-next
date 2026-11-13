@@ -266,13 +266,13 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const bool bCan = Draft.Num() > 0 && bEngine && (!Model.Company.bMoneyKnown || Price <= Model.Company.Balance);
 		const FString Buy = Draft.Num() > 0 ? TEXT("Buy for ") + WbFmt::Money(Price) : FString(TEXT("Buy"));
 		const float Bw = BtnWidth(Buy, TEXT("vehicles"));
-		const FWbTip Tb{ TEXT("Buy this train"), FString(), Model.Company.bMoneyKnown && Price > Model.Company.Balance ? TEXT("The company cannot pay for it.") : TEXT("It is built in this depot and comes out when the way is clear.") };
+		const FWbTip Tb{ TEXT("Buy this train"), FString(), Model.Company.bMoneyKnown && Price > Model.Company.Balance ? TEXT("The company cannot pay for it.") : DraftLine.IsEmpty() ? TEXT("Next you click the two stations it runs between; then it is built here and paid for.") : TEXT("It is built in this depot and comes out when the way is clear.") };
 		Mark(TEXT("buy"), FWbRect(X + Wd - 8.0f - Bw, Y + 8.0f, Bw, 26.0f));
 		if (Btn(MakeId(Win.Id, 811), FWbRect(X + Wd - 8.0f - Bw, Y + 8.0f, Bw, 26.0f), Buy, TEXT("vehicles"), bCan ? EWbBtn::Primary : EWbBtn::Default, &Tb))
 		{
 			FWbUiAction A;
 			A.Type = EWbAct::BuyTrain; A.A = Depot->Id; A.B = DraftLine; A.List = Draft;
-			if (Act(A)) { ShowSnack(TEXT("check"), 2, TEXT("Train bought"), TEXT("−") + WbFmt::Money(Price), FString(), FString(), 4.0f); }
+			if (Act(A) && !DraftLine.IsEmpty()) { ShowSnack(TEXT("check"), 2, TEXT("Train bought"), TEXT("−") + WbFmt::Money(Price), FString(), FString(), 4.0f); }
 		}
 	}
 	Y += 41.0f;

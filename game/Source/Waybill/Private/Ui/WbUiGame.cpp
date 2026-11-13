@@ -592,6 +592,18 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 	}
 }
 
+namespace
+{
+	/** The simulation's reason as a sentence a player reads. */
+	FString Sentence(wb::Err Code)
+	{
+		if (Code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
+		if (Code == wb::Err::NotEnoughMoney) { return TEXT("There is not enough money for this."); }
+		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Code));
+		return Text.Left(1).ToUpper() + Text.Mid(1) + TEXT(".");
+	}
+}
+
 void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 {
 	FWbUiModel& M = Ui->Model;
@@ -838,6 +850,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::NoLine: V.Reason = Line ? FString(TEXT("Its line needs two stops")) : FString(TEXT("It has no line")); break;
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
+		case wb::WaitReason::NoPlatform: V.Reason = TEXT("No platform on its line is free: a second train needs a second platform at each station"); break;
 		default: break;
 		}
 		if (V.bInDepot)
@@ -938,9 +951,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				Sim->Submit(SetConsist);
 				if (WS->Pending.Depot != wb::kNoId)
 				{
-					wb::Command Buy = wb::cmd::buy_train(Lv.id, WS->Pending.Depot);
-					Buy.company = WS->Company;
-					Sim->Submit(Buy);
+					WS->BuyWhenReady.bOn = true; WS->BuyWhenReady.Line = Lv.id; WS->BuyWhenReady.Depot = WS->Pending.Depot;
 				}
 			}
 			if (!WS->Pending.Name.IsEmpty())
@@ -954,22 +965,35 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			break;
 		}
 		if (WS->Pending.bOn && FPlatformTime::Seconds() - WS->Pending.Since > 3.0) { WS->Pending.bOn = false; }
-	}
+}
+
+// ---- the train that waits for its line: bought when the player has finished giving the line its stations ----
+if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
+{
+		const FWbVmLine* Line = M.Lines.FindByPredicate([&](const FWbVmLine& X) { return X.SimId == WS->BuyWhenReady.Line; });
+		if (!Line) { WS->BuyWhenReady.bOn = false; }
+		else if (Ui->LineEdit != Line->Id)
+		{
+			WS->BuyWhenReady.bOn = false;
+			wb::Command Buy = wb::cmd::buy_train(Line->SimId, WS->BuyWhenReady.Depot);
+			Buy.company = WS->Company;
+			const wb::Plan Plan = Sim->Plan(Buy);
+			if (Plan.ok())
+			{
+				Sim->Submit(Buy);
+				Ui->ShowSnack(TEXT("check"), 2, TEXT("Train bought for ") + Line->Name, TEXT("\u2212") + WbFmt::Money(Plan.cost), FString(), FString(), 5.0f);
+			}
+			else
+			{
+				const FString Why = Line->Stops.Num() < 2 ? FString(TEXT("The train was not bought: its line needs two stations. Add stops, then Add a train.")) : TEXT("The train was not bought. ") + Sentence(Plan.first_error());
+				Ui->ShowSnack(TEXT("warning"), 0, Why, FString(), FString(), FString(), 7.0f);
+			}
+		}
+}
 }
 
 // ------------------------------------------------------------------------------------------------ what the player asks for
 
-namespace
-{
-	/** The simulation's reason as a sentence a player reads. */
-	FString Sentence(wb::Err Code)
-	{
-		if (Code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
-		if (Code == wb::Err::NotEnoughMoney) { return TEXT("There is not enough money for this."); }
-		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Code));
-		return Text.Left(1).ToUpper() + Text.Mid(1) + TEXT(".");
-	}
-}
 
 bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem)
 {
@@ -1357,16 +1381,18 @@ FVector UWbUiSubsystem::LiveEye(const FString& LiveId, const FVector& Target, co
 
 void UWbUiSubsystem::CoreCommand(const TArray<FString>& A)
 {
-	// core track X0 Y0 X1 Y1 [late]     track dragged between two points, tiles (the tile's middle)
+	// core track X0 Y0 X1 Y1 [late]     track dragged from the west edge of one tile to the west edge of another
 	// core remove X0 Y0 X1 Y1
 	// core platform X Y ew|ns LENGTH
 	// core depot X Y n|e|s|w            the edge its track leaves by
 	// Each is planned first, as the world's tools do; the plan's price or its problems go to the log and to expect.txt.
 	if (!Sim || !WS || A.Num() < 4) { return; }
 	const FString& What = A[1];
-	auto Mm = [&](int32 i) { return FMath::RoundToInt((FCString::Atof(*A[i]) + 0.5f) * 8000.0f); };
+	// A track node is the middle of a tile edge: the west edge of tile (x, y) is at (8 x, 8 y + 4) metres.
+	auto MmX = [&](int32 i) { return FCString::Atoi(*A[i]) * 8000; };
+	auto MmY = [&](int32 i) { return FCString::Atoi(*A[i]) * 8000 + 4000; };
 	wb::Command Command;
-	if ((What == TEXT("track") || What == TEXT("remove")) && A.Num() >= 6) { Command = Sim->DragTrack(Mm(2), Mm(3), Mm(4), Mm(5), A.Contains(TEXT("late")), What == TEXT("remove")); }
+	if ((What == TEXT("track") || What == TEXT("remove")) && A.Num() >= 6) { Command = Sim->DragTrack(MmX(2), MmY(3), MmX(4), MmY(5), A.Contains(TEXT("late")), What == TEXT("remove")); }
 	else if (What == TEXT("platform") && A.Num() >= 6) { Command = Sim->Platform(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("ns"), FCString::Atoi(*A[5])); }
 	else if (What == TEXT("depot") && A.Num() >= 5) { Command = Sim->Depot(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("e") ? 1 : A[4] == TEXT("n") ? 2 : A[4] == TEXT("w") ? 3 : 0); }
 	else { return; }
@@ -1378,8 +1404,8 @@ void UWbUiSubsystem::CoreCommand(const TArray<FString>& A)
 	const bool bEmpty = Plan.items.empty() && Plan.cost == 0;
 	if (!Plan.ok())
 	{
-		Result = TEXT("refused:");
-		for (const wb::PlanProblem& Pr : Plan.problems) { Result += FString::Printf(TEXT(" %s at %d %d;"), UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Pr.code)), Pr.x, Pr.y); }
+		Result = FString::Printf(TEXT("refused, %d problems, the first:"), int32(Plan.problems.size()));
+		for (int32 i = 0; i < int32(Plan.problems.size()) && i < 2; ++i) { const wb::PlanProblem& Pr = Plan.problems[i]; Result += FString::Printf(TEXT(" %s at %d %d;"), UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Pr.code)), Pr.x, Pr.y); }
 	}
 	else if (bEmpty) { Result = TEXT("nothing to build (the tool returned an empty command)"); }
 	else

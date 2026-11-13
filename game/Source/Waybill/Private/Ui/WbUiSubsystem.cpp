@@ -847,8 +847,10 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			{
 				// xmouse ui:<name>: the middle of a named control of the frame last drawn (a button by its label, with
 				// underscores for spaces; "buy"; "stock:<vehicle id>"; "line name")
-				const FString Name = Arg.Mid(3).Replace(TEXT("_"), TEXT(" "));
-				if (const FWbRect* R = Ui->Marks.Find(Name)) { XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f); }
+				const FString Raw = Arg.Mid(3), Name = Raw.Replace(TEXT("_"), TEXT(" "));
+				const FWbRect* R = Ui->Marks.Find(Raw);
+				if (!R) { R = Ui->Marks.Find(Name); }
+				if (R) { XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f); }
 				else { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no control named '%s' on screen"), *Name); ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: no control named '%s' on screen"), ScriptLine, *Name)); ++ExpectFailed; }
 			}
 			else if (Arg.StartsWith(TEXT("win:")) && A.Num() > 3)

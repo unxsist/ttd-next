@@ -130,6 +130,10 @@ struct FWbUiWorldState
 	// A line that was asked for and has not appeared in a snapshot yet, and what to do with it when it does.
 	struct FPendingLine { bool bOn = false; TArray<int32> Types; uint32 Depot = 0xFFFFFFFFu; FString Name; double Since = 0.0; TSet<uint32> Known; };
 	FPendingLine Pending;
+	// A train asked for with a new line: the simulation sells a train only for a line with two stops, so it
+	// is bought when the player has given the line its stations and finishes.
+	struct FBuyWhenReady { bool bOn = false; uint32 Line = 0xFFFFFFFFu, Depot = 0xFFFFFFFFu; };
+	FBuyWhenReady BuyWhenReady;
 	// Where a new game opens: the largest town (until the simulation publishes its towns: the thickest cluster of houses).
 	FVector2D MainPlace = FVector2D::ZeroVector;
 	bool bHaveMainPlace = false, bCameraPlaced = false;

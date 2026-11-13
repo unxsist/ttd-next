@@ -77,6 +77,9 @@ public:
 private:
 	struct FRun { int32 A = 0, B = 0; double K = 0.0; uint8 Variant = 0; };
 	void BuildPlain(const FWbRailCurve& Curve, double From, double To, const wb::Map& Map, uint32 Seed);
+	bool bSidingLine = false;        // the line being laid ends at a buffer stop
+	bool bHaveSidingPanel = false;   // track_panel_siding_2m is imported
+	bool bHaveFrog26 = false;        // track_frog_26 is imported
 	void BuildJunction(const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const wb::present::Junction& Junction, TMap<int32, FVector2D>& Trim);
 	uint8 VariantAt(const wb::Map& Map, const FVector& Mid, const FVector& Tan, uint8 LayerA, uint8 LayerB) const;
 	void Flush(AActor* Owner);

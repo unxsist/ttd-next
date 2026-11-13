@@ -366,6 +366,7 @@ ONormal = normalize(float3(VN.x - nrm.x * strength, VN.y + nrm.y * strength, VN.
 ORough = saturate(orm.g);
 OAO = lerp(1.0, orm.r, 0.8);
 OVeg = veg;
+OSnowScale = saturate(sd * 2.5 + 0.1);          // no snow under the water
 return saturate(col);
 """
 
@@ -383,8 +384,9 @@ def build_terrain(mpc, season_surface, arrays, covers):
               ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("CropGrowth", g.mpc(mpc, "CropGrowth")),
               ("CropRipe", g.mpc(mpc, "CropRipe")), ("Stubble", g.mpc(mpc, "Stubble")), ("RapeBloom", g.mpc(mpc, "RapeBloom")),
               ("Flowers", g.mpc(mpc, "Flowers")), ("NormalStrength", g.scalar("NormalStrength", 1.0))]
-    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1)])
-    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn})
+    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1), ("OSnowScale", F1)])
+    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn,
+                                     "SnowScale": (c, "OSnowScale")})
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)

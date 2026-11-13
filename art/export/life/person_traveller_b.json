@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 751212,
+ "bytes": 875004,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a woman in a green jacket and a long mauve skirt with a bag",
@@ -36,13 +36,13 @@
   "fps": 30,
   "bounds": {
    "min": [
-    -0.3397,
-    -1.13,
-    -0.0386
+    -0.3246,
+    -0.9455,
+    -0.0332
    ],
    "max": [
     0.3769,
-    0.5034,
+    0.5129,
     1.9416
    ]
   },
@@ -65,8 +65,8 @@
     "stride_m": 1.1057,
     "speed_mps": 1.07,
     "foot_slide_cm_per_frame": {
-     "max": 0.066,
-     "mean": 0.006
+     "max": 0.088,
+     "mean": 0.007
     }
    },
    {
@@ -78,6 +78,6 @@
     "rise_m": 0.2859
    }
   ],
-  "exr_readback_error_m": 0.000488
+  "exr_readback_error_m": 0.000244
  }
 }

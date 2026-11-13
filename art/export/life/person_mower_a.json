@@ -10,9 +10,9 @@
    -0.0119
   ],
   "max": [
-   0.3532,
-   0.2364,
-   1.7181
+   0.3534,
+   0.2618,
+   1.7244
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 716356,
+ "bytes": 716876,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a mower in shirt sleeves and a waistcoat with a scythe",
@@ -42,8 +42,8 @@
    ],
    "max": [
     1.1362,
-    0.4167,
-    1.7324
+    0.4421,
+    1.7321
    ]
   },
   "clips": [

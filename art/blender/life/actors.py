@@ -252,10 +252,10 @@ CAST = [
          bind=SIT_D, extra_parts=[reins], notes=SEAT_NOTE,
          clips=[clip("drive", 120, lambda H, st: m2.sit(H, 120, seed=61, drive=True), face=True), clip("sit", 240, lambda H, st: m2.sit(H, 240, seed=62), face=True)]),
     dict(id="person_traveller_a", sex="m", height=1.75, seed=71, about="a man in tweed with a leather suitcase", outfit=dict(people.WALK_M), carry=[("suitcase", 1, "leather")],
-         clips=[idle_c(220, 71, "watch", carry=1), walk_c(35, 1.40, "man", 71, carry=1), step_c(66, seed=71, lead="r")]),
+         clips=[idle_c(220, 71, "watch", carry=1), walk_c(35, 1.40, "man", 71, carry=1), step_c(66, seed=71, lead="l")]),      # the free hand takes the rail
     dict(id="person_traveller_b", sex="f", height=1.65, seed=72, about="a woman in a green jacket and a long mauve skirt with a bag", outfit=dict(people.WALK_F),
          carry=[("bag", -1, "leather")],
-         clips=[idle_c(260, 72, "hat", carry=-1), walk_c(31, 1.16, "woman", 72, carry=-1), step_c(70, seed=72)]),
+         clips=[idle_c(260, 72, "hat", carry=-1), walk_c(31, 1.16, "woman", 72, carry=-1), step_c(70, seed=72, lead="r")]),
     dict(id="person_child_b", sex="m", height=1.32, head_k=1.16, seed=32, about="a boy of about ten in a shirt, short trousers and a cap",
          outfit=dict(top="shirt", top_paint="cream", sleeve="cream", lower_paint="brown", hat="flatcap", hat_paints=("tweed", "tweed", "red"), hair_paint="hair_fair",
                      shoes="leather_dark", collar=None, skin="skin_fair"),

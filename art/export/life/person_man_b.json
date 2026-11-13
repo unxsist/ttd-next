@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 738960,
+ "bytes": 738804,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a working man in a brown tweed jacket, a tan waistcoat and a flat cap",
@@ -37,12 +37,12 @@
   "bounds": {
    "min": [
     -0.3961,
-    -0.513,
-    -0.0135
+    -0.4598,
+    -0.0147
    ],
    "max": [
     0.41,
-    0.4931,
+    0.5122,
     1.6927
    ]
   },
@@ -65,8 +65,8 @@
     "stride_m": 1.3434,
     "speed_mps": 1.12,
     "foot_slide_cm_per_frame": {
-     "max": 0.059,
-     "mean": 0.004
+     "max": 0.061,
+     "mean": 0.005
     }
    },
    {

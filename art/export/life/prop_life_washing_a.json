@@ -1,0 +1,59 @@
+{
+ "id": "prop_life_washing_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.0329,
+   -0.0302,
+   0.8634
+  ],
+  "max": [
+   1.9,
+   0.2402,
+   1.9605
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2772,
+ "materials": [
+  "m_prop_life_washing_a"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 825996,
+ "problems": [],
+ "notes": "Animated (vertex animation): washing on a line, moving in the wind. One mesh; the origin is the middle of the line on the ground and the line runs along X, as in prop_life_clothesline_bare, which it hangs on. The wind blows towards +Y. The .glb is frame 0 of `wind`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
+ "about": "washing on a line: a sheet, a shirt, long johns, a red cloth and a towel",
+ "hangs_on": "prop_life_clothesline_bare",
+ "vat": {
+  "pos": "prop_life_washing_a_vat_pos.exr",
+  "nrm": "prop_life_washing_a_vat_nrm.png",
+  "verts": 1416,
+  "rows": 181,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -2.0329,
+    -0.0984,
+    0.8614
+   ],
+   "max": [
+    1.9,
+    0.3225,
+    1.9605
+   ]
+  },
+  "clips": [
+   {
+    "name": "wind",
+    "row": 0,
+    "frames": 180,
+    "loop": true
+   }
+  ],
+  "exr_readback_error_m": 6.1e-05
+ }
+}

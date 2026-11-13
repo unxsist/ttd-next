@@ -667,7 +667,14 @@ def build_person(spec, voxel=0.0045):
             F.ell(c + np.array([0, 0, 0.07]), (0.095, 0.13, 0.045), item[2] if len(item) > 2 else "white", cloth=0.006, frame=fr)
         elif kind == "paper":      # a folded paper held before the chest, no print
             c = (hands[1] + hands[-1]) / 2 + np.array([0, -0.02, 0.07])
-            F.box(c, (0.17, 0.012, 0.12), 0.006, "cream", R=rx(-28), cloth=0.002)
+
+            def newsprint(P, c=c):          # grey columns of print on greyish paper: what a newspaper is from across a platform. No letters.
+                o = np.full(len(P), INDEX["newsprint"], np.int32)
+                dx, dz = P[:, 0] - c[0], P[:, 2] - c[2]
+                cols = (np.abs(((dx + 0.17) % 0.085) - 0.0425) < 0.033) & (np.abs(dx) < 0.155) & (np.abs(dz) < 0.095)
+                o[cols & (np.sin(dz * 2 * np.pi / 0.017) > -0.25)] = INDEX["print"]
+                return o
+            F.box(c, (0.17, 0.012, 0.12), 0.006, newsprint, R=rx(-28), cloth=0.002)
         elif kind == "parcel":
             c = h + np.array([sd * -0.03, -0.03, 0.02])
             F.box(c, (0.10, 0.07, 0.13), 0.012, item[2] if len(item) > 2 else "sack", R=rz(15 * sd) @ rx(12), frame=fr)

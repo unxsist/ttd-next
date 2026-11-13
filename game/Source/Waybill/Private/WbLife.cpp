@@ -382,7 +382,22 @@ bool AWbLife::Stand(FAgent& A, double Dt)
 bool AWbLife::GoTo(FAgent& A, const FVector2D& To, bool bWide)
 {
 	TArray<FWbLifePathPoint> Path;
-	if (!World.FindPath(A.Now.Pos, To, Path, nullptr, bWide) || Path.Num() == 0) { return false; }
+	if (bWide)
+	{
+		// With a cart behind: whoever and whatever stands about is given a berth (a standing horse a wide one).
+		TArray<FVector3d> Standing;
+		for (const FAgent& B : Agents)
+		{
+			if (&B == &A || B.Now.bHidden || B.Speed > 0.05 || B.Role == ERole::Bird || B.Role == ERole::Duck || B.Role == ERole::Herd || B.Role == ERole::Rider || B.Role == ERole::Hen) { continue; }
+			const bool bHorse = B.Role == ERole::Draught || B.Role == ERole::Tethered;
+			if (FVector2D::DistSquared(B.Now.Pos, A.Now.Pos) > 4.0) { Standing.Add(FVector3d(B.Now.Pos.X, B.Now.Pos.Y, bHorse ? 2.2 : 1.3)); }
+		}
+		for (int32 C = 0; C < Carts.Num(); ++C) { if (C != A.Group) { Standing.Add(FVector3d(Carts[C].Pos.X, Carts[C].Pos.Y, 2.4)); } }
+		World.TempBlock(Standing);
+	}
+	const bool bFound = World.FindPath(A.Now.Pos, To, Path, nullptr, bWide);
+	if (bWide) { World.TempClear(); }
+	if (!bFound || Path.Num() == 0) { return false; }
 	A.Path = MoveTemp(Path);
 	A.PathAt = A.Path.Num() > 1 ? 1 : 0;
 	if (A.Path[0].Link >= 0) { A.PathAt = 0; }       // it stands on the foot of a link: take it
@@ -522,13 +537,64 @@ bool AWbLife::Walk(FAgent& A, double Dt)
 			}
 		}
 	}
-	const double Want = FMath::Atan2(Delta.X, Delta.Y);
+	// Whoever is in the way. A walker steps round another walker and waits for a horse or a cart that moves;
+	// a horse with a cart waits for whoever is before it (and finds another way if they stay).
+	const bool bCart = A.Role == ERole::Draught;
+	const FVector2D Fwd = Delta / Dist, Right(Fwd.Y, -Fwd.X);
+	const double Mine = bCart ? 1.0 : 0.3;
+	double Slow = 1.0, Step = 0.0;
+	const auto Meet = [&](const FVector2D& P, double R, bool bMoves)
+	{
+		const FVector2D D = P - A.Now.Pos;
+		const double Ahead = FVector2D::DotProduct(D, Fwd), Aside = FVector2D::DotProduct(D, Right);
+		const double Look = (bCart || R > 0.6) ? 3.2 + R : 1.5;
+		if (Ahead < -0.1 || Ahead > Look || FMath::Abs(Aside) > Mine + R + 0.25) { return; }
+		if (bCart || (R > 0.6 && bMoves)) { Slow = 0.0; }
+		else
+		{
+			Step += (Aside >= 0.0 ? -1.0 : 1.0) * (R > 0.6 ? 1.6 : 0.8);
+			if (Ahead < 0.55 && R <= 0.6) { Slow = FMath::Min(Slow, 0.35); }
+		}
+	};
+	for (const FAgent& B : Agents)
+	{
+		if (&B == &A || B.Now.bHidden || B.Role == ERole::Bird || B.Role == ERole::Duck || B.Role == ERole::Herd || B.Role == ERole::Rider || B.Role == ERole::Hen || B.Role == ERole::Thing) { continue; }
+		if (FMath::Abs(B.Now.Pos.X - A.Now.Pos.X) > 6.0 || FMath::Abs(B.Now.Pos.Y - A.Now.Pos.Y) > 6.0) { continue; }
+		if ((A.Partner >= 0 && &Agents[A.Partner] == &B) || (B.Partner >= 0 && &Agents[B.Partner] == &A)) { continue; }
+		const bool bHorse = B.Role == ERole::Draught || (B.Role == ERole::Tethered && B.Placed.ToString().Contains(TEXT("horse")));
+		Meet(B.Now.Pos, bHorse ? 0.9 : 0.3, B.Speed > 0.05);
+		// Nobody stops on a spot that is taken: a step short of it will do.
+		if (bLast && !bCart && B.Speed < 0.05 && Dist < 1.0 && FVector2D::DistSquared(B.Now.Pos, To) < 0.45 * 0.45) { return true; }
+	}
+	for (int32 C = 0; C < Carts.Num(); ++C)
+	{
+		if (bCart && C == A.Group) { continue; }
+		const bool bMoves = Agents.IsValidIndex(Carts[C].Horse) && Agents[Carts[C].Horse].Speed > 0.05;
+		Meet(Carts[C].Pos, 1.4, bMoves);
+	}
+	FVector2D Aim = Delta;
+	if (Step != 0.0 && Slow > 0.0)
+	{
+		const FVector2D Round = A.Now.Pos + Fwd * 1.2 + Right * FMath::Clamp(Step, -1.6, 1.6);
+		if (World.Free(Round.X, Round.Y)) { Aim = Round - A.Now.Pos; }
+	}
+	A.Held = Slow <= 0.0 ? A.Held + Dt : 0.0;
+	const double Want = FMath::Atan2(Aim.X, Aim.Y);
 	const double Err = WrapPi(Want - A.Now.Yaw);
-	const double TurnRate = A.bChild ? 4.5 : 3.6;
+	const double TurnRate = bCart ? 0.9 : A.bChild ? 4.5 : 3.6;
 	A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(Err, -TurnRate * Dt, TurnRate * Dt));
 	double Wish = A.Cruise * (FMath::Abs(Err) > 1.2 ? 0.25 : FMath::Abs(Err) > 0.6 ? 0.7 : 1.0);
 	if (bLast) { Wish = FMath::Min(Wish, FMath::Max(0.35, Dist * 1.6)); }       // ease into the last step
-	A.Speed += FMath::Clamp(Wish - A.Speed, -3.0 * Dt, 1.8 * Dt);
+	Wish *= Slow;
+	A.Speed = FMath::Max(A.Speed + FMath::Clamp(Wish - A.Speed, -3.0 * Dt, 1.8 * Dt), 0.0);
+	if (Slow <= 0.0 && A.Speed < 0.05)
+	{
+		// Waiting: on its feet, not frozen in mid stride.
+		A.Speed = 0.0;
+		PlayClip(A, EWbClip::Idle);
+		A.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
+		return false;
+	}
 	const double Move = FMath::Min(A.Speed * Dt, Dist);
 	A.Now.Pos += Heading(A.Now.Yaw) * Move;
 	A.Now.Z = World.SurfaceZ(A.Now.Pos.X, A.Now.Pos.Y);

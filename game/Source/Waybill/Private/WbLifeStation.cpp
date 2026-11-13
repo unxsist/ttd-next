@@ -178,14 +178,24 @@ void AWbLife::StepStations(double Dt)
 				const double Mid = FVector2D::DotProduct(C - Pl.Start, Pl.Along);
 				if (Mid > 0.0 && Mid < Pl.Length) { LastAlong = Mid; S.Van = Pl.At(Mid, 2.9); }
 				if (!V.bCoach) { continue; }
-				for (const double End : { -1.0, 1.0 })
+				// A compartment coach has a door to every compartment: the sidecar's door_* anchors where it has them
+				// (either side: only how far along counts), a door every two metres between the ends otherwise.
+				TArray<double> Doors;
+				if (const FWbAssetInfo* Info = FWbAssets::Get().Find(V.Asset))
 				{
-					const double Along = FVector2D::DotProduct(C + F * (End * (V.Length * 0.5 - 1.7)) - Pl.Start, Pl.Along);
+					for (const auto& Anchor : Info->Anchors) { if (Anchor.Key.ToString().StartsWith(TEXT("door"))) { Doors.AddUnique(FMath::RoundToDouble(Anchor.Value.Y * 20.0) / 20.0); } }
+				}
+				if (Doors.Num() == 0) { for (double Y = -(V.Length * 0.5 - 1.7); Y <= V.Length * 0.5 - 1.69; Y += 2.0) { Doors.Add(Y); } }
+				for (const double Y : Doors)
+				{
+					const double Along = FVector2D::DotProduct(C - F * Y - Pl.Start, Pl.Along);       // the asset's +Y is its rear
 					if (Along < 1.0 || Along > Pl.Length - 1.0) { continue; }
 					S.DoorsOnPlatform.Add(Pl.At(Along, StandAcross));
 					S.DoorsInTrain.Add(Pl.At(Along, CoachSide));
 				}
 			}
+			S.DoorTakers.Init(0, S.DoorsOnPlatform.Num());
+			S.DoorBusy.Init(-1, S.DoorsOnPlatform.Num());
 			// When it leaves, if its line says how long it stands.
 			S.LeavesIn = -1.0;
 			if (Rail)
@@ -217,7 +227,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 	FStation& S = Stations[A.Group];
 	const FWbLifePlatform& Pl = World.Platforms[S.Platform];
 	const double FaceTrack = YawOf(-Pl.Side);
-	const bool bDoorsOpen = S.Train != 0 && S.Stood > 1.5 && (S.LeavesIn < 0.0 || S.LeavesIn > 3.0) && S.DoorsOnPlatform.Num() > 0;
+	const bool bDoorsOpen = S.Train != 0 && S.Stood > 1.0 && (S.LeavesIn < 0.0 || S.LeavesIn > 3.0) && S.DoorsOnPlatform.Num() > 0;
 	const auto TakePlace = [&]() -> bool
 	{
 		TArray<int32, TInlineAllocator<64>> FreePlaces;
@@ -253,7 +263,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		{
 			A.Serial = S.Arrivals;       // decide once per train
 			// Most are here for this train; a few are waiting for somebody, or for the next.
-			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 4.5); A.Door = -2; ++S.Meant; }
+			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.1, 3.0); A.Door = -2; ++S.Meant; }
 		}
 		if (A.Door == -2)
 		{
@@ -266,14 +276,15 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 				double BestD = 1e9;
 				for (int32 D = 0; D < S.DoorsOnPlatform.Num(); ++D)
 				{
-					const double Dist = FVector2D::Distance(S.DoorsOnPlatform[D], A.Now.Pos) + double((A.Seed >> (D & 15)) & 3u);
+					// The nearest door that is not already spoken for: one or two to a door, never a crowd at one.
+					const double Dist = FVector2D::Distance(S.DoorsOnPlatform[D], A.Now.Pos) + (S.DoorTakers[D] >= 2 ? 100.0 : S.DoorTakers[D] * 2.5);
 					if (Dist < BestD) { BestD = Dist; Best = D; }
 				}
-				const FVector2D Stand = S.DoorsOnPlatform[Best] + Pl.Along * Range(A.Rng, -0.5, 0.5) + Pl.Side * Range(A.Rng, 0.0, 0.5);
+				const FVector2D Stand = S.DoorsOnPlatform[Best] + Pl.Side * (S.DoorTakers[Best] * 0.75);       // the second stands behind the first
 				bool bGo = false;
 				if (World.Clear(A.Now.Pos, Stand)) { GoStraight(A, Stand); bGo = true; }
 				else { bGo = GoTo(A, Stand); }
-				if (bGo) { A.Door = Best; LeavePlace(); A.Stage = ToCoach; return; }
+				if (bGo) { A.Door = Best; ++S.DoorTakers[Best]; A.Visitor = -1; LeavePlace(); A.Stage = ToCoach; return; }
 				A.Patience = 1.0;       // no way through just now: try again in a moment
 			}
 		}
@@ -309,24 +320,26 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		return;
 	case ToCoach:
 		if (S.Train == 0 || (S.LeavesIn >= 0.0 && S.LeavesIn < 1.2)) { A.Door = -1; GoBack(); return; }      // too late: it is going
-		if (Walk(A, Dt) && S.DoorsInTrain.IsValidIndex(A.Door))
-		{
-			if (Render.Kind(A.Kind).Has(EWbClip::StepUp))
-			{
-				// To the edge before the door; the step-up clip does the rest.
-				GoStraight(A, S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide) + Pl.Along * Range(A.Rng, -0.3, 0.3));
-				A.Stage = AtTheStep;
-			}
-			else
-			{
-				GoStraight(A, S.DoorsInTrain[A.Door]);
-				A.Stage = Boarding;
-			}
-		}
+		if (Walk(A, Dt) && S.DoorsInTrain.IsValidIndex(A.Door)) { StopAt(A, 0.3, EWbClip::Idle, true, FaceTrack); A.Stage = AtTheStep; }
 		return;
 	case AtTheStep:
-		if (S.Train == 0) { A.Door = -1; GoBack(); return; }
-		if (A.Do == EDo::Walk) { if (Walk(A, Dt)) { StopAt(A, 0.45, EWbClip::Idle, true, FaceTrack); } return; }
+		if (S.Train == 0 || !S.DoorBusy.IsValidIndex(A.Door)) { A.Door = -1; GoBack(); return; }
+		if (A.Visitor != 1)
+		{
+			// One at a time through a door: whoever is second waits behind.
+			if (S.DoorBusy[A.Door] < 0)
+			{
+				S.DoorBusy[A.Door] = Index;
+				A.Visitor = 1;
+				if (Render.Kind(A.Kind).Has(EWbClip::StepUp)) { GoStraight(A, S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide)); }
+				else { GoStraight(A, S.DoorsInTrain[A.Door]); A.Stage = Boarding; }
+				return;
+			}
+			Stand(A, Dt);
+			A.Timer = FMath::Max(A.Timer, 0.3);
+			return;
+		}
+		if (A.Do == EDo::Walk) { if (Walk(A, Dt)) { StopAt(A, 0.35, EWbClip::Idle, true, FaceTrack); } return; }
 		if (Stand(A, Dt))
 		{
 			const FWbLifeKind& K = Render.Kind(A.Kind);
@@ -347,6 +360,8 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			A.Speed = 0.0;
 			A.Stage = Aboard;
 			A.Serial = S.Arrivals;
+			if (S.DoorBusy.IsValidIndex(A.Door) && S.DoorBusy[A.Door] == Index) { S.DoorBusy[A.Door] = -1; }
+			A.Visitor = -1;
 			A.Door = -1;
 			++S.Boarded;
 		}
@@ -361,6 +376,8 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			A.Speed = 0.0;
 			A.Stage = Aboard;
 			A.Serial = S.Arrivals;
+			if (S.DoorBusy.IsValidIndex(A.Door) && S.DoorBusy[A.Door] == Index) { S.DoorBusy[A.Door] = -1; }
+			A.Visitor = -1;
 			A.Door = -1;
 		}
 		return;
@@ -368,14 +385,23 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		// Comes off the next train to stop here.
 		if (S.Train != 0 && A.Serial != S.Arrivals && S.DoorsInTrain.Num() > 0)
 		{
-			if (A.Door < 0) { A.Door = FMath::Min(int32(Rand01(A.Rng) * S.DoorsInTrain.Num()), S.DoorsInTrain.Num() - 1); A.Patience = Range(A.Rng, 2.0, 11.0); }
+			if (A.Door < 0)
+			{
+				for (int32 Try = 0; Try < 8; ++Try)
+				{
+					A.Door = FMath::Min(int32(Rand01(A.Rng) * S.DoorsInTrain.Num()), S.DoorsInTrain.Num() - 1);
+					if (S.DoorTakers[A.Door] == 0) { break; }
+				}
+				++S.DoorTakers[A.Door];
+				A.Patience = Range(A.Rng, 1.0, 7.0);
+			}
 			A.Patience -= Dt;
 			if (A.Patience <= 0.0 && S.Stood > 2.0 && (S.LeavesIn < 0.0 || S.LeavesIn > 4.0))
 			{
 				A.Serial = S.Arrivals;
 				++S.Alighted;
 				A.Now.bHidden = false;
-				A.Now.Pos = S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide - 0.2);
+				A.Now.Pos = S.DoorsInTrain[A.Door] + Pl.Side * 0.3;       // in the doorway
 				A.Now.Yaw = YawOf(Pl.Side);
 				PlayClip(A, EWbClip::Walk);
 				A.Now.Z = World.SurfaceZ(S.DoorsOnPlatform[A.Door].X, S.DoorsOnPlatform[A.Door].Y);
@@ -601,6 +627,8 @@ void AWbLife::StepCart(FAgent& H, int32 CartIndex, double Dt)
 	if (H.Do == EDo::Walk)
 	{
 		H.Patience -= Dt;
+		// Held up for more than a few seconds: another way round whoever stands there.
+		if (H.Held > 4.0 && H.Path.Num() > 0) { const FVector2D To = H.Path.Last().P; H.Held = 0.0; GoTo(H, To, true); }
 		if (Walk(H, Dt) || H.Patience <= 0.0) { StopAt(H, Range(H.Rng, 40.0, 150.0), EWbClip::Idle); }
 	}
 	else if (Stand(H, Dt))

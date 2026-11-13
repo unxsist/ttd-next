@@ -91,6 +91,13 @@ Interface (interactive): click a train, the station or a house to open its windo
 camera's); H hides the world labels, C follows the train of the front window, L lines, V vehicles,
 B finances, Space and + - for time, F1 Why?, P postcard mode, Esc puts away the smallest thing.
 
+Open, cut when the fix pass ended (13 November), for whoever takes the life further:
+
+- Not seen in motion by its engineer: the default view from 900 m, the birds, the porter's push, the guard's flag, a figure on the footbridge stairs (the stair line is a guess from the sidecar), the wheels' direction of spin.
+- Getting down from a train has no clip (people appear in a doorway and walk off); coach doors are spaced every 2 m along the side (no `door_*` anchors exist); the log's "boarded" count only counts figures that have `step_up`.
+- Avoidance is the simplest that works: walkers step round each other and wait for a moving cart, carts wait and plan round whoever stands; nothing better than that. Dogs only sit or stand, seated people never get up, three carts have no horse in reach of their hitch and stay parked.
+- No levels of detail (2,900 triangles a figure); routes are planned on the game thread (0.3 to 1 ms each); cost numbers are from the editor binary on a shared machine.
+
 ## Notes that save time
 
 - **Coordinates.** Map and Blender space are the same (metres, x east, y north, z up). Unreal is

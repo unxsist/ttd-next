@@ -8,8 +8,6 @@ Sizes are pixels at the **2560 x 1440 reference** and UI scale 100 %.
 
 ## 1. Principles
 
-the two verdicts come first. Everything below follows from them.
-
 1. **Era-neutral.** The same interface sits over a steam train in 1905 and a maglev in 2050. No themed material
    of any kind: no paper, brass, enamel, leather, wood, ornament, no serif or vintage type. The era shows only in
    **content**: the picture in a news item is an engraving in 1905, a photograph in 1960, a digital image in 2040.
@@ -27,10 +25,23 @@ the two verdicts come first. Everything below follows from them.
    world stays the most colourful thing on screen. Colour in the interface always means something.
 6. **Plain language.** A non-gamer who loves OpenTTD must understand every label without a manual. Every state
    can be asked "Why?" and answers in one sentence with the fix one click away.
+7. **Calm by default.** The game opens on the world with three slim things: the top bar, the build bar and a
+   small mini-map. **No window, no pinned live view, no news, no goal chip, no callout.** Everything else is on
+   screen for one of two reasons: the player did something (clicked a train, pressed a key), or something
+   really happened in the simulation (a train cannot find its way). Dense is right **inside a window the player
+   opened**; it is wrong on the screen the player did not ask for. A layout made to show the interface off (the
+   showcase: `-wbdemo` in the game, `&demo` in the prototype) is for stills and is never what a player starts
+   with.
+8. **Anchored to the world.** Whatever points at something in the world belongs to that thing, not to the
+   screen: it has a place in the world, moves with it, and is gone when the thing is. Section 4.4.
+9. **Only what is true.** A figure on screen comes from the simulation. What the simulation cannot answer yet is
+   left out or shown as a dash, never filled with a plausible number; sample figures are allowed only inside a
+   window the player opened, and its title says so. No invented alerts, ever.
 
-Four questions decide whether a screen is done: Does it look like a top-tier PC game, or like a phone app or a
+Six questions decide whether a screen is done: Does it look like a top-tier PC game, or like a phone app or a
 web dashboard? Is anything bigger than it needs to be? Is anything themed or ornamental? Would it look right
-over a maglev?
+over a maglev? Is anything on screen that the player did not ask for and the simulation did not cause? Does
+anything that points at the world stay put when the camera moves?
 
 ## 2. Tokens
 
@@ -211,8 +222,8 @@ opacity and takes no input. Class names are those in `ui/prototype/css/component
 | **Tooltip** `.tip` | `pane-over`, 6 x 8 padding, max 280: title 12/600 with the hotkey chip at the right, one or two sentences in `text-2`, optional last line for a cost | Appears after 350 ms, at once between neighbours; never takes the pointer; hides on any click, key or wheel |
 | **Toast** `.toast` | 320 wide under the top bar at the right: picture 72 x 48, kicker 11, headline 13/600, a 2 px timer hairline | Slides in, hover (nudges 2 px), click opens the Gazette, right-click dismisses, leaves after 9 s |
 | **Snack** `.snack` | One line, 32 high, above the build bar: icon, what happened, the amount, an Undo button with its hotkey, timer hairline | Replaces the previous one; leaves after 7 s |
-| **Callout** `.callout` | A 24 high rounded chip attached to something in the world by a hairline and a dot: Why? icon and one short sentence | Hover (accent border, lifts 1 px); click opens the Why? inspector |
-| **World label** `.wlabel` | 20 high chip on the world: icon or line code, name, one figure | Hover (accent contour), press; click opens the window, right-click a menu |
+| **Callout** `.callout` | A 24 high rounded chip attached to something in the world by a hairline and a dot (4.4): Why? icon and one short sentence the simulation reports. Off screen it becomes a 26 px arrow chip at the screen edge | Hover (accent border); click opens the Why? inspector; the arrow chip takes the camera there |
+| **World label** `.wlabel` | 20 high chip standing above its thing on a 10 px leader with a dot at the foot (4.4): icon or line code, name, at most one figure the simulation gives (a train's speed) | Under the pointer or selected (accent contour and leader); click opens the window; fades in and out |
 | **Pill** `.pill`, **code** `.code` | Pill 16 high, radius 3, the line colour with its name. Code 14 high, the line's letter | Pill is clickable where it leads to the line: hover brightens |
 | **Badge** `.badge` | 14 high, 10/600 upper case | New (accent), plus positive, negative, warning and quiet variants |
 | **Hotkey chip** `.key` | 15 high, 10/600 | None |
@@ -244,17 +255,24 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
 
 ### 4.1 Docked parts
 
-- **Top bar**: full width, flush, 36 high. Left: company mark and name, balance (14/600) with this year's change.
-  Centre: season icon, date with a four-segment year line under it (the current season's segment fills in
-  accent), speed control. Right: next goal with progress, Why? mode, notifications with a count, postcard mode,
-  menu. The three groups stay left, centred and right at any width.
+- **Top bar**: full width, flush, 36 high. Left: company mark and name, balance (14/600) with this year's change
+  (no balance while the company keeps no accounts: a sandbox). Centre: season icon, date with a four-segment
+  year line under it (the current season's segment fills in accent), speed control. Right: Why? mode,
+  notifications, postcard mode, menu; the next goal with its progress stands left of them **only once there is
+  a goal**, and the bell carries a count **only while the simulation reports something**. The three groups stay
+  left, centred and right at any width.
 - **Build bar**: centred, 8 px above the bottom edge. Select, eight build tools (digits 1 to 8), a divider, the
   five windows a player opens most (letters). The active tool shows an accent bar on its top edge.
 - **Tool options**: a 38 high strip directly above the build bar, only while a tool is active: the tool's
   options (Q W E R T), then what is being built and **the cost as you go** ("£120 per tile" at rest,
   "14 tiles · £1,680" while dragging, and the same figures at the pointer).
-- **Mini-map**: bottom left, 236 wide, mode tabs Map, Lines, Cargo, Owners, zoom and full-map buttons.
-- **News toasts**: stack under the top bar at the right. **Snack**: centred, above the tool options.
+- **Mini-map**: bottom left, small: 178 square, the map and nothing else. North is up; the land is drawn from
+  the simulation's map (ground, woods, water, railway, stations, buildings), a white outline is what the camera
+  sees, a dot is a train. A click or a drag takes the camera there. The mode tabs (Map, Lines, Cargo, Owners),
+  zoom and the full map belong to the larger mini-map (236 wide) the showcase still shows; they come back when
+  there is something for them to show.
+- **News toasts**: stack under the top bar at the right, and only for news the simulation made. **Snack**:
+  centred, above the tool options.
 - A **safe frame**: on screens wider than 21:9 the docked parts stay inside a centred 21:9 frame unless the
   player chooses "HUD across the whole screen". (A rule for the game; the prototype does not build it.)
 
@@ -274,6 +292,10 @@ network diagram, postcard mode, main menu, new game, settings, pause menu. All a
   title, tabs and footer stay put.
 - At most one modal at a time, plus the menus and popovers it opens.
 
+- A new window never opens on top of another one or over the middle of the view: station and town windows take
+  the left column under the top bar, a vehicle the right; when the place is taken the window goes below what is
+  there, or beside it.
+
 ### 4.3 UI scale and resolutions
 
 Effective scale = automatic scale x the player's **interface size** setting (75 % to 150 % in steps of 5).
@@ -290,20 +312,59 @@ Icons are stored at 96 px and never scaled up. All sizes in this document multip
 are then **rounded to whole pixels**, so hairlines stay one physical pixel at every scale (at 150 % and above,
 borders may become 2 px; hairlines inside a pane stay 1 px).
 
+### 4.4 Anchored to the world
+
+Place names, station names, vehicle tags, callouts, hover tags, selection marks: everything that points at a
+thing in the world.
+
+- **A place in the world, never on the screen.** Each has an anchor in the world (the roof of the station
+  building, the roof nearest the middle of a village, the top of an engine) or follows a moving thing. The
+  anchor is projected to the screen **every frame, with the camera that draws that frame**, after the camera
+  has moved; the foot of the label is put on the nearest whole pixel and the label hangs off it rigidly. A
+  label may never lag the picture by a frame or swim against it.
+- **Above the thing, on a short leader.** The chip stands 10 px above its anchor (a callout 22 px) on a hairline
+  with a dot at its foot, so it never covers what it names.
+- **Off screen: gone.** A label whose anchor leaves the screen is put away, not held at the edge. The one
+  exception is an alert: it leaves a 26 px arrow chip at the screen edge that points toward the thing, and a
+  click on it takes the camera there.
+- **Thinning with distance.** A town reads from as far as the camera goes; a station only within 1,300 m of
+  the camera; **a vehicle shows its tag only under the pointer or while it is selected** (its window or its
+  live view is open, or the camera follows it). A selected thing's label has the accent contour.
+- **Never overlapping.** When two labels would touch, the more important stays (under the pointer, then an
+  alert, then selected, then town, station, vehicle) and the other is put away until there is clear room again.
+- **Fade, never pop.** A label comes and goes in 140 ms.
+- **Part of the world for the mouse too.** A label is not a pane: it never takes the wheel or a drag, and a
+  click on it is a click on the thing it names. A click on a thing (or its label) opens its window; a drag
+  that starts on it is the camera's.
+- **Hover.** Pointing at a train, a station or a house of the village raises its tag (for a train: over the
+  coach under the pointer). What is under the pointer is asked again every frame, not only when the mouse
+  moves: when the camera carries the thing out from under a still pointer, its tag goes with it.
+- **One key, H, puts every world label away** and brings them back.
+- **Tooltips are for controls.** A tooltip belongs to a control of the interface and stays with that control.
+  Nothing in the world has a tooltip: what the world has to say is on its tag, which is anchored. So no tooltip
+  can be left behind when the world moves.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build
   tools are the digits **1 to 8** in bar order; the options of the active tool are **Q W E R T** in strip order,
   so every build action is "a digit, then a letter" under the left hand. Windows are letters that name them:
-  **V** vehicles, **L** lines, **F** finances, **G** the Gazette, **N** network diagram, **M** full map,
-  **P** postcard mode.
+  **V** vehicles, **L** lines, **B** finances ("the books"), **G** the Gazette, **N** network diagram, **M** full
+  map, **P** postcard mode. **H** hides and shows every world label; **C** makes the camera follow the vehicle of
+  the front window.
+- **The camera's keys are the camera's.** W A S D and the arrows pan, Q and E turn, R and F tilt, Z and X zoom,
+  Home returns. No window or tool takes one of these while no tool is in hand (finances was F and opened over a
+  tilt: now B). With a tool in hand Q W E R T are its options, as above.
 - **Time:** Space pauses and resumes; **+** and **-** change speed.
 - **Undo:** Ctrl+Z, redo Ctrl+Y or Ctrl+Shift+Z. Every build, removal, purchase and line change can be undone;
   the snack says what it cost and what undo gives back on the current difficulty.
 - **Escape and right-click put away the smallest thing first:** an open menu, then a popover, then a modal,
   then the active tool, then Why? mode, then the front-most unpinned window; with nothing left, Escape opens the
-  pause menu. Right-click on a window title closes that window; right-click on a row or a world label opens
-  its menu; right-click on the world puts the tool away.
+  pause menu. Right-click on a window title closes that window; right-click on a row opens its menu;
+  right-click on the world puts the tool away (and with no tool in hand turns the camera).
+- **A click on the world** that is not a drag (the pointer moved no more than 4 px between press and release)
+  opens the thing under it: a train, a station, a house of the village, or any world label. With a tool in
+  hand a click builds and opens nothing.
 - **Mouse wheel:** zooms the world; over a pane it scrolls that pane and never the world; over a slider it steps
   the slider; over the mini-map it zooms the mini-map.
 - **Why?:** F1 turns the pointer into the Why? cursor; the next click on anything explains it.
@@ -320,7 +381,9 @@ What the prototype builds of this: every hotkey above, the Escape and right-clic
 mode, the wheel on sliders, arrow keys and Enter in menus, and **any key shown on a button works where that
 button is on top** (Enter for the primary action, Esc for Back, the letters in the main menu). Specified here but
 not built in the prototype: arrow keys in tabs, lists and tables, wheel zoom on the mini-map, focus moving into
-and out of modals, rebinding keys, line patterns.
+and out of modals, rebinding keys, line patterns; and everything of 4.4 that needs a camera (the prototype's
+world is a still picture, so its labels are fixed to that picture; it starts calm and shows a vehicle's tag only
+while the vehicle is selected). The game builds 4.4 in full: `game/Source/Waybill/Private/Ui/WbUiWorld.cpp`.
 
 ## 6. Writing
 

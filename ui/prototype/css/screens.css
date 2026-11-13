@@ -84,6 +84,10 @@
 button.wlabel, button.callout { border: 0; outline: none; font-family: inherit; }
 button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 .why-mode .wlabel { box-shadow: 0 0 0 1px var(--accent), 0 2px 8px rgba(0, 0, 0, .3); }
+/* Calm by default: no goal chip, no count on the bell, no callout, names without numbers, and a vehicle's tag
+   only while it is selected. The showcase (&demo) shows them all. */
+.calm .tb-btn.goal, .calm .tb-btn.goal + .sep-v, .calm #topbar .ibtn .dot, .calm .callout, .calm .wlabel .n,
+.calm .wlabel.k-vehicle:not(.sel) { display: none; }
 .hide-ui #ui > *:not(.postcard) { opacity: 0; pointer-events: none; transition: opacity 200ms; }
 
 /* ---------- Live view (a second camera; a stand-in picture here) ---------- */

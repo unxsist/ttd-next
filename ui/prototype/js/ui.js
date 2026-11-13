@@ -127,6 +127,11 @@
   };
   document.documentElement.dataset.theme = q.get("theme") || store.get("theme", "dark");
   if (CAPTURE) document.documentElement.classList.add("capture");
+  /* Calm by default (docs/ui/design-system.md): the game starts with the top bar, the build bar and the mini-map and
+     nothing else. The showcase (windows open, news, the goal chip, the callout, the numbers on the labels) is asked
+     for with &demo; review captures (&capture) keep it, they compare single parts. */
+  const DEMO = CAPTURE || q.has("demo");
+  if (!DEMO) document.documentElement.classList.add("calm");
 
   /* ---------- Tooltip: after a short delay, at once when moving between neighbours ---------- */
   const Tip = {
@@ -609,6 +614,6 @@
   };
   Stage.onFit(() => WM.refit());
 
-  window.UI = { h, add, clear, icon, fmt, sfx, SOUNDS, store, Stage, Theme, Tip, Keys, Btn, IBtn, Switch, Check, Seg, Slider, Select, Bar, Pill, Code,
+  window.UI = { DEMO, h, add, clear, icon, fmt, sfx, SOUNDS, store, Stage, Theme, Tip, Keys, Btn, IBtn, Switch, Check, Seg, Slider, Select, Bar, Pill, Code,
     Spark, svg, roll, flash, Tabs, TabView, Table, Menu, Pop, Toast, Snack, Modal, WM, CAPTURE, q };
 })();

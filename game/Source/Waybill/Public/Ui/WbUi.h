@@ -137,6 +137,7 @@ struct FWbVmStock
 	int64 Price = 0, Running = 0;      // to buy; per economy year in service
 	int32 Capacity = 0, LengthMm = 0, TopSpeed = 0, PowerKw = 0;
 	bool bCanLead = false, bTender = false;
+	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
 };
 
 /** Something the player asks of the game. The game answers at once: done, or a sentence saying why not. */
@@ -150,6 +151,7 @@ enum class EWbAct : uint8
 	DeleteLine,      // A line id
 	Rename,          // A kind (line, station, town, depot, company), B id, Text the name
 	TrainSetLine,    // A vehicle id, B line id
+	LineColour,      // A line id, List[0] one of the design system's line colours (the interface keeps it; the simulation has none)
 	NewGame, Continue, Save, Load, Quit, MainMenu
 };
 struct FWbUiAction { EWbAct Type = EWbAct::None; FString A, B, Text; TArray<int32> List; };
@@ -380,6 +382,8 @@ public:
 	FWbWindow* Open(const FString& Kind, const FString& Key = FString(), int32 Tab = -1, bool bPinned = false, const FVector2f* At = nullptr);
 	void Close(FWbWindow& Win);
 	void Toggle(const FString& Kind, const FString& Key = FString());
+	/** A window of the build bar or its hotkey: in the running game "vehicles" is a depot's buying window. */
+	void OpenPanel(const FString& Id);
 	bool CloseTop();
 	void CloseAll();
 	void FocusWindow(FWbWindow& Win);
@@ -392,6 +396,7 @@ public:
 	int32 ToolOption = 0;
 	bool bWhyMode = false;
 	int32 ToolCount = 0;               // tiles (or pieces) in the build being dragged; 0 at rest
+	int64 ToolCost = 0;                // what that build costs, when the world's tool knows (else pieces times the tool's price)
 	void SetTool(const FString& Id, int32 Option = 0);
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
@@ -527,6 +532,9 @@ private:
 	TMap<uint32, float> Anims;
 	EWbCursor Cursor = EWbCursor::Arrow;
 	bool bTextFocus = false;
+	uint32 TextId = 0;                 // the text field being typed into
+	FString TextBuf;
+	bool bTextCommit = false, bTextSeen = false;
 	int32 NextZ = 20;
 
 	// tooltip

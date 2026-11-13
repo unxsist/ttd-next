@@ -273,6 +273,8 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		});
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
+	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
+	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool, Option); };
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);
@@ -323,6 +325,25 @@ void UWbUiSubsystem::Deinitialize()
 	delete Sim;
 	Sim = nullptr;
 	Super::Deinitialize();
+}
+
+// ------------------------------------------------------------------------------------------------ for the world's build tools
+
+FString UWbUiSubsystem::GetTool() const { return Ui ? Ui->Tool : FString(); }
+int32 UWbUiSubsystem::GetToolOption() const { return Ui ? Ui->ToolOption : 0; }
+void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->SetTool(Tool, Option); } }
+void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
+bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }
+
+bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutProblem)
+{
+	if (Action.Type == EWbAct::Quit)
+	{
+		FPlatformMisc::RequestExit(false);
+		return true;
+	}
+	OutProblem = TEXT("The game cannot do this yet.");
+	return false;
 }
 
 void UWbUiSubsystem::OpenDemoLayout()

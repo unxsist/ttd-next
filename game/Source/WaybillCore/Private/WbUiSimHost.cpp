@@ -60,6 +60,8 @@ void FWbUiSimHost::Submit(const wb::Command& Command)
 	if (Sim_) { Sim_->submit(Command); }
 }
 
+const char* FWbUiSimHost::ErrText(wb::Err Code) { return wb::err_text(Code); }
+
 bool FWbUiSimHost::Save(std::vector<wb::u8>& Out) const
 {
 	if (!Sim_) { return false; }

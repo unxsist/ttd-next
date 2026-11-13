@@ -46,6 +46,8 @@ public:
 	void Submit(const wb::Command& Command);
 	/** The whole game as bytes, and back (the simulation must not be stepping: the caller holds the game). */
 	bool Save(std::vector<wb::u8>& Out) const;
+	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */
+	static const char* ErrText(wb::Err Code);
 
 	/** A point on the track under a train, BehindM metres behind its head: position and travel direction in map metres. */
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);

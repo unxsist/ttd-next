@@ -63,6 +63,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	if (Active != 0) { HotSurface = ActiveSurface; }
 	Cursor = EWbCursor::Arrow;
 	bTipWant = false;
+	bTextSeen = false;
 	LiveRequests.Reset();
 	PrevFocusables = MoveTemp(Focusables);
 	Focusables.Reset();
@@ -88,6 +89,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 			DrawSnack();
 			DrawMiniMap();
 			DrawToolOptions();
+			if (!LineEdit.IsEmpty()) { DrawLineEdit(); }
 			DrawBuildBar();
 			DrawTopBar();
 		}
@@ -95,6 +97,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 		DrawMenu();
 		DrawTooltip();
 	}
+	if (TextId != 0 && !bTextSeen) { TextId = 0; bTextFocus = false; }      // the field's window went away
 	if (Tool.Len() > 0 && HotSurface == 0) { Cursor = Tool == TEXT("remove") ? EWbCursor::Remove : EWbCursor::Build; }
 	else if (bWhyMode && HotSurface == 0) { Cursor = EWbCursor::Why; }
 	else if (HoverThing != 0 && HotSurface == 0 && Active == 0 && DragWin == 0) { Cursor = EWbCursor::Hand; }
@@ -132,7 +135,7 @@ void FWbUi::DrawTopBar()
 		const FWbFont F = FWbFont::W(600, 13.0f, 0.005f);
 		const float Wd = 8.0f + 20.0f + 8.0f + D.TextW(Model.Company.Name, F) + 8.0f;
 		const FWbTip T{ Model.Company.Name, FString(), TEXT("Company overview: value, history and headquarters.") };
-		if (TbBtn(MakeId(TEXT("tb.company")), FWbRect(X, By, Wd, Bh), &T)) { Toggle(TEXT("finances")); }
+		if (TbBtn(MakeId(TEXT("tb.company")), FWbRect(X, By, Wd, Bh), &T)) { OpenPanel(TEXT("finances")); }
 		Ico(TEXT("logo"), X + 8.0f, By + 4.0f, 20.0f, P->AccentText);
 		RowText(D, X + 36.0f, By, Bh, Model.Company.Name, F, P->Text);
 		X += Wd + 4.0f;
@@ -147,8 +150,8 @@ void FWbUi::DrawTopBar()
 		const FString Bal = WbFmt::Money(int64(FMath::RoundToDouble(BalanceShown))), Chg = WbFmt::Money(Model.Company.YearChange, true);
 		const FWbFont Fb = FWbFont::W(600, 14.0f), Fc = FWbFont::W(500, 12.0f);
 		const float Wd = 8.0f + D.TextW(Bal, Fb) + 10.0f + D.TextW(Chg, Fc) + 8.0f;
-		const FWbTip T{ TEXT("Finances"), TEXT("B"), TEXT("Balance now, and profit so far this year.") };
-		if (TbBtn(MakeId(TEXT("tb.money")), FWbRect(X, By, Wd, Bh), &T)) { Toggle(TEXT("finances")); }
+		const FWbTip T{ TEXT("Finances"), TEXT("B"), bDemo ? TEXT("Balance now, and profit so far this year.") : TEXT("What is in the bank, and this month's result so far.") };
+		if (TbBtn(MakeId(TEXT("tb.money")), FWbRect(X, By, Wd, Bh), &T)) { OpenPanel(TEXT("finances")); }
 		const float Tx = X + 8.0f + RowText(D, X + 8.0f, By, Bh, Bal, Fb, P->Text) + 10.0f;
 		RowText(D, Tx, By, Bh, Chg, Fc, Model.Company.YearChange > 0 ? P->Pos : Model.Company.YearChange < 0 ? P->Neg : P->Text);
 	}
@@ -228,9 +231,23 @@ void FWbUi::DrawTopBar()
 
 void FWbUi::SetTool(const FString& Id, int32 Option)
 {
+	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
 	ToolOption = Option;
-	if (!Id.IsEmpty()) { bWhyMode = false; }
+	ToolCount = 0; ToolCost = 0;
+	if (!Id.IsEmpty()) { bWhyMode = false; LineEdit.Reset(); }
+	if (bChanged && OnTool) { OnTool(Tool, ToolOption); }
+}
+
+void FWbUi::OpenPanel(const FString& Id)
+{
+	if (bDemo) { Toggle(Id == TEXT("vehicles") ? TEXT("catalogue") : Id); return; }
+	if (Id == TEXT("finances")) { Toggle(TEXT("books")); return; }      // the running game's books; "finances" is the prototype's sample window
+	if (Id != TEXT("vehicles")) { Toggle(Id); return; }
+	// Buying happens in a depot: the one whose window is open, else the first there is.
+	for (FWbWindow& Win : Windows) { if (Win.Kind == TEXT("depot") && !Win.bClosing) { Close(Win); return; } }
+	if (Model.Depots.Num() == 0) { ShowSnack(TEXT("depot"), 0, TEXT("Trains are bought in a depot: build one beside the track first"), FString(), FString(), TEXT("3"), 5.0f); return; }
+	Open(TEXT("depot"), Model.Depots[0].Id);
 }
 
 void FWbUi::SetSpeed(int32 Speed)
@@ -279,7 +296,7 @@ void FWbUi::DrawBuildBar()
 		const FWbTip Tp{ Pn.Name, Pn.Key, Pn.Desc, FString(), 1 };
 		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Pn.Key, false, Tp))
 		{
-			Toggle(Pn.Id == TEXT("vehicles") ? TEXT("catalogue") : Pn.Id);
+			OpenPanel(Pn.Id);
 		}
 	}
 	EndSurface();
@@ -306,7 +323,7 @@ void FWbUi::DrawToolOptions()
 		const bool bOn = i == ToolOption;
 		bool bHover = false, bHeld = false;
 		const uint32 Id = MakeId(MakeId(TEXT("opt")), uint32(i));
-		if (Click(Id, B, &bHover, &bHeld)) { ToolOption = i; }
+		if (Click(Id, B, &bHover, &bHeld)) { SetTool(Tool, i); }
 		const FString Key = Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString();
 		if (bHover) { Tip(B, FWbTip{ T->Options[i].Name, Key, T->Options[i].Desc, FString(), 1 }); }
 		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 4.0f);
@@ -325,7 +342,7 @@ void FWbUi::DrawToolOptions()
 	if (ToolCount > 0)
 	{
 		// While dragging: "14 tiles, then the running cost", in red when the company cannot pay for it.
-		const int64 Cost = T->Price * ToolCount;
+		const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
 		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, FString::Printf(TEXT("%d %s%s"), ToolCount, *T->Unit, ToolCount > 1 ? TEXT("s") : TEXT("")), FWbFont::W(600, 12.0f), P->Text);
 		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, TEXT(" \u00B7 "), FWbFont::W(400, 12.0f), P->Text2);
 		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, WbFmt::Money(Cost), FWbFont::W(600, 12.0f), P->AccentText);
@@ -333,8 +350,11 @@ void FWbUi::DrawToolOptions()
 	}
 	else
 	{
-		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, WbFmt::Money(T->Price), FWbFont::W(600, 12.0f), P->Text);
-		RowText(D, Tx + 3.0f, R.Y + 9.0f, 20.0f, TEXT("per ") + T->Unit, FWbFont::W(400, 12.0f), P->Text2);
+		if (T->Price > 0)
+		{
+			Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, WbFmt::Money(T->Price), FWbFont::W(600, 12.0f), P->Text);
+			RowText(D, Tx + 3.0f, R.Y + 9.0f, 20.0f, TEXT("per ") + T->Unit, FWbFont::W(400, 12.0f), P->Text2);
+		}
 	}
 	EndSurface();
 	if (E < 1.0f) { D.PopXf(); }
@@ -445,15 +465,17 @@ void FWbUi::DrawToasts()
 		FWbRect Rd = R;
 		if (bHover) { Rd.X -= 2.0f; }
 		Pane(Rd);
-		if (bHover) { D.Stroke(Rd, P->Text3, 6.0f, 1.0f, false); Tip(R, FWbTip{ TEXT("Open the Gazette"), TEXT("G"), FString(), FString(), 2 }); }
+		if (bHover) { D.Stroke(Rd, P->Text3, 6.0f, 1.0f, false); if (bDemo) { Tip(R, FWbTip{ TEXT("Open the Gazette"), TEXT("G"), FString(), FString(), 2 }); } }
 		const FWbRect Thumb(Rd.X + 9.0f, Rd.Y + 9.0f, 72.0f, 48.0f);
 		D.Fill(Thumb, P->Well, 3.0f);
-		if (UTexture2D* Tex = Images.Get(Model.News.Picture)) { D.Image(Tex, Thumb, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3)); }
+		const FWbVmNews& News = bDemo ? Model.News : Model.RealNews;
+		if (UTexture2D* Tex = News.Picture.IsEmpty() ? nullptr : Images.Get(News.Picture)) { D.Image(Tex, Thumb, FWbCol(1, 1, 1, 1), FBox2f(FVector2f(0, 0), FVector2f(1, 1)), FVector4f(3, 3, 3, 3)); }
+		else { Ico(TEXT("station"), Thumb.X + 24.0f, Thumb.Y + 12.0f, 24.0f, P->Text3); }
 		D.Stroke(Thumb, P->Line, 3.0f);
 		const float Tx = Rd.X + 91.0f;
 		Ico(TEXT("news"), Tx, Rd.Y + 11.0f, 12.0f, P->Text2);
-		D.Text(Tx + 18.0f, FWbDraw::Baseline(Rd.Y + 9.0f, 16.0f, 11.0f), Model.News.Kicker.ToUpper(), FWbFont::Tight(11.0f, 0.08f), P->Text2);
-		D.Text(Tx, FWbDraw::Baseline(Rd.Y + 26.0f, 17.0f, 13.0f), Model.News.Headline, FWbFont::W(600, 13.0f), P->Text);
+		D.Text(Tx + 18.0f, FWbDraw::Baseline(Rd.Y + 9.0f, 16.0f, 11.0f), News.Kicker.ToUpper(), FWbFont::Tight(11.0f, 0.08f), P->Text2);
+		D.Text(Tx, FWbDraw::Baseline(Rd.Y + 26.0f, 17.0f, 13.0f), News.Headline, FWbFont::W(600, 13.0f), P->Text);
 		if (!bCapture && T.LeaveAt < 0.0) { D.Fill(FWbRect(Rd.X + 1.0f, Rd.B() - 3.0f, (Rd.W - 2.0f) * FMath::Clamp(1.0f - float(Age / T.Seconds), 0.0f, 1.0f), 2.0f), P->Accent.MulA(0.9f)); }
 		if (bClicked || (bHover && In.Pressed[1])) { T.LeaveAt = Now; }
 		EndSurface();
@@ -729,6 +751,7 @@ bool FWbUi::Back()
 {
 	if (Menu.bOn) { Menu.bOn = false; return true; }
 	if (Why.bOn) { Why.bOn = false; return true; }
+	if (!LineEdit.IsEmpty()) { EndLineEdit(); return true; }
 	if (!Tool.IsEmpty()) { SetTool(FString()); return true; }
 	if (bWhyMode) { bWhyMode = false; return true; }
 	if (!bHud) { bHud = true; return true; }
@@ -739,7 +762,28 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 {
 	In.Keys.Add(Key);
 	if (bTipForced) { bTipForced = false; bTipVisible = false; }
+	if (bTextFocus && TextId != 0)
+	{
+		// Typing a name: every key is the field's until Enter or Escape; no hotkey fires and the camera gets none.
+		if (Key == EKeys::Enter) { bTextCommit = true; }
+		else if (Key == EKeys::Escape) { TextId = 0; bTextFocus = false; }
+		else if (Key == EKeys::BackSpace) { if (TextBuf.Len() > 0) { TextBuf.LeftChopInline(1); } }
+		else if (!bCtrl && !bAlt && TextBuf.Len() < 30)
+		{
+			const FString N = Key.GetFName().ToString();
+			static const TCHAR* DigitNames[10] = { TEXT("Zero"), TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four"), TEXT("Five"), TEXT("Six"), TEXT("Seven"), TEXT("Eight"), TEXT("Nine") };
+			if (N.Len() == 1 && FChar::IsAlpha(N[0])) { TextBuf.AppendChar(bShift ? FChar::ToUpper(N[0]) : FChar::ToLower(N[0])); }
+			else if (Key == EKeys::SpaceBar) { if (TextBuf.Len() > 0) { TextBuf.AppendChar(TEXT(' ')); } }
+			else if (Key == EKeys::Hyphen) { TextBuf.AppendChar(TEXT('-')); }
+			else if (Key == EKeys::Apostrophe) { TextBuf.AppendChar(TEXT('\'')); }
+			else if (Key == EKeys::Period) { TextBuf.AppendChar(TEXT('.')); }
+			else if (bShift && Key == EKeys::Seven) { TextBuf.AppendChar(TEXT('&')); }
+			else { for (int32 i = 0; i < 10; ++i) { if (N == DigitNames[i]) { TextBuf.AppendChar(TCHAR('0' + i)); } } }
+		}
+		return true;
+	}
 	if (Key == EKeys::Escape) { return Back(); }
+	if (Key == EKeys::Enter && !LineEdit.IsEmpty()) { EndLineEdit(); return true; }
 	if (bCtrl)
 	{
 		if (Key == EKeys::Z || Key == EKeys::Y) { ShowSnack(TEXT("undo"), 0, TEXT("Nothing to undo"), FString(), FString(), FString(), 2.5f); return true; }
@@ -777,14 +821,15 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 			if (T.Id != Tool) { continue; }
 			for (int32 i = 0; i < 5; ++i)
 			{
-				if (Key == Opts[i]) { if (i < T.Options.Num()) { ToolOption = i; } return true; }
+				// Only the keys that are an option of this tool are taken; the others stay the camera's.
+				if (Key == Opts[i] && i < T.Options.Num()) { SetTool(Tool, i); return true; }
 			}
 		}
 	}
-	if (Key == EKeys::V) { Toggle(TEXT("catalogue")); return true; }
+	if (Key == EKeys::V) { OpenPanel(TEXT("vehicles")); return true; }
 	if (Key == EKeys::L) { Toggle(TEXT("lines")); return true; }
 	// F and R tilt the camera (game/README.md): finances is B, "the books".
-	if (Key == EKeys::B) { Toggle(TEXT("finances")); return true; }
+	if (Key == EKeys::B) { OpenPanel(TEXT("finances")); return true; }
 	if (Key == EKeys::G && bDemo) { ShowNews(); return true; }     // the Gazette is sample news: only in the showcase
 	if (Key == EKeys::H)
 	{

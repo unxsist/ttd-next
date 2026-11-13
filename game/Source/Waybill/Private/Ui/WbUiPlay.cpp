@@ -1,0 +1,618 @@
+// Playing (slice 1, "Lay, run, earn"): the windows and strips a player needs to go from an empty county to
+// a train that earns: the depot where a train is put together and bought, a line drawn by clicking its
+// stations, the lines table, and the company's books. Everything here reads the simulation
+// (UWbUiSubsystem::ApplyReal) and asks for changes through FWbUi::Act; nothing is sample data.
+#include "Ui/WbUi.h"
+#include "WbCommon.h"
+
+namespace
+{
+	float RowText(FWbDraw& D, float X, float RowY, float RowH, const FString& S, const FWbFont& F, const FWbCol& C, float LineH = 20.0f)
+	{
+		return D.Text(X, FWbDraw::Baseline(RowY + (RowH - LineH) * 0.5f, LineH, F.Size), S, F, C);
+	}
+	float RowTextRight(FWbDraw& D, float Right, float RowY, float RowH, const FString& S, const FWbFont& F, const FWbCol& C, float LineH = 20.0f)
+	{
+		return D.Text(Right, FWbDraw::Baseline(RowY + (RowH - LineH) * 0.5f, LineH, F.Size), S, F, C, 1.0f);
+	}
+	/** An amount that leaves the company: shown with a minus, and plain when it is nothing. */
+	FString Out(int64 Amount) { return Amount == 0 ? WbFmt::Money(0) : WbFmt::Money(-Amount, Amount < 0); }
+}
+
+bool FWbUi::Act(const FWbUiAction& Action)
+{
+	FString Problem;
+	if (OnAction && OnAction(Action, Problem)) { return true; }
+	// The game said no: its reason, in its own sentence, where the player is looking.
+	ShowSnack(TEXT("warning"), 0, Problem.IsEmpty() ? FString(TEXT("The game cannot do this yet.")) : Problem, FString(), FString(), FString(), 5.0f);
+	return false;
+}
+
+// ------------------------------------------------------------------------------------------------ a line, drawn by clicking stations
+
+void FWbUi::BeginLineEdit(const FString& LineId)
+{
+	LineEdit = LineId;
+	SetTool(FString());
+	bWhyMode = false;
+}
+
+void FWbUi::EndLineEdit() { LineEdit.Reset(); }
+
+void FWbUi::DrawLineEdit()
+{
+	const FWbVmLine* L = Model.Line(LineEdit);
+	if (!L) { LineEdit.Reset(); return; }
+	// The strip where the tool options stand: what is being drawn, what it has so far, and how to finish.
+	const FWbFont F = FWbFont::W(600, 12.0f), Fd = FWbFont::W(400, 12.0f);
+	FString Stops;
+	for (int32 i = 0; i < L->Stops.Num(); ++i) { Stops += (i > 0 ? TEXT("  →  ") : TEXT("")) + L->Stops[i]; }
+	const FString Hint = L->Stops.Num() == 0 ? TEXT("Click the first station it calls at") : L->Stops.Num() == 1 ? TEXT("Now click the next station") : TEXT("Click another station, or finish");
+	const float BtnW = BtnWidth(TEXT("Done"), nullptr, TEXT("Enter"), 0);
+	const float Wd = 1.0f + 8.0f + 18.0f + 8.0f + D.TextW(L->Name, F) + 10.0f + (Stops.IsEmpty() ? 0.0f : D.TextW(Stops, Fd) + 14.0f) + D.TextW(Hint, Fd) + 12.0f + BtnW + 6.0f + 1.0f;
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, Wd, 38.0f);
+	BeginSurface(MakeId(TEXT("lineedit")), R);
+	Pane(R);
+	D.Fill(FWbRect(R.X + 1.0f, R.Y + 1.0f, R.W - 2.0f, 2.0f), Theme.Line(L->Colour));
+	float X = R.X + 9.0f;
+	Code(X, R.Y + 12.0f, *L);
+	X += 18.0f + 8.0f;
+	X += RowText(D, X, R.Y + 9.0f, 20.0f, L->Name, F, P->Text) + 10.0f;
+	if (!Stops.IsEmpty()) { X += RowText(D, X, R.Y + 9.0f, 20.0f, Stops, Fd, P->Text) + 14.0f; }
+	X += RowText(D, X, R.Y + 9.0f, 20.0f, Hint, Fd, P->Text2) + 12.0f;
+	if (Btn(MakeId(TEXT("lineedit.done")), FWbRect(X, R.Y + 8.0f, BtnW, 22.0f), TEXT("Done"), nullptr, L->Stops.Num() >= 2 ? EWbBtn::Primary : EWbBtn::Default, nullptr, TEXT("Enter"), 0))
+	{
+		EndLineEdit();
+	}
+	EndSurface();
+}
+
+// ------------------------------------------------------------------------------------------------ a one-line text field
+
+bool FWbUi::TextField(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* Placeholder)
+{
+	bool bHover = false;
+	const bool bClicked = Click(Id, R, &bHover);
+	if (bClicked && TextId != Id)
+	{
+		TextId = Id; TextBuf = Value; bTextFocus = true; bTextCommit = false;
+	}
+	const bool bFocus = TextId == Id;
+	if (bFocus) { bTextSeen = true; }
+	bool bChanged = false;
+	// Enter commits; so does a click anywhere else. Escape (OnKey) puts the old name back.
+	if (bFocus && (bTextCommit || ((In.Pressed[0] || In.Pressed[1]) && !R.Contains(In.Mouse))))
+	{
+		const FString New = TextBuf.TrimStartAndEnd();
+		if (!New.IsEmpty() && New != Value) { Value = New; bChanged = true; }
+		TextId = 0; bTextFocus = false; bTextCommit = false;
+	}
+	const bool bOn = TextId == Id;
+	D.Fill(R, bOn ? P->Well : bHover ? P->Raise : FWbCol(), 4.0f);
+	if (bOn || bHover) { D.Stroke(R, bOn ? P->Accent : P->Line, 4.0f); }
+	const FWbFont F = FWbFont::W(600, 13.0f);
+	const FString& Shown = bOn ? TextBuf : Value;
+	const float Tw = RowText(D, R.X + 6.0f, R.Y, R.H, Shown.IsEmpty() ? FString(Placeholder) : Shown, F, Shown.IsEmpty() ? P->Text3 : P->Text);
+	if (bOn && FMath::Fmod(Now, 1.0) < 0.55) { D.Fill(FWbRect(R.X + 6.0f + (TextBuf.IsEmpty() ? 0.0f : Tw) + 1.0f, R.Y + 5.0f, 1.0f, R.H - 10.0f), P->Text); }
+	if (bHover && !bOn) { Tip(R, FWbTip{ TEXT("Rename"), FString(), TEXT("Click, type a name, Enter.") }); }
+	return bChanged;
+}
+
+// ------------------------------------------------------------------------------------------------ a train as a row of blocks
+
+void FWbUi::DrawConsist(uint32 Id, float X, float Y, float Wd, const TArray<int32>& Types, TArray<int32>* Editable)
+{
+	int32 Cars = 0;
+	float Fixed = 0.0f;
+	for (int32 Type : Types)
+	{
+		const FWbVmStock* St = Model.StockOf(Type);
+		if (St && St->Role == TEXT("engine")) { Fixed += 34.0f; } else if (St && St->bTender) { Fixed += 20.0f; } else { ++Cars; }
+	}
+	const float Gaps = 2.0f * float(FMath::Max(0, Types.Num() - 1));
+	const float CarW = Cars > 0 ? FMath::Min(46.0f, (Wd - Fixed - Gaps) / float(Cars)) : 0.0f;
+	float Cx = X;
+	int32 Remove = INDEX_NONE;
+	for (int32 i = 0; i < Types.Num(); ++i)
+	{
+		const FWbVmStock* St = Model.StockOf(Types[i]);
+		const bool bEngine = St && St->Role == TEXT("engine"), bTender = St && St->bTender;
+		const float Bw = bEngine ? 34.0f : bTender ? 20.0f : CarW;
+		const FWbRect R(Cx, Y + (bEngine ? 2.0f : 5.0f), Bw, bEngine ? 14.0f : 11.0f);
+		const FWbRect Hit(Cx, Y, Bw, 18.0f);
+		bool bHover = false;
+		if (Editable) { if (Click(MakeId(Id, uint32(i + 1)), Hit, &bHover)) { Remove = i; } }
+		else { bHover = Hover(Hit); }
+		if (bEngine) { D.FillR(R, bHover && Editable ? P->Neg : P->Text2, FVector4f(5, 2, 2, 2)); }
+		else if (bTender) { D.Fill(R, bHover && Editable ? P->Neg : P->Text2, 2.0f); }
+		else
+		{
+			D.Fill(R, P->Well, 2.0f);
+			// A mail van carries a bar across its middle: told apart from a coach at a glance.
+			if (St && St->Role == TEXT("van")) { D.Fill(FWbRect(R.X + 3.0f, R.Y + 4.0f, R.W - 6.0f, 3.0f), P->Text3, 1.0f); }
+			D.Stroke(R, bHover ? (Editable ? P->Neg : P->Accent) : P->LineStrong, 2.0f);
+		}
+		if (bHover && St)
+		{
+			const FString What = St->Capacity > 0 ? FString::Printf(TEXT("%d %s. "), St->Capacity, *(St->Unit + TEXT("s"))) : FString();
+			Tip(Hit, FWbTip{ St->Name, FString(), What + (Editable ? TEXT("Click to take it off the train.") : TEXT("")) });
+		}
+		Cx += Bw + 2.0f;
+	}
+	if (Editable && Remove != INDEX_NONE)
+	{
+		// A tender goes with its engine.
+		const FWbVmStock* St = Model.StockOf((*Editable)[Remove]);
+		const bool bEngine = St && St->Role == TEXT("engine");
+		Editable->RemoveAt(Remove);
+		if (bEngine && Editable->IsValidIndex(Remove)) { const FWbVmStock* Next = Model.StockOf((*Editable)[Remove]); if (Next && Next->bTender) { Editable->RemoveAt(Remove); } }
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ the depot: put a train together, buy it
+
+float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
+{
+	const FWbVmDepot* Depot = Model.Depot(Win.Key);
+	if (!Depot) { return 20.0f; }
+	float Y = Y0 + 8.0f;
+	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 12.0f), Name = FWbFont::W(500, 13.0f);
+	// ---- what the roster offers ----
+	D.Text(L, Y + 14.0f, TEXT("On offer"), Head, P->Text2);
+	RowTextRight(D, Rr, Y, 20.0f, FString::FromInt(Model.Clock.Year), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+	Y += 22.0f;
+	for (int32 i = 0; i < Model.Stock.Num(); ++i)
+	{
+		const FWbVmStock& St = Model.Stock[i];
+		if (St.bTender) { continue; }      // a tender comes with the engine that needs one
+		const FWbRect R(X, Y, Wd, 30.0f);
+		bool bHover = false, bHeld = false;
+		const bool bAdd = Click(MakeId(Win.Id, 700 + i), R, &bHover, &bHeld);
+		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+		if (i > 0) { HLine(L, Y, Inner, P->Line); }
+		// An engine that cannot run backwards (a cab at one end) needs its tender: the two are bought together.
+		const FWbVmStock* Tender = nullptr;
+		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
+		const int64 Price = St.Price + (Tender ? Tender->Price : 0);
+		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
+		float Tx = L + 24.0f;
+		Tx += RowText(D, Tx, Y, 30.0f, St.Name, Name, P->Text) + 10.0f;
+		FString What;
+		if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s · %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" · with tender") : TEXT("")); }
+		else { What = FString::Printf(TEXT("%d %s"), St.Capacity, *(St.Unit + TEXT("s"))); }
+		RowText(D, Tx, Y, 30.0f, What, Small, P->Text2);
+		RowTextRight(D, Rr - 30.0f, Y, 30.0f, WbFmt::Money(Price), Name, P->Text);
+		Ico(TEXT("plus"), Rr - 18.0f, Y + 8.0f, 14.0f, bHover ? P->AccentText : P->Text3);
+		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), TEXT("Click to add it to the train."), TEXT("Running|") + WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year") }); }
+		if (bAdd)
+		{
+			if (St.Role == TEXT("engine"))
+			{
+				// Engines lead: in front of everything that is not an engine.
+				int32 At = 0;
+				while (At < Draft.Num()) { const FWbVmStock* Have = Model.StockOf(Draft[At]); if (!Have || (Have->Role != TEXT("engine") && !Have->bTender)) { break; } ++At; }
+				Draft.Insert(St.Type, At);
+				if (Tender) { Draft.Insert(Tender->Type, At + 1); }
+			}
+			else { Draft.Add(St.Type); }
+		}
+		Y += 30.0f;
+	}
+	// ---- the train ----
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	int64 Price = 0, Running = 0;
+	int32 Seats = 0, Bags = 0, LengthMm = 0, Top = 0;
+	bool bEngine = false;
+	for (int32 Type : Draft)
+	{
+		const FWbVmStock* St = Model.StockOf(Type);
+		if (!St) { continue; }
+		Price += St->Price; Running += St->Running; LengthMm += St->LengthMm;
+		if (St->Cargo == TEXT("passengers")) { Seats += St->Capacity; } else if (St->Cargo == TEXT("mail")) { Bags += St->Capacity; }
+		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
+	}
+	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
+	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f)), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
+	Y += 22.0f;
+	if (Draft.Num() == 0)
+	{
+		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches and a mail van."), Small, P->Text3);
+		Y += 22.0f;
+	}
+	else
+	{
+		DrawConsist(MakeId(Win.Id, 800), L, Y, Inner, Draft, &Draft);
+		Y += 18.0f + 6.0f;
+		FString Sum = FString::Printf(TEXT("%d seats · %d mail bags"), Seats, Bags);
+		if (Top > 0) { Sum += FString::Printf(TEXT(" · %d %s"), Top, *Model.SpeedUnit); }
+		RowText(D, L, Y, 20.0f, Sum, Small, P->Text);
+		RowTextRight(D, Rr, Y, 20.0f, TEXT("runs for ") + WbFmt::Money(Running) + TEXT(" a year"), Small, P->Text2);
+		Y += 20.0f;
+		if (!bEngine)
+		{
+			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It has no engine yet."), Small, P->Warn);
+			Y += 20.0f;
+		}
+		else if (Seats + Bags == 0)
+		{
+			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It carries nothing yet: add a coach or a mail van."), Small, P->Warn);
+			Y += 20.0f;
+		}
+	}
+	// ---- which line it is for, and the button ----
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	{
+		const FWbVmLine* Line = Model.Line(DraftLine);
+		if (!Line) { DraftLine.Reset(); }
+		float Tx = L + RowText(D, L, Y + 1.0f, 40.0f, TEXT("For"), Small, P->Text2) + 6.0f;
+		const FString Label = Line ? Line->Name : FString(TEXT("a new line"));
+		const float Lw = BtnWidth(Label, nullptr, nullptr, 0);
+		const FWbTip Tl{ TEXT("Which line"), FString(), Model.Lines.Num() > 0 ? TEXT("Click to choose one of your lines, or a new one. A train bought for a line is built to that line's design.") : TEXT("The train starts a new line: after buying, click the stations it should call at.") };
+		if (Btn(MakeId(Win.Id, 810), FWbRect(Tx, Y + 10.0f, Lw, 22.0f), Label, nullptr, EWbBtn::Default, &Tl, nullptr, 0) && Model.Lines.Num() > 0)
+		{
+			// New line, then each line in turn.
+			int32 At = Model.Lines.IndexOfByPredicate([&](const FWbVmLine& X2) { return X2.Id == DraftLine; });
+			At = At == INDEX_NONE ? 0 : At + 1;
+			if (Model.Lines.IsValidIndex(At)) { DraftLine = Model.Lines[At].Id; if (Model.Lines[At].Consist.Num() > 0) { Draft = Model.Lines[At].Consist; } }
+			else { DraftLine.Reset(); }
+		}
+		const bool bCan = Draft.Num() > 0 && bEngine && (!Model.Company.bMoneyKnown || Price <= Model.Company.Balance);
+		const FString Buy = Draft.Num() > 0 ? TEXT("Buy for ") + WbFmt::Money(Price) : FString(TEXT("Buy"));
+		const float Bw = BtnWidth(Buy, TEXT("vehicles"));
+		const FWbTip Tb{ TEXT("Buy this train"), FString(), Model.Company.bMoneyKnown && Price > Model.Company.Balance ? TEXT("The company cannot pay for it.") : TEXT("It is built in this depot and comes out when the way is clear.") };
+		if (Btn(MakeId(Win.Id, 811), FWbRect(X + Wd - 8.0f - Bw, Y + 8.0f, Bw, 26.0f), Buy, TEXT("vehicles"), bCan ? EWbBtn::Primary : EWbBtn::Default, &Tb))
+		{
+			FWbUiAction A;
+			A.Type = EWbAct::BuyTrain; A.A = Depot->Id; A.B = DraftLine; A.List = Draft;
+			if (Act(A)) { ShowSnack(TEXT("check"), 2, TEXT("Train bought"), TEXT("−") + WbFmt::Money(Price), FString(), FString(), 4.0f); }
+		}
+	}
+	Y += 41.0f;
+	// ---- trains waiting inside ----
+	if (Depot->Trains.Num() > 0)
+	{
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 8.0f;
+		D.Text(L, Y + 14.0f, TEXT("In the depot"), Head, P->Text2);
+		Y += 22.0f;
+		for (int32 i = 0; i < Depot->Trains.Num(); ++i)
+		{
+			const FWbVmVehicle* V = Model.Vehicle(Depot->Trains[i]);
+			if (!V) { continue; }
+			const FWbRect R(X, Y, Wd, 26.0f);
+			bool bHover = false, bHeld = false;
+			if (Click(MakeId(Win.Id, 850 + i), R, &bHover, &bHeld)) { Open(TEXT("vehicle"), V->Id); }
+			if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+			Ico(StateIcon(V->State), L, Y + 5.0f, 16.0f, StateColour(V->State));
+			const float Tx = L + 24.0f + RowText(D, L + 24.0f, Y, 26.0f, V->Name, Name, P->Text) + 8.0f;
+			RowText(D, Tx, Y, 26.0f, V->Reason.IsEmpty() ? FString(TEXT("Waiting for the way out to be clear")) : V->Reason, Small, P->Text2);
+			Y += 26.0f;
+		}
+		Y += 8.0f;
+	}
+	return Y - Y0;
+}
+
+// ------------------------------------------------------------------------------------------------ the books
+
+float FWbUi::BuildBooks(FWbWindow& Win, float X, float Y0, float Wd)
+{
+	const FWbVmCompany& C = Model.Company;
+	float Y = Y0;
+	const float L = X + 10.0f, Rr = X + Wd - 10.0f;
+	const float Col2 = Rr, Col1 = Rr - 104.0f;
+	const FWbFont Cell = FWbFont::W(400, 13.0f), Strong = FWbFont::W(600, 13.0f), Hf = FWbFont::W(500, 11.0f);
+	// header on the well
+	D.Fill(FWbRect(X, Y, Wd, 22.0f), P->Well);
+	HLine(X, Y + 21.0f, Wd, P->Line);
+	RowTextRight(D, Col1, Y, 21.0f, TEXT("This month"), Hf, P->Text);
+	RowTextRight(D, Col2, Y, 21.0f, TEXT("Last month"), Hf, P->Text2);
+	Y += 22.0f;
+	struct FRow { const TCHAR* Label; int64 Now, Last; bool bIncome; const TCHAR* Tip; };
+	const FRow Rows[5] = {
+		{ TEXT("Fares and mail"), C.Month.Income, C.LastMonth.Income, true, TEXT("What passengers and the post paid on arrival.") },
+		{ TEXT("Building"), C.Month.Construction, C.LastMonth.Construction, false, TEXT("Track, earthworks, bridges, tunnels, stations and depots. Taking track up gives a fifth back.") },
+		{ TEXT("Trains bought"), C.Month.Vehicles, C.LastMonth.Vehicles, false, TEXT("Engines, coaches and vans.") },
+		{ TEXT("Running the trains"), C.Month.Running, C.LastMonth.Running, false, TEXT("Charged at the start of each month for every train in service.") },
+		{ TEXT("Upkeep"), C.Month.Upkeep, C.LastMonth.Upkeep, false, TEXT("Track, stations and depots, charged at the start of each month.") },
+	};
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const FRow& R = Rows[i];
+		const FWbRect Rect(X, Y, Wd, 24.0f);
+		if (i > 0) { HLine(L, Y, Wd - 20.0f, P->Line); }
+		if (Hover(Rect)) { D.Fill(Rect, P->Raise); Tip(Rect, FWbTip{ R.Label, FString(), R.Tip, FString(), 2 }); }
+		RowText(D, L, Y, 24.0f, R.Label, Cell, P->Text);
+		auto Amount = [&](int64 V, bool bNow)
+		{
+			const FWbCol Ink = V == 0 ? P->Text3 : R.bIncome ? P->Pos : (V < 0 ? P->Pos : (bNow ? P->Text : P->Text2));
+			return TPair<FString, FWbCol>(R.bIncome ? WbFmt::Money(V, V > 0) : Out(V), Ink);
+		};
+		const TPair<FString, FWbCol> A = Amount(R.Now, true), B = Amount(R.Last, false);
+		RowTextRight(D, Col1, Y, 24.0f, A.Key, FWbFont::W(500, 13.0f), A.Value);
+		RowTextRight(D, Col2, Y, 24.0f, B.Key, Cell, B.Value);
+		Y += 24.0f;
+	}
+	// the result
+	D.Fill(FWbRect(X, Y, Wd, 26.0f), P->Well);
+	HLine(X, Y, Wd, P->LineStrong);
+	RowText(D, L, Y + 1.0f, 25.0f, TEXT("Result"), Strong, P->Text);
+	const int64 R1 = C.Month.Result(), R2 = C.LastMonth.Result();
+	RowTextRight(D, Col1, Y + 1.0f, 25.0f, WbFmt::Money(R1, true), Strong, R1 > 0 ? P->Pos : R1 < 0 ? P->Neg : P->Text);
+	RowTextRight(D, Col2, Y + 1.0f, 25.0f, WbFmt::Money(R2, true), Strong, R2 > 0 ? P->Pos : R2 < 0 ? P->Neg : P->Text2);
+	Y += 26.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	// the balance, and how far the month has run
+	RowText(D, L, Y, 22.0f, TEXT("In the bank"), Cell, P->Text2);
+	RowTextRight(D, Rr, Y, 22.0f, C.bMoneyKnown ? WbFmt::Money(C.Balance) : FString(TEXT("no limit (sandbox)")), FWbFont::W(600, 14.0f), P->Text);
+	Y += 22.0f;
+	RowText(D, L, Y, 22.0f, FString::Printf(TEXT("Month %d"), C.EconomyMonth + 1), Cell, P->Text2);
+	Bar(FWbRect(Rr - 120.0f, Y + 9.0f, 120.0f, 4.0f), 100.0f * C.MonthFrac, 1);
+	Y += 22.0f;
+	RowText(D, L, Y, 22.0f, TEXT("Since the start"), Cell, P->Text2);
+	RowTextRight(D, Rr, Y, 22.0f, TEXT("earned ") + WbFmt::Money(C.Total.Income) + TEXT(" · spent ") + WbFmt::Money(C.Total.Expenses()), FWbFont::W(400, 12.0f), P->Text2);
+	Y += 22.0f + 8.0f;
+	return Y - Y0;
+}
+
+// ------------------------------------------------------------------------------------------------ lines
+
+float FWbUi::BuildLinesReal(FWbWindow& Win, float X, float Y0, float Wd)
+{
+	float Y = Y0;
+	// ---- .winbar: how many, New line ----
+	{
+		const float By = Y + 7.0f;
+		const float NewW = BtnWidth(TEXT("New line"), TEXT("plus"));
+		RowText(D, X + 10.0f, Y, 40.0f, Model.Lines.Num() == 0 ? FString(TEXT("No lines yet")) : FString::Printf(TEXT("%d %s"), Model.Lines.Num(), Model.Lines.Num() == 1 ? TEXT("line") : TEXT("lines")), FWbFont::W(400, 12.0f), P->Text2);
+		const FWbTip T{ TEXT("New line"), FString(), TEXT("Then click the stations it should call at, in order. Trains are added afterwards.") };
+		if (Btn(MakeId(Win.Id, 201), FWbRect(X + Wd - 8.0f - NewW, By, NewW, 26.0f), TEXT("New line"), TEXT("plus"), EWbBtn::Primary, &T))
+		{
+			FWbUiAction A;
+			A.Type = EWbAct::CreateLine;
+			Act(A);
+		}
+		HLine(X, Y + 40.0f, Wd, P->Line);
+		Y += 41.0f;
+	}
+	if (Model.Lines.Num() == 0)
+	{
+		const FWbFont F = FWbFont::W(400, 12.0f);
+		Y += 8.0f;
+		RowText(D, X + 10.0f, Y, 20.0f, TEXT("A line is a row of stations that trains run between, round and round."), F, P->Text2);
+		Y += 20.0f;
+		RowText(D, X + 10.0f, Y, 20.0f, TEXT("Buy a train in a depot, or make a line here first."), F, P->Text3);
+		Y += 20.0f + 8.0f;
+		return Y - Y0;
+	}
+	// ---- .table: Line, Trains 58, Load 72, This month 84, Last month 84 ----
+	const float ColW[5] = { Wd - 58.0f - 72.0f - 84.0f - 84.0f, 58.0f, 72.0f, 84.0f, 84.0f };
+	float ColX[6];
+	ColX[0] = X;
+	for (int32 i = 0; i < 5; ++i) { ColX[i + 1] = ColX[i] + ColW[i]; }
+	{
+		D.Fill(FWbRect(X, Y, Wd, 22.0f), P->Well);
+		HLine(X, Y + 21.0f, Wd, P->Line);
+		static const TCHAR* Heads[5] = { TEXT("Line"), TEXT("Trains"), TEXT("Load"), TEXT("This month"), TEXT("Last month") };
+		static const TCHAR* Tips[5] = { TEXT(""), TEXT(""), TEXT("How full its trains are right now: passengers aboard of the seats they have."), TEXT("Earned minus running cost, this month so far."), TEXT("Earned minus running cost, the month before.") };
+		const FWbFont F = FWbFont::W(500, 11.0f);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const FWbRect R(ColX[i], Y, ColW[i], 21.0f);
+			if (i >= 2 && Hover(R)) { Tip(R, FWbTip{ Heads[i], FString(), Tips[i] }); }
+			if (i == 0) { RowText(D, R.X + 10.0f, Y, 21.0f, Heads[i], F, P->Text2); }
+			else { RowTextRight(D, R.R() - 6.0f - (i == 4 ? 4.0f : 0.0f), Y, 21.0f, Heads[i], F, P->Text2); }
+		}
+		Y += 22.0f;
+	}
+	int64 SumNow = 0, SumLast = 0;
+	int32 SumTrains = 0;
+	for (int32 r = 0; r < Model.Lines.Num(); ++r)
+	{
+		const FWbVmLine& L = Model.Lines[r];
+		SumNow += L.Income - L.Cost; SumLast += L.IncomeLast - L.CostLast; SumTrains += L.Vehicles;
+		const FWbRect R(X, Y, Wd, 24.0f);
+		bool bHover = false, bHeld = false;
+		if (Click(MakeId(Win.Id, 300 + r), R, &bHover, &bHeld)) { Open(TEXT("line"), L.Id); }
+		bool bOpen = false;
+		for (const FWbWindow& O : Windows) { bOpen |= O.Kind == TEXT("line") && O.Key == L.Id && !O.bClosing; }
+		if (bOpen) { D.Fill(R, P->Select); D.Fill(FWbRect(X, Y, 2.0f, 24.0f), P->Accent); }
+		else if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+		if (r + 1 < Model.Lines.Num()) { HLine(X, Y + 23.0f, Wd, P->Line); }
+		const float Rh = 23.0f;
+		Code(X + 10.0f, Y + (Rh - 14.0f) * 0.5f, L);
+		float Tx = X + 35.0f + RowText(D, X + 35.0f, Y, Rh, L.Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
+		if (L.Stops.Num() < 2) { RowText(D, Tx, Y, Rh, L.Stops.Num() == 0 ? TEXT("no stops yet") : TEXT("needs a second stop"), FWbFont::W(400, 11.0f), P->Warn); }
+		const FWbFont Cell = FWbFont::W(400, 12.0f);
+		RowTextRight(D, ColX[2] - 6.0f, Y, Rh, FString::FromInt(L.Vehicles), Cell, L.Vehicles > 0 ? P->Text : P->Text3);
+		if (L.Seats > 0)
+		{
+			RowTextRight(D, ColX[3] - 6.0f, Y, Rh, WbFmt::Pct(L.Load), Cell, P->Text);
+			Bar(FWbRect(ColX[2] + 6.0f, Y + (Rh - 4.0f) * 0.5f, 26.0f, 4.0f), L.Load, 0);
+		}
+		else { RowTextRight(D, ColX[3] - 6.0f, Y, Rh, TEXT("—"), Cell, P->Text3); }
+		const int64 NowR = L.Income - L.Cost, LastR = L.IncomeLast - L.CostLast;
+		RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Money(NowR, true), Cell, NowR > 0 ? P->Pos : NowR < 0 ? P->Neg : P->Text3);
+		RowTextRight(D, ColX[5] - 10.0f, Y, Rh, WbFmt::Money(LastR, true), Cell, LastR > 0 ? P->Pos : LastR < 0 ? P->Neg : P->Text3);
+		Y += 24.0f;
+	}
+	{
+		D.Fill(FWbRect(X, Y, Wd, 24.0f), P->Well);
+		HLine(X, Y, Wd, P->LineStrong);
+		const FWbFont F = FWbFont::W(600, 12.0f);
+		RowText(D, X + 10.0f, Y + 1.0f, 23.0f, TEXT("All lines"), F, P->Text);
+		RowTextRight(D, ColX[2] - 6.0f, Y + 1.0f, 23.0f, WbFmt::Int(SumTrains), F, P->Text);
+		RowTextRight(D, ColX[4] - 6.0f, Y + 1.0f, 23.0f, WbFmt::Money(SumNow, true), F, SumNow > 0 ? P->Pos : SumNow < 0 ? P->Neg : P->Text);
+		RowTextRight(D, ColX[5] - 10.0f, Y + 1.0f, 23.0f, WbFmt::Money(SumLast, true), F, SumLast > 0 ? P->Pos : SumLast < 0 ? P->Neg : P->Text2);
+		Y += 24.0f;
+	}
+	return Y - Y0;
+}
+
+float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0, float Wd)
+{
+	float Y = Y0 + 8.0f;
+	const float Lx = X + 10.0f, Rr = X + Wd - 10.0f, Inner = Wd - 20.0f;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 12.0f);
+	const bool bEditing = LineEdit == L.Id;
+	// ---- its name and its colour ----
+	{
+		FString Name = L.Name;
+		if (TextField(MakeId(Win.Id, 900), FWbRect(Lx - 6.0f, Y, 200.0f, 26.0f), Name, TEXT("Name of the line")))
+		{
+			FWbUiAction A;
+			A.Type = EWbAct::Rename; A.A = TEXT("line"); A.B = L.Id; A.Text = Name;
+			Act(A);
+		}
+		// eight of the design system's line colours
+		static const int32 Colours[8] = { 1, 5, 9, 13, 3, 7, 11, 15 };
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const FWbRect Sw(Rr - 8.0f * 20.0f + 20.0f * i + 2.0f, Y + 5.0f, 16.0f, 16.0f);
+			bool bHover = false;
+			if (Click(MakeId(Win.Id, 910 + i), Sw, &bHover) && Colours[i] != L.Colour)
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::LineColour; A.A = L.Id; A.List.Add(Colours[i]);
+				Act(A);
+			}
+			D.Fill(Sw, Theme.Line(Colours[i]), 8.0f);
+			if (Colours[i] == L.Colour) { D.Stroke(Sw.Inset(-2.0f), P->Text, 10.0f, 1.5f, false); }
+			else if (bHover) { D.Stroke(Sw.Inset(-2.0f), P->Text3, 10.0f, 1.0f, false); }
+		}
+		Y += 26.0f + 8.0f;
+	}
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	// ---- stops ----
+	D.Text(Lx, Y + 14.0f, TEXT("Stops"), Head, P->Text2);
+	{
+		const TCHAR* Label = bEditing ? TEXT("Done") : L.Stops.Num() == 0 ? TEXT("Choose stops") : TEXT("Add stops");
+		const float Bw = BtnWidth(Label, nullptr, nullptr, 0);
+		const FWbTip T{ TEXT("Stops"), FString(), TEXT("Click the stations in the world, in the order the trains should call at them.") };
+		if (Btn(MakeId(Win.Id, 920), FWbRect(Rr - Bw, Y - 1.0f, Bw, 22.0f), Label, nullptr, bEditing || L.Stops.Num() < 2 ? EWbBtn::Primary : EWbBtn::Default, &T, nullptr, 0))
+		{
+			if (bEditing) { EndLineEdit(); } else { BeginLineEdit(L.Id); }
+		}
+		if (L.Stops.Num() > 0 && !bEditing)
+		{
+			const float Cw = BtnWidth(TEXT("Clear"), nullptr, nullptr, 0);
+			if (Btn(MakeId(Win.Id, 921), FWbRect(Rr - Bw - 6.0f - Cw, Y - 1.0f, Cw, 22.0f), TEXT("Clear"), nullptr, EWbBtn::Ghost, nullptr, nullptr, 0))
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::LineClearStops; A.A = L.Id;
+				Act(A);
+			}
+		}
+	}
+	Y += 24.0f;
+	const FWbCol Lc = Theme.Line(L.Colour);
+	for (int32 i = 0; i < L.Stops.Num(); ++i)
+	{
+		if (i > 0) { HLine(Lx, Y, Inner, P->Line); }
+		const FWbRect R(X, Y, Wd, 28.0f);
+		bool bHover = false;
+		if (L.StopIds.IsValidIndex(i) && Click(MakeId(Win.Id, 930 + i), R, &bHover)) { Open(TEXT("station"), L.StopIds[i]); }
+		if (bHover) { D.Fill(R, P->Raise); }
+		D.Fill(FWbRect(Lx + 2.0f, Y + 6.0f, 16.0f, 16.0f), Lc, 8.0f);
+		const FString Num = FString::FromInt(i + 1);
+		D.Text(Lx + 10.0f, Y + 6.0f + 12.0f, Num, FWbFont::Tight(10.0f), Theme.DarkInk(L.Colour) ? FWbCol::Hex(0x14181E) : FWbCol(1, 1, 1, 1), 0.5f);
+		RowText(D, Lx + 26.0f, Y, 28.0f, L.Stops[i], FWbFont::W(500, 13.0f), P->Text);
+		if (L.StopNotes.IsValidIndex(i)) { RowTextRight(D, Rr, Y, 28.0f, L.StopNotes[i], FWbFont::W(400, 11.0f), P->Text2); }
+		Y += 28.0f;
+	}
+	if (L.Stops.Num() < 2)
+	{
+		RowText(D, Lx, Y, 22.0f, L.Stops.Num() == 0 ? TEXT("No stops yet: a line needs two stations.") : TEXT("One more: a line needs two stations."), Small, P->Warn);
+		Y += 22.0f;
+	}
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	// ---- its trains ----
+	D.Text(Lx, Y + 14.0f, TEXT("Trains"), Head, P->Text2);
+	RowTextRight(D, Rr, Y, 20.0f, FString::FromInt(L.Vehicles), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
+	Y += 22.0f;
+	int32 Row = 0;
+	for (const FWbVmVehicle& V : Model.Vehicles)
+	{
+		if (V.LineId != L.Id) { continue; }
+		const FWbRect R(X, Y, Wd, 26.0f);
+		bool bHover = false, bHeld = false;
+		if (Click(MakeId(Win.Id, 960 + Row), R, &bHover, &bHeld)) { Open(TEXT("vehicle"), V.Id); }
+		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
+		Ico(StateIcon(V.State), Lx, Y + 5.0f, 16.0f, StateColour(V.State));
+		const float Tx = Lx + 24.0f + RowText(D, Lx + 24.0f, Y, 26.0f, V.Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
+		RowText(D, Tx, Y, 26.0f, V.StateText, Small, P->Text2);
+		RowTextRight(D, Rr, Y, 26.0f, WbFmt::Money(V.Income, true), Small, V.Income > 0 ? P->Pos : P->Text3);
+		Y += 26.0f;
+		++Row;
+	}
+	if (Row == 0)
+	{
+		RowText(D, Lx, Y, 22.0f, TEXT("No train runs on it yet."), Small, P->Text3);
+		Y += 22.0f;
+	}
+	if (L.Consist.Num() > 0)
+	{
+		Y += 4.0f;
+		RowText(D, Lx, Y, 18.0f, TEXT("Each train is"), FWbFont::W(400, 11.0f), P->Text3);
+		Y += 18.0f;
+		DrawConsist(MakeId(Win.Id, 990), Lx, Y, Inner, L.Consist, nullptr);
+		Y += 18.0f;
+	}
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 8.0f;
+	// ---- what it earns ----
+	{
+		struct FKv { const TCHAR* K; FString V; FWbCol C; };
+		const int64 NowR = L.Income - L.Cost, LastR = L.IncomeLast - L.CostLast;
+		const FKv Rows[3] = {
+			{ TEXT("This month"), WbFmt::Money(L.Income, true) + TEXT(" earned, ") + Out(L.Cost) + TEXT(" to run"), NowR < 0 ? P->Neg : P->Text },
+			{ TEXT("Last month"), WbFmt::Money(L.IncomeLast, true) + TEXT(" earned, ") + Out(L.CostLast) + TEXT(" to run"), LastR < 0 ? P->Neg : P->Text },
+			{ TEXT("Passengers carried last month"), WbFmt::Int(L.CarriedLast), P->Text } };
+		for (const FKv& R : Rows)
+		{
+			D.Text(Lx, FWbDraw::Baseline(Y, 22.0f, 13.0f), R.K, FWbFont::W(400, 13.0f), P->Text2);
+			RowTextRight(D, Rr, Y, 22.0f, R.V, FWbFont::W(500, 13.0f), R.C, 22.0f);
+			Y += 22.0f;
+		}
+	}
+	Y += 8.0f;
+	HLine(X, Y, Wd, P->Line);
+	// ---- foot ----
+	{
+		const float W1 = BtnWidth(TEXT("Add a train"), TEXT("plus"));
+		const FWbTip T1{ TEXT("Add a train"), FString(), TEXT("Opens a depot with this line's train design, ready to buy.") };
+		if (Btn(MakeId(Win.Id, 400), FWbRect(X + Wd - 8.0f - W1, Y + 7.0f, W1, 26.0f), TEXT("Add a train"), TEXT("plus"), L.Vehicles == 0 && L.Stops.Num() >= 2 ? EWbBtn::Primary : EWbBtn::Default, &T1))
+		{
+			if (Model.Depots.Num() == 0) { ShowSnack(TEXT("depot"), 0, TEXT("Build a depot beside the track first"), FString(), FString(), TEXT("3"), 5.0f); }
+			else
+			{
+				DraftLine = L.Id;
+				if (L.Consist.Num() > 0) { Draft = L.Consist; }
+				Open(TEXT("depot"), Model.Depots[0].Id);
+			}
+		}
+		if (L.Vehicles == 0)
+		{
+			const float W2 = BtnWidth(TEXT("Delete line"), TEXT("trash"));
+			if (Btn(MakeId(Win.Id, 401), FWbRect(X + 8.0f, Y + 7.0f, W2, 26.0f), TEXT("Delete line"), TEXT("trash"), EWbBtn::Ghost))
+			{
+				FWbUiAction A;
+				A.Type = EWbAct::DeleteLine; A.A = L.Id;
+				if (Act(A)) { if (bEditing) { EndLineEdit(); } Close(Win); }
+			}
+		}
+	}
+	Y += 39.0f;
+	return Y - Y0;
+}

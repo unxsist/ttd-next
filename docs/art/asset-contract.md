@@ -228,6 +228,116 @@ RGB carries occlusion and a little per-bough tint, A is wind sway (0 at the trun
 tips); UV1 carries a random number per leaf (u) and per bough (v) for leaf fall. The importer
 sets Nanite "Preserve Area" on every mesh with a `foliage_` slot.
 
+## Bridge kits
+
+A railway bridge is **chosen by its clearance** and assembled from a kit. The engine reads the
+numbers from each piece's sidecar (`bridge_kit`, below); nothing in this section needs to be
+hard-coded except the algorithm. Written 2026-11-13 after the first build laid a tall viaduct
+across a pond six metres below its deck and drowned it to the springing.
+
+**Clearance** `C` = the run's deck level minus the highest of terrain and water surface, taken
+where that is lowest under the run (sample the span joints and the middle of every span).
+
+| Kit (`kit`) | Use when | Spans | What it is |
+|---|---|---|---|
+| `girder` | 0.9 <= C < 5.4 m | 16 m, 8 m | riveted half-through plate girders on low stone piers with cutwaters. Hollowbrook's river bridge (C = 4) |
+| `arch_low` | 5.4 <= C < 10 m | 16 m, 8 m | wide, flat segmental stone arches springing 4.8 m below the deck from low piers with cutwaters. Hollowbrook's viaduct over the pond (C = 6: the arches spring 1.2 m above the water) |
+| `viaduct` | C >= 10 m | 8 m | tall semicircular stone arches on piers of any height: the pier is separate from the span and stacks |
+
+The ranges meet without gaps. Below 0.9 m the `girder` kit is still the answer (its underside is
+0.6 m below the deck); a run that low should not be a bridge.
+
+### Frame, the same for every piece
+
+- Category `building`, exported with `ground = False`. All pieces are mirror-symmetric left to
+  right, both flanks finished, so a piece may be turned 180 degrees about Z.
+- **The bridge runs along the asset's Y. x = 0 is the track centre line. z = 0 is the deck: the
+  surface the track panel sits on, the run's `level`** (rail top ends up at z = +0.45 m, as on
+  terrain). The clear deck is 4.4 m wide (parapets or girders from x = +/-2.2 m outward).
+- Nothing in a span crosses its module ends. Piers, shafts and bases are centred on a joint
+  and are thicker or wider than what stands on them, so they hide the joint below the deck.
+
+| Role (`role`) | Origin | Extent |
+|---|---|---|
+| `span` | middle of the module, on the centre line, at the deck | y = -module/2 .. +module/2; everything from the parapet down to `springing_z`, including the half piers above it. A 16 m span is centred on the boundary between its two tiles |
+| `pier` (kits `girder`, `arch_low`) | on a joint between two spans, on the centre line, **at the deck** (the same frame as the spans: no height to work out) | its top is at `springing_z`, its foot at z = -`base_depth_m`. Uniform below its cap, cutwaters full height: water or ground may cut it at any level and it looks right |
+| `shaft` (kit `viaduct`) | on a joint, on the centre line, **at its own top** | z = 0 .. -`shaft_unit_m` (4 m). Stacks |
+| `base` (kit `viaduct`) | on a joint, on the centre line, **at the ground or water line** | the plinth: top at z = +`base_top_m`, foot at z = -`base_depth_m` |
+| `abutment` | on the run's end (the tile boundary, the face the last span meets), on the centre line, at the deck. **+Y points into the bank** | y = 0 .. +`into_bank_m`: the end pier, the return walls and parapets running back along the track, terminal piers. Its body goes down to z = -`base_depth_m`, uniform, so a bank of any height can lie against it |
+
+### Assets
+
+| Kit | `span` | `pier` / `shaft` / `base` | `abutment` |
+|---|---|---|---|
+| `girder` | `bridge_girder_span_16m`, `bridge_girder_span_8m` | `bridge_girder_pier` | `bridge_girder_abutment` |
+| `arch_low` | `bridge_arch_span_16m`, `bridge_arch_span_8m` | `bridge_arch_pier` | `bridge_arch_abutment` |
+| `viaduct` | `bridge_viaduct_span_8m` | `bridge_viaduct_shaft_4m`, `bridge_viaduct_shaft_4m_b` (the same shaft with other stones), `bridge_viaduct_base` (on land), `bridge_viaduct_base_water` (with cutwaters) | `bridge_viaduct_abutment` |
+
+**Retired:** `viaduct_arch_8m` (its piers were fixed at 17 m), `viaduct_abutment` and
+`viaduct_pier_base`. They stay exported and unchanged until the engine has switched to the
+kits, then they are deleted. Every other id of the railway structures is unchanged.
+`bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece.
+
+### Assembling a run of N tiles at deck level L
+
+1. Work out `C` and take the kit whose `clearance_m` contains it.
+2. **Spans.** `viaduct`: N spans of 8 m. `girder` and `arch_low`: N / 2 spans of 16 m, and when
+   N is odd one 8 m span, placed at the end of the run that has the higher ground under it
+   (it becomes a land span next to the abutment).
+3. **A pier at every joint between two spans**, never at the run's ends.
+   `girder`, `arch_low`: one `pier` at the joint, at the deck's height. That is all.
+   `viaduct`: a `base` at the joint with its origin at max(terrain, water) there
+   (`bridge_viaduct_base_water` when the joint stands in water, else `bridge_viaduct_base`);
+   then `shaft` units from z = L + `springing_z` downward, one every `shaft_unit_m`, until a
+   unit's foot is at or below the base's top (base origin + `base_top_m`). The last unit ends
+   inside the plinth, which is wider all round. Take the units from `variants` in turn and
+   turn every second pair 180 degrees about Z: the stones then repeat only every 16 m.
+4. **An abutment at each end**, +Y into the bank (so the one at the run's start is turned 180
+   degrees).
+5. Where the ground at a joint is higher than the pier's top (a bank running up under the end
+   span), place the pier all the same: it is buried, and the bank lies in the arch as it
+   would.
+6. **Weathering:** these pieces chain, so weather them in world space; and give each instance
+   the height of the water or ground under it as its weathering ground (z = 0 is the deck,
+   not the ground), or damp and splash start in the wrong place.
+
+### The `bridge_kit` block in the sidecar
+
+Every piece carries it. The kit-wide numbers (`clearance_m`, `springing_z`, `shaft_unit_m`,
+`span_modules_m`) are repeated on every piece of the kit, so any one sidecar describes its kit.
+
+```json
+"bridge_kit": {
+  "kit": "arch_low",
+  "role": "span",
+  "module_m": 16.0,
+  "clearance_m": [5.4, 10.0],
+  "span_modules_m": [16.0, 8.0],
+  "springing_z": -4.8,
+  "shaft_unit_m": 0.0,
+  "base_depth_m": 4.8,
+  "pier_at": "joints"
+}
+```
+
+| Field | On | Meaning |
+|---|---|---|
+| `kit` | all | `girder`, `arch_low` or `viaduct` |
+| `role` | all | `span`, `pier`, `shaft`, `base` or `abutment` |
+| `clearance_m` | all | `[min, max]`: the kit is for min <= C < max. `max` is `null` when there is no upper limit |
+| `span_modules_m` | all | the span lengths the kit has, longest first |
+| `springing_z` | all | the top of the pier under the spans, relative to the deck (negative): the springing of an arch, the bearing level of a girder. Spans end here; piers and the first shaft start here |
+| `shaft_unit_m` | all | 4.0 for `viaduct` (the pier is stacked from shaft units and a base); 0 where the pier is one piece |
+| `module_m` | `span` | the span's length along Y |
+| `pier_at` | `span` | always `"joints"`: piers stand at the joints between spans, not under a span and not at the abutments |
+| `base_depth_m` | all | how far the piece reaches below its own origin (its lowest point is z = -`base_depth_m`). For a pier, an abutment or a base: bury or submerge it to any depth less than this |
+| `base_top_m` | `base` | the top of the plinth above its origin (the ground or water line) |
+| `in` | `base` | `"land"` or `"water"` |
+| `variants` | `shaft` | the ids that can stand in for each other, in the order to cycle them |
+| `turn_180_ok` | `shaft` | `true`: a unit may be turned half round about Z |
+| `into_bank_m` | `abutment` | how far it runs beyond the run's end along +Y |
+| `half_width_m` | all | the piece's greatest half width in X (cutwaters, return walls), for keeping other things clear |
+
 ## Review images
 
 Every asset gets a critique sheet from the rig and at least one render **from the game

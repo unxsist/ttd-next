@@ -56,7 +56,7 @@ expect open lines
 expect moved lines 400 300
 jshot h1_lines_moved
 # a click on a row opens the line
-xmouse win:lines 80 104
+xmouse win:lines 80 106
 xclick
 wait 20
 expect open line
@@ -67,7 +67,7 @@ xclick r
 wait 20
 expect closed line
 # the wheel over a window is the window's; over the world it is the camera's
-xmouse win:lines 80 104
+xmouse win:lines 80 80
 xwheel -1
 expect key used
 xmouse 1400 700
@@ -218,22 +218,19 @@ xrelease
 wait 20
 expect windows 0
 
-# ---- catalogue and finances: V and B, tabs of the catalogue, close with the button ----
+# ---- buying and the books: V answers that a depot is needed (the diorama has none), B opens the books ----
 xkey V
+expect key used
 wait 20
-expect open catalogue
-jshot h7_catalogue
-xkey V
-wait 20
-expect closed catalogue
+expect windows 0
 xkey B
 wait 20
-expect open finances
-jshot h8_finances
-xmouse win:finances -15 15
+expect open books
+jshot h8_books
+xmouse win:books -15 15
 xclick
 wait 20
-expect closed finances
+expect closed books
 
 # ---- tools: digits pick, Q W E are the options while a tool is in hand, Escape puts it away before any window ----
 xkey L
@@ -241,8 +238,9 @@ wait 20
 xkey One
 expect key used
 expect tool track
+# the slice's tools have no options yet, so Q stays the camera's even with a tool in hand
 xkey Q
-expect key used
+expect key passed
 xkey Two
 expect tool station
 # with a tool in hand a click on the world builds, it opens nothing
@@ -260,6 +258,11 @@ wait 20
 expect closed lines
 xkey Q
 expect key passed
+# Escape with nothing left opens the menu; Escape again puts it away
+xkey Escape
+wait 10
+xkey Escape
+wait 10
 
 # ---- time: Space, + and - ----
 xkey SpaceBar

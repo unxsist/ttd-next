@@ -18,6 +18,7 @@
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "ImageUtils.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -28,6 +29,17 @@
 #include "Widgets/SLeafWidget.h"
 
 #include <string>
+
+namespace
+{
+	// What carries over a change of world (a new game travels to the same level with another map): whether
+	// the player is past the start screen. A process-wide flag, because every world gets a new subsystem.
+	bool GWbUiInGame = false;
+	const TCHAR* GWbNewGameMap = TEXT("marlvale");
+	// A script that started a new game goes on in the new world (each world has its own subsystem).
+	struct FWbScriptCarry { bool bOn = false; TArray<FString> Script; int32 At = 0; TArray<FString> Log; int32 Failed = 0; };
+	FWbScriptCarry GWbScriptCarry;
+}
 
 // ------------------------------------------------------------------------------------------------ the widget
 
@@ -237,6 +249,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Ui->bCapture = false;
 	Ui->LiveTexture = [this](const FString& Id, int32 W, int32 H) { return LiveTextureFor(Id, W, H); };
 	WS = new FWbUiWorldState();
+	bPlaceCamera = GWbUiInGame;      // arrived here by "New game"
 	// The renderer tells this extension the main view of every frame; world labels are projected with it.
 	WS->Ext = FSceneViewExtensions::NewExtension<FWbUiViewExt>(&InWorld);
 	Ui->Project = [this](const FVector& World, FVector2f& Out)
@@ -273,6 +286,8 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		});
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
+	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
+	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool, Option); };
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);
@@ -281,7 +296,18 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	StartSimulation();
 	InstallCursors();
 
-	if (bScript)
+	if (bScript && GWbScriptCarry.bOn)
+	{
+		// The script travelled here with a new game: it goes on from its next line, in the running game.
+		Script = GWbScriptCarry.Script; ScriptAt = GWbScriptCarry.At; ExpectLog = GWbScriptCarry.Log; ExpectFailed = GWbScriptCarry.Failed;
+		GWbScriptCarry = FWbScriptCarry();
+		ScriptWait = 60;
+		Mode = 2;
+		Ui->bDemo = false;
+		Ui->bStartScreen = false;
+		UpdateWorld();
+	}
+	else if (bScript)
 	{
 		FString Text;
 		if (FFileHelper::LoadFileToString(Text, *ScriptFile)) { Text.ParseIntoArrayLines(Script, true); }
@@ -302,6 +328,10 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const bool bShowcase = FParse::Param(Cmd, TEXT("wbdemo"));
 		Mode = bShowcase ? 1 : 2;
 		Ui->bDemo = bShowcase;
+		// The game opens on the start screen, over the diorama. It is skipped when a map is named on the
+		// command line (-map=, the developers' way in), with -wbnostart, and once a game has been started.
+		FString NamedMap;
+		Ui->bStartScreen = !bShowcase && !GWbUiInGame && !FParse::Value(Cmd, TEXT("map="), NamedMap) && !FParse::Param(Cmd, TEXT("wbnostart"));
 		if (!Sim && !bShowcase) { Ui->Model.Company.bMoneyKnown = false; }
 		UpdateWorld();
 		if (bShowcase) { OpenDemoLayout(); }
@@ -316,6 +346,10 @@ void UWbUiSubsystem::Deinitialize()
 	Input.Reset();
 	if (Root.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef()); }
 	Root.Reset();
+	if (bScript && ScriptAt < Script.Num())
+	{
+		GWbScriptCarry.bOn = true; GWbScriptCarry.Script = Script; GWbScriptCarry.At = ScriptAt; GWbScriptCarry.Log = ExpectLog; GWbScriptCarry.Failed = ExpectFailed;
+	}
 	delete Ui;
 	Ui = nullptr;
 	delete WS;
@@ -323,6 +357,55 @@ void UWbUiSubsystem::Deinitialize()
 	delete Sim;
 	Sim = nullptr;
 	Super::Deinitialize();
+}
+
+// ------------------------------------------------------------------------------------------------ for the world's build tools
+
+FString UWbUiSubsystem::GetTool() const { return Ui ? Ui->Tool : FString(); }
+int32 UWbUiSubsystem::GetToolOption() const { return Ui ? Ui->ToolOption : 0; }
+void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->SetTool(Tool, Option); } }
+void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
+bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }
+
+bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutProblem)
+{
+	UWorld* World = GetWorld();
+	if (Action.Type == EWbAct::Quit)
+	{
+		FPlatformMisc::RequestExit(false);
+		return true;
+	}
+	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::MainMenu)
+	{
+		// The world is built by the game mode from a map: a new game is the same level again with the
+		// county's map as a travel option (AWbGameMode::InitGame reads "map="); the main menu is the
+		// diorama again with the start screen up.
+		const bool bNew = Action.Type == EWbAct::NewGame;
+		if (bNew && !FPaths::FileExists(Wb::DataDir() / TEXT("content") / TEXT("maps") / (FString(GWbNewGameMap) + TEXT(".wbmap"))))
+		{
+			OutProblem = TEXT("The county's map is not in this build.");
+			return false;
+		}
+		GWbUiInGame = bNew;
+		if (!World) { return false; }
+		const FString Level = UGameplayStatics::GetCurrentLevelName(World, true);
+		UGameplayStatics::OpenLevel(World, FName(*Level), true, bNew ? FString::Printf(TEXT("map=%s"), GWbNewGameMap) : FString(TEXT("map=hollowbrook")));
+		return true;
+	}
+	if (Action.Type == EWbAct::Save)
+	{
+		// The whole game as the simulation writes it (wb::Sim::save_state), under Saved/Games.
+		std::vector<wb::u8> Bytes;
+		if (!Sim || !Sim->Save(Bytes)) { OutProblem = TEXT("There is no game to save."); return false; }
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Games") / TEXT("autosave.wbsave");
+		if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *File)) { OutProblem = TEXT("The saved game could not be written."); return false; }
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: game saved to %s (%d bytes)"), *File, int32(Bytes.size()));
+		return true;
+	}
+	// Continue and Load: starting a world from a saved game is the simulation bridge's part (FWbSimBridge reads
+	// only maps today). Until it can, the menu and the start screen do not offer them (FWbUi::bCanSave).
+	OutProblem = TEXT("Loading a saved game is not in the game yet.");
+	return false;
 }
 
 void UWbUiSubsystem::OpenDemoLayout()
@@ -714,6 +797,9 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mode")) { SetMode(Arg == TEXT("real") ? 2 : Arg == TEXT("demo") ? 1 : 0); }
 	else if (C == TEXT("demolayout")) { OpenDemoLayout(); }
 	else if (C == TEXT("ui")) { bUiOff = !On(); }
+	else if (C == TEXT("startscreen")) { Ui->bStartScreen = On(); }
+	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(GetWorld(), *Line.TrimStartAndEnd().Mid(8)); } }      // console <any console command>
+	else if (C == TEXT("core")) { CoreCommand(A); }
 	else if (C == TEXT("fps") && Arg == TEXT("free"))
 	{
 		// Measurements: no frame-rate smoothing (the engine's default holds a fast scene at 62 fps, which hides
@@ -765,6 +851,16 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 					if (Ui->Project && Ui->Project(T.Anchor - FVector(0.0, 0.0, 200.0), At)) { XMouse = At; }
 					break;
 				}
+			}
+			else if (Arg.StartsWith(TEXT("ui:")))
+			{
+				// xmouse ui:<name>: the middle of a named control of the frame last drawn (a button by its label, with
+				// underscores for spaces; "buy"; "stock:<vehicle id>"; "line name")
+				const FString Raw = Arg.Mid(3), Name = Raw.Replace(TEXT("_"), TEXT(" "));
+				const FWbRect* R = Ui->Marks.Find(Raw);
+				if (!R) { R = Ui->Marks.Find(Name); }
+				if (R) { XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f); }
+				else { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no control named '%s' on screen"), *Name); ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: no control named '%s' on screen"), ScriptLine, *Name)); ++ExpectFailed; }
 			}
 			else if (Arg.StartsWith(TEXT("win:")) && A.Num() > 3)
 			{
@@ -984,6 +1080,26 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	}
 	else if (What == TEXT("mode")) { Found = Mode == 2 ? TEXT("real") : Mode == 1 ? TEXT("demo") : TEXT("stand"); bOk = Found == V1; }
 	else if (What == TEXT("toasts")) { Found = FString::FromInt(Ui->NumToasts()); bOk = Found == V1; }
+	// ---- the game's own numbers, as the interface holds them ----
+	else if (What == TEXT("money")) { Found = FString::Printf(TEXT("%lld"), Ui->Model.Company.Balance); bOk = Found == V1; }
+	else if (What == TEXT("earned")) { Found = FString::Printf(TEXT("%lld earned since the start"), Ui->Model.Company.Total.Income); bOk = (Ui->Model.Company.Total.Income > 0) == (V1 != TEXT("no")); }
+	else if (What == TEXT("lines")) { Found = FString::FromInt(Ui->Model.Lines.Num()); bOk = Found == V1; }
+	else if (What == TEXT("trains")) { Found = FString::FromInt(Ui->Model.Vehicles.Num()); bOk = Found == V1; }
+	else if (What == TEXT("stations")) { Found = FString::FromInt(Ui->Model.Stations.Num()); bOk = Found == V1; }
+	else if (What == TEXT("depots")) { Found = FString::FromInt(Ui->Model.Depots.Num()); bOk = Found == V1; }
+	else if (What == TEXT("towns")) { Found = FString::FromInt(Ui->Model.Towns.Num()); bOk = Found == V1; }
+	else if (What == TEXT("news")) { Found = Ui->Model.RealNews.Headline.IsEmpty() ? FString(TEXT("none")) : Ui->Model.RealNews.Headline; bOk = (!Ui->Model.RealNews.Headline.IsEmpty()) == (V1 != TEXT("no")); }
+	else if (What == TEXT("stops")) { Found = Ui->Model.Lines.Num() > 0 ? FString::FromInt(Ui->Model.Lines.Last().Stops.Num()) : FString(TEXT("no line")); bOk = Found == V1; }
+	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = Found == V1; }
+	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }
+	else if (What == TEXT("startscreen")) { Found = OnOff(Ui->bStartScreen); bOk = Found == V1; }
+	else if (What == TEXT("running"))
+	{
+		// expect running N: that many trains are out on the line (not in a depot)
+		int32 N = 0;
+		for (const FWbVmVehicle& V : Ui->Model.Vehicles) { N += V.bInDepot ? 0 : 1; }
+		Found = FString::FromInt(N); bOk = Found == V1;
+	}
 	else { Found = TEXT("unknown check"); }
 	FString Rest;
 	for (int32 i = 1; i < A.Num(); ++i) { Rest += (i > 1 ? TEXT(" ") : TEXT("")) + A[i]; }

@@ -50,6 +50,18 @@ void FWbUi::WorldClick(uint32 ThingId, int32 Button, bool bOnLabel)
 	if (Button != 0 || !Tool.IsEmpty()) { return; }
 	const FWbWorldThing* T = Thing(ThingId);
 	if (!T || T->OpenKind.IsEmpty()) { return; }
+	if (!LineEdit.IsEmpty())
+	{
+		// Drawing a line: a click on a station is its next stop; a click on anything else opens nothing.
+		if (T->Type == 1)
+		{
+			FWbUiAction A;
+			A.Type = EWbAct::LineAddStop; A.A = LineEdit; A.B = T->OpenKey;
+			Act(A);
+		}
+		else { ShowSnack(TEXT("station"), 0, TEXT("Click a station: a line runs from station to station"), FString(), FString(), FString(), 4.0f); }
+		return;
+	}
 	const FVector2f At = In.Mouse + FVector2f(14.0f, 14.0f);
 	// A click on a callout asks what is wrong; a click on the thing itself opens it.
 	if (bOnLabel && !T->Alert.IsEmpty() && !T->AlertWhy.IsEmpty() && !bWhyMode) { ShowWhy(T->AlertWhy, nullptr, &At); return; }
@@ -104,10 +116,14 @@ void FWbUi::DrawWorld()
 		It.bHot = T.Id == HoverThing && Tool.IsEmpty();
 		It.bSel = IsSelected(T);
 		It.Dist = float(FVector::Dist(ViewOrigin, Anchor) / Wb::CmPerM);
+		// While a line is being drawn every station shows its name, however far: they are what is clicked.
+		const bool bLineStop = !LineEdit.IsEmpty() && T.Type == 1;
+		if (bLineStop) { if (const FWbVmLine* Editing = Model.Line(LineEdit)) { It.bSel = Editing->StopIds.Contains(T.OpenKey); } }
 		bool bWanted = bWorldLabels && (!T.bOnDemand || It.bHot || It.bSel || bAlert);
-		if (bWanted && T.ShowWithin > 0.0f && It.Dist > T.ShowWithin && !It.bHot && !It.bSel && !bAlert) { bWanted = false; }
+		if (bWanted && T.ShowWithin > 0.0f && It.Dist > T.ShowWithin && !It.bHot && !It.bSel && !bAlert && !bLineStop) { bWanted = false; }
+		if (bLineStop) { bWanted = true; }
 		It.Target = bWanted ? 1.0f : 0.0f;
-		It.Pri = It.bHot ? 110.0f : bAlert ? 100.0f : It.bSel ? 90.0f : T.Type == 0 ? 50.0f : T.Type == 1 ? 40.0f : T.Type == 3 ? 30.0f : 20.0f;
+		It.Pri = It.bHot ? 110.0f : bAlert ? 100.0f : It.bSel ? 90.0f : bLineStop ? 60.0f : T.Type == 0 ? 50.0f : T.Type == 1 ? 40.0f : T.Type == 3 ? 30.0f : 20.0f;
 		// The foot of the leader is the anchor, on a whole device pixel; everything else hangs off it rigidly.
 		It.Snap = FVector2f(FMath::RoundToFloat(Foot.X * Scale) / Scale, FMath::RoundToFloat(Foot.Y * Scale) / Scale);
 		if (bAlert)

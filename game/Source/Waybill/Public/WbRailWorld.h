@@ -91,6 +91,7 @@ private:
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
 	bool LoadContent(bool bFitToSidecars);
+	void BuildBoreDarkness();
 	bool EvaluateShot(double Time, FWbCamPose& Out);
 	void WriteReport() const;
 
@@ -101,6 +102,8 @@ private:
 	FWbLineside Lineside;
 	FWbTrainRender Trains;
 	FWbSteam Steam;
+
+	TArray<TWeakObjectPtr<class UStaticMeshComponent>> BorePanels;
 
 	FString Mode;
 	FString ShotName;

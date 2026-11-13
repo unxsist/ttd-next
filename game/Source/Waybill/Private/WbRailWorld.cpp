@@ -10,6 +10,9 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "WbCapture.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "WbMapData.h"
 #include "WbRailSim.h"
 #include "WbSky.h"
@@ -259,6 +262,8 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	}
 	Lineside.Build(this, Map, Geometry, Track, Placed, [](double X, double Y) { return GroundAt(X, Y); });
 
+	BuildBoreDarkness();
+
 	// Smoke from the chimneys of the map's buildings (anchors named chimney_*): about one hearth in three is lit.
 	if (!bChimneysLit && FWbTune::Get().F(TEXT("steam.chimneys"), 1.0f) > 0.5f)
 	{
@@ -293,6 +298,51 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
+}
+
+// The dark of each tunnel. The land is a height field: it is cut open up to the portal, but behind the
+// face it still stands where the bore is, and showed through the arch as a pale rock wall. Until the
+// land can be holed, a black panel just inside each mouth is what the eye meets (and what a train
+// runs into and out of).
+void AWbRailWorld::BuildBoreDarkness()
+{
+	for (const TWeakObjectPtr<UStaticMeshComponent>& C : BorePanels) { if (C.IsValid()) { C->DestroyComponent(); } }
+	BorePanels.Reset();
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/Rail/M_WbRailGlass.M_WbRailGlass"));
+	if (!Cube || !Base) { return; }
+	UMaterialInstanceDynamic* Dark = UMaterialInstanceDynamic::Create(Base, this);
+	Dark->SetVectorParameterValue(TEXT("Tint"), FLinearColor(0.004f, 0.004f, 0.005f));
+	Dark->SetScalarParameterValue(TEXT("Darkness"), 1.0f);
+	Dark->SetScalarParameterValue(TEXT("GlassRoughness"), 1.0f);
+	Dark->SetScalarParameterValue(TEXT("GlassSpecular"), 0.0f);
+	for (const wb::present::StructureRun& Run : Geometry.structures)
+	{
+		if (Run.layer != wb::kLayerTunnel) { continue; }
+		const bool bEW = Run.axis == wb::kAxisEW;
+		const FVector Along = bEW ? FVector(1, 0, 0) : FVector(0, 1, 0);
+		const FVector Start = bEW ? FVector(Run.x * 8.0, (Run.y + 0.5) * 8.0, Run.level) : FVector((Run.x + 0.5) * 8.0, Run.y * 8.0, Run.level);
+		const double Length = Run.tiles * 8.0;
+		for (int32 End = 0; End < 2; ++End)
+		{
+			const FVector In = End == 0 ? Along : -Along;
+			const FVector Face = End == 0 ? Start + Along * FWbLineside::PortalInset(Run.portal_a_m) : Start + Along * (Length - FWbLineside::PortalInset(Run.portal_b_m));
+			// 0.9 m inside the arch, 6 m wide and 6.8 m high: wider than the opening, hidden by the face wall around it.
+			const FWbRailFrame Frame = FWbRailFrame::Along(Face + In * 0.9 + FVector(0, 0, 3.3), In, FVector::UpVector);
+			FTransform Xf = Frame.ToUE();
+			Xf.SetScale3D(FVector(6.0, 0.25, 6.8));   // the engine's cube is 1 m
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetMobility(EComponentMobility::Static);
+			C->SetStaticMesh(Cube);
+			C->SetMaterial(0, Dark);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->SetWorldTransform(Xf);
+			C->SetupAttachment(GetRootComponent());
+			C->RegisterComponent();
+			BorePanels.Add(C);
+		}
+	}
 }
 
 bool AWbRailWorld::BuildRailway(const FString& MapName)
@@ -588,10 +638,13 @@ bool AWbRailWorld::EvaluateShot(double Time, FWbCamPose& Out)
 	if (ShotName == TEXT("curve"))
 	{
 		// The classic view at gameplay distance, over a curve.
-		Out.Look = bOwnLayout ? FVector2D(372.0, 92.0) : FVector2D(212.0, 84.0);
+		// On the test layout the camera stands over the south-east curve; on any other map it keeps the
+		// engine a little ahead of the middle of the frame, as a player following a train would.
+		const FVector Lead = Follow(LocoPos + LocoFwd * 14.0, 2.5);
+		Out.Look = bOwnLayout ? FVector2D(372.0, 92.0) : FVector2D(Lead.X, Lead.Y);
 		Out.Bearing = bOwnLayout ? 20.0 : 15.0;
 		Out.Pitch = 40.0;
-		Out.Dist = bOwnLayout ? 250.0 : 270.0;
+		Out.Dist = bOwnLayout ? 250.0 : 230.0;
 		Out.Fov = 15.0;
 		Out.Blur = 1.0;
 		return true;

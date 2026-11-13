@@ -58,3 +58,7 @@ lumen.scene_lighting = 1
 lumen.scene_detail = 1
 lumen.reflection = 1
 lumen.view_distance_m = 3000
+
+# ---- beyond the map edge: woods dense enough to read as woods, out to where the haze takes over
+backdrop.trees_per_cell = 24
+backdrop.tree_reach_m = 1100

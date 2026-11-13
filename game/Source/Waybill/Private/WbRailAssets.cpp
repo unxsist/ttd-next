@@ -118,7 +118,17 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 	if (const TWeakObjectPtr<UStaticMesh>* Found = Cache.Find(Id); Found && Found->IsValid()) { return Found->Get(); }
 	if (Missing.Contains(Id)) { return nullptr; }
 	const FString Name = Id.ToString();
-	// Where the temporary rail import puts them: those carry the rail materials (the track's bend).
+	// The game's own import (Tools/Editor/import_assets.py), through its manifest: the asset masters, which
+	// weather (docs/art/weathering.md) and, for track parts, bend (M_AssetBend).
+	if (FWbAssets::Get().Find(Id))
+	{
+		if (UStaticMesh* Mesh = FWbAssets::Get().LoadMesh(Id))
+		{
+			Cache.Add(Id, Mesh);
+			return Mesh;
+		}
+	}
+	// Otherwise where the temporary rail import put them (Tools/Editor/rail_import_tmp.py: the rail masters, unweathered).
 	const FString Candidates[] = {
 		FString::Printf(TEXT("/Game/Generated/Rail/%s.%s"), *Name, *Name),
 	};
@@ -129,12 +139,6 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 			Cache.Add(Id, Mesh);
 			return Mesh;
 		}
-	}
-	// The game's own import (Tools/Editor/import_assets.py), through its manifest.
-	if (UStaticMesh* Mesh = FWbAssets::Get().LoadMesh(Id))
-	{
-		Cache.Add(Id, Mesh);
-		return Mesh;
 	}
 	Missing.Add(Id);
 	UE_LOG(LogWb, Warning, TEXT("LogWb: rail: mesh %s is not imported (Tools/Editor/rail_import_tmp.py, or import_assets.py)"), *Name);

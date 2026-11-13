@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WbObjects.h"
 #include "WbRailAssets.h"
 #include "WbRailTrack.h"
 #include "WbTrainRender.h"
@@ -21,6 +22,13 @@ public:
 	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground);
 	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
 	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
+	/**
+	 * The signals a map places itself are drawn by the game's object renderer (AWbObjects), which poses
+	 * their arms; this says where each arm should be: off for a train that is coming and moving (or about
+	 * to), back on once it has passed. The map does not say which direction a signal governs, so a train
+	 * from either side clears it. (When the core has signals, their aspects come from the snapshot.)
+	 */
+	void DriveMapSignals(TArray<AWbObjects::FMovingPart>& Parts, const FWbTrainRender& Trains) const;
 	void OnWhistle(uint32 TrainId) { Whistled.Add(TrainId, 6.0f); }
 	const FStats& GetStats() const { return Stats; }
 

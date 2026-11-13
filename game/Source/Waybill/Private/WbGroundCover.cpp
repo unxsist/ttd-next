@@ -1,0 +1,457 @@
+#include "WbGroundCover.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbGround.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+
+#include "Async/ParallelFor.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+
+namespace
+{
+	// The terrain material's noise (wb_hlsl.py, WbFn), so plants and paint agree on where a border wanders.
+	FORCEINLINE float CoverHash21(float X, float Y)
+	{
+		float PX = FMath::Frac(X * 0.1031f), PY = FMath::Frac(Y * 0.1030f);
+		const float D = PX * (PY + 33.33f) + PY * (PX + 33.33f);
+		PX += D; PY += D;
+		return FMath::Frac((PX + PY) * PX);
+	}
+	float CoverNoise2(float X, float Y)
+	{
+		const float IX = FMath::FloorToFloat(X), IY = FMath::FloorToFloat(Y);
+		float FX = X - IX, FY = Y - IY;
+		FX = FX * FX * (3.0f - 2.0f * FX);
+		FY = FY * FY * (3.0f - 2.0f * FY);
+		return FMath::Lerp(FMath::Lerp(CoverHash21(IX, IY), CoverHash21(IX + 1.0f, IY), FX), FMath::Lerp(CoverHash21(IX, IY + 1.0f), CoverHash21(IX + 1.0f, IY + 1.0f), FX), FY);
+	}
+	FORCEINLINE uint32 CoverMix(uint32 H)
+	{
+		H ^= H >> 16; H *= 0x7FEB352Du; H ^= H >> 15; H *= 0x846CA68Bu; H ^= H >> 16;
+		return H;
+	}
+	FORCEINLINE float CoverRand(uint32 I, uint32 J, uint32 Salt)
+	{
+		return float(CoverMix(I * 73856093u ^ J * 19349663u ^ Salt * 83492791u) & 0xFFFFFF) / float(0x1000000);
+	}
+	FORCEINLINE float CoverSmooth(float A, float B, float X)
+	{
+		const float T = FMath::Clamp((X - A) / (B - A), 0.0f, 1.0f);
+		return T * T * (3.0f - 2.0f * T);
+	}
+}
+
+AWbGroundCover::AWbGroundCover()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	SetRootComponent(Root);
+}
+
+void AWbGroundCover::LoadPlants()
+{
+	// The plant, the widest view it is drawn in (metres per pixel), whether it casts a shadow.
+	// (art/blender/flora: long unmown grass with seed heads; a tuft of blades; cow parsley, buttercups and campion;
+	// a nettle bed with docks; common reed. The crops borrow the tuft and the herbs until they have plants of their own.)
+	const bool bShadows = FWbTune::Get().F(TEXT("cover.shadows"), 1.0f) > 0.5f;
+	Plants[TallGrass] = { TEXT("grass_tuft_b"), 0.24f, bShadows };
+	Plants[ShortGrass] = { TEXT("grass_tuft_a"), 0.13f, false };
+	Plants[Herbs] = { TEXT("flowers_patch_a"), 0.20f, bShadows };
+	Plants[Nettles] = { TEXT("flowers_patch_b"), 0.20f, bShadows };
+	Plants[Reeds] = { TEXT("reeds_clump_a"), 0.32f, bShadows };
+	Plants[CropCereal] = { TEXT("grass_tuft_a"), 0.065f, false };
+	Plants[CropRape] = { TEXT("flowers_patch_a"), 0.065f, false };
+
+	const FWbTune& T = FWbTune::Get();
+	const float PxScale = T.F(TEXT("cover.px_scale"), 1.0f);
+	FWbAssets& Assets = FWbAssets::Get();
+	UMaterialInterface* Master = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_GroundCover.M_GroundCover"));
+	if (!Master)
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: M_GroundCover not found: run the material build (ground cover keeps its imported materials and does not fade)"));
+	}
+	for (int32 P = 0; P < PlantCount; ++P)
+	{
+		FPlant& Plant = Plants[P];
+		Plant.MaxPx *= PxScale;
+		Plant.Mesh = Assets.Find(FName(Plant.Asset)) ? Assets.LoadMesh(FName(Plant.Asset)) : nullptr;
+		if (!Plant.Mesh)
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: ground cover: no mesh for %s"), Plant.Asset);
+			continue;
+		}
+		AllMeshes.AddUnique(Plant.Mesh);
+		const TArray<FStaticMaterial>& Slots = Plant.Mesh->GetStaticMaterials();
+		for (int32 S = 0; S < Slots.Num(); ++S)
+		{
+			UMaterialInstanceDynamic* MID = nullptr;
+			if (Master)
+			{
+				MID = UMaterialInstanceDynamic::Create(Master, this);
+				UTexture* Tex = nullptr;
+				if (Slots[S].MaterialInterface && Slots[S].MaterialInterface->GetTextureParameterValue(FHashedMaterialParameterInfo(TEXT("BaseColor")), Tex) && Tex)
+				{
+					MID->SetTextureParameterValue(TEXT("BaseColor"), Tex);
+				}
+				// Herbs flower, die back to stems and vanish under snow; grass and reeds only change colour. A crop borrowing them does neither.
+				const FString Slot = Slots[S].MaterialSlotName.ToString();
+				const bool bHerb = (Slot.Contains(TEXT("herb")) || Slot.Contains(TEXT("dock")) || Slot.Contains(TEXT("petal")) || Slot.Contains(TEXT("lily"))) && P != CropRape;
+				MID->SetScalarParameterValue(TEXT("Herb"), bHerb ? 1.0f : 0.0f);
+				AllMaterials.Add(MID);
+			}
+			Plant.Materials.Add(MID);
+		}
+	}
+}
+
+void AWbGroundCover::Build(AWbTerrain* InTerrain)
+{
+	const double T0 = FPlatformTime::Seconds();
+	Terrain = InTerrain;
+	if (!Terrain || !Terrain->GetGround().IsValid())
+	{
+		return;
+	}
+	const FWbTune& T = FWbTune::Get();
+	Density = T.F(TEXT("cover.density"), 1.0f);
+	if (Density <= 0.0f)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: off (cover.density = 0)"));
+		return;
+	}
+	SeasonCollection = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Generated/Materials/MPC_Season.MPC_Season"));
+	LoadPlants();
+
+	const FWbMapData& M = Terrain->GetLand().GetMap();
+	const int32 NX = FMath::CeilToInt32(M.SizeX() / ChunkSize), NY = FMath::CeilToInt32(M.SizeY() / ChunkSize);
+	Chunks.SetNum(NX * NY);
+	for (int32 J = 0; J < NY; ++J)
+	{
+		for (int32 I = 0; I < NX; ++I) { Chunks[J * NX + I].Origin = FVector2D(I * ChunkSize, J * ChunkSize); }
+	}
+	TArray<FGrown> Grown;
+	Grown.SetNum(Chunks.Num());
+	ParallelFor(Chunks.Num(), [&](int32 C) { Grow(Chunks[C], Grown[C]); });
+	const double T1 = FPlatformTime::Seconds();
+	int32 Counts[PlantCount] = {};
+	for (int32 C = 0; C < Chunks.Num(); ++C)
+	{
+		for (int32 P = 0; P < PlantCount; ++P) { Counts[P] += Grown[C].Transforms[P].Num(); }
+		Plant(Chunks[C], Grown[C]);
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d plants in %d chunks (long grass %d, short grass %d, herbs %d, nettles %d, reeds %d, cereal %d, rape %d), grown in %.0f ms, planted in %.0f ms"),
+		TotalInstances, Chunks.Num(), Counts[TallGrass], Counts[ShortGrass], Counts[Herbs], Counts[Nettles], Counts[Reeds], Counts[CropCereal], Counts[CropRape],
+		(T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
+}
+
+void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
+{
+	const FWbLand& Land = Terrain->GetLand();
+	const FWbGround& G = Terrain->GetGround();
+	const FWbMapData& M = Land.GetMap();
+	const FWbTune& T = FWbTune::Get();
+	const float WarpScale = T.F(TEXT("ground.warp"), 1.0f);
+	const float LaneW = T.F(TEXT("ground.lane_width"), 1.0f);
+	const double Cell = FWbGround::Cell;
+	const int32 I0 = FMath::RoundToInt32((Chunk.Origin.X - G.Min) / Cell), J0 = FMath::RoundToInt32((Chunk.Origin.Y - G.Min) / Cell);
+	const int32 Cells = FMath::RoundToInt32(ChunkSize / Cell);
+
+	float FieldDate = 0.5f;
+	auto Add = [&](EPlant P, double X, double Y, float Scale, float ScaleZ, const FLinearColor& Tint, float Limit, float Kind, uint32 Seed)
+	{
+		if (!Plants[P].Mesh) { return; }
+		const double Z = Land.Height(X, Y);
+		Out.MinZ = FMath::Min(Out.MinZ, Z);
+		Out.MaxZ = FMath::Max(Out.MaxZ, Z + 2.2);
+		const float Yaw = float(Seed & 0xFFFF) * (360.0f / 65536.0f);
+		Out.Transforms[P].Add(FTransform(FRotator(0.0f, Yaw, 0.0f), Wb::ToUE(X, Y, Z - 0.02), FVector(Scale, Scale, Scale * ScaleZ)));
+		const float R = float((Seed >> 8) & 0xFFFF) / 65536.0f;
+		Out.Data[P].Append({ R, Tint.R, Tint.G, Tint.B, Limit * Plants[P].MaxPx, Kind, Scale * ScaleZ, FieldDate });
+	};
+
+	for (int32 DJ = 0; DJ < Cells; ++DJ)
+	{
+		const int32 J = J0 + DJ;
+		if (J < 1 || J >= G.N - 1) { continue; }
+		for (int32 DI = 0; DI < Cells; ++DI)
+		{
+			const int32 I = I0 + DI;
+			if (I < 1 || I >= G.N - 1) { continue; }
+			const uint32 UI = uint32(I), UJ = uint32(J);
+			// A point somewhere in this half-metre cell.
+			const double X = G.Min + (I + CoverRand(UI, UJ, 1)) * Cell, Y = G.Min + (J + CoverRand(UI, UJ, 2)) * Cell;
+			const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+			if (!M.HasTile(TX, TY)) { continue; }
+			const int32 K = J * G.N + I;
+			const float Wear = G.Wear[K], Building = G.Building[K], Track = G.Track[K], Barrier = G.Barrier[K], Wet = G.Wet[K], Tree = G.Tree[K];
+			if (Building < 0.25f || Track < 1.95f || Wear > 0.5f) { continue; }
+			const uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
+			float SD = 16.0f, WZ = 0.0f;
+			Land.Shore(X, Y, SD, WZ);
+			if (SD < -1.3f) { continue; }
+
+			// Where the material draws its wandering borders (the same noise, the same amounts).
+			const float FX = float(X), FY = float(Y);
+			const float Built = Land.FlatWeight(X, Y);
+			const FVector2f WarpLow(CoverNoise2(FX * 0.031f, FY * 0.031f) - 0.5f, CoverNoise2(FX * 0.031f + 37.0f, FY * 0.031f + 37.0f) - 0.5f);
+			const FVector2f WarpMid(CoverNoise2(FX * 0.085f + 11.0f, FY * 0.085f + 11.0f) - 0.5f, CoverNoise2(FX * 0.085f + 71.0f, FY * 0.085f + 71.0f) - 0.5f);
+			const FVector2f WarpFine = FVector2f(CoverNoise2(FX * 0.41f + 5.0f, FY * 0.41f + 5.0f) - 0.5f, CoverNoise2(FX * 0.41f + 31.0f, FY * 0.41f + 31.0f) - 0.5f) * 0.45f
+				+ FVector2f(CoverNoise2(FX * 1.7f + 5.0f, FY * 1.7f + 5.0f) - 0.5f, CoverNoise2(FX * 1.7f + 31.0f, FY * 1.7f + 31.0f) - 0.5f) * 0.2f;
+			const float Open = FMath::Clamp(1.0f - Built * 1.5f, 0.0f, 1.0f) * WarpScale;
+			const FVector2f LaneWarp = (WarpLow * 2.2f + WarpMid * 0.5f + WarpFine * 0.5f) * (Open * CoverSmooth(2.0f, 6.0f, Track));
+			const FVector2f Warp = (WarpLow * 2.4f + WarpMid * 0.9f + WarpFine) * (Open * CoverSmooth(0.5f, 3.5f, Barrier) * CoverSmooth(1.5f, 5.0f, Track));
+			const float Edge = G.Sample(G.Edge, X + Warp.X, Y + Warp.Y, FWbGround::MaxEdge);
+			const float Road = FMath::Min(G.Sample(G.Road, X + LaneWarp.X, Y + LaneWarp.Y, 24.0f), 8.0f);
+
+			const bool bLane = Kind == uint8(EWbGround::LaneDirt), bStreet = Kind == uint8(EWbGround::RoadCobble);
+			const bool bGrassy = Kind == uint8(EWbGround::Grass) || Kind == uint8(EWbGround::Meadow) || Kind == uint8(EWbGround::Pasture) || Kind == uint8(EWbGround::Garden) || bLane || bStreet;
+			const bool bCrop = Kind >= uint8(EWbGround::FieldCereal) && Kind <= uint8(EWbGround::FieldRoots);
+			const bool bPloughed = Kind == uint8(EWbGround::FieldPloughed);
+			const bool bYard = Kind == uint8(EWbGround::Gravel);
+			const bool bSand = Kind == uint8(EWbGround::Sand);
+			const bool bForest = Kind == uint8(EWbGround::ForestFloor);
+			if (Kind == uint8(EWbGround::Paving) || Kind == uint8(EWbGround::Rock)) { continue; }
+			if (bStreet && Road < 3.0f) { continue; }
+			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
+
+			const FWbGround::FParcel Parcel = G.ParcelAt(X, Y);
+			const float Tone = Parcel.Tone / 255.0f, Date = Parcel.Date / 255.0f;
+			FieldDate = Date;
+			// Slow drifts: where growth is rank, where flowers come.
+			const float N17 = CoverNoise2(FX / 17.0f + 1.3f, FY / 17.0f + 1.3f), N5 = CoverNoise2(FX / 5.3f + 9.0f, FY / 5.3f + 9.0f), N2 = CoverNoise2(FX / 1.9f + 21.0f, FY / 1.9f + 21.0f);
+			const float Drift = CoverNoise2(FX / 9.0f + 33.0f, FY / 9.0f + 33.0f);
+			const float NearWater = SD < 9.0f ? 1.0f - CoverSmooth(1.5f, 9.0f, SD) : 0.0f;
+			const float Lush = FMath::Clamp(0.45f + (N17 - 0.5f) * 0.8f + Wet * 0.6f + NearWater * 0.4f + Tree * 0.2f, 0.0f, 1.0f);
+
+			// The margin: along a boundary, a hedge, a wall, a building, a lane's shoulder, the railway's bank.
+			const float VergeW = 0.7f + 1.9f * CoverNoise2(FX / 6.1f + 13.0f, FY / 6.1f + 13.0f) + 0.9f * (N2 - 0.5f);
+			float Verge = FMath::Max3(1.0f - CoverSmooth(VergeW * 0.55f, VergeW, Edge), 1.0f - CoverSmooth(0.7f, 1.7f + N5 * 0.9f, Barrier), (1.0f - CoverSmooth(0.7f, 1.4f + N5 * 0.9f, Building)) * 0.8f);
+			if (bLane) { Verge = FMath::Max(Verge, CoverSmooth(1.5f * LaneW, 2.2f * LaneW, Road) * 0.8f); }
+			if (Track < 6.2f && Track > 3.4f) { Verge = FMath::Max(Verge, 0.8f); }
+			if (Barrier < 0.35f) { Verge = 0.0f; }         // right under the hedge nothing grows
+
+			// Colours the plants share with the ground under them: lush is darker and bluer, dry is paler and yellower.
+			const FLinearColor LushC(0.80f, 0.98f, 0.86f), DryC(1.12f, 1.04f, 0.78f);
+			const FLinearColor Base = FMath::Lerp(DryC, LushC, Lush) * (0.86f + 0.26f * CoverRand(UI, UJ, 3)) * (1.0f + (Tone - 0.5f) * 0.2f);
+			const float R4 = CoverRand(UI, UJ, 4), R5 = CoverRand(UI, UJ, 5), R6 = CoverRand(UI, UJ, 6), R7 = CoverRand(UI, UJ, 7);
+			const uint32 Seed = CoverMix(UI * 7919u + UJ * 104729u);
+
+			// ---- reeds: where the land meets the water, in reaches, thick in the backwaters
+			if (SD > -1.2f && SD < 0.9f && Built < 0.3f)
+			{
+				const float Reach = CoverSmooth(0.42f, 0.62f, CoverNoise2(FX / 14.0f + 40.0f, FY / 14.0f + 40.0f) * 0.7f + N5 * 0.3f);
+				if (R4 < 0.07f * Reach * Density)
+				{
+					Add(Reeds, X, Y, 0.6f + 0.45f * R5, 0.8f + 0.35f * R6, FLinearColor(0.95f, 1.0f, 0.90f) * (0.88f + 0.2f * R7), 0.6f + 0.4f * R5, 3.0f, Seed);
+				}
+			}
+			if (SD < 0.35f) { continue; }
+
+			if (bCrop || bPloughed)
+			{
+				// The margin of the corn: rough grass, poppies and cornflowers.
+				if (Verge > 0.35f)
+				{
+					if (R4 < 0.30f * Verge * Density) { Add(TallGrass, X, Y, 0.7f + 0.5f * R5, 0.75f + 0.5f * R6, Base * 0.92f, 0.5f + 0.5f * R7, 0.0f, Seed); }
+					else if (R4 > 0.965f && Drift > 0.45f) { Add(Herbs, X, Y, 0.6f + 0.4f * R5, 0.8f + 0.4f * R6, Base, 0.5f + 0.5f * R7, 0.0f, Seed); }
+					continue;
+				}
+				if (bPloughed || Edge < 1.2f) { continue; }
+				// The crop itself, in the field's own rows: half a metre apart, a plant every cell along them.
+				const float Ang = Parcel.Angle * (UE_PI / 255.0f);
+				const FVector2D Along(FMath::Cos(Ang), FMath::Sin(Ang)), Across(Along.Y, -Along.X);
+				const double A = X * Across.X + Y * Across.Y;
+				const double Row = FMath::RoundToDouble(A / 0.5) * 0.5;
+				const double RX = X + Across.X * (Row - A) * 0.8, RY = Y + Across.Y * (Row - A) * 0.8;
+				if (Kind == uint8(EWbGround::FieldRapeseed))
+				{
+					if (R4 < 0.22f * Density) { Add(CropRape, RX, RY, 0.75f + 0.25f * R5, 1.15f + 0.3f * R6, FLinearColor(1.0f, 0.90f, 0.20f) * (0.9f + 0.2f * R7), 0.45f + 0.55f * R7, 2.0f, Seed); }
+				}
+				else if (R4 < (Kind == uint8(EWbGround::FieldRoots) ? 0.45f : 0.95f) * Density)
+				{
+					const bool bRoots = Kind == uint8(EWbGround::FieldRoots);
+					const FLinearColor Young = FMath::Lerp(FLinearColor(0.72f, 0.98f, 0.92f), FLinearColor(1.0f, 1.04f, 0.72f), Date) * (0.9f + 0.2f * R7) * (1.0f + (Tone - 0.5f) * 0.2f);
+					Add(CropCereal, RX, RY, bRoots ? 0.75f : 0.95f + 0.2f * R5, bRoots ? 0.5f : 1.15f + 0.45f * R6 + 0.3f * Date, bRoots ? Young * 0.7f : Young, 0.45f + 0.55f * R7, 2.0f, Seed);
+				}
+				continue;
+			}
+
+			if (bYard || bSand || bForest)
+			{
+				// Weeds in the yard and at the edge of the ballast, grass taking hold on the gravel, a little under the trees.
+				const float P = bYard ? 0.035f * CoverSmooth(0.45f, 0.7f, N5) : (bSand ? 0.10f * CoverSmooth(0.45f, 0.7f, N5 * 0.55f + N2 * 0.45f) : 0.04f);
+				if (R4 < P * Density) { Add(ShortGrass, X, Y, 0.6f + 0.5f * R5, 0.7f + 0.6f * R6, Base * 0.9f, 0.5f + 0.5f * R7, 0.0f, Seed); }
+				continue;
+			}
+			if (!bGrassy) { continue; }
+			// The cess: thin dirty grass and weeds beside the ballast.
+			if (Track < 3.4f)
+			{
+				if (R4 < 0.10f * Density) { Add(ShortGrass, X, Y, 0.55f + 0.5f * R5, 0.6f + 0.6f * R6, Base * FLinearColor(0.9f, 0.88f, 0.8f), 0.5f + 0.5f * R7, 0.0f, Seed); }
+				continue;
+			}
+			if (Wear > 0.28f)
+			{
+				continue;
+			}
+
+			const bool bMeadow = Kind == uint8(EWbGround::Meadow), bPasture = Kind == uint8(EWbGround::Pasture), bGarden = Kind == uint8(EWbGround::Garden);
+			// Long grass: all of a meadow, every margin, drifts of it in open grass, the bank of the river.
+			float Tall = bMeadow ? 0.26f : (bPasture ? 0.0f : (bGarden ? 0.0f : 0.11f * CoverSmooth(0.42f, 0.62f, N17 * 0.6f + N5 * 0.4f)));
+			Tall = FMath::Max3(Tall, 0.34f * Verge, 0.30f * NearWater * (bGarden ? 0.0f : 1.0f));
+			if (bPasture) { Tall = FMath::Max(Tall, 0.05f * CoverSmooth(0.72f, 0.82f, N5 * 0.6f + N2 * 0.4f)); }       // thistle clumps the stock leave
+			float Short = bMeadow ? 0.22f : (bPasture ? 0.05f * CoverSmooth(0.5f, 0.75f, N2) : (bGarden ? 0.06f : 0.14f));
+			if (bLane && Road < 0.30f) { Tall = 0.0f; Short = 0.30f; }
+			// Cow parsley, buttercups and campion: the foot of every hedge and wall, lane sides, the edge of the meadow, drifts in the hay.
+			float Herb = 0.060f * Verge * CoverSmooth(0.25f, 0.60f, Drift) + (bMeadow ? 0.012f * CoverSmooth(0.45f, 0.75f, Drift) : 0.0f) + 0.02f * NearWater * CoverSmooth(0.4f, 0.7f, Drift);
+			// Nettles and docks: where the ground is rich and nobody cuts: against buildings and walls, round gateways and troughs, under hedgerow trees.
+			const float Rich = FMath::Max3(1.0f - CoverSmooth(0.6f, 2.2f, Building), CoverSmooth(0.05f, 0.22f, Wear), Tree * 0.6f);
+			float Nettle = 0.050f * Rich * FMath::Max(Verge, 0.35f) * CoverSmooth(0.30f, 0.55f, N5);
+			if (bGarden || bPasture) { Herb *= 0.5f; }
+			if (bStreet) { Herb *= 0.3f; Tall *= 0.5f; }
+			const float Sum = Tall + Short + Herb + Nettle;
+			const float Pick = R4 / FMath::Max(Density, 0.01f);
+			if (Pick < Tall)
+			{
+				const float H = (bMeadow ? 0.85f : 0.75f) + 0.5f * R6 + 0.25f * Verge;
+				Add(TallGrass, X, Y, 0.7f + 0.55f * R5, H, Base * (Verge > 0.4f ? 0.92f : 1.0f), 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+			}
+			else if (Pick < Tall + Short)
+			{
+				Add(ShortGrass, X, Y, (bPasture ? 0.8f : 0.7f) + 0.6f * R5, (bPasture ? 0.9f : 0.7f) + 0.6f * R6, bPasture ? Base * FLinearColor(0.80f, 0.94f, 0.80f) : Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+			}
+			else if (Pick < Tall + Short + Herb)
+			{
+				Add(Herbs, X, Y, 0.55f + 0.45f * R5, 0.75f + 0.45f * R6, Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+			}
+			else if (Pick < Sum)
+			{
+				Add(Nettles, X, Y, 0.55f + 0.45f * R5, 0.7f + 0.5f * R6, Base * 0.95f, 0.45f + 0.55f * R7, 0.0f, Seed);
+			}
+		}
+	}
+}
+
+void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
+{
+	Chunk.MinZ = Grown.MinZ;
+	Chunk.MaxZ = Grown.MaxZ;
+	Chunk.Instances = 0;
+	for (int32 P = 0; P < PlantCount; ++P)
+	{
+		if (Chunk.Components[P])
+		{
+			AllComponents.Remove(Chunk.Components[P]);
+			Chunk.Components[P]->DestroyComponent();
+			Chunk.Components[P] = nullptr;
+		}
+		const int32 Count = Grown.Transforms[P].Num();
+		if (Count == 0 || !Plants[P].Mesh)
+		{
+			continue;
+		}
+		UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetStaticMesh(Plants[P].Mesh);
+		for (int32 S = 0; S < Plants[P].Materials.Num(); ++S)
+		{
+			if (Plants[P].Materials[S]) { C->SetMaterial(S, Plants[P].Materials[S]); }
+		}
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(Plants[P].bShadow);
+		// Shadows of swaying plants would redraw their shadow pages every frame: they are cast from the rest position.
+		C->ShadowCacheInvalidationBehavior = EShadowCacheInvalidationBehavior::Static;
+		C->bAffectDynamicIndirectLighting = false;
+		C->bAffectDistanceFieldLighting = false;
+		C->SetVisibleInRayTracing(false);
+		C->bReceivesDecals = false;
+		C->SetNumCustomDataFloats(8);
+		C->SetupAttachment(GetRootComponent());
+		C->AddInstances(Grown.Transforms[P], false, true);
+		const TArray<float>& Data = Grown.Data[P];
+		for (int32 I = 0; I < Count; ++I)
+		{
+			C->SetCustomData(I, MakeArrayView(&Data[I * 8], 8), false);
+		}
+		C->RegisterComponent();
+		Chunk.Components[P] = C;
+		AllComponents.Add(C);
+		Chunk.Instances += Count;
+	}
+	TotalInstances += Chunk.Instances;
+}
+
+double AWbGroundCover::RebuildArea(double MinX, double MinY, double MaxX, double MaxY)
+{
+	const double T0 = FPlatformTime::Seconds();
+	TArray<int32> Touched;
+	for (int32 C = 0; C < Chunks.Num(); ++C)
+	{
+		// A plant's rules reach as far as the ground fields do (24 m).
+		const FChunk& Chunk = Chunks[C];
+		if (Chunk.Origin.X - 24.0 < MaxX && Chunk.Origin.X + ChunkSize + 24.0 > MinX && Chunk.Origin.Y - 24.0 < MaxY && Chunk.Origin.Y + ChunkSize + 24.0 > MinY)
+		{
+			Touched.Add(C);
+		}
+	}
+	TArray<FGrown> Grown;
+	Grown.SetNum(Touched.Num());
+	ParallelFor(Touched.Num(), [&](int32 I) { Grow(Chunks[Touched[I]], Grown[I]); });
+	for (int32 I = 0; I < Touched.Num(); ++I)
+	{
+		TotalInstances -= Chunks[Touched[I]].Instances;
+		Plant(Chunks[Touched[I]], Grown[I]);
+	}
+	const int32 Count = Touched.Num();
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks regrown in %.1f ms (%d plants now)"), Count, Ms, TotalInstances);
+	return Ms;
+}
+
+void AWbGroundCover::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC || !PC->PlayerCameraManager || Chunks.Num() == 0)
+	{
+		return;
+	}
+	int32 ViewX = 1920, ViewY = 1080;
+	PC->GetViewportSize(ViewX, ViewY);
+	const double Fov = PC->PlayerCameraManager->GetFOVAngle();
+	// Metres per pixel, per metre of distance from the camera: what "how large on screen" is measured in.
+	const double PxPerM = 2.0 * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5)) / FMath::Max(ViewX, 1);
+	if (SeasonCollection)
+	{
+		if (UMaterialParameterCollectionInstance* P = GetWorld()->GetParameterCollectionInstance(SeasonCollection))
+		{
+			P->SetScalarParameterValue(TEXT("GroundPx"), float(PxPerM));
+		}
+	}
+	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+	for (FChunk& Chunk : Chunks)
+	{
+		const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
+		const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
+		const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);
+		const double Px = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ) * PxPerM;
+		for (int32 P = 0; P < PlantCount; ++P)
+		{
+			if (UInstancedStaticMeshComponent* C = Chunk.Components[P])
+			{
+				const bool bShow = Px < Plants[P].MaxPx;
+				if (C->IsVisible() != bShow) { C->SetVisibility(bShow); }
+			}
+		}
+	}
+}

@@ -129,7 +129,7 @@ PINE = dict(
     twig_tint=(0.7, 0.62, 0.55), algae_amount=0.2, base_tint=(7.0, (0.62, 0.52, 0.5)),       # grey-brown plates low down, orange above
 )
 
-# Common lime: tall, narrow-domed, dense with fine twigs; a skirt of sprouts round the foot of the trunk.
+# Common lime: tall, narrow-domed, dense with fine twigs, leaves in flat layered sprays. (Its skirt of basal sprouts is not built yet.)
 LIME = dict(
     species="lime", slot_bark="m_bark_lime", slot_leaf="foliage_lime", height=(20.0, 24.0), r_tip=0.0026, sway_from=0.3,
     trunk=dict(len=(0.5, 0.62), segs=10, r=0.44, lean=0.02, wig=0.02, up=0.3, flare=0.6, flare_h=0.5, buttress=6, sides=12, smooth=1),
@@ -198,9 +198,10 @@ APPLE = dict(
     leaves=dict(atlas="leaf_apple", fallback="leaf_lime", stations=(0.3, 0.66), size=0.085, on={5: 30.0, 4: 16.0}, tip_tuft=5.0, tipward=0.6, angle=55,
                 lift=0.1, out=0.3, roll=36, fold=0.2, curl=0.15, shade=(0.05, 0.24), patchy=0.25, rough=0.55, through=0.42, gain=(1.35, 1.35, 1.2),
                 sat=0.88, normal_blend=0.4, ao_floor=0.5),
-    blossom=dict(atlas="blossom_apple", key="blue", what="blossom clusters", stations=(0.25, 0.75), size=0.085, on={5: 0.0, 4: 1.5}, tip_tuft=1.25,
-                 tipward=0.4, angle=30, lift=0.35, out=0.3, roll=60, fold=0.05, curl=0.05, share=0.9, normal_blend=0.5, ao_floor=0.6, blade=0.5,
-                 tint_var=0.02),
+    # the clusters stand proud of the leaves on the spur ends, so the tree is white from outside while the leaves are still small
+    blossom=dict(atlas="blossom_apple", key="blue", what="blossom clusters", stations=(0.5,), size=0.095, on={5: 4.0, 4: 5.0}, tip_tuft=3.2,
+                 tipward=0.4, angle=30, lift=0.5, out=0.8, roll=60, fold=0.05, curl=0.05, stalk=0.03, share=0.95, normal_blend=0.5, ao_floor=0.62, blade=0.5,
+                 tint_var=0.02, gain=(1.06, 1.03, 1.0)),
     bark=dict(src="bark_oak", tile_m=0.45, gain=(0.95, 0.95, 0.92), sat=0.8, tag="_apple"),
     twig_tint=(0.72, 0.6, 0.55), algae_amount=1.2, algae=(0.84, 1.0, 0.82),
 )

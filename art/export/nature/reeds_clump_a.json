@@ -5,26 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.6979,
-   -0.8892,
-   0.0
+   -1.0141,
+   -0.9338,
+   -0.0029
   ],
   "max": [
-   0.7394,
-   0.7258,
-   2.1145
+   1.0141,
+   0.9338,
+   2.2545
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 774,
+ "tris": 3256,
  "materials": [
-  "foliage_grass",
-  "foliage_petal"
+  "foliage_reeds"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3548864,
+ "textures": 1,
+ "bytes": 1070280,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. Reeds and reedmace for the water's edge, 2 m tall. foliage_petal is the brown seed heads (plain vertex colour, no season tint)."
+ "notes": "Ground cover clump for the engine to scatter near the camera: common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

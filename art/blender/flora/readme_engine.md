@@ -11,8 +11,15 @@ Every tree, hedge segment and bush is two meshes on the same origin (the trunk b
 | `<id>_foliage` | `foliage_<species>` | Leaves as **opaque geometry**: each leaf is 2 or 4 triangles cut to a photographed leaf's outline. One 1024 px base colour texture (the keyed photograph, colour bled into the background), no normal map, no alpha |
 | `<id>_blossom` | `foliage_apple_blossom`, `foliage_may_blossom` | Flower clusters, same construction. Spring only |
 
-There is **no opacity mask anywhere**. Do not put these on a masked material: the texture's alpha is not used and the
-vertex colour alpha is wind, not opacity.
+Slot names in use: `m_bark_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`, `_hedge`,
+`_bush`; `m_timber_gate`; `foliage_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`,
+`_hedge`, `_bush`, `_apple_blossom`, `_may_blossom`, `_grass`, `_herbs`, `_reeds`, `_lily`.
+The same slot name always carries the same texture, so one material instance per slot serves every mesh that uses it.
+
+**Nothing in this set has an opacity mask**, ground cover included. Textures carry no alpha, and the vertex colour alpha
+is wind, not opacity. Ground cover is one mesh per clump with one slot per photographed sheet: grass blades, dock leaves
+and lily pads are one outline polygon each, like the tree leaves; flowering stems, seed heads and reeds are cut into
+bands of small quads that follow the real shape of the stem, its side leaves and its flower heads.
 
 ### Vertex data
 
@@ -23,6 +30,40 @@ vertex colour alpha is wind, not opacity.
 | UV0 | Bark, in metres along and around the branch | The leaf in the photograph atlas |
 | UV1 (`Leaf`, foliage only) | none | u = a random number per leaf, the same on all its vertices. v = a random number per bough |
 | Normal | The tube's | The leaf's own, bent 30 to 45 percent toward "outward and up from the crown centre", so a crown shades as a volume and does not glitter. Ground cover: bent toward straight up |
+
+### What the engine code does with these files today
+
+I read `game/Tools/Editor/import_assets.py` and `build_materials.py` (on 2026-11-13) against the exports.
+I have not run them: this is from the code.
+
+**Works unchanged.** Slot prefixes map as before (`foliage_` to `M_Foliage`, `m_` to `M_Asset`). `Evergreen` is set for
+the spruces and the pine (sidecar `"evergreen": true`, and "spruce" and "pine" are in the ids). `CanBlossom` is set for
+`tree_apple_*_blossom` and `bush_c_blossom` ("blossom" is in the id and the slot name). Vertex colour multiplies base
+colour (`UseVertexColor` 1). `M_Foliage` is masked, but only by the season function's own noise, never by texture
+alpha, and nothing here needs alpha. Its two-sided foliage model, translucency (0.55, tinted yellow-green) and low
+specular (0.18) are close to what I rendered with.
+
+**Worth changing, in this order:**
+
+1. **Nanite Preserve Area on foliage.** `import_one` leaves the Nanite settings as Interchange sets them. For every mesh
+   with a `foliage_` slot, set Preserve Area on its `nanite_settings` (I believe the Python property is `preserve_area`;
+   check with `inspect_params.py`) and rebuild. Without it distant crowns thin out: see "Nanite" below. This is the one
+   that decides whether the 800 spruces look like a wood from the film's camera.
+2. **Leaf fall per leaf.** `SEASON_FOLIAGE` drops leaves by world-space noise cells of 22 m and 6 m ("a cell of the crown
+   is there or it is not"), which was right for sculpted masses. With real leaves, compare the leaf's own random number
+   (`TexCoord[1].x`) with the season's leaf amount, mixed with a little of the cell noise so boughs go at different
+   times: `OMask = (cell * 0.3 + LeafRnd * 0.7 < leaf) ? 1 : 0`. Until then autumn bites holes of several metres out of
+   crowns; summer and winter are unaffected.
+3. **Wind.** Vertex colour alpha is not read yet. See "Wind" below.
+4. **Tint variation.** `Random` is per instance (custom data 0). Add `TexCoord[1].y` (per bough) for variation inside a crown.
+
+**To know.** The foliage base colour textures are RGB without alpha, one 1024 px image per slot, and the same slot
+name always carries the same image, so slots can share one material instance across meshes. The bark slots in the
+tree files exported are flagged double-sided in the glTF (the script now writes them one-sided; the importer
+re-parents to `M_Asset` either way). The files are large (57 meshes, about 850 MB of `.glb`; the beech foliage alone
+is 72 MB) because every vertex carries float colour, tangents and two UV sets: allow for a long first import.
+Ground cover was last re-exported on 2026-11-13: anything imported before that needs
+`import_assets.py grass_tuft flowers_patch reeds_clump lily_pads --force`.
 
 ### Shading foliage
 

@@ -2,9 +2,15 @@
 //
 // The core (core/include/wb) exports nothing by itself, and editor builds put every module in
 // its own DLL, so the renderer in the Waybill module cannot call the core's functions directly.
-// This class is the exported shell: it owns a wb::Sim and forwards the handful of calls the
-// rail renderer needs. Inline members of the core's own headers (wb::Map::tile(), the structs)
-// can be used anywhere.
+// This class is the exported shell that forwards the handful of calls the rail renderer needs.
+// Inline members of the core's own headers (wb::Map::tile(), the structs) can be used anywhere.
+//
+// Two ways to use it:
+//   - On the game's map it is a thin reader of the one simulation, the bridge's
+//     (FWbSimBridge::AttachRail): it owns nothing, loads nothing and steps nothing; the bridge's
+//     thread and clock run the world, and this hands out snapshots, geometry, poses and events.
+//   - For the rail test layout and the scale spike's field (-rail=test, -rail=stress) it owns a
+//     simulation of its own, built through the core's commands. There is no bridge then.
 //
 // Plain C++: standard library and core types only, no engine types, so the same file compiles
 // on the small machine against the core's CMake build (see docs/spikes/02-track.md, "Checking the
@@ -72,6 +78,13 @@ public:
 	/** Spike 3: Trains small loops, one train of ten vehicles on each. */
 	bool BuildStressLayout(int Trains, std::string& Err);
 	bool LoadMapText(const std::string& Text, std::string& Err);
+	/**
+	 * Reads a simulation that someone else owns and steps (the game's: FWbSimBridge::AttachRail).
+	 * Nothing here loads or builds a world then; Step is only for a warp before the
+	 * clock starts.
+	 */
+	void Attach(wb::Sim* Shared, wb::ContentPtr SharedContent);
+	bool IsAttached() const { return Sim_ != nullptr && !Owned_; }
 	const std::vector<FWbRailPoi>& Pois() const { return Pois_; }
 	/** The train the cameras care about (the express), or wb::kNoId. */
 	wb::u32 HeroTrain() const { return HeroTrain_; }
@@ -97,7 +110,8 @@ private:
 
 	std::shared_ptr<wb::Content> Building_;
 	wb::ContentPtr Content_;
-	std::unique_ptr<wb::Sim> Sim_;
+	std::unique_ptr<wb::Sim> Owned_;   // the rail layouts' own simulation; empty when attached
+	wb::Sim* Sim_ = nullptr;           // Owned_, or the bridge's
 	wb::present::Terrain Terrain_;
 	std::vector<FWbRailPoi> Pois_;
 	wb::u32 HeroTrain_ = wb::kNoId;

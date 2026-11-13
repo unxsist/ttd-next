@@ -91,7 +91,8 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), meadow=None):
                 nt.links.new(s, mx.inputs[sock])
         return mx.outputs[2]
 
-    col = mix(tex("grass_rough"), tex("pasture", scale=1.0, rot=0.6), noise(0.045, 0.42, 0.62, off=3.0))
+    # the shared grass textures were retaken as photographs during the night: pasture is the base, rough grass comes in drifts
+    col = mix(tex("pasture", scale=1.0, rot=0.6), tex("grass_rough"), noise(0.045, 0.50, 0.72, off=3.0))
     col = mix(col, tex("grass_flock_b", rot=1.1), noise(0.11, 0.55, 0.75, off=11.0))
     col = mix(col, tex("grass_worn", rot=0.3), noise(0.07, 0.60, 0.72, off=23.0))
     vc = nt.nodes.new("ShaderNodeVertexColor")
@@ -107,9 +108,9 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), meadow=None):
     col = mix(col, (1.18, 1.14, 0.82, 1.0), noise(0.21, 0.60, 0.72, detail=5.0, off=71.0), "MULTIPLY")      # paler, drier, grazed places
     col = mix(col, (0.80, 0.84, 0.74, 1.0), noise(3.1, 0.45, 0.75, detail=2.0, off=83.0), "MULTIPLY")       # tufts
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Hue"].default_value = 0.488
-    hsv.inputs["Saturation"].default_value = 0.78
-    hsv.inputs["Value"].default_value = 0.70
+    hsv.inputs["Hue"].default_value = 0.5
+    hsv.inputs["Saturation"].default_value = 1.0
+    hsv.inputs["Value"].default_value = 0.95
     nt.links.new(col, hsv.inputs["Color"])
     nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.92

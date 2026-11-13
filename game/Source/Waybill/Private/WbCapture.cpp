@@ -18,6 +18,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "PipelineStateCache.h"
 #include "RenderTimer.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
@@ -237,6 +238,13 @@ bool AWbCapture::StillLoading() const
 		return true;
 	}
 #endif
+	// A packaged build compiles its pipeline states in the background at first run; a mesh whose
+	// state is not ready is not drawn (or hitches). A run must not start measuring or recording
+	// before that is done: the first numbers taken without this check came from an empty frame.
+	if (PipelineStateCache::NumActivePrecacheRequests() > 0)
+	{
+		return true;
+	}
 	return IsAsyncLoading();
 }
 

@@ -28,6 +28,7 @@ bool build_handles(CmdType t);
 Plan build_command(World& w, const Command& c, bool exec);
 void town_adopt_object(World& w, u32 object_id); // a placed house joins the nearest town
 void town_drop_object(World& w, u32 object_id);
+u32 town_nearest(const World& w, i32 x, i32 y);  // the town a tile belongs to, or kNoId
 
 // economy.cpp
 void economy_step(World& w);                          // once a tick, before the trains

@@ -757,12 +757,14 @@ Plan build_command(World& w, const Command& c, bool exec) {
     return plan;
 }
 
+u32 town_nearest(const World& w, i32 x, i32 y) { return build_impl::nearest_town(w, x, y, balance::kTownReachTiles); }
+
 // A house joins the nearest town when it is placed, and leaves it when it is removed.
 void town_adopt_object(World& w, u32 object_id) {
     const MapObject* o = w.map.objects.get(object_id);
     if (o == nullptr) return;
     const ObjectType& type = w.content->objects[o->type];
-    if (type.population == 0) return;
+    if (type.population == 0 && type.accept_passengers == 0 && type.accept_mail == 0) return;
     const i32 tx = min_of(o->x_mm / kTileMm, w.map.width() - 1);
     const i32 ty = min_of(o->y_mm / kTileMm, w.map.height() - 1);
     Town* t = w.towns.get(build_impl::nearest_town(w, tx, ty, balance::kTownReachTiles));
@@ -771,7 +773,10 @@ void town_adopt_object(World& w, u32 object_id) {
     h.object = object_id;
     h.tile = w.map.tile_index(tx, ty);
     h.population = type.population;
-    t->houses.push_back(h);
+    // Kept in the order of the objects, so that a map loads to the same town however it was made.
+    std::size_t pos = t->houses.size();
+    while (pos > 0 && t->houses[pos - 1].object > object_id) --pos;
+    t->houses.insert(t->houses.begin() + static_cast<std::ptrdiff_t>(pos), h);
     t->population += type.population;
 }
 

@@ -558,6 +558,7 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
         Station st;
         st.owner = c.company;
         st.ref_tile = m.tile_index(x0, y0);
+        st.town = town_nearest(w, x0, y0);
         for (StationCargo& sc : st.cargo) sc.rating = balance::kRatingStart;
         id = w.stations.create(st);
         Station* created = w.stations.get(id);

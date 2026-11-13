@@ -1,0 +1,4 @@
+cloud.scale = 256
+cloud.density = 0.012
+cloud.cover.spring = 0.1
+cloud.shadow.strength = 0.9

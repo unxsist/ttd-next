@@ -413,13 +413,10 @@ def relight(a, nrm, elev_deg=32.0):
 # ---------------------------------------------------------------- generated depth maps
 
 def _edges(y):
-    """Edge strength of a greyscale image, zero mean and unit spread."""
-    b = img.blur(y, 1.6, wrap=False)
-    gx = np.zeros_like(b)
-    gy = np.zeros_like(b)
-    gx[:, 1:-1] = b[:, 2:] - b[:, :-2]
-    gy[1:-1] = b[2:] - b[:-2]
-    e = np.sqrt(gx * gx + gy * gy)
+    """Where the lines and edges of a greyscale image are, whatever their sign (a joint may be pale in the photograph and dark in the depth
+    map): the size of a band-pass, zero mean and unit spread. A thin line answers at its centre, so two images of the same joints agree at
+    one shift only (plain gradient strength answers on both sides of a joint and matches one joint-width off as well)."""
+    e = np.abs(img.blur(y, 1.2, wrap=False) - img.blur(y, 5.0, wrap=False))
     return (e - e.mean()) / (e.std() + 1e-9)
 
 
@@ -637,7 +634,7 @@ def main(argv):
         entry = dict(entry)
         entry.update({k: meta[k] for k in ("title", "use", "class", "view", "batch")})  # labels may change without a rebuild
         entry["look"] = meta.get("look", "clean")
-        for k in ("detail", "detail_of"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
+        for k in ("detail", "detail_of", "detail_shared"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
             entry.pop(k, None)
             if meta.get(k):
                 entry[k] = meta[k]
@@ -657,6 +654,7 @@ def main(argv):
     for e in ordered:
         if e.get("detail") not in ready:
             e.pop("detail", None)
+            e.pop("detail_shared", None)
     head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear. "
             "A ground surface with a `detail` key has a second, close-up tile of that name (about 1.5 m) to lay over it near the camera: see art/2d/world/README.md, 'Two scales'."}
     with open(os.path.join(lib, "index.json"), "w", newline="\n") as f:

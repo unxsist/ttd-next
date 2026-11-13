@@ -5,32 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.9763,
-   -4.3448,
-   -0.1937
+   -1.353,
+   -4.7028,
+   -0.0085
   ],
   "max": [
-   0.829,
-   4.2687,
-   1.7888
+   1.5868,
+   6.5759,
+   3.5748
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 30600,
+ "tris": 56974,
  "materials": [
   "foliage_hedge"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 9268212,
- "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "textures": 1,
+ "bytes": 9308556,
+ "problems": [
+  "56974 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "28487 real leaves as opaque geometry cut to photographed outlines (6 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "hedge_gap_8m_wood",
  "kind": "foliage",
  "tree": "hedge_gap_8m",
  "species": "hedge",
  "evergreen": false,
- "height": 1.79,
- "crown_width": 8.61
+ "height": 3.57,
+ "crown_width": 11.28,
+ "leaves": 28487
 }

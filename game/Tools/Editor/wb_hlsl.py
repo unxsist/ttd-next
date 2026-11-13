@@ -51,7 +51,7 @@ float edge = lerp(1.04, 0.34, Snow);
 float cover = saturate((up - edge) / 0.14 + (n - 0.5) * 2.2 * (1.0 - Snow));
 cover *= saturate(Snow * 5.0) * saturate(Scale);
 // A little of the surface shows through thin snow; deep snow is clean and slightly blue in its own shade.
-float3 snowCol = lerp(float3(0.80, 0.85, 0.93), float3(0.93, 0.95, 0.98), saturate(up * 1.2 - 0.2 + (n - 0.5) * 0.2));
+float3 snowCol = lerp(float3(0.66, 0.72, 0.82), float3(0.80, 0.82, 0.85), saturate(up * 1.2 - 0.2 + (n - 0.5) * 0.3));
 ORough = lerp(Rough, 0.62 + 0.12 * n, cover);
 ONormal = normalize(lerp(N, SN, cover * 0.85));
 OSnow = cover;

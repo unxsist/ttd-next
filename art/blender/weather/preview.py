@@ -159,10 +159,10 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
         st = b.sat(b.mul(s0, b.add(runs, b.mul(Lk, 1.8 * k["leak"], b.ss(0.3, 0.55, Gr2)), beard)))
         C = b.mixc(C, tuple(k["streak_col"]), st)
     if k["stain"] > 0:
-        ws = b.sat(b.mul(box("water_stain", 2.0), 1.5 * k["stain"] * e(0.2, 0.9), b.add(0.3, macro)))
+        ws = b.sat(b.mul(box("water_stain", 2.0), 1.5 * k["stain"] * e(0.15, 0.8), b.add(0.3, macro)))
         C = b.mixc(C, b.mulc(C, (0.62, 0.56, 0.48)), ws)
     if k["efflo"] > 0:
-        ef = b.sat(b.mul(box("water_stain", 2.0, shift=(0.5, 0.25, 0.4)), 1.5 * k["efflo"] * e(0.3, 0.9), sky, side))
+        ef = b.sat(b.mul(box("water_stain", 2.0, shift=(0.5, 0.25, 0.4)), 1.5 * k["efflo"] * e(0.2, 0.8), sky, side))
         C = b.mixc(C, (0.72, 0.70, 0.66), b.mul(ef, 0.55))
     if k["cracks"] > 0:
         cr = b.sat(b.mul(box("cracks", 2.0), 2.0 * k["cracks"] * e(0.3, 1.0)))
@@ -194,8 +194,9 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
     mo = 0.0
     if k["moss"] > 0:
         field = b.mul(b.add(b.mul(up, up, 0.8), b.mul(0.9, Mr, up), b.mul(0.5, a0)), b.add(0.6, b.mul(0.7, nth)),
-                      b.add(0.3, b.mul(0.7, sky)), 8.0 * k["moss"] * e(0.15, 0.95) * (0.6 + 0.8 * damp), b.add(0.05, b.mul(1.7, macro)))
-        mo = b.mul(box("moss_lichen", 1.0), b.ss(0.30, 0.75, field))
+                      b.add(0.3, b.mul(0.7, sky)), 8.0 * k["moss"] * e(0.1, 0.75) * (0.6 + 0.8 * damp), b.add(0.05, b.mul(1.7, macro)))
+        clump = b.add(0.12, b.mul(1.25, b.ss(0.22, 0.6, Gr2)))                 # in colonies, with bare stretches between
+        mo = b.mul(box("moss_lichen", 1.0), b.ss(0.30, 0.75, b.mul(field, clump)))
         C = b.mixc(C, b.scalec(box("moss_lichen", 1.0, "color"), 0.75), mo)
 
     # ---------------------------------------------------------------- 6 what settles: soot, low dust, splash, droppings, oil
@@ -274,7 +275,8 @@ def apply(ob, age=0.5, damp=0.3, soot=0.5, seed=0, category="building", mask=Non
                         engine-computable part of the recipe only
       anchors           the sidecar's anchors: smoke and chimney points become soot sources
       ground            height (object space) of the ground the asset stands on, for splash, damp and dust; default 0
-                        (rolling stock: 0 is the rail top, which is what the dust skirt is measured from)
+                        (rolling stock: 0 is the rail top, which is what the dust skirt is measured from), or the asset's
+                        lowest point when that is more than a metre below its origin (viaduct and bridge pieces)
       classes           {slot name: class} to override the slot table
       world             True: the overlays are laid out in world space (seed ignored), so pieces that chain into one thing (track
                         panels, platform and wall lengths, viaduct arches, fences) weather as one, with no seam at the joints.
@@ -301,6 +303,11 @@ def apply(ob, age=0.5, damp=0.3, soot=0.5, seed=0, category="building", mask=Non
         k = params(cls)
         if ground is not None:
             k["ground"] = ground
+        else:
+            # an asset whose origin is not on the ground (a viaduct arch hangs 17 m below its deck): measure from its lowest point
+            zmin = min(v[2] for v in ob.bound_box)
+            if zmin < -1.0:
+                k["ground"] = zmin + 0.12
         new = mat.copy()
         new["wx_original"] = mat.name
         if _wrap(new, k, float(age), float(damp), float(soot), float(seed), mask_im, sources, north, offset):

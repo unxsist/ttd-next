@@ -50,7 +50,7 @@ FWbSeasonState FWbSeasonState::Evaluate(float Season)
 	R.HazeColor = Key4(S, T.C(TEXT("haze.color.spring"), FLinearColor(1.0f, 0.90f, 0.72f)), T.C(TEXT("haze.color.summer"), FLinearColor(0.95f, 0.93f, 0.85f)),
 	                      T.C(TEXT("haze.color.autumn"), FLinearColor(1.0f, 0.84f, 0.62f)), T.C(TEXT("haze.color.winter"), FLinearColor(0.84f, 0.90f, 1.0f)));
 	R.HazeDensity = Key4(S, 1.0f, 0.8f, 1.5f, 1.1f);
-	R.CloudCover = Key4(S, T.F(TEXT("cloud.cover.spring"), 0.42f), T.F(TEXT("cloud.cover.summer"), 0.30f), T.F(TEXT("cloud.cover.autumn"), 0.52f), T.F(TEXT("cloud.cover.winter"), 0.36f));
+	R.CloudCover = Key4(S, T.F(TEXT("cloud.cover.spring"), -0.15f), T.F(TEXT("cloud.cover.summer"), -0.28f), T.F(TEXT("cloud.cover.autumn"), -0.02f), T.F(TEXT("cloud.cover.winter"), -0.12f));
 	R.ExposureBias = Key4(S, 0.0f, -0.05f, 0.10f, T.F(TEXT("exposure.winter"), -0.35f));
 	R.Saturation = Key4(S, 1.0f, 1.0f, 1.03f, 0.96f);
 

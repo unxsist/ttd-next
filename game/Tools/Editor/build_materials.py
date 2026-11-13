@@ -1,8 +1,9 @@
 """Builds every material the game uses under /Game/Generated/Materials. Rerunnable, headless.
 
   MPC_Season            the one parameter collection the season value is published through
-  MF_SeasonSurface      shared function: snow on upward faces (every opaque master material)
-  MF_SeasonFoliage      shared function: leaf tint, blossom, leaf fall
+  MF_SeasonSurface_*    shared function: snow on upward faces (every opaque master material)
+  MF_SeasonFoliage_*    shared function: leaf tint, blossom, leaf fall
+                        (the suffix is the build time: see STAMP below)
   M_Terrain             the land: ground kinds from the kind map, crops by season, banks, rock
   M_Water               river and pond: single layer water, moving ripples
   MI_Cloud              the volumetric cloud layer
@@ -16,6 +17,7 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
@@ -25,6 +27,12 @@ import wb_hlsl  # noqa: E402
 
 S = unreal.MaterialSamplerType
 WORLD = os.path.join(TEXTURE_DIR, "world")
+# The shared functions get a new asset name on every build. Rebuilding a material function in
+# place (deleting its nodes and adding new ones) leaves stale nodes behind that the materials
+# then call: "Custom material SeasonSurface missing input 1". Deleting the old asset first is
+# not reliable either (headless delete fails; the file may be held open by a running game).
+# A fresh name always works; old ones are removed by Tools/Pc/build-materials.ps1 when it can.
+STAMP = time.strftime("%m%d_%H%M%S")
 
 # The terrain's texture layers, in array-slice order. A missing texture falls back to the one after "or".
 TERRAIN_SLICES = [
@@ -56,7 +64,7 @@ def build_mpc():
 
 
 def build_season_functions(mpc):
-    g = Graph(MAT, "MF_SeasonSurface", function=True)
+    g = Graph(MAT, f"MF_SeasonSurface_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.5, 0.5, 0.5), 0)
     rough = g.fn_input("Roughness", "scalar", (0.8,), 1)
     normal = g.fn_input("Normal", "vec3", (0, 0, 1), 2)
@@ -72,7 +80,7 @@ def build_season_functions(mpc):
     g.fn_output("Snow", c, "OSnow", 3)
     surface = g.finish()
 
-    g = Graph(MAT, "MF_SeasonFoliage", function=True)
+    g = Graph(MAT, f"MF_SeasonFoliage_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.2, 0.4, 0.1), 0)
     rnd = g.fn_input("Random", "scalar", (0.5,), 1)
     ever = g.fn_input("Evergreen", "scalar", (0.0,), 2)
@@ -239,7 +247,11 @@ for (int L = 0; L < 4; L++)
         es[1] = S_PLOUGHED;    ew[1] = 1.0 - standing; et[1] = float3(0.94, 0.96, 1.0) * fieldTone;
     }
     else if (kind == 6) { hasRows = 1.0; es[0] = S_PLOUGHED; et[0] = float3(1, 1, 1) * fieldTone; }
-    else if (kind == 7) { es[0] = S_FOREST; et[0] = float3(0.86, 0.86, 0.80); }
+    else if (kind == 7)   // woodland floor: litter in deep shade, moss and thin grass where light gets in
+    {
+        es[0] = S_FOREST; et[0] = float3(0.50, 0.52, 0.38);
+        es[1] = S_GRASS_B; et[1] = float3(0.62, 0.70, 0.52); ew[1] = smoothstep(0.40, 0.62, patch) * 0.6; ew[0] = 1.0 - ew[1];
+    }
     else if (kind == 8) { es[0] = S_ROCK; }
     else if (kind == 9) { es[0] = S_BANK; et[0] = float3(1.22, 1.16, 1.02); }
     else if (kind == 10) { es[0] = S_BANK; et[0] = float3(0.62, 0.66, 0.58); }
@@ -358,6 +370,7 @@ ONormal = normalize(float3(VN.x - nrm.x * strength, VN.y + nrm.y * strength, VN.
 ORough = saturate(orm.g);
 OAO = lerp(1.0, orm.r, 0.8);
 OVeg = veg;
+OSnowScale = saturate(sd * 2.5 + 0.1);          // no snow under the water
 return saturate(col);
 """
 
@@ -375,8 +388,9 @@ def build_terrain(mpc, season_surface, arrays, covers):
               ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("CropGrowth", g.mpc(mpc, "CropGrowth")),
               ("CropRipe", g.mpc(mpc, "CropRipe")), ("Stubble", g.mpc(mpc, "Stubble")), ("RapeBloom", g.mpc(mpc, "RapeBloom")),
               ("Flowers", g.mpc(mpc, "Flowers")), ("NormalStrength", g.scalar("NormalStrength", 1.0))]
-    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1)])
-    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn})
+    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1), ("OSnowScale", F1)])
+    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn,
+                                     "SnowScale": (c, "OSnowScale")})
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)

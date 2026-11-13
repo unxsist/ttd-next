@@ -63,6 +63,56 @@ TArray<FWbPlacement> AWbObjects::FromMap(const FWbMapData& Map)
 	return Out;
 }
 
+void AWbObjects::AddBackdropTrees(const FWbMapData& Map, TArray<FWbPlacement>& InOut)
+{
+	if (Map.BackCell <= 0)
+	{
+		return;
+	}
+	const FWbTune& T = FWbTune::Get();
+	const double Reach = T.F(TEXT("backdrop.tree_reach_m"), 1400.0f);       // beyond this the haze has them
+	const int32 PerForestCell = FMath::RoundToInt32(T.F(TEXT("backdrop.trees_per_cell"), 7.0f) * FMath::Square(Map.BackCell / 64.0));
+	static const TCHAR* Conifers[] = { TEXT("tree_spruce_a"), TEXT("tree_spruce_b"), TEXT("tree_spruce_c"), TEXT("tree_pine_a") };
+	static const TCHAR* Broadleaf[] = { TEXT("tree_oak_a"), TEXT("tree_oak_b"), TEXT("tree_oak_c"), TEXT("tree_beech_a"), TEXT("tree_birch_a"), TEXT("tree_lime_a") };
+	const double SX = Map.SizeX(), SY = Map.SizeY();
+	int32 Added = 0;
+	for (int32 J = 0; J < Map.BackH; ++J)
+	{
+		for (int32 I = 0; I < Map.BackW; ++I)
+		{
+			const double CX = Map.BackX + I * double(Map.BackCell), CY = Map.BackY + J * double(Map.BackCell);
+			const double Out = FMath::Max(FMath::Max(-CX, CX - SX), FMath::Max(-CY, CY - SY));
+			if (Out < Map.BackCell * 0.5 || Out > Reach)
+			{
+				continue;       // inside the map every tree is an object of the simulation
+			}
+			const uint8 Cover = Map.BackCover[J * Map.BackW + I];
+			const uint32 Seed = uint32(I * 7919 + J * 104729 + 17);
+			const bool bForest = Cover == uint8(EWbGround::ForestFloor);
+			const bool bOpen = Cover == uint8(EWbGround::Grass) || Cover == uint8(EWbGround::Meadow) || Cover == uint8(EWbGround::Pasture);
+			const int32 Count = bForest ? PerForestCell : (bOpen && Rand01(Seed, 5) < 0.45f ? 1 + int32(Rand01(Seed, 6) * 2.5f) : 0);
+			for (int32 K = 0; K < Count; ++K)
+			{
+				FWbPlacement P;
+				const float R = Rand01(Seed, 100 + K);
+				P.Asset = bForest ? FName(R < 0.82f ? Conifers[int32(Rand01(Seed, 200 + K) * 3.999f)] : Broadleaf[int32(Rand01(Seed, 300 + K) * 5.999f)])
+				                  : FName(Broadleaf[int32(Rand01(Seed, 300 + K) * 5.999f)]);
+				P.Pos = FVector(CX + (Rand01(Seed, 400 + K) - 0.5) * Map.BackCell, CY + (Rand01(Seed, 500 + K) - 0.5) * Map.BackCell, -1e9);
+				if (P.Pos.X > -6.0 && P.Pos.X < SX + 6.0 && P.Pos.Y > -6.0 && P.Pos.Y < SY + 6.0)
+				{
+					continue;
+				}
+				P.Bearing = Rand01(Seed, 600 + K) * 360.0f;
+				P.Scale = 0.85f + 0.45f * Rand01(Seed, 700 + K);
+				P.Seed = Seed * 31u + uint32(K);
+				InOut.Add(P);
+				++Added;
+			}
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: backdrop: %d trees beyond the map edge"), Added);
+}
+
 void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain* Terrain)
 {
 	const double T0 = FPlatformTime::Seconds();
@@ -85,6 +135,15 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	for (const FWbPlacement& P : Placements)
 	{
 		double Ground = P.Pos.Z > -1e8 ? P.Pos.Z : (Terrain ? Terrain->HeightAt(P.Pos.X, P.Pos.Y) : 0.0);
+		if (!P.bOnWater && P.FootW == 0 && Terrain && P.Pos.Z < -1e8)
+		{
+			// Nothing free-standing grows out of open water (backdrop trees near the river).
+			float SD = 0.0f, WZ = 0.0f;
+			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ) && SD < -1.5f && !Terrain->GetLand().GetMap().HasTile(FMath::FloorToInt32(P.Pos.X / 8.0), FMath::FloorToInt32(P.Pos.Y / 8.0)))
+			{
+				continue;
+			}
+		}
 		if (P.bOnWater && Terrain)
 		{
 			// Boats, ducks and lily pads ride on the water, wherever the bed is.
@@ -267,7 +326,7 @@ TArray<FWbPlacement> AWbObjects::Gallery(const FString& Filter, FString& OutShot
 		}
 		const FVector Size = Box.GetSize();
 		const double Width = FMath::Max(Size.X, 1.0), Depth = FMath::Max(Size.Y, 1.0), Height = FMath::Max(Size.Z, 0.5);
-		const double Gap = FMath::Clamp(Width * 0.35, 3.0, 10.0);
+		const double Gap = FMath::Clamp(Width * 0.9, 6.0, 30.0);     // room enough that a neighbour stays out of the asset's frame
 		if (X + Width + Gap > 470.0 || (Info->Category != Category && !Category.IsEmpty()))
 		{
 			X = 40.0;

@@ -212,7 +212,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	}
 	else
 	{
-		Objects->Build(AWbObjects::FromMap(*Map), Terrain);
+		TArray<FWbPlacement> Placements = AWbObjects::FromMap(*Map);
+		AWbObjects::AddBackdropTrees(*Map, Placements);
+		Objects->Build(Placements, Terrain);
 	}
 	// >>> rail (second engineer): track, structures, lineside, trains and steam. For a map loaded above the
 	// railway reads the same map file into the rail simulation (it runs in step with the bridge's); it then

@@ -127,6 +127,32 @@ materials by **slot name prefix**:
 - Snow, season tint and wetness are done in Unreal. Do not bake them. Do give upward surfaces
   real geometry (sills, ledges, roof courses) so snow has somewhere to sit.
 
+## Weathering (see `docs/art/weathering.md`)
+
+The world is weathered by one shared layer in the engine's master materials, driven by a small
+mask per asset and a few numbers per instance (age, damp, soot, seed). Three things make an
+asset ready for it:
+
+- **The mask.** `wb.export_asset` bakes it for every rolling, track, building and prop export:
+  it adds the UV layer `wmask` to the mesh, writes `<id>_wmask.png` next to the `.glb` (R where
+  grime collects, G exposed edges, B water run-off below ledges and sills, A open to the sky) and
+  a `"wmask"` entry in the sidecar. Pass `part_kind=` when the mesh is a moving part, and
+  `wmask_ground_z=None` (or the real ground height) for pieces whose z = 0 is not the ground.
+- **Slot names choose the weathering class.** Brick, plaster, ashlar, rubble, clay tile, slate,
+  painted timber, bare timber, painted locomotive metal, bare iron and steel, bright metal,
+  glass and paving all weather differently: name slots by material class as the table in
+  `weathering.md` lists them (`m_brick*`, `m_plaster*`, `m_ashlar*`, `m_roof_clay`,
+  `m_roof_slate`, `m_paint_timber`, `m_timber`, `m_loco_paint`, `m_iron`, `m_brass`,
+  `nosnow_steel`, ...). One slot for a whole prop means wood, iron and paint weather as one
+  thing: split the slots of anything seen close.
+- **Give the water something to run from.** Sills, brackets, string courses and fixings stand at
+  least 2.5 cm proud, or the streaks have no source. Add `soot_*` anchors where smoke collects
+  (under canopies and footbridges, at tunnel mouths).
+
+A suggested `age` (0 new, 0.5 lived-in, 0.9 old) may go in the sidecar; the engine varies it per
+instance. What the shared layer cannot do, each asset carries itself: replaced tiles, a sagging
+ridge, patched render, limescale from a valve, a worn platform edge, coal spill.
+
 ## Geometry
 
 Meshes are imported with Nanite, so use real geometry for bevels, panel lines, rivets worth

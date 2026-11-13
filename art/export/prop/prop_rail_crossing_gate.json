@@ -49,7 +49,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2108432,
+ "bytes": 2094868,
  "problems": [],
  "notes": "Level-crossing gate: the post is this mesh, the leaf its moving part. At rest the leaf lies along +X from the hinge (3 m): two gates close a 6 m road, four a crossing. The red disc faces -Y.",
  "leaf_length": 3.0,

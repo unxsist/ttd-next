@@ -7,8 +7,7 @@ The mask (linear, 8 bit, RGBA; docs/art/weathering.md, "The weathering mask"):
     R  grime    where dirt collects: tight cavities, sheltered recesses, contact with the ground
     G  edge     exposed convex edges, where paint and patina are rubbed off
     B  run-off  1 - (distance up the surface to the nearest water source) / 2.5 m; 0 = no source above
-    A  sky      how much of the sky above the point is open (rays, 24 degrees about the vertical): 0 = sheltered, never
-                rained on; 1 = open
+    A  sky      can rain reach the point: 0 = sheltered, never rained on; 1 = open (rays leaning outward from walls)
 
 The only thing it does to `ob` is add (or replace) the UV layer `wmask`. The unwrap and every bake run on a throwaway
 copy, so the shape, the existing UV layers, the materials and the modifiers of `ob` cannot change. It is deterministic
@@ -32,7 +31,7 @@ from .nodes import B
 UV_NAME = "wmask"
 RUN_MAX = 2.5      # metres: run-off is stored as 1 - distance / RUN_MAX
 SKY_DIST = 12.0    # metres: how far up a point looks for shelter
-VERSION = 7
+VERSION = 9
 
 
 def enabled():
@@ -165,7 +164,7 @@ def _small_parts(me, texel):
     return small[lab]
 
 
-def unwrap(work, size, angle=66.0, texel=None, pack="CONCAVE"):
+def unwrap(work, size, angle=66.0, texel=None, pack="AABB"):
     """An automatic non-overlapping unwrap of the work copy into its (new, active) UV layer `wmask`.
     texel: the expected size of a texel in metres; loose pieces under four texels across get no island of their own:
     all their corners take the UV of the nearest point on a larger piece, so a rivet weathers like the plate around it."""
@@ -204,7 +203,9 @@ def unwrap(work, size, angle=66.0, texel=None, pack="CONCAVE"):
         except TypeError:
             bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin, area_weight=0.0, correct_aspect=True,
                                      scale_to_bounds=False)
-        # a tighter pack than the projection's own: islands nest inside the hollows of rings and frames
+        # the projection's own pack ignores the margin method; repack. AABB on purpose: measured on five assets it fills
+        # within a few percent of CONVEX and CONCAVE (0.55 against 0.59 on the locomotive, 0.79 against 0.85 on a pier) in
+        # under half a second, where those took 2 to 77 s and were slowest on the simplest meshes
         if len(me.polygons) <= 400_000:
             try:
                 bpy.ops.uv.select_all(action="SELECT")
@@ -414,9 +415,11 @@ def _runoff(P, N, cov, bvh):
 
 
 def _sky(P, N, cov, bvh):
-    """How open the sky above each covered texel is, 0..1: four rays, one straight up and three leaning 24 degrees (rain
-    rarely falls straighter), started 3 cm off the surface and kept on its outer side. Under an eave the wall is
-    sheltered for about twice the eave's overhang; under a canopy or an arch everything is. Undersides are 0."""
+    """How open the sky above each covered texel is, 0..1: can rain reach it? Four rays, started 3 cm off the surface.
+    On a wall they lean outward from the face by 4, 12, 26 and 40 degrees (rain strikes a wall only from its own side),
+    so under an overhang of depth o the wall is fully sheltered for about 1.2 o, half open at 2 o, and open again below
+    5 o (the last fifth below 14 o). On flat and gently sloping faces: one ray straight up and three leaning 24 degrees.
+    Under a canopy or an arch everything is sheltered. Undersides are 0."""
     out = np.zeros(cov.shape, np.float32)
     sel = cov & (N[..., 2] > -0.2)
     ii, jj = np.nonzero(sel)
@@ -426,14 +429,22 @@ def _sky(P, N, cov, bvh):
     n = N[ii, jj].astype(np.float64)
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     o = (p + n * 0.03).tolist()
-    t = math.radians(24.0)
-    dirs = [(0.0, 0.0, 1.0)] + [(math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)) for a in (0.35, 2.44, 4.54)]
+    hz = n.copy()
+    hz[:, 2] = 0.0
+    hl = np.linalg.norm(hz, axis=1, keepdims=True)
+    wall = (hl[:, 0] > 0.45)                                   # steeper than about 63 degrees
+    hz = hz / np.maximum(hl, 1e-9)
+    z = np.array([0.0, 0.0, 1.0])
     lists = []
-    for d in dirs:
-        d = np.asarray(d, np.float64)[None, :]
-        dn = (d * n).sum(1, keepdims=True)
-        r = d - 2.0 * np.minimum(dn, 0.0) * n            # a ray that would enter the surface is mirrored to its outer side
-        lists.append(r.tolist())
+    t24 = math.radians(24.0)
+    flat_dirs = [(0.0, 0.0, 1.0)] + [(math.sin(t24) * math.cos(a), math.sin(t24) * math.sin(a), math.cos(t24)) for a in (0.35, 2.44, 4.54)]
+    for deg, fd in zip((4.0, 12.0, 26.0, 40.0), flat_dirs):
+        t = math.radians(deg)
+        dw = z[None, :] * math.cos(t) + hz * math.sin(t)       # walls: leaning outward
+        df = np.asarray(fd, np.float64)[None, :]
+        dn = (df * n).sum(1, keepdims=True)
+        df = df - 2.0 * np.minimum(dn, 0.0) * n                 # flats: a ray that would enter the surface is mirrored out
+        lists.append(np.where(wall[:, None], dw, df).tolist())
     d0, d1, d2, d3 = lists
     res = np.zeros(len(ii), np.float32)
     cast = bvh.ray_cast
@@ -441,13 +452,13 @@ def _sky(P, N, cov, bvh):
         ok = o[k]
         c = 0.0
         if cast(ok, d0[k], SKY_DIST)[0] is None:
-            c += 0.25
+            c += 0.2
         if cast(ok, d1[k], SKY_DIST)[0] is None:
-            c += 0.25
+            c += 0.3
         if cast(ok, d2[k], SKY_DIST)[0] is None:
-            c += 0.25
+            c += 0.3
         if cast(ok, d3[k], SKY_DIST)[0] is None:
-            c += 0.25
+            c += 0.2
         res[k] = c
     out[ii, jj] = res
     return out

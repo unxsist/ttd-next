@@ -28,13 +28,13 @@
    1.18
   ]
  },
- "tris": 1884,
+ "tris": 2140,
  "materials": [
   "m_rail_trim"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2174672,
+ "bytes": 2172612,
  "problems": [],
  "notes": "Water column. Origin at the column's base. The arm is parked along +X, parallel to the track; the track is on the -Y side, its centre line about 2.6 m away.",
  "height": 3.8,

@@ -12,7 +12,7 @@
   "max": [
    0.785,
    1.0722,
-   7.16
+   7.2
   ]
  },
  "parts": [
@@ -45,14 +45,14 @@
    5.75
   ]
  },
- "tris": 1590,
+ "tris": 2076,
  "materials": [
   "m_rail_trim",
   "emit_rail_lamp"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2206716,
+ "bytes": 2228160,
  "problems": [],
  "notes": "Lower-quadrant home signal. Origin at the post's base. Front (-Y) faces the approaching train; the arm points to -X; it stands on the left of its track. The arm drops to clear: rotate the arm part by clear_deg about +Y at the pivot; the green glass then stands before the lamp (anchor light_lamp).",
  "height": 7.16,

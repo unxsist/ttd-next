@@ -64,7 +64,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2182652,
+ "bytes": 2169088,
  "problems": [],
  "notes": "Telegraph pole, no wires: anchors wire_0..7 are the insulator tops (upper arm 0..3, lower arm 4..7, -X to +X). The cross-arms are on the -Y face and run along X: turn the pole so X is square to the line of poles.",
  "height": 7.46,

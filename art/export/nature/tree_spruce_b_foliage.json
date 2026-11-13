@@ -5,32 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -5.7283,
-   -5.5427,
-   -0.8713
+   -3.1411,
+   -3.161,
+   1.2418
   ],
   "max": [
-   5.02,
-   5.4739,
-   20.722
+   3.3654,
+   3.4063,
+   22.1714
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 39394,
+ "tris": 70276,
  "materials": [
   "foliage_spruce"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 10524204,
- "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided. Evergreen: keep it in winter (snow goes on top).",
+ "textures": 1,
+ "bytes": 8913608,
+ "problems": [
+  "70276 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "17569 real needle-clad shoots as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season. Evergreen: keep it in winter.",
  "part_of": "tree_spruce_b_wood",
  "kind": "foliage",
  "tree": "tree_spruce_b",
  "species": "spruce",
  "evergreen": true,
- "height": 20.72,
- "crown_width": 11.02
+ "height": 22.59,
+ "crown_width": 6.57,
+ "leaves": 17569
 }

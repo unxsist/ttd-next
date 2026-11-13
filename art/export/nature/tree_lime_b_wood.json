@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -5.7331,
-   -5.776,
-   -0.3471
+   -5.3558,
+   -5.9412,
+   -0.3088
   ],
   "max": [
-   5.8781,
-   5.2424,
-   18.0822
+   6.1018,
+   5.7665,
+   20.6261
   ]
  },
  "parts": [
@@ -27,18 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 27723,
+ "tris": 97076,
  "materials": [
   "m_bark_lime"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 6577896,
- "problems": [],
- "notes": "lime: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "bytes": 15743932,
+ "problems": [
+  "97076 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "lime: trunk, limbs, branches and twigs, 5 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_lime_b",
  "species": "lime",
  "evergreen": false,
- "height": 19.23,
- "crown_width": 14.16
+ "height": 20.67,
+ "crown_width": 11.81,
+ "leaves": 57270
 }

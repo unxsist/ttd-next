@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7503480,
+ "bytes": 7437572,
  "problems": [],
  "notes": "One bare rail in the right-hand position, no chairs: for stock rails beside the switch blades, closure rails and anywhere the renderer places track_chair itself. Tiles along Y.",
  "rail_top": 0.45,

@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.8634,
-   -0.9298,
-   -0.3343
+   -1.6647,
+   -1.128,
+   -0.3189
   ],
   "max": [
-   0.919,
-   0.9075,
-   1.5368
+   1.1218,
+   1.46,
+   2.9433
   ]
  },
  "parts": [
@@ -24,31 +24,22 @@
     0,
     0
    ]
-  },
-  {
-   "mesh": "bush_c_blossom",
-   "kind": "foliage",
-   "at": [
-    0,
-    0,
-    0
-   ],
-   "season": "spring"
   }
  ],
  "anchors": {},
- "tris": 2625,
+ "tris": 6764,
  "materials": [
   "m_bark_bush"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5470536,
+ "bytes": 6788168,
  "problems": [],
- "notes": "bush: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "notes": "bush: trunk, limbs, branches and twigs, 3 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "bush_c",
  "species": "bush",
  "evergreen": false,
- "height": 1.72,
- "crown_width": 2.21
+ "height": 2.94,
+ "crown_width": 2.87,
+ "leaves": 5972
 }

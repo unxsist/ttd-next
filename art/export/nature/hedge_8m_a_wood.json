@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.5091,
-   -4.0865,
-   -0.1246
+   -1.6272,
+   -5.4229,
+   -0.3386
   ],
   "max": [
-   0.4572,
-   3.9966,
-   1.4628
+   1.7488,
+   6.1985,
+   3.5803
   ]
  },
  "parts": [
@@ -27,18 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 5855,
+ "tris": 56624,
  "materials": [
   "m_bark_hedge"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5679768,
- "problems": [],
- "notes": "Hedgerow segment, 8 m along Y (y = -4 to +4), about 1.2 m wide and 1.6 m high. Segments overlap their neighbours by 15 cm at each end, so a row needs no end caps.",
+ "bytes": 12400516,
+ "problems": [
+  "56624 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of leaning stems, uneven in height (1.5 to 2.6 m) and about 1.8 m wide, thin at the foot, with brambles arching out. Segments overlap their neighbours by about 20 cm at each end, so a row needs no end caps.",
  "tree": "hedge_8m_a",
  "species": "hedge",
  "evergreen": false,
- "height": 1.86,
- "crown_width": 8.58
+ "height": 3.65,
+ "crown_width": 11.76,
+ "leaves": 48098
 }

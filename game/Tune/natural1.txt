@@ -1,0 +1,11 @@
+# Look variant: further toward the photographic target. Lower saturation, olive grass, warmer haze.
+grade.saturation = 0.80
+grade.contrast = 1.06
+grass.spring = 0.80, 0.80, 0.66
+foliage.spring = 0.82, 0.84, 0.72
+foliage2.spring = 0.78, 0.86, 0.68
+haze.amount = 2.3
+haze.lum = 0.13
+sun.color.spring = 1.0, 0.78, 0.52
+exposure = -1.2
+cloud.shadow.strength = 0.85

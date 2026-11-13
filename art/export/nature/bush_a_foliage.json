@@ -5,32 +5,33 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.8888,
-   -1.4823,
-   0.4313
+   -1.8731,
+   -1.4273,
+   0.2705
   ],
   "max": [
-   1.1283,
-   1.8089,
-   2.4581
+   1.9395,
+   1.4452,
+   3.4108
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 9486,
+ "tris": 18112,
  "materials": [
   "foliage_bush"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 7025904,
+ "textures": 1,
+ "bytes": 3759180,
  "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "notes": "9056 real leaves as opaque geometry cut to photographed outlines (1 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "bush_a_wood",
  "kind": "foliage",
  "tree": "bush_a",
  "species": "bush",
  "evergreen": false,
- "height": 2.46,
- "crown_width": 3.29
+ "height": 3.41,
+ "crown_width": 3.81,
+ "leaves": 9056
 }

@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2113620,
+ "bytes": 2100056,
  "problems": [],
  "notes": "Moving part of prop_rail_point_lever: the lever arm, origin at the pivot, standing straight up.",
  "texture_sets": [

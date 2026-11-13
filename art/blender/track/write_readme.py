@@ -10,46 +10,50 @@ OUT = os.path.join(ROOT, "docs", "art", "review", "track")
 
 # asset id: (verdict, why, review images)
 V = {
-    "track_panel_a": ("premium at play and macro distance; good in the tightest close-up",
+    "track_panel_a": ("good; premium is close at play distance, not in the tightest close-up",
                       "Reads as fine-scale bullhead track at every zoom: bright rail head over rust-brown web, cast chairs with ribs, bolts and oak keys, sleepers with real grain and split ends, "
-                      "ballast with a neat shoulder and loose top stones. Weakest in `track_plain_09_detail` (5 m away, closer than the game's macro shot): there the ballast's stones come from a "
-                      "normal map derived from the swatch and look crumpled rather than cut, and the rail head is an even band with no wheel-burnished streaks.",
+                      "ballast with a shoulder and loose top stones. Lived in as far as the mesh can carry it: an oil-and-ash stripe down the four-foot, rust dust beside the rails, uneven stone, "
+                      "oil-dark sleeper centres, a damp green-brown outer edge. Missing for the rewritten look: weeds and grass at the shoulder (no geometry for them), no weathering mask. "
+                      "Weakest in `track_plain_09_detail` (5 m away, closer than the game's macro shot): there the ballast's stones come from a normal map derived from the swatch and look "
+                      "crumpled rather than cut, and the rail head is an even band with no wheel-burnished streaks.",
                       "track_plain_01_far .. 10_sheet"),
     "track_panel_b": ("as `a`", "Narrower, darker, more skewed sleepers and less worn chairs. Next to `a` the difference is visible but stays subtle, as asked.", "track_plain_*"),
-    "track_panel_c": ("as `a`", "Carries the rail joint: a 7 mm gap, two fishplates, four bolts with square nuts outside and round heads inside. The joint is a nice find at macro distance.", "track_plain_09_detail"),
+    "track_panel_c": ("as `a`", "Carries the rail joint: a 7 mm gap, two fishplates, four bolts with square nuts outside and round heads inside. A nice find at macro distance.", "track_plain_09_detail"),
     "track_panel_8m": ("good", "The same line with twelve sleepers of its own and a coarser bed along Y (it is the cheap panel). Its rail joints are 8 m apart, a little short.", "track_plain_06 .. 08 (the last 8 m of the curve)"),
-    "track_bed_2m": ("good", "The bed alone. Shoulder, crown and edge read well; the close-up weakness of the ballast is all here.", "track_junction_02"),
+    "track_bed_2m": ("good", "The bed alone, with the same stains. Shoulder, crown and edge read well; the close-up weakness of the ballast is all here.", "track_junction_02"),
     "track_rails_2m": ("good", "Rails and chairs as in the panels.", "-"),
     "track_rail_bare_2m": ("good", "One bare rail for junction work.", "track_junction_02"),
     "track_sleeper": ("good", "One sleeper with chairs, for rigid instancing on tight curves.", "track_junction_02"),
     "track_sleeper_long": ("good", "A 4.2 m timber; plain, and darker than the sleepers because it is 0.30 m wide with deeper shadow sides. No chairs.", "track_junction_02, 05"),
     "track_chair": ("good", "A single chair with key and four bolts.", "track_plain_09_detail"),
-    "track_panel_deck_2m": ("good", "The plain line in a full-width ballast trough for the viaduct. Its edges are plain vertical faces that rely on the parapets (stand-ins in the render).", "track_panel_deck_2m_*"),
+    "track_panel_deck_2m": ("good", "The plain line in a full-width ballast trough for the viaduct (4.4 m between the parapets). Its edges are plain vertical faces that rely on the parapets (stand-ins in the render).", "track_panel_deck_2m_*"),
     "track_panel_platform_2m": ("good", "No shoulder on the platform side; the ballast meets the platform wall cleanly.", "track_panel_platform_2m_*"),
     "track_panel_platforms_2m": ("good", "The same with no shoulder on either side. Not rendered on its own.", "-"),
     "track_point_blades": ("good, not premium", "Reads as a set of points from the near camera: two planed blades, stretcher bars, drive rod, slide chairs. Simplified: the blades are straight, there are no heel "
-                                                "blocks or tie bars, and the thrown position is the mirror image rather than an animation.", "track_junction_01 .. 03"),
+                                                "blocks or tie bars, and the thrown position is the mirror image rather than an animation. Clean: no oil on the slide chairs.", "track_junction_01 .. 03"),
     "track_frog": ("good, not premium", "A recognisable common crossing: planed vee, wing rails with their knuckle and flare, distance blocks, bolted base plates. One angle only (16 degrees); "
                                         "the nose is a plain wedge and the base plates are slabs, not crossing chairs.", "track_junction_05, 06"),
     "track_check_rail_2m": ("good", "A brown, unpolished check rail with flared ends on three brackets.", "track_junction_04"),
-    "prop_rail_signal_semaphore_a": ("good", "The best of the furniture: it reads from the far camera by silhouette and colour (red arm, white band, white post on a black foot, ball-and-spike finial), "
-                                             "and close up the spectacle with its red and green glasses, the lamp with its brass top, ladder, down rod in brass guides and balance weight are all there. "
-                                             "Against its concept turnaround (made after the model, see below) the parts and proportions agree; the concept is cleaner and brighter: whiter post, "
-                                             "more vivid red, more brass. Not premium: paint is even with no weathering story and the ladder is a plain rack.", "prop_rail_signal_semaphore_a_*"),
-    "prop_rail_buffer_stop": ("good", "Clear red beam with black straps and a lamp on bent-rail frames. The frames read a little like sled runners from above, and it has no buffers' wear marks or white ends.", "prop_rail_buffer_stop_*"),
-    "prop_rail_water_crane": ("good", "A handsome green column with brass bands, a brass wheel and a leather bag; the silhouette is right. The bag is a plain tapered tube, the arm does not swing, "
-                                      "and it stands straight on the grass where the concept gives it a stone plinth.", "prop_rail_water_crane_*"),
-    "prop_rail_telegraph_pole": ("good", "Pole with a slight lean, two cross-arms, braces, eight white insulators, zinc cap. Simple, and what it needs to be; wires are the renderer's.", "prop_rail_telegraph_pole_*"),
-    "prop_rail_fence_8m": ("good", "Four leaning, pointed posts and six sagging wires; tiles. Deliberately modest.", "prop_rail_fence_8m_*"),
-    "prop_rail_milepost": ("not yet", "A white post with a blank two-faced head. Without figures (no text allowed) it is hard to read as a milepost; it wants a cast shape that says it without lettering.", "prop_rail_milepost_*"),
-    "prop_rail_gradient_post": ("good", "White post, one arm level and one falling, black tips: reads as what it is even blank.", "prop_rail_gradient_post_*"),
-    "prop_rail_hut": ("good", "Old sleepers stood on end, each its own board with its own shade, tarred roof with battens, green plank door with a step, white window, red brick chimney with a pot, "
-                              "a shovel and a pick by the door. Charming at the near camera. Not premium: nothing behind the window, the roof is flat in tone and the walls want more variety "
-                              "(a patched board, a repair).", "prop_rail_hut_*"),
-    "prop_rail_crossing_deck": ("good, not premium", "Timber baulks between and outside the rails with bolt heads, stone ramps and kerb timbers. It does the job, but the ramps are flat planes of ballast texture "
-                                                     "and the road surface should come from the road system.", "prop_rail_crossing_deck_*"),
-    "prop_rail_crossing_gate": ("good", "White five-bar gate with brace, black hinge straps and a red disc on a capped post. Reads at once.", "prop_rail_crossing_gate_*"),
-    "prop_rail_point_lever": ("good", "Weighted lever on a cast stand over two timbers, with its rod. Small but legible; the white weight is the accent.", "prop_rail_point_lever_*"),
+    "prop_rail_signal_semaphore_a": ("good in form; not yet under the rewritten look",
+                                     "The best of the furniture in shape: it reads from the far camera by silhouette and colour (red arm, white band, white post on a black foot, ball-and-spike finial), "
+                                     "and close up the spectacle with its red and green glasses, the lamp with its brass top, ladder, down rod in brass guides and balance weight are all there. "
+                                     "Against its concept turnaround the parts and proportions agree. But it is freshly painted from top to bottom: no rain streaks on the post, no soot over the lamp, "
+                                     "no rust runs from the ironwork, no worn paint on the ladder.", "prop_rail_signal_semaphore_a_*"),
+    "prop_rail_buffer_stop": ("good in form; not yet under the rewritten look", "Clear red beam with black straps and a lamp on bent-rail frames. The frames read a little like sled runners from above. "
+                                                                              "The beam has no buffer marks, the rails no weeds round their feet.", "prop_rail_buffer_stop_*"),
+    "prop_rail_water_crane": ("good in form; not yet under the rewritten look", "A handsome green column with brass bands, a brass wheel and a leather bag; the silhouette is right. The bag is a plain tapered "
+                                                                              "tube, the arm does not swing, it has no plinth, and there is no lime and rust where water runs and drips.", "prop_rail_water_crane_*"),
+    "prop_rail_telegraph_pole": ("good", "Pole with a slight lean, two cross-arms, braces, eight white insulators, zinc cap. Creosoted timber forgives the lack of weathering more than paint does.", "prop_rail_telegraph_pole_*"),
+    "prop_rail_fence_8m": ("good", "Four leaning, pointed posts of different thickness and six sagging wires; tiles. Deliberately modest. Wants grass and nettles along it from the terrain.", "prop_rail_fence_8m_*"),
+    "prop_rail_milepost": ("not yet", "A white post with a blank two-faced head. Without figures (no text allowed) it is hard to read as a milepost, and it is spotless.", "prop_rail_milepost_*"),
+    "prop_rail_gradient_post": ("good in form; not yet under the rewritten look", "White post, one arm level and one falling, black tips: reads as what it is even blank. Spotless.", "prop_rail_gradient_post_*"),
+    "prop_rail_hut": ("good", "The most lived-in of the props: old sleepers stood on end, each its own board in its own weathered shade, tarred roof with battens, green plank door with a step, "
+                              "white window, red brick chimney with a pot, a shovel and a pick by the door. Still wants soot on the chimney top, moss on the roof, damp at the foot, and something "
+                              "behind the window.", "prop_rail_hut_*"),
+    "prop_rail_crossing_deck": ("good, not premium", "Traffic-worn baulks between and outside the rails with bolt heads, stone ramps and kerb timbers. The ramps are flat planes of ballast texture; "
+                                                     "no ruts, no dung, no worn tracks where wheels cross.", "prop_rail_crossing_deck_*"),
+    "prop_rail_crossing_gate": ("good in form; not yet under the rewritten look", "White five-bar gate with brace, black hinge straps and a red disc on a capped post. Reads at once; freshly painted.", "prop_rail_crossing_gate_*"),
+    "prop_rail_point_lever": ("good", "Weighted lever on a cast stand over two tarred timbers, with its rod. Small but legible; the white weight is the accent.", "prop_rail_point_lever_*"),
 }
 MOVING = {"prop_rail_signal_semaphore_a_arm", "prop_rail_crossing_gate_leaf", "prop_rail_point_lever_arm"}
 
@@ -96,7 +100,12 @@ The target was the game-camera concept `art/2d/track/concept_macro/concept_track
 
 ## Verdicts
 
-Premium is the bar. My own judgement, after looking at every image here:
+**These assets were built to the first plan, which asked for a clean, well-kept line.** I learned of the change
+with forty minutes left and spent them on the plain line, which is the surface the camera follows: its stains are in
+the mesh now. The lineside furniture is still freshly painted, and I have marked it so. Nothing here has a
+weathering mask (`<id>_wmask.png`) yet.
+
+My own judgement, after looking at every image here:
 
 | Asset | Triangles | Size x, y, z (m) | Verdict | Why | Images |
 |---|---|---|---|---|---|
@@ -137,6 +146,18 @@ tools at the hut) and left the rest for a second pass.
 - Every export passed `wb.export_asset` (strict). Three props are exported with `ground=False` because their origin
   is at the base of the post, not at the footprint centre: see below.
 
+## Weathering: what is there and what is not
+
+- **In the meshes (vertex colour, so it is in every render and in the engine without any setup):** on the bed, uneven
+  stone colour, a dark stripe of oil and ash down the four-foot at open-line strength, rust dust about 10 cm either
+  side of each rail, darker stone between the rails than at the shoulder, a damp green-brown outer edge; on the
+  sleepers, oil-dark centres and rust under the chairs, each sleeper its own amount; loose stones take the stain of
+  where they lie. It all repeats with the 2 m tile, so the panels still meet.
+- **Not there:** weeds and grass at the shoulder and between the sleepers of sidings (no plant geometry or foliage
+  texture in this kit: scatter them from the terrain side); a heavier stripe where engines stand (the bed material
+  should darken the four-foot near stations, signals and water cranes); puddles; the weathering mask and its `wmask`
+  UV layer on every asset; any wear, soot, rain streaks or rust runs on the lineside furniture.
+
 ## Where this departs from the contract or the plan
 
 - **Origins.** `prop_rail_signal_semaphore_a`, `prop_rail_water_crane` and `prop_rail_point_lever` have their origin
@@ -149,6 +170,9 @@ tools at the hut) and left the rest for a second pass.
 - **Asset log.** Written to the working notes (the plan) rather than `docs/ASSETS.md` (the contract).
 - **Extras not in the task list**, because junctions cannot be built without them: `track_chair`,
   `track_rail_bare_2m`, `track_panel_platforms_2m`.
+- **Review renders** of the plain line use the new default view (camera in the south-west, sun in the west-north-west);
+  the junction, deck and platform images were rendered an hour earlier with the previous camera and sun and before the
+  stains were added. The family shot is older still: see the note under the images.
 - **Sleeper spacing** is 0.667 m (three per 2 m), a little closer than the real 0.76 m; rail joints in the 8 m panel
   are 8 m apart where 9 to 13 m would be right.
 """

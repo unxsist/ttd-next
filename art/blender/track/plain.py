@@ -121,8 +121,43 @@ def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=
     ob = shapes.from_arrays(name, V, F, UV, mat=BALLAST, part=name)
     ob["cols"] = nxc
     ob["rows"] = ny + 1
-    kit.tint(ob, (1.0, 1.0, 1.0))
+    kit.tint_array(ob, bed_weather(X, Y, U, Vv, left, right).reshape(-1, 3))
     return ob
+
+
+def weather_at(x):
+    """What a running line does to whatever lies at x across the track (docs/art/weathering.md, track at age 0.5), as (oil, rust) in 0..1:
+    oil, ash and cinder down the middle of the four-foot; rust and brake dust for about 10 cm either side of each rail."""
+    x = np.asarray(x, np.float64)
+    oil = np.exp(-(x / 0.36) ** 2)
+    rust = np.exp(-((np.abs(np.abs(x) - RAIL_FOOT_X)) / 0.12) ** 2)
+    return oil, rust
+
+
+def bed_weather(X, Y, U, Vv, left="plain", right="plain"):
+    """The bed's tint: uneven stone, the dark centre stripe, brown beside the rails, darker between the rails than at the shoulder, damp green at
+    the outer edge where the grass comes in. Everything is a function of x and of noise that repeats every 2 m along y, so the panels still tile."""
+    H = kit.ballast_height()
+    n1 = kit.sample_periodic(H["big"], U * 0.5 + 0.31, Vv)                 # patches about half a metre across
+    n2 = kit.sample_periodic(H["big"], U * 0.5 + 0.77, Vv + 0.5)
+    n3 = kit.sample_periodic(H["lp"], U * 0.25 + 0.13, Vv)                 # stone-sized
+    oil, rust = weather_at(X)
+    base = np.clip(0.92 + 0.055 * n1 + 0.02 * n3, 0.78, 1.0)                # uneven colour from stone to stone and patch to patch
+    between = np.clip((GAUGE / 2 + 0.25 - np.abs(X)) / 0.3, 0.0, 1.0)       # darker and browner between the rails
+    k_oil = oil * np.clip(0.62 + 0.3 * n2, 0.25, 1.0)
+    k_rust = rust * np.clip(0.75 + 0.3 * n1, 0.3, 1.0)
+    r = base * (1 - 0.07 * between) * (1 - 0.46 * k_oil) * (1 - 0.10 * k_rust)
+    g = base * (1 - 0.10 * between) * (1 - 0.47 * k_oil) * (1 - 0.26 * k_rust)
+    b = base * (1 - 0.15 * between) * (1 - 0.44 * k_oil) * (1 - 0.46 * k_rust)
+    edge = np.zeros_like(X)                                                 # the outer edge: damp, a little green, darker
+    for side, kind in ((-1, left), (1, right)):
+        if kind == "plain":
+            edge = np.where(np.sign(X) == side, np.clip((np.abs(X) - 1.95) / 0.35, 0.0, 1.0), edge)
+    k_edge = edge * np.clip(0.6 + 0.5 * n2, 0.1, 1.0)
+    r *= 1 - 0.34 * k_edge
+    g *= 1 - 0.16 * k_edge
+    b *= 1 - 0.42 * k_edge
+    return np.stack([r, g, b], -1)
 
 
 def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
@@ -153,7 +188,9 @@ def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
         st.matrix_world = (Matrix.Translation((V[i, 0], V[i, 1], V[i, 2] - dims[2] * 0.45)) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z")
                            @ Matrix.Rotation(rng.uniform(-0.3, 0.3), 4, "X"))
         v = rng.uniform(0.86, 1.0)
-        kit.tint(st, (v, v * rng.uniform(0.96, 1.0), v * rng.uniform(0.9, 1.0)))
+        oil, rust = weather_at(V[i, 0])
+        v *= 1 - 0.4 * float(oil)
+        kit.tint(st, (v * (1 - 0.08 * float(rust)), v * rng.uniform(0.96, 1.0) * (1 - 0.22 * float(rust)), v * rng.uniform(0.9, 1.0) * (1 - 0.4 * float(rust))))
         stones.append(st)
     ob = shapes.join(stones, "stones", part="stones")
     shapes.set_material(ob, BALLAST)
@@ -227,7 +264,14 @@ def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, na
     if shade is None:
         v = rng.uniform(0.8, 1.0)
         shade = (v * rng.uniform(0.97, 1.0), v * rng.uniform(0.95, 1.0), v * rng.uniform(0.9, 1.0))
-    kit.tint(ob, shade)
+    # what the running line does to it: an oil-dark centre, rust under and beside the chairs; each sleeper its own amount
+    xs_v = shapes.verts_of(ob)[:, 0]
+    oil, rust = weather_at(xs_v)
+    k_oil, k_rust = rng.uniform(0.3, 0.6), rng.uniform(0.5, 1.0)
+    col = np.asarray(shade, np.float64)[None, :] * np.ones((len(xs_v), 3))
+    col *= (1 - k_oil * oil)[:, None]
+    col *= np.stack([1 - 0.04 * k_rust * rust, 1 - 0.16 * k_rust * rust, 1 - 0.30 * k_rust * rust], -1)
+    kit.tint_array(ob, col)
     return ob
 
 

@@ -268,7 +268,7 @@ def review_junction(main, made):
     put("check", 6.0)
     fig = main.figure((3.3, 2.0, 0), 160)
     all_ = objs + [fig]
-    m = main.rotate_all(all_, 35.0, (0, 3, 0))
+    m = main.rotate_all(all_, 65.0, (0, 3, 0))
     main.shoot(all_, "junction_01_blades_near.jpg", "near", m @ Vector((0.3, 2.2, 0.3)))
     main.shoot(all_, "junction_02_blades_macro.jpg", "macro", m @ Vector((0.2, 1.6, 0.35)))
     main.shoot(all_, "junction_03_check_macro.jpg", "macro", m @ Vector((-0.3, 7.0, 0.35)))
@@ -284,7 +284,7 @@ def review_junction(main, made):
     put("frog", 0.0)
     fig = main.figure((3.2, -0.6, 0), 160)
     all_ = objs + [fig]
-    m = main.rotate_all(all_, 35.0, (0, 0, 0))
+    m = main.rotate_all(all_, 65.0, (0, 0, 0))
     main.shoot(all_, "junction_04_frog_near.jpg", "near", m @ Vector((0.3, 0.2, 0.3)))
     main.shoot(all_, "junction_05_frog_macro.jpg", "macro", m @ Vector((0.0, 0.2, 0.35)))
     for o in all_:
@@ -315,7 +315,7 @@ def review_variants(main, made):
             walls.append(w)
         fig = main.figure((2.4 if key == "platform" else 3.6, 4.2, 0.95 if key == "platform" else 0.0), 200)
         all_ = run + walls + [fig]
-        m = main.rotate_all(all_, 35.0, (0, 5, 0))
+        m = main.rotate_all(all_, 65.0, (0, 5, 0))
         main.shoot(all_, name + "_near.jpg", "near", m @ Vector((0.3, 5.0, 0.3)))
         main.shoot(all_, name + "_far.jpg", "far", m @ Vector((0.3, 5.0, 0.3)))
         for o in all_:
@@ -327,11 +327,11 @@ def review_variants(main, made):
 def run(main, made):
     if main.want("variants") or main.want("family"):
         do_variants(main, made)
-        if main.want("variants") and "norender" not in kit.ARGS:
+        if main.want("variants") and "norender" not in kit.ARGS and "skipreview" not in kit.ARGS:
             review_variants(main, made)
     if main.want("junction") or main.want("family"):
         do_junction(main, made)
-        if main.want("junction") and "norender" not in kit.ARGS:
+        if main.want("junction") and "norender" not in kit.ARGS and "skipreview" not in kit.ARGS:
             review_junction(main, made)
     if main.want("props") or main.want("family") or "sheets" in main.ONLY:
         import props

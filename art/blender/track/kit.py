@@ -463,6 +463,18 @@ def tint(ob, rgb):
     return ob
 
 
+def tint_array(ob, rgb):
+    """A per-vertex tint: rgb is (N, 3). This is where the track's authored weathering lives (stains, oil, rust dust)."""
+    me = ob.data
+    if "tint" in me.color_attributes:
+        me.color_attributes.remove(me.color_attributes["tint"])
+    ca = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+    data = np.ones((len(me.vertices), 4), np.float32)
+    data[:, :3] = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
+    ca.data.foreach_set("color", data.ravel())
+    return ob
+
+
 def _read_tint(ob):
     me = ob.data
     n = len(me.vertices)

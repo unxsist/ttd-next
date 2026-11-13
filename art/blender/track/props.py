@@ -19,6 +19,7 @@ from lib import compat, shapes
 from lib import uv as uvlib
 
 MAT = "m_rail_trim"
+RES = (1920, 1080)
 BRASS = (1.0, 0.74, 0.30)
 BLACKWOOD = (0.075, 0.075, 0.08)      # black paint on the white-paint (wood) strip
 
@@ -566,7 +567,7 @@ def run(main, made):
             path = wb.out(f"{asset_id}_{i + 1:02d}_{s}.jpg")
             if "resume" in kit.ARGS and os.path.exists(path):      # a crashed run (the GPU is shared) carries on where it stopped
                 continue
-            wb.gamecam(objs, path, shot=s, samples=main.SAMPLES)
+            wb.gamecam(objs, path, shot=s, samples=main.SAMPLES, res=RES)
         for o in objs:
             o.hide_render = True
 
@@ -682,7 +683,7 @@ def run(main, made):
                 o.hide_render = False
             top = 5.7 if "signal" in asset_id else 6.8
             if not ("resume" in kit.ARGS and os.path.exists(wb.out(f"{asset_id}_03_top.jpg"))):
-                wb.gamecam(objs, wb.out(f"{asset_id}_03_top.jpg"), shot=(13.0, 85.0, 2.8, 14.0), target=(0, 0, top), figure=False, samples=main.SAMPLES)
+                wb.gamecam(objs, wb.out(f"{asset_id}_03_top.jpg"), shot=(13.0, 85.0, 2.8, 14.0), target=(0, 0, top), figure=False, samples=main.SAMPLES, res=RES)
             for o in objs:
                 o.hide_render = True
         for o in posed:
@@ -774,9 +775,10 @@ def family(main, made, P):
         prop("prop_rail_crossing_gate", (gx, 21.0 + 3.25, 0), -90)
     fig = main.figure((3.0, 5.0, 0), 200)
     all_ = objs + [fig]
-    m = main.rotate_all(all_, 30.0, (2.5, 12, 0))
+    m = main.rotate_all(all_, 60.0, (2.5, 12, 0))
     c = m @ Vector((2.5, 12.0, 0.5))
-    main.shoot(all_, "track_family.jpg", (120.0, 135.0, 2.0, 38.0), c, res=(2560, 1440))
-    main.shoot(all_, "track_family_b.jpg", (75.0, 135.0, 2.0, 34.0), m @ Vector((1.0, 7.0, 0.8)), res=(2560, 1440))
+    big = (2560, 1440)
+    main.shoot(all_, "track_family.jpg", (120.0, 135.0, 2.0, 38.0), c, res=big)
+    main.shoot(all_, "track_family_b.jpg", (75.0, 135.0, 2.0, 34.0), m @ Vector((1.0, 7.0, 0.8)), res=big)
     for o in all_:
         shapes.remove(o)

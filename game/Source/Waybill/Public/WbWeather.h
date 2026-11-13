@@ -60,7 +60,7 @@ namespace WbWeather
 	 * track, viaduct), then a small station with trains, houses and clutter. The shot list visits
 	 * them from the proof's far and near cameras, clean and at age 0.2, 0.5 and 0.9.
 	 */
-	WAYBILL_API TArray<FWbPlacement> ProofScene(FString& OutShotList);
+	WAYBILL_API TArray<FWbPlacement> ProofScene(FString& OutShotList, double GroundZ);
 }
 
 /**
@@ -70,6 +70,7 @@ namespace WbWeather
  *   wx.age, wx.soot  set to 0..1 to force every instance to that value (review runs); -1 = off
  *   wx.off           1 shows every asset clean (the "before" of a comparison)
  *   wx.detail        strength of the surface detail layer;  wx.lod_bias  mip bias of the overlays
+ *   wx.moss_patch    how much the moss is thinned into patches (0 = the recipe as written: every rosette shows)
  *   wx.north         compass bearing moss and algae prefer (default 0)
  *   wx.gain_a        layer gains: tone and fade, wash and film, streaks, wear and rust
  *   wx.gain_b        layer gains: algae and moss, soot, dust and splash, wetness

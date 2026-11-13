@@ -42,12 +42,12 @@ def place(items):
             continue
         spec = registry.ASSETS[asset_id]
         built = spec["build"]()
-        ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
+        ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.008), bevel_segments=spec.get("bevel_segments", 1))
         m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(rz), 4, "Z")
         ob.matrix_world = m
         obs.append(ob)
         for part in built.get("parts", []):
-            po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
+            po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.008), bevel_segments=spec.get("bevel_segments", 1))
             po.matrix_world = m @ Matrix.Translation(part["at"]) @ Matrix.Rotation(math.radians(part.get("show_deg", 0.0)), 4, part.get("axis_vec", (0, 1, 0)))
             obs.append(po)
     bpy.context.view_layer.update()

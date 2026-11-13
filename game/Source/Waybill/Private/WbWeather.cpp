@@ -181,6 +181,7 @@ void AWbWeather::Publish()
 	P->SetScalarParameterValue(TEXT("WxOff"), T.F(TEXT("wx.off"), 0.0f));
 	P->SetScalarParameterValue(TEXT("WxDetail"), T.F(TEXT("wx.detail"), 1.0f));
 	P->SetScalarParameterValue(TEXT("WxLodBias"), T.F(TEXT("wx.lod_bias"), 0.5f));
+	P->SetScalarParameterValue(TEXT("WxMossPatch"), T.F(TEXT("wx.moss_patch"), 0.6f));
 	const double North = FMath::DegreesToRadians(T.F(TEXT("wx.north"), 0.0f));
 	P->SetVectorParameterValue(TEXT("WxNorth"), FLinearColor(float(FMath::Sin(North)), float(FMath::Cos(North)), 0.0f, 0.0f));     // map axes: x east, y north
 	P->SetVectorParameterValue(TEXT("WxGainA"), T.C(TEXT("wx.gain_a"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f)));
@@ -190,7 +191,7 @@ void AWbWeather::Publish()
 // ------------------------------------------------------------------------------------------
 // The proof scene
 
-TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots)
+TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots, double GroundZ)
 {
 	FWbAssets& Assets = FWbAssets::Get();
 	TArray<FWbPlacement> Out;
@@ -247,7 +248,7 @@ TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots)
 				continue;
 			}
 			Shots += FString::Printf(TEXT("shot %s_%s_%s dur=1 look=%.2f,%.2f,%.2f dist=%.1f bearing=%.1f pitch=%.1f fov=%.1f blur=%.2f\nat 0 cmd wb.Set wx.off %d\nat 0 cmd wb.Set wx.age %.2f\n"),
-				Subject, Cam.Name, V.Tag, Look.X, Look.Y, Look.Z, Cam.Dist, Bearing, Cam.Pitch, Cam.Fov, Blur, V.Off, V.Age);
+				Subject, Cam.Name, V.Tag, Look.X, Look.Y, Look.Z + GroundZ, Cam.Dist, Bearing, Cam.Pitch, Cam.Fov, Blur, V.Off, V.Age);
 		}
 	};
 	auto TrackRun = [&](double X, double Y0, int32 Count)
@@ -328,7 +329,7 @@ TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots)
 	// Along the line
 	Put(TEXT("signal_box_a"), Sx + 46.0, Ty + 7.5);
 	Put(TEXT("water_tower_a"), Sx - 42.0, Ty + 8.0);
-	Put(TEXT("prop_rail_water_crane"), Sx + 28.0, Ty + 2.6, 180.0f, 1.4);
+	Put(TEXT("prop_rail_water_crane"), Sx + 38.0, Ty + 2.6);
 	Put(TEXT("prop_rail_signal_semaphore_a"), Sx + 62.0, Ty + 2.6, 270.0f);
 	for (int32 i = 0; i < 12; ++i) { Put(TEXT("prop_rail_fence_8m"), 190.0 + 8.0 * i, Ty - 9.5, 0.0f); }
 	for (int32 i = 0; i < 4; ++i) { Put(TEXT("prop_rail_telegraph_pole"), 176.0 + 48.0 * i, Ty - 8.6); }
@@ -378,16 +379,16 @@ TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots)
 
 	// The station as the game shows it, as the target image frames it, and close on what should carry detail.
 	const TCHAR* Live = TEXT("at 0 cmd wb.Set wx.off 0\nat 0 cmd wb.Set wx.age -1\n");
-	Shots += FString::Printf(TEXT("shot 10_station_game dur=1 look=%.1f,%.1f,2 dist=260 bearing=45 pitch=40 fov=15 blur=1.0\n%s"), Sx, Ty + 8.0, Live);
-	Shots += FString::Printf(TEXT("shot 11_station_game_clean dur=1 look=%.1f,%.1f,2 dist=260 bearing=45 pitch=40 fov=15 blur=1.0\nat 0 cmd wb.Set wx.off 1\n"), Sx, Ty + 8.0);
-	Shots += FString::Printf(TEXT("shot 12_station_mid dur=1 look=%.1f,%.1f,2.5 dist=120 bearing=45 pitch=36 fov=15 blur=0.8\n%s"), Sx + 2.0, Ty + 3.0, Live);
-	Shots += FString::Printf(TEXT("shot 13_station_mid_clean dur=1 look=%.1f,%.1f,2.5 dist=120 bearing=45 pitch=36 fov=15 blur=0.8\nat 0 cmd wb.Set wx.off 1\n"), Sx + 2.0, Ty + 3.0);
-	Shots += FString::Printf(TEXT("shot 14_station_keyart dur=1 look=%.1f,%.1f,2.6 dist=44 bearing=279 pitch=9 fov=30 blur=0.7\n%s"), Sx + 9.0, Ty + 2.2, Live);
-	Shots += FString::Printf(TEXT("shot 15_station_keyart_clean dur=1 look=%.1f,%.1f,2.6 dist=44 bearing=279 pitch=9 fov=30 blur=0.7\nat 0 cmd wb.Set wx.off 1\n"), Sx + 9.0, Ty + 2.2);
-	Shots += FString::Printf(TEXT("shot 16_station_sunlit dur=1 look=%.1f,%.1f,2.4 dist=58 bearing=62 pitch=15 fov=24 blur=0.7\n%s"), Sx + 6.0, Ty + 1.0, Live);
-	Shots += FString::Printf(TEXT("shot 17_goods_near dur=1 look=%.1f,%.1f,1.8 dist=34 bearing=40 pitch=24 fov=24 blur=0.6\n%s"), Sx - 62.0, Ty - 5.0, Live);
-	Shots += FString::Printf(TEXT("shot 18_street dur=1 look=%.1f,%.1f,3.5 dist=110 bearing=30 pitch=30 fov=15 blur=0.8\n%s"), Sx - 4.0, Ty + 36.0, Live);
-	Shots += FString::Printf(TEXT("shot 19_loco_12m dur=1 look=%.1f,%.1f,2.2 dist=12 bearing=20 pitch=18 fov=28 blur=0.5\n%s"), Sx + 10.5, Ty, Live);
+	Shots += FString::Printf(TEXT("shot 10_station_game dur=1 look=%.1f,%.1f,%.1f dist=260 bearing=45 pitch=40 fov=15 blur=1.0\n%s"), Sx, Ty + 8.0, GroundZ + 2, Live);
+	Shots += FString::Printf(TEXT("shot 11_station_game_clean dur=1 look=%.1f,%.1f,%.1f dist=260 bearing=45 pitch=40 fov=15 blur=1.0\nat 0 cmd wb.Set wx.off 1\n"), Sx, Ty + 8.0, GroundZ + 2);
+	Shots += FString::Printf(TEXT("shot 12_station_mid dur=1 look=%.1f,%.1f,%.1f dist=120 bearing=45 pitch=36 fov=15 blur=0.8\n%s"), Sx + 2.0, Ty + 3.0, GroundZ + 2.5, Live);
+	Shots += FString::Printf(TEXT("shot 13_station_mid_clean dur=1 look=%.1f,%.1f,%.1f dist=120 bearing=45 pitch=36 fov=15 blur=0.8\nat 0 cmd wb.Set wx.off 1\n"), Sx + 2.0, Ty + 3.0, GroundZ + 2.5);
+	Shots += FString::Printf(TEXT("shot 14_station_keyart dur=1 look=%.1f,%.1f,%.1f dist=44 bearing=279 pitch=9 fov=30 blur=0.7\n%s"), Sx + 9.0, Ty + 2.2, GroundZ + 2.6, Live);
+	Shots += FString::Printf(TEXT("shot 15_station_keyart_clean dur=1 look=%.1f,%.1f,%.1f dist=44 bearing=279 pitch=9 fov=30 blur=0.7\nat 0 cmd wb.Set wx.off 1\n"), Sx + 9.0, Ty + 2.2, GroundZ + 2.6);
+	Shots += FString::Printf(TEXT("shot 16_station_sunlit dur=1 look=%.1f,%.1f,%.1f dist=58 bearing=62 pitch=15 fov=24 blur=0.7\n%s"), Sx + 6.0, Ty + 1.0, GroundZ + 2.4, Live);
+	Shots += FString::Printf(TEXT("shot 17_goods_near dur=1 look=%.1f,%.1f,%.1f dist=34 bearing=40 pitch=24 fov=24 blur=0.6\n%s"), Sx - 62.0, Ty - 5.0, GroundZ + 1.8, Live);
+	Shots += FString::Printf(TEXT("shot 18_street dur=1 look=%.1f,%.1f,%.1f dist=110 bearing=30 pitch=30 fov=15 blur=0.8\n%s"), Sx - 4.0, Ty + 36.0, GroundZ + 3.5, Live);
+	Shots += FString::Printf(TEXT("shot 19_loco_12m dur=1 look=%.1f,%.1f,%.1f dist=12 bearing=20 pitch=18 fov=28 blur=0.5\n%s"), Sx + 10.5, Ty, GroundZ + 2.2, Live);
 	UE_LOG(LogWb, Display, TEXT("LogWb: proof scene: %d placements"), Out.Num());
 	return Out;
 }

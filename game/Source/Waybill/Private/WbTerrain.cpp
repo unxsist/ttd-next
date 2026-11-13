@@ -155,6 +155,7 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	TerrainMaterial->SetTextureParameterValue(TEXT("GroundB"), GroundMapB);
 	TerrainMaterial->SetVectorParameterValue(TEXT("GroundRect"),
 		FLinearColor(float(Ground.Min * Wb::CmPerM), float(-(Ground.Min + Ground.Size()) * Wb::CmPerM), float(1.0 / (Ground.Size() * Wb::CmPerM)), float(Ground.N)));
+	TerrainMaterial->SetScalarParameterValue(TEXT("MapSize"), float(FMath::Max(Map->SizeX(), Map->SizeY())));
 	ApplyTune();
 
 	const FWbTune& T = FWbTune::Get();

@@ -17,16 +17,47 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 19846,
+ "tris": 21978,
  "materials": [
   "m_track_ballast",
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 14929020,
+ "bytes": 14692284,
  "problems": [],
- "notes": "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504). Vertex colour = tint x baked AO.",
+ "notes": "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504). Oil blots in the four-foot are in the mesh's vertex colour. Vertex colour = tint x baked AO.",
+ "wmask": {
+  "file": "track_panel_platforms_2m_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 91.4,
+  "coverage": 0.59,
+  "area_m2": 18.5,
+  "borrowed_faces": 559,
+  "seconds": 1.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.578,
+   0.174,
+   0.081,
+   0.538
+  ]
+ },
+ "age": 0.5,
+ "traffic": 1.6,
  "rail_top": 0.45,
  "gauge": 1.435,
  "sleeper_spacing": 0.6667,

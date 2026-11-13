@@ -17,6 +17,16 @@
  },
  "parts": [],
  "anchors": {
+  "soot_crown": [
+   0.0,
+   -0.15,
+   6.35
+  ],
+  "soot_bore": [
+   0.0,
+   0.9,
+   5.6
+  ],
   "portal": [
    0.0,
    0.0,
@@ -37,12 +47,41 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11615452,
+ "bytes": 12169708,
  "problems": [],
  "notes": "Stone tunnel portal. Origin at the track centre on the terrain at the portal face; the track runs along Y, the open air is -Y and the hill +Y. Horseshoe opening 5.17 m wide at its narrowest, crown 6.20 above the terrain = 5.75 m above rail top. The face wall is 11.2 m wide and 8.67 m high; 6 m of soot-dark lined bore behind it ends in a black wall, so nothing shows through: hide the track beyond y = 6. Two wing walls retreat into the hill at 52 degrees. ground=False: the origin is at the portal face, not the footprint centre. Anchors: portal (rail top at the face), smoke (where exhaust rolls out under the crown). Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "tunnel_portal_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 32.8,
+  "coverage": 0.651,
+  "area_m2": 632.88,
+  "borrowed_faces": 0,
+  "seconds": 8.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.193,
+   0.047,
+   0.194,
+   0.486
+  ]
+ },
  "opening": {
   "min_width": 5.17,
   "crown_z": 6.2,
   "bore_depth": 6.0
- }
+ },
+ "age": 0.7
 }

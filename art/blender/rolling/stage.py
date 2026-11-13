@@ -160,6 +160,20 @@ def _wx(aid, at, rot_z=0.0, age=0.5, seed=1, world=True):
     return out
 
 
+def ground(centre=(0.0, 0.0), cess_x=2.5):
+    """The photographic ground plane; cess_x None when the line is not straight along Y (no ash strip beside it)."""
+    bpy.ops.mesh.primitive_plane_add(size=1400.0, location=(centre[0], centre[1], GROUND_Z - 0.01))
+    g = bpy.context.active_object
+    g.name = "_stage_ground"
+    try:
+        g.data.materials.append(_ground_material(cess_x))
+    except Exception as e:  # noqa: BLE001
+        print("stage: plain ground (", e, ")")
+        g.data.materials.append(wb._grass_material())
+    _made.append(g)
+    return g
+
+
 def _ground_material(cess_x=2.5):
     from weather import assets
     from weather.nodes import B
@@ -193,11 +207,14 @@ def _ground_material(cess_x=2.5):
     gr2 = tex(os.path.join(assets.OVERLAYS, "grunge_blotch", "mask.png"), 23.0, False, (0.4, 0.2))
     C = b.mixc(grass, gain, 1.0, "MULTIPLY")
     # rough uncut grass in a ragged band beside the line, the cess (ash and stained ballast) at the foot of the ballast
-    ax = b.abs(px)
-    edge = b.add(ax, b.mul(b.sub(gr, 0.4), 1.6))
-    C = b.mixc(C, rough_g, b.mul(b.sub(1.0, b.ss(cess_x + 1.6, cess_x + 4.2, edge)), b.ss(0.25, 0.7, gr2)))
-    cess = b.sub(1.0, b.ss(cess_x - 0.1, cess_x + 0.7, edge))
-    C = b.mixc(C, b.scalec(b.mixc(ash, stained, b.ss(0.25, 0.6, gr)), 1.5), cess)
+    if cess_x is None:
+        C = b.mixc(C, rough_g, b.mul(b.ss(0.45, 0.8, gr2), 0.6))
+    else:
+        ax = b.abs(px)
+        edge = b.add(ax, b.mul(b.sub(gr, 0.4), 1.6))
+        C = b.mixc(C, rough_g, b.mul(b.sub(1.0, b.ss(cess_x + 1.6, cess_x + 4.2, edge)), b.ss(0.25, 0.7, gr2)))
+        cess = b.sub(1.0, b.ss(cess_x - 0.1, cess_x + 0.7, edge))
+        C = b.mixc(C, b.scalec(b.mixc(ash, stained, b.ss(0.25, 0.6, gr)), 1.5), cess)
     C = b.scalec(C, b.add(0.90, b.mul(0.2, gr2)))
     nt.links.new(C, bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.95
@@ -236,22 +253,14 @@ def scenery(y0, y1, platform=True, platform_y=None, trees=False, seed=5, station
                                  ("prop_life_luggage_trolley", 3.0, 3.6, 80), ("prop_life_milk_churns", 3.6, -6.0, 15), ("prop_life_trunks", 3.5, 1.2, -20), ("prop_life_bench_a", 3.75, -0.2, 90),
                                  ("prop_life_lamp_gas_a", 3.7, -7.2, 0), ("prop_life_lamp_gas_a", 3.7, 6.4, 0), ("person_seated_a", 3.7, -0.2, 270)):
             objs += _wx(aid, (dx, ys + dy, zp), rot, age=0.55, seed=rnd.randint(1, 99), world=False)
-    bpy.ops.mesh.primitive_plane_add(size=900.0, location=(0.0, (y0 + y1) / 2, GROUND_Z - 0.01))
-    g = bpy.context.active_object
-    g.name = "_stage_ground"
-    try:
-        g.data.materials.append(_ground_material())
-    except Exception as e:  # noqa: BLE001
-        print("stage: plain ground (", e, ")")
-        g.data.materials.append(wb._grass_material())
-    objs.append(g)
+    objs.append(ground((0.0, (y0 + y1) / 2)))
     if trees:
         objs += backdrop(y0, y1, seed)
     _made.extend(objs)
     return objs
 
 
-def backdrop(y0, y1, seed=5):
+def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0):
     """The nature area's exported trees beyond the platform and across the line, for the sky line and for something to
     reflect in the paint."""
     import random
@@ -265,7 +274,7 @@ def backdrop(y0, y1, seed=5):
         rot = rnd.uniform(0, 360)
         for part in ("_wood", "_foliage"):
             try:
-                ob, side = assets.load(k + part, weathered=False, at=(x, y, GROUND_Z), rot_z=rot)
+                ob, side = assets.load(k + part, weathered=False, at=(x + x_off(y), y, GROUND_Z), rot_z=rot)
                 out.append(ob)
             except Exception as e:  # noqa: BLE001
                 print("stage: tree", k + part, e)
@@ -312,6 +321,12 @@ def shoot(asset_id, view, focus, target=None, args=None, tag="", folder=None, **
     return path
 
 
+def reset():
+    """After rs.init() emptied the scene: forget everything."""
+    _cache.clear()
+    _made.clear()
+
+
 def clear():
     """Removes what vehicle() and scenery() made (the cached sources stay)."""
     for o in _made:
@@ -320,14 +335,20 @@ def clear():
         except ReferenceError:
             pass
     _made.clear()
+    for m in list(bpy.data.materials):      # the weathering preview's copies of the materials, now unused
+        if "wx_original" in m and m.users == 0:
+            bpy.data.materials.remove(m)
+    for me in list(bpy.data.meshes):
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
 
 
 def review(asset_id, args, shots=("far", "near"), targets=None, with_ids=None, platform=False, angle=-35.0, seed=3, length=None, tag="", trees=False, station=False):
     """The standard review renders of one exported vehicle (or of `with_ids` coupled, the first one's centre at y = 0)."""
     want = args.get("shots")
     if want:
-        shots = tuple(s for s in want.split(",") if s)
-    if "norender" in args or (args.get("render-only") and asset_id not in args["render-only"].split(",")):
+        shots = tuple(s for s in want.split(",") if s in VIEWS)
+    if "norender" in args or not shots or (args.get("render-only") and asset_id not in args["render-only"].split(",")):
         return []
     init()
     ids = with_ids or [asset_id]

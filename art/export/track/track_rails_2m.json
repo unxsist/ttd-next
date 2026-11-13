@@ -19,13 +19,44 @@
  "anchors": {},
  "tris": 4024,
  "materials": [
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7729808,
+ "bytes": 7413156,
  "problems": [],
  "notes": "Rails and chairs only (chairs at chair_ys, their bases at z = sleeper_top). For junctions and bridges: lay over track_bed_2m and timbers.",
+ "wmask": {
+  "file": "track_rails_2m_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 80.3,
+  "coverage": 0.419,
+  "area_m2": 4.26,
+  "borrowed_faces": 0,
+  "seconds": 0.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.531,
+   0.214,
+   0.201,
+   0.488
+  ]
+ },
+ "age": 0.45,
+ "traffic": 1.0,
  "rail_top": 0.45,
  "gauge": 1.435,
  "sleeper_spacing": null,

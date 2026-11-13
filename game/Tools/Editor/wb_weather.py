@@ -149,7 +149,8 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
     scalars["WxGround"] = ground
     scalars["WxSpin"] = spin
     scalars["WxWorld"] = 1.0 if chains(asset_id, category) and not part_of else 0.0
-    age = sidecar.get("age")
+    # integration: the village's sidecars call it suggested_age, rolling stock and track age; read both.
+    age = sidecar.get("age", sidecar.get("suggested_age"))
     if age is None:
         age = suggested_age(asset_id, category)
     scalars["WxAge"] = float(age)
@@ -255,7 +256,8 @@ def import_mask(png, asset_id, category, size):
 
 def build_mpc():
     mpc, _ = get_or_create("MPC_Weather", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5}
+    scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5,
+               "WxMossPatch": 0.6}
     # WxNorth: the horizontal direction away from the sun, in map axes (x east, y north).
     vectors = {"WxNorth": (0.0, 1.0, 0.0, 0.0), "WxGainA": (1.0, 1.0, 1.0, 1.0), "WxGainB": (1.0, 1.0, 1.0, 1.0)}
     mpc.set_editor_property("scalar_parameters", [struct(unreal.CollectionScalarParameter, parameter_name=k, default_value=v) for k, v in scalars.items()])
@@ -407,6 +409,9 @@ float mo = 0.0;
     {
         float4 Mo = TexMoss.SampleLevel(TexMossSampler, uvP, LOD(1.0));
         mo = Mo.a * smoothstep(0.30, 0.75, field * clump);
+        // The engine's own (Glob2.w, wx.moss_patch; 0 = the recipe as written): the moss overlay repeats every metre, and
+        // a roof where every rosette shows reads as an even sprinkle. The 4 m blotch thins it into patches with bare slate between.
+        mo *= lerp(1.0, smoothstep(0.16, 0.50, Gr), Glob2.w);
         C = lerp(C, 0.75 * Mo.rgb, mo);
     }
 }
@@ -569,7 +574,8 @@ def build_function(stamp, mpc=None):
                                                      ("A", g.scalar("WxAge", 0.5))], F4, "WxAsset")
     glob = g.custom("return float4(D, B, O, S);", [("D", g.mpc(mpc, "WxDampGlobal")), ("B", g.mpc(mpc, "WxAgeBias")), ("O", g.mpc(mpc, "WxAgeOverride")),
                                                    ("S", g.mpc(mpc, "WxSootOverride"))], F4, "WxGlobal")
-    glob2 = g.custom("return float4(Off, Det, Lod, 0.0);", [("Off", g.mpc(mpc, "WxOff")), ("Det", g.mpc(mpc, "WxDetail")), ("Lod", g.mpc(mpc, "WxLodBias"))], F4, "WxGlobal2")
+    glob2 = g.custom("return float4(Off, Det, Lod, Patch);", [("Off", g.mpc(mpc, "WxOff")), ("Det", g.mpc(mpc, "WxDetail")), ("Lod", g.mpc(mpc, "WxLodBias")),
+                                                             ("Patch", g.mpc(mpc, "WxMossPatch"))], F4, "WxGlobal2")
 
     matte = class_numbers("matte")
     inputs = [("C", base), ("R", rough), ("Mt", metal), ("NW", normal), ("M", mask, "RGBA"), ("LP", lp), ("WP", wp), ("WR", wr), ("NL", nl), ("VN", vn),

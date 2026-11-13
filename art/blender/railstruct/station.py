@@ -58,7 +58,7 @@ def canopy(g, x0=-7.40, x1=2.46, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
         g.box(P, (0, 0, -0.085), (L, S, -0.004), ch=0.008, tint=CREAM_LT)                  # boarded deck
         n = round(L / 0.56)
         for i in range(n):
-            g.box("m_matte", (i * L / n - (0.015 if i == 0 else 0.0), -0.02, 0.0), ((i + 1) * L / n + (0.004 if i == n - 1 else 0.0), S, 0.013), tint=g.jit(ZINC, 0.07, 0.02),
+            g.box("m_matte", (i * L / n - (0.015 if i == 0 else 0.0), -0.02, 0.0), ((i + 1) * L / n + (0.004 if i == n - 1 else 0.0), S, 0.013), tint=g.jit(ZINC, 0.16, 0.03),
                   skip=("-z",) + (("-x",) if i else ()) + (("+x",) if i < n - 1 else ()))                                                                 # zinc sheets
         for i in range(n + 1):
             x = min(max(i * L / n, 0.03), L - 0.03)
@@ -84,19 +84,19 @@ def canopy(g, x0=-7.40, x1=2.46, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
     for i in range(nb):
         u0, u1 = x0 + i * L / nb, x0 + (i + 1) * L / nb
         drop = 0.50 * (1 + g.rng.uniform(-0.012, 0.012))
-        g.prism(P, dagger(u0, u1, zf - 0.02, drop), y_edge - 0.032, y_edge + 0.012, axis="y", tint=g.jit(CREAM_LT, 0.035))
-    g.box(P, (x0 - 0.012, y_edge - 0.04, zf - 0.075), (x1, y_edge - 0.03, zf - 0.03), ch=0.006, tint=CREAM)    # cover bead
+        g.prism(P, dagger(u0, u1, zf - 0.02, drop), y_edge - 0.024, y_edge + 0.012, axis="y", tint=g.jit(CREAM_LT, 0.10, 0.03))
+    g.box(P, (x0 - 0.012, y_edge - 0.036, zf - 0.075), (x1, y_edge - 0.022, zf - 0.03), ch=0.004, tint=CREAM)    # cover bead
     ne = round(depth / 0.135)
     g.prism(P, [(y_edge, zf - 0.20), (y_wall, zf - 0.20 + depth * t), (y_wall, zf + 0.004 + depth * t), (y_edge, zf + 0.004)], x0 - 0.01, x0 + 0.045, axis="x", tint=CREAM_LT)
     for i in range(ne):
         u0, u1 = y_edge + i * depth / ne, y_edge + (i + 1) * depth / ne
         top = zf - 0.02 + ((u0 + u1) / 2 - y_edge) * t
-        g.prism(P, dagger(u0, u1, top, 0.50), x0 - 0.036, x0 + 0.008, axis="x", tint=g.jit(CREAM_LT, 0.035))
+        g.prism(P, dagger(u0, u1, top, 0.50), x0 - 0.030, x0 + 0.008, axis="x", tint=g.jit(CREAM_LT, 0.10, 0.03))
     # columns and brackets
     H = z_b0 - F
     col = [(0, 0.0), (0.15, 0.0), (0.15, 0.06), (0.125, 0.085), (0.125, 0.30), (0.105, 0.33), (0.088, 0.37), (0.076, 0.42), (0.070, 0.50), (0.058, H - 0.52), (0.058, H - 0.47),
            (0.078, H - 0.455), (0.078, H - 0.42), (0.058, H - 0.405), (0.056, H - 0.24), (0.075, H - 0.16), (0.115, H - 0.07), (0.13, H - 0.05), (0.13, H), (0, H)]
-    sec = [(-0.024, -0.024), (0.024, -0.024), (0.024, 0.024), (-0.024, 0.024)]
+    sec = [(-0.016, -0.02), (0.016, -0.02), (0.016, 0.02), (-0.016, 0.02)]        # a cast bracket: 32 mm web
     g._iron = True
     for cx in cols:
         g.lathe(P, col, 12, center=(cx, col_y, F + 0.012), tint=GREEN)
@@ -112,9 +112,11 @@ def canopy(g, x0=-7.40, x1=2.46, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
                 if k > 0.5:
                     ccx, ccz = cx + sgn * (0.06 + 2 * 0.30 * R + rr * 0.9), z_b0 - 0.015 - rr
                 ring = [(ccx + rr * math.cos(a), col_y, ccz + rr * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)]
-                dd, ss = (0.020, 0.018) if k < 0.5 else (0.016, 0.014)       # the two rings on planes of their own
+                dd, ss = (0.014, 0.013) if k < 0.5 else (0.011, 0.010)       # the two rings on planes of their own
                 g.sweep(P, [(-ss, -dd), (ss, -dd), (ss, dd), (-ss, dd)], ring, closed=True, tint=GREEN_LT, up=(0, 1, 0))
     g._iron = False
+    g.anchor("soot_canopy_a", (x0 + 0.3 * (x1 - x0), y_edge + 0.1, z_edge - 0.25))
+    g.anchor("soot_canopy_b", (x0 + 0.75 * (x1 - x0), y_edge + 0.1, z_edge - 0.25))
     return z_edge
 
 
@@ -194,6 +196,8 @@ def build_station(seed=1):
         with g.at((RX0, RY0, 0), n=(0, -1, 0)):
             ops = [rs.window(g, 1.50, WZ, jambs=True), rs.door(g, 4.60, F, w=1.50, h=2.25, fan=0.45, double=True, step=False), rs.window(g, 7.50, WZ, jambs=True)]
             rs.wall(g, B, RX1 - RX0, F - 0.06, ZE, ops)
+            for (ca, cb) in (((7.30, WZ + 0.30), (7.41, WZ + 0.52)), ((7.41, WZ + 0.52), (7.36, WZ + 0.70)), ((7.36, WZ + 0.70), (7.47, WZ + 0.93))):
+                g.convex("m_lead", [(ca[0] - 0.003, 0.155, ca[1]), (ca[0] + 0.003, 0.155, ca[1]), (cb[0] + 0.003, 0.155, cb[1]), (cb[0] - 0.003, 0.155, cb[1])], [(0, 1, 2, 3)], (0.55, 0.57, 0.6))
             rs.enamel_sign(g, 3.05, F + 1.55, 1.05, 0.52, ENAMEL_RED)
             rs.enamel_sign(g, 6.15, F + 1.55, 0.95, 0.52, ENAMEL_GREEN)
             rs.wall_lamp(g, 5.62, F + 2.72, arm=0.50, name="light_a")
@@ -342,10 +346,12 @@ def build_station(seed=1):
 
 
 def station_shade(g):
-    """Soot round both stacks and down the slates below them, smoke stain along the canopy edge where engines stand,
-    damp and algae at the foot of the road side (north) and of the platform-side walls, tone drift across every wall."""
-    return rs.weather(seed=3, ground=lambda P: np.where((P[:, 1] < RY0 + 0.05) & (P[:, 2] > F - 0.2), F, 0.0),
-                      soot=[g.anchors["chimney_a"], g.anchors["chimney_b"]], soot_r=2.0, smoke=((-2.5, -4.6, 4.3), 3.6))
+    """What only this station knows: the flags worn pale at its doors and along the walk under the canopy, the valance
+    and the joinery fading and peeling (most where the weather comes from), rust creeping up the feet of the columns."""
+    worn = [(-3.5, -3.3, -1.5, RY0 + 0.05, F - 0.1, F + 0.1, 0.9),          # in front of the booking hall doors
+            (-6.6, -2.75, 2.2, -2.15, F - 0.1, F + 0.1, 0.55),              # the walk along the building
+            (-3.4, RY1, -1.6, RY1 + 0.9, -0.3, 0.2, 0.9)]                   # the entrance step on the road side
+    return rs.weather(seed=3, worn=worn, peel=0.55, rust_feet=[F])
 
 
 PLAN = {

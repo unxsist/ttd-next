@@ -4,7 +4,7 @@ For iterating on the land without touching the other masters (an asset import in
 checkout keeps M_Asset and M_Foliage open; the full build_materials.py cannot run beside it).
 Uses the season collection and the newest season function that the last full build made.
 
-  tools/buildpc/ue-editor-python.sh game/Tools/Editor/build_ground.py
+  tools/ground/materials.sh        (deletes the three files first, then runs this script on the build PC)
 """
 import json
 import os
@@ -36,7 +36,7 @@ def main():
     arrays, covers, means = wb_ground.build_terrain_arrays(index, world)
     wb_ground.build_terrain(mpc, surface, arrays, covers, means, os.path.join(TEXTURE_DIR, "..", "weather", "overlays"))
     wb_ground.build_water(mpc, index, world)
-    wb_ground.build_ground_cover(mpc)
+    wb_ground.build_ground_cover(mpc, arrays, covers)
     log("BUILD_GROUND_OK")
 
 

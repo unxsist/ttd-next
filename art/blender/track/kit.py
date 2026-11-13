@@ -33,7 +33,8 @@ import asset_textures as tex  # noqa: E402
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(lib.ROOT, "art", "work", "track")
 TODAY = "2026-11-12"
-WEATHER = "noweather" not in ARGS       # the track's authored stains (plain.bed_weather, sleepers, stones); --noweather builds the clean first line
+WEATHER = "noweather" not in ARGS       # what each track part carries itself: uneven stone, the cinder foot of the shoulder, sleeper to sleeper tone
+BAKE_GENERIC = "bakestains" in ARGS     # also bake the stripe, the rail rust and the verge that the engine's weathering layer adds (never for export)
 
 # ---------------------------------------------------------------- dimensions (metres)
 
@@ -56,7 +57,25 @@ RAIL_FOOT_X = GAUGE / 2 + HEAD_W / 2 + RAIL_H * math.sin(CANT)   # x of the rail
 ATLAS_M = 4.0
 ATLAS_PX = 2048
 PX_PER_M = ATLAS_PX / ATLAS_M
-BALLAST_TILE_M = 2.0
+BALLAST_TILE_M = 1.0             # the library's ballast_fine photograph covers 0.99 m: laid at 1 m it repeats twice per 2 m panel
+WEEDY_TILE_M = 2.0               # ballast_weedy covers 1.62 m; laid at 2 m so the siding panel still repeats every 2 m
+WORLD = os.environ.get("TTD_TEXTURES_WORLD") or r"C:\ttd\textures\world"     # the built shared library (art/2d/world) on the build PC
+
+
+def lib_maps(name):
+    """A surface of the shared photographic library as {"albedo", "normal", "orm", "height"} float arrays, or None when it is not built here."""
+    d = os.path.join(WORLD, name)
+    if not os.path.exists(os.path.join(d, "albedo.png")):
+        return None
+    out = {}
+    for k in ("albedo", "normal", "orm", "height"):
+        q = os.path.join(d, k + ".png")
+        out[k] = img.load(q)[..., :3].astype(np.float32) if os.path.exists(q) else None
+    return out
+
+
+def _fit(a, size):
+    return a if a.shape[0] == size and a.shape[1] == size else tex.resize_periodic(a, size, size)
 
 SRC = {  # GPT image sources: (path, tile size in metres)
     "ballast": ("art/2d/track/ballast/ballast.png", 2.0),
@@ -74,13 +93,16 @@ STRIPS = [
     ("timber", 1.5, "timber", {"normal": 1.15, "rough": 0.86, "grade": "sleeper"}),
     ("iron", 0.5, "iron", {"normal": 0.4, "rough": 0.78, "grade": "rust"}),
     ("paint", 0.1875, "iron", {"normal": 0.3, "rough": 0.45, "grade": "paint"}),
-    ("steel", 0.125, "steel", {"normal": 0.35, "rough": 0.3, "metal": 1.0}),
+    ("steel", 0.125, "steel", {"normal": 0.3, "rough": 0.2, "metal": 1.0}),
     ("white", 0.375, "paint_white", {"normal": 0.4, "rough": 0.62}),
     ("red", 0.125, "paint_white", {"normal": 0.4, "rough": 0.55, "grade": "red"}),
     ("endgrain", 0.5, "endgrain", {"normal": 1.4, "rough": 0.9, "heal": False, "grade": "sleeper"}),
     ("brick", 0.375, "brick", {"normal": 1.3, "rough": 0.88, "heal": False, "within": True}),
 ]
 GUTTER = 16
+# strip of the trim sheet -> slot name (the slot's prefix picks the weathering class in the engine)
+CLASS_SLOTS = {"white": "m_paint_rail", "red": "m_paint_rail", "paint": "m_paint_iron_rail", "timber": "m_timber_rail", "endgrain": "m_timber_rail",
+               "iron": "m_iron_rail", "steel": "m_brass_rail", "brick": "m_brick_rail", "bare_steel": "nosnow_steel_rail"}
 ATLAS = {}        # filled by textures(): {"strips": {name: {"v0", "v1", "h_m", "y0", "y1"}}, "placeholders": [...]}
 MATS = {}
 _HEIGHT = {}
@@ -117,8 +139,8 @@ def _grade(a, kind):
         yy = img.luma(lin)[..., None]
         lin = lin * np.clip(1.0 + (yy / max(m, 1e-4) - 1.0) * 0.9, 0.3, 2.2)
         lin = lin * np.array((0.86, 0.84, 0.86), np.float32) * 1.12
-    elif kind == "rust":       # rail sides on a well-kept line: a warm, clean orange-brown (the concept), not chocolate
-        lin = (y + (lin - y) * 1.18) * np.array((1.42, 1.22, 1.05), np.float32)
+    elif kind == "rust":       # rail sides, chairs and fishplates: the swatch's own dark rust brown, a touch duller (the photographic target has no orange)
+        lin = (y + (lin - y) * 0.88) * np.array((0.98, 0.86, 0.76), np.float32)
     elif kind == "paint":      # satin paint on ironwork: the iron swatch's faint mottle in neutral light grey; the vertex tint gives the colour
         lin = np.clip(0.62 * (1.0 + (y / max(float(y.mean()), 1e-4) - 1.0) * 0.35), 0.0, 1.0) * np.ones(3, np.float32)
     elif kind == "red":        # signal red over the painted-wood grain
@@ -137,6 +159,9 @@ def _stamp():
         p = os.path.join(lib.ROOT, rel)
         out[key] = round(os.path.getmtime(p), 1) if os.path.exists(p) else None
     out["_kit"] = round(os.path.getmtime(os.path.join(HERE, "kit.py")), 1)
+    for name in ("ballast_fine", "ballast_weedy", "sleeper_timber"):
+        q = os.path.join(WORLD, name, "albedo.png")
+        out["lib_" + name] = round(os.path.getmtime(q), 1) if os.path.exists(q) else None
     return out
 
 
@@ -155,25 +180,21 @@ def textures(force=False):
     print("textures: building the ballast set and the trim sheet")
     placeholders = []
     info = {}
-    # ballast
-    rgb, ph = _source("ballast")
-    if ph:
-        placeholders.append("ballast")
-    a, nrm, r, h, inf = tex.process_swatch(rgb, BALLAST_TILE_M, 1024, normal=1.0, rough=(0.92, -0.05, 0.03), bands="coarse")
-    info["ballast"] = inf
-    lin = img.to_lin(a)                       # clean, dry, grey-brown (style bible): lift the dark gaps between the stones, lighten and warm it
-    y = np.maximum(img.luma(lin)[..., None], 1e-5)
-    m = float(y.mean())
-    y2 = m * (y / m) ** 0.84 * 1.5
-    lin = (y + (lin - y) * 1.15) * (y2 / y) * np.array((1.03, 1.0, 0.95), np.float32)
-    a = img.to_srgb(np.clip(lin, 0, 1))
-    h = tex.height_from_luma(a, ((0.6, 2.2, 0.9), (2.2, 9.0, 1.0), (9.0, 36.0, 0.7)))      # crisper facets than the "coarse" bands give
-    nrm = tex.normal_from_height(h, 1.25)
+    # ballast: the library's photograph with its real height map (normal and ORM as the library built them)
+    lb = lib_maps("ballast_fine")
+    if lb is None:
+        raise RuntimeError("the shared texture library is not built at " + WORLD + " (ballast_fine)")
+    a = _fit(lb["albedo"], 1024)
+    h = img.luma(_fit(lb["height"], 1024))
     img.save(os.path.join(WORK, "track_ballast_bc.png"), a)
-    img.save(os.path.join(WORK, "track_ballast_n.png"), nrm)
-    bake.pack_orm(_cavity_ao(h, 0.7, 0.7), r, 0.0, os.path.join(WORK, "track_ballast_orm.png"))
+    img.save(os.path.join(WORK, "track_ballast_n.png"), _fit(lb["normal"], 1024))
+    img.save(os.path.join(WORK, "track_ballast_orm.png"), _fit(lb["orm"], 1024))
     np.save(os.path.join(WORK, "ballast_h.npy"), h.astype(np.float32))
-    img.save_jpg(os.path.join(WORK, "ballast_tile3x3.jpg"), img.resize(np.tile(a, (3, 3, 1)), 1536, 1536, "box"))
+    lw = lib_maps("ballast_weedy")
+    if lw is not None:
+        for suffix, key in (("bc", "albedo"), ("n", "normal"), ("orm", "orm")):
+            img.save(os.path.join(WORK, f"track_ballast_weedy_{suffix}.png"), _fit(lw[key], 1024))
+    lt = lib_maps("sleeper_timber")
     # the trim sheet
     S = ATLAS_PX
     albedo = np.zeros((S, S, 3), np.float32)
@@ -184,7 +205,44 @@ def textures(force=False):
     strips = {}
     cache = {}
     ypx = GUTTER
+    bands = []
     for name, h_m, key, opt in STRIPS:
+        if name == "timber" and lt is not None:
+            # eight sleeper faces side by side in the photograph: turned a quarter so each is a horizontal band of the strip
+            tile_px = int(round(2.0 * PX_PER_M))
+            ta = _fit(np.rot90(lt["albedo"]).copy(), tile_px)
+            tn = np.rot90(lt["normal"]).copy()
+            tn = _fit(np.stack([1.0 - tn[..., 1], tn[..., 0], tn[..., 2]], -1), tile_px)
+            to = _fit(np.rot90(lt["orm"]).copy(), tile_px)
+            h_px = int(round(h_m * PX_PER_M))
+            reps = int(math.ceil(S / tile_px))
+            albedo[ypx:ypx + h_px] = np.tile(ta, (1, reps, 1))[:h_px, :S]
+            normal[ypx:ypx + h_px] = np.tile(tn, (1, reps, 1))[:h_px, :S]
+            oo = np.tile(to, (1, reps, 1))[:h_px, :S]
+            orm[ypx:ypx + h_px, :, 0] = oo[..., 0]
+            orm[ypx:ypx + h_px, :, 1] = oo[..., 1]
+            orm[ypx:ypx + h_px, :, 2] = 0.0
+            for g in range(1, GUTTER // 2 + 1):
+                for arr in (albedo, normal, orm):
+                    arr[ypx - g] = arr[ypx]
+                    arr[ypx + h_px + g - 1] = arr[ypx + h_px - 1]
+            # where one sleeper face ends and the next begins: the darkest rows (the gaps between the timbers)
+            prof = img.blur(img.luma(ta).mean(1)[:, None], 2.0)[:, 0]
+            order = np.argsort(prof)
+            cuts = []
+            for r in order:
+                if all(min(abs(int(r) - c), tile_px - abs(int(r) - c)) > 0.07 * tile_px for c in cuts):
+                    cuts.append(int(r))
+                if len(cuts) == 8:
+                    break
+            cuts = sorted(cuts)
+            for c0, c1 in zip(cuts[:-1], cuts[1:]):
+                if c1 <= h_px - 2:
+                    bands.append([round(c0 / PX_PER_M, 4), round(c1 / PX_PER_M, 4)])
+            strips[name] = {"y0": ypx, "y1": ypx + h_px, "v0": 1.0 - (ypx + h_px) / S, "v1": 1.0 - ypx / S, "h_m": h_m, "source": "lib:sleeper_timber",
+                            "tile_m": 2.0, "within": False}
+            ypx += h_px + GUTTER
+            continue
         if key not in cache:
             rgb, ph = _source(key)
             if ph:
@@ -237,7 +295,8 @@ def textures(force=False):
         img.save(os.path.join(WORK, f"rail_trim_{suffix}.png"), img.resize(arr, S // 2, S // 2, "box"))
     img.save_jpg(os.path.join(WORK, "track_trim_preview.jpg"), img.resize(albedo, 1024, 1024, "box"))
     ATLAS.clear()
-    ATLAS.update({"stamp": stamp, "strips": strips, "placeholders": sorted(set(placeholders)), "info": info, "size": S, "metres": ATLAS_M})
+    ATLAS.update({"stamp": stamp, "strips": strips, "placeholders": sorted(set(placeholders)), "info": info, "size": S, "metres": ATLAS_M,
+                  "timber_bands": bands, "weedy": lw is not None})
     with open(meta_path, "w") as f:
         json.dump(ATLAS, f, indent=1)
     print("textures: done; placeholders:", ATLAS["placeholders"] or "none")
@@ -254,9 +313,9 @@ def ballast_height():
     if "h" not in _HEIGHT:
         h = np.load(os.path.join(WORK, "ballast_h.npy"))
         _HEIGHT["h"] = h
-        lp = img.blur(h, 5.0)
+        lp = img.blur(h, 11.0)                                       # about a centimetre: what a 3 cm grid can carry
         _HEIGHT["lp"] = (lp - lp.mean()) / (lp.std() + 1e-6)          # zero mean, unit deviation
-        big = img.blur(h, 70.0)
+        big = img.blur(h, 110.0)
         _HEIGHT["big"] = (big - big.mean()) / (big.std() + 1e-6)
     return _HEIGHT
 
@@ -342,6 +401,13 @@ def materials():
     MATS["m_track_ballast"] = _material("m_track_ballast", "track_ballast", 0.92)
     MATS["m_track_trim"] = _material("m_track_trim", "track_trim")
     MATS["m_rail_trim"] = _material("m_rail_trim", "rail_trim")
+    # the running band of the rail head: its own slot, so the engine weathers it as steel polished by wheels (class steel_run), not as rusty iron
+    MATS["nosnow_steel_track"] = _material("nosnow_steel_track", "track_trim")
+    if ATLAS.get("weedy"):
+        MATS["m_track_ballast_weedy"] = _material("m_track_ballast_weedy", "track_ballast_weedy", 0.92)
+    # the lineside furniture's slots are named by weathering class (docs/art/weathering.md); all read the same sheet
+    for slot in CLASS_SLOTS.values():
+        MATS[slot] = _material(slot, "rail_trim")
     MATS["glass_rail_red"] = _plain("glass_rail_red", (0.55, 0.02, 0.02), 0.08)
     MATS["glass_rail_green"] = _plain("glass_rail_green", (0.02, 0.38, 0.30), 0.08)
     MATS["glass_rail_lamp"] = _plain("glass_rail_lamp", (0.75, 0.72, 0.6), 0.06)
@@ -666,6 +732,7 @@ def export_part(ob, asset_id, category, **kw):
     if ATLAS.get("placeholders") and (category == "prop" or ATLAS["placeholders"] != ["brick"]):
         notes = (notes + " " if notes else "") + f"PLACEHOLDER TEXTURES in use for: {', '.join(ATLAS['placeholders'])}."
     extra = kw.pop("extra", {}) or {}
-    extra.setdefault("texture_sets", sorted({"track_ballast" if m.name == "m_track_ballast" else "track_trim" if m.name == "m_track_trim" else "rail_trim"
-                                             for m in ob.data.materials if m and m.name.startswith("m_")}))
+    extra.setdefault("texture_sets", sorted({"track_ballast_weedy" if m.name == "m_track_ballast_weedy" else "track_ballast" if m.name == "m_track_ballast"
+                                             else "track_trim" if m.name in ("m_track_trim", "nosnow_steel_track") else "rail_trim"
+                                             for m in ob.data.materials if m and m.name.startswith(("m_", "nosnow_"))}))
     return wb.export_asset(ob, asset_id, category, vertex_color="ACTIVE", notes=notes, extra=extra, **kw)

@@ -85,6 +85,8 @@ class Geo:
             b.M.append(mat)
         b.UV.append(uv)
         c = np.broadcast_to(np.asarray(col, np.float64).reshape(-1, 3), (len(v), 3))
+        if mat == "m_timber":      # timber tints were tuned against a paler swatch; the photographed tarred boards are dark already
+            c = np.minimum(c * 1.5, 1.0)
         b.C.append(c)
         b.n += len(v)
 

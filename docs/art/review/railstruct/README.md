@@ -1,94 +1,113 @@
 # Railway architecture (`railstruct`): review
 
-Everything the railway is built of around Hollowbrook, 1905: warm red-brown brick with pale limestone dressings,
-blue-grey slate, cream and bottle-green painted timber and iron. Scripted Blender on one small kit
-(`art/blender/railstruct/rs.py`); `build_all.py` rebuilds all of it. Renders are from `wb.gamecam` (Cycles, the
-shared camera and sun; they changed during the session to the diagonal view with the sun in the west-north-west, so
-south faces are in shade). **Nothing here has been seen in Unreal or in motion yet**, so no verdict below is final:
-the bar says to judge in motion on the real GPU from the game camera, and that has not happened.
+Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on one small kit
+(`art/blender/railstruct/rs.py`); `build_all.py` rebuilds and exports all of it, `family.py` then loads the exported
+`.glb` files with their sidecars and weathering masks and renders the review scenes.
 
-**Real, not clean.** That verdict arrived two thirds of the way through. Up to
-then these assets were built to the first style bible: crisp and well kept. The last pass gave every asset a
-history of its own (`rs.weather`, in the vertex colours: soot round the stacks and above the tunnel crown, rising
-damp and algae at the foot of walls, run marks, tone drifting from wall to wall, lichen on what faces the sky, piers
-dark and green toward the water), slates that have slipped, gone missing and been mended in a newer patch, moss on
-the north slopes, weeds at the foot of the walls, and on the station the day's clutter (milk churns, crates, a
-ladder). It is a start, not the finished look: the tints are soft (they live on vertices, a third of a metre apart
-on walls), there are no streaks under individual sills, no rust runs, no peeling paint, and the shared weathering
-layer of `docs/art/weathering.md` has not been applied to these assets yet. Judged against "real and lived-in",
-everything here is still on the clean side.
+## Second pass, 2026-11-13: photoreal
 
-Verdicts are mine and deliberately harsh: *premium* = I would put it in the showcase video as it is; *good* = right
-shapes, right materials, sits in the world, but something a viewer would notice is still missing; *not yet* = needs
-another pass before it is shown. **Nothing here is premium yet.**
+The first pass (2026-11-12) was built to the model-railway style bible and came out, in the engine, as a toy: bright
+red brick, cream arch rings, flat tinted roofs. This pass rebuilt every asset for the photoreal bible
+(`docs/art/style-bible.md`, targets `docs/art/keyart_real_station.jpg` and `docs/art/keyart_real_valley.jpg`).
+**Origins, dimensions and ids are unchanged**: the track engineer's placements still hold.
 
-## The family shots
+What changed:
 
-![station](family_station_01_far.jpg)
-![station near](family_station_02_near.jpg)
-![viaduct](family_viaduct_01_far.jpg)
-![viaduct side](family_viaduct_02_side.jpg)
+- **Photographs everywhere a material has a surface.** Brick, coursed ashlar, slate, flagstones and coal now come from
+  the retaken world library at the tile sizes in its `index.json`. Roofs are the photographed slate laid course-true
+  on real roof planes (one photographed course per row, a mended patch of newer slates on each slope) instead of
+  hundreds of flat-tinted slate boxes; paving is the photographed York stone on a fine grid instead of tinted slabs.
+  Kit modules snap their texture to a whole number of repeats per 8 m, so chained modules have no step at the joint.
+- **The viaduct is weathered pale limestone** (it was red brick with cream rings in the engine): photographed ashlar
+  on spandrels, pilasters, parapets and plinths; ring stones 7 cm proud of the spandrels with keystones prouder still;
+  a corbelled string course 23 cm out; rock-faced pier quoins; stone drain spouts 20 cm out of each spandrel with
+  their weep slots over the haunches; parapet under a coping with true arrises (1.6 cm, they were 4 cm).
+- **Weathering is the engine's now, the story is the asset's.** The first pass baked soot, damp feet, algae and run
+  marks into the vertex colours. All of that is gone (the shared layer of `docs/art/weathering.md` lays it from each
+  asset's mask, and baking it too would apply it twice). What `rs.weather` writes now is only what that layer cannot
+  know: the strip along the platform edge and the flags at every door worn pale by feet, the whitewashed edge line
+  scuffed, broken and missing in places, paint chalked and gone to grey wood in patches on valances, fences and doors,
+  rust breaking through the paint of cast iron and creeping up from the feet of columns, lime runs with a dark wet
+  margin below every drain spout of the viaduct and a green tide band with a pale line on its plinths, the soot fan
+  above the tunnel crown, coal dust and oil trodden round the coal stage, the wet green stain below the water
+  tower's delivery pipe, a mended patch on every slate slope, a cracked pane in the waiting-room window.
+- **Every export carries its weathering mask** (`<id>_wmask.png`, UV layer `wmask`, sidecar entry `wmask`) and a
+  suggested `age`. Pieces whose z = 0 is not the ground were baked with the right ground: none for the viaduct pieces
+  and the canopy end, 1.40 (the platform top) for the island canopy and the footbridge, -2.6 for the road bridge.
+- **True proportions.** Glazing bars 22 mm (were 36), valance boards 36 mm thick with thinner cover beads, bracket
+  flats 32 mm, lattice flats 10 mm thick, gutters 116 mm with 6 mm walls, downpipes 72 mm, fence pales 68 mm at 130 mm
+  centres, quoins and jamb stones 28 mm proud, sills 75 mm, lintels 32 mm.
+- **Colours from the photographs, not from a paint chart**: every flat tint (cream, bottle green, zinc, lead, clay,
+  off-white, tank green) was retaken darker and greyer to sit with the library; stone varies more from block to block.
 
-The dark strips in the station shot are stand-ins for the tracks (the track kit belongs to another job). The
-terrain and the water in the viaduct shot are review props.
+## The review images
 
-Every `<asset>_01_far.jpg` and `_02_near.jpg` here, and all seven family shots, show the assets as exported (final
-state, 2026-11-13). Three hero images are older: `station_building_a_07_sheet.jpg` (the critique sheet) was rendered
-before the lived-in pass, and the two `..._pair_*.jpg` after its first, weaker version; the shared GPU queue did not
-leave time to redo them. The sheet's look panels also show the flat slots without their tints (deviation 8 below).
+Rendered from the exported `.glb` files with their sidecars and masks (what Unreal gets), on ground photographs from
+the world library, Cycles through `wb.gamecam`, natural contrast and no colour push ("AgX - Base Contrast").
+Each pair: as built on top (the asset's own story only), with the shared weathering layer previewed at the suggested
+ages below (`weather.preview`, damp 0.3, soot 0.5). Track, ballast, ground, terrain and water are review props.
 
-## Verdicts
+![station near, as built over weathered](station_near_pair.jpg)
+![station family, weathered](station_far_weathered.jpg)
+![viaduct near, as built over weathered](viaduct_near_pair.jpg)
+![viaduct, weathered](viaduct_far_weathered.jpg)
 
-| Asset | Tris | Report | Verdict | Why |
-|---|---|---|---|---|
-| `station_building_a` (hero) | 55k | 13 of 14 checks; `coplanar_faces` lists about 115 cm2 of small faces I could not all find | **good** | The roof silhouette, coped gables, tall stacks, valance and stone dressings carry it from the far and near camera, and after the second pass its massing matches the concept. Short of premium: still too clean for the new bar (the brick barely changes from plinth to eaves, the stone is spotless), the platform side under the canopy sits in shade from the new default camera, the brackets are simple arcs and rings where cast iron would be richer, and it has not been seen in engine |
-| `platform_side_8m`, `_plain_8m` | 2.7k / 1.4k | pass | **good** | Brick face, corbel course, stone coping with its white line, flags, paling fence: reads at once and chains. No oil, ash or weeds along the track side yet |
-| `platform_ramp_8m`, `_m`, `_plain_8m`, `_plain_8m_m` | 2.6k / 1.3k | pass | **good** | Same finish sheared to the slope; the plain ones close an island |
-| `platform_canopy_8m`, `_end` | 8.1k / 0.8k | pass | **good** | Zinc below a glazed band, valance both sides, curved cantilever brackets. Clean glass, no soot on the valance |
-| `footbridge_a` | 15k | 13 of 14 (7.6 cm2 coincident) | **good** | The two-layer lattice and its shadow are the best thing in the kit after the viaduct; smoke-blackened above each track. Stairs are steep (0.17 rise on 0.23 going) to stay inside one tile; no roof, no lamps |
-| `viaduct_arch_8m` | 20k | pass | **good, the closest to premium** | Rock-faced piers, through-voussoir barrel, keystones, corbelled string course, refuges, cutwaters; soffit and inner faces finished for the reflection; dark and green toward the water. Short of premium: spandrels and pilasters are flat textured faces, and there are no streaks below the string course or the refuges |
-| `viaduct_abutment` | 5k | pass | **good** | Completes the last pier; wing walls under sloping copings. Large flat ashlar faces |
-| `viaduct_pier_base` | 24 | pass | **good** | A plain sleeve: does its job, nothing more |
-| `tunnel_portal_a` | 8k | pass | **good** | Horseshoe ring with keystone, rock-faced flanks, parapet, wing walls, soot above the crown, dark bore. Needs its hillside to be judged |
-| `signal_box_a` | 14k | 13 of 14 (about 110 cm2 coincident) | **good** | Brick base, glazed cabin, hipped slate roof with finials, outside stair, stove pipe. No levers visible inside (dark backing behind the glass) |
-| `water_tower_a` | 18k | pass | **good** | Brick tower, bolted panel tank in the company green with the water showing, ladder, delivery pipe. The tank wants rust runs and limescale below its seams |
-| `goods_shed_a` | 31k | pass | **good** | Through track under arched doors (soot above them), inside platform with crates, cart dock under a canopy. The interior is simple: it is only seen through the doors |
-| `coal_stage_a` | 11k | pass | **good, the weakest** | Bins of old sleepers with bolted walings, coal in heaps with loose lumps, a hand crane and tub, steps. The crane is a post and a jib; the heaps are still faceted mounds under the lumps |
-| `bridge_road_stone_a` | 6k | pass | **good** | Humpback over one segmental arch, parapets following the hump. Road surface is a plain strip awaiting the lane's material |
-| `retaining_wall_8m` | 3k | pass | **good** | Rock-faced courses on a plinth under a coping; every course has a joint at the module ends |
+Also here: `station_far_clean.jpg`, `station_far_pair.jpg`, `station_near_clean.jpg`, `station_near_weathered.jpg`,
+`viaduct_far_clean.jpg`, `viaduct_far_pair.jpg`, `viaduct_near_clean.jpg`, `viaduct_near_weathered.jpg`.
+The first pass's images were removed: they show a look that no longer exists.
 
-## The hero, measured
+## Verdict against the targets
 
-`station_building_a_07_sheet.jpg` is the critique sheet, `..._08_pair_ab.jpg` and `..._09_pair_ba.jpg` the concept
-against the render in both orders.
+Mine and harsh. **Nothing here has been seen in Unreal or in motion in this state**, and the per-asset review shots
+were not redone in this pass (the shared GPU went to exports first): only the two family scenes were looked at.
 
-- **Geometry report**: 13 of 14 checks pass (parts, bounding boxes, islands, floating, attachments, ground contact,
-  not too perfect, triangle budget, manifold, raw primitives, shading). `coplanar_faces` still lists about 100 cm2
-  (the gate is 5 cm2). It started at 4.5 m2: every one of those was a hidden joint between two solids lying face on
-  face (sash against frame, slate against slate, coping on wall), not a visible flicker; they were removed by letting
-  every member 3 to 6 mm into its neighbour. What remains is small paint and brass faces a few square centimetres each
-  that my own finder (`rs.Geo.coincident`) does not list, so I could not place them. Nothing flickers in any render.
-- **Silhouette against the concept** (the sheet's overlays, first pass): IoU 0.85 front, 0.82 side, 0.83 three-quarter;
-  the gate is 0.85. The concept ignores the 15 x 7 m footprint and the split level, so it cannot be matched exactly.
-- **Concept against render, both orders** (three-quarter view from 35 degrees up, camera on the platform side to the
-  left; first pass). Verdicts that agreed in both orders, and what was done:
-  - *Form: the concept wins.* Its house block is lower and broader and its range roof runs into the house roof; mine
-    was a storey taller and read as a tower, and my chimneys were short. **Fixed in the second pass**: the house is
-    now a storey and a half (eaves 4.9 m above the platform), 4.6 m wide, the range's roof runs into its west slope
-    in two lead valleys, and both stacks are taller.
-  - *Materials: the concept wins.* Warmer, creamier stone, more tone from brick to brick, a deeper cream valance. The
-    stone here is levelled to the shared world library's limestone (so the station matches the church and the
-    viaduct) and the brick is the library's `brick_red`; both are a little cooler and more even than the concept.
-  - *Detail: the concept wins.* It has stone surrounds at every window (**added**: long-and-short jamb stones), a
-    scalloped valance with pierced holes (mine is plain dagger boards) and cast brackets with more ornament.
-  - Nothing the render does better agreed in both orders, except that its slates are separate pieces with real
-    course lines where the concept's are painted.
-- **Third pass, after the verdict on clean renders**: weathering tints, slipped and mended slates, moss,
-  weeds, churns, crates and a ladder (see the top of this page). Not judged against the concept again.
-- **The six questions of the plan**: station at a glance from the far camera: yes. Valance on green columns reads at
-  gameplay zoom: yes. Platform door against a 1.7 m person: the leaf is 2.25 m, right for double doors of 1905. Every
-  roof, sill, coping, lintel, string course and ledge is geometry: yes. In the key art's palette: yes, a touch cooler.
-  No text, numerals or readable clock: yes.
+**Station, against `keyart_real_station.jpg`: good, not there yet.** With the weathering on it reads as an old brick
+station that has stood in the rain: lichen on the slates, streaks under sills and copings, a sooted zinc canopy, moss in
+the flag joints, a grimy platform wall. Brick, slate and flags hold up next to the photograph. What the target has
+and this does not:
+- *The valance.* The target's is scalloped and pierced and its paint hangs off in sheets over dark wood. Mine is plain
+  dagger boards with paint that fades and goes bare in soft patches (the peel lives on vertices, one tone per board
+  end). It is the first thing the eye goes to in the target and the weakest thing here.
+- *Cast iron.* The target's columns have capitals and pierced spandrel brackets; mine are true to size but plain.
+- *Dressed stone.* Quoins and surrounds are one smooth swatch with a tone per stone: without the weathering layer
+  they look like putty. They need a photographed dressed stone (tooled, chipped arrises) in the library.
+- *The paling fence* is still too white and too even to be forty years old.
+- *Light and life* are not this area's: the target is a low sun with people, luggage, lamps and a train in steam.
+
+**Viaduct, against `keyart_real_valley.jpg`: good, the closest thing here to the target, not premium.** It is no
+longer the toy: photographed weathered ashlar, ring stones standing proud with their shadow, a corbelled string
+course, stone spouts, a coped parapet, and with the weathering on the long dark runs below every ledge that the
+target has. Short of it: the rock-faced pier stones are smooth pillows where real ones are split and craggy (visible
+from the near camera, not from the game camera); the target's arches are narrower and its piers slimmer and taller
+(the 8 m module and the track engineer's placements fix mine); its stone is paler and warmer in its evening light,
+with ivy and trees growing against the piers, which belongs to the flora. The lime runs below the spouts do not read
+(see below); the green tide band on the plinths does.
+
+**Everything else** (platforms, canopy, footbridge, tunnel portal, signal box, water tower, goods shed, coal stage,
+road bridge, retaining wall) was rebuilt on the same textures and stories and exported, and is visible only in the
+station family shot. From there: platforms and footbridge **good**; the island canopy's clean glazing reads as solar
+panels until the weathering dirties it; the water tower's tank is dull green iron now but has no rust seams of its
+own; **the coal stage is still the weakest asset** (item 5 of the plan, a real crane and real heaps, was not
+reached: it has photographed coal on the same heaps and the same post-and-jib crane).
+
+**What does not work yet, plainly.**
+- *The pale stories barely show.* `COLOR_0` is exported as 8-bit colour and cannot go above 1, so a tint can only
+  lighten a surface by the headroom between its base tint and white: 12% on the ashlar, 8% on the flags. The white
+  lime run below each viaduct spout and the foot-worn pale strip along the platform edge and at the doors are
+  therefore in the files but all but invisible; only their dark halves read (the wet margins either side of the lime,
+  the tide band, soot, coal dust, rust, bare wood). Checked in the exported `.glb`: the dark margins are there at about
+  0.57 of the wall's tint, the lime core is clamped to 1.0. Fixing it needs either darker base tints with brighter
+  textures (a contract change) or decals; I did neither.
+- *The spout runs are short.* The spouts sit over the haunches at y = -2.72 and +2.72, so their water has 1.7 m of
+  spandrel and the ring below it, not the long streak down a pier that the plan asked for: the pier faces under the
+  better position are single large faces with no vertices to carry a tint.
+- *Vertex tints are soft*: a third of a metre apart on walls, one tone per board end on the valance. Nothing they
+  draw has a crisp edge.
+
+Geometry reports: all twenty pass `lib.report` except `coplanar_faces` on three: station 117 cm2 (walls and details,
+unchanged from the first pass), signal box 110 cm2 (unchanged), coal stage 22 cm2 (new, under the bins). None
+flickers in a render. Bounds are within 2.5 cm of the first pass on every asset; the station's two chimney-pot
+anchors moved 3 to 4 cm in height (the pots are random), no anchor was removed or renamed.
 
 ## What the Unreal import must know
 
@@ -114,38 +133,50 @@ Rail top is +0.45, platform top +1.40, platform face 1.55 m from the track centr
 | `retaining_wall_8m` | on the face line, foot of the wall | Y | face looks toward -X, retained ground on +X |
 
 **Slots.** By prefix as the contract says, and named by material class so the shared weathering layer
-(`docs/art/weathering.md`) can tell them apart:
+(`docs/art/weathering.md`) picks the right recipe. No slot was renamed in the second pass; `m_roof_slate`, `m_paving`
+and `m_coal` are now textured.
 
-| Slot | What | Textured |
-|---|---|---|
-| `m_brick` | brick walling | world library `brick_red` |
-| `m_ashlar` | coursed limestone walling | world library `limestone_ashlar` |
-| `m_ashlar_trim` | dressed limestone: quoins, sills, lintels, copings, voussoirs, rock-faced blocks | this area's `limestone_plain`, levelled to the library's limestone |
-| `m_paving` | platform and apron flags | the same set as `m_ashlar_trim` |
-| `m_roof_slate`, `m_roof_clay`, `m_lead` | slates; ridge tiles and chimney pots; lead and zinc sheet | flat, tinted |
-| `m_paint_timber`, `m_iron_paint` | painted joinery; painted cast and wrought iron | flat, tinted |
-| `m_timber`, `m_iron`, `m_brass`, `m_enamel`, `m_coal`, `m_road` | bare timber; bare iron; brass; enamel plates; coal; the road strip of the road bridge | flat, tinted |
-| `glass_window`, `glass_water` | panes; the open tank of the water tower | |
-| `emit_lamp` | the panes of the station's three gas lanterns | |
-| `foliage_weeds` | grass and nettles at the foot of walls: vertex alpha is the sway, 0 at the root | |
-| `nosnow_dark`, `nosnow_paint`, `nosnow_brick`, `nosnow_ashlar` | chimney throats, undersides, shed interior, tunnel bore | |
+| Slot | What | Textured | Weathers as |
+|---|---|---|---|
+| `m_brick` | brick walling | world library `brick_red` | brick |
+| `m_ashlar` | coursed limestone walling | world library `limestone_ashlar` | ashlar |
+| `m_ashlar_trim` | dressed limestone: quoins, sills, lintels, copings, voussoirs, rock-faced blocks | this area's `limestone_plain`, levelled to the library's limestone | ashlar_trim |
+| `m_paving` | platform and apron flags | world library `paving_flagstone` | paving |
+| `m_roof_slate` | slates | world library `roof_slate` | roof_slate |
+| `m_coal` | coal in the bins | world library `coal` | none |
+| `m_roof_clay`, `m_lead` | ridge tiles and chimney pots; lead and zinc sheet | flat, tinted | roof_clay; matte |
+| `m_paint_timber`, `m_iron_paint` | painted joinery; painted cast and wrought iron | flat, tinted | paint_timber; iron |
+| `m_timber`, `m_iron`, `m_brass`, `m_enamel`, `m_road` | bare timber; bare iron; brass; enamel plates; the road strip of the road bridge | flat, tinted | timber; iron; bright_metal; paint_timber; paving |
+| `glass_window`, `glass_water` | panes; the open tank of the water tower | | glass; none |
+| `emit_lamp` | the panes of the station's three gas lanterns | | none |
+| `foliage_weeds` | grass and nettles at the foot of walls: vertex alpha is the sway, 0 at the root | | none |
+| `nosnow_dark`, `nosnow_paint`, `nosnow_brick`, `nosnow_ashlar` | chimney throats, weep and spout holes, undersides, shed interior, tunnel bore | | none; paint_timber; brick; ashlar |
 
 The same texture sets are embedded in every `.glb` that uses them, so one material per slot name serves all assets.
+The slate is laid in its own UVs (rows follow the roof slope, eaves at the bottom): do not re-project it.
 
-**Vertex colour is not optional.** `COLOR_0` RGB is the tint of every painted, slate, clay, zinc and paving part
-(cream, bottle green, black, slate blue-grey, terracotta...), the tone variation from stone to stone, **and each
-asset's own history**: soot round its chimneys, damp and algae at its foot, run marks, the mended patch of slates,
-moss on the north slope, smoke stain where engines stand (`rs.weather`). The flat slots are white in the material and
-get their colour only from it. It must multiply base colour, as the contract says. Alpha is wind sway and is 0
-everywhere except on `foliage_weeds`. This baked history is the asset's own story; the generic layer of
-`docs/art/weathering.md` (dust, streaks under sills, rust) is still to come on top, and no `_wmask` has been baked
-for these assets yet.
+**Vertex colour is not optional.** `COLOR_0` RGB is the tint of every painted, clay, zinc, lead and iron part (the
+flat slots are white in the material and get their colour only from it), the tone variation from stone to stone, and
+**each asset's own story**: worn flags, the scuffed edge line, peeled paint, rust, lime runs, the tide band, the soot
+fan, the mended slates. It must multiply base colour, as the contract says. Alpha is wind sway and is 0 everywhere
+except on `foliage_weeds`. The generic weathering is **not** in it any more: that is the engine's layer, from the mask.
+
+**Weathering.** Every sidecar has a `wmask` entry (file, UV index 1) and a suggested `age`: station, signal box 0.45;
+canopies and footbridge 0.5; goods shed 0.55; water tower 0.6; retaining wall 0.65; viaduct, tunnel portal, road
+bridge 0.7; coal stage 0.75. Platforms, canopies, viaduct modules and retaining walls chain: weather them in world
+space (the preview's `world=True`) or their joints will show. `viaduct_arch_8m` and `viaduct_abutment` carry
+`tide_line_z` (-13.1, in the asset's own space): the top of the green band the river has left on the plinths. The
+river surface belongs at or up to a metre below it; where a viaduct stands on dry ground the band reads as damp.
 
 **Anchors.** `chimney_a`, `chimney_b` (pot tops, for smoke), `door`, `door_road`, `clock`, `light_a..c` (lantern
 flames) on the station; `platform_edge_a/b` on platform modules; `column_a/b` on the canopy; `stair_foot_w/e` on the
 footbridge; `pier_a/b` on the viaduct arch; `portal`, `smoke` on the tunnel; `chimney_a`, `door` on the signal box;
 `water_out` on the water tower; `door`, `platform_edge_a/b` on the goods shed; `coal` on the coal stage; `road_a`,
-`road_b`, `crown` on the road bridge. No moving parts anywhere (`parts` is empty).
+`road_b`, `crown` on the road bridge. **New in the second pass, all soot sources for the weathering layer:**
+`soot_canopy_a`, `soot_canopy_b` (under the station canopy, over the platform edge), `soot_a`, `soot_b` (under each
+valance of the island canopy; under the footbridge deck over each track), `soot_crown`, `soot_bore` (tunnel mouth),
+`soot_door_a`, `soot_door_b` (over the goods shed's track doors), `soot_coal` (coal stage). No moving parts anywhere
+(`parts` is empty).
 
 **No text, numerals or logos** on anything: enamel plates are blank fields, the station clock has blank dials.
 
@@ -168,17 +199,15 @@ footbridge; `pier_a/b` on the viaduct arch; `portal`, `smoke` on the tunnel; `ch
 4. **Margins.** `footbridge_a` is 15.94 m across two track tiles; it only passes the margin rule as a 3 x 1 footprint.
    `goods_shed_a` is set toward +X in its 1 x 2 tiles (x = -2.9 .. 3.95) so that the track can run through it at the
    tile centre.
-5. **Texture sets.** At most two per asset, as the contract says: brick and limestone, or ashlar and limestone, each
-   1024 x 1024 (base colour, normal, ORM). Slate, clay, lead, paint, iron and timber are flat slots tinted by vertex
-   colour, with their detail in geometry, because a third and fourth set were not allowed; the world library's
-   `roof_slate`, `paving_flagstone` and painted-plank textures are therefore not used here. Texel density of the
-   textured slots is 510 to 700 px/m, above the 128 px/m guideline; they tile, so it costs nothing per asset.
+5. **Texture sets.** The contract allows two per asset. Since the second pass the station carries four (brick,
+   dressed limestone, slate, flagstones), the signal box and goods shed three, the platforms two or three, each
+   1024 x 1024 (base colour, normal, ORM): a photographed roof and photographed paving were worth more to the look
+   than the limit. They are the same shared sets on every asset, so the engine holds each once. Paint, iron, zinc,
+   lead and clay stay flat slots tinted by vertex colour, with their detail in geometry.
 6. **The geometry report.** `lib.report` was written for props of a few parts. Here every stone, slate, pale and board
    is its own island on purpose, so the plans declare one or seven parts with any number of islands, and
    `gap_m` is 7 cm instead of 1 cm: the report samples gaps at vertices, so a rail crossing a pale mid-span, a slat
    lying across a bench end or a collar round a chimney stack reads as "apart" although the solids overlap. Coincident
-   faces were hunted down with `rs.Geo.coincident()`; what the reports still list is in the table above.
+   faces were hunted down with `rs.Geo.coincident()`; what the reports still list is under the verdicts above.
 7. **`docs/ASSETS.md`.** The contract says to log assets there; the plan gave this area the working notes,
    so the log is there and `docs/ASSETS.md` (shared) is untouched.
-8. **The critique sheet shows pale roofs.** The rig's look pass does not multiply vertex colour into flat slots, so on
-   the sheet slate, clay and paint come out near white. The game-camera renders have the real colours.

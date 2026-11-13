@@ -227,12 +227,11 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	Ui->OnSpeed = [this](int32 Speed)
 	{
-		// Pause, normal, three times, nine times: the same factor for the game's simulation and the stand-in copy.
+		// Pause, normal, three times, nine times. There is one simulation and the bridge owns its clock: the
+		// railway, its steam and this interface all read it (integration: no second copy to keep in step).
 		static const double Factor[4] = { 0.0, 1.0, 3.0, 9.0 };
 		SimSpeed = FMath::Clamp(Speed, 0, 3);
 		if (FWbSimBridge* Bridge = AWbGameMode::GetSim(this)) { Bridge->SetSpeed(Factor[SimSpeed]); }
-		// The railway draws the trains from its own copy of the simulation: it gets the same speed in the same frame.
-		if (AWbRailWorld* Rail = AWbRailWorld::Get(this)) { Rail->SetSpeed(Factor[SimSpeed]); }
 	};
 	Ui->OnFollow = [this](const FString& VehicleId, bool bOn)
 	{
@@ -389,7 +388,21 @@ void UWbUiSubsystem::InstallCursors()
 
 void UWbUiSubsystem::StartSimulation()
 {
-	// STAND-IN host: see WbUiSimHost.h. The interface only ever reads the snapshot.
+	// One simulation (integration): on the game's map the interface reads the bridge's, which the bridge steps.
+	if (FWbSimBridge* Bridge = AWbGameMode::GetSim(this))
+	{
+		Sim = new FWbUiSimHost();
+		Bridge->AttachUi(*Sim);
+		if (Sim->IsAttached())
+		{
+			const std::shared_ptr<const wb::Snapshot> Now = Sim->Snapshot();
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: reading the game's simulation, %d trains, %d lines, %d stations"), Now ? int32(Now->trains.size()) : 0, Now && Now->map ? int32(Now->map->lines.size()) : 0, Now && Now->map ? int32(Now->map->stations.size()) : 0);
+			return;
+		}
+		delete Sim;
+		Sim = nullptr;
+	}
+	// STAND-IN host for when there is no game simulation (the gallery, the stand-in map): see WbUiSimHost.h.
 	FString Objects, Vehicles, Map;
 	const FString Dir = Wb::DataDir() / TEXT("content");
 	if (!FFileHelper::LoadFileToString(Objects, *(Dir / TEXT("objects.wbreg"))) || !FFileHelper::LoadFileToString(Vehicles, *(Dir / TEXT("vehicles.wbveh"))) ||

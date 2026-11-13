@@ -100,6 +100,8 @@ def build_tunnel(seed=21):
             n_ = (sx * math.cos(th), -math.sin(th), 0.0)
             with g.at((sx * T_HW, 0.30, 0.0), n=n_):
                 rs.wing_wall(g, 6.5, T_TOP + 0.20, 0.42, -0.3, d=1 if sx > 0 else -1, thick=0.8)
+    g.anchor("soot_crown", (0.0, -0.15, 6.35))
+    g.anchor("soot_bore", (0.0, 0.9, 5.6))
     g.anchor("portal", (0.0, 0.0, 0.45))
     g.anchor("smoke", (0.0, 0.2, 6.3))
     return g
@@ -264,7 +266,7 @@ def build_water_tower(seed=41):
         # the bearers the tank sits on
         for yy in (-1.5, -0.5, 0.5, 1.5):
             g.box("m_paint", (-TK - 0.05, yy - 0.07, ZT + 0.11), (TK + 0.05, yy + 0.07, TZ0 - 0.006), ch=0.012, tint=BLACK)
-        tk_t = (0.03, 0.105, 0.058)
+        tk_t = (0.040, 0.070, 0.047)
         for si, (org, n) in enumerate((((-TK, -TK, 0), (0, -1, 0)), ((TK, -TK, 0), (1, 0, 0)), ((TK, TK, 0), (0, 1, 0)), ((-TK, TK, 0), (-1, 0, 0)))):
             with g.at((org[0], org[1], 0.005 * (si % 2)), n=n):
                 w = 2 * TK
@@ -348,7 +350,7 @@ def build_goods_shed(seed=51):
             for i in range(5):
                 px = min(max(i * L / 4, 0.42), L - 0.42)
                 g.box(B, (px - 0.30, -0.14, -0.12), (px + 0.30, 0.02, ZE - 0.55), ch=0.012)
-                g.box(S_, (px - 0.33, -0.17, ZE - 0.55), (px + 0.33, 0.02, ZE - 0.40), ch=0.025, tint=STONE, jit=0.05)
+                g.box(S_, (px - 0.33, -0.17, ZE - 0.55), (px + 0.33, 0.02, ZE - 0.40), ch=0.025, tint=STONE, jit=0.11)
             rs.coping_row(g, 0, L, -0.06, 0.02, -0.12, 0.36, block=1.2, ch=0.03)
             g.box(B, (0.30, -0.05, ZE - 0.40), (L - 0.30, 0.02, ZE - 0.24), ch=0.012)
         # road side: the cart door on its stone dock, a window each side
@@ -356,8 +358,8 @@ def build_goods_shed(seed=51):
             cd = Opening(L / 2 - 1.35, L / 2 + 1.35, F - 0.05, F + 2.75, reveal=0.20, sill=False)
             ops = [rs.window(g, L * 0.17, 3.0, w=1.1, h=1.5, bars=(2, 2)), cd, rs.window(g, L * 0.83, 3.0, w=1.1, h=1.5, bars=(2, 2))]
             rs.wall(g, B, L, -0.12, ZE, ops, reveal=0.20)
-            g.box(S_, (cd.x0 - 0.22, -0.035, cd.z1), (cd.x1 + 0.22, 0.20, cd.z1 + 0.30), ch=0.02, tint=STONE, jit=0.05)
-            g.box(S_, (cd.x0 - 0.20, -0.42, -0.12), (cd.x1 + 0.20, 0.25, F - 0.05), ch=0.03, tint=STONE, jit=0.05)                 # the dock
+            g.box(S_, (cd.x0 - 0.22, -0.035, cd.z1), (cd.x1 + 0.22, 0.20, cd.z1 + 0.30), ch=0.02, tint=STONE, jit=0.11)
+            g.box(S_, (cd.x0 - 0.20, -0.42, -0.12), (cd.x1 + 0.20, 0.25, F - 0.05), ch=0.03, tint=STONE, jit=0.11)                 # the dock
             # the sliding door, half open, of vertical boards
             nb = 9
             for i in range(nb):
@@ -369,7 +371,7 @@ def build_goods_shed(seed=51):
                 px = min(max(i * L / 4, 0.42), L - 0.42)
                 if abs(px - L / 2) > 1.8:
                     g.box(B, (px - 0.30, -0.14, -0.12), (px + 0.30, 0.02, ZE - 0.55), ch=0.012)
-                    g.box(S_, (px - 0.33, -0.17, ZE - 0.55), (px + 0.33, 0.02, ZE - 0.40), ch=0.025, tint=STONE, jit=0.05)
+                    g.box(S_, (px - 0.33, -0.17, ZE - 0.55), (px + 0.33, 0.02, ZE - 0.40), ch=0.025, tint=STONE, jit=0.11)
             rs.coping_row(g, 0, cd.x0 - 0.22, -0.06, 0.02, -0.12, 0.36, block=1.2, ch=0.03)
             rs.coping_row(g, cd.x1 + 0.22, L, -0.06, 0.02, -0.12, 0.36, block=1.2, ch=0.03)
             g.box(B, (0.30, -0.05, ZE - 0.40), (L - 0.30, 0.02, ZE - 0.24), ch=0.012)
@@ -425,6 +427,8 @@ def build_goods_shed(seed=51):
         rs.gutter(g, (X0 - ov - 0.075, ya + 0.02, ze - 0.01), (X0 - ov - 0.075, yb - 0.02, ze - 0.01))
         rs.downpipe(g, (X1 + ov + 0.075, yb - 0.4, ze - 0.07), (X1 + 0.065, yb - 0.4), 0.0)
         rs.downpipe(g, (X0 - ov - 0.075, ya + 0.4, ze - 0.07), (X0 - 0.065, ya + 0.4), 0.0)
+    g.anchor("soot_door_a", (0.0, Y0 - 0.1, 5.25))
+    g.anchor("soot_door_b", (0.0, Y1 + 0.1, 5.25))
     g.anchor("door", (X1 + 0.6, 0.0, F))
     g.anchor("platform_edge_a", (1.55, Y0 + 0.34, F))
     g.anchor("platform_edge_b", (1.55, Y1 - 0.34, F))
@@ -446,7 +450,7 @@ def build_coal_stage(seed=61):
         for xx in ((X0 - 0.04, X0 + 0.30), (X1 - 0.30, X1 + 0.04)):
             with g.at(rot_z=90):
                 rs.coping_row(g, Y0 + 0.42, Y1 - 0.30, -xx[1], -xx[0], H - 0.12, H, block=0.82, ch=0.022)
-        rs.paving(g, X0 + 0.30, Y0 + 0.42, X1 - 0.30, Y1 - 0.30, H - 0.02, rows=6, slab=0.5, tint=(0.33, 0.31, 0.29), jit=0.12)
+        rs.paving(g, X0 + 0.30, Y0 + 0.42, X1 - 0.30, Y1 - 0.30, H - 0.02, tint=(0.62, 0.60, 0.58))
         # brick piers on the track face
         for px in (X0 + 0.3, -1.1, 1.1, X1 - 0.3):
             g.box(B, (px - 0.25, Y0 - 0.10, -0.12), (px + 0.25, Y0 + 0.02, H - 0.14), ch=0.012)
@@ -495,15 +499,16 @@ def build_coal_stage(seed=61):
         for i in range(n):
             g.box(S_, (X0 - 0.95, Y1 - 0.02 - (i + 1) * 0.28, -0.12), (X0, Y1 - 0.02 - i * 0.28, H - (i + 1) * (H / (n + 1))), ch=0.02, tint=STONE, jit=0.06)
     g.anchor("coal", (-1.3, 0.40, H + 1.0))
+    g.anchor("soot_coal", (-0.4, 0.4, H + 0.4))
     return g
 
 
 # ---------------------------------------------------------------- retaining_wall_8m
 
-def build_retaining_wall(seed=71, h=4.0):
+def build_retaining_wall(seed=71, h=4.0, _p=8.0):
     """An 8 m module of rock-faced limestone retaining wall, along Y. The face is the plane x = 0 looking toward -X, the
     foot is at z = 0, the retained ground is on +X; plinth course below, coping stones on top. Chains along Y."""
-    g = rs.Geo(seed)
+    g = rs.Geo(seed, period_y=8.0)
     with g.at((0, 4.0, 0), n=(-1, 0, 0)):
         rs.rusticated(g, 8.0, 0.42, h - 0.22, proud=0.06, rough=0.035)
         rs.coping_row(g, 0.0, 8.0, -0.15, 0.05, -0.15, 0.42, block=1.0, ch=0.04)
@@ -581,7 +586,7 @@ def build_road_bridge(seed=81):
             for sy in (-1, 1):          # end piers
                 px, py = sx * (RW + (HWD - RW) / 2), sy * 3.70
                 g.box(A, (px - 0.30, py - 0.28, ZB), (px + 0.30, py + 0.28, 1.12), tint=ASH_T, skip=("-z",))
-                g.box(S_, (px - 0.37, py - 0.35 if sy < 0 else py - 0.35, 1.12), (px + 0.37, py + 0.35, 1.30), ch=0.04, tint=STONE, jit=0.05)
+                g.box(S_, (px - 0.37, py - 0.35 if sy < 0 else py - 0.35, 1.12), (px + 0.37, py + 0.35, 1.30), ch=0.04, tint=STONE, jit=0.11)
                 g.convex(S_, [(px - 0.30, py - 0.28, 1.30), (px + 0.30, py - 0.28, 1.30), (px + 0.30, py + 0.28, 1.30), (px - 0.30, py + 0.28, 1.30), (px, py, 1.52)],
                          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.04))
     g.anchor("road_a", (0.0, -4.0, 0.0))
@@ -597,28 +602,34 @@ def _one(g, asset_id, notes, footprint, export=True, ground=True, extra=None, sh
     ob = rs.finish(g, asset_id, shade=shade or yard_shade(asset_id, g))
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=extra)
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=extra, wmask_ground_z=GROUND_Z.get(asset_id, 0.0))
     if shots:
         rs.shots(ob, asset_id, shots, **kw)
     return ob
 
 
 def yard_shade(asset_id, g):
-    """Each asset's own history: where its smoke goes, where its water stands."""
-    A_ = g.anchors
-    if asset_id == "tunnel_portal_a":            # forty years of exhaust rolling out under the crown
-        return rs.weather(seed=21, soot=[(0.0, -0.2, 6.5), (0.0, 0.6, 5.2)], soot_r=3.4)
+    """Each asset's own history, the part the shared weathering layer cannot know."""
+    if asset_id == "tunnel_portal_a":            # forty years of exhaust rolling out under the crown: the fan above it
+        return rs.weather(seed=21, soot=[(0.0, -0.25, 6.0)], soot_r=3.3)
     if asset_id == "signal_box_a":
-        return rs.weather(seed=31, soot=[A_["chimney_a"]], soot_r=1.3)
-    if asset_id == "goods_shed_a":               # engines draw through both doors
-        return rs.weather(seed=51, soot=[(0.0, -7.6, 5.6), (0.0, 7.6, 5.6)], soot_r=2.4)
-    if asset_id == "coal_stage_a":               # coal dust over everything near the bins
-        return rs.weather(seed=61, smoke=((-0.4, 0.3, 1.9), 4.2), age=0.7)
+        return rs.weather(seed=31, peel=0.45)
+    if asset_id == "goods_shed_a":               # engines draw through both doors; paint goes first at the foot of the cart door
+        return rs.weather(seed=51, soot=[(0.0, -7.55, 5.2), (0.0, 7.55, 5.2)], soot_r=2.0, peel=0.45,
+                          worn=[(3.3, -1.6, 4.0, 1.6, 1.2, 1.5, 0.8)])
+    if asset_id == "coal_stage_a":               # coal dust and oil trodden into everything near the bins
+        return rs.weather(seed=61, dust=((-0.4, 0.3, 1.6), 4.6), peel=0.6, rust_feet=[1.42])
+    if asset_id == "water_tower_a":              # the delivery pipe weeps; the tank rusts at its seams
+        return rs.weather(seed=41, peel=0.55, drips=[(-1.0, -1.95, 5.6, 0.0)],
+                          stains=[(sx * 2.4, sy * 2.4, 6.70, 0.5, 2.6, (0.80, 0.62, 0.50), 0.7) for sx in (-1, 1) for sy in (-1, 1)])
     if asset_id == "bridge_road_stone_a":
-        return rs.weather(seed=81, ground=-60.0, wet=-2.9)
+        return rs.weather(seed=81, tide=(-2.35, 1.3))
     if asset_id == "retaining_wall_8m":
         return rs.weather(seed=71, along="y")
     return rs.weather(seed=len(asset_id) * 7)
+
+
+GROUND_Z = {"bridge_road_stone_a": -2.6}          # where the weathering mask's ground is, when it is not z = 0
 
 
 VC = " Vertex colour RGB is tint and must multiply base colour."

@@ -1,131 +1,234 @@
-# Rolling stock: review
+# Rolling stock: review (second pass, 2026-11-13)
 
 The Hollowbrook company's first trains, about 1905: an express 4-4-0 and its tender in bottle green, two claret-and-cream
 bogie coaches, a black 0-6-0 tank engine and three goods wagons. Fictional designs on period archetypes, no lettering.
 All of it is scripted Blender (`art/blender/rolling/`, rebuilt by `build_all.py`), exported to `C:\ttd\export\rolling\`
 on the build PC with the sidecars in `art/export/rolling/`.
 
-![The family, built from the exported files](family_01_far.jpg)
+The first pass was a handsome, mechanically correct set with flat colour on every surface. The second pass set out to
+make it real: worn enamel, sheets that are not flat, the fittings an engine has, coal that is coal, and the marks of work.
+The same view of the express, first pass and second:
 
-![The express, near](family_02_near.jpg)
+![First pass and second pass, macro camera](loco_express_a_00_first_and_second_pass_macro.jpg)
+
+![First pass and second pass, near camera](loco_express_a_00_first_and_second_pass_near.jpg)
+
+**Every image on this page from the second pass is rendered from the exported `.glb` files, their sidecars and their
+weathering masks** (`stage.py`): each vehicle is weathered by the shared layer's preview at the age its sidecar suggests,
+stands on the track area's exported panels, and (for the station shots) beside the railway buildings' platform and
+station, with the life area's people and props, on a ground made of the world library's photographs. The colour look is
+neutral (AgX, base contrast). If a picture is right, the hand-over is right.
+
+## The express against the target
+
+![The target image, and the express at the station in low sun](loco_express_a_09_target_and_hero.jpg)
+
+![The target's engine (enlarged from the key art), and the express at the macro camera](loco_express_a_10_target_engine_and_macro.jpg)
+
+Honest verdict: **the engine could now stand at that platform, but nobody would take my render for the photograph.**
+What is still between them, in order of how much it matters:
+
+1. **Steam, smoke and air.** The target is half atmosphere: exhaust, drain-cock steam, haze, back light through it. My
+   stills have none (the anchors for all of it are in the sidecar; it is the engine's and the film's job). This is the
+   largest part of the difference and no amount of modelling closes it.
+2. **Grime with a history.** The target's engine is darker and far more broken up: oil and water tracks over every panel,
+   dull patches, greasy handprints. Mine has the right kinds of marks in the right places (limescale under the safety
+   valves, washout plugs and clacks, oil round the axle ends and rod eyes, ash on the front platform, soot, a repainted
+   cladding sheet, a dented cylinder cover) but large calm areas of evenly worn paint between them, and its streaks all
+   come from one overlay strip. It reads as a well-kept engine in a clean render, not as a photograph.
+3. **Surface under the paint.** At the macro camera the paint is now believable (photographed enamel, wavy sheets,
+   uneven gloss). Cast and forged surfaces are not: frames, cylinders, wheel centres and the running plate are still
+   smooth shapes with paint on them. They need a cast-iron and a rolled-plate surface, which the library does not have.
+4. **Light.** One hard sun and a flat blue sky dome. The paint and the brass have nothing to reflect but that sky, the
+   trees and the station; the target has a low sun behind foliage and bounce from the platform.
+5. **Density of small things.** The target has perhaps three times the pipework, cocks, brackets and rivets. Mine has
+   the ones every 4-4-0 has; a real engine has the ones only that engine has.
+
+## The family
+
+![The express on a curve, low three-quarter, golden light](family_04_low.jpg)
+
+![Near](family_02_near.jpg)
 
 ![Engine, tender and the first coach](family_03_mid.jpg)
 
-`family_*.jpg` is rendered by `family.py` from the **exported `.glb` files and sidecars only**: every vehicle is placed by
-its length over couplers, every wheelset, bogie and rod by the sidecar's numbers and formulas. If the picture is right,
-the hand-over is right.
+![Both trains, far](family_01_far.jpg)
+
+`family.py` places every vehicle by its length over couplers and every wheelset, bogie and rod by the sidecar's numbers
+and formulas, exactly as the first pass did, now through `stage.py`. Express 84.10 m over couplers, goods 39.00 m: the
+same as before. The two close frames are rendered with `--light`: only the first four vehicles and the track near them
+are built, since their cameras see nothing else (the full scene took six minutes a frame on a busy the build PC).
 
 ## Verdicts
 
-Honest scale: **premium** (holds up next to the key art at every distance) / **good** (reads right, nothing wrong, not yet
-something you stop to look at) / **not yet**.
+Honest scale: **premium** (holds up next to the target at that distance) / **good** (reads as a real thing, nothing
+wrong, not yet something you stop to look at) / **not yet**.
 
-| Asset | Far (150 m) | Near (30 m) | Macro (12 m) | Verdict | Why |
-|---|---|---|---|---|---|
-| `loco_express_a` | ![](loco_express_a_01_far.jpg) | ![](loco_express_a_02_near.jpg) | ![](loco_express_a_03_macro.jpg) | **good, premium only from far and near** | Silhouette (copper-capped chimney, bell dome, cab) and livery read at once; the sweeping lined splasher with its brass beading and the complete working motion (crosshead in its slide bars, fluted rods, strap big end, spoked wheels with balance weights) are the best things here. Fittings carry the close-up: lubricators, clack valves and copper feed pipes, injectors under the cab, reversing rod, lamps with lit lenses, riveted valances. Not premium at macro: no surface texture at all (flat paint with baked occlusion and soot only), a plain front platform, no brake rigging, a simplified cab. See "weakest" below |
-| `tender_a` | ![](tender_a_01_far.jpg) | ![](tender_a_02_near.jpg) | | **good** | Lined panels, flared coping, coal, springs and axleboxes are right. The coal is a faceted mound with loose lumps lying on it: convincing from 30 m, still angular up close; the frames are plain black plate |
-| `coach_a` | ![](coach_a_01_far.jpg) | ![](coach_a_02_near.jpg) | | **good, close to premium** | From far it is the key art's coach: claret, a cream band of windows, grey roof with its row of lamp tops. Near: raised lower panels each with a gilt line, real beading and window frames, brass handles and grab rails, varnished droplights, seats behind the glass, turn-under below the waist. Held back by plain bogies, a plain roof skin and plain ends |
-| `coach_brake_a` | ![](coach_brake_a_01_far.jpg) | ![](coach_brake_a_02_near.jpg) | | **good, close to premium** | Clearly a sibling and clearly different: duckets, double luggage doors, tail lamp. Same limits as the coach; the guard's van is nearly empty inside |
-| `loco_tank_a` | ![](loco_tank_a_01_far.jpg) | ![](loco_tank_a_02_near.jpg) | | **good** | A characterful small engine; black-on-black holds together through the red lining and the brass. Less detail than the express (no brake rigging, plain cab), dome a touch large |
-| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | | **good** | Separate planks, each its own width and shade, strapping, corner plates, hand brake on one side, three-link couplings, a coal load with loose lumps. Reads right; no wood grain |
-| `wagon_van_a` | ![](wagon_van_a_01_far.jpg) | ![](wagon_van_a_02_near.jpg) | | **good** | Upright boards of varying shade, framing and braces, a sliding door on its rail and rollers. Correct and tidy; the big roof and sides are calm, and it has the least character of the three |
-| `wagon_brake_a` | ![](wagon_brake_a_01_far.jpg) | ![](wagon_brake_a_02_near.jpg) | | **good** | Verandah with its brake wheel, stove chimney, red side lamps and footboards give it character |
+| Asset | Far (150 m) | Near (30 m) | Verdict | Why |
+|---|---|---|---|---|
+| `loco_express_a` | ![](loco_express_a_01_far.jpg) | ![](loco_express_a_02_near.jpg) | **premium far and near; good at macro, not yet a photograph** | See above and below. From the game camera it is the engine of the target image: deep green that keeps its colour under the dirt, a matt scorched smokebox against satin paint, brass that is bright where a cloth reaches. At 12 m the fittings, the motion and the stains carry it; the calm areas and the cast surfaces give it away |
+| `tender_a` | ![](tender_a_01_far.jpg) | ![](tender_a_02_near.jpg) | **good, premium from far** | Riveted and slightly wavy tank sheets, a coal load of real cleaved lumps that glint, fire irons along it, water dried in runs below the filler, brakes on every wheel, a screw coupling and hose at the rear. The coping and the frames are still plain; the limescale is thin |
+| `coach_a` | ![](coach_a_01_far.jpg) | ![](coach_a_02_near.jpg) | **good, close to premium** | The grain of the panels shows through paint and varnish, the droplights stand at different heights, the roof is sooted canvas with seams and a sag, the bogies have their clasp brakes, there are racks, luggage and a few passengers behind the glass. The grain is borrowed from a softwood photograph and reads as boarding close up; the ends are still bare |
+| `coach_brake_a` | ![](coach_brake_a_01_far.jpg) | ![](coach_brake_a_02_near.jpg) | **good, close to premium** | As the coach. The guard's van is still nearly empty inside |
+| `loco_tank_a` | ![](loco_tank_a_01_far.jpg) | ![](loco_tank_a_02_near.jpg) | **good** | Black, matt where it has been hot, grimy, with hard water dried white down the tanks from the fillers, a dented bunker, slack on the footplate, springs and brake beams underneath. It had the least time: the cab is still simple and the smokebox front has less on it than the express's |
+| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | **good, close to premium** | Boards of three kinds (painted, bare, replaced this year) and each its own age, ironwork that rusts and weeps down the planks, a checker's chalk marks, a load of real coal with lumps left on the capping. The most convincing vehicle for the least geometry |
+| `wagon_van_a` | ![](wagon_van_a_01_far.jpg) | ![](wagon_van_a_02_near.jpg) | **good** | The same boards and iron; a tarred wagon sheet roped over the leaking roof. The sheet is the weak part: it has folds but no cloth surface, and its ends are cut straight |
+| `wagon_brake_a` | ![](wagon_brake_a_01_far.jpg) | ![](wagon_brake_a_02_near.jpg) | **good** | Boards, iron and a sooted roof as the others; nothing new was authored for it beyond that |
+
+The express close up:
+
+| Macro (12 m) | The front platform | Into the cab |
+|---|---|---|
+| ![](loco_express_a_03_macro.jpg) | ![](loco_express_a_07_front.jpg) | ![](loco_express_a_08_cab.jpg) |
+
+![The express at the station, low three-quarter](loco_express_a_06_hero.jpg)
+
+The motion at two crank angles, posed from the sidecar: the big end sits on its pin, the crosshead between its bars.
+
+![](loco_express_a_05_motion_000.jpg) ![](loco_express_a_05_motion_090.jpg)
+
+Critique sheet of the express (clay, silhouettes, true-size panels, value pass):
+![](loco_express_a_04_sheet.jpg)
 
 Dimensions, axle positions and part meshes for the simulation: [dimensions.md](dimensions.md) (generated from the
 sidecars).
 
-Critique sheet of the express (clay, silhouettes, true-size panels, value pass, overlays on the concept):
-![](loco_express_a_04_sheet.jpg)
+## What the second pass did
 
-Concepts (GPT image; references only): the express turnaround and the coach from the game camera.
+**How surfaces are made now** (`surf.py`, `fit.py`, `story.py`):
 
-![](loco_express_a_00_concept.jpg)
+- *Micro surface.* Every livery slot names a tiling photograph from the shared libraries (table under "For the Unreal
+  side"). The exported materials stay flat factors; the photograph is used as a gain on the slot's colour, plus its
+  normal and roughness, through the first UV layer, which is in metres. The engine's paint is this area's one new image:
+  a photograph of worn bottle-green enamel (wipe marks, hairline scratches, pin-head chips).
+  ![](surface_paint_enamel_worn.jpg)
+- *Form.* Cladding and sheets are dense enough to be bent: the boiler cladding bulges between its bands, cab, tender
+  and bunker sheets are a millimetre or two out of flat, so reflections break. One cylinder cover and two panels carry
+  a dent.
+- *Stains.* Written into vertex colour (`COLOR_0`, now with hue) from where the cause is and which way is down, broken
+  up by the weathering overlays sampled at the vertices. Pale deposits on dark paint (limescale, chalk, ash) cannot be
+  made by multiplying, so the faces they cover move to the pale slot `m_paint_scale` and their vertex colour takes it
+  down to the deposit's colour, or to the paint's own where there is none.
+- *The shared weathering layer on top*, at each vehicle's age, from its own mask.
 
-![](coach_a_00_concept.jpg)
+**Per vehicle**
 
-## The plans and their yes/no questions
+- **`loco_express_a`** (61k to 132k triangles; 181k with all parts drawn, ceiling 250k). Deeper, less saturated green;
+  paler lining. Wavy boiler and firebox cladding, dense enough for the stains. Smokebox, door, chimney and cab roof on
+  the matt slot. Chimney holding-down studs, dome flange screws, cab and spectacle plate rivets, platform rivet lines,
+  cylinder cladding screws. Front platform: the frames coming up through it, the valve chest front with two polished
+  covers, a heap of ash and cinders. A real screw coupling on the hook, the vacuum hose on its dummy, a steam heating
+  hose. Under the running plate: leaf springs under both coupled axles, brake links, beams, pull rods, brake shaft and
+  vacuum cylinder. Bogie: the inverted spring and equaliser between the wheels, rivets. A mechanical lubricator with
+  its ratchet arm and five copper pipes on the left platform. Cab: seat boards on the wheel boxes, steam manifold with
+  three valve wheels, a shelf with two oil cans, coal on the floor, roof battens. Stains: limescale below the safety
+  valves, washout plugs and clack valves; one repainted cladding sheet; coal dust on the footplate; oil round every
+  axle end, crank pin and rod eye.
+- **`tender_a`** (29k to 84k). Dense, wavy, riveted side and back panels, one dented. Coal load of about 700 separate
+  cleaved lumps over a hidden mound, a fifth of their faces on the glinting slot; lumps on the deck, the shovelling
+  plate and the footplate. Three fire irons. Brakes on all six wheels. Frame rivets. Water stains and thin limescale
+  below the filler on both sides and the back; coal dust on the front panels. Rear screw coupling and hose.
+- **Coaches** (67k to 86k each). Grain through the paint. Droplights lowered by different amounts, with their straps.
+  Louvres, bump stops and escutcheons on the doors. Canvas roof with a sag and three tarred seams, soot round the lamp
+  tops. Racks, luggage, passengers. Clasp brakes, bearers and rivets on the bogie. Hoses, a gas riser and a screw
+  coupling at the rear end. Two panels a shade browner than their neighbours; footboards trodden dark.
+- **`loco_tank_a`** (42k to 67k). Matt smokebox, chimney, cab roof and bunker top. Tank sides dense, with limescale and
+  water stains below the fillers; riveted, dented, coal-dusted bunker; real coal; springs, brake beams and pull rods;
+  screw couplings both ends; coal on the cab floor.
+- **Wagons.** Bodies moved from engine-paint slots to timber slots, so the shared layer weathers them as wood, and
+  their ironwork to `m_iron`, so it rusts. Each board is painted, bare or new, and tinted on its own. Coal wagon: real
+  coal, rust runs beside every strap, coal dust on the top planks, chalk marks. Van: a wagon sheet with ropes and
+  cleats, chalk marks. Oil on all wheelsets.
 
-**`loco_express_a`**: 9.60 m over couplers, 2.66 m wide, 3.98 m tall; drivers 1.90 m, bogie wheels 1.05 m; with the
-tender 16.50 m. 61,000 triangles in the body, 107,000 with all ten part meshes drawn (ceiling 250,000).
+## Nothing the simulation or the engine depends on moved
 
-1. Is it a 4-4-0 express engine from its side silhouette alone? **Yes.**
-2. Do the green, the brass dome and the copper cap read at 150 m? **Yes.**
-3. Is the motion complete and does it move correctly from the sidecar alone (rods, crossheads, 90 degrees apart)? **Yes**: the family shot poses it from the sidecar.
-4. Is every edge beveled and every curve round at 12 m? **Yes** (72-sided boiler, 84-sided tyres).
-5. Does it look made and used, not CG-clean? **Partly**: soot and occlusion help, but there is no paint texture, no dry-brushed edge.
-6. Does it sit in the key art? **From the game camera, yes.** In close-up the key art has more small fittings.
+Checked against the first pass's sidecars: ids, lengths over couplers, every axle position and wheel radius, bogie
+pivots, rigid spans, part lists, part pivots, kinematics (`phase_deg`, `crank_radius`, `rod_length`) and every existing
+anchor are identical. `dimensions.md` changed only in triangle counts, slot counts and three overall sizes: the tender
+is 3.11 m high (was 3.17) and the coal wagon 2.42 m (was 2.51), because the loads sit lower, and the van is 2.66 m wide
+and 3.45 m high (was 2.64 and 3.41) with its sheet. The lowest point of the express, the tender and the coaches is
+now the screw coupling hanging from the hook, 0.125 m above the rail on the centre line (the bodies ended at 0.42 to
+0.44 m before); the coach bogie reaches down to 0.23 m with its brake beams. `dev/check_glb.py`: 25 files, every slot's factors equal to
+`standards.py`, `COLOR_0` everywhere. `family.py` runs and gives the same train lengths.
 
-**Coaches**: 13.52 m over couplers (12.50 m body), 2.40 m body and 2.69 m over footboards, 3.96 m tall, bogie pivots
-8.40 m apart. About 105,000 triangles with bogies and wheels drawn: over the contract's 80,000 for a wagon (it has no
-line for a coach); two thirds of that is beading, lined panels, window frames and the eight wheels.
-Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the roof: yes. Interior hinted: yes. Sits in the key art: yes from far.
+## For the Unreal side: what is new
 
-**Wagons**: 6.00 m over couplers, wheelbase 2.90 m, 0.95 m wheels. Each recognisable from far by its outline (load, roof, verandah): yes.
+- **Slots** (all prefixed as before; the weathering class follows from the name):
+
+  | Slot | What | Weathering class |
+  |---|---|---|
+  | `m_paint_black_matt` | Smokebox, chimney, cab roofs, bunker and tender tops, the wagon sheet: black that has been hot, or tarred. Roughness 0.74 | `loco_black` |
+  | `m_paint_scale` | Limescale, chalk, ash: a pale matt slot whose vertex colour takes it down to what it lies on | `loco_paint` (weathers with the paint round it) |
+  | `m_coal_bright` | The glassy faces of coal, roughness 0.21 | none |
+  | `m_wood_dark` | Oiled floor timber (cab floors, tender front), luggage | `wagon_timber` |
+  | `m_wood_grey` | Goods wagon boards and framing in lead grey paint (was `m_paint_grey`, which chipped to bare metal) | `wagon_timber` |
+  | `m_wood_bare` | A plank replaced this year | `wagon_timber` |
+  | `m_iron` | Wagon strapping, corner plates, door gear | `iron` |
+  | `nosnow_cloth`, `nosnow_skin` | Passengers and rack nets behind the coach glass | none |
+
+  Changed factors: `m_paint_green` and `nosnow_wheel_green` sRGB (17, 58, 36), was (22, 78, 44); `m_lining` (204, 172, 92);
+  `m_wood` (108, 90, 72); `nosnow_seat` duller. They arrive through the glTF factors and `material_params` as before.
+- **`COLOR_0` carries hue now** (occlusion times the authored stains) and **must multiply base colour**: on
+  `m_paint_scale` the whole effect depends on it. Its alpha is still 0 and still not opacity.
+- **Weathering masks.** The five big bodies (both engines, tender, both coaches) have a 2048 px mask instead of the
+  shared export's 1024: at 1024 an engine gets 45 px/m and the run-off streaks are 2 cm blocks at the macro camera. It is
+  the same bake (`masks.bake(size=2048)`) written the same way, about 5.6 MB each with mips. Wagons and all part meshes
+  keep the shared export's size. Even at 96 px/m some stepping shows at 12 m on the smokebox: the weathering lead's
+  streak term wants a soft edge at that distance.
+- **Sidecar additions.** `age` (express 0.35, tender 0.38, coaches 0.42 and 0.5, tank engine 0.75, wagons 0.65 to 0.8),
+  also on every part mesh; `surfaces` (per slot: texture, library, `covers_m`, gain, normal strength, roughness spread);
+  part meshes now carry `part_kind`.
+- **New anchors**, all soot sources for the weathering layer (`soot_*`): `soot_cab` on both engines, `soot_front` on the
+  tender, `soot_roof_a` and `soot_roof_b` on the coaches.
+- **Soot per vehicle.** The review renders use `soot` 0.22 for the express (cleaned daily), 0.3 tender, 0.45 to 0.5
+  coaches, 0.8 tank engine. At 0.5 the shared layer already turns the express's copper chimney cap matt brown.
+- **Surfaces** (sample by `TEXCOORD_0`, which is in metres; `albedo / its mean` as a gain on the slot colour, weight in
+  the sidecar; normal and roughness as they are):
+
+  | Slots | Texture | Library |
+  |---|---|---|
+  | `m_paint_green`, `m_paint_black`, `m_paint_red`, `nosnow_wheel_green`, `nosnow_black`, `m_iron` | `paint_enamel_worn` (1 m) | `C:\ttd\textures\rolling` (this area's) |
+  | `m_paint_black_matt`, `m_roof` | `cinder_ash` (as mottling) | world |
+  | `m_paint_claret`, `m_paint_cream`, `m_wood_bare` | `sleeper_timber` (its grain) | world |
+  | `m_wood`, `m_wood_grey` | `timber_weathered` | world |
+  | `m_wood_dark`, `nosnow_interior` | `timber_dark` | world |
+  | `m_coal`, `m_coal_bright` | `coal` | world |
+
+- Unchanged: sides, coupling, part conventions, kinematics. See the first pass's notes in each sidecar.
 
 ## What the gates said
 
-- **Geometry report** (`lib.report`, run on every build, on the assembled vehicle with its parts posed): parts
-  connected, closed and manifold, on the rails, inside budget: pass on every asset. `tender_a` and `wagon_coal_a` pass
-  outright. The other seven fail one check, **`coplanar_faces`**, by 27 to 718 cm2 (limit 5 cm2): hidden butt joints
-  between mouldings, window frames and lapped plates of the same slot. Every visible pair found with
-  `dev/dbg_coplanar.py` (crossing mouldings, corner posts, lined panels, roof and gable) was offset or embedded; what
-  is left cannot be seen and cannot flicker, but it is not zero. Three checks are relaxed for vehicles in `kit.report`:
-  raw primitives are allowed (a boiler is a cylinder, a frame is a plate), flat shading is deliberate, and the mirror
-  symmetry check is off (a vehicle is symmetrical; the real asymmetries are there: reversing rod and ejector pipe on one
-  side, hand brake side, battery box, lamp-lighter's steps at one end, cranks 90 degrees apart).
-- **Exported files** (`dev/check_glb.py`, read back on the build PC): 25 files, all with `COLOR_0`, every slot's colour,
-  roughness and metallic factor equal to `standards.py`, no textures.
-- **Kinematics** (`dev/motion_check.py`): the engine posed from the sidecar formulas at four wheel angles; the big end
-  stays on its crank pin and the crosshead between its slide bars.
-
-  ![](loco_express_a_05_motion_000.jpg) ![](loco_express_a_05_motion_090.jpg)
-- **Concept overlay**: side IoU 0.78, front 0.75 for the express, under the 0.85 gate. The concept is drawn
-  much stubbier (side aspect 2.03) than a real 4-4-0 on 1.9 m drivers inside a 4.0 m loading gauge (2.46). I kept the
-  real proportions and the standards, and took livery, fittings and character from the concept.
-- **Value pass**: pass (largest band 52 %, range 0.49).
+- **Geometry report**, run on every build before the stains are written: `wagon_coal_a` passes outright. The other
+  seven fail one check, **`coplanar_faces`**, by 78 to 887 cm2 (limit 5): hidden butt joints of the same kind the first
+  pass reported (beading on beading, window glass against boards, backhead fittings, rivets on the tank), none visible.
+  The first run of the second pass also found real faults, which were fixed: brake hangers that hung from nothing on
+  the tender and the coach bogie, luggage racks 2 cm short of the walls, coal lumps hovering over their mound (each
+  lump is now dropped onto the bed by a ray), chalk strips coincident with the planks. Triangle budgets in the plans
+  are now the contract's (coach 150k with bogies; the tender, which the contract does not list, is given the same).
+- **Exported files** (`dev/check_glb.py`): OK, 25 files.
+- **Weathering masks**: baked for every body and part; the 2048 bake failed once at night when the build PC ran out of memory,
+  which is why `kit.export_vehicle` falls back to the shared export's own mask if it fails.
 
 ## Weakest, and what it needs
 
-1. **No surface texture anywhere.** Flat PBR colour per slot was chosen so the lining could be real geometry (crisp at
-   any zoom) and the fleet could share material instances, but paint, wood and coal are too clean in close-up. Needs: a
-   tiling satin-paint detail and a wood-grain normal in the Unreal master materials (the UVs are box-projected in metres,
-   ready for that), and GPT image swatches for planks and coal.
-2. **The express at macro**: the front platform is plain black plate, there is no brake rigging between the wheels, the
-   cab has no side windows or seats, and the bogie shows no springs. Half a day of fittings.
-3. **Coal** is a faceted height field with about a hundred loose lumps on top. It needs a glint (a coal normal map or
-   a sharper specular in the master material) to stop reading as dark gravel.
-4. **Wagon bodies** are grey boards whose only variation is shade: each board has its own tone, there is a dust
-   gradient towards the solebar and soot on the roofs, all in vertex colour, but no plank grain. (A replaced, unpainted
-   plank was tried and taken out: in a flat wood colour it read as a stripe.)
-5. **Coaches**: the bogies are plain plate frames, the roof is a smooth skin with ribs (no canvas, no rain gutters),
-   the ends are bare. The upper panels have no lining yet; the lower ones do.
+1. **The express's cast and plate surfaces at macro** (frames, cylinders, wheel centres, running plate, buffer beam):
+   paint on smooth shapes. Needs two photographs the library lacks, cast iron under black paint and rolled plate with
+   mill scale, and a pass that gives the running plate its tread wear.
+2. **Streak variety.** Every weathering streak on every vehicle comes from the same rain strip, so the cab side, the
+   tender and the coach all carry the same rhythm of pale lines. Needs a second and third strip in the overlay library,
+   and for engines a streak colour that is darker, not paler, on clean paint.
+3. **Coach panels.** The grain is a softwood sleeper's. Needs a photograph of varnished mahogany or teak panelling, and
+   one of painted canvas for the roofs (also the cab roofs and the wagon sheet).
+4. **The wagon sheet**: no cloth, no eyelets, straight ends.
+5. **The tank engine's cab and smokebox front**, the brake van, the coach ends: untouched or nearly.
+6. **Cab interior of the express**: enough to look into from above; not enough for a camera inside it.
+7. **Wheel tyres** go chalk white under the shared layer's dust on `nosnow_steel`: a running tyre is bright on the tread
+   and dark on the face. That is a number in the shared recipe (`steel_run`: dust), not an asset fault: for whoever tunes it next.
 
-## For the Unreal side
+## Images made, and what was missing
 
-- **Sides.** `left` = -X, `right` = +X, as in the contract's example. With the nose at -Y that makes "left" the side the
-  default camera sees, and the crew's own right hand. This is worth fixing in the contract in words.
-- **Coupling.** A vehicle's `length` is the distance between its two coupling planes at y = -L/2 and +L/2
-  (`coupler_front`, `coupler_rear`, z = 1.05). Put the planes of neighbours together: buffer heads stand 6 cm apart.
-  Engine plus tender is 16.50 m. On the 30 m curves the inner buffers of two coaches overlap by about 0.2 m.
-- **Sidecar extras** (through `wb.export_asset(extra=)`): `axles` (every axle: y, radius, which mesh, on the body or on
-  which bogie), `bogie_pivots`, `rigid_span`, `material_params` (linear base colour, roughness, metallic per slot),
-  `tris_all_parts_drawn`, `shared_part_meshes`.
-- **Parts.** A bogie entry carries its own `parts` (its wheelsets, positions relative to the bogie pivot). Meshes are
-  shared where they are identical: both coaches use `coach_a_bogie` and `coach_a_wheelset`, all wagons use
-  `wagon_wheelset_a`, the tank engine uses one driver mesh three times.
-- **Kinematics** (also in each sidecar's `notes`). Wheel angle a = distance / radius, positive about Blender +X when
-  running towards -Y. Crank pin of side s at angle a + phase(s) from straight down, towards +Y; phase left 0, right 90.
-  Driver meshes are modelled at a = 0. Coupling rod: `at` is the leading pin when straight down; position =
-  at + (0, r sin, r - r cos); it never rotates. Crosshead: slides along Y by r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)),
-  L = `rod_length` (the contract's r sin is the first-order term; with it the big end drifts 3 cm off the pin).
-  Connecting rod: origin at the small end, modelled pointing +Y; move it with the crosshead and pitch it about X by
-  asin(-r cos(a+p) / L). `kit.pose()` is 30 lines that do exactly this.
-- **Materials.** 21 slot names for the whole fleet (`standards.MATERIALS`), flat factors, no textures. `COLOR_0` is
-  linear grey: occlusion times soot; multiply base colour by its RGB; its alpha is 0 (the contract's "rigid") and is
-  not opacity. New slot `emit_tail` (red tail and side lamps). This is what `game/Tools/Editor/import_assets.py`
-  already expects: it takes the glTF base colour factor as `Tint`, the roughness and metallic factors when there is no
-  ORM texture, and multiplies vertex colour. `dev/check_glb.py` reads every exported file back and compares the factors
-  with `standards.py`. The same numbers are in each sidecar under `material_params` if the factors do not survive import.
-- **Anchors.** Engines: `smoke`, `steam_left`, `steam_right`, `whistle`, `safety_valve`, `cab`, `firebox_glow`,
-  `light_front*`, `coupler_*`. Tender: `coal`, `water_filler`, `light_rear`. Brake coach: `light_rear`. Brake van:
-  `chimney_a`, `light_rear_left/right`, `verandah`. Van: `door_left/right`.
+One GPT image job: `art/2d/rolling/paint_enamel_worn` (refused on the usage limit, accepted on a retry
+once the stated reset time had passed). Built into a tiling swatch by `surfaces_build.py` with the shared recipe.
+Everything else comes from the world library and the weathering overlays. Not made, because the plan allowed one job:
+varnished coach panelling, painted canvas, cast iron under paint, rolled steel plate, a tarpaulin, tarnished brass, worn
+moquette, a second coal photograph at a larger lump size.

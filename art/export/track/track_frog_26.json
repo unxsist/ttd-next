@@ -1,0 +1,77 @@
+{
+ "id": "track_frog_26",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4368,
+   -1.0,
+   0.257
+  ],
+  "max": [
+   0.4368,
+   1.2,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3700,
+ "materials": [
+  "m_track_trim",
+  "nosnow_steel_track"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7318712,
+ "problems": [],
+ "notes": "A common crossing of 26 degrees for the simulation's turnout: as track_frog, with its gauge lines at +-13 degrees from the Y axis. The closure rails arrive at y = -1.00 on those lines; the vee rails leave at y = 1.20. Base plates at plate_ys (one under the nose).",
+ "wmask": {
+  "file": "track_frog_26_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 64.4,
+  "coverage": 0.25,
+  "area_m2": 3.95,
+  "borrowed_faces": 0,
+  "seconds": 1.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.45,
+   0.235,
+   0.183,
+   0.552
+  ]
+ },
+ "frog_angle_deg": 26.0,
+ "nose_at": [
+  0,
+  0,
+  0.45
+ ],
+ "behind_nose": 1.0,
+ "ahead_of_nose": 1.2,
+ "flangeway": 0.045,
+ "plate_ys": [
+  -0.6667,
+  0.0,
+  0.6667
+ ],
+ "rail_top": 0.45,
+ "age": 0.5,
+ "texture_sets": [
+  "track_trim"
+ ]
+}

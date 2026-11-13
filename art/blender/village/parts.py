@@ -13,6 +13,7 @@ import roof as rf
 import vg
 
 Z = np.array([0.0, 0.0, 1.0])
+PLANTING = False    # second pass: the planting is no longer part of the house meshes (the map places real bushes, flowers and grass)
 
 
 # ---------------------------------------------------------------- walls
@@ -252,7 +253,7 @@ def _add_multi(g, verts, faces, slots, cols, uvs, bevel, uvoff):
     b.n += len(v)
 
 
-def quoins(g, shell, corners=(0, 1), z0=0.0, z1=5.0, col=None, size=(0.44, 0.24, 0.27), proud=0.022):
+def quoins(g, shell, corners=(0, 1), z0=0.0, z1=5.0, col=None, size=(0.44, 0.24, 0.27), proud=0.027):
     """Dressed corner stones, alternately long and short, proud of the wall."""
     col = col or mats.STONE
     x0, y0, x1, y1 = shell.rect
@@ -265,12 +266,12 @@ def quoins(g, shell, corners=(0, 1), z0=0.0, z1=5.0, col=None, size=(0.44, 0.24,
             lx, ly = (L, S) if i % 2 == 0 else (S, L)
             xa, xb = sorted((cx - dx * proud, cx + dx * lx))
             ya, yb = sorted((cy - dy * proud, cy + dy * ly))
-            g.box((xa, ya, z + 0.008), (xb, yb, z + H - 0.008), "m_plaster", vg.tint(col, g.rng, 0.05, 0.015), bevel=True)
+            g.box((xa, ya, z + 0.008), (xb, yb, z + H - 0.008), "m_ashlar_trim", vg.tint(col, g.rng, 0.05, 0.015), bevel=True)
             z += H
             i += 1
 
 
-def band(g, shell, z, h, proud, slot="m_plaster", col=None, walls=(0, 1, 2, 3), bevel=True, inset=0.0):
+def band(g, shell, z, h, proud, slot="m_ashlar_trim", col=None, walls=(0, 1, 2, 3), bevel=True, inset=0.0):
     """A projecting course right round (or along some walls): plinth top, string course, eaves cornice."""
     col = col or mats.STONE
     for k in walls:
@@ -310,7 +311,7 @@ def _interior(g, w, h, rng, depth=0.3, mode=None):
         zl = h * rng.uniform(0.42, 0.52)
         c2 = np.array(mats.srgb("#EFEADB")) * 0.9
         g.quad((-w / 2, y, 0), (w / 2, y, 0), (w / 2, y, zl), (-w / 2, y, zl), "nosnow_interior", c2)
-        g.box((-w / 2, y - 0.012, zl - 0.012), (w / 2, y + 0.012, zl + 0.012), "m_paint", mats.BRASS)
+        g.box((-w / 2, y - 0.012, zl - 0.012), (w / 2, y + 0.012, zl + 0.012), "m_brass", mats.BRASS)
 
 
 def _ring(g, x0, x1, z0, z1, y0, y1, t, slot, col, bevel=False):
@@ -334,22 +335,21 @@ def sill(g, w, col=None, proj=0.06, h=0.08, depth=0.13, over=0.07):
     col = col or mats.STONE
     x = w / 2 + over
     g.hexa([(-x, -proj, -h), (x, -proj, -h), (x, depth, -h), (-x, depth, -h), (-x, -proj, -0.018), (x, -proj, -0.018), (x, depth, 0.004), (-x, depth, 0.004)],
-           "m_plaster", col, bevel=True)
+           "m_ashlar_trim", col, bevel=True)
 
 
 def lintel(g, w, h, kind="stone", col=None, brick=None, rng=None):
     rng = rng or random.Random(0)
     if kind == "stone":
         x = w / 2 + 0.12
-        g.box((-x, -0.02, h), (x, 0.1, h + 0.18), "m_plaster", col or mats.STONE, bevel=True)
+        g.box((-x, -0.03, h), (x, 0.1, h + 0.18), "m_ashlar_trim", col or mats.STONE, bevel=True)
     elif kind == "keystone":
         x = w / 2 + 0.12
-        g.box((-x, -0.02, h), (x, 0.1, h + 0.18), "m_plaster", col or mats.STONE, bevel=True)
+        g.box((-x, -0.03, h), (x, 0.1, h + 0.18), "m_ashlar_trim", col or mats.STONE, bevel=True)
         g.hexa([(-0.07, -0.045, h - 0.01), (0.07, -0.045, h - 0.01), (0.07, 0.08, h - 0.01), (-0.07, 0.08, h - 0.01),
-                (-0.1, -0.045, h + 0.23), (0.1, -0.045, h + 0.23), (0.1, 0.08, h + 0.23), (-0.1, 0.08, h + 0.23)], "m_plaster", col or mats.STONE, bevel=True)
+                (-0.1, -0.045, h + 0.23), (0.1, -0.045, h + 0.23), (0.1, 0.08, h + 0.23), (-0.1, 0.08, h + 0.23)], "m_ashlar_trim", col or mats.STONE, bevel=True)
     elif kind == "arch":
         # a flat gauged-brick arch: splayed voussoirs, each its own shade, a finger proud of the wall
-        base = brick or mats.srgb("#B4573A")
         n = max(7, int(round((w + 0.3) / 0.085)) | 1)
         hh = 0.25
         x = w / 2 + 0.06
@@ -357,16 +357,17 @@ def lintel(g, w, h, kind="stone", col=None, brick=None, rng=None):
         for i in range(n):
             a0, a1 = -x + 2 * x * i / n, -x + 2 * x * (i + 1) / n
             b0, b1 = a0 * (1 + skew / x), a1 * (1 + skew / x)
-            gp = 0.006
-            g.hexa([(a0 + gp, -0.014, h), (a1 - gp, -0.014, h), (a1 - gp, 0.05, h), (a0 + gp, 0.05, h),
-                    (b0 + gp, -0.014, h + hh), (b1 - gp, -0.014, h + hh), (b1 - gp, 0.05, h + hh), (b0 + gp, 0.05, h + hh)], "m_plaster", vg.tint(base, rng, 0.1, 0.04))
+            gp = 0.004
+            g.hexa([(a0 + gp, -0.006, h), (a1 - gp, -0.006, h), (a1 - gp, 0.05, h), (a0 + gp, 0.05, h),
+                    (b0 + gp, -0.006, h + hh), (b1 - gp, -0.006, h + hh), (b1 - gp, 0.05, h + hh), (b0 + gp, 0.05, h + hh)], "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02),
+                   uvrot=True, uvoff=(rng.uniform(0, 2), rng.uniform(0, 2)))
     elif kind == "timber":
         x = w / 2 + 0.14
         g.box((-x, -0.03, h), (x, 0.1, h + 0.17), "m_timber", (0.8, 0.76, 0.72), uvrot=True)
 
 
 def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, head="stone", brick=None, shutters=None, flowerbox=False, interior=None, set_back=0.085,
-           lit=False, with_sill=True):
+           lit=False, with_sill=True, worn=0.0, damage=None):
     """A complete window in its opening. kind "sash": two sashes, the lower one set back; "casement": two leaves and a top light;
     "fixed": one frame with bars (shop fronts, dormers). panes: (across, up) per sash or leaf."""
     col = col or mats.WHITE
@@ -379,7 +380,7 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
     _ring(g, -w / 2, w / 2, 0.0, h, y0, y0 + 0.075, t, "m_paint", col)
     ix0, ix1, iz0, iz1 = -w / 2 + t, w / 2 - t, t, h - t
     st = 0.045
-    bt = 0.03
+    bt = 0.022
     if kind == "sash":
         zm = iz0 + (iz1 - iz0) * 0.5
         # upper sash in front, lower sash behind it; the meeting rails overlap
@@ -410,6 +411,20 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
         yy = y0 + 0.02
         _bars(g, ix0, ix1, iz0, iz1, yy, yy + 0.03, panes[0], panes[1], bt, "m_paint", col)
         g.quad((ix0, yy + 0.016, iz0), (ix1, yy + 0.016, iz0), (ix1, yy + 0.016, iz1), (ix0, yy + 0.016, iz1), "glass_window")
+    if worn > 0:
+        # paint gone along the bottom rail and the sill board
+        g.box((ix0, y0 - 0.004, iz0 - 0.004), (ix1, y0 + 0.05, iz0 + 0.03 * worn + 0.012), "m_timber_bare", vg.tint((0.9, 0.88, 0.85), rng, 0.06, 0.02))
+    if damage == "boarded":
+        # a broken light boarded over from outside with two odd lengths of board
+        bx0, bx1 = ix0 - 0.03, (ix0 + ix1) / 2 + 0.04
+        for zb in (iz0 + (iz1 - iz0) * 0.12, iz0 + (iz1 - iz0) * 0.3):
+            g.box((bx0 + rng.uniform(0, 0.03), y0 - 0.02, zb), (bx1 + rng.uniform(-0.02, 0.05), y0 - 0.002, zb + rng.uniform(0.12, 0.16)), "m_timber_bare",
+                  vg.tint((0.95, 0.92, 0.88), rng, 0.08, 0.02), uvrot=True, uvoff=(rng.uniform(0, 1), rng.uniform(0, 1)))
+    elif damage == "cracked":
+        # a cracked pane: two hairlines from one corner
+        cx, cz = ix0 + (ix1 - ix0) * 0.3, iz0 + (iz1 - iz0) * 0.2
+        for (dx, dz) in ((0.16, 0.2), (-0.1, 0.24)):
+            g.beam((cx, y0 + 0.06, cz), (cx + dx, y0 + 0.06, cz + dz), 0.004, 0.002, "m_matte", (0.75, 0.78, 0.8), up=(0, 1, 0))
     _interior(g, w, h, rng, depth=set_back + 0.26, mode=interior)
     if shutters is not None:
         sw = w / 2 + 0.01
@@ -424,17 +439,19 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
                 g.box((min(xa, xa + sgn * sw), -0.058, zb), (max(xa, xa + sgn * sw), -0.04, zb + 0.07), "m_paint", shutters)
             # strap hinges in black iron
             for zb in (h * 0.16 + 0.02, h * 0.8 + 0.02):
-                g.box((min(xa, xa - sgn * 0.03), -0.064, zb), (max(xa, xa + sgn * 0.16), -0.058, zb + 0.03), "m_paint", mats.IRON)
+                g.box((min(xa, xa - sgn * 0.03), -0.064, zb), (max(xa, xa + sgn * 0.16), -0.058, zb + 0.03), "m_iron", mats.IRON)
     if flowerbox:
         flower_box(g, w, rng)
 
 
 def flower_box(g, w, rng, z=-0.1):
+    if not PLANTING:
+        return
     bw = w + 0.06
     c = vg.tint(mats.srgb("#5A4632"), rng, 0.08)
     g.box((-bw / 2, -0.25, z - 0.17), (bw / 2, -0.05, z), "m_paint", c, bevel=True)
     for sx in (-bw / 2 + 0.12, bw / 2 - 0.12):
-        g.box((sx - 0.02, -0.2, z - 0.3), (sx + 0.02, 0.0, z - 0.17), "m_paint", mats.IRON)
+        g.box((sx - 0.02, -0.2, z - 0.3), (sx + 0.02, 0.0, z - 0.17), "m_iron", mats.IRON)
     n = max(3, int(bw / 0.2))
     fc = rng.sample(mats.FLOWERS, 2)
     for i in range(n):
@@ -448,7 +465,7 @@ def flower_box(g, w, rng, z=-0.1):
 
 # ---------------------------------------------------------------- doors
 
-def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1, step_h=0.17, step_col=None, hood=None, knob=True, with_steps=True, planks=False, anchor=None):
+def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1, step_h=0.17, step_col=None, hood=None, knob=True, with_steps=True, planks=False, anchor=None, worn=0.0):
     """A panelled front door in its opening, with stone steps below. h is the door leaf's height; a fanlight adds to it above
     (the opening must be h + fanlight tall). The origin is the threshold's centre."""
     col = col or mats.DOOR["green"]
@@ -476,7 +493,7 @@ def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1
             a, b = x0 + (x1 - x0) * i / nb + 0.004, x0 + (x1 - x0) * (i + 1) / nb - 0.004
             g.box((a, yd - 0.016, z0), (b, yd, z1), "m_paint", vg.tint(col, rng, 0.06, 0.01))
         for zb in (z0 + 0.25, z1 - 0.32):
-            g.box((x0 + 0.02, yd - 0.03, zb), (x1 - 0.02, yd - 0.016, zb + 0.09), "m_paint", mats.IRON)
+            g.box((x0 + 0.02, yd - 0.03, zb), (x1 - 0.02, yd - 0.016, zb + 0.09), "m_iron", mats.IRON)
     else:
         s = 0.105
         yy = yd - 0.016
@@ -489,19 +506,26 @@ def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1
             hh = s * (1.6 if i == 0 else 1.0)
             g.box((x0 + s, yy, zr), (-s / 2, yd, zr + hh), "m_paint", col)
             g.box((s / 2, yy, zr), (x1 - s, yd, zr + hh), "m_paint", col)
+    if worn > 0:
+        # the paint has gone at the foot, where rain splashes and boots scuff: bare grey wood in ragged steps
+        nseg = 5
+        for i in range(nseg):
+            a, b = x0 + (x1 - x0) * i / nseg, x0 + (x1 - x0) * (i + 1) / nseg
+            hh = worn * rng.uniform(0.35, 1.0) * (1.25 if i in (0, nseg - 1) else 1.0)
+            g.box((a, yd - 0.019, z0), (b, yd - 0.014, z0 + hh), "m_timber_bare", vg.tint((0.9, 0.88, 0.85), rng, 0.08, 0.02), uvoff=(rng.uniform(0, 1), 0))
     if knob:
         kx = x1 - 0.13 if not planks else x1 - 0.1
         g.push(vg.frame((kx, yd - 0.016, min(1.02, z1 * 0.5)), (1, 0, 0), (0, 0, 1), (0, -1, 0)))
-        g.lathe([(0.0, 0.0), (0.02, 0.0), (0.02, 0.02), (0.036, 0.03), (0.04, 0.05), (0.03, 0.068), (0.0, 0.072)], 8, "m_paint", mats.BRASS, cap_ends=False)
+        g.lathe([(0.0, 0.0), (0.02, 0.0), (0.02, 0.02), (0.036, 0.03), (0.04, 0.05), (0.03, 0.068), (0.0, 0.072)], 8, "m_brass", mats.BRASS, cap_ends=False)
         g.pop()
         if not planks:
-            g.box((-0.1, yd - 0.022, z0 + (z1 - z0) * 0.42 + 0.03), (0.1, yd - 0.016, z0 + (z1 - z0) * 0.42 + 0.075), "m_paint", mats.BRASS)
+            g.box((-0.1, yd - 0.022, z0 + (z1 - z0) * 0.42 + 0.03), (0.1, yd - 0.016, z0 + (z1 - z0) * 0.42 + 0.075), "m_brass", mats.BRASS)
     if with_steps and steps > 0:
         step_col = step_col or mats.STONE_GREY
         for i in range(steps):
             zt = -i * step_h
             wd = w / 2 + 0.16 + 0.12 * i
-            g.box((-wd, -(0.3 + 0.3 * i), zt - step_h - (0.2 if i == steps - 1 else 0.02)), (wd, 0.12, zt), "m_plaster", vg.tint(step_col, rng, 0.04, 0.01), bevel=True)
+            g.box((-wd, -(0.3 + 0.3 * i), zt - step_h - (0.2 if i == steps - 1 else 0.02)), (wd, 0.12, zt), "m_ashlar_trim", vg.tint(step_col, rng, 0.04, 0.01), bevel=True)
     if hood == "flat":
         g.box((-w / 2 - 0.22, -0.5, H + 0.12), (w / 2 + 0.22, 0.05, H + 0.2), "m_paint", frame_col, bevel=True)
         g.box((-w / 2 - 0.26, -0.54, H + 0.2), (w / 2 + 0.26, 0.05, H + 0.235), "m_matte", mats.LEAD)
@@ -542,7 +566,7 @@ def chimney(g, x, y, z_base, z_top, w=0.62, d=0.5, slot="m_brick_red", col=(1, 1
         g.box((cx - w / 2 - grow, cy - d / 2 - grow, za), (cx + w / 2 + grow, cy + d / 2 + grow, za + h + 0.004), slot, cap, bevel=True, uvoff=(rng.uniform(0, 1), za))
     zf = zc + 0.24
     g.prism([(cx - w / 2 - 0.02, cy - d / 2 - 0.02), (cx + w / 2 + 0.02, cy - d / 2 - 0.02), (cx + w / 2 + 0.02, cy + d / 2 + 0.02), (cx - w / 2 - 0.02, cy + d / 2 + 0.02)],
-            zf - 0.01, zf + 0.035, "m_plaster", mats.MORTAR, bevel=True)
+            zf - 0.01, zf + 0.035, "m_ashlar_trim", mats.MORTAR, bevel=True)
     pot_col = pot_col or mats.CLAY_POT
     for i in range(pots):
         px = cx + (0 if pots == 1 else (-w / 2 + 0.17 + (w - 0.34) * i / (pots - 1)))
@@ -550,7 +574,7 @@ def chimney(g, x, y, z_base, z_top, w=0.62, d=0.5, slot="m_brick_red", col=(1, 1
         ph = rng.uniform(0.52, 0.78)
         r = rng.uniform(0.105, 0.125)
         prof = [(r * 1.12, 0.0), (r * 1.14, 0.06), (r * 1.0, 0.09), (r * 0.86, ph * 0.82), (r * 0.98, ph * 0.86), (r * 1.0, ph), (r * 0.78, ph), (r * 0.76, ph - 0.12), (0.0, ph - 0.12)]
-        g.lathe(prof, 10, "m_matte", vg.tint(pot_col, rng, 0.1, 0.03), center=(px + rng.uniform(-0.01, 0.01), py, zf + 0.02), cap_ends=False)
+        g.lathe(prof, 10, "m_roof_clay_plain", vg.tint(pot_col, rng, 0.1, 0.03), center=(px + rng.uniform(-0.01, 0.01), py, zf + 0.02), cap_ends=False)
         if i == 0 and name:
             g.anchor(name, (px, py, zf + 0.02 + ph))
     # lead flashing where the stack leaves the roof
@@ -563,19 +587,19 @@ def chimney(g, x, y, z_base, z_top, w=0.62, d=0.5, slot="m_brick_red", col=(1, 1
         g.prism(fr, min(hs) - 0.25, 0, "m_matte", mats.LEAD, top=[h + 0.11 for h in hs], cap_bottom=False)
 
 
-def downpipe(g, top, wall_pt, z_bottom=0.12, col=None, r=0.045, kick=(0.0, -1.0)):
+def downpipe(g, top, wall_pt, z_bottom=0.12, col=None, r=0.035, kick=(0.0, -1.0)):
     """A cast-iron downpipe from a gutter outlet `top` back to the wall at wall_pt (x, y) and down, with a shoe at the foot."""
     col = col or mats.IRON
     top = np.asarray(top, np.float64)
     wx, wy = wall_pt
     path = [top + (0, 0, -0.02), top + (0, 0, -0.16), np.array([wx, wy, top[2] - 0.42]), np.array([wx, wy, z_bottom + 0.14]),
             np.array([wx + kick[0] * 0.13, wy + kick[1] * 0.13, z_bottom])]
-    g.tube(path, r, "m_paint", col, segs=7)
+    g.tube(path, r, "m_iron", col, segs=7)
     # a hopper under the gutter and two collars
-    g.lathe([(r * 1.1, -0.13), (r * 1.9, -0.02), (r * 1.9, 0.02), (0.0, 0.02)], 7, "m_paint", col, center=tuple(top + (0, 0, -0.06)), cap_ends=False)
+    g.lathe([(r * 1.1, -0.13), (r * 1.9, -0.02), (r * 1.9, 0.02), (0.0, 0.02)], 7, "m_iron", col, center=tuple(top + (0, 0, -0.06)), cap_ends=False)
     for zz in (top[2] - 0.6, (top[2] + z_bottom) / 2, z_bottom + 0.5):
         if zz < top[2] - 0.45:
-            g.lathe([(r * 1.25, -0.03), (r * 1.25, 0.03)], 7, "m_paint", col, center=(wx, wy, zz), cap_ends=False)
+            g.lathe([(r * 1.25, -0.03), (r * 1.25, 0.03)], 7, "m_iron", col, center=(wx, wy, zz), cap_ends=False)
 
 
 # ---------------------------------------------------------------- gardens and boundaries
@@ -621,12 +645,12 @@ def pier(g, x, y, h, slot, col, rng, w=0.4, cap_col=None, ball=False):
     """A gate pier with a stone cap."""
     g.box((x - w / 2, y - w / 2, -0.15), (x + w / 2, y + w / 2, h), slot, col, bevel=True, uvoff=(rng.uniform(0, 2), 0))
     cc = cap_col or mats.STONE
-    g.box((x - w / 2 - 0.045, y - w / 2 - 0.045, h), (x + w / 2 + 0.045, y + w / 2 + 0.045, h + 0.07), "m_plaster", cc, bevel=True)
+    g.box((x - w / 2 - 0.045, y - w / 2 - 0.045, h), (x + w / 2 + 0.045, y + w / 2 + 0.045, h + 0.07), "m_ashlar_trim", cc, bevel=True)
     q = w / 2 + 0.02
     g.add([(x - q, y - q, h + 0.07), (x + q, y - q, h + 0.07), (x + q, y + q, h + 0.07), (x - q, y + q, h + 0.07), (x, y, h + 0.07 + (0.1 if ball else 0.16))],
-          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "m_plaster", cc)
+          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "m_ashlar_trim", cc)
     if ball:
-        g.lathe([(0.0, 0.0), (0.05, 0.0), (0.05, 0.04), (0.1, 0.08), (0.125, 0.16), (0.1, 0.25), (0.05, 0.29), (0.0, 0.3)], 10, "m_plaster", cc, center=(x, y, h + 0.15))
+        g.lathe([(0.0, 0.0), (0.05, 0.0), (0.05, 0.04), (0.1, 0.08), (0.125, 0.16), (0.1, 0.25), (0.05, 0.29), (0.0, 0.3)], 10, "m_ashlar_trim", cc, center=(x, y, h + 0.15))
 
 
 def low_wall(g, a, b, rng, h=0.7, th=0.24, slot="m_brick_red", col=(1, 1, 1), coping=None, gate=None, piers=True, pier_h=None, ball=False):
@@ -646,7 +670,7 @@ def low_wall(g, a, b, rng, h=0.7, th=0.24, slot="m_brick_red", col=(1, 1, 1), co
         n = max(1, int(round((s1 - s0) / 0.62)))
         for i in range(n):
             c0, c1 = s0 + (s1 - s0) * i / n + 0.006, s0 + (s1 - s0) * (i + 1) / n - 0.006
-            g.beam(a2 + t * c0 + Z * (h + 0.04 + rng.uniform(-0.004, 0.004)), a2 + t * c1 + Z * (h + 0.04 + rng.uniform(-0.004, 0.004)), th + 0.09, 0.08, "m_plaster",
+            g.beam(a2 + t * c0 + Z * (h + 0.04 + rng.uniform(-0.004, 0.004)), a2 + t * c1 + Z * (h + 0.04 + rng.uniform(-0.004, 0.004)), th + 0.09, 0.08, "m_ashlar_trim",
                    vg.tint(coping, rng, 0.05, 0.015), up=Z, bevel=True)
     if piers:
         ph = pier_h or h + 0.32
@@ -664,12 +688,12 @@ def iron_gate(g, a, b, h=1.0, col=None):
     L = np.linalg.norm(t)
     t /= L
     for zr in (0.12, h - 0.12):
-        g.beam(a3 + Z * zr, b3 + Z * zr, 0.025, 0.035, "m_paint", col, up=Z)
+        g.beam(a3 + Z * zr, b3 + Z * zr, 0.025, 0.035, "m_iron", col, up=Z)
     n = max(3, int(L / 0.11))
     for i in range(n + 1):
         p = a3 + t * (L * i / n)
         top = h + (0.1 if i % 2 == 0 else 0.03)
-        g.beam(p + Z * 0.06, p + Z * top, 0.02, 0.02, "m_paint", col, up=t)
+        g.beam(p + Z * 0.06, p + Z * top, 0.016, 0.016, "m_iron", col, up=t)
 
 
 def picket_gate(g, a, b, rng, h=0.95, col=None):
@@ -693,6 +717,8 @@ def picket_gate(g, a, b, rng, h=0.95, col=None):
 
 
 def hedge_run(g, a, b, rng, h=0.95, th=0.55, col=None, gate=None):
+    if not PLANTING:
+        return
     col = col or mats.LEAF_DARK
     a2, b2 = np.array(a, np.float64), np.array(b, np.float64)
     d = b2 - a2
@@ -721,11 +747,13 @@ def path(g, a, b, rng, w=0.95, slot="m_cobble", col=(1, 1, 1), flags=True):
     for i in range(n):
         s0, s1 = L * i / n + 0.012, L * (i + 1) / n - 0.012
         zz = 0.035 + rng.uniform(-0.008, 0.008)
-        g.beam(a3 + t * s0 + Z * (zz - 0.08), a3 + t * s1 + Z * (zz - 0.08), w * (1 + rng.uniform(-0.04, 0.04)), 0.16, "m_plaster", vg.tint(mats.STONE_GREY, rng, 0.07, 0.02), up=Z,
-               bevel=True)
+        g.beam(a3 + t * s0 + Z * (zz - 0.08), a3 + t * s1 + Z * (zz - 0.08), w * (1 + rng.uniform(-0.04, 0.04)), 0.16, "m_paving", vg.tint((0.95, 0.95, 0.95), rng, 0.05, 0.01), up=Z,
+               bevel=True, uvoff=(rng.uniform(0, 3), rng.uniform(0, 3)))
 
 
 def shrub(g, x, y, rng, r=0.45, h=0.7, col=None, flowers=None, n_flowers=14, detail=2):
+    if not PLANTING:
+        return
     """A garden shrub: two or three sculpted lobes grown into each other (never one ball), flowers scattered over them in clusters."""
     col = col or mats.LEAF
     # (lobes stay rounder than they are tall: a mound, never an egg on end)
@@ -748,6 +776,8 @@ def shrub(g, x, y, rng, r=0.45, h=0.7, col=None, flowers=None, n_flowers=14, det
 
 
 def flower_bed(g, a, b, rng, depth=0.5, colours=None, tall=False, spacing=0.42):
+    if not PLANTING:
+        return
     """A border from a to b: dark soil, low leaf masses and clustered flowers, taller at the back."""
     a2, b2 = np.array([a[0], a[1], 0.0]), np.array([b[0], b[1], 0.0])
     d = b2 - a2
@@ -768,6 +798,8 @@ def flower_bed(g, a, b, rng, depth=0.5, colours=None, tall=False, spacing=0.42):
 
 
 def climber(g, shell, wall, s, z0, z1, rng, spread=0.8, flowers=None, col=None):
+    if not PLANTING:
+        return
     """A climbing rose or wisteria against a wall: two or three stems fanning out, small flat leaf masses along them, flowers in clusters."""
     col = col or mats.LEAF
     wl = shell.walls[wall]
@@ -799,3 +831,98 @@ def climber(g, shell, wall, s, z0, z1, rng, spread=0.8, flowers=None, col=None):
                     g.blob((rng.uniform(-r, r) * 1.0, -0.07 - rng.uniform(0, 0.02), rng.uniform(-r, r) * 0.8), (0.036, 0.03, 0.032), "foliage_flower", vg.tint(flowers, rng, 0.12, 0.03),
                            seed=rng.randrange(9999), detail=0, lump=0.3)
             g.pop()
+
+
+def barrel(g, x, y, rng, h=0.9, r=0.3):
+    """A coopered barrel or water butt: oak staves, iron hoops."""
+    c = vg.tint((0.6, 0.56, 0.52), rng, 0.08, 0.02)
+    g.lathe([(r * 0.82, 0.0), (r * 0.95, h * 0.2), (r, h * 0.5), (r * 0.95, h * 0.8), (r * 0.82, h), (r * 0.74, h), (r * 0.74, h - 0.04), (0.0, h - 0.04)], 14, "m_timber", c,
+            center=(x, y, -0.03))
+    for zz in (0.14, 0.34, 0.66, 0.86):
+        rr = r * (0.82 + 0.18 * math.sin(math.pi * zz))
+        g.lathe([(rr + 0.003, zz * h - 0.017), (rr + 0.009, zz * h - 0.017), (rr + 0.009, zz * h + 0.017), (rr + 0.003, zz * h + 0.017)], 14, "m_iron", mats.IRON, center=(x, y, -0.03),
+                cap_ends=False)
+
+
+def woodpile(g, shell, wall, s0, s1, rng, h=0.75, out=0.07):
+    """Split firewood stacked against a wall: every billet lies end-on to the wall, rows staggered, the top uneven, a few
+    freshly split ones paler than the grey rest. Real billets, about a foot long and a hand across."""
+    w = shell.walls[wall]
+    n3 = np.array([w["n"][0], w["n"][1], 0.0])
+    d3 = np.array([w["d"][0], w["d"][1], 0.0])
+    z, k = -0.02, 0
+    while z < h:
+        a, b = s0 + k * rng.uniform(0.02, 0.07), s1 - k * rng.uniform(0.02, 0.07)
+        top = z > h - 0.24
+        s, hs = a, []
+        while s < b:
+            ww, hh = rng.uniform(0.08, 0.14), rng.uniform(0.08, 0.115)
+            if not (top and rng.random() < 0.4):
+                p0 = shell.point(wall, s + ww / 2, z + hh / 2, out + rng.uniform(0.0, 0.035))
+                roll = rng.uniform(-0.45, 0.45)
+                fresh = rng.random() < 0.18
+                c = vg.tint((1.0, 0.9, 0.74) if fresh else (0.8, 0.76, 0.7), rng, 0.12, 0.03)
+                g.beam(p0, p0 + n3 * rng.uniform(0.3, 0.38), ww, hh, "m_timber_bare", c, up=Z * math.cos(roll) + d3 * math.sin(roll))
+            hs.append(hh)
+            s += ww + rng.uniform(0.0, 0.012)
+        if not hs:
+            break
+        z += sum(hs) / len(hs) * 0.94
+        k += 1
+
+
+def sack(g, x, y, rz, rng, L=0.78, r=0.22, col=(0.6, 0.5, 0.36), z=0.0):
+    """A filled sack lying on its side, rz degrees round: a flattened bag drawn in to a tied neck. Never a ball."""
+    a = math.radians(rz)
+    ax = np.array([math.cos(a), math.sin(a), 0.0])
+    side = np.array([-math.sin(a), math.cos(a), 0.0])
+    f = 0.6 + rng.uniform(-0.05, 0.06)
+    g.push(vg.frame((x - ax[0] * L / 2, y - ax[1] * L / 2, z + r * f), side, Z, ax))
+    g.lathe([(0.0, 0.0), (r * 0.72, 0.015), (r * 0.97, L * 0.14), (r, L * 0.45), (r * 0.9, L * 0.74), (r * 0.34, L * 0.9), (r * 0.3, L * 0.93), (r * 0.5, L), (0.0, L * 0.985)],
+            12, "m_matte", vg.tint(col, rng, 0.07, 0.02), squash=(1.0, f))
+    g.pop()
+
+
+def bucket(g, x, y, rng, r=0.145, h=0.27):
+    """A galvanised pail, open, standing on the ground."""
+    c = vg.tint((0.46, 0.47, 0.48), rng, 0.06, 0.01)
+    g.lathe([(r * 0.76, 0.0), (r, h), (r * 0.94, h), (r * 0.72, 0.015), (0.0, 0.015)], 10, "m_iron", c, center=(x, y, -0.01))
+
+
+def ladder(g, foot, top, rng, w=0.4):
+    """A wooden ladder leaning where somebody left it: two stiles and rungs, bare weathered wood."""
+    foot, top = np.asarray(foot, np.float64), np.asarray(top, np.float64)
+    d = top - foot
+    L = np.linalg.norm(d)
+    t = d / L
+    side = np.cross(t, Z)
+    side /= np.linalg.norm(side)
+    c = (0.95, 0.92, 0.88)
+    for sgn in (-1, 1):
+        g.beam(foot + side * sgn * w / 2 - Z * 0.05, top + side * sgn * w / 2, 0.045, 0.06, "m_timber_bare", vg.tint(c, rng, 0.06, 0.02), up=side)
+    n = int(L / 0.28)
+    for i in range(1, n):
+        q = foot + t * (L * i / n)
+        g.beam(q - side * w / 2, q + side * w / 2, 0.028, 0.028, "m_timber_bare", vg.tint(c, rng, 0.06, 0.02), up=t)
+
+
+def tie_plate(g, shell, wall, s, z, rng):
+    """An iron tie-rod plate on a wall that once moved: a disc and its nut, proud of the brick, so rust runs start here."""
+    g.push(shell.frame(wall, s, z))
+    g.push(vg.frame((0, 0, 0), (1, 0, 0), (0, 0, 1), (0, -1, 0)))
+    g.lathe([(0.0, 0.0), (0.12, 0.0), (0.12, 0.028), (0.05, 0.034), (0.05, 0.06), (0.0, 0.06)], 10, "m_iron", mats.IRON, cap_ends=False)
+    g.pop()
+    g.pop()
+
+
+def render_patch(g, shell, wall, s, z, rng, w=0.9, h=0.7, slot="m_brick_red", col=(0.92, 0.88, 0.86), proud=0.003):
+    """Where the render has come away (brick showing) or been made good (a paler patch): a ragged shape on the wall face."""
+    n = rng.randint(9, 13)
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        k = rng.uniform(0.55, 1.0)
+        pts.append((math.cos(a) * w / 2 * k, -proud, math.sin(a) * h / 2 * k))
+    g.push(shell.frame(wall, s, z))
+    g.add(pts, [tuple(range(n))], slot, col, uv=[(p[0] + s, p[2] + z) for p in pts])
+    g.pop()

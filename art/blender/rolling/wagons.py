@@ -210,7 +210,7 @@ def body_coal(seed=2):
             for dy in (-0.05, 0.05):
                 story.mark(sd, story.run_down_flat(yh + dy, z1 - 0.02, 0.85, 0.022, 0.03, seed=k * 7 + int(yh * 10) + int(dy * 100), strength=0.9, sign=sg), (0.50, 0.30, 0.17))
         story.mark(sd, story.wash(z1, Z0 + 0.25, "soot", 1.3, seed=k + 2, strength=0.8, sign=sg), (0.22, 0.22, 0.23))
-    o += rs.both(chalk(X_BODY + 0.0016, -1.75, Z0 + 0.42, seed + 11))
+    o += rs.both(chalk(X_BODY + 0.0006, -1.75, Z0 + 0.42, seed + 11))
     return o, {"load": (0, 0, z1 + 0.2)}
 
 
@@ -246,6 +246,33 @@ def grime(z_roof=2.9, roof=0.18, low=0.16):
     return fn
 
 
+def sheet(o, z_cant, y0, y1, rise=0.36, a=1.25, seed=3):
+    """A wagon sheet roped over a van's roof: tarred canvas lying on the roof and hanging down both sides, never flat, its
+    lower edge uneven, held by ropes to the solebar."""
+    xr = X_BODY + 0.115
+    zl = z_cant - 0.50
+    p, th = 0.035, 0.012
+    top = [((a + p) * math.cos(math.radians(t)), z_cant + (rise + p) * math.sin(math.radians(t))) for t in np.linspace(0, 180, 31)]
+    inner = [((a + p - th) * math.cos(math.radians(t)), z_cant + (rise + p - th) * math.sin(math.radians(t))) for t in np.linspace(180, 0, 31)]
+    drop = [zl + (z_cant - 0.02 - zl) * f for f in (0.0, 0.2, 0.4, 0.6, 0.8)]
+    out = [(xr, z) for z in drop] + top + [(-xr, z) for z in reversed(drop)] + [(-xr + th, z) for z in drop] + inner + [(xr - th, z) for z in reversed(drop)]
+    sh = rs.plate(out, y1 - y0, "m_paint_black_matt", "-Y", y0, name="wagon_sheet", chamfer=0.0, cuts=list(np.arange(0.07, y1 - y0 - 0.02, 0.07)), grid=0.0)
+    v = shapes.verts_of(sh).astype(np.float64)
+    f1 = fit.field(v, seed=seed, lam=(0.22, 0.7))
+    hang = np.clip((z_cant + 0.05 - v[:, 2]) / 0.5, 0.0, 1.0)          # the skirt moves more than what lies on the roof
+    v[:, 0] += np.sign(v[:, 0]) * (0.006 + 0.022 * hang) * (f1 + 0.4) * (np.abs(v[:, 0]) > 0.6)
+    v[:, 2] += 0.007 * (f1 + 0.6) * (1.0 - hang)
+    Q = np.stack([np.sign(v[:, 0]) * 3.0, v[:, 1], np.zeros(len(v))], 1)
+    low = v[:, 2] < zl + 0.02
+    v[low, 2] += 0.055 * fit.field(Q, seed + 1, lam=(0.5, 1.4))[low]
+    shapes.set_verts(sh, v.astype(np.float32))
+    o.append(sh)
+    for sx in (-1, 1):
+        for k, yk in enumerate(np.linspace(y0 + 0.25, y1 - 0.25, 4)):
+            o.append(rs.tube([(sx * (xr - 0.004), yk, zl + 0.03), (sx * 1.13, yk + 0.06 * (k % 2 * 2 - 1), S.SOLEBAR_Z0 + 0.20)], 0.007, WD, 6, name="sheet_rope", part="wagon_sheet"))
+            o.append(rs.box(sx * 1.10 - 0.02, sx * 1.10 + 0.035, yk + 0.06 * (k % 2 * 2 - 1) - 0.03, yk + 0.06 * (k % 2 * 2 - 1) + 0.03, S.SOLEBAR_Z0 + 0.17, S.SOLEBAR_Z0 + 0.21, NB, 0.004, "sheet_cleat", "wagon_sheet"))
+
+
 def body_van(seed=4):
     o = []
     z1 = Z0 + 1.86
@@ -263,14 +290,14 @@ def body_van(seed=4):
     for (a0, b0, a1, b1) in ((door[0], Z0 + 0.03, door[1], Z0 + 0.12), (door[0], z1 - 0.29, door[1], z1 - 0.20), (door[0], Z0 + 0.03, door[0] + 0.09, z1 - 0.20), (door[1] - 0.09, Z0 + 0.03, door[1], z1 - 0.20)):
         fr_ += strap("+X", xd + 0.03, a0, b0, a1, b1, slot=GR, proud=0.022, name="door_frame", part="door", bolts=0)
     fr_.append(rs.bar([(xd + 0.046, door[0] + 0.11, Z0 + 0.14), (xd + 0.046, door[1] - 0.11, z1 - 0.31)], 0.02, 0.08, GR, 0.004, "door_brace", "door", up=(1, 0, 0)))
-    fr_.append(rs.bar([(xd + 0.02, door[0] - 0.75, z1 - 0.12), (xd + 0.02, door[1] + 0.05, z1 - 0.12)], 0.022, 0.05, NB, 0.004, "door_rail", "door", up=(1, 0, 0)))
+    fr_.append(rs.bar([(xd + 0.02, door[0] - 0.75, z1 - 0.12), (xd + 0.02, door[1] + 0.05, z1 - 0.12)], 0.022, 0.05, IR, 0.004, "door_rail", "door", up=(1, 0, 0)))
     for yy in (door[0] + 0.25, door[1] - 0.25):
-        fr_.append(rs.box(xd + 0.0, xd + 0.06, yy - 0.05, yy + 0.05, z1 - 0.27, z1 - 0.07, NB, 0.006, "door_roller", "door", frame="+X"))
+        fr_.append(rs.box(xd + 0.0, xd + 0.06, yy - 0.05, yy + 0.05, z1 - 0.27, z1 - 0.07, IR, 0.006, "door_roller", "door", frame="+X"))
     for yy in (door[0] - 0.70, door[0] - 0.10, door[1] - 0.05):   # the rail's brackets
-        fr_.append(rs.box(X_BODY - 0.01, xd + 0.03, yy - 0.03, yy + 0.03, z1 - 0.16, z1 - 0.08, NB, 0.004, "rail_bracket", "door", frame="+X"))
+        fr_.append(rs.box(X_BODY - 0.01, xd + 0.03, yy - 0.03, yy + 0.03, z1 - 0.16, z1 - 0.08, IR, 0.004, "rail_bracket", "door", frame="+X"))
     fr_.append(rs.tube([(xd + 0.02, door[1] - 0.20, Z0 + 0.80), (xd + 0.10, door[1] - 0.20, Z0 + 0.80), (xd + 0.10, door[1] - 0.20, Z0 + 1.05), (xd + 0.02, door[1] - 0.20, Z0 + 1.05)], 0.012, ST, 6, fillet=0.03, name="door_handle",
                        part="door"))
-    fr_.append(rs.bar([(xd + 0.015, door[0] - 0.75, Z0 + 0.0), (xd + 0.015, door[1] + 0.05, Z0 + 0.0)], 0.03, 0.04, NB, 0.004, "door_guide", "door", up=(1, 0, 0)))
+    fr_.append(rs.bar([(xd + 0.015, door[0] - 0.75, Z0 + 0.0), (xd + 0.015, door[1] + 0.05, Z0 + 0.0)], 0.03, 0.04, IR, 0.004, "door_guide", "door", up=(1, 0, 0)))
     for q in fr_:
         o += rs.both(q)
     for sy, fr in ((-1, "-Y"), (1, "+Y")):
@@ -279,9 +306,11 @@ def body_van(seed=4):
         for x in (-0.45, 0.45):
             o += strap(fr, sy * BODY / 2, x - 0.045, Z0 - 0.25, x + 0.045, z1 + 0.18, slot=GR, proud=0.05, name="end_stanchion", part="framing", bolts=6)
         o += strap(fr, sy * BODY / 2, -X_BODY, Z0, X_BODY, Z0 + 0.09, slot=GR, proud=0.03, name="end_rail", part="framing")
-        o.append(rs.plate([(-0.20, z1 - 0.12, 0.0), (0.20, z1 - 0.12, 0.0), (0.20, z1 + 0.04, 0.0), (-0.20, z1 + 0.04, 0.0)], 0.07, NB, fr, sy * (BODY / 2 + 0.06), name="end_vent", part="vents", chamfer=0.012, grid=0.0))
+        o.append(rs.plate([(-0.20, z1 - 0.12, 0.0), (0.20, z1 - 0.12, 0.0), (0.20, z1 + 0.04, 0.0), (-0.20, z1 + 0.04, 0.0)], 0.07, IR, fr, sy * (BODY / 2 + 0.06), name="end_vent", part="vents", chamfer=0.012, grid=0.0))
     _roof(o, z1 - 0.01)
     o.append(rs.box(-X_BODY + 0.06, X_BODY - 0.06, YA + 0.06, YB - 0.06, z1 - 0.06, z1 - 0.02, "nosnow_interior", 0.0, "ceiling"))
+    sheet(o, z1 - 0.01, -2.05, 1.55, seed=seed)       # her roof leaks: a wagon sheet is roped over it
+    o += rs.both(chalk(X_BODY + 0.0006, -2.25, Z0 + 0.72, seed + 13, size=0.2))
     return o, {"door_left": (-X_BODY, 0, Z0 + 0.9), "door_right": (X_BODY, 0, Z0 + 0.9)}
 
 
@@ -368,11 +397,17 @@ def main():
         rep = None
         if "noreport" not in args:
             rep = kit.report(variant, body_objs, meshes, entries, budget=80000)
+        story.oil_running_gear(meshes, R_W)
         ob = rs.finish(body_objs, variant)
         exp = meshes if (variant == "wagon_coal_a" or only) else {}
-        kit.export_vehicle(variant, ob, exp, entries, anchors, L, NOTES[variant] + COMMON, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [WHEEL_ID]}, all_meshes=meshes, soot=grime())
-        scene = [ob] + kit.pose(meshes, entries, 30.0)
-        kit.review(variant, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, NOTES[variant] + COMMON, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [WHEEL_ID]}, all_meshes=meshes, soot=grime(),
+                           age=AGE[variant])
+        for o_ in [ob] + list(meshes.values()):
+            o_.hide_render = True
+        if "noexport" not in args:
+            import stage
+            stage.review(variant, args, shots=("far", "near"), targets={"near": (-0.3, 0.0, 1.6), "macro": (-1.2, -0.6, 1.7)}, angle=30.0, seed={"wagon_coal_a": 13, "wagon_van_a": 17, "wagon_brake_a": 19}[variant])
+            stage._cache.clear()
 
 
 if __name__ == "__main__":

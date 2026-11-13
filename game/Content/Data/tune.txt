@@ -87,6 +87,10 @@ grass.summer = 0.94, 0.97, 0.90
 grass.autumn = 1.06, 0.96, 0.80
 grass.winter = 1.0, 0.95, 0.92
 ground.grass_tint = 0.90, 1.10, 0.90
+# The plants on it (AWbGroundCover): how bright against the ground photograph they take their colour
+# from, and how much of their own root-to-tip shading shows. Judged from 12 m and from 60 m.
+cover.brightness = 1.25
+cover.occlusion = 0.5
 
 # ---- growing things: leaf
 foliage.spring = 0.82, 0.84, 0.72

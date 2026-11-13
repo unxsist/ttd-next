@@ -14,13 +14,16 @@ namespace
 	const FName Bed(TEXT("track_bed_2m")), Rails(TEXT("track_rails_2m")), RailBare(TEXT("track_rail_bare_2m"));
 	const FName Sleeper(TEXT("track_sleeper")), Timber(TEXT("track_sleeper_long")), Chair(TEXT("track_chair"));
 	const FName Blades(TEXT("track_point_blades")), Frog(TEXT("track_frog")), CheckRail(TEXT("track_check_rail_2m"));
+	// The track kit's second pass: a weedy, little-used panel for sidings, and a crossing of the angle the
+	// simulation's 14 m turnouts really have (26 degrees; the first one was 16). Used when they are imported.
+	const FName PanelSiding(TEXT("track_panel_siding_2m")), Frog26(TEXT("track_frog_26"));
 
 	constexpr double RailTop = 0.45;        // above the track base
 	constexpr double GaugeHalf = 0.7175;    // centre line to a gauge face
 	constexpr double ChairX = 0.7625;       // centre line to the middle of a rail foot
 	constexpr double SleeperPitch = 2.0 / 3.0;
 
-	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4 };
+	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4, VarSiding = 5 };
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
 	double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
@@ -189,6 +192,8 @@ uint8 FWbRailTrack::VariantAt(const wb::Map& Map, const FVector& Mid, const FVec
 	}
 	if ((LayerA == wb::kLayerBridge || LayerB == wb::kLayerBridge) && Tile.bridge != wb::kAxisNone) { return VarDeck; }
 	const uint8 Platforms = Tile.flags & (wb::kTilePlatformA | wb::kTilePlatformB);
+	// A station tile without a platform is a siding that trains stand on (the goods loop).
+	if (Platforms == 0 && Tile.station != 0) { return VarSiding; }
 	if (Platforms == 0 || Tile.station == 0) { return VarPlain; }
 	if (Platforms == (wb::kTilePlatformA | wb::kTilePlatformB)) { return VarDeck; }
 	// A is the west side of a north-south track, the south side of an east-west one.
@@ -273,7 +278,9 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 	{
 		if (Span.Variant == VarHidden) { continue; }
 		Stats.Metres += Span.B - Span.A;
-		if (Span.Variant != VarPlain)
+		// Sidings (a line that ends at a buffer stop, a station road without a platform) are plain line laid with the siding panel.
+		const bool bSiding = bHaveSidingPanel && (bSidingLine || Span.Variant == VarSiding);
+		if (Span.Variant != VarPlain && Span.Variant != VarSiding)
 		{
 			const bool bPlatform = Span.Variant == VarPlatformRight || Span.Variant == VarPlatformLeft;
 			LayAlong(Curve, Span.A, Span.B, bPlatform ? PanelPlatform : PanelDeck, Span.Variant == VarPlatformLeft, 2.0, Hash(Seed, uint32(Span.A * 16.0)));
@@ -302,7 +309,7 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 			const uint32 H = Hash(Seed, uint32(A * 16.0) + 31u * uint32(c));
 			if (!Tight[c])
 			{
-				LayAlong(Curve, A, B, PanelA, false, 2.0, H, true);
+				LayAlong(Curve, A, B, bSiding ? PanelSiding : PanelA, false, 2.0, H, !bSiding);
 				continue;
 			}
 			LayAlong(Curve, A, B, Bed, false, 2.0, H);
@@ -435,7 +442,8 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 			}
 			const double Toe = SleeperPitch;          // midway between the first two timbers
 			const double Heel = Toe + 3.0;
-			const double FrogBack = 1.3, FrogAhead = 1.6;
+			// How much of the inner rails the crossing replaces: the 26 degree one is 1.00 m behind its nose and 1.20 m ahead.
+			const double FrogBack = bHaveFrog26 ? 1.0 : 1.3, FrogAhead = bHaveFrog26 ? 1.2 : 1.6;
 
 			// 2. Rails. The outer (stock) rails run through; the inner rails run from the heel of the blades
 			// to the wing rails of the crossing and on from the ends of its vee.
@@ -523,7 +531,7 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 				const FWbRailFrame F0 = Road[0].FrameAt(Nose[0]);
 				const FWbRailFrame F1 = Road[1].FrameAt(Nose[1]);
 				const FVector NosePos = F0.O + F0.X * (SideSign * GaugeHalf);
-				AddRigid(Frog, FWbRailFrame::Along(NosePos, (F0.Y + F1.Y).GetSafeNormal(), FVector::UpVector), false, Seed + 21);
+				AddRigid(bHaveFrog26 ? Frog26 : Frog, FWbRailFrame::Along(NosePos, (F0.Y + F1.Y).GetSafeNormal(), FVector::UpVector), false, Seed + 21);
 				// 6. A check rail opposite the nose on each outer rail. The mesh sits inside a left-hand rail.
 				LayAlong(Road[0], Nose[0] - 1.0, Nose[0] + 1.0, CheckRail, !bOuter0Left, 2.0, Seed + 22);
 				LayAlong(Road[1], Nose[1] - 1.0, Nose[1] + 1.0, CheckRail, bOuter0Left, 2.0, Seed + 23);
@@ -552,6 +560,8 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 	Tunnels.Reset();
 	Stats = FStats();
 	for (const wb::present::StructureRun& Run : Geometry.structures) { if (Run.layer == wb::kLayerTunnel) { Tunnels.Add(Run); } }
+	bHaveSidingPanel = WbRail::FindMesh(PanelSiding) != nullptr;
+	bHaveFrog26 = WbRail::FindMesh(Frog26) != nullptr;
 
 	// Turnouts first: they say how much of each neighbouring trunk they take over.
 	TMap<int32, FVector2D> Trim;
@@ -588,19 +598,20 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 		const FVector2D* Tr = Trim.Find(li);
 		const double From = Tr ? FMath::Max(Tr->X, 0.0) : 0.0;
 		const double To = Curve.Length() - (Tr ? FMath::Max(Tr->Y, 0.0) : 0.0);
-		BuildPlain(Curve, From, To, Map, Hash(uint32(Line.id), uint32(Line.id >> 32)));
-		++Stats.Lines;
+		bSidingLine = false;
 		if (Line.kind == wb::present::LineKind::Trunk && !Line.closed)
 		{
-			// An end that no connection touches is the end of the line: it gets a buffer stop.
+			// An end that no connection touches is the end of the line: it gets a buffer stop, and the line is a siding.
 			for (int32 End = 0; End < 2; ++End)
 			{
 				const FVector Pos = End == 0 ? Curve.P[0] : Curve.P.Last();
 				bool bJoined = false;
 				for (const FVector& C : ConnEnds) { if (FVector::DistSquared(C, Pos) < 0.04) { bJoined = true; break; } }
-				if (!bJoined) { DeadEnds.Add({ Pos, End == 0 ? -Curve.T[0] : Curve.T.Last() }); }
+				if (!bJoined) { DeadEnds.Add({ Pos, End == 0 ? -Curve.T[0] : Curve.T.Last() }); bSidingLine = true; }
 			}
 		}
+		BuildPlain(Curve, From, To, Map, Hash(uint32(Line.id), uint32(Line.id >> 32)));
+		++Stats.Lines;
 	}
 	Flush(Owner);
 	Stats.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;

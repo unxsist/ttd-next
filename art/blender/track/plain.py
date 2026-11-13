@@ -65,7 +65,7 @@ def sleeper_ys(length):
     return [SPACING * (i + 0.5) for i in range(n)]
 
 
-def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=0.0065, name="bed"):
+def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=0.0085, name="bed", mat=None, tile=None, blots=False):
     """The ballast bed: a displaced grid over the cross-section. Stones come from the swatch's height map (low-passed for the vertices, the full
     map as the normal texture), so geometry and texture agree and both tile every 2 m. laps: the ballast banks up a little against the sleepers'
     sides at the standard sleeper positions. Sides: "plain" (shoulder) or "narrow" (deck or platform edge) for -X and +X."""
@@ -87,7 +87,7 @@ def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=
     X, Y = np.meshgrid(xs, ys)
     S = np.meshgrid(s, ys)[0]
     Z0 = np.meshgrid(z0, ys)[0]
-    U, Vv = S / kit.BALLAST_TILE_M + 0.5, Y / kit.BALLAST_TILE_M
+    U, Vv = S / kit.BALLAST_TILE_M + 0.5, Y / kit.BALLAST_TILE_M           # the geometry always follows ballast_fine's height: every bed has the same ends
     d = kit.sample_periodic(H["lp"], U, Vv) * amp                         # stones and clumps
     fade = np.clip((Z0 + 0.015) / 0.05, 0.0, 1.0)                         # nothing moves below the terrain
     wall = np.ones_like(X)                                               # a clean face against a wall: nothing moves in its last 5 cm
@@ -112,16 +112,17 @@ def build_bed(length=2.0, left="plain", right="plain", row=None, laps=True, amp=
     V = np.stack([Xo, Y, Zo], -1).reshape(-1, 3)
     nxc = len(xs)
     F, UV = [], []
-    uu, vv = U.reshape(-1), Vv.reshape(-1)
+    k_uv = kit.BALLAST_TILE_M / (tile or kit.BALLAST_TILE_M)                # a bed on another photograph (the siding's weedy ballast) has its own repeat
+    uu, vv = (U * k_uv).reshape(-1), (Vv * k_uv).reshape(-1)
     for i in range(ny):
         for j in range(nxc - 1):
             a, b, c, e = i * nxc + j, i * nxc + j + 1, (i + 1) * nxc + j + 1, (i + 1) * nxc + j
             F.append((a, b, c, e))
             UV += [(uu[a], vv[a]), (uu[b], vv[b]), (uu[c], vv[c]), (uu[e], vv[e])]
-    ob = shapes.from_arrays(name, V, F, UV, mat=BALLAST, part=name)
+    ob = shapes.from_arrays(name, V, F, UV, mat=mat or BALLAST, part=name)
     ob["cols"] = nxc
     ob["rows"] = ny + 1
-    kit.tint_array(ob, bed_weather(X, Y, U, Vv, left, right).reshape(-1, 3))
+    kit.tint_array(ob, bed_weather(X, Y, U, Vv, left, right, blots).reshape(-1, 3))
     return ob
 
 
@@ -134,35 +135,41 @@ def weather_at(x):
     return oil, rust
 
 
-def bed_weather(X, Y, U, Vv, left="plain", right="plain"):
-    """The bed's tint: uneven stone, the dark centre stripe, brown beside the rails, darker between the rails than at the shoulder, damp green at
-    the outer edge where the grass comes in. Everything is a function of x and of noise that repeats every 2 m along y, so the panels still tile."""
+def bed_weather(X, Y, U, Vv, left="plain", right="plain", blots=False):
+    """The bed's own tint: what the engine's shared weathering layer cannot know. Uneven stone from patch to patch; the foot of the shoulder dark
+    with cinders and ash (the cess side); on platform roads, oil blots where engines stand. The oil stripe, the rust beside the rails and the green
+    verge are NOT here: the engine's ballast class adds them by the distance across the track (docs/art/weathering.md, "The ground"), and baking
+    them too would apply them twice (kit.BAKE_GENERIC bakes them for a look without the engine). Everything repeats with the 2 m panel."""
     if not kit.WEATHER:
         return np.ones(X.shape + (3,))
     H = kit.ballast_height()
-    n1 = kit.sample_periodic(H["big"], U * 0.5 + 0.31, Vv)                 # patches about half a metre across
-    n2 = kit.sample_periodic(H["big"], U * 0.5 + 0.77, Vv + 0.5)
-    n3 = kit.sample_periodic(H["lp"], U * 0.25 + 0.13, Vv)                 # stone-sized
-    oil, rust = weather_at(X)
-    base = np.clip(0.92 + 0.055 * n1 + 0.02 * n3, 0.78, 1.0)                # uneven colour from stone to stone and patch to patch
-    between = np.clip((GAUGE / 2 + 0.25 - np.abs(X)) / 0.3, 0.0, 1.0)       # darker and browner between the rails
-    k_oil = oil * np.clip(0.62 + 0.3 * n2, 0.25, 1.0)
-    k_rust = rust * np.clip(0.75 + 0.3 * n1, 0.3, 1.0)
-    r = base * (1 - 0.07 * between) * (1 - 0.46 * k_oil) * (1 - 0.10 * k_rust)
-    g = base * (1 - 0.10 * between) * (1 - 0.47 * k_oil) * (1 - 0.26 * k_rust)
-    b = base * (1 - 0.15 * between) * (1 - 0.44 * k_oil) * (1 - 0.46 * k_rust)
-    edge = np.zeros_like(X)                                                 # the outer edge: damp, a little green, darker
+    n1 = kit.sample_periodic(H["big"], U * 0.5 + 0.31, Vv * 0.5)            # patches about a metre across, repeating every 2 m
+    n2 = kit.sample_periodic(H["big"], U * 0.5 + 0.77, Vv * 0.5 + 0.25)
+    base = np.clip(0.93 + 0.05 * n1, 0.8, 1.0)
+    r, g, b = base.copy(), base * (1 - 0.012 * np.clip(n2, -1, 1)), base * (1 - 0.03 * np.clip(n2, 0, 1))
+    cess = np.zeros_like(X)                                                 # cinders and ash at the foot of the shoulder
     for side, kind in ((-1, left), (1, right)):
         if kind == "plain":
-            edge = np.where(np.sign(X) == side, np.clip((np.abs(X) - 1.95) / 0.35, 0.0, 1.0), edge)
-    k_edge = edge * np.clip(0.6 + 0.5 * n2, 0.1, 1.0)
-    r *= 1 - 0.34 * k_edge
-    g *= 1 - 0.16 * k_edge
-    b *= 1 - 0.42 * k_edge
+            cess = np.where(np.sign(X) == side, np.clip((np.abs(X) - 1.93 - 0.06 * n1) / 0.16, 0.0, 1.0), cess)
+    k = cess * np.clip(0.78 + 0.22 * n2, 0.4, 1.0)
+    r *= 1 - 0.58 * k
+    g *= 1 - 0.585 * k
+    b *= 1 - 0.57 * k
+    if blots:                                                               # oil dropped by standing engines: dark blots down the four-foot
+        m = np.exp(-(X / 0.42) ** 2) * np.clip((n2 - 0.35) / 0.25, 0.0, 1.0)
+        for arr in (r, g, b):
+            arr *= 1 - 0.55 * m
+    if kit.BAKE_GENERIC:
+        oil, rust = weather_at(X)
+        k_oil = oil * np.clip(0.62 + 0.3 * n2, 0.25, 1.0)
+        k_rust = rust * np.clip(0.75 + 0.3 * n1, 0.3, 1.0)
+        r *= (1 - 0.46 * k_oil) * (1 - 0.10 * k_rust)
+        g *= (1 - 0.47 * k_oil) * (1 - 0.26 * k_rust)
+        b *= (1 - 0.44 * k_oil) * (1 - 0.46 * k_rust)
     return np.stack([r, g, b], -1)
 
 
-def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
+def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain", tile=None):
     """Loose top stones: individual facetted stones lying on the bed between the sleepers and along the shoulders, so the ballast has real
     silhouettes where it meets timber, light and grass. They stay clear of the panel's ends (nothing may straddle a joint), of the sleepers
     and of the rails. Same material as the bed; each samples its own patch of the ballast texture."""
@@ -176,7 +183,11 @@ def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
     idx = np.nonzero(ok)[0]
     # more of them along the shoulder break and beside the sleepers than out on the open top
     w = np.ones(len(idx))
-    w[np.abs(V[idx, 0]) > 1.55] = 2.2
+    near = np.full(len(idx), 9.0)
+    for yc in sleeper_ys(length):
+        near = np.minimum(near, np.abs(np.abs(V[idx, 1] - yc) - SLEEPER_W / 2))
+    w[(near < 0.09) & (np.abs(V[idx, 0]) < SLEEPER_L / 2)] = 2.4          # lying against the sleepers
+    w[np.abs(V[idx, 0]) > 1.5] = 2.6                                       # and along the shoulders
     w /= w.sum()
     rs = np.random.RandomState(seed * 7 + 19)
     pick = rs.choice(idx, size=min(count, len(idx)), replace=False, p=w)
@@ -186,11 +197,13 @@ def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
         dims = (sz * rng.uniform(0.9, 1.45), sz * rng.uniform(0.8, 1.2), sz * rng.uniform(0.55, 0.85))
         st = shapes.hull_rock(dims, points=9, cuts=1, seed=seed * 1000 + k, name=f"stone_{k}", flat_base=False)
         uvs, _ = kit.compat.active_uv_data(st)
-        kit.compat.set_uv_data(st, uvs / kit.BALLAST_TILE_M + np.array([rng.random(), rng.random()]))
+        kit.compat.set_uv_data(st, uvs / (tile or kit.BALLAST_TILE_M) + np.array([rng.random(), rng.random()]))
         st.matrix_world = (Matrix.Translation((V[i, 0], V[i, 1], V[i, 2] - dims[2] * 0.45)) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z")
                            @ Matrix.Rotation(rng.uniform(-0.3, 0.3), 4, "X"))
         v = rng.uniform(0.86, 1.0)
-        oil, rust = weather_at(V[i, 0]) if kit.WEATHER else (0.0, 0.0)
+        oil, rust = weather_at(V[i, 0]) if (kit.WEATHER and kit.BAKE_GENERIC) else (0.0, 0.0)
+        if kit.WEATHER and abs(V[i, 0]) > 1.98:                            # cinders at the foot of the shoulder
+            v *= rng.uniform(0.38, 0.6)
         v *= 1 - 0.4 * float(oil)
         kit.tint(st, (v * (1 - 0.08 * float(rust)), v * rng.uniform(0.96, 1.0) * (1 - 0.22 * float(rust)), v * rng.uniform(0.9, 1.0) * (1 - 0.4 * float(rust))))
         stones.append(st)
@@ -201,16 +214,18 @@ def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
 
 # ---------------------------------------------------------------- sleepers
 
-def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, name="sleeper", shade=None):
+def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, name="sleeper", shade=None, age="run"):
     """One timber sleeper, its length along X, centre at the origin, top at z = 0: sawn faces that are not quite straight, worn top arrises,
     drying splits running in from the ends (real grooves), creosote of its own shade. Timber from the trim sheet, end grain on the ends."""
     rng = random.Random(seed)
     e = length / 2
     xs = [-e, -e + 0.010, -e + 0.07, -e + 0.16, -e + 0.30, -e + 0.5, -0.45, 0.0, 0.45, e - 0.5, e - 0.30, e - 0.16, e - 0.07, e - 0.010, e]
     splits = []
+    p_split = {"new": 0.0, "run": 0.8, "old": 1.0}[age]
+    k_split = {"new": 0.0, "run": 1.0, "old": 1.7}[age]
     for end in (-1, 1):
-        if rng.random() < 0.8:
-            splits.append({"end": end, "c": rng.uniform(-0.07, 0.07), "reach": rng.uniform(0.16, 0.48), "depth": rng.uniform(0.016, 0.030), "w": rng.uniform(0.006, 0.011),
+        if rng.random() < p_split:
+            splits.append({"end": end, "c": rng.uniform(-0.07, 0.07), "reach": rng.uniform(0.16, 0.48) * min(k_split, 1.4), "depth": rng.uniform(0.016, 0.030) * k_split, "w": rng.uniform(0.006, 0.011) * k_split,
                            "drift": rng.uniform(-0.02, 0.02)})
         else:
             splits.append({"end": end, "c": rng.uniform(-0.05, 0.05), "reach": 0.0, "depth": 0.0, "w": 0.0, "drift": 0.0})
@@ -249,13 +264,32 @@ def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, na
     rs = np.random.RandomState(abs(seed * 31 + 5) % (2 ** 31))
     s = kit.ATLAS["strips"]["timber"]
     per = uv[:side_loops, 0]
-    band = rs.uniform(0.01, s["h_m"] - float(per.max()) - 0.01)
     out = np.zeros_like(uv)
     out[:side_loops, 0] = (uv[:side_loops, 1] + rs.uniform(0, kit.ATLAS_M)) / kit.ATLAS_M
-    out[:side_loops, 1] = kit.strip_v("timber", band, per)
     vi = np.empty(len(me.loops), np.int32)
     me.loops.foreach_get("vertex_index", vi)
     P = shapes.verts_of(ob)[vi]
+    bands = kit.ATLAS.get("timber_bands") or []
+    if len(bands) >= 3:
+        # the photograph is a row of sleeper faces: the top, each side and the underside take one face each, never a gap between two
+        seg = (np.arange(side_loops) // 4) % 11                          # which face of the section a loop belongs to
+        pick = rs.permutation(len(bands))
+        bt, b1, b2 = bands[pick[0]], bands[pick[1]], bands[pick[2]]
+        fy = np.clip((P[:side_loops, 1] + width / 2) / width, 0.0, 1.0)
+        fz = np.clip(-P[:side_loops, 2] / thick, 0.0, 1.0)
+        m_top = (seg >= 3) & (seg <= 8)
+        m_r = (seg == 1) | (seg == 2)
+        m_l = seg >= 9
+        m_b = seg == 0
+        vm = np.zeros(side_loops)
+        vm[m_top] = bt[0] + 0.014 + fy[m_top] * (bt[1] - bt[0] - 0.028)
+        vm[m_r] = b1[0] + 0.02 + fz[m_r] * min(thick, b1[1] - b1[0] - 0.04)
+        vm[m_l] = b2[0] + 0.02 + fz[m_l] * min(thick, b2[1] - b2[0] - 0.04)
+        vm[m_b] = b1[0] + 0.014 + fy[m_b] * (b1[1] - b1[0] - 0.028)
+        out[:side_loops, 1] = kit.strip_v("timber", 0.0, vm)
+    else:
+        band = rs.uniform(0.01, s["h_m"] - float(per.max()) - 0.01)
+        out[:side_loops, 1] = kit.strip_v("timber", band, per)
     for sl in (slice(side_loops, side_loops + (len(P) - side_loops) // 2), slice(side_loops + (len(P) - side_loops) // 2, len(P))):
         tile = rs.randint(0, 8)
         oy, oz = rs.uniform(0.03, 0.5 - width - 0.03), rs.uniform(0.03, 0.5 - thick - 0.03)
@@ -269,7 +303,7 @@ def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, na
     # what the running line does to it: an oil-dark centre, rust under and beside the chairs; each sleeper its own amount
     xs_v = shapes.verts_of(ob)[:, 0]
     oil, rust = weather_at(xs_v)
-    k_oil, k_rust = (rng.uniform(0.3, 0.6), rng.uniform(0.5, 1.0)) if kit.WEATHER else (0.0, 0.0)
+    k_oil, k_rust = (rng.uniform(0.3, 0.6), rng.uniform(0.5, 1.0)) if (kit.WEATHER and kit.BAKE_GENERIC) else (0.0, 0.0)
     col = np.asarray(shade, np.float64)[None, :] * np.ones((len(xs_v), 3))
     col *= (1 - k_oil * oil)[:, None]
     col *= np.stack([1 - 0.04 * k_rust * rust, 1 - 0.16 * k_rust * rust, 1 - 0.30 * k_rust * rust], -1)
@@ -298,11 +332,11 @@ def build_chair(seed=0, side=1, key=True, name="chair", wear=None):
     for bx, by in ((-0.128, -0.070), (-0.128, 0.070), (0.148, -0.072), (0.148, 0.072)):
         iron.append(kit.dome_bolt((bx + rng.uniform(-0.004, 0.004), by + rng.uniform(-0.003, 0.003), 0.024), 0.019, 0.019, "chair_bolt"))
     w = wear if wear is not None else rng.uniform(0.0, 1.0)
-    shade = 0.74 + 0.18 * w
+    shade = 0.50 + 0.26 * w          # oil and brake dust: darker and duller than the rail's rust, each chair its own amount
     for i, o in enumerate(iron):
         kit.box_map(o, "iron", "Y", seed * 17 + i)
-        dark = 0.72 if i > 4 else 1.0
-        kit.tint(o, (shade * dark, shade * 0.95 * dark, shade * 0.9 * dark))
+        dark = 0.7 if i > 4 else 1.0
+        kit.tint(o, (shade * dark, shade * 0.90 * dark, shade * 0.84 * dark))
     parts += iron
     if key:
         ky = rng.uniform(-0.024, 0.024)
@@ -311,8 +345,8 @@ def build_chair(seed=0, side=1, key=True, name="chair", wear=None):
         k.matrix_world = Matrix.Translation((0.0385, ky, 0.119)) @ Matrix.Rotation(math.radians(rng.uniform(-1.6, 1.6)), 4, "Z")
         shapes.apply_transform(k)
         kit.box_map(k, "white", "Y", seed * 17 + 9, end_strip="endgrain")
-        t = rng.uniform(0.84, 1.0)
-        kit.tint(k, (0.86 * t, 0.66 * t, 0.40 * t))      # oak, weathered more or less
+        t = rng.uniform(0.6, 1.0)
+        kit.tint(k, (0.70 * t, 0.55 * t, 0.36 * t))      # oak, grey with weather and dark with oil, more or less
         parts.append(k)
     ob = shapes.join(parts, name, part=name)
     shapes.set_material(ob, TRIM)
@@ -368,8 +402,9 @@ def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25,
     n = max(1, int(round((y1 - y0) / seg)))
     ys = np.linspace(y0, y1, n + 1)
     prof, is_top = rail_profile()
-    if not polished:
-        is_top = [False] * len(is_top)
+    # wheels run on the inner part of the head: only that band (about 3.5 cm, with the gauge corner) is bright; the field side stays brown
+    band = (16, 17, 18) if side > 0 else (13, 14, 15)
+    is_top = [polished and j in band for j in range(len(is_top))]
     rings = []
     for i, y in enumerate(ys):
         p = prof
@@ -500,12 +535,15 @@ def build_fishplates(side=1, y=1.0, seed=0, name="fishplate"):
 
 VARIANTS = {
     #        seed, sleeper width +-, skew deg, shade range, chair wear range, joint at
-    "a": {"seed": 11, "width": (0.250, 0.262), "skew": 0.5, "shade": (0.88, 1.0), "wear": (0.5, 1.0), "joint": None},
-    "b": {"seed": 23, "width": (0.236, 0.252), "skew": 1.1, "shade": (0.76, 0.93), "wear": (0.0, 0.6), "joint": None},
-    "c": {"seed": 37, "width": (0.244, 0.258), "skew": 0.8, "shade": (0.80, 0.98), "wear": (0.2, 0.9), "joint": 2 * SPACING},
-    "8m": {"seed": 53, "width": (0.236, 0.262), "skew": 1.0, "shade": (0.76, 1.0), "wear": (0.0, 1.0), "joint": 6 * SPACING},
+    "a": {"seed": 11, "width": (0.250, 0.262), "skew": 0.5, "shade": (0.80, 1.0), "wear": (0.5, 1.0), "joint": None},
+    "b": {"seed": 23, "width": (0.236, 0.252), "skew": 1.1, "shade": (0.76, 0.93), "wear": (0.0, 0.6), "joint": None, "ages": {"1": "new"}},
+    "c": {"seed": 37, "width": (0.244, 0.258), "skew": 0.8, "shade": (0.80, 0.98), "wear": (0.2, 0.9), "joint": 2 * SPACING, "ages": {"2": "old"}},
+    "8m": {"seed": 53, "width": (0.236, 0.262), "skew": 1.0, "shade": (0.76, 1.0), "wear": (0.0, 1.0), "joint": 6 * SPACING, "ages": {"3": "new", "7": "old", "10": "new"}},
     "deck": {"seed": 71, "width": (0.240, 0.258), "skew": 0.7, "shade": (0.76, 0.98), "wear": (0.2, 0.9), "joint": None},
     "platform": {"seed": 83, "width": (0.240, 0.258), "skew": 0.7, "shade": (0.76, 0.98), "wear": (0.2, 0.9), "joint": None},
+    # a yard road: old, split, silver sleepers, rails nobody has polished, weedy ballast
+    "siding": {"seed": 61, "width": (0.232, 0.262), "skew": 1.6, "shade": (0.9, 1.0), "wear": (0.0, 0.5), "joint": None, "age": "old", "ages": {"1": "run"},
+               "polished": False, "weedy": True},
     "platforms": {"seed": 97, "width": (0.240, 0.258), "skew": 0.7, "shade": (0.78, 0.98), "wear": (0.2, 0.9), "joint": None},
 }
 JOINT_GAP = 0.007
@@ -515,8 +553,14 @@ def build_sleeper_set(seed, yc, cfg, rng, chairs=True, key="s"):
     """A sleeper at y = yc with its two chairs, placed: returns [sleeper, chair_left, chair_right]."""
     w = rng.uniform(*cfg["width"])
     v = rng.uniform(*cfg["shade"])
-    shade = (v * rng.uniform(0.97, 1.0), v * rng.uniform(0.94, 1.0), v * rng.uniform(0.88, 1.0))
-    sl = build_sleeper(seed, width=w, name=f"sleeper_{key}", shade=shade)
+    age = (cfg.get("ages") or {}).get(key, cfg.get("age", "run"))
+    if age == "new":            # replaced last year: fresh creosote, dark and brown, sharp, no splits
+        shade = (0.50 * rng.uniform(0.95, 1.05), 0.40 * rng.uniform(0.95, 1.05), 0.31 * rng.uniform(0.95, 1.05))
+    elif age == "old":          # bleached silver-grey, deeply split
+        shade = (1.0, 0.99, 0.97)
+    else:
+        shade = (v * rng.uniform(0.97, 1.0), v * rng.uniform(0.94, 1.0), v * rng.uniform(0.88, 1.0))
+    sl = build_sleeper(seed, width=w, name=f"sleeper_{key}", shade=shade, age=age)
     skew = math.radians(rng.uniform(-cfg["skew"], cfg["skew"]))
     dx = rng.uniform(-0.02, 0.02)
     dz = rng.uniform(-0.004, 0.003)
@@ -534,19 +578,19 @@ def build_sleeper_set(seed, yc, cfg, rng, chairs=True, key="s"):
     return out
 
 
-def build_rails(length, joint=None, seed=0, chairs_at=None, cfg=None):
+def build_rails(length, joint=None, seed=0, chairs_at=None, cfg=None, polished=True):
     """Both rails for a panel, with fishplated joints at y = joint when given. chairs_at: also put chairs at these y (rails-only parts)."""
     rng = random.Random(seed)
     parts = []
     for side in (-1, 1):
         sh = rng.uniform(0.9, 1.0)
         if joint is None:
-            parts.append(build_rail(side, 0.0, length, seed=seed + side, name=f"rail_{'l' if side < 0 else 'r'}", shade=sh))
+            parts.append(build_rail(side, 0.0, length, seed=seed + side, name=f"rail_{'l' if side < 0 else 'r'}", shade=sh, polished=polished))
         else:
             parts.append(build_rail(side, 0.0, joint - JOINT_GAP / 2, cap1=True, seed=seed + side, seg=(joint - JOINT_GAP / 2) / round(joint / 0.25),
-                                    name=f"rail_{'l' if side < 0 else 'r'}_0", shade=sh))
+                                    name=f"rail_{'l' if side < 0 else 'r'}_0", shade=sh, polished=polished))
             parts.append(build_rail(side, joint + JOINT_GAP / 2, length, cap0=True, seed=seed + side + 7, seg=(length - joint - JOINT_GAP / 2) / round((length - joint) / 0.25),
-                                    name=f"rail_{'l' if side < 0 else 'r'}_1", shade=rng.uniform(0.9, 1.0)))
+                                    name=f"rail_{'l' if side < 0 else 'r'}_1", shade=rng.uniform(0.9, 1.0), polished=polished))
             parts.append(build_fishplates(side, joint, seed + side * 5, name=f"fishplate_{'l' if side < 0 else 'r'}"))
     if chairs_at:
         for i, yc in enumerate(chairs_at):
@@ -558,15 +602,19 @@ def build_rails(length, joint=None, seed=0, chairs_at=None, cfg=None):
     return parts
 
 
-def build_panel_parts(variant="a", length=2.0, bed=True, sleepers=True, rails=True, left="plain", right="plain", laps=True, stones=True):
+def build_panel_parts(variant="a", length=2.0, bed=True, sleepers=True, rails=True, left="plain", right="plain", laps=True, stones=True, blots=False):
     """The separate parts of a panel, for the geometry report: {"bed": ob, "sleepers": [...], "chairs": [...], "rails": [...]}."""
     cfg = VARIANTS[variant]
     rng = random.Random(cfg["seed"])
     out = {"bed": None, "sleepers": [], "chairs": [], "rails": []}
+    weedy = bool(cfg.get("weedy")) and kit.ATLAS.get("weedy")
+    bmat, btile = ("m_track_ballast_weedy", kit.WEEDY_TILE_M) if weedy else (BALLAST, None)
     if bed:
-        b = build_bed(length, left, right, laps=laps and sleepers)
+        b = build_bed(length, left, right, laps=laps and sleepers, mat=bmat, tile=btile, blots=blots)
         if stones:
-            st = scatter_stones(b, length, int(round(110 * length / 2.0)), cfg["seed"], left, right)
+            per2m = 240 if length <= 2.01 else 135          # the 8 m panel is the cheap one
+            st = scatter_stones(b, length, int(round(per2m * length / 2.0)), cfg["seed"], left, right, tile=btile)
+            shapes.set_material(st, bmat)
             b = shapes.join([b, st], "bed", part="bed")
         out["bed"] = b
     if sleepers:
@@ -575,7 +623,8 @@ def build_panel_parts(variant="a", length=2.0, bed=True, sleepers=True, rails=Tr
             out["sleepers"].append(sset[0])
             out["chairs"] += sset[1:]
     if rails:
-        out["rails"] = build_rails(length, cfg["joint"], cfg["seed"], chairs_at=None if sleepers else sleeper_ys(length), cfg=cfg)
+        out["rails"] = build_rails(length, cfg["joint"], cfg["seed"], chairs_at=None if sleepers else sleeper_ys(length), cfg=cfg,
+                                   polished=cfg.get("polished", True))
     return out
 
 
@@ -642,8 +691,8 @@ def bed_note(left, right):
     return {"bed_width_top": round(top[left] + top[right], 3), "bed_width_base": round(base[left] + base[right], 3), "bed_left": left, "bed_right": right}
 
 
-def panel_extra(length, left="plain", right="plain", joint=None, sleepers=True):
-    e = {"length": length, "rail_top": RAIL_TOP, "gauge": GAUGE, "sleeper_spacing": round(SPACING, 4) if sleepers else None,
+def panel_extra(length, left="plain", right="plain", joint=None, sleepers=True, age=0.45, traffic=1.0):
+    e = {"age": age, "traffic": traffic, "length": length, "rail_top": RAIL_TOP, "gauge": GAUGE, "sleeper_spacing": round(SPACING, 4) if sleepers else None,
          "sleeper_top": round(SLEEPER_TOP, 3), "tiles_along_y": True, "bend_loop_spacing": 0.25}
     e.update(bed_note(left, right))
     if sleepers:

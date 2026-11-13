@@ -12,7 +12,7 @@
   "max": [
    1.225,
    2.97,
-   2.5091
+   2.4176
   ]
  },
  "parts": [
@@ -54,29 +54,115 @@
    1.05
   ]
  },
- "tris": 24464,
+ "tris": 48452,
  "materials": [
-  "m_paint_grey",
-  "nosnow_black",
-  "m_coal",
+  "m_wood_grey",
+  "m_wood_bare",
   "m_wood",
+  "m_iron",
+  "m_coal",
+  "m_coal_bright",
+  "m_paint_scale",
+  "nosnow_black",
   "nosnow_steel"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2309840,
+ "bytes": 6920328,
  "problems": [],
  "notes": "Five-plank open wagon with a coal load (the load is part of the mesh: slot m_coal). Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_wheelset_a), exported with wagon_coal_a. The hand brake is on the +X side only. Every board is separate geometry; no textures, flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "wmask": {
+  "file": "wagon_coal_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 63.1,
+  "coverage": 0.513,
+  "area_m2": 135.21,
+  "borrowed_faces": 6604,
+  "seconds": 5.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.451,
+   0.109,
+   0.153,
+   0.288
+  ]
+ },
  "length_over_couplers": 6.0,
- "tris_all_parts_drawn": 36608,
+ "tris_all_parts_drawn": 60596,
  "material_params": {
-  "m_paint_grey": {
+  "m_wood_grey": {
    "base_color_linear": [
-    0.1946,
-    0.1946,
-    0.1746
+    0.1384,
+    0.1384,
+    0.1221
    ],
-   "roughness": 0.55,
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "m_wood_bare": {
+   "base_color_linear": [
+    0.3916,
+    0.2623,
+    0.1274
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.21,
+   "metallic": 0.0
+  },
+  "m_paint_scale": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.9,
    "metallic": 0.0
   },
   "nosnow_black": {
@@ -86,24 +172,6 @@
     0.0091
    ],
    "roughness": 0.5,
-   "metallic": 0.0
-  },
-  "m_coal": {
-   "base_color_linear": [
-    0.007,
-    0.007,
-    0.008
-   ],
-   "roughness": 0.55,
-   "metallic": 0.0
-  },
-  "m_wood": {
-   "base_color_linear": [
-    0.2086,
-    0.0976,
-    0.0369
-   ],
-   "roughness": 0.7,
    "metallic": 0.0
   },
   "nosnow_steel": {
@@ -142,5 +210,92 @@
  "rigid_span": 2.9,
  "shared_part_meshes": [
   "wagon_wheelset_a"
- ]
+ ],
+ "age": 0.8,
+ "surfaces": {
+  "m_wood_grey": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_bare": {
+   "texture": "sleeper_timber",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
 }

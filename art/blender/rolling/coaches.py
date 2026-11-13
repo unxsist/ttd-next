@@ -145,7 +145,7 @@ def side(layout):
             o.append(rs.box(X_BODY + 0.020, X_BODY + 0.030, dc - 0.16, dc + 0.16, zl, zl + 0.012, C, 0.003, "door_vent_louvre", "beading", frame="+X"))
         # the door's bump stop and the lock's brass escutcheon
         o.append(rs.revolve(rs.disc_profile(0.02, 0.0, 0.03), "X", (X_BODY + 0.006, d0 + 0.07, Z_WAIST - 0.30), 8, NB, "door_stop", "door_furniture"))
-        o.append(rs.box(X_BODY + 0.004, X_BODY + 0.016, d1 - 0.10, d1 - 0.05, Z_WAIST - 0.11, Z_WAIST - 0.045, BR, 0.003, "door_escutcheon", "door_furniture", frame="+X"))
+        o.append(rs.box(X_BODY + 0.0015, X_BODY + 0.0165, d1 - 0.10, d1 - 0.05, Z_WAIST - 0.11, Z_WAIST - 0.045, BR, 0.003, "door_escutcheon", "door_furniture", frame="+X"))
         hy = d1 - 0.075
         o.append(rs.revolve([(0, 0.0), (0.024, 0.0), (0.024, 0.012), (0.012, 0.02), (0.012, 0.045), (0, 0.045)], "X", (X_BODY + 0.008, hy, Z_WAIST + 0.0), 10, BR, "door_handle", "door_furniture"))
         o.append(rs.bar([(X_BODY + 0.05, hy - 0.05, Z_WAIST), (X_BODY + 0.05, hy + 0.05, Z_WAIST)], 0.012, 0.02, BR, 0.003, "door_handle_bar", "door_furniture"))
@@ -284,8 +284,8 @@ def body(variant):
                 o.append(rs.box(-X_BODY + 0.05, X_BODY - 0.05, min(a + d * 0.01, a + d * 0.15), max(a + d * 0.01, a + d * 0.15), Z_FLOOR + 0.40, Z_FLOOR + 1.22, "nosnow_seat", 0.03, "seat_back", "seats"))
                 # the luggage rack over the seat: a brass rail, a net, now and then a case or a hat box
                 yk = a + d * 0.30
-                o.append(rs.tube([(-X_BODY + 0.06, yk, Z_FLOOR + 1.60), (X_BODY - 0.06, yk, Z_FLOOR + 1.60)], 0.011, BR, 6, name="rack_rail", part="racks"))
-                o.append(rs.box(-X_BODY + 0.06, X_BODY - 0.06, min(a + d * 0.03, yk), max(a + d * 0.03, yk), Z_FLOOR + 1.565, Z_FLOOR + 1.575, "nosnow_cloth", 0.0, "rack_net", "racks"))
+                o.append(rs.tube([(-X_BODY + 0.03, yk, Z_FLOOR + 1.60), (X_BODY - 0.03, yk, Z_FLOOR + 1.60)], 0.011, BR, 6, name="rack_rail", part="racks"))
+                o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, min(a + d * 0.012, yk), max(a + d * 0.012, yk), Z_FLOOR + 1.565, Z_FLOOR + 1.575, "nosnow_cloth", 0.0, "rack_net", "racks"))
                 k_ = int(pr.randint(0, 4))
                 if k_ < 2:
                     xc = float(pr.uniform(-0.75, 0.75))
@@ -371,6 +371,7 @@ def bogie():
         yk = yc - sy * (R_W + 0.04)
         b += rs.both(rs.bar([(0.75, yk, 0.25), (0.75, yk, 0.80)], 0.028, 0.045, NB, 0.004, "brake_hanger", "bogie_brakes", up=(1, 0, 0)))
         b.append(rs.tube([(-0.80, yk, 0.26), (0.80, yk, 0.26)], 0.027, NB, 8, name="brake_beam", part="bogie_brakes"))
+        b.append(rs.box(-0.94, 0.94, yk - 0.03, yk + 0.03, 0.75, 0.82, NB, 0.006, "brake_bearer", "bogie_brakes"))      # the hangers hang from this, frame to frame
     b.append(rs.bar([(0.0, -half + R_W + 0.04, 0.26), (0.0, half - R_W - 0.04, 0.26)], 0.016, 0.05, NB, 0.003, "brake_pull_rod", "bogie_brakes"))
     pts = fit.row((0.955, -half - 0.38, 0.79), (0.955, half + 0.38, 0.79), 0.10)
     for yy in (-half, half):
@@ -433,8 +434,9 @@ def main():
         meshes, entries = build_parts()
         rep = None
         if "noreport" not in args:
-            rep = kit.report(variant, body_objs, meshes, entries, budget=120000)
+            rep = kit.report(variant, body_objs, meshes, entries, budget=150000)      # the contract: a coach 150k, bogies included
         tell_story(body_objs, variant)
+        story.oil_running_gear(meshes, R_W)
         ob = rs.finish(body_objs, variant)
         note = NOTES if variant == "coach_a" else NOTES + " coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail)."
         # the shared bogie and wheelset meshes are exported once, with coach_a

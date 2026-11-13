@@ -17,18 +17,47 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 884,
+ "tris": 500,
  "materials": [
   "m_stone_rubble",
   "m_stone_ashlar",
-  "m_plaster",
+  "m_ashlar_trim",
   "m_paint"
  ],
  "vertex_color": true,
  "textures": 9,
- "bytes": 16075172,
+ "bytes": 17316132,
  "problems": [],
  "notes": "An 8 m stone wall segment with a 2.4 m gateway in the middle: ashlar piers and a white five-bar field gate standing a little open. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
+ "wmask": {
+  "file": "prop_village_gate_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 71.4,
+  "coverage": 0.72,
+  "area_m2": 37.09,
+  "borrowed_faces": 0,
+  "seconds": 1.7,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.582,
+   0.01,
+   0.175,
+   0.187
+  ]
+ },
  "footprint_m": null,
- "made_by": "art/blender/village"
+ "made_by": "art/blender/village",
+ "suggested_age": 0.55
 }

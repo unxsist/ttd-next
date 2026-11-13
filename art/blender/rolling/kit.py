@@ -384,7 +384,7 @@ def review(asset_id, scene_objs, args, shots=("far", "near"), length=10.0, az=22
     which rakes across from the left and lights the side."""
     want = args.get("shots")
     if want:
-        shots = tuple(s for s in want.split(",") if s)
+        shots = tuple(s for s in want.split(",") if s in wb.SHOTS)
     if "norender" in args:
         return
     if args.get("render-only") and asset_id not in args["render-only"].split(","):

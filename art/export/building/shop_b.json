@@ -13,9 +13,9 @@
    -0.25
   ],
   "max": [
-   3.4005,
    3.4,
-   9.963
+   3.4,
+   9.6965
   ]
  },
  "parts": [],
@@ -26,32 +26,67 @@
    0.12
   ],
   "chimney_a": [
-   -0.0755,
-   2.6863,
-   9.917
+   -0.0868,
+   2.6707,
+   9.6965
   ]
  },
- "tris": 15202,
+ "tris": 11174,
  "materials": [
-  "m_plaster",
+  "m_plaster_ochre",
+  "m_ashlar_trim",
   "m_brick_red",
   "m_paint",
   "m_cobble",
   "glass_window",
+  "m_timber_bare",
   "nosnow_interior",
-  "m_roof_slate",
+  "m_brass",
   "m_matte",
+  "m_iron",
+  "m_roof_slate",
+  "m_roof_slate_plain",
+  "m_roof_clay_plain",
   "nosnow_under",
   "m_timber"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 26890688,
+ "textures": 27,
+ "bytes": 48039160,
  "problems": [],
  "notes": "Shop with a display window, a fascia with no lettering and a striped awning; paved forecourt instead of a garden. Anchors: door, chimney_a. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "shop_b_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 35.2,
+  "coverage": 0.507,
+  "area_m2": 430.17,
+  "borrowed_faces": 865,
+  "seconds": 12.4,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.441,
+   0.027,
+   0.199,
+   0.453
+  ]
+ },
  "footprint_m": [
   7.0,
   7.0
  ],
- "made_by": "art/blender/village"
+ "made_by": "art/blender/village",
+ "suggested_age": 0.62
 }

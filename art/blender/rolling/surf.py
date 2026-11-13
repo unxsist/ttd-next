@@ -29,7 +29,7 @@ SURFACES = {
     "m_paint_black": (PAINT, 0.55, 0.18, 1.0, False),
     "m_paint_black_matt": ("cinder_ash", 0.55, 0.30, 0.6, False),
     "m_paint_red": (PAINT, 0.70, 0.14, 1.0, False),
-    "m_paint_claret": ("sleeper_timber", 0.50, 0.32, 0.8, False),     # coach panels: the grain of the wood through paint and varnish
+    "m_paint_claret": ("sleeper_timber", 0.36, 0.30, 0.8, False),     # coach panels: the grain of the wood through paint and varnish
     "m_paint_cream": ("sleeper_timber", 0.26, 0.28, 0.8, False),
     "m_paint_grey": ("timber_weathered", 0.75, 1.0, 0.8, False),
     "nosnow_wheel_green": (PAINT, 0.70, 0.18, 1.0, False),
@@ -41,7 +41,7 @@ SURFACES = {
     "m_iron": (PAINT, 0.55, 0.35, 1.2, False),
     "m_wood_dark": ("timber_dark", 0.80, 1.0, 0.8, False),
     "nosnow_interior": ("timber_dark", 0.60, 0.8, 0.6, False),
-    "m_coal": ("coal", 0.90, 1.6, 1.0, False),
+    "m_coal": ("coal", 0.90, 1.6, 0.6, False),
     "m_coal_bright": ("coal", 0.90, 1.2, 0.6, False),
 }
 
@@ -121,7 +121,7 @@ def dress(on=True, vertex_colour=True):
     multiply, the way the game's master materials will. Call it AFTER exporting: the exported materials are plain factors."""
     from weather.nodes import B
     for m in bpy.data.materials:
-        if not m.get("rs"):
+        if not m.get("rs") or m.name not in S.MATERIALS or "wx_original" in m:      # (the weathering preview's copies carry the flag too)
             continue
         slot = m.name
         nt = m.node_tree

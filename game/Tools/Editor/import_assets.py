@@ -40,11 +40,15 @@ sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
 from content_lib import (ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, TEX, TEXTURE_DIR, get_or_create, import_file, import_texture,  # noqa: E402
                          load, log, make_instance)
+import wb_life  # noqa: E402
 import wb_weather  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
 KIT = f"{TEX}/Kit"
 WEATHER_EXPORT = os.path.join(wb_weather.WEATHER_DIR, "export")
+# WB_EXTRA_EXPORT: more export roots (separated by ";"), laid out like C:\\ttd\\export. For pipeline fixtures that must
+# never sit among the art (game/Tools/Life/vat_test_bake.py).
+EXTRA_EXPORT = [d for d in os.environ.get("WB_EXTRA_EXPORT", "").split(";") if d and os.path.isdir(d)]
 # WB_MANIFEST: write the manifest somewhere else (an import running in a second checkout writes the first one's).
 MANIFEST = os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
 STATE = os.path.join(os.path.dirname(MANIFEST), "import_state.json")
@@ -71,11 +75,11 @@ def material_rev():
         return MATERIAL_REV + "/" + hashlib.md5(f.read()).hexdigest()[:8]
 
 
-def pick_source(category, asset_id):
+def pick_source(category, asset_id, root=EXPORT_DIR):
     """(glb, sidecar path, mask png or None, 'mirror' or 'original')."""
-    orig = os.path.join(EXPORT_DIR, category, asset_id + ".glb")
+    orig = os.path.join(root, category, asset_id + ".glb")
     mirror = os.path.join(WEATHER_EXPORT, category, asset_id + ".glb")
-    use_mirror = os.path.exists(mirror) and (not os.path.exists(orig) or os.path.getmtime(mirror) >= os.path.getmtime(orig))
+    use_mirror = root == EXPORT_DIR and os.path.exists(mirror) and (not os.path.exists(orig) or os.path.getmtime(mirror) >= os.path.getmtime(orig))
     glb = mirror if use_mirror else orig
     return glb, glb[:-4] + ".json", "mirror" if use_mirror else "original"
 
@@ -248,6 +252,9 @@ def shared_texture(tex, slot, role, image_hash):
 
 def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, part_of, fresh):
     """One instance of a master per slot: the slot's textures and factors, and its weathering."""
+    # Animated life (wb_life.py): every slot plays the asset's vertex animation textures.
+    vat = sidecar.get("vat")
+    vat_pos, vat_nrm = wb_life.import_vat(asset_id, os.path.dirname(glb), vat) if vat else (None, None)
     slots = mesh.get_editor_property("static_materials")
     low_id = asset_id.lower()
     in_file = read_glb_materials(glb, hash_images=fresh)
@@ -271,6 +278,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         no_snow = master_name == "M_AssetNoSnow"
         if master_name in ("M_Asset", "M_AssetNoSnow") and asset_id.startswith("track_"):
             master_name = "M_AssetBend"        # the railway curves track parts in the vertex shader (custom data 2..6)
+        if vat:
+            master_name = "M_Life"             # custom data 2..6 are the clip rows here
         src = in_file.get(name) or in_file.get(name.replace("_", ".")) or {}
         textures = texture_params(current)
         if fresh:
@@ -301,6 +310,9 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
             scalars["Evergreen"] = 1.0 if evergreen else 0.0
             scalars["CanBlossom"] = 1.0 if any(w in low_id or w in name.lower() for w in BLOSSOM_WORDS) else 0.0
         params = {k: textures[k] for k in ("BaseColor", "Normal", "ORM") if k in textures}
+        if vat:
+            params["VatPos"], params["VatNrm"] = vat_pos, vat_nrm
+            vectors["VatSize"] = (float(vat["verts"]), float(vat["rows"]), 0.0, 0.0)
         if master_name in WEATHERED_MASTERS:
             cls, class_vectors = wb_weather.class_parameters(name, category)
             traffic = sidecar.get("traffic")
@@ -344,7 +356,7 @@ def clean_folder(folder, asset_id, drop):
             pass
 
 
-def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask):
+def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask, sidecar=None):
     if EAL.does_directory_exist(folder):
         EAL.delete_directory(folder)
     assets = import_file(glb, folder)
@@ -364,13 +376,27 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask):
     # drawn has the generated one. Nothing here is lit by lightmaps, so the generation is switched off and the mesh
     # built again. (The one way found to avoid the second build is an Interchange pipeline override; its default glTF
     # pipeline assets are not where the documentation puts them in 5.8.)
-    if has_mask:
+    vat = (sidecar or {}).get("vat")
+    if has_mask or vat:
         build = SMES.get_lod_build_settings(mesh, 0)
-        if build.get_editor_property("generate_lightmap_u_vs"):
+        # The vat layer is UV channel 1 too, and its u must come through exactly: one texel is one vertex, and a
+        # half-float u cannot tell 4096 columns apart.
+        if build.get_editor_property("generate_lightmap_u_vs") or (vat and not build.get_editor_property("use_full_precision_u_vs")):
             build.set_editor_property("generate_lightmap_u_vs", False)
+            if vat:
+                build.set_editor_property("use_full_precision_u_vs", True)
             SMES.set_lod_build_settings(mesh, 0, build)
-    # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     settings = mesh.get_editor_property("nanite_settings")
+    if vat:
+        # Animated life is drawn without Nanite: Nanite simplifies a mesh into new vertices whose u no longer names a
+        # column of the textures, so a figure would fall apart as it gets small on screen. The figures are 3,000
+        # triangles; plain instancing draws thousands.
+        if settings.get_editor_property("enabled"):
+            settings.set_editor_property("enabled", False)
+            mesh.set_editor_property("nanite_settings", settings)
+        wb_life.extend_bounds(mesh, sidecar, vat)
+        return mesh
+    # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     if not settings.get_editor_property("enabled"):
         settings.set_editor_property("enabled", True)
         mesh.set_editor_property("nanite_settings", settings)
@@ -427,16 +453,17 @@ def main():
 
     # Everything there is, and every sidecar (a part's ground height comes from its parent's sidecar).
     todo, sidecars = [], {}
-    for category in sorted(os.listdir(EXPORT_DIR)):
-        cat_dir = os.path.join(EXPORT_DIR, category)
-        if not os.path.isdir(cat_dir):
-            continue
-        for f in sorted(os.listdir(cat_dir)):
-            if f.endswith(".glb"):
-                asset_id = f[:-4]
-                glb, side_path, origin = pick_source(category, asset_id)
-                sidecars[asset_id] = read_sidecar(side_path)
-                todo.append((category, asset_id, glb, side_path, origin))
+    for root in [EXPORT_DIR] + EXTRA_EXPORT:
+        for category in sorted(os.listdir(root)):
+            cat_dir = os.path.join(root, category)
+            if not os.path.isdir(cat_dir):
+                continue
+            for f in sorted(os.listdir(cat_dir)):
+                if f.endswith(".glb"):
+                    asset_id = f[:-4]
+                    glb, side_path, origin = pick_source(category, asset_id, root)
+                    sidecars[asset_id] = read_sidecar(side_path)
+                    todo.append((category, asset_id, glb, side_path, origin))
     parts = collect_parts(sidecars)
 
     def save():
@@ -456,6 +483,8 @@ def main():
         folder = f"{ASSETS}/{category}/{asset_id}"
         mesh_path = f"{folder}/SM_{asset_id}"
         want = {"src": glb, "glb": file_sig(glb), "side": file_sig(side_path), "mask": file_sig(mask_png), "mat": rev, "imp": IMPORT_REV}
+        if sidecar.get("vat"):
+            want["vat"] = [file_sig(os.path.join(os.path.dirname(glb), sidecar["vat"].get(k, ""))) for k in ("pos", "nrm")] + [wb_life.REV]
         have = state.get(asset_id) or {}
         exists = EAL.does_asset_exist(mesh_path)
         mesh_ok = exists and not force and have.get("src") == glb and have.get("glb") == want["glb"] and have.get("imp") == IMPORT_REV
@@ -472,7 +501,7 @@ def main():
             continue
         try:
             fresh = not mesh_ok
-            mesh = import_mesh(category, asset_id, glb, folder, mesh_path, bool(mask_png)) if fresh else load(mesh_path)
+            mesh = import_mesh(category, asset_id, glb, folder, mesh_path, bool(mask_png), sidecar) if fresh else load(mesh_path)
             if mesh is None:
                 failed += 1
                 continue
@@ -489,7 +518,8 @@ def main():
             continue
         entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": dict(sidecar, wx=wx), "source": origin,
                  "weather": {"mask": bool(mask_png), "classes": classes}}
-        axes = axis_mapping(sidecar, mesh)
+        # (An animated mesh's bounds are those of all its clips, not of the rest pose.)
+        axes = axis_mapping({"bounds": sidecar["vat"].get("bounds")} if sidecar.get("vat") else sidecar, mesh)
         if axes:
             entry["axes"] = axes
             mappings[axes["mapping"]] = mappings.get(axes["mapping"], 0) + 1

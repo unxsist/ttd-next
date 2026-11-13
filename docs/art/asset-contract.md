@@ -200,6 +200,53 @@ will and films them). Where the build adds to or departs from the text above:
   tagged with the bone that owns them; skin weights come from that ownership, smoothed over the
   mesh, and a small numpy skeleton (feet placed, legs solved by two-bone IK) poses it. The files
   are exactly what this section describes; only the route to them differs.
+### In the engine (added by the life engineer, 13 November)
+
+What the import and the game do with an animated asset, and what that asks of the art. Code:
+`game/Tools/Editor/wb_life.py` (import, the master `M_Life`), `game/Source/Waybill/*/WbLife*`.
+
+- **No Nanite, exact UVs.** Nanite simplifies a mesh into new vertices whose `vat` u no longer
+  names a column, so a figure would fall apart as it gets small; animated meshes are imported
+  without it, with full-precision UVs (a half-float u cannot tell 4,096 columns apart) and no
+  generated lightmap UVs. There are no automatic levels of detail for the same reason. 2,900
+  triangles a figure is fine for the 440 alive on Hollowbrook (measured: section "Cost" of
+  `game/README.md`); for thousands, a `<id>_lod1.glb` of a few hundred triangles whose `vat`
+  layer points at the columns of the full mesh would be the way, and nothing else changes.
+- **The `vat` layer must be the second UV layer** (glTF `TEXCOORD_1`). An animated asset
+  therefore carries no `wmask` layer. Bounds: the mesh's bounds are extended to `vat.bounds`.
+- **Rows blend linearly**, so the extra row per clip matters exactly as written above. The
+  engine blends from one clip to the next over about a third of a second and gives every
+  instance its own phase and pace (0.9 to 1.1 of the clip's own).
+- **Clips the engine uses**, by name: `idle`, `walk`, `run`, `talk`, `sit`, `drive`, `wave`,
+  `step_up`, `push`, `work_*` (the first one an asset has), `graze`, `trot`, `lie`, `swim`,
+  `dabble`, `waddle`, `fly`, `glide`, `perch`, `peck`. A missing clip falls back to the nearest
+  thing the asset has (`talk` to `idle`, `trot` and `run` to `walk`, `drive` to `sit`); an
+  asset without `walk` is never moved. An animated asset that is neither person nor animal
+  (the washing) plays its first clip for ever.
+- **`step_up`** is played once, from 1.90 m off the track centre facing the coach, and the
+  figure is then out of sight; the engine relies on the clip's own advance and does not read
+  `advance_m` and `rise_m`. There is no clip for getting down: whoever alights appears on the
+  platform's edge at a door and walks off.
+- **`stride_m` is honoured on any clip**, a work clip too: the mower advances by his stride
+  per loop, up a swath and back. `fly` and `glide` give the birds their speed the same way.
+- **Seated figures** (origin on the ground under the hips): the engine reads `seat_height`
+  from the sidecar (0.46 m if absent) and puts the origin that far below a seat anchor.
+- **Who is drawn as what.** The map places `person_man_*` and `person_woman_*` and one kind of
+  horse; the engine casts the specialised figures by what a placed figure is doing there, and
+  looks for these ids: `person_smith_a` (at a smithy), `person_angler_a` (a man alone at the
+  water), `person_mower_a` (on meadow), `person_farmhand_a` (on a crop), `person_labourer_a`
+  (on a gravel yard), `person_traveller_a`/`_b` (some of a platform's crowd), `person_driver_a`
+  (the carter, on his cart's `seat`), `animal_horse_c` (a horse at grass), `animal_rook_a`
+  (flocks over the fields) and `animal_starling_a` (roosts by the line). Rename one and it is
+  no longer cast.
+- **Anchors the engine reads:** a cart's `hitch` and `seat`, a building's `door*` (one above
+  1 m opens onto a platform), the footbridge's `stair_foot_w`/`_e` (it assumes the flights rise
+  toward +Y to a deck at z = 5.5 m, crossing at y = 2.57 m), a road bridge's `road_a`, `road_b`
+  and `crown`. **Wanted:** `door_*` anchors on the coaches (the engine now assumes a door 1.7 m
+  in from each end on the platform side) and a `stair_top_*` pair on the footbridge.
+- **Hens** (`animal_hen_a`) are not on the map: the engine keeps three to six about the door of
+  every farmhouse and barn. **Not used yet:** `animal_dog_a` (the map places none; he belongs
+  with the shepherd or a farm).
 
 ## Materials and textures
 

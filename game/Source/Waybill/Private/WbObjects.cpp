@@ -1,6 +1,7 @@
 #include "WbObjects.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbLife.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -135,6 +136,9 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	UStaticMesh* Cone = bMarkers ? LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")) : nullptr;
 	UMaterialInterface* MarkerMaterial = bMarkers ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker")) : nullptr;
 	int32 Placed = 0;
+	// The people, animals and birds that can move are drawn by the life system, not as placed meshes.
+	AWbLife* Life = AWbLife::Get(this);
+	int32 Alive = 0;
 
 	for (const FWbPlacement& P : Placements)
 	{
@@ -155,6 +159,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
 		}
 		Ground += P.Lift;
+		if (Life && Life->Claim(P, Ground)) { ++Alive; continue; }
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
 		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
 		const FTransform Transform(Rotation, Location, FVector(P.Scale));
@@ -343,7 +348,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	TArray<FString> MissingList;
 	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }
 	MissingList.Sort();
-	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %d handed to the life system, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), Alive, (FPlatformTime::Seconds() - T0) * 1000.0);
 	if (MissingList.Num() > 0)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: objects without an asset yet (%s): %s"), bMarkers ? TEXT("drawn as markers") : TEXT("not drawn; -markers shows boxes"), *FString::Join(MissingList, TEXT(", ")));

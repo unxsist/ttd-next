@@ -65,6 +65,28 @@ Camera (interactive): drag with the left or middle button to pan, right button t
 tilt, wheel to zoom, WASD or arrows to pan, Q and E to rotate, R and F to tilt, Z and X to zoom,
 Shift for speed, Home for the default view.
 
+## The ambient life
+
+`AWbLife` (`Source/Waybill/Public/WbLife.h`) makes the map's people, animals and birds live:
+presentation only, derived from the map, on the game clock. `AWbObjects::Build` offers it every
+placement; it takes those whose asset has vertex animation and leaves the rest standing.
+
+| | |
+|---|---|
+| After a merge | `tools/buildpc/ue-materials.sh` (or `ue-editor-python.sh game/Tools/Editor/life_materials.py` for `M_Life` alone), then `tools/buildpc/ue-import.sh life/` |
+| Start options | `-nolife` (everything placed and still, as before), `-lifestandin` (testing: a figure without clips borrows an animated one of its family) |
+| Tuning | `life.min_px` 3 (a figure fewer pixels tall holds its rest pose and costs no texture read), `life.shadows` 1, `life.preroll_s` 60 (how long everybody has been about before the first frame), `life.catchup_s` 40 (how much of a film cut's skipped time is lived through), `life.flocks` 1 |
+| Review | `-gallery=person_man_a` plays every clip of an asset in turn and walks its locomotion clips up and down a line; `tools/life/clips.sh` records each place of `Content/Data/shots/life.txt` |
+| Log | every 5 s: how many alive, walking, out of sight, the cost of its three parts per frame, and where a cart, a footbridge crossing or a flock is to be seen |
+| Fixture | `Tools/Life/vat_test_bake.py` bakes a crude walk onto any static figure in the contract's format (never art; import it with `WB_EXTRA_EXPORT`) |
+
+Cost at the default game camera on Hollowbrook (measured with 440 alive from 39 meshes; the map now
+has 506 from 37: 2560 x 1440, editor
+binary, Blender jobs on the same machine, 13 November): game thread 0.25 to 0.4 ms a frame by its
+own timers (steps 0.08 to 0.2, poses 0.05, handing the instances over 0.1) and 3.3 to 3.6 ms
+against 3.3 for the whole frame with `-nolife`; GPU 15.3 ms against 15.1 (median), shadows
+included. A route costs 0.3 to 1 ms on the step it is planned (two a second). A packaged build on
+a quiet machine is still owed.
 Interface (interactive): click a train, the station or a house to open its window (a drag is the
 camera's); H hides the world labels, C follows the train of the front window, L lines, V vehicles,
 B finances, Space and + - for time, F1 Why?, P postcard mode, Esc puts away the smallest thing.

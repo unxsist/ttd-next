@@ -11,6 +11,7 @@
   M_Asset, M_AssetNoSnow, M_Glass, M_Foliage, M_Emit    masters for imported assets (slot prefixes)
   MPC_Weather, MF_Weathering_*   the weathering layer of the opaque and glass masters (wb_weather.py)
   M_Marker              plain boxes for map objects whose asset does not exist yet
+  M_Life                people, animals and birds that move: vertex animation textures per instance (wb_life.py)
 
 Textures come from the world library on the build PC (C:\\ttd\\textures\\world, see art/2d/world/README.md).
 Run: tools/buildpc/ue-editor-python.sh game/Tools/Editor/build_materials.py
@@ -27,6 +28,7 @@ from content_lib import (ASSET_TOOLS, EAL, F1, F2, F3, GEN, MAT, MEL, MP, TEX, T
                          import_texture, load, log, make_instance, struct)
 import wb_ground  # noqa: E402
 import wb_hlsl  # noqa: E402
+import wb_life  # noqa: E402
 import wb_weather  # noqa: E402
 
 S = unreal.MaterialSamplerType
@@ -264,6 +266,7 @@ def main():
     build_emit()
     build_foliage(mpc, surface, foliage)
     build_marker()
+    wb_life.build_life(asset_inputs)
     wb_ground.build_ground_cover(mpc, arrays, covers)
     build_cloud()
     log("BUILD_MATERIALS_OK")

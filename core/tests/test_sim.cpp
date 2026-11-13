@@ -3,6 +3,8 @@
 
 #include "test_util.h"
 
+#include "wb/present/object.h"
+
 using namespace wb;
 
 namespace {
@@ -523,6 +525,34 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
         if (oid.rfind("tree_", 0) == 0 || oid.rfind("bush_", 0) == 0) ++growing;
     }
     WB_EXPECT(growing >= 3400 && growing <= 4600);
+    // Structures fit their sites. The weir is the real thing: modules in a row along the crest
+    // with a bank end at either side. The stone road bridge springs 1.9 m below its road, so
+    // the lane must cross at least 2.5 m above the river.
+    int weir_modules = 0;
+    int weir_ends = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const std::string& oid = w.content->objects[o.type].id;
+        if (oid == "weir_a") ++weir_modules;
+        if (oid == "weir_end_a" || oid == "weir_end_a_m") ++weir_ends;
+        if (oid == "weir_a" || oid == "weir_end_a" || oid == "weir_end_a_m") {
+            WB_EXPECT_EQ(o.rot, 1); // the water falls east
+            WB_EXPECT_EQ(m.tile(o.x_mm / kTileMm, min_of(o.y_mm / kTileMm, 63)).water_level, 3); // it stands in the pond's tiles and takes the pond's level
+        }
+        if (oid == "bridge_road_stone_a") {
+            const i32 tx = o.x_mm / kTileMm;
+            const i32 row = o.y_mm / kTileMm; // the corner row under the crown
+            const i32 water = m.tile(tx, row).water_level;
+            WB_EXPECT(m.corner(tx, row - 1) == m.corner(tx, row + 1));       // the lane is level across it
+            WB_EXPECT(m.corner(tx, row - 1) == m.corner(tx + 1, row - 1));
+            WB_EXPECT(m.corner(tx, row - 1) - water >= 3);
+            WB_EXPECT(m.corner(tx, row) < water);                           // and there is water under the arch
+            WB_EXPECT(present::road_bridge_level_m(m, o, w.content->objects[o.type]) == m.corner(tx, row - 1)); // what the renderer is told
+        }
+    }
+    WB_EXPECT(weir_modules >= 4 && weir_modules <= 6);
+    WB_EXPECT_EQ(weir_ends, 2);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

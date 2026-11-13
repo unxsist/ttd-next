@@ -79,7 +79,12 @@ object prop_life_barrels    prop height 1
 # bridge_road_stone_a: one 8 m arch (the asset) in the middle of its two tiles; the lane runs on
 # the banks for 4 m either side of it. The road runs along Y at rotation 0.
 object bridge_road_stone_a  structure footprint 1 2 height 2 water
-object weir_a               structure height 1 water           # NO ASSET YET
+# weir_a: an 8 m module that chains. The crest runs along the asset's X, the water falls towards
+# its -Y (so at rotation 1 it falls east), and the origin is on the crest line at the upper water
+# level. weir_end_a closes the +X end against the bank, weir_end_a_m (its mirror) the -X end.
+object weir_a               structure height 1 water
+object weir_end_a           structure height 2 water
+object weir_end_a_m         structure height 2 water
 object prop_life_rowboat    prop height 1 water
 object prop_life_punt       prop height 1 water
 object prop_life_jetty      prop height 1 water

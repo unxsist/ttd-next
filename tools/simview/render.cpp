@@ -348,9 +348,14 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
             cv.rect(ob.x - (along_y ? 3.2 : hx), ob.y - (along_y ? hy : 3.2), ob.x + (along_y ? 3.2 : hx), ob.y + (along_y ? hy : 3.2), rgb(150, 142, 126), 1.0);
             cv.rect(ob.x - (along_y ? 2.6 : hx), ob.y - (along_y ? hy : 2.6), ob.x + (along_y ? 2.6 : hx), ob.y + (along_y ? hy : 2.6), rgb(176, 168, 154), 1.0);
         } else if (has(t.id, "weir")) {
-            const bool along_y = (ob.o->rot & 1) == 0;
-            cv.capsule(ob.x - (along_y ? 0 : 4.0), ob.y - (along_y ? 4.0 : 0), ob.x + (along_y ? 0 : 4.0), ob.y + (along_y ? 4.0 : 0), 0.9, rgb(226, 236, 232), 0.95);
-            cv.capsule(ob.x - (along_y ? 0 : 4.0), ob.y - (along_y ? 4.0 : 0), ob.x + (along_y ? 0 : 4.0), ob.y + (along_y ? 4.0 : 0), 0.35, rgb(140, 134, 122), 1.0);
+            // The crest runs along the asset's X, turned by the rotation; the water falls towards its -Y.
+            const double turn = ((ob.o->rot & 3) * 90.0 + ob.o->fine * (90.0 / 64.0)) * kPiD / 180.0;
+            const double cx = 4.0 * std::cos(turn);
+            const double cy = 4.0 * std::sin(turn);
+            const double fx = std::sin(turn); // downstream
+            const double fy = -std::cos(turn);
+            cv.capsule(ob.x - cx + fx * 1.6, ob.y - cy + fy * 1.6, ob.x + cx + fx * 1.6, ob.y + cy + fy * 1.6, 1.3, rgb(226, 236, 232), 0.9); // white water below it
+            cv.capsule(ob.x - cx, ob.y - cy, ob.x + cx, ob.y + cy, has(t.id, "end") ? 0.9 : 0.45, rgb(140, 134, 122), 1.0);
         }
     }
 
@@ -1197,6 +1202,7 @@ void render_oblique(const Snapshot& snap, const ViewOptions& view, Image& out) {
         else if (has(id, "duck")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 0.25, 0.15, 0.25, rgb(246, 246, 240), rgb(246, 246, 240));
         else if (has(id, "boat") || has(id, "punt")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 2.2, 0.7, 0.5, rgb(130, 88, 56), rgb(196, 168, 124));
         else if (has(id, "jetty")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 2.1, 0.8, 0.6, rgb(130, 104, 78), rgb(160, 132, 100));
+        else if (has(id, "weir")) ob.box(b.x, b.y, b.z - 1.2, -b.fy, b.fx, 4.0, has(id, "end") ? 1.0 : 0.6, has(id, "end") ? 2.2 : 1.3, rgb(150, 144, 130), rgb(226, 236, 232));
         else if (has(id, "goods_shed")) {
             ob.box(b.x, b.y, b.z, b.fx, b.fy, 7.5, 3.6, 5.2, rgb(160, 96, 70), rgb(120, 84, 66));
             ob.roof(b.x, b.y, b.z + 5.2, b.fx, b.fy, 7.9, 4.0, 2.8, rgb(104, 112, 128));

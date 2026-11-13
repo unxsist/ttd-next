@@ -8,8 +8,11 @@ This is the third pass. The first design was a diagram: a rounded rectangle of t
 river, a band of spruce and not one person. The second made it a place: an old valley that
 grew, and a railway that had to fit into it. The third (13 November, for the film) puts half of
 it under trees, lays every hedge, fence and wall as a real line instead of along the tile grid,
-breaks up the ridge wood, and adds life where the shots look. **The railway, the station, the
-river and the lap are exactly as in the second design: every coordinate and time in the tables
+breaks up the ridge wood, and adds life where the shots look. A small round the same evening,
+after the player had played the build, put in the real weir, raised the lane at the stone bridge
+clear of the water and checked that every structure fits its site (see "Site fit"). **The
+railway, the station, the river and the lap are exactly as in the second design: every
+coordinate and time in the tables
 below still holds.**
 
 | First design | Second (12 November) | Now |
@@ -45,7 +48,7 @@ foreground. These renders judge composition; they are not the look.
   houses have grown round, closes running down to the river.
 - **The windmill** stands on a knoll (15 m) west of the goods yard, clear against the station
   (9 m) and the valley behind it.
-- **Trees** (2,294, and 1,282 bushes) stand the way they grow, never sprinkled. Along the river:
+- **Trees** (2,297, and 1,281 bushes) stand the way they grow, never sprinkled. Along the river:
   a belt of willow and birch with oak behind, thick for a stretch and then open to the meadow.
   Along the railway: a belt one or two trees deep on the far side from the camera, and only
   thorn on the near side, so a train is seen against trees and never behind them. In the
@@ -110,9 +113,9 @@ Tiles are `(x, y)` with x east and y north. World metres are tiles times 8 (the 
 | Level crossings | (22, 8), (30, 4), (52, 21) | 180, 68; 244, 36; 420, 172 | West Lane; South Street (the poplar road); the east lane |
 | River, above the weir | from (0, 46) to the pond | | water level 3. Narrowest (12 m) at (6.6, 43) |
 | **Mill pond** | x 9..28, y 32..40 | 132, 288 | level 3. Island at (15.4, 37.3) = 123, 298 m. Backwater from (12.6, 33) to (9, 29) |
-| The weir | corner column 29, y 34..38 | 232, 288 | a line of `rock_*` on the crest; the water drops from 3 to 2 |
+| **The weir** | corner column 29; the crest is level with the pond from y 33 to y 39 | 232, 288 | four `weir_a` across the tail water (y 272..304, centres at y 276, 284, 292, 300), `weir_end_a_m` in the slot south of them (centre y 268) and `weir_end_a` north (y 308). The water drops from 3 to 2 and falls east. Nine boulders lie in the tail water below it |
 | Mill house | (30, 32) | 244, 260 | `house_timber_a` stands in for the water mill (no asset yet) |
-| **Stone road bridge** | (33, 35..36) | 268, 288 | Bridge Street crosses the fast water |
+| **Stone road bridge** | (33, 35..36) | 268, 288 | Bridge Street crosses the fast water. The lane meets the bridge at level 5 on both banks, 3 m above the river (water 2, bed 1): the bank corners at its ends are raised into an approach |
 | The ford | (44, 37..40) | 356, 312 | a gravel shoal at the water's surface with stepping stones; Ford Lane crosses here |
 | The slow reach and its island | x 46..50, y 27..36 | 388, 252 | island at (48.4, 31.4) = 387, 251 m |
 | River leaves | (63, 24) | 508, 196 | |
@@ -182,7 +185,7 @@ default camera looks north-east, so "stand south-west of" means along that diago
 | # | Shot | Camera | Looks at | When |
 |---|---|---|---|---|
 | 1 | **Establishing** | High and wide, the whole diamond in frame, drifting slowly right: look-at from (215, 235) to (285, 265). Strong tilt-shift, the sharp band through the village | The pond and viaduct on the left, the station and village in the middle, the ridge behind | T+50 to T+75: the express comes out of the tunnel and down along the river on the far side, steam against the meadows. (At T-20 the scene is still: both trains standing.) |
-| 2 | **Arrival** | Glide down from high above (220, 170) to close over the platforms, ending at look-at (176, 150) between the two platform tracks, about 25 m up | **Platform 2** (x 168..170.4, y 104..188), the side the camera sees: 17 standing, 4 on two benches, a porter with a trolley, trunks, churns. Platform 1 beyond the train (x 182..184): 26 standing (7 of them at its two ends, y 97..104 and 193..199, which show past the standing train), 5 on benches, the porter, the guard, the stationmaster at his door | Start at T+90. The express crosses West Lane (180, 68) at T+95 and stops at T+115. Hold through the dwell for the boarding |
+| 2 | **Arrival** | Glide down from high above (220, 170) to close over the platforms, ending at look-at (176, 150) between the two platform tracks, about 25 m up | **Platform 2** (x 168..170.4, y 106..183), the side the camera sees: 17 standing, 4 on two benches, a porter with a trolley, trunks, churns. Platform 1 beyond the train (x 182..184): 26 standing (6 of them at the two ends of its level part, y 105..107 and 187..192, by the brake coach's end and ahead of the engine), 5 on benches, the porter, the guard, the stationmaster at his door | Start at T+90. The express crosses West Lane (180, 68) at T+95 and stops at T+115. Hold through the dwell for the boarding |
 | 3 | **Departure** | Low and close on the engine. It stands at (180, 185). From the default side: stand at about (160, 166), 3 m up, looking north-east. Better, rotated to look east from (156, 196): the goods engine simmers in the loop in the foreground (its front is at 164, 177.5) and the express pulls out behind it. Track north with it to the points (180, 212) | Rods, wheels, the first exhaust beats | Whistle at T-1.5, moving at T+0, past the platform end at T+11 at 12 km/h, leaning into the S-bend (192, 232) at T+11 to T+20 |
 | 4 | **The viaduct** | Side-on, low over the pond. From the default side: stand at (120, 204), the south shore in the cow pasture, 8 m up, looking north-east at (204, 288). Truly side-on: rotate to look east from (105, 290), just north of the island, 5 m over the water, and track north from y 260 to y 320 with the engine | The west flank of the viaduct (x 204, y 248..328), lit by the sun, six arches over water, the reflection. In front of it: the punt at (181, 282), ducks at (188, 272), an angler on the bank below the embankment at (186, 262), a man and two children by the jetty (153..177, 255..258), five cows drinking at the pasture's edge (110..132, 247). The island (123, 298) now carries only thorn, so the east-looking camera sees over it. Trees frame the view: Pond Wood and the north-shore belt (from y 332) on the left, willows on the south shore at (100..136, 243) and the belt behind the embankment on the right. No tall tree stands between either camera position and any part of the viaduct | Engine on at T+21, off at T+30, the tail clear at T+39. 23 to 33 km/h, working hard |
 | 5 | **Village life** | A slow drift 40 m up: from the forecourt (196, 150) over the market (243, 141), along High Street past the school (284, 147) and the smithy (300, 154), up to the church (312, 180), ending over the glebe (336, 190) | The carriage on the forecourt; the market (about 50 people: seven stallholders, shoppers, children round the well, a carrier's van in the east arm at 263, 147); the children outside the school; two horses at the smithy; the churchyard (a path round the tower end and the north side, four dark evergreens and two limes, 14 people: at the door, on the path, a couple walking round, the sexton with his barrow at 323, 186, two on the bench at 309, 199); apple blossom in the gardens and the closes behind them; the vicar's horses | T+80 to T+100: the express passes along the south side behind the roofs and over South Street (244, 36). A hay cart stands on Bridge Street at (268, 300) |
@@ -211,29 +214,140 @@ Things to know when framing:
 - Thin corners in close shots: the east edge south of the river (large fields; a few clumps and
   hedgerow trees) and the far south-west beyond Meadow Farm.
 
+## Site fit
+
+What every structure stands on, for the people who draw it. `mapgen` prints all of this each
+time it writes the map, and refuses to write a map in which anything but a crossing deck, a
+buffer stop, the goods shed or the footbridge stands within 1.75 m of a track centre line
+(2.2 m for anything 3 m tall or more), or in which a free-standing thing stands inside a
+building's own tile.
+
+![The weir across the neck of the pond, the boulders below it, and the stone bridge (north up)](hollowbrook_weir.jpg)
+
+### Bridges
+
+Levels in metres. Clearance is the deck minus the water, or minus the ground where it is dry.
+The kit follows from the clearance where that is greatest (`docs/art/asset-contract.md`,
+"Bridge kits"): `girder` below 5.4 m, `arch_low` from 5.4 to 10 m, `viaduct` from 10 m.
+
+| Bridge | At (x, y) | What | Water or ground | Bed | Clearance |
+|---|---|---|---|---|---|
+| **The viaduct**: column 25, rows 31..40, 80 m, deck 9. C = 6.0: `arch_low`, five 16 m spans, springing at 4.2 | 204, 248 | abutment | ground 9.0 | | 0 |
+| | 204, 256 | middle of span 1 | ground 5.8 | | 3.2 |
+| | 204, 264 | pier | ground 4.0 (the bank, 1 m above the pond) | | 5.0 |
+| | 204, 272 | middle of span 2 | water 3.0 | 1.0 | 6.0 |
+| | 204, 280 | pier | water 3.0 | 1.0 | 6.0 |
+| | 204, 288 | middle of span 3 | water 3.0 | 1.0 | 6.0 |
+| | 204, 296 | pier | water 3.0 | 1.0 | 6.0 |
+| | 204, 304 | middle of span 4 | water 3.0 | 1.0 | 6.0 |
+| | 204, 312 | pier | ground 4.0 (the bank) | | 5.0 |
+| | 204, 320 | middle of span 5 | ground 5.8 | | 3.2 |
+| | 204, 328 | abutment | ground 9.0 | | 0 |
+| **The river bridge**: column 52, rows 23..27, 40 m, deck 6. C = 4.0: `girder`, two 16 m spans and one of 8 m (the ground is the same at both ends, so the short span may go at either) | 420, 184 | abutment | ground 6.0 | | 0 |
+| | 420, 192 | joint | ground 3.0 (the bank, 1 m above the river) | | 3.0 |
+| | 420, 200 | joint | water 2.0 | 0.5 | 4.0 |
+| | 420, 208 | joint | water 2.0 | 0.5 | 4.0 |
+| | 420, 216 | joint | ground 3.0 (the bank) | | 3.0 |
+| | 420, 224 | abutment | ground 6.0 | | 0 |
+| **The stone road bridge**: `bridge_road_stone_a`, tiles (33, 35..36), crown over corner row 36 | 268, 280 and 268, 296 | where the lane meets it | ground 5.0 on both banks | | |
+| | 268, 288 | under the crown | water 2.0 | 1.0 | road 3.0 above the water; the arch springs at 3.1, 1.1 m above it; the abutments reach down to 1.4, 0.6 m under it |
+
+Under the viaduct's two end spans the bank rises above the springing (5.8 at mid-span): the
+bank lies in the arch, as the contract's rule 5 expects. Both rail bridges are served by the
+kits as they are. The road bridge was not: its lane stood at 3, one metre above the river,
+with the arch's springing 0.9 m under water. The four bank corners at its ends are now at 5.
+
+### Platform ends
+
+A station draws inside its own tiles. Every station tile carries one straight piece and nothing
+else (the simulation's rule), so no platform has a turnout or a crossing on its own end tile.
+"Straight and alone" is how far beyond the end tile's outer edge the track runs before any rail
+within 1.2 m of its axis curves or belongs to another road.
+
+| Track | End tile | Next tile | Tile after | Straight and alone |
+|---|---|---|---|---|
+| 1: platform 2, column 21, rows 12..23, platform on the **west** side | south (21, 12) | (21, 11): **turnout**. The goods loop leaves to the west, the platform's side, from the node at (172, 88); platform 2's own road comes off a curve there | (21, 10): the diagonal of the crossover from the main line | 2.8 m |
+| | north (21, 23) | (21, 24): **turnout**. The goods loop comes in from the west, the platform's side, and joins at (172, 200) | (21, 25): straight, then the crossover's curve from (172, 208) | 7.4 m |
+| 2: platform 1 (the main line), column 22, rows 12..24, platform on the **east** side | south (22, 12) | (22, 11): straight | (22, 10): turnout, platform 2's road leaves to the west, away from the platform; the West Lane crossing is at (22, 8) | 16.4 m |
+| | north (22, 24) | (22, 25): straight | (22, 26): turnout, platform 2's road comes in from the west; the S-bend's first curve starts at the same node (180, 216) and its arc begins at y = 204.5 | 4.5 m |
+| 3: the goods loop, column 20, rows 14..23, **no platform** | south (20, 14) | (20, 13): straight | (20, 12): turnout to the yard, to the west | 10.8 m |
+| | north (20, 23) | (20, 24): a **curve**: the loop turns north-east at the node (164, 192) | (20, 25): no track | the curve's arc reaches 5.2 m back into the end tile itself. Nothing is drawn there (no platform); the goods train stands 14 m short of it |
+
+So a ramp or an end piece put on the tile beyond a platform lies across a turnout at both ends
+of platform 2 (that was the clipping); inside the end tile it lies beside plain straight track
+everywhere. With the ends inside, the level part of platform 1 is y 104..192 (88 m; the express
+stands at y 106..190) and of platform 2 y 104..184. No figure, lamp or prop stands on an end
+tile any more.
+
+## For whoever sets the life moving
+
+The figures and animals are placed where each belongs. What the map guarantees, and where a
+router or a grazing rule would stumble:
+
+- **Every person can be reached on foot from a road** without crossing water, a building or
+  the rails, with three exceptions made on purpose. Platform 2 (22 people) lies between two
+  tracks: the only way on is the footbridge at (176, 172), or across the rails. Seven men stand
+  in the goods yard on gravel tiles that carry a siding (x 136..160, y 96..176): a yard is
+  walked across. People on platform tiles stand on track tiles by definition.
+- **Seated figures** (8 `person_seated_a`, 7 `person_seated_b`) are all on a bench, at its seat
+  anchors, with the bench's rotation. There are eight benches; one seat of the sixteen is free.
+- **Harnessed horses are the same id as free ones.** 15 of the 19 `animal_horse_a` stand at a
+  cart's `hitch` anchor with the cart's rotation, or 2.6 m ahead of a plough: they are within
+  3.6 m of a cart, wagon, carriage or plough, and nothing else is. Two more stand on the
+  cobbles outside the smithy at (300, 154) and (304, 154), waiting to be shod. Only the two in
+  the glebe (337, 194) graze. Every carter stands 1.5 m to the right of his horse.
+- **Every herd stands inside one ring-fenced parcel**; none is split by a boundary:
+
+  | Herd | Parcel | Ring | Open where |
+  |---|---|---|---|
+  | 19 cows round (128, 219), five of them at the pond's edge | the cow pasture, x 12..20, y 22..31 | rail fence | to the pond along its north side (they drink there); 3 tile edges towards the station yard, where the map lays no fence within 5.5 m of a track |
+  | 4 cows round (278, 364) | Home Farm's paddock | rail fence | closed |
+  | 17 sheep round (454, 297) | East Hill | stone wall | 9 tile edges at the map's east edge; 2 towards the line |
+  | 9 sheep round (374, 101) | the ridge | stone wall | 14 tile edges along the ridge cutting: the railway runs through this pasture |
+  | 14 sheep round (140, 452) | the high pasture | stone wall | closed |
+  | 6 sheep round (64, 192) | the hedged pasture in the west | hedge | 2 tile edges to the river, 1 at the map's edge |
+  | 2 horses round (337, 194) | the glebe | stone wall | closed |
+
+  The map lays no boundary against water, against a tile with track, or within 5.5 m of a
+  track centre line: there it relies on the engine's lineside fence. About 6 in 100 lengths of
+  any boundary are left out as gaps, and hedges and walls have gates (`hedge_gap_8m`,
+  `prop_village_gate`): treat a gap as passable for people and closed for stock, or the herds
+  leak. Nothing fences the map's edge.
+- **All 24 ducks are on water.** Reeds, lily pads, boats and the jetty are on water tiles too.
+- **Walkers** (`person_walk_*_1`) stand on a lane or street, facing along it, in twos.
+- **Stallholders** stand 1.6 m behind their stall's counter, facing over it.
+- **The boy on the stepping stones** (354, 312) stands on the ford's sand tiles, which are land
+  at the water's level with water tiles either side.
+- **The angler, the men at the jetty and the five cows at the pond** stand on the nearest dry
+  ground to the water, 0.5 m from a water tile, facing it. The visible shore is up to a few
+  metres further out, inside that tile.
+- Nothing free-standing stands on a building's tile, so a door is never blocked by a prop; the
+  map does not say where a building's door is (the asset's front is its rotation: 0 faces
+  south).
+
 ## Objects
 
-5675 objects of 120 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
-with its foliage part); `content/objects.wbreg` is the one place to remap them. 1253 objects
+5648 objects of 123 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
+with its foliage part); `content/objects.wbreg` is the one place to remap them. 1219 objects
 carry a fine rotation (`MapObject::fine`): every length of hedge, fence and wall that is not
 grid-parallel, and the figures, carts, stalls, animals and clutter. Draw everything with
 `wb::present::object_yaw_deg`.
 
-Trees by kind: 268 oak, 338 lime and beech, 722 birch, 56 willow, 22 poplar, 124 apple, 764
-spruce and pine; 1,282 bushes.
+Trees by kind: 268 oak, 338 lime and beech, 725 birch, 56 willow, 22 poplar, 124 apple, 764
+spruce and pine; 1,281 bushes.
 
 | Group | Types and counts | Total |
 |---|---|---|
 | Village and farm buildings | `barn_a` 3, `church_a` 1, `farmhouse_a` 3, `house_corner_a` 2, `house_cottage_a` 6, `house_cottage_b` 4, `house_cottage_c` 3, `house_terrace_a` 9, `house_terrace_b` 7, `house_timber_a` 4, `house_villa_a` 3, `inn_a` 1, `school_a` 1, `shed_cart_a` 5, `shop_a` 3, `shop_b` 4, `smithy_a` 1, `windmill_tower_a` 1 | 61 |
 | Railway | `coal_stage_a` 1, `footbridge_a` 1, `goods_shed_a` 1, `prop_rail_buffer_stop` 3, `prop_rail_crossing_deck` 3, `prop_rail_crossing_gate` 12, `prop_rail_hut` 2, `prop_rail_point_lever` 6, `prop_rail_signal_semaphore_a` 4, `prop_rail_telegraph_pole` 14, `prop_rail_water_crane` 2, `signal_box_a` 1, `station_building_a` 1, `water_tower_a` 1 | 52 |
-| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 201, `rock_a` 34, `rock_b` 13, `rock_c` 35 | 299 |
-| Trees and bushes | `bush_a` 519, `bush_b` 270, `bush_c` 493, `tree_apple_a` 87, `tree_apple_b` 37, `tree_beech_a` 145, `tree_birch_a` 351, `tree_birch_b` 371, `tree_lime_a` 185, `tree_lime_b` 8, `tree_oak_a` 97, `tree_oak_b` 79, `tree_oak_c` 92, `tree_pine_a` 256, `tree_poplar_a` 12, `tree_poplar_b` 10, `tree_spruce_a` 149, `tree_spruce_b` 188, `tree_spruce_c` 171, `tree_willow_a` 38, `tree_willow_b` 18 | 3576 |
+| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 201, `rock_a` 18, `rock_b` 12, `rock_c` 24, `weir_a` 4, `weir_end_a` 1, `weir_end_a_m` 1 | 277 |
+| Trees and bushes | `bush_a` 519, `bush_b` 267, `bush_c` 495, `tree_apple_a` 87, `tree_apple_b` 37, `tree_beech_a` 145, `tree_birch_a` 355, `tree_birch_b` 370, `tree_lime_a` 185, `tree_lime_b` 8, `tree_oak_a` 97, `tree_oak_b` 79, `tree_oak_c` 92, `tree_pine_a` 256, `tree_poplar_a` 12, `tree_poplar_b` 10, `tree_spruce_a` 149, `tree_spruce_b` 188, `tree_spruce_c` 171, `tree_willow_a` 38, `tree_willow_b` 18 | 3578 |
 | Hedges, fences, walls | `hedge_8m_a` 622, `hedge_8m_b` 141, `hedge_gap_8m` 39, `prop_rail_fence_8m` 101, `prop_village_fence_picket_8m` 56, `prop_village_gate` 6, `prop_village_wall_brick_8m` 30, `prop_village_wall_stone_8m` 168 | 1163 |
 | Props and clutter | `haystack_a` 13, `log_pile_a` 10, `prop_life_barrels` 16, `prop_life_beehives` 8, `prop_life_bench_a` 8, `prop_life_carriage` 1, `prop_life_cart_hay` 8, `prop_life_clothesline` 9, `prop_life_crates` 13, `prop_life_handcart` 2, `prop_life_lamp_gas_a` 18, `prop_life_luggage_trolley` 3, `prop_life_milk_churns` 7, `prop_life_plough` 5, `prop_life_postbox` 1, `prop_life_sacks` 17, `prop_life_scarecrow` 3, `prop_life_signpost` 1, `prop_life_trunks` 4, `prop_life_wagon_delivery` 7, `prop_life_water_trough` 10, `prop_life_well` 1, `prop_life_wheelbarrow` 9, `prop_life_woodpile` 10, `prop_village_market_stall_a` 3, `prop_village_market_stall_b` 4 | 191 |
-| People | `person_child_a` 14, `person_guard_a` 1, `person_man_a` 27, `person_man_b` 28, `person_man_c` 39, `person_porter_a` 2, `person_seated_a` 8, `person_seated_b` 7, `person_stationmaster_a` 1, `person_walk_man_a_1` 12, `person_walk_woman_a_1` 14, `person_woman_a` 25, `person_woman_b` 18, `person_woman_c` 20 | 216 |
-| Animals | `animal_cow_a` 7, `animal_cow_a_brown` 8, `animal_cow_b` 4, `animal_cow_b_brown` 5, `animal_cow_c` 2, `animal_cow_c_brown` 2, `animal_duck_a` 24, `animal_horse_a` 19, `animal_sheep_a` 28, `animal_sheep_b` 18 | 117 |
+| People | `person_child_a` 14, `person_guard_a` 1, `person_man_a` 22, `person_man_b` 30, `person_man_c` 36, `person_porter_a` 2, `person_seated_a` 8, `person_seated_b` 7, `person_stationmaster_a` 1, `person_walk_man_a_1` 12, `person_walk_woman_a_1` 14, `person_woman_a` 22, `person_woman_b` 23, `person_woman_c` 22 | 214 |
+| Animals | `animal_cow_a` 5, `animal_cow_a_brown` 11, `animal_cow_b` 2, `animal_cow_b_brown` 3, `animal_cow_c` 1, `animal_cow_c_brown` 1, `animal_duck_a` 24, `animal_horse_a` 19, `animal_sheep_a` 23, `animal_sheep_b` 23 | 112 |
 
-**Where the people are** (216). Platform 1: 26 standing, 5 seated, porter, guard,
+**Where the people are** (214). Platform 1: 24 standing, 5 seated, porter, guard,
 stationmaster. Platform 2: 17 standing, 4 seated, a porter. The forecourt: 5 and two drivers.
 The goods yard: 14 men and four carters. The market: 7 stallholders, about 35 shoppers and
 children, 5 at the inn's bench, 3 by Bridge Street, two carters. The school: 8 (mostly
@@ -245,9 +359,10 @@ cowman, the shepherd. The water: a man and a child at the jetty, an angler and a
 child on the bank below the viaduct, two more fishermen (the field pond, the slow reach), a boy
 on the stepping stones. A keeper or someone waiting at each level crossing.
 
-**Where the animals are** (117). 28 cows: five drinking at the pond (110..132, 247), the rest
-round the trough (150, 212), under the pasture oaks (96, 196), in Home Farm's paddock and in
-the closes by the river. 46 sheep: East Hill, the ridge, the high pasture, the west meadow.
+**Where the animals are** (112). 23 cows: five drinking at the pond (110..132, 247), the rest
+round the trough (150, 212), under the pasture oaks (107, 198) and in Home Farm's paddock. 46
+sheep: East Hill (the strip inside the wall, west of the wood), the ridge, the high pasture,
+the hedged pasture in the west (62, 190). Every herd stands inside one ring fence.
 19 horses: one in the shafts of every cart, two at the smithy, two in the glebe, two at the
 plough. 24 ducks: by the jetty, in front of the viaduct, on the backwater, the field pond and
 the slow reach.
@@ -270,8 +385,19 @@ the slow reach.
 - Trees stand close: crowns overlap by up to two thirds in the woods and a half in the belts.
   Trees and bushes may stand in a hedge line (that is what a hedgerow tree is).
 - The four `tree_pine_a` at the churchyard's gate and corners stand in for yews.
-- The weir and the stepping stones are rows of `rock_*`; the ford is four `Sand` tiles whose
-  land lies exactly at the water's surface (level 2), with water tiles either side.
+- **The weir** is `weir_a` (an 8 m module that chains: the crest along the asset's X, the fall
+  towards its -Y, the origin on the crest at the upper water level), with `weir_end_a` after
+  the last module towards +X and `weir_end_a_m` at the other end. All six stand at rotation 1
+  (the fall to the east) at x = 231.9 m: 0.1 m upstream of the crest line (x = 232), so that
+  each stands in a pond tile and takes the pond's level, 3, as its height. **The ends are placed
+  as two more 8 m slots (their origins 4 m beyond the last module's end, like the platform
+  ramps); if their origin turns out to be the joint itself, they move 4 m towards the weir.**
+- The stepping stones are a row of `rock_*`; the ford is four `Sand` tiles whose land lies
+  exactly at the water's surface (level 2), with water tiles either side.
+- **The road bridge's height** is `wb::present::road_bridge_level_m` (5.0 here): the land at the
+  two ends of its footprint. The terrain under its middle is the river bed; do not stand it on
+  that. Between each bank row (y = 280, 296) and the bridge's end (y = 284, 292) the land falls
+  from 5 to about 3: those 4 m are the approach, to be filled or held level.
 - Tree species follow the land: conifers take over above about 15 m.
 
 Things the diorama lists that are not map objects, because the renderer places them from other
@@ -284,9 +410,8 @@ tunnel portals and retaining walls, the track itself, lineside fences, birds, sm
 | Wish | Where it would go |
 |---|---|
 | A yew; headstones, a churchyard cross, a lych gate | the churchyard: four pines stand in for yews, and there is nothing to mark a grave |
-| Smaller and younger trees of each kind (a 6 m oak, a hawthorn tree, an alder, an ash) | hedgerows, the river belt, the lineside: 722 of the 1,406 broadleaves are birch because it is the only small one |
+| Smaller and younger trees of each kind (a 6 m oak, a hawthorn tree, an alder, an ash) | hedgerows, the river belt, the lineside: 725 of the 1,409 broadleaves are birch because it is the only small one |
 | Hedge and wall corner or end pieces that take any angle | wherever two runs meet: they now just overlap |
-| `weir_a` (still no asset) | the crest at x = 232 m, y 270..310: now a row of rocks |
 | `house_watermill_a` with a wheel (still no asset) | (30, 32), where `house_timber_a` stands in |
 | A second road bridge (timber, or a flat stone clapper) and a footbridge for people | the ford; the backwater |
 | Stepping stones as one asset | the ford |
@@ -310,7 +435,7 @@ tunnel portals and retaining walls, the track itself, lineside fences, birds, sm
 - **The loop is 162 pieces, 1.15 km**; the lap is 140 s.
 - **The village terrace is 9 m**, not 5: the valley has a cross-section now.
 - **61 buildings** besides the station's: about 48 in the village, three farms, the windmill.
-- **No water mill wheel and no weir structure**: there are no assets for them.
+- **No water mill wheel**: there is no asset for it. `house_timber_a` stands in for the mill.
 
 ## Changing it
 

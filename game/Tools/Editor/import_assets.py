@@ -49,7 +49,9 @@ def texture_params(material):
     for name in MEL.get_texture_parameter_names(material):
         tex = MEL.get_material_instance_texture_parameter_value(material, name)
         low = str(name).lower()
-        if tex is None or "/Engine/" in tex.get_path_name() or "/Interchange" in tex.get_path_name():
+        path = tex.get_path_name() if tex is not None else ""
+        # Not the defaults of a master or of Interchange's own materials: only what the asset brought.
+        if tex is None or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/" in path:
             continue
         if "basecolor" in low or "diffuse" in low:
             found["BaseColor"] = tex

@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 2,
- "bytes": 825996,
+ "bytes": 825016,
  "problems": [],
  "notes": "Animated (vertex animation): washing on a line, moving in the wind. One mesh; the origin is the middle of the line on the ground and the line runs along X, as in prop_life_clothesline_bare, which it hangs on. The wind blows towards +Y. The .glb is frame 0 of `wind`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "washing on a line: a sheet, a shirt, long johns, a red cloth and a towel",

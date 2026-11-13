@@ -511,7 +511,11 @@ def build_person(spec, voxel=0.0045):
             skirt = sdf.box(P, (0, -0.118, 0.80), (0.175, 0.016, 0.26), 0.012)
             return np.minimum(d, skirt)
         F.skin = torso_skin(T, coat_tail=True)
+        keep_soft = F.soft
+        # the apron's skirt is cloth in front of the legs: it hangs and they push it (cloth.skirt), instead of the thighs coming through it
+        F.soft = ("hem", lambda P: np.clip((1.0 - V.local(P)[:, 2]) / 0.5, 0.0, 1.0) ** 1.3, 0.016)
         F.local(wapron, tl, th, out["work_apron"], frame=T, cloth=0.004, bias=0.02)
+        F.soft = keep_soft
         F.skin = torso_skin(T, coat_tail=top in ("frock",))
     if out.get("shawl"):
         def shawl(P, base=torso_fn(B, 0.030)):

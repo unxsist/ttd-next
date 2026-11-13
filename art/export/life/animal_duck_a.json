@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 224652,
+ "bytes": 217036,
  "problems": [],
  "notes": "Animated (vertex animation): a mallard drake, faces -Y. In `swim` and `dabble` the origin is at the waterline (z = 0; the hull goes 5 cm below it): put it on the water and move it by stride_m per loop of `swim`. In `waddle` the origin is the ground. The .glb is frame 0 of `swim`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "a mallard drake",

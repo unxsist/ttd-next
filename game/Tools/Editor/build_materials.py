@@ -8,6 +8,7 @@
   M_Water               river and pond: single layer water, moving ripples
   MI_Cloud              the volumetric cloud layer
   M_Asset, M_AssetNoSnow, M_Glass, M_Foliage, M_Emit    masters for imported assets (slot prefixes)
+  MPC_Weather, MF_Weathering_*   the weathering layer of the opaque and glass masters (wb_weather.py)
   M_Marker              plain boxes for map objects whose asset does not exist yet
 
 Textures come from the world library on the build PC (C:\\ttd\\textures\\world, see art/2d/world/README.md).
@@ -24,6 +25,7 @@ import unreal  # noqa: E402
 from content_lib import (ASSET_TOOLS, EAL, F1, F2, F3, GEN, MAT, MEL, MP, TEX, TEXTURE_DIR, Graph, get_or_create,  # noqa: E402
                          import_texture, load, log, make_instance, struct)
 import wb_hlsl  # noqa: E402
+import wb_weather  # noqa: E402
 
 S = unreal.MaterialSamplerType
 WORLD = os.path.join(TEXTURE_DIR, "world")
@@ -456,8 +458,9 @@ def asset_inputs(g):
     """The textures an imported glTF material brings: base colour, normal, ORM; vertex colour multiplies the base."""
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
-    # A default of the right kind (linear masks) for slots that bring no ORM; the importer then sets the scales.
-    masks = unreal.load_asset(f"{TEX}/World/grass_flock_a/T_grass_flock_a_ORM")
+    # The default for slots that bring no ORM is white: occlusion 1, and roughness and metallic are then exactly the
+    # glTF factors the importer sets as scales (flat-coloured rolling stock: brass is metal, paint is not).
+    masks = wb_weather.white_mask()
     base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
     normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
     orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS)
@@ -479,38 +482,49 @@ def asset_inputs(g):
     return dict(col=col, nws=nws, rough=rough, metal=metal, ao=ao, vc=vc, rnd=rnd)
 
 
-def build_asset(season_surface, name, snow):
+def build_asset(season_surface, weathering, name, snow):
+    """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach)."""
     g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    season = g.call(season_surface, {"BaseColor": i["col"], "Roughness": i["rough"], "Normal": i["nws"], "SmoothNormal": vn,
-                                     "SnowScale": g.scalar("SnowScale", 1.0 if snow else 0.0)})
+    w = wb_weather.call(g, weathering, i["col"], i["rough"], i["metal"], i["nws"])
+    # Snow does not lie under canopies, eaves and arches: the mask's sky channel says where it can fall.
+    snow_scale = g.custom("return S * smoothstep(0.12, 0.5, Sky);", [("S", g.scalar("SnowScale", 1.0 if snow else 0.0)), ("Sky", w, "Sky")], F1, "SnowUnderSky")
+    season = g.call(season_surface, {"BaseColor": (w, "BaseColor"), "Roughness": (w, "Roughness"), "Normal": (w, "Normal"), "SmoothNormal": vn,
+                                     "SnowScale": snow_scale})
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)
     # Snow is not metal.
-    metal = g.custom("return M * (1.0 - Snow);", [("M", i["metal"]), ("Snow", season, "Snow")], F1, "MetalUnderSnow")
+    metal = g.custom("return M * (1.0 - Snow);", [("M", w, "Metallic"), ("Snow", season, "Snow")], F1, "MetalUnderSnow")
     g.out(metal, "", MP.MP_METALLIC)
     g.out(i["ao"], "", MP.MP_AMBIENT_OCCLUSION)
     return g.finish()
 
 
-def build_glass():
-    """Window glass seen from outside: a dark room behind a reflective pane. Opaque on purpose: no sorting, Nanite."""
-    g = Graph(MAT, "M_Glass", used_with_instanced_static_meshes=True, used_with_nanite=True)
+def build_glass(weathering):
+    """Window glass seen from outside: a dark room behind a pane that mirrors the sky. Opaque on purpose: no sorting,
+    Nanite. The pane is old glass: never quite flat (the weathering's detail layer bends the reflection a little), with a
+    dust film in the corners and along the bottom that softens the reflection without hiding the dark behind it."""
+    g = Graph(MAT, "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     dark = g.custom("return lerp(C * 0.12, float3(0.015, 0.02, 0.028), 0.75);", [("C", i["col"])], F3, "DarkRoom")
-    g.out(dark, "", MP.MP_BASE_COLOR)
-    g.out(g.scalar("GlassRoughness", 0.06), "", MP.MP_ROUGHNESS)
+    w = wb_weather.call(g, weathering, dark, g.scalar("GlassRoughness", 0.06), g.const(0.0), vn)
+    g.out(w, "BaseColor", MP.MP_BASE_COLOR)
+    g.out(w, "Roughness", MP.MP_ROUGHNESS)
+    g.out(w, "Normal", MP.MP_NORMAL)
     g.out(g.scalar("GlassSpecular", 0.9), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
     return g.finish()
 
 
 def build_emit():
+    """Lit lamps, windows and fireboxes. The exposure is fixed for daylight, so a flame has to be far brighter than the
+    sunlit wall beside it to read as lit: the intensity is in multiples of a sunlit white surface."""
     g = Graph(MAT, "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
-    em = g.custom("return C * I;", [("C", i["col"]), ("I", g.scalar("Intensity", 6.0))], F3, "Emission")
+    em = g.custom("return C * I;", [("C", i["col"]), ("I", g.scalar("Intensity", 14.0))], F3, "Emission")
     g.out(em, "", MP.MP_EMISSIVE_COLOR)
     g.out(g.custom("return C * 0.3;", [("C", i["col"])], F3, "Base"), "", MP.MP_BASE_COLOR)
     g.out(g.const(0.6), "", MP.MP_ROUGHNESS)
@@ -567,9 +581,10 @@ def main():
     arrays, covers = build_terrain_arrays(index)
     build_terrain(mpc, surface, arrays, covers)
     build_water()
-    build_asset(surface, "M_Asset", True)
-    build_asset(surface, "M_AssetNoSnow", False)
-    build_glass()
+    weathering = wb_weather.build_function(STAMP, wb_weather.build_mpc())
+    build_asset(surface, weathering, "M_Asset", True)
+    build_asset(surface, weathering, "M_AssetNoSnow", False)
+    build_glass(weathering)
     build_emit()
     build_foliage(mpc, surface, foliage)
     build_marker()

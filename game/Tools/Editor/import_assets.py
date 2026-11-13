@@ -1,36 +1,60 @@
-"""Imports the art team's exports (C:\\ttd\\export\\<category>\\<id>.glb + <id>.json) for the game.
+"""Imports the art team's exports (<category>\\<id>.glb + <id>.json) for the game.
+
+Where an asset comes from: its weathered mirror in C:\\ttd\\weather\\export\\<category>\\ (the same .glb with
+the extra UV layer "wmask", <id>_wmask.png and a sidecar with a "wmask" entry) when that is as new as the
+original in C:\\ttd\\export\\<category>\\ or newer, otherwise the original (new exports carry their mask
+themselves).
 
 For every .glb:
   - one Nanite static mesh  /Game/Generated/Assets/<category>/<id>/SM_<id>
-  - every material slot re-parented to a master material by its slot-name prefix
+  - every material slot gets an instance of a master material chosen by its slot-name prefix
     (docs/art/asset-contract.md):  m_ -> M_Asset (snow),  nosnow_ -> M_AssetNoSnow,
     glass_ -> M_Glass,  foliage_ -> M_Foliage,  emit_ -> M_Emit
-    keeping the imported base colour, normal and ORM textures. Vertex colour multiplies base colour.
+    with the slot's base colour, normal and ORM textures and its glTF factors (read from the .glb
+    itself). Vertex colour multiplies base colour.
+  - the weathering (docs/art/weathering.md): the mask as a linear texture on the UV channel the sidecar
+    names, the class numbers of recipe.json by slot name, the ground height, the soot sources from the
+    smoke, chimney_* and soot_* anchors, world-space layout for pieces that chain, a suggested age.
+  - textures that several assets embed (a kit's brick, slate, trim sheet) are kept once, under
+    /Game/Generated/Textures/Kit/T_<slot>_<role>_<hash of the image>, not once per .glb.
   - an entry in Content/Data/assets.json (what the game reads to find meshes, parts and anchors),
     with the measured axis mapping from the sidecar's Blender bounds to the Unreal bounds.
 
-Unchanged files are skipped (the .glb's modification time is remembered on the mesh), so this is
-cheap to rerun after the art team exports again.
+Incremental: what was imported from which file is remembered in Content/Data/import_state.json, so a
+rerun after the art team exports ten assets again loads and builds those ten and nothing else. An asset
+whose mesh is unchanged but whose mask, sidecar, or the weathering recipe changed only gets new material
+instances.
 
   tools/buildpc/ue-editor-python.sh game/Tools/Editor/import_assets.py [id-prefix or category/ ...] [--force] [--rematerial]
 
---force imports everything again; --rematerial keeps unchanged meshes and only rebuilds their material instances.
+--force imports everything again; --rematerial keeps unchanged meshes and rebuilds their material instances.
 """
+import hashlib
 import json
 import os
+import struct as pystruct
 import sys
 import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
-from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, get_or_create, import_file, load, log, make_instance  # noqa: E402
+from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, TEX, get_or_create, import_file, load, log, make_instance  # noqa: E402
+import wb_weather  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
+KIT = f"{TEX}/Kit"
+WEATHER_EXPORT = os.path.join(wb_weather.WEATHER_DIR, "export")
 # WB_MANIFEST: write the manifest somewhere else (an import running in a second checkout writes the first one's).
 MANIFEST = os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
+STATE = os.path.join(os.path.dirname(MANIFEST), "import_state.json")
 PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_", "M_Foliage"), ("emit_", "M_Emit"), ("m_", "M_Asset")]
+WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_Glass")
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
+MATERIAL_REV = "wx3"       # bump when this script builds material instances differently
+IMPORT_REV = "2"           # bump when it imports meshes differently (everything is imported again)
+# The static mesh subsystem does not exist in a commandlet; the older library does the same there.
+SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
 
 
 def master_for(slot):
@@ -41,17 +65,84 @@ def master_for(slot):
     return "M_Asset", ""
 
 
+def material_rev():
+    with open(wb_weather.RECIPE_PATH, "rb") as f:
+        return MATERIAL_REV + "/" + hashlib.md5(f.read()).hexdigest()[:8]
+
+
+def pick_source(category, asset_id):
+    """(glb, sidecar path, mask png or None, 'mirror' or 'original')."""
+    orig = os.path.join(EXPORT_DIR, category, asset_id + ".glb")
+    mirror = os.path.join(WEATHER_EXPORT, category, asset_id + ".glb")
+    use_mirror = os.path.exists(mirror) and (not os.path.exists(orig) or os.path.getmtime(mirror) >= os.path.getmtime(orig))
+    glb = mirror if use_mirror else orig
+    return glb, glb[:-4] + ".json", "mirror" if use_mirror else "original"
+
+
+def read_sidecar(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def file_sig(path):
+    if not path or not os.path.exists(path):
+        return None
+    st = os.stat(path)
+    return [int(st.st_mtime), st.st_size]
+
+
+def read_glb_materials(path, hash_images):
+    """What the file itself says about its materials: {name: {tint, rough, metal, images: {role: md5}}}."""
+    out = {}
+    with open(path, "rb") as f:
+        magic, _, _ = pystruct.unpack("<4sII", f.read(12))
+        if magic != b"glTF":
+            return out
+        clen, _ = pystruct.unpack("<II", f.read(8))
+        doc = json.loads(f.read(clen).decode("utf-8"))
+        bin_start = 20 + clen + 8
+        views, images, textures = doc.get("bufferViews", []), doc.get("images", []), doc.get("textures", [])
+        hashes = {}
+
+        def image_hash(tex_ref):
+            if not hash_images or not tex_ref or "index" not in tex_ref:
+                return None
+            src = textures[tex_ref["index"]].get("source")
+            if src is None:
+                return None
+            if src not in hashes:
+                view = views[images[src]["bufferView"]]
+                f.seek(bin_start + view.get("byteOffset", 0))
+                hashes[src] = hashlib.md5(f.read(view["byteLength"])).hexdigest()[:10]
+            return hashes[src]
+
+        for m in doc.get("materials", []):
+            pbr = m.get("pbrMetallicRoughness", {})
+            entry = {"tint": pbr.get("baseColorFactor", [1.0, 1.0, 1.0, 1.0]), "rough": pbr.get("roughnessFactor", 1.0), "metal": pbr.get("metallicFactor", 1.0),
+                     "emissive": m.get("emissiveFactor", [0.0, 0.0, 0.0]), "images": {}}
+            for role, ref in (("BaseColor", pbr.get("baseColorTexture")), ("Normal", m.get("normalTexture")),
+                              ("ORM", pbr.get("metallicRoughnessTexture") or m.get("occlusionTexture"))):
+                h = image_hash(ref)
+                if h:
+                    entry["images"][role] = h
+            entry["has_orm"] = bool(pbr.get("metallicRoughnessTexture") or m.get("occlusionTexture"))
+            out[m.get("name", "")] = entry
+    return out
+
+
 def texture_params(material):
-    """What an imported glTF material carries: {role: texture}, plus factors when present."""
+    """The textures a slot's current material carries, by role (an Interchange material, or one of our instances)."""
     found = {}
     if not isinstance(material, unreal.MaterialInstanceConstant):
-        return found, {}
+        return found
     for name in MEL.get_texture_parameter_names(material):
         tex = MEL.get_material_instance_texture_parameter_value(material, name)
         low = str(name).lower()
         path = tex.get_path_name() if tex is not None else ""
         # Not the defaults of a master or of Interchange's own materials: only what the asset brought.
-        if tex is None or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/" in path:
+        if tex is None or low.startswith("wx") or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/World/" in path or "/Generated/Textures/Weather/" in path:
             continue
         if "basecolor" in low or "diffuse" in low:
             found["BaseColor"] = tex
@@ -59,21 +150,7 @@ def texture_params(material):
             found["Normal"] = tex
         elif "rough" in low or "metal" in low or "occlusion" in low or "orm" in low:
             found.setdefault("ORM", tex)
-        elif "emissive" in low:
-            found.setdefault("Emissive", tex)
-    factors = {}
-    for name in MEL.get_vector_parameter_names(material):
-        # Only the colour factor itself: glTF materials also carry vectors such as the base colour
-        # texture's offset, scale and rotation, and a rotation of zero is not a black tint.
-        if str(name).lower() in ("basecolorfactor", "basecolor", "base color factor"):
-            factors["Tint"] = MEL.get_material_instance_vector_parameter_value(material, name)
-    for name in MEL.get_scalar_parameter_names(material):
-        low = str(name).lower()
-        if "roughnessfactor" in low:
-            factors["RoughnessFactor"] = MEL.get_material_instance_scalar_parameter_value(material, name)
-        elif "metallicfactor" in low:
-            factors["MetallicFactor"] = MEL.get_material_instance_scalar_parameter_value(material, name)
-    return found, factors
+    return found
 
 
 def axis_mapping(sidecar, mesh):
@@ -100,54 +177,124 @@ def axis_mapping(sidecar, mesh):
     return {"mapping": best[0], "error_cm": round(best[1], 1), "ue_min": [round(v, 1) for v in ue_min], "ue_max": [round(v, 1) for v in ue_max]}
 
 
-def assign_materials(mesh, asset_id, folder, sidecar):
-    """One instance of a master per slot, with the textures the slot's current material carries."""
+shared_cache = {}
+stats = {"shared_new": 0, "shared_reused": 0, "dropped": 0}
+
+
+def shared_texture(tex, slot, role, image_hash):
+    """A texture that many .glb files embed is kept once. Returns (the texture to use, the duplicate to drop or None)."""
+    if not image_hash:
+        return tex, None
+    name = f"T_{slot}_{role}_{image_hash[:8]}"
+    final = f"{KIT}/{name}"
+    kept = shared_cache.get(final) or load(final)
+    if kept is not None:
+        shared_cache[final] = kept
+        stats["shared_reused"] += 1
+        return kept, (tex if tex.get_path_name().split(".")[0] != final else None)
+    C = unreal.TextureCompressionSettings
+    if role == "Normal":
+        tex.set_editor_property("compression_settings", C.TC_NORMALMAP)
+        tex.set_editor_property("srgb", False)
+    elif role == "ORM":
+        tex.set_editor_property("compression_settings", C.TC_MASKS)
+        tex.set_editor_property("srgb", False)
+    src = tex.get_path_name().split(".")[0]
+    kept = tex
+    if EAL.rename_asset(src, final):
+        kept = load(final) or tex
+        EAL.save_loaded_asset(kept)
+        stats["shared_new"] += 1
+    shared_cache[final] = kept
+    return kept, None
+
+
+def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, part_of, fresh):
+    """One instance of a master per slot: the slot's textures and factors, and its weathering."""
     slots = mesh.get_editor_property("static_materials")
     low_id = asset_id.lower()
+    in_file = read_glb_materials(glb, hash_images=fresh)
+    mask_tex = None
+    wmask = sidecar.get("wmask") or {}
+    if mask_png and os.path.exists(mask_png):
+        mask_tex = wb_weather.import_mask(mask_png, asset_id, category, int(wmask.get("size", 512)))
+        uv = int(wmask.get("texcoord", wmask.get("uv_index", 1)))
+        if uv != 1:
+            log(f"IMPORT_NOTE {asset_id}: the mask is on UV channel {uv}; the masters read channel 1, so this asset goes without its mask")
+            mask_tex = None
+    a_scalars, a_vectors = wb_weather.asset_parameters(asset_id, category, sidecar, part_of)
+    classes = {}
+    drop = []
     for index, slot in enumerate(slots):
         slot_name = str(slot.get_editor_property("material_slot_name"))
         current = slot.get_editor_property("material_interface")
         # Interchange names the slot after the glTF material; fall back to the material's own name.
         name = slot_name if slot_name and slot_name != "None" else (current.get_name() if current else f"slot{index}")
         master_name, prefix = master_for(name)
-        textures, factors = texture_params(current)
+        src = in_file.get(name) or in_file.get(name.replace("_", ".")) or {}
+        textures = texture_params(current)
+        if fresh:
+            for role in list(textures):
+                textures[role], dup = shared_texture(textures[role], name, role, (src.get("images") or {}).get(role))
+                if dup is not None:
+                    drop.append(dup)
         scalars, vectors = {}, {}
-        if "Tint" in factors:
-            c = factors["Tint"]
-            vectors["Tint"] = (c.r, c.g, c.b, 1.0)
-            if abs(c.r - 1) + abs(c.g - 1) + abs(c.b - 1) > 0.01:
-                log(f"IMPORT_NOTE {asset_id}.{name}: base colour factor ({c.r:.2f}, {c.g:.2f}, {c.b:.2f})")
-        if "ORM" not in textures:
-            scalars["RoughnessScale"] = factors.get("RoughnessFactor", 0.8)
-            scalars["MetallicScale"] = factors.get("MetallicFactor", 0.0)
-            scalars["OcclusionStrength"] = 0.0
+        tint = src.get("tint", [1.0, 1.0, 1.0, 1.0])
+        vectors["Tint"] = (tint[0], tint[1], tint[2], 1.0)
+        # glTF: the factors multiply the texture, or stand alone when there is none (the default ORM is white).
+        scalars["RoughnessScale"] = float(src.get("rough", 1.0 if "ORM" in textures else 0.8))
+        scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))
+        scalars["OcclusionStrength"] = 1.0 if "ORM" in textures else 0.0
         if master_name == "M_Foliage":
             evergreen = bool(sidecar.get("evergreen")) or any(w in low_id or w in name.lower() for w in EVERGREEN_WORDS)
             scalars["Evergreen"] = 1.0 if evergreen else 0.0
             scalars["CanBlossom"] = 1.0 if any(w in low_id or w in name.lower() for w in BLOSSOM_WORDS) else 0.0
         params = {k: textures[k] for k in ("BaseColor", "Normal", "ORM") if k in textures}
+        if master_name in WEATHERED_MASTERS:
+            cls, class_vectors = wb_weather.class_parameters(name, category)
+            vectors.update(class_vectors)
+            if cls:
+                classes[name] = cls
+                scalars.update(a_scalars)
+                vectors.update(a_vectors)
+                if mask_tex is not None:
+                    params["WxMask"] = mask_tex
         mi = make_instance(unreal.load_asset(f"{MAT}/{master_name}"), folder, f"MI_{asset_id}_{name}", scalars=scalars, vectors=vectors, textures=params)
         mesh.set_material(index, mi)
+    return classes, drop
 
 
-def import_one(category, asset_id, glb, sidecar, force, rematerial):
-    folder = f"{ASSETS}/{category}/{asset_id}"
-    mesh_path = f"{folder}/SM_{asset_id}"
-    stamp = str(int(os.path.getmtime(glb)))
-    mesh = load(mesh_path)
-    if mesh is not None and not force and EAL.get_metadata_tag(mesh, "wb_src_mtime") == stamp:
-        if rematerial:
-            # Same mesh, new material instances (after the master materials or this script changed).
-            assign_materials(mesh, asset_id, folder, sidecar)
-            EAL.save_directory(folder, only_if_is_dirty=True, recursive=True)
-        return mesh, False
+def clean_folder(folder, asset_id, drop):
+    """After a fresh import: Interchange's own material instances and the textures a kit already has are not needed."""
+    keep_prefix = (f"SM_{asset_id}", f"MI_{asset_id}_")
+    for path in EAL.list_assets(folder, recursive=True, include_folder=False):
+        obj_path = str(path).split(".")[0]
+        name = obj_path.rsplit("/", 1)[-1]
+        if name.startswith(keep_prefix):
+            continue
+        data = EAL.find_asset_data(obj_path)
+        cls = str(data.asset_class_path.asset_name) if data else ""
+        if cls in ("MaterialInstanceConstant", "Material"):
+            try:
+                EAL.delete_asset(obj_path)
+            except Exception:
+                pass
+    for tex in drop:
+        try:
+            if EAL.delete_asset(tex.get_path_name().split(".")[0]):
+                stats["dropped"] += 1
+        except Exception:
+            pass
+
+
+def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask):
     if EAL.does_directory_exist(folder):
         EAL.delete_directory(folder)
     assets = import_file(glb, folder)
     meshes = [a for a in assets if isinstance(a, unreal.StaticMesh)]
     if not meshes:
         log(f"IMPORT_FAIL {asset_id}: no static mesh in {glb} ({len(assets)} objects)")
-        return None, False
+        return None
     if len(meshes) > 1:
         log(f"IMPORT_NOTE {asset_id}: {len(meshes)} meshes in the file; using the largest (the contract says one mesh per file)")
         meshes.sort(key=lambda m: -m.get_num_triangles(0))
@@ -155,17 +302,39 @@ def import_one(category, asset_id, glb, sidecar, force, rematerial):
     if mesh.get_path_name().split(".")[0] != mesh_path:
         EAL.rename_asset(mesh.get_path_name().split(".")[0], mesh_path)
         mesh = unreal.load_asset(mesh_path)
-
-    assign_materials(mesh, asset_id, folder, sidecar)
-
+    # The mask lives on UV channel 1. Interchange's default build generates lightmap UVs into exactly that channel
+    # (source 0, destination 1) and so writes over it: the mesh keeps the mask's layout in its source data, but what is
+    # drawn has the generated one. Nothing here is lit by lightmaps, so the generation is switched off and the mesh
+    # built again. (The one way found to avoid the second build is an Interchange pipeline override; its default glTF
+    # pipeline assets are not where the documentation puts them in 5.8.)
+    if has_mask:
+        build = SMES.get_lod_build_settings(mesh, 0)
+        if build.get_editor_property("generate_lightmap_u_vs"):
+            build.set_editor_property("generate_lightmap_u_vs", False)
+            SMES.set_lod_build_settings(mesh, 0, build)
     # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     settings = mesh.get_editor_property("nanite_settings")
     if not settings.get_editor_property("enabled"):
         settings.set_editor_property("enabled", True)
         mesh.set_editor_property("nanite_settings", settings)
-    EAL.set_metadata_tag(mesh, "wb_src_mtime", stamp)
-    EAL.save_directory(folder, only_if_is_dirty=False, recursive=True)
-    return mesh, True
+    return mesh
+
+
+def collect_parts(sidecars):
+    """{part mesh id: (kind, height of its origin above the parent's origin, radius)} from every sidecar's parts."""
+    out = {}
+
+    def walk(parts, z0):
+        for p in parts or []:
+            at = p.get("at") or [0, 0, 0]
+            z = z0 + float(at[2])
+            if p.get("mesh") and p.get("kind") not in ("foliage", "blossom"):
+                out.setdefault(p["mesh"], (p.get("kind", ""), z, float(p.get("radius") or 0.0)))
+            walk(p.get("parts"), z)
+
+    for side in sidecars.values():
+        walk(side.get("parts"), 0.0)
+    return out
 
 
 def main():
@@ -173,53 +342,109 @@ def main():
     force = "--force" in sys.argv
     rematerial = "--rematerial" in sys.argv
     t0 = time.time()
-    manifest = {}
-    if os.path.exists(MANIFEST):
-        try:
-            manifest = json.load(open(MANIFEST)).get("assets", {})
-        except Exception:
-            manifest = {}
-    done = skipped = failed = 0
-    mappings = {}
+    manifest, state = {}, {}
+    for path, target in ((MANIFEST, "manifest"), (STATE, "state")):
+        if os.path.exists(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+                if target == "manifest":
+                    manifest = data.get("assets", {})
+                else:
+                    state = data
+            except Exception:
+                pass
     os.makedirs(os.path.dirname(MANIFEST), exist_ok=True)
+    rev = material_rev()
+
+    # Everything there is, and every sidecar (a part's ground height comes from its parent's sidecar).
+    todo, sidecars = [], {}
     for category in sorted(os.listdir(EXPORT_DIR)):
         cat_dir = os.path.join(EXPORT_DIR, category)
         if not os.path.isdir(cat_dir):
             continue
         for f in sorted(os.listdir(cat_dir)):
-            if not f.endswith(".glb"):
-                continue
-            asset_id = f[:-4]
-            if args and not any(asset_id.startswith(a) or a == category + "/" for a in args):
-                continue
-            side_path = os.path.join(cat_dir, asset_id + ".json")
-            sidecar = json.load(open(side_path)) if os.path.exists(side_path) else {}
-            try:
-                mesh, fresh = import_one(category, asset_id, os.path.join(cat_dir, f), sidecar, force, rematerial)
-            except Exception as e:  # keep going: one bad export must not block the rest
-                log(f"IMPORT_FAIL {asset_id}: {e}")
-                mesh, fresh = None, False
+            if f.endswith(".glb"):
+                asset_id = f[:-4]
+                glb, side_path, origin = pick_source(category, asset_id)
+                sidecars[asset_id] = read_sidecar(side_path)
+                todo.append((category, asset_id, glb, side_path, origin))
+    parts = collect_parts(sidecars)
+
+    def save():
+        with open(MANIFEST, "w", encoding="utf-8") as f:
+            json.dump({"assets": manifest}, f, indent=1)
+        with open(STATE, "w", encoding="utf-8") as f:
+            json.dump(state, f, indent=1)
+
+    done = rebuilt = skipped = failed = 0
+    mappings, class_count = {}, {}
+    for category, asset_id, glb, side_path, origin in todo:
+        if args and not any(asset_id.startswith(a) or a == category + "/" for a in args):
+            continue
+        sidecar = sidecars[asset_id]
+        wmask = sidecar.get("wmask") or {}
+        mask_png = os.path.join(os.path.dirname(glb), wmask["file"]) if wmask.get("file") else None
+        folder = f"{ASSETS}/{category}/{asset_id}"
+        mesh_path = f"{folder}/SM_{asset_id}"
+        want = {"src": glb, "glb": file_sig(glb), "side": file_sig(side_path), "mask": file_sig(mask_png), "mat": rev, "imp": IMPORT_REV}
+        have = state.get(asset_id) or {}
+        exists = EAL.does_asset_exist(mesh_path)
+        mesh_ok = exists and not force and have.get("src") == glb and have.get("glb") == want["glb"] and have.get("imp") == IMPORT_REV
+        if exists and not force and not have:
+            # Imported before this script kept its state file: trust the stamp on the mesh when the source is the same file.
+            mesh = load(mesh_path)
+            mesh_ok = origin == "original" and not mask_png and EAL.get_metadata_tag(mesh, "wb_src_mtime") == str(want["glb"][0])
+        if mesh_ok and have == want and not rematerial and asset_id in manifest:
+            skipped += 1
+            continue
+        try:
+            fresh = not mesh_ok
+            mesh = import_mesh(category, asset_id, glb, folder, mesh_path, bool(mask_png)) if fresh else load(mesh_path)
             if mesh is None:
                 failed += 1
                 continue
-            entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": sidecar}
-            axes = axis_mapping(sidecar, mesh)
-            if axes:
-                entry["axes"] = axes
-                mappings[axes["mapping"]] = mappings.get(axes["mapping"], 0) + 1
-            manifest[asset_id] = entry
+            classes, drop = assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, parts.get(asset_id), fresh)
+            EAL.set_metadata_tag(mesh, "wb_src_mtime", str(want["glb"][0]))
             if fresh:
-                done += 1
-                if done % 8 == 0:      # a long import that is interrupted keeps what it did
-                    json.dump({"assets": manifest}, open(MANIFEST, "w"), indent=1)
-                slots = [str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials")]
-                log(f"imported {category}/{asset_id}: {mesh.get_num_triangles(0)} tris, slots {slots}, axes {axes['mapping'] if axes else '?'} (error {axes['error_cm'] if axes else '?'} cm)")
+                EAL.save_directory(folder, only_if_is_dirty=False, recursive=True)
+                clean_folder(folder, asset_id, drop)
             else:
-                skipped += 1
-    os.makedirs(os.path.dirname(MANIFEST), exist_ok=True)
-    json.dump({"assets": manifest}, open(MANIFEST, "w"), indent=1)
+                EAL.save_directory(folder, only_if_is_dirty=True, recursive=True)
+        except Exception as e:  # keep going: one bad export must not block the rest
+            log(f"IMPORT_FAIL {asset_id}: {e}")
+            failed += 1
+            continue
+        entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": sidecar, "source": origin,
+                 "weather": {"mask": bool(mask_png), "classes": classes, "age": wb_weather.suggested_age(asset_id, category) if sidecar.get("age") is None else sidecar["age"]}}
+        axes = axis_mapping(sidecar, mesh)
+        if axes:
+            entry["axes"] = axes
+            mappings[axes["mapping"]] = mappings.get(axes["mapping"], 0) + 1
+        manifest[asset_id] = entry
+        state[asset_id] = want
+        for c in classes.values():
+            class_count[c] = class_count.get(c, 0) + 1
+        if fresh:
+            done += 1
+            slots = [str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials")]
+            log(f"imported {category}/{asset_id} ({origin}): {mesh.get_num_triangles(0)} tris, mask {'yes' if mask_png else 'no'}, "
+                f"slots {slots}, axes {axes['mapping'] if axes else '?'} (error {axes['error_cm'] if axes else '?'} cm), {time.time() - t0:.0f} s")
+        else:
+            rebuilt += 1
+        if (done + rebuilt) % 8 == 0:      # a long import that is interrupted keeps what it did
+            save()
+    # Assets that are gone from the export folders stay in the content, but not in the manifest.
+    known = {t[1] for t in todo}
+    for gone in [k for k in manifest if k not in known]:
+        log(f"IMPORT_NOTE {gone}: no longer exported; dropped from the manifest")
+        manifest.pop(gone)
+        state.pop(gone, None)
+    save()
     log(f"axis mappings seen: {mappings}")
-    log(f"IMPORT_ASSETS_OK imported {done}, unchanged {skipped}, failed {failed}, manifest {len(manifest)} assets, {time.time() - t0:.0f} s")
+    log(f"weathering classes assigned: {dict(sorted(class_count.items()))}")
+    log(f"shared textures: {stats['shared_new']} new, {stats['shared_reused']} reused, {stats['dropped']} duplicates dropped")
+    log(f"IMPORT_ASSETS_OK imported {done}, new materials only {rebuilt}, unchanged {skipped}, failed {failed}, manifest {len(manifest)} assets, {time.time() - t0:.0f} s")
 
 
 main()

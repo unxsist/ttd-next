@@ -461,7 +461,7 @@ def build_water():
 def asset_inputs(g):
     """The textures an imported glTF material brings: base colour, normal, ORM; vertex colour multiplies the base."""
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
-    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    flat = wb_weather.flat_normal()       # not the engine's DefaultNormal: that one is a relief
     # The default for slots that bring no ORM is white: occlusion 1, and roughness and metallic are then exactly the
     # glTF factors the importer sets as scales (flat-coloured rolling stock: brass is metal, paint is not).
     masks = wb_weather.white_mask()
@@ -486,12 +486,25 @@ def asset_inputs(g):
     return dict(col=col, nws=nws, rough=rough, metal=metal, ao=ao, vc=vc, rnd=rnd)
 
 
-def build_asset(season_surface, weathering, name, snow):
-    """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach)."""
+def build_asset(season_surface, weathering, name, snow, bend=False):
+    """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach).
+    bend: track parts, curved along the centre line in the vertex shader from per-instance custom data 2..6 (the
+    railway's bend, rail_materials.py). The weathering reads the position before the bend, so a curved panel is
+    weathered as the straight one its mask was baked on."""
     g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    w = wb_weather.call(g, weathering, i["col"], i["rough"], i["metal"], i["nws"])
+    normal = i["nws"]
+    if bend:
+        import rail_materials
+        try:
+            g.mat.set_editor_property("max_world_position_offset_displacement", 120.0)
+        except Exception as e:  # the property name differs between engine versions
+            log(f"max_world_position_offset_displacement not set: {e}")
+        wpo, theta, xw, yw = rail_materials.bend_nodes(g)
+        g.out(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
+        normal = g.custom(rail_materials.BEND_NORMAL, [("N", i["nws"]), ("Theta", theta), ("Xw", xw), ("Yw", yw)], F3, "BendNormal")
+    w = wb_weather.call(g, weathering, i["col"], i["rough"], i["metal"], normal)
     # Snow does not lie under canopies, eaves and arches: the mask's sky channel says where it can fall.
     snow_scale = g.custom("return S * smoothstep(0.12, 0.5, Sky);", [("S", g.scalar("SnowScale", 1.0 if snow else 0.0)), ("Sky", w, "Sky")], F1, "SnowUnderSky")
     season = g.call(season_surface, {"BaseColor": (w, "BaseColor"), "Roughness": (w, "Roughness"), "Normal": (w, "Normal"), "SmoothNormal": vn,
@@ -520,6 +533,9 @@ def build_glass(weathering):
     g.out(w, "Normal", MP.MP_NORMAL)
     g.out(g.scalar("GlassSpecular", 0.9), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
+    # Signal and lamp lenses are glass with a light behind: the slot's own colour, lit.
+    glow = g.custom("return C * G;", [("C", i["col"]), ("G", g.scalar("Glow", 0.0))], F3, "Glow")
+    g.out(glow, "", MP.MP_EMISSIVE_COLOR)
     return g.finish()
 
 
@@ -588,6 +604,7 @@ def main():
     weathering = wb_weather.build_function(STAMP, wb_weather.build_mpc())
     build_asset(surface, weathering, "M_Asset", True)
     build_asset(surface, weathering, "M_AssetNoSnow", False)
+    build_asset(surface, weathering, "M_AssetBend", True, bend=True)
     build_glass(weathering)
     build_emit()
     build_foliage(mpc, surface, foliage)

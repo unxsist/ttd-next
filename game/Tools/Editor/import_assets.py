@@ -48,10 +48,10 @@ WEATHER_EXPORT = os.path.join(wb_weather.WEATHER_DIR, "export")
 MANIFEST = os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")
 STATE = os.path.join(os.path.dirname(MANIFEST), "import_state.json")
 PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_", "M_Foliage"), ("emit_", "M_Emit"), ("m_", "M_Asset")]
-WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_Glass")
+WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_Glass")
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
-MATERIAL_REV = "wx3"       # bump when this script builds material instances differently
+MATERIAL_REV = "wx4"       # bump when this script builds material instances differently
 IMPORT_REV = "2"           # bump when it imports meshes differently (everything is imported again)
 # The static mesh subsystem does not exist in a commandlet; the older library does the same there.
 SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
@@ -231,6 +231,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         # Interchange names the slot after the glTF material; fall back to the material's own name.
         name = slot_name if slot_name and slot_name != "None" else (current.get_name() if current else f"slot{index}")
         master_name, prefix = master_for(name)
+        if master_name == "M_Asset" and asset_id.startswith("track_"):
+            master_name = "M_AssetBend"        # the railway curves track parts in the vertex shader (custom data 2..6)
         src = in_file.get(name) or in_file.get(name.replace("_", ".")) or {}
         textures = texture_params(current)
         if fresh:
@@ -245,6 +247,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         scalars["RoughnessScale"] = float(src.get("rough", 1.0 if "ORM" in textures else 0.8))
         scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))
         scalars["OcclusionStrength"] = 1.0 if "ORM" in textures else 0.0
+        if master_name == "M_Glass" and "rail_" in name:
+            scalars["Glow"] = 3.0              # signal and lamp lenses: lit from behind
         if master_name == "M_Foliage":
             evergreen = bool(sidecar.get("evergreen")) or any(w in low_id or w in name.lower() for w in EVERGREEN_WORDS)
             scalars["Evergreen"] = 1.0 if evergreen else 0.0

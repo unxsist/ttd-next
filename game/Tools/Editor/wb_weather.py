@@ -125,7 +125,10 @@ def soot_sources(anchors):
     return out[:4]
 
 
-WORLD_SPACE_IDS = ("track_", "platform_", "viaduct_", "bridge_", "retaining_wall", "wall_", "fence_", "prop_fence", "prop_wall", "tunnel_")
+def chains(asset_id, category):
+    """Pieces that are laid end to end weather as one thing: their overlays are laid out in world space."""
+    return (category == "track" or asset_id.startswith(("track_", "platform_", "viaduct_", "bridge_", "retaining_wall", "tunnel_"))
+            or "fence" in asset_id or "_wall_" in asset_id)
 
 
 def asset_parameters(asset_id, category, sidecar, part_of=None):
@@ -145,7 +148,7 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
         ground = zmin + 0.12                   # a viaduct arch hangs 17 m below its deck: measure from its lowest point
     scalars["WxGround"] = ground
     scalars["WxSpin"] = spin
-    scalars["WxWorld"] = 1.0 if (category == "track" or asset_id.startswith(WORLD_SPACE_IDS)) and not part_of else 0.0
+    scalars["WxWorld"] = 1.0 if chains(asset_id, category) and not part_of else 0.0
     age = sidecar.get("age")
     if age is None:
         age = suggested_age(asset_id, category)
@@ -192,18 +195,20 @@ def _flat_texture(name, rgba, kind):
 
 
 def import_data_texture(filename, dest, name, kind, clamp=False, clamp_v=False, lod_bias=0):
-    """kind: 'bc7' (four linear channels), 'bc7_color' (sRGB colour with a linear alpha), 'mask' (linear, three channels)."""
+    """kind: 'bc7' (four linear channels), 'bc7_color' (sRGB colour with a linear alpha), 'mask' (linear, three channels),
+    'normal' (a normal map)."""
     path = f"{dest}/{name}"
     tex = load(path)
     stamp = f"{int(os.path.getmtime(filename))}/{kind}/{int(clamp)}{int(clamp_v)}/{lod_bias}"
     if tex is not None and EAL.get_metadata_tag(tex, "wb_src_mtime") == stamp:
         return tex
-    tex = import_texture(filename, dest, name, "color" if kind == "bc7_color" else "mask")
+    tex = import_texture(filename, dest, name, {"bc7_color": "color", "normal": "normal"}.get(kind, "mask"))
     C = unreal.TextureCompressionSettings
     A = unreal.TextureAddress
     if kind in ("bc7", "bc7_color"):
         tex.set_editor_property("compression_settings", C.TC_BC7)
-    tex.set_editor_property("srgb", kind == "bc7_color")
+    if kind != "normal":
+        tex.set_editor_property("srgb", kind == "bc7_color")
     tex.set_editor_property("address_x", A.TA_CLAMP if clamp else A.TA_WRAP)
     tex.set_editor_property("address_y", A.TA_CLAMP if (clamp or clamp_v) else A.TA_WRAP)
     tex.set_editor_property("lod_bias", lod_bias)
@@ -215,6 +220,12 @@ def import_data_texture(filename, dest, name, kind, clamp=False, clamp_v=False, 
 def default_mask():
     """No mask: the numbers preview.py uses when an asset has none (a little grime everywhere, open to the sky)."""
     return _flat_texture("T_WxMaskDefault", (31, 0, 0, 255), "bc7")
+
+
+def flat_normal():
+    """A truly flat normal map: the default of the Normal parameter. (/Engine/EngineMaterials/DefaultNormal is a relief,
+    and showed as brickwork on every painted panel.)"""
+    return _flat_texture("T_WxFlatNormal", (128, 128, 255, 255), "normal")
 
 
 def white_mask():

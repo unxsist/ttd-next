@@ -1,0 +1,26 @@
+# Weathering on Hollowbrook: each view clean (wx.off 1: the assets as exported), then weathered as the game shows it.
+# tools/buildpc/ue-cycle.sh wx-hollowbrook shots 0 --editor --shots game/Content/Data/shots/weather.txt --pull all
+shot classic_a_clean dur=1 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set wx.off 1
+shot classic_b_weathered dur=1 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+at 0 cmd wb.Set wx.off 0
+shot village_a_clean dur=1 look=292,152 dist=300 bearing=40 pitch=34 fov=15 blur=1.2
+at 0 cmd wb.Set wx.off 1
+shot village_b_weathered dur=1 look=292,152 dist=300 bearing=40 pitch=34 fov=15 blur=1.2
+at 0 cmd wb.Set wx.off 0
+shot close_a_clean dur=1 look=290,146 dist=110 bearing=45 pitch=32 fov=15 blur=1
+at 0 cmd wb.Set wx.off 1
+shot close_b_weathered dur=1 look=290,146 dist=110 bearing=45 pitch=32 fov=15 blur=1
+at 0 cmd wb.Set wx.off 0
+shot station_a_clean dur=1 look=222,78 dist=210 bearing=345 pitch=34 fov=15 blur=1
+at 0 cmd wb.Set wx.off 1
+shot station_b_weathered dur=1 look=222,78 dist=210 bearing=345 pitch=34 fov=15 blur=1
+at 0 cmd wb.Set wx.off 0
+shot station_near_a_clean dur=1 look=224,77,12 dist=70 bearing=350 pitch=22 fov=24 blur=0.6
+at 0 cmd wb.Set wx.off 1
+shot station_near_b_weathered dur=1 look=224,77,12 dist=70 bearing=350 pitch=22 fov=24 blur=0.6
+at 0 cmd wb.Set wx.off 0
+shot track_a_clean dur=1 look=340,68,10.3 dist=14 bearing=300 pitch=28 fov=35 blur=0.3
+at 0 cmd wb.Set wx.off 1
+shot track_b_weathered dur=1 look=340,68,10.3 dist=14 bearing=300 pitch=28 fov=35 blur=0.3
+at 0 cmd wb.Set wx.off 0

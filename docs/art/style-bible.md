@@ -10,13 +10,15 @@ band of focus, look like a miniature. The things themselves are real. If a rende
 mistaken for a frame from a stylized or cartoon game, it has failed, whatever else is good
 about it.
 
-![Key art](keyart_hollowbrook_spring.jpg)
+![The target: the valley](keyart_real_valley.jpg)
 
-Key art lives in `art/2d/keyart/`. The image above (`hollowbrook_spring`) was made for the first,
-rejected direction (a model-railway layout): use it for the place, the composition, the light and
-the camera, **not for its toy-like finish**. The targets for finish are `real_valley` and
-`real_station` in the same folder (photographs of a real place), and `loco_macro_b` for the
-locomotive. Where key art and this text disagree, this text wins.
+![The target: the station](keyart_real_station.jpg)
+
+**These two images are the target** (`art/2d/keyart/real_valley` and `real_station`): a real
+place, photographed, weathered, alive. Hold every render up against them. The earlier key art
+(`hollowbrook_spring`, `hollowbrook_winter`, `hollowbrook_autumn`, `loco_macro_b`) was made for
+the first, rejected direction: use it only for the place, the composition and the camera, never
+for its tidy, toy-like finish. Where key art and this text disagree, this text wins.
 
 ## What it is and is not
 

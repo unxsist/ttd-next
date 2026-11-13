@@ -31,12 +31,16 @@ def main():
             log(f"ground cover: {asset_id} is in the manifest but does not load")
             continue
         settings = mesh.get_editor_property("nanite_settings")
-        on = settings.get_editor_property("enabled") and settings.get_editor_property("preserve_area")
-        log(f"ground cover: {asset_id}: {mesh.get_num_triangles(0)} triangles, Nanite {settings.get_editor_property('enabled')}, preserve area {settings.get_editor_property('preserve_area')}")
+        # >>> integration: Unreal 5.8 has no preserve_area property in Python any more (this script raised on it and
+        # changed nothing); the setting is shape_preservation = PRESERVE_AREA.
+        keep_area = unreal.NaniteShapePreservation.PRESERVE_AREA
+        on = settings.get_editor_property("enabled") and settings.get_editor_property("shape_preservation") == keep_area
+        log(f"ground cover: {asset_id}: {mesh.get_num_triangles(0)} triangles, Nanite {settings.get_editor_property('enabled')}, shape preservation {settings.get_editor_property('shape_preservation')}")
         if not on:
             settings.set_editor_property("enabled", True)
-            settings.set_editor_property("preserve_area", True)
-            subsystem.set_nanite_settings(mesh, settings, True)
+            settings.set_editor_property("shape_preservation", keep_area)
+            # <<< integration
+            mesh.set_editor_property("nanite_settings", settings)   # integration: the editor subsystem is None in the headless commandlet; setting the property rebuilds
             EAL.save_loaded_asset(mesh)
             changed += 1
     log(f"GROUND_COVER_SETUP_OK changed {changed}")

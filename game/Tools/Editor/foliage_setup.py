@@ -20,7 +20,6 @@ from content_lib import EAL, PROJECT_DIR, log  # noqa: E402
 
 def main():
     manifest = json.load(open(os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")))["assets"]
-    subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     leafy = changed = failed = 0
     for asset_id in sorted(manifest):
         entry = manifest[asset_id]
@@ -36,11 +35,13 @@ def main():
             continue
         leafy += 1
         settings = mesh.get_editor_property("nanite_settings")
-        if settings.get_editor_property("enabled") and settings.get_editor_property("preserve_area"):
+        # Unreal 5.8: shape_preservation (NONE, PRESERVE_AREA, VOXELIZE); the older preserve_area flag is gone from Python.
+        keep_area = unreal.NaniteShapePreservation.PRESERVE_AREA
+        if settings.get_editor_property("enabled") and settings.get_editor_property("shape_preservation") == keep_area:
             continue
         settings.set_editor_property("enabled", True)
-        settings.set_editor_property("preserve_area", True)
-        subsystem.set_nanite_settings(mesh, settings, True)
+        settings.set_editor_property("shape_preservation", keep_area)
+        mesh.set_editor_property("nanite_settings", settings)   # setting the property rebuilds the mesh (the editor subsystem does not exist in the headless commandlet)
         if EAL.save_loaded_asset(mesh):
             changed += 1
         else:

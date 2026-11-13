@@ -172,7 +172,7 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	// Coal smoke: grey-brown, a different grey every time.
 	const auto Soot = [this](FPuff& P, float Dark)
 	{
-		const float V = FMath::Lerp(0.52f, 0.20f, Dark) * RandRange(0.85f, 1.15f);
+		const float V = FMath::Lerp(0.62f, 0.33f, Dark) * RandRange(0.88f, 1.12f);
 		P.Tint = FLinearColor(V * 1.04f, V * 0.98f, V * 0.90f);
 		P.Evaporate = 0.0f;
 	};
@@ -202,12 +202,12 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 		{
 			E.BlastLeft = float(FMath::Clamp(BeatPeriod * 0.42, 0.07, 0.42)) * RandRange(0.8f, 1.2f);
 			E.BlastEffort = FMath::Clamp(Effort * RandRange(0.7f, 1.25f), 0.05f, 1.2f);
-			E.BlastSmoke = FMath::Clamp(T.F(TEXT("steam.smoke"), 0.42f) * (0.25f + Effort) * RandRange(0.3f, 1.7f), 0.0f, 0.85f);
+			E.BlastSmoke = FMath::Clamp(T.F(TEXT("steam.smoke"), 0.30f) * (0.25f + Effort) * RandRange(0.2f, 1.8f), 0.0f, 0.8f);
 			E.BlastLean = Left * RandRange(-1.0f, 1.0f) + Forward * RandRange(-0.7f, 0.7f);
 		}
 		// Between beats a working engine still breathes a little; a coasting one only that.
-		const float Rate = E.BlastLeft > 0.0f ? FMath::Lerp(34.0f, 105.0f, FMath::Min(E.BlastEffort, 1.0f)) : FMath::Lerp(5.0f, 11.0f, Effort);
-		const float Budget = FMath::Min(1.0f, T.F(TEXT("steam.puffs_per_second"), 90.0f) / FMath::Max(Rate * float(FMath::Clamp(0.42 + 0.58 * (1.0 - FMath::Min(BeatPeriod, 1.0)), 0.42, 1.0)), 1.0f));
+		const float Rate = E.BlastLeft > 0.0f ? FMath::Lerp(60.0f, 180.0f, FMath::Min(E.BlastEffort, 1.0f)) : FMath::Lerp(9.0f, 22.0f, Effort);
+		const float Budget = FMath::Min(1.0f, T.F(TEXT("steam.puffs_per_second"), 170.0f) / FMath::Max(Rate * float(FMath::Clamp(0.42 + 0.58 * (1.0 - FMath::Min(BeatPeriod, 1.0)), 0.42, 1.0)), 1.0f));
 		E.BlastClock += Dt * Rate * Budget;
 		const bool bBlast = E.BlastLeft > 0.0f;
 		const float Power = bBlast ? E.BlastEffort : Effort * 0.35f;
@@ -216,11 +216,12 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 			E.BlastClock -= 1.0f;
 			const FVector Jitter(RandRange(-0.10f, 0.10f), RandRange(-0.10f, 0.10f), RandRange(0.0f, 0.35f));
 			// Thrown up hard, then stopped by the air within a few metres: the column stands over the engine and rolls back along the train.
-			const float Throw = (bBlast ? FMath::Lerp(4.2f, 9.5f, Power) : FMath::Lerp(1.4f, 3.0f, Power)) * RandRange(0.7f, 1.2f);
+			const float Throw = (bBlast ? FMath::Lerp(3.4f, 7.6f, Power) : FMath::Lerp(1.4f, 3.0f, Power)) * RandRange(0.6f, 1.25f);
 			const FVector Vel = TrainVel * 0.9 + Up * Throw + (bBlast ? E.BlastLean * (0.35f + 0.5f * Power) : FVector::ZeroVector) + Left * RandRange(-0.6f, 0.6f) + Forward * RandRange(-0.6f, 0.6f);
 			const bool bBig = Rand() < 0.22f;   // a beat is a few big rolls with small ones torn off them
-			FPuff& P = Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(2.8f, 6.0f, Power) * RandRange(0.75f, 1.3f), (bBig ? 0.62f : 0.4f) * RandRange(0.8f, 1.25f),
-				FMath::Lerp(1.1f, 2.1f, Power) * (bBig ? 1.25f : 1.0f) * RandRange(0.75f, 1.3f), (bBlast ? FMath::Lerp(1.5f, 3.2f, Power) : 0.8f) * RandRange(0.8f, 1.2f),
+			// Many large, thin puffs that overlap: the eye sees one rolling body, not the puffs.
+			FPuff& P = Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(3.4f, 7.2f, Power) * RandRange(0.7f, 1.3f), (bBig ? 1.05f : 0.68f) * RandRange(0.75f, 1.3f),
+				FMath::Lerp(1.25f, 2.3f, Power) * (bBig ? 1.25f : 1.0f) * RandRange(0.7f, 1.35f), (bBlast ? FMath::Lerp(0.5f, 0.95f, Power) : 0.34f) * RandRange(0.7f, 1.25f),
 				FMath::Lerp(0.35f, 0.8f, Power) * RandRange(0.7f, 1.3f), FMath::Lerp(1.3f, 2.0f, Power) * RandRange(0.85f, 1.2f));
 			P.Turb = FMath::Lerp(0.7f, 1.7f, Power);
 			if (bBlast && Rand() < E.BlastSmoke) { Soot(P, RandRange(0.2f, 1.0f) * FMath::Min(Power + 0.2f, 1.0f)); P.Life *= 1.5f; P.Dens *= 0.8f; }
@@ -237,18 +238,18 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 		{
 			E.IdleClock -= 0.13f;
 			FPuff& P = Spawn(E.Group, Chimney + FVector(RandRange(-0.07f, 0.07f), RandRange(-0.07f, 0.07f), 0.05), Up * RandRange(0.8f, 1.5f) + FVector(RandRange(-0.2f, 0.2f), RandRange(-0.2f, 0.2f), 0),
-				RandRange(4.5f, 7.5f), RandRange(0.3f, 0.42f), RandRange(0.7f, 1.1f), RandRange(0.5f, 0.9f), 0.32f, 0.55f);
+				RandRange(4.5f, 7.5f), RandRange(0.4f, 0.6f), RandRange(0.7f, 1.1f), RandRange(0.3f, 0.5f), 0.32f, 0.55f);
 			P.Turb = 0.6f;
 			if (Rand() < 0.7f) { Soot(P, RandRange(0.0f, 0.75f)); } else { P.Tint = FLinearColor(0.95f, 0.95f, 0.95f); }
 		}
 		if (Def.Anchors.Contains(TEXT("safety_valve")))
 		{
 			E.ValveClock += Dt;
-			while (E.ValveClock > 0.045f)
+			while (E.ValveClock > 0.022f)
 			{
-				E.ValveClock -= 0.045f;
-				FPuff& P = Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("safety_valve"))), Up * RandRange(2.6f, 4.4f) + FVector(RandRange(-0.35f, 0.35f), RandRange(-0.35f, 0.35f), 0),
-					RandRange(0.9f, 1.7f), 0.07f, RandRange(0.45f, 0.75f), RandRange(1.0f, 1.6f), 0.25f, 1.7f);
+				E.ValveClock -= 0.022f;
+				FPuff& P = Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("safety_valve"))) + Up * RandRange(0.0f, 0.12f), Up * RandRange(1.6f, 3.0f) + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0),
+					RandRange(0.8f, 1.6f), 0.16f, RandRange(0.55f, 0.9f), RandRange(0.35f, 0.6f), 0.25f, 1.9f);
 				P.Turb = 1.2f;
 				P.Evaporate = 1.0f;
 			}
@@ -260,14 +261,14 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	if (Train.Speed < 9.0)
 	{
 		E.GlandClock += Dt;
-		while (E.GlandClock > 0.11f)
+		while (E.GlandClock > 0.07f)
 		{
-			E.GlandClock -= 0.11f;
+			E.GlandClock -= 0.07f;
 			const TCHAR* Anchor = Rand() < 0.5f ? TEXT("steam_left") : TEXT("steam_right");
 			if (!Def.Anchors.Contains(Anchor)) { continue; }
 			const FVector A = Def.Anchor(Anchor);
 			const FVector Out = Left * (A.X >= 0.0 ? 1.0 : -1.0);
-			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.1 + Up * 0.25, TrainVel * 0.6 + Out * RandRange(0.1f, 0.5f) + Up * RandRange(0.2f, 0.7f), RandRange(1.0f, 1.9f), 0.07f, RandRange(0.3f, 0.5f), RandRange(0.6f, 1.0f), 0.3f, 1.5f);
+			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.1 + Up * 0.25, TrainVel * 0.6 + Out * RandRange(0.1f, 0.5f) + Up * RandRange(0.2f, 0.7f), RandRange(1.0f, 1.9f), 0.14f, RandRange(0.35f, 0.6f), RandRange(0.25f, 0.45f), 0.3f, 1.5f);
 			P.Turb = 0.8f;
 		}
 	}
@@ -281,7 +282,7 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	{
 		const double Drive = Train.Rolled / FMath::Max(Train.DriverRadius, 0.2);
 		const float Remaining = float((E.DrainUntilRolled - Train.Rolled) / (DrainTurns * 2.0 * UE_DOUBLE_PI * Train.DriverRadius));
-		E.DrainClock += Dt * T.F(TEXT("steam.drain_rate"), 44.0f) * FMath::Clamp(Remaining * 2.0f, 0.12f, 1.0f);
+		E.DrainClock += Dt * T.F(TEXT("steam.drain_rate"), 70.0f) * FMath::Clamp(Remaining * 2.0f, 0.12f, 1.0f);
 		while (E.DrainClock > 1.0f)
 		{
 			E.DrainClock -= 1.0f;
@@ -295,7 +296,7 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 			const FVector Out = Left * (A.X >= 0.0 ? 1.0 : -1.0);
 			// The cocks point forward and down: the jets hug the ballast ahead of the cylinders, then the cloud lifts.
 			const FVector Vel = TrainVel * 0.4 + Out * RandRange(1.4f, 3.4f) + Forward * RandRange(2.2f, 5.0f) + Up * RandRange(-0.6f, 0.2f);
-			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.12, Vel, RandRange(1.7f, 3.4f), RandRange(0.16f, 0.26f), RandRange(1.1f, 2.0f), RandRange(1.6f, 2.6f), RandRange(0.15f, 0.4f), RandRange(2.0f, 2.8f));
+			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.12, Vel, RandRange(1.9f, 3.8f), RandRange(0.3f, 0.5f), RandRange(1.1f, 2.1f), RandRange(0.7f, 1.2f), RandRange(0.15f, 0.4f), RandRange(2.0f, 2.8f));
 			P.Turb = 1.5f;
 		}
 	}
@@ -309,7 +310,7 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 			for (int32 k = 0; k < Count; ++k)
 			{
 				FPuff& P = Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("whistle"))), TrainVel + Up * RandRange(4.5f, 7.5f) + FVector(RandRange(-0.6f, 0.6f), RandRange(-0.6f, 0.6f), 0),
-					RandRange(0.7f, 1.2f), 0.07f, RandRange(0.55f, 0.9f), RandRange(1.2f, 1.8f), 0.4f, 1.8f);
+					RandRange(0.7f, 1.2f), 0.14f, RandRange(0.6f, 0.95f), RandRange(0.5f, 0.8f), 0.4f, 1.8f);
 				P.Turb = 1.3f;
 			}
 		}
@@ -389,8 +390,8 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			while (Ch.Clock > ChimneyGap)
 			{
 				Ch.Clock -= ChimneyGap;
-				FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.12f, 0.12f), RandRange(-0.12f, 0.12f), RandRange(0.7f, 1.2f)), RandRange(13.0f, 21.0f), RandRange(0.26f, 0.36f), RandRange(0.55f, 0.85f),
-					RandRange(0.7f, 1.1f), 0.3f, 0.45f);
+				FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.12f, 0.12f), RandRange(-0.12f, 0.12f), RandRange(0.7f, 1.2f)), RandRange(13.0f, 21.0f), RandRange(0.36f, 0.5f), RandRange(0.55f, 0.85f),
+					RandRange(0.32f, 0.5f), 0.3f, 0.45f);
 				const float V = RandRange(0.40f, 0.62f);
 				P.Tint = FLinearColor(V * 0.97f, V * 0.99f, V * 1.05f);   // wood and coal smoke from a house fire is blue-grey
 				P.Evaporate = 0.0f;
@@ -506,6 +507,9 @@ void FWbSteam::BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE
 		const float Sn = FMath::Sin(Angle), Cs = FMath::Cos(Angle);
 		const FVector R = CameraRightUE * Cs + CameraUpUE * Sn;
 		const FVector U = CameraUpUE * Cs - CameraRightUE * Sn;
+		// No two puffs the same shape: each is stretched a little its own way, and half are mirrored.
+		const float StretchX = 1.0f + 0.28f * FMath::Sin(P.Rot * 7.3f), StretchY = 1.0f / StretchX;
+		const bool bMirror = (int32(P.Rot * 1000.0f) & 1) != 0;
 		const FVector Centre = PosUE[Order[k]];
 		const FVector ToCam = (CameraUE - Centre).GetSafeNormal();
 		// A puff the lens is about to pass through fades out instead of filling the frame.
@@ -519,15 +523,16 @@ void FWbSteam::BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE
 		else { Colour = P.Tint; }
 		Colour.A = Opacity;
 		// Where the sun stands as this quad sees it: right, up, toward the lens. The material mixes the six bakes by it.
-		const FVector2D LightXY(FVector::DotProduct(SunDirUE, R), FVector::DotProduct(SunDirUE, U));
+		const FVector2D LightXY(FVector::DotProduct(SunDirUE, R) * (bMirror ? -1.0 : 1.0), FVector::DotProduct(SunDirUE, U));
 		const FVector2D LightZShadow(FVector::DotProduct(SunDirUE, ToCam), P.Shadow);
 		const FVector2D SeqAge(bLegacyMaterial ? float(P.Seq & 3) : float(P.Seq), P.Age / P.Life);
 		const FVector SR = SunR * Cs + SunU * Sn, SU = SunU * Cs - SunR * Sn;
 		static const float Sx[4] = { -1, 1, 1, -1 }, Sy[4] = { 1, 1, -1, -1 };
 		for (int32 c = 0; c < 4; ++c)
 		{
-			const FVector Corner = R * Sx[c] + U * Sy[c];
+			const FVector Corner = R * (Sx[c] * StretchX) + U * (Sy[c] * StretchY);
 			Vtx[V + c] = Centre + Corner * Half;
+			Uv0[V + c] = FVector2D((Sx[c] > 0.0f) != bMirror ? 1.0 : 0.0, Sy[c] > 0.0f ? 0.0 : 1.0);
 			// (first-look material only) the quad is shaded as a ball: the normal leans outward toward its rim.
 			Nrm[V + c] = (Corner * 0.62 + ToCam * 0.72).GetSafeNormal();
 			Col[V + c] = Colour;

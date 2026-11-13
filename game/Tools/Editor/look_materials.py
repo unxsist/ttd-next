@@ -57,8 +57,11 @@ float amb = (ra.r + ra.g + ra.b + rb.r + rb.g + rb.b) * (4.0 / 6.0);
 return Tint * (SunE * (direct * shade / 3.14159) + Sky * (amb * Ambient));
 """
 
+# The bake's coverage has a firm rim (a puff alone is a little cloud). In a plume the puffs must melt
+# into each other, so the rim is feathered: thin parts count for less than their share.
 OPACITY = r"""
 float alpha = lerp(A0, A1, Blend);
+alpha = pow(saturate(alpha), Feather);
 return saturate(alpha * Gain) * VA * saturate((SceneZ - PixelZ) / Soft);
 """
 
@@ -113,7 +116,7 @@ def build_steam(tex_a, tex_b):
                            ("Ambient", g.scalar("Ambient", 1.0)), ("ShadeFloor", g.scalar("ShadeFloor", 0.12))], F3, "SixWay")
     scene = g.node(unreal.MaterialExpressionSceneDepth)
     pixel = g.node(unreal.MaterialExpressionPixelDepth)
-    op = g.custom(OPACITY, [("A0", a0, "A"), ("A1", a1, "A"), ("Blend", atlas, "Blend"), ("VA", vc, "A"), ("Gain", g.scalar("OpacityGain", 1.0)),
+    op = g.custom(OPACITY, [("A0", a0, "A"), ("A1", a1, "A"), ("Blend", atlas, "Blend"), ("VA", vc, "A"), ("Gain", g.scalar("OpacityGain", 1.0)), ("Feather", g.scalar("Feather", 1.7)),
                             ("SceneZ", scene), ("PixelZ", pixel), ("Soft", g.scalar("SoftDistance", 45.0))], F1, "Opacity")
     g.out(col, "", MP.MP_EMISSIVE_COLOR)
     g.out(op, "", MP.MP_OPACITY)

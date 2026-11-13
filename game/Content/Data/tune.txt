@@ -65,9 +65,11 @@ local.shadows = 0.75
 film.toe = 0.45
 
 # ---- steam and smoke (FWbSteam, M_WbLookSteam)
-steam.direct = 2.4
+steam.direct = 1.7
 steam.ambient = 1.4
 steam.through = 3.0
+steam.self_shadow = 2.0
+steam.shade_floor = 0.2
 
 # ---- the ground (ground engineer; docs/spikes/08-ground.md). The grass is photographs now, used in
 # their own colour: the season only shifts it. ground.grass_tint pulls the photographs' dry olive

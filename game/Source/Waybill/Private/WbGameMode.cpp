@@ -2,6 +2,7 @@
 #include "WbCamera.h"
 #include "WbCapture.h"
 #include "WbCommon.h"
+#include "WbLife.h"
 #include "WbMapData.h"
 #include "WbRailWorld.h"   // rail (second engineer)
 #include "WbObjects.h"
@@ -205,6 +206,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	{
 		Sky->SetSeason(Map->StartSeason);
 	}
+	// >>> life: before the objects are placed, so it can take the ones that move (AWbObjects::Build offers each).
+	AWbLife* Life = World->SpawnActor<AWbLife>(AWbLife::StaticClass(), FTransform::Identity);
+	// <<< life
 	AWbObjects* Objects = World->SpawnActor<AWbObjects>(AWbObjects::StaticClass(), FTransform::Identity);
 	if (bGallery)
 	{
@@ -233,6 +237,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Bridge->SetSpeed(GameSpeed); }
 		Bridge->Start();
 	}
+	// >>> life: the land, the objects, the railway and the clock are there: everybody finds something to do.
+	Life->Begin(Terrain, GetSim(), bGallery);
+	// <<< life
 	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }

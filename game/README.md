@@ -55,6 +55,8 @@ tools/buildpc/ue-package.sh               # the packaged game: C:\Games\Waybill\
 | `-markers` | draw objects whose asset does not exist yet as plain boxes |
 | `-debugtrack` | plain rails and ballast along the track centre lines (until the track kit is in) |
 | `-notrains`, `-speed=4`, `-standin`, `-map=<name>` | simulation options (`docs/spikes/05-sim-bridge.md`) |
+| `-wbdemo` | the interface's showcase for stills: windows open, sample company, goal, news and callout. Never the default: the game starts calm (`docs/ui/design-system.md`, principle 7) |
+| `-wbnoui`, `-wbuiscript=<file>` | no interface; run an interface script (`tools/ui/ue_run.sh`, `docs/spikes/06-ui.md`) |
 
 Console: `wb.Season <0..1> [seconds]`, `wb.SeasonRun <seconds per year>`, `wb.Set <key> <value>`
 (any tuning value, live), `wb.TerraformTest [steps]`.
@@ -62,6 +64,10 @@ Console: `wb.Season <0..1> [seconds]`, `wb.SeasonRun <seconds per year>`, `wb.Se
 Camera (interactive): drag with the left or middle button to pan, right button to rotate and
 tilt, wheel to zoom, WASD or arrows to pan, Q and E to rotate, R and F to tilt, Z and X to zoom,
 Shift for speed, Home for the default view.
+
+Interface (interactive): click a train, the station or a house to open its window (a drag is the
+camera's); H hides the world labels, C follows the train of the front window, L lines, V vehicles,
+B finances, Space and + - for time, F1 Why?, P postcard mode, Esc puts away the smallest thing.
 
 ## Notes that save time
 

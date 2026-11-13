@@ -396,6 +396,7 @@ bool AWbRailWorld::BuildRailway(const FString& MapName)
 	bHoldForCapture = RunMode == TEXT("capture") && !ShotName.IsEmpty();
 	SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
 	bBuilt = true;
+	if (Mode == TEXT("map") && !MapName.IsEmpty()) { ScanLaps(MapName); }   // look: the film's lap clock
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
 	return !Snap->trains.empty();
 }
@@ -677,4 +678,113 @@ bool AWbRailWorld::EvaluateShot(double Time, FWbCamPose& Out)
 	}
 	(void)U;
 	return false;
+}
+
+// ---- look: the express's lap clock, for the film's director -------------------------------------
+//
+// A film shot names the moment it wants in the express's lap ("t=21": the engine comes onto the
+// viaduct). The simulation cannot be asked where a train will be, but it is deterministic and
+// cheap: a second copy of it is run ahead once, and the ticks at which the express starts from
+// its platform are written down. A hard cut then runs the real simulation forward to the tick it
+// needs (a lap is 4,200 ticks, a few tens of milliseconds) and replays the last seconds one tick
+// at a time, so the plume, the chimney smoke and the signals are as they would be.
+
+bool AWbRailWorld::GetTrainVehicle(int32 TrainIndex, int32 VehicleIndex, FWbRailVehicleInfo& Out) const
+{
+	const TArray<FWbTrainState>& All = Trains.GetTrains();
+	if (!All.IsValidIndex(TrainIndex)) { Out = FWbRailVehicleInfo(); return false; }
+	return GetVehicle(All[TrainIndex].Id, VehicleIndex, Out);
+}
+
+void AWbRailWorld::ScanLaps(const FString& MapName)
+{
+	LapStarts.Reset();
+	const FString ContentDir = Wb::DataDir() / TEXT("content");
+	FString Objects, Vehicles, Text;
+	FFileHelper::LoadFileToString(Objects, *(ContentDir / TEXT("objects.wbreg")));
+	if (!FFileHelper::LoadFileToString(Vehicles, *(ContentDir / TEXT("vehicles.wbveh"))) || !FFileHelper::LoadFileToString(Text, *(ContentDir / TEXT("maps") / (MapName + TEXT(".wbmap"))))) { return; }
+	const double T0 = FPlatformTime::Seconds();
+	FWbRailSim Scan;
+	std::string Err;
+	if (!Scan.LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err)) { return; }
+	Scan.FinishContent();
+	if (!Scan.LoadMapText(TCHAR_TO_UTF8(*Text), Err)) { return; }
+	const wb::u32 Hero = Scan.HeroTrain();
+	const int32 Ticks = FMath::RoundToInt32(FWbTune::Get().F(TEXT("film.scan_seconds"), 4200.0f) * 30.0f);
+	bool bStoodAtPlatform = false;
+	for (int32 Tick = 1; Tick <= Ticks; ++Tick)
+	{
+		Scan.Step(1);
+		const std::shared_ptr<const wb::Snapshot> Snap = Scan.Snapshot();
+		if (!Snap) { break; }
+		for (const wb::present::TrainView& View : Snap->trains)
+		{
+			if (View.id != Hero) { continue; }
+			if (View.speed_q == 0) { bStoodAtPlatform = bStoodAtPlatform || wb::TrainState(View.state) == wb::TrainState::Dwelling; }
+			else if (bStoodAtPlatform) { LapStarts.Add(Snap->tick); bStoodAtPlatform = false; }
+			break;
+		}
+	}
+	const double Lap = LapStarts.Num() >= 3 ? double(LapStarts[2] - LapStarts[1]) / 30.0 : 0.0;
+	UE_LOG(LogWb, Display, TEXT("LogWb: look: lap clock: the express starts %d times in %.0f s (first at %.2f s, a lap is %.2f s); scanned in %.0f ms"),
+		LapStarts.Num(), Ticks / 30.0, LapStarts.Num() ? LapStarts[0] / 30.0 : -1.0, Lap, (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+double AWbRailWorld::GetLapSeconds() const
+{
+	if (!bBuilt || LapStarts.Num() == 0) { return -1.0; }
+	const double Now = double(WarpTicks) + SimSeconds * 30.0;
+	double Best = -1.0;
+	for (const int64 Start : LapStarts) { if (double(Start) <= Now) { Best = (Now - double(Start)) / 30.0; } else { break; } }
+	return Best;
+}
+
+void AWbRailWorld::WarpToLap(double LapSeconds)
+{
+	if (!bBuilt || !Sim || LapStarts.Num() == 0) { return; }
+	SimThread.AdvanceTo(SimSeconds, true);   // every due tick has run; from here until we return the thread is idle and we step ourselves
+	const int64 Now = WarpTicks + int64(SimThread.GetCompletedTicks());
+	const int64 Offset = FMath::RoundToInt64(LapSeconds * 30.0);
+	int64 Target = -1;
+	for (const int64 Start : LapStarts) { if (Start + Offset > Now) { Target = Start + Offset; break; } }
+	if (Target < 0)
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: look: lap clock: no start of the express after tick %lld (raise film.scan_seconds); the train stays where it is"), Now);
+		return;
+	}
+	const int64 Replay = FMath::Min<int64>(Target - Now, FMath::RoundToInt64(FWbTune::Get().F(TEXT("film.replay_seconds"), 14.0f) * 30.0));
+	const int64 Skip = Target - Now - Replay;
+	if (Skip > 0) { Sim->Step(int(Skip)); }
+	std::vector<wb::Event> Events;
+	Sim->DrainEvents(Events);
+	Steam.Reset();
+	FVector CamPos = FVector::ZeroVector;
+	FRotator CamRot = FRotator::ZeroRotator;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		CamPos = PC->PlayerCameraManager->GetCameraLocation();
+		CamRot = PC->PlayerCameraManager->GetCameraRotation();
+	}
+	const FRotationMatrix Rm(CamRot);
+	const AWbSky* Sky = AWbSky::Get(this);
+	const FVector SunDir = Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal();
+	const double Dt = 1.0 / 30.0;
+	for (int64 i = 0; i < Replay; ++i)
+	{
+		Sim->Step(1);
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		if (!Snap || !Snap->map) { continue; }
+		Trains.Update(*Snap, 1.0, Dt);
+		Events.clear();
+		Sim->DrainEvents(Events);
+		for (const wb::Event& E : Events)
+		{
+			if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
+		}
+		Lineside.Update(Trains, Dt);
+		Steam.Update(Trains, Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), SunDir, Sky ? Sky->GetState().SunLux : 10.0f, i + 1 == Replay);
+	}
+	WarpTicks += Target - Now;
+	bHaveSmoothLook = false;
+	UE_LOG(LogWb, Display, TEXT("LogWb: look: railway run forward %.1f s to lap second %.2f (tick %lld)"), double(Target - Now) / 30.0, LapSeconds, Target);
 }

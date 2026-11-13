@@ -1,0 +1,14 @@
+# The look through the year: the valley, the viaduct and the sky in summer, autumn and winter
+# (spring is look_ref.txt).   tools/look/stills.sh <label> --list look_seasons
+shot summer_valley   dur=1 t=17 look=198,224 dist=640 bearing=45 pitch=36 fov=15 blur=3.2
+at 0 season 0.25
+shot summer_viaduct  dur=1 t=25 cam=126,250,5.6 look=204,286,8.5 fov=30 blur=0.8
+shot summer_sky      dur=1 t=60 cam=330,200,22g look=180,262,48 fov=62 blur=0
+shot autumn_valley   dur=1 t=17 look=198,224 dist=640 bearing=45 pitch=36 fov=15 blur=3.2
+at 0 season 0.5
+shot autumn_viaduct  dur=1 t=25 cam=126,250,5.6 look=204,286,8.5 fov=30 blur=0.8
+shot autumn_sky      dur=1 t=60 cam=330,200,22g look=180,262,48 fov=62 blur=0
+shot winter_valley   dur=1 t=17 look=198,224 dist=640 bearing=45 pitch=36 fov=15 blur=3.2
+at 0 season 0.75
+shot winter_viaduct  dur=1 t=25 cam=126,250,5.6 look=204,286,8.5 fov=30 blur=0.8
+shot winter_sky      dur=1 t=60 cam=330,200,22g look=180,262,48 fov=62 blur=0

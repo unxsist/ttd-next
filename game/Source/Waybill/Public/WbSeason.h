@@ -22,6 +22,7 @@ struct WAYBILL_API FWbSeasonState
 	FLinearColor SkyTint = FLinearColor::White;
 	FLinearColor HazeColor = FLinearColor::White;
 	float HazeDensity = 1.0f;        // multiplier on the tuned haze
+	float Mist = 0.0f;               // 0 none .. 1 a layer of mist lying in the low ground by the river
 	float CloudCover = -0.15f;       // the cloud material's coverage bias: its own default is -0.2; higher is cloudier
 	float ExposureBias = 0.0f;       // stops, added to the fixed exposure
 	float Saturation = 1.0f;

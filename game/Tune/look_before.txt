@@ -1,0 +1,51 @@
+# The look BEFORE the look pass (docs/look.md), for before-and-after stills:
+#   tools/look/stills.sh before --tune game/Tune/look_before.txt
+# The first air (one uniform haze beginning just behind the subject), the first steam sprites,
+# and the values game/Content/Data/tune.txt had at commit earlier.
+look.legacy = 1
+steam.legacy = 1
+sun.lux = 9.5
+sun.angle = 1.6
+sun.elev.spring = 29
+sun.elev.summer = 43
+sun.elev.autumn = 23
+sun.elev.winter = 15
+sun.color.spring = 1.0, 0.78, 0.52
+sun.color.summer = 1.0, 0.90, 0.74
+sun.color.autumn = 1.0, 0.76, 0.50
+sun.color.winter = 1.0, 0.80, 0.62
+sky.intensity = 1.9
+sky.tint.spring = 1.0, 0.97, 0.95
+sky.tint.summer = 0.98, 0.98, 1.0
+sky.tint.autumn = 1.0, 0.95, 0.92
+sky.tint.winter = 0.90, 0.95, 1.0
+haze.amount = 2.3
+haze.lum = 0.13
+haze.max = 0.55
+haze.color.spring = 1.0, 0.85, 0.64
+haze.color.summer = 0.96, 0.92, 0.82
+haze.color.autumn = 1.0, 0.80, 0.56
+haze.color.winter = 0.86, 0.90, 0.98
+exposure = -1.2
+exposure.winter = -0.95
+grade.saturation = 0.80
+grade.contrast = 1.06
+bloom = 0.35
+cloud.shadow.strength = 0.85
+grass.spring = 0.80, 0.80, 0.66
+grass.summer = 0.74, 0.77, 0.60
+grass.autumn = 0.86, 0.78, 0.54
+grass.winter = 0.80, 0.76, 0.62
+foliage.spring = 0.82, 0.84, 0.72
+foliage2.spring = 0.78, 0.86, 0.68
+foliage.summer = 0.68, 0.74, 0.58
+foliage2.summer = 0.64, 0.74, 0.54
+foliage.autumn = 1.55, 0.86, 0.32
+foliage2.autumn = 1.85, 1.22, 0.30
+lumen.final_gather = 1
+lumen.scene_lighting = 1
+lumen.scene_detail = 1
+lumen.reflection = 1
+lumen.view_distance_m = 3000
+backdrop.trees_per_cell = 24
+backdrop.tree_reach_m = 1100

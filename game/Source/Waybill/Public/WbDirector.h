@@ -24,6 +24,23 @@
  *       still=<0..1>   where in the shot the "shots" mode takes its still (default 0.5)
  *       follow=<n>     keep the look-at point on train n (1 = the first train); look= is then ignored
  *
+ *     For the film (the railway's own trains; see docs/look.md):
+ *       t=<seconds>    where the express is in its lap when the shot begins: seconds after it starts
+ *                      from the platform (the "T" of docs/core/hollowbrook.md; negative = still
+ *                      standing, that long before it starts). On a hard cut the railway is run
+ *                      forward to that moment, so the train is always where the shot needs it.
+ *       cam=x,y,z      where the camera stands, in map metres (a tripod, or with cam=a>b a crane or
+ *                      dolly move); a "g" after z means above the ground there: cam=120,204,8g.
+ *                      It then looks at look= (or at the train), and dist, bearing and pitch follow.
+ *       track=<n>[.<v>]  aim at vehicle v (0 = the engine) of train n (1 = the express)
+ *       lead=<m>       aim that far ahead of the vehicle's middle (negative = behind); may move: lead=2>-2
+ *       lift=<m>       aim that far above the rail (default 1.6)
+ *       lag=<rate>     the operator follows a little late: how fast the aim catches up, per second
+ *                      (0 = locked on; 3 to 6 looks like a hand on a fluid head)
+ *       mix=<0..1>     how much of the aim is the train, the rest is look= (default 1); may move
+ *       focus=train|look|<m>   where the sharp band lies: on the tracked vehicle, on the aim point
+ *                      (default), or at a fixed distance from the lens
+ *
  *   at <seconds> <event>      an event, timed from the start of the shot above it
  *       season <0..1> [over <seconds>]     set the season, or glide to it
  *       seasonrun <seconds per year>       let the year run; 0 stops
@@ -51,6 +68,28 @@ public:
 		bool bUser = false;
 		double StillAt = 0.5;
 		int32 Follow = 0;           // train number, 0 = none
+		// film keys
+		bool bHasLap = false;
+		double Lap = 0.0;           // t=
+		bool bCam = false, bCamAboveGround = false;
+		FVector CamFrom = FVector::ZeroVector, CamTo = FVector::ZeroVector;
+		int32 Track = 0, TrackVehicle = 0;
+		double LeadFrom = 0.0, LeadTo = 0.0, Lift = 1.6, Lag = 0.0, MixFrom = 1.0, MixTo = 1.0;
+		int32 FocusMode = 0;        // 0 the aim point, 1 the tracked vehicle, 2 a fixed distance
+		double FocusM = 0.0;
+	};
+
+	/** Everything a shot asks for at one moment. */
+	struct FFrame
+	{
+		FWbCamPose Pose;
+		bool bUser = false;
+		bool bCam = false, bCamAboveGround = false;
+		FVector Cam = FVector::ZeroVector;
+		int32 Track = 0, TrackVehicle = 0;
+		double Lead = 0.0, Lift = 1.6, Lag = 0.0, Mix = 1.0;
+		int32 FocusMode = 0;
+		double FocusM = 0.0;
 	};
 
 	bool LoadFile(const FString& Path);
@@ -62,6 +101,8 @@ public:
 	int32 ShotIndexAt(double Time) const;
 	/** The pose at a time, and whether that time is the first moment of a hard cut. */
 	FWbCamPose Evaluate(double Time, bool* bOutUser = nullptr) const;
+	/** The same, with the film keys. */
+	void EvaluateFrame(double Time, FFrame& Out) const;
 
 private:
 	TArray<FShot> Shots;

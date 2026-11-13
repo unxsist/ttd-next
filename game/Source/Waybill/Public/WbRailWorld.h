@@ -83,6 +83,18 @@ public:
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
 
+	// ---- look (the film's director): the express's lap clock and trains by number ----
+	/** Vehicle VehicleIndex of the TrainIndex-th train (0 = the express), this frame. */
+	bool GetTrainVehicle(int32 TrainIndex, int32 VehicleIndex, FWbRailVehicleInfo& Out) const;
+	/** Seconds since the express last started from its platform (the "T" of docs/core/hollowbrook.md); -1 before its first start or when unknown. */
+	double GetLapSeconds() const;
+	/**
+	 * Runs the railway forward (never back) to the next moment the lap clock reads LapSeconds
+	 * (negative: that long before a start, while the express stands at the platform), and rebuilds
+	 * the steam and smoke as if the time had passed. For hard cuts in the film.
+	 */
+	void WarpToLap(double LapSeconds);
+
 	virtual void Tick(float DeltaTime) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
@@ -122,6 +134,10 @@ private:
 	bool bShotStarted = false;
 	bool bChimneysLit = false;
 	FVector ShotOrigin = FVector::ZeroVector, ShotForward = FVector::ForwardVector, ShotSide = FVector::RightVector;
+
+	// look: when the express starts from its platform, in simulation ticks (read off a second copy of the simulation run ahead)
+	void ScanLaps(const FString& MapName);
+	TArray<int64> LapStarts;
 
 	// running averages for the report
 	double LogClock = 0.0;

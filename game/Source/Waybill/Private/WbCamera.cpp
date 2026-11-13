@@ -77,6 +77,8 @@ void AWbCameraPawn::ReleaseDirected()
 		bDirected = false;
 		Target = Current;
 		Target.LookZ = TNumericLimits<double>::Lowest();
+		Target.FocusM = 0.0;
+		Target.Clearance = -1.0;
 	}
 }
 
@@ -200,13 +202,14 @@ void AWbCameraPawn::ApplyPose(const FWbCamPose& Pose, float DeltaTime)
 
 	// Never inside the land: keep a clearance above the ground under the camera, and re-aim.
 	const FVector PosMap = Wb::ToMap(Pos);
-	const double MinZ = GroundHeight(PosMap.X, PosMap.Y) + T.F(TEXT("cam.clearance"), 3.0f);
+	const double MinZ = GroundHeight(PosMap.X, PosMap.Y) + (Pose.Clearance >= 0.0 ? Pose.Clearance : double(T.F(TEXT("cam.clearance"), 3.0f)));
 	if (PosMap.Z < MinZ)
 	{
 		Pos.Z = MinZ * Wb::CmPerM;
 	}
 	const FVector Aim = (Look - Pos).GetSafeNormal();
-	const double FocusCm = FVector::Dist(Look, Pos);
+	const double AimCm = FVector::Dist(Look, Pos);
+	const double FocusCm = Pose.FocusM > 0.0 ? Pose.FocusM * Wb::CmPerM : AimCm;
 
 	Camera->SetWorldLocationAndRotation(Pos, Aim.Rotation());
 	Camera->SetFieldOfView(float(Pose.Fov));
@@ -239,6 +242,15 @@ void AWbCameraPawn::ApplyPose(const FWbCamPose& Pose, float DeltaTime)
 	}
 	if (AWbSky* Sky = AWbSky::Get(this))
 	{
-		Sky->SetFocusDistance(FocusCm / Wb::CmPerM);
+		// How far away is the land at the top of the frame? A little further than the subject when the
+		// lens looks down on it, at the horizon when it looks along it: the sky builds the air from this.
+		int32 ViewX = 16, ViewY = 9;
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->GetViewportSize(ViewX, ViewY); }
+		const double HalfV = FMath::Atan(TanHalf * double(FMath::Max(ViewY, 1)) / double(FMath::Max(ViewX, 1)));
+		const double Down = FMath::Asin(FMath::Clamp(-Aim.Z, -1.0, 1.0));
+		const double Above = FMath::Max((Pos.Z - Look.Z) / Wb::CmPerM, 0.0);
+		const double FocusM = FocusCm / Wb::CmPerM;
+		const double TopM = Down - HalfV > 0.01 ? FMath::Max(Above / FMath::Sin(Down - HalfV), FocusM) : 1.0e7;
+		Sky->SetView(FocusM, TopM);
 	}
 }

@@ -392,6 +392,32 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->Places.Add(Place);
 	}
 
+	// ---- where a new game opens: the largest town; without published towns, the thickest cluster of houses ----
+	{
+		WS->bHaveMainPlace = false;
+		uint32 MostPeople = 0;
+		for (const wb::TownStatus& Ts : S.towns)
+		{
+			if (!WS->bHaveMainPlace || Ts.population > MostPeople) { MostPeople = Ts.population; WS->MainPlace = FVector2D((Ts.cx + 0.5) * 8.0, (Ts.cy + 0.5) * 8.0); WS->bHaveMainPlace = true; }
+		}
+		if (!WS->bHaveMainPlace && Village.Num() > 0)
+		{
+			TMap<int32, int32> Cells;      // 256 m cells
+			int32 BestCell = 0, BestCount = 0;
+			for (const FBuilding& B : Village)
+			{
+				const int32 Cell = int32(B.Pos.X / 256.0) + 1000 * int32(B.Pos.Y / 256.0);
+				const int32 N = ++Cells.FindOrAdd(Cell);
+				if (N > BestCount) { BestCount = N; BestCell = Cell; }
+			}
+			const FVector2D Mid((BestCell % 1000 + 0.5) * 256.0, (BestCell / 1000 + 0.5) * 256.0);
+			FVector2D Sum(0.0, 0.0);
+			int32 N = 0;
+			for (const FBuilding& B : Village) { if (FVector2D::DistSquared(B.Pos, Mid) < 260.0 * 260.0) { Sum += B.Pos; ++N; } }
+			if (N > 0) { WS->MainPlace = Sum / double(N); WS->bHaveMainPlace = true; }
+		}
+	}
+
 	// ---- a map without towns (the M1 diorama): the map's name over the village's buildings ----
 	if (S.towns.empty() && Village.Num() > 0)
 	{
@@ -1223,6 +1249,23 @@ void UWbUiSubsystem::UpdateWorld()
 	if (!S || !S->map) { return; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
 	if (S->map.get() != WS->BuiltFor) { BuildPlaces(*S); }
+	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace)
+	{
+		// A new game opens looking at its largest town. The camera's own start view and pan limits are still
+		// the diorama's (cam.default.*, map.size_m = 512): until the camera takes them from the map, the
+		// interface sets the limit through the tuning console and places the view once.
+		WS->bCameraPlaced = true;
+		if (GEngine) { GEngine->Exec(GetWorld(), *FString::Printf(TEXT("wb.Set map.size_m %d"), FMath::RoundToInt(FMath::Max(WS->MapSizeM.X, WS->MapSizeM.Y)))); }
+		if (AWbCameraPawn* Cam = AWbCameraPawn::Get(this))
+		{
+			FWbCamPose Pose = AWbCameraPawn::DefaultPose();
+			Pose.Look = WS->MainPlace;
+			Pose.Dist = 760.0;
+			Cam->SetDirected(Pose, true);
+			Cam->ReleaseDirected();
+			Cam->SetTarget(Pose);
+		}
+	}
 	ApplyClock(*S);
 	if (Mode == 2) { ApplyReal(*S); } else { ApplyDemo(*S); }
 	UpdateThings();

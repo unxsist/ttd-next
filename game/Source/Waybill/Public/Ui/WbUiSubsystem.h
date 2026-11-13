@@ -109,6 +109,7 @@ private:
 	 */
 	int32 Mode = 2;
 	bool bUiOff = false;          // scripts: draw nothing at all (the "no interface" side of a measurement)
+	bool bPlaceCamera = false;    // a new game: the view is placed on the largest town once the map is read
 	TSharedPtr<SWidget> Root;
 	TSharedPtr<IInputProcessor> Input;
 	FDelegateHandle ShotHandle;

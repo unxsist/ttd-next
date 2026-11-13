@@ -36,6 +36,9 @@ namespace
 	// the player is past the start screen. A process-wide flag, because every world gets a new subsystem.
 	bool GWbUiInGame = false;
 	const TCHAR* GWbNewGameMap = TEXT("marlvale");
+	// A script that started a new game goes on in the new world (each world has its own subsystem).
+	struct FWbScriptCarry { bool bOn = false; TArray<FString> Script; int32 At = 0; TArray<FString> Log; int32 Failed = 0; };
+	FWbScriptCarry GWbScriptCarry;
 }
 
 // ------------------------------------------------------------------------------------------------ the widget
@@ -246,6 +249,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Ui->bCapture = false;
 	Ui->LiveTexture = [this](const FString& Id, int32 W, int32 H) { return LiveTextureFor(Id, W, H); };
 	WS = new FWbUiWorldState();
+	bPlaceCamera = GWbUiInGame;      // arrived here by "New game"
 	// The renderer tells this extension the main view of every frame; world labels are projected with it.
 	WS->Ext = FSceneViewExtensions::NewExtension<FWbUiViewExt>(&InWorld);
 	Ui->Project = [this](const FVector& World, FVector2f& Out)
@@ -292,7 +296,18 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	StartSimulation();
 	InstallCursors();
 
-	if (bScript)
+	if (bScript && GWbScriptCarry.bOn)
+	{
+		// The script travelled here with a new game: it goes on from its next line, in the running game.
+		Script = GWbScriptCarry.Script; ScriptAt = GWbScriptCarry.At; ExpectLog = GWbScriptCarry.Log; ExpectFailed = GWbScriptCarry.Failed;
+		GWbScriptCarry = FWbScriptCarry();
+		ScriptWait = 60;
+		Mode = 2;
+		Ui->bDemo = false;
+		Ui->bStartScreen = false;
+		UpdateWorld();
+	}
+	else if (bScript)
 	{
 		FString Text;
 		if (FFileHelper::LoadFileToString(Text, *ScriptFile)) { Text.ParseIntoArrayLines(Script, true); }
@@ -331,6 +346,10 @@ void UWbUiSubsystem::Deinitialize()
 	Input.Reset();
 	if (Root.IsValid() && GEngine && GEngine->GameViewport) { GEngine->GameViewport->RemoveViewportWidgetContent(Root.ToSharedRef()); }
 	Root.Reset();
+	if (bScript && ScriptAt < Script.Num())
+	{
+		GWbScriptCarry.bOn = true; GWbScriptCarry.Script = Script; GWbScriptCarry.At = ScriptAt; GWbScriptCarry.Log = ExpectLog; GWbScriptCarry.Failed = ExpectFailed;
+	}
 	delete Ui;
 	Ui = nullptr;
 	delete WS;

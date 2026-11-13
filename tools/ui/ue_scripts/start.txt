@@ -9,4 +9,18 @@ xkey F
 expect key passed
 xkey N
 expect key used
+# ---- the script goes on in the new game ----
+wait 400
+expect mode real
+expect windows 0
+jshot s1_new_game
+xkey Escape
+wait 20
+jshot s2_menu
+xkey Escape
+wait 10
+xkey B
+wait 20
+expect open books
+jshot s3_books
 quit

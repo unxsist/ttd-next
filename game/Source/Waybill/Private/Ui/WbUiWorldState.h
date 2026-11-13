@@ -130,4 +130,7 @@ struct FWbUiWorldState
 	// A line that was asked for and has not appeared in a snapshot yet, and what to do with it when it does.
 	struct FPendingLine { bool bOn = false; TArray<int32> Types; uint32 Depot = 0xFFFFFFFFu; FString Name; double Since = 0.0; TSet<uint32> Known; };
 	FPendingLine Pending;
+	// Where a new game opens: the largest town (until the simulation publishes its towns: the thickest cluster of houses).
+	FVector2D MainPlace = FVector2D::ZeroVector;
+	bool bHaveMainPlace = false, bCameraPlaced = false;
 };

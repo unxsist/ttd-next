@@ -8,7 +8,7 @@
 #     --fresh            re-shoot every shot even if this take already has it
 #     --no-build         do not compile first (nothing but shot lists and tune files changed)
 #     --no-sound         leave the film silent
-#     --tune <file>      look overrides for this take
+#     --tune <file>      look overrides for this take (default: game/Tune/film.txt)
 #
 # The film is game/Content/Data/shots/film.txt. Each shot is recorded in a run of its own, because
 # the build PC is shared: a single two-minute recording at full size is lost if the machine is busy for
@@ -25,7 +25,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 source tools/look/env.sh
 source tools/buildpc/ue-common.sh
-take=film; res=2560x1440; fps=60; only=""; fresh=0; build=1; sound=1; tune=()
+take=film; res=2560x1440; fps=60; only=""; fresh=0; build=1; sound=1; tune=(--tune game/Tune/film.txt)
 [[ $# -gt 0 && "$1" != --* ]] && { take="$1"; shift; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -57,7 +57,7 @@ for f in "$work"/[0-9][0-9]_*.txt; do
   label="$take-$id"; remote="$UE_CAPTURE_DIR/$label"
   concat+="file '$remote/capture.mp4'\n"
   have=$(ue_ps "if (Test-Path '$remote/done.txt') { Get-Content '$remote/done.txt' } else { 'no' }" | tr -d '\r' | tail -1)
-  want="$res@$fps $(md5sum < "$f" | cut -c1-12)"
+  want="$res@$fps $(cat "$f" "${tune[1]}" | md5sum | cut -c1-12)"
   if [[ $fresh == 0 && "$have" == "$want" && ( -z "$only" || "$only" != *" $name "* ) ]]; then
     echo "shot $id: kept"
     continue

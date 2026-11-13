@@ -114,6 +114,11 @@ FWbWeatherInstance WbWeather::ForVehicle(const FWbAssetInfo& Info, uint32 Vehicl
 	{
 		W.Soot = FMath::Clamp(0.05f + 0.50f * Age + 0.10f * (U01(H, 3) - 0.5f), 0.0f, 1.0f);       // the express about 0.2, a goods engine 0.45
 	}
+	// look (the film): how weathered the rolling stock is shown, as a share of what its kind and its
+	// run give it. 1 = as the weathering decides. Read when a train's instances are laid out, so set it
+	// in a tune file given at start (game/Tune/film.txt), not live.
+	W.Age *= FWbTune::Get().F(TEXT("wx.vehicle_age"), 1.0f);
+	W.Soot *= FWbTune::Get().F(TEXT("wx.vehicle_soot"), 1.0f);
 	W.Damp = 0.30f;
 	W.Seed = FMath::FloorToFloat(U01(H, 4) * 997.0f);
 	return W;

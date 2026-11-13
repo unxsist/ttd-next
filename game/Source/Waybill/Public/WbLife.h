@@ -61,7 +61,7 @@ public:
 
 	virtual void Tick(float DeltaTime) override;
 
-	struct FStats { int32 Agents = 0, Walking = 0, Hidden = 0; double StepMs = 0.0, DrawMs = 0.0, PushMs = 0.0; int32 Steps = 0; };
+	struct FStats { int32 Agents = 0, Walking = 0, Hidden = 0, Far = 0; double StepMs = 0.0, DrawMs = 0.0, PushMs = 0.0; int32 Steps = 0; };
 	const FStats& GetStats() const { return Stats; }
 
 private:
@@ -173,7 +173,7 @@ private:
 	void StepReview(FAgent& A, double Dt);
 	bool Walk(FAgent& A, double Dt);                 // true when it has arrived
 	bool Stand(FAgent& A, double Dt);                // true when its time is up
-	bool GoTo(FAgent& A, const FVector2D& To);       // plans the way; false when there is none
+	bool GoTo(FAgent& A, const FVector2D& To, bool bWide = false);   // plans the way; false when there is none (bWide: with a cart behind)
 	void GoStraight(FAgent& A, const FVector2D& To); // a few steps, no planning (onto a threshold, to a coach door)
 	void StopAt(FAgent& A, double Seconds, EWbClip Clip, bool bFace = false, double FaceYaw = 0.0);
 	void PlayClip(FAgent& A, EWbClip Clip, bool bRestart = false);

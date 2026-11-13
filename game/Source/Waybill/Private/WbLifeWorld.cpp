@@ -220,7 +220,6 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 			if (Track < 1.6f) { F |= Rails; }
 			if (bCross) { F |= Crossing; }
 			if (RoadD < 2.0f) { F |= Road; }
-			if (IsCrop(Kind)) { F |= Crop; }
 			const bool bWet = bShore && SD < 0.4f && !bDeck;
 			if (bWet || Barrier < 0.6f || Building < 0.45f || (Track < 1.6f && !bCross)) { F |= Blocked; }
 			// Stock keeps further from everything, and never leaves the grass for a deck or the map's edge.
@@ -293,7 +292,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		{
 			continue;       // boundaries: the ground's barrier field has them, exactly
 		}
-		if (bThingsMove && (Id.Contains(TEXT("cart_hay")) || Id.Contains(TEXT("wagon_delivery")) || Id.Contains(TEXT("carriage")) || Id.Contains(TEXT("luggage_trolley")))) { continue; }
+		if (bThingsMove && Id.Contains(TEXT("luggage_trolley"))) { continue; }
 		if (Id.StartsWith(TEXT("tree_"))) { BlockDisc(O.Pos, 0.75, Blocked | Soft); continue; }
 		if (Id.StartsWith(TEXT("bush_"))) { BlockDisc(O.Pos, 1.0, Blocked | Soft); continue; }
 		if (Id.StartsWith(TEXT("footbridge")))
@@ -434,9 +433,29 @@ void FWbLifeWorld::AddObstacle(const FVector2D& Pos, double Radius)
 	}
 }
 
+void FWbLifeWorld::MarkTight()
+{
+	for (uint8& F : Flag) { F &= ~uint8(Tight); }
+	for (int32 Cy = 0; Cy < NY; ++Cy)
+	{
+		for (int32 Cx = 0; Cx < NX; ++Cx)
+		{
+			if ((Flag[Cy * NX + Cx] & Blocked) == 0) { continue; }
+			for (int32 Dy = -1; Dy <= 1; ++Dy)
+			{
+				for (int32 Dx = -1; Dx <= 1; ++Dx)
+				{
+					const int32 X = Cx + Dx, Y = Cy + Dy;
+					if (X >= 0 && Y >= 0 && X < NX && Y < NY) { Flag[Y * NX + X] |= Tight; }
+				}
+			}
+		}
+	}
+}
+
 bool FWbLifeWorld::NearestFree(FVector2D& InOut, double MaxR) const
 {
-	if (Free(InOut.X, InOut.Y)) { return true; }
+	if ((Flags(InOut.X, InOut.Y) & Avoid) == 0) { return true; }
 	const int32 Cx = FMath::FloorToInt32(InOut.X), Cy = FMath::FloorToInt32(InOut.Y), R = FMath::CeilToInt32(MaxR);
 	double Best = MaxR * MaxR;
 	bool bFound = false;
@@ -447,7 +466,7 @@ bool FWbLifeWorld::NearestFree(FVector2D& InOut, double MaxR) const
 		for (int32 Dx = -R; Dx <= R; ++Dx)
 		{
 			const int32 X = Cx + Dx, Y = Cy + Dy;
-			if (X < 0 || Y < 0 || X >= NX || Y >= NY || (Flag[Y * NX + X] & Blocked)) { continue; }
+			if (X < 0 || Y < 0 || X >= NX || Y >= NY || (Flag[Y * NX + X] & Avoid)) { continue; }
 			if (FMath::Abs(CellLift[Y * NX + X] - Level) > 0.5) { continue; }      // not down off the platform
 			const FVector2D P(X + 0.5, Y + 0.5);
 			const double D = FVector2D::DistSquared(P, InOut);
@@ -467,7 +486,7 @@ bool FWbLifeWorld::Clear(const FVector2D& A, const FVector2D& B, int32 MaxCost) 
 	{
 		const FVector2D P = FMath::Lerp(A, B, double(I) / Steps);
 		const int32 C = CellOf(P.X, P.Y);
-		if (C < 0 || (Flag[C] & Blocked) || Cost[C] > MaxCost) { return false; }
+		if (C < 0 || (Flag[C] & Avoid) || Cost[C] > MaxCost) { return false; }
 		if (Last > -999.0f && FMath::Abs(CellLift[C] - Last) > MaxStep) { return false; }
 		Last = CellLift[C];
 	}
@@ -476,16 +495,18 @@ bool FWbLifeWorld::Clear(const FVector2D& A, const FVector2D& B, int32 MaxCost) 
 
 bool FWbLifeWorld::Step(int32 From, int32 To) const
 {
-	return (Flag[To] & Blocked) == 0 && FMath::Abs(CellLift[To] - CellLift[From]) <= MaxStep;
+	return (Flag[To] & Avoid) == 0 && FMath::Abs(CellLift[To] - CellLift[From]) <= MaxStep;
 }
 
-bool FWbLifeWorld::FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength)
+bool FWbLifeWorld::FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength, bool bWide)
 {
 	Out.Reset();
 	if (NX == 0) { return false; }
 	const double T0 = FPlatformTime::Seconds();
 	FVector2D S = From, E = To;
-	if (!NearestFree(S, 3.0) || !NearestFree(E, 3.0)) { return false; }
+	// A cart needs room on either side: it keeps a cell clear of everything that stands.
+	TGuardValue<uint8> Guard(Avoid, bWide ? uint8(Blocked | Tight) : uint8(Blocked));
+	if (!NearestFree(S, bWide ? 5.0 : 3.0) || !NearestFree(E, bWide ? 5.0 : 3.0)) { return false; }
 	const int32 Start = CellOf(S.X, S.Y), Goal = CellOf(E.X, E.Y);
 	++SearchId;
 	++Searches;

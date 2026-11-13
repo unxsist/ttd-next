@@ -567,7 +567,7 @@ void AWbLife::StepCart(FAgent& H, int32 CartIndex, double Dt)
 			if (bTaken) { continue; }
 			// The horse stops where the cart behind it comes to stand on the place.
 			const FVector2D To = CartStops[S] + Heading(CartStopYaw[S]) * FMath::Abs(Cart.Hitch.Y);
-			if (GoTo(H, To)) { Cart.Stop = S; H.Patience = 900.0; break; }
+			if (GoTo(H, To, true)) { Cart.Stop = S; H.Patience = 900.0; break; }
 		}
 		if (H.Do != EDo::Walk) { StopAt(H, Range(H.Rng, 20.0, 60.0), EWbClip::Idle); }
 	}

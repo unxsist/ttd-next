@@ -184,6 +184,7 @@ void FWbLifeRender::Set(int32 KindIndexIn, int32 Slot, const FTransform& Transfo
 	const float OldA = C[2], OldB = C[4];
 	const auto Before = [OldA, OldB](float Now)
 	{
+		if (OldA < 0.0f) { return Now; }       // it was at rest last frame
 		const float Da = FMath::Abs(Now - OldA), Db = FMath::Abs(Now - OldB);
 		return FMath::Min(Da, Db) < 4.0f ? (Da <= Db ? OldA : OldB) : Now;
 	};
@@ -193,6 +194,23 @@ void FWbLifeRender::Set(int32 KindIndexIn, int32 Slot, const FTransform& Transfo
 	C[4] = RowB;
 	const float T = bBlending ? Anim.Blend : 0.0f;
 	C[6] = T * T * (3.0f - 2.0f * T);
+}
+
+void FWbLifeRender::SetFar(int32 KindIndexIn, int32 Slot, const FTransform& Transform)
+{
+	FWbLifeKind& K = Kinds[KindIndexIn];
+	K.Transforms[Slot] = Transform;
+	if (!K.bVat) { return; }
+	float* C = &K.Custom[Slot * K.Floats];
+	C[2] = C[3] = C[4] = C[5] = -1.0f;
+	C[6] = 0.0f;
+}
+
+void FWbLifeRender::SetShadows(bool bCast)
+{
+	if (bCast == bShadows) { return; }
+	bShadows = bCast;
+	for (FWbLifeKind& K : Kinds) { if (UInstancedStaticMeshComponent* C = K.Component.Get()) { C->SetCastShadow(bCast); } }
 }
 
 void FWbLifeRender::SetTransform(int32 KindIndexIn, int32 Slot, const FTransform& Transform)
@@ -219,7 +237,7 @@ void FWbLifeRender::Ensure(FWbLifeKind& K)
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetGenerateOverlapEvents(false);
 	C->SetCanEverAffectNavigation(false);
-	C->SetCastShadow(true);
+	C->SetCastShadow(bShadows);
 	C->bAffectDistanceFieldLighting = false;
 	C->bAffectDynamicIndirectLighting = false;
 	C->SetVisibleInRayTracing(false);        // the ray tracing scene would hold the rest pose

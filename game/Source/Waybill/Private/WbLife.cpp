@@ -9,7 +9,11 @@
 #include "WbTune.h"
 #include "WbWeather.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameModeBase.h"
 #include "Misc/CommandLine.h"
@@ -165,9 +169,10 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 			Bridge->AttachRail(*Rail);       // a reader: it never steps the world and never takes its events
 			if (!Rail->IsAttached()) { Rail.Reset(); }
 		}
-		World.bThingsMove = Carts.Num() > 0;
+		World.bThingsMove = true;
 		World.Build(*Terrain, Rail.Get());
 		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
+		World.MarkTight();
 		MapSeed = 0x9E3779B9u ^ uint32(Terrain->GetLand().GetMap().Objects.Num() * 7919);
 		for (FAgent& A : Agents)
 		{
@@ -179,10 +184,22 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 		BuildStations();
 		BuildCarts();
 		BuildBirds();
+		// The world does not begin when the game does: everybody has been about their day for a minute already
+		// (with no train in sight: the platforms are as the map filled them).
+		bTrainsKnown = false;
+		const int32 Before = FMath::RoundToInt32(FWbTune::Get().F(TEXT("life.preroll_s"), 60.0f) / StepSeconds);
+		for (int32 I = 0; I < Before; ++I) { Step(StepSeconds); }
+		for (FAgent& A : Agents) { A.Was = A.Now; }
 	}
 	int32 Animated = 0, ByRole[16] = { 0 };
 	for (int32 I = 0; I < Render.NumKinds(); ++I) { Animated += Render.Kind(I).bVat ? 1 : 0; }
 	for (const FAgent& A : Agents) { ++ByRole[int32(A.Role)]; }
+	if (Flocks.Num() > 0)
+	{
+		FString Where;
+		for (const FFlock& F : Flocks) { Where += FString::Printf(TEXT(" %s(%.0f,%.0f)"), F.Left >= 0.0 ? TEXT("roost") : TEXT("flock"), F.Home.X, F.Home.Y); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: birds at:%s"), *Where);
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d alive from %d animated meshes%s: %d villagers, %d walkers, %d passengers, %d at work, %d standing, %d seated, %d in %d herds, %d tethered, %d ducks, %d birds, %d carts; %.0f ms"),
 		Agents.Num(), Animated, bReview ? TEXT(" (review: every clip in turn)") : TEXT(""), ByRole[int32(ERole::Villager)], ByRole[int32(ERole::Walker)], ByRole[int32(ERole::Passenger)],
 		ByRole[int32(ERole::Worker)], ByRole[int32(ERole::Stand)], ByRole[int32(ERole::Seated)], ByRole[int32(ERole::Herd)], Herds.Num(), ByRole[int32(ERole::Tethered)],
@@ -345,10 +362,10 @@ bool AWbLife::Stand(FAgent& A, double Dt)
 	return A.Timer <= 0.0;
 }
 
-bool AWbLife::GoTo(FAgent& A, const FVector2D& To)
+bool AWbLife::GoTo(FAgent& A, const FVector2D& To, bool bWide)
 {
 	TArray<FWbLifePathPoint> Path;
-	if (!World.FindPath(A.Now.Pos, To, Path) || Path.Num() == 0) { return false; }
+	if (!World.FindPath(A.Now.Pos, To, Path, nullptr, bWide) || Path.Num() == 0) { return false; }
 	A.Path = MoveTemp(Path);
 	A.PathAt = A.Path.Num() > 1 ? 1 : 0;
 	if (A.Path[0].Link >= 0) { A.PathAt = 0; }       // it stands on the foot of a link: take it
@@ -604,6 +621,19 @@ void AWbLife::Step(double Dt)
 
 void AWbLife::Draw(double Alpha, bool bCut)
 {
+	// How big a metre is on screen at one metre: a figure fewer pixels tall than life.min_px is drawn at rest.
+	const FWbTune& Tune = FWbTune::Get();
+	const double MinPx = Tune.F(TEXT("life.min_px"), 3.0f);
+	Render.SetShadows(Tune.F(TEXT("life.shadows"), 1.0f) > 0.5f);
+	FVector Eye = FVector::ZeroVector;
+	double PxAtOne = 0.0;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager && GEngine && GEngine->GameViewport && GEngine->GameViewport->Viewport)
+	{
+		Eye = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+		const double HalfFov = FMath::DegreesToRadians(FMath::Clamp(double(PC->PlayerCameraManager->GetFOVAngle()), 1.0, 170.0)) * 0.5;
+		PxAtOne = 0.5 * GEngine->GameViewport->Viewport->GetSizeXY().X / FMath::Tan(HalfFov);
+	}
+	int32 Far = 0;
 	for (const FAgent& A : Agents)
 	{
 		if (A.Now.bHidden) { Render.Hide(A.Kind, A.Slot); continue; }
@@ -619,6 +649,11 @@ void AWbLife::Draw(double Alpha, bool bCut)
 		}
 		const FTransform Xf(Rot, Wb::ToUE(Pos.X, Pos.Y, Z), FVector(A.Scale));
 		if (!Render.Kind(A.Kind).bVat) { Render.SetTransform(A.Kind, A.Slot, Xf); continue; }
+		if (PxAtOne > 0.0)
+		{
+			const double Tall = FMath::Max(Render.Kind(A.Kind).BoundsM.GetSize().GetMax(), 0.3) * A.Scale;
+			if (Tall * PxAtOne < MinPx * FVector::Dist(Eye, FVector(Pos.X, Pos.Y, Z))) { Render.SetFar(A.Kind, A.Slot, Xf); ++Far; continue; }
+		}
 		FWbLifeAnim Anim = A.Now.Anim;
 		if (A.Was.Anim.Clip == Anim.Clip && A.Was.Anim.From == Anim.From)
 		{
@@ -641,6 +676,7 @@ void AWbLife::Draw(double Alpha, bool bCut)
 			Render.SetTransform(C.WheelKind[W], C.WheelSlot[W], FTransform(Spin, FWbAssets::AssetToUE(C.WheelAt[W])) * Body);
 		}
 	}
+	Stats.Far = Far;
 	Render.Push(bCut);
 }
 
@@ -685,8 +721,9 @@ void AWbLife::Tick(float DeltaTime)
 		FString Where;
 		for (const FCart& C : Carts) { if (Agents.IsValidIndex(C.Horse) && Agents[C.Horse].Speed > 0.3) { Where += FString::Printf(TEXT(" cart(%.0f,%.0f)"), C.Pos.X, C.Pos.Y); } }
 		for (const FAgent& A : Agents) { if (A.LinkAt >= 0 && !A.Now.bHidden) { Where += FString::Printf(TEXT(" bridge(%.0f,%.0f)"), A.Now.Pos.X, A.Now.Pos.Y); } }
-		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive (%d walking, %d out of sight) in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms; %d routes, %.2f ms each;%s"),
-			Clock, Agents.Num(), Stats.Walking, Stats.Hidden, Render.GetStats().Kinds, SumStep / LogFrames, SumDraw / LogFrames, SumPush / LogFrames,
+		for (const FFlock& F : Flocks) { if (F.Left > 0.0) { Where += FString::Printf(TEXT(" roost-up(%.0f,%.0f)"), F.Tree.X, F.Tree.Y); } }
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive (%d walking, %d out of sight, %d too far to see move) in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms; %d routes, %.2f ms each;%s"),
+			Clock, Agents.Num(), Stats.Walking, Stats.Hidden, Stats.Far, Render.GetStats().Kinds, SumStep / LogFrames, SumDraw / LogFrames, SumPush / LogFrames,
 			World.Searches, World.Searches ? World.SearchMs / World.Searches : 0.0, *Where.Left(160));
 		LogClock = 0.0; SumStep = SumDraw = SumPush = 0.0; LogFrames = 0;
 	}

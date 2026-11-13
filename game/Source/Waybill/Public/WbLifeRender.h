@@ -91,6 +91,8 @@ public:
 	int32 Add(int32 KindIndex, uint32 Seed, const struct FWbWeatherInstance* Weather = nullptr);
 	/** This frame's place and pose of an animated instance. */
 	void Set(int32 KindIndex, int32 Slot, const FTransform& Transform, const FWbLifeAnim& Anim);
+	/** This frame's place of an animated instance too small on screen to see move: the rest pose, at no cost in the shader. */
+	void SetFar(int32 KindIndex, int32 Slot, const FTransform& Transform);
 	/** This frame's place of a plain instance (a cart, a wheel, a trolley). */
 	void SetTransform(int32 KindIndex, int32 Slot, const FTransform& Transform);
 	/** Out of sight (indoors, aboard): drawn nowhere. */
@@ -99,7 +101,9 @@ public:
 	/** Once a frame, after every Set: hands the frame to the renderer. bCut: nothing keeps its previous place. */
 	void Push(bool bCut);
 
-	struct FStats { int32 Kinds = 0, Instances = 0, Triangles = 0; double PushMs = 0.0; };
+	struct FStats { int32 Kinds = 0, Instances = 0, Far = 0; double PushMs = 0.0; };
+	/** Whether the figures cast shadows (life.shadows). */
+	void SetShadows(bool bCast);
 	const FStats& GetStats() const { return Stats; }
 
 	/** The row of the textures a frame of a clip lies on. */
@@ -112,4 +116,5 @@ private:
 	TArray<FWbLifeKind> Kinds;
 	TMap<FName, int32> KindIndex;
 	FStats Stats;
+	bool bShadows = true;
 };

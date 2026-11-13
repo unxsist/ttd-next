@@ -65,7 +65,7 @@ struct FWbLifePlatform
 class WAYBILL_API FWbLifeWorld
 {
 public:
-	enum : uint8 { Blocked = 1, Water = 2, Road = 4, Rails = 8, Deck = 16, Crossing = 32, Crop = 64, Soft = 128 };
+	enum : uint8 { Blocked = 1, Water = 2, Road = 4, Rails = 8, Deck = 16, Crossing = 32, Tight = 64, Soft = 128 };
 
 	void Build(const AWbTerrain& InTerrain, FWbRailSim* Rail);
 	bool IsValid() const { return NX > 0; }
@@ -84,7 +84,9 @@ public:
 	void AddObstacle(const FVector2D& Pos, double Radius);
 
 	/** A route on foot. False when there is none (then nobody sets out). */
-	bool FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength = nullptr);
+	bool FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength = nullptr, bool bWide = false);
+	/** After the last AddObstacle: marks the cells with something standing within a metre and a half (a cart keeps out of them). */
+	void MarkTight();
 	/** The nearest place to stand within MaxR metres. */
 	bool NearestFree(FVector2D& InOut, double MaxR) const;
 	/** A straight walk between two places is free (and stays on ground no dearer than MaxCost). */
@@ -95,7 +97,7 @@ public:
 	uint32 ParcelKey(double X, double Y) const;
 	bool StockFree(double X, double Y) const;
 
-	/** Set before Build when carts and trolleys are moved about by the life: they are then not standing obstacles. */
+	/** Set before Build when trolleys are moved about by the life: they are then not standing obstacles. */
 	bool bThingsMove = false;
 	TArray<FWbLifeLink> Links;
 	TArray<FWbLifeDoor> Doors;
@@ -135,4 +137,5 @@ private:
 	TArray<int32> Parent;
 	TArray<uint32> Stamp;
 	uint32 SearchId = 0;
+	uint8 Avoid = Blocked;       // what the search in hand may not enter
 };

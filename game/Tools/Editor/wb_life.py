@@ -8,6 +8,7 @@
 Per-instance custom data of M_Life (written every frame by FWbLifeRender, Source/Waybill/Private/WbLifeRender.cpp):
   0 random 0..1          1 shade (brightness around 1)
   2 row A                3 row A, last frame          the clip that is playing: a row of the textures, fractional
+                                                      (row A below zero: the rest pose, when the figure is too small to see move)
   4 row B                5 row B, last frame          the clip it is blending to (or from)
   6 blend 0..1 from A to B
 The "last frame" values feed the previous-frame switch, so limbs get true motion vectors (no smear under
@@ -28,6 +29,8 @@ REV = "1"                  # bump when animated assets must be imported again
 # One column per vertex: u is snapped to the texel centre, so filtering never mixes neighbouring vertices;
 # v runs between two row centres, so the bilinear filter is the blend between two frames.
 VAT = r"""
+ONormal = float3(0.0, 0.0, 0.0);
+if (RowA < -0.5) { return float3(0.0, 0.0, 0.0); }      // too small on screen to see it move: the rest pose, no texture read
 float col = (floor(UV.x * Size.x) + 0.5) / Size.x;
 float invRows = 1.0 / Size.y;
 float3 pa = Texture2DSampleLevel(PosTex, PosTexSampler, float2(col, (clamp(RowA, 0.0, Size.y - 1.0) + 0.5) * invRows), 0).xyz;
@@ -128,7 +131,7 @@ def build_life(asset_inputs):
     n_anim = g.node(unreal.MaterialExpressionVertexInterpolator)
     g.link(_instance_to_world(g, vat, "ONormal"), "", n_anim, "")
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    normal = g.custom("return normalize(normalize(A) + (N - V) * D);", [("A", n_anim), ("N", i["nws"]), ("V", vn), ("D", g.scalar("NormalDetail", 1.0))], F3, "LifeNormal")
+    normal = g.custom("float3 a = dot(A, A) > 0.01 ? normalize(A) : V;\nreturn normalize(a + (N - V) * D);", [("A", n_anim), ("N", i["nws"]), ("V", vn), ("D", g.scalar("NormalDetail", 1.0))], F3, "LifeNormal")
     g.out(i["col"], "", MP.MP_BASE_COLOR)
     g.out(i["rough"], "", MP.MP_ROUGHNESS)
     g.out(i["metal"], "", MP.MP_METALLIC)

@@ -413,13 +413,10 @@ def relight(a, nrm, elev_deg=32.0):
 # ---------------------------------------------------------------- generated depth maps
 
 def _edges(y):
-    """Edge strength of a greyscale image, zero mean and unit spread."""
-    b = img.blur(y, 1.6, wrap=False)
-    gx = np.zeros_like(b)
-    gy = np.zeros_like(b)
-    gx[:, 1:-1] = b[:, 2:] - b[:, :-2]
-    gy[1:-1] = b[2:] - b[:-2]
-    e = np.sqrt(gx * gx + gy * gy)
+    """Where the lines and edges of a greyscale image are, whatever their sign (a joint may be pale in the photograph and dark in the depth
+    map): the size of a band-pass, zero mean and unit spread. A thin line answers at its centre, so two images of the same joints agree at
+    one shift only (plain gradient strength answers on both sides of a joint and matches one joint-width off as well)."""
+    e = np.abs(img.blur(y, 1.2, wrap=False) - img.blur(y, 5.0, wrap=False))
     return (e - e.mean()) / (e.std() + 1e-9)
 
 

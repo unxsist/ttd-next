@@ -1,0 +1,90 @@
+# The ground: review images
+
+From the build PC, 2560 x 1440, the editor binary running the uncooked game (`-game -RenderOffscreen`),
+late spring unless the name says otherwise, the game's long lens (15 degrees). How the ground
+works: `docs/spikes/08-ground.md`. The frames under 500 KB here are reduced from the stills in
+`game/Saved/cycles/<label>/` (not in git); full-size frames stay on the build PC in
+`C:\ttd\captures-ground\<label>\`.
+
+| Image | What | Shot (`game/Content/Data/shots/ground.txt`) |
+|---|---|---|
+| `ground_classic_beside_target.jpg` | The target (`docs/art/keyart_real_valley.jpg`, left) and the classic view (right) | `classic` |
+| `ground_classic.jpg` | The classic view over the village and its fields, the framing of `docs/review/ue/season_spring_classic.jpg` | `classic` |
+| `ground_valley.jpg` | The whole valley | `valley` |
+| `ground_low.jpg` | Low oblique, 60 m up: a rutted lane, a ploughed field with its gate, rough grass with cow parsley | `low_lane` |
+| `ground_low_shore.jpg` | 60 m up: the pond's south shore: hay meadow, reeds, the jetty, the cow pasture with its path | `low_shore` |
+| `ground_low_pasture.jpg` | 60 m up: the cow pasture | `low_pasture` |
+| `ground_close.jpg` | Close, 12 m up: the edge of a corn field: plants in rows, the margin with cow parsley, the lane beyond | `close_lane` |
+| `ground_close_gate.jpg` | 12 m up: a field gate: churned earth, a ploughed field, a hedge | `close_gate` |
+| `ground_close_trough.jpg` | 12 m up: the trough in the pasture: mud, puddles, the worn path, molehills | `close_trough` |
+| `ground_season_<season>_classic.jpg`, `_low.jpg` | The ground through the year | `ground_seasons.txt` |
+
+Regenerate:
+
+```sh
+export UE_BEAST_DIR=C:/dev/ttd-next-ground UE_BUNDLE=ttd-next-ground.bundle UE_GAME_DIR=C:/Games/WaybillGround UE_CAPTURE_DIR=C:/ttd/captures-ground
+tools/buildpc/ue-cycle.sh <label> shots 0 --editor -shotlist=ground --pull all
+tools/ground/publish_review.sh <label> 000_classic=ground_classic 001_low_lane=ground_low ...
+tools/ground/materials.sh            # after a change to wb_ground.py: the three ground materials alone
+```
+
+The first state of the work (2026-11-13), for comparison: `docs/review/ue/season_spring_classic.jpg`.
+
+## Verdict (the ground engineer's own, 2026-11-13)
+
+Against `keyart_real_valley.jpg`, with the real trees and hedges in:
+
+**What now reads as a place.** The classic view no longer shows a map: fields are photographs
+with their own tone, drill marks and headlands, every hedge and wall stands in a strip of rough
+grass, lanes are two ruts with grass between, gateways and troughs are trodden to earth and mud,
+the pond has a hay meadow and reeds on its shore. The low and close views hold: at 12 m there
+are blades, cow parsley, furrows, hoof-churned mud and puddles, and the plants are the colour
+of the ground they stand in.
+
+**Where a viewer would still see a game, worst first.**
+
+1. **The land is too evenly lit and too evenly green.** The target's grass runs from sunlit
+   yellow-green to near-black shade within a few metres; ours sits in a narrow band. Part is
+   light and air (the look engineer's), part is mine: the grass photographs are all a similar
+   dry olive, and the ground's own relief is too gentle to catch the low sun (no tussocks,
+   banks, ditches or ridge-and-furrow in the *mesh*; the furrows and ruts are normals only).
+2. **Fields are still squares.** Margins, wandering borders and free hedges hide the tile edges
+   but a field is a rectangle on an 8 m grid, and twelve diagonal cuts do not change that.
+   Real fields have curved hedges and odd corners. That is the map's, not the material's.
+3. **Plants are clumps, not a sward.** From 60 m the tufts in open grass read as separate
+   tussocks dotted on a photograph. A real meadow is continuous. Density is limited by cost
+   (see below) and by having two grass plants; a third, lower and wider "sward" plant that
+   overlaps its neighbours would close it.
+4. **The crops up close are one plant in rows.** Wheat is the grass tuft tinted, rapeseed is
+   the cow parsley patch tinted yellow, roots are a small tuft. From 12 m that is visible.
+   Real crop plants are missing (list below).
+5. **Puddles** are right in the trough mud and too regular along a lane's ruts: one mask, two
+   scales. They are dark from above (physically right, but the eye expects sky in them).
+6. **Streets and the market place** became photographs an hour before this was written
+   (setts, flagstones); they are dirtied by the weathering library's grunge and by earth in the
+   joints, and have not been judged at 12 m yet. From the classic view they are an even
+   grey-brown: real streets show wheel lines, dung, puddled gutters and pale dry patches.
+7. **Snow** lies thin under trees and along hedges and is worn through on ruts, paths and the
+   railway, but it is still the shared season function's coat of white: no depth, no drifts.
+8. **Beyond the map edge** the land is coarse squares with their borders bent; from the widest
+   view it reads as land, not as fields.
+
+## What is missing (photographs and meshes)
+
+| Missing | Used instead |
+|---|---|
+| Leaf litter (autumn) | the woodland floor's light and dark, tinted russet |
+| Dead winter grass, frosted grass | the summer grass, tinted by the season |
+| Snow as a photograph with a close-up (`snow` is the first library's) | the shared season function's white |
+| Close-up tiles for setts, flagstones, ballast, cinders and rock | their large tiles alone (they are 1 to 3 m tiles, so less is lost) |
+| Wheat, barley, a root crop, rapeseed as plants | `grass_tuft_a` and `flowers_patch_a`, tinted |
+| A low, wide sward plant; thistles, a dock on its own, bramble, bracken | the two grass tufts; the nettle bed |
+| Water plants under the surface, a weir | the bed's photograph darkened; broken water and foam where the surface drops |
+
+Everything else the ground needs exists: every grass, crop, earth, mud, bank and wood-floor
+surface is a photograph in two scales (`art/2d/world`), and the material uses both scales of each.
+
+## Frame cost
+
+FRAME_COST
+

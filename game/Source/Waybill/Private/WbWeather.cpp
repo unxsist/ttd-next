@@ -181,6 +181,7 @@ void AWbWeather::Publish()
 	P->SetScalarParameterValue(TEXT("WxOff"), T.F(TEXT("wx.off"), 0.0f));
 	P->SetScalarParameterValue(TEXT("WxDetail"), T.F(TEXT("wx.detail"), 1.0f));
 	P->SetScalarParameterValue(TEXT("WxLodBias"), T.F(TEXT("wx.lod_bias"), 0.5f));
+	P->SetScalarParameterValue(TEXT("WxMossPatch"), T.F(TEXT("wx.moss_patch"), 0.6f));
 	const double North = FMath::DegreesToRadians(T.F(TEXT("wx.north"), 0.0f));
 	P->SetVectorParameterValue(TEXT("WxNorth"), FLinearColor(float(FMath::Sin(North)), float(FMath::Cos(North)), 0.0f, 0.0f));     // map axes: x east, y north
 	P->SetVectorParameterValue(TEXT("WxGainA"), T.C(TEXT("wx.gain_a"), FLinearColor(1.0f, 1.0f, 1.0f, 1.0f)));
@@ -328,7 +329,7 @@ TArray<FWbPlacement> WbWeather::ProofScene(FString& Shots)
 	// Along the line
 	Put(TEXT("signal_box_a"), Sx + 46.0, Ty + 7.5);
 	Put(TEXT("water_tower_a"), Sx - 42.0, Ty + 8.0);
-	Put(TEXT("prop_rail_water_crane"), Sx + 28.0, Ty + 2.6, 180.0f, 1.4);
+	Put(TEXT("prop_rail_water_crane"), Sx + 38.0, Ty + 2.6);
 	Put(TEXT("prop_rail_signal_semaphore_a"), Sx + 62.0, Ty + 2.6, 270.0f);
 	for (int32 i = 0; i < 12; ++i) { Put(TEXT("prop_rail_fence_8m"), 190.0 + 8.0 * i, Ty - 9.5, 0.0f); }
 	for (int32 i = 0; i < 4; ++i) { Put(TEXT("prop_rail_telegraph_pole"), 176.0 + 48.0 * i, Ty - 8.6); }

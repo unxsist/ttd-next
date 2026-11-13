@@ -598,9 +598,12 @@ sim.submit(cmd::buy_train(line, depot));
   and a train only starts when the whole way to its next platform is its own. A second train
   waits where it stands (at its platform it stays `Dwelling`, in the depot `InDepot`, out on
   the line `Blocked`) with `reason == WaitReason::TrackOccupied` and `blocked_by` = the train in
-  its way, and looks again every second. Two trains can share a single line only if each
-  station has a platform for each; with one platform at each end they block each other for
-  good, and the reason shows it. Path signals come in slice 2.
+  its way, and looks again every second. Trains pass each other only at platforms, so a line
+  needs a platform to spare: **a train stays in its depot (`WaitReason::NoPlatform`) while the
+  line's stations together have no more platforms than there would be trains out**. Two
+  single-platform termini carry one train; give one of them a second platform (a drag off the
+  line and `tool::platform` with the station's id) and the second train comes out, and the two
+  take turns on the single line. Path signals come in slice 2.
 - Ids: `create_line`, `build_platform` (new station), `build_depot` and `buy_train` create
   entities. The id is in the `CmdResult` of `World::execute`; through `Sim::submit` it arrives
   in the next snapshot (`map->lines`, `map->stations`, `map->depots`, `trains`), and for
@@ -634,7 +637,7 @@ sim.submit(cmd::buy_train(line, depot));
 |---|---|
 | Money; this month's and last month's income and expenses by kind | `Snapshot::companies[c]`: `money`, `month`, `last_month`, `total` (`wb::Books`: `income`, `construction`, `vehicles`, `running`, `upkeep`) |
 | Date | `Snapshot::year`, `month`, `day`; economy month and ticks into it |
-| A train | `Snapshot::trains[i]` (`present::TrainView`): `state`, `next_station`, `reason` (`wb::WaitReason`), `blocked_by`, `load` per vehicle, `income_month`, `income_last_month`, `income_total`, `cost_month`, `line`, `depot`, `speed_q`. Trains waiting in a depot are listed too (`state == InDepot`, no path): do not pose them |
+| A train | `Snapshot::trains[i]` (`present::TrainView`): `state`, `next_station`, `reason` (`wb::WaitReason`: loading, track occupied, no route, no line, turning, no platform to spare), `blocked_by`, `load` per vehicle, `income_month`, `income_last_month`, `income_total`, `cost_month`, `line`, `depot`, `speed_q`. Trains waiting in a depot are listed too (`state == InDepot`, no path): do not pose them |
 | A line | `Snapshot::map->lines[i]` (name, stops, consist) and `Snapshot::lines[i]` (same order): trains, income and running cost this month and last, units carried per cargo |
 | A station | `Snapshot::map->stations[i]` (name, tiles, town) and `Snapshot::stations[i]` (same order): per cargo `waiting`, `rating`, `active`, `accepted`, `accept_points`, loaded / delivered / lost last month |
 | A town | `Snapshot::towns[i]`: name, centre tile, population, houses, passengers and mail offered and carried this month and last, `visited` |

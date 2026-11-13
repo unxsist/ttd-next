@@ -237,6 +237,32 @@ void depot_step(World& w, u32 index) {
         t.reason = WaitReason::NoLine;
         return;
     }
+    // With no signals, trains pass each other only at platforms. If every platform of the
+    // line's stations but one already has a train to itself, one more would leave them all
+    // standing face to face for good: it stays in until a platform is added.
+    {
+        u32 platforms = 0;
+        std::vector<PlatformRun> runs;
+        for (std::size_t k = 0; k < line->stops.size(); ++k) {
+            bool seen = false;
+            for (std::size_t j = 0; j < k; ++j) seen = seen || line->stops[j].station == line->stops[k].station;
+            const Station* st = w.stations.get(line->stops[k].station);
+            if (seen || st == nullptr) continue;
+            w.station_runs(*st, runs);
+            platforms += static_cast<u32>(runs.size());
+        }
+        u32 out_already = 0;
+        for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+            if (!w.trains.alive_at(i) || i == index) continue;
+            const Train& other = w.trains.at(i);
+            if (other.line == t.line && other.state != TrainState::Limbo && other.state != TrainState::InDepot) ++out_already;
+        }
+        if (w.signalling != 0 && out_already + 1 >= platforms) {
+            t.reason = WaitReason::NoPlatform;
+            t.blocked_by = kNoId;
+            return;
+        }
+    }
     const PieceRef out = depot_exit_ref(*depot);
     const u32 holder = w.res.blocker(out);
     if (holder != kNoId) { // another train is still coming out

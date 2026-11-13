@@ -615,6 +615,10 @@ void UWbUiSubsystem::UpdateLiveViews()
 		}
 	}
 	const bool bPaused = SimSpeed == 0;
+	// Budget (docs/spikes/04-pinned-viewports.md): a view renders at most every LiveEvery-th frame, and at
+	// most one view renders in any frame: the visible one that has waited longest. A paused game stops
+	// live-view motion, not the interface.
+	int32 Pick = INDEX_NONE;
 	for (int32 i = 0; i < Lives.Num(); ++i)
 	{
 		USceneCaptureComponent2D* C = LiveCaptures[i];
@@ -622,7 +626,6 @@ void UWbUiSubsystem::UpdateLiveViews()
 		FString Id = Lives[i].Id;
 		int32 AtPos = INDEX_NONE;
 		if (Id.FindChar(TEXT('@'), AtPos)) { Id = Id.Left(AtPos); }
-		if (Id.StartsWith(TEXT("extra"))) { Id = TEXT("e3"); }
 		const FWbVmVehicle* V = Ui->Model.Vehicle(Id);
 		if (!V || !V->bInWorld)
 		{
@@ -636,10 +639,23 @@ void UWbUiSubsystem::UpdateLiveViews()
 		// About a hundred metres off: the engine and two coaches fill the view, as on a model railway.
 		const FVector Eye = Target + Dir * 2500.0 + Right * (8500.0 + 600.0 * (i % 3)) + FVector(0.0, 0.0, 3800.0);
 		C->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
-		// Budget: each view renders every LiveEvery-th frame, staggered so they never land on the same frame.
-		// A paused game stops live-view motion, not the interface.
-		const bool bDue = LiveEvery == 1 || (LiveEvery > 1 && int32((Frame + uint64(Lives[i].Phase)) % uint64(LiveEvery)) == 0);   // 0: frozen
-		if (bDue && (!bPaused || Frame - Lives[i].LastAsked == 0) && !Ui->bFlatBackground) { C->CaptureScene(); }
+		const bool bNew = Lives[i].LastRendered == 0;
+		const bool bDue = bNew || (LiveEvery >= 1 && !bPaused && Frame - Lives[i].LastRendered >= uint64(LiveEvery));
+		if (!bDue || Ui->bFlatBackground) { continue; }
+		if (!bLiveOnePerFrame)
+		{
+			Lives[i].LastRendered = Frame;
+			C->CaptureScene();
+		}
+		else if (Pick == INDEX_NONE || Lives[i].LastRendered < Lives[Pick].LastRendered)
+		{
+			Pick = i;
+		}
+	}
+	if (Pick != INDEX_NONE)
+	{
+		Lives[Pick].LastRendered = Frame;
+		LiveCaptures[Pick]->CaptureScene();
 	}
 }
 
@@ -755,6 +771,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			else if (K == TEXT("mode")) { LiveMode = FCString::Atoi(*V); }
 			else if (K == TEXT("res")) { LiveResolution = FMath::Clamp(FCString::Atof(*V), 0.1f, 2.0f); }
 			else if (K == TEXT("dist")) { LiveMaxDistance = FCString::Atof(*V); }
+			else if (K == TEXT("queue")) { bLiveOnePerFrame = V != TEXT("0"); }
 		}
 		for (USceneCaptureComponent2D* Cap : LiveCaptures) { if (Cap) { ApplyLiveSettings(Cap); } }
 	}

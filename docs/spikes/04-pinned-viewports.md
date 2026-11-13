@@ -95,8 +95,9 @@ has moved.)
 
 ## Not done
 
-- One-render-per-frame round robin: today each view has its own every-Nth-frame phase, so with six views two
-  can land on the same frame. The recommendation above needs a queue instead; it is a dozen lines.
+- The recommendation is now the default (`UWbUiSubsystem`: every fourth frame, one render per frame, the
+  view that has waited longest first, full renderer), but it was written after the measurements: the table
+  above is from views on independent clocks (`live queue=0`). The default itself has not been measured.
 - A vehicle the simulation does not run yet (the prototype's third train) looks at the first train.
 - The camera is a fixed lineside pan. A view that frames the whole train whatever its length, and that
   avoids looking through a hillside, is the director's work.

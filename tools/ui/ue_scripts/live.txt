@@ -10,6 +10,8 @@
 # live res=R     render target size as a share of the widget's device size
 sim on
 theme dark
+# the measurements below want every view on its own clock, as measured for the spike
+live queue=0
 wait 600
 # ---- the interface itself ----
 hud off

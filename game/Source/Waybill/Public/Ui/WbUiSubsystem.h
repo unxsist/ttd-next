@@ -37,7 +37,7 @@ public:
 	TSharedPtr<SWidget> GetRoot() const { return Root; }
 
 private:
-	struct FLive { FString Id; int32 W = 0, H = 0; uint64 LastAsked = 0; int32 Phase = 0; };
+	struct FLive { FString Id; int32 W = 0, H = 0; uint64 LastAsked = 0; uint64 LastRendered = 0; int32 Phase = 0; };
 
 	void InstallCursors();
 	void StartSimulation();
@@ -65,8 +65,9 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextureRenderTarget2D>> LiveTargets;
 	TArray<FLive> Lives;
-	int32 LiveEvery = 2;          // each view renders every Nth frame, staggered
-	int32 LiveMode = 1;           // 0 full renderer, 1 light (no Lumen, no fog, no TSR), 2 lighter (also no shadows beyond near)
+	int32 LiveEvery = 4;          // a view renders at most every Nth frame (0 = frozen); spike 4's recommendation
+	bool bLiveOnePerFrame = true; // at most one view renders in any frame, the one that has waited longest
+	int32 LiveMode = 0;           // 0 full renderer (recommended), 1 light (no Lumen, fog, AO, bloom, TSR), 2 also no dynamic shadows
 	float LiveResolution = 1.0f;  // share of the widget's device size
 	float LiveMaxDistance = 0.0f; // metres; 0 = no distance culling
 	int32 LiveExtra = 0;          // extra views rendered for measurements only

@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.5612,
-   -3.9962,
-   -0.1236
+   -0.4989,
+   -4.0594,
+   -0.1248
   ],
   "max": [
-   0.5474,
-   4.0169,
-   2.0507
+   0.6178,
+   4.048,
+   2.0922
   ]
  },
  "parts": [
@@ -27,13 +27,13 @@
   }
  ],
  "anchors": {},
- "tris": 4106,
+ "tris": 6248,
  "materials": [
   "m_bark_hedge"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5572556,
+ "bytes": 5700268,
  "problems": [],
  "notes": "Hedgerow segment, 8 m along Y (y = -4 to +4), about 1.2 m wide and 1.6 m high. Segments overlap their neighbours by 15 cm at each end, so a row needs no end caps.",
  "tree": "hedge_8m_b",

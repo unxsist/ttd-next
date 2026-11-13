@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -7.2551,
-   -7.8715,
-   6.2474
+   -7.2312,
+   -7.85,
+   6.2693
   ],
   "max": [
-   8.1184,
-   8.6422,
-   15.5909
+   8.0977,
+   8.6139,
+   15.5654
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 8843728,
+ "bytes": 10643736,
  "problems": [],
  "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
  "part_of": "tree_oak_c_wood",
@@ -31,6 +31,6 @@
  "tree": "tree_oak_c",
  "species": "oak",
  "evergreen": false,
- "height": 15.59,
- "crown_width": 16.51
+ "height": 15.57,
+ "crown_width": 16.46
 }

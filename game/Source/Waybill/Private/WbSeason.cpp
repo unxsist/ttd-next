@@ -43,15 +43,16 @@ FWbSeasonState FWbSeasonState::Evaluate(float Season)
 	R.SunBearing = Key4(S, T.F(TEXT("sun.bearing.spring"), 292.5f), T.F(TEXT("sun.bearing.summer"), 286.0f), T.F(TEXT("sun.bearing.autumn"), 290.0f), T.F(TEXT("sun.bearing.winter"), 280.0f));
 	R.SunColor = Key4(S, T.C(TEXT("sun.color.spring"), FLinearColor(1.0f, 0.90f, 0.74f)), T.C(TEXT("sun.color.summer"), FLinearColor(1.0f, 0.94f, 0.82f)),
 	                     T.C(TEXT("sun.color.autumn"), FLinearColor(1.0f, 0.84f, 0.62f)), T.C(TEXT("sun.color.winter"), FLinearColor(1.0f, 0.83f, 0.66f)));
-	R.SunLux = T.F(TEXT("sun.lux"), 9.0f) * Key4(S, 1.0f, 1.12f, 0.92f, 0.80f);
+	R.SunLux = T.F(TEXT("sun.lux"), 9.0f) * Key4(S, 1.0f, T.F(TEXT("sun.lux.summer"), 1.12f), T.F(TEXT("sun.lux.autumn"), 0.92f), T.F(TEXT("sun.lux.winter"), 0.80f));
 	R.SkyIntensity = T.F(TEXT("sky.intensity"), 1.0f) * Key4(S, 1.0f, 1.0f, 1.0f, 1.15f);
 	R.SkyTint = Key4(S, T.C(TEXT("sky.tint.spring"), FLinearColor(0.92f, 0.96f, 1.0f)), T.C(TEXT("sky.tint.summer"), FLinearColor(0.94f, 0.97f, 1.0f)),
 	                    T.C(TEXT("sky.tint.autumn"), FLinearColor(0.98f, 0.95f, 0.96f)), T.C(TEXT("sky.tint.winter"), FLinearColor(0.86f, 0.92f, 1.0f)));
 	R.HazeColor = Key4(S, T.C(TEXT("haze.color.spring"), FLinearColor(1.0f, 0.90f, 0.72f)), T.C(TEXT("haze.color.summer"), FLinearColor(0.95f, 0.93f, 0.85f)),
 	                      T.C(TEXT("haze.color.autumn"), FLinearColor(1.0f, 0.84f, 0.62f)), T.C(TEXT("haze.color.winter"), FLinearColor(0.84f, 0.90f, 1.0f)));
-	R.HazeDensity = Key4(S, 1.0f, 0.8f, 1.5f, 1.1f);
+	R.HazeDensity = Key4(S, T.F(TEXT("haze.density.spring"), 1.0f), T.F(TEXT("haze.density.summer"), 0.7f), T.F(TEXT("haze.density.autumn"), 1.5f), T.F(TEXT("haze.density.winter"), 1.1f));
+	R.Mist = Key4(S, T.F(TEXT("mist.spring"), 0.12f), T.F(TEXT("mist.summer"), 0.0f), T.F(TEXT("mist.autumn"), 1.0f), T.F(TEXT("mist.winter"), 0.55f));
 	R.CloudCover = Key4(S, T.F(TEXT("cloud.cover.spring"), -0.15f), T.F(TEXT("cloud.cover.summer"), -0.28f), T.F(TEXT("cloud.cover.autumn"), -0.02f), T.F(TEXT("cloud.cover.winter"), -0.12f));
-	R.ExposureBias = Key4(S, 0.0f, -0.05f, 0.10f, T.F(TEXT("exposure.winter"), -0.35f));
+	R.ExposureBias = Key4(S, 0.0f, T.F(TEXT("exposure.summer"), -0.05f), T.F(TEXT("exposure.autumn"), 0.10f), T.F(TEXT("exposure.winter"), -0.35f));
 	R.Saturation = Key4(S, 1.0f, 1.0f, 1.03f, 0.96f);
 
 	// Snow falls through late autumn, lies all winter, melts into early spring.

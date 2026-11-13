@@ -5,42 +5,61 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "WbCamera.h"
+#include "WbSky.h"
 #include "WbTune.h"
 
 #include "wb/world.h"
 
+namespace
+{
+	UProceduralMeshComponent* MakeQuads(AActor* Owner, int32 N, const TArray<FVector>& Vtx, const TArray<FVector>& Nrm, const TArray<FVector2D>& Uv0, const TArray<FVector2D>& Uv1,
+		const TArray<FVector2D>& Uv2, const TArray<FVector2D>& Uv3, const TArray<FLinearColor>& Col)
+	{
+		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(Owner);
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->bUseAsyncCooking = false;
+		C->SetCanEverAffectNavigation(false);
+		C->SetupAttachment(Owner->GetRootComponent());
+		C->RegisterComponent();
+		TArray<int32> Tris;
+		Tris.Reserve(N * 6);
+		for (int32 i = 0; i < N; ++i) { Tris.Append({ i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3 }); }
+		C->CreateMeshSection_LinearColor(0, Vtx, Tris, Nrm, Uv0, Uv1, Uv2, Uv3, Col, TArray<FProcMeshTangent>(), false, false);
+		return C;
+	}
+}
+
 void FWbSteam::Init(AActor* InOwner)
 {
 	Owner = InOwner;
-	Capacity = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("steam.max_puffs"), 2600.0f)), 64, 16000);
-	UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(Owner);
-	C->SetMobility(EComponentMobility::Movable);
-	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	C->SetCastShadow(false);
-	C->bUseAsyncCooking = false;
-	C->SetCanEverAffectNavigation(false);
-	C->SetupAttachment(Owner->GetRootComponent());
-	C->RegisterComponent();
-	Mesh = C;
-
+	const FWbTune& T = FWbTune::Get();
+	Capacity = FMath::Clamp(FMath::RoundToInt32(T.F(TEXT("steam.max_puffs"), 5200.0f)), 64, 16000);
 	const int32 N = Capacity;
 	Vtx.Init(FVector::ZeroVector, N * 4);
+	ShadowVtx.Init(FVector::ZeroVector, N * 4);
 	Nrm.Init(FVector::UpVector, N * 4);
 	Uv0.SetNum(N * 4);
 	Uv1.Init(FVector2D::ZeroVector, N * 4);
+	Uv2.Init(FVector2D::ZeroVector, N * 4);
+	Uv3.Init(FVector2D::ZeroVector, N * 4);
 	Col.Init(FLinearColor(1, 1, 1, 0), N * 4);
-	TArray<int32> Tris;
-	Tris.Reserve(N * 6);
 	for (int32 i = 0; i < N; ++i)
 	{
 		Uv0[i * 4 + 0] = FVector2D(0, 0);
 		Uv0[i * 4 + 1] = FVector2D(1, 0);
 		Uv0[i * 4 + 2] = FVector2D(1, 1);
 		Uv0[i * 4 + 3] = FVector2D(0, 1);
-		Tris.Append({ i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3 });
 	}
-	C->CreateMeshSection_LinearColor(0, Vtx, Tris, Nrm, Uv0, Uv1, TArray<FVector2D>(), TArray<FVector2D>(), Col, TArray<FProcMeshTangent>(), false, false);
-	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/Rail/M_WbSteam.M_WbSteam")))
+	UProceduralMeshComponent* C = MakeQuads(Owner, N, Vtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col);
+	Mesh = C;
+
+	// The baked puffs (Tools/Editor/look_materials.py). Without them, the first look's material.
+	UMaterialInterface* Base = T.F(TEXT("steam.legacy"), 0.0f) > 0.5f ? nullptr : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Look/M_WbLookSteam.M_WbLookSteam"));
+	bLegacyMaterial = Base == nullptr;
+	if (!Base) { Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/Rail/M_WbSteam.M_WbSteam")); }
+	if (Base)
 	{
 		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Owner);
 		C->SetMaterial(0, Mid);
@@ -48,17 +67,77 @@ void FWbSteam::Init(AActor* InOwner)
 	}
 	else
 	{
-		UE_LOG(LogWb, Warning, TEXT("LogWb: rail: M_WbSteam not found (Tools/Editor/rail_import_tmp.py builds it): no steam"));
+		UE_LOG(LogWb, Warning, TEXT("LogWb: steam: neither M_WbLookSteam (Tools/Editor/look_materials.py) nor M_WbSteam found: no steam"));
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: steam: %s, %d puffs at most"), bLegacyMaterial ? TEXT("first-look sprites (the baked puffs are not imported)") : TEXT("baked volumetric puffs"), Capacity);
+
+	// The plume's shadow: the same puffs once more, facing the sun, drawn only into the shadow maps.
+	UMaterialInterface* ShadowBase = bLegacyMaterial || T.F(TEXT("steam.shadow"), 1.0f) < 0.5f ? nullptr : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Look/M_WbLookSteamShadow.M_WbLookSteamShadow"));
+	if (ShadowBase)
+	{
+		UProceduralMeshComponent* S = MakeQuads(Owner, N, ShadowVtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col);
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(ShadowBase, Owner);
+		S->SetMaterial(0, Mid);
+		S->SetCastShadow(true);
+		S->bCastDynamicShadow = true;
+		S->bCastHiddenShadow = true;
+		S->SetRenderInMainPass(false);
+		S->SetRenderInDepthPass(false);
+		S->bAffectDynamicIndirectLighting = false;
+		S->bAffectDistanceFieldLighting = false;
+		S->SetVisibleInRayTracing(false);
+		S->bVisibleInReflectionCaptures = false;
+		S->bVisibleInRealTimeSkyCaptures = false;
+		S->MarkRenderStateDirty();
+		ShadowMesh = S;
+		ShadowMaterial = Mid;
 	}
 }
 
 int32 FWbSteam::AddChimney(const FVector& MapPos, float Strength)
 {
-	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++ });
+	// Each hearth has its own rhythm, and its smoke meets the still air at its own height.
+	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++, RandRange(5.5f, 12.0f) });
 	return Chimneys.Num() - 1;
 }
 
-FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Size1, float Alpha, float Lift, float Drag, float Grey)
+void FWbSteam::Reset()
+{
+	Puffs.Reset();
+	const TMap<uint32, FEmitter> Old = Emitters;
+	Emitters.Reset();
+	for (const TPair<uint32, FEmitter>& Pair : Old) { Emitters.Add(Pair.Key).Group = Pair.Value.Group; }
+	WhistleTrains.Reset();
+}
+
+float FWbSteam::SizeOf(const FPuff& P)
+{
+	return P.Size0 + P.Grow * FMath::Sqrt(P.Age);
+}
+
+float FWbSteam::OpacityOf(const FPuff& P)
+{
+	const float U = P.Age / P.Life;
+	// The same water in more air: a puff thins as it spreads. Steam also evaporates; smoke only thins.
+	const float Thin = FMath::Pow(P.Size0 / SizeOf(P), 1.1f);
+	const float Out = 1.0f - FMath::SmoothStep(FMath::Lerp(0.72f, 0.38f, FMath::Clamp(P.Evaporate, 0.0f, 1.0f)), 1.0f, U);
+	return FMath::Min(1.0f, P.Dens * Thin) * FMath::Min(1.0f, P.Age / 0.06f) * Out;
+}
+
+// The air is never still: slow rolls a few metres across with quicker, smaller ones inside them.
+// Each component depends only on the other two coordinates, so the field neither gathers nor
+// thins the puffs: it folds the plume.
+FVector FWbSteam::Gust(const FVector& P) const
+{
+	const float T = float(Clock);
+	const float X = float(P.X), Y = float(P.Y), Z = float(P.Z);
+	return FVector(
+		FMath::Sin(Y * 0.47f + T * 0.61f) + 0.55f * FMath::Sin(Z * 1.21f + T * 1.27f + 1.7f) + 0.28f * FMath::Sin(Y * 2.9f - T * 2.3f + Z * 0.8f),
+		FMath::Sin(Z * 0.53f + T * 0.55f + 2.1f) + 0.55f * FMath::Sin(X * 1.13f - T * 1.13f) + 0.28f * FMath::Sin(Z * 3.1f + T * 1.9f + X * 0.7f),
+		0.7f * FMath::Sin(X * 0.41f - T * 0.71f + 4.2f) + 0.45f * FMath::Sin(Y * 1.33f + T * 1.19f + 0.4f) + 0.25f * FMath::Sin(X * 2.7f + T * 2.1f + Y * 0.9f));
+}
+
+FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Grow, float Dens, float Lift, float Drag)
 {
 	static FPuff Dummy;
 	if (Puffs.Num() >= Capacity) { Dummy = FPuff(); return Dummy; }
@@ -67,14 +146,14 @@ FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector
 	P.Vel = Vel;
 	P.Life = Life;
 	P.Size0 = Size0;
-	P.Size1 = Size1;
-	P.Alpha = Alpha;
+	P.Grow = Grow;
+	P.Dens = Dens;
 	P.Lift = Lift;
 	P.Drag = Drag;
-	P.Grey = Grey;
+	P.BaseZ = float(Pos.Z);
 	P.Rot = Rand() * 6.2832f;
-	P.Spin = RandRange(-0.35f, 0.35f);
-	P.Cell = uint8(Stream.RandHelper(4));
+	P.Spin = RandRange(-0.45f, 0.45f);
+	P.Seq = uint8(Stream.RandHelper(FMath::Max(NumSequences, 1)));
 	P.Group = Group;
 	P.Shadow = 1.0f;
 	return P;
@@ -90,6 +169,13 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	const FVector Chimney = Loco.Point(Def.Anchor(TEXT("smoke")));
 	const bool bMoving = Train.Speed > 0.03;
 	const wb::TrainState State = wb::TrainState(Train.State);
+	// Coal smoke: grey-brown, a different grey every time.
+	const auto Soot = [this](FPuff& P, float Dark)
+	{
+		const float V = FMath::Lerp(0.62f, 0.33f, Dark) * RandRange(0.88f, 1.12f);
+		P.Tint = FLinearColor(V * 1.04f, V * 0.98f, V * 0.90f);
+		P.Evaporate = 0.0f;
+	};
 
 	// How hard the engine is working: 1 pulling away, about 0.3 holding speed, nearly nothing when braking.
 	float Effort = 0.0f;
@@ -104,7 +190,8 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 
 	// The exhaust beats: four to a turn of the driving wheels, so they are locked to the rods.
 	// Each beat is a blast that lasts a part of the beat: at a walking pace they are separate
-	// columns thrown high, at speed they run together into one plume.
+	// columns thrown high, at speed they run together into one plume. No two beats are alike:
+	// each has its own strength, its own lean and its own share of smoke.
 	const double BeatLength = 2.0 * UE_DOUBLE_PI * FMath::Max(Train.DriverRadius, 0.2) / 4.0;
 	const double BeatPos = Train.Rolled / BeatLength;
 	if (!E.bHaveBeat) { E.LastBeat = BeatPos; E.bHaveBeat = true; }
@@ -113,53 +200,81 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 		const double BeatPeriod = BeatLength / FMath::Max(Train.Speed, 0.05);
 		if (FMath::FloorToDouble(BeatPos) > FMath::FloorToDouble(E.LastBeat))
 		{
-			E.BlastLeft = float(FMath::Clamp(BeatPeriod * 0.42, 0.07, 0.42));
-			E.BlastEffort = Effort;
+			E.BlastLeft = float(FMath::Clamp(BeatPeriod * 0.42, 0.07, 0.42)) * RandRange(0.8f, 1.2f);
+			E.BlastEffort = FMath::Clamp(Effort * RandRange(0.7f, 1.25f), 0.05f, 1.2f);
+			E.BlastSmoke = FMath::Clamp(T.F(TEXT("steam.smoke"), 0.30f) * (0.25f + Effort) * RandRange(0.2f, 1.8f), 0.0f, 0.8f);
+			E.BlastLean = Left * RandRange(-1.0f, 1.0f) + Forward * RandRange(-0.7f, 0.7f);
 		}
 		// Between beats a working engine still breathes a little; a coasting one only that.
-		const float Rate = E.BlastLeft > 0.0f ? FMath::Lerp(34.0f, 105.0f, E.BlastEffort) : FMath::Lerp(5.0f, 11.0f, Effort);
-		const float Budget = FMath::Min(1.0f, T.F(TEXT("steam.puffs_per_second"), 80.0f) / FMath::Max(Rate * float(FMath::Clamp(0.42 + 0.58 * (1.0 - FMath::Min(BeatPeriod, 1.0)), 0.42, 1.0)), 1.0f));
+		const float Rate = E.BlastLeft > 0.0f ? FMath::Lerp(60.0f, 180.0f, FMath::Min(E.BlastEffort, 1.0f)) : FMath::Lerp(9.0f, 22.0f, Effort);
+		const float Budget = FMath::Min(1.0f, T.F(TEXT("steam.puffs_per_second"), 170.0f) / FMath::Max(Rate * float(FMath::Clamp(0.42 + 0.58 * (1.0 - FMath::Min(BeatPeriod, 1.0)), 0.42, 1.0)), 1.0f));
 		E.BlastClock += Dt * Rate * Budget;
 		const bool bBlast = E.BlastLeft > 0.0f;
 		const float Power = bBlast ? E.BlastEffort : Effort * 0.35f;
 		while (E.BlastClock >= 1.0f)
 		{
 			E.BlastClock -= 1.0f;
-			const FVector Jitter(RandRange(-0.09f, 0.09f), RandRange(-0.09f, 0.09f), RandRange(0.0f, 0.3f));
+			const FVector Jitter(RandRange(-0.10f, 0.10f), RandRange(-0.10f, 0.10f), RandRange(0.0f, 0.35f));
 			// Thrown up hard, then stopped by the air within a few metres: the column stands over the engine and rolls back along the train.
-			const float Throw = (bBlast ? FMath::Lerp(4.5f, 9.0f, Power) : FMath::Lerp(1.6f, 3.2f, Power)) * RandRange(0.8f, 1.15f);
-			const FVector Vel = TrainVel * 0.9 + Up * Throw + Left * RandRange(-0.5f, 0.5f) + Forward * RandRange(-0.5f, 0.5f);
-			// A hard-working engine throws some smoke with its steam: a part of the puffs is light grey, which is also what lets the plume read against a bright sky.
-			const float Soot = bBlast ? RandRange(0.0f, 1.0f) * Power : 0.0f;
-			Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(2.6f, 5.6f, Power) * RandRange(0.85f, 1.2f), RandRange(0.38f, 0.55f),
-				FMath::Lerp(1.9f, 4.2f, Power) * RandRange(0.8f, 1.25f), bBlast ? FMath::Lerp(0.55f, 0.95f, Power) : 0.32f, FMath::Lerp(0.3f, 0.7f, Power), FMath::Lerp(1.4f, 2.1f, Power), FMath::Lerp(1.0f, 0.68f, Soot));
+			const float Throw = (bBlast ? FMath::Lerp(3.4f, 7.6f, Power) : FMath::Lerp(1.4f, 3.0f, Power)) * RandRange(0.6f, 1.25f);
+			const FVector Vel = TrainVel * 0.9 + Up * Throw + (bBlast ? E.BlastLean * (0.35f + 0.5f * Power) : FVector::ZeroVector) + Left * RandRange(-0.6f, 0.6f) + Forward * RandRange(-0.6f, 0.6f);
+			const bool bBig = Rand() < 0.22f;   // a beat is a few big rolls with small ones torn off them
+			// Many large, thin puffs that overlap: the eye sees one rolling body, not the puffs.
+			FPuff& P = Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(3.4f, 7.2f, Power) * RandRange(0.7f, 1.3f), (bBig ? 1.05f : 0.68f) * RandRange(0.75f, 1.3f),
+				FMath::Lerp(1.25f, 2.3f, Power) * (bBig ? 1.25f : 1.0f) * RandRange(0.7f, 1.35f), (bBlast ? FMath::Lerp(0.5f, 0.95f, Power) : 0.34f) * RandRange(0.7f, 1.25f),
+				FMath::Lerp(0.35f, 0.8f, Power) * RandRange(0.7f, 1.3f), FMath::Lerp(1.3f, 2.0f, Power) * RandRange(0.85f, 1.2f));
+			P.Turb = FMath::Lerp(0.7f, 1.7f, Power);
+			if (bBlast && Rand() < E.BlastSmoke) { Soot(P, RandRange(0.2f, 1.0f) * FMath::Min(Power + 0.2f, 1.0f)); P.Life *= 1.5f; P.Dens *= 0.8f; }
+			else { const float V = RandRange(0.93f, 1.0f); P.Tint = FLinearColor(V, V, V); }
 		}
 		E.BlastLeft = FMath::Max(0.0f, E.BlastLeft - Dt);
 	}
 	else
 	{
-		// Standing: a lazy wisp from the chimney, and the safety valve feathering.
+		// Standing: the fire's own thin smoke lazing out of the chimney with a breath of the blower's steam in it,
+		// and the safety valve feathering.
 		E.IdleClock += Dt;
-		while (E.IdleClock > 0.2f)
+		while (E.IdleClock > 0.13f)
 		{
-			E.IdleClock -= 0.2f;
-			Spawn(E.Group, Chimney + FVector(RandRange(-0.06f, 0.06f), RandRange(-0.06f, 0.06f), 0.05), Up * RandRange(0.7f, 1.2f) + FVector(RandRange(-0.15f, 0.15f), RandRange(-0.15f, 0.15f), 0),
-				RandRange(3.0f, 4.2f), 0.32f, RandRange(1.3f, 1.9f), 0.26f, 0.3f, 0.6f, 0.92f);
+			E.IdleClock -= 0.13f;
+			FPuff& P = Spawn(E.Group, Chimney + FVector(RandRange(-0.07f, 0.07f), RandRange(-0.07f, 0.07f), 0.05), Up * RandRange(0.8f, 1.5f) + FVector(RandRange(-0.2f, 0.2f), RandRange(-0.2f, 0.2f), 0),
+				RandRange(4.5f, 7.5f), RandRange(0.4f, 0.6f), RandRange(0.7f, 1.1f), RandRange(0.3f, 0.5f), 0.32f, 0.55f);
+			P.Turb = 0.6f;
+			if (Rand() < 0.7f) { Soot(P, RandRange(0.0f, 0.75f)); } else { P.Tint = FLinearColor(0.95f, 0.95f, 0.95f); }
 		}
 		if (Def.Anchors.Contains(TEXT("safety_valve")))
 		{
 			E.ValveClock += Dt;
-			while (E.ValveClock > 0.09f)
+			while (E.ValveClock > 0.022f)
 			{
-				E.ValveClock -= 0.09f;
-				Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("safety_valve"))), Up * RandRange(2.0f, 3.0f) + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0),
-					RandRange(0.9f, 1.4f), 0.1f, RandRange(0.5f, 0.85f), 0.3f, 0.2f, 1.6f, 1.0f);
+				E.ValveClock -= 0.022f;
+				FPuff& P = Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("safety_valve"))) + Up * RandRange(0.0f, 0.12f), Up * RandRange(1.6f, 3.0f) + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0),
+					RandRange(0.8f, 1.6f), 0.16f, RandRange(0.55f, 0.9f), RandRange(0.35f, 0.6f), 0.25f, 1.9f);
+				P.Turb = 1.2f;
+				P.Evaporate = 1.0f;
 			}
 		}
 	}
 	E.LastBeat = BeatPos;
 
-	// Pulling away: the cylinder cocks are open for the first few turns, and steam rolls out low on both sides.
+	// The glands never quite seal: a wisp at each cylinder, standing or running.
+	if (Train.Speed < 9.0)
+	{
+		E.GlandClock += Dt;
+		while (E.GlandClock > 0.07f)
+		{
+			E.GlandClock -= 0.07f;
+			const TCHAR* Anchor = Rand() < 0.5f ? TEXT("steam_left") : TEXT("steam_right");
+			if (!Def.Anchors.Contains(Anchor)) { continue; }
+			const FVector A = Def.Anchor(Anchor);
+			const FVector Out = Left * (A.X >= 0.0 ? 1.0 : -1.0);
+			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.1 + Up * 0.25, TrainVel * 0.6 + Out * RandRange(0.1f, 0.5f) + Up * RandRange(0.2f, 0.7f), RandRange(1.0f, 1.9f), 0.14f, RandRange(0.35f, 0.6f), RandRange(0.25f, 0.45f), 0.3f, 1.5f);
+			P.Turb = 0.8f;
+		}
+	}
+
+	// Pulling away: the cylinder cocks are open for the first few turns, and steam roars out low on both
+	// sides, rolls along the ballast and climbs round the wheels.
 	const double DrainTurns = T.F(TEXT("steam.drain_turns"), 2.5f);
 	if (bMoving && !E.bWasMoving) { E.DrainUntilRolled = Train.Rolled + DrainTurns * 2.0 * UE_DOUBLE_PI * Train.DriverRadius; }
 	E.bWasMoving = bMoving;
@@ -167,7 +282,7 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	{
 		const double Drive = Train.Rolled / FMath::Max(Train.DriverRadius, 0.2);
 		const float Remaining = float((E.DrainUntilRolled - Train.Rolled) / (DrainTurns * 2.0 * UE_DOUBLE_PI * Train.DriverRadius));
-		E.DrainClock += Dt * T.F(TEXT("steam.drain_rate"), 26.0f) * FMath::Clamp(Remaining * 2.0f, 0.1f, 1.0f);
+		E.DrainClock += Dt * T.F(TEXT("steam.drain_rate"), 70.0f) * FMath::Clamp(Remaining * 2.0f, 0.12f, 1.0f);
 		while (E.DrainClock > 1.0f)
 		{
 			E.DrainClock -= 1.0f;
@@ -176,13 +291,13 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 			if (!Def.Anchors.Contains(Anchor)) { continue; }
 			// Each side blows on its own piston's stroke: the two are a quarter turn apart.
 			const float Stroke = FMath::Max(0.0f, float(FMath::Sin(Drive * 2.0 + (bLeftSide ? 0.0 : UE_DOUBLE_PI * 0.5))));
-			if (Rand() > 0.25f + 0.75f * Stroke) { continue; }
+			if (Rand() > 0.3f + 0.7f * Stroke) { continue; }
 			const FVector A = Def.Anchor(Anchor);
 			const FVector Out = Left * (A.X >= 0.0 ? 1.0 : -1.0);
-			// The cocks point forward and down: the jets hug the ballast ahead of the cylinders and thin out fast.
-			const FVector Vel = TrainVel * 0.4 + Out * RandRange(1.2f, 2.6f) + Forward * RandRange(2.0f, 4.2f) + Up * RandRange(-0.5f, 0.15f);
-			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.12, Vel, RandRange(1.1f, 2.0f), 0.16f, RandRange(1.0f, 1.9f), 0.5f, 0.12f, 2.6f, 1.0f);
-			P.Lift = 0.1f;
+			// The cocks point forward and down: the jets hug the ballast ahead of the cylinders, then the cloud lifts.
+			const FVector Vel = TrainVel * 0.4 + Out * RandRange(1.4f, 3.4f) + Forward * RandRange(2.2f, 5.0f) + Up * RandRange(-0.6f, 0.2f);
+			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.12, Vel, RandRange(1.9f, 3.8f), RandRange(0.3f, 0.5f), RandRange(1.1f, 2.1f), RandRange(0.7f, 1.2f), RandRange(0.15f, 0.4f), RandRange(2.0f, 2.8f));
+			P.Turb = 1.5f;
 		}
 	}
 
@@ -191,11 +306,12 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	{
 		if (Def.Anchors.Contains(TEXT("whistle")))
 		{
-			const int32 Count = FMath::Max(1, FMath::RoundToInt32(Dt * 55.0f));
+			const int32 Count = FMath::Max(1, FMath::RoundToInt32(Dt * 60.0f));
 			for (int32 k = 0; k < Count; ++k)
 			{
-				Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("whistle"))), TrainVel + Up * RandRange(4.5f, 7.0f) + FVector(RandRange(-0.5f, 0.5f), RandRange(-0.5f, 0.5f), 0),
-					RandRange(0.7f, 1.1f), 0.08f, RandRange(0.6f, 1.0f), 0.62f, 0.4f, 1.8f, 1.0f);
+				FPuff& P = Spawn(E.Group + 1, Loco.Point(Def.Anchor(TEXT("whistle"))), TrainVel + Up * RandRange(4.5f, 7.5f) + FVector(RandRange(-0.6f, 0.6f), RandRange(-0.6f, 0.6f), 0),
+					RandRange(0.7f, 1.2f), 0.14f, RandRange(0.6f, 0.95f), RandRange(0.5f, 0.8f), 0.4f, 1.8f);
+				P.Turb = 1.3f;
 			}
 		}
 		*Left_ -= Dt;
@@ -203,20 +319,44 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	}
 }
 
-void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux)
+void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux, bool bBuildMesh)
 {
 	UProceduralMeshComponent* C = Mesh.Get();
 	if (!C) { return; }
-	if (UMaterialInstanceDynamic* Mid = Material.Get())
-	{
-		// Steam lets light through: a part of the sun's light is added whatever way a puff faces, so the
-		// shaded side of a plume glows instead of going grey (or green, from the grass below).
-		Mid->SetScalarParameterValue(TEXT("Transmission"), FWbTune::Get().F(TEXT("steam.transmission"), 0.05f) * SunLux);
-	}
 	const double T0 = FPlatformTime::Seconds();
 	const FWbTune& T = FWbTune::Get();
+	if (UMaterialInstanceDynamic* Mid = Material.Get(); Mid && bBuildMesh)
+	{
+		if (bLegacyMaterial)
+		{
+			Mid->SetScalarParameterValue(TEXT("Transmission"), T.F(TEXT("steam.transmission"), 0.05f) * SunLux);
+		}
+		else
+		{
+			Mid->SetScalarParameterValue(TEXT("Direct"), T.F(TEXT("steam.direct"), 1.0f));
+			Mid->SetScalarParameterValue(TEXT("Ambient"), T.F(TEXT("steam.ambient"), 1.0f));
+			Mid->SetScalarParameterValue(TEXT("Through"), T.F(TEXT("steam.through"), 1.0f));
+			Mid->SetScalarParameterValue(TEXT("SoftDistance"), T.F(TEXT("steam.soft_cm"), 45.0f));
+			Mid->SetScalarParameterValue(TEXT("OpacityGain"), T.F(TEXT("steam.opacity"), 1.0f));
+			Mid->SetScalarParameterValue(TEXT("ShadeFloor"), T.F(TEXT("steam.shade_floor"), 0.12f));
+			if (const AWbSky* Sky = AWbSky::Get(Owner))
+			{
+				// The sky's light on the plume: the blue that fills its shaded side. (The sun's own light the material takes from the atmosphere.)
+				const FWbSeasonState& St = Sky->GetState();
+				const FLinearColor Blue = T.C(TEXT("steam.sky"), FLinearColor(0.42f, 0.55f, 0.80f));
+				Mid->SetVectorParameterValue(TEXT("Sky"), Blue * St.SkyTint * (St.SkyIntensity * St.SunLux * T.F(TEXT("steam.sky_lum"), 0.05f)));
+				Mid->SetVectorParameterValue(TEXT("SunE"), St.SunColor * (St.SunLux * 0.75f));
+			}
+		}
+	}
+	if (UMaterialInstanceDynamic* Mid = ShadowMaterial.Get(); Mid && bBuildMesh)
+	{
+		Mid->SetScalarParameterValue(TEXT("ShadowDensity"), T.F(TEXT("steam.shadow_density"), 1.0f));
+	}
 	const float Dt = float(FMath::Clamp(DeltaSeconds, 0.0, 0.1));
+	Clock += Dt;
 	Wind = FVector(T.F(TEXT("steam.wind.x"), 1.0f), T.F(TEXT("steam.wind.y"), 0.45f), 0.0);
+	const float Turbulence = T.F(TEXT("steam.turbulence"), 0.55f);
 
 	// ---- Emit: the engines nearest the camera.
 	const TArray<FWbTrainState>& Trains = TrainRender.GetTrains();
@@ -242,13 +382,21 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			if (E.Group == 0) { E.Group = NextGroup; NextGroup += 2; }
 			EmitTrain(Train, Bodies[Train.FirstVehicle], E, Dt);
 		}
+		// House smoke: it climbs slowly, meets the still evening air a few metres over the roof, and lies there in a drifting layer.
+		const float ChimneyGap = T.F(TEXT("steam.chimney_gap"), 0.5f);
 		for (FChimney& Ch : Chimneys)
 		{
 			Ch.Clock += Dt * Ch.Strength;
-			while (Ch.Clock > 0.3f)
+			while (Ch.Clock > ChimneyGap)
 			{
-				Ch.Clock -= 0.3f;
-				Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.12f, 0.12f), RandRange(-0.12f, 0.12f), RandRange(0.6f, 1.0f)), RandRange(4.0f, 6.0f), 0.3f, RandRange(1.6f, 2.6f), 0.28f, 0.22f, 0.5f, 0.78f);
+				Ch.Clock -= ChimneyGap;
+				FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.12f, 0.12f), RandRange(-0.12f, 0.12f), RandRange(0.7f, 1.2f)), RandRange(13.0f, 21.0f), RandRange(0.36f, 0.5f), RandRange(0.55f, 0.85f),
+					RandRange(0.32f, 0.5f), 0.3f, 0.45f);
+				const float V = RandRange(0.40f, 0.62f);
+				P.Tint = FLinearColor(V * 0.97f, V * 0.99f, V * 1.05f);   // wood and coal smoke from a house fire is blue-grey
+				P.Evaporate = 0.0f;
+				P.Turb = 0.35f;
+				P.Ceiling = Ch.Ceiling * RandRange(0.85f, 1.15f);
 			}
 		}
 	}
@@ -259,39 +407,44 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		FPuff& P = Puffs[i];
 		P.Age += Dt;
 		if (P.Age >= P.Life) { Puffs.RemoveAtSwap(i, EAllowShrinking::No); continue; }
-		// Air drag takes the puff from the speed it left the engine with to the speed of the wind.
+		// Air drag takes the puff from the speed it left the engine with to the speed of the wind,
+		// and the wind is faster higher up: a plume leans and shears.
+		const float Height = float(P.Pos.Z) - P.BaseZ;
+		const float Shear = 0.55f + 0.45f * FMath::Clamp((Height + 4.0f) / 14.0f, 0.0f, 1.0f);
 		const float K = 1.0f - FMath::Exp(-P.Drag * Dt);
-		P.Vel.X += (Wind.X - P.Vel.X) * K;
-		P.Vel.Y += (Wind.Y - P.Vel.Y) * K;
+		P.Vel.X += (Wind.X * Shear - P.Vel.X) * K;
+		P.Vel.Y += (Wind.Y * Shear - P.Vel.Y) * K;
 		P.Vel.Z += (0.0 - P.Vel.Z) * K * 0.9;
-		P.Vel.Z += P.Lift * FMath::Exp(-P.Age * 0.45f) * Dt * 2.2f;
-		// A slow roll so the plume billows instead of sliding along a line.
-		const float Ph = P.Rot * 3.1f;
-		const FVector Wobble(FMath::Sin(P.Age * 1.9f + Ph), FMath::Cos(P.Age * 1.6f + Ph * 1.3f), FMath::Sin(P.Age * 1.3f + Ph * 0.7f) * 0.5f);
-		P.Pos += (P.Vel + Wobble * (0.22f + 0.1f * P.Age)) * Dt;
+		float Lift = P.Lift * FMath::Exp(-P.Age * 0.45f) * 2.2f;
+		if (P.Ceiling > 0.0f)
+		{
+			// Under the lid of still air: the rise dies away as the smoke nears it.
+			const float Room = FMath::Clamp((P.Ceiling - Height) / 3.0f, 0.0f, 1.0f);
+			Lift *= Room;
+			P.Vel.Z *= FMath::Lerp(FMath::Exp(-Dt * 2.5f), 1.0f, Room);
+		}
+		P.Vel.Z += Lift * Dt;
+		// The air tumbles a fresh puff hard and an old one gently.
+		const FVector Tumble = Gust(P.Pos) * (Turbulence * P.Turb * (0.3f + 0.7f * FMath::Exp(-P.Age * 0.5f)) * (P.Ceiling > 0.0f ? FVector(1.0, 1.0, 0.25) : FVector(1.0, 1.0, 1.0)));
+		P.Pos += (P.Vel + Tumble) * Dt;
 	}
 
 	// ---- Self-shadow: each puff is darkened by the puffs of its plume that stand between it and the sun.
+	// A third of the puffs each frame: the result is eased in anyway.
 	const FVector Sun(SunDirUE.X, -SunDirUE.Y, SunDirUE.Z);
-	const float ShadowStrength = T.F(TEXT("steam.self_shadow"), 0.85f);
+	const float ShadowStrength = T.F(TEXT("steam.self_shadow"), 0.9f);
 	TMap<uint16, TArray<int32, TInlineAllocator<64>>> Groups;
 	for (int32 i = 0; i < Puffs.Num(); ++i) { Groups.FindOrAdd(Puffs[i].Group).Add(i); }
-	const auto SizeOf = [](const FPuff& P)
-	{
-		const float U = P.Age / P.Life;
-		return P.Size0 + (P.Size1 - P.Size0) * (1.0f - FMath::Exp(-3.2f * U)) / 0.959f;
-	};
-	const auto OpacityOf = [](const FPuff& P)
-	{
-		const float U = P.Age / P.Life;
-		return P.Alpha * FMath::Min(1.0f, P.Age / 0.1f) * (1.0f - FMath::SmoothStep(0.5f, 1.0f, U));
-	};
+	static uint32 Phase = 0;
+	++Phase;
 	for (auto& Pair : Groups)
 	{
 		const auto& Ids = Pair.Value;
 		for (const int32 i : Ids)
 		{
 			FPuff& P = Puffs[i];
+			const bool bNew = P.Age < Dt * 1.5f;
+			if (!bNew && Ids.Num() > 90 && uint32(i) % 3u != Phase % 3u) { continue; }
 			float Sum = 0.0f;
 			for (const int32 j : Ids)
 			{
@@ -306,12 +459,20 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 				Sum += OpacityOf(Q) * float(FMath::Exp(-Perp2 / (R * R * 1.1))) * FMath::Min(1.0f, float(Along) / FMath::Max(R, 0.05f));
 			}
 			const float Target = FMath::Exp(-ShadowStrength * Sum);
-			P.Shadow = P.Age < Dt * 1.5f ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * 7.0f));
+			P.Shadow = bNew ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * (Ids.Num() > 90 ? 21.0f : 7.0f)));
 		}
 	}
 
+	if (bBuildMesh) { BuildMeshes(CameraUE, CameraRightUE, CameraUpUE, SunDirUE); }
+	UpdateMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+}
+
+void FWbSteam::BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE)
+{
+	UProceduralMeshComponent* C = Mesh.Get();
+	if (!C) { return; }
+	const FWbTune& T = FWbTune::Get();
 	// ---- Sort back to front and build the quads.
-	const FVector View = FVector::CrossProduct(CameraRightUE, CameraUpUE).GetSafeNormal();   // into the scene or out of it: only the order matters
 	const int32 N = Puffs.Num();
 	Order.SetNum(N);
 	Depth.SetNum(N);
@@ -326,13 +487,18 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	Order.Sort([this](int32 A, int32 B) { return Depth[A] > Depth[B]; });
 	const FLinearColor Shade = T.C(TEXT("steam.shade"), FLinearColor(0.40f, 0.45f, 0.58f));
 	const FVector Park = N > 0 ? PosUE[Order[0]] : CameraUE;
+	// The shadow quads face the sun.
+	const FVector SunR = FVector::CrossProduct(FVector::UpVector, SunDirUE).GetSafeNormal();
+	const FVector SunU = FVector::CrossProduct(SunDirUE, SunR).GetSafeNormal();
+	const bool bShadow = ShadowMesh.IsValid();
+	const float NearFade = T.F(TEXT("steam.near_fade_cm"), 120.0f);
 	for (int32 k = 0; k < Capacity; ++k)
 	{
 		const int32 V = k * 4;
 		if (k >= N)
 		{
 			if (Col[V].A == 0.0f && Vtx[V] == Park) { continue; }
-			for (int32 c = 0; c < 4; ++c) { Vtx[V + c] = Park; Col[V + c] = FLinearColor(1, 1, 1, 0); }
+			for (int32 c = 0; c < 4; ++c) { Vtx[V + c] = Park; ShadowVtx[V + c] = Park; Col[V + c] = FLinearColor(1, 1, 1, 0); }
 			continue;
 		}
 		const FPuff& P = Puffs[Order[k]];
@@ -341,24 +507,44 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		const float Sn = FMath::Sin(Angle), Cs = FMath::Cos(Angle);
 		const FVector R = CameraRightUE * Cs + CameraUpUE * Sn;
 		const FVector U = CameraUpUE * Cs - CameraRightUE * Sn;
+		// No two puffs the same shape: each is stretched a little its own way, and half are mirrored.
+		const float StretchX = 1.0f + 0.28f * FMath::Sin(P.Rot * 7.3f), StretchY = 1.0f / StretchX;
+		const bool bMirror = (int32(P.Rot * 1000.0f) & 1) != 0;
 		const FVector Centre = PosUE[Order[k]];
 		const FVector ToCam = (CameraUE - Centre).GetSafeNormal();
-		const float Light = FMath::Lerp(1.0f, P.Shadow, 1.0f);
-		const FLinearColor Tint = FLinearColor(P.Grey, P.Grey, P.Grey) * FLinearColor(FMath::Lerp(Shade.R, 1.0f, Light), FMath::Lerp(Shade.G, 1.0f, Light), FMath::Lerp(Shade.B, 1.0f, Light));
-		const FLinearColor Colour(Tint.R, Tint.G, Tint.B, OpacityOf(P));
-		const FVector2D AgeCell(float(P.Cell), P.Age / P.Life);
+		// A puff the lens is about to pass through fades out instead of filling the frame.
+		const float Near = FMath::Clamp((FMath::Sqrt(Depth[Order[k]]) - Half * 0.6f) / FMath::Max(NearFade, 1.0f), 0.0f, 1.0f);
+		const float Opacity = OpacityOf(P) * Near;
+		FLinearColor Colour;
+		if (bLegacyMaterial)
+		{
+			Colour = P.Tint * FLinearColor(FMath::Lerp(Shade.R, 1.0f, P.Shadow), FMath::Lerp(Shade.G, 1.0f, P.Shadow), FMath::Lerp(Shade.B, 1.0f, P.Shadow));
+		}
+		else { Colour = P.Tint; }
+		Colour.A = Opacity;
+		// Where the sun stands as this quad sees it: right, up, toward the lens. The material mixes the six bakes by it.
+		const FVector2D LightXY(FVector::DotProduct(SunDirUE, R) * (bMirror ? -1.0 : 1.0), FVector::DotProduct(SunDirUE, U));
+		const FVector2D LightZShadow(FVector::DotProduct(SunDirUE, ToCam), P.Shadow);
+		const FVector2D SeqAge(bLegacyMaterial ? float(P.Seq & 3) : float(P.Seq), P.Age / P.Life);
+		const FVector SR = SunR * Cs + SunU * Sn, SU = SunU * Cs - SunR * Sn;
 		static const float Sx[4] = { -1, 1, 1, -1 }, Sy[4] = { 1, 1, -1, -1 };
 		for (int32 c = 0; c < 4; ++c)
 		{
-			const FVector Corner = R * Sx[c] + U * Sy[c];
+			const FVector Corner = R * (Sx[c] * StretchX) + U * (Sy[c] * StretchY);
 			Vtx[V + c] = Centre + Corner * Half;
-			// The quad is shaded as a ball: the normal leans outward toward its rim.
+			Uv0[V + c] = FVector2D((Sx[c] > 0.0f) != bMirror ? 1.0 : 0.0, Sy[c] > 0.0f ? 0.0 : 1.0);
+			// (first-look material only) the quad is shaded as a ball: the normal leans outward toward its rim.
 			Nrm[V + c] = (Corner * 0.62 + ToCam * 0.72).GetSafeNormal();
 			Col[V + c] = Colour;
-			Uv1[V + c] = AgeCell;
+			Uv1[V + c] = SeqAge;
+			Uv2[V + c] = LightXY;
+			Uv3[V + c] = LightZShadow;
+			if (bShadow) { ShadowVtx[V + c] = Centre + (SR * Sx[c] + SU * Sy[c]) * Half; }
 		}
 	}
-	C->UpdateMeshSection_LinearColor(0, Vtx, Nrm, Uv0, Uv1, TArray<FVector2D>(), TArray<FVector2D>(), Col, TArray<FProcMeshTangent>(), false);
-	(void)View;
-	UpdateMs = (FPlatformTime::Seconds() - T0) * 1000.0;
+	C->UpdateMeshSection_LinearColor(0, Vtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col, TArray<FProcMeshTangent>(), false);
+	if (UProceduralMeshComponent* S = ShadowMesh.Get())
+	{
+		S->UpdateMeshSection_LinearColor(0, ShadowVtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col, TArray<FProcMeshTangent>(), false);
+	}
 }

@@ -1,0 +1,179 @@
+# The look: light, air, lens, steam and the film
+
+What the look engineer's pass set, why, and how to shoot the showcase again. The targets are
+`docs/art/keyart_real_valley.jpg` and `keyart_real_station.jpg`; the review stills are in
+`docs/review/ue-look/`. Everything here is tuned from text: `game/Content/Data/tune.txt` (the
+values in force), `wb.Set <key> <value>` live, or a file passed with `--tune` for one run.
+
+## Light
+
+One curated sun per season. Late spring, the default: 24 degrees up in the west-north-west
+(bearing 292.5), so from the classic north-east view the light rakes in from the left and a
+little from behind. Its own colour is only a little warm (`sun.color.spring`); the atmosphere
+reddens it again.
+
+Three things that are not obvious:
+
+- **A warm sun makes a grey sky.** The engine lights its sky with the sun's colour, so a golden
+  sun gave an olive-grey sky and dead shadows. `atmo.sky_tint` (1.5, 1.9, 2.8) scales the sky
+  back to blue and bright; the sky light then fills the shadows with cool light, which is where
+  the "gold light, blue shadow" of the style bible comes from.
+- **There were no clouds before this pass.** `MI_Cloud` is a bare instance of the engine's cloud
+  material; it loads, it is a volume material, and it draws nothing (no cloud, no shadow). The
+  sky now uses the engine's own instance (`cloud.engine_material = 0` brings the old one back).
+  Fair-weather cumulus at 1.2 km (`cloud.*`); their shadows cross the land at about a third
+  strength (`cloud.shadow.strength`), because a whole valley in full cloud shadow is a dull
+  picture and the film cannot choose its clouds.
+- **Exposure per view.** The game's view sees only sunlit land; a low shot looks into bright
+  haze and sky. `exposure` is the first, `exposure.low` the offset for the second. Local
+  exposure (`local.shadows`) and a lower toe keep detail in the shadows without a grey wash.
+
+Seasons go through `FWbSeasonState` as before: every sun, haze, mist and cloud value has four
+keys. Summer is high and clear, autumn low and amber with mist on the water meadows
+(`mist.*`), winter a low sun on snow. **Spring was tuned shot by shot; summer was looked at;
+autumn and winter were corrected once after the clouds appeared and are seen only in the film's
+"year" and "close" shots.**
+
+## Air (`AWbSky::ApplyAir`)
+
+The first look had one haze that began just behind the subject and grew with the distance
+relative to the focus. From the game's high view that is right. In a low shot it is a grey wall
+behind the engine. The two views want opposite things, so the camera tells the sky what it is
+looking at (`AWbSky::SetView`: distance to the subject, distance to the land at the top of the
+frame), and the air has two regimes that blend by the ratio of the two (`HighView`):
+
+| | The game's view (looking down from afar) | A low shot (the horizon in frame) |
+|---|---|---|
+| Haze | starts at 0.9 of the subject's distance and reaches `air.high.top` (0.32) at the top of the frame, whatever the zoom; nothing close in | real extinction, `air.low.per_km` (4.5 per km at the river), thinning with height (`air.low.height_m`) |
+| Lit by | the atmosphere, plus a little of the season's haze colour | the sun and the sky, with shadows in it: volumetric fog (`air.vol.*`), so there are shafts and a glow toward the sun |
+| Sky | not in frame | blue above, pale and warm at the horizon, clouds |
+
+The gameplay camera (pitch 18 degrees or more, 15 degree lens) is always in the first regime.
+`look.legacy = 1` (`game/Tune/look_before.txt`) switches back to the first look for
+before-and-after stills.
+
+## Lens
+
+Unchanged in kind: a physical lens scaled so that the blur circle per unit of relative depth is
+the same at every zoom (`cam.blur` times the shot's `blur=`). Gameplay is `blur=1`; the film
+uses 3 to 4.5 in the wide shots (the miniature feeling) and 0.3 to 0.8 close. A shot can now
+put the sharp band where it wants (`focus=train`, `focus=<metres>`): the mill shot is focused on
+the mill, not on the point behind it the camera aims at. No grain, fringe, dirt, vignette or
+motion blur; bloom 0.35. Steam is drawn after the depth of field on purpose: a plume in front of
+a far background would otherwise take the background's blur.
+
+**Distance.** `cvar.r.Nanite.MaxPixelsPerEdge = 0.25` is in `tune.txt` because the new trees are
+cut geometry and Nanite, at its default, simplifies their leaves away at the long lens's
+distances (every wide view showed a bare valley). The proper fix is "preserve area" on the
+foliage meshes at import; then set this back to 1, which is cheaper.
+
+## Steam (`FWbSteam`, `M_WbLookSteam`)
+
+Still the railway's own sorted quads, simulated on the game thread. What a puff is changed:
+
+- **Its picture is a volume render.** `art/blender/look/steam_puffs.py` renders four sequences of
+  sixteen frames of a real scattering volume in Cycles, each lit from six sides (two 2048 px
+  atlases in `C:\ttd\textures\look`). The material mixes the six by where the sun stands as the
+  quad sees it, so a plume has a lit flank, a shaded underside and light coming through its
+  thin parts when the sun is behind it. `game/Tools/Editor/look_materials.py` imports the
+  atlases and builds the materials under `/Game/Generated/Look`. Without them the game falls back
+  to the first sprites.
+- **A plume is many thin puffs.** Large, overlapping, each well under half opaque, with
+  feathered rims (`Feather`), stretched and mirrored at random: the eye sees one rolling body.
+  Each puff spreads as the square root of its age and thins as it spreads; steam also
+  evaporates, smoke only thins.
+- **The air moves it.** A divergence-free gust field folds the plume, the wind is faster higher
+  up, and every exhaust beat has its own strength, lean and share of grey-brown coal smoke.
+  Cylinder cocks roar for the first turns, glands and the safety valve leak, house smoke climbs
+  to a lid of still air and lies there.
+- **Shade.** Puffs of one plume shade each other on the CPU (`steam.self_shadow`). A second,
+  unseen mesh of sun-facing quads draws only into the shadow maps (`M_WbLookSteamShadow`, a
+  stipple the shadow filter softens). **Not verified:** no still shows the plume's shadow on the
+  land clearly; treat it as unproven.
+
+Rebuild the puffs: `tools/buildpc/bl.sh look art/blender/look/steam_puffs.py` (about six minutes),
+then `tools/buildpc/ue-editor-python.sh game/Tools/Editor/look_materials.py`.
+
+## The film
+
+`game/Content/Data/shots/film.txt`: eleven shots, 135 seconds, hard cuts.
+
+| # | Shot | s | What |
+|---|---|---|---|
+| 1 | `open_viaduct` | 10 | the express crossing the viaduct, from the pond, a long lens panning with it |
+| 2 | `establish` | 13 | high and wide, strong tilt-shift, the train coming down the far side |
+| 3 | `village` | 12 | a drift over the market toward the church |
+| 4 | `arrival` | 15 | a glide down over the station as the express runs in and stops |
+| 5 | `whistle` | 6 | from the ballast: the whistle, the cocks, the first beats |
+| 6 | `pullaway` | 9 | the whole engine under its column of steam, from across the yard |
+| 7 | `rods` | 8 | cylinder, crosshead and driving wheel, the camera running alongside |
+| 8 | `mill` | 9 | the sails turning, the express pulling out behind them |
+| 9 | `run` | 9 | at speed down the east side, a long lens keeping pace |
+| 10 | `year` | 30 | one fixed view while spring turns to summer, autumn and winter |
+| 11 | `close` | 14 | from the market back up to the whole valley, in winter |
+
+**The train is where a shot needs it** because a shot names its moment in the express's lap:
+`t=20.5` is "the engine comes onto the viaduct" in the lap table of `docs/core/hollowbrook.md`.
+On a hard cut `AWbRailWorld::WarpToLap` runs the one simulation forward to that moment (a lap is
+4,200 ticks, a few tens of milliseconds) and replays the last 14 seconds tick by tick so the
+plume, the house smoke and the signals are as they would be. The other film keys (`cam=`,
+`track=`, `lead=`, `lag=`, `mix=`, `focus=`) are described in `WbDirector.h`.
+
+### Shooting it again
+
+```sh
+tools/look/film.sh take2                # 2560x1440, 60 fps, with sound
+tools/look/film.sh rough1 --rough       # 1280x720, 30 fps: a cut and timing check
+tools/look/film.sh take2 --only "mill rods"     # re-shoot two shots of a take, keep the rest
+```
+
+It compiles, records every shot in a run of its own, joins them without re-encoding, trims and
+fades, and mixes the soundtrack. Results on the build PC in `C:\ttd\captures-look\<take>\`:
+`waybill_showcase.mp4` (silent) and `waybill_showcase_sound.mp4`. Eight frames of every shot
+come back to `game/Saved/cycles/<take>/shots/`.
+
+**How long a take needs** depends entirely on what else the build PC is doing. Measured on 13 November:
+a rough take in one run took 3 minutes on a quiet machine (41 frames a second); with seven
+Blender jobs and two other game instances running, the same picture recorded at 1.7 frames a
+second, and a 2560x1440 recording at 1 to 2. Expect roughly 15 minutes for the full-size take on
+a quiet machine (not yet measured end to end) and do not start it on a busy one: check with
+`tools/buildpc/brun.sh 'Get-Process blender,UnrealEditor-Cmd'` first.
+
+**Check afterwards:**
+
+1. `game/Saved/cycles/<take>/shots/*.jpg`: every shot, eight frames. Is the train in frame where
+   the table above says? Is the water water (a grey checkerboard means a material was being
+   rebuilt in the shared content while the shot ran: re-shoot that shot)? Are the trees in leaf?
+2. `tools/look/motion_check.sh <take>`: frame-to-frame change per shot; an outlier inside a shot
+   is a pop. (The `year` shot has one of about four frames where the snow and the last leaves
+   turn; that is the time-lapse, not a fault.)
+3. `tools/look/sound_check.sh <take>`: the soundtrack's level every three seconds against the
+   shots.
+4. **Listen to it.** See below.
+
+### Sound
+
+`tools/look/sound_cues.txt` places 18 recordings by shot name; `tools/look/sound.py` mixes them
+on the build PC. Every recording is CC0 or public domain; the working notes has each one's
+source, licence as read on its page, and what is in it. The files are on the build PC in
+`C:\ttd\audio-look` (not in git).
+
+**Nobody has heard this soundtrack.** The recordings were chosen and placed by measurements
+(levels, spectrograms, exhaust-beat rates), on machines with no ears. The exhaust beats are not
+locked to the picture's beats, two of the engine recordings are American, the birds are French,
+and one file begins with what looks like a spoken slate (cut by the cue's `from`). Before the
+film with sound goes anywhere, a person must listen to it once; if anything is wrong, ship
+`waybill_showcase.mp4`, the silent film.
+
+## Files
+
+| | |
+|---|---|
+| `game/Source/Waybill/WbSky.*`, `WbSeason.*` | sun, sky, clouds, the two-regime air, exposure and grade |
+| `WbCamera.*` | the lens; tells the sky what the frame reaches; focus and clearance per pose |
+| `WbDirector.*`, `WbCapture.*` | the film keys; tracking, tripods, the cut-time warp |
+| `WbRailWorld.*` (end of the file) | the lap clock: `ScanLaps`, `WarpToLap`, `GetLapSeconds`, `GetTrainVehicle` |
+| `WbSteam.*` | the plume |
+| `game/Tools/Editor/look_materials.py`, `art/blender/look/steam_puffs.py` | the baked puffs and their materials |
+| `game/Content/Data/shots/film.txt`, `look_*.txt` | the film; reference views for stills |
+| `tools/look/` | `env.sh`, `stills.sh`, `take.sh`, `film.sh`, `sound.py`, `sound_cues.txt`, the checks |

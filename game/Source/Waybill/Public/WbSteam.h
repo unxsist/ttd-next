@@ -2,9 +2,20 @@
 //
 // A small particle system of its own (docs/spikes/02-track.md says why it is not Niagara):
 // puffs are simulated on the game thread and drawn as camera-facing quads in ONE mesh, sorted
-// back to front every frame, so there is no sorting flicker; the material (M_WbSteam) shades
-// each quad as a ball lit by the sun, and each puff is darkened by the puffs between it and the
-// sun, which gives a plume its soft self-shadow.
+// back to front every frame, so there is no sorting flicker.
+//
+// The look pass (docs/look.md, "Steam") changed what a puff is:
+//  - Its picture is a frame of a volumetric render (art/blender/look/steam_puffs.py): a rolling
+//    billow of real scattering volume, rendered once lit from each of six sides. The material
+//    (M_WbLookSteam) mixes those six by where the sun stands relative to the quad, so a plume has
+//    a bright lit side, a darker core and light glowing through its thin edges when the sun is
+//    behind it. Sixteen frames per sequence carry a puff from a tight knot to a torn wisp.
+//  - It moves in a turbulent, sheared wind, spreads as the square root of its age and thins as it
+//    spreads (the same water in more air), instead of growing and fading on a fixed curve.
+//  - Every exhaust beat differs in strength, lean and make-up; a working engine throws grey-brown
+//    coal smoke with its steam; glands and the safety valve leak; house smoke rises, meets still
+//    air and lies in a layer.
+//  - A second, unseen mesh of sun-facing quads casts the plume's shadow on the train and the land.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -23,9 +34,11 @@ public:
 	int32 AddChimney(const FVector& MapPos, float Strength = 1.0f);
 	/** A train's whistle sounded: a short plume from its whistle anchor. */
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
+	/** Forget every puff and every engine's rhythm (the film's director jumps in time: see AWbRailWorld::WarpToLap). */
+	void Reset();
 
-	/** Emits from the trains near the camera, moves every puff, and rebuilds the mesh. */
-	void Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux);
+	/** Emits from the trains near the camera, moves every puff, and (unless told not to) rebuilds the meshes. */
+	void Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux, bool bBuildMesh = true);
 
 	int32 NumPuffs() const { return Puffs.Num(); }
 	double GetUpdateMs() const { return UpdateMs; }
@@ -36,34 +49,46 @@ private:
 		FVector Pos = FVector::ZeroVector;   // map metres
 		FVector Vel = FVector::ZeroVector;
 		float Age = 0, Life = 1;
-		float Size0 = 0.3f, Size1 = 2.0f;
+		float Size0 = 0.3f, Grow = 1.0f;     // metres across: Size0 + Grow * sqrt(Age)
 		float Rot = 0, Spin = 0;
-		float Alpha = 1, Lift = 0, Drag = 1;
-		float Grey = 1;                      // 1 white steam .. 0.5 sooty
+		float Dens = 1;                      // opacity while it is still its first size
+		float Lift = 0, Drag = 1;
+		float Turb = 1;                      // how hard the air tumbles it
+		float BaseZ = 0;                     // height it was let out at
+		float Ceiling = 0;                   // metres above BaseZ where it stops rising and lies (house smoke); 0 = none
+		FLinearColor Tint = FLinearColor::White;   // white steam .. grey-brown coal smoke
 		float Shadow = 1;                    // 1 lit .. 0 in the plume's own shade
-		uint8 Cell = 0;
+		float Evaporate = 1;                 // steam vanishes into dry air; smoke only thins
+		uint8 Seq = 0;                       // which of the baked sequences
 		uint16 Group = 0;                    // puffs of one source shadow each other
 	};
 	struct FEmitter     // per train
 	{
 		double LastBeat = 0.0;
 		bool bHaveBeat = false;
-		float IdleClock = 0, DrainClock = 0, ValveClock = 0, StartGlow = 0;
-		float BlastLeft = 0, BlastClock = 0, BlastEffort = 0;   // the beat being exhausted right now
+		float IdleClock = 0, DrainClock = 0, ValveClock = 0, GlandClock = 0, StartGlow = 0;
+		float BlastLeft = 0, BlastClock = 0, BlastEffort = 0, BlastSmoke = 0;   // the beat being exhausted right now
+		FVector BlastLean = FVector::ZeroVector;
 		double DrainUntilRolled = -1.0;
 		bool bWasMoving = false;
 		uint16 Group = 0;
 	};
-	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; };
+	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; };
 
-	FPuff& Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Size1, float Alpha, float Lift, float Drag, float Grey);
+	FPuff& Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Grow, float Dens, float Lift, float Drag);
 	void EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, FEmitter& E, float Dt);
+	void BuildMeshes(const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE);
+	FVector Gust(const FVector& P) const;
 	float Rand() { return Stream.FRand(); }
 	float RandRange(float A, float B) { return Stream.FRandRange(A, B); }
+	static float SizeOf(const FPuff& P);
+	static float OpacityOf(const FPuff& P);
 
 	AActor* Owner = nullptr;
 	TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+	TWeakObjectPtr<UProceduralMeshComponent> ShadowMesh;
 	TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+	TWeakObjectPtr<UMaterialInstanceDynamic> ShadowMaterial;
 	TArray<FPuff> Puffs;
 	TMap<uint32, FEmitter> Emitters;
 	TMap<uint32, float> WhistleTrains;
@@ -71,13 +96,16 @@ private:
 	FRandomStream Stream { 1905 };
 	uint16 NextGroup = 1;
 	int32 Capacity = 0;
+	int32 NumSequences = 4;
+	bool bLegacyMaterial = false;      // the baked puffs are not there: the first look's material and its ball shading
 	FVector Wind = FVector(1.1, 0.5, 0.0);
+	double Clock = 0.0;
 	double UpdateMs = 0.0;
 
 	// mesh buffers, reused
-	TArray<FVector> Vtx;
+	TArray<FVector> Vtx, ShadowVtx;
 	TArray<FVector> Nrm;
-	TArray<FVector2D> Uv0, Uv1;
+	TArray<FVector2D> Uv0, Uv1, Uv2, Uv3;
 	TArray<FLinearColor> Col;
 	TArray<int32> Order;
 	TArray<float> Depth;

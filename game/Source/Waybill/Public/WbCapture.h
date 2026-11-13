@@ -59,6 +59,10 @@ private:
 	FWbVideoEncoder* Encoder = nullptr;   // owned; deleted in EndPlay
 	FIntPoint FrameSize = FIntPoint::ZeroValue;
 
+	// aiming at a train (film shots)
+	FVector TrackAim = FVector::ZeroVector;
+	bool bHaveTrackAim = false;
+
 	// shots mode
 	int32 ShotCursor = 0;
 	int32 ShotWait = 0;

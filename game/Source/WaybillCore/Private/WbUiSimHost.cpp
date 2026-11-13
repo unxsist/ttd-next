@@ -62,6 +62,30 @@ void FWbUiSimHost::Submit(const wb::Command& Command)
 
 const char* FWbUiSimHost::ErrText(wb::Err Code) { return wb::err_text(Code); }
 
+wb::Command FWbUiSimHost::DragTrack(int X0Mm, int Y0Mm, int X1Mm, int Y1Mm, bool bBendLate, bool bRemove) const
+{
+	const std::shared_ptr<const wb::Snapshot> S = Snapshot();
+	if (!S || !S->map || !S->map->content) { return wb::Command(); }
+	wb::tool::DragOptions Options;
+	Options.bend_late = bBendLate;
+	const wb::tool::Node A = wb::tool::nearest_node(X0Mm, Y0Mm), B = wb::tool::nearest_node(X1Mm, Y1Mm);
+	return bRemove ? wb::tool::drag_remove(S->map->map, A, B, Options) : wb::tool::drag_track(S->map->map, *S->map->content, A, B, Options);
+}
+
+wb::Command FWbUiSimHost::Platform(int TileX, int TileY, bool bNorthSouth, int Length) const
+{
+	const std::shared_ptr<const wb::Snapshot> S = Snapshot();
+	if (!S || !S->map) { return wb::Command(); }
+	return wb::tool::platform(S->map->map, TileX, TileY, bNorthSouth ? wb::kAxisNS : wb::kAxisEW, Length);
+}
+
+wb::Command FWbUiSimHost::Depot(int TileX, int TileY, int EntryEdge) const
+{
+	const std::shared_ptr<const wb::Snapshot> S = Snapshot();
+	if (!S || !S->map) { return wb::Command(); }
+	return wb::tool::depot(S->map->map, TileX, TileY, wb::Edge(EntryEdge & 3));
+}
+
 bool FWbUiSimHost::Save(std::vector<wb::u8>& Out) const
 {
 	if (!Sim_) { return false; }

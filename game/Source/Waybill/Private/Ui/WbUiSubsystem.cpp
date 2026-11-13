@@ -18,6 +18,7 @@
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "ImageUtils.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
@@ -28,6 +29,14 @@
 #include "Widgets/SLeafWidget.h"
 
 #include <string>
+
+namespace
+{
+	// What carries over a change of world (a new game travels to the same level with another map): whether
+	// the player is past the start screen. A process-wide flag, because every world gets a new subsystem.
+	bool GWbUiInGame = false;
+	const TCHAR* GWbNewGameMap = TEXT("marlvale");
+}
 
 // ------------------------------------------------------------------------------------------------ the widget
 
@@ -304,6 +313,10 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		const bool bShowcase = FParse::Param(Cmd, TEXT("wbdemo"));
 		Mode = bShowcase ? 1 : 2;
 		Ui->bDemo = bShowcase;
+		// The game opens on the start screen, over the diorama. It is skipped when a map is named on the
+		// command line (-map=, the developers' way in), with -wbnostart, and once a game has been started.
+		FString NamedMap;
+		Ui->bStartScreen = !bShowcase && !GWbUiInGame && !FParse::Value(Cmd, TEXT("map="), NamedMap) && !FParse::Param(Cmd, TEXT("wbnostart"));
 		if (!Sim && !bShowcase) { Ui->Model.Company.bMoneyKnown = false; }
 		UpdateWorld();
 		if (bShowcase) { OpenDemoLayout(); }
@@ -337,12 +350,30 @@ bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->I
 
 bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutProblem)
 {
+	UWorld* World = GetWorld();
 	if (Action.Type == EWbAct::Quit)
 	{
 		FPlatformMisc::RequestExit(false);
 		return true;
 	}
-	OutProblem = TEXT("The game cannot do this yet.");
+	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::MainMenu)
+	{
+		// The world is built by the game mode from a map: a new game is the same level again with the
+		// county's map as a travel option (AWbGameMode::InitGame reads "map="); the main menu is the
+		// diorama again with the start screen up.
+		const bool bNew = Action.Type == EWbAct::NewGame;
+		if (bNew && !FPaths::FileExists(Wb::DataDir() / TEXT("content") / TEXT("maps") / (FString(GWbNewGameMap) + TEXT(".wbmap"))))
+		{
+			OutProblem = TEXT("The county's map is not in this build.");
+			return false;
+		}
+		GWbUiInGame = bNew;
+		if (!World) { return false; }
+		const FString Level = UGameplayStatics::GetCurrentLevelName(World, true);
+		UGameplayStatics::OpenLevel(World, FName(*Level), true, bNew ? FString::Printf(TEXT("map=%s"), GWbNewGameMap) : FString(TEXT("map=hollowbrook")));
+		return true;
+	}
+	OutProblem = TEXT("Saving and loading are not in the game yet.");
 	return false;
 }
 
@@ -738,6 +769,9 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mode")) { SetMode(Arg == TEXT("real") ? 2 : Arg == TEXT("demo") ? 1 : 0); }
 	else if (C == TEXT("demolayout")) { OpenDemoLayout(); }
 	else if (C == TEXT("ui")) { bUiOff = !On(); }
+	else if (C == TEXT("startscreen")) { Ui->bStartScreen = On(); }
+	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(GetWorld(), *Line.TrimStartAndEnd().Mid(8)); } }      // console <any console command>
+	else if (C == TEXT("core")) { CoreCommand(A); }
 	else if (C == TEXT("fps") && Arg == TEXT("free"))
 	{
 		// Measurements: no frame-rate smoothing (the engine's default holds a fast scene at 62 fps, which hides

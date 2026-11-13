@@ -480,9 +480,10 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 				for (int32 x = 0; x < Pw; ++x)
 				{
 					int32 Sum[3] = { 0, 0, 0 }, N = 0;
-					for (int32 dy = -2; dy <= 2; ++dy)
+					const int32 Soft = K / 2;      // half a tile: nothing at all on a large map, where a tile is one pixel
+					for (int32 dy = -Soft; dy <= Soft; ++dy)
 					{
-						for (int32 dx = -2; dx <= 2; ++dx)
+						for (int32 dx = -Soft; dx <= Soft; ++dx)
 						{
 							const int32 Sx = FMath::Clamp(x + dx, 0, Pw - 1), Sy = FMath::Clamp(y + dy, 0, Ph - 1);
 							const uint8* S0 = &Src[(Sy * Pw + Sx) * 4];
@@ -654,7 +655,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		L.bReal = true;
 		L.SimId = Lv.id;
 		L.Id = FString::Printf(TEXT("l%u"), Lv.id);
-		L.Name = Lv.name.empty() ? FString::Printf(TEXT("Line %d"), WS->LineNumber[Lv.id]) : Str(Lv.name);
+		// Until the player names it, a line is "Line N" (the simulation's own default is a bare "Line").
+		L.Name = Lv.name.empty() || Lv.name == "Line" ? FString::Printf(TEXT("Line %d"), WS->LineNumber[Lv.id]) : Str(Lv.name);
 		L.Code = FString::FromInt(WS->LineNumber[Lv.id]);
 		L.Mode = TEXT("rail");
 		L.Colour = WS->LineColour[Lv.id];
@@ -1306,4 +1308,44 @@ FVector UWbUiSubsystem::LiveEye(const FString& LiveId, const FVector& Target, co
 	if (!Cam->bHave || FVector::DistSquared(Cam->Eye, Want) > FMath::Square(40000.0)) { Cam->Eye = Want; Cam->bHave = true; }
 	else { Cam->Eye = FMath::Lerp(Cam->Eye, Want, 1.0 - FMath::Exp(-double(DeltaTime) * 2.2)); }
 	return Cam->Eye;
+}
+
+// ------------------------------------------------------------------------------------------------ scripted building
+
+void UWbUiSubsystem::CoreCommand(const TArray<FString>& A)
+{
+	// core track X0 Y0 X1 Y1 [late]     track dragged between two points, tiles (the tile's middle)
+	// core remove X0 Y0 X1 Y1
+	// core platform X Y ew|ns LENGTH
+	// core depot X Y n|e|s|w            the edge its track leaves by
+	// Each is planned first, as the world's tools do; the plan's price or its problems go to the log and to expect.txt.
+	if (!Sim || !WS || A.Num() < 4) { return; }
+	const FString& What = A[1];
+	auto Mm = [&](int32 i) { return FMath::RoundToInt((FCString::Atof(*A[i]) + 0.5f) * 8000.0f); };
+	wb::Command Command;
+	if ((What == TEXT("track") || What == TEXT("remove")) && A.Num() >= 6) { Command = Sim->DragTrack(Mm(2), Mm(3), Mm(4), Mm(5), A.Contains(TEXT("late")), What == TEXT("remove")); }
+	else if (What == TEXT("platform") && A.Num() >= 6) { Command = Sim->Platform(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("ns"), FCString::Atoi(*A[5])); }
+	else if (What == TEXT("depot") && A.Num() >= 5) { Command = Sim->Depot(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("e") ? 1 : A[4] == TEXT("n") ? 2 : A[4] == TEXT("w") ? 3 : 0); }
+	else { return; }
+	Command.company = WS->Company;
+	const wb::Plan Plan = Sim->Plan(Command);
+	FString Rest;
+	for (int32 i = 1; i < A.Num(); ++i) { Rest += (i > 1 ? TEXT(" ") : TEXT("")) + A[i]; }
+	FString Result;
+	const bool bEmpty = Plan.items.empty() && Plan.cost == 0;
+	if (!Plan.ok())
+	{
+		Result = TEXT("refused:");
+		for (const wb::PlanProblem& Pr : Plan.problems) { Result += FString::Printf(TEXT(" %s at %d %d;"), UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Pr.code)), Pr.x, Pr.y); }
+	}
+	else if (bEmpty) { Result = TEXT("nothing to build (the tool returned an empty command)"); }
+	else
+	{
+		Sim->Submit(Command);
+		Result = FString::Printf(TEXT("built, %d items, cost %lld"), int32(Plan.items.size()), int64(Plan.cost));
+	}
+	const bool bOk = Plan.ok() && !bEmpty;
+	ExpectLog.Add(FString::Printf(TEXT("%s  line %d: core %s  (%s)"), bOk ? TEXT("PASS") : TEXT("FAIL"), ScriptLine, *Rest, *Result));
+	ExpectFailed += bOk ? 0 : 1;
+	UE_LOG(LogWb, Display, TEXT("LogWb: ui script: %s"), *ExpectLog.Last());
 }

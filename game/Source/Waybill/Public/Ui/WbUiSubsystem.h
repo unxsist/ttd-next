@@ -89,6 +89,8 @@ private:
 	/** What the player asked for, as commands to the simulation. False with a sentence when it cannot be done. */
 	bool HandleAction(const struct FWbUiAction& Action, FString& OutProblem);
 	bool HandleGameAction(const struct FWbUiAction& Action, FString& OutProblem);
+	/** Scripts play the part of the world's build tools: "core track|platform|depot ..." plans and submits a building command. */
+	void CoreCommand(const TArray<FString>& A);
 	UTexture* LiveTextureFor(const FString& VehicleId, int32 W, int32 H);
 	void UpdateLiveViews();
 	void ApplyLiveSettings(USceneCaptureComponent2D* Capture) const;

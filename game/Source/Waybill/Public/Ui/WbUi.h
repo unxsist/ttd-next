@@ -409,7 +409,9 @@ public:
 	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f);
 	void ShowWhy(const FString& What, const FWbRect* Anchor, const FVector2f* At = nullptr);
 	void ShowTipNow(const FWbRect& R, const FWbTip& T);
-	void OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor);
+	void OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor, const TCHAR* Tag = TEXT(""));
+	/** The label of the item picked from the menu opened with this tag, once; empty otherwise. */
+	FString TakeMenuPick(const TCHAR* Tag);
 	bool Back();                        // Escape and right-click: put away the smallest thing first
 
 	// ---- live views ----
@@ -454,6 +456,10 @@ public:
 	bool bStartScreen = false;
 	bool bCanContinue = false;
 	TArray<FString> SaveNames;          // saved games the menu offers
+	FString NewGameName = TEXT("Marlvale");   // the county a new game starts on, as the start screen names it
+	bool bCanSave = false;              // the game can write and read a saved game
+	/** The menu button and Escape with nothing left to put away. */
+	void OpenMainMenu(const FWbRect& Anchor);
 	/** Where each world label was drawn this frame, for the anchor self-check: the anchor, its projection, the device-pixel place of the leader's foot. */
 	struct FAnchorDrawn { FVector World; FVector2f Foot, Drawn; uint32 Thing = 0; };
 	TArray<FAnchorDrawn> AnchorsDrawn;
@@ -555,7 +561,7 @@ private:
 	struct FToast { double At = 0.0; double LeaveAt = -1.0; float Seconds = 9.0f; };
 	TArray<FToast> Toasts;
 	struct FSnack { bool bOn = false; double At = 0.0, LeaveAt = -1.0; float Seconds = 7.0f; FString Icon, Text, Detail, Action, ActionKey; int32 IconKind = 0; } Snack;
-	struct FMenu { bool bOn = false; TArray<FString> Items; FWbRect Anchor; double At = 0.0; } Menu;
+	struct FMenu { bool bOn = false; TArray<FString> Items; FWbRect Anchor; double At = 0.0; FString Tag, PickTag, Pick; } Menu;
 	struct FWhy { bool bOn = false; FWbVmWhy Data; FWbRect Anchor; bool bAnchor = false; FVector2f At = FVector2f::ZeroVector; double OpenedAt = 0.0; } Why;
 	struct FLabelHit { uint32 Thing = 0; FWbRect R; };
 	TArray<FLabelHit> LabelHits, PrevLabelHits;

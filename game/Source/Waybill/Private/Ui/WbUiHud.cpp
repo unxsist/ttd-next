@@ -79,6 +79,11 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	{
 		DrawCalibration();
 	}
+	else if (bStartScreen)
+	{
+		DrawStartScreen();
+		DrawTooltip();
+	}
 	else
 	{
 		if (bHud) { DrawWorld(); }
@@ -183,7 +188,17 @@ void FWbUi::DrawTopBar()
 		float Rx = W - 6.0f - 28.0f;
 		const FWbTip Tm{ TEXT("Menu"), TEXT("Esc") }, Tc{ TEXT("Postcard mode"), TEXT("P"), TEXT("Hide the interface and take a picture.") };
 		const FWbTip Tn{ TEXT("Notifications"), FString(), bDemo ? TEXT("Three things want your attention.") : TEXT("Nothing needs you.") }, Tw{ TEXT("Why?"), TEXT("F1"), TEXT("Click, then click anything in the world to have it explained.") };
-		IconBtn(MakeId(TEXT("tb.menu")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("menu"), false, &Tm);
+		const FWbRect MenuBtn(Rx, By, 28.0f, 28.0f);
+		if (IconBtn(MakeId(TEXT("tb.menu")), MenuBtn, TEXT("menu"), false, &Tm) && !bDemo) { OpenMainMenu(MenuBtn); }
+		{
+			const FString Pick = TakeMenuPick(TEXT("main"));
+			if (!Pick.IsEmpty())
+			{
+				FWbUiAction A;
+				A.Type = Pick == TEXT("Quit") ? EWbAct::Quit : Pick == TEXT("Main menu") ? EWbAct::MainMenu : Pick.StartsWith(TEXT("Save")) ? EWbAct::Save : EWbAct::None;
+				if (A.Type != EWbAct::None && Act(A) && A.Type == EWbAct::Save) { ShowSnack(TEXT("check"), 2, TEXT("Game saved"), FString(), FString(), FString(), 3.0f); }
+			}
+		}
 		Rx -= 32.0f;
 		if (IconBtn(MakeId(TEXT("tb.camera")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("camera"), false, &Tc)) { bHud = false; }
 		Rx -= 32.0f;
@@ -606,9 +621,29 @@ void FWbUi::DrawTooltip()
 
 // ------------------------------------------------------------------------------------------------ menu
 
-void FWbUi::OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor)
+void FWbUi::OpenMenu(const TArray<FString>& Items, const FWbRect& Anchor, const TCHAR* Tag)
 {
-	Menu.bOn = true; Menu.Items = Items; Menu.Anchor = Anchor; Menu.At = Now;
+	Menu.bOn = true; Menu.Items = Items; Menu.Anchor = Anchor; Menu.At = Now; Menu.Tag = Tag;
+}
+
+FString FWbUi::TakeMenuPick(const TCHAR* Tag)
+{
+	if (Menu.PickTag != Tag || Menu.Pick.IsEmpty()) { return FString(); }
+	const FString Out = Menu.Pick;
+	Menu.Pick.Reset(); Menu.PickTag.Reset();
+	return Out;
+}
+
+void FWbUi::OpenMainMenu(const FWbRect& Anchor)
+{
+	// Only what works: leaving for the start screen, and quitting. Saving and loading join when the game can.
+	TArray<FString> Items;
+	Items.Add(TEXT("#") + Model.Company.Name);
+	if (bCanSave) { Items.Add(TEXT("check|Save the game|")); }
+	Items.Add(TEXT("home|Main menu|"));
+	Items.Add(TEXT("-"));
+	Items.Add(TEXT("close|Quit|"));
+	OpenMenu(Items, Anchor, TEXT("main"));
 }
 
 void FWbUi::DrawMenu()
@@ -649,7 +684,7 @@ void FWbUi::DrawMenu()
 		const bool bDanger = Parts.IsValidIndex(2) && Parts[2] == TEXT("!");
 		const FWbRect Row(X + 5.0f, Iy, Wd - 10.0f, 24.0f);
 		bool bHover = false, bHeld = false;
-		if (Click(MakeId(Id, uint32(i + 1)), Row, &bHover, &bHeld)) { bPicked = true; }
+		if (Click(MakeId(Id, uint32(i + 1)), Row, &bHover, &bHeld)) { bPicked = true; Menu.PickTag = Menu.Tag; Menu.Pick = Parts.IsValidIndex(1) ? Parts[1] : It; }
 		if (bHover) { D.Fill(Row, bHeld ? P->Press : P->Hover, 3.0f); }
 		const FWbCol Ink = bDanger && bHover ? P->Neg : P->Text;
 		if (Parts.IsValidIndex(0) && !Parts[0].IsEmpty()) { Ico(Parts[0], Row.X + 6.0f, Row.Y + 4.0f, 16.0f, bDanger && bHover ? P->Neg : P->Text2); }
@@ -755,7 +790,10 @@ bool FWbUi::Back()
 	if (!Tool.IsEmpty()) { SetTool(FString()); return true; }
 	if (bWhyMode) { bWhyMode = false; return true; }
 	if (!bHud) { bHud = true; return true; }
-	return CloseTop();
+	if (CloseTop()) { return true; }
+	// Nothing left to put away: the menu (the running game only; the showcase has none).
+	if (!bDemo && !bStartScreen) { OpenMainMenu(FWbRect(W - 6.0f - 28.0f, 3.5f, 28.0f, 28.0f)); return true; }
+	return false;
 }
 
 bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
@@ -780,6 +818,16 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 			else if (bShift && Key == EKeys::Seven) { TextBuf.AppendChar(TEXT('&')); }
 			else { for (int32 i = 0; i < 10; ++i) { if (N == DigitNames[i]) { TextBuf.AppendChar(TCHAR('0' + i)); } } }
 		}
+		return true;
+	}
+	if (bStartScreen)
+	{
+		// The start screen takes its four letters and nothing else; the camera keeps its keys.
+		FWbUiAction A;
+		A.Type = (Key == EKeys::N || Key == EKeys::Enter) ? EWbAct::NewGame : (Key == EKeys::C && bCanContinue) ? EWbAct::Continue : (Key == EKeys::L && SaveNames.Num() > 0) ? EWbAct::Load : Key == EKeys::Q ? EWbAct::Quit : EWbAct::None;
+		if (A.Type == EWbAct::None) { return false; }
+		if (A.Type == EWbAct::Load) { A.Text = SaveNames[0]; }
+		Act(A);
 		return true;
 	}
 	if (Key == EKeys::Escape) { return Back(); }

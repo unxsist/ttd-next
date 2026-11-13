@@ -1,0 +1,12 @@
+# The start screen over the diorama, a new game on the county by its key, the menu, and back.
+#   tools/ui/ue_run.sh start tools/ui/ue_scripts/start.txt --res 1920x1080
+capture off
+mode real
+startscreen on
+wait 300
+jshot s0_start_screen
+xkey F
+expect key passed
+xkey N
+expect key used
+quit

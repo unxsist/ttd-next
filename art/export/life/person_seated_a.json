@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3647,
+   -0.3644,
    -0.6627,
-   -0.0121
+   -0.0122
   ],
   "max": [
-   0.3572,
-   0.1548,
-   1.3738
+   0.3565,
+   0.1553,
+   1.3735
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_seated_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 840800,
+ "bytes": 857428,
  "problems": [],
  "notes": "Animated seated figure: the origin is on the ground under the hips, the feet reach forward (-Y); place the origin seat_height below a seat anchor. The .glb is frame 0 of the first clip; clips as the vat block says.",
  "about": "a man in a flat cap sitting with a folded paper",
@@ -32,19 +32,19 @@
  "vat": {
   "pos": "person_seated_a_vat_pos.exr",
   "nrm": "person_seated_a_vat_nrm.png",
-  "verts": 1450,
+  "verts": 1437,
   "rows": 301,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.3666,
+    -0.3662,
     -0.6627,
-    -0.0121
+    -0.0122
    ],
    "max": [
-    0.3792,
-    0.1641,
-    1.3773
+    0.3786,
+    0.1631,
+    1.3759
    ]
   },
   "clips": [
@@ -54,7 +54,7 @@
     "frames": 300,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.04,
+     "max": 0.022,
      "mean": 0.001
     }
    }

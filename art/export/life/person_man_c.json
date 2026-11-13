@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3088,
-   -0.2447,
+   -0.3085,
+   -0.246,
    -0.0119
   ],
   "max": [
-   0.3014,
+   0.3004,
    0.1762,
-   1.7868
+   1.787
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_man_c"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 833380,
+ "bytes": 795120,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a young man in a cream linen jacket and a straw boater, a parcel in his hand",
@@ -31,19 +31,19 @@
  "vat": {
   "pos": "person_man_c_vat_pos.exr",
   "nrm": "person_man_c_vat_nrm.png",
-  "verts": 1450,
+  "verts": 1445,
   "rows": 244,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.3858,
-    -0.5139,
-    -0.0142
+    -0.3846,
+    -0.5137,
+    -0.014
    ],
    "max": [
-    0.3819,
-    0.609,
-    1.7929
+    0.381,
+    0.6082,
+    1.7936
    ]
   },
   "clips": [
@@ -53,7 +53,7 @@
     "frames": 210,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.022,
+     "max": 0.02,
      "mean": 0.0
     }
    },
@@ -65,11 +65,11 @@
     "stride_m": 1.5717,
     "speed_mps": 1.474,
     "foot_slide_cm_per_frame": {
-     "max": 0.069,
-     "mean": 0.006
+     "max": 0.086,
+     "mean": 0.011
     }
    }
   ],
-  "exr_readback_error_m": 0.000244
+  "exr_readback_error_m": 0.000488
  }
 }

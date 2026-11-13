@@ -20,8 +20,13 @@
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
 
+// Unreal's build tool defines WAYBILLCORE_API as DLLEXPORT or DLLIMPORT, but those two are engine
+// macros and WbRailSim.cpp includes no engine header (the same shim as WbStandInMap.h).
 #if !defined(WAYBILLCORE_API)
 #define WAYBILLCORE_API
+#elif defined(_MSC_VER) && !defined(DLLEXPORT)
+#define DLLEXPORT __declspec(dllexport)
+#define DLLIMPORT __declspec(dllimport)
 #endif
 
 /** Geometry of one vehicle type as the art sidecar states it (millimetres from the vehicle front). */
@@ -56,6 +61,10 @@ public:
 	void PatchVehicle(const FWbRailVehiclePatch& Patch);
 	void FinishContent();
 	const wb::Content& Content() const { return *Content_; }
+	/** The roster while it can still be patched (between LoadContent and FinishContent). */
+	const wb::Content* PendingContent() const { return Building_.get(); }
+	/** Milliseconds the last Step() took, per tick (for the scale spike). */
+	double LastStepMs() const { return LastStepMs_; }
 
 	// ---- Worlds ----
 	/** The test layout: a loop with a station, points, sidings, gradients, a viaduct and a tunnel. */
@@ -92,4 +101,5 @@ private:
 	wb::present::Terrain Terrain_;
 	std::vector<FWbRailPoi> Pois_;
 	wb::u32 HeroTrain_ = wb::kNoId;
+	double LastStepMs_ = 0.0;
 };

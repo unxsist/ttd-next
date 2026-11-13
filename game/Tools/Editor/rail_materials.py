@@ -95,12 +95,50 @@ def bend_nodes(g):
     return to_world, theta, xw, yw
 
 
+def tiny_png(rgb):
+    """A 4 x 4 PNG of one colour, as bytes (a default texture, not art)."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+
+    raw = b"".join(b"\x00" + bytes(rgb) * 4 for _ in range(4))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def default_texture(name, rgb, kind):
+    path = f"{GEN}/Rail/Tex/{name}"
+    tex = load(path)
+    if tex is not None:
+        return tex
+    import tempfile
+    from content_lib import import_texture
+    f = os.path.join(tempfile.gettempdir(), f"{name}.png")
+    with open(f, "wb") as out:
+        out.write(tiny_png(rgb))
+    return import_texture(f, f"{GEN}/Rail/Tex", name, kind)
+
+
+def flat_normal():
+    """A flat normal map: the default of the Normal parameter. (/Engine/EngineMaterials/DefaultNormal is NOT
+    flat: it is a brick-like relief, which showed on every painted panel of the engine.)"""
+    return default_texture("T_WbFlatNormal", (128, 128, 255), "normal")
+
+
+def white_mask():
+    """A white texture of the Masks kind: the default of the ORM parameter. (The engine's white square is a
+    colour texture, and a material whose sampler kind and default texture disagree does not compile.)"""
+    return default_texture("T_WbWhiteMask", (255, 255, 255), "mask")
+
+
 def surface_inputs(g):
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
-    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    flat = flat_normal()
     base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
     normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
-    orm = g.tex_param("ORM", white, S.SAMPLERTYPE_MASKS)
+    orm = g.tex_param("ORM", white_mask(), S.SAMPLERTYPE_MASKS)
     tint = g.vector("Tint", (1, 1, 1, 1))
     vc = g.node(unreal.MaterialExpressionVertexColor)
     shade = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=1, const_default_value=1.0)
@@ -117,7 +155,8 @@ def surface_inputs(g):
 
 
 def build_surface(name, bend):
-    props = dict(tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    # Spline meshes: only for the comparison in docs/spikes/02-track.md (tune rail.technique = 1).
+    props = dict(tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True, used_with_spline_meshes=True)
     g = Graph(MAT, name, **props)
     if bend:
         # How far the bend can move a vertex (a 2 m panel on a 7 m radius): Nanite needs it for culling.
@@ -167,17 +206,17 @@ def build_bend_function():
 #   UV0      the puff's quad, 0..1
 #   UV1      x = atlas cell (0..3), y = age 0..1
 #   Colour   rgb = tint (white steam, grey smoke) already darkened by the plume's own shadow, a = opacity
-# The quad is shaded as a ball: its normal bulges toward the camera and leans toward the sun, so a
-# plume reads as lit volumes, bright on the sun side and cool in its own shade.
+#   Normal   bulges toward the camera from the middle of the quad to its rim (built on the CPU), so the
+#            quad is shaded as a ball; here it also leans toward the sun, which softens the terminator.
+# A plume then reads as lit volumes, bright on the sun side and cool in its own shade.
 STEAM_UV = r"""
 float c = floor(UV1.x + 0.5);
 float2 cell = float2(fmod(c, 2.0), floor(c * 0.5));
 return (cell + UV) * 0.5;
 """
 STEAM_NORMAL = r"""
-float2 d = UV * 2.0 - 1.0;
-float r2 = saturate(dot(d, d));
-float3 n = normalize(Right * d.x - Up * d.y + ToCam * sqrt(1.0 - r2 * 0.85) * 1.15);
+float3 n = normalize(VN);
+n = dot(n, ToCam) < 0.0 ? -n : n;
 return normalize(lerp(n, Sun, Wrap));
 """
 STEAM_OPACITY = r"""
@@ -203,13 +242,8 @@ def build_steam(puff_texture):
     tex = g.tex_param("Puff", puff_texture, S.SAMPLERTYPE_LINEAR_GRAYSCALE, uv=auv)
     cam = g.node(unreal.MaterialExpressionCameraVectorWS)
     sun = g.node(unreal.MaterialExpressionSkyAtmosphereLightDirection)
-    right = g.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_VIEW,
-                   transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
-    g.link(g.const3(1, 0, 0), "", right, "")
-    up = g.node(unreal.MaterialExpressionTransform, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_VIEW,
-                transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
-    g.link(g.const3(0, 1, 0), "", up, "")
-    normal = g.custom(STEAM_NORMAL, [("UV", uv0), ("Right", right), ("Up", up), ("ToCam", cam), ("Sun", sun), ("Wrap", g.scalar("SunWrap", 0.3))], F3, "PuffNormal")
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    normal = g.custom(STEAM_NORMAL, [("VN", vn), ("ToCam", cam), ("Sun", sun), ("Wrap", g.scalar("SunWrap", 0.3))], F3, "PuffNormal")
     # Thick cores are white; thin rims pick up a little of the sky.
     col = g.custom("return VC * lerp(Thin, float3(1, 1, 1), saturate(D * 1.4));", [("VC", vc), ("D", tex, "R"), ("Thin", g.vector("ThinTint", (0.86, 0.90, 0.97, 1)))], F3, "SteamColour")
     # Puffs erode from the rim inward as they age, which is how steam dissolves (it does not just fade).

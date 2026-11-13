@@ -3,6 +3,7 @@
 #include "WbCapture.h"
 #include "WbCommon.h"
 #include "WbMapData.h"
+#include "WbRailWorld.h"   // rail (second engineer)
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -122,7 +123,13 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	UWorld* World = GetWorld();
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(FWbMapData::Load());
+	// >>> rail (second engineer): the railway owns the simulation for now. Until the game loads
+	// content/maps/hollowbrook.wbmap itself, the rail test layout brings its own land (-rail=off: none).
+	AWbRailWorld* Rail = World->SpawnActor<AWbRailWorld>(AWbRailWorld::StaticClass(), FTransform::Identity);
+	const TSharedPtr<FWbMapData> RailLand = Rail->CreateWorld();
+	Terrain->BuildWorld(RailLand.IsValid() ? RailLand.ToSharedRef() : FWbMapData::Load());
+	Rail->BuildRailway();
+	// <<< rail
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 

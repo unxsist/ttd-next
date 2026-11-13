@@ -3,6 +3,7 @@
 #include "WbRailSim.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 
@@ -62,7 +63,12 @@ bool FWbRailSim::LoadMapText(const std::string& Text, std::string& Err)
 	return true;
 }
 
-void FWbRailSim::Step(int Ticks) { Sim_->step(Ticks); }
+void FWbRailSim::Step(int Ticks)
+{
+	const auto T0 = std::chrono::steady_clock::now();
+	Sim_->step(Ticks);
+	LastStepMs_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count() / (Ticks > 0 ? Ticks : 1);
+}
 std::shared_ptr<const wb::Snapshot> FWbRailSim::Snapshot() const { return Sim_ ? Sim_->snapshot() : nullptr; }
 void FWbRailSim::DrainEvents(std::vector<wb::Event>& Out) { if (Sim_) { Sim_->drain_events(Out); } }
 

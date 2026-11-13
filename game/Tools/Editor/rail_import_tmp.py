@@ -21,6 +21,7 @@ import rail_materials  # noqa: E402
 RAIL = f"{GEN}/Rail"
 MAT = rail_materials.MAT
 STAGING = "/Game/RailStaging"
+VERSION = "5"   # bump to import every mesh again
 BUILDINGS = ("platform_", "viaduct_", "tunnel_portal_a", "footbridge_a", "retaining_wall_8m", "signal_box_a", "water_tower_a", "station_building_a", "goods_shed_a", "coal_stage_a")
 PUFFS = os.path.join(os.path.dirname(__file__), "..", "..", "..", "art", "2d", "railfx", "steam_puffs.png")
 
@@ -59,6 +60,30 @@ instances = {}
 first_dump = [True]
 
 
+def shared_texture(tex, kind):
+    """Every .glb embeds its own copy of the kit's texture sets. The first copy of each is moved to
+    /Game/Generated/Rail/Tex and saved; later copies are dropped in favour of it."""
+    key = str(tex.get_name())
+    if key in shared_textures:
+        return shared_textures[key]
+    final = f"{RAIL}/Tex/{key}"
+    kept = load(final)
+    if kept is None:
+        C = unreal.TextureCompressionSettings
+        want = {"Normal": C.TC_NORMALMAP, "ORM": C.TC_MASKS}.get(kind)
+        if want is not None:
+            tex.set_editor_property("compression_settings", want)
+            tex.set_editor_property("srgb", False)
+        src = tex.get_path_name().split(".")[0]
+        if EAL.rename_asset(src, final):
+            kept = load(final)
+        if kept is None:
+            kept = tex
+        EAL.save_loaded_asset(kept)
+    shared_textures[key] = kept
+    return kept
+
+
 def slot_material(asset_id, slot, src, sidecar):
     """Makes (or reuses) the rail material instance for one slot from what the glTF material carried."""
     textures, tint, rough, metal = {}, None, None, None
@@ -70,9 +95,7 @@ def slot_material(asset_id, slot, src, sidecar):
             kind = texture_kind(str(n))
             tex = MEL.get_material_instance_texture_parameter_value(src, n)
             if kind and tex is not None and not tex.get_path_name().startswith("/Engine") and not tex.get_path_name().startswith("/Interchange"):
-                key = str(tex.get_name())
-                tex = shared_textures.setdefault(key, tex)
-                textures.setdefault(kind, tex)
+                textures.setdefault(kind, shared_texture(tex, kind))
         for n in MEL.get_vector_parameter_names(src):
             if "basecolor" in str(n).lower() and "factor" in str(n).lower():
                 c = MEL.get_material_instance_vector_parameter_value(src, n)
@@ -89,13 +112,6 @@ def slot_material(asset_id, slot, src, sidecar):
         rough = params["roughness"]
         metal = params["metallic"]
     tint = tint or (1.0, 1.0, 1.0)
-    for kind, tex in textures.items():
-        C = unreal.TextureCompressionSettings
-        want = {"Normal": C.TC_NORMALMAP, "ORM": C.TC_MASKS}.get(kind)
-        if want is not None and tex.get_editor_property("compression_settings") != want:
-            tex.set_editor_property("compression_settings", want)
-            tex.set_editor_property("srgb", False)
-            EAL.save_loaded_asset(tex)
     bend = asset_id.startswith("track_")
     if slot.startswith("glass_"):
         master, scalars = "M_WbRailGlass", {"Glow": 0.35 if "rail_" in slot else 0.0, "Darkness": 0.25 if "rail_" in slot else 0.75}
@@ -122,7 +138,7 @@ def import_one(cat, asset_id, glb):
     final = f"{RAIL}/{asset_id}"
     stamp = str(int(os.path.getmtime(glb)))
     existing = load(final)
-    if existing is not None and EAL.get_metadata_tag(existing, "wb_src_mtime") == stamp and EAL.get_metadata_tag(existing, "wb_rail_import") == "3":
+    if existing is not None and EAL.get_metadata_tag(existing, "wb_src_mtime") == stamp and EAL.get_metadata_tag(existing, "wb_rail_import") == VERSION:
         return existing, False
     assets = import_file(glb, f"{STAGING}/{asset_id}")
     mesh = next((a for a in assets if isinstance(a, unreal.StaticMesh)), None)
@@ -137,16 +153,20 @@ def import_one(cat, asset_id, glb):
     settings.set_editor_property("enabled", True)
     mesh.set_editor_property("nanite_settings", settings)
     b = mesh.get_bounding_box()
-    EAL.set_metadata_tag(mesh, "wb_src_mtime", stamp)
-    EAL.set_metadata_tag(mesh, "wb_rail_import", "3")
     EAL.save_loaded_asset(mesh)
     if mesh.get_path_name().split(".")[0] != final:
         if EAL.does_asset_exist(final):
             EAL.delete_asset(final)
         if not EAL.rename_asset(mesh.get_path_name().split(".")[0], final):
             log(f"RENAME FAILED {mesh.get_path_name()} -> {final}")
+    done = load(final)
+    if done is not None:
+        # The stamps go on the asset where it ends up: metadata lives in the package and does not follow a rename.
+        EAL.set_metadata_tag(done, "wb_src_mtime", stamp)
+        EAL.set_metadata_tag(done, "wb_rail_import", VERSION)
+        EAL.save_loaded_asset(done)
     log(f"rail mesh {asset_id}: slots {slots} bounds cm ({b.min.x:.0f}, {b.min.y:.0f}, {b.min.z:.0f}) .. ({b.max.x:.0f}, {b.max.y:.0f}, {b.max.z:.0f})")
-    return load(final), True
+    return done, True
 
 
 def import_puffs():

@@ -23,14 +23,14 @@
    -4.8
   ]
  },
- "tris": 1716,
+ "tris": 2576,
  "materials": [
   "m_ashlar_trim",
   "m_ashlar"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11325792,
+ "bytes": 11441032,
  "problems": [],
  "notes": "Low arch bridge, the pier: place on every joint between two spans, at DECK level like the spans. Its top is at z = -4.8; uniform shaft with pointed cutwaters to its foot, so water or ground may stand anywhere on it. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
@@ -38,11 +38,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 53.7,
-  "coverage": 0.704,
-  "area_m2": 256.36,
-  "borrowed_faces": 0,
-  "seconds": 4.1,
+  "px_per_m": 52.6,
+  "coverage": 0.676,
+  "area_m2": 256.23,
+  "borrowed_faces": 22,
+  "seconds": 13.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -55,10 +55,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.177,
+   0.171,
    0.021,
-   0.265,
-   0.769
+   0.259,
+   0.777
   ]
  },
  "bridge_kit": {
@@ -77,5 +77,6 @@
   "base_depth_m": 14.5,
   "half_width_m": 4.3
  },
- "age": 0.7
+ "age": 0.7,
+ "damp": 0.9
 }

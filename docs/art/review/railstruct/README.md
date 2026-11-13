@@ -27,6 +27,18 @@ Five 16 m spans: flat segmental arches of 13.8 m rising 3.55 m, springing 1.2 m 
 with pointed cutwaters; the two outer piers stand on the bank a metre above the water and the bank lies in the end
 arches. Pilasters and refuges over every pier, corbelled string course, coped parapet.
 
+![the abutment with its ivy](site_pond_05_end.jpg)
+
+**Variety (second round, the same evening).** It was one even grey. Now every ashlar face is laid as stones on the
+photograph's own course lines, each stone with its own tone: most a little lighter or darker, some browner or
+greyer, a few replaced in new pale stone, a repaired patch of two or three courses on most long faces, and a slow
+drift of tone over each wall. Below every deck drain there is a dark wet run with a rust-brown weep down its middle,
+and along the string course joints that weep, each its own length and colour (the stones are cut along every run, so
+the runs have edges). Soot on the faces beside the track and on the copings' inner halves; moss in patches on copings
+and ledges; mustard lichen in blotches on the parapet's weather face, grey crust between. Ivy has gone up one flank
+of the abutment and over its parapet. The wet band and the algae at the water line are left to the shared layer,
+which is the only thing that knows where the water stands: the piers' sidecars suggest `damp` 0.9 for it.
+
 ### The girder kit: the river bridge (deck 4.0 m over the river)
 
 ![the river bridge](site_river_01_film.jpg)
@@ -75,16 +87,22 @@ to the kits, and the weir has never had the engine's water on it.
   gentle, and the water will hide it). The shared weathering layer puts lichen on the wet slots because their names
   match its paving and stone rules: those slots should not be weathered at all, which needs a rule in
   `art/blender/weather/recipe.json` (not mine to edit).
-- **The low arch bridge** is the best thing here and is right for its site, but its stone is one even grey from end
-  to end (the library's ashlar, the same tile everywhere); nothing grows on it or against it; the two end arches are
-  half full of bank, which is what the map's ground does there and what the contract's rule expects, and it makes
-  those spans read as stubs from the side.
-- **The girder bridge**: rivet heads are low pyramids and only on the outer faces; the 8 m span is as deep as the
-  16 m one (a real 8 m girder would be half that), kept so the top line runs through; rust is soft patches, not
-  streaks from the rivet rows. Its hidden contact faces fail `coplanar_faces` (about 1 m2 on the 16 m span: floor
-  boards against the ballast plates, flange plates on each other); none is visible.
+- **The low arch bridge** is the best thing here and is right for its site. Its stone now varies from block to block
+  and place to place, but from the film's distance in this neutral light it is still quieter than the target: the
+  tones are true to a limestone bridge and they are not dramatic; a tint can darken as far as it likes but can only
+  lighten by 13%, so there are no pale lime runs, only dark and rust ones. Stone joints in the tints follow the
+  photograph's courses but not its upright joints, so up close a tone can change in the middle of a photographed
+  stone. The ivy stops dead at the abutment's first pilaster (it cannot cross onto the span, which is another
+  piece). The water line has no band of its own: that is the shared layer's, from each pier's water height. The two
+  end arches are half full of bank, which is what the map's ground does there, and read as stubs from the side.
+- **The girder bridge**: rivet heads are low pyramids and only on the outer faces; rust is soft patches, not streaks
+  from the rivet rows; with the shared layer at a stone bridge's age the girders went wholly rust-brown, so their
+  sidecars now suggest age 0.3. The 8 m span is now a shallower girder (1.0 m against 1.6 m). `coplanar_faces` still
+  lists hidden contact faces on both spans (0.63 and 0.46 m2, down from 1.15 and 0.76): flange plates and angles
+  lying on each other inside the riveted section, none visible.
 - **The tall kit** keeps the first pass's rock-faced pier stones, which are smooth pillows up close; the stacked
-  shaft is plumb, where a real tall pier batters; its abutment is the old one with wing walls of one fixed length.
+  shaft is plumb, where a real tall pier batters, and from close by its 4 m units show as a faint band at every
+  joint (`site_valley_03_near.jpg`); its abutment is the old one with wing walls of one fixed length.
   It has no site on Hollowbrook and was only looked at over an invented valley.
 - **The road bridge** now reaches both banks, but its carriageway is a plain slot waiting for the lane's material,
   and its parapets are heavy for a lane 3.6 m wide.
@@ -93,8 +111,13 @@ to the kits, and the weir has never had the engine's water on it.
   short end with steps, and the canopy's own end is unchanged.
 - **The review itself**: a neutral midday light, a prop water whose ripple repeats, no reeds, trees or people. These
   images show that the pieces fit their sites; they do not show the film's light.
-- Geometry reports: all pass except `coplanar_faces` on the two girder spans (above), `bridge_arch_span_8m`
-  (0.69 m2 where the stilt stones bed on each other, hidden) and `weir_end_a_m` (100 cm2 in the sluice's joinery).
+- Geometry reports: all pass except `coplanar_faces` on the two girder spans (above), `bridge_arch_span_16m`
+  (16 cm2), `weir_end_a` (13 cm2) and `weir_end_a_m` (47 cm2, in the sluice's joinery). `bridge_arch_span_8m` now
+  passes.
+- **A fault in my own review, found this round.** Runs and blotches that live in vertex colour need vertices where
+  they are: on big faces, and on stones whose corners fall either side of a narrow run, they vanish. That, not the
+  engine or the exporter, is why the lime runs and stains of the earlier passes never showed. The stones are now cut
+  along every run.
 
 ## Second pass, 2026-11-13: photoreal
 

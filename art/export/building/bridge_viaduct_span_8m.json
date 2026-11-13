@@ -84,5 +84,6 @@
   "base_depth_m": 4.61,
   "half_width_m": 3.26
  },
- "age": 0.7
+ "age": 0.7,
+ "damp": 0.6
 }

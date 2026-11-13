@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.2622,
+   -3.2626,
    -4.0027,
-   -4.8027
+   -4.803
   ],
   "max": [
-   3.2625,
-   4.003,
-   1.2729
+   3.2624,
+   4.0029,
+   1.273
   ]
  },
  "parts": [],
@@ -28,14 +28,14 @@
    -4.8
   ]
  },
- "tris": 9090,
+ "tris": 10537,
  "materials": [
   "m_ashlar_trim",
   "m_ashlar"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 12269296,
+ "bytes": 12507996,
  "problems": [],
  "notes": "Low arch bridge, the 8 m span: origin at the middle of the module at deck level, y = -4 .. +4; everything from the coping down to the springing at z = -4.8. A stilted round arch of 5.8 m from the same springing, for odd lengths: put it at an end of the run. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
@@ -43,11 +43,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 35.1,
-  "coverage": 0.663,
-  "area_m2": 565.71,
-  "borrowed_faces": 0,
-  "seconds": 4.6,
+  "px_per_m": 35.6,
+  "coverage": 0.675,
+  "area_m2": 557.86,
+  "borrowed_faces": 519,
+  "seconds": 7.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -60,10 +60,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.503,
-   0.058,
+   0.488,
+   0.049,
    0.263,
-   0.248
+   0.251
   ]
  },
  "bridge_kit": {
@@ -84,5 +84,6 @@
   "base_depth_m": 4.8,
   "half_width_m": 3.26
  },
- "age": 0.7
+ "age": 0.7,
+ "damp": 0.6
 }

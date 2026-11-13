@@ -634,7 +634,7 @@ def main(argv):
         entry = dict(entry)
         entry.update({k: meta[k] for k in ("title", "use", "class", "view", "batch")})  # labels may change without a rebuild
         entry["look"] = meta.get("look", "clean")
-        for k in ("detail", "detail_of"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
+        for k in ("detail", "detail_of", "detail_shared"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
             entry.pop(k, None)
             if meta.get(k):
                 entry[k] = meta[k]
@@ -654,6 +654,7 @@ def main(argv):
     for e in ordered:
         if e.get("detail") not in ready:
             e.pop("detail", None)
+            e.pop("detail_shared", None)
     head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear. "
             "A ground surface with a `detail` key has a second, close-up tile of that name (about 1.5 m) to lay over it near the camera: see art/2d/world/README.md, 'Two scales'."}
     with open(os.path.join(lib, "index.json"), "w", newline="\n") as f:

@@ -1199,7 +1199,9 @@ if (Sheet > 0.5)
     float shThick = fn.noise(float2(UV.x * 0.13, 3.0)) * 0.55 + fn.noise(float2(UV.x * 0.41, 7.0)) * 0.30 + shS2 * 0.15;
     float shBreak = lerp(0.05, 0.50, smoothstep(0.28, 0.72, shThick));
     float shWhite = smoothstep(shBreak - 0.04, shBreak + 0.24, shDown + (shStreak - 0.5) * 0.34) * step(0.002, VC.r + VC.g);
-    float shBody = saturate(0.45 + (shStreak - 0.5) * 2.7);                                   // thin threads .. thick ribbons
+    // and it moves: clots of thicker and thinner water travel down each thread
+    float shMove = fn.noise(float2(UV.x * 2.3 + 20.0, shFlow * 0.95)) * 0.6 + fn.noise(float2(UV.x * 6.1 + 31.0, shFlow * 2.7)) * 0.4;
+    float shBody = saturate(0.45 + (shStreak - 0.5) * 2.4 + (shMove - 0.5) * 1.0);            // thin threads .. thick ribbons
     float shFall = shWhite * lerp(0.48, 1.0, shBody);
     // the skirt at the foot: it boils, ragged at its outer edge, and is the brightest of all
     float shB1 = fn.noise(float2(UV.x * 1.6 + WeirTime * 0.5, UV.y * 1.7 - WeirTime * 1.3));

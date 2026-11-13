@@ -138,8 +138,8 @@ float px = max(length(mdx), length(mdy));          // metres per pixel
 int maxi = int(KindRect.w) - 1;
 float2 t0 = (WP.xy - KindRect.xy) * KindRect.z * KindRect.w;
 float built = KindMap.Load(int3(clamp(int2(floor(t0)), 0, maxi), 0)).a;
-float2 warp = float2(fn.noise(m * 0.29) - 0.5, fn.noise(m * 0.29 + 37.0) - 0.5) * 2.4
-            + float2(fn.noise(m * 1.7 + 11.0) - 0.5, fn.noise(m * 1.7 + 71.0) - 0.5) * 0.8;
+float2 warp = float2(fn.noise(m * 0.09) - 0.5, fn.noise(m * 0.09 + 37.0) - 0.5) * 1.8
+            + float2(fn.noise(m * 0.9 + 11.0) - 0.5, fn.noise(m * 0.9 + 71.0) - 0.5) * 0.55;
 warp *= saturate(1.0 - built * 1.5);
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
 int2 ti = int2(floor(t));

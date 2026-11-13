@@ -101,6 +101,14 @@ bool FWbSimBridge::Load(const FString& ContentDir, const FString& MapName, FStri
 		return false;
 	}
 	std::shared_ptr<wb::Content> Content = std::make_shared<wb::Content>();
+	// Cargo before the vehicles (a vehicle's capacity names a cargo); both files are optional, as in wb::load_content_dir.
+	std::string Cargo, Bridges;
+	if ((ReadUtf8(ContentDir / TEXT("cargo.wbdata"), Cargo) && !wb::load_cargo_text(Cargo, *Content, &Err))
+		|| (ReadUtf8(ContentDir / TEXT("bridges.wbdata"), Bridges) && !wb::load_bridges_text(Bridges, *Content, &Err)))
+	{
+		OutError = FString::Printf(TEXT("content: %s"), UTF8_TO_TCHAR(Err.c_str()));
+		return false;
+	}
 	if (!wb::load_objects_text(Objects, *Content, &Err) || !wb::load_vehicles_text(Vehicles, *Content, &Err))
 	{
 		OutError = FString::Printf(TEXT("content: %s"), UTF8_TO_TCHAR(Err.c_str()));

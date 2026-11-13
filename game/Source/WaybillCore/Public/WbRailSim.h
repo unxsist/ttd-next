@@ -62,7 +62,8 @@ public:
 	~FWbRailSim();
 
 	// ---- Content (before a world exists) ----
-	bool LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err);
+	/** CargoText and BridgesText: content/cargo.wbdata and bridges.wbdata (the roster's capacities name cargoes). */
+	bool LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err, const std::string& CargoText = std::string(), const std::string& BridgesText = std::string());
 	/** Overrides a vehicle's geometry with what the art was built to. Unknown ids are ignored. */
 	void PatchVehicle(const FWbRailVehiclePatch& Patch);
 	void FinishContent();

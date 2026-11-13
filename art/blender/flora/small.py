@@ -88,17 +88,37 @@ MAY = dict(atlas="blossom_apple", key="blue", what="blossom clusters", stations=
 
 # ================================================================ assembling many plants into one asset
 
-def _thicket(tid, plants, slot_leaf, slot_bark, blossom_slot=None, extra_wood=None, species="hedge", notes="", evergreen=False):
+HEDGE_FIT = dict(x=(0.85, 0.4), y=(3.85, 0.3), free_z=(2.4, 3.3))
+
+
+def _fit(arr, fit):
+    """Keeps a hedge segment inside its place on the map: what reaches beyond +/- x[0] m across the row or +/- y[0] m along it is
+    drawn in (to x[1] and y[1] of its overshoot), so a segment is at most about 2.5 m wide and ends 25 to 40 cm past its 8 m, enough
+    to knit with the next one and not enough to stand in a lane, a garden or a gateway. Above free_z a hedgerow tree keeps its width."""
+    if fit is None or arr is None:
+        return arr
+    v = arr[0]
+    (kx0, kx), (ky0, ky), (z0, z1) = fit["x"], fit["y"], fit["free_z"]
+    t = np.clip((v[:, 2] - z0) / (z1 - z0), 0.0, 1.0)
+    k = kx + (1.0 - kx) * t * t * (3.0 - 2.0 * t)
+    ax = np.abs(v[:, 0])
+    v[:, 0] = np.sign(v[:, 0]) * (np.minimum(ax, kx0) + np.clip(ax - kx0, 0.0, None) * k)
+    ay = np.abs(v[:, 1])
+    v[:, 1] = np.sign(v[:, 1]) * (np.minimum(ay, ky0) + np.clip(ay - ky0, 0.0, None) * ky)
+    return arr
+
+
+def _thicket(tid, plants, slot_leaf, slot_bark, blossom_slot=None, extra_wood=None, species="hedge", notes="", evergreen=False, fit=None):
     """plants: [(table, seed, (x, y, z), yaw)] -> {"id", "wood", "foliage"[, "blossom"]} as single meshes."""
     W, Fo, Bl = [], [], []
     A = None
     nleaf = 0
     for S, seed, off, yaw in plants:
         A = fl.tree_arrays(S, seed, off, yaw)
-        W.append(A["wood"]); Fo.append(A["foliage"])
+        W.append(_fit(A["wood"], fit)); Fo.append(_fit(A["foliage"], fit))
         nleaf += A["leaves"]
         if A["blossom"] is not None:
-            Bl.append(A["blossom"])
+            Bl.append(_fit(A["blossom"], fit))
             bat = A["blossom_atlas"]
     F = A["F"]
     fol = fl.tri_mesh(tid + "_foliage", *fl.merge(Fo), mat=fl.leaf_material(slot_leaf, A["atlas"], rough=F.get("rough", 0.5), through=F.get("through", 0.4)))
@@ -225,40 +245,43 @@ def _row(rng, y0, y1, spacing, base_h, w, slot="hedge", gap=None, wild=0.6, dens
             h *= 0.55
         elif rng.random() < 0.12:
             h *= 0.6
-        plants.append((hawthorn(h, wk, lean=0.55, slot=slot, dense=dense, laid=True, limbs=(6, 9), squash=(1.15, 2.6)),
-                       int(rng.integers(1, 10 ** 6)), (rng.normal(0, 0.14), y + rng.normal(0, 0.06), 0.0), 0.0))
+        u = min(1.0, max(0.0, (y - 1.6) / 1.8))                 # the stems lean along the row (+Y); the last ones stand up,
+        lean = 0.55 * (1.0 - 0.85 * u * u * (3.0 - 2.0 * u))    # so the segment does not hang over its own end
+        plants.append((hawthorn(h, wk, lean=lean, slot=slot, dense=dense, laid=True, limbs=(6, 9), squash=(1.15, 1.7)),
+                       int(rng.integers(1, 10 ** 6)), (rng.normal(0, 0.12), y + rng.normal(0, 0.06), 0.0), 0.0))
     return plants
 
 
-HEDGE_NOTE = ("Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of leaning stems, uneven in height ({h}) and about {w} m wide, thin at "
-              "the foot, with brambles arching out. Segments overlap their neighbours by about 20 cm at each end, so a row needs no end caps.")
+HEDGE_NOTE = ("Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of leaning stems, uneven in height ({h}) and {w} m wide (never more "
+              "than 1.3 m to either side of the line below head height), thin at the foot, with brambles arching out. A segment spans about "
+              "y = -3.9 to +4.2, so neighbours in a row just overlap and need no end caps, and a row's end stays out of the next tile.")
 
 
 def build_hedge_a(seed=1, tid="hedge_8m_a"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.9, 3.9, 0.31, 2.5, 1.7)
+    plants = _row(rng, -3.6, 3.8, 0.27, 2.5, 1.35)
     for y in rng.uniform(-3.4, 3.4, 2):
-        plants.append((bramble(1.5), int(rng.integers(1, 10 ** 6)), (rng.choice([-0.35, 0.35]), y, 0.0), rng.uniform(0, 6.28)))
-    return _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", notes=HEDGE_NOTE.format(h="1.5 to 2.6 m", w=1.8))
+        plants.append((bramble(1.15), int(rng.integers(1, 10 ** 6)), (rng.choice([-0.3, 0.3]), y, 0.0), rng.uniform(0, 6.28)))
+    return _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", notes=HEDGE_NOTE.format(h="1.5 to 2.6 m", w="2 to 2.5"), fit=HEDGE_FIT)
 
 
 def build_hedge_b(seed=2, tid="hedge_8m_b"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.9, 3.9, 0.32, 2.7, 1.8, wild=0.65)
+    plants = _row(rng, -3.6, 3.8, 0.28, 2.7, 1.45, wild=0.65)
     yb = rng.uniform(-1.8, 1.8)                                 # a thorn that got away: a small hedgerow tree
     plants.append((hawthorn(5.2, 3.4, lean=0.15, squash=(0.9, 1.0), z0=0.26, dense=0.7), int(rng.integers(1, 10 ** 6)), (0.05, yb, 0.0), 0.0))
     for y in rng.uniform(-3.4, 3.4, 3):
-        plants.append((bramble(1.8), int(rng.integers(1, 10 ** 6)), (rng.choice([-0.4, 0.4]), y, 0.0), rng.uniform(0, 6.28)))
-    return _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", notes=HEDGE_NOTE.format(h="1.6 to 2.9 m, with one thorn tree of about 5 m", w=2.0))
+        plants.append((bramble(1.25), int(rng.integers(1, 10 ** 6)), (rng.choice([-0.3, 0.3]), y, 0.0), rng.uniform(0, 6.28)))
+    return _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", notes=HEDGE_NOTE.format(h="1.6 to 2.9 m, with one thorn tree of about 5 m whose crown is 3 m wide above head height", w="2 to 2.5"), fit=HEDGE_FIT)
 
 
 def build_hedge_gap(seed=3, tid="hedge_gap_8m"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.9, 3.9, 0.31, 2.5, 1.7, gap=(-1.85, 1.85))
-    plants.append((bramble(1.3), int(rng.integers(1, 10 ** 6)), (0.3, -2.3, 0.0), 0.5))
+    plants = _row(rng, -3.6, 3.8, 0.27, 2.5, 1.35, gap=(-1.85, 1.85))
+    plants.append((bramble(1.0), int(rng.integers(1, 10 ** 6)), (0.25, -2.3, 0.0), 0.5))
     mat, covers = _world_material("m_timber_gate", "timber_weathered")
-    out = _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", extra_wood=[(gate_arrays(rng, 2.7, covers), mat)],
-                   notes=HEDGE_NOTE.format(h="1.5 to 2.6 m", w=1.8) + " The gap (y = -1.6 to +1.6) holds an old five-bar field gate on its own slot "
+    out = _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", extra_wood=[(gate_arrays(rng, 2.7, covers), mat)], fit=HEDGE_FIT,
+                   notes=HEDGE_NOTE.format(h="1.5 to 2.6 m", w="2 to 2.5") + " The gap (y = -1.6 to +1.6) holds an old five-bar field gate on its own slot "
                    "m_timber_gate (weathered grey timber), dropped a little at the latch end, between two posts.")
     out["anchors"] = {"gate_centre": [0.0, 0.0, 0.75]}
     return out

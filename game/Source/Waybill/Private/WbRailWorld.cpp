@@ -130,7 +130,10 @@ bool AWbRailWorld::LoadContent(bool bFitToSidecars)
 	}
 	Sim = MakeUnique<FWbRailSim>();
 	std::string Err;
-	if (!Sim->LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err))
+	FString Cargo, Bridges;
+	FFileHelper::LoadFileToString(Cargo, *(ContentDir / TEXT("cargo.wbdata")));
+	FFileHelper::LoadFileToString(Bridges, *(ContentDir / TEXT("bridges.wbdata")));
+	if (!Sim->LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err, TCHAR_TO_UTF8(*Cargo), TCHAR_TO_UTF8(*Bridges)))
 	{
 		UE_LOG(LogWb, Error, TEXT("LogWb: rail: content: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		Sim.Reset();
@@ -799,7 +802,10 @@ void AWbRailWorld::ScanLaps(const FString& MapName)
 	const double T0 = FPlatformTime::Seconds();
 	FWbRailSim Scan;
 	std::string Err;
-	if (!Scan.LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err)) { return; }
+	FString Cargo, Bridges;
+	FFileHelper::LoadFileToString(Cargo, *(ContentDir / TEXT("cargo.wbdata")));
+	FFileHelper::LoadFileToString(Bridges, *(ContentDir / TEXT("bridges.wbdata")));
+	if (!Scan.LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err, TCHAR_TO_UTF8(*Cargo), TCHAR_TO_UTF8(*Bridges))) { return; }
 	Scan.FinishContent();
 	if (!Scan.LoadMapText(TCHAR_TO_UTF8(*Text), Err)) { return; }
 	const wb::u32 Hero = Scan.HeroTrain();

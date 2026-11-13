@@ -472,7 +472,11 @@ void UWbUiSubsystem::StartSimulation()
 	}
 	Sim = new FWbUiSimHost();
 	std::string Err;
-	if (!Sim->Start(std::string(TCHAR_TO_UTF8(*Objects)), std::string(TCHAR_TO_UTF8(*Vehicles)), std::string(TCHAR_TO_UTF8(*Map)), Err))
+	// rail: the roster's capacities name cargoes, so the cargo file is loaded with it (and the bridge kinds)
+	FString Cargo, Bridges;
+	FFileHelper::LoadFileToString(Cargo, *(Dir / TEXT("cargo.wbdata")));
+	FFileHelper::LoadFileToString(Bridges, *(Dir / TEXT("bridges.wbdata")));
+	if (!Sim->Start(std::string(TCHAR_TO_UTF8(*Objects)), std::string(TCHAR_TO_UTF8(*Vehicles)), std::string(TCHAR_TO_UTF8(*Map)), Err, std::string(TCHAR_TO_UTF8(*Cargo)), std::string(TCHAR_TO_UTF8(*Bridges))))
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: interface: the simulation did not start: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		delete Sim;

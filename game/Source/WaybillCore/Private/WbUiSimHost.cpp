@@ -5,9 +5,14 @@
 FWbUiSimHost::FWbUiSimHost() = default;
 FWbUiSimHost::~FWbUiSimHost() = default;
 
-bool FWbUiSimHost::Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err)
+bool FWbUiSimHost::Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err, const std::string& CargoText, const std::string& BridgesText)
 {
 	auto Building = std::make_shared<wb::Content>();
+	// rail: cargo before the vehicles (a capacity names a cargo), as wb::load_content_dir does
+	if ((!CargoText.empty() && !wb::load_cargo_text(CargoText, *Building, &Err)) || (!BridgesText.empty() && !wb::load_bridges_text(BridgesText, *Building, &Err)))
+	{
+		return false;
+	}
 	if (!wb::load_objects_text(ObjectsText, *Building, &Err) || !wb::load_vehicles_text(VehiclesText, *Building, &Err))
 	{
 		return false;

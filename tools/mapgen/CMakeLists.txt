@@ -2,3 +2,13 @@
 add_executable(mapgen hollowbrook.cpp)
 target_link_libraries(mapgen PRIVATE wb_core Threads::Threads)
 target_compile_options(mapgen PRIVATE ${WB_WARNINGS})
+
+# The county generator (docs/core/county.md): whole numbers only, the same map from a seed on every machine.
+add_executable(county county.cpp)
+target_link_libraries(county PRIVATE wb_core Threads::Threads)
+target_compile_options(county PRIVATE ${WB_WARNINGS})
+# The county that ships is exactly what its own seed gives. If this fails after a change to the
+# generator or to the map format, write it again:
+#   build/core/mapgen/county --seed 5 --out content/maps/marlvale.wbmap
+add_test(NAME county_matches_its_seed
+  COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)

@@ -14,7 +14,9 @@ checked that every structure fits its site (see "Site fit"). A second round that
 the engine's own site check (`sitefit`): the S-bend out of the station begins one tile sooner, so
 that its curve is over before the viaduct's abutment; lineside furniture is placed by the loading
 gauge, which is wider on a curve; nothing grows or lies in the weir's fall any more. A third recast
-the figures for the animated cast:
+the figures for the animated cast: A fourth laid the remade stones: the ford is crossed on low flat
+stones a stride apart where ten great boulders stood in a wall, and the big stones lie where stones
+lie (see "Stones").
 
 **The railway, the station, the river and the lap are as in the second design, except for
 what that S-bend took with it:** the bend itself, the crossover from platform 2 and the water
@@ -125,7 +127,7 @@ Tiles are `(x, y)` with x east and y north. World metres are tiles times 8 (the 
 | **The weir** | corner column 29; the crest is level with the pond from y 33 to y 39 | 232, 288 | four `weir_a` across the tail water (y 272..304, centres at y 276, 284, 292, 300), `weir_end_a_m` in the slot south of them (centre y 268) and `weir_end_a` north (y 308). The water drops from 3 to 2 and falls east. Tiles (29, 33..38) are water at level 2: the tail pool runs the whole length of the crest. Nothing stands in the fall or the fast water below it (x 227..247, y 263..313): no reeds, no trees, no boulders. Three low stones lie on two gravel bars at the pool's edges, at (251, 277), (253, 278) and (252, 299) |
 | Mill house | (30, 32) | 244, 260 | `house_timber_a` stands in for the water mill (no asset yet) |
 | **Stone road bridge** | (33, 35..36) | 268, 288 | Bridge Street crosses the fast water. The lane meets the bridge at level 5 on both banks, 3 m above the river (water 2, bed 1): the bank corners at its ends are raised into an approach |
-| The ford | (44, 37..40) | 356, 312 | a gravel shoal at the water's surface with stepping stones; Ford Lane crosses here |
+| The ford | (44, 37..40) | 356, 312 | a gravel shoal at the water's surface, crossed on 18 stepping stones (x 352.5..352.9, y 299..324, about 1.45 m apart); Ford Lane crosses here |
 | The slow reach and its island | x 46..50, y 27..36 | 388, 252 | island at (48.4, 31.4) = 387, 251 m |
 | River leaves | (63, 24) | 508, 196 | |
 | Field pond | (7.4, 13) | 59, 104 | in a hollow, level 7 |
@@ -325,6 +327,41 @@ bank lies in the arch, as the contract's rule 5 expects. Both rail bridges are s
 kits as they are. The road bridge was not: its lane stood at 3, one metre above the river,
 with the arch's springing 0.9 m under water. The four bank corners at its ends are now at 5.
 
+### Stones
+
+The stones were remade (`docs/art/review/flora/README.md`, "The stones"): three sizes, three
+stones of each. Low flat-topped stones one could step on (`rock_a`, `rock_a2`; `rock_a3` is
+rounder; about 1.0 x 1.2 m, 0.3 m high), boulders (`rock_b*`, 2.4 m across, 0.7 to 0.95 m
+high), and great boulders and a low outcrop (`rock_c*`, up to 3.9 m across, 0.9 to 1.3 m
+high). The first set's 45 stones stood every 1.25 m across the ford, half of them the 3 m
+monolith, and in eight knots of four within a 4 m square, which the new sizes would have
+pushed into each other and into the trees beside them. All are laid again, 56 of them:
+
+| Where | What | At (x, y) |
+|---|---|---|
+| The ford | 18 low stones, `rock_a` and `rock_a2` in turn, each turned its own way, 1.36 to 1.54 m apart in a line a little out of true: gaps of 0.15 to 0.6 m | x 352.5..352.9, y 299.2..324.1 |
+| The weir's two gravel bars | 3 low stones, one of each kind | (251.4, 277.2), (253.2, 278.5), (252.2, 299.0) |
+| Gravel bars on the inside of bends | a boulder with one or two low stones, on the dry side of the bar | below the stone bridge (316, 293); above the ford (365, 273); the slow reach, north of the river bridge (413, 231); the upper river's narrows (44, 324) |
+| Where the rock comes through: steep rough ground | a great boulder or the low outcrop, a boulder beside it, a low stone | the ridge above the cutting (396, 84); the mill's knoll (101, 155); the spur over the tunnel (363, 428); the north-west ridge (30, 424); the valley side above Home Farm (332, 389); East Hill (459, 323), where no boulder found room beside the great one |
+| Field corners, against the hedge, where they were dragged | a boulder and a low stone | (64, 150), (181, 24), (306, 264), (365, 384) |
+
+37 low stones, 13 boulders, 6 great ones. The rules, which the generator applies when it lays
+a stone and again when it checks the map (it refuses the map otherwise):
+
+- A stone lies wholly on rough ground (grass, pasture, forest floor) or on a gravel bar; in a
+  tilled field or a hay meadow only within 2.3 m of its hedge or wall. Never on a water tile:
+  a stone there stands on the surface, in the fast water.
+- A boulder or a great stone keeps its own radius and 2.5 m from any road, lane, yard or
+  building, and every stone keeps clear of the loading gauge by its sidecar's box.
+- No two stones lie in each other, none within its own radius of a tree's trunk, a figure, a
+  hedge or a wall, and no stone has its twin within 6 m (1 m at the ford, where the two flat
+  ones alternate): the generator picks, of the three of a size, one that no neighbour within
+  14 m already is.
+- The ford's stones are `rock_a` and `rock_a2` only, never closer than 1.2 m.
+
+The grass collars (`rock_*_collar`) are not map objects: they belong to a stone on land, and
+the engine adds them from the stone's sidecar (`land_only_parts`).
+
 ### Platform ends
 
 A station draws inside its own tiles. Every station tile carries one straight piece and nothing
@@ -369,7 +406,7 @@ doing is said by its id and by where it stands:
 | Mowers | `person_mower_a` (4) | the hay meadow north of the yard: (154.0, 238.0) and (154.3, 234.9), facing north-west; the meadow above the ford: (397.5, 338.5) and (395.1, 340.5), facing east. In echelon: the second a swath behind the first and to his left | `work_scythe`. He advances 0.63 m a loop along his facing; the map does not say where to stop: turn him at the end of the meadow (the ground kind ahead of him) |
 | Farm hands | `person_farmhand_a` (6) | hoeing roots: (268.0, 392.0), (270.4, 393.6), (272.6, 391.4) north of the river, facing east; (443.0, 150.0), (445.2, 151.8) south-east of the village, facing north; (132.0, 34.0) at Meadow Farm's strips, facing west | `work_hoe`, `idle` (leaning on the hoe) |
 | Anglers | `person_angler_a` (3) | the pond's bank below the embankment (186.0, 262.0); the field pond (74.9, 95.1); the slow reach (408.5, 262.0). On the nearest dry ground to the water, 0.5 m from a water tile, facing it | `work_fish`. The rod reaches 2.7 m ahead of him, over the water |
-| Children | `person_child_a` (7, a girl), `person_child_b` (7, a boy) | the school (5), by the well (1), the churchyard (2), the jetty (2), Meadow Farm, the mill lane, the South Street gates, the boy on the stepping stones (354, 312) | `idle`, `walk`, `run` |
+| Children | `person_child_a` (7, a girl), `person_child_b` (7, a boy) | the school (5), by the well (1), the churchyard (2), the jetty (2), Meadow Farm, the mill lane, the South Street gates, the boy wading beside the stepping stones (354.4, 312.2) | `idle`, `walk`, `run` |
 | People on their way | plain men and women (24) | on a street or a lane outside the market, **facing the way they are going**, mostly in twos: (252, 180), (284, 149), (296, 158), (237, 108), (236, 110), (244, 70), (213, 100), (260, 212), (268, 250), (267, 251), (348, 180), (186, 69), (126, 67), (96, 68), (122, 96), (356, 282), (269, 330), (429, 172); on the mill lane (131, 78), (133, 79), (125, 110), (123, 117); round the churchyard path (316, 195), (317, 197) | `walk` along the road they stand on. Only their place and facing tell them from the standers: every plain figure has `idle` and `walk` |
 | Everyone else | plain men and women | the market (about 50 with the stallholders), the church door and yard, the farms, the mill, the crossings, carters beside their horses | `idle`, `talk` in the knots |
 
@@ -431,8 +468,10 @@ What the map guarantees, and where a router or a grazing rule would stumble:
   be given `fly`, leave these fourteen out; birds in the air are the engine's flocks.
 - **Stallholders** stand 1.6 m behind their stall's counter, facing over it. **Every carter**
   stands 1.5 m to the right of his horse.
-- **The boy on the stepping stones** (354, 312) stands on the ford's sand tiles, which are land
-  at the water's level with water tiles either side.
+- **The boy at the stepping stones** (354.4, 312.2) stands beside them on the ford's sand
+  tiles, which are land at the water's level with water tiles either side: he wades. To put
+  him on a stone would need a height the map cannot give (a low stone's top is 0.25 to 0.3 m
+  above its origin).
 - **The men at the jetty and the five cows at the pond** stand, like the anglers, on the
   nearest dry ground to the water, 0.5 m from a water tile, facing it. The visible shore is up
   to a few metres further out, inside that tile.
@@ -445,8 +484,8 @@ What the map guarantees, and where a router or a grazing rule would stumble:
 
 ## Objects
 
-5691 objects of 135 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
-with its foliage part); `content/objects.wbreg` is the one place to remap them. 1261 objects
+5699 objects of 141 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
+with its foliage part); `content/objects.wbreg` is the one place to remap them. 1272 objects
 carry a fine rotation (`MapObject::fine`): every length of hedge, fence and wall that is not
 grid-parallel, and the figures, carts, stalls, animals and clutter. Draw everything with
 `wb::present::object_yaw_deg`.
@@ -458,7 +497,7 @@ spruce and pine; 1,275 bushes.
 |---|---|---|
 | Village and farm buildings | `barn_a` 3, `church_a` 1, `farmhouse_a` 3, `house_corner_a` 2, `house_cottage_a` 6, `house_cottage_b` 4, `house_cottage_c` 3, `house_terrace_a` 9, `house_terrace_b` 7, `house_timber_a` 4, `house_villa_a` 3, `inn_a` 1, `school_a` 1, `shed_cart_a` 5, `shop_a` 3, `shop_b` 4, `smithy_a` 1, `windmill_tower_a` 1 | 61 |
 | Railway | `coal_stage_a` 1, `footbridge_a` 1, `goods_shed_a` 1, `prop_rail_buffer_stop` 3, `prop_rail_crossing_deck` 3, `prop_rail_crossing_gate` 12, `prop_rail_hut` 2, `prop_rail_point_lever` 6, `prop_rail_signal_semaphore_a` 4, `prop_rail_telegraph_pole` 15, `prop_rail_water_crane` 2, `signal_box_a` 1, `station_building_a` 1, `water_tower_a` 1 | 53 |
-| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 198, `rock_a` 19, `rock_b` 8, `rock_c` 21, `weir_a` 4, `weir_end_a` 1, `weir_end_a_m` 1 | 268 |
+| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 198, `rock_a` 16, `rock_a2` 17, `rock_a3` 4, `rock_b` 6, `rock_b2` 3, `rock_b3` 4, `rock_c` 1, `rock_c2` 2, `rock_c3` 3, `weir_a` 4, `weir_end_a` 1, `weir_end_a_m` 1 | 276 |
 | Trees and bushes | `bush_a` 518, `bush_b` 274, `bush_c` 483, `tree_apple_a` 87, `tree_apple_b` 37, `tree_beech_a` 144, `tree_birch_a` 358, `tree_birch_b` 371, `tree_lime_a` 184, `tree_lime_b` 8, `tree_oak_a` 97, `tree_oak_b` 81, `tree_oak_c` 91, `tree_pine_a` 256, `tree_poplar_a` 12, `tree_poplar_b` 10, `tree_spruce_a` 149, `tree_spruce_b` 188, `tree_spruce_c` 171, `tree_willow_a` 38, `tree_willow_b` 16 | 3573 |
 | Hedges, fences, walls | `hedge_8m_a` 622, `hedge_8m_b` 140, `hedge_gap_8m` 39, `prop_rail_fence_8m` 104, `prop_village_fence_picket_8m` 56, `prop_village_gate` 6, `prop_village_wall_brick_8m` 30, `prop_village_wall_stone_8m` 168 | 1165 |
 | Props and clutter | `haystack_a` 13, `log_pile_a` 10, `prop_life_barrels` 16, `prop_life_beehives` 8, `prop_life_bench_a` 8, `prop_life_carriage` 1, `prop_life_cart_hay` 8, `prop_life_clothesline_bare` 9, `prop_life_crates` 13, `prop_life_handcart` 2, `prop_life_lamp_gas_a` 18, `prop_life_luggage_trolley` 3, `prop_life_milk_churns` 7, `prop_life_plough` 5, `prop_life_postbox` 1, `prop_life_sacks` 17, `prop_life_scarecrow` 3, `prop_life_signpost` 1, `prop_life_trunks` 4, `prop_life_wagon_delivery` 7, `prop_life_washing_a` 7, `prop_life_water_trough` 10, `prop_life_well` 1, `prop_life_wheelbarrow` 9, `prop_life_woodpile` 10, `prop_village_market_stall_a` 3, `prop_village_market_stall_b` 4 | 198 |
@@ -476,7 +515,7 @@ and lanes, in twos; four more, a boy and a carter on the lane to the mill, and t
 bench at the top. Each farm: two or three. The mill: the miller and two carters. Fields: a ploughman behind
 his horse (twice), four mowers, six hoeing, the cowman, the shepherd, a ganger at each
 lineside hut. The water: a man and a girl at the jetty, a man and a boy on the bank west of
-it, three anglers (the pond, the field pond, the slow reach), a boy on the stepping stones. A keeper or
+it, three anglers (the pond, the field pond, the slow reach), a boy wading at the stepping stones. A keeper or
 someone waiting at each level crossing.
 
 **Where the animals are** (147). 23 cows: five drinking at the pond (110..132, 247), the rest
@@ -520,8 +559,10 @@ backwater, the field pond and the slow reach.
   from them, y 268.6 to 309.1. The tiles below the whole of that (29, 33..38) are water at
   level 2, so both ends stand over the tail pool and not on a dry bank. The generator refuses
   to put anything in x 227..247, y 263..313.
-- The stepping stones are a row of `rock_*`; the ford is four `Sand` tiles whose land lies
-  exactly at the water's surface (level 2), with water tiles either side.
+- The stepping stones are a row of `rock_a` and `rock_a2`; the ford is four `Sand` tiles whose
+  land lies exactly at the water's surface (level 2), with water tiles either side, so each
+  stone's origin is at the water line. A figure cannot stand on one: a map object has no
+  height. The boy at the ford wades beside them, at (354.4, 312.2).
 - **The road bridge's height** is `wb::present::road_bridge_level_m` (5.0 here): the land at the
   two ends of its footprint. The terrain under its middle is the river bed; do not stand it on
   that. Between each bank row (y = 280, 296) and the bridge's end (y = 284, 292) the land falls
@@ -542,7 +583,6 @@ tunnel portals and retaining walls, the track itself, lineside fences, birds, sm
 | Hedge and wall corner or end pieces that take any angle | wherever two runs meet: they now just overlap |
 | `house_watermill_a` with a wheel (still no asset) | (30, 32), where `house_timber_a` stands in |
 | A second road bridge (timber, or a flat stone clapper) and a footbridge for people | the ford; the backwater |
-| Stepping stones as one asset | the ford |
 | A height offset or an anchor for objects, so `person_driver_a` can sit on a cart's seat | every cart (7 hay carts, 5 delivery wagons, the carriage) |
 | Parked rolling stock as scenery (a rake of wagons with no engine) | the two yard roads, which are empty |
 | A pollarded willow, a dead tree, a fallen trunk | the backwater, the flood plain |
@@ -594,7 +634,10 @@ refuses to write a map it cannot build through the game's rules or that fails it
 New figures go in with `g.post` (here, or the nearest free spot; it fails loudly) inside a
 `g.aside(tag, ...)`, which gives them a random stream of their own and puts the main one back,
 so that nothing placed after them moves. Recasting a figure in place (another id, the same
-draws) changes nothing else at all.
+draws) changes nothing else at all. A thing taken away leaves a ghost (`g.ghost`): it draws
+what it drew and keeps its room, and nothing is put there. The first set's stones are ghosts,
+so every tree that stood beside one still stands where it stood; the stones themselves are
+laid last (`Gen::stone`, section 13b).
 
 **A change stays where it is made.** Everything random comes from one stream, so an edit near
 the top of the file used to re-roll every tree after it. Two tables now hold the stream where

@@ -209,3 +209,15 @@ object animal_starling_a    life height 0
 # that share an origin and a rotation; the line runs along the asset's X.
 object prop_life_clothesline_bare prop height 2
 object prop_life_washing_a  life height 2
+
+# ---- more stones ---------------------------------------------------------------------
+# Two more of each size (rock_a, rock_b, rock_c are above, under "nature"): low flat-topped
+# stones one could step on (rock_a, rock_a2; rock_a3 is rounder), boulders 0.7 to 0.95 m high
+# and 2.4 m across (rock_b*), great boulders and a low outcrop up to 3.9 m across (rock_c*).
+# The origin is the ground line on land and the water line in water.
+object rock_a2              nature height 1 radius 5 water
+object rock_a3              nature height 1 radius 5 water
+object rock_b2              nature height 1 radius 5 water
+object rock_b3              nature height 1 radius 5 water
+object rock_c2              nature height 1 radius 5 water
+object rock_c3              nature height 1 radius 5 water

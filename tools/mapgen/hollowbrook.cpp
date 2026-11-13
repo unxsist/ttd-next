@@ -933,12 +933,101 @@ struct Gen {
         }
     }
 
+    // ---- Stones ------------------------------------------------------------------------
+    // Three sizes, three stones of each: low flat stones one could step on (rock_a, _a2; _a3 is
+    // rounder), boulders (rock_b*), great boulders and a low outcrop (rock_c*). A stone lies
+    // where stones lie: on rough ground or a gravel bar, or in a field's corner against the
+    // hedge where it was dragged; never in hay, in a crop, on a verge or in the water. No two
+    // neighbours of a size are the same stone.
+    struct Stone {
+        double x, y;
+        int size, kind;
+    };
+    struct Seg {
+        double ax, ay, bx, by;
+    };
+    std::vector<Stone> stones;
+    std::vector<Seg> fences; // every length of hedge, fence and wall, as laid
+    bool ghost = false;
+    static double stone_r(int size) { return size == 0 ? 0.65 : (size == 1 ? 1.25 : 1.95); }
+    static double seg_dist(const Seg& s, double x, double y) {
+        const double dx = s.bx - s.ax;
+        const double dy = s.by - s.ay;
+        const double u = std::clamp(((x - s.ax) * dx + (y - s.ay) * dy) / std::max(1e-9, dx * dx + dy * dy), 0.0, 1.0);
+        return std::hypot(x - (s.ax + dx * u), y - (s.ay + dy * u));
+    }
+    double fence_dist(double x, double y) const {
+        double best = 99.0;
+        for (const Seg& s : fences) best = std::min(best, seg_dist(s, x, y));
+        return best;
+    }
+    static bool rough(Ground gr) { return gr == Ground::Grass || gr == Ground::Pasture || gr == Ground::ForestFloor || gr == Ground::Rock || gr == Ground::Sand; }
+    static bool tilled(Ground gr) { return gr == Ground::FieldCereal || gr == Ground::FieldRapeseed || gr == Ground::FieldRoots || gr == Ground::FieldPloughed || gr == Ground::Meadow; }
+    // Which of the three stones of a size: not the one a neighbour within 14 m already is.
+    int stone_kind(int size, double x, double y) {
+        int kind = static_cast<int>(rng.below(3));
+        for (int tries = 0; tries < 3; ++tries, kind = (kind + 1) % 3) {
+            bool taken = false;
+            for (const Stone& s : stones) taken = taken || (s.size == size && s.kind == kind && std::hypot(s.x - x, s.y - y) < 14.0);
+            if (!taken) break;
+        }
+        return kind;
+    }
+    static const char* stone_id(int size, int kind) {
+        static const char* const k[3][3] = {{"rock_a", "rock_a2", "rock_a3"}, {"rock_b", "rock_b2", "rock_b3"}, {"rock_c", "rock_c2", "rock_c3"}};
+        return k[size][kind];
+    }
+    // Is this a place for a stone of this size? corner: in a field's corner, against its hedge.
+    bool stone_fits(int size, double x, double y, bool corner) const {
+        const double R = stone_r(size);
+        if (x < R + 1.0 || y < R + 1.0 || x > kW * 8 - R - 1.0 || y > kH * 8 - R - 1.0) return false;
+        for (const double ox : {-R, 0.0, R})
+            for (const double oy : {-R, 0.0, R}) { // all of it on ground a stone lies on
+                const Tile& tl = w.map.tile(static_cast<int>((x + ox) / 8), static_cast<int>((y + oy) / 8));
+                const Ground gr = static_cast<Ground>(tl.ground);
+                if (gr == Ground::Water || (tl.flags & kTileBlocked) != 0 || tl.track != 0) return false;
+                if (!(rough(gr) || (corner && tilled(gr)))) return false;
+            }
+        if (tdist(x, y) < R + 3.5 || hard_dist(x, y, false) < R + (corner ? 3.0 : 5.0)) return false;
+        const double fd = fence_dist(x, y);
+        if (fd < R + 0.7 || (corner && fd > R + 2.2)) return false;
+        for (const Stone& s : stones)
+            if (std::hypot(s.x - x, s.y - y) < R + stone_r(s.size) + 0.15) return false;
+        const int tx = static_cast<int>(x / 8);
+        const int ty = static_cast<int>(y / 8);
+        for (int ny = std::max(0, ty - 1); ny <= std::min(kH - 1, ty + 1); ++ny)
+            for (int nx = std::max(0, tx - 1); nx <= std::min(kW - 1, tx + 1); ++nx)
+                for (std::size_t n = 0; n < placed[nx][ny].size(); ++n) // (a tree is its trunk; a ghost of the first set is nothing)
+                    if (std::hypot(placed[nx][ny][n].first - x, placed[nx][ny][n].second - y) < R + (radii[nx][ny][n] > 2.0 ? 0.6 : radii[nx][ny][n]) + 0.2) return false;
+        return true;
+    }
+    // A stone at this spot, or at the nearest place for one within reach. kind -1: pick.
+    bool stone(int size, double x, double y, double reach = 4.0, bool corner = false, int kind = -1) {
+        for (double d = 0.0; d <= reach; d += 0.5)
+            for (int k = 0; k < (d > 0.0 ? 12 : 1); ++k) {
+                const double px = x + d * std::cos(k * 0.5236 + d);
+                const double py = y + d * std::sin(k * 0.5236 + d);
+                if (reach > 0.0 && !stone_fits(size, px, py, corner)) continue;
+                const int which = kind >= 0 ? kind : stone_kind(size, px, py);
+                if (!place_yaw(stone_id(size, which), px, py, any_yaw(), stone_r(size))) continue;
+                stones.push_back({px, py, size, which});
+                return true;
+            }
+        return false;
+    }
+
     // ---- Free placement with a free rotation -----------------------------------------
     // yaw: degrees counter-clockwise seen from above; at 0 the asset's front faces south.
     bool place_yaw(const char* id, double x, double y, double yaw, double r) {
         double a = std::fmod(yaw, 360.0);
         if (a < 0) a += 360.0;
         const int steps = static_cast<int>(std::lround(a * 64.0 / 90.0)) & 255;
+        if (ghost) { // draws what it drew and keeps its room, but nothing is put there
+            (void)variant();
+            placed[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)].push_back({x, y});
+            radii[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)].push_back(r);
+            return true;
+        }
         const CmdResult res = w.execute(cmd::place_object(type(id), static_cast<i32>(std::lround(x * 1000)), static_cast<i32>(std::lround(y * 1000)), steps >> 6, static_cast<i32>(variant()), steps & 63));
         if (!res.ok()) return false;
         const int tx = std::clamp(static_cast<int>(x / 8), 0, kW - 1);
@@ -2200,15 +2289,25 @@ int main(int argc, char** argv) {
     // What the river has left below it lies at the sides, out of the fast water: a gravel bar
     // on either bank where the pool narrows (section 6) and three low stones on them, on dry
     // ground. (A stone set on a water tile stands on the surface: nine boulders did, like blocks.)
-    for (const auto& rk : {std::pair<double, double>{251.4, 277.2}, {253.0, 278.3}, {252.2, 299.0}}) g.strew("rock_a", rk.first, rk.second, g.any_yaw(), 0.3);
+    {
+        const double bar[][3] = {{251.4, 277.2, 0}, {253.2, 278.5, 2}, {252.2, 299.0, 1}}; // x, y, which low stone
+        for (const auto& rk : bar)
+            if (g.strew(Gen::stone_id(0, static_cast<int>(rk[2])), rk[0], rk[1], g.any_yaw(), 0.3)) g.stones.push_back({rk[0], rk[1], 0, static_cast<int>(rk[2])});
+    }
     g.resume(0xbade4079d3f44fd8ull, 0xcde8f651008bb7cdull, 0x23e02fedfbb130bdull, 0xeadb9b575a8cb8c2ull);
     g.dice(29);
-    // Stepping stones at the ford.
+    // The first set's stepping stones and outcrops stood here: 45 stones, half of them the 3 m
+    // monolith (ten in a row made a wall across the ford). They are ghosts now: each draws what
+    // it drew and keeps its half metre of room, so every tree stands where it stood. The stones
+    // themselves are laid at the end (section 13b), by Gen::stone.
+    g.ghost = true;
     for (double y = 37.0 * 8.0 + 3.0; y < 41.0 * 8.0 - 3.0; y += 1.25) g.place_yaw(g.rng.below(2) != 0 ? "rock_a" : "rock_c", 352.9 + (static_cast<int>(g.rng.below(100)) - 50) / 160.0, y, g.any_yaw(), 0.3);
-    g.set("person_child_b", 353.6, 312.0, 0);  // a boy crossing on the stones
-    // A few outcrops on the steep ground.
+    g.ghost = false;
+    g.set("person_child_b", 354.4, 312.2, 0);  // a boy wading beside the stepping stones
+    g.ghost = true;
     for (const auto& rk : {std::pair<double, double>{392.0, 96.0}, {396.5, 99.0}, {470.0, 300.0}, {474.0, 297.0}, {96.0, 150.0}, {356.0, 428.0}, {360.5, 431.0}, {32.0, 420.0}})
         for (int k = 0; k < 4; ++k) g.strew(k == 0 ? "rock_b" : (k == 1 ? "rock_a" : "rock_c"), rk.first + g.rng.below(40) / 10.0, rk.second + g.rng.below(40) / 10.0, g.any_yaw(), 0.5);
+    g.ghost = false;
 
     g.dice(30);
     // The woods. Conifers on the high ground, broadleaf in the valley, in stands of one kind
@@ -2616,6 +2715,74 @@ int main(int argc, char** argv) {
     });
     g.strew("person_man_b", 142.0, 214.0, 80, 0.4);  // the cowman
 
+    // ---- 13b. Stones -------------------------------------------------------------------
+    // Laid last, so that nothing made way for them, from a stream of their own.
+    g.aside(24, [&] {
+        const World& wd = g.w;
+        for (u32 i = 0; i < wd.map.objects.slot_count(); ++i) {
+            if (!wd.map.objects.alive_at(i)) continue;
+            const MapObject& o = wd.map.objects.at(i);
+            if ((g.content->objects[o.type].flags & kObjEdge) == 0) continue;
+            const double a = ((o.rot & 3) * 90.0 + o.fine * (90.0 / 64.0)) * 3.14159265358979 / 180.0; // rotation 0: it runs east-west
+            g.fences.push_back({o.x_mm / 1000.0 - 4.0 * std::cos(a), o.y_mm / 1000.0 - 4.0 * std::sin(a), o.x_mm / 1000.0 + 4.0 * std::cos(a), o.y_mm / 1000.0 + 4.0 * std::sin(a)});
+        }
+        // The ford's stepping stones: the two flat-topped ones in turn, a stride apart, in a
+        // line a little out of true. (rock_a is 1.3 m the long way: at 1.45 m no two touch.)
+        {
+            int n = 0;
+            for (double y = 37.0 * 8.0 + 3.2; y < 41.0 * 8.0 - 3.0; y += 1.36 + g.rng.below(19) / 100.0, ++n)
+                g.stone(0, 352.75 + (static_cast<int>(g.rng.below(45)) - 22) / 100.0, y, 0.0, false, n % 2);
+        }
+        // Where the river has left them: on the gravel of the inside of a bend, a boulder and a
+        // low stone or two, on the dry side of the bar.
+        const double bars[][3] = {{316.0, 292.6, 2}, {364.0, 272.0, 1}, {412.0, 233.0, 1}, {44.0, 324.0, 2}}; // x, y, how many low stones with the boulder
+        for (const auto& b : bars) {
+            const bool big = g.stone(1, b[0], b[1], 3.5);
+            int low = 0;
+            for (int k = 0; k < static_cast<int>(b[2]) + (big ? 0 : 1); ++k) low += g.stone(0, b[0] + (static_cast<int>(g.rng.below(50)) - 25) / 10.0, b[1] + (static_cast<int>(g.rng.below(50)) - 25) / 10.0, 3.5) ? 1 : 0;
+            if (!big && low == 0) std::printf("stones: no room on the bar at (%.0f, %.0f)\n", b[0], b[1]);
+        }
+        // Where the rock comes through: on the steep rough ground of the ridge, the knoll and the
+        // hill, a great boulder or the low outcrop, a boulder beside it and a low stone.
+        const double crags[][2] = {{396.0, 84.0}, {98.0, 152.0}, {360.0, 431.0}, {34.0, 423.0}, {459.0, 323.0}, {332.0, 388.0}};
+        for (const auto& c : crags) {
+            if (!g.stone(2, c[0], c[1], 6.0)) {
+                std::fprintf(stderr, "mapgen: no place for a great stone near %.0f, %.0f\n", c[0], c[1]);
+                ++g.failures;
+                continue;
+            }
+            const Gen::Stone at = g.stones.back();
+            const double turn = g.rng.below(628) / 100.0;
+            g.stone(1, at.x + 4.1 * std::cos(turn), at.y + 4.1 * std::sin(turn), 3.0);
+            g.stone(0, at.x + 3.2 * std::cos(turn + 2.3), at.y + 3.2 * std::sin(turn + 2.3), 2.5);
+        }
+        // Where they were dragged: a boulder in the corner of a field, against its hedge, at
+        // four corners far from any road and from each other.
+        std::vector<std::pair<double, std::pair<double, double>>> corners;
+        for (const std::pair<double, double>& node : g.field_nodes) {
+            int fields = 0;
+            for (const int dx : {-1, 0})
+                for (const int dy : {-1, 0}) {
+                    const int tx = static_cast<int>(node.first / 8) + dx;
+                    const int ty = static_cast<int>(node.second / 8) + dy;
+                    if (tx >= 0 && ty >= 0 && tx < kW && ty < kH && (Gen::tilled(g.ground_at(tx, ty)) || g.ground_at(tx, ty) == Ground::Pasture)) ++fields;
+                }
+            if (fields >= 3 && g.hard_dist(node.first, node.second, false) > 30.0 && g.tdist(node.first, node.second) > 24.0) corners.push_back({hash01(static_cast<int>(node.first), static_cast<int>(node.second), 55), node});
+        }
+        std::sort(corners.begin(), corners.end());
+        std::vector<std::pair<double, double>> taken;
+        for (const auto& c : corners) {
+            if (taken.size() >= 4) break;
+            bool near = false;
+            for (const auto& tk : taken) near = near || std::hypot(tk.first - c.second.first, tk.second - c.second.second) < 110.0;
+            if (near || !g.stone(1, c.second.first, c.second.second, 4.5, true)) continue;
+            taken.push_back(c.second);
+            const Gen::Stone at = g.stones.back();
+            g.stone(0, at.x, at.y, 3.5, true);
+        }
+        std::printf("stones: %d laid; boulders in %d field corners\n", static_cast<int>(g.stones.size()), static_cast<int>(taken.size()));
+    });
+
     // ---- 14. Lines and trains ----------------------------------------------------------
     const u32 express_line = g.run(cmd::create_line(), "line").id;
     g.run(cmd::set_name(2, express_line, "Valley Circle"), "name");
@@ -2910,6 +3077,8 @@ int main(int argc, char** argv) {
         int in_yard = 0;
         int inside = 0;
         std::map<std::string, int> small; // dogs, hens, perched birds
+        int stone_count[3] = {0, 0, 0};
+        int misplaced = 0;
         for (u32 i = 0; i < m.objects.slot_count(); ++i) {
             if (!m.objects.alive_at(i)) continue;
             const MapObject& o = m.objects.at(i);
@@ -2927,7 +3096,7 @@ int main(int argc, char** argv) {
                 // a figure or a churn, 0.7 m for a lamp, a tree, a cart. The track's own furniture
                 // lies in the gauge by design; the footbridge and the goods shed are passed through.
                 const bool belongs = id == "prop_rail_crossing_deck" || id == "prop_rail_buffer_stop" || id == "goods_shed_a" || id == "footbridge_a" || id.rfind("weir", 0) == 0 || id.rfind("bridge_", 0) == 0;
-                const bool as_box = (type.flags & (kObjBlocks | kObjEdge)) != 0 || type.category == ObjCategory::Structure || id.rfind("prop_rail_", 0) == 0;
+                const bool as_box = (type.flags & (kObjBlocks | kObjEdge)) != 0 || type.category == ObjCategory::Structure || id.rfind("prop_rail_", 0) == 0 || id.rfind("rock_", 0) == 0;
                 Gen::Box box;
                 if (as_box) box = g.box_of(type);
                 else box.lo[0] = box.lo[1] = box.hi[0] = box.hi[1] = 0.0, box.hi[2] = 2.0;
@@ -2941,6 +3110,33 @@ int main(int argc, char** argv) {
             if ((type.flags & (kObjBlocks | kObjEdge | kObjOnWater)) == 0 && (m.tile(tx, ty).flags & kTileBlocked) != 0 && type.category != ObjCategory::Nature && id != "goods_shed_a" && id != "footbridge_a") {
                 std::printf("  INSIDE A BUILDING'S TILE: %s at (%.1f, %.1f)\n", id.c_str(), x, y);
                 ++inside;
+            }
+            if (id.rfind("rock_", 0) == 0) {
+                // A stone lies where stones lie. Big ones: rough ground or a gravel bar, or a
+                // tilled field's corner against its hedge; never in water, hay or a crop, never
+                // on a verge. The ford's are the two flat ones only.
+                const int size = id[5] == 'a' ? 0 : (id[5] == 'b' ? 1 : 2);
+                const Ground gr = g.ground_at(tx, ty);
+                const bool ford = tx == 44 && ty >= 37 && ty <= 40 && std::fabs(x - 352.75) < 0.6;
+                ++stone_count[size];
+                const char* wrong = nullptr;
+                if (gr == Ground::Water) wrong = "in the water";
+                else if (ford && id != "rock_a" && id != "rock_a2") wrong = "not a stepping stone";
+                else if (!ford && !Gen::rough(gr) && !(Gen::tilled(gr) && g.fence_dist(x, y) < Gen::stone_r(size) + 2.3)) wrong = "in a field, away from its edge";
+                else if (!ford && size > 0 && g.hard_dist(x, y, false) < Gen::stone_r(size) + 2.5) wrong = "on a verge";
+                for (u32 k = 0; k < i && wrong == nullptr; ++k) {
+                    if (!m.objects.alive_at(k)) continue;
+                    const MapObject& other = m.objects.at(k);
+                    const std::string& oid = g.content->objects[other.type].id;
+                    if (oid.rfind("rock_", 0) != 0) continue;
+                    const double apart = std::hypot(other.x_mm / 1000.0 - x, other.y_mm / 1000.0 - y);
+                    if (apart < Gen::stone_r(size) + Gen::stone_r(oid[5] == 'a' ? 0 : (oid[5] == 'b' ? 1 : 2))) wrong = "in another stone";
+                    else if (oid == id && apart < (ford ? 1.0 : 6.0)) wrong = "beside its twin";
+                }
+                if (wrong != nullptr) {
+                    std::fprintf(stderr, "mapgen: %s at %.1f, %.1f lies %s\n", id.c_str(), x, y, wrong);
+                    ++misplaced;
+                }
             }
             if (id.rfind("person_", 0) == 0) {
                 ++people;
@@ -2967,6 +3163,7 @@ int main(int argc, char** argv) {
         std::printf("  %d free-standing things stand inside a building's own tile\n", inside);
         std::printf("  %d people; %d cut off; %d stand on platform 2, which a walker reaches only over the footbridge at (176, 172) or across the rails;\n  %d stand on a tile that carries track and is neither a platform nor a crossing (a yard is not walked across any more)\n", people, cut_off, on_platform2, in_yard);
         for (const auto& kv : small) std::printf("  %d %s\n", kv.second, kv.first.c_str());
+        std::printf("  stones: %d low, %d boulders, %d great; %d lie where a stone would not\n", stone_count[0], stone_count[1], stone_count[2], misplaced);
         // Herds: animals of one kind within 24 m of each other.
         int herds = 0;
         for (std::size_t i = 0; i < beings.size(); ++i) {
@@ -3063,7 +3260,7 @@ int main(int argc, char** argv) {
             }
             std::printf("  (about 6 in 100 fenced lengths are left out as gaps, and hedges and walls have gates: see lay_boundaries)\n");
         }
-        g.failures += fouls + inside + approach_fouls + cut_off + in_yard; // a map with something in a train's way or inside a house, or a figure nobody can walk to, is not written
+        g.failures += fouls + inside + approach_fouls + cut_off + in_yard + misplaced; // a map with something in a train's way or inside a house, or a figure nobody can walk to, is not written
     }
 
     if (g.failures != 0) {

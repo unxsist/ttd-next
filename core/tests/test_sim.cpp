@@ -1,5 +1,6 @@
 // Trains, determinism, snapshots, map files and the golden replay.
 #include <algorithm>
+#include <cmath>
 
 #include "test_util.h"
 
@@ -605,6 +606,38 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
     WB_EXPECT_EQ(on_rails, 0);
     WB_EXPECT(at_work >= 12);
     WB_EXPECT(washing >= 5);
+    // Stones lie where stones lie. The ford (tiles (44, 37..40)) is crossed on the two low
+    // flat-topped stones only, a stride apart; no stone stands in the water; no two stones lie
+    // in one another, and no stone has its twin beside it.
+    int stepping = 0;
+    int stones_wrong = 0;
+    const auto stone_r = [](const std::string& sid) { return sid[5] == 'a' ? 0.65 : (sid[5] == 'b' ? 1.25 : 1.95); };
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const std::string& oid = w.content->objects[o.type].id;
+        if (oid.rfind("rock_", 0) != 0) continue;
+        const i32 tx = o.x_mm / kTileMm;
+        const i32 ty = o.y_mm / kTileMm;
+        if (static_cast<Ground>(m.tile(tx, ty).ground) == Ground::Water) ++stones_wrong;
+        const bool ford = tx == 44 && ty >= 37 && ty <= 40 && o.x_mm > 352000 && o.x_mm < 353500;
+        if (ford) {
+            ++stepping;
+            if (oid != "rock_a" && oid != "rock_a2") ++stones_wrong;
+        }
+        for (u32 k = 0; k < i; ++k) {
+            if (!m.objects.alive_at(k)) continue;
+            const MapObject& other = m.objects.at(k);
+            const std::string& kid = w.content->objects[other.type].id;
+            if (kid.rfind("rock_", 0) != 0) continue;
+            const double apart = std::hypot((other.x_mm - o.x_mm) / 1000.0, (other.y_mm - o.y_mm) / 1000.0);
+            if (apart < stone_r(oid) + stone_r(kid)) ++stones_wrong;
+            if (kid == oid && apart < (ford ? 1.0 : 6.0)) ++stones_wrong;
+            if (ford && apart < 1.2) ++stones_wrong; // a stride apart, not a causeway
+        }
+    }
+    WB_EXPECT(stepping >= 14 && stepping <= 22);
+    WB_EXPECT_EQ(stones_wrong, 0);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 997336,
+ "bytes": 1028312,
  "problems": [],
  "notes": "Animated (vertex animation): a sheep lying down, chewing the cud. One mesh, faces -Y, origin on the ground under her. The .glb is frame 0; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "a sheep lying down, chewing the cud",

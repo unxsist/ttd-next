@@ -24,6 +24,8 @@ struct WAYBILL_API FWbWeatherInstance
 	// Below -500 = not set: the asset's own (WxGround). A bridge pier's origin is at the deck, and only
 	// whoever places it knows how far below that the water stands: the wet band and the green start there.
 	float Ground = -1000.0f;
+	// The line is water (not dry ground): a dark wet band a hand or two above it, green at and under the surface.
+	bool bInWater = false;
 };
 
 namespace WbWeather

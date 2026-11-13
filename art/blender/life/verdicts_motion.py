@@ -45,24 +45,24 @@ VERDICTS = {
     "person_man_a": ("good", "The reference walk: heel strike, a nearly straight standing leg, push-off from the toe, arms counter-swinging. Idle checks his watch; talk gestures with one hand; step_up takes the rail."),
     "person_man_b": ("good", "A slower, heavier walk than man_a, leaning into it, the arms swinging less. In idle a hand comes up to scratch; talk turns his head to the listener and makes the points with his hands."),
     "person_man_c": ("good", "The longest, briskest stride on the platform; the parcel hangs steady in one hand while the other arm swings. A hand to his boater in idle."),
-    "person_woman_a": ("good", "Short quick steps under a long skirt that swings with the stride; a hand goes to her hat in idle. In step_up the skirt bells out more than cloth would."),
-    "person_woman_b": ("good", "Carries the furled umbrella down by her side; in idle a hand goes to her coat."),
-    "person_woman_c": ("good", "The basket hangs steady from one hand; in idle the other goes to her hip. A pale patch on the apron (a bake flaw) shows close up."),
-    "person_child_a": ("good", "Quick small steps; the run has a real flight phase and pumping arms; never still in idle."),
+    "person_woman_a": ("good", "Short quick steps under a long skirt that hangs from her waist: the knee pushes the front of it forward, the hem follows late and stays off the ground. A hand goes to her hat in idle. In step_up the raised knee tents the front of the skirt and the back hangs."),
+    "person_woman_b": ("good", "Carries the furled umbrella down by her side; in idle a hand goes to her coat. The long coat and the dress under it hang and swing as two layers."),
+    "person_woman_c": ("good", "The basket hangs steady from one hand; in idle the other goes to her hip. Skirt and apron hang together and swing with the step. (The pale patch on the apron was the first pass's wash leaving convex cloth bright: gone with the wash.)"),
+    "person_child_a": ("good", "Quick small steps; the run has a real flight phase and pumping arms, and her dress flies out behind the knees; never still in idle. She climbs the same 0.30 m step as the adults, with more of a climb."),
     "person_child_b": ("good", "The boy's run is the fastest thing on the platform (2.9 m/s); his idle is the most restless."),
-    "person_stationmaster_a": ("good", "A measured walk with little arm swing; in idle he stands very upright and takes out his watch."),
-    "person_guard_a": ("good", "The wave reads from the game camera: the flag goes up, swings from side to side above his head and comes down, his head following the train. The flag is a stiff sheet: it does not flutter."),
+    "person_stationmaster_a": ("good", "A measured walk with little arm swing, the tails of his frock coat following the legs late; in idle he stands very upright and takes out his watch."),
+    "person_guard_a": ("good", "The flag is cloth: it hangs limp from the stick by his side, flies out when he swings it above his head and falls again, with a ripple running out to the fly. The wave reads from the game camera; his head follows the train."),
     "person_porter_a": ("good", "Walks behind the truck with both hands on its rail, the truck leant back on its wheels, which turn by exactly the ground covered. Waiting, the truck stands on its toe plate with his hand on it."),
     "person_seated_a": ("good", "Head down on his paper most of the time, a look round, a shift of his weight, a foot that moves. Small movements, as they should be; he needs a bench under him."),
     "person_seated_b": ("good", "Hands on the bag in her lap; breathes, looks round, shifts her weight."),
     "person_driver_a": ("good", "drive: the body rides the cart's jolts and the hands work the reins. sit: the same man waiting on his seat."),
     "person_traveller_a": ("good", "Walks leaning a little away from the suitcase, which swings less than the free arm. step_up takes the rail with the free hand."),
-    "person_traveller_b": ("good", "Her bag on the right, short steps, the skirt swinging."),
+    "person_traveller_b": ("good", "Her bag on the right, short steps, the skirt hanging and swinging. In step_up the bag hangs into the skirt the knee has pushed out."),
     "person_labourer_a": ("good", "Thrust into the heap, lever, lift, turn and throw to the left. In idle the shovel stands on the ground under his right hand and the left wipes his brow."),
-    "person_smith_a": ("good", "Three blows, the iron turned, a look at it; the left hand holds the work. He stays at his anvil: one clip."),
+    "person_smith_a": ("good", "Three blows, the iron turned, a look at it; the left hand holds the work and his leather apron swings with him. He stays at his anvil: one clip."),
     "person_farmhand_a": ("good", "Lifts the blade, chops in ahead and draws back, three times, then a breath. In idle he rests on the hoe."),
     "person_mower_a": ("good", "One long stroke from right to left with the whole trunk, back with the blade lifted, a short step with each foot: 0.63 m of ground a loop."),
-    "person_angler_a": ("good", "Holds the rod out, corrects it a little, lifts the tip once a loop. There is no line or float: the rod alone has to say it."),
+    "person_angler_a": ("good", "Holds the rod out, corrects it a little, lifts the tip once a loop. A line runs from the tip to a float on the water 0.30 m below his feet, about 3 m out; the float bobs and is drawn in when the tip lifts. On a bank of another height the float will sit wrong: see water_below_m."),
     "animal_cow_a": ("good", "Black and white, the patches wrapping the sides as hide does; the spine a ridge above the ribs, hook bones, a flat rump, the paunch. Idle: head up, chewing, a look round, ears and tail at the flies, a hind leg rested. Graze: the muzzle works an arc and tears, a foreleg steps. A four-beat walk. The legs are plain cylinders close up."),
     "animal_cow_a_brown": ("good", "As cow_a on her own clock."),
     "animal_cow_b": ("good", "The grazer: the .glb stands head down."),
@@ -78,24 +78,30 @@ VERDICTS = {
     "animal_duck_a": ("good", "Dabble is the best clip here: tips up, tail in the air, feet paddling, wobbles, comes back. Swim rocks and paddles; the waddle rolls."),
     "animal_hen_a": ("good", "Pecks in quick jabs, scratches with one foot, looks round; the walk thrusts the head with each step; the new idle stands and looks with jerks of the head that hold, shifts a foot, shakes her feathers. Her plumage is smooth paint close up."),
     "animal_rook_a": ("far only", "The wingbeat has a leading inner wing and a following hand; glide holds the wings up and banks a little; perch folds them and looks about. Close up the wings are planks."),
-    "animal_starling_a": ("far only", "A fast flicker of wings, which is all a starling is from the game camera. Baked at 30 fps it flaps 6 times a second, half the real rate."),
+    "animal_starling_a": ("far only", "Flies as a starling does: wings beating ten times a second (as fast as 30 frames a second can show; the bird's own rate is eleven or twelve), in bursts with the wings shut between them, rising on the burst and dipping through the pause. Looked at frame by frame: up, half, down. Close up its wings are planks."),
     "prop_life_washing_a": ("good", "Each piece swings out with the gusts, late at its hem, ripples run across it and the corners flutter; the sheet is slow, the small cloth flies."),
 }
 
 NOT_GOOD_ENOUGH = """
 ## What is still not good enough
 
-1. **Right up close, people are still game figures, not photographs.** 2,900 triangles and a 512 texture: the face is the planes
-   of a head with eyes, brows and a mouth laid on, the hands are mittens. From the game camera and the near camera they read as
-   people; with the player's nose on them they do not. That needs a second, denser mesh for the nearest zoom, not more paint.
-2. **Cloth follows the body, it does not lag behind it.** Skirts, coat tails and aprons bend with the legs through the skin
-   weights; there is no secondary motion (a hem that arrives late, a coat that flaps). The woman's step_up shows it: the skirt
-   bells out like a solid.
-3. **The horses and the dog are first-pass sculpts.** Their movement is right; their bodies are not good enough close up.
-4. **No transitions.** Every clip is a loop (step_up apart). There is no start or stop of a walk, no sitting down or getting up,
-   no cow lying down, no bird taking off or landing: the engine has to cut or cross-fade between clips, and should do it where
-   the poses are near each other (a walk's mid-stance to idle, graze to idle with the head coming up is the worst case).
-5. **Judged as frames, not as film.** See "How it was judged". Someone should watch the films before this is called done.
-6. Small things: the guard's flag is stiff; the angler has no line; a pale patch on `person_woman_c`'s apron; there is no lying
-   sheep and the hen has no standing idle; talk clips are not paired (two talkers do not take turns).
+1. **At the nearest zoom people are game figures, not photographs.** The portraits (`motion/<id>_face.jpg`, three metres away) show
+   it plainly: a head that is planes with eyes, brows and a mouth laid on, texture edges that stair-step at collar and cuff, a tie
+   that is a bar of colour. Hands are now hands (a palm, four fingers a little curled, a thumb) and head and hands get about
+   twice the mesh density of the rest out of the same 3,000 triangles; a nose tip, lips and cheekbones were tried and came out
+   as lumps at this voxel size, so they were taken back. A face that holds at three metres needs its own finer sculpt and more
+   triangles than the guideline allows a figure: a second, denser mesh for the nearest zoom, or a higher ceiling for the dozen
+   people who stand on platforms. That is a decision, not a detail.
+2. **Cloth is a model of cloth, not a simulation.** A skirt hangs from the waist and is pushed by the legs; it does not wrap
+   round them, crease at the knee or keep its length exactly (pushed far out, as in step_up, it stretches). Coat tails and aprons
+   are still carried by the thighs and only follow through. A bag or basket hangs through a skirt that is pushed out past it.
+3. **The harness is shape and paint.** Collar, hames, saddle and traces are sculpted; girth, breeching, back strap and bridle are
+   painted bands; there are no buckles and no reins, and the traces end at the shaft tugs whether or not there is a cart.
+4. **Animals close up:** cattle, sheep and the grey horse have plain cylinders for lower legs; the hen and the duck are smooth
+   paint where feathers should be; rook and starling have plank wings. From the game camera none of this shows.
+5. **No transitions.** Every clip is a loop (step_up apart). There is no start or stop of a walk, no sitting down or getting up,
+   no cow lying down, no bird taking off or landing: the engine has to cut or cross-fade between clips.
+6. **Judged as frames, not as film.** See "How it was judged". The films are on the build PC for a human eye.
+7. Small things: talk clips are not paired (two talkers do not take turns); the float is only right on a bank 0.30 m above the
+   water; the lying sheep shows a hind foot on one side only.
 """

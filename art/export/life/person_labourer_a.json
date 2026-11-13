@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2359,
-   -0.634,
-   -0.0119
+   -0.2366,
+   -0.635,
+   -0.0118
   ],
   "max": [
-   0.2662,
-   0.1954,
-   1.6626
+   0.2664,
+   0.196,
+   1.662
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_labourer_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 759340,
+ "bytes": 765412,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a yard labourer in shirt sleeves with a shovel",
@@ -31,18 +31,18 @@
  "vat": {
   "pos": "person_labourer_a_vat_pos.exr",
   "nrm": "person_labourer_a_vat_nrm.png",
-  "verts": 1454,
+  "verts": 1449,
   "rows": 338,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.4179,
-    -0.8143,
-    -0.0232
+    -0.4161,
+    -0.8156,
+    -0.0219
    ],
    "max": [
-    0.5924,
-    0.7336,
+    0.5926,
+    0.7335,
     1.7242
    ]
   },
@@ -63,7 +63,7 @@
     "frames": 240,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.007,
+     "max": 0.011,
      "mean": 0.0
     }
    }

@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.1655,
+   -0.1649,
    -0.1767,
-   -0.012
+   -0.0121
   ],
   "max": [
-   0.2064,
-   0.1886,
-   1.275
+   0.2059,
+   0.1894,
+   1.2749
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2899,
+ "tris": 2889,
  "materials": [
   "m_person_child_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 652552,
+ "bytes": 702432,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a girl of about eight in a blue dress with a white pinafore and a straw hat",
@@ -31,19 +31,19 @@
  "vat": {
   "pos": "person_child_a_vat_pos.exr",
   "nrm": "person_child_a_vat_nrm.png",
-  "verts": 1454,
+  "verts": 1449,
   "rows": 292,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.2778,
-    -0.8262,
-    -0.0135
+    -0.2733,
+    -0.8459,
+    -0.0134
    ],
    "max": [
-    0.3421,
-    0.4599,
-    1.5787
+    0.3417,
+    0.4581,
+    1.5783
    ]
   },
   "clips": [
@@ -53,8 +53,8 @@
     "frames": 190,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.025,
-     "mean": 0.001
+     "max": 0.009,
+     "mean": 0.0
     }
    },
    {
@@ -65,8 +65,8 @@
     "stride_m": 0.8923,
     "speed_mps": 1.115,
     "foot_slide_cm_per_frame": {
-     "max": 0.098,
-     "mean": 0.008
+     "max": 0.072,
+     "mean": 0.01
     }
    },
    {
@@ -77,7 +77,7 @@
     "stride_m": 1.6061,
     "speed_mps": 2.677,
     "foot_slide_cm_per_frame": {
-     "max": 0.115,
+     "max": 0.125,
      "mean": 0.015
     }
    },

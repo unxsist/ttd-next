@@ -35,18 +35,29 @@ def clip(name, n, make, loop=True, stride=None, face=False, slide=True, before=N
 
 
 def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", extra=None, pinned=(), smooth=4, category="life", tex=512,
-            wash=0.75, weather=0.6, foot="none", sole_h=0.045, soft_floor=0.008, after=None, shape=None):
+            wash=0.28, weather=0.6, foot="none", sole_h=0.045, soft_floor=0.008, after=None, shape=None, keep=(), cage=None):
     """Finishes one animated asset: game mesh, textures, skin weights, every clip baked to the vertex textures, the export with its vat block.
       F       the field the figure was sculpted from (parts tagged with bones)
       R       the rig: R.solve(pose) -> bone transforms, R.reach_err
       clips   [clip(...)]
       feet    skin names of the parts that stand on the ground (their lowest vertices are checked for sliding and kept rigid)
       pinned  further skin names whose vertices are never smoothed (rigid things: a trolley, a wheel)
+      wash    how much of the first pass's painter's wash is left (it darkened every flat and left convex forms bright: a bust or an apron over a
+              hip came out as a pale patch on a grey garment). 0.28: only real creases keep a little shade
+      keep    bone names whose parts get about twice the mesh density of the rest, out of the same triangle count
       shape   fn(P, clip, ctx) -> P, called on the skinned frames before anything follows through (cloth.skirt for a figure in a skirt)
       after   fn(P, clip, ctx) -> P: the last word on a clip's frames (cloth that is pushed by the legs, a fishing line); ctx has V, owner, F, R,
               the solved bone transforms of every frame ("T") and the soft tags
     Parts tagged soft (hair, cloth) follow through: cloth.follow."""
-    low = C.game_mesh(high, tris, aid)
+    if keep:            # the bones whose parts keep more of the mesh (a head, the hands): the same triangle count, spent where the eye goes
+
+        def kept(Vh):
+            own = F.owner_at(F.to_field(Vh))
+            names = np.array([p_["skin"] if isinstance(p_["skin"], str) else "" for p_ in F.parts], dtype=object)
+            return np.isin(names[own], list(keep)).astype(np.float32)
+        low = C.game_mesh(high, tris, aid, keep=kept)
+    else:
+        low = C.game_mesh(high, tris, aid)
 
     def ready(ob):
         def pin(V, owner):
@@ -105,7 +116,7 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
         shapes.remove(high)
         return low
     return C.finish(aid, category, low, [high], sculpt=True, tex=tex, notes=notes, extra=extra, ground=False, wash=wash, edge=0.0, weather=weather, foot=foot,
-                    on_ready=ready)
+                    on_ready=ready, cage=cage)
 
 
 def soles(F, V, owner, skin_name, tol=0.014):
@@ -135,14 +146,15 @@ def build(spec):
             P = h(P, c, ctx)
         return P
     return animate(aid, high, info["field"], H, figure.HUMAN_BONES + extra_bones, spec["clips"], ("foot_l", "foot_r"), tris=spec.get("tris", 2900), k=H.k,
-                   extra=extra, pinned=extra_bones, smooth=spec.get("smooth", 4), wash=spec.get("wash", 0.75), weather=spec.get("weather", 0.6),
-                   notes=spec.get("notes", ""), shape=shape, after=spec.get("after"))
+                   extra=extra, pinned=extra_bones, smooth=spec.get("smooth", 4), wash=spec.get("wash", 0.28), weather=spec.get("weather", 0.6),
+                   notes=spec.get("notes", ""), shape=shape, after=spec.get("after"), keep=spec.get("keep", ("head", "hand_l", "hand_r")), cage=0.03)
 
 
-def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=True):
+def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=True, portrait=False):
     """One frame per figure: a row of posed copies per clip, seen from the side through a long lens, on the review stage (real grass, evening sun).
     Walks in profile; clips marked `face` are turned to the camera. side=True shows every row in profile (animals). tall: the subject's height,
-    which sizes the frame. far: also the same rows from the game camera (<id>_far.jpg), which is where the game shows them."""
+    which sizes the frame. far: also the same rows from the game camera (<id>_far.jpg), which is where the game shows them. portrait: also
+    one figure from three metres, hat to mid-thigh (<id>_face.jpg): the nearest a player's camera comes, for judging a face and the hands."""
     for aid in ids:
         if aid not in KEEP:
             continue
@@ -170,6 +182,19 @@ def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=Tr
             traceback.print_exc()
         for o in made:
             shapes.remove(o)
+        if portrait:
+            name, P, face, dense = kept[0]
+            one = rig.strip_objects(ob, P, [0], 1.0, origin=(0.0, 0.0, 0.0), along=(0, -1, 0), yaw=-90.0 + 28.0)        # a little turned, as a portrait is
+            C.hide(ob)
+            bpy.context.view_layer.update()
+            try:
+                stage.shoot(one, wb.out("strips", aid + "_face.jpg"), (3.3, 85.0, 5.6, 6.0), (0.0, 0.0, 0.615 * tall), az=270.0, res=(1300, 1300), samples=64,
+                            sun=dict(sun_az=232.0, sun_el=24.0))
+            except Exception:  # noqa: BLE001
+                import traceback
+                traceback.print_exc()
+            for o in one:
+                shapes.remove(o)
 
 
 # ---------------------------------------------------------------- the cast
@@ -334,7 +359,7 @@ def main():
     if "strips" in C.ARGS:
         opts = {spec["id"]: spec.get("strip", {}) for spec in CAST}
         for aid in done:
-            strips([aid], **opts.get(aid, {}))
+            strips([aid], portrait="portrait" in C.ARGS, **opts.get(aid, {}))
 
 
 if __name__ == "__main__":

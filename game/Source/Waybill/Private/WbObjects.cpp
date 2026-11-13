@@ -6,6 +6,7 @@
 #include "WbTerrain.h"
 #include "WbTune.h"
 #include "WbWeather.h"
+#include "WbRailSite.h"   // rail (site fit): the water line of what stands in water
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -192,6 +193,8 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		FWbWeatherInstance Weather = Info->Category == TEXT("rolling") ? WbWeather::ForVehicle(*Info, P.Seed) : WbWeather::ForPlaced(*Info, P.Pos, NearWater);
 		if (P.Age >= 0.0f) { Weather.Age = P.Age; }
 		if (P.Soot >= 0.0f) { Weather.Soot = P.Soot; }
+		// rail (site fit): whatever stands in water is told where the water is: the wet band and the green of its weathering (WbRailSite.h)
+		const bool bInWater = WbSite::WaterLine(*Info, FVector2D(P.Pos.X, P.Pos.Y), Ground, Terrain, Weather);
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
 		Main.Seeds.Add(P.Seed);
@@ -281,6 +284,28 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		{
 			AddPart(Part.Mesh, Part.Kind, Part.At, Part.Axis, Part.Json, Transform);
 		}
+		// >>> rail (site fit): parts an asset has on land only (a stone's grass collar, "land_only_parts"): never in
+		// water. Grass, so drawn like foliage, but it does not go with the leaves in autumn.
+		const TArray<TSharedPtr<FJsonValue>>* LandOnly = nullptr;
+		if (!bInWater && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("land_only_parts"), LandOnly))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *LandOnly)
+			{
+				const TSharedPtr<FJsonObject> J = V->AsObject();
+				UStaticMesh* PartMesh = J.IsValid() ? Assets.LoadMesh(FName(*J->GetStringField(TEXT("mesh")))) : nullptr;
+				if (!PartMesh) { continue; }
+				FVector At = FVector::ZeroVector;
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
+				FBatch& B = Batches.FindOrAdd(PartMesh);
+				B.Transforms.Add(FTransform(FWbAssets::AssetToUE(At)) * Transform);
+				B.Seeds.Add(P.Seed);
+				B.Weather.AddDefaulted();
+				B.bSeasonal = true;
+				B.bEvergreen = true;
+			}
+		}
+		// <<< rail
 	}
 
 	for (auto& Pair : Batches)

@@ -124,7 +124,7 @@ PAINT = {
     "bird_dark": ((0.07, 0.07, 0.085), 0.70, 0.0, 0.5),
     # faces (added after the first pass: new names go at the end, so the indices baked into older assets stay what they were)
     "eye": ((0.12, 0.085, 0.07), 0.45, 0.0, 0.6),
-    "lip": ((0.60, 0.37, 0.34), 0.60, 0.0, 0.75),
+    "lip": ((0.66, 0.44, 0.40), 0.62, 0.0, 0.75),
     "newsprint": ((0.74, 0.72, 0.64), 0.92, 0.0, 1.0),
     "print": ((0.47, 0.46, 0.43), 0.92, 0.0, 1.0),
 }
@@ -412,10 +412,33 @@ class Field:
         return ob
 
 
-def game_mesh(high, tris, name):
-    """The decimated game mesh of a sculpt, made watertight again: collapse decimation sometimes leaves a lone vertex or a small hole."""
+def game_mesh(high, tris, name, keep=None, keep_density=1.9):
+    """The decimated game mesh of a sculpt, made watertight again: collapse decimation sometimes leaves a lone vertex or a small hole.
+    keep: fn(V) -> 0..1 over the high poly's vertices: where it is 1 (a head, the hands) the mesh ends up `keep_density` times as dense as an even
+    decimation would leave it, and the rest pays for that out of the same triangle count."""
     import bmesh
-    low = sdf.low_from_high(high, tris, name)
+    if keep is None:
+        low = sdf.low_from_high(high, tris, name)
+    else:
+        low = shapes.duplicate(high, name)
+        sdf.decimate(low, int(tris * keep_density))                 # evenly, to the density the kept parts will have
+        thin = 1.0 - np.clip(np.asarray(keep(shapes.verts_of(low)), np.float32), 0.0, 1.0)
+        vg = low.vertex_groups.new(name="thin")                     # the decimate modifier collapses what is in its group first
+        for w_ in np.unique(np.round(thin, 2)):
+            vg.add(np.flatnonzero(np.abs(thin - w_) < 0.006).tolist(), float(w_), "REPLACE")
+        for _ in range(4):
+            t = shapes.tri_count(low)
+            if t <= tris:
+                break
+            m = low.modifiers.new("dec", "DECIMATE")
+            m.decimate_type = "COLLAPSE"
+            m.ratio = tris / t * 0.997
+            m.use_collapse_triangulate = True
+            m.vertex_group = "thin"
+            m.vertex_group_factor = 1.0
+            compat.apply_modifier(low, m.name)
+        low.vertex_groups.clear()
+        low.data.shade_smooth()
     bm = bmesh.new()
     bm.from_mesh(low.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
@@ -864,8 +887,9 @@ BATCH = int(ARGS.get("batch", 8)) if "noreview" in ARGS else 1      # assets bak
 
 
 def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1.0, edge=0.5, anchors=None, parts=None, notes="", extra=None,
-           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True, weather=1.0, foot="ground", on_ready=None):
+           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True, weather=1.0, foot="ground", on_ready=None, cage=None):
     """Bakes, paints, joins untextured extras (glass_, emit_, foliage_ slots), checks and exports. Returns the game mesh object.
+      cage      metres the bake's cage stands outside the game mesh (default 1.2 % of the size, 1 to 2 cm)
       on_ready  fn(ob) -> dict or None, called when the textures are on the mesh and before the export: the animated assets pose the mesh,
                 bake their vertex textures there and return what goes into the sidecar (the "vat" block)
       low     the game mesh (one object, painted for hard-surface assets)
@@ -876,7 +900,7 @@ def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1
     low.data.name = asset_id
     QUEUE.append(dict(id=asset_id, category=category, low=low, highs=list(highs or []), tex=tex, sculpt=sculpt, wash=wash, edge=edge, anchors=anchors, parts=parts,
                       notes=notes, extra=extra, ground=ground, extras=list(extras), prefix=prefix, plan_kind=plan_kind, budget=budget, smooth=smooth, check=check,
-                      weather=weather, foot=foot, on_ready=on_ready))
+                      weather=weather, foot=foot, on_ready=on_ready, cage=cage))
     if BATCH > 1:
         hide([low] + list(highs or []) + list(extras))
     if len(QUEUE) >= BATCH:
@@ -898,7 +922,8 @@ def flush():
         try:
             hide([low], False)
             size = max(shapes.bounds([low])[1] - shapes.bounds([low])[0])
-            j["extrusion"] = max(0.01, min(0.02, size * 0.012))
+            j["extrusion"] = j.get("cage") or max(0.01, min(0.02, size * 0.012))           # cage: how far outside the game mesh the bake starts looking
+            #                                                 (where decimation cut a rounded form short by more than this, the bake finds nothing: a pale patch)
             if j["check"]:
                 lo, hi = shapes.bounds([low])
                 plan = {"asset": j["id"], "budget_tris": j["budget"] or wb.TRI_CEILING.get(j["category"], 8000),

@@ -20,7 +20,7 @@ FEET = tuple(l + "_foot" for l in quad.LEGS)
 TALL = {}          # asset id -> (height for the strip's frame, spacing, profile?)
 
 
-def quadruped(aid, sculpt, clips, about, tris=2950, tall=1.6, spacing=3.0, sole_h=0.05, k=None, weather=1.0, wash=0.8, tex=512, notes="", slide=(0.34, 0.30), poles=None,
+def quadruped(aid, sculpt, clips, about, tris=2950, tall=1.6, spacing=3.0, sole_h=0.05, k=None, weather=1.0, wash=0.3, tex=512, notes="", slide=(0.34, 0.30), poles=None,
               **extra):
     def make():
         high, info = sculpt()
@@ -55,12 +55,12 @@ def sheep(aid, seed, about, first="graze", graze_n=200, walk_n=27, trot_n=14, id
              "trot": clip("trot", trot_n, lambda Q, st: quad.gait(Q, trot_n, st, "trot", seed=seed, tail=8.0, bob=0.016), stride=1.75),
              "idle": clip("idle", idle_n, lambda Q, st: quad.stand(Q, idle_n, seed=seed, tail=8.0, head_up=0.06))}
         return [c[first]] + [v for k_, v in c.items() if k_ != first]
-    return quadruped(aid, lambda: quad.sculpt_sheep(seed), clips, about, tris=2300, tall=1.0, spacing=1.7, sole_h=0.03, wash=0.7)
+    return quadruped(aid, lambda: quad.sculpt_sheep(seed), clips, about, tris=2300, tall=1.0, spacing=1.7, sole_h=0.03, wash=0.3)
 
 
 def sheep_lying(aid, seed, about, n=260):
     return quadruped(aid, lambda: quad.sculpt_sheep(seed, lying=True), lambda Q: [clip("lie", n, lambda Q, st: quad.lie(Q, n, seed=seed, tail=8.0))], about, k=0.6, tris=2000,
-                     tall=0.8, spacing=1.7, wash=0.7,
+                     tall=0.8, spacing=1.7, wash=0.3,
                      notes="Animated (vertex animation): a sheep lying down, chewing the cud. One mesh, faces -Y, origin on the ground under her. The .glb is frame 0; "
                            "the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.")
 
@@ -72,7 +72,7 @@ def horse_harness(aid="animal_horse_a", seed=1, idle_n=230, walk_n=37):
                 clip("walk", walk_n, lambda Q, st: quad.gait(Q, walk_n, st, "walk", seed=seed, head_low=0.15, head_fwd=0.13, nose=(0.0, -0.72, -0.69), nod=0.055, bob=0.012,
                                                              tail=9.0, lift=0.085, lean=3.5, into=0.085, breakover=38.0), stride=1.16, pulling=True)]
     return quadruped(aid, lambda: horse.sculpt_horse("cart", seed), clips, "a bay cart horse in harness: collar and hames, traces, saddle, breeching, blinkers; white feathered legs",
-                     tris=2990, tall=2.2, spacing=3.4, sole_h=0.05, slide=(0.24, 0.22), weather=0.9, wash=0.7,
+                     tris=2990, tall=2.2, spacing=3.4, sole_h=0.05, slide=(0.24, 0.22), weather=0.9, wash=0.3,
                      notes="Animated (vertex animation): a heavy cart horse in harness, 1.68 m at the withers, faces -Y, origin on the ground 0.28 m behind the fore hooves "
                            "(as the first pass's horse). `walk` is the horse in draught: put it between the shafts and move cart and horse by stride_m per loop. The .glb is "
                            "frame 0 of `idle`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.")
@@ -83,7 +83,7 @@ def horse_field(aid, seed, about, graze_n=264, idle_n=216, walk_n=35):
         return [clip("graze", graze_n, lambda Q, st: quad.graze(Q, graze_n, seed=seed, reach=0.43, pitch=2.5, drop=0.02, tail=24.0, nose=(0.2, -0.30, -1.0), steps=2)),
                 clip("idle", idle_n, lambda Q, st: quad.stand(Q, idle_n, seed=seed, tail=24.0, chew=False, head_up=-0.04)),
                 clip("walk", walk_n, lambda Q, st: quad.gait(Q, walk_n, st, "walk", seed=seed, nod=0.06, tail=11.0, lift=0.09, head_low=0.06), stride=1.36)]
-    return quadruped(aid, lambda: horse.sculpt_horse("field", seed), clips, about, tris=2990, tall=2.0, spacing=3.4, sole_h=0.05, slide=(0.24, 0.22), weather=0.8, wash=0.7)
+    return quadruped(aid, lambda: horse.sculpt_horse("field", seed), clips, about, tris=2990, tall=2.0, spacing=3.4, sole_h=0.05, slide=(0.24, 0.22), weather=0.8, wash=0.3)
 
 
 def dog(aid="animal_dog_a", seed=2, trot_n=11, walk_n=18, sit_n=200, idle_n=170):
@@ -105,7 +105,7 @@ def bird(aid, kind, about, speed, flaps=3, fly_n=27, glide_n=110, perch_n=200, t
         clips = [clip("fly", fly_n, flight, stride=speed * fly_n / 30.0 / k, face=True, dense=kind != "rook"),
                  clip("glide", glide_n, lambda B, st: birds.glide(B, glide_n, seed=seed), stride=speed * 0.9 * glide_n / 30.0 / k, face=True),
                  clip("perch", perch_n, lambda B, st: birds.perch(B, perch_n, seed=seed), face=True)]
-        return actors.animate(aid, high, info["field"], B, birds.BIRD_BONES, clips, (), tris=tris, k=k, extra={"about": about, "wingspan": round(0.92 * k, 2)}, weather=0.0, wash=0.5,
+        return actors.animate(aid, high, info["field"], B, birds.BIRD_BONES, clips, (), tris=tris, k=k, extra={"about": about, "wingspan": round(0.92 * k, 2)}, weather=0.0, wash=0.3,
                               tex=256, notes="Animated (vertex animation): a bird, faces -Y. In `fly` and `glide` the origin is the middle of the body: put it in the air and move it "
                               "by stride_m per loop. In `perch` the origin is under its feet: put it on a ridge, a wire or a post. The .glb is frame 0 of `fly`; the clips are in "
                               "<id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.")
@@ -121,7 +121,7 @@ def duck(aid="animal_duck_a", seed=1, swim_n=120, dabble_n=180, waddle_n=16):
                  clip("dabble", dabble_n, lambda B, st: birds.dabble(B, dabble_n, seed=seed), slide=False),
                  clip("waddle", waddle_n, lambda B, st: birds.strut(B, waddle_n, st, seed=seed, roll=9.0, yaw=8.0, bob=0.012, lift=0.014), stride=0.13)]
         return actors.animate(aid, high, info["field"], B, birds.FOWL_BONES, clips, ("l_foot", "r_foot"), tris=800, k=1.0, extra={"about": "a mallard drake", "water": True}, weather=0.0,
-                              wash=0.55, tex=256, sole_h=0.012, notes="Animated (vertex animation): a mallard drake, faces -Y. In `swim` and `dabble` the origin is at the "
+                              wash=0.3, tex=256, sole_h=0.012, notes="Animated (vertex animation): a mallard drake, faces -Y. In `swim` and `dabble` the origin is at the "
                               "waterline (z = 0; the hull goes 5 cm below it): put it on the water and move it by stride_m per loop of `swim`. In `waddle` the origin is the ground. "
                               "The .glb is frame 0 of `swim`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.")
     TALL[aid] = (0.42, 0.62, True)
@@ -135,7 +135,7 @@ def hen(aid="animal_hen_a", seed=4, peck_n=210, walk_n=18, idle_n=190):
         clips = [clip("peck", peck_n, lambda B, st: birds.peck(B, peck_n, seed=seed), note="the right foot scratches the ground: its movement is meant, the left foot is planted"),
                  clip("walk", walk_n, lambda B, st: birds.strut(B, walk_n, st, seed=seed, roll=3.0, yaw=4.0, bob=0.04, lift=0.03), stride=0.17),
                  clip("idle", idle_n, lambda B, st: birds.fowl_idle(B, idle_n, seed=seed))]
-        return actors.animate(aid, high, info["field"], B, birds.FOWL_BONES, clips, ("l_foot", "r_foot"), tris=800, k=1.0, extra={"about": "a brown hen"}, weather=0.3, wash=0.6,
+        return actors.animate(aid, high, info["field"], B, birds.FOWL_BONES, clips, ("l_foot", "r_foot"), tris=800, k=1.0, extra={"about": "a brown hen"}, weather=0.3, wash=0.3,
                               tex=256, sole_h=0.012)
     TALL[aid] = (0.5, 0.62, True)
     return aid, make

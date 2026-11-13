@@ -7,7 +7,10 @@ All frames here are from the game on the build PC (2560 x 1440, reduced). Before
 (`f55a08f`) with the first build's placement. After: main's map of `730031d` with the artist's
 kits and weir, at this branch's head.
 
-**The check's total: 34 before ([before.txt](before.txt)), 0 after ([after.txt](after.txt)).**
+**The check's total: 34 before ([before.txt](before.txt)), 1 now ([after.txt](after.txt)).** It
+stood at 0 on the map of `730031d` and on the map with the remade stones (`64e8d10`); the one
+finding is new because the check was wrong about an asset, not because the map changed: see
+"The viaduct's south abutment" below.
 
 ## What changed
 
@@ -26,9 +29,11 @@ More of the after state: [the river bridge from the water](03_river_bridge_low_a
 [the lane over the road bridge](06_road_bridge_lane_after.jpg), the weir
 [one zoom step in](07_weir_game_in_after.jpg), [from the middle distance](08_weir_mid_after.jpg)
 and [close to](09_weir_close_after.jpg), [three crops of the fall half a second apart](12_weir_half_seconds.jpg),
-and [frames of a 47 s motion check](11_motion_sheet.jpg) (the weir from four distances, the
-express over the viaduct and the girder bridge and leaving past the platform ends; the
-recordings stay on the build PC, `C:\ttd\captures-rail\sitefit-motion` and `sitefit-wm`).
+and [frames of the 46 s motion check on the final map](11_motion_sheet.jpg) (the weir from the
+game camera, one zoom step in and the middle distance; the express over the viaduct from the
+film's low angle; the express coming off the viaduct between the south abutment's walls; the
+express running in, and how it stands at platform 1. The recording stays on the build PC:
+`C:\ttd\captures-rail\sitefit-motion\capture.mp4`).
 
 - **A bridge is chosen by its clearance.** For every bridge run the deck's height over the lowest
   ground or water under it is measured at every joint and mid-span, the kit whose range holds it
@@ -55,6 +60,81 @@ recordings stay on the build PC, `C:\ttd\captures-rail\sitefit-motion` and `site
   the stones); the bed is lowered under the stones; the water over it is described below.
 - **Rolling stock** is shown at half the age and soot its kind gives it (`wx.vehicle_age`,
   `wx.vehicle_soot` default 0.5, was 1): work-stained, in service.
+
+## Standing in water (third round)
+
+| | |
+|---|---|
+| A pier of the viaduct | ![](13_wet_band_arch_pier.jpg) |
+| A pier of the girder bridge | ![](14_wet_band_girder_pier.jpg) |
+| The ford's stepping stones | ![](15_stones_ford.jpg) |
+| The ford from the game camera | ![](16_ford_game.jpg) |
+| The weir's south end wall at the tail water | ![](19_weir_end_wall.jpg) |
+| Stones on the gravel bar by the weir's pool: on land, so with their collars | ![](17_stones_gravel_bar.jpg) |
+| A boulder and a low stone at a field's edge | ![](18_stones_field.jpg) |
+
+Also: [the pool below the weir](23_weir_pool.jpg), [the jetty](24_jetty.jpg),
+[the road bridge's foot](25_road_bridge_foot.jpg).
+
+- **Everything that stands in water is told where its water line is**, not only what the
+  lineside lays. The object renderer asks for every placement (`WbSite::WaterLine`, two marked
+  blocks in `WbObjects.cpp`): where the river's surface is at that spot, relative to the
+  object's origin; a weir piece takes its lower water from its sidecar's `water` block. The
+  line goes to the weathering as custom float 11, with a mark that it is water and not ground.
+- **The wet band is a formula in the weathering master** (`wb_weather.py`, marked), drawn only
+  on instances with a water line, so nothing that stands dry changes (the station building and
+  a platform face were shot before and after: the same). From the line
+  up: algae at the surface and under it, a dark glossy band for a hand or two, damp drawn on up
+  the stone and broken by the stone's own noise, a pale line of dried silt where the wet ends.
+  The recipe's stone classes are untouched.
+- **Collars.** A stone's `land_only_parts` (its grass collar) are drawn for instances on land
+  only. The ford's stepping stones stand in the water and have none (the last ones at each
+  bank, on dry sand, keep theirs); the stones on the gravel bars and in the fields have theirs.
+- **Shadows on the water were stair-stepped** from the game camera: a bridge's shadow on the
+  pond fell in steps a metre wide ([before](20_pond_shadow_before.jpg),
+  [after](07_weir_game_after.jpg)), and the same steps cut the foam below the weir into blocks.
+  Single layer water samples the shadow map unfiltered unless told otherwise:
+  `r.Water.SingleLayer.ShadersSupportVSMFiltering` and `r.Water.SingleLayer.VSMFiltering` are
+  on now (`DefaultEngine.ini`).
+
+## The viaduct's south abutment
+
+![](21_south_abutment_coach.jpg)
+
+The express comes off the viaduct onto the S-bend with **0.1 m or less between a coach and the
+west pillar's cap**. In the [view straight down](21_south_abutment_plan.jpg) the roof's edge
+passes 0.12 m from the cap; the footboards stand 4 cm further out at the cap's own height, and
+the check's sums put the body a few centimetres nearer still. I cannot say from the frames that
+a footboard does not touch. From the game camera it reads as rubbing.
+
+- The curve's tangent point lies north of the pillars: the map has the kink 16 m before the
+  abutment's face, the curve needs about 12 m of that, the walls run 6.6 m into the bank. The
+  kit's rule asks for 18.4 m. A coach passes the pillars about 0.35 m west of the bridge's
+  centre line.
+- The abutment's walls are 4.4 m apart as the contract says, but **the pillars' caps reach
+  0.37 m in over the track from each side**: 3.54 m between them, at the height of a coach's
+  solebar (measured on the exported mesh). A coach is 2.69 m wide over its footboards: 0.42 m
+  either side on straight track, 0.1 m or less here.
+- **The check passed this until now, and should not have**: it took the contract's 4.4 m for
+  the whole abutment. It knows the caps now (two boxes in the code until the sidecar carries
+  them: the asset contract, "Openings for the track") and reports the loading gauge 0.22 m
+  outside the way between them (the gauge is 0.15 m wider than a coach on each side).
+- Either of two changes clears it: the caps drawn back to the copings' line (then about 0.45 m
+  for the coach here, and no rule about straight track that a player would have to learn), or a
+  tile more of straight track before the bridge.
+
+## The express at platform 1
+
+| South end | North end |
+|---|---|
+| ![](22_stop_south_end.jpg) | ![](22_stop_north_end.jpg) |
+
+Platform 1 is 96 m with a ramp on its first and last tile; the express is 84.1 m and stops with
+its head at y 186. At the north end the engine's front stands 2 m out over the ramp, short of
+the starter signal and the water cranes: as it should. At the south end the last 2 m of the
+brake coach stand over the top of the ramp: the guard's end, its blank panel and the guard's
+own door, where the ramp has lost a quarter of its height at most. The luggage doors and every
+passenger door are over the level part. Nothing to fix.
 
 ## The check
 
@@ -126,11 +206,19 @@ in the asset contract.
   a heaving sheet with a cut edge, and there is no spray, no mist and no sound.
 - The foam below the weir is streaks of one kind; real foam also gathers in lines along eddies
   and against the banks.
-- The piers stand dark and damp in the water and carry moss, but there is no distinct wet band
-  or green line at the water: the water line now reaches the weathering (per instance), how
-  strongly the shared layer draws it there is its recipe's.
-- The weir's end pieces are placed by the map and drawn by the object renderer, which does not
-  give them a water line for their weathering.
+- **The viaduct's south abutment** (above): 0.1 m or less between a coach and the pillar's cap.
+- The wet band reads on sunlit stone and on the stones of the ford. On a pier's shaded side and
+  on the weir's north end wall (in the willows' shade all day) it is dark on dark and all but
+  invisible; on the jetty's dark piles it hardly shows.
+- The green at the water line is an even glow close to: it wants breaking up along its upper
+  edge (the algae's own noise is too fine for it).
+- The weir's end walls stop in the water: the tail pool runs round behind them for a metre
+  before the bank (the map puts both ends over level 2 water). From the game camera it is small.
+- The ferns on the weir's walls are flat dark cut-outs close to, and the seed heads of the
+  stones' collars show their card's edge.
+- A low stone (`rock_a2`) has a satellite with a dark hollow that reads as a hole in its side
+  at the ford.
+- The willows hide half the ford from the default camera bearing.
 - "The dark gap every 16 m" on the low arches' parapets is not a gap. The spans meet; each
   joint has a pilaster 0.9 m wide standing 0.2 m proud of the wall, and in the film's low
   evening sun, which shines almost along the bridge, its shadow falls as a dark band beside

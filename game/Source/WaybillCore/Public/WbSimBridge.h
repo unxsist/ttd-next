@@ -5,6 +5,7 @@
 #include "WbMapData.h"
 
 class FWbRailSim;
+class FWbUiSimHost;
 
 /** A transform from the simulation's presentation layer: map metres, x east, y north, z up. */
 struct FWbPose
@@ -105,6 +106,8 @@ public:
 	 * With a railway attached, the railway is the one consumer of the events (DrainEvents).
 	 */
 	void AttachRail(FWbRailSim& Rail);
+	/** The same for the interface: company, calendar and names are read from this simulation's snapshot. */
+	void AttachUi(FWbUiSimHost& Host);
 	/**
 	 * Where the frame lies between the last two ticks, for a snapshot taken at SnapshotTick:
 	 * 0 = the state one tick before the snapshot, 1 = the snapshot itself (see GetTrains).

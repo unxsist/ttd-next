@@ -8,3 +8,4 @@ Source/*/Private/WbNonce.gen.cpp
 
 # Written on the build PC by Tools/Editor/import_assets.py
 Content/Data/assets.json
+Content/Data/import_state.json   # what the importer has imported from which file; a sync must not remove it

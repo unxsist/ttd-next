@@ -1,12 +1,11 @@
-// STAND-IN: a second copy of the simulation that the interface reads the company, the calendar, and the
-// names of lines, stations and vehicle types from, until FWbSimBridge hands those out itself.
+// The interface's door to the simulation: company, calendar, and the names of lines, stations and
+// vehicle types, read from wb::Sim's immutable snapshot.
 //
-// The game's simulation lives behind FWbSimBridge (WbSimBridge.h), which deliberately exposes no
-// simulation types: today it gives the renderer train poses, the land and the track, and nothing a
-// window needs to print. This shell loads the same content and map, is stepped at the same game speed,
-// and hands out wb::Sim's immutable snapshot. Train positions, speeds and states on screen do NOT come
-// from here: they come from the game's own bridge (WbUiSubsystem.cpp). Delete this class when the
-// bridge has the small read-only call listed in docs/spikes/06-ui.md ("What the interface needs").
+// On the game's map it is a reader of the one simulation, the bridge's (FWbSimBridge::AttachUi): it
+// owns nothing and steps nothing. Only where there is no bridge (the asset gallery, the stand-in map)
+// does Start() load a copy of its own, which the interface then steps itself.
+// Train positions, speeds and states on screen come from the bridge's poses (WbUiSubsystem.cpp).
+// What is still missing is listed in docs/spikes/06-ui.md ("What the interface needs").
 //
 // Plain C++: standard library and core types only.
 #pragma once
@@ -32,6 +31,9 @@ public:
 
 	/** Loads the object registry, the vehicle roster and a map (the text of the files in content/). */
 	bool Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err);
+	/** Reads a simulation that someone else owns and steps (FWbSimBridge::AttachUi). Step() then does nothing. */
+	void Attach(wb::Sim* Shared) { Owned_.reset(); Sim_ = Shared; }
+	bool IsAttached() const { return Sim_ != nullptr && !Owned_; }
 	bool IsRunning() const { return Sim_ != nullptr; }
 	void Step(int Ticks);
 	std::shared_ptr<const wb::Snapshot> Snapshot() const;
@@ -40,5 +42,6 @@ public:
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);
 
 private:
-	std::unique_ptr<wb::Sim> Sim_;
+	std::unique_ptr<wb::Sim> Owned_;   // the stand-in copy; empty when attached
+	wb::Sim* Sim_ = nullptr;           // Owned_, or the bridge's
 };

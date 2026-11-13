@@ -24,6 +24,15 @@ import mats  # noqa: E402
 import registry  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU (the mask baker's own documented switch, for when the GPU queue is
+    # long) with this process at below-normal priority, so it cannot starve the Unreal builds. Review renders stay on the GPU.
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def make(asset_id, shots=("far", "near"), do_export=True):
@@ -33,11 +42,11 @@ def make(asset_id, shots=("far", "near"), do_export=True):
     spec = registry.ASSETS[asset_id]
     built = spec["build"]()
     main = built["main"]
-    ob = main.to_object(asset_id, bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
+    ob = main.to_object(asset_id, bevel_width=spec.get("bevel", 0.008), bevel_segments=spec.get("bevel_segments", 1))
     part_obs = []
     parts_meta = []
     for part in built.get("parts", []):
-        po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
+        po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.008), bevel_segments=spec.get("bevel_segments", 1))
         part_obs.append((po, part))
         meta = {k: v for k, v in part.items() if k not in ("geo", "show_deg", "axis_vec")}
         parts_meta.append(meta)
@@ -47,9 +56,10 @@ def make(asset_id, shots=("far", "near"), do_export=True):
     side = None
     if do_export:
         side = wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=main.anchors, parts=parts_meta, notes=spec.get("notes", ""),
-                               vertex_color="ACTIVE", strict=spec.get("strict", True), extra={"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/village"})
+                               vertex_color="ACTIVE", strict=spec.get("strict", True),
+                               extra={"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/village", "suggested_age": built.get("age", spec.get("age", 0.55))})
         for po, part in part_obs:
-            wb.export_asset(po, part["mesh"], spec["category"], notes=f"moving part of {asset_id}: {part.get('kind')}", vertex_color="ACTIVE", ground=False, strict=False)
+            wb.export_asset(po, part["mesh"], spec["category"], notes=f"moving part of {asset_id}: {part.get('kind')}", vertex_color="ACTIVE", ground=False, strict=False, part_kind=part.get("kind"))
     # the review renders show the asset assembled: moving parts at their pivots
     show = [ob]
     for po, part in part_obs:

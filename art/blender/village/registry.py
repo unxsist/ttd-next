@@ -5,7 +5,7 @@ import house
 def _house(asset_id):
     def build():
         g, info = house.build(asset_id)
-        return {"main": g}
+        return {"main": g, "age": info["age"]}
     return build
 
 
@@ -26,13 +26,13 @@ for _id, _p in house.HOUSES.items():
     plot = _p.get("plot", (7.0, 7.0))
     ASSETS[_id] = dict(build=_house(_id), category="building", footprint=fp, footprint_m=[plot[0], plot[1]], strict=not _p.get("party", False),
                        notes=_HOUSE_NOTES[_id] + " Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint "
-                       "(tile, paint and plaster colours): it must multiply base colour.")
+                       "(paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.")
 
 
 import church  # noqa: E402
 
 ASSETS["church_a"] = dict(
-    build=church.build_church, category="building", footprint=[2, 3], footprint_m=[15.0, 23.0], bevel=0.024, bevel_segments=1,
+    build=church.build_church, category="building", footprint=[2, 3], footprint_m=[15.0, 23.0], bevel=0.012, bevel_segments=1, age=0.7,
     cam={"far": dict(shot=(270.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(85.0, 85.0, 2.0, 30.0), target=(0, -5.0, 8.0)),
          "macro": dict(shot=(32.0, 85.0, 2.8, 24.0), target=(-1.5, -8.5, 3.0))},
     notes="Parish church: west tower with a slated octagonal spire toward the street (-Y), nave, chancel, porch on the -X side, walled churchyard with gravestones and yews. "
@@ -43,7 +43,7 @@ ASSETS["church_a"] = dict(
 import windmill  # noqa: E402
 
 ASSETS["windmill_tower_a"] = dict(
-    build=windmill.build_windmill, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0],
+    build=windmill.build_windmill, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], age=0.55,
     cam={"far": dict(shot=(270.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(95.0, 85.0, 2.0, 28.0), target=(0, -1.0, 9.5)),
          "macro": dict(shot=(30.0, 85.0, 2.8, 22.0), target=(1.5, -3.2, 4.2))},
     notes="Tower mill: whitewashed tapering tower on a tarred plinth, boarded ogee cap, reefing gallery. The cap is fixed, facing the street (-Y). Two rotor parts: "
@@ -69,14 +69,14 @@ ASSETS["prop_village_market_stall_b"] = dict(build=lambda: more.build_stall(2, "
                                              notes="Market stall, blue and cream canopy, crates of produce. A free prop: about 3.1 x 2.4 m, the customer side is -Y.")
 ASSETS["farmhouse_a"] = dict(build=more.build_from(more.FARM, "farmhouse_a"), category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
                              notes="Stone farmhouse with a sagging clay roof, a timber porch and a hedged front garden. Anchors: door, chimney_a, chimney_b." + _N)
-ASSETS["barn_a"] = dict(build=more.build_barn, category="building", footprint=[1, 2], footprint_m=[7.0, 15.0],
+ASSETS["barn_a"] = dict(build=more.build_barn, age=0.8, category="building", footprint=[1, 2], footprint_m=[7.0, 15.0],
                         cam={"far": dict(target=(0, 0, 3.0)), "near": dict(shot=(42.0, 85.0, 2.0, 30.0), target=(0, -2.5, 3.0))},
                         notes="Brick threshing barn, 1 tile wide and 2 deep, gable and great doors toward the street, half-hipped at the back. Anchor: door." + _N)
-ASSETS["shed_cart_a"] = dict(build=more.build_cart_shed, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+ASSETS["shed_cart_a"] = dict(build=more.build_cart_shed, age=0.75, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
                              notes="Open-fronted cart shed of three bays with a cart inside. The open side faces the street (-Y)." + _N)
 ASSETS["school_a"] = dict(build=more.build_from(more.FARM, "school_a"), category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
                           notes="Village school: one tall room, gable to the street with a stone bell cote, walled yard. Anchors: door, bell (in the bell cote), chimney_a." + _N)
-ASSETS["smithy_a"] = dict(build=more.build_smithy, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+ASSETS["smithy_a"] = dict(build=more.build_smithy, age=0.7, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
                           notes="Smithy: low brick forge with its doors folded back, the hearth glowing inside on slot emit_hearth (anchor light_hearth), a shoeing shelter on the east "
                                 "side, a broad stack (anchor chimney_a for smoke). Anchor: door." + _N)
 _B = " Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle."

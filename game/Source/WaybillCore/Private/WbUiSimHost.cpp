@@ -19,15 +19,16 @@ bool FWbUiSimHost::Start(const std::string& ObjectsText, const std::string& Vehi
 		return false;
 	}
 	NewSim->step(1);
-	Sim_ = std::move(NewSim);
+	Owned_ = std::move(NewSim);
+	Sim_ = Owned_.get();
 	return true;
 }
 
 void FWbUiSimHost::Step(int Ticks)
 {
-	if (Sim_ && Ticks > 0)
+	if (Owned_ && Ticks > 0)   // an attached simulation is stepped by its owner
 	{
-		Sim_->step(Ticks);
+		Owned_->step(Ticks);
 	}
 }
 

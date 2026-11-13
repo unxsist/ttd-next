@@ -88,14 +88,14 @@ MATERIALS = {
     "m_paint_grey":       (_srgb(122, 122, 116), 0.55, 0.0),  # goods wagon bodies: lead grey
     "m_lining":           (_srgb(204, 172, 92), 0.34, 0.0),   # straw lining (second pass: paler, less gold)
     "m_roof":             (_srgb(172, 172, 166), 0.75, 0.0),  # coach and van roofs: white lead gone grey
-    "m_wood":             (_srgb(118, 92, 66), 0.78, 0.0),    # bare old timber: footboards, wagon floors, boards whose paint has gone
+    "m_wood":             (_srgb(108, 90, 72), 0.78, 0.0),    # bare old timber: footboards, wagon floors, boards whose paint has gone
     "m_wood_grey":        (_srgb(104, 104, 98), 0.72, 0.0),   # goods wagon boards and framing in lead grey paint. Named m_wood_* so the shared
                                                              # layer weathers it as wagon timber, not as engine enamel (second pass)
     "m_wood_bare":        (_srgb(168, 140, 100), 0.80, 0.0),  # a plank replaced this year and never painted (second pass)
     "m_iron":             (_srgb(40, 35, 32), 0.62, 0.0),     # wagon ironwork: strapping, corner plates, stanchions, door gear. The shared layer
                                                              # rusts it and lets it run (second pass)
     "m_coal":             (_srgb(20, 20, 22), 0.50, 0.0),
-    "m_coal_bright":      (_srgb(30, 30, 34), 0.16, 0.0),     # the glassy bands of a coal seam: the faces that glint (second pass)
+    "m_coal_bright":      (_srgb(30, 30, 34), 0.21, 0.0),     # the glassy bands of a coal seam: the faces that glint (second pass)
     "m_paint_scale":      (_srgb(214, 208, 196), 0.90, 0.0),  # what dries on the paint: limescale, ash, chalk, dried water. Its vertex colour
                                                              # takes it down to the colour it lies on; named m_paint_* so the shared layer
                                                              # weathers it with the paint around it (second pass)

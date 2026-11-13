@@ -232,7 +232,7 @@ def run_down_flat(src, z_src, length=0.6, width=0.03, spread=0.05, seed=0, stren
 
     def fn(P, N):
         d = z_src - P[:, 2]
-        t = P[:, lateral] - src + 0.012 * np.sin(d * 11.0 + seed) * np.clip(d / 0.3, 0, 1)
+        t = P[:, lateral] - src + (0.022 * np.sin(d * 5.3 + seed * 1.7) + 0.009 * np.sin(d * 17.0 + seed)) * np.clip(d / 0.25, 0, 1)
         w = width + spread * np.clip(d / length, 0, 1)
         env = np.exp(-(t / w) ** 2) * ss(-0.01, 0.03, d) * (1.0 - ss(length * 0.5, length, d))
         thread = 0.25 + 1.6 * sample("streaks_rain", (P[:, lateral] + seed * 0.37) / 2.0, 1.0 - np.clip(d, 0.0, 1.9) / 2.0, wrap_v=False)
@@ -271,3 +271,24 @@ def patch(centre, radius, overlay_name="soot", scale=1.0, seed=0, up_only=True, 
         up = np.clip(N[:, 2], 0.0, 1.0) if up_only else 1.0
         return env * np.clip(tex, 0.0, 1.0) * up
     return fn
+
+
+def oil_running_gear(meshes, wheel_r=0.5, rod_eyes=None, tint=(0.30, 0.26, 0.20)):
+    """Oil where running gear is oiled: round the axle ends and crank pins of every wheelset, at the eyes of every rod.
+    rod_eyes: {text in the mesh id: [y of each eye]} for rods (their first eye is at y = 0)."""
+    for mid, ob in meshes.items():
+        if "driver" in mid or "wheelset" in mid:
+            def fn(P, N):
+                r = np.hypot(P[:, 1], P[:, 2])
+                hub = 1.0 - ss(0.10, 0.10 + 0.22 * wheel_r, r)
+                tex = 0.35 + 1.1 * sample("oil_grease", P[:, 1] * 1.3, P[:, 2] * 1.3)
+                return np.clip(hub * tex, 0, 1) * (np.abs(P[:, 0]) > 0.69)
+            mark(ob, fn, tint)
+        else:
+            eyes = next((v for k, v in (rod_eyes or {}).items() if k in mid), None)
+            if eyes:
+                def fn(P, N, eyes=eyes):
+                    d = np.min(np.stack([np.hypot(P[:, 1] - e, P[:, 2]) for e in eyes], 0), 0)
+                    tex = 0.3 + 1.2 * sample("oil_grease", P[:, 1] * 1.7, P[:, 2] * 1.7 + 0.3)
+                    return np.clip((1.0 - ss(0.07, 0.24, d)) * tex, 0, 1)
+                mark(ob, fn, tint)

@@ -26,16 +26,36 @@ wagons), `--nofamily`, `--fshots=far,mid,near`.
 | `coaches.py` | `coach_a` and `coach_brake_a` from one bay-by-bay kit (`BAYS`, `LAYOUTS`) |
 | `loco_tank_a.py` | The 0-6-0 tank engine |
 | `wagons.py` | `wagon_coal_a`, `wagon_van_a`, `wagon_brake_a` from one underframe and one planking kit |
-| `family.py` | The family shot, assembled from the exported `.glb` files and sidecars only |
+| `fit.py` | Second pass: denser lathes and plates (`densify`, `cuts`, `refine`), waviness (`wave_round`, `wave_plate`, `dent`), rivet rows, underhung springs, `screw_coupling()`, `hose()`, and coal as separate cleaved lumps (`coal_load`, `spill`) |
+| `story.py` | Second pass: the authored stains in vertex colour. `mark()` darkens or tints, `deposit()` lays a pale deposit by moving faces to `m_paint_scale`; the shapes (`run_down_round`, `run_down_flat`, `wash`, `patch`) are broken up by the weathering overlays sampled at the vertices |
+| `surf.py` | Second pass: which library photograph gives each slot its micro surface (`SURFACES`), written into every sidecar; `dress()` applies it to the review materials |
+| `surfaces_build.py` | Builds this area's own swatches (`art/2d/rolling/<name>/albedo.png`) into `C:\ttd\textures\rolling\` |
+| `stage.py` | Second pass: the review stage. Vehicles from the exported files, weathered by the shared preview at their sidecar's age, on the track area's panels, by the platform and station, on a photographic ground |
+| `family.py` | The family shot on the stage, assembled from the exported `.glb` files, sidecars and masks only (`--light --fshots=near,low` for the two close frames alone) |
 | `build_all.py` | Runs all of the above |
-| `dev/` | `dbg_coplanar.py` (which pieces the report calls coincident), `check_glb.py`, `dimensions.py`, `review_images.sh` |
+| `dev/` | `final_renders.py` (every review image from the final exports), `dbg_coplanar.py` (which pieces the report calls coincident), `check_glb.py`, `dimensions.py`, `review_images.sh`, `motion_check.py` (first pass) |
 
 How a vehicle is put together: everything is modelled directly in vehicle coordinates (metres, nose at -Y, z = 0 at the
 rail top, origin at the middle of the length over couplers), so nothing depends on object transforms. A builder
 returns a list of objects, each tagged with a part name for the report; `rs.finish()` joins them into the one mesh that is
 exported. Moving parts are built at their own pivots. To add a vehicle, copy `tender_a.py`.
 
+The order of a build since the second pass: build the pieces, geometry report, write the stains (`tell_story`, on the
+separate pieces, by name), join (`rs.finish`), bake occlusion and multiply the stains in (`kit.weather`), bake the
+weathering mask and export (`kit.export_vehicle`; `mask_size=2048` for the big bodies), then `stage.review` renders the
+exported files. A full rebuild with reports takes about four minutes on a quiet the build PC; the review renders about eight,
+and they hold the shared GPU lock frame by frame, so check that nobody is queued behind a long run.
+
+    tools/buildpc/bl.sh rolling art/blender/rolling/build_all.py --norender --nofamily # exports, sidecars, reports
+    tools/buildpc/bl.sh rolling art/blender/rolling/dev/final_renders.py # all review images from the exports
+    tools/buildpc/bl.sh rolling art/blender/rolling/family.py
+    tools/buildpc/bl.sh rolling art/blender/rolling/loco_express_a.py --sheet --shots=x --noreport # the critique sheet
+
 Conventions worth knowing before changing anything:
+
+- A slot name is a weathering decision (`docs/art/weathering.md`): wagon timber is `m_wood*`, wagon iron `m_iron`, what
+  has been hot `m_paint_black_matt`. A pale stain on dark paint needs `story.deposit()`; multiplying cannot lighten.
+- Stains need vertices: give the piece cuts where the stain goes (`fit.cuts`, `fit.refine`, `fit.densify`) before writing it.
 
 - Lining is geometry, not texture: `plate(lines=rs.lining(base))`. Plates crossing each other must differ by more than a
   millimetre in height or the report (rightly) calls them coincident; `dev/dbg_coplanar.py <id>` lists the pairs.

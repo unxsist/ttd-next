@@ -8,14 +8,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.422,
+   -3.4049,
    -7.75,
    -0.15
   ],
   "max": [
-   3.4305,
-   7.1838,
-   7.5799
+   3.4115,
+   7.1792,
+   7.5713
   ]
  },
  "parts": [],
@@ -26,25 +26,57 @@
    0.05
   ]
  },
- "tris": 26519,
+ "tris": 26419,
  "materials": [
   "m_brick_red",
   "m_cobble",
-  "m_plaster",
+  "m_ashlar_trim",
   "m_timber",
-  "m_paint",
+  "m_iron",
   "nosnow_interior",
   "m_roof_clay",
+  "m_roof_clay_plain",
+  "m_paint",
+  "m_plaster",
   "m_matte"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 28166788,
+ "textures": 19,
+ "bytes": 36947724,
  "problems": [],
  "notes": "Brick threshing barn, 1 tile wide and 2 deep, gable and great doors toward the street, half-hipped at the back. Anchor: door. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "barn_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 26.8,
+  "coverage": 0.464,
+  "area_m2": 680.44,
+  "borrowed_faces": 5239,
+  "seconds": 6.4,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.427,
+   0.028,
+   0.142,
+   0.616
+  ]
+ },
  "footprint_m": [
   7.0,
   15.0
  ],
- "made_by": "art/blender/village"
+ "made_by": "art/blender/village",
+ "suggested_age": 0.8
 }

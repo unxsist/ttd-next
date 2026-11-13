@@ -18,16 +18,24 @@ import mats
 Z = np.array([0.0, 0.0, 1.0])
 _NZ = Noise(11)
 
-CLAY = dict(mat="m_roof_clay", w=0.2, gauge=0.172, thick=0.022, var=0.2, ridge_r=0.115, ridge_len=0.4, ridge_mat="m_roof_clay", ridge_tint=(0.8, 0.74, 0.72),
-            outlier=((0.55, 0.5, 0.5), (1.18, 1.08, 0.92)), moss=0.18)
-SLATE = dict(mat="m_roof_slate", w=0.27, gauge=0.2, thick=0.013, var=0.15, ridge_r=0.1, ridge_len=0.45, ridge_mat="m_roof_slate", ridge_tint=(0.6, 0.6, 0.62),
-             outlier=((0.72, 0.68, 0.8), (1.15, 1.17, 1.1)), moss=0.1)
+# A "tile" below is a run of two real tiles (clay) or slates in one course: the photograph carries the joints, the lichen and
+# the single replaced tiles; the geometry carries the courses, their thickness, the unevenness and the sag. Real sizes:
+# plain clay tile 165 mm wide at about 95 mm gauge and 12 mm thick, slate 270 mm wide at about 215 mm gauge and 6 mm thick.
+CLAY = dict(mat="m_roof_clay", w=0.33, unit=0.165, gauge=0.095, thick=0.012, var=0.07, ridge_r=0.11, ridge_len=0.36, ridge_mat="m_roof_clay_plain",
+            ridge_tint=(0.72, 0.72, 0.72), new_tint=(1.0, 0.96, 0.92), hip_scale=0.8)
+SLATE = dict(mat="m_roof_slate", w=0.54, unit=0.27, gauge=0.216, thick=0.006, var=0.05, ridge_r=0.1, ridge_len=0.45, ridge_mat="m_roof_slate_plain",
+             ridge_tint=(0.8, 0.8, 0.82), new_tint=(0.72, 0.72, 0.76))
 
 
 def style(kind="clay", tint=(1, 1, 1), **over):
     s = dict(CLAY if kind == "clay" else SLATE)
-    s["tint"] = tint
-    s.update(over)
+    # the photographs set the colour: a per-roof tint only nudges it (old tints were tuned against painted swatches)
+    s["tint"] = tuple(1.0 - 0.35 * (1.0 - min(float(c), 1.0)) for c in tint)
+    s.update({k: v for k, v in over.items() if k not in ("w", "gauge", "moss")})
+    s["var"] = min(s["var"], 0.08)
+    rows = mats.SLOTS[s["mat"]].get("rows")
+    if rows and s["mat"] in mats._TEX:
+        s["gauge"] = mats.tile_of(s["mat"])[1] / rows      # one course of geometry = one course of the photograph
     return s
 
 
@@ -57,6 +65,7 @@ class Piece:
         self.ridge_scale = 1.0
         self.gutter_ext = 0.04
         self.ridge_ext = (0.05, 0.02)
+        self.story = None        # dict(new=, slip=, missing=, patch=): replaced, slipped and missing tiles on this roof
         self.seed = 0
 
     @property
@@ -338,7 +347,8 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
     umin, umax = P2[:, 0].min(), P2[:, 0].max()
     vmax = P2[:, 1].max()
     G, W, TH = st["gauge"], st["w"], st["thick"]
-    gap = 0.004
+    gap = 0.0
+    nrows = mats.SLOTS[st["mat"]].get("rows") or 16
     # the underlay closes the roof under the tiles (seen only as the dark joint between them)
     # (in cells, so it sags with the tiles instead of cutting through them)
     uverts, ufaces, uuv = [], [], []
@@ -361,16 +371,17 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
     if uverts:
         g.add(piece.deform(np.array(uverts)), ufaces, st["mat"], (0.2, 0.19, 0.19), uv=uuv)
     # all tile rectangles of this face
-    rects = []
+    rects, rk = [], []
     nk = int(math.ceil(vmax / G - 1e-6))
+    ush_k = [rng.uniform(0, 7.0) for _ in range(nk)]            # every course starts somewhere else in the photograph
+    row_k = [rng.randrange(nrows) for _ in range(nk)]           # and is one of its courses, picked at random: no repeat up the slope
     for k in range(nk):
         v0 = k * G
-        # the course's own extent keeps the tile count down on triangles
-        u = umin - W * (0.5 if k % 2 else 0.0) - rng.uniform(0, 0.03)
+        u = umin - rng.uniform(0, W)
         while u < umax:
-            w = W * (1 + rng.uniform(-0.07, 0.07))
-            rects.append((u + gap / 2, u + w - gap / 2, v0, v0 + G))
-            u += w
+            rects.append((u, u + W, v0, v0 + G))
+            rk.append(k)
+            u += W
     if not rects:
         return
     R = np.array(rects)
@@ -385,31 +396,19 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
     full = (dist <= 1e-6).all(axis=(1, 2))
     gone = (dist > -1e-6).all(axis=1).any(axis=1)
     # per-tile character
-    lift = np.array([rng.uniform(0.0, 0.006) if rng.random() > 0.06 else rng.uniform(0.006, 0.014) for _ in range(T)])
-    dv = np.array([rng.uniform(-0.007, 0.007) for _ in range(T)])
+    lift = np.array([rng.uniform(0.0, 0.003) if rng.random() > 0.08 else rng.uniform(0.003, 0.007) for _ in range(T)])
+    dv = np.array([rng.uniform(-0.004, 0.004) for _ in range(T)])
+    rk = np.array(rk)
+    ush_t = np.array(ush_k)[rk]
+    voff_t = (np.array(row_k)[rk] - rk) * G
     cu, cv = (R[:, 0] + R[:, 1]) / 2, R[:, 2]
     cen3 = p0[None] + cu[:, None] * e[None] + (cv + G / 2)[:, None] * s[None]
-    patch = _NZ.fbm((cen3 * 0.55 + piece.seed * 5.3).astype(np.float32), 2)
+    patch = _NZ.fbm((cen3 * 0.45 + piece.seed * 5.3).astype(np.float32), 2)
     var = st["var"]
     base = np.array(st["tint"], np.float64)
     cols = np.empty((T, 3))
-    facing_north = max(0.0, float(n[0] * north[0] + n[1] * north[1]))
     for t in range(T):
-        k = 1.0 + var * 0.55 * patch[t] + rng.uniform(-var, var) * 0.6
-        c = base * k
-        r = rng.random()
-        if r < 0.05:
-            c = base * np.array(st["outlier"][0]) * rng.uniform(0.85, 1.15)
-        elif r < 0.09:
-            c = base * np.array(st["outlier"][1])
-        hshift = rng.uniform(-1, 1)
-        c = c * np.array([1 + 0.04 * hshift, 1.0 + 0.05 * hshift, 1 + rng.uniform(-0.06, 0.06)])
-        cols[t] = c
-    if st.get("moss", 0) > 0:
-        # a breath of moss low on the north side and along old courses: an airbrush pass, not grime
-        m = np.clip(_NZ.fbm((cen3 * 0.9 + 17.0).astype(np.float32), 2) * 1.6 - 0.25, 0, 1) * st["moss"] * (0.35 + 1.6 * facing_north)
-        moss = np.array(mats.srgb("#7C8A4A")) / np.maximum(np.array(mats.SLOTS[st["mat"]]["flat"]), 1e-3)
-        cols = cols * (1 - m[:, None]) + (cols * 0.35 + 0.65 * base * moss * 0.9) * m[:, None]
+        cols[t] = np.minimum(base * (1.0 - var + var * 0.9 * patch[t] + rng.uniform(-var, var) * 0.35), 1.0)
     near = np.zeros(T, bool)
     inside = np.zeros(T, bool)
     for o in others:
@@ -433,9 +432,10 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
         V = np.stack([pt(u0, v0, hh1), pt(u1, v0, hh1), pt(u1, v1, hh0), pt(u0, v1, hh0),
                       pt(u0, v0, lowa), pt(u1, v0, lowa), pt(u1, v0, hh1), pt(u0, v0, hh1)], 1).reshape(-1, 3)
         V = piece.deform(V)
-        ou = np.array([[rng.uniform(0, 3), rng.uniform(0, 3)] for _ in range(ts)])
-        UV = np.stack([np.stack([u0, v0], 1), np.stack([u1, v0], 1), np.stack([u1, v1], 1), np.stack([u0, v1], 1),
-                       np.stack([u0, v0 - 0.03], 1), np.stack([u1, v0 - 0.03], 1), np.stack([u1, v0], 1), np.stack([u0, v0], 1)], 1) + ou[:, None, :]
+        us, vo = ush_t[sel], voff_t[sel]
+        UV = np.stack([np.stack([u0 + us, r[:, 2] + vo], 1), np.stack([u1 + us, r[:, 2] + vo], 1), np.stack([u1 + us, v1 + vo], 1), np.stack([u0 + us, v1 + vo], 1),
+                       np.stack([u0 + us, r[:, 2] + vo], 1), np.stack([u1 + us, r[:, 2] + vo], 1), np.stack([u1 + us, r[:, 2] + vo + 0.006], 1),
+                       np.stack([u0 + us, r[:, 2] + vo + 0.006], 1)], 1)
         C = np.repeat(cols[sel], 8, 0).reshape(ts, 8, 3)
         C[:, 4:6] *= 0.55   # the butt's lower edge sits in the next tile's shadow
         C[:, 6:8] *= 0.85
@@ -479,8 +479,8 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
         m = len(p3)
         verts = list(p3)
         faces = [tuple(range(m))]
-        ou = (rng.uniform(0, 3), rng.uniform(0, 3))
-        uvs = [((p - p0) @ e + ou[0], (p - p0) @ s + ou[1]) for p in p3]
+        ou = (ush_t[t], voff_t[t])
+        uvs = [((p - p0) @ e + ou[0], min(max((p - p0) @ s, v0), v1) + ou[1]) for p in p3]
         colv = [cols[t]] * m
         for k in range(m):
             if lab[k] in ("butt", "edge"):
@@ -491,9 +491,85 @@ def _tiles(g, piece, pl, pts, p0, e, s, st, others, rng, north):
                 verts += [a - n * (ha - low), b - n * (hb - low), b, a]
                 faces.append((i0, i0 + 1, i0 + 2, i0 + 3))
                 ua, ub = (a - p0) @ e + ou[0], (b - p0) @ e + ou[0]
-                uvs += [(ua, ou[1] - 0.03), (ub, ou[1] - 0.03), (ub, ou[1]), (ua, ou[1])]
+                uvs += [(ua, v0 + ou[1]), (ub, v0 + ou[1]), (ub, v0 + ou[1] + 0.006), (ua, v0 + ou[1] + 0.006)]
                 colv += [cols[t] * 0.55, cols[t] * 0.55, cols[t] * 0.85, cols[t] * 0.85]
         g.add(piece.deform(np.array(verts)), faces, st["mat"], np.array(colv), uv=uvs)
+    if piece.story:
+        _story(g, piece, pl, A, nrm2, p0, e, s, st, others, rng, umin, umax, vmax, nrows)
+
+
+def _story(g, piece, pl, A, nrm2, p0, e, s, st, others, rng, umin, umax, vmax, nrows):
+    """What happened to this roof: single tiles replaced in fresh clay (or a darker slate), a patch re-laid after a storm,
+    tiles that slipped down their course and left a dark gap, one or two missing. Laid over the courses, 3 mm proud."""
+    n = pl.n
+    G, U, TH = st["gauge"], st["unit"], st["thick"]
+    area = max((umax - umin) * vmax, 1.0)
+    sty = piece.story
+
+    def ok(u, v, margin=0.35):
+        q = np.array([u, v])
+        if (((q[None] - A) * nrm2).sum(-1) > -margin).any():
+            return False
+        P = p0 + e * u + s * v
+        return all(o.sd(P)[0][0] > 0.4 for o in others)
+
+    def tile(u, k, dslip=0.0, rot=0.0, slot=None, col=(1, 1, 1), long=1.0, dark=False):
+        v0, v1 = k * G - dslip, (k + long) * G - dslip
+        h1, h0 = (0.002, 0.002) if dark else (TH + 0.004, TH * 0.4 + 0.003)
+        c, sn = math.cos(rot), math.sin(rot)
+        cu, cv = u + U / 2, (v0 + v1) / 2
+        pts2 = []
+        for (pu, pv) in ((u + 0.002, v0), (u + U - 0.002, v0), (u + U - 0.002, v1), (u + 0.002, v1)):
+            du, dv_ = pu - cu, pv - cv
+            pts2.append((cu + du * c - dv_ * sn, cv + du * sn + dv_ * c))
+        top = [p0 + e * q[0] + s * q[1] + n * h for q, h in zip(pts2, (h1, h1, h0, h0))]
+        verts = top + [top[0] - n * (h1 + 0.004), top[1] - n * (h1 + 0.004), top[1], top[0]]
+        row = rng.randrange(nrows)
+        uo = rng.uniform(0, 7)
+        uv = [(q[0] + uo, row * G + (0 if i < 2 else G * long)) for i, q in enumerate(pts2)] + [(pts2[0][0] + uo, row * G), (pts2[1][0] + uo, row * G), (pts2[1][0] + uo, row * G + 0.006),
+                                                                                              (pts2[0][0] + uo, row * G + 0.006)]
+        cc = np.array([col] * 4 + [tuple(x * 0.55 for x in col)] * 2 + [tuple(x * 0.85 for x in col)] * 2)
+        if dark:
+            g.add(piece.deform(np.array(top)), [(0, 1, 2, 3)], slot or st["mat"], cc[:4], uv=uv[:4])
+        else:
+            g.add(piece.deform(np.array(verts)), [(0, 1, 2, 3), (4, 5, 6, 7)], slot or st["mat"], cc, uv=uv)
+
+    def spot():
+        for _ in range(12):
+            u = umin + rng.uniform(0.3, max(umax - umin - 0.3, 0.31))
+            k = rng.randrange(2, max(int(vmax / G) - 2, 3))
+            u = math.floor(u / U) * U
+            if ok(u + U / 2, (k + 0.5) * G):
+                return u, k
+        return None
+
+    new_col = st.get("new_tint", (1, 1, 1))
+    for _ in range(int(round(sty.get("new", 0.0) * area))):          # single replaced tiles
+        sp = spot()
+        if sp:
+            tile(sp[0], sp[1], slot=st["ridge_mat"], col=vg_tint(new_col, rng))
+    if sty.get("patch"):                                             # a re-laid patch: a ragged block of new tiles
+        sp = spot()
+        if sp:
+            for dk in range(rng.randint(3, 6)):
+                for du in range(rng.randint(-1, 0), rng.randint(3, 6)):
+                    if rng.random() < 0.88 and ok(sp[0] + (du + 0.5) * U, (sp[1] + dk + 0.5) * G, 0.25):
+                        tile(sp[0] + du * U + (U / 2 if dk % 2 else 0.0), sp[1] + dk, slot=st["ridge_mat"], col=vg_tint(new_col, rng))
+    for _ in range(int(round(sty.get("slip", 0.0) * area))):         # slipped: down its course, a little askew, a dark gap above
+        sp = spot()
+        if sp:
+            d = rng.uniform(0.025, 0.07)
+            tile(sp[0], sp[1] + 1, dark=True, col=(0.1, 0.09, 0.09), long=d / G)
+            tile(sp[0], sp[1], dslip=d, rot=math.radians(rng.uniform(-5, 5)), col=(0.9, 0.88, 0.86), long=1.0)
+    for _ in range(int(sty.get("missing", 0))):                      # gone: the battens show dark
+        sp = spot()
+        if sp:
+            tile(sp[0], sp[1], dark=True, col=(0.08, 0.07, 0.07))
+
+
+def vg_tint(c, rng, v=0.07):
+    k = 1.0 + rng.uniform(-v, v)
+    return tuple(min(x * k, 1.0) for x in c)
 
 
 def _ridge_tiles(g, a, b, piece, st, rng, r, length, hip=False):
@@ -548,7 +624,7 @@ def _verge(g, lo, hi, pl, cut, piece, st):
     if cut.verge == "barge":
         a = lo + inward * 0.055 - n * 0.016
         b = hi + inward * 0.055 - n * 0.016
-        g.beam(a, b, 0.04, 0.2, "m_paint", piece.barge_col, up=n, anchor="top", ext=(0.05, 0.02), bevel=False)
+        g.beam(a, b, 0.03, 0.2, "m_paint", piece.barge_col, up=n, anchor="top", ext=(0.05, 0.02), bevel=False)
         # a slim moulding strip along its top edge: a second line for the sun
         g.beam(a - inward * 0.028 - n * 0.02, b - inward * 0.028 - n * 0.02, 0.025, 0.05, "m_paint", tuple(x * 0.97 for x in piece.barge_col), up=n, anchor="top", ext=(0.05, 0.02))
     elif cut.verge == "plain":
@@ -564,7 +640,7 @@ def _eave(g, a, b, out, pl, piece, st, rng):
     fa = a - out * 0.05 - Z * 0.03
     fb = b - out * 0.05 - Z * 0.03
     g.beam(fa, fb, 0.035, 0.17, "m_paint", piece.barge_col, up=Z, anchor="top", ext=(0.0, 0.0))
-    r, th = 0.075, 0.012
+    r, th = 0.056, 0.008
     sec = []
     for k in range(7):
         ang = math.pi + math.pi * k / 6
@@ -573,6 +649,12 @@ def _eave(g, a, b, out, pl, piece, st, rng):
         ang = 2 * math.pi - math.pi * k / 6
         sec.append(((r - th) * math.cos(ang), (r - th) * math.sin(ang) + 0.001))
     t = (b - a) / np.linalg.norm(b - a)
-    ga = a + out * 0.045 - Z * 0.035 - t * piece.gutter_ext
-    gb = b + out * 0.045 - Z * 0.035 + t * piece.gutter_ext
-    g.sweep(sec, [ga, gb], "m_paint", getattr(piece, "gutter_col", mats.IRON), up=Z)
+    ga = a + out * 0.04 - Z * 0.03 - t * piece.gutter_ext
+    gb = b + out * 0.04 - Z * 0.03 + t * piece.gutter_ext
+    g.sweep(sec, [ga, gb], "m_iron", getattr(piece, "gutter_col", mats.IRON), up=Z)
+    # gutter brackets: iron straps on the fascia, each a small source of rust runs
+    L = float(np.linalg.norm(b - a))
+    nb = max(2, int(L / 0.9))
+    for i in range(nb):
+        q = a + t * (L * (i + 0.5) / nb)
+        g.beam(q - out * 0.02 - Z * 0.04, q + out * 0.05 - Z * 0.1, 0.025, 0.012, "m_iron", mats.IRON, up=Z)

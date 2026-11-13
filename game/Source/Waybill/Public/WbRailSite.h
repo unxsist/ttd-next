@@ -23,6 +23,8 @@
 class AWbTerrain;
 struct FWbPlacement;
 struct FWbMapData;
+struct FWbAssetInfo;
+struct FWbWeatherInstance;
 
 /** The site as a structure meets it: the drawn land and the water. Map metres, rail space. */
 struct WAYBILL_API FWbSite
@@ -128,6 +130,13 @@ namespace WbSite
 	 * BearingDeg: the compass direction the asset's front faces.
 	 */
 	WAYBILL_API bool SeatHeight(FName Asset, const FVector2D& Pos, double BearingDeg, int32 FootW, int32 FootH, const FTiles& Tiles, double& OutZ);
+	/**
+	 * The water line for the weathering of something the map places (FWbWeatherInstance::Ground, bInWater): set when
+	 * it stands in water and the water meets its mesh. A weir piece takes its lower water from its sidecar's `water`
+	 * block (its wing wall stands in two waters: the lower one is the line that shows). OriginZ: where its origin was
+	 * put. True when it stands in water (then it gets no land-only parts either).
+	 */
+	WAYBILL_API bool WaterLine(const FWbAssetInfo& Info, const FVector2D& Pos, double OriginZ, const AWbTerrain* Terrain, FWbWeatherInstance& InOut);
 	/** Sets Pos.Z of those placements. */
 	WAYBILL_API void SeatMapStructures(TArray<FWbPlacement>& Placements, const FWbMapData& Map);
 	/**

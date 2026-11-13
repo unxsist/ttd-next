@@ -193,7 +193,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 			// top): its damp foot, the wet band and the green begin there, not 14 m down at its buried foot.
 			for (const FWbBridgePlan::FPiece& Piece : Plan.Pieces)
 			{
-				Add(Piece.Id, Piece.Frame, false, 0, false, float(Site.SurfaceAt(Piece.Frame.O.X, Piece.Frame.O.Y) - Piece.Frame.O.Z));
+				// (2000 more: the line is water, as WbWeather::Write marks it.)
+				const float Line = float(Site.SurfaceAt(Piece.Frame.O.X, Piece.Frame.O.Y) - Piece.Frame.O.Z);
+				Add(Piece.Id, Piece.Frame, false, 0, false, Site.IsWet(Piece.Frame.O.X, Piece.Frame.O.Y) ? Line + 2000.0f : Line);
 			}
 			for (const FString& Problem : Plan.Problems) { Fit.AddProblem(Problem); }
 			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s"), *Plan.Summary);
@@ -341,6 +343,7 @@ void FWbLineside::Flush(AActor* Owner)
 		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats, false);
 		if (!C) { continue; }
 		C->AddInstances(Pair.Value, false, true);
+		int32 InWater = 0;
 		if (!bTrackMesh)
 		{
 			// Everything beside the line weathers by where it stands: its own seed and an age from its kind's range
@@ -355,12 +358,18 @@ void FWbLineside::Flush(AActor* Owner)
 				float Data[WbWeather::NumFloats];
 				FWbWeatherInstance Weather = Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance();
 				if (SidecarDamp >= 0.0) { Weather.Damp = FMath::Max(Weather.Damp, float(SidecarDamp)); }
-				if (Grounds && Grounds->IsValidIndex(i)) { Weather.Ground = (*Grounds)[i]; }
+				if (Grounds && Grounds->IsValidIndex(i))
+				{
+					Weather.bInWater = (*Grounds)[i] > 1000.0f;
+					Weather.Ground = Weather.bInWater ? (*Grounds)[i] - 2000.0f : (*Grounds)[i];
+					InWater += Weather.bInWater ? 1 : 0;
+				}
 				WbWeather::Fill(Data, 0.5f, 1.0f, Weather);
 				C->SetCustomData(i, MakeArrayView(Data, WbWeather::NumFloats), i + 1 == Pair.Value.Num());
 			}
 		}
 		Components.Add(C);
+		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water (%d custom floats)"), *Pair.Key.ToString(), Pair.Value.Num(), InWater, C->NumCustomDataFloats); }
 		Stats.Instances += Pair.Value.Num();
 		++Stats.Components;
 	}

@@ -7,6 +7,7 @@
 #include "WbRailWeir.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Algo/BinarySearch.h"
 #include "Algo/Reverse.h"
@@ -568,6 +569,28 @@ void WbSite::SeatMapStructures(TArray<FWbPlacement>& Placements, const FWbMapDat
 			P.bOnWater = false;
 		}
 	}
+}
+
+bool WbSite::WaterLine(const FWbAssetInfo& Info, const FVector2D& Pos, double OriginZ, const AWbTerrain* Terrain, FWbWeatherInstance& InOut)
+{
+	if (!Terrain || Info.Category == TEXT("rolling")) { return false; }
+	const TSharedPtr<FJsonObject>* Water = nullptr;
+	double Lower = 0.0;
+	if (Info.Sidecar.IsValid() && Info.Sidecar->TryGetObjectField(TEXT("water"), Water) && (*Water)->TryGetNumberField(TEXT("lower_z"), Lower))
+	{
+		InOut.Ground = float(Lower);
+		InOut.bInWater = true;
+		return true;
+	}
+	float SD = 0.0f, WZ = 0.0f;
+	if (!Terrain->GetLand().Shore(Pos.X, Pos.Y, SD, WZ) || SD >= 0.0f) { return false; }
+	// In the water. The line only matters where the water meets the mesh.
+	const double Line = double(WZ) - OriginZ;
+	if (Info.BoundsM.IsValid && (Line < Info.BoundsM.Min.Z - 0.05 || Line > Info.BoundsM.Max.Z + 0.3)) { return true; }
+	InOut.Ground = float(Line);
+	InOut.bInWater = true;
+	InOut.Damp = FMath::Max(InOut.Damp, 0.85f);
+	return true;
 }
 
 void WbSite::AddPads(FWbMapData& Map)

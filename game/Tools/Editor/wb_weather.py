@@ -48,6 +48,7 @@ SOOT_RADIUS = {"smoke": 2.4, "chimney": 1.8, "soot": 2.0}
 PID_AGE, PID_DAMP, PID_SOOT, PID_SEED = 7, 8, 9, 10
 # rail (site fit): where the ground or the water an instance stands in is, in metres above its origin; below -500 = not
 # set, the asset's own WxGround. A bridge pier's origin is at the deck: only whoever places it knows where the water is.
+# 2000 is added when the line is water (FWbWeatherInstance::bInWater): then the wet band and the green line are drawn at it.
 PID_GROUND = 11
 
 # The class numbers travel as eight vectors. Order matters only here.
@@ -497,6 +498,26 @@ C = lerp(C, float3(0.014, 0.012, 0.010), 0.85 * oi);
 // ---------------------------------------------------------------- 7 wet
 float wt = damp * k_porous * saturate(0.7 * a0 + 0.4 * M.r + 0.6 * st + 0.3 * al);
 C *= lerp(1.0, 0.68, wt * GainB.w);
+// >>> rail (site fit): standing in water. Whoever placed the instance gave it its water line (h = 0 there, Water = 1): the
+// stone is always wet for a hand or two above the water (dark, glossy), green at the surface and under it, the damp is
+// drawn on up the stone, fading, and where the wet ends the river has left a pale line of dried silt. Only instances told
+// they stand in water get any of this.
+[branch] if (Water > 0.5 && h < 1.5)
+{
+    float wlN = (Gr - 0.45) * 0.10 + (Gr2 - 0.45) * 0.07;                       // the line is never ruled
+    float wlH = h + wlN;
+    float wlBand = 1.0 - smoothstep(0.12, 0.26, wlH);                            // always wet: under the water and a hand or two above
+    float wlCreep = (1.0 - smoothstep(0.22, 0.90, wlH + (macro - 0.6) * 0.3)) * 0.38;
+    float wlGreen = (1.0 - smoothstep(0.02, 0.15, wlH)) * (0.60 + 0.6 * Al);     // algae at the line and under it
+    wlGreen = max(wlGreen, (1.0 - smoothstep(0.08, 0.34, wlH)) * 0.40 * smoothstep(0.22, 0.55, Al));   // and in patches a little above
+    float wlSilt = (1.0 - smoothstep(0.0, 0.07, abs(wlH - 0.30))) * (0.35 + 0.65 * smoothstep(0.3, 0.7, Gr2));   // the tide mark
+    C *= lerp(1.0, 0.50, saturate(0.92 * wlBand + wlCreep));
+    C = lerp(C, float3(0.070, 0.115, 0.036), saturate(0.80 * wlGreen));
+    C = lerp(C, float3(0.40, 0.385, 0.33), 0.30 * wlSilt * (1.0 - wlBand));
+    R = lerp(R, 0.12, 0.9 * wlBand);
+    wt = max(wt, saturate(wlBand + wlCreep));
+}
+// <<< rail
 
 // ---------------------------------------------------------------- 8 roughness and metal
 float dep = saturate(d0 + dl + 0.8 * st + so + mo + sp + 0.5 * al + ru);
@@ -639,9 +660,11 @@ def build_function(stamp, mpc=None):
                                                       ("D", g.node(pid, data_index=PID_DAMP, const_default_value=-1.0)),
                                                       ("S", g.node(pid, data_index=PID_SOOT, const_default_value=-1.0)),
                                                       ("Seed", g.node(pid, data_index=PID_SEED, const_default_value=0.0))], F4, "WxInstance")
-    asset = g.custom("return float4(GI < -500.0 ? G : GI, Sp, W, A);",
-                     [("G", g.scalar("WxGround", 0.0)), ("GI", g.node(pid, data_index=PID_GROUND, const_default_value=-1000.0)),
+    ground_i = g.node(pid, data_index=PID_GROUND, const_default_value=-1000.0)
+    asset = g.custom("float gi = GI > 1000.0 ? GI - 2000.0 : GI; return float4(gi < -500.0 ? G : gi, Sp, W, A);",
+                     [("G", g.scalar("WxGround", 0.0)), ("GI", ground_i),
                       ("Sp", g.scalar("WxSpin", 0.0)), ("W", g.scalar("WxWorld", 0.0)), ("A", g.scalar("WxAge", 0.5))], F4, "WxAsset")
+    in_water = g.custom("return GI > 1000.0 ? 1.0 : 0.0;", [("GI", ground_i)], F1, "WxInWater")
     glob = g.custom("return float4(D, B, O, S);", [("D", g.mpc(mpc, "WxDampGlobal")), ("B", g.mpc(mpc, "WxAgeBias")), ("O", g.mpc(mpc, "WxAgeOverride")),
                                                    ("S", g.mpc(mpc, "WxSootOverride"))], F4, "WxGlobal")
     glob2 = g.custom("return float4(Off, Det, Lod, Patch);", [("Off", g.mpc(mpc, "WxOff")), ("Det", g.mpc(mpc, "WxDetail")), ("Lod", g.mpc(mpc, "WxLodBias")),
@@ -650,7 +673,7 @@ def build_function(stamp, mpc=None):
     matte = class_numbers("matte")
     inputs = [("C", base), ("R", rough), ("Mt", metal), ("NW", normal), ("M", mask, "RGBA"), ("LP", lp), ("WP", wp), ("WR", wr), ("NL", nl), ("VN", vn),
               ("XW", axis(1, 0, 0)), ("YW", axis(0, 1, 0)), ("ZW", axis(0, 0, 1)), ("Cam", cam), ("Depth", depth), ("TanFov", tan_fov), ("ViewSize", view_size),
-              ("Inst", inst), ("Asset", asset)]
+              ("Inst", inst), ("Asset", asset), ("Water", in_water)]
     for i in range(4):
         inputs.append((f"Soot{i}", g.vector(f"WxSoot{i}", (0, 0, 0, 0)), "RGBA"))
     for name, fields in PACK:

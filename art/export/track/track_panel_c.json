@@ -20,11 +20,12 @@
  "tris": 28126,
  "materials": [
   "m_track_ballast",
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 15063672,
+ "bytes": 15035848,
  "problems": [],
  "notes": "Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Carries a fishplated rail joint: use it for about one panel in five. Vertex colour = tint x baked AO.",
  "wmask": {
@@ -36,7 +37,7 @@
   "coverage": 0.575,
   "area_m2": 22.81,
   "borrowed_faces": 1437,
-  "seconds": 4.7,
+  "seconds": 1.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7098532,
+ "bytes": 7069276,
  "problems": [],
  "notes": "A junction timber, 4.2 m x 0.30 m, no chairs (place track_chair under each rail). Origin at its centre in plan, z = 0 at the terrain surface. May be scaled 0.75 to 1.15 along X.",
  "wmask": {
@@ -35,7 +35,7 @@
   "coverage": 0.196,
   "area_m2": 3.61,
   "borrowed_faces": 0,
-  "seconds": 0.6,
+  "seconds": 0.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

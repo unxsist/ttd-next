@@ -24,7 +24,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 15402488,
+ "bytes": 15373232,
  "problems": [],
  "notes": "A yard or siding road: the plain line's geometry (it tiles with every other panel) on the weedy ballast photograph, with old split silver sleepers and rails whose running band is as rusty as the rest of the head. No plants as geometry: scatter grass between its sleepers. Vertex colour = tint x baked AO.",
  "wmask": {
@@ -36,7 +36,7 @@
   "coverage": 0.608,
   "area_m2": 22.39,
   "borrowed_faces": 962,
-  "seconds": 5.3,
+  "seconds": 2.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

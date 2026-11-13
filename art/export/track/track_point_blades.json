@@ -19,11 +19,12 @@
  "anchors": {},
  "tris": 3840,
  "materials": [
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7388208,
+ "bytes": 7360376,
  "problems": [],
  "notes": "A pair of switch blades with two stretcher bars and the drive rod. Origin at the toe on the track centre line; the blades run along +Y to the heel at y = 3. Modelled with the left blade closed against its stock rail: mirror in X to throw the points (the drive rod then points to -X: put the lever on that side or accept it). Its slide chairs (at slide_chair_ys) also carry the stock rails: leave the standard chairs off the stock rails at those timbers. Put the toe midway between two timbers.",
  "wmask": {
@@ -35,7 +36,7 @@
   "coverage": 0.441,
   "area_m2": 5.19,
   "borrowed_faces": 128,
-  "seconds": 8.8,
+  "seconds": 1.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

@@ -45,15 +45,45 @@
  },
  "tris": 200,
  "materials": [
-  "m_rail_trim"
+  "m_paint_rail",
+  "m_paint_iron_rail"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2094868,
+ "bytes": 1981448,
  "problems": [],
  "notes": "Level-crossing gate: the post is this mesh, the leaf its moving part. At rest the leaf lies along +X from the hinge (3 m): two gates close a 6 m road, four a crossing. The red disc faces -Y.",
+ "wmask": {
+  "file": "prop_rail_crossing_gate_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 148.6,
+  "coverage": 0.774,
+  "area_m2": 2.3,
+  "borrowed_faces": 0,
+  "seconds": 0.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.15,
+   0.113,
+   0.529,
+   0.879
+  ]
+ },
  "leaf_length": 3.0,
  "height": 1.81,
+ "age": 0.5,
  "texture_sets": [
   "rail_trim"
  ]

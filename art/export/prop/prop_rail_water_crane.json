@@ -30,15 +30,46 @@
  },
  "tris": 2140,
  "materials": [
-  "m_rail_trim"
+  "m_paint_iron_rail",
+  "m_brass_rail",
+  "m_iron_rail"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2172612,
+ "bytes": 2107776,
  "problems": [],
  "notes": "Water column. Origin at the column's base. The arm is parked along +X, parallel to the track; the track is on the -Y side, its centre line about 2.6 m away.",
+ "wmask": {
+  "file": "prop_rail_water_crane_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 60.0,
+  "coverage": 0.362,
+  "area_m2": 6.59,
+  "borrowed_faces": 0,
+  "seconds": 0.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.21,
+   0.172,
+   0.311,
+   0.737
+  ]
+ },
  "height": 3.8,
  "origin": "column base (not the footprint centre: the arm reaches 2.4 m to +X)",
+ "age": 0.55,
  "texture_sets": [
   "rail_trim"
  ]

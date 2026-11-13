@@ -328,14 +328,15 @@ def review_exported():
     put("track_check_rail_2m", (0, nose_y - 1.0, 0))
     have_siding = os.path.exists(os.path.join(root, "track", "track_panel_siding_2m.glb"))
     a26 = math.radians(26.0)
-    for i in range(4):                                       # the diverging road: a siding leaving at 26 degrees
-        s0 = 1.9 + 2.0 * i
-        put("track_panel_siding_2m" if have_siding else "track_panel_b", (wb.GAUGE / 2 + 0.75 + s0 * math.sin(a26), nose_y + s0 * math.cos(a26), -0.002), -26.0)
+    for i in range(4):                                       # the diverging road: a siding leaving at 26 degrees, its left gauge line through the nose
+        s0 = 1.3 + 2.0 * i
+        put("track_panel_siding_2m" if have_siding else "track_panel_b",
+            (wb.GAUGE / 2 + wb.GAUGE / 2 * math.cos(a26) + s0 * math.sin(a26), nose_y - wb.GAUGE / 2 * math.sin(a26) + s0 * math.cos(a26), -0.004), -26.0)
     bpy.context.view_layer.update()
     objs = [d for d, _ in placed]
     turn = 65.0
     m = rotate_all(objs, turn, (0, 12, 0))
-    fig = figure(m @ Vector((-2.9, 9.5, 0)), turn + 150)
+    fig = figure(m @ Vector((-3.3, 5.6, 0)), turn + 150)
     ground = photo_ground()
     everything = objs + [fig, ground]
     shots = (("macro", "macro", m @ Vector((0.5, 8.6, 0.3))), ("near", "near", m @ Vector((0.7, 10.0, 0.3))), ("far", "far", m @ Vector((1.0, 12.0, 0.3))))

@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7188352,
+ "bytes": 7159096,
  "problems": [],
  "notes": "One check rail, 2 m, both ends flared: it does not tile. Lay it like a panel (y = 0 to 2 along the track, same centre line) opposite a crossing or round a tight curve.",
  "wmask": {
@@ -35,7 +35,7 @@
   "coverage": 0.31,
   "area_m2": 1.37,
   "borrowed_faces": 0,
-  "seconds": 0.5,
+  "seconds": 0.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

@@ -139,8 +139,8 @@ def _grade(a, kind):
         yy = img.luma(lin)[..., None]
         lin = lin * np.clip(1.0 + (yy / max(m, 1e-4) - 1.0) * 0.9, 0.3, 2.2)
         lin = lin * np.array((0.86, 0.84, 0.86), np.float32) * 1.12
-    elif kind == "rust":       # rail sides on a well-kept line: a warm, clean orange-brown (the concept), not chocolate
-        lin = (y + (lin - y) * 1.18) * np.array((1.42, 1.22, 1.05), np.float32)
+    elif kind == "rust":       # rail sides, chairs and fishplates: the swatch's own dark rust brown, a touch duller (the photographic target has no orange)
+        lin = (y + (lin - y) * 0.88) * np.array((0.98, 0.86, 0.76), np.float32)
     elif kind == "paint":      # satin paint on ironwork: the iron swatch's faint mottle in neutral light grey; the vertex tint gives the colour
         lin = np.clip(0.62 * (1.0 + (y / max(float(y.mean()), 1e-4) - 1.0) * 0.35), 0.0, 1.0) * np.ones(3, np.float32)
     elif kind == "red":        # signal red over the painted-wood grain
@@ -401,6 +401,8 @@ def materials():
     MATS["m_track_ballast"] = _material("m_track_ballast", "track_ballast", 0.92)
     MATS["m_track_trim"] = _material("m_track_trim", "track_trim")
     MATS["m_rail_trim"] = _material("m_rail_trim", "rail_trim")
+    # the running band of the rail head: its own slot, so the engine weathers it as steel polished by wheels (class steel_run), not as rusty iron
+    MATS["nosnow_steel_track"] = _material("nosnow_steel_track", "track_trim")
     if ATLAS.get("weedy"):
         MATS["m_track_ballast_weedy"] = _material("m_track_ballast_weedy", "track_ballast_weedy", 0.92)
     # the lineside furniture's slots are named by weathering class (docs/art/weathering.md); all read the same sheet
@@ -731,6 +733,6 @@ def export_part(ob, asset_id, category, **kw):
         notes = (notes + " " if notes else "") + f"PLACEHOLDER TEXTURES in use for: {', '.join(ATLAS['placeholders'])}."
     extra = kw.pop("extra", {}) or {}
     extra.setdefault("texture_sets", sorted({"track_ballast_weedy" if m.name == "m_track_ballast_weedy" else "track_ballast" if m.name == "m_track_ballast"
-                                             else "track_trim" if m.name == "m_track_trim" else "rail_trim"
+                                             else "track_trim" if m.name in ("m_track_trim", "nosnow_steel_track") else "rail_trim"
                                              for m in ob.data.materials if m and m.name.startswith(("m_", "nosnow_"))}))
     return wb.export_asset(ob, asset_id, category, vertex_color="ACTIVE", notes=notes, extra=extra, **kw)

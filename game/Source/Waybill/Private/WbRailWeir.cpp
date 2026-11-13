@@ -16,7 +16,8 @@ namespace
 	struct FSection
 	{
 		double D = 0.0, Z = 0.0;
-		float White = 0.0f;
+		float White = 0.0f;   // on the fall: how far it has broken white. On the skirt: 1 at the fall, 0 at its outer edge
+		float Boil = 0.0f;    // 0 on the fall, 1 on the skirt that boils at its foot
 	};
 }
 
@@ -136,7 +137,7 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 	TArray<FWbMeshVertex> Vertices;
 	TArray<uint32> Indices;
 	const FWbTune& Tune = FWbTune::Get();
-	const double Film = Tune.F(TEXT("weir.film_m"), 0.05f);         // how far the sheet stands off the face
+	const double Film = Tune.F(TEXT("weir.film_m"), 0.10f);         // how far the sheet stands off the face
 	const double SillDepth = Tune.F(TEXT("weir.sill_m"), 0.05f);    // the sill's top under the upper water
 	for (const FRun& Run : Runs)
 	{
@@ -148,34 +149,42 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 		// it from there on): thin clear water over pale stone cannot be seen, and the sheet's water is made to
 		// darken what lies under it, as wet stone is dark.
 		TArray<FSection> Section;
-		Section.Add({ Run.Back, 0.010, 0.0f });
-		Section.Add({ FMath::Lerp(Run.Back, Run.Lip, 0.55), 0.008, 0.0f });
-		Section.Add({ Run.Lip - 0.22, 0.002, 0.0f });
-		Section.Add({ Run.Lip - 0.06, -0.008, 0.02f });
+		Section.Add({ Run.Back, 0.010, 0.0f, 0.0f });
+		Section.Add({ FMath::Lerp(Run.Back, Run.Lip, 0.55), 0.008, 0.0f, 0.0f });
+		Section.Add({ Run.Lip - 0.22, 0.002, 0.0f, 0.0f });
+		Section.Add({ Run.Lip - 0.06, -0.008, 0.0f, 0.0f });
 		const double FaceRun = FMath::Max(Run.Toe - Run.Lip, 0.3);
 		const double Wetted = FMath::Max(Run.Foot - Run.Lip, 0.3);     // the part of the face above the lower water
-		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FaceRun / 0.25), 3, 40);
+		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Wetted / 0.2), 4, 48);
 		for (int32 k = 0; k <= Steps; ++k)
 		{
-			const double T = double(k) / Steps;
-			const double D = Run.Lip + FaceRun * T;
+			const double Down = double(k) / Steps;              // 0 at the lip, 1 where the face goes under the lower water
+			const double D = Run.Lip + Wetted * Down;
+			const double T = (D - Run.Lip) / FaceRun;           // along the whole face, to its toe
 			// The stone under it. A glacis: from a step below the sill, dished, to its toe under the lower water.
 			// Otherwise a straight fall from the sill's edge to the lower water (over steps it skims their noses).
 			const double Stone = Run.bGlacis ? Run.LipZ + (Run.ToeZ - Run.LipZ) * FMath::Pow(T, 0.92) - Run.Dish * FMath::Sin(UE_DOUBLE_PI * T) : FMath::Lerp(-SillDepth, -Drop, T);
-			// Off the stone by the film; at the lip it is still the pool's surface rounding over.
+			// Off the stone by the film: enough to clear every sett (they stand up to 6 cm proud of the slope's own
+			// line, in courses: a thinner sheet let them through as a regular hatch). At the lip it is still the
+			// pool's surface rounding over.
 			double Z = Stone + Film;
-			if (T < 0.12) { Z = FMath::Lerp(FMath::Max(Z, -0.012), Z, T / 0.12); }
-			// It whitens as it gathers speed: glass for the first hand's widths, threads of white by a quarter of
-			// the way down, all air well before it meets the lower water.
-			const double Down = (D - Run.Lip) / Wetted;
-			Section.Add({ D, FMath::Max(Z, -Drop - 0.07), float(FMath::SmoothStep(0.03, 0.62, Down)) });
-			if (Z <= -Drop - 0.07) { break; }   // under the river's lower surface: that takes over
+			if (Down < 0.14) { Z = FMath::Lerp(FMath::Max(Z, -0.012), Z, Down / 0.14); }
+			Section.Add({ D, FMath::Max(Z, -Drop + 0.07), float(FMath::SmoothStep(0.03, 0.62, Down)), 0.0f });
 		}
-		if (Section.Last().Z > -Drop - 0.06) { Section.Add({ Section.Last().D + 0.45, -Drop - 0.07, 1.0f }); }
+		// Where the fall meets the lower water it does not slide under a flat surface along a ruled line: it piles
+		// up and boils. A skirt lies on over the river's surface for a few metres, a hand above it at the fall and
+		// sinking under it further out; the material heaves it, so where it goes under is never a straight line.
+		const double Skirt = Tune.F(TEXT("weir.boil_m"), 2.6f);
+		const int32 SkirtRows = 11;
+		for (int32 j = 1; j <= SkirtRows; ++j)
+		{
+			const double U = double(j) / SkirtRows;
+			Section.Add({ Run.Foot + Skirt * U, -Drop + FMath::Lerp(0.07, -0.08, FMath::Pow(U, 0.8)), float(1.0 - FMath::Pow(U, 1.4)), float(FMath::Min(U * 5.0, 1.0)) });
+		}
 
 		const FVector Crest = (Run.B - Run.A).GetSafeNormal();
 		const double Length = FVector::Dist(Run.A, Run.B);
-		const int32 Columns = FMath::Max(FMath::CeilToInt32(Length / 0.5), 1);
+		const int32 Columns = FMath::Max(FMath::CeilToInt32(Length / 0.25), 1);
 		const uint32 Base = uint32(Vertices.Num());
 		const int32 Rows = Section.Num();
 		for (int32 c = 0; c <= Columns; ++c)
@@ -196,7 +205,9 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 				V.Position = FVector3f(Wb::ToUE(P));
 				V.Normal = FVector3f(float(Normal.X), float(-Normal.Y), float(Normal.Z));
 				V.UV = FVector2f(float(U), float(Path));
-				V.Color = FColor(uint8(FMath::Clamp(FMath::RoundToInt32(S.White * 255.0f), 0, 255)), 255, uint8(FMath::Clamp(FMath::RoundToInt32(255.0 * (S.D - Run.Lip) / FMath::Max(Run.Foot - Run.Lip, 0.1)), 0, 255)), 255);
+				// Numbers for the material, as bytes (the material reads them back as they are): r white, g the boiling skirt, b how far down the fall.
+				const auto Byte = [](double X) { return uint8(FMath::Clamp(FMath::RoundToInt32(X * 255.0), 0, 255)); };
+				V.Color = FColor(Byte(S.White), Byte(S.Boil), Byte((S.D - Run.Lip) / FMath::Max(Run.Foot - Run.Lip, 0.1)), 255);
 				Vertices.Add(V);
 			}
 		}

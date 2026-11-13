@@ -1,0 +1,58 @@
+{
+ "id": "goods_shed_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.945,
+   -7.485,
+   -0.123
+  ],
+  "max": [
+   3.9,
+   7.485,
+   8.5598
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   3.9,
+   0.0,
+   1.4
+  ],
+  "platform_edge_a": [
+   1.55,
+   -7.06,
+   1.4
+  ],
+  "platform_edge_b": [
+   1.55,
+   7.06,
+   1.4
+  ]
+ },
+ "tris": 31116,
+ "materials": [
+  "m_brick",
+  "m_ashlar_trim",
+  "glass_window",
+  "m_paint_timber",
+  "m_iron",
+  "m_lead",
+  "m_iron_paint",
+  "nosnow_brick",
+  "m_timber",
+  "m_roof_slate",
+  "m_roof_clay"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 13669480,
+ "problems": [],
+ "notes": "Goods shed, 1 x 2 tiles, long axis Y. Origin on the terrain at the tile pair's centre, which is also the centre line of the track that runs through the shed along Y under the arched doors (3.0 m wide, crown 4.82 m above rail top). Inside, a platform on the +X side with its face 1.55 m from the track centre and its top at z = 1.40. The road side is +X: cart door on a stone dock under a canopy. The mesh occupies x = -2.9 .. 3.95 (it is set toward the road side of its tiles so the track can pass at the tile centre). Vertex colour RGB is tint and must multiply base colour."
+}

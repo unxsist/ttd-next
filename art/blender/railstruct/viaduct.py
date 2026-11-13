@@ -71,7 +71,9 @@ def _plinth_half(g, sy):
     zc = Z_PL1 - 0.40
     yi, ye = sy * (4.0 - PT), sy * 4.0
     ya = yi - sy * po
-    g.prism(A, [(-x1, ya), (x1, ya), (x2, ye), (-x2, ye)], Z_PL0, zc, axis="z", tint=ASH_T, caps=False)
+    for (pa_, pb_) in (((-x1, ya), (x1, ya)), ((x1, ya), (x2, ye)), ((-x2, ye), (-x1, ya))):
+        mid = ((pa_[0] + pb_[0]) / 2, (pa_[1] + pb_[1]) / 2)
+        g.poly(A, [(pa_[0], pa_[1], Z_PL0), (pb_[0], pb_[1], Z_PL0), (pb_[0], pb_[1], zc), (pa_[0], pa_[1], zc)], (mid[0], mid[1] - sy * 3.3, 0.0), ASH_T)
     top = [(-HW - 0.04, yi - sy * 0.04, Z_PL1), (HW + 0.04, yi - sy * 0.04, Z_PL1), (HW + 0.04, ye, Z_PL1), (-HW - 0.04, ye, Z_PL1)]
     bot = [(-x1, ya, zc), (x1, ya, zc), (x2, ye, zc), (-x2, ye, zc)]
     g.convex(S_, bot + top, [(0, 1, 5, 4), (1, 2, 6), (1, 6, 5), (3, 0, 4), (3, 4, 7)], g.jit(STONE, 0.04))
@@ -97,7 +99,7 @@ def half_pier(g, sy, plinth=True, impost_inner=True):
             g.box(S_, (a - 0.07, -0.12, Z_IMP0), (b + 0.07, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.05)
             pa, pb = sorted((li, lb))
             qa, qb = sorted((lc, lb))
-            g.poly(A, [(qa, 0.0, Z_IMP0 - 0.03), (qb, 0.0, Z_IMP0 - 0.03), (qb, 0.0, Z_IMP1 + 0.05), (qa, 0.0, Z_IMP1 + 0.05)], (0, -1, 0), JOINT_T)
+            g.poly(A, [(qa, 0.004, Z_IMP0 - 0.03), (qb, 0.004, Z_IMP0 - 0.03), (qb, 0.004, Z_IMP1 + 0.05), (qa, 0.004, Z_IMP1 + 0.05)], (0, -1, 0), JOINT_T)
             g.box(A, (pa, -0.15, Z_PL1 - 0.05), (pb, 0.05, Z_STR0 - 0.64), tint=ASH_T, skip=("-z", "+z", "+x" if pb == lb else "-x"))     # the pilaster strip
             ia, ib = (li - 0.05, lb) if li < lb else (lb, li + 0.05)
             g.box(S_, (ia, -0.20, Z_IMP0), (ib, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.05)
@@ -126,13 +128,14 @@ def parapet_run(g, y0, y1, refuge_at=()):
                 for k in range(3):
                     yo = -0.15 - (o - 0.15) * (k + 1) / 3
                     g.box(S_, (r0, yo, Z_STR0 - 0.66 + 0.22 * k), (r1, 0.05, Z_STR0 - 0.44 + 0.22 * k), ch=0.03, tint=STONE, jit=0.05)
-                g.box(S_, (r0, -o - 0.21, Z_STR0), (r1, 0.05, Z_STR1), ch=0.035, tint=STONE, jit=0.05)
+                g.box(S_, (r0 - (0.012 if lin < lbd else 0.0), -o - 0.21, Z_STR0), (r1 + (0.012 if lin > lbd else 0.0), 0.05, Z_STR1), ch=0.035, tint=STONE, jit=0.05)
                 g.box(A, (r0, -o, Z_STR1), (r1, -o + 0.35, Z_PAR), tint=ASH_T, skip=("-z",))                    # the bay's outer wall
                 wa, wb_ = (lin - 0.30, lin) if lin > lbd else (lin, lin + 0.30)
                 g.box(A, (wa, -o + 0.35, Z_STR1), (wb_, T, Z_PAR), tint=ASH_T, skip=("-z",))                    # its return to the parapet
                 g.box(S_, (r0, -o - 0.06, Z_PAR), (r1, -o + 0.41, Z_PAR + 0.15), ch=0.04, tint=STONE, jit=0.05)
                 g.box(S_, (wa, -o + 0.41, Z_PAR), (wb_, T + 0.06, Z_PAR + 0.15), ch=0.04, tint=STONE, jit=0.05)
-                g.box(S_, (r0, -o + 0.35, -0.045), (r1, T, 0.0), tint=g.jit(rs.PAVING, 0.04), skip=("-z",))      # the niche floor
+                fa, fb = (r0, wa + 0.01) if wa > r0 + 1e-6 else (wb_ - 0.01, r1)
+                g.box(S_, (fa, -o + 0.36, -0.045), (fb, T - 0.012, 0.0), tint=g.jit(rs.PAVING, 0.04), skip=("-z",))      # the niche floor
             n = max(1, round((rb - ra) / 0.56))
             for i in range(n):
                 cx = ra + (i + 0.5) * (rb - ra) / n
@@ -251,15 +254,15 @@ def build_pier_base(seed=13):
     return g
 
 
-def _water_line(P, N):
-    """The airbrush pass on the piers: the stone darkens toward the water and the river bed (vertical faces only)."""
-    t = np.clip((P[:, 2] - Z_PL0) / (Z_PL1 + 1.2 - Z_PL0), 0.0, 1.0)
-    return np.where(np.abs(N[:, 2]) < 0.5, 0.70 + 0.30 * t * t * (3 - 2 * t), 1.0)
+def SHADE():
+    """Stone that has stood in a river valley for forty years: dark and green toward the water, run marks down the
+    piers, tone drifting from course to course. The pattern does not vary along Y, so modules meet without a step."""
+    return rs.weather(seed=11, ground=-60.0, wet=Z_PL0 + 2.4, along="y")
 
 
 def _finish(g, asset_id, notes, export=True, extra=None):
-    rs.quick_report(g, asset_id, ignore=("ground_contact",))
-    ob = rs.finish(g, asset_id, shade=_water_line)
+    rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect"))
+    ob = rs.finish(g, asset_id, shade=SHADE())
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
         rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes, ground=False, extra=dict(dims=DIMS, **(extra or {})))

@@ -1,0 +1,47 @@
+{
+ "id": "bridge_road_stone_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.348,
+   -4.0523,
+   -3.6027
+  ],
+  "max": [
+   2.3479,
+   4.052,
+   1.8201
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "road_a": [
+   0.0,
+   -4.0,
+   0.0
+  ],
+  "road_b": [
+   0.0,
+   4.0,
+   0.0
+  ],
+  "crown": [
+   0.0,
+   0.0,
+   0.85
+  ]
+ },
+ "tris": 5852,
+ "materials": [
+  "m_ashlar_trim",
+  "m_ashlar",
+  "m_road"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11378060,
+ "problems": [],
+ "notes": "Humpback stone road bridge over the river, one 8 m tile. Origin at the road centre at road level; the road runs along Y and meets the lane at z = 0 at y = -4 and +4, rising 0.85 m over the crown (anchors road_a, road_b, crown). One segmental arch of 5.0 m; the soffit is 1.9 m above its springing at z = -1.9, the abutments go down to z = -3.6. 4.3 m over the parapets, 3.6 m of carriageway on slot m_road (a plain strip: give it the lane's material). ground=False: z = 0 is the road, not the river bed. Vertex colour RGB is tint and must multiply base colour."
+}

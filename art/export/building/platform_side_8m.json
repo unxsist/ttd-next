@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   1.55,
-   -4.0,
+   1.547,
+   -4.0024,
    -0.12
   ],
   "max": [
-   4.0,
-   4.0,
+   4.003,
+   4.0026,
    2.67
   ]
  },
@@ -31,12 +31,13 @@
  "tris": 2678,
  "materials": [
   "m_brick",
-  "m_stone",
-  "m_paint"
+  "m_ashlar_trim",
+  "m_paint_timber",
+  "m_paving"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 10068816,
+ "bytes": 11135732,
  "problems": [],
  "notes": "Platform kit module, 8 m along Y, chains seamlessly. Origin on the track centre line on the terrain (not the footprint centre: exported with ground=False); the platform is on the +X side, x = 1.55 .. 4.00, top at z = 1.40. Rotate 180 degrees about Z for a platform on the other side of the track. The ends are closed with brick so a module can stand alone. Vertex colour RGB is tint and must multiply base colour. The back edge has a white paling fence with posts at y = -3, -1, 1, 3, so chained modules keep an even 2 m rhythm.",
  "DIMS": {

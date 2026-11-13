@@ -83,6 +83,10 @@ public:
 	/** Something that stands in the way and came to light after Build (a placed figure that cannot move). */
 	void AddObstacle(const FVector2D& Pos, double Radius);
 
+	/** For one search: whoever stands about just now is in the way too (x, y, radius). TempClear() puts the grid back. */
+	void TempBlock(const TArray<FVector3d>& Discs);
+	void TempClear();
+
 	/** A route on foot. False when there is none (then nobody sets out). */
 	bool FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength = nullptr, bool bWide = false);
 	/** After the last AddObstacle: marks the cells with something standing within a metre and a half (a cart keeps out of them). */
@@ -137,5 +141,6 @@ private:
 	TArray<int32> Parent;
 	TArray<uint32> Stamp;
 	uint32 SearchId = 0;
+	TArray<TPair<int32, uint8>> Saved;
 	uint8 Avoid = Blocked;       // what the search in hand may not enter
 };

@@ -117,6 +117,7 @@ private:
 		EWbClip MoveClip = EWbClip::Walk;        // what its legs do while it moves (a porter pushes)
 		int32 Serial = -1, Door = -1;            // a passenger: the arrival it boarded at, the coach door it uses
 		double Patience = 0.0;                   // seconds it will go on trying to get where it is going
+		double Held = 0.0;                       // seconds it has been waiting for somebody in its way
 		// review (the gallery)
 		int32 ReviewClip = 0;
 		double ReviewLeft = 0.0;
@@ -163,6 +164,7 @@ private:
 		double LeavesIn = -1.0;                  // seconds until it starts, when the line says; -1 unknown
 		TArray<FVector2D> DoorsOnPlatform;       // this stop: where to stand to board
 		TArray<FVector2D> DoorsInTrain;          // and where the coach's doorway is
+		TArray<int32> DoorTakers, DoorBusy;      // per door: how many have chosen it, who is on its step (-1 nobody)
 		FVector2D Van = FVector2D::ZeroVector;   // abreast of the last vehicle (luggage)
 		bool bGoing = false;
 	};

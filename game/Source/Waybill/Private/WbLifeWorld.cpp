@@ -436,6 +436,28 @@ void FWbLifeWorld::AddObstacle(const FVector2D& Pos, double Radius)
 	}
 }
 
+void FWbLifeWorld::TempBlock(const TArray<FVector3d>& Discs)
+{
+	for (const FVector3d& D : Discs)
+	{
+		for (int32 Cy = FMath::FloorToInt32(D.Y - D.Z); Cy <= FMath::FloorToInt32(D.Y + D.Z); ++Cy)
+		{
+			for (int32 Cx = FMath::FloorToInt32(D.X - D.Z); Cx <= FMath::FloorToInt32(D.X + D.Z); ++Cx)
+			{
+				if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY || FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), FVector2D(D.X, D.Y)) > D.Z * D.Z) { continue; }
+				Saved.Emplace(Cy * NX + Cx, Flag[Cy * NX + Cx]);
+				Flag[Cy * NX + Cx] |= Blocked | Tight;
+			}
+		}
+	}
+}
+
+void FWbLifeWorld::TempClear()
+{
+	for (int32 I = Saved.Num() - 1; I >= 0; --I) { Flag[Saved[I].Key] = Saved[I].Value; }
+	Saved.Reset();
+}
+
 void FWbLifeWorld::MarkTight()
 {
 	for (uint8& F : Flag) { F &= ~uint8(Tight); }

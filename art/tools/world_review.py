@@ -149,6 +149,14 @@ def sample(e, at):
             for li in poly.loop_indices:
                 co = me.vertices[me.loops[li].vertex_index].co
                 uv.data[li].uv = ((co.x + at[0]) / c[0], co.y / c[1])
+    elif e.get("tiles") == "v":  # a strip (a lane): as wide as the texture, laid along its length
+        ob = slab(nme, c[0], 7.9, 0.3, (at[0], at[1], 0.05))
+        me = ob.data
+        uv = me.uv_layers.new(name="UVMap")
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                uv.data[li].uv = (co.x / c[0] + 0.5, (co.y + at[1]) / c[1])
     elif e["view"] == "top-down" or nme in GROUND:
         ob = slab(nme, SLAB, SLAB, 0.3, (at[0], at[1], 0.05))
         box_uv(ob, c)

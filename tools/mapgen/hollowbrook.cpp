@@ -661,11 +661,11 @@ struct Gen {
         }
     }
     // The same, but only on open land clear of the track (for things scattered by rule).
-    bool strew(const char* id, double x, double y, double yaw, double r, double track_clear = 3.2) {
+    bool strew(const char* id, double x, double y, double yaw, double r, double track_clear = 3.2, double overlap = 1.0) {
         if (x < 1.0 || y < 1.0 || x > kW * 8 - 1.0 || y > kH * 8 - 1.0) return false;
         const Tile& t = w.map.tile(static_cast<int>(x / 8), static_cast<int>(y / 8));
         if (static_cast<Ground>(t.ground) == Ground::Water || (t.flags & kTileBlocked) != 0) return false;
-        if (tdist(x, y) < track_clear || !room(x, y, r, 1.0)) return false;
+        if (tdist(x, y) < track_clear || !room(x, y, r, overlap)) return false;
         return place_yaw(id, x, y, yaw, r);
     }
     // Someone at the water's edge: on the nearest dry spot to (x, y), facing the water.
@@ -2091,7 +2091,8 @@ int main(int argc, char** argv) {
             const double x = cx + (g.rng.below(2001) / 1000.0 - 1.0) * sx;
             const double y = cy + (g.rng.below(2001) / 1000.0 - 1.0) * sy;
             if (g.hard_dist(x, y, false) < 2.0 || g.hard_dist(x, y, true) < 1.0) continue;
-            if (g.strew(ids[g.rng.below(static_cast<u32>(kinds))], x, y, facing + (static_cast<int>(g.rng.below(120)) - 60), 1.5, 8.0)) ++made;
+            // (Stock graze right up to a trunk and stand under the crowns: only the trunk is in the way.)
+            if (g.strew(ids[g.rng.below(static_cast<u32>(kinds))], x, y, facing + (static_cast<int>(g.rng.below(120)) - 60), 1.5, 8.0, 0.36)) ++made;
         }
     };
     const char* const kCows[] = {"animal_cow_a", "animal_cow_a_brown", "animal_cow_b", "animal_cow_b_brown", "animal_cow_c", "animal_cow_c_brown"};

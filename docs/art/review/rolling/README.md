@@ -73,7 +73,7 @@ Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the ro
   raw primitives are allowed (a boiler is a cylinder, a frame is a plate), flat shading is deliberate, and the mirror
   symmetry check is off (a vehicle is symmetrical; the real asymmetries are there: reversing rod and ejector pipe on one
   side, hand brake side, battery box, lamp-lighter's steps at one end, cranks 90 degrees apart).
-- **Exported files** (`dev/check_glb.py`, read back on the build PC): 29 files, all with `COLOR_0`, every slot's colour,
+- **Exported files** (`dev/check_glb.py`, read back on the build PC): 25 files, all with `COLOR_0`, every slot's colour,
   roughness and metallic factor equal to `standards.py`, no textures.
 - **Kinematics** (`dev/motion_check.py`): the engine posed from the sidecar formulas at four wheel angles; the big end
   stays on its crank pin and the crosshead between its slide bars.

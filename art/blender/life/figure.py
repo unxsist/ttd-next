@@ -438,6 +438,8 @@ def build_person(spec, voxel=0.0045):
     top = out.get("top", "jacket")
     tp = out.get("top_paint", "charcoal")
     F.skin = torso_skin(T, coat_tail=top in ("frock",))
+    # what hangs below the hips (a jacket's skirt, a frock coat's tails, a working apron) follows the body late: cloth.follow
+    F.soft = ("coat", lambda P: np.clip((0.95 - T.local(P)[:, 2]) / 0.26, 0.0, 1.0))
     tl, th = (-0.29, -0.22, 0.50), (0.29, 0.22, 1.52)
     inner = inner_paint(out.get("shirt", "white"), out.get("waistcoat"), out.get("tie"), out.get("belt"), B["waist_z"] - 0.01)
     if top in ("jacket", "waistcoat", "uniform", "frock", "coat"):
@@ -493,7 +495,11 @@ def build_person(spec, voxel=0.0045):
         F.local(shawl, tl, th, out["shawl"], frame=T, cloth=0.006)
 
     # ---- a skirt hangs plumb from the pelvis
+    F.soft = None
     F.skin = skirt_skin(V)
+
+    def hang(layer=0.0):            # cloth.skirt: it hangs from the waist and the legs push it; `layer` keeps an apron outside the skirt it lies on
+        return ("hem", lambda P: np.clip((1.0 - V.local(P)[:, 2]) / 0.9, 0.0, 1.0) ** 1.3, layer)
     if lower in ("skirt", "dress_short"):
         sk = dict(out.get("skirt_cfg", {}))
         if stance == "walk":
@@ -531,7 +537,9 @@ def build_person(spec, voxel=0.0045):
             lo_, hi_ = (-0.42, -0.42, sk.get("hem", 0.035) - 0.01), (0.42, 0.48, B["waist_z"])
             band = out.get("waistband")
             wz_ = B["waist_z"] - 0.01
+            F.soft = hang()
             F.local(fn, lo_, hi_, paint_where((lambda P: P[:, 2] > wz_ - 0.032, band), default=lp) if band else lp, frame=V, cloth=0.003, bias=0.012)
+            F.soft = None
             if stance == "walk":     # the leading leg pushes the cloth forward
                 lead = pose.get("lead", 1)
                 F.cap(knees[lead] + np.array([0, 0.02, 0.05]), ankles[lead] + np.array([0, 0.03, 0.09]), 0.11, 0.13, lp, k=0.10, cloth=0.004)
@@ -545,11 +553,15 @@ def build_person(spec, voxel=0.0045):
                     d = base(P) / 0.8
                     da = np.abs(np.arctan2(P[:, 0], -P[:, 1]))
                     return np.maximum(d, np.maximum((da - 0.95) * 0.15, az - P[:, 2]))
+                F.soft = hang(0.012)
                 F.local(apron, lo_, hi_, out["apron"], frame=V, cloth=0.003, bias=0.03)
+                F.soft = None
             if out.get("underskirt"):    # a long coat's skirt stops short and the dress shows below it
                 us = dict(sk)
                 us.update(hem=0.035, r_hem=(sk.get("r_hem", (0.285, 0.30))[0] - 0.012, sk.get("r_hem", (0.285, 0.30))[1] - 0.012), phase=0.9)
+                F.soft = hang(-0.006)
                 F.local(skirt_fn(top=B["waist_z"] - 0.01, **us), lo_, hi_, out["underskirt"], frame=V, cloth=0.003)
+                F.soft = None
 
     # ---- neck and head
     nr = B["neck_r"]

@@ -17,28 +17,34 @@ import bpy  # noqa: E402
 import common as C  # noqa: E402
 from common import shapes, wb  # noqa: E402
 import figure  # noqa: E402
+import cloth  # noqa: E402
 import motion  # noqa: E402
 import rig  # noqa: E402
+import stage  # noqa: E402
 
 if "notex" in C.ARGS:      # a movement test must not land in the export folder the importer reads
     os.environ["TTD_EXPORT"] = os.path.join(os.getcwd(), "work", "notex_export")
 KEEP = {}          # asset id -> (object, [(clip name, frames array, facing)]) for the strips
 
 
-def clip(name, n, make, loop=True, stride=None, face=False, slide=True, **more):
+def clip(name, n, make, loop=True, stride=None, face=False, slide=True, before=None, **more):
     """One clip of a spec: make(H, stride) -> poses. stride: metres per loop for a standard adult (scaled to the figure), None for clips that stay put.
     face: shown facing the camera in the strip. slide: False for clips whose feet are not on the ground (swimming), so they are not measured."""
-    return dict(name=name, n=n, make=make, loop=loop, stride=stride, face=face, slide=slide, more=more)
+    return dict(name=name, n=n, make=make, loop=loop, stride=stride, face=face, slide=slide, before=before, more=more)
 
 
 def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", extra=None, pinned=(), smooth=4, category="life", tex=512,
-            wash=0.75, weather=0.6, foot="none", sole_h=0.045):
+            wash=0.75, weather=0.6, foot="none", sole_h=0.045, soft_floor=0.008, after=None, shape=None):
     """Finishes one animated asset: game mesh, textures, skin weights, every clip baked to the vertex textures, the export with its vat block.
       F       the field the figure was sculpted from (parts tagged with bones)
       R       the rig: R.solve(pose) -> bone transforms, R.reach_err
       clips   [clip(...)]
       feet    skin names of the parts that stand on the ground (their lowest vertices are checked for sliding and kept rigid)
-      pinned  further skin names whose vertices are never smoothed (rigid things: a trolley, a wheel)"""
+      pinned  further skin names whose vertices are never smoothed (rigid things: a trolley, a wheel)
+      shape   fn(P, clip, ctx) -> P, called on the skinned frames before anything follows through (cloth.skirt for a figure in a skirt)
+      after   fn(P, clip, ctx) -> P: the last word on a clip's frames (cloth that is pushed by the legs, a fishing line); ctx has V, owner, F, R,
+              the solved bone transforms of every frame ("T") and the soft tags
+    Parts tagged soft (hair, cloth) follow through: cloth.follow."""
     low = C.game_mesh(high, tris, aid)
 
     def ready(ob):
@@ -49,13 +55,23 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
             return sole | rigid
         W, owner = rig.weights(F, ob, bones, smooth_passes=smooth, pin=pin)
         V = shapes.verts_of(ob)
+        S, G, LAY = cloth.softness(F, V, owner)
         soles_ = {f_: soles(F, V, owner, f_) for f_ in feet}
         out, kept = [], []
         for c in clips:
             R.reach_err = 0.0
             st = c["stride"] * k if c["stride"] is not None else None        # strides are written for a standard animal
             poses = c["make"](R, st)
-            P = rig.skin(V, W, [R.solve(p) for p in poses], bones)
+            T = [R.solve(p) for p in poses]
+            P = rig.skin(V, W, T, bones)
+            ctx = {"V": V, "W": W, "owner": owner, "F": F, "R": R, "T": T, "poses": poses, "soft": S, "group": G, "layer": LAY, "k": k, "stride": st, "bones": bones}
+            for hook in (shape, c.get("before")):
+                if hook:
+                    P = hook(P, c, ctx)
+            if (S > 1e-3).any():
+                P = cloth.follow(P, S, G, loop=c["loop"], travel=None if st is None else np.array([0.0, -st * rig.FPS / len(P), 0.0]), floor=soft_floor * k)
+            if after is not None:
+                P = after(P, c, ctx)
             entry = {"name": c["name"], "frames": P, "loop": c["loop"]}
             if st is not None:
                 entry["stride_m"] = round(float(st), 4)
@@ -71,6 +87,9 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
             kept.append((c["name"], P, c["face"]))
             print(f"LIFE clip {aid} {c['name']}: {len(P)} frames, stride {st}, slide {entry.get('foot_slide_cm_per_frame')}, overreach {R.reach_err:.4f}")
         block = rig.write_vat(ob, out, os.path.join(wb.export_dir(), category), aid)
+        if "turn" in C.ARGS:            # the rest mesh turned round in ten steps: for judging a sculpt from every side
+            rest = np.asarray(kept[0][1][0], np.float64)
+            kept.append(("turn", np.stack([rest @ rig.rz(36.0 * i).T for i in range(10)]).astype(np.float32), False))
         KEEP[aid] = (ob, kept)
         return {"vat": block}
 
@@ -108,14 +127,21 @@ def build(spec):
     if sp["pose"].get("stance") == "sit":
         extra["seat_height"] = sp["pose"].get("seat_h", 0.46)
     extra.update(spec.get("extra", {}))
+    hooks = [cloth.skirt] + list(spec.get("shape", ()))            # cloth.skirt does nothing for a figure without a hanging skirt
+
+    def shape(P, c, ctx):
+        for h in hooks:
+            P = h(P, c, ctx)
+        return P
     return animate(aid, high, info["field"], H, figure.HUMAN_BONES + extra_bones, spec["clips"], ("foot_l", "foot_r"), tris=spec.get("tris", 2900), k=H.k,
                    extra=extra, pinned=extra_bones, smooth=spec.get("smooth", 4), wash=spec.get("wash", 0.75), weather=spec.get("weather", 0.6),
-                   notes=spec.get("notes", ""))
+                   notes=spec.get("notes", ""), shape=shape, after=spec.get("after"))
 
 
-def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8):
-    """One frame per figure: a row of posed copies per clip, seen from the side through a long lens. Walks in profile; clips marked `face` are turned
-    to the camera. side=True shows every row in profile (animals). tall: the subject's height, which sizes the frame."""
+def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=True):
+    """One frame per figure: a row of posed copies per clip, seen from the side through a long lens, on the review stage (real grass, evening sun).
+    Walks in profile; clips marked `face` are turned to the camera. side=True shows every row in profile (animals). tall: the subject's height,
+    which sizes the frame. far: also the same rows from the game camera (<id>_far.jpg), which is where the game shows them."""
     for aid in ids:
         if aid not in KEEP:
             continue
@@ -133,8 +159,11 @@ def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8):
         try:
             width = span + 1.55 * tall                           # metres across the frame
             height = 1.56 * tall + (nr - 1) * rows * 0.345       # and up it: the rows stand `rows` apart in depth, seen from 20 degrees up
-            wb.gamecam(made, wb.out("strips", aid + ".jpg"), shot=(width * 135.0 / 36.0, 135.0, 8.0, 20.0), az=270.0,
-                       target=((nr - 1) * rows / 2, -span / 2, 0.44 * tall), figure=False, res=(2560, int(2560 * height / width)), samples=40)
+            centre = ((nr - 1) * rows / 2, -span / 2, 0.44 * tall)
+            stage.shoot(made, wb.out("strips", aid + ".jpg"), (width * 135.0 / 36.0, 135.0, 8.0, 20.0), centre, az=270.0, res=(2560, int(2560 * height / width)),
+                        samples=40, sun=stage.CLOSE)
+            if far:
+                stage.shoot(made, wb.out("strips", aid + "_far.jpg"), "far", centre, az=225.0, res=(1920, 1080), samples=32)
         except Exception:  # noqa: BLE001
             import traceback
             traceback.print_exc()
@@ -234,7 +263,7 @@ CAST = [
     dict(id="person_stationmaster_a", sex="m", height=1.75, seed=43, about="the stationmaster in a dark frock coat and a gold-banded cap", outfit=fit("person_stationmaster_a"),
          clips=[idle_c(300, 43, "watch", lean=-1.0), walk_c(38, 1.30, "man", 43, arm=13.0, lean=2.0, yaw=4.0)]),
     dict(id="person_guard_a", sex="m", height=1.77, seed=42, about="a railway guard in a navy uniform with his green flag", outfit=fit("person_guard_a"),
-         bones=["tool"], extra_parts=[gear.flag],
+         bones=["tool"], extra_parts=[gear.flag], shape=[gear.flag_wind],
          clips=[clip("idle", 240, lambda H, st: m2.flag_idle(H, 240, seed=42), face=True),
                 clip("wave", 150, lambda H, st: m2.flag_wave(H, 150, seed=42), face=True),
                 clip("walk", 34, lambda H, st: m2.carry_tool(H, motion.walk(H, 34, st, "man", arms={"r": H.arm_down(-1, flex=3.0, bend=10.0)}, seed=42), (0.0, -0.30, -1.0)), stride=1.42)]),
@@ -278,7 +307,10 @@ CAST = [
     dict(id="person_angler_a", sex="m", height=1.73, seed=85, about="an angler in a tweed jacket and a flat cap with his rod",
          outfit=dict(top="jacket", top_paint="tweed", waistcoat="khaki", tie=None, lower_paint="khaki", hat="flatcap", hat_paints=("khaki", "khaki", "red"),
                      hair_paint="hair_grey", shoes="leather_dark"),
-         bones=["tool"], extra_parts=[gear.rod], tris=2980,
+         bones=["tool", "line"], extra_parts=[gear.rod], tris=2980, after=gear.line_after, extra={"water_below_m": gear.WATER_BELOW},
+         notes="Animated (vertex animation): an angler with his rod, line and float; one mesh, faces -Y, origin on the ground under him. Stand him on a bank "
+               "whose water lies 0.30 m below his feet (water_below_m): the float rides at that level about 3 m out in front of him, and the line goes on a little "
+               "under it. The .glb is frame 0 of `work_fish`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
          clips=[clip("work_fish", 300, lambda H, st: m2.fish(H, 300, seed=85))]),
 ]
 

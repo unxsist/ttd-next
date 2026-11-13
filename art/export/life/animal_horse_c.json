@@ -5,44 +5,44 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.45,
-   -1.0016,
-   -0.0199
+   -0.3041,
+   -0.9042,
+   -0.0286
   ],
   "max": [
-   0.5222,
-   1.3966,
-   1.6746
+   0.4976,
+   1.3307,
+   1.5089
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2950,
+ "tris": 2982,
  "materials": [
   "m_animal_horse_c"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 724488,
+ "bytes": 856000,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
- "about": "a grey farm horse at grass",
+ "about": "a dapple grey farm horse at grass, lighter than the cart horse",
  "vat": {
   "pos": "animal_horse_c_vat_pos.exr",
   "nrm": "animal_horse_c_vat_nrm.png",
-  "verts": 1477,
+  "verts": 1509,
   "rows": 518,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.5738,
-    -1.3812,
-    -0.0202
+    -0.5581,
+    -1.2403,
+    -0.0342
    ],
    "max": [
-    0.6443,
-    1.6916,
-    2.1123
+    0.8025,
+    1.5465,
+    1.9119
    ]
   },
   "clips": [
@@ -62,8 +62,8 @@
     "frames": 216,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.432,
-     "mean": 0.018
+     "max": 0.425,
+     "mean": 0.022
     }
    },
    {
@@ -71,11 +71,11 @@
     "row": 482,
     "frames": 35,
     "loop": true,
-    "stride_m": 1.6567,
-    "speed_mps": 1.42,
+    "stride_m": 1.5875,
+    "speed_mps": 1.361,
     "foot_slide_cm_per_frame": {
-     "max": 0.106,
-     "mean": 0.003
+     "max": 0.116,
+     "mean": 0.002
     }
    }
   ],

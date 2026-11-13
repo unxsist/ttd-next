@@ -1,0 +1,58 @@
+{
+ "id": "animal_sheep_c",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1614,
+   -0.6685,
+   -0.0034
+  ],
+  "max": [
+   0.3142,
+   0.6388,
+   0.6424
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2000,
+ "materials": [
+  "m_animal_sheep_c"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 997336,
+ "problems": [],
+ "notes": "Animated (vertex animation): a sheep lying down, chewing the cud. One mesh, faces -Y, origin on the ground under her. The .glb is frame 0; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
+ "about": "a sheep lying down, chewing the cud",
+ "vat": {
+  "pos": "animal_sheep_c_vat_pos.exr",
+  "nrm": "animal_sheep_c_vat_nrm.png",
+  "verts": 1002,
+  "rows": 261,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.191,
+    -0.6781,
+    -0.0061
+   ],
+   "max": [
+    0.3142,
+    0.6388,
+    0.646
+   ]
+  },
+  "clips": [
+   {
+    "name": "lie",
+    "row": 0,
+    "frames": 260,
+    "loop": true
+   }
+  ],
+  "exr_readback_error_m": 3e-05
+ }
+}

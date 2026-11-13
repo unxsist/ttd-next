@@ -51,13 +51,61 @@ def scythe(F, ctx):
     _joints(ctx, tool_low=gl, tool_top=gh, tool_tip=pts[-1])
 
 
+LINE = 2.35             # metres of line from the rod's tip to the float
+WATER_BELOW = 0.30      # the water an angler fishes lies this far below his feet
+
+
 def rod(F, ctx):
-    """A fishing rod: three metres of cane, a float line too thin to sculpt."""
+    """A fishing rod: three metres of cane, with its line and a float. In the bind pose the line hangs straight down from the tip; in a clip
+    line_after strings it from the tip to the float on the water (bone "line": give the figure bones=["tool", "line"])."""
     F.skin = "tool"
     o = AT
     F.cap(o + (0, 0, 0.0), o + (0, 0, 1.6), 0.014, 0.011, "wood_pale")
     F.cap(o + (0, 0, 1.6), o + (0, 0, 3.1), 0.011, 0.007, "wood")
-    _joints(ctx, tool_low=o + (0, 0, 0.14), tool_top=o + (0, 0, 0.46), tool_tip=o + (0, 0, 3.1))
+    tip = o + np.array([0.0, 0.0, 3.1])
+    fl = tip - np.array([0.0, 0.0, LINE])
+    F.skin = "line"
+    F.cap(tip, fl - np.array([0.0, 0.0, 0.22]), 0.008, 0.008, "grey_light")           # the line, and a little of it under the water
+
+    def float_paint(P, z0=float(fl[2])):
+        from common import INDEX
+        return np.where(P[:, 2] > z0 + 0.012, INDEX["red"], INDEX["paint_white"]).astype(np.int32)
+    F.ell(fl + np.array([0.0, 0.0, 0.012]), (0.019, 0.019, 0.036), float_paint)
+    _joints(ctx, tool_low=o + (0, 0, 0.14), tool_top=o + (0, 0, 0.46), tool_tip=tip, line_float=fl)
+
+
+def line_after(P, clip, ctx):
+    """The angler's line in a clip: from the rod's tip, wherever the rod is, to the float, which lies on the water WATER_BELOW metres below his
+    feet, out in front where the rod points, bobbing and drifting a little and drawn in when the tip is lifted. The line bellies towards him."""
+    bones = ctx["bones"]
+    if "line" not in bones:
+        return P
+    m = np.flatnonzero(ctx["W"][:, bones.index("line")] > 0.5)
+    if len(m) == 0:
+        return P
+    J, V, T = ctx["R"].J, ctx["V"], ctx["T"]
+    n = len(P)
+    tip_b, fl_b = J["tool_tip"], J["line_float"]
+    ln = float(tip_b[2] - fl_b[2])
+    b = V[m].astype(np.float64)
+    u = (tip_b[2] - b[:, 2]) / ln                                        # 0 at the tip, 1 at the float, more under the water
+    off = b - (tip_b[None, :] + np.outer(u, fl_b - tip_b))               # each vertex's place across the line (and in the float)
+    tips = np.array([T[f]["tool"][0] @ tip_b + T[f]["tool"][1] for f in range(n)])
+    lows = np.array([T[f]["tool"][0] @ J["tool_low"] + T[f]["tool"][1] for f in range(n)])
+    mean = tips.mean(0)
+    fwd = mean[:2] - lows.mean(0)[:2]
+    fwd = fwd / max(np.linalg.norm(fwd), 1e-6)
+    f0 = np.array([mean[0] + fwd[0] * 0.55, mean[1] + fwd[1] * 0.55, -WATER_BELOW])
+    out = np.array(P, np.float32, copy=True)
+    uu = np.clip(u, 0.0, 1.0)
+    for f in range(n):
+        tau = 2 * np.pi * f / n
+        fl = f0 + np.array([0.02 * np.sin(tau + 1.0), 0.02 * np.sin(2 * tau), 0.006 * np.sin(5 * tau)]) + np.append((tips[f, :2] - mean[:2]) * 0.35, 0.0)
+        c = tips[f][None, :] + np.outer(uu, fl - tips[f])
+        c[:, :2] -= fwd[None, :] * (0.07 * 4 * uu * (1 - uu))[:, None]
+        c[:, 2] -= np.maximum(u - 1.0, 0.0) * ln
+        out[f, m] = (c + off).astype(np.float32)
+    return out
 
 
 def flag(F, ctx):
@@ -70,7 +118,9 @@ def flag(F, ctx):
     def cloth(Q):
         yy = Q[:, 1] - 0.022 * np.sin(Q[:, 0] * 22.0 + 1.0) - 0.012 * np.sin(Q[:, 2] * 18.0)
         return np.maximum(np.maximum(np.abs(Q[:, 0]) - 0.16, np.abs(Q[:, 2]) - 0.12), np.abs(yy) - 0.009) * 0.8
+    F.soft = ("flag", lambda P: np.clip((P[:, 0] - o[0]) / 0.32, 0.0, 1.0))            # cloth: fixed along the stick, free at the fly
     F.local(cloth, (-0.2, -0.2, -0.2), (0.2, 0.2, 0.2), "flag_green", frame=Frame((0, 0, 0), c, np.eye(3)))
+    F.soft = None
     _joints(ctx, tool_low=o + (0, 0, 0.62), tool_top=o + (0, 0, 0.74), tool_tip=o + (0, 0, 1.22), tool_axis=o + (0, 0, 1.62))
 
 
@@ -89,3 +139,20 @@ def hammer_and_anvil(F, ctx):
     F.cap(a + (0, -0.20, 0.675), a + (0, -0.40, 0.69), 0.05, 0.012, "iron")               # the horn
     F.box(a + (0.0, 0.03, 0.735), (0.012, 0.13, 0.012), 0.004, "copper")                  # the work, glowing dull
     _joints(ctx, anvil_face=a + (0, 0.02, 0.735), work_end=a + (0.0, 0.17, 0.74))
+
+
+def flag_wind(P, clip, ctx):
+    """The guard's flag is cloth: a ripple runs out from the stick to the fly, across the cloth, whatever the stick is doing (and when he
+    waves it, cloth.follow makes the fly late)."""
+    m = np.flatnonzero(ctx["group"] == "flag")
+    if len(m) == 0:
+        return P
+    s = ctx["soft"][m].astype(np.float64)
+    n = len(P)
+    cyc = max(2, round(n / 30.0 * 1.6))
+    out = np.array(P, np.float32, copy=True)
+    for f in range(n):
+        nrm = ctx["T"][f]["tool"][0] @ np.array([0.0, 1.0, 0.0])
+        wave_ = 0.035 * ctx["k"] * s * np.sin(2 * np.pi * (cyc * f / n - 1.5 * s))
+        out[f, m] += (nrm[None, :] * wave_[:, None]).astype(np.float32)
+    return out

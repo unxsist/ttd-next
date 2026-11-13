@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3798,
-   -1.3561,
+   -0.3787,
+   -1.3562,
    -0.0198
   ],
   "max": [
-   0.3819,
-   1.3271,
+   0.3815,
+   1.327,
    1.5096
   ]
  },
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 779236,
+ "bytes": 822448,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a brown-and-white cow",
@@ -35,14 +35,14 @@
   "fps": 30,
   "bounds": {
    "min": [
-    -0.707,
+    -0.6998,
     -1.3667,
     -0.0198
    ],
    "max": [
-    0.5842,
+    0.5878,
     1.4344,
-    1.5743
+    1.5678
    ]
   },
   "clips": [
@@ -52,8 +52,8 @@
     "frames": 228,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.353,
-     "mean": 0.01
+     "max": 0.354,
+     "mean": 0.011
     }
    },
    {
@@ -74,7 +74,7 @@
     "stride_m": 1.36,
     "speed_mps": 0.887,
     "foot_slide_cm_per_frame": {
-     "max": 0.012,
+     "max": 0.011,
      "mean": 0.0
     }
    }

@@ -4,6 +4,8 @@
 #include "CoreMinimal.h"
 #include "WbMapData.h"
 
+class FWbRailSim;
+
 /** A transform from the simulation's presentation layer: map metres, x east, y north, z up. */
 struct FWbPose
 {
@@ -95,6 +97,24 @@ public:
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
 	bool ConsumeMapChange(bool& bOutLand, bool& bOutTrack);
 
+	// ---- The railway (game thread, before Start) ----
+	/**
+	 * Points the railway's reader at this simulation, so there is one world: the map's tiles, the
+	 * track geometry with its junctions, the train views and the events all come from here
+	 * (the railway works in the core's own types, which this header does not show).
+	 * With a railway attached, the railway is the one consumer of the events (DrainEvents).
+	 */
+	void AttachRail(FWbRailSim& Rail);
+	/**
+	 * Where the frame lies between the last two ticks, for a snapshot taken at SnapshotTick:
+	 * 0 = the state one tick before the snapshot, 1 = the snapshot itself (see GetTrains).
+	 */
+	double AlphaForTick(uint32 SnapshotTick) const;
+	/** While held, Advance() does not move the game clock (a capture waiting for its first frame). */
+	void SetHold(bool bInHold) { bHold = bInHold; }
+	/** Seconds of game time since Start(). */
+	double GetSimSeconds() const { return SimSeconds; }
+
 	// ---- Running ----
 	void Start();
 	void Stop();
@@ -125,4 +145,5 @@ private:
 	double SimSeconds = 0.0;
 	double Speed = 1.0;
 	double LastAlpha = 0.0;
+	bool bHold = false;
 };

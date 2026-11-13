@@ -213,6 +213,21 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				M.Json = Part.Json;
 				M.Owner = Info->Id;
 				M.Phase = Rand01(P.Seed, 77) * 360.0;
+				M.Parent = Transform;
+				M.PivotUE = FWbAssets::AssetToUE(Part.At);
+				M.PosM = FVector(P.Pos.X, P.Pos.Y, Ground);
+				M.FrontM = FVector(FMath::Sin(FMath::DegreesToRadians(P.Bearing)), FMath::Cos(FMath::DegreesToRadians(P.Bearing)), 0.0);
+				double Number = 0.0;
+				if (Part.Json.IsValid() && Part.Json->TryGetNumberField(TEXT("rest_deg"), Number))
+				{
+					M.bPosed = true;
+					M.RestDeg = M.Angle = M.Target = Number;
+					if (Part.Json->TryGetNumberField(TEXT("clear_deg"), Number)) { M.bSignal = true; M.ClearDeg = Number; }
+				}
+				else if (Part.Mesh.ToString().Contains(TEXT("weathercock")))
+				{
+					M.bPosed = M.bVane = true;   // points into the wind and wanders a little; it does not spin
+				}
 				MovingParts.Add(M);
 			}
 		}
@@ -279,16 +294,42 @@ void AWbObjects::Tick(float DeltaTime)
 			}
 		}
 	}
-	// Rotors turn on their own until the simulation or the wind drives them.
+	// Rotors without set angles (sails, fantail) turn on their own until the wind drives them. Rotors
+	// with set angles are posed: a weighted arm moves smartly to its target and settles with a small
+	// bounce (signals; their target comes from the railway), levers and gates rest where the art says.
 	const double Speed = FWbTune::Get().F(TEXT("rotor.deg_per_s"), 28.0f);
+	const double WindFrom = FWbTune::Get().F(TEXT("wind.from_deg"), 250.0f);
+	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 0.1f);
+	Clock += DeltaTime;
 	for (FMovingPart& M : MovingParts)
 	{
-		if (M.Kind == TEXT("rotor") && M.Component)
+		if (M.Kind != TEXT("rotor") || !M.Component) { continue; }
+		if (!M.bPosed)
 		{
 			M.Phase += Speed * DeltaTime;
 			const FQuat Spin(M.BaseRotation.Quaternion().RotateVector(M.AxisUE), FMath::DegreesToRadians(M.Phase));
 			M.Component->SetWorldRotation(Spin * M.BaseRotation.Quaternion());
+			continue;
 		}
+		const double Before = M.Angle;
+		if (M.bVane)
+		{
+			// The head (+X at 0 degrees) points into the wind whichever way the building faces.
+			const double BuildingYaw = FMath::RadiansToDegrees(FMath::Atan2(M.FrontM.X, -M.FrontM.Y));   // counter-clockwise, 0 = front south
+			const double Into = 90.0 - WindFrom;   // compass bearing the wind comes from, as a counter-clockwise angle from +X (east)
+			M.Angle = Into - BuildingYaw + 7.0 * FMath::Sin(Clock * 0.31 + M.Phase) + 2.5 * FMath::Sin(Clock * 1.13 + M.Phase * 2.0);
+		}
+		else
+		{
+			const double Accel = 150.0 * (M.Target - M.Angle) - 13.0 * M.Rate;
+			M.Rate += Accel * Dt;
+			M.Angle += M.Rate * Dt;
+		}
+		if (M.bApplied && FMath::Abs(M.Angle - Before) < 1e-4) { continue; }
+		M.bApplied = true;
+		// Unreal is the asset's space mirrored in y, so a turn of +a about an asset axis is -a about the mirrored axis.
+		const FQuat Local(M.AxisUE, -FMath::DegreesToRadians(M.Angle));
+		M.Component->SetWorldTransform(FTransform(Local, M.PivotUE) * M.Parent);
 	}
 }
 

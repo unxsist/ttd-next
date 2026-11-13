@@ -53,6 +53,18 @@ public:
 		TSharedPtr<FJsonObject> Json;
 		FName Owner;
 		double Phase = 0.0;
+		// A rotor whose sidecar gives it set angles (rest_deg: signal arm, point lever, gate leaf) is
+		// posed, never spun. One with a clear_deg as well is a signal: FWbLineside::DriveMapSignals
+		// sets Target from the trains; the others rest. Angles are degrees about the axis in the
+		// asset's own (Blender's, right-handed) sense, 0 = as modelled.
+		bool bPosed = false, bSignal = false, bVane = false;
+		double RestDeg = 0.0, ClearDeg = 0.0;
+		double Angle = 0.0, Rate = 0.0, Target = 0.0;
+		bool bApplied = false;
+		FTransform Parent = FTransform::Identity;   // the placement
+		FVector PivotUE = FVector::ZeroVector;      // the pivot in the space
+		FVector PosM = FVector::ZeroVector;         // the position, map metres
+		FVector FrontM = FVector(0, -1, 0);         // the way the front faces, map space
 	};
 
 	AWbObjects();
@@ -83,4 +95,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	bool bLeavesShown = true;
+	double Clock = 0.0;
 };

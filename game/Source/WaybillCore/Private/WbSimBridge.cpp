@@ -1,4 +1,5 @@
 #include "WbSimBridge.h"
+#include "WbRailSim.h"
 #include "WbSimThread.h"
 
 #include "Misc/FileHelper.h"
@@ -6,6 +7,7 @@
 
 THIRD_PARTY_INCLUDES_START
 #include "wb/api.h"
+#include "wb/present/object.h"
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
@@ -166,14 +168,9 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		FWbMapObject Obj;
 		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
 		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
-		// rot is quarter turns counter-clockwise with the front facing south at 0. An edge object
-		// whose asset runs along its Y axis needs a quarter turn more (docs/core/api.md, section 3).
-		double YawCcw = (O.rot & 3) * 90.0;
-		if ((Type.flags & wb::kObjEdge) && (Type.flags & wb::kObjEdgeAssetY))
-		{
-			YawCcw += 90.0;
-		}
-		Obj.Bearing = float(180.0 - YawCcw);
+		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
+		// (docs/core/api.md, section 3): counter-clockwise, the front facing south at 0.
+		Obj.Bearing = float(180.0 - wb::present::object_yaw_deg(O, Type));
 		Obj.Seed = O.variant;
 		Obj.FootW = Type.fp_w;
 		Obj.FootH = Type.fp_h;
@@ -268,8 +265,28 @@ void FWbSimBridge::Stop()
 	Impl->Thread.Shutdown();
 }
 
+void FWbSimBridge::AttachRail(FWbRailSim& Rail)
+{
+	if (Impl->Sim)
+	{
+		Rail.Attach(Impl->Sim.Get(), Impl->Content);
+	}
+}
+
+double FWbSimBridge::AlphaForTick(uint32 SnapshotTick) const
+{
+	// The snapshot is the world after tick T, and a train can be placed anywhere between T - 1
+	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
+	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
+	return FMath::Clamp(ClockTicks - (double(SnapshotTick) - double(Impl->TickAtStart)), 0.0, 1.0);
+}
+
 void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)
 {
+	if (bHold)
+	{
+		return;
+	}
 	SimSeconds += DeltaSeconds * Speed;
 	Impl->Thread.AdvanceTo(SimSeconds, bLockstep);
 }
@@ -297,10 +314,7 @@ void FWbSimBridge::GetTrains(TArray<FWbTrainPose>& Out)
 		return;
 	}
 	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
-	// The snapshot is the world after tick T, and a train can be placed anywhere between T - 1
-	// (alpha 0) and T (alpha 1). The frame shows the moment one tick behind the game clock.
-	const double ClockTicks = SimSeconds * double(wb::kTicksPerSecond);
-	const double Alpha = FMath::Clamp(ClockTicks - double(Snap->tick - Impl->TickAtStart), 0.0, 1.0);
+	const double Alpha = AlphaForTick(Snap->tick);
 	LastAlpha = Alpha;
 	const wb::Map& Map = Snap->map->map;
 	const wb::Content& Content = *Impl->Content;

@@ -43,10 +43,10 @@ struct FWbRailPoiInfo
  *                    Without a world of its own it reads the game's map (Hollowbrook) into the rail
  *                    simulation first. -rail=off: no railway.
  *
- * Until FWbSimBridge hands out what the railway needs (the map's tiles, the junctions, the
- * snapshot: see docs/spikes/02-track.md), the game's map is simulated twice: once by the bridge
- * (land, calendar, the follow camera) and once here (the railway). Both are the same
- * deterministic simulation fed the same clock, so they agree tick for tick.
+ * One simulation: on the game's map the railway is a reader of the bridge's (FWbSimBridge::AttachRail).
+ * The bridge's thread steps the world and the game mode moves its clock; this actor takes the
+ * snapshot, the track geometry and the events from it and never steps anything. Only the rail
+ * layouts (-rail=test, -rail=stress), which have no bridge, run a simulation and a clock here.
  *
  * Command line: -rail=map|test|stress|off  -railtrains=<n>  -railwarp=<seconds>  -railshot=<name>
  *               -railspeed=<x> (or the game's -speed=)  -railgoods (test layout: the goods runs too)
@@ -70,11 +70,11 @@ public:
 	/** OutCoreHeight: the simulation's own smooth ground for the land to follow (set when a land is returned for the test layout). */
 	TSharedPtr<FWbMapData> CreateWorld(TFunction<double(double, double)>& OutCoreHeight);
 	/**
-	 * MapName: the map the game loaded (content/maps/<name>.wbmap), read into the rail simulation
-	 * when CreateWorld() made no world of its own; empty when there is none.
+	 * GameSim: the game's simulation (the map the game loaded), read when CreateWorld() made no
+	 * world of its own; null when there is none. Call before the bridge is started.
 	 * True when a railway with trains is now drawn.
 	 */
-	bool BuildRailway(const FString& MapName);
+	bool BuildRailway(class FWbSimBridge* GameSim);
 
 	bool GetVehicle(uint32 TrainId, int32 VehicleIndex, FWbRailVehicleInfo& Out) const;
 	uint32 GetHeroTrain() const;
@@ -96,6 +96,7 @@ private:
 	void WriteReport() const;
 
 	TUniquePtr<FWbRailSim> Sim;
+	class FWbSimBridge* Bridge = nullptr;   // the game's simulation when this railway reads it (then SimThread stays idle)
 	FWbSimThread SimThread;
 	wb::present::TrackGeometry Geometry;
 	FWbRailTrack Track;
@@ -104,6 +105,7 @@ private:
 	FWbSteam Steam;
 
 	TArray<TWeakObjectPtr<class UStaticMeshComponent>> BorePanels;
+	TWeakObjectPtr<class AWbObjects> MapObjects;   // the game's object renderer: it draws the signals a map places
 
 	FString Mode;
 	FString ShotName;
@@ -111,6 +113,7 @@ private:
 	double ShotSeconds = 0.0;
 	double Speed = 1.0;
 	int64 WarpTicks = 0;
+	uint32 TickAtStart = 0;
 	uint32 BuiltTrackRevision = 0xFFFFFFFFu;
 	bool bBuilt = false;
 	bool bHaveGeometry = false;

@@ -1,0 +1,57 @@
+#include "WbUiSimHost.h"
+
+#include "wb/present/pose.h"
+
+FWbUiSimHost::FWbUiSimHost() = default;
+FWbUiSimHost::~FWbUiSimHost() = default;
+
+bool FWbUiSimHost::Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err)
+{
+	auto Building = std::make_shared<wb::Content>();
+	if (!wb::load_objects_text(ObjectsText, *Building, &Err) || !wb::load_vehicles_text(VehiclesText, *Building, &Err))
+	{
+		return false;
+	}
+	wb::finish_content(*Building);
+	auto NewSim = std::make_unique<wb::Sim>(wb::ContentPtr(Building));
+	if (!NewSim->load_map(MapText, &Err))
+	{
+		return false;
+	}
+	NewSim->step(1);
+	Sim_ = std::move(NewSim);
+	return true;
+}
+
+void FWbUiSimHost::Step(int Ticks)
+{
+	if (Sim_ && Ticks > 0)
+	{
+		Sim_->step(Ticks);
+	}
+}
+
+std::shared_ptr<const wb::Snapshot> FWbUiSimHost::Snapshot() const
+{
+	return Sim_ ? Sim_->snapshot() : nullptr;
+}
+
+bool FWbUiSimHost::TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3])
+{
+	if (!S.map)
+	{
+		return false;
+	}
+	for (const wb::present::TrainView& T : S.trains)
+	{
+		if (T.id == TrainId)
+		{
+			wb::present::RailSample Sample;
+			wb::present::pose_point(S.map->map, T, 1.0, BehindM, Sample);
+			OutPos[0] = Sample.pos.x; OutPos[1] = Sample.pos.y; OutPos[2] = Sample.pos.z;
+			OutDir[0] = Sample.tangent.x; OutDir[1] = Sample.tangent.y; OutDir[2] = Sample.tangent.z;
+			return true;
+		}
+	}
+	return false;
+}

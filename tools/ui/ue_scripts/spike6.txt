@@ -5,13 +5,8 @@ sim off
 capture on
 theme dark
 calib on
-gamma 1
 wait 12
-shot calib_gamma1
-gamma 0
-wait 6
-shot calib_gamma0
-gamma 1
+shot calib
 calib off
 probe
 hinting 1
@@ -43,7 +38,7 @@ subpixel off
 wait 8
 shot vehicle_tabs_dark_slateadvance
 subpixel on
-closeall
+reset
 open lines
 open vehicle:e3
 open liveview:g7
@@ -51,31 +46,41 @@ news
 tool track
 wait 20
 shot hud_dark
-tool none
-closeall
+reset
 open liveview:g7
 snack
 tool track
+drag 14
 wait 12
 shot hud_build_dark
-closeall
-tool none
+reset
 open liveview:g7
 tip
 wait 12
 shot hud_tooltip_dark
-closeall
+reset
 open station:hollowbrook
 why station
 wait 12
 shot why_dark
-closeall
+reset
+open lines
+maxh 220
+wait 4
+mouse 240 180
+wait 3
+wheel -2
+wait 6
+shot scroll_dark
+mouse -100 -100
+maxh 0
+reset
 open catalogue
 wait 12
 shot catalogue_dark
-closeall
+reset
 open finances
 wait 12
 shot finances_dark
-closeall
+reset
 quit

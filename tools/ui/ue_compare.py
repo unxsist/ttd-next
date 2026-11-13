@@ -29,7 +29,7 @@ def stats(a, b, crop, bg="#808080"):
     over48 = float(run(gray + ["-threshold", "%.4f%%" % (48 / 255 * 100), "-format", "%[fx:mean*100]", "info:"]))
     # Share of the region that is interface in either image: anything more than 2 levels from the flat background.
     def ui(img):
-        return ["(", img] + c + ["-fill", bg, "-colorize", "0", "(", "+clone", "-fill", bg, "-colorize", "100", ")", "-compose", "difference", "-composite",
+        return ["(", img] + c + ["(", "+clone", "-fill", bg, "-colorize", "100", ")", "-compose", "difference", "-composite",
                                  "-separate", "-evaluate-sequence", "max", "-threshold", "%.4f%%" % (2 / 255 * 100), ")"]
     share = float(run(["magick"] + ui(a) + ui(b) + ["-compose", "lighten", "-composite", "-format", "%[fx:mean]", "info:"]))
     return {"mean": round(mean, 3), "over16_pct": round(over16, 3), "over48_pct": round(over48, 3), "ui_share": round(share, 4),

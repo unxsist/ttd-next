@@ -1,0 +1,920 @@
+#include "Ui/WbUiCore.h"
+#include "WbCommon.h"
+
+#include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Dom/JsonObject.h"
+#include "Engine/Texture2D.h"
+#include "Fonts/CompositeFont.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Misc/Compression.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Rendering/DrawElements.h"
+#include "Rendering/RenderingCommon.h"
+#include "Rendering/SlateRenderer.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Styling/CoreStyle.h"
+#include "Textures/SlateShaderResource.h"
+#include "TextureResource.h"
+
+#include <cmath>
+
+int32 GWbUiGammaMode = 0;
+
+FLinearColor WbToLinear(const FWbCol& C)
+{
+	if (GWbUiGammaMode == 0)
+	{
+		FLinearColor L = FLinearColor::FromSRGBColor(FColor(uint8(FMath::Clamp(FMath::RoundToInt(C.R * 255.0f), 0, 255)), uint8(FMath::Clamp(FMath::RoundToInt(C.G * 255.0f), 0, 255)), uint8(FMath::Clamp(FMath::RoundToInt(C.B * 255.0f), 0, 255))));
+		L.A = C.A;
+		return L;
+	}
+	return FLinearColor(FMath::Pow(FMath::Max(C.R, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.G, 0.0f), 2.2f), FMath::Pow(FMath::Max(C.B, 0.0f), 2.2f), C.A);
+}
+
+// ------------------------------------------------------------------------------------------------ theme
+
+FString FWbUiTheme::Dir()
+{
+	return FPaths::ProjectContentDir() / TEXT("Ui");
+}
+
+static FWbCol WbJsonCol(const TArray<TSharedPtr<FJsonValue>>& A)
+{
+	return A.Num() >= 4 ? FWbCol(float(A[0]->AsNumber() / 255.0), float(A[1]->AsNumber() / 255.0), float(A[2]->AsNumber() / 255.0), float(A[3]->AsNumber())) : FWbCol();
+}
+
+bool FWbUiTheme::Load(FString& OutError)
+{
+	FString Text;
+	const FString Path = Dir() / TEXT("tokens.json");
+	if (!FFileHelper::LoadFileToString(Text, *Path))
+	{
+		OutError = TEXT("cannot read ") + Path;
+		return false;
+	}
+	TSharedPtr<FJsonObject> Root;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	{
+		OutError = TEXT("cannot parse ") + Path;
+		return false;
+	}
+	auto Numbers = [&](const TCHAR* Field, TMap<FName, float>& Out)
+	{
+		const TSharedPtr<FJsonObject>* O = nullptr;
+		if (Root->TryGetObjectField(Field, O))
+		{
+			for (const auto& KV : (*O)->Values) { Out.Add(FName(*KV.Key), float(KV.Value->AsNumber())); }
+		}
+	};
+	Numbers(TEXT("px"), PxTokens);
+	Numbers(TEXT("ms"), MsTokens);
+	const TSharedPtr<FJsonObject>* O = nullptr;
+	if (Root->TryGetObjectField(TEXT("ease"), O))
+	{
+		for (const auto& KV : (*O)->Values)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& A = KV.Value->AsArray();
+			if (A.Num() == 4) { EaseTokens.Add(FName(*KV.Key), FVector4f(float(A[0]->AsNumber()), float(A[1]->AsNumber()), float(A[2]->AsNumber()), float(A[3]->AsNumber()))); }
+		}
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Arr = nullptr;
+	if (Root->TryGetArrayField(TEXT("lines"), Arr))
+	{
+		for (const TSharedPtr<FJsonValue>& V : *Arr) { Lines.Add(WbJsonCol(V->AsArray())); }
+	}
+	if (Root->TryGetObjectField(TEXT("themes"), O))
+	{
+		for (const auto& ThemeKV : (*O)->Values)
+		{
+			FThemeData& Data = Themes.Add(FString(*ThemeKV.Key));
+			const TSharedPtr<FJsonObject>& T = ThemeKV.Value->AsObject();
+			for (const auto& KV : T->GetObjectField(TEXT("colors"))->Values) { Data.Colors.Add(FName(*KV.Key), WbJsonCol(KV.Value->AsArray())); }
+			for (const auto& KV : T->GetObjectField(TEXT("shadows"))->Values)
+			{
+				TArray<FWbShadowLayer>& Layers = Data.Shadows.Add(FName(*KV.Key));
+				for (const TSharedPtr<FJsonValue>& L : KV.Value->AsArray())
+				{
+					const TArray<TSharedPtr<FJsonValue>>& A = L->AsArray();
+					FWbShadowLayer Layer;
+					Layer.X = float(A[0]->AsNumber()); Layer.Y = float(A[1]->AsNumber()); Layer.Blur = float(A[2]->AsNumber()); Layer.C = WbJsonCol(A[3]->AsArray());
+					Layers.Add(Layer);
+				}
+			}
+		}
+	}
+	if (Root->TryGetObjectField(TEXT("icons"), O))
+	{
+		for (const TSharedPtr<FJsonValue>& V : (*O)->GetArrayField(TEXT("names"))) { Icons.Add(V->AsString()); }
+		for (const auto& KV : (*O)->GetObjectField(TEXT("alias"))->Values) { Alias.Add(FString(*KV.Key), KV.Value->AsString()); }
+	}
+	if (Root->TryGetArrayField(TEXT("images"), Arr))
+	{
+		for (const TSharedPtr<FJsonValue>& V : *Arr)
+		{
+			const TSharedPtr<FJsonObject>& I = V->AsObject();
+			FImageInfo Info;
+			Info.Name = I->GetStringField(TEXT("name")); Info.W = I->GetIntegerField(TEXT("w")); Info.H = I->GetIntegerField(TEXT("h"));
+			const TArray<TSharedPtr<FJsonValue>>* Hot = nullptr;
+			if (I->TryGetArrayField(TEXT("hot"), Hot) && Hot->Num() == 2) { Info.Hot = FIntPoint(int32((*Hot)[0]->AsNumber()), int32((*Hot)[1]->AsNumber())); }
+			ImageList.Add(Info);
+		}
+	}
+	if (Root->TryGetObjectField(TEXT("probe"), O))
+	{
+		for (const TSharedPtr<FJsonValue>& V : (*O)->GetArrayField(TEXT("text"))) { ProbeStrings.Add(V->AsString()); }
+		for (const TSharedPtr<FJsonValue>& V : (*O)->GetArrayField(TEXT("styles")))
+		{
+			const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray();
+			FProbeStyle S;
+			S.Family = A[0]->AsString(); S.Weight = int32(A[1]->AsNumber()); S.Size = float(A[2]->AsNumber()); S.Spacing = float(A[3]->AsNumber());
+			ProbeStyleList.Add(S);
+		}
+	}
+	if (!Themes.Contains(TEXT("dark")) || !Themes.Contains(TEXT("light")) || Lines.Num() != 14)
+	{
+		OutError = TEXT("tokens.json is incomplete (themes or line colours missing)");
+		return false;
+	}
+	SetTheme(TEXT("dark"));
+	return true;
+}
+
+FWbCol FWbUiTheme::C(const TCHAR* Name) const
+{
+	const FThemeData* Data = Themes.Find(ThemeName);
+	const FWbCol* Col = Data ? Data->Colors.Find(FName(Name)) : nullptr;
+	return Col ? *Col : FWbCol(1.0f, 0.0f, 1.0f, 1.0f);
+}
+
+void FWbUiTheme::SetTheme(const FString& Name)
+{
+	if (!Themes.Contains(Name)) { return; }
+	ThemeName = Name;
+	FWbPalette& Pal = Palette;
+	Pal.Pane = C(TEXT("pane")); Pal.PaneOver = C(TEXT("pane-over")); Pal.PaneFlat = C(TEXT("pane-flat")); Pal.Well = C(TEXT("well")); Pal.Raise = C(TEXT("raise"));
+	Pal.Hover = C(TEXT("hover")); Pal.Press = C(TEXT("press")); Pal.Select = C(TEXT("select")); Pal.Line = C(TEXT("line")); Pal.LineStrong = C(TEXT("line-strong"));
+	Pal.EdgeHi = C(TEXT("edge-hi")); Pal.EdgeLo = C(TEXT("edge-lo")); Pal.Text = C(TEXT("text")); Pal.Text2 = C(TEXT("text-2")); Pal.Text3 = C(TEXT("text-3"));
+	Pal.TextOnAccent = C(TEXT("text-on-accent")); Pal.Accent = C(TEXT("accent")); Pal.AccentHi = C(TEXT("accent-hi")); Pal.AccentText = C(TEXT("accent-text"));
+	Pal.Pos = C(TEXT("pos")); Pal.Neg = C(TEXT("neg")); Pal.Warn = C(TEXT("warn")); Pal.Info = C(TEXT("info")); Pal.Scrim = C(TEXT("scrim"));
+	Pal.WorldLabel = C(TEXT("world-label")); Pal.OnImage = C(TEXT("on-image")); Pal.OnImageText = C(TEXT("on-image-text"));
+	const FThemeData& Data = Themes[ThemeName];
+	Pal.Shadow = Data.Shadows.FindRef(FName(TEXT("shadow")));
+	Pal.ShadowPop = Data.Shadows.FindRef(FName(TEXT("shadow-pop")));
+}
+
+bool FWbUiTheme::DarkInk(int32 Index1) const
+{
+	const FWbCol C0 = Line(Index1);
+	auto Lin = [](float V) { return V <= 0.04045f ? V / 12.92f : FMath::Pow((V + 0.055f) / 1.055f, 2.4f); };
+	return 0.2126f * Lin(C0.R) + 0.7152f * Lin(C0.G) + 0.0722f * Lin(C0.B) > 0.36f;
+}
+
+float FWbUiTheme::Ease(const TCHAR* Name, float T) const
+{
+	const FVector4f* B = EaseTokens.Find(FName(Name));
+	T = FMath::Clamp(T, 0.0f, 1.0f);
+	if (!B) { return T; }
+	// Solve x(u) = T on the bezier (0,0) (x1,y1) (x2,y2) (1,1), then return y(u).
+	auto Bez = [](float U, float P1, float P2) { const float V = 1.0f - U; return 3.0f * V * V * U * P1 + 3.0f * V * U * U * P2 + U * U * U; };
+	float Lo = 0.0f, Hi = 1.0f, U = T;
+	for (int32 i = 0; i < 20; ++i)
+	{
+		U = 0.5f * (Lo + Hi);
+		if (Bez(U, B->X, B->Z) < T) { Lo = U; } else { Hi = U; }
+	}
+	return Bez(U, B->Y, B->W);
+}
+
+// ------------------------------------------------------------------------------------------------ fonts
+
+static const TCHAR* GWbFaceNames[int32(EWbFace::Num)] = { TEXT("Regular"), TEXT("Medium"), TEXT("SemiBold"), TEXT("Bold"), TEXT("TightMedium"), TEXT("TightSemiBold") };
+static const TCHAR* GWbFaceFiles[int32(EWbFace::Num)] = { TEXT("Barlow-Regular.ttf"), TEXT("Barlow-Medium.ttf"), TEXT("Barlow-SemiBold.ttf"), TEXT("Barlow-Bold.ttf"), TEXT("BarlowSemiCondensed-Medium.ttf"), TEXT("BarlowSemiCondensed-SemiBold.ttf") };
+
+void FWbUiFonts::Init()
+{
+	SetHinting(Hinting);
+}
+
+void FWbUiFonts::SetHinting(int32 Mode)
+{
+	Hinting = FMath::Clamp(Mode, 0, 3);
+	const EFontHinting H = Hinting == 0 ? EFontHinting::None : Hinting == 1 ? EFontHinting::AutoLight : Hinting == 2 ? EFontHinting::Auto : EFontHinting::Default;
+	TSharedRef<FStandaloneCompositeFont> F = MakeShared<FStandaloneCompositeFont>();
+	const FString Dir = FWbUiTheme::Dir() / TEXT("Fonts");
+	for (int32 i = 0; i < int32(EWbFace::Num); ++i)
+	{
+		F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / GWbFaceFiles[i], H, EFontLoadingPolicy::LazyLoad);
+	}
+	Composite = F;
+	Runs.Reset();
+}
+
+FSlateFontInfo FWbUiFonts::Info(EWbFace Face, float DevicePx) const
+{
+	// Slate sizes are points at 96 dpi.
+	FSlateFontInfo FontInfo(Composite, DevicePx * 72.0f / float(FontConstants::RenderDPI), FName(GWbFaceNames[int32(Face)]));
+	// Slate's shaper switches the OpenType 'kern' feature off unless the face has a legacy kern table or the
+	// font info asks for letter spacing. Barlow kerns through GPOS only, so ask for the smallest spacing there
+	// is: it rounds to zero pixels and leaves kerning on (SlateTextShaper.cpp, PerformHarfBuzzTextShaping).
+	FontInfo.LetterSpacing = 1;
+	return FontInfo;
+}
+
+TSharedPtr<FWbTextRun> FWbUiFonts::Run(const FString& Text, const FWbFont& F, float Scale)
+{
+	const float DevicePx = F.Size * Scale;
+	uint32 Key = GetTypeHash(Text);
+	Key = HashCombine(Key, uint32(F.Face));
+	Key = HashCombine(Key, uint32(FMath::RoundToInt(DevicePx * 64.0f)));
+	Key = HashCombine(Key, uint32(FMath::RoundToInt(F.Spacing * 10000.0f)));
+	if (TSharedPtr<FWbTextRun>* Found = Runs.Find(Key))
+	{
+		(*Found)->LastUsed = FPlatformTime::Seconds();
+		return *Found;
+	}
+	TSharedPtr<FWbTextRun> NewRun = MakeShared<FWbTextRun>();
+	NewRun->LastUsed = FPlatformTime::Seconds();
+	NewRun->Chars = Text.Len();
+	const FSlateFontInfo FontInfo = Info(F.Face, DevicePx);
+	const TSharedRef<FSlateFontCache> Cache = FSlateApplication::Get().GetRenderer()->GetFontCache();
+	const FShapedGlyphSequenceRef Base = Cache->ShapeBidirectionalText(Text, FontInfo, 1.0f, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::FullShaping);
+	NewRun->Glyphs = Base->GetGlyphsToRender();
+	NewRun->Baseline = Base->GetTextBaseline();
+	NewRun->MaxHeight = Base->GetMaxTextHeight();
+	NewRun->Advance.SetNum(NewRun->Glyphs.Num());
+	// Linear advances: the same string shaped many times larger gives each glyph's advance to a fraction
+	// of a pixel, kerning included. That is what a browser lays text out with. (Slate keeps advances as
+	// whole pixels in 16 bits, hence the cap.)
+	const float Big = float(FMath::Clamp(FMath::FloorToInt32(16000.0f / FMath::Max(DevicePx, 1.0f)), 4, 64));
+	bool bLinear = false;
+	if (bSubpixelLayout)
+	{
+		const FShapedGlyphSequenceRef Large = Cache->ShapeBidirectionalText(Text, FontInfo, Big, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::FullShaping);
+		const TArray<FShapedGlyphEntry>& L = Large->GetGlyphsToRender();
+		if (L.Num() == NewRun->Glyphs.Num())
+		{
+			bLinear = true;
+			for (int32 i = 0; i < L.Num(); ++i) { NewRun->Advance[i] = float(L[i].XAdvance) / Big; }
+		}
+	}
+	if (!bLinear)
+	{
+		for (int32 i = 0; i < NewRun->Glyphs.Num(); ++i) { NewRun->Advance[i] = float(NewRun->Glyphs[i].XAdvance); }
+	}
+	const float Extra = F.Spacing * DevicePx;
+	NewRun->Width = 0.0f;
+	for (int32 i = 0; i < NewRun->Glyphs.Num(); ++i)
+	{
+		if (NewRun->Glyphs[i].NumCharactersInGlyph > 0) { NewRun->Advance[i] += Extra * float(NewRun->Glyphs[i].NumCharactersInGlyph); }
+		NewRun->Width += NewRun->Advance[i];
+	}
+	Runs.Add(Key, NewRun);
+	return NewRun;
+}
+
+float FWbUiFonts::SlateWidth(const FString& Text, const FWbFont& F, float Scale)
+{
+	const TSharedRef<FSlateFontCache> Cache = FSlateApplication::Get().GetRenderer()->GetFontCache();
+	const FShapedGlyphSequenceRef Base = Cache->ShapeBidirectionalText(Text, Info(F.Face, F.Size * Scale), 1.0f, TextBiDi::ETextDirection::LeftToRight, ETextShapingMethod::FullShaping);
+	return float(Base->GetMeasuredWidth());
+}
+
+TSharedRef<FShapedGlyphSequence> FWbUiFonts::Snapped(FWbTextRun& InRun, float StartFrac)
+{
+	const int32 Q = FMath::Clamp(FMath::FloorToInt32(StartFrac * 4.0f), 0, 3);
+	if (!InRun.Snapped[Q].IsValid())
+	{
+		// Slate places glyph bitmaps on whole pixels (X = pen + bearing + XOffset, then pen += XAdvance), a
+		// browser on quarter pixels. Rounding every glyph to its ideal position makes neighbours wobble by a
+		// pixel, which reads as uneven letter gaps at 11 to 13 px. So inside a word every glyph advances by
+		// its own advance (kerning included) rounded to whole pixels: the same pair of letters always sits
+		// the same way. A space is never narrower than its rounded width, and wider when the words before it
+		// ran short, so each word starts on its ideal pixel or a little after it, never before.
+		TArray<FShapedGlyphEntry> Glyphs = InRun.Glyphs;
+		float Ideal = float(Q) * 0.25f + 0.125f;
+		int32 Pen = 0;
+		int32 Pos = FMath::FloorToInt32(Ideal + 0.5f);
+		for (int32 i = 0; i < Glyphs.Num(); ++i)
+		{
+			Glyphs[i].XOffset = int16(InRun.Glyphs[i].XOffset + (Pos - Pen));
+			Ideal += InRun.Advance[i];
+			int32 Next = Pos + FMath::Max(1, FMath::FloorToInt32(InRun.Advance[i] + 0.5f));
+			if (!InRun.Glyphs[i].bIsVisible) { Next = FMath::Max(Next, FMath::FloorToInt32(Ideal + 0.5f)); }
+			Glyphs[i].XAdvance = int16(Next - Pen);
+			Glyphs[i].Kerning = 0;
+			Pen = Next;
+			Pos = Next;
+		}
+		InRun.SnappedWidth[Q] = float(Pen);
+		InRun.Snapped[Q] = MakeShared<FShapedGlyphSequence>(MoveTemp(Glyphs), InRun.Baseline, InRun.MaxHeight, nullptr, false, FFontOutlineSettings(), FShapedGlyphSequence::FSourceTextRange(0, InRun.Chars));
+	}
+	return InRun.Snapped[Q].ToSharedRef();
+}
+
+void FWbUiFonts::Trim(double Now)
+{
+	if (Runs.Num() < 6000) { return; }
+	for (auto It = Runs.CreateIterator(); It; ++It)
+	{
+		if (Now - It.Value()->LastUsed > 20.0) { It.RemoveCurrent(); }
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ icons
+
+bool FWbUiIcons::Load(const FWbUiTheme& Theme, FString& OutError)
+{
+	TArray<uint8> File;
+	const FString Path = FWbUiTheme::Dir() / TEXT("icons.bin");
+	if (!FFileHelper::LoadFileToArray(File, *Path) || File.Num() < 16 || FMemory::Memcmp(File.GetData(), "WBIC", 4) != 0)
+	{
+		OutError = TEXT("cannot read ") + Path;
+		return false;
+	}
+	uint32 Count = 0, CellSize = 0, RawSize = 0;
+	FMemory::Memcpy(&Count, File.GetData() + 4, 4);
+	FMemory::Memcpy(&CellSize, File.GetData() + 8, 4);
+	FMemory::Memcpy(&RawSize, File.GetData() + 12, 4);
+	Cell = int32(CellSize);
+	Masters.SetNumUninitialized(int32(RawSize));
+	if (RawSize != Count * CellSize * CellSize || !FCompression::UncompressMemory(NAME_Zlib, Masters.GetData(), RawSize, File.GetData() + 16, File.Num() - 16))
+	{
+		OutError = TEXT("icons.bin is damaged");
+		return false;
+	}
+	const TArray<FString>& Names = Theme.IconNames();
+	for (int32 i = 0; i < Names.Num() && i < int32(Count); ++i) { Index.Add(FName(*Names[i]), i); }
+	for (const auto& KV : Theme.IconAlias())
+	{
+		if (const int32* I = Index.Find(FName(*KV.Value))) { Index.Add(FName(*KV.Key), *I); }
+	}
+	Reset();
+	return true;
+}
+
+void FWbUiIcons::Reset()
+{
+	Slots.Reset();
+	Pending.Reset();
+	AtlasW = 2048; AtlasH = 1024;
+	Pixels.SetNumZeroed(AtlasW * AtlasH * 4);
+	FMemory::Memzero(Pixels.GetData(), Pixels.Num());
+	PenX = 1; PenY = 1; RowH = 0;
+	bDirty = true;
+}
+
+void FWbUiIcons::Raster(int32 Icon, int32 Px, uint8* Out) const
+{
+	// Area filter from the 96 px master: every destination pixel is the exact average of the source it covers.
+	const uint8* Src = Masters.GetData() + Icon * Cell * Cell;
+	const double Step = double(Cell) / double(Px);
+	for (int32 y = 0; y < Px; ++y)
+	{
+		const double Y0 = y * Step, Y1 = (y + 1) * Step;
+		for (int32 x = 0; x < Px; ++x)
+		{
+			const double X0 = x * Step, X1 = (x + 1) * Step;
+			double Sum = 0.0;
+			for (int32 sy = int32(Y0); sy < Cell && sy < Y1; ++sy)
+			{
+				const double Wy = FMath::Min(Y1, double(sy + 1)) - FMath::Max(Y0, double(sy));
+				for (int32 sx = int32(X0); sx < Cell && sx < X1; ++sx)
+				{
+					const double Wx = FMath::Min(X1, double(sx + 1)) - FMath::Max(X0, double(sx));
+					Sum += Wx * Wy * Src[sy * Cell + sx];
+				}
+			}
+			Out[y * Px + x] = uint8(FMath::Clamp(FMath::RoundToInt(Sum / (Step * Step)), 0, 255));
+		}
+	}
+}
+
+FWbUiIcons::FSlot FWbUiIcons::Get(FName Name, int32 DevicePx)
+{
+	const int32* I = Index.Find(Name);
+	if (!I || DevicePx < 2 || DevicePx > 256) { return FSlot(); }
+	const uint64 Key = (uint64(*I) << 16) | uint64(DevicePx);
+	if (const FSlot* S = Slots.Find(Key)) { return *S; }
+	Pending.AddUnique(Key);
+	return FSlot();
+}
+
+void FWbUiIcons::Prewarm(float Scale)
+{
+	static const int32 Sizes[] = { 12, 14, 16, 20, 24 };
+	for (int32 S : Sizes)
+	{
+		const int32 Px = FMath::Max(2, FMath::RoundToInt(S * Scale));
+		for (const auto& KV : Index) { Pending.AddUnique((uint64(KV.Value) << 16) | uint64(Px)); }
+	}
+	Update();
+}
+
+void FWbUiIcons::Update()
+{
+	if (Pending.Num() > 0)
+	{
+		Pending.Sort([](uint64 A, uint64 B) { return (A & 0xFFFF) != (B & 0xFFFF) ? (A & 0xFFFF) < (B & 0xFFFF) : A < B; });
+		TArray<uint8> Tmp;
+		for (uint64 Key : Pending)
+		{
+			if (Slots.Contains(Key)) { continue; }
+			const int32 Px = int32(Key & 0xFFFF), Icon = int32(Key >> 16);
+			if (PenX + Px + 1 > AtlasW) { PenX = 1; PenY += RowH + 1; RowH = 0; }
+			if (PenY + Px + 1 > AtlasH) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui icon atlas is full")); break; }
+			Tmp.SetNumUninitialized(Px * Px);
+			Raster(Icon, Px, Tmp.GetData());
+			for (int32 y = 0; y < Px; ++y)
+			{
+				uint8* Row = Pixels.GetData() + ((PenY + y) * AtlasW + PenX) * 4;
+				for (int32 x = 0; x < Px; ++x) { Row[x * 4 + 0] = 255; Row[x * 4 + 1] = 255; Row[x * 4 + 2] = 255; Row[x * 4 + 3] = Tmp[y * Px + x]; }
+			}
+			FSlot Slot;
+			Slot.Px = Px; Slot.bValid = true;
+			Slot.UV = FBox2f(FVector2f(float(PenX) / AtlasW, float(PenY) / AtlasH), FVector2f(float(PenX + Px) / AtlasW, float(PenY + Px) / AtlasH));
+			Slots.Add(Key, Slot);
+			PenX += Px + 1;
+			RowH = FMath::Max(RowH, Px);
+			bDirty = true;
+		}
+		Pending.Reset();
+	}
+	if (bDirty)
+	{
+		bDirty = false;
+		if (!Atlas.IsValid())
+		{
+			UTexture2D* T = UTexture2D::CreateTransient(AtlasW, AtlasH, PF_B8G8R8A8, TEXT("WbUiIconAtlas"));
+			T->SRGB = true;
+			T->Filter = TF_Bilinear;
+			T->LODGroup = TEXTUREGROUP_UI;
+			T->NeverStream = true;
+			Atlas.Reset(T);
+		}
+		if (UTexture2D* T = Atlas.Get())
+		{
+			FTexture2DMipMap& Mip = T->GetPlatformData()->Mips[0];
+			void* Data = Mip.BulkData.Lock(LOCK_READ_WRITE);
+			FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num());
+			Mip.BulkData.Unlock();
+			T->UpdateResource();
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------ pictures
+
+bool FWbUiImages::Load(const FWbUiTheme& Theme, FString& OutError)
+{
+	TArray<uint8> File;
+	const FString Path = FWbUiTheme::Dir() / TEXT("images.bin");
+	if (!FFileHelper::LoadFileToArray(File, *Path) || File.Num() < 8 || FMemory::Memcmp(File.GetData(), "WBIM", 4) != 0)
+	{
+		OutError = TEXT("cannot read ") + Path;
+		return false;
+	}
+	uint32 Count = 0;
+	FMemory::Memcpy(&Count, File.GetData() + 4, 4);
+	int64 At = 8;
+	const TArray<FWbUiTheme::FImageInfo>& List = Theme.Images();
+	for (uint32 i = 0; i < Count && int32(i) < List.Num() && At + 12 <= File.Num(); ++i)
+	{
+		uint32 W = 0, H = 0, Z = 0;
+		FMemory::Memcpy(&W, File.GetData() + At, 4); FMemory::Memcpy(&H, File.GetData() + At + 4, 4); FMemory::Memcpy(&Z, File.GetData() + At + 8, 4);
+		At += 12;
+		FEntry& E = Entries.Add(List[i].Name);
+		E.W = int32(W); E.H = int32(H);
+		E.Bgra.SetNumUninitialized(int32(W * H * 4));
+		if (At + Z > File.Num() || !FCompression::UncompressMemory(NAME_Zlib, E.Bgra.GetData(), E.Bgra.Num(), File.GetData() + At, Z))
+		{
+			OutError = TEXT("images.bin is damaged at ") + List[i].Name;
+			return false;
+		}
+		At += Z;
+	}
+	return true;
+}
+
+UTexture2D* FWbUiImages::Get(const FString& Name)
+{
+	FEntry* E = Entries.Find(Name);
+	if (!E) { return nullptr; }
+	if (!E->Texture.IsValid())
+	{
+		UTexture2D* T = UTexture2D::CreateTransient(E->W, E->H, PF_B8G8R8A8, FName(*(TEXT("WbUiImage_") + Name)), TConstArrayView64<uint8>(E->Bgra.GetData(), E->Bgra.Num()));
+		if (T)
+		{
+			T->SRGB = true;
+			T->Filter = TF_Bilinear;
+			T->LODGroup = TEXTUREGROUP_UI;
+			T->NeverStream = true;
+			T->UpdateResource();
+			E->Texture.Reset(T);
+		}
+	}
+	return E->Texture.Get();
+}
+
+FIntPoint FWbUiImages::Size(const FString& Name) const
+{
+	const FEntry* E = Entries.Find(Name);
+	return E ? FIntPoint(E->W, E->H) : FIntPoint::ZeroValue;
+}
+
+const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& OutH) const
+{
+	const FEntry* E = Entries.Find(Name);
+	if (!E) { return nullptr; }
+	OutW = E->W; OutH = E->H;
+	return &E->Bgra;
+}
+
+// ------------------------------------------------------------------------------------------------ draw list
+
+void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons)
+{
+	Scale = InScale;
+	Fonts = InFonts;
+	Icons = InIcons;
+	Cmds.Reset();
+	LineSets.Reset();
+	Cursor = CursorEnd = INDEX_NONE;
+	Now = FPlatformTime::Seconds();
+}
+
+FWbDraw::FCmd& FWbDraw::Add(EType Type)
+{
+	if (Cursor != INDEX_NONE && Cursor < CursorEnd)
+	{
+		FCmd& C = Cmds[Cursor++];
+		C = FCmd();
+		C.Type = Type;
+		return C;
+	}
+	FCmd& C = Cmds.AddDefaulted_GetRef();
+	C.Type = Type;
+	return C;
+}
+
+int32 FWbDraw::Hole(int32 Count)
+{
+	const int32 At = Cmds.Num();
+	Cmds.AddDefaulted(Count);
+	return At;
+}
+
+void FWbDraw::FillHole(int32 Index)
+{
+	Cursor = Index;
+	CursorEnd = Cmds.Num();
+	for (int32 i = Index; i < Cmds.Num() && Cmds[i].Type == EType::Nop; ++i) { CursorEnd = i + 1; }
+}
+
+void FWbDraw::EndHole()
+{
+	Cursor = CursorEnd = INDEX_NONE;
+}
+
+void FWbDraw::FillR(const FWbRect& R, const FWbCol& C, const FVector4f& Radii)
+{
+	if (C.A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Fill);
+	Cmd.R = R; Cmd.C = C; Cmd.Radii = Radii;
+}
+
+void FWbDraw::Stroke(const FWbRect& R, const FWbCol& C, float Radius, float Width, bool bDevicePx)
+{
+	if (C.A <= 0.0f || R.W <= 0.0f || R.H <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Stroke);
+	Cmd.R = R; Cmd.C = C; Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius); Cmd.P0 = Width; Cmd.P1 = bDevicePx ? 1.0f : 0.0f;
+}
+
+void FWbDraw::Shadow(const FWbRect& R, const FWbShadowLayer& Layer)
+{
+	if (!bShadows || Layer.C.A <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Shadow);
+	Cmd.R = R; Cmd.C = Layer.C; Cmd.P0 = Layer.X; Cmd.P1 = Layer.Y; Cmd.P2 = Layer.Blur;
+}
+
+void FWbDraw::Blur(const FWbRect& R, float Radius, float Sigma)
+{
+	if (!bBlur || Sigma <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Blur);
+	Cmd.R = R; Cmd.Radii = FVector4f(Radius, Radius, Radius, Radius); Cmd.P0 = Sigma;
+}
+
+float FWbDraw::TextW(const FString& S, const FWbFont& F) const
+{
+	return S.IsEmpty() ? 0.0f : Fonts->Width(S, F, Scale);
+}
+
+float FWbDraw::Text(float X, float BaselineY, const FString& S, const FWbFont& F, const FWbCol& C, float Align)
+{
+	if (S.IsEmpty()) { return 0.0f; }
+	TSharedPtr<FWbTextRun> Run = Fonts->Run(S, F, Scale);
+	if (C.A > 0.0f)
+	{
+		FCmd& Cmd = Add(EType::Text);
+		Cmd.R = FWbRect(X, BaselineY, Run->Width / Scale, F.Size);
+		Cmd.C = C;
+		Cmd.Run = Run;
+		Cmd.P0 = Align;
+	}
+	return Run->Width / Scale;
+}
+
+float FWbDraw::Baseline(float Top, float LineH, float Size)
+{
+	const float Asc = FMath::RoundToFloat(Size), Desc = FMath::RoundToFloat(Size * 0.2f);
+	return Top + FMath::FloorToFloat((LineH - (Asc + Desc)) * 0.5f) + Asc;
+}
+
+float FWbDraw::TextBox(float X, float Top, float LineH, const FString& S, const FWbFont& F, const FWbCol& C, float Width, float Align)
+{
+	return Text(X + (Width > 0.0f ? Width * Align : 0.0f), Baseline(Top, LineH, F.Size), S, F, C, Width > 0.0f ? Align : 0.0f);
+}
+
+void FWbDraw::Icon(FName Name, float X, float Y, float Size, const FWbCol& C)
+{
+	if (C.A <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Icon);
+	Cmd.R = FWbRect(X, Y, Size, Size); Cmd.C = C; Cmd.Name = Name;
+}
+
+void FWbDraw::Image(UTexture* Texture, const FWbRect& R, const FWbCol& Tint, const FBox2f& UV, const FVector4f& Radii, bool bOpaque)
+{
+	if (!Texture || Tint.A <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Image);
+	Cmd.R = R; Cmd.C = Tint; Cmd.UV = UV; Cmd.Texture = Texture; Cmd.Radii = Radii; Cmd.P0 = bOpaque ? 1.0f : 0.0f;
+}
+
+void FWbDraw::Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width)
+{
+	if (Points.Num() < 2 || C.A <= 0.0f) { return; }
+	FCmd& Cmd = Add(EType::Lines);
+	Cmd.C = C; Cmd.P0 = Width; Cmd.Ref = LineSets.Add(Points);
+}
+
+void FWbDraw::PushClip(const FWbRect& R) { Add(EType::ClipPush).R = R; }
+void FWbDraw::PopClip() { Add(EType::ClipPop); }
+
+void FWbDraw::PushXf(const FVector2f& Offset, float InScale, const FVector2f& Pivot, float Alpha)
+{
+	FCmd& Cmd = Add(EType::XfPush);
+	Cmd.R = FWbRect(Offset.X, Offset.Y, Pivot.X, Pivot.Y); Cmd.P0 = InScale; Cmd.P1 = Alpha;
+}
+
+void FWbDraw::PopXf() { Add(EType::XfPop); }
+
+namespace
+{
+	struct FWbXf { FVector2f Off = FVector2f::ZeroVector; float Scale = 1.0f; FVector2f Pivot = FVector2f::ZeroVector; float Alpha = 1.0f; };
+
+	inline float WbSnap(float V) { return FMath::FloorToFloat(V + 0.5f); }
+
+	/** The Gaussian-blurred edge of a box shadow: the share of the span [A, B] seen at X. */
+	inline float WbShadowProfile(float X, float A, float B, float Sigma)
+	{
+		const float K = 1.0f / (Sigma * 1.41421356f);
+		return 0.5f * (std::erf((X - A) * K) - std::erf((X - B) * K));
+	}
+
+	void WbShadowAxis(float S0, float S1, float P0, float P1, float Sigma, TArray<float>& Out)
+	{
+		const float Ext = 3.0f * Sigma;
+		const int32 Steps = 12;
+		const float Mid = 0.5f * (S0 + S1);
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			const float T = float(i) / Steps;
+			Out.Add(FMath::Lerp(S0 - Ext, FMath::Min(S0 + Ext, Mid), T));
+			Out.Add(FMath::Lerp(FMath::Max(S1 - Ext, Mid), S1 + Ext, T));
+		}
+		Out.Add(P0); Out.Add(P1);
+		Out.Sort();
+		for (int32 i = Out.Num() - 1; i > 0; --i)
+		{
+			if (Out[i] - Out[i - 1] < 0.01f) { Out.RemoveAt(i); }
+		}
+	}
+}
+
+void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f& Origin)
+{
+	BoxBrush = FSlateColorBrush(FLinearColor::White);
+	RoundBrush = FSlateRoundedBoxBrush(FLinearColor::White, 4.0f);
+	FSlateResourceHandle White;
+	FVector2f WhiteUV(0.5f, 0.5f);
+	if (const FSlateBrush* WhiteBrush = FCoreStyle::Get().GetBrush("GenericWhiteBox"))
+	{
+		White = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*WhiteBrush);
+		if (const FSlateShaderResourceProxy* Proxy = White.GetResourceProxy())
+		{
+			WhiteUV = FVector2f(Proxy->StartUV) + FVector2f(Proxy->SizeUV) * 0.5f;
+		}
+	}
+	TArray<FWbXf, TInlineAllocator<4>> Stack;
+	FWbXf Xf;
+	const float S = Scale;
+	// Reference pixels to device pixels through the current motion transform, unsnapped.
+	auto Dev = [&](float X, float Y) { FVector2f P(X * S, Y * S); P = Xf.Pivot + (P - Xf.Pivot) * Xf.Scale + Xf.Off; return P; };
+	auto Geo = [&](float X0, float Y0, float X1, float Y1) { return FPaintGeometry(FVector2f(X0, Y0) + Origin, FVector2f(X1 - X0, Y1 - Y0), 1.0f); };
+	auto SetRound = [&](FSlateBrush& B, const FVector4f& Radii, const FWbCol* Outline, float Width)
+	{
+		B.DrawAs = ESlateBrushDrawType::RoundedBox;
+		B.OutlineSettings.CornerRadii = FVector4(Radii.X * S * Xf.Scale, Radii.Y * S * Xf.Scale, Radii.Z * S * Xf.Scale, Radii.W * S * Xf.Scale);
+		B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		B.OutlineSettings.bUseBrushTransparency = false;
+		B.OutlineSettings.Width = Width;
+		B.OutlineSettings.Color = Outline ? FSlateColor(WbToLinear(Outline->MulA(Xf.Alpha))) : FSlateColor(FLinearColor::Transparent);
+	};
+	for (FCmd& Cmd : Cmds)
+	{
+		switch (Cmd.Type)
+		{
+		case EType::Nop:
+			break;
+		case EType::XfPush:
+		{
+			Stack.Add(Xf);
+			FWbXf N;
+			N.Off = Xf.Off + FVector2f(WbSnap(Cmd.R.X * S), WbSnap(Cmd.R.Y * S));
+			N.Scale = Xf.Scale * Cmd.P0;
+			N.Pivot = FVector2f(Cmd.R.W * S, Cmd.R.H * S);
+			N.Alpha = Xf.Alpha * Cmd.P1;
+			Xf = N;
+			break;
+		}
+		case EType::XfPop:
+			if (Stack.Num() > 0) { Xf = Stack.Pop(); }
+			break;
+		case EType::ClipPush:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			// Never hand the renderer an empty or inverted scissor rectangle.
+			const float X0 = FMath::Max(0.0f, WbSnap(A.X)), Y0 = FMath::Max(0.0f, WbSnap(A.Y));
+			const float X1 = FMath::Max(X0 + 1.0f, WbSnap(B.X)), Y1 = FMath::Max(Y0 + 1.0f, WbSnap(B.Y));
+			Out.PushClip(FSlateClippingZone(FSlateRect(X0 + Origin.X, Y0 + Origin.Y, X1 + Origin.X, Y1 + Origin.Y)));
+			break;
+		}
+		case EType::ClipPop:
+			Out.PopClip();
+			break;
+		case EType::Fill:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			// Something a pixel thin in the design never disappears at a small scale.
+			if (X1 <= X0) { X1 = X0 + 1.0f; }
+			if (Y1 <= Y0) { Y1 = Y0 + 1.0f; }
+			const FLinearColor Tint = WbToLinear(Cmd.C.MulA(Xf.Alpha));
+			const bool bRound = Cmd.Radii.X > 0.0f || Cmd.Radii.Y > 0.0f || Cmd.Radii.Z > 0.0f || Cmd.Radii.W > 0.0f;
+			if (bRound)
+			{
+				SetRound(RoundBrush, Cmd.Radii, nullptr, 0.0f);
+				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, ESlateDrawEffect::None, Tint);
+			}
+			else
+			{
+				FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &BoxBrush, ESlateDrawEffect::None, Tint);
+			}
+			break;
+		}
+		case EType::Stroke:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const float Width = Cmd.P1 > 0.5f ? FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P0)) : FMath::Max(1.0f, FMath::RoundToFloat(Cmd.P0 * S));
+			SetRound(RoundBrush, Cmd.Radii, &Cmd.C, Width);
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &RoundBrush, ESlateDrawEffect::None, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+			break;
+		}
+		case EType::Shadow:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const float Sigma = FMath::Max(0.5f, Cmd.P2 * S * 0.5f);
+			const float OffX = Cmd.P0 * S, OffY = Cmd.P1 * S;
+			TArray<float> Xs, Ys;
+			WbShadowAxis(X0 + OffX, X1 + OffX, X0, X1, Sigma, Xs);
+			WbShadowAxis(Y0 + OffY, Y1 + OffY, Y0, Y1, Sigma, Ys);
+			TArray<float> Fx, Fy;
+			for (float X : Xs) { Fx.Add(WbShadowProfile(X, X0 + OffX, X1 + OffX, Sigma)); }
+			for (float Y : Ys) { Fy.Add(WbShadowProfile(Y, Y0 + OffY, Y1 + OffY, Sigma)); }
+			TArray<FSlateVertex> Verts;
+			TArray<SlateIndex> Indices;
+			Verts.Reserve(Xs.Num() * Ys.Num());
+			const float Alpha = Cmd.C.A * Xf.Alpha;
+			const FSlateRenderTransform Identity;
+			for (int32 j = 0; j < Ys.Num(); ++j)
+			{
+				for (int32 i = 0; i < Xs.Num(); ++i)
+				{
+					const FColor Col(uint8(FMath::RoundToInt(Cmd.C.R * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.G * 255.0f)), uint8(FMath::RoundToInt(Cmd.C.B * 255.0f)), uint8(FMath::Clamp(FMath::RoundToInt(Fx[i] * Fy[j] * Alpha * 255.0f), 0, 255)));
+					Verts.Add(FSlateVertex::Make<ESlateVertexRounding::Disabled>(Identity, FVector2f(Xs[i], Ys[j]) + Origin, WhiteUV, Col));
+				}
+			}
+			const int32 Nx = Xs.Num();
+			for (int32 j = 0; j + 1 < Ys.Num(); ++j)
+			{
+				for (int32 i = 0; i + 1 < Nx; ++i)
+				{
+					const float Cx = 0.5f * (Xs[i] + Xs[i + 1]), Cy = 0.5f * (Ys[j] + Ys[j + 1]);
+					if (Cx > X0 && Cx < X1 && Cy > Y0 && Cy < Y1) { continue; }   // a shadow is never drawn under its own box
+					const SlateIndex V0 = SlateIndex(j * Nx + i), V1 = V0 + 1, V2 = SlateIndex((j + 1) * Nx + i), V3 = V2 + 1;
+					Indices.Add(V0); Indices.Add(V1); Indices.Add(V3);
+					Indices.Add(V0); Indices.Add(V3); Indices.Add(V2);
+				}
+			}
+			if (Indices.Num() > 0 && White.IsValid())
+			{
+				FSlateDrawElement::MakeCustomVerts(Out, ++Layer, White, Verts, Indices, nullptr, 0, 0);
+			}
+			break;
+		}
+		case EType::Blur:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const float Strength = Cmd.P0 * S * Xf.Alpha;
+			if (Strength < 0.5f || X1 - X0 < 1.0f || Y1 - Y0 < 1.0f) { break; }
+			// The same arithmetic as SBackgroundBlur: a kernel three sigma wide, downsampled when large.
+			int32 Kernel = FMath::RoundToInt(Strength * 3.0f), Down = 0;
+			if (Kernel > 9)
+			{
+				Down = Kernel >= 64 ? (Kernel >= 96 ? 4 : 3) : 2;
+				Kernel /= Down;
+			}
+			if (Kernel % 2 == 0) { ++Kernel; }
+			int32 RtW = FMath::RoundToInt(X1 - X0), RtH = FMath::RoundToInt(Y1 - Y0);
+			float Computed = FMath::Max(0.5f, Strength);
+			if (Down > 0)
+			{
+				RtW = FMath::DivideAndRoundUp(RtW, Down); RtH = FMath::DivideAndRoundUp(RtH, Down);
+				Computed /= Down;
+			}
+			if (RtW > 0 && RtH > 0)
+			{
+				FSlateDrawElement::MakePostProcessBlur(Out, ++Layer, Geo(X0, Y0, X1, Y1), FVector4f(float(Kernel), Computed, float(RtW), float(RtH)), Down,
+					FVector4f(Cmd.Radii.X * S, Cmd.Radii.Y * S, Cmd.Radii.Z * S, Cmd.Radii.W * S));
+			}
+			break;
+		}
+		case EType::Text:
+		{
+			if (!Cmd.Run.IsValid()) { break; }
+			const FVector2f P = Dev(Cmd.R.X, Cmd.R.Y);
+			float StartX = FMath::FloorToFloat(P.X);
+			const float BaseY = WbSnap(P.Y);
+			TSharedRef<FShapedGlyphSequence> Seq = Fonts->Snapped(*Cmd.Run, Cmd.P0 > 0.0f ? 0.0f : P.X - StartX);
+			if (Cmd.P0 > 0.0f) { StartX = WbSnap(P.X - Cmd.P0 * Cmd.Run->SnappedWidth[0]); }   // anchored on its right edge or centre
+			const float Top = BaseY - float(int32(Cmd.Run->MaxHeight) + int32(Cmd.Run->Baseline));
+			FSlateDrawElement::MakeShapedText(Out, ++Layer, FPaintGeometry(FVector2f(StartX, Top) + Origin, FVector2f(Cmd.Run->Width + 2.0f, float(Cmd.Run->MaxHeight)), 1.0f), Seq, ESlateDrawEffect::None,
+				WbToLinear(Cmd.C.MulA(Xf.Alpha)), FLinearColor::Transparent);
+			break;
+		}
+		case EType::Icon:
+		{
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y);
+			const int32 Px = FMath::Max(2, FMath::RoundToInt(Cmd.R.W * S));
+			const FWbUiIcons::FSlot Slot = Icons->Get(Cmd.Name, Px);
+			if (!Slot.bValid || !Icons->Texture()) { break; }
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y);
+			ImageBrush.DrawAs = ESlateBrushDrawType::Image;
+			ImageBrush.SetResourceObject(Icons->Texture());
+			ImageBrush.ImageSize = FVector2f(float(Px), float(Px));
+			ImageBrush.SetUVRegion(Slot.UV);
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X0 + Px, Y0 + Px), &ImageBrush, ESlateDrawEffect::None, WbToLinear(Cmd.C.MulA(Xf.Alpha)));
+			break;
+		}
+		case EType::Image:
+		{
+			UTexture* Tex = Cmd.Texture.Get();
+			if (!Tex) { break; }
+			const FVector2f A = Dev(Cmd.R.X, Cmd.R.Y), B = Dev(Cmd.R.R(), Cmd.R.B());
+			const float X0 = WbSnap(A.X), Y0 = WbSnap(A.Y), X1 = WbSnap(B.X), Y1 = WbSnap(B.Y);
+			const bool bRound = Cmd.Radii.X > 0.0f || Cmd.Radii.Y > 0.0f || Cmd.Radii.Z > 0.0f || Cmd.Radii.W > 0.0f;
+			if (bRound) { SetRound(ImageBrush, Cmd.Radii, nullptr, 0.0f); }
+			else { ImageBrush.DrawAs = ESlateBrushDrawType::Image; }
+			ImageBrush.SetResourceObject(Tex);
+			ImageBrush.ImageSize = FVector2f(X1 - X0, Y1 - Y0);
+			ImageBrush.SetUVRegion(Cmd.UV);
+			// A picture is content: its colours are sRGB already and pass through untouched.
+			FSlateDrawElement::MakeBox(Out, ++Layer, Geo(X0, Y0, X1, Y1), &ImageBrush, Cmd.P0 > 0.5f ? ESlateDrawEffect::IgnoreTextureAlpha : ESlateDrawEffect::None, FLinearColor(Cmd.C.R, Cmd.C.G, Cmd.C.B, Cmd.C.A * Xf.Alpha));
+			break;
+		}
+		case EType::Lines:
+		{
+			if (!LineSets.IsValidIndex(Cmd.Ref)) { break; }
+			TArray<FVector2f> Pts;
+			Pts.Reserve(LineSets[Cmd.Ref].Num());
+			for (const FVector2f& Pt : LineSets[Cmd.Ref]) { Pts.Add(Dev(Pt.X, Pt.Y)); }
+			FSlateDrawElement::MakeLines(Out, ++Layer, FPaintGeometry(Origin, FVector2f(1.0f, 1.0f), 1.0f), MoveTemp(Pts), ESlateDrawEffect::None, WbToLinear(Cmd.C.MulA(Xf.Alpha)), true, FMath::Max(1.0f, Cmd.P0 * S));
+			break;
+		}
+		}
+	}
+}

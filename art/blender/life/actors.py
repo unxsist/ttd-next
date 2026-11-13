@@ -66,7 +66,7 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
                     entry["foot_slide_cm_per_frame"] = {"max": round(max(s_[0] for s_ in sl), 3), "mean": round(max(s_[1] for s_ in sl), 3)}
             if R.reach_err > 2e-3:
                 entry["leg_overreach_m"] = round(R.reach_err, 4)
-            entry.update({k_: (round(v * k, 4) if k_ in ("advance_m", "rise_m") else v) for k_, v in c["more"].items()})
+            entry.update(c["more"])
             out.append(entry)
             kept.append((c["name"], P, c["face"]))
             print(f"LIFE clip {aid} {c['name']}: {len(P)} frames, stride {st}, slide {entry.get('foot_slide_cm_per_frame')}, overreach {R.reach_err:.4f}")
@@ -183,7 +183,7 @@ def talk_c(n, seed):
 
 
 def step_c(n=64, rise=0.30, advance=0.50, seed=0, lead="l"):
-    """clip("step_up"): does not loop and really moves: its entry carries advance_m and rise_m (for a standard adult; animate() scales them)."""
+    """clip("step_up"): does not loop and really moves: its entry carries advance_m and rise_m, the same real step for every figure."""
     return clip("step_up", n, lambda H, st: m2.step_up(H, n, rise=rise, advance=advance, seed=seed, lead=lead), loop=False, advance_m=advance, rise_m=rise)
 
 

@@ -1,6 +1,6 @@
 """Plays the animated life back from the exported files alone, the way the engine will, and films it from the game camera.
 
-    tools/buildpc/bl.sh life art/blender/life/playback.py [--views=far,walk,herd] [--frames=48] [--step=1]
+    tools/buildpc/bl.sh life art/blender/life/playback.py [--views=far,walk,herd] [--frames=48] [--step=1] [--start=0]
 
 For every asset it reads <id>.glb, <id>.json and <id>_vat_pos.exr from the export folder and nothing else: the mesh's second
 UV layer (`vat`) gives each vertex its column, the sidecar's vat block gives each clip its rows, and a frame is the rest
@@ -82,6 +82,23 @@ def load(aid):
         P = rest[None] + A[c["row"]:c["row"] + c["frames"]][:, col]
         report.setdefault("clips", {})[c["name"]] = {"frames": c["frames"], "lowest_z_cm": [round(float(P[:, :, 2].min(1).min()) * 100, 2), round(float(P[:, :, 2].min(1).max()) * 100, 2)],
                                                      "loop_seam_mm": round(float(np.abs(A[c["row"] + c["frames"]] - A[c["row"] if c.get("loop", True) else c["row"] + c["frames"] - 1]).max()) * 1000, 3)}
+    try:                                                 # the normal texture against the normals Blender gives the imported rest mesh
+        nimg = bpy.data.images.load(os.path.join(EXPORT, vat["nrm"]))
+        nimg.colorspace_settings.name = "Non-Color"
+        nw, nh = nimg.size
+        q = np.empty(nw * nh * 4, np.float32)
+        nimg.pixels.foreach_get(q)
+        bpy.data.images.remove(nimg)
+        Nt = (q.reshape(nh, nw, 4)[::-1, :, :3] * 2.0 - 1.0)[c0["row"]][col]
+        vn = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("normal", vn)
+        vn = vn.reshape(-1, 3)
+        ln = np.linalg.norm(Nt, axis=1)
+        ang = np.degrees(np.arccos(np.clip((Nt * vn).sum(1) / np.maximum(ln, 1e-6), -1.0, 1.0)))
+        report["normals"] = {"texture": [nw, nh], "length": [round(float(ln.min()), 3), round(float(ln.max()), 3)],
+                             "against_mesh_deg": {"median": round(float(np.median(ang)), 1), "p95": round(float(np.percentile(ang, 95)), 1)}}
+    except Exception as e:  # noqa: BLE001
+        report["normals"] = {"error": repr(e)}
     print("PLAY " + json.dumps(report))
     REPORTS.append(report)
     C.hide(ob)
@@ -156,9 +173,10 @@ VIEWS = {
 
 def main():
     C.reset()
-    views = _opt("views", "far,walk,herd").split(",")
+    views = [v for v in _opt("views", "far,walk,herd").split(",") if v in VIEWS]           # --views=none: read and check only
     frames = int(_opt("frames", "48"))
     step = int(_opt("step", "1"))
+    start = int(_opt("start", "0"))                     # to go on with a film where an earlier run stopped
     actors = cast()
     for aid in ("prop_life_washing_a",):                 # read and checked when it exists
         if os.path.exists(os.path.join(EXPORT, aid + ".json")):
@@ -170,6 +188,8 @@ def main():
     for v in views:
         shot, target, res, samples = VIEWS[v]
         for i, t in enumerate(range(0, frames, step)):
+            if t < start:
+                continue
             for a in actors:
                 a.pose(t)
             bpy.context.view_layer.update()

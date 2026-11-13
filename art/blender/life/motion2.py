@@ -371,10 +371,11 @@ def lean_on(H, n, seed=0, at=(-0.30, -0.30), tilt=7.0, gesture="scratch"):
 
 def step_up(H, n, rise=0.30, advance=0.50, seed=0, lead="l"):
     """Boarding: from standing, one foot up onto a step `rise` metres higher, the body up and forward over it, the other foot after. Does not loop:
-    the figure ends `advance` metres further (-Y) and `rise` higher, and the clip's sidecar entry says so. A hand goes forward to a rail on the way."""
+    the figure ends `advance` metres further (-Y) and `rise` higher (real metres, the same for every figure), and the clip's sidecar entry says so.
+    A hand goes forward to a rail on the way."""
     k = H.k
     J = H.J
-    rise, advance = rise * k, advance * k
+    # rise and advance are the coach's, not the figure's: a child climbs the same step as a man, with more of a climb
     other = "r" if lead == "l" else "l"
     sdl = 1 if lead == "l" else -1
     out = []

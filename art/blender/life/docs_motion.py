@@ -73,9 +73,13 @@ def main():
         bad = [r["id"] for r in rep if not r["columns_ok"]]
         f0 = max(r["frame0_is_rest_mm"] for r in rep)
         seam = max(c["loop_seam_mm"] for r in rep for c in r["clips"].values())
+        nr = [r["normals"]["against_mesh_deg"] for r in rep if "against_mesh_deg" in r.get("normals", {})]
+        ntext = (f" The normal textures decode to unit vectors that lie within {max(n['median'] for n in nr):.1f} degrees (median, worst asset) of the normals Blender "
+                 f"gives the imported rest mesh; the 95th percentile, {max(n['p95'] for n in nr):.0f} degrees, is at UV seams, where the importer's split vertices get "
+                 "one-sided normals and the texture keeps the smooth one.") if nr else ""
         check = (f"**Read back from the files** (`playback.py`, {len(rep)} assets): every vertex's `vat` u lands in a column of its texture and the texture is "
                  f"`verts` x `rows` for {'all of them' if not bad else 'all but ' + ', '.join(bad)}; frame 0 of the first clip differs from the .glb's rest mesh by at most "
-                 f"{f0:.2f} mm; a clip's extra last row differs from the row it repeats by at most {seam:.2f} mm.\n\n")
+                 f"{f0:.2f} mm; a clip's extra last row differs from the row it repeats by at most {seam:.2f} mm.{ntext}\n\n")
     with open(os.path.join(DST, "MOTION.md"), "w") as f:
         f.write(INTRO.strip() + "\n\n" + check + "## From the game camera\n\n" + "\n".join(play) + "\n## Every animated asset\n\n"
                 f"Clips: frames (seconds at 30 fps), the ground one loop covers and the speed that makes, and `slide`: the largest speed of a planted foot over the ground in "

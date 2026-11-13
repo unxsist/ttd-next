@@ -159,10 +159,10 @@ object animal_sheep_b       life height 1
 object animal_cow_c_brown   life height 1
 object animal_horse_a       life height 2
 
-# ---- people (model-railway figures; free-standing, any position, any rotation) ---------
-# Standing figures face their front (-Y). The seated ones belong on a bench: their origin
-# goes on the ground under the bench's seat anchor. The walking ones are pose 1 of a set
-# the renderer plays in place (person_walk_man_a_1/2/3).
+# ---- people (free-standing, any position, any rotation; vertex-animated: docs/art/asset-contract.md, "Animated life") ----
+# A placement is where the figure belongs: a home, a workplace or a waiting place. Standing
+# figures face their front (-Y). The seated ones belong on a bench: their origin goes on the
+# ground under the bench's seat anchor.
 object person_man_a         life height 2
 object person_man_b         life height 2
 object person_man_c         life height 2
@@ -176,5 +176,36 @@ object person_stationmaster_a life height 2
 object person_driver_a      life height 1
 object person_seated_a      life height 1
 object person_seated_b      life height 1
-object person_walk_man_a_1  life height 2
-object person_walk_woman_a_1 life height 2
+# With luggage: on platforms, the forecourt, the road to the station.
+object person_traveller_a   life height 2
+object person_traveller_b   life height 2
+object person_child_b       life height 1
+# At work. Each has his tool, and faces what he works on: the labourer his heap (shovel), the
+# farm hand his row (hoe), the mower his swath (scythe; he moves forward as he mows), the
+# smith his anvil (part of the figure, 0.6 m in front of him), the angler the water (his rod
+# reaches 2.7 m ahead of him).
+object person_labourer_a    life height 2
+object person_farmhand_a    life height 2
+object person_mower_a       life height 2
+object person_smith_a       life height 2
+object person_angler_a      life height 2
+
+# ---- more animals ------------------------------------------------------------------
+# animal_horse_a (above) is the horse in harness: in the shafts of a cart or at a plough.
+# animal_horse_c is the horse at grass, and the one waiting at the smithy.
+object animal_horse_c       life height 2
+object animal_dog_a         life height 1
+object animal_hen_a         life height 0
+# Birds placed in a map are perched: they stand where they are put, their origin under their
+# feet (clip "perch"). A map object has no height of its own, so that is on the ground: rooks
+# in the furrows, starlings among cattle. Birds in the air are the engine's flocks.
+object animal_rook_a        life height 0
+object animal_starling_a    life height 0
+
+# ---- washing ------------------------------------------------------------------------
+# (prop_life_clothesline, above, is the first pass's line with its washing modelled on. Maps
+# place this pair instead.)
+# The line (static) and what hangs on it (vertex-animated: it moves in the wind) are two assets
+# that share an origin and a rotation; the line runs along the asset's X.
+object prop_life_clothesline_bare prop height 2
+object prop_life_washing_a  life height 2

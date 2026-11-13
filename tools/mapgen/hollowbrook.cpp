@@ -494,6 +494,49 @@ struct Gen {
     std::map<std::pair<int, std::pair<int, int>>, std::vector<std::ptrdiff_t>> sync_rows;
     std::map<std::pair<int, std::pair<int, int>>, std::size_t> sync_turn;
     void side_stream(u64 tag) { rng.seed(kSeed ^ (tag * 0x9E3779B97F4A7C15ull)); }
+    // aside(tag, f): things added to a block later. They draw from a stream of their own and
+    // leave the main one where it was, so nothing placed after them changes.
+    template <typename F>
+    void aside(u64 tag, F&& f) {
+        const Rng keep = rng;
+        side_stream(tag);
+        f();
+        rng = keep;
+    }
+    // A figure with a job to do at this spot: here, or at the nearest free spot within 3 m that
+    // is open land, clear of the track and not on a tile that carries one. It says so if it moved.
+    void post(const char* id, double x, double y, double yaw, double r = 0.4, double track_clear = 3.2) {
+        for (double d = 0.0; d < 3.1; d += 0.4)
+            for (int k = 0; k < (d > 0.0 ? 12 : 1); ++k) {
+                const double px = x + d * std::cos(k * 0.5236);
+                const double py = y + d * std::sin(k * 0.5236);
+                if (px < 1.0 || py < 1.0 || px > kW * 8 - 1.0 || py > kH * 8 - 1.0) continue;
+                const Tile& tl = w.map.tile(static_cast<int>(px / 8), static_cast<int>(py / 8));
+                if (tl.track != 0 || static_cast<Ground>(tl.ground) == Ground::Water || (tl.flags & kTileBlocked) != 0 || tdist(px, py) < track_clear) continue;
+                // (A tree is its trunk here: a man may stand under its crown. strew() would refuse him.)
+                bool free = true;
+                for (int ny = std::max(0, static_cast<int>(py / 8) - 1); free && ny <= std::min(kH - 1, static_cast<int>(py / 8) + 1); ++ny)
+                    for (int nx = std::max(0, static_cast<int>(px / 8) - 1); free && nx <= std::min(kW - 1, static_cast<int>(px / 8) + 1); ++nx)
+                        for (std::size_t n = 0; n < placed[nx][ny].size(); ++n)
+                            if (std::hypot(placed[nx][ny][n].first - px, placed[nx][ny][n].second - py) < r + (radii[nx][ny][n] > 2.0 ? 0.5 : radii[nx][ny][n])) {
+                                free = false;
+                                break;
+                            }
+                if (!free || !place_yaw(id, px, py, yaw, r)) continue;
+                if (d > 0.0) std::printf("post: %s asked for at (%.1f, %.1f) stands at (%.1f, %.1f)\n", id, x, y, px, py);
+                return;
+            }
+        std::fprintf(stderr, "mapgen: no room for %s near %.1f, %.1f\n", id, x, y);
+        ++failures;
+    }
+    // A few small animals about a yard or a field: hens, rooks, starlings.
+    void scatter(const char* id, double cx, double cy, double sx, double sy, int n, double r = 0.25) {
+        for (int tries = 0, made = 0; tries < n * 40 && made < n; ++tries) {
+            const double x = cx + (rng.below(2001) / 1000.0 - 1.0) * sx;
+            const double y = cy + (rng.below(2001) / 1000.0 - 1.0) * sy;
+            if (strew(id, x, y, any_yaw(), r)) ++made;
+        }
+    }
     void resume(u64 a, u64 b, u64 c, u64 d) {
         rng.s[0] = a;
         rng.s[1] = b;
@@ -940,19 +983,24 @@ struct Gen {
         wx = ox + lx * std::cos(a) - ly * std::sin(a);
         wy = oy + lx * std::sin(a) + ly * std::cos(a);
     }
+    int cases = 0; // travellers placed so far: a man with a suitcase, a woman with a bag, in turn
     const char* someone() {
         static const char* const k[] = {"person_man_a", "person_man_b", "person_man_c", "person_woman_a", "person_woman_b", "person_woman_c"};
         return k[rng.below(6)];
     }
     // A knot of people standing about, mostly turned towards (fx, fy).
-    void people(double cx, double cy, double sx, double sy, int n, double fx, double fy, bool children = false) {
+    // luggage: every so-manyth of them is a traveller with a case or a bag (the same draws: only the figure differs).
+    // luggage -1: working men only (a yard, a quay): a woman drawn becomes a man in a cap.
+    void people(double cx, double cy, double sx, double sy, int n, double fx, double fy, bool children = false, int luggage = 0) {
         for (int tries = 0, made = 0; tries < n * 30 && made < n; ++tries) {
             const double x = cx + (rng.below(2001) / 1000.0 - 1.0) * sx;
             const double y = cy + (rng.below(2001) / 1000.0 - 1.0) * sy;
             if (!room(x, y, 0.45, 1.0)) continue;
             // Facing: yaw 0 looks south; towards (dx, dy) is atan2(dx, -dy).
             const double face = std::atan2(fx - x, -(fy - y)) * 180.0 / 3.14159265358979 + (static_cast<int>(rng.below(90)) - 45);
-            const char* id = children && rng.below(3) != 0 ? "person_child_a" : someone();
+            const char* id = children && rng.below(3) != 0 ? (made % 2 == 0 ? "person_child_a" : "person_child_b") : someone();
+            if (luggage < 0 && std::strncmp(id, "person_woman", 12) == 0) id = "person_man_b";
+            if (luggage > 0 && made % luggage == luggage - 1 && std::strncmp(id, "person_child", 12) != 0) id = cases++ % 2 == 0 ? "person_traveller_a" : "person_traveller_b";
             if (place_yaw(id, x, y, rng.below(5) == 0 ? any_yaw() : face, 0.45)) ++made;
         }
     }
@@ -1599,16 +1647,16 @@ int main(int argc, char** argv) {
     g.set("prop_life_crates", 183.2, 109.0, 20);
     g.set("person_stationmaster_a", 182.6, 150.0, 262);    // watching the train in from his door
     g.set("person_guard_a", 182.3, 118.0, 250);            // by where the brake coach stops
-    g.people(182.9, 132.0, 0.8, 9.0, 7, 180.0, 132.0);     // the waiting crowd, facing the track
-    g.people(182.9, 160.0, 0.8, 11.0, 8, 180.0, 160.0);
-    g.people(182.9, 177.0, 0.8, 6.0, 4, 180.0, 177.0);
+    g.people(182.9, 132.0, 0.8, 9.0, 7, 180.0, 132.0, false, 2);  // the waiting crowd, facing the track; every other one with luggage
+    g.people(182.9, 160.0, 0.8, 11.0, 8, 180.0, 160.0, false, 2);
+    g.people(182.9, 177.0, 0.8, 6.0, 4, 180.0, 177.0, false, 2);
     g.dice(4);
     // Platform 2 is the one the camera sees (the express hides platform 1 while it stands), so
     // the crowd is here too: people seeing others off, people waiting for the next train.
     g.side_stream(1);
-    g.people(169.3, 117.0, 0.8, 11.0, 6, 172.0, 117.0);
-    g.people(169.3, 146.0, 0.8, 9.0, 5, 172.0, 146.0);
-    g.people(169.3, 172.0, 0.8, 11.0, 6, 172.0, 172.0);
+    g.people(169.3, 117.0, 0.8, 11.0, 6, 172.0, 117.0, false, 3); // one in three with luggage: the others see them off
+    g.people(169.3, 146.0, 0.8, 9.0, 5, 172.0, 146.0, false, 3);
+    g.people(169.3, 172.0, 0.8, 11.0, 6, 172.0, 172.0, false, 3);
     g.resume(0x51c07adf98029e84ull, 0x282ae96e133c831ull, 0x1d5b2ecc885deaffull, 0x238cc5f0b675e5ffull);
     g.set("prop_life_luggage_trolley", 169.2, 166.0, 185);
     g.set("person_porter_a", 169.6, 168.0, 20);
@@ -1616,10 +1664,10 @@ int main(int argc, char** argv) {
     g.set("prop_life_milk_churns", 169.3, 181.6, 0);
     g.set("prop_life_crates", 169.1, 133.0, 70);
     g.side_stream(2);
-    g.people(182.9, 106.0, 0.8, 1.6, 3, 180.0, 106.0);     // by the brake coach's end, and ahead of the engine
-    g.people(182.9, 181.6, 0.8, 1.6, 3, 180.0, 181.6);
+    g.people(182.9, 106.0, 0.8, 1.6, 3, 180.0, 106.0, false, 2);  // by the brake coach's end, and beside the engine
+    g.people(182.9, 181.6, 0.8, 1.6, 3, 180.0, 181.6, false, 2);
     g.resume(0x4e35bd4484d49886ull, 0x508a10b975ca40ceull, 0x3379b73a6d3bdfd7ull, 0xbd755fb828acdd71ull);
-    g.people(196.0, 148.0, 5.0, 8.0, 5, 188.0, 152.0);     // on the forecourt
+    g.people(196.0, 148.0, 5.0, 8.0, 5, 188.0, 152.0, false, 3);  // on the forecourt
     g.cart("prop_life_wagon_delivery", 200.5, 142.0, 185, 2.65);
     g.cart("prop_life_carriage", 196.5, 156.5, 5, 1.95, false);
     g.set("prop_life_postbox", 193.0, 159.2, 180, 0.3);
@@ -1651,15 +1699,21 @@ int main(int argc, char** argv) {
     g.cart("prop_life_wagon_delivery", 141.5, 92.0, 350, 2.65);  // loading at the yard gate
     g.cart("prop_life_cart_hay", 143.4, 113.0, 160, 2.55);
     g.cart("prop_life_wagon_delivery", 140.5, 141.2, 5, 2.65);   // coal being bagged at the stage: drawn up beside it
-    g.people(151.5, 136.0, 1.2, 16.0, 5, 156.0, 136.0);          // men working the shed road
+    // The yard's men work on its cart side, the strip west of the coal road (column 17) and the
+    // ground by the gate: no figure stands on a tile that carries a siding. (Five stood between
+    // the shed road and the coal road; the stream goes on from where they left it.
+    // They are placed at the end of this block, so that nothing here sees them.)
+    g.resume(0xaab1efdf5b7327f9ull, 0xf72a4918df018caeull, 0xbc3bbfd51e5c0b81ull, 0xe4eed74f48f09668ull);
     g.side_stream(9);
-    g.people(138.2, 141.0, 1.2, 3.4, 3, 140.5, 139.0);           // bagging coal beside the stage (not on its own tile)
+    g.post("person_labourer_a", 138.4, 136.9, 0);                // shovelling coal at the stage's north face
+    g.post("person_labourer_a", 141.5, 137.0, 350);
+    g.post("person_man_b", 137.6, 138.6, 300);                   // holding the sack
     g.resume(0xb5108601ce5b0963ull, 0x82c7d170a0c10053ull, 0xfbc9e9f9651c9a4bull, 0xd8074f39d99847b5ull);
     g.cart("prop_life_wagon_delivery", 139.6, 124.0, 180, 2.65); // a dray being loaded from the stacks
     g.side_stream(3);
-    g.people(144.0, 150.0, 1.4, 9.0, 4, 148.0, 150.0);            // beside the coal road, not on it
+    g.people(141.9, 150.0, 1.4, 9.0, 4, 148.0, 150.0, false, -1); // beside the coal road, on the cart side of it
     g.resume(0x8b63700236b3ab09ull, 0x7b1a5c6dbc09f381ull, 0x2cdbfebe7f299537ull, 0xdce8a55666b72a71ull);
-    g.people(141.2, 119.5, 1.2, 2.0, 2, 139.6, 124.0);
+    g.people(141.2, 119.5, 1.2, 2.0, 2, 139.6, 124.0, false, -1);
     g.set("prop_life_sacks", 145.2, 130.0, 15, 0.8);              // coal, bagged, at the stage
     g.set("prop_life_sacks", 145.0, 133.6, 80, 0.8);
     g.set("person_man_a", 186.4, 78.0, 260);                      // the crossing keeper at his gate
@@ -1684,6 +1738,10 @@ int main(int argc, char** argv) {
     g.set("person_woman_b", 236.5, 41.5, 20);   // waiting at the South Street gates
     g.set("person_child_a", 237.4, 41.9, 350);
     g.set("person_man_c", 410.5, 174.5, 80);
+    g.aside(23, [&] {
+        g.people(142.6, 114.6, 1.0, 2.4, 2, 143.4, 113.0, false, -1); // the yard's other five: by the hay cart
+        g.people(146.0, 86.0, 3.0, 3.0, 3, 141.5, 92.0, false, -1);   // and at the yard gate, loading the wagon
+    });
 
     g.dice(8);
     // ---- 9. The village ------------------------------------------------------------------
@@ -1743,7 +1801,7 @@ int main(int argc, char** argv) {
     g.dice(10);
     // What lies about in the gardens.
     {
-        const char* const kGarden[] = {"prop_life_clothesline", "prop_life_woodpile", "prop_life_wheelbarrow", "prop_life_beehives", "prop_life_barrels", "log_pile_a", "bush_c", "bush_a", "tree_apple_a", "prop_life_water_trough"};
+        const char* const kGarden[] = {"prop_life_clothesline_bare", "prop_life_woodpile", "prop_life_wheelbarrow", "prop_life_beehives", "prop_life_barrels", "log_pile_a", "bush_c", "bush_a", "tree_apple_a", "prop_life_water_trough"};
         for (int y = 5; y <= 33; ++y)
             for (int x = 23; x <= 44; ++x) {
                 if (g.ground_at(x, y) != Ground::Garden) continue;
@@ -1755,7 +1813,12 @@ int main(int argc, char** argv) {
                     const double py = y * 8.0 + 1.6 + g.rng.below(48) / 10.0;
                     if (g.built_dist(px, py) < 1.2) continue;
                     if (std::strncmp(id, "tree", 4) == 0 || std::strncmp(id, "bush", 4) == 0) g.thing(id, px, py, 1.6);
-                    else g.strew(id, px, py, g.any_yaw(), 1.3);
+                    else {
+                        const double yaw = g.any_yaw();
+                        // The line and what hangs on it are two assets with one origin and one rotation: the
+                        // washing moves in the wind. One line in five is bare today.
+                        if (g.strew(id, px, py, yaw, 1.3) && k == 0 && std::strcmp(id, "prop_life_clothesline_bare") == 0 && hash01(x, y, 34) > 0.2) g.aside(1000 + x * 64 + y, [&] { g.set("prop_life_washing_a", px, py, yaw, 0.0); });
+                    }
                 }
             }
     }
@@ -1792,9 +1855,9 @@ int main(int argc, char** argv) {
     // The school, the smithy, the church, the mill house.
     g.people(284.0, 146.8, 3.4, 1.4, 8, 284.0, 151.0, true);
     g.set("person_woman_c", 280.4, 145.6, 20);
-    g.set("animal_horse_a", 299.5, 154.2, 80, 1.2);
-    g.set("animal_horse_a", 303.6, 153.6, 110, 1.2);
-    g.set("person_man_b", 301.4, 153.4, 30);
+    g.set("animal_horse_c", 298.4, 155.6, 80, 1.2);   // waiting to be shod: no harness on them
+    g.set("animal_horse_c", 304.4, 155.3, 110, 1.2);
+    g.set("person_smith_a", 301.2, 152.9, 90);        // the smith at his anvil, at the forge's open front
     g.set("prop_life_water_trough", 297.2, 153.0, 90, 0.8);
     g.set("prop_life_woodpile", 303.2, 152.6, 0, 0.8);
     g.people(311.0, 165.0, 3.0, 1.6, 4, 312.0, 168.0);
@@ -1802,8 +1865,8 @@ int main(int argc, char** argv) {
     // The churchyard: people on the path, a couple walking round, the sexton at work, a bench.
     g.people(300.2, 182.0, 1.0, 6.0, 3, 304.0, 182.0);
     g.people(322.6, 172.0, 1.4, 2.4, 2, 320.0, 172.0, true);
-    g.set("person_walk_man_a_1", 315.6, 195.4, 90, 0.4);
-    g.set("person_walk_woman_a_1", 316.8, 196.5, 92, 0.4);
+    g.set("person_man_a", 315.6, 195.4, 90, 0.4);     // a couple walking round the churchyard path
+    g.set("person_woman_b", 316.8, 196.5, 92, 0.4);
     g.set("person_man_a", 323.0, 186.0, 200);
     g.set("prop_life_wheelbarrow", 324.3, 187.4, 30);
     g.bench(309.0, 198.6, 0, 2);
@@ -1817,7 +1880,11 @@ int main(int argc, char** argv) {
                                  {126.0, 67.0, 95}, {96.0, 68.4, 268}, {121.8, 96.0, 10}, {356.0, 282.0, 180}, {268.5, 330.0, 5}, {429.0, 172.4, 270}};
     for (int k = 0; k < 20; ++k) {
         const bool man = g.rng.below(2) != 0;
-        g.set(man ? "person_walk_man_a_1" : "person_walk_woman_a_1", walkers[k][0], walkers[k][1], walkers[k][2], 0.4);
+        // The two on Station Road carry their luggage to the train. The rest are plain figures,
+        // who all have a walk: they stand on their road, facing the way they are going.
+        static const char* const kMen[] = {"person_man_a", "person_man_b", "person_man_c"};
+        static const char* const kWomen[] = {"person_woman_a", "person_woman_b", "person_woman_c"};
+        g.set(k < 2 ? (k == 0 ? "person_traveller_a" : "person_traveller_b") : (man ? kMen[k % 3] : kWomen[k % 3]), walkers[k][0], walkers[k][1], walkers[k][2], 0.4);
     }
     g.cart("prop_life_cart_hay", 268.4, 300.0, 180, 2.55);       // coming down from Home Farm to the bridge
     g.cart("prop_life_wagon_delivery", 243.6, 22.0, 0, 2.65);    // on the poplar road, heading south
@@ -1846,7 +1913,7 @@ int main(int argc, char** argv) {
     g.set("prop_life_wheelbarrow", 52.5, 57.0, 200, 0.8);
     g.set("person_man_c", 60.0, 60.5, 250);
     g.set("person_woman_b", 67.5, 61.2, 170);
-    g.set("person_child_a", 69.0, 59.8, 90);
+    g.set("person_child_b", 69.0, 59.8, 90);
     g.dice(15);
     // Home Farm.
     g.set("haystack_a", 331.0, 366.0, 0, 2.3);
@@ -1864,11 +1931,11 @@ int main(int argc, char** argv) {
     // The lane to the mill: a loaded cart on the climb, people going up and coming down, a seat at the top.
     g.cart("prop_life_cart_hay", 132.0, 90.0, 180, 2.55);
     g.set("prop_life_sacks", 133.6, 86.6, 40, 0.6);
-    g.set("person_walk_man_a_1", 131.2, 78.0, 180, 0.4);
-    g.set("person_walk_woman_a_1", 132.7, 79.2, 184, 0.4);
-    g.set("person_walk_woman_a_1", 124.5, 110.0, 4, 0.4);
-    g.set("person_child_a", 125.6, 108.8, 350);
-    g.set("person_walk_man_a_1", 123.4, 117.0, 0, 0.4);
+    g.set("person_man_b", 131.2, 78.0, 180, 0.4);     // walking on the mill lane
+    g.set("person_woman_c", 132.7, 79.2, 184, 0.4);
+    g.set("person_woman_a", 124.5, 110.0, 4, 0.4);
+    g.set("person_child_b", 125.6, 108.8, 350);
+    g.set("person_man_c", 123.4, 117.0, 0, 0.4);
     g.bench(118.4, 147.0, 135, 2); // looking out over the station and the valley
     // The windmill: the miller, a customer's cart, sacks at the door.
     g.set("prop_life_sacks", 121.4, 127.0, 0, 0.6);
@@ -1979,9 +2046,20 @@ int main(int argc, char** argv) {
         if (!g.strew("prop_life_plough", px, py, 0, 0.8)) continue;
         g.strew("animal_horse_a", px, py - 2.6, 0, 1.2);
         g.strew("person_man_a", px + 0.2, py + 1.4, 0, 0.4);
+        // Rooks in the fresh furrows behind him (perched: their origin is under their feet).
+        g.aside(40 + made, [&] { g.scatter("animal_rook_a", px + 0.4, py + 6.5, 3.4, 3.6, 4); });
         ++made;
     }
-    for (const auto& hm : {std::pair<double, double>{154.0, 235.0}, {160.5, 241.0}, {296.5, 319.0}, {302.0, 315.5}}) g.strew(g.someone(), hm.first, hm.second, g.any_yaw(), 0.4); // haymakers
+    // Mowers in the hay, in echelon: each a swath behind the man in front and to his left, both
+    // facing the way they mow. They take the draws of the haymakers who stood here; a second
+    // pair of those was asked for in the river and never stood, so its draws are spent as
+    // before, and two mowers for the meadow above the ford are posted after the trees.
+    const double mowers[][3] = {{154.0, 238.0, 225}, {154.3, 234.9, 225}};
+    for (int k = 0; k < 4; ++k) {
+        (void)g.any_yaw();
+        (void)g.someone();
+        if (k < 2) g.post("person_mower_a", mowers[k][0], mowers[k][1], mowers[k][2]);
+    }
 
     // ---- 12. Trees --------------------------------------------------------------------------
     // The film's sight lines (docs/core/hollowbrook.md, the shot list): no tall tree may stand
@@ -2099,17 +2177,17 @@ int main(int argc, char** argv) {
                           {58.0, 103.0}, {59.6, 104.6}, {60.8, 102.2}, {57.0, 105.4}, {372.0, 254.0}, {374.2, 255.6}, {375.6, 252.8}, {377.0, 256.2}, {131.0, 270.0}, {133.0, 271.2}})
         g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
     for (const auto& d : {std::pair<double, double>{188.0, 272.0}, {189.6, 273.4}, {191.2, 271.0}, {186.4, 274.6}, {193.0, 274.2}, {184.0, 270.4}}) g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
-    g.ashore("person_man_b", 186.0, 262.0);  // fishing below the embankment, the viaduct over his shoulder
+    g.ashore("person_angler_a", 186.0, 262.0);  // fishing below the embankment, the viaduct over his shoulder
     g.ashore("person_man_a", 154.0, 258.0);
-    g.ashore("person_child_a", 156.0, 258.6);
+    g.ashore("person_child_b", 156.0, 258.6);
     g.dice(28);
     // The cows come down to drink where the pasture meets the pond.
     for (const auto& cw : {std::pair<double, double>{112.0, 251.0}, {117.5, 252.0}, {123.0, 251.5}, {128.0, 252.5}, {133.5, 251.0}})
         g.ashore(g.rng.below(2) != 0 ? "animal_cow_a_brown" : (g.rng.below(2) != 0 ? "animal_cow_b" : "animal_cow_c"), cw.first, cw.second);
     g.ashore("person_man_c", 172.3, 258.6);  // at the jetty
     g.ashore("person_child_a", 174.6, 258.0);
-    g.ashore("person_man_b", 72.0, 102.0);   // the fisherman at the field pond
-    g.ashore("person_man_a", 404.0, 262.0);  // and one on the slow reach
+    g.ashore("person_angler_a", 72.0, 102.0);   // the angler at the field pond
+    g.ashore("person_angler_a", 404.0, 262.0);  // and one on the slow reach
     // The weir (weir_a: an 8 m module, crest along its X, the fall towards its -Y, origin on the
     // crest at the upper water level). The crest is corner column 29, x = 232 m, level with the
     // pond from y = 264 to y = 312: four modules across the tail water (y 272..304) and a bank
@@ -2127,7 +2205,7 @@ int main(int argc, char** argv) {
     g.dice(29);
     // Stepping stones at the ford.
     for (double y = 37.0 * 8.0 + 3.0; y < 41.0 * 8.0 - 3.0; y += 1.25) g.place_yaw(g.rng.below(2) != 0 ? "rock_a" : "rock_c", 352.9 + (static_cast<int>(g.rng.below(100)) - 50) / 160.0, y, g.any_yaw(), 0.3);
-    g.set("person_child_a", 353.6, 312.0, 0);  // a boy crossing on the stones
+    g.set("person_child_b", 353.6, 312.0, 0);  // a boy crossing on the stones
     // A few outcrops on the steep ground.
     for (const auto& rk : {std::pair<double, double>{392.0, 96.0}, {396.5, 99.0}, {470.0, 300.0}, {474.0, 297.0}, {96.0, 150.0}, {356.0, 428.0}, {360.5, 431.0}, {32.0, 420.0}})
         for (int k = 0; k < 4; ++k) g.strew(k == 0 ? "rock_b" : (k == 1 ? "rock_a" : "rock_c"), rk.first + g.rng.below(40) / 10.0, rk.second + g.rng.below(40) / 10.0, g.any_yaw(), 0.5);
@@ -2483,7 +2561,7 @@ int main(int argc, char** argv) {
     };
     const char* const kCows[] = {"animal_cow_a", "animal_cow_a_brown", "animal_cow_b", "animal_cow_b_brown", "animal_cow_c", "animal_cow_c_brown"};
     const char* const kSheep[] = {"animal_sheep_a", "animal_sheep_b"};
-    const char* const kHorses[] = {"animal_horse_a"};
+    const char* const kHorses[] = {"animal_horse_c"}; // the horse at grass (animal_horse_a is the one in harness)
     g.strew("prop_life_water_trough", 150.0, 212.0, 10, 0.9);
     herd(kCows, 6, 148.0, 208.0, 7.0, 5.0, 6);    // crowding the trough
     g.side_stream(6);
@@ -2502,7 +2580,40 @@ int main(int argc, char** argv) {
     herd(kSheep, 2, 62.0, 190.0, 10.0, 8.0, 6, true); // the hedged pasture in the west
     g.resume(0x77787b997d3d00c9ull, 0xfb289c0707857005ull, 0x5e2a5b7ea76f554eull, 0xd3be0ee9af7da282ull);
     herd(kHorses, 1, 336.0, 190.0, 4.0, 9.0, 2);  // the glebe
-    g.strew("person_man_c", 452.0, 300.0, 200, 0.4); // the shepherd
+    g.strew("person_man_c", 452.0, 300.0, 200, 0.4); // the shepherd (strew refuses him under the trees and draws nothing; he is posted below)
+    g.aside(22, [&] {
+        bool shepherd = false; // unless he stands already
+        for (int ny = 36; ny <= 38; ++ny)
+            for (int nx = 55; nx <= 57; ++nx)
+                for (const auto& at : g.placed[nx][ny]) shepherd = shepherd || (std::fabs(at.first - 452.0) < 0.01 && std::fabs(at.second - 300.0) < 0.01);
+        if (!shepherd) g.post("person_man_c", 452.0, 300.0, 200);
+        g.post("animal_dog_a", 453.4, 299.0, 215, 0.3); // and his dog
+        // Work in the fields, posted after the trees so that no tree had to make way: two more
+        // mowers in the meadow above the ford; hoeing the roots, a gang of three north of the
+        // river, two south-east of the village, one at Meadow Farm's strips. Each faces along his row.
+        g.post("person_mower_a", 397.5, 338.5, 90);
+        g.post("person_mower_a", 395.1, 340.5, 90);
+        const double hoers[][3] = {{268.0, 392.0, 90}, {270.4, 393.6, 90}, {272.6, 391.4, 90}, {443.0, 150.0, 180}, {445.2, 151.8, 180}, {132.0, 34.0, 270}};
+        for (const auto& hf : hoers) {
+            if (g.ground_at(static_cast<int>(hf[0] / 8), static_cast<int>(hf[1] / 8)) != Ground::FieldRoots) {
+                std::fprintf(stderr, "mapgen: the hoer at %.1f, %.1f is not in a root field\n", hf[0], hf[1]);
+                ++g.failures;
+            }
+            g.post("person_farmhand_a", hf[0], hf[1], hf[2]);
+        }
+        // Starlings feeding among the cattle by the trough.
+        g.scatter("animal_starling_a", 141.0, 205.0, 3.0, 2.4, 6, 0.15);
+        // The gangers at their huts, clearing the ditch on the cess: off the track's own tiles.
+        g.post("person_labourer_a", 257.0, 424.8, 0, 0.4, 4.2);
+        g.post("person_labourer_a", 424.7, 247.4, 270, 0.4, 4.2);
+        // The farmyards: a dog by each farmhouse door, hens scratching about.
+        g.post("animal_dog_a", 269.6, 103.0, 150, 0.3);  // Church Farm
+        g.scatter("animal_hen_a", 277.4, 98.4, 2.0, 1.8, 6);
+        g.post("animal_dog_a", 66.4, 62.8, 200, 0.3);    // Meadow Farm
+        g.scatter("animal_hen_a", 61.5, 63.2, 2.5, 1.7, 6);
+        g.post("animal_dog_a", 302.6, 350.6, 170, 0.3);  // Home Farm
+        g.scatter("animal_hen_a", 308.5, 350.0, 2.5, 2.0, 5);
+    });
     g.strew("person_man_b", 142.0, 214.0, 80, 0.4);  // the cowman
 
     // ---- 14. Lines and trains ----------------------------------------------------------
@@ -2770,7 +2881,6 @@ int main(int argc, char** argv) {
             const auto walkable = [&](int x, int y) {
                 const Tile& t = m.tile(x, y);
                 if (static_cast<Ground>(t.ground) == Ground::Water || (t.flags & kTileBlocked) != 0) return false;
-                if (t.track != 0 && t.station == 0 && static_cast<Ground>(t.ground) == Ground::Gravel) return true; // a goods yard is walked across
                 if (t.track != 0 && !Gen::is_road(static_cast<Ground>(t.ground)) && (t.flags & (kTilePlatformA | kTilePlatformB)) == 0) return false; // the rails, except at a crossing or on a platform
                 return true;
             };
@@ -2799,6 +2909,7 @@ int main(int argc, char** argv) {
         int on_platform2 = 0;
         int in_yard = 0;
         int inside = 0;
+        std::map<std::string, int> small; // dogs, hens, perched birds
         for (u32 i = 0; i < m.objects.slot_count(); ++i) {
             if (!m.objects.alive_at(i)) continue;
             const MapObject& o = m.objects.at(i);
@@ -2838,17 +2949,24 @@ int main(int argc, char** argv) {
                     ++cut_off;
                 }
                 if (tx == 21 && ty >= 12 && ty <= 23) ++on_platform2;
-                if (m.tile(tx, ty).track != 0 && m.tile(tx, ty).station == 0 && g.ground_at(tx, ty) == Ground::Gravel) ++in_yard;
+                if (m.tile(tx, ty).track != 0 && (m.tile(tx, ty).flags & (kTilePlatformA | kTilePlatformB)) == 0 && !Gen::is_road(g.ground_at(tx, ty))) {
+                    std::printf("  ON THE RAILS' OWN TILE: %s at (%.1f, %.1f)\n", id.c_str(), x, y);
+                    ++in_yard;
+                }
                 if (id.rfind("person_seated", 0) == 0) {
                     double best = 99.0;
                     for (const auto& b : benches) best = std::min(best, std::hypot(b.first - x, b.second - y));
                     if (best > 0.6) std::printf("  OFF ITS BENCH: %s at (%.1f, %.1f), %.1f m from the nearest bench\n", id.c_str(), x, y, best);
                 }
             }
-            if (id.rfind("animal_", 0) == 0) beings.push_back({id.find("cow") != std::string::npos ? "cows" : (id.find("sheep") != std::string::npos ? "sheep" : (id.find("horse") != std::string::npos ? "horses" : "ducks")), x, y, -1});
+            if (id.rfind("animal_", 0) == 0 && (id.find("dog") != std::string::npos || id.find("hen") != std::string::npos || id.find("rook") != std::string::npos || id.find("starling") != std::string::npos)) {
+                ++small[id];
+                if (g.ground_at(tx, ty) == Ground::Water) std::printf("  IN THE WATER: %s at (%.1f, %.1f)\n", id.c_str(), x, y);
+            } else if (id.rfind("animal_", 0) == 0) beings.push_back({id.find("cow") != std::string::npos ? "cows" : (id.find("sheep") != std::string::npos ? "sheep" : (id.find("horse") != std::string::npos ? "horses" : "ducks")), x, y, -1});
         }
         std::printf("  %d free-standing things stand inside a building's own tile\n", inside);
-        std::printf("  %d people; %d cut off; %d stand on platform 2, which a walker reaches only over the footbridge at (176, 172) or across the rails;\n  %d stand in the goods yard on tiles that carry a siding (gravel with track: walked across)\n", people, cut_off, on_platform2, in_yard);
+        std::printf("  %d people; %d cut off; %d stand on platform 2, which a walker reaches only over the footbridge at (176, 172) or across the rails;\n  %d stand on a tile that carries track and is neither a platform nor a crossing (a yard is not walked across any more)\n", people, cut_off, on_platform2, in_yard);
+        for (const auto& kv : small) std::printf("  %d %s\n", kv.second, kv.first.c_str());
         // Herds: animals of one kind within 24 m of each other.
         int herds = 0;
         for (std::size_t i = 0; i < beings.size(); ++i) {
@@ -2945,7 +3063,7 @@ int main(int argc, char** argv) {
             }
             std::printf("  (about 6 in 100 fenced lengths are left out as gaps, and hedges and walls have gates: see lay_boundaries)\n");
         }
-        g.failures += fouls + inside + approach_fouls; // a map with something in a train's way or inside a house is not written
+        g.failures += fouls + inside + approach_fouls + cut_off + in_yard; // a map with something in a train's way or inside a house, or a figure nobody can walk to, is not written
     }
 
     if (g.failures != 0) {

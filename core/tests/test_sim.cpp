@@ -571,6 +571,40 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
         }
     // Both platforms are twelve tiles and the goods loop ten: a station draws inside them.
     WB_EXPECT(runs[0].tiles == 12 && runs[1].tiles == 12 && runs[2].tiles == 10);
+    // The cast. Every figure stands where it belongs and can get to: nobody on a tile that
+    // carries track, unless it is a platform or a road crossing. The first pass's pose sets are
+    // gone. People are at work, and washing hangs on a line (one origin, one rotation).
+    int retired = 0;
+    int on_rails = 0;
+    int at_work = 0;
+    int washing = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const std::string& oid = w.content->objects[o.type].id;
+        if (oid.rfind("person_walk_", 0) == 0 || oid.rfind("animal_horse_b", 0) == 0 || oid.rfind("animal_bird_a", 0) == 0) ++retired;
+        if (oid == "person_labourer_a" || oid == "person_smith_a" || oid == "person_mower_a" || oid == "person_farmhand_a" || oid == "person_angler_a") ++at_work;
+        if (oid.rfind("person_", 0) == 0) {
+            const Tile& t = m.tile(o.x_mm / kTileMm, o.y_mm / kTileMm);
+            const Ground gr = static_cast<Ground>(t.ground);
+            const bool road = gr == Ground::RoadCobble || gr == Ground::LaneDirt || gr == Ground::Paving;
+            if (t.track != 0 && (t.flags & (kTilePlatformA | kTilePlatformB)) == 0 && !road) ++on_rails;
+        }
+        if (oid == "prop_life_washing_a") {
+            ++washing;
+            bool on_line = false;
+            for (u32 k = 0; k < m.objects.slot_count(); ++k) {
+                if (!m.objects.alive_at(k)) continue;
+                const MapObject& line = m.objects.at(k);
+                on_line = on_line || (w.content->objects[line.type].id == "prop_life_clothesline_bare" && line.x_mm == o.x_mm && line.y_mm == o.y_mm && line.rot == o.rot && line.fine == o.fine);
+            }
+            WB_EXPECT(on_line);
+        }
+    }
+    WB_EXPECT_EQ(retired, 0);
+    WB_EXPECT_EQ(on_rails, 0);
+    WB_EXPECT(at_work >= 12);
+    WB_EXPECT(washing >= 5);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

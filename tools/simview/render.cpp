@@ -478,7 +478,14 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
             cv.box(ob.x, ob.y, fx, fy, 1.2, 0.42, has(t.id, "brown") ? rgb(120, 78, 50) : rgb(238, 236, 228), 1.0);
             cv.disc(ob.x + fx * 0.5, ob.y + fy * 0.5, 0.3, rgb(40, 36, 34), 1.0);
         } else if (has(t.id, "horse")) {
-            cv.box(ob.x, ob.y, fx, fy, 1.3, 0.4, rgb(96, 62, 42), 1.0);
+            cv.box(ob.x, ob.y, fx, fy, 1.3, 0.4, has(t.id, "horse_c") ? rgb(160, 158, 150) : rgb(96, 62, 42), 1.0); // the grey at grass, the bay in harness
+        } else if (has(t.id, "dog")) {
+            cv.box(ob.x, ob.y, fx, fy, 0.5, 0.2, rgb(38, 38, 42), 1.0);
+            cv.disc(ob.x, ob.y, 0.16, rgb(232, 230, 224), 1.0);
+        } else if (has(t.id, "hen")) {
+            cv.disc(ob.x, ob.y, 0.22, rgb(150, 98, 60), 1.0);
+        } else if (has(t.id, "rook") || has(t.id, "starling")) {
+            cv.disc(ob.x, ob.y, has(t.id, "rook") ? 0.22 : 0.14, rgb(22, 22, 26), 1.0);
         } else if (has(t.id, "sheep")) {
             cv.disc(ob.x, ob.y, 0.6, rgb(240, 238, 226), 1.0);
         } else if (has(t.id, "duck")) {
@@ -534,6 +541,10 @@ void Renderer::set_scene(const Snapshot& snap, const ViewOptions& view_in) {
             cv.box(ob.x, ob.y, fx, fy, 1.6, 0.7, rgb(126, 92, 60), 1.0);
         } else if (has(t.id, "buffer")) {
             cv.box(ob.x, ob.y, fx, fy, 0.4, 1.3, rgb(170, 44, 40), 1.0);
+        } else if (has(t.id, "clothesline_bare")) {
+            cv.box(ob.x, ob.y, fx, fy, 2.3, 0.06, rgb(120, 110, 96), 1.0); // the line; what hangs on it is its own object
+        } else if (has(t.id, "washing") || has(t.id, "clothesline")) {
+            cv.box(ob.x, ob.y, fx, fy, 2.0, 0.16, rgb(246, 246, 242), 1.0);
         } else if (has(t.id, "person")) {
             cv.disc(ob.x, ob.y, 0.42, rgb(250, 240, 220), 1.0);
             cv.disc(ob.x, ob.y, 0.3, (ob.o->variant & 3) == 0 ? rgb(150, 50, 60) : ((ob.o->variant & 3) == 1 ? rgb(60, 60, 110) : rgb(70, 60, 50)), 1.0);
@@ -1197,7 +1208,10 @@ void render_oblique(const Snapshot& snap, const ViewOptions& view, Image& out) {
             ob.box(b.x, b.y, b.z, 1, 0, 0.3, 0.3, tall - 0.3, kCoats[v & 7], kCoats[v & 7]);
             ob.box(b.x, b.y, b.z + tall - 0.3, 1, 0, 0.2, 0.2, 0.3, rgb(232, 196, 170), (v & 8) != 0 ? rgb(60, 44, 36) : rgb(210, 190, 140));
         } else if (has(id, "cow")) ob.box(b.x, b.y, b.z + 0.5, b.fx, b.fy, 1.15, 0.4, 0.9, has(id, "brown") ? rgb(124, 80, 52) : rgb(238, 236, 228), has(id, "brown") ? rgb(124, 80, 52) : rgb(238, 236, 228));
-        else if (has(id, "horse")) ob.box(b.x, b.y, b.z + 0.7, b.fx, b.fy, 1.2, 0.36, 1.0, rgb(96, 62, 42), rgb(110, 72, 50));
+        else if (has(id, "horse")) ob.box(b.x, b.y, b.z + 0.7, b.fx, b.fy, 1.2, 0.36, 1.0, has(id, "horse_c") ? rgb(150, 148, 142) : rgb(96, 62, 42), has(id, "horse_c") ? rgb(172, 170, 164) : rgb(110, 72, 50));
+        else if (has(id, "dog")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 0.45, 0.14, 0.5, rgb(38, 38, 42), rgb(232, 230, 224));
+        else if (has(id, "hen")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 0.2, 0.12, 0.3, rgb(150, 98, 60), rgb(166, 112, 70));
+        else if (has(id, "rook") || has(id, "starling")) ob.box(b.x, b.y, b.z, b.fx, b.fy, has(id, "rook") ? 0.22 : 0.12, 0.1, 0.2, rgb(22, 22, 26), rgb(34, 34, 40));
         else if (has(id, "sheep")) ob.box(b.x, b.y, b.z + 0.3, b.fx, b.fy, 0.6, 0.32, 0.6, rgb(236, 232, 218), rgb(244, 242, 230));
         else if (has(id, "duck")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 0.25, 0.15, 0.25, rgb(246, 246, 240), rgb(246, 246, 240));
         else if (has(id, "boat") || has(id, "punt")) ob.box(b.x, b.y, b.z, b.fx, b.fy, 2.2, 0.7, 0.5, rgb(130, 88, 56), rgb(196, 168, 124));
@@ -1226,7 +1240,8 @@ void render_oblique(const Snapshot& snap, const ViewOptions& view, Image& out) {
             ob.roof(b.x, b.y, b.z + 2.0, -b.fy, b.fx, 2.1, 1.3, 0.5, (b.o->variant & 1) != 0 ? rgb(196, 70, 60) : rgb(236, 226, 196));
         } else if (has(id, "cart") || has(id, "wagon_delivery") || has(id, "carriage")) ob.box(b.x - b.fx * 0.8, b.y - b.fy * 0.8, b.z + 0.7, b.fx, b.fy, 2.2, 0.85, 1.3, rgb(126, 92, 60), has(id, "hay") ? rgb(216, 184, 104) : rgb(222, 212, 186));
         else if (has(id, "well")) ob.box(b.x, b.y, b.z, 1, 0, 1.1, 1.1, 1.0, rgb(160, 154, 142), rgb(60, 110, 120));
-        else if (has(id, "clothesline")) ob.box(b.x, b.y, b.z + 1.0, -b.fy, b.fx, 2.0, 0.05, 0.9, rgb(244, 244, 240), rgb(244, 244, 240));
+        else if (has(id, "clothesline_bare")) ob.box(b.x, b.y, b.z + 1.8, -b.fy, b.fx, 2.3, 0.03, 0.06, rgb(120, 110, 96), rgb(150, 140, 124)); // the line; the washing is its own object
+        else if (has(id, "clothesline") || has(id, "washing")) ob.box(b.x, b.y, b.z + 1.0, -b.fy, b.fx, 2.0, 0.05, 0.9, rgb(244, 244, 240), rgb(244, 244, 240));
         else if (has(id, "bench")) ob.box(b.x, b.y, b.z, -b.fy, b.fx, 0.9, 0.3, 0.5, rgb(70, 96, 70), rgb(84, 110, 84));
         else if (has(id, "postbox")) ob.box(b.x, b.y, b.z, 1, 0, 0.25, 0.25, 1.5, rgb(196, 40, 36), rgb(196, 40, 36));
         else if (has(id, "buffer")) ob.box(b.x, b.y, b.z, 1, 0, 1.3, 0.4, 1.2, rgb(170, 44, 40), rgb(170, 44, 40));

@@ -553,6 +553,24 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
     }
     WB_EXPECT(weir_modules >= 4 && weir_modules <= 6);
     WB_EXPECT_EQ(weir_ends, 2);
+    // The weir's tail pool is as wide as the weir with its two end pieces: water under all six.
+    for (i32 y = 33; y <= 38; ++y) {
+        WB_EXPECT_EQ(m.tile(29, y).ground, static_cast<u8>(Ground::Water));
+        WB_EXPECT_EQ(m.tile(29, y).water_level, 2);
+    }
+    // Straight track before a bridge: the two tiles beyond each end of a bridge run carry the
+    // one straight piece and nothing else, so a curve is over before the abutment's walls.
+    for (i32 y = 0; y < 64; ++y)
+        for (i32 x = 0; x < 64; ++x) {
+            if (m.tile(x, y).bridge != kAxisNS) continue;
+            for (const i32 step : {-1, 1}) {
+                if (m.tile(x, y + step).bridge != kAxisNone) continue; // not an end of the run
+                WB_EXPECT_EQ(m.tile(x, y + step).track, piece_bit(kPieceNS));
+                WB_EXPECT_EQ(m.tile(x, y + 2 * step).track, piece_bit(kPieceNS));
+            }
+        }
+    // Both platforms are twelve tiles and the goods loop ten: a station draws inside them.
+    WB_EXPECT(runs[0].tiles == 12 && runs[1].tiles == 12 && runs[2].tiles == 10);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

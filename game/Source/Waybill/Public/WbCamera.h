@@ -26,8 +26,7 @@ struct FWbCamPose
  * Both end in the same ApplyPose(), which keeps the camera above the ground, focuses the
  * tilt-shift on the look-at point and tells the sky how far away the subject is.
  *
- * To follow a vehicle later: each frame, write its interpolated position into Target.Look and
- * Target.LookZ (player mode) or into the directed pose; nothing else is needed.
+ * SetFollow() makes either mode keep its look-at point on a moving subject (a train).
  */
 UCLASS()
 class WAYBILL_API AWbCameraPawn : public APawn
@@ -50,6 +49,13 @@ public:
 	const FWbCamPose& GetTarget() const { return Target; }
 	static FWbCamPose DefaultPose();
 
+	/**
+	 * Follow something: the function returns its position in map metres each frame (false = lost;
+	 * the camera stays where it is). Works with the player camera and with the director. Null stops.
+	 */
+	void SetFollow(TFunction<bool(FVector&)> InFollow, double LiftM = 1.5) { Follow = MoveTemp(InFollow); FollowLift = LiftM; }
+	bool IsFollowing() const { return bool(Follow); }
+
 	/** Ground height in metres at a map position; set by the terrain. */
 	static TFunction<double(double X, double Y)> GroundHeight;
 
@@ -64,5 +70,7 @@ private:
 	bool bDirected = false;
 	bool bCutPending = false;
 	double SmoothLookZ = 0.0;
+	TFunction<bool(FVector&)> Follow;
+	double FollowLift = 1.5;
 	bool bHaveLookZ = false;
 };

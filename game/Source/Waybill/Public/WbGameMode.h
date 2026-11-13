@@ -2,9 +2,13 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "WbSimBridge.h"
 #include "WbGameMode.generated.h"
 
-/** Builds the world in code on the empty Entry map: there are no level assets. */
+/**
+ * Builds the world in code on the empty Entry map: there are no level assets.
+ * Owns the simulation bridge and moves the game clock: one Advance() per frame.
+ */
 UCLASS()
 class WAYBILL_API AWbGameMode : public AGameModeBase
 {
@@ -13,8 +17,14 @@ class WAYBILL_API AWbGameMode : public AGameModeBase
 public:
 	AWbGameMode();
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
-	virtual void StartPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+	/** The simulation, or null when the map could not be loaded and the stand-in is shown. */
+	FWbSimBridge* GetSim() const { return Sim.IsValid() && Sim->IsLoaded() ? Sim.Get() : nullptr; }
+	static FWbSimBridge* GetSim(const UObject* WorldContext);
 
 private:
 	void ApplyRendererSettings();
+	TUniquePtr<FWbSimBridge> Sim;
 };

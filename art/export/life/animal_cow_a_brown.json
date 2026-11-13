@@ -1,0 +1,30 @@
+{
+ "id": "animal_cow_a_brown",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3761,
+   -1.2993,
+   -0.02
+  ],
+  "max": [
+   0.3745,
+   1.309,
+   1.5302
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2900,
+ "materials": [
+  "m_animal_cow_a_brown"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 890448,
+ "problems": [],
+ "notes": "Origin on the ground under the middle of the body; faces -Y. No moving parts.",
+ "about": "a brown-and-white cow, standing"
+}

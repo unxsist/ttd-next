@@ -81,7 +81,7 @@ void Map::save(Writer& w) const {
     }
     objects.save(w, [](Writer& ww, const MapObject& o) {
         ww.put_u16(o.type);
-        ww.put_u8(o.rot);
+        ww.put_u8(static_cast<u8>(o.rot | (o.fine << 2))); // one byte: unchanged for fine == 0
         ww.put_i32(o.x_mm);
         ww.put_i32(o.y_mm);
         ww.put_u32(o.variant);
@@ -126,7 +126,9 @@ bool Map::load(Reader& r) {
     }
     objects.load(r, [](Reader& rr, MapObject& o) {
         o.type = rr.get_u16();
-        o.rot = rr.get_u8();
+        const u8 turn = rr.get_u8();
+        o.rot = static_cast<u8>(turn & 3u);
+        o.fine = static_cast<u8>(turn >> 2);
         o.x_mm = rr.get_i32();
         o.y_mm = rr.get_i32();
         o.variant = rr.get_u32();

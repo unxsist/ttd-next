@@ -8,7 +8,7 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.4619,
+   -3.455,
    -3.435,
    -0.2
   ],
@@ -36,7 +36,7 @@
    8.9926
   ]
  },
- "tris": 48695,
+ "tris": 49035,
  "materials": [
   "m_brick_red",
   "m_plaster",
@@ -52,7 +52,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 33993104,
+ "bytes": 34157176,
  "problems": [],
  "notes": "L-shaped corner house: main range along the street, a wing with its gable to the street at the right. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

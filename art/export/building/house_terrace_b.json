@@ -36,7 +36,7 @@
    7.9807
   ]
  },
- "tris": 26110,
+ "tris": 26810,
  "materials": [
   "m_brick_buff",
   "m_plaster",
@@ -50,7 +50,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 22761852,
+ "bytes": 22803328,
  "problems": [
   "footprint: 8.00 x 6.75 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],

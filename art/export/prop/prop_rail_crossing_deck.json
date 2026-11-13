@@ -45,7 +45,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 8805528,
+ "bytes": 8791964,
  "problems": [],
  "notes": "Timber level-crossing deck for one track. The road runs along X from x = -4 to 4 and is 6 m wide (y = -3 to 3); the track runs along Y under it. Lay it over plain panels: the baulks stand between and outside the rails, flush with the rail top; the stone ramps (ballast material) cover the shoulders and fall to the road at x = +-4.",
  "road_along": "X",

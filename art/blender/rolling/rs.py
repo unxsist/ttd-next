@@ -95,6 +95,15 @@ def use_vertex_colours(on=True):
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 
 
+def set_tone(ob, tone):
+    """Marks a piece as a shade darker than its neighbours (0 = none, 0.1 = ten per cent): a float point attribute "tone"
+    that kit.weather() multiplies into the vertex colour. It gives separate boards their own age without a texture."""
+    me = ob.data
+    a = me.attributes.get("tone") or me.attributes.new("tone", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.full(len(me.vertices), float(tone), np.float32))
+    return ob
+
+
 def white_vertex_colour(ob):
     """Gives a mesh a white "Color" attribute if it has none (so materials that multiply by it stay unchanged)."""
     me = ob.data
@@ -934,7 +943,7 @@ def steps(y0, y1, x_plate, z_top, treads=(0.43, 0.88), slot="nosnow_black", name
     return objs
 
 
-def coal_heap(x0, x1, y0, y1, z_base, height, seed=1, name="coal", lump=0.11, slot="m_coal", nx=None, ny=None, tilt=0.0):
+def coal_heap(x0, x1, y0, y1, z_base, height, seed=1, name="coal", lump=0.11, slot="m_coal", nx=None, ny=None, tilt=0.0, lumps=16):
     """A heaped load of coal: a mounded surface of angular lumps, closed underneath. Deterministic per seed."""
     rs = np.random.RandomState(seed)
     nx = nx or max(6, int((x1 - x0) / lump))
@@ -977,7 +986,36 @@ def coal_heap(x0, x1, y0, y1, z_base, height, seed=1, name="coal", lump=0.11, sl
     ob = mesh(name, verts, faces, slot, name, False)
     recalc(ob)
     ob.data.shade_flat()
-    return ob
+    if not lumps:
+        return ob
+    # loose lumps lying on the heap: a height field alone reads as a quilt; real coal has pieces with undersides
+    units = []
+    for k in range(6):
+        bm = bmesh.new()
+        for _ in range(11):
+            d = rs.normal(size=3)
+            d /= max(np.linalg.norm(d), 1e-9)
+            bm.verts.new(tuple(d * rs.uniform(0.75, 1.0) * np.array([1.0, rs.uniform(0.65, 1.0), rs.uniform(0.5, 0.8)])))
+        res = bmesh.ops.convex_hull(bm, input=bm.verts)
+        bmesh.ops.delete(bm, geom=list(set(res["geom_unused"] + res["geom_interior"])), context="VERTS")
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.verts.index_update()
+        units.append(([tuple(v.co) for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]))
+        bm.free()
+    n_l = int((x1 - x0) * (y1 - y0) * lumps)
+    V, F = [], []
+    for k in range(n_l):
+        i, j = rs.randint(1, nx), rs.randint(1, ny)
+        sc = lump * rs.uniform(0.55, 1.15)
+        M = (Matrix.Translation((float(X[i, j]), float(Y[i, j]), float(Z[i, j]) + sc * 0.18)) @ Matrix.Rotation(rs.uniform(0, 6.283), 4, Vector(rs.normal(size=3)).normalized())
+             @ Matrix.Scale(sc, 4))
+        uvs, ufs = units[k % len(units)]
+        base = len(V)
+        V += [tuple(M @ Vector(q)) for q in uvs]
+        F += [tuple(base + q for q in f) for f in ufs]
+    lo = mesh(name + "_lumps", V, F, slot, name, False)
+    lo.data.shade_flat()
+    return join([ob, lo], name)
 
 
 # ---------------------------------------------------------------- finishing

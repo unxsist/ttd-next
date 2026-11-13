@@ -1,7 +1,7 @@
 # Waybill object registry: every object type a map can place.
 # Read by the simulation core (core/src/content.cpp). One line per type:
 #
-#   object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge] [water] [asset <asset id>]
+#   object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge | edge_y] [water] [asset <asset id>]
 #
 #   category   building | nature | prop | life | structure
 #   footprint  tiles covered at rotation 0 (x extent, y extent). Such an object blocks its
@@ -10,84 +10,165 @@
 #              is free-standing decoration at any position.
 #   height     rough height in metres (bridge clearance, debug viewer shadows)
 #   radius     rough radius in decimetres of a free-standing object (a tree's crown)
-#   edge       sits on a tile edge midpoint and runs along that edge (hedges, fences)
+#   edge       sits on a tile edge midpoint and runs along that edge (hedges, fences, walls).
+#              In a map, rotation 0 or 2 means it runs east-west and 1 or 3 north-south.
+#              "edge" says the asset runs along its X axis, "edge_y" along its Y axis.
 #   water      may stand on water
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
 #
 # Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
-# quarter turn counter-clockwise seen from above (1 = front faces east).
+# quarter turn counter-clockwise seen from above (1 = front faces east). Free-standing
+# objects may also carry a fine turn: in a map, rotation "q+f" is q quarter turns plus f
+# sixty-fourths of a quarter turn (docs/core/formats.md).
+#
+# The ids are the asset ids of art/export/ wherever such an asset exists (trees: the asset is
+# the "<id>_wood" mesh with its foliage part). Marked NO ASSET YET: nothing has been built.
 
 # ---- village --------------------------------------------------------------
 object house_cottage_a      building footprint 1 1 height 8
-object house_cottage_b      building footprint 1 1 height 8
+object house_cottage_b      building footprint 1 1 height 9
 object house_cottage_c      building footprint 1 1 height 8
-object house_terrace_a      building footprint 1 1 height 9
-object house_terrace_b      building footprint 1 1 height 9
-object house_detached_a     building footprint 1 1 height 9
-object house_detached_b     building footprint 1 1 height 9
-object house_shop_a         building footprint 1 1 height 9
-object house_shop_b         building footprint 1 1 height 9
-object house_inn_a          building footprint 2 1 height 10
-object house_school_a       building footprint 2 1 height 9
-object house_smithy_a       building footprint 1 1 height 7
-object church_a             building footprint 2 3 height 30
-object house_watermill_a    building footprint 1 1 height 9
+object house_terrace_a      building footprint 1 1 height 10
+object house_terrace_b      building footprint 1 1 height 8
+object house_timber_a       building footprint 1 1 height 10
+object house_corner_a       building footprint 1 1 height 9
+object house_villa_a        building footprint 2 1 height 10
+object shop_a               building footprint 1 1 height 10
+object shop_b               building footprint 1 1 height 10
+object inn_a                building footprint 2 1 height 10
+object school_a             building footprint 1 1 height 10
+object smithy_a             building footprint 1 1 height 7
+object church_a             building footprint 2 3 height 31
+object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 
 # ---- farms and landmarks ----------------------------------------------------
-object farm_house_a         building footprint 1 1 height 8
-object farm_barn_a          building footprint 2 1 height 9
-object farm_shed_a          building footprint 1 1 height 5
-object windmill_tower_a     building footprint 1 1 height 18
+object farmhouse_a          building footprint 1 1 height 9
+object barn_a               building footprint 1 2 height 8
+object shed_cart_a          building footprint 1 1 height 4
+object windmill_tower_a     building footprint 2 2 height 18
 
 # ---- railway ---------------------------------------------------------------
 object station_building_a   building footprint 2 1 height 12
-object station_goods_shed_a building footprint 2 1 height 8
-object station_signal_box_a prop height 7
-object station_water_tower_a prop height 8
-object station_coal_stage_a prop height 3
+object signal_box_a         building footprint 1 1 height 7
+object water_tower_a        building footprint 1 1 height 10
+object coal_stage_a         building footprint 1 1 height 5
+object prop_rail_hut        building footprint 1 1 height 4
+# These two stand over track, so they are free-standing: the position is their origin.
+# footbridge_a: at the midpoint between the two tracks it spans (spans along X at rotation 0).
+# goods_shed_a: on the centre line of the track that runs through it (along Y at rotation 0).
 object footbridge_a         structure height 7
-object prop_water_crane_a   prop height 4
-object prop_signal_semaphore_a prop height 7
-object prop_lamp_platform_a prop height 4
-object prop_bench_a         prop height 1
-object prop_luggage_a       prop height 1
-object prop_buffer_stop_a   prop height 2
+object goods_shed_a         structure height 9
+object prop_rail_water_crane prop height 4
+object prop_rail_signal_semaphore_a prop height 7
+object prop_rail_buffer_stop prop height 2
+object prop_rail_telegraph_pole prop height 8
+object prop_rail_crossing_gate prop height 2
+object prop_rail_crossing_deck prop height 1
+object prop_rail_fence_8m   prop height 1 edge
+object prop_life_lamp_gas_a prop height 3
+object prop_life_bench_a    prop height 1
+object prop_life_trunks     prop height 1
+object prop_life_luggage_trolley prop height 1
+object prop_life_milk_churns prop height 1
+object prop_life_crates     prop height 1
+object prop_life_sacks      prop height 1
+object prop_life_barrels    prop height 1
 
 # ---- water -----------------------------------------------------------------
-object bridge_road_stone_a  structure footprint 1 3 height 3 water
-object weir_a               structure height 1 water
-object prop_boat_a          prop height 1 water
-object reeds_a              nature height 2 radius 5 water
+# bridge_road_stone_a: one 8 m arch (the asset) in the middle of its two tiles; the lane runs on
+# the banks for 4 m either side of it. The road runs along Y at rotation 0.
+object bridge_road_stone_a  structure footprint 1 2 height 2 water
+object weir_a               structure height 1 water           # NO ASSET YET
+object prop_life_rowboat    prop height 1 water
+object prop_life_punt       prop height 1 water
+object prop_life_jetty      prop height 1 water
+object reeds_clump_a        nature height 2 radius 7 water
+object lily_pads_a          nature height 0 radius 8 water
+object animal_duck_a        life height 1 water
 
 # ---- nature ----------------------------------------------------------------
-object tree_oak_a           nature height 16 radius 60 asset tree_oak_a_wood
-object tree_oak_b           nature height 17 radius 62 asset tree_oak_b_wood
-object tree_oak_c           nature height 15 radius 58 asset tree_oak_c_wood
-object tree_beech_a         nature height 18 radius 54
-object tree_birch_a         nature height 14 radius 34
-object tree_spruce_a        nature height 20 radius 30
-object tree_spruce_b        nature height 16 radius 26
-object tree_pine_a          nature height 17 radius 33
-object tree_willow_a        nature height 11 radius 44
-object tree_poplar_a        nature height 22 radius 20
-object tree_apple_a         nature height 5 radius 23
-object bush_a               nature height 2 radius 13
-object hedge_straight       nature height 2 edge
-object fence_wood           prop height 1 edge
-object wall_stone           prop height 1 edge
+object tree_oak_a           nature height 16 radius 80 asset tree_oak_a_wood
+object tree_oak_b           nature height 17 radius 82 asset tree_oak_b_wood
+object tree_oak_c           nature height 16 radius 78 asset tree_oak_c_wood
+object tree_beech_a         nature height 20 radius 72 asset tree_beech_a_wood
+object tree_lime_a          nature height 18 radius 60 asset tree_lime_a_wood
+object tree_lime_b          nature height 18 radius 60 asset tree_lime_b_wood
+object tree_birch_a         nature height 13 radius 29 asset tree_birch_a_wood
+object tree_birch_b         nature height 15 radius 30 asset tree_birch_b_wood
+object tree_spruce_a        nature height 19 radius 42 asset tree_spruce_a_wood
+object tree_spruce_b        nature height 20 radius 42 asset tree_spruce_b_wood
+object tree_spruce_c        nature height 20 radius 42 asset tree_spruce_c_wood
+object tree_pine_a          nature height 17 radius 45 asset tree_pine_a_wood
+object tree_willow_a        nature height 11 radius 66 asset tree_willow_a_wood
+object tree_willow_b        nature height 12 radius 66 asset tree_willow_b_wood
+object tree_poplar_a        nature height 19 radius 20 asset tree_poplar_a_wood
+object tree_poplar_b        nature height 20 radius 20 asset tree_poplar_b_wood
+object tree_apple_a         nature height 4 radius 23 asset tree_apple_a_wood
+object tree_apple_b         nature height 5 radius 23 asset tree_apple_b_wood
+object bush_a               nature height 2 radius 13 asset bush_a_wood
+object bush_b               nature height 1 radius 10 asset bush_b_wood
+object bush_c               nature height 2 radius 12 asset bush_c_wood
+object hedge_8m_a           nature height 1 edge_y asset hedge_8m_a_wood
+object hedge_8m_b           nature height 2 edge_y asset hedge_8m_b_wood
+object haystack_a           nature height 4 radius 23
+object prop_village_wall_stone_8m prop height 1 edge
+object prop_village_fence_picket_8m prop height 1 edge
+object prop_village_wall_brick_8m prop height 1 edge
+object prop_village_gate    prop height 2 edge                 # 8 m of stone wall with a field gate in the middle
+object hedge_gap_8m         nature height 2 edge_y asset hedge_gap_8m_wood   # a hedge with a five-bar gate in it
+object rock_a               nature height 1 radius 5 water
+object rock_b               nature height 1 radius 5 water
+object rock_c               nature height 1 radius 5 water
 
 # ---- props -----------------------------------------------------------------
-object prop_haystack_a      prop height 3
-object prop_well_a          prop height 3
-object prop_market_stall_a  prop height 3
-object prop_cart_a          prop height 2
-object prop_gate_a          prop height 1
-object prop_coal_heap_a     prop height 2
-object prop_crate_stack_a   prop height 2
+object prop_life_well       prop height 3
+object prop_village_market_stall_a prop height 2
+object prop_village_market_stall_b prop height 2
+object prop_life_cart_hay   prop height 2
+object prop_life_wagon_delivery prop height 3
+object prop_life_handcart   prop height 1
+object prop_life_postbox    prop height 2
+object prop_life_signpost   prop height 3
+object prop_life_scarecrow  prop height 2
+object prop_life_beehives   prop height 1
+object prop_life_woodpile   prop height 1
+object prop_life_water_trough prop height 1
+object prop_life_plough     prop height 1
+object prop_life_clothesline prop height 2
+object prop_life_wheelbarrow prop height 1
+object prop_life_carriage   prop height 2
+object log_pile_a           prop height 1
+object prop_rail_point_lever prop height 1
+object prop_rail_milepost   prop height 1
+object prop_rail_gradient_post prop height 1
 
 # ---- life (starting positions; the renderer animates them) ---------------------
 object animal_cow_a         life height 2
-object animal_cow_b         life height 2
+object animal_cow_a_brown   life height 2
+object animal_cow_b         life height 1
+object animal_cow_b_brown   life height 1
 object animal_cow_c         life height 1
 object animal_sheep_a       life height 1
-object animal_duck_a        life height 1 water
+object animal_sheep_b       life height 1
+object animal_cow_c_brown   life height 1
+object animal_horse_a       life height 2
+
+# ---- people (model-railway figures; free-standing, any position, any rotation) ---------
+# Standing figures face their front (-Y). The seated ones belong on a bench: their origin
+# goes on the ground under the bench's seat anchor. The walking ones are pose 1 of a set
+# the renderer plays in place (person_walk_man_a_1/2/3).
+object person_man_a         life height 2
+object person_man_b         life height 2
+object person_man_c         life height 2
+object person_woman_a       life height 2
+object person_woman_b       life height 2
+object person_woman_c       life height 2
+object person_child_a       life height 1
+object person_porter_a      life height 2
+object person_guard_a       life height 2
+object person_stationmaster_a life height 2
+object person_driver_a      life height 1
+object person_seated_a      life height 1
+object person_seated_b      life height 1
+object person_walk_man_a_1  life height 2
+object person_walk_woman_a_1 life height 2

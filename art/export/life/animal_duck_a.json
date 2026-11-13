@@ -1,0 +1,31 @@
+{
+ "id": "animal_duck_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.0928,
+   -0.3089,
+   -0.04
+  ],
+  "max": [
+   0.0921,
+   0.2864,
+   0.2611
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 700,
+ "materials": [
+  "m_animal_duck_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 200568,
+ "problems": [],
+ "notes": "A mallard drake afloat. The origin is at the waterline (z = 0); the hull goes 4 cm below it. Faces -Y.",
+ "about": "a swimming duck",
+ "waterline": 0.0
+}

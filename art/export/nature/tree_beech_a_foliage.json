@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -8.7718,
-   -8.5917,
-   6.5719
+   -8.7454,
+   -8.5812,
+   6.5958
   ],
   "max": [
-   8.3265,
-   8.6476,
-   21.0973
+   8.2999,
+   8.6276,
+   21.0729
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 9034780,
+ "bytes": 10727564,
  "problems": [],
  "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
  "part_of": "tree_beech_a_wood",
@@ -31,6 +31,6 @@
  "tree": "tree_beech_a",
  "species": "beech",
  "evergreen": false,
- "height": 21.1,
- "crown_width": 17.24
+ "height": 21.07,
+ "crown_width": 17.21
 }

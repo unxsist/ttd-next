@@ -49,7 +49,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 21556232,
+ "bytes": 22852492,
  "problems": [],
  "notes": "Village school: one tall room, gable to the street with a stone bell cote, walled yard. Anchors: door, bell (in the bell cote), chimney_a. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "footprint_m": [

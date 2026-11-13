@@ -1,0 +1,30 @@
+{
+ "id": "prop_life_luggage_trolley",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.56,
+   -1.1258,
+   -0.004
+  ],
+  "max": [
+   0.56,
+   1.1258,
+   1.326
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 5456,
+ "materials": [
+  "m_prop_life_luggage_trolley"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 2400132,
+ "problems": [],
+ "notes": "The draw bar points to -Y. A static prop: the wheels are part of the mesh.",
+ "about": "a four-wheel platform barrow loaded with trunks, cases, a hamper and a hat box"
+}

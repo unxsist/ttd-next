@@ -51,7 +51,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2141684,
+ "bytes": 2128120,
  "problems": [],
  "notes": "Ground lever for hand points. Front (-Y) faces the track: its rod reaches 1.25 m toward it and meets the blades' drive rod (track_point_blades.drive_rod_end) when the lever stands 2.87 m from the track centre line, level with the toe + 0.03 m. The arm swings parallel to the track between rest_deg and thrown_deg about +Y.",
  "origin": "centre of the lever's base (not the footprint centre: the rod reaches 1.25 m to -Y)",

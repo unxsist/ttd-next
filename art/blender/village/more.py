@@ -431,7 +431,7 @@ def build_cart_shed(seed=151):
 
     sh.build(g, ("m_brick_red", (0.95, 0.9, 0.88)), clip=roofp.wall_clip(), zsplit=[zf_], walls=(1, 2, 3), uvoff=(rng.uniform(0, 1), 0), shade=shade, cell=2.5)
     # the inside faces of those walls, so the open front shows a real shed
-    room(g, x0 + 0.02, x1 - 0.02, y0 + 0.05, y1 - 0.02, 0.0, zf_ - 0.06, (0.2, 0.16, 0.13))
+    room(g, x0 + 0.02, x1 - 0.02, y0 + 0.05, y1 - 0.02, 0.0, zf_ - 0.06, (0.42, 0.27, 0.2))
     wood = (0.7, 0.64, 0.58)
     for i in range(4):
         x = x0 + 0.14 + (x1 - x0 - 0.28) * i / 3

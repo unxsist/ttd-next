@@ -1,0 +1,31 @@
+{
+ "id": "prop_life_scarecrow",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.7857,
+   -0.2357,
+   -0.1557
+  ],
+  "max": [
+   0.7753,
+   0.281,
+   1.857
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2663,
+ "materials": [
+  "m_prop_life_scarecrow",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 998176,
+ "problems": [],
+ "notes": "",
+ "about": "a scarecrow: an old coat and a sack head on a cross of poles"
+}

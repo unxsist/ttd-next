@@ -1,0 +1,32 @@
+{
+ "id": "prop_life_carriage_wheels",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8,
+   -0.664,
+   -0.664
+  ],
+  "max": [
+   0.8,
+   0.664,
+   0.664
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3008,
+ "materials": [
+  "nosnow_prop_life_carriage_wheels"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 832516,
+ "problems": [],
+ "notes": "Wheelset of prop_life_carriage: two spoked wheels on their axle, origin at the axle centre, spins about X. Radius 0.66 m, track 1.4 m.",
+ "about": "wheelset",
+ "parent": "prop_life_carriage",
+ "radius": 0.66
+}

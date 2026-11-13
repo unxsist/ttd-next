@@ -1,8 +1,9 @@
 """Builds every material the game uses under /Game/Generated/Materials. Rerunnable, headless.
 
   MPC_Season            the one parameter collection the season value is published through
-  MF_SeasonSurface      shared function: snow on upward faces (every opaque master material)
-  MF_SeasonFoliage      shared function: leaf tint, blossom, leaf fall
+  MF_SeasonSurface_*    shared function: snow on upward faces (every opaque master material)
+  MF_SeasonFoliage_*    shared function: leaf tint, blossom, leaf fall
+                        (the suffix is the build time: see STAMP below)
   M_Terrain             the land: ground kinds from the kind map, crops by season, banks, rock
   M_Water               river and pond: single layer water, moving ripples
   MI_Cloud              the volumetric cloud layer
@@ -16,6 +17,7 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
@@ -25,6 +27,12 @@ import wb_hlsl  # noqa: E402
 
 S = unreal.MaterialSamplerType
 WORLD = os.path.join(TEXTURE_DIR, "world")
+# The shared functions get a new asset name on every build. Rebuilding a material function in
+# place (deleting its nodes and adding new ones) leaves stale nodes behind that the materials
+# then call: "Custom material SeasonSurface missing input 1". Deleting the old asset first is
+# not reliable either (headless delete fails; the file may be held open by a running game).
+# A fresh name always works; old ones are removed by Tools/Pc/build-materials.ps1 when it can.
+STAMP = time.strftime("%m%d_%H%M%S")
 
 # The terrain's texture layers, in array-slice order. A missing texture falls back to the one after "or".
 TERRAIN_SLICES = [
@@ -56,7 +64,7 @@ def build_mpc():
 
 
 def build_season_functions(mpc):
-    g = Graph(MAT, "MF_SeasonSurface", function=True)
+    g = Graph(MAT, f"MF_SeasonSurface_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.5, 0.5, 0.5), 0)
     rough = g.fn_input("Roughness", "scalar", (0.8,), 1)
     normal = g.fn_input("Normal", "vec3", (0, 0, 1), 2)
@@ -72,7 +80,7 @@ def build_season_functions(mpc):
     g.fn_output("Snow", c, "OSnow", 3)
     surface = g.finish()
 
-    g = Graph(MAT, "MF_SeasonFoliage", function=True)
+    g = Graph(MAT, f"MF_SeasonFoliage_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.2, 0.4, 0.1), 0)
     rnd = g.fn_input("Random", "scalar", (0.5,), 1)
     ever = g.fn_input("Evergreen", "scalar", (0.0,), 2)
@@ -138,8 +146,8 @@ float px = max(length(mdx), length(mdy));          // metres per pixel
 int maxi = int(KindRect.w) - 1;
 float2 t0 = (WP.xy - KindRect.xy) * KindRect.z * KindRect.w;
 float built = KindMap.Load(int3(clamp(int2(floor(t0)), 0, maxi), 0)).a;
-float2 warp = float2(fn.noise(m * 0.29) - 0.5, fn.noise(m * 0.29 + 37.0) - 0.5) * 2.4
-            + float2(fn.noise(m * 1.7 + 11.0) - 0.5, fn.noise(m * 1.7 + 71.0) - 0.5) * 0.8;
+float2 warp = float2(fn.noise(m * 0.09) - 0.5, fn.noise(m * 0.09 + 37.0) - 0.5) * 1.8
+            + float2(fn.noise(m * 0.9 + 11.0) - 0.5, fn.noise(m * 0.9 + 71.0) - 0.5) * 0.55;
 warp *= saturate(1.0 - built * 1.5);
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
 int2 ti = int2(floor(t));
@@ -164,7 +172,7 @@ float wsum = 0.0;
 for (int q2 = 0; q2 < 4; q2++) { ws[q2] = pow(ws[q2], 5.0); wsum += ws[q2]; }
 
 // ---- slow noises shared by everything
-float patch = fn.fbm(m / 21.0);                    // tone patches in the flock
+float patch = 0.6 * fn.fbm(m / 17.0) + 0.4 * fn.fbm(m / 4.7 + 9.0);   // tone patches in the flock
 float mac1 = fn.fbm(m / 47.0 + 3.7);
 float mac2 = fn.fbm(m / 8.3 + 15.1);
 float harvest = fn.noise(m / 31.0 + 5.0) * 0.5 + fn.noise(m / 7.0) * 0.2;   // fields are cut and sown strip by strip
@@ -173,6 +181,9 @@ float3 col = 0.0;
 float2 nrm = 0.0;        // normal detail in map axes (east, north)
 float3 orm = 0.0;
 float veg = 0.0;         // how much of this pixel is growing green (takes the seasonal grass tint)
+float crop = 0.0;        // how much is a worked field
+float2 rowDir = 0.0;     // which way its rows run (map axes), weighted
+float wmax = 0.0;        // the largest layer weight: below 1 at a border between two kinds of ground
 
 for (int L = 0; L < 4; L++)
 {
@@ -202,7 +213,7 @@ for (int L = 0; L < 4; L++)
 
     if (kind == 0)        // grass: two tones of flock in soft patches
     {
-        es[0] = S_GRASS_A; es[1] = S_GRASS_B; ew[1] = smoothstep(0.38, 0.66, patch); ew[0] = 1.0 - ew[1]; isVeg = 1.0;
+        es[0] = S_GRASS_A; es[1] = S_GRASS_B; ew[1] = smoothstep(0.43, 0.57, patch); ew[0] = 1.0 - ew[1]; isVeg = 1.0;
     }
     else if (kind == 1)   // meadow: flowers in season, long grass otherwise
     {
@@ -277,10 +288,34 @@ for (int L = 0; L < 4; L++)
         orm += o * wgt;
     }
     veg += isVeg * w;
+    crop += hasRows * w;
+    rowDir += ay * (hasRows * w);
+    wmax = max(wmax, w);
+}
+
+// ---- the marks of work: drill lines and tramlines in the crops, seen from far as faint bands
+if (crop > 0.01)
+{
+    float2 rd = normalize(rowDir + float2(1e-4, 0.0));
+    float across = dot(m, float2(-rd.y, rd.x));
+    float band = sin(across * (6.2832 / 3.2)) * 0.5 + sin(across * (6.2832 / 12.8) + 1.3) * 0.5;
+    float wander = fn.noise(m / 6.0) - 0.5;
+    col *= 1.0 + (band * 0.045 + wander * 0.05) * crop * saturate(px * 12.0);
 }
 
 // ---- growing things: tone patches, a slow warm and cool drift, the season's tint, drying out
-float3 vegCol = col * (0.84 + 0.34 * mac1) * (0.93 + 0.14 * mac2);
+float3 vegCol = col * (0.90 + 0.22 * mac1) * (0.95 + 0.10 * mac2);
+if (veg > 0.01)
+{
+    // From far away the flock's grain is smaller than a pixel and grass would go flat. The same
+    // texture, read seven times larger and compared with its own average, gives the mottle back.
+    float2 bx = float2(0.9063, -0.4226), by = float2(0.4226, 0.9063);
+    float2 uvb = float2(dot(m, bx), dot(m, by)) / (COVER[int(S_GRASS_B)] * 7.3);
+    float3 big = TexD.SampleGrad(TexDSampler, float3(uvb, S_GRASS_B), float2(dot(mdx, bx), dot(mdx, by)) / (COVER[int(S_GRASS_B)] * 7.3), float2(dot(mdy, bx), dot(mdy, by)) / (COVER[int(S_GRASS_B)] * 7.3)).rgb;
+    float3 avg = TexD.SampleLevel(TexDSampler, float3(uvb, S_GRASS_B), 7.0).rgb;
+    float mottle = dot(big, float3(0.3, 0.55, 0.15)) / max(dot(avg, float3(0.3, 0.55, 0.15)), 0.02);
+    vegCol *= lerp(1.0, clamp(mottle, 0.6, 1.5), 0.55 * saturate(px * 14.0));
+}
 vegCol = lerp(vegCol, vegCol * float3(1.10, 1.03, 0.78), saturate((mac2 - 0.42) * 2.2) * 0.55);
 vegCol *= GrassTint;
 float lum = dot(vegCol, float3(0.3, 0.55, 0.15));
@@ -288,22 +323,26 @@ vegCol = lerp(vegCol, lum * float3(1.32, 1.12, 0.62), GrassDry * 0.55);
 float3 soilCol = col * (0.90 + 0.20 * mac1);
 col = lerp(soilCol, vegCol, veg);
 
+// ---- verges: along a border between two kinds of ground nobody mows or ploughs; ranker, darker growth
+float verge = saturate((1.0 - wmax) * 2.4) * saturate(1.0 - built) * (0.55 + 0.9 * fn.noise(m * 0.8 + 3.0));
+col = lerp(col, col * float3(0.70, 0.80, 0.62), verge * 0.55 * saturate(veg + crop));
+
 // ---- the water's edge: a strip of bank, darker where wet, the bed below
 float bankN = fn.noise(m * 0.63) - 0.5;
-float bank = smoothstep(1.9, 0.15, sd + bankN * 1.5);
+float bank = smoothstep(1.0, 0.0, sd + bankN * 0.9);
 if (bank > 0.01)
 {
     float2 uv = m / COVER[int(S_BANK)];
     float3 c = TexD.SampleGrad(TexDSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rgb;
     float2 nn = TexN.SampleGrad(TexNSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rg * 2.0 - 1.0;
     float3 o = TexO.SampleGrad(TexOSampler, float3(uv, S_BANK), mdx / COVER[int(S_BANK)], mdy / COVER[int(S_BANK)]).rgb;
-    col = lerp(col, c * float3(0.96, 0.94, 0.88), bank);
+    col = lerp(col, c * float3(1.06, 1.02, 0.94), bank);
     nrm = lerp(nrm, nn, bank);
     orm = lerp(orm, o, bank);
     veg *= 1.0 - bank;
 }
-float wet = smoothstep(0.55, -0.25, sd + bankN * 0.5);
-col *= lerp(float3(1, 1, 1), float3(0.50, 0.55, 0.50), wet);
+float wet = smoothstep(0.20, -0.30, sd + bankN * 0.3);
+col *= lerp(float3(1, 1, 1), float3(0.62, 0.66, 0.60), wet);
 orm.g = lerp(orm.g, 0.35, wet * 0.8);
 
 // ---- steep ground is rock
@@ -327,6 +366,7 @@ ONormal = normalize(float3(VN.x - nrm.x * strength, VN.y + nrm.y * strength, VN.
 ORough = saturate(orm.g);
 OAO = lerp(1.0, orm.r, 0.8);
 OVeg = veg;
+OSnowScale = saturate(sd * 2.5 + 0.1);          // no snow under the water
 return saturate(col);
 """
 
@@ -344,8 +384,9 @@ def build_terrain(mpc, season_surface, arrays, covers):
               ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("CropGrowth", g.mpc(mpc, "CropGrowth")),
               ("CropRipe", g.mpc(mpc, "CropRipe")), ("Stubble", g.mpc(mpc, "Stubble")), ("RapeBloom", g.mpc(mpc, "RapeBloom")),
               ("Flowers", g.mpc(mpc, "Flowers")), ("NormalStrength", g.scalar("NormalStrength", 1.0))]
-    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1)])
-    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn})
+    c = g.custom(terrain_code(covers), inputs, F3, "Terrain", outputs=[("ONormal", F3), ("ORough", F1), ("OAO", F1), ("OVeg", F1), ("OSnowScale", F1)])
+    season = g.call(season_surface, {"BaseColor": (c, "return"), "Roughness": (c, "ORough"), "Normal": (c, "ONormal"), "SmoothNormal": vn,
+                                     "SnowScale": (c, "OSnowScale")})
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)
@@ -395,14 +436,14 @@ def build_water():
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(g.vector("WaterTint", (0.0, 0.0, 0.0)), "", MP.MP_BASE_COLOR)
     g.out(g.scalar("Roughness", 0.035), "", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.30), "", MP.MP_SPECULAR)
+    g.out(g.scalar("Specular", 0.75), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
     # Opacity is the coverage of a lit layer on top of the water (foam, scum). None: pure water.
     g.out(g.scalar("TopCoverage", 0.0), "", MP.MP_OPACITY)
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Deep teal: red is swallowed first, green last; a little scatter keeps the depths luminous.
-    g.link(g.vector("Absorption", (0.0105, 0.0026, 0.0040)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.00018, 0.00070, 0.00058)), "", slw, "ScatteringCoefficients")
+    g.link(g.vector("Absorption", (0.0080, 0.0026, 0.0031)), "", slw, "AbsorptionCoefficients")
+    g.link(g.vector("Scattering", (0.00040, 0.00190, 0.00160)), "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.4), "", slw, "PhaseG")
     g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
     return g.finish()
@@ -415,9 +456,11 @@ def asset_inputs(g):
     """The textures an imported glTF material brings: base colour, normal, ORM; vertex colour multiplies the base."""
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
     flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
+    # A default of the right kind (linear masks) for slots that bring no ORM; the importer then sets the scales.
+    masks = unreal.load_asset(f"{TEX}/World/grass_flock_a/T_grass_flock_a_ORM")
     base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
     normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
-    orm = g.tex_param("ORM", white, S.SAMPLERTYPE_MASKS)
+    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS)
     tint = g.vector("Tint", (1, 1, 1, 1))
     vc = g.node(unreal.MaterialExpressionVertexColor)
     use_vc = g.scalar("UseVertexColor", 1.0)

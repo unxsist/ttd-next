@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.6033,
+   -0.6047,
    -0.236,
    -0.0119
   ],
   "max": [
    0.2037,
-   0.1882,
+   0.1895,
    2.0633
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2949,
+ "tris": 2950,
  "materials": [
   "m_person_guard_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 884932,
+ "bytes": 883052,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
  "about": "a railway guard in a navy uniform with brass buttons, holding up a green flag",

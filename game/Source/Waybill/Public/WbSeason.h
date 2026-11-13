@@ -15,7 +15,7 @@ struct WAYBILL_API FWbSeasonState
 
 	// Light and air
 	float SunElevation = 35.0f;      // degrees above the horizon
-	float SunBearing = 247.5f;       // compass bearing of the sun (247.5 = west-south-west)
+	float SunBearing = 292.5f;       // compass bearing of the sun (292.5 = west-north-west: from the left of the north-east view)
 	FLinearColor SunColor = FLinearColor::White;
 	float SunLux = 10.0f;
 	float SkyIntensity = 1.0f;

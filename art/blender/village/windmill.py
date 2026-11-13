@@ -17,7 +17,7 @@ Z = np.array([0.0, 0.0, 1.0])
 NZ = Noise(23)
 WHITE = mats.srgb("#EEE9DC")
 TAR = mats.srgb("#2B2A2A")
-CAP = (0.8, 0.72, 0.66)            # tint of the timber swatch: weathered boards
+CAP = (0.72, 0.62, 0.56)           # tint of the timber swatch: weathered boards
 SAILWHITE = mats.srgb("#F1EDE2")
 CANVAS = mats.srgb("#E3D7B8")
 
@@ -184,8 +184,8 @@ def build_windmill(seed=9):
     rng = random.Random(seed)
     g = vg.Geo(seed)
     # ------------------------------------------------------------ the tower: a lathe with an airbrushed skin
-    segs = 36
-    zs = [-0.15, 0.0, 0.95, 1.0] + [1.0 + (H_CURB - 1.0) * i / 16 for i in range(1, 17)]
+    segs = 48
+    zs = [-0.15, 0.0, 0.95, 1.0] + [1.0 + (H_CURB - 1.0) * i / 30 for i in range(1, 31)]
     prof = [(radius(z), z) for z in zs]
     cols = []
     for (r, z) in prof:
@@ -194,17 +194,22 @@ def build_windmill(seed=9):
             if z <= 0.96:
                 c = np.array(TAR) * (1 + 0.15 * NZ.fbm(np.array([[math.cos(a) * 3, math.sin(a) * 3, z * 2]], np.float32), 2)[0])
             else:
-                streak = NZ.fbm(np.array([[math.cos(a) * 7.0, math.sin(a) * 7.0, z * 0.25]], np.float32), 2)[0]
+                streak = NZ.fbm(np.array([[math.cos(a) * 9.0, math.sin(a) * 9.0, z * 0.18]], np.float32), 2)[0]
                 patch = NZ.fbm(np.array([[math.cos(a) * 1.3 + 5, math.sin(a) * 1.3, z * 0.4]], np.float32), 2)[0]
                 low = max(0.0, 1 - (z - 1.0) / 2.5)
-                k = 1.0 - 0.07 * max(streak, 0) - 0.05 * patch - 0.1 * low * low
-                c = np.array(WHITE) * k * np.array([1.0, 1.0 - 0.02 * low, 1.0 - 0.06 * low])
+                # rain runs down from the cap and from under the gallery: stronger streaks just below both
+                drip = max(0.0, 1 - (H_CURB - z) / 3.5) + max(0.0, 1 - abs(4.0 - z) / 1.6) * (1.0 if z < 4.4 else 0.0)
+                k = 1.0 - (0.06 + 0.12 * drip) * max(streak, 0) - 0.05 * patch - 0.1 * low * low
+                c = np.array((1.0, 1.0, 1.0)) * k * np.array([1.0, 1.0 - 0.02 * low, 1.0 - 0.06 * low])
             cols.append(c)
-    g.lathe(prof, segs, "m_plaster", np.array(cols), cap_ends=False)
+    # the tarred plinth and the limewashed brick above it are two skins of one profile
+    npl = 4 * segs
+    g.lathe(prof[:4], segs, "m_plaster", np.array(cols[:npl]), cap_ends=False)
+    g.lathe(prof[3:], segs, "m_brick_lime", np.array(cols[3 * segs:]), cap_ends=False, uvoff=(rng.uniform(0, 2), 0))
     # courses of brick show through the limewash as faint rings: a raised band every few courses
     for z in (1.0, 4.35, 8.6, H_CURB - 0.35):
         r = radius(z)
-        g.lathe([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], segs, "m_plaster", TAR if z < 1.1 else tuple(c * 0.97 for c in WHITE),
+        g.lathe([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], 36, "m_plaster", TAR if z < 1.1 else tuple(c * 0.97 for c in WHITE),
                 cap_ends=False)
     # ------------------------------------------------------------ doors and windows, staggered up the tower
     _door(g, 38, 0.32, rng, anchor="door")
@@ -238,11 +243,11 @@ def build_windmill(seed=9):
     g.lathe([(R_TOP + 0.12, zc - 0.45), (R_TOP + 0.3, zc - 0.42), (R_TOP + 0.3, zc + 0.02)], 32, "m_timber", tuple(c * 0.9 for c in CAP), cap_ends=False)
     ogee = [(2.72, 0.0), (2.74, 0.1), (2.66, 0.4), (2.48, 0.8), (2.1, 1.25), (1.5, 1.65), (0.95, 1.95), (0.6, 2.35), (0.42, 2.85), (0.34, 3.3), (0.3, 3.55), (0.0, 3.6)]
     g.lathe([(r, zc + z) for r, z in ogee], 32, "m_timber", CAP, cap_ends=False)
-    for i in range(16):
-        a = 2 * math.pi * (i + 0.5) / 16
-        pts = [((r + 0.012) * math.cos(a), (r + 0.012) * math.sin(a), zc + z) for r, z in ogee[:-1]]
-        g.tube(pts, 0.03, "m_timber", tuple(c * 1.25 for c in CAP), segs=4)
-    g.lathe([(0.0, 0.0), (0.12, 0.02), (0.14, 0.2), (0.3, 0.42), (0.34, 0.62), (0.26, 0.82), (0.1, 0.95), (0.05, 1.3), (0.0, 1.32)], 12, "m_paint", mats.WHITE, center=(0, 0, zc + 3.5))
+    for i in range(28):
+        a = 2 * math.pi * (i + 0.5) / 28
+        pts = [((r + 0.008) * math.cos(a), (r + 0.008) * math.sin(a), zc + z) for r, z in ogee[:-1]]
+        g.tube(pts, 0.022, "m_timber", tuple(min(c * 1.2, 1.0) for c in CAP), segs=4)
+    g.lathe([(0.0, 0.0), (0.12, 0.02), (0.14, 0.2), (0.3, 0.42), (0.34, 0.62), (0.26, 0.82), (0.1, 0.95), (0.05, 1.3), (0.0, 1.32)], 12, "m_paint", mats.BRASS, center=(0, 0, zc + 3.5))
     # the breast of the cap, where the windshaft comes out, and its weather beam
     hx, hy, hz = HUB
     g.box((-0.75, -R_TOP - 0.5, zc + 0.15), (0.75, -1.2, zc + 1.75), "m_timber", tuple(c * 0.92 for c in CAP), bevel=True)
@@ -250,11 +255,11 @@ def build_windmill(seed=9):
     # ------------------------------------------------------------ the fantail's frame behind the cap
     fx, fy, fz = FAN
     for sx in (-1, 1):
-        g.beam((sx * 0.95, 1.4, zc + 0.5), (sx * 0.62, fy + 0.25, fz + 0.1), 0.12, 0.14, "m_paint", mats.WHITE, up=Z, bevel=True)
-        g.beam((sx * 0.95, 2.0, zc + 0.1), (sx * 0.62, fy - 0.9, zc + 0.1), 0.1, 0.12, "m_paint", mats.WHITE, up=Z)
-        g.beam((sx * 0.62, fy - 0.9, zc + 0.1), (sx * 0.62, fy + 0.05, fz - 0.15), 0.09, 0.1, "m_paint", mats.WHITE, up=(0, 1, 0))
+        g.beam((sx * 0.95, 1.4, zc + 0.5), (sx * 0.62, fy + 0.25, fz + 0.1), 0.12, 0.14, "m_timber", (1.0, 0.92, 0.82), up=Z, bevel=True)
+        g.beam((sx * 0.95, 2.0, zc + 0.1), (sx * 0.62, fy - 0.9, zc + 0.1), 0.1, 0.12, "m_timber", (1.0, 0.92, 0.82), up=Z)
+        g.beam((sx * 0.62, fy - 0.9, zc + 0.1), (sx * 0.62, fy + 0.05, fz - 0.15), 0.09, 0.1, "m_timber", (1.0, 0.92, 0.82), up=(0, 1, 0))
         g.box((sx * 0.62 - 0.07, fy - 0.12, fz - 0.14), (sx * 0.62 + 0.07, fy + 0.12, fz + 0.14), "m_paint", mats.IRON)
-    g.beam((-0.62, fy - 0.9, zc + 0.1), (0.62, fy - 0.9, zc + 0.1), 0.09, 0.1, "m_paint", mats.WHITE, up=Z)
+    g.beam((-0.62, fy - 0.9, zc + 0.1), (0.62, fy - 0.9, zc + 0.1), 0.09, 0.1, "m_timber", (1.0, 0.92, 0.82), up=Z)
     g.beam((-0.7, fy, fz), (0.7, fy, fz), 0.06, 0.06, "m_paint", mats.IRON, up=Z)
     # ------------------------------------------------------------ at the foot: a cobbled apron, millstones, sacks
     g.lathe([(R_BASE + 0.02, -0.12), (R_BASE + 1.9, -0.12), (R_BASE + 1.9, 0.04), (R_BASE + 0.02, 0.05)], 36, "m_cobble", (0.95, 0.93, 0.9), cap_ends=False)

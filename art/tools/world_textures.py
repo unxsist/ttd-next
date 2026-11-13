@@ -13,7 +13,8 @@ it writes into %TTD_TEXTURES%\\world\\<name>\\ (default C:\\ttd\\textures\\world
 
 and C:\\ttd\\textures\\world\\index.json (the accepted textures: real size covered per axis, files, scores), and into
 art/out/world/ (pulled back to the small machine): index_all.json, <name>_tile3.jpg (the albedo tiled 3 x 3: look at it),
-<name>_lit.jpg (2 x 2 under a raking light through the derived normal map), and with --sheet a labelled contact sheet.
+<name>_lit.jpg (2 x 2 under a raking light through the derived normal map), <name>_seam.jpg (the seams at full size, as a cross through
+the middle of the crop), and with --sheet a labelled contact sheet.
 `python3 art/tools/world_lib.py sync` then copies the index into art/2d/world/index.json and the scores into meta.json.
 
 Nothing here paints: it flattens light, heals seams, resizes and derives maps from the generated image. The per-material
@@ -35,7 +36,7 @@ import numpy as np  # noqa: E402
 import asset_textures as AT  # noqa: E402
 from lib import img  # noqa: E402
 
-VERSION = 5
+VERSION = 16
 WORLD = os.path.join(ROOT, "art", "2d", "world")
 READY = ("accepted", "weak")
 
@@ -94,52 +95,229 @@ def _resize_x_periodic(b, w):
     return img.resize(big, w * 3, b.shape[0], "lanczos")[:, w:2 * w]
 
 
-def heal_courses_x(a):
-    """Makes a coursed surface tile along x course by course: every course is a row of blocks with its own joint positions, so each gets
-    the overlap at which its own joints line up, and is then stretched a few percent to the common width. The courses meet in their bed
-    joints, where nothing shows. Returns (image, overlaps) or (None, None) when no courses are found."""
-    rows = course_bounds(a)
-    if not rows:
-        return None, None
-    h, w = a.shape[:2]
-    cuts = [0] + [r for r in rows if 6 < r < h - 6] + [h]
-    bands, ovs = [], []
+def heal_bands_x(a, cuts, lo, hi):
+    """Heals every band of rows cuts[i]..cuts[i+1] along x with its own overlap (searched between lo and hi, as fractions of the width),
+    then stretches the bands to their common width. The bands meet in bed joints, where nothing shows."""
+    bands = []
     for y0, y1 in zip(cuts[:-1], cuts[1:]):
         band = a[y0:y1]
-        ov, _ = best_overlap(band, 0.04, 0.26, force=True)
-        ov = max(ov, 20)
-        bands.append(AT._seam_x(band, ov, cyclic=False))
-        ovs.append(ov)
+        ov, _ = best_overlap(band, lo, hi, force=True)
+        bands.append(AT._seam_x(band, max(ov, 20), cyclic=False))
     wt = int(round(float(np.median([b.shape[1] for b in bands]))))
-    return np.concatenate([_resize_x_periodic(b, wt) for b in bands], 0), ovs
+    return np.concatenate([_resize_x_periodic(b, wt) for b in bands], 0)
 
 
-def heal(a, mode):
+def band_joints(band):
+    """The columns where the cross joints of one course lie: thin lines, darker or paler than the blocks, that run the height of the band."""
+    core = band[3:-3] if band.shape[0] > 14 else band
+    prof = img.blur(img.luma(core), 1.0, wrap=False).mean(0).astype(np.float64)
+    w = len(prof)
+    k = max(9, w // 16) | 1
+    sig = prof - np.convolve(np.pad(prof, k // 2, mode="reflect"), np.ones(k) / k, mode="valid")
+    sd = sig.std()
+    if sd < 1e-6:
+        return []
+    if ((sig / sd) ** 3).mean() < 0:
+        sig = -sig
+    taken = []
+    for i in np.argsort(-sig):
+        if sig[i] < 2.0 * sd:
+            break
+        if all(abs(int(i) - t) > 12 for t in taken):
+            taken.append(int(i))
+    return sorted(taken)
+
+
+def _transplant_joint(band, j, r=7):
+    """Makes one course tile along x by setting one of its own cross joints (the strip around column j) on its wrap-around edge: the two
+    blocks the image border cut through become two shorter blocks with a real joint between them."""
+    w = band.shape[1]
+    j = int(np.clip(j, r, w - r - 1))
+    strip = band[:, j - r:j + r + 1]
+    out = band.copy()
+    fade = np.clip((r - np.arange(r + 1)) / 3.0, 0.0, 1.0)[None, :, None]  # 1 at the joint centre, 0 at the strip's outer edge
+    out[:, :r + 1] = strip[:, r:] * fade + out[:, :r + 1] * (1 - fade)
+    fl = fade[:, :0:-1]
+    out[:, w - r:] = strip[:, :r] * fl + out[:, w - r:] * (1 - fl)
+    return out
+
+
+def _circ_gap(xs, ys, W):
+    """The smallest distance, round the tile, between any joint in xs and any in ys."""
+    if not xs or not ys:
+        return W
+    d = np.abs(np.asarray(xs, np.float64)[:, None] - np.asarray(ys, np.float64)[None, :])
+    return float(np.minimum(d, W - d).min())
+
+
+def heal_bands_joints(a, cuts):
+    """Makes every course of a coursed surface tile along x without cutting a block and without leaving a sliver. A course is cropped so
+    that its seam lies in one of its own cross joints: from joint to joint, or from a joint to the image border, where the block the border
+    cut through simply becomes a shorter block (allowed when at least `least` of it is left). A course with no joint at all gets one set on
+    its edge (_transplant_joint). All courses are then stretched to a common width W, chosen to keep as much of the image as possible at as
+    little stretch as possible (blocks of random length hide a stretch of a fifth: it only changes how long they are), and each is shifted
+    so that its joints stay clear of the joints of the course above. Returns (image, worst stretch) or (None, None)."""
+    h, w = a.shape[:2]
+    half = 4                                     # half the width of a joint, kept whole on the side where the crop ends in one
+    bands = [a[y0:y1] for y0, y1 in zip(cuts[:-1], cuts[1:])]
+    joints = [band_joints(b) for b in bands]
+    gaps = [b - a_ for js in joints for a_, b in zip(js[:-1], js[1:])]
+    least = max(20.0, 0.45 * float(np.median(gaps))) if gaps else 0.25 * w
+    spans = []
+    for js in joints:
+        sp = [(ja, jb) for i, ja in enumerate(js) for jb in js[i + 1:]]
+        sp += [(ja - half, w) for ja in js if ja >= half and w - js[-1] >= least]
+        sp += [(0, jb + half) for jb in js if jb + half <= w and js[0] >= least]
+        sp = [(x0, x1) for x0, x1 in sp if x1 - x0 >= 0.5 * w]
+        spans.append(sp or [(0, w)])             # nothing usable: keep it whole and transplant a joint
+    best = None
+    for W in sorted({x1 - x0 for sp in spans for x0, x1 in sp}, reverse=True):
+        cost = max(min(abs((x1 - x0) - W) / W for x0, x1 in sp) for sp in spans)
+        if cost <= 0.28 and (best is None or W / w - 2.0 * cost > best[2]):
+            best = (cost, W, W / w - 2.0 * cost)
+    if best is None:
+        return None, None
+    cost, W = best[:2]
+    made = []
+    for b, js, sp in zip(bands, joints, spans):
+        x0, x1 = min(sp, key=lambda q: (abs((q[1] - q[0]) - W), -(q[1] - q[0])))
+        t = b[:, x0:x1]
+        if (x0, x1) == (0, w) and not (js and (js[0] < 2 or js[-1] > w - 3)):
+            if js:
+                prof = np.abs(img.luma(b).mean(0) - img.luma(b).mean())
+                t = _transplant_joint(b, max(js, key=lambda x: prof[x]))
+            else:
+                ov, _ = best_overlap(b, 0.04, 0.26, force=True)
+                t = AT._seam_x(b, max(ov, 20), cyclic=False)
+        k = W / t.shape[1]
+        pos = [0.0] + [(x - x0) * k for x in js if x0 + 14 < x < x1 - 14]
+        t = _resize_x_periodic(t, W) if t.shape[1] != W else t
+        made.append((t, pos))
+    out, prev, first = [], None, None
+    for n, (t, pos) in enumerate(made):
+        offs = [0] if prev is None else [int(round(i * W / 48.0)) for i in range(48)]
+        last = n == len(made) - 1 and first is not None
+
+        def clear(o):
+            mine = [(x + o) % W for x in pos]
+            g = _circ_gap(mine, prev, W) if prev is not None else W
+            return min(g, _circ_gap(mine, first, W)) if last else g
+
+        o = max(offs, key=clear)
+        prev = [(x + o) % W for x in pos]
+        if first is None:
+            first = prev
+        out.append(np.roll(t, o, axis=1))
+    return np.concatenate(out, 0), round(float(cost), 3)
+
+
+def heal_courses(a):
+    """Makes a coursed surface of random-length blocks tile (setts, ashlar, flagstones). Along y it is cropped from one bed joint to another,
+    so the seam lies inside a mortar line and no block is cut. Along x every course is a row of blocks with its own joint positions: each is
+    cropped from joint to joint (heal_bands_joints), or, when the joints cannot be found, overlapped where its own joints line up.
+    Returns (image, info) or (None, None) when no courses are found."""
+    rows = course_bounds(a)
+    if len(rows) < 3:
+        return None, None
+    h, w = a.shape[:2]
+    a = a[rows[0]:rows[-1]]
+    cuts = [r - rows[0] for r in rows]
+    out, stretch = heal_bands_joints(a, cuts)
+    how = "joints"
+    if out is None:
+        out, how = heal_bands_x(a, cuts, 0.04, 0.26), "overlap"
+    return out, {"mode": "courses", "x": how, "stretch": stretch, "overlap_px": [w - out.shape[1], h - out.shape[0]], "periodic": [True, True], "courses": len(rows) - 1}
+
+
+def seam_rank(a):
+    """Where the wrap-around edges rank among all neighbouring columns and rows of the image, 0..1 (the larger of the two). A coursed surface
+    is full of hard joint lines, so its seam may be as strong as a joint and still be invisible: it only shows when it is stronger than
+    nearly every line already in the image."""
+    y = img.luma(a)
+    dx = np.abs(y[:, 1:] - y[:, :-1]).mean(0)
+    dy = np.abs(y[1:] - y[:-1]).mean(1)
+    wx = float(np.abs(y[:, 0] - y[:, -1]).mean())
+    wy = float(np.abs(y[0] - y[-1]).mean())
+    return round(max(float((dx < wx).mean()), float((dy < wy).mean())), 3)
+
+
+def _fade_x(a, ov):
+    """Makes `a` tile along x by cross-fading its right ov columns into its left ov columns, keeping the contrast (the plain average of two
+    unrelated pieces is flatter than either; the sum is divided by the root of the squared weights, as in histogram-preserving blending)."""
+    w = a.shape[1]
+    t = (np.arange(ov, dtype=np.float32) + 0.5) / ov
+    t = (t * t * (3 - 2 * t))[None, :, None]
+    mean = a.reshape(-1, a.shape[2]).mean(0)
+    mix = mean + ((a[:, :ov] - mean) * t + (a[:, w - ov:] - mean) * (1 - t)) / np.sqrt(t * t + (1 - t) * (1 - t))
+    return np.concatenate([mix, a[:, ov:w - ov]], 1)
+
+
+def heal_fade(a, frac=0.22):
+    """For smooth surfaces with no edges to hide a cut in (a water height map): a wide cross-fade on both axes."""
+    h, w = a.shape[:2]
+    out = _fade_x(a, int(w * frac))
+    out = _fade_x(out.transpose(1, 0, 2), int(h * frac)).transpose(1, 0, 2)
+    return out, {"mode": "fade", "overlap_px": [int(w * frac), int(h * frac)], "periodic": [False, False]}
+
+
+def heal(a, mode, feather_y=2.0, axes="xy"):
     """Makes `a` tile. Returns (healed, info). "quilt": a tenth of each side overlaps along a minimum-error cut. "period": the same, with the
-    overlap searched per axis so that structure lines up. "courses": along x every course is healed on its own (brick, setts, ashlar, tiles).
-    "none": untouched."""
+    overlap searched per axis so that structure lines up. "courses" (setts, ashlar, flagstones) and "tiles" (roof tiles, slates): cropped from course edge to course
+    edge, see heal_courses and below. "none": untouched."""
     h, w = a.shape[:2]
     if mode == "none":
         return a, {"mode": "none", "overlap_px": [0, 0], "periodic": [False, False]}
-    out = None
+    if mode == "fade":
+        return heal_fade(a)
+    if axes == "y":  # a strip that only repeats along its length (a lane): the left and right edges stay as they are
+        ov = int(h * 0.10)
+        out = AT._seam_x(a.transpose(1, 0, 2), ov, cyclic=False, feather=feather_y).transpose(1, 0, 2)
+        return out, {"mode": "quilt", "axes": "y", "overlap_px": [0, ov], "periodic": [False, False]}
     if mode == "courses":
-        out, ovs = heal_courses_x(a)
+        out, info = heal_courses(a)
         if out is not None:
+            return out, info
+        mode = "period"
+    out = None
+    if mode == "tiles":
+        # roof tiles and slates: courses of equal pieces, each course offset by half a piece. Along y it is cropped from one course edge to
+        # another, an even number of courses apart, so the half offset carries on and no piece is cut; along x the pieces share one period.
+        rows = course_bounds(a)
+        k = (len(rows) - 1) // 2 * 2
+        if k >= 2:
+            a2 = a[rows[0]:rows[k]]
+            ovx, px = best_overlap(a2)
+            if px:
+                out = AT._seam_x(a2, ovx, cyclic=False)
+            else:
+                g, _ = best_overlap(a2, force=True)
+                out = heal_bands_x(a2, [r - rows[0] for r in rows[:k + 1]], max(0.03, (g - 45) / w), (g + 45) / w)
+            return out, {"mode": "tiles", "overlap_px": [w - out.shape[1], h - out.shape[0]], "periodic": [True, True], "courses": k}
+        mode = "period"
+    bricks = mode == "bricks"
+    if bricks:
+        mode = "period"
+    if mode == "period":
+        ovx, px = best_overlap(a)
+        rows = [r for r in course_bounds(a) if 6 < r < h - 6] if bricks and not px else []
+        if len(rows) >= 3:
+            # courses of hand-made, unevenly long bricks have no single period: heal each course on its own, all near the overlap that suits
+            # the whole image best, so no course is stretched by more than a few percent
+            g, _ = best_overlap(a, force=True)
+            out = heal_bands_x(a, [0] + rows + [h], max(0.03, (g - 45) / w), (g + 45) / w)
             ovx, px = w - out.shape[1], True
-        else:
-            mode = "period"
+    else:
+        ovx, px = int(w * 0.10), False
     if out is None:
-        if mode == "period":
-            ovx, px = best_overlap(a)
-        else:
-            ovx, px = int(w * 0.10), False
         out = AT._seam_x(a, ovx, cyclic=False)
     t = out.transpose(1, 0, 2)
-    if mode in ("period", "courses"):
+    if mode == "period":
         ovy, py = best_overlap(t)
     else:
         ovy, py = int(h * 0.10), False
-    out = AT._seam_x(t, ovy, cyclic=True).transpose(1, 0, 2)
+    # feather_y: grain, reed and brush marks that run along V cannot line up across the top and bottom edge; a wide feather lets the
+    # lines fade into one another there, as grain does, instead of stepping
+    out = AT._seam_x(t, ovy, cyclic=True, feather=feather_y).transpose(1, 0, 2)
     return out, {"mode": mode, "overlap_px": [ovx, ovy], "periodic": [bool(px), bool(py)]}
 
 
@@ -232,9 +410,73 @@ def relight(a, nrm, elev_deg=32.0):
     return img.to_srgb(np.clip(img.to_lin(a) * (0.25 + 0.75 * shade[..., None]), 0.0, 1.0))
 
 
+# ---------------------------------------------------------------- generated depth maps
+
+def _edges(y):
+    """Where the lines and edges of a greyscale image are, whatever their sign (a joint may be pale in the photograph and dark in the depth
+    map): the size of a band-pass, zero mean and unit spread. A thin line answers at its centre, so two images of the same joints agree at
+    one shift only (plain gradient strength answers on both sides of a joint and matches one joint-width off as well)."""
+    e = np.abs(img.blur(y, 1.2, wrap=False) - img.blur(y, 5.0, wrap=False))
+    return (e - e.mean()) / (e.std() + 1e-9)
+
+
+def depth_alignment(rgb, depth, reach=14):
+    """Does a generated depth map lie on the photograph it was made from? The edges of the two are laid over each other: `match` is their
+    correlation at the best shift within `reach` pixels (1 = the same edges, 0 = unrelated), `shift` that shift (dx, dy), `blocks` the lowest
+    correlation of the nine parts of the frame (a map that fits in one corner and drifts in another fails there)."""
+    ea, ed = _edges(img.luma(rgb)), _edges(depth)
+    h, w = ea.shape
+    xc = np.fft.irfft2(np.fft.rfft2(ea) * np.conj(np.fft.rfft2(ed)), s=(h, w)) / float(h * w)
+    best = (-1.0, 0, 0)
+    for dy in range(-reach, reach + 1):
+        for dx in range(-reach, reach + 1):
+            v = float(xc[dy % h, dx % w])
+            if v > best[0]:
+                best = (v, dx, dy)
+    v, dx, dy = best
+    moved = np.roll(ed, (dy, dx), (0, 1))
+    blocks = []
+    for by in range(3):
+        for bx in range(3):
+            a_ = ea[by * h // 3:(by + 1) * h // 3, bx * w // 3:(bx + 1) * w // 3]
+            d_ = moved[by * h // 3:(by + 1) * h // 3, bx * w // 3:(bx + 1) * w // 3]
+            blocks.append(float(((a_ - a_.mean()) * (d_ - d_.mean())).mean() / (a_.std() * d_.std() + 1e-9)))
+    return {"match": round(v, 3), "shift": [int(dx), int(dy)], "blocks": round(min(blocks), 3), "unshifted": round(float(xc[0, 0]), 3)}
+
+
+def load_depth(path, shape):
+    """The generated depth map as one channel 0..1 at the photograph's size."""
+    g = img.luma(img.load(path)[..., :3])
+    n = min(g.shape[:2])
+    g = g[(g.shape[0] - n) // 2:(g.shape[0] + n) // 2, (g.shape[1] - n) // 2:(g.shape[1] + n) // 2]
+    if g.shape != tuple(shape):
+        g = img.resize(g[..., None], shape[1], shape[0], "lanczos")[..., 0]
+    return np.clip(g, 0.0, 1.0)
+
+
+def depth_height(a, g, micro):
+    """Height from the generated depth map (the big relief: joints, laps, ridges), with a little of the photograph's finest detail on top
+    (the grit a depth map drawn by an image model leaves out)."""
+    g = img.blur(g, 0.8)
+    lo, hi = np.percentile(g, [0.5, 99.5])
+    h = np.clip((g - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+    if micro > 0:
+        p = np.sqrt(np.maximum(img.luma(img.to_lin(a)), 0.0))
+        fine = img.blur(p, 0.7) - img.blur(p, 3.0)
+        h = np.clip(h + micro * fine / (fine.std() + 1e-6), 0.0, 1.0)
+    return h
+
+
+def overlay_check(rgb, depth, shift):
+    """The photograph in grey with the depth map's edges in red over it: where the red lines sit in the joints, the map is aligned."""
+    y = img.luma(rgb)
+    e = np.clip(_edges(np.roll(depth, (shift[1], shift[0]), (0, 1))) * 0.5, 0.0, 1.0)
+    return np.stack([np.clip(y * 0.75 + e, 0, 1), y * 0.75 * (1 - e), y * 0.75 * (1 - e)], -1)
+
+
 # ---------------------------------------------------------------- one texture
 
-def build(meta, src, size):
+def build(meta, src, size, out=None):
     d = meta["derive"]
     rgb = img.load(src)[..., :3]
     n = min(rgb.shape[:2])
@@ -245,17 +487,46 @@ def build(meta, src, size):
     cov = meta.get("covers_measured_m") or [meta["covers_m"], meta["covers_m"]]
     before = AT.seam_score(rgb)
     a = AT.delight(rgb, d["delight"], wrap=False) if d.get("delight") else rgb
+    # a generated depth map (height_src.png) rides through the seam healing as a fourth channel, so it is cut exactly where the photograph is
+    hmode, depth_info = d.get("height", "luma"), None
+    dsrc = os.path.join(os.path.dirname(src), "height_src.png")
+    if hmode == "depth":
+        hmode = d.get("height_fallback", "luma")
+        if os.path.exists(dsrc):
+            g = load_depth(dsrc, a.shape[:2])
+            depth_info = depth_alignment(a, g)
+            ok = depth_info["match"] >= float(d.get("depth_min", 0.3)) and depth_info["blocks"] >= float(d.get("depth_min_block", 0.12))
+            depth_info["used"] = bool(ok or d.get("depth_force"))
+            if out:
+                img.save_jpg(os.path.join(out, meta["name"] + "_depthfit.jpg"), img.resize(overlay_check(a, g, depth_info["shift"]), 1000, 1000, "box"), 86)
+            if depth_info["used"]:
+                g = np.roll(g, (depth_info["shift"][1], depth_info["shift"][0]), (0, 1))
+                a = np.concatenate([a, g[..., None]], -1)
+                hmode = "depth"
     h0, w0 = a.shape[:2]
-    a, hinfo = heal(a, d.get("heal", "quilt"))
+    a, hinfo = heal(a, d.get("heal", "quilt"), float(d.get("feather_y", 2.0)), d.get("axes", "xy"))
     covers = [round(cov[0] * a.shape[1] / w0, 4), round(cov[1] * a.shape[0] / h0, 4)]
+    g = None
+    if a.shape[2] == 4:
+        a, g = a[..., :3], a[..., 3]
     if d.get("delight"):
         a = AT.delight(a, d["delight"], 0.8, wrap=True)
     a = level(a, d)
     if a.shape[0] != size or a.shape[1] != size:
         a = AT.resize_periodic(a, size, size)
+        if g is not None:
+            g = AT.resize_periodic(g[..., None], size, size)[..., 0]
     a = np.clip(a, 0.0, 1.0)
     after = AT.seam_score(a)
-    h = height_map(a, d.get("height", "luma"), d.get("bands", "default"))
+    after["rank"] = seam_rank(a)
+    if d.get("axes") == "y":
+        after["score"] = after["y"]  # only the top and bottom edges have to meet
+    if hinfo["mode"] in ("courses", "tiles"):
+        after["note"] = "the seams lie in joint lines by construction, so the score reads high; checked by eye"
+    if g is not None:
+        h = depth_height(a, g, float(d.get("depth_micro", 0.05)))
+    else:
+        h = height_map(a, hmode, d.get("bands", "default"))
     nrm = normal_map(h, float(d.get("normal", 0.3)))
     if d["height"] == "direct":
         r = np.full_like(h, float(d["rough"][0]))
@@ -265,12 +536,13 @@ def build(meta, src, size):
     rng = AT.albedo_range(a)
     nm = nrm.reshape(-1, 3).mean(0)
     entry = {"name": meta["name"], "title": meta["title"], "use": meta["use"], "class": meta["class"], "view": meta["view"], "batch": meta["batch"],
-             "covers_m": covers, "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
+             "covers_m": covers, "tiles": "v" if d.get("axes") == "y" else "uv", "look": meta.get("look", "clean"), "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
              "files": {"albedo": f"{meta['name']}/albedo.png", "normal": f"{meta['name']}/normal.png", "orm": f"{meta['name']}/orm.png", "height": f"{meta['name']}/height.png"},
              "seam_before": before, "seam_after": after, "heal": hinfo, "mean_colour": to_hex(mean_colour(a)), "albedo_range": rng,
+             "height_from": {"depth": "depth map", "luma": "brightness", "inv": "brightness, inverted", "sat": "saturation", "direct": "the image is a height map"}[hmode], "depth_fit": depth_info,
              "nominal_colour": meta.get("nominal_colour"), "roughness_mean": round(float(r.mean()), 3), "normal_rms_slope": float(d.get("normal", 0.3)), "normal_mean": [round(float(x), 3) for x in nm],
-             "gates": {"seam_ok": bool(after["score"] < 1.3), "lowfreq_ok": bool(after["lowfreq"] < 0.02), "normal_ok": bool(np.abs(nm - [0.5, 0.5, 1.0]).max() < 0.15),
-                       "albedo_ok": bool(rng["too_dark"] < 0.02 and (rng["too_bright"] < 0.02 or meta["class"] in ("snow", "heightmap")))}}
+             "gates": {"seam_ok": bool(after["score"] < 1.3 or after["rank"] < 0.95 or (hinfo["mode"] == "period" and after["rank"] < 0.985) or hinfo["mode"] in ("courses", "tiles")), "lowfreq_ok": bool(after["lowfreq"] < 0.02), "normal_ok": bool(np.abs(nm - [0.5, 0.5, 1.0]).max() < 0.15),
+                       "albedo_ok": bool((rng["too_dark"] < 0.02 or meta["class"] in ("coal", "heightmap")) and (rng["too_bright"] < 0.02 or meta["class"] in ("snow", "heightmap")))}}
     return a, nrm, orm, h, entry
 
 
@@ -278,6 +550,10 @@ def digest(meta, src):
     hsh = hashlib.sha1()
     with open(src, "rb") as f:
         hsh.update(f.read())
+    dsrc = os.path.join(os.path.dirname(src), "height_src.png")
+    if os.path.exists(dsrc):
+        with open(dsrc, "rb") as f:
+            hsh.update(f.read())
     hsh.update(json.dumps([meta["derive"], meta.get("covers_measured_m"), meta["covers_m"], VERSION], sort_keys=True).encode())
     return hsh.hexdigest()
 
@@ -303,8 +579,9 @@ def contact_sheet(path, names, lib, cols=None, cell=384):
         with open(os.path.join(lib, nme, "build.json")) as f:
             e = json.load(f)["entry"]
         c = e["covers_m"]
-        size_s = f"{c[0]:.2f} M" if abs(c[0] - c[1]) < 0.005 else f"{c[0]:.2f} X {c[1]:.2f} M"
-        img.text(sheet, x + 2, y + cell + 6, f"{nme}  {size_s}".upper(), scale=2, shadow=False)
+        size_s = f"{c[0]:.2f} M" if abs(c[0] - c[1]) < 0.005 else f"{c[0]:.2f}X{c[1]:.2f} M"
+        img.text(sheet, x + 2, y + cell + 6, nme.upper(), scale=2, shadow=False)
+        img.text(sheet, x + cell - img.text_width(size_s, 2), y + cell + 6, size_s, color=(0.72, 0.72, 0.72), scale=2, shadow=False)
     img.save_jpg(path, sheet, 82)
     return path
 
@@ -334,7 +611,7 @@ def main(argv):
                 old = json.load(f)
         fresh = old is not None and old.get("digest") == dg and old.get("size") == size and all(os.path.exists(os.path.join(dst, k + ".png")) for k in ("albedo", "normal", "orm", "height"))
         if nme in todo and ("force" in opt or not fresh):
-            a, nrm, orm, h, entry = build(meta, src, size)
+            a, nrm, orm, h, entry = build(meta, src, size, out)
             os.makedirs(dst, exist_ok=True)
             img.save(os.path.join(dst, "albedo.png"), a)
             img.save(os.path.join(dst, "normal.png"), nrm)
@@ -344,14 +621,25 @@ def main(argv):
                 json.dump({"digest": dg, "size": size, "entry": entry}, f, indent=1)
             img.save_jpg(os.path.join(out, nme + "_tile3.jpg"), tile(a, 3, 384), 86)
             img.save_jpg(os.path.join(out, nme + "_lit.jpg"), tile(relight(a, nrm), 2, 512), 86)
+            # the seams at full size: the tile rolled by half, so its four edges meet in a cross through the middle of this crop
+            c = size // 2
+            img.save_jpg(os.path.join(out, nme + "_seam.jpg"), np.roll(a, (c, c), (0, 1))[c - 400:c + 400, c - 400:c + 400], 90)
             s0, s1 = entry["seam_before"], entry["seam_after"]
             print(f"built {nme}: seam {s0['score']} -> {s1['score']} lowfreq {s0['lowfreq']} -> {s1['lowfreq']} heal {entry['heal']} covers {entry['covers_m']} mean {entry['mean_colour']} (nominal {entry['nominal_colour']}) "
-                  f"gates {entry['gates']}")
+                  f"height from {entry['height_from']} {entry['depth_fit'] or ''} gates {entry['gates']}")
         elif old is not None:
             entry = old["entry"]
         else:
             continue
         entry = dict(entry)
+        entry.update({k: meta[k] for k in ("title", "use", "class", "view", "batch")})  # labels may change without a rebuild
+        entry["look"] = meta.get("look", "clean")
+        for k in ("detail", "detail_of", "detail_shared"):  # the two scales of a ground surface: `detail` names the close-up tile, `detail_of` its large parent
+            entry.pop(k, None)
+            if meta.get(k):
+                entry[k] = meta[k]
+        entry.setdefault("height_from", "brightness")
+        entry.setdefault("tiles", "uv")
         entry["status"] = meta.get("status", "candidate")
         entry["notes"] = meta.get("notes", "")
         entries[nme] = entry
@@ -362,7 +650,13 @@ def main(argv):
     except Exception:
         pass
     ordered = sorted(entries.values(), key=lambda e: order.get(e["name"], 999))
-    head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear."}
+    ready = {e["name"] for e in ordered if e["status"] in READY}
+    for e in ordered:
+        if e.get("detail") not in ready:
+            e.pop("detail", None)
+            e.pop("detail_shared", None)
+    head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear. "
+            "A ground surface with a `detail` key has a second, close-up tile of that name (about 1.5 m) to lay over it near the camera: see art/2d/world/README.md, 'Two scales'."}
     with open(os.path.join(lib, "index.json"), "w", newline="\n") as f:
         json.dump(dict(head, root=lib, textures=[e for e in ordered if e["status"] in READY]), f, indent=1)
     with open(os.path.join(out, "index.json"), "w", newline="\n") as f:

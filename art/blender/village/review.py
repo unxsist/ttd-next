@@ -23,11 +23,6 @@ import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
 SAMPLES = int(ARGS.get("samples", 64))
-if "cpu" in ARGS:
-    from lib import compat as _compat
-    _hip = _compat.setup_hip
-    _compat.setup_hip = lambda scene, want_gpu=True: _hip(scene, False)
-
 # id, x, y, rotation about Z in degrees (0 = street side toward -Y)
 STREET = [
     ("house_cottage_c", -40, 0, 0), ("house_cottage_a", -32, 0, 0), ("house_terrace_a", -24, 0, 0), ("house_terrace_b", -16, 0, 0), ("house_cottage_b", -8, 0, 0),
@@ -73,11 +68,11 @@ def street():
     houses = [o for o in obs]
     allobs = obs + [road]
     kw = dict(figure=False, samples=SAMPLES)
-    wb.gamecam(allobs, wb.out("family_street_far.jpg"), shot=(430.0, 135.0, 2.8, 38.0), target=(8, 6, 3.0), **kw)
-    wb.gamecam(allobs, wb.out("family_street_west.jpg"), shot=(190.0, 135.0, 2.0, 36.0), target=(-22, 4, 3.0), **kw)
-    wb.gamecam(allobs, wb.out("family_street_east.jpg"), shot=(190.0, 135.0, 2.0, 36.0), target=(30, 2, 3.0), **kw)
-    wb.gamecam(allobs, wb.out("family_street_near.jpg"), shot=(60.0, 85.0, 2.0, 30.0), target=(-20, -1, 3.0), **kw)
-    wb.gamecam(allobs, wb.out("family_street_near2.jpg"), shot=(60.0, 85.0, 2.0, 30.0), target=(36, -3, 3.0), **kw)
+    views = {"far": ((430.0, 135.0, 2.8, 38.0), (8, 6, 3.0)), "west": ((190.0, 135.0, 2.0, 36.0), (-22, 4, 3.0)), "east": ((190.0, 135.0, 2.0, 36.0), (30, 2, 3.0)),
+             "near": ((60.0, 85.0, 2.0, 30.0), (-20, -1, 3.0)), "near2": ((60.0, 85.0, 2.0, 30.0), (36, -3, 3.0))}
+    for name in (ARGS["views"].split(",") if "views" in ARGS else views):
+        shot, target = views[name]
+        wb.gamecam(allobs, wb.out(f"family_street_{name}.jpg"), shot=shot, target=target, **kw)
 
 
 def mill():

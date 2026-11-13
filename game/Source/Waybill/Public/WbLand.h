@@ -18,8 +18,7 @@
  *  - Beyond the map edge the land continues from the map's backdrop grid.
  *
  * All positions are map metres (x east, y north, z up). Queries are const and thread-safe.
- * This is presentation only: the simulation never reads it. The core will offer the same
- * interpolation in wb::present; when it does, Height() becomes a call into it.
+ * This is presentation only: the simulation never reads it.
  */
 class WAYBILL_API FWbLand
 {
@@ -29,10 +28,13 @@ public:
 	static constexpr double DetailSize = 1536.0;
 	static constexpr double DetailCell = 2.0;
 	static constexpr int32 DetailN = 768;
-	/** How far the water surface sits below its tile level, so banks show. */
-	static constexpr double WaterDrop = 0.35;
-
-	void Build(const TSharedRef<FWbMapData>& InMap);
+	/**
+	 * CoreHeight, when given, is the simulation's own smooth surface (wb::present::Terrain through
+	 * the bridge): exact under track and buildings, with tunnel cuts and the backdrop. The land
+	 * then only adds what the simulation leaves to the renderer: the shape of the water's edge.
+	 * Without it (the stand-in map) the surface is a spline of the corner levels.
+	 */
+	void Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> InCoreHeight = nullptr);
 	/** After corner heights, water or flat flags changed inside a tile rectangle. */
 	void RebuildMasks();
 
@@ -56,6 +58,7 @@ private:
 	bool DetailSample(const TArray<float>& Raster, double X, double Y, float& Out) const;
 
 	TSharedPtr<FWbMapData> Map;
+	TFunction<double(double, double)> CoreHeight;
 	TArray<float> ShoreSD;     // DetailN^2, metres, clamped
 	TArray<float> ShoreWaterZ; // DetailN^2, metres
 	TArray<float> FlatW;       // DetailN^2, 0..1

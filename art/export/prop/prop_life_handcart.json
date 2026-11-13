@@ -1,0 +1,30 @@
+{
+ "id": "prop_life_handcart",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.575,
+   -1.1248,
+   -0.0206
+  ],
+  "max": [
+   0.575,
+   1.1248,
+   0.8914
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3580,
+ "materials": [
+  "m_prop_life_handcart"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 2353500,
+ "problems": [],
+ "notes": "The handles are at +Y, the cart is pushed toward -Y. A static prop: the wheels are part of the mesh.",
+ "about": "a two-wheel costermonger's hand cart"
+}

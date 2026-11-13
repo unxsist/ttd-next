@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2129352,
+ "bytes": 2115788,
  "problems": [],
  "notes": "Milepost, blank faces angled to both directions of the line. Front (-Y) faces the track.",
  "texture_sets": [

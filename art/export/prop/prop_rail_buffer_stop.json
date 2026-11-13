@@ -35,7 +35,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2301652,
+ "bytes": 2288088,
  "problems": [],
  "notes": "Rail-built buffer stop over the last 2.8 m of a track: the beam toward -Y, where the train comes from. Its frame stands outside the running rails (x = +-1.02), so the plain panel under it can run through to y = +1.4.",
  "stands_on": "track: origin on the centre line, z = 0 at the terrain surface",

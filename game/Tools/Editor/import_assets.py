@@ -12,7 +12,9 @@ For every .glb:
 Unchanged files are skipped (the .glb's modification time is remembered on the mesh), so this is
 cheap to rerun after the art team exports again.
 
-  tools/buildpc/ue-editor-python.sh game/Tools/Editor/import_assets.py [id-prefix or category/ ...] [--force]
+  tools/buildpc/ue-editor-python.sh game/Tools/Editor/import_assets.py [id-prefix or category/ ...] [--force] [--rematerial]
+
+--force imports everything again; --rematerial keeps unchanged meshes and only rebuilds their material instances.
 """
 import json
 import os
@@ -21,7 +23,7 @@ import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
-from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, get_or_create, import_file, load, log  # noqa: E402
+from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, get_or_create, import_file, load, log, make_instance  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
 # WB_MANIFEST: write the manifest somewhere else (an import running in a second checkout writes the first one's).
@@ -47,7 +49,9 @@ def texture_params(material):
     for name in MEL.get_texture_parameter_names(material):
         tex = MEL.get_material_instance_texture_parameter_value(material, name)
         low = str(name).lower()
-        if tex is None or "/Engine/" in tex.get_path_name() or "/Interchange" in tex.get_path_name():
+        path = tex.get_path_name() if tex is not None else ""
+        # Not the defaults of a master or of Interchange's own materials: only what the asset brought.
+        if tex is None or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/" in path:
             continue
         if "basecolor" in low or "diffuse" in low:
             found["BaseColor"] = tex
@@ -59,7 +63,9 @@ def texture_params(material):
             found.setdefault("Emissive", tex)
     factors = {}
     for name in MEL.get_vector_parameter_names(material):
-        if "basecolor" in str(name).lower():
+        # Only the colour factor itself: glTF materials also carry vectors such as the base colour
+        # texture's offset, scale and rotation, and a rotation of zero is not a black tint.
+        if str(name).lower() in ("basecolorfactor", "basecolor", "base color factor"):
             factors["Tint"] = MEL.get_material_instance_vector_parameter_value(material, name)
     for name in MEL.get_scalar_parameter_names(material):
         low = str(name).lower()
@@ -94,12 +100,46 @@ def axis_mapping(sidecar, mesh):
     return {"mapping": best[0], "error_cm": round(best[1], 1), "ue_min": [round(v, 1) for v in ue_min], "ue_max": [round(v, 1) for v in ue_max]}
 
 
-def import_one(category, asset_id, glb, sidecar, force):
+def assign_materials(mesh, asset_id, folder, sidecar):
+    """One instance of a master per slot, with the textures the slot's current material carries."""
+    slots = mesh.get_editor_property("static_materials")
+    low_id = asset_id.lower()
+    for index, slot in enumerate(slots):
+        slot_name = str(slot.get_editor_property("material_slot_name"))
+        current = slot.get_editor_property("material_interface")
+        # Interchange names the slot after the glTF material; fall back to the material's own name.
+        name = slot_name if slot_name and slot_name != "None" else (current.get_name() if current else f"slot{index}")
+        master_name, prefix = master_for(name)
+        textures, factors = texture_params(current)
+        scalars, vectors = {}, {}
+        if "Tint" in factors:
+            c = factors["Tint"]
+            vectors["Tint"] = (c.r, c.g, c.b, 1.0)
+            if abs(c.r - 1) + abs(c.g - 1) + abs(c.b - 1) > 0.01:
+                log(f"IMPORT_NOTE {asset_id}.{name}: base colour factor ({c.r:.2f}, {c.g:.2f}, {c.b:.2f})")
+        if "ORM" not in textures:
+            scalars["RoughnessScale"] = factors.get("RoughnessFactor", 0.8)
+            scalars["MetallicScale"] = factors.get("MetallicFactor", 0.0)
+            scalars["OcclusionStrength"] = 0.0
+        if master_name == "M_Foliage":
+            evergreen = bool(sidecar.get("evergreen")) or any(w in low_id or w in name.lower() for w in EVERGREEN_WORDS)
+            scalars["Evergreen"] = 1.0 if evergreen else 0.0
+            scalars["CanBlossom"] = 1.0 if any(w in low_id or w in name.lower() for w in BLOSSOM_WORDS) else 0.0
+        params = {k: textures[k] for k in ("BaseColor", "Normal", "ORM") if k in textures}
+        mi = make_instance(unreal.load_asset(f"{MAT}/{master_name}"), folder, f"MI_{asset_id}_{name}", scalars=scalars, vectors=vectors, textures=params)
+        mesh.set_material(index, mi)
+
+
+def import_one(category, asset_id, glb, sidecar, force, rematerial):
     folder = f"{ASSETS}/{category}/{asset_id}"
     mesh_path = f"{folder}/SM_{asset_id}"
     stamp = str(int(os.path.getmtime(glb)))
     mesh = load(mesh_path)
     if mesh is not None and not force and EAL.get_metadata_tag(mesh, "wb_src_mtime") == stamp:
+        if rematerial:
+            # Same mesh, new material instances (after the master materials or this script changed).
+            assign_materials(mesh, asset_id, folder, sidecar)
+            EAL.save_directory(folder, only_if_is_dirty=True, recursive=True)
         return mesh, False
     if EAL.does_directory_exist(folder):
         EAL.delete_directory(folder)
@@ -116,32 +156,7 @@ def import_one(category, asset_id, glb, sidecar, force):
         EAL.rename_asset(mesh.get_path_name().split(".")[0], mesh_path)
         mesh = unreal.load_asset(mesh_path)
 
-    # Materials: one instance of a master per slot, with the textures the glTF brought.
-    slots = mesh.get_editor_property("static_materials")
-    low_id = asset_id.lower()
-    for index, slot in enumerate(slots):
-        slot_name = str(slot.get_editor_property("material_slot_name"))
-        imported = slot.get_editor_property("material_interface")
-        # Interchange names the slot after the glTF material; fall back to the material's own name.
-        name = slot_name if slot_name and slot_name != "None" else (imported.get_name() if imported else f"slot{index}")
-        master_name, prefix = master_for(name)
-        textures, factors = texture_params(imported)
-        scalars, vectors = {}, {}
-        if "Tint" in factors:
-            c = factors["Tint"]
-            vectors["Tint"] = (c.r, c.g, c.b, 1.0)
-        if "ORM" not in textures:
-            scalars["RoughnessScale"] = factors.get("RoughnessFactor", 0.8)
-            scalars["MetallicScale"] = factors.get("MetallicFactor", 0.0)
-            scalars["OcclusionStrength"] = 0.0
-        if master_name == "M_Foliage":
-            evergreen = bool(sidecar.get("evergreen")) or any(w in low_id or w in name.lower() for w in EVERGREEN_WORDS)
-            scalars["Evergreen"] = 1.0 if evergreen else 0.0
-            scalars["CanBlossom"] = 1.0 if any(w in low_id or w in name.lower() for w in BLOSSOM_WORDS) else 0.0
-        params = {k: textures[k] for k in ("BaseColor", "Normal", "ORM") if k in textures}
-        from content_lib import make_instance
-        mi = make_instance(unreal.load_asset(f"{MAT}/{master_name}"), folder, f"MI_{asset_id}_{name}", scalars=scalars, vectors=vectors, textures=params)
-        mesh.set_material(index, mi)
+    assign_materials(mesh, asset_id, folder, sidecar)
 
     # Nanite. Interchange turns it on at import; only touch the mesh (and rebuild it) if it did not.
     settings = mesh.get_editor_property("nanite_settings")
@@ -156,6 +171,7 @@ def import_one(category, asset_id, glb, sidecar, force):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     force = "--force" in sys.argv
+    rematerial = "--rematerial" in sys.argv
     t0 = time.time()
     manifest = {}
     if os.path.exists(MANIFEST):
@@ -165,6 +181,7 @@ def main():
             manifest = {}
     done = skipped = failed = 0
     mappings = {}
+    os.makedirs(os.path.dirname(MANIFEST), exist_ok=True)
     for category in sorted(os.listdir(EXPORT_DIR)):
         cat_dir = os.path.join(EXPORT_DIR, category)
         if not os.path.isdir(cat_dir):
@@ -178,7 +195,7 @@ def main():
             side_path = os.path.join(cat_dir, asset_id + ".json")
             sidecar = json.load(open(side_path)) if os.path.exists(side_path) else {}
             try:
-                mesh, fresh = import_one(category, asset_id, os.path.join(cat_dir, f), sidecar, force)
+                mesh, fresh = import_one(category, asset_id, os.path.join(cat_dir, f), sidecar, force, rematerial)
             except Exception as e:  # keep going: one bad export must not block the rest
                 log(f"IMPORT_FAIL {asset_id}: {e}")
                 mesh, fresh = None, False
@@ -193,6 +210,8 @@ def main():
             manifest[asset_id] = entry
             if fresh:
                 done += 1
+                if done % 8 == 0:      # a long import that is interrupted keeps what it did
+                    json.dump({"assets": manifest}, open(MANIFEST, "w"), indent=1)
                 slots = [str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials")]
                 log(f"imported {category}/{asset_id}: {mesh.get_num_triangles(0)} tris, slots {slots}, axes {axes['mapping'] if axes else '?'} (error {axes['error_cm'] if axes else '?'} cm)")
             else:

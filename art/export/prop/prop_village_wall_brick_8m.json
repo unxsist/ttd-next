@@ -24,7 +24,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 9895560,
+ "bytes": 9895556,
  "problems": [],
  "notes": "Brick garden wall, 8 m, 0.85 m high with a stone coping. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
  "footprint_m": null,

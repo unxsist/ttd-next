@@ -15,6 +15,7 @@ TFunction<double(double, double)> AWbCameraPawn::GroundHeight = [](double, doubl
 AWbCameraPawn::AWbCameraPawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostPhysics;   // after the director and the trains have moved this frame
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	SetRootComponent(Camera);
 	Camera->bConstrainAspectRatio = false;
@@ -41,10 +42,11 @@ FWbCamPose AWbCameraPawn::DefaultPose()
 {
 	const FWbTune& T = FWbTune::Get();
 	FWbCamPose P;
-	P.Look = FVector2D(T.F(TEXT("cam.default.x"), 256.0f), T.F(TEXT("cam.default.y"), 236.0f));
-	P.Bearing = T.F(TEXT("cam.default.bearing"), 0.0f);
+	// The classic view: looking north-east along the diagonal of the tile grid, over the station and the village.
+	P.Look = FVector2D(T.F(TEXT("cam.default.x"), 296.0f), T.F(TEXT("cam.default.y"), 150.0f));
+	P.Bearing = T.F(TEXT("cam.default.bearing"), 45.0f);
 	P.Pitch = T.F(TEXT("cam.default.pitch"), 40.0f);
-	P.Dist = T.F(TEXT("cam.default.dist"), 620.0f);
+	P.Dist = T.F(TEXT("cam.default.dist"), 900.0f);
 	P.Fov = T.F(TEXT("cam.fov"), 15.0f);
 	return P;
 }
@@ -147,6 +149,13 @@ void AWbCameraPawn::ClampTarget()
 void AWbCameraPawn::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	// Following: whoever was given to SetFollow says where the subject is this frame.
+	FVector Subject;
+	if (Follow && Follow(Subject))
+	{
+		(bDirected ? Current : Target).Look = FVector2D(Subject.X, Subject.Y);
+		(bDirected ? Current : Target).LookZ = Subject.Z + FollowLift;
+	}
 	if (!bDirected)
 	{
 		ReadInput(DeltaTime);

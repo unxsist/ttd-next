@@ -24,6 +24,12 @@ namespace Wb
 		return Dir;
 	}
 
+	FString& ShotListOverride()
+	{
+		static FString Path;
+		return Path;
+	}
+
 	FString DataDir()
 	{
 		return FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Data"));
@@ -62,6 +68,18 @@ FLinearColor FWbTune::C(const TCHAR* Key, const FLinearColor& Default) const
 	const FLinearColor Result = V ? FLinearColor(V->X, V->Y, V->Z, V->W) : Default;
 	Seen.Add(Name, FVector4f(Result.R, Result.G, Result.B, Result.A));
 	return Result;
+}
+
+void FWbTune::ForEachPrefixed(const TCHAR* Prefix, TFunctionRef<void(const FString&, float)> Fn) const
+{
+	for (const auto& Pair : Values)
+	{
+		const FString Key = Pair.Key.ToString();
+		if (Key.StartsWith(Prefix))
+		{
+			Fn(Key.RightChop(FCString::Strlen(Prefix)), Pair.Value.X);
+		}
+	}
 }
 
 void FWbTune::Set(const FString& Key, const FString& Value)

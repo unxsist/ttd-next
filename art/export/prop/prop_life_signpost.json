@@ -1,0 +1,31 @@
+{
+ "id": "prop_life_signpost",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8279,
+   -0.7385,
+   -0.1526
+  ],
+  "max": [
+   0.8391,
+   0.2742,
+   2.8979
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 672,
+ "materials": [
+  "m_prop_life_signpost",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 648804,
+ "problems": [],
+ "notes": "The origin is the foot of the post (the arms overhang, so it is not the centre of the bounds). The arms are blank on purpose (no text on any asset).",
+ "about": "a white finger post with three blank arms"
+}

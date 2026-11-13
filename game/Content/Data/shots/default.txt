@@ -1,8 +1,8 @@
-# The default shot list: the classic view, then a slow look around the valley.
-# Format: see Source/Waybill/Public/WbDirector.h
-shot classic   dur=6  look=256,236 dist=620 bearing=0 pitch=40 fov=15 blur=1
-shot valley    dur=8  look=256,256 dist=1950>1700 bearing=0>12 pitch=42 blur=2.2
-shot orbit     dur=8  look=256,250 dist=520 bearing=-30>40 pitch=34 blur=1.2
-shot low       dur=8  look=300,250 dist=300>240 bearing=20>35 pitch=18>14 blur=1.6
-shot close     dur=6  look=250,244 dist=60 bearing=-20>10 pitch=32 blur=1
-shot hills     dur=6  look=120,420 dist=700 bearing=-25 pitch=30 blur=1.2
+# The default shot list: the classic view, then a look around Hollowbrook.
+# Format: see Source/Waybill/Public/WbDirector.h. Bearing 45 is the classic view (north-east).
+shot classic   dur=6  look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot valley    dur=8  look=256,256 dist=2100>1900 bearing=45>52 pitch=42 blur=2.2
+shot village   dur=8  look=288,150 dist=420 bearing=30>60 pitch=36 blur=1.2
+shot river     dur=8  look=400,264 dist=380>320 bearing=70>85 pitch=22>18 blur=1.6
+shot close     dur=6  look=290,146 dist=110 bearing=35>55 pitch=32 blur=1
+shot hills     dur=6  look=200,420 dist=800 bearing=20 pitch=30 blur=1.2

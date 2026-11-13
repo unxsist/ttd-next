@@ -26,7 +26,8 @@ public:
 
 	/** TickFn runs on the simulation thread, once per tick, in order, starting at tick 1. */
 	void Start(double InTicksPerSecond, TFunction<void(uint64 Tick)> InTickFn);
-	void Stop();
+	/** Ends the thread and waits for it. (Not called Stop: that is FRunnable's own hook, which the thread calls while it is being deleted.) */
+	void Shutdown();
 	bool IsRunning() const { return Thread != nullptr; }
 
 	/** Game thread, each frame. With bWait it returns when every due tick has run. */
@@ -38,6 +39,7 @@ public:
 	double GetWorstTickMs() const { return WorstTickMs.load(std::memory_order_relaxed); }
 
 	virtual uint32 Run() override;
+	virtual void Stop() override { bStop = true; }
 
 private:
 	TFunction<void(uint64)> TickFn;

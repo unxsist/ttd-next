@@ -1,4 +1,4 @@
-// simview: renders a map (and its trains) top-down to PNG.
+// simview: renders a map (and its trains) to PNG, top-down or from the game camera's side.
 //
 //   simview <map.wbmap> [options]
 //     --content <dir>       game content directory (default: content next to the map's parent, or ./content)
@@ -13,6 +13,8 @@
 //     --every <n>           ticks between frames (default 30)
 //     --sheet <cols>        put all frames into one image, this many per row
 //     --follow <metres>     keep the view centred on the first train, this many metres wide
+//     --oblique             the game camera's view (north-east, 40 degrees down) instead of top-down;
+//                           with --view, a closer look at that rectangle of the map
 //     --grid                draw the tile grid
 //     --no-contours         leave out the contour lines
 #include <cstdio>
@@ -38,6 +40,7 @@ int main(int argc, char** argv) {
     int every = 30;
     int sheet = 0;
     double follow = 0;
+    bool oblique = false;
     for (int i = 2; i < argc; ++i) {
         const std::string a = argv[i];
         const auto num = [&](int k) { return i + k < argc ? std::atof(argv[i + k]) : 0.0; };
@@ -57,6 +60,7 @@ int main(int argc, char** argv) {
         else if (a == "--every") every = static_cast<int>(num(1)), ++i;
         else if (a == "--sheet") sheet = static_cast<int>(num(1)), ++i;
         else if (a == "--follow") follow = num(1), ++i;
+        else if (a == "--oblique") oblique = true;
         else if (a == "--grid") view.grid = true;
         else if (a == "--no-contours") view.contours = false;
         else {
@@ -86,6 +90,17 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (ticks > 0) sim.step(ticks);
+
+    if (oblique) {
+        simview::Image img;
+        simview::render_oblique(*sim.snapshot(), view, img);
+        if (!simview::write_png(out.c_str(), img)) {
+            std::fprintf(stderr, "cannot write %s\n", out.c_str());
+            return 1;
+        }
+        std::printf("wrote %s (%d x %d), oblique, at tick %u\n", out.c_str(), img.w, img.h, sim.snapshot()->tick);
+        return 0;
+    }
 
     simview::Renderer renderer;
     std::vector<simview::Image> shots;

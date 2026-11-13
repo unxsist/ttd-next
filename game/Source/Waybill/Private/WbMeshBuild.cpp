@@ -54,7 +54,10 @@ UStaticMesh* WbMesh::Build(UObject* Outer, const TArray<FWbMeshVertex>& Vertices
 	}
 
 	UStaticMesh* Mesh = NewObject<UStaticMesh>(Outer, NAME_None, RF_Transient);
-	Mesh->GetStaticMaterials().Add(FStaticMaterial(Material, TEXT("Surface")));
+	FStaticMaterial Slot(Material, TEXT("Surface"));
+	// Texture streaming asks every mesh how dense its UVs are; a runtime mesh has to say so itself.
+	Slot.UVChannelData = FMeshUVChannelInfo(1.0f);
+	Mesh->GetStaticMaterials().Add(Slot);
 	Mesh->bSupportRayTracing = bRayTracing;
 	Mesh->bGenerateMeshDistanceField = false;
 	UStaticMesh::FBuildMeshDescriptionsParams Params;

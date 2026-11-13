@@ -60,8 +60,8 @@ def _grid(name, fn, x0, x1, y0, y1, step, mat):
 def viaduct_scene():
     from railstruct import viaduct as V
     lib.reset()
-    arch = rs.finish(V.build_arch(), "viaduct_arch_8m", shade=V._water_line)
-    abut = rs.finish(V.build_abutment(), "viaduct_abutment", shade=V._water_line)
+    arch = rs.finish(V.build_arch(), "viaduct_arch_8m", shade=V.SHADE())
+    abut = rs.finish(V.build_abutment(), "viaduct_abutment", shade=V.SHADE())
     obs = [place(arch, y=y) for y in (-12.0, -4.0, 4.0, 12.0)]
     obs += [place(abut, y=16.0), place(abut, y=-16.0, rot=180.0)]
     for o in (arch, abut):
@@ -102,18 +102,21 @@ def station_scene():
     lib.reset()
     built = {}
 
-    def one(name, g):
-        built[name] = rs.finish(g, name, shade=rs.ground_shade(0.8, 0.5))
+    def one(name, g, shade=None):
+        built[name] = rs.finish(g, name, shade=shade or rs.weather(seed=5, along="y"))
         return built[name]
 
-    stn = rs.finish(ST.build_station(1), "station_building_a", shade=rs.ground_shade(0.78, 0.55))
+    gs = ST.build_station(1)
+    stn = rs.finish(gs, "station_building_a", shade=ST.station_shade(gs))
     side = one("platform_side_8m", PL.build_platform(1, True))
     plain = one("platform_side_plain_8m", PL.build_platform(1, False))
     ramp = one("platform_ramp_8m", PL.build_ramp(2))
     ramp_m = one("platform_ramp_8m_m", PL.build_ramp(2, mirror=True))
+    ramp_p = one("platform_ramp_plain_8m", PL.build_ramp(2, fence=False))
+    ramp_pm = one("platform_ramp_plain_8m_m", PL.build_ramp(2, mirror=True, fence=False))
     can = one("platform_canopy_8m", PL.build_canopy(3))
     can_end = one("platform_canopy_end", PL.build_canopy_end(4))
-    bridge = one("footbridge_a", PL.build_footbridge(5))
+    bridge = one("footbridge_a", PL.build_footbridge(5), PL.BRIDGE_SHADE())
     obs = [place(stn)]
     T1, T2, T3 = -8.0, -16.0, -24.0
     XB = -14.0                      # the footbridge
@@ -127,10 +130,10 @@ def station_scene():
     for x in (-20.0, -12.0, -4.0, 4.0, 12.0):
         obs.append(place(plain, x=x, y=T2, rot=-90.0))
         obs.append(place(plain, x=x, y=T3, rot=90.0))
-    obs.append(place(ramp_m, x=-28.0, y=T2, rot=-90.0))
-    obs.append(place(ramp, x=-28.0, y=T3, rot=90.0))
-    obs.append(place(ramp, x=20.0, y=T2, rot=-90.0))
-    obs.append(place(ramp_m, x=20.0, y=T3, rot=90.0))
+    obs.append(place(ramp_pm, x=-28.0, y=T2, rot=-90.0))
+    obs.append(place(ramp_p, x=-28.0, y=T3, rot=90.0))
+    obs.append(place(ramp_p, x=20.0, y=T2, rot=-90.0))
+    obs.append(place(ramp_pm, x=20.0, y=T3, rot=90.0))
     # the island canopy: two modules and their ends
     for x in (0.0, 8.0):
         obs.append(place(can, x=x, y=-20.0, rot=90.0))
@@ -140,10 +143,13 @@ def station_scene():
     obs.append(place(bridge, x=XB, y=(T1 + T2) / 2, rot=90.0))
     try:
         from railstruct import yard as Y
-        obs.append(place(one("signal_box_a", Y.build_signal_box()), x=28.0, y=-2.5))
-        obs.append(place(one("water_tower_a", Y.build_water_tower()), x=-31.0, y=-3.0))
-        obs.append(place(one("goods_shed_a", Y.build_goods_shed()), x=30.0, y=-32.0, rot=90.0))
-        obs.append(place(one("coal_stage_a", Y.build_coal_stage()), x=-33.0, y=-29.0, rot=90.0))
+
+        def yard_one(name, g):
+            return one(name, g, Y.yard_shade(name, g))
+        obs.append(place(yard_one("signal_box_a", Y.build_signal_box()), x=27.0, y=-2.5))
+        obs.append(place(yard_one("water_tower_a", Y.build_water_tower()), x=-29.5, y=-3.0))
+        obs.append(place(yard_one("goods_shed_a", Y.build_goods_shed()), x=20.0, y=-32.0, rot=90.0))
+        obs.append(place(yard_one("coal_stage_a", Y.build_coal_stage()), x=-24.0, y=-29.5, rot=180.0))
     except Exception as e:  # noqa: BLE001
         print("family: yard buildings not placed:", repr(e))
     # stand-ins for the tracks
@@ -156,12 +162,14 @@ def station_scene():
     for o in [stn] + list(built.values()):
         o.hide_render = True
     rs.preview_tints(True)
-    rs.gamecam(obs, wb.out("family_station_01_far.jpg"), shot=(170.0, 85.0, 1.8, 40.0), target=(-3.0, -12.0, 2.0), figure=False)
+    rs.gamecam(obs, wb.out("family_station_01_far.jpg"), shot=(170.0, 76.0, 1.8, 40.0), target=(-2.0, -14.0, 2.0), figure=False)
     rs.gamecam(obs, wb.out("family_station_02_near.jpg"), shot=(48.0, 70.0, 2.4, 30.0), az=200.0, target=(-5.0, -8.0, 3.0), figure=False)
     rs.gamecam(obs, wb.out("family_station_03_mid_east.jpg"), shot=(80.0, 100.0, 2.0, 34.0), az=150.0, target=(2.0, -11.0, 3.0), figure=False)
 
 
 def main():
+    if "norender" in rs.ARGS:
+        return
     only = rs.ARGS.get("only", "station,viaduct").split(",")
     if "viaduct" in only:
         viaduct_scene()

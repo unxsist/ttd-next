@@ -1,0 +1,31 @@
+{
+ "id": "prop_life_beehives",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.2124,
+   -0.428,
+   -0.0529
+  ],
+  "max": [
+   1.4044,
+   0.5459,
+   0.9869
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1543,
+ "materials": [
+  "m_prop_life_beehives",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 776492,
+ "problems": [],
+ "notes": "",
+ "about": "two white hives with gabled roofs and a straw skep on a stool"
+}

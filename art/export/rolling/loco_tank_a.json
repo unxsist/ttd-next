@@ -145,7 +145,7 @@
    2.88
   ]
  },
- "tris": 40980,
+ "tris": 41766,
  "materials": [
   "m_paint_black",
   "m_paint_red",
@@ -162,11 +162,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 2767756,
+ "bytes": 2904520,
  "problems": [],
  "notes": "0-6-0 side tank, inside cylinders: the three coupled wheelsets share one mesh, and one coupling rod a side spans all three crank pins. Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). steam_* are the drain cocks between the frames at the front. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 9.0,
- "tris_all_parts_drawn": 73464,
+ "tris_all_parts_drawn": 74250,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [

@@ -36,7 +36,7 @@
    9.1784
   ]
  },
- "tris": 36622,
+ "tris": 37282,
  "materials": [
   "m_stone_rubble",
   "m_plaster",
@@ -52,7 +52,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 33990772,
+ "bytes": 34169908,
  "problems": [],
  "notes": "Stone farmhouse with a sagging clay roof, a timber porch and a hedged front garden. Anchors: door, chimney_a, chimney_b. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "footprint_m": [

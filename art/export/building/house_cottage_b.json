@@ -31,7 +31,7 @@
    8.7865
   ]
  },
- "tris": 27950,
+ "tris": 31496,
  "materials": [
   "m_plaster",
   "m_paint",
@@ -46,7 +46,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 27348136,
+ "bytes": 27678480,
  "problems": [],
  "notes": "Cream-plaster cottage with sage shutters and a half-hipped roof. Hedge boundary. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

@@ -1,0 +1,84 @@
+# game/: the Unreal project (Waybill)
+
+Unreal Engine 5.8, C++ only, no Blueprint logic and no level assets: the world is built in code
+on the engine's empty map from the simulation's data. Everything here is text; binary content
+is generated on the build PC under `Content/Generated` (not in git).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `Source/WaybillCore/` | The simulation (`core/`, compiled through `Private/WbCoreUnity.cpp`) and its engine-side shell: `FWbSimBridge` (the renderer's only door to the simulation), `FWbSimThread`, `FWbMapData`, the stand-in map |
+| `Source/Waybill/` | The game: terrain, water, sky and seasons, objects, trains, camera, director, capture |
+| `Tools/Editor/` | Headless editor Python: `build_materials.py`, `import_assets.py`, `content_lib.py` |
+| `Tools/Pc/` | PowerShell that runs on the build PC: build, package, run, editor-python, Smart App Control workaround |
+| `Content/Data/` | Plain text the game reads at run time: `tune.txt` (the look), `shots/*.txt` (shot lists). `content/` and `assets.json` are copied or written there on the build PC |
+| `Tune/` | Look variants to try with `--tune` |
+| `Config/` | Renderer and project settings |
+
+## The loop (from the small machine; the build PC awake)
+
+```sh
+tools/buildpc/ue-cycle.sh <label> shots 0 --editor                 # sync, compile, one still per shot of the default list (about a minute)
+tools/buildpc/ue-cycle.sh <label> shots 0 --editor --tune game/Tune/x.txt      # the same with a look variant
+tools/buildpc/ue-cycle.sh <label> shots 0 --editor -shotlist=seasons          # another shot list from Content/Data/shots
+tools/buildpc/ue-cycle.sh <label> capture 0 -shotlist=valley_year  # sync, compile, PACKAGE, record the list to video
+tools/buildpc/ue-cycle.sh <label> perf 30 --no-package             # frame statistics from the packaged build already there
+tools/buildpc/ue-cycle.sh gallery shots 0 --editor -gallery        # every imported asset, one still each
+
+tools/buildpc/ue-build.sh                 # sync and compile the editor target (errors only)
+tools/buildpc/ue-materials.sh             # rebuild every master material from build_materials.py
+tools/buildpc/ue-editor-python.sh game/Tools/Editor/import_assets.py     # import new or changed art exports
+tools/buildpc/ue-package.sh               # the packaged game: C:\Games\Waybill\Windows\Waybill.exe
+```
+
+- `--editor` runs the uncooked project with the editor binary: no cook, right for look work, wrong
+  for performance numbers. Without it the cycle packages (minutes) unless `--no-package`.
+- Results: the video and frames stay on the build PC in `C:\ttd\captures\<label>\`; the script pulls
+  `sheet.jpg` (contact sheet), `report.json`, `summary.txt` (our log lines and errors) into
+  `game/Saved/cycles/<label>/`. `--pull <shot name>` (or `--pull all`) also fetches full-size stills.
+- Uncommitted changes under `game/` are shipped with the commit, so a tweak does not need a
+  commit to be tried.
+- A second checkout on the build PC for long jobs (asset imports) or a second engineer: see the top of
+  `tools/buildpc/ue-common.sh`.
+
+## Start options
+
+| | |
+|---|---|
+| `-wbmode=capture\|perf\|shots` | automated run (set by `ue-cycle.sh`), with `-wbseconds`, `-wbfps`, `-wbout` |
+| `-shotlist=<name>`, `-shots=<file>` | shot list from `Content/Data/shots`, or any file |
+| `-director` | play the shot list in an interactive session |
+| `-tune=<file>` | look overrides for this run (`Content/Data/tune.txt` is always read first) |
+| `-season=0.5`, `-seasonrun=60` | start season (0 spring, 0.25 summer, 0.5 autumn, 0.75 winter); let the year run, seconds per year |
+| `-gallery`, `-gallery=<prefix>` | the asset gallery instead of the map |
+| `-markers` | draw objects whose asset does not exist yet as plain boxes |
+| `-debugtrack` | plain rails and ballast along the track centre lines (until the track kit is in) |
+| `-notrains`, `-speed=4`, `-standin`, `-map=<name>` | simulation options (`docs/spikes/05-sim-bridge.md`) |
+
+Console: `wb.Season <0..1> [seconds]`, `wb.SeasonRun <seconds per year>`, `wb.Set <key> <value>`
+(any tuning value, live), `wb.TerraformTest [steps]`.
+
+Camera (interactive): drag with the left or middle button to pan, right button to rotate and
+tilt, wheel to zoom, WASD or arrows to pan, Q and E to rotate, R and F to tilt, Z and X to zoom,
+Shift for speed, Home for the default view.
+
+## Notes that save time
+
+- **Coordinates.** Map and Blender space are the same (metres, x east, y north, z up). Unreal is
+  `(x, -y, z) * 100`. `Wb::ToUE`, `FWbAssets::AssetToUE`, `AWbTrains::ToTransform`.
+  `docs/spikes/asset-import.md`.
+- **The look is data.** Every number worth arguing about is read through `FWbTune` and can be
+  overridden in `Content/Data/tune.txt`, per run with `--tune`, or live with `wb.Set`. A line
+  `cvar.<name> = value` sets a console variable. The values in effect are written to
+  `tune-used.txt` next to every run.
+- **Materials are built from scratch every time** (`Tools/Pc/build-materials.ps1` deletes the
+  old ones first: rebuilding a material function in place leaves stale nodes).
+- **Smart App Control** is on on the build PC and sometimes refuses a freshly built DLL or exe. The
+  build scripts detect that and rebuild with changed content (`Tools/Pc/trust.ps1`); the
+  symptom, if it ever gets through, is "module could not be loaded" or error 4551.
+- **A busy the build PC.** Unreal's compilers, shader workers and background mesh builds run at low
+  priority and get nothing while other jobs fill the cores. The scripts put our own processes
+  at normal priority. Performance numbers are only valid when nothing else renders: `buildpc probe`
+  first.
+- Spike notes: `docs/spikes/`. Review images: `docs/review/ue/`.

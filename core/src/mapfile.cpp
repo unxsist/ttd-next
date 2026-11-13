@@ -272,8 +272,13 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             i32 rot = 0;
             u32 variant = 0;
             if (type < 0) return ld.fail("unknown object id");
-            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !parse_i32(ln[4], rot) || !parse_u32(ln[5], variant)) return ld.fail("object needs: id x-mm y-mm rotation variant");
-            if (!ld.run(cmd::place_object(type, x, y, rot, static_cast<i32>(variant)))) return false;
+            // rotation: quarter turns, or "q+f" with f sixty-fourths of a quarter turn more.
+            i32 fine = 0;
+            const std::string_view turn = ln[4];
+            const std::size_t plus = turn.find('+');
+            const bool turn_ok = plus == std::string_view::npos ? parse_i32(turn, rot) : (parse_i32(turn.substr(0, plus), rot) && parse_i32(turn.substr(plus + 1), fine));
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !turn_ok || !parse_u32(ln[5], variant)) return ld.fail("object needs: id x-mm y-mm rotation variant");
+            if (!ld.run(cmd::place_object(type, x, y, rot, static_cast<i32>(variant), fine))) return false;
         } else if (k == "track") {
             i32 x = 0;
             i32 y = 0;
@@ -622,7 +627,7 @@ void map_save_text(const World& world, std::string& out) {
         out += "\n";
     }
 
-    out += "\n# object id x-mm y-mm rotation variant\n";
+    out += "\n# object id x-mm y-mm rotation variant   (rotation: quarter turns, or q+f with f 64ths of a quarter turn more)\n";
     for (u32 i = 0; i < m.objects.slot_count(); ++i) {
         if (!m.objects.alive_at(i)) continue;
         const MapObject& o = m.objects.at(i);
@@ -634,6 +639,10 @@ void map_save_text(const World& world, std::string& out) {
         append_int(out, o.y_mm);
         out += " ";
         append_int(out, o.rot);
+        if (o.fine != 0) {
+            out += "+";
+            append_int(out, o.fine);
+        }
         out += " ";
         append_int(out, o.variant);
         out += "\n";

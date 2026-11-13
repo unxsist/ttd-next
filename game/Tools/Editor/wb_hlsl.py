@@ -51,7 +51,7 @@ float edge = lerp(1.04, 0.34, Snow);
 float cover = saturate((up - edge) / 0.14 + (n - 0.5) * 2.2 * (1.0 - Snow));
 cover *= saturate(Snow * 5.0) * saturate(Scale);
 // A little of the surface shows through thin snow; deep snow is clean and slightly blue in its own shade.
-float3 snowCol = lerp(float3(0.80, 0.85, 0.93), float3(0.93, 0.95, 0.98), saturate(up * 1.2 - 0.2 + (n - 0.5) * 0.2));
+float3 snowCol = lerp(float3(0.66, 0.72, 0.82), float3(0.80, 0.82, 0.85), saturate(up * 1.2 - 0.2 + (n - 0.5) * 0.3));
 ORough = lerp(Rough, 0.62 + 0.12 * n, cover);
 ONormal = normalize(lerp(N, SN, cover * 0.85));
 OSnow = cover;
@@ -65,14 +65,21 @@ return lerp(Base, snowCol, cover);
 # Returns rgb; extra output OMask (opacity mask, 1 = leaf present).
 SEASON_FOLIAGE = FN + r"""
 float3 tint = lerp(Tint1, Tint2, smoothstep(0.25, 0.75, Rnd));
-// Each tree turns at its own pace: a random tree is a little ahead or behind.
-float3 col = Base * lerp(tint, float3(1, 1, 1), Evergreen);
 float cell = fn.noise3(WP * (1.0 / 22.0));
 float speck = fn.noise3(WP * (1.0 / 6.0));
-float bl = saturate(Blossom * 1.25 - Rnd * 0.25) * CanBlossom;
-col = lerp(col, float3(0.96, 0.90, 0.88), bl * smoothstep(0.30, 0.55, speck) * 0.92);
-// Leaves drop in clumps: a cell of the crown is there or it is not.
-float leaf = lerp(saturate(Leaf * 1.35 - Rnd * 0.35), 1.0, Evergreen);
-OMask = cell * 0.8 + speck * 0.2 < leaf * 1.02 - 0.01 ? 1.0 : 0.0;
+float3 col = Base;
+if (CanBlossom > 0.5)
+{
+    // A blossom layer: its own mesh, there only while the trees flower, coming and going in specks.
+    float bl = saturate(Blossom * 1.25 - Rnd * 0.25);
+    OMask = speck * 0.65 + cell * 0.35 < bl * 1.04 - 0.02 ? 1.0 : 0.0;
+}
+else
+{
+    col = Base * lerp(tint, float3(1, 1, 1), Evergreen);
+    // Leaves drop in clumps, each tree at its own pace: a cell of the crown is there or it is not.
+    float leaf = lerp(saturate(Leaf * 1.35 - Rnd * 0.35), 1.0, Evergreen);
+    OMask = cell * 0.8 + speck * 0.2 < leaf * 1.02 - 0.01 ? 1.0 : 0.0;
+}
 return col;
 """

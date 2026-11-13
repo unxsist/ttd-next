@@ -10,8 +10,8 @@
    -0.0122
   ],
   "max": [
-   0.4617,
-   0.1936,
+   0.4616,
+   0.192,
    1.7374
   ]
  },
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 968968,
+ "bytes": 1006392,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
  "about": "a railway porter in a waistcoat with rolled sleeves and a peaked cap, one hand on his sack truck",

@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2148948,
+ "bytes": 2135384,
  "problems": [],
  "notes": "Post-and-wire lineside fence, 8 m along X (x = -4 to 4), tiles end to end. The wires are on the -Y face of the posts: that side faces the railway.",
  "tiles_along": "X",

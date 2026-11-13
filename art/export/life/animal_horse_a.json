@@ -1,0 +1,30 @@
+{
+ "id": "animal_horse_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4462,
+   -1.3536,
+   -0.02
+  ],
+  "max": [
+   0.4464,
+   1.4156,
+   2.0945
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2950,
+ "materials": [
+  "m_animal_horse_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 963820,
+ "problems": [],
+ "notes": "A draught horse standing in harness (collar, hames, pad, breeching). Faces -Y; origin on the ground under the middle of the body: put it on a vehicle's `hitch` anchor.",
+ "about": "a bay draught horse standing in harness"
+}

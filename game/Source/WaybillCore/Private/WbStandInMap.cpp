@@ -197,7 +197,8 @@ namespace wbstandin
 		for (int x = 43; x <= 63; ++x) { set(x, 10, Ground::LaneDirt); field[m.tile(x, 10)] = 0; }   // the poplar road east
 
 		// --- Objects. Ids follow the asset contract; most do not exist yet and draw as marker boxes.
-		auto add = [&](const char* id, float x, float y, float bearing, float scale, uint32_t seed, int w = 0, int h = 0)
+		auto pick = [](const char* base, uint32_t count, uint32_t seed) { return std::string(base) + char('a' + seed % count); };
+		auto add = [&](const std::string& id, float x, float y, float bearing, float scale, uint32_t seed, int w = 0, int h = 0)
 		{
 			Object o; o.id = id; o.x = x; o.y = y; o.bearing = bearing; o.scale = scale; o.seed = seed; o.w = uint8_t(w); o.h = uint8_t(h);
 			m.objects.push_back(o);
@@ -217,17 +218,17 @@ namespace wbstandin
 					for (int i = 0; i < count; ++i)
 					{
 						const bool conifer = tile_h(x, y) > 11.5f + 2.0f * rnd(s, uint32_t(i), 3);
-						add(conifer ? "tree_conifer_a" : "tree_broadleaf_a", (x + rnd(s, uint32_t(i), 1)) * T, (y + rnd(s, uint32_t(i), 2)) * T,
+						add(pick(conifer ? "tree_spruce_" : "tree_oak_", 3, hash(s, uint32_t(i), 9)), (x + rnd(s, uint32_t(i), 1)) * T, (y + rnd(s, uint32_t(i), 2)) * T,
 							rnd(s, uint32_t(i), 4) * 360.0f, 0.8f + 0.45f * rnd(s, uint32_t(i), 6), hash(s, uint32_t(i)));
 					}
 				}
 				else if (sd > 0.2f && sd < 1.5f && (s % 5) == 0)
 				{
-					add("tree_willow_a", (x + 0.5f) * T, (y + 0.5f) * T, rnd(s, 1) * 360.0f, 0.85f + 0.3f * rnd(s, 2), s);
+					add(pick("tree_willow_", 2, s >> 5), (x + 0.5f) * T, (y + 0.5f) * T, rnd(s, 1) * 360.0f, 0.85f + 0.3f * rnd(s, 2), s);
 				}
 				else if ((g == Ground::Grass || g == Ground::Meadow) && (s % 23) == 0 && !m.flat[m.tile(x, y)])
 				{
-					add("tree_broadleaf_a", (x + 0.3f + 0.4f * rnd(s, 1)) * T, (y + 0.3f + 0.4f * rnd(s, 2)) * T, rnd(s, 3) * 360.0f, 0.9f + 0.4f * rnd(s, 4), s);
+					add(pick("tree_oak_", 3, s >> 7), (x + 0.3f + 0.4f * rnd(s, 1)) * T, (y + 0.3f + 0.4f * rnd(s, 2)) * T, rnd(s, 3) * 360.0f, 0.9f + 0.4f * rnd(s, 4), s);
 				}
 			}
 		}
@@ -238,9 +239,9 @@ namespace wbstandin
 			{
 				const uint8_t f = field[m.tile(x, y)];
 				if (f != field[m.tile(x - 1, y)] && (f || field[m.tile(x - 1, y)]) && hash(uint32_t(x), uint32_t(y), 91) % 7 != 0)
-					add("hedge_a", x * T, (y + 0.5f) * T, 90.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 92));
+					add(pick("hedge_8m_", 2, hash(uint32_t(x), uint32_t(y), 95)), x * T, (y + 0.5f) * T, 180.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 92));
 				if (f != field[m.tile(x, y - 1)] && (f || field[m.tile(x, y - 1)]) && hash(uint32_t(x), uint32_t(y), 93) % 7 != 0)
-					add("hedge_a", (x + 0.5f) * T, y * T, 180.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 94));
+					add(pick("hedge_8m_", 2, hash(uint32_t(x), uint32_t(y), 96)), (x + 0.5f) * T, y * T, 90.0f, 1.0f, hash(uint32_t(x), uint32_t(y), 94));
 			}
 		}
 		for (int y = 26; y <= 29; ++y)
@@ -248,18 +249,18 @@ namespace wbstandin
 			{
 				if (m.is_water(x, y) || water_sd(x + 0.5f, y + 0.5f) < 1.0f) { continue; }
 				m.ground[m.tile(x, y)] = uint8_t(Ground::Garden);
-				add("tree_fruit_a", (x + 0.5f) * T, (y + 0.5f) * T, rnd(uint32_t(x), uint32_t(y), 8) * 360.0f, 0.9f + 0.2f * rnd(uint32_t(x), uint32_t(y), 9), hash(uint32_t(x), uint32_t(y), 10));
+				add(pick("tree_apple_", 2, hash(uint32_t(x), uint32_t(y), 11)), (x + 0.5f) * T, (y + 0.5f) * T, rnd(uint32_t(x), uint32_t(y), 8) * 360.0f, 0.9f + 0.2f * rnd(uint32_t(x), uint32_t(y), 9), hash(uint32_t(x), uint32_t(y), 10));
 			}
-		for (int x = 44; x <= 63; ++x) { add("tree_poplar_a", (x + 0.5f) * T, 11.15f * T, 0.0f, 0.9f + 0.25f * rnd(uint32_t(x), 12), hash(uint32_t(x), 13)); }
+		for (int x = 44; x <= 63; ++x) { add(pick("tree_poplar_", 2, hash(uint32_t(x), 14)), (x + 0.5f) * T, 11.15f * T, 0.0f, 0.9f + 0.25f * rnd(uint32_t(x), 12), hash(uint32_t(x), 13)); }
 
 		// Buildings: marker footprints until the village kit exists.
-		add("station_a", 31.0f * T, 9.0f * T + 4.0f, 180.0f, 1.0f, 1, 3, 1);
+		add("station_building_a", 31.0f * T, 9.0f * T + 4.0f, 180.0f, 1.0f, 1, 2, 1);
 		add("church_a", 36.5f * T, 20.5f * T, 180.0f, 1.0f, 2, 2, 3);
 		add("mill_tower_a", 8.5f * T, 41.5f * T, 135.0f, 1.0f, 3, 1, 1);
 		m.flat[m.tile(8, 41)] = 1;
 		add("barn_a", 29.5f * T, 42.5f * T, 90.0f, 1.0f, 4, 2, 1);
 		add("barn_a", 52.5f * T, 21.5f * T, 0.0f, 1.0f, 5, 2, 1);
-		static const char* houses[] = { "house_a", "house_b", "house_c", "house_terrace_a", "shop_a", "inn_a" };
+		static const char* houses[] = { "house_cottage_a", "house_cottage_b", "house_cottage_c", "house_terrace_a", "house_terrace_b", "house_timber_a", "house_villa_a", "house_corner_a" };
 		for (int y = 12; y <= 23; y += 2)
 		{
 			for (int x = 23; x <= 41; x += 2)
@@ -267,7 +268,7 @@ namespace wbstandin
 				if (Ground(m.ground[m.tile(x, y)]) != Ground::Garden) { continue; }
 				const uint32_t s = hash(uint32_t(x), uint32_t(y), 55);
 				if (s % 4 == 0 || (x >= 35 && x <= 38 && y >= 19 && y <= 22)) { continue; }
-				add(houses[s % 6], (x + 0.5f) * T, (y + 0.5f) * T, float((s >> 8) % 4) * 90.0f, 1.0f, s, 1, 1);
+				add(houses[s % 8], (x + 0.5f) * T, (y + 0.5f) * T, float((s >> 8) % 4) * 90.0f, 1.0f, s, 1, 1);
 			}
 		}
 		// --- Backdrop: rolling land out to about 2 km, hills rising toward the horizon, the river

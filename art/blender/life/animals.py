@@ -351,10 +351,9 @@ def build_bird(wings_up=True):
 
 # ---------------------------------------------------------------- the builds
 
-def sculpt_asset(asset_id, high, tris, notes, extra=None, tex=512, ground=True, review_fig=True, debug=False, anchors=None):
+def sculpt_asset(asset_id, high, tris, notes, extra=None, tex=512, ground=True, review_fig=True, debug=False, anchors=None, weather=1.0):
     low = C.game_mesh(high, tris, asset_id)
-    ob = C.finish(asset_id, "life", low, [high], sculpt=True, tex=tex, notes=notes, extra=extra, ground=ground, anchors=anchors)
-    shapes.remove(high)
+    ob = C.finish(asset_id, "life", low, [high], sculpt=True, tex=tex, notes=notes, extra=extra, ground=ground, anchors=anchors, weather=weather, foot="none")
     if debug:
         C.rig.render_view([ob], C.wb.out("debug", asset_id + "_a.png"), az=215, el=14, res=900)
         C.rig.render_view([ob], C.wb.out("debug", asset_id + "_b.png"), az=110, el=14, res=900)
@@ -389,7 +388,7 @@ def main():
                                       {"about": "a bay draught horse walking in harness", "pose_set": "animal_horse_b", "pose_index": i}, debug=dbg and i == 1)
     if C.only("animal_duck_a"):
         built["animal_duck_a"] = sculpt_asset("animal_duck_a", build_duck(), 700, "A mallard drake afloat. The origin is at the waterline (z = 0); the hull goes 4 cm below it. Faces -Y.",
-                                              {"about": "a swimming duck", "waterline": 0.0}, tex=256, ground=False, debug=dbg)
+                                              {"about": "a swimming duck", "waterline": 0.0}, tex=256, ground=False, debug=dbg, weather=0.0)
     for i, up in ((1, True), (2, False)):
         aid = f"animal_bird_a_{i}"
         if C.only(aid):

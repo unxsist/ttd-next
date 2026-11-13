@@ -34,7 +34,7 @@ Blender runs on the build PC. Exports go to `%TTD_EXPORT%` (`C:\ttd\export`):
 ```
 
 Categories: `rolling`, `track`, `building`, `nature`, `prop`, `life`. Asset ids are
-`snake_case`, unique across categories, prefixed by kind: `loco_`, `wagon_`, `coach_`,
+`snake_case`, unique across categories, prefixed by kind: `loco_`, `tender_`, `wagon_`, `coach_`,
 `track_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
 
 Each area has one entry point that rebuilds everything it owns:
@@ -74,15 +74,35 @@ All positions are Blender metres relative to the parent origin. Part kinds in us
 | Kind | Motion | Origin of the part |
 |---|---|---|
 | `wheelset` | Spins about the X axis by distance travelled / radius | Axle centre |
-| `coupling_rod` | Stays level, travels on a circle of `crank_radius` in the YZ plane, in step with the drivers. Left and right are 90 degrees apart (`phase_deg`) | The crank pin position when the pin is straight down |
-| `crosshead` | Slides along Y by `crank_radius * sin(wheel angle + phase)`. Includes the piston rod | Its position at mid stroke |
+| `coupling_rod` | Stays level, travels on a circle of `crank_radius` in the YZ plane, in step with the drivers | The crank pin position when the pin is straight down (axle height minus `crank_radius`) |
+| `crosshead` | Slides along Y with the exact slider-crank motion (see below). Includes the piston rod | Its position at mid stroke |
 | `connecting_rod` | Small end rides with the crosshead, big end follows the driving crank pin; give `length` and `pin_axle_at` (the driving axle centre) | The small end (crosshead pin) at mid stroke |
 | `bogie` | Yaws to follow the track; carries its own wheelsets | Pivot centre at rail top |
 | `rotor` | Spins about the stated `axis` (windmill sails, water wheel, weather vane) | Hub centre |
 | `foliage` | Shown, tinted, thinned and hidden by season | Same origin as the tree |
 
+Conventions for moving parts, settled by the rolling stock (`art/blender/rolling/`, whose
+`kit.pose()` is the reference implementation and whose sidecar `notes` carry the exact formulas):
+
+- **Sides.** `left` is -X and `right` is +X in Blender. With the nose at -Y that makes "left"
+  the crew's right hand; the words name the axis side, nothing else.
+- **Wheel angle** `a` is distance travelled divided by wheel radius, positive about Blender +X
+  when running toward -Y. The right (+X) crank leads the left by 90 degrees (`phase_deg`).
+- **Crosshead travel** is the exact slider-crank, not `r sin(a)` alone: with crank radius `r`
+  and connecting rod length `L`, the offset from mid stroke along the cylinder axis is
+  `r cos(a) + sqrt(L^2 - (r sin(a))^2) - L`, with `a` measured from the crank pointing at the
+  cylinder. The first-order form leaves the big end about 3 cm off its pin.
+- **Bogies** carry their wheelsets nested under the bogie's own entry, with positions relative
+  to the bogie pivot.
+- **Shared part meshes** are allowed and listed in the sidecar (`shared_part_meshes`): both
+  coaches use one bogie and one wheelset mesh, all wagons one wheelset.
+- **Coupling.** A vehicle's `length` is the distance between its coupling planes at
+  +/- length / 2, at z = 1.05 m. Put neighbours' planes together.
+- Extra sidecar fields in use: `axles`, `bogie_pivots`, `rigid_span`, `material_params`.
+
 Anchors are named points for effects and attachment: `smoke`, `steam_*`, `whistle`,
-`chimney_*`, `door`, `coupler_front`, `coupler_rear`, `light_*`, `platform_edge_*`.
+`safety_valve`, `chimney_*`, `door`, `coupler_front`, `coupler_rear`, `light_*`, `firebox_glow`,
+`coal`, `platform_edge_*`.
 
 ## Materials and textures
 
@@ -95,11 +115,12 @@ materials by **slot name prefix**:
 | `m_` | Opaque surface. Gets snow on upward faces in winter, wetness later |
 | `glass_` | Window glass: reflective, dark interior, no snow |
 | `foliage_` | Leaves and grass: season tint and thinning, soft fuzzy shading, two-sided |
-| `emit_` | Lit lamp or firebox: base colour is the emission |
+| `emit_` | Lit lamp or firebox: base colour is the emission (`emit_tail` is a red tail lamp) |
 | `nosnow_` | Opaque, never takes snow (undersides, wheels, running gear, water) |
 
 - Vertex colour, if present: RGB multiplies base colour (baked ambient occlusion and tint),
-  A is wind sway for foliage (0 = rigid). Leave it out if unused.
+  A is wind sway for foliage (0 = rigid). **Alpha is never opacity**; the importer must not
+  treat it as such. Leave vertex colour out if unused.
 - Texel density: about 256 px/m on hero rolling stock, 128 px/m on buildings and trees,
   64 px/m on large simple surfaces. At most 2048 x 2048 per texture, at most two texture sets
   per asset. Prefer tiling and trim textures shared across a kit.
@@ -110,7 +131,7 @@ materials by **slot name prefix**:
 
 Meshes are imported with Nanite, so use real geometry for bevels, panel lines, rivets worth
 seeing, roof tile courses and window reveals rather than leaning on normal maps. Guideline
-ceilings: hero locomotive 250k triangles, wagon 80k, building 60k, tree 40k, prop 8k,
+ceilings: hero locomotive 250k triangles, coach 150k (bogies included), wagon 80k, building 60k, tree 40k, prop 8k,
 figure or animal 3k. Curved surfaces must not show facets at 10 m. No interior faces, no
 overlapping coplanar faces (they flicker), closed where it can be seen.
 

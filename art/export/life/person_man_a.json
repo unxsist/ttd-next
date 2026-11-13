@@ -7,12 +7,12 @@
   "min": [
    -0.2049,
    -0.2333,
-   -0.012
+   -0.0124
   ],
   "max": [
-   0.3663,
-   0.1902,
-   1.8025
+   0.3625,
+   0.1914,
+   1.8221
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 816344,
+ "bytes": 871432,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
  "about": "a man in a charcoal three-piece suit and a bowler, one hand in his pocket",

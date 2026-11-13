@@ -290,10 +290,14 @@ WB_TEST(sim_facade_is_safe_across_threads) {
             ++reads;
         }
     });
+    while (reads.load() == 0) std::this_thread::yield(); // let the reader get going first
     for (int i = 0; i < 3000; ++i) {
         if (i == 1000) sim.submit(cmd::build_track(40, 40, piece_bit(kPieceNS)));
         if (i == 2000) sim.submit(cmd::set_name(0, 0, "Renamed"));
         sim.step(1);
+        // A real front end sleeps between ticks; without a pause the reader could be kept
+        // waiting for the world lock for as long as this loop runs.
+        if (i % 8 == 0) std::this_thread::yield();
     }
     stop = true;
     reader.join();

@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.4782,
-   -4.0165,
+   -0.4322,
+   -4.0317,
    -0.3545
   ],
   "max": [
-   0.4608,
-   4.0201,
+   0.4827,
+   3.9855,
    1.623
   ]
  },
@@ -33,14 +33,14 @@
    0.75
   ]
  },
- "tris": 2397,
+ "tris": 3806,
  "materials": [
   "m_bark_hedge",
   "m_timber_gate"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11004048,
+ "bytes": 11247000,
  "problems": [],
  "notes": "Hedgerow segment, 8 m along Y (y = -4 to +4), about 1.2 m wide and 1.6 m high. Segments overlap their neighbours by 15 cm at each end, so a row needs no end caps. The gap holds a five-bar field gate on its own slot m_timber_gate (anchor gate_centre).",
  "tree": "hedge_gap_8m",

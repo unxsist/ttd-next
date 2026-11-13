@@ -17,14 +17,14 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 22678,
+ "tris": 24434,
  "materials": [
   "m_track_ballast",
   "m_track_trim"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 14853476,
+ "bytes": 15087348,
  "problems": [],
  "notes": "Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO.",
  "rail_top": 0.45,
@@ -35,6 +35,8 @@
  "bend_loop_spacing": 0.25,
  "bed_width_top": 3.4,
  "bed_width_base": 4.6,
+ "bed_left": "plain",
+ "bed_right": "plain",
  "sleeper_ys": [
   0.3333,
   1.0,

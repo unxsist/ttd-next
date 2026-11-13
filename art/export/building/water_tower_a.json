@@ -1,0 +1,45 @@
+{
+ "id": "water_tower_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.4825,
+   -2.4824,
+   -0.1318
+  ],
+  "max": [
+   2.54,
+   2.4817,
+   9.6094
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "water_out": [
+   -1.0,
+   -2.3,
+   0.45
+  ]
+ },
+ "tris": 17845,
+ "materials": [
+  "m_ashlar_trim",
+  "m_paint_timber",
+  "glass_window",
+  "m_brass",
+  "m_brick",
+  "m_iron_paint",
+  "nosnow_paint",
+  "glass_water"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 12513336,
+ "problems": [],
+ "notes": "Water tower, 1 x 1 tile: brick tower, bolted iron panel tank open to the sky (the water is the glass_water slot). The delivery pipe comes down the -Y (track) side: anchor water_out, for a water crane's supply. Vertex colour RGB is tint and must multiply base colour."
+}

@@ -256,7 +256,7 @@ def build_church(seed=3):
     g.push(fr_door)
     arch = pt.arch_points(1.7, "point", 1.35)
     outline = [(-0.85, 0.0), (0.85, 0.0)] + [(-0.85 + s, 2.0 + dz) for s, dz in reversed(arch)]
-    g.add([(x, 0.3, z) for x, z in outline], [tuple(range(len(outline)))], "m_timber", (0.75, 0.68, 0.6), uv=[(x, z) for x, z in outline])
+    g.add([(x, 0.3, z) for x, z in outline], [tuple(range(len(outline)))], "m_timber", (1.0, 0.9, 0.78), uv=[(x, z) for x, z in outline])
     for i in range(1, 8):
         x = -0.85 + 1.7 * i / 8
         g.box((x - 0.008, 0.285, 0.0), (x + 0.008, 0.3, 2.0 + 1.35 * max(0.0, 1 - abs(x) / 0.85) ** 0.7 - 0.05), "m_paint", (0.05, 0.04, 0.03))

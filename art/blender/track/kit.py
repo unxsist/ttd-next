@@ -33,6 +33,7 @@ import asset_textures as tex  # noqa: E402
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(lib.ROOT, "art", "work", "track")
 TODAY = "2026-11-12"
+WEATHER = "noweather" not in ARGS       # the track's authored stains (plain.bed_weather, sleepers, stones); --noweather builds the clean first line
 
 # ---------------------------------------------------------------- dimensions (metres)
 
@@ -74,8 +75,8 @@ STRIPS = [
     ("iron", 0.5, "iron", {"normal": 0.4, "rough": 0.78, "grade": "rust"}),
     ("paint", 0.1875, "iron", {"normal": 0.3, "rough": 0.45, "grade": "paint"}),
     ("steel", 0.125, "steel", {"normal": 0.35, "rough": 0.3, "metal": 1.0}),
-    ("white", 0.375, "paint_white", {"normal": 0.9, "rough": 0.62}),
-    ("red", 0.125, "paint_white", {"normal": 0.9, "rough": 0.55, "grade": "red"}),
+    ("white", 0.375, "paint_white", {"normal": 0.4, "rough": 0.62}),
+    ("red", 0.125, "paint_white", {"normal": 0.4, "rough": 0.55, "grade": "red"}),
     ("endgrain", 0.5, "endgrain", {"normal": 1.4, "rough": 0.9, "heal": False, "grade": "sleeper"}),
     ("brick", 0.375, "brick", {"normal": 1.3, "rough": 0.88, "heal": False, "within": True}),
 ]
@@ -459,6 +460,18 @@ def tint(ob, rgb):
     ca = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
     data = np.ones((len(me.vertices), 4), np.float32)
     data[:, :3] = np.asarray(rgb, np.float32)
+    ca.data.foreach_set("color", data.ravel())
+    return ob
+
+
+def tint_array(ob, rgb):
+    """A per-vertex tint: rgb is (N, 3). This is where the track's authored weathering lives (stains, oil, rust dust)."""
+    me = ob.data
+    if "tint" in me.color_attributes:
+        me.color_attributes.remove(me.color_attributes["tint"])
+    ca = me.color_attributes.new("tint", "FLOAT_COLOR", "POINT")
+    data = np.ones((len(me.vertices), 4), np.float32)
+    data[:, :3] = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
     ca.data.foreach_set("color", data.ravel())
     return ob
 

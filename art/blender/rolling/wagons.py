@@ -49,14 +49,15 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
         cuts[1:-1] += rng.uniform(-0.006, 0.006, n - 1)
         for k in range(n):
             sl = odd[1] if (odd and odd[0] == k) else slot     # one plank replaced and not yet painted
-            objs.append(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26,
-                                 cuts=None))
+            objs.append(rs.set_tone(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name,
+                                             grid=0.26, cuts=None), rng.uniform(0.0, 0.16)))
     else:
         n = max(1, int(round((a1 - a0) / pitch)))
         cuts = np.linspace(a0, a1, n + 1)
         cuts[1:-1] += rng.uniform(-0.008, 0.008, n - 1)
         for k in range(n):
             lo, hi = cuts[k] + 0.0006, cuts[k + 1] - 0.0006
+            tone_k = rng.uniform(0.0, 0.14)
             spans = [(b0, b1)]
             for (ha0, ha1, hb0, hb1) in holes:
                 if ha0 - 1e-6 < (lo + hi) / 2 < ha1 + 1e-6:
@@ -68,7 +69,7 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
                             nxt.append((max(hb1, s0), s1))
                     spans = nxt
             for (s0, s1) in spans:
-                objs.append(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26))
+                objs.append(rs.set_tone(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26), tone_k))
     return rs.join(objs, name, part or name)
 
 
@@ -137,11 +138,7 @@ def body_coal(seed=2):
     planks, h = 5, 0.90
     z1 = Z0 + h
     side = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks", seed=seed)
-    o.append(side)
-    # the other side has had its third plank replaced: new wood, not yet painted
-    side_l = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks_l", part="side_planks", seed=seed + 20, odd=(2, WD))
-    o.append(rs.mirror_x(side_l))
-    shapes.remove(side_l)
+    o += rs.both(side)
     for sy, fr in ((-1, "-Y"), (1, "+Y")):
         o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.05, X_BODY - 0.05, Z0, z1, h / planks, "a", GR, 0.065, name="end_planks", seed=seed + 3 + sy))
         for x in (-0.55, 0.55):   # end stanchions

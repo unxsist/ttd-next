@@ -63,7 +63,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 35293388,
+ "bytes": 35434736,
  "problems": [],
  "notes": "Coaching inn on 2 x 1 tiles: ochre plaster, old clay roof half-hipped at the east end, a carriage arch right through to the yard behind (open, 2.7 m wide), a hanging sign with a gilded sun and no lettering, a lit lantern over the arch (emit_window slot, anchor light_lantern). Anchors: door, chimney_a..c. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "footprint_m": [

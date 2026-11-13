@@ -1,0 +1,30 @@
+{
+ "id": "animal_sheep_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.258,
+   -0.6175,
+   -0.0504
+  ],
+  "max": [
+   0.2511,
+   0.6471,
+   0.9469
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2200,
+ "materials": [
+  "m_animal_sheep_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 925880,
+ "problems": [],
+ "notes": "Origin on the ground under the middle of the body; faces -Y.",
+ "about": "a sheep standing, head up"
+}

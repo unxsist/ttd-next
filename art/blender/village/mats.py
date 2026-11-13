@@ -30,12 +30,13 @@ def srgb(hexstr):
 SLOTS = {
     "m_brick_red": dict(tex="brick_red", world="brick_red", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#A8482F"), normal=1.2),
     "m_brick_buff": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#8F6A48"), normal=1.2),
+    "m_brick_lime": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#DDD0B0"), normal=1.2, mean="#E2D6B8", sat=0.45),   # limewashed brick
     "m_plaster": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=(0.85, 0.85, 0.85), normal=0.12, mean="#E9E5DC", sat=0.25),
     "m_stone_ashlar": dict(tex="stone_ashlar", world="limestone_ashlar", tile=2.4, rough=(0.9, -0.05, 0.03), flat=srgb("#D9CBA8"), normal=1.0),
     "m_stone_rubble": dict(tex="stone_rubble", world="stone_rubble", tile=2.4, rough=(0.92, -0.05, 0.03), flat=srgb("#B9AE96"), normal=1.3),
     "m_roof_clay": dict(tex="roof_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#B5552E"), normal=0.15, mean="#B0563A"),
     "m_roof_slate": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#5E6A78"), normal=0.35),
-    "m_timber": dict(tex="timber", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#4A3526"), normal=0.5),
+    "m_timber": dict(tex="timber", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#6A4A32"), normal=0.5, mean="#6A4A32"),
     "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#9A948A"), normal=1.4),
     "m_paint": dict(tex=None, tile=1.0, rough=0.42, flat=(1, 1, 1)),              # satin painted wood and iron; colour from the tint
     "m_matte": dict(tex=None, tile=1.0, rough=0.9, flat=(1, 1, 1)),               # canvas, lead, soil, clay pots: matte, colour from the tint
@@ -92,9 +93,9 @@ def prepare_textures(size=1024, verbose=True):
             paths = {"a": os.path.join(WORLD, t["files"]["albedo"]), "n": os.path.join(WORLD, t["files"]["normal"]), "orm": os.path.join(WORLD, t["files"]["orm"])}
             if s.get("mean") or s.get("sat") is not None:
                 # same surface, levelled to a neutral so the vertex tint decides the colour (plaster, dressed stone)
-                out = os.path.join(WORK, f"world_{wname}_a.png")
+                out = os.path.join(WORK, f"world_{slot}_a.png")
                 st = os.stat(paths["a"])
-                tag = os.path.join(WORK, f"world_{wname}.txt")
+                tag = os.path.join(WORK, f"world_{slot}.txt")
                 key = f"{st.st_size}:{s.get('mean')}:{s.get('sat')}"
                 if not (os.path.exists(out) and os.path.exists(tag) and open(tag).read() == key):
                     lin = img.to_lin(img.load(paths["a"])[..., :3])
@@ -121,8 +122,8 @@ def prepare_textures(size=1024, verbose=True):
             continue
         st = os.stat(src)
         key = f"{st.st_size}:{size}:{s.get('mean')}:{s.get('sat')}:{s['rough']}:{s.get('normal')}:{s['tile']}:v4"
-        meta_path = os.path.join(WORK, name + ".json")
-        paths = {k: os.path.join(WORK, f"{name}_{k}.png") for k in ("a", "n", "orm")}
+        meta_path = os.path.join(WORK, slot + ".json")
+        paths = {k: os.path.join(WORK, f"{slot}_{k}.png") for k in ("a", "n", "orm")}
         meta = None
         if os.path.exists(meta_path) and all(os.path.exists(p) for p in paths.values()):
             with open(meta_path) as f:

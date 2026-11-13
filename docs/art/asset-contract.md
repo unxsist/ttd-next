@@ -161,6 +161,41 @@ An animated asset `<id>` exports to `life/`:
 list them here. Things carried (a suitcase, a basket, a flag) are part of the mesh. Wheels of
 carts and barrows stay separate `wheelset` parts as above.
 
+**As built** (life artist, 2026-11-13; `art/blender/life/`: `rig.py` bakes, `actors.py` people,
+`herd.py` animals, `washing.py`; `playback.py` reads the exported files back the way the engine
+will and films them). Where the build adds to or departs from the text above:
+
+- **Names added:** people `run` (the children), `drive` (the carter on his seat, hands on the
+  reins); the dog `sit` (and `trot`, `walk`, `idle`); the hen `peck`; the washing `wind`.
+- **`step_up` is the one clip that is not on the spot.** It is `"loop": false` and the figure
+  really climbs: its entry carries `advance_m` (forward, along -Y) and `rise_m` (up), which is
+  where the body is in the last frame. Play it once at a coach door, then hide the instance or
+  carry on from origin + (advance, rise). The step it is made for is 0.30 m high, 0.50 m in.
+- **More per clip than the example shows:** `speed_mps` (= `stride_m` x fps / `frames`);
+  `foot_slide_cm_per_frame` `{max, mean}`, the planted-foot check above measured on the baked
+  frames after adding the stride (limit 1 cm; walks here are under 0.2); `leg_overreach_m`, only
+  present when a leg could not reach where its foot was put (none in this build); `pulling` on
+  the harness horse's `walk`; `note`. The block also carries `exr_readback_error_m`, the largest
+  difference between the offsets written and the 16-bit file read back (0.25 mm here).
+- **Origins that are not "on the ground under the figure":** seated figures (`sit`, `drive`) have
+  the origin on the ground under the hips and `seat_height` in the sidecar: put the origin that
+  far below a seat. Birds: in `fly` and `glide` the origin is the middle of the body (they carry
+  `stride_m`: move the instance through the air by it), in `perch` it is under the feet. The
+  duck: in `swim` and `dabble` the origin is at the waterline, in `waddle` on the ground. The
+  lying cows (`animal_cow_c*`) are their own meshes with the one clip `lie`.
+- **A departure, on purpose:** tools are part of the figure's mesh and move as bones of their own
+  (shovel, hoe, scythe, hammer and anvil, rod, flag), and so is the porter's sack truck,
+  *including its wheel*, which turns in `push` by exactly the ground it covers. A separate
+  `wheelset` cannot follow a truck that tilts in a man's hands, and a figure has to stay one
+  mesh. Carts and wagons keep separate wheelsets as above.
+- **The washing** (`prop_life_washing_a`) is animated the same way and exports to `life/` like
+  every vertex-animated asset, though its id says `prop_`. It hangs on the static
+  `prop_life_clothesline_bare` (category `prop`) and shares its origin.
+- **How the rig is made:** not a Blender armature. Each figure is an SDF sculpt whose parts are
+  tagged with the bone that owns them; skin weights come from that ownership, smoothed over the
+  mesh, and a small numpy skeleton (feet placed, legs solved by two-bone IK) poses it. The files
+  are exactly what this section describes; only the route to them differs.
+
 ## Materials and textures
 
 Standard glTF PBR, embedded: base colour (sRGB), normal (OpenGL convention), and one ORM
@@ -362,15 +397,26 @@ A masonry mill weir of about 1860. Category `building`, `ground = False`.
 - All three are 8 m slots along the crest (x = -4 .. +4), origin at the slot's centre. `weir_a`
   chains. `weir_end_a` closes the **+X** end against the bank; `weir_end_a_m` closes the **-X**
   end and carries the mill's sluice (so it is not an exact mirror: place each where its bank is).
-- Downstream of the crest: three stone steps (0.33 m each), then a pitched apron running out
-  under the lower water to y = -5.5. Upstream the wall goes straight down. The body reaches
-  z = -4.0. The ends' wing walls run from y = +3.5 to y = -6.5, their tops 1.25 m above the
-  upper water by the pond and 0.35 m above it below the fall, with returns into the bank: the
-  banks they are made for stand one metre above each water.
-- The sidecar's `water` block: `wet_slot` (`m_ashlar_wet`: lay the falling sheet and the foam on
-  the faces of this slot and nowhere else), `upper_z`, `lower_z`, `crest_y` (the crest stones'
-  extent), `fall_toward`, `apron_end_y`, `body_bottom_z`. The crest stones' top is 3 cm under
-  the upper water, so a thin sheet goes over the whole length.
+- From the pond downstream: one worn stone **sill** (y = -0.30 .. +0.42, its top about 5 cm under
+  the upper water, sagging up to 7 cm more and with a stone lifted here and there, so the sheet
+  over it is thicker in places); a long shallow **glacis** of pitched setts, one continuous
+  dished surface from the sill's lip (y = -0.30) to the toe (y = -4.90, z = -1.28), about 1 in
+  4; the **toe**, a line of rough set stones whose tops lie between 0.3 m under and just at the
+  lower water, and a rubble apron thinning out under the lower water to y = -8.6. The body
+  reaches z = -4.0.
+- The ends' wing walls are battered rubble walls that rise out of the pond bank (y = +4.0), stand
+  1.25 m above the upper water by the pond, come down with the fall to 0.35 m, and sink into the
+  river bank at y = -7.8: the banks they are made for stand one metre above each water.
+  `weir_end_a` also carries a bar of silt and shingle along the bank below the wall (to
+  y = -13) and a stranded bough; `weir_end_a_m` carries the sluice.
+- **Wet slots.** `m_cobble_wet` is the glacis, the slope the sheet runs down; `m_ashlar_wet` is
+  the sill it comes over, the toe stones where it boils, and the sluice floor. Treat every slot
+  ending in `_wet` as under water, and do not weather them (no lichen grows under a weir).
+- **The flow is in UV0 of `m_cobble_wet`:** U runs across the weir (one tile per 2 m, so slots
+  meet), V runs down the slope from 0 at the sill's lip to 2 at the toe. `flow01 = V / 2`; pan
+  the sheet and the foam along +V. The sidecar's `water` block repeats this (`flow.v_at_lip`,
+  `flow.v_at_toe`, `flow.u_per_m`) with `wet_slot`, `wet_slots`, `upper_z`, `lower_z`,
+  `crest_y`, `lip_y`, `toe_y`, `fall_toward`, `apron_end_y` and `body_bottom_z`.
 
 ### The stone road bridge: `bridge_road_stone_a`
 

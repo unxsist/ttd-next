@@ -1,0 +1,123 @@
+// Private to the interface's game side (WbUiSubsystem.cpp, WbUiGame.cpp): the camera of the frame being
+// drawn, the places of the map, the shapes the pointer is tested against, and the anchor self-check.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "SceneViewExtension.h"
+#include "UObject/StrongObjectPtr.h"
+
+class UTexture2D;
+
+/** One camera: enough to put a world point on the screen and a screen point into the world. */
+struct FWbUiView
+{
+	FMatrix ViewProj = FMatrix::Identity, InvViewProj = FMatrix::Identity;
+	FIntRect Rect;
+	FVector Origin = FVector::ZeroVector;
+	double P00 = 1.0;          // the projection's horizontal scale: one pixel at distance d is 2 d / (P00 * width) wide
+	uint64 Frame = 0;
+	bool bValid = false;
+
+	void Set(const FMatrix& InViewProj, const FIntRect& InRect, const FVector& InOrigin, double InP00, uint64 InFrame)
+	{
+		ViewProj = InViewProj; InvViewProj = InViewProj.Inverse(); Rect = InRect; Origin = InOrigin; P00 = InP00; Frame = InFrame;
+		bValid = Rect.Width() > 0 && Rect.Height() > 0;
+	}
+	/** Viewport pixels. False behind the camera; Out then lies in the direction of the point, far off screen. */
+	bool Project(const FVector& World, FVector2D& Out) const
+	{
+		const FVector4 R = ViewProj.TransformFVector4(FVector4(World, 1.0));
+		const double Wd = Rect.Width(), Ht = Rect.Height();
+		if (R.W > 1.0e-3)
+		{
+			const double Inv = 1.0 / R.W;
+			Out.X = Rect.Min.X + (0.5 + R.X * 0.5 * Inv) * Wd;
+			Out.Y = Rect.Min.Y + (0.5 - R.Y * 0.5 * Inv) * Ht;
+			return true;
+		}
+		FVector2D Dir(R.X * Wd, -R.Y * Ht);
+		if (!Dir.Normalize()) { Dir = FVector2D(0.0, 1.0); }
+		Out = FVector2D(Rect.Min.X + Wd * 0.5, Rect.Min.Y + Ht * 0.5) + Dir * 1.0e5;
+		return false;
+	}
+	/** The ray from the camera through a viewport pixel. */
+	bool Ray(const FVector2D& Px, FVector& OutOrigin, FVector& OutDir) const
+	{
+		if (!bValid) { return false; }
+		const double Nx = (Px.X - Rect.Min.X) / Rect.Width() * 2.0 - 1.0, Ny = 1.0 - (Px.Y - Rect.Min.Y) / Rect.Height() * 2.0;
+		const FVector4 A = InvViewProj.TransformFVector4(FVector4(Nx, Ny, 1.0, 1.0)), B = InvViewProj.TransformFVector4(FVector4(Nx, Ny, 0.5, 1.0));
+		if (FMath::Abs(A.W) < 1.0e-12 || FMath::Abs(B.W) < 1.0e-12) { return false; }
+		const FVector Pa = FVector(A) / A.W, Pb = FVector(B) / B.W;
+		OutOrigin = Origin;
+		OutDir = (Pb - Pa).GetSafeNormal();
+		return !OutDir.IsNearlyZero();
+	}
+};
+
+/**
+ * Hears the renderer set up the main view of every frame (game thread, inside the viewport's Draw, before
+ * Slate paints): the matrix kept here is the one the world of this frame is drawn with. Labels are
+ * projected with it, so they cannot lag the picture by a frame.
+ */
+class FWbUiViewExt : public FWorldSceneViewExtension
+{
+public:
+	FWbUiViewExt(const FAutoRegister& AutoReg, UWorld* InWorld) : FWorldSceneViewExtension(AutoReg, InWorld) {}
+	virtual void SetupViewFamily(FSceneViewFamily& InViewFamily) override {}
+	virtual void SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView) override;
+	virtual void BeginRenderViewFamily(FSceneViewFamily& InViewFamily) override {}
+	FWbUiView Last;
+};
+
+/** An oriented box in Unreal space (centimetres) that stands for a thing under the pointer. */
+struct FWbUiPickBox { uint32 Thing = 0; FVector C = FVector::ZeroVector, Ax = FVector::ForwardVector, Ay = FVector::RightVector, Az = FVector::UpVector, Half = FVector::OneVector; };
+
+/** Something tall enough to hide a train from a live view's camera: an upright box, Unreal space. */
+struct FWbUiOccluder { FVector Min = FVector::ZeroVector, Max = FVector::ZeroVector; };
+
+/** A town, a station or a landmark of the map: made once per map, drawn as a world thing every frame. */
+struct FWbUiPlace
+{
+	uint32 Thing = 0;
+	uint8 Type = 0;            // 0 town, 1 station, 3 landmark
+	FString Key, Name;
+	FVector Anchor = FVector::ZeroVector;
+	FVector2f MapPos = FVector2f::ZeroVector;
+};
+
+struct FWbUiWorldState
+{
+	TSharedPtr<FWbUiViewExt, ESPMode::ThreadSafe> Ext;
+	FWbUiView View;                 // the camera the labels of this frame are drawn with
+	FWbUiView Reference;            // the same frame's camera by the other route (the player's projection), for the self-check
+	bool bFromRenderer = false;
+
+	const void* BuiltFor = nullptr; // the map snapshot the places were made from
+	TArray<FWbUiPlace> Places;
+	TArray<FWbUiPickBox> StaticBoxes, TrainBoxes;
+	TArray<FWbUiOccluder> Occluders;
+	TStrongObjectPtr<UTexture2D> MiniTexture;
+	FVector2f MapSizeM = FVector2f(512.0f, 512.0f);
+
+	// How far a lap is, learnt per train from one departure to the next arrival (the simulation does not say).
+	struct FLap { uint32 Train = 0; int64 OdoAtStart = -1; int64 LegMm = 0; bool bMoving = false; };
+	TArray<FLap> Laps;
+	FLap& Lap(uint32 Train)
+	{
+		for (FLap& L : Laps) { if (L.Train == Train) { return L; } }
+		FLap New; New.Train = Train;
+		return Laps.Add_GetRef(New);
+	}
+
+	// The anchor self-check: where each label's foot was drawn against where its anchor projects.
+	struct FCheck { int64 Frames = 0, StaleFrames = 0, Labels = 0; double WorstProjected = 0.0, WorstDrawn = 0.0, SumProjected = 0.0, SumDrawn = 0.0; FString WorstAt; };
+	FCheck Check;
+
+	// Live views: where each camera stands, eased, and which side it chose.
+	struct FLiveCam { FString Id; FVector Eye = FVector::ZeroVector; int32 Choice = -1; bool bHave = false; uint64 Evaluated = 0; };
+	TArray<FLiveCam> LiveCams;
+	FVector SunDir = FVector(0.4, 0.5, 0.75);       // toward the sun, Unreal space
+	uint64 SunRead = 0;
+
+	FString TestAlert;              // a vehicle id: scripts force an alert on it to exercise the callout and the edge arrow
+};

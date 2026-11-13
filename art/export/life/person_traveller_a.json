@@ -1,0 +1,83 @@
+{
+ "id": "person_traveller_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2999,
+   -0.3528,
+   -0.012
+  ],
+  "max": [
+   0.3971,
+   0.1504,
+   1.7316
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2900,
+ "materials": [
+  "m_person_traveller_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 862372,
+ "problems": [],
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a man in tweed with a leather suitcase",
+ "height": 1.75,
+ "vat": {
+  "pos": "person_traveller_a_vat_pos.exr",
+  "nrm": "person_traveller_a_vat_nrm.png",
+  "verts": 1452,
+  "rows": 324,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3788,
+    -1.0022,
+    -0.0144
+   ],
+   "max": [
+    0.4227,
+    0.5447,
+    2.0414
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 220,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.023,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 221,
+    "frames": 35,
+    "loop": true,
+    "stride_m": 1.4153,
+    "speed_mps": 1.213,
+    "foot_slide_cm_per_frame": {
+     "max": 0.079,
+     "mean": 0.006
+    }
+   },
+   {
+    "name": "step_up",
+    "row": 257,
+    "frames": 66,
+    "loop": false,
+    "advance_m": 0.5055,
+    "rise_m": 0.3033
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
+}

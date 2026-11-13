@@ -1,0 +1,87 @@
+{
+ "id": "person_child_b",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1702,
+   -0.1542,
+   -0.012
+  ],
+  "max": [
+   0.216,
+   0.0964,
+   1.307
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2900,
+ "materials": [
+  "m_person_child_b"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 558156,
+ "problems": [],
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a boy of about ten in a shirt, short trousers and a cap",
+ "height": 1.32,
+ "vat": {
+  "pos": "person_child_b_vat_pos.exr",
+  "nrm": "person_child_b_vat_nrm.png",
+  "verts": 1452,
+  "rows": 216,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.2653,
+    -0.4186,
+    -0.0137
+   ],
+   "max": [
+    0.2649,
+    0.4699,
+    1.3078
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 170,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.027,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 171,
+    "frames": 25,
+    "loop": true,
+    "stride_m": 0.9609,
+    "speed_mps": 1.153,
+    "foot_slide_cm_per_frame": {
+     "max": 0.169,
+     "mean": 0.012
+    }
+   },
+   {
+    "name": "run",
+    "row": 197,
+    "frames": 18,
+    "loop": true,
+    "stride_m": 1.7642,
+    "speed_mps": 2.94,
+    "foot_slide_cm_per_frame": {
+     "max": 0.193,
+     "mean": 0.012
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
+}

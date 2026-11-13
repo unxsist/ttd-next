@@ -1,0 +1,59 @@
+{
+ "id": "prop_life_clothesline_bare",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.4247,
+   -0.8132,
+   -0.1958
+  ],
+  "max": [
+   2.4088,
+   0.4143,
+   2.1558
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 627,
+ "materials": [
+  "m_prop_life_clothesline_bare",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 1124976,
+ "problems": [],
+ "notes": "4.4 m between the posts, along X. The origin is the middle of the line on the ground: prop_life_washing_a (animated) shares it.",
+ "wmask": {
+  "file": "prop_life_clothesline_bare_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 55.1,
+  "coverage": 0.186,
+  "area_m2": 4.02,
+  "borrowed_faces": 64,
+  "seconds": 0.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.297,
+   0.221,
+   0.247,
+   0.715
+  ]
+ },
+ "about": "a clothesline between two posts, a prop and a laundry basket; the washing is prop_life_washing_a"
+}

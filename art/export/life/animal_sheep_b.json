@@ -5,26 +5,92 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2567,
-   -0.565,
-   -0.0506
+   -0.254,
+   -0.4945,
+   -0.0124
   ],
   "max": [
-   0.2509,
-   0.642,
-   0.8499
+   0.2506,
+   0.6296,
+   0.8733
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2200,
+ "tris": 2300,
  "materials": [
   "m_animal_sheep_b"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 927172,
+ "bytes": 646144,
  "problems": [],
- "notes": "Origin on the ground under the middle of the body; faces -Y.",
- "about": "a sheep grazing"
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a sheep, a grazer",
+ "vat": {
+  "pos": "animal_sheep_b_vat_pos.exr",
+  "nrm": "animal_sheep_b_vat_nrm.png",
+  "verts": 1152,
+  "rows": 437,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.2854,
+    -0.6881,
+    -0.0124
+   ],
+   "max": [
+    0.2611,
+    0.6925,
+    0.9687
+   ]
+  },
+  "clips": [
+   {
+    "name": "graze",
+    "row": 0,
+    "frames": 224,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 225,
+    "frames": 26,
+    "loop": true,
+    "stride_m": 0.7658,
+    "speed_mps": 0.884,
+    "foot_slide_cm_per_frame": {
+     "max": 0.102,
+     "mean": 0.003
+    }
+   },
+   {
+    "name": "trot",
+    "row": 252,
+    "frames": 13,
+    "loop": true,
+    "stride_m": 1.0309,
+    "speed_mps": 2.379,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "idle",
+    "row": 266,
+    "frames": 170,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.282,
+     "mean": 0.016
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

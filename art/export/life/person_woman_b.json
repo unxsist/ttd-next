@@ -5,27 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2217,
-   -0.3078,
+   -0.3338,
+   -0.248,
    -0.0124
   ],
   "max": [
-   0.3155,
-   0.3504,
-   1.6834
+   0.2556,
+   0.3106,
+   1.6776
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2900,
  "materials": [
   "m_person_woman_b"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 963800,
+ "bytes": 781244,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a woman in a long claret coat and a small hat, a furled umbrella as a stick",
- "height": 1.67
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a woman in a long claret coat and a small hat, a furled umbrella in her hand",
+ "height": 1.67,
+ "vat": {
+  "pos": "person_woman_b_vat_pos.exr",
+  "nrm": "person_woman_b_vat_nrm.png",
+  "verts": 1456,
+  "rows": 316,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3633,
+    -0.4027,
+    -0.0129
+   ],
+   "max": [
+    0.2938,
+    0.4267,
+    1.6791
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 280,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.017,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 281,
+    "frames": 34,
+    "loop": true,
+    "stride_m": 1.0612,
+    "speed_mps": 0.936,
+    "foot_slide_cm_per_frame": {
+     "max": 0.11,
+     "mean": 0.008
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000122
+ }
 }

@@ -1,0 +1,264 @@
+// The world layer: every label, tag, callout and marker that points at something in the world.
+//
+// The rule (docs/ui/design-system.md, "Anchored to the world"): such a thing has a place in the world,
+// never a place on the screen. Its anchor is projected again every frame with the camera that draws
+// that frame; the label stands above the anchor on a short leader, so it never covers what it names.
+// Off screen it is put away, and only an alert leaves a small arrow at the screen edge. Labels thin out
+// with distance (a town from far, a station nearer, a vehicle only under the pointer or while it is
+// selected), give way to a more important label instead of overlapping it, and fade, never pop.
+//
+// Labels are part of the world for input too: they are not surfaces, never take the wheel or a drag,
+// and a click on one is a click on the thing it names (UWbUiSubsystem::PickAt).
+#include "Ui/WbUi.h"
+#include "WbCommon.h"
+
+namespace
+{
+	float RowText(FWbDraw& D, float X, float RowY, float RowH, const FString& S, const FWbFont& F, const FWbCol& C, float LineH = 20.0f)
+	{
+		return D.Text(X, FWbDraw::Baseline(RowY + (RowH - LineH) * 0.5f, LineH, F.Size), S, F, C);
+	}
+	bool Overlap(const FWbRect& A, const FWbRect& B, float Gap)
+	{
+		return A.X < B.R() + Gap && B.X < A.R() + Gap && A.Y < B.B() + Gap && B.Y < A.B() + Gap;
+	}
+}
+
+bool FWbUi::IsSelected(const FWbWorldThing& T) const
+{
+	for (const FWbWindow& Win : Windows)
+	{
+		if (Win.bClosing) { continue; }
+		if (Win.Kind == T.OpenKind && Win.Key == T.OpenKey) { return true; }
+		if (T.Type == 2 && Win.Kind == TEXT("liveview") && Win.Key == T.OpenKey) { return true; }
+	}
+	return false;
+}
+
+uint32 FWbUi::PickLabel(const FVector2f& RefPx) const
+{
+	for (int32 i = LabelHits.Num() - 1; i >= 0; --i)
+	{
+		if (LabelHits[i].R.Contains(RefPx)) { return LabelHits[i].Thing; }
+	}
+	return 0;
+}
+
+void FWbUi::WorldClick(uint32 ThingId, int32 Button, bool bOnLabel)
+{
+	// With a build tool in hand a click on the world builds; it never opens a window.
+	if (Button != 0 || !Tool.IsEmpty()) { return; }
+	const FWbWorldThing* T = Thing(ThingId);
+	if (!T || T->OpenKind.IsEmpty()) { return; }
+	const FVector2f At = In.Mouse + FVector2f(14.0f, 14.0f);
+	// A click on a callout asks what is wrong; a click on the thing itself opens it.
+	if (bOnLabel && !T->Alert.IsEmpty() && !T->AlertWhy.IsEmpty() && !bWhyMode) { ShowWhy(T->AlertWhy, nullptr, &At); return; }
+	if (bWhyMode)
+	{
+		bWhyMode = false;
+		ShowWhy(T->Type == 2 ? TEXT("vehicle:") + T->OpenKey : bDemo ? T->OpenKind : T->OpenKind + TEXT(":") + T->OpenKey, nullptr, &At);
+		return;
+	}
+	Open(T->OpenKind, T->OpenKey);
+}
+
+void FWbUi::DrawWorld()
+{
+	LabelHits.Reset();
+	AnchorsDrawn.Reset();
+	// The comparison captures against the HTML prototype show its still picture: no world, so its own places.
+	if (bFlatBackground) { DrawProtoLabels(); return; }
+	if (!Project) { return; }
+
+	const FWbFont F = FWbFont::W(600, 12.0f), Fn = FWbFont::W(500, 12.0f);
+	struct FItem
+	{
+		const FWbWorldThing* T = nullptr;
+		FVector2f Foot = FVector2f::ZeroVector, Snap = FVector2f::ZeroVector;
+		FWbRect R;
+		FVector Anchor = FVector::ZeroVector;
+		float Pri = 0.0f, Target = 0.0f, Dist = 0.0f, LeadW = 14.0f;
+		bool bHot = false, bSel = false, bAlert = false;
+		uint32 AnimId = 0;
+	};
+	TArray<FItem, TInlineAllocator<32>> Items;
+	for (const FWbWorldThing& T : Things)
+	{
+		const uint32 AnimId = MakeId(MakeId(TEXT("wthing")), T.Id);
+		const bool bAlert = !T.Alert.IsEmpty();
+		// A train under the pointer carries its tag over the coach that is pointed at; a selected one over its engine.
+		const bool bAtPointer = T.Id == HoverThing && bHoverAnchor && T.bOnDemand && !IsSelected(T);
+		const FVector Anchor = bAtPointer ? HoverAnchor : T.Anchor;
+		FVector2f Foot;
+		const bool bFront = Project(Anchor, Foot);
+		const bool bOn = bFront && Foot.X > -80.0f && Foot.X < W + 80.0f && Foot.Y > -10.0f && Foot.Y < H + 80.0f;
+		if (!bOn)
+		{
+			// Off screen: put away at once (it comes back with a fade), and only an alert leaves an arrow.
+			Anims.Add(AnimId, 0.0f);
+			if (bAlert && bWorldLabels) { DrawEdgeArrow(T, Foot); }
+			continue;
+		}
+		FItem It;
+		It.T = &T; It.Foot = Foot; It.AnimId = AnimId; It.bAlert = bAlert; It.Anchor = Anchor;
+		It.bHot = T.Id == HoverThing && Tool.IsEmpty();
+		It.bSel = IsSelected(T);
+		It.Dist = float(FVector::Dist(ViewOrigin, Anchor) / Wb::CmPerM);
+		bool bWanted = bWorldLabels && (!T.bOnDemand || It.bHot || It.bSel || bAlert);
+		if (bWanted && T.ShowWithin > 0.0f && It.Dist > T.ShowWithin && !It.bHot && !It.bSel && !bAlert) { bWanted = false; }
+		It.Target = bWanted ? 1.0f : 0.0f;
+		It.Pri = It.bHot ? 110.0f : bAlert ? 100.0f : It.bSel ? 90.0f : T.Type == 0 ? 50.0f : T.Type == 1 ? 40.0f : T.Type == 3 ? 30.0f : 20.0f;
+		// The foot of the leader is the anchor, on a whole device pixel; everything else hangs off it rigidly.
+		It.Snap = FVector2f(FMath::RoundToFloat(Foot.X * Scale) / Scale, FMath::RoundToFloat(Foot.Y * Scale) / Scale);
+		if (bAlert)
+		{
+			const float Wd = FMath::CeilToFloat(1.0f + 5.0f + 16.0f + 6.0f + D.TextW(T.Alert, Fn) + 8.0f + 1.0f);
+			It.R = FWbRect(It.Snap.X - 16.0f, It.Snap.Y - 22.0f - 24.0f, Wd, 24.0f);
+		}
+		else
+		{
+			It.LeadW = Model.Line(T.LineId) ? 18.0f : 14.0f;
+			const float Wd = FMath::CeilToFloat(5.0f + It.LeadW + 5.0f + D.TextW(T.Text, F) + (T.Note.IsEmpty() ? 0.0f : 6.0f + D.TextW(T.Note, Fn)) + 7.0f);
+			It.R = FWbRect(It.Snap.X - FMath::RoundToFloat(Wd * 0.5f), It.Snap.Y - 10.0f - 20.0f, Wd, 20.0f);
+		}
+		Items.Add(It);
+	}
+
+	// Never overlap: the more important label stays, the other is put away. A label that is up keeps its
+	// place until it is really covered; one that is away comes back only when there is clear room.
+	TArray<int32, TInlineAllocator<32>> Order;
+	for (int32 i = 0; i < Items.Num(); ++i) { Order.Add(i); }
+	Order.Sort([&Items](int32 A, int32 B) { return Items[A].Pri != Items[B].Pri ? Items[A].Pri > Items[B].Pri : Items[A].Dist < Items[B].Dist; });
+	TArray<FWbRect, TInlineAllocator<32>> Kept;
+	for (int32 i : Order)
+	{
+		FItem& It = Items[i];
+		if (It.Target <= 0.0f) { continue; }
+		const float* Shown = Anims.Find(It.AnimId);
+		const float Gap = (Shown && *Shown > 0.5f) ? 2.0f : 8.0f;
+		bool bFree = true;
+		for (const FWbRect& K : Kept) { if (Overlap(It.R, K, Gap)) { bFree = false; break; } }
+		if (bFree) { Kept.Add(It.R); } else { It.Target = 0.0f; }
+	}
+
+	for (int32 k = Order.Num() - 1; k >= 0; --k)       // the most important last, on top
+	{
+		const FItem& It = Items[Order[k]];
+		const FWbWorldThing& T = *It.T;
+		const float A = Anim(It.AnimId, It.Target, 140.0f);
+		if (A <= 0.004f) { continue; }
+		const bool bMark = It.bHot || It.bSel || bWhyMode;
+		if (A < 1.0f) { D.PushXf(FVector2f::ZeroVector, 1.0f, FVector2f::ZeroVector, A); }
+		// The leader and its foot: a hairline with a dark edge so it reads on grass and on a roof alike.
+		const float Lx = It.bAlert ? It.R.X + 16.0f : It.Snap.X;
+		const float LeadTop = It.R.B() + 1.0f, LeadH = It.Snap.Y - LeadTop;
+		D.Fill(FWbRect(Lx - 1.0f, LeadTop, 3.0f, LeadH), P->EdgeLo.MulA(0.55f));
+		D.Fill(FWbRect(Lx, LeadTop, 1.0f, LeadH), bMark ? P->Accent : P->Text.MulA(0.8f));
+		D.Fill(FWbRect(Lx - 3.0f, It.Snap.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
+		D.Fill(FWbRect(Lx - 2.0f, It.Snap.Y - 2.0f, 5.0f, 5.0f), bMark ? P->Accent : P->Text, 2.5f);
+		const FWbRect& R = It.R;
+		if (It.bAlert)
+		{
+			// .callout: what is wrong, in a sentence; a click explains it.
+			for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+			D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
+			if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
+			D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
+			D.Stroke(R, It.bHot ? P->Accent : P->LineStrong, 12.0f, 1.0f, false);
+			Ico(TEXT("why"), R.X + 6.0f, R.Y + 4.0f, 16.0f, P->AccentText);
+			RowText(D, R.X + 28.0f, R.Y + 1.0f, 22.0f, T.Alert, Fn, P->Text);
+		}
+		else
+		{
+			// .wlabel
+			D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+			D.Stroke(R.Inset(-1.0f), bMark ? P->Accent : P->EdgeLo, 4.0f, 1.0f, false);
+			if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
+			D.Fill(R, P->WorldLabel, 3.0f);
+			if (const FWbVmLine* Line = Model.Line(T.LineId)) { Code(R.X + 5.0f, R.Y + 3.0f, *Line); }
+			else { Ico(T.Icon, R.X + 5.0f, R.Y + 3.0f, 14.0f, P->Text2); }
+			float Tx = R.X + 5.0f + It.LeadW + 5.0f;
+			Tx += RowText(D, Tx, R.Y, 20.0f, T.Text, F, P->Text);
+			if (!T.Note.IsEmpty()) { RowText(D, Tx + 6.0f, R.Y, 20.0f, T.Note, Fn, T.bNoteWarn ? P->Warn : P->Text2); }
+		}
+		if (A < 1.0f) { D.PopXf(); }
+		if (A > 0.5f) { LabelHits.Add(FLabelHit{ T.Id, R }); }
+		AnchorsDrawn.Add(FAnchorDrawn{ It.Anchor, It.Foot, FVector2f(Lx, It.Snap.Y) * Scale, T.Id });
+	}
+}
+
+void FWbUi::DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward)
+{
+	// A small chip at the screen edge, on the line from the middle of the view to the thing. It is
+	// interface chrome (a surface): a click takes the camera there.
+	const FVector2f C(W * 0.5f, 36.0f + (H - 36.0f) * 0.5f);
+	FVector2f Dir = Toward - C;
+	if (Dir.SizeSquared() < 1.0f) { return; }
+	const FWbRect Box(22.0f, 36.0f + 22.0f, W - 44.0f, H - 36.0f - 22.0f - 78.0f);
+	float Tmax = TNumericLimits<float>::Max();
+	if (Dir.X > 0.0f) { Tmax = FMath::Min(Tmax, (Box.R() - C.X) / Dir.X); } else if (Dir.X < 0.0f) { Tmax = FMath::Min(Tmax, (Box.X - C.X) / Dir.X); }
+	if (Dir.Y > 0.0f) { Tmax = FMath::Min(Tmax, (Box.B() - C.Y) / Dir.Y); } else if (Dir.Y < 0.0f) { Tmax = FMath::Min(Tmax, (Box.Y - C.Y) / Dir.Y); }
+	FVector2f At = C + Dir * Tmax;
+	At = FVector2f(FMath::RoundToFloat(At.X), FMath::RoundToFloat(At.Y));
+	Dir = Dir.GetSafeNormal();
+	const FWbRect R(At.X - 13.0f, At.Y - 13.0f, 26.0f, 26.0f);
+	const uint32 Id = MakeId(MakeId(TEXT("wedge")), T.Id);
+	BeginSurface(Id, R);
+	bool bHover = false;
+	const bool bClicked = Click(Id, R, &bHover);
+	for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 14.0f, 1.0f, false);
+	if (bBlur) { D.Blur(R, 13.0f, Theme.Px(TEXT("blur"), 22.0f)); }
+	D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 13.0f);
+	D.Stroke(R, bHover ? P->Accent : P->Warn, 13.0f, 1.0f, false);
+	const FVector2f Side(-Dir.Y, Dir.X);
+	const FVector2f Head = At + Dir * 6.0f, Back = At - Dir * 3.0f;
+	D.Lines({ Back + Side * 5.0f, Head, Back - Side * 5.0f }, P->Warn, 2.0f);
+	if (bHover) { Tip(R, FWbTip{ T.Text, FString(), T.Alert + TEXT(" Click to go there.") }); }
+	if (bClicked && OnGoTo) { OnGoTo(T.MapPos); }
+	EndSurface();
+}
+
+void FWbUi::DrawProtoLabels()
+{
+	// Only for captures on a flat background, compared with the HTML prototype's still picture: its labels
+	// at its screen fractions. The game never draws these over the world.
+	const float Vw = FMath::Max(W, H * 16.0f / 9.0f), Vh = Vw * 9.0f / 16.0f;
+	auto Place = [&](float U, float V) { return FVector2f((W - Vw) * 0.5f + U * Vw, (H - Vh) * 0.5f + V * Vh); };
+	const FWbFont F = FWbFont::W(600, 12.0f), Fn = FWbFont::W(500, 12.0f);
+	for (int32 i = 0; i < Model.Labels.Num(); ++i)
+	{
+		const FWbVmLabel& L = Model.Labels[i];
+		const FVector2f At = Place(L.U, L.V);
+		const FWbVmLine* Line = Model.Line(L.LineId);
+		const float LeadW = Line ? 18.0f : 14.0f;
+		const float Wd = 5.0f + LeadW + 5.0f + D.TextW(L.Text, F) + (L.N.IsEmpty() ? 0.0f : 5.0f + D.TextW(L.N, Fn)) + 7.0f;
+		const FWbRect R(FMath::RoundToFloat(At.X) - Wd * 0.5f, FMath::RoundToFloat(At.Y) - 10.0f, Wd, 20.0f);
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+		D.Stroke(R.Inset(-1.0f), bWhyMode ? P->Accent : P->EdgeLo, 4.0f, 1.0f, false);
+		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
+		D.Fill(R, P->WorldLabel, 3.0f);
+		if (Line) { Code(R.X + 5.0f, R.Y + 3.0f, *Line); }
+		else { Ico(L.Icon, R.X + 5.0f, R.Y + 3.0f, 14.0f, P->Text2); }
+		float Tx = R.X + 5.0f + LeadW + 5.0f;
+		Tx += RowText(D, Tx, R.Y, 20.0f, L.Text, F, P->Text);
+		if (!L.N.IsEmpty()) { RowText(D, Tx + 5.0f, R.Y, 20.0f, L.N, Fn, L.bWarn ? P->Warn : P->Text2); }
+	}
+	if (Model.Callout.bValid)
+	{
+		const FVector2f At = Place(Model.Callout.U, Model.Callout.V);
+		const FWbFont Fc = FWbFont::W(500, 12.0f);
+		const float Wd = 1.0f + 5.0f + 16.0f + 6.0f + D.TextW(Model.Callout.Text, Fc) + 8.0f + 1.0f;
+		const FWbRect R(FMath::RoundToFloat(At.X - 16.0f), FMath::RoundToFloat(At.Y - 24.0f - 30.0f), Wd, 24.0f);
+		VLine(R.X + 16.0f, R.B() + 1.0f, 28.0f, P->Text.MulA(0.7f));
+		D.Fill(FWbRect(R.X + 14.0f - 1.0f, R.B() + 28.0f - 1.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
+		D.Fill(FWbRect(R.X + 14.0f, R.B() + 28.0f, 5.0f, 5.0f), P->Text, 2.5f);
+		for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 13.0f, 1.0f, false);
+		if (bBlur) { D.Blur(R, 12.0f, Theme.Px(TEXT("blur"), 22.0f)); }
+		D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 12.0f);
+		D.Stroke(R, P->LineStrong, 12.0f, 1.0f, false);
+		Ico(TEXT("why"), R.X + 6.0f, R.Y + 4.0f, 16.0f, P->AccentText);
+		RowText(D, R.X + 28.0f, R.Y + 1.0f, 22.0f, Model.Callout.Text, Fc, P->Text);
+	}
+}

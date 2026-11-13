@@ -318,71 +318,87 @@ def road_scene():
 def weir_scene():
     """The mill weir across the neck of the pond: four weir_a, weir_end_a against the +X bank and weir_end_a_m (with the
     sluice) against the -X bank. The pond stands at z = 0 above it, the river at -1.0 below; the banks are one metre
-    above each water. The water planes and the sheet over the crest are review props: water is the engine's."""
+    above each water. The water planes and the white water on the glacis are review props: water is the engine's."""
     reset()
+    from railstruct import weir as W
     for aid in ("weir_a", "weir_end_a", "weir_end_a_m"):
         F.source(aid, ground=None, chain=True)
     for xx in (-12.0, -4.0, 4.0, 12.0):
         F.place("weir_a", x=xx)
     F.place("weir_end_a", x=20.0)
     F.place("weir_end_a_m", x=-20.0)
-    edge = 21.3
+    edge = 21.25
 
     def fn(X, Y):
-        bank = np.where(Y > -0.6, 1.0, np.where(Y < -2.4, 0.0, (Y + 2.4) / 1.8))
+        bank = np.where(Y > -0.4, 1.0, np.where(Y < -3.0, 0.0, (Y + 3.0) / 2.6))
         bed = np.where(Y > 0.0, -3.0, -2.6)
-        t = np.clip((np.abs(X) - edge) / 1.0, 0.0, 1.0)
+        t = np.clip((np.abs(X) - edge) / 0.7, 0.0, 1.0)
         return bed + (bank - bed) * t * t * (3 - 2 * t) + 0.05 * np.sin(X * 0.4 + Y * 0.23) * t
     gm = F.ground_mat("site_weir_ground", ("grass_rough", "meadow_flowers"),
                       layers=[("pasture", ("noise", 0.02, 0.50, 0.66)), ("river_bank", ("below", 0.35, 0.4, 0.5))], vary=0.3)
     F._grid("terrain", fn, -110, 110, -110, 110, 0.5, gm)
     wm = F.water_mat()
-    F._grid("pond", lambda X, Y: np.full_like(X, 0.0), -60, 60, 0.47, 110.0, 1.0, wm)
-    F._grid("tail", lambda X, Y: np.full_like(X, -1.0), -60, 60, -110.0, -1.56, 1.0, wm)
-    # the sheet over the crest and down the steps
-    from railstruct import weir as W
-    pts = [(0.5, 0.0), (-0.44, 0.0), (-0.53, -0.07)]
-    for k in range(1, W.NSTEP + 1):
-        top = W.UP - 0.03 - W.RISE * k + 0.035
-        pts += [(-W.CY - W.TREAD * (k - 1) - 0.07, top), (-W.CY - W.TREAD * k + 0.03, top), (-W.CY - W.TREAD * k - 0.05, top - 0.08)]
-    pts.append((-W.CY - W.TREAD * W.NSTEP - 0.5, -1.0))
-    xs = np.linspace(-19.4, 21.2, 120)
-    vs = [(x, p[0], p[1]) for x in xs for p in pts]
-    n = len(pts)
-    fs = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(len(xs) - 1) for j in range(n - 1)]
+    F._grid("pond", lambda X, Y: np.full_like(X, 0.0), -60, 60, W.SILL_Y1 - 0.12, 110.0, 1.0, wm)
+    F._grid("tail", lambda X, Y: np.full_like(X, -1.0), -60, 60, -110.0, W.SILL_Y0 - W.RUN * 0.80, 1.0, wm)
+    # white water down the glacis: thin and streaky at the top, closing to foam at the toe
+    xs = np.linspace(-19.4, 21.2, 200)
+    ts = np.linspace(0.0, 0.86, 24)
+    pts = [(W.SILL_Y1 - 0.02, 0.0), (W.SILL_Y0 + 0.02, 0.0)]
+    vs = []
+    for x in xs:
+        xl = (x % 8.0) - 4.0                    # the slot's own x: the slots' centres are at 4 + 8 k
+        vs += [(x, p[0], p[1]) for p in pts] + [(x, W.SILL_Y0 - W.RUN * t, W.glacis_z(xl, t) + 0.035 + 0.02 * (1 - t)) for t in ts]
+    n = len(pts) + len(ts)
+    fs = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(len(xs) - 1) for j in range(n - 1)]
     me = bpy.data.meshes.new("sheet")
     me.from_pydata(vs, [], fs)
     me.shade_smooth()
     m = bpy.data.materials.new("review_sheet")
     m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (0.93, 0.96, 0.96, 1.0)
-    b.inputs["Roughness"].default_value = 0.07
-    b.inputs["Transmission Weight"].default_value = 1.0
-    b.inputs["IOR"].default_value = 1.33
     nt = m.node_tree
-    nz_ = nt.nodes.new("ShaderNodeTexNoise")
-    nz_.inputs["Scale"].default_value = 3.5
-    nz_.inputs["Detail"].default_value = 8.0
-    mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (1.0, 0.25, 0.25)
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.90, 0.93, 0.93, 1.0)
+    b.inputs["Roughness"].default_value = 0.28
     tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (5.0, 0.45, 0.45)
+    nz_ = nt.nodes.new("ShaderNodeTexNoise")
+    nz_.inputs["Scale"].default_value = 1.0
+    nz_.inputs["Detail"].default_value = 6.0
     nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
     nt.links.new(mp.outputs[0], nz_.inputs["Vector"])
-    bp = nt.nodes.new("ShaderNodeBump")
-    bp.inputs["Strength"].default_value = 0.18
-    nt.links.new(nz_.outputs["Fac"], bp.inputs["Height"])
-    nt.links.new(bp.outputs[0], b.inputs["Normal"])
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    tt = nt.nodes.new("ShaderNodeMapRange")                     # 0 at the lip .. 1 at the toe
+    tt.inputs["From Min"].default_value = W.SILL_Y0
+    tt.inputs["From Max"].default_value = W.TOE_Y
+    nt.links.new(sep.outputs["Y"], tt.inputs["Value"])
+    sq = nt.nodes.new("ShaderNodeMath")
+    sq.operation = "POWER"
+    sq.inputs[1].default_value = 1.6
+    nt.links.new(tt.outputs["Result"], sq.inputs[0])
+    st = nt.nodes.new("ShaderNodeMapRange")                     # the streaks
+    st.inputs["From Min"].default_value = 0.42
+    st.inputs["From Max"].default_value = 0.66
+    st.inputs["To Min"].default_value = 0.10
+    st.inputs["To Max"].default_value = 0.62
+    nt.links.new(nz_.outputs["Fac"], st.inputs["Value"])
+    add = nt.nodes.new("ShaderNodeMath")
+    add.operation = "ADD"
+    add.use_clamp = True
+    nt.links.new(st.outputs["Result"], add.inputs[0])
+    nt.links.new(sq.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], b.inputs["Alpha"])
     me.materials.append(m)
     ob = bpy.data.objects.new("sheet", me)
     bpy.context.scene.collection.objects.link(ob)
     if "nosheet" in rs.ARGS:
         ob.hide_render = True
     kw = dict(sun_az=232.0, sun_el=34.0)
-    shoot("weir", [("game", dict(shot=(120.0, 76.0, 2.0, 36.0), az=160.0, target=(0, -1.0, 0.0))),
-                   ("low", dict(shot=(24.0, 50.0, 5.6, 14.0), az=168.0, target=(4.0, -1.3, -0.5), tilt_shift=False)),
-                   ("bough", dict(shot=(17.0, 50.0, 4.0, 22.0), az=150.0, target=(19.5, -0.8, 0.0), tilt_shift=False)),
-                   ("sluice", dict(shot=(15.0, 50.0, 4.0, 20.0), az=205.0, target=(-19.4, -0.2, 1.0), tilt_shift=False))], **kw)
+    shoot("weir", [("game", dict(shot=(120.0, 76.0, 2.0, 36.0), az=160.0, target=(0, -2.0, 0.0))),
+                   ("low", dict(shot=(30.0, 50.0, 5.6, 13.0), az=166.0, target=(4.0, -2.4, -0.6), tilt_shift=False)),
+                   ("bar", dict(shot=(24.0, 50.0, 4.0, 22.0), az=150.0, target=(19.0, -4.5, -0.3), tilt_shift=False)),
+                   ("sluice", dict(shot=(17.0, 50.0, 4.0, 20.0), az=205.0, target=(-19.4, -1.0, 0.6), tilt_shift=False))], **kw)
 
 
 def station_scene():

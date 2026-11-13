@@ -13,14 +13,21 @@
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const closeAll = () => { while (WM.list.length) WM.close(WM.list[0]); };
 
-  /* How much of the screen the interface covers: with the default layout, then with the bare HUD. */
+  /* How much of the screen the interface covers: as the game starts (calm: the docked parts and the place names),
+     then with the windows of the showcase open. */
   const cover = withWindows => {
     const els = $$("#ui > .pane, .wlabel, .callout, .toast, .snack").filter(e => !e.hidden && (withWindows || !e.classList.contains("win")));
     const area = els.reduce((a, e) => { const r = e.getBoundingClientRect(); return a + r.width * r.height; }, 0);
     return Math.round((area / (innerWidth * innerHeight)) * 1000) / 10;
   };
   let coverage = "";
-  step("coverage", () => { coverage = "default layout (lines, vehicle, pinned live view, news) " + cover(true) + "%, bare HUD " + cover(false) + "%"; });
+  step("coverage", () => {
+    if (WM.list.length) throw new Error("the start state is not calm: " + WM.list.length + " window(s) open");
+    if (document.querySelectorAll(".toast").length) throw new Error("the start state is not calm: a toast is up");
+    const calm = cover(true);
+    WM.open("lines"); WM.open("vehicle", "e3"); WM.open("liveview", "g7", { pinned: true });
+    coverage = "calm start " + calm + "%, with the lines window, a vehicle window and a pinned live view open " + cover(true) + "%";
+  });
   step("close all", closeAll);
   [["vehicle", "e3"], ["vehicle", "g7"], ["liveview", "g7"], ["lines"], ["line", "valley"], ["line", "quarry"], ["station", "hollowbrook"], ["town", "hollowbrook"], ["industry", "mill"], ["catalogue"], ["finances"], ["gazette"]]
     .forEach(([k, id]) => step("open " + k + (id ? ":" + id : ""), () => { const w = WM.open(k, id); if (!w.el.isConnected) throw new Error("not on stage"); }));

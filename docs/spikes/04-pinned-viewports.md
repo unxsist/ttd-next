@@ -107,6 +107,25 @@ has moved.)
   72 fps, in a 6 second run of the uncooked game on a nearly quiet machine, with the worst frames at 48 ms.
   There is no camera-off run beside it, so it says the layout holds 60 fps on average, not what the views
   cost there.
-- A vehicle the simulation does not run yet (the prototype's third train) looks at the first train.
-- The camera is a fixed lineside pan. A view that frames the whole train whatever its length, and that
-  avoids looking through a hillside, is the director's work.
+- A vehicle the simulation does not run yet (the prototype's third train, in the showcase) looks at the first
+  train.
+
+## Framing (13 November, after the first play)
+
+The first camera was a fixed stand a hundred metres off one side of the line. In the build the player played it
+looked at a dark engine through the station footbridge. It is now a lineside photographer's three-quarter
+view (`UWbUiSubsystem::LiveEye` in `WbUiGame.cpp`):
+
+- It stands **on the sunny side** of the train (the side the brightest directional light falls on), ahead
+  of the engine and looking back along it, 80 m off: the engine, the tender and the first coach fill the
+  frame.
+- Every quarter second it asks whether anything stands between the lens and the train: the ground (a cutting
+  side, a hill), and every map object 3 m or taller as an upright box (2,423 on Hollowbrook: buildings,
+  structures, trees). What the train itself stands in or under does not count. When the view is blocked it
+  tries, in order, three higher stands on the same side and then the same four on the other side, and takes
+  the first that is clear.
+- The stand moves with the train; a change of stand is a glide over about half a second, not a cut.
+
+What it is not: a director. It does not know about steam blowing across the lens, it frames a long train by
+its head only, and a tree's box is cruder than a tree. Seen: `docs/review/ue-ui/calm_follow.jpg` (the express
+on the viaduct, lit side, clear) and the station view in `calm_station_town.jpg`'s neighbour frames.

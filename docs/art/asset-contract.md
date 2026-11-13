@@ -214,9 +214,14 @@ What the import and the game do with an animated asset, and what that asks of th
   instance its own phase and pace (0.9 to 1.1 of the clip's own).
 - **Clips the engine uses**, by name: `idle`, `walk`, `run`, `talk`, `sit`, `drive`, `wave`,
   `step_up`, `push`, `work_*` (the first one an asset has), `graze`, `trot`, `lie`, `swim`,
-  `dabble`, `waddle`, `fly`, `glide`, `perch`. A missing clip falls back to the nearest thing
-  the asset has (`talk` to `idle`, `trot` and `run` to `walk`, `drive` to `sit`); an asset
-  without `walk` is never moved. Other names (`peck`) are loaded and not used yet.
+  `dabble`, `waddle`, `fly`, `glide`, `perch`, `peck`. A missing clip falls back to the nearest
+  thing the asset has (`talk` to `idle`, `trot` and `run` to `walk`, `drive` to `sit`); an
+  asset without `walk` is never moved. An animated asset that is neither person nor animal
+  (the washing) plays its first clip for ever.
+- **`step_up`** is played once, from 1.90 m off the track centre facing the coach, and the
+  figure is then out of sight; the engine relies on the clip's own advance and does not read
+  `advance_m` and `rise_m`. There is no clip for getting down: whoever alights appears on the
+  platform's edge at a door and walks off.
 - **`stride_m` is honoured on any clip**, a work clip too: the mower advances by his stride
   per loop, up a swath and back. `fly` and `glide` give the birds their speed the same way.
 - **Seated figures** (origin on the ground under the hips): the engine reads `seat_height`
@@ -233,10 +238,10 @@ What the import and the game do with an animated asset, and what that asks of th
   1 m opens onto a platform), the footbridge's `stair_foot_w`/`_e` (it assumes the flights rise
   toward +Y to a deck at z = 5.5 m, crossing at y = 2.57 m), a road bridge's `road_a`, `road_b`
   and `crown`. **Wanted:** `door_*` anchors on the coaches (the engine now assumes a door 1.7 m
-  in from each end on the platform side), a `handle` anchor on the luggage trolley, a
-  `stair_top_*` pair on the footbridge.
-- **Not used yet:** `animal_dog_a` and `animal_hen_a` (the map places none; the engine could
-  keep hens at the farm doors and a dog with the shepherd).
+  in from each end on the platform side) and a `stair_top_*` pair on the footbridge.
+- **Hens** (`animal_hen_a`) are not on the map: the engine keeps three to six about the door of
+  every farmhouse and barn. **Not used yet:** `animal_dog_a` (the map places none; he belongs
+  with the shepherd or a farm).
 
 ## Materials and textures
 

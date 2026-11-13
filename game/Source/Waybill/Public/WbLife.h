@@ -28,7 +28,8 @@ class FWbRailSim;
  *              field over minutes; a field is its parcel less water, track, buildings and fences.
  *   Carts      are drawn along the roads by a walking horse between the places the map parks them.
  *   Ducks      paddle and dabble on their water; birds wheel over the fields and lift from the trees
- *              when a train passes.
+ *              when a train passes; hens scratch about the farm doors (they come with the farm: the map
+ *              places none).
  *
  * Time is the game's: the life runs in steps of one simulation tick (1/30 s of game time) counted off
  * the bridge's clock, so it pauses and speeds up with the game, and what anybody does follows from the
@@ -65,7 +66,7 @@ public:
 	const FStats& GetStats() const { return Stats; }
 
 private:
-	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider };
+	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider, Hen };
 	enum class EDo : uint8 { Stand, Walk, Inside };
 
 	/** Where and how something is, at one step. */
@@ -197,6 +198,7 @@ private:
 	void StepHerdAnimal(FAgent& A, int32 Index, FHerd& Herd, double Dt);
 	void BuildWaterfowl();
 	void StepDuck(FAgent& A, int32 Index, double Dt);
+	void StepHen(FAgent& A, double Dt);
 	void BuildBirds();
 	void StepBird(FAgent& A, int32 Index, double Dt);
 

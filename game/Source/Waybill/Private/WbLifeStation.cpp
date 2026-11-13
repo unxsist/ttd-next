@@ -13,7 +13,8 @@ using namespace WbLife;
 namespace
 {
 	// A passenger's round (FAgent::Stage).
-	enum : uint8 { Waiting = 0, Pacing = 1, ToCoach = 2, Boarding = 3, Aboard = 4, BackToPlace = 5, GettingDown = 6, ToVillage = 7, InAtDoor = 8, Indoors = 9, ToPlatform = 10, OutOfDoor = 11 };
+	enum : uint8 { Waiting = 0, Pacing = 1, ToCoach = 2, Boarding = 3, Aboard = 4, BackToPlace = 5, GettingDown = 6, ToVillage = 7, InAtDoor = 8, Indoors = 9, ToPlatform = 10, OutOfDoor = 11, AtTheStep = 12, UpTheStep = 13 };
+	constexpr double StepAcross = 1.90;      // where the step-up clip begins: it carries the figure 0.5 m in and 0.3 m up
 	constexpr uint8 Dwelling = 4;       // wb::TrainState
 	constexpr double StandAcross = 2.15;    // where a passenger stands to board, metres from the track centre
 	constexpr double CoachSide = 1.05;      // the coach's doorway
@@ -289,26 +290,61 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 	}
 	case Pacing:
 		if (bDoorsOpen && A.Serial != S.Arrivals) { A.Stage = Waiting; StopAt(A, 0.5, EWbClip::Idle); return; }
-		if (Walk(A, Dt))
+		if (A.Do == EDo::Walk)
 		{
-			if (S.Places.IsValidIndex(A.Target) && FVector2D::Distance(A.Now.Pos, S.Places[A.Target]) > 0.6)
+			if (Walk(A, Dt))
 			{
 				// Stands a moment at the far end of its turn, then back to its place.
-				if (A.Do == EDo::Walk) { StopAt(A, Range(A.Rng, 2.0, 9.0), EWbClip::Idle, true, FaceTrack); return; }
+				if (S.Places.IsValidIndex(A.Target) && FVector2D::Distance(A.Now.Pos, S.Places[A.Target]) > 0.6) { StopAt(A, Range(A.Rng, 2.0, 9.0), EWbClip::Idle, true, FaceTrack); }
+				else { A.Stage = Waiting; StopAt(A, Range(A.Rng, 6.0, 30.0), EWbClip::Idle, true, FaceTrack); }
 			}
-			else { A.Stage = Waiting; StopAt(A, Range(A.Rng, 6.0, 30.0), EWbClip::Idle, true, FaceTrack); }
 		}
-		else if (A.Do == EDo::Stand && Stand(A, Dt)) { GoBack(); }
+		else if (Stand(A, Dt)) { GoBack(); }
 		return;
 	case ToCoach:
 		if (S.Train == 0 || (S.LeavesIn >= 0.0 && S.LeavesIn < 1.2)) { A.Door = -1; GoBack(); return; }      // too late: it is going
 		if (Walk(A, Dt) && S.DoorsInTrain.IsValidIndex(A.Door))
 		{
-			A.MoveClip = Render.Kind(A.Kind).Has(EWbClip::StepUp) ? EWbClip::StepUp : EWbClip::Walk;
-			GoStraight(A, S.DoorsInTrain[A.Door]);
-			A.Stage = Boarding;
+			if (Render.Kind(A.Kind).Has(EWbClip::StepUp))
+			{
+				// To the edge before the door; the step-up clip does the rest.
+				GoStraight(A, S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide));
+				A.Stage = AtTheStep;
+			}
+			else
+			{
+				GoStraight(A, S.DoorsInTrain[A.Door]);
+				A.Stage = Boarding;
+			}
 		}
 		return;
+	case AtTheStep:
+		if (S.Train == 0) { A.Door = -1; GoBack(); return; }
+		if (A.Do == EDo::Walk) { if (Walk(A, Dt)) { StopAt(A, 0.7, EWbClip::Idle, true, FaceTrack); } return; }
+		if (Stand(A, Dt))
+		{
+			const FWbLifeKind& K = Render.Kind(A.Kind);
+			A.Now.Yaw = FaceTrack;
+			PlayClip(A, EWbClip::StepUp, true);
+			A.Timer = K.Get(EWbClip::StepUp)->Seconds(K.Fps);
+			A.Stage = UpTheStep;
+		}
+		return;
+	case UpTheStep:
+	{
+		const FWbLifeKind& K = Render.Kind(A.Kind);
+		A.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt, 0.15);
+		A.Timer -= Dt;
+		if (A.Timer <= 0.03 || S.Train == 0)
+		{
+			A.Now.bHidden = true;
+			A.Speed = 0.0;
+			A.Stage = Aboard;
+			A.Serial = S.Arrivals;
+			A.Door = -1;
+		}
+		return;
+	}
 	case Boarding:
 		if (Walk(A, Dt) || S.Train == 0)
 		{
@@ -330,8 +366,9 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			{
 				A.Serial = S.Arrivals;
 				A.Now.bHidden = false;
-				A.Now.Pos = S.DoorsInTrain[A.Door];
+				A.Now.Pos = S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide - 0.2);
 				A.Now.Yaw = YawOf(Pl.Side);
+				PlayClip(A, EWbClip::Walk);
 				A.Now.Z = World.SurfaceZ(S.DoorsOnPlatform[A.Door].X, S.DoorsOnPlatform[A.Door].Y);
 				A.bJumped = true;
 				GoStraight(A, S.DoorsOnPlatform[A.Door] + Pl.Side * Range(A.Rng, 0.2, 0.9) + Pl.Along * Range(A.Rng, -0.6, 0.6));
@@ -378,12 +415,12 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		A.Stage = OutOfDoor;
 		return;
 	case OutOfDoor:
-		if (A.Path.Num() == 0 || Walk(A, Dt))
-		{
-			if (!S.Places.IsValidIndex(A.Target) && !TakePlace()) { StopAt(A, 8.0, EWbClip::Idle); return; }
-			if (GoTo(A, S.Places[A.Target])) { A.Stage = ToPlatform; A.Patience = 600.0; }
-			else { LeavePlace(); StopAt(A, 12.0, EWbClip::Idle); A.Path.Reset(); }
-		}
+		// (Standing: it found no way or no room a moment ago, and waits before it tries again.)
+		if (A.Do == EDo::Stand) { if (!Stand(A, Dt)) { return; } }
+		else if (A.Path.Num() > 0 && !Walk(A, Dt)) { return; }
+		if (!S.Places.IsValidIndex(A.Target) && !TakePlace()) { StopAt(A, 8.0, EWbClip::Idle); return; }
+		if (GoTo(A, S.Places[A.Target])) { A.Stage = ToPlatform; A.Patience = 600.0; }
+		else { LeavePlace(); StopAt(A, 12.0, EWbClip::Idle); }
 		return;
 	case ToPlatform:
 		A.Patience -= Dt;
@@ -402,7 +439,8 @@ void AWbLife::StepPorter(FAgent& A, int32 Index, double Dt)
 	if (!Stations.IsValidIndex(A.Group)) { StepIdler(A, Index, Dt); return; }
 	FStation& S = Stations[A.Group];
 	const FWbLifePlatform& Pl = World.Platforms[S.Platform];
-	FAgent* Trolley = Agents.IsValidIndex(A.Partner) ? &Agents[A.Partner] : nullptr;
+	// (His sack truck is part of his figure and turns its wheel in the push clip: there is nothing else to move.)
+	FAgent* Trolley = nullptr;
 	const auto Wheel = [&]()
 	{
 		// The trolley goes before him, where his hands are.

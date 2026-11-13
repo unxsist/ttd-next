@@ -263,6 +263,72 @@ void AWbLife::BuildWaterfowl()
 		A.MoveClip = EWbClip::Swim;
 		StopAt(A, Range(A.Rng, 1.0, 12.0), EWbClip::Swim);
 	}
+	// Hens come with a farm: a few about the door of every farmhouse and barn.
+	const int32 HenKind = Render.KindOf(TEXT("animal_hen_a"));
+	if (HenKind < 0 || !Render.Kind(HenKind).bVat) { return; }
+	int32 Hens = 0;
+	for (const FWbLifeDoor& D : World.Doors)
+	{
+		if (D.Kind != 7) { continue; }
+		uint32 Rng = uint32(D.Out.X * 97.0 + D.Out.Y * 331.0) | 1u;
+		const int32 Count = 3 + int32(Rand01(Rng) * 4.0f);
+		for (int32 I = 0, Try = 0; I < Count && Try < 40; ++Try)
+		{
+			const FVector2D P = D.Out + Heading(D.YawOut + Range(Rng, -1.4, 1.4)) * Range(Rng, 1.5, 6.5);
+			if (!World.Free(P.X, P.Y) || (World.Flags(P.X, P.Y) & (FWbLifeWorld::Road | FWbLifeWorld::Rails | FWbLifeWorld::Deck))) { continue; }
+			FAgent A;
+			A.Kind = HenKind;
+			A.Placed = TEXT("animal_hen_a");
+			A.Seed = Rng * 2654435761u + uint32(I) * 40503u;
+			A.Rng = A.Seed | 1u;
+			A.Scale = float(Range(A.Rng, 0.9, 1.1));
+			A.Role = ERole::Hen;
+			A.Home = A.Now.Pos = P;
+			A.Now.Yaw = Range(A.Rng, 0.0, UE_DOUBLE_TWO_PI);
+			A.Now.Z = World.SurfaceZ(P.X, P.Y);
+			A.Slot = Render.Add(HenKind, A.Seed);
+			A.Cruise = FMath::Max(double(Render.Kind(HenKind).NaturalSpeed(EWbClip::Walk)), 0.15);
+			A.Now.Anim.Play(Render.Kind(HenKind).Resolve(EWbClip::Peck), double(Rand01(A.Rng)) * 20.0);
+			A.Was = A.Now;
+			StopAt(A, Range(A.Rng, 1.0, 9.0), EWbClip::Peck);
+			Agents.Add(MoveTemp(A));
+			++I; ++Hens;
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d hens about the farm doors"), Hens);
+}
+
+// A hen: pecks, takes a few quick steps, pecks again, never far from the door she belongs to.
+void AWbLife::StepHen(FAgent& A, double Dt)
+{
+	if (A.Stage == 1)
+	{
+		const FVector2D Delta = A.Goal - A.Now.Pos;
+		const double Dist = Delta.Size();
+		A.Timer -= Dt;
+		if (Dist < 0.12 || A.Timer <= 0.0) { A.Stage = 0; StopAt(A, Range(A.Rng, 2.0, 10.0), EWbClip::Peck); return; }
+		A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(WrapPi(YawOf(Delta) - A.Now.Yaw), -5.0 * Dt, 5.0 * Dt));
+		A.Speed = A.Cruise;
+		const double Move = FMath::Min(A.Speed * Dt, Dist);
+		const FVector2D Next = A.Now.Pos + Heading(A.Now.Yaw) * Move;
+		if (!World.Free(Next.X, Next.Y)) { A.Timer = 0.0; return; }
+		A.Now.Pos = Next;
+		A.Now.Z = World.SurfaceZ(Next.X, Next.Y);
+		Stride(A, Move, Dt);
+		return;
+	}
+	if (!Stand(A, Dt)) { return; }
+	for (int32 Try = 0; Try < 5; ++Try)
+	{
+		const FVector2D Goal = A.Now.Pos + Heading(Range(A.Rng, 0.0, UE_DOUBLE_TWO_PI)) * Range(A.Rng, 0.4, 2.6);
+		if (FVector2D::DistSquared(Goal, A.Home) > 7.0 * 7.0 || !World.Free(Goal.X, Goal.Y) || !World.Clear(A.Now.Pos, Goal)) { continue; }
+		A.Goal = Goal;
+		A.Stage = 1;
+		A.Do = EDo::Walk;
+		A.Timer = 12.0;
+		return;
+	}
+	StopAt(A, Range(A.Rng, 2.0, 6.0), EWbClip::Peck);
 }
 
 // A duck: paddles a little way over its own stretch of water, stops, dabbles, paddles on.

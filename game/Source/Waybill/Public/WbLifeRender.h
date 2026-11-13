@@ -18,7 +18,7 @@ enum class EWbClip : uint8
 	Graze, Trot, Lie,
 	Swim, Dabble, Waddle,
 	Fly, Glide, Perch,
-	Run, Drive,
+	Run, Drive, Peck,
 	Count, None = 255
 };
 

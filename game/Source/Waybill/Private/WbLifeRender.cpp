@@ -19,7 +19,7 @@ namespace
 	EWbClip ClipByName(const FString& Name)
 	{
 		static const TCHAR* Names[int32(EWbClip::Count)] = { TEXT("idle"), TEXT("walk"), TEXT("talk"), TEXT("sit"), TEXT("wave"), TEXT("step_up"), TEXT("push"), TEXT("work"),
-			TEXT("graze"), TEXT("trot"), TEXT("lie"), TEXT("swim"), TEXT("dabble"), TEXT("waddle"), TEXT("fly"), TEXT("glide"), TEXT("perch"), TEXT("run"), TEXT("drive") };
+			TEXT("graze"), TEXT("trot"), TEXT("lie"), TEXT("swim"), TEXT("dabble"), TEXT("waddle"), TEXT("fly"), TEXT("glide"), TEXT("perch"), TEXT("run"), TEXT("drive"), TEXT("peck") };
 		if (Name.StartsWith(TEXT("work_"))) { return EWbClip::Work; }
 		for (int32 I = 0; I < int32(EWbClip::Count); ++I) { if (Name == Names[I]) { return EWbClip(I); } }
 		return EWbClip::None;
@@ -50,6 +50,7 @@ int32 FWbLifeKind::Resolve(EWbClip Wish) const
 		/* Perch  */ { EWbClip::Idle, EWbClip::Glide, EWbClip::Fly },
 		/* Run    */ { EWbClip::Walk, EWbClip::None, EWbClip::None },
 		/* Drive  */ { EWbClip::Sit, EWbClip::Idle, EWbClip::None },
+		/* Peck   */ { EWbClip::Graze, EWbClip::Idle, EWbClip::None },
 	};
 	if (Wish >= EWbClip::Count) { return Clips.Num() > 0 ? 0 : -1; }
 	if (ClipOf[int32(Wish)] >= 0) { return ClipOf[int32(Wish)]; }

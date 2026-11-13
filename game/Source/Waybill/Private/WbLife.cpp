@@ -56,12 +56,14 @@ bool AWbLife::Claim(const FWbPlacement& P, double GroundZ)
 	const FString Id = P.Asset.ToString();
 	const bool bPerson = Id.StartsWith(TEXT("person_"));
 	const bool bAnimal = Id.StartsWith(TEXT("animal_"));
-	const bool bThing = Id.Contains(TEXT("luggage_trolley"));
+	const bool bThing = false;
 	const bool bCart = Id.Contains(TEXT("cart_hay")) || Id.Contains(TEXT("wagon_delivery")) || Id.Contains(TEXT("carriage"));
-	if (!bPerson && !bAnimal && !bThing && !bCart) { return false; }
 	Render.Init(this);
 	int32 Kind = Render.KindOf(P.Asset);
 	const auto Animated = [this](int32 K) { return K >= 0 && Render.Kind(K).bVat; };
+	// Anything else that carries vertex animation is drawn here too and plays its clip (washing in the wind).
+	const bool bPlays = !bPerson && !bAnimal && !bCart && Animated(Kind);
+	if (!bPerson && !bAnimal && !bCart && !bPlays) { return false; }
 	if (bCart)
 	{
 		// A cart is drawn here once there is a horse that can walk to draw it; until then it stays a placed prop.
@@ -169,7 +171,7 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 			Bridge->AttachRail(*Rail);       // a reader: it never steps the world and never takes its events
 			if (!Rail->IsAttached()) { Rail.Reset(); }
 		}
-		World.bThingsMove = true;
+		World.bThingsMove = false;
 		World.Build(*Terrain, Rail.Get());
 		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
 		World.MarkTight();
@@ -200,10 +202,10 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 		for (const FFlock& F : Flocks) { Where += FString::Printf(TEXT(" %s(%.0f,%.0f)"), F.Left >= 0.0 ? TEXT("roost") : TEXT("flock"), F.Home.X, F.Home.Y); }
 		UE_LOG(LogWb, Display, TEXT("LogWb: life: birds at:%s"), *Where);
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d alive from %d animated meshes%s: %d villagers, %d walkers, %d passengers, %d at work, %d standing, %d seated, %d in %d herds, %d tethered, %d ducks, %d birds, %d carts; %.0f ms"),
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d alive from %d animated meshes%s: %d villagers, %d walkers, %d passengers, %d at work, %d standing, %d seated, %d in %d herds, %d tethered, %d ducks and hens, %d birds, %d carts; %.0f ms"),
 		Agents.Num(), Animated, bReview ? TEXT(" (review: every clip in turn)") : TEXT(""), ByRole[int32(ERole::Villager)], ByRole[int32(ERole::Walker)], ByRole[int32(ERole::Passenger)],
 		ByRole[int32(ERole::Worker)], ByRole[int32(ERole::Stand)], ByRole[int32(ERole::Seated)], ByRole[int32(ERole::Herd)], Herds.Num(), ByRole[int32(ERole::Tethered)],
-		ByRole[int32(ERole::Duck)], ByRole[int32(ERole::Bird)], Carts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
+		ByRole[int32(ERole::Duck)] + ByRole[int32(ERole::Hen)], ByRole[int32(ERole::Bird)], Carts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
 bool AWbLife::Recast(FAgent& A, const TCHAR* Asset)
@@ -246,7 +248,8 @@ void AWbLife::AssignRoles()
 	for (FAgent& A : Agents)
 	{
 		const FString Id = A.Placed.ToString();
-		if (!Id.StartsWith(TEXT("person_")) || A.bChild || Id.Contains(TEXT("seated")) || Id.Contains(TEXT("_walk_")) || Id.Contains(TEXT("porter")) || Id.Contains(TEXT("guard")) || Id.Contains(TEXT("master"))) { continue; }
+		// (Only the map's plain men and women: a map that already places the smith as the smith is left alone.)
+		if (!Id.StartsWith(TEXT("person_man_")) && !Id.StartsWith(TEXT("person_woman_"))) { continue; }
 		const uint8 Ground = Map.Ground[Map.TileIndex(FMath::Clamp(int32(A.Home.X / 8.0), 0, Map.W - 1), FMath::Clamp(int32(A.Home.Y / 8.0), 0, Map.H - 1))];
 		const float Dice = Rand01(A.Rng);
 		float SD = 99.0f, WZ = 0.0f;
@@ -269,7 +272,7 @@ void AWbLife::AssignRoles()
 		A.Timer = Range(A.Rng, 2.0, 40.0);
 		A.Cruise = FMath::Max(double(K.NaturalSpeed(EWbClip::Walk)), 0.3) * Range(A.Rng, 0.90, 1.10);
 		A.Side = float(Range(A.Rng, 0.25, 0.5));
-		if (A.Role == ERole::Thing) { continue; }
+		if (A.Role == ERole::Thing || (!Id.StartsWith(TEXT("person_")) && !Id.StartsWith(TEXT("animal_")))) { continue; }
 		if (Id.StartsWith(TEXT("animal_")))
 		{
 			A.Role = Id.Contains(TEXT("duck")) ? ERole::Duck : Id.Contains(TEXT("bird")) ? ERole::Bird : ERole::Herd;     // BuildHerds tells the tethered from the free
@@ -286,7 +289,8 @@ void AWbLife::AssignRoles()
 		else if (Id.Contains(TEXT("guard"))) { A.Role = ERole::Guard; }
 		else if (Id.Contains(TEXT("stationmaster"))) { A.Role = ERole::Stand; }
 		else if (World.Lift(A.Home.X, A.Home.Y) > 0.8 && bWalks) { A.Role = ERole::Passenger; }
-		else if (Id.Contains(TEXT("_walk_")) && bWalks) { A.Role = ERole::Walker; }
+		// Those out for a walk: the first pass's walking figures, or travellers placed on a lane in twos.
+		else if ((Id.Contains(TEXT("_walk_")) || Id.Contains(TEXT("traveller"))) && bWalks) { A.Role = ERole::Walker; }
 		else if (K.Has(EWbClip::Work) && !Near(Stalls, A.Home, 2.4)) { A.Role = ERole::Worker; }
 		else if (Near(Stalls, A.Home, 2.4) || Near(Teams, A.Home, 3.0) || bWaterside || !bVillage || !bWalks || !World.Free(A.Home.X, A.Home.Y)) { A.Role = ERole::Stand; }
 		else { A.Role = ERole::Villager; Villagers.Add(I); }
@@ -601,6 +605,7 @@ void AWbLife::Step(double Dt)
 		case ERole::Herd: if (Herds.IsValidIndex(A.Group)) { StepHerdAnimal(A, I, Herds[A.Group], Dt); } break;
 		case ERole::Duck: StepDuck(A, I, Dt); break;
 		case ERole::Bird: StepBird(A, I, Dt); break;
+		case ERole::Hen: StepHen(A, Dt); break;
 		case ERole::Draught: case ERole::Thing: case ERole::Rider: break;      // moved by their cart, their porter
 		default: StepIdler(A, I, Dt); break;
 		}

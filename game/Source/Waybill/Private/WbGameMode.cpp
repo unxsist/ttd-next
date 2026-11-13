@@ -71,7 +71,6 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.ScreenPercentage"), 100.0f },
 		{ TEXT("r.MotionBlurQuality"), 0.0f },
 		{ TEXT("r.SceneColorFringeQuality"), 0.0f },
-		{ TEXT("r.Tonemapper.GrainQuantization"), 0.0f },
 		{ TEXT("r.Tonemapper.Sharpen"), 0.35f },
 		{ TEXT("r.LensFlareQuality"), 0.0f },
 		// Temporal super resolution at native resolution, history at 200 %: crisp and stable.
@@ -108,27 +107,19 @@ void AWbGameMode::ApplyRendererSettings()
 			UE_LOG(LogWb, Warning, TEXT("LogWb: no console variable %s"), S.Name);
 		}
 	}
-	// Extra cvars named only in the tune file.
-	TArray<FString> Lines;
-	T.Dump().ParseIntoArrayLines(Lines);
-	FString Extra;
-	if (FParse::Value(FCommandLine::Get(), TEXT("cvars="), Extra))
+	// Any other console variable named in the tune file ("cvar.<name> = value").
+	T.ForEachPrefixed(TEXT("cvar."), [](const FString& Name, float Value)
 	{
-		TArray<FString> Pairs;
-		Extra.ParseIntoArray(Pairs, TEXT(","));
-		for (const FString& Pair : Pairs)
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
 		{
-			FString Name, Value;
-			if (Pair.Split(TEXT(":"), &Name, &Value))
-			{
-				if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
-				{
-					Var->Set(*Value, ECVF_SetByCode);
-					UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %s"), *Name, *Value);
-				}
-			}
+			Var->Set(Value, ECVF_SetByCode);
+			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %g (tune file)"), *Name, Value);
 		}
-	}
+		else
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: tune file names an unknown console variable: %s"), *Name);
+		}
+	});
 }
 
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)

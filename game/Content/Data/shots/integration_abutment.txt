@@ -1,0 +1,7 @@
+# The express passing the viaduct's south abutment (column 25, the deck starts at y = 248): does every coach clear
+# the end pillars and their caps? From above (the gap in plan), then low along the west pillar, then the south approach.
+#   tools/rail/run.sh integ-abut capture 0 --shots game/Content/Data/shots/integration_abutment.txt -wbnoui
+#   tools/rail/frames.sh integ-abut --sheet 6x4 3 5 7 12 14 16
+shot abut_plan dur=9 t=18 look=204,248.5,9.6 dist=16 bearing=0 pitch=86 fov=30 blur=0.05
+shot abut_west_low dur=9 t=18 cam=200.6,239.5,11.4 look=202.2,249.5,10.5 fov=30 blur=0.05
+shot south_approach dur=9 t=18 look=204,243,9.6 dist=30 bearing=20 pitch=38 fov=24 blur=0.2

@@ -9,6 +9,7 @@
 #include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -155,7 +156,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
 	// -gallery or -gallery=<id prefix>: the imported assets in rows on flat grass, for review.
 	FString GalleryFilter;
-	const bool bGallery = FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
+	// -wxscene: the weathering proof (WbWeather.h), on the same flat grass.
+	const bool bProof = FParse::Param(Cmd, TEXT("wxscene"));
+	const bool bGallery = bProof || FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
 	// The simulation's map, or the stand-in when it cannot be loaded (or with -standin).
 	TSharedPtr<FWbMapData> MapPtr;
 	TFunction<double(double, double)> CoreHeight;
@@ -206,7 +209,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	if (bGallery)
 	{
 		FString Shots;
-		Objects->Build(AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
+		Objects->Build(bProof ? WbWeather::ProofScene(Shots) : AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
 		Wb::ShotListOverride() = Wb::OutDir() / TEXT("gallery-shots.txt");
 		FFileHelper::SaveStringToFile(Shots, *Wb::ShotListOverride());
 	}
@@ -230,6 +233,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Bridge->SetSpeed(GameSpeed); }
 		Bridge->Start();
 	}
+	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 

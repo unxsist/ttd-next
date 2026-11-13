@@ -73,6 +73,7 @@ private:
 		FName Mesh;
 		TArray<FTransform> Transforms;
 		TArray<FTransform> Previous;     // last frame's, handed to the renderer for motion vectors
+		TArray<float> Custom;            // per-instance custom data: the weathering of the vehicle each instance belongs to
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
 	};

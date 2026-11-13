@@ -9,6 +9,7 @@
   M_GroundCover         every instanced plant on the land (wb_ground.py)
   MI_Cloud              the volumetric cloud layer
   M_Asset, M_AssetNoSnow, M_Glass, M_Foliage, M_Emit    masters for imported assets (slot prefixes)
+  MPC_Weather, MF_Weathering_*   the weathering layer of the opaque and glass masters (wb_weather.py)
   M_Marker              plain boxes for map objects whose asset does not exist yet
 
 Textures come from the world library on the build PC (C:\\ttd\\textures\\world, see art/2d/world/README.md).
@@ -26,6 +27,7 @@ from content_lib import (ASSET_TOOLS, EAL, F1, F2, F3, GEN, MAT, MEL, MP, TEX, T
                          import_texture, load, log, make_instance, struct)
 import wb_ground  # noqa: E402
 import wb_hlsl  # noqa: E402
+import wb_weather  # noqa: E402
 
 S = unreal.MaterialSamplerType
 WORLD = os.path.join(TEXTURE_DIR, "world")
@@ -98,18 +100,34 @@ def build_season_functions(mpc):
 def asset_inputs(g):
     """The textures an imported glTF material brings: base colour, normal, ORM; vertex colour multiplies the base."""
     white = unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture")
-    flat = unreal.load_asset("/Engine/EngineMaterials/DefaultNormal")
-    # A default of the right kind (linear masks) for slots that bring no ORM; the importer then sets the scales.
-    masks = unreal.load_asset(f"{TEX}/World/grass_flock_a/T_grass_flock_a_ORM")
-    base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
-    normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
-    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS)
+    flat = wb_weather.flat_normal()       # not the engine's DefaultNormal: that one is a relief
+    # The default for slots that bring no ORM is white: occlusion 1, and roughness and metallic are then exactly the
+    # glTF factors the importer sets as scales (flat-coloured rolling stock: brass is metal, paint is not).
+    masks = wb_weather.white_mask()
+    # The slot's texture set is read through a UV scale: 1 for an asset's own textures; for a flat-coloured slot whose
+    # sidecar names a shared tiling surface (rolling stock: "surfaces", UVs in metres) it is 1 / the size the texture covers.
+    # (Plain graph nodes, not a custom node: the renderer then knows the UV derivatives exactly.)
+    scale = g.node(unreal.MaterialExpressionAppendVector)
+    g.link(g.scalar("UVScaleU", 1.0), "", scale, "A")
+    g.link(g.scalar("UVScaleV", 1.0), "", scale, "B")
+    uv = g.node(unreal.MaterialExpressionMultiply)
+    g.link(g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0), "", uv, "A")
+    g.link(scale, "", uv, "B")
+    base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR, uv=uv)
+    normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL, uv=uv)
+    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS, uv=uv)
     tint = g.vector("Tint", (1, 1, 1, 1))
     vc = g.node(unreal.MaterialExpressionVertexColor)
     use_vc = g.scalar("UseVertexColor", 1.0)
     rnd = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.5)
     shade = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=1, const_default_value=1.0)
-    col = g.custom("return Tex * Tint * lerp(float3(1, 1, 1), VC, UseVC) * Shade;", [("Tex", base, "RGB"), ("Tint", tint), ("VC", vc), ("UseVC", use_vc), ("Shade", shade)], F3, "BaseColor")
+    # SurfaceMean > 0: the base colour texture is a shared surface (worn enamel, timber, coal) and only modulates the
+    # slot's own colour: its brightness relative to its mean, at strength SurfaceGain.
+    col = g.custom("float3 T = Tex;\n"
+                   "if (Mean > 0.0) { float L = dot(Tex, float3(0.2126, 0.7152, 0.0722)) / max(Mean, 0.004); T = lerp(1.0, clamp(L, 0.35, 2.2), Gain); }\n"
+                   "return T * Tint * lerp(float3(1, 1, 1), VC, UseVC) * Shade;",
+                   [("Tex", base, "RGB"), ("Tint", tint), ("VC", vc), ("UseVC", use_vc), ("Shade", shade),
+                    ("Mean", g.scalar("SurfaceMean", 0.0)), ("Gain", g.scalar("SurfaceGain", 1.0))], F3, "BaseColor")
     # Tangent normal to world: the season function works in world space.
     nscale = g.scalar("NormalStrength", 1.0)
     nts = g.custom("return normalize(float3(N.xy * S, N.z));", [("N", normal, "RGB"), ("S", nscale)], F3, "NormalScale")
@@ -122,38 +140,66 @@ def asset_inputs(g):
     return dict(col=col, nws=nws, rough=rough, metal=metal, ao=ao, vc=vc, rnd=rnd)
 
 
-def build_asset(season_surface, name, snow):
+def build_asset(season_surface, weathering, name, snow, bend=False):
+    """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach).
+    bend: track parts, curved along the centre line in the vertex shader from per-instance custom data 2..6 (the
+    railway's bend, rail_materials.py). The weathering reads the position before the bend, so a curved panel is
+    weathered as the straight one its mask was baked on."""
     g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    season = g.call(season_surface, {"BaseColor": i["col"], "Roughness": i["rough"], "Normal": i["nws"], "SmoothNormal": vn,
-                                     "SnowScale": g.scalar("SnowScale", 1.0 if snow else 0.0)})
+    normal = i["nws"]
+    if bend:
+        import rail_materials
+        try:
+            g.mat.set_editor_property("max_world_position_offset_displacement", 120.0)
+        except Exception as e:  # the property name differs between engine versions
+            log(f"max_world_position_offset_displacement not set: {e}")
+        wpo, theta, xw, yw = rail_materials.bend_nodes(g)
+        g.out(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
+        normal = g.custom(rail_materials.BEND_NORMAL, [("N", i["nws"]), ("Theta", theta), ("Xw", xw), ("Yw", yw)], F3, "BendNormal")
+    w = wb_weather.call(g, weathering, i["col"], i["rough"], i["metal"], normal)
+    # Snow does not lie under canopies, eaves and arches: the mask's sky channel says where it can fall.
+    snow_scale = g.custom("return S * smoothstep(0.12, 0.5, Sky);", [("S", g.scalar("SnowScale", 1.0 if snow else 0.0)), ("Sky", w, "Sky")], F1, "SnowUnderSky")
+    season = g.call(season_surface, {"BaseColor": (w, "BaseColor"), "Roughness": (w, "Roughness"), "Normal": (w, "Normal"), "SmoothNormal": vn,
+                                     "SnowScale": snow_scale})
     g.out(season, "BaseColor", MP.MP_BASE_COLOR)
     g.out(season, "Roughness", MP.MP_ROUGHNESS)
     g.out(season, "Normal", MP.MP_NORMAL)
     # Snow is not metal.
-    metal = g.custom("return M * (1.0 - Snow);", [("M", i["metal"]), ("Snow", season, "Snow")], F1, "MetalUnderSnow")
+    metal = g.custom("return M * (1.0 - Snow);", [("M", w, "Metallic"), ("Snow", season, "Snow")], F1, "MetalUnderSnow")
     g.out(metal, "", MP.MP_METALLIC)
     g.out(i["ao"], "", MP.MP_AMBIENT_OCCLUSION)
     return g.finish()
 
 
-def build_glass():
-    """Window glass seen from outside: a dark room behind a reflective pane. Opaque on purpose: no sorting, Nanite."""
-    g = Graph(MAT, "M_Glass", used_with_instanced_static_meshes=True, used_with_nanite=True)
+def build_glass(weathering):
+    """Window glass seen from outside: a dark room behind a pane that mirrors the sky. Opaque on purpose: no sorting,
+    Nanite. The pane is old glass: never quite flat (the weathering's detail layer bends the reflection a little), with a
+    dust film in the corners and along the bottom that softens the reflection without hiding the dark behind it."""
+    g = Graph(MAT, "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
-    dark = g.custom("return lerp(C * 0.12, float3(0.015, 0.02, 0.028), 0.75);", [("C", i["col"])], F3, "DarkRoom")
-    g.out(dark, "", MP.MP_BASE_COLOR)
-    g.out(g.scalar("GlassRoughness", 0.06), "", MP.MP_ROUGHNESS)
+    vn = g.node(unreal.MaterialExpressionVertexNormalWS)
+    # Darkness: how much of the pane is the dark room behind it (a window), against the glass's own colour (a lens).
+    dark = g.custom("return lerp(C * lerp(0.25, 0.12, D), float3(0.015, 0.02, 0.028), D);", [("C", i["col"]), ("D", g.scalar("Darkness", 0.75))], F3, "DarkRoom")
+    w = wb_weather.call(g, weathering, dark, g.scalar("GlassRoughness", 0.06), g.const(0.0), vn)
+    g.out(w, "BaseColor", MP.MP_BASE_COLOR)
+    g.out(w, "Roughness", MP.MP_ROUGHNESS)
+    g.out(w, "Normal", MP.MP_NORMAL)
     g.out(g.scalar("GlassSpecular", 0.9), "", MP.MP_SPECULAR)
     g.out(g.const(0.0), "", MP.MP_METALLIC)
+    # Signal and lamp lenses are glass with a light behind: the slot's own colour, lit.
+    glow = g.custom("return C * G;", [("C", i["col"]), ("G", g.scalar("Glow", 0.0))], F3, "Glow")
+    g.out(glow, "", MP.MP_EMISSIVE_COLOR)
     return g.finish()
 
 
 def build_emit():
+    """Lit lamps, windows and fireboxes. The exposure is fixed for daylight, so a flame has to be far brighter than the
+    sunlit wall beside it to read as lit: the intensity is in multiples of a sunlit white surface."""
     g = Graph(MAT, "M_Emit", used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
-    em = g.custom("return C * I;", [("C", i["col"]), ("I", g.scalar("Intensity", 6.0))], F3, "Emission")
+    em = g.custom("return C * I;", [("C", i["col"]), ("I", g.scalar("Intensity", 14.0))], F3, "Emission")
     g.out(em, "", MP.MP_EMISSIVE_COLOR)
     g.out(g.custom("return C * 0.3;", [("C", i["col"])], F3, "Base"), "", MP.MP_BASE_COLOR)
     g.out(g.const(0.6), "", MP.MP_ROUGHNESS)
@@ -210,9 +256,11 @@ def main():
     arrays, covers, means = wb_ground.build_terrain_arrays(index, WORLD)
     wb_ground.build_terrain(mpc, surface, arrays, covers, means, os.path.join(TEXTURE_DIR, "..", "weather", "overlays"))
     wb_ground.build_water(mpc, index, WORLD)
-    build_asset(surface, "M_Asset", True)
-    build_asset(surface, "M_AssetNoSnow", False)
-    build_glass()
+    weathering = wb_weather.build_function(STAMP, wb_weather.build_mpc())
+    build_asset(surface, weathering, "M_Asset", True)
+    build_asset(surface, weathering, "M_AssetNoSnow", False)
+    build_asset(surface, weathering, "M_AssetBend", True, bend=True)
+    build_glass(weathering)
     build_emit()
     build_foliage(mpc, surface, foliage)
     build_marker()

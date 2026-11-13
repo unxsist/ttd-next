@@ -1,4 +1,6 @@
 #include "WbLineside.h"
+#include "WbAssets.h"
+#include "WbWeather.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "GameFramework/Actor.h"
@@ -297,9 +299,21 @@ void FWbLineside::Flush(AActor* Owner)
 		if (Pair.Value.Num() == 0) { continue; }
 		// Track-family meshes use the bend material: give them the neutral custom data it expects.
 		const bool bTrackMesh = Pair.Key.ToString().StartsWith(TEXT("track_"));
-		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, bTrackMesh ? FWbRailTrack::CustomFloats : 0, false);
+		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats, false);
 		if (!C) { continue; }
 		C->AddInstances(Pair.Value, false, true);
+		if (!bTrackMesh)
+		{
+			// Everything beside the line weathers by where it stands: its own seed and an age from its kind's range
+			// (platforms, walls and viaduct arches share theirs over a stretch, so a run of them reads as one thing).
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(Pair.Key);
+			for (int32 i = 0; i < Pair.Value.Num(); ++i)
+			{
+				float Data[WbWeather::NumFloats];
+				WbWeather::Fill(Data, 0.5f, 1.0f, Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance());
+				C->SetCustomData(i, MakeArrayView(Data, WbWeather::NumFloats), i + 1 == Pair.Value.Num());
+			}
+		}
 		Components.Add(C);
 		Stats.Instances += Pair.Value.Num();
 		++Stats.Components;

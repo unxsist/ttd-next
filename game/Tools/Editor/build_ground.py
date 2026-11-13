@@ -36,7 +36,7 @@ def main():
     arrays, covers, means = wb_ground.build_terrain_arrays(index, world)
     wb_ground.build_terrain(mpc, surface, arrays, covers, means, os.path.join(TEXTURE_DIR, "..", "weather", "overlays"))
     wb_ground.build_water(mpc, index, world)
-    wb_ground.build_ground_cover(mpc)
+    wb_ground.build_ground_cover(mpc, arrays, covers)
     log("BUILD_GROUND_OK")
 
 

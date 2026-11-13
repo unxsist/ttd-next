@@ -216,7 +216,7 @@ def main():
     build_emit()
     build_foliage(mpc, surface, foliage)
     build_marker()
-    wb_ground.build_ground_cover(mpc)
+    wb_ground.build_ground_cover(mpc, arrays, covers)
     build_cloud()
     log("BUILD_MATERIALS_OK")
 

@@ -28,8 +28,10 @@ class UStaticMesh;
  * it the plant sinks into the ground in the vertex shader, each at its own moment, and beyond
  * a plant kind's largest limit the whole component is hidden. There is no line where growth stops.
  *
- * Per-instance data (eight floats): 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind
- * (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date (when it is mown or sown).
+ * Per-instance data (nine floats): 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind
+ * (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date (when it is mown or sown),
+ * 8 which ground photograph the plant takes its colour from (the material reads the terrain's own
+ * texture at the plant's place, so growth and ground are one colour).
  *
  * Budget (docs/spikes/08-ground.md): Hollowbrook, 512 m square, grows about half a million plants.
  * A 2048 x 2048 map cannot hold its plants (16 km square would be half a billion): chunks are
@@ -89,5 +91,6 @@ private:
 	TArray<FChunk> Chunks;
 	int32 TotalInstances = 0;
 	float Density = 1.0f;
+	uint32 TuneRevision = 0;
 	static constexpr double ChunkSize = 64.0;
 };

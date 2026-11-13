@@ -99,6 +99,13 @@ float2 warpFine = (float2(fn.noise(m * 0.41 + 5.0), fn.noise(m * 0.41 + 31.0)) -
 float2 warp = warpLow * 2.4 + warpMid * 0.9 + warpFine;
 float2 laneWarp = (warpLow * 2.2 + warpMid * 0.5 + warpFine * 0.5) * saturate(1.0 - built * 1.5) * smoothstep(2.0, 6.0, trackD) * tWarp;
 warp *= tWarp * saturate(1.0 - built * 1.5) * smoothstep(0.5, 3.5, barrier) * smoothstep(1.5, 5.0, trackD);
+// A hedge, fence or wall is the real boundary, wherever the tiles under it change: within reach of one, the ground is read
+// from further into the field on this side of it (AWbGroundCover does the same for its plants).
+float mstep = 100.0 * GroundRect.z;
+float2 away = float2(GroundA.SampleLevel(GroundASampler, guv + float2(mstep, 0.0), 0).g, GroundA.SampleLevel(GroundASampler, guv + float2(0.0, -mstep), 0).g) * 8.0 - barrier;
+float awayLen = length(away);
+float2 push = awayLen > 0.05 ? away / awayLen * ((1.0 - smoothstep(0.0, 5.5, barrier)) * 5.0) : float2(0.0, 0.0);
+warp += push;
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
 t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24;            // a little raggedness at every border, built or not
 int2 ti = int2(floor(t));
@@ -867,13 +874,29 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
 
 # ------------------------------------------------------------------------------------------
 # What grows on the land: M_GroundCover, the one material of every instanced plant (AWbGroundCover).
-# Per-instance data: 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date.
+# Per-instance data: 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date,
+# 8 which ground photograph it stands on (0 grass, 1 lush, 2 pasture, 3 meadow, 4 rough, 5 worn, 6 young corn, 7 rapeseed).
 
 COVER_COLOUR = r"""
-// The photographed plant, its own light and shade (vertex colour), the tint it shares with the ground under it, the season.
-float3 c = Tex * VC * float3(TR, TG, TB) * GrassTint.rgb;
-float l = dot(c, float3(0.30, 0.55, 0.15));
-c = lerp(c, l * float3(1.32, 1.12, 0.62), GrassDry * lerp(0.55, 0.85, Herb));          // herbs die back to brown stems; grass goes to straw
+// A plant takes the colour of the ground it stands on: the same photograph the terrain draws there, read at this
+// pixel's place on the map. Its own picture gives the light and dark of the blades (divided by its own average,
+// the texture's smallest mip), and keeps its own colour only where it is a flower: white, yellow, pink.
+const float3 LUM = float3(0.30, 0.55, 0.15);
+const int LOOK[8] = { S_GRASS, S_LUSH, S_PASTURE, S_MEADOW, S_ROUGH, S_WORN, S_WHEAT_GREEN, S_RAPESEED };
+float3 tex = BaseTex.SampleGrad(BaseTexSampler, UV, ddx(UV), ddy(UV)).rgb;
+float3 texMean = BaseTex.SampleLevel(BaseTexSampler, UV, 12.0).rgb;
+float2 m = float2(WP.x, -WP.y) * 0.01;
+int sl = LOOK[int(clamp(Look, 0.0, 7.0) + 0.5)];
+float2 cv = COVER[sl];
+float3 ground = TexD.SampleGrad(TexDSampler, float3(m / cv, float(sl)), ddx(m) / cv, ddy(m) / cv).rgb;
+float3 own = clamp(tex / max(texMean, 0.02), 0.35, 2.2);
+float3 leaf = ground * lerp(float3(1.0, 1.0, 1.0), own, OwnColour) * float3(TR, TG, TB) * GroundTint.rgb * GrassTint.rgb;
+float l = dot(leaf, LUM);
+leaf = lerp(leaf, l * float3(1.32, 1.12, 0.62), GrassDry * lerp(0.55, 0.85, Herb));          // herbs die back to brown stems; grass goes to straw
+float white = smoothstep(0.40, 0.68, min(tex.r, min(tex.g, tex.b)));
+float warm = saturate((tex.r - tex.g * 0.92) * 6.0) * step(0.25, tex.r);
+float flower = saturate(max(white, warm)) * Herb;
+float3 c = lerp(leaf, tex * lerp(float3(1.0, 1.0, 1.0), float3(TR, TG, TB), FlowerTint), flower) * VC;
 return lerp(c, float3(0.78, 0.81, 0.86), saturate(Snow * 1.6 - 0.4) * A);
 """
 
@@ -907,28 +930,36 @@ return off;
 """
 
 
-def build_ground_cover(mpc):
+def build_ground_cover(mpc, arrays, covers):
     import unreal
     from content_lib import F3, MAT, MP, Graph
     S = unreal.MaterialSamplerType
     # Opaque, on purpose: the plants are real geometry cut to photographed outlines (art/blender/flora), no masks.
     g = Graph(MAT, "M_GroundCover", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
               used_with_instanced_static_meshes=True, used_with_nanite=True)
-    base = g.tex_param("BaseColor", unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture"), S.SAMPLERTYPE_COLOR)
+    base = g.tex_object("BaseColor", unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture"), S.SAMPLERTYPE_COLOR)
     vc = g.node(unreal.MaterialExpressionVertexColor)
+    wp = g.node(unreal.MaterialExpressionWorldPosition)
 
     def data(i, default):
         return g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=i, const_default_value=default)
-    rnd, tr, tg, tb, limit, kind, scale_z, date = data(0, 0.5), data(1, 1.0), data(2, 1.0), data(3, 1.0), data(4, 1.0), data(5, 0.0), data(6, 1.0), data(7, 0.5)
+    rnd, tr, tg, tb, limit, kind, scale_z, date, look = (data(0, 0.5), data(1, 1.0), data(2, 1.0), data(3, 1.0), data(4, 1.0), data(5, 0.0), data(6, 1.0),
+                                                         data(7, 0.5), data(8, 0.0))
     herb = g.scalar("Herb", 0.0)
     snow = g.mpc(mpc, "Snow")
-    col = g.custom(COVER_COLOUR, [("Tex", base, "RGB"), ("VC", vc), ("A", vc, "A"), ("TR", tr), ("TG", tg), ("TB", tb), ("Herb", herb),
-                                  ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("Snow", snow)], F3, "CoverColour")
+    defines = "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES))
+    cover = ", ".join(f"float2({c[0]:.4f}, {c[1]:.4f})" for c in covers)
+    code = defines + f"\nconst float2 COVER[{len(covers)}] = {{ {cover} }};\n" + COVER_COLOUR
+    col = g.custom(code, [("BaseTex", base), ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("WP", wp),
+                          ("TexD", g.tex_object("TerrainD", arrays["albedo"], S.SAMPLERTYPE_COLOR)), ("VC", vc), ("A", vc, "A"),
+                          ("TR", tr), ("TG", tg), ("TB", tb), ("Look", look), ("Herb", herb), ("OwnColour", g.scalar("OwnColour", 0.75)),
+                          ("FlowerTint", g.scalar("FlowerTint", 0.0)), ("GroundTint", g.vector("GroundTint", (1, 1, 1, 1))),
+                          ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("Snow", snow)], F3, "CoverColour")
     g.out(col, "", MP.MP_BASE_COLOR)
     g.out(g.custom("return C * float3(1.2, 1.2, 0.5) * S;", [("C", col), ("S", g.scalar("Translucency", 0.4))], F3, "Subsurface"), "", MP.MP_SUBSURFACE_COLOR)
     g.out(g.scalar("Roughness", 0.62), "", MP.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.15), "", MP.MP_SPECULAR)
-    wpo = g.custom(COVER_WPO, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Cam", g.node(unreal.MaterialExpressionCameraPositionWS)),
+    wpo = g.custom(COVER_WPO, [("WP", wp), ("Cam", g.node(unreal.MaterialExpressionCameraPositionWS)),
                                ("Local", g.node(unreal.MaterialExpressionPreSkinnedPosition)), ("A", vc, "A"), ("Rnd", rnd), ("Limit", limit), ("ScaleZ", scale_z),
                                ("Kind", kind), ("Date", date), ("Herb", herb), ("GroundPx", g.mpc(mpc, "GroundPx")), ("WindTime", g.mpc(mpc, "WindTime")),
                                ("WindDir", g.mpc(mpc, "WindDir")), ("WindStrength", g.mpc(mpc, "WindStrength")), ("Flowers", g.mpc(mpc, "Flowers")), ("Snow", snow),
@@ -1015,12 +1046,16 @@ def check_others():
     return "\n".join([
         "Texture2D Ripples; SamplerState RipplesSampler;",
         "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime, out float3 ONormal, out float OFoam)\n{\n" + WATER + "\n}",
-        "float3 CoverColourFn(float3 Tex, float3 VC, float A, float TR, float TG, float TB, float Herb, float4 GrassTint, float GrassDry, float Snow)\n{\n" + COVER_COLOUR + "\n}",
+        "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
+        "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
+        "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float FlowerTint,"
+        " float4 GroundTint, float4 GrassTint, float GrassDry, float Snow)\n{\nconst float2 COVER[%d] = { %s };\n" % (len(TERRAIN_SLICES), ", ".join(["float2(4.0, 4.0)"] * len(TERRAIN_SLICES)))
+        + COVER_COLOUR + "\n}",
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
         "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, n, f);\n"
-        "    float3 c = CoverColourFn(1, 1, 1, 1, 1, 1, 0, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
+        "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])
 

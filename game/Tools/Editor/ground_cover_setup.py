@@ -21,7 +21,6 @@ PREFIXES = ("grass_tuft_", "flowers_patch_", "reeds_clump_", "lily_pads_")
 
 def main():
     manifest = json.load(open(os.environ.get("WB_MANIFEST") or os.path.join(PROJECT_DIR, "Content", "Data", "assets.json")))["assets"]
-    subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     changed = 0
     for asset_id in sorted(manifest):
         if not asset_id.startswith(PREFIXES):
@@ -31,12 +30,21 @@ def main():
             log(f"ground cover: {asset_id} is in the manifest but does not load")
             continue
         settings = mesh.get_editor_property("nanite_settings")
-        on = settings.get_editor_property("enabled") and settings.get_editor_property("preserve_area")
-        log(f"ground cover: {asset_id}: {mesh.get_num_triangles(0)} triangles, Nanite {settings.get_editor_property('enabled')}, preserve area {settings.get_editor_property('preserve_area')}")
+        # Unreal 5.5 and later: an enum (none, preserve area, voxelize). Before: a flag.
+        try:
+            on = settings.get_editor_property("shape_preservation") == unreal.NaniteShapePreservation.PRESERVE_AREA
+            def turn_on(s):
+                s.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+        except Exception:
+            on = bool(settings.get_editor_property("preserve_area"))
+            def turn_on(s):
+                s.set_editor_property("preserve_area", True)
+        on = on and settings.get_editor_property("enabled")
+        log(f"ground cover: {asset_id}: {mesh.get_num_triangles(0)} triangles in the fallback, Nanite {settings.get_editor_property('enabled')}, preserve area {on}")
         if not on:
             settings.set_editor_property("enabled", True)
-            settings.set_editor_property("preserve_area", True)
-            subsystem.set_nanite_settings(mesh, settings, True)
+            turn_on(settings)
+            mesh.set_editor_property("nanite_settings", settings)      # rebuilds the mesh (as the importer does to turn Nanite on)
             EAL.save_loaded_asset(mesh)
             changed += 1
     log(f"GROUND_COVER_SETUP_OK changed {changed}")

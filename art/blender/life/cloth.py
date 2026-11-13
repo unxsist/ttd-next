@@ -15,7 +15,7 @@ GROUPS = {
     "mane": (2.2, 0.50, 0.0),
     "tail": (0.95, 0.42, 0.02),
     "feather": (3.2, 0.50, 0.0),
-    "hem": (1.45, 0.42, 0.03),          # a long skirt
+    "hem": (1.7, 0.50, 0.02),           # a long skirt
     "coat": (1.9, 0.45, 0.02),          # coat tails, an apron, a shawl's ends
     "flag": (1.3, 0.35, 0.0),
     "fur": (3.0, 0.55, 0.0),
@@ -48,8 +48,9 @@ def _sm(x):
 
 
 # the stretches of a leg that push a skirt: from, to, radius at each end, samples, how far along (the toe itself slides under a hem: the instep pushes)
-LEG = (("hip", "knee", 0.090, 0.064, 5, 1.0), ("knee", "ankle", 0.064, 0.046, 5, 1.0), ("ankle", "toe", 0.046, 0.036, 3, 0.55), ("ankle", "heel", 0.046, 0.040, 2, 1.0))
-BONE_OF = {"hip": "thigh", "knee": "shin", "ankle": "foot", "toe": "foot", "heel": "foot"}
+# (the heel is left out: it comes up inside the skirt behind, and counted as a push it gave every walker a train)
+LEG = (("hip", "knee", 0.090, 0.064, 5, 1.0), ("knee", "ankle", 0.064, 0.046, 5, 1.0), ("ankle", "toe", 0.046, 0.036, 3, 0.55))
+BONE_OF = {"hip": "thigh", "knee": "shin", "ankle": "foot", "toe": "foot"}
 
 
 def skirt(P, clip, ctx):

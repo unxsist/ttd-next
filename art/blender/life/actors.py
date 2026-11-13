@@ -309,6 +309,7 @@ CAST = [
          outfit=dict(top="jacket", top_paint="tweed", waistcoat="khaki", tie=None, lower_paint="khaki", hat="flatcap", hat_paints=("khaki", "khaki", "red"),
                      hair_paint="hair_grey", shoes="leather_dark"),
          bones=["tool", "line"], extra_parts=[gear.rod], tris=2980, after=gear.line_after, extra={"water_below_m": gear.WATER_BELOW},
+         strip=dict(spacing=5.0, per_row=5),
          notes="Animated (vertex animation): an angler with his rod, line and float; one mesh, faces -Y, origin on the ground under him. Stand him on a bank "
                "whose water lies 0.30 m below his feet (water_below_m): the float rides at that level about 3 m out in front of him, and the line goes on a little "
                "under it. The .glb is frame 0 of `work_fish`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
@@ -331,7 +332,9 @@ def main():
             C.SUMMARY[spec["id"]] = {"id": spec["id"], "error": repr(e)}
     C.write_summary("summary_actors.json")
     if "strips" in C.ARGS:
-        strips(done)
+        opts = {spec["id"]: spec.get("strip", {}) for spec in CAST}
+        for aid in done:
+            strips([aid], **opts.get(aid, {}))
 
 
 if __name__ == "__main__":

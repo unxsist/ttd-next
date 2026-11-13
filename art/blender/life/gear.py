@@ -51,32 +51,32 @@ def scythe(F, ctx):
     _joints(ctx, tool_low=gl, tool_top=gh, tool_tip=pts[-1])
 
 
-LINE = 2.35             # metres of line from the rod's tip to the float
+BIND_LINE = 0.80        # the line as sculpted: it stands on from the rod's tip (hung down the rod it would be one piece with it); a clip strings it to the float
 WATER_BELOW = 0.30      # the water an angler fishes lies this far below his feet
 
 
 def rod(F, ctx):
-    """A fishing rod: three metres of cane, with its line and a float. In the bind pose the line hangs straight down from the tip; in a clip
-    line_after strings it from the tip to the float on the water (bone "line": give the figure bones=["tool", "line"])."""
+    """A fishing rod: three metres of cane, with its line and a float. In the bind pose the line stands on above the tip; in a clip line_after
+    strings it from the tip to the float on the water (bone "line": give the figure bones=["tool", "line"])."""
     F.skin = "tool"
     o = AT
     F.cap(o + (0, 0, 0.0), o + (0, 0, 1.6), 0.014, 0.011, "wood_pale")
     F.cap(o + (0, 0, 1.6), o + (0, 0, 3.1), 0.011, 0.007, "wood")
     tip = o + np.array([0.0, 0.0, 3.1])
-    fl = tip - np.array([0.0, 0.0, LINE])
+    fl = tip + np.array([0.0, 0.0, BIND_LINE])
     F.skin = "line"
-    F.cap(tip, fl - np.array([0.0, 0.0, 0.22]), 0.008, 0.008, "grey_light")           # the line, and a little of it under the water
+    F.cap(tip + np.array([0.0, 0.0, 0.02]), fl + np.array([0.0, 0.0, 0.09]), 0.008, 0.008, "grey")         # the line, and a little of it under the water
 
     def float_paint(P, z0=float(fl[2])):
         from common import INDEX
-        return np.where(P[:, 2] > z0 + 0.012, INDEX["red"], INDEX["paint_white"]).astype(np.int32)
-    F.ell(fl + np.array([0.0, 0.0, 0.012]), (0.019, 0.019, 0.036), float_paint)
+        return np.where(P[:, 2] < z0 - 0.006, INDEX["red"], INDEX["paint_white"]).astype(np.int32)           # the end towards the rod is the top
+    F.ell(fl - np.array([0.0, 0.0, 0.012]), (0.019, 0.019, 0.036), float_paint)
     _joints(ctx, tool_low=o + (0, 0, 0.14), tool_top=o + (0, 0, 0.46), tool_tip=tip, line_float=fl)
 
 
 def line_after(P, clip, ctx):
     """The angler's line in a clip: from the rod's tip, wherever the rod is, to the float, which lies on the water WATER_BELOW metres below his
-    feet, out in front where the rod points, bobbing and drifting a little and drawn in when the tip is lifted. The line bellies towards him."""
+    feet, out in front where the rod points, bobbing and drifting a little and drawn in when the tip is lifted."""
     bones = ctx["bones"]
     if "line" not in bones:
         return P
@@ -86,10 +86,11 @@ def line_after(P, clip, ctx):
     J, V, T = ctx["R"].J, ctx["V"], ctx["T"]
     n = len(P)
     tip_b, fl_b = J["tool_tip"], J["line_float"]
-    ln = float(tip_b[2] - fl_b[2])
+    ln = float(np.linalg.norm(fl_b - tip_b))
+    ax = (fl_b - tip_b) / ln
     b = V[m].astype(np.float64)
-    u = (tip_b[2] - b[:, 2]) / ln                                        # 0 at the tip, 1 at the float, more under the water
-    off = b - (tip_b[None, :] + np.outer(u, fl_b - tip_b))               # each vertex's place across the line (and in the float)
+    u = ((b - tip_b[None, :]) @ ax) / ln                                 # 0 at the tip, 1 at the float, more under the water
+    off = b - (tip_b[None, :] + np.outer(u * ln, ax))                    # each vertex's place across the line (and across the float)
     tips = np.array([T[f]["tool"][0] @ tip_b + T[f]["tool"][1] for f in range(n)])
     lows = np.array([T[f]["tool"][0] @ J["tool_low"] + T[f]["tool"][1] for f in range(n)])
     mean = tips.mean(0)
@@ -102,8 +103,7 @@ def line_after(P, clip, ctx):
         tau = 2 * np.pi * f / n
         fl = f0 + np.array([0.02 * np.sin(tau + 1.0), 0.02 * np.sin(2 * tau), 0.006 * np.sin(5 * tau)]) + np.append((tips[f, :2] - mean[:2]) * 0.35, 0.0)
         c = tips[f][None, :] + np.outer(uu, fl - tips[f])
-        c[:, :2] -= fwd[None, :] * (0.07 * 4 * uu * (1 - uu))[:, None]
-        c[:, 2] -= np.maximum(u - 1.0, 0.0) * ln
+        c[:, 2] -= np.maximum(u - 1.0, 0.0) * ln                           # under the float it goes straight down
         out[f, m] = (c + off).astype(np.float32)
     return out
 
@@ -142,17 +142,33 @@ def hammer_and_anvil(F, ctx):
 
 
 def flag_wind(P, clip, ctx):
-    """The guard's flag is cloth: a ripple runs out from the stick to the fly, across the cloth, whatever the stick is doing (and when he
-    waves it, cloth.follow makes the fly late)."""
+    """The guard's flag is cloth. It hangs: every thread of it droops from the stick towards the ground, nearly limp while the stick is still
+    and flying out more the faster the stick is swung; and a ripple runs from the stick out to the fly. (cloth.follow then makes the fly late.)"""
     m = np.flatnonzero(ctx["group"] == "flag")
     if len(m) == 0:
         return P
+    J, V, T, k = ctx["R"].J, ctx["V"], ctx["T"], ctx["k"]
     s = ctx["soft"][m].astype(np.float64)
     n = len(P)
+    a_, b_ = J["tool_low"], J["tool_tip"]
+    ax = (b_ - a_) / np.linalg.norm(b_ - a_)
+    along = (V[m] - a_[None, :]) @ ax                                   # where on the stick each vertex's thread is tied
+    root_b = a_[None, :] + np.outer(along, ax)
     cyc = max(2, round(n / 30.0 * 1.6))
+    Rs = [T[f]["tool"][0] for f in range(n)]
+    loop = bool(clip.get("loop", True))
     out = np.array(P, np.float32, copy=True)
     for f in range(n):
-        nrm = ctx["T"][f]["tool"][0] @ np.array([0.0, 1.0, 0.0])
-        wave_ = 0.035 * ctx["k"] * s * np.sin(2 * np.pi * (cyc * f / n - 1.5 * s))
-        out[f, m] += (nrm[None, :] * wave_[:, None]).astype(np.float32)
+        R, t = T[f]["tool"]
+        g = (f + 1) % n if loop else min(f + 1, n - 1)
+        turn = np.arccos(np.clip((np.trace(Rs[f].T @ Rs[g]) - 1.0) / 2.0, -1.0, 1.0)) * 30.0              # radians a second
+        limp = 0.82 - 0.6 * min(1.0, turn / 2.5)
+        root = root_b @ R.T + t
+        d = out[f, m].astype(np.float64) - root
+        ln = np.maximum(np.linalg.norm(d, axis=1), 1e-6)
+        way = d / ln[:, None] * (1.0 - limp) + np.array([0.0, 0.0, -1.0]) * limp
+        way /= np.maximum(np.linalg.norm(way, axis=1), 1e-6)[:, None]
+        nrm = R @ np.array([0.0, 1.0, 0.0])
+        ripple = 0.03 * k * s * np.sin(2 * np.pi * (cyc * f / n - 1.5 * s))
+        out[f, m] = (root + way * ln[:, None] + nrm[None, :] * ripple[:, None]).astype(np.float32)
     return out

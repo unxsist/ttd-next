@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2586,
+   -0.2397,
    -0.2707,
    -0.0119
   ],
   "max": [
    0.3757,
-   0.3239,
+   0.3205,
    1.6103
   ]
  },
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 873024,
+ "bytes": 913204,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a countrywoman in a grey-green dress, an apron, a shawl and a bonnet, a basket in her hand",
@@ -38,11 +38,11 @@
    "min": [
     -0.3543,
     -0.5616,
-    -0.0217
+    -0.013
    ],
    "max": [
     0.38,
-    0.4832,
+    0.378,
     1.6128
    ]
   },

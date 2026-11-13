@@ -5,45 +5,46 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3819,
-   -2.7224,
-   -0.0119
+   -0.3827,
+   -3.2225,
+   -0.3009
   ],
   "max": [
-   0.2152,
-   0.1693,
-   2.1487
+   0.2159,
+   0.1691,
+   2.1412
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2980,
+ "tris": 2978,
  "materials": [
   "m_person_angler_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 645852,
+ "bytes": 681796,
  "problems": [],
- "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "notes": "Animated (vertex animation): an angler with his rod, line and float; one mesh, faces -Y, origin on the ground under him. Stand him on a bank whose water lies 0.30 m below his feet (water_below_m): the float rides at that level about 3 m out in front of him, and the line goes on a little under it. The .glb is frame 0 of `work_fish`; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "an angler in a tweed jacket and a flat cap with his rod",
  "height": 1.73,
+ "water_below_m": 0.3,
  "vat": {
   "pos": "person_angler_a_vat_pos.exr",
   "nrm": "person_angler_a_vat_nrm.png",
-  "verts": 1494,
+  "verts": 1493,
   "rows": 301,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.3942,
-    -2.7332,
-    -0.012
+    -0.3946,
+    -3.235,
+    -0.3069
    ],
    "max": [
-    0.2656,
-    0.1835,
-    3.0789
+    0.2661,
+    0.1823,
+    3.071
    ]
   },
   "clips": [
@@ -53,11 +54,11 @@
     "frames": 300,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.016,
+     "max": 0.017,
      "mean": 0.0
     }
    }
   ],
-  "exr_readback_error_m": 0.000243
+  "exr_readback_error_m": 0.000244
  }
 }

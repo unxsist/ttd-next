@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 676132,
+ "bytes": 744812,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a railway guard in a navy uniform with his green flag",
@@ -36,14 +36,14 @@
   "fps": 30,
   "bounds": {
    "min": [
-    -0.896,
-    -0.7468,
+    -1.1255,
+    -0.7744,
     -0.014
    ],
    "max": [
-    0.5115,
+    0.8762,
     0.5576,
-    2.5667
+    3.0878
    ]
   },
   "clips": [
@@ -80,6 +80,6 @@
     }
    }
   ],
-  "exr_readback_error_m": 0.000977
+  "exr_readback_error_m": 0.000976
  }
 }

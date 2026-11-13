@@ -50,7 +50,7 @@ leave time to redo them. The sheet's look panels also show the flat slots withou
 | `viaduct_abutment` | 5k | pass | **good** | Completes the last pier; wing walls under sloping copings. Large flat ashlar faces |
 | `viaduct_pier_base` | 24 | pass | **good** | A plain sleeve: does its job, nothing more |
 | `tunnel_portal_a` | 8k | pass | **good** | Horseshoe ring with keystone, rock-faced flanks, parapet, wing walls, soot above the crown, dark bore. Needs its hillside to be judged |
-| `signal_box_a` | 14k | 13 of 14 (58 cm2 coincident) | **good** | Brick base, glazed cabin, hipped slate roof with finials, outside stair, stove pipe. No levers visible inside (dark backing behind the glass) |
+| `signal_box_a` | 14k | 13 of 14 (about 110 cm2 coincident) | **good** | Brick base, glazed cabin, hipped slate roof with finials, outside stair, stove pipe. No levers visible inside (dark backing behind the glass) |
 | `water_tower_a` | 18k | pass | **good** | Brick tower, bolted panel tank in the company green with the water showing, ladder, delivery pipe. The tank wants rust runs and limescale below its seams |
 | `goods_shed_a` | 31k | pass | **good** | Through track under arched doors (soot above them), inside platform with crates, cart dock under a canopy. The interior is simple: it is only seen through the doors |
 | `coal_stage_a` | 11k | pass | **good, the weakest** | Bins of old sleepers with bolted walings, coal in heaps with loose lumps, a hand crane and tub, steps. The crane is a post and a jib; the heaps are still faceted mounds under the lumps |

@@ -553,18 +553,17 @@ float waveFade = saturate(1.6 - pxm / 0.012);
 }
 R = saturate(R + 0.22 * detail * saturate(1.5 - pxm / 0.004) * (Du - 0.32));
 // A second, finer scale near the camera (Glob3.y, wx.near_break): the fine pack read 3.7 times smaller, so the calm
-// stretches of evenly worn paint between the marks carry specks, rubs and nicks of their own when a pixel is a few
+// stretches of evenly worn paint between the marks carry specks and rubs of their own when a pixel is a few
 // millimetres. Gone by about 30 m, where it would only be noise.
 float nearFade = saturate(1.6 - pxm / 0.004) * Glob3.y;
 [branch] if (nearFade > 0.01)
 {
     float4 Tn = TexFine.SampleLevel(TexFineSampler, uvP * 3.7 + 0.41, max(lodBase + log2(3.7), 0.0));
-    float speck = (Tn.r - 0.30) * nearFade;
-    C *= 1.0 + 0.26 * speck * (1.0 - 0.6 * dep);
-    R = saturate(R + 0.30 * speck);
-    float nick = smoothstep(0.78, 0.92, Tn.g + 0.3 * M.g) * (t > 0.0 ? 0.7 : 0.0) * nearFade * (1.0 - dep);
-    C = lerp(C, UnderCol.rgb, nick);
-    R = lerp(R, k_under_rough, nick);
+    // Only the soft speck, in tone and in gloss, and more of it where the surface is already uneven. (A first version
+    // also cut hard little nicks from the chip channel: at this scale they repeated every 27 cm as a wallpaper of ticks.)
+    float speck = (Tn.r - 0.30) * nearFade * (0.35 + macro);
+    C *= 1.0 + 0.24 * speck * (1.0 - 0.6 * dep);
+    R = saturate(R + 0.28 * speck);
 }
 
 ORough = R; OMetal = Mt; OWet = wt;

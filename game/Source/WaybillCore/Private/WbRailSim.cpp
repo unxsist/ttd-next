@@ -21,9 +21,11 @@ struct FWbRailTurtle
 FWbRailSim::FWbRailSim() = default;
 FWbRailSim::~FWbRailSim() = default;
 
-bool FWbRailSim::LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err)
+bool FWbRailSim::LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err, const std::string& CargoText, const std::string& BridgesText)
 {
 	Building_ = std::make_shared<wb::Content>();
+	if (!CargoText.empty() && !load_cargo_text(CargoText, *Building_, &Err)) { return false; }   // before the vehicles: a capacity names a cargo
+	if (!BridgesText.empty() && !load_bridges_text(BridgesText, *Building_, &Err)) { return false; }
 	if (!ObjectsText.empty() && !load_objects_text(ObjectsText, *Building_, &Err)) { return false; }
 	if (!load_vehicles_text(VehiclesText, *Building_, &Err)) { return false; }
 	return true;

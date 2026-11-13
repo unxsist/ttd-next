@@ -16,6 +16,7 @@ class USceneCaptureComponent2D;
 class UTextureRenderTarget2D;
 class UTexture;
 struct FGeometry;
+struct FWbRailVehicleInfo;
 
 UCLASS()
 class WAYBILL_API UWbUiSubsystem : public UTickableWorldSubsystem
@@ -32,6 +33,8 @@ public:
 	virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UWbUiSubsystem, STATGROUP_Tickables); }
 
 	FWbUi* GetUi() const { return Ui; }
+	/** A vehicle of the train the railway draws for slot 0 (the express) or 1 (the goods). False when the railway draws none. */
+	bool RailVehicle(int32 Slot, int32 VehicleIndex, FWbRailVehicleInfo& Out) const;
 	/** Called by the root widget: runs one interface frame and hands the draw list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }

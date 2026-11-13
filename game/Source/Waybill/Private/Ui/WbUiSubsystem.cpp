@@ -3,6 +3,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
+#include "WbRailWorld.h"
 #include "WbSimBridge.h"
 #include "WbTrains.h"
 #include "WbUiSimHost.h"
@@ -230,6 +231,8 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		static const double Factor[4] = { 0.0, 1.0, 3.0, 9.0 };
 		SimSpeed = FMath::Clamp(Speed, 0, 3);
 		if (FWbSimBridge* Bridge = AWbGameMode::GetSim(this)) { Bridge->SetSpeed(Factor[SimSpeed]); }
+		// The railway draws the trains from its own copy of the simulation: it gets the same speed in the same frame.
+		if (AWbRailWorld* Rail = AWbRailWorld::Get(this)) { Rail->SetSpeed(Factor[SimSpeed]); }
 	};
 	Ui->OnFollow = [this](const FString& VehicleId, bool bOn)
 	{
@@ -240,7 +243,11 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		TWeakObjectPtr<UWbUiSubsystem> Self(this);
 		Cam->SetFollow([Self, Index](FVector& OutMapPos)
 		{
-			AWbTrains* Trains = Self.IsValid() ? AWbTrains::Get(Self.Get()) : nullptr;
+			if (!Self.IsValid()) { return false; }
+			// The train the player sees is the railway's; the bridge's is the fallback.
+			FWbRailVehicleInfo Info;
+			if (Self->RailVehicle(Index, 0, Info)) { OutMapPos = Info.Position; return true; }
+			AWbTrains* Trains = AWbTrains::Get(Self.Get());
 			return Trains && Trains->GetTrainPosition(Index, OutMapPos);
 		});
 	};
@@ -331,6 +338,25 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		}
 	}
 	if (bScript) { RunScript(); }
+}
+
+// ------------------------------------------------------------------------------------------------ the railway's trains
+
+bool UWbUiSubsystem::RailVehicle(int32 Slot, int32 VehicleIndex, FWbRailVehicleInfo& Out) const
+{
+	// Slot 0 is the express (the railway's "hero" train), slot 1 the next train there is.
+	const AWbRailWorld* Rail = AWbRailWorld::Get(this);
+	if (!Rail) { return false; }
+	const uint32 Hero = Rail->GetHeroTrain();
+	if (Slot == 0) { return Hero != 0xFFFFFFFFu && Rail->GetVehicle(Hero, VehicleIndex, Out) && Out.bValid; }
+	int32 Seen = 0;
+	for (uint32 Id = 0; Id < 16; ++Id)
+	{
+		if (Id == Hero || !Rail->GetVehicle(Id, VehicleIndex, Out) || !Out.bValid) { continue; }
+		if (++Seen == Slot) { return true; }
+	}
+	Out = FWbRailVehicleInfo();
+	return false;
 }
 
 // ------------------------------------------------------------------------------------------------ cursors
@@ -486,11 +512,26 @@ void UWbUiSubsystem::ApplySnapshot()
 			}
 			if (Consist.Num() > 0) { V->Consist = MoveTemp(Consist); }
 		}
-		// Where it is, how fast and in which state: from the game's own simulation when it runs one (the
-		// trains on screen), else from the stand-in copy.
+		// Where it is, how fast and whether it moves: from the train on screen. That is the railway's
+		// (AWbRailWorld draws the trains from its own copy of the simulation), else the bridge's, else the
+		// stand-in copy's.
 		const AWbTrains* Trains = AWbTrains::Get(this);
 		bool bPlaced = false;
-		if (Trains && Trains->GetPoses().IsValidIndex(i) && Trains->GetPoses()[i].Vehicles.Num() > 0)
+		FWbRailVehicleInfo RailInfo;
+		if (RailVehicle(i, 2, RailInfo))
+		{
+			V->WorldPos = Wb::ToUE(RailInfo.Position);
+			V->WorldDir = FVector(RailInfo.Forward.X, -RailInfo.Forward.Y, RailInfo.Forward.Z).GetSafeNormal();
+			V->Speed = FMath::RoundToInt(FMath::Abs(RailInfo.Speed) * 3.6);
+			const bool bMoving = FMath::Abs(RailInfo.Speed) > 0.15;
+			if (bMoving != (V->State == TEXT("running")))
+			{
+				V->State = bMoving ? TEXT("running") : TEXT("loading");
+				V->StateText = bMoving ? (Station.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running from ") + Station) : (Station.IsEmpty() ? FString(TEXT("Standing at a platform")) : TEXT("Standing at ") + Station);
+			}
+			bPlaced = true;
+		}
+		else if (Trains && Trains->GetPoses().IsValidIndex(i) && Trains->GetPoses()[i].Vehicles.Num() > 0)
 		{
 			const FWbTrainPose& Pose = Trains->GetPoses()[i];
 			const FWbVehiclePose& Mid = Pose.Vehicles[FMath::Min(2, Pose.Vehicles.Num() - 1)];

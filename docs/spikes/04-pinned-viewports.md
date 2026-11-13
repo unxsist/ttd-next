@@ -27,6 +27,11 @@ HUD up ran at about 13.7 ms a frame (73 fps), which leaves 3 ms before 60 fps, s
 
 ## How honest these numbers are
 
+They were taken on the world as it was before the railway was merged into main (no track meshes, no steam,
+the bridge's plain trains). The railway adds to the base frame time and to what a second camera has to draw,
+so both the baseline and the per-view costs below should be measured again on the merged world; the three
+commands further down do it.
+
 the build PC was shared while this ran: other game captures, an editor import and Blender renders used the
 same GPU, and the frame time of the *unchanged* scene swung between 13.7 ms and 600 ms from one second to
 the next. An ordinary before-and-after run was useless (the first table had the world alone at 27 fps and
@@ -76,8 +81,8 @@ widget's device size) per live view on screen, created when a window first draws
 seconds after it last did. Final colour (LDR), no motion blur, rendering state kept between captures so
 temporal effects work at reduced rates, `bCaptureEveryFrame` off. Each view renders every Nth frame,
 staggered. The camera sits about a hundred metres off the line, ahead of the engine, looking back along the
-train; its target is the train's pose from the game's simulation bridge, the same data that places the
-train's meshes. The picture is drawn by Slate with the texture's alpha ignored.
+train; its target is the train the railway draws (`AWbRailWorld::GetVehicle`; the bridge's pose when no
+railway is drawn). The picture is drawn by Slate with the texture's alpha ignored.
 
 - In the vehicle window the view is the header (378 x 178); "Pin this view" opens it as its own small
   window (262 x 146) that stays. Follow (the target icon) puts the main camera on the train

@@ -5,6 +5,10 @@ public class Waybill : ModuleRules
 	public Waybill(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// [interface] Every file compiles on its own, as it has until now: UnrealBuildTool switches a game module to
+		// unity builds at 32 source files, the interface's files crossed that line, and several files here define
+		// the same helpers in anonymous namespaces (V3 in WbRailWorld.cpp and WbTrainRender.cpp, Up, Rails).
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI", "RenderCore", "Renderer",

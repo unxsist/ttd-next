@@ -68,7 +68,7 @@ for f in "$work"/[0-9][0-9]_*.txt; do
   fi
   echo "shot $id: recording $dur s at $res, $fps fps"
   ue_ps "Remove-Item '$remote/done.txt' -ErrorAction SilentlyContinue; exit 0" >/dev/null
-  tools/look/run-nobuild.sh "$label" capture "$dur" --no-sync --res "$res" --fps "$fps" --shots "$f" "${tune[@]}" > "$work/$id.log" 2>&1 || true
+  tools/look/run-nobuild.sh "$label" capture "$dur" --no-sync --res "$res" --fps "$fps" --shots "$f" "${tune[@]}" -wbnoui > "$work/$id.log" 2>&1 || true
   frames=$(grep -o '"frames": [0-9]*' "game/Saved/cycles/$label/report.json" 2>/dev/null | grep -o '[0-9]*$' || echo 0)
   speed=$(grep -o '"capture_speed_fps": [0-9.]*' "game/Saved/cycles/$label/report.json" 2>/dev/null | grep -o '[0-9.]*$' || echo 0)
   wanted=$(awk -v d="$dur" -v f="$fps" 'BEGIN { printf "%d", d * f + 0.5 }')

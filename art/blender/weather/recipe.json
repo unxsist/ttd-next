@@ -53,7 +53,7 @@
               "dust_col": [0.25, 0.21, 0.17], "streak": 0.8, "leak": 0.9, "streak_col": [0.17, 0.145, 0.115], "stain": 0.6, "cracks": 0.7,
               "wear": 0.25, "under_col": [0.42, 0.36, 0.30], "under_rough": 0.95, "algae": 1.0, "damp_h": 1.1, "moss": 0.15, "dust": 0.2,
               "splash": 0.9, "porous": 1.0},
-  "ashlar": {"inst": 0.06, "var": 0.12, "fade": 0.5, "fade_tint": [1.12, 1.10, 1.05], "wash": 0.8, "film": 0.9, "dust_col": [0.07, 0.065, 0.06], "streak": 0.8,
+  "ashlar": {"inst": 0.06, "var": 0.12, "fade": 0.5, "fade_tint": [1.12, 1.10, 1.05], "wash": 0.8, "film": 0.6, "dust_col": [0.11, 0.10, 0.09], "streak": 0.8,
              "leak": 0.7, "streak_col": [0.08, 0.075, 0.07], "wear": 0.1, "under_col": [0.62, 0.57, 0.47], "under_rough": 0.9, "algae": 0.8,
              "damp_h": 1.0, "moss": 0.45, "dust": 0.1, "splash": 0.6, "bird": 0.2, "porous": 0.8},
   "ashlar_trim": {"inst": 0.06, "var": 0.12, "fade": 0.5, "fade_tint": [1.12, 1.10, 1.05], "wash": 0.5, "film": 0.7, "dust_col": [0.07, 0.065, 0.06],

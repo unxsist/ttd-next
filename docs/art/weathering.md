@@ -327,7 +327,7 @@ It holds only what the engine cannot compute for itself:
 | R | **grime** | open face | deep crevice, contact | Where dirt collects and stays: `1.25 x (1 - occlusion within 8 cm) + 0.7 x (1 - occlusion within 35 cm)`, an implied ground plane included. Panel lines, rivet rows, window reveals, tile laps, the corner where a wall meets a roof or the ground |
 | G | **edge** | flat face, inside corner | sharp exposed edge | Where paint and patina are rubbed off: how far the normal rounded over 2 cm and over 6 cm leaves the true normal (the Bevel shader node), so it does not need dense geometry. The facets of a curved surface (under about 25 degrees) do not count, and inside corners are switched off by the 8 cm occlusion |
 | B | **run-off** | no source above within 2.5 m | directly below a source | Where water runs. For each point, the distance **up the surface** to the nearest source of run-off, stored as `1 - distance / 2.5 m`: the engine knows both that there is a streak and how far down it the point is |
-| A | **sky** | sheltered, never rained on | open to the sky | Four rays, one straight up and three leaning 24 degrees (rain rarely falls straighter), 12 m long, started 3 cm off the surface. Under an eave a wall is sheltered for about twice the eave's overhang; under a canopy or an arch everything is. Undersides are 0 |
+| A | **sky** | sheltered, never rained on | open to the sky | Can rain reach the point? Four rays, 12 m long, started 3 cm off the surface. On a wall they lean **outward from the face** by 4, 12, 26 and 40 degrees (rain strikes a wall only from its own side), so below an overhang of depth `o` the wall is fully sheltered for about `1.2 o`, half open at `2 o` and open again below `5 o`. On flat and gently sloping faces: one ray straight up and three leaning 24 degrees. Under a canopy or an arch everything is sheltered. Undersides are 0 |
 
 What counts as a source of run-off:
 
@@ -516,8 +516,8 @@ Mu  = mud_splash(u / 2, h / 2)                                               sta
              leaks = 1.8 k.leak Lk ss(0.3, 0.55, Gr2)                            only where the wall leaks
              beard = 0.55 k.streak M.b^2 (0.15 + 1.1 macro)                      the soft stain under every source
              st = saturate(s0 (runs + leaks + beard));   C = lerp(C, k.streak_col, st)
-   stains    ws = saturate(1.5 k.stain e(0.2, 0.9) Ws (0.3 + macro));            C = lerp(C, C * (0.62, 0.56, 0.48), ws)
-   salt      ef = saturate(1.5 k.efflo e(0.3, 0.9) Ws' M.a side);                C = lerp(C, (0.72, 0.70, 0.66), 0.55 ef)
+   stains    ws = saturate(1.5 k.stain e(0.15, 0.8) Ws (0.3 + macro));            C = lerp(C, C * (0.62, 0.56, 0.48), ws)
+   salt      ef = saturate(1.5 k.efflo e(0.2, 0.8) Ws' M.a side);                C = lerp(C, (0.72, 0.70, 0.66), 0.55 ef)
    cracks    cr = saturate(2 k.cracks e(0.3, 1) Cr);                             C = lerp(C, 0.35 C, cr)
 
 4  wear      t = k.wear e(0.15, 1)
@@ -530,7 +530,7 @@ Mu  = mud_splash(u / 2, h / 2)                                               sta
              al = saturate(2 k.algae e(0.1, 0.8) (0.5 + damp) (1.7 Al + 0.25) a0 (0.45 + 0.55 north))
              C = lerp(C, C * (0.50, 0.56, 0.38), 0.8 al);  C = lerp(C, (0.09, 0.11, 0.06), 0.25 al)
    moss      field = (0.8 up^2 + 0.9 M.r up + 0.5 a0) (0.6 + 0.7 north) (0.3 + 0.7 M.a)
-                     * 8 k.moss e(0.15, 0.95) (0.6 + 0.8 damp) (0.05 + 1.7 macro)
+                     * 8 k.moss e(0.1, 0.75) (0.6 + 0.8 damp) (0.05 + 1.7 macro)
              mo = Mo.a ss(0.30, 0.75, field);              C = lerp(C, 0.75 Mo.rgb, mo)
 
 6  soot      near_i = saturate(1 - dist(P, source_i) / radius_i) ^ 1.3
@@ -699,7 +699,11 @@ colour, roughness and metallic and returns the weathered ones. Normals are not c
 `index.json` there lists which channel is which overlay and the real size each covers.
 
 **Per asset** (the material instance the importer makes for each asset; it needs one anyway for
-the mask): `WxMask`; `WxGround` (metres: 0, or the rail-top offset for vehicle parts);
+the mask): `WxMask`; `WxGround` (metres above the asset's origin of the ground it stands on: 0 for
+most things, the rail-top offset for vehicle parts, the sidecar's `bounds.min.z + 0.12` for pieces
+whose origin is not on the ground, such as viaduct arches; pieces that meet the terrain at
+different heights per placement need it per instance instead, or the whole pier reads as "at the
+damp foot" and turns dark and green, which is what the first viaduct render did);
 `WxSoot0..3` (xyz in the asset's local metres + radius, from the sidecar's `smoke`, `chimney_*`
 and `soot_*` anchors; radius 0 = unused); `WxWorldSpace` (static switch: on for track, platforms,
 walls, fences, bridge and viaduct pieces). **Per class** (from `recipe.json`, by the slot table):
@@ -846,8 +850,12 @@ layer on top.
 - **Run-off as a distance is worth its channel.** Streaks that start exactly at a sill and stop
   where the next ledge takes over are the single most convincing thing in the near shots, and no
   screen-space or world-space trick gives them.
-- **A sky term from ambient occlusion does not work** on walls (half of its rays start inside the
-  building); four plain rays do, and cost 2 to 5 s per asset.
+- **The sky channel took three tries.** Ambient occlusion about the vertical does not work on
+  walls (half of its rays start inside the building). Rays leaning in fixed directions do not
+  either: one that leans along a wall stays under its cornice for ever, so every wall below an
+  eave read as half sheltered to the ground, and the whole viaduct went black. Rays that lean
+  outward from the face give what a wall really has: shelter that fades with depth below the
+  overhang.
 - **Automatic unwraps choke on detail.** Rivets, lining and beading need to borrow texels, or a
   third of the mask is margins around rivets.
 - **What is still weak:** see `docs/art/review/weather/README.md`.

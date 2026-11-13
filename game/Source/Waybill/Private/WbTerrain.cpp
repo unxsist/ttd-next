@@ -2,6 +2,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
+#include "WbGroundCover.h"
 #include "WbMeshBuild.h"
 #include "WbTune.h"
 
@@ -57,11 +58,85 @@ void AWbTerrain::AddRing(int32 Ring, double Min, double Max, double HoleMin, dou
 	}
 }
 
-void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight)
+namespace
+{
+	/** A texture of plain numbers the material reads as they are (no compression, no mips, never streamed). */
+	UTexture2D* MakeDataTexture(int32 N, const TArray<FColor>& Pixels, TextureFilter Filter, const TCHAR* Name)
+	{
+		UTexture2D* Tex = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8, Name);
+		Tex->SRGB = false;
+		Tex->Filter = Filter;
+		Tex->AddressX = TA_Clamp;
+		Tex->AddressY = TA_Clamp;
+		Tex->NeverStream = true;
+		Tex->CompressionSettings = TC_VectorDisplacementmap;
+		void* Data = Tex->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
+		FMemory::Memcpy(Data, Pixels.GetData(), Pixels.Num() * sizeof(FColor));
+		Tex->GetPlatformData()->Mips[0].BulkData.Unlock();
+		Tex->UpdateResource();
+		return Tex;
+	}
+
+	void UploadAll(UTexture2D* Tex, const TArray<FColor>& Pixels, int32 N)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, N, N);
+		Tex->UpdateTextureRegions(0, 1, Region, N * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(const_cast<FColor*>(Pixels.GetData())),
+			[](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	}
+}
+
+void AWbTerrain::BuildGround()
+{
+	TArray<FWbTrackLine> Lines;
+	TArray<FWbTrackStructure> Structures;
+	if (SimBridge)
+	{
+		SimBridge->GetTrack(Lines, Structures);
+	}
+	Ground.Build(Land, Lines);
+	Ground.Encode(GroundPixelsA, GroundPixelsB);
+	if (GroundMapA && GroundMapA->GetSizeX() == Ground.N)
+	{
+		UploadAll(GroundMapA, GroundPixelsA, Ground.N);
+		UploadAll(GroundMapB, GroundPixelsB, Ground.N);
+	}
+	else
+	{
+		GroundMapA = MakeDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
+		GroundMapB = MakeDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
+	}
+}
+
+void AWbTerrain::ApplyTune()
+{
+	// The ground's look constants, live: wb.Set ground.<key> <value> or a --tune file (docs/spikes/08-ground.md).
+	const FWbTune& T = FWbTune::Get();
+	TuneRevision = T.Revision;
+	if (!TerrainMaterial)
+	{
+		return;
+	}
+	FLinearColor C = T.C(TEXT("ground.grass_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune0"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.mottle"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune1"), FLinearColor(T.F(TEXT("ground.verge_width"), 1.0f), T.F(TEXT("ground.verge_dark"), 1.0f),
+		T.F(TEXT("ground.headland"), 1.0f), T.F(TEXT("ground.lines"), 1.0f)));
+	C = T.C(TEXT("ground.soil_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune2"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.wet_dark"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune3"), FLinearColor(T.F(TEXT("ground.detail"), 1.0f), T.F(TEXT("ground.relief"), 1.0f),
+		T.F(TEXT("ground.puddles"), 1.0f), T.F(TEXT("ground.wear"), 1.0f)));
+	C = T.C(TEXT("ground.crop_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune4"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.saturation"), 1.0f)));
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune5"), FLinearColor(T.F(TEXT("ground.debug"), 0.0f), T.F(TEXT("ground.lane_width"), 1.0f),
+		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
+}
+
+void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
 {
 	const double T0 = FPlatformTime::Seconds();
 	Map = InMap;
+	SimBridge = Bridge;
 	Land.Build(InMap, MoveTemp(CoreHeight));
+	BuildGround();
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
 
 	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Terrain.M_Terrain"));
@@ -75,6 +150,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
 		FLinearColor(float(KindMin * Wb::CmPerM), float(-(KindMin + KindSize) * Wb::CmPerM), float(1.0 / (KindSize * Wb::CmPerM)), float(KindN)));
+	TerrainMaterial->SetTextureParameterValue(TEXT("ParcelMap"), ParcelMap);
+	TerrainMaterial->SetTextureParameterValue(TEXT("GroundA"), GroundMapA);
+	TerrainMaterial->SetTextureParameterValue(TEXT("GroundB"), GroundMapB);
+	TerrainMaterial->SetVectorParameterValue(TEXT("GroundRect"),
+		FLinearColor(float(Ground.Min * Wb::CmPerM), float(-(Ground.Min + Ground.Size()) * Wb::CmPerM), float(1.0 / (Ground.Size() * Wb::CmPerM)), float(Ground.N)));
+	ApplyTune();
 
 	const FWbTune& T = FWbTune::Get();
 	const double MapSize = FMath::Max(Map->SizeX(), Map->SizeY());
@@ -90,6 +171,12 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	}
 	BuildWater();
 	UE_LOG(LogWb, Display, TEXT("LogWb: terrain built: %d chunks, %d triangles, %.0f ms"), Chunks.Num(), Triangles, (FPlatformTime::Seconds() - T0) * 1000.0);
+	// What grows on it (not on the gallery's review floor).
+	if (FCString::Strifind(FCommandLine::Get(), TEXT("-gallery")) == nullptr)
+	{
+		Cover = GetWorld()->SpawnActor<AWbGroundCover>(AWbGroundCover::StaticClass(), FTransform::Identity);
+		Cover->Build(this);
+	}
 }
 
 void AWbTerrain::BuildChunk(FChunk& Chunk)
@@ -185,43 +272,38 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 	ChunkComponents.Add(Comp);
 }
 
-FColor AWbTerrain::KindTexel(double X, double Y) const
+FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 {
 	uint8 Kind = 0, Var = 0;
 	Land.GroundAt(X, Y, Kind, Var);
+	const FWbGround::FParcel Parcel = Ground.ParcelAt(X, Y);
+	// R tone, G date, B row direction, A crop stage.
+	OutParcel = FColor(Parcel.Tone, Parcel.Date, Parcel.Angle, uint8(Parcel.Stage * 64));
 	float SD = 48.0f, WZ = 0.0f;
 	if (!Land.Shore(X, Y, SD, WZ))
 	{
 		SD = Kind == uint8(EWbGround::Water) ? -16.0f : 16.0f;
 	}
 	const float Flat = Land.FlatWeight(X, Y);
-	// R kind, G variation, B shore distance (-16..+16 m around 128), A built-up weight.
-	return FColor(Kind, Var, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
+	// R kind, G which field, B shore distance (-16..+16 m around 128), A built-up weight.
+	return FColor(Kind, Parcel.Hash, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 }
 
 void AWbTerrain::BuildKindMap()
 {
 	KindPixels.SetNumUninitialized(KindN * KindN);
+	ParcelPixels.SetNumUninitialized(KindN * KindN);
 	ParallelFor(KindN, [this](int32 J)
 	{
 		// Row J runs along Unreal +Y, which is map south.
 		const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
 		for (int32 I = 0; I < KindN; ++I)
 		{
-			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y);
+			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
 		}
 	});
-	KindMap = UTexture2D::CreateTransient(KindN, KindN, PF_B8G8R8A8, TEXT("WbKindMap"));
-	KindMap->SRGB = false;
-	KindMap->Filter = TF_Nearest;
-	KindMap->AddressX = TA_Clamp;
-	KindMap->AddressY = TA_Clamp;
-	KindMap->NeverStream = true;
-	KindMap->CompressionSettings = TC_VectorDisplacementmap;
-	void* Data = KindMap->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE);
-	FMemory::Memcpy(Data, KindPixels.GetData(), KindPixels.Num() * sizeof(FColor));
-	KindMap->GetPlatformData()->Mips[0].BulkData.Unlock();
-	KindMap->UpdateResource();
+	KindMap = MakeDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
+	ParcelMap = MakeDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
 }
 
 void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY)
@@ -239,12 +321,15 @@ void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, doub
 		const double Y = (KindMin + KindSize) - (J + 0.5) * KindCell;
 		for (int32 I = I0; I <= I1; ++I)
 		{
-			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y);
+			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
 		}
 	}
-	FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(I0, J0, I0, J0, I1 - I0 + 1, J1 - J0 + 1);
-	KindMap->UpdateTextureRegions(0, 1, Region, KindN * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(KindPixels.GetData()),
-		[](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(I0, J0, I0, J0, I1 - I0 + 1, J1 - J0 + 1);
+		(Pass == 0 ? KindMap : ParcelMap)->UpdateTextureRegions(0, 1, Region, KindN * sizeof(FColor), sizeof(FColor),
+			reinterpret_cast<uint8*>((Pass == 0 ? KindPixels : ParcelPixels).GetData()), [](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	}
 }
 
 double AWbTerrain::EditHeights(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, TFunctionRef<void(FWbMapData&)> Edit, int32* OutChunks)
@@ -425,6 +510,9 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		}
 		// The smooth surface reaches three tiles from a changed corner.
 		const double MX0 = (X0 - 3) * 8.0, MY0 = (Y0 - 3) * 8.0, MX1 = (X1 + 3) * 8.0, MY1 = (Y1 + 3) * 8.0;
+		// Parcels, margins and damp follow the land. The whole (small) map is redone: about 0.1 s
+		// for Hollowbrook; a large map would redo only the chunks in reach (see WbGround.h).
+		BuildGround();
 		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
 		for (FChunk& Chunk : Chunks)
 		{
@@ -438,6 +526,10 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		if (bMasks)
 		{
 			BuildWater();
+		}
+		if (Cover)
+		{
+			Cover->RebuildArea(MX0, MY0, MX1, MY1);
 		}
 	}
 	if (OutChunks)
@@ -457,6 +549,10 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (TuneRevision != FWbTune::Get().Revision)
+	{
+		ApplyTune();
+	}
 	if (TestSteps <= 0 || !Map.IsValid() || TestPending > 0)
 	{
 		return;

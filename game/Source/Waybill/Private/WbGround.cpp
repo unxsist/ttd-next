@@ -1,0 +1,633 @@
+#include "WbGround.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbLand.h"
+#include "WbSimBridge.h"
+
+#include "Async/ParallelFor.h"
+
+namespace
+{
+	FORCEINLINE uint32 Mix(uint32 H)
+	{
+		H ^= H >> 16; H *= 0x7FEB352Du; H ^= H >> 15; H *= 0x846CA68Bu; H ^= H >> 16;
+		return H;
+	}
+
+	void BoxBlur(TArray<float>& A, int32 N, int32 Radius)
+	{
+		TArray<float> Tmp;
+		Tmp.SetNumUninitialized(N * N);
+		const float Inv = 1.0f / float(2 * Radius + 1);
+		for (int32 Y = 0; Y < N; ++Y)
+		{
+			float Sum = 0.0f;
+			for (int32 K = -Radius; K <= Radius; ++K) { Sum += A[Y * N + FMath::Clamp(K, 0, N - 1)]; }
+			for (int32 X = 0; X < N; ++X)
+			{
+				Tmp[Y * N + X] = Sum * Inv;
+				Sum += A[Y * N + FMath::Min(X + Radius + 1, N - 1)] - A[Y * N + FMath::Max(X - Radius, 0)];
+			}
+		}
+		for (int32 X = 0; X < N; ++X)
+		{
+			float Sum = 0.0f;
+			for (int32 K = -Radius; K <= Radius; ++K) { Sum += Tmp[FMath::Clamp(K, 0, N - 1) * N + X]; }
+			for (int32 Y = 0; Y < N; ++Y)
+			{
+				A[Y * N + X] = Sum * Inv;
+				Sum += Tmp[FMath::Min(Y + Radius + 1, N - 1) * N + X] - Tmp[FMath::Max(Y - Radius, 0) * N + X];
+			}
+		}
+	}
+
+	bool IsRoadKind(uint8 K)
+	{
+		return K == uint8(EWbGround::RoadCobble) || K == uint8(EWbGround::LaneDirt) || K == uint8(EWbGround::Paving) || K == uint8(EWbGround::Gravel);
+	}
+	bool IsWorked(uint8 K) { return K >= uint8(EWbGround::Pasture) && K <= uint8(EWbGround::FieldPloughed); }
+	/** 0 natural cover (soft changes, no line between them), 1 worked field, 2 road or yard, 3 water. */
+	int32 GroundClass(uint8 K)
+	{
+		if (K == uint8(EWbGround::Water)) { return 3; }
+		if (IsRoadKind(K)) { return 2; }
+		return IsWorked(K) ? 1 : 0;
+	}
+
+	/** A map offset from a point in an object's own space (Blender metres: x east, y north when unrotated). */
+	FVector2D ObjectToMap(const FWbMapObject& O, double LX, double LY)
+	{
+		const double A = FMath::DegreesToRadians(double(O.Bearing) - 180.0);
+		const double C = FMath::Cos(A), S = FMath::Sin(A);
+		return FVector2D(O.Pos.X + (LX * C + LY * S) * O.Scale, O.Pos.Y + (-LX * S + LY * C) * O.Scale);
+	}
+}
+
+void FWbGround::SplatSegment(TArray<float>& Field, const FVector2D& A, const FVector2D& B, float MaxD) const
+{
+	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - MaxD - Min) / Cell), 0, N - 1);
+	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + MaxD - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxD - Min) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxD - Min) / Cell), 0, N - 1);
+	const FVector2D AB = B - A;
+	const double L2 = AB.SizeSquared();
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		for (int32 I = I0; I <= I1; ++I)
+		{
+			const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
+			const float D = float((A + AB * T - P).Size());
+			float& F = Field[J * N + I];
+			F = FMath::Min(F, D);
+		}
+	}
+}
+
+void FWbGround::SplatBox(TArray<float>& Field, const FVector2D& Centre, const FVector2D& LocalMin, const FVector2D& LocalMax, double YawCw, float MaxD) const
+{
+	const double Reach = FMath::Max(LocalMin.Size(), LocalMax.Size()) + MaxD;
+	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((Centre.X - Reach - Min) / Cell), 0, N - 1);
+	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((Centre.X + Reach - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((Centre.Y - Reach - Min) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((Centre.Y + Reach - Min) / Cell), 0, N - 1);
+	const double C = FMath::Cos(YawCw), S = FMath::Sin(YawCw);
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		for (int32 I = I0; I <= I1; ++I)
+		{
+			const double DX = Min + (I + 0.5) * Cell - Centre.X, DY = Min + (J + 0.5) * Cell - Centre.Y;
+			const double LX = DX * C - DY * S, LY = DX * S + DY * C;
+			const double OX = FMath::Max3(LocalMin.X - LX, LX - LocalMax.X, 0.0), OY = FMath::Max3(LocalMin.Y - LY, LY - LocalMax.Y, 0.0);
+			float& F = Field[J * N + I];
+			F = FMath::Min(F, float(FMath::Sqrt(OX * OX + OY * OY)));
+		}
+	}
+}
+
+void FWbGround::SplatCapsule(TArray<float>& Field, const FVector2D& A, const FVector2D& B, double R0, double R1, float Value) const
+{
+	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.X, B.X) - R1 - Min) / Cell), 0, N - 1);
+	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.X, B.X) + R1 - Min) / Cell), 0, N - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - R1 - Min) / Cell), 0, N - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + R1 - Min) / Cell), 0, N - 1);
+	const FVector2D AB = B - A;
+	const double L2 = AB.SizeSquared();
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		for (int32 I = I0; I <= I1; ++I)
+		{
+			const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+			const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
+			const double D = (A + AB * T - P).Size();
+			const float V = Value * float(1.0 - FMath::SmoothStep(R0, R1, D));
+			float& F = Field[J * N + I];
+			F = FMath::Max(F, V);
+		}
+	}
+}
+
+float FWbGround::Sample(const TArray<float>& Field, double X, double Y, float Outside) const
+{
+	if (N <= 1 || Field.Num() != N * N)
+	{
+		return Outside;
+	}
+	const double U = (X - Min) / Cell - 0.5, V = (Y - Min) / Cell - 0.5;
+	if (U < 0.0 || V < 0.0 || U > N - 1.0 || V > N - 1.0)
+	{
+		return Outside;
+	}
+	const int32 I = FMath::Min(FMath::FloorToInt32(U), N - 2), J = FMath::Min(FMath::FloorToInt32(V), N - 2);
+	const float FX = float(U - I), FY = float(V - J);
+	const float* R0 = &Field[J * N + I];
+	const float* R1 = R0 + N;
+	return FMath::Lerp(FMath::Lerp(R0[0], R0[1], FX), FMath::Lerp(R1[0], R1[1], FX), FY);
+}
+
+FWbGround::FParcel FWbGround::ParcelAt(double X, double Y) const
+{
+	if (Map)
+	{
+		const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+		if (Map->HasTile(TX, TY) && TileParcel.Num() == Map->W * Map->H)
+		{
+			return Parcels[TileParcel[Map->TileIndex(TX, TY)]];
+		}
+	}
+	// Beyond the map: fields about 100 m across, each with its own look.
+	const uint32 H = Mix(uint32(FMath::FloorToInt32(X / 96.0)) * 73856093u ^ uint32(FMath::FloorToInt32(Y / 80.0)) * 19349663u);
+	FParcel P;
+	P.Tone = uint8(H >> 8);
+	P.Date = uint8(H >> 16);
+	P.Angle = uint8(((H & 1u) ? 128 : 0) + int32((H >> 4) & 7u));
+	P.Hash = uint8(H >> 24);
+	return P;
+}
+
+void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLines)
+{
+	const double T0 = FPlatformTime::Seconds();
+	const FWbMapData& M = Land.GetMap();
+	Map = &M;
+	const double MapSize = FMath::Max(M.SizeX(), M.SizeY());
+	N = FMath::RoundToInt32((MapSize + 2.0 * Margin) / Cell);
+	Min = -Margin;
+	Edge.Init(MaxEdge, N * N);
+	Barrier.Init(MaxBarrier, N * N);
+	Road.Init(24.0f, N * N);
+	Track.Init(MaxTrack, N * N);
+	Building.Init(MaxBuilding, N * N);
+	Tree.Init(0.0f, N * N);
+	Wear.Init(0.0f, N * N);
+	Wet.Init(0.0f, N * N);
+	Gates.Reset();
+	FWbAssets& Assets = FWbAssets::Get();
+
+	// ---- Hedges, fences and walls stand on tile edges: they divide fields, and things grow at their foot.
+	TArray<uint8> BlockE, BlockN;     // the east edge / the north edge of a tile is closed
+	BlockE.SetNumZeroed(M.W * M.H);
+	BlockN.SetNumZeroed(M.W * M.H);
+	for (const FWbMapObject& O : M.Objects)
+	{
+		const FString Id = O.Asset.ToString();
+		if (!(Id.StartsWith(TEXT("hedge_")) || Id.StartsWith(TEXT("prop_rail_fence")) || Id.StartsWith(TEXT("prop_village_fence")) || Id.StartsWith(TEXT("prop_village_wall"))))
+		{
+			continue;
+		}
+		const double GX = O.Pos.X / 8.0, GY = O.Pos.Y / 8.0;
+		const double DX = FMath::Abs(GX - FMath::RoundToDouble(GX)), DY = FMath::Abs(GY - FMath::RoundToDouble(GY));
+		const bool bNorthSouth = DX < DY;       // stands on a line x = 8k
+		const FVector2D Along = bNorthSouth ? FVector2D(0.0, 4.0) : FVector2D(4.0, 0.0);
+		SplatSegment(Barrier, O.Pos - Along, O.Pos + Along, MaxBarrier);
+		if (bNorthSouth && DX < 0.08)
+		{
+			const int32 TX = FMath::RoundToInt32(GX) - 1, TY = FMath::FloorToInt32(GY);
+			if (M.HasTile(TX, TY)) { BlockE[M.TileIndex(TX, TY)] = 1; }
+		}
+		else if (!bNorthSouth && DY < 0.08)
+		{
+			const int32 TX = FMath::FloorToInt32(GX), TY = FMath::RoundToInt32(GY) - 1;
+			if (M.HasTile(TX, TY)) { BlockN[M.TileIndex(TX, TY)] = 1; }
+		}
+		if (Id.StartsWith(TEXT("hedge_gap")))
+		{
+			FGate G;
+			G.Pos = O.Pos;
+			G.Through = bNorthSouth ? FVector2D(1.0, 0.0) : FVector2D(0.0, 1.0);
+			Gates.Add(G);
+		}
+	}
+
+	// ---- Parcels: worked ground of one kind and one variant that touches without a barrier between.
+	// Natural cover ignores the tile's variant (the map gives every tile of grass its own tone,
+	// which would show as tiles): its variety comes from the material.
+	TileParcel.Init(-1, M.W * M.H);
+	Parcels.Reset();
+	auto Key = [&M](int32 I) { const uint8 K = M.Ground[I]; return IsWorked(K) ? ((int32(K) << 8) | M.GroundVar[I]) : (int32(K) << 8); };
+	TArray<int32> Stack;
+	for (int32 Start = 0; Start < M.W * M.H; ++Start)
+	{
+		if (TileParcel[Start] >= 0)
+		{
+			continue;
+		}
+		const int32 Id = Parcels.Num();
+		const int32 K = Key(Start);
+		const uint8 Kind = M.Ground[Start], Var = M.GroundVar[Start];
+		FParcel P;
+		P.Kind = Kind;
+		const uint32 H = Mix(uint32(Start) * 2654435761u + uint32(Kind) * 97u);
+		P.Hash = uint8(H >> 24);
+		P.Date = uint8(H >> 8);
+		if (IsWorked(Kind))
+		{
+			P.Tone = uint8((Var >> 4) * 17);
+			P.Stage = uint8((Var >> 2) & 3);
+			static const int32 RowAngle[4] = { 0, 128, 64, 192 };     // east-west, north-south, NE-SW, NW-SE
+			P.Angle = uint8((RowAngle[Var & 3] + int32((H >> 16) & 3u) - 1) & 255);
+		}
+		else
+		{
+			P.Tone = Kind == uint8(EWbGround::Garden) ? uint8(H >> 16) : uint8(128);
+			P.Angle = uint8(H);
+		}
+		Stack.Reset();
+		Stack.Add(Start);
+		TileParcel[Start] = Id;
+		while (Stack.Num() > 0)
+		{
+			const int32 I = Stack.Pop(EAllowShrinking::No);
+			++P.Tiles;
+			const int32 X = I % M.W, Y = I / M.W;
+			auto Visit = [&](int32 NX, int32 NY, bool bBlocked)
+			{
+				if (bBlocked || !M.HasTile(NX, NY)) { return; }
+				const int32 NI = M.TileIndex(NX, NY);
+				if (TileParcel[NI] < 0 && Key(NI) == K) { TileParcel[NI] = Id; Stack.Add(NI); }
+			};
+			Visit(X + 1, Y, BlockE[I] != 0);
+			Visit(X, Y + 1, BlockN[I] != 0);
+			Visit(X - 1, Y, X > 0 && BlockE[I - 1] != 0);
+			Visit(X, Y - 1, Y > 0 && BlockN[I - M.W] != 0);
+		}
+		Parcels.Add(P);
+	}
+
+	// ---- Field boundaries: where the margin, the verge and the headland are measured from.
+	auto IsBoundary = [&](int32 A, int32 B, bool bBlocked)
+	{
+		const int32 CA = GroundClass(M.Ground[A]), CB = GroundClass(M.Ground[B]);
+		if (CA == 3 || CB == 3) { return false; }           // the shore has its own bank
+		if (bBlocked) { return true; }
+		if (TileParcel[A] == TileParcel[B]) { return false; }
+		if (CA == 2 && CB == 2) { return false; }           // street against yard
+		if (CA == 0 && CB == 0) { return false; }           // grass into meadow into wood: a soft change, no line
+		return true;
+	};
+	int32 Boundaries = 0;
+	for (int32 Y = 0; Y < M.H; ++Y)
+	{
+		for (int32 X = 0; X < M.W; ++X)
+		{
+			const int32 I = M.TileIndex(X, Y);
+			if (X + 1 < M.W && IsBoundary(I, I + 1, BlockE[I] != 0))
+			{
+				SplatSegment(Edge, FVector2D((X + 1) * 8.0, Y * 8.0), FVector2D((X + 1) * 8.0, (Y + 1) * 8.0), MaxEdge);
+				++Boundaries;
+			}
+			if (Y + 1 < M.H && IsBoundary(I, I + M.W, BlockN[I] != 0))
+			{
+				SplatSegment(Edge, FVector2D(X * 8.0, (Y + 1) * 8.0), FVector2D((X + 1) * 8.0, (Y + 1) * 8.0), MaxEdge);
+				++Boundaries;
+			}
+		}
+	}
+
+	// ---- Lanes and streets: a line through the middle of each road tile towards its road neighbours.
+	// A lane turning a corner sweeps round it. Yards and squares are road all over.
+	for (int32 Y = 0; Y < M.H; ++Y)
+	{
+		for (int32 X = 0; X < M.W; ++X)
+		{
+			const uint8 K = M.Ground[M.TileIndex(X, Y)];
+			const FVector2D C(X * 8.0 + 4.0, Y * 8.0 + 4.0);
+			if (K == uint8(EWbGround::Paving) || K == uint8(EWbGround::Gravel))
+			{
+				SplatBox(Road, C, FVector2D(-4.0, -4.0), FVector2D(4.0, 4.0), 0.0, 24.0f);
+				continue;
+			}
+			if (K != uint8(EWbGround::RoadCobble) && K != uint8(EWbGround::LaneDirt))
+			{
+				continue;
+			}
+			static const int32 DX[4] = { 1, 0, -1, 0 }, DY[4] = { 0, 1, 0, -1 };
+			bool bTo[4];
+			int32 Count = 0;
+			for (int32 D = 0; D < 4; ++D)
+			{
+				const int32 NX = X + DX[D], NY = Y + DY[D];
+				// A road that reaches the map edge goes on beyond it.
+				bTo[D] = M.HasTile(NX, NY) ? IsRoadKind(M.Ground[M.TileIndex(NX, NY)]) : true;
+				Count += bTo[D] ? 1 : 0;
+			}
+			if (!M.HasTile(X + 1, Y) || !M.HasTile(X - 1, Y) || !M.HasTile(X, Y + 1) || !M.HasTile(X, Y - 1))
+			{
+				// At the edge only the way out counts when the tile has another neighbour already.
+				int32 Inside = 0;
+				for (int32 D = 0; D < 4; ++D) { Inside += (bTo[D] && M.HasTile(X + DX[D], Y + DY[D])) ? 1 : 0; }
+				if (Inside >= 2) { for (int32 D = 0; D < 4; ++D) { bTo[D] = bTo[D] && M.HasTile(X + DX[D], Y + DY[D]); } }
+				Count = 0;
+				for (int32 D = 0; D < 4; ++D) { Count += bTo[D] ? 1 : 0; }
+			}
+			int32 Turn = -1;
+			if (K == uint8(EWbGround::LaneDirt) && Count == 2)
+			{
+				for (int32 D = 0; D < 4; ++D) { if (bTo[D] && bTo[(D + 1) & 3]) { Turn = D; } }
+			}
+			if (Turn >= 0)
+			{
+				// A quarter circle of 3 m radius between the two legs.
+				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);
+				const double R = 3.0;
+				const FVector2D Pivot = C + (A + B) * R;
+				SplatSegment(Road, C + A * 4.0, C + A * R, 24.0f);
+				SplatSegment(Road, C + B * 4.0, C + B * R, 24.0f);
+				FVector2D Prev = C + A * R;
+				for (int32 S = 1; S <= 6; ++S)
+				{
+					const double T = (S / 6.0) * UE_HALF_PI;
+					const FVector2D Next = Pivot - B * (R * FMath::Cos(T)) - A * (R * FMath::Sin(T));
+					SplatSegment(Road, Prev, Next, 24.0f);
+					Prev = Next;
+				}
+			}
+			else
+			{
+				if (Count == 0) { SplatSegment(Road, C, C, 24.0f); }
+				for (int32 D = 0; D < 4; ++D)
+				{
+					if (bTo[D]) { SplatSegment(Road, C, C + FVector2D(DX[D], DY[D]) * 4.0, 24.0f); }
+				}
+			}
+		}
+	}
+
+	// ---- The railway on the ground (not on bridges, not in tunnels).
+	int32 TrackSegments = 0;
+	for (const FWbTrackLine& Line : TrackLines)
+	{
+		for (int32 S = 0; S + 1 < Line.Samples.Num(); ++S)
+		{
+			const FWbTrackSample& A = Line.Samples[S];
+			const FWbTrackSample& B = Line.Samples[S + 1];
+			if (A.Layer == 0 && B.Layer == 0)
+			{
+				SplatSegment(Track, FVector2D(A.Pos.X, A.Pos.Y), FVector2D(B.Pos.X, B.Pos.Y), MaxTrack);
+				++TrackSegments;
+			}
+		}
+	}
+
+	// ---- What stands on the land: walls to splash, crowns to shade, and everything that wears the grass.
+	struct FDoor { FVector2D Pos; };
+	TArray<FDoor> Doors;
+	TArray<FVector2D> Troughs;
+	for (const FWbMapObject& O : M.Objects)
+	{
+		const FString Id = O.Asset.ToString();
+		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
+		if (Id.StartsWith(TEXT("tree_")) || Id.StartsWith(TEXT("bush_")))
+		{
+			double R = Id.StartsWith(TEXT("tree_")) ? 4.0 : 1.2;
+			if (Info)
+			{
+				for (const FWbAssetPart& Part : Info->Parts)
+				{
+					const FWbAssetInfo* Crown = Part.Kind == TEXT("foliage") ? Assets.Find(Part.Mesh) : nullptr;
+					if (Crown && Crown->BoundsM.IsValid)
+					{
+						const FVector S = Crown->BoundsM.GetSize();
+						R = 0.25 * (S.X + S.Y);
+					}
+				}
+			}
+			R *= O.Scale;
+			SplatCapsule(Tree, O.Pos, O.Pos, R * 0.55, R * 1.05, 1.0f);
+			continue;
+		}
+		if (Id.StartsWith(TEXT("hedge_")) || Id.StartsWith(TEXT("prop_rail_")) || Id.StartsWith(TEXT("prop_village_fence")) || Id.StartsWith(TEXT("prop_village_wall"))
+			|| Id.StartsWith(TEXT("reeds_")) || Id.StartsWith(TEXT("lily_")) || Id.StartsWith(TEXT("rock_")) || Id.StartsWith(TEXT("bridge_")) || Id.StartsWith(TEXT("footbridge")) || O.bOnWater)
+		{
+			continue;
+		}
+		const bool bHasBounds = Info && Info->BoundsM.IsValid;
+		if (O.FootW > 0)
+		{
+			// A building: its walls, from the mesh's own bounds (the footprint is the whole plot).
+			FVector2D LMin(-O.FootW * 4.0 + 1.0, -O.FootH * 4.0 + 1.0), LMax(O.FootW * 4.0 - 1.0, O.FootH * 4.0 - 1.0);
+			if (bHasBounds)
+			{
+				LMin = FVector2D(Info->BoundsM.Min.X, Info->BoundsM.Min.Y);
+				LMax = FVector2D(Info->BoundsM.Max.X, Info->BoundsM.Max.Y);
+			}
+			SplatBox(Building, O.Pos, LMin, LMax, FMath::DegreesToRadians(double(O.Bearing) - 180.0), MaxBuilding);
+			if (Info)
+			{
+				for (const auto& Anchor : Info->Anchors)
+				{
+					if (Anchor.Key.ToString().StartsWith(TEXT("door")))
+					{
+						Doors.Add({ ObjectToMap(O, Anchor.Value.X, Anchor.Value.Y) });
+					}
+				}
+			}
+			continue;
+		}
+		double R = 0.8;
+		if (bHasBounds)
+		{
+			const FVector S = Info->BoundsM.GetSize();
+			R = FMath::Clamp(0.25 * (S.X + S.Y), 0.3, 3.0);
+		}
+		if (Id.Contains(TEXT("water_trough")))
+		{
+			Troughs.Add(O.Pos);
+			SplatCapsule(Wear, O.Pos, O.Pos, 1.2, 4.2, 1.0f);
+			SplatCapsule(Wet, O.Pos, O.Pos, 0.8, 3.4, 0.9f);
+		}
+		else if (Id.StartsWith(TEXT("animal_")))
+		{
+			if (!Id.Contains(TEXT("duck"))) { SplatCapsule(Wear, O.Pos, O.Pos, 0.3, 1.7, Id.Contains(TEXT("sheep")) ? 0.28f : 0.40f); }
+		}
+		else if (Id.StartsWith(TEXT("person_")))
+		{
+			SplatCapsule(Wear, O.Pos, O.Pos, 0.2, 0.9, 0.30f);
+		}
+		else if (Id.StartsWith(TEXT("prop_life_")) || Id.StartsWith(TEXT("prop_village_")) || Id.StartsWith(TEXT("haystack")) || Id.StartsWith(TEXT("log_pile")))
+		{
+			if (Id.Contains(TEXT("lamp")) || Id.Contains(TEXT("postbox")) || Id.Contains(TEXT("signpost")) || Id.Contains(TEXT("scarecrow")))
+			{
+				SplatCapsule(Wear, O.Pos, O.Pos, 0.1, 0.8, 0.45f);
+			}
+			else
+			{
+				SplatCapsule(Wear, O.Pos, O.Pos, R * 0.8, R + 1.7, 0.62f);
+				// Small things with a real size leave the ground bare under and beside them, like a wall does.
+				if (R > 1.2 && bHasBounds)
+				{
+					SplatBox(Building, O.Pos, FVector2D(Info->BoundsM.Min.X, Info->BoundsM.Min.Y) * O.Scale, FVector2D(Info->BoundsM.Max.X, Info->BoundsM.Max.Y) * O.Scale,
+						FMath::DegreesToRadians(double(O.Bearing) - 180.0), MaxBuilding);
+				}
+			}
+		}
+	}
+
+	// Gateways: churned for a few metres either side, the mud of the field.
+	for (const FGate& G : Gates)
+	{
+		SplatCapsule(Wear, G.Pos - G.Through * 5.5, G.Pos + G.Through * 5.5, 0.9, 3.4, 1.0f);
+		SplatCapsule(Wear, G.Pos - G.Through * 9.0, G.Pos + G.Through * 9.0, 0.5, 5.5, 0.45f);
+		SplatCapsule(Wet, G.Pos - G.Through * 3.0, G.Pos + G.Through * 3.0, 0.6, 3.0, 0.75f);
+	}
+
+	// A wandering trodden line between two points.
+	auto Path = [this](const FVector2D& From, const FVector2D& To, double Width, float Value, uint32 Seed)
+	{
+		const FVector2D D = To - From;
+		const double Len = D.Size();
+		if (Len < 0.5) { return; }
+		const FVector2D Dir = D / Len, Side(-Dir.Y, Dir.X);
+		const int32 Steps = FMath::Max(2, FMath::CeilToInt32(Len / 1.5));
+		const double Ph1 = (Seed & 255u) * 0.0246, Ph2 = ((Seed >> 8) & 255u) * 0.0246;
+		const double Amp = FMath::Min(Len * 0.07, 2.4);
+		FVector2D Prev = From;
+		for (int32 S = 1; S <= Steps; ++S)
+		{
+			const double T = double(S) / Steps;
+			const double Off = FMath::Sin(T * UE_PI) * (FMath::Sin(T * 5.1 + Ph1) * 0.65 + FMath::Sin(T * 11.3 + Ph2) * 0.35) * Amp;
+			const FVector2D P = From + D * T + Side * Off;
+			SplatCapsule(Wear, Prev, P, Width * 0.5, Width * 0.5 + 0.55, Value);
+			Prev = P;
+		}
+	};
+
+	// From every door, the way to the street.
+	for (int32 DI = 0; DI < Doors.Num(); ++DI)
+	{
+		FVector2D P = Doors[DI].Pos;
+		SplatCapsule(Wear, P, P, 0.5, 1.7, 0.9f);
+		FVector2D Prev = P;
+		for (int32 Step = 0; Step < 60; ++Step)
+		{
+			const float D0 = Sample(Road, P.X, P.Y, 24.0f);
+			if (D0 < 1.4f || D0 > 22.0f) { break; }
+			const FVector2D G(Sample(Road, P.X + 0.5, P.Y, 24.0f) - Sample(Road, P.X - 0.5, P.Y, 24.0f), Sample(Road, P.X, P.Y + 0.5, 24.0f) - Sample(Road, P.X, P.Y - 0.5, 24.0f));
+			if (G.SizeSquared() < 1e-8) { break; }
+			P -= G.GetSafeNormal() * 0.6;
+			// Not through the house.
+			if (Sample(Building, P.X, P.Y, MaxBuilding) < 0.15f && Step > 2) { break; }
+			SplatCapsule(Wear, Prev, P, 0.3, 0.85, 0.85f);
+			Prev = P;
+		}
+	}
+	// From every trough to the nearest gate, and between gates of one field: stock walk the same line every day.
+	for (int32 TI = 0; TI < Troughs.Num(); ++TI)
+	{
+		int32 Best = INDEX_NONE;
+		double BestD = 90.0;
+		for (int32 GI = 0; GI < Gates.Num(); ++GI)
+		{
+			const double D = (Gates[GI].Pos - Troughs[TI]).Size();
+			if (D < BestD) { BestD = D; Best = GI; }
+		}
+		if (Best != INDEX_NONE) { Path(Troughs[TI], Gates[Best].Pos, 0.5, 0.8f, Mix(uint32(TI) + 17u)); }
+	}
+	for (int32 A = 0; A < Gates.Num(); ++A)
+	{
+		int32 Best = INDEX_NONE;
+		double BestD = 70.0;
+		for (int32 B = 0; B < Gates.Num(); ++B)
+		{
+			const double D = (Gates[B].Pos - Gates[A].Pos).Size();
+			if (B != A && D > 6.0 && D < BestD) { BestD = D; Best = B; }
+		}
+		if (Best > A) { Path(Gates[A].Pos, Gates[Best].Pos, 0.45, 0.7f, Mix(uint32(A) * 31u + 5u)); }
+	}
+
+	// ---- Low and damp: hollows (lower than the ground around them) and flat ground beside water.
+	{
+		const int32 HN = N / 4;
+		const double HCell = Cell * 4.0;
+		TArray<float> H, Shore;
+		H.SetNumUninitialized(HN * HN);
+		Shore.SetNumZeroed(HN * HN);
+		ParallelFor(HN, [&](int32 J)
+		{
+			for (int32 I = 0; I < HN; ++I)
+			{
+				const double X = Min + (I + 0.5) * HCell, Y = Min + (J + 0.5) * HCell;
+				const float Z = float(Land.Height(X, Y));
+				H[J * HN + I] = Z;
+				float SD = 0.0f, WZ = 0.0f;
+				if (Land.Shore(X, Y, SD, WZ) && SD < 16.0f)
+				{
+					Shore[J * HN + I] = float((1.0 - FMath::SmoothStep(0.15, 1.5, double(Z - WZ))) * (1.0 - FMath::SmoothStep(3.0, 16.0, double(SD))));
+				}
+			}
+		});
+		TArray<float> Around = H;
+		BoxBlur(Around, HN, 4);
+		BoxBlur(Around, HN, 4);
+		TArray<float> Low;
+		Low.SetNumUninitialized(HN * HN);
+		for (int32 K = 0; K < HN * HN; ++K)
+		{
+			Low[K] = FMath::Max(FMath::Clamp((Around[K] - H[K] - 0.04f) * 2.4f, 0.0f, 1.0f), Shore[K] * 0.85f);
+		}
+		BoxBlur(Low, HN, 1);
+		ParallelFor(N, [&](int32 J)
+		{
+			const double V = FMath::Clamp((J + 0.5) / 4.0 - 0.5, 0.0, HN - 1.001);
+			const int32 J0 = FMath::FloorToInt32(V);
+			const float FY = float(V - J0);
+			for (int32 I = 0; I < N; ++I)
+			{
+				const double U = FMath::Clamp((I + 0.5) / 4.0 - 0.5, 0.0, HN - 1.001);
+				const int32 I0 = FMath::FloorToInt32(U);
+				const float FX = float(U - I0);
+				const float* R0 = &Low[J0 * HN + I0];
+				const float* R1 = R0 + HN;
+				const float L = FMath::Lerp(FMath::Lerp(R0[0], R0[1], FX), FMath::Lerp(R1[0], R1[1], FX), FY);
+				float& W = Wet[J * N + I];
+				W = FMath::Max(W, L);
+			}
+		});
+	}
+
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d gates, %d doors, %d troughs, %d track segments, fields %dx%d at %.2f m, %.0f ms"),
+		Parcels.Num(), Boundaries, Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+void FWbGround::Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const
+{
+	OutA.SetNumUninitialized(N * N);
+	OutB.SetNumUninitialized(N * N);
+	auto Byte = [](float V) { return uint8(FMath::Clamp(FMath::RoundToInt32(V * 255.0f), 0, 255)); };
+	ParallelFor(N, [&](int32 Row)
+	{
+		const int32 J = N - 1 - Row;      // texture row 0 is the north edge
+		for (int32 I = 0; I < N; ++I)
+		{
+			const int32 K = J * N + I;
+			if (I == 0 || J == 0 || I == N - 1 || J == N - 1)
+			{
+				OutA[Row * N + I] = FColor(255, 255, 0, 0);
+				OutB[Row * N + I] = FColor(255, 255, 255, 0);
+				continue;
+			}
+			OutA[Row * N + I] = FColor(Byte(Edge[K] / MaxEdge), Byte(Barrier[K] / MaxBarrier), Byte(Wear[K]), Byte(Wet[K]));
+			OutB[Row * N + I] = FColor(Byte(Road[K] / MaxRoad), Byte(Track[K] / MaxTrack), Byte(Building[K] / MaxBuilding), Byte(Tree[K]));
+		}
+	});
+}

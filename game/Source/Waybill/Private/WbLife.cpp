@@ -1,28 +1,20 @@
 #include "WbLife.h"
+#include "WbLifeShared.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbObjects.h"
+#include "WbRailSim.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Components/SceneComponent.h"
-#include "GameFramework/GameModeBase.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameModeBase.h"
 #include "Misc/CommandLine.h"
 
-namespace
-{
-	constexpr double StepSeconds = 1.0 / 30.0;   // one simulation tick
-
-	double WrapPi(double A)
-	{
-		A = FMath::Fmod(A + UE_DOUBLE_PI, UE_DOUBLE_TWO_PI);
-		return (A < 0.0 ? A + UE_DOUBLE_TWO_PI : A) - UE_DOUBLE_PI;
-	}
-	double LerpAngle(double A, double B, double T) { return A + WrapPi(B - A) * T; }
-	FVector2D Heading(double Yaw) { return FVector2D(FMath::Sin(Yaw), FMath::Cos(Yaw)); }
-}
+using namespace WbLife;
 
 AWbLife::AWbLife()
 {
@@ -33,9 +25,10 @@ AWbLife::AWbLife()
 	SetRootComponent(Root);
 	const TCHAR* Cmd = FCommandLine::Get();
 	bOff = FParse::Param(Cmd, TEXT("nolife"));
-	FString Test;
-	if (FParse::Value(Cmd, TEXT("lifetest="), Test)) { TestAsset = FName(*Test); }
+	bStandIn = FParse::Param(Cmd, TEXT("lifestandin"));
 }
+
+AWbLife::~AWbLife() = default;
 
 AWbLife* AWbLife::Get(const UObject* WorldContext)
 {
@@ -58,38 +51,88 @@ bool AWbLife::Claim(const FWbPlacement& P, double GroundZ)
 	if (bOff) { return false; }
 	const FString Id = P.Asset.ToString();
 	const bool bPerson = Id.StartsWith(TEXT("person_"));
-	if (!bPerson && !Id.StartsWith(TEXT("animal_")) && !Id.StartsWith(TEXT("zz_vat_"))) { return false; }
+	const bool bAnimal = Id.StartsWith(TEXT("animal_"));
+	const bool bThing = Id.Contains(TEXT("luggage_trolley"));
+	const bool bCart = Id.Contains(TEXT("cart_hay")) || Id.Contains(TEXT("wagon_delivery")) || Id.Contains(TEXT("carriage"));
+	if (!bPerson && !bAnimal && !bThing && !bCart) { return false; }
 	Render.Init(this);
-	FName Asset = P.Asset;
-	if (bPerson && !TestAsset.IsNone() && FWbAssets::Get().Find(TestAsset)) { Asset = TestAsset; }
-	int32 Kind = Render.KindOf(Asset);
-	if ((Kind < 0 || !Render.Kind(Kind).bVat) && Id.Contains(TEXT("_walk_")))
+	int32 Kind = Render.KindOf(P.Asset);
+	const auto Animated = [this](int32 K) { return K >= 0 && Render.Kind(K).bVat; };
+	if (bCart)
 	{
-		// The first pass's walking pose sets (person_walk_man_a_1) are retired: the animated figure walks.
-		FString Base = Id.Replace(TEXT("_walk_"), TEXT("_"));
-		int32 Under = INDEX_NONE;
-		if (Base.FindLastChar(TEXT('_'), Under) && Base.Mid(Under + 1).IsNumeric()) { Base.LeftInline(Under); }
-		Kind = Render.KindOf(FName(*Base));
+		// A cart is drawn here once there is a horse that can walk to draw it; until then it stays a placed prop.
+		const int32 HorseKind = Render.KindOf(TEXT("animal_horse_a"));
+		const bool bHorse = (Animated(HorseKind) && Render.Kind(HorseKind).Has(EWbClip::Walk)) || (bStandIn && Animated(Render.KindOf(TEXT("animal_cow_a"))));
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(P.Asset);
+		if (Kind < 0 || !bHorse || !Info) { return false; }
+		const FWbWeatherInstance Weather = WbWeather::ForPlaced(*Info, P.Pos, 0.0f);
+		FCart C;
+		C.Body = Kind;
+		C.BodySlot = Render.Add(Kind, P.Seed, &Weather);
+		C.Park = C.Pos = FVector2D(P.Pos.X, P.Pos.Y);
+		C.ParkYaw = C.Yaw = FMath::DegreesToRadians(double(P.Bearing));
+		C.Z = GroundZ;
+		if (const FVector* Hitch = Info->Anchors.Find(TEXT("hitch"))) { C.Hitch = *Hitch; } else { C.Hitch = FVector(0.0, Info->BoundsM.Min.Y, 0.0); }
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			const int32 WheelKind = Part.Kind == TEXT("wheelset") ? Render.KindOf(Part.Mesh) : -1;
+			if (WheelKind < 0) { continue; }
+			double Radius = Part.At.Z;
+			if (Part.Json.IsValid()) { Part.Json->TryGetNumberField(TEXT("radius"), Radius); }
+			C.WheelKind.Add(WheelKind);
+			C.WheelSlot.Add(Render.Add(WheelKind, P.Seed, &Weather));
+			C.WheelAt.Add(Part.At);
+			C.WheelRadius.Add(Radius);
+		}
+		Carts.Add(MoveTemp(C));
+		return true;
 	}
-	if (Kind < 0 || !Render.Kind(Kind).bVat) { return false; }
+	if (bThing)
+	{
+		// Something a person moves about: drawn here so it can be moved, and only when somebody can walk.
+		if (Kind < 0 || !Animated(Render.KindOf(TEXT("person_porter_a"))) && !bStandIn) { return false; }
+	}
+	else
+	{
+		if (!Animated(Kind) && Id.Contains(TEXT("_walk_")))
+		{
+			// The first pass's walking pose sets (person_walk_man_a_1) are retired: the animated figure walks.
+			FString Base = Id.Replace(TEXT("_walk_"), TEXT("_"));
+			int32 Under = INDEX_NONE;
+			if (Base.FindLastChar(TEXT('_'), Under) && Base.Mid(Under + 1).IsNumeric()) { Base.LeftInline(Under); }
+			Kind = Render.KindOf(FName(*Base));
+		}
+		if (!Animated(Kind) && bStandIn)
+		{
+			// Testing only: judge the behaviour before every figure has its clips.
+			const TCHAR* Family = bPerson ? TEXT("person_man_a") : Id.Contains(TEXT("sheep")) ? TEXT("animal_sheep_a") : Id.Contains(TEXT("duck")) ? TEXT("animal_duck_a")
+				: Id.Contains(TEXT("horse")) ? TEXT("animal_horse_a") : TEXT("animal_cow_a");
+			Kind = Render.KindOf(Family);
+			if (!Animated(Kind) && bAnimal && !Id.Contains(TEXT("duck"))) { Kind = Render.KindOf(TEXT("animal_cow_a")); }
+		}
+		if (!Animated(Kind)) { return false; }
+	}
 
 	FAgent A;
 	A.Kind = Kind;
+	A.Placed = P.Asset;
 	A.Seed = P.Seed * 2654435761u + uint32(Agents.Num()) * 40503u + 977u;
 	A.Rng = A.Seed | 1u;
 	A.Scale = P.Scale;
 	A.bOnWater = P.bOnWater;
+	A.bChild = Id.Contains(TEXT("child"));
 	A.Home = FVector2D(P.Pos.X, P.Pos.Y);
 	A.HomeYaw = FMath::DegreesToRadians(double(P.Bearing));
 	A.Slot = Render.Add(Kind, A.Seed);
+	A.Role = bThing ? ERole::Thing : ERole::Stand;
 	A.Now.Pos = A.Home;
 	A.Now.Z = GroundZ;
 	A.Now.Yaw = A.HomeYaw;
 	const FWbLifeKind& K = Render.Kind(Kind);
-	A.Now.Anim.Play(K.Resolve(EWbClip::Idle), 0.0);
-	if (const FWbLifeClip* Clip = K.Clips.IsValidIndex(A.Now.Anim.Clip) ? &K.Clips[A.Now.Anim.Clip] : nullptr)
+	if (K.bVat)
 	{
-		A.Now.Anim.Frame = Rand01(A.Rng) * Clip->Frames;     // nobody in step with a neighbour
+		A.Now.Anim.Play(K.Resolve(EWbClip::Idle), 0.0);
+		A.Now.Anim.Frame = Rand01(A.Rng) * K.Clips[A.Now.Anim.Clip].Frames;     // nobody in step with a neighbour
 	}
 	A.Was = A.Now;
 	Agents.Add(MoveTemp(A));
@@ -103,22 +146,313 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 	bReview = bInReview;
 	bBegun = true;
 	if (AGameModeBase* GameMode = GetWorld() ? GetWorld()->GetAuthGameMode() : nullptr) { AddTickPrerequisiteActor(GameMode); }
-	int32 Animated = 0;
+	if (bOff || Agents.Num() == 0 || !Terrain)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: nothing alive%s"), bOff ? TEXT(" (off: -nolife)") : TEXT(" (no figure has its clips yet)"));
+		return;
+	}
+	const double T0 = FPlatformTime::Seconds();
+	if (!bReview)
+	{
+		if (Bridge)
+		{
+			Rail = MakeUnique<FWbRailSim>();
+			Bridge->AttachRail(*Rail);       // a reader: it never steps the world and never takes its events
+			if (!Rail->IsAttached()) { Rail.Reset(); }
+		}
+		World.Build(*Terrain, Rail.Get());
+		MapSeed = 0x9E3779B9u ^ uint32(Terrain->GetLand().GetMap().Objects.Num() * 7919);
+		for (FAgent& A : Agents)
+		{
+			if (A.Role != ERole::Thing && !A.bOnWater) { A.Now.Z = World.SurfaceZ(A.Home.X, A.Home.Y); A.Was = A.Now; }
+		}
+		AssignRoles();
+		BuildHerds();
+		BuildWaterfowl();
+		BuildStations();
+		BuildCarts();
+		BuildBirds();
+	}
+	int32 Animated = 0, ByRole[16] = { 0 };
 	for (int32 I = 0; I < Render.NumKinds(); ++I) { Animated += Render.Kind(I).bVat ? 1 : 0; }
-	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d alive, drawn from %d animated meshes%s%s"), Agents.Num(), Animated,
-		bReview ? TEXT(" (review: every clip in turn)") : TEXT(""), bOff ? TEXT(" (off: -nolife)") : TEXT(""));
+	for (const FAgent& A : Agents) { ++ByRole[int32(A.Role)]; }
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: %d alive from %d animated meshes%s: %d villagers, %d walkers, %d passengers, %d at work, %d standing, %d seated, %d in %d herds, %d tethered, %d ducks, %d birds, %d carts; %.0f ms"),
+		Agents.Num(), Animated, bReview ? TEXT(" (review: every clip in turn)") : TEXT(""), ByRole[int32(ERole::Villager)], ByRole[int32(ERole::Walker)], ByRole[int32(ERole::Passenger)],
+		ByRole[int32(ERole::Worker)], ByRole[int32(ERole::Stand)], ByRole[int32(ERole::Seated)], ByRole[int32(ERole::Herd)], Herds.Num(), ByRole[int32(ERole::Tethered)],
+		ByRole[int32(ERole::Duck)], ByRole[int32(ERole::Bird)], Carts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
-double AWbLife::SurfaceZ(const FVector2D& Pos, bool bOnWater) const
+// Who does what follows from where the map put them and what their figure can do.
+void AWbLife::AssignRoles()
 {
-	if (!Terrain) { return 0.0; }
-	double Z = Terrain->HeightAt(Pos.X, Pos.Y);
-	if (bOnWater)
+	const FWbMapData& Map = Terrain->GetLand().GetMap();
+	TArray<FVector2D> Stalls, Teams;
+	for (const FWbMapObject& O : Map.Objects)
 	{
-		float SD = 0.0f, WZ = 0.0f;
-		if (Terrain->GetLand().Shore(Pos.X, Pos.Y, SD, WZ)) { Z = FMath::Max(Z, double(WZ)); }
+		const FString Id = O.Asset.ToString();
+		if (Id.Contains(TEXT("market_stall"))) { Stalls.Add(O.Pos); }
+		else if (Id.Contains(TEXT("_cart")) || Id.Contains(TEXT("wagon")) || Id.Contains(TEXT("carriage")) || Id.Contains(TEXT("plough")) || Id.StartsWith(TEXT("animal_horse"))) { Teams.Add(O.Pos); }
 	}
-	return Z;
+	const auto Near = [](const TArray<FVector2D>& List, const FVector2D& P, double R)
+	{
+		for (const FVector2D& Q : List) { if (FVector2D::DistSquared(P, Q) < R * R) { return true; } }
+		return false;
+	};
+	for (int32 I = 0; I < Agents.Num(); ++I)
+	{
+		FAgent& A = Agents[I];
+		const FWbLifeKind& K = Render.Kind(A.Kind);
+		const FString Id = A.Placed.ToString();
+		A.Timer = Range(A.Rng, 2.0, 40.0);
+		A.Cruise = FMath::Max(double(K.NaturalSpeed(EWbClip::Walk)), 0.3) * Range(A.Rng, 0.90, 1.10);
+		A.Side = float(Range(A.Rng, 0.25, 0.5));
+		if (A.Role == ERole::Thing) { continue; }
+		if (Id.StartsWith(TEXT("animal_")))
+		{
+			A.Role = Id.Contains(TEXT("duck")) ? ERole::Duck : Id.Contains(TEXT("bird")) ? ERole::Bird : ERole::Herd;     // BuildHerds tells the tethered from the free
+			continue;
+		}
+		const bool bWalks = K.Has(EWbClip::Walk);
+		const int32 Tile = Map.TileIndex(FMath::Clamp(int32(A.Home.X / 8.0), 0, Map.W - 1), FMath::Clamp(int32(A.Home.Y / 8.0), 0, Map.H - 1));
+		const uint8 Ground = Map.Ground[Tile];
+		const bool bVillage = Ground == uint8(EWbGround::RoadCobble) || Ground == uint8(EWbGround::Paving) || Ground == uint8(EWbGround::LaneDirt) || Ground == uint8(EWbGround::Garden) || Ground == uint8(EWbGround::Grass);
+		float SD = 99.0f, WZ = 0.0f;
+		const bool bWaterside = World.Shore(A.Home.X, A.Home.Y, SD, WZ) && SD < 3.5f;
+		if (Id.Contains(TEXT("seated"))) { A.Role = ERole::Seated; A.StandClip = EWbClip::Sit; }
+		else if (Id.Contains(TEXT("porter"))) { A.Role = ERole::Porter; }
+		else if (Id.Contains(TEXT("guard"))) { A.Role = ERole::Guard; }
+		else if (Id.Contains(TEXT("stationmaster"))) { A.Role = ERole::Stand; }
+		else if (World.Lift(A.Home.X, A.Home.Y) > 0.8 && bWalks) { A.Role = ERole::Passenger; }
+		else if (Id.Contains(TEXT("_walk_")) && bWalks) { A.Role = ERole::Walker; }
+		else if (K.Has(EWbClip::Work) && !Near(Stalls, A.Home, 2.4)) { A.Role = ERole::Worker; }
+		else if (Near(Stalls, A.Home, 2.4) || Near(Teams, A.Home, 3.0) || bWaterside || !bVillage || !bWalks || !World.Free(A.Home.X, A.Home.Y)) { A.Role = ERole::Stand; }
+		else { A.Role = ERole::Villager; Villagers.Add(I); }
+	}
+	// Those who walk in twos.
+	for (int32 I = 0; I < Agents.Num(); ++I)
+	{
+		FAgent& A = Agents[I];
+		if (A.Role != ERole::Walker || A.Partner >= 0) { continue; }
+		int32 Best = -1;
+		double BestD = 3.0 * 3.0;
+		for (int32 J = I + 1; J < Agents.Num(); ++J)
+		{
+			const FAgent& B = Agents[J];
+			const double D = FVector2D::DistSquared(A.Home, B.Home);
+			if (B.Role == ERole::Walker && B.Partner < 0 && D < BestD) { BestD = D; Best = J; }
+		}
+		if (Best >= 0) { A.Partner = Best; Agents[Best].Partner = I; Agents[Best].Stage = 9; }      // stage 9: walks beside its partner
+	}
+}
+
+double WbLife::WrapPi(double A)
+{
+	A = FMath::Fmod(A + UE_DOUBLE_PI, UE_DOUBLE_TWO_PI);
+	return (A < 0.0 ? A + UE_DOUBLE_TWO_PI : A) - UE_DOUBLE_PI;
+}
+
+void AWbLife::PlayClip(FAgent& A, EWbClip Clip, bool bRestart)
+{
+	const FWbLifeKind& K = Render.Kind(A.Kind);
+	const int32 Index = K.Resolve(Clip);
+	if (Index < 0) { return; }
+	if (A.Now.Anim.Clip != Index)
+	{
+		const FWbLifeClip& C = K.Clips[Index];
+		// A loop is joined anywhere (so no two start together); a clip that ends is played from its start.
+		A.Now.Anim.Play(Index, (C.bLoop && !bRestart) ? double(Rand01(A.Rng)) * C.Frames : 0.0);
+	}
+	else if (bRestart) { A.Now.Anim.Frame = 0.0; }
+}
+
+void AWbLife::StopAt(FAgent& A, double Seconds, EWbClip Clip, bool bFace, double FaceYaw)
+{
+	A.Do = EDo::Stand;
+	A.Timer = Seconds;
+	A.StandClip = Clip;
+	A.bFace = bFace;
+	A.FaceYaw = FaceYaw;
+	A.Path.Reset();
+	A.PathAt = 0;
+}
+
+bool AWbLife::Stand(FAgent& A, double Dt)
+{
+	const FWbLifeKind& K = Render.Kind(A.Kind);
+	// Come to rest first: the last steps are still walked.
+	if (A.Speed > 0.05)
+	{
+		A.Speed = FMath::Max(A.Speed - 3.0 * Dt, 0.0);
+		const double Move = A.Speed * Dt;
+		A.Now.Pos += Heading(A.Now.Yaw) * Move;
+		if (A.Now.Anim.Clip == K.Resolve(A.MoveClip)) { Stride(A, Move, Dt); return false; }
+	}
+	A.Speed = 0.0;
+	if (A.bFace)
+	{
+		const double Turn = FMath::Clamp(WrapPi(A.FaceYaw - A.Now.Yaw), -2.4 * Dt, 2.4 * Dt);
+		A.Now.Yaw = WrapPi(A.Now.Yaw + Turn);
+	}
+	PlayClip(A, A.StandClip);
+	A.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
+	A.Timer -= Dt;
+	return A.Timer <= 0.0;
+}
+
+bool AWbLife::GoTo(FAgent& A, const FVector2D& To)
+{
+	TArray<FWbLifePathPoint> Path;
+	if (!World.FindPath(A.Now.Pos, To, Path) || Path.Num() == 0) { return false; }
+	A.Path = MoveTemp(Path);
+	A.PathAt = A.Path.Num() > 1 ? 1 : 0;
+	if (A.Path[0].Link >= 0) { A.PathAt = 0; }       // it stands on the foot of a link: take it
+	A.Do = EDo::Walk;
+	A.LinkAt = -1;
+	return true;
+}
+
+void AWbLife::GoStraight(FAgent& A, const FVector2D& To)
+{
+	A.Path.Reset();
+	FWbLifePathPoint P;
+	P.P = To;
+	A.Path.Add(P);
+	A.PathAt = 0;
+	A.Do = EDo::Walk;
+	A.LinkAt = -1;
+}
+
+bool AWbLife::TrainNear(const FVector2D& P, double Radius) const
+{
+	for (const FTrainNow& T : Trains)
+	{
+		if (T.Speed < 0.3) { continue; }
+		for (const FTrainNow::FVehicle& V : T.Vehicles)
+		{
+			if (FVector2D::DistSquared(FVector2D(V.Pos.X, V.Pos.Y), P) < FMath::Square(Radius + V.Length * 0.5)) { return true; }
+		}
+	}
+	return false;
+}
+
+void AWbLife::Stride(FAgent& A, double Move, double Dt)
+{
+	const FWbLifeKind& K = Render.Kind(A.Kind);
+	PlayClip(A, A.MoveClip);
+	const FWbLifeClip* Clip = K.Clips.IsValidIndex(A.Now.Anim.Clip) ? &K.Clips[A.Now.Anim.Clip] : nullptr;
+	const double Frames = (Clip && Clip->StrideM > 0.0f) ? Move / Clip->StrideM * Clip->Frames : Dt * K.Fps;
+	A.Now.Anim.Advance(Frames, Dt * K.Fps, Dt);
+}
+
+// One step along the way. The feet never slide: the walk clip moves on by exactly the ground covered.
+bool AWbLife::Walk(FAgent& A, double Dt)
+{
+	const FWbLifeKind& K = Render.Kind(A.Kind);
+	if (A.LinkAt >= 0)
+	{
+		const FWbLifeLink& L = World.Links[A.LinkAt];
+		const FVector2D End = A.bLinkReverse ? L.A : L.B;
+		if (L.Points.Num() < 2)
+		{
+			// Through a building: out of sight for a while, then out of the other door.
+			A.Now.bHidden = true;
+			A.Timer -= Dt;
+			if (A.Timer > 0.0) { return false; }
+			A.Now.bHidden = false;
+			A.Now.Pos = End;
+			A.bJumped = true;
+		}
+		else
+		{
+			A.Speed = FMath::Min(A.Speed + 2.0 * Dt, A.Cruise * 0.8);       // stairs are taken a little slower
+			const double Move = A.Speed * Dt;
+			A.LinkDist += Move;
+			double Left = A.bLinkReverse ? L.Length - A.LinkDist : A.LinkDist;
+			Left = FMath::Clamp(Left, 0.0, L.Length);
+			FVector P = L.Points[0];
+			FVector Dir(0, 1, 0);
+			for (int32 I = 1; I < L.Points.Num(); ++I)
+			{
+				const double Seg = FVector::Dist(L.Points[I - 1], L.Points[I]);
+				if (Left <= Seg || I == L.Points.Num() - 1)
+				{
+					P = FMath::Lerp(L.Points[I - 1], L.Points[I], Seg > 1e-6 ? FMath::Clamp(Left / Seg, 0.0, 1.0) : 0.0);
+					Dir = (L.Points[I] - L.Points[I - 1]) * (A.bLinkReverse ? -1.0 : 1.0);
+					break;
+				}
+				Left -= Seg;
+			}
+			A.Now.Pos = FVector2D(P.X, P.Y);
+			A.Now.Z = P.Z;
+			if (FVector2D(Dir.X, Dir.Y).SizeSquared() > 1e-6)
+			{
+				const double Want = FMath::Atan2(Dir.X, Dir.Y);
+				A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(WrapPi(Want - A.Now.Yaw), -4.0 * Dt, 4.0 * Dt));
+			}
+			Stride(A, Move, Dt);
+			if (A.LinkDist < L.Length) { return false; }
+			A.Now.Pos = End;
+		}
+		A.LinkAt = -1;
+		A.Now.Z = World.SurfaceZ(A.Now.Pos.X, A.Now.Pos.Y);
+		++A.PathAt;       // past the link's far end
+		return A.PathAt >= A.Path.Num();
+	}
+	if (A.PathAt >= A.Path.Num()) { return true; }
+	const bool bLast = A.PathAt == A.Path.Num() - 1;
+	FVector2D To = A.Path[A.PathAt].P;
+	if (!bLast && A.PathAt > 0 && A.Path[A.PathAt].Link < 0)
+	{
+		// Keep to the right of the line, so two who meet pass each other.
+		const FVector2D Along = (To - A.Path[A.PathAt - 1].P).GetSafeNormal();
+		const FVector2D Aside = To + FVector2D(Along.Y, -Along.X) * A.Side;
+		if (World.Free(Aside.X, Aside.Y)) { To = Aside; }
+	}
+	const FVector2D Delta = To - A.Now.Pos;
+	const double Dist = Delta.Size();
+	if (Dist < FMath::Max(0.22, A.Speed * Dt * 1.6))
+	{
+		if (A.Path[A.PathAt].Link >= 0)
+		{
+			A.LinkAt = A.Path[A.PathAt].Link;
+			A.bLinkReverse = A.Path[A.PathAt].bReverse;
+			A.LinkDist = 0.0;
+			A.Timer = World.Links[A.LinkAt].Seconds;
+			++A.PathAt;       // the far end
+			return false;
+		}
+		++A.PathAt;
+		if (A.PathAt >= A.Path.Num()) { return true; }
+		return false;
+	}
+	// The line is crossed when no train is coming; whoever is already on the rails walks on.
+	const uint8 Here = World.Flags(A.Now.Pos.X, A.Now.Pos.Y);
+	if ((Here & FWbLifeWorld::Rails) == 0)
+	{
+		const FVector2D Ahead = A.Now.Pos + Delta / Dist * FMath::Min(Dist, 3.0);
+		if ((World.Flags(Ahead.X, Ahead.Y) & (FWbLifeWorld::Rails | FWbLifeWorld::Crossing)) && bTrainsKnown && TrainNear(Ahead, 45.0))
+		{
+			A.Speed = FMath::Max(A.Speed - 3.0 * Dt, 0.0);
+			if (A.Speed <= 0.0)
+			{
+				PlayClip(A, EWbClip::Idle);
+				A.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
+				return false;
+			}
+		}
+	}
+	const double Want = FMath::Atan2(Delta.X, Delta.Y);
+	const double Err = WrapPi(Want - A.Now.Yaw);
+	const double TurnRate = A.bChild ? 4.5 : 3.6;
+	A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(Err, -TurnRate * Dt, TurnRate * Dt));
+	double Wish = A.Cruise * (FMath::Abs(Err) > 1.2 ? 0.25 : FMath::Abs(Err) > 0.6 ? 0.7 : 1.0);
+	if (bLast) { Wish = FMath::Min(Wish, FMath::Max(0.35, Dist * 1.6)); }       // ease into the last step
+	A.Speed += FMath::Clamp(Wish - A.Speed, -3.0 * Dt, 1.8 * Dt);
+	const double Move = FMath::Min(A.Speed * Dt, Dist);
+	A.Now.Pos += Heading(A.Now.Yaw) * Move;
+	A.Now.Z = World.SurfaceZ(A.Now.Pos.X, A.Now.Pos.Y);
+	Stride(A, Move, Dt);
+	return false;
 }
 
 // The gallery: each figure plays every clip it has in turn, and walks its locomotion clips up and down a
@@ -140,33 +474,86 @@ void AWbLife::StepReview(FAgent& A, double Dt)
 	double Frames = Dt * K.Fps;
 	if (Clip.StrideM > 0.0f)
 	{
-		const double Speed = Clip.StrideM / Clip.Seconds(K.Fps);
+		const double Pace = Clip.StrideM / Clip.Seconds(K.Fps);
 		// Up and down a line through home: turn round when 5 m out.
-		const FVector2D Out = A.Now.Pos - A.Home;
-		const FVector2D Line = Heading(A.HomeYaw);
-		const double Along = FVector2D::DotProduct(Out, Line);
-		double Want = A.HomeYaw;
-		if (Along > 5.0) { A.Speed = -1.0; } else if (Along < -5.0) { A.Speed = 1.0; } else if (A.Speed == 0.0) { A.Speed = 1.0; }
-		if (A.Speed < 0.0) { Want += UE_DOUBLE_PI; }
-		const double Turn = FMath::Clamp(WrapPi(Want - A.Now.Yaw), -2.2 * Dt, 2.2 * Dt);
-		A.Now.Yaw = WrapPi(A.Now.Yaw + Turn);
-		const double Move = Speed * Dt;
+		const double Along = FVector2D::DotProduct(A.Now.Pos - A.Home, Heading(A.HomeYaw));
+		if (Along > 5.0) { A.Stage = 1; } else if (Along < -5.0) { A.Stage = 0; }
+		const double Want = A.HomeYaw + (A.Stage == 1 ? UE_DOUBLE_PI : 0.0);
+		A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(WrapPi(Want - A.Now.Yaw), -2.2 * Dt, 2.2 * Dt));
+		const double Move = Pace * Dt;
 		A.Now.Pos += Heading(A.Now.Yaw) * Move;
 		Frames = Move / Clip.StrideM * Clip.Frames;
-		A.Now.Z = SurfaceZ(A.Now.Pos, A.bOnWater);
+		A.Now.Z = Terrain ? Terrain->HeightAt(A.Now.Pos.X, A.Now.Pos.Y) : A.Now.Z;
 	}
 	A.Now.Anim.Advance(Frames, Dt * K.Fps, Dt);
 }
 
+void AWbLife::ReadTrains()
+{
+	Trains.Reset();
+	if (!Bridge) { return; }
+	static TArray<FWbTrainPose> Poses;
+	Bridge->GetTrains(Poses);
+	FWbAssets& Assets = FWbAssets::Get();
+	for (const FWbTrainPose& P : Poses)
+	{
+		FTrainNow& T = Trains.AddDefaulted_GetRef();
+		T.Id = P.Id;
+		T.State = P.State;
+		T.Speed = FMath::Abs(P.SpeedMS);
+		for (const FWbVehiclePose& V : P.Vehicles)
+		{
+			FTrainNow::FVehicle& Out = T.Vehicles.AddDefaulted_GetRef();
+			Out.Pos = V.Body.Pos;
+			Out.Fwd = V.Body.Forward;
+			Out.Asset = V.Asset;
+			Out.bCoach = V.Asset.ToString().StartsWith(TEXT("coach"));
+			if (const FWbAssetInfo* Info = Assets.Find(V.Asset); Info && Info->BoundsM.IsValid) { Out.Length = Info->BoundsM.GetSize().Y; }
+		}
+	}
+}
+
 void AWbLife::Step(double Dt)
 {
-	for (FAgent& A : Agents)
+	if (!bReview)
 	{
-		A.Was = A.Now;
-		if (bReview) { StepReview(A, Dt); continue; }
-		const FWbLifeKind& K = Render.Kind(A.Kind);
-		A.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
+		StepStations(Dt);
+		StepHerds(Dt);
 	}
+	int32 Walking = 0, Hidden = 0;
+	for (int32 I = 0; I < Agents.Num(); ++I)
+	{
+		FAgent& A = Agents[I];
+		A.Was = A.Now;
+		A.bJumped = false;
+		if (bReview) { StepReview(A, Dt); continue; }
+		switch (A.Role)
+		{
+		case ERole::Villager: StepVillager(A, I, Dt); break;
+		case ERole::Walker: StepWalker(A, I, Dt); break;
+		case ERole::Worker: StepWorker(A, Dt); break;
+		case ERole::Passenger: StepPassenger(A, I, Dt); break;
+		case ERole::Porter: StepPorter(A, I, Dt); break;
+		case ERole::Guard: StepGuard(A, I, Dt); break;
+		case ERole::Herd: if (Herds.IsValidIndex(A.Group)) { StepHerdAnimal(A, I, Herds[A.Group], Dt); } break;
+		case ERole::Duck: StepDuck(A, I, Dt); break;
+		case ERole::Bird: StepBird(A, I, Dt); break;
+		case ERole::Draught: case ERole::Thing: break;      // moved by their cart, their porter
+		default: StepIdler(A, I, Dt); break;
+		}
+		if (A.bJumped) { A.Was = A.Now; }
+		Walking += A.Speed > 0.1 ? 1 : 0;
+		Hidden += A.Now.bHidden ? 1 : 0;
+	}
+	if (!bReview)
+	{
+		for (int32 C = 0; C < Carts.Num(); ++C)
+		{
+			if (Agents.IsValidIndex(Carts[C].Horse)) { StepCart(Agents[Carts[C].Horse], C, Dt); }
+		}
+	}
+	Stats.Walking = Walking;
+	Stats.Hidden = Hidden;
 }
 
 void AWbLife::Draw(double Alpha, bool bCut)
@@ -177,6 +564,15 @@ void AWbLife::Draw(double Alpha, bool bCut)
 		const FVector2D Pos = FMath::Lerp(A.Was.Pos, A.Now.Pos, Alpha);
 		const double Z = FMath::Lerp(A.Was.Z, A.Now.Z, Alpha);
 		const double Yaw = LerpAngle(A.Was.Yaw, A.Now.Yaw, Alpha);
+		FRotator Rot(0.0, FWbAssets::YawForBearing(FMath::RadiansToDegrees(Yaw)), 0.0);
+		if (A.Role == ERole::Bird || A.Role == ERole::Thing)
+		{
+			// The asset's front is Unreal +Y: nose up is a turn about its X, a bank about its Y.
+			Rot.Roll = FMath::RadiansToDegrees(FMath::Lerp(A.Was.Pitch, A.Now.Pitch, float(Alpha)));
+			Rot.Pitch = FMath::RadiansToDegrees(FMath::Lerp(A.Was.Roll, A.Now.Roll, float(Alpha)));
+		}
+		const FTransform Xf(Rot, Wb::ToUE(Pos.X, Pos.Y, Z), FVector(A.Scale));
+		if (!Render.Kind(A.Kind).bVat) { Render.SetTransform(A.Kind, A.Slot, Xf); continue; }
 		FWbLifeAnim Anim = A.Now.Anim;
 		if (A.Was.Anim.Clip == Anim.Clip && A.Was.Anim.From == Anim.From)
 		{
@@ -184,8 +580,20 @@ void AWbLife::Draw(double Alpha, bool bCut)
 			Anim.FromFrame = FMath::Lerp(A.Was.Anim.FromFrame, Anim.FromFrame, Alpha);
 			Anim.Blend = FMath::Lerp(A.Was.Anim.Blend, Anim.Blend, float(Alpha));
 		}
-		const FTransform Xf(FRotator(0.0, FWbAssets::YawForBearing(FMath::RadiansToDegrees(Yaw)), 0.0), Wb::ToUE(Pos.X, Pos.Y, Z), FVector(A.Scale));
 		Render.Set(A.Kind, A.Slot, Xf, Anim);
+	}
+	// Carts: the body where its horse has drawn it, the wheels turned by the road covered.
+	for (const FCart& C : Carts)
+	{
+		if (C.Body < 0) { continue; }
+		const FTransform Body(FRotator(0.0, FWbAssets::YawForBearing(FMath::RadiansToDegrees(C.Yaw)), 0.0), Wb::ToUE(C.Pos.X, C.Pos.Y, C.Z));
+		Render.SetTransform(C.Body, C.BodySlot, Body);
+		for (int32 W = 0; W < C.WheelKind.Num(); ++W)
+		{
+			// A wheelset spins about its X axis; running toward the front (-Y) the top goes forward.
+			const FQuat Spin(FVector(1, 0, 0), C.Rolled / FMath::Max(C.WheelRadius[W], 0.1));
+			Render.SetTransform(C.WheelKind[W], C.WheelSlot[W], FTransform(Spin, FWbAssets::AssetToUE(C.WheelAt[W])) * Body);
+		}
 	}
 	Render.Push(bCut);
 }
@@ -193,19 +601,25 @@ void AWbLife::Draw(double Alpha, bool bCut)
 void AWbLife::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (!bBegun || Agents.Num() == 0) { return; }
+	if (!bBegun || bOff || Agents.Num() == 0) { return; }
 	// The game's clock where there is one (it pauses, speeds up and is warped with the game); the frame's otherwise.
 	const double Before = Clock;
 	Clock = Bridge ? Bridge->GetSimSeconds() : Clock + double(DeltaTime);
 	const int64 Target = FMath::FloorToInt64(Clock / StepSeconds);
 	int64 Due = Target - StepsDone;
-	// A hard cut (the film runs the world forward): no need to live through every tick of what nobody saw.
+	// A hard cut (the film runs the world forward): live through the last stretch of what nobody saw, with
+	// the trains unknown, so that everybody is somewhere sensible and nobody boards a train that was not there.
 	const bool bCut = Due > 90 || Clock < Before;
-	const int64 MaxCatchUp = FMath::RoundToInt64(FWbTune::Get().F(TEXT("life.catchup_s"), 45.0f) / StepSeconds);
+	const int64 MaxCatchUp = FMath::RoundToInt64(FWbTune::Get().F(TEXT("life.catchup_s"), 40.0f) / StepSeconds);
 	if (Due > MaxCatchUp) { StepsDone = Target - MaxCatchUp; Due = MaxCatchUp; }
 	if (Due < 0) { StepsDone = Target; Due = 0; }
 	const double T0 = FPlatformTime::Seconds();
-	for (int64 I = 0; I < Due; ++I) { Step(StepSeconds); }
+	if (Due > 0) { ReadTrains(); }
+	for (int64 I = 0; I < Due; ++I)
+	{
+		bTrainsKnown = !bCut || I >= Due - 3;
+		Step(StepSeconds);
+	}
 	StepsDone = Target;
 	const double T1 = FPlatformTime::Seconds();
 	Draw(FMath::Clamp(Clock / StepSeconds - double(Target), 0.0, 1.0), bCut);
@@ -221,8 +635,9 @@ void AWbLife::Tick(float DeltaTime)
 	LogClock += DeltaTime;
 	if (LogClock >= 5.0)
 	{
-		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms"),
-			Clock, Agents.Num(), Render.GetStats().Kinds, SumStep / LogFrames, SumDraw / LogFrames, SumPush / LogFrames);
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive (%d walking, %d out of sight) in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms; %d routes, %.2f ms each"),
+			Clock, Agents.Num(), Stats.Walking, Stats.Hidden, Render.GetStats().Kinds, SumStep / LogFrames, SumDraw / LogFrames, SumPush / LogFrames,
+			World.Searches, World.Searches ? World.SearchMs / World.Searches : 0.0);
 		LogClock = 0.0; SumStep = SumDraw = SumPush = 0.0; LogFrames = 0;
 	}
 }

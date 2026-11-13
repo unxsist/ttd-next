@@ -1,0 +1,549 @@
+// Ambient life: the platforms and the trains, the porter and the guard, and the carts on the roads.
+#include "WbLife.h"
+#include "WbLifeShared.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbRailSim.h"
+#include "WbSimBridge.h"
+#include "WbTerrain.h"
+#include "WbWeather.h"
+
+using namespace WbLife;
+
+namespace
+{
+	// A passenger's round (FAgent::Stage).
+	enum : uint8 { Waiting = 0, Pacing = 1, ToCoach = 2, Boarding = 3, Aboard = 4, BackToPlace = 5, GettingDown = 6, ToVillage = 7, InAtDoor = 8, Indoors = 9, ToPlatform = 10, OutOfDoor = 11 };
+	constexpr uint8 Dwelling = 4;       // wb::TrainState
+	constexpr double StandAcross = 2.15;    // where a passenger stands to board, metres from the track centre
+	constexpr double CoachSide = 1.05;      // the coach's doorway
+}
+
+void AWbLife::BuildStations()
+{
+	for (int32 P = 0; P < World.Platforms.Num(); ++P)
+	{
+		FStation S;
+		S.Platform = P;
+		Stations.Add(S);
+	}
+	const auto PlatformOf = [this](const FVector2D& Pos, double Slack) -> int32
+	{
+		int32 Best = -1;
+		double BestD = 1e9;
+		for (int32 P = 0; P < World.Platforms.Num(); ++P)
+		{
+			const FWbLifePlatform& Pl = World.Platforms[P];
+			const FVector2D R = Pos - Pl.Start;
+			const double Along = FVector2D::DotProduct(R, Pl.Along), Across = FVector2D::DotProduct(R, Pl.Side);
+			if (Along < -Slack || Along > Pl.Length + Slack || Across < 1.2 - Slack || Across > 4.4 + Slack) { continue; }
+			const double D = FMath::Abs(Across - 2.8);
+			if (D < BestD) { BestD = D; Best = P; }
+		}
+		return Best;
+	};
+	for (int32 I = 0; I < Agents.Num(); ++I)
+	{
+		FAgent& A = Agents[I];
+		if (A.Role == ERole::Passenger)
+		{
+			const int32 P = PlatformOf(A.Home, 0.3);
+			if (P < 0) { A.Role = ERole::Stand; continue; }
+			A.Group = P;
+			A.Target = Stations[P].Places.Add(A.Home);
+			Stations[P].PlaceOf.Add(I);
+			Stations[P].Crowd.Add(I);
+			A.Stage = Waiting;
+			StopAt(A, Range(A.Rng, 4.0, 40.0), EWbClip::Idle, true, A.HomeYaw);
+		}
+		else if (A.Role == ERole::Porter || A.Role == ERole::Guard)
+		{
+			const int32 P = PlatformOf(A.Home, 6.0);
+			A.Group = P;
+			if (P < 0) { A.Role = ERole::Stand; continue; }
+			if (A.Role == ERole::Guard) { Stations[P].Guard = I; }
+			else if (Stations[P].Porter < 0) { Stations[P].Porter = I; }
+			else { A.Role = ERole::Stand; }
+		}
+	}
+	// The porter's trolley: the one that stands by him.
+	for (FStation& S : Stations)
+	{
+		if (S.Porter < 0) { continue; }
+		double Best = 6.0 * 6.0;
+		for (int32 I = 0; I < Agents.Num(); ++I)
+		{
+			const double D = FVector2D::DistSquared(Agents[I].Home, Agents[S.Porter].Home);
+			if (Agents[I].Role == ERole::Thing && Agents[I].Placed.ToString().Contains(TEXT("trolley")) && D < Best) { Best = D; S.Trolley = I; }
+		}
+		Agents[S.Porter].Partner = S.Trolley;
+	}
+	for (FAgent& A : Agents)
+	{
+		if (A.Role == ERole::Thing) { A.Now.Z = World.SurfaceZ(A.Home.X, A.Home.Y); A.Was = A.Now; }
+	}
+	// Those who are on the train when it first comes in: as many again as a third of each crowd.
+	for (int32 P = 0; P < Stations.Num(); ++P)
+	{
+		const int32 Crowd = Stations[P].Crowd.Num();
+		if (Crowd < 4) { continue; }
+		const int32 Extra = FMath::Max(3, Crowd / 3);
+		for (int32 E = 0; E < Extra; ++E)
+		{
+			const FAgent& Like = Agents[Stations[P].Crowd[(E * 7 + 3) % Crowd]];
+			FAgent A;
+			A.Kind = Like.Kind;
+			A.Placed = Like.Placed;
+			A.Seed = Like.Seed * 747796405u + uint32(E) * 2891336453u + 11u;
+			A.Rng = A.Seed | 1u;
+			A.Scale = Like.Scale;
+			A.Role = ERole::Passenger;
+			A.Group = P;
+			A.Home = Like.Home;
+			A.HomeYaw = Like.HomeYaw;
+			A.Cruise = Like.Cruise * Range(A.Rng, 0.94, 1.06);
+			A.Side = Like.Side;
+			A.Slot = Render.Add(A.Kind, A.Seed);
+			A.Now = Like.Now;
+			A.Now.bHidden = true;
+			A.Was = A.Now;
+			A.Stage = Aboard;
+			A.Target = -1;
+			Stations[P].Crowd.Add(Agents.Add(MoveTemp(A)));
+		}
+	}
+}
+
+// What stands at each platform this step, where its doors are, and when it will go.
+void AWbLife::StepStations(double Dt)
+{
+	for (FStation& S : Stations)
+	{
+		const FWbLifePlatform& Pl = World.Platforms[S.Platform];
+		const FTrainNow* Here = nullptr;
+		if (bTrainsKnown)
+		{
+			for (const FTrainNow& T : Trains)
+			{
+				if (T.State != Dwelling) { continue; }
+				for (const FTrainNow::FVehicle& V : T.Vehicles)
+				{
+					const FVector2D R = FVector2D(V.Pos.X, V.Pos.Y) - Pl.Start;
+					const double Along = FVector2D::DotProduct(R, Pl.Along), Across = FVector2D::DotProduct(R, Pl.Side);
+					if (FMath::Abs(Across) < 1.0 && Along > 0.0 && Along < Pl.Length) { Here = &T; break; }
+				}
+				if (Here) { break; }
+			}
+		}
+		if (!Here)
+		{
+			if (S.Train != 0) { S.Train = 0; S.Stood = 0.0; S.bGoing = true; }
+			else { S.Stood += Dt; if (S.Stood > 6.0) { S.bGoing = false; } }
+			S.LeavesIn = -1.0;
+			continue;
+		}
+		if (S.Train != Here->Id)
+		{
+			S.Train = Here->Id;
+			S.Stood = 0.0;
+			S.bGoing = false;
+			++S.Arrivals;
+			S.DoorsOnPlatform.Reset();
+			S.DoorsInTrain.Reset();
+			double LastAlong = -1.0;
+			for (const FTrainNow::FVehicle& V : Here->Vehicles)
+			{
+				const FVector2D C(V.Pos.X, V.Pos.Y), F(V.Fwd.X, V.Fwd.Y);
+				const double Mid = FVector2D::DotProduct(C - Pl.Start, Pl.Along);
+				if (Mid > 0.0 && Mid < Pl.Length) { LastAlong = Mid; S.Van = Pl.At(Mid, 2.9); }
+				if (!V.bCoach) { continue; }
+				for (const double End : { -1.0, 1.0 })
+				{
+					const double Along = FVector2D::DotProduct(C + F * (End * (V.Length * 0.5 - 1.7)) - Pl.Start, Pl.Along);
+					if (Along < 1.0 || Along > Pl.Length - 1.0) { continue; }
+					S.DoorsOnPlatform.Add(Pl.At(Along, StandAcross));
+					S.DoorsInTrain.Add(Pl.At(Along, CoachSide));
+				}
+			}
+			// When it leaves, if its line says how long it stands.
+			S.LeavesIn = -1.0;
+			if (Rail)
+			{
+				if (const std::shared_ptr<const wb::Snapshot> Snap = Rail->Snapshot(); Snap && Snap->map)
+				{
+					for (const wb::present::TrainView& View : Snap->trains)
+					{
+						if (View.id != Here->Id) { continue; }
+						for (const wb::LineView& Line : Snap->map->lines)
+						{
+							if (Line.id != View.line) { continue; }
+							for (const wb::LineStop& Stop : Line.stops) { if (Stop.station == View.station) { S.LeavesIn = double(Stop.dwell_ticks) / 30.0; } }
+						}
+					}
+				}
+			}
+		}
+		S.Stood += Dt;
+		if (S.LeavesIn >= 0.0) { S.LeavesIn = FMath::Max(S.LeavesIn - Dt, 0.0); }
+	}
+}
+
+// Waits and paces; boards when a train stands at the platform; comes off the next one, walks out into the
+// village and in at a door; and after a while sets out for the station again.
+void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
+{
+	if (!Stations.IsValidIndex(A.Group)) { StepIdler(A, Index, Dt); return; }
+	FStation& S = Stations[A.Group];
+	const FWbLifePlatform& Pl = World.Platforms[S.Platform];
+	const double FaceTrack = YawOf(-Pl.Side);
+	const bool bDoorsOpen = S.Train != 0 && S.Stood > 1.5 && (S.LeavesIn < 0.0 || S.LeavesIn > 3.0) && S.DoorsOnPlatform.Num() > 0;
+	const auto TakePlace = [&]() -> bool
+	{
+		TArray<int32, TInlineAllocator<64>> FreePlaces;
+		for (int32 I = 0; I < S.PlaceOf.Num(); ++I) { if (S.PlaceOf[I] < 0) { FreePlaces.Add(I); } }
+		if (FreePlaces.Num() == 0) { return false; }
+		A.Target = FreePlaces[FMath::Min(int32(Rand01(A.Rng) * FreePlaces.Num()), FreePlaces.Num() - 1)];
+		S.PlaceOf[A.Target] = Index;
+		return true;
+	};
+	const auto LeavePlace = [&]() { if (S.PlaceOf.IsValidIndex(A.Target) && S.PlaceOf[A.Target] == Index) { S.PlaceOf[A.Target] = -1; } A.Target = -1; };
+	const auto GoBack = [&]()
+	{
+		if (!S.Places.IsValidIndex(A.Target) && !TakePlace()) { StopAt(A, 10.0, EWbClip::Idle); A.Stage = Waiting; return; }
+		const FVector2D Place = S.Places[A.Target];
+		if (World.Clear(A.Now.Pos, Place)) { GoStraight(A, Place); A.Stage = BackToPlace; }
+		else if (GoTo(A, Place)) { A.Stage = BackToPlace; }
+		else { StopAt(A, 10.0, EWbClip::Idle); A.Stage = Waiting; }
+	};
+	const auto OutToVillage = [&]() -> bool
+	{
+		const int32 Door = PickDoor(A, false);
+		if (Door < 0 || !GoTo(A, World.Doors[Door].Out)) { return false; }
+		A.Door = Door;
+		A.Stage = ToVillage;
+		A.Patience = 500.0;
+		return true;
+	};
+	switch (A.Stage)
+	{
+	case Waiting:
+	{
+		if (bDoorsOpen && A.Serial != S.Arrivals)
+		{
+			A.Serial = S.Arrivals;       // decide once per train
+			// Most are here for this train; a few are waiting for somebody, or for the next.
+			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 7.0); A.Door = -2; }
+		}
+		if (A.Door == -2)
+		{
+			A.Patience -= Dt;
+			if (!bDoorsOpen) { A.Door = -1; }
+			else if (A.Patience <= 0.0)
+			{
+				// The nearest door, with a nudge so that not everybody picks the same one.
+				int32 Best = 0;
+				double BestD = 1e9;
+				for (int32 D = 0; D < S.DoorsOnPlatform.Num(); ++D)
+				{
+					const double Dist = FVector2D::Distance(S.DoorsOnPlatform[D], A.Now.Pos) + double((A.Seed >> (D & 15)) & 3u);
+					if (Dist < BestD) { BestD = Dist; Best = D; }
+				}
+				const FVector2D Stand = S.DoorsOnPlatform[Best] + Pl.Along * Range(A.Rng, -0.5, 0.5) + Pl.Side * Range(A.Rng, 0.0, 0.5);
+				bool bGo = false;
+				if (World.Clear(A.Now.Pos, Stand)) { GoStraight(A, Stand); bGo = true; }
+				else { bGo = GoTo(A, Stand); }
+				if (bGo) { A.Door = Best; LeavePlace(); A.Stage = ToCoach; return; }
+				A.Door = -1;
+			}
+		}
+		if (!Stand(A, Dt)) { return; }
+		const float R = Rand01(A.Rng);
+		if (S.Train == 0 && R < 0.07f && S.Arrivals == 0 && Clock > 30.0)
+		{
+			// No train in sight: somebody gives it up for now and goes back into the village.
+			if (OutToVillage()) { LeavePlace(); return; }
+		}
+		if (R < 0.45f)
+		{
+			// A turn along the platform and back.
+			const double Along = FVector2D::DotProduct(A.Now.Pos - Pl.Start, Pl.Along), Across = FVector2D::DotProduct(A.Now.Pos - Pl.Start, Pl.Side);
+			const FVector2D To = Pl.At(FMath::Clamp(Along + Range(A.Rng, -5.0, 5.0), 1.0, Pl.Length - 1.0), FMath::Clamp(Across + Range(A.Rng, -0.4, 0.4), 2.1, 3.6));
+			if (FVector2D::Distance(To, A.Now.Pos) > 1.2 && World.Clear(A.Now.Pos, To)) { GoStraight(A, To); A.Stage = Pacing; return; }
+		}
+		StopAt(A, Range(A.Rng, 6.0, 30.0), Rand01(A.Rng) < 0.25f ? EWbClip::Talk : EWbClip::Idle, true, Rand01(A.Rng) < 0.7f ? FaceTrack : A.HomeYaw);
+		return;
+	}
+	case Pacing:
+		if (bDoorsOpen && A.Serial != S.Arrivals) { A.Stage = Waiting; StopAt(A, 0.5, EWbClip::Idle); return; }
+		if (Walk(A, Dt))
+		{
+			if (S.Places.IsValidIndex(A.Target) && FVector2D::Distance(A.Now.Pos, S.Places[A.Target]) > 0.6)
+			{
+				// Stands a moment at the far end of its turn, then back to its place.
+				if (A.Do == EDo::Walk) { StopAt(A, Range(A.Rng, 2.0, 9.0), EWbClip::Idle, true, FaceTrack); return; }
+			}
+			else { A.Stage = Waiting; StopAt(A, Range(A.Rng, 6.0, 30.0), EWbClip::Idle, true, FaceTrack); }
+		}
+		else if (A.Do == EDo::Stand && Stand(A, Dt)) { GoBack(); }
+		return;
+	case ToCoach:
+		if (S.Train == 0 || (S.LeavesIn >= 0.0 && S.LeavesIn < 1.2)) { A.Door = -1; GoBack(); return; }      // too late: it is going
+		if (Walk(A, Dt) && S.DoorsInTrain.IsValidIndex(A.Door))
+		{
+			A.MoveClip = Render.Kind(A.Kind).Has(EWbClip::StepUp) ? EWbClip::StepUp : EWbClip::Walk;
+			GoStraight(A, S.DoorsInTrain[A.Door]);
+			A.Stage = Boarding;
+		}
+		return;
+	case Boarding:
+		if (Walk(A, Dt) || S.Train == 0)
+		{
+			A.MoveClip = EWbClip::Walk;
+			A.Now.bHidden = true;
+			A.Speed = 0.0;
+			A.Stage = Aboard;
+			A.Serial = S.Arrivals;
+			A.Door = -1;
+		}
+		return;
+	case Aboard:
+		// Comes off the next train to stop here.
+		if (S.Train != 0 && A.Serial != S.Arrivals && S.DoorsInTrain.Num() > 0)
+		{
+			if (A.Door < 0) { A.Door = FMath::Min(int32(Rand01(A.Rng) * S.DoorsInTrain.Num()), S.DoorsInTrain.Num() - 1); A.Patience = Range(A.Rng, 2.0, 11.0); }
+			A.Patience -= Dt;
+			if (A.Patience <= 0.0 && S.Stood > 2.0 && (S.LeavesIn < 0.0 || S.LeavesIn > 4.0))
+			{
+				A.Serial = S.Arrivals;
+				A.Now.bHidden = false;
+				A.Now.Pos = S.DoorsInTrain[A.Door];
+				A.Now.Yaw = YawOf(Pl.Side);
+				A.Now.Z = World.SurfaceZ(S.DoorsOnPlatform[A.Door].X, S.DoorsOnPlatform[A.Door].Y);
+				A.bJumped = true;
+				GoStraight(A, S.DoorsOnPlatform[A.Door] + Pl.Side * Range(A.Rng, 0.2, 0.9) + Pl.Along * Range(A.Rng, -0.6, 0.6));
+				A.Stage = GettingDown;
+			}
+		}
+		return;
+	case GettingDown:
+		if (Walk(A, Dt))
+		{
+			A.Door = -1;
+			if (!OutToVillage()) { A.Target = -1; GoBack(); }
+		}
+		return;
+	case BackToPlace:
+		if (Walk(A, Dt)) { A.Stage = Waiting; StopAt(A, Range(A.Rng, 6.0, 30.0), EWbClip::Idle, true, FaceTrack); }
+		return;
+	case ToVillage:
+		A.Patience -= Dt;
+		if (Walk(A, Dt) || (A.Patience <= 0.0 && A.LinkAt < 0))
+		{
+			if (World.Doors.IsValidIndex(A.Door) && FVector2D::Distance(A.Now.Pos, World.Doors[A.Door].Out) < 2.0) { GoStraight(A, World.Doors[A.Door].In); A.Stage = InAtDoor; }
+			else { A.Timer = 0.0; A.Now.bHidden = false; A.Stage = OutOfDoor; A.Door = -1; }
+		}
+		return;
+	case InAtDoor:
+		if (Walk(A, Dt)) { A.Now.bHidden = true; A.Speed = 0.0; A.Timer = Range(A.Rng, 25.0, 100.0); A.Stage = Indoors; }
+		return;
+	case Indoors:
+		A.Timer -= Dt;
+		if (A.Timer > 0.0) { return; }
+		// Time for the train: is there room on the platform?
+		if (!TakePlace()) { A.Timer = 15.0; return; }
+		if (World.Doors.IsValidIndex(A.Door))
+		{
+			const FWbLifeDoor& D = World.Doors[A.Door];
+			A.Now.bHidden = false;
+			A.Now.Pos = D.In;
+			A.Now.Yaw = D.YawOut;
+			A.Now.Z = World.SurfaceZ(D.In.X, D.In.Y);
+			A.bJumped = true;
+			GoStraight(A, D.Out);
+		}
+		A.Stage = OutOfDoor;
+		return;
+	case OutOfDoor:
+		if (A.Path.Num() == 0 || Walk(A, Dt))
+		{
+			if (!S.Places.IsValidIndex(A.Target) && !TakePlace()) { StopAt(A, 8.0, EWbClip::Idle); return; }
+			if (GoTo(A, S.Places[A.Target])) { A.Stage = ToPlatform; A.Patience = 600.0; }
+			else { LeavePlace(); StopAt(A, 12.0, EWbClip::Idle); A.Path.Reset(); }
+		}
+		return;
+	case ToPlatform:
+		A.Patience -= Dt;
+		if (Walk(A, Dt)) { A.Stage = Waiting; StopAt(A, Range(A.Rng, 6.0, 30.0), EWbClip::Idle, true, FaceTrack); }
+		else if (A.Patience <= 0.0 && A.LinkAt < 0) { A.Patience = 600.0; if (!GoTo(A, S.Places[A.Target])) { LeavePlace(); A.Stage = OutOfDoor; A.Path.Reset(); } }
+		return;
+	default:
+		A.Stage = Waiting;
+		return;
+	}
+}
+
+// The porter wheels his trolley along the train to the van while it stands, and back when it has gone.
+void AWbLife::StepPorter(FAgent& A, int32 Index, double Dt)
+{
+	if (!Stations.IsValidIndex(A.Group)) { StepIdler(A, Index, Dt); return; }
+	FStation& S = Stations[A.Group];
+	const FWbLifePlatform& Pl = World.Platforms[S.Platform];
+	FAgent* Trolley = Agents.IsValidIndex(A.Partner) ? &Agents[A.Partner] : nullptr;
+	const auto Wheel = [&]()
+	{
+		// The trolley goes before him, where his hands are.
+		if (!Trolley) { return; }
+		Trolley->Now.Pos = A.Now.Pos + Heading(A.Now.Yaw) * 1.25;
+		Trolley->Now.Yaw = A.Now.Yaw;
+		Trolley->Now.Z = World.SurfaceZ(Trolley->Now.Pos.X, Trolley->Now.Pos.Y);
+	};
+	const auto Push = [&](const FVector2D& To, uint8 Next)
+	{
+		A.MoveClip = Render.Kind(A.Kind).Has(EWbClip::Push) ? EWbClip::Push : EWbClip::Walk;
+		// He keeps to the back of the platform, clear of the crowd at the edge.
+		const double Along = FVector2D::DotProduct(To - Pl.Start, Pl.Along);
+		GoStraight(A, Pl.At(FMath::Clamp(Along, 1.5, Pl.Length - 1.5), 3.35));
+		A.Stage = Next;
+	};
+	switch (A.Stage)
+	{
+	case 0:      // at his post
+		Stand(A, Dt);
+		if (S.Train != 0 && S.Stood > 2.5 && bTrainsKnown)
+		{
+			if (Trolley)
+			{
+				// Round to the handle first.
+				const FVector2D Dir = (S.Van - Trolley->Now.Pos).GetSafeNormal();
+				GoStraight(A, Trolley->Now.Pos - FVector2D(FVector2D::DotProduct(Dir, Pl.Along) >= 0.0 ? Pl.Along : -Pl.Along) * 1.25);
+				A.Stage = 1;
+			}
+			else { Push(S.Van, 2); }
+		}
+		break;
+	case 1:
+		if (Walk(A, Dt)) { A.Now.Yaw = Trolley ? YawOf(Trolley->Now.Pos - A.Now.Pos) : A.Now.Yaw; Push(S.Van, 2); }
+		break;
+	case 2:      // to the van
+		if (Walk(A, Dt)) { StopAt(A, 1.0, EWbClip::Idle); A.Stage = 3; }
+		Wheel();
+		break;
+	case 3:      // by the van while the train stands
+		Stand(A, Dt);
+		if (S.Train == 0 && S.Stood > 3.0) { A.Now.Yaw = WrapPi(A.Now.Yaw); Push(A.Home, 4); }
+		break;
+	case 4:      // back: he turns the trolley round and wheels it home
+		if (Walk(A, Dt)) { A.MoveClip = EWbClip::Walk; StopAt(A, 1.0, EWbClip::Idle, true, A.HomeYaw); A.Stage = 0; }
+		Wheel();
+		break;
+	default:
+		A.Stage = 0;
+		break;
+	}
+}
+
+// The guard: at his place by the train, and his flag up when it is about to start.
+void AWbLife::StepGuard(FAgent& A, int32 Index, double Dt)
+{
+	if (!Stations.IsValidIndex(A.Group)) { StepIdler(A, Index, Dt); return; }
+	const FStation& S = Stations[A.Group];
+	const FWbLifePlatform& Pl = World.Platforms[S.Platform];
+	const bool bFlag = S.Train != 0 && bTrainsKnown && ((S.LeavesIn >= 0.0 && S.LeavesIn < 6.5) || (S.LeavesIn < 0.0 && S.Stood > 18.0));
+	A.StandClip = (bFlag || (S.bGoing && S.Stood < 3.0)) ? EWbClip::Wave : EWbClip::Idle;
+	A.bFace = true;
+	A.FaceYaw = S.Train != 0 ? YawOf(-Pl.Side) : A.HomeYaw;
+	Stand(A, Dt);
+}
+
+// A cart belongs to the horse that stands at its hitch. The horse walks the roads between the places the
+// map parks carts and the yards of the farms; the cart follows its hitch as a cart does, wheels turning.
+void AWbLife::BuildCarts()
+{
+	const FWbMapData& Map = Terrain->GetLand().GetMap();
+	FWbAssets& Assets = FWbAssets::Get();
+	for (const FWbMapObject& O : Map.Objects)
+	{
+		const FString Id = O.Asset.ToString();
+		if (!Id.Contains(TEXT("cart_hay")) && !Id.Contains(TEXT("wagon_delivery")) && !Id.Contains(TEXT("carriage"))) { continue; }
+		CartStops.Add(O.Pos);
+		CartStopYaw.Add(FMath::DegreesToRadians(double(O.Bearing)));
+	}
+	for (const FWbLifeDoor& D : World.Doors)
+	{
+		if (D.Kind == 7 || D.Kind == 5) { CartStops.Add(D.Out + Heading(D.YawOut) * 3.0); CartStopYaw.Add(D.YawOut + UE_DOUBLE_HALF_PI); }
+	}
+	for (int32 C = 0; C < Carts.Num(); ++C)
+	{
+		FCart& Cart = Carts[C];
+		const FVector2D HitchAt = FWbLifeWorld::ObjectToMap(Cart.Park, FMath::RadiansToDegrees(Cart.ParkYaw), FVector2D(Cart.Hitch.X, Cart.Hitch.Y));
+		double Best = 1.2 * 1.2;
+		for (int32 I = 0; I < Agents.Num(); ++I)
+		{
+			const FAgent& A = Agents[I];
+			const double D = FVector2D::DistSquared(A.Home, HitchAt);
+			if ((A.Role == ERole::Tethered || A.Role == ERole::Herd) && A.Placed.ToString().Contains(TEXT("horse")) && D < Best) { Best = D; Cart.Horse = I; }
+		}
+		if (Cart.Horse < 0) { continue; }
+		FAgent& H = Agents[Cart.Horse];
+		if (!Render.Kind(H.Kind).Has(EWbClip::Walk) || !World.Free(H.Home.X, H.Home.Y)) { Cart.Horse = -1; continue; }
+		H.Role = ERole::Draught;
+		H.Group = C;
+		H.Side = 0.0f;
+		H.Cruise = FMath::Max(double(Render.Kind(H.Kind).NaturalSpeed(EWbClip::Walk)), 0.4) * 0.9;
+		StopAt(H, Range(H.Rng, 10.0, 120.0), EWbClip::Idle);
+		for (int32 I = 0; I < Agents.Num(); ++I)
+		{
+			FAgent& A = Agents[I];
+			if (A.Role == ERole::Stand && FVector2D::DistSquared(A.Home, H.Home) < 2.4 * 2.4 && Render.Kind(A.Kind).Has(EWbClip::Walk) && A.Placed.ToString().StartsWith(TEXT("person_")))
+			{
+				Cart.Carter = I;
+				A.Role = ERole::Walker;
+				A.Stage = 9;         // walks beside
+				A.Partner = Cart.Horse;
+				break;
+			}
+		}
+		for (int32 S = 0; S < CartStops.Num(); ++S) { if (FVector2D::DistSquared(CartStops[S], Cart.Park) < 1.0) { Cart.Stop = S; } }
+	}
+}
+
+void AWbLife::StepCart(FAgent& H, int32 CartIndex, double Dt)
+{
+	FCart& Cart = Carts[CartIndex];
+	const FVector2D Before = H.Now.Pos;
+	if (H.Do == EDo::Walk)
+	{
+		H.Patience -= Dt;
+		if (Walk(H, Dt) || H.Patience <= 0.0) { StopAt(H, Range(H.Rng, 40.0, 150.0), EWbClip::Idle); }
+	}
+	else if (Stand(H, Dt))
+	{
+		// On to another place where a cart can stand, if one is free.
+		for (int32 Try = 0; Try < 4; ++Try)
+		{
+			const int32 S = FMath::Min(int32(Rand01(H.Rng) * CartStops.Num()), CartStops.Num() - 1);
+			bool bTaken = S == Cart.Stop || FVector2D::Distance(CartStops[S], H.Now.Pos) < 30.0;
+			for (const FCart& Other : Carts) { if (Other.Stop == S) { bTaken = true; } }
+			if (bTaken) { continue; }
+			// The horse stops where the cart behind it comes to stand on the place.
+			const FVector2D To = CartStops[S] + Heading(CartStopYaw[S]) * FMath::Abs(Cart.Hitch.Y);
+			if (GoTo(H, To)) { Cart.Stop = S; H.Patience = 900.0; break; }
+		}
+		if (H.Do != EDo::Walk) { StopAt(H, Range(H.Rng, 20.0, 60.0), EWbClip::Idle); }
+	}
+	// The cart: its axle follows the hitch at a fixed length, as any drawn thing does.
+	const FVector2D Fwd = Heading(Cart.Yaw);
+	const double AxleBack = FMath::Abs(Cart.Hitch.Y) + (Cart.WheelAt.Num() ? Cart.WheelAt.Last().Y : 0.0);     // hitch to the (rear) axle
+	const FVector2D Axle = Cart.Pos - Fwd * (Cart.WheelAt.Num() ? Cart.WheelAt.Last().Y : 0.0);
+	const FVector2D ToHitch = H.Now.Pos - Axle;
+	const double Len = ToHitch.Size();
+	if (Len > 1e-3 && FVector2D::DistSquared(Before, H.Now.Pos) > 1e-10)
+	{
+		const FVector2D Dir = ToHitch / Len;
+		const FVector2D NewAxle = H.Now.Pos - Dir * AxleBack;
+		Cart.Rolled += FVector2D::DotProduct(NewAxle - Axle, Dir);
+		Cart.Yaw = YawOf(Dir);
+		Cart.Pos = NewAxle + Dir * (Cart.WheelAt.Num() ? Cart.WheelAt.Last().Y : 0.0);
+		Cart.Z = World.SurfaceZ(Cart.Pos.X, Cart.Pos.Y);
+	}
+}

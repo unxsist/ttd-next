@@ -518,7 +518,8 @@ def main():
             continue
         entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": dict(sidecar, wx=wx), "source": origin,
                  "weather": {"mask": bool(mask_png), "classes": classes}}
-        axes = axis_mapping(sidecar, mesh)
+        # (An animated mesh's bounds are those of all its clips, not of the rest pose.)
+        axes = axis_mapping({"bounds": sidecar["vat"].get("bounds")} if sidecar.get("vat") else sidecar, mesh)
         if axes:
             entry["axes"] = axes
             mappings[axes["mapping"]] = mappings.get(axes["mapping"], 0) + 1

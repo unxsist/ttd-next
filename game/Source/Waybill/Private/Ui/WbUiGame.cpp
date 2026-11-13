@@ -76,6 +76,14 @@ namespace
 
 	double Ground(double X, double Y) { return AWbCameraPawn::GroundHeight ? AWbCameraPawn::GroundHeight(X, Y) : 0.0; }
 
+	/**
+	 * How high on a building its label is anchored, as a share of the registry's height. That height is a
+	 * rough one that reaches the chimney tops (station building: 12 m, its ridge is at 8). An anchor above
+	 * the roof floats: seen from the tilted camera its foot lands on whatever stands behind. An anchor
+	 * inside the roof always projects onto the building itself, from every side and at every zoom.
+	 */
+	constexpr double RoofShare = 0.62;
+
 	struct FKindName { const TCHAR* Prefix; const TCHAR* One; const TCHAR* Many; };
 	/** The buildings that make the village (content/objects.wbreg, "village"); farms and railway buildings are not the town. */
 	const FKindName VillageKinds[] = {
@@ -187,7 +195,7 @@ uint32 UWbUiSubsystem::PickAt(const FVector2f& RefPx, bool* bOutLabel, FVector* 
 		if (T >= 0.0 && T < BestT)
 		{
 			BestT = T; Best = B.Thing;
-			if (OutTop) { *OutTop = B.C + B.Az * (B.Half.Z + 90.0); }      // above the roof of the vehicle that was hit
+			if (OutTop) { *OutTop = B.C + B.Az * B.Half.Z; }      // the roof of the vehicle that was hit
 		}
 	}
 	if (Best == 0)
@@ -293,7 +301,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		}
 		const FVector2D Mid = Sum / double(St.tiles.size());
 		// The label stands on the station building when there is one beside the platforms, else over their middle.
-		FVector Anchor = Wb::ToUE(Mid.X, Mid.Y, Ground(Mid.X, Mid.Y) + 7.0);
+		FVector Anchor = Wb::ToUE(Mid.X, Mid.Y, Ground(Mid.X, Mid.Y) + 3.0);
 		FVector2D At = Mid;
 		double BestD = 70.0 * 70.0;
 		for (const FBuilding& B : Others)
@@ -304,7 +312,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 			{
 				BestD = Dd; At = B.Pos;
 				const double Z = Ground(B.Pos.X, B.Pos.Y);
-				Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Z + B.Height + 0.8);
+				Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Z + B.Height * RoofShare);
 			}
 		}
 		for (const FBuilding& B : Others)
@@ -354,7 +362,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		M.Towns.Add(Town);
 		FWbUiPlace Place;
 		Place.Thing = Thing; Place.Type = 0; Place.Key = Town.Id; Place.Name = Town.Name;
-		Place.Anchor = Wb::ToUE(Near->Pos.X, Near->Pos.Y, Ground(Near->Pos.X, Near->Pos.Y) + Near->Height + 0.8);
+		Place.Anchor = Wb::ToUE(Near->Pos.X, Near->Pos.Y, Ground(Near->Pos.X, Near->Pos.Y) + Near->Height * RoofShare);
 		Place.MapPos = FVector2f(float(Near->Pos.X), float(Near->Pos.Y));
 		WS->Places.Add(Place);
 	}
@@ -365,7 +373,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		{
 			FWbUiPlace Place;
 			Place.Thing = ThingId(TEXT("landmark"), 0); Place.Type = 3; Place.Key = TEXT("mill"); Place.Name = TEXT("Windmill");
-			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Ground(B.Pos.X, B.Pos.Y) + B.Height + 0.8);
+			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Ground(B.Pos.X, B.Pos.Y) + B.Height * RoofShare);
 			Place.MapPos = FVector2f(float(B.Pos.X), float(B.Pos.Y));
 			WS->Places.Add(Place);
 			break;
@@ -607,7 +615,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			WS->TrainBoxes.Add(B);
 			if (k == 0)
 			{
-				V.LabelAnchor = Pos + Up * 470.0;
+				V.LabelAnchor = Pos + Up * 400.0;      // the top of the engine
 				V.MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y));
 				V.Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * 3.6);
 				bMoving = FMath::Abs(Info.Speed) > 0.15;
@@ -625,7 +633,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			{
 				V.WorldPos = Wb::ToUE(Pos[0], Pos[1], Pos[2]);
 				V.WorldDir = FVector(Dir[0], -Dir[1], Dir[2]).GetSafeNormal();
-				V.LabelAnchor = V.WorldPos + FVector(0.0, 0.0, 470.0);
+				V.LabelAnchor = V.WorldPos + FVector(0.0, 0.0, 400.0);
 				V.MapPos = FVector2f(float(Pos[0]), float(Pos[1]));
 				V.bInWorld = true;
 			}
@@ -742,7 +750,7 @@ void UWbUiSubsystem::ApplyDemo(const wb::Snapshot& S)
 			WS->TrainBoxes.Add(B);
 			if (k == 0)
 			{
-				V->LabelAnchor = Pos + Up * 470.0;
+				V->LabelAnchor = Pos + Up * 400.0;
 				V->MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y));
 				V->Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * 3.6);
 				bMoving = FMath::Abs(Info.Speed) > 0.15;

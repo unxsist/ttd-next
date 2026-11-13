@@ -405,8 +405,10 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 			};
 			float Fa, Fp, Ga, Gp, Ra, Rp, Ua, Up;
 			Stat(PerfFrame, Fa, Fp); Stat(PerfGame, Ga, Gp); Stat(PerfRender, Ra, Rp); Stat(PerfGpu, Ua, Up);
-			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_p99_ms\":%.3f,\"fps\":%.1f,\"game_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
-				*PerfName, PerfFrame.Num(), Fa, Fp, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Ra, Ua, Up, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
+			// The arrays are sorted now: the middle frame is the one a hitch or a neighbour's burst does not move.
+			const float Fm = PerfFrame.Num() > 0 ? PerfFrame[PerfFrame.Num() / 2] : 0.0f, Um = PerfGpu.Num() > 0 ? PerfGpu[PerfGpu.Num() / 2] : 0.0f, Gm = PerfGame.Num() > 0 ? PerfGame[PerfGame.Num() / 2] : 0.0f;
+			PerfRows.Add(FString::Printf(TEXT("{\"name\":\"%s\",\"frames\":%d,\"frame_ms\":%.3f,\"frame_med_ms\":%.3f,\"frame_p99_ms\":%.3f,\"fps\":%.1f,\"game_ms\":%.3f,\"game_med_ms\":%.3f,\"render_ms\":%.3f,\"gpu_ms\":%.3f,\"gpu_med_ms\":%.3f,\"gpu_p99_ms\":%.3f,\"live_views\":%d,\"live_every\":%d,\"live_mode\":%d,\"live_res\":%.2f}"),
+				*PerfName, PerfFrame.Num(), Fa, Fm, Fp, Fa > 0.0f ? 1000.0f / Fa : 0.0f, Ga, Gm, Ra, Ua, Um, Up, Lives.Num(), LiveEvery, LiveMode, LiveResolution));
 			UE_LOG(LogWb, Display, TEXT("LogWb: ui perf %s"), *PerfRows.Last());
 			PerfName.Reset();
 			PerfFrame.Reset(); PerfGame.Reset(); PerfRender.Reset(); PerfGpu.Reset();
@@ -711,6 +713,12 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mode")) { SetMode(Arg == TEXT("real") ? 2 : Arg == TEXT("demo") ? 1 : 0); }
 	else if (C == TEXT("demolayout")) { OpenDemoLayout(); }
 	else if (C == TEXT("ui")) { bUiOff = !On(); }
+	else if (C == TEXT("fps") && Arg == TEXT("free"))
+	{
+		// Measurements: no frame-rate smoothing (the engine's default holds a fast scene at 62 fps, which hides
+		// any cost that fits under it), no cap, no vertical sync.
+		if (GEngine) { GEngine->bSmoothFrameRate = false; GEngine->Exec(GetWorld(), TEXT("t.MaxFPS 0")); GEngine->Exec(GetWorld(), TEXT("r.VSync 0")); }
+	}
 	else if (C == TEXT("labels")) { Ui->bWorldLabels = On(); }
 	else if (C == TEXT("testalert")) { if (WS) { WS->TestAlert = Arg == TEXT("off") ? FString() : Arg; } }
 	else if (C == TEXT("cam"))
@@ -752,8 +760,8 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 				{
 					if (T.Type != Type || (!Key.IsEmpty() && T.OpenKey != Key)) { continue; }
 					FVector2f At;
-					// The thing itself, a little below its top (the label stands above it).
-					if (Ui->Project && Ui->Project(T.Anchor - FVector(0.0, 0.0, 300.0), At)) { XMouse = At; }
+					// The thing itself, a little below where its label is anchored.
+					if (Ui->Project && Ui->Project(T.Anchor - FVector(0.0, 0.0, 200.0), At)) { XMouse = At; }
 					break;
 				}
 			}

@@ -155,11 +155,12 @@ void FWbUi::DrawTopBar()
 		else { BalanceShown += (double(Model.Company.Balance) - BalanceShown) * FMath::Min(1.0, double(Dt) * 8.0); }
 		const FString Bal = WbFmt::Money(int64(FMath::RoundToDouble(BalanceShown))), Chg = WbFmt::Money(Model.Company.YearChange, true);
 		const FWbFont Fb = FWbFont::W(600, 14.0f), Fc = FWbFont::W(500, 12.0f);
-		const float Wd = 8.0f + D.TextW(Bal, Fb) + 10.0f + D.TextW(Chg, Fc) + 8.0f;
+		const float Wd = 8.0f + D.TextW(Bal, Fb) + ((bDemo || Model.Company.YearChange != 0) ? 10.0f + D.TextW(Chg, Fc) : 0.0f) + 8.0f;
 		const FWbTip T{ TEXT("Finances"), TEXT("B"), bDemo ? TEXT("Balance now, and profit so far this year.") : TEXT("What is in the bank, and this month's result so far.") };
 		if (TbBtn(MakeId(TEXT("tb.money")), FWbRect(X, By, Wd, Bh), &T)) { OpenPanel(TEXT("finances")); }
 		const float Tx = X + 8.0f + RowText(D, X + 8.0f, By, Bh, Bal, Fb, P->Text) + 10.0f;
-		RowText(D, Tx, By, Bh, Chg, Fc, Model.Company.YearChange > 0 ? P->Pos : Model.Company.YearChange < 0 ? P->Neg : P->Text);
+		// In the running game the figure beside the balance is this month's result; nothing is shown while it is nothing.
+		if (bDemo || Model.Company.YearChange != 0) { RowText(D, Tx, By, Bh, Chg, Fc, Model.Company.YearChange > 0 ? P->Pos : Model.Company.YearChange < 0 ? P->Neg : P->Text); }
 	}
 	// ---- centre: season, date with the year line, speed ----
 	{

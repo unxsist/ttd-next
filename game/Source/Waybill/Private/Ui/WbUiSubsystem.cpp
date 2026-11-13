@@ -392,7 +392,19 @@ bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutPro
 		UGameplayStatics::OpenLevel(World, FName(*Level), true, bNew ? FString::Printf(TEXT("map=%s"), GWbNewGameMap) : FString(TEXT("map=hollowbrook")));
 		return true;
 	}
-	OutProblem = TEXT("Saving and loading are not in the game yet.");
+	if (Action.Type == EWbAct::Save)
+	{
+		// The whole game as the simulation writes it (wb::Sim::save_state), under Saved/Games.
+		std::vector<wb::u8> Bytes;
+		if (!Sim || !Sim->Save(Bytes)) { OutProblem = TEXT("There is no game to save."); return false; }
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Games") / TEXT("autosave.wbsave");
+		if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *File)) { OutProblem = TEXT("The saved game could not be written."); return false; }
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: game saved to %s (%d bytes)"), *File, int32(Bytes.size()));
+		return true;
+	}
+	// Continue and Load: starting a world from a saved game is the simulation bridge's part (FWbSimBridge reads
+	// only maps today). Until it can, the menu and the start screen do not offer them (FWbUi::bCanSave).
+	OutProblem = TEXT("Loading a saved game is not in the game yet.");
 	return false;
 }
 

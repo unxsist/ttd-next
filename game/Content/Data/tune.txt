@@ -111,4 +111,7 @@ backdrop.tree_reach_m = 1100
 # of one pixel per edge, has already simplified their leaves away (the new trees are cut geometry,
 # not cards): the whole valley stood bare in the wide views. A quarter of a pixel keeps the crowns.
 # (The proper fix is "preserve area" on the foliage meshes at import; then this can go back to 1.)
-cvar.r.Nanite.MaxPixelsPerEdge = 0.25
+# integration, 13 Nov 09:45: back to the default. Every foliage mesh now has Nanite "preserve area" (the importer
+# sets it), which is the proper fix docs/look.md names; 0.25 cost 3.4 ms of GPU at the classic camera and
+# 5.4 ms over the whole valley at 1440p, and crowns hold without it (docs/review/ue-integration/final_02_valley.jpg).
+cvar.r.Nanite.MaxPixelsPerEdge = 1

@@ -7,6 +7,7 @@
 #include "Containers/IndirectArray.h"
 #include "InputCoreTypes.h"
 #include "Ui/WbUiCore.h"
+#include "Ui/WbUiGlyphs.h"
 
 class UTexture;
 
@@ -159,6 +160,7 @@ public:
 	FWbUiFonts Fonts;
 	FWbUiIcons Icons;
 	FWbUiImages Images;
+	FWbUiGlyphs Glyphs;
 	FWbUiModel Model;
 	FWbDraw D;
 	FWbUiInput In;

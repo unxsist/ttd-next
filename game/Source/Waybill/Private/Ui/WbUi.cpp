@@ -253,9 +253,10 @@ bool FWbUi::Init(FString& OutError)
 	Fonts.Init();
 	if (!Icons.Load(Theme, OutError)) { return false; }
 	if (!Images.Load(Theme, OutError)) { return false; }
+	Glyphs.Init();      // optional: without it text falls back to Slate's whole-pixel glyphs
 	if (!Model.LoadStandIn(TEXT("1905"), OutError)) { return false; }
 	RegisterWindows();
-	LoadLayout();
+	if (!bCapture) { LoadLayout(); }      // scripted runs start from the defaults, whatever the player stored
 	return true;
 }
 
@@ -610,7 +611,7 @@ int32 FWbUi::Seg(uint32 Id, float X, float Y, const TArray<FString>& Labels, con
 	{
 		const bool bIcon = IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty();
 		const float Min = bIcon ? 28.0f : 26.0f;
-		float Wd = 12.0f + (bIcon ? 16.0f : 0.0f) + (Labels.IsValidIndex(i) ? D.TextW(Labels[i], (i == Value && !bQuiet) ? F6 : F5) : 0.0f);
+		float Wd = 12.0f + (bIcon ? 16.0f : 0.0f) + (Labels.IsValidIndex(i) ? D.TextW(Labels[i], (i == Value) ? F6 : F5) : 0.0f);
 		Wd = FMath::Max(Min, Wd);
 		Widths.Add(Wd);
 		Total += Wd;
@@ -632,9 +633,9 @@ int32 FWbUi::Seg(uint32 Id, float X, float Y, const TArray<FString>& Labels, con
 		else if (bHeld) { Bg = P->Press; Ink = P->Text; }
 		else if (bHover) { Bg = P->Hover; Ink = P->Text; }
 		D.Fill(R, Bg, 3.0f);
-		float Cx = R.X + (R.W - ((IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty() ? 16.0f : 0.0f) + (Labels.IsValidIndex(i) ? D.TextW(Labels[i], (bOn && !bQuiet) ? F6 : F5) : 0.0f))) * 0.5f;
+		float Cx = R.X + (R.W - ((IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty() ? 16.0f : 0.0f) + (Labels.IsValidIndex(i) ? D.TextW(Labels[i], bOn ? F6 : F5) : 0.0f))) * 0.5f;
 		if (IconNames.IsValidIndex(i) && !IconNames[i].IsEmpty()) { Ico(IconNames[i], Cx, R.Y + 3.0f, 16.0f, Ink); Cx += 16.0f; }
-		if (Labels.IsValidIndex(i) && !Labels[i].IsEmpty()) { D.Text(Cx, FWbDraw::Baseline(R.Y + 1.0f, 20.0f, 12.0f), Labels[i], (bOn && !bQuiet) ? F6 : F5, Ink); }
+		if (Labels.IsValidIndex(i) && !Labels[i].IsEmpty()) { D.Text(Cx, FWbDraw::Baseline(R.Y + 1.0f, 20.0f, 12.0f), Labels[i], bOn ? F6 : F5, Ink); }
 		Bx += Widths[i] + 1.0f;
 	}
 	if (OutWidth) { *OutWidth = Total; }

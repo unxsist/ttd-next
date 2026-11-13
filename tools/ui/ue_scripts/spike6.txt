@@ -23,6 +23,11 @@ open liveview:g7
 wait 20
 shot vehicle_tabs_dark
 layout vehicle_tabs
+# the same with Slate's own glyph bitmaps on whole pixels (the fallback)
+glyphs slate
+wait 8
+shot vehicle_tabs_dark_slateglyphs
+glyphs own
 theme light
 wait 8
 shot vehicle_tabs_light

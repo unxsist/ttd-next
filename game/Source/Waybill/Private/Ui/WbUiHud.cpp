@@ -38,6 +38,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 		Scale = NewScale;
 		Icons.Reset();
 		Icons.Prewarm(Scale);
+		if (Glyphs.IsReady()) { Glyphs.Reset(); }
 	}
 	W = ViewW / Scale;
 	H = ViewH / Scale;
@@ -45,7 +46,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	Icons.Update();
 	Fonts.Trim(Now);
 	D.bBlur = bBlur;
-	D.Begin(Scale, &Fonts, &Icons);
+	D.Begin(Scale, &Fonts, &Icons, &Glyphs);
 
 	PrevSurfaces = MoveTemp(Surfaces);
 	Surfaces.Reset();

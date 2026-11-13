@@ -1,4 +1,5 @@
 #include "Ui/WbUiCore.h"
+#include "Ui/WbUiGlyphs.h"
 #include "WbCommon.h"
 
 #include "Brushes/SlateColorBrush.h"
@@ -198,17 +199,24 @@ void FWbUiFonts::Init()
 	SetHinting(Hinting);
 }
 
+/** One composite font per hinting mode, made once and never destroyed: Slate's font cache keeps pointers to them. */
+static TSharedPtr<FStandaloneCompositeFont> GWbComposites[4];
+
 void FWbUiFonts::SetHinting(int32 Mode)
 {
 	Hinting = FMath::Clamp(Mode, 0, 3);
-	const EFontHinting H = Hinting == 0 ? EFontHinting::None : Hinting == 1 ? EFontHinting::AutoLight : Hinting == 2 ? EFontHinting::Auto : EFontHinting::Default;
-	TSharedRef<FStandaloneCompositeFont> F = MakeShared<FStandaloneCompositeFont>();
-	const FString Dir = FWbUiTheme::Dir() / TEXT("Fonts");
-	for (int32 i = 0; i < int32(EWbFace::Num); ++i)
+	if (!GWbComposites[Hinting].IsValid())
 	{
-		F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / GWbFaceFiles[i], H, EFontLoadingPolicy::LazyLoad);
+		const EFontHinting H = Hinting == 0 ? EFontHinting::None : Hinting == 1 ? EFontHinting::AutoLight : Hinting == 2 ? EFontHinting::Auto : EFontHinting::Default;
+		TSharedRef<FStandaloneCompositeFont> F = MakeShared<FStandaloneCompositeFont>();
+		const FString Dir = FWbUiTheme::Dir() / TEXT("Fonts");
+		for (int32 i = 0; i < int32(EWbFace::Num); ++i)
+		{
+			F->DefaultTypeface.AppendFont(FName(GWbFaceNames[i]), Dir / GWbFaceFiles[i], H, EFontLoadingPolicy::LazyLoad);
+		}
+		GWbComposites[Hinting] = F;
 	}
-	Composite = F;
+	Composite = GWbComposites[Hinting];
 	Runs.Reset();
 }
 
@@ -534,11 +542,12 @@ const TArray<uint8>* FWbUiImages::Raw(const FString& Name, int32& OutW, int32& O
 
 // ------------------------------------------------------------------------------------------------ draw list
 
-void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons)
+void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWbUiGlyphs* InGlyphs)
 {
 	Scale = InScale;
 	Fonts = InFonts;
 	Icons = InIcons;
+	Glyphs = InGlyphs;
 	Cmds.Reset();
 	LineSets.Reset();
 	Cursor = CursorEnd = INDEX_NONE;
@@ -622,6 +631,8 @@ float FWbDraw::Text(float X, float BaselineY, const FString& S, const FWbFont& F
 		Cmd.C = C;
 		Cmd.Run = Run;
 		Cmd.P0 = Align;
+		Cmd.P1 = float(int32(F.Face));
+		Cmd.P2 = F.Size * Scale;
 	}
 	return Run->Width / Scale;
 }
@@ -869,6 +880,37 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 		case EType::Text:
 		{
 			if (!Cmd.Run.IsValid()) { break; }
+			if (bOwnGlyphs && Glyphs && Glyphs->IsReady() && Xf.Scale == 1.0f)
+			{
+				// Each glyph on the quarter pixel nearest its place in the linear layout, as a browser does it.
+				const FVector2f Start = Dev(Cmd.R.X - Cmd.P0 * (Cmd.Run->Width / S), Cmd.R.Y);
+				const float BaseY = WbSnap(Start.Y);
+				const EWbFace Face = EWbFace(FMath::Clamp(int32(Cmd.P1), 0, int32(EWbFace::Num) - 1));
+				const FLinearColor Tint = WbToLinear(Cmd.C.MulA(Xf.Alpha));
+				GlyphBrush.DrawAs = ESlateBrushDrawType::Image;
+				float Pen = Start.X;
+				++Layer;
+				for (int32 i = 0; i < Cmd.Run->Glyphs.Num(); ++i)
+				{
+					const FShapedGlyphEntry& G = Cmd.Run->Glyphs[i];
+					if (G.bIsVisible)
+					{
+						const float Gx = Pen + float(G.XOffset) + 0.125f;
+						const float Ix = FMath::FloorToFloat(Gx);
+						const FWbUiGlyphs::FGlyph Slot = Glyphs->Get(Face, Cmd.P2, G.GlyphIndex, FMath::Clamp(FMath::FloorToInt32((Gx - Ix) * 4.0f), 0, 3));
+						if (Slot.bValid && Slot.W > 0 && Glyphs->Texture())
+						{
+							const float X0 = Ix + float(Slot.Left), Y0 = BaseY - float(Slot.Top) + float(G.YOffset);
+							GlyphBrush.SetResourceObject(Glyphs->Texture());
+							GlyphBrush.ImageSize = FVector2f(float(Slot.W), float(Slot.H));
+							GlyphBrush.SetUVRegion(Slot.UV);
+							FSlateDrawElement::MakeBox(Out, Layer, Geo(X0, Y0, X0 + float(Slot.W), Y0 + float(Slot.H)), &GlyphBrush, ESlateDrawEffect::None, Tint);
+						}
+					}
+					Pen += Cmd.Run->Advance[i];
+				}
+				break;
+			}
 			const FVector2f P = Dev(Cmd.R.X, Cmd.R.Y);
 			float StartX = FMath::FloorToFloat(P.X);
 			const float BaseY = WbSnap(P.Y);

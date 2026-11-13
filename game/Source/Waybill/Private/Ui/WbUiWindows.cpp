@@ -617,7 +617,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				}
 			}
 		}
-		Y += 16.0f + 2.0f + 4.0f;
+		Y += 16.0f + 4.0f;      // the consist's 2 px bottom margin and the row's 4 px top margin collapse to 4
 		{
 			float Tx = L + D.Text(L, FWbDraw::Baseline(Y + 2.0f, 16.0f, 11.0f), TEXT("Load"), Label, P->Text2) + 8.0f;
 			const FString Amount = WbFmt::Int(V->Load) + TEXT(" / ") + WbFmt::Int(V->Cap);
@@ -853,14 +853,15 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 	float Y = Y0;
 	// ---- .winbar: search field, All / Rail / Road, New line ----
 	{
-		const float By = Y + 6.0f;
+		// The row is as high as its tallest control, the segmented control (28); the field and the button (26) centre in it.
+		const float By = Y + 7.0f;
 		float SegW = 0.0f;
 		const float NewW = BtnWidth(TEXT("New line"), TEXT("plus"));
 		static const TArray<FString> Modes = { TEXT("All"), TEXT("Rail"), TEXT("Road") };
 		const float SegX = X + Wd - 8.0f - NewW - 6.0f;
 		// The segmented control is measured first (it sits right of the field).
 		float Probe = 6.0f + 2.0f;
-		for (int32 i = 0; i < Modes.Num(); ++i) { Probe += FMath::Max(26.0f, 12.0f + D.TextW(Modes[i], FWbFont::W(500, 12.0f))); }
+		for (int32 i = 0; i < Modes.Num(); ++i) { Probe += FMath::Max(26.0f, 12.0f + D.TextW(Modes[i], FWbFont::W(i == LinesMode ? 600 : 500, 12.0f))); }
 		const FWbRect Field(X + 8.0f, By, SegX - Probe - 6.0f - (X + 8.0f), 26.0f);
 		D.Fill(Field, P->Well, 4.0f);
 		D.Stroke(Field, Hover(Field) ? P->LineStrong : P->Line, 4.0f);
@@ -869,8 +870,8 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		LinesMode = Seg(MakeId(Win.Id, 200), SegX - Probe, By - 1.0f, Modes, TArray<FString>(), LinesMode, true, &SegW);
 		const FWbTip T{ TEXT("New line"), TEXT("Ctrl+L"), TEXT("Click the stops in order on the map. Vehicles are added afterwards.") };
 		if (Btn(MakeId(Win.Id, 201), FWbRect(X + Wd - 8.0f - NewW, By, NewW, 26.0f), TEXT("New line"), TEXT("plus"), EWbBtn::Primary, &T)) { Open(TEXT("line"), TEXT("valley")); }
-		HLine(X, Y + 38.0f, Wd, P->Line);
-		Y += 39.0f;
+		HLine(X, Y + 40.0f, Wd, P->Line);
+		Y += 41.0f;
 	}
 	// ---- .table: Line, Vehicles 58, Load 72, Profit 74, 12 months 72, flag 28 ----
 	TArray<const FWbVmLine*> Rows;
@@ -940,7 +941,8 @@ float FWbUi::BuildLines(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbFont Cell = FWbFont::W(400, 12.0f);
 		RowTextRight(D, ColX[2] - 6.0f, Y, Rh, FString::FromInt(L.Vehicles), Cell, P->Text);
 		RowTextRight(D, ColX[3] - 6.0f, Y, Rh, WbFmt::Pct(L.Load), Cell, P->Text);
-		Bar(FWbRect(ColX[3] - 6.0f - 30.0f - 6.0f - 26.0f, Y + (Rh - 4.0f) * 0.5f, 26.0f, 4.0f), L.Load, L.Load < 50.0f ? 4 : 0);
+		// The cell is 60 wide for a 26 px bar, a 6 px gap and a 30 px figure: the bar keeps its place at the cell's left.
+		Bar(FWbRect(ColX[2] + 6.0f, Y + (Rh - 4.0f) * 0.5f, 26.0f, 4.0f), L.Load, L.Load < 50.0f ? 4 : 0);
 		RowTextRight(D, ColX[4] - 6.0f, Y, Rh, WbFmt::Compact(L.Profit, true), Cell, L.Profit > 0 ? P->Pos : L.Profit < 0 ? P->Neg : P->Text);
 		Spark(ColX[5] - 6.0f - 56.0f, Y + (Rh - 16.0f) * 0.5f, L.Trend, L.Profit < 0 ? 2 : 0, true);
 		if (!L.Issue.IsEmpty())

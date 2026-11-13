@@ -11,6 +11,7 @@
 #include "UObject/StrongObjectPtr.h"
 
 class FSlateWindowElementList;
+class FWbUiGlyphs;
 class UTexture;
 class UTexture2D;
 
@@ -203,7 +204,7 @@ WAYBILL_API extern int32 GWbUiGammaMode;     // 0: exact sRGB curve, 1: power 2.
 class WAYBILL_API FWbDraw
 {
 public:
-	void Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons);
+	void Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWbUiGlyphs* InGlyphs = nullptr);
 
 	void Fill(const FWbRect& R, const FWbCol& C, float Radius = 0.0f) { FillR(R, C, FVector4f(Radius, Radius, Radius, Radius)); }
 	/** Radii: top left, top right, bottom right, bottom left. */
@@ -242,6 +243,8 @@ public:
 
 	bool bBlur = true;
 	bool bShadows = true;
+	/** Draw text with the interface's own quarter-pixel glyph bitmaps (WbUiGlyphs.h); false: Slate's glyphs on whole pixels. */
+	bool bOwnGlyphs = true;
 
 private:
 	enum class EType : uint8 { Nop, Fill, Stroke, Shadow, Blur, Text, Icon, Image, Lines, ClipPush, ClipPop, XfPush, XfPop };
@@ -266,6 +269,7 @@ private:
 	float Scale = 1.0f;
 	FWbUiFonts* Fonts = nullptr;
 	FWbUiIcons* Icons = nullptr;
-	FSlateBrush BoxBrush, RoundBrush, ImageBrush;
+	FWbUiGlyphs* Glyphs = nullptr;
+	FSlateBrush BoxBrush, RoundBrush, ImageBrush, GlyphBrush;
 	double Now = 0.0;
 };

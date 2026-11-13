@@ -294,6 +294,7 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 	if (Size.X < 320.0f || Size.Y < 200.0f) { return; }     // the first frames, before the viewport has its size
 	Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime()));
 	Ui->D.Flush(Out, Layer, FVector2f(Geometry.GetAbsolutePosition()));
+	Ui->Glyphs.Upload();
 }
 
 void UWbUiSubsystem::Tick(float DeltaTime)
@@ -718,6 +719,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("hinting")) { Ui->Fonts.SetHinting(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("subpixel")) { Ui->Fonts.bSubpixelLayout = On(); Ui->Fonts.SetHinting(Ui->Fonts.GetHinting()); }
 	else if (C == TEXT("calib")) { Ui->bCalibration = On(); }
+	else if (C == TEXT("glyphs")) { Ui->D.bOwnGlyphs = Arg != TEXT("slate"); }
 	else if (C == TEXT("sim")) { bSimOverlay = On(); }
 	else if (C == TEXT("speed")) { Ui->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("closeall")) { Ui->CloseAll(); }

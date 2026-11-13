@@ -1,0 +1,26 @@
+# Resolution and interface-size captures: the same four windows at any screen size.
+# tools/ui/ue_run.sh size1080 tools/ui/ue_scripts/sizes.txt --res 1920x1080   (and 2560x1440, 3840x2160)
+bg flat 808080
+sim off
+capture on
+theme dark
+open vehicle:e3:orders:pin:60:60
+open vehicle:g7:cargo:pin:452:60
+open vehicle:e4:history:pin:844:60
+open lines
+wait 20
+shot size_100
+scale 75
+wait 10
+shot size_75
+scale 150
+wait 10
+shot size_150
+scale 125
+wait 10
+shot size_125
+scale 100
+blur off
+wait 6
+shot size_100_noblur
+quit

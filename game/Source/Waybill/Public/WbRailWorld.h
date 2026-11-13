@@ -82,6 +82,10 @@ public:
 	int32 AddChimneySmoke(const FVector& MapPos, float Strength = 1.0f) { return Steam.AddChimney(MapPos, Strength); }
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
+	// >>> interface: the HUD's speed control (pause, 1x, 3x, 9x) moves this copy of the simulation with the bridge's
+	void SetSpeed(double InSpeed) { Speed = FMath::Max(InSpeed, 0.0); }
+	double GetSpeed() const { return Speed; }
+	// <<< interface
 
 	virtual void Tick(float DeltaTime) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;

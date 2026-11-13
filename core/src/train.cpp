@@ -237,6 +237,32 @@ void depot_step(World& w, u32 index) {
         t.reason = WaitReason::NoLine;
         return;
     }
+    // With no signals, trains pass each other only at platforms. If every platform of the
+    // line's stations but one already has a train to itself, one more would leave them all
+    // standing face to face for good: it stays in until a platform is added.
+    {
+        u32 platforms = 0;
+        std::vector<PlatformRun> runs;
+        for (std::size_t k = 0; k < line->stops.size(); ++k) {
+            bool seen = false;
+            for (std::size_t j = 0; j < k; ++j) seen = seen || line->stops[j].station == line->stops[k].station;
+            const Station* st = w.stations.get(line->stops[k].station);
+            if (seen || st == nullptr) continue;
+            w.station_runs(*st, runs);
+            platforms += static_cast<u32>(runs.size());
+        }
+        u32 out_already = 0;
+        for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+            if (!w.trains.alive_at(i) || i == index) continue;
+            const Train& other = w.trains.at(i);
+            if (other.line == t.line && other.state != TrainState::Limbo && other.state != TrainState::InDepot) ++out_already;
+        }
+        if (w.signalling != 0 && out_already + 1 >= platforms) {
+            t.reason = WaitReason::NoPlatform;
+            t.blocked_by = kNoId;
+            return;
+        }
+    }
     const PieceRef out = depot_exit_ref(*depot);
     const u32 holder = w.res.blocker(out);
     if (holder != kNoId) { // another train is still coming out
@@ -419,6 +445,10 @@ void train_step(World& w, u32 index) {
         return;
     }
     if (t.state == TrainState::Turning) {
+        if (t.at_stop) { // people board while the engine runs round
+            ++t.stood;
+            if (t.stood % static_cast<u32>(balance::kLoadStep) == 0) train_exchange(w, index);
+        }
         if (t.turn_left > 0) --t.turn_left;
         if (t.turn_left == 0) finish_turn(w, index);
         return;
@@ -438,6 +468,14 @@ void train_step(World& w, u32 index) {
     if (t.state == TrainState::Dwelling) {
         ++t.stood;
         if (t.at_stop && t.stood % static_cast<u32>(balance::kLoadStep) == 0) train_exchange(w, index);
+        if (blocks && has_line && t.at_stop && t.stood == 1 && t.leg_count == 0) {
+            // Just arrived. If its next stop lies behind it, it changes ends now, while the
+            // passengers board, and not after the whistle.
+            i64 forward = -1;
+            const bool planned = train_plan_leg(w, index, &forward);
+            if (try_turn(w, index, planned ? forward : -1)) return;
+            train_reset_route(w, index); // the way out is planned afresh when it is ready to leave
+        }
         if (t.auto_dwell) {
             // No booked time: it leaves when loading is done, and never stands longer than the limit.
             t.reason = WaitReason::Loading;

@@ -164,6 +164,7 @@ enum class WaitReason : u8 {
     NoLine = 4,         // it has no line, or the line has fewer than two stops
     Turning = 5,        // changing direction
     NoPower = 6,        // it has no engine
+    NoPlatform = 7,     // in its depot: the line's stations have no platform to spare for one more train
 };
 
 // What a train carries: part of a vehicle's load, with where and when it boarded.

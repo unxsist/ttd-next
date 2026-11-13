@@ -81,19 +81,27 @@ void pose_train(const Map& map, const Content& content, const TrainView& view, d
     RailSample p1;
     RailSample p2;
     RailSample p;
-    for (const u16 type_index : view.vehicles) {
+    for (std::size_t vi = 0; vi < view.vehicles.size(); ++vi) {
+        const u16 type_index = view.vehicles[vi];
         if (type_index >= content.vehicles.size()) continue;
         const VehicleType& vt = content.vehicles[type_index];
         VehiclePose vp;
         vp.type = type_index;
-        pc.at(view, front_mm + vt.guide_front_mm, p1);
-        pc.at(view, front_mm + vt.guide_rear_mm, p2);
+        vp.reversed = vi < view.vehicle_flags.size() && (view.vehicle_flags[vi] & 1) != 0;
+        vp.load = vi < view.load.size() ? view.load[vi] : 0;
+        vp.visible = view.emerged_mm < 0 || front_mm + vt.length_mm <= view.emerged_mm;
+        // A vehicle that faces backwards has its own front towards the rear of the train:
+        // measure its guides, bogies and axles from that end.
+        const double turn = vp.reversed ? -1.0 : 1.0;
+        const auto along = [&](double from_front_mm) { return vp.reversed ? front_mm + vt.length_mm - from_front_mm : front_mm + from_front_mm; };
+        pc.at(view, along(vt.guide_front_mm), p1);
+        pc.at(view, along(vt.guide_rear_mm), p2);
         const Vec3 axis = unit3(sub3(p1.pos, p2.pos));
         const double mid_behind_front_guide = (vt.length_mm * 0.5 - vt.guide_front_mm) / 1000.0;
-        vp.body = frame(sub3(p1.pos, mul3(axis, mid_behind_front_guide)), axis, 0.5 * (p1.bank + p2.bank));
+        vp.body = frame(sub3(p1.pos, mul3(axis, mid_behind_front_guide)), axis, turn * 0.5 * (p1.bank + p2.bank));
         for (const BogieDef& b : vt.bogies) {
-            pc.at(view, front_mm + b.pivot_mm, p);
-            vp.bogies.push_back(frame(p.pos, p.tangent, p.bank));
+            pc.at(view, along(b.pivot_mm), p);
+            vp.bogies.push_back(frame(p.pos, mul3(p.tangent, turn), turn * p.bank));
         }
         for (const AxleDef& ax : vt.axles) {
             const double ahead_of_mid = (vt.length_mm * 0.5 - ax.pos_mm) / 1000.0;

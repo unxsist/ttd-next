@@ -288,6 +288,62 @@ void check_abutments(const World& w, const Overlay& ov, Plan& plan) {
     }
 }
 
+// Level of the layer's piece of tile `t` that ends at edge e, or -1000 when none does.
+i32 end_level(const Tile& t, int layer, Edge e) {
+    if (layer == kLayerSurface) {
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_level(t.formation, t.formation_level, e);
+        return -1000;
+    }
+    const u8 axis = layer == kLayerBridge ? t.bridge : t.tunnel;
+    if (axis == kAxisNone) return -1000;
+    const Piece p = axis_piece(axis);
+    if (kPieceEndA[p] != e && kPieceEndB[p] != e) return -1000;
+    return layer == kLayerBridge ? t.bridge_level : t.tunnel_level;
+}
+
+// Rails that meet must meet at one level. Two pieces that end at the same point from either
+// side are either joined (the same level) or one passes well clear of the other; anything
+// in between is a step in the track.
+void check_joints(const World& w, const Overlay& ov, Plan& plan) {
+    const Map& m = w.map;
+    for (const auto& ch : ov.changed) {
+        const i32 x = m.tile_x(ch.first);
+        const i32 y = m.tile_y(ch.first);
+        for (int e = 0; e < 4; ++e) {
+            const i32 nx = x + kEdgeDx[e];
+            const i32 ny = y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const Tile& n = ov.get(m.tile_index(nx, ny));
+            for (int la = 0; la < 3; ++la) {
+                const i32 mine = end_level(ch.second, la, static_cast<Edge>(e));
+                if (mine <= -1000) continue;
+                bool joined = false;
+                i32 step = 0;
+                i32 other = 0;
+                for (int lb = 0; lb < 3; ++lb) {
+                    const i32 theirs = end_level(n, lb, opposite_edge(static_cast<Edge>(e)));
+                    if (theirs <= -1000) continue;
+                    if (theirs == mine) joined = true;
+                    else if (abs_of(theirs - mine) < kUnderRail && (step == 0 || abs_of(theirs - mine) < abs_of(step))) {
+                        step = theirs - mine;
+                        other = theirs;
+                    }
+                }
+                if (joined || step == 0) continue;
+                bool known = false;
+                for (const PlanProblem& pr : plan.problems)
+                    known = known || (pr.code == Err::FormationDiffers && ((pr.x == x && pr.y == y) || (pr.x == nx && pr.y == ny)));
+                if (known) continue;
+                i32 item = -1;
+                for (std::size_t i = 0; i < plan.items.size(); ++i)
+                    if (plan.items[i].x == x && plan.items[i].y == y && plan.items[i].layer == la) item = static_cast<i32>(i);
+                problem(plan, Err::FormationDiffers, x, y, item, other, mine);
+            }
+        }
+    }
+}
+
 void finish_money(const World& w, const Command& c, Plan& plan) {
     const Company& co = w.companies[c.company];
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
@@ -311,6 +367,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         else problem(plan, Err::BadArgument, in.x, in.y, -1);
     }
     check_abutments(w, ov, plan);
+    check_joints(w, ov, plan);
 }
 
 // ---- LiftTrack ---------------------------------------------------------------
@@ -494,6 +551,7 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
         const Station* st = w.stations.get(pp.station);
         if (st != nullptr) all.insert(all.end(), st->tiles.begin(), st->tiles.end());
     }
+    check_joints(w, ov, plan);
     const Reach r = reach_of(w, all);
     plan.info[0] = r.houses;
     plan.info[1] = r.people;
@@ -528,6 +586,7 @@ void plan_depot(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     plan.items[static_cast<std::size_t>(item)].cost += static_cast<i32>(kPriceDepot);
     plan.cost += kPriceDepot;
     plan.cost_track += kPriceDepot;
+    check_joints(w, ov, plan);
 }
 
 // ---- Applying ----------------------------------------------------------------

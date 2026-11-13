@@ -19,6 +19,31 @@ Blocks of `vehicle <id>` ... `end`, with `name`, `asset`, `role`, `length`, `mas
 `tractive`, `max_speed`, `brake`, `guide <front> <rear>`, `bogie <pivot> <radius> <axle
 offsets...>`, `axle <position> <radius> [driver]`. Units and meaning are at the top of the file.
 
+The roster also says what a vehicle costs and carries: `price`, `running_cost` (per economy
+year), `capacity <cargo id> <units>`, `cab none|front|both` (which way it can lead a train) and
+`stays_with_engine` (a tender).
+
+## Cargo: `content/cargo.wbdata`
+
+```
+cargo <id> "Name" <unit word> rate <milli per unit-km> base <m> fast <ticks> slow <ticks> floor <per mille> mass <kg> handling <units per second and vehicle> patience <ticks>
+```
+
+One line per cargo (see the top of the file). **Read before the roster**, which names cargo
+ids. `passengers` and `mail` are the two the simulation knows by name.
+
+## Bridge kinds: `content/bridges.wbdata`
+
+```
+bridge <id> "Name" tile <price> level <price per metre of pier> max_height <m> top_speed <mm/s, 0 = none> abutment <mm>
+```
+
+The id is the prefix of the kind's art kit. `abutment` is how far the abutment reaches into
+the bank (the kit's `into_bank_m`): track must run straight on from the bridge that far.
+
+`wb::load_content` reads all four files in the right order; the list is in `content.cpp`
+(`kContentFiles`) and nowhere else.
+
 ## Map: `*.wbmap`
 
 A readable description of a starting world. Loading applies it through the same commands and
@@ -43,14 +68,21 @@ groundvar                       # optional: two hex digits per tile (Tile::groun
 r 00a1...
 water x0 y0 x1 y1 level         # a rectangle of tiles becomes water with that surface level
 forest x0 y0 x1 y1 tree-id density
+rules station_blocks            # optional: with no signals, station to station is one block (new games)
 track x y pieces                # pieces: ns ew ne se sw nw joined with +
-bridge x0 y0 x1 y1 level ns|ew
+track x y pieces flat 7         # ... on a formation of its own (a bank or a cutting): flat | rise_n |
+                                #     rise_e | rise_s | rise_w, then its level (the low edge's)
+depot x y s|e|n|w level "Name"  # a depot tile; its track leaves by that side
+bridge x0 y0 x1 y1 level ns|ew [bridge kind id]
 tunnel x0 y0 x1 y1 level ns|ew
 station "Name"                  # stations are numbered from 1 in the order they appear
 platform <station> x y ns|ew length none|a|b|ab
+stationref <station> x y        # optional: the tile payment distances are measured from
 line "Name" <speed limit mm/s>  # lines are numbered from 1
-stop <line> <station> <track, 0 = any> <dwell ticks>
+stop <line> <station> <track, 0 = any> <dwell ticks, 0 = until loading is done>
+consist <line> <vehicle ids, front first>        # what the line's trains are built to
 train <line or 0> x y surface|bridge|tunnel <piece> fwd|rev <head offset mm> <vehicle ids, front first>
+town "Name" <centre x> <centre y>                # before the objects: a house joins the nearest town
 object <id> <x mm> <y mm> <rotation> <variant>   # rotation: quarter turns 0..3, or q+f (see below)
 backdrop <cell mm> <origin x mm> <origin y mm> <width> <height>
 r 52 55 61 ...                  # heights in decimetres, north row first
@@ -66,20 +98,25 @@ turn freely: `q+f` means `q` quarter turns plus `f` sixty-fourths of a quarter t
 In a snapshot both share the one rotation byte (`q | f << 2`).
 
 Under water the `ground` grid shows `s`; the `water` lines make the tiles water. A map holds a
-starting state: trains are written where they stand, not what they were doing.
+starting state: trains are written where they stand, not what they were doing; trains in
+depots, waiting passengers, ratings and the books are not in it (a saved game is a snapshot).
+What a map contains was not paid for: loading builds it free of charge, and a `limited`
+company starts with exactly the money its line says.
 
 ## Replay: `*.wbreplay`
 
 ```
 wbreplay 1
 world new <width> <height> <base level> <seed>      # or:  world map <file.wbmap>
-cmd <tick> <company> <command name> a0 a1 a2 a3 a4 a5 ["text"]
+cmd <tick> <company> <command name> a0 a1 a2 a3 a4 a5 ["text"] [ext n n n ...]
 check <tick> <16 hex digits>                         # the state hash after that many ticks
 end <tick> <16 hex digits>
 ```
 
 Commands apply at the start of the tick they name, in file order. Command names are those of
-`wb::cmd_name` (`build_track`, `terraform`, ...); arguments are in `wb/command.h`.
+`wb::cmd_name` (`build_track`, `terraform`, ...); arguments are in `wb/command.h`. Commands
+that carry a list (`lay_track`, `lift_track`: four numbers per piece; `line_set_consist`: the
+vehicle type indices) write it after `ext`.
 
 ## Snapshot (binary)
 
@@ -87,11 +124,15 @@ Commands apply at the start of the tick they name, in file order. Command names 
 
 ```
 u32  magic "WBSV"
-u32  version (1)
+u32  version (2)
 u32  n, then n strings: object ids in content order       (lets a newer build remap indices)
 u32  n, then n strings: vehicle ids
+u32  n, then n strings: cargo ids                          (must be the same list on loading)
+u32  n, then n strings: bridge kind ids                    (the same)
      the state stream: content hash, seed, tick, random generator, calendar, map (name, size,
-     corners, tiles, objects, backdrop), stations, lines, trains, companies, pending commands
+     corners, tiles with their formations, objects, backdrop), stations with their cargo,
+     lines, trains with what they carry, towns and their houses, depots, the block rule,
+     companies with their books, pending commands
 ```
 
 The state stream is exactly what the state hash is computed over (`World::save`). A snapshot of

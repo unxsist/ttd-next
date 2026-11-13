@@ -119,7 +119,22 @@ void Sim::publish_locked() {
             v.name = s.name;
             v.owner = s.owner;
             v.tiles = s.tiles;
+            v.ref_tile = s.ref_tile;
+            v.town = s.town;
             fresh->stations.push_back(std::move(v));
+        }
+        for (u32 i = 0; i < world_.depots.slot_count(); ++i) {
+            if (!world_.depots.alive_at(i)) continue;
+            const Depot& d = world_.depots.at(i);
+            DepotView v;
+            v.id = world_.depots.id_at(i);
+            v.name = d.name;
+            v.owner = d.owner;
+            v.x = world_.map.tile_x(d.tile);
+            v.y = world_.map.tile_y(d.tile);
+            v.entry = d.entry;
+            v.level = world_.map.tile_at(d.tile).formation_level;
+            fresh->depots.push_back(std::move(v));
         }
         for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
             if (!world_.lines.alive_at(i)) continue;
@@ -130,6 +145,7 @@ void Sim::publish_locked() {
             v.owner = l.owner;
             v.speed_limit_mm_s = l.speed_limit_mm_s;
             v.stops = l.stops;
+            v.consist = l.consist;
             fresh->lines.push_back(std::move(v));
         }
         map_snap = std::move(fresh);
@@ -151,12 +167,69 @@ void Sim::publish_locked() {
         snap->companies[i].unlimited = c.unlimited;
         snap->companies[i].money = c.money;
         snap->companies[i].name = c.name;
+        snap->companies[i].month = c.month;
+        snap->companies[i].last_month = c.last_month;
+        snap->companies[i].total = c.total;
+    }
+    snap->economy_month = world_.economy_month();
+    snap->month_tick = world_.tick % 3000u;
+    const std::size_t cargo_kinds = min_of<std::size_t>(world_.content != nullptr ? world_.content->cargo.size() : 0, kMaxCargo);
+    for (u32 i = 0; i < world_.stations.slot_count(); ++i) {
+        if (!world_.stations.alive_at(i)) continue;
+        const Station& st = world_.stations.at(i);
+        StationStatus v;
+        v.id = world_.stations.id_at(i);
+        v.cargo.resize(cargo_kinds);
+        for (std::size_t c = 0; c < cargo_kinds; ++c) {
+            const StationCargo& sc = st.cargo[c];
+            CargoStatus& out = v.cargo[c];
+            out.active = sc.active;
+            out.accepted = sc.accepted;
+            out.accept_points = sc.accept_points;
+            out.waiting = sc.waiting;
+            out.rating = static_cast<u16>(clamp_of(sc.rating, 0, 1000));
+            out.loaded_last_month = sc.loaded_last;
+            out.delivered_last_month = sc.delivered_last;
+            out.lost_last_month = sc.lost_last;
+        }
+        snap->stations.push_back(std::move(v));
+    }
+    for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
+        if (!world_.towns.alive_at(i)) continue;
+        const Town& town = world_.towns.at(i);
+        TownStatus v;
+        v.id = world_.towns.id_at(i);
+        v.name = town.name;
+        v.cx = town.cx;
+        v.cy = town.cy;
+        v.population = town.population;
+        v.houses = static_cast<u32>(town.houses.size());
+        v.visited = town.visited;
+        v.month = town.month;
+        v.last_month = town.last_month;
+        snap->towns.push_back(std::move(v));
+    }
+    for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
+        if (!world_.lines.alive_at(i)) continue;
+        const Line& l = world_.lines.at(i);
+        LineStatus v;
+        v.id = world_.lines.id_at(i);
+        v.income_month = l.month.income;
+        v.income_last_month = l.last_month.income;
+        v.cost_month = l.month.cost;
+        v.cost_last_month = l.last_month.cost;
+        v.carried_month.assign(l.carried_month, l.carried_month + cargo_kinds);
+        v.carried_last_month.assign(l.carried_last, l.carried_last + cargo_kinds);
+        for (u32 k = 0; k < world_.trains.slot_count(); ++k)
+            if (world_.trains.alive_at(k) && world_.trains.at(k).line == v.id && world_.trains.at(k).state != TrainState::Limbo) ++v.trains;
+        snap->lines.push_back(std::move(v));
     }
     snap->trains.reserve(world_.trains.live_count());
     for (u32 i = 0; i < world_.trains.slot_count(); ++i) {
         if (!world_.trains.alive_at(i)) continue;
         const Train& t = world_.trains.at(i);
-        if (t.state == TrainState::Limbo || t.path.empty()) continue;
+        const bool in_depot = t.state == TrainState::InDepot;
+        if (t.state == TrainState::Limbo || (t.path.empty() && !in_depot)) continue;
         present::TrainView v;
         v.id = world_.trains.id_at(i);
         v.state = static_cast<u8>(t.state);
@@ -164,6 +237,34 @@ void Sim::publish_locked() {
         v.line = t.line;
         v.station = t.last_station;
         v.vehicles = t.vehicles;
+        v.reason = static_cast<u8>(t.reason);
+        v.blocked_by = t.blocked_by;
+        v.depot = (in_depot || t.emerging) ? t.depot : kNoId;
+        v.vehicle_flags = t.vflags;
+        v.vehicle_flags.resize(t.vehicles.size(), 0);
+        v.load.assign(t.vehicles.size(), 0);
+        for (const CargoLoad& l : t.cargo)
+            if (l.vehicle < v.load.size()) v.load[l.vehicle] += l.amount;
+        v.income_month = t.month.income;
+        v.income_last_month = t.last_month.income;
+        v.income_total = t.income_total;
+        v.cost_month = t.month.cost;
+        v.cost_last_month = t.last_month.cost;
+        v.odometer_mm = t.odometer_mm;
+        v.length_mm = t.spec.length_mm;
+        if (const Line* line = world_.lines.get(t.line); line != nullptr && !line->stops.empty()) {
+            const std::size_t stop = (t.leg_count > 0 ? t.legs[0].stop : t.next_stop) % line->stops.size();
+            v.next_station = line->stops[stop].station;
+        }
+        if (in_depot) { // not on the track yet: it has no place, only a state
+            snap->trains.push_back(std::move(v));
+            continue;
+        }
+        if (t.emerging) {
+            i64 out = t.head_off;
+            for (u32 k = 0; k < t.head_idx; ++k) out += t.path[k].len;
+            v.emerged_mm = static_cast<i32>(min_of<i64>(out, 0x7FFFFFFF));
+        }
         // Only the stretch of path the train is on, with a little context for the curves.
         const u32 first = t.tail_idx > kHistorySteps ? t.tail_idx - kHistorySteps : 0;
         const u32 last = min_of<u32>(static_cast<u32>(t.path.size()), t.head_idx + kHistorySteps + 1);

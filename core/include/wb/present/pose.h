@@ -31,7 +31,7 @@ struct TrainView {
     i64 odometer_mm = 0;
     i32 length_mm = 0;
     // Slice 1: what the interface shows about a train.
-    u32 next_station = kNoId; // the station it is bound for (or stands at)
+    u32 next_station = kNoId; // the station it is bound for (`station` is where it stands or was last)
     u8 reason = 0;            // WaitReason: why it stands, when it stands
     u32 blocked_by = kNoId;   // the train in its way, when reason is TrackOccupied
     u32 depot = kNoId;        // the depot it is in or leaving

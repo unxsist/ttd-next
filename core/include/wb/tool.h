@@ -28,7 +28,8 @@ enum class Profile : u8 {
 
 struct DragOptions {
     u8 company = 0;
-    bool bend_late = false;  // the dogleg has two shapes: bend first (default) or bend last
+    bool bend_late = false;  // the dogleg has two shapes: along the axis first, then at 45 degrees
+                             // (default), or at 45 degrees first
     Profile profile = Profile::FollowGround;
     i32 start_level = -1;    // level at the start when it is not on existing track; -1 = the ground there
     i32 end_level = -1;      // level at the end; -1 = whatever is cheapest (existing track there always wins)
@@ -39,11 +40,12 @@ struct DragOptions {
 // bend, then a run in the neighbouring heading. Every tile gets a level: earthworks within
 // 3 m of fill and 6 m of cut, a bridge where the ground is further below, a tunnel where it
 // is further above. If `to` cannot be reached exactly by such a route, the route ends at the
-// nearest node that can. The result is a BuildTrack command listing every piece.
+// nearest node that can. The result is a LayTrack command listing every piece (empty when
+// there is no route, or the ends differ more in height than track can climb between them).
 // `reached`, when given, receives the node the route really ends at.
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
-// The same route, as a RemoveTrack command for the pieces that exist along it.
+// The same route, as a LiftTrack command for the pieces that exist along it.
 Command drag_remove(const Map& map, Node from, Node to, const DragOptions& options);
 
 // Platforms: `length` tiles of platform along `axis` starting at tile (x, y) and running

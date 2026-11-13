@@ -7,7 +7,7 @@
   "min": [
    -2.7312,
    -2.0818,
-   -0.3203
+   -0.3235
   ],
   "max": [
    2.0408,
@@ -24,6 +24,16 @@
     0,
     0
    ]
+  },
+  {
+   "mesh": "tree_apple_b_blossom",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "season": "spring"
   }
  ],
  "anchors": {},
@@ -42,6 +52,6 @@
  "species": "apple",
  "evergreen": false,
  "height": 5.68,
- "crown_width": 4.92,
- "leaves": 24858
+ "crown_width": 4.9,
+ "leaves": 32708
 }

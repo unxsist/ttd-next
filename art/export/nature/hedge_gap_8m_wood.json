@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.3122,
-   -4.6378,
-   -0.3362
+   -1.0949,
+   -3.9739,
+   -0.3293
   ],
   "max": [
-   1.5264,
-   6.5079,
-   3.4985
+   0.9586,
+   4.0119,
+   3.1795
   ]
  },
  "parts": [
@@ -33,20 +33,20 @@
    0.75
   ]
  },
- "tris": 32075,
+ "tris": 23078,
  "materials": [
   "m_bark_hedge",
   "m_timber_gate"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 14256796,
+ "bytes": 13652012,
  "problems": [],
- "notes": "Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of leaning stems, uneven in height (1.5 to 2.6 m) and about 1.8 m wide, thin at the foot, with brambles arching out. Segments overlap their neighbours by about 20 cm at each end, so a row needs no end caps. The gap (y = -1.6 to +1.6) holds an old five-bar field gate on its own slot m_timber_gate (weathered grey timber), dropped a little at the latch end, between two posts.",
+ "notes": "Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of leaning stems, uneven in height (1.5 to 2.6 m) and 2 to 2.5 m wide (never more than 1.3 m to either side of the line below head height), thin at the foot, with brambles arching out. A segment spans about y = -3.9 to +4.2, so neighbours in a row just overlap and need no end caps, and a row's end stays out of the next tile. The gap (y = -1.6 to +1.6) holds an old five-bar field gate on its own slot m_timber_gate (weathered grey timber), dropped a little at the latch end, between two posts.",
  "tree": "hedge_gap_8m",
  "species": "hedge",
  "evergreen": false,
- "height": 3.57,
- "crown_width": 11.28,
- "leaves": 28487
+ "height": 3.23,
+ "crown_width": 8.04,
+ "leaves": 13127
 }

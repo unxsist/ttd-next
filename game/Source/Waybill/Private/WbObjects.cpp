@@ -4,8 +4,10 @@
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -123,6 +125,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	{
 		TArray<FTransform> Transforms;
 		TArray<uint32> Seeds;
+		TArray<FWbWeatherInstance> Weather;
 		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
 	};
 	TMap<UStaticMesh*, FBatch> Batches;
@@ -150,6 +153,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			float SD = 0.0f, WZ = 0.0f;
 			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
 		}
+		Ground += P.Lift;
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
 		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
 		const FTransform Transform(Rotation, Location, FVector(P.Scale));
@@ -168,53 +172,109 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				FBatch& B = Batches.FindOrAdd(bBuilding ? Cube : Cone);
 				B.Transforms.Add(T);
 				B.Seeds.Add(P.Seed);
+				B.Weather.AddDefaulted();
 			}
 			continue;
 		}
 		++Placed;
+		// How this one has weathered: from where it stands, so it is the same in every run. Damper by the water.
+		float NearWater = 0.0f;
+		if (Terrain && Info->FootprintTiles.X > 0)
+		{
+			float SD = 0.0f, WZ = 0.0f;
+			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { NearWater = FMath::Clamp(1.0f - SD / 40.0f, 0.0f, 1.0f); }
+		}
+		FWbWeatherInstance Weather = Info->Category == TEXT("rolling") ? WbWeather::ForVehicle(*Info, P.Seed) : WbWeather::ForPlaced(*Info, P.Pos, NearWater);
+		if (P.Age >= 0.0f) { Weather.Age = P.Age; }
+		if (P.Soot >= 0.0f) { Weather.Soot = P.Soot; }
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
 		Main.Seeds.Add(P.Seed);
+		Main.Weather.Add(Weather);
 
+		// Parts, and the parts of parts (a bogie carries its wheelsets).
+		TFunction<void(const TArray<TSharedPtr<FJsonValue>>*, const FTransform&)> NestedParts;
+		auto AddPart = [&](FName PartId, const FString& Kind, const FVector& At, const FVector& Axis, const TSharedPtr<FJsonObject>& Json, const FTransform& Parent)
+		{
+			const FTransform PartTransform = FTransform(FWbAssets::AssetToUE(At)) * Parent;
+			UStaticMesh* PartMesh = Assets.LoadMesh(PartId);
+			if (PartMesh)
+			{
+				const bool bFoliage = Kind == TEXT("foliage") || Kind == TEXT("blossom");
+				if (bFoliage)
+				{
+					FBatch& B = Batches.FindOrAdd(PartMesh);
+					B.Transforms.Add(PartTransform);
+					B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
+					B.Weather.AddDefaulted();
+					B.bSeasonal = true;
+					B.bEvergreen = Info->bEvergreen;
+					B.bBlossom = PartId.ToString().Contains(TEXT("blossom"));
+				}
+				else
+				{
+					// Something that moves: its own component at the pivot. An instanced one with a single
+					// instance, so it carries the same per-instance numbers as its owner (a wheel is as dirty
+					// as its wagon).
+					UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+					C->SetMobility(EComponentMobility::Movable);
+					C->SetStaticMesh(PartMesh);
+					C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					C->SetNumCustomDataFloats(WbWeather::NumFloats);
+					C->SetupAttachment(GetRootComponent());
+					C->SetWorldTransform(PartTransform);
+					C->RegisterComponent();
+					const int32 Index = C->AddInstance(FTransform::Identity);
+					float Data[WbWeather::NumFloats];
+					WbWeather::Fill(Data, Rand01(P.Seed, 1), 0.93f + 0.14f * Rand01(P.Seed, 2), Weather);
+					C->SetCustomData(Index, MakeArrayView(Data, WbWeather::NumFloats), true);
+					PartComponents.Add(C);
+					FMovingPart M;
+					M.Component = C;
+					M.Kind = Kind;
+					M.AxisUE = FWbAssets::AssetToUE(Axis).GetSafeNormal();
+					M.BaseRotation = PartTransform.Rotator();
+					M.Json = Json;
+					M.Owner = Info->Id;
+					M.Phase = Rand01(P.Seed, 77) * 360.0;
+					M.Parent = Parent;
+					M.PivotUE = FWbAssets::AssetToUE(At);
+					M.PosM = FVector(P.Pos.X, P.Pos.Y, Ground);
+					M.FrontM = FVector(FMath::Sin(FMath::DegreesToRadians(P.Bearing)), FMath::Cos(FMath::DegreesToRadians(P.Bearing)), 0.0);
+					double Number = 0.0;
+					if (Json.IsValid() && Json->TryGetNumberField(TEXT("rest_deg"), Number))
+					{
+						M.bPosed = true;
+						M.RestDeg = M.Angle = M.Target = Number;
+						if (Json->TryGetNumberField(TEXT("clear_deg"), Number)) { M.bSignal = true; M.ClearDeg = Number; }
+					}
+					else if (PartId.ToString().Contains(TEXT("weathercock")))
+					{
+						M.bPosed = M.bVane = true;   // points into the wind and wanders a little; it does not spin
+					}
+					MovingParts.Add(M);
+				}
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Nested = nullptr;
+			if (Json.IsValid() && Json->TryGetArrayField(TEXT("parts"), Nested)) { NestedParts(Nested, PartTransform); }
+		};
+		NestedParts = [&](const TArray<TSharedPtr<FJsonValue>>* List, const FTransform& Parent)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *List)
+			{
+				const TSharedPtr<FJsonObject> J = V->AsObject();
+				if (!J.IsValid()) { continue; }
+				FString Kind;
+				J->TryGetStringField(TEXT("kind"), Kind);
+				FVector At = FVector::ZeroVector;
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
+				AddPart(FName(*J->GetStringField(TEXT("mesh"))), Kind, At, FVector(0, 0, 1), J, Parent);
+			}
+		};
 		for (const FWbAssetPart& Part : Info->Parts)
 		{
-			UStaticMesh* PartMesh = Assets.LoadMesh(Part.Mesh);
-			if (!PartMesh)
-			{
-				continue;
-			}
-			const FTransform PartTransform = FTransform(FWbAssets::AssetToUE(Part.At)) * Transform;
-			const bool bFoliage = Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom");
-			if (bFoliage)
-			{
-				FBatch& B = Batches.FindOrAdd(PartMesh);
-				B.Transforms.Add(PartTransform);
-				B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
-				B.bSeasonal = true;
-				B.bEvergreen = Info->bEvergreen;
-				B.bBlossom = Part.Mesh.ToString().Contains(TEXT("blossom"));
-			}
-			else
-			{
-				// Something that moves: its own component at the pivot.
-				UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
-				C->SetMobility(EComponentMobility::Movable);
-				C->SetStaticMesh(PartMesh);
-				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				C->SetupAttachment(GetRootComponent());
-				C->SetWorldTransform(PartTransform);
-				C->RegisterComponent();
-				PartComponents.Add(C);
-				FMovingPart M;
-				M.Component = C;
-				M.Kind = Part.Kind;
-				M.AxisUE = FWbAssets::AssetToUE(Part.Axis).GetSafeNormal();
-				M.BaseRotation = PartTransform.Rotator();
-				M.Json = Part.Json;
-				M.Owner = Info->Id;
-				M.Phase = Rand01(P.Seed, 77) * 360.0;
-				MovingParts.Add(M);
-			}
+			AddPart(Part.Mesh, Part.Kind, Part.At, Part.Axis, Part.Json, Transform);
 		}
 	}
 
@@ -233,14 +293,18 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
 		C->SetCastShadow(true);
-		C->SetNumCustomDataFloats(3);
+		// Leaves and stand-ins need only the first three floats; everything else is weathered.
+		const int32 Floats = B.bSeasonal || Mesh == Cube || Mesh == Cone ? 3 : WbWeather::NumFloats;
+		C->SetNumCustomDataFloats(Floats);
 		C->SetupAttachment(GetRootComponent());
 		C->RegisterComponent();
 		C->AddInstances(B.Transforms, false, true);
 		for (int32 i = 0; i < B.Seeds.Num(); ++i)
 		{
-			const float Data[3] = { Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), 0.0f };
-			C->SetCustomData(i, MakeArrayView(Data, 3), false);
+			float Data[WbWeather::NumFloats];
+			WbWeather::Fill(Data, Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), B.Weather.IsValidIndex(i) ? B.Weather[i] : FWbWeatherInstance());
+			if (Floats == 3) { Data[2] = 0.0f; }
+			C->SetCustomData(i, MakeArrayView(Data, Floats), false);
 		}
 		C->MarkRenderStateDirty();
 		Components.Add(Mesh, C);
@@ -279,16 +343,42 @@ void AWbObjects::Tick(float DeltaTime)
 			}
 		}
 	}
-	// Rotors turn on their own until the simulation or the wind drives them.
+	// Rotors without set angles (sails, fantail) turn on their own until the wind drives them. Rotors
+	// with set angles are posed: a weighted arm moves smartly to its target and settles with a small
+	// bounce (signals; their target comes from the railway), levers and gates rest where the art says.
 	const double Speed = FWbTune::Get().F(TEXT("rotor.deg_per_s"), 28.0f);
+	const double WindFrom = FWbTune::Get().F(TEXT("wind.from_deg"), 250.0f);
+	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 0.1f);
+	Clock += DeltaTime;
 	for (FMovingPart& M : MovingParts)
 	{
-		if (M.Kind == TEXT("rotor") && M.Component)
+		if (M.Kind != TEXT("rotor") || !M.Component) { continue; }
+		if (!M.bPosed)
 		{
 			M.Phase += Speed * DeltaTime;
 			const FQuat Spin(M.BaseRotation.Quaternion().RotateVector(M.AxisUE), FMath::DegreesToRadians(M.Phase));
 			M.Component->SetWorldRotation(Spin * M.BaseRotation.Quaternion());
+			continue;
 		}
+		const double Before = M.Angle;
+		if (M.bVane)
+		{
+			// The head (+X at 0 degrees) points into the wind whichever way the building faces.
+			const double BuildingYaw = FMath::RadiansToDegrees(FMath::Atan2(M.FrontM.X, -M.FrontM.Y));   // counter-clockwise, 0 = front south
+			const double Into = 90.0 - WindFrom;   // compass bearing the wind comes from, as a counter-clockwise angle from +X (east)
+			M.Angle = Into - BuildingYaw + 7.0 * FMath::Sin(Clock * 0.31 + M.Phase) + 2.5 * FMath::Sin(Clock * 1.13 + M.Phase * 2.0);
+		}
+		else
+		{
+			const double Accel = 150.0 * (M.Target - M.Angle) - 13.0 * M.Rate;
+			M.Rate += Accel * Dt;
+			M.Angle += M.Rate * Dt;
+		}
+		if (M.bApplied && FMath::Abs(M.Angle - Before) < 1e-4) { continue; }
+		M.bApplied = true;
+		// Unreal is the asset's space mirrored in y, so a turn of +a about an asset axis is -a about the mirrored axis.
+		const FQuat Local(M.AxisUE, -FMath::DegreesToRadians(M.Angle));
+		M.Component->SetWorldTransform(FTransform(Local, M.PivotUE) * M.Parent);
 	}
 }
 

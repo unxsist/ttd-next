@@ -25,8 +25,64 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 410764,
+ "bytes": 487192,
  "problems": [],
  "notes": "moving part of loco_express_a; its origin is its pivot",
- "part_of": "loco_express_a"
+ "part_kind": "wheelset",
+ "wmask": {
+  "file": "loco_express_a_bogie_wheelset_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 48.2,
+  "coverage": 0.241,
+  "area_m2": 6.78,
+  "borrowed_faces": 0,
+  "seconds": 4.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.414,
+   0.148,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "loco_express_a",
+ "surfaces": {
+  "nosnow_wheel_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.35
 }

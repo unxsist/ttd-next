@@ -5,35 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.6524,
-   -5.4837,
-   -0.0544
+   -1.3008,
+   -3.9055,
+   -0.1246
   ],
   "max": [
-   1.4865,
-   6.2731,
-   3.6529
+   0.9916,
+   4.1856,
+   4.1834
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 96196,
+ "tris": 48682,
  "materials": [
   "foliage_hedge"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 14799640,
+ "bytes": 7922348,
  "problems": [
-  "96196 triangles, over the 40000 guideline for 'nature'"
+  "48682 triangles, over the 40000 guideline for 'nature'"
  ],
- "notes": "48098 real leaves as opaque geometry cut to photographed outlines (9 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
+ "notes": "24341 real leafy shoots as opaque geometry cut to photographed outlines (15 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "hedge_8m_a_wood",
  "kind": "foliage",
  "tree": "hedge_8m_a",
  "species": "hedge",
  "evergreen": false,
- "height": 3.65,
- "crown_width": 11.76,
- "leaves": 48098
+ "height": 4.18,
+ "crown_width": 8.09,
+ "leaves": 24341
 }

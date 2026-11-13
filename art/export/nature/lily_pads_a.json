@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.8898,
-   -0.7882,
-   -0.16
+   -0.8299,
+   -0.6838,
+   -0.0179
   ],
   "max": [
-   0.8354,
-   0.7155,
-   0.1608
+   0.8299,
+   0.6838,
+   0.0673
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 425,
+ "tris": 54,
  "materials": [
   "foliage_lily"
  ],
  "vertex_color": true,
- "textures": 0,
- "bytes": 23276,
+ "textures": 1,
+ "bytes": 638860,
  "problems": [],
- "notes": "Water-lily pads with two flowers. z = 0 is the water surface; the stalks go 16 cm under. Plain vertex colour (no texture): RGB is the colour, A = a little sway for bobbing. No season tint; hide in winter."
+ "notes": "Nine water-lily pads lying on the water. z = 0 is the water surface. Opaque geometry cut to photographed leaves: no mask. A = a little sway for bobbing. Hide in winter."
 }

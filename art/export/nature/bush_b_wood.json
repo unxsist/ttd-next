@@ -7,7 +7,7 @@
   "min": [
    -1.2563,
    -1.5709,
-   -0.3121
+   -0.3115
   ],
   "max": [
    1.8465,
@@ -33,13 +33,13 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 6303412,
+ "bytes": 6303360,
  "problems": [],
  "notes": "bush: trunk, limbs, branches and twigs, 3 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "bush_b",
  "species": "bush",
  "evergreen": false,
- "height": 2.05,
- "crown_width": 3.15,
- "leaves": 3045
+ "height": 2.09,
+ "crown_width": 3.2,
+ "leaves": 1689
 }

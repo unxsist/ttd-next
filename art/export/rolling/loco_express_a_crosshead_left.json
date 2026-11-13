@@ -24,8 +24,39 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 29708,
+ "bytes": 34832,
  "problems": [],
  "notes": "moving part of loco_express_a; its origin is its pivot",
- "part_of": "loco_express_a"
+ "part_kind": "crosshead",
+ "wmask": {
+  "file": "loco_express_a_crosshead_left_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 268.3,
+  "coverage": 0.694,
+  "area_m2": 0.63,
+  "borrowed_faces": 0,
+  "seconds": 2.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.318,
+   0.181,
+   0.0,
+   1.0
+  ]
+ },
+ "part_of": "loco_express_a",
+ "surfaces": {},
+ "age": 0.35
 }

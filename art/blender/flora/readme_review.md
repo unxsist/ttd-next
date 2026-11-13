@@ -7,6 +7,15 @@ asset ids in `C:\ttd\export\nature\`, so the map and the engine pick it up witho
 This file is written by `art/blender/flora/write_readme.py` (text in `readme_review.md` and `readme_engine.md` there, the
 triangle table from the export sidecars). Verdicts are mine and are meant to be harsh.
 
+## Status (2026-11-13)
+
+- **Exported and final:** all 30 assets, 63 meshes, in `C:\ttd\export\nature\`: 18 trees and 3 bushes (exported),
+  3 hedge segments and 6 ground-cover clumps. Everything is opaque geometry: no alpha mask anywhere.
+- **Imports through the existing `import_assets.py` and `M_Foliage` unchanged.** What is worth changing in the engine
+  is listed under "For the Unreal engineer", most important first: Nanite Preserve Area on foliage.
+- **Not rebuilt:** `rock_a`, `rock_b`, `rock_c`, `haystack_a`, `log_pile_a` are still the first set's files.
+- **Not tested in Unreal.** Every judgement below is from Cycles renders.
+
 ## Where it stands
 
 ![The first set and this one, same camera distance](compare_first_set.jpg)
@@ -58,9 +67,15 @@ photographed leaf and textured from that photograph. My reasoning and what I mea
   4 to 6 point outline still holds; closer than about 15 m it shows as a polygon (see the macro shot of the oak).
 - Opaque triangles shadow each other leaf by leaf. That is where the depth in the crowns and the dappled ground shadows
   come from; none of it is painted.
-- Cost: 60,000 to 120,000 leaves, 200,000 to 480,000 triangles for a big broadleaf, 80,000 to 180,000 for a conifer. A
-  card tree would be a tenth of that in triangles but pays in masked overdraw; with Nanite the triangle count on
-  screen follows pixels, not the asset. This is a bet on Nanite and it has to be checked in the engine.
+- Cost: 57,000 to 250,000 leaves and 290,000 to 700,000 triangles (wood included) for a big broadleaf, 54,000 to
+  181,000 for a conifer. A card tree would be a tenth of that in triangles but pays in masked overdraw; with Nanite the
+  triangle count on screen follows pixels, not the asset. This is a bet on Nanite and it has to be checked in the
+  engine. The old oak (636,000) and the beech (700,000) are above the "few hundred thousand" the plan allowed: they
+  are the first to thin if the engine struggles (`fine(k)` and the leaf counts in `species.py`).
+- **Ground cover the same way.** Grass blades and broad leaves are one outline polygon each. Flowering stems, seed
+  heads and reeds are too open for that, so each photographed stem is cut into bands of small quads that follow the
+  stem, its side leaves and its flower heads (100 to 150 triangles a stem). A first version used alpha-masked cards;
+  the engine's foliage material does not read texture alpha, so they were replaced before anyone scattered them.
 - **Light decides where leaves are.** Leaf sites are binned into a grid and the sky is marched down through it; sites
   in the dark are shed. Crowns are therefore hollow inside and thicker on the outside, and that same value is the
   ambient occlusion in vertex colour.
@@ -69,16 +84,33 @@ photographed leaf and textured from that photograph. My reasoning and what I mea
 and traced in code (`art/2d/flora/`). The shared `bark_oak`, `bark_birch` and `bark_conifer` in `art/2d/world/` were made
 for the model look (crisp, simplified, dry-brushed) and were not used; I made photographic ones.
 
-**The review ground** is my own (`scene.py`): the shared `grass_rough`, `pasture`, `grass_flock_b`, `grass_worn`,
-`earth_path` and `meadow_flowers` mixed in drifts on gently uneven ground, bare under the trees and in the gateway,
-neutral colour look. It is better than the plain green plane and still the weakest thing in the pictures.
+**The review ground** is my own (`scene.py`): the shared `pasture`, `grass_rough`, `grass_flock_b`, `grass_worn`,
+`earth_path` and `meadow_flowers` (the photographic retakes) mixed in drifts on gently uneven ground, bare
+under the trees and in the gateway, neutral colour look. It is better than the plain green plane and still the weakest
+thing in the pictures.
 
 ## Verdicts
 
 Premium = could be taken for a photograph of the real thing from the game camera. Good = reads as real, with tells.
 Not yet = a viewer would notice.
 
-<<VERDICTS>>
+| Asset | Images | Verdict | Why |
+|---|---|---|---|
+| `tree_oak_a`, `_b`, `_c` | [far](tree_oak_a_01_far.jpg), [near](tree_oak_a_02_near.jpg), [macro](tree_oak_a_03_macro.jpg), [bare](tree_oak_a_09_bare.jpg); [b](tree_oak_b_far_near.jpg), [c](tree_oak_c_far_near.jpg) | **good**, far close to premium | Three clearly different individuals: `_a` broad, heavy-limbed and storm-bitten with one dead limb standing out of the crown, `_b` middling with a leader, `_c` narrower. Limbs zigzag and show through gaps, the inside is dark, the outline ragged, the shadow dappled. Bare, it is a winter oak: about 25,000 twigs. Tells: the leaf outline is a 6-point polygon, so the lobes exist only in the texture (macro shot); wood is clean tubes without burrs, collars or stubs; one hue per crown. |
+| `tree_willow_a`, `_b` | [far](tree_willow_a_01_far.jpg), [near](tree_willow_a_02_near.jpg), [bare](tree_willow_a_09_bare.jpg); [b](tree_willow_b_far_near.jpg) | **good** | The best species read: thousands of hanging whips with narrow leaves, a yellow-green curtain to within a metre of the ground, arching limbs inside it. Bare, a haze of yellow-olive whips. Tells: from straight above the crown is a ring of arches with a thin middle; the bark is the oak's, recoloured. |
+| `tree_poplar_a`, `_b` | [far](tree_poplar_a_01_far.jpg), [near](tree_poplar_a_02_near.jpg), [bare](tree_poplar_a_09_bare.jpg); [b](tree_poplar_b_far_near.jpg) | **good** | A true column, 20 m by 4.5 m: every branch turns up and hugs the stem, and a row of four reads at once. Tells: a little see-through from close, and the bark is the oak's, greyed. |
+| `tree_spruce_a`, `_b`, `_c` | [far](tree_spruce_a_01_far.jpg), [near](tree_spruce_a_02_near.jpg); [b](tree_spruce_b_far_near.jpg), [c](tree_spruce_c_far_near.jpg) | **good** far, **not yet** near | Whorled branches droop and lift at the tip, side shoots hang in combs; the stand in the family shot is dark, textured and uneven in height, with trunks and gaps, not cones. 50,000 to 115,000 triangles, the cheapest trees. Not yet from 30 m: the needle-clad shoots are flat slivers and read as narrow leaves. |
+| `tree_pine_a` | [far](tree_pine_a_01_far.jpg), [near](tree_pine_a_02_near.jpg) | **good** far, **not yet** near | The Scots pine's signature is there: a bare leaning stem, grey-brown low and orange above, dead snags on it, a flat open crown of crooked limbs. From close the needle brushes are crossed strips. The stem is too straight and even. |
+| `tree_lime_a`, `_b` | [far](tree_lime_a_01_far.jpg), [near](tree_lime_a_02_near.jpg), [bare](tree_lime_a_09_bare.jpg); [b](tree_lime_b_far_near.jpg) | **good** | Tall narrow dome, leaves in flat layered sprays (two-ranked, as limes grow). The skirt of sprouts at the foot of a real lime is missing; bark is the oak's, greyed. |
+| `tree_birch_a`, `_b` | [far](tree_birch_a_01_far.jpg), [near](tree_birch_a_02_near.jpg), [bare](tree_birch_a_09_bare.jpg); [b](tree_birch_b_far_near.jpg) | **good** | White stem to the top with black fissures at the foot, dark purple twigs that hang, small light leaves you see through. In winter a purple-brown haze round a white stem. |
+| `tree_beech_a` | [far](tree_beech_a_01_far.jpg), [near](tree_beech_a_02_near.jpg), [bare](tree_beech_a_09_bare.jpg) | **good** | Smooth grey trunk, limbs rising steeply and arching over, a full fine-leaved crown in flat sprays. The heaviest tree (700,000 triangles): the first to trim if the budget is tight. |
+| `tree_apple_a`, `_b` (+ `_blossom`) | [far](tree_apple_a_01_far.jpg), [near](tree_apple_a_02_near.jpg), [bare](tree_apple_a_09_bare.jpg); [b](tree_apple_b_far_near.jpg) | **good** | An old orchard tree: short crooked leaning trunk, low spreading limbs, a mass of short spurs. The blossom is real flower clusters standing proud on the spur ends, in drifts bough by bough. Tells: over full summer leaves the blossom reads as partly out (thin the leaves in spring, see Seasons); from the far camera it is pale flecks, not a cloud. |
+| `hedge_8m_a`, `hedge_8m_b`, `hedge_gap_8m` | [a near](hedge_8m_a_01_near.jpg), [a bare](hedge_8m_a_09_bare.jpg); [b](hedge_8m_b_far_near.jpg); [gap near](hedge_gap_8m_01_near.jpg), [gap macro](hedge_gap_8m_02_macro.jpg), [gap bare](hedge_gap_8m_09_bare.jpg) | **good** | An old laid hawthorn hedge, not a box: leaning stems, an uneven top (1.5 to 2.9 m), a thin low stretch, brambles arching out, a 5 m thorn tree in `_b`, and in the gap a weathered five-bar gate dropped at the latch end. In winter a brown twiggy line. Tells: only two plain segments, so a long straight row has an 8 m rhythm (see the wide family shot); the foot is very open from close; and at 50,000 to 105,000 triangles per 8 m it is the asset to watch in the engine, because hedges cover the whole map (416 pieces). Fitted to the tile on the morning of the 13th: the first export was 3.5 m wide and hung 2.4 m over one end, which would have stood in lanes and gardens; it is now at most 1.3 m to either side of the line below head height and spans y = -3.9 to +4.2. |
+| `bush_a`, `bush_b`, `bush_c` (+ `_blossom`) | [a](bush_a_near_bare.jpg), [b](bush_b_near_bare.jpg), [c](bush_c_near_bare.jpg) | **good** | `bush_a` a rounded hawthorn bush on three stems, `bush_b` a sprawling bramble thicket with a low thorn in it (the thinnest of the three), `bush_c` a hawthorn in May with cream-white blossom. Same construction and the same tells as the hedge. |
+| `grass_tuft_a`, `grass_tuft_b` | [a](grass_tuft_a_near_macro.jpg), [b](grass_tuft_b_near_macro.jpg) | **good** | Real photographed blades as cut geometry, mixed heights, bent and creased; `_b` adds four kinds of seed head on stems, cut to their real shape. Thin for a clump on its own: they are meant to be scattered densely. |
+| `flowers_patch_a`, `flowers_patch_b` | [a](flowers_patch_a_near_macro.jpg), [b](flowers_patch_b_near_macro.jpg) | **good** from the game camera | Cow parsley, buttercups, campion and daisies; nettles with dock leaves. Each stem is a photograph of a real one cut to its shape (stem, side leaves, flower heads) in bands of small quads, so the plants are real and flat: they hold from above and at 30 m, show stepped edges at 12 m, and give themselves away edge-on. |
+| `reeds_clump_a`, `lily_pads_a` | [reeds](reeds_clump_a_near_macro.jpg), [lily](lily_pads_a_near_macro.jpg) | **good** | Common reed with purple plumes and a bulrush, 1.5 to 2.2 m, cut the same way; lily pads are cut leaves lying on the water (reviewed on grass: there is no water in my scene). |
+| `rock_a`, `_b`, `_c`, `haystack_a`, `log_pile_a` | none | **not done** | Priority 7: not reached. The first set's files are still in the export folder. |
 
 ## Triangles and sizes
 
@@ -101,4 +133,7 @@ The `.glb` files are large because every vertex carries float colour and two UV 
 4. **Leaf variety inside a crown**: sun and shade leaves, a browning bough, galls; a real lobed outline for the oak at
    6 to 8 triangles on the outer shell only.
 5. **Conifers from close**: needle sprays as real combs of needles for the lower branches.
-6. Rocks, the haystack and the log pile were not rebuilt (priority 7): the first set's files are still exported.
+6. **Flowers as plants, not flat cut-outs**: cow parsley and nettles with leaves standing off the stem in three
+   dimensions; a bramble photograph for `bush_b` (it borrows the hawthorn's leaves).
+7. More hedge segments (there are two plain ones, so a long row has a rhythm) and a lighter hedge for the far distance.
+8. Rocks, the haystack and the log pile were not rebuilt (priority 7): the first set's files are still exported.

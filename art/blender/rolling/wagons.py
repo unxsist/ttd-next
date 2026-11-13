@@ -24,6 +24,8 @@ from lib import shapes  # noqa: E402
 import rs  # noqa: E402
 import standards as S  # noqa: E402
 import kit  # noqa: E402
+import fit  # noqa: E402
+import story  # noqa: E402
 
 L = 6.00
 BODY = L - 2 * (S.BUFFER_CLEAR + S.BUFFER_LENGTH)     # 4.98: the headstock faces
@@ -34,10 +36,30 @@ R_W = D_W / 2
 X_BODY = 1.175
 Z0 = S.FLOOR_Z - 0.03                                 # bottom edge of the body sides
 WHEEL_ID = "wagon_wheelset_a"
-GR, NB, ST, WD, K = "m_paint_grey", "nosnow_black", "nosnow_steel", "m_wood", "m_paint_black"
+GR, NB, ST, WD, K = "m_wood_grey", "nosnow_black", "nosnow_steel", "m_wood", "m_paint_black"
+IR = "m_iron"                                         # body ironwork: it rusts (the underframe stays nosnow_black: dusty and oily)
+AGE = {"wagon_coal_a": 0.8, "wagon_van_a": 0.65, "wagon_brake_a": 0.7}      # suggested weathering ages: nobody cleans a wagon
+MARKED = {}
 
 
-def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(), name="boards", part=None, seed=0, odd=None):
+def _board_slot(rng, slot, mix):
+    """Most boards keep their paint; some have lost it; one in a dozen was replaced and never painted."""
+    if slot != GR or not mix:
+        return slot
+    q = rng.rand()
+    return WD if q < mix[0] else ("m_wood_bare" if q < mix[0] + mix[1] else slot)
+
+
+def _board_age(piece, rng):
+    """Each board its own age: darker, and browner or greyer, than its neighbours."""
+    rs.set_tone(piece, rng.uniform(0.0, 0.26))
+    k = rng.uniform(0.0, 1.0)
+    tint = (1.0, 1.0 - 0.10 * k, 1.0 - 0.22 * k) if rng.rand() < 0.5 else (1.0 - 0.08 * k, 1.0 - 0.04 * k, 1.0)
+    story.mark(piece, lambda P, N: np.ones(len(P)), tint)
+    return piece
+
+
+def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(), name="boards", part=None, seed=0, odd=None, mix=(0.16, 0.07)):
     """A wall of separate boards in the plane `frame` at `at` (plate() coordinates). along = "a": horizontal planks stacked
     up b; "b": upright boards side by side. holes: [(a_lo, a_hi, b_lo, b_hi)] openings (uprights only). Each board is a
     chamfered slab a millimetre shy of its neighbour, and no two are exactly the same width."""
@@ -48,16 +70,18 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
         cuts = np.linspace(b0, b1, n + 1)
         cuts[1:-1] += rng.uniform(-0.006, 0.006, n - 1)
         for k in range(n):
-            sl = odd[1] if (odd and odd[0] == k) else slot     # one plank replaced and not yet painted
-            objs.append(rs.set_tone(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name,
-                                             grid=0.26, cuts=None), rng.uniform(0.0, 0.16)))
+            sl = odd[1] if (odd and odd[0] == k) else _board_slot(rng, slot, mix)     # planks replaced and not yet painted
+            objs.append(_board_age(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.004), sl, frame, at, chamfer=0.006, name=name, part=part or name,
+                                            grid=0.26, cuts=None), rng))
     else:
         n = max(1, int(round((a1 - a0) / pitch)))
         cuts = np.linspace(a0, a1, n + 1)
         cuts[1:-1] += rng.uniform(-0.008, 0.008, n - 1)
         for k in range(n):
             lo, hi = cuts[k] + 0.0006, cuts[k + 1] - 0.0006
-            tone_k = rng.uniform(0.0, 0.14)
+            sl = _board_slot(rng, slot, mix)
+            th_k = thick + rng.uniform(-0.002, 0.004)
+            st_k = rng.randint(1 << 30)
             spans = [(b0, b1)]
             for (ha0, ha1, hb0, hb1) in holes:
                 if ha0 - 1e-6 < (lo + hi) / 2 < ha1 + 1e-6:
@@ -69,11 +93,11 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
                             nxt.append((max(hb1, s0), s1))
                     spans = nxt
             for (s0, s1) in spans:
-                objs.append(rs.set_tone(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26), tone_k))
+                objs.append(_board_age(rs.plate(rs.rect(lo, s0, hi, s1), th_k, sl, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26), np.random.RandomState(st_k)))
     return rs.join(objs, name, part or name)
 
 
-def strap(frame, at, a0, b0, a1, b1, slot=NB, proud=0.012, name="strap", part="ironwork", bolts=0, bolt_slot=NB):
+def strap(frame, at, a0, b0, a1, b1, slot=IR, proud=0.012, name="strap", part="ironwork", bolts=0, bolt_slot=IR):
     """A flat iron strap (a0, b0)-(a1, b1) on a wall, with a row of bolt heads. Horizontal straps sit 4 mm lower than
     upright ones, so where they cross nothing is coplanar."""
     if abs(a1 - a0) > abs(b1 - b0):
@@ -133,6 +157,24 @@ def underframe(brake_side=1):
     return o
 
 
+def chalk(x, y, z, seed=1, size=0.26):
+    """A goods checker's chalk marks on the planks: a tick, a ring with a stroke through it, a wavy line. No letters, no
+    figures. Thin pale strips lying on the boards (slot m_paint_scale: it weathers with what it is drawn on)."""
+    r = np.random.RandomState(seed)
+    o = []
+
+    def stroke(pts):
+        path = [(x, y + u * size + r.uniform(-0.004, 0.004), z + v * size + r.uniform(-0.004, 0.004)) for u, v in pts]
+        o.append(rs.bar(path, 0.013 + r.uniform(0, 0.006), 0.003, "m_paint_scale", 0.0005, "chalk", "chalk", up=(1, 0, 0)))
+
+    stroke([(0.0, 0.55), (0.16, 0.30), (0.52, 0.95)])                                                    # a tick
+    c = [(1.25 + 0.30 * math.cos(t), 0.55 + 0.33 * math.sin(t)) for t in np.linspace(0.3, 6.6, 15)]      # a ring, not quite closed
+    stroke(c)
+    stroke([(0.95, 0.20), (1.55, 0.92)])                                                                   # struck through
+    stroke([(2.0 + 0.11 * i, 0.38 + 0.10 * math.sin(i * 1.9)) for i in range(8)])                          # a wavy line
+    return rs.join(o, "chalk", "chalk")
+
+
 def body_coal(seed=2):
     o = []
     planks, h = 5, 0.90
@@ -150,12 +192,25 @@ def body_coal(seed=2):
     for yh in (-0.66, 0.66):     # the side door's strap hinges, and the diagonals that carry the load to the corners
         iron += strap("+X", X_BODY, yh - 0.035, Z0 - 0.06, yh + 0.035, z1, name="door_strap", bolts=5)
         d = 1 if yh > 0 else -1
-        iron.append(rs.bar([(X_BODY + 0.012, yh + d * 0.10, z1 - 0.05), (X_BODY + 0.012, d * (BODY / 2 - 0.16), Z0 + 0.05)], 0.012, 0.06, NB, 0.003, "diagonal", "ironwork", up=(1, 0, 0)))
+        iron.append(rs.bar([(X_BODY + 0.012, yh + d * 0.10, z1 - 0.05), (X_BODY + 0.012, d * (BODY / 2 - 0.16), Z0 + 0.05)], 0.012, 0.06, IR, 0.003, "diagonal", "ironwork", up=(1, 0, 0)))
     iron += strap("+X", X_BODY, YA, z1 - 0.012, YB, z1 + 0.012, proud=0.014, name="side_capping", bolts=0)
-    iron.append(rs.box(X_BODY + 0.005, X_BODY + 0.05, -0.10, 0.10, Z0 + 0.36, Z0 + 0.44, NB, 0.006, "door_banger", "ironwork", frame="+X"))
+    iron.append(rs.box(X_BODY + 0.005, X_BODY + 0.05, -0.10, 0.10, Z0 + 0.36, Z0 + 0.44, IR, 0.006, "door_banger", "ironwork", frame="+X"))
     for q in iron:
         o += rs.both(q)
-    o.append(rs.coal_heap(-X_BODY + 0.067, X_BODY - 0.067, YA + 0.067, YB - 0.067, z1 - 0.16, 0.42, seed, "coal", lump=0.105))
+    o.append(fit.coal_load(-X_BODY + 0.067, X_BODY - 0.067, YA + 0.067, YB - 0.067, z1 - 0.18, 0.40, seed, "coal", edge_drop=0.12))
+    for sx in (-1, 1):       # lumps left on the capping and the curb rail after loading
+        o.append(fit.spill(sx * (X_BODY - 0.05), sx * (X_BODY + 0.005), YA + 0.2, YB - 0.2, z1 + 0.012, 16, seed=seed + 2 + sx, size=(0.012, 0.04), name="capping_coal", part="spilt_coal"))
+        o.append(fit.spill(sx * (X_BODY - 0.10), sx * (X_BODY - 0.01), YA + 0.2, YB - 0.2, Z0 + 0.012, 9, seed=seed + 5 + sx, size=(0.01, 0.03), name="curb_coal", part="spilt_coal"))
+    # the story: rust weeping down the planks beside every strap, coal dust over the top planks, a checker's chalk marks
+    sides = [q for q in o if q.name.startswith("side_planks")]
+    for k, sd in enumerate(sides):
+        sg = 1 if k % 2 == 0 else -1
+        for yh in (-0.66, 0.66, YA + 0.055, YB - 0.055):
+            fit.refine(sd, (-2, yh - 0.13, 0), (2, yh + 0.13, 4), 0.018, axes=(1,))
+            for dy in (-0.05, 0.05):
+                story.mark(sd, story.run_down_flat(yh + dy, z1 - 0.02, 0.85, 0.022, 0.03, seed=k * 7 + int(yh * 10) + int(dy * 100), strength=0.9, sign=sg), (0.50, 0.30, 0.17))
+        story.mark(sd, story.wash(z1, Z0 + 0.25, "soot", 1.3, seed=k + 2, strength=0.8, sign=sg), (0.22, 0.22, 0.23))
+    o += rs.both(chalk(X_BODY + 0.0016, -1.75, Z0 + 0.42, seed + 11))
     return o, {"load": (0, 0, z1 + 0.2)}
 
 

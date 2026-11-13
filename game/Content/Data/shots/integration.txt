@@ -1,0 +1,11 @@
+# The integration check: is everything there, where the map puts it, and moving as it should?
+# Format: see Source/Waybill/Public/WbDirector.h.
+shot station    dur=5 look=180,160 dist=430 bearing=45 pitch=38 fov=15 blur=1
+shot classic    dur=3 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot valley     dur=3 look=256,256 dist=2000 bearing=48 pitch=42 fov=15 blur=2
+shot footbridge dur=3 look=176,172,4 dist=120 bearing=60 pitch=24 fov=15 blur=0.6
+shot signals    dur=3 look=176,203,4 dist=95 bearing=25 pitch=20 fov=15 blur=0.6
+shot crossing   dur=3 look=180,68,2 dist=85 bearing=40 pitch=26 fov=15 blur=0.6
+shot levers     dur=3 look=172,90,1 dist=60 bearing=50 pitch=24 fov=15 blur=0.5
+shot square     dur=3 look=292,150,2 dist=150 bearing=40 pitch=30 fov=15 blur=0.6
+shot farm       dur=3 look=330,110,2 dist=130 bearing=35 pitch=28 fov=15 blur=0.6

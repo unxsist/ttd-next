@@ -132,14 +132,20 @@ def main():
             everything.append(inst)
             if aid.startswith("flowers"):
                 flowers.append(inst)
-        for u in np.arange(-48, 48, 0.55):
+        for u in np.arange(-48, 48, 0.4):
             if 1.6 < u < 6.4:
                 continue                                      # the gateway is trodden bare
             for side in (-1, 1):
+                for _ in range(2):
+                    if rng.random() < 0.8:
+                        aid = rng.choice(["grass_tuft_b", "flowers_patch_a", "flowers_patch_b", "grass_tuft_a"], p=[0.5, 0.25, 0.13, 0.12])
+                        put(aid, u + rng.normal(0, 0.3), HEDGE_V + side * rng.uniform(0.6, 2.3))
+        for v in np.arange(-19, 36, 0.45):                    # and along the second hedge
+            for side in (-1, 1):
                 if rng.random() < 0.8:
-                    aid = rng.choice(["grass_tuft_b", "grass_tuft_b", "flowers_patch_a", "flowers_patch_b", "grass_tuft_a"], p=[0.38, 0.2, 0.2, 0.12, 0.1])
-                    put(aid, u + rng.normal(0, 0.3), HEDGE_V + side * rng.uniform(0.75, 1.9))
-        for _ in range(900):                                  # the meadow in front: drifts, not an even sprinkle
+                    aid = rng.choice(["grass_tuft_b", "flowers_patch_a", "flowers_patch_b", "grass_tuft_a"], p=[0.5, 0.25, 0.13, 0.12])
+                    put(aid, SIDE_U + side * rng.uniform(0.6, 2.2), v + rng.normal(0, 0.3))
+        for _ in range(2600):                                 # the meadow in front: drifts, not an even sprinkle
             u, v = rng.uniform(-49, 49), rng.uniform(-46, -22)
             if math.sin(u * 0.21 + 1.0) * math.cos(v * 0.33 + u * 0.08) + rng.normal(0, 0.35) < 0.15:
                 continue

@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "Misc/App.h"
@@ -15,6 +16,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "WbMapData.h"
 #include "WbRailSim.h"
+#include "WbSimBridge.h"
 #include "WbSky.h"
 #include "WbTune.h"
 
@@ -345,24 +347,22 @@ void AWbRailWorld::BuildBoreDarkness()
 	}
 }
 
-bool AWbRailWorld::BuildRailway(const FString& MapName)
+bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 {
 	const TCHAR* Cmd = FCommandLine::Get();
-	if (!Sim && Mode == TEXT("map") && !MapName.IsEmpty())
+	if (!Sim && Mode == TEXT("map") && GameSim && GameSim->IsLoaded())
 	{
-		// The game's own map: the same file the bridge loaded, read into the rail simulation.
-		FString Text;
-		const FString Path = Wb::DataDir() / TEXT("content") / TEXT("maps") / (MapName + TEXT(".wbmap"));
-		std::string Err;
-		if (!FFileHelper::LoadFileToString(Text, *Path) || !LoadContent(false) || !Sim->LoadMapText(TCHAR_TO_UTF8(*Text), Err))
+		// The game's own map: read from the one simulation, the bridge's. Its thread steps the world.
+		Sim = MakeUnique<FWbRailSim>();
+		GameSim->AttachRail(*Sim);
+		if (!Sim->IsAttached())
 		{
-			UE_LOG(LogWb, Warning, TEXT("LogWb: rail: map %s not loaded (%s): no railway"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+			UE_LOG(LogWb, Warning, TEXT("LogWb: rail: the game's simulation could not be read: no railway"));
 			Sim.Reset();
 		}
 		else
 		{
-			double GameSpeed = 1.0;
-			if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Speed = GameSpeed; }
+			Bridge = GameSim;
 		}
 	}
 	if (!Sim) { return false; }
@@ -385,16 +385,27 @@ bool AWbRailWorld::BuildRailway(const FString& MapName)
 	// The close shots stand a tripod on the ballast: the camera may come nearer the ground than a player's.
 	if (!ShotName.IsEmpty() && ShotName != TEXT("curve") && !FWbTune::Get().Has(TEXT("cam.clearance"))) { FWbTune::Get().Set(TEXT("cam.clearance"), TEXT("0.35")); }
 	WarpTicks = FMath::Max<int64>(0, FMath::RoundToInt64(Warp * 30.0));
-	if (WarpTicks > 0) { Sim->Step(int(WarpTicks)); }
+	if (WarpTicks > 0) { Sim->Step(int(WarpTicks)); }   // nobody's clock runs yet (the bridge starts after this)
 	std::vector<wb::Event> Events;
 	Sim->DrainEvents(Events);
+	if (const std::shared_ptr<const wb::Snapshot> Now = Sim->Snapshot()) { TickAtStart = Now->tick; }
 
 	FString RunMode;
 	FParse::Value(Cmd, TEXT("wbmode="), RunMode);
 	bWaitForSim = FApp::UseFixedTimeStep();
 	// A capture's clock starts with its first recorded frame, not while shaders and textures are still arriving.
 	bHoldForCapture = RunMode == TEXT("capture") && !ShotName.IsEmpty();
-	SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
+	if (Bridge)
+	{
+		// The game mode starts the bridge and moves its clock; -speed= is read there, -railspeed= here.
+		if (FParse::Value(Cmd, TEXT("railspeed="), Speed)) { Bridge->SetSpeed(Speed); }
+		Bridge->SetHold(bHoldForCapture);
+		if (AGameModeBase* GameMode = GetWorld()->GetAuthGameMode()) { AddTickPrerequisiteActor(GameMode); }
+	}
+	else
+	{
+		SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
+	}
 	bBuilt = true;
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
 	return !Snap->trains.empty();
@@ -415,16 +426,30 @@ void AWbRailWorld::Tick(float DeltaTime)
 		bTickOrderSet = true;
 	}
 	if (bHoldForCapture && IFileManager::Get().FileExists(*(Wb::OutDir() / TEXT("capture.mp4")))) { bHoldForCapture = false; }
-	const double Dt = bHoldForCapture ? 0.0 : double(DeltaTime) * Speed;
-	SimSeconds += Dt;
+	double Dt = 0.0;
+	if (Bridge)
+	{
+		// The game mode has moved the bridge's clock for this frame already (it ticks before this actor).
+		const double Now = Bridge->GetSimSeconds();
+		Dt = FMath::Max(Now - SimSeconds, 0.0);
+		SimSeconds = Now;
+		Bridge->SetHold(bHoldForCapture);
+	}
+	else
+	{
+		Dt = bHoldForCapture ? 0.0 : double(DeltaTime) * Speed;
+		SimSeconds += Dt;
+		SimThread.AdvanceTo(SimSeconds, bWaitForSim);
+	}
 	ShotSeconds += bHoldForCapture ? 0.0 : double(DeltaTime);
-	SimThread.AdvanceTo(SimSeconds, bWaitForSim);
 
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
 	if (Snap->map->track_revision != BuiltTrackRevision) { RebuildFromMap(*Snap); }
-	// One tick behind the simulation, so there are always two real states to blend between.
-	const double Alpha = FMath::Clamp(double(WarpTicks) + SimSeconds * 30.0 - (double(Snap->tick) - 1.0), 0.0, 1.0);
+	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
+	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
+	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
+		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
 
 	std::vector<wb::Event> Events;
@@ -434,6 +459,8 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
 	}
 	Lineside.Update(Trains, Dt);
+	if (!MapObjects.IsValid()) { MapObjects = AWbObjects::Get(this); }
+	if (AWbObjects* Objects = MapObjects.Get()) { Lineside.DriveMapSignals(Objects->GetMovingParts(), Trains); }
 
 	FVector CamPos = FVector::ZeroVector;
 	FRotator CamRot = FRotator::ZeroRotator;
@@ -460,14 +487,16 @@ void AWbRailWorld::Tick(float DeltaTime)
 	SumPose += Ts.PoseMs;
 	SumPush += Ts.PushMs;
 	SumSteam += Steam.GetUpdateMs();
-	SumTick += SimThread.GetAverageTickMs();
-	WorstTick = FMath::Max(WorstTick, SimThread.GetWorstTickMs());
+	const double TickMs = Bridge ? Bridge->GetAverageTickMs() : SimThread.GetAverageTickMs();
+	const double TickWorstMs = Bridge ? Bridge->GetWorstTickMs() : SimThread.GetWorstTickMs();
+	SumTick += TickMs;
+	WorstTick = FMath::Max(WorstTick, TickWorstMs);
 	LogClock += DeltaTime;
 	if (LogClock >= 5.0)
 	{
 		LogClock = 0.0;
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: t=%.1f s  %d trains, %d vehicles, %d instances; pose %.2f ms, push %.2f ms, steam %.2f ms (%d puffs), sim tick %.3f ms (worst %.2f)"),
-			SimSeconds + WarpTicks / 30.0, Ts.Trains, Ts.Vehicles, Ts.Instances, Ts.PoseMs, Ts.PushMs, Steam.GetUpdateMs(), Steam.NumPuffs(), SimThread.GetAverageTickMs(), SimThread.GetWorstTickMs());
+			SimSeconds + WarpTicks / 30.0, Ts.Trains, Ts.Vehicles, Ts.Instances, Ts.PoseMs, Ts.PushMs, Steam.GetUpdateMs(), Steam.NumPuffs(), TickMs, TickWorstMs);
 	}
 }
 

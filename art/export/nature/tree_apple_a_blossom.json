@@ -5,32 +5,33 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.1181,
-   -3.042,
-   1.8021
+   -2.6527,
+   -2.6305,
+   1.2587
   ],
   "max": [
-   2.7882,
-   2.8364,
-   5.0483
+   1.9842,
+   2.4491,
+   5.0095
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 15122,
+ "tris": 13350,
  "materials": [
   "foliage_apple_blossom"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 7626624,
+ "textures": 1,
+ "bytes": 3180996,
  "problems": [],
- "notes": "Spring blossom: white-pink drifts that sit just proud of the foliage, with gaps where the green shows through. Show it in spring together with the foliage; hide it otherwise. Vertex colour as the foliage.",
+ "notes": "Spring blossom: real flower clusters as opaque geometry cut to photographed outlines, on the spur tips, in drifts bough by bough. Show it in spring together with the foliage (thin the foliage a little then); hide it otherwise. Vertex colour as the foliage.",
  "part_of": "tree_apple_a_wood",
  "kind": "foliage",
  "tree": "tree_apple_a",
  "species": "apple",
  "evergreen": false,
- "height": 4.98,
- "crown_width": 5.93
+ "height": 5.05,
+ "crown_width": 4.99,
+ "leaves": 22532
 }

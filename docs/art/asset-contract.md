@@ -161,9 +161,15 @@ ceilings: hero locomotive 250k triangles, coach 150k (bogies included), wagon 80
 figure or animal 3k. Curved surfaces must not show facets at 10 m. No interior faces, no
 overlapping coplanar faces (they flicker), closed where it can be seen.
 
-Trees: the trunk and branch structure is one mesh (`tree_x_wood`), the foliage is a separate
-part (`tree_x_foliage`, kind `foliage`) made of **opaque sculpted masses with a leafy surface**,
-not alpha cards. Winter shows the bare wood, so the branches must hold up on their own.
+Trees are real trees (see `docs/art/review/flora/README.md`): `<id>_wood` is the trunk, limbs,
+branches and twigs, and must hold up on its own because winter shows it bare; `<id>_foliage` is
+a separate part of kind `foliage` on the same origin, made of real leaves and sprigs as **opaque
+geometry cut to the leaf outline** from photographs, never sculpted masses and never large
+alpha-masked cards. Apples and flowering bushes add `<id>_blossom`. Tens to a few hundred
+thousand triangles per tree is normal; the 40k guideline does not apply to them. Vertex colour
+RGB carries occlusion and a little per-bough tint, A is wind sway (0 at the trunk, 1 at leaf
+tips); UV1 carries a random number per leaf (u) and per bough (v) for leaf fall. The importer
+sets Nanite "Preserve Area" on every mesh with a `foliage_` slot.
 
 ## Review images
 

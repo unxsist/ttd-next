@@ -7,7 +7,7 @@
   "min": [
    -1.33,
    -4.77,
-   0.1292
+   0.125
   ],
   "max": [
    1.33,
@@ -222,39 +222,48 @@
    0.8,
    -4.36,
    1.547
+  ],
+  "soot_cab": [
+   0.0,
+   3.25,
+   3.85
   ]
  },
- "tris": 61022,
+ "tris": 131692,
  "materials": [
   "m_paint_green",
   "m_paint_black",
   "m_lining",
+  "m_paint_scale",
+  "m_paint_black_matt",
   "nosnow_steel",
   "m_brass",
   "m_copper",
   "nosnow_interior",
   "glass_window",
-  "m_wood",
+  "m_wood_dark",
   "nosnow_black",
   "emit_firebox",
   "m_paint_red",
-  "emit_lamp"
+  "emit_lamp",
+  "m_coal",
+  "m_coal_bright"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4067624,
+ "bytes": 12013132,
  "problems": [],
  "notes": "4-4-0, outside cylinders. Sides: left = -X, right = +X (the contract example's meaning; with the nose at -Y, -X is the crew's right hand). Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s is at angle a + phase_deg(s), measured from straight down towards +Y. Driver wheelset meshes are modelled at a = 0: -X pin straight down, +X pin 90 deg ahead. coupling_rod: origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)), never rotates. crosshead: exact slide along Y = r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)) with L = rod_length (the contract's r sin() is the first-order term; the exact form keeps the big end on the pin). connecting_rod: origin = small end, modelled pointing +Y; move it with the crosshead and pitch it about X so its far end (at +length) meets the pin: pitch = asin(-r cos(a+p) / L) upward for positive. bogie: yaws about Z at its origin; its two wheelsets are listed under it, positions relative to the bogie. Materials are flat PBR factors per slot (see material_params); slot names are shared by the whole fleet. No textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 9.6,
- "tris_all_parts_drawn": 107342,
+ "tris_all_parts_drawn": 181440,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
-    0.008,
-    0.0762,
-    0.0252
+    0.0056,
+    0.0423,
+    0.0176
    ],
-   "roughness": 0.3,
+   "roughness": 0.27,
    "metallic": 0.0
   },
   "m_paint_black": {
@@ -268,11 +277,29 @@
   },
   "m_lining": {
    "base_color_linear": [
-    0.7605,
-    0.4452,
-    0.0513
+    0.6038,
+    0.4125,
+    0.107
    ],
    "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_paint_scale": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
    "metallic": 0.0
   },
   "nosnow_steel": {
@@ -320,13 +347,13 @@
    "roughness": 0.06,
    "metallic": 0.0
   },
-  "m_wood": {
+  "m_wood_dark": {
    "base_color_linear": [
-    0.2086,
-    0.0976,
-    0.0369
+    0.0423,
+    0.0232,
+    0.013
    ],
-   "roughness": 0.7,
+   "roughness": 0.72,
    "metallic": 0.0
   },
   "nosnow_black": {
@@ -365,11 +392,29 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.16,
+   "metallic": 0.0
+  },
   "nosnow_wheel_green": {
    "base_color_linear": [
-    0.008,
-    0.0762,
-    0.0252
+    0.0056,
+    0.0423,
+    0.0176
    ],
    "roughness": 0.34,
    "metallic": 0.0
@@ -418,5 +463,144 @@
    "wheelbase": 2.2
   }
  ],
- "rigid_span": 5.8
+ "rigid_span": 5.8,
+ "age": 0.35,
+ "surfaces": {
+  "m_paint_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_interior": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "loco_express_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 96.5,
+  "coverage": 0.572,
+  "area_m2": 257.53,
+  "borrowed_faces": 27872,
+  "seconds": 29.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.421,
+   0.091,
+   0.145,
+   0.226
+  ]
+ }
 }

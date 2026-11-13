@@ -5,26 +5,26 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.584,
-   -0.6923,
-   0.0
+   -0.9205,
+   -0.7073,
+   -0.0017
   ],
   "max": [
-   0.601,
-   0.7199,
-   0.5621
+   0.9205,
+   0.7073,
+   1.0646
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 644,
+ "tris": 2002,
  "materials": [
-  "foliage_grass",
-  "foliage_petal"
+  "foliage_herbs",
+  "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3553352,
+ "textures": 2,
+ "bytes": 1528740,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. Red poppies and blue cornflowers. foliage_petal is the flower heads: plain vertex colour, no season tint; hide with the season."
+ "notes": "Ground cover clump for the engine to scatter near the camera: a nettle bed with broad dock leaves and red campion. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

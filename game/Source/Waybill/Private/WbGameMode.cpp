@@ -9,6 +9,7 @@
 #include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -155,7 +156,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
 	// -gallery or -gallery=<id prefix>: the imported assets in rows on flat grass, for review.
 	FString GalleryFilter;
-	const bool bGallery = FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
+	// -wxscene: the weathering proof (WbWeather.h), on the same flat grass.
+	const bool bProof = FParse::Param(Cmd, TEXT("wxscene"));
+	const bool bGallery = bProof || FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
 	// The simulation's map, or the stand-in when it cannot be loaded (or with -standin).
 	TSharedPtr<FWbMapData> MapPtr;
 	TFunction<double(double, double)> CoreHeight;
@@ -206,7 +209,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	if (bGallery)
 	{
 		FString Shots;
-		Objects->Build(AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
+		Objects->Build(bProof ? WbWeather::ProofScene(Shots) : AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
 		Wb::ShotListOverride() = Wb::OutDir() / TEXT("gallery-shots.txt");
 		FFileHelper::SaveStringToFile(Shots, *Wb::ShotListOverride());
 	}
@@ -216,14 +219,10 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		AWbObjects::AddBackdropTrees(*Map, Placements);
 		Objects->Build(Placements, Terrain);
 	}
-	// >>> rail (second engineer): track, structures, lineside, trains and steam. For a map loaded above the
-	// railway reads the same map file into the rail simulation (it runs in step with the bridge's); it then
-	// draws the trains, and AWbTrains only answers the follow camera.
-	{
-		FString RailMap = TEXT("hollowbrook");
-		FParse::Value(Cmd, TEXT("map="), RailMap);
-		if (!bGallery && Rail->BuildRailway(GetSim() ? RailMap : FString())) { FCommandLine::Append(TEXT(" -notrains")); }
-	}
+	// >>> rail: track, structures, lineside, trains and steam. For a map loaded above the railway reads the
+	// bridge's simulation (one world, stepped by the bridge); it then draws the trains, and AWbTrains only
+	// answers the follow camera. Before Bridge->Start(): a rail shot may run the world on to its moment.
+	if (!bGallery && Rail->BuildRailway(GetSim())) { FCommandLine::Append(TEXT(" -notrains")); }
 	// <<< rail
 	if (FWbSimBridge* Bridge = GetSim())
 	{
@@ -234,6 +233,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Bridge->SetSpeed(GameSpeed); }
 		Bridge->Start();
 	}
+	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 

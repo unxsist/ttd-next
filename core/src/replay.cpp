@@ -36,8 +36,21 @@ bool replay_parse(std::string_view text, Replay& out, std::string* err) {
             c.company = static_cast<u8>(company);
             for (std::size_t i = 0; i < 6; ++i)
                 if (!parse_i32(ln[4 + i], c.a[i])) return text_error(err, ln.line_no, "cmd needs six integer arguments");
-            const std::string_view t = ln[10];
-            for (std::size_t i = 0; i < t.size() && i + 1 < sizeof(c.text); ++i) c.text[i] = t[i];
+            // Then the text, when the command has one, and "ext" with the numbers of its list.
+            std::size_t at = 10;
+            if (!(ln[at] == "ext" && ln.size() > at + 1)) {
+                const std::string_view t = ln[at];
+                for (std::size_t i = 0; i < t.size() && i + 1 < sizeof(c.text); ++i) c.text[i] = t[i];
+                ++at;
+            }
+            if (at < ln.size()) {
+                if (ln[at] != "ext") return text_error(err, ln.line_no, "cmd: expected 'ext' before the list");
+                for (std::size_t i = at + 1; i < ln.size(); ++i) {
+                    i32 v = 0;
+                    if (!parse_i32(ln[i], v)) return text_error(err, ln.line_no, "cmd: bad number in the list");
+                    c.ext.push_back(v);
+                }
+            }
             if (!out.commands.empty() && out.commands.back().tick > c.tick) return text_error(err, ln.line_no, "commands must be in tick order");
             out.commands.push_back(c);
         } else if (k == "check" || k == "end") {
@@ -88,6 +101,13 @@ void replay_write(const Replay& rp, std::string& out) {
         if (c.text[0] != 0) {
             out += " ";
             append_quoted(out, c.text);
+        }
+        if (!c.ext.empty()) {
+            out += " ext";
+            for (const i32 v : c.ext) {
+                out += " ";
+                append_int(out, v);
+            }
         }
         out += "\n";
     }

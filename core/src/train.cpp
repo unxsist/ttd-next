@@ -419,6 +419,10 @@ void train_step(World& w, u32 index) {
         return;
     }
     if (t.state == TrainState::Turning) {
+        if (t.at_stop) { // people board while the engine runs round
+            ++t.stood;
+            if (t.stood % static_cast<u32>(balance::kLoadStep) == 0) train_exchange(w, index);
+        }
         if (t.turn_left > 0) --t.turn_left;
         if (t.turn_left == 0) finish_turn(w, index);
         return;
@@ -438,6 +442,14 @@ void train_step(World& w, u32 index) {
     if (t.state == TrainState::Dwelling) {
         ++t.stood;
         if (t.at_stop && t.stood % static_cast<u32>(balance::kLoadStep) == 0) train_exchange(w, index);
+        if (blocks && has_line && t.at_stop && t.stood == 1 && t.leg_count == 0) {
+            // Just arrived. If its next stop lies behind it, it changes ends now, while the
+            // passengers board, and not after the whistle.
+            i64 forward = -1;
+            const bool planned = train_plan_leg(w, index, &forward);
+            if (try_turn(w, index, planned ? forward : -1)) return;
+            train_reset_route(w, index); // the way out is planned afresh when it is ready to leave
+        }
         if (t.auto_dwell) {
             // No booked time: it leaves when loading is done, and never stands longer than the limit.
             t.reason = WaitReason::Loading;

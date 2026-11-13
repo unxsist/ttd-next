@@ -7,6 +7,11 @@
 
 namespace wb::balance {
 
+// ---- Money -----------------------------------------------------------------
+// What a new company starts with (the Cozy tier). The sum behind it is in docs/core/api.md,
+// "Starting money": about three times what a first line between two towns costs.
+constexpr i64 kStartMoney = 150000;
+
 // ---- Time ------------------------------------------------------------------
 constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them

@@ -75,7 +75,7 @@ def build_body(seed=3):
     for s in AXLES:
         yc = Y(s)
         o += rs.both(rs.plate(rs.arc(yc, R_W, R_W + 0.008, -17, 17, 6) + rs.arc(yc, R_W, R_W + 0.08, 17, -17, 6), 0.10, NB, "+X", 0.80, name="brake_block", part="brakes", chamfer=0.008))
-        o += rs.both(rs.bar([(0.75, yc + R_W + 0.045, 0.24), (0.75, yc + R_W + 0.04, 0.96)], 0.028, 0.045, NB, 0.004, "brake_hanger", "brakes", up=(1, 0, 0)))
+        o += rs.both(rs.bar([(0.75, yc + R_W + 0.045, 0.24), (0.75, yc + R_W + 0.04, Z_RP - 0.03)], 0.028, 0.045, NB, 0.004, "brake_hanger", "brakes", up=(1, 0, 0)))
         o.append(rs.tube([(-0.80, yc + R_W + 0.045, 0.25), (0.80, yc + R_W + 0.045, 0.25)], 0.028, NB, 8, name="brake_beam", part="brakes"))
     for sx in (-1, 1):
         o.append(rs.bar([(sx * 0.30, Y(0.5), 0.25), (sx * 0.30, Y(AXLES[2]) + R_W + 0.045, 0.25)], 0.016, 0.05, NB, 0.003, "brake_pull_rod", "brakes"))
@@ -194,13 +194,13 @@ def tell_story(objs):
         story.mark(p, story.wash(zt, Z_RP + 0.05, "water_stain", 1.4, seed=k, strength=0.75, sign=sg), damp)
         for j, (s_, ln_, wd) in enumerate(((5.02, 0.75, 0.014), (5.22, 1.0, 0.022), (5.38, 0.55, 0.012), (5.55, 0.9, 0.018), (5.80, 0.65, 0.014))):
             story.mark(p, story.run_down_flat(Y(s_) + 0.02 * k, zt, ln_ * 1.1, wd * 2.5, 0.06, seed=j + 3 * k, strength=0.8, sign=sg), damp)
-            story.deposit(p, story.run_down_flat(Y(s_) + 0.02 * k, zt, ln_, wd, 0.02, seed=j + 3 * k, strength=1.0, sign=sg), lime, thr=0.3)
+            story.deposit(p, story.run_down_flat(Y(s_) + 0.02 * k, zt, ln_ * 0.8, wd * 1.5, 0.035, seed=j + 3 * k, strength=0.75, sign=sg), (0.40, 0.40, 0.37), thr=0.25)
     back = MARKED.get("back")
     if back:
         story.mark(back, story.wash(zt, Z_RP + 0.05, "water_stain", 1.4, seed=5, strength=0.8, lateral=0), damp)
         for j, (x_, ln_, wd) in enumerate(((-0.52, 0.6, 0.014), (-0.2, 1.0, 0.024), (0.05, 0.7, 0.016), (0.33, 0.95, 0.02), (0.6, 0.5, 0.012))):
             story.mark(back, story.run_down_flat(x_, zt, ln_ * 1.1, wd * 2.5, 0.06, seed=j + 9, strength=0.8, lateral=0), damp)
-            story.deposit(back, story.run_down_flat(x_, zt, ln_, wd, 0.02, seed=j + 9, strength=1.0, lateral=0), lime, thr=0.3)
+            story.deposit(back, story.run_down_flat(x_, zt, ln_ * 0.8, wd * 1.5, 0.035, seed=j + 9, strength=0.75, lateral=0), (0.40, 0.40, 0.37), thr=0.25)
     by = {}
     for o in objs:
         by.setdefault(o.name, o)
@@ -227,8 +227,9 @@ def main():
     meshes, entries = build_parts()
     rep = None
     if "noreport" not in args:
-        rep = kit.report(ID, body_objs, meshes, entries, budget=80000)
+        rep = kit.report(ID, body_objs, meshes, entries, budget=150000)      # the contract has no tender line; this one is half of the hero
     tell_story(body_objs)
+    story.oil_running_gear(meshes, R_W)
     body = rs.finish(body_objs, ID)
     kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args, soot=kit.soot_from(-L / 2 - 1.0, z_min=2.3, reach=6.0, amount=0.2), age=AGE,
                        mask_size=2048)

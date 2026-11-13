@@ -274,7 +274,7 @@ def _lump_units(r, count=12):
     return units
 
 
-def coal_lumps(spots, seed=1, name="coal_lumps", part=None, bright=0.3, slots=("m_coal", "m_coal_bright")):
+def coal_lumps(spots, seed=1, name="coal_lumps", part=None, bright=0.2, slots=("m_coal", "m_coal_bright")):
     """Loose lumps of coal: spots = [(x, y, z, size)], each lying on z. Broken, cleaved pieces; about a third of their faces
     are the bright glassy bands of the seam (slot m_coal_bright), which is what makes coal glint in the sun."""
     r = np.random.RandomState(seed)
@@ -305,14 +305,16 @@ def coal_load(x0, x1, y0, y1, z_base, height, seed=1, name="coal", tilt=0.0, lum
         mound = np.clip(1 - 0.75 * u ** 2, 0, 1) * np.clip(1 - 0.55 * np.abs(v) ** 2.2, 0, 1)
         return z_base + height * (0.35 + 0.65 * mound) * (1 + tilt * v)
 
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromPolygons([tuple(v.co) for v in base.data.vertices], [tuple(p.vertices) for p in base.data.polygons])
     n = int((x1 - x0) * (y1 - y0) * density)
     spots = []
     for _ in range(n):
         x, y = r.uniform(x0 + 0.04, x1 - 0.04), r.uniform(y0 + 0.04, y1 - 0.04)
         sz = float(np.clip(r.lognormal(math.log(lump[0] * 1.5), 0.42), lump[0], lump[1])) * 0.62
-        e = min(x - x0, x1 - x, y - y0, y1 - y)
-        z = float(hz(x, y)) - 0.03 + r.uniform(-0.02, 0.05) - (edge_drop * max(0.0, 1 - e / 0.25))
-        spots.append((x, y, z, sz))
+        hit = bvh.ray_cast(Vector((x, y, z_base + height * 3.0 + 1.0)), Vector((0.0, 0.0, -1.0)))
+        zb = float(hit[0].z) if hit[0] is not None else float(hz(x, y)) - 0.05
+        spots.append((x, y, zb - sz * r.uniform(0.25, 0.5), sz))      # every lump sunk into the bed it lies on
     lumps = coal_lumps(spots, seed + 3, name + "_lumps", name)
     return rs.join([base, lumps], name)
 

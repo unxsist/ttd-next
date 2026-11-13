@@ -19,6 +19,8 @@ from lib import shapes  # noqa: E402
 import rs  # noqa: E402
 import standards as S  # noqa: E402
 import kit  # noqa: E402
+import fit  # noqa: E402
+import story  # noqa: E402
 import loco_express_a as ex  # noqa: E402  (the lamp, the saddle bend)
 
 ID = "loco_tank_a"
@@ -47,6 +49,9 @@ S_CHIM, S_DOME = 1.35, 3.60
 S_BEAM0 = S.BUFFER_CLEAR + S.BUFFER_LENGTH
 S_BEAM1 = L - S_BEAM0
 K, NB, ST, RD, BR = "m_paint_black", "nosnow_black", "nosnow_steel", "m_paint_red", "m_brass"
+KM = "m_paint_black_matt"
+AGE = 0.75                       # suggested weathering age: the goods engine is the worst kept thing on the line
+MARKED = {}
 
 
 def red_line(inset=0.055):
@@ -82,9 +87,9 @@ def build_body(seed=5):
     # ---- smokebox, door, saddle, chimney
     y0, y1 = Y(S_SB0), Y(S_SB1)
     R = R_SMOKE
-    o.append(rs.revolve([(0, y0 + 0.02), (R - 0.12, y0 + 0.02), (R - 0.12, y0), (R - 0.012, y0), (R, y0 + 0.012), (R, y1 - 0.01), (R - 0.01, y1), (0, y1)], "Y", (0, 0, Z_B), 64, K, "smokebox"))
+    o.append(rs.revolve([(0, y0 + 0.02), (R - 0.12, y0 + 0.02), (R - 0.12, y0), (R - 0.012, y0), (R, y0 + 0.012), (R, y1 - 0.01), (R - 0.01, y1), (0, y1)], "Y", (0, 0, Z_B), 64, KM, "smokebox"))
     yd = y0 - 0.09
-    o.append(rs.revolve([(0, yd), (0.18, yd + 0.004), (0.36, yd + 0.024), (0.48, yd + 0.055), (0.53, yd + 0.085), (0.545, yd + 0.10), (0.535, yd + 0.115), (0, yd + 0.115)], "Y", (0, 0, Z_B), 56, K, "smokebox_door"))
+    o.append(rs.revolve([(0, yd), (0.18, yd + 0.004), (0.36, yd + 0.024), (0.48, yd + 0.055), (0.53, yd + 0.085), (0.545, yd + 0.10), (0.535, yd + 0.115), (0, yd + 0.115)], "Y", (0, 0, Z_B), 56, KM, "smokebox_door"))
     pts, nrm = [], []
     for i in range(34):
         a = 2 * math.pi * (i + 0.5) / 34
@@ -96,7 +101,7 @@ def build_body(seed=5):
             if math.sin(a) > -0.84:
                 pts.append((R * math.cos(a), yy, Z_B + R * math.sin(a)))
                 nrm.append((math.cos(a), 0, math.sin(a)))
-    o.append(rs.studs(pts, nrm, 0.011, 0.007, K, "smokebox_rivets"))
+    o.append(rs.studs(pts, nrm, 0.011, 0.007, KM, "smokebox_rivets"))
     o.append(rs.revolve([(0, yd - 0.05), (0.02, yd - 0.05), (0.028, yd - 0.04), (0.028, yd - 0.018), (0.046, yd - 0.01), (0.046, yd + 0.004), (0, yd + 0.004)], "Y", (0, 0, Z_B), 14, ST, "door_dart", "door_furniture"))
     for ang, ln_, yy in ((-90.0, 0.19, yd - 0.02), (-28.0, 0.17, yd - 0.036)):
         a = math.radians(ang)
@@ -113,7 +118,7 @@ def build_body(seed=5):
     prof = [(0, z0 - 0.14), (0.31, z0 - 0.14), (0.305, z0 + 0.004), (0.26, z0 + 0.03), (0.21, z0 + 0.08), (0.185, z0 + 0.15), (0.176, z0 + 0.23), (0.172, z0 + 0.52), (0.172, z0 + 0.60), (0.186, z0 + 0.61),
             (0.194, z0 + 0.625), (0.206, z0 + 0.67), (0.228, z0 + 0.735), (0.254, z0 + 0.79), (0.266, z0 + 0.825), (0.264, z0 + 0.848), (0.25, z0 + 0.86), (0.23, z0 + 0.862), (0.188, z0 + 0.854),
             (0.16, z0 + 0.79), (0.152, z0 + 0.30), (0, z0 + 0.30)]
-    c = rs.revolve(prof, "Z", (0, yc, 0), 44, K, "chimney")
+    c = rs.revolve(prof, "Z", (0, yc, 0), 44, KM, "chimney")
     ex._saddle(c, Z_B, R_SMOKE, z0, z0 + 0.13)
     rs.paint(c, "m_copper", lambda C, N: (C[:, 2] > z0 + 0.605) & ((np.hypot(C[:, 0], C[:, 1] - yc) > 0.172) | (C[:, 2] > z0 + 0.845)))
     o.append(c)
@@ -145,8 +150,13 @@ def build_body(seed=5):
     anchors["whistle"] = (0, yw, zt + 0.38)
     # ---- side tanks: lined, a rounded front top corner, a brass filler lid, a handrail along the top
     yt0, yt1 = Y(S_TANK0), Y(S_TANK1)
-    tank = rs.plate([(yt0, Z_RP - 0.012, 0.0), (yt1 + 0.01, Z_RP - 0.012, 0.0), (yt1 + 0.01, Z_TANK, 0.0), (yt0, Z_TANK, 0.14)], X_SIDE - 0.70, K, "+X", X_SIDE, lines=red_line(), name="tank", chamfer=0.01)
-    o += rs.both(tank)
+    tank = rs.plate([(yt0, Z_RP - 0.012, 0.0), (yt1 + 0.01, Z_RP - 0.012, 0.0), (yt1 + 0.01, Z_TANK, 0.0), (yt0, Z_TANK, 0.14)], X_SIDE - 0.70, K, "+X", X_SIDE, lines=red_line(), name="tank", chamfer=0.01, grid=0.12)
+    fit.refine(tank, (X_SIDE - 0.02, yt0 + 0.22, 0), (X_SIDE + 0.02, yt0 + 0.95, 4), 0.017, axes=(1,))
+    tanks = rs.both(tank)
+    o += tanks
+    MARKED["tanks"] = tanks
+    pts = fit.row((X_SIDE, yt0 + 0.16, Z_TANK - 0.035), (X_SIDE, yt1 - 0.04, Z_TANK - 0.035), 0.075) + fit.row((X_SIDE, yt0 + 0.03, Z_RP + 0.10), (X_SIDE, yt0 + 0.03, Z_TANK - 0.16), 0.075)
+    o += rs.both(fit.rivets(pts, (1, 0, 0), 0.008, K, "tank_rivets_top", "tank_rivets"))
     lid = rs.revolve([(0, Z_TANK - 0.02), (0.15, Z_TANK - 0.02), (0.15, Z_TANK + 0.035), (0.135, Z_TANK + 0.05), (0.05, Z_TANK + 0.062), (0.03, Z_TANK + 0.064), (0.03, Z_TANK + 0.09), (0, Z_TANK + 0.092)], "Z",
                      (0.95, yt0 + 0.55, 0), 20, BR, "tank_lid")
     o += rs.both(lid)
@@ -175,7 +185,7 @@ def build_body(seed=5):
     outer = rs.arc(0, zc, Rr + 0.05, a0, a1, 20)
     inner = rs.arc(0, zc, Rr + 0.004, a1, a0, 20)
     out = [(outer[0][0], outer[0][1], 0.012)] + outer[1:-1] + [(outer[-1][0], outer[-1][1], 0.012), (inner[0][0], inner[0][1], 0.012)] + inner[1:-1] + [(inner[-1][0], inner[-1][1], 0.012)]
-    o.append(rs.plate(out, (S_DOOR1 - S_CAB0) + 0.30, K, "-Y", Y(S_CAB0 - 0.12), name="cab_roof", chamfer=0.008))
+    o.append(rs.plate(out, (S_DOOR1 - S_CAB0) + 0.30, KM, "-Y", Y(S_CAB0 - 0.12), name="cab_roof", chamfer=0.008))
     for sx in (-1, 1):
         a = math.radians(90 - sx * (ha - 6.0))
         o.append(rs.bar([((Rr + 0.056) * math.cos(a), Y(S_CAB0 - 0.09), zc + (Rr + 0.056) * math.sin(a)), ((Rr + 0.056) * math.cos(a), Y(S_DOOR1 + 0.15), zc + (Rr + 0.056) * math.sin(a))], 0.026, 0.02, K, 0.004,
@@ -183,7 +193,8 @@ def build_body(seed=5):
     for s_ in (S_DOOR0 - 0.045, S_DOOR1 + 0.045):
         hr = rs.tube([(X_SIDE - 0.03, Y(s_), Z_RP + 0.18), (X_SIDE + 0.045, Y(s_), Z_RP + 0.18), (X_SIDE + 0.045, Y(s_), Z_RP + 1.25), (X_SIDE - 0.03, Y(s_), Z_RP + 1.25)], S.HANDRAIL_R, ST, 8, fillet=0.035, name="door_handrail")
         o += rs.both(hr)
-    o.append(rs.box(-X_SIDE + 0.02, X_SIDE - 0.02, Y(S_CAB0 + 0.02), Y(S_DOOR1) + 0.006, Z_RP - 0.005, Z_RP + 0.04, "m_wood", 0.006, "cab_floor"))
+    o.append(rs.box(-X_SIDE + 0.02, X_SIDE - 0.02, Y(S_CAB0 + 0.02), Y(S_DOOR1) + 0.006, Z_RP - 0.005, Z_RP + 0.04, "m_wood_dark", 0.006, "cab_floor"))
+    o.append(fit.spill(-0.7, 0.7, Y(S_CAB0 + 0.35), Y(S_DOOR1) - 0.05, Z_RP + 0.042, 40, seed=seed + 2, size=(0.012, 0.05), name="floor_coal"))
     # backhead with a glow
     ybk = Y(S_CAB0 + 0.03)
     o.append(rs.revolve([(0, 0.0), (R_BOILER + 0.03, 0.0), (R_BOILER + 0.03, 0.05), (R_BOILER, 0.07), (0, 0.07)], "Y", (0, ybk, Z_B), 40, K, "backhead"))
@@ -194,16 +205,23 @@ def build_body(seed=5):
     # ---- bunker with a flared top and coal
     ybn0, ybn1 = Y(S_DOOR1), Y(S_BUNK1)
     plan = [(-X_SIDE, ybn0, 0.01), (X_SIDE, ybn0, 0.01), (X_SIDE, ybn1, 0.20), (-X_SIDE, ybn1, 0.20)]
-    o.append(rs.plate(plan, Z_BUNK - (Z_RP - 0.012), K, "+Z", Z_BUNK, name="bunker", chamfer=0.006, corner_n=8))
+    o.append(rs.plate(plan, Z_BUNK - (Z_RP - 0.012), KM, "+Z", Z_BUNK, name="bunker", chamfer=0.006, corner_n=8, edge_slot=K))
     path = [(q[0], q[1], Z_BUNK - 0.03) for q in rs._round(plan, 8, lambda r: r)]
     sec = [(0.0, 0.0), (0.024, 0.0), (0.024, 0.115), (0.004, 0.165), (-0.04, 0.17), (-0.046, 0.152), (-0.012, 0.142), (0.0, 0.09)]
     cop = shapes.sweep(sec, path, name="bunker_coping", mat=K, part="bunker_coping", closed_path=True, up=(0, 0, 1))
     rs.recalc(cop)
     rs.sharp(cop, 40.0)
     o.append(cop)
-    o += rs.both(rs.plate(rs.rect(ybn0 + 0.04, Z_RP + 0.03, ybn1 - 0.20, Z_BUNK - 0.042), 0.02, K, "+X", X_SIDE + 0.004, lines=red_line(), name="bunker_panel", part="bunker_panels", chamfer=0.003))
+    bp = rs.plate(rs.rect(ybn0 + 0.04, Z_RP + 0.03, ybn1 - 0.20, Z_BUNK - 0.042), 0.02, K, "+X", X_SIDE + 0.004, lines=red_line(), name="bunker_panel", part="bunker_panels", chamfer=0.003, grid=0.10)
+    fit.wave_plate(bp, 0, 0.0025, seed=31)
+    fit.dent(bp, (X_SIDE + 0.004, ybn1 - 0.55, Z_RP + 0.55), 0.24, -0.016, (1, 0, 0))      # the coal stage again
+    bps = rs.both(bp)
+    o += bps
+    MARKED["bunker"] = bps
+    pts = fit.row((X_SIDE + 0.004, ybn0 + 0.07, Z_RP + 0.052), (X_SIDE + 0.004, ybn1 - 0.23, Z_RP + 0.052), 0.075) + fit.row((X_SIDE + 0.004, ybn0 + 0.07, Z_BUNK - 0.064), (X_SIDE + 0.004, ybn1 - 0.23, Z_BUNK - 0.064), 0.075)
+    o += rs.both(fit.rivets(pts, (1, 0, 0), 0.0075, K, "bunker_rivets"))
     o.append(rs.plate(rs.rect(-X_SIDE + 0.20, Z_RP + 0.03, X_SIDE - 0.20, Z_BUNK - 0.042), 0.02, K, "+Y", ybn1 + 0.004, lines=red_line(), name="bunker_back", part="bunker_panels", chamfer=0.003))
-    o.append(rs.coal_heap(-X_SIDE + 0.03, X_SIDE - 0.03, ybn0 + 0.03, ybn1 - 0.03, Z_BUNK - 0.02, 0.36, seed, "coal", lump=0.10, tilt=-0.2))
+    o.append(fit.coal_load(-X_SIDE + 0.03, X_SIDE - 0.03, ybn0 + 0.03, ybn1 - 0.03, Z_BUNK - 0.02, 0.34, seed, "coal", tilt=-0.2, edge_drop=0.08))
     anchors["coal"] = (0, (ybn0 + ybn1) / 2, Z_BUNK + 0.4)
     # ---- steps under the doorway, sandboxes, clack valve pipe (one side), toolbox on the tank front (one side)
     for q in rs.steps(Y(S_DOOR0 - 0.02), Y(S_DOOR1 + 0.02), X_RP - 0.03, Z_RP - 0.03, name="cab_steps"):
@@ -222,9 +240,43 @@ def build_body(seed=5):
         blk = rs.plate(rs.arc(yc_, R_W, R_W + 0.008, 200, 160, 6) + rs.arc(yc_, R_W, R_W + 0.08, 160, 200, 6), 0.10, NB, "+X", 0.80, name="brake_block", part="brakes", chamfer=0.008, grid=0.0)
         o += rs.both(blk)
         o += rs.both(rs.bar([(0.75, yc_ - R_W - 0.05, R_W - 0.03), (0.75, yc_ - R_W - 0.035, Z_RP - 0.02)], 0.03, 0.05, NB, 0.004, "brake_hanger", "brakes", up=(1, 0, 0)))
+    for s in AXLES:
+        yc_ = Y(s)
+        for q in fit.leaf_spring_under(yc_, 0.60, 0.634, 0.9, 7, 0.07, 0.06, name="driver_spring", link_to=0.66):
+            o += rs.both(q)
+        yk = yc_ - R_W - 0.05
+        o += rs.both(rs.bar([(0.75, yk + 0.005, R_W - 0.05), (0.745, yk, 0.32)], 0.028, 0.045, NB, 0.004, "brake_link", "brakes", up=(1, 0, 0)))
+        o.append(rs.tube([(-0.80, yk, 0.32), (0.80, yk, 0.32)], 0.03, NB, 10, name="brake_beam", part="brakes"))
+    for sx in (-1, 1):
+        o.append(rs.bar([(sx * 0.36, Y(AXLES[0]) - R_W - 0.05, 0.32), (sx * 0.36, Y(7.6), 0.32)], 0.016, 0.05, NB, 0.003, "brake_pull_rod", "brakes"))
+    for sgn in (-1, 1):
+        o += fit.screw_coupling(sgn * (L / 2 - S.HOOK_REACH), S.COUPLER_Z - 0.038, sgn, "coupling_f" if sgn < 0 else "coupling_r")
+    anchors["soot_cab"] = (0, Y(S_CAB0) + 0.5, Z_CROWN + 0.25)
     anchors.update({"steam_left": (-0.45, yb0 + 0.25, 0.55), "steam_right": (0.45, yb0 + 0.25, 0.55), "coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z),
                     "cab": (0, Y((S_DOOR0 + S_DOOR1) / 2), Z_RP + 1.5)})
     return o, anchors
+
+
+def tell_story(objs):
+    """A goods engine nobody polishes: the tanks are overfilled at every water crane and the hard water dries white down their
+    sides; the bunker and the footplate are black with slack."""
+    lime = (0.52, 0.51, 0.47)
+    film = (0.16, 0.165, 0.155)
+    damp = (0.55, 0.55, 0.52)
+    yl = Y(S_TANK0) + 0.55
+    for k, tk in enumerate(MARKED.get("tanks", [])):
+        sg = 1 if k == 0 else -1
+        story.mark(tk, story.wash(Z_TANK, Z_RP + 0.05, "water_stain", 1.3, seed=k + 1, strength=0.7, sign=sg), damp)
+        for j, (dy, ln_, wd) in enumerate(((-0.20, 0.7, 0.018), (-0.05, 1.15, 0.03), (0.08, 0.85, 0.02), (0.24, 0.5, 0.014))):
+            story.deposit(tk, story.run_down_flat(yl + dy, Z_TANK - 0.01, ln_ * 1.1, wd * 2.4, 0.07, seed=j + 5 * k, strength=0.7, sign=sg), film, thr=0.16)
+            story.deposit(tk, story.run_down_flat(yl + dy, Z_TANK - 0.01, ln_, wd, 0.03, seed=j + 5 * k, strength=1.0, sign=sg), lime, thr=0.3)
+    for k, bp in enumerate(MARKED.get("bunker", [])):
+        story.mark(bp, story.wash(Z_BUNK, Z_RP + 0.2, "soot", 1.3, seed=k + 4, strength=0.7, sign=1 if k == 0 else -1), (0.25, 0.25, 0.26))
+    by = {}
+    for o in objs:
+        by.setdefault(o.name, o)
+    if by.get("running_plate"):
+        story.mark(by["running_plate"], lambda P, N: 0.5 * (N[:, 2] > 0.5), (0.5, 0.5, 0.5))
 
 
 def build_parts():
@@ -263,10 +315,15 @@ def main():
     rep = None
     if "noreport" not in args:
         rep = kit.report(ID, body_objs, meshes, entries, budget=150000)
+    tell_story(body_objs)
+    story.oil_running_gear(meshes, R_W, {"coupling_rod": [0.0, AXLES[1] - AXLES[0], AXLES[2] - AXLES[0]]})
     body = rs.finish(body_objs, ID)
-    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args, soot=kit.soot_from(Y(S_CHIM), z_min=2.4))
-    scene = [body] + kit.pose(meshes, entries, -35.0)
-    kit.review(ID, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
+    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args, soot=kit.soot_from(Y(S_CHIM), z_min=2.4, amount=0.5), age=AGE, mask_size=2048)
+    for o_ in [body] + list(meshes.values()):
+        o_.hide_render = True
+    if "noexport" not in args:
+        import stage
+        stage.review(ID, args, shots=("far", "near"), targets={"near": (-0.3, 0.0, 1.7), "macro": (-1.1, -1.2, 1.7)})
 
 
 if __name__ == "__main__":

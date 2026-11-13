@@ -579,6 +579,11 @@ void UWbUiSubsystem::UpdateLiveViews()
 		if (Id.FindChar(TEXT('@'), AtPos)) { Id = Id.Left(AtPos); }
 		if (Id.StartsWith(TEXT("extra"))) { Id = TEXT("e3"); }
 		const FWbVmVehicle* V = Ui->Model.Vehicle(Id);
+		if (!V || !V->bInWorld)
+		{
+			// STAND-IN: a vehicle the simulation does not run yet looks at the first train that exists.
+			for (const FWbVmVehicle& Other : Ui->Model.Vehicles) { if (Other.bInWorld) { V = &Other; break; } }
+		}
 		// A pan shot from the lineside: ahead of the engine, looking back along the train.
 		FVector Target = FVector(0.0, 0.0, 300.0), Dir = FVector::ForwardVector;
 		if (V && V->bInWorld) { Target = V->WorldPos + FVector(0.0, 0.0, 250.0); Dir = V->WorldDir; }
@@ -587,7 +592,7 @@ void UWbUiSubsystem::UpdateLiveViews()
 		C->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
 		// Budget: each view renders every LiveEvery-th frame, staggered so they never land on the same frame.
 		// A paused game stops live-view motion, not the interface.
-		const bool bDue = LiveEvery <= 1 || int32((Frame + uint64(Lives[i].Phase)) % uint64(LiveEvery)) == 0;
+		const bool bDue = LiveEvery == 1 || (LiveEvery > 1 && int32((Frame + uint64(Lives[i].Phase)) % uint64(LiveEvery)) == 0);   // 0: frozen
 		if (bDue && (!bPaused || Frame - Lives[i].LastAsked == 0) && !Ui->bFlatBackground) { C->CaptureScene(); }
 	}
 }
@@ -697,7 +702,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		{
 			FString K, V;
 			if (!A[i].Split(TEXT("="), &K, &V)) { continue; }
-			if (K == TEXT("every")) { LiveEvery = FMath::Max(1, FCString::Atoi(*V)); }
+			if (K == TEXT("every")) { LiveEvery = FMath::Max(0, FCString::Atoi(*V)); }
 			else if (K == TEXT("mode")) { LiveMode = FCString::Atoi(*V); }
 			else if (K == TEXT("res")) { LiveResolution = FMath::Clamp(FCString::Atof(*V), 0.1f, 2.0f); }
 			else if (K == TEXT("dist")) { LiveMaxDistance = FCString::Atof(*V); }

@@ -1,0 +1,102 @@
+# Spike 4: what a live view costs. Run on the packaged build over the real world:
+#   tools/ui/ue_run.sh live tools/ui/ue_scripts/live.txt --packaged
+# Each "perf <name> <seconds>" line measures frame, game thread, render thread and GPU time.
+# live every=N   each view renders every Nth frame (0 = frozen: the cost of the interface without the cameras)
+# live mode=0|1|2  full renderer | no Lumen, fog, AO, bloom, TSR | also no dynamic shadows
+# live res=R     render target size as a share of the widget's device size
+sim on
+theme dark
+wait 600
+hud off
+wait 30
+perf world_only 6
+hud on
+wait 30
+perf hud_only 6
+blur off
+wait 10
+perf hud_only_noblur 6
+blur on
+open lines
+open vehicle:e3
+open liveview:g7
+live every=0
+wait 40
+perf default_layout_frozen 6
+live every=2 mode=1
+wait 20
+perf default_layout 6
+shot live_default
+live every=1 mode=0
+wait 20
+perf default_layout_full_every1 6
+reset
+# ---- one small view (262 x 146) ----
+open liveview:e3
+live every=0
+wait 30
+perf small1_frozen 5
+live every=1 mode=0
+wait 20
+perf small1_full_every1 5
+live every=1 mode=1
+wait 20
+perf small1_light_every1 5
+live every=2 mode=1
+wait 20
+perf small1_light_every2 5
+live every=4 mode=1
+wait 20
+perf small1_light_every4 5
+# ---- three small views ----
+open liveview:g7
+open liveview:e4
+live every=0
+wait 30
+perf small3_frozen 5
+live every=1 mode=0
+wait 20
+perf small3_full_every1 5
+live every=1 mode=1
+wait 20
+perf small3_light_every1 5
+live every=2 mode=1
+wait 20
+perf small3_light_every2 5
+live every=4 mode=1
+wait 20
+perf small3_light_every4 5
+# ---- six views: three small, three large (378 x 178) ----
+open vehicle:e3:overview:pin:700:60
+open vehicle:g7:overview:pin:1090:60
+open vehicle:e4:overview:pin:1480:60
+live every=0
+wait 30
+perf six_frozen 5
+live every=1 mode=0
+wait 20
+perf six_full_every1 5
+live every=1 mode=1
+wait 20
+perf six_light_every1 5
+live every=2 mode=1
+wait 20
+perf six_light_every2 5
+shot live_six
+live every=4 mode=1
+wait 20
+perf six_light_every4 5
+live every=6 mode=1
+wait 20
+perf six_light_every6 5
+live every=2 mode=2
+wait 20
+perf six_lighter_every2 5
+live every=2 mode=1 res=0.5
+wait 20
+perf six_light_every2_half 5
+live every=2 mode=1 res=1 dist=600
+wait 20
+perf six_light_every2_dist600 5
+live every=2 mode=1 res=1 dist=0
+quit

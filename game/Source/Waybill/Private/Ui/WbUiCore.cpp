@@ -858,8 +858,11 @@ void FWbDraw::Flush(FSlateWindowElementList& Out, int32& Layer, const FVector2f&
 			}
 			if (RtW > 0 && RtH > 0)
 			{
+				// The blur pass draws with its own viewport; the scissor must lie inside it (as SBackgroundBlur clips to itself).
+				Out.PushClip(FSlateClippingZone(FSlateRect(FMath::Max(0.0f, X0) + Origin.X, FMath::Max(0.0f, Y0) + Origin.Y, X1 + Origin.X, Y1 + Origin.Y)));
 				FSlateDrawElement::MakePostProcessBlur(Out, ++Layer, Geo(X0, Y0, X1, Y1), FVector4f(float(Kernel), Computed, float(RtW), float(RtH)), Down,
 					FVector4f(Cmd.Radii.X * S, Cmd.Radii.Y * S, Cmd.Radii.Z * S, Cmd.Radii.W * S));
+				Out.PopClip();
 			}
 			break;
 		}

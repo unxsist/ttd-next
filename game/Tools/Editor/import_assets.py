@@ -165,6 +165,7 @@ def main():
             manifest = {}
     done = skipped = failed = 0
     mappings = {}
+    os.makedirs(os.path.dirname(MANIFEST), exist_ok=True)
     for category in sorted(os.listdir(EXPORT_DIR)):
         cat_dir = os.path.join(EXPORT_DIR, category)
         if not os.path.isdir(cat_dir):
@@ -193,6 +194,8 @@ def main():
             manifest[asset_id] = entry
             if fresh:
                 done += 1
+                if done % 8 == 0:      # a long import that is interrupted keeps what it did
+                    json.dump({"assets": manifest}, open(MANIFEST, "w"), indent=1)
                 slots = [str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials")]
                 log(f"imported {category}/{asset_id}: {mesh.get_num_triangles(0)} tris, slots {slots}, axes {axes['mapping'] if axes else '?'} (error {axes['error_cm'] if axes else '?'} cm)")
             else:

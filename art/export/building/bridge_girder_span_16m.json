@@ -1,0 +1,89 @@
+{
+ "id": "bridge_girder_span_16m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.7129,
+   -7.9728,
+   -0.6026
+  ],
+  "max": [
+   2.7121,
+   7.9728,
+   1.0516
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "joint_a": [
+   0.0,
+   -8.0,
+   -0.6
+  ],
+  "joint_b": [
+   0.0,
+   8.0,
+   -0.6
+  ]
+ },
+ "tris": 9390,
+ "materials": [
+  "m_iron_paint",
+  "m_iron",
+  "m_timber"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1412544,
+ "problems": [],
+ "notes": "Girder bridge, the 16 m span: origin at the middle of the module at deck level. Two riveted half-through plate girders (webs at x = +/-2.45, top at z = +1.05) with the track between them on a timber floor; they bear on the piers at z = -0.6. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "bridge_girder_span_16m_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 26.2,
+  "coverage": 0.377,
+  "area_m2": 575.3,
+  "borrowed_faces": 3504,
+  "seconds": 4.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.507,
+   0.113,
+   0.211,
+   0.276
+  ]
+ },
+ "bridge_kit": {
+  "kit": "girder",
+  "role": "span",
+  "clearance_m": [
+   0.9,
+   5.4
+  ],
+  "span_modules_m": [
+   16.0,
+   8.0
+  ],
+  "springing_z": -0.6,
+  "shaft_unit_m": 0.0,
+  "module_m": 16.0,
+  "pier_at": "joints",
+  "base_depth_m": 0.6,
+  "half_width_m": 2.71
+ },
+ "age": 0.7
+}

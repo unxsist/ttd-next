@@ -4,6 +4,87 @@ Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on
 (`art/blender/railstruct/rs.py`); `build_all.py` rebuilds and exports all of it, `family.py` then loads the exported
 `.glb` files with their sidecars and weathering masks and renders the review scenes.
 
+## Third pass, 2026-11-13 evening: structures that fit their sites
+
+The structures were well made and did not fit their sites: a tall viaduct laid across a pond six metres under its
+deck stood flooded to its shoulders. From now on a bridge is chosen by its clearance and everything is reviewed **in
+its site** (`art/blender/railstruct/sites.py`): the exported pieces assembled by the contract's rule from their
+sidecars alone, over water at the map's real levels (`docs/core/hollowbrook.md`, "Site fit"), on its banks, with the
+track kit's panels and a train on them, from the game camera and from the film's low side-on angle.
+
+Every image below is the exported `.glb` with its sidecar and mask, the shared weathering layer previewed on top
+(`weather.preview` at the sidecar's age, the water's height as its ground). Ground, water, the sheet over the weir,
+track and trains are review props or other areas' exports. Cycles, natural contrast, no colour push.
+
+### The low arch kit: Hollowbrook's viaduct over the pond (deck 6.0 m over the water)
+
+![the viaduct from the film's side](site_pond_02_film_wide.jpg)
+![close](site_pond_01_film.jpg)
+![from the game camera](site_pond_03_game.jpg)
+![a pier](site_pond_04_near.jpg)
+
+Five 16 m spans: flat segmental arches of 13.8 m rising 3.55 m, springing 1.2 m above the pond from piers 2.2 m thick
+with pointed cutwaters; the two outer piers stand on the bank a metre above the water and the bank lies in the end
+arches. Pilasters and refuges over every pier, corbelled string course, coped parapet.
+
+### The girder kit: the river bridge (deck 4.0 m over the river)
+
+![the river bridge](site_river_01_film.jpg)
+![close](site_river_03_near.jpg)
+
+Riveted half-through plate girders of about 1905, 1.6 m deep with the track between them, on stone piers with
+cutwaters. Two 16 m spans and one of 8 m.
+
+### The tall kit: any depth
+
+![eight spans over a valley 22 m deep](site_valley_01_film.jpg)
+
+The old arch, its pier now three pieces: the span down to the springing, 4 m shaft units (two sets of stones, every
+second pair turned, so the bond repeats only every 16 m) and a plinth that sits at the ground or the water line.
+
+### The weir
+
+![the weir across the pond's neck](site_weir_01_game.jpg)
+![its stones, the review water switched off](site_weir_02_low_no_water.jpg)
+![the mill's sluice](site_weir_04_sluice.jpg)
+
+### The road bridge and the platform ends
+
+![Bridge Street's bridge: the lane 3.0 m over the river](site_road_02_near.jpg)
+![platform ends inside the station's own tiles](site_station_02_end.jpg)
+
+### What is still not good enough
+
+Mine and harsh. **None of this has been seen in Unreal**: the engine still lays the old viaduct until it switches
+to the kits, and the weir has never had the engine's water on it.
+
+- **The weir** is the piece I trust least. Its stones are now worn, wet and of many lengths, but they are still
+  dressed blocks in three straight steps, and the green slime on the risers is faint (vertex tints are soft, and a
+  tint cannot go brighter than its base). What makes a weir is the water: the glassy sheet over the crest, the white
+  bands at each step, the foam on the apron. That is the engine's, on slot `m_ashlar_wet`; here it is a glass prop
+  that proves nothing. Judge the weir again when the engine's water runs over it. Its wing walls are plain, and
+  they are made for banks one metre above each water: where the land is lower their backs show as bare ashlar.
+- **The low arch bridge** is the best thing here and is right for its site, but its stone is one even grey from end
+  to end (the library's ashlar, the same tile everywhere); nothing grows on it or against it; the two end arches are
+  half full of bank, which is what the map's ground does there and what the contract's rule expects, and it makes
+  those spans read as stubs from the side.
+- **The girder bridge**: rivet heads are low pyramids and only on the outer faces; the 8 m span is as deep as the
+  16 m one (a real 8 m girder would be half that), kept so the top line runs through; rust is soft patches, not
+  streaks from the rivet rows. Its hidden contact faces fail `coplanar_faces` (about 1 m2 on the 16 m span: floor
+  boards against the ballast plates, flange plates on each other); none is visible.
+- **The tall kit** keeps the first pass's rock-faced pier stones, which are smooth pillows up close; the stacked
+  shaft is plumb, where a real tall pier batters; its abutment is the old one with wing walls of one fixed length.
+  It has no site on Hollowbrook and was only looked at over an invented valley.
+- **The road bridge** now reaches both banks, but its carriageway is a plain slot waiting for the lane's material,
+  and its parapets are heavy for a lane 3.6 m wide.
+- **Platform ends**: the ramps already fitted one tile; the change is where they stand, plus a gate at the foot.
+  They fall 1 in 5.4, steeper than a real platform ramp (1 in 8), because that is what one tile allows. There is no
+  short end with steps, and the canopy's own end is unchanged.
+- **The review itself**: a neutral midday light, a prop water whose ripple repeats, no reeds, trees or people. These
+  images show that the pieces fit their sites; they do not show the film's light.
+- Geometry reports: all pass except `coplanar_faces` on the two girder spans (above), `bridge_arch_span_8m`
+  (0.69 m2 where the stilt stones bed on each other, hidden) and `weir_end_a_m` (100 cm2 in the sluice's joinery).
+
 ## Second pass, 2026-11-13: photoreal
 
 The first pass (2026-11-12) was built to the model-railway style bible and came out, in the engine, as a toy: bright

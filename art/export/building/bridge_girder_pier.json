@@ -1,0 +1,81 @@
+{
+ "id": "bridge_girder_pier",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.35,
+   -1.0729,
+   -9.5
+  ],
+  "max": [
+   4.35,
+   1.0728,
+   -0.5973
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "top": [
+   0.0,
+   0.0,
+   -0.6
+  ]
+ },
+ "tris": 1484,
+ "materials": [
+  "m_ashlar_trim",
+  "m_ashlar"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11294856,
+ "problems": [],
+ "notes": "Girder bridge, the pier: place on every joint between two spans, at DECK level. Its top (the bed stones) is at z = -0.6. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "bridge_girder_pier_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 56.6,
+  "coverage": 0.721,
+  "area_m2": 236.28,
+  "borrowed_faces": 0,
+  "seconds": 5.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.181,
+   0.022,
+   0.269,
+   0.762
+  ]
+ },
+ "bridge_kit": {
+  "kit": "girder",
+  "role": "pier",
+  "clearance_m": [
+   0.9,
+   5.4
+  ],
+  "span_modules_m": [
+   16.0,
+   8.0
+  ],
+  "springing_z": -0.6,
+  "shaft_unit_m": 0.0,
+  "base_depth_m": 9.5,
+  "half_width_m": 4.35
+ },
+ "age": 0.7
+}

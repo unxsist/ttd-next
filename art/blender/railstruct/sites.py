@@ -1,0 +1,442 @@
+"""Every structure reviewed IN ITS SITE: the exported pieces assembled the way the engine will, over water at the real
+clearance, on a bank, with track and a train on them, from the game camera and from the film's low side-on angle.
+
+    tools/buildpc/bl.sh railstruct art/blender/railstruct/sites.py --only=pond[,river,valley,road,weir,station] [--cams=film,game] [--states=weathered]
+
+  pond     the low arch kit as Hollowbrook's viaduct: ten tiles, the deck 6 m over the pond, six tiles over water
+  river    the girder kit as the river bridge: five tiles, the deck 4 m over the river
+  valley   the tall viaduct kit: eight tiles over a dry valley 22 m deep with a stream
+The bridges are assembled by the rule of docs/art/asset-contract.md ("Bridge kits") from the sidecars' `bridge_kit`
+blocks alone: if this script needs a number that is not in a sidecar, the contract is wrong.
+Ground, water, track and train are review props or other areas' exports; nothing is exported from here.
+"""
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix  # noqa: E402
+
+import lib  # noqa: E402
+from lib import shapes  # noqa: E402
+from ttd import wb  # noqa: E402
+from railstruct import rs  # noqa: E402
+from railstruct import family as F  # noqa: E402
+from weather import assets, preview  # noqa: E402
+
+EXTRA = []          # (object, sidecar, category): track and train, weathered with their own masks
+
+
+def reset():
+    lib.reset()
+    F.SRC.clear()
+    F.INST.clear()
+    F._track_mats.clear()
+    EXTRA.clear()
+
+
+def kit_pieces(kit):
+    """The kit's sidecars by role, read from the export folder."""
+    out = {}
+    root = os.path.join(assets.EXPORT, "building")
+    for fn in sorted(os.listdir(root)):
+        if not (fn.startswith("bridge_") and fn.endswith(".json")):
+            continue
+        side = assets.sidecar("building", fn[:-5], assets.EXPORT)
+        bk = side.get("bridge_kit")
+        if bk and bk["kit"] == kit:
+            out.setdefault(bk["role"], []).append((fn[:-5], bk))
+    return out
+
+
+def choose_kit(clearance):
+    root = os.path.join(assets.EXPORT, "building")
+    for fn in sorted(os.listdir(root)):
+        if fn.startswith("bridge_") and fn.endswith(".json"):
+            bk = assets.sidecar("building", fn[:-5], assets.EXPORT).get("bridge_kit")
+            if bk and bk["role"] == "span":
+                lo, hi = bk["clearance_m"]
+                if clearance >= lo and (hi is None or clearance < hi):
+                    return bk["kit"]
+    raise RuntimeError(f"no kit for a clearance of {clearance} m")
+
+
+def bridge(n_tiles, level, ground, water=None, x=0.0, y0=0.0):
+    """Assembles a run of n_tiles along +Y from y0, deck at `level`, by the contract's rule. ground(x, y) and the water
+    height (or None) describe the site. Returns the kit's name."""
+    length = n_tiles * 8.0
+    line = lambda yy: max(ground(x, yy), water if water is not None else -1e9)    # noqa: E731
+    clearance = level - min(line(y0 + 4.0 * k) for k in range(2 * n_tiles + 1))
+    kit = choose_kit(clearance)
+    P = kit_pieces(kit)
+    spans = {bk["module_m"]: aid for aid, bk in P["span"]}
+    bk0 = P["span"][0][1]
+    for role in P:
+        for aid, _ in P[role]:
+            if aid not in F.SRC:
+                F.source(aid, ground=None, chain=role in ("span", "abutment"))
+    print(f"sites: {n_tiles} tiles, clearance {clearance:.1f} m -> kit {kit}; springing {bk0['springing_z']}")
+    # spans: the longest module that fits, an odd tile as one 8 m span at the end with the higher ground
+    mods = []
+    big = max(spans)
+    left = length
+    while left >= big - 1e-6:
+        mods.append(big)
+        left -= big
+    if left > 1e-6:
+        if ground(x, y0 + 4.0) >= ground(x, y0 + length - 4.0):
+            mods.insert(0, left)
+        else:
+            mods.append(left)
+    yy = y0
+    joints = []
+    for m in mods:
+        F.place(spans[m], x=x, y=yy + m / 2, z=level)
+        yy += m
+        joints.append(yy)
+    joints = joints[:-1]
+    for j in joints:
+        if "pier" in P:
+            F.place(P["pier"][0][0], x=x, y=j, z=level)
+        else:
+            wet = water is not None and ground(x, j) < water
+            base = next(aid for aid, bk in P["base"] if bk["in"] == ("water" if wet else "land"))
+            bkb = next(bk for aid, bk in P["base"] if aid == base)
+            zb = line(j)
+            F.place(base, x=x, y=j, z=zb)
+            var = P["shaft"][0][1]["variants"]
+            unit = bk0["shaft_unit_m"]
+            z, k = level + bk0["springing_z"], 0
+            while z > zb + bkb["base_top_m"] - 1e-6:
+                F.place(var[k % len(var)], x=x, y=j, z=z, rot=180.0 if (k // len(var)) % 2 else 0.0)
+                z -= unit
+                k += 1
+    ab = P["abutment"][0][0]
+    F.place(ab, x=x, y=y0 + length, z=level)
+    F.place(ab, x=x, y=y0, z=level, rot=180.0)
+    return kit, clearance
+
+
+def load(category, asset_id, name=None):
+    side = assets.sidecar(category, asset_id, assets.EXPORT)
+    ob = assets.import_glb(os.path.join(assets.EXPORT, category, asset_id + ".glb"), name or asset_id)
+    w = side.get("wmask")
+    if w:
+        i = w.get("uv_index", w.get("texcoord", len(ob.data.uv_layers) - 1))
+        if 0 <= i < len(ob.data.uv_layers):
+            ob.data.uv_layers[i].name = "wmask"
+    F.ensure_tint(ob)
+    return ob, side
+
+
+def track(y_a, y_b, level, deck=True, x=0.0):
+    """The track kit's own panels: the deck trough on a bridge, the plain line on the banks."""
+    aid, step = ("track_panel_deck_2m", 2.0) if deck else ("track_panel_8m", 8.0)
+    try:
+        src, side = load("track", aid, "_src_" + aid + str(len(EXTRA)))
+    except Exception as e:  # noqa: BLE001
+        print("sites: no", aid, repr(e))
+        return
+    yy = y_a
+    while yy < y_b - 1e-6:
+        d = shapes.duplicate(src, f"{aid}_{len(EXTRA)}")
+        d.matrix_world = Matrix.Translation((x, yy, level))
+        EXTRA.append((d, side, "track"))
+        yy += step
+    src.hide_render = True
+
+
+def train(y_head, level, ids=("loco_express_a", "tender_a", "coach_a", "coach_a"), x=0.0):
+    """A train on the rails (rail top 0.45 m over the deck), its nose toward -Y at y_head."""
+    yy = y_head
+    for aid in ids:
+        try:
+            side = assets.sidecar("rolling", aid, assets.EXPORT)
+            b = side["bounds"]
+            yc = yy - b["min"][1]
+            for ob, sd, kind in assets.assemble(aid, at=(x, yc, level + 0.45), weathered=False):
+                F.ensure_tint(ob)
+                w = sd.get("wmask")
+                if w:
+                    i = w.get("uv_index", len(ob.data.uv_layers) - 1)
+                    if 0 <= i < len(ob.data.uv_layers):
+                        ob.data.uv_layers[i].name = "wmask"
+                EXTRA.append((ob, sd, "rolling"))
+            yy = yc + b["max"][1] + 0.05
+        except Exception as e:  # noqa: BLE001
+            print("sites: no", aid, repr(e))
+
+
+def weather_extra():
+    for k, (ob, side, cat) in enumerate(EXTRA):
+        w = side.get("wmask")
+        try:
+            preview.apply(ob, age=float(side.get("age") or 0.5), damp=0.3, soot=0.5, seed=k * 5 + 3, category=cat,
+                          mask=os.path.join(assets.EXPORT, side.get("category", cat), w["file"]) if w else None, anchors=side.get("anchors") or {},
+                          world=cat == "track")
+        except Exception as e:  # noqa: BLE001
+            print("sites: could not weather", ob.name, repr(e))
+
+
+def shoot(tag, cams, ground_z=None, **common):
+    states = rs.ARGS.get("states", "clean,weathered").split(",")
+    samples = int(rs.ARGS.get("samples", 40))
+    obs = [d for d, _ in F.INST]
+    for state in ("clean", "weathered"):
+        if state == "weathered":
+            if "noweather" in rs.ARGS:
+                break
+            F.weather_all(ground={aid: ground_z for aid in F.SRC} if ground_z is not None else None)
+            weather_extra()
+        if state not in states or "norender" in rs.ARGS:
+            continue
+        for cname, kw in cams:
+            if "cams" in rs.ARGS and cname not in rs.ARGS["cams"].split(","):
+                continue
+            k = dict(ground=False, figure=False, look=F.LOOK, samples=samples)
+            k.update(common)
+            k.update(kw)
+            wb.gamecam(obs, wb.out(f"site_{tag}_{cname}_{state}{rs.ARGS.get('suffix', '')}.jpg"), **k)
+
+
+def valley(half, level, bed, bank=14.0, flat=None):
+    """Ground for a run of 2 * half metres centred on y = 0: at deck level beyond both ends, falling in a smooth bank
+    to the bed. Like the engine's land, it is the same right across (the bridge crosses it square)."""
+    def fn(X, Y):
+        t = np.clip((half - np.abs(Y)) / bank, 0.0, 1.0)
+        z = level + (bed - level) * t * t * (3 - 2 * t)
+        lumps = 0.10 * np.sin(X * 0.21 + Y * 0.13) + 0.07 * np.sin(X * 0.53 - Y * 0.37) + 0.04 * np.sin(X * 1.1 + Y * 0.9)
+        return z + lumps * np.clip(t * 3, 0, 1) * (1.0 if flat is None else flat)
+    return fn
+
+
+def scalar(fn):
+    return lambda x, y: float(fn(np.array([x], float), np.array([y], float))[0])
+
+
+# ---------------------------------------------------------------- the sites
+
+def pond_scene():
+    """Hollowbrook's viaduct: ten tiles, deck at level 9, the pond at level 3 (six metres under the deck), six tiles
+    over water, the bed three metres down. Runs north to south; the camera stands west, where the afternoon sun is."""
+    reset()
+    n, C, depth = 10, 6.0, 3.0
+    half = n * 4.0
+    # docs/core/hollowbrook.md, "Site fit": bed 2 m under the pond between the two middle piers, the outer piers on the bank a metre
+    # over the water, the land 3.2 m under the deck in the middle of the end spans, at the deck where the abutments stand
+    fn = profile([(0.0, -8.0), (16.0, -8.0), (21.5, -7.0), (24.0, -5.0), (32.0, -3.2), (40.0, 0.0), (400.0, 0.0)])
+    kit, cl = bridge(n, 0.0, scalar(fn), water=-C, y0=-half)
+    gm = F.ground_mat("site_pond_ground", ("grass_rough", "meadow_flowers"),
+                      layers=[("pasture", ("noise", 0.02, 0.50, 0.66)), ("river_bank", ("below", -C + 0.9, 0.6, 0.8))], vary=0.3)
+    F._grid("terrain", fn, -160, 160, -130, 130, 0.5, gm)
+    F._grid("pond", lambda X, Y: np.full_like(X, -C), -400, 400, -half, half, 8.0, F.water_mat())
+    track(-half, half, 0.0, deck=True)
+    for a, b in ((-half - 64.0, -half), (half, half + 64.0)):
+        track(a, b, 0.0, deck=False)
+    train(-28.0, 0.0)
+    kw = dict(sun_az=248.0, sun_el=30.0, ground_z=-C)
+    shoot("pond", [("film", dict(shot=(92.0, 70.0, 5.6, 1.4), az=270.0, target=(0, -6.0, -3.6), tilt_shift=False)),
+                   ("film_wide", dict(shot=(150.0, 50.0, 5.6, 2.2), az=262.0, target=(0, 0.0, -3.0), tilt_shift=False)),
+                   ("game", dict(shot=(170.0, 76.0, 2.0, 36.0), az=236.0, target=(0, 0.0, -3.0))),
+                   ("near", dict(shot=(46.0, 70.0, 4.0, 14.0), az=250.0, target=(0, 9.0, -4.0), tilt_shift=False)),
+                   ("end", dict(shot=(60.0, 60.0, 4.0, 16.0), az=300.0, target=(0, 34.0, -2.0), tilt_shift=False))], **kw)
+
+
+def river_scene():
+    """Hollowbrook's river bridge: five tiles, the deck 4 m over the river, the bed two metres down."""
+    reset()
+    n, C, depth = 5, 4.0, 2.0
+    half = n * 4.0
+    # "Site fit": joints at +/-4 m over water (bed 1.5 m under it), at +/-12 m on the bank a metre over the river, abutments at the deck
+    fn = profile([(0.0, -5.5), (8.0, -5.5), (10.5, -4.4), (12.0, -3.0), (20.0, 0.0), (400.0, 0.0)])
+    bridge(n, 0.0, scalar(fn), water=-C, y0=-half)
+    gm = F.ground_mat("site_river_ground", ("grass_rough", "pasture"),
+                      layers=[("meadow_flowers", ("noise", 0.02, 0.52, 0.66)), ("river_bank", ("below", -C + 0.8, 0.5, 0.7))], vary=0.3)
+    F._grid("terrain", fn, -160, 160, -120, 120, 0.5, gm)
+    F._grid("river", lambda X, Y: np.full_like(X, -C), -400, 400, -half, half, 8.0, F.water_mat())
+    track(-half, half, 0.0, deck=True)
+    for a, b in ((-half - 64.0, -half), (half, half + 64.0)):
+        track(a, b, 0.0, deck=False)
+    train(-14.0, 0.0, ids=("loco_tank_a", "wagon_coal_a", "wagon_coal_a", "wagon_van_a", "wagon_brake_a"))
+    kw = dict(sun_az=248.0, sun_el=30.0, ground_z=-C)
+    shoot("river", [("film", dict(shot=(60.0, 70.0, 5.6, 2.0), az=270.0, target=(0, -2.0, -1.5), tilt_shift=False)),
+                    ("game", dict(shot=(150.0, 76.0, 2.0, 36.0), az=236.0, target=(0, 0.0, -1.5))),
+                    ("near", dict(shot=(30.0, 60.0, 4.0, 12.0), az=245.0, target=(0, 2.0, -1.0), tilt_shift=False)),
+                    ("deck", dict(shot=(26.0, 50.0, 4.0, 24.0), az=200.0, target=(0, 4.0, 0.5), tilt_shift=False))], **kw)
+
+
+def valley_scene():
+    """The tall kit: eight tiles over a dry valley 22 m deep with a stream in its bottom."""
+    reset()
+    n, C = 8, 22.0
+    half = n * 4.0
+    fn = valley(half, 0.0, -C, bank=26.0)
+    bridge(n, 0.0, scalar(fn), water=-C + 0.6, y0=-half)
+    gm = F.ground_mat("site_valley_ground", ("grass_rough", "meadow_flowers"),
+                      layers=[("pasture", ("noise", 0.02, 0.50, 0.66)), ("river_bank", ("below", -C + 1.2, 0.5, 0.7))], vary=0.3)
+    F._grid("terrain", fn, -200, 200, -140, 140, 0.5, gm)
+    F._grid("stream", lambda X, Y: np.full_like(X, -C + 0.6), -400, 400, -5.0, 5.0, 5.0, F.water_mat())
+    track(-half, half, 0.0, deck=True)
+    for a, b in ((-half - 64.0, -half), (half, half + 64.0)):
+        track(a, b, 0.0, deck=False)
+    train(-24.0, 0.0)
+    kw = dict(sun_az=248.0, sun_el=30.0)
+    shoot("valley", [("film", dict(shot=(150.0, 60.0, 5.6, 2.0), az=270.0, target=(0, 0.0, -9.0), tilt_shift=False)),
+                     ("game", dict(shot=(220.0, 76.0, 2.0, 34.0), az=236.0, target=(0, 0.0, -9.0))),
+                     ("near", dict(shot=(60.0, 60.0, 4.0, 4.0), az=250.0, target=(0, 4.0, -14.0), tilt_shift=False))], **kw)
+
+
+def profile(knots, lump=0.08):
+    """Ground that is the same right across: height by distance from the middle of the run, through the given knots."""
+    ys, zs = [k[0] for k in knots], [k[1] for k in knots]
+
+    def fn(X, Y):
+        z = np.interp(np.abs(Y), ys, zs)
+        return z + lump * (np.sin(X * 0.21 + Y * 0.13) + 0.6 * np.sin(X * 0.53 - Y * 0.37)) * np.clip(-z / 2.0, 0, 1) * np.clip((np.abs(Y) - 2.0) / 6.0, 0, 1)
+    return fn
+
+
+def road_scene():
+    """Bridge Street's stone bridge at its site: the lane at level 5 on both banks, the river at level 2 (3.0 m under the
+    road, 1.1 m under the springing), its bed at 1; the land falls from the lane's level at y = +/-8 to the bed at 0."""
+    reset()
+    fn = profile([(0.0, -4.0), (8.0, 0.0), (300.0, 0.0)], lump=0.0)
+    F.source("bridge_road_stone_a", ground=-3.0)
+    F.place("bridge_road_stone_a")
+    gm = F.ground_mat("site_road_ground", ("grass_rough", "meadow_flowers"),
+                      layers=[("river_bank", ("below", -2.2, 0.5, 0.6)), ("earth_path", ("rect", 0.0, 1.9, 0.0, 300.0, 0.25, 0.3))], vary=0.3)
+    F._grid("terrain", fn, -120, 120, -120, 120, 0.5, gm)
+    F._grid("river", lambda X, Y: np.full_like(X, -3.0), -300, 300, -8.0, 8.0, 4.0, F.water_mat())
+    kw = dict(sun_az=238.0, sun_el=33.0, ground_z=-3.0)
+    shoot("road", [("side", dict(shot=(38.0, 60.0, 5.6, 5.0), az=270.0, target=(0, 0.0, -1.0), tilt_shift=False)),
+                   ("game", dict(shot=(110.0, 76.0, 2.0, 36.0), az=232.0, target=(0, 0.0, -1.0))),
+                   ("near", dict(shot=(30.0, 50.0, 4.0, 20.0), az=222.0, target=(0, -1.0, -0.5), tilt_shift=False))], **kw)
+
+
+def weir_scene():
+    """The mill weir across the neck of the pond: four weir_a, weir_end_a against the +X bank and weir_end_a_m (with the
+    sluice) against the -X bank. The pond stands at z = 0 above it, the river at -1.0 below; the banks are one metre
+    above each water. The water planes and the sheet over the crest are review props: water is the engine's."""
+    reset()
+    for aid in ("weir_a", "weir_end_a", "weir_end_a_m"):
+        F.source(aid, ground=None, chain=True)
+    for xx in (-12.0, -4.0, 4.0, 12.0):
+        F.place("weir_a", x=xx)
+    F.place("weir_end_a", x=20.0)
+    F.place("weir_end_a_m", x=-20.0)
+    edge = 21.3
+
+    def fn(X, Y):
+        bank = np.where(Y > -0.6, 1.0, np.where(Y < -2.4, 0.0, (Y + 2.4) / 1.8))
+        bed = np.where(Y > 0.0, -3.0, -2.6)
+        t = np.clip((np.abs(X) - edge) / 1.0, 0.0, 1.0)
+        return bed + (bank - bed) * t * t * (3 - 2 * t) + 0.05 * np.sin(X * 0.4 + Y * 0.23) * t
+    gm = F.ground_mat("site_weir_ground", ("grass_rough", "meadow_flowers"),
+                      layers=[("pasture", ("noise", 0.02, 0.50, 0.66)), ("river_bank", ("below", 0.35, 0.4, 0.5))], vary=0.3)
+    F._grid("terrain", fn, -110, 110, -110, 110, 0.5, gm)
+    wm = F.water_mat()
+    F._grid("pond", lambda X, Y: np.full_like(X, 0.0), -60, 60, 0.47, 110.0, 1.0, wm)
+    F._grid("tail", lambda X, Y: np.full_like(X, -1.0), -60, 60, -110.0, -1.56, 1.0, wm)
+    # the sheet over the crest and down the steps
+    from railstruct import weir as W
+    pts = [(0.5, 0.0), (-0.44, 0.0), (-0.53, -0.07)]
+    for k in range(1, W.NSTEP + 1):
+        top = W.UP - 0.03 - W.RISE * k + 0.035
+        pts += [(-W.CY - W.TREAD * (k - 1) - 0.07, top), (-W.CY - W.TREAD * k + 0.03, top), (-W.CY - W.TREAD * k - 0.05, top - 0.08)]
+    pts.append((-W.CY - W.TREAD * W.NSTEP - 0.5, -1.0))
+    xs = np.linspace(-19.4, 21.2, 120)
+    vs = [(x, p[0], p[1]) for x in xs for p in pts]
+    n = len(pts)
+    fs = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(len(xs) - 1) for j in range(n - 1)]
+    me = bpy.data.meshes.new("sheet")
+    me.from_pydata(vs, [], fs)
+    me.shade_smooth()
+    m = bpy.data.materials.new("review_sheet")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.93, 0.96, 0.96, 1.0)
+    b.inputs["Roughness"].default_value = 0.07
+    b.inputs["Transmission Weight"].default_value = 1.0
+    b.inputs["IOR"].default_value = 1.33
+    nt = m.node_tree
+    nz_ = nt.nodes.new("ShaderNodeTexNoise")
+    nz_.inputs["Scale"].default_value = 3.5
+    nz_.inputs["Detail"].default_value = 8.0
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.0, 0.25, 0.25)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs[0], nz_.inputs["Vector"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = 0.18
+    nt.links.new(nz_.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs[0], b.inputs["Normal"])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("sheet", me)
+    bpy.context.scene.collection.objects.link(ob)
+    if "nosheet" in rs.ARGS:
+        ob.hide_render = True
+    kw = dict(sun_az=232.0, sun_el=34.0)
+    shoot("weir", [("game", dict(shot=(120.0, 76.0, 2.0, 36.0), az=160.0, target=(0, -1.0, 0.0))),
+                   ("low", dict(shot=(24.0, 50.0, 5.6, 14.0), az=168.0, target=(4.0, -1.3, -0.5), tilt_shift=False)),
+                   ("bough", dict(shot=(17.0, 50.0, 4.0, 22.0), az=150.0, target=(19.5, -0.8, 0.0), tilt_shift=False)),
+                   ("sluice", dict(shot=(15.0, 50.0, 4.0, 20.0), az=205.0, target=(-19.4, -0.2, 1.0), tilt_shift=False))], **kw)
+
+
+def station_scene():
+    """Platform ends inside the station's own tiles: a side platform and an island, seven tiles long; on each the first
+    and the last tile carry the ramp, the five between are level. The canopy stands on level tiles only. Beyond the last
+    tile the track runs on alone: nothing of the station is on it."""
+    reset()
+    ids = ("platform_side_8m", "platform_side_plain_8m", "platform_ramp_8m", "platform_ramp_8m_m", "platform_ramp_plain_8m", "platform_ramp_plain_8m_m",
+           "platform_canopy_8m", "platform_canopy_end")
+    for aid in ids:
+        F.source(aid, ground=1.40 if "canopy_8m" in aid else (None if "canopy_end" in aid else 0.0), chain="ramp" not in aid)
+    ys = [-24.0 + 8.0 * i for i in range(7)]
+
+    def platform(x, rot, fenced):
+        """A platform on the track at x; rot 0 puts it on the track's +X side, 180 on its -X side."""
+        for i, y in enumerate(ys):
+            first, last = i == 0, i == len(ys) - 1
+            if first or last:
+                hi_end = last if rot == 0 else first               # the end toward the platform frame's +Y
+                aid = ("platform_ramp_8m" if fenced else "platform_ramp_plain_8m") + ("" if hi_end else "_m")
+            else:
+                aid = "platform_side_8m" if fenced else "platform_side_plain_8m"
+            F.place(aid, x=x, y=y, rot=rot)
+
+    platform(0.0, 0.0, True)
+    platform(16.0, 0.0, False)
+    platform(24.0, 180.0, False)
+    for y in (-8.0, 0.0, 8.0):
+        F.place("platform_canopy_8m", x=20.0, y=y)
+    F.place("platform_canopy_end", x=20.0, y=-12.0)
+    F.place("platform_canopy_end", x=20.0, y=12.0, rot=180.0)
+    for x in (0.0, 16.0, 24.0):
+        track(-80.0, 80.0, 0.0, deck=False, x=x)
+    train(-44.0, 0.0, ids=("loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a"))
+    gm = F.ground_mat("site_station_ground", ("grass_rough", "pasture"),
+                      layers=[("grass_worn", ("rect", 11.0, 22.0, 0.0, 300.0, 2.0, 2.0)), ("cinder_ash", ("rect", 12.0, 18.5, 0.0, 300.0, 1.0, 1.1)),
+                              ("ballast_weedy", ("patches", 12.0, 18.5, 0.0, 300.0, 1.0, 1.1, 0.07, 0.50, 0.66))], vary=0.26)
+    F._grid("ground", lambda X, Y: 0.02 * np.sin(X * 0.4) * np.sin(Y * 0.33), -300, 300, -300, 300, 6.0, gm)
+    kw = dict(sun_az=250.0, sun_el=34.0)
+    shoot("station", [("game", dict(shot=(150.0, 76.0, 2.0, 38.0), az=225.0, target=(11.0, 10.0, 1.0))),
+                      ("end", dict(shot=(34.0, 50.0, 4.0, 22.0), az=160.0, target=(10.0, 23.0, 0.8), tilt_shift=False)),
+                      ("end_low", dict(shot=(26.0, 50.0, 4.0, 9.0), az=195.0, target=(2.5, 24.0, 0.8), tilt_shift=False))], **kw)
+
+
+SCENES = {"pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene}
+
+
+def main():
+    for name in rs.ARGS.get("only", "pond").split(","):
+        if name in SCENES:
+            SCENES[name]()
+        else:
+            print("sites: no scene", name)
+
+
+if __name__ == "__main__":
+    main()

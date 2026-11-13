@@ -62,6 +62,7 @@ MATS = {
     "m_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail"),
     "m_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar"),            # coursed walling
     "m_ashlar_trim": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain"),        # dressed stone: quoins, sills, copings, voussoirs
+    "m_ashlar_wet": dict(color=STONE_FLAT, rough=0.32, tex="limestone_plain"),        # stone that water runs over (a weir): the engine lays its water on this slot
     "m_paving": dict(color=(0.20, 0.18, 0.15), rough=0.85, tex="paving_flagstone"),   # flags: the library's York stone
     "m_roof_slate": dict(color=(0.14, 0.14, 0.15), rough=0.62, tex="roof_slate"),      # the library's old Welsh slate roof
     "m_roof_clay": dict(color=WHITE, rough=0.86),                                     # ridge tiles, chimney pots

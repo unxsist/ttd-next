@@ -83,7 +83,7 @@ MATERIALS = {
     "m_paint_red":        (_srgb(178, 30, 24), 0.36, 0.0),    # buffer beams, the tank engine's lining
     "m_paint_claret":     (_srgb(92, 16, 36), 0.30, 0.0),     # coach lower panels, doors and beading: deep wine red
     "m_paint_cream":      (_srgb(236, 220, 176), 0.36, 0.0),  # coach upper panels
-    "m_paint_grey":       (_srgb(118, 122, 122), 0.55, 0.0),  # goods wagon bodies
+    "m_paint_grey":       (_srgb(122, 122, 116), 0.55, 0.0),  # goods wagon bodies: lead grey
     "m_lining":           (_srgb(226, 178, 64), 0.34, 0.0),   # straw-gold lining
     "m_roof":             (_srgb(172, 172, 166), 0.75, 0.0),  # coach and van roofs: white lead gone grey
     "m_wood":             (_srgb(126, 88, 54), 0.70, 0.0),    # footboards, cab floor, wagon floors

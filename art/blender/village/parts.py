@@ -71,11 +71,11 @@ class Shell:
         o = w["a"] + w["d"] * s + w["n"] * out
         return np.array([o[0], o[1], z])
 
-    def opening(self, wall, s, w, z0, h, arch=None, rise=None, reveal=0.13):
+    def opening(self, wall, s, w, z0, h, arch=None, rise=None, reveal=0.13, arch_n=6):
         """Cuts an opening centred at s. h is the height to the springing when arched. Returns the placement frame."""
         o = dict(wall=wall, s0=s - w / 2, s1=s + w / 2, z0=z0, z1=z0 + h, arch=arch, rise=rise, reveal=reveal)
         if arch:
-            o["pts"] = arch_points(w, arch, rise)
+            o["pts"] = arch_points(w, arch, rise, n=arch_n)
             o["zc"] = o["z1"] + max(p[1] for p in o["pts"])
         self.openings.append(o)
         return self.frame(wall, s, z0)
@@ -88,7 +88,8 @@ class Shell:
             zs |= {round(o["z0"], 4), round(o["z1"], 4)}
             if o["arch"]:
                 zs.add(round(o["zc"], 4))
-        zs = sorted(z for z in zs if self.z0 - 1e-6 <= z <= self.z_top + 1e-6)
+        # (the ends are exact, never rounded away: a rounded-up top line would drop the whole top row)
+        zs = sorted({z for z in zs if self.z0 + 1e-3 < z < self.z_top - 1e-3} | {self.z0, self.z_top})
         zz = [zs[0]]
         for z in zs[1:]:
             nsub = max(1, int(math.ceil((z - zz[-1]) / cell - 1e-6)))
@@ -130,12 +131,12 @@ class Shell:
             w = self.walls[k]
             L = w["L"]
             ops = [o for o in self.openings if o["wall"] == k]
-            ss = {0.0, round(L, 4)}
+            ss = {0.0, L}
             for o in ops:
                 ss |= {round(o["s0"], 4), round(o["s1"], 4)}
                 if o["arch"]:
                     ss |= {round(o["s0"] + p[0], 4) for p in o["pts"]}
-            ss = sorted(ss)
+            ss = sorted({q for q in ss if 1e-3 < q < L - 1e-3} | {0.0, L})
             s2 = [ss[0]]
             for s in ss[1:]:
                 nsub = max(1, int(math.ceil((s - s2[-1]) / cell - 1e-6)))
@@ -579,7 +580,7 @@ def downpipe(g, top, wall_pt, z_bottom=0.12, col=None, r=0.045, kick=(0.0, -1.0)
 
 # ---------------------------------------------------------------- gardens and boundaries
 
-def picket_fence(g, a, b, rng, h=0.95, col=None, spacing=0.135, post_every=1.9, gate=None):
+def picket_fence(g, a, b, rng, h=0.95, col=None, spacing=0.135, post_every=1.9, gate=None, end_posts=True):
     """A painted picket fence from a to b (x, y), every picket its own height and lean. gate: (t0, t1) along the run left open."""
     col = col or mats.WHITE
     a, b = np.array([a[0], a[1], 0.0]), np.array([b[0], b[1], 0.0])
@@ -605,8 +606,8 @@ def picket_fence(g, a, b, rng, h=0.95, col=None, spacing=0.135, post_every=1.9, 
             poly = [p + t * (px + ln * pz) + Z * pz - side * 0.0 for px, pz in pts]
             g.extrude(poly, -side * th, "m_paint", c)
         npost = max(2, int(round((s1 - s0) / post_every)) + 1)
-        for i in range(npost):
-            s = s0 + (s1 - s0) * i / (npost - 1)
+        for i in range(npost if end_posts else npost - 1):
+            s = s0 + (s1 - s0) * i / (npost - 1) + (0.0 if end_posts else (s1 - s0) / (npost - 1) / 2)
             p = a + t * s + side * 0.07
             lean = (rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01))
             g.hexa([(p[0] - 0.05, p[1] - 0.05, -0.12), (p[0] + 0.05, p[1] - 0.05, -0.12), (p[0] + 0.05, p[1] + 0.05, -0.12), (p[0] - 0.05, p[1] + 0.05, -0.12),
@@ -640,7 +641,7 @@ def low_wall(g, a, b, rng, h=0.7, th=0.24, slot="m_brick_red", col=(1, 1, 1), co
         if s1 - s0 < 0.15:
             continue
         p, q = a2 + t * s0, a2 + t * s1
-        g.beam(p + Z * (h / 2 - 0.075), q + Z * (h / 2 - 0.075), th, h + 0.15, slot, col, up=Z, bevel=True, uvoff=(rng.uniform(0, 2), 0), uvrot=False)
+        g.beam(p + Z * (h / 2 - 0.075), q + Z * (h / 2 - 0.075), th, h + 0.15, slot, col, up=Z, bevel=True, uvoff=(rng.uniform(0, 2), 0), courses=True)
         # coping stones, each a little different
         n = max(1, int(round((s1 - s0) / 0.62)))
         for i in range(n):
@@ -725,14 +726,24 @@ def path(g, a, b, rng, w=0.95, slot="m_cobble", col=(1, 1, 1), flags=True):
 
 
 def shrub(g, x, y, rng, r=0.45, h=0.7, col=None, flowers=None, n_flowers=14, detail=2):
+    """A garden shrub: two or three sculpted lobes grown into each other (never one ball), flowers scattered over them in clusters."""
     col = col or mats.LEAF
-    g.blob((x, y, h * 0.42), (r, r * rng.uniform(0.8, 1.0), h * 0.62), "foliage_hedge", vg.tint(col, rng, 0.12, 0.05), seed=rng.randrange(99999), detail=detail, lump=0.28, col_var=0.22,
-           flat_base=0.12)
+    # (lobes stay rounder than they are tall: a mound, never an egg on end)
+    v0 = min(h * 0.56, r * 1.15)
+    lobes = [(x, y, v0 * 0.82, r * 0.85, v0, 1)]
+    for i in range(2 if detail >= 2 else 1):
+        a = rng.uniform(0, 2 * math.pi)
+        k = rng.uniform(0.6, 0.78)
+        lobes.append((x + r * 0.62 * math.cos(a), y + r * 0.55 * math.sin(a), v0 * k * 0.75, r * k, v0 * k, 1 if detail >= 2 else 0))
+    for (lx, ly, lz, lr, lh, det) in lobes:
+        g.blob((lx, ly, lz), (lr, lr * rng.uniform(0.82, 1.0), lh), "foliage_hedge", vg.tint(col, rng, 0.12, 0.05), seed=rng.randrange(99999), detail=det, lump=0.3, col_var=0.22,
+               flat_base=0.1)
     if flowers is not None:
         for _ in range(n_flowers):
+            (lx, ly, lz, lr, lh, det) = rng.choice(lobes)
             a = rng.uniform(0, 2 * math.pi)
-            el = rng.uniform(0.15, 1.3)
-            px, py, pz = x + r * 0.98 * math.cos(a) * math.cos(el), y + r * 0.9 * math.sin(a) * math.cos(el), h * 0.42 + h * 0.62 * math.sin(el)
+            el = rng.uniform(0.2, 1.35)
+            px, py, pz = lx + lr * 0.97 * math.cos(a) * math.cos(el), ly + lr * 0.9 * math.sin(a) * math.cos(el), lz + lh * 0.98 * math.sin(el)
             g.blob((px, py, pz), (0.034, 0.034, 0.028), "foliage_flower", vg.tint(flowers, rng, 0.1, 0.03), seed=rng.randrange(9999), detail=0, lump=0.3)
 
 
@@ -753,7 +764,7 @@ def flower_bed(g, a, b, rng, depth=0.5, colours=None, tall=False, spacing=0.42):
         off = depth * (0.68 if back else 0.36) + rng.uniform(-0.05, 0.05)
         p = a2 + t * s + side * off
         fc = rng.choice(colours)
-        shrub(g, p[0], p[1], rng, r=rng.uniform(0.17, 0.27), h=hh, col=vg.tint(mats.LEAF, rng, 0.15, 0.06), flowers=fc, n_flowers=rng.randint(6, 10), detail=1)
+        shrub(g, p[0], p[1], rng, r=rng.uniform(0.17, 0.27), h=hh, col=vg.tint(mats.LEAF, rng, 0.15, 0.06), flowers=fc, n_flowers=rng.randint(8, 13), detail=1)
 
 
 def climber(g, shell, wall, s, z0, z1, rng, spread=0.8, flowers=None, col=None):

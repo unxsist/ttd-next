@@ -97,7 +97,7 @@ bool FWbDirector::LoadText(const FString& Text, const FString& SourceName)
 				else if (Key == TEXT("cut")) { Shot.bCut = FCString::Atoi(*Value) != 0; }
 				else if (Key == TEXT("user")) { Shot.bUser = FCString::Atoi(*Value) != 0; }
 				else if (Key == TEXT("still")) { Shot.StillAt = FCString::Atod(*Value); }
-				else if (Key == TEXT("follow")) { /* reserved */ }
+				else if (Key == TEXT("follow")) { Shot.Follow = FCString::Atoi(*Value); }
 				else { UE_LOG(LogWb, Warning, TEXT("LogWb: %s: unknown key '%s' in shot %s"), *SourceName, *Key, *Shot.Name); }
 			}
 			Total += Shot.Duration;

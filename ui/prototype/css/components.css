@@ -204,6 +204,7 @@ button { cursor: inherit; }
 .table tbody tr.is-off td { color: var(--text-3); }
 .table tfoot td { border-top: 1px solid var(--line-strong); border-bottom: 0; font-weight: 600; background: var(--well); }
 .table.dense td { height: 22px; }
+.table td.c-icon { padding: 0 8px 0 0 !important; text-overflow: clip; text-align: center; }
 
 /* ---------- List row ---------- */
 .list { display: flex; flex-direction: column; }

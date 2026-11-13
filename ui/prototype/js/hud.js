@@ -254,6 +254,17 @@
       d[i * 4] = R; d[i * 4 + 1] = Gc; d[i * 4 + 2] = B; d[i * 4 + 3] = 255;
     }
     c.putImageData(img, 0, 0);
+    if (!plain) {                                   // a patchwork of fields on the low ground, woods on the high ground
+      const cell = 16, crops = ["rgba(228,198,96,.42)", "rgba(228,198,96,.42)", "rgba(242,216,58,.46)", "rgba(152,106,74,.4)", "rgba(112,164,78,.4)"];
+      for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
+        const e = hgt[Math.min(H - 1, y + 8) * W + Math.min(W - 1, x + 8)], pick = r();
+        if (e > 0.4 || Math.abs(y + 8 - river(x + 8)) < 14 || pick < 0.5) continue;
+        c.fillStyle = crops[Math.floor(r() * crops.length)];
+        c.fillRect(x + 1, y + 1, cell * (r() > 0.8 ? 2 : 1) - 2, cell - 2);
+      }
+      c.fillStyle = "rgba(44,88,56,.55)";
+      for (let k = 0; k < 900; k++) { const x = Math.floor(r() * W), y = Math.floor(r() * H); if (hgt[y * W + x] > 0.46) { c.beginPath(); c.arc(x, y, 2.2 + r() * 2, 0, 7); c.fill(); } }
+    }
     const towns = [[0.22, 0.30, 15, "Hollowbrook"], [0.66, 0.66, 21, "Millford"], [0.84, 0.20, 11, "Ashby"], [0.40, 0.84, 8, ""], [0.10, 0.72, 7, ""]];
     towns.forEach(([u, v, s]) => {
       for (let k = 0; k < s * 6; k++) {
@@ -292,7 +303,7 @@
     G.labels.forEach(l => {
       const line = l.code && G.line(l.code);
       const el = h("button.wlabel", { type: "button", tip: { t: l.tip + ": " + l.text, d: "Click to open. Right-click for more." } },
-        line ? Code(line) : icon(l.icon), l.text, l.n && h("span.n", { cls: l.warn ? "warn" : "" }, l.n));
+        line ? Code(line) : icon(l.icon, "s14"), l.text, l.n && h("span.n", { cls: l.warn ? "warn" : "" }, l.n));
       el.addEventListener("click", e => { sfx("ui.press"); if (Game.whyMode) { setWhyMode(false); window.Screens.why(l.open[0] === "vehicle" ? "vehicle:" + l.open[1] : l.open[0], { anchor: el }); } else WM.open(l.open[0], l.open[1]); });
       el.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); const p = Stage.pt(e);
         Menu.open([{ head: l.text }, { icon: "expand", label: "Open", on: () => WM.open(l.open[0], l.open[1]) }, { icon: "pin", label: "Open and pin", on: () => WM.open(l.open[0], l.open[1], { pinned: true }) }, { icon: "follow", label: "Go there", key: "Z" }, "-", { icon: "why", label: "Why?", key: "F1", on: () => window.Screens.why(l.open[0] === "vehicle" ? "vehicle:" + l.open[1] : l.open[0], { anchor: el }) }], p); });

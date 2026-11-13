@@ -11,6 +11,10 @@ rs.init()
 if which.startswith("coach"):
     import coaches as c
     objs, _ = c.body(which)
+elif which.startswith("wagon"):
+    import wagons as w
+    objs, _ = w.BODIES[which]()
+    objs += w.underframe()
 elif which == "tender_a":
     import tender_a as t
     objs, _ = t.build_body()

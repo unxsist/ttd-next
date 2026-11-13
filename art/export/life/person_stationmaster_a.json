@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2176,
+   -0.2163,
    -0.2329,
    -0.012
   ],
   "max": [
-   0.3496,
-   0.257,
+   0.3532,
+   0.2592,
    1.7579
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2849,
  "materials": [
   "m_person_stationmaster_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 881144,
+ "bytes": 871708,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
  "about": "the stationmaster in a dark frock coat and a gold-banded cap, hands behind his back",

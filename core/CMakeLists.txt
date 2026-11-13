@@ -51,3 +51,13 @@ target_compile_definitions(wb_tests_unity PRIVATE
 add_test(NAME wb_tests_unity COMMAND wb_tests_unity)
 add_test(NAME wb_source_checks
   COMMAND ${CMAKE_COMMAND} -DCORE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_sources.cmake)
+
+# ---- Tools ---------------------------------------------------------------
+add_executable(wb_headless tools/headless.cpp)
+target_link_libraries(wb_headless PRIVATE wb_core Threads::Threads)
+target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
+add_executable(wb_stress tools/stress.cpp)
+target_link_libraries(wb_stress PRIVATE wb_core Threads::Threads)
+target_compile_options(wb_stress PRIVATE ${WB_WARNINGS})
+add_subdirectory(../tools/simview ${CMAKE_BINARY_DIR}/simview)
+add_subdirectory(../tools/mapgen ${CMAKE_BINARY_DIR}/mapgen)

@@ -85,13 +85,13 @@ def material(slot, tex=None, color=(0.5, 0.5, 0.5), roughness=0.8, two_sided=Fal
         n.image = bpy.data.images.load(tex["albedo"], check_existing=True)
         n.image.colorspace_settings.name = "sRGB"
         src = n.outputs["Color"]
-    if vertex_color:
+    if vertex_color and src is None:                          # no texture: the colour is the vertex colour
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = "Color"
-        if src is None:
-            rgb = nt.nodes.new("ShaderNodeRGB")
-            rgb.outputs[0].default_value = (*color, 1.0)
-            src = rgb.outputs[0]
+        src = vc.outputs["Color"]
+    elif vertex_color:
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Color"
         mix = nt.nodes.new("ShaderNodeMix")
         mix.data_type = "RGBA"
         mix.blend_type = "MULTIPLY"
@@ -151,6 +151,33 @@ def tri_mesh(name, verts, tris, loop_uv=None, colors=None, normals=None, mat=Non
     ob["part"] = part or name
     if mat is not None:
         me.materials.append(mat)
+    return ob
+
+
+def mesh_parts(name, parts):
+    """One mesh object from several (verts, tris, loop_uv, colors, normals or None, material) parts: one slot per material."""
+    V, T, UV, C, N, fm, mats = [], [], [], [], [], [], []
+    off = 0
+    for v, t, uv, c, n, mat in parts:
+        if mat not in mats:
+            mats.append(mat)
+        V.append(np.asarray(v, np.float32)); T.append(np.asarray(t, np.int32) + off); UV.append(np.asarray(uv, np.float32)); C.append(np.asarray(c, np.float32))
+        N.append(np.asarray(n, np.float32) if n is not None else None)
+        fm.append(np.full(len(t), mats.index(mat), np.int32))
+        off += len(v)
+    V, T = np.concatenate(V), np.concatenate(T)
+    if any(n is None for n in N):
+        auto = vertex_normals(V, T)
+        o = 0
+        full = []
+        for (v, *_), n in zip(parts, N):
+            full.append(n if n is not None else auto[o:o + len(v)])
+            o += len(v)
+        N = full
+    ob = tri_mesh(name, V, T, np.concatenate(UV), np.concatenate(C), np.concatenate(N))
+    for m in mats:
+        ob.data.materials.append(m)
+    ob.data.polygons.foreach_set("material_index", np.concatenate(fm))
     return ob
 
 
@@ -381,7 +408,7 @@ class Skeleton:
 
     def chains(self):
         main, ch = self.main_child()
-        starts = [0] + [c for i in range(self.n) for c in ch[i] if c != main[i]]
+        starts = [i for i in range(self.n) if self.par[i] < 0] + [c for i in range(self.n) for c in ch[i] if c != main[i]]
         out = []
         for s in starts:
             ids = [int(self.par[s])] if self.par[s] >= 0 else []
@@ -395,6 +422,9 @@ class Skeleton:
     def tips(self):
         main, _ = self.main_child()
         return np.nonzero(main == -1)[0]
+
+
+LAST = {}          # per-vertex branch radius of the last wood_mesh (for twig tints)
 
 
 def _sides(r):
@@ -418,7 +448,7 @@ def wood_mesh(sk, name, mat, sway, tile_m=1.0, flare=0.9, flare_h=0.55, buttress
     `flare_h` metres, gathered into `buttress` root lobes. Chains thinner than min_r are left out."""
     rng = np.random.default_rng(seed + 5)
     nz = sdf.Noise(seed + 9)
-    V, T, UV, SW = [], [], [], []
+    V, T, UV, SW, RV = [], [], [], [], []
     voff = 0
     nkids = np.bincount(sk.par[:sk.n][sk.par[:sk.n] >= 0], minlength=sk.n)
     for ci, ch in enumerate(sk.chains()):
@@ -495,11 +525,14 @@ def wood_mesh(sk, name, mat, sway, tile_m=1.0, flare=0.9, flare_h=0.55, buttress
         T.append(tris + voff)
         UV.append(np.concatenate([uv1, uv2, uc], 0).reshape(-1, 2))
         SW.append(np.concatenate([np.repeat(S, s), S[-1:]]))
+        RV.append(np.concatenate([np.repeat(R, s), R[-1:]]))
         voff += len(verts)
     V = np.concatenate(V)
     SW = np.concatenate(SW)
     col = np.concatenate([np.ones((len(V), 3)), SW[:, None]], 1)
-    return tri_mesh(name, V, np.concatenate(T), np.concatenate(UV), col, mat=mat)
+    ob = tri_mesh(name, V, np.concatenate(T), np.concatenate(UV), col, mat=mat)
+    LAST["radius"] = np.concatenate(RV).astype(np.float32)
+    return ob
 
 
 # ================================================================ foliage: lobes -> field -> mesh
@@ -533,7 +566,7 @@ def lobes_field(P, lobes, k=0.0, with_index=False):
 
 
 def foliage_mass(lobes, voxel=0.1, k=0.08, seed=0, cell=0.55, amp_cell=0.13, freq=3.2, amp_fbm=0.045, tris=26000, name="mass",
-                 squash=(1.0, 1.0, 1.0), warp=None):
+                 squash=(1.0, 1.0, 1.0), warp=None, base=None, bounds=None):
     """Meshes the lobes with a cellular leafy displacement and decimates to `tris`. Returns (verts, tris) arrays.
     squash stretches the cells (hanging foliage: (1, 1, 2.5) makes them long downwards). warp(P) -> extra distance."""
     import openvdb as vdb
@@ -542,9 +575,16 @@ def foliage_mass(lobes, voxel=0.1, k=0.08, seed=0, cell=0.55, amp_cell=0.13, fre
     pad = amp_cell + amp_fbm + 3 * voxel
     lo = (c - r).min(0) - pad
     hi = (c + r).max(0) + pad
+    if bounds is not None:
+        lo = np.minimum(lo, np.asarray(bounds[0], np.float32) - pad)
+        hi = np.maximum(hi, np.asarray(bounds[1], np.float32) + pad)
     n = np.ceil((hi - lo) / voxel).astype(int) + 1
     far = 4.0 * voxel
     grid = np.full(n, far, np.float32)
+    if base is not None:                                      # a whole-grid field (a hedge's clipped body) under the lobes
+        ax = [lo[a] + np.arange(n[a], dtype=np.float32) * voxel for a in range(3)]
+        X, Y, Z = np.meshgrid(*ax, indexing="ij")
+        grid = np.minimum(grid, base(np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)).reshape(n).astype(np.float32))
     for lb in lobes:
         cc, rr = lb[:3], lb[3:6]
         i0 = np.maximum(np.floor((cc - rr - pad - lo) / voxel).astype(int), 0)
@@ -706,7 +746,7 @@ def _surface_points(verts, tris, normals, colors, count, rng, ao=None, expose=0.
     return p, n, col, tu, tb
 
 
-def tufts(verts, tris, normals, colors, count, radius=(0.11, 0.21), height=(0.09, 0.22), seed=0, tile_m=2.0, ao=None, expose=0.4,
+def tufts(verts, tris, normals, colors, count, radius=(0.11, 0.21), height=(0.08, 0.19), seed=0, tile_m=2.0, ao=None, expose=0.4,
           up_bias=0.35, lift=1.1, droop=0.0, stretch=1.0):
     """Leafy tufts: small solid three-sided spikes budding out of the exposed surface of a foliage mass. They are the leafy
     displacement the decimated mass cannot hold, they break the silhouette, and being solid they never show an unlit back.
@@ -733,9 +773,18 @@ def tufts(verts, tris, normals, colors, count, radius=(0.11, 0.21), height=(0.09
     T = np.concatenate([np.stack([i0 + a_, i0 + b_, i0 + 3], 1) for a_, b_ in ((0, 1), (1, 2), (2, 0))], 0)
     N = np.stack([bn[0], bn[1], bn[2], n], 1).reshape(-1, 3)
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
-    off = rng.uniform(0, 1, (count, 2))
-    l4 = np.stack([luv[0], luv[1], luv[2], np.zeros((count, 2))], 1) / tile_m + off[:, None, :]
-    UV = np.concatenate([l4[:, [a_, b_, 3]] for a_, b_ in ((0, 1), (1, 2), (2, 0))], 0).reshape(-1, 2)
+    # every face is unfolded flat into the texture at true size, so the leaves are not smeared up the sides of the tuft
+    uvs = []
+    for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+        pa, pb = base[a_], base[b_]
+        e = np.linalg.norm(pb - pa, axis=1)
+        ed = (pb - pa) / np.maximum(e[:, None], 1e-9)
+        ap = apex - pa
+        along = np.einsum("ij,ij->i", ap, ed)
+        slant = np.linalg.norm(ap - ed * along[:, None], axis=1)
+        o = rng.uniform(0, 1, (count, 2))
+        uvs.append(np.stack([o, o + np.stack([e, np.zeros(count)], 1) / tile_m, o + np.stack([along, slant], 1) / tile_m], 1))
+    UV = np.concatenate(uvs, 0).reshape(-1, 2)
     cb = col.copy()
     cb[:, :3] *= 0.78
     ct = col.copy()
@@ -877,6 +926,24 @@ def export_tree(tree, extra=None):
     out["wood"] = wb.export_asset(wood, f"{tid}_wood", "nature", parts=parts, vertex_color="ACTIVE", ground=centred,
                                   anchors=tree.get("anchors"), notes=tree.get("notes", ""), extra=facts)
     return out
+
+
+def export_simple(asset):
+    """Exports a one-mesh asset ({"id", "mesh", ...}) with vertex colours."""
+    ob = asset["mesh"]
+    return wb.export_asset(ob, asset["id"], "nature", vertex_color="ACTIVE", ground=True, anchors=asset.get("anchors"),
+                           notes=asset.get("notes", ""), extra=asset.get("extra"))
+
+
+def tint_rgb(ob, factor):
+    """Multiplies the RGB of the vertex colour by a per-vertex (N, 3) or (N,) factor."""
+    ca = ob.data.color_attributes["Color"]
+    c = np.empty(len(ob.data.vertices) * 4, np.float32)
+    ca.data.foreach_get("color", c)
+    c = c.reshape(-1, 4)
+    f = np.asarray(factor, np.float32)
+    c[:, :3] *= f if f.ndim == 2 else f[:, None]
+    ca.data.foreach_set("color", np.clip(c, 0, 1).ravel())
 
 
 def place(ob, x, y, yaw=0.0, scale=1.0, name=None):

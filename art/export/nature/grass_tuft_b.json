@@ -1,0 +1,30 @@
+{
+ "id": "grass_tuft_b",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.5225,
+   -0.59,
+   0.0
+  ],
+  "max": [
+   0.6199,
+   0.4391,
+   0.9478
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 366,
+ "materials": [
+  "foliage_grass",
+  "foliage_petal"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 3533584,
+ "problems": [],
+ "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. foliage_petal is the seed heads: plain vertex colour, no season tint."
+}

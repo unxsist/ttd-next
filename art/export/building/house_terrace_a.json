@@ -8,12 +8,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -4.05,
+   -4.0,
    -3.435,
    -0.2
   ],
   "max": [
-   4.02,
+   4.0,
    3.4484,
    9.5008
   ]
@@ -36,7 +36,7 @@
    9.4638
   ]
  },
- "tris": 22764,
+ "tris": 23764,
  "materials": [
   "m_brick_red",
   "m_plaster",
@@ -50,9 +50,9 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 22625880,
+ "bytes": 22684696,
  "problems": [
-  "footprint: 8.07 x 6.88 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+  "footprint: 8.00 x 6.88 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
  "notes": "Pair of terraced dwellings. X extent is the full 8 m tile on purpose: party walls at x = +/-4 are blank so tiles chain into rows (exported strict=False for the footprint margin). Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

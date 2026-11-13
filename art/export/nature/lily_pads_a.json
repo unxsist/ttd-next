@@ -1,0 +1,29 @@
+{
+ "id": "lily_pads_a",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8898,
+   -0.7882,
+   -0.16
+  ],
+  "max": [
+   0.8354,
+   0.7155,
+   0.1608
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 425,
+ "materials": [
+  "foliage_lily"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 23276,
+ "problems": [],
+ "notes": "Water-lily pads with two flowers. z = 0 is the water surface; the stalks go 16 cm under. Plain vertex colour (no texture): RGB is the colour, A = a little sway for bobbing. No season tint; hide in winter."
+}

@@ -13,6 +13,10 @@
  *
  * A file is "key = value" lines; "#" starts a comment. A value is one number, or three or four
  * numbers separated by commas or spaces for a colour or vector.
+ *
+ * A key "cvar.<name>" sets that console variable when the world starts, for example
+ *     cvar.r.Lumen.HardwareRayTracing = 0
+ * which is how renderer variants are compared in the packaged build without rebuilding it.
  */
 class WAYBILL_API FWbTune
 {
@@ -22,6 +26,8 @@ public:
 	float F(const TCHAR* Key, float Default) const;
 	FLinearColor C(const TCHAR* Key, const FLinearColor& Default) const;
 	bool Has(const TCHAR* Key) const { return Values.Contains(FName(Key)); }
+	/** Every override whose key starts with Prefix: (key without the prefix, first number). */
+	void ForEachPrefixed(const TCHAR* Prefix, TFunctionRef<void(const FString&, float)> Fn) const;
 
 	void Set(const FString& Key, const FString& Value);
 	void LoadFile(const FString& Path);

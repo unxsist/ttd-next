@@ -17,14 +17,15 @@ public:
 	struct FStats { int32 Instances = 0, Components = 0, Signals = 0; };
 
 	/** Ground: the drawn land's height at a map position (metres). */
-	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, TFunctionRef<double(double, double)> Ground);
+	/** Placed: object types the map already places itself (they are drawn by the game's object renderer, not again here). */
+	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground);
 	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
 	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
 	void OnWhistle(uint32 TrainId) { Whistled.Add(TrainId, 6.0f); }
 	const FStats& GetStats() const { return Stats; }
 
-	/** How far in from a tunnel's end the portal face stands, given the core's figure. Whole tiles until the land supports cuts. */
-	static double PortalInset(double CorePortalM) { return FMath::Max(8.0, FMath::FloorToDouble(CorePortalM / 8.0) * 8.0); }
+	/** How far in from a tunnel's end the portal face stands: where the core says the cutting ends (the land is cut to match). */
+	static double PortalInset(double CorePortalM) { return CorePortalM; }
 
 private:
 	struct FSignal
@@ -40,6 +41,7 @@ private:
 	void Flush(AActor* Owner);
 
 	TMap<FName, TArray<FTransform>> Batches;
+	TSet<FName> Skip;
 	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
 	TArray<FSignal> Signals;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Arms;

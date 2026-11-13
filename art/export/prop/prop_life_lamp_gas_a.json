@@ -1,0 +1,39 @@
+{
+ "id": "prop_life_lamp_gas_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3381,
+   -0.2908,
+   -0.1228
+  ],
+  "max": [
+   0.3267,
+   0.279,
+   3.4284
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light": [
+   0.0,
+   0.0,
+   2.8288
+  ]
+ },
+ "tris": 1635,
+ "materials": [
+  "m_prop_life_lamp_gas_a",
+  "glass_lamp",
+  "emit_lamp",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 634216,
+ "problems": [],
+ "notes": "Slots: m_ (painted iron), glass_lamp (four panes), emit_lamp (the mantle). Anchor `light` is the mantle. The pedestal goes 12 cm into the ground.",
+ "about": "a cast-iron gas lamp post, 3.4 m, glazed lantern"
+}

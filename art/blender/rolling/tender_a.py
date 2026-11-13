@@ -78,8 +78,8 @@ def build_body(seed=3):
     # lined panels: two on each side, one on the back; they stand 4 mm proud like beaded panels
     ym = (yf + (yr - 0.26)) / 2
     for y0, y1 in ((yf + 0.05, ym - 0.03), (ym + 0.03, yr - 0.24)):
-        o += rs.both(rs.plate(rs.rect(y0, Z_RP + 0.03, y1, Z_DECK - 0.03), 0.02, G, "+X", X_TANK + 0.004, lines=rs.lining(G), name="side_panel", part="tank_panels", chamfer=0.003))
-    o.append(rs.plate(rs.rect(-X_TANK + 0.25, Z_RP + 0.03, X_TANK - 0.25, Z_DECK - 0.03), 0.02, G, "+Y", yr + 0.004, lines=rs.lining(G), name="back_panel", part="tank_panels", chamfer=0.003))
+        o += rs.both(rs.plate(rs.rect(y0, Z_RP + 0.03, y1, Z_DECK - 0.042), 0.02, G, "+X", X_TANK + 0.004, lines=rs.lining(G), name="side_panel", part="tank_panels", chamfer=0.003))
+    o.append(rs.plate(rs.rect(-X_TANK + 0.25, Z_RP + 0.03, X_TANK - 0.25, Z_DECK - 0.042), 0.02, G, "+Y", yr + 0.004, lines=rs.lining(G), name="back_panel", part="tank_panels", chamfer=0.003))
     # ---- coal: heaped at the front, held by a plate across the tank
     o.append(rs.coal_heap(-X_TANK + 0.03, X_TANK - 0.03, yf + 0.03, Y(4.02), Z_DECK - 0.02, 0.50, seed, "coal", lump=0.10, tilt=0.35))
     o.append(rs.box(-X_TANK + 0.02, X_TANK - 0.02, Y(4.0), Y(4.045), Z_DECK - 0.03, Z_DECK + 0.30, K, 0.008, "coal_plate"))
@@ -143,7 +143,7 @@ def main():
     if "noreport" not in args:
         rep = kit.report(ID, body_objs, meshes, entries, budget=80000)
     body = rs.finish(body_objs, ID)
-    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args)
+    kit.export_vehicle(ID, body, meshes, entries, anchors, L, NOTES, axles=kit.axle_table(entries), dry="noexport" in args, soot=kit.soot_from(-L / 2 - 1.0, z_min=2.3, reach=6.0, amount=0.2))
     scene = [body] + kit.pose(meshes, entries, 20.0)
     kit.review(ID, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
 

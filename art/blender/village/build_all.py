@@ -33,11 +33,11 @@ def make(asset_id, shots=("far", "near"), do_export=True):
     spec = registry.ASSETS[asset_id]
     built = spec["build"]()
     main = built["main"]
-    ob = main.to_object(asset_id, bevel_width=spec.get("bevel", 0.018))
+    ob = main.to_object(asset_id, bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
     part_obs = []
     parts_meta = []
     for part in built.get("parts", []):
-        po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018))
+        po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
         part_obs.append((po, part))
         meta = {k: v for k, v in part.items() if k not in ("geo", "show_deg", "axis_vec")}
         parts_meta.append(meta)
@@ -62,6 +62,10 @@ def make(asset_id, shots=("far", "near"), do_export=True):
     bpy.context.view_layer.update()
     for shot in shots:
         kw = dict(spec.get("cam", {}).get(shot, {}))
+        if "samples" in ARGS:
+            kw["samples"] = int(ARGS["samples"])
+        if "res" in ARGS:
+            kw["res"] = tuple(int(v) for v in ARGS["res"].split("x"))
         wb.gamecam(show, wb.out(f"{asset_id}_{shot}.jpg"), shot=kw.pop("shot", shot), **kw)
     print(f"{asset_id}: done in {time.time() - t0:.1f} s")
     return side

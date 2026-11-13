@@ -16,7 +16,8 @@ enum class ObjCategory : u8 { Building = 0, Nature = 1, Prop = 2, Life = 3, Stru
 
 constexpr u8 kObjBlocks = 1;   // has a tile footprint that must be flat and free
 constexpr u8 kObjOnWater = 2;  // may stand on water tiles (bridges, boats, weirs)
-constexpr u8 kObjEdge = 4;     // sits on a tile edge midpoint (hedges, fences, walls)
+constexpr u8 kObjEdge = 4;     // sits on a tile edge midpoint and runs along the edge (hedges, fences, walls)
+constexpr u8 kObjEdgeAssetY = 8; // with kObjEdge: the asset runs along its Y axis at rotation 0 (else along X)
 
 struct ObjectType {
     std::string id;       // registry id, used in map files
@@ -26,6 +27,7 @@ struct ObjectType {
     u8 fp_h = 0;
     u8 flags = 0;
     u8 height_m = 0;      // rough height, for bridge clearance and the debug viewer
+    u8 radius_dm = 0;     // rough radius of a free-standing object (a tree crown), decimetres
 };
 
 // ---- Vehicles ----------------------------------------------------------------

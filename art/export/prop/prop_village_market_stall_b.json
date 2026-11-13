@@ -1,0 +1,36 @@
+{
+ "id": "prop_village_market_stall_b",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.8795,
+   -1.2225,
+   -0.1202
+  ],
+  "max": [
+   1.96,
+   1.0425,
+   2.3925
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 6442,
+ "materials": [
+  "m_timber",
+  "m_matte",
+  "nosnow_under"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 4973736,
+ "problems": [],
+ "notes": "Market stall, blue and cream canopy, crates of produce. A free prop: about 3.1 x 2.4 m, the customer side is -Y.",
+ "footprint_m": [
+  3.1,
+  2.4
+ ],
+ "made_by": "art/blender/village"
+}

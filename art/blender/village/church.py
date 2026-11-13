@@ -22,7 +22,7 @@ LEAD = mats.LEAD
 
 def lancet(g, w, h, rise, rng, lights=2, depth=0.24, hood=True, louvres=False, jewel=True):
     """What fills a pointed opening: stone tracery, saddle bars, dark leaded glass with a hint of stained glass behind it."""
-    arch = pt.arch_points(w, "point", rise)
+    arch = pt.arch_points(w, "point", rise, n=6)
     outline = [(-w / 2, 0.0), (w / 2, 0.0)] + [(-w / 2 + s, h + dz) for s, dz in reversed(arch)]
 
     def arch_z(x):
@@ -77,17 +77,7 @@ def lancet(g, w, h, rise, rng, lights=2, depth=0.24, hood=True, louvres=False, j
             if za > h + 0.35:
                 g.box((x - t * 0.4, depth - 0.09, h + (w / lights) * 0.55), (x + t * 0.4, depth + 0.02, za), "m_plaster", DRESS)
     if hood:
-        # a hood mould round the head, a finger proud of the wall
-        pts = [(-w / 2 + s, h + dz) for s, dz in arch]
-        cx, cz = 0.0, h
-        prev = None
-        for (x, z) in pts:
-            d = np.array([x - cx, z - cz])
-            ln = max(np.linalg.norm(d), 1e-6)
-            p = (x + d[0] / ln * 0.11, -0.03, z + d[1] / ln * 0.11)
-            if prev is not None:
-                g.beam(prev, p, 0.12, 0.07, "m_plaster", DRESS, up=(0, 1, 0), ext=(0.012, 0.012))
-            prev = p
+        hood_mould(g, [(-w / 2 + s, h + dz) for s, dz in arch], 0.0, h)
     # the sill: a sloped stone
     x = w / 2 + 0.06
     g.hexa([(-x, -0.06, -0.14), (x, -0.06, -0.14), (x, depth, -0.14), (-x, depth, -0.14), (-x, -0.06, -0.05), (x, -0.06, -0.05), (x, depth, 0.03), (-x, depth, 0.03)],
@@ -95,15 +85,29 @@ def lancet(g, w, h, rise, rng, lights=2, depth=0.24, hood=True, louvres=False, j
 
 
 def buttress(g, w, stages, slope=0.45, slot="m_stone_ashlar", col=(0.97, 0.97, 0.97)):
-    """A stepped buttress in the wall's frame (x along the wall, y into it): stages = [(depth, z_top)], each with a sloped weathering."""
+    """A stepped buttress in the wall's frame (x along the wall, y into it): stages = [(depth, z_top)], each with a sloped weathering.
+    Every stage is a little narrower than the one below and starts inside it, so nothing is coplanar."""
     z0 = -0.15
-    for (d, z1) in stages:
-        g.hexa([(-w / 2, -d, z0), (w / 2, -d, z0), (w / 2, 0.12, z0), (-w / 2, 0.12, z0),
-                (-w / 2, -d, z1 - slope), (w / 2, -d, z1 - slope), (w / 2, 0.12, z1), (-w / 2, 0.12, z1)], slot, col, bevel=True)
-        g.hexa([(-w / 2 - 0.03, -d - 0.04, z1 - slope - 0.05), (w / 2 + 0.03, -d - 0.04, z1 - slope - 0.05), (w / 2 + 0.03, 0.1, z1 + 0.0), (-w / 2 - 0.03, 0.1, z1 + 0.0),
-                (-w / 2 - 0.03, -d - 0.04, z1 - slope + 0.03), (w / 2 + 0.03, -d - 0.04, z1 - slope + 0.03), (w / 2 + 0.03, 0.1, z1 + 0.08), (-w / 2 - 0.03, 0.1, z1 + 0.08)],
-               "m_plaster", DRESS, bevel=True)
-        z0 = z1 - slope - 0.2
+    for i, (d, z1) in enumerate(stages):
+        ww = w - 0.07 * i
+        g.hexa([(-ww / 2, -d, z0), (ww / 2, -d, z0), (ww / 2, 0.12, z0), (-ww / 2, 0.12, z0),
+                (-ww / 2, -d, z1 - slope), (ww / 2, -d, z1 - slope), (ww / 2, 0.12, z1), (-ww / 2, 0.12, z1)], slot, col, bevel=True)
+        g.hexa([(-ww / 2 - 0.035, -d - 0.045, z1 - slope - 0.045), (ww / 2 + 0.035, -d - 0.045, z1 - slope - 0.045), (ww / 2 + 0.035, 0.1, z1 + 0.012), (-ww / 2 - 0.035, 0.1, z1 + 0.012),
+                (-ww / 2 - 0.035, -d - 0.045, z1 - slope + 0.04), (ww / 2 + 0.035, -d - 0.045, z1 - slope + 0.04), (ww / 2 + 0.035, 0.1, z1 + 0.095), (-ww / 2 - 0.035, 0.1, z1 + 0.095)],
+               "m_plaster", DRESS)
+        z0 = z1 - slope - 0.25
+
+
+def hood_mould(g, pts, cx, cz, off=0.11, w=0.13, proud=0.07, y=-0.03):
+    """A moulding swept round an arch head in one piece: pts are (x, z) along the arch, pushed out from (cx, cz) by off."""
+    path = []
+    for (x, z) in pts:
+        d = np.array([x - cx, z - cz])
+        ln = max(np.linalg.norm(d), 1e-6)
+        path.append((x + d[0] / ln * off, y, z + d[1] / ln * off))
+    path = [(path[0][0], y, path[0][1 + 1] - 0.16)] + path + [(path[-1][0], y, path[-1][2] - 0.16)]
+    sec = [(-w / 2, -proud / 2), (w / 2, -proud / 2), (w / 2, proud / 2), (-w / 2, proud / 2)]
+    g.sweep(sec, path, "m_plaster", DRESS, up=(0, 1, 0), bevel=True)
 
 
 def gravestone(g, x, y, rng, h=None):
@@ -143,8 +147,8 @@ def yew(g, x, y, rng, h=5.0, r=1.25):
         rr = r * (1.0 - 0.72 * f ** 1.3) * rng.uniform(0.9, 1.08)
         zc = h * (0.24 + 0.68 * f)
         g.blob((x + rng.uniform(-0.15, 0.15) * (1 - f), y + rng.uniform(-0.15, 0.15) * (1 - f), zc), (rr, rr * rng.uniform(0.9, 1.0), h * 0.2), "foliage_hedge",
-               vg.tint(dark, rng, 0.1, 0.04), seed=rng.randrange(99999), detail=2, lump=0.3, freq=2.6, col_var=0.25)
-    for _ in range(4):
+               vg.tint(dark, rng, 0.1, 0.04), seed=rng.randrange(99999), detail=2 if i < 1 else 1, lump=0.3, freq=2.6, col_var=0.25)
+    for _ in range(3):
         a = rng.uniform(0, 6.28)
         g.blob((x + r * 0.75 * math.cos(a), y + r * 0.75 * math.sin(a), h * rng.uniform(0.25, 0.45)), (r * 0.5, r * 0.5, h * 0.13), "foliage_hedge", vg.tint(dark, rng, 0.1, 0.04),
                seed=rng.randrange(99999), detail=1, lump=0.35, col_var=0.25)
@@ -160,8 +164,8 @@ def yard_wall(g, a, b, rng, h=0.95, th=0.34, gate=None, slot="m_stone_rubble"):
     for (s0, s1) in spans:
         if s1 - s0 < 0.2:
             continue
-        g.beam(a3 + t * s0 + Z * (h / 2 - 0.1), a3 + t * s1 + Z * (h / 2 - 0.1), th, h + 0.2, slot, (1, 1, 1), up=Z, bevel=True, uvoff=(rng.uniform(0, 2), 0))
-        n = max(1, int((s1 - s0) / 0.34))
+        g.beam(a3 + t * s0 + Z * (h / 2 - 0.1), a3 + t * s1 + Z * (h / 2 - 0.1), th, h + 0.2, slot, (1, 1, 1), up=Z, bevel=True, uvoff=(rng.uniform(0, 2), 0), courses=True)
+        n = max(1, int((s1 - s0) / 0.46))
         for i in range(n):
             c0, c1 = s0 + (s1 - s0) * i / n + 0.01, s0 + (s1 - s0) * (i + 1) / n - 0.01
             hh = rng.uniform(0.1, 0.19)
@@ -192,7 +196,7 @@ def weathercock():
 def build_church(seed=3):
     rng = random.Random(seed)
     g = vg.Geo(seed)
-    slate = rf.style("slate", (0.95, 0.96, 1.0))
+    slate = rf.style("slate", (0.95, 0.96, 1.0), w=0.32, gauge=0.24)
     uvo = (rng.uniform(0, 1.8), 0.0)
 
     def shade(v):
@@ -215,7 +219,7 @@ def build_church(seed=3):
             openings.append((nave.opening(wall_i, s, 1.25, 2.0, 2.3, arch="point", rise=1.05, reveal=0.3), dict(w=1.25, h=2.3, rise=1.05, lights=2)))
     # the doorway inside the porch
     fr_pd = nave.opening(3, ny1 - (-2.75), 1.3, 0.12, 1.75, arch="point", rise=0.9, reveal=0.25)
-    nave.build(g, wall, clip=nave_roof.wall_clip(), zsplit=[nz], uvoff=uvo, shade=shade)
+    nave.build(g, wall, clip=nave_roof.wall_clip(), zsplit=[nz], uvoff=uvo, shade=shade, cell=3.5)
     # ------------------------------------------------------------ chancel
     cx, cy1, cz = 2.8, 9.7, 4.9
     ch_roof = rf.ridge_piece(-cx, cx, ny1, cy1, cz, 50.0, "y", (0.0, 0.0), oh=0.2, verge=(0.0, 0.1), verge_kind=(None, "plain"), sag=0.03, seed=seed + 1)
@@ -224,7 +228,7 @@ def build_church(seed=3):
     for wall_i in (1, 3):
         openings.append((chancel.opening(wall_i, (cy1 - ny1) / 2, 1.0, 1.9, 1.9, arch="point", rise=0.9, reveal=0.28), dict(w=1.0, h=1.9, rise=0.9, lights=2)))
     openings.append((chancel.opening(2, cx, 2.3, 2.0, 2.3, arch="point", rise=1.9, reveal=0.32), dict(w=2.3, h=2.3, rise=1.9, lights=3)))
-    chancel.build(g, wall, clip=ch_roof.wall_clip(), zsplit=[cz], uvoff=(uvo[0] + 0.7, 0), walls=(1, 2, 3), shade=shade)
+    chancel.build(g, wall, clip=ch_roof.wall_clip(), zsplit=[cz], uvoff=(uvo[0] + 0.7, 0), walls=(1, 2, 3), shade=shade, cell=3.5)
     # ------------------------------------------------------------ tower
     tw, ty0, ty1, tz = 2.6, -9.5, -4.3, 15.2
     tower = pt.Shell(-tw, ty0, tw, ty1, -0.15, tz)
@@ -235,13 +239,13 @@ def build_church(seed=3):
             openings.append((tower.opening(wall_i, tw + off, 0.85, 11.2, 1.7, arch="point", rise=0.75, reveal=0.3), dict(w=0.85, h=1.7, rise=0.75, lights=1, louvres=True, hood=False)))
     for wall_i in (1, 3):
         openings.append((tower.opening(wall_i, tw, 0.42, 7.3, 1.1, arch="point", rise=0.35, reveal=0.3), dict(w=0.42, h=1.1, rise=0.35, lights=1, hood=False, jewel=False)))
-    tower.build(g, wall, zsplit=[4.6, 9.9], uvoff=(uvo[0] + 0.3, 0), shade=shade)
+    tower.build(g, wall, zsplit=[2.0, 4.6, 9.9], uvoff=(uvo[0] + 0.3, 0), shade=shade, cell=6.0)
     for z in (4.6, 9.9, 14.3):
         pt.band(g, tower, z, 0.16, 0.06, "m_plaster", DRESS)
     pt.band(g, tower, 0.75, 0.14, 0.09, "m_plaster", DRESS)
     pt.band(g, nave, 0.75, 0.14, 0.07, "m_plaster", DRESS, walls=(1, 3))
     pt.band(g, chancel, 0.75, 0.14, 0.07, "m_plaster", DRESS, walls=(1, 2, 3))
-    pt.quoins(g, tower, corners=(0, 1, 2, 3), z0=0.95, z1=14.2, col=DRESS, size=(0.6, 0.34, 0.36), proud=0.03)
+    pt.quoins(g, tower, corners=(0, 1, 2, 3), z0=10.95, z1=14.2, col=DRESS, size=(0.6, 0.34, 0.36), proud=0.03)
     pt.quoins(g, chancel, corners=(2, 3), z0=0.95, z1=cz - 0.1, col=DRESS, size=(0.5, 0.3, 0.33), proud=0.025)
     # windows
     for fr, o in openings:
@@ -252,7 +256,7 @@ def build_church(seed=3):
     g.push(fr_door)
     arch = pt.arch_points(1.7, "point", 1.35)
     outline = [(-0.85, 0.0), (0.85, 0.0)] + [(-0.85 + s, 2.0 + dz) for s, dz in reversed(arch)]
-    g.add([(x, 0.3, z) for x, z in outline], [tuple(range(len(outline)))], "m_timber", (0.75, 0.68, 0.6), uv=[(x, z) for x, z in outline])
+    g.add([(x, 0.3, z) for x, z in outline], [tuple(range(len(outline)))], "m_timber", (1.0, 0.9, 0.78), uv=[(x, z) for x, z in outline])
     for i in range(1, 8):
         x = -0.85 + 1.7 * i / 8
         g.box((x - 0.008, 0.285, 0.0), (x + 0.008, 0.3, 2.0 + 1.35 * max(0.0, 1 - abs(x) / 0.85) ** 0.7 - 0.05), "m_paint", (0.05, 0.04, 0.03))
@@ -260,15 +264,7 @@ def build_church(seed=3):
         for sgn in (-1, 1):
             g.box((min(sgn * 0.83, sgn * 0.12), 0.27, zb), (max(sgn * 0.83, sgn * 0.12), 0.288, zb + 0.07), "m_paint", mats.IRON)
     g.lathe([(0.0, 0.0), (0.05, 0.0), (0.06, 0.02), (0.0, 0.035)], 8, "m_paint", mats.IRON, center=(0.12, 0.26, 1.05))
-    hood_pts = [(-0.85 + s, 2.0 + dz) for s, dz in arch]
-    prev = None
-    for (x, z) in hood_pts:
-        dvec = np.array([x, z - 2.0])
-        ln = max(np.linalg.norm(dvec), 1e-6)
-        p = (x + dvec[0] / ln * 0.13, -0.04, z + dvec[1] / ln * 0.13)
-        if prev is not None:
-            g.beam(prev, p, 0.16, 0.09, "m_plaster", DRESS, up=(0, 1, 0), ext=(0.015, 0.015))
-        prev = p
+    hood_mould(g, [(-0.85 + s, 2.0 + dz) for s, dz in arch], 0.0, 2.0, off=0.13, w=0.17, proud=0.09, y=-0.04)
     for i in range(2):
         g.box((-1.25 - 0.2 * i, -0.75 - 0.32 * i, -0.2), (1.25 + 0.2 * i, 0.3, 0.15 - 0.15 * i), "m_plaster", vg.tint(mats.STONE_GREY, rng, 0.04), bevel=True)
     g.anchor("door", (0, -1.2, 0))
@@ -292,7 +288,7 @@ def build_church(seed=3):
             if wall_i == 2:
                 continue   # the nave is there
             g.push(tower.frame(wall_i, s, 0))
-            buttress(g, 0.78, [(1.15, 4.2), (0.8, 8.6), (0.48, 12.2)], slope=0.6)
+            buttress(g, 0.6, [(0.85, 4.1), (0.58, 7.9), (0.36, 10.7)], slope=0.55)
             g.pop()
     # ------------------------------------------------------------ porch (on the west side of the nave, gable toward -X)
     px0, px1, py0, py1, pz = -6.1, -nx, -3.95, -1.55, 2.5
@@ -300,17 +296,9 @@ def build_church(seed=3):
     porch_roof.ridge_scale = 0.8
     porch = pt.Shell(px0, py0, px1, py1, -0.15, porch_roof.z_ridge)
     fr_po = porch.opening(3, (py1 - py0) / 2, 1.35, 0.12, 1.55, arch="point", rise=0.95, reveal=0.32)
-    porch.build(g, wall, clip=porch_roof.wall_clip(), zsplit=[pz], uvoff=(uvo[0] + 1.3, 0), walls=(0, 2, 3), shade=shade)
+    porch.build(g, wall, clip=porch_roof.wall_clip(), zsplit=[pz], uvoff=(uvo[0] + 1.3, 0), walls=(0, 2, 3), shade=shade, cell=3.5)
     g.push(fr_po)
-    hood_pts = [(-0.675 + s, 1.55 + dz) for s, dz in pt.arch_points(1.35, "point", 0.95)]
-    prev = None
-    for (x, z) in hood_pts:
-        dvec = np.array([x, z - 1.55])
-        ln = max(np.linalg.norm(dvec), 1e-6)
-        p = (x + dvec[0] / ln * 0.11, -0.035, z + dvec[1] / ln * 0.11)
-        if prev is not None:
-            g.beam(prev, p, 0.13, 0.08, "m_plaster", DRESS, up=(0, 1, 0), ext=(0.012, 0.012))
-        prev = p
+    hood_mould(g, [(-0.675 + s, 1.55 + dz) for s, dz in pt.arch_points(1.35, "point", 0.95)], 0.0, 1.55, y=-0.035)
     g.box((-0.95, -0.5, -0.2), (0.95, 0.3, 0.12), "m_plaster", mats.STONE_GREY, bevel=True)
     g.pop()
     # inside the porch: a dark floor and the inner door
@@ -350,8 +338,8 @@ def build_church(seed=3):
             b = tower.point(wall_i, s1, 0, -0.14)
             hh = par_h if mer else par_h * 0.55
             g.beam(a + Z * (zt + 0.18 + hh / 2), b + Z * (zt + 0.18 + hh / 2), 0.36, hh, "m_stone_ashlar", vg.tint((0.97, 0.97, 0.97), rng, 0.04, 0.01), up=Z, bevel=True,
-                   uvoff=(rng.uniform(0, 2), 0))
-            g.beam(a + Z * (zt + 0.18 + hh + 0.04), b + Z * (zt + 0.18 + hh + 0.04), 0.46, 0.09, "m_plaster", DRESS, up=Z, bevel=True, ext=(0.03, 0.03))
+                   uvoff=(rng.uniform(0, 2), 0), courses=True)
+            g.beam(a + Z * (zt + 0.18 + hh + 0.04), b + Z * (zt + 0.18 + hh + 0.04), 0.46, 0.09, "m_plaster", DRESS, up=Z, ext=(0.03, 0.03))
     for (sx, sy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         px, py = sx * (tw - 0.12), (ty0 + ty1) / 2 + sy * (tw - 0.12)
         g.box((px - 0.3, py - 0.3, zt + 0.1), (px + 0.3, py + 0.3, zt + 2.3), "m_stone_ashlar", (0.97, 0.97, 0.97), bevel=True, uvoff=(rng.uniform(0, 2), 0))
@@ -362,7 +350,7 @@ def build_church(seed=3):
     tcx, tcy = 0.0, (ty0 + ty1) / 2
     sp_base, sp_h, sp_r = zt - 0.35, 14.3, 2.42
     spire = rf.cone_piece(tcx, tcy, sp_r, sp_base, sp_h, n=8, seed=seed + 9)
-    sty_sp = rf.style("slate", (0.9, 0.92, 0.98), hip_scale=0.5, ridge_tint=(0.75, 0.76, 0.8), ridge_len=0.6, var=0.17)
+    sty_sp = rf.style("slate", (0.9, 0.92, 0.98), hip_scale=0.5, ridge_tint=(0.75, 0.76, 0.8), ridge_len=0.7, var=0.17, w=0.36, gauge=0.27)
     rf.build(g, [spire], sty_sp, seed=seed + 9)
     # lucarnes: four little gabled openings low on the spire, for the silhouette
     apo = sp_r * math.cos(math.pi / 8)
@@ -417,4 +405,4 @@ def build_church(seed=3):
     yew(g, 5.6, 7.0, rng, h=4.6, r=1.15)
     yew(g, 5.9, -10.1 + 0.6, rng, h=3.4, r=0.9)
     return {"main": g, "parts": [dict(mesh="church_a_weathercock", kind="rotor", at=cock_at, axis=[0, 0, 1], geo=weathercock(),
-                                      note="turns freely about Z with the wind; the arrow points into the wind (-X is its head at 0 degrees)")]}
+                                      note="turns freely about Z with the wind; the arrow points into the wind (+X is its head at 0 degrees)")]}

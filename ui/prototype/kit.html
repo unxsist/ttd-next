@@ -2,33 +2,106 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<title>Waybill UI kit: icons</title>
+<title>Waybill: interface kit</title>
 <link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/icons.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/kit-states.css">
+<link rel="stylesheet" href="css/cursors.css">
 <style>
+  /* The kit page: every component in every state, and every icon at real size. ?theme=light for the other theme. */
   html, body { overflow: auto; height: auto; }
-  body { background: #7d8f55 url(img/world_1905.jpg) center / cover fixed; padding: 16px; }
-  .sheet { padding: 10px 12px 12px; margin-bottom: 12px; width: fit-content; }
-  .sheet h2 { margin: 0 0 6px; font-size: var(--fs-label); font-weight: 600; color: var(--text-2); }
-  .grid { display: grid; grid-template-columns: repeat(8, 150px); gap: 2px 4px; }
-  .cell { display: flex; align-items: center; gap: 8px; height: 30px; font-size: var(--fs-label); color: var(--text-2); }
-  .cell .i:nth-child(1) { --icon: 20px; color: var(--text); }
-  .cell .i:nth-child(2) { --icon: 24px; color: var(--text); }
-  .cell .i:nth-child(3) { --icon: 16px; color: var(--text-2); }
+  body { background: #7d8f55 url(img/world_1905.jpg) center / cover fixed; padding: 12px; user-select: text; }
+  #kit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; max-width: 2536px; }
+  .card { padding: 8px 12px 12px; position: static; }
+  .card.wide { grid-column: span 3; } .card.two { grid-column: span 2; }
+  .card h2 { margin: 0 0 8px; font-size: var(--fs-title); font-weight: 600; }
+  .card h3 { margin: 10px 0 4px; font-size: var(--fs-label); font-weight: 600; color: var(--text-2); }
+  .states { display: grid; grid-template-columns: 96px repeat(6, auto); gap: 6px 10px; align-items: center; justify-content: start; }
+  .states .cap, .cap { font-size: var(--fs-label); color: var(--text-3); }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .kit-static, .card .tip, .card .menu, .card .pop, .card .toast, .card .snack, .card .callout, .card .wlabel, .card .win { position: static !important; opacity: 1 !important; transform: none !important; animation: none !important; }
+  .card .win { width: 100%; max-height: none; }
+  .card .callout::before, .card .callout::after { display: none; }
+  .icons { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 8px; }
+  .icons .cell { display: flex; align-items: center; gap: 7px; height: 30px; font-size: var(--fs-label); color: var(--text-2); overflow: hidden; white-space: nowrap; }
+  .icons .cell .i:nth-child(1) { --icon: 24px; color: var(--text); } .icons .cell .i:nth-child(2) { --icon: 20px; color: var(--text); } .icons .cell .i:nth-child(3) { --icon: 16px; color: var(--text-2); }
+  .sw { display: flex; align-items: center; gap: 8px; height: 22px; font-size: var(--fs-small); }
+  .sw i { width: 34px; height: 16px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--c); flex: none; }
+  .type > div { display: flex; align-items: baseline; gap: 12px; padding: 2px 0; } .type .cap { width: 120px; flex: none; }
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 </style>
 </head>
 <body>
+<div id="kit"></div>
 <script src="js/icons.js"></script>
+<script src="js/ui.js"></script>
 <script>
-  const q = new URLSearchParams(location.search);
-  document.documentElement.dataset.theme = q.get("theme") || "dark";
-  for (const [sheet, names] of window.ICON_SHEETS) {
-    const s = document.createElement("div"); s.className = "sheet pane";
-    s.innerHTML = "<h2>" + sheet + " (each icon at 20, 24 and 16 px)</h2><div class='grid'>" +
-      names.map(n => "<div class='cell'><i class='i i-" + n + "'></i><i class='i i-" + n + "'></i><i class='i i-" + n + "'></i>" + n + "</div>").join("") + "</div>";
-    document.body.append(s);
-  }
+(function () {
+  const { h, add, icon, Btn, IBtn, Switch, Check, Seg, Slider, Select, Bar, Pill, Code, Spark, Tabs, Table, Stage, fmt } = UI;
+  Stage.el = document.body; Stage.scale = 1; Stage.w = innerWidth; Stage.h = innerHeight;
+  const kit = document.getElementById("kit");
+  const card = (title, cls, ...kids) => { const c = h(".card.pane", { cls }, h("h2", title), kids); kit.append(c); return c; };
+  const STATES = [["Rest", ""], ["Hover", "is-hover"], ["Press", "is-press"], ["Focus", "is-focus"], ["On", "is-on"], ["Disabled", ""]];
+  const row = (label, make) => [h("span.cap", label), STATES.map(([name, cls], i) => { const el = make(); if (cls) el.classList.add(cls); if (i === 5) el.disabled = true, el.setAttribute("disabled", ""); return el; })];
+  const lines = ["Valley Line", "Coal Branch", "Mail Express", "Harvest Run", "Ashby Omnibus", "Quarry Line", "Dairy Run", "Rose Line", "Navy Line", "Mint Line", "Umber Line", "Slate Line", "Chalk Line", "Ink Line"]
+    .map((name, i) => ({ name, code: name[0], colour: [1, 12, 3, 4, 5, 6, 7, 8, 9, 10, 11, 2, 13, 14][i] }));
+
+  card("Buttons", "two",
+    h(".states", h("span"), STATES.map(s => h("span.cap", s[0])),
+      row("Default", () => Btn("Send to depot", { icon: "depot" })), row("Primary", () => Btn("Add a vehicle", { cls: "primary", icon: "plus" })),
+      row("Ghost", () => Btn("Rename", { cls: "ghost", icon: "edit" })), row("Danger", () => Btn("Close line", { cls: "ghost danger", icon: "trash" })),
+      row("With hotkey", () => Btn("Undo", { key: "Ctrl+Z" })), row("Small", () => Btn("Plan a line", { cls: "sm", icon: "lines" })), row("Large", () => Btn("Start", { cls: "lg primary" })),
+      row("Icon button", () => IBtn("pin")), row("Icon, small", () => IBtn("close", { cls: "sm" })), row("With count", () => IBtn("bell", { badge: "3" })),
+      row("Build tool", () => h("button.tool", icon("track", "s24"), h("span.k", "1"))), row("Tool option", () => h("button.opt", icon("bridge", "s20"), h("span.k", "W"))),
+      row("Tab", () => h("button.tab", "Overview")), row("Switch", () => Switch(false)), row("Check", () => Check(false)),
+      row("Dropdown", () => Select([{ id: 0, label: "Wait until full" }], 0, null, 150)), row("Input", () => h("input.input", { value: "Valley Line", style: "width:150px" })),
+      row("Top bar item", () => h("button.tb-btn", icon("flag", "s16"), "Next goal"))));
+
+  card("Controls", "",
+    h("h3", "Segmented control"), h(".flow", Seg([{ id: 0, icon: "pause" }, { id: 1, icon: "play" }, { id: 2, icon: "fast" }, { id: 3, icon: "fastest" }], 1), Seg([{ id: 0, label: "All" }, { id: 1, label: "Rail" }, { id: 2, label: "Road" }], 0, null, "quiet")),
+    h("h3", "Tabs"), Tabs([{ id: "a", label: "Overview" }, { id: "b", label: "Orders" }, { id: "c", label: "Cargo", count: 2 }, { id: "d", label: "History", disabled: true }], "a"),
+    h("h3", "Slider"), h(".flow", { style: "width:320px" }, Slider({ value: 40 }), h("span.strong", "40%")), h(".flow", { style: "width:320px;margin-top:6px" }, Slider({ min: 75, max: 150, step: 5, value: 100, ticks: 3 }), h("span.strong", "100%")),
+    h("h3", "Field"), h("label.field", { style: "width:220px" }, icon("search"), h("input", { placeholder: "Find a line" })),
+    h("h3", "Progress and sparkline"), h(".flow", { style: "width:320px" }, Bar(72), Bar(41, "warn"), Bar(64, "neg", 78), Bar(81, "pos")), h(".flow", { style: "margin-top:6px" }, Bar(60, "tall acc"), Spark([3, 5, 4, 6, 7, 6, 8, 9]), Spark([5, 4, 4, 3, 2, 3, 1], { cls: "neg" }), Spark([2, 3, 5, 4, 6, 8, 9], { cls: "pos", area: true, w: 90, hgt: 24 })),
+    h("h3", "Marks"), h(".flow", h("span.key", "1"), h("span.key", "Ctrl+Z"), h("span.key", "Esc"), h("span.badge", "New"), h("span.badge.pos", "Up"), h("span.badge.neg", "Down"), h("span.badge.warn", "Late"), h("span.badge.quiet", "Optional"), h("span.tag", icon("coal", "s14"), "Coal"), h("span.chip", icon("running"), "Running to Millford")),
+    h("h3", "States of a vehicle"), h(".flow", [["running", "pos", "Running"], ["loading", "t2", "Loading"], ["waiting", "warn", "Waiting"], ["broken", "neg", "Broken down"], ["lost", "neg", "Lost"]].map(([i, c, t]) => h("span.state", icon(i, c), t))));
+
+  card("Line colours: pill, code, and the colour itself", "",
+    h(".cols2", lines.map((l, i) => h(".sw", h("i", { style: { "--c": "var(--ln-" + l.colour + ")" } }), Code(l), Pill(l), h("span.cap", l.colour)))));
+
+  card("Table and list", "",
+    Table({ rows: [["Coal Branch", 3, 88, 5870], ["Valley Line", 5, 72, 4310], ["Quarry Line", 3, 41, -640], ["Dairy Run", 2, 77, 860]], sort: { col: "p", dir: "desc" }, selected: r => r[0] === "Valley Line",
+      cols: [{ id: "n", label: "Line", get: r => r[0], cell: r => h("span.strong", r[0]) }, { id: "v", label: "Vehicles", num: true, w: 70, get: r => r[1] }, { id: "l", label: "Load", num: true, w: 60, get: r => r[2], cell: r => fmt.pct(r[2]) },
+        { id: "p", label: "Profit", num: true, w: 80, get: r => r[3], cell: r => h("span", { cls: fmt.signCls(r[3]) }, fmt.money(r[3], true)) }], foot: ["4 lines", "13", "70%", "+£10,400"] }),
+    h("h3", "Rows: rest, hover, selected"), h(".list", h(".list-row.click", icon("station"), h("span.name", "Hollowbrook"), h(".grow"), h("span.t2", "2 platforms")), h(".list-row.click.is-hover", icon("station"), h("span.name", "Millford"), h(".grow"), h("span.t2", "4 platforms")), h(".list-row.click.is-on", icon("station"), h("span.name", "Ashby"), h(".grow"), h("span.t2", "1 platform"))),
+    h("h3", "Notice and fold"), h(".notice", icon("warning"), h("span.grow", "Too few trains: passengers wait up to 21 days."), Btn("Why?", { cls: "sm", icon: "why" })), h(".fold", h("button.fold-head", icon("chevron_right", "s14"), "Expert orders", h("span.badge.quiet", "Optional"))));
+
+  card("Things that pop over", "",
+    h("h3", "Tooltip"), h(".tip.pane-over.show", { style: "width:260px" }, h(".head", "Track", h("span.key", "1")), h(".desc", "Drag to lay track. Bridges and tunnels are added where the land needs them."), h(".extra", h("span", "Cost"), h("span", "£120 per tile"))),
+    h("h3", "Menu: rest, hover, ticked, danger, disabled"), h(".menu.pane-over", { style: "width:230px" }, h(".menu-head", "Valley Line"), h("button.menu-item", h("span.lead", icon("edit")), h("span.grow", "Edit line"), h("span.key", "Enter")), h("button.menu-item.is-hover", h("span.lead", icon("plus")), h("span.grow", "Add a vehicle")),
+      h("button.menu-item.is-on", h("span.lead", icon("check", "s14")), h("span.grow", "Show on the map")), h(".sep-h"), h("button.menu-item.danger.is-hover", h("span.lead", icon("trash")), h("span.grow", "Close this line")), h("button.menu-item", { disabled: true }, h("span.lead", icon("lock")), h("span.grow", "Sell"))),
+    h("h3", "Why? inspector"), h(".pop.pane-over", h(".pop-head", icon("why"), "Why?", h("span.t3", { style: "font-weight:500" }, "Goods No. 7")), h(".cause", "Goods No. 7 has waited 12 days because Coal Branch tells its trains to leave only when full."), h(".detail", "The colliery fills about 7 t a day. This train still needs 34 t."),
+      h(".fixes", h("button.btn.fix.primary", icon("running"), "Send it on its way now", h("span.key", { style: "margin-left:auto" }, "Enter")), h("button.btn.fix", icon("waiting"), "Let Coal Branch trains leave after 10 days"))));
+
+  card("On the world", "",
+    h("h3", "World labels and a callout"), h(".flow", h("button.wlabel", icon("town"), "Hollowbrook", h("span.n", "1,240")), h("button.wlabel.is-hover", icon("station"), "Hollowbrook", h("span.n.warn", "64%")), h("button.wlabel", Code(lines[0]), "Express No. 3"), h("button.callout.pane", icon("why"), "Passengers are waiting too long")),
+    h("h3", "News toast"), h(".toast.pane.click", { style: "width:320px" }, h(".thumb", { style: "background-image:url(img/news_1905.jpg)" }), h(".col.grow", h(".kicker", icon("news"), "The Gazette · 14 May 1905"), h(".headline", "New express engine enters service"))),
+    h("h3", "Confirmation with undo"), h(".snack.pane", { style: "width:max-content" }, icon("check", "pos"), h("span.strong", "Lay track: 14 tiles"), h("span.t2", "−£1,680"), Btn("Undo", { cls: "sm", key: "Ctrl+Z" })),
+    h("h3", "Cursors"), h(".flow", ["arrow", "hand", "build", "remove", "why", "grab", "move", "no"].map(n => h(".col", { style: "align-items:center;gap:2px" }, h("img", { src: "img/cursors/" + n + ".png", width: 32, height: 32 }), h("span.cap", n)))));
+
+  card("Type", "",
+    h(".type", [["fs-display 28/600", "28px", 600, "Waybill"], ["fs-figure 20/600", "20px", 600, "£48,250"], ["fs-head 16/600", "16px", 600, "How hard"], ["fs-title 14/600", "14px", 600, "Express No. 3"], ["fs-body 13/500", "13px", 500, "Running to Millford"], ["fs-body 13/400", "13px", 400, "Vehicles visit them in this order"],
+      ["fs-small 12/500", "12px", 500, "Send to depot · Overview · 126 / 180"], ["fs-label 11/500", "11px", 500, "Profit this year · 12 months"]].map(([n, s, w, t]) => h("div", h("span.cap", n), h("span", { style: "font-size:" + s + ";font-weight:" + w + ";line-height:1.3" }, t))),
+      h("div", h("span.cap", "fs-micro 10/600 tight"), h("span.kicker", "Railways"), h("span.key", "Ctrl+Z"), h("span.badge", "New")), h("div", h("span.cap", "Tabular numerals"), h("span.num", { style: "font-weight:500" }, "1,111,111 · 8,888,888 · +£1,840 · −£640 · 72%"))));
+
+  card("Colour tokens", "",
+    h(".cols2", ["pane", "pane-over", "well", "raise", "hover", "press", "select", "line", "line-strong", "text", "text-2", "text-3", "accent", "accent-hi", "accent-text", "pos", "neg", "warn", "info"].map(t => h(".sw", h("i", { style: { "--c": "var(--" + t + ")" } }), t))));
+
+  const all = card("Icons, each at 24, 20 and 16 px (at 16 the simplified drawing is used where the family has one)", "wide");
+  for (const [sheet, names] of window.ICON_SHEETS) add(all, h("h3", sheet), h(".icons", names.map(n => h(".cell", icon(n), icon(n), icon(n, "s16"), n))));
+})();
 </script>
 </body>
 </html>

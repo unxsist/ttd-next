@@ -28,22 +28,6 @@ int main(int argc, char** argv) {
         std::printf("content: %s\n", err.c_str());
         return 1;
     }
-    // The same geometry the game reads from the art sidecars (art/export/rolling/*.json).
-    {
-        FWbRailVehiclePatch p;
-        p.Id = "tender_express_a"; p.Asset = "tender_a"; p.LengthMm = 6900; p.GuideFrontMm = 1250; p.GuideRearMm = 5150;
-        p.Axles = {{1250, 600, false}, {3200, 600, false}, {5150, 600, false}};
-        sim.PatchVehicle(p);
-        for (const char* id : {"coach_bogie_a", "coach_brake_a"}) {
-            FWbRailVehiclePatch c;
-            c.Id = id; c.Asset = std::strcmp(id, "coach_bogie_a") == 0 ? "coach_a" : "coach_brake_a";
-            c.LengthMm = 13520; c.GuideFrontMm = 2560; c.GuideRearMm = 10960;
-            BogieDef b; b.wheel_radius_mm = 525; b.axle_offsets_mm = {-1200, 1200};
-            b.pivot_mm = 2560; c.Bogies.push_back(b);
-            b.pivot_mm = 10960; c.Bogies.push_back(b);
-            sim.PatchVehicle(c);
-        }
-    }
     sim.FinishContent();
     const bool ok = stress ? sim.BuildStressLayout(seconds > 0 ? 3000 : 3000, err) : sim.BuildTestLayout(argc > 4, err);
     if (!ok) {

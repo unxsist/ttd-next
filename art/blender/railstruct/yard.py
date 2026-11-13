@@ -146,8 +146,10 @@ def build_signal_box(seed=31):
             rs.wall(g, B, W, -0.12, ZB, ops)
             rs.coping_row(g, 0, W, -0.06, 0.02, -0.12, 0.34, block=1.1, ch=0.03)
             rs.enamel_sign(g, W / 2, 1.35, 1.6, 0.36, ENAMEL_BLUE)
+            rs.weeds(g, 0.2, W - 0.2, n=9, reach=0.2)
         with g.at((X1, Y1, 0), n=(0, 1, 0)):
             rs.wall(g, B, W, -0.12, ZB, [])
+            rs.weeds(g, 0.2, W - 0.2, n=14)
             rs.coping_row(g, 0, W, -0.06, 0.02, -0.12, 0.34, block=1.1, ch=0.03)
         with g.at((X0, Y1, 0), n=(-1, 0, 0)):
             ops = [rs.door(g, D / 2, 0.03, w=0.9, h=2.0, fan=0.30)]
@@ -157,12 +159,12 @@ def build_signal_box(seed=31):
             rs.coping_row(g, 0, D, -0.06, 0.02, -0.12, 0.34, block=1.1, ch=0.03)
         for (cx, cy, sx, sy, st) in ((X0, Y0, 1, 1, 0), (X1, Y0, -1, 1, 1), (X0, Y1, 1, -1, 1), (X1, Y1, -1, -1, 0)):
             with g.at((cx, cy, 0)):
-                rs.quoins(g, -0.10, ZB - 0.02, sx=sx, sy=sy, start=st)
+                rs.quoins(g, -0.10, ZB + 0.012, sx=sx, sy=sy, start=st)
         rs.coping_row(g, X0 - 0.05, X1 + 0.05, Y0 - 0.06, Y0 + 0.30, ZB - 0.02, ZB + 0.10, block=0.9)        # the stone band the timber stands on
         rs.coping_row(g, X0 - 0.05, X1 + 0.05, Y1 - 0.30, Y1 + 0.06, ZB - 0.02, ZB + 0.10, block=0.9)
         for xx in (X0, X1):
             with g.at((xx, 0, 0), rot_z=90):
-                rs.coping_row(g, Y0 + 0.30, Y1 - 0.30, -0.30 if xx == X0 else -0.06, 0.06 if xx == X0 else 0.30, ZB - 0.02, ZB + 0.10, block=0.9)
+                rs.coping_row(g, Y0 + 0.31, Y1 - 0.31, -0.30 if xx == X0 else -0.06, 0.06 if xx == X0 else 0.30, ZB - 0.024, ZB + 0.096, block=0.9)
     with g.group("cabin"):
         z0 = ZB + 0.10
         for (org, n, w, glazed) in (((X0, Y0, 0), (0, -1, 0), W, 6), ((X1, Y0, 0), (1, 0, 0), D, 0), ((X1, Y1, 0), (0, 1, 0), W, -1), ((X0, Y1, 0), (-1, 0, 0), D, 4)):
@@ -183,7 +185,7 @@ def build_signal_box(seed=31):
                     g.poly("glass_window", [(w / 2 - 0.38, -0.05, ZS + 0.37), (w / 2 + 0.38, -0.05, ZS + 0.37), (w / 2 + 0.38, -0.05, ZS + 1.13), (w / 2 - 0.38, -0.05, ZS + 1.13)], (0, -1, 0))
                 g.poly("nosnow_paint", [(0, 0.105, z0), (w, 0.105, z0), (w, 0.105, ZT + 0.14), (0, 0.105, ZT + 0.14)], (0, -1, 0), (0.05, 0.045, 0.04))      # dark behind the glass
         for (cx, cy) in ((X0, Y0), (X1, Y0), (X0, Y1), (X1, Y1)):
-            g.box(P, (cx - 0.09, cy - 0.09, z0), (cx + 0.09, cy + 0.09, ZT + 0.14), ch=0.014, tint=GREEN)
+            g.box(P, (cx - 0.096, cy - 0.096, z0), (cx + 0.096, cy + 0.096, ZT + 0.14), ch=0.014, tint=GREEN)
     with g.group("roof"):
         zr = rs.hipped_roof(g, X0, Y0, X1, Y1, ZT + 0.14, pitch=33.0, ov=0.55)
         ze = ZT + 0.14 - 0.55 * math.tan(math.radians(33.0))
@@ -212,11 +214,11 @@ def build_signal_box(seed=31):
         L = (nst + 1) * going
         for xx in (xs0, xs1 - 0.07):
             with g.at(M=rs.frame_axes((xx, yl1, 0), (0, 1, -fall), (-1, 0, 0), (0, 0, 1))):
-                g.box(P, (0.0, -0.07, z0 - riser - 0.30), (L, 0.0, z0 - riser + 0.03), ch=0.01, tint=GREEN)
+                g.box(P, (0.0, -0.07, z0 - riser - 0.30), (L - 0.37 / fall, 0.0, z0 - riser + 0.03), ch=0.01, tint=GREEN)
         with g.at(M=rs.frame_axes((xs1, yl1, 0), (0, 1, -fall), (-1, 0, 0), (0, 0, 1))):
             g.box(P, (0.0, 0.0, z0 - riser + 0.92), (L, 0.07, z0 - riser + 0.99), ch=0.012, tint=CREAM_LT)
             g.box(P, (0.0, 0.015, z0 - riser + 0.48), (L, 0.055, z0 - riser + 0.53), ch=0.008, tint=CREAM_LT)
-            for px_ in np.linspace(0.05, L - 0.05, 5):
+            for px_ in np.linspace(0.05, L - 0.40, 5):
                 g.box(P, (px_ - 0.04, 0.0, z0 - riser - 0.05), (px_ + 0.04, 0.08, z0 - riser + 0.99), ch=0.01, tint=CREAM_LT)
         for (a, b, c, d_) in ((xs1 - 0.07, yl0, xs1, yl1), (xs0, yl0, xs1, yl0 + 0.07)):
             g.box(P, (a, b, z0 + 0.92), (c, d_, z0 + 0.99), ch=0.012, tint=CREAM_LT)
@@ -251,19 +253,20 @@ def build_water_tower(seed=41):
                 rs.coping_row(g, -0.04, 2 * H + 0.04, -0.04, 0.02, 3.05, 3.20, block=0.95)
                 # the corbelled head: three brick oversails and a stone table
                 for k in range(3):
-                    g.box(B, (-0.05 * (k + 1), -0.05 * (k + 1), ZT - 0.42 + 0.12 * k), (2 * H + 0.05 * (k + 1), 0.02, ZT - 0.30 + 0.12 * k), ch=0.01)
+                    g.box(B, (-0.05 * (k + 1), -0.05 * (k + 1), ZT - 0.42 + 0.12 * k + 0.005 * (i % 2)), (2 * H + 0.05 * (k + 1), 0.02, ZT - 0.30 + 0.12 * k + 0.005 * (i % 2)), ch=0.01)
                 rs.coping_row(g, -0.22, 2 * H + 0.22, -0.22, 0.05, ZT - 0.06, ZT + 0.12, block=0.95, ch=0.035)
         for (cx, cy, sx, sy, st) in ((-H, -H, 1, 1, 0), (H, -H, -1, 1, 1), (-H, H, 1, -1, 1), (H, H, -1, -1, 0)):
             with g.at((cx, cy, 0)):
                 rs.quoins(g, -0.10, ZT - 0.45, sx=sx, sy=sy, start=st)
         g.poly(S_, [(-H - 0.2, -H - 0.2, ZT + 0.11), (H + 0.2, -H - 0.2, ZT + 0.11), (H + 0.2, H + 0.2, ZT + 0.11), (-H - 0.2, H + 0.2, ZT + 0.11)], (0, 0, 1), STONE)
     with g.group("tank"):
+        g._iron = True
         # the bearers the tank sits on
         for yy in (-1.5, -0.5, 0.5, 1.5):
-            g.box("m_paint", (-TK - 0.05, yy - 0.07, ZT + 0.11), (TK + 0.05, yy + 0.07, TZ0), ch=0.012, tint=BLACK)
+            g.box("m_paint", (-TK - 0.05, yy - 0.07, ZT + 0.11), (TK + 0.05, yy + 0.07, TZ0 - 0.006), ch=0.012, tint=BLACK)
         tk_t = (0.03, 0.105, 0.058)
-        for (org, n) in (((-TK, -TK, 0), (0, -1, 0)), ((TK, -TK, 0), (1, 0, 0)), ((TK, TK, 0), (0, 1, 0)), ((-TK, TK, 0), (-1, 0, 0))):
-            with g.at(org, n=n):
+        for si, (org, n) in enumerate((((-TK, -TK, 0), (0, -1, 0)), ((TK, -TK, 0), (1, 0, 0)), ((TK, TK, 0), (0, 1, 0)), ((-TK, TK, 0), (-1, 0, 0)))):
+            with g.at((org[0], org[1], 0.005 * (si % 2)), n=n):
                 w = 2 * TK
                 g.poly(P, [(0, 0, TZ0), (w, 0, TZ0), (w, 0, TZ1), (0, 0, TZ1)], (0, -1, 0), tk_t)
                 g.poly("nosnow_paint", [(0, 0.10, TZ0 + 0.1), (w, 0.10, TZ0 + 0.1), (w, 0.10, TZ1), (0, 0.10, TZ1)], (0, 1, 0), (0.02, 0.05, 0.035))
@@ -300,6 +303,7 @@ def build_water_tower(seed=41):
         secp = [(0.065 * math.cos(a), 0.065 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10, endpoint=False)]
         g.sweep(P, secp, [(-1.0, -TK + 0.2, TZ0 + 0.05), (-1.0, -TK + 0.2, TZ0 - 0.2), (-1.0, -H - 0.14, ZT - 0.75), (-1.0, -H - 0.14, 0.7), (-1.0, -H - 0.45, 0.45)], tint=BLACK)
         g.lathe("m_metal", [(0, -0.02), (0.14, -0.02), (0.14, 0.02), (0, 0.02)], 12, center=(-1.0, -H - 0.14, 1.25), axis="y", tint=BRASS)
+    g._iron = False
     g.anchor("water_out", (-1.0, -H - 0.45, 0.45))
     return g
 
@@ -459,14 +463,20 @@ def build_coal_stage(seed=61):
                 g.box("m_matte", lo, hi, ch=0.015, tint=g.jit(TIMBER, 0.18, 0.04))
 
         sleeper_wall(X0 + 0.45, Y1 - 0.45, X1 - 1.9, Y1 - 0.45)
+        g.box("m_matte", (X0 + 0.36, Y1 - 0.36, H + 0.62), (X1 - 1.81, Y1 - 0.25, H + 0.74), ch=0.012, tint=g.jit(TIMBER, 0.1))          # walings bolted along the backs
+        for wx in (X0 + 0.36, -0.46, X1 - 1.81):
+            g.box("m_matte", (wx - 0.11, Y0 + 1.3, H + 0.62), (wx, Y1 - 0.3, H + 0.74), ch=0.012, tint=g.jit(TIMBER, 0.1))
+        for bx in np.linspace(X0 + 0.7, X1 - 2.1, 6):
+            g.box("m_iron", (bx - 0.02, Y1 - 0.24, H + 0.65), (bx + 0.02, Y1 - 0.225, H + 0.71), tint=(0.08, 0.08, 0.085))
         sleeper_wall(X0 + 0.45, Y0 + 1.25, X0 + 0.45, Y1 - 0.45)
         sleeper_wall(-0.55, Y0 + 1.25, -0.55, Y1 - 0.45)
         sleeper_wall(X1 - 1.9, Y0 + 1.6, X1 - 1.9, Y1 - 0.45)
-        rs.heap(g, -1.3, 0.55, H - 0.03, 0.80, 1.45, 1.25, rings=7, seg=18, rough=0.3)
-        rs.heap(g, 0.42, 0.60, H - 0.03, 1.02, 1.40, 0.98, rings=7, seg=18, rough=0.3)
-        rs.heap(g, -1.25, -1.0, H - 0.03, 0.75, 0.5, 0.34, rings=4, seg=12, rough=0.3)
-        rs.heap(g, 0.45, -0.95, H - 0.03, 0.8, 0.45, 0.3, rings=4, seg=12, rough=0.3)
+        rs.heap(g, -1.3, 0.55, H - 0.03, 0.80, 1.45, 1.25, rings=7, seg=18, rough=0.3, lumps=46)
+        rs.heap(g, 0.42, 0.60, H - 0.03, 1.02, 1.40, 0.98, rings=7, seg=18, rough=0.3, lumps=46)
+        rs.heap(g, -1.25, -1.0, H - 0.03, 0.75, 0.5, 0.34, rings=4, seg=12, rough=0.3, lumps=18)
+        rs.heap(g, 0.45, -0.95, H - 0.03, 0.8, 0.45, 0.3, rings=4, seg=12, rough=0.3, lumps=18)
     with g.group("crane"):
+        g._iron = True
         cx, cy = X1 - 0.95, Y0 + 0.95
         g.lathe("m_paint", [(0, 0), (0.24, 0), (0.24, 0.08), (0.14, 0.14), (0.11, 0.5), (0.085, 2.6), (0.11, 2.66), (0.11, 2.74), (0, 2.78)], 12, center=(cx, cy, H - 0.03), tint=BLACK)
         sec = [(-0.035, -0.05), (0.035, -0.05), (0.035, 0.05), (-0.035, 0.05)]
@@ -479,6 +489,7 @@ def build_coal_stage(seed=61):
         g.lathe("m_iron", [(0, 0.0), (0.26, 0.0), (0.33, 0.52), (0.35, 0.55), (0.31, 0.55), (0.25, 0.06), (0, 0.06)], 12, center=(tip[0], tip[1], H + 0.62), tint=(0.10, 0.10, 0.105))
         rs.heap(g, tip[0], tip[1], H + 1.02, 0.29, 0.29, 0.20, rings=3, seg=10)
     with g.group("steps"):
+        g._iron = False
         # brick steps up the west end
         n = 8
         for i in range(n):
@@ -563,12 +574,12 @@ def build_road_bridge(seed=81):
                     L = y1 - y0
                     T = HWD - RW
                     end0, end1 = i == 0, i == n - 1
-                    g.box(A, (0, 0.0, -0.05), (L, T, 0.82), tint=ASH_T, skip=("-z",) + (() if end0 else ("-x",)) + (() if end1 else ("+x",)))
+                    g.box(A, (0, 0.0, -0.05), (L, T, 0.82), tint=ASH_T, skip=("-z", "-x", "+x"))
                     g.box(S_, (0.004, -0.06, 0.82), (L - 0.004, T + 0.06, 0.97), ch=0.035, tint=STONE, jit=0.06)
                     g.box(S_, (0.004, T - 0.02, -0.16), (L - 0.004, T + 0.09, 0.0), ch=0.03, tint=STONE, jit=0.06)       # the string course under the parapet
         for sx in (-1, 1):
             for sy in (-1, 1):          # end piers
-                px, py = sx * (RW + (HWD - RW) / 2), sy * 3.72
+                px, py = sx * (RW + (HWD - RW) / 2), sy * 3.70
                 g.box(A, (px - 0.30, py - 0.28, ZB), (px + 0.30, py + 0.28, 1.12), tint=ASH_T, skip=("-z",))
                 g.box(S_, (px - 0.37, py - 0.35 if sy < 0 else py - 0.35, 1.12), (px + 0.37, py + 0.35, 1.30), ch=0.04, tint=STONE, jit=0.05)
                 g.convex(S_, [(px - 0.30, py - 0.28, 1.30), (px + 0.30, py - 0.28, 1.30), (px + 0.30, py + 0.28, 1.30), (px - 0.30, py + 0.28, 1.30), (px, py, 1.52)],
@@ -581,15 +592,33 @@ def build_road_bridge(seed=81):
 
 # ---------------------------------------------------------------- run
 
-def _one(g, asset_id, notes, footprint, export=True, ground=True, extra=None, shots=("far", "near"), **kw):
-    rs.quick_report(g, asset_id, ignore=() if ground else ("ground_contact",))
-    ob = rs.finish(g, asset_id, shade=rs.ground_shade(0.8, 0.5))
+def _one(g, asset_id, notes, footprint, export=True, ground=True, extra=None, shots=("far", "near"), shade=None, **kw):
+    rs.quick_report(g, asset_id, ignore=() if ground else ("ground_contact", "attachments", "not_too_perfect"))
+    ob = rs.finish(g, asset_id, shade=shade or yard_shade(asset_id, g))
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
         rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=extra)
     if shots:
         rs.shots(ob, asset_id, shots, **kw)
     return ob
+
+
+def yard_shade(asset_id, g):
+    """Each asset's own history: where its smoke goes, where its water stands."""
+    A_ = g.anchors
+    if asset_id == "tunnel_portal_a":            # forty years of exhaust rolling out under the crown
+        return rs.weather(seed=21, soot=[(0.0, -0.2, 6.5), (0.0, 0.6, 5.2)], soot_r=3.4)
+    if asset_id == "signal_box_a":
+        return rs.weather(seed=31, soot=[A_["chimney_a"]], soot_r=1.3)
+    if asset_id == "goods_shed_a":               # engines draw through both doors
+        return rs.weather(seed=51, soot=[(0.0, -7.6, 5.6), (0.0, 7.6, 5.6)], soot_r=2.4)
+    if asset_id == "coal_stage_a":               # coal dust over everything near the bins
+        return rs.weather(seed=61, smoke=((-0.4, 0.3, 1.9), 4.2), age=0.7)
+    if asset_id == "bridge_road_stone_a":
+        return rs.weather(seed=81, ground=-60.0, wet=-2.9)
+    if asset_id == "retaining_wall_8m":
+        return rs.weather(seed=71, along="y")
+    return rs.weather(seed=len(asset_id) * 7)
 
 
 VC = " Vertex colour RGB is tint and must multiply base colour."

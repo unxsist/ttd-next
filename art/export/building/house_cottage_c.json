@@ -31,7 +31,7 @@
    8.058
   ]
  },
- "tris": 23366,
+ "tris": 23546,
  "materials": [
   "m_stone_ashlar",
   "m_plaster",
@@ -47,7 +47,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 31759816,
+ "bytes": 33229076,
  "problems": [],
  "notes": "Limestone cottage, gable to the street, slate roof. Low stone garden wall. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

@@ -1,0 +1,5 @@
+# Spike 1: a hill raised at run time through simulation commands, timed (docs/spikes/01-terrain.md).
+shot before  dur=2  look=92,212 dist=360 bearing=45 pitch=34 fov=15 blur=1
+at 1 cmd wb.TerraformTest 30
+shot raising dur=6  look=92,212 dist=360 bearing=45>70 pitch=34 cut=0
+shot after   dur=3  look=92,212 dist=240 bearing=70>80 pitch=28 cut=0

@@ -19,11 +19,11 @@
  "anchors": {},
  "tris": 828,
  "materials": [
-  "m_paint"
+  "m_paint_timber"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 72076,
+ "bytes": 85300,
  "problems": [],
  "notes": "The gable-end valance of platform_canopy_8m. Same origin convention (island centre line, terrain); it stands in the plane y = 0 facing -Y: place it at the canopy run's -Y end (y = -4 of the last module), or rotated 180 degrees at the +Y end.",
  "DIMS": {

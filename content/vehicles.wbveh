@@ -12,7 +12,9 @@
 #   axle       <position> <wheel radius> [driver]                              (fixed in the frame)
 #   asset      id of the 3D asset, when it differs from the vehicle id
 #
-# The names are our own. Geometry follows the art sidecars in art/export/rolling/ where they exist.
+# The ids are the asset ids of art/export/rolling/, and lengths, bogie pivots, axle positions
+# and wheel radii are taken from those sidecars (position from front = length / 2 + sidecar y).
+# The display names are our own.
 
 vehicle loco_express_a
   name "Kestrel class 4-4-0"
@@ -29,84 +31,84 @@ vehicle loco_express_a
   guide 2200 6650
 end
 
-vehicle tender_express_a
+vehicle tender_a
   name "Kestrel six-wheel tender"
   role tender
-  length 6800
+  length 6900
   mass 34000
   brake 800
-  axle 1350 580
-  axle 3400 580
-  axle 5450 580
-  guide 1350 5450
+  axle 1250 600
+  axle 3200 600
+  axle 5150 600
+  guide 1250 5150
 end
 
 vehicle loco_tank_a
   name "Wren class 0-6-0 tank"
   role loco
-  length 8600
+  length 9000
   mass 42000
   power 300000
   tractive 58000
   max_speed 16700
   brake 700
-  axle 2300 640 driver
-  axle 4150 640 driver
-  axle 6000 640 driver
-  guide 2300 6000
+  axle 2200 650 driver
+  axle 4500 650 driver
+  axle 6800 650 driver
+  guide 2200 6800
 end
 
-vehicle coach_bogie_a
-  name "Valley bogie coach"
+vehicle coach_a
+  name "Valley compartment coach"
   role coach
-  length 16600
-  mass 26000
+  length 13520
+  mass 22000
   brake 800
-  bogie 2900 470 -1150 1150
-  bogie 13700 470 -1150 1150
-  guide 2900 13700
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
 end
 
 vehicle coach_brake_a
   name "Valley brake coach"
   role brake
-  length 16600
-  mass 27000
+  length 13520
+  mass 23000
   brake 800
-  bogie 2900 470 -1150 1150
-  bogie 13700 470 -1150 1150
-  guide 2900 13700
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
 end
 
 vehicle wagon_coal_a
-  name "Seven-plank coal wagon"
+  name "Five-plank coal wagon"
   role wagon
-  length 6200
+  length 6000
   mass 14000
   brake 550
-  axle 1500 480
-  axle 4700 480
-  guide 1500 4700
+  axle 1550 475
+  axle 4450 475
+  guide 1550 4450
 end
 
 vehicle wagon_van_a
   name "Covered goods van"
   role wagon
-  length 6600
+  length 6000
   mass 11000
   brake 550
-  axle 1600 480
-  axle 5000 480
-  guide 1600 5000
+  axle 1550 475
+  axle 4450 475
+  guide 1550 4450
 end
 
 vehicle wagon_brake_a
   name "Goods brake van"
   role brake
-  length 6400
+  length 6000
   mass 16000
   brake 700
-  axle 1500 480
-  axle 4900 480
-  guide 1500 4900
+  axle 1550 475
+  axle 4450 475
+  guide 1550 4450
 end

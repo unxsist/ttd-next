@@ -1,0 +1,36 @@
+{
+ "id": "tree_apple_a_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.073,
+   -2.9486,
+   1.8251
+  ],
+  "max": [
+   2.8523,
+   2.944,
+   4.9848
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 16716,
+ "materials": [
+  "foliage_apple"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7911544,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_apple_a_wood",
+ "kind": "foliage",
+ "tree": "tree_apple_a",
+ "species": "apple",
+ "evergreen": false,
+ "height": 4.98,
+ "crown_width": 5.93
+}

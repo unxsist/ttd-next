@@ -110,7 +110,8 @@ inline Command terraform(i32 cx, i32 cy, i32 delta) { return make(CmdType::Terra
 inline Command set_ground(i32 x0, i32 y0, i32 x1, i32 y1, i32 ground, i32 var) { return make(CmdType::SetGround, x0, y0, x1, y1, ground, var); }
 inline Command set_water(i32 x0, i32 y0, i32 x1, i32 y1, i32 level) { return make(CmdType::SetWater, x0, y0, x1, y1, level); }
 inline Command set_forest(i32 x0, i32 y0, i32 x1, i32 y1, i32 type, i32 density) { return make(CmdType::SetForest, x0, y0, x1, y1, type, density); }
-inline Command place_object(i32 type, i32 x_mm, i32 y_mm, i32 rot, i32 variant) { return make(CmdType::PlaceObject, type, x_mm, y_mm, rot, variant); }
+// rot: quarter turns 0..3. fine: 0..63 sixty-fourths of a quarter turn more (free-standing objects only).
+inline Command place_object(i32 type, i32 x_mm, i32 y_mm, i32 rot, i32 variant, i32 fine = 0) { return make(CmdType::PlaceObject, type, x_mm, y_mm, rot, variant, fine); }
 inline Command remove_object(u32 id) { return make(CmdType::RemoveObject, static_cast<i32>(id)); }
 inline Command build_track(i32 x, i32 y, i32 piece_mask) { return make(CmdType::BuildTrack, x, y, piece_mask); }
 inline Command remove_track(i32 x, i32 y, i32 piece_mask) { return make(CmdType::RemoveTrack, x, y, piece_mask); }

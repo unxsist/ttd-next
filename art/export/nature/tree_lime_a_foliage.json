@@ -1,0 +1,36 @@
+{
+ "id": "tree_lime_a_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -6.9014,
+   -6.9768,
+   4.5618
+  ],
+  "max": [
+   6.8926,
+   6.7564,
+   18.9473
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 39482,
+ "materials": [
+  "foliage_lime"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 10670428,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_lime_a_wood",
+ "kind": "foliage",
+ "tree": "tree_lime_a",
+ "species": "lime",
+ "evergreen": false,
+ "height": 18.95,
+ "crown_width": 13.79
+}

@@ -22,7 +22,7 @@ import registry  # noqa: E402
 import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
-
+SAMPLES = int(ARGS.get("samples", 64))
 # id, x, y, rotation about Z in degrees (0 = street side toward -Y)
 STREET = [
     ("house_cottage_c", -40, 0, 0), ("house_cottage_a", -32, 0, 0), ("house_terrace_a", -24, 0, 0), ("house_terrace_b", -16, 0, 0), ("house_cottage_b", -8, 0, 0),
@@ -42,12 +42,12 @@ def place(items):
             continue
         spec = registry.ASSETS[asset_id]
         built = spec["build"]()
-        ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.018))
+        ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
         m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(rz), 4, "Z")
         ob.matrix_world = m
         obs.append(ob)
         for part in built.get("parts", []):
-            po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018))
+            po = part["geo"].to_object(part["mesh"], bevel_width=spec.get("bevel", 0.018), bevel_segments=spec.get("bevel_segments", 2))
             po.matrix_world = m @ Matrix.Translation(part["at"]) @ Matrix.Rotation(math.radians(part.get("show_deg", 0.0)), 4, part.get("axis_vec", (0, 1, 0)))
             obs.append(po)
     bpy.context.view_layer.update()
@@ -67,11 +67,12 @@ def street():
     road = cobbles(-48, 64, -10.5, -4.0)
     houses = [o for o in obs]
     allobs = obs + [road]
-    wb.gamecam(allobs, wb.out("family_street_far.jpg"), shot=(330.0, 135.0, 2.0, 38.0), target=(6, 4, 3.0), figure=False)
-    wb.gamecam(allobs, wb.out("family_street_west.jpg"), shot=(150.0, 135.0, 1.8, 36.0), target=(-24, 0, 3.0), figure=False)
-    wb.gamecam(allobs, wb.out("family_street_east.jpg"), shot=(150.0, 135.0, 1.8, 36.0), target=(12, 0, 3.0), figure=False)
-    wb.gamecam(allobs, wb.out("family_street_near.jpg"), shot=(60.0, 85.0, 2.0, 30.0), target=(-20, -1, 3.0), figure=False)
-    wb.gamecam(allobs, wb.out("family_street_near2.jpg"), shot=(60.0, 85.0, 2.0, 30.0), target=(14, -1, 3.0), figure=False)
+    kw = dict(figure=False, samples=SAMPLES)
+    views = {"far": ((430.0, 135.0, 2.8, 38.0), (8, 6, 3.0)), "west": ((190.0, 135.0, 2.0, 36.0), (-22, 4, 3.0)), "east": ((190.0, 135.0, 2.0, 36.0), (30, 2, 3.0)),
+             "near": ((60.0, 85.0, 2.0, 30.0), (-20, -1, 3.0)), "near2": ((60.0, 85.0, 2.0, 30.0), (36, -3, 3.0))}
+    for name in (ARGS["views"].split(",") if "views" in ARGS else views):
+        shot, target = views[name]
+        wb.gamecam(allobs, wb.out(f"family_street_{name}.jpg"), shot=shot, target=target, **kw)
 
 
 def mill():
@@ -80,8 +81,8 @@ def mill():
     obs = place(MILL)
     if not obs:
         return
-    wb.gamecam(obs, wb.out("family_mill_far.jpg"), shot=(200.0, 135.0, 2.0, 38.0), target=(0, 0, 6.0), figure=False)
-    wb.gamecam(obs, wb.out("family_mill_near.jpg"), shot=(75.0, 85.0, 2.0, 28.0), target=(0, 0, 9.0), figure=False)
+    wb.gamecam(obs, wb.out("family_mill_far.jpg"), shot=(230.0, 135.0, 2.0, 38.0), target=(0, 0, 6.0), figure=False, samples=SAMPLES)
+    wb.gamecam(obs, wb.out("family_mill_near.jpg"), shot=(80.0, 85.0, 2.0, 28.0), target=(0, -1, 9.0), figure=False, samples=SAMPLES)
 
 
 def family(scene="all"):

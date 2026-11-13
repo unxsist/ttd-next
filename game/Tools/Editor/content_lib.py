@@ -2,6 +2,15 @@
 import os
 import unreal
 
+# the build PC is shared with jobs that keep every core busy at normal priority. Unreal builds meshes,
+# distance fields and textures on low-priority worker threads, which then get no time at all
+# while the script waits for them. One class up puts those workers level with everyone else.
+try:
+    import ctypes
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00008000)   # ABOVE_NORMAL_PRIORITY_CLASS
+except Exception:
+    pass
+
 ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 MEL = unreal.MaterialEditingLibrary
 EAL = unreal.EditorAssetLibrary

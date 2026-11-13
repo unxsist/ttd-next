@@ -136,9 +136,15 @@ void FWbRailSim::NewWorld(int W, int H, int Level)
 
 namespace
 {
+	// The roster's ids were renamed to the art's on main; the old names are still tried.
 	int FindVehicle(const wb::Content& C, const char* Id)
 	{
-		return C.find_vehicle(Id);
+		const int Found = C.find_vehicle(Id);
+		if (Found >= 0) { return Found; }
+		const std::string Name(Id);
+		if (Name == "tender_a") { return C.find_vehicle("tender_express_a"); }
+		if (Name == "coach_a") { return C.find_vehicle("coach_bogie_a"); }
+		return -1;
 	}
 }
 
@@ -256,7 +262,7 @@ bool FWbRailSim::BuildTestLayout(bool bSecondTrainRuns, std::string& Err)
 	Ok = Ok && Must(cmd::line_add_stop(Line, Station, 1, 14 * kTicksPerSecond), Err);
 	Ok = Ok && Must(cmd::create_train(Line), Err, &R);
 	const u32 Express = R.id;
-	const char* Consist[] = {"loco_express_a", "tender_express_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_bogie_a", "coach_brake_a"};
+	const char* Consist[] = {"loco_express_a", "tender_a", "coach_a", "coach_a", "coach_a", "coach_a", "coach_brake_a"};
 	for (const char* V : Consist)
 	{
 		const int Type = FindVehicle(C, V);
@@ -320,7 +326,7 @@ bool FWbRailSim::BuildStressLayout(int Trains, std::string& Err)
 	World& Wd = Sim_->world();
 	const wb::Content& C = *Content_;
 	const int Tank = FindVehicle(C, "loco_tank_a"), Coal = FindVehicle(C, "wagon_coal_a"), Van = FindVehicle(C, "wagon_van_a");
-	const int Loco = FindVehicle(C, "loco_express_a"), Tender = FindVehicle(C, "tender_express_a"), Coach = FindVehicle(C, "coach_bogie_a");
+	const int Loco = FindVehicle(C, "loco_express_a"), Tender = FindVehicle(C, "tender_a"), Coach = FindVehicle(C, "coach_a");
 	if (Loco < 0 || Tender < 0 || Coach < 0) { Err = "stress: the express is missing from the roster"; return false; }
 	bool Ok = true;
 	int Made = 0;

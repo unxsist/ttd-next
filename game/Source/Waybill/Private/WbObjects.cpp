@@ -1,0 +1,304 @@
+#include "WbObjects.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbSky.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "Materials/MaterialInterface.h"
+#include "Misc/CommandLine.h"
+
+namespace
+{
+	float Rand01(uint32 Seed, uint32 Salt)
+	{
+		uint32 H = Seed * 0x9E3779B9u + Salt * 0x85EBCA6Bu + 0x165667B1u;
+		H ^= H >> 15; H *= 0x2C1B3C6Du; H ^= H >> 12; H *= 0x297A2D39u; H ^= H >> 15;
+		return float(H & 0xFFFFFF) / float(0x1000000);
+	}
+}
+
+AWbObjects::AWbObjects()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Root->SetMobility(EComponentMobility::Static);
+	SetRootComponent(Root);
+}
+
+AWbObjects* AWbObjects::Get(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (World)
+	{
+		for (TActorIterator<AWbObjects> It(World); It; ++It)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+TArray<FWbPlacement> AWbObjects::FromMap(const FWbMapData& Map)
+{
+	TArray<FWbPlacement> Out;
+	Out.Reserve(Map.Objects.Num());
+	for (const FWbMapObject& O : Map.Objects)
+	{
+		FWbPlacement P;
+		P.Asset = O.Asset;
+		P.Pos = FVector(O.Pos.X, O.Pos.Y, -1e9);
+		P.Bearing = O.Bearing;
+		P.Scale = O.Scale;
+		P.Seed = O.Seed;
+		P.FootW = O.FootW;
+		P.FootH = O.FootH;
+		P.bOnWater = O.bOnWater;
+		Out.Add(P);
+	}
+	return Out;
+}
+
+void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain* Terrain)
+{
+	const double T0 = FPlatformTime::Seconds();
+	FWbAssets& Assets = FWbAssets::Get();
+	const bool bMarkers = FParse::Param(FCommandLine::Get(), TEXT("markers"));
+
+	struct FBatch
+	{
+		TArray<FTransform> Transforms;
+		TArray<uint32> Seeds;
+		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
+	};
+	TMap<UStaticMesh*, FBatch> Batches;
+	TMap<FName, int32> Missing;
+	UStaticMesh* Cube = bMarkers ? LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")) : nullptr;
+	UStaticMesh* Cone = bMarkers ? LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")) : nullptr;
+	UMaterialInterface* MarkerMaterial = bMarkers ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker")) : nullptr;
+	int32 Placed = 0;
+
+	for (const FWbPlacement& P : Placements)
+	{
+		double Ground = P.Pos.Z > -1e8 ? P.Pos.Z : (Terrain ? Terrain->HeightAt(P.Pos.X, P.Pos.Y) : 0.0);
+		if (P.bOnWater && Terrain)
+		{
+			// Boats, ducks and lily pads ride on the water, wherever the bed is.
+			float SD = 0.0f, WZ = 0.0f;
+			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
+		}
+		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
+		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
+		const FTransform Transform(Rotation, Location, FVector(P.Scale));
+
+		const FWbAssetInfo* Info = Assets.Resolve(P.Asset);
+		UStaticMesh* Mesh = Info ? Assets.LoadMesh(Info->Id) : nullptr;
+		if (!Mesh)
+		{
+			Missing.FindOrAdd(P.Asset)++;
+			if (bMarkers && Cube && Cone)
+			{
+				// A plain stand-in of about the right size: a box on the footprint, or a cone for a tree.
+				const bool bBuilding = P.FootW > 0;
+				const FVector Size = bBuilding ? FVector(P.FootW * 8.0 - 1.5, P.FootH * 8.0 - 1.5, 6.5) : FVector(5.0, 5.0, 9.0) * P.Scale;
+				FTransform T(Rotation, Location + FVector(0, 0, Size.Z * 50.0), Size);
+				FBatch& B = Batches.FindOrAdd(bBuilding ? Cube : Cone);
+				B.Transforms.Add(T);
+				B.Seeds.Add(P.Seed);
+			}
+			continue;
+		}
+		++Placed;
+		FBatch& Main = Batches.FindOrAdd(Mesh);
+		Main.Transforms.Add(Transform);
+		Main.Seeds.Add(P.Seed);
+
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			UStaticMesh* PartMesh = Assets.LoadMesh(Part.Mesh);
+			if (!PartMesh)
+			{
+				continue;
+			}
+			const FTransform PartTransform = FTransform(FWbAssets::AssetToUE(Part.At)) * Transform;
+			const bool bFoliage = Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom");
+			if (bFoliage)
+			{
+				FBatch& B = Batches.FindOrAdd(PartMesh);
+				B.Transforms.Add(PartTransform);
+				B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
+				B.bSeasonal = true;
+				B.bEvergreen = Info->bEvergreen;
+				B.bBlossom = Part.Mesh.ToString().Contains(TEXT("blossom"));
+			}
+			else
+			{
+				// Something that moves: its own component at the pivot.
+				UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+				C->SetMobility(EComponentMobility::Movable);
+				C->SetStaticMesh(PartMesh);
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				C->SetupAttachment(GetRootComponent());
+				C->SetWorldTransform(PartTransform);
+				C->RegisterComponent();
+				PartComponents.Add(C);
+				FMovingPart M;
+				M.Component = C;
+				M.Kind = Part.Kind;
+				M.AxisUE = FWbAssets::AssetToUE(Part.Axis).GetSafeNormal();
+				M.BaseRotation = PartTransform.Rotator();
+				M.Json = Part.Json;
+				M.Owner = Info->Id;
+				M.Phase = Rand01(P.Seed, 77) * 360.0;
+				MovingParts.Add(M);
+			}
+		}
+	}
+
+	for (auto& Pair : Batches)
+	{
+		UStaticMesh* Mesh = Pair.Key;
+		FBatch& B = Pair.Value;
+		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		C->SetMobility(EComponentMobility::Static);
+		C->SetStaticMesh(Mesh);
+		if ((Mesh == Cube || Mesh == Cone) && MarkerMaterial)
+		{
+			C->SetMaterial(0, MarkerMaterial);
+		}
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetGenerateOverlapEvents(false);
+		C->SetCanEverAffectNavigation(false);
+		C->SetCastShadow(true);
+		C->SetNumCustomDataFloats(3);
+		C->SetupAttachment(GetRootComponent());
+		C->RegisterComponent();
+		C->AddInstances(B.Transforms, false, true);
+		for (int32 i = 0; i < B.Seeds.Num(); ++i)
+		{
+			const float Data[3] = { Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), 0.0f };
+			C->SetCustomData(i, MakeArrayView(Data, 3), false);
+		}
+		C->MarkRenderStateDirty();
+		Components.Add(Mesh, C);
+		if (B.bSeasonal && !B.bEvergreen)
+		{
+			C->ComponentTags.Add(B.bBlossom ? TEXT("blossom") : TEXT("leaf"));
+			LeafComponents.Add(C);
+		}
+	}
+
+	TArray<FString> MissingList;
+	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }
+	MissingList.Sort();
+	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
+	if (MissingList.Num() > 0)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: objects without an asset yet (%s): %s"), bMarkers ? TEXT("drawn as markers") : TEXT("not drawn; -markers shows boxes"), *FString::Join(MissingList, TEXT(", ")));
+	}
+}
+
+void AWbObjects::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const AWbSky* Sky = AWbSky::Get(this);
+	if (Sky)
+	{
+		// Bare crowns and spent blossom are not drawn at all.
+		const bool bLeaves = Sky->GetState().Leaf > 0.004f;
+		const bool bBlossom = Sky->GetState().Blossom > 0.004f;
+		for (UHierarchicalInstancedStaticMeshComponent* C : LeafComponents)
+		{
+			const bool bShow = C->ComponentHasTag(TEXT("blossom")) ? bBlossom : bLeaves;
+			if (C->IsVisible() != bShow)
+			{
+				C->SetVisibility(bShow);
+			}
+		}
+	}
+	// Rotors turn on their own until the simulation or the wind drives them.
+	const double Speed = FWbTune::Get().F(TEXT("rotor.deg_per_s"), 28.0f);
+	for (FMovingPart& M : MovingParts)
+	{
+		if (M.Kind == TEXT("rotor") && M.Component)
+		{
+			M.Phase += Speed * DeltaTime;
+			const FQuat Spin(M.BaseRotation.Quaternion().RotateVector(M.AxisUE), FMath::DegreesToRadians(M.Phase));
+			M.Component->SetWorldRotation(Spin * M.BaseRotation.Quaternion());
+		}
+	}
+}
+
+TArray<FWbPlacement> AWbObjects::Gallery(const FString& Filter, FString& OutShotList)
+{
+	FWbAssets& Assets = FWbAssets::Get();
+	TArray<const FWbAssetInfo*> Roots;
+	for (const auto& Pair : Assets.All())
+	{
+		const FWbAssetInfo& Info = Pair.Value;
+		if (!Info.PartOf.IsNone() || (!Filter.IsEmpty() && !Info.Id.ToString().StartsWith(Filter)))
+		{
+			continue;
+		}
+		Roots.Add(&Info);
+	}
+	Roots.Sort([](const FWbAssetInfo& A, const FWbAssetInfo& B)
+	{
+		return A.Category != B.Category ? A.Category < B.Category : A.Id.LexicalLess(B.Id);
+	});
+
+	TArray<FWbPlacement> Out;
+	OutShotList = TEXT("# Generated by the gallery (-gallery): one orbit per asset.\n");
+	const bool bFigure = Assets.Find(TEXT("person_man_a")) != nullptr;
+	double X = 40.0, Y = 60.0, RowDepth = 0.0;
+	FString Category;
+	int32 Index = 0;
+	for (const FWbAssetInfo* Info : Roots)
+	{
+		// The whole thing, parts included, in Blender metres.
+		FBox Box = Info->BoundsM;
+		for (const FWbAssetPart& Part : Info->Parts)
+		{
+			if (const FWbAssetInfo* P = Assets.Find(Part.Mesh)) { Box += P->BoundsM.ShiftBy(Part.At); }
+		}
+		const FVector Size = Box.GetSize();
+		const double Width = FMath::Max(Size.X, 1.0), Depth = FMath::Max(Size.Y, 1.0), Height = FMath::Max(Size.Z, 0.5);
+		const double Gap = FMath::Clamp(Width * 0.35, 3.0, 10.0);
+		if (X + Width + Gap > 470.0 || (Info->Category != Category && !Category.IsEmpty()))
+		{
+			X = 40.0;
+			Y += RowDepth + FMath::Clamp(RowDepth * 0.8, 10.0, 26.0);
+			RowDepth = 0.0;
+		}
+		Category = Info->Category;
+		const double CX = X + Width * 0.5 - Box.GetCenter().X;      // put the asset's box, not its origin, in the slot
+		FWbPlacement P;
+		P.Asset = Info->Id;
+		P.Pos = FVector(CX, Y, -1e9);
+		P.Bearing = 180.0f;
+		P.Seed = uint32(Index * 7919 + 13);
+		Out.Add(P);
+		if (bFigure)
+		{
+			FWbPlacement F;
+			F.Asset = TEXT("person_man_a");
+			F.Pos = FVector(X + Width + 0.9, Y + Box.Min.Y + 0.3, -1e9);     // at the front right corner (Blender -Y is the front; map y is Blender y)
+			F.Bearing = 180.0f;
+			F.Seed = uint32(Index);
+			Out.Add(F);
+		}
+		const double Span = FMath::Max3(Width, Depth, Height * 1.3);
+		const double Dist = FMath::Clamp(Span * 5.4, 16.0, 420.0);
+		OutShotList += FString::Printf(TEXT("shot %s dur=3.5 look=%.2f,%.2f,%.2f dist=%.1f bearing=-38>38 pitch=30 fov=15 blur=1.0 still=0.32\n"),
+			*Info->Id.ToString(), X + Width * 0.5, Y + Box.GetCenter().Y, 4.0 + Height * 0.42, Dist);
+		X += Width + Gap + 2.0;
+		RowDepth = FMath::Max(RowDepth, Depth);
+		++Index;
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: gallery: %d assets"), Roots.Num());
+	return Out;
+}

@@ -1,0 +1,29 @@
+{
+ "id": "church_a_weathercock",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.95,
+   -0.035,
+   0.0
+  ],
+  "max": [
+   0.95,
+   0.035,
+   0.84
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 136,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 15368,
+ "problems": [],
+ "notes": "moving part of church_a: rotor"
+}

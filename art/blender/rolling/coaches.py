@@ -100,6 +100,14 @@ def side(layout):
         o.append(bead(YA - 0.004, YB + 0.004, z0, z1, 0.014))
     for v in sorted(set([round(q, 4) for q in verticals] + door_edges + [round(YA + 0.022, 4), round(YB - 0.022, 4)])):
         o.append(bead(v - 0.022, v + 0.022, Z_SILL, Z_CANT, 0.011, back=0.0015))
+    # the lower panels between the mouldings: each a slightly raised panel with a gilt line round it, like the engine's lining
+    vs = sorted(set([round(q, 4) for q in verticals] + door_edges + [round(YA + 0.022, 4), round(YB - 0.022, 4)]))
+    for v0, v1 in zip(vs, vs[1:]):
+        y0, y1 = v0 + 0.034, v1 - 0.034
+        if y1 - y0 < 0.22:
+            continue
+        o.append(rs.plate(rs.rect(y0, Z_SILL + 0.062, y1, Z_WAIST - 0.042), 0.008, C, "+X", X_BODY + 0.004, lines=rs.line_only(C, 0.026, line=0.009), name="lower_panel", part="beading", chamfer=0.002,
+                          grid=0.26, line_corner=0.022, corner_n=3))
     # a fine gold line along the waist and the eaves mouldings
     for zc in (Z_WAIST, Z_EAVE):
         o.append(rs.box(X_BODY + 0.008, X_BODY + 0.0162, YA + 0.03, YB - 0.03, zc - 0.006, zc + 0.006, "m_lining", 0.0015, "gold_line", "beading", frame="+X"))
@@ -138,6 +146,22 @@ def side(layout):
             o.append(rs.plate(rs.rect(X_BODY + 0.025, Z_W0 + 0.08, X_BODY + 0.105, Z_W1 - 0.08), 0.008, "glass_window", fr, yy, name="ducket_glass", part="glass", chamfer=0.0))
         o.append(rs.plate(rs.rect(y0 + 0.06, Z_WAIST + 0.12, y1 - 0.06, Z_W1 - 0.02), 0.012, C, "+X", X_BODY + 0.141, lines=None, name="ducket_panel", part="beading", chamfer=0.004))
     return o, starts
+
+
+TUMBLE_PARTS = {"sides", "beading", "door_furniture", "glass", "droplights", "ends", "seats", "partitions", "floor", "guard", "ducket"}
+
+
+def tumblehome(objs, depth=0.055):
+    """The turn-under of a panelled coach: below the waist the sides curve in towards the solebar."""
+    for ob in objs:
+        if ob.get("part") not in TUMBLE_PARTS:
+            continue
+        v = shapes.verts_of(ob)
+        t = np.clip((Z_WAIST - v[:, 2]) / (Z_WAIST - Z_SILL), 0.0, 1.05)
+        v[:, 0] -= np.sign(v[:, 0]) * depth * t ** 2 * (np.abs(v[:, 0]) > 0.9)
+        shapes.set_verts(ob, v)
+        if ob.get("part") == "sides":
+            rs.sharp(ob, 30.0)
 
 
 def body(variant):
@@ -196,7 +220,7 @@ def body(variant):
     for yc in lamps:
         o.append(rs.tube([(0.16, yc, Z_ROOF + 0.004), (0.07, yc, Z_ROOF + 0.02)], 0.012, "m_paint_black", 6, name="gas_branch", part="roof_fittings"))
     # ---- inside: floor, partitions, seats; the guard's van is left open with a brake standard
-    o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor"))
+    o.append(rs.box(-X_BODY + 0.03, X_BODY - 0.03, YA + 0.03, YB - 0.03, Z_SILL - 0.03, Z_FLOOR, IN, 0.0, "floor", "floor"))
     walls = [YA + 0.05] + [s for s, _ in starts][1:] + [YB - 0.05]
     for yw in walls[1:-1]:
         o.append(rs.box(-X_BODY + 0.035, X_BODY - 0.035, yw - 0.02, yw + 0.02, Z_FLOOR - 0.01, Z_CANT - 0.015, "m_paint_cream", 0.0, "partition", "partitions"))
@@ -242,6 +266,7 @@ def body(variant):
         fb.append(rs.box(1.10, 1.32, yy - 0.02, yy + 0.02, 1.05, 1.09, NB, 0.004, "footboard_bracket", "footboards"))
     for q in fb:
         o += rs.both(q)
+    tumblehome(o)
     anchors = {"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)}
     if variant == "coach_brake_a":   # the tail lamp of the train
         y_l = YB + 0.02
@@ -314,7 +339,7 @@ def main():
         note = NOTES if variant == "coach_a" else NOTES + " coach_brake_a: four compartments and a guard's van at the +Y end with a lookout ducket each side, double luggage doors and the tail lamp (light_rear, slot emit_tail)."
         # the shared bogie and wheelset meshes are exported once, with coach_a
         exp = meshes if (variant == "coach_a" or only) else {}
-        kit.export_vehicle(variant, ob, exp, entries, anchors, L, note, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [BOGIE_ID, WHEEL_ID]}, all_meshes=meshes)
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, note, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [BOGIE_ID, WHEEL_ID]}, all_meshes=meshes, soot=kit.soot_roof(Z_CANT))
         scene = [ob] + kit.pose(meshes, entries, 25.0)
         kit.review(variant, scene, args, shots=("far", "near"), length=L, hide=list(meshes.values()), rep=rep)
 

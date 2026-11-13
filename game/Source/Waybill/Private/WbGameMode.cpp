@@ -4,8 +4,10 @@
 #include "WbCommon.h"
 #include "WbMapData.h"
 #include "WbRailWorld.h"   // rail (second engineer)
+#include "WbObjects.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
+#include "WbTrains.h"
 #include "WbTune.h"
 
 #include "Engine/Engine.h"
@@ -15,11 +17,49 @@
 #include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 
 AWbGameMode::AWbGameMode()
 {
 	DefaultPawnClass = AWbCameraPawn::StaticClass();
 	HUDClass = nullptr;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+}
+
+FWbSimBridge* AWbGameMode::GetSim(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const AWbGameMode* Mode = World ? Cast<AWbGameMode>(World->GetAuthGameMode()) : nullptr;
+	return Mode ? Mode->GetSim() : nullptr;
+}
+
+void AWbGameMode::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	if (FWbSimBridge* Bridge = GetSim())
+	{
+		// In a fixed-step run (capture, stills) every frame waits for its ticks: repeatable.
+		Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep());
+		// The land changed in the simulation (a terraform command): redraw what differs.
+		bool bLand = false, bTrack = false;
+		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
+		{
+			if (AWbTerrain* Terrain = AWbTerrain::Get(this))
+			{
+				Terrain->OnMapChanged(*Bridge->MakeMapData());
+			}
+		}
+	}
+}
+
+void AWbGameMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Sim)
+	{
+		Sim->Stop();
+	}
+	Super::EndPlay(Reason);
 }
 
 void AWbGameMode::ApplyRendererSettings()
@@ -32,7 +72,6 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.ScreenPercentage"), 100.0f },
 		{ TEXT("r.MotionBlurQuality"), 0.0f },
 		{ TEXT("r.SceneColorFringeQuality"), 0.0f },
-		{ TEXT("r.Tonemapper.GrainQuantization"), 0.0f },
 		{ TEXT("r.Tonemapper.Sharpen"), 0.35f },
 		{ TEXT("r.LensFlareQuality"), 0.0f },
 		// Temporal super resolution at native resolution, history at 200 %: crisp and stable.
@@ -69,27 +108,19 @@ void AWbGameMode::ApplyRendererSettings()
 			UE_LOG(LogWb, Warning, TEXT("LogWb: no console variable %s"), S.Name);
 		}
 	}
-	// Extra cvars named only in the tune file.
-	TArray<FString> Lines;
-	T.Dump().ParseIntoArrayLines(Lines);
-	FString Extra;
-	if (FParse::Value(FCommandLine::Get(), TEXT("cvars="), Extra))
+	// Any other console variable named in the tune file ("cvar.<name> = value").
+	T.ForEachPrefixed(TEXT("cvar."), [](const FString& Name, float Value)
 	{
-		TArray<FString> Pairs;
-		Extra.ParseIntoArray(Pairs, TEXT(","));
-		for (const FString& Pair : Pairs)
+		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
 		{
-			FString Name, Value;
-			if (Pair.Split(TEXT(":"), &Name, &Value))
-			{
-				if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
-				{
-					Var->Set(*Value, ECVF_SetByCode);
-					UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %s"), *Name, *Value);
-				}
-			}
+			Var->Set(Value, ECVF_SetByCode);
+			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %g (tune file)"), *Name, Value);
 		}
-	}
+		else
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: tune file names an unknown console variable: %s"), *Name);
+		}
+	});
 }
 
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -122,18 +153,85 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 
 	UWorld* World = GetWorld();
 	World->SpawnActor<AWbSky>(AWbSky::StaticClass(), FTransform::Identity);
-	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	// >>> rail (second engineer): the railway owns the simulation for now. Until the game loads
-	// content/maps/hollowbrook.wbmap itself, the rail test layout brings its own land (-rail=off: none).
+	// -gallery or -gallery=<id prefix>: the imported assets in rows on flat grass, for review.
+	FString GalleryFilter;
+	const bool bGallery = FParse::Value(Cmd, TEXT("gallery="), GalleryFilter) || FParse::Param(Cmd, TEXT("gallery"));
+	// The simulation's map, or the stand-in when it cannot be loaded (or with -standin).
+	TSharedPtr<FWbMapData> MapPtr;
+	TFunction<double(double, double)> CoreHeight;
+	// >>> rail (second engineer): the railway. With -rail=test or -rail=stress it brings its own
+	// simulation and land (the rail test layout, the scale spike's field); otherwise it draws the
+	// railway of the map loaded below (BuildRailway, further down). -rail=off: no railway.
 	AWbRailWorld* Rail = World->SpawnActor<AWbRailWorld>(AWbRailWorld::StaticClass(), FTransform::Identity);
-	const TSharedPtr<FWbMapData> RailLand = Rail->CreateWorld();
-	Terrain->BuildWorld(RailLand.IsValid() ? RailLand.ToSharedRef() : FWbMapData::Load());
-	Rail->BuildRailway();
+	MapPtr = bGallery ? TSharedPtr<FWbMapData>() : Rail->CreateWorld(CoreHeight);
 	// <<< rail
+	if (bGallery)
+	{
+		MapPtr = FWbMapData::MakeFlat();
+	}
+	else if (!MapPtr)   // rail: was a plain else
+	{
+		if (!FParse::Param(Cmd, TEXT("standin")))
+		{
+			FString MapName = TEXT("hollowbrook"), Error;
+			FParse::Value(Cmd, TEXT("map="), MapName);
+			Sim = MakeUnique<FWbSimBridge>();
+			if (Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error))
+			{
+				MapPtr = Sim->MakeMapData();
+				FWbSimBridge* Bridge = Sim.Get();
+				CoreHeight = [Bridge](double X, double Y) { return Bridge->TerrainHeight(X, Y); };
+			}
+			else
+			{
+				UE_LOG(LogWb, Warning, TEXT("LogWb: the simulation's map did not load (%s); showing the stand-in"), *Error);
+				Sim.Reset();
+			}
+		}
+		if (!MapPtr)
+		{
+			MapPtr = FWbMapData::LoadStandIn();
+		}
+	}
+	const TSharedRef<FWbMapData> Map = MapPtr.ToSharedRef();
+	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
+		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
+	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
+	Terrain->BuildWorld(Map, MoveTemp(CoreHeight));
+	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
+	{
+		Sky->SetSeason(Map->StartSeason);
+	}
+	AWbObjects* Objects = World->SpawnActor<AWbObjects>(AWbObjects::StaticClass(), FTransform::Identity);
+	if (bGallery)
+	{
+		FString Shots;
+		Objects->Build(AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
+		Wb::ShotListOverride() = Wb::OutDir() / TEXT("gallery-shots.txt");
+		FFileHelper::SaveStringToFile(Shots, *Wb::ShotListOverride());
+	}
+	else
+	{
+		Objects->Build(AWbObjects::FromMap(*Map), Terrain);
+	}
+	// >>> rail (second engineer): track, structures, lineside, trains and steam. For a map loaded above the
+	// railway reads the same map file into the rail simulation (it runs in step with the bridge's); it then
+	// draws the trains, and AWbTrains only answers the follow camera.
+	{
+		FString RailMap = TEXT("hollowbrook");
+		FParse::Value(Cmd, TEXT("map="), RailMap);
+		if (!bGallery && Rail->BuildRailway(GetSim() ? RailMap : FString())) { FCommandLine::Append(TEXT(" -notrains")); }
+	}
+	// <<< rail
+	if (FWbSimBridge* Bridge = GetSim())
+	{
+		AWbTrains* Trains = World->SpawnActor<AWbTrains>(AWbTrains::StaticClass(), FTransform::Identity);
+		Trains->Init(Bridge);
+		Trains->AddTickPrerequisiteActor(this);
+		float GameSpeed = 1.0f;
+		if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Bridge->SetSpeed(GameSpeed); }
+		Bridge->Start();
+	}
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 }
 
-void AWbGameMode::StartPlay()
-{
-	Super::StartPlay();
-}

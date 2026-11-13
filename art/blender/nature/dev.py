@@ -25,14 +25,18 @@ def main():
     samples = int(ARGS.get("samples", "48"))
     t0 = time.time()
     tree = getattr(trees, "build_" + what)(seed, f"tree_{what}_a")
+    if "noblossom" in ARGS and tree.get("blossom"):
+        tree["blossom"].hide_render = True
+        tree.pop("blossom")
     az = float(ARGS.get("az", "195"))
+    target = tuple(float(v) for v in ARGS["target"].split(",")) if "target" in ARGS else None
     print(f"built in {time.time() - t0:.1f} s")
     objs = [o for o in (tree["wood"], tree.get("foliage"), tree.get("blossom")) if o]
     base = f"{what}{seed}{('_' + tag) if tag else ''}"
     for shot in ARGS.get("shots", "far,near,bare").split(","):
         t1 = time.time()
         if shot in ("far", "mid", "near", "macro"):
-            wb.gamecam(objs, wb.out(f"{base}_{shot}.jpg"), shot=shot, res=res, samples=samples, az=az)
+            wb.gamecam(objs, wb.out(f"{base}_{shot}.jpg"), shot=shot, res=res, samples=samples, az=az, target=target, figure=target is None)
         elif shot == "bare":
             for o in objs[1:]:
                 o.hide_render = True

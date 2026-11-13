@@ -1,7 +1,9 @@
 #include "WbCapture.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbGameMode.h"
 #include "WbSky.h"
+#include "WbTrains.h"
 #include "WbTune.h"
 
 #include "Dom/JsonObject.h"
@@ -188,10 +190,15 @@ void AWbCapture::BeginPlay()
 	Fps = FMath::Clamp(Fps, 10, 240);
 
 	FString ShotFile;
-	const bool bAsked = FParse::Value(Cmd, TEXT("shots="), ShotFile);
-	if (!bAsked)
+	bool bAsked = FParse::Value(Cmd, TEXT("shots="), ShotFile);
+	if (!bAsked && !Wb::ShotListOverride().IsEmpty())
 	{
-		FString Name = FParse::Param(Cmd, TEXT("gallery")) ? TEXT("gallery") : TEXT("default");
+		ShotFile = Wb::ShotListOverride();
+		bAsked = Mode != EMode::None;
+	}
+	else if (!bAsked)
+	{
+		FString Name = TEXT("default");
 		FParse::Value(Cmd, TEXT("shotlist="), Name);
 		ShotFile = Wb::DataDir() / TEXT("shots") / (Name + TEXT(".txt"));
 	}
@@ -291,6 +298,21 @@ void AWbCapture::Tick(float DeltaTime)
 			const FWbCamPose Pose = Director.Evaluate(At, &bUser);
 			if (bUser) { Cam->ReleaseDirected(); Cam->SetTarget(Pose); }
 			else { Cam->SetDirected(Pose, bCut); }
+			const int32 Index = Director.ShotIndexAt(At);
+			const int32 Follow = Director.GetShots().IsValidIndex(Index) ? Director.GetShots()[Index].Follow : 0;
+			if (Follow != FollowTrain)
+			{
+				FollowTrain = Follow;
+				if (Follow > 0)
+				{
+					TWeakObjectPtr<AWbTrains> Trains = AWbTrains::Get(this);
+					Cam->SetFollow([Trains, Follow](FVector& Out) { return Trains.IsValid() && Trains->GetTrainPosition(Follow - 1, Out); });
+				}
+				else
+				{
+					Cam->SetFollow(nullptr);
+				}
+			}
 		}
 	};
 
@@ -525,6 +547,17 @@ void AWbCapture::Finish()
 	FFileHelper::SaveStringToFile(Json, *(Wb::OutDir() / TEXT("report.json")));
 	FFileHelper::SaveStringToFile(FString::Join(StillNames, TEXT("\n")) + TEXT("\n"), *(Wb::OutDir() / TEXT("stills.txt")));
 	FFileHelper::SaveStringToFile(FWbTune::Get().Dump(), *(Wb::OutDir() / TEXT("tune-used.txt")));
+	if (FWbSimBridge* Bridge = AWbGameMode::GetSim(this))
+	{
+		Report->SetNumberField(TEXT("sim_tick"), Bridge->GetTick());
+		Report->SetNumberField(TEXT("sim_tick_ms_avg"), Bridge->GetAverageTickMs());
+		Report->SetNumberField(TEXT("sim_tick_ms_worst"), Bridge->GetWorstTickMs());
+		Report->SetStringField(TEXT("sim_state_hash"), FString::Printf(TEXT("%016llx"), Bridge->GetStateHash()));
+		Json.Reset();
+		const TSharedRef<TJsonWriter<>> Writer2 = TJsonWriterFactory<>::Create(&Json);
+		FJsonSerializer::Serialize(Report, Writer2);
+		FFileHelper::SaveStringToFile(Json, *(Wb::OutDir() / TEXT("report.json")));
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: run finished: %s"), *Json.Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\t"), TEXT("")));
 	FPlatformMisc::RequestExit(false);
 }

@@ -1,0 +1,31 @@
+{
+ "id": "prop_village_fence_picket_8m",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -0.1313,
+   -0.12
+  ],
+  "max": [
+   4.0,
+   0.022,
+   1.04
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1448,
+ "materials": [
+  "m_paint"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 131004,
+ "problems": [],
+ "notes": "White picket fence, 8 m. Posts stand inside the run (none at the ends), so segments tile without doubled posts. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

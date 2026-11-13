@@ -1,0 +1,44 @@
+{
+ "id": "tree_spruce_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.4312,
+   -3.9113,
+   -0.3184
+  ],
+  "max": [
+   3.861,
+   4.2642,
+   18.943
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_spruce_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 7301,
+ "materials": [
+  "m_bark_spruce"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5600392,
+ "problems": [],
+ "notes": "spruce: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips). Evergreen: the foliage stays on all year.",
+ "tree": "tree_spruce_a",
+ "species": "spruce",
+ "evergreen": true,
+ "height": 19.51,
+ "crown_width": 9.83
+}

@@ -433,6 +433,144 @@ WB_TEST(recorded_log_replays_to_the_same_state) {
     WB_EXPECT(again.hash() == w.hash());
 }
 
+// ---- Hollowbrook, with the real game content ------------------------------------
+
+namespace {
+bool load_hollowbrook(World& w, std::string* text_out = nullptr) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/hollowbrook.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/hollowbrook.wbmap");
+        return false;
+    }
+    std::string err;
+    if (!map_load_text(w, wbt::game_content(), text, &err)) {
+        std::printf("  %s\n", err.c_str());
+        wbt::report_failure(__FILE__, __LINE__, "hollowbrook.wbmap does not load");
+        return false;
+    }
+    if (text_out != nullptr) *text_out = text;
+    return true;
+}
+} // namespace
+
+WB_TEST(hollowbrook_is_what_the_diorama_needs) {
+    World w;
+    std::string text;
+    if (!load_hollowbrook(w, &text)) return;
+    const Map& m = w.map;
+    WB_EXPECT(m.width() == 64 && m.height() == 64);
+    WB_EXPECT(m.heights_valid());
+    // The file is canonical: saving the loaded world gives the same text.
+    std::string again;
+    map_save_text(w, again);
+    WB_EXPECT(again == text);
+    int low = 99;
+    int high = 0;
+    for (i32 y = 0; y <= 64; ++y)
+        for (i32 x = 0; x <= 64; ++x) {
+            low = min_of(low, m.corner(x, y));
+            high = max_of(high, m.corner(x, y));
+        }
+    WB_EXPECT(low <= 2 && high >= 20 && high <= 24);
+    int bridge_tiles = 0;
+    int tunnel_tiles = 0;
+    int water_tiles = 0;
+    int pieces = 0;
+    int grounds[static_cast<int>(Ground::Count)] = {};
+    for (u32 ti = 0; ti < m.tile_count(); ++ti) {
+        const Tile& t = m.tile_at(ti);
+        if (t.bridge != kAxisNone) ++bridge_tiles;
+        if (t.tunnel != kAxisNone) ++tunnel_tiles;
+        if (t.ground == static_cast<u8>(Ground::Water)) ++water_tiles;
+        ++grounds[t.ground];
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.track & (1u << p)) != 0) ++pieces;
+    }
+    WB_EXPECT_EQ(bridge_tiles, 10 + 5); // the viaduct and the river bridge
+    WB_EXPECT_EQ(tunnel_tiles, 9);
+    WB_EXPECT(water_tiles > 150);
+    WB_EXPECT(pieces + bridge_tiles + tunnel_tiles >= 200); // the loop, the station loops, two yard roads, a headshunt
+    for (const Ground gk : {Ground::Grass, Ground::Meadow, Ground::Pasture, Ground::FieldCereal, Ground::FieldRapeseed, Ground::FieldRoots,
+                            Ground::FieldPloughed, Ground::ForestFloor, Ground::RoadCobble, Ground::LaneDirt, Ground::Paving, Ground::Garden})
+        WB_EXPECT(grounds[static_cast<int>(gk)] > 0);
+    WB_EXPECT_EQ(w.stations.live_count(), 1);
+    std::vector<PlatformRun> runs;
+    w.station_runs(w.stations.at(0), runs);
+    WB_EXPECT_EQ(runs.size(), 3); // two platform tracks and the goods loop
+    WB_EXPECT_EQ(w.trains.live_count(), 2);
+    WB_EXPECT(m.objects.live_count() > 1500);
+    int buildings = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i)
+        if (m.objects.alive_at(i) && w.content->objects[m.objects.at(i).type].category == ObjCategory::Building) ++buildings;
+    WB_EXPECT(buildings >= 50 && buildings <= 75); // the village, the station, three farms and the mills
+    WB_EXPECT(m.backdrop.w == 57 && m.backdrop.cell_mm == 64000); // 1.5 km of land beyond every edge
+    WB_EXPECT_EQ(w.cal.year, 1905);
+    // A place has people in it, and they do not all face the grid.
+    int people = 0;
+    int turned = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        if (w.content->objects[m.objects.at(i).type].id.rfind("person_", 0) == 0) ++people;
+        if (m.objects.at(i).fine != 0) ++turned;
+    }
+    WB_EXPECT(people >= 100);
+    WB_EXPECT(turned >= 200);
+}
+
+WB_TEST(hollowbrook_trains_run_lap_after_lap) {
+    World w;
+    if (!load_hollowbrook(w)) return;
+    const Train& express = w.trains.at(0);
+    const Train& goods = w.trains.at(1);
+    WB_EXPECT(express.state == TrainState::Dwelling && goods.state == TrainState::Dwelling);
+    const u32 express_tile = ref_tile(express.path[express.head_idx].ref);
+    const i32 express_off = express.head_off;
+    int arrivals[2] = {0, 0};
+    u32 last_arrival = 0;
+    u32 laps[8] = {};
+    int lap_count = 0;
+    i32 top = 0;
+    for (int i = 0; i < 30 * 60 * 20; ++i) {
+        w.step();
+        top = max_of(top, mm_s_from_speed_q(express.speed_q));
+        for (const Event& e : w.events) {
+            if (e.type != EventType::TrainArrived) continue;
+            const u32 who = pool_index(e.a);
+            ++arrivals[who];
+            if (who == 0) {
+                if (arrivals[0] > 1 && lap_count < 8) laps[lap_count++] = e.tick - last_arrival;
+                last_arrival = e.tick;
+                // Every time, the express stops exactly where the map put it: centred on platform 1.
+                WB_EXPECT_EQ(ref_tile(express.path[express.head_idx].ref), express_tile);
+                WB_EXPECT_EQ(express.head_off, express_off);
+            }
+        }
+        w.events.clear();
+    }
+    WB_EXPECT(arrivals[0] >= 7);
+    WB_EXPECT(arrivals[1] >= 6); // the goods train follows it round
+    for (int k = 0; k < lap_count; ++k) WB_EXPECT(laps[k] > 30 * 120 && laps[k] < 30 * 180); // two to three minutes a lap
+    WB_EXPECT(top > 11000 && top < 21000); // 40 to 75 km/h: the curves, not the engine, set the pace
+}
+
+WB_TEST(hollowbrook_golden_replay) {
+    // The map and the content together: fifteen minutes of Hollowbrook must always
+    // give the same hashes. Re-bless when the map or the content is changed on purpose.
+    std::string text;
+    std::string map_text;
+    if (!read_file(wbt::data_path("golden/hollowbrook.wbreplay").c_str(), text) || !read_file(wbt::content_path("maps/hollowbrook.wbmap").c_str(), map_text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read the Hollowbrook replay or map");
+        return;
+    }
+    Replay rp;
+    std::string err;
+    WB_EXPECT(replay_parse(text, rp, &err));
+    World w;
+    const bool ran = replay_run(rp, wbt::game_content(), map_text, w, &err);
+    if (!ran) std::printf("  %s\n  (after a deliberate change to the map or the content: docs/core/testing.md, \"Blessing\")\n", err.c_str());
+    WB_EXPECT(ran);
+}
+
 // ---- Writing and blessing the golden replay ------------------------------------
 
 namespace wbt {
@@ -503,27 +641,39 @@ bool write_golden_replay() {
 }
 
 bool bless_golden_replay() {
-    std::string text;
-    std::string err;
-    Replay rp;
-    if (!read_file(golden_path().c_str(), text) || !replay_parse(text, rp, &err)) {
-        std::printf("cannot read %s: %s\n", golden_path().c_str(), err.c_str());
-        return false;
+    bool all = true;
+    for (int which = 0; which < 2; ++which) {
+        const std::string path = which == 0 ? golden_path() : data_path("golden/hollowbrook.wbreplay");
+        std::string text;
+        std::string map_text;
+        std::string err;
+        Replay rp;
+        if (!read_file(path.c_str(), text) || !replay_parse(text, rp, &err)) {
+            std::printf("cannot read %s: %s\n", path.c_str(), err.c_str());
+            all = false;
+            continue;
+        }
+        if (!rp.map_file.empty() && !read_file(content_path(("maps/" + rp.map_file).c_str()).c_str(), map_text)) {
+            std::printf("cannot read the map %s\n", rp.map_file.c_str());
+            all = false;
+            continue;
+        }
+        World w;
+        std::vector<ReplayCheck> computed;
+        if (!replay_run(rp, which == 0 ? test_content() : game_content(), map_text, w, &err, &computed)) {
+            std::printf("replay failed: %s\n", err.c_str());
+            all = false;
+            continue;
+        }
+        int changed = 0;
+        for (std::size_t i = 0; i < computed.size() && i < rp.checks.size(); ++i)
+            if (computed[i].hash != rp.checks[i].hash) ++changed;
+        rp.checks = computed;
+        replay_write(rp, text);
+        if (!write_file(path.c_str(), text.data(), text.size())) all = false;
+        std::printf("blessed %s: %d of %zu hashes changed\n", path.c_str(), changed, computed.size());
     }
-    World w;
-    std::vector<ReplayCheck> computed;
-    if (!replay_run(rp, test_content(), std::string_view(), w, &err, &computed)) {
-        std::printf("replay failed: %s\n", err.c_str());
-        return false;
-    }
-    int changed = 0;
-    for (std::size_t i = 0; i < computed.size() && i < rp.checks.size(); ++i)
-        if (computed[i].hash != rp.checks[i].hash) ++changed;
-    rp.checks = computed;
-    replay_write(rp, text);
-    if (!write_file(golden_path().c_str(), text.data(), text.size())) return false;
-    std::printf("blessed %s: %d of %zu hashes changed\n", golden_path().c_str(), changed, computed.size());
-    return true;
+    return all;
 }
 
 } // namespace wbt

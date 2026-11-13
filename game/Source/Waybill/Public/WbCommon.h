@@ -43,4 +43,7 @@ namespace Wb
 
 	/** Content/Data: plain text the game reads at run time (staged as loose files). */
 	WAYBILL_API FString DataDir();
+
+	/** A shot list made by the game itself for this run (the gallery); empty otherwise. */
+	WAYBILL_API FString& ShotListOverride();
 }

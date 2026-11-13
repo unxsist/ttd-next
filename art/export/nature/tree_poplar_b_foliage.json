@@ -1,0 +1,36 @@
+{
+ "id": "tree_poplar_b_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.1987,
+   -3.2368,
+   2.5774
+  ],
+  "max": [
+   2.8839,
+   3.1593,
+   20.9464
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 27494,
+ "materials": [
+  "foliage_poplar"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 9268012,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_poplar_b_wood",
+ "kind": "foliage",
+ "tree": "tree_poplar_b",
+ "species": "poplar",
+ "evergreen": false,
+ "height": 20.95,
+ "crown_width": 6.4
+}

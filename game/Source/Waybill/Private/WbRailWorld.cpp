@@ -10,12 +10,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "WbCapture.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "WbMapData.h"
-#include "WbMeshBuild.h"
-#include "WbTerrain.h"
 #include "WbRailSim.h"
 #include "WbSky.h"
 #include "WbTune.h"
@@ -114,21 +109,15 @@ AWbRailWorld* AWbRailWorld::Get(const UObject* WorldContext)
 
 // ---- Creating the world -----------------------------------------------------------------------
 
-TSharedPtr<FWbMapData> AWbRailWorld::CreateWorld()
+bool AWbRailWorld::LoadContent(bool bFitToSidecars)
 {
-	const TCHAR* Cmd = FCommandLine::Get();
-	Mode = TEXT("test");
-	FParse::Value(Cmd, TEXT("rail="), Mode);
-	FParse::Value(Cmd, TEXT("railshot="), ShotName);
-	if (Mode == TEXT("off")) { return nullptr; }
-
 	FString Objects, Vehicles;
 	const FString ContentDir = Wb::DataDir() / TEXT("content");
 	FFileHelper::LoadFileToString(Objects, *(ContentDir / TEXT("objects.wbreg")));
 	if (!FFileHelper::LoadFileToString(Vehicles, *(ContentDir / TEXT("vehicles.wbveh"))))
 	{
 		UE_LOG(LogWb, Error, TEXT("LogWb: rail: no vehicle roster at %s (Tools/Pc/stage-data.ps1 copies it): no railway"), *ContentDir);
-		return nullptr;
+		return false;
 	}
 	Sim = MakeUnique<FWbRailSim>();
 	std::string Err;
@@ -136,12 +125,13 @@ TSharedPtr<FWbMapData> AWbRailWorld::CreateWorld()
 	{
 		UE_LOG(LogWb, Error, TEXT("LogWb: rail: content: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		Sim.Reset();
-		return nullptr;
+		return false;
 	}
-	// The roster's vehicle geometry is replaced by what the art was built to, so that wheels sit under
-	// their axle boxes and couplings meet. (Reported: the roster and the sidecars should agree at the source.)
-	int32 Patched = 0;
-	if (const wb::Content* Pending = Sim->PendingContent())
+	// In the rail layouts a vehicle's geometry is taken from its sidecar, so wheels sit under their axle boxes
+	// and couplings meet whatever the roster says. Not for the game's map: there this simulation must stay
+	// identical to the bridge's, and the roster was brought in line with the art on main.
+	int32 Fitted = 0;
+	if (const wb::Content* Pending = bFitToSidecars ? Sim->PendingContent() : nullptr)
 	{
 		for (const wb::VehicleType& Type : Pending->vehicles)
 		{
@@ -150,15 +140,28 @@ TSharedPtr<FWbMapData> AWbRailWorld::CreateWorld()
 			{
 				if (Patch.LengthMm != Type.length_mm)
 				{
-					UE_LOG(LogWb, Display, TEXT("LogWb: rail: vehicle %s: roster length %d mm, art %d mm; using the art's"), UTF8_TO_TCHAR(Type.id.c_str()), Type.length_mm, Patch.LengthMm);
+					UE_LOG(LogWb, Warning, TEXT("LogWb: rail: vehicle %s: roster length %d mm, art %d mm"), UTF8_TO_TCHAR(Type.id.c_str()), Type.length_mm, Patch.LengthMm);
 				}
 				Sim->PatchVehicle(Patch);
-				++Patched;
+				++Fitted;
 			}
 		}
 	}
 	Sim->FinishContent();
+	UE_LOG(LogWb, Display, TEXT("LogWb: rail: roster loaded; %d vehicle types fitted to their sidecars"), Fitted);
+	return true;
+}
 
+TSharedPtr<FWbMapData> AWbRailWorld::CreateWorld(TFunction<double(double, double)>& OutCoreHeight)
+{
+	const TCHAR* Cmd = FCommandLine::Get();
+	Mode = TEXT("map");
+	FParse::Value(Cmd, TEXT("rail="), Mode);
+	FParse::Value(Cmd, TEXT("railshot="), ShotName);
+	if (Mode != TEXT("test") && Mode != TEXT("stress")) { return nullptr; }
+	if (!LoadContent(true)) { return nullptr; }
+
+	std::string Err;
 	bool bOk = false;
 	if (Mode == TEXT("stress"))
 	{
@@ -179,14 +182,18 @@ TSharedPtr<FWbMapData> AWbRailWorld::CreateWorld()
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	const wb::Map& Map = Snap->map->map;
 	Sim->BuildGeometry(Map, Geometry);
-	UE_LOG(LogWb, Display, TEXT("LogWb: rail: layout '%s': %dx%d tiles, %d trains, %d centre lines, %d junctions, %d structures; %d vehicle types fitted to their sidecars"),
-		*Mode, Map.width(), Map.height(), int32(Snap->trains.size()), int32(Geometry.lines.size()), int32(Geometry.junctions.size()), int32(Geometry.structures.size()), Patched);
+	bHaveGeometry = true;
+	UE_LOG(LogWb, Display, TEXT("LogWb: rail: layout '%s': %dx%d tiles, %d trains, %d centre lines, %d junctions, %d structures"),
+		*Mode, Map.width(), Map.height(), int32(Snap->trains.size()), int32(Geometry.lines.size()), int32(Geometry.junctions.size()), int32(Geometry.structures.size()));
 	if (Mode == TEXT("stress"))
 	{
 		// The field is drawn centred on the land's own 512 m square, on flat ground.
 		WbRail::SetOrigin(FVector(256.0 - Map.width() * 4.0, 256.0 - Map.height() * 4.0, 0.0));
 		return MakeFlatLand(2);
 	}
+	// The land follows the simulation's own smooth surface, which is cut open where a tunnel comes out.
+	FWbRailSim* Rail = Sim.Get();
+	OutCoreHeight = [Rail](double X, double Y) { return Rail->GroundHeight(X, Y); };
 	return MakeLand(Map);
 }
 
@@ -229,24 +236,6 @@ TSharedRef<FWbMapData> AWbRailWorld::MakeLand(const wb::Map& Map) const
 			M.Flat[I] = (T.track != 0 || T.station != 0) ? 1 : 0;
 		}
 	}
-	// Tunnel mouths. The land the game draws has no cuts yet (interface asked for in docs/spikes/02-track.md),
-	// so until it has, the approach to each portal is levelled in whole tiles in this copy of the heights.
-	for (const wb::present::StructureRun& Run : Geometry.structures)
-	{
-		if (Run.layer != wb::kLayerTunnel) { continue; }
-		const int32 Dx = Run.axis == wb::kAxisEW ? 1 : 0, Dy = 1 - Dx;
-		const auto Level = [&](int32 TileX, int32 TileY)
-		{
-			if (TileX < 0 || TileY < 0 || TileX >= W || TileY >= H) { return; }
-			for (int32 Cy = 0; Cy <= 1; ++Cy) { for (int32 Cx = 0; Cx <= 1; ++Cx) { M.Corner[(TileY + Cy) * (W + 1) + TileX + Cx] = int8(Run.level); } }
-			M.Flat[TileY * W + TileX] = 1;
-		};
-		const int32 InA = FMath::RoundToInt32(FWbLineside::PortalInset(Run.portal_a_m) / 8.0), InB = FMath::RoundToInt32(FWbLineside::PortalInset(Run.portal_b_m) / 8.0);
-		// One tile more than the approach: the land must not stand inside the bore behind the portal either.
-		// BuildPortalCovers() puts the hill back over it.
-		for (int32 k = 0; k <= InA; ++k) { Level(Run.x + Dx * k, Run.y + Dy * k); }
-		for (int32 k = 0; k <= InB; ++k) { Level(Run.x + Dx * (Run.tiles - 1 - k), Run.y + Dy * (Run.tiles - 1 - k)); }
-	}
 	M.Source = FString::Printf(TEXT("rail test layout (wb::Sim, %dx%d)"), W, H);
 	return Out;
 }
@@ -256,125 +245,45 @@ TSharedRef<FWbMapData> AWbRailWorld::MakeLand(const wb::Map& Map) const
 void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 {
 	const wb::Map& Map = Snapshot.map->map;
-	if (BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); }   // the first time CreateWorld() already did
+	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); bHaveGeometry = true; }   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
 	Track.Build(this, Map, Geometry);
-	Lineside.Build(this, Map, Geometry, Track, [](double X, double Y) { return GroundAt(X, Y); });
-	BuildPortalCovers();
+	// What the map already places as objects (Hollowbrook brings its own poles, levers and signals) is not placed twice.
+	TSet<FName> Placed;
+	const wb::Content& Content = Sim->Content();
+	for (wb::u32 i = 0; i < Map.objects.slot_count(); ++i)
+	{
+		if (!Map.objects.alive_at(i)) { continue; }
+		const wb::u16 Type = Map.objects.at(i).type;
+		if (Type < Content.objects.size()) { Placed.Add(FName(UTF8_TO_TCHAR(Content.objects[Type].id.c_str()))); }
+	}
+	Lineside.Build(this, Map, Geometry, Track, Placed, [](double X, double Y) { return GroundAt(X, Y); });
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
 }
 
-// The hill over each tunnel mouth. The game's land is a height field without cuts, so around a portal
-// it is levelled (MakeLand) and this patch, drawn with the land's own material, is the ground that
-// stands behind the head wall and the wing walls and over the bore. It goes when the land can do it.
-void AWbRailWorld::BuildPortalCovers()
+bool AWbRailWorld::BuildRailway(const FString& MapName)
 {
-	for (const TWeakObjectPtr<UStaticMeshComponent>& C : PortalCovers) { if (C.IsValid()) { C->DestroyComponent(); } }
-	PortalCovers.Reset();
-	AWbTerrain* Terrain = AWbTerrain::Get(this);
-	UMaterialInterface* Material = Terrain ? Cast<UMaterialInterface>(Terrain->GetTerrainMaterial()) : nullptr;
-	if (!Material) { return; }
-	const FVector O = WbRail::Origin();
-	for (const wb::present::StructureRun& Run : Geometry.structures)
+	const TCHAR* Cmd = FCommandLine::Get();
+	if (!Sim && Mode == TEXT("map") && !MapName.IsEmpty())
 	{
-		if (Run.layer != wb::kLayerTunnel) { continue; }
-		const bool bEW = Run.axis == wb::kAxisEW;
-		const FVector2D Along = bEW ? FVector2D(1, 0) : FVector2D(0, 1);
-		const FVector2D Start = bEW ? FVector2D(Run.x * 8.0, (Run.y + 0.5) * 8.0) : FVector2D((Run.x + 0.5) * 8.0, Run.y * 8.0);
-		const double Length = Run.tiles * 8.0;
-		for (int32 End = 0; End < 2; ++End)
+		// The game's own map: the same file the bridge loaded, read into the rail simulation.
+		FString Text;
+		const FString Path = Wb::DataDir() / TEXT("content") / TEXT("maps") / (MapName + TEXT(".wbmap"));
+		std::string Err;
+		if (!FFileHelper::LoadFileToString(Text, *Path) || !LoadContent(false) || !Sim->LoadMapText(TCHAR_TO_UTF8(*Text), Err))
 		{
-			const FVector2D Face = End == 0 ? Start + Along * FWbLineside::PortalInset(Run.portal_a_m) : Start + Along * (Length - FWbLineside::PortalInset(Run.portal_b_m));
-			const FVector2D In = End == 0 ? Along : -Along;          // into the hill
-			const FVector2D Side(-In.Y, In.X);
-			// Height of the made ground above the track base, in the portal's own terms: X behind the face, Y to the side.
-			const auto Mound = [](double X, double Y) -> double
-			{
-				const double A = FMath::Abs(Y);
-				const double Crown = 8.35, WingEnd = 4.15;
-				double M = -100.0;
-				if (X < 0.25) { return M; }
-				if (A <= 5.6) { M = Crown; }
-				else if (A <= 11.3)
-				{
-					// Behind a wing wall, as high as its coping, which falls away from the head wall.
-					const double WallX = (A - 5.6) / 0.95;
-					if (X >= WallX + 0.3) { M = Crown - (A - 5.6) * ((Crown - WingEnd) / 5.7); }
-				}
-				else
-				{
-					// Past the end of a wing the bank runs out at 1 in 1.5.
-					const double Dy = A - 11.3, Dx = FMath::Max(0.0, 6.3 - X);
-					M = WingEnd - FMath::Sqrt(Dy * Dy + Dx * Dx) / 1.5;
-				}
-				return M - 0.5 * FMath::Max(0.0, X - 14.0);
-			};
-			const double Cell = 0.5;
-			const int32 Nx = 60, Ny = 96;   // 30 m into the hill, 24 m to each side
-			// The grid is laid out in Unreal's X and Y so that WbMesh's winding rule holds whatever way the tunnel runs.
-			const FVector2D CentreMap = Face + In * 15.0;
-			const double Half = 30.0;
-			const int32 N = FMath::RoundToInt32(2.0 * Half / Cell);
-			TArray<FWbMeshVertex> Vertices;
-			TArray<uint32> Indices;
-			TArray<float> Heights;
-			Heights.SetNum((N + 1) * (N + 1));
-			const auto MapAt = [&](int32 I, int32 J) { return FVector2D(CentreMap.X - Half + I * Cell, CentreMap.Y + Half - J * Cell); };   // Unreal +Y is map south
-			for (int32 J = 0; J <= N; ++J)
-			{
-				for (int32 I = 0; I <= N; ++I)
-				{
-					const FVector2D P = MapAt(I, J);
-					const FVector2D Rel = P - Face;
-					const double X = FVector2D::DotProduct(Rel, In), Y = FVector2D::DotProduct(Rel, Side);
-					const double Land = AWbCameraPawn::GroundHeight(P.X + O.X, P.Y + O.Y);
-					const double Made = (X < 30.0 && FMath::Abs(Y) < 24.0) ? double(Run.level) + O.Z + Mound(X, Y) : -1000.0;
-					Heights[J * (N + 1) + I] = float(FMath::Max(Made, Land - 0.3));
-				}
-			}
-			(void)Nx; (void)Ny;
-			Vertices.Reserve((N + 1) * (N + 1));
-			for (int32 J = 0; J <= N; ++J)
-			{
-				for (int32 I = 0; I <= N; ++I)
-				{
-					const FVector2D P = MapAt(I, J);
-					const auto H = [&](int32 A, int32 B) { return Heights[FMath::Clamp(B, 0, N) * (N + 1) + FMath::Clamp(A, 0, N)]; };
-					FWbMeshVertex V;
-					V.Position = FVector3f(Wb::ToUE(P.X + O.X, P.Y + O.Y, H(I, J)));
-					// Slope along Unreal X (map east) and Unreal Y (map south).
-					const float Sx = (H(I + 1, J) - H(I - 1, J)) / float(2.0 * Cell), Sy = (H(I, J + 1) - H(I, J - 1)) / float(2.0 * Cell);
-					V.Normal = FVector3f(-Sx, -Sy, 1.0f).GetSafeNormal();
-					V.UV = FVector2f(float(P.X), float(P.Y));
-					Vertices.Add(V);
-				}
-			}
-			for (int32 J = 0; J < N; ++J)
-			{
-				for (int32 I = 0; I < N; ++I)
-				{
-					const uint32 A = uint32(J * (N + 1) + I), B = A + 1, C = A + uint32(N + 1), D = C + 1;
-					Indices.Append({ A, B, C, B, D, C });
-				}
-			}
-			UStaticMesh* Mesh = WbMesh::Build(this, Vertices, Indices, Material, true);
-			UStaticMeshComponent* Comp = NewObject<UStaticMeshComponent>(this);
-			Comp->SetMobility(EComponentMobility::Static);
-			Comp->SetStaticMesh(Mesh);
-			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Comp->SetupAttachment(GetRootComponent());
-			Comp->RegisterComponent();
-			PortalCovers.Add(Comp);
+			UE_LOG(LogWb, Warning, TEXT("LogWb: rail: map %s not loaded (%s): no railway"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+			Sim.Reset();
+		}
+		else
+		{
+			double GameSpeed = 1.0;
+			if (FParse::Value(Cmd, TEXT("speed="), GameSpeed)) { Speed = GameSpeed; }
 		}
 	}
-}
-
-void AWbRailWorld::BuildRailway()
-{
-	if (!Sim) { return; }
-	const TCHAR* Cmd = FCommandLine::Get();
+	if (!Sim) { return false; }
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
@@ -402,9 +311,10 @@ void AWbRailWorld::BuildRailway()
 	bWaitForSim = FApp::UseFixedTimeStep();
 	// A capture's clock starts with its first recorded frame, not while shaders and textures are still arriving.
 	bHoldForCapture = RunMode == TEXT("capture") && !ShotName.IsEmpty();
-	SimThread.Begin(30.0, [this]() { Sim->Step(1); });
+	SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
 	bBuilt = true;
-	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running; warp %.1f s, speed %.2f, shot '%s'"), Warp, Speed, *ShotName);
+	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
+	return !Snap->trains.empty();
 }
 
 // ---- Every frame ------------------------------------------------------------------------------

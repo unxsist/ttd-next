@@ -1,6 +1,11 @@
 """Rebuilds everything the track area owns: track parts (category track) and lineside furniture (prop_rail_*, category prop).
 
     tools/buildpc/bl.sh track art/blender/track/build_all.py [-- --only=plain,junction,variants,props,review,family] [--retex] [--noexport] [--fast]
+                                                           [--resume] [--skipreview] [--norender] [--propsonly]
+
+  Renders and bakes queue on the shared GPU lock (lib.gpulock) through wb.gamecam and lib.bake: never render on the CPU.
+  --resume      skip prop review frames that already exist (a crashed run carries on)
+  --propsonly   with --only=props: the lineside furniture alone, without rebuilding the track parts
 
   plain     the plain line: track_panel_a/b/c, track_panel_8m, track_bed_2m, track_rails_2m, track_sleeper, track_sleeper_long, track_chair
   junction  track_point_blades, track_frog, track_check_rail_2m, prop_rail_point_lever (+ its arm)
@@ -31,7 +36,7 @@ from ttd import wb  # noqa: E402
 ONLY = kit.ARGS.get("only", "all").split(",")
 EXPORT = "noexport" not in kit.ARGS
 FAST = "fast" in kit.ARGS
-SAMPLES = 40 if FAST else 128
+SAMPLES = 40 if FAST else 56
 T0 = time.time()
 MADE = {}       # asset id -> (object, sidecar)
 SKIP_EXPORT = [False]
@@ -65,7 +70,7 @@ def hide(ob, yes=True):
 PANEL_PLAN = {
     "asset": "track_panel_a", "budget_tris": [15000, 60000], "ground": {"sink_min": 0.05, "sink_max": 0.15},
     "thresholds": {"gap_m": 0.012, "mirror_min": 0.0006},   # a track panel is mirror-symmetric by nature; its variation is in the sleepers and chairs
-    "parts": [{"name": "bed", "center": [0, 1.0, 0.05], "size": [5.3, 2.0, 0.37], "attach": "ground", "open": True, "tol": 0.15}]
+    "parts": [{"name": "bed", "center": [0, 1.0, 0.05], "size": [5.3, 2.0, 0.37], "attach": "ground", "open": True, "tol": 0.15, "islands": [1, 400], "flat_ok": True}]
     + [{"name": f"sleeper_{i}", "center": [0, plain.SPACING * (i + 0.5), 0.195], "size": [2.6, 0.27, 0.14], "attach": "bed", "repeat": "sleepers", "tol": 0.2} for i in range(3)]
     + [{"name": f"chair_{i}_{s}", "center": [x, plain.SPACING * (i + 0.5), 0.34], "size": [0.37, 0.2, 0.18], "attach": f"sleeper_{i}", "repeat": "chairs", "islands": [10, 10], "tol": 0.3}
        for i in range(3) for s, x in (("l", -kit.RAIL_FOOT_X), ("r", kit.RAIL_FOOT_X))]
@@ -165,7 +170,7 @@ def rotate_all(obs, deg, pivot=(0, 0, 0)):
     return m
 
 
-def shoot(objs, name, shot, target, az=195.0, **kw):
+def shoot(objs, name, shot, target, az=225.0, **kw):
     path = wb.out(name)
     wb.gamecam(objs, path, shot=shot, az=az, target=target, figure=False, samples=SAMPLES, **kw)
     return path
@@ -178,7 +183,7 @@ def review_plain(made):
         hide(o)
     order = ["a", "b", "a", "c", "b", "a", "b", "b", "c", "a", "b", "a"]
     run = plain.assemble(panels, order, name="run")
-    turn = 35.0
+    turn = 65.0          # the run lies across the frame from lower right to upper left, the sun square across it
     m = rotate_all(run, turn, (0, 12, 0))
     mid = m @ Vector((0, 12, 0.3))
     fig = figure(m @ Vector((2.9, 11.2, 0)), turn + 200)
@@ -188,9 +193,9 @@ def review_plain(made):
     shoot(objs, "plain_03_near.jpg", "near", m @ Vector((0.6, 11.6, 0.3)))
     shoot(objs, "plain_04_macro.jpg", "macro", m @ Vector((0.9, 11.4, 0.3)))
     # low and side-on, the way the departure shot sees it
-    shoot(objs, "plain_05_low.jpg", (9.0, 85.0, 4.0, 9.0), m @ Vector((0.4, 11.6, 0.35)), az=150.0)
+    shoot(objs, "plain_05_low.jpg", (9.0, 85.0, 4.0, 9.0), m @ Vector((0.4, 11.6, 0.35)), az=180.0)
     # the rail joint in the fourth panel (y = 6 + 1.333), close enough to judge chairs, keys, bolts and fishplates
-    shoot(objs, "plain_09_detail.jpg", (5.0, 85.0, 5.6, 24.0), m @ Vector((0.55, 7.33, 0.35)), az=215.0)
+    shoot(objs, "plain_09_detail.jpg", (5.0, 85.0, 5.6, 24.0), m @ Vector((0.55, 7.33, 0.35)), az=245.0)
     for o in objs:
         shapes.remove(o)
     # a curve: 8 m straight, then a 14 m radius
@@ -219,7 +224,46 @@ def sheet(parts_fn, name, title, rep=None, rubric="prop"):
         shapes.remove(o)
 
 
+def restore_and_preview():
+    """--only=restore: re-exports track_panel_a without the stains (so the exported set is one consistent build again after an interrupted
+    weathered rebuild), then renders a preview of the weathered line without exporting it and without baked AO (two GPU turns)."""
+    lib.reset()
+    kit.materials()
+    kit.WEATHER = False
+    parts = plain.build_panel_parts("a", 2.0)
+    ob = plain.finish_panel(plain.flat(parts), "track_panel_a", 2.0)
+    export(ob, "track_panel_a", "track", ground=False, length=2.0, extra=plain.panel_extra(2.0),
+           notes="Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO.")
+    hide(ob)
+    log("track_panel_a restored (clean build)")
+    kit.WEATHER = True
+    made = {}
+    for key in ("a", "b", "c"):
+        p = plain.build_panel_parts(key, 2.0)
+        o = kit.finish(plain.flat(p), "preview_" + key, ao=False)
+        made[key] = (o, 2.0)
+        hide(o)
+    run = plain.assemble(made, ["a", "b", "c", "a", "b", "a"], name="run")
+    m = rotate_all(run, 65.0, (0, 6, 0))
+    fig = figure(m @ Vector((2.9, 5.2, 0)), 265)
+    objs = run + [fig]
+    shoot(objs, "weather_preview_macro.jpg", "macro", m @ Vector((0.9, 5.4, 0.3)))
+    shoot(objs, "weather_preview_near.jpg", "near", m @ Vector((0.6, 5.6, 0.3)))
+    log("weathering preview rendered (not exported)")
+
+
 def main():
+    if "restore" in ONLY:
+        restore_and_preview()
+        return
+    if "propsonly" in kit.ARGS:
+        # the lineside furniture does not need the track parts: build, export and render it alone (no family shot)
+        lib.reset()
+        kit.materials()
+        import props
+        props.run(sys.modules[__name__], {})
+        log("build_all finished (props only)")
+        return
     SKIP_EXPORT[0] = not want("plain")       # the later stages always need the plain parts (and their reference end colours), but not their export
     made = do_plain()
     SKIP_EXPORT[0] = False

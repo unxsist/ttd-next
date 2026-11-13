@@ -1,0 +1,30 @@
+{
+ "id": "animal_sheep_b",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.2567,
+   -0.565,
+   -0.0506
+  ],
+  "max": [
+   0.2509,
+   0.642,
+   0.8499
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2200,
+ "materials": [
+  "m_animal_sheep_b"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 927172,
+ "problems": [],
+ "notes": "Origin on the ground under the middle of the body; faces -Y.",
+ "about": "a sheep grazing"
+}

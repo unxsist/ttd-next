@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 911936,
+ "bytes": 986160,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm. Pose 2 of the walking pose set 'person_walk_woman_a': the renderer swaps the meshes of a set in place.",
  "about": "a woman in a green jacket and a long mauve skirt walking with a bag",

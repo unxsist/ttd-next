@@ -21,11 +21,13 @@ namespace
 
 void FWbLineside::Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror)
 {
+	if (Skip.Contains(Mesh)) { return; }
 	Batches.FindOrAdd(Mesh).Add(Frame.ToUE(FVector::ZeroVector, bMirror));
 }
 
 void FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir)
 {
+	if (Skip.Contains(SignalPost)) { return; }
 	// 3.2 m left of its track, its front toward the approaching train.
 	FWbRailFrame F = FWbRailFrame::Along(TrackPoint, TravelDir, Up);
 	F.O = TrackPoint - F.X * 3.2;
@@ -41,8 +43,11 @@ void FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir)
 	Add(SignalPost, F);
 }
 
-void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, TFunctionRef<double(double, double)> Ground)
+void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground)
 {
+	Skip = Placed;
+	// A lever placed by the map brings its arm with it.
+	if (Skip.Contains(TEXT("prop_rail_point_lever"))) { Skip.Add(TEXT("prop_rail_point_lever_arm")); }
 	for (const TWeakObjectPtr<UInstancedStaticMeshComponent>& C : Components) { if (C.IsValid()) { C->DestroyComponent(); } }
 	Components.Reset();
 	Batches.Reset();

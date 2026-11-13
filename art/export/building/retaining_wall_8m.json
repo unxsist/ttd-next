@@ -1,0 +1,40 @@
+{
+ "id": "retaining_wall_8m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1529,
+   -4.0,
+   -0.1526
+  ],
+  "max": [
+   0.6027,
+   4.0,
+   4.003
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "top_a": [
+   0.0,
+   -4.0,
+   4.0
+  ],
+  "top_b": [
+   0.0,
+   4.0,
+   4.0
+  ]
+ },
+ "tris": 3192,
+ "materials": [
+  "m_ashlar_trim"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5248476,
+ "problems": [],
+ "notes": "Retaining wall module, 8 m along Y, 4.0 m high: rock-faced limestone on a plinth course under coping stones. The face is the plane x = 0 looking toward -X, the foot at z = 0, the retained ground on +X (the back is open: bury it). Chains along Y; every course ends in a joint at the module ends. ground=False: the origin is on the face line, not the footprint centre. Vertex colour RGB is tint and must multiply base colour."
+}

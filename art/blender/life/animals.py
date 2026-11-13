@@ -70,8 +70,8 @@ def build_cow(pose="stand", seed=1, dark="cow_black", voxel=0.0075):
     F.cap((0, -0.56, 1.335), (0, 0.92, 1.36), 0.065, 0.06, patches, k=0.07, frame=Bf)          # the topline
     body((0, -0.74, 0.80), (0.10, 0.17, 0.15), 0.07)                                             # brisket
     for s in (-1, 1):
-        body((0.255 * s, 0.50, 1.31), (0.07, 0.10, 0.06), 0.045)                                 # hook bones
-        body((0.13 * s, 0.97, 1.23), (0.06, 0.06, 0.08), 0.04)                                   # pin bones
+        body((0.205 * s, 0.50, 1.305), (0.055, 0.085, 0.045), 0.08)                              # hook bones
+        body((0.105 * s, 0.955, 1.215), (0.045, 0.05, 0.06), 0.07)                               # pin bones
         body((0.225 * s, -0.50, 1.04), (0.10, 0.20, 0.27), 0.05)                                 # shoulder blades
     body((0, 0.50, 0.63), (0.15, 0.20, 0.125), 0.025, "cow_pink")                                # udder
 
@@ -109,8 +109,9 @@ def build_cow(pose="stand", seed=1, dark="cow_black", voxel=0.0075):
         for s in (-1, 1):       # forelegs folded under the chest, knees forward
             leg(F, [((0.22 * s, -0.52, 0.36), 0.11), ((0.245 * s, -0.84, 0.10), 0.062), ((0.21 * s, -0.56, 0.055), 0.045), ((0.20 * s, -0.47, 0.05), 0.058)], leg_paint, joint=(1,))
         leg(F, [((0.33, 0.58, 0.30), 0.17), ((0.47, 0.22, 0.10), 0.07), ((0.44, -0.10, 0.06), 0.048), ((0.43, -0.20, 0.055), 0.06)], leg_paint, joint=(1,))   # the upper hind leg lies out to the side
-        F.cap(Bf.w((0, 0.97, 1.28)), (0.20, 1.22, 0.06), 0.03, 0.02, patches, k=0.03)
-        F.ell((0.30, 1.30, 0.04), (0.05, 0.10, 0.035), "cow_white")
+        F.cap(Bf.w((0, 0.95, 1.26)), (0.10, 1.10, 0.07), 0.038, 0.028, patches, k=0.04)
+        F.cap((0.10, 1.10, 0.07), (0.30, 1.00, 0.05), 0.028, 0.024, patches, k=0.02)
+        F.ell((0.36, 0.96, 0.045), (0.07, 0.045, 0.035), "cow_white", k=0.02)
     else:
         rng = random.Random(seed)
         fy = {1: -0.50 + (-0.16 if pose == "graze" else 0.02), -1: -0.50 + (0.10 if pose == "graze" else -0.03)}
@@ -157,103 +158,152 @@ def build_sheep(pose="stand", seed=1, voxel=0.005):
     for s in (-1, 1):
         fy = -0.27 + rng.uniform(-0.05, 0.05) - (0.07 * s if pose == "graze" else 0.0)
         hy = 0.32 + rng.uniform(-0.05, 0.05)
-        leg(F, [((0.125 * s, -0.26, 0.46), 0.06), ((0.125 * s, (fy - 0.26) / 2, 0.25), 0.032), ((0.125 * s, fy, 0.07), 0.026), ((0.125 * s, fy - 0.01, 0.028), 0.036)], "sheep_face", k=0.02)
-        leg(F, [((0.135 * s, 0.30, 0.47), 0.07), ((0.135 * s, hy + 0.05, 0.27), 0.034), ((0.135 * s, hy, 0.07), 0.026), ((0.135 * s, hy - 0.01, 0.028), 0.036)], "sheep_face", k=0.02)
+        leg(F, [((0.125 * s, -0.26, 0.46), 0.07), ((0.125 * s, (fy - 0.26) / 2, 0.25), 0.040), ((0.125 * s, fy, 0.07), 0.031), ((0.125 * s, fy - 0.012, 0.028), 0.040)], "sheep_face", k=0.02)
+        leg(F, [((0.135 * s, 0.30, 0.47), 0.08), ((0.135 * s, hy + 0.05, 0.27), 0.042), ((0.135 * s, hy, 0.07), 0.031), ((0.135 * s, hy - 0.012, 0.028), 0.040)], "sheep_face", k=0.02)
     F.ell((0, 0.47, 0.60), (0.05, 0.05, 0.09), "wool", k=0.03, **wool)
     F.add(lambda P: P[:, 2], (-3, -3, -1), (3, 3, 0.0), "hoof", cut=True)
-    return F.mesh(voxel, name="sheep_high", drop=0.015, shift=(0.0, -0.10))
+    return F.mesh(voxel, name="sheep_high", drop=0.05, shift=(0.0, -0.10))
 
 
 # ---------------------------------------------------------------- the draught horse
 
 def build_horse(pose="stand", seed=1, coat="horse_bay", voxel=0.0085, harness=True):
-    """pose: 'stand', or 'walk1' / 'walk2' / 'walk3' (left diagonal forward, passing, right diagonal forward)."""
+    """A bay draught horse in harness. pose: 'stand', or 'walk1' / 'walk2' / 'walk3' (left fore forward, passing, right fore forward).
+    Built on its landmarks: withers, a dipped back, a round croup, a slab-sided arched neck, sloping shoulders, flat knees, pointed hocks,
+    sloping pasterns under white feather. Legs come from two-bone IK to placed hooves."""
+    from figure import ik2
     F = Field(seed)
 
     def coat_paint(P):
         o = np.full(len(P), INDEX[coat], np.int32)
         if harness:
-            strap = (np.abs(P[:, 1] + 0.20) < 0.030)                                              # girth and back band
-            strap |= (np.abs(P[:, 0]) < 0.028) & (P[:, 2] > 1.50) & (P[:, 1] > -0.2)               # crupper strap along the spine
-            strap |= (np.abs(P[:, 2] - 1.10 - 0.10 * (P[:, 1] - 0.7)) < 0.034) & (P[:, 1] > 0.42)  # breeching round the quarters
-            strap |= (np.abs(P[:, 0]) < 0.34) & (np.abs(P[:, 2] - 1.42 + 0.33 * (P[:, 1] - 0.3)) < 0.026) & (P[:, 1] > 0.25) & (P[:, 1] < 0.98) & (P[:, 2] > 1.2)  # hip strap
-            strap |= (np.abs(P[:, 2] - 1.16) < 0.024) & (np.abs(P[:, 0]) > 0.20) & (P[:, 1] > -0.62) & (P[:, 1] < 0.55)   # traces along the flanks
+            strap = (np.abs(P[:, 1] + 0.22) < 0.030) & (P[:, 2] > 0.86)                                # girth and back band
+            strap |= (np.abs(P[:, 0]) < 0.028) & (P[:, 2] > 1.52) & (P[:, 1] > -0.22)                   # the crupper strap along the spine
+            strap |= (np.abs(P[:, 2] - 1.16 - 0.10 * (P[:, 1] - 0.7)) < 0.034) & (P[:, 1] > 0.46)       # breeching round the quarters
+            strap |= (np.abs(P[:, 2] - 1.46 + 0.36 * (P[:, 1] - 0.3)) < 0.026) & (P[:, 1] > 0.28) & (P[:, 1] < 0.98) & (P[:, 2] > 1.22)   # hip strap
+            strap |= (np.abs(P[:, 2] - 1.20) < 0.024) & (np.abs(P[:, 0]) > 0.20) & (P[:, 1] > -0.66) & (P[:, 1] < 0.50)   # traces along the flanks
             o[strap] = INDEX["leather_dark"]
         return o
 
     def leg_paint(P):
         o = np.full(len(P), INDEX[coat], np.int32)
-        o[P[:, 2] < 0.30] = INDEX["cow_white"]
-        o[P[:, 2] < 0.055] = INDEX["hoof"]
+        o[P[:, 2] < 0.34] = INDEX["cow_white"]
         return o
 
-    F.ell((0, 0.05, 1.22), (0.36, 0.66, 0.40), coat_paint)
-    F.ell((0, -0.50, 1.23), (0.315, 0.36, 0.45), coat_paint, k=0.08)
-    F.ell((0, 0.68, 1.31), (0.345, 0.39, 0.40), coat_paint, k=0.08)
-    F.cap((0, -0.52, 1.66), (0, 0.10, 1.60), 0.075, 0.08, coat_paint, k=0.08)             # withers into the back
+    # ---- trunk
+    F.ell((0, 0.08, 1.25), (0.365, 0.66, 0.40), coat_paint)
+    F.ell((0, -0.46, 1.25), (0.31, 0.35, 0.44), coat_paint, k=0.08)
+    F.ell((0, 0.66, 1.36), (0.335, 0.37, 0.37), coat_paint, k=0.08)
+    F.cap((0, -0.52, 1.66), (0, -0.16, 1.61), 0.085, 0.085, coat_paint, k=0.08)                        # withers
     for s in (-1, 1):
-        F.ell((0.26 * s, -0.52, 1.28), (0.10, 0.22, 0.30), coat_paint, k=0.05)
-        F.ell((0.22 * s, 0.66, 1.40), (0.16, 0.26, 0.24), coat_paint, k=0.06)             # the muscle of the quarters
-    base, crest, poll, muz = np.array([0, -0.66, 1.40]), np.array([0, -1.00, 1.84]), np.array([0.03, -1.25, 1.99]), np.array([0.10, -1.58, 1.47])
-    F.cap(base, crest, 0.27, 0.17, coat_paint, k=0.09)
-    F.cap(crest, poll + np.array([0, 0.06, -0.05]), 0.17, 0.125, coat, k=0.07)
-    F.cap(base + np.array([0, 0.03, 0.22]), poll + np.array([0, 0.07, 0.03]), 0.05, 0.04, "horse_black", k=0.015, cloth=0.012, cloth_f=(5.0, 30.0, 30.0))   # the mane
-    Hf, L = head_frame(poll, muz, roll=5.0)
-    L = 0.63
+        F.ell((0.20 * s, 0.62, 1.27), (0.185, 0.30, 0.34), coat_paint, k=0.07)                          # quarters
+        F.ell((0.245 * s, -0.56, 1.36), (0.095, 0.17, 0.29), coat_paint, k=0.05, R=rx(24))              # shoulder blade, sloping
+        F.ell((0.25 * s, -0.71, 1.21), (0.10, 0.12, 0.15), coat_paint, k=0.05)                          # point of shoulder
+        F.ell((0.23 * s, -0.50, 1.02), (0.085, 0.115, 0.15), coat, k=0.05)                              # elbow and forearm muscle
+    F.ell((0, -0.78, 1.20), (0.20, 0.13, 0.20), coat_paint, k=0.07)                                     # breast
+
+    # ---- neck and head
+    nod = {"stand": 0.0, "walk1": -0.05, "walk2": 0.03, "walk3": -0.05}[pose]
+    poll = np.array([0.03, -1.21, 1.99 + nod])
+    muz = np.array([0.09, -1.56, 1.43 + nod * 1.3])
+    crest = [np.array([0, -0.50, 1.67]), np.array([0, -0.84, 1.88 + nod * 0.5]), poll + np.array([0, 0.07, -0.03])]
+    under = [np.array([0, -0.80, 1.26]), np.array([0.01, -1.02, 1.52 + nod * 0.5]), poll + np.array([0.01, -0.04, -0.24])]
+    F.cap(crest[0], crest[1], 0.125, 0.105, coat_paint, k=0.08)
+    F.cap(crest[1], crest[2], 0.105, 0.085, coat, k=0.06)
+    F.cap(under[0], under[1], 0.150, 0.100, coat_paint, k=0.08)
+    F.cap(under[1], under[2], 0.100, 0.075, coat, k=0.06)
+    mid = [(crest[i] + under[i]) / 2 for i in range(3)]
+
+    def slab(P):        # the flat sides of the neck, between crest and throat
+        d = sdf.capsule(P, mid[0].astype(np.float32), mid[1].astype(np.float32), 0.26, 0.19)
+        d = sdf.smin(d, sdf.capsule(P, mid[1].astype(np.float32), mid[2].astype(np.float32), 0.19, 0.12), 0.04)
+        return np.maximum(d, np.abs(P[:, 0] - 0.01) - 0.105) - 0.03
+    F.add(slab, np.min(mid, 0) - 0.33, np.max(mid, 0) + 0.33, coat_paint, k=0.07)
+    for i in range(2):          # the mane, falling to the near side
+        F.cap(crest[i] + np.array([0.035, 0, 0.085]), crest[i + 1] + np.array([0.035, 0, 0.075]), 0.050, 0.042, "horse_black", k=0.02, cloth=0.014, cloth_f=(6.0, 26.0, 26.0))
+        F.cap(crest[i] + np.array([0.085, 0, 0.0]), crest[i + 1] + np.array([0.075, 0, -0.01]), 0.050, 0.040, "horse_black", k=0.03, cloth=0.014, cloth_f=(6.0, 26.0, 26.0))
+    Hf, _ = head_frame(poll, muz, roll=4.0)
+    L = 0.66
 
     def head(Q):
-        d = sdf.capsule(Q, (0, 0.0, -0.02), (0, -L + 0.07, -0.02), 0.112, 0.068)
-        d = sdf.smin(d, sdf.ellipsoid(Q, (0, -0.13, -0.09), (0.075, 0.15, 0.11)), 0.04)       # the cheek and jaw
-        d = sdf.smin(d, sdf.ellipsoid(Q, (0, -L + 0.06, -0.03), (0.07, 0.07, 0.065)), 0.025)
+        d = sdf.capsule(Q, (0, 0.0, -0.015), (0, -L + 0.08, -0.02), 0.105, 0.064)
+        d = sdf.smin(d, sdf.ellipsoid(Q, (0, -0.13, -0.105), (0.070, 0.155, 0.118)), 0.04)          # the round cheek and jaw
+        d = sdf.smin(d, sdf.ellipsoid(Q, (0, -L + 0.055, -0.035), (0.068, 0.075, 0.070)), 0.025)     # muzzle
+        d = sdf.smin(d, sdf.ellipsoid(Q, (0, -0.10, 0.040), (0.085, 0.13, 0.05)), 0.03)              # forehead
         for s in (-1, 1):
-            d = sdf.smax(d, -sdf.ellipsoid(Q, (0.10 * s, -0.20, 0.03), (0.03, 0.05, 0.03)), 0.02)
+            d = sdf.smax(d, -sdf.ellipsoid(Q, (0.098 * s, -0.20, 0.03), (0.03, 0.05, 0.03)), 0.02)
+            d = sdf.smax(d, -sdf.ellipsoid(Q, (0.050 * s, -L + 0.03, -0.02), (0.016, 0.02, 0.014)), 0.01)
         return d
 
     def head_paint(Q):
         o = np.full(len(Q), INDEX[coat], np.int32)
-        o[(np.abs(Q[:, 0]) < 0.034) & (Q[:, 2] > -0.03) & (Q[:, 1] < -0.10)] = INDEX["cow_white"]     # a blaze
+        o[(np.abs(Q[:, 0]) < 0.032 + 0.012 * np.sin(Q[:, 1] * 9.0)) & (Q[:, 2] > -0.03) & (Q[:, 1] < -0.10)] = INDEX["cow_white"]     # a blaze
+        o[(Q[:, 1] < -L + 0.07) & (Q[:, 2] < -0.02)] = INDEX["cow_pink"]
         if harness:
-            br = (np.abs(Q[:, 1] + 0.44) < 0.020) | (np.abs(Q[:, 1] + 0.06) < 0.020) | ((np.abs(Q[:, 2] + 0.035 + 0.05 * (Q[:, 1] + 0.25)) < 0.016) & (Q[:, 1] < -0.06) & (Q[:, 1] > -0.44))
+            br = (np.abs(Q[:, 1] + 0.45) < 0.020) | (np.abs(Q[:, 1] + 0.05) < 0.020) | ((np.abs(Q[:, 2] + 0.035 + 0.05 * (Q[:, 1] + 0.25)) < 0.016) & (Q[:, 1] < -0.05) & (Q[:, 1] > -0.45))
             o[br] = INDEX["leather_dark"]
         return o
-    F.local(head, (-0.18, -L - 0.04, -0.24), (0.18, 0.14, 0.16), head_paint, k=0.05, frame=Hf)
+    F.local(head, (-0.18, -L - 0.04, -0.26), (0.18, 0.14, 0.16), head_paint, k=0.05, frame=Hf)
     for s in (-1, 1):
-        F.cap((0.062 * s, 0.03, 0.07), (0.075 * s, 0.01, 0.185), 0.034, 0.012, coat, k=0.012, frame=Hf)
+        F.cap((0.060 * s, 0.035, 0.06), (0.078 * s, 0.015, 0.19), 0.034, 0.011, coat, k=0.012, frame=Hf)
         if harness:
-            F.box((0.118 * s, -0.20, 0.03), (0.010, 0.055, 0.05), 0.008, "leather_dark", frame=Hf)        # blinkers
-    F.cap((0, 0.03, 0.06), (0, -0.14, 0.085), 0.04, 0.025, "horse_black", k=0.015, frame=Hf)                  # forelock
+            F.box((0.116 * s, -0.20, 0.03), (0.010, 0.055, 0.05), 0.008, "leather_dark", frame=Hf)        # blinkers
+    F.cap((0, 0.03, 0.065), (0.01, -0.15, 0.08), 0.042, 0.025, "horse_black", k=0.015, frame=Hf, cloth=0.01, cloth_f=(26.0, 6.0, 26.0))    # forelock
     if harness:
-        ax = (crest - base) / np.linalg.norm(crest - base)
-        cc = base + ax * 0.05 + np.array([0, 0.0, -0.02])
-        F.add(lambda P, cc=cc.astype(np.float32): sdf.torus(P, cc, 0.285, 0.062, axis=ax) * 0.9, cc - 0.40, cc + 0.40, "leather_dark")
+        ax = (mid[1] - mid[0]) / np.linalg.norm(mid[1] - mid[0])
+        cc = mid[0] + ax * 0.03 + np.array([0.0, 0.0, -0.01])
+        e1 = np.array([1.0, 0.0, 0.0])
+        e2 = np.cross(ax, e1)
+
+        def collar(P, cc=cc.astype(np.float32), ax=ax.astype(np.float32), e2=e2.astype(np.float32)):
+            Q = P - cc
+            u, v, w_ = Q[:, 0], Q @ e2, Q @ ax
+            rr = np.sqrt((u / 0.185) ** 2 + (v / 0.335) ** 2)
+            return (np.sqrt(((rr - 1.0) * 0.185) ** 2 + w_ * w_) - 0.056) * 0.85
+        F.add(collar, cc - 0.48, cc + 0.48, "leather_dark")
         for s in (-1, 1):       # brass hames up the collar, with a ball on top
-            F.cap(cc + np.array([0.20 * s, 0.14, -0.18]), cc + np.array([0.11 * s, -0.20, 0.30]), 0.022, 0.018, "brass")
-            F.ell(cc + np.array([0.105 * s, -0.215, 0.33]), (0.03, 0.03, 0.03), "brass")
-        F.ell((0, -0.20, 1.645), (0.11, 0.08, 0.035), "leather", k=0.0)                                       # the saddle pad
-        F.cap((0, 0.98, 1.50), (0, 1.03, 1.40), 0.03, 0.03, "leather_dark")
-    sw = {"stand": (0, 0, 0, 0), "walk1": (16, -12, -13, 15), "walk2": (2, 0, 3, -2), "walk3": (-12, 16, 15, -13)}[pose]     # LF, RF, LH, RH swing in degrees
-    lift = {"walk2": (0.0, 0.10, 0.0, 0.09)}.get(pose, (0, 0, 0, 0))
+            p0 = cc + e1 * 0.175 * s - e2 * 0.14 - ax * 0.03
+            p1 = cc + e1 * 0.06 * s + e2 * 0.37 - ax * 0.03
+            F.cap(p0, p1, 0.022, 0.018, "brass")
+            F.ell(p1 + e2 * 0.03, (0.03, 0.03, 0.03), "brass")
+        F.ell((0, -0.22, 1.655), (0.11, 0.085, 0.035), "leather", k=0.0)                                   # the pad
+        F.cap((0, 0.98, 1.53), (0, 1.03, 1.44), 0.03, 0.03, "leather_dark")
+
+    # ---- legs: hooves are placed, joints solved
+    fy, hy = -0.50, 0.82
+    place = {"stand": ((fy, 0), (fy - 0.03, 0), (hy + 0.03, 0), (hy - 0.12, 0)),
+             "walk1": ((fy - 0.30, 0), (fy + 0.24, 0), (hy + 0.26, 0), (hy - 0.26, 0)),
+             "walk2": ((fy, 0), (fy - 0.06, 0.16), (hy - 0.04, 0.13), (hy, 0)),
+             "walk3": ((fy + 0.24, 0), (fy - 0.30, 0), (hy - 0.26, 0), (hy + 0.26, 0))}[pose]          # (y, lift) for LF, RF, LH, RH
     for i, s in enumerate((1, -1)):
-        a = math.radians(sw[i])
-        top = np.array([0.235 * s, -0.52, 1.16])
-        hoof = top + np.array([-0.03 * s, -math.sin(a) * 1.12, -1.12 * math.cos(a) + lift[i]])
-        hoof[2] = 0.05 + lift[i]
-        knee = (top + hoof) / 2 + np.array([0, -0.035 - lift[i] * 1.6, 0.03])
-        fet = hoof + (knee - hoof) * 0.30 + np.array([0, 0.012, 0.0])
-        leg(F, [(top, 0.135), (knee, 0.074), (fet, 0.058)], coat, joint=(1,))
-        F.cap(fet + np.array([0, 0, 0.02]), hoof + np.array([0, -0.02, 0.02]), 0.066, 0.105, leg_paint, k=0.03, cloth=0.010, cloth_f=(20.0, 20.0, 6.0))    # feather over the hoof
-        F.cap(hoof + np.array([0, -0.01, 0.0]), hoof + np.array([0, -0.035, -0.005]), 0.088, 0.092, "hoof", k=0.0)
+        y, lift = place[i]
+        elbow = np.array([0.225 * s, -0.50, 1.00])
+        hoof = np.array([0.205 * s, y, 0.05 + lift])
+        fet = hoof + np.array([0.0, 0.065 + lift * 0.5, 0.165])
+        knee, fet = ik2(elbow, fet, 0.412, 0.376, np.array([0.0, -1.0, 0.25]))
+        F.cap(elbow, knee, 0.098, 0.066, coat, k=0.05)
+        F.ell(knee + np.array([0, -0.012, 0.0]), (0.070, 0.074, 0.085), coat, k=0.02)                    # the flat knee
+        F.cap(knee, fet, 0.056, 0.050, coat, k=0.02)
+        F.ell(fet, (0.062, 0.066, 0.062), leg_paint, k=0.015)
+        F.cap(fet + np.array([0, 0.01, 0.03]), hoof + np.array([0, 0.0, 0.035]), 0.070, 0.112, leg_paint, k=0.03, cloth=0.012, cloth_f=(22.0, 22.0, 5.0))      # feather
+        F.cap(hoof + np.array([0, 0.01, 0.0]), hoof + np.array([0, -0.045, -0.008]), 0.090, 0.094, "hoof", k=0.0)
     for i, s in enumerate((1, -1)):
-        a = math.radians(sw[2 + i])
-        top = np.array([0.235 * s, 0.64, 1.22])
-        hoof = np.array([0.215 * s, 0.80 - math.sin(a) * 1.05, 0.05 + lift[2 + i]])
-        hock = (top + hoof) / 2 + np.array([0, 0.13 + lift[2 + i] * 0.5, 0.06])
-        fet = hoof + (hock - hoof) * 0.30 + np.array([0, -0.01, 0.0])
-        leg(F, [(top, 0.20), (hock, 0.078), (fet, 0.060)], coat, joint=(1,))
-        F.cap(fet + np.array([0, 0, 0.02]), hoof + np.array([0, -0.02, 0.02]), 0.068, 0.108, leg_paint, k=0.03, cloth=0.010, cloth_f=(20.0, 20.0, 6.0))
-        F.cap(hoof + np.array([0, -0.01, 0.0]), hoof + np.array([0, -0.035, -0.005]), 0.090, 0.094, "hoof", k=0.0)
-    F.cap((0, 1.02, 1.44), (0, 1.14, 1.12), 0.07, 0.085, "horse_black", k=0.03, cloth=0.012, cloth_f=(26.0, 26.0, 4.0))       # a full tail
-    F.cap((0, 1.14, 1.12), (0.02, 1.13, 0.62), 0.085, 0.045, "horse_black", k=0.03, cloth=0.012, cloth_f=(26.0, 26.0, 4.0))
+        y, lift = place[2 + i]
+        hip = np.array([0.235 * s, 0.62, 1.30])
+        stifle = np.array([0.245 * s, 0.50, 0.99])
+        hoof = np.array([0.215 * s, y, 0.05 + lift])
+        fet = hoof + np.array([0.0, 0.07 - lift * 0.3, 0.17])
+        hock, fet = ik2(stifle, fet, 0.50, 0.47, np.array([0.0, 1.0, 0.1]))
+        F.cap(hip, stifle, 0.21, 0.14, coat_paint, k=0.07)
+        F.cap(stifle, hock, 0.125, 0.070, coat, k=0.05)                                                   # the gaskin
+        F.ell(hock + np.array([0, 0.035, 0.03]), (0.058, 0.075, 0.09), coat, k=0.025)                    # the point of the hock
+        F.cap(hock, fet, 0.060, 0.052, coat, k=0.02)
+        F.ell(fet, (0.064, 0.068, 0.064), leg_paint, k=0.015)
+        F.cap(fet + np.array([0, 0.01, 0.03]), hoof + np.array([0, 0.0, 0.035]), 0.072, 0.115, leg_paint, k=0.03, cloth=0.012, cloth_f=(22.0, 22.0, 5.0))
+        F.cap(hoof + np.array([0, 0.01, 0.0]), hoof + np.array([0, -0.045, -0.008]), 0.092, 0.096, "hoof", k=0.0)
+    sway = {"walk1": 0.05, "walk3": -0.05}.get(pose, 0.0)
+    F.cap((0, 1.00, 1.50), (sway * 0.5, 1.10, 1.20), 0.065, 0.085, "horse_black", k=0.03, cloth=0.014, cloth_f=(26.0, 26.0, 4.0))       # a full tail
+    F.cap((sway * 0.5, 1.10, 1.20), (sway, 1.10, 0.66), 0.085, 0.045, "horse_black", k=0.03, cloth=0.014, cloth_f=(26.0, 26.0, 4.0))
     F.add(lambda P: P[:, 2], (-3, -3, -1), (3, 3, 0.0), "hoof", cut=True)
     return F.mesh(voxel, name="horse_high", drop=0.02, shift=(0.0, -0.22))
 
@@ -301,13 +351,9 @@ def build_bird(wings_up=True):
 
 # ---------------------------------------------------------------- the builds
 
-def sculpt_asset(asset_id, high, tris, notes, extra=None, tex=512, ground=True, review_fig=True, debug=False, anchors=None):
-    low = C.sdf.low_from_high(high, tris, asset_id)
-    shapes.cleanup(low)
-    low.data.validate()
-    low.data.shade_smooth()
-    ob = C.finish(asset_id, "life", low, [high], sculpt=True, tex=tex, notes=notes, extra=extra, ground=ground, anchors=anchors)
-    shapes.remove(high)
+def sculpt_asset(asset_id, high, tris, notes, extra=None, tex=512, ground=True, review_fig=True, debug=False, anchors=None, weather=1.0):
+    low = C.game_mesh(high, tris, asset_id)
+    ob = C.finish(asset_id, "life", low, [high], sculpt=True, tex=tex, notes=notes, extra=extra, ground=ground, anchors=anchors, weather=weather, foot="none")
     if debug:
         C.rig.render_view([ob], C.wb.out("debug", asset_id + "_a.png"), az=215, el=14, res=900)
         C.rig.render_view([ob], C.wb.out("debug", asset_id + "_b.png"), az=110, el=14, res=900)
@@ -342,7 +388,7 @@ def main():
                                       {"about": "a bay draught horse walking in harness", "pose_set": "animal_horse_b", "pose_index": i}, debug=dbg and i == 1)
     if C.only("animal_duck_a"):
         built["animal_duck_a"] = sculpt_asset("animal_duck_a", build_duck(), 700, "A mallard drake afloat. The origin is at the waterline (z = 0); the hull goes 4 cm below it. Faces -Y.",
-                                              {"about": "a swimming duck", "waterline": 0.0}, tex=256, ground=False, debug=dbg)
+                                              {"about": "a swimming duck", "waterline": 0.0}, tex=256, ground=False, debug=dbg, weather=0.0)
     for i, up in ((1, True), (2, False)):
         aid = f"animal_bird_a_{i}"
         if C.only(aid):

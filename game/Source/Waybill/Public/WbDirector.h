@@ -22,7 +22,7 @@
  *       user=1         drive the player camera's target instead (exercises the real camera
  *                      easing and limits, as mouse and keyboard would)
  *       still=<0..1>   where in the shot the "shots" mode takes its still (default 0.5)
- *       follow=<id>    reserved for following a vehicle
+ *       follow=<n>     keep the look-at point on train n (1 = the first train); look= is then ignored
  *
  *   at <seconds> <event>      an event, timed from the start of the shot above it
  *       season <0..1> [over <seconds>]     set the season, or glide to it
@@ -50,6 +50,7 @@ public:
 		bool bCut = true;
 		bool bUser = false;
 		double StillAt = 0.5;
+		int32 Follow = 0;           // train number, 0 = none
 	};
 
 	bool LoadFile(const FString& Path);

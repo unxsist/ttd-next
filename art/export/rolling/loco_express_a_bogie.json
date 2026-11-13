@@ -21,9 +21,9 @@
  "materials": [
   "nosnow_black"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 111888,
+ "bytes": 128660,
  "problems": [],
  "notes": "moving part of loco_express_a; its origin is its pivot",
  "part_of": "loco_express_a"

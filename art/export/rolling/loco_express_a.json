@@ -224,14 +224,14 @@
    1.547
   ]
  },
- "tris": 55538,
+ "tris": 61022,
  "materials": [
   "m_paint_green",
   "m_paint_black",
   "m_lining",
   "nosnow_steel",
-  "m_copper",
   "m_brass",
+  "m_copper",
   "nosnow_interior",
   "glass_window",
   "m_wood",
@@ -240,13 +240,13 @@
   "m_paint_red",
   "emit_lamp"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 3158948,
+ "bytes": 4067624,
  "problems": [],
- "notes": "4-4-0, outside cylinders. Sides: left = -X, right = +X (the contract example's meaning; with the nose at -Y, -X is the crew's right hand). Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s is at angle a + phase_deg(s), measured from straight down towards +Y. Driver wheelset meshes are modelled at a = 0: -X pin straight down, +X pin 90 deg ahead. coupling_rod: origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)), never rotates. crosshead: exact slide along Y = r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)) with L = rod_length (the contract's r sin() is the first-order term; the exact form keeps the big end on the pin). connecting_rod: origin = small end, modelled pointing +Y; move it with the crosshead and pitch it about X so its far end (at +length) meets the pin: pitch = asin(-r cos(a+p) / L) upward for positive. bogie: yaws about Z at its origin; its two wheelsets are listed under it, positions relative to the bogie. Materials are flat PBR factors per slot (see material_params); slot names are shared by the whole fleet. No textures, no vertex colours.",
+ "notes": "4-4-0, outside cylinders. Sides: left = -X, right = +X (the contract example's meaning; with the nose at -Y, -X is the crew's right hand). Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s is at angle a + phase_deg(s), measured from straight down towards +Y. Driver wheelset meshes are modelled at a = 0: -X pin straight down, +X pin 90 deg ahead. coupling_rod: origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)), never rotates. crosshead: exact slide along Y = r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)) with L = rod_length (the contract's r sin() is the first-order term; the exact form keeps the big end on the pin). connecting_rod: origin = small end, modelled pointing +Y; move it with the crosshead and pitch it about X so its far end (at +length) meets the pin: pitch = asin(-r cos(a+p) / L) upward for positive. bogie: yaws about Z at its origin; its two wheelsets are listed under it, positions relative to the bogie. Materials are flat PBR factors per slot (see material_params); slot names are shared by the whole fleet. No textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 9.6,
- "tris_all_parts_drawn": 101858,
+ "tris_all_parts_drawn": 107342,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -284,15 +284,6 @@
    "roughness": 0.28,
    "metallic": 1.0
   },
-  "m_copper": {
-   "base_color_linear": [
-    0.6172,
-    0.162,
-    0.0648
-   ],
-   "roughness": 0.24,
-   "metallic": 1.0
-  },
   "m_brass": {
    "base_color_linear": [
     0.7454,
@@ -302,11 +293,20 @@
    "roughness": 0.22,
    "metallic": 1.0
   },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
   "nosnow_interior": {
    "base_color_linear": [
-    0.107,
-    0.0612,
-    0.0319
+    0.2307,
+    0.1221,
+    0.0545
    ],
    "roughness": 0.7,
    "metallic": 0.0

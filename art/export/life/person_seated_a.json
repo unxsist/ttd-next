@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3605,
+   -0.3603,
    -0.6627,
-   -0.012
+   -0.0121
   ],
   "max": [
-   0.36,
-   0.1577,
+   0.3617,
+   0.1578,
    1.3751
   ]
  },
@@ -23,9 +23,9 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 941272,
+ "bytes": 919552,
  "problems": [],
- "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Put the origin on the bench's seat anchor.",
+ "notes": "Seated figure for a bench with its seat 0.46 m above the ground: the origin is on the ground under the hips, the feet reach forward (-Y). Place the origin seat_height below a seat anchor (a bench's seat_left, a vehicle's seat).",
  "about": "a man in a flat cap sitting on a bench with a folded paper",
  "height": 1.74,
  "seat_height": 0.46

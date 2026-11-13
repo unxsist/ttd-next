@@ -36,15 +36,15 @@ from railstruct.rs import (BLACK, BRASS, CLAY, CREAM, CREAM_LT, ENAMEL_BLUE, ENA
                            STONE, ZINC, Opening)
 
 F = 1.40                                   # platform level above the terrain
-RX0, RX1, RY0, RY1 = -7.10, 2.10, -1.70, 2.55    # the range (booking office, waiting room)
+RX0, RX1, RY0, RY1 = -7.10, 2.50, -1.70, 2.55    # the range (booking office, waiting room)
 ZE, PITCH = 5.20, 40.0
-HX0, HX1, HY0, HY1 = 2.10, 7.10, -2.00, 2.55     # the station master's house
-HZE, HPITCH = 7.40, 45.0
+HX0, HX1, HY0, HY1 = 2.50, 7.10, -2.00, 2.55     # the station master's house, a storey and a half
+HZE, HPITCH = 6.30, 45.0
 APRON_Y = -3.95                            # the brick face of the apron; its coping reaches -3.98
 CONCEPT = os.path.join(lib.ROOT, "art", "2d", "railstruct", "station_building_a_turnaround", "station_building_a_turnaround.png")
 
 
-def canopy(g, x0=-7.40, x1=2.06, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg=6.0, cols=(-6.9, -3.95, -1.0, 1.72), col_y=-3.45):
+def canopy(g, x0=-7.40, x1=2.46, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg=6.0, cols=(-6.9, -3.87, -0.84, 2.14), col_y=-3.45):
     """The platform canopy: a lean-to zinc roof with batten rolls on rafters, a beam on cast-iron columns with scroll
     brackets, and a dagger-board valance on the front and the open end."""
     t = math.tan(math.radians(fall_deg))
@@ -87,7 +87,7 @@ def canopy(g, x0=-7.40, x1=2.06, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
         g.prism(P, dagger(u0, u1, zf - 0.02, drop), y_edge - 0.032, y_edge + 0.012, axis="y", tint=g.jit(CREAM_LT, 0.035))
     g.box(P, (x0 - 0.012, y_edge - 0.04, zf - 0.075), (x1, y_edge - 0.03, zf - 0.03), ch=0.006, tint=CREAM)    # cover bead
     ne = round(depth / 0.135)
-    g.prism(P, [(y_edge, zf - 0.20), (y_wall, zf - 0.20 + depth * t), (y_wall, zf + 0.02 + depth * t), (y_edge, zf + 0.02)], x0 - 0.01, x0 + 0.045, axis="x", tint=CREAM_LT)
+    g.prism(P, [(y_edge, zf - 0.20), (y_wall, zf - 0.20 + depth * t), (y_wall, zf + 0.004 + depth * t), (y_edge, zf + 0.004)], x0 - 0.01, x0 + 0.045, axis="x", tint=CREAM_LT)
     for i in range(ne):
         u0, u1 = y_edge + i * depth / ne, y_edge + (i + 1) * depth / ne
         top = zf - 0.02 + ((u0 + u1) / 2 - y_edge) * t
@@ -97,6 +97,7 @@ def canopy(g, x0=-7.40, x1=2.06, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
     col = [(0, 0.0), (0.15, 0.0), (0.15, 0.06), (0.125, 0.085), (0.125, 0.30), (0.105, 0.33), (0.088, 0.37), (0.076, 0.42), (0.070, 0.50), (0.058, H - 0.52), (0.058, H - 0.47),
            (0.078, H - 0.455), (0.078, H - 0.42), (0.058, H - 0.405), (0.056, H - 0.24), (0.075, H - 0.16), (0.115, H - 0.07), (0.13, H - 0.05), (0.13, H), (0, H)]
     sec = [(-0.024, -0.024), (0.024, -0.024), (0.024, 0.024), (-0.024, 0.024)]
+    g._iron = True
     for cx in cols:
         g.lathe(P, col, 12, center=(cx, col_y, F + 0.012), tint=GREEN)
         g.box("m_stone", (cx - 0.21, col_y - 0.21, F - 0.03), (cx + 0.21, col_y + 0.21, F + 0.035), ch=0.02, tint=g.jit(STONE, 0.04))
@@ -111,8 +112,9 @@ def canopy(g, x0=-7.40, x1=2.06, y_wall=RY0, y_edge=-3.90, z_wall=4.70, fall_deg
                 if k > 0.5:
                     ccx, ccz = cx + sgn * (0.06 + 2 * 0.30 * R + rr * 0.9), z_b0 - 0.015 - rr
                 ring = [(ccx + rr * math.cos(a), col_y, ccz + rr * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)]
-                dd = 0.020 if k < 0.5 else 0.016
-                g.sweep(P, [(-0.018, -dd), (0.018, -dd), (0.018, dd), (-0.018, dd)], ring, closed=True, tint=GREEN_LT, up=(0, 1, 0))
+                dd, ss = (0.020, 0.018) if k < 0.5 else (0.016, 0.014)       # the two rings on planes of their own
+                g.sweep(P, [(-ss, -dd), (ss, -dd), (ss, dd), (-ss, dd)], ring, closed=True, tint=GREEN_LT, up=(0, 1, 0))
+    g._iron = False
     return z_edge
 
 
@@ -120,8 +122,10 @@ def bench(g, x, y_back, z, length=1.9, tint=GREEN):
     """A platform bench against a wall (its back at y_back, facing -Y): cast-iron ends, timber slats."""
     P = "m_paint"
     end = [(-0.60, 0.0), (-0.53, 0.0), (-0.50, 0.38), (-0.16, 0.38), (-0.13, 0.0), (-0.06, 0.0), (-0.07, 0.43), (-0.02, 0.86), (-0.07, 0.87), (-0.15, 0.47), (-0.60, 0.47)]
+    g._iron = True
     for ex in (x - length / 2 + 0.09, x, x + length / 2 - 0.09):
         g.prism(P, [(y_back + a, z + b) for a, b in end], ex - 0.022, ex + 0.022, axis="x", tint=BLACK)
+    g._iron = False
     for i in range(5):
         yy = y_back - 0.58 + i * 0.092
         g.box(P, (x - length / 2, yy, z + 0.466), (x + length / 2, yy + 0.075, z + 0.50), ch=0.008, tint=g.jit(tint, 0.06))
@@ -135,6 +139,7 @@ def clock(g, x, y_wall, z):
     """A double-faced drum clock on a wrought-iron bracket standing out from the wall toward -Y. Blank cream dials: the
     game has no clock time to show, and nothing on an asset may be readable."""
     P = "m_paint"
+    g._iron = True
     arm = 0.98
     yc, zc, r = y_wall - arm, z - 0.50, 0.33
     sec = [(-0.016, -0.022), (0.016, -0.022), (0.016, 0.022), (-0.016, 0.022)]
@@ -156,6 +161,7 @@ def clock(g, x, y_wall, z):
         prof = prof if sgn > 0 else [(rr, -zz) for rr, zz in reversed(prof)]
         g.lathe("m_metal", prof, 8, center=(x + sgn * (t - 0.004), yc, zc), axis="x", tint=BRASS)
     g.anchor("clock", (x, yc, zc))
+    g._iron = False
 
 
 def build_station(seed=1):
@@ -186,7 +192,7 @@ def build_station(seed=1):
     with g.group("walls"):
         # range, platform side
         with g.at((RX0, RY0, 0), n=(0, -1, 0)):
-            ops = [rs.window(g, 1.50, WZ), rs.door(g, 4.60, F, w=1.50, h=2.25, fan=0.45, double=True, step=False), rs.window(g, 7.50, WZ)]
+            ops = [rs.window(g, 1.50, WZ, jambs=True), rs.door(g, 4.60, F, w=1.50, h=2.25, fan=0.45, double=True, step=False), rs.window(g, 7.50, WZ, jambs=True)]
             rs.wall(g, B, RX1 - RX0, F - 0.06, ZE, ops)
             rs.enamel_sign(g, 3.05, F + 1.55, 1.05, 0.52, ENAMEL_RED)
             rs.enamel_sign(g, 6.15, F + 1.55, 0.95, 0.52, ENAMEL_GREEN)
@@ -195,44 +201,49 @@ def build_station(seed=1):
         # range, road side: the public entrance at road level, under an arch
         with g.at((RX1, RY1, 0), n=(0, 1, 0)):
             ent = rs.door(g, 4.60, 0.03, w=1.64, h=2.30, double=True, rise=0.82, panels=3)
-            ops = [rs.window(g, 1.60, WZ), ent, rs.window(g, 7.60, WZ)]
+            ops = [rs.window(g, 1.60, WZ, jambs=True), ent, rs.window(g, 7.60, WZ, jambs=True)]
             rs.wall(g, B, RX1 - RX0, -0.12, ZE, ops)
             for a, b in ((0.0, ent.x0 - 0.36), (ent.x1 + 0.36, RX1 - RX0)):
                 rs.coping_row(g, a, b, -0.035, 0.02, F - 0.09, F + 0.07, block=0.9)
                 rs.coping_row(g, a, b, -0.06, 0.02, -0.12, 0.36, block=1.15, ch=0.03)
+            rs.weeds(g, 0.3, ent.x0 - 0.7, n=13)
+            rs.weeds(g, ent.x1 + 0.8, RX1 - RX0 - 0.3, n=13)
             g.anchor("door_road", (4.60, -0.5, 0.0))
             rs.wall_lamp(g, 4.60, 4.05, arm=0.26, name="light_b")
         # range, west end with its coped gable
         with g.at((RX0, RY1, 0), n=(-1, 0, 0)):
-            ops = [rs.window(g, rw / 2, WZ)]
+            ops = [rs.window(g, rw / 2, WZ, jambs=True)]
             rs.wall(g, B, rw, -0.12, ZE, ops)
             rs.coping_row(g, 0.0, rw, -0.035, 0.02, F - 0.09, F + 0.07, block=0.9)
             rs.coping_row(g, 0.0, rw, -0.06, 0.02, -0.12, 0.36, block=1.15, ch=0.03)
+            rs.weeds(g, 0.2, rw - 0.5, n=12, reach=0.22)
             rs.coped_gable(g, rw, ZE, r_rise)
             g.lathe(S_, [(0, -0.05), (0.26, -0.05), (0.30, -0.02), (0.30, 0.0)], 16, center=(rw / 2, 0.0, ZE + 0.62), axis="y", tint=g.jit(STONE, 0.04))
             g.lathe("nosnow_dark", [(0, -0.052), (0.15, -0.052)], 12, center=(rw / 2, 0.0, ZE + 0.62), axis="y", tint=rs.SOOT, smooth=False)
         # house, platform gable
         with g.at((HX0, HY0, 0), n=(0, -1, 0)):
-            ops = [rs.window(g, hw / 2, WZ, w=1.25, bars=(2, 2)), rs.window(g, hw / 2, F + 3.95, w=1.0, h=1.50)]
+            ops = [rs.window(g, hw / 2, WZ, w=1.25, h=1.80, bars=(2, 2), jambs=True), rs.window(g, hw / 2, F + 3.48, w=0.95, h=1.10, jambs=True)]
             rs.wall(g, B, hw, F - 0.06, HZE, ops)
             rs.coped_gable(g, hw, HZE, h_rise)
-            rs.enamel_sign(g, 0.95, F + 1.50, 0.62, 0.42, ENAMEL_BLUE)
-            rs.wall_lamp(g, 0.98, F + 3.05, arm=0.55, name="light_c")
+            rs.enamel_sign(g, 0.80, F + 1.50, 0.56, 0.42, ENAMEL_BLUE)
+            rs.wall_lamp(g, 0.80, F + 2.95, arm=0.55, name="light_c")
         # house, east side
         with g.at((HX1, HY0, 0), n=(1, 0, 0)):
             hd = HY1 - HY0
-            ops = [rs.window(g, 1.30, WZ, w=0.95), rs.window(g, 3.30, WZ, w=0.95), rs.window(g, 1.30, F + 3.95, w=0.95, h=1.45), rs.window(g, 3.30, F + 3.95, w=0.95, h=1.45)]
+            ops = [rs.window(g, 1.30, WZ, w=0.95, jambs=True), rs.window(g, 3.30, WZ, w=0.95, jambs=True)]
             rs.wall(g, B, hd, -0.12, HZE, ops)
             rs.coping_row(g, 0.0, hd, -0.035, 0.02, F - 0.09, F + 0.07, block=0.9)
             rs.coping_row(g, 0.0, hd, -0.06, 0.02, -0.12, 0.36, block=1.15, ch=0.03)
+            rs.weeds(g, 0.4, hd - 0.2, n=10, reach=0.2)
         # house, road gable: the station master's own door
         with g.at((HX1, HY1, 0), n=(0, 1, 0)):
             hdoor = rs.door(g, 1.15, 0.03, w=0.98, h=2.10, fan=0.36)
-            ops = [hdoor, rs.window(g, 3.35, WZ), rs.window(g, hw / 2, F + 3.95, w=1.0, h=1.50)]
+            ops = [hdoor, rs.window(g, 3.25, WZ, h=1.80, jambs=True), rs.window(g, hw / 2 + 0.2, F + 3.48, w=0.95, h=1.10, jambs=True)]
             rs.wall(g, B, hw, -0.12, HZE, ops)
             rs.coping_row(g, hdoor.x1 + 0.22, hw, -0.035, 0.02, F - 0.09, F + 0.07, block=0.9)
             rs.coping_row(g, hdoor.x1 + 0.22, hw, -0.06, 0.02, -0.12, 0.36, block=1.15, ch=0.03)
             rs.coping_row(g, 0.0, hdoor.x0 - 0.22, -0.06, 0.02, -0.12, 0.36, block=1.15, ch=0.03)
+            rs.weeds(g, hdoor.x1 + 0.6, hw - 0.2, n=11)
             rs.coped_gable(g, hw, HZE, h_rise)
         # house, west side: only what shows above and in front of the range
         with g.at((HX0, HY1, 0), n=(-1, 0, 0)):
@@ -252,7 +263,7 @@ def build_station(seed=1):
         with g.at((HX0, HY0, 0)):
             rs.quoins(g, F + 0.02, hq, sx=1, sy=1, start=1)
         with g.at((HX0, HY1, 0)):
-            rs.quoins(g, ZE + 0.35, hq, sx=1, sy=-1)
+            rs.quoins(g, ZE + 0.20, hq, sx=1, sy=-1)
         # eaves corbel courses in brick: the shadow line under every eave
         for (org, n, w) in (((RX0, RY0, 0), (0, -1, 0), RX1 - RX0), ((RX1, RY1, 0), (0, 1, 0), RX1 - RX0)):
             with g.at(org, n=n):
@@ -271,13 +282,23 @@ def build_station(seed=1):
         slope = (rw / 2 + ov) / cr
         xa, xb = RX0 + 0.305, HX0 + 0.012
         ze_edge = ZE - ov * tan_r
+        x_meet = HX0 + (zr - HZE)                          # where the range's ridge reaches the house's slope
+        s0 = (HZE - 0.45 - ze_edge) / sr                   # the range's roof runs on into the house's west slope: only its top part shows there
         with g.at(M=rs.roof_frame((xa, RY0 - ov, ze_edge), (1, 0, 0), (0, cr, sr))):
             rs.slate_slope(g, xb - xa, slope)
-            g.box("m_matte", (xb - xa - 0.035, 0.0, 0.0), (xb - xa - 0.005, slope, 0.17), ch=0.008, tint=LEAD)
+        with g.at(M=rs.roof_frame((HX0, RY0 - ov + s0 * cr, ze_edge + s0 * sr), (1, 0, 0), (0, cr, sr))):
+            rs.slate_slope(g, x_meet + 0.12 - HX0, slope - s0)
         with g.at(M=rs.roof_frame((xb, RY1 + ov, ze_edge), (-1, 0, 0), (0, -cr, sr))):
             rs.slate_slope(g, xb - xa, slope, moss=0.55)          # the road side faces north
-            g.box("m_matte", (0.005, 0.0, 0.0), (0.035, slope, 0.17), ch=0.008, tint=LEAD)
-        rs.ridge_tiles(g, (xa, yr, zr + 0.035), (xb, yr, zr + 0.035), PITCH)
+        with g.at(M=rs.roof_frame((x_meet + 0.12, RY1 + ov - s0 * cr, ze_edge + s0 * sr), (-1, 0, 0), (0, -cr, sr))):
+            rs.slate_slope(g, x_meet + 0.12 - HX0, slope - s0)
+        rs.ridge_tiles(g, (xa, yr, zr + 0.035), (x_meet + 0.05, yr, zr + 0.035), PITCH)
+        # the two valleys, in lead: from the house's eave edge on each range slope up to the ridge
+        zv = HZE - 0.25 * tan_h
+        for sgn in (-1, 1):
+            yv = yr + sgn * (zr - zv) / tan_r
+            g.sweep("m_matte", [(-0.13, 0.0), (0.13, 0.0), (0.13, 0.014), (-0.13, 0.014)], [(HX0 - 0.25, yv, zv + 0.045), (x_meet, yr, zr + 0.04)], tint=LEAD, smooth=False)
+        xb = HX0
         rs.gutter(g, (xa + 0.02, RY0 - ov - 0.075, ze_edge - 0.01), (xb - 0.02, RY0 - ov - 0.075, ze_edge - 0.01))
         rs.gutter(g, (xa + 0.02, RY1 + ov + 0.075, ze_edge - 0.01), (xb - 0.02, RY1 + ov + 0.075, ze_edge - 0.01))
         rs.downpipe(g, (xa + 0.35, RY0 - ov - 0.075, ze_edge - 0.07), (xa + 0.35, RY0 - 0.065), F)
@@ -299,17 +320,32 @@ def build_station(seed=1):
         rs.downpipe(g, (HX1 + hov + 0.075, yb - 0.35, zh_edge - 0.07), (HX1 + 0.065, yb - 0.35), 0.0)
 
     with g.group("chimneys"):
-        rs.chimney(g, -4.30, yr, zr - 0.8, zr + 2.15, w=1.02, d=0.60, pots=2, name="chimney_a", z_flash=zr + 0.16)
-        rs.chimney(g, xr, 0.85, zh - 0.8, zh + 1.30, w=0.60, d=0.98, pots=2, name="chimney_b", z_flash=zh + 0.16)
+        rs.chimney(g, -4.30, yr, zr - 0.8, zr + 2.45, w=1.02, d=0.60, pots=2, name="chimney_a", z_flash=zr + 0.16)
+        rs.chimney(g, xr, 0.85, zh - 0.8, zh + 1.75, w=0.60, d=0.98, pots=2, name="chimney_b", z_flash=zh + 0.16)
 
     with g.group("canopy"):
         canopy(g)
 
     with g.group("details"):
         bench(g, 0.40, RY0 - 0.02, F)
-        clock(g, 6.35, HY0, F + 3.30)
+        # the day's traffic left standing about: churns for the milk train, crates off the last goods, the lamp man's ladder
+        for (cx_, cy_, kk) in ((-4.55, -2.05, 1.0), (-4.18, -2.0, 1.0), (-4.38, -2.38, 0.96), (-3.98, -2.34, 1.0), (-4.72, -2.42, 0.94)):
+            rs.churn(g, cx_ + g.rng.uniform(-0.03, 0.03), cy_ + g.rng.uniform(-0.03, 0.03), F, kk)
+        rs.crate(g, 2.05, -2.05, F, 0.72, 0.5, 0.46, rot=4.0)
+        rs.crate(g, 2.02, -2.08, F + 0.46, 0.56, 0.42, 0.36, rot=-7.0)
+        rs.crate(g, 1.42, -2.12, F, 0.5, 0.5, 0.42, rot=11.0)
+        with g.at((RX0, RY0, 0), n=(0, -1, 0)):
+            rs.ladder(g, 8.95, F, F + 2.75, lean=0.72)
+        clock(g, 6.45, HY0, F + 3.25)
 
     return g
+
+
+def station_shade(g):
+    """Soot round both stacks and down the slates below them, smoke stain along the canopy edge where engines stand,
+    damp and algae at the foot of the road side (north) and of the platform-side walls, tone drift across every wall."""
+    return rs.weather(seed=3, ground=lambda P: np.where((P[:, 1] < RY0 + 0.05) & (P[:, 2] > F - 0.2), F, 0.0),
+                      soot=[g.anchors["chimney_a"], g.anchors["chimney_b"]], soot_r=2.0, smoke=((-2.5, -4.6, 4.3), 3.6))
 
 
 PLAN = {
@@ -342,7 +378,7 @@ def main():
             print("coincident part:", part)
             g.coincident(part, top=6)
         return
-    shade = rs.ground_shade(0.78, 0.55)
+    shade = station_shade(g)
     parts = g.to_objects("station_building_a", by_part=True, shade=shade)
     rep = report.check(parts, PLAN, out=wb.out("station_building_a_report.json"))
     for o in parts:
@@ -353,12 +389,14 @@ def main():
     rs.preview_tints(True)
     rs.gamecam(ob, wb.out("station_building_a_01_far.jpg"), shot="far")
     rs.gamecam(ob, wb.out("station_building_a_02_near.jpg"), shot="near")
-    if "fast" not in rs.ARGS:
+    if "fast" not in rs.ARGS and "norender" not in rs.ARGS:
         rs.gamecam(ob, wb.out("station_building_a_03_macro.jpg"), shot="macro", az=205.0, target=(4.9, -2.3, 4.3), figure=False)
         rs.gamecam(ob, wb.out("station_building_a_06_macro_canopy.jpg"), shot="macro", target=(-2.2, -2.6, 3.0), figure=False)
         rs.gamecam(ob, wb.out("station_building_a_04_road.jpg"), shot="mid", az=20.0)
         rs.gamecam(ob, wb.out("station_building_a_05_near_east.jpg"), shot="near", az=150.0, target=(4.0, -1.5, 4.0))
         views = {"front": {"az": 180, "el": 0, "index": 0}, "side": {"az": 90, "el": 0, "index": 1}, "three": {"az": 215, "el": 35, "index": 2}}
+        if "nosheet" in rs.ARGS:
+            return rep
         try:        # the pairwise critique: the concept's three-quarter view against the same view of the asset, in both orders
             view = rs.gamecam(ob, wb.out("station_building_a_view.png"), shot=(62.0, 85.0, 16.0, 35.0), az=215.0, tilt_shift=False, res=(1280, 1280))
             rig.pair(rig.concept_crop(CONCEPT, 2), view, wb.out("station_building_a_pair"), ("CONCEPT", "RENDER"))
@@ -366,7 +404,7 @@ def main():
             print("pair failed:", repr(e))
         try:
             rig.critique_sheet([ob], wb.out("station_building_a_sheet.png"), "STATION BUILDING A", CONCEPT if os.path.exists(CONCEPT) else None, views=views, report=rep,
-                               rubric=rig.RUBRICS["building"])
+                               rubric=rig.RUBRICS["building"], use_gpu="cpu" not in rs.ARGS, fast="cpu" in rs.ARGS)
         except Exception as e:  # noqa: BLE001
             print("critique sheet failed:", repr(e))
     return rep

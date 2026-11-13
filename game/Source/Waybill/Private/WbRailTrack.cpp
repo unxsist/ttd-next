@@ -23,7 +23,7 @@ namespace
 	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4 };
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
-	double PortalInset(double CorePortalM) { return FMath::Max(8.0, FMath::FloorToDouble(CorePortalM / 8.0) * 8.0); }
+	double PortalInset(double CorePortalM) { return CorePortalM; }
 
 	uint32 Hash(uint32 A, uint32 B) { return HashCombineFast(GetTypeHash(A * 2654435761u), GetTypeHash(B + 0x9E3779B9u)); }
 	double Frac01(uint32 H) { return double(H & 0xFFFFFF) / double(0x1000000); }

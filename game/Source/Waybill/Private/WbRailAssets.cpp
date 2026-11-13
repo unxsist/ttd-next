@@ -1,5 +1,7 @@
 #include "WbRailAssets.h"
 
+#include "WbAssets.h"
+
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
@@ -116,11 +118,9 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 	if (const TWeakObjectPtr<UStaticMesh>* Found = Cache.Find(Id); Found && Found->IsValid()) { return Found->Get(); }
 	if (Missing.Contains(Id)) { return nullptr; }
 	const FString Name = Id.ToString();
-	// Where the temporary rail import puts them, then the places the game's real import may use.
+	// Where the temporary rail import puts them: those carry the rail materials (the track's bend).
 	const FString Candidates[] = {
 		FString::Printf(TEXT("/Game/Generated/Rail/%s.%s"), *Name, *Name),
-		FString::Printf(TEXT("/Game/Generated/Assets/%s.%s"), *Name, *Name),
-		FString::Printf(TEXT("/Game/Generated/Meshes/%s.%s"), *Name, *Name),
 	};
 	for (const FString& Path : Candidates)
 	{
@@ -130,8 +130,14 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 			return Mesh;
 		}
 	}
+	// The game's own import (Tools/Editor/import_assets.py), through its manifest.
+	if (UStaticMesh* Mesh = FWbAssets::Get().LoadMesh(Id))
+	{
+		Cache.Add(Id, Mesh);
+		return Mesh;
+	}
 	Missing.Add(Id);
-	UE_LOG(LogWb, Warning, TEXT("LogWb: rail: mesh %s is not imported (Tools/Editor/rail_import_tmp.py)"), *Name);
+	UE_LOG(LogWb, Warning, TEXT("LogWb: rail: mesh %s is not imported (Tools/Editor/rail_import_tmp.py, or import_assets.py)"), *Name);
 	return nullptr;
 }
 

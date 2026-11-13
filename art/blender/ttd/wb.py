@@ -187,14 +187,15 @@ def _grass_material():
     return m
 
 
-def gamecam(objects, path, shot="far", az=195.0, target=None, res=(1920, 1080), samples=96, figure=True, ground=True,
-            sun_az=258.0, sun_el=35.0, tilt_shift=True, look="AgX - Punchy", ground_z=0.0, keep=False):
+def gamecam(objects, path, shot="far", az=225.0, target=None, res=(1920, 1080), samples=96, figure=True, ground=True,
+            sun_az=292.0, sun_el=35.0, tilt_shift=True, look="AgX - Punchy", ground_z=0.0, keep=False):
     """Renders the objects the way the game shows them: the classic tilted view through a long lens, in the spring sun
-    of the style bible (35 degrees up from the west-south-west), on grass, with a 1.7 m figure for scale. Cycles on the GPU.
+    of the style bible (35 degrees up from the west-north-west), on grass, with a 1.7 m figure for scale. Cycles on the GPU.
 
       shot     "far" (150 m, gameplay zoom), "mid" (70 m), "near" (30 m), "macro" (12 m), or (distance, lens_mm, fstop, elevation)
-      az       where the camera stands, in degrees clockwise from north (+Y); 195 = just west of south, looking north,
-               so the sun rakes across from the left and the -Y front of the asset faces the camera
+      az       where the camera stands, in degrees clockwise from north (+Y); 225 = south-west, looking north-east across the
+               tile grid's diagonal (the classic view), so the sun rakes across from the left: west faces lit,
+               south faces in soft shade, and the -Y front of the asset is in view
       target   the point looked at; default the centre of the objects' bounds at a third of their height
       ground   False for rolling stock on your own track bed, or when your scene has its own ground
       ground_z height of the review ground (use -0.45 for rolling stock whose z = 0 is the rail top and that has no track under it)
@@ -279,7 +280,9 @@ def gamecam(objects, path, shot="far", az=195.0, target=None, res=(1920, 1080), 
     compat.set_image_format(scene.render.image_settings, "JPEG" if is_jpg else "PNG", "RGB", "8", 90)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     scene.render.filepath = os.path.abspath(path)
-    bpy.ops.render.render(write_still=True)
+    from lib.gpulock import gpu_lock
+    with gpu_lock(label="(gamecam)"):
+        bpy.ops.render.render(write_still=True)
     print(f"gamecam: {path} ({shot}, {dist:.0f} m, {lens:.0f} mm)")
 
     if not keep:

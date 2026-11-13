@@ -1,0 +1,36 @@
+{
+ "id": "tree_apple_a_blossom",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.1181,
+   -3.042,
+   1.8021
+  ],
+  "max": [
+   2.7882,
+   2.8364,
+   5.0483
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 15122,
+ "materials": [
+  "foliage_apple_blossom"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 7626624,
+ "problems": [],
+ "notes": "Spring blossom: white-pink drifts that sit just proud of the foliage, with gaps where the green shows through. Show it in spring together with the foliage; hide it otherwise. Vertex colour as the foliage.",
+ "part_of": "tree_apple_a_wood",
+ "kind": "foliage",
+ "tree": "tree_apple_a",
+ "species": "apple",
+ "evergreen": false,
+ "height": 4.98,
+ "crown_width": 5.93
+}

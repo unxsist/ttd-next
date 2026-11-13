@@ -31,8 +31,9 @@ Every track part runs along **+Y from y = 0**, is centred on **x = 0**, and has 
 | Sleeper spacing | 0.6667 (three per 2 m); first sleeper 0.3333 from a panel's start |
 | Ballast top | 3.40 wide; z = 0.215 on the centre line, 0.19 at x = +-1.70 |
 | Ballast base (where the shoulder meets the terrain) | 4.60 wide (x = +-2.30); the mesh carries on to z = -0.12 at x = +-2.62 so it never floats |
-| Deck / platform edge of the ballast | x = +-1.504, a vertical face |
-| Edge loops along Y | every 0.25 m on rails, every 0.031 m on the bed of the 2 m panels, 0.0625 m on the 8 m panel |
+| Platform edge of the ballast | x = +-1.504, a vertical face |
+| Viaduct deck edge of the ballast | x = +-2.199, a vertical face |
+| Edge loops along Y | every 0.25 m on rails, every 0.031 m on the bed of the 2 m panels, 0.077 m on the 8 m panel |
 
 ## The parts
 
@@ -46,8 +47,9 @@ Every track part runs along **+Y from y = 0**, is centred on **x = 0**, and has 
 | `track_sleeper` | - | One sleeper with its two chairs. Origin at its centre in plan, z = 0 terrain |
 | `track_sleeper_long` | - | A junction timber 4.2 x 0.30 m, no chairs. Origin at its centre in plan |
 | `track_chair` | - | One chair with key and bolts. Origin under the middle of the rail foot; the key is on +X |
-| `track_panel_deck_2m` | 2 m | Plain line without shoulders, for the viaduct |
+| `track_panel_deck_2m` | 2 m | Plain line in a 4.39 m ballast trough without shoulders, for the viaduct |
 | `track_panel_platform_2m` | 2 m | Plain line with no shoulder on +X, for a platform track |
+| `track_panel_platforms_2m` | 2 m | Plain line with no shoulder on either side, for a track between two platforms |
 | `track_point_blades` | 3 m | A pair of switch blades with stretcher bars, drive rod and slide chairs. Origin at the toe |
 | `track_frog` | 2.9 m | A 16 degree common crossing with wing rails on four base plates. Origin at the nose |
 | `track_check_rail_2m` | 2 m | One check rail with flared ends, inside the left running rail |
@@ -97,8 +99,28 @@ if you want it.
 - The ballast repeats every 2 m along and across. It does not show in the review renders, but a world-space macro
   variation in the ballast master material (a slow brightness and warmth noise over 10 to 30 m) would make long runs
   richer. A detail normal for the closest shots would help too: see the README's verdict on the ballast.
-- The bed is real displaced geometry (about 3 cm grid), so the ballast meets the sleepers and the grass in an irregular
-  line. It needs no tessellation or parallax in the material.
+- The bed is real displaced geometry (about 3 cm grid) with about 110 loose facetted stones per 2 m lying on it, so the
+  ballast meets the sleepers and the grass in an irregular line. It needs no tessellation or parallax in the material.
+
+## Weathering
+
+The look is "real and alive, never clean" (`docs/art/style-bible.md`, `docs/art/weathering.md`). For track the guide
+puts the centre stripe, the verge and the weeds on the ground side. The generator builds the following into the vertex
+colour (`kit.WEATHER`, on by default). **The export set of 2026-11-12 is the clean build and does not carry it yet:
+rebuild with `build_all.py` to get it** (see the README, "State of the hand-over").
+
+- the bed: uneven stone colour, a dark oil-and-ash stripe down the four-foot at open-line strength (about 45 % darker
+  on the centre line, 0.36 m wide, patchy), rust dust for about 10 cm either side of each rail, darker stone between
+  the rails, a damp green-brown band over the outer 0.35 m of the shoulder;
+- sleepers: oil-dark centres and rust under the chairs, a different amount on each;
+- rail sides, chairs and fishplates are rust-brown from their texture; the head is polished steel (both already in
+  the exports).
+
+What the renderer has to add either way: grass and weeds along the shoulder (x = +-1.9 to 2.3) and in sidings; a
+heavier stripe where engines stand (multiply the bed's base colour toward black in the four-foot near stations,
+signals, sheds and water cranes); puddles in yards. **No asset of this area has a weathering mask (`<id>_wmask.png`,
+UV layer `wmask`) yet**: the tiling parts need a decision first, because a mask baked per panel must also repeat at the
+panel ends.
 
 ## Junctions
 
@@ -134,13 +156,13 @@ The renderer draws a turnout from parts, because the geometry of the two roads i
 
 ## Viaduct and platforms
 
-- **Viaduct.** `track_panel_deck_2m`: z = 0 is the deck surface the ballast lies on. The ballast is 3.0 m wide and
-  stops in clean vertical faces at x = +-1.504, so the structure needs kerbs or parapet plinths with inner faces at
-  x = +-1.50 to +-1.51 standing at least 0.22 m above the deck. It tiles with itself. Where it meets a plain panel
-  the shoulder of the plain panel simply ends: hide that under the abutment.
+- **Viaduct.** `track_panel_deck_2m`: z = 0 is the deck surface the ballast lies on. The ballast fills the deck from
+  parapet to parapet: 4.39 m wide, ending in clean vertical faces at x = +-2.199 against parapets whose inner faces
+  are at x = +-2.20 (the viaduct in `art/blender/railstruct/viaduct.py`). It tiles with itself, and where it meets
+  a plain panel the two agree over the middle 3.5 m; the plain shoulder simply ends at the abutment.
 - **Platforms.** `track_panel_platform_2m` has no shoulder on +X: the ballast stops at x = 1.504, inside a platform
-  face 1.55 m from the centre line. Mirror in X for a platform on the other side; between two platforms use the deck
-  panel.
+  face 1.55 m from the centre line. Mirror in X for a platform on the other side. Between two platforms use
+  `track_panel_platforms_2m` (no shoulder on either side).
 
 ## Level crossing
 

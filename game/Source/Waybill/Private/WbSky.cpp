@@ -235,7 +235,7 @@ void AWbSky::Apply(float DeltaTime)
 	}
 
 	FPostProcessSettings& S = Post->Settings;
-	S.AutoExposureBias = T.F(TEXT("exposure"), 0.0f) + State.ExposureBias;
+	S.AutoExposureBias = T.F(TEXT("exposure"), -1.5f) + State.ExposureBias;
 	S.BloomIntensity = T.F(TEXT("bloom"), 0.25f);
 	const float Sat = T.F(TEXT("grade.saturation"), 1.10f) * State.Saturation;
 	const float Con = T.F(TEXT("grade.contrast"), 1.04f);

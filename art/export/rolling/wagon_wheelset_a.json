@@ -1,0 +1,31 @@
+{
+ "id": "wagon_wheelset_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8593,
+   -0.505,
+   -0.505
+  ],
+  "max": [
+   0.8593,
+   0.505,
+   0.505
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 6072,
+ "materials": [
+  "nosnow_steel",
+  "nosnow_black"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 375424,
+ "problems": [],
+ "notes": "moving part of wagon_coal_a; its origin is its pivot",
+ "part_of": "wagon_coal_a"
+}

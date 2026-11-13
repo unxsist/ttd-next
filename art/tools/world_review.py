@@ -2,11 +2,11 @@
 
     tools/buildpc/bl.sh world art/tools/world_review.py LABEL [name ...] [--shot=far|mid|near] [--cols=5]
 
-Without names it takes the batch called LABEL (terrain, building, railway, nature). Every texture goes on a sample at
+Without names it takes the batch called LABEL (terrain, building, railway_nature, water). Every texture goes on a sample at
 true scale, built from the library on the build PC (C:\\ttd\\textures\\world, so run world_textures.py first), with its albedo,
 normal map and ORM wired the way the README tells asset builders to:
 
-    surfaces seen from above   an 8 x 8 m slab, one game tile, lying on the ground
+    surfaces seen from above   an 8 x 8 m slab, one game tile, lying on the ground (4.4 m in a batch that also has walls)
     wall surfaces              a 4 m wide, 3 m high wall block facing the camera
     roof surfaces              a 4 x 3 m slab pitched at 45 degrees
     bark                       a trunk 0.6 m thick and 3 m high
@@ -33,6 +33,7 @@ from ttd import wb  # noqa: E402
 LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 ROOFS = ("roof_tile_clay", "roof_slate", "thatch")
 GROUND = ("paving_flagstone", "cobblestone", "ballast_fine", "coal", "moss")
+SLAB = 7.9
 
 
 def material(e):
@@ -49,7 +50,10 @@ def material(e):
             n.image.colorspace_settings.name = "Non-Color"
         return n
 
-    nt.links.new(image("albedo", False).outputs["Color"], bsdf.inputs["Base Color"])
+    if e["name"] == "water_ripples":  # a height map: shown as what it is for, poured-resin water with its normal map
+        bsdf.inputs["Base Color"].default_value = (0.012, 0.115, 0.105, 1.0)
+    else:
+        nt.links.new(image("albedo", False).outputs["Color"], bsdf.inputs["Base Color"])
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     nt.links.new(image("orm", True).outputs["Color"], sep.inputs["Color"])
     nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
@@ -145,8 +149,16 @@ def sample(e, at):
             for li in poly.loop_indices:
                 co = me.vertices[me.loops[li].vertex_index].co
                 uv.data[li].uv = ((co.x + at[0]) / c[0], co.y / c[1])
+    elif e.get("tiles") == "v":  # a strip (a lane): as wide as the texture, laid along its length
+        ob = slab(nme, c[0], 7.9, 0.3, (at[0], at[1], 0.05))
+        me = ob.data
+        uv = me.uv_layers.new(name="UVMap")
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                uv.data[li].uv = (co.x / c[0] + 0.5, (co.y + at[1]) / c[1])
     elif e["view"] == "top-down" or nme in GROUND:
-        ob = slab(nme, 7.9, 7.9, 0.3, (at[0], at[1], 0.05))
+        ob = slab(nme, SLAB, SLAB, 0.3, (at[0], at[1], 0.05))
         box_uv(ob, c)
     else:
         ob = slab(nme, 4.0, 0.5, 3.0, (at[0], at[1], 1.5))
@@ -166,8 +178,10 @@ def main(argv):
     names = [n for n in names if n in index]
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
-    big = any(index[n]["view"] == "top-down" or n in GROUND for n in names)  # any 8 m ground slab sets the grid
+    big = all(index[n]["view"] == "top-down" or n in GROUND for n in names)  # a batch of ground: whole 8 m tiles
     step = (8.0, 8.0) if big else (5.2, 6.0)
+    global SLAB
+    SLAB = 7.9 if big else 4.4
     cols = int(opt.get("cols", "5" if big else "5"))
     rows = (len(names) + cols - 1) // cols
     obs = []

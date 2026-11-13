@@ -1,0 +1,44 @@
+{
+ "id": "tree_birch_b_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.8233,
+   -2.8071,
+   -0.3178
+  ],
+  "max": [
+   2.7622,
+   2.3094,
+   14.7164
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_birch_b_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 7486,
+ "materials": [
+  "m_bark_birch"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 4684384,
+ "problems": [],
+ "notes": "birch: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_birch_b",
+ "species": "birch",
+ "evergreen": false,
+ "height": 15.73,
+ "crown_width": 7.09
+}

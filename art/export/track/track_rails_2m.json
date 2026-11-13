@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7795716,
+ "bytes": 7729808,
  "problems": [],
  "notes": "Rails and chairs only (chairs at chair_ys, their bases at z = sleeper_top). For junctions and bridges: lay over track_bed_2m and timbers.",
  "rail_top": 0.45,
@@ -34,6 +34,8 @@
  "bend_loop_spacing": 0.25,
  "bed_width_top": null,
  "bed_width_base": null,
+ "bed_left": "plain",
+ "bed_right": "plain",
  "chair_ys": [
   0.3333,
   1.0,

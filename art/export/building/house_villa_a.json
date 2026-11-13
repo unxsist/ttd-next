@@ -36,7 +36,7 @@
    10.4239
   ]
  },
- "tris": 59237,
+ "tris": 56691,
  "materials": [
   "m_brick_red",
   "m_plaster",
@@ -51,7 +51,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 29535416,
+ "bytes": 29562048,
  "problems": [],
  "notes": "Villa on 2 x 1 tiles: hipped slate roof, two-storey canted bay, open porch, walled garden. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

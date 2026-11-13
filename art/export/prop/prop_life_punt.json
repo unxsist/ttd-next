@@ -1,0 +1,42 @@
+{
+ "id": "prop_life_punt",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.475,
+   -2.6,
+   -0.1
+  ],
+  "max": [
+   0.475,
+   2.6,
+   0.3866
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "seat": [
+   0.0,
+   0.9,
+   0.105
+  ],
+  "stand": [
+   0.0,
+   -2.2,
+   0.25
+  ]
+ },
+ "tris": 2560,
+ "materials": [
+  "m_prop_life_punt"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 1723228,
+ "problems": [],
+ "notes": "Origin at the waterline (z = 0) amidships; the till (where the punter stands) is at -Y.",
+ "about": "a flat-bottomed river punt with a cushioned seat and its pole",
+ "waterline": 0.0
+}

@@ -22,9 +22,9 @@
   "nosnow_steel",
   "m_brass"
  ],
- "vertex_color": false,
+ "vertex_color": true,
  "textures": 0,
- "bytes": 76224,
+ "bytes": 87732,
  "problems": [],
  "notes": "moving part of loco_express_a; its origin is its pivot",
  "part_of": "loco_express_a"

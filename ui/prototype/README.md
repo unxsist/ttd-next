@@ -15,7 +15,7 @@ the design. The game view behind it is a still picture, the live views are crops
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | F1 | Why? mode: then click a label in the world |
 | Esc or right-click | Put away the smallest thing: menu, tool, window, then the pause menu |
-| F2, F3, F4, F8 | Prototype only: switch theme, UI scale down and up, show the sound events as they fire |
+| F6, F3, F4, F8 | Prototype only: switch theme, UI scale down and up, show the sound events as they fire |
 
 The small "Prototype" tab at the bottom right lists every screen, the theme, the UI scale and the era (1905, 1960, 2040).
 
@@ -25,4 +25,9 @@ kit and window manager), `js/hud.js`, `js/windows*.js`, `js/screens.js`, `js/dat
 `fonts/` (Barlow, SIL Open Font License 1.1), `img/` (web-sized copies of GPT image pictures, built by
 `tools/ui/assets.py`). `kit.html` shows every icon at 16, 20 and 24 px.
 
-Review captures: `tools/ui/review.sh` writes `docs/ui/review/*.jpg`.
+Checks: `tools/ui/selftest.sh` (syntax, then 38 steps that open every window and screen, drag, build, undo and
+switch theme and scale, in three eras). Review captures: `tools/ui/review.sh` writes `docs/ui/review/*.jpg`.
+
+Useful addresses: `index.html?era=2040` (maglev), `?theme=light`, `?scale=150`, `kit.html` (every component in every
+state and every icon). Window positions are remembered in the browser; "Forget window positions" in the Prototype
+panel resets them. Tested in Chromium 155; Firefox is untested.

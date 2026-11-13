@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 
 import lib  # noqa: E402
-from lib import bake, export, img, shapes  # noqa: E402
+from lib import bake, compat, export, img, shapes  # noqa: E402
 from ttd import wb  # noqa: E402
 
 # ---------------------------------------------------------------- palette (linear RGB tints)
@@ -54,32 +54,70 @@ TIMBER = (0.20, 0.115, 0.06)         # creosoted / oiled timber
 TIMBER_LT = (0.36, 0.24, 0.13)
 
 # slot -> look. `tex` names a swatch under art/2d/railstruct/swatch_<tex>/<tex>.png; without it the slot is a flat colour x tint.
+# Slots are named by material class, so the shared weathering layer (docs/art/weathering.md) can tell brick from slate
+# from painted timber from painted iron. `tex` names a swatch; without it the slot is white and takes its colour from
+# the vertex colour.
 MATS = {
-    "m_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail", tile=2.25),
-    "m_stone": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain", tile=1.5),
-    "m_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar", tile=2.4),
-    "m_slate": dict(color=WHITE, rough=0.62),
-    "m_matte": dict(color=WHITE, rough=0.86),
-    "m_paint": dict(color=WHITE, rough=0.42),
+    "m_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail"),
+    "m_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar"),            # coursed walling
+    "m_ashlar_trim": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain"),        # dressed stone: quoins, sills, copings, voussoirs
+    "m_paving": dict(color=STONE_FLAT, rough=0.85, tex="limestone_plain"),            # flags (the same texture set as the trim)
+    "m_roof_slate": dict(color=WHITE, rough=0.62),
+    "m_roof_clay": dict(color=WHITE, rough=0.86),                                     # ridge tiles, chimney pots
+    "m_lead": dict(color=WHITE, rough=0.7),                                           # lead and zinc sheet
+    "m_timber": dict(color=WHITE, rough=0.86),                                        # bare and creosoted timber
+    "m_paint_timber": dict(color=WHITE, rough=0.45),                                  # painted joinery
+    "m_iron_paint": dict(color=WHITE, rough=0.42),                                    # painted cast and wrought iron
+    "m_iron": dict(color=WHITE, rough=0.5, metal=0.6),                                # bare iron and steel
+    "m_brass": dict(color=WHITE, rough=0.32, metal=1.0),
     "m_enamel": dict(color=WHITE, rough=0.2),
-    "m_metal": dict(color=WHITE, rough=0.32, metal=1.0),
-    "m_iron": dict(color=WHITE, rough=0.5, metal=0.6),
-    "glass_window": dict(color=(0.015, 0.022, 0.03), rough=0.04),
-    "glass_water": dict(color=(0.012, 0.06, 0.055), rough=0.03),
     "m_coal": dict(color=WHITE, rough=0.38),
     "m_road": dict(color=(0.20, 0.185, 0.165), rough=0.9),
+    "glass_window": dict(color=(0.015, 0.022, 0.03), rough=0.04),
+    "glass_water": dict(color=(0.012, 0.06, 0.055), rough=0.03),
     "emit_lamp": dict(color=(1.0, 0.78, 0.42), rough=0.3),
+    "foliage_weeds": dict(color=WHITE, rough=0.9),
     "nosnow_dark": dict(color=WHITE, rough=0.9),
     "nosnow_paint": dict(color=WHITE, rough=0.45),
-    "nosnow_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail", tile=2.25),
-    "nosnow_stone": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain", tile=1.5),
-    "nosnow_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar", tile=2.4),
+    "nosnow_brick": dict(color=(0.36, 0.13, 0.075), rough=0.85, tex="brick_rail"),
+    "nosnow_ashlar_trim": dict(color=STONE_FLAT, rough=0.8, tex="limestone_plain"),
+    "nosnow_ashlar": dict(color=STONE_FLAT, rough=0.8, tex="limestone_ashlar"),
 }
+# the generators say what a thing is finished like; this says which slot that is
+ROUTE = {"m_stone": "m_ashlar_trim", "nosnow_stone": "nosnow_ashlar_trim", "m_slate": "m_roof_slate", "m_metal": "m_brass"}
+
+
+def route(mat, tint, iron=False):
+    if mat == "m_paint":
+        return "m_iron_paint" if iron else "m_paint_timber"
+    if mat == "m_matte":            # matt things, told apart by what colour they are
+        r, g_, b = tint[0], tint[1], tint[2]
+        if r > 2.2 * g_:
+            return "m_roof_clay"
+        if r > 1.25 * b:
+            return "m_timber"
+        return "m_lead"
+    return ROUTE.get(mat, mat)
+
+
+def _iron(fn):
+    """Everything painted inside this builder is painted iron, not painted timber."""
+    def wrapped(g, *a, **k):
+        old = g._iron
+        g._iron = True
+        try:
+            return fn(g, *a, **k)
+        finally:
+            g._iron = old
+    wrapped.__doc__, wrapped.__name__ = fn.__doc__, fn.__name__
+    return wrapped
+
+
 # Textured slots. `world` names a texture of the shared world library (art/2d/world, built on the build PC into C:\ttd\textures\world):
 # the walls here are the same brick and ashlar as the village's. `tex` is this area's own swatch, used for what the library
 # does not have (dressed stone without joints) and as the fall-back when the library is not there.
 TEX_SRC = {"brick_rail": "swatch_brick_rail", "limestone_plain": "swatch_limestone_plain", "limestone_ashlar": "swatch_limestone_ashlar"}
-TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limestone_plain": dict(normal=0.5, rough=(0.82, -0.05, 0.03)),
+TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limestone_plain": dict(normal=0.22, rough=(0.82, -0.05, 0.03)),
             "limestone_ashlar": dict(normal=1.1, rough=(0.82, -0.06, 0.03))}
 TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4}
 WORLD = {"brick_rail": "brick_red", "limestone_ashlar": "limestone_ashlar"}          # own swatch -> the world texture used instead
@@ -130,7 +168,7 @@ def texture_set(name):
         if os.path.exists(src):
             os.makedirs(TEX_DIR, exist_ok=True)
             me = world_entry(MATCH[name]) if name in MATCH else None
-            tag = ("m" + me["mean_colour"].strip("#")) if (me and me.get("mean_colour")) else "v5"
+            tag = ("n22m" + me["mean_colour"].strip("#")) if (me and me.get("mean_colour")) else "v5"
             a, n, o = (os.path.join(TEX_DIR, f"{name}_{tag}_{k}.png") for k in ("a", "n", "orm"))
             if not (os.path.exists(o) and os.path.getmtime(o) > os.path.getmtime(src)):
                 import asset_textures as tex
@@ -142,7 +180,7 @@ def texture_set(name):
                 lum = alb.mean(-1, keepdims=True)
                 if tag != "v5":          # level the dressed stone to the world library's limestone, so trim and walling are one stone
                     lin = img.to_lin(alb)
-                    lin = lin * (_hex_lin(me["mean_colour"]) / np.maximum(lin.reshape(-1, 3).mean(0), 1e-4)) * 1.06
+                    lin = lin * (_hex_lin(me["mean_colour"]) / np.maximum(lin.reshape(-1, 3).mean(0), 1e-4)) * np.array([1.12, 1.09, 1.02], np.float32)
                     alb = np.clip(img.to_srgb(lin), 0.0, 1.0)
                 elif name.startswith("limestone"):
                     alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
@@ -189,6 +227,8 @@ def material(name):
         b.inputs["Metallic"].default_value = spec.get("metal", 0.0)
         if name.startswith("glass_"):
             b.inputs["Specular IOR Level"].default_value = 1.0
+    if name.startswith("foliage_"):
+        m.use_backface_culling = False
     m.diffuse_color = (*spec["color"], 1.0)
     return m
 
@@ -263,7 +303,9 @@ class Geo:
         self.fpart = []
         self.fuvo = []
         self.fadd = []
+        self.falpha = []
         self.nadd = 0
+        self._iron = False
         self.M = np.eye(4)
         self.rng = random.Random(seed)
         self.part = "body"
@@ -300,7 +342,9 @@ class Geo:
         return tuple(max(0.0, c * k * (1.0 + self.rng.uniform(-hue, hue))) for c in tint)
 
     # ---- raw adds
-    def add(self, mat, verts, faces, tint=WHITE, smooth=False, uvo=None):
+    def add(self, mat, verts, faces, tint=WHITE, smooth=False, uvo=None, alpha=None):
+        """alpha: wind sway per corner of each face for foliage_ slots (0 = rigid, the default everywhere else)."""
+        mat = route(mat, tint, self._iron)
         v = np.asarray(verts, float).reshape(-1, 3)
         w = v @ self.M[:3, :3].T + self.M[:3, 3]
         flip = np.linalg.det(self.M[:3, :3]) < 0
@@ -308,10 +352,11 @@ class Geo:
         self.verts.append(w)
         self.nv += len(w)
         if uvo is None:
-            uvo = (self.rng.random(), self.rng.random()) if mat in ("m_stone", "nosnow_stone") else (0.0, 0.0)
+            uvo = (self.rng.random(), self.rng.random()) if mat in ("m_ashlar_trim", "nosnow_ashlar_trim", "m_paving") else (0.0, 0.0)
         self.nadd += 1
-        for f in faces:
+        for fi, f in enumerate(faces):
             self.fadd.append(self.nadd)
+            self.falpha.append(None if alpha is None else tuple(reversed(alpha[fi])) if flip else tuple(alpha[fi]))
             f = tuple(base + i for i in (reversed(f) if flip else f))
             self.faces.append(f)
             self.fmat.append(mat)
@@ -346,12 +391,17 @@ class Geo:
         self.add(mat, v, out, tint, smooth, uvo)
 
     # ---- primitives
-    def box(self, mat, lo, hi, ch=0.0, tint=WHITE, jit=0.0, warp=None, smooth=False, uvo=None, skip=()):
+    def box(self, mat, lo, hi, ch=0.0, tint=WHITE, jit=0.0, warp=None, smooth=False, uvo=None, skip=(), grow=True):
         """An axis-aligned box in the current frame with every edge chamfered by ch (a real bevel that catches the sun).
         warp(verts) -> verts bends it (voussoirs, battered blocks). skip: main faces to leave out, of "-x +x -y +y -z +z"."""
         lo, hi = np.minimum(lo, hi).astype(float), np.maximum(lo, hi).astype(float)
         if jit:
             tint = self.jit(tint, jit)
+        if grow:
+            # every block is 1.5 to 3 mm oversize, each by its own amount: stacked and abutting pieces bed into one another
+            # instead of lying face on face (no coincident faces to flicker), and no two courses are quite level
+            e = np.array([self.rng.uniform(0.0015, 0.003) for _ in range(6)])
+            lo, hi = lo - e[:3], hi + e[3:]
         c = min(ch, 0.45 * float((hi - lo).min()))
         if c <= 1e-5:
             v = np.array([[(lo[0], hi[0])[i], (lo[1], hi[1])[j], (lo[2], hi[2])[k]] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
@@ -534,8 +584,14 @@ class Geo:
             P = v[lv]
             tint = np.repeat(np.array([self.ftint[i] for i in idx], np.float64), tot, 0)
             if shade is not None:
-                tint = tint * np.asarray(shade(P, fn), np.float64)[:, None]
-            col = np.concatenate([tint, np.ones((nl, 1))], 1).astype(np.float32)
+                k = np.asarray(shade(P, fn), np.float64)
+                tint = tint * (k[:, None] if k.ndim == 1 else k)
+            alpha = np.zeros(nl)
+            starts = np.concatenate([[0], np.cumsum(tot)[:-1]])
+            for j, i in enumerate(idx):
+                if self.falpha[i] is not None:
+                    alpha[starts[j]:starts[j] + tot[j]] = self.falpha[i]
+            col = np.concatenate([tint, alpha[:, None]], 1).astype(np.float32)
             ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
             ca.data.foreach_set("color", col.ravel())
             me.color_attributes.active_color = ca
@@ -562,8 +618,8 @@ class Geo:
         return obs
 
     def coincident(self, part=None, top=10):
-        """Faces of different pieces that lie on one another (z-fighting): the centre of one within 0.8 mm of the other's
-        plane, inside its bounds, normals parallel. Prints the worst pairs of pieces."""
+        """Faces of one piece that lie wholly on a face of another (what the geometry report calls coincident): every
+        corner within 1 mm of the other face's plane and inside its outline, normals parallel. Prints the worst pairs."""
         V = np.concatenate(self.verts, 0)
         F = []
         for i, f in enumerate(self.faces):
@@ -575,19 +631,29 @@ class Geo:
                 n += np.cross(p[k], p[(k + 1) % len(p)])
             area = np.linalg.norm(n) / 2
             if area > 1e-5:
-                F.append((self.fadd[i], n / (2 * area), p.mean(0), p.min(0) - 1e-3, p.max(0) + 1e-3, area, self.fmat[i], self.ftint[i]))
-        C = np.array([f[2] for f in F])
+                F.append((self.fadd[i], n / (2 * area), p, p.min(0) - 2e-3, p.max(0) + 2e-3, area, self.fmat[i], self.ftint[i]))
+        LO = np.array([f[3] for f in F])
+        HI = np.array([f[4] for f in F])
         N = np.array([f[1] for f in F])
         pairs = {}
-        for i, (ad, n, c, lo, hi, area, mat, tint) in enumerate(F):
-            d = np.abs((C - c) @ n)
-            inside = np.all((C >= lo) & (C <= hi), axis=1)
-            par = np.abs(N @ n) > 0.995
-            for j in np.flatnonzero((d < 0.0008) & inside & par):
-                if F[j][0] != ad:
-                    key = (min(ad, F[j][0]), max(ad, F[j][0]))
-                    e = pairs.setdefault(key, [0.0, c, mat, tint, F[j][6], F[j][7]])
-                    e[0] += min(area, F[j][5])
+        for i, (ad, n, p, lo, hi, area, mat, tint) in enumerate(F):
+            near = np.all((LO <= hi) & (HI >= lo), axis=1) & (np.abs(N @ n) > 0.995)
+            for j in np.flatnonzero(near):
+                bd, bn, bp = F[j][0], F[j][1], F[j][2]
+                if bd == ad:
+                    continue
+                if np.abs((p - bp[0]) @ bn).max() > 0.001:
+                    continue
+                inside = True                      # every corner of this face inside the other's (convex) outline
+                for k in range(len(bp)):
+                    e = bp[(k + 1) % len(bp)] - bp[k]
+                    if (np.cross(e, p - bp[k]) @ bn).min() < -1e-4 * np.linalg.norm(e):
+                        inside = False
+                        break
+                if inside:
+                    key = (min(ad, bd), max(ad, bd))
+                    e_ = pairs.setdefault(key, [0.0, p.mean(0), mat, tint, F[j][6], F[j][7]])
+                    e_[0] += area
         out = sorted(pairs.values(), key=lambda e: -e[0])
         print(f"coincident: {sum(e[0] for e in out) * 1e4:.0f} cm2 in {len(out)} pairs of pieces")
         for e in out[:top]:
@@ -602,12 +668,67 @@ class Geo:
 
 
 def ground_shade(lo=0.80, height=0.5, floor_z=0.0):
-    """The airbrush pass at the foot of a wall: tints fall to `lo` at the ground and are back to 1 at `height` above it.
-    Only vertical faces darken (tops keep their colour)."""
+    """The plain version of weather(): tints fall to `lo` at the ground and are back to 1 at `height` above it."""
     def fn(P, N):
         t = np.clip((P[:, 2] - floor_z) / height, 0.0, 1.0)
         k = lo + (1.0 - lo) * t * t * (3 - 2 * t)
         return np.where(np.abs(N[:, 2]) < 0.5, k, 1.0)
+    return fn
+
+
+def weather(seed=0, ground=0.0, soot=(), soot_r=1.9, age=0.5, north=(0.0, 1.0, 0.0), smoke=None, wet=None, along=None):
+    """The history every asset here carries in its tints (vertex colour), written where use and weather would put it and
+    broken up by a large soft pattern, never an even coat. It is the asset's own story; the shared weathering layer
+    (docs/art/weathering.md) adds the generic dust, streak and moss on top in the engine.
+
+      ground   z of the ground the walls stand on: a number, or fn(points) -> z (a station has two: road and platform)
+      soot     points where smoke comes out (chimney pots, a tunnel crown): everything round and below them blackens
+      smoke    (point, radius): where locomotive smoke rolls past (a canopy edge over the track, a footbridge deck)
+      wet      z of standing water (a viaduct pier): stone darkens and greens toward it
+      along    "y" for kit modules that chain along Y: the pattern then does not vary along Y, so modules meet without a step
+    Layers: tone drift from wall to wall and patch to patch; rising damp and algae at the foot, heavier on north faces;
+    splashed earth for 30 cm; dirt kept in the shelter under eaves; vertical run marks; soot; lichen on upward stone."""
+    from lib.sdf import Noise
+    nz = Noise(seed + 17)
+    north = np.asarray(north, np.float64)
+
+    def fn(P, N):
+        P = np.asarray(P, np.float64)
+        Pf = P.astype(np.float32)
+        if along == "y":
+            Pf = Pf * np.array([1.0, 0.0, 1.0], np.float32)
+        k = np.ones((len(P), 3))
+        vert = (np.abs(N[:, 2]) < 0.5).astype(np.float64)
+        up = np.clip((N[:, 2] - 0.5) * 2.0, 0.0, 1.0)
+        big = nz.fbm(Pf * np.array([0.30, 0.30, 0.22], np.float32), 3)                      # metres
+        fine = nz.fbm(Pf * np.array([2.3, 2.3, 0.9], np.float32) + 31.0, 2)                 # tens of centimetres
+        k *= (1.0 + (0.13 * big + 0.05 * fine) * age * 2.0)[:, None]                         # tone drift
+        g0 = ground(P) if callable(ground) else ground
+        h = P[:, 2] - g0
+        patch = np.clip(0.55 + 0.75 * nz.fbm(Pf * np.array([0.55, 0.55, 0.05], np.float32) + 7.0, 2), 0.0, 1.3)
+        nf = 0.55 + 0.45 * np.clip(N @ north, 0.0, 1.0)
+        damp = np.clip(1.0 - h / (0.40 + 1.05 * patch), 0.0, 1.0) ** 1.2 * vert * nf * (0.7 + 0.9 * age)
+        damp = np.clip(damp, 0.0, 0.85)[:, None]
+        k = k * (1 - damp) + k * damp * np.array([0.36, 0.46, 0.27])                          # rising damp, green-tinged
+        splash = (np.clip(1.0 - h / 0.32, 0.0, 1.0) * vert * 0.5 * age * 2)[:, None]
+        k = k * (1 - splash) + k * splash * np.array([0.62, 0.52, 0.40])                       # splashed earth
+        run = np.clip(nz.fbm(np.stack([Pf[:, 0] * 4.5 + Pf[:, 1] * 4.5, Pf[:, 1] * 0.4, Pf[:, 2] * 0.22], 1) + 53.0, 3) * 1.6 - 0.25, 0.0, 1.0)
+        k *= (1.0 - 0.38 * run * vert * age * 2.0)[:, None]                                    # run marks, straight down
+        for sp in soot:
+            d = (P - np.asarray(sp, np.float64)) * np.array([1.0, 1.0, 0.55])
+            m = np.clip(1.0 - np.linalg.norm(d, axis=1) / soot_r, 0.0, 1.0) ** 1.2 * (0.75 + 0.35 * fine)
+            k *= (1.0 - 0.86 * np.clip(m, 0.0, 1.0))[:, None]
+        if smoke is not None:
+            d = np.linalg.norm(P - np.asarray(smoke[0], np.float64), axis=1)
+            m = np.clip(1.0 - d / smoke[1], 0.0, 1.0) * (0.6 + 0.5 * np.clip(big + 0.5, 0, 1))
+            k *= (1.0 - 0.45 * np.clip(m, 0.0, 1.0))[:, None]
+        if wet is not None:
+            t = np.clip((P[:, 2] - wet) / 3.2, 0.0, 1.0)
+            w = ((1.0 - t) ** 1.6 * vert * (0.75 + 0.35 * patch))[:, None]
+            k = k * (1 - np.clip(w, 0, 0.9)) + k * np.clip(w, 0, 0.9) * np.array([0.42, 0.50, 0.36])
+        lich = (np.clip(fine * 1.8 - 0.25, 0.0, 1.0) * up * 0.5 * age * 2.0)[:, None]
+        k = k * (1 - lich) + k * lich * np.array([0.82, 0.90, 0.62])                           # lichen and moss on what faces the sky
+        return np.clip(k, 0.0, 1.6)
     return fn
 
 
@@ -632,7 +753,7 @@ class Opening:
         return [(cx - (r + grow) * math.sin(a - 2 * a * k / n), cz + (r + grow) * math.cos(a - 2 * a * k / n)) for k in range(n + 1)], (cx, cz, r, a)
 
 
-def wall(g, mat, w, z0, z1, openings=(), reveal=0.15, tint=WHITE, x0=0.0):
+def wall(g, mat, w, z0, z1, openings=(), reveal=0.15, tint=WHITE, x0=0.0, cell=0.34):
     """A wall face in the current wall-local frame (y = 0 is the face, outside is -y), from x0 to w and z0 to z1, with its
     openings cut out and their reveals built."""
     xs = sorted(set([x0, w] + [o.x0 for o in openings] + [o.x1 for o in openings]))
@@ -643,7 +764,13 @@ def wall(g, mat, w, z0, z1, openings=(), reveal=0.15, tint=WHITE, x0=0.0):
             cx, cz = (xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2
             if any(o.x0 < cx < o.x1 and o.z0 < cz < o.top for o in openings):
                 continue
-            g.poly(mat, [(xs[i], 0, zs[j]), (xs[i + 1], 0, zs[j]), (xs[i + 1], 0, zs[j + 1]), (xs[i], 0, zs[j + 1])], out, tint)
+            # in cells of about `cell` metres: the weathering tints (damp foot, streaks, soot, tone drift) need vertices to live on
+            nx, nz_ = max(1, round((xs[i + 1] - xs[i]) / cell)), max(1, round((zs[j + 1] - zs[j]) / cell))
+            ax = np.linspace(xs[i], xs[i + 1], nx + 1)
+            az = np.linspace(zs[j], zs[j + 1], nz_ + 1)
+            V = [(x_, 0.0, z_) for z_ in az for x_ in ax]
+            F = [(q * (nx + 1) + p_, q * (nx + 1) + p_ + 1, (q + 1) * (nx + 1) + p_ + 1, (q + 1) * (nx + 1) + p_) for q in range(nz_) for p_ in range(nx)]
+            g.add(mat, V, F, tint)
     for o in openings:
         d = o.reveal if o.reveal is not None else reveal
         if d <= 1e-6:
@@ -737,7 +864,7 @@ def arch_ring(g, cx, cz, r, a0, a1, y0, y1, ring=0.45, n=None, key=None, key_gro
 
 # ---------------------------------------------------------------- joinery
 
-def window(g, x, z, w=1.05, h=1.95, d=0.10, bars=(1, 1), lintel=True, sill=True, frame_tint=CREAM_LT, stone="m_stone", arch=0.0):
+def window(g, x, z, w=1.05, h=1.95, d=0.10, bars=(1, 1), lintel=True, sill=True, frame_tint=CREAM_LT, stone="m_stone", arch=0.0, jambs=False):
     """A sash window in a wall-local frame, centred on x with its sill at z: stone sill and lintel with a keystone, box
     frame, two sashes (the upper one forward) with glazing bars, glass. Returns the Opening for wall()."""
     x0, x1 = x - w / 2, x + w / 2
@@ -746,6 +873,14 @@ def window(g, x, z, w=1.05, h=1.95, d=0.10, bars=(1, 1), lintel=True, sill=True,
     if lintel:
         g.box(stone, (x0 - 0.17, -0.028, z + h - 0.004), (x1 + 0.17, d, z + h + 0.25), ch=0.018, tint=STONE, jit=0.05)
         g.box(stone, (x - 0.10, -0.055, z + h - 0.02), (x + 0.10, 0.05, z + h + 0.285), ch=0.016, tint=STONE, jit=0.05)
+    if jambs:        # long-and-short stones down both jambs, as at the corners
+        nj = max(3, round(h / 0.31))
+        hj = h / nj
+        for i in range(nj):
+            wj = 0.30 if i % 2 == 0 else 0.17
+            for sgn in (-1, 1):
+                xa = x0 if sgn < 0 else x1
+                g.box(stone, (min(xa, xa + sgn * wj), -0.022, z + i * hj + 0.004), (max(xa, xa + sgn * wj), d, z + (i + 1) * hj - 0.004), ch=0.013, tint=STONE, jit=0.07)
     fw, fd = 0.062, 0.085
     P = "m_paint"
     g.box(P, (x0, d, z), (x0 + fw, d + fd, z + h), ch=0.008, tint=frame_tint)
@@ -808,14 +943,16 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
                          (pts[k][0], d + 0.10, pts[k][1]), (pts[k + 1][0], d + 0.10, pts[k + 1][1]), (ins[k + 1][0], d + 0.10, ins[k + 1][1]), (ins[k][0], d + 0.10, ins[k][1])],
                      [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6)], frame_tint)
         cxm = x
-        for ang in (-50, 0, 50):  # radial glazing bars of the fanlight
+        for bi, ang in enumerate((-50, 0, 50)):  # radial glazing bars of the fanlight, each on its own plane where they meet
             s, c = math.sin(math.radians(ang)), math.cos(math.radians(ang))
+            d = d + 0.006
             L = (w / 2) * 0.98
             g.convex(P, [(cxm - 0.016 * c, d + 0.03, ztop + 0.016 * s), (cxm + 0.016 * c, d + 0.03, ztop - 0.016 * s), (cxm + 0.016 * c + L * s, d + 0.03, ztop - 0.016 * s + L * c * (rise / (w / 2))),
                          (cxm - 0.016 * c + L * s, d + 0.03, ztop + 0.016 * s + L * c * (rise / (w / 2))),
                          (cxm - 0.016 * c, d + 0.06, ztop + 0.016 * s), (cxm + 0.016 * c, d + 0.06, ztop - 0.016 * s), (cxm + 0.016 * c + L * s, d + 0.06, ztop - 0.016 * s + L * c * (rise / (w / 2))),
                          (cxm - 0.016 * c + L * s, d + 0.06, ztop + 0.016 * s + L * c * (rise / (w / 2)))],
                      [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], frame_tint)
+        d = d - 0.018
         g.poly("glass_window", [(p[0], d + 0.07, p[1]) for p in pts], (0, -1, 0))
     else:
         g.box(P, (x0 + fw - 0.004, d + 0.002, ztop - fw), (x1 - fw + 0.004, d + 0.098, ztop - 0.002), ch=0.008, tint=frame_tint)
@@ -824,7 +961,7 @@ def door(g, x, z, w=1.0, h=2.15, fan=0.42, d=0.13, double=False, rise=0.0, tint=
     # leaves
     leaves = [(x0 + fw - 0.004, x - 0.006), (x + 0.006, x1 - fw + 0.004)] if double else [(x0 + fw - 0.004, x1 - fw + 0.004)]
     for li, (a, b) in enumerate(leaves):
-        g.box(P, (a, d + 0.035, z + 0.012), (b, d + 0.085, z + h + 0.004), ch=0.006, tint=tint)
+        g.box(P, (a, d + 0.035, z + 0.002), (b, d + 0.085, z + h + 0.004), ch=0.006, tint=tint)
         cols = 1 if double else 2
         st = 0.11
         pw = ((b - a) - st * (cols + 1)) / cols
@@ -847,7 +984,7 @@ def enamel_sign(g, x, z, w=0.9, h=0.45, colour=ENAMEL_BLUE, border=CREAM_LT):
     g.box("m_enamel", (x - w / 2 + 0.035, -0.028, z + 0.035), (x + w / 2 - 0.035, -0.02, z + h - 0.035), ch=0.004, tint=colour)
     for sx in (-1, 1):
         for sz in (0, 1):
-            g.box("m_metal", (x + sx * (w / 2 - 0.02) - 0.008, -0.03, z + (h - 0.04) * sz + 0.012), (x + sx * (w / 2 - 0.02) + 0.008, -0.02, z + (h - 0.04) * sz + 0.028), tint=BRASS)
+            g.box("m_metal", (x + sx * (w / 2 - 0.02) - 0.008, -0.036, z + (h - 0.04) * sz + 0.012), (x + sx * (w / 2 - 0.02) + 0.008, -0.012, z + (h - 0.04) * sz + 0.028), tint=BRASS)
 
 
 # ---------------------------------------------------------------- roofs
@@ -879,6 +1016,8 @@ def slate_slope(g, length, slope, gauge=0.25, slate_w=0.30, thick=0.022, tint=SL
         g.poly(mat, [(0, 0, -0.003), (length, 0, -0.003), (length, slope, -0.003), (0, slope, -0.003)], (0, 0, 1), SLATE_DK)
     n = int(math.ceil((slope - top_trim) / gauge))
     lap = 0.03
+    # one patch of newer slates where the roof was mended, a few slipped, one or two gone
+    px0, pw, pi0, ph = g.rng.uniform(0.1, 0.75) * length, g.rng.uniform(1.1, 2.1), g.rng.randrange(1, max(2, n - 4)), g.rng.randrange(3, 5)
     for i in range(n):
         s0 = i * gauge - 0.035
         s1 = min(s0 + gauge + lap, slope)
@@ -896,9 +1035,21 @@ def slate_slope(g, length, slope, gauge=0.25, slate_w=0.30, thick=0.022, tint=SL
             dz = g.rng.uniform(-0.007, 0.007)
             t = thick * (1 + g.rng.uniform(-0.2, 0.25))
             s = s0 + dz
-            v = [(xa, s, t), (xb, s, t), (xb, s1, 0.006), (xa, s1, 0.006), (xa, s, -0.002), (xb, s, -0.002)]
+            fate = g.rng.random()
+            if fate < 0.004 and 1 < i < n - 1:
+                continue                                   # a slate gone: the dark of the lath shows
+            skew = 0.0
+            if fate < 0.022 and i > 0:
+                s -= g.rng.uniform(0.035, 0.085)           # slipped down on its nail
+                skew = g.rng.uniform(-0.03, 0.03)
+            v = [(xa, s + skew, t), (xb, s - skew, t), (xb, s1, 0.006), (xa, s1, 0.006), (xa, s + skew, -0.002), (xb, s - skew, -0.002)]
             tt = g.jit(tint, jit * (2.4 if g.rng.random() < 0.06 else 1.0), hue)     # a few odd slates from another batch
-            if moss:      # the north side: moss in drifts on the lower courses, an airbrush pass and no more
+            if px0 < xa < px0 + pw and pi0 <= i < pi0 + ph:
+                tt = tuple(c * m for c, m in zip(tt, (1.30, 1.28, 1.26)))      # the mended patch: newer, bluer, cleaner
+            elif g.rng.random() < 0.04:
+                tt = tuple(c * 0.82 + l * 0.18 for c, l in zip(tt, (0.30, 0.31, 0.22)))     # lichen
+            moss = max(moss, 0.22)
+            if moss:      # moss in drifts on the lower courses, much more on the north side
                 drift = 0.5 + 0.5 * math.sin(xa * 1.7 + 0.6 * i) * math.sin(xa * 0.53 + 2.0)
                 k = moss * max(0.0, 1.0 - (s0 / max(slope, 1e-6)) * 1.8) * drift * g.rng.uniform(0.3, 1.0)
                 tt = tuple(c * (1 - k) + m * k for c, m in zip(tt, (0.085, 0.125, 0.045)))
@@ -946,9 +1097,13 @@ def ridge_tiles(g, p0, p1, pitch_deg, tile_len=0.46, r=0.11, tint=CLAY, mat="m_m
     with g.at(M=M):
         for i in range(n):
             a, b = i * tl + 0.004, (i + 1) * tl - 0.004
-            g.prism(mat, [(-y, z) for y, z in prof], a, b, axis="x", tint=g.jit(tint, 0.10, 0.03))
+            tt = g.jit(tint, 0.10, 0.03)
+            if g.rng.random() < 0.14:
+                tt = tuple(c * 0.7 + 0.3 * 0.62 for c in tt)       # where the birds sit
+            g.prism(mat, [(-y, z) for y, z in prof], a, b, axis="x", tint=tt)
 
 
+@_iron
 def gutter(g, p0, p1, r=0.07, tint=BLACK, mat="m_paint"):
     """A half-round iron gutter from p0 to p1 (the centre line of its top edge)."""
     sec = [(r * math.cos(a), r * math.sin(a)) for a in np.linspace(math.pi, 2 * math.pi, 7)]
@@ -956,6 +1111,7 @@ def gutter(g, p0, p1, r=0.07, tint=BLACK, mat="m_paint"):
     g.sweep(mat, sec, [p0, p1], tint=tint)
 
 
+@_iron
 def downpipe(g, top, wall_xy, z_bottom, r=0.042, tint=BLACK, mat="m_paint", collars=True):
     """A round downpipe from the gutter outlet `top` (x, y, z), swan-necked back to the wall point wall_xy (the pipe's
     centre line against the wall) and down to z_bottom, with a shoe at the foot."""
@@ -977,8 +1133,8 @@ def downpipe(g, top, wall_xy, z_bottom, r=0.042, tint=BLACK, mat="m_paint", coll
 
 def chimney(g, x, y, z_base, z_top, w=0.95, d=0.58, pots=2, name=None, mat="m_brick", pot_tint=CLAY, z_flash=None):
     """A brick stack with a stepped stone-and-brick cap, lead flashing at the roof and clay pots. Centre (x, y)."""
-    g.box(mat, (x - w / 2, y - d / 2, z_base), (x + w / 2, y + d / 2, z_top - 0.36), ch=0.012)
-    g.box("m_matte", (x - w / 2 - 0.02, y - d / 2 - 0.02, z_base), (x + w / 2 + 0.02, y + d / 2 + 0.02, z_flash if z_flash is not None else z_base + 0.42), ch=0.01, tint=LEAD)
+    g.box(mat, (x - w / 2, y - d / 2, z_base), (x + w / 2, y + d / 2, z_top - 0.36), ch=0.012, skip=("-z",))
+    g.box("m_matte", (x - w / 2 - 0.02, y - d / 2 - 0.02, z_base), (x + w / 2 + 0.02, y + d / 2 + 0.02, z_flash if z_flash is not None else z_base + 0.42), ch=0.01, tint=LEAD, skip=("-z",))
     g.box("m_stone", (x - w / 2 - 0.05, y - d / 2 - 0.05, z_top - 0.80), (x + w / 2 + 0.05, y + d / 2 + 0.05, z_top - 0.70), ch=0.02, tint=STONE, jit=0.04)
     g.box(mat, (x - w / 2 - 0.045, y - d / 2 - 0.045, z_top - 0.37), (x + w / 2 + 0.045, y + d / 2 + 0.045, z_top - 0.27), ch=0.012)
     g.box(mat, (x - w / 2 - 0.09, y - d / 2 - 0.09, z_top - 0.27), (x + w / 2 + 0.09, y + d / 2 + 0.09, z_top - 0.16), ch=0.012)
@@ -1061,7 +1217,7 @@ def picket_fence(g, x0, x1, z, h=1.1, pitch=0.16, tint=OFFWHITE, mat="m_paint", 
                      [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], tint)
 
 
-def paving(g, x0, y0, x1, y1, z, rows=None, slab=0.62, tint=PAVING, mat="m_stone", jit=0.07):
+def paving(g, x0, y0, x1, y1, z, rows=None, slab=0.62, tint=PAVING, mat="m_paving", jit=0.07):
     """Stone flags in staggered rows along x, each its own slab with its own tone."""
     rows = rows or max(1, round((y1 - y0) / 0.5))
     rd = (y1 - y0) / rows
@@ -1178,8 +1334,9 @@ def wing_wall(g, wl, z_top, kf, z_bot, d=1, thick=0.9, mat="m_ashlar", tint=WHIT
                              (xe, thick / 2, ze + 0.85)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.04))
 
 
-def heap(g, cx, cy, z, rx, ry, h, mat="m_coal", tint=COAL, rings=5, seg=14, rough=0.22):
-    """A heap of loose lumps (coal, stone): a faceted mound, every facet a little different."""
+def heap(g, cx, cy, z, rx, ry, h, mat="m_coal", tint=COAL, rings=5, seg=14, rough=0.22, lumps=0, lump=0.11):
+    """A heap of loose lumps (coal, stone): a faceted mound, every facet a little different, with `lumps` separate
+    pieces lying on it and spilled round its foot."""
     v = [(cx + g.rng.uniform(-0.1, 0.1) * rx, cy + g.rng.uniform(-0.1, 0.1) * ry, z + h)]
     for i in range(1, rings + 1):
         t = i / rings
@@ -1199,6 +1356,13 @@ def heap(g, cx, cy, z, rx, ry, h, mat="m_coal", tint=COAL, rings=5, seg=14, roug
                 faces += [(a0 + j, b0 + j, b0 + j1), (a0 + j, b0 + j1, a0 + j1)]
     for f in faces:
         g.add(mat, [v[i] for i in f], [(0, 1, 2)], g.jit(tint, 0.5))
+    for _ in range(lumps):
+        a, t = g.rng.uniform(0, 2 * math.pi), g.rng.uniform(0.0, 1.12) ** 0.7
+        zz = z + h * max(0.0, 1 - t) ** 1.25
+        sz = lump * g.rng.uniform(0.6, 1.5)
+        with g.at((cx + rx * t * math.cos(a), cy + ry * t * math.sin(a), zz + sz * 0.25), rot_z=g.rng.uniform(0, 90)):
+            g.box(mat, (-sz * g.rng.uniform(0.4, 0.6), -sz * g.rng.uniform(0.35, 0.55), -sz * 0.4), (sz * g.rng.uniform(0.4, 0.6), sz * g.rng.uniform(0.35, 0.55), sz * g.rng.uniform(0.25, 0.5)),
+                  ch=sz * 0.18, tint=g.jit(tint, 0.6))
 
 
 # ---------------------------------------------------------------- ironwork and canopy parts
@@ -1217,6 +1381,7 @@ def dagger_boards(g, a0, a1, top, drop, t0, t1, axis="y", pitch=0.135, tint=CREA
                 tint=g.jit(tint, 0.035))
 
 
+@_iron
 def iron_column(g, x, y, z, H, tint=GREEN, seg=12, base=True, k=1.0, mat="m_paint"):
     """A cast-iron column standing on z, H tall: plinth, swelling base, tapered shaft, astragal, flared capital."""
     col = [(0, 0.0), (0.15 * k, 0.0), (0.15 * k, 0.06), (0.125 * k, 0.085), (0.125 * k, 0.30), (0.105 * k, 0.33), (0.088 * k, 0.37), (0.076 * k, 0.42), (0.070 * k, 0.50),
@@ -1227,6 +1392,7 @@ def iron_column(g, x, y, z, H, tint=GREEN, seg=12, base=True, k=1.0, mat="m_pain
         g.box("m_stone", (x - 0.21 * k, y - 0.21 * k, z - 0.05), (x + 0.21 * k, y + 0.21 * k, z + 0.035), ch=0.02, tint=g.jit(STONE, 0.04))
 
 
+@_iron
 def scroll_bracket(g, z_top, R, sgn=1, x0=0.05, rise=None, tint=GREEN, tint2=GREEN_LT, t=0.024, mat="m_paint", rings=True):
     """A cast spandrel bracket in the local XZ plane at y = 0: a quarter arc from the column (x = x0, R below z_top) out to
     x = sgn * R at z_top, with two rings in the corner. rise: the arc's height if it is not R (an elliptical arc)."""
@@ -1259,6 +1425,7 @@ def _clip_x(poly, x0, x1):
     return poly
 
 
+@_iron
 def lattice(g, x0, x1, z0, z1, pitch=0.42, bar=0.05, t=0.014, tint=CREAM_LT, mat="m_paint"):
     """A riveted lattice panel in the local XZ plane: flat bars at +-45 degrees in two layers (y 0..t and t..2t)."""
     h = z1 - z0
@@ -1274,16 +1441,17 @@ def lattice(g, x0, x1, z0, z1, pitch=0.42, bar=0.05, t=0.014, tint=CREAM_LT, mat
                 poly = [(xa + h - w, z0), (xa + h + w, z0), (xa + w, z1), (xa - w, z1)]
             poly = _clip_x(poly, x0, x1)
             if len(poly) >= 3:
-                g.prism(mat, poly, layer * t, (layer + 1) * t, axis="y", tint=g.jit(tint, 0.03))
+                g.prism(mat, poly, layer * (t + 0.002), layer * (t + 0.002) + t, axis="y", tint=g.jit(tint, 0.03))
 
 
+@_iron
 def wall_lamp(g, x, z, arm=0.55, name=None, tint=BLACK):
     """A gas lantern on a scrolled iron bracket, in a wall-local frame (it stands out toward -y). The panes are the
     emit_lamp slot, so the engine can light it at dusk and in winter; the anchor is the flame."""
     P = "m_paint"
     sec = [(-0.014, -0.014), (0.014, -0.014), (0.014, 0.014), (-0.014, 0.014)]
     g.box(P, (x - 0.05, -0.02, z - 0.30), (x + 0.05, 0.012, z + 0.14), ch=0.008, tint=tint)
-    g.sweep(P, sec, [(x, 0.0, z + 0.08), (x, -arm, z + 0.08)], tint=tint, up=(1, 0, 0))
+    g.sweep(P, sec, [(x, 0.01, z + 0.08), (x, -arm, z + 0.08)], tint=tint, up=(1, 0, 0))
     g.sweep(P, sec, [(x, -0.01 - 0.34 * (1 - math.cos(a)), z - 0.26 + 0.34 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 7)], tint=tint, up=(1, 0, 0))
     cy, cz = -arm, z + 0.08
     g.lathe(P, [(0.16, -0.225), (0.185, -0.215), (0.17, -0.20), (0.03, -0.12), (0.012, -0.10), (0.012, 0.0)], 6, center=(x, cy, cz), tint=tint, smooth=False)       # the hood
@@ -1313,14 +1481,78 @@ def quick_report(g, asset_id, budget=(20, 60000), ignore=(), gap=0.07):
     bad = [c for c in rep["checks"] if not c["pass"] and c["check"] not in ignore]
     print(f"report: {asset_id}: " + ("PASS" if not bad else "FAIL " + "; ".join(f"{c['check']}: {str(c['detail'])[:260]}" for c in bad)))
     rep["pass_applicable"] = not bad
+    if "coincident" in ARGS:
+        g.coincident(None, top=7)
     return rep
+
+
+# ---------------------------------------------------------------- the lived-in layer: weeds and clutter
+
+WEED = (0.13, 0.26, 0.06)
+
+
+def weeds(g, x0, x1, n=14, reach=0.30, h=0.34, y=0.0, z=0.0, tint=WEED, clump=True):
+    """Grass and nettles along the foot of a wall, in a wall-local frame (they grow on the outside, -y): `n` tufts
+    between x0 and x1, gathered into a few clumps with bare lengths between, each a fan of blades. Slot foliage_weeds;
+    vertex alpha is the sway (0 at the root, 1 at the tip)."""
+    centres = [g.rng.uniform(x0, x1) for _ in range(max(1, n // 5))] if clump else None
+    for _ in range(n):
+        cx = (g.rng.choice(centres) + g.rng.gauss(0, 0.45)) if clump else g.rng.uniform(x0, x1)
+        cx = min(max(cx, x0), x1)
+        cy = y - g.rng.uniform(0.03, reach)
+        hh = h * g.rng.uniform(0.5, 1.5)
+        tt = g.jit(tint, 0.25, 0.12)
+        V, F, A = [], [], []
+        for b in range(g.rng.randrange(6, 11)):
+            a = g.rng.uniform(0, 2 * math.pi)
+            lean = g.rng.uniform(0.05, 0.42) * hh
+            w = g.rng.uniform(0.012, 0.03)
+            bx, by = cx + g.rng.uniform(-0.05, 0.05), cy + g.rng.uniform(-0.05, 0.05)
+            tip = (bx + lean * math.cos(a), by + lean * math.sin(a), z + hh * g.rng.uniform(0.6, 1.0))
+            mid = (bx + 0.45 * lean * math.cos(a), by + 0.45 * lean * math.sin(a), z + 0.55 * (tip[2] - z))
+            px, py = -math.sin(a) * w, math.cos(a) * w
+            i0 = len(V)
+            V += [(bx - px, by - py, z - 0.03), (bx + px, by + py, z - 0.03), (mid[0] + px * 0.7, mid[1] + py * 0.7, mid[2]), (mid[0] - px * 0.7, mid[1] - py * 0.7, mid[2]), tip]
+            F += [(i0, i0 + 1, i0 + 2, i0 + 3), (i0 + 3, i0 + 2, i0 + 4)]
+            A += [(0.0, 0.0, 0.5, 0.5), (0.5, 0.5, 1.0)]
+        g.add("foliage_weeds", V, F, tt, alpha=A)
+
+
+def churn(g, x, y, z, k=1.0, tint=(0.40, 0.42, 0.43)):
+    """A milk churn, the thing every country platform has standing about."""
+    prof = [(0, 0.0), (0.165, 0.0), (0.175, 0.03), (0.172, 0.40), (0.135, 0.51), (0.108, 0.55), (0.108, 0.615), (0.128, 0.635), (0.128, 0.665), (0.05, 0.675), (0, 0.675)]
+    g.lathe("m_iron", [(r * k, zz * k) for r, zz in prof], 12, center=(x, y, z - 0.01), tint=g.jit(tint, 0.10))
+
+
+def crate(g, x, y, z, sx=0.6, sy=0.45, sz=0.4, rot=0.0, tint=TIMBER_LT):
+    """A slatted packing crate."""
+    with g.at((x, y, z), rot_z=rot):
+        g.box("m_matte", (-sx / 2 + 0.012, -sy / 2 + 0.012, 0.0), (sx / 2 - 0.012, sy / 2 - 0.012, sz - 0.01), tint=g.jit((tint[0] * 0.8, tint[1] * 0.8, tint[2] * 0.8), 0.1))
+        n = 3
+        for i in range(n):
+            za = 0.01 + i * (sz - 0.02) / n
+            for sgn in (-1, 1):
+                g.box("m_matte", (-sx / 2, sgn * sy / 2 - 0.012, za + 0.012), (sx / 2, sgn * sy / 2 + 0.012, za + (sz - 0.02) / n - 0.012), ch=0.005, tint=g.jit(tint, 0.16))
+                g.box("m_matte", (sgn * sx / 2 - 0.012, -sy / 2, za + 0.012), (sgn * sx / 2 + 0.012, sy / 2, za + (sz - 0.02) / n - 0.012), ch=0.005, tint=g.jit(tint, 0.16))
+        g.box("m_matte", (-sx / 2 - 0.01, -sy / 2 - 0.01, sz - 0.03), (sx / 2 + 0.01, sy / 2 + 0.01, sz), ch=0.006, tint=g.jit(tint, 0.12))
+
+
+def ladder(g, x, z0, z1, lean=0.9, w=0.42, tint=TIMBER_LT):
+    """A ladder left leaning against a wall (wall-local frame): feet `lean` metres out, top against the wall at z1."""
+    n = max(3, int((z1 - z0) / 0.29))
+    sec = [(-0.02, -0.03), (0.02, -0.03), (0.02, 0.03), (-0.02, 0.03)]
+    for sgn in (-1, 1):
+        g.sweep("m_matte", sec, [(x + sgn * w / 2, -lean, z0 - 0.02), (x + sgn * w / 2, -0.03, z1)], tint=g.jit(tint, 0.1), smooth=False, up=(1, 0, 0))
+    for i in range(1, n):
+        t = i / n
+        g.box("m_matte", (x - w / 2, -lean * (1 - t) - 0.015 - 0.03 * t, z0 + (z1 - z0) * t - 0.015), (x + w / 2, -lean * (1 - t) + 0.015 - 0.03 * t, z0 + (z1 - z0) * t + 0.015), tint=g.jit(tint, 0.12))
 
 
 # ---------------------------------------------------------------- finishing, export, review
 
 def finish(g, name, shade=None):
-    """The one mesh of an asset, ready for wb.export_asset."""
-    ob = g.to_object(name, shade=shade)
+    """The one mesh of an asset, ready for wb.export_asset. Without a shade of its own it gets the standard weather()."""
+    ob = g.to_object(name, shade=shade if shade is not None else weather(seed=len(name)))
     shapes.triangulate(ob)
     return ob
 
@@ -1334,8 +1566,16 @@ def export_asset(ob, asset_id, anchors=None, footprint=None, notes="", ground=Tr
 
 
 def gamecam(objects, path, **kw):
-    """wb.gamecam with this area's sample count (the build PC is shared: 64 samples and the denoiser are enough for review)."""
-    kw.setdefault("samples", 64)
+    """wb.gamecam for this area. the build PC's GPU is shared by every job and Cycles dies when its memory runs out, so:
+      --norender        skip every render (exports and reports only: seconds)
+      --samples=N       samples per pixel (default 64; the denoiser is on)
+      --res=W           render width (default 1920; height follows 16:9 unless the call sets res)"""
+    if "norender" in ARGS:
+        return path
+    kw.setdefault("samples", int(ARGS.get("samples", 64)))
+    if "res" in ARGS and "res" not in kw:
+        w = int(ARGS["res"])
+        kw["res"] = (w, w * 9 // 16)
     preview_tints(True)
     return wb.gamecam(objects, path, **kw)
 

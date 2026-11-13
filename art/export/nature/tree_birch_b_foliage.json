@@ -1,0 +1,36 @@
+{
+ "id": "tree_birch_b_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.2829,
+   -3.9119,
+   4.8082
+  ],
+  "max": [
+   3.7188,
+   3.1743,
+   15.7281
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 25586,
+ "materials": [
+  "foliage_birch"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 9071772,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "tree_birch_b_wood",
+ "kind": "foliage",
+ "tree": "tree_birch_b",
+ "species": "birch",
+ "evergreen": false,
+ "height": 15.73,
+ "crown_width": 7.09
+}

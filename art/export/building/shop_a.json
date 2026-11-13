@@ -1,0 +1,57 @@
+{
+ "id": "shop_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.47,
+   -3.4,
+   -0.25
+  ],
+  "max": [
+   3.46,
+   3.4984,
+   9.9403
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   2.0,
+   -2.2,
+   0.12
+  ],
+  "chimney_a": [
+   2.6262,
+   0.5759,
+   9.8311
+  ]
+ },
+ "tris": 20572,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_paint",
+  "m_cobble",
+  "glass_window",
+  "nosnow_interior",
+  "m_roof_clay",
+  "m_matte",
+  "nosnow_under",
+  "m_timber"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 27384672,
+ "problems": [],
+ "notes": "Shop with a display window, a fascia with no lettering and a striped awning; paved forecourt instead of a garden. Anchors: door, chimney_a. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

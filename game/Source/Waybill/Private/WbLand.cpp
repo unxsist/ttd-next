@@ -91,9 +91,10 @@ namespace
 	}
 }
 
-void FWbLand::Build(const TSharedRef<FWbMapData>& InMap)
+void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> InCoreHeight)
 {
 	Map = InMap;
+	CoreHeight = MoveTemp(InCoreHeight);
 	RebuildMasks();
 }
 
@@ -123,7 +124,7 @@ void FWbLand::RebuildMasks()
 				bWater = M.IsWater(TX, TY);
 				if (bWater)
 				{
-					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(WaterDrop);
+					Level[J * N + I] = float(M.WaterLevel[M.TileIndex(TX, TY)]) - float(M.WaterDrop);
 					Queue.Add(J * N + I);
 				}
 			}
@@ -144,9 +145,9 @@ void FWbLand::RebuildMasks()
 			Soft[J * N + I] = bWater ? 1.0f : 0.0f;
 		}
 	}
-	// Round the tile corners off: blur, then cut at one half.
-	BoxBlur(Soft, N, 2);
-	BoxBlur(Soft, N, 1);
+	// The shoreline. Distance to the tile-shaped water first, then the distance field itself is
+	// smoothed: its zero line rounds the 8 m steps of the tiles into a flowing bank, and a river
+	// one tile wide keeps its width (blurring the mask instead would thin it away).
 	TArray<uint8> Wet, Dry;
 	Wet.SetNumUninitialized(N * N);
 	Dry.SetNumUninitialized(N * N);
@@ -163,6 +164,13 @@ void FWbLand::RebuildMasks()
 	{
 		const float Cells = Wet[K] ? -(ToLand[K] - 0.5f) : (ToWater[K] - 0.5f);
 		ShoreSD[K] = FMath::Clamp(Cells * float(DetailCell), -48.0f, 48.0f);
+	}
+	const int32 Smooth = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.shore_smooth_cells"), 2.0f));
+	if (Smooth > 0)
+	{
+		BoxBlur(ShoreSD, N, Smooth);
+		BoxBlur(ShoreSD, N, Smooth);
+		BoxBlur(ShoreSD, N, Smooth);
 	}
 
 	// Every cell learns the surface height of its nearest water: a flood from the water tiles.
@@ -305,9 +313,27 @@ double FWbLand::BackdropHeight(double X, double Y) const
 double FWbLand::Height(double X, double Y) const
 {
 	const FWbMapData& M = *Map;
+	// Fade of everything shore-related toward the edge of the detail region.
+	const double Edge = FMath::Min(FMath::Min(X - DetailMin, DetailMin + DetailSize - X), FMath::Min(Y - DetailMin, DetailMin + DetailSize - Y));
+	const double EdgeFade = FMath::Clamp(Edge / 64.0, 0.0, 1.0);
+	float SD = 0.0f, WZ = 0.0f;
+
+	if (CoreHeight)
+	{
+		// The simulation's surface. Its river is tile-shaped: within a few metres of the smoothed
+		// shoreline the ground follows a bank profile instead, so the water's edge flows.
+		double H = CoreHeight(X, Y);
+		if (EdgeFade > 0.0 && Shore(X, Y, SD, WZ) && FMath::Abs(SD) < 5.5f)
+		{
+			const double W = (1.0 - FMath::SmoothStep(1.2, 5.5, double(FMath::Abs(SD)))) * (1.0 - FlatWeight(X, Y)) * EdgeFade;
+			const double Profile = WZ - 0.10 + (SD > 0.0f ? SD * 0.26 : SD * 0.34);
+			H = FMath::Lerp(H, Profile, W);
+		}
+		return H;
+	}
+
 	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());
 	const double Out = FMath::Sqrt(DX * DX + DY * DY);
-
 	double H = 0.0;
 	const double Blend = 96.0;
 	if (Out < Blend || M.BackCell <= 0)
@@ -324,19 +350,15 @@ double FWbLand::Height(double X, double Y) const
 		const double T = FMath::SmoothStep(0.0, Blend, Out);
 		H = FMath::Lerp(H, BackdropHeight(X, Y), T);
 	}
-
 	// Water: a bed below the surface, a bank rising out of it, blended back into the land.
-	float SD = 0.0f, WZ = 0.0f;
 	const double Bank = 6.5;
 	if (Shore(X, Y, SD, WZ) && SD < Bank)
 	{
 		const double Depth = 2.1;
 		const double Bed = SD <= 0.0f ? WZ - 0.14 - Depth * FMath::SmoothStep(0.0, 9.0, double(-SD)) : WZ - 0.14 + SD * 0.21;
 		const double K = FMath::SmoothStep(0.8, Bank, double(SD));
-		double Carved = FMath::Lerp(Bed, FMath::Max(H, Bed), K);
-		// Fade the carving out toward the edge of the detail region.
-		const double Edge = FMath::Min(FMath::Min(X - DetailMin, DetailMin + DetailSize - X), FMath::Min(Y - DetailMin, DetailMin + DetailSize - Y));
-		H = FMath::Lerp(H, Carved, FMath::Clamp(Edge / 64.0, 0.0, 1.0));
+		const double Carved = FMath::Lerp(Bed, FMath::Max(H, Bed), K);
+		H = FMath::Lerp(H, Carved, EdgeFade);
 	}
 	return H;
 }

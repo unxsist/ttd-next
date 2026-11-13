@@ -1,0 +1,54 @@
+{
+ "id": "viaduct_arch_8m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.35,
+   -4.0029,
+   -17.0
+  ],
+  "max": [
+   4.35,
+   4.003,
+   1.273
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "pier_a": [
+   0.0,
+   -4.0,
+   -17.0
+  ],
+  "pier_b": [
+   0.0,
+   4.0,
+   -17.0
+  ]
+ },
+ "tris": 19594,
+ "materials": [
+  "m_ashlar_trim",
+  "m_ashlar"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 12903540,
+ "problems": [],
+ "notes": "One 6 m semicircular arch between two half piers; chain modules every 8 m along Y. The module ends (y = -4, +4) are open pier sections: close each end of a row with viaduct_abutment. Piers reach z = -17.0 with a plinth and cutwaters from -17.0 to -12.5; bury what is not needed, or for a shallower valley add viaduct_pier_base at the water line. Half a refuge at each end of both parapets. Exported with ground=False: z = 0 is the DECK surface where the track panel sits, the track centre is x = 0, the module runs along Y. Vertex colour RGB is tint and must multiply base colour.",
+ "dims": {
+  "deck_z": 0.0,
+  "half_width": 2.6,
+  "clear_between_parapets": 4.4,
+  "span": 6.0,
+  "pier_thickness": 2.0,
+  "springing_z": -4.35,
+  "crown_z": -1.3499999999999996,
+  "parapet_top_z": 1.27,
+  "plinth_top_z": -12.5,
+  "pier_bottom_z": -17.0,
+  "track_centre_x": 0.0
+ }
+}

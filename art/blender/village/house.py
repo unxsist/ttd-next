@@ -125,7 +125,8 @@ def build_house(seed=0, **params):
         o.update(over)
         fr = shell.opening(wall, s, o["w"], z, o["h"])
         openings.append((fr, "win", dict(w=o["w"], h=o["h"], kind=o.get("kind", "sash"), panes=o.get("panes", (2, 2)), head=o.get("head", "stone"),
-                                         shutters=P["shutters"] if shut else None, flowerbox=flower, col=win_col, sill_col=stone, brick=o.get("brick"))))
+                                         shutters=(P["shutters"] if shut else None) if o.get("kind", "sash") != "fixed" else None, flowerbox=flower, col=o.get("col", win_col),
+                                         sill_col=stone, brick=o.get("brick"))))
 
     def add_door(shell, wall, s, spec, front=True):
         o = dict(spec)
@@ -149,15 +150,17 @@ def build_house(seed=0, **params):
             else:
                 kind, c2 = c, {}
             if kind == "w":
-                over = {k: v for k, v in c2.items() if k not in ("s", "k")}
-                add_win(shell, wall, s, z, spec, flower=ground and rng.random() < box_p, **over)
+                over = {k: v for k, v in c2.items() if k not in ("s", "k", "dz", "flower")}
+                add_win(shell, wall, s, z + c2.get("dz", 0.0), spec, flower=c2.get("flower", ground and rng.random() < box_p), **over)
             elif kind == "d":
                 dd = dict(D)
                 dd.update({k: v for k, v in c2.items() if k not in ("s", "k")})
-                add_door(shell, wall, s, dd)
+                add_door(shell, wall, s, dd, front=(wall == 0))
                 if wall == 0 and shell is sh_g:
                     door_xs.append(shell.point(0, s, 0)[0])
 
+    for eo in P.get("extra_openings", ()):
+        sh_g.opening(eo["wall"], eo["s"], eo["w"], eo["z0"], eo["h"], arch=eo.get("arch"), rise=eo.get("rise"), reveal=eo.get("reveal", 0.2))
     facade(sh_g, 0, P["ground"], zf + P["sill_h"], W, True)
     zu = z1 + 0.8
     if two or jet:
@@ -188,6 +191,13 @@ def build_house(seed=0, **params):
             add_win(sh_u, wall, Lu / 2, za, WU, shut=False, w=min(WU["w"], 0.78), h=min(WU["h"], 0.95))
     if axis == "y" and not (two or jet) and P["upper_cols"]:
         facade(sh_u, 0, P["upper_cols"], zu, WU, False)
+    if P.get("back_cols"):
+        box_keep = box_p
+        box_p = 0.0
+        facade(sh_g, 2, P["back_cols"], zf + P["sill_h"], W, False)
+        if two:
+            facade(sh_u, 2, tuple({"k": "w", "s": c["s"]} if isinstance(c, dict) and "s" in c else "w" for c in P["back_cols"]), zu, WU, False)
+        box_p = box_keep
     if P["back"]:
         L = sh_g.wall_len(2)
         n = max(2, len(P["ground"]))
@@ -249,8 +259,10 @@ def build_house(seed=0, **params):
 
     # ------------------------------------------------------------ build shells, then fill the openings
     def shade(v):
+        # darker toward the ground, and a soft mottling so no wall is one flat tone
         t = min(max(v[2] / 1.3, 0.0), 1.0)
-        return 0.83 + 0.17 * t * t * (3 - 2 * t)
+        m = float(vg._NOISE.fbm(np.array([[v[0] * 0.55 + seed, v[1] * 0.55, v[2] * 0.7]], np.float32), 2)[0])
+        return (0.83 + 0.17 * t * t * (3 - 2 * t)) * (1.0 + 0.055 * m)
 
     for (sh, mf, clip, zsp, walls, uo) in shells:
         sh.build(g, mf, clip=clip, zsplit=zsp, uvoff=uo, walls=walls, shade=shade)
@@ -349,7 +361,7 @@ def build_house(seed=0, **params):
         sh = sh_w if (c.get("wing") and sh_w) else sh_g
         pt.climber(g, sh, c.get("wall", 0), c["s"], 0.3, c.get("z1", z1 + 0.6), rng, spread=c.get("spread", 0.7), flowers=c.get("flowers", mats.FLOWERS[0]))
     if P["extra"]:
-        P["extra"](g, rng, dict(x0=x0, x1=x1, y0=y0, y1=y1, zf=zf, z1=z1, z_plate=z_plate, main=main, shell=sh_g, trim=trim, stone=stone))
+        P["extra"](g, rng, dict(x0=x0, x1=x1, y0=y0, y1=y1, zf=zf, z1=z1, z_plate=z_plate, main=main, shell=sh_g, trim=trim, stone=stone, arch_x=x0 + P.get("arch_s", 0.0)))
     return g, dict(pieces=pieces, params=P, z_ridge=max(p.z_ridge for p in pieces))
 
 
@@ -375,7 +387,8 @@ def _timber(g, shell, wall, z0, piece, rng, tm, ops, gable=False, z_plate=None):
 
     def beam(sa, za, sb, zb, wd):
         c = vg.tint(base_c, rng, 0.1, 0.03)
-        g.beam(P3(sa, za), P3(sb, zb), wd * (1 + rng.uniform(-0.06, 0.06)), th, "m_timber", c, up=n3, uvoff=(rng.uniform(0, 1), rng.uniform(0, 1)))
+        # the main timbers get a real chamfer; the studs stay sharp to keep the count down
+        g.beam(P3(sa, za), P3(sb, zb), wd * (1 + rng.uniform(-0.06, 0.06)), th, "m_timber", c, up=n3, uvoff=(rng.uniform(0, 1), rng.uniform(0, 1)), bevel=wd >= 0.145)
 
     def blocked(sa, sb, za, zb):
         for o in ops:
@@ -674,7 +687,7 @@ HOUSES = {
                           win=dict(kind="sash", panes=(2, 2), w=1.05, h=1.75, head="keystone"), win_up=dict(h=1.5), door=dict(col="bottle", panels=6, fanlight=0.4, w=1.05, h=2.15),
                           quoins=mats.STONE, string=mats.STONE, cornice=("m_plaster", mats.STONE), bay=dict(x=1.35, w=2.9, d=0.85, cant=0.7),
                           porch=dict(x=-1.55, w=1.9, d=1.0, h=2.45), chimneys=(dict(pos="left", pots=3, w=0.95, inset=2.6, rise=1.5), dict(pos="right", pots=3, w=0.95, inset=2.6, rise=1.5)),
-                          garden=dict(kind="wall", h=0.8, ball=True, bed_spacing=0.8, shrubs=((-6.3, -2.4, 0.5, 1.0), (6.2, -2.3, 0.55, 1.1), (-5.9, 0.6, 0.7, 1.5), (6.1, 1.0, 0.75, 1.6))),
+                          garden=dict(kind="wall", h=0.8, ball=True, bed_spacing=0.95, shrubs=((-6.3, -2.4, 0.5, 1.0), (6.2, -2.3, 0.55, 1.1), (-5.9, 0.6, 0.7, 1.5), (6.1, 1.0, 0.75, 1.6))),
                           side_windows=1, flowerboxes=0.0, gable_win=False, sag=0.03, climbers=(dict(s=5.2, z1=5.2, spread=0.6, flowers=mats.FLOWERS[5]),)),
     # timber-framed and jettied, gable to the street, steep old clay roof, an outside brick stack
     "house_timber_a": dict(seed=71, footprint=(1, 1), w=5.3, d=4.6, x=-0.25, stone=mats.srgb("#4A382A"), y_front=-1.45, storeys=1, h_ground=2.5, knee=2.25, pitch=53.0, axis="y", roof="clay",

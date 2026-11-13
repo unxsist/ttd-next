@@ -1,0 +1,60 @@
+{
+ "id": "school_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.455,
+   -3.435,
+   -0.2
+  ],
+  "max": [
+   3.455,
+   3.35,
+   10.1958
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -2.15,
+   0.17
+  ],
+  "chimney_a": [
+   -0.0049,
+   2.6196,
+   9.5189
+  ],
+  "bell": [
+   0.0,
+   -1.79,
+   8.6458
+  ]
+ },
+ "tris": 22784,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_paint",
+  "m_stone_ashlar",
+  "glass_window",
+  "nosnow_interior",
+  "m_matte",
+  "m_roof_slate"
+ ],
+ "vertex_color": true,
+ "textures": 12,
+ "bytes": 22852492,
+ "problems": [],
+ "notes": "Village school: one tall room, gable to the street with a stone bell cote, walled yard. Anchors: door, bell (in the bell cote), chimney_a. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

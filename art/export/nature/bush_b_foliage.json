@@ -1,0 +1,36 @@
+{
+ "id": "bush_b_foliage",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0981,
+   -1.1549,
+   0.1699
+  ],
+  "max": [
+   1.1836,
+   1.0964,
+   1.2131
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 9498,
+ "materials": [
+  "foliage_bush"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6945728,
+ "problems": [],
+ "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "part_of": "bush_b_wood",
+ "kind": "foliage",
+ "tree": "bush_b",
+ "species": "bush",
+ "evergreen": false,
+ "height": 1.21,
+ "crown_width": 2.28
+}

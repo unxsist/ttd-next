@@ -1,0 +1,30 @@
+{
+ "id": "prop_life_sacks",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.8998,
+   -0.3975,
+   -0.0129
+  ],
+  "max": [
+   0.9503,
+   0.4915,
+   0.6747
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2998,
+ "materials": [
+  "m_prop_life_sacks"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 887380,
+ "problems": [],
+ "notes": "",
+ "about": "a pile of six tied grain sacks"
+}

@@ -1,0 +1,31 @@
+{
+ "id": "loco_tank_a_coupling_rod_left",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.033,
+   -0.085,
+   -0.09
+  ],
+  "max": [
+   0.025,
+   4.685,
+   0.144
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2028,
+ "materials": [
+  "nosnow_steel",
+  "m_brass"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 146044,
+ "problems": [],
+ "notes": "moving part of loco_tank_a; its origin is its pivot",
+ "part_of": "loco_tank_a"
+}

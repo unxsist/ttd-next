@@ -1,0 +1,32 @@
+{
+ "id": "prop_village_wall_stone_8m",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -0.17,
+   -0.2
+  ],
+  "max": [
+   4.0,
+   0.17,
+   1.179
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 312,
+ "materials": [
+  "m_stone_rubble",
+  "m_plaster"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10156864,
+ "problems": [],
+ "notes": "Rubble boundary wall, 8 m, 1.0 m high with stones on edge as coping. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
+ "footprint_m": null,
+ "made_by": "art/blender/village"
+}

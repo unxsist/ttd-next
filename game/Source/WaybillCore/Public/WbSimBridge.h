@@ -1,0 +1,128 @@
+// The renderer's only door to the simulation (spike 5: docs/spikes/05-sim-bridge.md).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WbMapData.h"
+
+/** A transform from the simulation's presentation layer: map metres, x east, y north, z up. */
+struct FWbPose
+{
+	FVector Pos = FVector::ZeroVector;
+	FVector Forward = FVector(0, 1, 0);   // unit: the way the vehicle faces
+	FVector Up = FVector(0, 0, 1);        // unit, perpendicular to Forward (carries gradient and bank)
+};
+
+struct FWbVehiclePose
+{
+	FName Asset;                // the mesh id (art/export/rolling)
+	int32 Type = 0;             // index into the vehicle roster
+	FWbPose Body;               // mid length, on the centre line, at rail top: the origin of a rolling-stock asset
+	TArray<FWbPose> Bogies;     // one per bogie of the type: pivot, at rail top
+	TArray<FWbPose> Axles;      // one per frame-fixed axle: under the axle, at rail top
+	TArray<float> BogieRadius;  // wheel radius of each bogie's wheelsets, metres
+	TArray<float> AxleRadius;   // wheel radius of each fixed axle, metres
+};
+
+struct FWbTrainPose
+{
+	uint32 Id = 0;
+	uint8 State = 0;            // wb::TrainState: 0 limbo, 1 idle, 2 running, 3 braking, 4 dwelling, 5 starting, 6 blocked, 7 no route
+	double RolledM = 0.0;       // how far every wheel has rolled: wheel angle = RolledM / radius
+	double SpeedMS = 0.0;
+	TArray<FWbVehiclePose> Vehicles;
+};
+
+struct FWbTrackSample
+{
+	FVector Pos = FVector::ZeroVector;      // centre line at the track base (rail top is 0.45 m above), map metres
+	FVector Tangent = FVector(0, 1, 0);
+	float Dist = 0.0f;                      // metres along the line
+	float Bank = 0.0f;                      // radians, positive leans left of the tangent
+	uint8 Layer = 0;                        // 0 surface, 1 bridge, 2 tunnel
+};
+
+struct FWbTrackLine
+{
+	uint64 Id = 0;              // stable while the track around it does not change
+	uint64 ShapeHash = 0;       // changes when its geometry does
+	bool bConnection = false;   // one way through a junction (a turnout draws two of these)
+	bool bClosed = false;
+	TArray<FWbTrackSample> Samples;
+};
+
+struct FWbTrackStructure
+{
+	uint8 Layer = 0;            // 1 bridge, 2 tunnel
+	bool bNorthSouth = false;
+	int32 X = 0, Y = 0, Tiles = 0, Level = 0;   // first tile (south or west end), length, deck or track level
+	double PortalA = 0.0, PortalB = 0.0;        // tunnels: metres in from each end to the portal face
+};
+
+struct FWbSimEvent
+{
+	uint32 Tick = 0;
+	uint8 Type = 0;             // wb::EventType: 1 departed, 2 arrived, 3 whistle, 4 track changed, 5 land changed
+	uint32 A = 0, B = 0;
+};
+
+/**
+ * Owns the simulation (wb::Sim), runs it on its own thread at 30 ticks a second, and hands the
+ * renderer plain data: the map, the smooth terrain, the track's centre lines, and every vehicle's
+ * transform interpolated for the frame being drawn.
+ *
+ * The game thread owns the clock: call Advance() once a frame. Vehicles are shown one tick
+ * behind the simulation, between two real states, so motion is smooth at any frame rate and
+ * any game speed, and a fixed-step capture (bLockstep) is identical every time.
+ *
+ * Nothing here exposes a simulation type: Unreal never owns or touches game state. Commands
+ * (building, terraforming) will go through Submit-style calls added here when a tool needs one.
+ */
+class WAYBILLCORE_API FWbSimBridge
+{
+public:
+	FWbSimBridge();
+	~FWbSimBridge();
+
+	/** Reads objects.wbreg, vehicles.wbveh and maps/<Map>.wbmap from ContentDir. */
+	bool Load(const FString& ContentDir, const FString& MapName, FString& OutError);
+	bool IsLoaded() const;
+
+	// ---- The land (game thread) ----
+	TSharedRef<FWbMapData> MakeMapData();
+	/** The simulation's smooth ground surface (wb::present::Terrain), metres. */
+	double TerrainHeight(double X, double Y) const;
+	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
+	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
+	bool ConsumeMapChange(bool& bOutLand, bool& bOutTrack);
+
+	// ---- Running ----
+	void Start();
+	void Stop();
+	/** Game thread, once a frame: game time moves on by DeltaSeconds times the game speed. */
+	void Advance(double DeltaSeconds, bool bLockstep);
+	void SetSpeed(double Multiplier) { Speed = FMath::Max(Multiplier, 0.0); }
+	double GetSpeed() const { return Speed; }
+
+	// ---- Commands (any thread): applied by the simulation at the start of its next tick ----
+	/** Raise (+1) or lower (-1) a tile corner by a level. False if the rules forbid it there. */
+	bool Terraform(int32 CornerX, int32 CornerY, int32 Delta);
+
+	/** Every train on the map, placed for the current frame. */
+	void GetTrains(TArray<FWbTrainPose>& Out);
+	void DrainEvents(TArray<FWbSimEvent>& Out);
+
+	/** The calendar as a presentation season (0 = late spring, 0.25 high summer, 0.5 autumn, 0.75 winter). */
+	float GetCalendarSeason() const;
+	uint32 GetTick() const;
+	double GetAlpha() const { return LastAlpha; }
+	double GetAverageTickMs() const;
+	double GetWorstTickMs() const;
+	uint64 GetStateHash() const;
+
+private:
+	struct FImpl;
+	TUniquePtr<FImpl> Impl;
+	double SimSeconds = 0.0;
+	double Speed = 1.0;
+	double LastAlpha = 0.0;
+};

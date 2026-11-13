@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -2.292,
-   -4.0,
-   1.35
+   -2.2948,
+   -4.0026,
+   1.348
   ],
   "max": [
-   2.292,
-   4.024,
-   4.9567
+   2.2943,
+   4.027,
+   4.9586
   ]
  },
  "parts": [],
@@ -28,15 +28,18 @@
    1.4
   ]
  },
- "tris": 6864,
+ "tris": 8140,
  "materials": [
-  "m_paint",
-  "m_matte",
-  "m_stone"
+  "m_paint_timber",
+  "m_lead",
+  "glass_window",
+  "nosnow_paint",
+  "m_iron_paint",
+  "m_ashlar_trim"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5807892,
+ "bytes": 5771428,
  "problems": [],
  "notes": "Free-standing island canopy, 8 m along Y, chains seamlessly. Origin on the island's centre line on the TERRAIN (ground=False): the columns stand on the platform top at z = 1.40, at y = -2 and +2. 4.5 m wide, so its valances hang 0.20 m inside the faces of a 4.90 m island made of two platform_side_plain_8m back to back. Close each end of a run with platform_canopy_end.",
  "DIMS": {

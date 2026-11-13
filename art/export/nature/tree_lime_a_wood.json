@@ -1,0 +1,44 @@
+{
+ "id": "tree_lime_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -5.7133,
+   -6.1073,
+   -0.3396
+  ],
+  "max": [
+   5.8647,
+   6.009,
+   17.9203
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_lime_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 27204,
+ "materials": [
+  "m_bark_lime"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 6547168,
+ "problems": [],
+ "notes": "lime: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_lime_a",
+ "species": "lime",
+ "evergreen": false,
+ "height": 18.95,
+ "crown_width": 13.79
+}

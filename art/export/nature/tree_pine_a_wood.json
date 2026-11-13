@@ -1,0 +1,44 @@
+{
+ "id": "tree_pine_a_wood",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.5556,
+   -4.2333,
+   -0.333
+  ],
+  "max": [
+   4.5692,
+   3.429,
+   17.3073
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "tree_pine_a_foliage",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "anchors": {},
+ "tris": 8915,
+ "materials": [
+  "m_bark_pine"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5864408,
+ "problems": [],
+ "notes": "pine: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "tree": "tree_pine_a",
+ "species": "pine",
+ "evergreen": true,
+ "height": 18.41,
+ "crown_width": 11.27
+}

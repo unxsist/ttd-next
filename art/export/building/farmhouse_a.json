@@ -1,0 +1,63 @@
+{
+ "id": "farmhouse_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.42,
+   -3.4532,
+   -0.2
+  ],
+  "max": [
+   3.41,
+   3.3984,
+   9.4138
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -2.05,
+   0.17
+  ],
+  "chimney_a": [
+   -2.8964,
+   0.5905,
+   9.3173
+  ],
+  "chimney_b": [
+   2.5729,
+   0.5965,
+   9.1784
+  ]
+ },
+ "tris": 37282,
+ "materials": [
+  "m_stone_rubble",
+  "m_plaster",
+  "m_paint",
+  "m_brick_red",
+  "m_matte",
+  "m_timber",
+  "glass_window",
+  "nosnow_interior",
+  "m_roof_clay",
+  "foliage_hedge",
+  "foliage_flower"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 34169908,
+ "problems": [],
+ "notes": "Stone farmhouse with a sagging clay roof, a timber porch and a hedged front garden. Anchors: door, chimney_a, chimney_b. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

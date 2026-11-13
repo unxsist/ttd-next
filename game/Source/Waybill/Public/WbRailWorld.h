@@ -7,7 +7,7 @@
 #include "WbLineside.h"
 #include "WbRailSim.h"
 #include "WbRailTrack.h"
-#include "WbRailTicker.h"
+#include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTrainRender.h"
 #include "WbRailWorld.generated.h"
@@ -36,14 +36,20 @@ struct FWbRailPoiInfo
 /**
  * One per world, spawned by the game mode.
  *
- *   CreateWorld()    before the land is built: makes the simulation. With -rail=test (the default
- *                    until content/maps/hollowbrook.wbmap is loaded by the game) it builds the rail
- *                    test layout and returns its land for the terrain to draw; -rail=stress builds
- *                    the scale spike's field of trains; -rail=off does nothing.
+ *   CreateWorld()    before the land is built. With -rail=test it builds the rail test layout in
+ *                    a simulation of its own and returns its land for the terrain to draw;
+ *                    -rail=stress builds the scale spike's field of trains; otherwise nothing yet.
  *   BuildRailway()   after the land: track, structures, lineside, trains, steam; starts the clock.
+ *                    Without a world of its own it reads the game's map (Hollowbrook) into the rail
+ *                    simulation first. -rail=off: no railway.
  *
- * Command line: -rail=test|stress|off  -railtrains=<n>  -railwarp=<seconds>  -railshot=<name>
- *               -railspeed=<x>  -railgoods (the goods train runs too)
+ * Until FWbSimBridge hands out what the railway needs (the map's tiles, the junctions, the
+ * snapshot: see docs/spikes/02-track.md), the game's map is simulated twice: once by the bridge
+ * (land, calendar, the follow camera) and once here (the railway). Both are the same
+ * deterministic simulation fed the same clock, so they agree tick for tick.
+ *
+ * Command line: -rail=map|test|stress|off  -railtrains=<n>  -railwarp=<seconds>  -railshot=<name>
+ *               -railspeed=<x> (or the game's -speed=)  -railgoods (test layout: the goods runs too)
  *
  * For the camera and the director:
  *   GetVehicle()             where vehicle N of a train is, this frame (follow camera, cab ride)
@@ -61,8 +67,14 @@ public:
 	virtual ~AWbRailWorld() override;
 	static AWbRailWorld* Get(const UObject* WorldContext);
 
-	TSharedPtr<FWbMapData> CreateWorld();
-	void BuildRailway();
+	/** OutCoreHeight: the simulation's own smooth ground for the land to follow (set when a land is returned for the test layout). */
+	TSharedPtr<FWbMapData> CreateWorld(TFunction<double(double, double)>& OutCoreHeight);
+	/**
+	 * MapName: the map the game loaded (content/maps/<name>.wbmap), read into the rail simulation
+	 * when CreateWorld() made no world of its own; empty when there is none.
+	 * True when a railway with trains is now drawn.
+	 */
+	bool BuildRailway(const FString& MapName);
 
 	bool GetVehicle(uint32 TrainId, int32 VehicleIndex, FWbRailVehicleInfo& Out) const;
 	uint32 GetHeroTrain() const;
@@ -78,19 +90,17 @@ private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
-	void BuildPortalCovers();
+	bool LoadContent(bool bFitToSidecars);
 	bool EvaluateShot(double Time, FWbCamPose& Out);
 	void WriteReport() const;
 
 	TUniquePtr<FWbRailSim> Sim;
-	FWbRailTicker SimThread;
+	FWbSimThread SimThread;
 	wb::present::TrackGeometry Geometry;
 	FWbRailTrack Track;
 	FWbLineside Lineside;
 	FWbTrainRender Trains;
 	FWbSteam Steam;
-
-	TArray<TWeakObjectPtr<class UStaticMeshComponent>> PortalCovers;
 
 	FString Mode;
 	FString ShotName;
@@ -100,6 +110,7 @@ private:
 	int64 WarpTicks = 0;
 	uint32 BuiltTrackRevision = 0xFFFFFFFFu;
 	bool bBuilt = false;
+	bool bHaveGeometry = false;
 	bool bHoldForCapture = false;
 	bool bWaitForSim = false;
 	bool bTickOrderSet = false;

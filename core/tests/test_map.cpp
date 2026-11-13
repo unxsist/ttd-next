@@ -1,6 +1,9 @@
 // Terrain, slopes, terraforming, objects and track building rules.
 #include "test_util.h"
 
+#include "wb/mapfile.h"
+#include "wb/present/object.h"
+
 using namespace wb;
 
 namespace {
@@ -164,9 +167,50 @@ WB_TEST(objects_block_and_need_flat_land) {
     WB_MUST(w, cmd::place_object(oak, 12345, 54321, 2, 77));
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0)).ok());
     WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000 + 4000, 0, 0)).err == Err::NotAligned);
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 1, 0)).err == Err::NotAligned); // it must run along its edge
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000, 8000 + 4000, 1, 0)).ok());
     WB_MUST(w, cmd::remove_object(r.id));
     WB_EXPECT((w.map.tile(3, 4).flags & kTileBlocked) == 0);
     WB_EXPECT(w.validate(cmd::remove_object(r.id)).err == Err::NoSuchEntity);
+}
+
+WB_TEST(free_standing_objects_turn_freely) {
+    World w = flat_world();
+    const int church = w.content->find_object("church_a");
+    const int oak = w.content->find_object("tree_oak_a");
+    const int hedge = w.content->find_object("hedge_straight");
+    // A fine turn is 0..63 sixty-fourths of a quarter turn, for free-standing objects only.
+    WB_EXPECT(w.validate(cmd::place_object(oak, 20500, 30250, 1, 5, 64)).err == Err::BadArgument);
+    WB_EXPECT(w.validate(cmd::place_object(oak, 20500, 30250, 1, 5, -1)).err == Err::BadArgument);
+    WB_EXPECT(w.validate(cmd::place_object(church, 4 * kTileMm, 5 * kTileMm + 4000, 0, 0, 9)).err == Err::NotAligned);
+    WB_EXPECT(w.validate(cmd::place_object(hedge, 8000 + 4000, 8000, 0, 0, 9)).err == Err::NotAligned);
+    const u64 before = w.hash();
+    const CmdResult r = WB_MUST(w, cmd::place_object(oak, 20500, 30250, 3, 5, 41));
+    const MapObject* o = w.map.objects.get(r.id);
+    WB_EXPECT(o != nullptr && o->rot == 3 && o->fine == 41 && o->x_mm == 20500 && o->y_mm == 30250);
+    WB_EXPECT(w.hash() != before);
+    WB_EXPECT(present::object_yaw_deg(*o, w.content->objects[static_cast<std::size_t>(oak)]) == 270.0 + 41 * 90.0 / 64.0);
+    // The same object with no fine turn hashes differently: the turn is state.
+    World plain = flat_world();
+    WB_MUST(plain, cmd::place_object(oak, 20500, 30250, 3, 5));
+    WB_EXPECT(plain.hash() != w.hash());
+    // It survives the map file and the snapshot.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find(" 3+41 ") != std::string::npos);
+    World again;
+    std::string err;
+    WB_EXPECT(map_load_text(again, w.content, text, &err));
+    WB_EXPECT(again.hash() == w.hash());
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    World loaded;
+    WB_EXPECT(loaded.load_snapshot(bytes.data(), bytes.size(), w.content, &err));
+    WB_EXPECT(loaded.hash() == w.hash());
+    bool found = false;
+    for (u32 i = 0; i < loaded.map.objects.slot_count(); ++i)
+        if (loaded.map.objects.alive_at(i) && loaded.map.objects.at(i).fine == 41 && loaded.map.objects.at(i).rot == 3) found = true;
+    WB_EXPECT(found);
 }
 
 WB_TEST(bridges_and_tunnels) {

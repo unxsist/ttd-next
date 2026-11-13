@@ -155,6 +155,9 @@
         why: b => Screens.why("industry", { anchor: b }),
         body: [
           Notice("48 t of flour a month is made here and nothing carries it away.", b => Screens.why("industry", { anchor: b })),
+          h(".sect.chain", d.accepts.map(c => [h(".node", icon(c.cargo, "s20"), h("span.strong", c.name), h("span.caption", "by " + G.line("harvest").name)), icon("arrow_right", "s16")]),
+            h(".node.here", icon(d.icon, "s24"), h("span.strong", d.type)), d.produces.map(c => [icon("arrow_right", "s16"), h(".node", icon(c.cargo, "s20"), h("span.strong", c.name), h("span.caption", c.amount + " " + c.unit + " a month"))]),
+            icon("arrow_right", "s16"), h(".node.todo", icon("town", "s20"), h("span.strong", "Millford"), h("span.caption", "no line yet"))),
           h(".sect", h(".sect-head", "Takes in"), d.accepts.map(c => row(c, [h(".row", Bar((c.amount / c.want) * 100, "acc", 100), h("span.caption", "wants " + c.want + " " + c.unit)), h(".row", { style: "margin-top:2px" }, h("span.caption", "Brought by"), Pill(G.line("harvest"), () => WM.open("line", "harvest")))]))),
           h(".sect", h(".sect-head", "Makes"), d.produces.map(c => row(c, h(".row", Bar(c.carried, "neg"), h("span.caption.neg", c.carried + "% carried away"), h(".grow"), Btn("Plan a line", { cls: "sm primary", icon: "lines" }))))),
           h(".sect", h(".sect-head", "Production, last 12 months", h("span.more", "t of flour")), Spark(d.history, { w: 356, hgt: 44, area: true }), h(".caption", { style: "margin-top:6px;line-height:15px" }, d.note)),

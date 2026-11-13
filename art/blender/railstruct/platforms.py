@@ -73,7 +73,7 @@ def build_platform(seed=1, fence=True):
     return g
 
 
-def build_ramp(seed=2, mirror=False):
+def build_ramp(seed=2, mirror=False, fence=True):
     """The sloping end: level with the platform at y = -4, down to the ground 7.6 m on."""
     g = rs.Geo(seed)
     run = 7.6
@@ -85,7 +85,7 @@ def build_ramp(seed=2, mirror=False):
         for x, d in ((FACE + 0.07, -1), (BACK - 0.04, 1)):
             g.poly(B, [(x, -HALF, -0.12), (x, ye, -0.12), (x, ye, z1 - run * t), (x, -HALF, z1)], (d, 0, 0))
         g.poly(B, [(FACE + 0.07, -HALF, -0.12), (BACK - 0.04, -HALF, -0.12), (BACK - 0.04, -HALF, F - 0.012), (FACE + 0.07, -HALF, F - 0.012)], (0, -1, 0))
-        _platform_top(g, 0.0, run, fall=t, posts=(1.0, 3.0, 5.0, 7.0))
+        _platform_top(g, 0.0, run, fall=t, fence=fence, posts=(1.0, 3.0, 5.0, 7.0))
         g.box(S_, (FACE, ye - 0.02, -0.12), (BACK, ye + 0.22, 0.045), ch=0.02, tint=g.jit(STONE, 0.05))     # the kerb at the foot
         g.anchor("platform_edge_a", (FACE, -HALF, F))
         g.anchor("ramp_foot", ((FACE + BACK) / 2, ye, 0.0))
@@ -121,13 +121,13 @@ def build_canopy(seed=3):
                 g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, SG, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z", "-x", "+x"))
                 a, b = i * 8.0 / n + 0.03, (i + 1) * 8.0 / n - 0.03
                 g.poly("glass_window", [(a, SG + 0.03, 0.022), (b, SG + 0.03, 0.022), (b, S - 0.07, 0.022), (a, S - 0.07, 0.022)], (0, 0, 1))
-            g.box(P, (0.0, SG, 0.0), (8.0, SG + 0.05, 0.05), ch=0.012, tint=CREAM_LT, skip=("-x", "+x"))            # the glazing's bottom rail
-            g.box(P, (0.0, S - 0.09, 0.0), (8.0, S, 0.04), tint=CREAM_LT, skip=("-x", "+x"))
+            g.box(P, (0.0, SG, -0.02), (8.0, SG + 0.05, 0.05), ch=0.012, tint=CREAM_LT, skip=("-x", "+x"))            # the glazing's bottom rail
+            g.box(P, (0.0, S - 0.09, -0.02), (8.0, S, 0.04), tint=CREAM_LT, skip=("-x", "+x"))
             g.poly("nosnow_paint", [(0.0, SG, 0.004), (8.0, SG, 0.004), (8.0, S, 0.004), (0.0, S, 0.004)], (0, 0, 1), (0.06, 0.06, 0.055))      # dark under the glass
             for i in range(1, n + 1):       # a roll (below) and a glazing bar (above) on every joint; the one on the module boundary belongs to this module's far end
                 x = i * 8.0 / n if side > 0 else (i - 1) * 8.0 / n
                 g.box("m_matte", (x - 0.024, -0.02, 0.008), (x + 0.024, SG + 0.01, 0.052), ch=0.012, tint=g.jit(ZINC, 0.05))
-                g.box(P, (x - 0.02, SG + 0.04, 0.006), (x + 0.02, S - 0.02, 0.05), ch=0.01, tint=CREAM_LT)
+                g.box(P, (x - 0.02, SG + 0.04, -0.012), (x + 0.02, S - 0.02, 0.05), ch=0.01, tint=CREAM_LT)
             for yy in (0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5):
                 g.box(P, (yy - 0.04, 0.05, -0.22), (yy + 0.04, S, -0.08), ch=0.008, tint=CREAM)
         xe = side * CAN_HALF
@@ -137,6 +137,7 @@ def build_canopy(seed=3):
     g.box("m_matte", (-0.09, -HALF, zr - 0.02), (0.09, HALF, zr + 0.06), ch=0.03, tint=LEAD, skip=("-y", "+y"))        # the ridge roll
     zb1 = zr - 0.085 / c - 0.02
     zb0 = zb1 - 0.24
+    g._iron = True
     g.box(P, (-0.08, -HALF, zb0), (0.08, HALF, zb1), ch=0.012, tint=GREEN, skip=("-y", "+y"))                         # the spine beam
     for cy in cols:
         rs.iron_column(g, 0.0, cy, F, zb0 - F, k=1.15)
@@ -148,6 +149,7 @@ def build_canopy(seed=3):
         with g.at((0, cy, 0), rot_z=90):
             for sgn in (-1, 1):
                 rs.scroll_bracket(g, zb0, 0.85, sgn, x0=0.06)
+    g._iron = False
     g.anchor("column_a", (0, cols[0], F))
     g.anchor("column_b", (0, cols[1], F))
     return g
@@ -192,6 +194,7 @@ def _girder(g, x0, x1, z, fall=0.0, origin=(0, 0, 0), xdir=(1, 0, 0), posts=None
 
 def build_footbridge(seed=5):
     g = rs.Geo(seed)
+    g._iron = True          # all of it is riveted iron under paint; only the deck and treads are timber
     with g.at(M=np.diag([1.0, -1.0, 1.0, 1.0])):      # built with the stairs toward +Y, then mirrored: they come down toward -Y, the front
         yb = (YL0 + YL1) / 2
         rise = DECK - F
@@ -264,11 +267,16 @@ def build_footbridge(seed=5):
     return g
 
 
+def BRIDGE_SHADE():
+    """Engines pass under it all day: the girders, the deck's underside and the lattice blacken above each track."""
+    return rs.weather(seed=6, ground=F, soot=[(-4.0, -(YL0 + YL1) / 2, DECK - 0.3), (4.0, -(YL0 + YL1) / 2, DECK - 0.3)], soot_r=2.6)
+
+
 # ---------------------------------------------------------------- the run
 
-def _one(g, asset_id, notes, footprint=None, extra=None, ground=False, cam=("far", "near"), export=True, **kw):
-    rs.quick_report(g, asset_id, ignore=("ground_contact",))
-    ob = rs.finish(g, asset_id, shade=rs.ground_shade(0.8, 0.5))
+def _one(g, asset_id, notes, footprint=None, extra=None, ground=False, cam=("far", "near"), export=True, shade=None, **kw):
+    rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect"))
+    ob = rs.finish(g, asset_id, shade=shade or rs.weather(seed=5, along="y"))
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
         rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=dict(DIMS=DIMS, **(extra or {})))
@@ -296,6 +304,10 @@ def main():
              "module in +Y. For the -Y end use platform_ramp_8m_m (its mirror image).", export=ex, az=235.0)
         lib.reset()
         _one(build_ramp(2, mirror=True), "platform_ramp_8m_m", kit + " The mirror image of platform_ramp_8m: level with the platform at y = +4, down to the ground at y = -3.6.", export=ex, cam=())
+        for mir, nm in ((False, "platform_ramp_plain_8m"), (True, "platform_ramp_plain_8m_m")):
+            lib.reset()
+            _one(build_ramp(2, mirror=mir, fence=False), nm, kit + " The sloping end without a fence, for the ends of an island platform (two back to back). "
+                 + ("Mirror image: level at y = +4, down to the ground at y = -3.6." if mir else "Level with the platform at y = -4, down to the ground at y = +3.6."), export=ex, cam=())
     if "canopy" in only:
         can = ("Free-standing island canopy, 8 m along Y, chains seamlessly. Origin on the island's centre line on the TERRAIN (ground=False): the columns stand on the platform "
                "top at z = 1.40, at y = -2 and +2. 4.5 m wide, so its valances hang 0.20 m inside the faces of a 4.90 m island made of two platform_side_plain_8m back to back. "
@@ -311,7 +323,7 @@ def main():
                 "stand on the back half of two side platforms (platform tops at z = 1.40, faces at x = -5.55 and +5.55) and descend toward -Y (the front); their feet are at y = -3.32. Walking "
                 "surface at z = 5.50; the girders' underside is 5.26 above the terrain = 4.81 m above rail top. 15.9 x 6.9 m: it needs a 3 x 1 tile strip across the tracks by the "
                 "margin rule although it spans two track tiles. Columns stand on the platforms, so nothing reaches the terrain: ground=False.")
-        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, az=160.0)
+        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, shade=BRIDGE_SHADE())
 
 
 if __name__ == "__main__":

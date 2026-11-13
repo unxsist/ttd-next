@@ -1,37 +1,81 @@
 # Style bible: the living miniature
 
-The look in one sentence: **a museum-grade model railway layout, alive, photographed with a
-tilt-shift lens on a golden late-spring afternoon.**
+The look in one sentence: **a real place, photographed: a real 1905 countryside and railway,
+as real as the best landscape photography, seen through a tilt-shift lens on a golden
+late-spring afternoon. Spectacular, grown-up, alive.**
 
-![Key art](keyart_hollowbrook_spring.jpg)
+So: **photoreal.** Nothing stylized, nothing idealized, nothing toy-like. The only "miniature"
+thing about this game is the lens: real things, shot from above with a long lens and a shallow
+band of focus, look like a miniature. The things themselves are real. If a render could be
+mistaken for a frame from a stylized or cartoon game, it has failed, whatever else is good
+about it.
 
-Key art lives in `art/2d/keyart/` (the image above is `hollowbrook_spring`). **It is the
-target.** Where the key art and this text disagree, this text wins.
+![The target: the valley](keyart_real_valley.jpg)
+
+![The target: the station](keyart_real_station.jpg)
+
+**These two images are the target** (`art/2d/keyart/real_valley` and `real_station`): a real
+place, photographed, weathered, alive. Hold every render up against them. The earlier key art
+(`hollowbrook_spring`, `hollowbrook_winter`, `hollowbrook_autumn`, `loco_macro_b`) was made for
+the first, rejected direction: use it only for the place, the composition and the camera, never
+for its tidy, toy-like finish. Where key art and this text disagree, this text wins.
 
 ## What it is and is not
 
 | It is | It is not |
 |---|---|
-| Real materials and real light on slightly idealized shapes | Photoreal grit, dirt and decay |
-| Crisp, clean, saturated, warm | Cartoon outlines, flat colour, low-poly facets |
-| The craft of a master model builder | Toy plastic, glossy and rubbery |
-| Dense with small charming detail | Noise without big shapes |
-| Readable from 300 m, rewarding from 10 m | Detail that turns to shimmer at distance |
+| Photoreal: real proportions, real materials, real light | Stylized, cartoon, "Fortnite": chunky shapes, exaggerated proportions, candy colour |
+| Lived-in: worn, weathered, repaired, cluttered, used | CG-clean, showroom-new, sterile |
+| Alive: something moves in every part of the frame | A still model under glass |
+| Natural colour, as a good camera records it, in beautiful light | Saturated toy-box greens and reds, flat colour, plastic |
+| Dense with real detail at every scale | Blobs, lumps, clumps, low-poly facets, noise without big shapes |
+| Spectacular through light, atmosphere, scale and motion | Cute |
+| A working, cared-for place around 1905 | A ruin, or a model of a place |
 
-No film grain, no chromatic aberration, no lens dirt, no vignette you can notice, no mud.
+The image itself stays clean: no film grain, no chromatic aberration, no lens dirt, no vignette
+you can notice, no murky grey-brown cast over the frame. The dirt is in the world, not on the lens.
 
-## Scale
+## Real and alive, never clean
 
-True scale in metres. One tile is 8 m, one height level is 1 m. A person is 1.7 m and is never
-shown larger than a model-railway figure on screen: no character close-ups, ever.
+Every surface answers the question "what happened here?". Wear and dirt go where use and
+weather put them, in clusters with calm areas between, never as an even coat.
 
-"Slightly idealized" means:
+- **Locomotives and stock.** Soot on the smokebox, chimney and cab roof. Oil and grease on the
+  rods and around the axle boxes. Brake dust and ballast dust low on the frames, fading upward.
+  Rain streaks down tender and coach sides. Handrails and rod faces polished by use. Coal dust
+  on the tender, scuffed footplates, coach roofs greyed by smoke. No two vehicles equally dirty;
+  the express is the best kept, the goods engine the worst.
+- **Track.** Rust-brown rail sides under a bright polished head. A dark stripe of oil and ash
+  down the middle of the track, heavier at stations. Stained sleepers, uneven ballast colour,
+  cinders, weeds and grass creeping in from the edges and thick in sidings, puddles in the yard.
+- **Buildings.** Soot-blackened chimneys. Rain streaks under sills and eaves. Damp and green
+  algae at the foot of walls, splashed earth above the ground. Moss and lichen on roofs, more on
+  the north side. Slipped and replaced tiles in slightly different colours, sagging ridges,
+  patched repairs. Faded and peeling paint on timber, rust runs from iron fixings, stained
+  plaster, ivy, worn stone steps, a cracked pane, bird droppings on the ridge.
+- **Ground.** Worn earth paths where people walk. Cart ruts and puddles in the lanes. Trampled
+  ground at gates and troughs, muddy farmyards with scattered straw, tall grass and nettles
+  along fences and walls, weeds between the cobbles, ragged field edges, molehills, fallen leaves.
+- **Clutter.** Tools and ladders leaning on walls, barrels, buckets, crates, stacked firewood,
+  washing on lines, carts parked in yards, chickens, a dog kennel, a bicycle. A place where
+  people are in the middle of doing things.
+- **Movement.** Smoke from every lived-in chimney, steam, wind in trees, grass and washing,
+  flowing water, drifting cloud shadows, birds, people walking and working, animals grazing,
+  carts on the lanes, sails turning. If a part of the frame is completely still, add life to it.
 
-- Thin things are about 20 % thicker than real so they read at distance: railings, window bars,
-  rods, handrails, fence wire, signal arms.
-- Roofs are a touch steeper and overhang a touch more. Chimneys are a touch taller.
-- Every hard edge has a real bevel that catches the sun. This is what makes a model look made.
-- Curves on the railway are tight, like a model layout. That is charm, not an error.
+## Scale and proportion
+
+True scale in metres, and **true proportions**. One tile is 8 m, one height level is 1 m. A
+person is 1.7 m. Nothing is thickened, enlarged, rounded off or simplified to "read better":
+railings are as thin as real railings, roofs pitch like real roofs, chimneys are as tall as real
+chimneys, trees are as tall and as finely branched as real trees. Readability at distance comes
+from light, contrast and good design, not from exaggeration. Hard edges still have real, small
+bevels, because real edges are never razor sharp.
+
+The one concession to the game: railway curves are tighter than on a real main line, because
+track is laid on the tile grid. Keep everything else real.
+
+People are never shown in close-up. They are real people seen from far away, not figurines.
 
 ## Shape
 
@@ -44,38 +88,49 @@ little lean in a fence post, no two houses the same.
 
 Think of how a model builder finishes a piece:
 
-- **Painted metal**: satin, deep colour, a soft highlight. Brass and copper accents, polished.
-- **Edge wear as dry-brushing**: a thin lighter line on exposed edges, not chipped rust.
-- **Soot and weather as an airbrush pass**: soft, directional, sparse. Never grime.
+- **Painted metal**: satin, deep colour, a soft highlight, with visible variation: dust, streaks,
+  soot, oil. Brass and copper accents, polished where hands and cloths reach, dull elsewhere.
+- **Edge wear**: paint rubbed thin and metal showing on exposed edges, steps and handles.
+- **Soot, rain and dirt**: directional, layered and uneven, heavy where they collect.
 - **Roofs** are matte: clay tile in warm orange-red, slate in blue-grey, some moss on the north side.
 - **Walls**: warm brick, cream and ochre plaster, pale limestone, dark timber.
-- **Grass is flock**: fuzzy, soft, with visible tone patches. Meadows have flowers.
-- **Trees are model trees**: lumpy sculpted foliage masses on a real trunk and branch structure,
-  with a fine leafy surface. Never a smooth blob, never a cloud of flat cards.
-- **Water is poured resin**: deep teal-green, glassy, with gentle moving ripples and clear reflections.
-- **Ballast** is fine crushed stone, grey-brown, clean, with a neat shoulder.
+- **Grass is grass**: real blades, real tufts, uneven height and colour, clover, dandelions, bare
+  patches, long at the edges. Meadows have real wild flowers. Crops are real crops in rows.
+- **Trees are real trees**: real species with their real habit, a trunk that divides into limbs,
+  branches and twigs, and foliage made of leaves you could count at close range, with depth,
+  gaps and sky showing through. Never lumps, clumps, blobs or sculpted masses.
+- **Water is water**: a slow green-brown English river, darker in the depths, reflecting sky and
+  trees, with ripples, eddies, reeds, weed under the surface and a little foam at the weir.
+- **Ballast** is fine crushed stone, grey-brown, stained and uneven, with a shoulder that weeds are
+  starting to claim.
 
 ## Colour
 
+Natural, as a good camera records it in warm low sun. The beauty is in the light, not in
+pushed saturation.
+
 | Role | Colours |
 |---|---|
-| Sun and shadow | Warm gold light, cool blue-violet shadow |
-| Land | Fresh greens, wheat gold, rapeseed yellow, ploughed umber, in a patchwork of fields |
-| Village | Clay-tile orange-red, slate grey-blue, cream, ochre, warm brick |
-| Railway company livery | Deep bottle green with black, red buffer beams, brass and copper, cream coach panels over claret |
-| Water | Deep teal |
-| Accents | Signal red, post-box red, white fences, flower beds |
+| Sun and shadow | Warm gold light, cool blue shadow, soft atmospheric haze |
+| Land | Real grass greens (yellow-green in sun, blue-green in shade), ripening wheat, rapeseed, bare earth, in a patchwork of fields |
+| Village | Weathered clay tile, slate, lime plaster, soft red and brown brick, pale stone |
+| Railway company livery | Deep bottle green with black, red buffer beams, brass and copper; coaches in claret and cream; all under a film of use |
+| Water | Green-brown, reflecting the sky |
+| Accents | Signal red, a post box, washing on a line, flowers |
 
-Values: keep a full range. The land is mid, roofs and locomotives are the darkest big shapes,
-plaster walls, steam and clouds are the lightest. Saturation is a notch above reality, never neon.
+Values: keep a full range, with deep shadows that still hold detail and highlights that do not
+clip. Dirt, haze and bounced light pull local colours toward each other, as they do in a real
+place. If a colour would look right on a toy, it is wrong here.
 
 ## Light
 
-One curated sun per season, no day/night cycle. Spring and the default: sun about 35 degrees
-above the horizon from the west-south-west while the default camera looks north, so the light
-rakes across from the left: long soft shadows that describe every form, drifting
-cloud shadows across the land, a little warm haze in the distance. Global illumination fills the
-shadows with bounced colour.
+One curated sun per season, no day/night cycle. Spring and the default: the camera looks
+north-east, along the diagonal of the tile grid (the classic view of the genre: grid-aligned
+fields, streets and track read as diamonds, never as boxes), and the sun stands about 35
+degrees up in the west-north-west, so the light rakes across from the left and a little from
+behind: west faces lit, south faces in soft shade filled by bounced light, long shadows falling
+toward the lower right, steam and tree crowns rimmed with light. Drifting cloud shadows across
+the land, a little warm haze in the distance.
 
 ## Camera
 
@@ -100,6 +155,8 @@ branches, snow on every upward surface, long blue shadows, lit warm by a low sun
 
 ## The failures to avoid
 
-Blobby primitive assemblies. Uniform, too-perfect repetition. Floating parts. Wrong scale. Noise
-without big shapes. Faceting on curved surfaces. Stretched textures. Flat values. No contact
-shadow where a thing meets the ground. CG-clean surfaces with no story.
+**Looking like a stylized game: the failure the player called out.** Lumpy trees, flat bright
+colours, chunky shapes, a plain green ground. **CG-clean surfaces with no story: the other one.**
+Blobby primitive assemblies. Uniform, too-perfect repetition. Floating parts. Wrong scale. Noise without big
+shapes. Faceting on curved surfaces. Stretched textures. Flat values. No contact shadow or dirt
+where a thing meets the ground. Anything that looks like it was unboxed this morning.

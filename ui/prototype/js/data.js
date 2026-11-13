@@ -196,6 +196,14 @@
   };
 
   window.ERAS = { 1905: E1905, 1960: E1960, 2040: E2040 };
+  /* A third vehicle, so two vehicle windows can be pinned side by side: a copy of the express under its own name. */
+  Object.values(window.ERAS).forEach(e => {
+    const v = clone(e.vehicles.e3), row = e.lineVehicles.valley[3];
+    row[2] = "Running to " + e.places.ashby; row[5] = "e4";
+    Object.assign(v, { id: "e4", name: row[0], stateText: row[2], eta: "Arrives in 6 days", load: Math.round((v.cap * row[3]) / 100), leg: 1, legPos: 0.55 });
+    v.why.cause = v.why.cause.replace(e.vehicles.e3.name, v.name).replace("Millford", "Ashby");
+    e.vehicles.e4 = v;
+  });
   const y = new URLSearchParams(location.search).get("era");
   window.G = window.ERAS[y] || E1905;
   G.line = id => G.lines.find(l => l.id === id);

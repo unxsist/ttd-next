@@ -1,0 +1,30 @@
+{
+ "id": "prop_life_wheelbarrow",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.3529,
+   -1.0097,
+   -0.021
+  ],
+  "max": [
+   0.3529,
+   1.0097,
+   0.8804
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1200,
+ "materials": [
+  "m_prop_life_wheelbarrow"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 713660,
+ "problems": [],
+ "notes": "The wheel is at -Y, the handles at +Y. A static prop.",
+ "about": "a wooden wheelbarrow, blue boards and a red wheel"
+}

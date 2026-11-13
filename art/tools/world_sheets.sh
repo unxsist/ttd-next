@@ -2,7 +2,7 @@
 # Makes the review images of one batch and puts them in docs/art/review/world/ (each under 400 KB):
 #   <batch>_sheet.jpg     every accepted texture of the batch tiled 2 x 2, labelled with the size one tile covers
 # <batch>_gamecam.jpg the same textures on true-scale samples from the game camera, in the spring sun (Cycles on the build PC)
-#   art/tools/world_sheets.sh terrain|building|railway|nature|water
+#   art/tools/world_sheets.sh terrain|building|railway_nature|water
 set -eu
 cd "$(dirname "$0")/../.."
 b="$1"

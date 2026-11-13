@@ -1,0 +1,91 @@
+# Building, testing and the golden replays
+
+```sh
+uv tool install cmake && uv tool install ninja     # once
+cmake -S core -B build/core -G Ninja               # from the repository root
+cmake --build build/core
+ctest --test-dir build/core                        # or run build/core/wb_tests directly
+```
+
+One optimised build (`-O2`, no debug info) with `-Wall -Wextra -Wpedantic -Wshadow -Wconversion
+-Werror`; the library with `-fno-exceptions -fno-rtti`. The build tree is about 30 MB.
+
+| Test | What it proves |
+|---|---|
+| `wb_tests` | 37 cases: foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook |
+| `wb_tests_unity` | the same cases against the library compiled as one translation unit, the way Unreal builds it |
+| `wb_source_checks` | no floating point in the simulation, no presentation includes there, no exceptions / RTTI / iostream / macro-prone names, and every source file is in `wb_core_unity.cpp` |
+
+`build/core/wb_tests <part of a name>` runs only the matching cases.
+
+The determinism tests: the same seed and commands give the same hash twice; a game saved,
+loaded and continued at eight awkward moments equals the uninterrupted one; a recorded command
+log replays to the same state; random damage to a snapshot never crashes the loader.
+
+## The golden replays
+
+Two recorded games whose state hashes are stored in the repository. They must reproduce exactly,
+on every platform and compiler, for ever. A failure means the simulation's behaviour changed.
+
+| File | Starts from | Guards |
+|---|---|---|
+| `core/tests/golden/loop.wbreplay` | an empty 48 x 48 world, built by 238 commands; uses the frozen content in `core/tests/data/` | the code: two trains on a shared line, speed limits, terraforming, building and removing track under way, water, a bridge, the calendar; 12,000 ticks, 6 hashes |
+| `core/tests/golden/hollowbrook.wbreplay` | `content/maps/hollowbrook.wbmap` with the real `content/` | the map and the content together: 27,000 ticks (15 minutes), 4 hashes |
+
+### Blessing
+
+If a hash changes and you did not mean to change behaviour, you have found a bug: fix it.
+
+If the change is intended (a rule, a constant, the map, the roster), store the new hashes:
+
+```sh
+build/core/wb_tests --bless-golden      # keeps the commands, rewrites the hashes of both files
+git diff core/tests/golden              # look at what changed, and say why in the commit message
+```
+
+- Changing `content/` or the map changes only `hollowbrook.wbreplay`.
+- `core/tests/data/` is a frozen copy of the content for `loop.wbreplay`. Do not edit it to
+  follow the game's content; its job is to stay the same.
+- `build/core/wb_tests --write-golden` writes `loop.wbreplay` afresh from the scripted game in
+  `core/tests/test_sim.cpp`. Only needed if that script itself changes.
+- `build/core/wb_headless replay <file> [--bless]` does the same for any replay file.
+
+## Tools
+
+| Tool | Use |
+|---|---|
+| `build/core/wb_headless run <map> [ticks]` | load a map, run it, print timing, laps and hashes |
+| `build/core/wb_headless hash <map>` | the state hash of the freshly loaded map |
+| `build/core/wb_headless replay <file> [--bless]` | check or bless a replay |
+| `build/core/wb_stress [--trains 3000] [--ticks 3000]` | the large generated map: time per tick |
+| `build/core/mapgen/mapgen` | regenerate `content/maps/hollowbrook.wbmap` (run from the repository root) |
+| `build/core/simview/simview <map> [options]` | top-down PNGs; options at the top of `tools/simview/main.cpp` |
+
+Viewer examples:
+
+```sh
+S=build/core/simview/simview; M=content/maps/hollowbrook.wbmap
+$S $M --out map.png --ppm 2                                   # the whole map, 2 pixels per metre
+$S $M --out station.png --view 184 36 424 236 --ppm 4         # a rectangle, in metres
+$S $M --out wide.png --ppm 0.25 --margin 1500                 # with the land beyond the edge
+$S $M --out lap.png --ticks 600 --frames 12 --every 390 --sheet 4 --ppm 0.8    # a lap on one sheet
+$S $M --out f_%04d.png --frames 300 --every 2 --follow 150 --ppm 3             # numbered frames, following the train
+```
+
+## Checking with MSVC
+
+The core must also compile inside Unreal with MSVC. To check without Unreal, on the build PC (Visual
+Studio 18), from the repository root on the small machine:
+
+```sh
+tar -cf - -C core include src tests -C .. content/objects.wbreg content/vehicles.wbveh content/maps/hollowbrook.wbmap \
+  | ssh buildpc 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force C:\ttd\ws\core-msvc | Out-Null" && tar -xf - -C C:\ttd\ws\core-msvc'
+tools/buildpc/brun.sh 'cd C:\ttd\ws\core-msvc; cmd /c "call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1 && cl /nologo /c /std:c++20 /W4 /permissive- /EHs-c- /GR- /D_HAS_EXCEPTIONS=0 /Iinclude /Isrc src\wb_core_unity.cpp"'
+```
+
+That is the library exactly as Unreal builds it, and it must print no warnings. To run the tests
+there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR`, compile
+`tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
+golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
+
+Last checked 2026-11-12: no warnings at `/W4`; 37 of 37 tests pass; hashes identical.

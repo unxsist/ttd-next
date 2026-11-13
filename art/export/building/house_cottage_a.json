@@ -36,7 +36,7 @@
    7.865
   ]
  },
- "tris": 31667,
+ "tris": 30563,
  "materials": [
   "m_brick_red",
   "m_plaster",
@@ -51,7 +51,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 27771836,
+ "bytes": 27858120,
  "problems": [],
  "notes": "Red-brick cottage, ridge along the street, two wall dormers. Front garden with picket fence inside the footprint. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
  "footprint_m": [

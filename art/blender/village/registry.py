@@ -32,9 +32,60 @@ for _id, _p in house.HOUSES.items():
 import church  # noqa: E402
 
 ASSETS["church_a"] = dict(
-    build=church.build_church, category="building", footprint=[2, 3], footprint_m=[15.0, 23.0],
+    build=church.build_church, category="building", footprint=[2, 3], footprint_m=[15.0, 23.0], bevel=0.024, bevel_segments=1,
     cam={"far": dict(shot=(270.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(85.0, 85.0, 2.0, 30.0), target=(0, -5.0, 8.0)),
          "macro": dict(shot=(32.0, 85.0, 2.8, 24.0), target=(-1.5, -8.5, 3.0))},
     notes="Parish church: west tower with a slated octagonal spire toward the street (-Y), nave, chancel, porch on the -X side, walled churchyard with gravestones and yews. "
           "Spire tip about 29 m, top of the weathercock about 31.5 m. The weathercock is the rotor part church_a_weathercock: place it at 'at' and turn it about Z with the wind. "
           "Anchors: door (west door threshold), bell (belfry centre, for the bell sound). Vertex colour RGB is the tint and must multiply base colour.")
+
+
+import windmill  # noqa: E402
+
+ASSETS["windmill_tower_a"] = dict(
+    build=windmill.build_windmill, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0],
+    cam={"far": dict(shot=(270.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(95.0, 85.0, 2.0, 28.0), target=(0, -1.0, 9.5)),
+         "macro": dict(shot=(30.0, 85.0, 2.8, 22.0), target=(1.5, -3.2, 4.2))},
+    notes="Tower mill: whitewashed tapering tower on a tarred plinth, boarded ogee cap, reefing gallery. The cap is fixed, facing the street (-Y). Two rotor parts: "
+          "windmill_tower_a_sails (about 22 m across; spins about the windshaft axis given in the part, tilted 8 degrees up toward -Y; it SWEEPS OUTSIDE the 2 x 2 footprint: the tips reach "
+          "x = +/-11 m, about 3 m beyond the tile block on each side, and pass 3.7 m above the ground at their lowest) and windmill_tower_a_fantail (spins about X). "
+          "Anchor: door. Vertex colour RGB is the tint and must multiply base colour.")
+
+
+import more  # noqa: E402
+
+_N = " Street side -Y. Vertex colour RGB is the tint and must multiply base colour."
+ASSETS["inn_a"] = dict(build=more.build_inn, category="building", footprint=[2, 1], footprint_m=[15.0, 7.0],
+                       cam={"far": dict(target=(0, 0, 3.5)), "near": dict(shot=(48.0, 85.0, 2.0, 30.0), target=(1.5, -1.0, 3.2))},
+                       notes="Coaching inn on 2 x 1 tiles: ochre plaster, old clay roof half-hipped at the east end, a carriage arch right through to the yard behind (open, "
+                             "2.7 m wide), a hanging sign with a gilded sun and no lettering, a lit lantern over the arch (emit_window slot, anchor light_lantern). "
+                             "Anchors: door, chimney_a..c." + _N)
+for _id in ("shop_a", "shop_b"):
+    ASSETS[_id] = dict(build=more.build_from(more.SHOPS, _id), category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+                       notes="Shop with a display window, a fascia with no lettering and a striped awning; paved forecourt instead of a garden. Anchors: door, chimney_a." + _N)
+ASSETS["prop_village_market_stall_a"] = dict(build=lambda: more.build_stall(1, "red"), category="prop", footprint=None, footprint_m=[3.4, 2.4],
+                                             notes="Market stall, red and cream canopy, crates of produce. A free prop: about 3.4 x 2.4 m, the customer side is -Y.")
+ASSETS["prop_village_market_stall_b"] = dict(build=lambda: more.build_stall(2, "blue", w=2.4), category="prop", footprint=None, footprint_m=[3.1, 2.4],
+                                             notes="Market stall, blue and cream canopy, crates of produce. A free prop: about 3.1 x 2.4 m, the customer side is -Y.")
+ASSETS["farmhouse_a"] = dict(build=more.build_from(more.FARM, "farmhouse_a"), category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+                             notes="Stone farmhouse with a sagging clay roof, a timber porch and a hedged front garden. Anchors: door, chimney_a, chimney_b." + _N)
+ASSETS["barn_a"] = dict(build=more.build_barn, category="building", footprint=[1, 2], footprint_m=[7.0, 15.0],
+                        cam={"far": dict(target=(0, 0, 3.0)), "near": dict(shot=(42.0, 85.0, 2.0, 30.0), target=(0, -2.5, 3.0))},
+                        notes="Brick threshing barn, 1 tile wide and 2 deep, gable and great doors toward the street, half-hipped at the back. Anchor: door." + _N)
+ASSETS["shed_cart_a"] = dict(build=more.build_cart_shed, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+                             notes="Open-fronted cart shed of three bays with a cart inside. The open side faces the street (-Y)." + _N)
+ASSETS["school_a"] = dict(build=more.build_from(more.FARM, "school_a"), category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+                          notes="Village school: one tall room, gable to the street with a stone bell cote, walled yard. Anchors: door, bell (in the bell cote), chimney_a." + _N)
+ASSETS["smithy_a"] = dict(build=more.build_smithy, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0],
+                          notes="Smithy: low brick forge with its doors folded back, the hearth glowing inside on slot emit_hearth (anchor light_hearth), a shoeing shelter on the east "
+                                "side, a broad stack (anchor chimney_a for smoke). Anchor: door." + _N)
+_B = " Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle."
+ASSETS["prop_village_wall_stone_8m"] = dict(build=more.build_wall_stone, category="prop", footprint=None, notes="Rubble boundary wall, 8 m, 1.0 m high with stones on edge as coping." + _B)
+ASSETS["prop_village_wall_stone_corner"] = dict(build=lambda: more.build_corner("stone"), category="prop", footprint=None, notes="Corner pier for the stone wall. Origin at the corner.")
+ASSETS["prop_village_wall_brick_8m"] = dict(build=more.build_wall_brick, category="prop", footprint=None, notes="Brick garden wall, 8 m, 0.85 m high with a stone coping." + _B)
+ASSETS["prop_village_wall_brick_corner"] = dict(build=lambda: more.build_corner("brick"), category="prop", footprint=None, notes="Corner pier with a ball finial for the brick wall. Origin at the corner.")
+ASSETS["prop_village_fence_picket_8m"] = dict(build=more.build_fence_picket, category="prop", footprint=None,
+                                              notes="White picket fence, 8 m. Posts stand inside the run (none at the ends), so segments tile without doubled posts." + _B)
+ASSETS["prop_village_fence_picket_corner"] = dict(build=lambda: more.build_corner("picket"), category="prop", footprint=None, notes="Corner post for the picket fence. Origin at the corner.")
+ASSETS["prop_village_gate"] = dict(build=lambda: more.build_wall_stone(179, gate=True), category="prop", footprint=None,
+                                   notes="An 8 m stone wall segment with a 2.4 m gateway in the middle: ashlar piers and a white five-bar field gate standing a little open." + _B)

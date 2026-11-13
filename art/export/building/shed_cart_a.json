@@ -1,0 +1,44 @@
+{
+ "id": "shed_cart_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.45,
+   -2.47,
+   -0.15
+  ],
+  "max": [
+   3.44,
+   2.97,
+   4.3062
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 10532,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_timber",
+  "m_paint",
+  "m_matte",
+  "nosnow_interior",
+  "m_cobble",
+  "m_roof_clay"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 26513044,
+ "problems": [],
+ "notes": "Open-fronted cart shed of three bays with a cart inside. The open side faces the street (-Y). Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  7.0,
+  7.0
+ ],
+ "made_by": "art/blender/village"
+}

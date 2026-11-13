@@ -1,0 +1,43 @@
+{
+ "id": "viaduct_pier_base",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.35,
+   -1.35,
+   -4.5
+  ],
+  "max": [
+   4.35,
+   1.35,
+   0.0
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 24,
+ "materials": [
+  "m_ashlar",
+  "m_ashlar_trim"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10799272,
+ "problems": [],
+ "notes": "A whole pier plinth with both cutwaters, a sleeve round a pier of viaduct_arch_8m for valleys shallower than 12.5 m below the deck. Origin on the pier axis at the top of the plinth; it reaches 4.5 m down. Place it at (pier x, pier y, water line + about 1 m). Exported with ground=False: z = 0 is the DECK surface where the track panel sits, the track centre is x = 0, the module runs along Y. Vertex colour RGB is tint and must multiply base colour.",
+ "dims": {
+  "deck_z": 0.0,
+  "half_width": 2.6,
+  "clear_between_parapets": 4.4,
+  "span": 6.0,
+  "pier_thickness": 2.0,
+  "springing_z": -4.35,
+  "crown_z": -1.3499999999999996,
+  "parapet_top_z": 1.27,
+  "plinth_top_z": -12.5,
+  "pier_bottom_z": -17.0,
+  "track_centre_x": 0.0
+ }
+}

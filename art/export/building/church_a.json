@@ -1,0 +1,73 @@
+{
+ "id": "church_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.47,
+   -11.47,
+   -0.2073
+  ],
+  "max": [
+   7.47,
+   11.47,
+   30.6
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "church_a_weathercock",
+   "kind": "rotor",
+   "at": [
+    0.0,
+    -6.9,
+    30.6
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "note": "turns freely about Z with the wind; the arrow points into the wind (+X is its head at 0 degrees)"
+  }
+ ],
+ "anchors": {
+  "door": [
+   0.0,
+   -10.7,
+   0.15
+  ],
+  "bell": [
+   0.0,
+   -6.9,
+   12.2
+  ]
+ },
+ "tris": 53289,
+ "materials": [
+  "m_stone_rubble",
+  "m_plaster",
+  "m_stone_ashlar",
+  "glass_window",
+  "nosnow_interior",
+  "m_paint",
+  "m_matte",
+  "m_timber",
+  "m_roof_slate",
+  "foliage_hedge"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 36632864,
+ "problems": [],
+ "notes": "Parish church: west tower with a slated octagonal spire toward the street (-Y), nave, chancel, porch on the -X side, walled churchyard with gravestones and yews. Spire tip about 29 m, top of the weathercock about 31.5 m. The weathercock is the rotor part church_a_weathercock: place it at 'at' and turn it about Z with the wind. Anchors: door (west door threshold), bell (belfry centre, for the bell sound). Vertex colour RGB is the tint and must multiply base colour.",
+ "footprint_m": [
+  15.0,
+  23.0
+ ],
+ "made_by": "art/blender/village"
+}

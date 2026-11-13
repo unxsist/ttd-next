@@ -8,7 +8,7 @@
  "length": null,
  "bounds": {
   "min": [
-   -2.945,
+   -2.933,
    -7.485,
    -0.123
   ],
@@ -20,6 +20,16 @@
  },
  "parts": [],
  "anchors": {
+  "soot_door_a": [
+   0.0,
+   -7.5,
+   5.25
+  ],
+  "soot_door_b": [
+   0.0,
+   7.5,
+   5.25
+  ],
   "door": [
    3.9,
    0.0,
@@ -36,7 +46,7 @@
    1.4
   ]
  },
- "tris": 31116,
+ "tris": 25080,
  "materials": [
   "m_brick",
   "m_ashlar_trim",
@@ -47,12 +57,40 @@
   "m_iron_paint",
   "nosnow_brick",
   "m_timber",
-  "m_roof_slate",
-  "m_roof_clay"
+  "m_roof_slate"
  ],
  "vertex_color": true,
- "textures": 6,
- "bytes": 13669480,
+ "textures": 9,
+ "bytes": 17729948,
  "problems": [],
- "notes": "Goods shed, 1 x 2 tiles, long axis Y. Origin on the terrain at the tile pair's centre, which is also the centre line of the track that runs through the shed along Y under the arched doors (3.0 m wide, crown 4.82 m above rail top). Inside, a platform on the +X side with its face 1.55 m from the track centre and its top at z = 1.40. The road side is +X: cart door on a stone dock under a canopy. The mesh occupies x = -2.9 .. 3.95 (it is set toward the road side of its tiles so the track can pass at the tile centre). Vertex colour RGB is tint and must multiply base colour."
+ "notes": "Goods shed, 1 x 2 tiles, long axis Y. Origin on the terrain at the tile pair's centre, which is also the centre line of the track that runs through the shed along Y under the arched doors (3.0 m wide, crown 4.82 m above rail top). Inside, a platform on the +X side with its face 1.55 m from the track centre and its top at z = 1.40. The road side is +X: cart door on a stone dock under a canopy. The mesh occupies x = -2.9 .. 3.95 (it is set toward the road side of its tiles so the track can pass at the tile centre). Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "goods_shed_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 21.8,
+  "coverage": 0.515,
+  "area_m2": 1135.02,
+  "borrowed_faces": 224,
+  "seconds": 46.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.316,
+   0.096,
+   0.207,
+   0.283
+  ]
+ },
+ "age": 0.55
 }

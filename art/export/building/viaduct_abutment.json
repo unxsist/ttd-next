@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -9.5876,
+   -9.5885,
    -0.003,
-   -17.0026
+   -17.0023
   ],
   "max": [
-   9.588,
-   10.4463,
+   9.5876,
+   10.4461,
    1.2729
   ]
  },
@@ -23,16 +23,44 @@
    0.0
   ]
  },
- "tris": 4860,
+ "tris": 5326,
  "materials": [
   "m_ashlar_trim",
   "m_ashlar"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11280636,
+ "bytes": 11811440,
  "problems": [],
  "notes": "The end of a row of viaduct_arch_8m: its y = 0 plane meets the last module's open end and completes that pier; 5 m of solid wall and two wing walls retreat toward +Y into the embankment, their copings falling with a 1 in 1.5 fill behind them. Rotate 180 degrees about Z for the other end. Bury it in the embankment up to the wing copings. Exported with ground=False: z = 0 is the DECK surface where the track panel sits, the track centre is x = 0, the module runs along Y. Vertex colour RGB is tint and must multiply base colour.",
+ "wmask": {
+  "file": "viaduct_abutment_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 25.8,
+  "coverage": 0.759,
+  "area_m2": 1193.25,
+  "borrowed_faces": 0,
+  "seconds": 26.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.096,
+   0.025,
+   0.109,
+   0.7
+  ]
+ },
  "dims": {
   "deck_z": 0.0,
   "half_width": 2.6,
@@ -45,5 +73,7 @@
   "plinth_top_z": -12.5,
   "pier_bottom_z": -17.0,
   "track_centre_x": 0.0
- }
+ },
+ "tide_line_z": -13.1,
+ "age": 0.7
 }

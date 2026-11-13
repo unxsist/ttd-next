@@ -10,12 +10,12 @@
   "min": [
    -7.4829,
    -3.9828,
-   -0.1329
+   -0.133
   ],
   "max": [
-   7.495,
-   2.995,
-   10.8983
+   7.483,
+   2.983,
+   10.9231
   ]
  },
  "parts": [],
@@ -48,12 +48,22 @@
   "chimney_a": [
    -4.3,
    0.425,
-   10.0152
+   9.9763
   ],
   "chimney_b": [
    4.8,
    0.85,
-   10.8983
+   10.9231
+  ],
+  "soot_canopy_a": [
+   -4.442,
+   -3.8,
+   4.2188
+  ],
+  "soot_canopy_b": [
+   -0.005,
+   -3.8,
+   4.2188
   ],
   "clock": [
    6.45,
@@ -61,7 +71,7 @@
    4.15
   ]
  },
- "tris": 54684,
+ "tris": 49423,
  "materials": [
   "m_brick",
   "m_ashlar_trim",
@@ -69,22 +79,49 @@
   "m_paint_timber",
   "glass_window",
   "m_brass",
+  "m_lead",
   "m_enamel",
   "m_iron_paint",
   "emit_lamp",
   "foliage_weeds",
   "nosnow_dark",
   "m_roof_slate",
-  "m_roof_clay",
   "m_timber",
-  "m_lead",
   "m_iron"
  ],
  "vertex_color": true,
- "textures": 6,
- "bytes": 16114072,
+ "textures": 12,
+ "bytes": 26785868,
  "problems": [],
  "notes": "Split level: the platform-side floor and the paved apron under the canopy are at z = 1.40 (platform top above terrain); the road side (+Y) stands on the terrain at z = 0 with the public entrance at road level. The mesh is 15.0 x 7.0 m and is set 0.5 m toward -Y in its 2 x 1 footprint so the apron edge (y = -3.98) meets the back of the platform in the track tile; use platform_side_plain_8m (no fence) in front of it. Vertex colour RGB is the tint of every painted, slate, clay and stone part: it must multiply base colour. Anchors: chimney_a, chimney_b (pot tops), door (platform side), door_road, clock (centre of the blank drum clock), light_a / light_b / light_c (the flames of three gas lanterns whose panes are the emit_lamp slot). No text anywhere.",
+ "wmask": {
+  "file": "station_building_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 19.2,
+  "coverage": 0.399,
+  "area_m2": 1133.8,
+  "borrowed_faces": 2892,
+  "seconds": 7.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.384,
+   0.089,
+   0.288,
+   0.325
+  ]
+ },
  "floor_z": 1.4,
  "platform_side": {
   "apron_edge_y": -3.98,
@@ -108,5 +145,6 @@
    5.2,
    6.3
   ]
- }
+ },
+ "age": 0.45
 }

@@ -51,7 +51,11 @@ def _platform_top(g, x_a, x_b, fall=0.0, fence=True, posts=(1.0, 3.0, 5.0, 7.0),
         for i in range(n):
             a, b = x_a + i * st + 0.004, x_a + (i + 1) * st - 0.004
             g.box(S_, (a, -(FACE + 0.52), F - 0.12), (b, -FACE, F), ch=0.022, tint=STONE, jit=0.06)
-            g.box(P, (a + 0.012, -(FACE + 0.20), F - 0.002), (b - 0.012, -(FACE + 0.075), F + 0.005), tint=g.jit(OFFWHITE, 0.03), skip=("-z",))
+            if g.rng.random() < 0.84:          # the whitewashed edge line: renewed by hand, scuffed by boots, gone in places
+                la = a + 0.012 + (g.rng.uniform(0.05, 0.35) if g.rng.random() < 0.35 else 0.0)
+                lb = b - 0.012 - (g.rng.uniform(0.05, 0.30) if g.rng.random() < 0.35 else 0.0)
+                wl = g.rng.uniform(0.085, 0.11)
+                g.box(P, (la, -(FACE + 0.075 + wl), F - 0.002), (lb, -(FACE + 0.075), F + 0.003), tint=g.jit((0.50, 0.49, 0.45), 0.22), skip=("-z",))
         rs.paving(g, x_a, -(BACK - 0.22), x_b, -(FACE + 0.52), F, rows=3)
         rs.coping_row(g, x_a, x_b, -BACK, -(BACK - 0.22), F - 0.12, F, block=0.8)
         g.box(B, (x_a, -(FACE + 0.07), F - 0.27), (x_b, -(FACE + 0.035), F - 0.115), ch=0.01)        # the corbel course under the coping
@@ -61,7 +65,7 @@ def _platform_top(g, x_a, x_b, fall=0.0, fence=True, posts=(1.0, 3.0, 5.0, 7.0),
 
 
 def build_platform(seed=1, fence=True):
-    g = rs.Geo(seed)
+    g = rs.Geo(seed, period_y=8.0)
     z1 = F - 0.115
     g.poly(B, [(FACE + 0.07, HALF, -0.12), (FACE + 0.07, -HALF, -0.12), (FACE + 0.07, -HALF, z1), (FACE + 0.07, HALF, z1)], (-1, 0, 0))
     g.poly(B, [(BACK - 0.04, -HALF, -0.12), (BACK - 0.04, HALF, -0.12), (BACK - 0.04, HALF, z1), (BACK - 0.04, -HALF, z1)], (1, 0, 0))
@@ -75,7 +79,7 @@ def build_platform(seed=1, fence=True):
 
 def build_ramp(seed=2, mirror=False, fence=True):
     """The sloping end: level with the platform at y = -4, down to the ground 7.6 m on."""
-    g = rs.Geo(seed)
+    g = rs.Geo(seed, period_y=8.0)
     run = 7.6
     t = (F - 0.02) / run
     M = np.diag([1.0, -1.0, 1.0, 1.0]) if mirror else np.eye(4)
@@ -103,7 +107,7 @@ def _canopy_roof_z(x):
     return CAN_EDGE + (CAN_HALF - abs(x)) * math.tan(math.radians(CAN_FALL))
 
 
-def build_canopy(seed=3):
+def build_canopy(seed=3, _period=8.0):
     """A free-standing umbrella canopy for an island platform: one row of columns on the centre line, curved cantilever
     brackets, a shallow zinc roof with batten rolls, a dagger valance along both edges. Chains along Y."""
     g = rs.Geo(seed)
@@ -118,7 +122,7 @@ def build_canopy(seed=3):
             n = 14
             SG = S * 0.56                 # zinc below, a band of glazing above it up to the ridge
             for i in range(n):
-                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, SG, 0.013), tint=g.jit(ZINC, 0.07, 0.02), skip=("-z", "-x", "+x"))
+                g.box("m_matte", (i * 8.0 / n, -0.02, 0.0), ((i + 1) * 8.0 / n, SG, 0.013), tint=g.jit(ZINC, 0.16, 0.03), skip=("-z", "-x", "+x"))
                 a, b = i * 8.0 / n + 0.03, (i + 1) * 8.0 / n - 0.03
                 g.poly("glass_window", [(a, SG + 0.03, 0.022), (b, SG + 0.03, 0.022), (b, S - 0.07, 0.022), (a, S - 0.07, 0.022)], (0, 0, 1))
             g.box(P, (0.0, SG, -0.02), (8.0, SG + 0.05, 0.05), ch=0.012, tint=CREAM_LT, skip=("-x", "+x"))            # the glazing's bottom rail
@@ -150,6 +154,8 @@ def build_canopy(seed=3):
             for sgn in (-1, 1):
                 rs.scroll_bracket(g, zb0, 0.85, sgn, x0=0.06)
     g._iron = False
+    g.anchor("soot_a", (-CAN_HALF + 0.1, 0.0, CAN_EDGE - 0.35))
+    g.anchor("soot_b", (CAN_HALF - 0.1, 0.0, CAN_EDGE - 0.35))
     g.anchor("column_a", (0, cols[0], F))
     g.anchor("column_b", (0, cols[1], F))
     return g
@@ -215,6 +221,8 @@ def build_footbridge(seed=5):
             ps = [-xa + 0.04 + i * (2 * xa - 0.08) / 6 for i in range(7)]
             _girder(g, -xa, xa, DECK, origin=(0, yb - BW / 2 - 0.05, 0), posts=ps)
             _girder(g, -xa, xa, DECK, origin=(0, yb + BW / 2 + 0.05, 0), xdir=(-1, 0, 0), posts=ps)
+            g.anchor("soot_a", (-4.0, yb, DECK - 0.35))
+            g.anchor("soot_b", (4.0, yb, DECK - 0.35))
         for sx in (-1, 1):
             with g.group("stair_w" if sx < 0 else "stair_e"):
                 x0, x1 = sx * XS - BW / 2, sx * XS + BW / 2
@@ -267,19 +275,28 @@ def build_footbridge(seed=5):
     return g
 
 
+def PLATFORM_SHADE():
+    """The strip along the edge that every boot and barrow wheel has crossed, worn pale; the fence paint going."""
+    return rs.weather(seed=5, along="y", worn=[(FACE - 0.05, -9.0, FACE + 1.05, 9.0, -0.3, F + 0.3, 0.75)], peel=0.75)
+
+
+def CANOPY_SHADE():
+    return rs.weather(seed=7, along="y", peel=0.6, rust_feet=[F])
+
+
 def BRIDGE_SHADE():
-    """Engines pass under it all day: the girders, the deck's underside and the lattice blacken above each track."""
-    return rs.weather(seed=6, ground=F, soot=[(-4.0, -(YL0 + YL1) / 2, DECK - 0.3), (4.0, -(YL0 + YL1) / 2, DECK - 0.3)], soot_r=2.6)
+    """Paint failing on the lattice and rust at the feet of the columns (the soot above the tracks comes from its anchors)."""
+    return rs.weather(seed=6, peel=0.5, rust_feet=[F])
 
 
 # ---------------------------------------------------------------- the run
 
-def _one(g, asset_id, notes, footprint=None, extra=None, ground=False, cam=("far", "near"), export=True, shade=None, **kw):
+def _one(g, asset_id, notes, footprint=None, extra=None, ground=False, cam=("far", "near"), export=True, shade=None, gz=0.0, **kw):
     rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect"))
-    ob = rs.finish(g, asset_id, shade=shade or rs.weather(seed=5, along="y"))
+    ob = rs.finish(g, asset_id, shade=shade or PLATFORM_SHADE())
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=dict(DIMS=DIMS, **(extra or {})))
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=footprint, notes=notes, ground=ground, extra=dict(DIMS=DIMS, **(extra or {})), wmask_ground_z=gz)
     if cam:
         rs.shots(ob, asset_id, cam, **kw)
     return ob
@@ -313,17 +330,17 @@ def main():
                "top at z = 1.40, at y = -2 and +2. 4.5 m wide, so its valances hang 0.20 m inside the faces of a 4.90 m island made of two platform_side_plain_8m back to back. "
                "Close each end of a run with platform_canopy_end.")
         lib.reset()
-        _one(build_canopy(3), "platform_canopy_8m", can, export=ex)
+        _one(build_canopy(3), "platform_canopy_8m", can, export=ex, shade=CANOPY_SHADE(), gz=F)
         lib.reset()
         _one(build_canopy_end(4), "platform_canopy_end", "The gable-end valance of platform_canopy_8m. Same origin convention (island centre line, terrain); it stands in the plane "
-             "y = 0 facing -Y: place it at the canopy run's -Y end (y = -4 of the last module), or rotated 180 degrees at the +Y end.", export=ex, cam=())
+             "y = 0 facing -Y: place it at the canopy run's -Y end (y = -4 of the last module), or rotated 180 degrees at the +Y end.", export=ex, cam=(), shade=CANOPY_SHADE(), gz=None)
     if "bridge" in only:
         lib.reset()
         note = ("Lattice footbridge over two tracks 8 m apart. Origin at the midpoint between the two tracks on the terrain; the tracks run along Y at x = -4 and x = +4. The stairs "
                 "stand on the back half of two side platforms (platform tops at z = 1.40, faces at x = -5.55 and +5.55) and descend toward -Y (the front); their feet are at y = -3.32. Walking "
                 "surface at z = 5.50; the girders' underside is 5.26 above the terrain = 4.81 m above rail top. 15.9 x 6.9 m: it needs a 3 x 1 tile strip across the tracks by the "
                 "margin rule although it spans two track tiles. Columns stand on the platforms, so nothing reaches the terrain: ground=False.")
-        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, shade=BRIDGE_SHADE())
+        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, shade=BRIDGE_SHADE(), gz=F)
 
 
 if __name__ == "__main__":

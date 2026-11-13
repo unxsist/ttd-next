@@ -86,5 +86,35 @@ surface is a photograph in two scales (`art/2d/world`), and the material uses bo
 
 ## Frame cost
 
-FRAME_COST
+Measured 2026-11-13 on the build PC (RX 9070 XT), 2560 x 1440, default settings, **the editor
+binary, not a packaged build, and not an idle machine**: three Blender renders and two other
+copies of the game shared the GPU. Shot list `ground_perf` (five views, five seconds each, a
+GPU profile in each): `game/Saved/cycles/p4` (plants on) and `p5` (`cover.density = 0`).
+
+| View | Whole frame, plants on | Plants off | Terrain: base pass outside Nanite (also the water) | Plants: Nanite visibility + base pass + shadows, on minus off |
+|---|---|---|---|---|
+| Classic | 44 fps, GPU 15.0 ms | 35 fps, 19.6 ms | 2.2 ms | 0.7 ms |
+| Low, 60 m (lane) | 43 fps, 14.8 ms | 32 fps, 21.4 ms | 1.6 ms | 0.2 ms |
+| Close, 12 m (corn) | 33 fps, 19.7 ms | 37 fps, 17.4 ms | 1.0 ms | 0.6 ms |
+| Low, 60 m (shore) | 48 fps, 14.3 ms | 35 fps, 18.1 ms | 1.6 ms | 0.5 ms |
+| Whole valley | 58 fps, 15.3 ms | 39 fps, 16.7 ms | 3.0 ms | 1.2 ms |
+
+What these say and do not say:
+
+- **The ground costs 1.0 to 3.0 ms for the terrain and 0.2 to 1.2 ms for 242,209 plants** per
+  frame, from the per-pass profile. The terrain figure is the same range the first terrain
+  measured (1.3 to 3.1 ms, `docs/spikes/01-terrain.md`): the new material reads far more
+  textures but only where they are large on screen.
+- **Whether the game holds 60 fps is not shown.** The run with the plants off was *slower* than
+  the run with them on, which only says the other jobs on the GPU moved more than the plants
+  cost. The whole frame was 14 to 21 ms in these conditions; most of it is Lumen (4 to 8 ms),
+  deferred lighting (2 to 5 ms) and anti-aliasing with depth of field (2 ms), with 3,576 real
+  trees in the map since this morning. A run of the packaged build on an idle machine is owed
+  (`tools/buildpc/ue-cycle.sh <label> perf 25 --no-package -shotlist=ground_perf`).
+- An earlier attempt the same morning (`p1` to `p3`), beside six Blender jobs, gave 2 to 4 fps
+  for every variant and is worthless.
+
+Judged in motion: **not yet.** No capture of the ground in motion was made (the machine was
+too loaded for a recording worth watching). The plants sway and fade by size on screen and the
+water moves; shimmer, crawling and the fade have only been checked in stills.
 

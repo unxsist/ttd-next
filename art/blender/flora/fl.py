@@ -636,8 +636,11 @@ def grow(S, seed):
             lean *= 0.2
     env = Envelope(z0, H, R, C["profile"], rng, bump=C.get("bump", 0.18), bites=C.get("bites", 0), squash=C.get("squash", (1.0, 1.0)),
                    offset=(math.cos(lean_dir) * lean * H * 0.5, math.sin(lean_dir) * lean * H * 0.5))
-    tl = rng.uniform(*T["len"]) if T["len"][1] < 1000 else H
-    tl = tl * H if tl <= 1.0 else tl
+    if T["len"][1] < 1000:                                    # a length in metres, or (up to 1.0) a fraction of the height
+        tl = rng.uniform(*T["len"])
+        tl = tl * H if tl <= 1.0 else tl
+    else:                                                     # to the top (also for plants under a metre: a grass stem)
+        tl = H
     tr = Level()
     d0 = nrm(np.array([[math.cos(lean_dir) * lean, math.sin(lean_dir) * lean, 1.0]]))
     tr.P = _grow(np.array([[0.0, 0.0, -0.3]]) - d0 * 0.0, d0, np.array([tl + 0.3]), T["segs"], rng, up=T.get("up", 0.3), wig=T.get("wig", 0.03))

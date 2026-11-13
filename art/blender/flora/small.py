@@ -398,9 +398,11 @@ def build_grass_tuft_a(seed=1, tid="grass_tuft_a"):
 
 def build_grass_tuft_b(seed=1, tid="grass_tuft_b"):
     rng = np.random.default_rng(seed * 13 + 2)
+    import herbs
     a = _cover_part(rng, GRASS, 60, 0.30, 0.62, BLADES, weights=(1, 1, 0.8, 1, 0.5, 1), clusters=3, lean=0.5, tag="_blades")
-    h = _stem_part(rng, "blades_grass", 11, 0.24, 0.92, HEADS, clusters=3, lean=0.3, tag="_heads", tone=HEAD_TONE, band_px=12)
-    return _cover(tid, [(a, "foliage_grass"), (h, "foliage_grass")], "long unmown grass, 40 to 70 cm, with four kinds of seed head on stems to 1 m")
+    h = herbs.seed_heads(rng, _clump_sites(rng, 11, 0.24, 0.0, 3)["pos"])
+    return _cover(tid, [(a, "foliage_grass"), (h, "foliage_grass")],
+                  "long unmown grass, 40 to 70 cm, with four kinds of seed head on stems to 1 m, each head built of separate spikelets on a real stem")
 
 
 # herbs_verge, in sheet order: cow parsley x2, buttercup x2, nettle, dock leaf, red campion, ox-eye daisy
@@ -426,12 +428,15 @@ def build_flowers_patch_b(seed=1, tid="flowers_patch_b"):
     return _cover(tid, [(h, "foliage_herbs"), (d, "foliage_herbs"), (g, "foliage_grass")], "a nettle bed with broad dock leaves and red campion")
 
 
-# reeds_water, in sheet order: leafy reed stems x3, reed plumes x2, a bulrush, water-lily leaves x2
+# reeds_water, in the atlas's order: leafy reed stems 0 to 2, a plume 3, the bulrush 4, a plume 5, water-lily leaves 6 and 7
 def build_reeds_clump_a(seed=1, tid="reeds_clump_a"):
+    import herbs
     rng = np.random.default_rng(seed * 13 + 5)
-    r = _stem_part(rng, "reeds_water", 30, 0.5, 1.9, (0, 1, 2, 3, 4, 5), weights=(2, 2, 2, 1.3, 1.3, 0.9), el_size=(0.85, 0.9, 0.85, 1.1, 1.12, 0.95),
-                   clusters=3, lean=0.15, tag="_reeds", bend=0.06, band_px=18)
-    return _cover(tid, [(r, "foliage_reeds")], "common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge")
+    parts, at_r, at_b = herbs.reeds(rng, 38, 0.55)
+    out = _cover(tid, [((parts["reeds"], at_r), "foliage_reeds"), ((parts["grass"], at_b), "foliage_grass")],
+                 "common reed: 38 stems, 1.2 to 2.3 m, each a real stem with alternate arching leaves, most with a nodding plume built of separate tufts, "
+                 "some of last year's dead straw-coloured stems, and two bulrushes. For the water's edge: the stems go on 0.3 m below z = 0")
+    return out
 
 
 def build_lily_pads_a(seed=1, tid="lily_pads_a"):

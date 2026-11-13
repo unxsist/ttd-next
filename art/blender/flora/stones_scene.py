@@ -199,7 +199,15 @@ VIEWS = {  # name: (shot, target (u, v, z), samples)
     "bank_near": ("near", (1.2, -4.4, 0.8), 128),
     "bank_macro": ("macro", (-0.2, -4.3, 0.9), 128),
     "big_near": ("near", (-6.8, 6.0, 0.3), 128),
+    "a2_macro": ("macro", (2.9, 7.2, 0.15), 128),              # rock_a2 in the water: its cobbles lie against it, not in it
+    "fresh_macro": ("macro", (6.6, -1.6, 0.7), 128),           # rock_b3 on the bank: the broken face and the piece at its foot
+    "outcrop_near": ("near", (11.5, -6.2, 0.6), 128),          # rock_c3 on the bank: the bedding
+    "outcrop_macro": ("macro", (11.5, -6.2, 0.5), 128),
+    "collar_close": ((6.0, 85.0, 4.0, 28.0), (-0.3, -4.9, 0.45), 128),   # the seed heads in rock_b's collar from 6 m
+    "reeds_near": ("near", (-3.2, 2.6, 1.0), 128),
+    "reeds_macro": ("macro", (-3.2, 2.6, 1.2), 128),
 }
+REEDS_FIXED = [(-3.2, 2.6), (-2.2, 2.9), (-4.1, 2.3)]          # a stand of reeds at the near edge, for the two reed views
 
 
 def main():
@@ -255,6 +263,9 @@ def main():
                 continue
             x, y = xy(u, v0)
             fl.place(cover["reeds_clump_a"], x, y, rng.uniform(0, 6.28), rng.uniform(0.75, 1.1), min(0.0, float(height(np.array([x]), np.array([y]))[0])) + 0.0)
+    for u, v0 in REEDS_FIXED:
+        x, y = xy(u, v0)
+        fl.place(cover["reeds_clump_a"], x, y, u * 1.3, 1.0, min(0.0, float(height(np.array([x]), np.array([y]))[0])))
     scene.ground(size=150.0, step=0.4, bed=bed, height=height)
     water()
     print(f"scene built in {time.time() - t0:.0f} s")

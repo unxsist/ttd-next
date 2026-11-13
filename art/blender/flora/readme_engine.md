@@ -18,8 +18,9 @@ The same slot name always carries the same texture, so one material instance per
 
 **Nothing in this set has an opacity mask**, ground cover included. Textures carry no alpha, and the vertex colour alpha
 is wind, not opacity. Ground cover is one mesh per clump with one slot per photographed sheet: grass blades, dock leaves
-and lily pads are one outline polygon each, like the tree leaves; flowering stems, seed heads and reeds are cut into
-bands of small quads that follow the real shape of the stem, its side leaves and its flower heads.
+and lily pads are one outline polygon each, like the tree leaves; flowering stems are cut into bands of small quads
+that follow the real shape of the stem, its side leaves and its flower heads; grass seed heads and reeds are grown
+stems (thin three-sided tubes) with separate spikelets and plume tufts.
 
 ### Vertex data
 
@@ -67,6 +68,10 @@ re-parents to `M_Asset` either way). The files are large (57 meshes, about 850 M
 is 72 MB) because every vertex carries float colour, tangents and two UV sets: allow for a long first import.
 Ground cover was last exported and the hedges on 2026-11-13 (trees and bushes): anything
 imported earlier needs `import_assets.py hedge_ grass_tuft flowers_patch reeds_clump lily_pads --force`.
+**Re-exported on 2026-11-13:** all nine `rock_*` with their `_collar` meshes, `grass_tuft_b` and `reeds_clump_a`:
+`import_assets.py rock_ grass_tuft_b reeds_clump_a --force`. `reeds_clump_a` now has two slots (`foliage_reeds`,
+`foliage_grass`) and 13,600 triangles (it had one slot and 3,300); its stems, like the seed heads' in `grass_tuft_b` and
+the collars, go on 0.3 m below z = 0, so in water they reach the bed of the shallows.
 
 ### The stones (`rock_*`)
 
@@ -78,9 +83,8 @@ imported earlier needs `import_assets.py hedge_ grass_tuft flowers_patch reeds_c
   instance already carries "near water", driving it from the height above the water surface instead is all it needs.
 - **`<id>_collar`** (slot `foliage_grass`, vertex colour and sway as the grass tufts, no shadow) is the long grass round
   a stone on land. Spawn it at the stone's transform when the placement is not on water. It is in the sidecar under
-  `land_only_parts`, which nothing reads yet.
-- Variants: `rock_a2`, `rock_a3`, `rock_b2`, `rock_b3`, `rock_c2`, `rock_c3` are exported and waiting for registry lines
-  and a choice in the map generator; until then only `rock_a`, `rock_b`, `rock_c` are placed.
+  `land_only_parts` (read by `WbObjects.cpp` since 850f79b).
+- Variants `rock_a2`, `rock_a3`, `rock_b2`, `rock_b3`, `rock_c2`, `rock_c3` are in the registry and on the map since 850f79b.
 
 ### Shading foliage
 

@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.5975,
-   -1.4331,
-   -0.0017
+   -1.6801,
+   -1.3283,
+   -0.3002
   ],
   "max": [
-   1.8722,
-   1.262,
-   0.882
+   1.74,
+   1.4798,
+   0.7961
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 3630,
+ "tris": 3721,
  "materials": [
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 854064,
+ "bytes": 812052,
  "problems": [],
  "notes": "The longer grass that stands round rock_b where nobody mows: real grass blades and a few seed heads as opaque cut geometry, on the stone's own origin. LAND ONLY: show it when the stone stands on the ground, never when it stands in water. Not in the stone's parts list (the engine would spawn it in the river too): it is listed under land_only_parts in rock_b.json. Vertex colour RGB multiplies base colour, A = sway (0 at the root). Cast no shadow.",
  "part_of": "rock_b",

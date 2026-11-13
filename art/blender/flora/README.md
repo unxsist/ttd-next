@@ -19,6 +19,7 @@ art/2d/flora/run_jobs.sh                                                    # th
 | `scene.py` | The review ground (photographic grass textures on uneven ground) and the game-camera shots on it |
 | `family.py` | The family shot |
 | `stones.py` | The stones (`rock_a`, `_b`, `_c` and their variants `2`, `3`, with their land-only grass collars): its own entry point, because every stone bakes its own textures. `tools/buildpc/bl.sh flora art/blender/flora/stones.py` builds and exports all nine (about 7 minutes) |
+| `herbs.py` | Grass seed heads and reeds as grown plants: a thin tube for the stem, branches, and every spikelet or plume tuft its own small piece cut from the photograph. Used by `grass_tuft_b`, `reeds_clump_a` and the stones' collars |
 | `stones_scene.py` | Where the stones live: a shallow river below a weir and its grassy bank; the stones' review renders |
 | `dev.py`, `build_all.py` | Iteration and the full rebuild |
 

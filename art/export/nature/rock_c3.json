@@ -5,37 +5,37 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.9608,
-   -1.4405,
-   -0.6001
+   -1.9681,
+   -1.4861,
+   -0.6
   ],
   "max": [
-   1.9617,
-   1.4404,
-   0.8705
+   1.9676,
+   1.4861,
+   0.8739
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 38000,
+ "tris": 40000,
  "materials": [
   "m_stone_rubble"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 20167732,
+ "bytes": 19675684,
  "problems": [],
- "notes": "A low outcrop: three humps of the country rock showing through the ground, the highest 0.85 m. One local stone, a grey-buff gritstone, river-worn: lichen on the dry tops, moss and soil in the hollows and creases, a darker damp foot (all in the textures; no vertex colour). THE WATER LINE IS LOCAL z = 0: the engine stands a water object with its origin at the water surface, so in water everything below z = 0 is under water (the mesh goes on down 0.60 m and is dark and green there) and on land z = 0 is the ground. No water line is painted: when the instance stands in water, darken and gloss the stone below about local z = +0.10 m (the wet band) from the engine's water height. Any rotation. Weathering class rubble (slot m_stone_rubble), mask in <id>_wmask.png; suggested age 0.35, as lichen and moss are already in the albedo.",
+ "notes": "A low outcrop: three humps of the country rock showing through the ground, the highest 0.85 m, with its bedding weathered out in broken lines that dip gently. One local stone, a grey-buff gritstone, river-worn: lichen on the dry tops, moss and soil in the hollows and creases, a darker damp foot (all in the textures; no vertex colour). THE WATER LINE IS LOCAL z = 0: the engine stands a water object with its origin at the water surface, so in water everything below z = 0 is under water (the mesh goes on down 0.60 m and is dark and green there) and on land z = 0 is the ground. No water line is painted: when the instance stands in water, darken and gloss the stone below about local z = +0.10 m (the wet band) from the engine's water height. Any rotation. Weathering class rubble (slot m_stone_rubble), mask in <id>_wmask.png; suggested age 0.35, as lichen and moss are already in the albedo.",
  "wmask": {
   "file": "rock_c3_wmask.png",
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 68.8,
-  "coverage": 0.485,
-  "area_m2": 26.88,
+  "px_per_m": 62.9,
+  "coverage": 0.425,
+  "area_m2": 28.19,
   "borrowed_faces": 0,
-  "seconds": 14.2,
+  "seconds": 1.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -48,10 +48,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.134,
-   0.013,
-   0.035,
-   0.633
+   0.151,
+   0.032,
+   0.034,
+   0.611
   ]
  },
  "species": "gritstone",

@@ -43,7 +43,7 @@ LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 class Stone:
     """A rounded irregular polytope in its own frame: axes (a, b, c) half-sizes, centre, yaw and tilt."""
 
-    def __init__(self, rng, centre, axes, yaw=0.0, tilt=0.0, planes=13, worn=0.15, flat_top=0.0, hollows=2, crack=0.0, split=0.0):
+    def __init__(self, rng, centre, axes, yaw=0.0, tilt=0.0, planes=13, worn=0.15, flat_top=0.0, hollows=2, crack=0.0, split=0.0, fresh=0.0):
         self.c = np.asarray(centre, np.float64)
         self.ax = np.asarray(axes, np.float64)
         s = float(self.ax.min())
@@ -81,10 +81,33 @@ class Stone:
         if crack or split:                                    # a joint the frost has found: a groove, or the stone in two
             cn = fl.nrm(np.array([rng.normal(), rng.normal(), rng.normal() * 0.35]))
             self.crack = (cn, rng.uniform(-0.25, 0.25) * s, crack, split)
+        self.fresh = None
+        if fresh:                                             # a face the frost broke off not long ago: flat, sharp-edged, clean
+            a_ = rng.uniform(0, 6.28)
+            fn = fl.nrm(np.array([math.cos(a_), math.sin(a_), rng.uniform(0.15, 0.45)]))
+            fsup = ((np.abs(fn) * self.ax) ** 1.5).sum() ** (1.0 / 1.5)
+            self.fresh = (fn, fsup * fresh)
         e = self.ax * 1.12 + 0.12 * s
         corners = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * e
         w = corners @ self.R.T + self.c
         self.lo, self.hi = w.min(0), w.max(0)
+
+    def move(self, delta):
+        delta = np.asarray(delta, np.float64)
+        self.c = self.c + delta
+        self.lo = self.lo + delta
+        self.hi = self.hi + delta
+
+    def fresh_dist(self, P):
+        """Signed distance to the broken face's plane (negative inside the stone), with the unevenness of a real fracture."""
+        q = (P - self.c) @ self.R
+        fn, fh = self.fresh
+        s = self.s
+        return q @ fn - fh + 0.030 * s * self.nz.perlin((q * (2.1 / s) + 71.0).astype(np.float32)) + 0.008 * s * self.nz.perlin((q * (9.0 / s) + 5.0).astype(np.float32))
+
+    def fresh_world(self):
+        """The broken face's outward direction in world space."""
+        return self.R @ self.fresh[0]
 
     def field(self, P, voxel):
         q = (P - self.c) @ self.R
@@ -106,13 +129,16 @@ class Stone:
                 d = np.maximum(d, split * s - np.abs(pd))     # a gap right through
             else:
                 d = d + groove * voxel * 2.6 * np.exp(-(pd / (1.3 * voxel)) ** 2)
+        if self.fresh is not None:
+            d = np.maximum(d, self.fresh_dist(P))             # a hard cut: the arris of a fresh break is sharp
         return d
 
 
 class Cluster:
-    def __init__(self, stones, sink):
+    def __init__(self, stones, sink, bedding=None):
         self.stones = stones
         self.sink = sink
+        self.bedding = bedding                                 # (normal, [offsets along it], noise): the beds of an outcrop
         self.lo = np.min([s.lo for s in stones], 0)
         self.hi = np.max([s.hi for s in stones], 0)
         self.lo[2] = -sink - 0.05
@@ -132,6 +158,20 @@ class Cluster:
                 ii[dd < cur] = i
                 idx[m] = ii
             d[m] = np.minimum(cur, dd)
+        if self.bedding is not None:
+            # Bedding planes: where a softer bed has weathered back there is a narrow groove, and the bed above stands a
+            # centimetre or two proud. All the humps of an outcrop share the dip. The grooves come and go along their length,
+            # so this never reads as courses of masonry.
+            bn, offs, nz = self.bedding
+            t = P @ bn
+            along = nz.perlin((P * 1.3 + 9.0).astype(np.float32))
+            g = np.zeros(len(P))
+            ledge = np.zeros(len(P))
+            for k, o in enumerate(offs):
+                on = np.clip(0.55 + 1.6 * nz.perlin((P * 0.9 + 17.0 * (k + 1)).astype(np.float32)), 0.0, 1.0)
+                g = np.maximum(g, on * np.exp(-((t - o) / (1.25 * voxel)) ** 2))
+                ledge = ledge + (0.5 + 0.5 * np.tanh((t - o) / (1.5 * voxel))) * (1.0 if k % 2 else -1.0)
+            d = d + 2.0 * voxel * g + 0.7 * voxel * ledge * (0.6 + 0.4 * along)
         d = np.maximum(d, -(P[:, 2] + self.sink))             # cut level below: nobody sees under the ground
         return (d, idx) if index else d
 
@@ -169,36 +209,67 @@ def _cobbles(rng, n, r0, r1, size, around=(0.0, 0.0), side=None):
     return out
 
 
+def _against(big, small_stones, rng, overlap=0.25):
+    """Moves each small stone out from the big ones until it lies against them and not in them: at most `overlap` of its own
+    size inside. A cobble sunk halfway into a boulder's flank reads as a growth with a hole beside it."""
+    for st in small_stones:
+        for _ in range(8):
+            p = np.array([[st.c[0], st.c[1], 0.02]])
+            d = min(float(b.field(p, 0.02)[0]) for b in big)
+            want = st.s * (1.0 - overlap)
+            if d >= want:
+                break
+            c0 = np.mean([b.c[:2] for b in big], 0)
+            out = st.c[:2] - c0
+            n = float(np.linalg.norm(out))
+            out = out / n if n > 1e-6 else np.array([1.0, 0.0])
+            st.move((out[0] * (want - d + 0.01), out[1] * (want - d + 0.01), 0.0))
+    return small_stones
+
+
 # what each id is. Footprints follow the first set's (about 1.0 x 0.7, 2.5 x 1.8 and 3.6 x 2.8 m), so the map's placements hold.
 def layout(aid, rng):
     if aid.startswith("rock_a"):                              # one stone you could step on, and what lies against it
         v = aid[6:]
         top = {"": 0.30, "2": 0.24, "3": 0.36}[v]
         st = [_stone(rng, 0.0, 0.0, 0.45, 0.32, top, 0.4, flat_top=0.72 if v != "3" else 0.0, hollows=1, worn=0.14, tilt=rng.normal(0, 0.06))]
-        st += _cobbles(rng, {"": 2, "2": 3, "3": 1}[v], 0.36, 0.5, (0.09, 0.16), side=rng.uniform(0, 6.28))
+        st += _against(st[:1], _cobbles(rng, {"": 2, "2": 2, "3": 1}[v], 0.42, 0.6, (0.09, 0.15), side=rng.uniform(0, 6.28)), rng, overlap=0.1)
         return Cluster(st, 0.32), 0.012, 12000, 1024
     if aid.startswith("rock_b"):                              # a boulder with a smaller one against it
         v = aid[6:]
         ang = rng.uniform(0, 6.28)
-        st = [_stone(rng, -0.25, 0.0, 0.82, 0.62, {"": 0.82, "2": 0.66, "3": 0.95}[v], 0.34, hollows=3, crack=1.0 if v == "2" else 0.0, tilt=rng.normal(0, 0.1))]
-        st.append(_stone(rng, 0.78, 0.25 * math.sin(ang), 0.42, 0.34, {"": 0.40, "2": 0.48, "3": 0.30}[v], 0.38, hollows=1, tilt=rng.normal(0, 0.15)))
-        if v != "3":
+        main = _stone(rng, -0.25, 0.0, 0.82, 0.62, {"": 0.82, "2": 0.66, "3": 0.95}[v], 0.34, hollows=3 if v != "3" else 2, crack=1.0 if v == "2" else 0.0,
+                      tilt=rng.normal(0, 0.1), fresh=0.56 if v == "3" else 0.0)
+        st = [main]
+        if v == "3":
+            # the tall one lost a slab to the frost: a flat clean face, and the piece that came off lying at its foot, still angular
+            fw = main.fresh_world()
+            fx, fy = fl.nrm(np.array([fw[0], fw[1]]))
+            st.append(_stone(rng, main.c[0] + fx * 0.95, main.c[1] + fy * 0.95, 0.36, 0.24, 0.22, 0.3, hollows=0, planes=7, worn=0.045, tilt=rng.normal(0, 0.2)))
+            st.append(_stone(rng, main.c[0] - fx * 0.75 + fy * 0.3, main.c[1] - fy * 0.75 - fx * 0.3, 0.34, 0.28, 0.28, 0.4, hollows=1, tilt=rng.normal(0, 0.15)))
+        else:
+            st.append(_stone(rng, 0.78, 0.25 * math.sin(ang), 0.42, 0.34, {"": 0.40, "2": 0.48}[v], 0.38, hollows=1, tilt=rng.normal(0, 0.15)))
             st.append(_stone(rng, 0.25, -0.62, 0.28, 0.22, 0.2, 0.4, hollows=0, planes=9, worn=0.16))
-        st += _cobbles(rng, 3, 0.85, 1.1, (0.1, 0.2), side=ang)
+        st += _against(st[:1], _cobbles(rng, 3, 0.95, 1.2, (0.1, 0.2), side=ang), rng)
         return Cluster(st, 0.5), 0.016, 26000, 2048
     v = aid[6:]
     if v == "3":                                              # a low outcrop: the country rock showing through the turf in three humps
-        st = [_stone(rng, -0.95, 0.1, 0.85, 0.7, 0.62, 0.55, hollows=2, tilt=0.12, crack=1.0),
-              _stone(rng, 0.45, -0.15, 0.95, 0.72, 0.85, 0.5, hollows=3, tilt=-0.1),
-              _stone(rng, 1.35, 0.55, 0.5, 0.42, 0.4, 0.55, hollows=1)]
-        st += _cobbles(rng, 3, 0.6, 1.5, (0.1, 0.22))
-        return Cluster(st, 0.6), 0.02, 38000, 2048
+        # (few hollows here: where a hollow's rim crossed a bed it left a thin overhanging lip that the bake could not reach)
+        st = [_stone(rng, -0.95, 0.1, 0.85, 0.7, 0.62, 0.55, hollows=1, tilt=0.12),
+              _stone(rng, 0.45, -0.15, 0.95, 0.72, 0.85, 0.5, hollows=0, tilt=-0.1),
+              _stone(rng, 1.35, 0.55, 0.5, 0.42, 0.4, 0.55, hollows=0)]
+        st += _against(st[:3], _cobbles(rng, 3, 0.9, 1.7, (0.1, 0.22)), rng)
+        # it is bedded: the same beds run through all three humps, dipping gently
+        dip, az = math.radians(rng.uniform(13, 20)), rng.uniform(0, 6.28)
+        bn = np.array([math.sin(dip) * math.cos(az), math.sin(dip) * math.sin(az), math.cos(dip)])
+        offs = np.cumsum(rng.uniform(0.11, 0.24, 6)) - 0.12
+        return Cluster(st, 0.6, bedding=(bn, offs, sdf.Noise(int(rng.integers(1, 10 ** 6))))), 0.018, 40000, 2048
     # a great boulder, half buried, with a companion and the small stones the floods have left in its lee
     st = [_stone(rng, -0.2, 0.0, 1.42, 1.06, {"": 1.08, "2": 1.24}[v], 0.4, hollows=4, planes=15, split=0.035 if v == "2" else 0.0,
                  crack=0.0 if v == "2" else 1.0, tilt=rng.normal(0, 0.08))]
     ang = rng.uniform(0, 6.28)
     st.append(_stone(rng, 1.28 * math.cos(ang) - 0.2, 0.95 * math.sin(ang), 0.5, 0.4, 0.42, 0.4, hollows=1, tilt=rng.normal(0, 0.15)))
-    st += _cobbles(rng, 4, 1.25, 1.6, (0.12, 0.26), around=(-0.2, 0.0), side=ang + 0.8)
+    st += _against(st[:1], _cobbles(rng, 4, 1.35, 1.7, (0.12, 0.26), around=(-0.2, 0.0), side=ang + 0.8), rng)
     return Cluster(st, 0.6), 0.02, 40000, 2048
 
 
@@ -210,10 +281,10 @@ WHAT = {
     "rock_a3": "a rounder stone about 0.9 m long standing 0.36 m, with one cobble",
     "rock_b": "a boulder about 1.7 m long and 0.8 m high with a smaller one against it and cobbles in its lee",
     "rock_b2": "a lower boulder with a frost crack, a second stone and cobbles",
-    "rock_b3": "a taller boulder, nearly a metre, with one low companion",
+    "rock_b3": "a taller boulder, nearly a metre, that the frost has split a slab off: one flat, clean, sharp-edged face, the angular piece lying at its foot",
     "rock_c": "a great half-buried boulder, 2.9 m long and about 1.2 m high, with a companion stone and cobbles",
     "rock_c2": "a great boulder split in two by frost, about 1.4 m high, with a companion stone and cobbles",
-    "rock_c3": "a low outcrop: three humps of the country rock showing through the ground, the highest 0.85 m",
+    "rock_c3": "a low outcrop: three humps of the country rock showing through the ground, the highest 0.85 m, with its bedding weathered out in broken lines that dip gently",
 }
 
 
@@ -291,7 +362,7 @@ def source_material(grit, lichen):
         return x.outputs[0]
 
     lich, moss, soil, damp = attr("m1")
-    tone, bleach, _b, _a = attr("m2")
+    tone, bleach, fresh, _a = attr("m2")
     stone = _box_image(nt, co, grit["albedo"], grit["tile_m"])
     stone_h = _box_image(nt, co, grit["height"], grit["tile_m"], True)
     lic = _box_image(nt, co, lichen["albedo"], lichen["tile_m"])
@@ -302,13 +373,18 @@ def source_material(grit, lichen):
     mos_h = _box_image(nt, co, os.path.join(LIB, mo["files"]["height"]), mo["covers_m"][0], True)
 
     big_h = _box_image(nt, co, grit["height"], grit["tile_m"] * 3.1, True)
+    rot = nt.nodes.new("ShaderNodeMapping")                    # and once more, larger still and turned, so the relief has no one grain size
+    rot.inputs["Rotation"].default_value = (0.5, 0.9, 0.35)
+    rot.inputs["Location"].default_value = (0.37, 0.11, 0.53)
+    nt.links.new(co, rot.inputs["Vector"])
+    huge_h = _box_image(nt, rot.outputs["Vector"], grit["height"], grit["tile_m"] * 7.3, True, blend=0.4)
     tn = nt.nodes.new("ShaderNodeCombineColor")
     for s_ in ("Red", "Green", "Blue"):
         nt.links.new(tone, tn.inputs[s_])
     col = mix(stone, tn.outputs["Color"], 1.0, "MULTIPLY")                  # each stone its own tone, darker low down
     col = mix(col, (1.10, 1.0, 0.86, 1.0), 1.0, "MULTIPLY")                 # the bridges' grey-buff: the photograph is a little cold
     bt = nt.nodes.new("ShaderNodeCombineColor")                             # broad blotches of tone from the photograph's relief at 3x
-    blot = maths("ADD", 0.78, maths("MULTIPLY", big_h, 0.44))
+    blot = maths("ADD", 0.70, maths("ADD", maths("MULTIPLY", big_h, 0.26), maths("MULTIPLY", huge_h, 0.34)))
     for s_ in ("Red", "Green", "Blue"):
         nt.links.new(blot, bt.inputs[s_])
     col = mix(col, bt.outputs["Color"], 1.0, "MULTIPLY")
@@ -325,14 +401,16 @@ def source_material(grit, lichen):
     msel.inputs["From Max"].default_value = 0.60
     nt.links.new(maths("ADD", moss, maths("MULTIPLY", maths("SUBTRACT", mos_h, 0.5), 0.5)), msel.inputs["Value"])
     col = mix(col, mix(mos, (0.50, 0.56, 0.40, 1.0), 1.0, "MULTIPLY"), msel.outputs["Result"])
-    col = mix(col, (0.085, 0.066, 0.045, 1.0), maths("MULTIPLY", soil, 0.85))                 # soil in the hollows
+    col = mix(col, (0.17, 0.135, 0.095, 1.0), maths("MULTIPLY", soil, 0.8))                   # soil in the hollows (earth, not a black hole)
+    # a freshly broken face: the stone as it is inside, paler and warmer, with nothing growing on it yet
+    col = mix(col, mix(stone, (1.30, 1.17, 0.98, 1.0), 1.0, "MULTIPLY"), fresh)
     col = mix(col, mix(col, (0.36, 0.40, 0.25, 1.0), 1.0, "MULTIPLY"), damp)                 # the damp foot; below the line, dark and green
     nt.links.new(col, bsdf.inputs["Base Color"])
     rough = maths("ADD", 0.86, maths("MULTIPLY", msel.outputs["Result"], 0.08))
     nt.links.new(maths("SUBTRACT", rough, maths("MULTIPLY", damp, 0.12)), bsdf.inputs["Roughness"])
     # relief: the stone's grain and pits, the lichen's crust, the moss cushions
     hgt = maths("ADD", maths("MULTIPLY", stone_h, 1.0), maths("MULTIPLY", lsel.outputs["Result"], maths("MULTIPLY", lic_h, 0.5)))
-    hgt = maths("ADD", hgt, maths("MULTIPLY", big_h, 3.0))
+    hgt = maths("ADD", hgt, maths("ADD", maths("MULTIPLY", big_h, 1.5), maths("MULTIPLY", huge_h, 2.4)))
     hgt = maths("ADD", hgt, maths("MULTIPLY", msel.outputs["Result"], maths("ADD", maths("MULTIPLY", mos_h, 1.6), 0.6)))
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 1.0
@@ -380,15 +458,21 @@ def paint_masks(high, cl, rng, voxel):
     moss = np.clip(moss * (1.0 + 0.7 * n2 + 0.5 * n1), 0.0, 1.0) * sm(-0.02, 0.03, z)
     soil = sm(0.5, 0.85, occ) * sm(0.45, 0.85, up) * sm(0.02, 0.06, z)
     damp = np.maximum(0.55 * sm(0.16, 0.0, z + 0.03 * n2), sm(0.02, -0.06, z))                 # a darker foot; below the line, dark
+    fresh = np.zeros(len(P))
+    for i, st in enumerate(cl.stones):                         # the broken face: where the surface lies on the fracture plane
+        if st.fresh is not None:
+            own = idx == i
+            fresh[own] = sm(1.6 * voxel, 0.4 * voxel, np.abs(st.fresh_dist(P[own]))) * sm(-0.02, 0.05, z[own])
+    lich, moss, soil = lich * (1.0 - fresh), moss * (1.0 - fresh), soil * (1.0 - fresh)
     m1 = np.stack([lich, moss, soil, damp], 1)
     stone_tone = np.random.default_rng(int(rng.integers(1, 10 ** 6))).uniform(0.74, 1.0, len(cl.stones))[idx]
-    tone = stone_tone * (0.66 + 0.34 * sm(0.0, 0.55, rel)) * (1.0 - 0.45 * sm(0.3, 0.95, occ)) * (1.0 + 0.14 * n1 + 0.05 * n2)
-    bleach = sm(0.3, 0.9, up) * sm(0.45, 0.95, rel) * (1.0 - occ)
-    m2 = np.stack([np.clip(tone, 0.0, 1.0), bleach, np.zeros_like(tone), np.ones_like(tone)], 1)
+    tone = stone_tone * (0.66 + 0.34 * sm(0.0, 0.55, rel)) * (1.0 - 0.30 * sm(0.3, 0.95, occ)) * (1.0 + 0.14 * n1 + 0.05 * n2)
+    bleach = sm(0.3, 0.9, up) * sm(0.45, 0.95, rel) * (1.0 - occ) * (1.0 - fresh)
+    m2 = np.stack([np.clip(tone, 0.0, 1.0), bleach, fresh, np.ones_like(tone)], 1)
     for name, a in (("m1", m1), ("m2", m2)):
         ca = high.data.color_attributes.new(name, "FLOAT_COLOR", "POINT")
         ca.data.foreach_set("color", np.ascontiguousarray(a, np.float32).ravel())
-    return {"lichen": float(lich.mean()), "moss": float(moss.mean())}
+    return {"lichen": float(lich.mean()), "moss": float(moss.mean()), "fresh": float(fresh.mean())}
 
 
 # ================================================================ build, bake, export
@@ -427,7 +511,7 @@ def build(aid, seed=None):
     bake._prepare_scene(True)
     out_dir = os.path.join(WORK, "rocks")
     os.makedirs(out_dir, exist_ok=True)
-    ex, ray = 2.0 * voxel, 5.0 * voxel
+    ex, ray = 2.0 * voxel, 9.0 * voxel                         # a long ray: a short one leaves black texels under a ledge
     paths = {k: os.path.join(out_dir, f"{aid}_{k}.png") for k in ("albedo", "normal", "orm")}
     import hashlib
     key = hashlib.sha1(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:16] + f":{aid}:{seed or SEEDS[aid]}:{tris}:{size}:{len(low.data.vertices)}"
@@ -450,7 +534,7 @@ def build(aid, seed=None):
     low.data.materials.append(export.pbr_material("m_stone_rubble", paths["albedo"], paths["normal"], paths["orm"], 0.88))
     lo, hi = shapes.bounds([low])
     print(f"{aid}: {len(cl.stones)} stones, {hi.x - lo.x:.2f} x {hi.y - lo.y:.2f} m, {hi.z:.2f} m above the line, {-lo.z:.2f} m below; "
-          f"{shapes.tri_count(low)} tris, {size} px at {st['px_per_m']:.0f} px/m, lichen {stats['lichen']:.2f}, moss {stats['moss']:.2f}, {time.time() - t0:.0f} s")
+          f"{shapes.tri_count(low)} tris, {size} px at {st['px_per_m']:.0f} px/m, lichen {stats['lichen']:.2f}, moss {stats['moss']:.2f}, fresh {stats['fresh']:.3f}, {time.time() - t0:.0f} s")
     return {"id": aid, "mesh": low, "cluster": cl, "voxel": voxel, "height": float(hi.z), "size": (float(hi.x - lo.x), float(hi.y - lo.y))}
 
 
@@ -478,11 +562,10 @@ def build_collar(rock, seed=1):
     at = small._sheet_atlas("blades_grass", small.BLADES, F["stations"], F["blade"], "_blades")
     arr = fl.leaf_mesh(sites, at, F, rng, small._Centre(), None)
     parts = [(arr, fl.leaf_material("foliage_grass", at, rough=0.55, through=0.4))]
+    import herbs
     nh = max(2, int(len(P) / 26))
     pick = rng.choice(len(P), nh, replace=False)
-    hs = {k: (v[pick] if hasattr(v, "__len__") else v) for k, v in sites.items()}
-    Fh = dict(small.STEMS, size=0.8, tone=small.HEAD_TONE)
-    heads = fl.stem_mesh(hs, fl.cut_pieces(small._sheet_atlas("blades_grass", small.HEADS, tag="_heads"), small.HEADS, band_px=12), Fh, rng)
+    heads, _at = herbs.seed_heads(rng, P[pick], heights=(0.5, 0.85))        # real stems with heads of separate spikelets, not cut-outs
     parts.append((heads, parts[0][1]))
     ob = fl.tri_mesh_multi(aid + "_collar", parts)
     print(f"{aid}_collar: {len(P)} blades, {nh} seed heads, {shapes.tri_count(ob)} tris")
@@ -523,16 +606,23 @@ def export_rock(rock, collar=None, variants=None):
 def main():
     only = [x for x in ARGS.get("only", "").split(",") if x]
     t00 = time.time()
-    done = []
+    done, failed = [], []
     for aid in IDS:
         if only and aid not in only:
             continue
         lib.reset()
-        rock = build(aid)
-        collar = build_collar(rock)
-        if "noexport" not in ARGS:
-            base = aid.rstrip("23")
-            export_rock(rock, collar, variants=[i for i in IDS if i != base and i.rstrip("23") == base] if aid == base else None)
+        try:
+            rock = build(aid)
+            collar = build_collar(rock)
+            if "noexport" not in ARGS:
+                base = aid.rstrip("23")
+                export_rock(rock, collar, variants=[i for i in IDS if i != base and i.rstrip("23") == base] if aid == base else None)
+        except Exception as e:  # noqa: BLE001  (one bad stone must not stop the rest)
+            import traceback
+            traceback.print_exc()
+            failed.append(aid)
+            print(f"== {aid}: FAILED {e!r}")
+            continue
         if "render" in ARGS:
             import scene
             objs = [rock["mesh"], collar["mesh"]]
@@ -542,6 +632,9 @@ def main():
         done.append(aid)
         print(f"== {aid}: done")
     print(f"stones: {len(done)} assets in {time.time() - t00:.0f} s: {done}")
+    if failed:
+        print(f"stones: FAILED {failed}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":

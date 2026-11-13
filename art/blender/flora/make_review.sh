@@ -23,6 +23,19 @@ if [[ "$1" == "stones" ]]; then   # make_review.sh stones [scene tag]: only the 
   one $st/scene_${t}_big_near.jpg stones_05_big_near
   one $st/scene_${t}_bank_near.jpg stones_06_bank_near
   one $st/scene_${t}_bank_macro.jpg stones_07_bank_macro
+  u="${3:-}"   # make_review.sh stones <first tag> <second-pass tag>: the frames of the second pass replace and add
+  if [[ -n "$u" ]]; then
+    for pair in river_far:01 river_mid:02 river_near:03 river_macro:04 big_near:05 bank_near:06 bank_macro:07; do
+      [[ -f $st/scene_${u}_${pair%%:*}.jpg ]] && one $st/scene_${u}_${pair%%:*}.jpg stones_${pair##*:}_${pair%%:*}
+    done
+    one $st/scene_${u}_a2_macro.jpg stones_08_a2_macro
+    one $st/scene_${u}_reeds_macro.jpg stones_09_reeds_macro
+    one $st/scene_${u}_reeds_near.jpg stones_10_reeds_near
+    one $st/scene_${u}_collar_close.jpg stones_11_collar_close
+    one $st/scene_${u}_fresh_macro.jpg stones_12_fresh_macro
+    one $st/scene_${u}_outcrop_macro.jpg stones_13_outcrop_macro
+    t="$u"
+  fi
   # the first set's stones in the engine (left) and these in my review river (right), at about the same distance
   # (the engine frame as it was at commit c067a5b, 2026-11-13 about 19:30: the frame in the working tree was re-shot after the map work cleared the pool)
   git show c067a5b:docs/review/ue-rail/sitefit/08_weir_mid_after.jpg > /tmp/_fl_s0.jpg

@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.4343,
-   -0.5571,
+   -0.4346,
+   -0.6531,
    -0.32
   ],
   "max": [
    0.4343,
-   0.5571,
+   0.6531,
    0.2443
   ]
  },
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 5428404,
+ "bytes": 4851188,
  "problems": [],
  "notes": "A low flat stone about 0.9 m long with three cobbles. One local stone, a grey-buff gritstone, river-worn: lichen on the dry tops, moss and soil in the hollows and creases, a darker damp foot (all in the textures; no vertex colour). THE WATER LINE IS LOCAL z = 0: the engine stands a water object with its origin at the water surface, so in water everything below z = 0 is under water (the mesh goes on down 0.32 m and is dark and green there) and on land z = 0 is the ground. No water line is painted: when the instance stands in water, darken and gloss the stone below about local z = +0.10 m (the wet band) from the engine's water height. Any rotation. Weathering class rubble (slot m_stone_rubble), mask in <id>_wmask.png; suggested age 0.35, as lichen and moss are already in the albedo.",
  "wmask": {
@@ -31,10 +31,10 @@
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 119.9,
-  "coverage": 0.571,
-  "area_m2": 2.6,
-  "borrowed_faces": 26,
+  "px_per_m": 120.5,
+  "coverage": 0.613,
+  "area_m2": 2.77,
+  "borrowed_faces": 0,
   "seconds": 0.6,
   "device": "GPU",
   "version": 9,
@@ -48,10 +48,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.174,
-   0.028,
-   0.039,
-   0.643
+   0.19,
+   0.026,
+   0.033,
+   0.631
   ]
  },
  "species": "gritstone",

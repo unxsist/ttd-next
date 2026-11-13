@@ -13,8 +13,11 @@ triangle table from the export sidecars). Verdicts are mine and are meant to be 
   3 hedge segments and 6 ground-cover clumps. Everything is opaque geometry: no alpha mask anywhere.
 - **Imports through the existing `import_assets.py` and `M_Foliage` unchanged.** What is worth changing in the engine
   is listed under "For the Unreal engineer", most important first: Nanite Preserve Area on foliage.
-- **Stones (added 2026-11-13, exported):** `rock_a`, `rock_b`, `rock_c` replaced by real river-worn stones, with two variants each
+- **Stones (added 2026-11-13, last exported):** `rock_a`, `rock_b`, `rock_c` replaced by real river-worn stones, with two variants each
   (`rock_a2`, `rock_a3`, ...) and a land-only grass collar per stone. See "The stones" below.
+- **Corrected after the first build in the engine:** `rock_a2`'s cobble no longer sits in its side; seed heads
+  (`grass_tuft_b`, the stones' collars) and `reeds_clump_a` are real stems with heads of separate spikelets instead of flat
+  cut-outs; `rock_b3` has a freshly broken face and `rock_c3` is bedded. See "Second pass" under "The stones".
 - **Not rebuilt:** `haystack_a`, `log_pile_a` are still the first set's files.
 - **Not tested in Unreal.** Every judgement below is from Cycles renders.
 
@@ -74,9 +77,11 @@ photographed leaf and textured from that photograph. My reasoning and what I mea
   triangle count on screen follows pixels, not the asset. This is a bet on Nanite and it has to be checked in the
   engine. The old oak (636,000) and the beech (700,000) are above the "few hundred thousand" the plan allowed: they
   are the first to thin if the engine struggles (`fine(k)` and the leaf counts in `species.py`).
-- **Ground cover the same way.** Grass blades and broad leaves are one outline polygon each. Flowering stems, seed
-  heads and reeds are too open for that, so each photographed stem is cut into bands of small quads that follow the
-  stem, its side leaves and its flower heads (100 to 150 triangles a stem). A first version used alpha-masked cards;
+- **Ground cover the same way.** Grass blades and broad leaves are one outline polygon each. Flowering stems
+  (`flowers_patch_*`) are too open for that, so each photographed stem is cut into bands of small quads that follow the
+  stem, its side leaves and its flower heads (100 to 150 triangles a stem). Grass seed heads and reeds were made that
+  way too at first; in the engine their flat edges showed close to, so they are now grown like the trees (`herbs.py`):
+  a thin tube for the stem, branches, and every spikelet or plume tuft its own small piece cut from the photograph. A first version used alpha-masked cards;
   the engine's foliage material does not read texture alpha, so they were replaced before anyone scattered them.
 - **Light decides where leaves are.** Leaf sites are binned into a grid and the sky is marched down through it; sites
   in the dark are shed. Crowns are therefore hollow inside and thicker on the outside, and that same value is the
@@ -109,10 +114,10 @@ Not yet = a viewer would notice.
 | `tree_apple_a`, `_b` (+ `_blossom`) | [far](tree_apple_a_01_far.jpg), [near](tree_apple_a_02_near.jpg), [bare](tree_apple_a_09_bare.jpg); [b](tree_apple_b_far_near.jpg) | **good** | An old orchard tree: short crooked leaning trunk, low spreading limbs, a mass of short spurs. The blossom is real flower clusters standing proud on the spur ends, in drifts bough by bough. Tells: over full summer leaves the blossom reads as partly out (thin the leaves in spring, see Seasons); from the far camera it is pale flecks, not a cloud. |
 | `hedge_8m_a`, `hedge_8m_b`, `hedge_gap_8m` | [a near](hedge_8m_a_01_near.jpg), [a bare](hedge_8m_a_09_bare.jpg); [b](hedge_8m_b_far_near.jpg); [gap near](hedge_gap_8m_01_near.jpg), [gap macro](hedge_gap_8m_02_macro.jpg), [gap bare](hedge_gap_8m_09_bare.jpg) | **good** | An old laid hawthorn hedge, not a box: leaning stems, an uneven top (1.5 to 2.9 m), a thin low stretch, brambles arching out, a 5 m thorn tree in `_b`, and in the gap a weathered five-bar gate dropped at the latch end. In winter a brown twiggy line. Tells: only two plain segments, so a long straight row has an 8 m rhythm (see the wide family shot); the foot is very open from close; and at 50,000 to 105,000 triangles per 8 m it is the asset to watch in the engine, because hedges cover the whole map (416 pieces). Fitted to the tile on the morning of the 13th: the first export was 3.5 m wide and hung 2.4 m over one end, which would have stood in lanes and gardens; it is now at most 1.3 m to either side of the line below head height and spans y = -3.9 to +4.2. |
 | `bush_a`, `bush_b`, `bush_c` (+ `_blossom`) | [a](bush_a_near_bare.jpg), [b](bush_b_near_bare.jpg), [c](bush_c_near_bare.jpg) | **good** | `bush_a` a rounded hawthorn bush on three stems, `bush_b` a sprawling bramble thicket with a low thorn in it (the thinnest of the three), `bush_c` a hawthorn in May with cream-white blossom. Same construction and the same tells as the hedge. |
-| `grass_tuft_a`, `grass_tuft_b` | [a](grass_tuft_a_near_macro.jpg), [b](grass_tuft_b_near_macro.jpg) | **good** | Real photographed blades as cut geometry, mixed heights, bent and creased; `_b` adds four kinds of seed head on stems, cut to their real shape. Thin for a clump on its own: they are meant to be scattered densely. |
+| `grass_tuft_a`, `grass_tuft_b` | [a](grass_tuft_a_near_macro.jpg), [b](grass_tuft_b_near_macro.jpg) | **good** | Real photographed blades as cut geometry, mixed heights, bent and creased; `_b` adds four kinds of seed head (Yorkshire fog, cocksfoot, rye-grass, meadow foxtail), each a real stem 1.6 to 2 mm thick with a head of separate spikelets. Thin for a clump on its own: they are meant to be scattered densely. The stems are hair-thin by nature, so beyond about 15 m only the heads show. |
 | `flowers_patch_a`, `flowers_patch_b` | [a](flowers_patch_a_near_macro.jpg), [b](flowers_patch_b_near_macro.jpg) | **good** from the game camera | Cow parsley, buttercups, campion and daisies; nettles with dock leaves. Each stem is a photograph of a real one cut to its shape (stem, side leaves, flower heads) in bands of small quads, so the plants are real and flat: they hold from above and at 30 m, show stepped edges at 12 m, and give themselves away edge-on. |
-| `reeds_clump_a`, `lily_pads_a` | [reeds](reeds_clump_a_near_macro.jpg), [lily](lily_pads_a_near_macro.jpg) | **good** | Common reed with purple plumes and a bulrush, 1.5 to 2.2 m, cut the same way; lily pads are cut leaves lying on the water (reviewed on grass: there is no water in my scene). |
-| `rock_a`, `rock_b`, `rock_c` and their variants `2`, `3` (+ `_collar`) | [in the river](stones_02_river_mid.jpg), [close](stones_04_river_macro.jpg), [on the bank](stones_06_bank_near.jpg) | **good**, in the river close to premium | Rounded, irregular, half-buried river boulders of one stone with lichen on the dry tops, moss in the creases and a darker foot; nothing stacked or bedded. In moving water with a wet band they could pass for a photograph from the game camera and from 30 m. Tells: every stone is the same kind of worn block, with no freshly broken face, no bedding lines and no quartz vein; from 12 m the surface relief is a little even, like hammered metal, in the shade; on land the stone is only as good as the ground it meets, and without its collar it stands bare on the ground texture. Under water nothing was judged: my review water is opaque. |
+| `reeds_clump_a`, `lily_pads_a` | [reeds](reeds_clump_a_near_macro.jpg), [lily](lily_pads_a_near_macro.jpg) | **good** | Common reed as a stand of 38 real stems, 1.2 to 2.3 m, with alternate arching leaves, nodding purple-brown plumes built of separate tufts, a few of last year's straw-coloured stems and two bulrushes ([in the water](stones_09_reeds_macro.jpg)). 13,600 triangles, four times the first version. Tells: the leaves are meadow-grass blades tinted grey-green (a reed's own are broader), and every clump is the same clump: 198 of them round the pond need the engine's rotation and scale to hide that. Lily pads are cut leaves lying on the water. |
+| `rock_a`, `rock_b`, `rock_c` and their variants `2`, `3` (+ `_collar`) | [in the river](stones_02_river_mid.jpg), [close](stones_04_river_macro.jpg), [on the bank](stones_06_bank_near.jpg) | **good**, in the river close to premium | Rounded, irregular, half-buried river boulders of one stone with lichen on the dry tops, moss in the creases and a darker foot; nothing stacked. In moving water with a wet band they could pass for a photograph from the game camera and from 30 m. Seven of the nine are still the same kind of worn block (`rock_b3` has a freshly broken face, `rock_c3` is bedded). Tells: no quartz vein, no iron staining; from 12 m the surface relief is a little even, like hammered metal, in the shade; on land the stone is only as good as the ground it meets, and without its collar it stands bare on the ground texture. Under water nothing was judged: my review water is opaque. |
 | `haystack_a`, `log_pile_a` | none | **not done** | Priority 7: not reached. The first set's files are still in the export folder. |
 
 ## The stones
@@ -138,12 +143,13 @@ foot. Baked into each asset's own albedo, normal and ORM (1024 px for `rock_a*`,
 
 | Id | What | Above the line | Footprint |
 |---|---|---|---|
-| `rock_a`, `rock_a2` | a low flat-topped stone you could step on, with cobbles | 0.24 to 0.30 m | about 1.0 x 1.2 m |
-| `rock_a3` | a rounder stone with one cobble | 0.37 m | 1.1 x 0.9 m |
-| `rock_b`, `rock_b2`, `rock_b3` | a boulder with a smaller one against it and cobbles in its lee (`_b2` has a frost crack) | 0.70 to 0.95 m | about 2.4 x 2.1 m |
-| `rock_c` | a great half-buried boulder with a frost crack and a companion (**was a 3.1 m monolith**) | 1.15 m | 3.7 x 3.6 m |
-| `rock_c2` | a great boulder split in two by frost | 1.27 m | 3.4 x 3.2 m |
-| `rock_c3` | a low outcrop: three humps of the country rock | 0.87 m | 3.9 x 2.9 m |
+| `rock_a`, `rock_a2` | a low flat-topped stone you could step on, with cobbles beside it | 0.24 to 0.30 m | about 1.0 x 1.3 m |
+| `rock_a3` | a rounder stone with one cobble | 0.37 m | 1.2 x 0.9 m |
+| `rock_b`, `rock_b2` | a boulder with a smaller one against it and cobbles in its lee (`_b2` has a frost crack) | 0.70 to 0.84 m | about 2.6 x 2.1 m |
+| `rock_b3` | a taller boulder the frost has split a slab off: one flat, clean, sharp-edged face, the angular piece lying at its foot | 0.95 m | 2.2 x 2.4 m |
+| `rock_c` | a great half-buried boulder with a frost crack and a companion (**was a 3.1 m monolith**) | 1.15 m | 3.9 x 3.6 m |
+| `rock_c2` | a great boulder split in two by frost | 1.27 m | 3.4 x 3.3 m |
+| `rock_c3` | a low outcrop: three humps of the country rock, its bedding weathered out in broken lines that dip gently | 0.87 m | 3.9 x 3.0 m |
 
 **In water and on land with one mesh.** The engine stands an object placed on water with its origin at the water surface
 (`WbObjects.cpp`), so local z = 0 is the water line in the river and the ground line on land. The mesh goes on down 0.3 to
@@ -154,16 +160,46 @@ What the engine has to add when an instance stands in water: darken and gloss th
 engine's own moss on north faces and damp by the water come on top. Suggested `age` 0.35: lichen and moss are already in
 the albedo.
 
-**For the map.** Six variant ids are exported and need a registry line each and a choice in the generator:
-`rock_a2`, `rock_a3`, `rock_b2`, `rock_b3`, `rock_c2`, `rock_c3`. And one thing to change: the ford's stepping stones are
-placed every 1.25 m as `rock_a` or `rock_c`. `rock_c` is a 3.7 m boulder, so about ten of them in a row make a wall
-across the ford (the first set's 3 m monoliths did the same). Stepping stones should be `rock_a` and `rock_a2` only:
-they are the flat-topped ones, made for it.
+**In the map** since 850f79b: all nine ids are in the registry and placed, and the ford is a line of `rock_a` and `rock_a2`,
+the flat-topped ones made for stepping on.
 
-**The grass collar** is its own mesh, `<id>_collar` (real blades and seed heads, 1,500 to 6,700 triangles), on the stone's
-origin, for land only. It is listed in the stone's sidecar under `land_only_parts`, not under `parts`, because the engine
-would otherwise spawn it in the river too. **The engine does not read `land_only_parts` yet**: until it does, stones on
-land stand bare in the ground texture.
+**The grass collar** is its own mesh, `<id>_collar` (real blades and seed heads on real stems), on the stone's origin, for
+land only. It is listed in the stone's sidecar under `land_only_parts`, not under `parts`, because the engine would
+otherwise spawn it in the river too. The engine reads `land_only_parts` since 850f79b.
+
+### Second pass (2026-11-13), after seeing them in the engine
+
+The plan's frames from the engine (`docs/review/ue-rail/sitefit/15_stones_ford.jpg` to `18_stones_field.jpg`) showed
+three faults, and I had named a fourth myself.
+
+![rock_a2 in the water: its cobble lies beside it](stones_08_a2_macro.jpg)
+![Reeds at the water's edge, from 12 m](stones_09_reeds_macro.jpg)
+![Reeds from 30 m](stones_10_reeds_near.jpg)
+![The seed heads in a collar, from 6 m](stones_11_collar_close.jpg)
+![rock_b3: the broken face and the piece at its foot](stones_12_fresh_macro.jpg)
+![rock_c3: the bedded outcrop](stones_13_outcrop_macro.jpg)
+
+1. **`rock_a2`'s satellite read as a hole in its side.** A cobble had been placed half inside the stone's flank: under the
+   engine's low sun the crease between them was a black notch. Cobbles are now moved out until they lie against a stone
+   and not in it (at most a tenth of their size overlapping on the small stones, a quarter on the boulders), on every
+   id, and the darkening in creases is weaker. Moving the cobbles out made the footprints a little larger (`rock_b` 2.7 m
+   and `rock_c` 3.9 m across, cobbles included; they were 2.5 and 3.7).
+2. **The collars' seed heads showed their card's edge.** They were flat cut-outs of the photographed heads. Each is now a
+   real stem (a three-sided tube 1.6 to 2 mm thick) with its head built of separate spikelets: an open panicle on
+   whorled branches, cocksfoot's clusters, a rye-grass spike with spikelets left and right, a foxtail's solid bottle
+   brush. The same in `grass_tuft_b`.
+3. **`reeds_clump_a` fell apart into small squares in the plumes.** The plume in the photograph is feathery: cut into
+   quads, the gaps between its branches became detached scraps. The clump is rebuilt as 38 grown stems (see the verdict
+   above), 13,600 triangles where there were 3,300. It now has two slots, `foliage_reeds` (stems and plumes) and
+   `foliage_grass` (leaves).
+4. **All one kind of worn block.** `rock_b3` now has a face the frost broke off not long ago (flat, sharp-edged, paler
+   and warmer than the weathered stone, nothing growing on it) with the angular slab lying at its foot, and `rock_c3`
+   is bedded: the same beds run through its three humps, dipping 13 to 20 degrees, as grooves that come and go.
+
+Still wrong after this pass: the bedding on `rock_c3` reads from the game camera in the river and is faint on land in
+flat light; the broken face on `rock_b3` is right in shape but not much paler than the rest; and the cow parsley of
+`flowers_patch_a`, which stands in front of every one of these frames, is still a flat cut-out with a stepped edge at
+12 m. It needs the same treatment the seed heads got.
 
 ## Triangles and sizes
 

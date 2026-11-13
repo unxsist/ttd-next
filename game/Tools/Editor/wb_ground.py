@@ -427,7 +427,7 @@ for (int L = 0; L < 4; L++)
                 else
                 {
                     // cereal: blue-green when young (each field sown on its own day), yellow-green as it turns, then the ripe photograph
-                    crop = lerp(dot(aD, LUM), aD, 1.45) * lerp(float3(0.80, 1.02, 1.06), float3(1.08, 1.06, 0.80), saturate(date * 0.8 + (n47 - 0.5) * 0.5));
+                    crop = lerp(dot(aD, LUM), aD, 1.22) * lerp(float3(0.82, 1.00, 1.04), float3(1.06, 1.04, 0.84), saturate(date * 0.8 + (n47 - 0.5) * 0.5));
                     if (ripe > 0.02)
                     {
                         float2 cvY = COVER[S_WHEAT_GOLD];
@@ -453,8 +453,10 @@ for (int L = 0; L < 4; L++)
         float cartC = abs(frac(across / 27.0 + date) - 0.5) * 27.0;
         float wheel = smoothstep(0.26, 0.10, abs(cartC - 0.7)) * smoothstep(0.25, 0.6, fn.noise(float2(along / 40.0, floor(across / 27.0 + date) + 7.0)));
         float headl = (1.0 - smoothstep(3.0, 6.5, edge + (n5 - 0.5) * 2.5)) * tHeadland;
-        lc *= 1.0 + (passTone * 0.075 + sin(landPh) * 0.04) * tLines + (tone - 0.5) * 0.34;
-        lc *= 1.0 - passJoin * 0.13 * tLines * lerp(0.35, 1.0, saturate(px * 14.0));
+        float fromAir = lerp(0.25, 1.0, saturate(px * 18.0 - 0.15));
+        lc *= 1.0 + (passTone * 0.075 * fromAir + sin(landPh) * 0.04) * tLines + (tone - 0.5) * 0.34;
+        lc *= 1.0 - passJoin * 0.13 * tLines * fromAir;
+        lc = lerp(lc, lerp(lc, soil, 0.45) * 0.8, standing * (1.0 - fromAir) * 0.55);           // close up, between the plants: soil and their shade
         lc = lerp(lc, soil * 0.92, wheel * 0.5 * covered * tLines);
         lc = lerp(lc, lc * float3(1.10, 1.07, 0.96) + 0.010, headl * 0.5);          // the headland: paler, trampled, thinner
         lc = lerp(lc, soil, covered * (1.0 - smoothstep(0.3, 1.4, edge + (n2 - 0.5) * 0.9)) * 0.7);       // the plough and the drill stop short of the boundary
@@ -672,7 +674,7 @@ col *= lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.84, 0.78), wetF * 0.5 * tWetDa
 // ================================================================ puddles: in ruts, yards and trodden places, more where it is low
 float pudMask = max(wxa.g, wxb.g * 0.9);
 float pudNeed = saturate(rutW * 0.8 + w2 * 0.5 + saturate(yardW) * 0.45 + settW * 0.10 + mudW * 0.4);
-float pudThr = 1.0 - pudNeed * (0.22 + 0.78 * saturate(wetF * 1.3 + 0.08)) * 0.52 * tPuddles;
+float pudThr = 1.0 - pudNeed * (0.18 + 0.82 * saturate(wetF * 1.3 + 0.04)) * 0.44 * tPuddles;
 float puddle = smoothstep(pudThr, pudThr + 0.16, pudMask) * step(0.02, pudNeed) * step(0.01, sd);
 float halo = smoothstep(pudThr - 0.38, pudThr + 0.06, pudMask) * step(0.02, pudNeed);
 col *= lerp(1.0, 0.58, halo * (1.0 - settW * 0.5));          // wet mud round the water
@@ -900,6 +902,7 @@ float2 m = float2(WP.x, -WP.y) * 0.01;
 int sl = LOOK[int(clamp(Look, 0.0, 7.0) + 0.5)];
 float2 cv = COVER[sl];
 float3 ground = TexD.SampleGrad(TexDSampler, float3(m / cv, float(sl)), ddx(m) / cv, ddy(m) / cv).rgb;
+if (sl == S_WHEAT_GREEN) { ground = lerp(dot(ground, LUM), ground, 1.22); }
 float ownL = clamp(dot(tex, LUM) / max(dot(texMean, LUM), 0.02), 0.55, 1.8);          // its own light and dark
 float3 ownHue = clamp(tex / max(texMean, 0.02), 0.4, 2.2) / ownL;                      // and how its hue differs from its average
 float3 leaf = ground * lerp(1.0, ownL, OwnColour) * lerp(float3(1.0, 1.0, 1.0), ownHue, OwnColour * 0.5)

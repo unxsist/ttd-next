@@ -326,7 +326,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			float Tall = bMeadow ? 0.26f : (bPasture ? 0.0f : (bGarden ? 0.0f : 0.11f * CoverSmooth(0.42f, 0.62f, N17 * 0.6f + N5 * 0.4f)));
 			Tall = FMath::Max3(Tall, 0.34f * Verge, 0.30f * NearWater * (bGarden ? 0.0f : 1.0f));
 			if (bPasture) { Tall = FMath::Max(Tall, 0.05f * CoverSmooth(0.72f, 0.82f, N5 * 0.6f + N2 * 0.4f)); }       // thistle clumps the stock leave
-			float Short = bMeadow ? 0.22f : (bPasture ? 0.05f * CoverSmooth(0.5f, 0.75f, N2) : (bGarden ? 0.06f : 0.14f));
+			// Tussocks come in drifts with clear turf between them, never sprinkled evenly.
+			const float Tussocky = CoverSmooth(0.42f, 0.70f, CoverNoise2(FX / 11.0f + 61.0f, FY / 11.0f + 61.0f) * 0.65f + N5 * 0.35f);
+			float Short = bMeadow ? 0.22f : (bPasture ? 0.07f * Tussocky * CoverSmooth(0.5f, 0.75f, N2) : (bGarden ? 0.06f : 0.30f * Tussocky));
 			if (bLane && Road < 0.30f) { Tall = 0.0f; Short = 0.30f; }
 			// Cow parsley, buttercups and campion: the foot of every hedge and wall, lane sides, the edge of the meadow, drifts in the hay.
 			float Herb = 0.060f * Verge * CoverSmooth(0.25f, 0.60f, Drift) + (bMeadow ? 0.012f * CoverSmooth(0.45f, 0.75f, Drift) : 0.0f) + 0.02f * NearWater * CoverSmooth(0.4f, 0.7f, Drift);

@@ -546,7 +546,11 @@ if (ghost.ok()) sim.submit(lay);
   executed). A station collects from and delivers to every tile within 12 tiles
   (`balance::kReachTiles`) of one of its platform tiles.
 - `tool::depot(map, x, y, entry)`: a `BuildDepot` command: one tile with a stub of track that
-  leaves by edge `entry`. Trains are bought into a depot and come out there.
+  leaves by edge `entry`. Trains are bought into a depot and come out there. Join it to the
+  line with a drag from the node at its door.
+- Taking things away: `tool::drag_remove` for track, `cmd::remove_station(x0, y0, x1, y1)` for
+  platform tiles (the track under them stays), `cmd::remove_depot(id)` for a depot (not while a
+  train is in it).
 
 Prices are in `wb/balance.h` (straight piece 100, diagonal 71, turnout 150, earthworks 40 per
 corner-metre, platform tile 400, depot 1,500, tunnel tile 900 and portal 1,500; bridges by

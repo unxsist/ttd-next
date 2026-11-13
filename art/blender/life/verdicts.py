@@ -58,13 +58,13 @@ VERDICTS = {
     "person_man_a": (G, "Reads at once as a gentleman in a bowler: weight on one leg, hand in pocket, tie and shirt as clean accents. The charcoal suit is the flattest value block of the crowd."),
     "person_man_b": (G, "Flat cap, tweed over a tan waistcoat, a red neckerchief: the working man. Pose is plain."),
     "person_man_c": (G, "Cream jacket and boater make him the lightest figure, a good counterweight in a crowd. The parcel under his arm is a plain box."),
-    "person_woman_a": (P, "The 1905 silhouette is unmistakable from far: wide flowered hat, white blouse, long blue bell skirt with folds, hands folded. The best figure of the set."),
+    "person_woman_a": (G, "The 1905 silhouette is unmistakable from far: wide flowered hat, white blouse, long blue bell skirt with folds, hands folded. The best figure of the set, and still short of the concept sheet's painted detail."),
     "person_woman_b": (G, "Claret coat over a dark skirt, small hat, umbrella as a stick. Strong colour note; the coat front could use a clearer closure line."),
     "person_woman_c": (G, "Bonnet, shawl, white apron and a basket with a red cloth: the countrywoman reads from far by her apron and basket. The shawl is a simple cape shape."),
     "person_child_a": (G, "Clearly a child by proportion (bigger head, short dress, straw hat), not a shrunk adult. Plaits are small at this size."),
     "person_porter_a": (G, "Waistcoat, rolled sleeves, peaked cap, one hand on the sack truck that is part of his mesh. The truck's thin rails are the first thing to soften under decimation."),
-    "person_guard_a": (P, "Navy uniform, brass buttons, peaked cap and the raised green flag: the clearest silhouette of the staff, readable at 150 m."),
-    "person_stationmaster_a": (P, "Frock coat, double row of brass buttons, gold-banded cap, hands behind his back, chest out. Character from the pose alone."),
+    "person_guard_a": (G, "Navy uniform, brass buttons, peaked cap and the raised green flag: the clearest silhouette of the staff, readable at 150 m. The raised arm hides his face from the default view."),
+    "person_stationmaster_a": (G, "Frock coat, double row of brass buttons, gold-banded cap, hands behind his back, chest out. Character from the pose alone; one of the three best figures."),
     "person_seated_a": (G, "Sits convincingly on the bench with a folded paper; hips and knees at the right heights for a 0.46 m seat."),
     "person_seated_b": (G, "Seated woman with a bag on her lap. The seated skirt is a simple drape over the legs: fine from the near camera, plain if you came closer."),
     "person_driver_a": (G, "Carter in waistcoat and cap, hands forward with short reins. The reins end in the air a little way in front of his hands: Unreal should not rely on them reaching the horse."),
@@ -75,7 +75,7 @@ VERDICTS = {
     "person_walk_woman_a_2": (G, "Passing pose."),
     "person_walk_woman_a_3": (G, "Stride on the other leg."),
     # ---- animals
-    "animal_cow_a": (G, "A dairy cow with a bony topline, blaze, pink muzzle, udder and horns; the black-and-white patches are different on every cow. Legs are a little tubular."),
+    "animal_cow_a": (G, "A dairy cow with a bony topline, blaze, pink muzzle, udder and horns; the black-and-white patches are different on every cow; mud up the legs. Legs are a little tubular and the hook bones still read as bumps from above."),
     "animal_cow_a_brown": (G, "The brown-and-white standing cow: same sculpt, its own patches."),
     "animal_cow_b": (G, "Grazing, head down to the grass, one foreleg forward: the pose that makes a meadow look alive."),
     "animal_cow_b_brown": (G, "Grazing, brown-and-white."),
@@ -92,7 +92,7 @@ VERDICTS = {
     "animal_bird_a_2": (G, "Wings down."),
     # ---- vehicles
     "prop_life_cart_hay": (G, "Weathered red spoked wheels, chipped blue rails, hay ladders, a pitchfork left in the load. The cart is good; **the hay is not**: a smooth golden lump without strands, the weakest surface in the set. It reads as hay by colour and shape only."),
-    "prop_life_wagon_delivery": (G, "Bottle-green panelled body, cream canvas roof, red wheels, a blank cream panel where lettering would be. The driver's seat is dark and bare under the hood."),
+    "prop_life_wagon_delivery": (G, "Bottle-green panelled body, cream canvas roof, red wheels, a blank cream panel where lettering would be. Its chipped paint came out as even speckles over the big green panels, which reads as a pattern rather than as wear: the weathering needs tuning here. The driver's seat is dark and bare under the hood."),
     "prop_life_carriage": (G, "Black trap with yellow wheels, claret seat and brass lamps: the smartest colour scheme of the vehicles. Springs and shafts are thin and correct."),
     # ---- furniture
     "prop_life_lamp_gas_a": (G, "Fluted cast-iron pedestal, ladder bar, a glazed four-sided lantern with a brass finial and a lit mantle; rust low on the pedestal and in the joints, weeds at the foot, a degree off plumb. The rust is a little heavy for a lamp the railway looks after."),
@@ -128,8 +128,8 @@ WEAKEST = """
 1. **The hay** on `prop_life_cart_hay`: a smooth lump. It needs strands: a fibre normal map baked from real strand geometry, or a GPT image hay swatch sampled like the timber grain.
 2. **The horse** is good, not premium: forelegs too straight, the three walking poses were never judged in motion, and a 3,000-triangle horse next to a 190-pixel figure
    is the first thing an eye for horses will catch.
-3. **Figures are good, a few premium, not uniformly premium.** What separates them from the concept sheet: richer painted detail (lapels, watch chains, hat trims) and
-   larger, more deliberate folds. Faces are planes only, as designed. Their weathering is light on purpose (dust on hems and shoes).
+3. **Figures are good, none premium.** They read as period people at both distances and are a clear family, which was the risk; what separates them from the concept
+   sheet is richer painted detail (lapels, watch chains, hat trims) and larger, more deliberate folds. Faces are planes only, as designed. Their weathering is light on purpose (dust on hems and shoes).
 4. **Weathering is procedural and was tuned on six props in one pass**, then applied to everything: nobody has looked at each asset's dirt one by one. Expect some that are
    too rusty (the lamp post) or too even. The strength is one number per asset (`weather=` in the spec).
 5. **Review coverage.** Per-asset tiles come from contact frames, and the far tile is the near frame reduced, because the shared GPU was queued for minutes per render.

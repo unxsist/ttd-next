@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 181856,
+ "bytes": 208732,
  "problems": [],
  "notes": "Animated (vertex animation): a bird, faces -Y. In `fly` and `glide` the origin is the middle of the body: put it in the air and move it by stride_m per loop. In `perch` the origin is under its feet: put it on a ridge, a wire or a post. The .glb is frame 0 of `fly`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "a starling",

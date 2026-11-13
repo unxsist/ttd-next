@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.1702,
-   -0.1542,
-   -0.012
+   -0.1693,
+   -0.1637,
+   -0.0124
   ],
   "max": [
-   0.216,
-   0.0964,
+   0.2147,
+   0.0975,
    1.307
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_child_b"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 585164,
+ "bytes": 601096,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a boy of about ten in a shirt, short trousers and a cap",
@@ -31,19 +31,19 @@
  "vat": {
   "pos": "person_child_b_vat_pos.exr",
   "nrm": "person_child_b_vat_nrm.png",
-  "verts": 1452,
+  "verts": 1447,
   "rows": 216,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.2653,
-    -0.4186,
-    -0.0137
+    -0.2557,
+    -0.4452,
+    -0.014
    ],
    "max": [
-    0.2649,
-    0.4699,
-    1.3078
+    0.2558,
+    0.4691,
+    1.3072
    ]
   },
   "clips": [
@@ -53,7 +53,7 @@
     "frames": 170,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.027,
+     "max": 0.025,
      "mean": 0.0
     }
    },
@@ -65,8 +65,8 @@
     "stride_m": 0.9609,
     "speed_mps": 1.153,
     "foot_slide_cm_per_frame": {
-     "max": 0.169,
-     "mean": 0.012
+     "max": 0.082,
+     "mean": 0.009
     }
    },
    {
@@ -77,8 +77,8 @@
     "stride_m": 1.7642,
     "speed_mps": 2.94,
     "foot_slide_cm_per_frame": {
-     "max": 0.193,
-     "mean": 0.012
+     "max": 0.087,
+     "mean": 0.009
     }
    }
   ],

@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3338,
-   -0.2296,
-   -0.0124
+   -0.3346,
+   -0.2299,
+   -0.0115
   ],
   "max": [
-   0.2407,
-   0.3188,
-   1.6776
+   0.2399,
+   0.3186,
+   1.678
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_woman_b"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 869468,
+ "bytes": 865320,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a woman in a long claret coat and a small hat, a furled umbrella in her hand",
@@ -31,18 +31,18 @@
  "vat": {
   "pos": "person_woman_b_vat_pos.exr",
   "nrm": "person_woman_b_vat_nrm.png",
-  "verts": 1456,
+  "verts": 1451,
   "rows": 316,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.3633,
-    -0.4027,
-    -0.0129
+    -0.3644,
+    -0.4023,
+    -0.0138
    ],
    "max": [
-    0.3067,
-    0.4228,
+    0.3071,
+    0.4203,
     1.6791
    ]
   },
@@ -53,7 +53,7 @@
     "frames": 280,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.017,
+     "max": 0.01,
      "mean": 0.0
     }
    },
@@ -65,7 +65,7 @@
     "stride_m": 1.0612,
     "speed_mps": 0.936,
     "foot_slide_cm_per_frame": {
-     "max": 0.11,
+     "max": 0.09,
      "mean": 0.008
     }
    }

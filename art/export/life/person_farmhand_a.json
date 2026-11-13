@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.4159,
-   -1.052,
-   -0.012
+   -0.4147,
+   -1.0505,
+   -0.0123
   ],
   "max": [
-   0.2328,
-   0.1654,
-   1.6175
+   0.2315,
+   0.1659,
+   1.6168
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2890,
  "materials": [
   "m_person_farmhand_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 636068,
+ "bytes": 690792,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a farm hand in shirt sleeves and a straw hat with a hoe",
@@ -31,19 +31,19 @@
  "vat": {
   "pos": "person_farmhand_a_vat_pos.exr",
   "nrm": "person_farmhand_a_vat_nrm.png",
-  "verts": 1454,
+  "verts": 1449,
   "rows": 362,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.464,
-    -1.1388,
-    -0.0179
+    -0.4628,
+    -1.1371,
+    -0.0159
    ],
    "max": [
-    0.3633,
-    0.3112,
-    1.6896
+    0.3642,
+    0.3099,
+    1.6885
    ]
   },
   "clips": [
@@ -63,7 +63,7 @@
     "frames": 250,
     "loop": true,
     "foot_slide_cm_per_frame": {
-     "max": 0.021,
+     "max": 0.01,
      "mean": 0.0
     }
    }

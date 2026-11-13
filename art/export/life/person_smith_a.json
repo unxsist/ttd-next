@@ -5,25 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2401,
-   -1.045,
-   -0.2169
+   -0.2389,
+   -1.0458,
+   -0.2146
   ],
   "max": [
    0.236,
-   0.1778,
-   1.6917
+   0.1773,
+   1.691
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2974,
+ "tris": 2970,
  "materials": [
   "m_person_smith_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 786320,
+ "bytes": 807316,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a blacksmith in a leather apron at his anvil",
@@ -31,19 +31,19 @@
  "vat": {
   "pos": "person_smith_a_vat_pos.exr",
   "nrm": "person_smith_a_vat_nrm.png",
-  "verts": 1487,
+  "verts": 1485,
   "rows": 121,
   "fps": 30,
   "bounds": {
    "min": [
-    -0.4833,
-    -1.045,
-    -0.2169
+    -0.482,
+    -1.0458,
+    -0.2146
    ],
    "max": [
-    0.2362,
-    0.1778,
-    1.877
+    0.2361,
+    0.1773,
+    1.8775
    ]
   },
   "clips": [
@@ -58,6 +58,6 @@
     }
    }
   ],
-  "exr_readback_error_m": 0.000461
+  "exr_readback_error_m": 0.000478
  }
 }

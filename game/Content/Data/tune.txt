@@ -38,28 +38,29 @@ haze.color.autumn = 1.0, 0.82, 0.60
 haze.color.winter = 0.86, 0.91, 1.0
 
 # ---- clouds: fair-weather cumulus low enough to be in the frame of a low shot, bright where the sun is on them
-cloud.cover.spring = -0.24
+cloud.cover.spring = -0.26
 cloud.cover.summer = -0.20
 cloud.cover.autumn = -0.08
 cloud.cover.winter = -0.18
 cloud.density = 0.012
 cloud.bottom_km = 1.2
 cloud.height_km = 1.4
-cloud.scale = 120
+cloud.scale = 60
 cloud.lit = 2.1, 2.15, 2.3
 cloud.base_shade = 0.25
-cloud.shadow.strength = 0.55
+cloud.shadow.strength = 0.35
 
 # ---- camera and grade: natural colour, as a good camera records a contrasty evening
-exposure = -0.95
+exposure = -0.7
 # A low shot looks into bright haze and sky: it is exposed a little under the game's view.
-exposure.low = -0.25
+exposure.low = -0.5
 exposure.winter = -0.55
 exposure.autumn = 0.25
 sun.lux.winter = 1.0
 mist.per_km = 8
 grade.saturation = 0.80
-grade.contrast = 1.06
+grade.contrast = 1.10
+grade.temp = 6900
 bloom = 0.35
 local.shadows = 0.75
 film.toe = 0.45
@@ -101,3 +102,9 @@ lumen.view_distance_m = 3000
 # ---- beyond the map edge: woods dense enough to read as woods, out to where the haze takes over
 backdrop.trees_per_cell = 24
 backdrop.tree_reach_m = 1100
+
+# ---- distance. The long lens looks at trees 1 to 2 km away at a size where Nanite, at its default
+# of one pixel per edge, has already simplified their leaves away (the new trees are cut geometry,
+# not cards): the whole valley stood bare in the wide views. A quarter of a pixel keeps the crowns.
+# (The proper fix is "preserve area" on the foliage meshes at import; then this can go back to 1.)
+cvar.r.Nanite.MaxPixelsPerEdge = 0.25

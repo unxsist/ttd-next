@@ -7,21 +7,22 @@
 shot open_viaduct  dur=10 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=0.8
 at 0 season 0.0
 # 2. Establishing: high and wide, drifting right; the express comes out of the tunnel and down the far side.
-shot establish     dur=13 t=44 look=215,235>285,265 dist=1300>1150 bearing=45>50 pitch=38 fov=15 blur=3.0
+shot establish     dur=13 t=44 look=215,235>285,265 dist=1250>1100 bearing=45>50 pitch=38 fov=15 blur=4.5
 # 3. Village life: a slow drift over the market toward the church.
 shot village       dur=12 t=70 look=222,146>292,162 dist=300 bearing=38>52 pitch=34 fov=15 blur=2.2
-# 4. Arrival: a crane coming down at the north end of platform 1 as the express runs in and stops.
-shot arrival       dur=14 t=101 cam=183.5,216,21>184.2,204,13.2 track=1 lead=4 lift=2.5 lag=2.5 fov=34 blur=0.8 focus=train
+# 4. Arrival: a glide down over the station from the classic side as the express runs in and stops;
+#    the crowd is on platform 2, the near one.
+shot arrival       dur=15 t=100 look=200,160>176,150 dist=520>150 bearing=45>58 pitch=38>30 fov=15 blur=3.0>1.6
 # 5. Departure, the centrepiece. The whistle and the first beats from the ballast on the sunny side;
 shot whistle       dur=6 t=-3.4 cam=175.8,204,10.5 track=1 lead=0 lift=2.0 lag=4 fov=40>38 blur=0.4 focus=train
 #    the whole engine and its column of steam from across the yard;
 shot pullaway      dur=9 t=2.4 cam=150,204,11.5 track=1 lead=3 lift=4.5 lag=3 fov=36 blur=0.6 focus=train
 #    and the rods at work, the camera running alongside.
-shot rods          dur=8 t=10.5 track=1 lead=-1.6 lift=1.15 dist=7.5 bearing=96>84 pitch=3 fov=30 blur=0.3 focus=train
+shot rods          dur=8 t=10.5 track=1 lead=0.2 lift=0.95 dist=8.5 bearing=100>88 pitch=2 fov=36 blur=0.3 focus=train
 # 6. The mill: sails turning in the foreground, the express pulling out behind them.
-shot mill          dur=9 t=3 cam=78,102,12g look=112,136,24 fov=13 blur=1.2
-# 7. By the river: the express passing above the water meadows.
-shot riverside     dur=8 t=61 cam=318,236,9g look=392,262,4 fov=24 blur=0.8
+shot mill          dur=9 t=3 cam=68,92,22g>73,95,22g look=122,146,21.5 fov=31 blur=1.4 focus=61
+# 7. At speed: the express running down the east side along the river, a long lens keeping pace from the air.
+shot run           dur=9 t=59 track=1 lead=12 lift=2 lag=2 dist=270 bearing=38>50 pitch=17 fov=11 blur=1.3 focus=train
 # 8. The year: one fixed view over Meadow Farm while spring turns to summer, autumn and winter.
 shot year          dur=30 t=10 cam=40,120,70g look=170,250 fov=25 blur=1.6
 at 2 season 0.75 over 26

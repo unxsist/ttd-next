@@ -357,7 +357,7 @@ Notes:
   average (rivets, bolts, knobs, lining stripes, beading), gets no island of its own: all its
   corners take the mask coordinate of the nearest point on a larger piece, so a rivet weathers
   like the plate around it. Without this a locomotive's unwrap filled 18 % of the texture; with
-  it 59 %.
+  it 55 %.
 - The mask is baked with the asset standing at its origin, upright. Assets are never tilted in
   the game by more than a few degrees, so "down" in the mask stays down.
 - Moving parts get their own mask. Parts that spin (`wheelset`, `coupling_rod`, `connecting_rod`,
@@ -386,11 +386,16 @@ variable `TTD_WMASK=0`.
   differs. The active and render UV layers are put back as they were.
 - **Deterministic:** fixed Cycles seed, no time or random state; the run-off and sky rays are
   plain geometry.
-- **Cost:** 4 to 18 s per asset on the CPU with other jobs running: the locomotive
-  (61,000 triangles, 1024 px) 14 to 17 s (unwrap 6 to 9, bakes 2 to 5, rays 2 to 5), the station
-  (47,000 triangles) 11 to 14 s, a cottage 10 s, small props 2 to 5 s. `TTD_WMASK_DEVICE=GPU`
-  moves the Cycles part to the RX card (through the shared GPU lock); the unwrap and the rays are
-  CPU work either way.
+- **Cost**, measured on the last full run (135 assets, four batches side by side on the CPU while
+  other jobs rendered): median 2 s, nine in ten under 15 s, the slowest 24 s; 12 minutes of
+  machine time for everything. The locomotive (61,000 triangles, 1024 px) 20 s, the station 11 s,
+  a cottage 10 s, small props 1 s. Alone on the machine the big ones take about half that
+  (locomotive 9 s: unwrap under 1, Cycles bakes 2 to 5, rays 3 to 5). The rays are a plain
+  Python loop over the covered texels, so the cost follows the texture size, not the triangle
+  count. `TTD_WMASK_DEVICE=GPU` moves the Cycles part to the RX card (through the shared GPU
+  lock); the unwrap and the rays are CPU work either way. The islands are packed by their
+  bounding boxes on purpose: Blender's convex and concave packers fill 0 to 6 % more and took 2
+  to 77 s, slowest on the simplest meshes (a 24-triangle pier base: 82 s).
 - `ground_z`: the implied ground for contact grime. Buildings, props, track: 0. Rolling stock:
   -0.17 (the sleeper tops under a rail top at 0). Moving parts: `None`.
 - Call it **after modifiers are applied and before the export**, so the UV layer goes into the
@@ -531,7 +536,8 @@ Mu  = mud_splash(u / 2, h / 2)                                               sta
              C = lerp(C, C * (0.50, 0.56, 0.38), 0.8 al);  C = lerp(C, (0.09, 0.11, 0.06), 0.25 al)
    moss      field = (0.8 up^2 + 0.9 M.r up + 0.5 a0) (0.6 + 0.7 north) (0.3 + 0.7 M.a)
                      * 8 k.moss e(0.1, 0.75) (0.6 + 0.8 damp) (0.05 + 1.7 macro)
-             mo = Mo.a ss(0.30, 0.75, field);              C = lerp(C, 0.75 Mo.rgb, mo)
+             clump = 0.12 + 1.25 ss(0.22, 0.6, Gr2)                               in colonies, with bare stretches between
+             mo = Mo.a ss(0.30, 0.75, field clump);        C = lerp(C, 0.75 Mo.rgb, mo)
 
 6  soot      near_i = saturate(1 - dist(P, source_i) / radius_i) ^ 1.3
              sootField = max over the sources of max(near_i, 0.9 M.b saturate(1 - dist / (2.2 radius_i)))
@@ -857,5 +863,6 @@ layer on top.
   outward from the face give what a wall really has: shelter that fades with depth below the
   overhang.
 - **Automatic unwraps choke on detail.** Rivets, lining and beading need to borrow texels, or a
-  third of the mask is margins around rivets.
+  third of the mask is margins around rivets. That, not a cleverer packer, is what took the
+  locomotive from 18 % to 55 % fill; the clever packers only cost time.
 - **What is still weak:** see `docs/art/review/weather/README.md`.

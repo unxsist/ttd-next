@@ -5,35 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -5.3886,
-   -5.4524,
-   2.2197
+   -6.5014,
+   -5.7369,
+   3.2158
   ],
   "max": [
-   6.6832,
-   7.0048,
-   15.1669
+   7.2844,
+   7.3302,
+   16.8054
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 284912,
+ "tris": 377012,
  "materials": [
   "foliage_oak"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 32138164,
+ "bytes": 42084960,
  "problems": [
-  "284912 triangles, over the 40000 guideline for 'nature'"
+  "377012 triangles, over the 40000 guideline for 'nature'"
  ],
- "notes": "71228 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
+ "notes": "94253 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_oak_c_wood",
  "kind": "foliage",
  "tree": "tree_oak_c",
  "species": "oak",
  "evergreen": false,
- "height": 15.23,
- "crown_width": 12.46,
- "leaves": 71228
+ "height": 16.81,
+ "crown_width": 13.79,
+ "leaves": 94253
 }

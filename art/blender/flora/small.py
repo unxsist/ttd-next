@@ -202,21 +202,29 @@ def gate_arrays(rng, width=2.7, covers=(1.5, 1.8)):
     return fl.merge(parts)
 
 
-def _row(rng, y0, y1, spacing, base_h, w, slot="hedge", gap=None, wild=0.45, dense=1.0):
-    """Hawthorn stems from y0 to y1: [(table, seed, offset, yaw)], heights wandering along the row."""
+def _row(rng, y0, y1, spacing, base_h, w, slot="hedge", gap=None, wild=0.6, dense=1.0):
+    """Hawthorn stems from y0 to y1: [(table, seed, offset, yaw)]. Heights wander along the row, one stretch is thin and low
+    (stock have pushed through, or a stem died), and now and then a stem is weak. The ends meet the neighbour at the plain height."""
     ys = np.arange(y0, y1 + 1e-6, spacing)
     ph = rng.uniform(0, 6.28, 3)
+    thin0 = rng.uniform(-2.8, 1.6)
+    thin1 = thin0 + rng.uniform(0.8, 1.5)
     plants = []
     for i, y in enumerate(ys):
         if gap and gap[0] < y < gap[1]:
             continue
-        env = min(1.0, (4.0 - abs(y)) / 0.6 + 0.55)             # the ends meet the neighbour at the plain height
+        env = min(1.0, max(0.0, (4.0 - abs(y)) / 0.9))          # 0 at the ends, 1 inside
         wave = 0.5 * math.sin(y * 0.9 + ph[0]) + 0.3 * math.sin(y * 2.3 + ph[1]) + 0.2 * math.sin(y * 4.1 + ph[2])
-        h = base_h * (1.0 + wild * wave * min(1.0, env)) * rng.uniform(0.9, 1.1)
-        if rng.random() < 0.12:
-            h *= 0.6                                            # a weak stem: a dip in the top, a thin place
-        plants.append((hawthorn(h, w * rng.uniform(0.85, 1.2), lean=0.55, slot=slot, dense=dense, laid=True, limbs=(6, 9), squash=(1.15, 2.6)),
-                       int(rng.integers(1, 10 ** 6)), (rng.normal(0, 0.12), y + rng.normal(0, 0.06), 0.0), 0.0))
+        h = base_h * (1.0 + wild * wave * env) * rng.uniform(0.88, 1.12)
+        wk = w * rng.uniform(0.8, 1.25) * (1.0 + 0.25 * wave * env)
+        if thin0 < y < thin1 and not gap:
+            if rng.random() < 0.45:
+                continue
+            h *= 0.55
+        elif rng.random() < 0.12:
+            h *= 0.6
+        plants.append((hawthorn(h, wk, lean=0.55, slot=slot, dense=dense, laid=True, limbs=(6, 9), squash=(1.15, 2.6)),
+                       int(rng.integers(1, 10 ** 6)), (rng.normal(0, 0.14), y + rng.normal(0, 0.06), 0.0), 0.0))
     return plants
 
 
@@ -234,7 +242,7 @@ def build_hedge_a(seed=1, tid="hedge_8m_a"):
 
 def build_hedge_b(seed=2, tid="hedge_8m_b"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.9, 3.9, 0.32, 2.7, 1.8, wild=0.5)
+    plants = _row(rng, -3.9, 3.9, 0.32, 2.7, 1.8, wild=0.65)
     yb = rng.uniform(-1.8, 1.8)                                 # a thorn that got away: a small hedgerow tree
     plants.append((hawthorn(5.2, 3.4, lean=0.15, squash=(0.9, 1.0), z0=0.26, dense=0.7), int(rng.integers(1, 10 ** 6)), (0.05, yb, 0.0), 0.0))
     for y in rng.uniform(-3.4, 3.4, 3):

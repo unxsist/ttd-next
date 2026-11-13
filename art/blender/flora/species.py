@@ -31,7 +31,7 @@ def fine(k=1.0, wig=0.2, phyllo="spiral", lift=0.12, dead=0.02):
 
 
 OAK = dict(
-    species="oak", slot_bark="m_bark_oak", slot_leaf="foliage_oak", height=(15.5, 18.5), r_tip=0.0026,
+    species="oak", slot_bark="m_bark_oak", slot_leaf="foliage_oak", height=(17.5, 20.5), r_tip=0.0026,
     trunk=dict(len=(3.6, 4.8), segs=6, r=0.58, lean=0.05, wig=0.035, up=0.2, flare=0.75, flare_h=0.55, buttress=6, sides=14, smooth=1),
     crown=dict(z0=0.09, width=(0.92, 1.08), profile=DOME, bump=0.26, bites=1),
     levels=[
@@ -49,7 +49,7 @@ OAK = dict(
 
 # Weeping willow: a short thick trunk, limbs that arch up and out, and thousands of whips hanging nearly to the ground.
 WILLOW = dict(
-    species="willow", slot_bark="m_bark_willow", slot_leaf="foliage_willow", height=(11.0, 13.5), r_tip=0.0022, sway_from=0.6,
+    species="willow", slot_bark="m_bark_willow", slot_leaf="foliage_willow", height=(12.0, 14.5), r_tip=0.0042, sway_from=0.6,
     trunk=dict(len=(2.3, 3.0), segs=5, r=0.48, lean=0.10, wig=0.05, up=0.2, flare=0.7, flare_h=0.5, buttress=5, sides=12, smooth=1),
     crown=dict(z0=0.04, width=(1.0, 1.18), profile=[(0.0, 0.80), (0.25, 1.0), (0.6, 0.97), (0.85, 0.66), (1.0, 0.12)], bump=0.2),
     levels=[
@@ -57,10 +57,10 @@ WILLOW = dict(
         dict(per_m=1.5, span=(0.25, 1.0), angle=(58, 36), jit=12, rel=(0.40, 0.72), taper=0.4, segs=6, up=0.25, sag=0.32, wig=0.16, out=0.3,
              sides=5, smooth=1, drop=0.3),
         dict(per_m=2.8, span=(0.15, 1.0), angle=(52, 34), jit=14, rel=(0.34, 0.62), taper=0.4, segs=4, sag=0.4, wig=0.16, out=0.25, sides=3, drop=0.3),
-        dict(per_m=10.5, span=(0.08, 1.0), angle=(62, 40), jit=16, len=(1.8, 5.2), taper=0.25, segs=7, hang=0.36, wig=0.035, out=0.2, sides=3,
+        dict(per_m=8.0, span=(0.08, 1.0), angle=(62, 40), jit=16, len=(1.8, 5.2), taper=0.25, segs=7, hang=0.36, wig=0.035, out=0.2, sides=3,
              min_len=0.3, floor=0.35),
     ],
-    leaves=dict(atlas="leaf_willow", stations=(0.48,), size=0.14, widen=1.45, on={4: 28.0, 3: 16.0}, tipward=0.95, angle=32, angle_jit=14, lift=-0.1,
+    leaves=dict(atlas="leaf_willow", stations=(0.48,), size=0.14, widen=1.45, on={4: 25.0, 3: 14.0}, tipward=0.95, angle=32, angle_jit=14, lift=-0.1,
                 out=0.1, roll=70, fold=0.2, curl=0.25, shade=(0.02, 0.14), from_=0.05, rough=0.5, through=0.48, gain=(1.38, 1.38, 1.2), sat=0.9,
                 normal_blend=0.45, ao_floor=0.55, face_out=1.2, k=0.4),
     bark=dict(src="bark_oak", tile_m=0.9, gain=(1.05, 1.0, 0.92), sat=0.85, tag="_willow"),
@@ -69,7 +69,7 @@ WILLOW = dict(
 
 # Lombardy poplar: a column. The trunk runs to the top and every branch turns up to hug it.
 POPLAR = dict(
-    species="poplar", slot_bark="m_bark_poplar", slot_leaf="foliage_poplar", height=(20.0, 24.0), r_tip=0.0026, sway_from=0.12,
+    species="poplar", slot_bark="m_bark_poplar", slot_leaf="foliage_poplar", height=(19.0, 22.0), r_tip=0.0034, sway_from=0.12,
     trunk=dict(len=(9999, 9999), segs=14, r=0.34, lean=0.02, wig=0.012, up=0.4, flare=0.5, flare_h=0.4, buttress=5, sides=12, smooth=1),
     crown=dict(z0=0.06, width=(0.19, 0.235), profile=[(0.0, 0.5), (0.12, 0.86), (0.4, 1.0), (0.7, 0.9), (0.9, 0.55), (1.0, 0.07)], bump=0.12),
     levels=[
@@ -100,9 +100,10 @@ SPRUCE = dict(
         dict(per_m=12.5, span=(0.15, 1.0), angle=(52, 36), jit=10, phyllo="planar", phi_jit=0.5, len=(0.10, 0.28), taper=0.3, segs=1, lift=-0.45, sides=3,
              min_len=0.05, nomesh=True, clip=False),
     ],
-    leaves=dict(atlas="spray_spruce", what="needle shoots", stations=(0.3,), size=0.21, widen=0.62, on={3: 8.5, 2: 7.0, 1: 6.0}, tip_tuft=0.7, tipward=1.0,
-                angle=10, angle_jit=9, lift=-0.05, out=0.05, roll=90, fold=0.03, curl=0.1, shade=(0.03, 0.14), rough=0.7, through=0.1,
-                gain=(0.98, 1.16, 0.92), sat=0.85, normal_blend=0.45, ao_floor=0.42, tint_level=1, tint_var=0.05, from_=0.1),
+    leaves=dict(atlas="spray_spruce", what="needle-clad shoots", stations=(0.18, 0.8), strip=(0.125, 0.105), area_gain=1.7, size=0.21, on={3: 3.5, 2: 5.0, 1: 4.0},
+                tip_tuft=0.5, tipward=1.0, angle=9, angle_jit=8, lift=-0.05, out=0.05, roll=90, fold=0.03, curl=0.12, shade=(0.03, 0.14), rough=0.7,
+                through=0.1, gain=(0.98, 1.16, 0.92), sat=0.85, normal_blend=0.45, ao_floor=0.42, tint_level=1, tint_var=0.05, from_=0.1,
+                size_var=(0.75, 1.2)),
     bark=dict(src="bark_spruce", tile_m=0.8),
     twig_tint=(0.82, 0.7, 0.6), algae_amount=0.5,
 )
@@ -119,9 +120,11 @@ PINE = dict(
         dict(per_m=4.6, span=(0.15, 1.0), angle=(58, 38), jit=14, rel=(0.36, 0.62), taper=0.4, segs=3, up=0.3, wig=0.16, sides=3),
         dict(per_m=11.0, span=(0.1, 1.0), angle=(50, 30), jit=14, rel=(0.4, 0.66), taper=0.3, segs=1, lift=0.3, sides=3, min_len=0.05),
     ],
-    leaves=dict(atlas="tuft_pine", what="needle brushes", stations=(0.45,), size=0.16, widen=0.85, on={4: 34.0, 3: 10.0}, tip_tuft=5.0, tipward=0.6,
-                angle=15, angle_jit=12, lift=0.25, out=0.1, roll=90, fold=0.02, curl=0.05, shade=(0.03, 0.16), rough=0.65, through=0.12,
-                gain=(1.0, 1.12, 0.95), sat=0.85, normal_blend=0.45, ao_floor=0.45, blade=0.35),
+    # a needle brush is a dense core (strips cut from the photographed brushes, crossed round the shoot) and a fringe of needle bundles
+    leaves=dict(atlas="tuft_pine", what="needle brushes and bundles", stations=(0.2, 0.75), strip=(0.2, 0.17), area_gain=1.7, size=0.15, on={4: 9.0, 3: 3.0},
+                tip_tuft=2.6, tipward=0.6, angle=14, angle_jit=10, lift=0.2, out=0.05, roll=90, fold=0.02, curl=0.05, shade=(0.03, 0.16), rough=0.65,
+                through=0.12, gain=(1.0, 1.12, 0.95), sat=0.85, normal_blend=0.45, ao_floor=0.45, blade=0.35, size_var=(0.75, 1.15)),
+    leaves_more=[dict(stations=(0.4,), strip=(0.1,), size=0.085, on={4: 40.0, 3: 0.0}, tip_tuft=12.0, angle=48, angle_jit=20)],
     bark=dict(src="bark_pine", tile_m=1.25),
     twig_tint=(0.7, 0.62, 0.55), algae_amount=0.2, base_tint=(7.0, (0.62, 0.52, 0.5)),       # grey-brown plates low down, orange above
 )
@@ -145,17 +148,17 @@ LIME = dict(
 
 # Silver birch: a slender white stem to the top, ascending branches, and fine dark twigs that hang.
 BIRCH = dict(
-    species="birch", slot_bark="m_bark_birch", slot_leaf="foliage_birch", height=(14.0, 18.0), r_tip=0.002, sway_from=0.2, voxel=0.4,
+    species="birch", slot_bark="m_bark_birch", slot_leaf="foliage_birch", height=(14.0, 18.0), r_tip=0.0034, sway_from=0.2, voxel=0.4,
     trunk=dict(len=(9999, 9999), segs=12, r=0.165, lean=0.05, wig=0.028, up=0.35, flare=0.4, flare_h=0.3, buttress=4, sides=10, smooth=1),
     crown=dict(z0=0.24, width=(0.36, 0.46), profile=[(0.0, 0.3), (0.15, 0.8), (0.4, 1.0), (0.7, 0.8), (0.9, 0.45), (1.0, 0.06)], bump=0.32),
     levels=[
         dict(per_m=1.9, span=(0.27, 0.97), angle=(52, 24), jit=8, len=(2.6, 4.0), len_z=[(0, 1.0), (0.6, 0.8), (1.0, 0.35)], taper=0.0, segs=6, up=0.5,
              sag=0.3, wig=0.1, sides=5, smooth=1),
         dict(per_m=2.7, span=(0.15, 1.0), angle=(52, 36), jit=10, rel=(0.36, 0.62), taper=0.4, segs=4, sag=0.5, wig=0.12, sides=3),
-        dict(per_m=5.6, span=(0.1, 1.0), angle=(52, 36), jit=12, rel=(0.4, 0.72), taper=0.35, segs=4, hang=0.10, sag=0.5, wig=0.08, sides=3),
-        dict(per_m=14.0, span=(0.08, 1.0), angle=(55, 38), jit=14, len=(0.3, 0.95), taper=0.3, segs=3, hang=0.3, wig=0.05, sides=3, min_len=0.1),
+        dict(per_m=7.5, span=(0.1, 1.0), angle=(52, 36), jit=12, rel=(0.4, 0.72), taper=0.35, segs=4, hang=0.10, sag=0.5, wig=0.08, sides=3),
+        dict(per_m=17.0, span=(0.08, 1.0), angle=(55, 38), jit=14, len=(0.3, 0.95), taper=0.3, segs=3, hang=0.3, wig=0.05, sides=3, min_len=0.1),
     ],
-    leaves=dict(atlas="leaf_birch", stations=(0.2, 0.52), size=0.066, on={4: 30.0, 3: 6.0}, tipward=0.95, angle=58, lift=-0.3, out=0.2, roll=55, fold=0.1,
+    leaves=dict(atlas="leaf_birch", stations=(0.2, 0.52), size=0.066, on={4: 22.0, 3: 5.0}, tipward=0.95, angle=58, lift=-0.3, out=0.2, roll=55, fold=0.1,
                 curl=0.15, stalk=0.015, shade=(0.03, 0.16), rough=0.45, through=0.5, gain=(1.42, 1.4, 1.2), sat=0.9, normal_blend=0.4, ao_floor=0.55,
                 blade=0.3),
     bark=dict(src="bark_birch", tile_m=0.8, normal=0.9),
@@ -170,11 +173,11 @@ BEECH = dict(
     levels=[
         dict(count=(9, 11), span=(0.58, 1.0), angle=(54, 6), jit=7, len=(9.5, 13.0), taper=0.0, segs=10, up=0.4, sag=0.22, wig=0.09, sides=9, smooth=1,
              wobble=0.03),
-        dict(per_m=1.6, span=(0.22, 1.0), angle=(60, 38), jit=10, rel=(0.4, 0.74), taper=0.45, segs=7, up=0.1, sag=0.25, wig=0.12, out=0.3, flat=0.5,
+        dict(per_m=2.0, span=(0.22, 1.0), angle=(60, 38), jit=10, rel=(0.4, 0.74), taper=0.45, segs=7, up=0.1, sag=0.25, wig=0.12, out=0.3, flat=0.5,
              sides=6, smooth=1, drop=0.3, phyllo="planar"),
-    ] + fine(0.8, wig=0.13, phyllo="planar", lift=0.0, dead=0.01),
-    leaves=dict(atlas="leaf_beech", fallback="leaf_lime", stations=(0.3, 0.66), size=0.105, on={5: 19.0, 4: 8.0}, tip_tuft=2.4, tipward=0.8, phyllo="planar",
-                angle=55, lift=-0.05, out=0.3, roll=22, fold=0.08, curl=0.14, shade=(0.05, 0.26), patchy=0.25, rough=0.42, through=0.45,
+    ] + fine(0.7, wig=0.13, phyllo="planar", lift=0.0, dead=0.01),
+    leaves=dict(atlas="leaf_beech", fallback="leaf_lime", stations=(0.46,), size=0.10, on={5: 30.0, 4: 13.0}, tip_tuft=3.6, tipward=0.8, phyllo="planar",
+                angle=55, lift=-0.05, out=0.3, roll=22, fold=0.08, curl=0.14, shade=(0.05, 0.26), patchy=0.2, rough=0.42, through=0.45,
                 gain=(1.42, 1.4, 1.25), sat=0.9, normal_blend=0.4, ao_floor=0.5),
     bark=dict(src="bark_smooth", fallback="bark_oak", tile_m=0.9, normal=0.5, gain=(1.25, 1.25, 1.25), sat=0.4, tag="_beech"),
     twig_tint=(0.7, 0.6, 0.55), algae_amount=1.0,
@@ -206,9 +209,9 @@ TABLES = {"oak": OAK, "willow": WILLOW, "poplar": POPLAR, "spruce": SPRUCE, "pin
 
 # per-individual changes: a tree_<species>_<letter> is the species table with these applied
 VARIANTS = {
-    "tree_oak_a": dict(height=(17.5, 18.5), crown=dict(z0=0.09, width=(1.0, 1.08), profile=DOME, bump=0.28, bites=1), old=True),   # broad, storm-bitten, one dead limb
-    "tree_oak_b": dict(height=(15.0, 16.0)),
-    "tree_oak_c": dict(height=(16.0, 17.0), crown=dict(z0=0.11, width=(0.86, 0.94), profile=DOME, bump=0.24, bites=0)),
+    "tree_oak_a": dict(height=(20.0, 21.0), crown=dict(z0=0.09, width=(0.92, 0.98), profile=DOME, bump=0.28, bites=1), old=True),   # broad, storm-bitten, one dead limb
+    "tree_oak_b": dict(height=(17.0, 18.0)),
+    "tree_oak_c": dict(height=(18.5, 19.5), crown=dict(z0=0.11, width=(0.78, 0.86), profile=DOME, bump=0.24, bites=0)),
 }
 
 

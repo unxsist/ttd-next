@@ -73,16 +73,16 @@ def review(aid, asset, kind):
     h = asset.get("height", 1.0)
     scene.ground(bare=[(0.0, 0.0, max(1.0, h * 0.4))] if kind == "tree" else [])
     small_thing = kind != "tree" or h < 4.5
-    shots = ("near", "macro") if small_thing else ("far", "near")
+    shots = ("near", "macro") if small_thing else ("far", "near", "macro") if aid == "tree_oak_a" else ("far", "near")
     for i, s in enumerate(shots):
         from ttd import wb
-        wb.gamecam(objs, wb.out("review", f"{aid}_{i + 1:02d}_{s}.jpg"), shot=s, ground=False, look="None", samples=64, target=scene.aim(objs, s))
+        wb.gamecam(objs, wb.out("review", f"{aid}_{i + 1:02d}_{s}.jpg"), shot=s, ground=False, look="None", samples=64, target=scene.aim(objs, s), res=(1280, 720))
     if kind == "tree" and not asset.get("evergreen") and asset.get("foliage") and (aid.endswith("_a") or not aid.startswith("tree_")):
         for k in ("foliage", "blossom"):
             if asset.get(k):
                 asset[k].hide_render = True
         from ttd import wb
-        wb.gamecam(objs, wb.out("review", f"{aid}_03_bare.jpg"), shot=shots[0], ground=False, look="None", samples=64)
+        wb.gamecam(objs, wb.out("review", f"{aid}_09_bare.jpg"), shot=shots[0], ground=False, look="None", samples=64, res=(1280, 720))
 
 
 main()

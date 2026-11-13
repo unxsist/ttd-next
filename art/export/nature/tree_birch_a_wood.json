@@ -5,13 +5,13 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.0453,
-   -2.6514,
-   -0.31
+   -3.1116,
+   -2.6263,
+   -0.3081
   ],
   "max": [
-   2.6921,
-   3.2802,
+   2.8228,
+   3.2933,
    16.6266
   ]
  },
@@ -27,15 +27,15 @@
   }
  ],
  "anchors": {},
- "tris": 68758,
+ "tris": 106441,
  "materials": [
   "m_bark_birch"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 10354052,
+ "bytes": 12893768,
  "problems": [
-  "68758 triangles, over the 40000 guideline for 'nature'"
+  "106441 triangles, over the 40000 guideline for 'nature'"
  ],
  "notes": "birch: trunk, limbs, branches and twigs, 4 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_birch_a",
@@ -43,5 +43,5 @@
  "evergreen": false,
  "height": 16.63,
  "crown_width": 6.01,
- "leaves": 53162
+ "leaves": 64103
 }

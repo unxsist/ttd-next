@@ -5,35 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.2161,
-   -3.2285,
-   1.3027
+   -3.1411,
+   -3.161,
+   1.2418
   ],
   "max": [
-   3.3804,
-   3.4295,
-   22.1776
+   3.3654,
+   3.4063,
+   22.1714
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 62088,
+ "tris": 70276,
  "materials": [
   "foliage_spruce"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 10016120,
+ "bytes": 8913608,
  "problems": [
-  "62088 triangles, over the 40000 guideline for 'nature'"
+  "70276 triangles, over the 40000 guideline for 'nature'"
  ],
- "notes": "31044 real needle shoots as opaque geometry cut to photographed outlines (2 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season. Evergreen: keep it in winter.",
+ "notes": "17569 real needle-clad shoots as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season. Evergreen: keep it in winter.",
  "part_of": "tree_spruce_b_wood",
  "kind": "foliage",
  "tree": "tree_spruce_b",
  "species": "spruce",
  "evergreen": true,
  "height": 22.59,
- "crown_width": 6.66,
- "leaves": 31044
+ "crown_width": 6.57,
+ "leaves": 17569
 }

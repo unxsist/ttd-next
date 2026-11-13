@@ -45,6 +45,7 @@ def nrm(v):
 
 # ================================================================ photographs -> textures
 
+STANDIN = None
 KEYS = {"magenta": (1.0, 0.0, 1.0), "blue": (0.0, 0.0, 1.0), "green": (0.0, 1.0, 0.0)}
 _ATLAS = {}
 
@@ -62,6 +63,9 @@ def atlas(name, key="magenta", stations=(0.5,), size=1024, blade=0.16, min_area=
         return _ATLAS[ck]
     import asset_textures as at
     src = os.path.join(SRC, name, name + ".png")
+    if not os.path.exists(src) and STANDIN:                   # code tests before a photograph exists (dev.py --standin=leaf_willow)
+        src, key = os.path.join(SRC, STANDIN, STANDIN + ".png"), "magenta"
+        pick = None
     if not os.path.exists(src):
         raise FileNotFoundError(src)
     rgb = img.load(src)[..., :3]
@@ -486,7 +490,9 @@ def grow(S, seed):
     lean_dir = rng.uniform(0, 6.28)
     lean = T.get("lean", 0.03) * rng.uniform(0.3, 1.0)
     if "lean_dir" in T:                                       # a laid hedge: every stem leans the same way along the row
-        lean_dir, lean = T["lean_dir"], T["lean"] * rng.uniform(0.7, 1.1)
+        lean_dir, lean = T["lean_dir"] + rng.normal(0, 0.45), T["lean"] * rng.uniform(0.25, 1.15)
+        if rng.random() < 0.15:                               # a stem that grew up straight since the hedge was last laid
+            lean *= 0.2
     env = Envelope(z0, H, R, C["profile"], rng, bump=C.get("bump", 0.18), bites=C.get("bites", 0), squash=C.get("squash", (1.0, 1.0)),
                    offset=(math.cos(lean_dir) * lean * H * 0.5, math.sin(lean_dir) * lean * H * 0.5))
     tl = rng.uniform(*T["len"]) if T["len"][1] < 1000 else H
@@ -619,7 +625,12 @@ def leaf_mesh(sites, at, F, rng, env, light=None, keep=None):
     els = at["els"]
     k = len(els[0]["f"])
     nv = 2 + 2 * k
-    w_el = np.asarray(F.get("weights") or [1.0] * len(els), np.float64)[:len(els)]
+    def per_piece(key):                                       # a sheet may hold more or fewer pieces than the recipe expects
+        v = list(F.get(key) or [])[:len(els)]
+        return np.asarray(v + [1.0] * (len(els) - len(v)), np.float64)
+    w_el = per_piece("weights")
+    if w_el.sum() <= 0:
+        w_el[:] = 1.0
     e = rng.choice(len(els), N, p=w_el / w_el.sum())
     EF = np.stack([el["f"] for el in els])[e]                 # (N, k)
     EL = np.stack([el["wl"] for el in els])[e]
@@ -629,6 +640,9 @@ def leaf_mesh(sites, at, F, rng, env, light=None, keep=None):
     wide = F.get("widen", 1.0)
     EL2 = np.where(flip[:, None], ER, EL) * wide
     ER2 = np.where(flip[:, None], EL, ER) * wide
+    if "strip" in F:                                          # needles: a spindle of fixed half-width (in piece lengths), not the photographed outline
+        EL2 = np.ones_like(EL2) * np.asarray(F["strip"], np.float64)[None, :]
+        ER2 = EL2.copy()
     order = np.arange(nv)
     mirror = np.concatenate([[0], np.arange(nv - 1, k + 1, -1), [k + 1], np.arange(k, 0, -1)])
     EUV = np.where(flip[:, None, None], EUV[:, mirror], EUV[:, order])
@@ -652,7 +666,7 @@ def leaf_mesh(sites, at, F, rng, env, light=None, keep=None):
     w = np.cross(a, n)
     ln = F["size"] * rng.uniform(*F.get("size_var", (0.72, 1.12)), N) * np.where(rng.random(N) < 0.12, 0.7, 1.0)
     if "el_size" in F:
-        ln = ln * np.asarray(F["el_size"], np.float64)[e]
+        ln = ln * per_piece("el_size")[e]
     fold = rng.normal(F.get("fold", 0.18), 0.12, N)
     curl = rng.normal(F.get("curl", 0.16), 0.10, N)
     base = pos + a * F.get("stalk", 0.006)
@@ -871,6 +885,8 @@ def tree_arrays(S, seed, offset=(0.0, 0.0, 0.0), yaw=0.0, sway_scale=1.0):
     at = _atlas_for(F)
     sites = leaf_sites(levels, F, rng)
     el_area = float(np.mean([0.5 * (e["wl"].max() + e["wr"].max()) for e in at["els"]])) * F["size"] ** 2 * 0.62 * F.get("widen", 1.0)
+    if "strip" in F:
+        el_area = float(np.max(F["strip"])) * F["size"] ** 2 * F.get("area_gain", 1.0)
     vox = S.get("voxel", 0.5)
     light = Light(sites["pos"], np.full(len(sites["pos"]), el_area), voxel=vox, k=F.get("k", 0.5))
     lt = light.at(sites["pos"])
@@ -881,10 +897,17 @@ def tree_arrays(S, seed, offset=(0.0, 0.0, 0.0), yaw=0.0, sway_scale=1.0):
         keep &= rng.random(len(lt)) < g[sites["grp"]]
     light = Light(sites["pos"][keep], np.full(int(keep.sum()), el_area), voxel=vox, k=F.get("k", 0.5))
     fv = leaf_mesh(sites, at, F, rng, env, light, keep)
+    nkept = int(keep.sum())
+    for F2 in S.get("leaves_more", ()):                       # a second kind of piece from the same photograph (a pine's needle fringe)
+        F2 = {**F, **F2}
+        s2 = leaf_sites(levels, F2, rng)
+        k2 = rng.random(len(s2["pos"])) < np.clip((light.at(s2["pos"]) - l0) / (l1 - l0), F2.get("min_keep", 0.04), 1.0)
+        fv = merge([fv, leaf_mesh(s2, _atlas_for(F2), F2, rng, env, light, k2)])      # its own outline polygons, the same image
+        nkept += int(k2.sum())
     btex = _bark_for(S["bark"])
     wv = wood_arrays(levels, S, rng, light, tile_m=btex["tile_m"])
     out = {"wood": wv, "foliage": fv, "blossom": None, "atlas": at, "bark": btex, "levels": levels, "env": env, "light": light, "facts": facts,
-           "leaves": int(keep.sum()), "sites": len(lt), "blossom_atlas": None, "F": F}
+           "leaves": nkept, "sites": len(lt), "blossom_atlas": None, "F": F}
     Bl = S.get("blossom")
     if Bl:
         bat = _atlas_for(Bl)

@@ -31,26 +31,28 @@ def xy(u, v):
 
 
 TREES = [  # id, species, seed, [(u, v, yaw, scale)]
-    ("tree_oak_a", "oak", 1, [(-4, -4, 0.0, 1.0)]),
-    ("tree_oak_b", "oak", 2, [(-11, 22, 1.0, 1.0)]),
-    ("tree_oak_c", "oak", 3, [(15, 20, 2.0, 1.0)]),
-    ("tree_willow_a", "willow", 1, [(29, -6, 0.5, 1.0)]),
-    ("tree_poplar_a", "poplar", 1, [(45, -14, 0.0, 1.0), (45.5, 0, 2.0, 0.96)]),
-    ("tree_poplar_b", "poplar", 2, [(44.6, -7, 1.0, 1.03), (45.2, 7, 3.0, 0.92)]),
-    ("tree_spruce_a", "spruce", 1, [(-44, 6, 0.0, 1.0), (-36, 3, 2.0, 0.88)]),
-    ("tree_spruce_b", "spruce", 2, [(-38.5, 11, 1.0, 1.0), (-42, 20, 3.0, 1.05)]),
-    ("tree_spruce_c", "spruce", 3, [(-46, 14, 2.0, 0.95), (-33.5, 15, 4.0, 0.85)]),
-    ("tree_pine_a", "pine", 1, [(-28, 5, 0.0, 1.0)]),
-    ("tree_lime_a", "lime", 1, [(-22, 23, 0.0, 0.92)]),
-    ("tree_beech_a", "beech", 1, [(34, 13, 0.0, 0.9)]),
-    ("tree_birch_a", "birch", 1, [(13, -9, 0.0, 1.0)]),
-    ("tree_apple_a", "apple", 1, [(-31, -30, 0.0, 1.0)]),
-    ("tree_apple_b", "apple", 2, [(-21, -35, 2.0, 1.0)]),
+    ("tree_oak_a", "oak", 1, [(-2, -3, 0.0, 1.0)]),
+    ("tree_oak_b", "oak", 2, [(-13, 25, 1.0, 1.0)]),
+    ("tree_oak_c", "oak", 3, [(14, 21, 2.0, 1.0)]),
+    ("tree_willow_a", "willow", 1, [(27, -7, 0.5, 1.0)]),
+    ("tree_poplar_a", "poplar", 1, [(44.5, -15, 0.0, 1.0), (45.2, -1, 2.0, 0.96)]),
+    ("tree_poplar_b", "poplar", 2, [(44.8, -8, 1.0, 1.03), (45.0, 6, 3.0, 0.92)]),
+    ("tree_spruce_a", "spruce", 1, [(-45, 4, 0.0, 1.0), (-38, 1.5, 2.0, 0.88), (-36.5, 18, 5.0, 0.93)]),
+    ("tree_spruce_b", "spruce", 2, [(-41, 8.5, 1.0, 1.0), (-43.5, 19, 3.0, 1.05), (-34, 6.5, 0.7, 0.8)]),
+    ("tree_spruce_c", "spruce", 3, [(-47, 12.5, 2.0, 0.95), (-37, 12, 4.0, 0.9), (-40.5, 14.5, 1.0, 1.08)]),
+    ("tree_pine_a", "pine", 1, [(-30, 3, 0.0, 1.0)]),
+    ("tree_lime_a", "lime", 1, [(-24, 27, 0.0, 0.92)]),
+    ("tree_beech_a", "beech", 1, [(33, 15, 0.0, 0.9)]),
+    ("tree_birch_a", "birch", 1, [(12, -10, 0.0, 1.0)]),
+    ("tree_apple_a", "apple", 1, [(-33, -29, 0.0, 1.0)]),
+    ("tree_apple_b", "apple", 2, [(-24, -34, 2.0, 1.0)]),
 ]
 HEDGE_V = -20.0
 HEDGES = [("hedge_8m_a", -44), ("hedge_8m_b", -36), ("hedge_8m_a", -28), ("hedge_8m_a", -20), ("hedge_8m_b", -12), ("hedge_8m_a", -4), ("hedge_gap_8m", 4),
           ("hedge_8m_a", 12), ("hedge_8m_a", 20), ("hedge_8m_b", 28), ("hedge_8m_a", 36), ("hedge_8m_a", 44)]
-BUSHES = [("bush_a", -41, -24.5), ("bush_c", 19, -29), ("bush_b", -7, -33), ("bush_b", 36, -17), ("bush_a", 2, 9)]
+SIDE_U = 20.5                                                  # a second hedge runs away from the first: two fields and a meadow
+SIDE = [("hedge_8m_a", -16), ("hedge_8m_b", -8), ("hedge_8m_a", 0), ("hedge_8m_a", 8), ("hedge_8m_b", 16), ("hedge_8m_a", 24), ("hedge_8m_a", 32)]
+BUSHES = [("bush_a", -41, -24.5), ("bush_c", 18, -29), ("bush_b", -7, -33), ("bush_b", 36, -17), ("bush_a", 3, 10), ("bush_c", -27, 9)]
 
 
 def main():
@@ -92,6 +94,13 @@ def main():
         flip = math.pi if (int(u) // 8) % 2 and aid != "hedge_gap_8m" else 0.0
         for key in ("wood", "foliage"):
             inst = fl.place(built[aid][key], x, y, math.radians(225.0) + flip)
+            everything.append(inst)
+            if key == "foliage":
+                foliage.append(inst)
+    for aid, v in SIDE:
+        x, y = xy(SIDE_U, v)
+        for key in ("wood", "foliage"):
+            inst = fl.place(built[aid][key], x, y, math.radians(-45.0) + (math.pi if (int(v) // 8) % 2 else 0.0))
             everything.append(inst)
             if key == "foliage":
                 foliage.append(inst)
@@ -146,7 +155,11 @@ def main():
     for v in np.arange(-44, 0, 1.6):
         px, py = xy(4 + 1.5 * math.sin(v * 0.15), v)
         bare.append((px, py, 0.9))
-    scene.ground(size=300.0, step=0.75, bare=bare)
+    def meadow(X, Y):                                         # the near field is a hay meadow; the far ones are grazed
+        v = (X + Y) * R2
+        u = (X - Y) * R2
+        return np.clip((HEDGE_V - 0.5 - v) / 1.5, 0.0, 1.0) * 0.85 + 0.35 * np.clip((u - SIDE_U - 0.5) / 1.5, 0.0, 1.0) * np.clip((v - HEDGE_V) / 1.5, 0.0, 1.0)
+    scene.ground(size=300.0, step=0.75, bare=bare, meadow=meadow)
     from lib import rig
     fig = rig.human_proxy(1.7)
     fx, fy = xy(6.4, HEDGE_V - 1.6)
@@ -159,25 +172,27 @@ def main():
     print(f"scene built in {time.time() - t0:.0f} s")
 
     anchor = [everything[0]]
-    far = (300.0, 110.0, 2.8, 40.0)
-    tx, ty = xy(0, -2)
-    nx_, ny_ = xy(1.0, HEDGE_V + 3.0)
-    mx_, my_ = xy(-2.0, -10.0)
-    only = ARGS.get("only", "far,near,mid").split(",")
+    wide = (300.0, 110.0, 2.8, 40.0)                          # the whole piece of country: about 100 m across the frame
+    only = ARGS.get("only", "wide,far_a,far_b,far_c,near").split(",")
+    views = {  # name: (shot, target (u, v, z)): the far ones are the true gameplay camera (150 m, 40 m across)
+        "wide": (wide, (0, -2, 4.0), 160),
+        "far_a": ("far", (2.0, -9.0, 5.0), 128),              # the old oak, the birch, the hedge and its gate
+        "far_b": ("far", (-37.0, 8.0, 8.0), 128),             # the spruce stand and the pine
+        "far_c": ("far", (34.0, -6.0, 6.0), 128),             # the willow and the poplars
+        "near": ("near", (1.2, HEDGE_V - 0.6, 1.1), 128),     # the gateway
+    }
 
-    def shots(suffix):
-        if "far" in only:
-            wb.gamecam(anchor, wb.out(f"family_{tag}{suffix}_far.jpg"), shot=far, ground=False, look="None", samples=160, figure=False, target=(tx, ty, 4.0))
-        if "near" in only:
-            wb.gamecam(anchor, wb.out(f"family_{tag}{suffix}_near.jpg"), shot="near", ground=False, look="None", samples=128, figure=False, target=(nx_, ny_, 1.6))
-        if "mid" in only:
-            wb.gamecam(anchor, wb.out(f"family_{tag}{suffix}_mid.jpg"), shot=(110.0, 135.0, 2.0, 38.0), ground=False, look="None", samples=128, figure=False,
-                       target=(mx_, my_, 4.5))
+    def shots(suffix, names=None):
+        for name, (shot, (u, v, z), smp) in views.items():
+            if name not in only or (names and name not in names):
+                continue
+            x, y = xy(u, v)
+            wb.gamecam(anchor, wb.out(f"family_{tag}{suffix}_{name}.jpg"), shot=shot, ground=False, look="None", samples=smp, figure=False, target=(x, y, z))
     shots("")
     if "nobare" not in ARGS:
         for o in foliage + blossom + flowers:
             o.hide_render = True
-        shots("_bare")
+        shots("_bare", ("wide", "far_a", "near"))
     print(f"family done in {time.time() - t0:.0f} s")
 
 

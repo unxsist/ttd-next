@@ -1079,6 +1079,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("stations")) { Found = FString::FromInt(Ui->Model.Stations.Num()); bOk = Found == V1; }
 	else if (What == TEXT("depots")) { Found = FString::FromInt(Ui->Model.Depots.Num()); bOk = Found == V1; }
 	else if (What == TEXT("towns")) { Found = FString::FromInt(Ui->Model.Towns.Num()); bOk = Found == V1; }
+	else if (What == TEXT("news")) { Found = Ui->Model.RealNews.Headline.IsEmpty() ? FString(TEXT("none")) : Ui->Model.RealNews.Headline; bOk = (!Ui->Model.RealNews.Headline.IsEmpty()) == (V1 != TEXT("no")); }
 	else if (What == TEXT("stops")) { Found = Ui->Model.Lines.Num() > 0 ? FString::FromInt(Ui->Model.Lines.Last().Stops.Num()) : FString(TEXT("no line")); bOk = Found == V1; }
 	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = Found == V1; }
 	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }

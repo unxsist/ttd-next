@@ -139,16 +139,21 @@ wait 30
 expect open vehicle
 jshot g09_train_running
 xkey C
-wait 900
+wait 600
 jshot g10_followed
+# fastest, until the first fares are in the books
+xkey Equals
+expect speed 3
 wait 1500
 expect earned yes
+expect news yes
 xkey L
 wait 20
 jshot g11_lines_and_train
 xkey B
 wait 20
 jshot g12_books_with_income
+xkey Hyphen
 xkey Hyphen
 expect speed 1
 # the station and the town on real numbers

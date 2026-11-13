@@ -16,9 +16,9 @@ import os
 import wb_hlsl
 
 # The texture layers, in array-slice order. A missing texture falls back to the one after "or".
-# The grasses, the crops, the lane and the bank are photographs (the library's retake) and are
-# used in the colour they came in. Earth, mud, cinders, ballast, setts and flags are still the
-# first library's: they are tinted here and never shown bare over a large area.
+# The grasses, the crops, earth, mud, the lane, the bank, the woodland floor, ballast and cinders are
+# photographs (the library's retake) and are used in the colour they came in. Setts, flags, rock and
+# snow are still the first library's: they are toned down here and never shown bare over a large area.
 TERRAIN_SLICES = [
     ("GRASS", "grass_flock_a"), ("GRASS_DETAIL", "grass_flock_a_detail"), ("LUSH", "grass_flock_b"), ("PASTURE", "pasture"),
     ("MEADOW", "meadow_flowers"), ("ROUGH", "grass_rough"), ("WORN", "grass_worn"), ("EARTH", "earth_path"), ("MUD", "mud_farmyard"),
@@ -222,21 +222,26 @@ float2 vx = float2(0.9744, 0.2250), vy = float2(-0.2250, 0.9744);
 float2 cvE = COVER[S_EARTH];
 float2 uvE = float2(dot(m, vx), dot(m, vy)) / cvE;
 float2 egx = float2(dot(mdx, vx), dot(mdx, vy)) / cvE, egy = float2(dot(mdy, vx), dot(mdy, vy)) / cvE;
-// Bare earth: the photographed lane surface for colour, the trodden-earth close-up for its crumbs and stones.
+// Bare earth: the photographed lane surface and the trodden path, in drifts; close up, the grit of the cinder photograph gives it its crumbs.
 float2 cvL = COVER[S_LANE];
 float2 uvL = float2(dot(m, vx), dot(m, vy)) / cvL + 0.19;
 float2 lgx = egx * cvE / cvL, lgy = egy * cvE / cvL;
-float3 eD = WB_D(uvL, S_LANE, lgx, lgy) * Tune2.rgb;
-float2 eNt = WB_N(uvL, S_LANE, lgx, lgy);
+float earthMix = smoothstep(0.35, 0.65, fn.noise(m / 8.3 + 71.0) * 0.7 + n2 * 0.3);
+float3 eD = lerp(WB_D(uvL, S_LANE, lgx, lgy), WB_D(uvE, S_EARTH, egx, egy), earthMix) * Tune2.rgb;
+float2 eNt = lerp(WB_N(uvL, S_LANE, lgx, lgy), WB_N(uvE, S_EARTH, egx, egy), earthMix);
 float3 eO = WB_O(uvL, S_LANE, lgx, lgy);
 float3 earthGain = 1.0;
+float2 eN = eNt.x * vx - eNt.y * vy;
 if (wDet > 0.01)
 {
-    earthGain = lerp(1.0, WB_D(uvE, S_EARTH, egx, egy) / MEAN[S_EARTH], wDet * 0.8);
-    eNt += WB_N(uvE, S_EARTH, egx, egy) * wDet;
+    float2 cvC0 = COVER[S_CINDER];
+    float2 uvC0 = float2(dot(m, ux), dot(m, uy)) / cvC0;
+    float2 cgx = float2(dot(mdx, ux), dot(mdx, uy)) / cvC0, cgy = float2(dot(mdy, ux), dot(mdy, uy)) / cvC0;
+    earthGain = lerp(1.0, clamp(dot(WB_D(uvC0, S_CINDER, cgx, cgy), LUM) / dot(MEAN[S_CINDER], LUM), 0.6, 1.5), wDet * 0.7);
+    float2 cN = WB_N(uvC0, S_CINDER, cgx, cgy);
+    eN += (cN.x * ux - cN.y * uy) * wDet * 0.6;
     eD *= earthGain;
 }
-float2 eN = eNt.x * vx - eNt.y * vy;
 // Lush grass: damp ground, shade, near water; and half of every verge.
 float2 ox = float2(0.6157, 0.7880), oy = float2(-0.7880, 0.6157);
 float2 cvU = COVER[S_LUSH];
@@ -448,8 +453,8 @@ for (int L = 0; L < 4; L++)
     else
     {
         int sl = S_GRAVEL;
-        float3 tint = float3(0.70, 0.68, 0.66);
-        if (kind == 7) { sl = S_FOREST; tint = float3(0.56, 0.56, 0.52); lveg = 0.2; softW += w; }
+        float3 tint = float3(0.94, 0.93, 0.92);
+        if (kind == 7) { sl = S_FOREST; tint = float3(0.80, 0.82, 0.74); lveg = 0.35; softW += w; }
         else if (kind == 8) { sl = S_ROCK; tint = float3(0.80, 0.78, 0.74); }
         else if (kind == 9) { sl = S_BANK; tint = float3(1.12, 1.10, 1.04); }
         else if (kind == 10) { sl = S_BANK; tint = float3(0.62, 0.66, 0.58); }
@@ -462,7 +467,9 @@ for (int L = 0; L < 4; L++)
         lo = WB_O(m / cv, sl, mdx / cv, mdy / cv);
         if (kind == 7)
         {
-            lc = lerp(lc, eD * float3(0.46, 0.42, 0.36), smoothstep(0.45, 0.75, n5 * 0.6 + n2 * 0.4));       // bare dark earth between the litter
+            // woodland floor: litter and ivy in deep shade, bare dark earth in places, moss and thin grass where light gets in
+            lc = lerp(lc, eD * float3(0.52, 0.48, 0.42), smoothstep(0.55, 0.80, n5 * 0.6 + n2 * 0.4) * 0.8);
+            lc = lerp(lc, luD * float3(0.78, 0.84, 0.70), smoothstep(0.44, 0.66, n17 * 0.7 + n5 * 0.3) * 0.55);
         }
         if (kind == 9)
         {
@@ -477,7 +484,7 @@ for (int L = 0; L < 4; L++)
             float2 cvC = COVER[S_CINDER];
             float3 ciD = WB_D(uvE * cvE / cvC, S_CINDER, egx * cvE / cvC, egy * cvE / cvC);
             lc = lerp(lc, ciD, smoothstep(0.40, 0.62, n17 + (grunge - 0.5) * 0.5));
-            lc = lerp(lc, eD * float3(0.80, 0.78, 0.74), smoothstep(0.50, 0.75, n5 * 0.5 + grunge * 0.6));
+            lc = lerp(lc, eD * float3(0.86, 0.84, 0.80), smoothstep(0.50, 0.75, n5 * 0.5 + grunge * 0.6));
         }
     }
     col += lc * w;
@@ -609,7 +616,7 @@ if (mudW > 0.01)
     float3 mD = WB_D(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
     float2 mN = WB_N(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
     float3 mO = WB_O(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
-    col = lerp(col, mD * float3(0.86, 0.84, 0.80), mudW);
+    col = lerp(col, mD * float3(0.82, 0.78, 0.72), mudW);          // wet: a little darker and browner than the photograph's drying mud
     nrm = lerp(nrm, float2(mN.x, -mN.y), mudW);
     rough = lerp(rough, mO.g, mudW);
     veg *= 1.0 - mudW;
@@ -688,7 +695,7 @@ if (fallen > 0.01)
     float lie = smoothstep(0.75, 0.35, n2 * 0.55 + n06 * 0.45 + (1.0 - where) * 0.9) * fallen;
     float2 cvF = COVER[S_FOREST];
     float3 fD = WB_D(uvW * cvW / cvF, S_FOREST, wgx * cvW / cvF, wgy * cvW / cvF);
-    col = lerp(col, fD * float3(0.80, 0.66, 0.50), lie * 0.9);
+    col = lerp(col, dot(fD, LUM) * float3(1.05, 0.62, 0.26) * 1.5, lie * 0.85);
     veg *= 1.0 - lie * 0.9;
 }
 
@@ -858,21 +865,13 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
 
 # ------------------------------------------------------------------------------------------
 # What grows on the land: M_GroundCover, the one material of every instanced plant (AWbGroundCover).
-# Per-instance data: 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale.
+# Per-instance data: 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date.
 
 COVER_COLOUR = r"""
-float3 c = Tex * VC;
-float3 tint = float3(TR, TG, TB);
-if (Petal > 0.5)
-{
-    c = lerp(c, c * tint, PetalTint);          // a flower keeps its own colour; a crop's ear or flower takes the crop's
-}
-else
-{
-    c *= tint * GrassTint.rgb;
-    float l = dot(c, float3(0.30, 0.55, 0.15));
-    c = lerp(c, l * float3(1.32, 1.12, 0.62), GrassDry * 0.55);
-}
+// The photographed plant, its own light and shade (vertex colour), the tint it shares with the ground under it, the season.
+float3 c = Tex * VC * float3(TR, TG, TB) * GrassTint.rgb;
+float l = dot(c, float3(0.30, 0.55, 0.15));
+c = lerp(c, l * float3(1.32, 1.12, 0.62), GrassDry * lerp(0.55, 0.85, Herb));          // herbs die back to brown stems; grass goes to straw
 return lerp(c, float3(0.78, 0.81, 0.86), saturate(Snow * 1.6 - 0.4) * A);
 """
 
@@ -881,8 +880,18 @@ COVER_WPO = r"""
 float px = length(WP - Cam) * 0.01 * GroundPx;
 float lim = max(Limit, 1e-4) * (0.6 + 0.4 * Rnd);
 float keep = saturate((lim - px) / (lim * 0.25));
-if (Petal > 0.5 && Kind < 1.5) { keep *= saturate(Flowers * 3.0); }             // flowers go with their season
+// Herbs (cow parsley, nettles, docks, lilies) stand tall while things flower, at half height as dead stems after, and are gone under snow.
+if (Herb > 0.5) { keep *= max(saturate(Flowers * 3.0), 0.5) * (1.0 - saturate(Snow * 2.5)); }
 keep *= 1.0 - saturate(Snow * 1.4 - 0.2) * (Kind > 2.5 ? 0.35 : 0.8);           // snow presses the grass flat; reeds stand
+// Hay: a meadow's grass is cut on the field's own day in high summer and grows back by autumn (per-instance kind 1 + date).
+float isHay = saturate(1.0 - abs(Kind - 1.0) * 4.0);
+float hayDay = 0.13 + 0.09 * Date;
+float hayS = Season > 0.9 ? Season - 1.0 : Season;
+float cut = smoothstep(hayDay, hayDay + 0.012, hayS) * (1.0 - smoothstep(hayDay + 0.07, hayDay + 0.20, hayS)) * step(Date, 0.75) * isHay;
+keep *= 1.0 - cut * 0.85;
+// A crop grows with the season and is gone after harvest (per-instance kind 2).
+float isCrop = saturate(1.0 - abs(Kind - 2.0) * 4.0);
+keep *= lerp(1.0, saturate(CropGrowth * 1.3 - 0.1 - Date * 0.2), isCrop);
 float h = Local.z * ScaleZ;                                                     // height above the root, cm
 float3 off = float3(0.0, 0.0, -h * (1.0 - keep));
 // Wind: gusts rolling across the field, and each plant's own beat on top.
@@ -900,6 +909,7 @@ def build_ground_cover(mpc):
     import unreal
     from content_lib import F3, MAT, MP, Graph
     S = unreal.MaterialSamplerType
+    # Opaque, on purpose: the plants are real geometry cut to photographed outlines (art/blender/flora), no masks.
     g = Graph(MAT, "M_GroundCover", two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
               used_with_instanced_static_meshes=True, used_with_nanite=True)
     base = g.tex_param("BaseColor", unreal.load_asset("/Engine/EngineResources/WhiteSquareTexture"), S.SAMPLERTYPE_COLOR)
@@ -907,20 +917,20 @@ def build_ground_cover(mpc):
 
     def data(i, default):
         return g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=i, const_default_value=default)
-    rnd, tr, tg, tb, limit, kind, scale_z = data(0, 0.5), data(1, 1.0), data(2, 1.0), data(3, 1.0), data(4, 1.0), data(5, 0.0), data(6, 1.0)
-    petal = g.scalar("Petal", 0.0)
+    rnd, tr, tg, tb, limit, kind, scale_z, date = data(0, 0.5), data(1, 1.0), data(2, 1.0), data(3, 1.0), data(4, 1.0), data(5, 0.0), data(6, 1.0), data(7, 0.5)
+    herb = g.scalar("Herb", 0.0)
     snow = g.mpc(mpc, "Snow")
-    col = g.custom(COVER_COLOUR, [("Tex", base, "RGB"), ("VC", vc), ("A", vc, "A"), ("TR", tr), ("TG", tg), ("TB", tb), ("Petal", petal),
-                                  ("PetalTint", g.scalar("PetalTint", 0.0)), ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")),
-                                  ("Snow", snow)], F3, "CoverColour")
+    col = g.custom(COVER_COLOUR, [("Tex", base, "RGB"), ("VC", vc), ("A", vc, "A"), ("TR", tr), ("TG", tg), ("TB", tb), ("Herb", herb),
+                                  ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("Snow", snow)], F3, "CoverColour")
     g.out(col, "", MP.MP_BASE_COLOR)
     g.out(g.custom("return C * float3(1.2, 1.2, 0.5) * S;", [("C", col), ("S", g.scalar("Translucency", 0.4))], F3, "Subsurface"), "", MP.MP_SUBSURFACE_COLOR)
     g.out(g.scalar("Roughness", 0.62), "", MP.MP_ROUGHNESS)
     g.out(g.scalar("Specular", 0.15), "", MP.MP_SPECULAR)
     wpo = g.custom(COVER_WPO, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Cam", g.node(unreal.MaterialExpressionCameraPositionWS)),
                                ("Local", g.node(unreal.MaterialExpressionPreSkinnedPosition)), ("A", vc, "A"), ("Rnd", rnd), ("Limit", limit), ("ScaleZ", scale_z),
-                               ("Kind", kind), ("Petal", petal), ("GroundPx", g.mpc(mpc, "GroundPx")), ("WindTime", g.mpc(mpc, "WindTime")),
-                               ("WindDir", g.mpc(mpc, "WindDir")), ("WindStrength", g.mpc(mpc, "WindStrength")), ("Flowers", g.mpc(mpc, "Flowers")), ("Snow", snow)],
+                               ("Kind", kind), ("Date", date), ("Herb", herb), ("GroundPx", g.mpc(mpc, "GroundPx")), ("WindTime", g.mpc(mpc, "WindTime")),
+                               ("WindDir", g.mpc(mpc, "WindDir")), ("WindStrength", g.mpc(mpc, "WindStrength")), ("Flowers", g.mpc(mpc, "Flowers")), ("Snow", snow),
+                               ("Season", g.mpc(mpc, "Season")), ("CropGrowth", g.mpc(mpc, "CropGrowth"))],
                    F3, "CoverWPO")
     g.out(wpo, "", MP.MP_WORLD_POSITION_OFFSET)
     return g.finish()

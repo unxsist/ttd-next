@@ -15,8 +15,9 @@ class UStaticMesh;
  * The ground in three dimensions. The terrain material paints what the land is; this puts real
  * plants on it, from the same rules and the same fields (FWbGround), so the two always agree:
  * long grass and flowers in meadows and along every hedge, wall, lane and railway bank, short
- * tufts in pasture, reeds where the land meets the water, weeds at the edge of the ballast,
- * poppies in the margin of the corn, and the crops themselves in rows.
+ * tufts in pasture, cow parsley at the foot of the hedges, nettles and docks along walls and round
+ * gateways, reeds where the land meets the water, weeds at the edge of the ballast, and the crops
+ * themselves in rows.
  *
  * Built per terrain chunk (64 m): one instanced component per plant and chunk, generated from
  * the chunk's own cells of the ground fields in a few milliseconds, so a change to the land
@@ -27,8 +28,8 @@ class UStaticMesh;
  * it the plant sinks into the ground in the vertex shader, each at its own moment, and beyond
  * a plant kind's largest limit the whole component is hidden. There is no line where growth stops.
  *
- * Per-instance data (seven floats): 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind
- * (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale.
+ * Per-instance data (eight floats): 0 random, 1-3 tint, 4 limit (metres per pixel), 5 kind
+ * (0 grass, 1 hay meadow, 2 crop, 3 reed), 6 height scale, 7 the field's date (when it is mown or sown).
  *
  * Budget (docs/spikes/08-ground.md): Hollowbrook, 512 m square, grows about half a million plants.
  * A 2048 x 2048 map cannot hold its plants (16 km square would be half a billion): chunks are
@@ -52,7 +53,7 @@ public:
 	int32 GetInstanceCount() const { return TotalInstances; }
 
 private:
-	enum EPlant { TallGrass, ShortGrass, FlowersA, FlowersB, Reeds, CropCereal, CropRape, PlantCount };
+	enum EPlant { TallGrass, ShortGrass, Herbs, Nettles, Reeds, CropCereal, CropRape, PlantCount };
 	struct FPlant
 	{
 		const TCHAR* Asset = nullptr;

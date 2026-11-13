@@ -59,11 +59,14 @@ AWbGroundCover::AWbGroundCover()
 void AWbGroundCover::LoadPlants()
 {
 	// The plant, the widest view it is drawn in (metres per pixel), whether it casts a shadow.
-	Plants[TallGrass] = { TEXT("grass_tuft_b"), 0.24f, true };
+	// (art/blender/flora: long unmown grass with seed heads; a tuft of blades; cow parsley, buttercups and campion;
+	// a nettle bed with docks; common reed. The crops borrow the tuft and the herbs until they have plants of their own.)
+	const bool bShadows = FWbTune::Get().F(TEXT("cover.shadows"), 1.0f) > 0.5f;
+	Plants[TallGrass] = { TEXT("grass_tuft_b"), 0.24f, bShadows };
 	Plants[ShortGrass] = { TEXT("grass_tuft_a"), 0.13f, false };
-	Plants[FlowersA] = { TEXT("flowers_patch_a"), 0.15f, false };
-	Plants[FlowersB] = { TEXT("flowers_patch_b"), 0.15f, false };
-	Plants[Reeds] = { TEXT("reeds_clump_a"), 0.32f, true };
+	Plants[Herbs] = { TEXT("flowers_patch_a"), 0.20f, bShadows };
+	Plants[Nettles] = { TEXT("flowers_patch_b"), 0.20f, bShadows };
+	Plants[Reeds] = { TEXT("reeds_clump_a"), 0.32f, bShadows };
 	Plants[CropCereal] = { TEXT("grass_tuft_a"), 0.065f, false };
 	Plants[CropRape] = { TEXT("flowers_patch_a"), 0.065f, false };
 
@@ -98,10 +101,10 @@ void AWbGroundCover::LoadPlants()
 				{
 					MID->SetTextureParameterValue(TEXT("BaseColor"), Tex);
 				}
-				const bool bPetal = Slots[S].MaterialSlotName.ToString().Contains(TEXT("petal"));
-				MID->SetScalarParameterValue(TEXT("Petal"), bPetal ? 1.0f : 0.0f);
-				// A crop borrows a grass or flower mesh: its "petals" are the ears or the rape flowers and take the crop's tint.
-				MID->SetScalarParameterValue(TEXT("PetalTint"), (P == CropCereal || P == CropRape) ? 1.0f : 0.0f);
+				// Herbs flower, die back to stems and vanish under snow; grass and reeds only change colour. A crop borrowing them does neither.
+				const FString Slot = Slots[S].MaterialSlotName.ToString();
+				const bool bHerb = (Slot.Contains(TEXT("herb")) || Slot.Contains(TEXT("dock")) || Slot.Contains(TEXT("petal")) || Slot.Contains(TEXT("lily"))) && P != CropRape;
+				MID->SetScalarParameterValue(TEXT("Herb"), bHerb ? 1.0f : 0.0f);
 				AllMaterials.Add(MID);
 			}
 			Plant.Materials.Add(MID);
@@ -144,8 +147,8 @@ void AWbGroundCover::Build(AWbTerrain* InTerrain)
 		for (int32 P = 0; P < PlantCount; ++P) { Counts[P] += Grown[C].Transforms[P].Num(); }
 		Plant(Chunks[C], Grown[C]);
 	}
-	UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d plants in %d chunks (tall grass %d, short grass %d, flowers %d + %d, reeds %d, cereal %d, rape %d), grown in %.0f ms, planted in %.0f ms"),
-		TotalInstances, Chunks.Num(), Counts[TallGrass], Counts[ShortGrass], Counts[FlowersA], Counts[FlowersB], Counts[Reeds], Counts[CropCereal], Counts[CropRape],
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d plants in %d chunks (long grass %d, short grass %d, herbs %d, nettles %d, reeds %d, cereal %d, rape %d), grown in %.0f ms, planted in %.0f ms"),
+		TotalInstances, Chunks.Num(), Counts[TallGrass], Counts[ShortGrass], Counts[Herbs], Counts[Nettles], Counts[Reeds], Counts[CropCereal], Counts[CropRape],
 		(T1 - T0) * 1000.0, (FPlatformTime::Seconds() - T1) * 1000.0);
 }
 
@@ -161,6 +164,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 	const int32 I0 = FMath::RoundToInt32((Chunk.Origin.X - G.Min) / Cell), J0 = FMath::RoundToInt32((Chunk.Origin.Y - G.Min) / Cell);
 	const int32 Cells = FMath::RoundToInt32(ChunkSize / Cell);
 
+	float FieldDate = 0.5f;
 	auto Add = [&](EPlant P, double X, double Y, float Scale, float ScaleZ, const FLinearColor& Tint, float Limit, float Kind, uint32 Seed)
 	{
 		if (!Plants[P].Mesh) { return; }
@@ -170,7 +174,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 		const float Yaw = float(Seed & 0xFFFF) * (360.0f / 65536.0f);
 		Out.Transforms[P].Add(FTransform(FRotator(0.0f, Yaw, 0.0f), Wb::ToUE(X, Y, Z - 0.02), FVector(Scale, Scale, Scale * ScaleZ)));
 		const float R = float((Seed >> 8) & 0xFFFF) / 65536.0f;
-		Out.Data[P].Append({ R, Tint.R, Tint.G, Tint.B, Limit * Plants[P].MaxPx, Kind, Scale * ScaleZ });
+		Out.Data[P].Append({ R, Tint.R, Tint.G, Tint.B, Limit * Plants[P].MaxPx, Kind, Scale * ScaleZ, FieldDate });
 	};
 
 	for (int32 DJ = 0; DJ < Cells; ++DJ)
@@ -220,6 +224,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 
 			const FWbGround::FParcel Parcel = G.ParcelAt(X, Y);
 			const float Tone = Parcel.Tone / 255.0f, Date = Parcel.Date / 255.0f;
+			FieldDate = Date;
 			// Slow drifts: where growth is rank, where flowers come.
 			const float N17 = Noise2(FX / 17.0f + 1.3f, FY / 17.0f + 1.3f), N5 = Noise2(FX / 5.3f + 9.0f, FY / 5.3f + 9.0f), N2 = Noise2(FX / 1.9f + 21.0f, FY / 1.9f + 21.0f);
 			const float Drift = Noise2(FX / 9.0f + 33.0f, FY / 9.0f + 33.0f);
@@ -243,9 +248,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			if (SD > -1.2f && SD < 0.9f && Built < 0.3f)
 			{
 				const float Reach = Smooth(0.42f, 0.62f, Noise2(FX / 14.0f + 40.0f, FY / 14.0f + 40.0f) * 0.7f + N5 * 0.3f);
-				if (R4 < 0.30f * Reach * Density)
+				if (R4 < 0.07f * Reach * Density)
 				{
-					Add(Reeds, X, Y, 0.75f + 0.5f * R5, 0.8f + 0.4f * R6, FLinearColor(0.95f, 1.0f, 0.88f) * (0.85f + 0.25f * R7), 0.6f + 0.4f * R5, 3.0f, Seed);
+					Add(Reeds, X, Y, 0.6f + 0.45f * R5, 0.8f + 0.35f * R6, FLinearColor(0.95f, 1.0f, 0.90f) * (0.88f + 0.2f * R7), 0.6f + 0.4f * R5, 3.0f, Seed);
 				}
 			}
 			if (SD < 0.35f) { continue; }
@@ -256,7 +261,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 				if (Verge > 0.35f)
 				{
 					if (R4 < 0.30f * Verge * Density) { Add(TallGrass, X, Y, 0.7f + 0.5f * R5, 0.75f + 0.5f * R6, Base * 0.92f, 0.5f + 0.5f * R7, 0.0f, Seed); }
-					else if (R4 > 0.90f && Drift > 0.45f) { Add(FlowersB, X, Y, 0.8f + 0.5f * R5, 1.0f, Base, 0.5f + 0.5f * R7, 0.0f, Seed); }
+					else if (R4 > 0.965f && Drift > 0.45f) { Add(Herbs, X, Y, 0.6f + 0.4f * R5, 0.8f + 0.4f * R6, Base, 0.5f + 0.5f * R7, 0.0f, Seed); }
 					continue;
 				}
 				if (bPloughed || Edge < 1.2f) { continue; }
@@ -268,7 +273,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 				const double RX = X + Across.X * (Row - A) * 0.8, RY = Y + Across.Y * (Row - A) * 0.8;
 				if (Kind == uint8(EWbGround::FieldRapeseed))
 				{
-					if (R4 < 0.55f * Density) { Add(CropRape, RX, RY, 1.15f + 0.35f * R5, 2.4f + 0.6f * R6, FLinearColor(1.0f, 0.92f, 0.22f) * (0.9f + 0.2f * R7), 0.45f + 0.55f * R7, 2.0f, Seed); }
+					if (R4 < 0.22f * Density) { Add(CropRape, RX, RY, 0.75f + 0.25f * R5, 1.15f + 0.3f * R6, FLinearColor(1.0f, 0.90f, 0.20f) * (0.9f + 0.2f * R7), 0.45f + 0.55f * R7, 2.0f, Seed); }
 				}
 				else if (R4 < (Kind == uint8(EWbGround::FieldRoots) ? 0.45f : 0.95f) * Density)
 				{
@@ -305,21 +310,31 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			if (bPasture) { Tall = FMath::Max(Tall, 0.05f * Smooth(0.72f, 0.82f, N5 * 0.6f + N2 * 0.4f)); }       // thistle clumps the stock leave
 			float Short = bMeadow ? 0.22f : (bPasture ? 0.05f * Smooth(0.5f, 0.75f, N2) : (bGarden ? 0.06f : 0.14f));
 			if (bLane && Road < 0.30f) { Tall = 0.0f; Short = 0.30f; }
-			float FlA = (bMeadow ? 0.10f : (bGarden ? 0.03f : (bPasture ? 0.01f : 0.03f))) * Smooth(0.35f, 0.70f, Drift) + 0.06f * Verge * Smooth(0.3f, 0.6f, Drift);
-			const float Sum = Tall + Short + FlA;
+			// Cow parsley, buttercups and campion: the foot of every hedge and wall, lane sides, the edge of the meadow, drifts in the hay.
+			float Herb = 0.060f * Verge * Smooth(0.25f, 0.60f, Drift) + (bMeadow ? 0.012f * Smooth(0.45f, 0.75f, Drift) : 0.0f) + 0.02f * NearWater * Smooth(0.4f, 0.7f, Drift);
+			// Nettles and docks: where the ground is rich and nobody cuts: against buildings and walls, round gateways and troughs, under hedgerow trees.
+			const float Rich = FMath::Max3(1.0f - Smooth(0.6f, 2.2f, Building), Smooth(0.05f, 0.22f, Wear), Tree * 0.6f);
+			float Nettle = 0.050f * Rich * FMath::Max(Verge, 0.35f) * Smooth(0.30f, 0.55f, N5);
+			if (bGarden || bPasture) { Herb *= 0.5f; }
+			if (bStreet) { Herb *= 0.3f; Tall *= 0.5f; }
+			const float Sum = Tall + Short + Herb + Nettle;
 			const float Pick = R4 / FMath::Max(Density, 0.01f);
 			if (Pick < Tall)
 			{
 				const float H = (bMeadow ? 0.85f : 0.75f) + 0.5f * R6 + 0.25f * Verge;
-				Add(TallGrass, X, Y, 0.7f + 0.55f * R5, H, Base * (Verge > 0.4f ? 0.90f : 1.0f), 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+				Add(TallGrass, X, Y, 0.7f + 0.55f * R5, H, Base * (Verge > 0.4f ? 0.92f : 1.0f), 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
 			}
 			else if (Pick < Tall + Short)
 			{
-				Add(ShortGrass, X, Y, (bPasture ? 0.8f : 0.7f) + 0.6f * R5, (bPasture ? 0.9f : 0.7f) + 0.6f * R6, bPasture ? Base * FLinearColor(0.78f, 0.92f, 0.78f) : Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+				Add(ShortGrass, X, Y, (bPasture ? 0.8f : 0.7f) + 0.6f * R5, (bPasture ? 0.9f : 0.7f) + 0.6f * R6, bPasture ? Base * FLinearColor(0.80f, 0.94f, 0.80f) : Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+			}
+			else if (Pick < Tall + Short + Herb)
+			{
+				Add(Herbs, X, Y, 0.55f + 0.45f * R5, 0.75f + 0.45f * R6, Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
 			}
 			else if (Pick < Sum)
 			{
-				Add(FlowersA, X, Y, 0.75f + 0.5f * R5, 0.9f + 0.5f * R6, Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
+				Add(Nettles, X, Y, 0.55f + 0.45f * R5, 0.7f + 0.5f * R6, Base * 0.95f, 0.45f + 0.55f * R7, 0.0f, Seed);
 			}
 		}
 	}
@@ -360,13 +375,13 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 		C->bAffectDistanceFieldLighting = false;
 		C->SetVisibleInRayTracing(false);
 		C->bReceivesDecals = false;
-		C->SetNumCustomDataFloats(7);
+		C->SetNumCustomDataFloats(8);
 		C->SetupAttachment(GetRootComponent());
 		C->AddInstances(Grown.Transforms[P], false, true);
 		const TArray<float>& Data = Grown.Data[P];
 		for (int32 I = 0; I < Count; ++I)
 		{
-			C->SetCustomData(I, MakeArrayView(&Data[I * 7], 7), false);
+			C->SetCustomData(I, MakeArrayView(&Data[I * 8], 8), false);
 		}
 		C->RegisterComponent();
 		Chunk.Components[P] = C;
@@ -379,19 +394,25 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 double AWbGroundCover::RebuildArea(double MinX, double MinY, double MaxX, double MaxY)
 {
 	const double T0 = FPlatformTime::Seconds();
-	int32 Count = 0;
-	for (FChunk& Chunk : Chunks)
+	TArray<int32> Touched;
+	for (int32 C = 0; C < Chunks.Num(); ++C)
 	{
 		// A plant's rules reach as far as the ground fields do (24 m).
+		const FChunk& Chunk = Chunks[C];
 		if (Chunk.Origin.X - 24.0 < MaxX && Chunk.Origin.X + ChunkSize + 24.0 > MinX && Chunk.Origin.Y - 24.0 < MaxY && Chunk.Origin.Y + ChunkSize + 24.0 > MinY)
 		{
-			TotalInstances -= Chunk.Instances;
-			FGrown Grown;
-			Grow(Chunk, Grown);
-			Plant(Chunk, Grown);
-			++Count;
+			Touched.Add(C);
 		}
 	}
+	TArray<FGrown> Grown;
+	Grown.SetNum(Touched.Num());
+	ParallelFor(Touched.Num(), [&](int32 I) { Grow(Chunks[Touched[I]], Grown[I]); });
+	for (int32 I = 0; I < Touched.Num(); ++I)
+	{
+		TotalInstances -= Chunks[Touched[I]].Instances;
+		Plant(Chunks[Touched[I]], Grown[I]);
+	}
+	const int32 Count = Touched.Num();
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks regrown in %.1f ms (%d plants now)"), Count, Ms, TotalInstances);
 	return Ms;

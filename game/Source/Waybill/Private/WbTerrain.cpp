@@ -61,7 +61,7 @@ void AWbTerrain::AddRing(int32 Ring, double Min, double Max, double HoleMin, dou
 namespace
 {
 	/** A texture of plain numbers the material reads as they are (no compression, no mips, never streamed). */
-	UTexture2D* MakeDataTexture(int32 N, const TArray<FColor>& Pixels, TextureFilter Filter, const TCHAR* Name)
+	UTexture2D* TerrainDataTexture(int32 N, const TArray<FColor>& Pixels, TextureFilter Filter, const TCHAR* Name)
 	{
 		UTexture2D* Tex = UTexture2D::CreateTransient(N, N, PF_B8G8R8A8, Name);
 		Tex->SRGB = false;
@@ -77,7 +77,7 @@ namespace
 		return Tex;
 	}
 
-	void UploadAll(UTexture2D* Tex, const TArray<FColor>& Pixels, int32 N)
+	void TerrainUploadAll(UTexture2D* Tex, const TArray<FColor>& Pixels, int32 N)
 	{
 		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(0, 0, 0, 0, N, N);
 		Tex->UpdateTextureRegions(0, 1, Region, N * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(const_cast<FColor*>(Pixels.GetData())),
@@ -97,13 +97,13 @@ void AWbTerrain::BuildGround()
 	Ground.Encode(GroundPixelsA, GroundPixelsB);
 	if (GroundMapA && GroundMapA->GetSizeX() == Ground.N)
 	{
-		UploadAll(GroundMapA, GroundPixelsA, Ground.N);
-		UploadAll(GroundMapB, GroundPixelsB, Ground.N);
+		TerrainUploadAll(GroundMapA, GroundPixelsA, Ground.N);
+		TerrainUploadAll(GroundMapB, GroundPixelsB, Ground.N);
 	}
 	else
 	{
-		GroundMapA = MakeDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
-		GroundMapB = MakeDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
+		GroundMapA = TerrainDataTexture(Ground.N, GroundPixelsA, TF_Bilinear, TEXT("WbGroundMapA"));
+		GroundMapB = TerrainDataTexture(Ground.N, GroundPixelsB, TF_Bilinear, TEXT("WbGroundMapB"));
 	}
 }
 
@@ -302,8 +302,8 @@ void AWbTerrain::BuildKindMap()
 			KindPixels[J * KindN + I] = KindTexel(KindMin + (I + 0.5) * KindCell, Y, ParcelPixels[J * KindN + I]);
 		}
 	});
-	KindMap = MakeDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
-	ParcelMap = MakeDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
+	KindMap = TerrainDataTexture(KindN, KindPixels, TF_Nearest, TEXT("WbKindMap"));
+	ParcelMap = TerrainDataTexture(KindN, ParcelPixels, TF_Nearest, TEXT("WbParcelMap"));
 }
 
 void AWbTerrain::UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY)

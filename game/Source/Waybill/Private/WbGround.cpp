@@ -8,13 +8,13 @@
 
 namespace
 {
-	FORCEINLINE uint32 Mix(uint32 H)
+	FORCEINLINE uint32 GroundMix(uint32 H)
 	{
 		H ^= H >> 16; H *= 0x7FEB352Du; H ^= H >> 15; H *= 0x846CA68Bu; H ^= H >> 16;
 		return H;
 	}
 
-	void BoxBlur(TArray<float>& A, int32 N, int32 Radius)
+	void GroundBoxBlur(TArray<float>& A, int32 N, int32 Radius)
 	{
 		TArray<float> Tmp;
 		Tmp.SetNumUninitialized(N * N);
@@ -41,21 +41,21 @@ namespace
 		}
 	}
 
-	bool IsRoadKind(uint8 K)
+	bool GroundIsRoad(uint8 K)
 	{
 		return K == uint8(EWbGround::RoadCobble) || K == uint8(EWbGround::LaneDirt) || K == uint8(EWbGround::Paving) || K == uint8(EWbGround::Gravel);
 	}
-	bool IsWorked(uint8 K) { return K >= uint8(EWbGround::Pasture) && K <= uint8(EWbGround::FieldPloughed); }
+	bool GroundIsWorked(uint8 K) { return K >= uint8(EWbGround::Pasture) && K <= uint8(EWbGround::FieldPloughed); }
 	/** 0 natural cover (soft changes, no line between them), 1 worked field, 2 road or yard, 3 water. */
 	int32 GroundClass(uint8 K)
 	{
 		if (K == uint8(EWbGround::Water)) { return 3; }
-		if (IsRoadKind(K)) { return 2; }
-		return IsWorked(K) ? 1 : 0;
+		if (GroundIsRoad(K)) { return 2; }
+		return GroundIsWorked(K) ? 1 : 0;
 	}
 
 	/** A map offset from a point in an object's own space (Blender metres: x east, y north when unrotated). */
-	FVector2D ObjectToMap(const FWbMapObject& O, double LX, double LY)
+	FVector2D GroundObjectToMap(const FWbMapObject& O, double LX, double LY)
 	{
 		const double A = FMath::DegreesToRadians(double(O.Bearing) - 180.0);
 		const double C = FMath::Cos(A), S = FMath::Sin(A);
@@ -156,7 +156,7 @@ FWbGround::FParcel FWbGround::ParcelAt(double X, double Y) const
 		}
 	}
 	// Beyond the map: fields about 100 m across, each with its own look.
-	const uint32 H = Mix(uint32(FMath::FloorToInt32(X / 96.0)) * 73856093u ^ uint32(FMath::FloorToInt32(Y / 80.0)) * 19349663u);
+	const uint32 H = GroundMix(uint32(FMath::FloorToInt32(X / 96.0)) * 73856093u ^ uint32(FMath::FloorToInt32(Y / 80.0)) * 19349663u);
 	FParcel P;
 	P.Tone = uint8(H >> 8);
 	P.Date = uint8(H >> 16);
@@ -224,7 +224,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	// which would show as tiles): its variety comes from the material.
 	TileParcel.Init(-1, M.W * M.H);
 	Parcels.Reset();
-	auto Key = [&M](int32 I) { const uint8 K = M.Ground[I]; return IsWorked(K) ? ((int32(K) << 8) | M.GroundVar[I]) : (int32(K) << 8); };
+	auto Key = [&M](int32 I) { const uint8 K = M.Ground[I]; return GroundIsWorked(K) ? ((int32(K) << 8) | M.GroundVar[I]) : (int32(K) << 8); };
 	TArray<int32> Stack;
 	for (int32 Start = 0; Start < M.W * M.H; ++Start)
 	{
@@ -237,10 +237,10 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		const uint8 Kind = M.Ground[Start], Var = M.GroundVar[Start];
 		FParcel P;
 		P.Kind = Kind;
-		const uint32 H = Mix(uint32(Start) * 2654435761u + uint32(Kind) * 97u);
+		const uint32 H = GroundMix(uint32(Start) * 2654435761u + uint32(Kind) * 97u);
 		P.Hash = uint8(H >> 24);
 		P.Date = uint8(H >> 8);
-		if (IsWorked(Kind))
+		if (GroundIsWorked(Kind))
 		{
 			P.Tone = uint8((Var >> 4) * 17);
 			P.Stage = uint8((Var >> 2) & 3);
@@ -328,7 +328,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			{
 				const int32 NX = X + DX[D], NY = Y + DY[D];
 				// A road that reaches the map edge goes on beyond it.
-				bTo[D] = M.HasTile(NX, NY) ? IsRoadKind(M.Ground[M.TileIndex(NX, NY)]) : true;
+				bTo[D] = M.HasTile(NX, NY) ? GroundIsRoad(M.Ground[M.TileIndex(NX, NY)]) : true;
 				Count += bTo[D] ? 1 : 0;
 			}
 			if (!M.HasTile(X + 1, Y) || !M.HasTile(X - 1, Y) || !M.HasTile(X, Y + 1) || !M.HasTile(X, Y - 1))
@@ -438,7 +438,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 				{
 					if (Anchor.Key.ToString().StartsWith(TEXT("door")))
 					{
-						Doors.Add({ ObjectToMap(O, Anchor.Value.X, Anchor.Value.Y) });
+						Doors.Add({ GroundObjectToMap(O, Anchor.Value.X, Anchor.Value.Y) });
 					}
 				}
 			}
@@ -541,7 +541,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			const double D = (Gates[GI].Pos - Troughs[TI]).Size();
 			if (D < BestD) { BestD = D; Best = GI; }
 		}
-		if (Best != INDEX_NONE) { Path(Troughs[TI], Gates[Best].Pos, 0.5, 0.8f, Mix(uint32(TI) + 17u)); }
+		if (Best != INDEX_NONE) { Path(Troughs[TI], Gates[Best].Pos, 0.5, 0.8f, GroundMix(uint32(TI) + 17u)); }
 	}
 	for (int32 A = 0; A < Gates.Num(); ++A)
 	{
@@ -552,7 +552,7 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			const double D = (Gates[B].Pos - Gates[A].Pos).Size();
 			if (B != A && D > 6.0 && D < BestD) { BestD = D; Best = B; }
 		}
-		if (Best > A) { Path(Gates[A].Pos, Gates[Best].Pos, 0.45, 0.7f, Mix(uint32(A) * 31u + 5u)); }
+		if (Best > A) { Path(Gates[A].Pos, Gates[Best].Pos, 0.45, 0.7f, GroundMix(uint32(A) * 31u + 5u)); }
 	}
 
 	// ---- Low and damp: hollows (lower than the ground around them) and flat ground beside water.
@@ -577,15 +577,15 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			}
 		});
 		TArray<float> Around = H;
-		BoxBlur(Around, HN, 4);
-		BoxBlur(Around, HN, 4);
+		GroundBoxBlur(Around, HN, 4);
+		GroundBoxBlur(Around, HN, 4);
 		TArray<float> Low;
 		Low.SetNumUninitialized(HN * HN);
 		for (int32 K = 0; K < HN * HN; ++K)
 		{
 			Low[K] = FMath::Max(FMath::Clamp((Around[K] - H[K] - 0.04f) * 2.4f, 0.0f, 1.0f), Shore[K] * 0.85f);
 		}
-		BoxBlur(Low, HN, 1);
+		GroundBoxBlur(Low, HN, 1);
 		ParallelFor(N, [&](int32 J)
 		{
 			const double V = FMath::Clamp((J + 0.5) / 4.0 - 0.5, 0.0, HN - 1.001);

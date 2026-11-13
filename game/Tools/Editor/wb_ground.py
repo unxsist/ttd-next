@@ -2,6 +2,7 @@
 
 The shader text is plain Python here (no Unreal import at module level), so it can be written to a
 file and syntax-checked without the editor:  python3 game/Tools/Editor/wb_ground.py > check.hlsl
+(dxc -T ps_6_0 -E main check.hlsl; "--others" writes the water and the ground cover, entry main2)
 build_materials.py calls build_terrain_arrays() and build_terrain().
 
 What the material is given (all made at run time by AWbTerrain and FWbGround, never by hand):
@@ -552,8 +553,9 @@ float laneBare = 0.0;
 if (kind0 == 12 && roadD < 3.4)
 {
     float jit = (fn.noise(m / 3.1 + 80.0) - 0.5) * 0.24 + (n06 - 0.5) * 0.10;
-    float rut = 1.0 - smoothstep(0.15, 0.36, abs(roadD - 0.72 * tLaneW + jit));
-    float trod = 1.0 - smoothstep(1.05 * tLaneW, 1.55 * tLaneW, roadD + jit * 2.0 + (n2 - 0.5) * 0.5);
+    // (not across the railway: the crossing has its own deck)
+    float rut = (1.0 - smoothstep(0.15, 0.36, abs(roadD - 0.72 * tLaneW + jit))) * (1.0 - bedW);
+    float trod = (1.0 - smoothstep(1.05 * tLaneW, 1.55 * tLaneW, roadD + jit * 2.0 + (n2 - 0.5) * 0.5)) * (1.0 - bedW);
     float centre = 1.0 - smoothstep(0.18, 0.48, roadD + jit);
     float patchy = fn.noise(m / 2.7 + 14.0);
     laneBare = saturate(rut + trod * smoothstep(0.42, 0.72, patchy + 0.2 * (1.0 - centre)) * 0.9 - centre * 0.3 * (1.0 - patchy));
@@ -956,8 +958,9 @@ float2 uv1 = (m + bend - flow * Time) / Cover;
 float2 ux = float2(0.819, 0.574), uy = float2(-0.574, 0.819);
 float2 q = m + bend * 0.6 - flow * Time * 0.55;
 float2 uv2 = float2(dot(q, ux), dot(q, uy)) / (Cover * 2.7) + 0.31;
-float2 n1 = Ripples.Sample(RipplesSampler, uv1).rg * 2.0 - 1.0;
-float2 n2 = Ripples.Sample(RipplesSampler, uv2).rg * 2.0 - 1.0;
+// (explicit gradients: the same code is compiled for passes that have no implicit ones)
+float2 n1 = Ripples.SampleGrad(RipplesSampler, uv1, mdx / Cover, mdy / Cover).rg * 2.0 - 1.0;
+float2 n2 = Ripples.SampleGrad(RipplesSampler, uv2, float2(dot(mdx, ux), dot(mdx, uy)) / (Cover * 2.7), float2(dot(mdy, ux), dot(mdy, uy)) / (Cover * 2.7)).rg * 2.0 - 1.0;
 float2 a1 = float2(n1.x, -n1.y);
 float2 a2 = n2.x * ux - n2.y * uy;
 // the wind's touch: patches of riffle drifting down the wind, glass between them
@@ -1007,7 +1010,25 @@ def build_water(mpc, index, world_dir):
     return g.finish()
 
 
+def check_others():
+    """The water and the ground cover as stand-alone functions, for the same syntax check."""
+    return "\n".join([
+        "Texture2D Ripples; SamplerState RipplesSampler;",
+        "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime, out float3 ONormal, out float OFoam)\n{\n" + WATER + "\n}",
+        "float3 CoverColourFn(float3 Tex, float3 VC, float A, float TR, float TG, float TB, float Herb, float4 GrassTint, float GrassDry, float Snow)\n{\n" + COVER_COLOUR + "\n}",
+        "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
+        " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
+        "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
+        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, n, f);\n"
+        "    float3 c = CoverColourFn(1, 1, 1, 1, 1, 1, 0, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
+        "    return float4(c + n + r + f, 1);\n}",
+    ])
+
+
 if __name__ == "__main__":
     import sys
     here = os.path.dirname(os.path.abspath(__file__))
-    print(check_source(sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "..", "art", "2d", "world", "index.json")))
+    if len(sys.argv) > 1 and sys.argv[1] == "--others":
+        print(check_others())
+    else:
+        print(check_source(sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "..", "art", "2d", "world", "index.json")))

@@ -12,9 +12,12 @@ while [[ "${1:-}" == --* ]]; do
 done
 out="$UE_REPO/game/Saved/cycles/$label"; mkdir -p "$out"
 remote="$UE_CAPTURE_DIR/$label"
-cmds=""
+# Six frames to a command: a longer one does not fit PowerShell's encoded command line, and fails without a word.
+cmds=""; n=0
 for t in "$@"; do
   cmds+="& ffmpeg -y -loglevel error -ss $t -i '$remote/capture.mp4' -frames:v 1 -vf scale=$width:-2:flags=lanczos -q:v 3 '$remote/frame_$t.jpg'; "
+  n=$((n + 1))
+  if (( n % 6 == 0 )); then ue_ps "$cmds exit 0" >/dev/null; cmds=""; fi
 done
 if [[ -n "$sheet" ]]; then
   cols="${sheet%x*}"; rows="${sheet#*x}"; n=$((cols * rows))

@@ -7,6 +7,7 @@
 #include "WbRailWeir.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Algo/BinarySearch.h"
 #include "Algo/Reverse.h"
@@ -101,9 +102,12 @@ namespace
 			Shape.Openings.Add(BoxOf(-Width * 0.5, Width * 0.5, -Far, Far, -1.0, Crown));
 		}
 		// Any asset may say where a track passes through it: "track_openings": [{"min": [x, y, z], "max": [x, y, z]}, ...].
+		// An asset that lists them knows better than the defaults above: its boxes replace them.
 		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-		if (Json.IsValid() && Json->TryGetArrayField(TEXT("track_openings"), List))
+		const bool bOwnOpenings = Json.IsValid() && Json->TryGetArrayField(TEXT("track_openings"), List) && List->Num() > 0;
+		if (bOwnOpenings)
 		{
+			Shape.Openings.Reset();
 			for (const TSharedPtr<FJsonValue>& Value : *List)
 			{
 				const TSharedPtr<FJsonObject>* Box = nullptr;
@@ -122,6 +126,17 @@ namespace
 		{
 			if (Id == TEXT("footbridge_a")) { Shape.Openings.Add(BoxOf(-5.55, 5.55, -Far, Far, -1.0, 5.26)); }
 			else if (Id == TEXT("goods_shed_a")) { Shape.Openings.Add(BoxOf(-1.52, 1.55, -Far, Far, -1.0, 5.27)); }
+		}
+		// Until its sidecar says so (measured on the exported mesh): the low arch abutment's walls stand 4.4 m
+		// apart, but the pillars that end them (y 5.35 to 6.61 into the bank) carry caps 1.2 m square that reach
+		// 0.37 m in over the track from each side, 1.45 to 1.65 m above the deck: between the caps the way is
+		// 3.54 m wide. Two boxes that overlap by a gauge box's length: between the walls as far as the pillars,
+		// and between the caps. (Hollowbrook's express passes the south abutment's west cap with 0.1 m or less to spare.)
+		if (Id == TEXT("bridge_arch_abutment") && !bOwnOpenings)
+		{
+			Shape.Openings.Reset();
+			Shape.Openings.Add(BoxOf(-2.2, 2.2, -Far, 5.35, -0.05, Far));
+			Shape.Openings.Add(BoxOf(-1.768, 1.768, 4.35, Far, -0.05, Far));
 		}
 		return Cache.Add(Asset, MoveTemp(Shape));
 	}
@@ -568,6 +583,28 @@ void WbSite::SeatMapStructures(TArray<FWbPlacement>& Placements, const FWbMapDat
 			P.bOnWater = false;
 		}
 	}
+}
+
+bool WbSite::WaterLine(const FWbAssetInfo& Info, const FVector2D& Pos, double OriginZ, const AWbTerrain* Terrain, FWbWeatherInstance& InOut)
+{
+	if (!Terrain || Info.Category == TEXT("rolling")) { return false; }
+	const TSharedPtr<FJsonObject>* Water = nullptr;
+	double Lower = 0.0;
+	if (Info.Sidecar.IsValid() && Info.Sidecar->TryGetObjectField(TEXT("water"), Water) && (*Water)->TryGetNumberField(TEXT("lower_z"), Lower))
+	{
+		InOut.Ground = float(Lower);
+		InOut.bInWater = true;
+		return true;
+	}
+	float SD = 0.0f, WZ = 0.0f;
+	if (!Terrain->GetLand().Shore(Pos.X, Pos.Y, SD, WZ) || SD >= 0.0f) { return false; }
+	// In the water. The line only matters where the water meets the mesh.
+	const double Line = double(WZ) - OriginZ;
+	if (Info.BoundsM.IsValid && (Line < Info.BoundsM.Min.Z - 0.05 || Line > Info.BoundsM.Max.Z + 0.3)) { return true; }
+	InOut.Ground = float(Line);
+	InOut.bInWater = true;
+	InOut.Damp = FMath::Max(InOut.Damp, 0.85f);
+	return true;
 }
 
 void WbSite::AddPads(FWbMapData& Map)

@@ -459,8 +459,22 @@ One box per way through, in the asset's own space (metres), generous along the t
 on `footbridge_a` (the box above: between the platform faces, under the girders) and on
 `goods_shed_a` (`min` [-1.52, -100, -1.0], `max` [1.55, 100, 5.27]: through the doors, beside
 the inside platform); until they carry it, those two boxes are in the engine's code. Bridge
-kit spans and abutments need none (their deck is known to be 4.4 m clear above z = 0), and a
-portal's `opening` block (`min_width`, `crown_z`) is read as it is.
+kit spans and abutments need none **as long as nothing of them stands nearer the centre line
+than 2.2 m above z = 0** (their deck is taken to be 4.4 m clear), and a portal's `opening`
+block (`min_width`, `crown_z`) is read as it is. Boxes an asset lists replace those defaults.
+
+A gauge box is 1 m long and must lie inside one box, so where the way narrows give two boxes
+that overlap by a metre along the track.
+
+**`bridge_arch_abutment` breaks the 4.4 m.** Its walls stand 4.4 m apart (4.28 m between the
+copings), but the caps of the pillars that end them (y 5.35 to 6.61, z 1.45 to 1.65 and the
+pyramid above) are 1.2 m square and reach in to x = +-1.768: 3.54 m between them, at the height
+of a coach's solebar. On Hollowbrook the express passes the south abutment's west cap with
+0.1 m or less to spare, and it reads as rubbing. Either the caps come back to the copings' line
+(nothing nearer than 2.14 m: then no box is needed), or the sidecar says what is there:
+`"track_openings": [{"min": [-2.2, -100, -0.05], "max": [2.2, 5.35, 100]}, {"min": [-1.768, 4.35, -0.05], "max": [1.768, 100, 100]}]`.
+Until then those two boxes are in the engine's code. The girder and the tall viaduct's
+abutments keep the 4.4 m (measured on the exported meshes, 13 November).
 
 ### The stone road bridge: `bridge_road_stone_a`
 

@@ -133,7 +133,7 @@ void WbWeather::Write(float* Custom, const FWbWeatherInstance& W)
 	Custom[FirstFloat + 1] = W.Damp;
 	Custom[FirstFloat + 2] = W.Soot;
 	Custom[FirstFloat + 3] = W.Seed;
-	Custom[FirstFloat + 4] = W.Ground;   // rail (site fit)
+	Custom[FirstFloat + 4] = W.Ground > -500.0f && W.bInWater ? W.Ground + 2000.0f : W.Ground;   // rail (site fit): 2000 more = the line is water
 }
 
 void WbWeather::Fill(float* Custom, float Random, float Shade, const FWbWeatherInstance& W)

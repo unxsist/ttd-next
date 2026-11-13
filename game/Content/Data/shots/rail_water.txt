@@ -1,0 +1,28 @@
+# Things standing in water (the wet band and the green line of their weathering, stones with and without collars),
+# the pond under the viaduct's shadow, and for comparison things that stand dry (station, platform, a house):
+#   tools/rail/run.sh water shots 0 --shots game/Content/Data/shots/rail_water.txt --pull all -wbnoui
+shot pier_arch dur=2 look=204,280,3.6 dist=14 bearing=75 pitch=8 fov=34 blur=0.1
+shot pier_arch_near dur=2 look=204,279,3.3 dist=6 bearing=60 pitch=6 fov=34 blur=0.05
+shot pier_arch_sun dur=2 look=204,281,3.4 dist=8 bearing=110 pitch=6 fov=34 blur=0.1
+shot pier_girder dur=2 look=420,208,2.8 dist=13 bearing=75 pitch=8 fov=34 blur=0.1
+shot pier_girder_near dur=2 look=420,207.4,2.3 dist=5.5 bearing=60 pitch=6 fov=34 blur=0.05
+shot pier_girder_sun dur=2 look=420,208.5,2.5 dist=8 bearing=110 pitch=6 fov=34 blur=0.1
+shot road_bridge_foot dur=2 look=268,288,2.6 dist=15 bearing=80 pitch=8 fov=34 blur=0.1
+shot pond_shadow dur=2 look=234,288 dist=190 bearing=45 pitch=40 fov=15 blur=0.8
+shot weir_pool dur=2 look=246,290 dist=95 bearing=45 pitch=38 fov=20 blur=0.5
+shot weir_end_wall dur=2 look=240,309.6,2.3 dist=9 bearing=335 pitch=12 fov=34 blur=0.1
+shot weir_end_wall_south dur=2 look=240,266.4,2.3 dist=9 bearing=205 pitch=12 fov=34 blur=0.1
+shot jetty dur=2 look=172.5,261.5,3.2 dist=11 bearing=20 pitch=18 fov=34 blur=0.1
+shot stone_river dur=2 look=352.8,311,2.2 dist=10 bearing=60 pitch=22 fov=34 blur=0.1
+shot stone_river_near dur=2 look=352.8,310.2,2.1 dist=3.6 bearing=40 pitch=18 fov=34 blur=0.05
+shot stone_bar_willow dur=2 look=315.3,293.5 dist=13 bearing=200 pitch=24 fov=34 blur=0.1
+shot stone_bar dur=2 look=365,272.8 dist=10 bearing=300 pitch=45 fov=34 blur=0.05
+shot stone_bar_pool dur=2 look=252.3,277.8 dist=9 bearing=250 pitch=48 fov=34 blur=0.05
+shot stone_field dur=2 look=306.4,262.6 dist=9 bearing=270 pitch=50 fov=34 blur=0.05
+shot stone_land dur=2 look=396.5,85 dist=16 bearing=200 pitch=42 fov=34 blur=0.1
+shot stone_land_near dur=2 look=393.1,86.3 dist=4 bearing=300 pitch=20 fov=34 blur=0.05
+shot ford_game dur=2 look=352.8,311 dist=140 bearing=135 pitch=40 fov=15 blur=0.6
+shot station_building dur=2 look=183,152,10.5 dist=34 bearing=60 pitch=22 fov=30 blur=0.3
+shot station_south dur=2 look=171,96,10 dist=36 bearing=205 pitch=26 fov=30 blur=0.3
+shot house_wall dur=2 look=228,150 dist=40 bearing=40 pitch=25 fov=30 blur=0.2
+shot abutment_south dur=2 look=204,243,9.6 dist=30 bearing=20 pitch=38 fov=24 blur=0.2

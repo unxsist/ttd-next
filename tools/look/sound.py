@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mixes the film's soundtrack on the build PC and puts it under the picture.
 
-    tools/look/sound.py <take label> [--audio C:/ttd/audio-look] [--print]
+    tools/look/sound.py <take label> [--audio C:/ttd/audio-look] [--silent-only] [--print]
 
 Reads tools/look/sound_cues.txt (which recording plays where, by shot name) and the film's shot
 list (when each shot begins), builds one ffmpeg command, and runs it on the build PC:
@@ -93,16 +93,24 @@ def main():
     graph.append(f"{''.join(mix)}amix=inputs={len(cs)}:normalize=0:dropout_transition=0:duration=longest,atrim=0:{total:.3f},"
                  f"afade=t=in:st=0:d=0.8,afade=t=out:st={total - 2.5:.3f}:d=2.5,loudnorm=I=-19:TP=-3:LRA=14,alimiter=limit=0.7,volume=-1dB[mix]")
     fade = f"fade=t=in:st=0:d=0.7,fade=t=out:st={total - 1.6:.3f}:d=1.6"
-    ps = (
+    silent = (
         f"$ErrorActionPreference='Continue'; Set-Location '{folder}'; "
         # The silent film: the recording trimmed to its length with a fade in and out (visually lossless re-encode on the GPU).
         f"& ffmpeg -y -loglevel error -i capture.mp4 -t {total:.3f} -vf \"{fade}\" -c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 15 -qp_p 17 -qp_b 19 "
         f"-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an waybill_showcase.mp4; "
+    )
+    mixed = (
         f"& ffmpeg -y -loglevel error -i waybill_showcase.mp4 {' '.join(inputs)} -filter_complex \"{';'.join(graph)}\" -map 0:v -map '[mix]' -c:v copy -c:a aac -b:a 256k "
         f"-movflags +faststart waybill_showcase_sound.mp4; "
+    )
+    report = (
         f"Get-ChildItem waybill_showcase*.mp4 | ForEach-Object {{ $_.Name + '  ' + [int]($_.Length / 1MB) + ' MB  ' + (& ffprobe -v error -show_entries format=duration -of csv=p=0 $_.FullName) + ' s' }}; "
+    )
+    loud = (
         f"& ffmpeg -hide_banner -nostats -i waybill_showcase_sound.mp4 -vn -af ebur128=peak=true -f null - 2>&1 | Select-String -Pattern 'I:|LRA:|Peak:' | Select-Object -Last 3 | ForEach-Object {{ $_.Line.Trim() }}"
     )
+    only_silent = "--silent-only" in sys.argv
+    ps = silent + ("Remove-Item waybill_showcase_sound.mp4 -ErrorAction SilentlyContinue; " + report if only_silent else mixed + report + loud)
     if "--print" in sys.argv:
         print(ps)
         return

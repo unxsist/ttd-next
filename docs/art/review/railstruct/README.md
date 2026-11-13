@@ -32,6 +32,11 @@ another pass before it is shown. **Nothing here is premium yet.**
 The dark strips in the station shot are stand-ins for the tracks (the track kit belongs to another job). The
 terrain and the water in the viaduct shot are review props.
 
+Every `<asset>_01_far.jpg` and `_02_near.jpg` here, and all seven family shots, show the assets as exported (final
+state, 2026-11-13). Three hero images are older: `station_building_a_07_sheet.jpg` (the critique sheet) was rendered
+before the lived-in pass, and the two `..._pair_*.jpg` after its first, weaker version; the shared GPU queue did not
+leave time to redo them. The sheet's look panels also show the flat slots without their tints (deviation 8 below).
+
 ## Verdicts
 
 | Asset | Tris | Report | Verdict | Why |

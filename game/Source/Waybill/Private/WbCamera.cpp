@@ -1,4 +1,5 @@
 #include "WbCamera.h"
+#include "WbBuild.h"
 #include "WbCommon.h"
 #include "WbSky.h"
 #include "WbTune.h"
@@ -103,7 +104,9 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	PC->GetViewportSize(ViewX, ViewY);
 	const double MetresPerPixel = 2.0 * Target.Dist * FMath::Tan(FMath::DegreesToRadians(Target.Fov * 0.5)) / FMath::Max(ViewX, 1);
 	double DragFwd = 0.0, DragSide = 0.0;
-	if (Down(EKeys::LeftMouseButton) || Down(EKeys::MiddleMouseButton))
+	// rail (building): while a build tool is in hand the left button is the tool's; the middle button still grabs the ground.
+	const AWbBuild* BuildTools = AWbBuild::Get(this);
+	if ((Down(EKeys::LeftMouseButton) && !(BuildTools && BuildTools->WantsMouse())) || Down(EKeys::MiddleMouseButton))
 	{
 		// Grab the ground: it moves with the cursor. Depth is foreshortened by the tilt.
 		DragSide = -MouseX * MetresPerPixel;

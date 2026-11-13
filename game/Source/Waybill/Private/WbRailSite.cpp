@@ -91,7 +91,9 @@ namespace
 		{
 			double Clear = 4.4;
 			if (Json.IsValid() && Json->TryGetObjectField(TEXT("dims"), Obj)) { (*Obj)->TryGetNumberField(TEXT("clear_between_parapets"), Clear); }
-			Shape.Openings.Add(BoxOf(-Clear * 0.5, Clear * 0.5, -Far, Far, -0.05, Far));
+			// From 0.75 m below the deck's line: track may leave a bridge on a gradient of a level a tile, which
+			// over an abutment's five or six metres into the bank takes the gauge that far down.
+			Shape.Openings.Add(BoxOf(-Clear * 0.5, Clear * 0.5, -Far, Far, -0.75, Far));
 		}
 		// A portal: its opening, as wide as it is at its narrowest, up to the crown.
 		if (Json.IsValid() && Json->TryGetObjectField(TEXT("opening"), Obj))
@@ -135,8 +137,8 @@ namespace
 		if (Id == TEXT("bridge_arch_abutment") && !bOwnOpenings)
 		{
 			Shape.Openings.Reset();
-			Shape.Openings.Add(BoxOf(-2.2, 2.2, -Far, 5.35, -0.05, Far));
-			Shape.Openings.Add(BoxOf(-1.768, 1.768, 4.35, Far, -0.05, Far));
+			Shape.Openings.Add(BoxOf(-2.2, 2.2, -Far, 5.35, -0.75, Far));
+			Shape.Openings.Add(BoxOf(-1.768, 1.768, 4.35, Far, -0.75, Far));
 		}
 		return Cache.Add(Asset, MoveTemp(Shape));
 	}

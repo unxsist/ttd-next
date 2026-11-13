@@ -60,6 +60,12 @@ public:
 	void SetToolReadout(int32 Pieces, int64 Cost);
 	/** True while the pointer is over a pane of the interface or the interface holds the mouse: the tools must not act on that press. */
 	bool IsPointerOverUi() const;
+	/**
+	 * rail (building): the pointer as the interface's input sees it, a real mouse or a script's: where it is on
+	 * the viewport (pixels), and whether the left button is held on a press that began on the world (not on a
+	 * pane). The build tools take their pointer from here. False before any pointer event.
+	 */
+	bool GetWorldPointer(FVector2D& OutViewportPx, bool& bOutLeftOnWorld) const;
 	/** Called by the root widget: runs one interface frame and hands the draw list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }
@@ -150,6 +156,11 @@ private:
 	// scripted input through the input processor
 	FVector2f XMouse = FVector2f(-1000.0f, -1000.0f), Marked = FVector2f::ZeroVector;
 	bool XConsumed = false;
+	// rail (building): xdrag, a press that glides from one place on the map to another and lets go
+	int32 XDragFrame = -1, XDragFrames = 0;
+	FVector2D XDragFrom = FVector2D::ZeroVector, XDragTo = FVector2D::ZeroVector;
+	bool MapToRef(const FVector2D& MapM, FVector2f& OutRefPx) const;
+	void StepDrag();
 	int32 XClickRelease = 0;
 	FKey XClickButton;
 	FString PerfName;

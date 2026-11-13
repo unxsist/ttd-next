@@ -10,6 +10,8 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "WbAssets.h"
+#include "WbBuild.h"
 #include "WbCapture.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -490,6 +492,23 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		}
 	}
 	if (!Sim) { return false; }
+	if (Bridge)
+	{
+		// What a player may lay or buy at any moment is loaded now: the first piece of track, the first
+		// platform and the first train must not wait for their meshes to come off the disk.
+		const double T0 = FPlatformTime::Seconds();
+		int32 Loaded = 0;
+		for (const TPair<FName, FWbAssetInfo>& Pair : FWbAssets::Get().All())
+		{
+			const FString Id = Pair.Key.ToString();
+			if (Pair.Value.Category == TEXT("rolling") || Id.StartsWith(TEXT("track_")) || Id.StartsWith(TEXT("bridge_")) || Id.StartsWith(TEXT("platform_")) || Id.StartsWith(TEXT("tunnel_"))
+				|| Id.StartsWith(TEXT("prop_rail_")) || Id.StartsWith(TEXT("signal")) || Id == TEXT("goods_shed_a"))
+			{
+				Loaded += WbRail::FindMesh(Pair.Key) ? 1 : 0;
+			}
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d meshes of the railway loaded ahead in %.0f ms"), Loaded, (FPlatformTime::Seconds() - T0) * 1000.0);
+	}
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
@@ -518,7 +537,8 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	FParse::Value(Cmd, TEXT("wbmode="), RunMode);
 	bWaitForSim = FApp::UseFixedTimeStep();
 	// A capture's clock starts with its first recorded frame, not while shaders and textures are still arriving.
-	bHoldForCapture = RunMode == TEXT("capture") && !ShotName.IsEmpty();
+	// (So does a recording of a build script: what the script does must happen in the film, not before it.)
+	bHoldForCapture = RunMode == TEXT("capture") && (!ShotName.IsEmpty() || FCString::Strifind(Cmd, TEXT("-buildscript=")) != nullptr || FCString::Strifind(Cmd, TEXT("-railscript=")) != nullptr);
 	if (Bridge)
 	{
 		// The game mode starts the bridge and moves its clock; -speed= is read there, -railspeed= here.
@@ -531,6 +551,11 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
 	}
 	bBuilt = true;
+	// The build tools (WbBuild.h): on the game's map only.
+	if (Bridge)
+	{
+		if (AWbBuild* Build = GetWorld()->SpawnActor<AWbBuild>(AWbBuild::StaticClass(), FTransform::Identity)) { Build->Init(this); }
+	}
 	FString ScriptPath;
 	if (FParse::Value(Cmd, TEXT("railscript="), ScriptPath)) { LoadScript(ScriptPath); }
 	if (Bridge)   // look: the film's lap clock
@@ -582,6 +607,7 @@ void AWbRailWorld::LoadScript(const FString& Path)
 				Items.push_back(Item);
 			}
 			Entry.Command = Tok[1] == TEXT("LayRun") ? Sim->LayTrack(Items) : Sim->LiftTrack(Items);
+			Entry.bReady = true;
 			Script.Add(MoveTemp(Entry));
 			continue;
 		}
@@ -590,15 +616,7 @@ void AWbRailWorld::LoadScript(const FString& Path)
 			UE_LOG(LogWb, Warning, TEXT("LogWb: rail: script: no command named %s"), *Tok[1]);
 			continue;
 		}
-		int32 Arg = 0;
-		bool bExt = false;
-		for (int32 i = 2; i < Tok.Num(); ++i)
-		{
-			if (Tok[i] == TEXT("ext")) { bExt = true; continue; }
-			const int32 Value = FCString::Atoi(*Tok[i]);
-			if (bExt) { Entry.Command.ext.push_back(Value); }
-			else if (Arg < 6) { Entry.Command.a[Arg++] = Value; }
-		}
+		for (int32 i = 2; i < Tok.Num(); ++i) { Entry.Tokens.Add(Tok[i]); }   // numbers and names, read when the command runs
 		Script.Add(MoveTemp(Entry));
 	}
 	Script.StableSort([](const FScriptLine& A, const FScriptLine& B) { return A.Seconds < B.Seconds; });
@@ -609,7 +627,37 @@ void AWbRailWorld::RunScript()
 {
 	while (ScriptNext < Script.Num() && Script[ScriptNext].Seconds <= SimSeconds)
 	{
-		const FScriptLine& Entry = Script[ScriptNext++];
+		FScriptLine& Entry = Script[ScriptNext++];
+		if (!Entry.bReady)
+		{
+			// The numbers: plain, or the id of something that exists by now, or a vehicle of the roster by name.
+			const std::shared_ptr<const wb::Snapshot> Now = Sim->Snapshot();
+			const wb::Content& Content = Sim->Content();
+			int32 Arg = 0;
+			bool bExt = false;
+			for (const FString& Tok : Entry.Tokens)
+			{
+				if (Tok == TEXT("ext")) { bExt = true; continue; }
+				int32 Value = FCString::Atoi(*Tok);
+				if (Tok.StartsWith(TEXT("veh:")))
+				{
+					Value = -1;
+					for (int32 v = 0; v < int32(Content.vehicles.size()); ++v) { if (Tok.Mid(4) == UTF8_TO_TCHAR(Content.vehicles[size_t(v)].id.c_str())) { Value = v; } }
+				}
+				else if (Tok.StartsWith(TEXT("$")) && Now && Now->map)
+				{
+					const int32 Index = FCString::Atoi(*Tok.Mid(Tok.StartsWith(TEXT("$station")) ? 8 : Tok.StartsWith(TEXT("$depot")) ? 6 : Tok.StartsWith(TEXT("$line")) ? 5 : 1));
+					Value = -1;
+					if (Tok.StartsWith(TEXT("$station")) && Index < int32(Now->map->stations.size())) { Value = int32(Now->map->stations[size_t(Index)].id); }
+					else if (Tok.StartsWith(TEXT("$depot")) && Index < int32(Now->map->depots.size())) { Value = int32(Now->map->depots[size_t(Index)].id); }
+					else if (Tok == TEXT("$line") && !Now->map->lines.empty()) { Value = int32(Now->map->lines.back().id); }
+					else if (Tok.StartsWith(TEXT("$line")) && Index < int32(Now->map->lines.size())) { Value = int32(Now->map->lines[size_t(Index)].id); }
+				}
+				if (bExt) { Entry.Command.ext.push_back(Value); }
+				else if (Arg < 6) { Entry.Command.a[Arg++] = Value; }
+			}
+			Entry.bReady = true;
+		}
 		const wb::Plan Plan = Sim->Plan(Entry.Command);
 		if (Plan.ok())
 		{
@@ -738,6 +786,30 @@ void AWbRailWorld::WriteReport() const
 // ---- For the camera and the director ----------------------------------------------------------
 
 uint32 AWbRailWorld::GetHeroTrain() const { return Sim ? Sim->HeroTrain() : 0xFFFFFFFFu; }
+
+bool AWbRailWorld::PickTrain(const FVector& Origin, const FVector& Dir, uint32& OutTrain, int32& OutVehicle, double& OutDist) const
+{
+	// A vehicle as a ball round the middle of its body: near enough for a cursor, and cheap.
+	bool bHit = false;
+	OutDist = 1e12;
+	for (const FWbTrainState& Train : Trains.GetTrains())
+	{
+		for (int32 v = 0; v < Train.NumVehicles; ++v)
+		{
+			if (!Trains.GetBodies().IsValidIndex(Train.FirstVehicle + v)) { continue; }
+			const FWbRailFrame& Body = Trains.GetBodies()[Train.FirstVehicle + v];
+			const FVector Centre = Body.O + WbRail::Origin() + Body.Z * 1.6;
+			const double Along = FVector::DotProduct(Centre - Origin, Dir);
+			if (Along <= 0.0 || Along >= OutDist) { continue; }
+			if (FVector::DistSquared(Origin + Dir * Along, Centre) > 3.2 * 3.2) { continue; }
+			OutDist = Along;
+			OutTrain = Train.Id;
+			OutVehicle = v;
+			bHit = true;
+		}
+	}
+	return bHit;
+}
 
 bool AWbRailWorld::GetVehicle(uint32 TrainId, int32 VehicleIndex, FWbRailVehicleInfo& Out) const
 {

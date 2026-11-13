@@ -125,6 +125,8 @@ private:
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
 	TArray<int32> DirtyChunks;   // rail (building): chunks to rebuild, oldest first
+	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone
+	void RedoPlace(const FIntRect& Tiles, const TArray<struct FWbTrackLine>& Lines);
 	uint32 TuneRevision = 0;
 
 	// wb.TerraformTest: a hill raised step by step, timed (spike 1)

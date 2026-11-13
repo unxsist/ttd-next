@@ -71,6 +71,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	Signals.Reset();
 	Stats = FStats();
 	const int32 W = Map.width(), H = Map.height();
+	// The level track stands at on a tile: its formation's when it has one (track a player laid stands on a
+	// formation that need not be the land's level), else the land's.
+	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? double(T.formation_level) : double(Map.corner(X, Y)); };
 
 	// ---- Platforms: a module per platform tile, a canopy along an island.
 	// Everything a station draws stays on the station's own tiles: the ramp down at each end of a platform is
@@ -97,7 +100,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				FVector Side, Along;
 				if (!PlatformSide(X, Y, Flag, 0, Side, Along)) { continue; }
 				const uint16 Station = Map.tile(X, Y).station;
-				const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y)));
+				const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y));
 				// An island: the next track over has a platform facing this one.
 				const int32 Nx = X + FMath::RoundToInt32(Side.X), Ny = Y + FMath::RoundToInt32(Side.Y);
 				FVector S2, A2;
@@ -174,7 +177,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				// The starter stands at the very end of the station's last tile (beside the foot of the platform
 				// ramp), not out on the next tile.
 				const FVector Dir(Dx * Step, Dy * Step, 0);
-				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y))) + Dir * 3.92, Dir, Site);
+				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y)) + Dir * 3.92, Dir, Site);
 			}
 		}
 	}
@@ -316,6 +319,25 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 			if (AddIfItFits(TEXT("prop_rail_water_crane"), FWbRailFrame::Along(Pos, S.Frame.X * SideSign, Up), Site)) { bPlaced = true; break; }   // its front (-Y) toward the track
 		}
 		if (bPlaced) { break; }
+	}
+
+	// ---- Depots. Until an engine shed is modelled a depot is the goods shed, over its tile's stub of track: the
+	// track runs through it along its length, and its far door is the depot's closed end.
+	static const FName DepotShed(TEXT("goods_shed_a"));
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const wb::Tile& Tile = Map.tile(X, Y);
+			if (Tile.depot == 0) { continue; }
+			const bool bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
+			const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y));
+			// Not through Add(): a map that places goods sheds of its own must not keep the depot's from being drawn.
+			const FWbRailFrame Frame = FWbRailFrame::Along(Centre, bNS ? FVector(0, 1, 0) : FVector(1, 0, 0), FVector::UpVector);
+			Batches.FindOrAdd(DepotShed).Add(Frame.ToUE(FVector::ZeroVector, false));
+			BatchGround.FindOrAdd(DepotShed).Add(-1000.0f);
+			Fit.Add(DepotShed, Frame, 0, true);
+		}
 	}
 
 	Flush(Owner);

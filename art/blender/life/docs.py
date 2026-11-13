@@ -67,8 +67,9 @@ def tile(sheets, aid, kind, dst):
 
 RETIRED = {"person_walk_man_a": "person_traveller_a (walk)", "person_walk_woman_a": "person_traveller_b (walk)", "animal_horse_b": "animal_horse_a (walk)",
            "animal_bird_a": "animal_rook_a and animal_starling_a (fly, glide, perch)"}
-ANIMATED = ("; **animated** (2026-11-13): a numpy skeleton, skin weights from the sculpt's bone-tagged parts, every clip written as poses in code, each frame's vertex "
-            "positions and normals baked to `<id>_vat_pos.exr` / `<id>_vat_nrm.png` (`rig.py`)")
+ANIMATED = ("; **animated** (2026-11-13): a numpy skeleton, skin weights from the sculpt's bone-tagged parts, every clip written as poses in code, hair and cloth "
+            "following through a damped spring and skirts hung from the waist and pushed by the legs (`cloth.py`), each frame's vertex positions and normals baked to "
+            "`<id>_vat_pos.exr` / `<id>_vat_nrm.png` (`rig.py`)")
 
 
 def write_log(sc):
@@ -99,12 +100,13 @@ def write_log(sc):
             if d.get("vat"):
                 clips = ", ".join(c["name"] for c in d["vat"]["clips"])
                 gen = ("actors.py + figure.py + motion.py" if aid.startswith("person_") else "washing.py + props.py" if aid.startswith("prop_") else
-                       "herd.py + birds.py" if aid.split("_")[1] in ("duck", "hen", "rook", "starling") else "herd.py + quad.py")
+                       "herd.py + birds.py" if aid.split("_")[1] in ("duck", "hen", "rook", "starling") else
+                       "herd.py + horse.py + quad.py" if aid.split("_")[1] == "horse" else "herd.py + quad.py")
                 if aid.startswith("prop_"):
                     how = ("thin sheets on a grid with pegs, paint and weathering from Cycles bakes; **animated** (2026-11-13): the wind written straight into every frame's vertex "
                            "positions in numpy, baked to `<id>_vat_pos.exr` / `<id>_vat_nrm.png` (`rig.py`)")
                 else:
-                    how = how.replace("wash, dry-brush, weathering", "wash, weathering") + ANIMATED
+                    how = how.replace("paint, wash, dry-brush, weathering", "paint, a trace of shade in the creases, weathering") + ANIMATED
                 how += f". Clips: {clips}"
                 date = "2026-11-13"
             old = [v for k, v in RETIRED.items() if aid.startswith(k + "_")]

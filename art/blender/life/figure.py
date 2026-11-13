@@ -133,10 +133,38 @@ def head_fn(P):
     d = sdf.ellipsoid(P, (0, 0.008, 1.622), (0.075, 0.093, 0.096))
     d = sdf.smin(d, sdf.capsule(P, (0, -0.030, 1.598), (0, -0.050, 1.524), 0.065, 0.036), 0.035)
     d = sdf.smin(d, sdf.capsule(P, (0, -0.093, 1.600), (0, -0.104, 1.570), 0.009, 0.013), 0.016)   # the plane of the nose
+    # (a nose tip, lips and cheekbones were tried here at the nearest zoom, 2026-11-13: at this voxel size and triangle count they came out as
+    # lumps and made every face a caricature. A face needs its own, finer mesh; until then it stays the planes of a head.)
+    d = sdf.smin(d, sdf.ellipsoid(P, (0, -0.072, 1.517), (0.023, 0.018, 0.016)), 0.014)            # chin
     for s in (-1, 1):
         d = sdf.smax(d, -sdf.ellipsoid(P, (0.031 * s, -0.096, 1.612), (0.021, 0.014, 0.011)), 0.012)   # the shadow under the brow
-        d = sdf.smin(d, sdf.ellipsoid(P, (0.078 * s, 0.012, 1.602), (0.008, 0.016, 0.026)), 0.008)   # ears
+        d = sdf.smin(d, sdf.ellipsoid(P, (0.078 * s, 0.012, 1.602), (0.008, 0.016, 0.026)), 0.008)     # ears
     return d
+
+
+def hand_parts(F, wr, fd, paint, sd, curl=36.0):
+    """A hand, not a mitten: a flat palm, four fingers a little curled as a hanging hand's are, and a thumb. wr: the wrist; fd: the way the
+    forearm runs; sd: +1 the left hand. The palm faces the body and the thumb points forward, as a hand hangs."""
+    fd = np.asarray(fd, float) / np.linalg.norm(fd)
+    fwd = np.array([0.0, -1.0, 0.0])
+    side = fwd - (fwd @ fd) * fd                         # across the hand, towards the thumb
+    if np.linalg.norm(side) < 0.2:                       # an arm pointing straight forward: the thumb is up
+        side = np.array([0.0, 0.0, 1.0]) - fd[2] * fd
+    side /= np.linalg.norm(side)
+    pn = np.cross(fd, side) * sd                         # out of the palm
+    Rm = np.stack([side, fd, pn], 1)
+    F.box(wr + fd * 0.050, (0.040, 0.050, 0.0135), 0.011, paint, k=0.012, R=Rm)                        # the palm and the back of the hand
+    c1, s1 = math.cos(math.radians(curl * 0.5)), math.sin(math.radians(curl * 0.5))
+    c2, s2 = math.cos(math.radians(curl * 1.5)), math.sin(math.radians(curl * 1.5))
+    for off, ln in ((-0.0285, 0.060), (-0.0095, 0.074), (0.0095, 0.080), (0.0285, 0.070)):             # little finger to forefinger
+        a = wr + fd * 0.096 + side * off
+        b = a + (fd * c1 + pn * s1) * ln * 0.52
+        c = b + (fd * c2 + pn * s2) * ln * 0.48
+        F.cap(a, b, 0.0098, 0.0090, paint, k=0.003)
+        F.cap(b, c, 0.0090, 0.0078, paint, k=0.003)
+    t0 = wr + fd * 0.028 + side * 0.034 + pn * 0.004
+    F.cap(t0, wr + fd * 0.062 + side * 0.056 + pn * 0.010, 0.0135, 0.0115, paint, k=0.006)             # the thumb
+    F.cap(wr + fd * 0.062 + side * 0.056 + pn * 0.010, wr + fd * 0.090 + side * 0.060 + pn * 0.016, 0.0115, 0.0098, paint, k=0.003)
 
 
 def face_paint(skin, hair):
@@ -149,8 +177,8 @@ def face_paint(skin, hair):
         front = Q[:, 1] < -0.045
         ax = np.abs(Q[:, 0])
         o[front & (np.abs(ax - 0.031) < 0.018) & (np.abs(Q[:, 2] - 1.6275 + 0.12 * (ax - 0.031)) < 0.0045)] = brow
-        o[front & (((ax - 0.031) / 0.0125) ** 2 + ((Q[:, 2] - 1.6115) / 0.0062) ** 2 < 1.0)] = eye
-        o[front & (ax < 0.020) & (np.abs(Q[:, 2] - 1.5485 - 0.05 * ax) < 0.0042)] = lip
+        o[front & (((ax - 0.031) / 0.0105) ** 2 + ((Q[:, 2] - 1.6115) / 0.0050) ** 2 < 1.0)] = eye
+        o[front & (ax < 0.019) & (np.abs(Q[:, 2] - 1.5475 - 0.05 * ax) < 0.0034)] = lip
         return o
     return fn
 
@@ -630,9 +658,8 @@ def build_person(spec, voxel=0.0045):
         F.skin = "hand_" + SIDE[sd]
         if a[-1] != "nohand":
             hp_ = out.get("gloves", skin)
-            F.cap(wr, wr + fd * 0.094, 0.034, 0.028, hp_, k=0.012)
-            th_ = np.cross(fd, np.array([0.0, 0.0, 1.0]))
-            F.cap(wr + fd * 0.03, wr + fd * 0.07 - np.array([0, 0.028, 0.0]), 0.013, 0.011, hp_, k=0.012)
+            F.cap(wr - fd * 0.01, wr + fd * 0.012, 0.030, 0.029, hp_, k=0.01)                         # the wrist
+            hand_parts(F, wr, fd, hp_, sd)
     info.update(hands={k_: (v * s).tolist() for k_, v in hands.items()}, pelvis=(pelvis * s).tolist())
 
     # ---- things carried (positions in the figure's standard coordinates, relative to a hand)

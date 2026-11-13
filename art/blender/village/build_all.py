@@ -24,11 +24,6 @@ import mats  # noqa: E402
 import registry  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
-if "cpu" in ARGS:
-    # --cpu: render the review shots on the CPU (when the GPU is busy with other work and HIP launches fail)
-    from lib import compat as _compat
-    _hip = _compat.setup_hip
-    _compat.setup_hip = lambda scene, want_gpu=True: _hip(scene, False)
 
 
 def make(asset_id, shots=("far", "near"), do_export=True):

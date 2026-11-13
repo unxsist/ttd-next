@@ -2,13 +2,23 @@
 
 Everything the village area built on 2026-11-12, with an honest verdict per asset. All renders are from the game camera
 (`wb.gamecam`): `_01_far` is the gameplay zoom (150 m, or further for the landmarks), `_02_near` the close cinematic view,
-`_03_macro` the detail shot, `_04_sheet` the fast critique sheet with the geometry report. One 1.7 m figure stands beside each
+`_03_macro` the detail shot (heroes only). One 1.7 m figure stands beside each
 asset for scale. Rebuild everything with `tools/buildpc/bl.sh village art/blender/village/build_all.py`.
 
 **Read the verdicts like this.** *Premium* = I would put it next to the key art without apologising. *Good* = reads right and
 holds up at gameplay distance and in the near shot, but something specific still separates it from the key art. *Not yet* = a
 visible problem remains. Nothing here is hand-waved to premium: in my own judgement the kit is **good, and premium only at
-gameplay distance**; the macro shots still show a cleaner, simpler world than the key art.
+gameplay distance**; the macro shots still show a cleaner, simpler world than the key art. The one part I would call premium
+on its own is the roofs.
+
+**About these renders.** Halfway through the session the shared review camera changed from looking north (sun west-south-west)
+to the diagonal view (looking north-east, sun west-north-west). The family shots of the street, the houses, the church, the
+windmill, the shops, the stalls, the barn, the cart shed and the smithy use the new view. **`inn_a`, `farmhouse_a`, `school_a`,
+the boundary kit and the two windmill family shots are still in the old view**, and the windmill family shots predate its
+limewashed-brick tower (its own far, near and macro shots are current): at the end of the session the GPU queue on the build PC was
+saturated and their re-renders did not get a turn. Five house shots (`cottage_c`, both terraces) also predate a last small
+change to the shape of the garden shrubs. The exported `.glb` files are all from the final code.
+`art/blender/village/dev/render_all.sh` re-renders everything.
 
 ## The family
 
@@ -78,4 +88,4 @@ on the story in the surfaces (moss, stains, wear).
 2. **No story in the surfaces.** Walls and stone are clean. The only weathering is a soft darkening toward the ground, a mottling in the wall tint, soot on the stacks and a breath of moss in the roof tints. Edge wear, rain streaks under sills and lichen on stone are not there.
 3. **The church tower** is the big plain surface: it needs a second pass of secondary form (plinth mouldings, string-course profiles, a dial without numerals, putlog holes). The turnaround concept (`art/2d/village/concept_church/`) shows the level: paired belfry lights under one hood, richer tracery, moulded set-offs on the buttresses.
 4. **Glass.** Dark with curtains behind it; no sky reflection in the review renders (the engine's glass material should fix this).
-5. **Critique sheets.** Only the fast sheet and a one-part geometry report were run for the three heroes; the pairwise concept comparison was done by eye, not with `rig.pair` in both orders.
+5. **Critique sheets and the geometry report were not run.** `art/blender/village/sheets.py` is written for the three heroes (a one-part plan, because the kit builds each asset as one accumulated mesh rather than as named part objects), but it was queued behind the renders and never got the GPU. The contract checks in `wb.export_asset` did run on every export (origin, footprint, slots, triangle ceiling). The comparison with the concepts was done by eye, not with `rig.pair` in both orders.

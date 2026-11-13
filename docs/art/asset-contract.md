@@ -104,6 +104,63 @@ Anchors are named points for effects and attachment: `smoke`, `steam_*`, `whistl
 `safety_valve`, `chimney_*`, `door`, `coupler_front`, `coupler_rear`, `light_*`, `firebox_glow`,
 `coal`, `platform_edge_*`.
 
+## Animated life (vertex animation)
+
+People, animals and birds move: they walk, graze, turn their heads, work. For Unreal they are still
+static meshes drawn in thousands of instances, without skeletons: Blender animates a rig and bakes
+every frame's vertex positions into textures, and a material plays them back per instance. The pose
+sets of the first pass (`person_walk_man_a_1/2/3`, swapped in place) are retired.
+
+An animated asset `<id>` exports to `life/`:
+
+```
+<id>.glb            the mesh in its rest pose (frame 0 of the first clip). One mesh, one material
+<id>_vat_pos.exr    16-bit float RGB: each vertex's OFFSET from the rest pose, Blender metres, asset space
+<id>_vat_nrm.png    8-bit RGB: each vertex's unit normal in asset space, packed n * 0.5 + 0.5
+<id>.json           the sidecar, with a "vat" block
+```
+
+- **Texture layout.** One column per vertex of the Blender mesh, one row per frame. Width =
+  vertex count (at most 4096; keep figures under that). Rows run from the top of the image.
+  Clips are stacked: a clip of `frames` frames takes `frames + 1` rows, and its extra last row
+  repeats its first frame (a looping clip) or its last frame (a clip that ends), so the engine
+  can blend between neighbouring rows without reading into the next clip.
+- **The `vat` UV layer** is the mesh's second UV layer. Every loop of vertex `i` has
+  u = (i + 0.5) / width; v is unused. It survives the exporter splitting vertices at seams.
+- **Axes** in both textures are Blender asset axes (front -Y, up +Z), in metres. The engine
+  converts them the same way it converts the mesh.
+- **Locomotion clips play on the spot.** The mesh does not travel; the sidecar's `stride_m` is
+  the ground distance one loop covers, and the engine moves the instance by exactly that per
+  loop. A planted foot must stay planted: check it in Blender (foot speed over the ground while
+  it bears weight, after adding the stride motion, under 1 cm per frame).
+- **Every clip loops without a visible seam** unless marked `"loop": false`. No clip is ever
+  perfectly still: an idle shifts weight, breathes, looks round.
+- Baked at 30 frames a second. The engine plays clips at its own rate and starts every instance
+  at its own phase, so a clip must hold up when twenty neighbours play it out of step.
+
+```json
+"vat": {
+  "pos": "animal_cow_a_vat_pos.exr",
+  "nrm": "animal_cow_a_vat_nrm.png",
+  "verts": 1764,
+  "rows": 433,
+  "fps": 30,
+  "bounds": {"min": [-0.6, -1.5, -0.02], "max": [0.6, 1.5, 1.6]},
+  "clips": [
+    {"name": "graze", "row": 0,   "frames": 240, "loop": true},
+    {"name": "walk",  "row": 241, "frames": 40,  "loop": true, "stride_m": 1.52},
+    {"name": "idle",  "row": 282, "frames": 150, "loop": true}
+  ]
+}
+```
+
+`bounds` covers every frame of every clip. Clip names in use: people `idle`, `walk`, `talk`,
+`sit`, `wave`, `step_up`, `push` (a barrow or trolley), `work_<what>` (`work_hammer`,
+`work_shovel`, `work_hoe`, `work_scythe`, `work_fish`); animals `graze`, `idle`, `walk`, `trot`,
+`lie`; ducks `swim`, `dabble`, `waddle`; birds `fly`, `glide`, `perch`. Add names as needed and
+list them here. Things carried (a suitcase, a basket, a flag) are part of the mesh. Wheels of
+carts and barrows stay separate `wheelset` parts as above.
+
 ## Materials and textures
 
 Standard glTF PBR, embedded: base colour (sRGB), normal (OpenGL convention), and one ORM

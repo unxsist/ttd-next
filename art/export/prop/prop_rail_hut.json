@@ -33,15 +33,47 @@
  },
  "tris": 3632,
  "materials": [
-  "m_rail_trim",
-  "glass_rail_lamp"
+  "m_timber_rail",
+  "m_paint_rail",
+  "m_paint_iron_rail",
+  "glass_rail_lamp",
+  "m_brick_rail"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2561976,
+ "bytes": 2520380,
  "problems": [],
  "notes": "Platelayers' hut of old sleepers, 4.0 x 3.1 m over the roof and chimney. Door and window on the front (-Y), which faces the track. Brick chimney on +X.",
+ "wmask": {
+  "file": "prop_rail_hut_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 72.7,
+  "coverage": 0.688,
+  "area_m2": 136.36,
+  "borrowed_faces": 0,
+  "seconds": 12.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.446,
+   0.088,
+   0.099,
+   0.258
+  ]
+ },
  "height": 3.9,
+ "age": 0.7,
  "texture_sets": [
   "rail_trim"
  ]

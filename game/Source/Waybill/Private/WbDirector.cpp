@@ -98,6 +98,37 @@ bool FWbDirector::LoadText(const FString& Text, const FString& SourceName)
 				else if (Key == TEXT("user")) { Shot.bUser = FCString::Atoi(*Value) != 0; }
 				else if (Key == TEXT("still")) { Shot.StillAt = FCString::Atod(*Value); }
 				else if (Key == TEXT("follow")) { Shot.Follow = FCString::Atoi(*Value); }
+				else if (Key == TEXT("t")) { Shot.bHasLap = true; Shot.Lap = FCString::Atod(*Value); }
+				else if (Key == TEXT("cam"))
+				{
+					Shot.bCam = true;
+					Shot.bCamAboveGround = A.EndsWith(TEXT("g"));
+					const auto Parse = [](FString V, FVector& Out)
+					{
+						V.RemoveFromEnd(TEXT("g"));
+						TArray<FString> P;
+						V.ParseIntoArray(P, TEXT(","));
+						if (P.Num() >= 3) { Out = FVector(FCString::Atod(*P[0]), FCString::Atod(*P[1]), FCString::Atod(*P[2])); }
+					};
+					Parse(A, Shot.CamFrom);
+					Parse(B, Shot.CamTo);
+				}
+				else if (Key == TEXT("track"))
+				{
+					FString N, V;
+					if (Value.Split(TEXT("."), &N, &V)) { Shot.Track = FCString::Atoi(*N); Shot.TrackVehicle = FCString::Atoi(*V); }
+					else { Shot.Track = FCString::Atoi(*Value); }
+				}
+				else if (Key == TEXT("lead")) { Shot.LeadFrom = FCString::Atod(*A); Shot.LeadTo = FCString::Atod(*B); }
+				else if (Key == TEXT("lift")) { Shot.Lift = FCString::Atod(*Value); }
+				else if (Key == TEXT("lag")) { Shot.Lag = FCString::Atod(*Value); }
+				else if (Key == TEXT("mix")) { Shot.MixFrom = FCString::Atod(*A); Shot.MixTo = FCString::Atod(*B); }
+				else if (Key == TEXT("focus"))
+				{
+					if (Value == TEXT("train")) { Shot.FocusMode = 1; }
+					else if (Value == TEXT("look")) { Shot.FocusMode = 0; }
+					else { Shot.FocusMode = 2; Shot.FocusM = FCString::Atod(*Value); }
+				}
 				else { UE_LOG(LogWb, Warning, TEXT("LogWb: %s: unknown key '%s' in shot %s"), *SourceName, *Key, *Shot.Name); }
 			}
 			Total += Shot.Duration;
@@ -158,4 +189,25 @@ FWbCamPose FWbDirector::Evaluate(double Time, bool* bOutUser) const
 		*bOutUser = S.bUser;
 	}
 	return P;
+}
+
+void FWbDirector::EvaluateFrame(double Time, FFrame& Out) const
+{
+	Out = FFrame();
+	Out.Pose = Evaluate(Time, &Out.bUser);
+	const int32 Index = ShotIndexAt(Time);
+	if (Index == INDEX_NONE) { return; }
+	const FShot& S = Shots[Index];
+	const double U = EaseValue(S.Ease, (Time - S.Start) / S.Duration);
+	Out.bCam = S.bCam;
+	Out.bCamAboveGround = S.bCamAboveGround;
+	Out.Cam = FMath::Lerp(S.CamFrom, S.CamTo, U);
+	Out.Track = S.Track;
+	Out.TrackVehicle = S.TrackVehicle;
+	Out.Lead = FMath::Lerp(S.LeadFrom, S.LeadTo, U);
+	Out.Lift = S.Lift;
+	Out.Lag = S.Lag;
+	Out.Mix = FMath::Lerp(S.MixFrom, S.MixTo, U);
+	Out.FocusMode = S.FocusMode;
+	Out.FocusM = S.FocusM;
 }

@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   1.547,
-   -4.0024,
+   1.5474,
+   -4.0017,
    -0.12
   ],
   "max": [
    4.003,
-   4.0017,
-   1.4079
+   4.0019,
+   1.4058
   ]
  },
  "parts": [],
@@ -28,7 +28,7 @@
    1.4
   ]
  },
- "tris": 1422,
+ "tris": 1336,
  "materials": [
   "m_brick",
   "m_ashlar_trim",
@@ -36,10 +36,38 @@
   "m_paving"
  ],
  "vertex_color": true,
- "textures": 6,
- "bytes": 11005668,
+ "textures": 9,
+ "bytes": 15565024,
  "problems": [],
  "notes": "Platform kit module, 8 m along Y, chains seamlessly. Origin on the track centre line on the terrain (not the footprint centre: exported with ground=False); the platform is on the +X side, x = 1.55 .. 4.00, top at z = 1.40. Rotate 180 degrees about Z for a platform on the other side of the track. The ends are closed with brick so a module can stand alone. Vertex colour RGB is tint and must multiply base colour. No fence: use it in front of station_building_a (whose apron meets its back edge) and back to back for an island platform.",
+ "wmask": {
+  "file": "platform_side_plain_8m_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 54.0,
+  "coverage": 0.706,
+  "area_m2": 63.36,
+  "borrowed_faces": 0,
+  "seconds": 1.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.17,
+   0.049,
+   0.406,
+   0.794
+  ]
+ },
  "DIMS": {
   "tile": 8.0,
   "rail_top_z": 0.45,
@@ -47,5 +75,6 @@
   "platform_top_z": 1.4,
   "platform_back_x": 4.0,
   "platform_width": 2.45
- }
+ },
+ "age": 0.5
 }

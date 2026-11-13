@@ -36,7 +36,7 @@
    7.8148
   ]
  },
- "tris": 19973,
+ "tris": 21059,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
@@ -54,7 +54,7 @@
  ],
  "vertex_color": true,
  "textures": 21,
- "bytes": 39095624,
+ "bytes": 39238480,
  "problems": [],
  "notes": "Red-brick cottage, ridge along the street, two wall dormers. Front garden with picket fence inside the footprint. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
  "wmask": {
@@ -62,12 +62,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 34.4,
-  "coverage": 0.46,
-  "area_m2": 407.08,
-  "borrowed_faces": 2497,
-  "seconds": 38.6,
-  "device": "GPU",
+  "px_per_m": 33.4,
+  "coverage": 0.447,
+  "area_m2": 421.24,
+  "borrowed_faces": 2501,
+  "seconds": 14.4,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -79,10 +79,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.529,
-   0.093,
-   0.321,
-   0.442
+   0.546,
+   0.039,
+   0.311,
+   0.423
   ]
  },
  "footprint_m": [

@@ -332,7 +332,7 @@ def build_chair(seed=0, side=1, key=True, name="chair", wear=None):
     for bx, by in ((-0.128, -0.070), (-0.128, 0.070), (0.148, -0.072), (0.148, 0.072)):
         iron.append(kit.dome_bolt((bx + rng.uniform(-0.004, 0.004), by + rng.uniform(-0.003, 0.003), 0.024), 0.019, 0.019, "chair_bolt"))
     w = wear if wear is not None else rng.uniform(0.0, 1.0)
-    shade = 0.50 + 0.26 * w          # oil and brake dust: darker and duller than the rail's rust, each chair its own amount
+    shade = 0.46 + 0.24 * w          # oil and brake dust: darker and duller than the rail's rust, each chair its own amount
     for i, o in enumerate(iron):
         kit.box_map(o, "iron", "Y", seed * 17 + i)
         dark = 0.7 if i > 4 else 1.0
@@ -346,7 +346,7 @@ def build_chair(seed=0, side=1, key=True, name="chair", wear=None):
         shapes.apply_transform(k)
         kit.box_map(k, "white", "Y", seed * 17 + 9, end_strip="endgrain")
         t = rng.uniform(0.6, 1.0)
-        kit.tint(k, (0.70 * t, 0.55 * t, 0.36 * t))      # oak, grey with weather and dark with oil, more or less
+        kit.tint(k, (0.44 * t, 0.36 * t, 0.26 * t))      # oak, grey with weather and dark with oil, more or less
         parts.append(k)
     ob = shapes.join(parts, name, part=name)
     shapes.set_material(ob, TRIM)
@@ -402,8 +402,8 @@ def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25,
     n = max(1, int(round((y1 - y0) / seg)))
     ys = np.linspace(y0, y1, n + 1)
     prof, is_top = rail_profile()
-    # wheels run on the inner part of the head: only that band (about 3.5 cm, with the gauge corner) is bright; the field side stays brown
-    band = (16, 17, 18) if side > 0 else (13, 14, 15)
+    # wheels run on the inner part of the head: only that band is bright; the field side of the head stays brown
+    band = (15, 16, 17, 18) if side > 0 else (13, 14, 15, 16)          # about 5 cm, from past the crown to the gauge corner
     is_top = [polished and j in band for j in range(len(is_top))]
     rings = []
     for i, y in enumerate(ys):
@@ -477,6 +477,16 @@ def build_rail(side=1, y0=0.0, y1=2.0, cap0=False, cap1=False, seed=0, seg=0.25,
     if extra:
         V = np.concatenate([V, np.array(extra)], 0)
     ob = shapes.from_arrays(name, V, F, UV, mat=TRIM, part=name)
+    if any(is_top):            # the running band is a slot of its own (same textures): steel polished by wheels weathers differently from rusty iron
+        me_ = ob.data
+        me_.materials.append(bpy.data.materials["nosnow_steel_track"])
+        mi = np.zeros(len(me_.polygons), np.int32)
+        for i in range(n):
+            for j in range(m):
+                if is_top[j]:
+                    mi[i * m + j] = 1
+        me_.polygons.foreach_set("material_index", mi)
+        me_.update()
     shapes.smooth_shade(ob, 50.0)
     # tint: the web and foot a rail's own brown; the running surface untouched
     col = np.ones((len(V), 3), np.float32) * np.array((shade, shade * 0.98, shade * 0.95), np.float32)

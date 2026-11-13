@@ -47,14 +47,45 @@
  },
  "tris": 552,
  "materials": [
-  "m_rail_trim"
+  "m_timber_rail",
+  "m_paint_iron_rail",
+  "m_iron_rail"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2128120,
+ "bytes": 2020844,
  "problems": [],
  "notes": "Ground lever for hand points. Front (-Y) faces the track: its rod reaches 1.25 m toward it and meets the blades' drive rod (track_point_blades.drive_rod_end) when the lever stands 2.87 m from the track centre line, level with the toe + 0.03 m. The arm swings parallel to the track between rest_deg and thrown_deg about +Y.",
+ "wmask": {
+  "file": "prop_rail_point_lever_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 112.1,
+  "coverage": 0.662,
+  "area_m2": 3.45,
+  "borrowed_faces": 0,
+  "seconds": 2.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.426,
+   0.202,
+   0.18,
+   0.615
+  ]
+ },
  "origin": "centre of the lever's base (not the footprint centre: the rod reaches 1.25 m to -Y)",
+ "age": 0.6,
  "texture_sets": [
   "rail_trim"
  ]

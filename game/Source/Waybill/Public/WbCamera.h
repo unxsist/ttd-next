@@ -17,6 +17,8 @@ struct FWbCamPose
 	double Dist = 640.0;     // metres from the look-at point
 	double Fov = 15.0;       // horizontal field of view, degrees (the long lens)
 	double Blur = 1.0;       // tilt-shift strength; 1 = the gentle gameplay amount
+	double FocusM = 0.0;     // distance of the sharp band from the lens, metres; 0 = on the look-at point
+	double Clearance = -1.0; // least height above the ground, metres; negative = the player camera's (cam.clearance)
 };
 
 /**

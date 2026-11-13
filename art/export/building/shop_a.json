@@ -49,7 +49,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 33645212,
+ "bytes": 33645340,
  "problems": [],
  "notes": "Shop with a display window, a fascia with no lettering and a striped awning; paved forecourt instead of a garden. Anchors: door, chimney_a. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -61,7 +61,7 @@
   "coverage": 0.48,
   "area_m2": 475.41,
   "borrowed_faces": 2358,
-  "seconds": 7.7,
+  "seconds": 7.6,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,

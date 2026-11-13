@@ -14,8 +14,8 @@ import roof as rf
 import vg
 
 Z = np.array([0.0, 0.0, 1.0])
-STRIPES = {"red": (mats.srgb("#B5332A"), mats.srgb("#F0E8D6")), "green": (mats.srgb("#2F6B4A"), mats.srgb("#F0E8D6")), "blue": (mats.srgb("#2F4F7E"), mats.srgb("#F0E8D6")),
-           "ochre": (mats.srgb("#D09A2E"), mats.srgb("#F0E8D6"))}
+STRIPES = {"red": (mats.srgb("#8A3D33"), mats.srgb("#C9C0AB")), "green": (mats.srgb("#3F5A49"), mats.srgb("#C9C0AB")), "blue": (mats.srgb("#3F506B"), mats.srgb("#C9C0AB")),
+           "ochre": (mats.srgb("#A8843A"), mats.srgb("#C9C0AB"))}       # sun-faded canvas, never the colours of a toy
 PRODUCE = {"apple": mats.srgb("#B8342A"), "pear": mats.srgb("#A8B03A"), "cabbage": mats.srgb("#6E9A4A"), "orange": mats.srgb("#D9822B"), "potato": mats.srgb("#A8875A"),
            "loaf": mats.srgb("#C08A4A"), "plum": mats.srgb("#5A2E5E"), "turnip": mats.srgb("#D8CDB8")}
 
@@ -255,7 +255,7 @@ def build_stall(seed=1, stripes="red", w=2.7, d=1.6, kinds=None):
     for k in range(7):
         g.blob((w / 2 + 0.45 + rng.uniform(-0.14, 0.14), -d / 2 + 0.1 + rng.uniform(-0.14, 0.14), 0.27 + rng.uniform(0, 0.04)), (0.05, 0.05, 0.045), "m_matte",
                vg.tint(PRODUCE[kinds[0]], rng, 0.1, 0.04), seed=rng.randrange(999), detail=0, lump=0.1)
-    g.blob((-w / 2 - 0.4, -d / 2 + 0.25, 0.2), (0.27, 0.2, 0.24), "m_matte", vg.tint(mats.srgb("#B39A6A"), rng, 0.05, 0.02), seed=rng.randrange(999), detail=1, lump=0.2, flat_base=0.12, col_var=0.2)
+    pt.sack(g, -w / 2 - 0.4, -d / 2 + 0.25, rng.uniform(20, 70), rng, L=0.7, r=0.2, col=mats.srgb("#9A8259"))
     crate(g, -w / 2 - 0.35, d / 2 - 0.3, -0.02, rng, kinds[1], rz=25)
     return {"main": g}
 

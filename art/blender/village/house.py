@@ -29,7 +29,7 @@ DEFAULTS = dict(
     door=dict(), side_windows=1, back=True,
     chimneys=(dict(pos="left"),), dormers=(), bay=None, porch=None, jetty=0.0, timber=None, wing=None,
     garden=dict(kind="picket"), plot=(7.0, 7.0), climbers=(), extra=None,
-    age=0.5, barrel=False, ladder=None, ties=(), patches=(),
+    age=0.5, barrel=False, ladder=None, ties=(), patches=(), woodpile=None,
 )
 
 
@@ -390,6 +390,11 @@ def build_house(seed=0, **params):
         wall, sx = P["ladder"]
         foot = sh_g.point(wall, sx, 0.0, 0.5)
         pt.ladder(g, foot, sh_g.point(wall, sx + 0.1, 3.0, 0.06), rng)
+    if P["woodpile"]:           # (wall, from, to[, height]): firewood against a wall, a pail left beside it
+        wp_ = P["woodpile"]
+        pt.woodpile(g, sh_g, wp_[0], wp_[1], wp_[2], rng, h=wp_[3] if len(wp_) > 3 else 0.75)
+        bp = sh_g.point(wp_[0], wp_[2] + 0.3, 0.0, 0.3)
+        pt.bucket(g, bp[0], bp[1], rng)
     if P["extra"]:
         P["extra"](g, rng, dict(x0=x0, x1=x1, y0=y0, y1=y1, zf=zf, z1=z1, z_plate=z_plate, main=main, shell=sh_g, trim=trim, stone=stone, arch_x=x0 + P.get("arch_s", 0.0)))
     return g, dict(pieces=pieces, params=P, z_ridge=max(p.z_ridge for p in pieces), age=age)
@@ -682,7 +687,7 @@ def _garden(g, gd, P, door_xs, y_front, rng, shell, sh_w, trim):
 BRICK_WARM = (1.0, 1.0, 1.0)
 HOUSES = {
     # a red-brick cottage, ridge along the street, two dormers breaking the eaves, white picket fence
-    "house_cottage_a": dict(seed=11, age=0.55, barrel="front", footprint=(1, 1), w=5.9, d=4.7, storeys=1, knee=0.75, pitch=50.0, axis="x", roof="clay", roof_tint=(1.0, 0.97, 0.94),
+    "house_cottage_a": dict(woodpile=(3, 0.9, 2.5, 0.7), seed=11, age=0.55, barrel="front", footprint=(1, 1), w=5.9, d=4.7, storeys=1, knee=0.75, pitch=50.0, axis="x", roof="clay", roof_tint=(1.0, 0.97, 0.94),
                             ground=("w", "d", "w"), win=dict(kind="sash", panes=(2, 2), w=0.95, h=1.35, head="arch"), door=dict(col="green", panels=4, fanlight=0.3, hood=None),
                             dormers=(dict(s=1.33, w=1.3, h=1.0), dict(s=4.57, w=1.3, h=1.0)), chimneys=(dict(pos="left", pots=2), dict(pos="right", pots=1, w=0.5, rise=0.85)),
                             flowerboxes=1.0, garden=dict(kind="picket"), climbers=(dict(s=2.05, z1=3.3, spread=0.55, flowers=mats.FLOWERS[1]),), side_windows=1),
@@ -720,7 +725,7 @@ HOUSES = {
                           garden=dict(kind="wall", h=0.8, ball=True, bed_spacing=0.95, shrubs=((-6.3, -2.4, 0.5, 1.0), (6.2, -2.3, 0.55, 1.1), (-5.9, 0.6, 0.7, 1.5), (6.1, 1.0, 0.75, 1.6))),
                           side_windows=1, flowerboxes=0.0, gable_win=False, sag=0.03, climbers=(dict(s=5.2, z1=5.2, spread=0.6, flowers=mats.FLOWERS[5]),)),
     # timber-framed and jettied, gable to the street, steep old clay roof, an outside brick stack
-    "house_timber_a": dict(seed=71, age=0.85, barrel="front", footprint=(1, 1), w=5.3, d=4.6, x=-0.25, stone=mats.srgb("#4A382A"), y_front=-1.45, storeys=1, h_ground=2.5, knee=2.25, pitch=53.0, axis="y", roof="clay",
+    "house_timber_a": dict(woodpile=(3, 1.1, 3.3, 0.9), seed=71, age=0.85, barrel="front", footprint=(1, 1), w=5.3, d=4.6, x=-0.25, stone=mats.srgb("#4A382A"), y_front=-1.45, storeys=1, h_ground=2.5, knee=2.25, pitch=53.0, axis="y", roof="clay",
                            roof_tint=(0.9, 0.82, 0.78), jetty=0.42, wall="m_plaster", wall_tint=mats.CREAM, plinth=None, timber=dict(ground=True),
                            ground=("w", "d"), upper_cols=("w", "w"), win=dict(kind="casement", panes=(2, 3), w=1.1, h=1.15, head=None), win_up=dict(w=1.0, h=1.05),
                            win_col=mats.srgb("#3A2A1E"), trim=mats.srgb("#3A2A1E"), door=dict(col="brown", planks=True, w=1.0, h=1.95), sill_h=0.95,

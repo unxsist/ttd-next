@@ -20,11 +20,12 @@
  "tris": 58938,
  "materials": [
   "m_track_ballast",
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 17717872,
+ "bytes": 17690056,
  "problems": [],
  "notes": "Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO.",
  "wmask": {
@@ -36,7 +37,7 @@
   "coverage": 0.557,
   "area_m2": 86.69,
   "borrowed_faces": 2775,
-  "seconds": 8.5,
+  "seconds": 5.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

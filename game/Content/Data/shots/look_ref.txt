@@ -1,0 +1,24 @@
+# The look's reference views: stills to hold against docs/art/keyart_real_valley.jpg and
+# keyart_real_station.jpg after every change of light, air, lens or steam.
+#   tools/look/stills.sh <label> [--tune file]
+# Format: Source/Waybill/Public/WbDirector.h. t= is the express's lap second (docs/core/hollowbrook.md).
+
+# 1. The valley, as the target frames it: the station in the middle, the express leaning out toward the viaduct.
+shot valley      dur=1 t=17 look=198,224 dist=640 bearing=45 pitch=36 fov=15 blur=3.2
+# 2. The station from the ballast, three-quarter front, the express standing with steam up (the target's own view).
+shot station     dur=1 t=-7 cam=174.2,203.5,10.9 look=180.2,189.5,11.5 fov=38 blur=0.5
+# 3. The same engine against the light, from the platform end: steam through the low sun.
+shot contrejour  dur=1 t=3  cam=186.5,206,12.0 look=180,193,11.9 fov=40 blur=0.5
+# 4. The viaduct side-on from low over the pond, the express crossing.
+shot viaduct     dur=1 t=25 cam=126,250,5.6 look=204,286,8.5 fov=30 blur=0.8
+# 5. The viaduct against the light, from the road bridge below the weir.
+shot viaduct_sun dur=1 t=26 cam=262,300,5.5 look=204,290,9 fov=32 blur=0.8
+# 6. The village from the classic side.
+shot village     dur=1 t=60 look=262,152 dist=330 bearing=40 pitch=34 fov=15 blur=1.6
+# 7. A low landscape with no railway in it: land, trees, water, air.
+shot riverside   dur=1 t=60 cam=318,236,9g look=392,262,4 fov=24 blur=0.8
+# 8. The whole valley.
+shot whole       dur=1 t=56 look=256,250 dist=1750 bearing=47 pitch=40 fov=15 blur=2.6
+# 9. The sky itself: clouds, the horizon, the haze toward and away from the sun.
+shot sky_north   dur=1 t=60 cam=150,90,26g look=260,330,60 fov=62 blur=0
+shot sky_west    dur=1 t=60 cam=330,200,22g look=180,262,48 fov=62 blur=0

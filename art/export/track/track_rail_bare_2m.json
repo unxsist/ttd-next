@@ -19,11 +19,12 @@
  "anchors": {},
  "tris": 512,
  "materials": [
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7103684,
+ "bytes": 7075840,
  "problems": [],
  "notes": "One bare rail in the right-hand position, no chairs: for stock rails beside the switch blades, closure rails and anywhere the renderer places track_chair itself. Tiles along Y.",
  "wmask": {
@@ -35,7 +36,7 @@
   "coverage": 0.22,
   "area_m2": 0.95,
   "borrowed_faces": 0,
-  "seconds": 8.3,
+  "seconds": 0.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

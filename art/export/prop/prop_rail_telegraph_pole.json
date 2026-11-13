@@ -5,69 +5,100 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.7408,
-   -0.1377,
+   -0.7041,
+   -0.1416,
    -0.3
   ],
   "max": [
-   0.8162,
-   0.2185,
+   0.8474,
+   0.315,
    7.46
   ]
  },
  "parts": [],
  "anchors": {
   "wire_0": [
-   -0.6227,
-   -0.0074,
+   -0.5895,
+   0.0838,
    7.125
   ],
   "wire_1": [
-   -0.2627,
-   -0.0074,
+   -0.2295,
+   0.0838,
    7.125
   ],
   "wire_2": [
-   0.3373,
-   -0.0074,
+   0.3705,
+   0.0838,
    7.125
   ],
   "wire_3": [
-   0.6973,
-   -0.0074,
+   0.7305,
+   0.0838,
    7.125
   ],
   "wire_4": [
-   -0.4853,
-   -0.0148,
+   -0.4545,
+   0.0699,
    6.625
   ],
   "wire_5": [
-   -0.1853,
-   -0.0148,
+   -0.1545,
+   0.0699,
    6.625
   ],
   "wire_6": [
-   0.2547,
-   -0.0148,
+   0.2855,
+   0.0699,
    6.625
   ],
   "wire_7": [
-   0.5547,
-   -0.0148,
+   0.5855,
+   0.0699,
    6.625
   ]
  },
  "tris": 1468,
  "materials": [
-  "m_rail_trim"
+  "m_timber_rail",
+  "m_paint_iron_rail",
+  "m_paint_rail"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2169088,
+ "bytes": 2104524,
  "problems": [],
  "notes": "Telegraph pole, no wires: anchors wire_0..7 are the insulator tops (upper arm 0..3, lower arm 4..7, -X to +X). The cross-arms are on the -Y face and run along X: turn the pole so X is square to the line of poles.",
+ "wmask": {
+  "file": "prop_rail_telegraph_pole_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 31.5,
+  "coverage": 0.105,
+  "area_m2": 6.9,
+  "borrowed_faces": 64,
+  "seconds": 0.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.112,
+   0.154,
+   0.175,
+   0.867
+  ]
+ },
  "height": 7.46,
+ "age": 0.7,
  "texture_sets": [
   "rail_trim"
  ]

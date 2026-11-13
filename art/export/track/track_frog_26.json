@@ -19,11 +19,12 @@
  "anchors": {},
  "tris": 3700,
  "materials": [
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7346524,
+ "bytes": 7318712,
  "problems": [],
  "notes": "A common crossing of 26 degrees for the simulation's turnout: as track_frog, with its gauge lines at +-13 degrees from the Y axis. The closure rails arrive at y = -1.00 on those lines; the vee rails leave at y = 1.20. Base plates at plate_ys (one under the nose).",
  "wmask": {
@@ -35,7 +36,7 @@
   "coverage": 0.25,
   "area_m2": 3.95,
   "borrowed_faces": 0,
-  "seconds": 4.1,
+  "seconds": 1.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

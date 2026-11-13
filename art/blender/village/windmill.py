@@ -10,6 +10,7 @@ import random
 import numpy as np
 
 import mats
+import parts as pt
 import vg
 from lib.sdf import Noise
 
@@ -53,19 +54,19 @@ def _window(g, ang, z, rng, w=0.62, h=0.95):
     # a brick-arched surround standing proud of the whitewash, the sash deep inside it
     g.box((-w / 2 - 0.1, -0.1, -0.1), (w / 2 + 0.1, 0.3, 0.0), "m_ashlar_trim", mats.STONE_GREY, bevel=True)
     for sx in (-1, 1):
-        g.box((sx * (w / 2 + 0.05) - 0.05, -0.075, 0.0), (sx * (w / 2 + 0.05) + 0.05, 0.3, h), "m_brick_lime", (1.0, 1.0, 1.0), bevel=True)
+        g.box((sx * (w / 2 + 0.05) - 0.05, -0.02, 0.0), (sx * (w / 2 + 0.05) + 0.05, 0.3, h), "m_brick_lime", (1.0, 1.0, 1.0), bevel=True)
     n = 7
     for i in range(n):
         a0, a1 = -w / 2 - 0.1 + (w + 0.2) * i / n, -w / 2 - 0.1 + (w + 0.2) * (i + 1) / n
-        g.box((a0 + 0.004, -0.08, h), (a1 - 0.004, 0.3, h + 0.2), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
+        g.box((a0 + 0.004, -0.027, h), (a1 - 0.004, 0.3, h + 0.2), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
     import parts as pt
-    # (the tower is a solid of revolution: the window stands a finger proud of it inside its surround, dark behind the glass)
-    g.quad((-w / 2, -0.028, 0.0), (w / 2, -0.028, 0.0), (w / 2, -0.028, h), (-w / 2, -0.028, h), "nosnow_interior", mats.DARK)
-    g.quad((-w / 2 + 0.04, -0.034, 0.04), (w / 2 - 0.04, -0.034, 0.04), (w / 2 - 0.04, -0.034, h - 0.04), (-w / 2 + 0.04, -0.034, h - 0.04), "glass_window")
-    pt._ring(g, -w / 2, w / 2, 0.0, h, -0.05, -0.028, 0.05, "m_paint", mats.WHITE)
-    g.box((-0.018, -0.048, 0.05), (0.018, -0.03, h - 0.05), "m_paint", mats.WHITE)
+    # the wall is cut away behind the surround: the sash sits 11 cm inside it, dark behind the glass
+    g.quad((-w / 2 - 0.02, 0.27, -0.02), (w / 2 + 0.02, 0.27, -0.02), (w / 2 + 0.02, 0.27, h + 0.02), (-w / 2 - 0.02, 0.27, h + 0.02), "nosnow_interior", mats.DARK)
+    g.quad((-w / 2 + 0.04, 0.128, 0.04), (w / 2 - 0.04, 0.128, 0.04), (w / 2 - 0.04, 0.128, h - 0.04), (-w / 2 + 0.04, 0.128, h - 0.04), "glass_window")
+    pt._ring(g, -w / 2, w / 2, 0.0, h, 0.11, 0.16, 0.05, "m_paint", mats.WHITE)
+    g.box((-0.011, 0.112, 0.05), (0.011, 0.135, h - 0.05), "m_paint", mats.WHITE)
     for zz in (h * 0.36, h * 0.68):
-        g.box((-w / 2 + 0.05, -0.048, zz - 0.015), (w / 2 - 0.05, -0.03, zz + 0.015), "m_paint", mats.WHITE)
+        g.box((-w / 2 + 0.05, 0.112, zz - 0.011), (w / 2 - 0.05, 0.135, zz + 0.011), "m_paint", mats.WHITE)
     g.pop()
 
 
@@ -73,18 +74,20 @@ def _door(g, ang, z, rng, w=1.05, h=2.0, col=None, anchor=None):
     col = col or mats.DOOR["bottle"]
     g.push(_on_tower(g, ang, z))
     for sx in (-1, 1):
-        g.box((sx * (w / 2 + 0.09) - 0.09, -0.1, -0.05), (sx * (w / 2 + 0.09) + 0.09, 0.4, h), "m_brick_red", (0.95, 0.9, 0.88), bevel=True, uvoff=(rng.uniform(0, 1), 0))
+        g.box((sx * (w / 2 + 0.09) - 0.09, -0.03, -0.05), (sx * (w / 2 + 0.09) + 0.09, 0.4, h), "m_brick_red", (1.0, 1.0, 1.0), bevel=True, uvoff=(rng.uniform(0, 1), 0))
     n = 11
     for i in range(n):
         a0, a1 = -w / 2 - 0.18 + (w + 0.36) * i / n, -w / 2 - 0.18 + (w + 0.36) * (i + 1) / n
-        g.box((a0 + 0.004, -0.105, h), (a1 - 0.004, 0.4, h + 0.24), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
-    g.box((-w / 2, -0.035, 0.0), (w / 2, 0.1, h), "m_paint", tuple(c * 0.8 for c in col))
+        g.box((a0 + 0.004, -0.036, h), (a1 - 0.004, 0.4, h + 0.24), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
+    g.box((-w / 2, 0.14, 0.0), (w / 2, 0.2, h), "m_paint", tuple(c * 0.8 for c in col))
     nb = 5
     for i in range(nb):
         a, b = -w / 2 + w * i / nb + 0.005, -w / 2 + w * (i + 1) / nb - 0.005
-        g.box((a, -0.05, 0.02), (b, -0.035, h - 0.02), "m_paint", vg.tint(col, rng, 0.06, 0.01))
+        g.box((a, 0.125, 0.02), (b, 0.14, h - 0.02), "m_paint", vg.tint(col, rng, 0.06, 0.01))
+        hh = rng.uniform(0.06, 0.2)
+        g.box((a, 0.121, 0.02), (b, 0.126, 0.02 + hh), "m_timber_bare", vg.tint((0.9, 0.88, 0.85), rng, 0.08, 0.02))      # paint gone at the foot
     for zb in (0.3, h - 0.4):
-        g.box((-w / 2 + 0.03, -0.062, zb), (w / 2 - 0.03, -0.05, zb + 0.08), "m_iron", mats.IRON)
+        g.box((-w / 2 + 0.03, 0.113, zb), (w / 2 - 0.03, 0.125, zb + 0.08), "m_iron", mats.IRON)
     if anchor:
         g.box((-w / 2 - 0.3, -0.75, -0.3), (w / 2 + 0.3, 0.2, -0.02), "m_ashlar_trim", mats.STONE_GREY, bevel=True)
         g.box((-w / 2 - 0.5, -1.1, -0.45), (w / 2 + 0.5, 0.2, -0.19), "m_ashlar_trim", tuple(c * 0.95 for c in mats.STONE_GREY), bevel=True)
@@ -184,40 +187,67 @@ def build_windmill(seed=9):
     rng = random.Random(seed)
     g = vg.Geo(seed)
     # ------------------------------------------------------------ the tower: a lathe with an airbrushed skin
-    segs = 48
-    zs = [-0.15, 0.0, 0.95, 1.0] + [1.0 + (H_CURB - 1.0) * i / 30 for i in range(1, 31)]
-    prof = [(radius(z), z) for z in zs]
-    cols = []
-    for (r, z) in prof:
-        for j in range(segs):
-            a = 2 * math.pi * j / segs
-            if z <= 0.96:
-                c = np.array(TAR) * (1 + 0.15 * NZ.fbm(np.array([[math.cos(a) * 3, math.sin(a) * 3, z * 2]], np.float32), 2)[0])
-            else:
-                streak = NZ.fbm(np.array([[math.cos(a) * 9.0, math.sin(a) * 9.0, z * 0.18]], np.float32), 2)[0]
-                patch = NZ.fbm(np.array([[math.cos(a) * 1.3 + 5, math.sin(a) * 1.3, z * 0.4]], np.float32), 2)[0]
-                low = max(0.0, 1 - (z - 1.0) / 2.5)
-                # rain runs down from the cap and from under the gallery: stronger streaks just below both
-                drip = max(0.0, 1 - (H_CURB - z) / 3.5) + max(0.0, 1 - abs(4.0 - z) / 1.6) * (1.0 if z < 4.4 else 0.0)
-                k = 1.0 - (0.06 + 0.12 * drip) * max(streak, 0) - 0.05 * patch - 0.1 * low * low
-                c = np.array((1.0, 1.0, 1.0)) * k * np.array([1.0, 1.0 - 0.02 * low, 1.0 - 0.06 * low])
-            cols.append(c)
-    # the tarred plinth and the limewashed brick above it are two skins of one profile
-    npl = 4 * segs
-    g.lathe(prof[:4], segs, "m_brick_red", np.array(cols[:npl]), cap_ends=False)
-    g.lathe(prof[3:], segs, "m_brick_lime", np.array(cols[3 * segs:]), cap_ends=False, uvoff=(rng.uniform(0, 2), 0))
-    # courses of brick show through the limewash as faint rings: a raised band every few courses
-    for z in (1.0, 4.35, 8.6, H_CURB - 0.35):
-        r = radius(z)
-        g.lathe([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], 36, "m_brick_red" if z < 1.1 else "m_brick_lime", TAR if z < 1.1 else (0.95, 0.95, 0.95),
-                cap_ends=False)
-    # ------------------------------------------------------------ doors and windows, staggered up the tower
-    _door(g, 38, 0.32, rng, anchor="door")
-    _door(g, 218, 0.32, rng, w=0.95, col=mats.DOOR["bottle"])
     zg = 4.55
-    _door(g, 128, zg + 0.1, rng, w=0.85, h=1.85)
-    for (ang, z) in ((-52, 1.9), (128, 1.75), (308 - 90, 5.6), (38, 5.9), (-52, 8.3), (128, 8.6), (38, 10.9), (218, 10.9), (-10, 11.4)):
-        _window(g, ang, z, rng)
+    doors = [(38, 0.32, 1.05, 2.0, dict(anchor="door")), (218, 0.32, 0.95, 2.0, dict(col=mats.DOOR["bottle"])), (128, zg + 0.1, 0.85, 1.85, {})]
+    wins = [(-52, 1.9), (128, 1.75), (308 - 90, 5.6), (38, 5.9), (-52, 8.3), (128, 8.6), (38, 10.9), (218, 10.9), (-10, 11.4)]
+    WW, WH = 0.62, 0.95
+    # every opening as (lathe angle in degrees, z0, z1, half width in metres): the wall is left out behind its surround
+    holes = [((270.0 - a) % 360.0, z - 0.03, z + h + 0.03, w / 2 + 0.03) for (a, z, w, h, _k) in doors] + [((270.0 - a) % 360.0, z - 0.03, z + WH + 0.03, WW / 2 + 0.03) for (a, z) in wins]
+
+    def col_at(a, z):
+        if z <= 0.96:
+            return np.array(TAR) * (1 + 0.15 * NZ.fbm(np.array([[math.cos(a) * 3, math.sin(a) * 3, z * 2]], np.float32), 2)[0])
+        streak = NZ.fbm(np.array([[math.cos(a) * 9.0, math.sin(a) * 9.0, z * 0.18]], np.float32), 2)[0]
+        patch = NZ.fbm(np.array([[math.cos(a) * 1.3 + 5, math.sin(a) * 1.3, z * 0.4]], np.float32), 2)[0]
+        low = max(0.0, 1 - (z - 1.0) / 2.5)
+        # rain runs down from the cap and from under the gallery: stronger streaks just below both
+        drip = max(0.0, 1 - (H_CURB - z) / 3.5) + max(0.0, 1 - abs(4.0 - z) / 1.6) * (1.0 if z < 4.4 else 0.0)
+        k = 1.0 - (0.06 + 0.12 * drip) * max(streak, 0) - 0.05 * patch - 0.1 * low * low
+        return np.array((1.0, 1.0, 1.0)) * k * np.array([1.0, 1.0 - 0.02 * low, 1.0 - 0.06 * low])
+
+    def arcs_at(za, zb, extra=0.0):
+        """The parts of the full circle that are wall between za and zb: [(start, end)] in degrees."""
+        cut = sorted((th, math.degrees((hw + extra) / radius(z0))) for (th, z0, z1, hw) in holes if z0 < zb - 1e-6 and z1 > za + 1e-6)
+        if not cut:
+            return [(0.0, 360.0)]
+        out = []
+        for i, (th, d) in enumerate(cut):
+            nth, nd = cut[(i + 1) % len(cut)]
+            t0, t1 = th + d, nth - nd + (360.0 if i == len(cut) - 1 else 0.0)
+            if t1 - t0 > 1.0:
+                out.append((t0, t1))
+        return out
+
+    def skin(prof, slot, za, zb, extra=0.0, col=None):
+        for (t0, t1) in arcs_at(za, zb, extra):
+            full = t1 - t0 >= 359.99
+            n = max(2, int(round(48 * (t1 - t0) / 360.0)))
+            ang = np.radians(np.linspace(t0, t1, n + 1))[:(n if full else n + 1)]
+            cc = np.array([col if col is not None else col_at(a, z) for (_r, z) in prof for a in ang])
+            g.lathe(prof, n, slot, cc, cap_ends=False, arc=(t0, t1), uvoff=(math.radians(t0) * R_BASE, prof[0][1] if col is None else 0.0))
+
+    zs = {-0.15, 0.0, 0.95, 1.0, H_CURB} | {1.0 + (H_CURB - 1.0) * i / 30 for i in range(1, 30)}
+    for (_th, z0, z1, _hw) in holes:
+        zs |= {max(z0, -0.15), min(z1, H_CURB)}
+    zs = sorted(zs)
+    zz = [zs[0]]
+    for z in zs[1:]:
+        if z - zz[-1] > 0.04:
+            zz.append(z)
+        elif any(abs(z - h_[1]) < 1e-6 or abs(z - h_[2]) < 1e-6 for h_ in holes):
+            zz[-1] = z       # an opening's edge wins over a plain ring that is almost on it
+    for za, zb in zip(zz[:-1], zz[1:]):
+        skin([(radius(za), za), (radius(zb), zb)], "m_brick_red" if zb <= 1.0 + 1e-6 else "m_brick_lime", za, zb)
+    # raised brick bands (the lowest one stops at the doorways; the others pass clear of every opening)
+    for z in (1.0, 4.35, 7.6, H_CURB - 0.35):
+        r = radius(z)
+        skin([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], "m_brick_red" if z < 1.1 else "m_brick_lime", z - 0.07, z + 0.08, extra=0.2,
+             col=TAR if z < 1.1 else (0.95, 0.95, 0.95))
+    # ------------------------------------------------------------ doors and windows, staggered up the tower, set into the wall
+    for (a, z, w, h, kw) in doors:
+        _door(g, a, z, rng, w=w, h=h, **kw)
+    for (a, z) in wins:
+        _window(g, a, z, rng, w=WW, h=WH)
     # ------------------------------------------------------------ the gallery
     rg0, rg1 = radius(zg) - 0.05, radius(zg) + 1.38
     g.lathe([(rg0, zg - 0.09), (rg1, zg - 0.09), (rg1, zg), (rg0, zg)], 24, "m_timber", (0.78, 0.74, 0.68), cap_ends=False)
@@ -276,9 +306,7 @@ def build_windmill(seed=9):
     for (ang, dr, rz) in ((20, 0.5, 10), (26, 0.95, 70), (14, 1.0, -30)):
         a = math.radians(ang)
         px, py = -math.sin(a) * (R_BASE + dr), -math.cos(a) * (R_BASE + dr)
-        g.push(vg.translate(px, py, 0.05) @ vg.rot_z(rz))
-        g.blob((0, 0, 0.2), (0.42, 0.27, 0.2), "m_matte", vg.tint(mats.srgb("#D8CBA8"), rng, 0.06, 0.02), seed=rng.randrange(999), detail=1, lump=0.12, flat_base=0.1)
-        g.pop()
+        pt.sack(g, px, py, rz, rng, L=0.85, r=0.24, col=mats.srgb("#B9AD90"), z=0.04)
     return {"main": g, "parts": [
         dict(mesh="windmill_tower_a_sails", kind="rotor", at=[round(v, 3) for v in HUB], axis=[0.0, round(-math.cos(math.radians(TILT)), 4), round(math.sin(math.radians(TILT)), 4)],
              radius=11.05, geo=sails(), show_deg=28.0, axis_vec=(0.0, -math.cos(math.radians(TILT)), math.sin(math.radians(TILT))),

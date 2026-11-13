@@ -2,6 +2,7 @@
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
+#include "WbRailWorld.h"
 #include "WbSky.h"
 #include "WbTrains.h"
 #include "WbTune.h"
@@ -302,12 +303,60 @@ void AWbCapture::Tick(float DeltaTime)
 	{
 		if (bHaveDirector && Cam)
 		{
-			bool bUser = false;
-			const FWbCamPose Pose = Director.Evaluate(At, &bUser);
-			if (bUser) { Cam->ReleaseDirected(); Cam->SetTarget(Pose); }
-			else { Cam->SetDirected(Pose, bCut); }
+			FWbDirector::FFrame F;
+			Director.EvaluateFrame(At, F);
 			const int32 Index = Director.ShotIndexAt(At);
-			const int32 Follow = Director.GetShots().IsValidIndex(Index) ? Director.GetShots()[Index].Follow : 0;
+			const FWbDirector::FShot* Shot = Director.GetShots().IsValidIndex(Index) ? &Director.GetShots()[Index] : nullptr;
+			AWbRailWorld* Rail = AWbRailWorld::Get(this);
+			// A shot that names its moment in the express's lap: on the cut the railway runs forward to it.
+			// (The frames that pass unrecorded after a cut are part of the run-up.)
+			if (bCut && Shot && Shot->bHasLap && Rail)
+			{
+				const double RunUp = Mode == EMode::Capture ? FWbTune::Get().F(TEXT("capture.cut_settle_frames"), 40.0f) / Fps
+					: Mode == EMode::Shots ? FWbTune::Get().F(TEXT("capture.still_settle_frames"), 120.0f) / Fps : 0.0;
+				Rail->WarpToLap(Shot->Lap + (At - Shot->Start) - RunUp);
+			}
+			// Aiming at a train: where it is now, a little late if the shot says so.
+			FWbRailVehicleInfo Vehicle;
+			const bool bTrack = F.Track > 0 && Rail && Rail->GetTrainVehicle(F.Track - 1, F.TrackVehicle, Vehicle);
+			FVector Aim(F.Pose.Look.X, F.Pose.Look.Y, F.Pose.LookZ);
+			const bool bAutoZ = F.Pose.LookZ == TNumericLimits<double>::Lowest();
+			if (bAutoZ) { Aim.Z = AWbCameraPawn::GroundHeight(Aim.X, Aim.Y); }
+			if (bTrack)
+			{
+				const FVector Subject = Vehicle.Position + Vehicle.Forward * F.Lead + FVector(0, 0, F.Lift);
+				if (bCut || !bHaveTrackAim || F.Lag <= 0.0) { TrackAim = Subject; }
+				else { TrackAim = FMath::Lerp(TrackAim, Subject, 1.0 - FMath::Exp(-F.Lag * double(DeltaTime))); }
+				bHaveTrackAim = true;
+				Aim = FMath::Lerp(Aim, TrackAim, FMath::Clamp(F.Mix, 0.0, 1.0));
+			}
+			else { bHaveTrackAim = false; }
+			FWbCamPose Pose = F.Pose;
+			FVector CamPos;
+			if (F.bCam)
+			{
+				// A camera that stands somewhere: distance, bearing and tilt follow from where it is and what it looks at.
+				CamPos = F.Cam;
+				if (F.bCamAboveGround) { CamPos.Z += AWbCameraPawn::GroundHeight(CamPos.X, CamPos.Y); }
+				const FVector D = Aim - CamPos;
+				Pose.Look = FVector2D(Aim.X, Aim.Y);
+				Pose.LookZ = Aim.Z;
+				Pose.Dist = FMath::Max(D.Size(), 0.5);
+				Pose.Bearing = FMath::RadiansToDegrees(FMath::Atan2(D.X, D.Y));
+				Pose.Pitch = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(-D.Z / Pose.Dist, -1.0, 1.0)));
+				Pose.Clearance = 0.25;
+			}
+			else
+			{
+				if (bTrack) { Pose.Look = FVector2D(Aim.X, Aim.Y); Pose.LookZ = Aim.Z; }
+				const FVector DirMap = Wb::ToMap(Wb::DirFromBearing(Pose.Bearing, -Pose.Pitch) * Wb::CmPerM);
+				CamPos = FVector(Aim.X, Aim.Y, Aim.Z) - DirMap * Pose.Dist;
+			}
+			if (F.FocusMode == 1 && bTrack) { Pose.FocusM = FVector::Dist(CamPos, Vehicle.Position + Vehicle.Forward * F.Lead + FVector(0, 0, F.Lift)); }
+			else if (F.FocusMode == 2) { Pose.FocusM = F.FocusM; }
+			if (F.bUser) { Cam->ReleaseDirected(); Cam->SetTarget(Pose); }
+			else { Cam->SetDirected(Pose, bCut); }
+			const int32 Follow = Shot ? Shot->Follow : 0;
 			if (Follow != FollowTrain)
 			{
 				FollowTrain = Follow;
@@ -340,6 +389,9 @@ void AWbCapture::Tick(float DeltaTime)
 		}
 		--WarmFrames;
 		WallStart = FPlatformTime::Seconds();
+		// A recording whose first shot names its moment in the train's lap begins with a cut, so the
+		// railway is put there now that everything has loaded (the trains ran on while it did).
+		if (WarmFrames == 0 && Mode == EMode::Capture && bHaveDirector && Director.GetShots()[0].bHasLap) { LastShot = INDEX_NONE; }
 		return;
 	}
 

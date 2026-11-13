@@ -73,7 +73,13 @@ def _plinth_half(g, sy):
     ya = yi - sy * po
     for (pa_, pb_) in (((-x1, ya), (x1, ya)), ((x1, ya), (x2, ye)), ((-x2, ye), (-x1, ya))):
         mid = ((pa_[0] + pb_[0]) / 2, (pa_[1] + pb_[1]) / 2)
-        g.poly(A, [(pa_[0], pa_[1], Z_PL0), (pb_[0], pb_[1], Z_PL0), (pb_[0], pb_[1], zc), (pa_[0], pa_[1], zc)], (mid[0], mid[1] - sy * 3.3, 0.0), ASH_T)
+        nx_ = max(1, int(round(math.hypot(pb_[0] - pa_[0], pb_[1] - pa_[1]) / 0.5)))       # in cells: the river's tide band needs vertices
+        nz_ = max(1, int(round((zc - Z_PL0) / 0.30)))
+        for i in range(nx_):
+            (ax, ay), (bx, by) = [(pa_[0] + (pb_[0] - pa_[0]) * t, pa_[1] + (pb_[1] - pa_[1]) * t) for t in (i / nx_, (i + 1) / nx_)]
+            for j in range(nz_):
+                z0, z1 = Z_PL0 + (zc - Z_PL0) * j / nz_, Z_PL0 + (zc - Z_PL0) * (j + 1) / nz_
+                g.poly(A, [(ax, ay, z0), (bx, by, z0), (bx, by, z1), (ax, ay, z1)], (mid[0], mid[1] - sy * 3.3, 0.0), ASH_T)
     top = [(-HW - 0.04, yi - sy * 0.04, Z_PL1), (HW + 0.04, yi - sy * 0.04, Z_PL1), (HW + 0.04, ye, Z_PL1), (-HW - 0.04, ye, Z_PL1)]
     bot = [(-x1, ya, zc), (x1, ya, zc), (x2, ye, zc), (-x2, ye, zc)]
     g.convex(S_, bot + top, [(0, 1, 5, 4), (1, 2, 6), (1, 6, 5), (3, 0, 4), (3, 4, 7)], g.jit(STONE, 0.04))
@@ -96,13 +102,13 @@ def half_pier(g, sy, plinth=True, impost_inner=True):
             lc = _ly(sx, yi - sy * 0.05)             # the pier's corner toward the arch (taken to the proud face)
             a, b = sorted((lc, li))
             rs.rusticated(g, b, Z_PL1, Z_IMP0, x0=a, block=(0.5, 0.8), start=1)
-            g.box(S_, (a - 0.07, -0.12, Z_IMP0), (b + 0.07, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.05)
+            g.box(S_, (a - 0.07, -0.12, Z_IMP0), (b + 0.07, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.10)
             pa, pb = sorted((li, lb))
             qa, qb = sorted((lc, lb))
             g.poly(A, [(qa, 0.004, Z_IMP0 - 0.03), (qb, 0.004, Z_IMP0 - 0.03), (qb, 0.004, Z_IMP1 + 0.05), (qa, 0.004, Z_IMP1 + 0.05)], (0, -1, 0), JOINT_T)
             g.box(A, (pa, -0.15, Z_PL1 - 0.05), (pb, 0.05, Z_STR0 - 0.64), tint=ASH_T, skip=("-z", "+z", "+x" if pb == lb else "-x"))     # the pilaster strip
             ia, ib = (li - 0.05, lb) if li < lb else (lb, li + 0.05)
-            g.box(S_, (ia, -0.20, Z_IMP0), (ib, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.05)
+            g.box(S_, (ia, -0.20, Z_IMP0), (ib, 0.05, Z_IMP1), ch=0.03, tint=STONE, jit=0.10)
     if plinth:
         _plinth_half(g, sy)
 
@@ -127,13 +133,13 @@ def parapet_run(g, y0, y1, refuge_at=()):
                     rb = min(rb, r0)
                 for k in range(3):
                     yo = -0.15 - (o - 0.15) * (k + 1) / 3
-                    g.box(S_, (r0, yo, Z_STR0 - 0.66 + 0.22 * k), (r1, 0.05, Z_STR0 - 0.44 + 0.22 * k), ch=0.03, tint=STONE, jit=0.05)
-                g.box(S_, (r0 - (0.012 if lin < lbd else 0.0), -o - 0.21, Z_STR0), (r1 + (0.012 if lin > lbd else 0.0), 0.05, Z_STR1), ch=0.035, tint=STONE, jit=0.05)
+                    g.box(S_, (r0, yo, Z_STR0 - 0.66 + 0.22 * k), (r1, 0.05, Z_STR0 - 0.44 + 0.22 * k), ch=0.03, tint=STONE, jit=0.10)
+                g.box(S_, (r0 - (0.012 if lin < lbd else 0.0), -o - 0.21, Z_STR0), (r1 + (0.012 if lin > lbd else 0.0), 0.05, Z_STR1), ch=0.035, tint=STONE, jit=0.10)
                 g.box(A, (r0, -o, Z_STR1), (r1, -o + 0.35, Z_PAR), tint=ASH_T, skip=("-z",))                    # the bay's outer wall
                 wa, wb_ = (lin - 0.30, lin) if lin > lbd else (lin, lin + 0.30)
                 g.box(A, (wa, -o + 0.35, Z_STR1), (wb_, T, Z_PAR), tint=ASH_T, skip=("-z",))                    # its return to the parapet
-                g.box(S_, (r0, -o - 0.06, Z_PAR), (r1, -o + 0.41, Z_PAR + 0.15), ch=0.04, tint=STONE, jit=0.05)
-                g.box(S_, (wa, -o + 0.41, Z_PAR), (wb_, T + 0.06, Z_PAR + 0.15), ch=0.04, tint=STONE, jit=0.05)
+                g.box(S_, (r0, -o - 0.06, Z_PAR), (r1, -o + 0.41, Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
+                g.box(S_, (wa, -o + 0.41, Z_PAR), (wb_, T + 0.06, Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
                 fa, fb = (r0, wa + 0.01) if wa > r0 + 1e-6 else (wb_ - 0.01, r1)
                 g.box(S_, (fa, -o + 0.36, -0.045), (fb, T - 0.012, 0.0), tint=g.jit(rs.PAVING, 0.04), skip=("-z",))      # the niche floor
             n = max(1, round((rb - ra) / 0.56))
@@ -142,33 +148,60 @@ def parapet_run(g, y0, y1, refuge_at=()):
                 g.box(S_, (cx - 0.11, -0.17, Z_STR0 - 0.23), (cx + 0.11, 0.03, Z_STR0 + 0.01), ch=0.022, tint=STONE, jit=0.06)
             rs.coping_row(g, ra, rb, -0.23, 0.05, Z_STR0, Z_STR1, block=1.0, ch=0.035)
             g.box(A, (ra, 0.0, Z_STR1), (rb, T, Z_PAR), tint=ASH_T, skip=("-z",))
-            rs.coping_row(g, ra, rb, -0.06, T + 0.06, Z_PAR, Z_PAR + 0.15, block=0.92, ch=0.04)
+            rs.coping_row(g, ra, rb, -0.06, T + 0.06, Z_PAR, Z_PAR + 0.15, block=1.15, ch=0.016)
 
 
-def spandrel(g, sy_range=(-4.0, 4.0)):
-    """The two ashlar spandrel faces, cut round the arch (they tuck 0.2 m behind the ring)."""
-    ys = sorted(set([sy_range[0], sy_range[1], -(4.0 - PT), 4.0 - PT] + [(R + 0.3) * math.sin(a) for a in np.linspace(-math.pi / 2, math.pi / 2, 21)]))
+SPOUT_Y = (-2.72, 2.72)          # the deck drains, over the haunches: their water runs down the spandrel onto the ring
+SPOUT_Z = Z_STR0 - 0.48
+
+
+def spandrel(g, sy_range=(-4.0, 4.0), spouts=True):
+    """The two ashlar spandrel faces, cut round the arch (they tuck 0.2 m behind the ring), in cells so the lime runs
+    below the drain spouts have vertices to live on; the spouts themselves and a weep slot above each haunch."""
+    ys = sorted(set([sy_range[0], sy_range[1], -(4.0 - PT), 4.0 - PT] + [(R + 0.3) * math.sin(a) for a in np.linspace(-math.pi / 2, math.pi / 2, 21)]
+                    + [y + d for y in SPOUT_Y for d in (-0.32, -0.16, 0.0, 0.16, 0.32)]))
     ys = [y for y in ys if sy_range[0] - 1e-6 <= y <= sy_range[1] + 1e-6]
 
     def bottom(y):
         rr = R + 0.3
         return Z_SPRING + math.sqrt(max(rr * rr - y * y, 0.0)) if abs(y) < rr else Z_IMP1 - 0.02
 
+    zt = Z_STR0 + 0.02
     for sx in (-1, 1):
         for i in range(len(ys) - 1):
             y0, y1 = ys[i], ys[i + 1]
-            g.poly(A, [(sx * HW, y0, bottom(y0)), (sx * HW, y1, bottom(y1)), (sx * HW, y1, Z_STR0 + 0.02), (sx * HW, y0, Z_STR0 + 0.02)], (sx, 0, 0), ASH_T)
+            nz_ = max(1, int(math.ceil((zt - min(bottom(y0), bottom(y1))) / 0.45)))
+            for j in range(nz_):
+                t0, t1 = j / nz_, (j + 1) / nz_
+                g.poly(A, [(sx * HW, y0, bottom(y0) + (zt - bottom(y0)) * t0), (sx * HW, y1, bottom(y1) + (zt - bottom(y1)) * t0),
+                           (sx * HW, y1, bottom(y1) + (zt - bottom(y1)) * t1), (sx * HW, y0, bottom(y0) + (zt - bottom(y0)) * t1)], (sx, 0, 0), ASH_T)
+        if not spouts:
+            continue
+        with _side(g, sx):
+            for y in SPOUT_Y:
+                if not (sy_range[0] < y < sy_range[1]):
+                    continue
+                lx = _ly(sx, y)
+                g.box(S_, (lx - 0.10, -0.20, SPOUT_Z - 0.10), (lx + 0.10, 0.05, SPOUT_Z + 0.06), ch=0.02, tint=STONE, jit=0.10)          # a stone spout, 20 cm out
+                g.poly("nosnow_dark", [(lx - 0.045, -0.204, SPOUT_Z - 0.06), (lx + 0.045, -0.204, SPOUT_Z - 0.06), (lx + 0.045, -0.204, SPOUT_Z + 0.02), (lx - 0.045, -0.204, SPOUT_Z + 0.02)],
+                       (0, -1, 0), (0.01, 0.01, 0.01))
+            for y in (-(R + 0.55), R + 0.55):                                                                              # weep slots over the haunches
+                if sy_range[0] < y < sy_range[1]:
+                    lx = _ly(sx, y)
+                    g.box(S_, (lx - 0.07, -0.035, Z_SPRING + 1.05), (lx + 0.07, 0.03, Z_SPRING + 1.11), ch=0.01, tint=STONE, jit=0.10)   # its sill, proud
+                    g.poly("nosnow_dark", [(lx - 0.035, -0.004, Z_SPRING + 1.11), (lx + 0.035, -0.004, Z_SPRING + 1.11), (lx + 0.035, -0.004, Z_SPRING + 1.33), (lx - 0.035, -0.004, Z_SPRING + 1.33)],
+                           (0, -1, 0), (0.01, 0.01, 0.01))
 
 
 def build_arch(seed=11):
-    g = rs.Geo(seed)
+    g = rs.Geo(seed, period_y=8.0)
     with g.group("piers"):
         for sy in (-1, 1):
             half_pier(g, sy)
     with g.group("arch"):
         # the barrel: courses of wedge stones right through, their ends are the face rings
         nv = 23
-        cuts = [-HW - 0.045, -1.55, 0.0, 1.55, HW + 0.045]
+        cuts = [-HW - 0.07, -1.55, 0.0, 1.55, HW + 0.07]        # the ring stones stand 7 cm proud of the spandrels
         with g.at(M=rs.frame_axes((0, 0, 0), (0, 1, 0), (-1, 0, 0), (0, 0, 1))):
             for k in range(nv):
                 a0 = -math.pi / 2 + k * math.pi / nv
@@ -237,7 +270,7 @@ def build_abutment(seed=12):
                 xe = xb if d > 0 else xa
                 ze = top(xe)
                 g.box(A, (xe - 0.55, -0.12, Z_PL0), (xe + 0.55, 1.02, ze + 0.35), tint=ASH_T, skip=("-z",))
-                g.box(S_, (xe - 0.63, -0.20, ze + 0.35), (xe + 0.63, 1.10, ze + 0.55), ch=0.04, tint=STONE, jit=0.05)
+                g.box(S_, (xe - 0.63, -0.20, ze + 0.35), (xe + 0.63, 1.10, ze + 0.55), ch=0.04, tint=STONE, jit=0.10)
                 g.convex(S_, [(xe - 0.55, -0.12, ze + 0.55), (xe + 0.55, -0.12, ze + 0.55), (xe + 0.55, 1.02, ze + 0.55), (xe - 0.55, 1.02, ze + 0.55), (xe, 0.45, ze + 0.85)],
                          [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.04))
     g.anchor("embankment_top", (0, L, 0.0))
@@ -254,18 +287,32 @@ def build_pier_base(seed=13):
     return g
 
 
-def SHADE():
-    """Stone that has stood in a river valley for forty years: dark and green toward the water, run marks down the
-    piers, tone drifting from course to course. The pattern does not vary along Y, so modules meet without a step."""
-    return rs.weather(seed=11, ground=-60.0, wet=Z_PL0 + 2.4, along="y")
+TIDE_Z = Z_PL1 - 0.6             # where the river has stood against the plinths
+
+
+def SHADE(spouts=True):
+    """What the shared layer cannot know about this viaduct: the long lime runs below its deck drains and weep slots,
+    and the dark green band with a pale line that the river has left on the plinths. Nothing varies along Y otherwise,
+    so the modules meet without a step."""
+    st = []
+    if spouts:
+        for sx in (-1, 1):
+            for y in SPOUT_Y:
+                for dy in (-0.24, 0.24):                                                            # dark, wet and algal either side
+                    st.append((sx * HW, y + dy, SPOUT_Z - 0.08, 0.25, 4.4, (0.20, 0.235, 0.165), 0.97))
+                st.append((sx * HW, y, SPOUT_Z - 0.08, 0.13, 3.4, (2.6, 2.55, 2.4), 0.95))        # the lime, white down the middle
+            for y in (-(R + 0.55), R + 0.55):
+                st.append((sx * HW, y, Z_SPRING + 1.08, 0.22, 2.6, (0.40, 0.43, 0.35), 0.95))
+    return rs.weather(seed=11, along="y", drift=0.07, tide=(TIDE_Z, 3.2), stains=st)
 
 
 def _finish(g, asset_id, notes, export=True, extra=None):
     rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect"))
-    ob = rs.finish(g, asset_id, shade=SHADE())
+    ob = rs.finish(g, asset_id, shade=rs.weather(seed=11, tide=(-0.9, 3.2)) if asset_id == "viaduct_pier_base" else SHADE())
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes, ground=False, extra=dict(dims=DIMS, **(extra or {})))
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes, ground=False, extra=dict(dims=DIMS, tide_line_z=None if asset_id == "viaduct_pier_base" else TIDE_Z, **(extra or {})),
+                        wmask_ground_z=None)
     return ob
 
 

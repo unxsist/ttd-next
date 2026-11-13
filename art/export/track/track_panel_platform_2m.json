@@ -20,11 +20,12 @@
  "tris": 24270,
  "materials": [
   "m_track_ballast",
-  "m_track_trim"
+  "m_track_trim",
+  "nosnow_steel_track"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 14806888,
+ "bytes": 14779060,
  "problems": [],
  "notes": "For a platform track: the +X side has no shoulder (the ballast stops at x = +1.504, inside a platform face 1.55 m from the centre line); the -X side is the plain shoulder. Mirror in X for a platform on the other side; between two platforms use track_panel_platforms_2m. Oil blots in the four-foot are in the mesh's vertex colour. Vertex colour = tint x baked AO.",
  "wmask": {
@@ -36,7 +37,7 @@
   "coverage": 0.602,
   "area_m2": 20.39,
   "borrowed_faces": 682,
-  "seconds": 1.6,
+  "seconds": 1.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

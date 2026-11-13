@@ -37,6 +37,31 @@ std::shared_ptr<const wb::Snapshot> FWbUiSimHost::Snapshot() const
 	return Sim_ ? Sim_->snapshot() : nullptr;
 }
 
+wb::Plan FWbUiSimHost::Plan(const wb::Command& Command) const
+{
+	if (!Sim_)
+	{
+		wb::Plan None;
+		wb::PlanProblem Problem;
+		Problem.code = wb::Err::NoSuchEntity;
+		None.problems.push_back(Problem);
+		return None;
+	}
+	return Sim_->plan(Command);
+}
+
+void FWbUiSimHost::Submit(const wb::Command& Command)
+{
+	if (Sim_) { Sim_->submit(Command); }
+}
+
+bool FWbUiSimHost::Save(std::vector<wb::u8>& Out) const
+{
+	if (!Sim_) { return false; }
+	Sim_->save_state(Out);
+	return !Out.empty();
+}
+
 bool FWbUiSimHost::TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3])
 {
 	if (!S.map)

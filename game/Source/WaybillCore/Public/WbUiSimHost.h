@@ -12,6 +12,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #if defined(WB_CORE_IN_UNREAL)
 #include "HAL/Platform.h"   // DLLEXPORT, which WAYBILLCORE_API expands to
@@ -37,6 +38,14 @@ public:
 	bool IsRunning() const { return Sim_ != nullptr; }
 	void Step(int Ticks);
 	std::shared_ptr<const wb::Snapshot> Snapshot() const;
+
+	// ---- Playing (slice 1): everything the player does is a command (docs/core/api.md, section 14) ----
+	/** What the command would build and cost, and every problem it has. Changes nothing. */
+	wb::Plan Plan(const wb::Command& Command) const;
+	/** Hands the command to the simulation; it applies at the start of its next tick. */
+	void Submit(const wb::Command& Command);
+	/** The whole game as bytes, and back (the simulation must not be stepping: the caller holds the game). */
+	bool Save(std::vector<wb::u8>& Out) const;
 
 	/** A point on the track under a train, BehindM metres behind its head: position and travel direction in map metres. */
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);

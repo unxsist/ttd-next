@@ -5,32 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.1987,
-   -3.2368,
-   2.5774
+   -1.8362,
+   -1.8774,
+   2.2775
   ],
   "max": [
-   2.8839,
-   3.1593,
-   20.9464
+   2.0801,
+   2.2536,
+   22.5947
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 27494,
+ "tris": 179680,
  "materials": [
   "foliage_poplar"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 9268012,
- "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "textures": 1,
+ "bytes": 20363424,
+ "problems": [
+  "179680 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "44920 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_poplar_b_wood",
  "kind": "foliage",
  "tree": "tree_poplar_b",
  "species": "poplar",
  "evergreen": false,
- "height": 20.95,
- "crown_width": 6.4
+ "height": 23.05,
+ "crown_width": 4.13,
+ "leaves": 44920
 }

@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -7.1558,
-   -7.0096,
-   -0.3644
+   -8.1483,
+   -6.9283,
+   -0.3336
   ],
   "max": [
-   6.9619,
-   7.8854,
-   14.6767
+   9.3826,
+   9.1096,
+   14.6867
   ]
  },
  "parts": [
@@ -27,18 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 31598,
+ "tris": 114841,
  "materials": [
   "m_bark_oak"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 6872712,
- "problems": [],
- "notes": "oak: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "bytes": 19599252,
+ "problems": [
+  "114841 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "oak: trunk, limbs, branches and twigs, 5 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_oak_a",
  "species": "oak",
  "evergreen": false,
- "height": 16.07,
- "crown_width": 17.17
+ "height": 14.78,
+ "crown_width": 17.69,
+ "leaves": 97830
 }

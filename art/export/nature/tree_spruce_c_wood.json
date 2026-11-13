@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -4.3672,
-   -4.7259,
-   -0.3211
+   -2.2363,
+   -2.3569,
+   -0.303
   ],
   "max": [
-   4.2279,
-   4.5172,
-   20.0314
+   2.6118,
+   2.5934,
+   18.2053
   ]
  },
  "parts": [
@@ -27,18 +27,19 @@
   }
  ],
  "anchors": {},
- "tris": 8510,
+ "tris": 17371,
  "materials": [
   "m_bark_spruce"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5650540,
+ "bytes": 7302772,
  "problems": [],
- "notes": "spruce: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips). Evergreen: the foliage stays on all year.",
+ "notes": "spruce: trunk, limbs, branches and twigs, 3 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_spruce_c",
  "species": "spruce",
  "evergreen": true,
- "height": 20.59,
- "crown_width": 10.77
+ "height": 18.21,
+ "crown_width": 5.42,
+ "leaves": 16224
 }

@@ -21,15 +21,16 @@ UP = fl.UP
 
 # ================================================================ the plants a hedge is made of
 
-def hawthorn(h, w=1.6, lean=0.3, slot="hedge", dense=1.0, squash=(1.1, 1.8), z0=0.06):
+def hawthorn(h, w=1.6, lean=0.3, slot="hedge", dense=1.0, squash=(1.1, 1.8), z0=0.06, laid=False, limbs=(8, 12)):
     """A hawthorn stem of a hedge, h metres tall and about w across. squash widens it along the row (Y)."""
     return dict(
         species="hedge", slot_bark="m_bark_" + slot, slot_leaf="foliage_" + slot, height=(h * 0.95, h * 1.05), r_tip=0.0025, voxel=0.25, sway_from=0.5,
-        trunk=dict(len=(0.45, 0.8), segs=3, r=0.028 + 0.012 * h, lean=lean, wig=0.12, up=0.1, flare=0.3, flare_h=0.1, buttress=3, sides=5),
-        crown=dict(z0=z0, width=(w / h * 0.95, w / h * 1.05), profile=[(0.0, 0.62), (0.15, 0.92), (0.5, 1.0), (0.85, 0.9), (1.0, 0.5)], bump=0.3,
+        trunk=dict(len=(0.45, 0.8), segs=3, r=0.028 + 0.012 * h, lean=lean, wig=0.12, up=0.1, flare=0.3, flare_h=0.1, buttress=3, sides=5,
+                   **({"lean_dir": math.pi / 2} if laid else {})),
+        crown=dict(z0=z0, width=(w / h * 0.95, w / h * 1.05), profile=[(0.0, 0.62), (0.15, 0.92), (0.5, 1.0), (0.85, 0.95), (1.0, 0.72 if laid else 0.5)], bump=0.3,
                    squash=squash),
         levels=[
-            dict(count=(8, 12), span=(0.10, 1.0), angle=(62, 4), jit=14, len=(h * 0.6, h * 1.1), taper=0.0, segs=5, up=1.0, wig=0.25, sides=4, dead=0.04),
+            dict(count=limbs, span=(0.10, 1.0), angle=(62, 4), jit=14, len=(h * 0.6, h * 1.1), taper=0.0, segs=5, up=1.0, wig=0.25, sides=4, dead=0.04),
             dict(per_m=7.0 * dense, span=(0.1, 1.0), angle=(68, 40), jit=18, rel=(0.3, 0.6), taper=0.4, segs=3, wig=0.25, out=0.35, sides=3, dead=0.04),
             dict(per_m=12.0 * dense, span=(0.1, 1.0), angle=(68, 45), jit=20, len=(0.1, 0.32), taper=0.3, segs=1, sides=3, min_len=0.04, clip=False),
         ],
@@ -214,8 +215,8 @@ def _row(rng, y0, y1, spacing, base_h, w, slot="hedge", gap=None, wild=0.45, den
         h = base_h * (1.0 + wild * wave * min(1.0, env)) * rng.uniform(0.9, 1.1)
         if rng.random() < 0.12:
             h *= 0.6                                            # a weak stem: a dip in the top, a thin place
-        plants.append((hawthorn(h, w * rng.uniform(0.85, 1.2), lean=0.45, slot=slot, dense=dense), int(rng.integers(1, 10 ** 6)),
-                       (rng.normal(0, 0.10), y + rng.normal(0, 0.06), 0.0), rng.uniform(0, 6.28)))
+        plants.append((hawthorn(h, w * rng.uniform(0.85, 1.2), lean=0.55, slot=slot, dense=dense, laid=True, limbs=(6, 9), squash=(1.15, 2.6)),
+                       int(rng.integers(1, 10 ** 6)), (rng.normal(0, 0.12), y + rng.normal(0, 0.06), 0.0), 0.0))
     return plants
 
 
@@ -225,7 +226,7 @@ HEDGE_NOTE = ("Hawthorn hedgerow segment, 8 m along Y (y = -4 to +4): a row of l
 
 def build_hedge_a(seed=1, tid="hedge_8m_a"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.85, 3.85, 0.36, 2.5, 1.7)
+    plants = _row(rng, -3.9, 3.9, 0.31, 2.5, 1.7)
     for y in rng.uniform(-3.4, 3.4, 2):
         plants.append((bramble(1.5), int(rng.integers(1, 10 ** 6)), (rng.choice([-0.35, 0.35]), y, 0.0), rng.uniform(0, 6.28)))
     return _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", notes=HEDGE_NOTE.format(h="1.5 to 2.6 m", w=1.8))
@@ -233,7 +234,7 @@ def build_hedge_a(seed=1, tid="hedge_8m_a"):
 
 def build_hedge_b(seed=2, tid="hedge_8m_b"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.85, 3.85, 0.38, 2.7, 1.8, wild=0.5)
+    plants = _row(rng, -3.9, 3.9, 0.32, 2.7, 1.8, wild=0.5)
     yb = rng.uniform(-1.8, 1.8)                                 # a thorn that got away: a small hedgerow tree
     plants.append((hawthorn(5.2, 3.4, lean=0.15, squash=(0.9, 1.0), z0=0.26, dense=0.7), int(rng.integers(1, 10 ** 6)), (0.05, yb, 0.0), 0.0))
     for y in rng.uniform(-3.4, 3.4, 3):
@@ -243,7 +244,7 @@ def build_hedge_b(seed=2, tid="hedge_8m_b"):
 
 def build_hedge_gap(seed=3, tid="hedge_gap_8m"):
     rng = np.random.default_rng(seed * 31 + 3)
-    plants = _row(rng, -3.85, 3.85, 0.36, 2.5, 1.7, gap=(-1.85, 1.85))
+    plants = _row(rng, -3.9, 3.9, 0.31, 2.5, 1.7, gap=(-1.85, 1.85))
     plants.append((bramble(1.3), int(rng.integers(1, 10 ** 6)), (0.3, -2.3, 0.0), 0.5))
     mat, covers = _world_material("m_timber_gate", "timber_weathered")
     out = _thicket(tid, plants, "foliage_hedge", "m_bark_hedge", extra_wood=[(gate_arrays(rng, 2.7, covers), mat)],

@@ -5,32 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.073,
-   -2.9486,
-   1.8251
+   -2.6164,
+   -2.5796,
+   1.2887
   ],
   "max": [
-   2.8523,
-   2.944,
-   4.9848
+   1.921,
+   2.4062,
+   4.9858
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 16716,
+ "tris": 74536,
  "materials": [
   "foliage_apple"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 7911544,
- "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "textures": 1,
+ "bytes": 9029964,
+ "problems": [
+  "74536 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "18634 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_apple_a_wood",
  "kind": "foliage",
  "tree": "tree_apple_a",
  "species": "apple",
  "evergreen": false,
- "height": 4.98,
- "crown_width": 5.93
+ "height": 5.05,
+ "crown_width": 4.99,
+ "leaves": 18634
 }

@@ -98,6 +98,9 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), lane=None):
     worn = mix(tex("grass_worn", rot=0.3), tex("earth_path", rot=0.9), noise(0.9, 0.35, 0.7, off=5.0))
     col = mix(col, worn, vc.outputs["Color"])
     col = mix(col, (0.72, 0.72, 0.72, 1.0), noise(0.018, 0.3, 0.75, detail=2.0, off=41.0), "MULTIPLY")      # cloud-like drifts of tone
+    col = mix(col, (0.80, 0.86, 0.70, 1.0), noise(0.33, 0.48, 0.74, detail=8.0, off=57.0), "MULTIPLY")      # rank, darker tussocky patches
+    col = mix(col, (1.18, 1.14, 0.82, 1.0), noise(0.21, 0.60, 0.72, detail=5.0, off=71.0), "MULTIPLY")      # paler, drier, grazed places
+    col = mix(col, (0.80, 0.84, 0.74, 1.0), noise(3.1, 0.45, 0.75, detail=2.0, off=83.0), "MULTIPLY")       # tufts
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
     hsv.inputs["Hue"].default_value = 0.488
     hsv.inputs["Saturation"].default_value = 0.78
@@ -111,6 +114,17 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), lane=None):
     nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     g = fl.tri_mesh("_review_ground", V, T, UV, C, None, mat=m)
     return g
+
+
+def aim(objects, shot):
+    """Where a review shot looks: the far shot at the whole thing, the closer ones at the heart of the crown."""
+    from lib import shapes
+    lo, hi = shapes.bounds(objects)
+    fol = [o for o in objects if o.name.endswith(("_foliage", "_blossom"))]
+    if shot in ("near", "macro") and fol and hi.z > 4.5:
+        flo, fhi = shapes.bounds(fol)
+        return ((flo.x + fhi.x) / 2, (flo.y + fhi.y) / 2, flo.z + (fhi.z - flo.z) * 0.42)
+    return None
 
 
 def shoot(objects, name, shots=("far", "near"), samples=96, figure=True, target=None, az=225.0, tiny=False, res=(1920, 1080)):

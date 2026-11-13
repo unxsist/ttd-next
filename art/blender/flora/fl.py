@@ -485,6 +485,8 @@ def grow(S, seed):
     z0 = C["z0"] * H if C["z0"] < 1.0 else C["z0"]
     lean_dir = rng.uniform(0, 6.28)
     lean = T.get("lean", 0.03) * rng.uniform(0.3, 1.0)
+    if "lean_dir" in T:                                       # a laid hedge: every stem leans the same way along the row
+        lean_dir, lean = T["lean_dir"], T["lean"] * rng.uniform(0.7, 1.1)
     env = Envelope(z0, H, R, C["profile"], rng, bump=C.get("bump", 0.18), bites=C.get("bites", 0), squash=C.get("squash", (1.0, 1.0)),
                    offset=(math.cos(lean_dir) * lean * H * 0.5, math.sin(lean_dir) * lean * H * 0.5))
     tl = rng.uniform(*T["len"]) if T["len"][1] < 1000 else H
@@ -497,7 +499,12 @@ def grow(S, seed):
     tr.par, tr.t, tr.length, tr.dead, tr.li = np.zeros(1, np.int64), np.zeros(1), np.array([tl + 0.3]), np.zeros(1, bool), 0
     levels = [tr]
     for li, LS in enumerate(S["levels"], 1):
-        levels.append(_spawn(levels[-1], LS, rng, env, li))
+        lv = _spawn(levels[-1], LS, rng, env, li)
+        if "extra" in LS:                                     # a second kind of shoot on the same parents: snags, a dead limb, epicormic sprouts
+            ex = _spawn(levels[-1], {**{k: v for k, v in LS.items() if k not in ("whorl", "per_m", "count", "extra", "len_z")}, **LS["extra"]}, rng, env, li)
+            for k in ("P", "G", "par", "t", "length", "dead"):
+                setattr(lv, k, np.concatenate([getattr(lv, k), getattr(ex, k)]))
+        levels.append(lv)
     # radii: solve the pipe exponent so the trunk gets its girth
     r_tip, target = S.get("r_tip", 0.003), T["r"] * rng.uniform(0.9, 1.1)
     lo, hi = 1.25, 3.4

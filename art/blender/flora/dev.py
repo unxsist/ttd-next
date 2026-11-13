@@ -37,8 +37,8 @@ def main():
         objs = [o for o in (tree["wood"], tree.get("foliage"), tree.get("blossom")) if o]
         shots = tuple(x for x in ARGS.get("shots", "far,near").split(",") if x)
         name = f"{what}{seed}_{tag}"
-        tgt = (0.0, 0.0, h * 0.45) if "mid" in ARGS else None
-        scene.shoot(objs, name, shots, tiny="tiny" in ARGS, target=tgt)
+        for s_ in shots:
+            scene.shoot(objs, name, (s_,), tiny="tiny" in ARGS and s_ == "far", target=scene.aim(objs, s_))
         if "bare" in ARGS:
             for k in ("foliage", "blossom"):
                 if tree.get(k):

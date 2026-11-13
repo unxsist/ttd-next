@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -2.0325,
-   -2.0833,
-   -0.3256
+   -1.759,
+   -1.8084,
+   -0.3049
   ],
   "max": [
-   2.0559,
-   1.9711,
-   20.1747
+   2.002,
+   2.1801,
+   23.0532
   ]
  },
  "parts": [
@@ -27,18 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 16044,
+ "tris": 56184,
  "materials": [
   "m_bark_poplar"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 6075148,
- "problems": [],
- "notes": "poplar: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "bytes": 12080140,
+ "problems": [
+  "56184 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "poplar: trunk, limbs, branches and twigs, 4 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_poplar_b",
  "species": "poplar",
  "evergreen": false,
- "height": 20.95,
- "crown_width": 6.4
+ "height": 23.05,
+ "crown_width": 4.13,
+ "leaves": 44920
 }

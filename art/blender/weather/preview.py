@@ -28,7 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 with open(os.path.join(HERE, "recipe.json"), encoding="utf-8") as _f:
     RECIPE = json.load(_f)
 
-SOOT_RADIUS = {"smoke": 2.4, "chimney": 1.5}
+SOOT_RADIUS = {"smoke": 2.4, "chimney": 1.8, "soot": 2.0}
 
 
 def classify(slot_name, category=None):
@@ -131,8 +131,13 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
         return col
 
     # ---------------------------------------------------------------- 1 tone and fading
-    C = b.scalec(C, b.add(1.0, b.mul(b.sub(Gr2, 0.4), 2.0 * k["var"])))
-    f = b.sat(b.mul(k["fade"] * e(0.1, 0.9), b.add(0.35, b.mul(0.65, sky)), b.add(0.1, b.mul(1.9, macro))))
+    h1 = math.modf(abs(math.sin(seed * 12.9898) * 43758.5453))[0]      # no two instances the same tone, or quite the same hue
+    h2 = math.modf(abs(math.sin(seed * 78.233) * 12543.21))[0]
+    tone = 1.0 + k["inst"] * (2.0 * h1 - 1.0)
+    warm = 0.5 * k["inst"] * (2.0 * h2 - 1.0)
+    C = b.mulc(C, (tone * (1.0 + warm), tone, tone * (1.0 - warm)))
+    C = b.scalec(C, b.add(1.0, b.mul(b.sub(b.add(b.mul(Gr2, 0.6), b.mul(Gr, 0.4)), 0.38), 2.4 * k["var"])))
+    f = b.sat(b.mul(k["fade"] * e(0.1, 0.9), b.add(0.35, b.mul(0.65, sky)), b.add(0.25, b.mul(1.5, macro))))
     lum = b.luma(C)
     C = b.mixc(C, b.mulc(b.rgb(lum, lum, lum), tuple(k["fade_tint"])), f)
 
@@ -148,7 +153,7 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
     if k["streak"] > 0 or k["leak"] > 0:
         St = strip("streaks_rain", vs, 0.0)
         Lk = strip("streaks_leak", vs, 0.31)
-        s0 = b.mul(b.ss(0.0, 0.12, Mb), sideish, e(0.05, 0.6), b.add(0.25, b.mul(0.75, sky)))
+        s0 = b.mul(b.ss(0.02, 0.3, Mb), sideish, e(0.05, 0.6), b.add(0.25, b.mul(0.75, sky)))
         beard = b.mul(b.pow(Mb, 2.0), b.add(0.15, b.mul(1.1, macro)), 0.55 * k["streak"])     # the soft stain under every source
         runs = b.mul(St, 2.4 * k["streak"], b.add(0.15, b.mul(1.3, b.ss(0.2, 0.7, Gr))))       # in groups, with calm stretches between
         st = b.sat(b.mul(s0, b.add(runs, b.mul(Lk, 1.8 * k["leak"], b.ss(0.3, 0.55, Gr2)), beard)))
@@ -188,8 +193,8 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
         C = b.mixc(C, (0.09, 0.11, 0.06), b.mul(al, 0.25))
     mo = 0.0
     if k["moss"] > 0:
-        field = b.mul(b.add(b.mul(up, up, 0.8), b.mul(0.9, Mr, up), b.mul(0.5, a0)), b.add(0.45, b.mul(0.75, nth)),
-                      b.add(0.3, b.mul(0.7, sky)), 6.5 * k["moss"] * e(0.15, 0.95) * (0.6 + 0.8 * damp), b.add(0.05, b.mul(1.7, macro)))
+        field = b.mul(b.add(b.mul(up, up, 0.8), b.mul(0.9, Mr, up), b.mul(0.5, a0)), b.add(0.6, b.mul(0.7, nth)),
+                      b.add(0.3, b.mul(0.7, sky)), 8.0 * k["moss"] * e(0.15, 0.95) * (0.6 + 0.8 * damp), b.add(0.05, b.mul(1.7, macro)))
         mo = b.mul(box("moss_lichen", 1.0), b.ss(0.30, 0.75, field))
         C = b.mixc(C, b.scalec(box("moss_lichen", 1.0, "color"), 0.75), mo)
 
@@ -198,12 +203,12 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
     for sx, sy, sz, rad in sources:
         dist = b.vm("DISTANCE", P, (sx, sy, sz))
         near = b.pow(b.sat(b.sub(1.0, b.div(dist, rad))), 1.3)
-        below = b.mul(Mb, b.sat(b.sub(1.0, b.div(dist, rad * 2.2))), 0.6)       # washed down the run-off below the source
+        below = b.mul(Mb, b.sat(b.sub(1.0, b.div(dist, rad * 2.2))), 0.9)       # washed down the run-off below the source
         one = b.max(near, below)
         sf = one if isinstance(sf, float) else b.max(sf, one)
     So = box("soot", 2.0)
     amount = b.add(b.mul(sf, soot * k["soot_src"] * 1.6), b.mul(up, k["soot_self"] * e(0.0, 0.6)))
-    so = b.sat(b.mul(amount, b.add(b.mul(So, 1.3), 0.35), b.add(0.7, b.mul(0.6, up), b.mul(0.4, Mr))))
+    so = b.sat(b.mul(amount, b.add(b.mul(So, 0.75), 0.6), b.add(0.7, b.mul(0.6, up), b.mul(0.4, Mr))))
     C = b.mixc(C, (0.020, 0.019, 0.018), b.mul(so, 0.9))
     dl = 0.0
     if k["dust"] > 0:

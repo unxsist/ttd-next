@@ -1,9 +1,11 @@
 # Weathering: how this world gets its history
 
-Status: **first draft** (2026-11-12, the weathering lead). The language and the mask definition are
-settled; the recipe numbers are being tuned against renders and the tools named here are being
-built. Sections marked *(draft)* will change. Read `docs/art/style-bible.md`, "Real and alive,
-never clean" first: this document is how that section is carried out.
+Status: **version 1** (2026-11-13, the weathering lead). The language, the mask, the overlay
+library, the mask baker and the Blender preview exist and are used in the review images in
+`docs/art/review/weather/`. The recipe's numbers (`art/blender/weather/recipe.json`) have had two
+rounds of tuning against renders and will need more as each area does its second pass: change the
+numbers there, not the formulas here. Read `docs/art/style-bible.md`, "Real and alive, never
+clean" first: this document is how that section is carried out.
 
 ## The idea in one page
 
@@ -69,7 +71,7 @@ Strength is given at three ages: **0.2** (a few years, or recently repainted), *
 default), **0.9** (the oldest thing in the village). "Order" is the order the effects appear in as
 age rises. Classes are chosen from the material slot name (table in "Parameters").
 
-### Painted locomotive and coach (`loco_paint`, `coach_paint`)
+### Painted locomotive and coach (`loco_paint`, `loco_black`, `coach_roof`)
 
 Satin paint that is cleaned by hand as high as a cleaner can reach, and never underneath.
 
@@ -90,7 +92,7 @@ Satin paint that is cleaned by hand as high as a cleaner can reach, and never un
 | 0.5 | In daily service. Clear dust skirt, streaked tender and coach sides, matt sooty roof, panels a little faded and blotchy, first rubbed edges on steps. Brass still bright where it is polished, dull in corners |
 | 0.9 | Overdue for the paint shop. Paint flat and faded, heavy streaks, chips with rust on every exposed edge, thick dust below the waist. Still complete and working |
 
-### Goods wagon (`wagon`)
+### Goods wagon (`wagon_timber`, with `iron` and `underframe`)
 
 Unpainted or once-painted timber and black ironwork that nobody cleans.
 
@@ -108,7 +110,7 @@ Unpainted or once-painted timber and black ironwork that nobody cleans.
 | 0.5 | Paint thin and patchy, boards of three or four tones, rusty strapping with short runs below, load dirt |
 | 0.9 | Mostly bare grey timber with ghosts of paint, brown ironwork, long rust runs, mud to the floor line |
 
-### Track and ballast (`rail`, `sleeper`, `ballast`)
+### Track and ballast (`track_trim`, `ballast`)
 
 - **Where:** rail head polished bright (steel, roughness 0.25); rail sides, chairs and
   fishplates **rust-brown, matt**, the same brown dusting the ballast for 10 cm either side of
@@ -314,86 +316,184 @@ A cracked or replaced pane is authored.
 ## The weathering mask (`<id>_wmask.png`)
 
 One small texture per asset, baked from the geometry by `art/blender/weather/masks.py`, mapped
-through its own UV layer named **`wmask`** (an automatic non-overlapping unwrap, added as the
-last UV layer: `TEXCOORD_1` in the glb when the asset has one UV layer of its own). Linear data,
-not sRGB, 512 or 1024 px, about 40 to 90 px per metre. It holds only what the engine cannot
-compute for itself:
+through its own UV layer named **`wmask`**: an automatic non-overlapping unwrap, added as the last
+UV layer (`TEXCOORD_1` in the glb when the asset has one UV layer of its own; the sidecar's
+`wmask.texcoord` says which). Linear data, not sRGB, RGBA 8 bit, 256, 512 or 1024 px chosen from
+the surface area for about 50 px per metre (hero rolling stock about 50, a 15 m station about 22).
+It holds only what the engine cannot compute for itself:
 
 | Channel | Name | 0 | 1 | What it is, exactly |
 |---|---|---|---|---|
-| R | **grime** | open, exposed | deep crevice, contact | Where dirt collects and stays: tight cavities (ambient occlusion within 8 cm) plus larger sheltered recesses and contact with the ground (occlusion within 1.2 m, an implied ground plane included) |
-| G | **edge** | flat face, inside corner | sharp exposed edge, thin raised part | Where paint and patina are rubbed off: convex edges within 2 cm and thin or proud parts within 10 cm (handrails, beading, rivets, steps), switched off inside cavities |
-| B | **run-off** | no source above within 2.5 m | directly below a source | Where water runs: for each point, the distance **up the surface** to the first ledge, sill, band, fixing or joint that sticks out 3 cm or more. Stored as `1 - distance / 2.5 m`, so the engine knows both that there is a streak and how far down it the point is |
-| A | **sky** | fully sheltered, never rained on | open to the sky | How much of the sky straight above (a cone about the vertical) the point can see within 3 m: under eaves, canopies, sills, running boards and inside arches it falls to 0 |
+| R | **grime** | open face | deep crevice, contact | Where dirt collects and stays: `1.25 x (1 - occlusion within 8 cm) + 0.7 x (1 - occlusion within 35 cm)`, an implied ground plane included. Panel lines, rivet rows, window reveals, tile laps, the corner where a wall meets a roof or the ground |
+| G | **edge** | flat face, inside corner | sharp exposed edge | Where paint and patina are rubbed off: how far the normal rounded over 2 cm and over 6 cm leaves the true normal (the Bevel shader node), so it does not need dense geometry. The facets of a curved surface (under about 25 degrees) do not count, and inside corners are switched off by the 8 cm occlusion |
+| B | **run-off** | no source above within 2.5 m | directly below a source | Where water runs. For each point, the distance **up the surface** to the nearest source of run-off, stored as `1 - distance / 2.5 m`: the engine knows both that there is a streak and how far down it the point is |
+| A | **sky** | sheltered, never rained on | open to the sky | Four rays, one straight up and three leaning 24 degrees (rain rarely falls straighter), 12 m long, started 3 cm off the surface. Under an eave a wall is sheltered for about twice the eave's overhang; under a canopy or an arch everything is. Undersides are 0 |
+
+What counts as a source of run-off:
+
+- **On walls** (steeper than about 70 degrees): (a) a ledge, sill, band, fixing or bracket that
+  sticks out 2.5 cm or more above the point, found by rays that travel up the wall 2.5 cm and 7 cm
+  in front of it; (b) the top of the wall face itself (a coping, a parapet, the top edge of a
+  tender or wagon side), found by a ray that travels up just inside the surface, and counted as
+  30 cm further away than it is, because it is a weaker source than a ledge. Neither counts when
+  a ray 25 cm in front of the wall is stopped as well: that is an eave or a canopy, which throws
+  its water clear and shelters the wall instead (the sky channel says so).
+- **On slopes** (roofs): something that stands at least 25 cm proud of the slope above the point:
+  a chimney, a dormer, an upstand. The ray is lifted slightly so the courses of a tiled roof do
+  not stop it.
+- Flat tops and undersides have no run-off. Specks one or two texels wide (found on the edge faces
+  of slates and boards) are removed, and gaps one or two texels wide are filled (a thin handrail is
+  found by one texel's ray and missed by the next, which combed the streaks below it at the macro
+  camera).
 
 Notes:
 
 - **Run-off is a distance, not a picture of a streak.** The streak itself comes from the overlay
   strip, sampled at `(horizontal position, distance below the source)`, so every streak starts
-  exactly at its ledge and no two are alike. On sloped surfaces "up" means up the slope, so roofs
-  get their runs below chimneys, dormers and flashings.
+  exactly at its ledge and no two are alike.
 - **Sky** is what separates washed faces from sheltered ones (rule 2). It also gates moss, algae,
-  fading and snow.
+  fading, streaks, and should gate snow.
+- **Small parts borrow.** A loose piece under four texels across, or thinner than two texels on
+  average (rivets, bolts, knobs, lining stripes, beading), gets no island of its own: all its
+  corners take the mask coordinate of the nearest point on a larger piece, so a rivet weathers
+  like the plate around it. Without this a locomotive's unwrap filled 18 % of the texture; with
+  it 59 %.
 - The mask is baked with the asset standing at its origin, upright. Assets are never tilted in
   the game by more than a few degrees, so "down" in the mask stays down.
-- Moving parts get their own mask; anything that spins (wheels, rods) uses R and G only.
+- Moving parts get their own mask. Parts that spin (`wheelset`, `coupling_rod`, `connecting_rod`,
+  `crosshead`, `rotor`) are baked with `spin=True`: run-off empty, sky open, no ground plane.
 - The mask never replaces the ambient occlusion in the asset's own ORM texture or vertex colour.
+
+### The baker
+
+```python
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # art/blender
+from weather import masks
+
+info = masks.bake(ob, "house_cottage_a", out_dir)    # ob gains the UV layer "wmask"; writes house_cottage_a_wmask.png
+```
+
+`masks.bake(ob, asset_id=None, out_dir=None, *, size=None, px_per_m=56.0, max_size=1024,
+ground_z=0.0, spin=False, quality=1.0, device=None, view=False, verbose=True)` returns the dict
+for the sidecar's `"wmask"` entry (`file`, `size`, `uv`, `uv_index`, `px_per_m`, `coverage`,
+`seconds`, `version`, `channels`, `mean`), or `None` when switched off with the environment
+variable `TTD_WMASK=0`.
+
+- **It cannot change the asset.** The unwrap and every bake run on a throwaway copy; the asset
+  itself only gains (or has replaced) one UV layer, and the function compares vertices, material
+  slots, material indices and every other UV layer before and after and raises if anything
+  differs. The active and render UV layers are put back as they were.
+- **Deterministic:** fixed Cycles seed, no time or random state; the run-off and sky rays are
+  plain geometry.
+- **Cost:** 4 to 18 s per asset on the CPU with other jobs running: the locomotive
+  (61,000 triangles, 1024 px) 14 to 17 s (unwrap 6 to 9, bakes 2 to 5, rays 2 to 5), the station
+  (47,000 triangles) 11 to 14 s, a cottage 10 s, small props 2 to 5 s. `TTD_WMASK_DEVICE=GPU`
+  moves the Cycles part to the RX card (through the shared GPU lock); the unwrap and the rays are
+  CPU work either way.
+- `ground_z`: the implied ground for contact grime. Buildings, props, track: 0. Rolling stock:
+  -0.17 (the sleeper tops under a rail top at 0). Moving parts: `None`.
+- Call it **after modifiers are applied and before the export**, so the UV layer goes into the
+  glb. The mesh keeps its own UV layer first; `wmask` is the last.
+- `view=True` writes `<id>_wmask_view.jpg` (the four channels flat);
+  `tools/buildpc/bl.sh weather art/blender/weather/maskview.py <id> --cpu` renders the four
+  channels on the asset in 3D (`art/out/weather/masks/<id>_wmask_3d.jpg`), which is the way to
+  judge a mask.
+
+**For the plan, to hook into the shared export:** in `wb.export_asset`, after the
+contract checks and before `export.export_glb`:
+
+```python
+from weather import masks
+wm = masks.bake(ob, asset_id, os.path.join(export_dir(), category),
+                ground_z=None if part else {"rolling": -0.17}.get(category, 0.0),
+                spin=kind in ("wheelset", "coupling_rod", "connecting_rod", "crosshead", "rotor"))
+if wm:
+    wm.pop("path", None)
+    side["wmask"] = wm          # the mask then lies beside the glb as <asset_id>_wmask.png
+```
+
+`export_asset` does not know today whether it is exporting a moving part or of which kind, so it
+needs two new optional arguments (`part_kind=None`, or `wmask=False` to skip). Categories `life`
+and foliage parts need no mask. Until then the batch tool does the same from the outside:
+
+```sh
+tools/buildpc/bl.sh weather art/blender/weather/batch.py <category|all> [id ...] [--force] [--cpu] [--view]
+```
+
+It reads `C:\ttd\export\<category>\<id>.glb` (never writes there) and writes
+`C:\ttd\weather\export\<category>\`: the glb with the extra UV layer, `<id>_wmask.png`, and the
+sidecar with its `"wmask"` entry. It checks that the triangle count, bounds, material list,
+vertex colours and the first UV layer's range are unchanged and rejects the asset otherwise. An
+asset whose source glb has not changed is skipped. `art/out/weather/wmask_<category>.json` lists
+the numbers.
 
 ## The overlay library
 
-Tileable overlays from GPT image (`art/2d/weather/<name>/overlay.png`), each
-**the dirt alone on a featureless card**, turned into masks on the build PC by
-`art/blender/weather/overlays.py` into `C:\ttd\weather\overlays\` (index: `index.json`, copied
-to `art/2d/weather/index.json`). All masks are linear, **1 = the effect is present**.
+Fifteen tileable overlays from GPT image (`art/2d/weather/<name>/overlay.png`, notes
+beside it; `art/2d/weather/specs.py` holds the specs, `jobs.sh` runs them), each **the dirt
+alone on a featureless card**, turned into masks on the build PC by `art/blender/weather/overlays.py`
+(`tools/buildpc/bl.sh weather art/blender/weather/overlays.py`) into `C:\ttd\weather\overlays\`.
+Index: `C:\ttd\weather\overlays\index.json`, copied to `art/2d/weather/index.json`. All masks are
+linear, **1 = the effect is present**.
 
-| Overlay | Covers | Tiles | What |
-|---|---|---|---|
-| `grunge_blotch` | 4 m | both ways | Soft blotchy grime and fading, the large-scale unevenness of everything |
-| `dust_speckle` | 1 m | both ways | Fine dust film, specks and spatter: the close-range breakup |
-| `streaks_rain` | 2 m wide, 2 m tall | sideways only | Many thin rain streaks hanging from the top edge |
-| `streaks_leak` | 2 m wide, 2 m tall | sideways only | A few strong leak runs from points on the top edge |
-| `soot` | 2 m | both ways | Billowing soot and smoke deposit |
-| `moss_lichen` | 1 m | both ways | Moss cushions and lichen rosettes, **in colour**, with a coverage mask |
-| `algae_damp` | 2 m | both ways | Mottled damp and algae staining |
-| `rust` | 1 m | both ways | Rust blooms and pitting, **in colour**, with a coverage mask |
-| `paint_chips` | 1 m | both ways | Chipped and flaked paint, a hard-edged mask |
-| `mud_splash` | 2 m wide, 2 m tall | sideways only | Mud and spatter standing on the bottom edge, gone by 1 m up |
-| `water_stain` | 2 m | both ways | Dried water stains with tide-mark edges |
-| `oil_grease` | 1 m | both ways | Oil blots, drips and smears |
-| `cracks` | 2 m | both ways | Fine crack network |
-| `bird_droppings` | 1 m | both ways | White splats with short runs |
-| `puddle` | 4 m | both ways | Puddle shapes with a wet halo (ground only) |
+| Overlay | Covers | Tiles | Packed in | What |
+|---|---|---|---|---|
+| `grunge_blotch` | 4 m | both ways | `wx_macro` R | Soft blotchy grime: the large-scale unevenness of everything. Always sampled twice, at 4 m and at 11 m, so the tile never shows |
+| `puddle` | 4 m | both ways | `wx_macro` G | Puddle shapes with a wet halo (ground only) |
+| `soot` | 2 m | both ways | `wx_mid` R | Billowing soot and smoke deposit |
+| `algae_damp` | 2 m | both ways | `wx_mid` G | Mottled damp and algae staining |
+| `water_stain` | 2 m | both ways | `wx_mid` B | Dried water stains with tide-mark edges (also used, pale, as salt bloom on brick) |
+| `cracks` | 2 m | both ways | `wx_mid` A | Fine crack network |
+| `dust_speckle` | 1 m | both ways | `wx_fine` R | Fine dust film, specks and spatter: the close-range breakup |
+| `paint_chips` | 1 m | both ways | `wx_fine` G | Chipped and flaked paint, hard-edged; used by threshold, so more appears with age |
+| `oil_grease` | 1 m | both ways | `wx_fine` B | Oil blots, drips and smears |
+| `bird_droppings` | 1 m | both ways | `wx_fine` A | White splats with short runs |
+| `streaks_rain` | 2 m wide, 2 m tall | sideways only | `wx_strip` R | About fifty thin rain streaks hanging from the top edge |
+| `streaks_leak` | 2 m wide, 2 m tall | sideways only | `wx_strip` G | Seven strong leak runs from points on the top edge |
+| `mud_splash` | 2 m wide, 2 m tall | sideways only | `wx_strip` B | Mud and spatter standing on the bottom edge, gone by 1 m up |
+| `moss_lichen` | 1 m | both ways | `wx_moss` RGB + A | Moss cushions and lichen rosettes **in colour**, with a coverage mask |
+| `rust` | 1 m | both ways | `wx_rust` RGB + A | Rust blooms and pitting **in colour**, with a coverage mask |
 
-For the engine they are packed by the size they cover, so one sample serves several effects
-(see "Engine specification").
+Per overlay on the build PC: `<name>\mask.png` (and `color.png` for the two colour ones); packed for the
+engine: `packed\wx_macro.png`, `wx_mid.png`, `wx_fine.png`, `wx_strip.png` (linear) and
+`wx_moss.png`, `wx_rust.png` (sRGB colour, linear alpha).
 
-## The recipe *(draft: the numbers are being tuned against renders)*
+How they were checked: each mask tiled 3 x 2 over a wall tone (`art/out/weather/overlays/
+<name>_tile.jpg`), then in use on the proof renders at the far and near cameras. Two findings:
+soft cloudy overlays (grunge, soot, algae, water stain) must be healed by a wide cross-fade,
+because a minimum-error cut shows in them as a diamond at the tile corners; and the grunge's
+darkest cores read as a repeating spot when tiled bare, so its mask is flattened above the 93rd
+percentile and the recipe never uses it at one size alone.
 
-`saturate(x)` clamps to 0..1; `lerp(a, b, t)`; `ss(a, b, x)` is smoothstep. Colours are linear RGB.
+## The recipe
+
+`saturate(x)` clamps to 0..1; `lerp(a, b, t)`; `ss(a, b, x)` is smoothstep. Colours are linear
+RGB. The implementation to read beside this is `art/blender/weather/preview.py`, function
+`_wrap`: the same formulas, line for line. The numbers are in `recipe.json`.
 
 **Inputs per pixel**
 
 | Symbol | What |
 |---|---|
-| `C, r, m` | the asset's own base colour, roughness, metallic |
-| `P` | weathering position in metres: the asset's local position plus a per-instance offset (so the pattern rides with a moving vehicle and differs per instance) |
-| `N` | world normal; `up = saturate(N.z)`, `side = 1 - abs(N.z)` |
+| `C, r, m` | the asset's own base colour (after its vertex-colour tint), roughness, metallic |
+| `P` | weathering position in metres: the asset's local position, plus a per-instance offset for things that move or stand alone, or the world position for pieces that chain (track, platforms, walls, fences, viaduct arches) so the dirt runs across the joints |
+| `N` | world normal; `up = saturate(N.z)`, `side = 1 - abs(N.z)`, `sideish = 1 - ss(0.6, 0.98, N.z)` |
 | `h` | height in metres above the asset's own ground (rail top for rolling stock) |
-| `north` | `saturate(dot(N, north))`, how much the face looks away from the sun |
-| `M` | the mask: `M.r` grime, `M.g` edge, `M.b` run-off, `M.a` sky |
+| `north` | `saturate(dot(N, north))`: how much the face looks away from the sun |
+| `M` | the mask: `M.r` grime, `M.g` edge, `M.b` run-off, `M.a` sky; `shelter = 1 - M.a` |
 | `age, damp, soot` | the instance's numbers, 0..1 |
-| `k.*` | the class's numbers (table in "Parameters") |
+| `k.*` | the class's numbers |
 
-**Overlays** are sampled on the plane the surface faces most (`P.yz`, `P.xz` or `P.xy` by the
-largest component of the local normal), at the real size they cover:
-`Gr = grunge(P / 4)`, `Gr2 = grunge(P / 11 + 0.37)`, `Du = dust(P / 1)`, `So`, `Al`, `Ws`, `Cr`
-at 2 m, `Ch`, `Oi`, `Ru`, `Mo`, `Bd` at 1 m. Streak strips use
-`u = horizontal position along the face`, and for `v`:
+**Overlays** are sampled on the plane the surface faces most, at the real size they cover:
 
 ```
-d      = (1 - M.b) * 2.5                       distance below the source, metres
-St, Lk = streaks_rain(u / 2, d / 2), streaks_leak(u / 2, d / 2)
-Mu     = mud_splash(u / 2, 1 - h / 2)          stands on the ground
+Gr  = grunge(P / 4)            Gr2 = grunge(P / 11 + 0.37)        macro = 0.55 Gr + 0.65 Gr2
+Du  = dust(P)                  Ch, Oi, Bd, Ru, Mo at 1 m          So, Al, Ws, Cr at 2 m
+u   = the horizontal coordinate along the face (P.y where the face looks along x, else P.x)
+d   = (1 - M.b) * 2.5          distance below the run-off source, metres
+St, Lk = streaks_rain(u / 2, 1 - d / 2), streaks_leak(u / 2, 1 - d / 2)      v clamped, u wraps
+Mu  = mud_splash(u / 2, h / 2)                                               stands on the ground
 ```
 
 **Age curves.** Each effect has its own onset: `e(a0, a1) = ss(a0, a1, age)`.
@@ -401,75 +501,353 @@ Mu     = mud_splash(u / 2, 1 - h / 2)          stands on the ground
 **The layers, in order**
 
 ```
-1  tone      C *= 1 + k.var * (Gr2 - 0.5) * 2                              no two walls alike
-   fade      f = k.fade * e(0.1, 0.9) * (0.35 + 0.65 * M.a) * (0.5 + Gr)
-             C = lerp(C, luma(C) * k.fade_tint, f)                          sun and rain chalk the exposed faces
+1  instance  C *= (1 + k.inst (2 hash1(seed) - 1)) * (1 + w, 1, 1 - w),  w = 0.5 k.inst (2 hash2(seed) - 1)     no two roofs the same tone
+   tone      C *= 1 + 2.4 k.var (0.6 Gr2 + 0.4 Gr - 0.38)                        no two walls alike
+   fade      f = saturate(k.fade e(0.1, 0.9) (0.35 + 0.65 M.a) (0.25 + 1.5 macro))
+             C = lerp(C, luma(C) * k.fade_tint, f)                               sun and rain work on the exposed faces, in patches
 
-2  wash      g = saturate(M.r * (0.6 + 0.8 * Gr) * k.wash * e(0.0, 0.5))
-             C = lerp(C, C * k.wash_tint, g)                                dark, in the recesses
-   film      d0 = saturate(k.film * e(0.05, 0.7) * (0.3 + Gr) * (1.25 - M.a * side) * (0.6 + 0.8 * Du))
-             C = lerp(C, k.dust_col, d0 * 0.6)                              opaque dust where rain does not wash
+2  wash      g = saturate(1.6 k.wash e(0, 0.5) M.r (0.5 + macro))
+             C = lerp(C, k.wash_col, 0.85 g)                                     dark, in the recesses
+   film      d0 = saturate(k.film e(0.05, 0.7) (0.25 + macro) (0.15 + 1.1 shelter side + 0.45 up) (0.5 + 1.2 Du))
+             C = lerp(C, k.dust_col, 0.7 d0)                                     little where rain washes, a lot in shelter and on tops
 
-3  streaks   s0 = (M.b > 0) * ss(0, 0.25, M.b) * side * e(0.05, 0.6)
-             st = saturate(s0 * (k.streak * St + k.leak * Lk * ss(0.45, 0.6, Gr2)))
-             C = lerp(C, k.streak_col, st)
+3  streaks   s0 = ss(0.02, 0.3, M.b) sideish e(0.05, 0.6) (0.25 + 0.75 M.a)
+             runs  = 2.4 k.streak St (0.15 + 1.3 ss(0.2, 0.7, Gr))               in groups, with calm stretches between
+             leaks = 1.8 k.leak Lk ss(0.3, 0.55, Gr2)                            only where the wall leaks
+             beard = 0.55 k.streak M.b^2 (0.15 + 1.1 macro)                      the soft stain under every source
+             st = saturate(s0 (runs + leaks + beard));   C = lerp(C, k.streak_col, st)
+   stains    ws = saturate(1.5 k.stain e(0.2, 0.9) Ws (0.3 + macro));            C = lerp(C, C * (0.62, 0.56, 0.48), ws)
+   salt      ef = saturate(1.5 k.efflo e(0.3, 0.9) Ws' M.a side);                C = lerp(C, (0.72, 0.70, 0.66), 0.55 ef)
+   cracks    cr = saturate(2 k.cracks e(0.3, 1) Cr);                             C = lerp(C, 0.35 C, cr)
 
-4  wear      t = k.wear * e(0.15, 1.0)
-             w = ss(1 - t, 1 - t + 0.1, 0.6 * M.g + 0.5 * Ch + 0.15 * (Du - 0.5))
-             C, r, m = lerp((C, r, m), k.under, w)                          the layer below shows
-   rust      ru = saturate(w * k.rust * e(0.3, 0.9) + Ru.a * k.bloom * e(0.4, 1.0) * (0.4 + M.r))
-             C = lerp(C, Ru.rgb, ru);  m = lerp(m, 0, ru)
+4  wear      t = k.wear e(0.15, 1)
+             w = ss(1 - t, 1 - t + 0.12, 0.62 M.g + 0.5 Ch (0.35 + 0.65 macro) + 0.1 (Du - 0.2))
+             C = lerp(C, k.under_col, w)                                         edges first, then chips spread into the face
+   rust      ru = saturate(k.rust e(0.3, 0.9) w (0.5 + Ru.a) + 1.5 k.bloom e(0.35, 1) Ru.a (0.3 + 0.7 M.r + 0.4 macro))
+             C = lerp(C, 0.8 Ru.rgb, ru)
 
 5  damp foot a0 = saturate(1 - h / k.damp_h) ^ 1.5
-             al = saturate(Al * 1.6 * a0 * k.algae * e(0.15, 0.8) * (0.5 + 0.5 * north) * (0.5 + damp))
-             C = lerp(C, C * (0.45, 0.52, 0.36), al)
-   moss      mo = ss(0.45, 0.7, Mo.a * (up * up + 0.6 * M.r) * (0.4 + 0.6 * north) * M.a
-                               * k.moss * e(0.3, 1.0) * (0.6 + 0.8 * damp) * 2)
-             C = lerp(C, Mo.rgb, mo)
+             al = saturate(2 k.algae e(0.1, 0.8) (0.5 + damp) (1.7 Al + 0.25) a0 (0.45 + 0.55 north))
+             C = lerp(C, C * (0.50, 0.56, 0.38), 0.8 al);  C = lerp(C, (0.09, 0.11, 0.06), 0.25 al)
+   moss      field = (0.8 up^2 + 0.9 M.r up + 0.5 a0) (0.6 + 0.7 north) (0.3 + 0.7 M.a)
+                     * 8 k.moss e(0.15, 0.95) (0.6 + 0.8 damp) (0.05 + 1.7 macro)
+             mo = Mo.a ss(0.30, 0.75, field);              C = lerp(C, 0.75 Mo.rgb, mo)
 
-6  soot      so = saturate((soot * sootField + k.soot_self) * (So * (0.4 + up) + 0.5 * M.r) * e(0.0, 0.6))
-             C = lerp(C, (0.022, 0.021, 0.020), 0.9 * so)
-   low dust  dl = saturate((1 - h / k.dust_h) ^ 2 * (0.4 + Du) * (0.5 + Gr) * k.dust * e(0.0, 0.5))
-             C = lerp(C, k.dust_col, dl)
-   splash    sp = Mu * k.splash * e(0.0, 0.4);  C = lerp(C, k.earth_col, sp)
-   droppings bd = Bd * up^3 * M.g * k.bird * e(0.3, 1.0);  C = lerp(C, (0.8, 0.8, 0.76), bd)
+6  soot      near_i = saturate(1 - dist(P, source_i) / radius_i) ^ 1.3
+             sootField = max over the sources of max(near_i, 0.9 M.b saturate(1 - dist / (2.2 radius_i)))
+             amount = 1.6 soot k.soot_src sootField + k.soot_self e(0, 0.6) up
+             so = saturate(amount (0.75 So + 0.6) (0.7 + 0.6 up + 0.4 M.r));     C = lerp(C, (0.020, 0.019, 0.018), 0.9 so)
+   low dust  dl = saturate(1.3 k.dust e(0, 0.5) saturate(1 - h / k.dust_h)^1.6 (0.35 + 1.1 Du) (0.5 + macro))
+             C = lerp(C, dust colour, 0.8 dl)                                    always the pale earth dust, even on dark classes
+   splash    sp = saturate(1.6 k.splash e(0, 0.4) Mu side (0.2 + 1.5 macro));    C = lerp(C, k.earth_col, 0.7 sp)
+   droppings bd = saturate(3 k.bird e(0.3, 1) Bd up^3 (0.3 + 2 M.g));            C = lerp(C, (0.82, 0.82, 0.78), bd)
+   track     x = abs(P.x) across the track (classes with k.stripe, k.railrust, k.verge)
+             stripe = k.stripe up (1 - ss(0.18, 0.62, x))                         oil and ash down the four-foot
+             rr = saturate(k.railrust up (1 - ss(0.06, 0.30, abs(x - 0.75))) (0.5 + macro));   C = lerp(C, (0.16, 0.085, 0.045), 0.55 rr)
+             vg = saturate(k.verge e(0.2, 0.9) ss(1.25, 2.1, x) (0.2 + 1.3 macro));            C = lerp(C, C * (0.55, 0.62, 0.36), 0.8 vg)
+   oil       oi = saturate(k.oil (1.6 Oi + 0.2 M.r) (0.5 + macro) + stripe (0.30 + 0.9 Oi + 0.5 Gr))
+             C = lerp(C, (0.014, 0.012, 0.010), 0.85 oi)
 
-7  wet       wt = damp * k.porous * saturate(0.6 * a0 + 0.4 * M.r + st)
-             C *= lerp(1, 0.7, wt)
+7  wet       wt = damp k.porous saturate(0.7 a0 + 0.4 M.r + 0.6 st + 0.3 al);    C *= lerp(1, 0.68, wt)
 
-8  roughness r = lerp(r, 0.9, saturate(d0 + dl + st + so + mo + sp))        deposits are matt
-             r = lerp(r, k.under_rough, w);  r = lerp(r, r * 0.5, wt)       wear and wet are not
-             r = saturate(r + k.rvar * (Gr - 0.5))                          even clean paint has uneven gloss
+8  roughness dep = saturate(d0 + dl + 0.8 st + so + mo + sp + 0.5 al + ru)
+             r = lerp(r, 0.92, dep)                                              deposits are matt
+             r = lerp(r, k.under_rough, w (1 - ru));  r = lerp(r, 0.3, oi);  r = lerp(r, 0.5 r, wt)
+             r = saturate(r + k.rvar (macro - 0.45))                             even clean paint has uneven gloss
+   metal     m = lerp(m, k.under_metal, w);  m = lerp(m, 0, saturate(dep + ru))
 ```
 
-`sootField` is 1 near the asset's smoke sources (the `smoke` and `chimney_*` anchors of the
-sidecar) and falls off with distance; it also runs down the mask's run-off below them.
+Soot sources are the asset's `smoke` (radius 2.4 m), `chimney_*` (1.8 m) and `soot_*` (2.0 m)
+anchors, at most four. Anything that stands in smoke and is not a chimney needs a `soot_*` anchor
+(see "What the generic layer cannot do").
 
-## Parameters *(draft)*
+## Parameters
 
-**Per instance** (set by the game): `age` 0..1 (default 0.5), `damp` 0..1 (default 0.3; the season
-and weather raise it), `soot` 0..1 (default 0.5; vehicles: rises with distance run, falls when
-cleaned), `seed`.
+**Per instance** (set by the game):
 
-**Per class**: the `k.*` numbers and colours live in `art/blender/weather/recipe.json`, the one
-source both the Blender preview and the Unreal material read. The class of a material slot is
-chosen by the first matching rule of that file's `slots` table (for example `m_paint_green` on a
-`rolling` asset → `loco_paint`, `m_brick*` → `brick`, `m_roof_clay` → `roof_clay`).
+| Name | Range | Default | Meaning |
+|---|---|---|---|
+| `age` | 0..1 | 0.5 | How long since it was built, painted or overhauled. `recipe.json`, `instance_age`, suggests a value per kind of thing (express engine 0.25, goods engine 0.75, coach 0.4, wagon 0.7, main line 0.45, siding 0.85, station 0.45, house 0.5, farm 0.65, church and viaduct 0.7); the game adds about +-0.12 per instance from its seed |
+| `damp` | 0..1 | 0.3 | How wet the place is: raises algae, moss and the dark wet foot. Higher by water and in a wet season; 1 just after rain |
+| `soot` | 0..1 | 0.5 | How much smoke its sources have made. Vehicles: rises with distance run, falls to 0.1 when cleaned at a shed |
+| `seed` | any | per instance | Shifts every overlay, so two copies never match |
 
-## How to use it today *(draft: the tools are being built; names may change)*
+**Per class**: `art/blender/weather/recipe.json`, the one source both the Blender preview and the
+Unreal material read. `defaults` holds every `k.*`; a class is its overrides. The class of a
+material slot is chosen by the first matching rule of the `slots` table (a regular expression on
+the slot name, optionally limited to a category):
+
+| Slots | On | Class |
+|---|---|---|
+| `m_paint_black` | rolling | `loco_black` (smokebox, frames, tender top) |
+| `m_paint_*`, `m_lining` | rolling | `loco_paint` (also coach panels) |
+| `m_roof` | rolling | `coach_roof` |
+| `m_wood` | rolling | `wagon_timber` |
+| `m_brass`, `m_copper` | any | `bright_metal` |
+| `nosnow_steel` | any | `steel_run` (rods, tyres, buffers) |
+| `nosnow_black`, `nosnow_wheel*`, `nosnow_*wheels` | rolling, carts | `underframe` |
+| `glass_*` (not `glass_water`) | any | `glass` |
+| `m_brick*`, `nosnow_brick` | any | `brick` |
+| `m_plaster` | any | `plaster` |
+| `m_stone_rubble` | any | `rubble` |
+| `m_ashlar_trim` | any | `ashlar_trim` (copings, platform edges, string courses: as `ashlar`, little moss, since they are walked on or cleaned) |
+| `m_stone*`, `m_ashlar*`, `m_limestone`, `nosnow_ashlar` | any | `ashlar` |
+| `m_roof_clay` | any | `roof_clay` |
+| `m_roof_slate`, `m_slate` | any | `roof_slate` |
+| `m_track_ballast` / `m_track_trim` | any | `ballast` / `track_trim` |
+| `m_cobble`, `m_road`, `m_paving` | any | `paving` |
+| `m_paint*`, `nosnow_paint`, `m_enamel` | not rolling | `paint_timber` |
+| `m_timber*`, `m_wood` | not rolling | `timber` |
+| `m_iron`, `m_metal`, `m_rail_trim` | any | `iron` |
+| `m_prop_*` | any | `prop` (a compromise: one slot holds several materials) |
+| any other `m_*` | any | `matte` (the defaults) |
+| `foliage_*`, `emit_*`, `m_person*`, `m_animal*`, `m_bark*`, `m_hay`, `m_coal`, interiors | any | not weathered |
+
+**A slot name is now a weathering decision.** `m_paint` on a fence peels to grey wood; if the
+thing is iron, name the slot `m_iron`. New materials should take one of the names above, or add a
+rule to `recipe.json`.
+
+## How to use it in a review render
 
 ```python
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # art/blender
+from ttd import wb
 from weather import masks, preview
 
-info = masks.bake(ob, "house_cottage_a")          # adds the UV layer "wmask", writes house_cottage_a_wmask.png
-preview.apply(ob, age=0.5, damp=0.3, soot=0.5, seed=7, category="building", anchors=side["anchors"])
+info = masks.bake(ob, "house_cottage_a", wb.out())               # the mask of the object you just built
+preview.apply(ob, age=0.5, damp=0.3, soot=0.5, seed=7, category="building", mask=info["path"], anchors=anchors)
 wb.gamecam(ob, wb.out("house_cottage_a_weathered_near.jpg"), shot="near")
+preview.remove(ob)                                               # the clean materials back, before the export
 ```
 
-## The ground *(to be written with the scene test)*
+`preview.apply(ob, age=0.5, damp=0.3, soot=0.5, seed=0, category="building", mask=None,
+anchors=None, ground=None, north=(0, 1, 0), classes=None, world=None)` wraps a copy of every
+weathered material slot (the asset's own colour, roughness and metallic go in, the weathered ones
+come out) and returns `{slot: class}`. `world=True` lays the overlays out in world space for
+pieces that chain (default for the category `track`). `ground` is the height, in the object's
+own space, that splash, damp and dust are measured from. Call `preview.remove(ob)` before
+exporting: **the weathering is not baked into the export**; the engine does it.
 
-## Engine specification *(to be written)*
+On an exported asset (after `batch.py`): `ob, side = assets.load("house_cottage_a")`, then
+`preview.apply(ob, category=side["category"], mask=side["wmask"]["path"],
+anchors=side["anchors"])`. `assets.assemble(id)` loads an asset with its moving parts in place.
 
-## What the generic layer cannot do *(to be written)*
+The scripts that made the review images:
+
+```sh
+tools/buildpc/bl.sh weather art/blender/weather/proof.py loco coach track cottage terrace station viaduct --cpu --far-ages=0.5
+tools/buildpc/bl.sh weather art/blender/weather/scene.py --cpu
+```
+
+**Baking it into a hero asset.** Where the generic layer is not enough, author the difference in
+the asset's own base colour, roughness and geometry (next-to-last section), and leave the generic
+layer on top at its normal strength. Do not bake the generic layer itself into the textures: the
+engine would then apply it twice.
+
+## The ground
+
+No single asset can carry what happens where things meet the earth. The scene test
+(`scene.py`, `docs/art/review/weather/scene_*`) builds it by hand; the game needs it as rules.
+
+**The track bed** (classes `ballast` and `track_trim`, already in the recipe, by the distance
+`x` across the track):
+
+- the **oil and ash stripe** down the four-foot (`k.stripe`), which the game should scale per
+  track piece with a `traffic` number: 0.4 on a branch, 1.0 on the main line, 1.6 where engines
+  stand (platform roads, signals, water cranes, shed roads), where it also gets oil blots;
+- **rust-brown ballast** beside each rail (`k.railrust`);
+- a **green, earthy shoulder** beyond 1.25 m (`k.verge`), rising with the track's age.
+
+**The terrain material** needs to know what is near. One low-resolution world mask (1 m per
+texel is enough; a runtime virtual texture or a render target the game draws when things are
+built), four channels:
+
+| Channel | What | The terrain does with it |
+|---|---|---|
+| R | nearness to a track bed edge (1 at the ballast, 0 at 3 m) | cess: thin dirty grass, cinders and earth for 1 m, then rough tall grass |
+| G | nearness to a wall, fence, hedge or building foot (1 at the foot, 0 at 1.5 m) | a 30 to 50 cm skirt of bare damp earth at walls (splash), then uncut grass and nettles; this is also the contact dirt the style bible asks for |
+| B | wear from feet, hooves and wheels: paths, gateways, yards, the ground around troughs, doors and platform ramps | grass → thin grass → bare earth (`soil_lane`) → mud, by threshold against the grunge overlay so the edges are ragged |
+| A | lowness and wetness: yard hollows, cart ruts, the foot of slopes, by water | where B is also high: mud, then puddles: `wx_macro.G` (the puddle overlay) thresholded by this channel; water is dark, roughness 0.04, flat normal, with a wet halo |
+
+**Scatter rules** (instanced meshes from the nature and prop exports):
+
+- grass tufts and weeds along both ballast shoulders, one every 1.2 to 1.8 m, in two ragged rows;
+  between the sleepers as well on track older than 0.7 (sidings);
+- tufts, nettles and flowers along every fence, wall and hedge foot on the side nobody walks, one
+  every 0.5 m, thicker in corners;
+- a few tufts at the foot of every building wall away from doors; none on worn ground (B high);
+- clutter by site: barrels, crates and sacks by goods doors; churns, trunks and trolleys on
+  platforms; a barrow, a woodpile, a trough and a handcart in yards; never on a grid, always
+  turned a few degrees, always touching a wall or each other.
+
+## Engine specification (for the Unreal engineer)
+
+One material function, `MF_Weathering`, called last in every opaque master material (`m_`,
+`nosnow_`) and, with the short class `glass`, in the glass master. It takes the material's base
+colour, roughness and metallic and returns the weathered ones. Normals are not changed.
+
+**Textures**
+
+| Texture | From | Settings |
+|---|---|---|
+| `WxMask` (per asset) | `<id>_wmask.png` beside the glb | linear (sRGB off), compression Masks or BC7, mips on, UV channel = the sidecar's `wmask.texcoord` (1 for nearly everything) |
+| `wx_macro`, `wx_mid`, `wx_fine` | `C:\ttd\weather\overlays\packed\` | linear, BC7, mips, wrap |
+| `wx_strip` | same | linear, BC7, mips, **wrap in U, clamp in V** |
+| `wx_moss`, `wx_rust` | same | sRGB colour with a linear alpha, BC7, mips, wrap |
+
+`index.json` there lists which channel is which overlay and the real size each covers.
+
+**Per asset** (the material instance the importer makes for each asset; it needs one anyway for
+the mask): `WxMask`; `WxGround` (metres: 0, or the rail-top offset for vehicle parts);
+`WxSoot0..3` (xyz in the asset's local metres + radius, from the sidecar's `smoke`, `chimney_*`
+and `soot_*` anchors; radius 0 = unused); `WxWorldSpace` (static switch: on for track, platforms,
+walls, fences, bridge and viaduct pieces). **Per class** (from `recipe.json`, by the slot table):
+all `k.*` scalars and colours. Generate the instances from `recipe.json` with editor Python; do
+not retype the numbers. **Per instance**: four floats of custom primitive data (or per-instance
+custom data on instanced meshes; both work with Nanite): `age`, `damp`, `soot`, `seed`. Global
+(a material parameter collection): `WxNorth` (the horizontal direction away from the sun),
+`WxDampGlobal` (added to every `damp`: weather and season), `WxAgeBias`.
+
+**Per pixel**
+
+```
+Pl  = local position in Blender metres (the importer's axis mapping; the same space the sidecar anchors are in)
+P   = WxWorldSpace ? world position in metres : Pl + 7 * frac(seed * (0.137, 0.211, 0.073))
+Nl  = local vertex normal;  N = world vertex normal (not the normal-mapped one: cheaper, and steady)
+uvP = abs(Nl.z) largest ? P.xy : (abs(Nl.x) > abs(Nl.y) ? P.yz : P.xz)       one projection, no triplanar blend
+u   = abs(Nl.x) > abs(Nl.y) ? P.y : P.x
+h   = Pl.z - WxGround
+M   = WxMask(TexCoord[wmask])
+```
+
+Samples (10 with everything on): `WxMask`; `wx_macro(uvP / 4)` and `wx_macro(uvP / 11 + 0.37)`;
+`wx_mid(uvP / 2)`; `wx_fine(uvP)`; `wx_strip(u / 2, 1 - d / 2)` for the two streak channels and
+`wx_strip(u / 2 + 0.17, h / 2)` for the mud; `wx_moss(uvP)`; `wx_rust(uvP)`. Then the recipe above,
+unchanged. (The preview offsets the leak strip by 0.31 in `u` and samples the water stain a second
+time for the salt bloom; in the engine use the same sample for both and accept the difference.)
+
+**Static switches per class**, so nobody pays for what a class does not use: `WxMoss` (off when
+`k.moss = 0`: all rolling stock, glass, iron), `WxRust` (on only for `iron`, `loco_*`,
+`wagon_timber`), `WxStreaks`, `WxSplash`, `WxTrack` (the three track terms), `WxPlaster` (stains
+and cracks), `WxSalt`.
+
+**Cost.** Per pixel, not per triangle (Nanite shades in screen space): about 10 texture samples
+and 150 to 200 instructions for a wall with everything on, 6 samples for a locomotive panel.
+Texture memory: the six shared textures are about 8 MB together; a 1024 mask is 1.4 MB with mips,
+a 512 one 0.35 MB. Ask the importer to take masks of everything but hero rolling stock and big
+buildings down one mip (most of the mask is low frequency), which makes 300 assets about 120 MB,
+all streamable. At gameplay distance the fine pack contributes nothing: fade `Du`, `Ch`, `Bd` and
+the strip's fine runs out between 250 and 400 m from the camera (or drop them in the low
+material quality level) and keep the macro terms, the beard, the soot, the moss and the track
+stripe, which are what read from far away.
+
+**Order with the other shared layers:** asset → vertex-colour tint → **weathering** → season
+tint → wetness from rain (it may reuse `wt`) → snow (which should use `M.a`, the sky channel, so
+snow does not lie under canopies). Moving parts that spin use the mask's R and G only (their
+masks have B = 0 and A = 1).
+
+**To build, in order:** (1) the importer: read `wmask` from the sidecar, import the PNG with the
+settings above, bind the UV channel, set the per-asset parameters; (2) `MF_Weathering` with the
+macro terms only (tone, fade, wash, film, low dust, soot) and check it against
+`docs/art/review/weather/` at the same ages; (3) streaks, wear and rust, moss and algae;
+(4) the track terms and the terrain mask; (5) the per-instance numbers from the simulation (age
+from build date, soot from distance run, damp from season and weather); (6) scatter rules.
+
+## What the generic layer cannot do
+
+It knows geometry, height, direction and a few numbers. It does not know what a thing is for.
+Author these per asset in the second pass, in geometry and base textures, and leave the generic
+layer on top.
+
+**Every area**
+
+- Check the slot names against the class table: the class is chosen by the name.
+- Give water something to run from: model sills, drip moulds, gutter brackets, downpipe shoes,
+  hinges, bolt heads and lamp brackets at 2.5 cm or more proud of the wall, and the run-off
+  channel will streak below them by itself.
+- Add `soot_*` anchors wherever smoke passes that is not a chimney: under a canopy over a
+  platform road, on a footbridge soffit and a tunnel mouth, above a smithy door, on a coal stage.
+- Variation between repeated units (boards, tiles, bricks, stones, panes) is the base texture's
+  and the geometry's job: the generic layer's smallest patch is about 30 cm.
+
+**Rolling stock**
+
+- Limescale runs from the safety valves, injector overflows, washout plugs and the tender filler;
+  the scorched, rust-brown paint low on the smokebox door and the chimney base; a wiped arc on
+  the spectacle glass.
+- Brightwork that hands and cloths polish (handrails, rod faces, buffer heads, coupling links,
+  cab fittings) must be on `nosnow_steel` or `m_brass` slots, not paint slots, or it will dull
+  and chip like paint. Today the handrails are paint.
+- Coal dust and spilt coal on the tender top and footplate; a scuffed, oily cab floor.
+- Wagons: single replaced planks in a newer tone, load residue inside (coal dust, lime, ore),
+  patched roofs on vans, chalk-pale wear on door edges.
+- Wheels and rods spin, so they get no streaks and no shelter from the mask: paint the rusty
+  wheel faces, the polished treads and the oily rod bosses into their base textures.
+
+**Track**
+
+- Sleeper-to-sleeper variation (one in eight paler, split or newly replaced), oil-black slide
+  chairs at points, a rusty rail head on sidings (a second trim variant), ash and cinder heaps at
+  shed roads and water cranes, the worn patch where the lamp man walks.
+- Weeds are geometry (scatter), not material.
+
+**Railway buildings**
+
+- The platform edge: a pale worn strip along the coping and at the doors, the white edge line
+  worn through; oil spots at the trolley stand; a green line at the foot of the wall.
+- Valances and canopy columns over the track: soot from below (needs the `soot_*` anchors).
+- The viaduct: the waterline on the piers (a green and dark band at river level, which only the
+  scene knows), white lime runs from the deck drains (model the drain spouts and the run-off
+  finds them), soot under the arch over a road or a line.
+- Signal box, goods shed: paint failing first at the bottom of doors, steps worn in the middle.
+
+**Village**
+
+- Roofs: replaced tiles in a newer orange, slipped slates, a sagging ridge, a lead-flashed
+  chimney with pale runs (model the flashing proud), a ridge with a few missing bedding fillets.
+  These are what make a roof read as old from 150 m; the generic layer only tones and mosses it.
+- Walls: a patch of newer render, a bricked-up opening, a tie plate with its rust run, ivy and
+  creeper as geometry, a dark smoke stain above a forge or bakehouse door.
+- Joinery: paint gone at the bottom rail of doors and sashes (the generic wear follows edges and
+  chips, not height), a cracked or newer pane, a door of another colour.
+- Each house needs its own age: give every house export a suggested `age` in its sidecar
+  (cottage 0.6, villa 0.3, barn 0.8) so a street is not evenly old.
+
+**Nature**
+
+- Bark is not weathered by this layer: trunks need their own moss rule (the north side and the
+  first metre) in the tree material. Rocks take the `ashlar` class if their slot is
+  `m_limestone`; boulders by water want the `rubble` class (more moss): rename the slot.
+- Bare, root-worn earth under trees, leaf litter under hedges and fallen blossom are ground
+  rules, not asset weathering.
+
+**Props and figures**
+
+- The `m_prop_life_*` slots hold timber, iron and paint in one material, so the class `prop` is
+  a compromise. Split the props that matter (barrels: hoops on `m_iron`; churns: `nosnow_steel`;
+  carts: `m_timber` + `m_iron`) and they weather properly.
+- Wear where things are handled: trolley handles, bench seats, pump handles, the lip of a trough.
+- Figures and animals are not weathered and should not be.
+
+## What I learned making it
+
+- **The first version was a filter.** Every layer at a moderate strength over everything gave a
+  cottage that was simply 10 % darker and greyer, with a grey fence. What made it read as real
+  was taking strength *away* from the even terms (film on rain-washed faces, fading) and giving
+  it to the few things with a cause and a shape: the beard under a sill, the soot at the stack,
+  the dust skirt, the dark foot, moss in the laps.
+- **The far camera decides the big numbers.** At 150 m a locomotive with correct-looking
+  close-up fading and dust had lost its green. Large-area desaturation is what turns a world to
+  mud; local dark and matt accents are what give it depth. Tune fading and film at the far
+  camera, streaks and chips at the near one.
+- **Dark things need light dirt and matt soot, not grey.** Fading a black smokebox toward grey
+  made it look plastic; a dark matt film plus pale dust low down made it look like iron.
+- **Run-off as a distance is worth its channel.** Streaks that start exactly at a sill and stop
+  where the next ledge takes over are the single most convincing thing in the near shots, and no
+  screen-space or world-space trick gives them.
+- **A sky term from ambient occlusion does not work** on walls (half of its rays start inside the
+  building); four plain rays do, and cost 2 to 5 s per asset.
+- **Automatic unwraps choke on detail.** Rivets, lining and beading need to borrow texels, or a
+  third of the mask is margins around rivets.
+- **What is still weak:** see `docs/art/review/weather/README.md`.

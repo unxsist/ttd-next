@@ -143,8 +143,8 @@ def ground_material():
     grass_a = tex(os.path.join(WORLD_TEX, "grass_flock_a", "albedo.png"), 3.6)
     grass_b = tex(os.path.join(WORLD_TEX, "grass_flock_b", "albedo.png"), 3.6, shift=(0.3, 0.6))
     soil = tex(os.path.join(WORLD_TEX, "soil_lane", "albedo.png"), 1.8)
-    gr = tex(os.path.join(assets.OVERLAYS, "grunge_blotch", "mask.png"), 4.0, False)
-    gr2 = tex(os.path.join(assets.OVERLAYS, "grunge_blotch", "mask.png"), 13.0, False, (0.4, 0.2))
+    gr = tex(os.path.join(assets.OVERLAYS, "grunge_blotch", "mask.png"), 9.0, False)          # (4 m showed as a repeat on open grass)
+    gr2 = tex(os.path.join(assets.OVERLAYS, "grunge_blotch", "mask.png"), 23.0, False, (0.4, 0.2))
     pud = tex(os.path.join(assets.OVERLAYS, "puddle", "mask.png"), 4.0, False, (0.18, 0.55))
     oil = tex(os.path.join(assets.OVERLAYS, "oil_grease", "mask.png"), 1.0, False)
 
@@ -155,17 +155,17 @@ def ground_material():
         return b.mul(band(px, (x0 + x1) / 2, (x1 - x0) / 2, soft), band(py, (y0 + y1) / 2, (y1 - y0) / 2, soft))
 
     noise = b.add(b.mul(gr, 0.7), b.mul(gr2, 0.6))
-    C = b.mixc(grass_a, grass_b, b.ss(0.2, 0.8, gr2))
-    C = b.scalec(C, b.add(0.82, b.mul(0.35, gr)))
+    C = b.mixc(grass_a, grass_b, b.ss(0.3, 0.9, gr2))
+    C = b.scalec(C, b.add(0.93, b.mul(0.14, gr)))
     # worn earth: the yard between station and cottage, a path along the fences, the strip beside the ballast
     yard = box(8.2, 15.5, -2.2, 4.6, 1.6)
     lane = box(7.6, 26.0, -3.6, -2.9, 0.5)
     rail_fence = box(12.0, 29.0, TRACK_Y + 4.7, TRACK_Y + 5.6, 0.5)
-    cess = b.mul(band(py, TRACK_Y, 3.1, 0.9), 0.75)
+    cess = b.mul(box(-24.5, 24.5, TRACK_Y - 3.1, TRACK_Y + 3.1, 0.9), 0.75)
     door = box(16.6, 19.4, -1.6, -0.2, 0.8)
     worn = b.sat(b.mul(b.max(b.max(b.max(yard, lane), b.max(rail_fence, door)), cess), b.add(0.35, b.mul(1.3, noise))))
     worn = b.ss(0.3, 0.8, worn)
-    earth = b.scalec(soil, b.add(0.62, b.mul(0.3, gr)))
+    earth = b.mulc(b.scalec(soil, b.add(0.42, b.mul(0.2, gr))), (1.0, 0.9, 0.78))
     C = b.mixc(C, earth, worn)
     # mud and a puddle in the low part of the yard
     low = b.mul(box(9.2, 14.6, -1.8, 3.4, 1.2), worn)

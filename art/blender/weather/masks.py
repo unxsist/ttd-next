@@ -32,7 +32,7 @@ from .nodes import B
 UV_NAME = "wmask"
 RUN_MAX = 2.5      # metres: run-off is stored as 1 - distance / RUN_MAX
 SKY_DIST = 12.0    # metres: how far up a point looks for shelter
-VERSION = 6
+VERSION = 7
 
 
 def enabled():
@@ -464,6 +464,17 @@ def _open(x, cov):
     return np.where(cov, np.minimum(x, di), 0.0).astype(np.float32)
 
 
+def _close(x, cov):
+    """Fills gaps one or two texels wide (a thin rail or pipe is found as a source by one texel's ray and missed by the
+    next, which would comb the streaks below it): a 3 x 3 dilation and erosion inside the covered texels."""
+    def shifts(a, fill):
+        p = np.pad(a, 1, mode="constant", constant_values=fill)
+        return [p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    di = np.maximum.reduce(shifts(np.where(cov, x, 0.0), 0.0))
+    er = np.minimum.reduce(shifts(np.where(cov, di, 1.0), 1.0))
+    return np.where(cov, np.maximum(x, er), 0.0).astype(np.float32)
+
+
 def _soft(x, cov, sigma):
     """A blur that stays inside the covered texels."""
     if sigma <= 0:
@@ -568,7 +579,7 @@ def bake(ob, asset_id=None, out_dir=None, *, size=None, px_per_m=56.0, max_size=
             N = norm[..., :3] * 2.0 - 1.0
             polys = [tuple(p.vertices) for p in work.data.polygons]
             bvh = BVHTree.FromPolygons(wco.tolist(), polys, all_triangles=False, epsilon=0.0)
-            run = _soft(_open(_runoff(P, N, cov, bvh), cov), cov, 0.5)
+            run = _soft(_close(_open(_runoff(P, N, cov, bvh), cov), cov), cov, 1.1)
             sky = _soft(_sky(P, N, cov, bvh), cov, 1.3)
         t3 = time.time()
 

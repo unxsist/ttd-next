@@ -1,8 +1,9 @@
 """Builds every material the game uses under /Game/Generated/Materials. Rerunnable, headless.
 
   MPC_Season            the one parameter collection the season value is published through
-  MF_SeasonSurface      shared function: snow on upward faces (every opaque master material)
-  MF_SeasonFoliage      shared function: leaf tint, blossom, leaf fall
+  MF_SeasonSurface_*    shared function: snow on upward faces (every opaque master material)
+  MF_SeasonFoliage_*    shared function: leaf tint, blossom, leaf fall
+                        (the suffix is the build time: see STAMP below)
   M_Terrain             the land: ground kinds from the kind map, crops by season, banks, rock
   M_Water               river and pond: single layer water, moving ripples
   MI_Cloud              the volumetric cloud layer
@@ -16,6 +17,7 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
@@ -25,6 +27,12 @@ import wb_hlsl  # noqa: E402
 
 S = unreal.MaterialSamplerType
 WORLD = os.path.join(TEXTURE_DIR, "world")
+# The shared functions get a new asset name on every build. Rebuilding a material function in
+# place (deleting its nodes and adding new ones) leaves stale nodes behind that the materials
+# then call: "Custom material SeasonSurface missing input 1". Deleting the old asset first is
+# not reliable either (headless delete fails; the file may be held open by a running game).
+# A fresh name always works; old ones are removed by Tools/Pc/build-materials.ps1 when it can.
+STAMP = time.strftime("%m%d_%H%M%S")
 
 # The terrain's texture layers, in array-slice order. A missing texture falls back to the one after "or".
 TERRAIN_SLICES = [
@@ -56,7 +64,7 @@ def build_mpc():
 
 
 def build_season_functions(mpc):
-    g = Graph(MAT, "MF_SeasonSurface", function=True)
+    g = Graph(MAT, f"MF_SeasonSurface_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.5, 0.5, 0.5), 0)
     rough = g.fn_input("Roughness", "scalar", (0.8,), 1)
     normal = g.fn_input("Normal", "vec3", (0, 0, 1), 2)
@@ -72,7 +80,7 @@ def build_season_functions(mpc):
     g.fn_output("Snow", c, "OSnow", 3)
     surface = g.finish()
 
-    g = Graph(MAT, "MF_SeasonFoliage", function=True)
+    g = Graph(MAT, f"MF_SeasonFoliage_{STAMP}", function=True)
     base = g.fn_input("BaseColor", "vec3", (0.2, 0.4, 0.1), 0)
     rnd = g.fn_input("Random", "scalar", (0.5,), 1)
     ever = g.fn_input("Evergreen", "scalar", (0.0,), 2)

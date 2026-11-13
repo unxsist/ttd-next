@@ -102,7 +102,11 @@ has moved.)
 
 - The recommendation is now the default (`UWbUiSubsystem`: every fourth frame, one render per frame, the
   view that has waited longest first, full renderer), but it was written after the measurements: the table
-  above is from views on independent clocks (`live queue=0`). The default itself has not been measured.
+  above is from views on independent clocks (`live queue=0`). The default has one measurement only, on the
+  merged world with the railway: the default layout (one large and one small view) ran at 13.9 ms a frame,
+  72 fps, in a 6 second run of the uncooked game on a nearly quiet machine, with the worst frames at 48 ms.
+  There is no camera-off run beside it, so it says the layout holds 60 fps on average, not what the views
+  cost there.
 - A vehicle the simulation does not run yet (the prototype's third train) looks at the first train.
 - The camera is a fixed lineside pan. A view that frames the whole train whatever its length, and that
   avoids looking through a hillside, is the director's work.

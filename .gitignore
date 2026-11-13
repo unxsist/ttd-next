@@ -20,3 +20,6 @@ game/.vs/
 
 # local
 art/2d/**/ref_keyart.png
+# Generated on the build PC by game/Tools/Pc/trust.ps1; ignored so a sync keeps them
+game/Source/WbNonce/
+game/Source/*/Private/WbNonce.gen.cpp

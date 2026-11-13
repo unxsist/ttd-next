@@ -508,7 +508,7 @@ def build_person(spec, voxel=0.0045):
             d = base(P)
             front = np.maximum(np.abs(P[:, 0]) - (0.105 + 0.07 * np.clip((1.20 - P[:, 2]) / 0.2, 0, 1)), P[:, 1] + 0.035)
             d = np.maximum(np.maximum(d, front), P[:, 2] - 1.34)
-            skirt = sdf.box(P, (0, -0.118, 0.80), (0.175, 0.016, 0.26), 0.012)
+            skirt = sdf.box(P, (0, -0.142, 0.80), (0.175, 0.016, 0.26), 0.012)        # clear of the thighs: where they came through it the bake wrote trouser into the leather
             return np.minimum(d, skirt)
         F.skin = torso_skin(T, coat_tail=True)
         keep_soft = F.soft

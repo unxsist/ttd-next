@@ -56,9 +56,9 @@ def main():
     for aid in order:
         d = sc[aid]
         v = d["vat"]
-        pic = small(os.path.join(OUT, "strips", aid + ".jpg"), os.path.join(DST, "motion", aid + ".jpg"), 1280)
-        far = small(os.path.join(OUT, "strips", aid + "_far.jpg"), os.path.join(DST, "motion", aid + "_far.jpg"), 900, 70, crop="1240x700+0+0")
-        face = small(os.path.join(OUT, "strips", aid + "_face.jpg"), os.path.join(DST, "motion", aid + "_face.jpg"), 640, 72)
+        pic = small(os.path.join(OUT, "strips", aid + ".jpg"), os.path.join(DST, "motion", aid + ".jpg"), 1100, 64)
+        far = small(os.path.join(OUT, "strips", aid + "_far.jpg"), os.path.join(DST, "motion", aid + "_far.jpg"), 760, 60, crop="1240x700+0+0")
+        face = small(os.path.join(OUT, "strips", aid + "_face.jpg"), os.path.join(DST, "motion", aid + "_face.jpg"), 520, 66)
         for c in v["clips"]:
             worst = max(worst, (c.get("foot_slide_cm_per_frame") or {}).get("max", 0.0) if c["name"] != "peck" else 0.0)
         verdict, why = VERDICTS.get(aid, ("not yet", "no verdict written"))
@@ -69,7 +69,7 @@ def main():
                        ("far_024", "The same, 24 frames (0.8 s) later"),
                        ("walk_000", "The path, close (34 m)"), ("walk_012", "The path, 12 frames (0.4 s) later"),
                        ("herd_000", "The herd, close (46 m)"), ("herd_024", "The herd, 24 frames later")):
-        if small(os.path.join(OUT, "play", name + ".jpg"), os.path.join(DST, "motion", "play_" + name + ".jpg"), 1600, 80):
+        if small(os.path.join(OUT, "play", name + ".jpg"), os.path.join(DST, "motion", "play_" + name + ".jpg"), 1400, 72):
             play.append(f"### {text}\n\n![{name}](motion/play_{name}.jpg)\n")
     rep_path = os.path.join(OUT, "play", "report.json")
     check = ""

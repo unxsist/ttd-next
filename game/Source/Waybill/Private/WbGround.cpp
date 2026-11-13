@@ -415,7 +415,27 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	{
 		if (Pad.bCut) { continue; }
 		const FVector2D Dir = (Pad.To - Pad.From).GetSafeNormal();
-		SplatSegment(Road, Pad.From - Dir * 4.0, Pad.To + Dir * 1.0, 24.0f);
+		if (!Pad.bDeck)
+		{
+			SplatSegment(Road, Pad.From - Dir * 4.0, Pad.To + Dir * 1.0, 24.0f);
+			continue;
+		}
+		// Across a bridge's deck the same line, counted a little further off than it is: the carriageway
+		// between the parapets is narrower than the street, and its surface must end inside them.
+		const FVector2D AB = Pad.To - Pad.From;
+		const double L2 = AB.SizeSquared();
+		const int32 I0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.X, Pad.To.X) - 24.0 - Min) / Cell), 0, N - 1), I1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(Pad.From.X, Pad.To.X) + 24.0 - Min) / Cell), 0, N - 1);
+		const int32 J0 = FMath::Clamp(FMath::FloorToInt32((FMath::Min(Pad.From.Y, Pad.To.Y) - 24.0 - Min) / Cell), 0, N - 1), J1 = FMath::Clamp(FMath::CeilToInt32((FMath::Max(Pad.From.Y, Pad.To.Y) + 24.0 - Min) / Cell), 0, N - 1);
+		for (int32 J = J0; J <= J1; ++J)
+		{
+			for (int32 I = I0; I <= I1; ++I)
+			{
+				const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+				const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - Pad.From, AB) / L2, 0.0, 1.0) : 0.0;
+				float& F = Road[J * N + I];
+				F = FMath::Min(F, float((Pad.From + AB * T - P).Size()) + Pad.RoadNarrow);
+			}
+		}
 	}
 
 	// ---- The railway on the ground (not on bridges, not in tunnels).

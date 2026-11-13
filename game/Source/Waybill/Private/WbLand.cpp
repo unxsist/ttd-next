@@ -118,7 +118,7 @@ namespace
 		for (const FWbPad& Pad : M.Pads)
 		{
 			double Along = 0.0, Side = 0.0, Length = 0.0;
-			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along >= 0.0 && Along <= Length + EndMargin && Side <= Pad.HalfWidth + SideMargin) { return true; }
+			if (!Pad.bCut && !Pad.bDeck && PadCoords(Pad, X, Y, Along, Side, Length) && Along >= 0.0 && Along <= Length + EndMargin && Side <= Pad.HalfWidth + SideMargin) { return true; }
 		}
 		return false;
 	}
@@ -279,6 +279,29 @@ bool FWbLand::Shore(double X, double Y, float& OutDistance, float& OutWaterZ) co
 	return DetailSample(ShoreSD, X, Y, OutDistance) && DetailSample(ShoreWaterZ, X, Y, OutWaterZ);
 }
 
+// >>> rail (site fit): a bank inside a water tile is seen as bank
+bool FWbLand::ShoreSeen(double X, double Y, float& OutDistance, float& OutWaterZ) const
+{
+	if (!Shore(X, Y, OutDistance, OutWaterZ)) { return false; }
+	if (OutDistance < 2.0f)
+	{
+		// On an ordinary bank the land rises a quarter of a metre per metre from the water: the same rule
+		// turned round gives a distance for land that stands above the water inside the tile-shaped shore.
+		const double Above = Height(X, Y) - double(OutWaterZ);
+		if (Above > 0.2) { OutDistance = FMath::Max(OutDistance, float((Above - 0.05) * 2.5)); }
+	}
+	return true;
+}
+
+void FWbLand::GroundSeen(double X, double Y, uint8& OutKind, uint8& OutVar) const
+{
+	GroundAt(X, Y, OutKind, OutVar);
+	if (OutKind != uint8(EWbGround::Water)) { return; }
+	float SD = 0.0f, WZ = 0.0f;
+	if (Shore(X, Y, SD, WZ) && Height(X, Y) > double(WZ) + 0.25) { OutKind = uint8(EWbGround::Grass); }
+}
+// <<< rail
+
 float FWbLand::FlatWeight(double X, double Y) const
 {
 	float W = 0.0f;
@@ -356,7 +379,7 @@ double FWbLand::Height(double X, double Y) const
 		for (const FWbPad& Pad : M.Pads)
 		{
 			double Along = 0.0, Side = 0.0, Length = 0.0;
-			if (!PadCoords(Pad, X, Y, Along, Side, Length) || Along < -9.0 || Along > Length + (Pad.bCut ? 9.0 : 2.0) || Side > Pad.HalfWidth + 9.0) { continue; }
+			if (Pad.bDeck || !PadCoords(Pad, X, Y, Along, Side, Length) || Along < -9.0 || Along > Length + (Pad.bCut ? 9.0 : 2.0) || Side > Pad.HalfWidth + 9.0) { continue; }
 			if (Pad.bCut)
 			{
 				// A level floor; beyond it the bed climbs back at 1 in 1.5 until it meets the land as it was.
@@ -366,7 +389,7 @@ double FWbLand::Height(double X, double Y) const
 			}
 			PadHold = FMath::Max(PadHold, (1.0 - FMath::SmoothStep(Pad.HalfWidth + 0.5, Pad.HalfWidth + 3.5, Side)) * FMath::SmoothStep(-9.0, -5.5, Along));
 			// The top is level, its sides fall at 1 in 1.2, and it ends under the structure that stands on it.
-			const double Fill = double(Pad.Level) - FMath::Max(Side - Pad.HalfWidth, 0.0) / 1.2 - FMath::Max(Along - Length, 0.0) * 3.0;
+			const double Fill = double(Pad.Level) - FMath::Max(Side - Pad.HalfWidth, 0.0) / 1.8 - FMath::Max(Along - Length, 0.0) * 3.0;
 			if (Along >= 0.0) { PadZ = FMath::Max(PadZ, Fill); }
 			else if (Fill > PadLevel || PadRise <= 0.0) { PadRise = FMath::SmoothStep(-4.0, 0.0, Along); PadLevel = Fill; }
 		}
@@ -424,7 +447,7 @@ void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
 		for (const FWbPad& Pad : M.Pads)
 		{
 			double Along = 0.0, Side = 0.0, Length = 0.0;
-			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along > -0.5 && Along < Length + 0.5 && Side < Pad.HalfWidth + 1.0) { OutKind = Pad.Kind; OutVar = 0; }
+			if (!Pad.bCut && PadCoords(Pad, X, Y, Along, Side, Length) && Along > -0.5 && Along < Length + 0.5 && Side < Pad.HalfWidth + (Pad.bDeck ? 0.0 : 1.0)) { OutKind = Pad.Kind; OutVar = 0; }
 		}
 		return;
 	}

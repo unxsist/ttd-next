@@ -107,6 +107,7 @@ private:
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
 	bool LoadContent(bool bFitToSidecars);
 	void BuildBoreDarkness();
+	void PaveRoadBridges();
 	bool EvaluateShot(double Time, FWbCamPose& Out);
 	void WriteReport() const;
 

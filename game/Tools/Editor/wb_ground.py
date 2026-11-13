@@ -954,7 +954,8 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     import unreal
     from content_lib import F1, F3, MAT, MP, TEX, Graph, import_texture
     S = unreal.MaterialSamplerType
-    g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False)
+    # rail (site fit): the land's material is also put on a road bridge's carriageway (an instanced, Nanite mesh), so the lane runs over it
+    g = Graph(MAT, "M_Terrain", tangent_space_normal=False, used_with_static_lighting=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     black = unreal.load_asset("/Engine/EngineResources/Black")
     wx = import_texture(os.path.normpath(os.path.join(weather_dir, "packed", "wx_macro.png")), f"{TEX}/Weather", "T_wx_macro", "mask")
     nodes = {

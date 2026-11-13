@@ -191,6 +191,11 @@ will and films them). Where the build adds to or departs from the text above:
 - **The washing** (`prop_life_washing_a`) is animated the same way and exports to `life/` like
   every vertex-animated asset, though its id says `prop_`. It hangs on the static
   `prop_life_clothesline_bare` (category `prop`) and shares its origin.
+- **Second pass, same evening** (same ids, same files): the dog `sit`s and the hen has an `idle`;
+  `animal_sheep_c` is a sheep lying down (one clip, `lie`), like the lying cows. The angler now
+  has a line and a float: his sidecar carries `water_below_m` (0.30), the height of his feet above
+  the water the float rides on, about 3 m out in front of him. Hair and cloth (manes, tails, skirts,
+  coat tails, the guard's flag) are baked into the same frames; nothing new for the engine to do.
 - **How the rig is made:** not a Blender armature. Each figure is an SDF sculpt whose parts are
   tagged with the bone that owns them; skin weights come from that ownership, smoothed over the
   mesh, and a small numpy skeleton (feet placed, legs solved by two-bone IK) poses it. The files

@@ -328,42 +328,53 @@ void finish_content(Content& content) {
     content.hash = h.finish();
 }
 
-ContentPtr load_content_dir(const char* dir, std::string* err) {
+namespace content_impl {
+
+struct ContentFile {
+    const char* name;
+    bool required;
+    bool (*load)(std::string_view, Content&, std::string*);
+};
+// Every content file, in the order they must be read: a later file may name what an earlier
+// one defines (the vehicles name their cargo). A new content file is added here and nowhere else.
+constexpr ContentFile kContentFiles[] = {
+    {"cargo.wbdata", false, load_cargo_text},
+    {"bridges.wbdata", false, load_bridges_text},
+    {"objects.wbreg", true, load_objects_text},
+    {"vehicles.wbveh", true, load_vehicles_text},
+};
+
+bool read_from_dir(void* user, const char* name, std::string& out) {
+    const std::string path = std::string(static_cast<const char*>(user)) + "/" + name;
+    return read_file(path.c_str(), out);
+}
+
+} // namespace content_impl
+
+int content_file_count() { return static_cast<int>(sizeof(content_impl::kContentFiles) / sizeof(content_impl::kContentFiles[0])); }
+const char* content_file_name(int index) { return index >= 0 && index < content_file_count() ? content_impl::kContentFiles[index].name : ""; }
+
+ContentPtr load_content(ContentReadFn read, void* user, std::string* err) {
     auto content = std::make_shared<Content>();
-    std::string path;
     std::string text;
-    // Cargo and bridge kinds are optional (older content has neither); cargo comes before the
-    // vehicles, which name what they carry.
-    path = std::string(dir) + "/cargo.wbdata";
-    if (read_file(path.c_str(), text) && !load_cargo_text(text, *content, err)) {
-        if (err != nullptr) *err = path + ": " + *err;
-        return nullptr;
-    }
-    path = std::string(dir) + "/bridges.wbdata";
-    if (read_file(path.c_str(), text) && !load_bridges_text(text, *content, err)) {
-        if (err != nullptr) *err = path + ": " + *err;
-        return nullptr;
-    }
-    path = std::string(dir) + "/objects.wbreg";
-    if (!read_file(path.c_str(), text)) {
-        text_error(err, 0, "cannot read " + path);
-        return nullptr;
-    }
-    if (!load_objects_text(text, *content, err)) {
-        if (err != nullptr) *err = path + ": " + *err;
-        return nullptr;
-    }
-    path = std::string(dir) + "/vehicles.wbveh";
-    if (!read_file(path.c_str(), text)) {
-        text_error(err, 0, "cannot read " + path);
-        return nullptr;
-    }
-    if (!load_vehicles_text(text, *content, err)) {
-        if (err != nullptr) *err = path + ": " + *err;
-        return nullptr;
+    for (const content_impl::ContentFile& f : content_impl::kContentFiles) {
+        text.clear();
+        if (!read(user, f.name, text)) {
+            if (!f.required) continue;
+            text_error(err, 0, std::string("cannot read ") + f.name);
+            return nullptr;
+        }
+        if (!f.load(text, *content, err)) {
+            if (err != nullptr) *err = std::string(f.name) + ": " + *err;
+            return nullptr;
+        }
     }
     finish_content(*content);
     return content;
+}
+
+ContentPtr load_content_dir(const char* dir, std::string* err) {
+    return load_content(content_impl::read_from_dir, const_cast<char*>(dir), err);
 }
 
 } // namespace wb

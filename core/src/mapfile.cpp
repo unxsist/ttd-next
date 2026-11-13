@@ -53,6 +53,25 @@ int hex_digit(char c) {
     return -1;
 }
 
+const char* const kFormationNames[6] = {"none", "flat", "rise_n", "rise_e", "rise_s", "rise_w"};
+const char* const kEdgeNames[4] = {"s", "e", "n", "w"};
+
+// The formation track gets from the M1 commands: it lies on the land as it is.
+bool land_formation_of(const Map& m, i32 x, i32 y, u8& formation, i32& level) {
+    const TileSlope sl = m.slope(x, y);
+    level = sl.low;
+    switch (sl.kind) {
+    case SlopeKind::Flat: formation = kFormFlat; return true;
+    case SlopeKind::RampN: formation = kFormRiseN; return true;
+    case SlopeKind::RampE: formation = kFormRiseE; return true;
+    case SlopeKind::RampS: formation = kFormRiseS; return true;
+    case SlopeKind::RampW: formation = kFormRiseW; return true;
+    default: break;
+    }
+    formation = kFormFlat;
+    return false;
+}
+
 enum class Section { None, Heights, Ground, GroundVar, Backdrop, BackdropCover };
 
 struct Loader {
@@ -63,7 +82,12 @@ struct Loader {
     bool fail(std::string_view message) const { return text_error(err, line_no, message); }
 
     bool run(const Command& c, u32* id = nullptr) {
+        // What a map contains was not paid for by anyone: its building is free and unbooked.
+        Company& co = w.companies[c.company < kMaxCompanies ? c.company : 0];
+        const bool limited = !co.unlimited;
+        co.unlimited = true;
         const CmdResult r = w.execute(c);
+        if (limited) co.unlimited = false;
         if (!r.ok()) {
             std::string msg = cmd_name(c.type);
             msg += ": ";
@@ -264,6 +288,12 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 if (ln.size() > 6 && !axis_from(ln[6], axis)) return ld.fail("bad axis");
                 if (!ld.run(k == "bridge" ? cmd::build_bridge(a[0], a[1], a[2], a[3], a[4], axis) : cmd::build_tunnel(a[0], a[1], a[2], a[3], a[4], axis)))
                     return false;
+                if (k == "bridge" && ln.size() > 7) {
+                    const int kind = content->find_bridge(ln[7]);
+                    if (kind < 0) return ld.fail("unknown bridge kind");
+                    for (i32 y = min_of(a[1], a[3]); y <= max_of(a[1], a[3]); ++y)
+                        for (i32 x = min_of(a[0], a[2]); x <= max_of(a[0], a[2]); ++x) world.map.tile(x, y).bridge_kind = static_cast<u8>(kind);
+                }
             }
         } else if (k == "object") {
             const int type = content->find_object(ln[1]);
@@ -283,8 +313,67 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             i32 x = 0;
             i32 y = 0;
             i32 mask = 0;
-            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || !pieces_from(ln[3], mask)) return ld.fail("track needs: x y pieces (ns, ew, ne, se, sw, nw joined by +)");
-            if (!ld.run(cmd::build_track(x, y, mask))) return false;
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || !pieces_from(ln[3], mask)) return ld.fail("track needs: x y pieces (ns, ew, ne, se, sw, nw joined by +) [formation level]");
+            if (ln.size() > 4) {
+                // On a formation of its own (a bank or a cutting): the land does not say where the track lies.
+                i32 formation = 0;
+                i32 level = 0;
+                for (int i = 1; i < 6; ++i)
+                    if (ln[4] == kFormationNames[i]) formation = i;
+                if (formation == 0 || !parse_i32(ln[5], level)) return ld.fail("track formation must be flat, rise_n, rise_e, rise_s or rise_w, then its level");
+                std::vector<TrackItem> items;
+                for (int p = 0; p < kPieceCount; ++p) {
+                    if ((mask & (1 << p)) == 0) continue;
+                    TrackItem it;
+                    it.x = x;
+                    it.y = y;
+                    it.piece = static_cast<u8>(p);
+                    it.formation = static_cast<u8>(formation);
+                    it.level = static_cast<i8>(level);
+                    items.push_back(it);
+                }
+                if (!ld.run(cmd::lay_track(items))) return false;
+            } else if (!ld.run(cmd::build_track(x, y, mask))) {
+                return false;
+            }
+        } else if (k == "rules") {
+            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks or free");
+            if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
+        } else if (k == "town") {
+            i32 x = 0;
+            i32 y = 0;
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y)) return ld.fail("town needs: \"name\" centre-x centre-y");
+            if (!ld.run(cmd::create_town(x, y, ln[1]))) return false;
+        } else if (k == "depot") {
+            i32 x = 0;
+            i32 y = 0;
+            i32 level = 0;
+            i32 entry = -1;
+            for (int i = 0; i < 4; ++i)
+                if (ln[3] == kEdgeNames[i]) entry = i;
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || entry < 0 || !parse_i32(ln[4], level)) return ld.fail("depot needs: x y s|e|n|w level [\"name\"]");
+            u32 id = kNoId;
+            if (!ld.run(cmd::build_depot(x, y, static_cast<Edge>(entry), level), &id)) return false;
+            if (ln.size() > 5 && !ld.run(cmd::set_name(5, id, ln[5]))) return false;
+        } else if (k == "stationref") {
+            i32 n = 0;
+            i32 x = 0;
+            i32 y = 0;
+            if (!parse_i32(ln[1], n) || n < 1 || n > static_cast<i32>(station_ids.size()) || !station_built[static_cast<std::size_t>(n - 1)]) return ld.fail("stationref refers to an unknown station number");
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !world.map.has_tile(x, y)) return ld.fail("stationref needs: station x y");
+            Station* st = world.stations.get(station_ids[static_cast<std::size_t>(n - 1)]);
+            if (st == nullptr || world.map.tile(x, y).station != pool_index(station_ids[static_cast<std::size_t>(n - 1)]) + 1) return ld.fail("stationref names a tile that is not the station's");
+            st->ref_tile = world.map.tile_index(x, y);
+        } else if (k == "consist") {
+            i32 n = 0;
+            if (!parse_i32(ln[1], n) || n < 1 || n > static_cast<i32>(line_ids.size())) return ld.fail("consist refers to an unknown line number");
+            std::vector<i32> types;
+            for (std::size_t i = 2; i < ln.size(); ++i) {
+                const int vt = content->find_vehicle(ln[i]);
+                if (vt < 0) return ld.fail("unknown vehicle id");
+                types.push_back(vt);
+            }
+            if (!ld.run(cmd::line_set_consist(line_ids[static_cast<std::size_t>(n - 1)], types))) return false;
         } else if (k == "station") {
             station_ids.push_back(kNoId);
             station_built.push_back(false);
@@ -305,7 +394,28 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             else if (sd != "none") return ld.fail("platform sides must be none, a, b or ab");
             const std::size_t si = static_cast<std::size_t>(n - 1);
             u32 id = kNoId;
-            if (!ld.run(cmd::build_station(x, y, axis, length, sides, station_ids[si]), &id)) return false;
+            // Along track on a bank or in a cutting the platform takes the track's level.
+            bool on_land = true;
+            for (i32 i = 0; i < length && on_land; ++i) {
+                const i32 tx = x + (axis == kAxisEW ? i : 0);
+                const i32 ty = y + (axis == kAxisNS ? i : 0);
+                if (!world.map.has_tile(tx, ty)) break;
+                const Tile& t = world.map.tile(tx, ty);
+                u8 formation = kFormFlat;
+                i32 level = 0;
+                const bool even = land_formation_of(world.map, tx, ty, formation, level);
+                on_land = t.formation == kFormNone ? even : (even && t.formation == formation && t.formation_level == level);
+            }
+            if (on_land) {
+                if (!ld.run(cmd::build_station(x, y, axis, length, sides, station_ids[si]), &id)) return false;
+            } else {
+                const Tile& t0 = world.map.tile(x, y);
+                if (!ld.run(cmd::build_platform(x, y, static_cast<Axis>(axis), length, t0.formation_level, station_ids[si]), &id)) return false;
+                for (i32 i = 0; i < length; ++i) {
+                    Tile& t = world.map.tile(x + (axis == kAxisEW ? i : 0), y + (axis == kAxisNS ? i : 0));
+                    t.flags = static_cast<u8>((t.flags & ~(kTilePlatformA | kTilePlatformB)) | sides);
+                }
+            }
             if (!station_built[si]) {
                 station_ids[si] = id;
                 station_built[si] = true;
@@ -491,19 +601,47 @@ void map_save_text(const World& world, std::string& out) {
         }
     }
 
+    if (world.signalling != 0) out += "\n# With no signals the track from one station to the next is one block.\nrules station_blocks\n";
+
     out += "\n# track x y pieces\n";
     for (i32 y = 0; y < h; ++y) {
         for (i32 x = 0; x < w; ++x) {
             const Tile& t = m.tile(x, y);
-            if (t.track == 0) continue;
+            if (t.track == 0 || t.depot != 0) continue;
             out += "track ";
             append_int(out, x);
             out += " ";
             append_int(out, y);
             out += " ";
             append_pieces(out, t.track);
+            u8 formation = kFormFlat;
+            i32 level = 0;
+            if (!land_formation_of(m, x, y, formation, level) || formation != t.formation || level != t.formation_level) {
+                out += " ";
+                out += kFormationNames[t.formation < 6 ? t.formation : 0];
+                out += " ";
+                append_int(out, t.formation_level);
+            }
             out += "\n";
         }
+    }
+    bool depot_header = false;
+    for (u32 i = 0; i < world.depots.slot_count(); ++i) {
+        if (!world.depots.alive_at(i)) continue;
+        const Depot& d = world.depots.at(i);
+        if (!depot_header) out += "\n# depot x y s|e|n|w level \"name\"   (the side its track leaves by)\n";
+        depot_header = true;
+        out += "depot ";
+        append_int(out, m.tile_x(d.tile));
+        out += " ";
+        append_int(out, m.tile_y(d.tile));
+        out += " ";
+        out += kEdgeNames[d.entry & 3];
+        out += " ";
+        append_int(out, m.tile_at(d.tile).formation_level);
+        out += " ";
+        append_quoted(out, d.name);
+        out += "\n";
     }
     for (int pass = 0; pass < 2; ++pass) {
         // Maximal rows of bridge (pass 0) or tunnel (pass 1) tiles with one axis and level.
@@ -518,7 +656,7 @@ void map_save_text(const World& world, std::string& out) {
                 const auto same = [&](i32 tx, i32 ty) {
                     if (!m.has_tile(tx, ty)) return false;
                     const Tile& o = m.tile(tx, ty);
-                    return pass == 0 ? (o.bridge == axis && o.bridge_level == level) : (o.tunnel == axis && o.tunnel_level == level);
+                    return pass == 0 ? (o.bridge == axis && o.bridge_level == level && o.bridge_kind == t.bridge_kind) : (o.tunnel == axis && o.tunnel_level == level);
                 };
                 if (same(x - dx, y - dy)) continue;
                 i32 n = 1;
@@ -533,7 +671,12 @@ void map_save_text(const World& world, std::string& out) {
                 append_int(out, y + dy * (n - 1));
                 out += " ";
                 append_int(out, level);
-                out += axis == kAxisNS ? " ns\n" : " ew\n";
+                out += axis == kAxisNS ? " ns" : " ew";
+                if (pass == 0 && t.bridge_kind != 0 && t.bridge_kind < world.content->bridges.size()) {
+                    out += " ";
+                    out += world.content->bridges[t.bridge_kind].id;
+                }
+                out += "\n";
             }
         }
     }
@@ -574,6 +717,15 @@ void map_save_text(const World& world, std::string& out) {
                 start += n;
             }
         }
+        if (!runs.empty() && st.ref_tile != runs[0].first_tile) { // where distances are measured from
+            out += "stationref ";
+            append_int(out, station_number[i]);
+            out += " ";
+            append_int(out, m.tile_x(st.ref_tile));
+            out += " ";
+            append_int(out, m.tile_y(st.ref_tile));
+            out += "\n";
+        }
     }
 
     out += "\n# line \"name\" speed-limit-mm/s, then: stop line-number station-number platform dwell-ticks\n";
@@ -600,6 +752,15 @@ void map_save_text(const World& world, std::string& out) {
             append_int(out, s.dwell_ticks);
             out += "\n";
         }
+        if (!l.consist.empty()) {
+            out += "consist ";
+            append_int(out, line_number[i]);
+            for (const u16 v : l.consist) {
+                out += " ";
+                out += world.content->vehicles[v].id;
+            }
+            out += "\n";
+        }
     }
 
     out += "\n# train line-number x y layer piece fwd|rev head-offset-mm vehicles (front first)\n";
@@ -624,6 +785,21 @@ void map_save_text(const World& world, std::string& out) {
             out += " ";
             out += world.content->vehicles[v].id;
         }
+        out += "\n";
+    }
+
+    bool town_header = false;
+    for (u32 i = 0; i < world.towns.slot_count(); ++i) {
+        if (!world.towns.alive_at(i)) continue;
+        const Town& town = world.towns.at(i);
+        if (!town_header) out += "\n# town \"name\" centre-x centre-y   (before the objects: a house joins the nearest town)\n";
+        town_header = true;
+        out += "town ";
+        append_quoted(out, town.name);
+        out += " ";
+        append_int(out, town.cx);
+        out += " ";
+        append_int(out, town.cy);
         out += "\n";
     }
 

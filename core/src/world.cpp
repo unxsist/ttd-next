@@ -73,7 +73,7 @@ void World::rebuild_derived() {
     for (u32 i = 0; i < trains.slot_count(); ++i) {
         if (!trains.alive_at(i)) continue;
         Train& t = trains.at(i);
-        t.spec = make_spec(t.vehicles);
+        train_refresh_spec(*this, t);
         if (t.state == TrainState::Limbo) continue;
         for (u32 k = t.tail_idx; k <= t.res_idx && k < t.path.size(); ++k) res.try_reserve(t.path[k].ref, i);
     }
@@ -143,6 +143,8 @@ CmdResult World::validate(const Command& c) const {
 Plan World::plan(const Command& c) const {
     // Until a command has a planner of its own, its plan is its validation: the cost, or the
     // one problem found.
+    if (c.company < kMaxCompanies && companies[c.company].active && build_handles(c.type))
+        return build_command(const_cast<World&>(*this), c, false);
     Plan p;
     const CmdResult r = validate(c);
     p.cost = r.cost;
@@ -174,6 +176,7 @@ void World::step() {
         queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(due));
         for (const Command& c : batch) execute(c);
     }
+    economy_step(*this);
     const u32 n = trains.slot_count();
     for (u32 i = 0; i < n; ++i)
         if (trains.alive_at(i)) train_step(*this, i);
@@ -213,6 +216,175 @@ void load_command(Reader& r, Command& c) {
     for (i32& v : c.ext) v = r.get_i32();
 }
 
+void save_pair(Writer& w, const MoneyPair& p) {
+    w.put_i64(p.income);
+    w.put_i64(p.cost);
+}
+void load_pair(Reader& r, MoneyPair& p) {
+    p.income = r.get_i64();
+    p.cost = r.get_i64();
+}
+void save_books(Writer& w, const Books& b) {
+    w.put_i64(b.income);
+    w.put_i64(b.construction);
+    w.put_i64(b.vehicles);
+    w.put_i64(b.running);
+    w.put_i64(b.upkeep);
+}
+void load_books(Reader& r, Books& b) {
+    b.income = r.get_i64();
+    b.construction = r.get_i64();
+    b.vehicles = r.get_i64();
+    b.running = r.get_i64();
+    b.upkeep = r.get_i64();
+}
+void save_town_month(Writer& w, const TownMonth& m) {
+    w.put_u32(m.passengers_offered);
+    w.put_u32(m.passengers_carried);
+    w.put_u32(m.mail_offered);
+    w.put_u32(m.mail_carried);
+}
+void load_town_month(Reader& r, TownMonth& m) {
+    m.passengers_offered = r.get_u32();
+    m.passengers_carried = r.get_u32();
+    m.mail_offered = r.get_u32();
+    m.mail_carried = r.get_u32();
+}
+
+void save_station(Writer& ww, const Station& s) {
+    ww.put_str(s.name);
+    ww.put_u8(s.owner);
+    ww.put_u32(static_cast<u32>(s.tiles.size()));
+    for (const u32 ti : s.tiles) ww.put_u32(ti);
+    ww.put_u32(s.ref_tile);
+    ww.put_u32(s.town);
+    for (const StationCargo& c : s.cargo) {
+        ww.put_u8(static_cast<u8>((c.active ? 1 : 0) | (c.accepted ? 2 : 0)));
+        ww.put_u16(c.accept_points);
+        ww.put_u32(c.waiting);
+        ww.put_i32(c.rating);
+        ww.put_u32(c.since);
+        ww.put_u32(c.served_tick);
+        ww.put_u16(c.carry);
+        ww.put_i32(c.last_speed_mm_s);
+        ww.put_u32(c.loaded_month);
+        ww.put_u32(c.loaded_last);
+        ww.put_u32(c.delivered_month);
+        ww.put_u32(c.delivered_last);
+        ww.put_u32(c.lost_month);
+        ww.put_u32(c.lost_last);
+    }
+}
+void load_station(Reader& rr, Station& s) {
+    s.name = rr.get_str();
+    s.owner = rr.get_u8();
+    s.tiles.resize(rr.get_count(4));
+    for (u32& ti : s.tiles) ti = rr.get_u32();
+    s.ref_tile = rr.get_u32();
+    s.town = rr.get_u32();
+    for (StationCargo& c : s.cargo) {
+        const u8 bits = rr.get_u8();
+        c.active = (bits & 1) != 0;
+        c.accepted = (bits & 2) != 0;
+        c.accept_points = rr.get_u16();
+        c.waiting = rr.get_u32();
+        c.rating = rr.get_i32();
+        c.since = rr.get_u32();
+        c.served_tick = rr.get_u32();
+        c.carry = rr.get_u16();
+        c.last_speed_mm_s = rr.get_i32();
+        c.loaded_month = rr.get_u32();
+        c.loaded_last = rr.get_u32();
+        c.delivered_month = rr.get_u32();
+        c.delivered_last = rr.get_u32();
+        c.lost_month = rr.get_u32();
+        c.lost_last = rr.get_u32();
+    }
+}
+
+void save_line(Writer& ww, const Line& l) {
+    ww.put_str(l.name);
+    ww.put_u8(l.owner);
+    ww.put_i32(l.speed_limit_mm_s);
+    ww.put_u32(static_cast<u32>(l.stops.size()));
+    for (const LineStop& s : l.stops) {
+        ww.put_u32(s.station);
+        ww.put_u16(s.platform);
+        ww.put_u32(s.dwell_ticks);
+    }
+    ww.put_u32(static_cast<u32>(l.consist.size()));
+    for (const u16 v : l.consist) ww.put_u16(v);
+    save_pair(ww, l.month);
+    save_pair(ww, l.last_month);
+    for (const u32 v : l.carried_month) ww.put_u32(v);
+    for (const u32 v : l.carried_last) ww.put_u32(v);
+}
+void load_line(Reader& rr, Line& l) {
+    l.name = rr.get_str();
+    l.owner = rr.get_u8();
+    l.speed_limit_mm_s = rr.get_i32();
+    l.stops.resize(rr.get_count(10));
+    for (LineStop& s : l.stops) {
+        s.station = rr.get_u32();
+        s.platform = rr.get_u16();
+        s.dwell_ticks = rr.get_u32();
+    }
+    l.consist.resize(rr.get_count(2));
+    for (u16& v : l.consist) v = rr.get_u16();
+    load_pair(rr, l.month);
+    load_pair(rr, l.last_month);
+    for (u32& v : l.carried_month) v = rr.get_u32();
+    for (u32& v : l.carried_last) v = rr.get_u32();
+}
+
+void save_town(Writer& ww, const Town& t) {
+    ww.put_str(t.name);
+    ww.put_i32(t.cx);
+    ww.put_i32(t.cy);
+    ww.put_u32(static_cast<u32>(t.houses.size()));
+    for (const House& h : t.houses) {
+        ww.put_u32(h.object);
+        ww.put_u32(h.tile);
+        ww.put_u16(h.population);
+        ww.put_u16(h.rem_passengers);
+        ww.put_u16(h.rem_mail);
+    }
+    ww.put_u32(t.population);
+    save_town_month(ww, t.month);
+    save_town_month(ww, t.last_month);
+    ww.put_bool(t.visited);
+}
+void load_town(Reader& rr, Town& t) {
+    t.name = rr.get_str();
+    t.cx = rr.get_i32();
+    t.cy = rr.get_i32();
+    t.houses.resize(rr.get_count(14));
+    for (House& h : t.houses) {
+        h.object = rr.get_u32();
+        h.tile = rr.get_u32();
+        h.population = rr.get_u16();
+        h.rem_passengers = rr.get_u16();
+        h.rem_mail = rr.get_u16();
+    }
+    t.population = rr.get_u32();
+    load_town_month(rr, t.month);
+    load_town_month(rr, t.last_month);
+    t.visited = rr.get_bool();
+}
+
+void save_depot(Writer& ww, const Depot& d) {
+    ww.put_str(d.name);
+    ww.put_u8(d.owner);
+    ww.put_u32(d.tile);
+    ww.put_u8(d.entry);
+}
+void load_depot(Reader& rr, Depot& d) {
+    d.name = rr.get_str();
+    d.owner = rr.get_u8();
+    d.tile = rr.get_u32();
+    d.entry = static_cast<u8>(rr.get_u8() & 3u);
+}
+
 void save_train(Writer& w, const Train& t) {
     w.put_u8(t.owner);
     w.put_u8(static_cast<u8>(t.state));
@@ -245,6 +417,27 @@ void save_train(Writer& w, const Train& t) {
     w.put_u32(t.last_station);
     w.put_u32(t.dwell_left);
     w.put_u32(t.retry_in);
+    w.put_u32(static_cast<u32>(t.vflags.size()));
+    w.put_bytes(t.vflags.data(), t.vflags.size());
+    w.put_u32(static_cast<u32>(t.cargo.size()));
+    for (const CargoLoad& l : t.cargo) {
+        w.put_u8(l.vehicle);
+        w.put_u8(l.cargo);
+        w.put_u16(l.amount);
+        w.put_u32(l.origin_station);
+        w.put_u32(l.origin_tile);
+        w.put_u32(l.loaded_tick);
+    }
+    w.put_u32(t.depot);
+    w.put_u8(static_cast<u8>(t.reason));
+    w.put_u32(t.blocked_by);
+    w.put_u32(t.turn_left);
+    w.put_u32(t.stood);
+    w.put_u8(static_cast<u8>((t.loaded_last_step ? 1 : 0) | (t.emerging ? 2 : 0) | (t.at_stop ? 4 : 0) | (t.auto_dwell ? 8 : 0) |
+                             (t.turned ? 16 : 0) | (t.claimed ? 32 : 0)));
+    save_pair(w, t.month);
+    save_pair(w, t.last_month);
+    w.put_i64(t.income_total);
 }
 
 void load_train(Reader& r, Train& t) {
@@ -279,9 +472,37 @@ void load_train(Reader& r, Train& t) {
     t.last_station = r.get_u32();
     t.dwell_left = r.get_u32();
     t.retry_in = r.get_u32();
+    t.vflags.resize(r.get_count(1));
+    r.get_bytes(t.vflags.data(), t.vflags.size());
+    t.cargo.resize(r.get_count(16));
+    for (CargoLoad& l : t.cargo) {
+        l.vehicle = r.get_u8();
+        l.cargo = r.get_u8();
+        l.amount = r.get_u16();
+        l.origin_station = r.get_u32();
+        l.origin_tile = r.get_u32();
+        l.loaded_tick = r.get_u32();
+        if (l.cargo >= kMaxCargo) r.fail();
+    }
+    t.depot = r.get_u32();
+    t.reason = static_cast<WaitReason>(r.get_u8());
+    t.blocked_by = r.get_u32();
+    t.turn_left = r.get_u32();
+    t.stood = r.get_u32();
+    const u8 bits = r.get_u8();
+    t.loaded_last_step = (bits & 1) != 0;
+    t.emerging = (bits & 2) != 0;
+    t.at_stop = (bits & 4) != 0;
+    t.auto_dwell = (bits & 8) != 0;
+    t.turned = (bits & 16) != 0;
+    t.claimed = (bits & 32) != 0;
+    load_pair(r, t.month);
+    load_pair(r, t.last_month);
+    t.income_total = r.get_i64();
+    if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);
     // Reject states that would index outside the path.
     const u32 n = static_cast<u32>(t.path.size());
-    if (t.state != TrainState::Limbo) {
+    if (t.state != TrainState::Limbo && t.state != TrainState::InDepot) {
         if (n == 0 || t.head_idx >= n || t.tail_idx > t.head_idx || t.res_idx < t.head_idx || t.res_idx >= n ||
             t.leg_count > 2)
             r.fail();
@@ -302,29 +523,21 @@ void World::save(Writer& w) const {
     w.put_u32(cal.den);
     w.put_bool(cal.frozen);
     map.save(w);
-    stations.save(w, [](Writer& ww, const Station& s) {
-        ww.put_str(s.name);
-        ww.put_u8(s.owner);
-        ww.put_u32(static_cast<u32>(s.tiles.size()));
-        for (const u32 ti : s.tiles) ww.put_u32(ti);
-    });
-    lines.save(w, [](Writer& ww, const Line& l) {
-        ww.put_str(l.name);
-        ww.put_u8(l.owner);
-        ww.put_i32(l.speed_limit_mm_s);
-        ww.put_u32(static_cast<u32>(l.stops.size()));
-        for (const LineStop& s : l.stops) {
-            ww.put_u32(s.station);
-            ww.put_u16(s.platform);
-            ww.put_u32(s.dwell_ticks);
-        }
-    });
+    stations.save(w, world_impl::save_station);
+    lines.save(w, world_impl::save_line);
     trains.save(w, world_impl::save_train);
+    towns.save(w, world_impl::save_town);
+    depots.save(w, world_impl::save_depot);
+    w.put_u8(signalling);
     for (const Company& c : companies) {
         w.put_str(c.name);
         w.put_i64(c.money);
         w.put_bool(c.active);
         w.put_bool(c.unlimited);
+        world_impl::save_books(w, c.month);
+        world_impl::save_books(w, c.last_month);
+        world_impl::save_books(w, c.total);
+        w.put_i64(c.upkeep_carry);
     }
     w.put_u32(static_cast<u32>(queue.size()));
     for (const Command& c : queue) world_impl::save_command(w, c);
@@ -349,6 +562,12 @@ void World::save_snapshot(std::vector<u8>& out) const {
     for (std::size_t i = 0; i < no; ++i) w.put_str(content->objects[i].id);
     w.put_u32(static_cast<u32>(nv));
     for (std::size_t i = 0; i < nv; ++i) w.put_str(content->vehicles[i].id);
+    const std::size_t nc = content != nullptr ? content->cargo.size() : 0;
+    const std::size_t nb = content != nullptr ? content->bridges.size() : 0;
+    w.put_u32(static_cast<u32>(nc));
+    for (std::size_t i = 0; i < nc; ++i) w.put_str(content->cargo[i].id);
+    w.put_u32(static_cast<u32>(nb));
+    for (std::size_t i = 0; i < nb; ++i) w.put_str(content->bridges[i].id);
     save(w);
 }
 
@@ -372,6 +591,14 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         m = static_cast<u16>(idx);
     }
 
+    // Cargo and bridge kinds are indexed all over the state: they must be the same list.
+    const u32 cargo_count = r.get_count(4);
+    for (u32 i = 0; i < cargo_count; ++i)
+        if (i >= content_in->cargo.size() || content_in->cargo[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other cargo types");
+    const u32 bridge_count = r.get_count(4);
+    for (u32 i = 0; i < bridge_count; ++i)
+        if (i >= content_in->bridges.size() || content_in->bridges[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other bridge kinds");
+
     World tmp;
     tmp.content = content_in;
     r.get_u64(); // content hash at save time; indices are remapped below instead
@@ -384,29 +611,21 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.cal.frozen = r.get_bool();
     if (!r.ok() || tmp.cal.den == 0 || tmp.cal.num >= tmp.cal.den) return text_error(err, 0, "snapshot is damaged (calendar)");
     if (!tmp.map.load(r)) return text_error(err, 0, "snapshot is damaged (map)");
-    tmp.stations.load(r, [](Reader& rr, Station& s) {
-        s.name = rr.get_str();
-        s.owner = rr.get_u8();
-        s.tiles.resize(rr.get_count(4));
-        for (u32& ti : s.tiles) ti = rr.get_u32();
-    });
-    tmp.lines.load(r, [](Reader& rr, Line& l) {
-        l.name = rr.get_str();
-        l.owner = rr.get_u8();
-        l.speed_limit_mm_s = rr.get_i32();
-        l.stops.resize(rr.get_count(10));
-        for (LineStop& s : l.stops) {
-            s.station = rr.get_u32();
-            s.platform = rr.get_u16();
-            s.dwell_ticks = rr.get_u32();
-        }
-    });
+    tmp.stations.load(r, world_impl::load_station);
+    tmp.lines.load(r, world_impl::load_line);
     tmp.trains.load(r, world_impl::load_train);
+    tmp.towns.load(r, world_impl::load_town);
+    tmp.depots.load(r, world_impl::load_depot);
+    tmp.signalling = r.get_u8();
     for (Company& c : tmp.companies) {
         c.name = r.get_str();
         c.money = r.get_i64();
         c.active = r.get_bool();
         c.unlimited = r.get_bool();
+        world_impl::load_books(r, c.month);
+        world_impl::load_books(r, c.last_month);
+        world_impl::load_books(r, c.total);
+        c.upkeep_carry = r.get_i64();
     }
     tmp.queue.resize(r.get_count(66));
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
@@ -433,6 +652,24 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         if (!tmp.stations.alive_at(i)) continue;
         for (const u32 ti : tmp.stations.at(i).tiles)
             if (ti >= tiles) return text_error(err, 0, "snapshot is damaged (station tile)");
+        if (tmp.stations.at(i).ref_tile >= tiles) return text_error(err, 0, "snapshot is damaged (station tile)");
+    }
+    for (u32 i = 0; i < tmp.towns.slot_count(); ++i) {
+        if (!tmp.towns.alive_at(i)) continue;
+        for (const House& h : tmp.towns.at(i).houses)
+            if (h.tile >= tiles) return text_error(err, 0, "snapshot is damaged (house tile)");
+    }
+    for (u32 i = 0; i < tmp.depots.slot_count(); ++i)
+        if (tmp.depots.alive_at(i) && tmp.depots.at(i).tile >= tiles) return text_error(err, 0, "snapshot is damaged (depot tile)");
+    for (u32 ti = 0; ti < tiles; ++ti)
+        if (tmp.map.tile_at(ti).bridge_kind != 0 && tmp.map.tile_at(ti).bridge_kind >= content_in->bridges.size())
+            return text_error(err, 0, "snapshot is damaged (bridge kind)");
+    for (u32 i = 0; i < tmp.lines.slot_count(); ++i) {
+        if (!tmp.lines.alive_at(i)) continue;
+        for (u16& v : tmp.lines.at(i).consist) {
+            if (v >= vehicle_map.size()) return text_error(err, 0, "snapshot is damaged (vehicle type)");
+            v = vehicle_map[v];
+        }
     }
     for (u32 i = 0; i < tmp.trains.slot_count(); ++i) {
         if (!tmp.trains.alive_at(i)) continue;
@@ -443,6 +680,8 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         }
         for (const PathStep& s : t.path)
             if (!piece_present(tmp.map, s.ref)) return text_error(err, 0, "snapshot is damaged (train path)");
+        for (const CargoLoad& l : t.cargo)
+            if (l.origin_tile >= tiles || l.vehicle >= t.vehicles.size()) return text_error(err, 0, "snapshot is damaged (train cargo)");
     }
 
     std::vector<Command>* keep_log = log;

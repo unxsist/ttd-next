@@ -126,8 +126,17 @@ bool load_cargo_text(std::string_view text, Content& content, std::string* err);
 bool load_bridges_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
-// Convenience for tools and tests: loads <dir>/cargo.wbdata and <dir>/bridges.wbdata (both
-// optional), <dir>/objects.wbreg and <dir>/vehicles.wbveh.
+// The one way to load the game's content. The core knows which files there are and in which
+// order they must be read (content_file_name lists them); the caller only says how a file is
+// read: `read(user, name, out)` puts the text of content file `name` in `out` and returns
+// false when there is no such file. Use this from the game too (from a directory, a package
+// or memory), so that a content file added later cannot be forgotten.
+using ContentReadFn = bool (*)(void* user, const char* name, std::string& out);
+ContentPtr load_content(ContentReadFn read, void* user, std::string* err);
+int content_file_count();
+const char* content_file_name(int index); // "cargo.wbdata", "bridges.wbdata", "objects.wbreg", "vehicles.wbveh"
+
+// The same, from the files in directory `dir`.
 ContentPtr load_content_dir(const char* dir, std::string* err);
 
 } // namespace wb

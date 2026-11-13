@@ -77,7 +77,8 @@ enum Formation : u8 { kFormNone = 0, kFormFlat = 1, kFormRiseN = 2, kFormRiseE =
 // Height of a formation (levels) where it meets edge e of its tile. Track runs along the
 // rise, so only the low and the high edge matter; the side edges report the low level.
 constexpr i32 formation_edge_level(u8 formation, i32 level, Edge e) {
-    return (formation >= kFormRiseN && static_cast<Edge>((formation - kFormRiseN + 2) & 3) == e) ? level + 1 : level;
+    // RiseN, RiseE, RiseS, RiseW are 2..5; the edges are S 0, E 1, N 2, W 3.
+    return (formation >= kFormRiseN && static_cast<Edge>((2 - (formation - kFormRiseN)) & 3) == e) ? level + 1 : level;
 }
 // Height of a formation at a corner: 0 south-west, 1 south-east, 2 north-east, 3 north-west.
 constexpr i32 formation_corner_level(u8 formation, i32 level, int corner) {

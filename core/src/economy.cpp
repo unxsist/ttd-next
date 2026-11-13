@@ -1,0 +1,363 @@
+// Passengers and mail, what a station accepts and how well it is rated, loading and
+// unloading, payment, and the monthly books: docs/mechanics 06, 07, 08, 11 and 12 in the
+// simplest form that is still honest (docs/core/api.md, "Playing", lists what is left out).
+#include <vector>
+
+#include "sim_internal.h"
+#include "wb/balance.h"
+
+namespace wb {
+
+namespace economy_impl {
+
+using namespace balance;
+
+bool station_reaches(const Map& m, const Station& st, u32 tile) {
+    const i32 x = m.tile_x(tile);
+    const i32 y = m.tile_y(tile);
+    for (const u32 ti : st.tiles)
+        if (max_of(abs_of(m.tile_x(ti) - x), abs_of(m.tile_y(ti) - y)) <= kReachTiles) return true;
+    return false;
+}
+
+// `top` points up to x0, falling in a straight line to none at x1.
+i32 falling(i64 x, i64 x0, i64 x1, i32 top) {
+    if (x <= x0) return top;
+    if (x >= x1) return 0;
+    return static_cast<i32>(top * (x1 - x) / (x1 - x0));
+}
+
+i32 comfort_of(const Station& st) { return kComfortBase + kComfortPlatformTile * static_cast<i32>(st.tiles.size()); }
+
+void update_rating(World& w, u32 slot) {
+    Station& st = w.stations.at(slot);
+    const i32 comfort = comfort_of(st);
+    const std::size_t kinds = min_of<std::size_t>(w.content->cargo.size(), kMaxCargo);
+    for (std::size_t c = 0; c < kinds; ++c) {
+        StationCargo& sc = st.cargo[c];
+        if (!sc.active) continue;
+        const CargoType& ct = w.content->cargo[c];
+        sc.since = w.tick - sc.served_tick;
+        if (sc.since > static_cast<u32>(kLapseTicks)) { // nobody collects it any more
+            sc.active = false;
+            sc.lost_month += sc.waiting;
+            sc.waiting = 0;
+            sc.carry = 0;
+            continue;
+        }
+        // People give up and goods spoil when far more waits than the station is comfortable with.
+        const i64 over = max_of<i64>(0, static_cast<i64>(sc.waiting) - 2 * comfort);
+        i64 loss = (over + 7) / 8 + (sc.rating < 300 ? sc.waiting / 64 : 0);
+        loss = min_of<i64>(loss / 2, sc.waiting);
+        sc.waiting -= static_cast<u32>(loss);
+        sc.lost_month += static_cast<u32>(loss);
+
+        i32 target = 200;
+        target += falling(sc.since, ct.patience_ticks / 4, 2 * static_cast<i64>(ct.patience_ticks), 400);
+        target += falling(sc.waiting, comfort / 2, 2 * static_cast<i64>(comfort), 250);
+        if (sc.last_speed_mm_s > 0) {
+            const i64 expected = kExpectedSpeedMmS;
+            const i64 span = expected * 3 / 2;
+            target += static_cast<i32>(100 * clamp_of<i64>(2 * static_cast<i64>(sc.last_speed_mm_s) - expected, 0, span) / span);
+            target += 50; // vehicles do not age yet
+        }
+        target = clamp_of(target, static_cast<i32>(kRatingFloor), 1000);
+        sc.rating += clamp_of(target - sc.rating, -static_cast<i32>(kRatingStep), static_cast<i32>(kRatingStep));
+    }
+}
+
+// The houses of a town offer their passengers and mail to the best station in reach.
+void town_produce(World& w, u32 slot) {
+    Town& town = w.towns.at(slot);
+    const Map& m = w.map;
+    const i32 kinds[2] = {w.content->passengers, w.content->mail};
+    const i32 rates[2] = {kPaxRate, kMailRate};
+    // Only stations near the town can matter: gather them once.
+    std::vector<u32> candidates;
+    for (u32 s = 0; s < w.stations.slot_count(); ++s) {
+        if (!w.stations.alive_at(s)) continue;
+        const Station& st = w.stations.at(s);
+        bool collects = false;
+        for (int k = 0; k < 2; ++k)
+            collects = collects || (kinds[k] >= 0 && kinds[k] < kMaxCargo && st.cargo[kinds[k]].active);
+        if (collects) candidates.push_back(s);
+    }
+    for (House& h : town.houses) {
+        if (h.population == 0) continue;
+        for (int k = 0; k < 2; ++k) {
+            const i32 c = kinds[k];
+            if (c < 0 || c >= kMaxCargo) continue;
+            u16& rem = k == 0 ? h.rem_passengers : h.rem_mail;
+            const u32 sum = rem + static_cast<u32>(h.population) * static_cast<u32>(rates[k]) / 10u;
+            const u32 units = sum / 1000u;
+            rem = static_cast<u16>(sum % 1000u);
+            if (units == 0) continue;
+            (k == 0 ? town.month.passengers_offered : town.month.mail_offered) += units;
+            StationCargo* best = nullptr;
+            for (const u32 s : candidates) {
+                Station& st = w.stations.at(s);
+                StationCargo& sc = st.cargo[c];
+                if (!sc.active || !station_reaches(m, st, h.tile)) continue;
+                if (best == nullptr || sc.rating > best->rating) best = &sc;
+            }
+            if (best == nullptr) continue; // nobody collects it here
+            // The rating is the share that comes to the station; the rest stays at home.
+            const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
+            const u32 whole = milli / 1000u;
+            best->carry = static_cast<u16>(milli % 1000u);
+            best->waiting += whole;
+            (k == 0 ? town.month.passengers_carried : town.month.mail_carried) += whole;
+        }
+    }
+}
+
+int piece_count_of(u8 mask) {
+    int n = 0;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((mask & (1u << p)) != 0) ++n;
+    return n;
+}
+
+void charge(Company& co, i64 amount, i64 Books::*column) {
+    if (co.unlimited) return;
+    co.money -= amount;
+    co.month.*column += amount;
+    co.total.*column += amount;
+}
+
+// The first tick of an economy month: last month's running costs and upkeep, then the books roll over.
+void close_month(World& w) {
+    const u32 ended = w.tick / static_cast<u32>(kMonthTicks) - 1u;
+    for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+        if (!w.trains.alive_at(i)) continue;
+        Train& t = w.trains.at(i);
+        if (t.state != TrainState::Limbo && t.state != TrainState::InDepot && t.owner < kMaxCompanies) {
+            i64 year = 0;
+            for (const u16 v : t.vehicles) year += w.content->vehicles[v].running_cost;
+            const i64 cost = year / 12;
+            if (!w.companies[t.owner].unlimited) {
+                charge(w.companies[t.owner], cost, &Books::running);
+                t.month.cost += cost;
+                if (Line* line = w.lines.get(t.line)) line->month.cost += cost;
+            }
+        }
+        t.last_month = t.month;
+        t.month = MoneyPair();
+    }
+    i64 upkeep[kMaxCompanies] = {};
+    for (u32 ti = 0; ti < w.map.tile_count(); ++ti) {
+        const Tile& t = w.map.tile_at(ti);
+        if (t.owner >= kMaxCompanies) continue;
+        i64 year = 0;
+        const int pieces = piece_count_of(t.track);
+        year += pieces * kUpkeepPiece + (pieces > 1 ? (pieces - 1) * kUpkeepTurnout : 0);
+        if (t.bridge != kAxisNone) year += kUpkeepDeck;
+        if (t.tunnel != kAxisNone) year += kUpkeepBore;
+        if (t.station != 0) year += kUpkeepPlatformTile;
+        if (t.depot != 0) year += kUpkeepDepot;
+        upkeep[t.owner] += year;
+    }
+    for (int k = 0; k < kMaxCompanies; ++k) {
+        Company& co = w.companies[k];
+        if (!co.active) continue;
+        if (!co.unlimited) {
+            const i64 due = upkeep[k] + co.upkeep_carry;
+            co.upkeep_carry = due % 12;
+            charge(co, due / 12, &Books::upkeep);
+        }
+        world_event(w, EventType::MonthClosed, static_cast<u32>(k), ended, 0, 0, co.month.income - co.month.expenses());
+        co.last_month = co.month;
+        co.month = Books();
+    }
+    for (u32 i = 0; i < w.lines.slot_count(); ++i) {
+        if (!w.lines.alive_at(i)) continue;
+        Line& l = w.lines.at(i);
+        l.last_month = l.month;
+        l.month = MoneyPair();
+        for (int c = 0; c < kMaxCargo; ++c) {
+            l.carried_last[c] = l.carried_month[c];
+            l.carried_month[c] = 0;
+        }
+    }
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i)) continue;
+        for (StationCargo& sc : w.stations.at(i).cargo) {
+            sc.loaded_last = sc.loaded_month;
+            sc.delivered_last = sc.delivered_month;
+            sc.lost_last = sc.lost_month;
+            sc.loaded_month = 0;
+            sc.delivered_month = 0;
+            sc.lost_month = 0;
+        }
+    }
+    for (u32 i = 0; i < w.towns.slot_count(); ++i) {
+        if (!w.towns.alive_at(i)) continue;
+        Town& town = w.towns.at(i);
+        town.last_month = town.month;
+        town.month = TownMonth();
+    }
+}
+
+// What `n` units pay, carried from the tile where they boarded to this station.
+i64 payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit) {
+    const Map& m = w.map;
+    const i64 dx = static_cast<i64>(m.tile_x(origin_tile) - m.tile_x(dest_tile)) * kTileMm;
+    const i64 dy = static_cast<i64>(m.tile_y(origin_tile) - m.tile_y(dest_tile)) * kTileMm;
+    const i64 d_m = isqrt64(dx * dx + dy * dy) / 1000;
+    if (d_m < kMinPaidM) return 0;
+    i64 f = 1000;
+    if (static_cast<i64>(transit) > ct.fast_ticks) {
+        const i64 late = static_cast<i64>(transit) - ct.fast_ticks;
+        f = (ct.slow_ticks <= 0 || late >= ct.slow_ticks) ? ct.floor_permille : 1000 - (1000 - ct.floor_permille) * late / ct.slow_ticks;
+    }
+    return n * (d_m + ct.base_m) * ct.rate_milli / 1000 * f / 1000000;
+}
+
+} // namespace economy_impl
+
+void station_update_acceptance(World& w, u32 slot) {
+    using namespace economy_impl;
+    Station& st = w.stations.at(slot);
+    i64 points[2] = {0, 0};
+    for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
+        if (!w.towns.alive_at(ti)) continue;
+        for (const House& h : w.towns.at(ti).houses) {
+            if (!station_reaches(w.map, st, h.tile)) continue;
+            const MapObject* o = w.map.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& type = w.content->objects[o->type];
+            points[0] += type.accept_passengers;
+            points[1] += type.accept_mail;
+        }
+    }
+    const i32 kinds[2] = {w.content->passengers, w.content->mail};
+    for (int k = 0; k < 2; ++k) {
+        if (kinds[k] < 0 || kinds[k] >= kMaxCargo) continue;
+        StationCargo& sc = st.cargo[kinds[k]];
+        sc.accept_points = static_cast<u16>(min_of<i64>(points[k], 65535));
+        sc.accepted = points[k] >= kAcceptMin;
+    }
+}
+
+void economy_step(World& w) {
+    using namespace economy_impl;
+    if (w.tick != 0 && w.tick % static_cast<u32>(kMonthTicks) == 0) close_month(w);
+    for (u32 s = 0; s < w.stations.slot_count(); ++s) {
+        if (!w.stations.alive_at(s) || (w.tick + 7u * s) % static_cast<u32>(kRatingPeriod) != 0) continue;
+        station_update_acceptance(w, s);
+        update_rating(w, s);
+    }
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s) || w.tick % static_cast<u32>(kGenPeriod) != (11u * s) % static_cast<u32>(kGenPeriod)) continue;
+        town_produce(w, s);
+    }
+}
+
+void train_refresh_spec(const World& w, Train& t) {
+    t.spec = w.make_spec(t.vehicles);
+    for (const CargoLoad& l : t.cargo)
+        if (l.cargo < w.content->cargo.size()) t.spec.mass_kg += static_cast<i64>(l.amount) * w.content->cargo[l.cargo].mass_kg;
+}
+
+// One loading step (a second) of a train standing at a platform: every vehicle sets down
+// what has arrived, then takes on what waits, up to its cargo's handling rate.
+void train_exchange(World& w, u32 index) {
+    using namespace economy_impl;
+    Train& t = w.trains.at(index);
+    t.loaded_last_step = false;
+    Station* st = w.stations.get(t.last_station);
+    if (st == nullptr || t.owner >= kMaxCompanies) return;
+    const u32 train_id = w.trains.id_at(index);
+    Company& co = w.companies[t.owner];
+    Line* line = w.lines.get(t.line);
+    i64 paid[kMaxCargo] = {};
+    u32 set_down[kMaxCargo] = {};
+    for (std::size_t vi = 0; vi < t.vehicles.size(); ++vi) {
+        const VehicleType& vt = w.content->vehicles[t.vehicles[vi]];
+        if (vt.cargo < 0 || vt.cargo >= kMaxCargo || vt.capacity <= 0) continue;
+        const u8 c = static_cast<u8>(vt.cargo);
+        const CargoType& ct = w.content->cargo[c];
+        StationCargo& sc = st->cargo[c];
+        sc.active = true;
+        sc.served_tick = w.tick;
+        i64 budget = max_of(ct.handling, 1);
+        i64 aboard = 0;
+        for (std::size_t k = 0; k < t.cargo.size() && budget > 0;) {
+            CargoLoad& load = t.cargo[k];
+            if (load.vehicle != vi || load.cargo != c) {
+                ++k;
+                continue;
+            }
+            if (load.origin_station == t.last_station || !sc.accepted) { // it rides on
+                aboard += load.amount;
+                ++k;
+                continue;
+            }
+            const i64 n = min_of<i64>(load.amount, budget);
+            paid[c] += payment(w, ct, n, load.origin_tile, st->ref_tile, w.tick - load.loaded_tick);
+            set_down[c] += static_cast<u32>(n);
+            budget -= n;
+            load.amount = static_cast<u16>(load.amount - n);
+            t.loaded_last_step = true;
+            if (load.amount == 0) {
+                t.cargo.erase(t.cargo.begin() + static_cast<std::ptrdiff_t>(k));
+            } else {
+                aboard += load.amount;
+                ++k;
+            }
+        }
+        // Count what the loop above did not reach.
+        aboard = 0;
+        for (const CargoLoad& load : t.cargo)
+            if (load.vehicle == vi) aboard += load.amount;
+        const i64 take = min_of(min_of<i64>(budget, vt.capacity - aboard), static_cast<i64>(sc.waiting));
+        if (take > 0) {
+            CargoLoad* into = nullptr;
+            for (CargoLoad& load : t.cargo)
+                if (load.vehicle == vi && load.cargo == c && load.origin_station == t.last_station) into = &load;
+            if (into == nullptr) {
+                CargoLoad fresh;
+                fresh.vehicle = static_cast<u8>(vi);
+                fresh.cargo = c;
+                fresh.origin_station = t.last_station;
+                fresh.origin_tile = st->ref_tile;
+                fresh.loaded_tick = w.tick;
+                t.cargo.push_back(fresh);
+                into = &t.cargo.back();
+            }
+            into->amount = static_cast<u16>(into->amount + take);
+            sc.waiting -= static_cast<u32>(take);
+            sc.loaded_month += static_cast<u32>(take);
+            sc.last_speed_mm_s = t.spec.max_speed_mm_s;
+            t.loaded_last_step = true;
+        }
+    }
+    for (u32 c = 0; c < kMaxCargo; ++c) {
+        if (set_down[c] == 0) continue;
+        st->cargo[c].delivered_month += set_down[c];
+        co.money += paid[c];
+        co.month.income += paid[c];
+        co.total.income += paid[c];
+        t.month.income += paid[c];
+        t.income_total += paid[c];
+        if (line != nullptr) {
+            line->month.income += paid[c];
+            line->carried_month[c] += set_down[c];
+        }
+        world_event(w, EventType::CargoDelivered, train_id, t.last_station, c, set_down[c], paid[c]);
+    }
+    train_refresh_spec(w, t);
+}
+
+// A train has come to a stand at a platform of this station.
+void train_called_at(World& w, u32 index, u32 station_id) {
+    Station* st = w.stations.get(station_id);
+    if (st == nullptr) return;
+    Town* town = w.towns.get(st->town);
+    if (town != nullptr && !town->visited) {
+        town->visited = true;
+        world_event(w, EventType::FirstTrainAtTown, w.trains.id_at(index), station_id, st->town);
+    }
+}
+
+} // namespace wb

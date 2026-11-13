@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "sim_internal.h"
+#include "wb/balance.h"
 
 namespace wb {
 
@@ -48,6 +49,240 @@ void trim_history(Train& t) {
     }
 }
 
+constexpr u32 kBlockRetryTicks = 30;   // station blocks: a waiting train looks again this often
+
+PieceRef depot_exit_ref(const Depot& d) {
+    const Piece piece = (d.entry == kEdgeN || d.entry == kEdgeS) ? kPieceNS : kPieceEW;
+    return make_ref(d.tile, kLayerSurface, piece, kPieceEndB[piece] == d.entry ? 0u : 1u);
+}
+
+// Station blocks: the whole way to the end of the next platform, or nothing. Path signals
+// (slice 2) will end the stretch at the next signal instead of the next platform.
+bool claim_leg(World& w, u32 index, u32& holder_out) {
+    Train& t = w.trains.at(index);
+    u32 last = t.legs[0].run_last;
+    for (u32 k = t.res_idx + 1; k <= last; ++k) {
+        const u32 holder = w.res.blocker(t.path[k].ref);
+        if (holder == index) { // it comes round to track it stands on itself: far enough
+            last = k - 1;
+            break;
+        }
+        if (holder != kNoId) {
+            holder_out = holder;
+            return false;
+        }
+    }
+    for (u32 k = t.res_idx + 1; k <= last; ++k) w.res.try_reserve(t.path[k].ref, index);
+    t.res_idx = max_of(t.res_idx, last);
+    t.claimed = true;
+    return true;
+}
+
+// Does the engine have to run round when the train changes direction? Not when the vehicle
+// at the other end has a cab that will then face forward.
+bool needs_run_round(const World& w, const Train& t) {
+    const std::size_t rear = t.vehicles.size() - 1;
+    const VehicleType& vt = w.content->vehicles[t.vehicles[rear]];
+    const bool rear_backwards = rear < t.vflags.size() && (t.vflags[rear] & 1) != 0;
+    return !(vt.cab == 2 || (vt.cab == 1 && rear_backwards));
+}
+
+// A standing train whose next stop lies behind it turns round: when no track leads there
+// ahead (forward_cost < 0), or when the way back is shorter even after what turning costs.
+bool try_turn(World& w, u32 index, i64 forward_cost) {
+    Train& t = w.trains.at(index);
+    if (t.turned || t.emerging || t.vehicles.empty() || t.speed_q != 0) return false;
+    const Line* line = w.lines.get(t.line);
+    if (line == nullptr || line->stops.empty()) return false;
+    u32 ti = 0;
+    i64 toff = 0;
+    tail_position(t, t.spec.length_mm, ti, toff);
+    const u16 stop = static_cast<u16>((t.leg_count > 0 ? t.legs[0].stop : t.next_stop) % line->stops.size());
+    const i64 back = route_cost(w, index, ref_reverse(t.path[ti].ref), line->stops[stop], nullptr);
+    if (back < 0) return false;
+    const bool run_round = needs_run_round(w, t);
+    const i64 total = back + balance::kReverseCostMm + (run_round ? balance::kRunRoundCostMm : 0);
+    if (forward_cost >= 0 && total >= forward_cost) return false;
+    train_reset_route(w, index);
+    t.next_stop = stop;
+    t.state = TrainState::Turning;
+    t.reason = WaitReason::Turning;
+    t.turn_left = static_cast<u32>(run_round ? balance::kRunRoundTicks : balance::kReverseTicks);
+    t.turned = true;
+    return true;
+}
+
+// The wait is over: the tail becomes the head. The train stands on exactly the same track.
+void finish_turn(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    u32 ti = 0;
+    i64 toff = 0;
+    tail_position(t, t.spec.length_mm, ti, toff);
+    for (u32 k = t.tail_idx; k < ti; ++k) w.res.release(t.path[k].ref, index);
+    for (u32 k = t.head_idx + 1; k <= t.res_idx && k < t.path.size(); ++k) w.res.release(t.path[k].ref, index);
+    // What lay ahead becomes the history behind the new tail (the renderer wants the curve there).
+    const u32 hi = min_of<u32>(t.head_idx + kHistorySteps, static_cast<u32>(t.path.size() - 1));
+    std::vector<PathStep> turned;
+    for (u32 k = hi + 1; k-- > ti;) {
+        PathStep step;
+        step.ref = ref_reverse(t.path[k].ref);
+        turned.push_back(step);
+    }
+    finish_path_steps(w.map, turned, 0, 0);
+    const u32 old_head = t.head_idx;
+    t.path.swap(turned);
+    t.tail_idx = hi - old_head;
+    t.head_idx = hi - ti;
+    t.res_idx = t.head_idx;
+    const i64 len = t.path[t.head_idx].len;
+    t.head_off = static_cast<i32>(clamp_of<i64>(len - toff, 0, len));
+    t.frac_q = 0;
+    t.speed_q = 0;
+    t.leg_count = 0;
+    t.claimed = false;
+    t.retry_in = 0;
+
+    // The consist. With a cab at the new front the vehicles simply count from the other end,
+    // each now facing the other way. Otherwise the engine (with its tender) runs round: that
+    // block keeps its order and its facing at the new front, the rest count from the other end.
+    const std::size_t n = t.vehicles.size();
+    t.vflags.resize(n, 0);
+    const bool run_round = needs_run_round(w, t);
+    std::size_t block = 0;
+    if (run_round) {
+        while (block < n) {
+            const VehicleType& vt = w.content->vehicles[t.vehicles[block]];
+            if (vt.power_w <= 0 && !vt.stays_with_engine) break;
+            ++block;
+        }
+    }
+    std::vector<u16> vehicles(n);
+    std::vector<u8> flags(n);
+    std::vector<u8> place(n);
+    for (std::size_t j = 0; j < n; ++j) {
+        const std::size_t to = j < block ? j : block + (n - 1 - j);
+        vehicles[to] = t.vehicles[j];
+        flags[to] = j < block ? t.vflags[j] : static_cast<u8>(t.vflags[j] ^ 1u);
+        place[j] = static_cast<u8>(to);
+    }
+    for (CargoLoad& load : t.cargo)
+        if (load.vehicle < n) load.vehicle = place[load.vehicle];
+    t.vehicles.swap(vehicles);
+    t.vflags.swap(flags);
+    t.state = t.at_stop ? TrainState::Dwelling : TrainState::Blocked;
+    t.reason = WaitReason::None;
+    world_event(w, EventType::TrainTurned, w.trains.id_at(index), t.at_stop ? t.last_station : kNoId, run_round ? 1u : 0u);
+}
+
+// A standing train wants to go. True when it may.
+bool depart(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    if (w.signalling == 0) {
+        if (t.leg_count > 0) return true;
+        // Nothing leads on from here: wait at the platform, or go back the way it came.
+        t.reason = WaitReason::NoRoute;
+        if (t.stood % kBlockRetryTicks == 0) try_turn(w, index, -1);
+        return false;
+    }
+    // Station blocks: with no signals the stretch to the next platform is one block. The
+    // train plans now, with the traffic as it is, and leaves only when the whole way is its own.
+    if (t.retry_in > 0) {
+        --t.retry_in;
+        return false;
+    }
+    if (!t.at_stop) { // stopped out on the line: let go of everything ahead and plan from here
+        for (u32 k = t.head_idx + 1; k <= t.res_idx && k < t.path.size(); ++k) w.res.release(t.path[k].ref, index);
+        t.res_idx = t.head_idx;
+    }
+    train_reset_route(w, index);
+    t.retry_in = kBlockRetryTicks;
+    i64 forward = -1;
+    const bool planned = train_plan_leg(w, index, &forward);
+    if (try_turn(w, index, planned ? forward : -1)) return false;
+    if (!planned) {
+        if (t.reason != WaitReason::NoRoute) {
+            const Line* line = w.lines.get(t.line);
+            world_event(w, EventType::TrainLost, w.trains.id_at(index), line->stops[t.next_stop % line->stops.size()].station);
+        }
+        t.reason = WaitReason::NoRoute;
+        if (!t.at_stop) t.state = TrainState::NoRoute;
+        return false;
+    }
+    u32 holder = kNoId;
+    if (!claim_leg(w, index, holder)) {
+        train_reset_route(w, index);
+        t.retry_in = kBlockRetryTicks;
+        t.reason = WaitReason::TrackOccupied;
+        t.blocked_by = w.trains.id_at(holder);
+        if (!t.at_stop) t.state = TrainState::Blocked;
+        return false;
+    }
+    t.retry_in = 0;
+    t.reason = WaitReason::None;
+    t.blocked_by = kNoId;
+    return true;
+}
+
+// A train in its depot comes out when it has somewhere to go and the way is clear.
+void depot_step(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    if (t.retry_in > 0) {
+        --t.retry_in;
+        return;
+    }
+    t.retry_in = kBlockRetryTicks;
+    const Depot* depot = w.depots.get(t.depot);
+    const Line* line = w.lines.get(t.line);
+    if (depot == nullptr || line == nullptr || line->stops.size() < 2) {
+        t.reason = WaitReason::NoLine;
+        return;
+    }
+    const PieceRef out = depot_exit_ref(*depot);
+    const u32 holder = w.res.blocker(out);
+    if (holder != kNoId) { // another train is still coming out
+        t.reason = WaitReason::TrackOccupied;
+        t.blocked_by = w.trains.id_at(holder);
+        return;
+    }
+    PathStep first;
+    first.ref = out;
+    t.path.assign(1, first);
+    finish_path_steps(w.map, t.path, 0, 0);
+    t.head_idx = 0;
+    t.head_off = 0;
+    t.frac_q = 0;
+    t.speed_q = 0;
+    t.tail_idx = 0;
+    t.res_idx = 0;
+    t.leg_count = 0;
+    // Its first call is the first stop of the line that track leads to from here.
+    bool planned = false;
+    for (std::size_t k = 0; k < line->stops.size() && !planned; ++k) {
+        t.next_stop = static_cast<u16>(k);
+        planned = train_plan_leg(w, index);
+    }
+    u32 other = kNoId;
+    w.res.try_reserve(out, index);
+    if (!planned || (w.signalling != 0 && !claim_leg(w, index, other))) {
+        w.res.release(out, index);
+        t.path.clear();
+        t.leg_count = 0;
+        t.next_stop = 0;
+        t.claimed = false;
+        t.reason = planned ? WaitReason::TrackOccupied : WaitReason::NoRoute;
+        t.blocked_by = planned ? w.trains.id_at(other) : kNoId;
+        return;
+    }
+    t.state = TrainState::Starting;
+    t.emerging = true;
+    t.at_stop = false;
+    t.last_station = kNoId;
+    t.reason = WaitReason::None;
+    t.blocked_by = kNoId;
+    t.retry_in = 0;
+    world_event(w, EventType::TrainLeftDepot, w.trains.id_at(index), t.depot);
+}
+
 } // namespace train_impl
 
 void train_update_stops(Train& t) {
@@ -76,7 +311,7 @@ void train_release_all(World& w, u32 index) {
 
 void train_reset_route(World& w, u32 index) {
     Train& t = w.trains.at(index);
-    if (t.state == TrainState::Limbo) return;
+    if (t.state == TrainState::Limbo || t.state == TrainState::InDepot) return;
     if (t.leg_count > 0) t.next_stop = t.legs[0].stop;
     t.leg_count = 0;
     if (t.path.size() > static_cast<std::size_t>(t.res_idx) + 1) t.path.resize(static_cast<std::size_t>(t.res_idx) + 1);
@@ -88,7 +323,7 @@ void trains_on_track_change(World& w) {
     for (u32 i = 0; i < w.trains.slot_count(); ++i) {
         if (!w.trains.alive_at(i)) continue;
         Train& t = w.trains.at(i);
-        if (t.state == TrainState::Limbo) continue;
+        if (t.state == TrainState::Limbo || t.state == TrainState::InDepot) continue;
         bool broken = false;
         for (std::size_t k = static_cast<std::size_t>(t.res_idx) + 1; k < t.path.size() && !broken; ++k) {
             RefList next;
@@ -166,6 +401,9 @@ void train_on_placed(World& w, u32 index) {
             t.dwell_left = stop.dwell_ticks;
             t.last_station = stop.station;
             t.next_stop = static_cast<u16>((k + 1) % line->stops.size());
+            t.at_stop = true;
+            t.auto_dwell = stop.dwell_ticks == 0;
+            t.stood = 0;
             return;
         }
     }
@@ -176,30 +414,59 @@ void train_step(World& w, u32 index) {
     Train& t = w.trains.at(index);
     t.last_move_q = 0;
     if (t.state == TrainState::Limbo) return;
+    if (t.state == TrainState::InDepot) {
+        depot_step(w, index);
+        return;
+    }
+    if (t.state == TrainState::Turning) {
+        if (t.turn_left > 0) --t.turn_left;
+        if (t.turn_left == 0) finish_turn(w, index);
+        return;
+    }
     const Line* line = w.lines.get(t.line);
     const bool has_line = line != nullptr && !line->stops.empty();
     const u32 id = w.trains.id_at(index);
+    const bool blocks = w.signalling != 0;
 
-    // Keep two legs planned: the one being run and the one after it.
-    if (has_line && t.leg_count < 2) {
+    // Keep two legs planned: the one being run and the one after it. (With station blocks
+    // a train plans when it is ready to leave: see depart().)
+    if (!blocks && has_line && t.leg_count < 2) {
         if (t.retry_in > 0) --t.retry_in;
         else if (!train_plan_leg(w, index)) t.retry_in = kRouteRetryTicks;
     }
 
     if (t.state == TrainState::Dwelling) {
+        ++t.stood;
+        if (t.at_stop && t.stood % static_cast<u32>(balance::kLoadStep) == 0) train_exchange(w, index);
+        if (t.auto_dwell) {
+            // No booked time: it leaves when loading is done, and never stands longer than the limit.
+            t.reason = WaitReason::Loading;
+            if (t.stood < static_cast<u32>(balance::kDwellMax) && (t.stood < static_cast<u32>(balance::kDwellMin) || t.loaded_last_step)) return;
+            t.auto_dwell = false;
+            t.dwell_left = kWhistleLeadTicks + 1;
+        }
         if (t.dwell_left > 0) {
             --t.dwell_left;
+            t.reason = WaitReason::Loading;
             if (t.dwell_left == kWhistleLeadTicks) world_event(w, EventType::TrainWhistle, id, 0);
             return;
         }
         if (!has_line) {
             t.state = TrainState::Idle;
-        } else if (t.leg_count == 0) {
-            return; // waits at the platform until there is somewhere to go
+        } else if (!depart(w, index)) {
+            return; // waits at the platform until there is somewhere to go and the way is clear
         } else {
             world_event(w, EventType::TrainDeparted, id, t.last_station);
             t.state = TrainState::Starting;
+            t.at_stop = false;
+            t.stood = 0;
+            t.turned = false;
+            t.reason = WaitReason::None;
         }
+    } else if (blocks && has_line && t.leg_count == 0 && t.speed_q == 0) {
+        // Standing out on the line with nowhere planned (its way was cut, or it was put there).
+        if (!depart(w, index)) return;
+        t.turned = false;
     }
 
     const TrainSpec& sp = t.spec;
@@ -214,6 +481,7 @@ void train_step(World& w, u32 index) {
 
     i64 cap = sp.max_speed_mm_s;
     if (line != nullptr && line->speed_limit_mm_s > 0) cap = min_of<i64>(cap, line->speed_limit_mm_s);
+    if (t.emerging) cap = min_of<i64>(cap, balance::kDepotSpeedMmS);
     i64 vmax2 = cap * cap;
 
     // Curves the train is standing on.
@@ -321,6 +589,11 @@ void train_step(World& w, u32 index) {
         w.res.release(t.path[t.tail_idx].ref, index);
         ++t.tail_idx;
     }
+    if (t.emerging) { // out of the depot once the whole train has passed its door
+        i64 out = t.head_off;
+        for (u32 k = 0; k < t.head_idx; ++k) out += t.path[k].len;
+        if (out >= length) t.emerging = false;
+    }
     trim_history(t);
 
     if (arrived) {
@@ -333,13 +606,31 @@ void train_step(World& w, u32 index) {
         t.state = TrainState::Dwelling;
         t.legs[0] = t.legs[1];
         --t.leg_count;
+        t.at_stop = true;
+        t.auto_dwell = stop.dwell_ticks == 0;
+        t.stood = 0;
+        t.turned = false;
+        t.claimed = false;
+        t.reason = WaitReason::Loading;
+        t.blocked_by = kNoId;
         world_event(w, EventType::TrainArrived, id, stop.station);
+        train_called_at(w, index, stop.station);
         return;
     }
+    t.reason = WaitReason::None;
+    t.blocked_by = kNoId;
     if (t.speed_q == 0 && move == 0) {
-        if (!has_leg) t.state = has_line ? TrainState::NoRoute : TrainState::Idle;
-        else if (blocked) t.state = TrainState::Blocked;
-        else t.state = TrainState::Starting;
+        if (!has_leg) {
+            t.state = has_line ? TrainState::NoRoute : TrainState::Idle;
+            t.reason = has_line ? WaitReason::NoRoute : WaitReason::NoLine;
+        } else if (blocked) {
+            t.state = TrainState::Blocked;
+            t.reason = WaitReason::TrackOccupied;
+            const u32 holder = w.res.blocker(t.path[t.res_idx + 1].ref);
+            if (holder != kNoId && holder != index) t.blocked_by = w.trains.id_at(holder);
+        } else {
+            t.state = TrainState::Starting;
+        }
     } else if (braking) {
         t.state = TrainState::Braking;
     } else if (t.speed_q >= old_speed && mm_s_from_speed_q(t.speed_q) < kStartingBelowMmS) {

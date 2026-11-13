@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "sim_internal.h"
+#include "wb/balance.h"
 
 namespace wb {
 
@@ -289,6 +290,7 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
         for (i32 y = fp.y0; y <= fp.y1; ++y)
             for (i32 x = fp.x0; x <= fp.x1; ++x) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags | kTileBlocked);
     }
+    town_adopt_object(w, id);
     land_changed(w);
     return done(0, id);
 }
@@ -306,6 +308,7 @@ CmdResult do_remove_object(World& w, const Command& c, bool exec) {
             for (i32 x = fp.x0; x <= fp.x1; ++x)
                 m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags & ~kTileBlocked);
     }
+    town_drop_object(w, id);
     m.objects.destroy(id);
     land_changed(w);
     return done();
@@ -336,6 +339,19 @@ Err track_fits(const Map& m, i32 x, i32 y, u8 pieces) {
     return Err::Ok;
 }
 
+// The formation of track laid by the M1 commands: it lies on the land as it is.
+void land_formation(const Map& m, i32 x, i32 y, u8& formation, i32& level) {
+    const TileSlope s = m.slope(x, y);
+    level = s.low;
+    switch (s.kind) {
+    case SlopeKind::RampN: formation = kFormRiseN; break;
+    case SlopeKind::RampE: formation = kFormRiseE; break;
+    case SlopeKind::RampS: formation = kFormRiseS; break;
+    case SlopeKind::RampW: formation = kFormRiseW; break;
+    default: formation = kFormFlat; break;
+    }
+}
+
 i64 track_cost(u8 pieces) {
     i64 cost = 0;
     for (int p = 0; p < kPieceCount; ++p)
@@ -357,10 +373,17 @@ CmdResult do_build_track(World& w, const Command& c, bool exec) {
     if (t.track != 0 && t.owner != c.company) return fail(Err::NotOwner, x, y);
     const Err fit = track_fits(m, x, y, static_cast<u8>(t.track | mask));
     if (fit != Err::Ok) return fail(fit, x, y);
+    if (t.depot != 0) return fail(Err::TrackInTheWay, x, y);
+    u8 formation = kFormFlat;
+    i32 level = 0;
+    land_formation(m, x, y, formation, level);
+    if (t.formation != kFormNone && (t.formation != formation || t.formation_level != level)) return fail(Err::FormationDiffers, x, y);
     const i64 cost = track_cost(fresh);
     if (!exec) return done(cost);
     t.track = static_cast<u8>(t.track | mask);
     t.owner = c.company;
+    t.formation = formation;
+    t.formation_level = static_cast<i8>(level);
     track_changed(w);
     return done(cost);
 }
@@ -375,13 +398,17 @@ CmdResult do_remove_track(World& w, const Command& c, bool exec) {
     const u8 gone = static_cast<u8>(c.a[2] & t.track);
     if (gone == 0) return fail(Err::NothingThere, x, y);
     if (t.owner != c.company) return fail(Err::NotOwner, x, y);
-    if (t.station != 0) return fail(Err::StationInTheWay, x, y);
+    if (t.station != 0 || t.depot != 0) return fail(Err::StationInTheWay, x, y);
     if (any_piece_reserved(w, m.tile_index(x, y), kLayerSurface, gone)) return fail(Err::TrainInTheWay, x, y);
     i64 cost = 0;
     for (int p = 0; p < kPieceCount; ++p)
         if ((gone & (1u << p)) != 0) cost += kCostTrackRemove;
     if (!exec) return done(cost);
     t.track = static_cast<u8>(t.track & ~gone);
+    if (t.track == 0) {
+        t.formation = kFormNone;
+        t.formation_level = 0;
+    }
     if (t.track == 0 && t.bridge == kAxisNone && t.tunnel == kAxisNone) t.owner = 0xFF;
     track_changed(w);
     return done(cost);
@@ -513,6 +540,8 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
         const Tile& t = m.tile(x, y);
         if (t.station != 0) return fail(Err::StationInTheWay, x, y);
         if (!m.tile_flat(x, y)) return fail(Err::NeedsFlatLand, x, y);
+        if (t.depot != 0) return fail(Err::TrackInTheWay, x, y);
+        if (t.formation != kFormNone && (t.formation != kFormFlat || t.formation_level != m.corner(x, y))) return fail(Err::FormationDiffers, x, y);
         if (t.track == 0) {
             const Err fit = track_fits(m, x, y, want); // the station lays its own track
             if (fit != Err::Ok) return fail(fit, x, y);
@@ -528,6 +557,9 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
     if (id == kNoId) {
         Station st;
         st.owner = c.company;
+        st.ref_tile = m.tile_index(x0, y0);
+        st.town = town_nearest(w, x0, y0);
+        for (StationCargo& sc : st.cargo) sc.rating = balance::kRatingStart;
         id = w.stations.create(st);
         Station* created = w.stations.get(id);
         created->name = "Station ";
@@ -547,6 +579,8 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
         Tile& t = m.tile(x, y);
         t.track = want;
         t.owner = c.company;
+        t.formation = kFormFlat;
+        t.formation_level = static_cast<i8>(m.corner(x, y));
         t.station = static_cast<u16>(pool_index(id) + 1);
         t.flags = static_cast<u8>((t.flags & ~(kTilePlatformA | kTilePlatformB)) | platforms);
         const u32 ti = m.tile_index(x, y);
@@ -591,6 +625,7 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
                 }
             }
             if (st.tiles.empty()) w.stations.destroy(w.stations.id_at(slot));
+            else if (st.ref_tile == ti) st.ref_tile = st.tiles[0];
         }
     }
     track_changed(w);
@@ -655,6 +690,15 @@ CmdResult do_line(World& w, const Command& c, bool exec) {
         if (!exec) return done();
         line->speed_limit_mm_s = c.a[1];
         return done();
+    case CmdType::LineSetConsist: {
+        if (c.ext.size() > kMaxTrainVehicles) return fail(Err::TooMany);
+        for (const i32 v : c.ext)
+            if (w.content == nullptr || v < 0 || v >= static_cast<i32>(w.content->vehicles.size())) return fail(Err::UnknownType);
+        if (!exec) return done();
+        line->consist.clear();
+        for (const i32 v : c.ext) line->consist.push_back(static_cast<u16>(v));
+        return done();
+    }
     default: break;
     }
     return fail(Err::UnknownCommand);
@@ -776,6 +820,7 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
         if (t->vehicles.size() >= kMaxTrainVehicles) return fail(Err::TooMany);
         if (!exec) return done();
         t->vehicles.push_back(static_cast<u16>(c.a[1]));
+        t->vflags.push_back(0);
         t->spec = w.make_spec(t->vehicles);
         return done();
     case CmdType::RemoveTrain:
@@ -799,6 +844,39 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
     default: break;
     }
     return fail(Err::UnknownCommand);
+}
+
+// A train of the line's consist, standing in a depot until its way out is clear.
+CmdResult do_buy_train(World& w, const Command& c, bool exec) {
+    const u32 line_id = static_cast<u32>(c.a[0]);
+    const u32 depot_id = static_cast<u32>(c.a[1]);
+    const Line* line = w.lines.get(line_id);
+    const Depot* depot = w.depots.get(depot_id);
+    if (line == nullptr || depot == nullptr) return fail(Err::NoSuchEntity);
+    if (line->owner != c.company || depot->owner != c.company) return fail(Err::NotOwner);
+    const i32 dx = w.map.tile_x(depot->tile);
+    const i32 dy = w.map.tile_y(depot->tile);
+    if (line->consist.empty()) return fail(Err::NoConsist, dx, dy);
+    if (line->stops.size() < 2) return fail(Err::LineIncomplete, dx, dy);
+    if (w.trains.slot_count() >= 1000000) return fail(Err::TooMany);
+    const TrainSpec spec = w.make_spec(line->consist);
+    if (spec.power_w <= 0) return fail(Err::NoPower, dx, dy);
+    i64 price = 0;
+    for (const u16 v : line->consist) price += w.content->vehicles[v].price;
+    if (!exec) return done(price);
+    Train t;
+    t.owner = c.company;
+    t.line = line_id;
+    t.vehicles = line->consist;
+    t.vflags.assign(t.vehicles.size(), 0);
+    t.spec = spec;
+    t.state = TrainState::InDepot;
+    t.depot = depot_id;
+    t.reason = WaitReason::TrackOccupied;
+    const u32 id = w.trains.create(std::move(t));
+    world_event(w, EventType::TrainBought, id, depot_id, 0, 0, price);
+    ++w.meta_revision;
+    return done(price, id);
 }
 
 // ---- World -----------------------------------------------------------------
@@ -855,6 +933,19 @@ CmdResult do_world(World& w, const Command& c, bool exec) {
         case 3:
             if (exec) w.companies[c.company].name = name;
             return done();
+        case 4: {
+            Town* town = w.towns.get(id);
+            if (town == nullptr) return fail(Err::NoSuchEntity);
+            if (exec) town->name = name;
+            return done();
+        }
+        case 5: {
+            Depot* d = w.depots.get(id);
+            if (d == nullptr) return fail(Err::NoSuchEntity);
+            if (d->owner != c.company) return fail(Err::NotOwner);
+            if (exec) d->name = name;
+            return done();
+        }
         default: break;
         }
         return fail(Err::BadArgument);
@@ -894,16 +985,9 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
-    case CmdType::LayTrack:
-    case CmdType::LiftTrack:
-    case CmdType::BuildPlatform:
-    case CmdType::BuildDepot:
-    case CmdType::RemoveDepot:
-    case CmdType::CreateTown:
-    case CmdType::LineSetConsist:
-    case CmdType::BuyTrain:
-    case CmdType::SetRules: return fail(Err::NotImplemented);
-    default: break;
+    case CmdType::LineSetConsist: return do_line(w, c, exec);
+    case CmdType::BuyTrain: return do_buy_train(w, c, exec);
+    default: break; // the building commands of slice 1 never come here: see command_apply
     }
     return fail(Err::UnknownCommand);
 }
@@ -956,6 +1040,19 @@ constexpr NameEntry kCmdNames[] = {
 
 CmdResult command_apply(World& w, const Command& c, bool exec) {
     if (c.company >= kMaxCompanies || !w.companies[c.company].active) return command_impl::fail(Err::BadArgument);
+    if (build_handles(c.type)) {
+        // These plan first; the result is the plan in short.
+        const Plan plan = build_command(w, c, exec);
+        CmdResult r;
+        r.cost = plan.cost;
+        r.id = plan.id;
+        if (!plan.ok()) {
+            r.err = plan.problems[0].code;
+            r.x = plan.problems[0].x;
+            r.y = plan.problems[0].y;
+        }
+        return r;
+    }
     CmdResult r = command_impl::dispatch(w, c, false);
     if (!r.ok()) return r;
     Company& co = w.companies[c.company];
@@ -965,7 +1062,18 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     if (!exec) return r;
     r = command_impl::dispatch(w, c, true);
-    if (r.ok() && !co.unlimited) co.money -= r.cost;
+    if (r.ok() && !co.unlimited) {
+        co.money -= r.cost;
+        Books& month = co.month;
+        Books& total = co.total;
+        if (c.type == CmdType::BuyTrain) {
+            month.vehicles += r.cost;
+            total.vehicles += r.cost;
+        } else {
+            month.construction += r.cost;
+            total.construction += r.cost;
+        }
+    }
     return r;
 }
 

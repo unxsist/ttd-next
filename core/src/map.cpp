@@ -78,6 +78,10 @@ void Map::save(Writer& w) const {
         w.put_u16(t.station);
         w.put_u8(t.forest_type);
         w.put_u8(t.forest_density);
+        w.put_u8(t.formation);
+        w.put_i8(t.formation_level);
+        w.put_u8(t.bridge_kind);
+        w.put_u16(t.depot);
     }
     objects.save(w, [](Writer& ww, const MapObject& o) {
         ww.put_u16(o.type);
@@ -105,7 +109,7 @@ bool Map::load(Reader& r) {
     }
     reset(width, height, 0);
     r.get_bytes(corners_.data(), corners_.size());
-    if (r.remaining() < tiles_.size() * 14) {
+    if (r.remaining() < tiles_.size() * 19) {
         r.fail();
         return false;
     }
@@ -123,6 +127,10 @@ bool Map::load(Reader& r) {
         t.station = r.get_u16();
         t.forest_type = r.get_u8();
         t.forest_density = r.get_u8();
+        t.formation = r.get_u8();
+        t.formation_level = r.get_i8();
+        t.bridge_kind = r.get_u8();
+        t.depot = r.get_u16();
     }
     objects.load(r, [](Reader& rr, MapObject& o) {
         o.type = rr.get_u16();

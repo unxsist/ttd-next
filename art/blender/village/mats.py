@@ -28,25 +28,39 @@ def srgb(hexstr):
 # slot -> swatch (folder name under art/2d/village/swatch_<name>/<name>.png), tile size in metres, roughness rule,
 #         flat: the colour used while a swatch is missing (linear), mean: pull the swatch's mean colour to this (sRGB hex)
 SLOTS = {
-    "m_brick_red": dict(tex="brick_red", world="brick_red", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#A8482F"), normal=1.2),
-    "m_brick_buff": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#8F6A48"), normal=1.2),
-    "m_brick_lime": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#DDD0B0"), normal=1.2, mean="#E2D6B8", sat=0.45),   # limewashed brick
-    "m_plaster": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=(0.85, 0.85, 0.85), normal=0.12, mean="#E9E5DC", sat=0.25),
-    "m_stone_ashlar": dict(tex="stone_ashlar", world="limestone_ashlar", tile=2.4, rough=(0.9, -0.05, 0.03), flat=srgb("#D9CBA8"), normal=1.0),
-    "m_stone_rubble": dict(tex="stone_rubble", world="stone_rubble", tile=2.4, rough=(0.92, -0.05, 0.03), flat=srgb("#B9AE96"), normal=1.3),
-    "m_roof_clay": dict(tex="roof_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#B5552E"), normal=0.15, mean="#B0563A"),
-    "m_roof_slate": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#5E6A78"), normal=0.35),
-    "m_timber": dict(tex="timber", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#6A4A32"), normal=0.5, mean="#6A4A32"),
-    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#9A948A"), normal=1.4),
-    "m_paint": dict(tex=None, tile=1.0, rough=0.42, flat=(1, 1, 1)),              # satin painted wood and iron; colour from the tint
-    "m_matte": dict(tex=None, tile=1.0, rough=0.9, flat=(1, 1, 1)),               # canvas, lead, soil, clay pots: matte, colour from the tint
+    # masonry and roofs: the shared photographic library (art/2d/world), used at its own colour; tints stay near 1
+    "m_brick_red": dict(tex="brick_red", world="brick_red", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#7F695A"), normal=1.2),
+    "m_brick_buff": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#A39377"), normal=1.2),
+    "m_brick_lime": dict(tex="brick_brown", world="brick_buff", tile=2.2, rough=(0.9, -0.06, 0.03), flat=srgb("#C6BFA9"), normal=1.2, mean="#C2BBA6", sat=0.4),   # limewashed brick
+    "m_plaster": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#B5A98B"), normal=0.12),
+    "m_plaster_ochre": dict(tex="plaster", world="plaster_ochre", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#B89765"), normal=0.12),
+    # dressed stone in single pieces (sills, lintels, copings, steps, quoins): the plaster photograph levelled to limestone, no block joints
+    "m_ashlar_trim": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.9, -0.04, 0.02), flat=srgb("#A29A88"), normal=0.12, mean="#A49C8A", sat=0.35),
+    "m_stone_ashlar": dict(tex="stone_ashlar", world="limestone_ashlar", tile=2.4, rough=(0.9, -0.05, 0.03), flat=srgb("#8F897B"), normal=1.0),
+    "m_stone_rubble": dict(tex="stone_rubble", world="stone_rubble", tile=2.4, rough=(0.92, -0.05, 0.03), flat=srgb("#867D6F"), normal=1.3),
+    # roofs: the photographed courses; `rows` is the number of courses in the photograph (the geometry's gauge follows it)
+    "m_roof_clay": dict(tex="roof_clay", world="roof_tile_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#6F5949"), normal=0.15, rows=23),
+    "m_roof_slate": dict(tex="slate", world="roof_slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#6A6A6A"), normal=0.35, rows=12),
+    # plain fired clay and plain slate (ridge tiles, chimney pots, replaced tiles): my own swatches, levelled to the photographs
+    "m_roof_clay_plain": dict(tex="roof_clay", tile=1.0, rough=(0.93, -0.04, 0.03), flat=srgb("#7A5647"), normal=0.15, mean="#7A5647", sat=0.6),
+    "m_roof_slate_plain": dict(tex="slate", tile=1.0, rough=(0.78, -0.08, 0.04), flat=srgb("#5C5E62"), normal=0.35, mean="#5C5E62", sat=0.5),
+    "m_timber": dict(tex="timber", world="timber_dark", tile=1.0, rough=(0.85, -0.06, 0.03), flat=srgb("#554F49"), normal=0.5),          # tarred and dark oak
+    "m_timber_bare": dict(tex="timber", world="timber_weathered", tile=1.0, rough=(0.9, -0.06, 0.03), flat=srgb("#827B70"), normal=0.5),   # bare grey wood
+    "m_cobble": dict(tex="cobble", world="cobblestone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#736B60"), normal=1.4),
+    "m_paving": dict(tex="cobble", world="paving_flagstone", tile=2.0, rough=(0.88, -0.06, 0.03), flat=srgb("#7D7364"), normal=1.0),
+    "m_paint": dict(tex=None, tile=1.0, rough=0.5, flat=(1, 1, 1)),               # painted joinery only (peels to grey wood in the engine); colour from the tint
+    "m_iron": dict(tex=None, tile=1.0, rough=0.55, flat=(1, 1, 1)),               # painted cast and wrought iron: gutters, pipes, railings, hinges, hoops
+    "m_brass": dict(tex=None, tile=1.0, rough=0.38, flat=(1, 1, 1), metal=1.0),   # door furniture, bells, gilding
+    "m_matte": dict(tex=None, tile=1.0, rough=0.9, flat=(1, 1, 1)),               # lead, canvas, sacking, produce: matte, colour from the tint
     "nosnow_interior": dict(tex=None, tile=1.0, rough=0.95, flat=(1, 1, 1)),      # what is behind the glass: darkness and curtains
     "nosnow_under": dict(tex=None, tile=1.0, rough=0.95, flat=(1, 1, 1)),         # undersides that must never take snow
-    "glass_window": dict(tex=None, tile=1.0, rough=0.03, flat=(0.04, 0.055, 0.07), alpha=0.3),
-    "foliage_hedge": dict(tex="hedge", tile=0.9, rough=(0.8, -0.05, 0.05), flat=srgb("#4F7A2E"), normal=0.9, mean="#5C8A38"),
-    "foliage_flower": dict(tex=None, tile=1.0, rough=0.6, flat=(1, 1, 1)),
+    "glass_window": dict(tex=None, tile=1.0, rough=0.06, flat=(0.04, 0.05, 0.06), alpha=0.3),
     "emit_hearth": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.42, 0.08), emit=6.0),
     "emit_window": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.72, 0.38), emit=1.5),
+    # review scenes only (never exported): a photographic ground
+    "m_review_grass": dict(tex="hedge", world="grass_rough", tile=4.0, rough=(0.9, 0, 0), flat=srgb("#656440"), normal=1.0),
+    "m_review_pasture": dict(tex="hedge", world="pasture", tile=10.0, rough=(0.9, 0, 0), flat=srgb("#6C7431"), normal=1.0),
+    "m_review_lane": dict(tex="hedge", world="earth_path", tile=6.0, rough=(0.9, 0, 0), flat=srgb("#837665"), normal=1.0),
 }
 
 _CACHE = {}
@@ -174,6 +188,7 @@ def material(slot):
     if slot not in _TEX:
         r = s["rough"]
         bsdf.inputs["Roughness"].default_value = r[0] if isinstance(r, tuple) else r
+        bsdf.inputs["Metallic"].default_value = s.get("metal", 0.0)
     flat = s["flat"]
     if slot.startswith("emit_"):
         bsdf.inputs["Base Color"].default_value = (*flat, 1)
@@ -212,21 +227,21 @@ def reset():
 
 # ---------------------------------------------------------------- palette (linear RGB tints)
 # Tints multiply a swatch: (1, 1, 1) leaves it as painted. Flat slots take their whole colour from the tint.
-WHITE = srgb("#F2EDE0")          # window joinery, picket fences
-CREAM = srgb("#EFE3C4")
-OCHRE = srgb("#DDB56A")
-PINK = srgb("#E8C4AE")
-STONE = srgb("#D8CDB2")          # dressed stone sills, lintels, copings (on m_plaster)
-STONE_GREY = srgb("#B8B2A2")
-MORTAR = srgb("#CFC4B0")
-LEAD = srgb("#6E7378")
-IRON = srgb("#2A2C2E")
-SOOT = srgb("#3A3632")
+WHITE = srgb("#DAD5C8")          # old white paint on joinery and fences: never white
+CREAM = srgb("#D2C7AA")
+OCHRE = srgb("#C9A560")
+PINK = srgb("#D9B8A4")
+STONE = (1.0, 0.98, 0.93)        # tints of m_ashlar_trim, which is limestone already
+STONE_GREY = (0.82, 0.82, 0.83)
+MORTAR = (0.93, 0.92, 0.9)
+LEAD = srgb("#6A6F74")
+IRON = srgb("#26282A")
+SOOT = srgb("#2E2B28")
 DARK = (0.012, 0.011, 0.012)     # interiors
-DOOR = {"green": srgb("#3F6B3A"), "bottle": srgb("#2A5540"), "blue": srgb("#35527E"), "red": srgb("#9E2B25"), "claret": srgb("#7A2530"), "brown": srgb("#5E3E28"),
-        "black": srgb("#2A2C30"), "teal": srgb("#33696C"), "ochre": srgb("#B8892E"), "white": WHITE, "cream": CREAM, "sage": srgb("#8A9E72")}
-CLAY_POT = srgb("#B5633A")
-BRASS = srgb("#C9A24A")
+DOOR = {"green": srgb("#3A5A38"), "bottle": srgb("#2B4A3C"), "blue": srgb("#3A4E6E"), "red": srgb("#84302A"), "claret": srgb("#6A2A30"), "brown": srgb("#57402E"),
+        "black": srgb("#2A2C30"), "teal": srgb("#365C5E"), "ochre": srgb("#A88438"), "white": WHITE, "cream": CREAM, "sage": srgb("#7C8C6C")}
+CLAY_POT = (1.0, 0.95, 0.9)     # tint of m_roof_clay_plain
+BRASS = srgb("#B8954A")
 LEAF = (1.0, 1.0, 0.95)            # tints of the hedge swatch, which is already green
 LEAF_DARK = (0.72, 0.8, 0.72)
 SOIL = srgb("#4A382A")

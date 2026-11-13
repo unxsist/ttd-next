@@ -8,14 +8,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.3427,
-   -3.4396,
+   -3.4759,
+   -3.4491,
    -0.2
   ],
   "max": [
-   3.3387,
-   3.4484,
-   8.7865
+   3.4728,
+   3.4298,
+   8.6566
   ]
  },
  "parts": [],
@@ -26,32 +26,64 @@
    0.17
   ],
   "chimney_a": [
-   -0.1803,
-   0.6309,
-   8.7865
+   -0.1774,
+   0.6325,
+   8.4736
   ]
  },
- "tris": 31496,
+ "tris": 17422,
  "materials": [
   "m_plaster",
+  "m_ashlar_trim",
   "m_paint",
   "m_brick_red",
-  "m_matte",
+  "m_paving",
   "glass_window",
+  "m_timber_bare",
   "nosnow_interior",
+  "m_iron",
+  "m_brass",
+  "m_matte",
   "m_roof_clay",
-  "m_timber",
-  "foliage_hedge",
-  "foliage_flower"
+  "m_roof_clay_plain"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 27678480,
+ "textures": 19,
+ "bytes": 35793256,
  "problems": [],
- "notes": "Cream-plaster cottage with sage shutters and a half-hipped roof. Hedge boundary. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
+ "notes": "Cream-plaster cottage with sage shutters and a half-hipped roof. Hedge boundary. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
+ "wmask": {
+  "file": "house_cottage_b_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 35.7,
+  "coverage": 0.456,
+  "area_m2": 375.54,
+  "borrowed_faces": 2027,
+  "seconds": 7.0,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.518,
+   0.042,
+   0.282,
+   0.466
+  ]
+ },
  "footprint_m": [
   7.0,
   7.0
  ],
- "made_by": "art/blender/village"
+ "made_by": "art/blender/village",
+ "suggested_age": 0.8
 }

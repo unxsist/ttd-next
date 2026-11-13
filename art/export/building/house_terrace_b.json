@@ -9,13 +9,13 @@
  "bounds": {
   "min": [
    -4.0,
-   -3.4551,
+   -3.459,
    -0.2
   ],
   "max": [
    4.0,
-   3.2984,
-   8.0425
+   3.2798,
+   7.8906
   ]
  },
  "parts": [],
@@ -31,33 +31,67 @@
    0.17
   ],
   "chimney_a": [
-   -0.2744,
-   0.5397,
-   7.9807
+   -0.2833,
+   0.5344,
+   7.7189
   ]
  },
- "tris": 26810,
+ "tris": 20869,
  "materials": [
   "m_brick_buff",
-  "m_plaster",
+  "m_ashlar_trim",
   "m_paint",
-  "m_matte",
+  "m_paving",
+  "m_brick_red",
   "glass_window",
+  "m_timber_bare",
   "nosnow_interior",
+  "m_brass",
+  "m_matte",
+  "m_iron",
   "m_roof_clay",
-  "foliage_hedge",
-  "foliage_flower"
+  "m_roof_clay_plain",
+  "m_timber"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 22803328,
+ "textures": 24,
+ "bytes": 44668016,
  "problems": [
-  "footprint: 8.00 x 6.75 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+  "footprint: 8.00 x 6.74 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
- "notes": "Pair of terraced dwellings, brown brick, dormers. X extent is the full 8 m tile on purpose: blank party walls at x = +/-4 chain into rows (strict=False). Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (tile, paint and plaster colours): it must multiply base colour.",
+ "notes": "Pair of terraced dwellings, brown brick, dormers. X extent is the full 8 m tile on purpose: blank party walls at x = +/-4 chain into rows (strict=False). Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
+ "wmask": {
+  "file": "house_terrace_b_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 33.6,
+  "coverage": 0.48,
+  "area_m2": 445.06,
+  "borrowed_faces": 3002,
+  "seconds": 6.7,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.488,
+   0.036,
+   0.25,
+   0.496
+  ]
+ },
  "footprint_m": [
   8.0,
   7.0
  ],
- "made_by": "art/blender/village"
+ "made_by": "art/blender/village",
+ "suggested_age": 0.68
 }

@@ -16,7 +16,7 @@ from lib.sdf import Noise
 Z = np.array([0.0, 0.0, 1.0])
 NZ = Noise(23)
 WHITE = mats.srgb("#EEE9DC")
-TAR = mats.srgb("#2B2A2A")
+TAR = (0.22, 0.21, 0.21)          # tint of the brick: tarred
 CAP = (0.72, 0.62, 0.56)           # tint of the timber swatch: weathered boards
 SAILWHITE = mats.srgb("#F1EDE2")
 CANVAS = mats.srgb("#E3D7B8")
@@ -51,13 +51,13 @@ def _on_tower(g, ang_deg, z, proud=0.0):
 def _window(g, ang, z, rng, w=0.62, h=0.95):
     g.push(_on_tower(g, ang, z))
     # a brick-arched surround standing proud of the whitewash, the sash deep inside it
-    g.box((-w / 2 - 0.1, -0.1, -0.1), (w / 2 + 0.1, 0.3, 0.0), "m_plaster", mats.STONE_GREY, bevel=True)
+    g.box((-w / 2 - 0.1, -0.1, -0.1), (w / 2 + 0.1, 0.3, 0.0), "m_ashlar_trim", mats.STONE_GREY, bevel=True)
     for sx in (-1, 1):
-        g.box((sx * (w / 2 + 0.05) - 0.05, -0.075, 0.0), (sx * (w / 2 + 0.05) + 0.05, 0.3, h), "m_plaster", WHITE, bevel=True)
+        g.box((sx * (w / 2 + 0.05) - 0.05, -0.075, 0.0), (sx * (w / 2 + 0.05) + 0.05, 0.3, h), "m_brick_lime", (1.0, 1.0, 1.0), bevel=True)
     n = 7
     for i in range(n):
         a0, a1 = -w / 2 - 0.1 + (w + 0.2) * i / n, -w / 2 - 0.1 + (w + 0.2) * (i + 1) / n
-        g.box((a0 + 0.004, -0.08, h), (a1 - 0.004, 0.3, h + 0.2), "m_plaster", vg.tint(mats.srgb("#B4573A"), rng, 0.1, 0.04))
+        g.box((a0 + 0.004, -0.08, h), (a1 - 0.004, 0.3, h + 0.2), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
     import parts as pt
     # (the tower is a solid of revolution: the window stands a finger proud of it inside its surround, dark behind the glass)
     g.quad((-w / 2, -0.028, 0.0), (w / 2, -0.028, 0.0), (w / 2, -0.028, h), (-w / 2, -0.028, h), "nosnow_interior", mats.DARK)
@@ -77,17 +77,17 @@ def _door(g, ang, z, rng, w=1.05, h=2.0, col=None, anchor=None):
     n = 11
     for i in range(n):
         a0, a1 = -w / 2 - 0.18 + (w + 0.36) * i / n, -w / 2 - 0.18 + (w + 0.36) * (i + 1) / n
-        g.box((a0 + 0.004, -0.105, h), (a1 - 0.004, 0.4, h + 0.24), "m_plaster", vg.tint(mats.srgb("#B4573A"), rng, 0.1, 0.04))
+        g.box((a0 + 0.004, -0.105, h), (a1 - 0.004, 0.4, h + 0.24), "m_brick_red", vg.tint((0.97, 0.93, 0.9), rng, 0.07, 0.02), uvrot=True)
     g.box((-w / 2, -0.035, 0.0), (w / 2, 0.1, h), "m_paint", tuple(c * 0.8 for c in col))
     nb = 5
     for i in range(nb):
         a, b = -w / 2 + w * i / nb + 0.005, -w / 2 + w * (i + 1) / nb - 0.005
         g.box((a, -0.05, 0.02), (b, -0.035, h - 0.02), "m_paint", vg.tint(col, rng, 0.06, 0.01))
     for zb in (0.3, h - 0.4):
-        g.box((-w / 2 + 0.03, -0.062, zb), (w / 2 - 0.03, -0.05, zb + 0.08), "m_paint", mats.IRON)
+        g.box((-w / 2 + 0.03, -0.062, zb), (w / 2 - 0.03, -0.05, zb + 0.08), "m_iron", mats.IRON)
     if anchor:
-        g.box((-w / 2 - 0.3, -0.75, -0.3), (w / 2 + 0.3, 0.2, -0.02), "m_plaster", mats.STONE_GREY, bevel=True)
-        g.box((-w / 2 - 0.5, -1.1, -0.45), (w / 2 + 0.5, 0.2, -0.19), "m_plaster", tuple(c * 0.95 for c in mats.STONE_GREY), bevel=True)
+        g.box((-w / 2 - 0.3, -0.75, -0.3), (w / 2 + 0.3, 0.2, -0.02), "m_ashlar_trim", mats.STONE_GREY, bevel=True)
+        g.box((-w / 2 - 0.5, -1.1, -0.45), (w / 2 + 0.5, 0.2, -0.19), "m_ashlar_trim", tuple(c * 0.95 for c in mats.STONE_GREY), bevel=True)
         g.anchor(anchor, (0, -1.2, -0.2))
     g.pop()
 
@@ -102,7 +102,7 @@ def sails():
     tilt[1, 1], tilt[1, 2], tilt[2, 1], tilt[2, 2] = c, -s, s, c
     g.push(tilt)
     # the poll end: an iron cross-box the stocks pass through, on the windshaft
-    g.box((-0.36, -0.3, -0.36), (0.36, 0.3, 0.36), "m_paint", mats.IRON, bevel=True)
+    g.box((-0.36, -0.3, -0.36), (0.36, 0.3, 0.36), "m_iron", mats.IRON, bevel=True)
     g.push(vg.frame((0, 0.25, 0), (1, 0, 0), (0, 0, 1), (0, 1, 0)))
     g.lathe([(0.0, 0.0), (0.24, 0.0), (0.26, 0.9), (0.3, 1.5), (0.0, 1.5)], 12, "m_timber", (0.5, 0.46, 0.44))
     g.pop()
@@ -160,7 +160,7 @@ def fantail():
     g = vg.Geo(78)
     rng = random.Random(78)
     g.push(vg.frame((-0.2, 0, 0), (0, 1, 0), (0, 0, 1), (1, 0, 0)))
-    g.lathe([(0.0, 0.0), (0.16, 0.0), (0.18, 0.2), (0.16, 0.4), (0.0, 0.4)], 10, "m_paint", mats.IRON)
+    g.lathe([(0.0, 0.0), (0.16, 0.0), (0.18, 0.2), (0.16, 0.4), (0.0, 0.4)], 10, "m_iron", mats.IRON)
     g.pop()
     n = 8
     for k in range(n):
@@ -204,12 +204,12 @@ def build_windmill(seed=9):
             cols.append(c)
     # the tarred plinth and the limewashed brick above it are two skins of one profile
     npl = 4 * segs
-    g.lathe(prof[:4], segs, "m_plaster", np.array(cols[:npl]), cap_ends=False)
+    g.lathe(prof[:4], segs, "m_brick_red", np.array(cols[:npl]), cap_ends=False)
     g.lathe(prof[3:], segs, "m_brick_lime", np.array(cols[3 * segs:]), cap_ends=False, uvoff=(rng.uniform(0, 2), 0))
     # courses of brick show through the limewash as faint rings: a raised band every few courses
     for z in (1.0, 4.35, 8.6, H_CURB - 0.35):
         r = radius(z)
-        g.lathe([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], 36, "m_plaster", TAR if z < 1.1 else tuple(c * 0.97 for c in WHITE),
+        g.lathe([(r + 0.012, z - 0.07), (r + 0.045, z - 0.05), (r + 0.045, z + 0.05), (r + 0.008, z + 0.08)], 36, "m_brick_red" if z < 1.1 else "m_brick_lime", TAR if z < 1.1 else (0.95, 0.95, 0.95),
                 cap_ends=False)
     # ------------------------------------------------------------ doors and windows, staggered up the tower
     _door(g, 38, 0.32, rng, anchor="door")
@@ -247,7 +247,7 @@ def build_windmill(seed=9):
         a = 2 * math.pi * (i + 0.5) / 28
         pts = [((r + 0.008) * math.cos(a), (r + 0.008) * math.sin(a), zc + z) for r, z in ogee[:-1]]
         g.tube(pts, 0.022, "m_timber", tuple(min(c * 1.2, 1.0) for c in CAP), segs=4)
-    g.lathe([(0.0, 0.0), (0.12, 0.02), (0.14, 0.2), (0.3, 0.42), (0.34, 0.62), (0.26, 0.82), (0.1, 0.95), (0.05, 1.3), (0.0, 1.32)], 12, "m_paint", mats.BRASS, center=(0, 0, zc + 3.5))
+    g.lathe([(0.0, 0.0), (0.12, 0.02), (0.14, 0.2), (0.3, 0.42), (0.34, 0.62), (0.26, 0.82), (0.1, 0.95), (0.05, 1.3), (0.0, 1.32)], 12, "m_brass", mats.BRASS, center=(0, 0, zc + 3.5))
     # the breast of the cap, where the windshaft comes out, and its weather beam
     hx, hy, hz = HUB
     g.box((-0.75, -R_TOP - 0.5, zc + 0.15), (0.75, -1.2, zc + 1.75), "m_timber", tuple(c * 0.92 for c in CAP), bevel=True)
@@ -258,9 +258,9 @@ def build_windmill(seed=9):
         g.beam((sx * 0.95, 1.4, zc + 0.5), (sx * 0.62, fy + 0.25, fz + 0.1), 0.12, 0.14, "m_timber", (1.0, 0.92, 0.82), up=Z, bevel=True)
         g.beam((sx * 0.95, 2.0, zc + 0.1), (sx * 0.62, fy - 0.9, zc + 0.1), 0.1, 0.12, "m_timber", (1.0, 0.92, 0.82), up=Z)
         g.beam((sx * 0.62, fy - 0.9, zc + 0.1), (sx * 0.62, fy + 0.05, fz - 0.15), 0.09, 0.1, "m_timber", (1.0, 0.92, 0.82), up=(0, 1, 0))
-        g.box((sx * 0.62 - 0.07, fy - 0.12, fz - 0.14), (sx * 0.62 + 0.07, fy + 0.12, fz + 0.14), "m_paint", mats.IRON)
+        g.box((sx * 0.62 - 0.07, fy - 0.12, fz - 0.14), (sx * 0.62 + 0.07, fy + 0.12, fz + 0.14), "m_iron", mats.IRON)
     g.beam((-0.62, fy - 0.9, zc + 0.1), (0.62, fy - 0.9, zc + 0.1), 0.09, 0.1, "m_timber", (1.0, 0.92, 0.82), up=Z)
-    g.beam((-0.7, fy, fz), (0.7, fy, fz), 0.06, 0.06, "m_paint", mats.IRON, up=Z)
+    g.beam((-0.7, fy, fz), (0.7, fy, fz), 0.06, 0.06, "m_iron", mats.IRON, up=Z)
     # ------------------------------------------------------------ at the foot: a cobbled apron, millstones, sacks
     g.lathe([(R_BASE + 0.02, -0.12), (R_BASE + 1.9, -0.12), (R_BASE + 1.9, 0.04), (R_BASE + 0.02, 0.05)], 36, "m_cobble", (0.95, 0.93, 0.9), cap_ends=False)
     for (ang, lean) in ((75, 22), (98, 30)):
@@ -270,7 +270,7 @@ def build_windmill(seed=9):
         tang = np.cross(Z, out)
         axis = out * math.cos(math.radians(lean)) + Z * math.sin(math.radians(lean))
         g.push(vg.frame(p, tang, np.cross(axis, tang), axis))
-        g.lathe([(0.12, -0.08), (0.62, -0.08), (0.64, -0.05), (0.64, 0.05), (0.62, 0.08), (0.12, 0.08), (0.12, -0.08)], 20, "m_plaster", vg.tint(mats.STONE_GREY, rng, 0.06, 0.02),
+        g.lathe([(0.12, -0.08), (0.62, -0.08), (0.64, -0.05), (0.64, 0.05), (0.62, 0.08), (0.12, 0.08), (0.12, -0.08)], 20, "m_ashlar_trim", vg.tint(mats.STONE_GREY, rng, 0.06, 0.02),
                 cap_ends=False)
         g.pop()
     for (ang, dr, rz) in ((20, 0.5, 10), (26, 0.95, 70), (14, 1.0, -30)):

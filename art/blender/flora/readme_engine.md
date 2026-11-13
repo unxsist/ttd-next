@@ -56,14 +56,17 @@ specular (0.18) are close to what I rendered with.
    crowns; summer and winter are unaffected.
 3. **Wind.** Vertex colour alpha is not read yet. See "Wind" below.
 4. **Tint variation.** `Random` is per instance (custom data 0). Add `TexCoord[1].y` (per bough) for variation inside a crown.
+5. **An opaque material for evergreens.** `M_Foliage` is masked so leaves can fall; spruce and pine never use the mask
+   (it is always 1 for them), but a masked material still takes Nanite's slower raster path. With over 800 spruces on
+   the high ground an opaque copy of `M_Foliage` for slots whose `Evergreen` is 1 is worth measuring.
 
 **To know.** The foliage base colour textures are RGB without alpha, one 1024 px image per slot, and the same slot
 name always carries the same image, so slots can share one material instance across meshes. The bark slots in the
 tree files exported are flagged double-sided in the glTF (the script now writes them one-sided; the importer
 re-parents to `M_Asset` either way). The files are large (57 meshes, about 850 MB of `.glb`; the beech foliage alone
 is 72 MB) because every vertex carries float colour, tangents and two UV sets: allow for a long first import.
-Ground cover was last re-exported on 2026-11-13: anything imported before that needs
-`import_assets.py grass_tuft flowers_patch reeds_clump lily_pads --force`.
+Ground cover was last exported and the hedges on 2026-11-13 (trees and bushes): anything
+imported earlier needs `import_assets.py hedge_ grass_tuft flowers_patch reeds_clump lily_pads --force`.
 
 ### Shading foliage
 

@@ -78,7 +78,8 @@ The core must also compile inside Unreal with MSVC. To check without Unreal, on 
 Studio 18), from the repository root on the small machine:
 
 ```sh
-tar -cf - -C core include src tests -C .. content/objects.wbreg content/vehicles.wbveh content/maps/hollowbrook.wbmap \
+tar -cf - -C core include src tests -C .. content/cargo.wbdata content/bridges.wbdata content/objects.wbreg content/vehicles.wbveh \
+    content/maps/hollowbrook.wbmap content/maps/marlvale.wbmap \
   | ssh buildpc 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force C:\ttd\ws\core-msvc | Out-Null" && tar -xf - -C C:\ttd\ws\core-msvc'
 tools/buildpc/brun.sh 'cd C:\ttd\ws\core-msvc; cmd /c "call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1 && cl /nologo /c /std:c++20 /W4 /permissive- /EHs-c- /GR- /D_HAS_EXCEPTIONS=0 /Iinclude /Isrc src\wb_core_unity.cpp"'
 ```
@@ -88,4 +89,5 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-12: no warnings at `/W4`; 37 of 37 tests pass; hashes identical.
+Last checked 2026-11-13 (slice 1): no warnings at `/W4`; 45 of 45 tests pass; hashes identical,
+and the scripted game of `test_game.cpp` ends on the same balance as on Linux.

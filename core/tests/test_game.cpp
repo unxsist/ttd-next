@@ -432,28 +432,60 @@ WB_TEST(second_train_waits_for_the_block) {
     play(g, content);
     World& w = g.w;
     const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
-    bool waited_for_first = false;
-    bool both_out = false;
-    for (u32 i = 0; i < 3 * 60 * kTicksPerSecond; ++i) {
+    // One platform at each end: a second train out on the line would leave both standing
+    // face to face for good. It stays in the depot and says why.
+    for (int i = 0; i < 90 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(second)->state == TrainState::InDepot);
+    WB_EXPECT(w.trains.get(second)->reason == WaitReason::NoPlatform);
+    WB_EXPECT(w.trains.get(g.train)->odometer_mm > 0);
+
+    // A second platform at Eastbank, reached by a turnout off the line. (Lay it while no train is on that track.)
+    tool::DragOptions opt;
+    bool laid = false;
+    for (int i = 0; i < 200 * kTicksPerSecond && !laid; ++i) {
+        const Command link = tool::drag_track(w.map, *content, tool::Node{140, 2 * kRow + 1}, tool::Node{144, 2 * kRow + 3}, opt);
+        if (w.plan(link).ok()) {
+            WB_MUST(w, link);
+            WB_MUST(w, tool::platform(w.map, 72, kRow + 1, kAxisEW, 8, g.east));
+            laid = true;
+        }
+        w.step();
+    }
+    WB_EXPECT(laid);
+    std::vector<PlatformRun> runs;
+    w.station_runs(*w.stations.get(g.east), runs);
+    WB_EXPECT_EQ(runs.size(), 2);
+
+    // Now it comes out, but only when the first train is out of its way; and from then on
+    // each waits for the other at a platform, never out on the line.
+    bool waited_in_depot = false;
+    bool waited_at_platform = false;
+    for (u32 i = 0; i < 8 * 60 * kTicksPerSecond; ++i) {
         w.step();
         const Train& a = *w.trains.get(g.train);
         const Train& b = *w.trains.get(second);
-        if (b.state == TrainState::InDepot && a.state != TrainState::InDepot && b.reason == WaitReason::TrackOccupied && b.blocked_by == g.train)
-            waited_for_first = true;
-        if (a.state != TrainState::InDepot && b.state != TrainState::InDepot) both_out = true;
-        // No piece of track is ever held by both: a train only moves over what it has reserved.
-        if (b.state != TrainState::InDepot && a.state != TrainState::InDepot) {
-            for (u32 k = b.tail_idx; k <= b.res_idx && k < b.path.size(); ++k) WB_EXPECT(w.res.blocker(b.path[k].ref) == pool_index(second));
+        if (b.state == TrainState::InDepot && b.reason == WaitReason::TrackOccupied && b.blocked_by == g.train) waited_in_depot = true;
+        for (const Train* t : {&a, &b}) {
+            if (t->state == TrainState::InDepot) continue;
+            if (t->reason == WaitReason::TrackOccupied) {
+                WB_EXPECT(t->at_stop && t->speed_q == 0); // it waits where passengers can still board
+                WB_EXPECT(t->blocked_by == (t == &a ? second : g.train));
+                waited_at_platform = true;
+            }
+            // A train only ever stands or moves on track it holds, and nobody else does.
+            for (u32 k = t->tail_idx; k <= t->head_idx; ++k) WB_EXPECT(w.res.blocker(t->path[k].ref) == pool_index(t == &a ? g.train : second));
         }
     }
-    WB_EXPECT(waited_for_first);
-    // With one platform at each end the second can only follow when the first has gone
-    // in, turned and come back out of its way: it must not have left on the first's heels.
     const Train& a = *w.trains.get(g.train);
     const Train& b = *w.trains.get(second);
-    WB_EXPECT(a.odometer_mm > 0);
-    (void)both_out;
-    WB_EXPECT(b.state == TrainState::InDepot || b.odometer_mm < a.odometer_mm);
+    WB_EXPECT(waited_in_depot);
+    WB_EXPECT(waited_at_platform);
+    WB_EXPECT(b.state != TrainState::InDepot);
+    // Neither is stuck: both went on running and earning to the end.
+    WB_EXPECT(a.income_total > 0 && b.income_total > 0);
+    WB_EXPECT(a.odometer_mm > 1500000 && b.odometer_mm > 1500000);
+    std::printf("  two trains: ran %lld m and %lld m, earned %lld and %lld\n", static_cast<long long>(a.odometer_mm / 1000), static_cast<long long>(b.odometer_mm / 1000),
+                static_cast<long long>(a.income_total), static_cast<long long>(b.income_total));
 }
 
 WB_TEST(sim_snapshot_shows_what_the_screen_needs) {

@@ -45,10 +45,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 25.8,
-  "coverage": 0.649,
-  "area_m2": 1021.73,
-  "borrowed_faces": 2751,
-  "seconds": 5.5,
+  "coverage": 0.644,
+  "area_m2": 1017.09,
+  "borrowed_faces": 2745,
+  "seconds": 5.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -62,9 +62,9 @@
   },
   "mean": [
    0.524,
-   0.037,
-   0.211,
-   0.246
+   0.036,
+   0.209,
+   0.252
   ]
  },
  "bridge_kit": {
@@ -83,8 +83,23 @@
   "module_m": 16.0,
   "pier_at": "joints",
   "base_depth_m": 4.8,
-  "half_width_m": 3.26
+  "half_width_m": 3.26,
+  "clear_width_m": 4.4
  },
  "age": 0.7,
- "damp": 0.6
+ "damp": 0.6,
+ "track_openings": [
+  {
+   "min": [
+    -2.2,
+    -100.0,
+    -0.05
+   ],
+   "max": [
+    2.2,
+    100.0,
+    100.0
+   ]
+  }
+ ]
 }

@@ -186,6 +186,22 @@ def terminal_pier(g, x, y, z0, z1, half=0.55):
              [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.05))
 
 
+CLEAR = PIN                      # the way through: nothing of any piece stands nearer the centre line than this above the deck
+
+
+def end_pillar(g, sx, y, z0, z1, w=0.86, half_y=0.50):
+    """The pillar a parapet ends against, on the sx side, centred on y: wholly OUTSIDE the way through. Its inner face
+    and its cap's stand a finger behind the parapet's inner face (x = CLEAR) and it is wider than the wall only outward
+    and along the track; the cap oversails on those three sides."""
+    xi = CLEAR + 0.012
+    xa, xb = sorted((sx * xi, sx * (xi + w)))
+    g.box(A, (xa, y - half_y, z0), (xb, y + half_y, z1), tint=ASH_T, skip=("-z",))
+    ca, cb = sorted((sx * (xi - 0.006), sx * (xi + w + 0.08)))
+    g.box(S_, (ca, y - half_y - 0.08, z1), (cb, y + half_y + 0.08, z1 + 0.20), ch=0.03, tint=STONE, jit=0.10)
+    g.convex(S_, [(xa, y - half_y, z1 + 0.20), (xb, y - half_y, z1 + 0.20), (xb, y + half_y, z1 + 0.20), (xa, y + half_y, z1 + 0.20), ((xa + xb) / 2, y, z1 + 0.48)],
+             [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], g.jit(STONE, 0.05))
+
+
 def spout(g, sx, y, z):
     with V._side(g, sx):
         lx = V._ly(sx, y)
@@ -386,7 +402,7 @@ def ivy(g, sx=1, y0=0.5, y1=5.7, z_root=-3.4, seed=7):
             if not (y0 - 0.15 < yy < y1 + 0.15):
                 continue
             if zz > V.Z_PAR + 0.13:                         # over the coping
-                c = np.array((sx * (HW + 0.06 - rng.uniform(0.0, 0.50)), yy, V.Z_PAR + 0.17 + rng.uniform(0.0, 0.04)))
+                c = np.array((sx * (HW + 0.06 - rng.uniform(0.0, 0.32)), yy, V.Z_PAR + 0.17 + rng.uniform(0.0, 0.04)))
                 n, t1, t2 = np.array((0.0, 0.0, 1.0)), np.array((1.0, 0.0, 0.0)), np.array((0.0, 1.0, 0.0))
             else:
                 proud = 0.26 if Z_STR0 - 0.05 < zz < V.Z_STR1 + 0.03 else (0.09 if zz > V.Z_PAR - 0.02 else 0.03)
@@ -398,7 +414,10 @@ def ivy(g, sx=1, y0=0.5, y1=5.7, z_root=-3.4, seed=7):
             sz = rng.uniform(0.075, 0.135)
             Vb, Fb, Ab = batches[rng.randrange(len(greens)) if rng.random() < 0.8 else 0]
             i0 = len(Vb)
-            Vb += [tuple(c - e1 * sz * 0.45), tuple(c + e2 * sz * 0.42), tuple(c + e1 * sz * 0.62), tuple(c - e2 * sz * 0.42)]
+            quad = [c - e1 * sz * 0.45, c + e2 * sz * 0.42, c + e1 * sz * 0.62, c - e2 * sz * 0.42]
+            for q in quad:                                  # ivy keeps to the wall and the coping: never into the way through
+                q[0] = sx * max(sx * q[0], CLEAR + 0.02)
+            Vb += [tuple(q) for q in quad]
             Fb.append((i0, i0 + 1, i0 + 2, i0 + 3))
             Ab.append((0.15, 0.3, 0.45, 0.3))
     for (Vb, Fb, Ab), col in zip(batches, greens):
@@ -446,7 +465,7 @@ def build_arch_abutment(seed=34, L=6.0):
         for sx in (-1, 1):
             cells(g, A, (sx * HW, V.RFG), (sx * HW, L - 0.55), V.Z_STR1, V.Z_PAR, (sx, 0, 0))
             cells(g, A, (sx * PIN, V.RFG), (sx * PIN, L - 0.55), 0.0, V.Z_PAR, (-sx, 0, 0))
-            terminal_pier(g, sx * (HW - 0.20), L - 0.02, Z_STR0 - 0.9, V.Z_PAR + 0.33)
+            end_pillar(g, sx, L - 0.02, Z_STR0 - 0.9, V.Z_PAR + 0.33, w=0.90, half_y=0.55)
         g.poly(A, [(-PIN, 0.0, 0.0), (PIN, 0.0, 0.0), (PIN, L, 0.0), (-PIN, L, 0.0)], (0, 0, 1), DECK_T)
     with g.group("ivy"):
         ivy(g, 1, 0.5, L - 0.3)
@@ -590,14 +609,15 @@ def build_girder_abutment(seed=44, L=5.0):
         cells(g, A, (w, L), (-w, L), zb, 0.0, (0, 1, 0))
     with g.group("deck"):
         for sx in (-1, 1):
-            xa, xb = sorted((sx * (XG - 0.25), sx * (XG + T - 0.25)))
+            xa, xb = sorted((sx * (CLEAR + 0.006), sx * (CLEAR + T)))
             g.box(A, (xa, 0.62, 0.0), (xb, L - 0.5, V.Z_PAR), tint=ASH_T, skip=("-z",))
+            ci, co = (xa, xb + 0.06) if sx > 0 else (xa - 0.06, xb)            # copings oversail outward only
             n = max(1, int(round((L - 1.1) / 1.0)))
             for i in range(n):
                 ya, yb = 0.62 + (L - 1.12) * i / n, 0.62 + (L - 1.12) * (i + 1) / n
-                g.box(S_, (xa - 0.06, ya + 0.004, V.Z_PAR), (xb + 0.06, yb - 0.004, V.Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
-            terminal_pier(g, sx * (XG + 0.14), 0.32, -0.02, V.Z_PAR + 0.30, half=0.36)     # the pier the girder ends against
-            terminal_pier(g, sx * (XG + 0.14), L - 0.30, -0.02, V.Z_PAR + 0.30, half=0.40)
+                g.box(S_, (ci, ya + 0.004, V.Z_PAR), (co, yb - 0.004, V.Z_PAR + 0.15), ch=0.016, tint=STONE, jit=0.10)
+            end_pillar(g, sx, 0.32, -0.02, V.Z_PAR + 0.30, w=0.72, half_y=0.36)     # the pier the girder ends against
+            end_pillar(g, sx, L - 0.30, -0.02, V.Z_PAR + 0.30, w=0.80, half_y=0.40)
         g.poly(A, [(-w, 0.0, 0.0), (w, 0.0, 0.0), (w, L, 0.0), (-w, L, 0.0)], (0, 0, 1), DECK_T)
     g.anchor("embankment_top", (0, L, 0.0))
     return g
@@ -754,8 +774,18 @@ def _one(g, asset_id, notes, kit, shade=None, export=True):
         kit.setdefault("base_depth_m", round(-min(v[2] for v in b), 2))
         kit["half_width_m"] = round(max(abs(v[0]) for v in b), 2)
         damp = 0.9 if kit["role"] in ("pier", "base") else 0.6        # a suggestion, like age: these stand in or over water
+        extra = {}
+        if kit["role"] in ("span", "abutment"):                      # the way through, measured on this mesh above the deck
+            vs = np.array([tuple(ob.matrix_world @ v.co) for v in ob.data.vertices])
+            up = vs[vs[:, 2] > 0.02]
+            clear = float(np.abs(up[:, 0]).min()) if len(up) else 99.0
+            print(f"{asset_id}: nearest thing to the centre line above the deck is at {clear:.4f} m: {2 * clear:.3f} m clear")
+            if clear < CLEAR - 1e-6:
+                raise RuntimeError(f"{asset_id}: something stands {clear:.3f} m from the centre line, inside the {2 * CLEAR} m way through")
+            kit["clear_width_m"] = round(2 * math.floor(clear * 1000) / 1000, 3)
+            extra["track_openings"] = [dict(min=[-CLEAR, -100.0, -0.05], max=[CLEAR, 100.0, 100.0])]
         age = 0.3 if kit["kit"] == "girder" and kit["role"] == "span" else 0.7      # stone stands for sixty years; girders are painted every ten
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + VC, ground=False, extra=dict(bridge_kit=kit, age=age, damp=damp), wmask_ground_z=None)
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + VC, ground=False, extra=dict(bridge_kit=kit, age=age, damp=damp, **extra), wmask_ground_z=None)
     return ob
 
 

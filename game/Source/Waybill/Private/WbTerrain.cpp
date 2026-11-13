@@ -404,14 +404,31 @@ void AWbTerrain::BuildWater()
 				// level to the other (a tilted slab of water through the weir's stones): it is flat at the level
 				// of the water its own middle lies in, and the step is a clean edge on the tile line. The sheet
 				// that falls over the weir joins the two.
-				if (MaxWZ - MinWZ > 0.2f)
+				// By a weir (FWbPad, a cut with two water levels) the crest line decides, also where the map has
+				// bank below the weir's end: above the line the pool, below it the lower water.
+				const double CX = FWbLand::DetailMin + (I + 0.5) * Cell, CY = FWbLand::DetailMin + (J + 0.5) * Cell;
+				float WeirLevel = 0.0f;
+				bool bByWeir = false;
+				for (const FWbPad& Pad : Map->Pads)
 				{
-					const double CX = FWbLand::DetailMin + (I + 0.5) * Cell, CY = FWbLand::DetailMin + (J + 0.5) * Cell;
+					if (!Pad.bCut || Pad.WaterUpper <= Pad.WaterLower) { continue; }
+					const FVector2D Along = Pad.To - Pad.From;
+					const double Length = Along.Size();
+					if (Length < 0.1) { continue; }
+					const FVector2D P(CX - Pad.From.X, CY - Pad.From.Y);
+					const double A = FVector2D::DotProduct(P, Along / Length);
+					const double D = FVector2D::DotProduct(P, Pad.Down) - double(Pad.Crest);   // metres below the crest line
+					if (A < -0.01 || A > Length + 0.01 || D < -8.0 || D > 2.0 * Pad.HalfWidth + 6.0) { continue; }
+					WeirLevel = D >= 0.0 ? Pad.WaterLower : Pad.WaterUpper;
+					bByWeir = true;
+				}
+				if (bByWeir || MaxWZ - MinWZ > 0.2f)
+				{
 					const int32 TX = FMath::FloorToInt32(CX / 8.0), TY = FMath::FloorToInt32(CY / 8.0);
 					float SD = 0.0f, Level = 0.0f;
 					Land.Shore(CX, CY, SD, Level);
 					const float Drop = float(Map->WaterDrop);
-					Level = Map->IsWater(TX, TY) ? float(Map->WaterLevel[Map->TileIndex(TX, TY)]) - Drop : FMath::RoundToFloat(Level + Drop) - Drop;
+					Level = bByWeir ? WeirLevel : Map->IsWater(TX, TY) ? float(Map->WaterLevel[Map->TileIndex(TX, TY)]) - Drop : FMath::RoundToFloat(Level + Drop) - Drop;
 					const uint32 Base = uint32(Vertices.Num());
 					for (int32 C = 0; C < 4; ++C)
 					{

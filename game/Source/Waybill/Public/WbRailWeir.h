@@ -59,8 +59,8 @@ private:
 		FVector A = FVector::ZeroVector, B = FVector::ZeroVector;   // the ends of the crest line the water runs over, at the upper water. Map metres
 		FVector Down = FVector(1, 0, 0);                            // downstream, unit
 		double Upper = 0.0, Lower = 0.0;                            // water levels, metres
-		double Lip = 0.5, Foot = 2.18;                              // metres downstream of the crest line
-		double Start = 0.0;                                         // where the sheet takes over from the river's upper surface
+		double Back = -0.47, Lip = 0.5, Foot = 2.18;                // metres downstream of the crest line: the crest stones' back edge, the lip, the foot of the fall
+		double Start = 0.0;                                         // the tile line where the river's level steps
 	};
 	void ApplyTo(UMaterialInstanceDynamic* Material, double GameSeconds, bool bSheet) const;
 

@@ -38,6 +38,11 @@ struct FWbPad
 	float Level = 0.0f;                       // metres
 	uint8 Kind = 12;                          // made ground: the ground drawn on it, the lane's
 	bool bCut = false;
+	// A weir's cut also says where the river's level steps: on the crest line, which lies Crest metres from the
+	// cut's centre line along Down (the way the water falls). Above it the surface is WaterUpper, below WaterLower.
+	FVector2D Down = FVector2D(1.0, 0.0);
+	float Crest = 0.0f;
+	float WaterUpper = 0.0f, WaterLower = 0.0f;   // equal: no step
 };
 
 /**

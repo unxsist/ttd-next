@@ -597,6 +597,10 @@ void WbSite::AddPads(FWbMapData& Map)
 			Pad.To = Object.Pos + CrestX * Piece.BodyB + Front * ((Toe - Back) * 0.5);
 			Pad.HalfWidth = float((Toe + Back) * 0.5);
 			Pad.Level = float(Level + Piece.Lower - 1.1);
+			Pad.Down = Front;
+			Pad.Crest = float(-(Toe - Back) * 0.5);
+			Pad.WaterUpper = float(Level + Piece.Upper);
+			Pad.WaterLower = float(Level + Piece.Lower);
 			Map.Pads.Add(Pad);
 			continue;
 		}

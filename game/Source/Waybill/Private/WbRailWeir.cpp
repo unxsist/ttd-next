@@ -36,9 +36,11 @@ FWbWeirPiece FWbWeirPiece::Of(FName Asset)
 		P.CrestLip = FMath::Min((*Crest)[0]->AsNumber(), (*Crest)[1]->AsNumber());
 		P.CrestBack = FMath::Max((*Crest)[0]->AsNumber(), (*Crest)[1]->AsNumber());
 	}
-	// Where the fall meets the lower water: the anchor "foot", or the block's own "foot_y".
+	// The lip the water leaves the sill at, and where the fall meets the lower water: the block's "lip_y" and
+	// "toe_y", or the anchor "foot".
+	(*Water)->TryGetNumberField(TEXT("lip_y"), P.CrestLip);
 	if (const FVector* Foot = Info->Anchors.Find(TEXT("foot"))) { P.FootY = Foot->Y; }
-	(*Water)->TryGetNumberField(TEXT("foot_y"), P.FootY);
+	(*Water)->TryGetNumberField(TEXT("toe_y"), P.FootY);
 	P.FootY = FMath::Min(P.FootY, P.CrestLip - 0.3);
 	// An end piece: the water stops at its wing wall, or sooner at a sluice; the bed is lowered as far as the wall's back.
 	// (The block may say so itself with "run_x": [a, b]; until it does, the numbers of weir_end_a.)
@@ -76,6 +78,7 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 		Run.Upper = Placed.Frame.O.Z + Piece.Upper;
 		Run.Lower = Placed.Frame.O.Z + Piece.Lower;
 		Run.Lip = -Piece.CrestLip;
+		Run.Back = -Piece.CrestBack - 0.20;   // a hand's width behind the sill, so all of it lies under the darkening film
 		Run.Foot = -Piece.FootY;
 		// The river's upper surface ends on the tile line where its level steps (AWbTerrain::BuildWater): the
 		// sheet takes over exactly there. The crest stands on that line, give or take a hand's width.
@@ -106,30 +109,36 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 	TArray<FWbMeshVertex> Vertices;
 	TArray<uint32> Indices;
 	const FWbTune& Tune = FWbTune::Get();
-	const double Film = Tune.F(TEXT("weir.film_m"), 0.035f);        // how far the sheet stands off the stones
+	const double Film = Tune.F(TEXT("weir.film_m"), 0.05f);         // how far the sheet stands off the face
+	const double SillDepth = Tune.F(TEXT("weir.sill_m"), 0.05f);    // the sill's top under the upper water
 	for (const FRun& Run : Runs)
 	{
 		const double Drop = Run.Upper - Run.Lower;
 		// Over the crest stones (3 cm under the upper water) the pool's surface runs on level, dips as it gathers
 		// speed and rounds over the lip; then it slides down the face, a film over the stones, to the lower water
 		// and a little under it, so the river's own surface cuts it off.
+		// It begins at the back of the crest stones, a finger above the pool's own surface (which is hidden under
+		// it from there on): thin clear water over pale stone cannot be seen, and the sheet's water is made to
+		// darken what lies under it, as wet stone is dark.
 		TArray<FSection> Section;
-		Section.Add({ Run.Start, 0.0, 0.0f });
-		if (Run.Lip - Run.Start > 0.35) { Section.Add({ Run.Lip - 0.25, -0.004, 0.0f }); }
-		Section.Add({ Run.Lip - 0.06, -0.009, 0.02f });
+		Section.Add({ Run.Back, 0.010, 0.0f });
+		Section.Add({ FMath::Lerp(Run.Back, Run.Lip, 0.55), 0.008, 0.0f });
+		Section.Add({ Run.Lip - 0.22, 0.002, 0.0f });
+		Section.Add({ Run.Lip - 0.06, -0.008, 0.02f });
 		const double FaceRun = FMath::Max(Run.Foot - Run.Lip, 0.3);
 		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FaceRun / 0.3), 3, 24);
 		for (int32 k = 0; k <= Steps; ++k)
 		{
 			const double T = double(k) / Steps;
-			// The face: a straight fall from the lip (the crest stones' edge, 3 cm under the pool) to the foot.
-			// On a glacis that is the stone itself; over steps it skims their noses.
+			// The face: a straight fall from the lip (the sill's edge, a few centimetres under the pool) to the toe
+			// at the lower water. That is the glacis itself; over a stepped face it skims the noses of the steps.
 			const double D = Run.Lip + FaceRun * T;
-			const double Z = FMath::Lerp(-0.03, -Drop, T) + FMath::Lerp(0.018, Film, T);
-			// It whitens as it falls: clear for the first hand's width, all air by a third of the way down.
-			Section.Add({ D, Z, float(FMath::SmoothStep(0.02, 0.38, T)) });
+			const double Z = FMath::Lerp(-SillDepth, -Drop, T) + FMath::Lerp(SillDepth - 0.012, Film, FMath::Min(T * 4.0, 1.0));
+			// It whitens as it gathers speed: glass for the first hand's widths, threads of white by a quarter of
+			// the way down, all air well before the toe.
+			Section.Add({ D, Z, float(FMath::SmoothStep(0.03, 0.62, T)) });
 		}
-		Section.Add({ Run.Foot + 0.35, -Drop - 0.07, 1.0f });
+		Section.Add({ Run.Foot + 0.45, -Drop - 0.07, 1.0f });
 
 		const FVector Crest = (Run.B - Run.A).GetSafeNormal();
 		const double Length = FVector::Dist(Run.A, Run.B);
@@ -154,12 +163,13 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 				V.Position = FVector3f(Wb::ToUE(P));
 				V.Normal = FVector3f(float(Normal.X), float(-Normal.Y), float(Normal.Z));
 				V.UV = FVector2f(float(U), float(Path));
-				V.Color = FColor(uint8(FMath::Clamp(FMath::RoundToInt32(S.White * 255.0f), 0, 255)), 255, uint8(FMath::Clamp(FMath::RoundToInt32(255.0 * (S.D - Run.Start) / FMath::Max(Run.Foot - Run.Start, 0.1)), 0, 255)), 255);
+				V.Color = FColor(uint8(FMath::Clamp(FMath::RoundToInt32(S.White * 255.0f), 0, 255)), 255, uint8(FMath::Clamp(FMath::RoundToInt32(255.0 * (S.D - Run.Lip) / FMath::Max(Run.Foot - Run.Lip, 0.1)), 0, 255)), 255);
 				Vertices.Add(V);
 			}
 		}
-		// Winding for a face that looks up and downstream, whichever way the crest runs.
-		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(Wb::ToUE(Crest), Wb::ToUE(Run.Down)), FVector(0, 0, 1)) < 0.0;
+		// Winding for a face that looks up and downstream, whichever way the crest runs: as the river's own surface
+		// is wound (AWbTerrain::BuildWater), first edge x second edge points down in Unreal's axes.
+		const bool bFlip = FVector::DotProduct(FVector::CrossProduct(Wb::ToUE(Crest), Wb::ToUE(Run.Down)), FVector(0, 0, 1)) > 0.0;
 		for (int32 c = 0; c < Columns; ++c)
 		{
 			for (int32 r = 0; r + 1 < Rows; ++r)
@@ -174,6 +184,11 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 	UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Water.M_Water"));
 	if (!Water || Indices.Num() == 0) { return; }
 	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Water, Owner);
+	// A film a few centimetres deep: at the river's own clarity the stones under it would look dry.
+	FLinearColor Absorption(0.0240f, 0.0170f, 0.0420f, 1.0f);
+	Material->GetVectorParameterValue(FHashedMaterialParameterInfo(FName(TEXT("Absorption"))), Absorption);
+	const float Wet = Tune.F(TEXT("weir.wet"), 9.0f);
+	Material->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(Absorption.R * Wet, Absorption.G * Wet, Absorption.B * Wet, 1.0f));
 	SheetMaterial = Material;
 	UStaticMesh* Mesh = WbMesh::Build(Owner, Vertices, Indices, Material, false, false);
 	UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(Owner);

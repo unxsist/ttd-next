@@ -5,7 +5,8 @@
 # records each shot in a run of its own, so nothing may be carried over from the shot before.
 
 # 1. Open on the viaduct: the express crossing in low sun, from the pond's south shore, a long lens panning with it.
-shot open_viaduct  dur=10 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=0.8
+#    (blur 2.2: the row of rocks that stands in for the weir, 28 m behind the arches, read as blocks at 0.8.)
+shot open_viaduct  dur=10 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=2.2
 at 0 season 0.0
 # 2. Establishing: high and wide, drifting right; the express comes out of the tunnel and down the far side.
 shot establish     dur=13 t=44 look=215,235>285,265 dist=1250>1100 bearing=45>50 pitch=38 fov=15 blur=4.5

@@ -247,10 +247,12 @@ class Field:
     def __init__(self, seed=0):
         self.parts = []
         self.noise = sdf.Noise(seed)
+        self.skin = None            # the bone (or fn(P) -> {bone: weights}) the parts added from now on follow: rig.weights reads it
+        self.xf = (1.0, 0.0, (0.0, 0.0))
 
     def add(self, fn, lo, hi, paint, k=0.0, bias=0.0, cloth=0.0, cut=False, cloth_f=(13.0, 13.0, 4.5)):
         self.parts.append({"fn": fn, "lo": np.asarray(lo, np.float32), "hi": np.asarray(hi, np.float32), "paint": paint, "k": float(k),
-                           "bias": float(bias), "cloth": float(cloth), "cut": cut, "cloth_f": np.asarray(cloth_f, np.float32)})
+                           "bias": float(bias), "cloth": float(cloth), "cut": cut, "cloth_f": np.asarray(cloth_f, np.float32), "skin": self.skin})
         return self.parts[-1]
 
     # primitives, in a frame
@@ -350,9 +352,48 @@ class Field:
             idx[sel] = pi[better]
         return idx
 
+    def owner_at(self, V):
+        """The index of the part each point belongs to (the nearest part's surface, as paint_at decides it)."""
+        V = np.asarray(V, np.float32)
+        best = np.full(len(V), 1e9, np.float32)
+        idx = np.zeros(len(V), np.int32)
+        for i, p in enumerate(self.parts):
+            if p["cut"]:
+                continue
+            m = self._mask(V, p, 0.06)
+            if m is None:
+                continue
+            dd = self._eval(p, V[m]) - p["bias"]
+            better = dd < best[m]
+            sel = np.flatnonzero(m)[better]
+            best[sel] = dd[better]
+            idx[sel] = i
+        return idx
+
+    def to_field(self, V):
+        """Mesh coordinates (after mesh()'s shift, scale and drop) back to the field's own."""
+        scale, drop, shift = self.xf
+        P = np.asarray(V, np.float64).copy()
+        P[:, 2] += drop
+        P /= scale
+        P[:, 0] += shift[0]
+        P[:, 1] += shift[1]
+        return P.astype(np.float32)
+
+    def to_mesh(self, p):
+        """One point of the field in mesh coordinates."""
+        scale, drop, shift = self.xf
+        q = np.asarray(p, np.float64).copy()
+        q[0] -= shift[0]
+        q[1] -= shift[1]
+        q = q * scale
+        q[2] -= drop
+        return q
+
     def mesh(self, voxel=0.0045, name="sculpt", scale=1.0, drop=0.0, shift=(0.0, 0.0)):
         """Meshes the field, paints the vertices, moves by -shift in x and y, then scales about the origin and lowers by `drop` metres."""
         lo, hi = self.bounds()
+        self.xf = (float(scale), float(drop), (float(shift[0]), float(shift[1])))
         ob = sdf.mesh(self, lo, hi, voxel, name=name)
         V = shapes.verts_of(ob)
         set_paint(ob, self.paint_at(V))
@@ -817,8 +858,10 @@ BATCH = int(ARGS.get("batch", 8)) if "noreview" in ARGS else 1      # assets bak
 
 
 def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1.0, edge=0.5, anchors=None, parts=None, notes="", extra=None,
-           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True, weather=1.0, foot="ground"):
+           ground=True, extras=(), prefix="m_", plan_kind=None, budget=None, smooth=None, check=True, weather=1.0, foot="ground", on_ready=None):
     """Bakes, paints, joins untextured extras (glass_, emit_, foliage_ slots), checks and exports. Returns the game mesh object.
+      on_ready  fn(ob) -> dict or None, called when the textures are on the mesh and before the export: the animated assets pose the mesh,
+                bake their vertex textures there and return what goes into the sidecar (the "vat" block)
       low     the game mesh (one object, painted for hard-surface assets)
       highs   the sculpt(s) the bakes read when sculpt=True; they are deleted afterwards
       extras  objects that keep their own simple material slot
@@ -827,7 +870,7 @@ def finish(asset_id, category, low, highs=None, *, tex=512, sculpt=False, wash=1
     low.data.name = asset_id
     QUEUE.append(dict(id=asset_id, category=category, low=low, highs=list(highs or []), tex=tex, sculpt=sculpt, wash=wash, edge=edge, anchors=anchors, parts=parts,
                       notes=notes, extra=extra, ground=ground, extras=list(extras), prefix=prefix, plan_kind=plan_kind, budget=budget, smooth=smooth, check=check,
-                      weather=weather, foot=foot))
+                      weather=weather, foot=foot, on_ready=on_ready))
     if BATCH > 1:
         hide([low] + list(highs or []) + list(extras))
     if len(QUEUE) >= BATCH:
@@ -893,6 +936,10 @@ def flush():
                 if j["smooth"] is not None:
                     shapes.smooth_shade(low, j["smooth"])
                 ob = shapes.join([low] + j["extras"], j["id"]) if j["extras"] else low
+                if j.get("on_ready"):
+                    more = j["on_ready"](ob)
+                    if more:
+                        j["extra"] = {**(j["extra"] or {}), **more}
                 side = wb.export_asset(ob, j["id"], j["category"], anchors=j["anchors"], parts=j["parts"], notes=j["notes"], ground=j["ground"], strict=False, extra=j["extra"])
                 info.update(tris=side["tris"], bytes=side["bytes"], problems=side["problems"], seconds=round(time.time() - j["t0"], 1))
         except Exception as e:  # noqa: BLE001

@@ -13,6 +13,7 @@ import numpy as np
 from common import Field, Frame, WORLD, INDEX, paint_where, rx, ry, rz, sdf, shapes
 
 STD_H = 1.72
+BIND_ABDUCT = 16.0      # degrees the arms stand out from the body in the bind pose: far enough that sleeve and coat sculpt apart
 
 
 def dims(sex):
@@ -252,6 +253,55 @@ def hat_parts(kind, c1="black", c2="black", c3="red"):
     return out
 
 
+# ---------------------------------------------------------------- which bones a part follows (read by rig.weights)
+
+def _sm(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def torso_skin(T, coat_tail=False):
+    """Pelvis, spine and chest by height up the trunk; a coat's skirt below the hips also gives way to the thighs."""
+    def fn(P):
+        Q = T.local(P)
+        z, x = Q[:, 2], Q[:, 0]
+        a = _sm((z - 0.99) / 0.12)
+        b = _sm((z - 1.16) / 0.14)
+        w = {"pelvis": 1 - a, "spine": a * (1 - b), "chest": a * b}
+        if coat_tail:
+            g = np.clip((0.90 - z) / 0.25, 0.0, 0.7)
+            sl = _sm((x + 0.07) / 0.14)
+            w["pelvis"] = w["pelvis"] * (1 - g)
+            w["thigh_l"] = g * sl
+            w["thigh_r"] = g * (1 - sl)
+        return w
+    return fn
+
+
+def neck_skin(T):
+    def fn(P):
+        a = _sm((T.local(P)[:, 2] - 1.445) / 0.085)
+        return {"chest": 1 - a, "head": a}
+    return fn
+
+
+def skirt_skin(V):
+    """A long skirt hangs from the pelvis and is carried, more and more toward the hem, by the leg behind it."""
+    def fn(P):
+        Q = V.local(P)
+        z, x = Q[:, 2], Q[:, 0]
+        g = np.clip((0.95 - z) / 0.40, 0.0, 0.82)
+        sl = _sm((x + 0.10) / 0.20)
+        k = _sm((0.60 - z) / 0.24)
+        return {"pelvis": 1 - g, "thigh_l": g * sl * (1 - k), "shin_l": g * sl * k, "thigh_r": g * (1 - sl) * (1 - k), "shin_r": g * (1 - sl) * k}
+    return fn
+
+
+SIDE = {1: "l", -1: "r"}
+HUMAN_BONES = ["pelvis", "spine", "chest", "head", "upper_arm_l", "forearm_l", "hand_l", "upper_arm_r", "forearm_r", "hand_r",
+               "thigh_l", "shin_l", "foot_l", "thigh_r", "shin_r", "foot_r"]
+
+
 # ---------------------------------------------------------------- the figure
 
 def build_person(spec, voxel=0.0045):
@@ -302,6 +352,16 @@ def build_person(spec, voxel=0.0045):
         pelvis = np.array([0.0, 0.0, hz + 0.025])
         drop = {1: 0.0, -1: 0.0}
         pole = {1: np.array([0.1, -1.0, 0.0]), -1: np.array([-0.1, -1.0, 0.0])}
+    elif stance == "bind":   # the pose the rig is bound in: upright, feet under the hips, arms a little out from the body
+        for sd in (1, -1):
+            feet[sd] = (np.array([sd * 0.098, 0.0, B["ankle"]]), 8.0, 0.0)
+        hz = B["ankle"] + math.sqrt((L - 0.004) ** 2 - 0.008 ** 2)
+        pelvis = np.array([0.0, 0.0, hz + 0.025])
+        drop = {1: 0.0, -1: 0.0}
+        pole = {1: np.array([0.08, -1.0, 0.0]), -1: np.array([-0.08, -1.0, 0.0])}
+        w = 0
+        lean, roll, twist = 0.0, 0.0, 0.0
+        hy, hp, hr = 0.0, 0.0, 0.0
     else:   # sit: the seat is at seat_h; thighs run forward, shins down
         seat = pose.get("seat_h", 0.46) / s
         fo = pose.get("feet_out", 0.40)
@@ -335,6 +395,7 @@ def build_person(spec, voxel=0.0045):
         heel = an - td * 0.035 - up * 0.050
         toe = an + td * 0.172 - up * 0.056
         toes[sd] = toe
+        F.skin = "foot_" + SIDE[sd]
         if lower in ("trousers", "dress_short") or stance != "stand" or out.get("show_shoes", False):
             F.cap(heel, toe, 0.040, 0.031, shoe, k=0.0)
             F.cap(an - up * 0.02, an - up * 0.05 + td * 0.03, 0.040, 0.040, shoe, k=0.02)
@@ -342,19 +403,25 @@ def build_person(spec, voxel=0.0045):
         else:
             F.cap(an + td * 0.09 - up * 0.052, toe + td * 0.035, 0.034, 0.028, shoe, k=0.0)   # a shoe tip under the hem
     if lower == "trousers":
+        F.skin = "pelvis"
         F.ell((0, 0.005, B["pelvis_z"] - 0.03), (B["hip_r"][0] + 0.004, B["hip_r"][1] + 0.002, 0.125), lp, k=0.0, frame=T, cloth=0.003)
         for sd in (1, -1):
+            F.skin = "thigh_" + SIDE[sd]
             F.cap(hips[sd], knees[sd], 0.092, 0.071, lp, k=0.045, cloth=0.009, cloth_f=(10.0, 10.0, 5.0))
+            F.skin = "shin_" + SIDE[sd]
             F.cap(knees[sd], ankles[sd] + np.array([0, 0, 0.012]), 0.069, 0.061, lp, k=0.03, cloth=0.009, cloth_f=(10.0, 10.0, 6.0))
     elif lower == "dress_short":      # a child's legs under a short dress
         lgp = out.get("legs_paint", "charcoal")
         for sd in (1, -1):
+            F.skin = "thigh_" + SIDE[sd]
             F.cap(hips[sd], knees[sd], 0.072, 0.052, lgp, k=0.03)
+            F.skin = "shin_" + SIDE[sd]
             F.cap(knees[sd], ankles[sd], 0.050, 0.040, lgp, k=0.02)
 
     # ---- the torso and what is worn on it
     top = out.get("top", "jacket")
     tp = out.get("top_paint", "charcoal")
+    F.skin = torso_skin(T, coat_tail=top in ("frock",))
     tl, th = (-0.29, -0.22, 0.50), (0.29, 0.22, 1.52)
     inner = inner_paint(out.get("shirt", "white"), out.get("waistcoat"), out.get("tie"), out.get("belt"), B["waist_z"] - 0.01)
     if top in ("jacket", "waistcoat", "uniform", "frock", "coat"):
@@ -400,6 +467,7 @@ def build_person(spec, voxel=0.0045):
         F.local(shawl, tl, th, out["shawl"], frame=T, cloth=0.006)
 
     # ---- a skirt hangs plumb from the pelvis
+    F.skin = skirt_skin(V)
     if lower in ("skirt", "dress_short"):
         sk = dict(out.get("skirt_cfg", {}))
         if stance == "walk":
@@ -450,6 +518,7 @@ def build_person(spec, voxel=0.0045):
 
     # ---- neck and head
     nr = B["neck_r"]
+    F.skin = neck_skin(T)
     F.cap(T.w((0, 0.012, B["neck_z"] - 0.04)), Hd.w((0, -0.004, 1.535)), nr[0], nr[1] * k_head, skin, k=0.02)
     col = out.get("collar", "white" if sex == "m" else None)
     if col:
@@ -458,6 +527,7 @@ def build_person(spec, voxel=0.0045):
         F.local(lambda P: np.maximum(sdf.capsule(P, (0, 0.012, B["neck_z"] - 0.03), (0, 0.004, ch + 0.03), cr, cr - 0.002), P[:, 2] - ch),
                 (-0.08, -0.08, 1.40), (0.08, 0.09, ch + 0.005), col, frame=T)
     hb = ((-0.11, -0.13, 1.47), (0.11, 0.13, 1.74))
+    F.skin = "head"
     F.local(head_fn, *hb, skin, k=0.02, frame=Hd)
     hair = out.get("hair", "short" if sex == "m" else "nape")
     if hair != "none":
@@ -478,6 +548,9 @@ def build_person(spec, voxel=0.0045):
         wide -= 0.006
     hands = {}
     arms = {1: pose.get("arm_l", ("fk", 2, 7, 12, 3)), -1: pose.get("arm_r", ("fk", -3, 7, 10, 3))}
+    if stance == "bind":
+        arms = {1: ("fk", 0, BIND_ABDUCT, 0, 0), -1: ("fk", 0, BIND_ABDUCT, 0, 0)}
+    shoulders, elbows, wrists = {}, {}, {}
     for sd in (1, -1):
         sh = T.w((sd * B["sh_w"], 0.008, B["sh_z"] - 0.015))
         a = arms[sd]
@@ -492,9 +565,12 @@ def build_person(spec, voxel=0.0045):
             el, wr = ik2(sh, tgt, B["uarm"], B["farm"], pl)
             fd = (wr - el) / np.linalg.norm(wr - el)
         r0, r1, r2 = 0.058 + wide, 0.049 + wide, 0.042 + wide
+        shoulders[sd], elbows[sd], wrists[sd] = sh, el, wr
+        F.skin = "upper_arm_" + SIDE[sd]
         F.cap(sh, el, r0, r1, sleeve, k=0.03, cloth=0.008, cloth_f=(12.0, 12.0, 9.0))
         if out.get("shawl"):
             F.cap(sh, sh + (el - sh) * 0.72, r0 + 0.022, r1 + 0.026, out["shawl"], k=0.03, cloth=0.006)
+        F.skin = "forearm_" + SIDE[sd]
         if rolled:
             F.cap(el, el + fd * 0.05, r1 + 0.006, r1 + 0.004, sleeve, k=0.0)
             F.cap(el, wr, 0.040, 0.031, skin, k=0.01)
@@ -504,6 +580,7 @@ def build_person(spec, voxel=0.0045):
             if cuff:
                 F.cap(wr - fd * 0.02, wr + fd * 0.012, r2 - 0.005, r2 - 0.006, cuff, k=0.0)
         hands[sd] = wr + fd * 0.055
+        F.skin = "hand_" + SIDE[sd]
         if a[-1] != "nohand":
             hp_ = out.get("gloves", skin)
             F.cap(wr, wr + fd * 0.094, 0.034, 0.028, hp_, k=0.012)
@@ -515,60 +592,65 @@ def build_person(spec, voxel=0.0045):
     for item in spec.get("carry", ()):
         kind, sd = item[0], item[1]
         h = hands[sd]
+        F.skin = "hand_" + SIDE[sd]
+        fr = WORLD
+        if stance == "bind":      # sculpted for an arm hanging plumb, then swung out with the arm about the shoulder
+            fr = Frame(shoulders[sd], shoulders[sd], ry(-BIND_ABDUCT * sd))
+            h = shoulders[sd] + np.array([0.0, 0.0, -(B["uarm"] + B["farm"] + 0.055)])
         if kind == "suitcase":
             c = h + np.array([0.0, 0.0, -0.215])
-            F.box(c, (0.062, 0.215, 0.145), 0.022, item[2] if len(item) > 2 else "leather", R=rz(4 * sd))
-            F.box(c, (0.066, 0.219, 0.018), 0.006, "leather_dark", R=rz(4 * sd))
+            F.box(c, (0.062, 0.215, 0.145), 0.022, item[2] if len(item) > 2 else "leather", R=rz(4 * sd), frame=fr)
+            F.box(c, (0.066, 0.219, 0.018), 0.006, "leather_dark", R=rz(4 * sd), frame=fr)
             for dy in (-0.12, 0.12):
-                F.box(c + np.array([0, dy, 0]), (0.067, 0.014, 0.149), 0.005, "leather_dark", R=rz(4 * sd))
-            F.cap(h + np.array([0, -0.05, -0.065]), h + np.array([0, 0.05, -0.065]), 0.012, 0.012, "leather_dark")
+                F.box(c + np.array([0, dy, 0]), (0.067, 0.014, 0.149), 0.005, "leather_dark", R=rz(4 * sd), frame=fr)
+            F.cap(h + np.array([0, -0.05, -0.065]), h + np.array([0, 0.05, -0.065]), 0.012, 0.012, "leather_dark", frame=fr)
         elif kind == "bag":
             c = h + np.array([0.0, 0.0, -0.17])
-            F.ell(c, (0.060, 0.13, 0.10), item[2] if len(item) > 2 else "leather", k=0.0)
-            F.cap(h + np.array([0, -0.06, -0.08]), h + np.array([0, 0.06, -0.08]), 0.012, 0.012, "leather_dark")
+            F.ell(c, (0.060, 0.13, 0.10), item[2] if len(item) > 2 else "leather", k=0.0, frame=fr)
+            F.cap(h + np.array([0, -0.06, -0.08]), h + np.array([0, 0.06, -0.08]), 0.012, 0.012, "leather_dark", frame=fr)
         elif kind == "umbrella":
             tip = np.array([h[0] + sd * 0.02, h[1] - 0.05, 0.0])
-            F.cap(h + np.array([0, 0, 0.03]), tip + (h - tip) * 0.12, 0.024, 0.016, "black", cloth=0.003)
-            F.cap(tip + (h - tip) * 0.12, tip, 0.008, 0.007, "wood_dark")
-            F.cap(h + np.array([0, 0, 0.03]), h + np.array([0, 0.035, 0.065]), 0.011, 0.011, "wood_pale")
+            F.cap(h + np.array([0, 0, 0.03]), tip + (h - tip) * 0.12, 0.024, 0.016, "black", cloth=0.003, frame=fr)
+            F.cap(tip + (h - tip) * 0.12, tip, 0.008, 0.007, "wood_dark", frame=fr)
+            F.cap(h + np.array([0, 0, 0.03]), h + np.array([0, 0.035, 0.065]), 0.011, 0.011, "wood_pale", frame=fr)
         elif kind == "cane":
             tip = np.array([h[0] + sd * 0.03, h[1] - 0.10, 0.0])
-            F.cap(h + np.array([0, 0, 0.02]), tip, 0.011, 0.009, "wood_dark")
-            F.ell(h + np.array([0, 0, 0.035]), (0.02, 0.02, 0.02), "brass")
+            F.cap(h + np.array([0, 0, 0.02]), tip, 0.011, 0.009, "wood_dark", frame=fr)
+            F.ell(h + np.array([0, 0, 0.035]), (0.02, 0.02, 0.02), "brass", frame=fr)
         elif kind == "basket":
             c = h + np.array([sd * 0.015, -0.02, -0.19])
 
-            def bfn(P, c=c.astype(np.float32)):
-                Q = P - c
+            def bfn(Q):
                 rr = np.sqrt((Q[:, 0] / 0.115) ** 2 + (Q[:, 1] / 0.155) ** 2)
                 t = np.clip((Q[:, 2] + 0.08) / 0.16, 0.0, 1.0)
                 d = (rr - (0.80 + 0.2 * t)) * 0.115
                 d = np.maximum(d, np.abs(Q[:, 2]) - 0.08)
                 return d - 0.0025 * np.sin(Q[:, 2] * 260.0) - 0.004
-            F.add(bfn, c - 0.19, c + 0.19, "wicker")
-            F.add(lambda P, c=c.astype(np.float32): sdf.torus(P, c + np.array([0, 0, 0.07], np.float32), 0.118, 0.011, axis=(0, 1, 0)), c - 0.2, c + 0.25, "wicker")
-            F.ell(c + np.array([0, 0, 0.07]), (0.095, 0.13, 0.045), item[2] if len(item) > 2 else "white", cloth=0.006)
+            bf = Frame((0, 0, 0), fr.w(c), fr.R)
+            F.local(bfn, (-0.19, -0.19, -0.19), (0.19, 0.19, 0.19), "wicker", frame=bf)
+            F.local(lambda Q: sdf.torus(Q, np.array([0, 0, 0.07], np.float32), 0.118, 0.011, axis=(0, 1, 0)), (-0.2, -0.2, -0.2), (0.2, 0.2, 0.25), "wicker", frame=bf)
+            F.ell(c + np.array([0, 0, 0.07]), (0.095, 0.13, 0.045), item[2] if len(item) > 2 else "white", cloth=0.006, frame=fr)
         elif kind == "paper":      # a folded paper held before the chest, no print
             c = (hands[1] + hands[-1]) / 2 + np.array([0, -0.02, 0.07])
             F.box(c, (0.17, 0.012, 0.12), 0.006, "cream", R=rx(-28), cloth=0.002)
         elif kind == "parcel":
             c = h + np.array([sd * -0.03, -0.03, 0.02])
-            F.box(c, (0.10, 0.07, 0.13), 0.012, item[2] if len(item) > 2 else "sack", R=rz(15 * sd) @ rx(12))
+            F.box(c, (0.10, 0.07, 0.13), 0.012, item[2] if len(item) > 2 else "sack", R=rz(15 * sd) @ rx(12), frame=fr)
         elif kind == "flag":
             top_ = h + np.array([sd * 0.02, -0.02, 0.36])
-            F.cap(h + np.array([0, 0, -0.07]), top_, 0.012, 0.011, "wood_pale")
+            F.cap(h + np.array([0, 0, -0.07]), top_, 0.012, 0.011, "wood_pale", frame=fr)
             c = top_ + np.array([-sd * 0.16, 0.0, -0.11])
 
-            def ffn(P, c=c.astype(np.float32)):
-                Q = P - c
+            def ffn(Q):
                 yy = Q[:, 1] - 0.022 * np.sin(Q[:, 0] * 22.0 + 1.0) - 0.012 * np.sin(Q[:, 2] * 18.0)
                 d = np.maximum(np.maximum(np.abs(Q[:, 0]) - 0.16, np.abs(Q[:, 2]) - 0.11), np.abs(yy) - 0.009)
                 return d * 0.8
-            F.add(ffn, c - 0.2, c + 0.2, "flag_green")
-        elif kind == "truck":     # a porter's sack truck standing on its toe plate; the hand rests on the top rail
-            base = np.array([h[0], h[1] - 0.02, 0.0])
-            topz = h[2] - 0.035
+            F.local(ffn, (-0.2, -0.2, -0.2), (0.2, 0.2, 0.2), "flag_green", frame=Frame((0, 0, 0), fr.w(c), fr.R))
+        elif kind == "truck":     # a porter's sack truck standing on its toe plate; its own bones: "truck" and, for the wheels, "truck_wheel"
+            base = np.array([item[2] if len(item) > 2 else h[0], item[3] if len(item) > 3 else h[1] - 0.02, 0.0])
+            topz = item[4] if len(item) > 4 else h[2] - 0.035
             lean_y = 0.16
+            F.skin = "truck"
             for sx in (-1, 1):
                 F.cap(base + np.array([sx * 0.19, lean_y, 0.11]), np.array([base[0] + sx * 0.15, base[1], topz]), 0.021, 0.019, "wood")
                 F.cap(base + np.array([sx * 0.19, lean_y, 0.11]), base + np.array([sx * 0.19, lean_y - 0.03, 0.03]), 0.021, 0.021, "wood")
@@ -580,19 +662,37 @@ def build_person(spec, voxel=0.0045):
             F.cap(np.array([base[0] - 0.17, base[1], topz]), np.array([base[0] + 0.17, base[1], topz]), 0.020, 0.020, "wood")
             F.box(base + np.array([0, lean_y - 0.13, 0.022]), (0.20, 0.11, 0.012), 0.004, "iron")
             F.cap(base + np.array([-0.24, lean_y + 0.03, 0.115]), base + np.array([0.24, lean_y + 0.03, 0.115]), 0.014, 0.014, "iron")
+            F.skin = "truck_wheel"
             for sx in (-1, 1):
                 cw = base + np.array([sx * 0.245, lean_y + 0.03, 0.115])
                 F.add(lambda P, cw=cw.astype(np.float32): np.minimum(sdf.torus(P, cw, 0.092, 0.022, axis=(1, 0, 0)),
                                                                      sdf.cylinder(P, cw - np.array([0.012, 0, 0], np.float32), cw + np.array([0.012, 0, 0], np.float32), 0.09) - 0.004),
                       cw - 0.13, cw + 0.13, "iron")
+            info["truck"] = {"axle": base + np.array([0.0, lean_y + 0.03, 0.115]), "handle": np.array([base[0], base[1], topz]), "wheel_r": 0.114}
         elif kind == "reins":
             pass
     # the ground: flat soles
     F.add(lambda P: P[:, 2], (-2, -2, -1), (2, 2, 0.0), "black", cut=True)
     org = pelvis[:2] if stance == "sit" else (ankles[1][:2] + ankles[-1][:2]) / 2
     for item in spec.get("extra_parts", ()):
-        item(F, {"hands": hands, "pelvis": pelvis, "knees": knees, "ankles": ankles, "T": T})
+        item(F, {"hands": hands, "pelvis": pelvis, "knees": knees, "ankles": ankles, "T": T, "shoulders": shoulders, "info": info})
     high = F.mesh(voxel, name=(spec.get("id", "person") + "_high"), scale=s, drop=0.012, shift=(float(org[0]), float(org[1])))
     info["scale"] = s
     info["height"] = H
+    info["field"] = F
+    J = {"pelvis": pelvis, "spine": T.w((0, 0.0, 1.06)), "chest": T.w((0, 0.0, 1.22)), "neck": T.w((0, 0.008, 1.475)), "head_top": Hd.w((0, 0.0, 1.73)),
+         "hat": Hd.w((0, -0.11, 1.70))}
+    for sd in (1, -1):
+        e = SIDE[sd]
+        yaw = math.radians(feet[sd][1])
+        fd = np.array([sd * math.sin(yaw), -math.cos(yaw), 0.0])
+        J.update({"hip_" + e: hips[sd], "knee_" + e: knees[sd], "ankle_" + e: ankles[sd], "toe_" + e: np.array([*(ankles[sd] + fd * 0.19)[:2], 0.0]),
+                  "heel_" + e: np.array([*(ankles[sd] - fd * 0.065)[:2], 0.0]), "shoulder_" + e: shoulders[sd], "elbow_" + e: elbows[sd], "wrist_" + e: wrists[sd],
+                  "palm_" + e: hands[sd]})
+    if "truck" in info:
+        J["truck_axle"], J["truck_handle"] = info["truck"]["axle"], info["truck"]["handle"]
+        info["truck_wheel_r"] = info["truck"]["wheel_r"] * s
+        del info["truck"]
+    info["joints"] = {k: F.to_mesh(v) for k, v in J.items()}
+    info["dims"] = B
     return high, info

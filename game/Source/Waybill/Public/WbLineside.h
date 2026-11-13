@@ -1,0 +1,53 @@
+// Everything that stands along the track: the structures that follow it (viaduct, tunnel
+// portals, platforms, canopies) and the lineside furniture (signals, buffer stops, the water
+// crane, telegraph poles, mileposts, point levers).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WbRailAssets.h"
+#include "WbRailTrack.h"
+#include "WbTrainRender.h"
+
+class AActor;
+class UInstancedStaticMeshComponent;
+
+class WAYBILL_API FWbLineside
+{
+public:
+	struct FStats { int32 Instances = 0, Components = 0, Signals = 0; };
+
+	/** Ground: the drawn land's height at a map position (metres). */
+	/** Placed: object types the map already places itself (they are drawn by the game's object renderer, not again here). */
+	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, TFunctionRef<double(double, double)> Ground);
+	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
+	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
+	void OnWhistle(uint32 TrainId) { Whistled.Add(TrainId, 6.0f); }
+	const FStats& GetStats() const { return Stats; }
+
+	/**
+	 * How far in from a tunnel's end the portal face stands. The core says where the cutting ends; the land's
+	 * mesh closes the cutting with a short slope just before that, so the face stands 2.5 m forward of it.
+	 */
+	static double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
+
+private:
+	struct FSignal
+	{
+		FWbRailFrame Frame;                   // the post
+		FVector Dir = FVector::ForwardVector; // the direction of travel it governs
+		FVector ArmAt = FVector(0, -0.17, 5.75);
+		double ClearDeg = -50.0;
+		double Angle = 0.0, Rate = 0.0;       // degrees, degrees per second
+	};
+	void Add(FName Mesh, const FWbRailFrame& Frame, bool bMirror = false);
+	void AddSignal(const FVector& TrackPoint, const FVector& TravelDir);
+	void Flush(AActor* Owner);
+
+	TMap<FName, TArray<FTransform>> Batches;
+	TSet<FName> Skip;
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
+	TArray<FSignal> Signals;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Arms;
+	TMap<uint32, float> Whistled;
+	FStats Stats;
+};

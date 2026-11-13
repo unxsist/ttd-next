@@ -71,6 +71,13 @@ steam.ambient = 1.4
 steam.through = 3.0
 steam.self_shadow = 2.0
 steam.shade_floor = 0.2
+# A plume is many thin puffs: how much their rims are feathered (higher melts them together, lower
+# shows the billows) and how dense they are.
+steam.feather = 1.15
+steam.opacity = 1.6
+# The plume's shadow on the land (a second, sun-facing mesh) is off: it is built and it draws, but
+# nothing it does reaches the shadow maps (docs/look.md, "Steam"). Off, it costs nothing.
+steam.shadow = 0
 
 # ---- the ground (ground engineer; docs/spikes/08-ground.md). The grass is photographs now, used in
 # their own colour: the season only shifts it. ground.grass_tint pulls the photographs' dry olive

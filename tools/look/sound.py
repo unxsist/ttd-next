@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mixes the film's soundtrack on the build PC and puts it under the picture.
 
-    tools/look/sound.py <take label> [--audio C:/ttd/audio-look] [--silent-only] [--print]
+    tools/look/sound.py <take label> [--audio C:/ttd/audio-look] [--silent-only] [--mix-only] [--print]
 
 Reads tools/look/sound_cues.txt (which recording plays where, by shot name) and the film's shot
 list (when each shot begins), builds one ffmpeg command, and runs it on the build PC:
@@ -91,7 +91,7 @@ def main():
         graph.append(f"[{i + 1}:a]{','.join(f)}[a{i}]")
         mix.append(f"[a{i}]")
     graph.append(f"{''.join(mix)}amix=inputs={len(cs)}:normalize=0:dropout_transition=0:duration=longest,atrim=0:{total:.3f},"
-                 f"afade=t=in:st=0:d=0.8,afade=t=out:st={total - 2.5:.3f}:d=2.5,loudnorm=I=-19:TP=-3:LRA=14,alimiter=limit=0.7,volume=-1dB[mix]")
+                 f"afade=t=in:st=0:d=0.8,afade=t=out:st={total - 2.5:.3f}:d=2.5,loudnorm=I=-19:TP=-3:LRA=14,alimiter=limit=0.7:level=false[mix]")
     fade = f"fade=t=in:st=0:d=0.7,fade=t=out:st={total - 1.6:.3f}:d=1.6"
     silent = (
         f"$ErrorActionPreference='Continue'; Set-Location '{folder}'; "
@@ -110,7 +110,10 @@ def main():
         f"& ffmpeg -hide_banner -nostats -i waybill_showcase_sound.mp4 -vn -af ebur128=peak=true -f null - 2>&1 | Select-String -Pattern 'I:|LRA:|Peak:' | Select-Object -Last 3 | ForEach-Object {{ $_.Line.Trim() }}"
     )
     only_silent = "--silent-only" in sys.argv
-    ps = silent + ("Remove-Item waybill_showcase_sound.mp4 -ErrorAction SilentlyContinue; " + report if only_silent else mixed + report + loud)
+    if "--mix-only" in sys.argv:      # the silent film is already there: only the soundtrack is made again
+        ps = f"$ErrorActionPreference='Continue'; Set-Location '{folder}'; " + mixed + report + loud
+    else:
+        ps = silent + ("Remove-Item waybill_showcase_sound.mp4 -ErrorAction SilentlyContinue; " + report if only_silent else mixed + report + loud)
     if "--print" in sys.argv:
         print(ps)
         return

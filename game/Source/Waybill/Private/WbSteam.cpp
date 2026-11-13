@@ -81,8 +81,11 @@ void FWbSteam::Init(AActor* InOwner)
 		S->SetCastShadow(true);
 		S->bCastDynamicShadow = true;
 		S->bCastHiddenShadow = true;
-		S->SetRenderInMainPass(false);
-		S->SetRenderInDepthPass(false);
+		// How the mesh is kept out of the picture while it still casts: 1 = not in the main pass,
+		// 2 = hidden in game but casting as a hidden shadow caster, 0 = drawn (to see what it is).
+		const int32 HideMode = FMath::RoundToInt32(T.F(TEXT("steam.shadow_mode"), 1.0f));
+		if (HideMode == 1) { S->SetRenderInMainPass(false); S->SetRenderInDepthPass(false); }
+		else if (HideMode == 2) { S->SetHiddenInGame(true); }
 		S->bAffectDynamicIndirectLighting = false;
 		S->bAffectDistanceFieldLighting = false;
 		S->SetVisibleInRayTracing(false);
@@ -339,6 +342,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			Mid->SetScalarParameterValue(TEXT("SoftDistance"), T.F(TEXT("steam.soft_cm"), 45.0f));
 			Mid->SetScalarParameterValue(TEXT("OpacityGain"), T.F(TEXT("steam.opacity"), 1.0f));
 			Mid->SetScalarParameterValue(TEXT("ShadeFloor"), T.F(TEXT("steam.shade_floor"), 0.12f));
+			Mid->SetScalarParameterValue(TEXT("Feather"), T.F(TEXT("steam.feather"), 1.7f));
 			if (const AWbSky* Sky = AWbSky::Get(Owner))
 			{
 				// The sky's light on the plume: the blue that fills its shaded side. (The sun's own light the material takes from the atmosphere.)

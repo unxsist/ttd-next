@@ -874,6 +874,18 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     t.depot = depot_id;
     t.reason = WaitReason::TrackOccupied;
     const u32 id = w.trains.create(std::move(t));
+    // The timetable is posted: people and mail for this train start to gather at its stations.
+    for (const LineStop& stop : line->stops) {
+        Station* st = w.stations.get(stop.station);
+        if (st == nullptr) continue;
+        for (const u16 v : line->consist) {
+            const VehicleType& vt = w.content->vehicles[v];
+            if (vt.cargo < 0 || vt.cargo >= kMaxCargo || vt.capacity <= 0) continue;
+            StationCargo& sc = st->cargo[vt.cargo];
+            if (!sc.active) sc.served_tick = w.tick;
+            sc.active = true;
+        }
+    }
     world_event(w, EventType::TrainBought, id, depot_id, 0, 0, price);
     ++w.meta_revision;
     return done(price, id);

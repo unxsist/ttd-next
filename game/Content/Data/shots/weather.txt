@@ -12,15 +12,23 @@ shot close_a_clean dur=1 look=290,146 dist=110 bearing=45 pitch=32 fov=15 blur=1
 at 0 cmd wb.Set wx.off 1
 shot close_b_weathered dur=1 look=290,146 dist=110 bearing=45 pitch=32 fov=15 blur=1
 at 0 cmd wb.Set wx.off 0
-shot station_a_clean dur=1 look=222,78 dist=210 bearing=345 pitch=34 fov=15 blur=1
+shot station_a_clean dur=1 look=180,150 dist=210 bearing=45 pitch=34 fov=15 blur=1
 at 0 cmd wb.Set wx.off 1
-shot station_b_weathered dur=1 look=222,78 dist=210 bearing=345 pitch=34 fov=15 blur=1
+shot station_b_weathered dur=1 look=180,150 dist=210 bearing=45 pitch=34 fov=15 blur=1
 at 0 cmd wb.Set wx.off 0
-shot station_near_a_clean dur=1 look=224,77,12 dist=70 bearing=350 pitch=22 fov=24 blur=0.6
+shot station_near_a_clean dur=1 look=183,152 dist=70 bearing=60 pitch=22 fov=24 blur=0.6
 at 0 cmd wb.Set wx.off 1
-shot station_near_b_weathered dur=1 look=224,77,12 dist=70 bearing=350 pitch=22 fov=24 blur=0.6
+shot station_near_b_weathered dur=1 look=183,152 dist=70 bearing=60 pitch=22 fov=24 blur=0.6
 at 0 cmd wb.Set wx.off 0
-shot track_a_clean dur=1 look=340,68,10.3 dist=14 bearing=300 pitch=28 fov=35 blur=0.3
+shot express_a_clean dur=1 follow=1 dist=42 bearing=62 pitch=15 fov=24 blur=0.5
 at 0 cmd wb.Set wx.off 1
-shot track_b_weathered dur=1 look=340,68,10.3 dist=14 bearing=300 pitch=28 fov=35 blur=0.3
+shot express_b_weathered dur=1 follow=1 dist=42 bearing=62 pitch=15 fov=24 blur=0.5
+at 0 cmd wb.Set wx.off 0
+shot goods_a_clean dur=1 follow=2 dist=42 bearing=62 pitch=17 fov=24 blur=0.5
+at 0 cmd wb.Set wx.off 1
+shot goods_b_weathered dur=1 follow=2 dist=42 bearing=62 pitch=17 fov=24 blur=0.5
+at 0 cmd wb.Set wx.off 0
+shot track_a_clean dur=1 look=180,214 dist=16 bearing=30 pitch=28 fov=35 blur=0.3
+at 0 cmd wb.Set wx.off 1
+shot track_b_weathered dur=1 look=180,214 dist=16 bearing=30 pitch=28 fov=35 blur=0.3
 at 0 cmd wb.Set wx.off 0

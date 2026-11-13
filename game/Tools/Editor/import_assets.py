@@ -38,7 +38,8 @@ import time
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
-from content_lib import ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, TEX, get_or_create, import_file, load, log, make_instance  # noqa: E402
+from content_lib import (ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, TEX, TEXTURE_DIR, get_or_create, import_file, import_texture,  # noqa: E402
+                         load, log, make_instance)
 import wb_weather  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
@@ -51,7 +52,7 @@ PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_
 WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_Glass")
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
-MATERIAL_REV = "wx4"       # bump when this script builds material instances differently
+MATERIAL_REV = "wx5"       # bump when this script builds material instances differently
 IMPORT_REV = "2"           # bump when it imports meshes differently (everything is imported again)
 # The static mesh subsystem does not exist in a commandlet; the older library does the same there.
 SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
@@ -142,7 +143,7 @@ def texture_params(material):
         low = str(name).lower()
         path = tex.get_path_name() if tex is not None else ""
         # Not the defaults of a master or of Interchange's own materials: only what the asset brought.
-        if tex is None or low.startswith("wx") or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/World/" in path or "/Generated/Textures/Weather/" in path:
+        if tex is None or low.startswith("wx") or "/Engine/" in path or "/Interchange" in path or "/Generated/Textures/World/" in path or "/Generated/Textures/Weather/" in path or "/Generated/Textures/Surface/" in path:
             continue
         if "basecolor" in low or "diffuse" in low:
             found["BaseColor"] = tex
@@ -179,6 +180,42 @@ def axis_mapping(sidecar, mesh):
 
 shared_cache = {}
 stats = {"shared_new": 0, "shared_reused": 0, "dropped": 0}
+library_index = {}
+
+
+def surface_parameters(spec, rough_factor):
+    """A sidecar's "surfaces" entry for a flat-coloured slot: a shared tiling texture set (C:\\ttd\\textures\\<library>\\<name>)
+    read by TEXCOORD_0 in metres. Its normal map and roughness give the slot its micro surface; its albedo only modulates
+    the slot's own colour. Returns (textures, scalars) or None when the library has no such texture."""
+    lib, name = spec.get("library", "world"), spec.get("texture", "")
+    root = os.path.join(TEXTURE_DIR, lib)
+    if lib not in library_index:
+        try:
+            with open(os.path.join(root, "index.json"), encoding="utf-8") as f:
+                library_index[lib] = {e["name"]: e for e in json.load(f)["textures"]}
+        except Exception:
+            library_index[lib] = {}
+    entry = library_index[lib].get(name)
+    if entry is None or not os.path.exists(os.path.join(root, name, "normal.png")):
+        return None
+    dest = f"{TEX}/Surface/{lib}"
+    textures = {"BaseColor": import_texture(os.path.join(root, name, "albedo.png"), dest, f"T_{name}_D", "color"),
+                # the libraries keep OpenGL normals (green up); a tangent-space normal map in Unreal has green down
+                "Normal": import_texture(os.path.join(root, name, "normal.png"), dest, f"T_{name}_N", "normal", flip_green=True),
+                "ORM": import_texture(os.path.join(root, name, "orm.png"), dest, f"T_{name}_ORM", "mask")}
+    covers = spec.get("covers_m") or entry.get("covers_m") or [1.0, 1.0]
+    lin = []
+    for i in (1, 3, 5):
+        c = int(str(entry.get("mean_colour", "#808080"))[i:i + 2], 16) / 255.0
+        lin.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    spread = float(spec.get("roughness_spread", 1.0))
+    scalars = {"UVScaleU": 1.0 / max(float(covers[0]), 0.01), "UVScaleV": 1.0 / max(float(covers[1]), 0.01),
+               "NormalStrength": float(spec.get("normal_strength", 0.2)),
+               "SurfaceMean": max(0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2], 0.004), "SurfaceGain": float(spec.get("albedo_gain", 0.8)),
+               # roughness = the slot's own, spread around it by the texture
+               "RoughnessScale": spread, "RoughnessBias": rough_factor - spread * float(entry.get("roughness_mean", 0.5)),
+               "OcclusionStrength": 0.0}
+    return textures, scalars
 
 
 def shared_texture(tex, slot, role, image_hash):
@@ -247,6 +284,12 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         scalars["RoughnessScale"] = float(src.get("rough", 1.0 if "ORM" in textures else 0.8))
         scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))
         scalars["OcclusionStrength"] = 1.0 if "ORM" in textures else 0.0
+        surface = (sidecar.get("surfaces") or {}).get(name)
+        if surface and not textures and master_name in ("M_Asset", "M_AssetNoSnow", "M_AssetBend"):
+            made = surface_parameters(surface, float(src.get("rough", 0.8)))
+            if made:
+                textures.update(made[0])
+                scalars.update(made[1])
         if master_name == "M_Glass" and "rail_" in name:
             scalars["Glow"] = 1.2              # signal and lamp lenses: coloured glass, lit from behind
             scalars["Darkness"] = 0.25

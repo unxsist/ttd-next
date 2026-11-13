@@ -112,7 +112,7 @@ FWbWeatherInstance WbWeather::ForVehicle(const FWbAssetInfo& Info, uint32 Vehicl
 	}
 	else
 	{
-		W.Soot = FMath::Clamp(0.22f + 0.65f * Age + 0.20f * (U01(H, 3) - 0.5f), 0.0f, 1.0f);
+		W.Soot = FMath::Clamp(0.05f + 0.50f * Age + 0.10f * (U01(H, 3) - 0.5f), 0.0f, 1.0f);       // the express about 0.2, a goods engine 0.45
 	}
 	W.Damp = 0.30f;
 	W.Seed = FMath::FloorToFloat(U01(H, 4) * 997.0f);

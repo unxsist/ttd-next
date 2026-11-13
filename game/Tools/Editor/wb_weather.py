@@ -485,13 +485,13 @@ float detail = k_detail * Glob2.y * (1.0 - dep) * (1.0 - saturate(mo * 2.0));
 float waveFade = saturate(1.6 - pxm / 0.012);
 [branch] if (detail * waveFade > 0.01)
 {
-    float lw = max(lodBase - log2(1.7), 2.0);
-    float2 uw = uvP / 1.7 + 0.19;
+    float lw = max(lodBase - log2(2.8), 3.0);
+    float2 uw = uvP / 2.8 + 0.19;
     float e0 = 0.02;
     float h0 = TexMacro.SampleLevel(TexMacroSampler, uw, lw).r;
     float hx = TexMacro.SampleLevel(TexMacroSampler, uw + float2(e0, 0.0), lw).r;
     float hy = TexMacro.SampleLevel(TexMacroSampler, uw + float2(0.0, e0), lw).r;
-    float2 grad = float2(hx - h0, hy - h0) * (0.012 / e0) * detail * waveFade;
+    float2 grad = float2(hx - h0, hy - h0) * (0.0035 / e0) * detail * waveFade;
     ONormal = normalize(NW - (axU * grad.x + axV * grad.y));
 }
 R = saturate(R + 0.22 * detail * saturate(1.5 - pxm / 0.004) * (Du - 0.32));

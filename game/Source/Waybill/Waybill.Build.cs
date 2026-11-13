@@ -5,6 +5,10 @@ public class Waybill : ModuleRules
 	public Waybill(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		// Every source file is its own translation unit. In a unity build which files share one depends on
+		// their sizes, and the files of this module reuse names in their anonymous namespaces (ReadVec, V3, Up):
+		// adding a file moved the boundaries and the build broke with redefinitions that nobody had written.
+		bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI", "RenderCore", "Renderer",

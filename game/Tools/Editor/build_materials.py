@@ -465,15 +465,30 @@ def asset_inputs(g):
     # The default for slots that bring no ORM is white: occlusion 1, and roughness and metallic are then exactly the
     # glTF factors the importer sets as scales (flat-coloured rolling stock: brass is metal, paint is not).
     masks = wb_weather.white_mask()
-    base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR)
-    normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL)
-    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS)
+    # The slot's texture set is read through a UV scale: 1 for an asset's own textures; for a flat-coloured slot whose
+    # sidecar names a shared tiling surface (rolling stock: "surfaces", UVs in metres) it is 1 / the size the texture covers.
+    # (Plain graph nodes, not a custom node: the renderer then knows the UV derivatives exactly.)
+    scale = g.node(unreal.MaterialExpressionAppendVector)
+    g.link(g.scalar("UVScaleU", 1.0), "", scale, "A")
+    g.link(g.scalar("UVScaleV", 1.0), "", scale, "B")
+    uv = g.node(unreal.MaterialExpressionMultiply)
+    g.link(g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0), "", uv, "A")
+    g.link(scale, "", uv, "B")
+    base = g.tex_param("BaseColor", white, S.SAMPLERTYPE_COLOR, uv=uv)
+    normal = g.tex_param("Normal", flat, S.SAMPLERTYPE_NORMAL, uv=uv)
+    orm = g.tex_param("ORM", masks, S.SAMPLERTYPE_MASKS, uv=uv)
     tint = g.vector("Tint", (1, 1, 1, 1))
     vc = g.node(unreal.MaterialExpressionVertexColor)
     use_vc = g.scalar("UseVertexColor", 1.0)
     rnd = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=0, const_default_value=0.5)
     shade = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=1, const_default_value=1.0)
-    col = g.custom("return Tex * Tint * lerp(float3(1, 1, 1), VC, UseVC) * Shade;", [("Tex", base, "RGB"), ("Tint", tint), ("VC", vc), ("UseVC", use_vc), ("Shade", shade)], F3, "BaseColor")
+    # SurfaceMean > 0: the base colour texture is a shared surface (worn enamel, timber, coal) and only modulates the
+    # slot's own colour: its brightness relative to its mean, at strength SurfaceGain.
+    col = g.custom("float3 T = Tex;\n"
+                   "if (Mean > 0.0) { float L = dot(Tex, float3(0.2126, 0.7152, 0.0722)) / max(Mean, 0.004); T = lerp(1.0, clamp(L, 0.35, 2.2), Gain); }\n"
+                   "return T * Tint * lerp(float3(1, 1, 1), VC, UseVC) * Shade;",
+                   [("Tex", base, "RGB"), ("Tint", tint), ("VC", vc), ("UseVC", use_vc), ("Shade", shade),
+                    ("Mean", g.scalar("SurfaceMean", 0.0)), ("Gain", g.scalar("SurfaceGain", 1.0))], F3, "BaseColor")
     # Tangent normal to world: the season function works in world space.
     nscale = g.scalar("NormalStrength", 1.0)
     nts = g.custom("return normalize(float3(N.xy * S, N.z));", [("N", normal, "RGB"), ("S", nscale)], F3, "NormalScale")

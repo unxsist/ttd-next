@@ -5,29 +5,26 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.7965,
-   -0.9655,
-   -0.0184
+   -0.7993,
+   -0.8484,
+   -0.0017
   ],
   "max": [
-   0.7965,
-   0.9655,
-   0.9906
+   0.7993,
+   0.8484,
+   1.0942
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 388,
+ "tris": 2328,
  "materials": [
   "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 2,
- "bytes": 1586956,
+ "bytes": 1569864,
  "problems": [],
- "notes": "Ground cover clump for the engine to scatter near the camera: cow parsley, buttercups, campion and daisies in long grass (the foot of a hedge in May). Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_herbs is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
- "masked_slots": [
-  "foliage_herbs"
- ]
+ "notes": "Ground cover clump for the engine to scatter near the camera: cow parsley, buttercups, campion and daisies in long grass (the foot of a hedge in May). All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

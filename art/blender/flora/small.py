@@ -317,91 +317,105 @@ def _clump_sites(rng, n, radius, lean=0.35, clusters=1, z=0.0):
 GRASS = dict(atlas="blades_grass", stations=(0.25, 0.5, 0.78), angle=0.0, angle_jit=9.0, lift=0.0, out=0.0, face_out=6.0, roll=75, fold=0.22, curl=-0.42,
              stalk=0.0, sway_min=0.0, root_dark=0.72, normal_up=0.6, normal_blend=0.0, tint_var=0.0, gain=(1.5, 1.45, 1.15), sat=0.85, blade=0.05,
              size_var=(0.55, 1.15), widen=0.55)          # the blades are stretched to length, so narrowed back to 1 to 2.5 cm
-# flowering stems and sprays are too open for an outline polygon: a card holds the piece and the photograph's alpha cuts it out
-STEMS = dict(stations=(0.03, 0.35, 0.68, 0.97), angle=0.0, angle_jit=7.0, lift=0.0, out=0.0, face_out=6.0, roll=90, fold=0.02, curl=-0.10, stalk=0.0,
-             sway_min=0.0, root_dark=0.6, normal_up=0.5, normal_blend=0.0, tint_var=0.0, gain=(1.05, 1.05, 1.0), sat=0.9, blade=0.0, size_var=(0.8, 1.15))
+# Flowering stems, seed heads and reeds are too open for one outline polygon: fl.cut_pieces cuts each photographed piece
+# into bands of small quads that follow its real shape (stem, side leaves, flower heads), so they too are opaque geometry.
+# "tone" multiplies the vertex colour: the sheet's image is shared with the brighter blades or leaves of the same slot.
+SHEET = {"blades_grass": dict(gain=(1.5, 1.45, 1.15), sat=0.85), "herbs_verge": dict(gain=(1.45, 1.45, 1.2), sat=0.9),
+         "reeds_water": dict(gain=(1.1, 1.1, 1.05), sat=0.9)}
+STEMS = dict(size_var=(0.8, 1.15), root_dark=0.6, normal_up=0.5, twist=0.5, bend=0.12)
 
-COVER_NOTE = ("Ground cover clump for the engine to scatter near the camera: {what}. Vertex colour RGB multiplies base colour (dark at the root), A = sway "
-              "(0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance.")
-OPAQUE = " Opaque geometry cut to the photographed outline: no mask."
-MASKED = (" Slot {slot} is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 "
-          "triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.")
+COVER_NOTE = ("Ground cover clump for the engine to scatter near the camera: {what}. All opaque geometry cut to photographed outlines: no alpha mask. "
+              "Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade "
+              "or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance.")
 
 
-def _cover_part(rng, F, n, radius, size, pick, name=None, masked=False, weights=None, el_size=None, lean=0.35, clusters=1, tag=""):
+def _sheet_atlas(name, pick, stations=(0.5,), blade=0.0, tag=""):
+    return fl.atlas(name, key="magenta", stations=stations, blade=blade, min_area=700, pick=pick, connect=12, tag=tag, clean=True, **SHEET[name])
+
+
+def _cover_part(rng, F, n, radius, size, pick, weights=None, el_size=None, lean=0.35, clusters=1, tag=""):
+    """Blades and simple leaves: one outline polygon each (fl.leaf_mesh)."""
     F = dict(F, size=size)
     if weights is not None:
         F["weights"] = weights
     if el_size is not None:
         F["el_size"] = el_size
-    at = fl.atlas(name or F["atlas"], key="magenta", stations=F["stations"], gain=F["gain"], sat=F["sat"], blade=F["blade"], min_area=700, pick=pick,
-                  alpha=masked, hull=masked, connect=12, tag=tag)
-    arr = fl.leaf_mesh(_clump_sites(rng, n, radius, lean, clusters), at, F, rng, _Centre(), None)
-    return arr, at, F
+    at = _sheet_atlas(F["atlas"], pick, F["stations"], F["blade"], tag)
+    return fl.leaf_mesh(_clump_sites(rng, n, radius, lean, clusters), at, F, rng, _Centre(), None), at
 
 
-def _cover(tid, parts, what, masked_slots=()):
-    """parts: [(arrays, atlas, F, slot)] -> one mesh, origin at the middle of the clump on the ground."""
-    # white and yellow flowers must not turn green when the sun is behind them: a neutral, weaker through-light on the masked stems
-    meshes = [(arr, fl.leaf_material(slot, at, rough=0.55, through=0.25 if at.get("alpha") else 0.4,
-                                     through_tint=(1.0, 1.0, 0.85) if at.get("alpha") else (1.25, 1.2, 0.45))) for arr, at, F, slot in parts]
+def _stem_part(rng, name, n, radius, size, pick, weights=None, el_size=None, lean=0.25, clusters=1, tag="", tone=(1.0, 1.0, 1.0), band_px=14, **over):
+    """Flowering stems and sprays: cut pieces stood on their feet (fl.stem_mesh)."""
+    F = dict(STEMS, size=size, weights=weights, el_size=el_size, tone=tone, **over)
+    at = _sheet_atlas(name, pick, tag=tag)
+    return fl.stem_mesh(_clump_sites(rng, n, radius, lean, clusters), fl.cut_pieces(at, pick, band_px=band_px), F, rng), at
+
+
+def _cover(tid, parts, what):
+    """parts: [((arrays, atlas), slot)] -> one mesh, origin at the middle of the clump on the ground. One slot per sheet."""
+    meshes = []
+    for (arr, at), slot in parts:
+        flowers = slot in ("foliage_herbs", "foliage_reeds")   # white and yellow flowers must not turn green against the sun
+        meshes.append((arr, fl.leaf_material(slot, at, rough=0.55, through=0.25 if flowers else 0.4,
+                                             through_tint=(1.0, 1.0, 0.85) if flowers else (1.25, 1.2, 0.45))))
     ob = fl.centre_xy(fl.tri_mesh_multi(tid, meshes))
-    print(f"{tid}: {sum(len(a[0][1]) for a in parts)} tris, slots {[p[3] for p in parts]}")
-    note = COVER_NOTE.format(what=what) + (MASKED.format(slot=" and ".join(masked_slots)) if masked_slots else OPAQUE)
-    return {"id": tid, "mesh": ob, "notes": note, "extra": {"masked_slots": list(masked_slots)}}
+    print(f"{tid}: {sum(len(p[0][0][1]) for p in parts)} tris, slots {sorted(set(p[1] for p in parts))}")
+    return {"id": tid, "mesh": ob, "notes": COVER_NOTE.format(what=what)}
 
 
 BLADES, HEADS = (0, 1, 2, 3, 4, 5), (6, 7, 8, 9)               # blades_grass, in sheet order: six blades, then four seed heads on their stems
+HEAD_TONE = (0.70, 0.72, 0.87)                                 # the seed heads at their photographed tone on the brightened blade image
 
 
 def build_grass_tuft_a(seed=1, tid="grass_tuft_a"):
     rng = np.random.default_rng(seed * 13 + 1)
     a = _cover_part(rng, GRASS, 44, 0.17, 0.40, BLADES, weights=(1, 1, 0.8, 1, 0.35, 1), tag="_blades")
-    return _cover(tid, [(*a, "foliage_grass")], "a tuft of 44 real grass blades, 20 to 45 cm")
+    return _cover(tid, [(a, "foliage_grass")], "a tuft of 44 real grass blades, 20 to 45 cm")
 
 
 def build_grass_tuft_b(seed=1, tid="grass_tuft_b"):
     rng = np.random.default_rng(seed * 13 + 2)
     a = _cover_part(rng, GRASS, 60, 0.30, 0.62, BLADES, weights=(1, 1, 0.8, 1, 0.5, 1), clusters=3, lean=0.5, tag="_blades")
-    h = _cover_part(rng, STEMS, 11, 0.24, 0.92, HEADS, name="blades_grass", masked=True, clusters=3, lean=0.3, tag="_heads")
-    return _cover(tid, [(*a, "foliage_grass"), (*h, "foliage_grass_heads")], "long unmown grass, 40 to 70 cm, with seed heads on stems to 1 m",
-                  masked_slots=("foliage_grass_heads",))
+    h = _stem_part(rng, "blades_grass", 11, 0.24, 0.92, HEADS, clusters=3, lean=0.3, tag="_heads", tone=HEAD_TONE, band_px=12)
+    return _cover(tid, [(a, "foliage_grass"), (h, "foliage_grass")], "long unmown grass, 40 to 70 cm, with four kinds of seed head on stems to 1 m")
 
 
 # herbs_verge, in sheet order: cow parsley x2, buttercup x2, nettle, dock leaf, red campion, ox-eye daisy
+HERB_TONE = (0.9, 0.9, 0.92)
+
+
 def build_flowers_patch_a(seed=1, tid="flowers_patch_a"):
     rng = np.random.default_rng(seed * 13 + 3)
-    h = _cover_part(rng, STEMS, 14, 0.5, 1.0, (0, 1, 2, 3, 6, 7), name="herbs_verge", masked=True, weights=(3, 3, 2.5, 2.5, 0.7, 1.5),
-                    el_size=(1.0, 0.95, 0.5, 0.48, 0.62, 0.52), clusters=3, lean=0.25, tag="_flowers")
+    h = _stem_part(rng, "herbs_verge", 14, 0.5, 1.0, (0, 1, 2, 3, 6, 7), weights=(3, 3, 2.5, 2.5, 0.7, 1.5), el_size=(1.0, 0.95, 0.5, 0.48, 0.62, 0.52),
+                   clusters=3, lean=0.25, tag="_flowers", tone=HERB_TONE)
     g = _cover_part(rng, GRASS, 46, 0.55, 0.5, BLADES, clusters=4, tag="_blades")
-    return _cover(tid, [(*h, "foliage_herbs"), (*g, "foliage_grass")], "cow parsley, buttercups, campion and daisies in long grass (the foot of a hedge in May)",
-                  masked_slots=("foliage_herbs",))
+    return _cover(tid, [(h, "foliage_herbs"), (g, "foliage_grass")], "cow parsley, buttercups, campion and daisies in long grass (the foot of a hedge in May)")
 
 
 def build_flowers_patch_b(seed=1, tid="flowers_patch_b"):
     rng = np.random.default_rng(seed * 13 + 4)
-    h = _cover_part(rng, STEMS, 12, 0.45, 1.0, (4, 6, 0), name="herbs_verge", masked=True, weights=(6, 1.2, 0.6), el_size=(0.95, 0.65, 1.0), clusters=2,
-                    lean=0.2, tag="_nettles")
-    d = _cover_part(rng, dict(GRASS, atlas="herbs_verge", stations=(0.25, 0.55, 0.85), curl=-0.5, fold=0.1, blade=0.3, size_var=(0.7, 1.15), gain=(1.15, 1.15, 1.05), root_dark=0.75),
-                    7, 0.5, 0.42, (5,), clusters=2, lean=0.55, tag="_dock")
+    # weights and sizes follow the sheet order of the picked pieces: cow parsley, nettle, campion
+    h = _stem_part(rng, "herbs_verge", 14, 0.45, 1.0, (0, 4, 6), weights=(0.5, 7, 1.2), el_size=(1.0, 0.95, 0.65), clusters=2, lean=0.2, tag="_nettles",
+                   tone=(1.0, 1.0, 1.0), root_dark=0.7)
+    d = _cover_part(rng, dict(GRASS, atlas="herbs_verge", stations=(0.25, 0.55, 0.85), curl=-0.35, fold=0.15, blade=0.3, size_var=(0.7, 1.15), root_dark=0.85,
+                              widen=1.0), 6, 0.45, 0.36, (5,), clusters=2, lean=0.4, tag="_dock")
     g = _cover_part(rng, GRASS, 30, 0.55, 0.45, BLADES, clusters=3, tag="_blades")
-    return _cover(tid, [(*h, "foliage_herbs"), (*d, "foliage_dock"), (*g, "foliage_grass")], "a nettle bed with broad dock leaves and red campion",
-                  masked_slots=("foliage_herbs",))
+    return _cover(tid, [(h, "foliage_herbs"), (d, "foliage_herbs"), (g, "foliage_grass")], "a nettle bed with broad dock leaves and red campion")
 
 
 # reeds_water, in sheet order: leafy reed stems x3, reed plumes x2, a bulrush, water-lily leaves x2
 def build_reeds_clump_a(seed=1, tid="reeds_clump_a"):
     rng = np.random.default_rng(seed * 13 + 5)
-    r = _cover_part(rng, dict(STEMS, curl=-0.06), 30, 0.5, 1.9, (0, 1, 2, 3, 4, 5), name="reeds_water", masked=True, weights=(2, 2, 2, 1.3, 1.3, 0.9),
-                    el_size=(0.85, 0.9, 0.85, 1.1, 1.12, 0.95), clusters=3, lean=0.15, tag="_reeds")
-    return _cover(tid, [(*r, "foliage_reeds")], "common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge", masked_slots=("foliage_reeds",))
+    r = _stem_part(rng, "reeds_water", 30, 0.5, 1.9, (0, 1, 2, 3, 4, 5), weights=(2, 2, 2, 1.3, 1.3, 0.9), el_size=(0.85, 0.9, 0.85, 1.1, 1.12, 0.95),
+                   clusters=3, lean=0.15, tag="_reeds", bend=0.06, band_px=18)
+    return _cover(tid, [(r, "foliage_reeds")], "common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge")
 
 
 def build_lily_pads_a(seed=1, tid="lily_pads_a"):
     rng = np.random.default_rng(seed * 13 + 6)
     F = dict(GRASS, stations=(0.12, 0.5, 0.88), size=0.27, angle=0.0, angle_jit=3.0, face_out=0.0, roll=4.0, fold=0.0, curl=0.0, root_dark=0.0, normal_up=0.8,
-             size_var=(0.6, 1.1), sway_min=0.15, gain=(1.0, 1.0, 1.0))
-    at = fl.atlas("reeds_water", key="magenta", stations=F["stations"], gain=F["gain"], sat=0.9, blade=0.5, min_area=700, pick=(6, 7), connect=12, tag="_lily")
+             size_var=(0.6, 1.1), sway_min=0.15, widen=1.0)
+    at = _sheet_atlas("reeds_water", (6, 7), F["stations"], 0.5, "_lily")
     n = 9
     th = rng.uniform(0, 6.28, n)
     r = 0.7 * np.sqrt(rng.random(n))

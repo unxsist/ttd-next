@@ -23,8 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 547972,
+ "bytes": 492324,
  "problems": [],
- "notes": "Ground cover clump for the engine to scatter near the camera: a tuft of 44 real grass blades, 20 to 45 cm. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Opaque geometry cut to the photographed outline: no mask.",
- "masked_slots": []
+ "notes": "Ground cover clump for the engine to scatter near the camera: a tuft of 44 real grass blades, 20 to 45 cm. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

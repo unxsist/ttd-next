@@ -5,30 +5,26 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.849,
-   -0.8551,
-   0.0
+   -0.9205,
+   -0.7073,
+   -0.0017
   ],
   "max": [
-   0.849,
-   0.8551,
-   0.9799
+   0.9205,
+   0.7073,
+   1.0646
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 318,
+ "tris": 2002,
  "materials": [
   "foliage_herbs",
-  "foliage_dock",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 2448556,
+ "textures": 2,
+ "bytes": 1528740,
  "problems": [],
- "notes": "Ground cover clump for the engine to scatter near the camera: a nettle bed with broad dock leaves and red campion. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_herbs is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
- "masked_slots": [
-  "foliage_herbs"
- ]
+ "notes": "Ground cover clump for the engine to scatter near the camera: a nettle bed with broad dock leaves and red campion. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

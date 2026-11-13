@@ -161,9 +161,10 @@ void AWbLife::StepStations(double Dt)
 			S.LeavesIn = -1.0;
 			continue;
 		}
-		if (S.Train != Here->Id)
+		// (A train's id may be 0: the station keeps id + 1, and 0 for none.)
+		if (S.Train != Here->Id + 1)
 		{
-			S.Train = Here->Id;
+			S.Train = Here->Id + 1;
 			S.Stood = 0.0;
 			S.bGoing = false;
 			++S.Arrivals;
@@ -252,7 +253,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		{
 			A.Serial = S.Arrivals;       // decide once per train
 			// Most are here for this train; a few are waiting for somebody, or for the next.
-			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 7.0); A.Door = -2; ++S.Meant; }
+			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 4.5); A.Door = -2; ++S.Meant; }
 		}
 		if (A.Door == -2)
 		{
@@ -273,7 +274,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 				if (World.Clear(A.Now.Pos, Stand)) { GoStraight(A, Stand); bGo = true; }
 				else { bGo = GoTo(A, Stand); }
 				if (bGo) { A.Door = Best; LeavePlace(); A.Stage = ToCoach; return; }
-				A.Door = -1;
+				A.Patience = 1.0;       // no way through just now: try again in a moment
 			}
 		}
 		if (!Stand(A, Dt)) { return; }
@@ -313,7 +314,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			if (Render.Kind(A.Kind).Has(EWbClip::StepUp))
 			{
 				// To the edge before the door; the step-up clip does the rest.
-				GoStraight(A, S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide));
+				GoStraight(A, S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide) + Pl.Along * Range(A.Rng, -0.3, 0.3));
 				A.Stage = AtTheStep;
 			}
 			else
@@ -325,7 +326,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		return;
 	case AtTheStep:
 		if (S.Train == 0) { A.Door = -1; GoBack(); return; }
-		if (A.Do == EDo::Walk) { if (Walk(A, Dt)) { StopAt(A, 0.7, EWbClip::Idle, true, FaceTrack); } return; }
+		if (A.Do == EDo::Walk) { if (Walk(A, Dt)) { StopAt(A, 0.45, EWbClip::Idle, true, FaceTrack); } return; }
 		if (Stand(A, Dt))
 		{
 			const FWbLifeKind& K = Render.Kind(A.Kind);

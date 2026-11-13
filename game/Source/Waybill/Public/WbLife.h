@@ -158,7 +158,7 @@ private:
 		int32 Porter = -1, Trolley = -1, Guard = -1;
 		int32 Arrivals = 0;                      // trains that have stopped here
 		int32 Boarded = 0, Alighted = 0, Meant = 0;   // at this stop: who got on, who got off, who meant to get on
-		uint32 Train = 0;                        // the train standing here, or 0
+		uint32 Train = 0;                        // the train standing here: its id + 1, or 0 for none
 		double Stood = 0.0;                      // how long it has stood
 		double LeavesIn = -1.0;                  // seconds until it starts, when the line says; -1 unknown
 		TArray<FVector2D> DoorsOnPlatform;       // this stop: where to stand to board

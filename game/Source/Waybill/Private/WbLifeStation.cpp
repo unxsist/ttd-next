@@ -152,7 +152,11 @@ void AWbLife::StepStations(double Dt)
 		}
 		if (!Here)
 		{
-			if (S.Train != 0) { S.Train = 0; S.Stood = 0.0; S.bGoing = true; }
+			if (S.Train != 0)
+			{
+				UE_LOG(LogWb, Display, TEXT("LogWb: life: platform %d: the train has gone: %d boarded of %d who meant to, %d got down"), S.Platform, S.Boarded, S.Meant, S.Alighted);
+				S.Train = 0; S.Stood = 0.0; S.bGoing = true;
+			}
 			else { S.Stood += Dt; if (S.Stood > 6.0) { S.bGoing = false; } }
 			S.LeavesIn = -1.0;
 			continue;
@@ -163,6 +167,7 @@ void AWbLife::StepStations(double Dt)
 			S.Stood = 0.0;
 			S.bGoing = false;
 			++S.Arrivals;
+			S.Boarded = S.Alighted = S.Meant = 0;
 			S.DoorsOnPlatform.Reset();
 			S.DoorsInTrain.Reset();
 			double LastAlong = -1.0;
@@ -247,7 +252,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		{
 			A.Serial = S.Arrivals;       // decide once per train
 			// Most are here for this train; a few are waiting for somebody, or for the next.
-			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 7.0); A.Door = -2; }
+			if (Rand01(A.Rng) < 0.78f) { A.Patience = Range(A.Rng, 0.2, 7.0); A.Door = -2; ++S.Meant; }
 		}
 		if (A.Door == -2)
 		{
@@ -342,6 +347,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			A.Stage = Aboard;
 			A.Serial = S.Arrivals;
 			A.Door = -1;
+			++S.Boarded;
 		}
 		return;
 	}
@@ -365,6 +371,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 			if (A.Patience <= 0.0 && S.Stood > 2.0 && (S.LeavesIn < 0.0 || S.LeavesIn > 4.0))
 			{
 				A.Serial = S.Arrivals;
+				++S.Alighted;
 				A.Now.bHidden = false;
 				A.Now.Pos = S.DoorsInTrain[A.Door] + Pl.Side * (StepAcross - CoachSide - 0.2);
 				A.Now.Yaw = YawOf(Pl.Side);

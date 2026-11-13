@@ -352,6 +352,9 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		if (!bBounds) { continue; }
 		// Everything else that stands on the ground: a lamp post, a bench, a cart, a pile of sacks, a rock.
 		const FVector2D Size = Max - Min;
+		// A platform is two cells wide: a trolley or a bench on it takes its own cell and no more, or it would
+		// cut the platform in two for everybody who walks it.
+		if (Lift(O.Pos.X, O.Pos.Y) > 0.8) { BlockDisc(O.Pos, 0.45, Blocked); continue; }
 		if (Size.X < 0.9 && Size.Y < 0.9) { BlockDisc(O.Pos, 0.55, Blocked | Soft); }
 		else { BlockBox(O.Pos, O.Bearing, Min - FVector2D(0.3, 0.3), Max + FVector2D(0.3, 0.3), Blocked | Soft); }
 	}

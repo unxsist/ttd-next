@@ -9,16 +9,19 @@ shot market_close dur=16 look=243,141,9.5 dist=70 bearing=45 pitch=32 fov=15 blu
 shot platform     dur=62 look=182,166,10.5 dist=100 bearing=300 pitch=42 fov=15 blur=0.3
 ## pasture        the cow pasture
 shot pasture      dur=22 look=128,215 dist=200 bearing=45 pitch=40 fov=15 blur=0.6
-shot pasture_close dur=14 look=132,214,8 dist=60 bearing=45 pitch=30 fov=15 blur=0.3
+shot pasture_close dur=14 look=150,214,8 dist=70 bearing=45 pitch=32 fov=15 blur=0.3
 ## sheep          the high pasture
 shot sheep        dur=18 look=140,452 dist=170 bearing=45 pitch=40 fov=15 blur=0.6
 shot sheep_close  dur=12 look=140,452,20 dist=60 bearing=45 pitch=30 fov=15 blur=0.3
 ## pond           the ducks by the jetty and before the viaduct
 shot pond         dur=14 look=170,262,3 dist=80 bearing=30 pitch=35 fov=15 blur=0.4
-shot pond_close   dur=14 look=186,271,3 dist=40 bearing=45 pitch=30 fov=15 blur=0.3
-## cart           a wagon leaves the goods yard (run with life.preroll_s = 0: it sets out after about 25 s)
-shot cart_wait    dur=28 look=139,150,9.5 dist=120 bearing=45 pitch=40 fov=15 blur=0.4
-shot cart         dur=26 look=139,153,9.5 dist=60 bearing=45 pitch=35 fov=15 blur=0.3
+shot pond_close   dur=14 look=168,262,3 dist=45 bearing=30 pitch=32 fov=15 blur=0.3
+## cart           the carriage leaves the station forecourt (run with life.preroll_s = 0: it sets out after about 25 s)
+shot cart_wait    dur=27 look=192,134,9.5 dist=120 bearing=45 pitch=40 fov=15 blur=0.4
+shot cart         dur=27 look=191,133,9.5 dist=55 bearing=45 pitch=35 fov=15 blur=0.3
 ## birds          rooks over the pasture; the starlings in the trees north of the viaduct lift as the express passes (about 46 to 64 s)
 shot rooks        dur=26 look=111,195,28 dist=260 bearing=45 pitch=24 fov=15 blur=0.5
 shot starlings    dur=40 look=216,338,18 dist=170 bearing=10 pitch=16 fov=15 blur=0.4
+## farm           Church Farm: hens about the doors (and the washing on the line, once the map places it)
+shot farm         dur=14 look=276,100 dist=150 bearing=45 pitch=40 fov=15 blur=0.5
+shot farm_close   dur=16 look=276,100,9.5 dist=55 bearing=45 pitch=32 fov=15 blur=0.3

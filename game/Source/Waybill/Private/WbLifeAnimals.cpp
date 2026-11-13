@@ -266,6 +266,7 @@ void AWbLife::BuildWaterfowl()
 	// Hens come with a farm: a few about the door of every farmhouse and barn.
 	const int32 HenKind = Render.KindOf(TEXT("animal_hen_a"));
 	if (HenKind < 0 || !Render.Kind(HenKind).bVat) { return; }
+	for (const FAgent& A : Agents) { if (A.Role == ERole::Hen) { return; } }       // the map has its own
 	int32 Hens = 0;
 	for (const FWbLifeDoor& D : World.Doors)
 	{

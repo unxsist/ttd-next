@@ -275,13 +275,25 @@ void AWbLife::AssignRoles()
 		if (A.Role == ERole::Thing || (!Id.StartsWith(TEXT("person_")) && !Id.StartsWith(TEXT("animal_")))) { continue; }
 		if (Id.StartsWith(TEXT("animal_")))
 		{
-			A.Role = Id.Contains(TEXT("duck")) ? ERole::Duck : Id.Contains(TEXT("bird")) ? ERole::Bird : ERole::Herd;     // BuildHerds tells the tethered from the free
+			if (Id.Contains(TEXT("duck"))) { A.Role = ERole::Duck; }
+			else if (Id.Contains(TEXT("hen")))
+			{
+				A.Role = ERole::Hen;
+				A.Cruise = FMath::Max(double(K.NaturalSpeed(EWbClip::Walk)), 0.15);
+				StopAt(A, Range(A.Rng, 1.0, 9.0), EWbClip::Peck);
+			}
+			// A bird the map places stands on the ground (rooks behind the plough, starlings among the cattle);
+			// the ones that fly come with the land (BuildBirds). A dog sits or stands by its master.
+			else if (Id.Contains(TEXT("rook")) || Id.Contains(TEXT("starling")) || Id.Contains(TEXT("bird"))) { A.Role = ERole::Tethered; A.StandClip = EWbClip::Perch; }
+			else if (Id.Contains(TEXT("dog"))) { A.Role = ERole::Tethered; A.StandClip = (A.Seed & 1u) ? EWbClip::Sit : EWbClip::Idle; }
+			else { A.Role = ERole::Herd; }     // BuildHerds tells the tethered from the free
 			continue;
 		}
 		const bool bWalks = K.Has(EWbClip::Walk);
 		const int32 Tile = Map.TileIndex(FMath::Clamp(int32(A.Home.X / 8.0), 0, Map.W - 1), FMath::Clamp(int32(A.Home.Y / 8.0), 0, Map.H - 1));
 		const uint8 Ground = Map.Ground[Tile];
 		const bool bVillage = Ground == uint8(EWbGround::RoadCobble) || Ground == uint8(EWbGround::Paving) || Ground == uint8(EWbGround::LaneDirt) || Ground == uint8(EWbGround::Garden) || Ground == uint8(EWbGround::Grass);
+		const bool bLane = Ground == uint8(EWbGround::RoadCobble) || Ground == uint8(EWbGround::LaneDirt);
 		float SD = 99.0f, WZ = 0.0f;
 		const bool bWaterside = World.Shore(A.Home.X, A.Home.Y, SD, WZ) && SD < 3.5f;
 		if (Id.Contains(TEXT("seated"))) { A.Role = ERole::Seated; A.StandClip = EWbClip::Sit; }
@@ -289,8 +301,9 @@ void AWbLife::AssignRoles()
 		else if (Id.Contains(TEXT("guard"))) { A.Role = ERole::Guard; }
 		else if (Id.Contains(TEXT("stationmaster"))) { A.Role = ERole::Stand; }
 		else if (World.Lift(A.Home.X, A.Home.Y) > 0.8 && bWalks) { A.Role = ERole::Passenger; }
-		// Those out for a walk: the first pass's walking figures, or travellers placed on a lane in twos.
-		else if ((Id.Contains(TEXT("_walk_")) || Id.Contains(TEXT("traveller"))) && bWalks) { A.Role = ERole::Walker; }
+		// Those out for a walk: a plain figure the map stands on a street or a lane (only its place and its
+		// facing say so), and the first pass's walking figures.
+		else if (bWalks && (Id.Contains(TEXT("_walk_")) || (bLane && !A.bChild && (Id.StartsWith(TEXT("person_man_")) || Id.StartsWith(TEXT("person_woman_"))) && !Near(Stalls, A.Home, 2.4) && !Near(Teams, A.Home, 3.0)))) { A.Role = ERole::Walker; }
 		else if (K.Has(EWbClip::Work) && !Near(Stalls, A.Home, 2.4)) { A.Role = ERole::Worker; }
 		else if (Near(Stalls, A.Home, 2.4) || Near(Teams, A.Home, 3.0) || bWaterside || !bVillage || !bWalks || !World.Free(A.Home.X, A.Home.Y)) { A.Role = ERole::Stand; }
 		else { A.Role = ERole::Villager; Villagers.Add(I); }

@@ -1,0 +1,27 @@
+# The whole game in motion, place by place, for the integration check before a package: the life, the weir,
+# the viaduct. One capture per "## <name>" block: tools/integration/life_check.sh [name ...]
+# Format: Source/Waybill/Public/WbDirector.h. Options after the name in brackets go to the game.
+## default      the default game camera over the village: does it read as alive? walks, carts
+shot classic      dur=20 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+## market       the market, one zoom step in from the default, and at game distance
+shot market_step  dur=8  look=243,141 dist=560 bearing=45 pitch=40 fov=15 blur=0.8
+shot market       dur=15 look=243,141 dist=200 bearing=45 pitch=40 fov=15 blur=0.6
+## platform [-railwarp=130]     platform 1 through a whole stop of the express: arrival, boarding, the guard, departure
+shot platform     dur=62 look=182,166,10.5 dist=100 bearing=300 pitch=42 fov=15 blur=0.3
+## pasture      the cow pasture
+shot pasture      dur=20 look=128,215 dist=200 bearing=45 pitch=40 fov=15 blur=0.6
+## sheep        the high pasture
+shot sheep        dur=20 look=140,452 dist=170 bearing=45 pitch=40 fov=15 blur=0.6
+## pond         the ducks by the jetty
+shot pond         dur=14 look=170,262,3 dist=80 bearing=30 pitch=35 fov=15 blur=0.4
+## birds        rooks over the pasture; the starlings north of the viaduct lift as the express passes (about 46 to 64 s)
+shot rooks        dur=26 look=111,195,28 dist=260 bearing=45 pitch=24 fov=15 blur=0.5
+shot starlings    dur=40 look=216,338,18 dist=170 bearing=10 pitch=16 fov=15 blur=0.4
+## cart [life.preroll_s=0]     the carriage leaves the station forecourt after about 25 s
+shot cart_wait    dur=27 look=203,146,9.5 dist=120 bearing=45 pitch=40 fov=15 blur=0.4
+shot cart         dur=27 look=201,146,9.5 dist=60 bearing=45 pitch=35 fov=15 blur=0.3
+## weir         the weir from the game camera and the middle distance; the viaduct with the express crossing
+shot weir_game    dur=6 t=4 look=234,288 dist=190 bearing=45 pitch=40 fov=15 blur=0.8
+shot weir_mid     dur=6 t=10 look=235,288,2.5 dist=70 bearing=300 pitch=28 fov=24 blur=0.4
+shot viaduct_film dur=9 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=0.8
+shot viaduct_game dur=10 t=19 look=204,288 dist=300 bearing=45 pitch=40 fov=15 blur=1

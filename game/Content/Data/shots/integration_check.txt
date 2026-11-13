@@ -1,0 +1,9 @@
+# The one check before a package: the default game camera over the village and the station through a stop of
+# the express (it runs in at about t=107 of its lap, stands 25 s, leaves at 140), then the weir and the viaduct
+# with the express crossing, both from the game camera.
+#   tools/rail/run.sh integ-check capture 0 --shots game/Content/Data/shots/integration_check.txt -wbnoui
+#   tools/integration/strip.sh integ-check <name> <start s> <frames> [--crop W:H:X:Y]
+shot default_stop dur=44 t=104 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
+shot station_stop dur=20 t=110 look=182,160 dist=320 bearing=45 pitch=40 fov=15 blur=0.6
+shot weir_game    dur=5  t=4   look=234,288 dist=190 bearing=45 pitch=40 fov=15 blur=0.8
+shot viaduct_game dur=9  t=19  look=204,288 dist=300 bearing=45 pitch=40 fov=15 blur=1

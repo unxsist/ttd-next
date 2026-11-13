@@ -67,8 +67,8 @@ struct Tile {
 struct MapObject {
     u16 type = 0;     // index into Content::objects
     u8 rot = 0;       // quarter turns counter-clockwise seen from above; 0 = front faces south (-y).
-                      // Edge objects: 0 or 2 = runs east-west, 1 or 3 = runs north-south.
-    u8 fine = 0;      // free-standing objects only: a further turn counter-clockwise, in 64ths of a
+                      // Edge objects (hedges, fences, walls): 0 or 2 = runs east-west, 1 or 3 = north-south.
+    u8 fine = 0;      // objects without a footprint: a further turn counter-clockwise, in 64ths of a
                       // quarter turn (0..63), so yaw = (rot * 64 + fine) * 360 / 256 degrees
     i32 x_mm = 0;     // position: footprint centre, edge midpoint, or free position
     i32 y_mm = 0;

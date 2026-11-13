@@ -5,28 +5,58 @@
  "length": 8.0,
  "bounds": {
   "min": [
-   -2.648,
+   -2.6234,
    0.0,
    -0.12
   ],
   "max": [
-   2.6462,
+   2.6419,
    8.0,
    0.45
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 57382,
+ "tris": 58938,
  "materials": [
   "m_track_ballast",
   "m_track_trim"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 17647864,
+ "bytes": 17717872,
  "problems": [],
  "notes": "Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO.",
+ "wmask": {
+  "file": "track_panel_8m_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 82.1,
+  "coverage": 0.557,
+  "area_m2": 86.69,
+  "borrowed_faces": 2775,
+  "seconds": 8.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.511,
+   0.148,
+   0.046,
+   0.614
+  ]
+ },
+ "age": 0.45,
+ "traffic": 1.0,
  "rail_top": 0.45,
  "gauge": 1.435,
  "sleeper_spacing": 0.6667,

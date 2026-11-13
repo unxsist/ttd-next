@@ -1,0 +1,79 @@
+{
+ "id": "track_panel_siding_2m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": 2.0,
+ "bounds": {
+  "min": [
+   -2.6238,
+   0.0,
+   -0.12
+  ],
+  "max": [
+   2.6436,
+   2.0,
+   0.45
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 26630,
+ "materials": [
+  "m_track_ballast_weedy",
+  "m_track_trim"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 15402488,
+ "problems": [],
+ "notes": "A yard or siding road: the plain line's geometry (it tiles with every other panel) on the weedy ballast photograph, with old split silver sleepers and rails whose running band is as rusty as the rest of the head. No plants as geometry: scatter grass between its sleepers. Vertex colour = tint x baked AO.",
+ "wmask": {
+  "file": "track_panel_siding_2m_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 84.4,
+  "coverage": 0.608,
+  "area_m2": 22.39,
+  "borrowed_faces": 962,
+  "seconds": 5.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.534,
+   0.197,
+   0.064,
+   0.612
+  ]
+ },
+ "age": 0.85,
+ "traffic": 0.3,
+ "rail_top": 0.45,
+ "gauge": 1.435,
+ "sleeper_spacing": 0.6667,
+ "sleeper_top": 0.26,
+ "tiles_along_y": true,
+ "bend_loop_spacing": 0.25,
+ "bed_width_top": 3.4,
+ "bed_width_base": 4.6,
+ "bed_left": "plain",
+ "bed_right": "plain",
+ "sleeper_ys": [
+  0.3333,
+  1.0,
+  1.6667
+ ],
+ "texture_sets": [
+  "track_ballast_weedy",
+  "track_trim"
+ ]
+}

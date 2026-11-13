@@ -17,16 +17,46 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 24414,
+ "tris": 26616,
  "materials": [
   "m_track_ballast",
   "m_track_trim"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 15084220,
+ "bytes": 14918176,
  "problems": [],
  "notes": "For the stone viaduct: no shoulders. A ballast trough 4.39 m wide that fills the deck between the parapets (inner faces at x = +-2.20); it stops in a clean vertical face at x = +-2.199. z = 0 is the deck surface. Tiles with itself; meets the plain panels over the middle 3.5 m. Vertex colour = tint x baked AO.",
+ "wmask": {
+  "file": "track_panel_deck_2m_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 87.3,
+  "coverage": 0.627,
+  "area_m2": 21.54,
+  "borrowed_faces": 835,
+  "seconds": 5.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.428,
+   0.199,
+   0.064,
+   0.598
+  ]
+ },
+ "age": 0.5,
+ "traffic": 1.3,
  "rail_top": 0.45,
  "gauge": 1.435,
  "sleeper_spacing": 0.6667,

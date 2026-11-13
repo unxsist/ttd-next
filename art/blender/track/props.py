@@ -22,6 +22,13 @@ MAT = "m_rail_trim"
 RES = (1920, 1080)
 BRASS = (1.0, 0.74, 0.30)
 BLACKWOOD = (0.075, 0.075, 0.08)      # black paint on the white-paint (wood) strip
+SILVER = (0.50, 0.47, 0.42)           # bare timber bleached silver-grey by years of weather, on the white (fine grain) strip
+BARE_IRON = (0.42, 0.34, 0.29)        # where paint has worn off ironwork: dark, rusting metal, on the iron strip
+TIMBER = "m_timber_rail"
+# suggested age per prop for the engine's weathering layer (0 new, 0.5 lived-in, 0.9 old)
+AGES = {"prop_rail_signal_semaphore_a": 0.5, "prop_rail_buffer_stop": 0.7, "prop_rail_water_crane": 0.55, "prop_rail_telegraph_pole": 0.7, "prop_rail_fence_8m": 0.8,
+        "prop_rail_milepost": 0.6, "prop_rail_gradient_post": 0.6, "prop_rail_hut": 0.7, "prop_rail_crossing_deck": 0.65, "prop_rail_crossing_gate": 0.5,
+        "prop_rail_point_lever": 0.6}
 
 
 class Asm:
@@ -32,21 +39,26 @@ class Asm:
         self.n = seed * 131
         self.mat = mat
 
-    def _add(self, ob, tint):
+    def _add(self, ob, tint, strip=None, slot=None):
+        """The slot is named by weathering class (docs/art/weathering.md): painted wood, painted iron, bare timber, bare iron, brass, bare steel, brick."""
         kit.tint(ob, tint)
-        shapes.set_material(ob, self.mat)
+        if slot is None:
+            slot = kit.CLASS_SLOTS.get(strip, self.mat)
+            if strip == "steel" and max(tint) - min(tint) < 0.08:
+                slot = kit.CLASS_SLOTS["bare_steel"]        # bright, unpainted steel (a grip polished by hands), not brass
+        shapes.set_material(ob, slot)
         self.parts.append(ob)
         return ob
 
-    def box(self, ob, strip, tint, grain="Z", end=None):
+    def box(self, ob, strip, tint, grain="Z", end=None, slot=None):
         self.n += 1
         kit.box_map(ob, strip, grain, self.n, end_strip=end)
-        return self._add(ob, tint)
+        return self._add(ob, tint, strip, slot)
 
-    def wrap(self, ob, strip, tint, along="v"):
+    def wrap(self, ob, strip, tint, along="v", slot=None):
         self.n += 1
         kit.metre_map(ob, strip, along, self.n)
-        return self._add(ob, tint)
+        return self._add(ob, tint, strip, slot)
 
     def slot(self, ob, slot):
         kit.tint(ob, (1, 1, 1))
@@ -144,7 +156,7 @@ def build_semaphore():
     fin = shapes.lathe([(0.085, 0.0), (0.09, 0.025), (0.06, 0.05), (0.04, 0.075), (0.045, 0.10), (0.075, 0.125), (0.095, 0.165), (0.095, 0.195), (0.075, 0.235), (0.04, 0.262),
                         (0.024, 0.285), (0.017, 0.40), (0.0, 0.56)], 14, name="finial", close_bottom=False, center=(0, 0, SIG_H + 0.04))
     a.wrap(fin, "paint", RED)
-    a.iron((0.37, 0.37, 0.07), (0, 0, 0.02), BLACK, chamfer=0.012, name="post_shoe")
+    a.iron((0.37, 0.37, 0.07), (0, 0, 0.02), (0.62, 0.5, 0.42), chamfer=0.012, name="post_shoe", strip="iron")               # rusting where it stands in the wet
     for sx in (-1, 1):
         for sy in (-1, 1):
             a.bolt((sx * 0.15, sy * 0.15, 0.052), 0.02, 0.016, BRASS, strip="steel")
@@ -172,9 +184,9 @@ def build_semaphore():
     for i in range(n):
         t = (i + 0.7) / n
         y, z = 1.05 + (top_y - 1.05) * t, -0.1 + 5.45 * t
-        a.rod([(-0.19, y, z), (0.19, y, z)], 0.011, BLACK, 5, name="rung")
+        a.rod([(-0.19, y, z), (0.19, y, z)], 0.011, BARE_IRON, 5, strip="iron", name="rung")          # boots have had the paint off every rung
     a.iron((0.42, 0.05, 0.03), (0, top_y - 0.02, 5.33), BLACK, grain="X", name="ladder_stay")
-    return a, {"light_lamp": lens, "arm_pivot": SIG_PIVOT}
+    return a, {"light_lamp": lens, "arm_pivot": SIG_PIVOT, "soot_lamp": (lx, -0.045, pz + 0.22)}
 
 
 def build_semaphore_arm():
@@ -253,9 +265,9 @@ def build_water_crane():
 def build_telegraph_pole():
     """A creosoted pole with two cross-arms, eight porcelain insulators and a zinc cap. No wires: anchors wire_0..7 are the insulator tops."""
     a = Asm(5)
-    pole = shapes.lathe([(0.0, -0.3), (0.135, -0.3), (0.13, 0.0), (0.115, 2.5), (0.10, 5.0), (0.088, 7.35)], 12, name="pole", seed=5, wobble=0.03, wobble_freq=0.6, lean=0.9, lean_dir=70, close_top=True)
-    a.wrap(pole, "timber", (1.0, 0.97, 0.94))
-    k = math.tan(math.radians(0.9))
+    pole = shapes.lathe([(0.0, -0.3), (0.135, -0.3), (0.13, 0.0), (0.115, 2.5), (0.10, 5.0), (0.088, 7.35)], 12, name="pole", seed=5, wobble=0.03, wobble_freq=0.6, lean=1.7, lean_dir=70, close_top=True)
+    a.wrap(pole, "white", (SILVER[0] * 0.86, SILVER[1] * 0.84, SILVER[2] * 0.82), slot=TIMBER)          # creosote long gone grey
+    k = math.tan(math.radians(1.7))
     lx, ly = k * math.cos(math.radians(70)), k * math.sin(math.radians(70))
     top = (lx * 7.35, ly * 7.35)
     a.wrap(shapes.lathe([(0.105, 0.0), (0.11, 0.03), (0.0, 0.12)], 12, name="pole_cap", close_bottom=False, center=(top[0], top[1], 7.34)), "paint", GREY)
@@ -263,7 +275,8 @@ def build_telegraph_pole():
     i = 0
     for z, ln, xs in ((6.95, 1.55, (-0.66, -0.3, 0.3, 0.66)), (6.45, 1.25, (-0.52, -0.22, 0.22, 0.52))):
         cx, cy = lx * z, ly * z
-        a.timber((ln, 0.085, 0.11), (cx, cy - 0.11, z), "X", (0.8, 0.78, 0.76), chamfer=0.01, name="cross_arm", rot=(0, random.Random(int(z * 10)).uniform(-1.2, 1.2), 0))
+        a.box(kit.block((ln, 0.085, 0.11), (cx, cy - 0.11, z), 0.01, 0.003, int(z * 10), name="cross_arm", rot=(0, random.Random(int(z * 10)).uniform(-2.2, 2.2), 0)),
+              "white", (SILVER[0] * 0.8, SILVER[1] * 0.8, SILVER[2] * 0.8), "X", "endgrain", slot=TIMBER)
         a.bolt((cx, cy - 0.158, z), 0.018, 0.014, BLACK, up=(0, -1, 0))
         for x in xs:
             a.rod([(cx + x, cy - 0.11, z + 0.04), (cx + x, cy - 0.11, z + 0.15)], 0.011, BLACK, 5, name="pin")
@@ -290,29 +303,44 @@ def build_fence():
     for i, x in enumerate((-3.0, -1.0, 1.0, 3.0)):
         w = rng.uniform(0.115, 0.14)
         p = post(w, w * 0.94, -0.22, 1.30 + rng.uniform(-0.03, 0.04), (x + rng.uniform(-0.02, 0.02), rng.uniform(-0.015, 0.015)), chamfer=0.012, name=f"fence_post_{i}",
-                 lean=(rng.uniform(-0.02, 0.02), rng.uniform(-0.025, 0.025)), point=0.07)
-        v = rng.uniform(0.82, 1.0)
-        a.box(p, "timber", (v, v * 0.98, v * 0.95), "Z", "endgrain")
+                 lean=(rng.uniform(-0.02, 0.02) + (0.07 if i == 2 else 0.0), rng.uniform(-0.025, 0.025) + (0.05 if i == 2 else 0.0)), point=0.07)
+        v = rng.uniform(0.72, 1.0)                           # one post has started to go over
+        a.box(p, "white", (SILVER[0] * v, SILVER[1] * v, SILVER[2] * v * rng.uniform(0.9, 1.0)), "Z", "endgrain", slot=TIMBER)
     for z in FENCE_WIRES:
         pts = []
         for k in range(17):
             x = -4.0 + 0.5 * k
             span = ((x + 3.0) % 2.0) / 2.0          # 0 at a post, 0.5 at mid span
             pts.append((x, -0.068, z - 0.014 * math.sin(math.pi * span) + rng.uniform(-0.002, 0.002) * (0 < k < 16)))
-        a.rod(pts, 0.0075, (0.36, 0.35, 0.34), 4, name="fence_wire")
+        a.rod(pts, 0.0075, (0.50, 0.42, 0.37), 4, strip="iron", name="fence_wire")        # rusted wire
     return a, {}
 
 
 # ---------------------------------------------------------------- mile and gradient posts
 
 def build_milepost():
-    """A white timber milepost with a two-faced head set at an angle to the line, its foot tarred. No figures on it."""
+    """A cast-iron milepost: a square post on a black foot carrying two round-headed plates set at an angle, one toward each direction of the line,
+    each with a raised black rim and raised studs where the figures would be (no figures: studs mark the quarters). It has settled a little."""
     a = Asm(7)
-    a.box(post(0.17, 0.16, -0.2, 0.22, name="mile_foot"), "white", BLACKWOOD, "Z", "white")
-    a.box(post(0.16, 0.15, 0.22, 1.02, name="mile_post", point=0.05), "white", WHITE, "Z", "white")
-    for s in (-1, 1):
-        a.white((0.36, 0.035, 0.25), (s * 0.14, -0.125, 0.82), "X", rot=(0, 0, s * 38), name="mile_face")
-        a.white((0.37, 0.04, 0.03), (s * 0.14, -0.125, 0.96), "X", BLACKWOOD, rot=(0, 0, s * 38), name="mile_face_top")
+    lean = (0.018, -0.012)
+    a.box(post(0.15, 0.145, -0.2, 0.24, name="mile_foot", lean=lean), "paint", BLACK, "Z")
+    a.box(post(0.13, 0.115, 0.24, 0.80, name="mile_post", lean=lean, chamfer=0.016), "paint", (0.93, 0.92, 0.88), "Z")
+    a.iron((0.17, 0.17, 0.035), (lean[0] * 0.44, lean[1] * 0.44, 0.245), BLACK, chamfer=0.01, name="mile_collar")
+    arc = [(0.145 * math.cos(math.radians(t)), 0.20 + 0.145 * math.sin(math.radians(t))) for t in range(0, 181, 20)]
+    prof = [(-0.145, 0.0), (0.145, 0.0)] + arc
+    cx, cz = lean[0] * 1.0, 0.74
+    for s_, studs in ((-1, 3), (1, 1)):
+        rot = (0, 0, s_ * 40)
+        c, sn = math.cos(math.radians(s_ * 40)), math.sin(math.radians(s_ * 40))
+        at = (cx + s_ * 0.105, -0.085 + lean[1], cz)
+        rim = kit.prism([(x * 1.09, -0.012 + z * 1.07) for x, z in prof], -0.004, 0.022, "Y", "mile_rim", chamfer=0.004)
+        a.box(kit.place(rim, at, rot), "paint", BLACK, "X")
+        face = kit.prism(prof, -0.014, 0.0, "Y", "mile_face", chamfer=0.003)
+        a.box(kit.place(face, at, rot), "paint", (0.93, 0.92, 0.88), "X")
+        for k in range(studs):                               # raised studs for the quarter miles
+            dx = (k - (studs - 1) / 2) * 0.07
+            stud = kit.dome_bolt((dx, -0.013, 0.20), 0.019, 0.012, "mile_stud", up=(0, -1, 0))
+            a.box(kit.place(stud, at, rot), "paint", BLACK, "X")
     return a, {}
 
 
@@ -353,7 +381,7 @@ def build_hut():
                 continue                                     # the doorway
             h = HUT_EAVES + rng.uniform(-0.03, 0.02)
             b = kit.block((bw - rng.uniform(0.004, 0.012), 0.125, h + 0.12), (x, wall_y + rng.uniform(-0.008, 0.008), h / 2 - 0.06), 0.012, 0.005, rng.randrange(1 << 20), name="hut_sleeper")
-            a.box(b, "white", shade(), "Z", "endgrain")
+            a.box(b, "white", shade(), "Z", "endgrain", slot=TIMBER)
     ng = 10
     gw = HUT_D / ng
     half = HUT_D / 2
@@ -366,7 +394,7 @@ def build_hut():
             y0, y1 = -half + gw * i + 0.004, -half + gw * (i + 1) - 0.004
             xw = sx * (HUT_W / 2 - 0.0625) + rng.uniform(-0.006, 0.006)
             b = kit.prism([(y0, -0.12), (y1, -0.12), (y1, zt(y1)), (y0, zt(y0))], xw - 0.0625, xw + 0.0625, "X", "hut_gable", chamfer=0.008)
-            a.box(b, "white", shade(), "Z", "endgrain")
+            a.box(b, "white", shade(), "Z", "endgrain", slot=TIMBER)
     # the roof: two slabs of tarred felt with battens and a ridge board
     pitch = math.degrees(math.atan(HUT_RISE / half))
     over = 0.30
@@ -408,12 +436,13 @@ def build_hut():
     cx = HUT_W / 2 + 0.26
     n = int(math.ceil(3.25 / hb))
     for i in range(n):
-        a.box(kit.block((0.52, 0.74, hb), (cx, 0, -0.10 + hb * (i + 0.5)), 0.004, name="hut_chimney"), "brick", (1, 1, 1), "X")
+        sooty = 1.0 - 0.45 * max(0.0, (i - (n - 3)) / 2.0)          # the top courses black with smoke
+        a.box(kit.block((0.52, 0.74, hb), (cx, 0, -0.10 + hb * (i + 0.5)), 0.004, name="hut_chimney"), "brick", (sooty, sooty, sooty), "X")
     ztop = -0.10 + hb * n
-    a.box(kit.block((0.62, 0.84, hb), (cx, 0, ztop - hb * 0.5 + 0.11), 0.006, name="hut_chimney_corbel"), "brick", (0.9, 0.88, 0.86), "X")
+    a.box(kit.block((0.62, 0.84, hb), (cx, 0, ztop - hb * 0.5 + 0.11), 0.006, name="hut_chimney_corbel"), "brick", (0.45, 0.43, 0.42), "X")
     pot = shapes.lathe([(0.0, 0.0), (0.13, 0.0), (0.125, 0.04), (0.105, 0.07), (0.095, 0.30), (0.115, 0.33), (0.115, 0.36), (0.08, 0.36), (0.08, 0.1)], 12, name="hut_pot", close_bottom=False,
                        center=(cx, 0, ztop + 0.10))
-    a.wrap(pot, "iron", (1.0, 0.72, 0.56))
+    a.wrap(pot, "iron", (0.62, 0.42, 0.32), slot="m_brick_rail")
     return a, {"door": (0, -half - 0.05, 0.0), "chimney_a": (cx, 0, ztop + 0.48)}
 
 
@@ -435,7 +464,7 @@ def build_crossing_deck():
         ln = 2 * DECK_Y + rng.uniform(-0.05, 0.05)
         v = rng.uniform(0.7, 0.98)
         b = kit.block((w, ln, 0.11), (x, rng.uniform(-0.02, 0.02), DECK_TOP - 0.055 + rng.uniform(-0.004, 0.0)), 0.014, 0.004, rng.randrange(1 << 20), name="deck_baulk")
-        a.box(b, "white", (0.56 * v, 0.46 * v, 0.35 * v), "Y", "endgrain")
+        a.box(b, "white", (0.56 * v, 0.46 * v, 0.35 * v), "Y", "endgrain", slot=TIMBER)
         for sy in (-1, 1):
             a.bolt((x, sy * (DECK_Y - 0.35), DECK_TOP - 0.004), 0.022, 0.012, (0.3, 0.27, 0.25), strip="iron")
             a.bolt((x, sy * 0.9, DECK_TOP - 0.004), 0.022, 0.012, (0.3, 0.27, 0.25), strip="iron")
@@ -557,6 +586,17 @@ def run(main, made):
     from ttd import wb
     main.log("lineside furniture")
     P = {}       # id -> {"ob", "extra": [posed moving parts]}
+    SIDES = {}   # id -> sidecar, as exported
+
+    def ex(ob, asset_id, category, **kw):
+        e = dict(kw.pop("extra", None) or {})
+        root = asset_id[:-4] if asset_id.endswith("_arm") else asset_id[:-5] if asset_id.endswith("_leaf") else asset_id
+        e.setdefault("age", AGES.get(root, 0.55))
+        if root != asset_id:
+            kw.setdefault("part_kind", "rotor")
+        side = main.export(ob, asset_id, category, extra=e, **kw)
+        SIDES[asset_id] = side
+        return side
 
     def shots(asset_id, objs, which=("far", "near")):
         if "norender" in kit.ARGS or not main.want("props"):
@@ -582,8 +622,8 @@ def run(main, made):
     a, anc = build_semaphore()
     ob = a.done("prop_rail_signal_semaphore_a")
     arm = build_semaphore_arm().done("prop_rail_signal_semaphore_a_arm", ground=False)
-    main.export(arm, "prop_rail_signal_semaphore_a_arm", "prop", ground=False, notes="Moving part of prop_rail_signal_semaphore_a: the arm with its spectacle, origin at the pivot, horizontal (danger).")
-    main.export(ob, "prop_rail_signal_semaphore_a", "prop", ground=False, anchors=anchors_of(anc),
+    ex(arm, "prop_rail_signal_semaphore_a_arm", "prop", ground=False, notes="Moving part of prop_rail_signal_semaphore_a: the arm with its spectacle, origin at the pivot, horizontal (danger).")
+    ex(ob, "prop_rail_signal_semaphore_a", "prop", ground=False, anchors=anchors_of(anc),
                 parts=[{"mesh": "prop_rail_signal_semaphore_a_arm", "kind": "rotor", "at": list(SIG_PIVOT), "axis": [0, 1, 0], "rest_deg": 0.0, "clear_deg": -50.0}],
                 extra={"height": SIG_H + 0.56, "origin": "post base (not the footprint centre: the ladder leans back to +Y)"},
                 notes="Lower-quadrant home signal. Origin at the post's base. Front (-Y) faces the approaching train; the arm points to -X; it stands on the left of its track. "
@@ -592,20 +632,20 @@ def run(main, made):
     # the buffer stop
     a, anc = build_buffer_stop()
     ob = a.done("prop_rail_buffer_stop")
-    main.export(ob, "prop_rail_buffer_stop", "prop", ground=True, anchors=anchors_of(anc), extra={"length": 2.8, "stands_on": "track: origin on the centre line, z = 0 at the terrain surface"},
+    ex(ob, "prop_rail_buffer_stop", "prop", ground=True, anchors=anchors_of(anc), extra={"length": 2.8, "stands_on": "track: origin on the centre line, z = 0 at the terrain surface"},
                 notes="Rail-built buffer stop over the last 2.8 m of a track: the beam toward -Y, where the train comes from. Its frame stands outside the running rails (x = +-1.02), "
                       "so the plain panel under it can run through to y = +1.4.")
     P["prop_rail_buffer_stop"] = {"ob": ob, "extra": []}
     # the water crane
     a, anc = build_water_crane()
     ob = a.done("prop_rail_water_crane")
-    main.export(ob, "prop_rail_water_crane", "prop", ground=False, anchors=anchors_of(anc), extra={"height": 3.8, "origin": "column base (not the footprint centre: the arm reaches 2.4 m to +X)"},
+    ex(ob, "prop_rail_water_crane", "prop", ground=False, anchors=anchors_of(anc), extra={"height": 3.8, "origin": "column base (not the footprint centre: the arm reaches 2.4 m to +X)"},
                 notes="Water column. Origin at the column's base. The arm is parked along +X, parallel to the track; the track is on the -Y side, its centre line about 2.6 m away.")
     P["prop_rail_water_crane"] = {"ob": ob, "extra": []}
     # the telegraph pole
     a, anc = build_telegraph_pole()
     ob = a.done("prop_rail_telegraph_pole")
-    main.export(ob, "prop_rail_telegraph_pole", "prop", ground=True, anchors=anchors_of(anc), extra={"height": 7.46},
+    ex(ob, "prop_rail_telegraph_pole", "prop", ground=True, anchors=anchors_of(anc), extra={"height": 7.46},
                 notes="Telegraph pole, no wires: anchors wire_0..7 are the insulator tops (upper arm 0..3, lower arm 4..7, -X to +X). The cross-arms are on the -Y face and run along X: "
                       "turn the pole so X is square to the line of poles.")
     P["prop_rail_telegraph_pole"] = {"ob": ob, "extra": []}
@@ -618,7 +658,7 @@ def run(main, made):
         m = np.abs(V[:, 0] - xe) < 1e-3
         col[m, :3] = col[np.abs(np.abs(V[:, 0]) - 4.0) < 1e-3, :3].mean(0)
     kit.set_colour(ob, col)
-    main.export(ob, "prop_rail_fence_8m", "prop", ground=True, extra={"length": 8.0, "tiles_along": "X", "post_xs": [-3.0, -1.0, 1.0, 3.0], "wire_zs": list(FENCE_WIRES), "height": 1.37},
+    ex(ob, "prop_rail_fence_8m", "prop", ground=True, extra={"length": 8.0, "tiles_along": "X", "post_xs": [-3.0, -1.0, 1.0, 3.0], "wire_zs": list(FENCE_WIRES), "height": 1.37},
                 notes="Post-and-wire lineside fence, 8 m along X (x = -4 to 4), tiles end to end. The wires are on the -Y face of the posts: that side faces the railway.")
     P["prop_rail_fence_8m"] = {"ob": ob, "extra": []}
     for asset_id, fn, note in (("prop_rail_milepost", build_milepost, "Milepost, blank faces angled to both directions of the line. Front (-Y) faces the track."),
@@ -626,19 +666,19 @@ def run(main, made):
         a, anc = fn()
         ob = a.done(asset_id)
         _centre(ob)
-        main.export(ob, asset_id, "prop", ground=True, notes=note)
+        ex(ob, asset_id, "prop", ground=True, notes=note)
         P[asset_id] = {"ob": ob, "extra": []}
     # the hut
     a, anc = build_hut()
     ob = a.done("prop_rail_hut")
     shift = _centre(ob)
-    main.export(ob, "prop_rail_hut", "prop", ground=True, footprint_tiles=[1, 1], anchors=anchors_of(anc, shift), extra={"height": 3.9},
+    ex(ob, "prop_rail_hut", "prop", ground=True, footprint_tiles=[1, 1], anchors=anchors_of(anc, shift), extra={"height": 3.9},
                 notes="Platelayers' hut of old sleepers, 4.0 x 3.1 m over the roof and chimney. Door and window on the front (-Y), which faces the track. Brick chimney on +X.")
     P["prop_rail_hut"] = {"ob": ob, "extra": []}
     # the level crossing
     a, anc = build_crossing_deck()
     ob = a.done("prop_rail_crossing_deck")
-    main.export(ob, "prop_rail_crossing_deck", "prop", ground=True, anchors={k: v for k, v in anchors_of(anc).items() if k != "road_axis"},
+    ex(ob, "prop_rail_crossing_deck", "prop", ground=True, anchors={k: v for k, v in anchors_of(anc).items() if k != "road_axis"},
                 extra={"road_along": "X", "road_length": 8.0, "road_width": 2 * DECK_Y, "deck_top": round(DECK_TOP, 3), "flangeway": 0.07, "stands_on": "a plain track panel: origin on the track centre line"},
                 notes="Timber level-crossing deck for one track. The road runs along X from x = -4 to 4 and is 6 m wide (y = -3 to 3); the track runs along Y under it. Lay it over plain panels: "
                       "the baulks stand between and outside the rails, flush with the rail top; the stone ramps (ballast material) cover the shoulders and fall to the road at x = +-4.")
@@ -648,9 +688,9 @@ def run(main, made):
     gshift = _centre(ob)                     # the hinge pins put the footprint's centre 4 cm off the post's
     hinge = [GATE_HINGE[0] + float(gshift[0]), GATE_HINGE[1] + float(gshift[1]), 0.0]
     leaf = build_gate_leaf().done("prop_rail_crossing_gate_leaf", ground=False)
-    main.export(leaf, "prop_rail_crossing_gate_leaf", "prop", ground=False, extra={"leaf_length": GATE_L},
+    ex(leaf, "prop_rail_crossing_gate_leaf", "prop", ground=False, extra={"leaf_length": GATE_L},
                 notes="Moving part of prop_rail_crossing_gate: the gate leaf, origin on the hinge axis at ground level, lying along +X.")
-    main.export(ob, "prop_rail_crossing_gate", "prop", ground=True, anchors={"hinge": hinge},
+    ex(ob, "prop_rail_crossing_gate", "prop", ground=True, anchors={"hinge": hinge},
                 parts=[{"mesh": "prop_rail_crossing_gate_leaf", "kind": "rotor", "at": [round(v, 4) for v in hinge], "axis": [0, 0, 1], "rest_deg": 0.0, "swing_deg": [-90.0, 90.0]}],
                 extra={"leaf_length": GATE_L, "height": 1.81},
                 notes="Level-crossing gate: the post is this mesh, the leaf its moving part. At rest the leaf lies along +X from the hinge (3 m): two gates close a 6 m road, four a crossing. "
@@ -660,8 +700,8 @@ def run(main, made):
     a, anc = build_point_lever()
     ob = a.done("prop_rail_point_lever")
     arm = build_point_lever_arm().done("prop_rail_point_lever_arm", ground=False)
-    main.export(arm, "prop_rail_point_lever_arm", "prop", ground=False, notes="Moving part of prop_rail_point_lever: the lever arm, origin at the pivot, standing straight up.")
-    main.export(ob, "prop_rail_point_lever", "prop", ground=False, anchors=anchors_of(anc), extra={"origin": "centre of the lever's base (not the footprint centre: the rod reaches 1.25 m to -Y)"},
+    ex(arm, "prop_rail_point_lever_arm", "prop", ground=False, notes="Moving part of prop_rail_point_lever: the lever arm, origin at the pivot, standing straight up.")
+    ex(ob, "prop_rail_point_lever", "prop", ground=False, anchors=anchors_of(anc), extra={"origin": "centre of the lever's base (not the footprint centre: the rod reaches 1.25 m to -Y)"},
                 parts=[{"mesh": "prop_rail_point_lever_arm", "kind": "rotor", "at": list(LEVER_PIVOT), "axis": [0, 1, 0], "rest_deg": -38.0, "thrown_deg": 38.0}],
                 notes="Ground lever for hand points. Front (-Y) faces the track: its rod reaches 1.25 m toward it and meets the blades' drive rod (track_point_blades.drive_rod_end) when the lever "
                       "stands 2.87 m from the track centre line, level with the toe + 0.03 m. The arm swings parallel to the track between rest_deg and thrown_deg about +Y.")
@@ -689,6 +729,8 @@ def run(main, made):
         for o in posed:
             shapes.remove(o)
     made["_props"] = P
+    if "setshot" in kit.ARGS:
+        set_shot(main, P, SIDES)
     if "sheets" in main.ONLY:
         from lib import rig
         d = P["prop_rail_signal_semaphore_a"]
@@ -703,6 +745,60 @@ def run(main, made):
             o.hide_render = True
     if main.want("family"):
         family(main, made, P)
+
+
+def set_shot(main, P, sides):
+    """--setshot: the lineside furniture in one row, as just exported, on the photographic ground with the neutral look: clean, then under
+    the weathering preview (the engine's shared layer as Blender shows it) at each prop's suggested age."""
+    from ttd import wb
+    from weather import preview
+    objs, meta = [], []
+
+    def put(asset_id, at, rz=0.0):
+        d = P[asset_id]
+        M = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(rz), 4, "Z")
+        o = shapes.duplicate(d["ob"], f"set_{len(objs)}")
+        o.hide_render = o.hide_viewport = False
+        o.matrix_world = M
+        objs.append(o)
+        meta.append((o, asset_id))
+        for part, piv, rot, ax in d["extra"]:
+            e = shapes.duplicate(part, f"set_{len(objs)}")
+            e.hide_render = e.hide_viewport = False
+            e.matrix_world = M @ Matrix.Translation(Vector(piv)) @ Matrix.Rotation(math.radians(rot), 4, ax)
+            objs.append(e)
+            meta.append((e, part.name))
+
+    put("prop_rail_fence_8m", (2.0, 4.2, 0))
+    put("prop_rail_fence_8m", (10.0, 4.2, 0))
+    put("prop_rail_fence_8m", (18.0, 4.2, 0))
+    put("prop_rail_telegraph_pole", (-1.2, 2.6, 0))
+    put("prop_rail_signal_semaphore_a", (1.6, 0.4, 0))
+    put("prop_rail_milepost", (4.0, -0.6, 0))
+    put("prop_rail_gradient_post", (5.6, -0.4, 0))
+    put("prop_rail_point_lever", (7.6, -0.2, 0))
+    put("prop_rail_hut", (11.4, 1.4, 0))
+    put("prop_rail_water_crane", (15.2, 0.2, 0))
+    put("prop_rail_crossing_gate", (18.6, -0.6, 0))
+    put("prop_rail_buffer_stop", (20.6, 1.8, 0), -20)
+    bpy.context.view_layer.update()
+    fig = main.figure((8.9, -1.2, 0), 200)
+    ground = main.photo_ground()
+    everything = objs + [fig, ground]
+    kw = dict(figure=False, ground=False, samples=main.SAMPLES, look="None")
+    wide = dict(shot=(80.0, 135.0, 2.0, 30.0), target=(10.5, 1.0, 1.6))
+    wb.gamecam(everything, wb.out("props_1_clean.jpg"), **wide, **kw)
+    for o, aid in meta:
+        side = sides.get(aid) or {}
+        mask = os.path.join(wb.export_dir(), "prop", side["wmask"]["file"]) if side.get("wmask") else None
+        try:
+            preview.apply(o, age=float(side.get("age", 0.55)), damp=0.35, soot=0.5, seed=len(aid), category="prop", mask=mask, anchors=side.get("anchors"))
+        except Exception as e:  # noqa: BLE001
+            main.log(f"weathering preview failed on {aid}: {e!r}")
+    wb.gamecam(everything, wb.out("props_2_weathered.jpg"), **wide, **kw)
+    wb.gamecam(everything, wb.out("props_3_near_weathered.jpg"), shot=(26.0, 85.0, 2.8, 22.0), target=(4.2, 0.2, 1.5), **kw)
+    for o in objs + [fig, ground]:
+        shapes.remove(o)
 
 
 def family(main, made, P):

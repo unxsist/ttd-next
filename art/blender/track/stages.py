@@ -31,17 +31,23 @@ def _iron(ob, seed=0, shade=0.9, grain="Y"):
 # ---------------------------------------------------------------- bridge deck and platform panels
 
 def do_variants(main, made):
-    main.log("variants: deck and platform panels")
-    for key, left, right, asset_id, note in (
-            ("deck", "deck", "deck", "track_panel_deck_2m",
+    main.log("variants: deck, platform and siding panels")
+    for key, left, right, asset_id, age, traffic, note in (
+            ("deck", "deck", "deck", "track_panel_deck_2m", 0.5, 1.3,
              "For the stone viaduct: no shoulders. A ballast trough 4.39 m wide that fills the deck between the parapets (inner faces at x = +-2.20); it stops in a clean vertical "
              "face at x = +-2.199. z = 0 is the deck surface. Tiles with itself; meets the plain panels over the middle 3.5 m."),
-            ("platform", "plain", "narrow", "track_panel_platform_2m",
+            ("platform", "plain", "narrow", "track_panel_platform_2m", 0.5, 1.6,
              "For a platform track: the +X side has no shoulder (the ballast stops at x = +1.504, inside a platform face 1.55 m from the centre line); the -X side is the plain shoulder. "
-             "Mirror in X for a platform on the other side; between two platforms use track_panel_platforms_2m."),
-            ("platforms", "narrow", "narrow", "track_panel_platforms_2m",
-             "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504).")):
-        parts = plain.build_panel_parts(key, 2.0, left=left, right=right)
+             "Mirror in X for a platform on the other side; between two platforms use track_panel_platforms_2m. Oil blots in the four-foot are in the mesh's vertex colour."),
+            ("platforms", "narrow", "narrow", "track_panel_platforms_2m", 0.5, 1.6,
+             "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504). Oil blots in the four-foot are in the mesh's vertex colour."),
+            ("siding", "plain", "plain", "track_panel_siding_2m", 0.85, 0.3,
+             "A yard or siding road: the plain line's geometry (it tiles with every other panel) on the weedy ballast photograph, with old split silver sleepers and rails whose "
+             "running band is as rusty as the rest of the head. No plants as geometry: scatter grass between its sleepers.")):
+        if key == "siding" and not kit.ATLAS.get("weedy"):
+            main.log("no ballast_weedy in the library here: track_panel_siding_2m skipped")
+            continue
+        parts = plain.build_panel_parts(key, 2.0, left=left, right=right, blots=key in ("platform", "platforms"))
         walls = []
         for side, kind in ((-1, left), (1, right)):
             if kind in plain.EDGE:
@@ -50,7 +56,9 @@ def do_variants(main, made):
         ob = plain.finish_panel(plain.flat(parts), asset_id, 2.0, occluders=[])
         for w in walls:
             shapes.remove(w)
-        main.export(ob, asset_id, "track", ground=False, length=2.0, extra=plain.panel_extra(2.0, left, right), notes=note + " Vertex colour = tint x baked AO.")
+        kw = {"wmask_ground_z": None} if key == "deck" else {}
+        main.export(ob, asset_id, "track", ground=False, length=2.0, extra=plain.panel_extra(2.0, left, right, age=age, traffic=traffic),
+                    notes=note + " Vertex colour = tint x baked AO.", **kw)
         made[key] = (ob, 2.0)
         main.hide(ob)
 
@@ -59,7 +67,11 @@ def do_variants(main, made):
 
 BLADE_L = 3.0
 FLANGEWAY = 0.045
-FROG_HALF = math.radians(8.0)        # the crossing angle is 16 degrees: about what two of the game's tight curves make
+FROG_HALF = math.radians(8.0)        # the first crossing: 16 degrees
+# what build_frog() builds: half the crossing angle, how far the wing rails reach back and the vee forward, where the wings end and flare, the base plates
+FROG_16 = {"half": math.radians(8.0), "behind": 1.30, "ahead": 1.60, "wing_end": 0.95, "flare": 0.50, "plates": (-1.0, -1 / 3, 1 / 3, 1.0), "blocks": (0.22, 0.62)}
+FROG_26 = {"half": math.radians(13.0), "behind": 1.00, "ahead": 1.20, "wing_end": 0.70, "flare": 0.36, "plates": (-2 / 3, 0.0, 2 / 3), "blocks": (0.15, 0.40)}
+FROG = dict(FROG_16)
 
 
 def _blade_x(which, y):
@@ -112,7 +124,7 @@ def build_blades():
             xin = centre(which, y) - side * 0.085                # inner end: a little beyond the blade
             xout = side * (RAIL_FOOT_X + 0.185)
             plate = kit.block((abs(xout - xin), 0.17, 0.045), ((xout + xin) / 2, y, SLEEPER_TOP + 0.0195), 0.007, name=f"slide_plate_{i}")
-            parts.append(_iron(plate, 80 + i, rng.uniform(0.78, 0.9), "X"))
+            parts.append(_iron(plate, 80 + i, rng.uniform(0.30, 0.42), "X"))          # slide chairs are black with oil
             br = kit.prism([(0.008, 0.035), (0.150, 0.035), (0.150, 0.052), (0.082, 0.070), (0.052, 0.114), (0.034, 0.128), (0.008, 0.125)], -0.046, 0.046, "Y", f"slide_jaw_{i}", chamfer=0.007)
             kit.place(br, (RAIL_FOOT_X, y, SLEEPER_TOP))
             if side < 0:
@@ -124,19 +136,21 @@ def build_blades():
 
 
 def _frog_wing_x(y):
-    yk = -FLANGEWAY / (2 * math.tan(FROG_HALF))
+    ta = math.tan(FROG["half"])
+    yk = -FLANGEWAY / (2 * ta)
     if y <= yk:
-        return -math.tan(FROG_HALF) * y
-    x = math.tan(FROG_HALF) * y + FLANGEWAY / math.cos(FROG_HALF)
-    return x + (0.55 * (y - 0.5) ** 2 if y > 0.5 else 0.0)
+        return -ta * y
+    x = ta * y + FLANGEWAY / math.cos(FROG["half"])
+    return x + (0.55 * (y - FROG["flare"]) ** 2 if y > FROG["flare"] else 0.0)
 
 
 def build_frog():
     """A common crossing: the vee (two point rails planed to a blunt nose) and two wing rails with their knuckle, on four base plates.
     Origin at the nose (where the two gauge lines cross); the vee opens toward +Y; the crossing angle is 16 degrees."""
-    ta = math.tan(FROG_HALF)
+    ta = math.tan(FROG["half"])
     parts = []
-    y0, y1 = 0.055, 1.60
+    y0, y1 = 0.055, FROG["ahead"]
+    back, wend = -FROG["behind"], FROG["wing_end"]
 
     def planed(t):
         y = y0 + t * (y1 - y0)
@@ -145,19 +159,19 @@ def build_frog():
     va = plain.build_rail(1, y0, y1, cap0=True, cap1=True, seed=21, seg=0.2, name="vee_a", cant=False, xfit=lambda y: ("min", -ta * y), xscale=planed, shade=0.95)
     vb = plain.build_rail(-1, y0, y1, cap0=True, cap1=True, seed=22, seg=0.2, name="vee_b", cant=False, xfit=lambda y: ("max", ta * y), xscale=planed, shade=0.93,
                           dzf=lambda y: -0.0007)
-    wa = plain.build_rail(1, -1.30, 0.95, cap0=True, cap1=True, seed=23, seg=0.125, name="wing_a", cant=False, xfit=lambda y: ("min", _frog_wing_x(y)), shade=0.92)
-    wb_ = plain.build_rail(-1, -1.30, 0.95, cap0=True, cap1=True, seed=24, seg=0.125, name="wing_b", cant=False, xfit=lambda y: ("max", -_frog_wing_x(y)), shade=0.94)
+    wa = plain.build_rail(1, back, wend, cap0=True, cap1=True, seed=23, seg=0.125, name="wing_a", cant=False, xfit=lambda y: ("min", _frog_wing_x(y)), shade=0.92)
+    wb_ = plain.build_rail(-1, back, wend, cap0=True, cap1=True, seed=24, seg=0.125, name="wing_b", cant=False, xfit=lambda y: ("max", -_frog_wing_x(y)), shade=0.94)
     parts += [va, vb, wa, wb_]
     rng = random.Random(5)
-    for i, y in enumerate((-1.0, -1 / 3, 1 / 3, 1.0)):
-        half = max(_frog_wing_x(y) if y < 0.95 else 0.0, ta * abs(y)) + kit.HEAD_W + 0.11
+    for i, y in enumerate(FROG["plates"]):
+        half = max(_frog_wing_x(y) if y < wend else 0.0, ta * abs(y)) + kit.HEAD_W + 0.11
         plate = kit.block((2 * half, 0.18, 0.045), (0, y, SLEEPER_TOP + 0.0195), 0.007, name=f"frog_plate_{i}")
         parts.append(_iron(plate, 30 + i, rng.uniform(0.78, 0.9), "X"))
         for sx in (-1, 1):
             for sy in (-1, 1):
                 parts.append(_iron(kit.dome_bolt((sx * (half - 0.035), y + sy * 0.055, SLEEPER_TOP + 0.04), 0.017, 0.016, "frog_bolt"), 36, 0.62))
     # distance blocks between the wing rails and the vee, bolted through
-    for y in (0.22, 0.62):
+    for y in FROG["blocks"]:
         for s in (-1, 1):
             xg = s * (ta * y + FLANGEWAY * 0.5)
             parts.append(_iron(kit.block((FLANGEWAY + 0.06, 0.12, 0.05), (xg, y, FOOT_Z + 0.072), 0.006, name="frog_block"), 38, 0.78, "X"))
@@ -207,6 +221,16 @@ def do_junction(main, made):
                       "at +-8 degrees from the Y axis. The closure rails arrive at y = -1.30 on those same lines; the vee rails leave at y = 1.60. Stands on its own base plates at plate_ys: "
                       "put timbers there. Other angles: build_frog() takes the half angle in stages.FROG_HALF.")
     made["frog"] = (ob, 0.0)
+    main.hide(ob)
+    FROG.update(FROG_26)
+    ob = kit.finish(build_frog(), "track_frog_26", samples=48, floor=0.45, ground=False)
+    FROG.update(FROG_16)
+    main.export(ob, "track_frog_26", "track", ground=False,
+                extra={"frog_angle_deg": 26.0, "nose_at": [0, 0, RAIL_TOP], "behind_nose": FROG_26["behind"], "ahead_of_nose": FROG_26["ahead"], "flangeway": FLANGEWAY,
+                       "plate_ys": [round(v, 4) for v in FROG_26["plates"]], "rail_top": RAIL_TOP, "age": 0.5},
+                notes="A common crossing of 26 degrees for the simulation's turnout: as track_frog, with its gauge lines at +-13 degrees from the Y axis. The closure rails arrive at "
+                      "y = -1.00 on those lines; the vee rails leave at y = 1.20. Base plates at plate_ys (one under the nose).")
+    made["frog26"] = (ob, 0.0)
     main.hide(ob)
     p = plain.build_panel_parts("a", 2.0)
     ob = kit.finish(build_check_rail(), "track_check_rail_2m", samples=48, floor=0.45, ground=False)

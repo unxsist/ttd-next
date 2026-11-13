@@ -45,7 +45,7 @@ foreground. These renders judge composition; they are not the look.
   houses have grown round, closes running down to the river.
 - **The windmill** stands on a knoll (15 m) west of the goods yard, clear against the station
   (9 m) and the valley behind it.
-- **Trees** (2,305, and 1,219 bushes) stand the way they grow, never sprinkled. Along the river:
+- **Trees** (2,294, and 1,282 bushes) stand the way they grow, never sprinkled. Along the river:
   a belt of willow and birch with oak behind, thick for a stretch and then open to the meadow.
   Along the railway: a belt one or two trees deep on the far side from the camera, and only
   thorn on the near side, so a train is seen against trees and never behind them. In the
@@ -61,10 +61,14 @@ foreground. These renders judge composition; they are not the look.
 - **Boundaries** are lines across country. The generator asks for a hedge, fence or wall on each
   tile edge where one ground meets another, then joins the edges into runs, draws a stair-step
   as one straight slant, cuts the corners, lets long runs wander a metre or so, and lays 8 m
-  lengths end to end at whatever angle results (726 lengths of hedge, 396 of fence and wall).
-  They stay 0.29 m from the ground's own boundary on average and 2.25 m at most. Lanes run
-  between hedges for a stretch and are open for the next; garden plots have a fence or wall on
-  the street and a hedge at the back.
+  lengths end to end at whatever angle results (802 lengths of hedge, 361 of fence and wall;
+  a third of them are off the grid's two directions). They stay 0.35 m from the ground's own
+  boundary on average and 2.7 m at most. Lanes run between hedges for a stretch and are open
+  for the next; garden plots have a fence or wall on the street and a hedge at the back.
+- **Twelve fields are cut on the slant** (an old track, a parish boundary, the line of the
+  railway), each ring-fenced with one hedge, fence or wall that runs straight at 45 degrees to
+  the grid, with its crop rows parallel to it. From the camera those boundaries run straight up
+  or straight across the frame, which is what breaks the diamond pattern of the rest.
 
 | | |
 |---|---|
@@ -209,25 +213,25 @@ Things to know when framing:
 
 ## Objects
 
-5582 objects of 120 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
-with its foliage part); `content/objects.wbreg` is the one place to remap them. 1203 objects
+5675 objects of 120 types. Ids are the asset ids of `art/export/` (for trees, the `_wood` mesh
+with its foliage part); `content/objects.wbreg` is the one place to remap them. 1253 objects
 carry a fine rotation (`MapObject::fine`): every length of hedge, fence and wall that is not
 grid-parallel, and the figures, carts, stalls, animals and clutter. Draw everything with
 `wb::present::object_yaw_deg`.
 
-Trees by kind: 280 oak, 346 lime and beech, 720 birch, 52 willow, 22 poplar, 129 apple, 756
-spruce and pine; 1,219 bushes.
+Trees by kind: 268 oak, 338 lime and beech, 722 birch, 56 willow, 22 poplar, 124 apple, 764
+spruce and pine; 1,282 bushes.
 
 | Group | Types and counts | Total |
 |---|---|---|
 | Village and farm buildings | `barn_a` 3, `church_a` 1, `farmhouse_a` 3, `house_corner_a` 2, `house_cottage_a` 6, `house_cottage_b` 4, `house_cottage_c` 3, `house_terrace_a` 9, `house_terrace_b` 7, `house_timber_a` 4, `house_villa_a` 3, `inn_a` 1, `school_a` 1, `shed_cart_a` 5, `shop_a` 3, `shop_b` 4, `smithy_a` 1, `windmill_tower_a` 1 | 61 |
-| Railway | `coal_stage_a` 1, `footbridge_a` 1, `goods_shed_a` 1, `prop_rail_buffer_stop` 3, `prop_rail_crossing_deck` 3, `prop_rail_crossing_gate` 12, `prop_rail_hut` 2, `prop_rail_point_lever` 6, `prop_rail_signal_semaphore_a` 4, `prop_rail_telegraph_pole` 13, `prop_rail_water_crane` 2, `signal_box_a` 1, `station_building_a` 1, `water_tower_a` 1 | 51 |
-| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 201, `rock_a` 30, `rock_b` 15, `rock_c` 38 | 300 |
-| Trees and bushes | `bush_a` 509, `bush_b` 238, `bush_c` 472, `tree_apple_a` 84, `tree_apple_b` 45, `tree_beech_a` 151, `tree_birch_a` 333, `tree_birch_b` 387, `tree_lime_a` 185, `tree_lime_b` 10, `tree_oak_a` 84, `tree_oak_b` 108, `tree_oak_c` 88, `tree_pine_a` 250, `tree_poplar_a` 12, `tree_poplar_b` 10, `tree_spruce_a` 149, `tree_spruce_b` 186, `tree_spruce_c` 171, `tree_willow_a` 37, `tree_willow_b` 15 | 3524 |
-| Hedges, fences, walls | `hedge_8m_a` 617, `hedge_8m_b` 75, `hedge_gap_8m` 34, `prop_rail_fence_8m` 142, `prop_village_fence_picket_8m` 55, `prop_village_gate` 6, `prop_village_wall_brick_8m` 29, `prop_village_wall_stone_8m` 164 | 1122 |
+| Railway | `coal_stage_a` 1, `footbridge_a` 1, `goods_shed_a` 1, `prop_rail_buffer_stop` 3, `prop_rail_crossing_deck` 3, `prop_rail_crossing_gate` 12, `prop_rail_hut` 2, `prop_rail_point_lever` 6, `prop_rail_signal_semaphore_a` 4, `prop_rail_telegraph_pole` 14, `prop_rail_water_crane` 2, `signal_box_a` 1, `station_building_a` 1, `water_tower_a` 1 | 52 |
+| Water and stone | `bridge_road_stone_a` 1, `lily_pads_a` 10, `prop_life_jetty` 1, `prop_life_punt` 1, `prop_life_rowboat` 3, `reeds_clump_a` 201, `rock_a` 34, `rock_b` 13, `rock_c` 35 | 299 |
+| Trees and bushes | `bush_a` 519, `bush_b` 270, `bush_c` 493, `tree_apple_a` 87, `tree_apple_b` 37, `tree_beech_a` 145, `tree_birch_a` 351, `tree_birch_b` 371, `tree_lime_a` 185, `tree_lime_b` 8, `tree_oak_a` 97, `tree_oak_b` 79, `tree_oak_c` 92, `tree_pine_a` 256, `tree_poplar_a` 12, `tree_poplar_b` 10, `tree_spruce_a` 149, `tree_spruce_b` 188, `tree_spruce_c` 171, `tree_willow_a` 38, `tree_willow_b` 18 | 3576 |
+| Hedges, fences, walls | `hedge_8m_a` 622, `hedge_8m_b` 141, `hedge_gap_8m` 39, `prop_rail_fence_8m` 101, `prop_village_fence_picket_8m` 56, `prop_village_gate` 6, `prop_village_wall_brick_8m` 30, `prop_village_wall_stone_8m` 168 | 1163 |
 | Props and clutter | `haystack_a` 13, `log_pile_a` 10, `prop_life_barrels` 16, `prop_life_beehives` 8, `prop_life_bench_a` 8, `prop_life_carriage` 1, `prop_life_cart_hay` 8, `prop_life_clothesline` 9, `prop_life_crates` 13, `prop_life_handcart` 2, `prop_life_lamp_gas_a` 18, `prop_life_luggage_trolley` 3, `prop_life_milk_churns` 7, `prop_life_plough` 5, `prop_life_postbox` 1, `prop_life_sacks` 17, `prop_life_scarecrow` 3, `prop_life_signpost` 1, `prop_life_trunks` 4, `prop_life_wagon_delivery` 7, `prop_life_water_trough` 10, `prop_life_well` 1, `prop_life_wheelbarrow` 9, `prop_life_woodpile` 10, `prop_village_market_stall_a` 3, `prop_village_market_stall_b` 4 | 191 |
-| People | `person_child_a` 14, `person_guard_a` 1, `person_man_a` 27, `person_man_b` 28, `person_man_c` 40, `person_porter_a` 2, `person_seated_a` 8, `person_seated_b` 7, `person_stationmaster_a` 1, `person_walk_man_a_1` 12, `person_walk_woman_a_1` 14, `person_woman_a` 26, `person_woman_b` 17, `person_woman_c` 19 | 216 |
-| Animals | `animal_cow_a` 2, `animal_cow_a_brown` 11, `animal_cow_b` 7, `animal_cow_b_brown` 2, `animal_cow_c` 4, `animal_cow_c_brown` 2, `animal_duck_a` 24, `animal_horse_a` 19, `animal_sheep_a` 27, `animal_sheep_b` 19 | 117 |
+| People | `person_child_a` 14, `person_guard_a` 1, `person_man_a` 27, `person_man_b` 28, `person_man_c` 39, `person_porter_a` 2, `person_seated_a` 8, `person_seated_b` 7, `person_stationmaster_a` 1, `person_walk_man_a_1` 12, `person_walk_woman_a_1` 14, `person_woman_a` 25, `person_woman_b` 18, `person_woman_c` 20 | 216 |
+| Animals | `animal_cow_a` 7, `animal_cow_a_brown` 8, `animal_cow_b` 4, `animal_cow_b_brown` 5, `animal_cow_c` 2, `animal_cow_c_brown` 2, `animal_duck_a` 24, `animal_horse_a` 19, `animal_sheep_a` 28, `animal_sheep_b` 18 | 117 |
 
 **Where the people are** (216). Platform 1: 26 standing, 5 seated, porter, guard,
 stationmaster. Platform 2: 17 standing, 4 seated, a porter. The forecourt: 5 and two drivers.
@@ -257,10 +261,10 @@ the slow reach.
   8 m length centred on its position, running east-west at rotation 0 and turned from there
   (`object_yaw_deg` already adds the quarter turn for assets built along Y). Neighbouring
   lengths meet end to end with up to 0.1 m of overlap on a straight and a few degrees of kink
-  on a bend; there are no corner pieces. They follow the ground kinds to within 2.25 m, so a
+  on a bend; there are no corner pieces. They follow the ground kinds to within 2.7 m, so a
   crop may show that far across its hedge at a cut corner: a blend or a verge strip of that
   width under each length would hide it.
-- Edge objects include `hedge_gap_8m` (a hedge with a field gate, 34 of them),
+- Edge objects include `hedge_gap_8m` (a hedge with a field gate, 39 of them),
   `prop_village_gate` (a wall with a gate), `prop_rail_fence_8m` used as a field fence, and
   `prop_village_wall_brick_8m` round some gardens.
 - Trees stand close: crowns overlap by up to two thirds in the woods and a half in the belts.
@@ -280,7 +284,7 @@ tunnel portals and retaining walls, the track itself, lineside fences, birds, sm
 | Wish | Where it would go |
 |---|---|
 | A yew; headstones, a churchyard cross, a lych gate | the churchyard: four pines stand in for yews, and there is nothing to mark a grave |
-| Smaller and younger trees of each kind (a 6 m oak, a hawthorn tree, an alder, an ash) | hedgerows, the river belt, the lineside: 720 of the 1,549 broadleaves are birch because it is the only small one |
+| Smaller and younger trees of each kind (a 6 m oak, a hawthorn tree, an alder, an ash) | hedgerows, the river belt, the lineside: 722 of the 1,406 broadleaves are birch because it is the only small one |
 | Hedge and wall corner or end pieces that take any angle | wherever two runs meet: they now just overlap |
 | `weir_a` (still no asset) | the crest at x = 232 m, y 270..310: now a row of rocks |
 | `house_watermill_a` with a wheel (still no asset) | (30, 32), where `house_timber_a` stands in |
@@ -324,7 +328,7 @@ ctest --test-dir build/core
 
 The generator is a list of named features with coordinates: the river's course (`kUpper`,
 `kLower`), the hills (`natural`), the route (section 1), the buildings (`kBuildings`), the
-roads, the furlongs and parcels, the woods (`wooded`, with `kBays` and `kHeads`), the orchard
+roads, the furlongs, parcels and slanted fields, the woods (`wooded`, with `kBays` and `kHeads`), the orchard
 closes (`kCloses`), the spinneys (`copses`), then people and clutter by place. Two rules guard
 the film: `keep_open` (section 12) lists the sight lines where no tall tree may stand, and
 `lay_boundaries` reports how far the laid hedges stray from the ground's boundaries. It

@@ -414,7 +414,12 @@ struct Gen {
     // edges are joined into runs, a stair-step becomes one straight slant, corners are cut,
     // long runs wander a little, and 8 m lengths are set end to end along the result. So a
     // boundary follows the ground to within a couple of metres but never follows the grid.
-    std::map<std::pair<int, int>, const char*> bedge; // wanted, by edge midpoint in half tiles (one of them odd)
+    struct Wanted {
+        const char* id;
+        int owner; // the enclosed parcel this is the ring fence of, or 0: such a boundary runs on
+                   // through the places where other hedges meet it
+    };
+    std::map<std::pair<int, int>, Wanted> bedge; // wanted, by edge midpoint in half tiles (one of them odd)
     struct HedgePt {
         double x, y, ux, uy;
     };
@@ -424,7 +429,7 @@ struct Gen {
     int stray_n = 0;
     std::vector<std::pair<double, double>> field_nodes; // where three or more boundaries meet: field corners
 
-    void want_edge(const char* id, int hx, int hy) {
+    void want_edge(const char* id, int hx, int hy, int owner = 0) {
         if (id == nullptr || bedge.count({hx, hy}) != 0) return;
         const bool along_x = (hx & 1) != 0;
         const int tx = along_x ? (hx - 1) / 2 : hx / 2;
@@ -439,7 +444,7 @@ struct Gen {
             if (is_hard(static_cast<Ground>(t.ground))) ++hard;
         }
         if (hard == 2 || tdist(hx * 4.0, hy * 4.0) < 5.5) return; // a road may run along one side, not both
-        bedge[{hx, hy}] = id;
+        bedge[{hx, hy}] = Wanted{id, owner};
     }
     void want_rect(const char* id, int x0, int y0, int x1, int y1) { // round a block of tiles
         for (int x = x0; x <= x1; ++x) {
@@ -457,6 +462,7 @@ struct Gen {
         struct E {
             int hx, hy;
             const char* id;
+            int owner;
             int c0, c1; // the corners at its two ends (cy * 128 + cx)
             bool used;
         };
@@ -470,7 +476,7 @@ struct Gen {
             const int c1 = along_x ? c0 + 1 : c0 + 128;
             at[c0].push_back(static_cast<int>(es.size()));
             at[c1].push_back(static_cast<int>(es.size()));
-            es.push_back({hx, hy, kv.second, c0, c1, false});
+            es.push_back({hx, hy, kv.second.id, kv.second.owner, c0, c1, false});
         }
         for (const auto& kv : at)
             if (kv.second.size() >= 3) field_nodes.push_back({(kv.first % 128) * 8.0, (kv.first / 128) * 8.0});
@@ -479,7 +485,7 @@ struct Gen {
             int found = -1;
             int n = 0;
             for (const int k : at[corner])
-                if (k != e && std::strcmp(es[static_cast<std::size_t>(k)].id, es[static_cast<std::size_t>(e)].id) == 0) {
+                if (k != e && es[static_cast<std::size_t>(k)].owner == es[static_cast<std::size_t>(e)].owner && std::strcmp(es[static_cast<std::size_t>(k)].id, es[static_cast<std::size_t>(e)].id) == 0) {
                     found = k;
                     ++n;
                 }
@@ -512,17 +518,24 @@ struct Gen {
                 }
             }
             const auto cpt = [](int c) { return P{(c % 128) * 8.0, (c / 128) * 8.0}; };
-            // The quarter points of every edge: enough to cut each corner by a metre and a half.
+            // One point on every edge. In a stair-step (each edge turns from the last) it is the
+            // middle: those lie on one straight slant. At the end of a straight run it is 2 m
+            // short of the turn, so a corner is cut by a metre and a half and no more.
+            const std::size_t edges = corners.size() - 1;
+            const auto along_x = [&](std::size_t i) { return corners[i] / 128 == corners[i + 1] / 128; };
+            const auto turns = [&](std::size_t i, std::size_t j) { return along_x(i) != along_x(j); }; // does the run turn between edges i and j
             std::vector<P> raw;
             if (!closed) raw.push_back(cpt(corners.front()));
-            for (std::size_t i = 0; i + 1 < corners.size(); ++i) {
+            for (std::size_t i = 0; i < edges; ++i) {
+                const bool before = i > 0 ? turns(i - 1, i) : (closed && turns(edges - 1, 0));
+                const bool after = i + 1 < edges ? turns(i, i + 1) : (closed && turns(edges - 1, 0));
+                const double where = before == after ? 0.5 : (after ? 0.75 : 0.25);
                 const P a = cpt(corners[i]);
                 const P b = cpt(corners[i + 1]);
-                raw.push_back({a.x + (b.x - a.x) * 0.25, a.y + (b.y - a.y) * 0.25});
-                raw.push_back({a.x + (b.x - a.x) * 0.75, a.y + (b.y - a.y) * 0.75});
+                raw.push_back({a.x + (b.x - a.x) * where, a.y + (b.y - a.y) * where});
             }
             raw.push_back(closed ? raw.front() : cpt(corners.back()));
-            // Straighten: drop every point within 1.5 m of the line through its neighbours that stay.
+            // Straighten: drop every point that lies on the line through its neighbours that stay.
             std::vector<char> keep(raw.size(), 0);
             keep.front() = keep.back() = 1;
             if (closed) keep[raw.size() / 2] = 1;
@@ -539,7 +552,7 @@ struct Gen {
                 const double dx = raw[seg.second].x - raw[seg.first].x;
                 const double dy = raw[seg.second].y - raw[seg.first].y;
                 const double len = std::hypot(dx, dy);
-                double far = 1.5;
+                double far = 0.35;
                 std::size_t far_i = 0;
                 for (std::size_t i = seg.first + 1; i < seg.second; ++i) {
                     const double d = len < 1e-9 ? std::hypot(raw[i].x - raw[seg.first].x, raw[i].y - raw[seg.first].y) : std::fabs((raw[i].x - raw[seg.first].x) * dy - (raw[i].y - raw[seg.first].y) * dx) / len;
@@ -759,6 +772,25 @@ struct Gen {
             }
         return id;
     }
+    // A field cut on the slant: the part of a block that lies beyond a 45 degree line. north_east:
+    // the line runs south-west to north-east and the tiles to its south-east are taken; otherwise
+    // it runs north-west to south-east and the tiles to its north-east are taken. `at` moves the
+    // line across the block. The ground keeps a stair-step along the cut; the boundary laid on it
+    // is one straight slanted hedge, and the crop rows run parallel to it.
+    int slant(int x0, int y0, int x1, int y1, bool north_east, int at, Ground gr, int stage) {
+        const int id = ++parcels;
+        const int tone = static_cast<int>(rng.below(16));
+        for (int y = std::max(0, y0); y <= std::min(kH - 1, y1); ++y)
+            for (int x = std::max(0, x0); x <= std::min(kW - 1, x1); ++x) {
+                if ((north_east ? (x - x0) - (y - y0) : (x - x0) + (y - y0)) < at) continue;
+                if (!soft(x, y) || tdist(x * 8.0 + 4, y * 8.0 + 4) < 6.6) continue;
+                const Ground was = ground_at(x, y);
+                if (fid[x][y] == 0 && was != Ground::Grass && was != Ground::Meadow) continue;
+                ground(x, y, x, y, gr, (north_east ? 2 : 3) | (stage << 2) | (tone << 4));
+                fid[x][y] = id;
+            }
+        return id;
+    }
     // A furlong: a block of strips side by side, as the open fields were divided. along_y:
     // the strips run north-south. Strips differ in width and stop short at ragged ends.
     void furlong(int x0, int y0, int x1, int y1, bool along_y, int wmin, int wmax) {
@@ -800,11 +832,12 @@ struct Gen {
                 const auto ea = enclosed.find(a);
                 const auto eb = enclosed.find(b);
                 const double pick = hash01(lo, hi, 77);
-                if (ea != enclosed.end()) id = ea->second;
-                else if (eb != enclosed.end()) id = eb->second;
+                int owner = 0;
+                if (ea != enclosed.end()) id = ea->second, owner = a;
+                else if (eb != enclosed.end()) id = eb->second, owner = b;
                 else if (lo == 0) id = pick < 0.56 ? "hedge_8m_a" : (pick < 0.66 ? "prop_rail_fence_8m" : nullptr); // a field against a lane, a wood or open grass
                 else id = pick < 0.40 ? "hedge_8m_a" : (pick < 0.58 ? "hedge_8m_b" : (pick < 0.68 ? "prop_rail_fence_8m" : (pick < 0.76 ? "prop_village_wall_stone_8m" : nullptr)));
-                want_edge(id, hx, hy);
+                want_edge(id, hx, hy, owner);
             }
         }
     }
@@ -1592,6 +1625,20 @@ int main(int argc, char** argv) {
     g.furlong(56, 27, 63, 33, false, 2, 3);  // under East Hill
     g.furlong(55, 43, 63, 50, true, 3, 4);
     g.furlong(0, 30, 5, 41, false, 3, 4);    // the far west, by the river
+    // Fields cut on the slant. Old tracks, a parish boundary, the railway: not every boundary
+    // squares with its neighbours, and from the camera these run straight up or across the frame.
+    g.enclosed[g.slant(53, 0, 63, 8, false, 9, Ground::FieldCereal, 1)] = "hedge_8m_a";       // the south-east corner
+    g.enclosed[g.slant(46, 0, 58, 13, true, -6, Ground::FieldCereal, 2)] = "hedge_8m_b";      // parallel to the line where it leaves the ridge cutting
+    g.enclosed[g.slant(54, 14, 63, 19, true, 3, Ground::FieldRapeseed, 0)] = "hedge_8m_a";    // east of the line
+    g.enclosed[g.slant(33, 0, 47, 5, true, 6, Ground::FieldPloughed, 0)] = "prop_rail_fence_8m";      // south of the line
+    g.enclosed[g.slant(0, 15, 10, 27, false, 12, Ground::Pasture, 0)] = "hedge_8m_a";         // the west
+    g.enclosed[g.slant(11, 0, 22, 6, true, 4, Ground::FieldCereal, 0)] = "hedge_8m_b";        // the south-west
+    g.enclosed[g.slant(26, 44, 36, 50, false, 9, Ground::FieldRoots, 0)] = "hedge_8m_a";      // Home Farm's top fields
+    g.enclosed[g.slant(42, 41, 51, 48, true, 2, Ground::Meadow, 0)] = "hedge_8m_a";           // towards the ford
+    g.enclosed[g.slant(55, 43, 63, 50, false, 8, Ground::FieldCereal, 1)] = "prop_village_wall_stone_8m";     // the north-east
+    g.enclosed[g.slant(0, 30, 5, 41, true, -5, Ground::FieldPloughed, 0)] = "hedge_8m_b";     // the far west
+    g.enclosed[g.slant(56, 27, 63, 33, false, 7, Ground::FieldRoots, 0)] = "hedge_8m_a";      // under East Hill
+    g.enclosed[g.slant(14, 46, 23, 51, false, 8, Ground::FieldCereal, 0)] = "hedge_8m_a";     // above Pond Wood
     // The cow pasture between the knoll and the pond: railed, with a trough and a big oak.
     g.enclosed[g.parcel(12, 22, 20, 31, Ground::Pasture, 0, 0)] = "prop_rail_fence_8m";       // down to the water: the cows drink from the pond
     g.parcel(17, 28, 20, 30, Ground::Meadow, 0, 0);              // an L of hay meadow down to the water

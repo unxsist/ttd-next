@@ -1,6 +1,7 @@
 #include "WbTrains.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbWeather.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -156,12 +157,24 @@ void AWbTrains::Tick(float DeltaTime)
 					}
 					continue;
 				}
-				Body = NewObject<UStaticMeshComponent>(this);
+				// One instance of an instanced mesh, so the body carries its own weathering numbers. The hook for the
+				// simulation: pass the distance run since the last cleaning and the years since the last repaint
+				// to WbWeather::ForVehicle and write the result again when they change.
+				UInstancedStaticMeshComponent* Instanced = NewObject<UInstancedStaticMeshComponent>(this);
+				Body = Instanced;
 				Body->SetMobility(EComponentMobility::Movable);
 				Body->SetStaticMesh(Mesh);
 				Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Instanced->SetNumCustomDataFloats(WbWeather::NumFloats);
 				Body->SetupAttachment(GetRootComponent());
 				Body->RegisterComponent();
+				const int32 Index = Instanced->AddInstance(FTransform::Identity);
+				if (const FWbAssetInfo* Info = Assets.Find(Vehicle.Asset))
+				{
+					float Data[WbWeather::NumFloats];
+					WbWeather::Fill(Data, 0.5f, 1.0f, WbWeather::ForVehicle(*Info, uint32(Key * 2654435761ull)));
+					Instanced->SetCustomData(Index, MakeArrayView(Data, WbWeather::NumFloats), true);
+				}
 			}
 			Body->SetWorldTransform(ToTransform(Vehicle.Body));
 		}

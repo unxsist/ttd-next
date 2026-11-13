@@ -395,7 +395,11 @@ def main():
             # Imported before this script kept its state file: trust the stamp on the mesh when the source is the same file.
             mesh = load(mesh_path)
             mesh_ok = origin == "original" and not mask_png and EAL.get_metadata_tag(mesh, "wb_src_mtime") == str(want["glb"][0])
+        # What the game reads about an asset's weathering (WbWeather.cpp): its own age and whether it chains.
+        wx_scalars, _ = wb_weather.asset_parameters(asset_id, category, sidecar, parts.get(asset_id))
+        wx = {"age": wx_scalars["WxAge"], "world": wx_scalars["WxWorld"] > 0.5}
         if mesh_ok and have == want and not rematerial and asset_id in manifest:
+            manifest[asset_id].setdefault("sidecar", {})["wx"] = wx
             skipped += 1
             continue
         try:
@@ -415,8 +419,8 @@ def main():
             log(f"IMPORT_FAIL {asset_id}: {e}")
             failed += 1
             continue
-        entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": sidecar, "source": origin,
-                 "weather": {"mask": bool(mask_png), "classes": classes, "age": wb_weather.suggested_age(asset_id, category) if sidecar.get("age") is None else sidecar["age"]}}
+        entry = {"mesh": mesh.get_path_name(), "category": category, "sidecar": dict(sidecar, wx=wx), "source": origin,
+                 "weather": {"mask": bool(mask_png), "classes": classes}}
         axes = axis_mapping(sidecar, mesh)
         if axes:
             entry["axes"] = axes

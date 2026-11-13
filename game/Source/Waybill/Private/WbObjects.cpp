@@ -4,8 +4,10 @@
 #include "WbSky.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
+#include "WbWeather.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -123,6 +125,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	{
 		TArray<FTransform> Transforms;
 		TArray<uint32> Seeds;
+		TArray<FWbWeatherInstance> Weather;
 		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
 	};
 	TMap<UStaticMesh*, FBatch> Batches;
@@ -150,6 +153,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			float SD = 0.0f, WZ = 0.0f;
 			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
 		}
+		Ground += P.Lift;
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
 		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
 		const FTransform Transform(Rotation, Location, FVector(P.Scale));
@@ -168,53 +172,94 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				FBatch& B = Batches.FindOrAdd(bBuilding ? Cube : Cone);
 				B.Transforms.Add(T);
 				B.Seeds.Add(P.Seed);
+				B.Weather.AddDefaulted();
 			}
 			continue;
 		}
 		++Placed;
+		// How this one has weathered: from where it stands, so it is the same in every run. Damper by the water.
+		float NearWater = 0.0f;
+		if (Terrain && Info->FootprintTiles.X > 0)
+		{
+			float SD = 0.0f, WZ = 0.0f;
+			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { NearWater = FMath::Clamp(1.0f - SD / 40.0f, 0.0f, 1.0f); }
+		}
+		FWbWeatherInstance Weather = Info->Category == TEXT("rolling") ? WbWeather::ForVehicle(*Info, P.Seed) : WbWeather::ForPlaced(*Info, P.Pos, NearWater);
+		if (P.Age >= 0.0f) { Weather.Age = P.Age; }
+		if (P.Soot >= 0.0f) { Weather.Soot = P.Soot; }
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
 		Main.Seeds.Add(P.Seed);
+		Main.Weather.Add(Weather);
 
+		// Parts, and the parts of parts (a bogie carries its wheelsets).
+		TFunction<void(const TArray<TSharedPtr<FJsonValue>>*, const FTransform&)> NestedParts;
+		auto AddPart = [&](FName PartId, const FString& Kind, const FVector& At, const FVector& Axis, const TSharedPtr<FJsonObject>& Json, const FTransform& Parent)
+		{
+			const FTransform PartTransform = FTransform(FWbAssets::AssetToUE(At)) * Parent;
+			UStaticMesh* PartMesh = Assets.LoadMesh(PartId);
+			if (PartMesh)
+			{
+				const bool bFoliage = Kind == TEXT("foliage") || Kind == TEXT("blossom");
+				if (bFoliage)
+				{
+					FBatch& B = Batches.FindOrAdd(PartMesh);
+					B.Transforms.Add(PartTransform);
+					B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
+					B.Weather.AddDefaulted();
+					B.bSeasonal = true;
+					B.bEvergreen = Info->bEvergreen;
+					B.bBlossom = PartId.ToString().Contains(TEXT("blossom"));
+				}
+				else
+				{
+					// Something that moves: its own component at the pivot. An instanced one with a single
+					// instance, so it carries the same per-instance numbers as its owner (a wheel is as dirty
+					// as its wagon).
+					UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this);
+					C->SetMobility(EComponentMobility::Movable);
+					C->SetStaticMesh(PartMesh);
+					C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					C->SetNumCustomDataFloats(WbWeather::NumFloats);
+					C->SetupAttachment(GetRootComponent());
+					C->SetWorldTransform(PartTransform);
+					C->RegisterComponent();
+					const int32 Index = C->AddInstance(FTransform::Identity);
+					float Data[WbWeather::NumFloats];
+					WbWeather::Fill(Data, Rand01(P.Seed, 1), 0.93f + 0.14f * Rand01(P.Seed, 2), Weather);
+					C->SetCustomData(Index, MakeArrayView(Data, WbWeather::NumFloats), true);
+					PartComponents.Add(C);
+					FMovingPart M;
+					M.Component = C;
+					M.Kind = Kind;
+					M.AxisUE = FWbAssets::AssetToUE(Axis).GetSafeNormal();
+					M.BaseRotation = PartTransform.Rotator();
+					M.Json = Json;
+					M.Owner = Info->Id;
+					M.Phase = Rand01(P.Seed, 77) * 360.0;
+					MovingParts.Add(M);
+				}
+			}
+			const TArray<TSharedPtr<FJsonValue>>* Nested = nullptr;
+			if (Json.IsValid() && Json->TryGetArrayField(TEXT("parts"), Nested)) { NestedParts(Nested, PartTransform); }
+		};
+		NestedParts = [&](const TArray<TSharedPtr<FJsonValue>>* List, const FTransform& Parent)
+		{
+			for (const TSharedPtr<FJsonValue>& V : *List)
+			{
+				const TSharedPtr<FJsonObject> J = V->AsObject();
+				if (!J.IsValid()) { continue; }
+				FString Kind;
+				J->TryGetStringField(TEXT("kind"), Kind);
+				FVector At = FVector::ZeroVector;
+				const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
+				AddPart(FName(*J->GetStringField(TEXT("mesh"))), Kind, At, FVector(0, 0, 1), J, Parent);
+			}
+		};
 		for (const FWbAssetPart& Part : Info->Parts)
 		{
-			UStaticMesh* PartMesh = Assets.LoadMesh(Part.Mesh);
-			if (!PartMesh)
-			{
-				continue;
-			}
-			const FTransform PartTransform = FTransform(FWbAssets::AssetToUE(Part.At)) * Transform;
-			const bool bFoliage = Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom");
-			if (bFoliage)
-			{
-				FBatch& B = Batches.FindOrAdd(PartMesh);
-				B.Transforms.Add(PartTransform);
-				B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
-				B.bSeasonal = true;
-				B.bEvergreen = Info->bEvergreen;
-				B.bBlossom = Part.Mesh.ToString().Contains(TEXT("blossom"));
-			}
-			else
-			{
-				// Something that moves: its own component at the pivot.
-				UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
-				C->SetMobility(EComponentMobility::Movable);
-				C->SetStaticMesh(PartMesh);
-				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				C->SetupAttachment(GetRootComponent());
-				C->SetWorldTransform(PartTransform);
-				C->RegisterComponent();
-				PartComponents.Add(C);
-				FMovingPart M;
-				M.Component = C;
-				M.Kind = Part.Kind;
-				M.AxisUE = FWbAssets::AssetToUE(Part.Axis).GetSafeNormal();
-				M.BaseRotation = PartTransform.Rotator();
-				M.Json = Part.Json;
-				M.Owner = Info->Id;
-				M.Phase = Rand01(P.Seed, 77) * 360.0;
-				MovingParts.Add(M);
-			}
+			AddPart(Part.Mesh, Part.Kind, Part.At, Part.Axis, Part.Json, Transform);
 		}
 	}
 
@@ -233,14 +278,18 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		C->SetGenerateOverlapEvents(false);
 		C->SetCanEverAffectNavigation(false);
 		C->SetCastShadow(true);
-		C->SetNumCustomDataFloats(3);
+		// Leaves and stand-ins need only the first three floats; everything else is weathered.
+		const int32 Floats = B.bSeasonal || Mesh == Cube || Mesh == Cone ? 3 : WbWeather::NumFloats;
+		C->SetNumCustomDataFloats(Floats);
 		C->SetupAttachment(GetRootComponent());
 		C->RegisterComponent();
 		C->AddInstances(B.Transforms, false, true);
 		for (int32 i = 0; i < B.Seeds.Num(); ++i)
 		{
-			const float Data[3] = { Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), 0.0f };
-			C->SetCustomData(i, MakeArrayView(Data, 3), false);
+			float Data[WbWeather::NumFloats];
+			WbWeather::Fill(Data, Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), B.Weather.IsValidIndex(i) ? B.Weather[i] : FWbWeatherInstance());
+			if (Floats == 3) { Data[2] = 0.0f; }
+			C->SetCustomData(i, MakeArrayView(Data, Floats), false);
 		}
 		C->MarkRenderStateDirty();
 		Components.Add(Mesh, C);

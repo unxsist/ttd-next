@@ -22,14 +22,17 @@ struct FWbPlacement
 	uint32 Seed = 0;
 	uint8 FootW = 0, FootH = 0;
 	bool bOnWater = false;
+	float Lift = 0.0f;              // metres above the ground it stands on (a vehicle on its rails, a trunk on a platform)
+	float Age = -1.0f, Soot = -1.0f;    // weathering, when the placer knows better than the kind's own range (WbWeather.h)
 };
 
 /**
  * Draws placements as instanced static meshes: one hierarchical instanced component per mesh,
- * however many copies there are. Per-instance custom data (three floats) reaches the materials:
+ * however many copies there are. Per-instance custom data reaches the materials:
  *   0  random 0..1     which autumn colour a tree takes, when it drops its leaves
  *   1  shade           a brightness multiplier around 1, so no two neighbours match
- *   2  reserved        (a per-instance season offset)
+ *   2..6               the track bend (the railway's masters); straight here
+ *   7..10              weathering: age, damp, soot, seed (WbWeather.h), drawn from where the thing stands
  *
  * An asset's "foliage" and "blossom" parts are instanced alongside it, so the season can tint,
  * thin and hide them (bare trees cost nothing in winter). Its moving parts (rotors, later wheels

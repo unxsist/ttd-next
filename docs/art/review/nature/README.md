@@ -10,9 +10,11 @@ The oak's critique sheet (`tree_oak_a_05_sheet.jpg`) shows the same tree in neut
 
 ![Family, far](family_01_far.jpg)
 ![Family, near](family_02_near.jpg)
+![Family, bare, far](family_03_bare_far.jpg)
+![Family, bare, near](family_04_bare_near.jpg)
 
 The two family shots in leaf were rendered just before the last tweak (leaf tufts unfolded properly in the texture, twice as
-many winter twigs in the hedges, a lighter gate): at this distance nothing visible changed. The same scene bare had not finished rendering when this was written (the build PC was shared by nine Blender jobs); the per-asset `_03_bare` renders stand in for it.
+many winter twigs in the hedges, a lighter gate): at this distance nothing visible changed. The bare shots below are from the final assets: broadleaf foliage hidden, the spruces and the pine keep theirs.
 
 What the oak was built to, and the oak in neutral light:
 

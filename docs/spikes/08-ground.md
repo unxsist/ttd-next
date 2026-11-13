@@ -35,8 +35,8 @@ that, once per map and again when the land changes, into:
 | | What | From |
 |---|---|---|
 | **Parcels** | Which tiles are one field. Worked ground (pasture, crops) of one kind and variant that touches without a hedge, fence or wall between is one parcel, with a tone, a "date" (how far along it is compared with its neighbours), a row direction and a crop stage. Natural cover (grass, meadow, wood floor) ignores the tile's own tone variant: it is one continuous cover and never shows tiles | tile ground kinds and variants; hedge, fence and wall objects on tile edges |
-| `Edge` | metres to the nearest field boundary | parcel borders, barriers |
-| `Barrier` | metres to the nearest hedge, fence or wall | those objects |
+| `Edge` | metres to the nearest field boundary | parcel borders, and every barrier's own line. A tile boundary within 6 m of a free hedge is left out: there the hedge is the boundary |
+| `Barrier` | metres to the nearest hedge, fence or wall | each 8 m piece as a line along its own direction (its mesh's longer side, turned with the object), on a tile edge or not |
 | `Road` | metres to the centre line of the nearest lane or street; yards and squares are 0. A lane turning a corner sweeps round it on a 3 m radius | road tiles |
 | `Track` | metres to the nearest railway centre line on the ground | the simulation's track lines |
 | `Building` | metres to the nearest wall | each building's mesh bounds, turned and placed |
@@ -46,8 +46,9 @@ that, once per map and again when the land changes, into:
 
 All distances are exact distances to the map's own line segments and rectangles, written into
 0.5 m cells (no rasterised masks and no distance transforms), so a rut 25 cm wide stays 25 cm
-wide. Hollowbrook: 298 parcels, 1,472 boundary segments, 12 gates, 75 doors, 13 troughs, 1,600
-track segments, a 1280 x 1280 field of each, built in **0.10 s**.
+wide. Hollowbrook after its third map pass: 314 parcels, 1,412 boundary segments, 1,157 barrier
+pieces (654 on tile edges, 503 free), 39 gates, 75 doors, 10 troughs, 1,600 track segments, a
+1280 x 1280 field of each, built in **0.11 s**.
 
 The material gets them as textures:
 
@@ -63,13 +64,15 @@ The material gets them as textures:
 One custom node, checked for syntax outside the editor (`python3 wb_ground.py > check.hlsl`,
 then `dxc -T ps_6_0 -E main`), so a typing mistake does not cost a material build.
 
-- **Photographs in two scales.** Every grass is its large tile (7 to 11 m: patchiness, tufts)
-  times the close-up `grass_flock_a_detail` divided by its own mean colour (blades), which
-  fades in by size on screen (metres per pixel, so a long lens far away behaves like a short
-  one near). The large tile is sampled a second time, turned and 2.6 times larger, and blended
-  in by a soft mask, and a third time nine times larger for nothing but its light and dark:
-  that is the mottle of a field seen from the air, taken from the photograph itself. No grid
-  of repeats at any zoom. Earth borrows the grit of the cinder photograph as its close-up.
+- **Photographs in two scales.** Every ground surface is its large tile (4 to 11 m: patchiness,
+  tufts, rows) times its own close-up (about 1.35 m: blades, crumbs, straws, pebbles) divided
+  by the close-up's mean colour. The close-up fades in by size on screen (metres per pixel, so
+  a long lens far away behaves like a short one near) and is not sampled at all beyond that.
+  Fifteen close-ups: one per grass, crop, earth, mud, bank and wood floor. The main grass is
+  sampled a second time, turned and 2.6 times larger, and blended in by a soft mask, and a
+  third time nine times larger for nothing but its light and dark: that is the mottle of a
+  field seen from the air, taken from the photograph itself. No grid of repeats at any zoom.
+  40 slices of 1024 x 1024 in three arrays (albedo, normal, occlusion-roughness).
 - **The grass family is one cover.** Grass, meadow, pasture, garden lawn, the verge a lane runs
   through and the strip beside a street are one surface whose character (length, lushness, how
   worn) is blended from the four nearest kind-map texels: `grass_flock_a` and the lusher
@@ -84,9 +87,15 @@ then `dxc -T ps_6_0 -E main`), so a typing mistake does not cost a material buil
   bare soil where plough and drill stop short of the boundary.
 - **Margins.** Within a noise-varied 0.3 to 3 m of any field boundary, and along every hedge,
   fence, wall and building, the ground is `grass_rough` and lush grass, darker, whatever the
-  field is. Field borders wander by a metre over thirty metres and a few centimetres at every
-  scale below (not where a hedge, a wall, the railway or the village holds them straight). The
-  same numbers are used by the plants (`AWbGroundCover`), so paint and growth agree.
+  field is, with bare earth right at the foot. Field borders wander by a metre over thirty
+  metres and a few centimetres at every scale below (not where a hedge, a wall, the railway or
+  the village holds them straight).
+- **A hedge is the boundary, wherever the tiles under it change.** Hedges, fences and walls are
+  free 8 m lengths at any angle since the map's third pass; the fields under them are still
+  tiles. Within 5.5 m of a barrier the material reads the ground kind from up to 5 m further
+  into the field *on this side of it* (along the gradient of the `Barrier` distance), so each
+  field runs up to the hedge and no crop shows across it at the stair corners. The plants
+  (`AWbGroundCover`) use the same numbers, so paint and growth agree.
 - **Lanes** are drawn from `Road`, not from tiles: two ruts 1.4 m apart, a grass strip between,
   a trodden width with bare patches, soft shoulders, then the verge. **Streets** are setts for
   2.7 m either side of the centre line with dirt in the joints and at the edges, and a trodden
@@ -121,9 +130,21 @@ cess and the yard; cereal and rapeseed in the field's own rows.
 The camera is a long lens far away, so "near the camera" means "large on screen". Each plant
 has its own limit in metres per pixel; past it the plant sinks into the ground in the vertex
 shader, each at its own moment, so there is never a line where growth stops, and beyond a
-plant kind's largest limit its components are hidden. Plants take a tint from the same
-lush-and-dry rules as the ground under them, sway in gusts that roll across the field, flatten
-under snow, are mown with their meadow and grow with their crop.
+plant kind's largest limit its components are hidden.
+
+A plant takes its colour from the ground it stands on: the material reads the terrain's own
+photograph (the same texture array, the slice of the grass or crop the plant grows in) at the
+pixel's place on the map, multiplies in the plant's own light and dark (its texture over its
+smallest mip) and its root-to-tip shading (vertex colour), and keeps the plant's own colour
+only where it is a flower. Growth and ground are therefore one colour at every zoom, which is
+what lets the plants fade out without a visible change. Plants sway in gusts that roll across
+the field, flatten under snow, are mown with their meadow and grow with their crop. Herbs
+stand tall while things flower and as half-height brown stems after.
+
+The plants are the flora pass's (`art/blender/flora`): opaque geometry cut to photographed
+outlines, Nanite with Preserve Area (set at import; `ground_cover_setup.py`). Long grass,
+herbs, nettles and reeds cast shadows from their rest position (their shadow pages are not
+redrawn as they sway); the short tuft and the crops cast none.
 
 ### 4. The water (`M_Water`)
 
@@ -140,8 +161,10 @@ conditions of each run.
 | | |
 |---|---|
 | Ground fields, Hollowbrook (64 x 64 tiles, 1280 x 1280 cells) | 98 to 101 ms, once, and again on a change to the land |
-| Plants grown, Hollowbrook | NUMBERS_PLANTS |
-| Frame cost | NUMBERS_FRAME |
+| Plants grown, Hollowbrook | 242,209 in 64 chunks (long grass 66,378; short tufts 65,141; herbs 3,698; nettles 1,042; reeds 467; cereal 101,178; rapeseed 4,305): 75 to 130 ms on eight cores to grow, 36 to 51 ms on the game thread to plant |
+| Triangles of the plant meshes | tuft 264, long grass 1,346, herbs 2,328, nettles 2,002, reeds 3,256 (Nanite decides how many are drawn) |
+| Texture fetches per terrain pixel | roughly 30 from the air and 45 with close-ups, more at a border between two fields (counted from the shader code, not profiled) |
+| Frame cost (per-pass GPU profile, 2560 x 1440, editor binary, shared machine) | terrain 1.0 to 3.0 ms (the first terrain: 1.3 to 3.1 ms); plants 0.2 to 1.2 ms. Whole-frame rate not established: `docs/review/ue-ground/README.md` |
 
 ### Scaling to 2048 x 2048 tiles
 

@@ -17,9 +17,8 @@ import os
 import wb_hlsl
 
 # The texture layers, in array-slice order. A missing texture falls back to the one after "or".
-# The grasses, the crops, earth, mud, the lane, the bank, the woodland floor, ballast and cinders are
-# photographs (the library's retake) and are used in the colour they came in. Setts, flags, rock and
-# snow are still the first library's: they are toned down here and never shown bare over a large area.
+# Every surface but snow is a photograph (the library's retake), used in the colour it came in; the
+# ground surfaces come in two scales (a large tile and a close-up, art/2d/world/README.md "Two scales").
 TERRAIN_SLICES = [
     ("GRASS", "grass_flock_a"), ("GRASS_DETAIL", "grass_flock_a_detail"), ("LUSH", "grass_flock_b"), ("PASTURE", "pasture"),
     ("MEADOW", "meadow_flowers"), ("ROUGH", "grass_rough"), ("WORN", "grass_worn"), ("EARTH", "earth_path"), ("MUD", "mud_farmyard"),
@@ -29,6 +28,15 @@ TERRAIN_SLICES = [
     ("PAVING", "paving_flagstone or cobblestone"), ("GRAVEL", "ballast_fine or river_bank"),
     ("CINDER", "cinder_ash or earth_path"), ("BALLAST_STAINED", "ballast_stained or ballast_fine"),
     ("BALLAST_WEEDY", "ballast_weedy or ballast_fine"),
+    # the close-ups (about 1.35 m): blades, crumbs, straws, pebbles. Each only modulates its large tile.
+    ("LUSH_DETAIL", "grass_flock_b_detail or grass_flock_a_detail"), ("PASTURE_DETAIL", "pasture_detail or grass_flock_a_detail"),
+    ("MEADOW_DETAIL", "meadow_flowers_detail or grass_flock_a_detail"), ("ROUGH_DETAIL", "grass_rough_detail or grass_flock_a_detail"),
+    ("WORN_DETAIL", "grass_worn_detail or grass_flock_a_detail"), ("EARTH_DETAIL", "earth_path_detail or cinder_ash"),
+    ("LANE_DETAIL", "soil_lane_detail or cinder_ash"), ("MUD_DETAIL", "mud_farmyard_detail or cinder_ash"),
+    ("PLOUGHED_DETAIL", "field_ploughed_detail or cinder_ash"), ("WHEAT_GREEN_DETAIL", "field_wheat_green_detail or grass_flock_a_detail"),
+    ("WHEAT_GOLD_DETAIL", "field_wheat_gold_detail or grass_flock_a_detail"), ("RAPESEED_DETAIL", "field_rapeseed_detail or grass_flock_a_detail"),
+    ("STUBBLE_DETAIL", "field_stubble_detail or grass_flock_a_detail"), ("BANK_DETAIL", "river_bank_detail or cinder_ash"),
+    ("FOREST_DETAIL", "forest_floor_detail or grass_flock_a_detail"),
 ]
 
 
@@ -44,6 +52,9 @@ TERRAIN = r"""
 #define WB_D(uv, sl, gx, gy) TexD.SampleGrad(TexDSampler, float3(uv, float(sl)), gx, gy).rgb
 #define WB_N(uv, sl, gx, gy) (TexN.SampleGrad(TexNSampler, float3(uv, float(sl)), gx, gy).rg * 2.0 - 1.0)
 #define WB_O(uv, sl, gx, gy) TexO.SampleGrad(TexOSampler, float3(uv, float(sl)), gx, gy).rgb
+// a close-up, read at a map position in metres: its colour over its own average, and its normal
+#define WB_DET(p, sl, gx, gy) (WB_D((p) / COVER[sl], sl, (gx) / COVER[sl], (gy) / COVER[sl]) / MEAN[sl])
+#define WB_DETN(p, sl, gx, gy) WB_N((p) / COVER[sl], sl, (gx) / COVER[sl], (gy) / COVER[sl])
 const float3 LUM = float3(0.30, 0.55, 0.15);
 
 // ================================================================ where are we
@@ -194,27 +205,35 @@ float lumG = dot(MEAN[S_GRASS], LUM);
 float mottle9 = dot(gD3, LUM) / lumG;
 float mottle26 = dot(gD2, LUM) / lumG;
 
-// The close-up: blades. It only modulates (divided by its own mean), so every grass can borrow it. Twice, at two sizes, so it does not repeat either.
+// The close-ups: blades. Each only modulates its large tile (it is divided by its own mean). The meadow's twice, at two sizes, so it
+// does not repeat; the lush grass, the rough grass and the tired turf have blades of their own.
 float wDet = (1.0 - smoothstep(0.008, 0.035, px)) * tDetail;
-float3 detGain = 1.0;
-float2 detN = 0.0;
+float3 gainA = 1.0, gainB = 1.0, gainR = 1.0, gainW = 1.0;
+float2 nA = 0.0, nB = 0.0, nR = 0.0, nW = 0.0;
+float2 hx = float2(0.966, 0.259), hy = float2(-0.259, 0.966);
+float2 ix = float2(0.602, -0.799), iy = float2(0.799, 0.602);
+float2 mh = float2(dot(m, hx), dot(m, hy)), mhx = float2(dot(mdx, hx), dot(mdx, hy)), mhy = float2(dot(mdy, hx), dot(mdy, hy));
+float2 mi = float2(dot(m, ix), dot(m, iy)), mix_ = float2(dot(mdx, ix), dot(mdx, iy)), miy = float2(dot(mdy, ix), dot(mdy, iy));
 if (wDet > 0.01)
 {
     float2 cvd = COVER[S_GRASS_DETAIL];
-    float2 hx = float2(0.966, 0.259), hy = float2(-0.259, 0.966);
-    float2 uvd = float2(dot(m, hx), dot(m, hy)) / cvd;
-    float2 dgx = float2(dot(mdx, hx), dot(mdx, hy)) / cvd, dgy = float2(dot(mdy, hx), dot(mdy, hy)) / cvd;
-    float3 dD = WB_D(uvd, S_GRASS_DETAIL, dgx, dgy);
-    float2 dN = WB_N(uvd, S_GRASS_DETAIL, dgx, dgy);
-    float2 ix = float2(0.602, -0.799), iy = float2(0.799, 0.602);
+    float3 dD = WB_D(mh / cvd, S_GRASS_DETAIL, mhx / cvd, mhy / cvd);
+    float2 dN = WB_N(mh / cvd, S_GRASS_DETAIL, mhx / cvd, mhy / cvd);
     float2 cvd2 = cvd * 1.83;
-    float2 uvd2 = float2(dot(m, ix), dot(m, iy)) / cvd2 + 0.23;
-    float2 d2x = float2(dot(mdx, ix), dot(mdx, iy)) / cvd2, d2y = float2(dot(mdy, ix), dot(mdy, iy)) / cvd2;
-    float3 dD2 = WB_D(uvd2, S_GRASS_DETAIL, d2x, d2y);
-    float2 dN2 = WB_N(uvd2, S_GRASS_DETAIL, d2x, d2y);
+    float3 dD2 = WB_D(mi / cvd2 + 0.23, S_GRASS_DETAIL, mix_ / cvd2, miy / cvd2);
+    float2 dN2 = WB_N(mi / cvd2 + 0.23, S_GRASS_DETAIL, mix_ / cvd2, miy / cvd2);
     float dm = smoothstep(0.38, 0.62, fn.noise(m / 2.9 + 55.0));
-    detGain = lerp(1.0, lerp(dD, dD2, dm) / MEAN[S_GRASS_DETAIL], wDet);
-    detN = lerp(dN.x * hx - dN.y * hy, dN2.x * ix - dN2.y * iy, dm) * wDet;
+    gainA = lerp(dD, dD2, dm) / MEAN[S_GRASS_DETAIL];
+    nA = lerp(dN.x * hx - dN.y * hy, dN2.x * ix - dN2.y * iy, dm);
+    gainB = WB_DET(mi + 0.7, S_LUSH_DETAIL, mix_, miy);
+    float2 tB = WB_DETN(mi + 0.7, S_LUSH_DETAIL, mix_, miy);
+    nB = tB.x * ix - tB.y * iy;
+    gainR = WB_DET(mh + 1.9, S_ROUGH_DETAIL, mhx, mhy);
+    float2 tR = WB_DETN(mh + 1.9, S_ROUGH_DETAIL, mhx, mhy);
+    nR = tR.x * hx - tR.y * hy;
+    gainW = WB_DET(mi + 3.1, S_WORN_DETAIL, mix_, miy);
+    float2 tW = WB_DETN(mi + 3.1, S_WORN_DETAIL, mix_, miy);
+    nW = tW.x * ix - tW.y * iy;
 }
 // Rough, unmown grass; thin, tired turf; trodden earth. Each turned differently.
 float2 rx = float2(0.7986, 0.6018), ry = float2(-0.6018, 0.7986);
@@ -235,7 +254,7 @@ float2 vx = float2(0.9744, 0.2250), vy = float2(-0.2250, 0.9744);
 float2 cvE = COVER[S_EARTH];
 float2 uvE = float2(dot(m, vx), dot(m, vy)) / cvE;
 float2 egx = float2(dot(mdx, vx), dot(mdx, vy)) / cvE, egy = float2(dot(mdy, vx), dot(mdy, vy)) / cvE;
-// Bare earth: the photographed lane surface and the trodden path, in drifts; close up, the grit of the cinder photograph gives it its crumbs.
+// Bare earth: the photographed lane surface and the trodden path, in drifts, each with its own close-up of crumbs and stones.
 float2 cvL = COVER[S_LANE];
 float2 uvL = float2(dot(m, vx), dot(m, vy)) / cvL + 0.19;
 float2 lgx = egx * cvE / cvL, lgy = egy * cvE / cvL;
@@ -247,12 +266,11 @@ float3 earthGain = 1.0;
 float2 eN = eNt.x * vx - eNt.y * vy;
 if (wDet > 0.01)
 {
-    float2 cvC0 = COVER[S_CINDER];
-    float2 uvC0 = float2(dot(m, ux), dot(m, uy)) / cvC0;
-    float2 cgx = float2(dot(mdx, ux), dot(mdx, uy)) / cvC0, cgy = float2(dot(mdy, ux), dot(mdy, uy)) / cvC0;
-    earthGain = lerp(1.0, clamp(dot(WB_D(uvC0, S_CINDER, cgx, cgy), LUM) / dot(MEAN[S_CINDER], LUM), 0.6, 1.5), wDet * 0.7);
-    float2 cN = WB_N(uvC0, S_CINDER, cgx, cgy);
-    eN += (cN.x * ux - cN.y * uy) * wDet * 0.6;
+    float3 g1 = WB_DET(mh + 5.3, S_LANE_DETAIL, mhx, mhy), g2 = WB_DET(mh + 7.7, S_EARTH_DETAIL, mhx, mhy);
+    float2 t1 = WB_DETN(mh + 5.3, S_LANE_DETAIL, mhx, mhy), t2 = WB_DETN(mh + 7.7, S_EARTH_DETAIL, mhx, mhy);
+    earthGain = lerp(1.0, lerp(g1, g2, earthMix), wDet);
+    float2 tE = lerp(t1, t2, earthMix);
+    eN += (tE.x * hx - tE.y * hy) * wDet;
     eD *= earthGain;
 }
 // Lush grass: damp ground, shade, near water; and half of every verge.
@@ -289,6 +307,7 @@ if (gPasture > 0.01)
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.35) * float3(0.95, 1.07, 0.90), gPasture);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gPasture);
 }
+float flowering = lerp(0.35, 1.0, saturate(Flowers * tFlowers));       // out of season the flowers are gone: the long grass of the same field
 if (gMeadow > 0.01)
 {
     float2 cvQ = COVER[S_MEADOW];
@@ -297,13 +316,12 @@ if (gMeadow > 0.01)
     float2 cvQ2 = cvQ * 2.3;
     float3 qD2 = WB_D(float2(dot(m, ox), dot(m, oy)) / cvQ2, S_MEADOW, float2(dot(mdx, ox), dot(mdx, oy)) / cvQ2, float2(dot(mdy, ox), dot(mdy, oy)) / cvQ2);
     qD = lerp(qD, qD2, smoothstep(0.40, 0.60, fn.noise(m / 14.0 + 28.0)));
-    float flowering = lerp(0.35, 1.0, saturate(Flowers * tFlowers));       // out of season the flowers are gone: the long grass of the same field
     grassD = lerp(grassD, lerp(qD, luD, lushM * 0.3), gMeadow * flowering);
     grassN = lerp(grassN, float2(qN.x, -qN.y), gMeadow * flowering);
 }
 float roughMix = smoothstep(0.35, 0.65, gp.x * 0.9 + (n17 - 0.5) * 0.8 + (n5 - 0.5) * 0.4 + nearWater * 0.5);
 // Hay: three meadows in four are mown in high summer, each on its own day; the cut grass lies in pale swaths, then the field greens again.
-float hayDay = 0.13 + 0.09 * gDate;
+float hayDay = 0.17 + 0.09 * gDate;
 float hayS = Season > 0.9 ? Season - 1.0 : Season;
 float hayCut = smoothstep(hayDay, hayDay + 0.012, hayS) * (1.0 - smoothstep(hayDay + 0.07, hayDay + 0.16, hayS)) * gMeadow * step(gDate, 0.75);
 float hayAng = pp[0].b * 3.14159265;
@@ -333,6 +351,40 @@ float mhR = 0.10 + 0.10 * fn.hash(mci + 5.5);
 float mhD = length(mcf - mo);
 float mole = (1.0 - smoothstep(mhR * 0.35, mhR, mhD)) * step(0.72, fn.hash(mci + 1.3)) * smoothstep(0.56, 0.66, fn.noise(m / 23.0 + 91.0)) * gPasture * (1.0 - wornMix);
 gCol = lerp(gCol, eD * float3(0.50, 0.44, 0.38), mole * 0.92);
+// the close-ups, in the shares the large photographs have in this pixel
+float kB = lushM, kA = 1.0 - lushM, kP = gPasture * (1.0 - lushM * 0.35), kM = 0.0;
+kA *= 1.0 - gPasture;
+kB = kB * (1.0 - gPasture) + gPasture * lushM * 0.35;
+float fM = gMeadow * flowering;
+kM = fM * (1.0 - lushM * 0.3);
+kA *= 1.0 - fM; kP *= 1.0 - fM;
+kB = kB * (1.0 - fM) + fM * lushM * 0.3;
+float kRest = (1.0 - roughMix) * (1.0 - wornMix);
+kA *= kRest; kB *= kRest; kP *= kRest; kM *= kRest;
+float kR = roughMix * (1.0 - wornMix), kW = wornMix;
+float3 detGain = 1.0;
+float2 detN = 0.0;
+if (wDet > 0.01)
+{
+    float3 dg = gainA * kA + gainB * kB + gainR * kR + gainW * kW;
+    float2 dn = nA * kA + nB * kB + nR * kR + nW * kW;
+    if (kP > 0.05)
+    {
+        float2 tP = WB_DETN(mh + 9.1, S_PASTURE_DETAIL, mhx, mhy);
+        dg += WB_DET(mh + 9.1, S_PASTURE_DETAIL, mhx, mhy) * kP;
+        dn += (tP.x * hx - tP.y * hy) * kP;
+    }
+    else { dg += gainA * kP; dn += nA * kP; }
+    if (kM > 0.05)
+    {
+        float2 tM = WB_DETN(mi + 11.3, S_MEADOW_DETAIL, mix_, miy);
+        dg += WB_DET(mi + 11.3, S_MEADOW_DETAIL, mix_, miy) * kM;
+        dn += (tM.x * ix - tM.y * iy) * kM;
+    }
+    else { dg += gainA * kM; dn += nA * kM; }
+    detGain = lerp(1.0, dg, wDet);
+    detN = dn * wDet;
+}
 gCol *= detGain;
 gNrm += detN;
 float gVeg = 1.0 - mole;
@@ -386,9 +438,15 @@ for (int L = 0; L < 4; L++)
         float2 pN = WB_N(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float3 pO = WB_O(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float dry = saturate(tone * 0.65 + (n17 - 0.5) * 0.9 + (n47 - 0.5) * 0.6 + 0.12 - wetF * 0.7);
-        float3 soil = pD * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25) * earthGain;
-        lc = soil;
+        float3 soil = pD * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25);
         ln = pN.x * ax - pN.y * ay;
+        if (wDet > 0.01)
+        {
+            soil *= lerp(1.0, WB_DET(uvr, S_PLOUGHED_DETAIL, qx, qy), wDet);
+            float2 tS = WB_DETN(uvr, S_PLOUGHED_DETAIL, qx, qy);
+            ln += (tS.x * ax - tS.y * ay) * wDet;
+        }
+        lc = soil;
         lo = pO;
 
         if (cutStub > 0.01)
@@ -396,8 +454,15 @@ for (int L = 0; L < 4; L++)
             float2 cvS = COVER[S_STUBBLE];
             float3 sD = WB_D(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
             float2 sN = WB_N(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
+            float2 sNm = sN.x * ax - sN.y * ay;
+            if (wDet > 0.01)
+            {
+                sD *= lerp(1.0, WB_DET(uvr, S_STUBBLE_DETAIL, qx, qy), wDet);
+                float2 tS2 = WB_DETN(uvr, S_STUBBLE_DETAIL, qx, qy);
+                sNm += (tS2.x * ax - tS2.y * ay) * wDet;
+            }
             lc = lerp(lc, sD * clamp(mottle9, 0.8, 1.2), cutStub);
-            ln = lerp(ln, sN.x * ax - sN.y * ay, cutStub);
+            ln = lerp(ln, sNm, cutStub);
         }
         if (standing > 0.01)
         {
@@ -409,8 +474,14 @@ for (int L = 0; L < 4; L++)
                 float2 cvA = COVER[S_RAPESEED];
                 float3 aD = WB_D(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
                 float2 aN = WB_N(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
-                crop = lerp(dot(aD, LUM) * float3(0.62, 0.95, 0.50), aD, bloom);
+                crop = lerp(dot(aD, LUM) * float3(0.84, 0.94, 0.48), aD, bloom);
                 cn = aN.x * ax - aN.y * ay;
+                if (wDet > 0.01)
+                {
+                    crop *= lerp(1.0, WB_DET(uvr, S_RAPESEED_DETAIL, qx, qy), wDet);
+                    float2 tC = WB_DETN(uvr, S_RAPESEED_DETAIL, qx, qy);
+                    cn += (tC.x * ax - tC.y * ay) * wDet;
+                }
             }
             else
             {
@@ -418,6 +489,21 @@ for (int L = 0; L < 4; L++)
                 float3 aD = WB_D(uvr / cvA, S_WHEAT_GREEN, qx / cvA, qy / cvA);
                 float2 aN = WB_N(uvr / cvA, S_WHEAT_GREEN, qx / cvA, qy / cvA);
                 cn = aN.x * ax - aN.y * ay;
+                float3 cropDet = 1.0;
+                if (wDet > 0.01)
+                {
+                    // the blades in their rows; as the corn ripens, the ears
+                    cropDet = WB_DET(uvr, S_WHEAT_GREEN_DETAIL, qx, qy);
+                    float2 tC = WB_DETN(uvr, S_WHEAT_GREEN_DETAIL, qx, qy);
+                    if (ripe > 0.5 && kind == 3)
+                    {
+                        cropDet = WB_DET(uvr, S_WHEAT_GOLD_DETAIL, qx, qy);
+                        tC = WB_DETN(uvr, S_WHEAT_GOLD_DETAIL, qx, qy);
+                    }
+                    cropDet = lerp(1.0, cropDet, wDet);
+                    cn += (tC.x * ax - tC.y * ay) * wDet;
+                }
+                aD *= cropDet;
                 if (kind == 5)
                 {
                     // roots: the drill rows of the same picture as darker, broader leaf, with more soil between
@@ -433,7 +519,7 @@ for (int L = 0; L < 4; L++)
                         float2 cvY = COVER[S_WHEAT_GOLD];
                         float3 yD = WB_D(uvr / cvY, S_WHEAT_GOLD, qx / cvY, qy / cvY);
                         float3 turning = crop * float3(1.50, 1.28, 0.80);
-                        crop = lerp(lerp(crop, turning, smoothstep(0.0, 0.5, ripe)), yD, smoothstep(0.45, 0.9, ripe));
+                        crop = lerp(lerp(crop, turning, smoothstep(0.0, 0.5, ripe)), yD * cropDet, smoothstep(0.45, 0.9, ripe));
                     }
                 }
             }
@@ -470,16 +556,23 @@ for (int L = 0; L < 4; L++)
         int sl = S_GRAVEL;
         float3 tint = float3(0.94, 0.93, 0.92);
         if (kind == 7) { sl = S_FOREST; tint = float3(0.80, 0.82, 0.74); lveg = 0.35; softW += w; }
-        else if (kind == 8) { sl = S_ROCK; tint = float3(0.80, 0.78, 0.74); }
+        else if (kind == 8) { sl = S_ROCK; tint = float3(1.0, 1.0, 1.0); }
         else if (kind == 9) { sl = S_BANK; tint = float3(1.12, 1.10, 1.04); }
         else if (kind == 10) { sl = S_BANK; tint = float3(0.62, 0.66, 0.58); }
-        else if (kind == 13) { sl = S_PAVING; tint = float3(0.66, 0.64, 0.62) * lerp(1.06, 0.66, grunge); }
+        else if (kind == 13) { sl = S_PAVING; tint = float3(1.18, 1.16, 1.12) * lerp(1.05, 0.84, grunge); }
         else { yardW += w; }
         float2 cv = COVER[sl];
         lc = WB_D(m / cv, sl, mdx / cv, mdy / cv) * tint;
         float2 hn = WB_N(m / cv, sl, mdx / cv, mdy / cv);
         ln = float2(hn.x, -hn.y);
         lo = WB_O(m / cv, sl, mdx / cv, mdy / cv);
+        if (wDet > 0.01 && (kind == 7 || kind == 9 || kind == 10))
+        {
+            int dsl = kind == 7 ? S_FOREST_DETAIL : S_BANK_DETAIL;
+            lc *= lerp(1.0, WB_DET(mh + 13.7, dsl, mhx, mhy), wDet);
+            float2 tH = WB_DETN(mh + 13.7, dsl, mhx, mhy);
+            ln += (tH.x * hx - tH.y * hy) * wDet;
+        }
         if (kind == 7)
         {
             // woodland floor: litter and ivy in deep shade, bare dark earth in places, moss and thin grass where light gets in
@@ -489,7 +582,7 @@ for (int L = 0; L < 4; L++)
         if (kind == 13)
         {
             // earth trodden into the joints and lying in drifts where nobody sweeps
-            lc = lerp(lc, eD * float3(0.70, 0.67, 0.62), saturate(smoothstep(0.45, 0.80, grunge * 0.7 + n5 * 0.4) * 0.6 + (1.0 - lo.r) * 0.5));
+            lc = lerp(lc, eD * float3(0.92, 0.89, 0.84), saturate(smoothstep(0.50, 0.85, grunge * 0.7 + n5 * 0.4) * 0.5 + (1.0 - lo.r) * 0.35));
         }
         if (kind == 9)
         {
@@ -520,10 +613,11 @@ float vEdge = 1.0 - smoothstep(vergeW * 0.55, vergeW, edge + (n06 - 0.5) * 0.5);
 float vBar = 1.0 - smoothstep(0.7, 1.7 + n5 * 0.9, barrier + (n06 - 0.5) * 0.4);
 float vBld = (1.0 - smoothstep(0.7, 1.4 + n5 * 0.9, bldD + (n06 - 0.5) * 0.4)) * smoothstep(0.35, 0.65, fn.noise(m / 3.7 + 19.0));
 float verge = saturate(max(max(vEdge, vBar), vBld)) * saturate(softW);
-float3 vergeCol = lerp(rD, luD * 0.92, smoothstep(0.35, 0.70, fn.noise(m / 4.3 + 60.0) * 0.6 + lushS * 0.5))
-                * lerp(0.96, 0.74, smoothstep(0.5, 0.75, fn.noise(m / 2.3 + 60.0))) * tVergeDark * detGain * clamp(mottle9, 0.7, 1.3);
+float vergeLush = smoothstep(0.35, 0.70, fn.noise(m / 4.3 + 60.0) * 0.6 + lushS * 0.5);
+float3 vergeCol = lerp(rD, luD * 0.92, vergeLush)
+                * lerp(0.96, 0.74, smoothstep(0.5, 0.75, fn.noise(m / 2.3 + 60.0))) * tVergeDark * lerp(1.0, lerp(gainR, gainB, vergeLush), wDet) * clamp(mottle9, 0.7, 1.3);
 col = lerp(col, vergeCol, verge * 0.94);
-nrm = lerp(nrm, rN * 1.4 + detN, verge);
+nrm = lerp(nrm, rN * 1.4 + lerp(nR, nB, vergeLush) * wDet, verge);
 veg = lerp(veg, 1.0, verge);
 float footDark = (1.0 - smoothstep(0.0, 0.55, barrier)) * saturate(softW);       // right under the hedge: shade and bare earth
 col = lerp(col, eD * float3(0.44, 0.40, 0.35), footDark * 0.7);
@@ -579,8 +673,8 @@ if (kind0 == 12 && roadD < 3.4)
     float patchy = fn.noise(m / 2.7 + 14.0);
     laneBare = saturate(rut + trod * smoothstep(0.42, 0.72, patchy + 0.2 * (1.0 - centre)) * 0.9 - centre * 0.3 * (1.0 - patchy));
     float3 laneEarth = eD * float3(0.90, 0.88, 0.84) * (1.0 - rut * 0.25);
-    col = lerp(col, wD * detGain, trod * 0.85);
-    nrm = lerp(nrm, wN + detN, trod * 0.85);
+    col = lerp(col, wD * lerp(1.0, gainW, wDet), trod * 0.85);
+    nrm = lerp(nrm, wN + nW * wDet, trod * 0.85);
     col = lerp(col, laneEarth, laneBare);
     nrm = lerp(nrm, eN, laneBare);
     rough = lerp(rough, eO.g, laneBare);
@@ -600,8 +694,8 @@ if (kind0 == 11 && roadD0 < 4.6)
     float2 kN = WB_N(m / cvK, S_COBBLE, mdx / cvK, mdy / cvK);
     float3 kO = WB_O(m / cvK, S_COBBLE, mdx / cvK, mdy / cvK);
     float dirt = saturate(smoothstep(1.6, 2.7, roadD0 + sn) * 0.6 + (grunge - 0.35) * 0.9);
-    float3 st = lerp(dot(kD, LUM), kD, 0.55) * float3(0.70, 0.70, 0.71);
-    st = lerp(st, eD * float3(0.66, 0.63, 0.58), dirt * 0.75 * (0.4 + 0.6 * (1.0 - kO.r)));       // dirt lies in the joints first
+    float3 st = kD * float3(1.14, 1.12, 1.10);
+    st = lerp(st, eD * float3(0.84, 0.81, 0.76), dirt * 0.75 * (0.4 + 0.6 * (1.0 - kO.r)));       // dirt lies in the joints first
     st *= 1.0 + (1.0 - smoothstep(0.10, 0.40, abs(roadD0 - 0.75))) * 0.10;          // iron tyres keep two lines clean
     col = lerp(col, st, setts);
     nrm = lerp(nrm, float2(kN.x, -kN.y), setts);
@@ -618,8 +712,8 @@ float soft01 = saturate(softW) * (1.0 - bedW);
 float w1 = smoothstep(0.20, 0.40, wr) * soft01;
 float w2 = smoothstep(0.48, 0.72, wr) * soft01;
 float splash = (1.0 - smoothstep(0.20, 0.70 + n2 * 0.5, bldD + (n06 - 0.5) * 0.3)) * soft01;     // bare damp earth along a wall
-col = lerp(col, wD * detGain, w1 * 0.9);
-nrm = lerp(nrm, wN + detN, w1 * 0.9);
+col = lerp(col, wD * lerp(1.0, gainW, wDet), w1 * 0.9);
+nrm = lerp(nrm, wN + nW * wDet, w1 * 0.9);
 float3 bareCol = lerp(eD * float3(0.86, 0.83, 0.78), soilHere, saturate(cropW) * 0.7);
 col = lerp(col, bareCol, w2);
 col = lerp(col, eD * float3(0.58, 0.55, 0.50), splash * 0.9);
@@ -637,8 +731,15 @@ if (mudW > 0.01)
     float3 mD = WB_D(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
     float2 mN = WB_N(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
     float3 mO = WB_O(m / cvM, S_MUD, mdx / cvM, mdy / cvM);
+    float2 mNm = float2(mN.x, -mN.y);
+    if (wDet > 0.01)
+    {
+        mD *= lerp(1.0, WB_DET(mh + 15.1, S_MUD_DETAIL, mhx, mhy), wDet);
+        float2 tU = WB_DETN(mh + 15.1, S_MUD_DETAIL, mhx, mhy);
+        mNm += (tU.x * hx - tU.y * hy) * wDet;
+    }
     col = lerp(col, mD * float3(0.82, 0.78, 0.72), mudW);          // wet: a little darker and browner than the photograph's drying mud
-    nrm = lerp(nrm, float2(mN.x, -mN.y), mudW);
+    nrm = lerp(nrm, mNm, mudW);
     rough = lerp(rough, mO.g, mudW);
     veg *= 1.0 - mudW;
 }
@@ -653,12 +754,19 @@ if (mudBand > 0.01)
     float3 kD2 = WB_D(m / cvK2, S_BANK, mdx / cvK2, mdy / cvK2);
     float2 kN2 = WB_N(m / cvK2, S_BANK, mdx / cvK2, mdy / cvK2);
     float3 kO2 = WB_O(m / cvK2, S_BANK, mdx / cvK2, mdy / cvK2);
+    float2 kN2m = float2(kN2.x, -kN2.y);
+    if (wDet > 0.01)
+    {
+        kD2 *= lerp(1.0, WB_DET(mh + 17.9, S_BANK_DETAIL, mhx, mhy), wDet);
+        float2 tK = WB_DETN(mh + 17.9, S_BANK_DETAIL, mhx, mhy);
+        kN2m += (tK.x * hx - tK.y * hy) * wDet;
+    }
     float stones = smoothstep(0.40, 0.62, fn.noise(m / 6.7 + 41.0) * 0.6 + n2 * 0.4);        // gravel on some reaches, plain mud on others
     float3 mudCol = lerp(eD * float3(0.62, 0.59, 0.53), kD2 * 0.85, 0.5);
     col = lerp(col, mudCol, mudBand * 0.9);
     nrm = lerp(nrm, eN, mudBand * 0.9);
     col = lerp(col, kD2, gravelBand * lerp(0.25, 1.0, stones));
-    nrm = lerp(nrm, float2(kN2.x, -kN2.y), gravelBand * lerp(0.25, 1.0, stones));
+    nrm = lerp(nrm, kN2m, gravelBand * lerp(0.25, 1.0, stones));
     rough = lerp(rough, kO2.g, gravelBand);
     veg *= 1.0 - mudBand * 0.9;
 }
@@ -700,7 +808,7 @@ if (rockW > 0.01)
     float3 xD = WB_D(m / cvX, S_ROCK, mdx / cvX, mdy / cvX);
     float2 xN = WB_N(m / cvX, S_ROCK, mdx / cvX, mdy / cvX);
     float3 xO = WB_O(m / cvX, S_ROCK, mdx / cvX, mdy / cvX);
-    col = lerp(col, lerp(dot(xD, LUM), xD, 0.6) * float3(0.60, 0.59, 0.56) * lerp(1.05, 0.75, grunge), rockW);
+    col = lerp(col, xD * lerp(1.04, 0.84, grunge), rockW);
     nrm = lerp(nrm, float2(xN.x, -xN.y), rockW);
     rough = lerp(rough, xO.g, rockW);
     ao = lerp(ao, xO.r, rockW);
@@ -748,8 +856,8 @@ ORough = saturate(rough);
 OAO = lerp(1.0, saturate(ao), 0.8);
 OVeg = saturate(veg);
 // Snow lies thick in the open and thin under trees, hedges and eaves; ruts, paths, the street and the railway are worn dark through it.
-float shelter = max(max(treeC, 1.0 - smoothstep(0.2, 1.3, barrier)), 1.0 - smoothstep(0.1, 0.8, bldD));
-float snowLie = 1.0 - smoothstep(0.22, 0.62, shelter * 0.95 + (n2 - 0.5) * 0.5 + (n06 - 0.5) * 0.25);
+float shelter = max(max(treeC * (0.45 + 0.35 * n5), 1.0 - smoothstep(0.2, 1.3, barrier)), 1.0 - smoothstep(0.1, 0.8, bldD));
+float snowLie = 1.0 - smoothstep(0.30, 0.75, shelter * 0.95 + (n2 - 0.5) * 0.7 + (n06 - 0.5) * 0.35 + (fn.noise(m / 3.3 + 17.0) - 0.5) * 0.5);
 snowLie *= 1.0 - saturate(rutW * 0.95 + w2 * 0.85 + bedW * 0.9 + settW * (0.35 + 0.5 * smoothstep(0.3, 0.6, grunge)) + puddle);
 OSnowScale = saturate(sd * 2.5 + 0.1) * saturate(snowLie);          // and none under the water
 return saturate(col);
@@ -926,7 +1034,7 @@ if (Herb > 0.5) { keep *= max(saturate(Flowers * 3.0), 0.5) * (1.0 - saturate(Sn
 keep *= 1.0 - saturate(Snow * 1.4 - 0.2) * (Kind > 2.5 ? 0.35 : 0.8);           // snow presses the grass flat; reeds stand
 // Hay: a meadow's grass is cut on the field's own day in high summer and grows back by autumn (per-instance kind 1 + date).
 float isHay = saturate(1.0 - abs(Kind - 1.0) * 4.0);
-float hayDay = 0.13 + 0.09 * Date;
+float hayDay = 0.17 + 0.09 * Date;
 float hayS = Season > 0.9 ? Season - 1.0 : Season;
 float cut = smoothstep(hayDay, hayDay + 0.012, hayS) * (1.0 - smoothstep(hayDay + 0.07, hayDay + 0.20, hayS)) * step(Date, 0.75) * isHay;
 keep *= 1.0 - cut * 0.85;

@@ -5,26 +5,29 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.5225,
-   -0.59,
+   -0.5588,
+   -0.574,
    0.0
   ],
   "max": [
-   0.6199,
-   0.4391,
-   0.9478
+   0.5588,
+   0.574,
+   1.0415
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 366,
+ "tris": 448,
  "materials": [
   "foliage_grass",
-  "foliage_petal"
+  "foliage_grass_heads"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3533584,
+ "textures": 2,
+ "bytes": 1147996,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. foliage_petal is the seed heads: plain vertex colour, no season tint."
+ "notes": "Ground cover clump for the engine to scatter near the camera: long unmown grass, 40 to 70 cm, with seed heads on stems to 1 m. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_grass_heads is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
+ "masked_slots": [
+  "foliage_grass_heads"
+ ]
 }

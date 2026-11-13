@@ -5,26 +5,28 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.6979,
-   -0.8892,
-   0.0
+   -1.0428,
+   -1.5378,
+   -0.134
   ],
   "max": [
-   0.7394,
-   0.7258,
-   2.1145
+   1.0428,
+   1.5378,
+   2.3895
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 774,
+ "tris": 240,
  "materials": [
-  "foliage_grass",
-  "foliage_petal"
+  "foliage_reeds"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3548864,
+ "textures": 1,
+ "bytes": 872284,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. Reeds and reedmace for the water's edge, 2 m tall. foliage_petal is the brown seed heads (plain vertex colour, no season tint)."
+ "notes": "Ground cover clump for the engine to scatter near the camera: common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_reeds is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
+ "masked_slots": [
+  "foliage_reeds"
+ ]
 }

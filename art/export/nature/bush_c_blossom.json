@@ -5,32 +5,33 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.0286,
-   -1.0597,
-   0.3414
+   -1.6867,
+   -1.1682,
+   0.1381
   ],
   "max": [
-   1.1907,
-   1.1697,
-   1.8021
+   1.1556,
+   1.5104,
+   2.9156
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 7536,
+ "tris": 7390,
  "materials": [
   "foliage_may_blossom"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 6621300,
+ "textures": 1,
+ "bytes": 2227968,
  "problems": [],
- "notes": "May blossom: show in spring together with the foliage, hide otherwise.",
+ "notes": "May blossom: real flower clusters as opaque geometry. Show in spring together with the foliage, hide otherwise.",
  "part_of": "bush_c_wood",
  "kind": "foliage",
  "tree": "bush_c",
  "species": "bush",
  "evergreen": false,
- "height": 1.72,
- "crown_width": 2.21
+ "height": 2.94,
+ "crown_width": 2.89,
+ "leaves": 4570
 }

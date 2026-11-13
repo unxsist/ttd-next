@@ -5,25 +5,26 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2604,
-   -0.2853,
+   -0.2876,
+   -0.4004,
    0.0
   ],
   "max": [
-   0.2653,
-   0.3269,
-   0.473
+   0.2876,
+   0.4004,
+   0.4541
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 204,
+ "tris": 264,
  "materials": [
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3520204,
+ "textures": 1,
+ "bytes": 547972,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow."
+ "notes": "Ground cover clump for the engine to scatter near the camera: a tuft of 44 real grass blades, 20 to 45 cm. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Opaque geometry cut to the photographed outline: no mask.",
+ "masked_slots": []
 }

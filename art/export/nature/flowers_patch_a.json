@@ -5,26 +5,29 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.5883,
-   -0.6559,
-   0.0
+   -0.7965,
+   -0.9655,
+   -0.0184
   ],
   "max": [
-   0.6755,
-   0.7057,
-   0.3498
+   0.7965,
+   0.9655,
+   0.9906
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 712,
+ "tris": 388,
  "materials": [
-  "foliage_grass",
-  "foliage_petal"
+  "foliage_herbs",
+  "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3558244,
+ "textures": 2,
+ "bytes": 1586956,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. White ox-eye daisies and yellow buttercups. foliage_petal is the flower heads: plain vertex colour, no season tint; hide with the season."
+ "notes": "Ground cover clump for the engine to scatter near the camera: cow parsley, buttercups, campion and daisies in long grass (the foot of a hedge in May). Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_herbs is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
+ "masked_slots": [
+  "foliage_herbs"
+ ]
 }

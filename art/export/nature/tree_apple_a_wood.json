@@ -7,7 +7,7 @@
   "min": [
    -2.5589,
    -2.5246,
-   -0.3349
+   -0.3332
   ],
   "max": [
    1.8615,
@@ -24,6 +24,16 @@
     0,
     0
    ]
+  },
+  {
+   "mesh": "tree_apple_a_blossom",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "season": "spring"
   }
  ],
  "anchors": {},
@@ -33,7 +43,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 9618640,
+ "bytes": 9618976,
  "problems": [],
  "notes": "apple: trunk, limbs, branches and twigs, 5 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_apple_a",
@@ -41,5 +51,5 @@
  "evergreen": false,
  "height": 5.05,
  "crown_width": 4.99,
- "leaves": 18634
+ "leaves": 22532
 }

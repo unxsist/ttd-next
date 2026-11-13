@@ -24,6 +24,16 @@
     0,
     0
    ]
+  },
+  {
+   "mesh": "bush_c_blossom",
+   "kind": "foliage",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "season": "spring"
   }
  ],
  "anchors": {},
@@ -40,6 +50,6 @@
  "species": "bush",
  "evergreen": false,
  "height": 2.94,
- "crown_width": 2.87,
- "leaves": 5972
+ "crown_width": 2.89,
+ "leaves": 4570
 }

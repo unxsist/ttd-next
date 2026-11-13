@@ -20,6 +20,7 @@ from lib import report as lib_report, shapes  # noqa: E402
 from ttd import wb  # noqa: E402
 import rs  # noqa: E402
 import standards as S  # noqa: E402
+import story  # noqa: E402
 
 CATEGORY = "rolling"
 GROUND_Z = -S.RAIL_TOP_ABOVE_GROUND
@@ -181,6 +182,7 @@ def weather(body, meshes, entries, soot=None, strength=0.55, floor=0.55, samples
         ob.hide_render = False
         bake.vertex_ao(ob, samples=samples, name="Color", ground=False, strength=strength * 0.8, floor=0.6)
         _restore(st)
+        story.bake_into_colour(ob)
     posed = pose(meshes, entries, angle_deg)
     st = _others_hidden([body] + posed)
     ao = bake.vertex_ao(body, samples=samples, name="Color", ground=False, strength=strength, floor=floor)
@@ -204,6 +206,7 @@ def weather(body, meshes, entries, soot=None, strength=0.55, floor=0.55, samples
         col[:, :3] *= k[:, None].astype(np.float32)
         ca.data.foreach_set("color", col.ravel())
         me.update()
+    story.bake_into_colour(body)
     return ao
 
 
@@ -219,14 +222,29 @@ def _material_params(objs):
     return out
 
 
-def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True):
+def part_kinds(entries, out=None):
+    """{mesh id: kind} of every moving part, nested ones included."""
+    out = {} if out is None else out
+    for e in entries:
+        out[e["mesh"]] = e["kind"]
+        part_kinds(e.get("parts", []), out)
+    return out
+
+
+def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True, age=None,
+                   story=None, mask_size=None):
     """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts.
-    meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling)."""
+    meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling).
+    age: the suggested weathering age for the sidecar. story: fn(body, meshes) called after the occlusion bake, to write
+    the authored stains into the vertex colours (story.py)."""
+    import surf
     export_now = meshes
     meshes = all_meshes or meshes
     vc = "NONE"
     if weathered:
         weather(body, meshes, entries, soot)
+        if story is not None:
+            story(body, meshes)
         vc = "ACTIVE"
         notes = notes.replace("No textures, no vertex colours", "No textures").replace("no textures, no vertex colours", "no textures").replace(", no vertex colours", "") + (
             " COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.")
@@ -245,13 +263,34 @@ def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axle
     if extra:
         info.update(extra)
     print(f"{asset_id}: body {shapes.tri_count(body)} tris, {len(meshes)} part meshes, {drawn} tris with every part drawn")
+    if age is not None:
+        info["age"] = age
+    info["surfaces"] = surf.table([m.name for m in body.data.materials if m])
     if dry:
-        rs.use_vertex_colours(weathered)
+        surf.dress(True, weathered)
         return info
+    kinds = part_kinds(entries)
     for mid, ob in export_now.items():
-        wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {asset_id}; its origin is its pivot", extra={"part_of": asset_id}, vertex_color=vc)
-    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info, vertex_color=vc)
-    rs.use_vertex_colours(weathered)      # from here on (review renders) the materials show the vertex colour, as the game will
+        px = {"part_of": asset_id, "surfaces": surf.table([m.name for m in ob.data.materials if m])}
+        if age is not None:
+            px["age"] = age
+        wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"moving part of {asset_id}; its origin is its pivot", extra=px, vertex_color=vc, part_kind=kinds.get(mid))
+    wmask = None
+    if mask_size and os.environ.get("TTD_WMASK") != "0":
+        # the shared export bakes a 1024 mask (about 45 px/m on an engine: the streaks are 2 cm blocks at the macro camera).
+        # Hero bodies get the same bake at 2048, written the way wb.export_asset writes it.
+        from weather import masks
+        try:
+            wm = masks.bake(body, asset_id, os.path.join(wb.export_dir(), CATEGORY), size=mask_size, ground_z=-0.17)
+        except Exception as e:  # noqa: BLE001  (the build PC short of memory: the shared export's own 1024 mask instead)
+            print(f"WMASK {mask_size} FAILED for {asset_id}: {type(e).__name__}: {e}; falling back to the shared export's mask")
+            wm = None
+        if wm:
+            wm.pop("path", None)
+            info["wmask"] = wm
+            wmask = False
+    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info, vertex_color=vc, wmask=wmask)
+    surf.dress(True, weathered)      # from here on (review renders) the materials show their surfaces and the vertex colour, as the game will
     return side
 
 

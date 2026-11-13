@@ -2,13 +2,15 @@
 # tools/buildpc/ue-cycle.sh <label> shots 0 --editor -shotlist=ground --pull all
 # classic: the framing of docs/review/ue/season_spring_classic.jpg. low: about 60 m up. close: about 12 m up.
 shot classic       dur=1 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
-shot low_lane      dur=1 look=385,172 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
-shot low_river     dur=1 look=392,258 dist=160 bearing=60 pitch=22 fov=15 blur=1.2
-shot low_pasture   dur=1 look=132,214 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
+shot low_lane      dur=1 look=100,112 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
+shot low_strips    dur=1 look=356,104 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
+shot low_pasture   dur=1 look=140,208 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
+shot low_shore     dur=1 look=150,246 dist=160 bearing=20 pitch=22 fov=15 blur=1.2
 shot low_yard      dur=1 look=160,140 dist=160 bearing=45 pitch=22 fov=15 blur=1.2
-shot close_lane    dur=1 look=385,174 dist=39 bearing=60 pitch=18 fov=15 blur=1
-shot close_bank    dur=1 look=368,262 dist=39 bearing=70 pitch=18 fov=15 blur=1
-shot close_field   dur=1 look=336,112 dist=39 bearing=45 pitch=18 fov=15 blur=1
+shot close_lane    dur=1 look=84,110 dist=39 bearing=60 pitch=18 fov=15 blur=1
+shot close_field   dur=1 look=340,100 dist=39 bearing=45 pitch=18 fov=15 blur=1
+shot close_shore   dur=1 look=150,250 dist=39 bearing=10 pitch=18 fov=15 blur=1
 shot close_trough  dur=1 look=150,212 dist=39 bearing=45 pitch=18 fov=15 blur=1
+shot close_gate    dur=1 look=120,109 dist=39 bearing=45 pitch=18 fov=15 blur=1
 shot close_farm    dur=1 look=64,70 dist=39 bearing=45 pitch=18 fov=15 blur=1
 shot valley        dur=1 look=262,250 dist=2000 bearing=48 pitch=42 fov=15 blur=2.0

@@ -15,7 +15,7 @@ import sys
 
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
-from content_lib import EAL, PROJECT_DIR, log  # noqa: E402
+from content_lib import EAL, PROJECT_DIR, log, set_preserve_area  # noqa: E402
 
 
 def main():
@@ -35,12 +35,8 @@ def main():
         if not any(n.startswith("foliage_") for n in slots):
             continue
         leafy += 1
-        settings = mesh.get_editor_property("nanite_settings")
-        if settings.get_editor_property("enabled") and settings.get_editor_property("preserve_area"):
+        if not set_preserve_area(mesh):      # ground: version-proof (content_lib.py); was the 5.4 property name
             continue
-        settings.set_editor_property("enabled", True)
-        settings.set_editor_property("preserve_area", True)
-        subsystem.set_nanite_settings(mesh, settings, True)
         if EAL.save_loaded_asset(mesh):
             changed += 1
         else:

@@ -107,7 +107,7 @@ void AWbGroundCover::LoadPlants()
 				MID->SetScalarParameterValue(TEXT("Herb"), bHerb ? 1.0f : 0.0f);
 				// Rapeseed borrows the herbs: its flowers take the crop's yellow. Reeds keep more of their own colour (brown heads, pale stems).
 				MID->SetScalarParameterValue(TEXT("FlowerTint"), P == CropRape ? 1.0f : 0.0f);
-				MID->SetScalarParameterValue(TEXT("OwnColour"), P == Reeds ? 1.0f : 0.75f);
+				MID->SetScalarParameterValue(TEXT("OwnColour"), P == Reeds ? 0.9f : FWbTune::Get().F(TEXT("cover.own"), 0.45f));
 				AllMaterials.Add(MID);
 			}
 			Plant.Materials.Add(MID);
@@ -450,7 +450,10 @@ void AWbGroundCover::Tick(float DeltaTime)
 		const FLinearColor Tint = FWbTune::Get().C(TEXT("ground.grass_tint"), FLinearColor(1.0f, 1.0f, 1.0f));
 		for (UMaterialInstanceDynamic* MID : AllMaterials)
 		{
-			if (MID) { MID->SetVectorParameterValue(TEXT("GroundTint"), Tint); }
+			if (!MID) { continue; }
+			MID->SetVectorParameterValue(TEXT("GroundTint"), Tint);
+			MID->SetScalarParameterValue(TEXT("Brightness"), FWbTune::Get().F(TEXT("cover.brightness"), 1.0f));
+			MID->SetScalarParameterValue(TEXT("Occlusion"), FWbTune::Get().F(TEXT("cover.occlusion"), 0.6f));
 		}
 	}
 	const APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);

@@ -39,7 +39,7 @@ import time
 sys.path.append(os.path.dirname(__file__))
 import unreal  # noqa: E402
 from content_lib import (ASSET_TOOLS, EAL, EXPORT_DIR, GEN, MAT, MEL, PROJECT_DIR, TEX, TEXTURE_DIR, get_or_create, import_file, import_texture,  # noqa: E402
-                         load, log, make_instance)
+                         load, log, make_instance, set_preserve_area)
 import wb_weather  # noqa: E402
 
 ASSETS = f"{GEN}/Assets"
@@ -370,9 +370,8 @@ def import_mesh(category, asset_id, glb, folder, mesh_path, has_mask):
     # thins to bare wood at the distance the game is played from; Preserve Area enlarges what is left to keep the
     # coverage. For every mesh with a foliage_ slot (foliage_setup.py does the same for meshes already imported).
     slots = [str(m.get_editor_property("material_slot_name")).lower() for m in mesh.get_editor_property("static_materials")]
-    if any(n.startswith("foliage_") for n in slots) and not settings.get_editor_property("preserve_area"):
-        settings.set_editor_property("preserve_area", True)
-        SMES.set_nanite_settings(mesh, settings, True)
+    if any(n.startswith("foliage_") for n in slots):
+        set_preserve_area(mesh)      # ground: the property is `shape_preservation` in this engine version (content_lib.py)
     # <<< integration
     return mesh
 

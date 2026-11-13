@@ -106,6 +106,9 @@ float2 away = float2(GroundA.SampleLevel(GroundASampler, guv + float2(mstep, 0.0
 float awayLen = length(away);
 float2 push = awayLen > 0.05 ? away / awayLen * ((1.0 - smoothstep(0.0, 5.5, barrier)) * 5.0) : float2(0.0, 0.0);
 warp += push;
+// Beyond the map's edge the land is known only as coarse squares: their borders wander widely, and a square's own tone counts for little.
+float outside = saturate(max(max(-m.x, m.x - MapSize), max(-m.y, m.y - MapSize)) / 40.0);
+warp += ((float2(fn.noise(m / 61.0 + 3.0), fn.noise(m / 61.0 + 19.0)) - 0.5) * 38.0 + (float2(fn.noise(m / 19.0 + 7.0), fn.noise(m / 19.0 + 23.0)) - 0.5) * 11.0) * outside;
 float2 t = t0 + warp * float2(1.0, -1.0) * 100.0 * KindRect.z * KindRect.w - 0.5;
 t += (float2(n06, fn.noise(m / 0.57 + 45.0)) - 0.5) * 0.24;            // a little raggedness at every border, built or not
 int2 ti = int2(floor(t));
@@ -158,6 +161,8 @@ for (int a = 1; a < 4; a++)
     }
 }
 if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
+gTone = lerp(gTone, 0.5, outside * 0.75);
+gDate = lerp(gDate, 0.5, outside * 0.75);
 float wGs = pow(max(wG, 0.0), 4.0);
 float wsum = wGs;
 for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), 4.0); wsum += lw[q2]; }
@@ -466,7 +471,7 @@ for (int L = 0; L < 4; L++)
         else if (kind == 8) { sl = S_ROCK; tint = float3(0.80, 0.78, 0.74); }
         else if (kind == 9) { sl = S_BANK; tint = float3(1.12, 1.10, 1.04); }
         else if (kind == 10) { sl = S_BANK; tint = float3(0.62, 0.66, 0.58); }
-        else if (kind == 13) { sl = S_PAVING; tint = float3(0.74, 0.72, 0.70) * lerp(1.06, 0.70, grunge); }
+        else if (kind == 13) { sl = S_PAVING; tint = float3(0.66, 0.64, 0.62) * lerp(1.06, 0.66, grunge); }
         else { yardW += w; }
         float2 cv = COVER[sl];
         lc = WB_D(m / cv, sl, mdx / cv, mdy / cv) * tint;
@@ -478,6 +483,11 @@ for (int L = 0; L < 4; L++)
             // woodland floor: litter and ivy in deep shade, bare dark earth in places, moss and thin grass where light gets in
             lc = lerp(lc, eD * float3(0.52, 0.48, 0.42), smoothstep(0.55, 0.80, n5 * 0.6 + n2 * 0.4) * 0.8);
             lc = lerp(lc, luD * float3(0.78, 0.84, 0.70), smoothstep(0.44, 0.66, n17 * 0.7 + n5 * 0.3) * 0.55);
+        }
+        if (kind == 13)
+        {
+            // earth trodden into the joints and lying in drifts where nobody sweeps
+            lc = lerp(lc, eD * float3(0.70, 0.67, 0.62), saturate(smoothstep(0.45, 0.80, grunge * 0.7 + n5 * 0.4) * 0.6 + (1.0 - lo.r) * 0.5));
         }
         if (kind == 9)
         {
@@ -758,7 +768,7 @@ TERRAIN_INPUTS = [
     ("WP", "float3"), ("VN", "float3"), ("KindMap", "Texture2D"), ("ParcelMap", "Texture2D"), ("GroundA", "Texture2D"), ("GroundB", "Texture2D"),
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
-    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("NormalStrength", "float"),
+    ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
     ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
@@ -851,6 +861,7 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
         "TexN": g.tex_object("TerrainN", arrays["normal"], S.SAMPLERTYPE_NORMAL),
         "TexO": g.tex_object("TerrainORM", arrays["orm"], S.SAMPLERTYPE_MASKS),
         "NormalStrength": g.scalar("NormalStrength", 1.0),
+        "MapSize": g.scalar("MapSize", 512.0),
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
@@ -889,14 +900,16 @@ float2 m = float2(WP.x, -WP.y) * 0.01;
 int sl = LOOK[int(clamp(Look, 0.0, 7.0) + 0.5)];
 float2 cv = COVER[sl];
 float3 ground = TexD.SampleGrad(TexDSampler, float3(m / cv, float(sl)), ddx(m) / cv, ddy(m) / cv).rgb;
-float3 own = clamp(tex / max(texMean, 0.02), 0.35, 2.2);
-float3 leaf = ground * lerp(float3(1.0, 1.0, 1.0), own, OwnColour) * float3(TR, TG, TB) * GroundTint.rgb * GrassTint.rgb;
+float ownL = clamp(dot(tex, LUM) / max(dot(texMean, LUM), 0.02), 0.55, 1.8);          // its own light and dark
+float3 ownHue = clamp(tex / max(texMean, 0.02), 0.4, 2.2) / ownL;                      // and how its hue differs from its average
+float3 leaf = ground * lerp(1.0, ownL, OwnColour) * lerp(float3(1.0, 1.0, 1.0), ownHue, OwnColour * 0.5)
+            * float3(TR, TG, TB) * GroundTint.rgb * GrassTint.rgb * Brightness;
 float l = dot(leaf, LUM);
 leaf = lerp(leaf, l * float3(1.32, 1.12, 0.62), GrassDry * lerp(0.55, 0.85, Herb));          // herbs die back to brown stems; grass goes to straw
 float white = smoothstep(0.40, 0.68, min(tex.r, min(tex.g, tex.b)));
 float warm = saturate((tex.r - tex.g * 0.92) * 6.0) * step(0.25, tex.r);
 float flower = saturate(max(white, warm)) * Herb;
-float3 c = lerp(leaf, tex * lerp(float3(1.0, 1.0, 1.0), float3(TR, TG, TB), FlowerTint), flower) * VC;
+float3 c = lerp(leaf, tex * lerp(float3(1.0, 1.0, 1.0), float3(TR, TG, TB), FlowerTint), flower) * lerp(float3(1.0, 1.0, 1.0), VC, Occlusion);
 return lerp(c, float3(0.78, 0.81, 0.86), saturate(Snow * 1.6 - 0.4) * A);
 """
 
@@ -952,7 +965,8 @@ def build_ground_cover(mpc, arrays, covers):
     code = defines + f"\nconst float2 COVER[{len(covers)}] = {{ {cover} }};\n" + COVER_COLOUR
     col = g.custom(code, [("BaseTex", base), ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("WP", wp),
                           ("TexD", g.tex_object("TerrainD", arrays["albedo"], S.SAMPLERTYPE_COLOR)), ("VC", vc), ("A", vc, "A"),
-                          ("TR", tr), ("TG", tg), ("TB", tb), ("Look", look), ("Herb", herb), ("OwnColour", g.scalar("OwnColour", 0.75)),
+                          ("TR", tr), ("TG", tg), ("TB", tb), ("Look", look), ("Herb", herb), ("OwnColour", g.scalar("OwnColour", 0.45)),
+                          ("Brightness", g.scalar("Brightness", 1.0)), ("Occlusion", g.scalar("Occlusion", 0.6)),
                           ("FlowerTint", g.scalar("FlowerTint", 0.0)), ("GroundTint", g.vector("GroundTint", (1, 1, 1, 1))),
                           ("GrassTint", g.mpc(mpc, "GrassTint")), ("GrassDry", g.mpc(mpc, "GrassDry")), ("Snow", snow)], F3, "CoverColour")
     g.out(col, "", MP.MP_BASE_COLOR)
@@ -1034,8 +1048,8 @@ def build_water(mpc, index, world_dir):
     g.out(c, "OFoam", MP.MP_OPACITY)          # the coverage of a lit layer on top of the water: foam at the weir
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Peat and silt: blue is swallowed first, then red; what comes back out is a green-brown.
-    g.link(g.vector("Absorption", (0.0240, 0.0200, 0.0500)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.0110, 0.0105, 0.0050)), "", slw, "ScatteringCoefficients")
+    g.link(g.vector("Absorption", (0.0240, 0.0170, 0.0420)), "", slw, "AbsorptionCoefficients")
+    g.link(g.vector("Scattering", (0.0034, 0.0036, 0.0016)), "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.5), "", slw, "PhaseG")
     g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
     return g.finish()
@@ -1048,14 +1062,14 @@ def check_others():
         "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime, out float3 ONormal, out float OFoam)\n{\n" + WATER + "\n}",
         "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
         "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
-        "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float FlowerTint,"
+        "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float Brightness, float Occlusion, float FlowerTint,"
         " float4 GroundTint, float4 GrassTint, float GrassDry, float Snow)\n{\nconst float2 COVER[%d] = { %s };\n" % (len(TERRAIN_SLICES), ", ".join(["float2(4.0, 4.0)"] * len(TERRAIN_SLICES)))
         + COVER_COLOUR + "\n}",
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
         "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, n, f);\n"
-        "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
+        "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 1, 0.6, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])
 

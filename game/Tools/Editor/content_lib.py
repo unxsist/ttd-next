@@ -106,6 +106,31 @@ def import_texture(filename, dest_path, name, kind="color", flip_green=False):
     return tex
 
 
+def set_preserve_area(mesh):
+    """Turns on Nanite's Preserve Area for a mesh of many small separate triangles (leaves, blades). True if it changed.
+
+    (ground engineer, 2026-11-13) Unreal 5.5 and later have no `preserve_area` flag: it is the enum
+    `shape_preservation`. And the static mesh editor subsystem does not exist in a headless run:
+    setting the mesh's `nanite_settings` property rebuilds it, as the importer already relies on."""
+    settings = mesh.get_editor_property("nanite_settings")
+    try:
+        on = settings.get_editor_property("shape_preservation") == unreal.NaniteShapePreservation.PRESERVE_AREA
+
+        def turn_on():
+            settings.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+    except Exception:
+        on = bool(settings.get_editor_property("preserve_area"))
+
+        def turn_on():
+            settings.set_editor_property("preserve_area", True)
+    if on and settings.get_editor_property("enabled"):
+        return False
+    settings.set_editor_property("enabled", True)
+    turn_on()
+    mesh.set_editor_property("nanite_settings", settings)
+    return True
+
+
 class Graph:
     """Builds a material (or a material function) graph with terse calls."""
 

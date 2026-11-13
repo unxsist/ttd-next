@@ -4,7 +4,7 @@ For iterating on the land without touching the other masters (an asset import in
 checkout keeps M_Asset and M_Foliage open; the full build_materials.py cannot run beside it).
 Uses the season collection and the newest season function that the last full build made.
 
-  tools/buildpc/ue-editor-python.sh game/Tools/Editor/build_ground.py
+  tools/ground/materials.sh        (deletes the three files first, then runs this script on the build PC)
 """
 import json
 import os

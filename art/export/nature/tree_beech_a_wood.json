@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -8.6895,
-   -8.3059,
-   -0.3164
+   -7.0474,
+   -7.046,
+   -0.3156
   ],
   "max": [
-   9.3228,
-   9.3325,
-   19.589
+   7.6588,
+   7.9611,
+   18.2659
   ]
  },
  "parts": [
@@ -27,21 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 110481,
+ "tris": 195012,
  "materials": [
   "m_bark_beech"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 17093596,
+ "bytes": 26866300,
  "problems": [
-  "110481 triangles, over the 40000 guideline for 'nature'"
+  "195012 triangles, over the 40000 guideline for 'nature'"
  ],
  "notes": "beech: trunk, limbs, branches and twigs, 5 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_beech_a",
  "species": "beech",
  "evergreen": false,
- "height": 19.64,
- "crown_width": 18.19,
- "leaves": 93451
+ "height": 18.31,
+ "crown_width": 15.08,
+ "leaves": 252530
 }

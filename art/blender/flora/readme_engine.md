@@ -11,8 +11,20 @@ Every tree, hedge segment and bush is two meshes on the same origin (the trunk b
 | `<id>_foliage` | `foliage_<species>` | Leaves as **opaque geometry**: each leaf is 2 or 4 triangles cut to a photographed leaf's outline. One 1024 px base colour texture (the keyed photograph, colour bled into the background), no normal map, no alpha |
 | `<id>_blossom` | `foliage_apple_blossom`, `foliage_may_blossom` | Flower clusters, same construction. Spring only |
 
-There is **no opacity mask anywhere**. Do not put these on a masked material: the texture's alpha is not used and the
-vertex colour alpha is wind, not opacity.
+Slot names in use: `m_bark_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`, `_hedge`,
+`_bush`; `m_timber_gate`; `foliage_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`,
+`_hedge`, `_bush`, `_apple_blossom`, `_may_blossom`, `_grass`, `_grass_heads`, `_herbs`, `_dock`, `_reeds`, `_lily`.
+The same slot name always carries the same texture, so one material instance per slot serves every mesh that uses it.
+
+**Trees, hedges and bushes have no opacity mask.** Do not put them on a masked material: their textures have no alpha
+and the vertex colour alpha is wind, not opacity.
+
+Ground cover is one mesh per clump with one slot per plant photograph. Grass blades, dock leaves and lily pads are cut
+geometry like the tree leaves. **Three slots are alpha masked** (glTF `alphaMode: MASK`, cutoff 0.5, alpha in the base
+colour texture), because flowering stems, seed heads and reed sprays are too open to cut as geometry: `foliage_herbs`
+(`flowers_patch_a`, `_b`), `foliage_grass_heads` (`grass_tuft_b`) and `foliage_reeds` (`reeds_clump_a`). Each is a card
+of 8 triangles per stem. The sidecars list them under `masked_slots`. They are small, near the camera only and cast no
+shadow, so the masked cost stays local; if masked Nanite is unwelcome, leave Nanite off for these six small meshes.
 
 ### Vertex data
 
@@ -53,7 +65,7 @@ displacement small (20 to 40 cm at A = 1 in a breeze) and set the mesh's maximum
 
 These meshes are built for Nanite: many small opaque triangles, no masks.
 
-- Enable Nanite on every mesh. On every **foliage, blossom and ground-cover** mesh turn on **Preserve Area** in the
+- Enable Nanite on every tree, hedge and bush mesh. On every **foliage and blossom** mesh turn on **Preserve Area** in the
   Nanite settings. Without it Nanite's simplification removes small disconnected triangles as the tree gets smaller
   on screen and the crown thins to bare wood at exactly the distance the game is played from (150 m, a tree 60 to 100
   px tall). With it the remaining leaves are scaled up to keep the crown's coverage. This is the one setting that matters.

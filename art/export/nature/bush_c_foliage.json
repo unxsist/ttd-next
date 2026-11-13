@@ -5,33 +5,33 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.7031,
-   -1.1586,
-   0.1001
+   -1.7273,
+   -1.2273,
+   0.1312
   ],
   "max": [
-   1.1625,
-   1.5156,
-   2.9199
+   1.1617,
+   1.5566,
+   2.9393
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 11944,
+ "tris": 9140,
  "materials": [
   "foliage_bush"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 2932664,
+ "bytes": 2331612,
  "problems": [],
- "notes": "5972 real leaves as opaque geometry cut to photographed outlines (2 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
+ "notes": "4570 real leafy shoots as opaque geometry cut to photographed outlines (2 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "bush_c_wood",
  "kind": "foliage",
  "tree": "bush_c",
  "species": "bush",
  "evergreen": false,
  "height": 2.94,
- "crown_width": 2.87,
- "leaves": 5972
+ "crown_width": 2.89,
+ "leaves": 4570
 }

@@ -133,7 +133,7 @@ struct FWbWindow
 	uint32 Id = 0;
 	float Scroll = 0.0f;       // how far the body is scrolled when it is taller than the screen allows
 	float ContentH = 0.0f;
-	bool bFollow = true;
+	bool bFollow = false;      // the main camera follows this vehicle
 };
 
 struct FWbWindowKind
@@ -260,6 +260,8 @@ public:
 	void SetSpeed(int32 Speed);
 	/** The game sets this to send speed changes to the simulation. */
 	TFunction<void(int32)> OnSpeed;
+	/** The game sets this to make the main camera follow a vehicle (or stop). */
+	TFunction<void(const FString& VehicleId, bool bOn)> OnFollow;
 	void ShowNews();
 	void ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds = 7.0f);
 	void ShowWhy(const FString& What, const FWbRect* Anchor, const FVector2f* At = nullptr);

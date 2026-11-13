@@ -170,6 +170,7 @@ FWbWindow* FWbUi::Open(const FString& Kind, const FString& Key, int32 Tab, bool 
 	New.Id = MakeId(*(Kind + TEXT(":") + Key), 77);
 	New.Tab = FMath::Max(Tab, 0);
 	New.OpenedAt = Now;
+	New.bFollow = bCapture && Kind == TEXT("vehicle");     // review captures show the prototype's state: following
 	New.bPinned = bPinned || (SameKind == 0 && SavedPinned.FindRef(Kind));
 	// The height is only known after the first build: place it then (X < -9000 marks "not placed").
 	New.X = -10000.0f;
@@ -521,7 +522,13 @@ void FWbUi::LiveView(FWbWindow& Win, const FWbVmVehicle& V, const FWbRect& R, bo
 			Bx -= 24.0f;
 		}
 		const FWbTip T{ TEXT("Follow"), TEXT("C"), TEXT("Keep the main camera on this vehicle.") };
-		if (IconBtn(MakeId(Win.Id, 9102), FWbRect(Bx, R.Y + 4.0f, 22.0f, 22.0f), TEXT("follow"), Win.bFollow, &T, true)) { Win.bFollow = !Win.bFollow; }
+		if (IconBtn(MakeId(Win.Id, 9102), FWbRect(Bx, R.Y + 4.0f, 22.0f, 22.0f), TEXT("follow"), Win.bFollow, &T, true))
+		{
+			const bool bOn = !Win.bFollow;
+			for (FWbWindow& Other : Windows) { Other.bFollow = false; }       // the camera follows one thing
+			Win.bFollow = bOn;
+			if (OnFollow) { OnFollow(V.Id, bOn); }
+		}
 	}
 	// State and speed chips, bottom left.
 	const FWbFont F = FWbFont::W(600, 11.0f);

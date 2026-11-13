@@ -1,11 +1,12 @@
-// STAND-IN: the interface's own door into the simulation core, until the game owns one simulation.
+// STAND-IN: a second copy of the simulation that the interface reads the company, the calendar, and the
+// names of lines, stations and vehicle types from, until FWbSimBridge hands those out itself.
 //
-// The core exports nothing by itself and editor builds put every module in its own DLL, so the
-// interface (in the Waybill module) cannot call wb::Sim directly. This exported shell owns a wb::Sim,
-// loads the content and a map, steps it, and hands out immutable snapshots. The interface's view-models
-// are filled from those snapshots only (FWbUiSimFeed), so the day the game hosts the simulation itself
-// the feed is pointed at that snapshot and this class is deleted (docs/spikes/06-ui.md, "What the
-// interface needs from the simulation thread").
+// The game's simulation lives behind FWbSimBridge (WbSimBridge.h), which deliberately exposes no
+// simulation types: today it gives the renderer train poses, the land and the track, and nothing a
+// window needs to print. This shell loads the same content and map, is stepped at the same game speed,
+// and hands out wb::Sim's immutable snapshot. Train positions, speeds and states on screen do NOT come
+// from here: they come from the game's own bridge (WbUiSubsystem.cpp). Delete this class when the
+// bridge has the small read-only call listed in docs/spikes/06-ui.md ("What the interface needs").
 //
 // Plain C++: standard library and core types only.
 #pragma once

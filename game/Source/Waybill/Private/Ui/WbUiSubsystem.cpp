@@ -1,6 +1,10 @@
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
+#include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbGameMode.h"
+#include "WbSimBridge.h"
+#include "WbTrains.h"
 #include "WbUiSimHost.h"
 
 #include "Components/SceneCaptureComponent2D.h"
@@ -220,7 +224,26 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Out = FVector2f(float(Screen.X), float(Screen.Y)) / FMath::Max(Ui->Scale, 0.01f);
 		return true;
 	};
-	Ui->OnSpeed = [this](int32 Speed) { SimSpeed = Speed; };
+	Ui->OnSpeed = [this](int32 Speed)
+	{
+		// Pause, normal, three times, nine times: the same factor for the game's simulation and the stand-in copy.
+		static const double Factor[4] = { 0.0, 1.0, 3.0, 9.0 };
+		SimSpeed = FMath::Clamp(Speed, 0, 3);
+		if (FWbSimBridge* Bridge = AWbGameMode::GetSim(this)) { Bridge->SetSpeed(Factor[SimSpeed]); }
+	};
+	Ui->OnFollow = [this](const FString& VehicleId, bool bOn)
+	{
+		AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
+		if (!Cam) { return; }
+		const int32 Index = VehicleId == TEXT("g7") ? 1 : 0;
+		if (!bOn) { Cam->SetFollow(TFunction<bool(FVector&)>()); return; }
+		TWeakObjectPtr<UWbUiSubsystem> Self(this);
+		Cam->SetFollow([Self, Index](FVector& OutMapPos)
+		{
+			AWbTrains* Trains = Self.IsValid() ? AWbTrains::Get(Self.Get()) : nullptr;
+			return Trains && Trains->GetTrainPosition(Index, OutMapPos);
+		});
+	};
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);
@@ -462,12 +485,35 @@ void UWbUiSubsystem::ApplySnapshot()
 			}
 			if (Consist.Num() > 0) { V->Consist = MoveTemp(Consist); }
 		}
-		double Pos[3], Dir[3];
-		if (FWbUiSimHost::TrainPoint(*S, T.id, 14.0, Pos, Dir))
+		// Where it is, how fast and in which state: from the game's own simulation when it runs one (the
+		// trains on screen), else from the stand-in copy.
+		const AWbTrains* Trains = AWbTrains::Get(this);
+		bool bPlaced = false;
+		if (Trains && Trains->GetPoses().IsValidIndex(i) && Trains->GetPoses()[i].Vehicles.Num() > 0)
 		{
-			V->bInWorld = true;
+			const FWbTrainPose& Pose = Trains->GetPoses()[i];
+			const FWbVehiclePose& Mid = Pose.Vehicles[FMath::Min(2, Pose.Vehicles.Num() - 1)];
+			V->WorldPos = Wb::ToUE(Mid.Body.Pos);
+			V->WorldDir = FVector(Mid.Body.Forward.X, -Mid.Body.Forward.Y, Mid.Body.Forward.Z).GetSafeNormal();
+			V->Speed = FMath::RoundToInt(FMath::Abs(Pose.SpeedMS) * 3.6);
+			const bool bMoving = Pose.State == 2 || Pose.State == 3 || Pose.State == 5;
+			if (bMoving != (V->State == TEXT("running")))
+			{
+				V->State = bMoving ? TEXT("running") : TEXT("loading");
+				V->StateText = bMoving ? (Station.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running from ") + Station) : (Station.IsEmpty() ? FString(TEXT("Standing at a platform")) : TEXT("Standing at ") + Station);
+			}
+			bPlaced = true;
+		}
+		double Pos[3], Dir[3];
+		if (!bPlaced && FWbUiSimHost::TrainPoint(*S, T.id, 14.0, Pos, Dir))
+		{
 			V->WorldPos = Wb::ToUE(Pos[0], Pos[1], Pos[2]);
 			V->WorldDir = FVector(Dir[0], -Dir[1], Dir[2]).GetSafeNormal();
+			bPlaced = true;
+		}
+		if (bPlaced)
+		{
+			V->bInWorld = true;
 			for (FWbVmLabel& L : M.Labels)
 			{
 				if (L.OpenKind == TEXT("vehicle") && L.OpenKey == V->Id) { L.bInWorld = true; L.WorldPos = V->WorldPos + FVector(0.0, 0.0, 700.0); }

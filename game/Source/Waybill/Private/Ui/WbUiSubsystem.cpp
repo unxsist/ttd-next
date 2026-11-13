@@ -1,5 +1,6 @@
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
+#include "Ui/WbUiWorldState.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -107,8 +108,11 @@ public:
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		FVector2f P;
 		if (!Ui || !Pos(E, P)) { return false; }
-		// While a drag that began on the world is going on, the interface does not see the pointer.
-		Ui->In.Mouse = (bWorld[0] || bWorld[1] || bWorld[2]) ? FVector2f(-1000.0f, -1000.0f) : P / FMath::Max(Ui->Scale, 0.01f);
+		// While a drag that began on the world is going on, the interface does not see the pointer (nothing
+		// hovers while the camera is being dragged). A press that has not moved yet is still a click in the making.
+		const bool bWorldHeld = bWorld[0] || bWorld[1] || bWorld[2];
+		if (bWorldHeld) { PressMoved = FMath::Max(PressMoved, FVector2f::Distance(P, PressPos)); }
+		Ui->In.Mouse = (bWorldHeld && PressMoved > ClickSlop) ? FVector2f(-1000.0f, -1000.0f) : P / FMath::Max(Ui->Scale, 0.01f);
 		Ui->In.bAlt = E.IsAltDown(); Ui->In.bCtrl = E.IsControlDown(); Ui->In.bShift = E.IsShiftDown();
 		return false;
 	}
@@ -130,6 +134,9 @@ public:
 		// On the world. The press is still an edge the interface may act on (a click elsewhere closes a menu).
 		Ui->In.Pressed[B] = true;
 		bWorld[B] = true;
+		// What is under the pointer now is what a click means, should this press turn out to be one.
+		PressPos = P; PressMoved = 0.0f;
+		PressThing[B] = Owner->PickAt(Ui->In.Mouse, &bPressLabel[B]);
 		if (B == 1 && (!Ui->Tool.IsEmpty() || Ui->bWhyMode))
 		{
 			// Right-click on the world puts the tool away; the camera does not get that click.
@@ -146,7 +153,14 @@ public:
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		const int32 B = Button(E.GetEffectingButton());
 		if (!Ui || B < 0) { return false; }
+		const bool bWasWorld = bWorld[B];
 		bWorld[B] = false;
+		FVector2f P;
+		if (Pos(E, P) && !(bWorld[0] || bWorld[1] || bWorld[2])) { Ui->In.Mouse = P / FMath::Max(Ui->Scale, 0.01f); }   // the pointer is the interface's again
+		// A press and a release on the world without a drag between them: a click on whatever was under the pointer.
+		// The camera still gets the release: it must see its (empty) drag end.
+		if (bWasWorld && PressMoved <= ClickSlop && PressThing[B] != 0) { Ui->WorldClick(PressThing[B], B, bPressLabel[B]); }
+		PressThing[B] = 0;
 		if (bMine[B])
 		{
 			bMine[B] = false;
@@ -190,6 +204,11 @@ private:
 	TWeakObjectPtr<UWbUiSubsystem> Owner;
 	bool bMine[3] = { false, false, false };
 	bool bWorld[3] = { false, false, false };
+	static constexpr float ClickSlop = 4.0f;       // device pixels a press may wander and still be a click
+	FVector2f PressPos = FVector2f::ZeroVector;
+	float PressMoved = 0.0f;
+	uint32 PressThing[3] = { 0, 0, 0 };
+	bool bPressLabel[3] = { false, false, false };
 	TSet<FKey> Consumed;
 };
 
@@ -217,13 +236,16 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	Ui->bCapture = false;
 	Ui->LiveTexture = [this](const FString& Id, int32 W, int32 H) { return LiveTextureFor(Id, W, H); };
+	WS = new FWbUiWorldState();
+	// The renderer tells this extension the main view of every frame; world labels are projected with it.
+	WS->Ext = FSceneViewExtensions::NewExtension<FWbUiViewExt>(&InWorld);
 	Ui->Project = [this](const FVector& World, FVector2f& Out)
 	{
-		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-		FVector2D Screen;
-		if (!PC || !Ui || !PC->ProjectWorldLocationToScreen(World, Screen, false)) { return false; }
-		Out = FVector2f(float(Screen.X), float(Screen.Y)) / FMath::Max(Ui->Scale, 0.01f);
-		return true;
+		if (!WS || !WS->View.bValid || !Ui) { return false; }
+		FVector2D Px;
+		const bool bFront = WS->View.Project(World, Px);
+		Out = FVector2f(float(Px.X), float(Px.Y)) / FMath::Max(Ui->Scale, 0.01f);
+		return bFront;
 	};
 	Ui->OnSpeed = [this](int32 Speed)
 	{
@@ -237,19 +259,20 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
 		if (!Cam) { return; }
-		const int32 Index = VehicleId == TEXT("g7") ? 1 : 0;
 		if (!bOn) { Cam->SetFollow(TFunction<bool(FVector&)>()); return; }
+		const FWbVmVehicle* V = Ui ? Ui->Model.Vehicle(VehicleId) : nullptr;
+		const uint32 Train = V ? V->SimTrain : 0xFFFFFFFFu;
 		TWeakObjectPtr<UWbUiSubsystem> Self(this);
-		Cam->SetFollow([Self, Index](FVector& OutMapPos)
+		Cam->SetFollow([Self, Train](FVector& OutMapPos)
 		{
-			if (!Self.IsValid()) { return false; }
-			// The train the player sees is the railway's; the bridge's is the fallback.
+			// The train the player sees: the railway's engine, this frame.
 			FWbRailVehicleInfo Info;
-			if (Self->RailVehicle(Index, 0, Info)) { OutMapPos = Info.Position; return true; }
-			AWbTrains* Trains = AWbTrains::Get(Self.Get());
-			return Trains && Trains->GetTrainPosition(Index, OutMapPos);
+			if (!Self.IsValid() || !Self->TrainVehicle(Train, 0, Info)) { return false; }
+			OutMapPos = Info.Position;
+			return true;
 		});
 	};
+	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);
@@ -266,15 +289,22 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		IFileManager::Get().MakeDirectory(*(Wb::OutDir() / TEXT("ui")), true);
 		ScriptWait = 20;
 		Ui->bCapture = true;
-		bSimOverlay = false;          // a script asks for the simulation with "sim on"
+		// A script starts from the prototype's state alone (captures compared with the HTML prototype);
+		// "mode real" is the running game, "mode demo" (or "sim on") the showcase.
+		Mode = 0;
+		Ui->bDemo = true;
 	}
 	else
 	{
-		// The default layout: the lines manager, the hero train and a pinned live view of the goods train.
-		Ui->Open(TEXT("lines"));
-		Ui->Open(TEXT("vehicle"), TEXT("e3"));
-		Ui->Open(TEXT("liveview"), TEXT("g7"), -1, true);
-		Ui->ShowNews();
+		// Calm by default (docs/ui/design-system.md): the top bar, the build bar, a small mini-map. No window,
+		// no pinned view, no news, no goal, no callout: those appear because the player did something or
+		// because something happened in the simulation. The old full layout is the showcase, for stills only.
+		const bool bShowcase = FParse::Param(Cmd, TEXT("wbdemo"));
+		Mode = bShowcase ? 1 : 2;
+		Ui->bDemo = bShowcase;
+		if (!Sim && !bShowcase) { Ui->Model.Company.bMoneyKnown = false; }
+		UpdateWorld();
+		if (bShowcase) { OpenDemoLayout(); }
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface started (%s, %d icons, script %s)"), *Ui->Theme.GetThemeName(), Ui->Theme.IconNames().Num(), bScript ? *ScriptFile : TEXT("none"));
 }
@@ -288,9 +318,32 @@ void UWbUiSubsystem::Deinitialize()
 	Root.Reset();
 	delete Ui;
 	Ui = nullptr;
+	delete WS;
+	WS = nullptr;
 	delete Sim;
 	Sim = nullptr;
 	Super::Deinitialize();
+}
+
+void UWbUiSubsystem::OpenDemoLayout()
+{
+	// The showcase: the lines manager, the express, a pinned live view of the goods train, the Gazette's toast.
+	Ui->Open(TEXT("lines"));
+	Ui->Open(TEXT("vehicle"), TEXT("e3"));
+	Ui->Open(TEXT("liveview"), TEXT("g7"), -1, true);
+	Ui->ShowNews();
+}
+
+void UWbUiSubsystem::GoTo(const FVector2f& MapM)
+{
+	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
+	if (!Cam) { return; }
+	Cam->SetFollow(TFunction<bool(FVector&)>());
+	if (Ui) { for (FWbWindow& Win : Ui->Windows) { Win.bFollow = false; } }
+	FWbCamPose Pose = Cam->GetTarget();
+	Pose.Look = FVector2D(MapM.X, MapM.Y);
+	Pose.LookZ = TNumericLimits<double>::Lowest();
+	Cam->SetTarget(Pose);
 }
 
 void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry)
@@ -298,7 +351,18 @@ void UWbUiSubsystem::Paint(FSlateWindowElementList& Out, int32& Layer, const FGe
 	if (!Ui) { return; }
 	const FVector2f Size = FVector2f(Geometry.GetLocalSize()) * Geometry.Scale;
 	if (Size.X < 320.0f || Size.Y < 200.0f) { return; }     // the first frames, before the viewport has its size
+	// Slate paints after the world has ticked, the camera has moved and the viewport has set up this frame's
+	// view: everything that points at the world is placed now, from that camera, and not a frame earlier.
+	RefreshView();
+	if (bUiOff) { return; }
+	UpdateMini();
+	// What the pointer is over in the world is asked again every frame, not only when the mouse moves: when
+	// the camera carries a thing out from under a still pointer, its tag goes with it.
+	bool bOnLabel = false;
+	Ui->HoverThing = Ui->WantsMouse(Ui->In.Mouse * Ui->Scale) ? 0 : PickAt(Ui->In.Mouse, &bOnLabel, &Ui->HoverAnchor);
+	Ui->bHoverAnchor = Ui->HoverThing != 0 && !bOnLabel && !Ui->HoverAnchor.IsZero();
 	Ui->Frame(Size.X, Size.Y, float(FApp::GetDeltaTime()));
+	CheckAnchors();
 	Ui->D.Flush(Out, Layer, FVector2f(Geometry.GetAbsolutePosition()));
 	Ui->Glyphs.Upload();
 }
@@ -309,8 +373,20 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (!Ui) { return; }
 	++Frame;
 	StepSimulation(DeltaTime);
-	if (bSimOverlay) { ApplySnapshot(); }
+	UpdateWorld();
 	UpdateLiveViews();
+	if (FilmLeft > 0 && !bShotPending)
+	{
+		if (FilmWait > 0) { --FilmWait; }
+		else
+		{
+			PendingShot = FString::Printf(TEXT("%s_%03d"), *FilmName, FilmIndex++);
+			bShotPending = true; bShotJpg = true;
+			FScreenshotRequest::RequestScreenshot(true);
+			--FilmLeft;
+			FilmWait = FilmEvery - 1;
+		}
+	}
 	if (!PerfName.IsEmpty())
 	{
 		PerfFrame.Add(float(FApp::GetDeltaTime() * 1000.0));
@@ -337,25 +413,6 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		}
 	}
 	if (bScript) { RunScript(); }
-}
-
-// ------------------------------------------------------------------------------------------------ the railway's trains
-
-bool UWbUiSubsystem::RailVehicle(int32 Slot, int32 VehicleIndex, FWbRailVehicleInfo& Out) const
-{
-	// Slot 0 is the express (the railway's "hero" train), slot 1 the next train there is.
-	const AWbRailWorld* Rail = AWbRailWorld::Get(this);
-	if (!Rail) { return false; }
-	const uint32 Hero = Rail->GetHeroTrain();
-	if (Slot == 0) { return Hero != 0xFFFFFFFFu && Rail->GetVehicle(Hero, VehicleIndex, Out) && Out.bValid; }
-	int32 Seen = 0;
-	for (uint32 Id = 0; Id < 16; ++Id)
-	{
-		if (Id == Hero || !Rail->GetVehicle(Id, VehicleIndex, Out) || !Out.bValid) { continue; }
-		if (++Seen == Slot) { return true; }
-	}
-	Out = FWbRailVehicleInfo();
-	return false;
 }
 
 // ------------------------------------------------------------------------------------------------ cursors
@@ -436,145 +493,6 @@ void UWbUiSubsystem::StepSimulation(float DeltaTime)
 		Sim->Step(Ticks);
 	}
 	SimDebt = FMath::Min(SimDebt, 60.0);
-}
-
-void UWbUiSubsystem::ApplySnapshot()
-{
-	if (!Sim || !Ui) { return; }
-	const std::shared_ptr<const wb::Snapshot> S = Sim->Snapshot();
-	if (!S) { return; }
-	FWbUiModel& M = Ui->Model;
-	if (!M.bFromSimulation)
-	{
-		M.bFromSimulation = true;
-		M.StandIns.Reset();
-		M.StandIns.Add(TEXT("company: this year's change"));
-		M.StandIns.Add(TEXT("goal, notifications, news"));
-		M.StandIns.Add(TEXT("lines: all rows of the lines table (load, profit, 12 months, issues)"));
-		M.StandIns.Add(TEXT("vehicle: name, eta, load, income, costs, profit, reliability, age, cargo on board, history, log, route position"));
-		M.StandIns.Add(TEXT("station ratings and causes, every Why? sentence, catalogue, finances, mini-map picture, world labels for towns and industries"));
-	}
-	// ---- from the simulation: the calendar, the company, the trains ----
-	static const TCHAR* Seasons[4] = { TEXT("spring"), TEXT("summer"), TEXT("autumn"), TEXT("winter") };
-	static const TCHAR* SeasonNames[4] = { TEXT("Spring"), TEXT("Summer"), TEXT("Autumn"), TEXT("Winter") };
-	M.Clock.Day = S->day; M.Clock.Month = S->month; M.Clock.Year = S->year;
-	M.Clock.YearFrac = float(S->year_q16 / 65536.0);
-	const int32 SeasonIndex = int32((S->season_q16 >> 14) & 3);
-	M.Clock.Season = Seasons[SeasonIndex];
-	const int32 DaysLeft = FMath::Max(1, FMath::RoundToInt((1.0 - double(S->season_q16 & 0x3FFF) / 16384.0) * 365.0 / 4.0));
-	M.Clock.NextSeason = FString::Printf(TEXT("%s begins in %d days."), SeasonNames[(SeasonIndex + 1) & 3], DaysLeft);
-	M.Clock.Speed = SimSpeed;
-	for (int32 i = 0; i < wb::kMaxCompanies; ++i)
-	{
-		const wb::CompanyView& C = S->companies[i];
-		if (C.active)
-		{
-			if (!C.name.empty()) { M.Company.Name = UTF8_TO_TCHAR(C.name.c_str()); }
-			if (!C.unlimited) { M.Company.Balance = C.money; }
-			break;
-		}
-	}
-	static const TCHAR* Slots[2] = { TEXT("e3"), TEXT("g7") };
-	for (int32 i = 0; i < 2 && i < int32(S->trains.size()); ++i)
-	{
-		const wb::present::TrainView& T = S->trains[i];
-		FWbVmVehicle* V = M.Vehicle(Slots[i]);
-		if (!V) { continue; }
-		V->SimTrain = T.id;
-		V->Speed = FMath::RoundToInt(double(T.speed_q) / 65536.0 * 30.0 / 1000.0 * 3.6);
-		FString Station;
-		if (S->map)
-		{
-			for (const wb::StationView& St : S->map->stations) { if (St.id == T.station) { Station = UTF8_TO_TCHAR(St.name.c_str()); } }
-		}
-		switch (wb::TrainState(T.state))
-		{
-		case wb::TrainState::Running: case wb::TrainState::Braking: case wb::TrainState::Starting:
-			V->State = TEXT("running"); V->StateText = Station.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running from ") + Station; break;
-		case wb::TrainState::Dwelling:
-			V->State = TEXT("loading"); V->StateText = Station.IsEmpty() ? FString(TEXT("Standing at a platform")) : TEXT("Standing at ") + Station; break;
-		case wb::TrainState::Blocked:
-			V->State = TEXT("waiting"); V->StateText = TEXT("Waiting for the track ahead"); break;
-		case wb::TrainState::NoRoute:
-			V->State = TEXT("lost"); V->StateText = TEXT("Cannot find a way to its next stop"); break;
-		default:
-			V->State = TEXT("waiting"); V->StateText = TEXT("Standing without a line"); break;
-		}
-		if (S->map && S->map->content)
-		{
-			const wb::Content& Content = *S->map->content;
-			TArray<FWbVmConsist> Consist;
-			for (int32 k = 0; k < int32(T.vehicles.size()); ++k)
-			{
-				const wb::u16 Type = T.vehicles[k];
-				if (Type >= Content.vehicles.size()) { continue; }
-				const wb::VehicleType& Vt = Content.vehicles[Type];
-				FWbVmConsist Car;
-				Car.Name = UTF8_TO_TCHAR(Vt.name.c_str());
-				Car.Type = Vt.role == wb::VehicleRole::Loco ? TEXT("loco") : Vt.role == wb::VehicleRole::Tender ? TEXT("tender") : TEXT("car");
-				Car.Width = Vt.role == wb::VehicleRole::Loco ? 34.0f : 20.0f;
-				// STAND-IN: the simulation carries no cargo yet; loads keep the prototype's numbers where a car has one.
-				if (V->Consist.IsValidIndex(k) && V->Consist[k].Type == Car.Type) { Car.Load = V->Consist[k].Load; Car.Cap = V->Consist[k].Cap; }
-				else if (Car.Type == TEXT("car")) { Car.Cap = 45; }
-				if (k == 0)
-				{
-					V->Model = Car.Name;
-					V->MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * 3.6);
-				}
-				Consist.Add(Car);
-			}
-			if (Consist.Num() > 0) { V->Consist = MoveTemp(Consist); }
-		}
-		// Where it is, how fast and whether it moves: from the train on screen. That is the railway's
-		// (AWbRailWorld draws the trains from its own copy of the simulation), else the bridge's, else the
-		// stand-in copy's.
-		const AWbTrains* Trains = AWbTrains::Get(this);
-		bool bPlaced = false;
-		FWbRailVehicleInfo RailInfo;
-		if (RailVehicle(i, 2, RailInfo))
-		{
-			V->WorldPos = Wb::ToUE(RailInfo.Position);
-			V->WorldDir = FVector(RailInfo.Forward.X, -RailInfo.Forward.Y, RailInfo.Forward.Z).GetSafeNormal();
-			V->Speed = FMath::RoundToInt(FMath::Abs(RailInfo.Speed) * 3.6);
-			const bool bMoving = FMath::Abs(RailInfo.Speed) > 0.15;
-			if (bMoving != (V->State == TEXT("running")))
-			{
-				V->State = bMoving ? TEXT("running") : TEXT("loading");
-				V->StateText = bMoving ? (Station.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running from ") + Station) : (Station.IsEmpty() ? FString(TEXT("Standing at a platform")) : TEXT("Standing at ") + Station);
-			}
-			bPlaced = true;
-		}
-		else if (Trains && Trains->GetPoses().IsValidIndex(i) && Trains->GetPoses()[i].Vehicles.Num() > 0)
-		{
-			const FWbTrainPose& Pose = Trains->GetPoses()[i];
-			const FWbVehiclePose& Mid = Pose.Vehicles[FMath::Min(2, Pose.Vehicles.Num() - 1)];
-			V->WorldPos = Wb::ToUE(Mid.Body.Pos);
-			V->WorldDir = FVector(Mid.Body.Forward.X, -Mid.Body.Forward.Y, Mid.Body.Forward.Z).GetSafeNormal();
-			V->Speed = FMath::RoundToInt(FMath::Abs(Pose.SpeedMS) * 3.6);
-			const bool bMoving = Pose.State == 2 || Pose.State == 3 || Pose.State == 5;
-			if (bMoving != (V->State == TEXT("running")))
-			{
-				V->State = bMoving ? TEXT("running") : TEXT("loading");
-				V->StateText = bMoving ? (Station.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running from ") + Station) : (Station.IsEmpty() ? FString(TEXT("Standing at a platform")) : TEXT("Standing at ") + Station);
-			}
-			bPlaced = true;
-		}
-		double Pos[3], Dir[3];
-		if (!bPlaced && FWbUiSimHost::TrainPoint(*S, T.id, 14.0, Pos, Dir))
-		{
-			V->WorldPos = Wb::ToUE(Pos[0], Pos[1], Pos[2]);
-			V->WorldDir = FVector(Dir[0], -Dir[1], Dir[2]).GetSafeNormal();
-			bPlaced = true;
-		}
-		if (bPlaced)
-		{
-			V->bInWorld = true;
-			for (FWbVmLabel& L : M.Labels)
-			{
-				if (L.OpenKind == TEXT("vehicle") && L.OpenKey == V->Id) { L.bInWorld = true; L.WorldPos = V->WorldPos + FVector(0.0, 0.0, 700.0); }
-			}
-		}
-	}
 }
 
 // ------------------------------------------------------------------------------------------------ live views
@@ -687,12 +605,11 @@ void UWbUiSubsystem::UpdateLiveViews()
 			// STAND-IN: a vehicle the simulation does not run yet looks at the first train that exists.
 			for (const FWbVmVehicle& Other : Ui->Model.Vehicles) { if (Other.bInWorld) { V = &Other; break; } }
 		}
-		// A pan shot from the lineside: ahead of the engine, looking back along the train.
+		// A lineside photographer's three-quarter view of the engine, from the sunny side, moved to where
+		// nothing stands between the lens and the train (WbUiGame.cpp, LiveEye).
 		FVector Target = FVector(0.0, 0.0, 300.0), Dir = FVector::ForwardVector;
-		if (V && V->bInWorld) { Target = V->WorldPos + FVector(0.0, 0.0, 250.0); Dir = V->WorldDir; }
-		const FVector Right = FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal();
-		// About a hundred metres off: the engine and two coaches fill the view, as on a model railway.
-		const FVector Eye = Target + Dir * 2500.0 + Right * (8500.0 + 600.0 * (i % 3)) + FVector(0.0, 0.0, 3800.0);
+		if (V && V->bInWorld) { Target = V->WorldPos + FVector(0.0, 0.0, 230.0); Dir = V->WorldDir; }
+		const FVector Eye = LiveEye(Lives[i].Id, Target, Dir, float(FApp::GetDeltaTime()));
 		C->SetWorldLocationAndRotation(Eye, (Target - Eye).Rotation());
 		const bool bNew = Lives[i].LastRendered == 0;
 		const bool bDue = bNew || (LiveEvery >= 1 && !bPaused && Frame - Lives[i].LastRendered >= uint64(LiveEvery));
@@ -722,10 +639,26 @@ void UWbUiSubsystem::OnScreenshot(int32 Width, int32 Height, const TArray<FColor
 	bShotPending = false;
 	TArray<FColor> Opaque(Pixels);
 	for (FColor& C : Opaque) { C.A = 255; }
-	TArray64<uint8> Png;
-	FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Png);
-	const FString File = Wb::OutDir() / TEXT("ui") / (PendingShot + TEXT(".png"));
-	FFileHelper::SaveArrayToFile(Png, *File);
+	TArray64<uint8> Data;
+	if (bShotJpg) { FImageUtils::CompressImage(Data, TEXT("jpg"), FImageView(Opaque.GetData(), Width, Height), 86); }
+	else { FImageUtils::PNGCompressImageArray(Width, Height, TArrayView64<const FColor>(Opaque.GetData(), Opaque.Num()), Data); }
+	const FString File = Wb::OutDir() / TEXT("ui") / (PendingShot + (bShotJpg ? TEXT(".jpg") : TEXT(".png")));
+	FFileHelper::SaveArrayToFile(Data, *File);
+	bShotJpg = false;
+	if (Ui && WS)
+	{
+		// Beside every capture: where each world label's foot was drawn in this very picture, and where the
+		// renderer's camera of the frame puts its anchor (tools/ui/ue_anchor_sheet.py cuts the picture there).
+		FString Rows;
+		for (const FWbUi::FAnchorDrawn& A : Ui->AnchorsDrawn)
+		{
+			FVector2D Truth(0.0, 0.0);
+			WS->View.Project(A.World, Truth);
+			const FWbWorldThing* T = Ui->Thing(A.Thing);
+			Rows += FString::Printf(TEXT("%s|%u|%.0f|%.0f|%.3f|%.3f\n"), T ? *T->Text : TEXT("?"), A.Thing, A.Drawn.X, A.Drawn.Y, Truth.X, Truth.Y);
+		}
+		FFileHelper::SaveStringToFile(Rows, *(Wb::OutDir() / TEXT("ui") / (PendingShot + TEXT(".anchors.txt"))));
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: ui shot %s (%dx%d)"), *File, Width, Height);
 }
 
@@ -774,7 +707,98 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("subpixel")) { Ui->Fonts.bSubpixelLayout = On(); Ui->Fonts.SetHinting(Ui->Fonts.GetHinting()); }
 	else if (C == TEXT("calib")) { Ui->bCalibration = On(); }
 	else if (C == TEXT("glyphs")) { Ui->D.bOwnGlyphs = Arg != TEXT("slate"); }
-	else if (C == TEXT("sim")) { bSimOverlay = On(); }
+	else if (C == TEXT("sim")) { SetMode(On() ? 1 : 0); }
+	else if (C == TEXT("mode")) { SetMode(Arg == TEXT("real") ? 2 : Arg == TEXT("demo") ? 1 : 0); }
+	else if (C == TEXT("demolayout")) { OpenDemoLayout(); }
+	else if (C == TEXT("ui")) { bUiOff = !On(); }
+	else if (C == TEXT("labels")) { Ui->bWorldLabels = On(); }
+	else if (C == TEXT("testalert")) { if (WS) { WS->TestAlert = Arg == TEXT("off") ? FString() : Arg; } }
+	else if (C == TEXT("cam"))
+	{
+		// cam set|to X Y Bearing Pitch Dist (map metres, compass degrees): "set" places the view, "to" lets it ease there as a player's move does.
+		// cam home; cam follow <vehicle id>|off
+		AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
+		if (Cam && (Arg == TEXT("set") || Arg == TEXT("to")) && A.Num() >= 7)
+		{
+			FWbCamPose Pose = Cam->GetTarget();
+			Pose.Look = FVector2D(FCString::Atod(*A[2]), FCString::Atod(*A[3]));
+			Pose.LookZ = TNumericLimits<double>::Lowest();
+			Pose.Bearing = FCString::Atod(*A[4]); Pose.Pitch = FCString::Atod(*A[5]); Pose.Dist = FCString::Atod(*A[6]);
+			if (Arg == TEXT("set")) { Cam->SetFollow(TFunction<bool(FVector&)>()); Cam->SetDirected(Pose, true); Cam->ReleaseDirected(); }
+			Cam->SetTarget(Pose);
+		}
+		else if (Cam && Arg == TEXT("home")) { Cam->SetFollow(TFunction<bool(FVector&)>()); Cam->SetTarget(AWbCameraPawn::DefaultPose()); }
+		else if (Cam && Arg == TEXT("follow") && A.Num() > 2 && Ui->OnFollow) { Ui->OnFollow(A[2], A[2] != TEXT("off")); }
+	}
+	else if (C == TEXT("xmouse") || C == TEXT("xmove") || C == TEXT("xpress") || C == TEXT("xrelease") || C == TEXT("xclick") || C == TEXT("xwheel") || C == TEXT("xkey"))
+	{
+		// The same events through the interface's input processor, as the mouse and the keyboard send them:
+		// this is what decides between the interface and the world, and what makes a click of a press and a release.
+		//   xmouse X Y | xmouse @town | @station | @vehicle:<id> | xmouse win:<kind> DX DY   (reference pixels, onto a thing in the world, or a point of a window)
+		//   xmove DX DY
+		//   xpress [r], xrelease [r], xclick [r], xwheel D, xkey Name [ctrl] [shift]
+		FSlateApplication& Slate = FSlateApplication::Get();
+		const TSharedPtr<SWidget> RootWidget = Root;
+		if (!Input.IsValid() || !RootWidget.IsValid()) { return true; }
+		const FGeometry& G = RootWidget->GetTickSpaceGeometry();
+		if (C == TEXT("xmouse"))
+		{
+			if (Arg.StartsWith(TEXT("@")))
+			{
+				FString Kind = Arg.Mid(1), Key;
+				Kind.Split(TEXT(":"), &Kind, &Key);
+				const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
+				for (const FWbWorldThing& T : Ui->Things)
+				{
+					if (T.Type != Type || (!Key.IsEmpty() && T.OpenKey != Key)) { continue; }
+					FVector2f At;
+					// The thing itself, a little below its top (the label stands above it).
+					if (Ui->Project && Ui->Project(T.Anchor - FVector(0.0, 0.0, 300.0), At)) { XMouse = At; }
+					break;
+				}
+			}
+			else if (Arg.StartsWith(TEXT("win:")) && A.Num() > 3)
+			{
+				// xmouse win:<kind>[:key] DX DY: a point of a window, from its top left corner (negative DX: from its right edge)
+				FString Kind = Arg.Mid(4), Key;
+				Kind.Split(TEXT(":"), &Kind, &Key);
+				for (const FWbWindow& Win : Ui->Windows)
+				{
+					if (Win.Kind != Kind || (!Key.IsEmpty() && Win.Key != Key) || Win.bClosing) { continue; }
+					const float Dx = FCString::Atof(*A[2]), Dy = FCString::Atof(*A[3]);
+					XMouse = FVector2f(Dx < 0.0f ? Win.X + Win.W + Dx : Win.X + Dx, Win.Y + Dy);
+					break;
+				}
+			}
+			else if (A.Num() > 2) { XMouse = FVector2f(FCString::Atof(*A[1]), FCString::Atof(*A[2])); }
+		}
+		if (C == TEXT("xmove") && A.Num() > 2) { XMouse += FVector2f(FCString::Atof(*A[1]), FCString::Atof(*A[2])); }      // xmove DX DY: from where the pointer is
+		const FVector2D Screen = FVector2D(G.LocalToAbsolute(FVector2f(XMouse * Ui->Scale / FMath::Max(G.Scale, 0.01f))));
+		const FKey Button = Arg == TEXT("r") ? EKeys::RightMouseButton : EKeys::LeftMouseButton;
+		const FModifierKeysState NoMods;
+		if (C == TEXT("xmouse") || C == TEXT("xmove")) { Input->HandleMouseMoveEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::Invalid, 0.0f, NoMods)); }
+		else if (C == TEXT("xpress") || C == TEXT("xclick")) { XConsumed = Input->HandleMouseButtonDownEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>({ Button }), Button, 0.0f, NoMods)); }
+		if (C == TEXT("xrelease")) { Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), Button, 0.0f, NoMods)); }
+		else if (C == TEXT("xclick")) { XClickRelease = 2; XClickButton = Button; }      // released two frames later, as a hand does
+		else if (C == TEXT("xwheel")) { XConsumed = Input->HandleMouseWheelOrGestureEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::MouseWheelAxis, FCString::Atof(*Arg), NoMods), nullptr); }
+		else if (C == TEXT("xkey"))
+		{
+			const bool bCtrl = A.Contains(TEXT("ctrl")), bShift = A.Contains(TEXT("shift"));
+			const FModifierKeysState Mods(bShift, false, bCtrl, false, false, false, false, false, false);
+			const FKeyEvent Event(FKey(*Arg), Mods, 0, false, 0, 0);
+			XConsumed = Input->HandleKeyDownEvent(Slate, Event);
+			Input->HandleKeyUpEvent(Slate, Event);
+		}
+		if (C == TEXT("xclick")) { ScriptWait = 4; }
+	}
+	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
+	else if (C == TEXT("expect")) { Expect(A); }
+	else if (C == TEXT("film") && A.Num() > 2)
+	{
+		// film <name> <frames> [every N]: a run of JPG captures, interface included, one every N frames.
+		FilmName = Arg; FilmLeft = FCString::Atoi(*A[2]); FilmIndex = 0; FilmEvery = A.Num() > 3 ? FMath::Max(1, FCString::Atoi(*A[3])) : 1; FilmWait = 0;
+	}
+	else if (C == TEXT("anchors")) { WriteAnchors(Arg); }
 	else if (C == TEXT("speed")) { Ui->SetSpeed(FCString::Atoi(*Arg)); }
 	else if (C == TEXT("closeall")) { Ui->CloseAll(); }
 	else if (C == TEXT("reset")) { Ui->ResetTransient(); }
@@ -832,10 +856,11 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		for (USceneCaptureComponent2D* Cap : LiveCaptures) { if (Cap) { ApplyLiveSettings(Cap); } }
 	}
 	else if (C == TEXT("wait")) { ScriptWait = FMath::Max(1, FCString::Atoi(*Arg)); }
-	else if (C == TEXT("shot"))
+	else if (C == TEXT("shot") || C == TEXT("jshot"))
 	{
 		PendingShot = Arg;
 		bShotPending = true;
+		bShotJpg = C == TEXT("jshot");
 		FScreenshotRequest::RequestScreenshot(true);
 		ScriptWait = 2;
 	}
@@ -854,13 +879,20 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 
 void UWbUiSubsystem::RunScript()
 {
-	if (bShotPending || !PerfName.IsEmpty()) { return; }      // the shot or the measurement in progress finishes first
+	if (XClickRelease > 0 && --XClickRelease == 0 && Input.IsValid() && Root.IsValid())
+	{
+		const FGeometry& G = Root->GetTickSpaceGeometry();
+		const FVector2D Screen = FVector2D(G.LocalToAbsolute(FVector2f(XMouse * Ui->Scale / FMath::Max(G.Scale, 0.01f))));
+		Input->HandleMouseButtonUpEvent(FSlateApplication::Get(), FPointerEvent(0, Screen, Screen, TSet<FKey>(), XClickButton, 0.0f, FModifierKeysState()));
+	}
+	if (bShotPending || FilmLeft > 0 || !PerfName.IsEmpty()) { return; }      // the shot, the run of frames or the measurement in progress finishes first
 	if (ScriptWait > 0) { --ScriptWait; return; }
 	while (ScriptAt < Script.Num())
 	{
+		ScriptLine = ScriptAt + 1;
 		const FString Line = Script[ScriptAt++];
 		if (!RunCommand(Line)) { return; }
-		if (ScriptWait > 0 || bShotPending || !PerfName.IsEmpty()) { return; }
+		if (ScriptWait > 0 || bShotPending || FilmLeft > 0 || !PerfName.IsEmpty()) { return; }
 	}
 	FinishScript();
 }
@@ -871,6 +903,81 @@ void UWbUiSubsystem::FinishScript()
 	bScript = false;
 	FFileHelper::SaveStringToFile(TEXT("[\n") + FString::Join(PerfRows, TEXT(",\n")) + TEXT("\n]\n"), *(Wb::OutDir() / TEXT("ui") / TEXT("perf.json")));
 	FFileHelper::SaveStringToFile(FString::Join(Ui->Model.StandIns, TEXT("\n")) + TEXT("\n"), *(Wb::OutDir() / TEXT("ui") / TEXT("standins.txt")));
+	if (ExpectLog.Num() > 0)
+	{
+		ExpectLog.Add(FString::Printf(TEXT("%d checks, %d failed"), ExpectLog.Num(), ExpectFailed));
+		FFileHelper::SaveStringToFile(FString::Join(ExpectLog, TEXT("\n")) + TEXT("\n"), *(Wb::OutDir() / TEXT("ui") / TEXT("expect.txt")));
+		UE_LOG(LogWb, Display, TEXT("LogWb: ui script: %s"), *ExpectLog.Last());
+	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: ui script finished"));
 	FPlatformMisc::RequestExit(false);
+}
+
+bool UWbUiSubsystem::Expect(const TArray<FString>& A)
+{
+	// expect <what> <...>: one line of the hand test. Every line is written to expect.txt as PASS or FAIL with what was found.
+	const FString What = A.Num() > 1 ? A[1] : FString(), V1 = A.Num() > 2 ? A[2] : FString(), V2 = A.Num() > 3 ? A[3] : FString();
+	auto Find = [this](const FString& Spec) -> const FWbWindow*
+	{
+		FString Kind = Spec, Key;
+		Spec.Split(TEXT(":"), &Kind, &Key);
+		for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Kind && (Key.IsEmpty() || Win.Key == Key) && !Win.bClosing) { return &Win; } }
+		return nullptr;
+	};
+	auto OnOff = [](bool b) { return FString(b ? TEXT("on") : TEXT("off")); };
+	bool bOk = false;
+	FString Found;
+	if (What == TEXT("open")) { bOk = Find(V1) != nullptr; Found = bOk ? TEXT("open") : TEXT("not open"); }
+	else if (What == TEXT("closed")) { bOk = Find(V1) == nullptr; Found = bOk ? TEXT("closed") : TEXT("open"); }
+	else if (What == TEXT("windows")) { int32 N = 0; for (const FWbWindow& Win : Ui->Windows) { N += Win.bClosing ? 0 : 1; } bOk = N == FCString::Atoi(*V1); Found = FString::FromInt(N); }
+	else if (What == TEXT("tab")) { const FWbWindow* Win = Find(V1); bOk = Win && Win->Tab == FCString::Atoi(*V2); Found = Win ? FString::FromInt(Win->Tab) : FString(TEXT("no window")); }
+	else if (What == TEXT("pinned")) { const FWbWindow* Win = Find(V1); bOk = Win && OnOff(Win->bPinned) == V2; Found = Win ? OnOff(Win->bPinned) : FString(TEXT("no window")); }
+	else if (What == TEXT("moved"))
+	{
+		// expect moved <kind> DX DY: since "mark <kind>"
+		const FWbWindow* Win = Find(V1);
+		const float Dx = A.Num() > 3 ? FCString::Atof(*A[3]) : 0.0f, Dy = A.Num() > 4 ? FCString::Atof(*A[4]) : 0.0f;
+		bOk = Win && FMath::Abs(Win->X - Marked.X - Dx) < 0.6f && FMath::Abs(Win->Y - Marked.Y - Dy) < 0.6f;
+		Found = Win ? FString::Printf(TEXT("%.0f %.0f"), Win->X - Marked.X, Win->Y - Marked.Y) : FString(TEXT("no window"));
+	}
+	else if (What == TEXT("inside"))
+	{
+		// expect inside <kind>: the window is on the screen, under the top bar
+		const FWbWindow* Win = Find(V1);
+		bOk = Win && Win->X >= 0.0f && Win->Y >= 36.0f && Win->X + Win->W <= Ui->W + 0.5f && Win->Y + Win->H <= Ui->H + 0.5f;
+		Found = Win ? FString::Printf(TEXT("%.0f %.0f %.0f %.0f on %.0f x %.0f"), Win->X, Win->Y, Win->W, Win->H, Ui->W, Ui->H) : FString(TEXT("no window"));
+	}
+	else if (What == TEXT("scroll")) { const FWbWindow* Win = Find(V1); bOk = Win && (V2 == TEXT("on")) == (Win->Scroll > 0.5f); Found = Win ? FString::Printf(TEXT("%.0f"), Win->Scroll) : FString(TEXT("no window")); }
+	else if (What == TEXT("tool")) { Found = Ui->Tool.IsEmpty() ? FString(TEXT("none")) : Ui->Tool; bOk = Found == V1; }
+	else if (What == TEXT("speed")) { Found = FString::FromInt(Ui->Model.Clock.Speed); bOk = Found == V1; }
+	else if (What == TEXT("labels")) { Found = OnOff(Ui->bWorldLabels); bOk = Found == V1; }
+	else if (What == TEXT("hud")) { Found = OnOff(Ui->bHud); bOk = Found == V1; }
+	else if (What == TEXT("tip")) { Found = OnOff(Ui->TipVisible()); bOk = Found == V1; }
+	else if (What == TEXT("why")) { Found = OnOff(Ui->WhyOpen()); bOk = Found == V1; }
+	else if (What == TEXT("whymode")) { Found = OnOff(Ui->bWhyMode); bOk = Found == V1; }
+	else if (What == TEXT("key")) { Found = XConsumed ? TEXT("used") : TEXT("passed"); bOk = Found == V1; }      // the last xkey, xpress or xwheel: used by the interface, or passed on to the game
+	else if (What == TEXT("follow")) { const AWbCameraPawn* Cam = AWbCameraPawn::Get(this); Found = OnOff(Cam && Cam->IsFollowing()); bOk = Found == V1; }
+	else if (What == TEXT("hover"))
+	{
+		const FWbWorldThing* T = Ui->Thing(Ui->HoverThing);
+		Found = !T ? TEXT("none") : T->Type == 0 ? TEXT("town") : T->Type == 1 ? TEXT("station") : T->Type == 2 ? TEXT("vehicle") : TEXT("landmark");
+		bOk = Found == V1;
+	}
+	else if (What == TEXT("label"))
+	{
+		// expect label town|station|vehicle on|off: a label of that kind is up
+		const uint8 Type = V1 == TEXT("town") ? 0 : V1 == TEXT("station") ? 1 : 2;
+		bool bUp = false;
+		for (const FWbWorldThing& T : Ui->Things) { bUp |= T.Type == Type && Ui->LabelShown(T.Id); }
+		Found = OnOff(bUp); bOk = Found == V2;
+	}
+	else if (What == TEXT("mode")) { Found = Mode == 2 ? TEXT("real") : Mode == 1 ? TEXT("demo") : TEXT("stand"); bOk = Found == V1; }
+	else if (What == TEXT("toasts")) { Found = FString::FromInt(Ui->NumToasts()); bOk = Found == V1; }
+	else { Found = TEXT("unknown check"); }
+	FString Rest;
+	for (int32 i = 1; i < A.Num(); ++i) { Rest += (i > 1 ? TEXT(" ") : TEXT("")) + A[i]; }
+	ExpectLog.Add(FString::Printf(TEXT("%s  line %d: %s  (found: %s)"), bOk ? TEXT("PASS") : TEXT("FAIL"), ScriptLine, *Rest, *Found));
+	ExpectFailed += bOk ? 0 : 1;
+	if (!bOk) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: %s"), *ExpectLog.Last()); }
+	return bOk;
 }

@@ -1,0 +1,119 @@
+# What the interface costs: the calm default and the old showcase layout, each against no interface at all.
+# Every measurement is bracketed: none, calm, none, calm ... none, two seconds each, so that a busy machine
+# shows up as neighbours that disagree (tools/ui/ue_calm_report.py keeps only the quiet pairs).
+#   tools/ui/ue_run.sh calmperf tools/ui/ue_scripts/calmperf.txt --res 2560x1440
+#   python3 tools/ui/ue_calm_report.py art/out/ui/ue/calmperf/perf.json
+capture off
+mode real
+cam set 296 150 45 40 900
+wait 420
+ui off
+wait 20
+perf none_a0 2
+ui on
+wait 20
+perf calm_0 2
+ui off
+wait 20
+perf none_a1 2
+ui on
+wait 20
+perf calm_1 2
+ui off
+wait 20
+perf none_a2 2
+ui on
+wait 20
+perf calm_2 2
+ui off
+wait 20
+perf none_a3 2
+ui on
+wait 20
+perf calm_3 2
+ui off
+wait 20
+perf none_a4 2
+ui on
+wait 20
+perf calm_4 2
+ui off
+wait 20
+perf none_a5 2
+ui on
+wait 20
+perf calm_5 2
+ui off
+wait 20
+perf none_a6 2
+ui on
+wait 20
+perf calm_6 2
+ui off
+wait 20
+perf none_a7 2
+ui on
+wait 20
+perf calm_7 2
+ui off
+wait 20
+perf none_a8 2
+ui on
+# ---- the showcase: lines, the express's window with its live view, a pinned live view, the toast, labels ----
+mode demo
+demolayout
+wait 240
+jshot demo_layout
+ui off
+wait 20
+perf none_b0 2
+ui on
+wait 40
+perf demo_0 2
+ui off
+wait 20
+perf none_b1 2
+ui on
+wait 40
+perf demo_1 2
+ui off
+wait 20
+perf none_b2 2
+ui on
+wait 40
+perf demo_2 2
+ui off
+wait 20
+perf none_b3 2
+ui on
+wait 40
+perf demo_3 2
+ui off
+wait 20
+perf none_b4 2
+ui on
+wait 40
+perf demo_4 2
+ui off
+wait 20
+perf none_b5 2
+ui on
+wait 40
+perf demo_5 2
+ui off
+wait 20
+perf none_b6 2
+ui on
+wait 40
+perf demo_6 2
+ui off
+wait 20
+perf none_b7 2
+ui on
+wait 40
+perf demo_7 2
+ui off
+wait 20
+perf none_b8 2
+ui on
+quit

@@ -197,7 +197,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	UE_LOG(LogWb, Display, TEXT("LogWb: map %dx%d tiles, %d objects, backdrop %dx%d at %d m, source: %s"),
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(Map, MoveTemp(CoreHeight));
+	Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get());   // ground: the land reads the track lines (cess, cinder strip)
 	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
 	{
 		Sky->SetSeason(Map->StartSeason);

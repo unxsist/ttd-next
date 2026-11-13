@@ -1,0 +1,6 @@
+# Does a coach clear the viaduct's south abutment? The express comes off the curve between the return walls.
+# Head-on from above the track south of the walls (the west wall is on the inside of the curve, where a coach's
+# middle swings in), then straight down on the wall ends.
+#   tools/rail/run.sh sitefit-clear capture 0 --shots game/Content/Data/shots/rail_sitefit_clearance.txt -wbnoui
+shot headon dur=11 t=20 cam=201.9,226,15.5 look=202.2,241,10.4 fov=30 blur=0.1
+shot plan dur=11 t=20 look=204,241,9.6 dist=38 bearing=0 pitch=89 fov=24 blur=0.1

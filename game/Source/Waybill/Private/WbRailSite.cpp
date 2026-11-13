@@ -102,9 +102,12 @@ namespace
 			Shape.Openings.Add(BoxOf(-Width * 0.5, Width * 0.5, -Far, Far, -1.0, Crown));
 		}
 		// Any asset may say where a track passes through it: "track_openings": [{"min": [x, y, z], "max": [x, y, z]}, ...].
+		// An asset that lists them knows better than the defaults above: its boxes replace them.
 		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
-		if (Json.IsValid() && Json->TryGetArrayField(TEXT("track_openings"), List))
+		const bool bOwnOpenings = Json.IsValid() && Json->TryGetArrayField(TEXT("track_openings"), List) && List->Num() > 0;
+		if (bOwnOpenings)
 		{
+			Shape.Openings.Reset();
 			for (const TSharedPtr<FJsonValue>& Value : *List)
 			{
 				const TSharedPtr<FJsonObject>* Box = nullptr;
@@ -123,6 +126,17 @@ namespace
 		{
 			if (Id == TEXT("footbridge_a")) { Shape.Openings.Add(BoxOf(-5.55, 5.55, -Far, Far, -1.0, 5.26)); }
 			else if (Id == TEXT("goods_shed_a")) { Shape.Openings.Add(BoxOf(-1.52, 1.55, -Far, Far, -1.0, 5.27)); }
+		}
+		// Until its sidecar says so (measured on the exported mesh): the low arch abutment's walls stand 4.4 m
+		// apart, but the pillars that end them (y 5.35 to 6.61 into the bank) carry caps 1.2 m square that reach
+		// 0.37 m in over the track from each side, 1.45 to 1.65 m above the deck: between the caps the way is
+		// 3.54 m wide. Two boxes that overlap by a gauge box's length: between the walls as far as the pillars,
+		// and between the caps. (Hollowbrook's express passes the south abutment's west cap with 0.1 m or less to spare.)
+		if (Id == TEXT("bridge_arch_abutment") && !bOwnOpenings)
+		{
+			Shape.Openings.Reset();
+			Shape.Openings.Add(BoxOf(-2.2, 2.2, -Far, 5.35, -0.05, Far));
+			Shape.Openings.Add(BoxOf(-1.768, 1.768, 4.35, Far, -0.05, Far));
 		}
 		return Cache.Add(Asset, MoveTemp(Shape));
 	}

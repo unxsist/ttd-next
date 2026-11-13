@@ -369,7 +369,7 @@ void FWbLineside::Flush(AActor* Owner)
 			}
 		}
 		Components.Add(C);
-		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water (%d custom floats)"), *Pair.Key.ToString(), Pair.Value.Num(), InWater, C->NumCustomDataFloats); }
+		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water"), *Pair.Key.ToString(), Pair.Value.Num(), InWater); }
 		Stats.Instances += Pair.Value.Num();
 		++Stats.Components;
 	}

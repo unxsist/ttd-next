@@ -8,7 +8,7 @@ shot weir_game dur=4 t=4 look=234,288 dist=190 bearing=45 pitch=40 fov=15 blur=0
 shot weir_game_in dur=4 t=8 look=234,288 dist=120 bearing=45 pitch=40 fov=15 blur=0.6
 shot weir_mid dur=4 t=12 look=235,288,2.5 dist=70 bearing=300 pitch=28 fov=24 blur=0.4
 shot viaduct_film dur=9 t=20.5 cam=126,250,5.6 look=204,286,9.5 track=1 mix=0.35 lag=3 fov=30>27 blur=0.8
-shot south_approach dur=9 t=16 look=204,244,9.5 dist=55 bearing=20 pitch=32 fov=24 blur=0.3
+shot south_approach dur=9 t=18 look=204,243,9.6 dist=30 bearing=20 pitch=38 fov=24 blur=0.2
 shot station_stop dur=10 t=107 look=181,146 dist=240 bearing=45 pitch=40 fov=15 blur=0.8
 shot stop_south_end dur=3 t=-10 look=181.5,104,10.6 dist=26 bearing=300 pitch=22 fov=30 blur=0.2
 shot stop_north_end dur=3 t=-6 look=181.5,188,10.6 dist=26 bearing=240 pitch=22 fov=30 blur=0.2

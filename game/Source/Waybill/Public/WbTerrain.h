@@ -45,6 +45,12 @@ public:
 	 */
 	double EditHeights(int32 MinX, int32 MinY, int32 MaxX, int32 MaxY, TFunctionRef<void(FWbMapData&)> Edit, int32* OutChunks = nullptr);
 
+	/**
+	 * The simulation's land changed (a terraform command was applied): takes the new copy of the
+	 * map, finds what differs and rebuilds only that. Returns the milliseconds spent.
+	 */
+	double OnMapChanged(const FWbMapData& NewMap, int32* OutChunks = nullptr);
+
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
 	UTexture2D* GetKindMap() const { return KindMap; }
 
@@ -55,7 +61,7 @@ public:
 	static constexpr int32 KindN = 2048;
 
 	/** wb.TerraformTest: raise a hill step by step and log what each edit costs. */
-	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); }
+	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); TestPending = 0; }
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -91,4 +97,6 @@ private:
 	int32 TestSteps = 0;
 	int32 TestFrame = 0;
 	TArray<double> TestMs;
+	int32 TestPending = 0;
+	int32 TestStep = 0;
 };

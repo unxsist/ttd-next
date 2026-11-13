@@ -1,6 +1,7 @@
 #include "WbTerrain.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbGameMode.h"
 #include "WbMeshBuild.h"
 #include "WbTune.h"
 
@@ -380,45 +381,138 @@ void AWbTerrain::BuildWater()
 	UE_LOG(LogWb, Display, TEXT("LogWb: water built: %d triangles"), Indices.Num() / 3);
 }
 
+double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
+{
+	const double T0 = FPlatformTime::Seconds();
+	FWbMapData& Old = *Map;
+	if (Old.W != NewMap.W || Old.H != NewMap.H)
+	{
+		return 0.0;
+	}
+	// What differs: the corner rectangle to rebuild, and whether the shore or the built-up masks moved.
+	int32 X0 = MAX_int32, Y0 = MAX_int32, X1 = MIN_int32, Y1 = MIN_int32;
+	bool bMasks = false;
+	for (int32 Y = 0; Y <= Old.H; ++Y)
+	{
+		for (int32 X = 0; X <= Old.W; ++X)
+		{
+			if (Old.Corner[Y * (Old.W + 1) + X] != NewMap.Corner[Y * (Old.W + 1) + X])
+			{
+				X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X); Y1 = FMath::Max(Y1, Y);
+			}
+		}
+	}
+	for (int32 Y = 0; Y < Old.H; ++Y)
+	{
+		for (int32 X = 0; X < Old.W; ++X)
+		{
+			const int32 I = Y * Old.W + X;
+			const bool bWater = Old.WaterLevel[I] != NewMap.WaterLevel[I] || Old.Flat[I] != NewMap.Flat[I];
+			if (bWater || Old.Ground[I] != NewMap.Ground[I] || Old.GroundVar[I] != NewMap.GroundVar[I])
+			{
+				X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);
+				bMasks |= bWater;
+			}
+		}
+	}
+	Old = NewMap;
+	int32 Count = 0;
+	if (X1 >= X0)
+	{
+		if (bMasks)
+		{
+			Land.RebuildMasks();
+		}
+		// The smooth surface reaches three tiles from a changed corner.
+		const double MX0 = (X0 - 3) * 8.0, MY0 = (Y0 - 3) * 8.0, MX1 = (X1 + 3) * 8.0, MY1 = (Y1 + 3) * 8.0;
+		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
+		for (FChunk& Chunk : Chunks)
+		{
+			const double M = Chunk.Size / Chunk.Cells;
+			if (Chunk.Origin.X - M < MX1 && Chunk.Origin.X + Chunk.Size + M > MX0 && Chunk.Origin.Y - M < MY1 && Chunk.Origin.Y + Chunk.Size + M > MY0)
+			{
+				BuildChunk(Chunk);
+				++Count;
+			}
+		}
+		if (bMasks)
+		{
+			BuildWater();
+		}
+	}
+	if (OutChunks)
+	{
+		*OutChunks = Count;
+	}
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	if (TestSteps > 0 || TestPending > 0)
+	{
+		TestMs.Add(Ms);
+		UE_LOG(LogWb, Display, TEXT("LogWb: terraform edit %d: %d chunks rebuilt, %.2f ms"), TestMs.Num(), Count, Ms);
+		TestPending = 0;
+	}
+	return Ms;
+}
+
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (TestSteps <= 0 || !Map.IsValid())
+	if (TestSteps <= 0 || !Map.IsValid() || TestPending > 0)
 	{
 		return;
 	}
-	// wb.TerraformTest: every fourth frame, raise one more ring of a hill by a level, as a
-	// player dragging the terraform tool would; record what each edit cost.
-	if ((TestFrame++ % 4) != 0)
+	// wb.TerraformTest: every sixth frame, raise one more ring of a hill by a level, as a player
+	// dragging the terraform tool would, and record what each edit cost. With the simulation the
+	// edit is a command: the rebuild happens when the changed map comes back (OnMapChanged).
+	if ((TestFrame++ % 6) != 0)
 	{
 		return;
 	}
-	const int32 Step = TestMs.Num();
-	const int32 CX = Map->W / 2 + 6, CY = Map->H / 2 + 14;
-	const int32 Radius = 1 + (Step % 4);
-	int32 Rebuilt = 0;
-	const double Ms = EditHeights(CX - Radius, CY - Radius, CX + Radius, CY + Radius, [&](FWbMapData& M)
+	const FWbTune& T = FWbTune::Get();
+	const int32 CX = FMath::RoundToInt32(T.F(TEXT("terraform.test_x"), 11.0f)), CY = FMath::RoundToInt32(T.F(TEXT("terraform.test_y"), 26.0f));
+	const int32 Radius = 1 + (TestStep++ % 3);
+	FWbSimBridge* Sim = AWbGameMode::GetSim(this);
+	if (Sim)
 	{
+		int32 Accepted = 0;
 		for (int32 Y = CY - Radius; Y <= CY + Radius; ++Y)
 		{
 			for (int32 X = CX - Radius; X <= CX + Radius; ++X)
 			{
-				if (X >= 0 && Y >= 0 && X <= M.W && Y <= M.H && FMath::Square(X - CX) + FMath::Square(Y - CY) <= Radius * Radius)
-				{
-					int8& C = M.Corner[Y * (M.W + 1) + X];
-					C = int8(FMath::Min(int32(C) + 1, 40));
-				}
+				if (FMath::Square(X - CX) + FMath::Square(Y - CY) <= Radius * Radius && Sim->Terraform(X, Y, +1)) { ++Accepted; }
 			}
 		}
-	}, &Rebuilt);
-	TestMs.Add(Ms);
-	UE_LOG(LogWb, Display, TEXT("LogWb: terraform step %d: radius %d, %d chunks rebuilt, %.2f ms"), Step, Radius, Rebuilt, Ms);
+		TestPending = Accepted > 0 ? 1 : 0;
+		if (Accepted == 0)
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: terraform test: the simulation refused every corner around (%d, %d)"), CX, CY);
+		}
+	}
+	else
+	{
+		int32 Rebuilt = 0;
+		const double Ms = EditHeights(CX - Radius, CY - Radius, CX + Radius, CY + Radius, [&](FWbMapData& M)
+		{
+			for (int32 Y = CY - Radius; Y <= CY + Radius; ++Y)
+			{
+				for (int32 X = CX - Radius; X <= CX + Radius; ++X)
+				{
+					if (X >= 0 && Y >= 0 && X <= M.W && Y <= M.H && FMath::Square(X - CX) + FMath::Square(Y - CY) <= Radius * Radius)
+					{
+						int8& C = M.Corner[Y * (M.W + 1) + X];
+						C = int8(FMath::Min(int32(C) + 1, 40));
+					}
+				}
+			}
+		}, &Rebuilt);
+		TestMs.Add(Ms);
+		UE_LOG(LogWb, Display, TEXT("LogWb: terraform edit %d: %d chunks rebuilt, %.2f ms"), TestMs.Num(), Rebuilt, Ms);
+	}
 	if (--TestSteps == 0)
 	{
 		double Sum = 0.0, Worst = 0.0;
 		for (double V : TestMs) { Sum += V; Worst = FMath::Max(Worst, V); }
-		UE_LOG(LogWb, Display, TEXT("LogWb: terraform test done: %d edits, average %.2f ms, worst %.2f ms"), TestMs.Num(), Sum / TestMs.Num(), Worst);
-		TestMs.Reset();
+		UE_LOG(LogWb, Display, TEXT("LogWb: terraform test done: %d edits, average %.2f ms, worst %.2f ms"), TestMs.Num(), TestMs.Num() ? Sum / TestMs.Num() : 0.0, Worst);
 	}
 }
 

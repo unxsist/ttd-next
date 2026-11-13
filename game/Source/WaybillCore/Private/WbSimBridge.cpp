@@ -274,6 +274,21 @@ void FWbSimBridge::Advance(double DeltaSeconds, bool bLockstep)
 	Impl->Thread.AdvanceTo(SimSeconds, bLockstep);
 }
 
+bool FWbSimBridge::Terraform(int32 CornerX, int32 CornerY, int32 Delta)
+{
+	if (!Impl->Sim)
+	{
+		return false;
+	}
+	const wb::Command Command = wb::cmd::terraform(CornerX, CornerY, Delta);
+	if (!Impl->Sim->validate(Command).ok())
+	{
+		return false;
+	}
+	Impl->Sim->submit(Command);
+	return true;
+}
+
 void FWbSimBridge::GetTrains(TArray<FWbTrainPose>& Out)
 {
 	Out.Reset();

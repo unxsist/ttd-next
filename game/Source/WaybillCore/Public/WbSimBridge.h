@@ -103,6 +103,10 @@ public:
 	void SetSpeed(double Multiplier) { Speed = FMath::Max(Multiplier, 0.0); }
 	double GetSpeed() const { return Speed; }
 
+	// ---- Commands (any thread): applied by the simulation at the start of its next tick ----
+	/** Raise (+1) or lower (-1) a tile corner by a level. False if the rules forbid it there. */
+	bool Terraform(int32 CornerX, int32 CornerY, int32 Delta);
+
 	/** Every train on the map, placed for the current frame. */
 	void GetTrains(TArray<FWbTrainPose>& Out);
 	void DrainEvents(TArray<FWbSimEvent>& Out);

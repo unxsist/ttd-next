@@ -40,6 +40,15 @@ void AWbGameMode::Tick(float DeltaTime)
 	{
 		// In a fixed-step run (capture, stills) every frame waits for its ticks: repeatable.
 		Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep());
+		// The land changed in the simulation (a terraform command): redraw what differs.
+		bool bLand = false, bTrack = false;
+		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
+		{
+			if (AWbTerrain* Terrain = AWbTerrain::Get(this))
+			{
+				Terrain->OnMapChanged(*Bridge->MakeMapData());
+			}
+		}
 	}
 }
 

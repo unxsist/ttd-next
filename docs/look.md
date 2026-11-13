@@ -146,7 +146,8 @@ fades, and mixes the soundtrack. Results on the build PC in `C:\ttd\captures-loo
 come back to `game/Saved/cycles/<take>/shots/`.
 
 **How long a take needs** depends on what else the build PC is doing. Measured on 13 November: the
-full-size take (2560x1440, 60 fps, 8,100 frames, eleven runs) took **16 minutes** with three
+full-size take (2560x1440, 60 fps, 8,100 frames, eleven runs) took **14 minutes** on a nearly
+quiet machine (the take named `final`) and **16 minutes** with three
 Blender jobs running beside it and no other copy of the game (14 to 20 frames a second while
 recording, about 40 seconds to start each run). A rough take in one run took 3 minutes on a
 quiet machine. Beside two other copies of the game the video memory is full and everything
@@ -188,6 +189,29 @@ locked to the picture's beats, two of the engine recordings are American, the bi
 and one file begins with what looks like a spoken slate (cut by the cue's `from`). Before the
 film with sound goes anywhere, a person must listen to it once; if anything is wrong, ship
 `waybill_showcase.mp4`, the silent film.
+
+## The take of 13 November (`final`)
+
+`C:\ttd\captures-look\final\waybill_showcase.mp4` (silent, the deliverable) and
+`waybill_showcase_sound.mp4`: 135 s, 2560x1440, 60 fps, 8,100 frames, from branch commit `a355e8b`
+with main merged up to `2ecbb65`. No pop in any shot (`motion_check.sh`). One frame and one
+contact sheet per shot: `docs/review/ue-look/film_NN_<shot>_frame.jpg` and `_sheet.jpg`.
+
+What does not hold up yet, by shot:
+
+| Shot | Verdict |
+|---|---|
+| `open_viaduct` | Holds. The rocks standing in for the weir are still lumps through two arches, softened by the blur, not gone |
+| `establish` | Holds as a place seen through the lens. The weir reads as a white slab with boulders on it; the nearest trees on the left edge are heavy dark masses |
+| `village` | Holds: people, stalls, smoke, weathered roofs. The village's second pass made every roof and wall the same grey-brown; it has lost its colour |
+| `arrival` | Holds. The near platform's crowd is small in frame; the picture is brown on brown |
+| `whistle` | Holds until the cylinder cocks open: the two jets are white balls that hide half the engine for two seconds. The weakest steam in the film |
+| `pullaway` | Holds: the best frame of the engine. The column is soft and a little out of focus by design of the lens, and still reads as puffs at its base |
+| `rods` | Holds: the centrepiece. The turnout the engine runs over shows its wrong crossing angle (the rail engineer's known fault) |
+| `mill` | Weak: the train behind the sails is out of focus and small; it reads as a windmill shot with something behind it |
+| `run` | Holds: trees, river, the express at speed. The plume is an even band here |
+| `year` | Holds as an idea; autumn is thin (yellow birches, little else) and winter's snow is flat white without sparkle or blue shadow |
+| `close` | Weakest light in the film: grey-white snow, a dark river, no warmth from the low sun |
 
 ## Files
 

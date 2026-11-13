@@ -293,6 +293,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		{
 			continue;       // boundaries: the ground's barrier field has them, exactly
 		}
+		if (bThingsMove && (Id.Contains(TEXT("cart_hay")) || Id.Contains(TEXT("wagon_delivery")) || Id.Contains(TEXT("carriage")) || Id.Contains(TEXT("luggage_trolley")))) { continue; }
 		if (Id.StartsWith(TEXT("tree_"))) { BlockDisc(O.Pos, 0.75, Blocked | Soft); continue; }
 		if (Id.StartsWith(TEXT("bush_"))) { BlockDisc(O.Pos, 1.0, Blocked | Soft); continue; }
 		if (Id.StartsWith(TEXT("footbridge")))

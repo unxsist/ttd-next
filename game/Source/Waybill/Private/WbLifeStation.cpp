@@ -82,6 +82,20 @@ void AWbLife::BuildStations()
 	{
 		if (A.Role == ERole::Thing) { A.Now.Z = World.SurfaceZ(A.Home.X, A.Home.Y); A.Was = A.Now; }
 	}
+	// Can the village be reached from each platform (over the footbridge, through the building, down a ramp)?
+	for (int32 P = 0; P < Stations.Num(); ++P)
+	{
+		if (Stations[P].Places.Num() == 0 || World.Doors.Num() == 0) { continue; }
+		int32 Door = -1;
+		for (int32 D = 0; D < World.Doors.Num(); ++D) { if (!World.Doors[D].bPlatformSide && World.Doors[D].Kind != 6 && (Door < 0 || FVector2D::DistSquared(World.Doors[D].Out, Stations[P].Places[0]) < FVector2D::DistSquared(World.Doors[Door].Out, Stations[P].Places[0]))) { Door = D; } }
+		TArray<FWbLifePathPoint> Path;
+		double Length = 0.0;
+		int32 OverLinks = 0;
+		const bool bWay = Door >= 0 && World.FindPath(Stations[P].Places[0], World.Doors[Door].Out, Path, &Length);
+		for (const FWbLifePathPoint& Pt : Path) { OverLinks += Pt.Link >= 0 ? 1 : 0; }
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: platform %d: %d wait; to the nearest house door %s (%.0f m, %d links: the footbridge or the station building)"),
+			P, Stations[P].Places.Num(), bWay ? TEXT("there is a way") : TEXT("THERE IS NO WAY"), Length, OverLinks);
+	}
 	// Those who are on the train when it first comes in: as many again as a third of each crowd.
 	for (int32 P = 0; P < Stations.Num(); ++P)
 	{
@@ -258,7 +272,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		}
 		if (!Stand(A, Dt)) { return; }
 		const float R = Rand01(A.Rng);
-		if (S.Train == 0 && R < 0.07f && S.Arrivals == 0 && Clock > 30.0)
+		if (S.Train == 0 && R < 0.12f && S.Arrivals == 0 && Clock > 20.0)
 		{
 			// No train in sight: somebody gives it up for now and goes back into the village.
 			if (OutToVillage()) { LeavePlace(); return; }
@@ -472,18 +486,19 @@ void AWbLife::BuildCarts()
 	{
 		if (D.Kind == 7 || D.Kind == 5) { CartStops.Add(D.Out + Heading(D.YawOut) * 3.0); CartStopYaw.Add(D.YawOut + UE_DOUBLE_HALF_PI); }
 	}
+	int32 Drawn = 0, NoHorse = 0, NoWalk = 0, NoRoom = 0;
 	for (int32 C = 0; C < Carts.Num(); ++C)
 	{
 		FCart& Cart = Carts[C];
 		const FVector2D HitchAt = FWbLifeWorld::ObjectToMap(Cart.Park, FMath::RadiansToDegrees(Cart.ParkYaw), FVector2D(Cart.Hitch.X, Cart.Hitch.Y));
-		double Best = 1.2 * 1.2;
+		double Best = 2.0 * 2.0;
 		for (int32 I = 0; I < Agents.Num(); ++I)
 		{
 			const FAgent& A = Agents[I];
 			const double D = FVector2D::DistSquared(A.Home, HitchAt);
 			if ((A.Role == ERole::Tethered || A.Role == ERole::Herd) && A.Placed.ToString().Contains(TEXT("horse")) && D < Best) { Best = D; Cart.Horse = I; }
 		}
-		if (Cart.Horse < 0) { continue; }
+		if (Cart.Horse < 0) { ++NoHorse; continue; }
 		// The carter rides when there is a seat and a figure that sits on it (its origin is seat_height below the seat).
 		if (const FWbAssetInfo* Driver = Assets.Find(TEXT("person_driver_a")); Driver && Driver->Sidecar.IsValid() && Cart.Seat.Z > 0.1)
 		{
@@ -493,7 +508,10 @@ void AWbLife::BuildCarts()
 			Cart.bRider = true;
 		}
 		FAgent& H = Agents[Cart.Horse];
-		if (!Render.Kind(H.Kind).Has(EWbClip::Walk) || !World.Free(H.Home.X, H.Home.Y)) { Cart.Horse = -1; continue; }
+		if (!Render.Kind(H.Kind).Has(EWbClip::Walk)) { ++NoWalk; Cart.Horse = -1; continue; }
+		// The horse stands between the shafts: the place is its own, whatever stands about it.
+		FVector2D Stand = H.Home;
+		if (!World.NearestFree(Stand, 3.0)) { ++NoRoom; Cart.Horse = -1; continue; }
 		H.Role = ERole::Draught;
 		H.Group = C;
 		H.Side = 0.0f;
@@ -523,7 +541,10 @@ void AWbLife::BuildCarts()
 			}
 		}
 		for (int32 S = 0; S < CartStops.Num(); ++S) { if (FVector2D::DistSquared(CartStops[S], Cart.Park) < 1.0) { Cart.Stop = S; } }
+		++Drawn;
 	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: carts: %d, of which %d have a horse to draw them (%d have no horse at the hitch, %d a horse that cannot walk yet, %d no room); %d places a cart can stand"),
+		Carts.Num(), Drawn, NoHorse, NoWalk, NoRoom, CartStops.Num());
 }
 
 void AWbLife::StepCart(FAgent& H, int32 CartIndex, double Dt)

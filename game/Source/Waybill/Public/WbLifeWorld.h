@@ -95,6 +95,8 @@ public:
 	uint32 ParcelKey(double X, double Y) const;
 	bool StockFree(double X, double Y) const;
 
+	/** Set before Build when carts and trolleys are moved about by the life: they are then not standing obstacles. */
+	bool bThingsMove = false;
 	TArray<FWbLifeLink> Links;
 	TArray<FWbLifeDoor> Doors;
 	TArray<FWbLifePlatform> Platforms;

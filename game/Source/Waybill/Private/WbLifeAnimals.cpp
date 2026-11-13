@@ -128,6 +128,14 @@ void AWbLife::BuildHerds()
 			Herd.Members.Add(J);
 			Sum += B.Home;
 		}
+		if (Herd.Species == Horses)
+		{
+			// The map has one horse for cart and paddock alike; the one at grass is the artist's grazing horse.
+			for (const int32 M : Herd.Members)
+			{
+				if (!Render.Kind(Agents[M].Kind).Has(EWbClip::Graze) && Recast(Agents[M], TEXT("animal_horse_c"))) { Agents[M].Cruise = FMath::Max(double(Render.Kind(Agents[M].Kind).NaturalSpeed(EWbClip::Walk)), 0.3); }
+			}
+		}
 		Herd.Centre = Herd.Drift = Sum / FMath::Max(Herd.Members.Num(), 1);
 		Herd.DriftLeft = Range(Herd.Rng, 15.0, 50.0);
 		UE_LOG(LogWb, Display, TEXT("LogWb: life: herd %d: %d %s round (%.0f, %.0f), a field of %d square metres (%s)"), HerdIndex, Herd.Members.Num(),
@@ -323,8 +331,12 @@ void AWbLife::StepDuck(FAgent& A, int32 Index, double Dt)
 // the trees by the line, out of sight, and lift when a train comes by.
 void AWbLife::BuildBirds()
 {
-	const int32 Kind = Render.KindOf(TEXT("animal_bird_a"));
-	if (Kind < 0 || !Render.Kind(Kind).bVat) { return; }
+	// Rooks wheel over the fields; starlings keep to the trees by the line.
+	const auto Flying = [this](const TCHAR* Id) { const int32 K = Render.KindOf(Id); return (K >= 0 && Render.Kind(K).bVat) ? K : -1; };
+	int32 Wheelers = Flying(TEXT("animal_rook_a")), Roosters = Flying(TEXT("animal_starling_a"));
+	if (Wheelers < 0) { Wheelers = Roosters >= 0 ? Roosters : Flying(TEXT("animal_bird_a")); }
+	if (Roosters < 0) { Roosters = Wheelers; }
+	if (Wheelers < 0) { return; }
 	const FWbMapData& Map = Terrain->GetLand().GetMap();
 	const FWbGround& Ground = Terrain->GetGround();
 	uint32 Rng = MapSeed | 1u;
@@ -351,11 +363,13 @@ void AWbLife::BuildBirds()
 		F.bPerched = bRoost;
 		F.Left = bRoost ? 0.0 : -1.0;       // -1: never perches
 		const int32 FlockIndex = Flocks.Add(F);
+		const int32 Kind = bRoost ? Roosters : Wheelers;
+		const double Pace = FMath::Max(double(Render.Kind(Kind).NaturalSpeed(EWbClip::Fly)), 6.0);
 		for (int32 I = 0; I < Count; ++I)
 		{
 			FAgent A;
 			A.Kind = Kind;
-			A.Placed = TEXT("animal_bird_a");
+			A.Placed = Render.Kind(Kind).Asset;
 			A.Seed = F.Rng * 2654435761u + uint32(I) * 40503u;
 			A.Rng = A.Seed | 1u;
 			A.Scale = float(Range(A.Rng, 0.9, 1.15));
@@ -363,7 +377,7 @@ void AWbLife::BuildBirds()
 			A.Group = FlockIndex;
 			A.Home = Centre;
 			A.Slot = Render.Add(Kind, A.Seed);
-			A.Cruise = Range(A.Rng, 8.5, 11.5);
+			A.Cruise = Pace * Range(A.Rng, 0.9, 1.1);
 			A.Goal = FVector2D(Range(A.Rng, 0.0, UE_DOUBLE_TWO_PI), Range(A.Rng, 0.55, 1.0));     // its place on the wheel: angle, share of the radius
 			A.TalkLeft = Range(A.Rng, 0.0, 6.0);
 			A.Now.Pos = Centre;

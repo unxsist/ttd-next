@@ -165,6 +165,7 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 			Bridge->AttachRail(*Rail);       // a reader: it never steps the world and never takes its events
 			if (!Rail->IsAttached()) { Rail.Reset(); }
 		}
+		World.bThingsMove = Carts.Num() > 0;
 		World.Build(*Terrain, Rail.Get());
 		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
 		MapSeed = 0x9E3779B9u ^ uint32(Terrain->GetLand().GetMap().Objects.Num() * 7919);

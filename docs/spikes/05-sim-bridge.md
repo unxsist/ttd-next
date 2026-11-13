@@ -72,7 +72,24 @@ Waybill (game module)                   terrain, objects, trains, camera, captur
 Measured on the build PC (Ryzen 7 9850X3D), Development build. See the run reports under
 `C:\ttd\captures\<label>\report.json` (`sim_tick_ms_avg`, `sim_tick_ms_worst`, `sim_state_hash`).
 
-RESULTS_PLACEHOLDER
+| | |
+|---|---|
+| The core inside an Unreal module | compiles unchanged, no warnings, editor and packaged builds |
+| Hollowbrook, one tick (two trains), on its own thread | 0.014 ms average, 0.19 ms worst (950 ticks) |
+| Game thread per frame, everything (bridge, 15 vehicle bodies, camera, sky, 2,666 objects) | 0.6 to 1.0 ms |
+| Same map, same commands, state hash | printed at load (`sim_state_hash` in every report) |
+| A terraform command to redrawn land | one tick (33 ms) plus the chunk rebuild (spike 1) |
+
+Seen in motion in `C:\ttd\captures\train\capture.mp4` (28 s, 60 fps, fixed step with the
+simulation in lockstep): the express and the goods train of Hollowbrook at the station and
+pulling away, the camera following the express (`follow=1`), on the debug track. Contact
+sheet: `docs/review/ue/train_sheet.jpg`. The bodies ride the rails correctly oriented; wheels
+and rods do not turn yet (next step).
+
+Not measured here: smoothness at a display rate other than the capture's 60 fps. The
+interpolation is the core's own (`pose_train` with alpha), which its tests cover; what this
+spike adds is the clock, and that was only watched in the fixed-step capture and in real-time
+perf runs on a machine too busy to judge stutter by eye.
 
 ## What this does not answer yet
 

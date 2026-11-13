@@ -19,6 +19,8 @@ from common import block, shapes, wb  # noqa: E402
 
 CACHE = {}
 SIDE = {}
+ORIGIN = Vector((0.0, 0.0, 0.0))      # where the current scene stands in the world (review.py builds several side by side)
+JOBS = None                            # a list: shoot() queues its renders here instead of rendering (review.py renders them all in one GPU turn)
 
 
 def sidecar(aid):
@@ -55,7 +57,7 @@ def put(aid, loc=(0, 0, 0), yaw=0.0, scale=1.0, with_parts=True):
     bpy.context.scene.collection.objects.link(o)
     o.hide_render = False
     o.hide_viewport = False
-    m = M(loc, yaw, scale)
+    m = M(Vector(loc) + ORIGIN if with_parts else Vector(loc), yaw, scale)
     o.matrix_world = m
     ALL.append(o)
     if with_parts:
@@ -66,7 +68,8 @@ def put(aid, loc=(0, 0, 0), yaw=0.0, scale=1.0, with_parts=True):
 
 
 def anchor(aid, m, name):
-    return m @ Vector(sidecar(aid)["anchors"][name])
+    """An anchor of a placed asset, in the scene's own coordinates (put() adds ORIGIN)."""
+    return (m @ Vector(sidecar(aid)["anchors"][name])) - ORIGIN
 
 
 def seat(person, vehicle, m, name="seat", yaw=0.0, back=0.0):
@@ -83,7 +86,7 @@ WORLD_TEX = os.path.join(C.lib.ROOT, "art", "2d", "world")
 def flat(size, loc, color, rough=0.9, name="flat", chamfer=0.02, tex=None, tile=(1.9, 1.99)):
     """A plain slab for the review scenes. tex names a shared world texture (art/2d/world/<tex>/albedo.png), mapped flat in metres."""
     ob = shapes.chamfered_box(size, chamfer, name=name)
-    ob.matrix_world = Matrix.Translation(Vector(loc))
+    ob.matrix_world = Matrix.Translation(Vector(loc) + ORIGIN)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -112,11 +115,19 @@ ALL = []
 def shoot(name, target, shots=("far", "mid", "near"), ground_z=0.0, az=225.0):
     bpy.context.view_layer.update()
     for s in shots:
-        wb.gamecam(ALL, wb.out("review", f"family_{name}_{s}.jpg"), shot=s, target=target[s] if isinstance(target, dict) else target, figure=False, ground_z=ground_z,
-                   res=(1920, 1080), samples=48, az=az)
+        t = Vector(target[s] if isinstance(target, dict) else target) + ORIGIN
+        kw = dict(shot=s, target=tuple(t), figure=False, ground_z=ground_z, res=(1920, 1080), samples=40, az=az)
+        path = wb.out("review", f"family_{name}_{s}.jpg")
+        if JOBS is not None:
+            JOBS.append((list(ALL), path, kw))
+        else:
+            wb.gamecam(ALL, path, **kw)
 
 
 def clear():
+    if JOBS is not None:       # the objects stay for the queued renders
+        del ALL[:]
+        return
     for o in ALL:
         try:
             bpy.data.objects.remove(o)
@@ -154,9 +165,13 @@ def platform():
         put(aid, (x, y, 0), yaw + rng.uniform(-8, 8))
     tufts = [(rng.uniform(-17.5, 17.5), rng.uniform(2.3, 2.95), rng.uniform(0.5, 1.0)) for _ in range(46)] + \
             [(rng.uniform(-17.5, 17.5), rng.uniform(-2.5, -2.3), rng.uniform(0.4, 0.7)) for _ in range(14)]
-    ALL.append(C.weeds(tufts, 9, 0.22))                      # weeds in the joints along the back of the platform and at its edge
-    shoot("platform", {"far": (0, 0, 0.6), "mid": (0.5, -0.2, 0.8), "near": (1.2, -0.3, 0.9)}, ground_z=-0.25)
-    wb.gamecam(ALL, wb.out("review", "family_platform_near_b.jpg"), shot="near", target=(-6.2, 0.3, 0.9), figure=False, ground_z=-0.25, res=(1920, 1080), samples=48)
+    wd = C.weeds(tufts, 9, 0.22)                             # weeds in the joints along the back of the platform and at its edge
+    wd.matrix_world = Matrix.Translation(ORIGIN)
+    ALL.append(wd)
+    shots = tuple(C.ARGS.get("shots", "near,far").split(","))          # every shot is one wait for the shared GPU: --shots=far,mid,near for all three
+    shoot("platform", {"far": (0, 0, 0.6), "mid": (0.5, -0.2, 0.8), "near": (1.2, -0.3, 0.9)}, shots=shots, ground_z=-0.25)
+    if "more" in C.ARGS:
+        wb.gamecam(ALL, wb.out("review", "family_platform_near_b.jpg"), shot="near", target=(-6.2, 0.3, 0.9), figure=False, ground_z=-0.25, res=(1920, 1080), samples=48)
     clear()
 
 
@@ -194,9 +209,10 @@ def meadow():
     put("person_woman_c", (14.6, 5.4, 0), 200)
     for i in range(9):
         put(f"animal_bird_a_{1 + i % 2}", (rng.uniform(-6, 8), rng.uniform(-3, 5), rng.uniform(4.0, 6.0)), rng.uniform(70, 110))
-    shoot("meadow", {"far": (1.0, -0.5, 0.6), "mid": (1.5, -3.2, 0.8), "near": (0.5, -4.6, 1.0)})
-    wb.gamecam(ALL, wb.out("review", "family_meadow_near_b.jpg"), shot="near", target=(8.4, -4.2, 0.9), figure=False, res=(1920, 1080), samples=48)
-    wb.gamecam(ALL, wb.out("review", "family_meadow_near_c.jpg"), shot="mid", target=(14.5, 2.0, 0.8), figure=False, res=(1920, 1080), samples=48)
+    shots = tuple(C.ARGS.get("shots", "near,far").split(","))
+    shoot("meadow", {"far": (1.0, -0.5, 0.6), "mid": (1.5, -3.2, 0.8), "near": (0.5, -4.6, 1.0)}, shots=shots)
+    if "more" in C.ARGS:
+        wb.gamecam(ALL, wb.out("review", "family_meadow_near_b.jpg"), shot="near", target=(8.4, -4.2, 0.9), figure=False, res=(1920, 1080), samples=48)
     clear()
 
 
@@ -212,7 +228,8 @@ def water():
     put("person_child_a", (-0.3, -1.3, sidecar("prop_life_jetty")["deck_height"]), 190)
     for x, y, yaw in ((-3.2, -3.4, 60), (-3.9, -3.9, 40), (-2.8, -4.5, 85), (4.6, -5.2, -120), (0.6, -5.8, 10)):
         put("animal_duck_a", (x, y, 0), yaw)
-    shoot("water", {"far": (0, -1.5, 0.4), "mid": (0.3, -1.6, 0.4), "near": (0.2, -1.6, 0.5)}, ground_z=-3.0)
+    shoot("water", {"far": (0, -1.5, 0.4), "mid": (0.3, -1.6, 0.4), "near": (0.2, -1.6, 0.5)}, shots=tuple(C.ARGS.get("shots", "mid").split(",")) if "shots" in C.ARGS else ("mid",),
+          ground_z=-3.0)
     clear()
 
 

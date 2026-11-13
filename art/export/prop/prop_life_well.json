@@ -1,0 +1,31 @@
+{
+ "id": "prop_life_well",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.06,
+   -1.0896,
+   -0.0753
+  ],
+  "max": [
+   1.098,
+   1.0228,
+   2.465
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3936,
+ "materials": [
+  "m_prop_life_well",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 2270384,
+ "problems": [],
+ "notes": "",
+ "about": "a round stone well with a windlass, a bucket and a little board roof"
+}

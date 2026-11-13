@@ -1,0 +1,31 @@
+{
+ "id": "prop_life_woodpile",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.5972,
+   -0.3608,
+   -0.106
+  ],
+  "max": [
+   1.4804,
+   0.5685,
+   1.146
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2034,
+ "materials": [
+  "m_prop_life_woodpile",
+  "foliage_weeds"
+ ],
+ "vertex_color": false,
+ "textures": 2,
+ "bytes": 2092688,
+ "problems": [],
+ "notes": "",
+ "about": "a stack of split firewood between stakes, with the chopping block and an axe"
+}

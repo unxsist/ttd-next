@@ -46,21 +46,20 @@ def img(src, dst, crop=None, width=960, q=80):
 
 
 def tile(sheets, aid, kind, dst):
-    """Cuts one asset out of a contact frame (sheets.py): near = 640 x 600 px of the 3840 frame, far = the same area of the 1280 frame, doubled."""
+    """Cuts one asset out of its contact frame (sheets.py). near = 700 x 620 px of the 3840 frame (148 px per metre). far = the same cut reduced to a
+    third (48 px per metre, the far camera's density) and shown at 3x with hard pixels, so what survives at gameplay zoom can be judged."""
     b = sheets.get(aid)
     if not b:
         return False
-    src = os.path.join(REV, f"sheet_{b['group']}_{kind}.jpg")
+    src = os.path.join(REV, f"sheet_{b['group']}_near.jpg")
     if not os.path.exists(src):
         return False
-    W, H = (3840, 2160) if kind == "near" else (1280, 720)
-    k = 1.0 if kind == "near" else 1.0 / 3.0
-    w, h = int(700 * k), int(620 * k)
+    W, H, w, h = 3840, 2160, 700, 620
     x = int(min(max(b["u"] * W - w / 2, 0), W - w))
     y = int(min(max(b["v"] * H - h * 0.58, 0), H - h))
     cmd = ["magick", src, "-crop", f"{w}x{h}+{x}+{y}", "+repage"]
     if kind == "far":
-        cmd += ["-filter", "point", "-resize", "300%"]
+        cmd += ["-filter", "box", "-resize", "33.333%", "-filter", "point", "-resize", "300%"]
     cmd += ["-quality", "84", "-strip", dst]
     subprocess.run(cmd, check=True)
     return True
@@ -91,16 +90,20 @@ def main():
             fam.append(f"### {text}\n\n![{name}]({name}.jpg)\n")
     with open(os.path.join(DST, "README.md"), "w") as f:
         f.write(INTRO.strip() + "\n\n## Family shots\n\n" + "\n".join(fam) + "\n## Every asset\n\n"
-                "Near and far are tiles cut from contact frames rendered through `wb.gamecam` (`sheets.py`): the near camera's lens, elevation, sun and grass, at the near camera's "
-                "pixel density (148 px per metre) and at the far camera's (48 px per metre, shown at 3x so the pixels are visible). They are not 160 separate renders because the build PC's GPU was "
-                "shared and queued. The red figure beside props and animals is the 1.7 m scale proxy of the review rig.\n\n"
+                "Near and far are tiles cut from the contact frames above, rendered through `wb.gamecam` (`sheets.py`) with the near camera's lens, elevation, sun and grass at the "
+                "near camera's pixel density (148 px per metre). **The far tile is that same cut reduced to the far camera's 48 px per metre and shown at 3x with hard pixels; it is not a "
+                "separate render from 150 m.** They are not 160 separate renders because the build PC's GPU was shared and queued; the family shots are real far, mid and near renders. "
+                "The red figure beside props and animals is the 1.7 m scale proxy of the review rig.\n\n"
                 "| Asset | What | Tris | Verdict | Why | Renders |\n|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n" + WEAKEST.strip() + "\n\n" + CONVENTIONS.strip() + "\n")
     os.makedirs(os.path.join(ROOT, "docs", "assets-log"), exist_ok=True)
     with open(os.path.join(ROOT, "docs", "assets-log", "life.md"), "w") as f:
         f.write("# Asset log: life (figures, animals, props of daily life)\n\n"
                 "Every 3D asset below is scripted Blender 5.2 (headless on the build PC), built by `art/blender/life/build_all.py`. No asset packs, no image-to-3D, no scans. "
-                "Their textures are bakes from that geometry (flat paints chosen in `common.py`, ambient occlusion, curvature, edges, tangent normals); no texture was drawn in code and "
-                "none came from an image model. The GPT image outputs are concept art only and are not in the game.\n\n"
+                "Their textures are painted in numpy from Cycles bakes of that geometry: flat paints chosen in `common.py`, ambient occlusion, curvature, edges, "
+                "world position and normal, tangent normals. Two things in the albedo are not pure geometry and are disclosed here: the grain on bare and painted timber is sampled "
+                "from the shared world texture `art/2d/world/timber_dark/albedo.png` (an AI-generated GPT image swatch made by the texture work), and the weathering "
+                "(dirt, streaks, chipped paint, rust, moss) is flat colours laid through masks computed from the bakes and 3D noise. The GPT image outputs listed first are "
+                "concept art only and are not in the game.\n\n"
                 "## Generated images (AI: GPT image )\n\n| File | What | Tool | Date |\n|---|---|---|---|\n")
         for job, what in (("figures_concept", "concept sheet: a row of twelve painted model-railway figures of 1905, the target for the figure generator"),
                           ("platform_gamecam", "game-camera concept of the platform scene with furniture, luggage and the waiting crowd"),
@@ -110,8 +113,8 @@ def main():
                 f.write(f"| `art/2d/life/{job}/{job}.png` | {what} | GPT image  | {DATE} |\n")
         f.write("\n## 3D assets (scripted Blender, no AI-generated content in the shipped files)\n\n| Asset | Category | What | Made how | Date |\n|---|---|---|---|---|\n")
         for aid, d in sc.items():
-            how = "SDF sculpt in numpy, meshed with OpenVDB, decimated; paint, wash, dry-brush and normal map baked in Cycles" if d.get("textures", 0) >= 3 else \
-                  ("hand-written 16-triangle mesh, one flat material" if "bird" in aid else "chamfered boards, lathed and swept parts (some with an SDF-sculpted load or hull); paint, wash and edge highlights baked in Cycles")
+            how = "SDF sculpt in numpy, meshed with OpenVDB, decimated; paint, wash, dry-brush, weathering and normal map from Cycles bakes" if d.get("textures", 0) >= 3 else \
+                  ("hand-written 16-triangle mesh, one flat material" if "bird" in aid else "chamfered boards, lathed and swept parts (some with an SDF-sculpted load or hull); paint, wash, edge wear and weathering from Cycles bakes; timber grain from the shared world texture timber_dark (GPT image)")
             gen = "people.py + figure.py" if aid.startswith("person_") else "animals.py" if aid.startswith("animal_") else "props.py"
             f.write(f"| `{aid}` | {d['category']} | {d.get('about', '')} | {how} (`art/blender/life/{gen}`) | {DATE} |\n")
     print(len(rows), "assets,", len(fam), "family shots ->", DST)

@@ -1,0 +1,32 @@
+{
+ "id": "animal_horse_b_3",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4464,
+   -1.3428,
+   -0.02
+  ],
+  "max": [
+   0.4427,
+   1.4346,
+   2.0417
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2950,
+ "materials": [
+  "m_animal_horse_b_3"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 983756,
+ "problems": [],
+ "notes": "Pose 3 of the walking pose set 'animal_horse_b' (1 left diagonal forward, 2 passing, 3 right diagonal forward; play 1-2-3-2). Same horse and harness as animal_horse_a; the renderer swaps the meshes in place.",
+ "about": "a bay draught horse walking in harness",
+ "pose_set": "animal_horse_b",
+ "pose_index": 3
+}

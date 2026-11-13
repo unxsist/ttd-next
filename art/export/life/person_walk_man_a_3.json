@@ -5,9 +5,9 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2744,
+   -0.273,
    -0.497,
-   -0.0121
+   -0.0122
   ],
   "max": [
    0.3255,
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 954972,
+ "bytes": 959556,
  "problems": [],
  "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm. Pose 3 of the walking pose set 'person_walk_man_a': the renderer swaps the meshes of a set in place.",
  "about": "a man in tweed walking with a leather suitcase",

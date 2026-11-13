@@ -1,14 +1,14 @@
 """The per-asset review renders, as contact frames: every exported asset of the life area stands on a grid on grass and is
 rendered through wb.gamecam at the pixel density of the near camera (148 px per metre) and of the far camera (48 px per
-metre); docs.py cuts one tile per asset out of each frame.
+metre: the same frame reduced to a third, to save GPU turns); docs.py cuts one tile per asset out of each frame.
 
-    tools/buildpc/bl.sh life art/blender/life/sheets.py [--only=people,animals,props_a,props_b,props_c]
+    tools/buildpc/bl.sh life art/blender/life/sheets.py [--only=a,b,c,d]
 
 Why frames and not two renders per asset: the build PC's one GPU is shared by every job and each render waits its turn, so
 160 renders took over an hour; five frames take minutes. The lens, elevation, sun, grass and tilt-shift are wb.gamecam's;
 only the distance differs (60 m instead of 30 m, at twice the pixels), which flattens perspective a little.
 
-Writes sheet_<group>_near.jpg, sheet_<group>_far.jpg and sheets.json (where each asset stands in its frame) under TTD_OUT/review.
+Writes sheet_<group>_near.jpg and sheets.json (where each asset stands in its frame) under TTD_OUT/review.
 """
 import glob
 import json
@@ -39,14 +39,8 @@ def assets():
             if "_wheels" in aid:
                 continue
             ids["people" if aid.startswith("person_") else "animals" if aid.startswith("animal_") else "props"].append(aid)
-    pr = ids.pop("props")
-    big = [a for a in pr if a in ("prop_life_cart_hay", "prop_life_wagon_delivery", "prop_life_carriage", "prop_life_jetty", "prop_life_punt", "prop_life_rowboat",
-                                  "prop_life_clothesline", "prop_life_luggage_trolley", "prop_life_handcart", "prop_life_plough", "prop_life_well", "prop_life_woodpile")]
-    small = [a for a in pr if a not in big]
-    ids["props_a"] = small[:len(small) // 2 + 1]
-    ids["props_b"] = small[len(small) // 2 + 1:]
-    ids["props_c"] = big
-    return ids
+    order = ids["people"] + ids["animals"] + sorted(ids["props"], key=lambda a: (SC.sidecar(a)["bounds"]["max"][1] - SC.sidecar(a)["bounds"]["min"][1] > 3.0, a))
+    return {"abcdefgh"[i // 20]: order[i:i + 20] for i in range(0, len(order), 20)}       # twenty to a frame: every frame is one wait for the GPU
 
 
 def frame(group, ids, boxes):
@@ -76,25 +70,40 @@ def frame(group, ids, boxes):
             d.hide_render = False
             sz = max(SC.sidecar(aid)["bounds"]["max"][0] - SC.sidecar(aid)["bounds"]["min"][0], 0.6)
             q = p + right * min(sz / 2 + 0.7, 2.1) - fwd * 0.9
-            d.matrix_world = Matrix.Translation((q.x, q.y, 0.0))
+            d.matrix_world = Matrix.Translation(Vector((q.x, q.y, 0.0)) + SC.ORIGIN)
             SC.ALL.append(d)
     bpy.context.view_layer.update()
     scene = bpy.context.scene
-    for kind, res, samples in (("near", (3840, 2160), 56), ("far", (1280, 720), 96)):
-        wb.gamecam(SC.ALL, wb.out("review", f"sheet_{group}_{kind}.jpg"), shot=SHOT, az=AZ, target=(0, 0, 0.9), figure=False, res=res, samples=samples, keep=(kind == "near"))
-        if kind == "near":
-            cam = scene.camera
-            for aid, p in spots.items():
-                hi = SC.sidecar(aid)["bounds"]["max"][2]
-                uvw = world_to_camera_view(scene, cam, Vector((p.x, p.y, min(max(hi * 0.5, 0.6), 1.5))))
-                boxes[aid] = {"group": group, "u": round(uvw.x, 5), "v": round(1.0 - uvw.y, 5)}
-            for o in [o for o in bpy.data.objects if o.name.startswith("_review_")]:
-                bpy.data.objects.remove(o, do_unlink=True)
+    # where each asset lands in the frame: the camera wb.gamecam will build for this shot, rebuilt here so the tiles do not depend on the render
+    dist, lens, _, el = SHOT
+    target = Vector((0, 0, 0.9)) + SC.ORIGIN
+    e = math.radians(el)
+    off = Vector((math.sin(a) * math.cos(e), math.cos(a) * math.cos(e), math.sin(e))) * dist
+    cd = bpy.data.cameras.new("_tile_cam")
+    cd.lens, cd.sensor_width = lens, 36.0
+    cam = bpy.data.objects.new("_tile_cam", cd)
+    scene.collection.objects.link(cam)
+    cam.location = target + off
+    cam.rotation_euler = (-off).to_track_quat("-Z", "Y").to_euler()
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 3840, 2160, 100
+    bpy.context.view_layer.update()
+    for aid, p in spots.items():
+        hi = SC.sidecar(aid)["bounds"]["max"][2]
+        uvw = world_to_camera_view(scene, cam, Vector((p.x, p.y, min(max(hi * 0.5, 0.6), 1.5))) + SC.ORIGIN)
+        boxes[aid] = {"group": group, "u": round(uvw.x, 5), "v": round(1.0 - uvw.y, 5)}
+    bpy.data.objects.remove(cam, do_unlink=True)
+    kw = dict(shot=SHOT, az=AZ, target=tuple(target), figure=False, res=(3840, 2160), samples=20)
+    path = wb.out("review", f"sheet_{group}_near.jpg")       # the far tiles are this frame reduced to a third: the far camera's 48 px per metre
+    if SC.JOBS is not None:
+        SC.JOBS.append((list(SC.ALL), path, kw))
+    else:
+        wb.gamecam(SC.ALL, path, **kw)
     SC.clear()
 
 
-def main():
-    C.reset()
+def main(reset=True):
+    if reset:
+        C.reset()
     sel = C.ARGS.get("only")
     boxes = {}
     p = wb.out("review", "sheets.json")

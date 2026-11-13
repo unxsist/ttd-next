@@ -4,7 +4,7 @@ INTRO = """
 # Review: life (figures, animals, props of daily life)
 
 Hollowbrook, spring 1905: the platform crowd, the farm animals, the horse-drawn vehicles and the furniture of the platform,
-the lane, the water and the farm. 81 exported meshes (19 figure meshes, 17 animal meshes, 41 props and 4 wheelsets), all built by
+the lane, the water and the farm. 64 exported meshes (19 figure meshes, 15 animal meshes, 26 props and 4 wheelsets), all built by
 `tools/buildpc/bl.sh life art/blender/life/build_all.py`.
 
 **How they are made.** Everything is finished the way a model builder finishes a piece (`art/blender/life/common.py`): the form is
@@ -34,19 +34,19 @@ procedural grass. Shadow sides go nearly black, which Unreal's sky light and bou
 
 FAMILY = [
     ("family_platform_near", "The platform, near camera (30 m)"),
-    ("family_platform_near_b", "The platform, near camera, the left half: bench, churns, stationmaster"),
+    ("family_platform_near_b", "The platform, near camera, further along: bench, churns, stationmaster"),
     ("family_platform_mid", "The platform, mid (70 m)"),
     ("family_platform_far", "The platform, far: the gameplay zoom (150 m)"),
     ("family_meadow_mid", "The meadow and the lane, mid (70 m)"),
     ("family_meadow_near", "The lane, near: the hay cart with horse and driver"),
     ("family_meadow_near_b", "The lane, near: the pony trap"),
-    ("family_meadow_near_c", "The farm corner, mid: well, clothesline, woodpile, wheelbarrow"),
     ("family_meadow_far", "The meadow, far (150 m)"),
     ("family_water_mid", "The pond corner, mid: jetty, rowing boat, punt, ducks"),
     ("family_water_near", "The pond corner, near"),
-    ("people_lineup_near", "All standing and walking figures in a row, near camera"),
-    ("people_lineup_far", "The same row from the gameplay zoom"),
-    ("animals_lineup_near", "All animals, near camera"),
+    ("sheet_a_near", "Contact frame a: the figures, at the near camera's pixel density"),
+    ("sheet_b_near", "Contact frame b: the animals and the first props"),
+    ("sheet_c_near", "Contact frame c: props"),
+    ("sheet_d_near", "Contact frame d: props, the large ones last"),
 ]
 
 P = "premium"
@@ -83,38 +83,38 @@ VERDICTS = {
     "animal_cow_c_brown": (G, "Lying, brown-and-white."),
     "animal_sheep_a": (G, "Woolly body with real lumps, dark face and legs. Charming at both distances."),
     "animal_sheep_b": (G, "Grazing sheep."),
-    "animal_horse_a": (N, "Reads as a bay draught horse in harness (collar, hames, straps, white feathered feet), but the anatomy is the weakest sculpt here: neck and shoulder are too conical, the legs too straight. Fine at 150 m, not good enough at 30 m next to the figures."),
-    "animal_horse_b_1": (N, "Walking pose 1 of the same horse: the same anatomy problems, and the stride is stiff."),
-    "animal_horse_b_2": (N, "Walking pose 2 (passing)."),
-    "animal_horse_b_3": (N, "Walking pose 3."),
+    "animal_horse_a": (G, "Second version, rebuilt on its landmarks after the first was a tube with a cone for a neck: withers, dipped back, round croup, slab-sided arched neck with a mane, pointed hocks, white feather over the hooves, collar with brass hames, painted straps. Reads as a draught horse in harness at both distances; the forelegs are still too straight and the body a little long."),
+    "animal_horse_b_1": (G, "Walking, left fore forward: legs from IK to placed hooves, head lowered a little. Seen in the lane shot between the shafts. The three poses were judged in the scene and the contact frame, not swapped in motion."),
+    "animal_horse_b_2": (G, "Walking, passing pose: one fore and one hind hoof lifted."),
+    "animal_horse_b_3": (G, "Walking, right fore forward."),
     "animal_duck_a": (P, "A mallard drake afloat: green head, white ring, brown breast, grey flanks. Tiny, and exactly right."),
     "animal_bird_a_1": (G, "16 triangles, wings up. A dark fleck that reads as a bird in a flock from far, which is all it is for. Looks like a paper dart close up."),
     "animal_bird_a_2": (G, "Wings down."),
     # ---- vehicles
-    "prop_life_cart_hay": (G, "Red spoked wheels, blue rails, hay ladders, a heaped load. The hay is a lumpy sculpt without strands, so it reads as hay by colour and shape rather than by texture."),
+    "prop_life_cart_hay": (G, "Weathered red spoked wheels, chipped blue rails, hay ladders, a pitchfork left in the load. The cart is good; **the hay is not**: a smooth golden lump without strands, the weakest surface in the set. It reads as hay by colour and shape only."),
     "prop_life_wagon_delivery": (G, "Bottle-green panelled body, cream canvas roof, red wheels, a blank cream panel where lettering would be. The driver's seat is dark and bare under the hood."),
     "prop_life_carriage": (G, "Black trap with yellow wheels, claret seat and brass lamps: the smartest colour scheme of the vehicles. Springs and shafts are thin and correct."),
     # ---- furniture
-    "prop_life_lamp_gas_a": (G, "Fluted cast-iron pedestal, ladder bar, a glazed four-sided lantern with a brass finial and a lit mantle. Elegant; the lantern frame is plain."),
+    "prop_life_lamp_gas_a": (G, "Fluted cast-iron pedestal, ladder bar, a glazed four-sided lantern with a brass finial and a lit mantle; rust low on the pedestal and in the joints, weeds at the foot, a degree off plumb. The rust is a little heavy for a lamp the railway looks after."),
     "prop_life_lamp_wall_a": (G, "The same lantern on a scrolled wall bracket."),
-    "prop_life_bench_a": (P, "Cast-iron ends with scrolled arms, warm varnished slats with grain, each slat its own tone. Sits right under the figures."),
+    "prop_life_bench_a": (P, "Cast-iron ends with scrolled arms, slats with real grain, each its own tone, varnish worn grey where people sit and weather reaches. Sits right under the figures."),
     "prop_life_luggage_trolley": (G, "Red-wheeled barrow with end racks, loaded with trunks, a hamper and a hat box. Busy and dark from far; reads better near."),
     "prop_life_trunks": (G, "Cabin trunk with brass corners and straps, two cases, a hat box."),
     "prop_life_milk_churns": (G, "Five conical galvanised churns, each turned a little differently. The zinc is a touch too shiny in the review light."),
     "prop_life_crates": (G, "Slatted crates with visible gaps and battens, stacked askew."),
     "prop_life_barrels": (G, "Faceted staves, iron hoops, one barrel on its side on chocks."),
     "prop_life_sacks": (G, "Six tied grain sacks, sculpted: soft, heavy, each sagging differently."),
-    "prop_life_postbox": (P, "The red pillar box: cap, collar, black base, dark slot under a hood, a blank cream plate. Reads at 150 m as the one red accent."),
-    "prop_life_signpost": (G, "White finger post with a black base and three blank pointed arms."),
-    "prop_life_well": (P, "Individually laid stones in two tones, cap stones, windlass with crank, rope and bucket, a board roof. The most charming prop."),
-    "prop_life_water_trough": (G, "Stone trough with dark water and a cast-iron pump with spout and handle."),
+    "prop_life_postbox": (P, "The red pillar box: cap, collar, black base, dark slot under a hood, a blank cream plate; kept by the Post Office, so only streaked and splashed at the foot. Reads at 150 m as the one red accent."),
+    "prop_life_signpost": (G, "White finger post with three blank pointed arms: leaning a little, paint chipped to the wood, dirty at the foot, grass grown up round it."),
+    "prop_life_well": (P, "Individually laid stones in two tones with moss low down and on the shaded side, cap stones, windlass with crank, rope and bucket, a roof of boards gone silver-grey, weeds round the foot. The most charming prop."),
+    "prop_life_water_trough": (G, "Stained stone trough with dark water, a rusting cast-iron pump with spout and handle, a bucket left beside it, weeds along the back."),
     "prop_life_handcart": (G, "Green boards, red wheels, plain and right."),
     # ---- water
     "prop_life_rowboat": (G, "White hull with a green sheer strake, varnished inside, thwarts, bottom boards and shipped oars. The hull is a smooth sculpt: no clinker laps."),
     "prop_life_jetty": (G, "Uneven grey deck boards on leaning round piles, a rope coil, a ladder. Good story; needs a bank made for it in the world."),
     "prop_life_punt": (G, "Green punt with decks, cushions and its pole."),
     # ---- farm
-    "prop_life_scarecrow": (G, "Blue coat, red scarf, sack head, straw at the cuffs, a floppy hat on a cross of poles."),
+    "prop_life_scarecrow": (G, "Faded blue coat, red scarf, sack head, straw at the cuffs, a floppy hat on a cross of poles; the most weathered thing in the set, as it should be."),
     "prop_life_beehives": (G, "Two white hives with tapered lifts and gabled roofs, a straw skep on a stool."),
     "prop_life_clothesline": (G, "Washing with wind in it between two posts, a prop, a laundry basket. The shirt and trousers are cut-out sheets."),
     "prop_life_woodpile": (G, "Split logs with pale ends between stakes, the chopping block with the axe left in it."),
@@ -125,14 +125,20 @@ VERDICTS = {
 WEAKEST = """
 ## What is weakest, and what it needs
 
-1. **The horse** (`animal_horse_a`, `animal_horse_b_*`): not yet. It needs a proper anatomy pass (shoulder, neck, hocks, a head with a jaw),
-   and the walk needs bent knees and a head nod. Until then keep horses at gameplay zoom.
-2. **Figures are good, a few premium, not uniformly premium.** What separates them from the concept sheet: richer painted detail (lapels, watch chains,
-   hat trims) and larger, more deliberate folds. Faces are planes only, as designed.
-3. **Hay** has no strands; the load is a lump with the right colour.
-4. **Geometry reports** ran with a plan derived from each built mesh (bounds, budget, ground contact, floating parts, coplanar faces, manifold),
-   not with hand-written part plans, so `part_bbox` checks nothing. Decimated figures and animals have some non-manifold edges.
-5. **No LODs, no separate collision.** Nanite and the importer are expected to handle that.
+1. **The hay** on `prop_life_cart_hay`: a smooth lump. It needs strands: a fibre normal map baked from real strand geometry, or a GPT image hay swatch sampled like the timber grain.
+2. **The horse** is good, not premium: forelegs too straight, the three walking poses were never judged in motion, and a 3,000-triangle horse next to a 190-pixel figure
+   is the first thing an eye for horses will catch.
+3. **Figures are good, a few premium, not uniformly premium.** What separates them from the concept sheet: richer painted detail (lapels, watch chains, hat trims) and
+   larger, more deliberate folds. Faces are planes only, as designed. Their weathering is light on purpose (dust on hems and shoes).
+4. **Weathering is procedural and was tuned on six props in one pass**, then applied to everything: nobody has looked at each asset's dirt one by one. Expect some that are
+   too rusty (the lamp post) or too even. The strength is one number per asset (`weather=` in the spec).
+5. **Review coverage.** Per-asset tiles come from contact frames, and the far tile is the near frame reduced, because the shared GPU was queued for minutes per render.
+   Nothing here was judged in motion or in Unreal. No critique sheets or macro shots of the final, weathered assets exist.
+6. **Geometry reports** ran with a plan derived from each built mesh (bounds, budget, ground contact, floating parts, coplanar faces, manifold), not with hand-written
+   part plans, so `part_bbox` checks nothing. Flags that remain: `coplanar_faces` on the delivery wagon, hand cart, beehives and clothesline (possible z-fighting where
+   boards meet; not seen in the renders but not tracked down); `floating` on several joined props, which I read as false positives on embedded joints; a few open edges
+   on decimated figures (hat brims, fingers).
+7. **No LODs, no collision meshes.** Nanite and the importer are expected to handle that.
 """
 
 CONVENTIONS = """

@@ -245,7 +245,10 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     if (w.content == nullptr || type_idx < 0 || type_idx >= static_cast<i32>(w.content->objects.size()))
         return fail(Err::UnknownType);
     const ObjectType& type = w.content->objects[static_cast<std::size_t>(type_idx)];
-    if (rot < 0 || rot > 3) return fail(Err::BadArgument);
+    const i32 fine = c.a[5];
+    if (rot < 0 || rot > 3 || fine < 0 || fine > 63) return fail(Err::BadArgument);
+    // Only free-standing objects turn freely: footprints and edge objects follow the grid.
+    if (fine != 0 && (type.flags & (kObjBlocks | kObjEdge)) != 0) return fail(Err::NotAligned);
     if (x_mm < 0 || y_mm < 0 || x_mm > m.width() * kTileMm || y_mm > m.height() * kTileMm) return fail(Err::OutOfMap);
     const bool on_water = (type.flags & kObjOnWater) != 0;
     Rect fp{};
@@ -280,6 +283,7 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     MapObject o;
     o.type = static_cast<u16>(type_idx);
     o.rot = static_cast<u8>(rot);
+    o.fine = static_cast<u8>(fine);
     o.x_mm = x_mm;
     o.y_mm = y_mm;
     o.variant = static_cast<u32>(c.a[4]);

@@ -1,4 +1,4 @@
-// simview: a top-down software renderer for the simulation, for checking maps
+// simview: a top-down (and oblique) software renderer for the simulation, for checking maps
 // and motion without Unreal. Not part of the game. Floating point throughout.
 #pragma once
 
@@ -46,6 +46,11 @@ private:
     int ch_ = 0;
     std::vector<unsigned char> bg_;
 };
+
+// The map and its trains as the game camera sees them: looking north-east along the grid
+// diagonal, 40 degrees down, orthographic, everything as simple solids at true size. `view`
+// may name a rectangle of the map (metres) to look at more closely.
+void render_oblique(const wb::Snapshot& snap, const ViewOptions& view, Image& out);
 
 bool write_png(const char* path, const Image& img);
 // Tiles images (all the same size) into one sheet with `cols` columns.

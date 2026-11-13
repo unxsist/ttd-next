@@ -17,7 +17,9 @@
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
 #
 # Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
-# quarter turn counter-clockwise seen from above (1 = front faces east).
+# quarter turn counter-clockwise seen from above (1 = front faces east). Free-standing
+# objects may also carry a fine turn: in a map, rotation "q+f" is q quarter turns plus f
+# sixty-fourths of a quarter turn (docs/core/formats.md).
 #
 # The ids are the asset ids of art/export/ wherever such an asset exists (trees: the asset is
 # the "<id>_wood" mesh with its foliage part). Marked NO ASSET YET: nothing has been built.
@@ -111,6 +113,12 @@ object hedge_8m_b           nature height 2 edge_y asset hedge_8m_b_wood
 object haystack_a           nature height 4 radius 23
 object prop_village_wall_stone_8m prop height 1 edge
 object prop_village_fence_picket_8m prop height 1 edge
+object prop_village_wall_brick_8m prop height 1 edge
+object prop_village_gate    prop height 2 edge                 # 8 m of stone wall with a field gate in the middle
+object hedge_gap_8m         nature height 2 edge_y asset hedge_gap_8m_wood   # a hedge with a five-bar gate in it
+object rock_a               nature height 1 radius 5 water
+object rock_b               nature height 1 radius 5 water
+object rock_c               nature height 1 radius 5 water
 
 # ---- props -----------------------------------------------------------------
 object prop_life_well       prop height 3
@@ -127,6 +135,12 @@ object prop_life_woodpile   prop height 1
 object prop_life_water_trough prop height 1
 object prop_life_plough     prop height 1
 object prop_life_clothesline prop height 2
+object prop_life_wheelbarrow prop height 1
+object prop_life_carriage   prop height 2
+object log_pile_a           prop height 1
+object prop_rail_point_lever prop height 1
+object prop_rail_milepost   prop height 1
+object prop_rail_gradient_post prop height 1
 
 # ---- life (starting positions; the renderer animates them) ---------------------
 object animal_cow_a         life height 2
@@ -136,4 +150,25 @@ object animal_cow_b_brown   life height 1
 object animal_cow_c         life height 1
 object animal_sheep_a       life height 1
 object animal_sheep_b       life height 1
+object animal_cow_c_brown   life height 1
 object animal_horse_a       life height 2
+
+# ---- people (model-railway figures; free-standing, any position, any rotation) ---------
+# Standing figures face their front (-Y). The seated ones belong on a bench: their origin
+# goes on the ground under the bench's seat anchor. The walking ones are pose 1 of a set
+# the renderer plays in place (person_walk_man_a_1/2/3).
+object person_man_a         life height 2
+object person_man_b         life height 2
+object person_man_c         life height 2
+object person_woman_a       life height 2
+object person_woman_b       life height 2
+object person_woman_c       life height 2
+object person_child_a       life height 1
+object person_porter_a      life height 2
+object person_guard_a       life height 2
+object person_stationmaster_a life height 2
+object person_driver_a      life height 1
+object person_seated_a      life height 1
+object person_seated_b      life height 1
+object person_walk_man_a_1  life height 2
+object person_walk_woman_a_1 life height 2

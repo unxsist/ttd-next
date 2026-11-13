@@ -486,25 +486,35 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
         for (int p = 0; p < kPieceCount; ++p)
             if ((t.track & (1u << p)) != 0) ++pieces;
     }
-    WB_EXPECT_EQ(bridge_tiles, 9 + 5); // the viaduct and the river bridge
+    WB_EXPECT_EQ(bridge_tiles, 10 + 5); // the viaduct and the river bridge
     WB_EXPECT_EQ(tunnel_tiles, 9);
     WB_EXPECT(water_tiles > 150);
-    WB_EXPECT(pieces + bridge_tiles + tunnel_tiles >= 200);
+    WB_EXPECT(pieces + bridge_tiles + tunnel_tiles >= 200); // the loop, the station loops, two yard roads, a headshunt
     for (const Ground gk : {Ground::Grass, Ground::Meadow, Ground::Pasture, Ground::FieldCereal, Ground::FieldRapeseed, Ground::FieldRoots,
                             Ground::FieldPloughed, Ground::ForestFloor, Ground::RoadCobble, Ground::LaneDirt, Ground::Paving, Ground::Garden})
         WB_EXPECT(grounds[static_cast<int>(gk)] > 0);
     WB_EXPECT_EQ(w.stations.live_count(), 1);
     std::vector<PlatformRun> runs;
     w.station_runs(w.stations.at(0), runs);
-    WB_EXPECT_EQ(runs.size(), 3); // two platform tracks and the through siding
+    WB_EXPECT_EQ(runs.size(), 3); // two platform tracks and the goods loop
     WB_EXPECT_EQ(w.trains.live_count(), 2);
     WB_EXPECT(m.objects.live_count() > 1500);
     int buildings = 0;
     for (u32 i = 0; i < m.objects.slot_count(); ++i)
         if (m.objects.alive_at(i) && w.content->objects[m.objects.at(i).type].category == ObjCategory::Building) ++buildings;
-    WB_EXPECT(buildings >= 40 && buildings <= 60); // the village, the station, two farms and the mills
+    WB_EXPECT(buildings >= 50 && buildings <= 75); // the village, the station, three farms and the mills
     WB_EXPECT(m.backdrop.w == 57 && m.backdrop.cell_mm == 64000); // 1.5 km of land beyond every edge
     WB_EXPECT_EQ(w.cal.year, 1905);
+    // A place has people in it, and they do not all face the grid.
+    int people = 0;
+    int turned = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        if (w.content->objects[m.objects.at(i).type].id.rfind("person_", 0) == 0) ++people;
+        if (m.objects.at(i).fine != 0) ++turned;
+    }
+    WB_EXPECT(people >= 100);
+    WB_EXPECT(turned >= 200);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

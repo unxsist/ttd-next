@@ -52,7 +52,7 @@ PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_
 WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_Glass")
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
-MATERIAL_REV = "wx7"       # bump when this script builds material instances differently
+MATERIAL_REV = "wx8"       # bump when this script builds material instances differently
 IMPORT_REV = "2"           # bump when it imports meshes differently (everything is imported again)
 # The static mesh subsystem does not exist in a commandlet; the older library does the same there.
 SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary

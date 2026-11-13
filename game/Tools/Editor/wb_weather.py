@@ -57,7 +57,7 @@ PACK = [
     ("WxK5", ("dust", "dust_h", "splash", "bird")),
     ("WxK6", ("oil", "stripe", "railrust", "verge")),
     ("WxK7", ("porous", "rvar", "detail", "on")),
-    ("WxK8", ("polish", "spare_a", "spare_b", "spare_c")),
+    ("WxK8", ("polish", "bright", "spare_b", "spare_c")),
 ]
 COLOURS = [("WxFadeTint", "fade_tint"), ("WxWashCol", "wash_col"), ("WxDustCol", "dust_col"), ("WxStreakCol", "streak_col"),
            ("WxUnderCol", "under_col"), ("WxEarthCol", "earth_col"), ("WxLowDustCol", "low_dust_col")]
@@ -103,7 +103,20 @@ def class_numbers(cls):
     k["low_dust_col"] = k["dust_col"] if k["dust_col"][0] > 0.15 else recipe()["defaults"]["dust_col"]
     k["detail"] = DETAIL.get(cls, 0.35)
     k["polish"] = POLISH.get(cls, 0.0)
-    k["spare_a"] = k["spare_b"] = k["spare_c"] = 0.0
+    k["bright"] = k["spare_b"] = k["spare_c"] = 0.0
+    k["on"] = 1.0
+    return k
+
+
+def rail_head_numbers():
+    """The running band of the rails (slots nosnow_steel_track*). The recipe does not weather it: it is polished by
+    every wheel. The engine only makes it read from far away (see "bright" in the shader)."""
+    k = class_numbers("matte")
+    for name, fields in PACK:
+        for f in fields:
+            k[f] = 0.0
+    k["damp_h"] = k["dust_h"] = 1.0
+    k["bright"] = 1.0
     k["on"] = 1.0
     return k
 
@@ -111,9 +124,12 @@ def class_numbers(cls):
 def class_parameters(slot_name, category):
     """(class, {vector parameter: rgba}) for a material instance. Unweathered slots get WxK7.a = 0."""
     cls = classify(slot_name, category)
-    if cls is None:
+    if slot_name.startswith("nosnow_steel_track"):
+        cls, k = "rail_head", rail_head_numbers()
+    elif cls is None:
         return None, {"WxK7": (0.0, 0.0, 0.0, 0.0)}
-    k = class_numbers(cls)
+    else:
+        k = class_numbers(cls)
     vectors = {name: tuple(float(k[f]) for f in fields) for name, fields in PACK}
     for name, field in COLOURS:
         vectors[name] = tuple(float(v) for v in k[field]) + (1.0,)
@@ -504,6 +520,18 @@ if (spinR > 0.0)
     C = lerp(C, float3(0.50, 0.50, 0.51), tread);
     R = lerp(R, 0.27, tread);
     Mt = lerp(Mt, 1.0, tread);
+}
+
+if (k_bright > 0.0)
+{
+    // The polished head of a rail. Close up it is what the asset made it: bright steel that mirrors the sky. From the
+    // gameplay camera a mirror 7 cm wide shows a patch of mid sky, darker than the sunlit ballast beside it, and the line
+    // of the railway goes dull exactly where the eye wants it to gleam. So as the head shrinks toward a pixel it turns
+    // into a pale satin strip, which takes the sun from every side.
+    float farHead = smoothstep(0.004, 0.022, pxm) * k_bright;
+    C = lerp(C, float3(0.86, 0.87, 0.90), 0.85 * farHead);
+    Mt = lerp(Mt, 0.35, farHead);
+    R = lerp(R, 0.42, farHead);
 }
 
 // ---------------------------------------------------------------- the engine's own: surface detail

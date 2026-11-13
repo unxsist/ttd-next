@@ -148,8 +148,21 @@ Plan World::plan(const Command& c) const {
     Plan p;
     const CmdResult r = validate(c);
     p.cost = r.cost;
-    p.cost_track = r.cost;
     p.id = r.id;
+    if (c.type == CmdType::BuyTrain) {
+        // What the money buys: seats, room for mail, and how long a platform it wants.
+        p.cost_vehicles = r.cost;
+        if (const Line* line = lines.get(static_cast<u32>(c.a[0])); line != nullptr && content != nullptr) {
+            for (const u16 v : line->consist) {
+                const VehicleType& vt = content->vehicles[v];
+                if (vt.cargo >= 0 && vt.cargo == content->passengers) p.info[0] += vt.capacity;
+                if (vt.cargo >= 0 && vt.cargo == content->mail) p.info[1] += vt.capacity;
+                p.info[2] += vt.length_mm;
+            }
+        }
+    } else {
+        p.cost_track = r.cost;
+    }
     if (c.company < kMaxCompanies) p.available = companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : companies[c.company].money;
     if (!r.ok()) {
         PlanProblem pr;

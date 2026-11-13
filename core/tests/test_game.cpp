@@ -372,6 +372,60 @@ WB_TEST(scripted_game_two_towns_and_a_river) {
     WB_EXPECT_EQ(resumed.companies[0].money, co.money);
 }
 
+WB_TEST(recorded_game_replays_from_its_text) {
+    const ContentPtr content = wbt::game_content();
+    // The same game as a log of commands on an empty world, as a front end would record it.
+    World w;
+    w.init(content, 64, 32, kLand, 3);
+    std::vector<Command> log;
+    w.log = &log;
+    WB_MUST(w, cmd::set_rules(1));
+    WB_MUST(w, cmd::create_town(10, 16, "Aston"));
+    WB_MUST(w, cmd::create_town(50, 16, "Beeby"));
+    const int house = content->find_object("house_terrace_a");
+    for (i32 k = 0; k < 16; ++k) {
+        WB_MUST(w, cmd::place_object(house, (6 + k % 8) * kTileMm + kHalfTileMm, (13 + 6 * (k / 8)) * kTileMm + kHalfTileMm, 0, k));
+        WB_MUST(w, cmd::place_object(house, (46 + k % 8) * kTileMm + kHalfTileMm, (13 + 6 * (k / 8)) * kTileMm + kHalfTileMm, 0, k));
+    }
+    const u32 a = WB_MUST(w, tool::platform(w.map, 6, 16, kAxisEW, 8)).id;
+    const u32 b = WB_MUST(w, tool::platform(w.map, 46, 16, kAxisEW, 8)).id;
+    tool::DragOptions opt;
+    WB_MUST(w, tool::drag_track(w.map, *content, tool::Node{28, 33}, tool::Node{92, 33}, opt));
+    const u32 depot = WB_MUST(w, tool::depot(w.map, 20, 17, kEdgeS)).id;
+    WB_MUST(w, tool::drag_track(w.map, *content, tool::Node{41, 34}, tool::Node{42, 33}, opt));
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("loco_tank_a"), content->find_vehicle("coach_a"), content->find_vehicle("coach_brake_a")}));
+    WB_MUST(w, cmd::buy_train(line, depot));
+    for (int i = 0; i < 6000; ++i) w.step();
+    WB_EXPECT(w.companies[0].total.income > 0);
+
+    Replay rp;
+    rp.width = 64;
+    rp.height = 32;
+    rp.base_level = kLand;
+    rp.seed = 3;
+    rp.commands = log;
+    rp.end_tick = 6000;
+    ReplayCheck end;
+    end.tick = 6000;
+    end.hash = w.hash();
+    rp.checks.push_back(end);
+    std::string text;
+    replay_write(rp, text);
+    WB_EXPECT(text.find("lay_track") != std::string::npos && text.find(" ext ") != std::string::npos);
+    Replay back;
+    std::string err;
+    WB_EXPECT(replay_parse(text, back, &err));
+    WB_EXPECT_EQ(back.commands.size(), log.size());
+    World again;
+    const bool same = replay_run(back, content, std::string_view(), again, &err); // checks the hash at the end
+    if (!same) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(same);
+    WB_EXPECT(again.hash() == w.hash());
+}
+
 WB_TEST(second_train_waits_for_the_block) {
     const ContentPtr content = wbt::game_content();
     Game g;

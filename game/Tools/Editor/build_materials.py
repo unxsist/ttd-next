@@ -173,6 +173,9 @@ float3 col = 0.0;
 float2 nrm = 0.0;        // normal detail in map axes (east, north)
 float3 orm = 0.0;
 float veg = 0.0;         // how much of this pixel is growing green (takes the seasonal grass tint)
+float crop = 0.0;        // how much is a worked field
+float2 rowDir = 0.0;     // which way its rows run (map axes), weighted
+float wmax = 0.0;        // the largest layer weight: below 1 at a border between two kinds of ground
 
 for (int L = 0; L < 4; L++)
 {
@@ -277,6 +280,19 @@ for (int L = 0; L < 4; L++)
         orm += o * wgt;
     }
     veg += isVeg * w;
+    crop += hasRows * w;
+    rowDir += ay * (hasRows * w);
+    wmax = max(wmax, w);
+}
+
+// ---- the marks of work: drill lines and tramlines in the crops, seen from far as faint bands
+if (crop > 0.01)
+{
+    float2 rd = normalize(rowDir + float2(1e-4, 0.0));
+    float across = dot(m, float2(-rd.y, rd.x));
+    float band = sin(across * (6.2832 / 3.2)) * 0.5 + sin(across * (6.2832 / 12.8) + 1.3) * 0.5;
+    float wander = fn.noise(m / 6.0) - 0.5;
+    col *= 1.0 + (band * 0.045 + wander * 0.05) * crop * saturate(px * 12.0);
 }
 
 // ---- growing things: tone patches, a slow warm and cool drift, the season's tint, drying out
@@ -298,6 +314,10 @@ float lum = dot(vegCol, float3(0.3, 0.55, 0.15));
 vegCol = lerp(vegCol, lum * float3(1.32, 1.12, 0.62), GrassDry * 0.55);
 float3 soilCol = col * (0.90 + 0.20 * mac1);
 col = lerp(soilCol, vegCol, veg);
+
+// ---- verges: along a border between two kinds of ground nobody mows or ploughs; ranker, darker growth
+float verge = saturate((1.0 - wmax) * 2.4) * saturate(1.0 - built) * (0.55 + 0.9 * fn.noise(m * 0.8 + 3.0));
+col = lerp(col, col * float3(0.70, 0.80, 0.62), verge * 0.55 * saturate(veg + crop));
 
 // ---- the water's edge: a strip of bank, darker where wet, the bed below
 float bankN = fn.noise(m * 0.63) - 0.5;

@@ -29,6 +29,7 @@ import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
 SAMPLES = int(ARGS.get("samples", 40))
+TAG = "mill" if ARGS.get("scene") == "mill" else "street"
 
 # id, x, y, rotation about Z (0 = street side toward -Y)
 STREET = [
@@ -37,19 +38,21 @@ STREET = [
     ("church_a", -4, 26, 0), ("shop_b", 56, 0, 0), ("school_a", 24, 22, 0), ("smithy_a", -34, 20, 0), ("farmhouse_a", 44, 22, 0),
     ("prop_village_market_stall_a", 30, -9, 12), ("prop_village_market_stall_b", 37, -9.5, -8),
 ]
-VIEWS = {"near": ((62.0, 85.0, 2.0, 30.0), (-20, -1, 3.0)), "far": ((215.0, 135.0, 2.4, 38.0), (4, 4, 3.0)), "near2": ((62.0, 85.0, 2.0, 30.0), (30, -3, 3.0))}
+VIEWS = {"near": ((62.0, 85.0, 2.0, 30.0), (-20, -1, 3.0)), "far": ((215.0, 135.0, 2.4, 38.0), (4, 4, 3.0)), "near2": ((62.0, 85.0, 2.0, 30.0), (30, -3, 3.0)),
+         "church": ((70.0, 85.0, 2.0, 30.0), (-4, 27, 8.0))}
+# --scene=mill: the windmill, the farm buildings and the boundary kit (weathered only)
+MILL = [("windmill_tower_a", 0, 0, 0), ("barn_a", -20, -6, 20), ("shed_cart_a", -20, 8, 90), ("farmhouse_a", 18, -8, -15),
+        ("prop_village_wall_stone_8m", 10, -14, 0), ("prop_village_wall_stone_corner", 14, -14, 0), ("prop_village_fence_picket_8m", 10, 6, 0), ("prop_village_gate", 2, -14, 0),
+        ("prop_village_wall_brick_8m", -8, -14, 0)]
+if ARGS.get("scene") == "mill":
+    STREET = MILL
+    VIEWS = {"near": ((80.0, 85.0, 2.0, 28.0), (0, -1, 9.0)), "far": ((230.0, 135.0, 2.0, 38.0), (0, 0, 6.0))}
 
 
 def ground():
     """A photographic ground from the shared library: rough grass, a cobbled street, worn earth verges and yards."""
     g = vg.Geo(1)
-    for ix in range(-10, 10):
-        for iy in range(-8, 10):
-            x0, y0 = ix * 16.0, iy * 16.0
-            if -10.6 < y0 + 8 < -3.9 and False:
-                continue
-            g.quad((x0, y0, 0.0), (x0 + 16, y0, 0.0), (x0 + 16, y0 + 16, 0.0), (x0, y0 + 16, 0.0), "m_review_grass" if (ix + iy) % 3 else "m_review_pasture",
-                   (1.0, 1.0, 1.0))
+    g.quad((-170, -140, 0.0), (170, -140, 0.0), (170, 170, 0.0), (-170, 170, 0.0), "m_review_pasture", (1.0, 1.0, 1.0))
     g.quad((-60, -10.6, 0.02), (76, -10.6, 0.02), (76, -4.1, 0.02), (-60, -4.1, 0.02), "m_cobble", (1.0, 1.0, 1.0))
     for (ya, yb) in ((-11.6, -10.6), (-4.1, -3.55)):
         g.quad((-60, ya, 0.012), (76, ya, 0.012), (76, yb, 0.012), (-60, yb, 0.012), "m_review_lane", (0.95, 0.95, 0.95))
@@ -92,14 +95,16 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"street: preview on {side.get('id')} failed: {e}")
     for v in views:
-        wb.gamecam(objs, wb.out(f"street_{v}_weathered.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
+        wb.gamecam(objs, wb.out(f"{TAG}_{v}_weathered.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
+    if "noclean" in ARGS:
+        return
     for (ob, side, path) in placed:
         try:
             preview.remove(ob)
         except Exception as e:  # noqa: BLE001
             print(f"street: remove on {side.get('id')} failed: {e}")
     for v in views:
-        wb.gamecam(objs, wb.out(f"street_{v}_clean.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
+        wb.gamecam(objs, wb.out(f"{TAG}_{v}_clean.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
 
 
 main()

@@ -14,8 +14,8 @@ import roof as rf
 import vg
 
 Z = np.array([0.0, 0.0, 1.0])
-STRIPES = {"red": (mats.srgb("#B5332A"), mats.srgb("#F0E8D6")), "green": (mats.srgb("#2F6B4A"), mats.srgb("#F0E8D6")), "blue": (mats.srgb("#2F4F7E"), mats.srgb("#F0E8D6")),
-           "ochre": (mats.srgb("#D09A2E"), mats.srgb("#F0E8D6"))}
+STRIPES = {"red": (mats.srgb("#8A3D33"), mats.srgb("#C9C0AB")), "green": (mats.srgb("#3F5A49"), mats.srgb("#C9C0AB")), "blue": (mats.srgb("#3F506B"), mats.srgb("#C9C0AB")),
+           "ochre": (mats.srgb("#A8843A"), mats.srgb("#C9C0AB"))}       # sun-faded canvas, never the colours of a toy
 PRODUCE = {"apple": mats.srgb("#B8342A"), "pear": mats.srgb("#A8B03A"), "cabbage": mats.srgb("#6E9A4A"), "orange": mats.srgb("#D9822B"), "potato": mats.srgb("#A8875A"),
            "loaf": mats.srgb("#C08A4A"), "plum": mats.srgb("#5A2E5E"), "turnip": mats.srgb("#D8CDB8")}
 

@@ -74,8 +74,18 @@ def lancet(g, w, h, rise, rng, lights=2, depth=0.24, hood=True, louvres=False, j
                 g.beam((p[0], depth - 0.035, p[1]), (q[0], depth - 0.035, q[1]), t * 0.9, 0.12, "m_ashlar_trim", DRESS, up=(0, 1, 0), ext=(0.0, 0.03))
         for x in xs:
             za = arch_z(x) - 0.03
-            if za > h + 0.35:
-                g.box((x - t * 0.4, depth - 0.09, h + (w / lights) * 0.55), (x + t * 0.4, depth + 0.02, za), "m_ashlar_trim", DRESS)
+            ro = min(w / lights * 0.3, 0.24)
+            zc = h + (w / lights) * 0.62 + ro * 0.6
+            if za - zc > ro * 0.9:
+                # a foiled circle in the spandrel: the plain Y of the first pass becomes geometric tracery
+                g.push(vg.frame((x, depth - 0.035, zc), (1, 0, 0), (0, 0, 1), (0, -1, 0)))
+                g.lathe([(ro - 0.07, -0.06), (ro, -0.06), (ro, 0.06), (ro - 0.07, 0.06), (ro - 0.07, -0.06)], 14, "m_ashlar_trim", DRESS, cap_ends=False)
+                for k in range(4):
+                    a = math.pi / 4 + k * math.pi / 2
+                    g.lathe([(0.0, -0.05), (0.028, -0.05), (0.028, 0.05), (0.0, 0.05)], 6, "m_ashlar_trim", DRESS, center=((ro - 0.07) * math.cos(a), (ro - 0.07) * math.sin(a), 0.0),
+                            cap_ends=False)
+                g.pop()
+                g.box((x - t * 0.4, depth - 0.09, zc + ro - 0.02), (x + t * 0.4, depth + 0.02, za), "m_ashlar_trim", DRESS)
     if hood:
         hood_mould(g, [(-w / 2 + s, h + dz) for s, dz in arch], 0.0, h)
     # the sill: a sloped stone
@@ -95,6 +105,8 @@ def buttress(g, w, stages, slope=0.45, slot="m_stone_ashlar", col=(0.97, 0.97, 0
         g.hexa([(-ww / 2 - 0.035, -d - 0.045, z1 - slope - 0.045), (ww / 2 + 0.035, -d - 0.045, z1 - slope - 0.045), (ww / 2 + 0.035, 0.1, z1 + 0.012), (-ww / 2 - 0.035, 0.1, z1 + 0.012),
                 (-ww / 2 - 0.035, -d - 0.045, z1 - slope + 0.04), (ww / 2 + 0.035, -d - 0.045, z1 - slope + 0.04), (ww / 2 + 0.035, 0.1, z1 + 0.095), (-ww / 2 - 0.035, 0.1, z1 + 0.095)],
                "m_ashlar_trim", DRESS)
+        g.beam((-ww / 2 - 0.035, -d - 0.035, z1 - slope - 0.085), (ww / 2 + 0.035, -d - 0.035, z1 - slope - 0.085), 0.07, 0.06, "m_ashlar_trim", DRESS, up=Z, bevel=True)
+        g.beam((-ww / 2 - 0.02, -d - 0.02, z1 - slope - 0.16), (ww / 2 + 0.02, -d - 0.02, z1 - slope - 0.16), 0.04, 0.05, "m_ashlar_trim", DRESS, up=Z)
         z0 = z1 - slope - 0.25
 
 
@@ -244,6 +256,16 @@ def build_church(seed=3):
     for wall_i in (1, 3):
         openings.append((tower.opening(wall_i, tw, 0.42, 7.3, 1.1, arch="point", rise=0.35, reveal=0.3), dict(w=0.42, h=1.1, rise=0.35, lights=1, hood=False, jewel=False)))
     tower.build(g, wall, zsplit=[2.0, 4.6, 9.9], uvoff=(uvo[0] + 0.3, 0), shade=shade, cell=6.0)
+    for wall_i in (0, 1, 2, 3):
+        g.push(tower.frame(wall_i, tw, 11.2))
+        g.box((-1.42, -0.075, 2.62), (1.42, 0.06, 2.72), "m_ashlar_trim", DRESS, bevel=True)          # the label over the pair
+        for sx in (-1, 1):
+            g.box((sx * 1.42 - 0.05, -0.075, 2.2), (sx * 1.42 + 0.05, 0.06, 2.62), "m_ashlar_trim", DRESS, bevel=True)
+            g.box((sx * 1.42 - 0.09, -0.085, 2.1), (sx * 1.42 + 0.09, 0.06, 2.2), "m_ashlar_trim", DRESS, bevel=True)
+        g.box((-0.09, -0.05, -0.14), (0.09, 0.08, 1.7), "m_ashlar_trim", DRESS, bevel=True)                 # the shaft between the lights
+        g.box((-0.13, -0.07, 1.7), (0.13, 0.08, 1.8), "m_ashlar_trim", DRESS, bevel=True)
+        g.box((-1.3, -0.075, -0.152), (1.3, 0.1, -0.045), "m_ashlar_trim", DRESS, bevel=True)               # one sill for both
+        g.pop()
     for z in (4.6, 9.9, 14.3):
         pt.band(g, tower, z, 0.16, 0.06, "m_ashlar_trim", DRESS)
     pt.band(g, tower, 0.75, 0.14, 0.09, "m_ashlar_trim", DRESS)

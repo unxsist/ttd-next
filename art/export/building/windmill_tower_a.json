@@ -59,13 +59,14 @@
    0.2278
   ]
  },
- "tris": 14508,
+ "tris": 16312,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
   "m_brick_lime",
   "m_timber",
   "m_paint",
+  "m_timber_bare",
   "m_iron",
   "nosnow_interior",
   "glass_window",
@@ -74,8 +75,8 @@
   "m_matte"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 27657672,
+ "textures": 18,
+ "bytes": 33304172,
  "problems": [],
  "notes": "Tower mill: whitewashed tapering tower on a tarred plinth, boarded ogee cap, reefing gallery. The cap is fixed, facing the street (-Y). Two rotor parts: windmill_tower_a_sails (about 22 m across; spins about the windshaft axis given in the part, tilted 8 degrees up toward -Y; it SWEEPS OUTSIDE the 2 x 2 footprint: the tips reach x = +/-11 m, about 3 m beyond the tile block on each side, and pass 3.7 m above the ground at their lowest) and windmill_tower_a_fantail (spins about X). Anchor: door. Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -83,11 +84,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 20.1,
-  "coverage": 0.271,
-  "area_m2": 705.51,
-  "borrowed_faces": 144,
-  "seconds": 4.3,
+  "px_per_m": 20.4,
+  "coverage": 0.272,
+  "area_m2": 686.84,
+  "borrowed_faces": 318,
+  "seconds": 4.8,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -100,10 +101,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.279,
-   0.027,
-   0.198,
-   0.396
+   0.263,
+   0.03,
+   0.177,
+   0.397
   ]
  },
  "footprint_m": [

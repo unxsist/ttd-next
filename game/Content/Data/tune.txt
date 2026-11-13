@@ -10,7 +10,7 @@ sun.elev.spring = 29
 sun.elev.summer = 43
 sun.elev.autumn = 23
 sun.elev.winter = 15
-sun.color.spring = 1.0, 0.80, 0.55
+sun.color.spring = 1.0, 0.78, 0.52
 sun.color.summer = 1.0, 0.90, 0.74
 sun.color.autumn = 1.0, 0.76, 0.50
 sun.color.winter = 1.0, 0.80, 0.62
@@ -21,8 +21,8 @@ sky.tint.autumn = 1.0, 0.95, 0.92
 sky.tint.winter = 0.90, 0.95, 1.0
 
 # ---- air
-haze.amount = 1.9
-haze.lum = 0.12
+haze.amount = 2.3
+haze.lum = 0.13
 haze.max = 0.55
 haze.color.spring = 1.0, 0.85, 0.64
 haze.color.summer = 0.96, 0.92, 0.82
@@ -30,20 +30,21 @@ haze.color.autumn = 1.0, 0.80, 0.56
 haze.color.winter = 0.86, 0.90, 0.98
 
 # ---- camera and grade: natural colour, as a good camera records it
-exposure = -1.3
+exposure = -1.2
 exposure.winter = -0.95
-grade.saturation = 0.90
-grade.contrast = 1.05
+grade.saturation = 0.80
+grade.contrast = 1.06
 bloom = 0.35
+cloud.shadow.strength = 0.85
 
 # ---- growing things: the flock-green textures pulled toward real grass and leaf
-grass.spring = 0.86, 0.87, 0.74
-grass.summer = 0.80, 0.84, 0.68
-grass.autumn = 0.92, 0.84, 0.60
-grass.winter = 0.84, 0.80, 0.66
-foliage.spring = 0.90, 0.92, 0.80
-foliage2.spring = 0.86, 0.94, 0.76
-foliage.summer = 0.74, 0.82, 0.66
-foliage2.summer = 0.70, 0.82, 0.62
+grass.spring = 0.80, 0.80, 0.66
+grass.summer = 0.74, 0.77, 0.60
+grass.autumn = 0.86, 0.78, 0.54
+grass.winter = 0.80, 0.76, 0.62
+foliage.spring = 0.82, 0.84, 0.72
+foliage2.spring = 0.78, 0.86, 0.68
+foliage.summer = 0.68, 0.74, 0.58
+foliage2.summer = 0.64, 0.74, 0.54
 foliage.autumn = 1.55, 0.86, 0.32
 foliage2.autumn = 1.85, 1.22, 0.30

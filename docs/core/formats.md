@@ -51,13 +51,18 @@ platform <station> x y ns|ew length none|a|b|ab
 line "Name" <speed limit mm/s>  # lines are numbered from 1
 stop <line> <station> <track, 0 = any> <dwell ticks>
 train <line or 0> x y surface|bridge|tunnel <piece> fwd|rev <head offset mm> <vehicle ids, front first>
-object <id> <x mm> <y mm> <rotation> <variant>
+object <id> <x mm> <y mm> <rotation> <variant>   # rotation: quarter turns 0..3, or q+f (see below)
 backdrop <cell mm> <origin x mm> <origin y mm> <width> <height>
 r 52 55 61 ...                  # heights in decimetres, north row first
 backdropcover
 r gggcccfff...                  # ground codes (w = water)
 end
 ```
+
+An object's rotation is a number of quarter turns counter-clockwise (0 = the front faces
+south). A free-standing object (no footprint, not an edge object) may turn freely: `q+f` means
+`q` quarter turns plus `f` sixty-fourths of a quarter turn (1..63), so `1+32` is 135 degrees.
+In a snapshot both share the one rotation byte (`q | f << 2`).
 
 Under water the `ground` grid shows `s`; the `water` lines make the tiles water. A map holds a
 starting state: trains are written where they stand, not what they were doing.

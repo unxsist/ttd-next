@@ -98,7 +98,11 @@ Corner `(x, y)` is the south-west corner of tile `(x, y)`; a map of W x H tiles 
 **Rotation of map objects** (`MapObject::rot`): quarter turns counter-clockwise seen from above.
 At 0 the asset's front (Blender -Y, see `docs/art/asset-contract.md`) faces south; 1 east,
 2 north, 3 west. So yaw = `rot * 90` degrees counter-clockwise about +z, applied to an asset
-whose front is -y. Edge objects (hedges, fences, walls; registry flag `kObjEdge`): `rot` 0 or 2
+whose front is -y. Free-standing objects (no footprint, not an edge object) also carry
+`MapObject::fine`: 0..63 sixty-fourths of a quarter turn more, so people, carts and animals
+need not line up with the grid. **`wb::present::object_yaw_deg(object, type)`
+(`wb/present/object.h`) returns the whole yaw in degrees**, counter-clockwise, including the
+edge-object rule below: use it rather than `rot` alone. Edge objects (hedges, fences, walls; registry flag `kObjEdge`): `rot` 0 or 2
 means the object **runs east-west**, 1 or 3 north-south. The registry says which way the *asset*
 runs at rest: flag `kObjEdgeAssetY` set = along its Y axis (hedges), clear = along its X axis
 (walls, fences). Yaw for an edge object = `rot * 90` plus 90 if `kObjEdgeAssetY` is set.
@@ -225,7 +229,7 @@ Station platforms: a station tile has one straight piece of track. A platform is
 is a siding that trains stop on.
 
 `MapObject`: `type` (index into `Content::objects`; `ObjectType::asset` is the mesh id), `x_mm`,
-`y_mm`, `rot` (section 3), `variant` (a random seed for visual variation). Put it at
+`y_mm`, `rot` and `fine` (section 3), `variant` (a random seed for visual variation). Put it at
 `terrain.height(x, y)`. For objects with a footprint (`fp_w`, `fp_h` in tiles at rotation 0) the
 position is the centre of the footprint, and the tiles under it are level. Three special cases
 in the registry: `footbridge_a` sits at the midpoint between the two tracks it spans,

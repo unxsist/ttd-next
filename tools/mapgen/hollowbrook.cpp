@@ -808,6 +808,9 @@ int main(int argc, char** argv) {
             }
         }
     }
+    // The ford: a gravel shoal across the river with its top exactly at the water's surface.
+    for (int y = 38; y <= 40; ++y)
+        for (int x = 44; x <= 45; ++x) g.fix(x, y, kWaterLow);
     // Water: the bed, and a bank one level above the water (unless the railway already decided).
     for (int y = 0; y <= kH; ++y)
         for (int x = 0; x <= kW; ++x) {
@@ -1036,7 +1039,7 @@ int main(int argc, char** argv) {
     g.path(Ground::LaneDirt, {{12, 8}, {12, 11}, {11, 11}, {11, 14}, {9, 14}});           // to the field pond
     g.path(Ground::LaneDirt, {{32, 31}, {31, 31}, {31, 32}});                             // to the mill house
     g.path(Ground::LaneDirt, {{43, 20}, {43, 26}, {44, 26}, {44, 36}});                   // Ford Lane ...
-    g.path(Ground::LaneDirt, {{44, 40}, {44, 43}, {41, 43}});                             // ... and up from the ford to Home Farm
+    g.path(Ground::LaneDirt, {{44, 41}, {44, 43}, {41, 43}});                             // ... and up from the ford to Home Farm
     g.ground(36, 43, 40, 43, Ground::Gravel);                                             // Home Farm's yard
     g.ground(38, 44, 39, 44, Ground::Gravel);
     g.path(Ground::LaneDirt, {{43, 21}, {47, 21}, {47, 22}, {51, 22}, {51, 21}, {63, 21}}); // the east lane, over the line at (52, 21)
@@ -1057,7 +1060,7 @@ int main(int argc, char** argv) {
         }
         g.path(Ground::LaneDirt, {{33, y1 + 1}, {33, 43}, {35, 43}});
     }
-    g.ground(44, 37, 44, 39, Ground::Sand); // the ford: a gravel shoal just at the surface
+    g.ground(44, 37, 44, 40, Ground::Sand); // the ford: a gravel shoal just at the surface
 
     // ---- 7. Buildings ------------------------------------------------------------------
     for (const Bld& b : kBuildings) g.building(b.id, b.x, b.y, b.rot);
@@ -1416,8 +1419,8 @@ int main(int argc, char** argv) {
     // The weir: a rough line of stone across the neck of the pond. Stepping stones at the ford.
     for (double y = 33.4 * 8.0; y < 38.7 * 8.0; y += 1.15)
         g.place_yaw(g.rng.below(3) == 0 ? "rock_b" : (g.rng.below(2) != 0 ? "rock_a" : "rock_c"), 232.0 + (g.rng.below(100) - 50) / 90.0, y, g.any_yaw(), 0.3);
-    for (double y = 37.0 * 8.0 + 0.6; y < 40.0 * 8.0; y += 1.25) g.place_yaw(g.rng.below(2) != 0 ? "rock_a" : "rock_c", 352.9 + (g.rng.below(100) - 50) / 160.0, y, g.any_yaw(), 0.3);
-    g.set("person_child_a", 353.0, 306.0, 0);  // a boy crossing on the stones
+    for (double y = 37.0 * 8.0 + 3.0; y < 41.0 * 8.0 - 3.0; y += 1.25) g.place_yaw(g.rng.below(2) != 0 ? "rock_a" : "rock_c", 352.9 + (g.rng.below(100) - 50) / 160.0, y, g.any_yaw(), 0.3);
+    g.set("person_child_a", 353.6, 312.0, 0);  // a boy crossing on the stones
     // A few outcrops on the steep ground.
     for (const auto& rk : {std::pair<double, double>{392.0, 96.0}, {396.5, 99.0}, {470.0, 300.0}, {474.0, 297.0}, {96.0, 150.0}, {356.0, 428.0}, {360.5, 431.0}, {32.0, 420.0}})
         for (int k = 0; k < 4; ++k) g.strew(k == 0 ? "rock_b" : (k == 1 ? "rock_a" : "rock_c"), rk.first + g.rng.below(40) / 10.0, rk.second + g.rng.below(40) / 10.0, g.any_yaw(), 0.5);

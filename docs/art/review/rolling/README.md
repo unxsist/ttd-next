@@ -56,7 +56,8 @@ What is still between them, in order of how much it matters:
 
 `family.py` places every vehicle by its length over couplers and every wheelset, bogie and rod by the sidecar's numbers
 and formulas, exactly as the first pass did, now through `stage.py`. Express 84.10 m over couplers, goods 39.00 m: the
-same as before.
+same as before. The two close frames are rendered with `--light`: only the first four vehicles and the track near them
+are built, since their cameras see nothing else (the full scene took six minutes a frame on a busy the build PC).
 
 ## Verdicts
 

@@ -23,9 +23,37 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7529432,
+ "bytes": 7207132,
  "problems": [],
  "notes": "One sleeper with its two chairs and keys. Origin at the sleeper's centre in plan, z = 0 at the terrain surface (sleeper top at z = sleeper_top). Lies across the track: its length along X.",
+ "wmask": {
+  "file": "track_sleeper_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 93.3,
+  "coverage": 0.376,
+  "area_m2": 2.83,
+  "borrowed_faces": 0,
+  "seconds": 0.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.451,
+   0.191,
+   0.152,
+   0.546
+  ]
+ },
  "sleeper_length": 2.6,
  "sleeper_width": 0.25,
  "sleeper_top": 0.26,

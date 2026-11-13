@@ -252,7 +252,111 @@ def restore_and_preview():
     log("weathering preview rendered (not exported)")
 
 
+def photo_ground(z=0.0, size=400.0, name="grass_flock_a"):
+    """A review ground from the shared library's meadow photograph (wb.gamecam's own ground is a procedural green)."""
+    d = os.path.join(kit.WORLD, name)
+    g = shapes.from_arrays("_photo_ground", [(-size / 2, -size / 2, z), (size / 2, -size / 2, z), (size / 2, size / 2, z), (-size / 2, size / 2, z)], [(0, 1, 2, 3)],
+                           [(0, 0), (size / 7.2026, 0), (size / 7.2026, size / 7.2026), (0, size / 7.2026)], smooth=False)
+    m = bpy.data.materials.new("_photo_ground")
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    b.inputs["Roughness"].default_value = 0.9
+    if os.path.exists(os.path.join(d, "albedo.png")):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(os.path.join(d, "albedo.png"), check_existing=True)
+        nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+        if os.path.exists(os.path.join(d, "normal.png")):
+            n = nt.nodes.new("ShaderNodeTexImage")
+            n.image = bpy.data.images.load(os.path.join(d, "normal.png"), check_existing=True)
+            n.image.colorspace_settings.name = "Non-Color"
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nt.links.new(n.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+    else:
+        b.inputs["Base Color"].default_value = (0.16, 0.22, 0.07, 1)
+    g.data.materials.clear()
+    g.data.materials.append(m)
+    return g
+
+
+def review_exported():
+    """--only=shoot: the review frames from the EXPORTED build. Loads the .glb files and their weathering masks back from %TTD_EXPORT%, lays a 24 m
+    run of mixed panels with a turnout's dressing and a siding stub, and renders it clean and under the weathering preview (the engine's shared
+    layer as Blender shows it), on a photographic ground with the neutral colour look, from the macro, near and far cameras."""
+    import json
+    sys.path.insert(0, os.path.join(HERE, ".."))
+    from weather import assets, preview
+    lib.reset()
+    root = wb.export_dir()
+    loaded = {}
+
+    def load(asset_id):
+        if asset_id not in loaded:
+            with open(os.path.join(root, "track", asset_id + ".json")) as f:
+                side = json.load(f)
+            ob = assets.import_glb(os.path.join(root, "track", asset_id + ".glb"), asset_id)
+            if "wmask" in side:
+                side["wmask"]["path"] = os.path.join(root, "track", side["wmask"]["file"])
+                i = side["wmask"].get("texcoord", len(ob.data.uv_layers) - 1)
+                if 0 <= i < len(ob.data.uv_layers):
+                    ob.data.uv_layers[i].name = "wmask"
+            ob.hide_render = ob.hide_viewport = True
+            loaded[asset_id] = (ob, side)
+        return loaded[asset_id]
+
+    placed = []          # (object, sidecar)
+
+    def put(asset_id, at=(0, 0, 0), rz=0.0, mirror=False):
+        ob, side = load(asset_id)
+        d = shapes.duplicate(ob, f"x_{asset_id}_{len(placed)}")
+        d.hide_render = d.hide_viewport = False
+        m = Matrix.Translation(Vector(at)) @ Matrix.Rotation(math.radians(rz), 4, "Z")
+        if mirror:
+            m = m @ Matrix.Scale(-1.0, 4, (1, 0, 0))
+        d.matrix_world = m
+        placed.append((d, side))
+        return d
+
+    order = ["a", "b", "a", "c", "b", "a", "b", "b", "c", "a", "b", "a"]
+    for i, k in enumerate(order):
+        put("track_panel_" + k, (0, 2.0 * i, 0))
+    toe = 6.0 + 2.0 / 3.0                                   # midway between two timbers
+    put("track_point_blades", (0, toe, 0))
+    nose_y = toe + 4.6
+    put("track_frog_26", (wb.GAUGE / 2, nose_y, 0), -13.0)
+    put("track_check_rail_2m", (0, nose_y - 1.0, 0))
+    have_siding = os.path.exists(os.path.join(root, "track", "track_panel_siding_2m.glb"))
+    a26 = math.radians(26.0)
+    for i in range(4):                                       # the diverging road: a siding leaving at 26 degrees
+        s0 = 1.9 + 2.0 * i
+        put("track_panel_siding_2m" if have_siding else "track_panel_b", (wb.GAUGE / 2 + 0.75 + s0 * math.sin(a26), nose_y + s0 * math.cos(a26), -0.002), -26.0)
+    bpy.context.view_layer.update()
+    objs = [d for d, _ in placed]
+    turn = 65.0
+    m = rotate_all(objs, turn, (0, 12, 0))
+    fig = figure(m @ Vector((-2.9, 9.5, 0)), turn + 150)
+    ground = photo_ground()
+    everything = objs + [fig, ground]
+    shots = (("macro", "macro", m @ Vector((0.5, 8.6, 0.3))), ("near", "near", m @ Vector((0.7, 10.0, 0.3))), ("far", "far", m @ Vector((1.0, 12.0, 0.3))))
+    clean_shots = shots[:2]          # the far frame only weathered: every GPU turn is shared with the other jobs
+    kw = dict(figure=False, ground=False, samples=SAMPLES, look="None")
+    for tag, shot, target in clean_shots:
+        wb.gamecam(everything, wb.out(f"export_{tag}_1_clean.jpg"), shot=shot, target=target, **kw)
+    for d, side in placed:
+        try:
+            preview.apply(d, age=float(side.get("age", 0.5)), damp=0.3, soot=0.5, category="track", mask=(side.get("wmask") or {}).get("path"), world=True)
+        except Exception as e:  # noqa: BLE001
+            log(f"weathering preview failed on {d.name}: {e!r}")
+    for tag, shot, target in shots:
+        wb.gamecam(everything, wb.out(f"export_{tag}_2_weathered.jpg"), shot=shot, target=target, **kw)
+    log("review frames from the exported build rendered")
+
+
 def main():
+    if "shoot" in ONLY:
+        review_exported()
+        return
     if "restore" in ONLY:
         restore_and_preview()
         return

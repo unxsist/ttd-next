@@ -52,6 +52,8 @@ Every track part runs along **+Y from y = 0**, is centred on **x = 0**, and has 
 | `track_panel_platforms_2m` | 2 m | Plain line with no shoulder on either side, for a track between two platforms |
 | `track_point_blades` | 3 m | A pair of switch blades with stretcher bars, drive rod and slide chairs. Origin at the toe |
 | `track_frog` | 2.9 m | A 16 degree common crossing with wing rails on four base plates. Origin at the nose |
+| `track_frog_26` | 2.2 m | **New (2026-11-13).** The same crossing at 26 degrees, for the simulation's turnout: gauge lines at +-13 degrees, wing rails 1.00 m back from the nose, vee 1.20 m forward, three base plates (one under the nose) |
+| `track_panel_siding_2m` | 2 m | **New (2026-11-13).** A yard or siding road: the plain line's geometry and ends (it tiles with every other panel) on the weedy ballast photograph, with old split silver sleepers and an unpolished, rusty rail head. Sidecar: `age` 0.85, `traffic` 0.3 |
 | `track_check_rail_2m` | 2 m | One check rail with flared ends, inside the left running rail |
 
 All 2 m and 8 m parts **tile with each other in any order**: they share one bed cross-section, their end rows carry the same
@@ -79,47 +81,58 @@ if you want it.
 
 ## Materials, textures and vertex colour
 
-| Slot | On | Texture set | Notes |
-|---|---|---|---|
-| `m_track_ballast` | the bed, the level crossing's ramps | `track_ballast_bc / _n / _orm`, 1024, tiles every 2 m (UV 1 = 2 m) | |
-| `m_track_trim` | sleepers, chairs, rails, junction ironwork | `track_trim_bc / _n / _orm`, 2048, a 4 x 4 m sheet at 512 px/m | Horizontal strips: sleeper timber, rail iron, neutral paint, polished steel, white paint, signal red, end grain, brick |
-| `m_rail_trim` | all `prop_rail_*` | `rail_trim_bc / _n / _orm`: the same sheet at 1024 | Same UV layout as `m_track_trim` |
-| `glass_rail_red`, `glass_rail_green` | the signal's spectacle glasses | none | |
-| `glass_rail_lamp` | the hut's window | none | |
-| `emit_rail_lamp` | the signal lamp's lens | none | base colour is the emission |
+| Slot | Weathering class | On | Texture set | Notes |
+|---|---|---|---|---|
+| `m_track_ballast` | `ballast` | the bed, the level crossing's ramps | `track_ballast_bc / _n / _orm`, 1024: the library photograph `ballast_fine` with its real height-derived normal. **UV 1 = 1 m** (it repeats twice along a 2 m panel) | Was a 2 m tile before 2026-11-13 |
+| `m_track_ballast_weedy` | `ballast` | the bed of `track_panel_siding_2m` | `track_ballast_weedy_bc / _n / _orm`, 1024: the library photograph `ballast_weedy`. UV 1 = 2 m | |
+| `m_track_trim` | `track_trim` | sleepers, chairs, rails, junction ironwork | `track_trim_bc / _n / _orm`, 2048, a 4 x 4 m sheet at 512 px/m | Strips: sleeper timber (the library photograph `sleeper_timber`, one sleeper face per band), rail iron, neutral paint, polished steel, white paint, signal red, end grain, brick |
+| `m_paint_rail`, `m_paint_iron_rail` | `paint_timber` | painted wood; painted ironwork of the lineside furniture | `rail_trim_bc / _n / _orm`: the same sheet at 1024 | |
+| `m_timber_rail` | `timber` | bare and creosoted wood of the furniture | same | |
+| `m_iron_rail` | `iron` | bare, rusting iron: rails of the buffer stop, ladder rungs, fence wire | same | |
+| `m_brass_rail` | `bright_metal` | brass: lamp tops, bezels, the crane's wheel and bands | same | |
+| `nosnow_steel_rail` | `steel_run` | steel polished by hands: the lever's grip | same | |
+| `m_brick_rail` | `brick` | the hut's chimney | same | |
+| `glass_rail_red`, `glass_rail_green`, `glass_rail_lamp` | `glass` | spectacle glasses, the hut's window | none | |
+| `emit_rail_lamp` | - | the signal lamp's lens | none | base colour is the emission |
 
+- **The lineside furniture's slots are named by weathering class since 2026-11-13** (before, every prop had the one slot
+  `m_rail_trim`). They all read the same texture set, so one prop has several slots and one set of images.
 - **The texture sets are identical in every file that uses them.** Each `.glb` embeds its own copy (the contract asks
-  for embedded textures), so import each set once and point every material instance at it. The image names inside the
-  files are the names in the table.
-- **ORM blue is used.** The polished rail head is the only metal: its strip has metallic = 1 and roughness 0.3. The
-  master material must read metallic from ORM.B, not assume 0.
-- **Vertex colour (COLOR_0) multiplies base colour** on every mesh: it is tint x baked ambient occlusion. The tint is
-  what makes one sleeper darker than the next and paints the lineside ironwork (the "paint" strip is neutral grey; black,
-  bottle green and signal red come from the vertex colour). Without it everything painted is grey.
-- The ballast repeats every 2 m along and across. It does not show in the review renders, but a world-space macro
-  variation in the ballast master material (a slow brightness and warmth noise over 10 to 30 m) would make long runs
-  richer. A detail normal for the closest shots would help too: see the README's verdict on the ballast.
-- The bed is real displaced geometry (about 3 cm grid) with about 110 loose facetted stones per 2 m lying on it, so the
-  ballast meets the sleepers and the grass in an irregular line. It needs no tessellation or parallax in the material.
+  for embedded textures), so import each set once and point every material instance at it.
+- **ORM blue is used.** The running band on the rail head is the only metal on the track: metallic = 1, roughness 0.2.
+  It is narrow on purpose: about 3.5 cm on the gauge side of the head, with the gauge corner; the rest of the head, the
+  web and the foot are rust-brown.
+- **Vertex colour (COLOR_0) multiplies base colour** on every mesh: it is tint x baked ambient occlusion. It carries
+  what one sleeper or chair has that the next has not, the cinder-dark foot of the shoulder, the oil blots of the
+  platform panels, and the paint colours of the furniture (the "paint" strip is neutral grey).
+- Every export has its weathering mask (`<id>_wmask.png`, UV layer `wmask`) from `wb.export_asset`; moving parts are
+  baked as `rotor`. Each sidecar carries a suggested `age`, and the track panels a suggested `traffic` for the stripe.
+- The bed is real displaced geometry (about 3 cm grid, following the photograph's height map) with about 240 loose
+  facetted stones per 2 m lying on it, most of them along the shoulders and against the sleepers.
 
 ## Weathering
 
-The look is "real and alive, never clean" (`docs/art/style-bible.md`, `docs/art/weathering.md`). For track the guide
-puts the centre stripe, the verge and the weeds on the ground side. The track meshes carry the following in their vertex
-colour (`kit.WEATHER`, on by default; `--noweather` builds the clean line of the first plan). All track parts must
-come from the same build: a stained panel next to a clean one shows a step in the ballast.
+The engine's shared layer (`docs/art/weathering.md`) weathers these meshes through their masks and slot classes. For
+track it adds, by the distance across the track and in world space so chained panels do not repeat: the oil and ash
+stripe down the four-foot (scaled by `traffic`), rust-brown ballast beside the rails, and the green earthy verge.
+**Those three are not in the meshes**, so nothing is applied twice.
 
-- the bed: uneven stone colour, a dark oil-and-ash stripe down the four-foot at open-line strength (about 45 % darker
-  on the centre line, 0.36 m wide, patchy), rust dust for about 10 cm either side of each rail, darker stone between
-  the rails, a damp green-brown band over the outer 0.35 m of the shoulder;
-- sleepers: oil-dark centres and rust under the chairs, a different amount on each;
-- rail sides, chairs and fishplates are rust-brown from their texture; the head is polished steel.
+What the meshes carry themselves, because the shared layer cannot know it:
 
-What the renderer has to add: grass and weeds along the shoulder (x = +-1.9 to 2.3) and in sidings; a
-heavier stripe where engines stand (multiply the bed's base colour toward black in the four-foot near stations,
-signals, sheds and water cranes); puddles in yards. **No asset of this area has a weathering mask (`<id>_wmask.png`,
-UV layer `wmask`) yet**: the tiling parts need a decision first, because a mask baked per panel must also repeat at the
-panel ends.
+- sleeper to sleeper: tone, splits, and replaced ones (`track_panel_b` has one new dark sleeper, `track_panel_c` one
+  bleached and deeply split, the 8 m panel two new and one old); every sleeper takes its faces from a different
+  sleeper of the photograph;
+- chairs dark with oil and brake dust, each a different amount; keys grey and oil-soaked; slide chairs at the points
+  black;
+- the foot of the shoulder (beyond x = 1.93) dark with cinders and ash, with dark loose cinders lying on it;
+- on `track_panel_platform_2m` and `track_panel_platforms_2m`: oil blots down the four-foot;
+- on `track_panel_siding_2m`: the weedy ballast, the old sleepers, the rusty running band.
+
+Suggested numbers in the sidecars: plain panels `age` 0.45, `traffic` 1.0; platform panels `traffic` 1.6; deck 1.3;
+siding `age` 0.85, `traffic` 0.3.
+
+What the renderer still has to add: grass and weeds as scattered plants along the shoulder (x = +-1.9 to 2.3) and
+between the sleepers of sidings; the cess outside the bed (x beyond 2.3) from the terrain material; puddles in yards.
 
 ## Junctions
 
@@ -144,7 +157,7 @@ The renderer draws a turnout from parts, because the geometry of the two roads i
 6. **Lever.** `prop_rail_point_lever` 2.87 m from the centre line, level with the toe + 0.03 m, front (-Y) toward the
    track: its rod then meets the blades' drive rod (`drive_rod_end` in the sidecar). The arm is its own mesh; see
    moving parts below.
-7. **Crossing.** `track_frog` with its origin at the point where the gauge faces of the two inner rails cross, +Y
+7. **Crossing.** `track_frog_26` (26 degrees, for the simulation's turnout) or `track_frog` (16 degrees) with its origin at the point where the gauge faces of the two inner rails cross, +Y
    along the bisector, away from the toe. It is built for 16 degrees between the two roads (gauge lines at +-8
    degrees). Its wing rails reach 1.30 m back from the nose and its vee 1.60 m forward; at another crossing angle
    the rail ends are off by `1.6 m x tan(difference / 2)`, about 3 cm per 2 degrees, which the meeting rail ends

@@ -42,11 +42,20 @@ cutwaters. Two 16 m spans and one of 8 m.
 The old arch, its pier now three pieces: the span down to the springing, 4 m shaft units (two sets of stones, every
 second pair turned, so the bond repeats only every 16 m) and a plinth that sits at the ground or the water line.
 
-### The weir
+### The weir (rebuilt the same evening: a glacis, not steps)
 
 ![the weir across the pond's neck](site_weir_01_game.jpg)
-![its stones, the review water switched off](site_weir_02_low_no_water.jpg)
-![the mill's sluice](site_weir_04_sluice.jpg)
+![the bank end: sill, glacis, wing wall, silt bar](site_weir_02_bank_end.jpg)
+![the glacis with the review water switched off](site_weir_03_glacis_no_water.jpg)
+![the mill's sluice](site_weir_05_sluice.jpg)
+
+The first version was three steps of dressed blocks: neater than the row of rocks it replaced and the same reading.
+A mill weir is a surface for water. Now: one worn stone sill a few centimetres under the pond, sagged, a stone lifted
+here and there; a long shallow glacis of pitched setts (the library's worn setts, 4.6 m at about 1 in 4), one
+continuous dished and settled surface with its UVs laid for the flow; a toe of rough set stones and a rubble apron
+under the lower water; rubble wing walls that rise out of the banks and sink back into them, copings shifted and one
+fallen, ferns in the joints; a bar of silt and shingle below one wall; the sluice as it was. The white water in
+these images is a review prop.
 
 ### The road bridge and the platform ends
 
@@ -58,12 +67,14 @@ second pair turned, so the bond repeats only every 16 m) and a plinth that sits 
 Mine and harsh. **None of this has been seen in Unreal**: the engine still lays the old viaduct until it switches
 to the kits, and the weir has never had the engine's water on it.
 
-- **The weir** is the piece I trust least. Its stones are now worn, wet and of many lengths, but they are still
-  dressed blocks in three straight steps, and the green slime on the risers is faint (vertex tints are soft, and a
-  tint cannot go brighter than its base). What makes a weir is the water: the glassy sheet over the crest, the white
-  bands at each step, the foam on the apron. That is the engine's, on slot `m_ashlar_wet`; here it is a glass prop
-  that proves nothing. Judge the weir again when the engine's water runs over it. Its wing walls are plain, and
-  they are made for banks one metre above each water: where the land is lower their backs show as bare ashlar.
+- **The weir** now reads as a weir from the game camera: one low wet slope with a bright lip, tied into both banks.
+  It is still unproven where it matters: the sheet, the streaks and the foam are the engine's, on the slots ending in
+  `_wet`, and what is shown here is my prop. The copings of the wing walls are still slabs more than stones; the
+  toe and the rubble apron lie under the lower water and were not seen through it; the silt bar's edge is a little
+  angular; four identical `weir_a` slots stand side by side, so the glacis's settling repeats every 8 m (it is
+  gentle, and the water will hide it). The shared weathering layer puts lichen on the wet slots because their names
+  match its paving and stone rules: those slots should not be weathered at all, which needs a rule in
+  `art/blender/weather/recipe.json` (not mine to edit).
 - **The low arch bridge** is the best thing here and is right for its site, but its stone is one even grey from end
   to end (the library's ashlar, the same tile everywhere); nothing grows on it or against it; the two end arches are
   half full of bank, which is what the map's ground does there and what the contract's rule expects, and it makes

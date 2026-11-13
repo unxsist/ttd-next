@@ -192,7 +192,11 @@ def main(argv):
     width = cols * step[0]
     shot = opt.get("shot")
     if shot is None:
-        dist = max(60.0, width / 40.0 * 150.0 * 1.12)
+        # the camera looks along the grid's diagonal, so the layout's width and depth both spread across the picture and up it:
+        # frame the whole grid (the "far" shot shows about 40 m across at 150 m)
+        span = (width + rows * step[1]) / math.sqrt(2.0)
+        need = max(span + 4.0, (span * math.sin(math.radians(40.0)) + 5.0) * 16.0 / 9.0)
+        dist = max(60.0, need / 40.0 * 150.0 * 1.05)
         shot = (dist, 135.0, 2.0, 40.0)
     path = wb.out(f"review_{label}.jpg")
     wb.gamecam(obs, path, shot=shot, figure=True, ground=True, samples=96, res=(2400, 1350), target=(0.0, 0.0, 0.5 if big else 1.2))

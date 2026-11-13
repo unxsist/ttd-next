@@ -16,6 +16,8 @@ public class Waybill : ModuleRules
 			"Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI", "RenderCore", "Renderer",
 			"MeshDescription", "StaticMeshDescription", "Slate", "SlateCore", "WaybillCore"
 		});
+		// [interface] The interface rasterises its own glyphs at quarter-pixel offsets (Ui/WbUiGlyphs.cpp).
+		AddEngineThirdPartyPrivateStaticDependencies(Target, "FreeType2", "UElibPNG", "zlib");   // FreeType needs the other two
 		// >>> rail (second engineer): the steam's sorted quads are one procedural mesh (WbSteam.cpp)
 		PublicDependencyModuleNames.Add("ProceduralMeshComponent");
 		// <<< rail

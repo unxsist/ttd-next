@@ -1,5 +1,5 @@
 /* Boot, global keys, and the capture switches used for the review images.
-   URL switches: ?theme=dark|light  &scale=75..150  &era=1905|1960|2040  &capture (still, no stored state)
+   URL switches: ?theme=dark|light  &scale=75..150  &era=1905|1960|2040  &capture (still, no stored state)  &bg=RRGGBB (flat background)
                  &open=vehicle:e3,lines,liveview:g7,...  &tool=track  &show=news,snack,why,tip,menu  &screen=menu|newgame|settings|pause|diagram */
 (function () {
   "use strict";
@@ -25,6 +25,10 @@
   Keys.on("F4", "UI scale up (prototype)", () => Stage.setUser(Stage.user + 5), "Prototype");
   Keys.on("F8", "Show sound events (prototype)", () => document.body.classList.toggle("show-sfx"), "Prototype");
   document.addEventListener("contextmenu", e => e.preventDefault());
+
+  /* &bg=808080: a flat colour instead of the game view and the live pictures, so that a capture can be compared
+     pixel for pixel with the engine's interface drawn over the same colour (tools/ui/ue_compare.py). */
+  if (q.get("bg")) { document.documentElement.classList.add("flat-bg"); document.getElementById("world").style.background = "#" + q.get("bg"); }
 
   /* What is on screen at the start. */
   const openList = (q.get("open") || (CAPTURE ? "" : "lines,vehicle:e3,liveview:g7")).split(",").filter(Boolean);

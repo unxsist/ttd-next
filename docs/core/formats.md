@@ -60,8 +60,9 @@ end
 ```
 
 An object's rotation is a number of quarter turns counter-clockwise (0 = the front faces
-south). A free-standing object (no footprint, not an edge object) may turn freely: `q+f` means
-`q` quarter turns plus `f` sixty-fourths of a quarter turn (1..63), so `1+32` is 135 degrees.
+south; for a hedge, fence or wall, 0 = it runs east-west). An object without a footprint may
+turn freely: `q+f` means `q` quarter turns plus `f` sixty-fourths of a quarter turn (1..63), so
+`1+32` is 135 degrees. Hedges, fences and walls may stand anywhere, not only on tile edges.
 In a snapshot both share the one rotation byte (`q | f << 2`).
 
 Under water the `ground` grid shows `s`; the `water` lines make the tiles water. A map holds a

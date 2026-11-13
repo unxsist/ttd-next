@@ -526,7 +526,8 @@ def build_glass(weathering):
     g = Graph(MAT, "M_Glass", tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
     i = asset_inputs(g)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    dark = g.custom("return lerp(C * 0.12, float3(0.015, 0.02, 0.028), 0.75);", [("C", i["col"])], F3, "DarkRoom")
+    # Darkness: how much of the pane is the dark room behind it (a window), against the glass's own colour (a lens).
+    dark = g.custom("return lerp(C * lerp(0.25, 0.12, D), float3(0.015, 0.02, 0.028), D);", [("C", i["col"]), ("D", g.scalar("Darkness", 0.75))], F3, "DarkRoom")
     w = wb_weather.call(g, weathering, dark, g.scalar("GlassRoughness", 0.06), g.const(0.0), vn)
     g.out(w, "BaseColor", MP.MP_BASE_COLOR)
     g.out(w, "Roughness", MP.MP_ROUGHNESS)

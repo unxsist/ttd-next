@@ -248,7 +248,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         scalars["MetallicScale"] = float(src.get("metal", 1.0 if "ORM" in textures else 0.0))
         scalars["OcclusionStrength"] = 1.0 if "ORM" in textures else 0.0
         if master_name == "M_Glass" and "rail_" in name:
-            scalars["Glow"] = 3.0              # signal and lamp lenses: lit from behind
+            scalars["Glow"] = 1.2              # signal and lamp lenses: coloured glass, lit from behind
+            scalars["Darkness"] = 0.25
         if master_name == "M_Foliage":
             evergreen = bool(sidecar.get("evergreen")) or any(w in low_id or w in name.lower() for w in EVERGREEN_WORDS)
             scalars["Evergreen"] = 1.0 if evergreen else 0.0

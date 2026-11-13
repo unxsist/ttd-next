@@ -1,0 +1,83 @@
+{
+ "id": "person_traveller_b",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.315,
+   -0.2334,
+   -0.012
+  ],
+  "max": [
+   0.2708,
+   0.3603,
+   1.6513
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2899,
+ "materials": [
+  "m_person_traveller_b"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 751212,
+ "problems": [],
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a woman in a green jacket and a long mauve skirt with a bag",
+ "height": 1.65,
+ "vat": {
+  "pos": "person_traveller_b_vat_pos.exr",
+  "nrm": "person_traveller_b_vat_nrm.png",
+  "verts": 1454,
+  "rows": 364,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3397,
+    -1.13,
+    -0.0386
+   ],
+   "max": [
+    0.3769,
+    0.5034,
+    1.9416
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 260,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.02,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 261,
+    "frames": 31,
+    "loop": true,
+    "stride_m": 1.1057,
+    "speed_mps": 1.07,
+    "foot_slide_cm_per_frame": {
+     "max": 0.066,
+     "mean": 0.006
+    }
+   },
+   {
+    "name": "step_up",
+    "row": 293,
+    "frames": 70,
+    "loop": false,
+    "advance_m": 0.4766,
+    "rise_m": 0.2859
+   }
+  ],
+  "exr_readback_error_m": 0.000488
+ }
+}

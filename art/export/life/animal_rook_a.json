@@ -1,0 +1,75 @@
+{
+ "id": "animal_rook_a",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4567,
+   -0.2881,
+   -0.0895
+  ],
+  "max": [
+   0.4557,
+   0.3605,
+   0.0942
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 900,
+ "materials": [
+  "m_animal_rook_a"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 173316,
+ "problems": [],
+ "notes": "Animated (vertex animation): a bird, faces -Y. In `fly` and `glide` the origin is the middle of the body: put it in the air and move it by stride_m per loop. In `perch` the origin is under its feet: put it on a ridge, a wire or a post. The .glb is frame 0 of `fly`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
+ "about": "a rook",
+ "wingspan": 0.92,
+ "vat": {
+  "pos": "animal_rook_a_vat_pos.exr",
+  "nrm": "animal_rook_a_vat_nrm.png",
+  "verts": 452,
+  "rows": 340,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.4735,
+    -0.2898,
+    -0.2479
+   ],
+   "max": [
+    0.4741,
+    0.395,
+    0.3312
+   ]
+  },
+  "clips": [
+   {
+    "name": "fly",
+    "row": 0,
+    "frames": 27,
+    "loop": true,
+    "stride_m": 8.1,
+    "speed_mps": 9.0
+   },
+   {
+    "name": "glide",
+    "row": 28,
+    "frames": 110,
+    "loop": true,
+    "stride_m": 29.7,
+    "speed_mps": 8.1
+   },
+   {
+    "name": "perch",
+    "row": 139,
+    "frames": 200,
+    "loop": true
+   }
+  ],
+  "exr_readback_error_m": 0.000122
+ }
+}

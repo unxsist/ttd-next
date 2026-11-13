@@ -5,27 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.629,
-   -0.2304,
-   -0.0122
+   -0.7278,
+   -0.4028,
+   -0.0127
   ],
   "max": [
-   0.4616,
-   0.192,
-   1.7374
+   0.2994,
+   0.1455,
+   1.7338
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2950,
+ "tris": 2980,
  "materials": [
   "m_person_porter_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 1006392,
+ "bytes": 821924,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a railway porter in a waistcoat with rolled sleeves and a peaked cap, one hand on his sack truck",
- "height": 1.73
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a railway porter in a waistcoat with rolled sleeves and a peaked cap, with his sack truck",
+ "height": 1.73,
+ "vat": {
+  "pos": "person_porter_a_vat_pos.exr",
+  "nrm": "person_porter_a_vat_nrm.png",
+  "verts": 1484,
+  "rows": 298,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.7278,
+    -1.0794,
+    -0.0127
+   ],
+   "max": [
+    0.3896,
+    0.5255,
+    1.7351
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 260,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.011,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "push",
+    "row": 261,
+    "frames": 36,
+    "loop": true,
+    "stride_m": 1.4317,
+    "speed_mps": 1.193,
+    "foot_slide_cm_per_frame": {
+     "max": 0.075,
+     "mean": 0.007
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

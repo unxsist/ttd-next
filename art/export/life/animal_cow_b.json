@@ -5,26 +5,80 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3763,
-   -1.1344,
-   -0.0205
+   -0.3809,
+   -1.0525,
+   -0.0198
   ],
   "max": [
-   0.3759,
-   1.3114,
-   1.403
+   0.4321,
+   1.3239,
+   1.3935
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2900,
+ "tris": 2950,
  "materials": [
   "m_animal_cow_b"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 878648,
+ "bytes": 729392,
  "problems": [],
- "notes": "Origin on the ground under the middle of the body; faces -Y. No moving parts.",
- "about": "a black-and-white cow grazing, head down"
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a black-and-white dairy cow, a grazer",
+ "vat": {
+  "pos": "animal_cow_b_vat_pos.exr",
+  "nrm": "animal_cow_b_vat_nrm.png",
+  "verts": 1475,
+  "rows": 509,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.6404,
+    -1.3667,
+    -0.0198
+   ],
+   "max": [
+    0.7807,
+    1.4328,
+    1.5504
+   ]
+  },
+  "clips": [
+   {
+    "name": "graze",
+    "row": 0,
+    "frames": 268,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 269,
+    "frames": 42,
+    "loop": true,
+    "stride_m": 1.36,
+    "speed_mps": 0.971,
+    "foot_slide_cm_per_frame": {
+     "max": 0.015,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "idle",
+    "row": 312,
+    "frames": 196,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.397,
+     "mean": 0.009
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000488
+ }
 }

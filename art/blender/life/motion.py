@@ -32,6 +32,11 @@ class Human:
         self.extra = list(extra_bones)
         self.reach_err = 0.0
         self.last = {}
+        self.pole0 = {}
+        for sd, e in ((1, "l"), (-1, "r")):          # which way the knee points at rest (a seated figure's goes up and forward)
+            a, c = J["ankle_" + e] - J["hip_" + e], J["knee_" + e] - J["hip_" + e]
+            perp = c - (c @ a) / (a @ a) * a
+            self.pole0[e] = perp / np.linalg.norm(perp) if np.linalg.norm(perp) > 0.03 else np.array([sd * 0.10, -1.0, 0.0])
 
     def solve(self, p):
         """One pose -> {bone: (R, t)} with p' = R @ p + t for rest-space points."""
@@ -79,7 +84,7 @@ class Human:
             hip = pel + Rp @ (J["hip_" + e] - J["pelvis"])
             lg = p.get("leg_" + e, {})
             ank = np.asarray(lg.get("ankle", J["ankle_" + e]), float)
-            pole = np.asarray(lg.get("pole", Rp @ np.array([sd * 0.10, -1.0, 0.0])), float)
+            pole = np.asarray(lg.get("pole", Rp @ self.pole0[e]), float)
             knee, ank2 = ik2(hip, ank, self.leg[e][0], self.leg[e][1], pole)
             self.reach_err = max(self.reach_err, float(np.linalg.norm(ank2 - ank)))
             Rt = align(Rp @ (J["knee_" + e] - J["hip_" + e]), knee - hip) @ Rp
@@ -126,11 +131,13 @@ class Human:
 
 WALKS = {
     # stance = share of the cycle a foot is on the ground; angles in degrees; lengths in metres for a standard adult (scaled by the figure)
-    "man": dict(stance=0.62, width=0.062, bob=0.019, shift=0.020, yaw=5.5, roll=3.0, lean=3.5, arm=21.0, elbow=10.0, toe_off=52.0, heel=19.0, clear=0.030, counter=1.7),
-    "woman": dict(stance=0.63, width=0.045, bob=0.014, shift=0.022, yaw=4.0, roll=4.2, lean=2.0, arm=11.0, elbow=14.0, toe_off=44.0, heel=14.0, clear=0.022, counter=1.3),
-    "child": dict(stance=0.58, width=0.055, bob=0.026, shift=0.018, yaw=7.0, roll=3.5, lean=5.0, arm=30.0, elbow=22.0, toe_off=58.0, heel=22.0, clear=0.045, counter=1.8),
-    "old": dict(stance=0.66, width=0.075, bob=0.012, shift=0.026, yaw=3.5, roll=2.5, lean=7.0, arm=10.0, elbow=16.0, toe_off=36.0, heel=10.0, clear=0.018, counter=1.2),
-    "run": dict(stance=0.38, width=0.040, bob=0.045, shift=0.010, yaw=9.0, roll=3.0, lean=11.0, arm=44.0, elbow=75.0, toe_off=62.0, heel=6.0, clear=0.16, counter=2.0),
+    "man": dict(stance=0.62, width=0.062, bob=0.019, shift=0.020, yaw=5.5, roll=3.0, lean=3.5, arm=21.0, elbow=10.0, toe_off=62.0, heel=19.0, clear=0.030, counter=1.7),
+    "woman": dict(stance=0.63, width=0.045, bob=0.014, shift=0.022, yaw=4.0, roll=4.2, lean=2.0, arm=11.0, elbow=14.0, toe_off=56.0, heel=14.0, clear=0.022, counter=1.3),
+    "child": dict(stance=0.58, width=0.055, bob=0.026, shift=0.018, yaw=7.0, roll=3.5, lean=5.0, arm=30.0, elbow=22.0, toe_off=64.0, heel=22.0, clear=0.045, counter=1.8),
+    "old": dict(stance=0.66, width=0.075, bob=0.012, shift=0.026, yaw=3.5, roll=2.5, lean=7.0, arm=10.0, elbow=16.0, toe_off=46.0, heel=10.0, clear=0.018, counter=1.2,
+                rise=0.6),
+    "run": dict(stance=0.38, width=0.040, bob=0.045, shift=0.010, yaw=9.0, roll=3.0, lean=11.0, arm=44.0, elbow=75.0, toe_off=62.0, heel=6.0, clear=0.16, counter=2.0,
+                lead=0.125, rise=1.0, sink=0.02, kick=0.0),
 }
 
 
@@ -142,7 +149,7 @@ def walk(H, n, stride, style="man", arms=None, seed=0, phase0=0.0, head_yaw=0.0,
     k = H.k
     S = W["stance"]
     J = H.J
-    y0 = -0.245 * stride                      # where the flat foot's ankle stands at heel strike, ahead of the hip
+    y0 = -W.get("lead", 0.205) * stride       # where the flat foot's ankle stands at heel strike, ahead of the hip
     heel_end, flat_end = 0.085, S * 0.50
     run = style == "run"
 
@@ -172,8 +179,11 @@ def walk(H, n, stride, style="man", arms=None, seed=0, phase0=0.0, head_yaw=0.0,
         As, _, ths = stance(S - 1e-6)
         Ae, _, the = stance(0.0)
         h = u * u * (3 - 2 * u)
-        y = As[1] + (Ae[1] - As[1]) * h + stride * (1 - S) * 0.55 * (u ** 3 - u ** 2)
-        z = As[2] + (Ae[2] - As[2]) * smooth(u * 1.15) + W["clear"] * k * math.sin(math.pi * u) ** 1.4 * (3.0 if run else 1.0)
+        m = stride * (1 - S)                     # the ground's speed, per unit of swing: the foot leaves the ground still moving with it
+        y = As[1] + (Ae[1] - As[1]) * h + m * (u - 2 * u * u + u ** 3) + m * 0.55 * (u ** 3 - u ** 2)
+        z = (As[2] + (Ae[2] - As[2]) * smooth(u * 1.15) + W["clear"] * k * math.sin(math.pi * u) ** 1.4 * (3.0 if run else 1.0)
+             + 0.022 * k * smooth(u * 7.0) * (1 - smooth((u - 0.6) / 0.4))
+             + W.get("kick", 0.045) * k * math.sin(math.pi * min(u / 0.55, 1.0)) ** 2)         # the heel comes up behind as the knee folds
         th = ths + (the - ths) * smooth(u ** 0.8)
         return np.array([x, y, z]), rot(lat, th)
 
@@ -183,7 +193,7 @@ def walk(H, n, stride, style="man", arms=None, seed=0, phase0=0.0, head_yaw=0.0,
         yaw = -W["yaw"] * c
         roll = -W["roll"] * math.sin(2 * math.pi * (u + 0.02))
         Rp = rz(yaw) @ ry(roll) @ rx(W["lean"])
-        off = np.array([W["shift"] * k * s_, 0.0, -drop - W["bob"] * k * math.cos(4 * math.pi * u - 0.75)])
+        off = np.array([W["shift"] * k * s_, 0.0, -drop])
         cy = W["counter"] * W["yaw"] * c
         p = {"pelvis_R": Rp, "pelvis_off": off,
              "spine": rz(cy * 0.45) @ ry(-roll * 0.55) @ rx(-W["lean"] * 0.25),
@@ -199,18 +209,28 @@ def walk(H, n, stride, style="man", arms=None, seed=0, phase0=0.0, head_yaw=0.0,
                 p["arm_" + e] = H.arm_down(sd, flex=sw, abduct=6.0 if style != "run" else 9.0, bend=W["elbow"] + max(sw, 0.0) * 0.55)
         return p
 
-    drop = 0.004 * k
-    for _ in range(4):
-        need = H.hip_reach([frame(f, drop) for f in range(n)])
-        if need <= 1e-5:
-            break
-        drop += need * 1.05
-    return [frame(f, drop) for f in range(n)]
+    # The pelvis rides on the legs: as high as the more stretched leg allows in every frame (up over the standing leg, down when both
+    # feet are on the ground, as a walking body does), eased so its path has no corners. `rise` is how much of that travel is used:
+    # the rest is taken up by knees that stay bent.
+    need = np.array([H.hip_reach([frame(f, 0.0)], margin=W.get("slack", 0.004) * k) for f in range(n)])
+    sm = need.copy()
+    for _ in range(max(1, round(n / 12))):
+        sm = 0.25 * np.roll(sm, 1) + 0.5 * sm + 0.25 * np.roll(sm, -1)
+    D = np.maximum(need, sm)
+    D = 0.25 * np.roll(D, 1) + 0.5 * D + 0.25 * np.roll(D, -1)
+    D = D + max(0.0, float((need - D).max()))
+    rise = W.get("rise", 1.0)
+    D = rise * D + (1 - rise) * D.max() + W.get("sink", 0.0) * k
+    poses = [frame(f, D[f]) for f in range(n)]
+    more = H.hip_reach(poses)
+    if more > 1e-5:
+        poses = [frame(f, D[f] + more * 1.05) for f in range(n)]
+    return poses
 
 
 # ---------------------------------------------------------------- standing
 
-def idle(H, n, seed=0, gesture=None, look=1.0, shifts=2, arms=None, restless=1.0, lean=0.5):
+def idle(H, n, seed=0, gesture=None, look=1.0, shifts=2, arms=None, restless=1.0, lean=0.5, side=None):
     """A standing loop that is never still: weight goes from leg to leg, the chest breathes, the head looks round, and once a loop
     a hand does something (gesture: "hat", "watch", "hip", "coat", "scratch", None). arms: per side a dict or fn(u) for a hand that holds."""
     r = np.random.RandomState(seed * 7 + 3)
@@ -221,6 +241,8 @@ def idle(H, n, seed=0, gesture=None, look=1.0, shifts=2, arms=None, restless=1.0
     breaths = max(1, round(n / 30 / 4.2))
     looks = [(r.uniform(0, 1), r.uniform(0.05, 0.09), r.uniform(0.06, 0.16), r.uniform(-34, 34) * look, r.uniform(-7, 9)) for _ in range(3)]
     g_at, g_side = r.uniform(0.15, 0.7), (1 if r.rand() < 0.35 else -1)
+    if side is not None:
+        g_side = side
     hold = {e: (r.uniform(4.0, 7.0), r.uniform(6.0, 16.0)) for e in "lr"}
 
     def weight(u):

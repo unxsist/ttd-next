@@ -5,27 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2449,
-   -0.4529,
-   -0.012
+   -0.3088,
+   -0.2447,
+   -0.0119
   ],
   "max": [
-   0.3367,
-   0.2276,
-   1.7911
+   0.3014,
+   0.1762,
+   1.7868
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2900,
  "materials": [
   "m_person_man_c"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 922176,
+ "bytes": 833528,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a young man in a cream linen jacket and a straw boater, a parcel under his arm",
- "height": 1.79
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a young man in a cream linen jacket and a straw boater, a parcel in his hand",
+ "height": 1.79,
+ "vat": {
+  "pos": "person_man_c_vat_pos.exr",
+  "nrm": "person_man_c_vat_nrm.png",
+  "verts": 1450,
+  "rows": 244,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3858,
+    -0.5761,
+    -0.0132
+   ],
+   "max": [
+    0.3819,
+    0.5822,
+    1.7929
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 210,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.022,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 211,
+    "frames": 32,
+    "loop": true,
+    "stride_m": 1.5717,
+    "speed_mps": 1.474,
+    "foot_slide_cm_per_frame": {
+     "max": 0.063,
+     "mean": 0.005
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

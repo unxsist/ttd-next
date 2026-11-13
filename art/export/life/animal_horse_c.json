@@ -1,0 +1,84 @@
+{
+ "id": "animal_horse_c",
+ "category": "life",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.45,
+   -1.0016,
+   -0.0199
+  ],
+  "max": [
+   0.5222,
+   1.3966,
+   1.6746
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2950,
+ "materials": [
+  "m_animal_horse_c"
+ ],
+ "vertex_color": false,
+ "textures": 3,
+ "bytes": 734112,
+ "problems": [],
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a grey farm horse at grass",
+ "vat": {
+  "pos": "animal_horse_c_vat_pos.exr",
+  "nrm": "animal_horse_c_vat_nrm.png",
+  "verts": 1477,
+  "rows": 518,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.5738,
+    -1.3812,
+    -0.0202
+   ],
+   "max": [
+    0.6443,
+    1.6916,
+    2.1123
+   ]
+  },
+  "clips": [
+   {
+    "name": "graze",
+    "row": 0,
+    "frames": 264,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.0,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "idle",
+    "row": 265,
+    "frames": 216,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.432,
+     "mean": 0.018
+    }
+   },
+   {
+    "name": "walk",
+    "row": 482,
+    "frames": 35,
+    "loop": true,
+    "stride_m": 1.6567,
+    "speed_mps": 1.42,
+    "foot_slide_cm_per_frame": {
+     "max": 0.106,
+     "mean": 0.003
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000488
+ }
+}

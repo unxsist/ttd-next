@@ -5,27 +5,89 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.3398,
-   -0.2446,
-   -0.0123
+   -0.3069,
+   -0.2345,
+   -0.0119
   ],
   "max": [
-   0.2451,
-   0.3818,
-   1.6472
+   0.2785,
+   0.3549,
+   1.6452
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2846,
+ "tris": 2899,
  "materials": [
   "m_person_woman_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 883664,
+ "bytes": 744024,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a woman in a long deep-blue skirt, a white blouse and a wide flowered hat, hands folded",
- "height": 1.64
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a woman in a long blue skirt, a white blouse and a wide flowered hat",
+ "height": 1.64,
+ "vat": {
+  "pos": "person_woman_a_vat_pos.exr",
+  "nrm": "person_woman_a_vat_nrm.png",
+  "verts": 1454,
+  "rows": 578,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3655,
+    -0.9401,
+    -0.0426
+   ],
+   "max": [
+    0.3361,
+    0.5135,
+    1.9299
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 250,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.016,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 251,
+    "frames": 32,
+    "loop": true,
+    "stride_m": 1.08,
+    "speed_mps": 1.013,
+    "foot_slide_cm_per_frame": {
+     "max": 0.073,
+     "mean": 0.006
+    }
+   },
+   {
+    "name": "talk",
+    "row": 284,
+    "frames": 220,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.018,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "step_up",
+    "row": 505,
+    "frames": 72,
+    "loop": false,
+    "advance_m": 0.4737,
+    "rise_m": 0.2842
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

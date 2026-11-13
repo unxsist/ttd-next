@@ -5,27 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2163,
-   -0.2329,
-   -0.012
+   -0.2734,
+   -0.208,
+   -0.0119
   ],
   "max": [
-   0.3532,
-   0.2592,
-   1.7579
+   0.2959,
+   0.1575,
+   1.7531
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2849,
+ "tris": 2900,
  "materials": [
   "m_person_stationmaster_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 871708,
+ "bytes": 694512,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "the stationmaster in a dark frock coat and a gold-banded cap, hands behind his back",
- "height": 1.75
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "the stationmaster in a dark frock coat and a gold-banded cap",
+ "height": 1.75,
+ "vat": {
+  "pos": "person_stationmaster_a_vat_pos.exr",
+  "nrm": "person_stationmaster_a_vat_nrm.png",
+  "verts": 1452,
+  "rows": 340,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3169,
+    -0.5086,
+    -0.0132
+   ],
+   "max": [
+    0.3118,
+    0.4827,
+    1.7639
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 300,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.018,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 301,
+    "frames": 38,
+    "loop": true,
+    "stride_m": 1.3142,
+    "speed_mps": 1.038,
+    "foot_slide_cm_per_frame": {
+     "max": 0.057,
+     "mean": 0.004
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

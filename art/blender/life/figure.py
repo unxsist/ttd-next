@@ -139,6 +139,22 @@ def head_fn(P):
     return d
 
 
+def face_paint(skin, hair):
+    """Skin with what a face shows from a few metres: the dark of the eyes, the brows in the hair's colour, the line of the mouth.
+    Head-local standard coordinates, like head_fn."""
+    sk, eye, brow, lip = INDEX[skin], INDEX["eye"], INDEX[hair], INDEX["lip"]
+
+    def fn(Q):
+        o = np.full(len(Q), sk, np.int32)
+        front = Q[:, 1] < -0.045
+        ax = np.abs(Q[:, 0])
+        o[front & (np.abs(ax - 0.031) < 0.018) & (np.abs(Q[:, 2] - 1.6275 + 0.12 * (ax - 0.031)) < 0.0045)] = brow
+        o[front & (((ax - 0.031) / 0.0125) ** 2 + ((Q[:, 2] - 1.6115) / 0.0062) ** 2 < 1.0)] = eye
+        o[front & (ax < 0.020) & (np.abs(Q[:, 2] - 1.5485 - 0.05 * ax) < 0.0042)] = lip
+        return o
+    return fn
+
+
 def hair_fn(kind, hatted=False):
     """short (men), full (a 1905 pompadour), bun (full with a knot on top), nape (full with a knot low at the back), plaits (a girl)."""
     def fn(P):
@@ -457,6 +473,16 @@ def build_person(spec, voxel=0.0045):
         if out.get("yoke"):    # a contrasting collar and front
             rules.append((lambda P: (P[:, 2] > 1.36 - 0.5 * np.abs(P[:, 0])) & (P[:, 1] < 0.03), out["yoke"]))
         F.local(torso_fn(B, 0.007), tl, th, paint_where(*rules, default=tp), frame=T, cloth=0.004)
+    if out.get("work_apron"):      # a leather or sacking apron over trousers: bib to the chest, skirt to the knees
+        def wapron(P, base=torso_fn(B, 0.016)):
+            d = base(P)
+            front = np.maximum(np.abs(P[:, 0]) - (0.105 + 0.07 * np.clip((1.20 - P[:, 2]) / 0.2, 0, 1)), P[:, 1] + 0.035)
+            d = np.maximum(np.maximum(d, front), P[:, 2] - 1.34)
+            skirt = sdf.box(P, (0, -0.118, 0.80), (0.175, 0.016, 0.26), 0.012)
+            return np.minimum(d, skirt)
+        F.skin = torso_skin(T, coat_tail=True)
+        F.local(wapron, tl, th, out["work_apron"], frame=T, cloth=0.004, bias=0.02)
+        F.skin = torso_skin(T, coat_tail=top in ("frock",))
     if out.get("shawl"):
         def shawl(P, base=torso_fn(B, 0.030)):
             d = base(P)
@@ -490,6 +516,15 @@ def build_person(spec, voxel=0.0045):
                 return np.maximum(d, hem - P[:, 2])
             lo_ = np.min([np.minimum(p[0], p[1]) for p in pts], 0) - 0.16
             hi_ = np.max([np.maximum(p[0], p[1]) for p in pts], 0) + 0.16
+
+            def seated_skin(P, hips=dict(hips), knees=dict(knees)):
+                ky = (knees[1][1] + knees[-1][1]) / 2
+                hy_ = (hips[1][1] + hips[-1][1]) / 2
+                a = _sm((hy_ - 0.10 - P[:, 1]) / 0.16)                    # pelvis -> thighs, forward of the hips
+                b = _sm((ky + 0.03 - P[:, 1]) / 0.10) * _sm((knees[1][2] - 0.02 - P[:, 2]) / 0.12)     # thighs -> shins, below the knees
+                sl = _sm((P[:, 0] + 0.06) / 0.12)
+                return {"pelvis": 1 - a, "thigh_l": a * (1 - b) * sl, "thigh_r": a * (1 - b) * (1 - sl), "shin_l": a * b * sl, "shin_r": a * b * (1 - sl)}
+            F.skin = seated_skin
             F.add(seated, lo_, hi_, lp, cloth=0.006)
         else:
             fn = skirt_fn(top=B["waist_z"] - 0.01, **sk)
@@ -528,8 +563,8 @@ def build_person(spec, voxel=0.0045):
                 (-0.08, -0.08, 1.40), (0.08, 0.09, ch + 0.005), col, frame=T)
     hb = ((-0.11, -0.13, 1.47), (0.11, 0.13, 1.74))
     F.skin = "head"
-    F.local(head_fn, *hb, skin, k=0.02, frame=Hd)
     hair = out.get("hair", "short" if sex == "m" else "nape")
+    F.local(head_fn, *hb, face_paint(skin, out.get("hair_paint", "hair_brown")), k=0.02, frame=Hd)
     if hair != "none":
         F.local(hair_fn(hair, bool(out.get("hat"))), (-0.12, -0.13, 1.33), (0.12, 0.17, 1.80), out.get("hair_paint", "hair_brown"), frame=Hd)
     hat = out.get("hat")
@@ -689,6 +724,7 @@ def build_person(spec, voxel=0.0045):
         J.update({"hip_" + e: hips[sd], "knee_" + e: knees[sd], "ankle_" + e: ankles[sd], "toe_" + e: np.array([*(ankles[sd] + fd * 0.19)[:2], 0.0]),
                   "heel_" + e: np.array([*(ankles[sd] - fd * 0.065)[:2], 0.0]), "shoulder_" + e: shoulders[sd], "elbow_" + e: elbows[sd], "wrist_" + e: wrists[sd],
                   "palm_" + e: hands[sd]})
+    J.update(info.pop("extra_joints", {}))          # grips of tools and the like, put there by extra_parts
     if "truck" in info:
         J["truck_axle"], J["truck_handle"] = info["truck"]["axle"], info["truck"]["handle"]
         info["truck_wheel_r"] = info["truck"]["wheel_r"] * s

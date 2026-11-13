@@ -5,27 +5,91 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.1516,
-   -0.1734,
+   -0.1773,
+   -0.2051,
    -0.012
   ],
   "max": [
-   0.2223,
-   0.1907,
-   1.2772
+   0.2017,
+   0.1605,
+   1.275
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2899,
  "materials": [
   "m_person_child_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 940072,
+ "bytes": 647804,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a girl of about eight in a blue dress with a white pinafore and a straw hat",
- "height": 1.26
+ "height": 1.26,
+ "vat": {
+  "pos": "person_child_a_vat_pos.exr",
+  "nrm": "person_child_a_vat_nrm.png",
+  "verts": 1454,
+  "rows": 292,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.2778,
+    -0.7076,
+    -0.0135
+   ],
+   "max": [
+    0.2452,
+    0.2813,
+    1.4928
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 190,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.025,
+     "mean": 0.001
+    }
+   },
+   {
+    "name": "walk",
+    "row": 191,
+    "frames": 24,
+    "loop": true,
+    "stride_m": 0.8923,
+    "speed_mps": 1.115,
+    "foot_slide_cm_per_frame": {
+     "max": 0.116,
+     "mean": 0.009
+    }
+   },
+   {
+    "name": "run",
+    "row": 216,
+    "frames": 18,
+    "loop": true,
+    "stride_m": 1.6061,
+    "speed_mps": 2.677,
+    "foot_slide_cm_per_frame": {
+     "max": 0.115,
+     "mean": 0.015
+    }
+   },
+   {
+    "name": "step_up",
+    "row": 235,
+    "frames": 56,
+    "loop": false,
+    "advance_m": 0.3569,
+    "rise_m": 0.2141
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

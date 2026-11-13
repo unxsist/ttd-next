@@ -5,27 +5,81 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.6047,
-   -0.236,
-   -0.0119
+   -0.3135,
+   -0.2306,
+   -0.012
   ],
   "max": [
-   0.2037,
-   0.1895,
-   2.0633
+   0.2492,
+   0.1537,
+   1.7736
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2950,
+ "tris": 2900,
  "materials": [
   "m_person_guard_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 883052,
+ "bytes": 675708,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a railway guard in a navy uniform with brass buttons, holding up a green flag",
- "height": 1.77
+ "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a railway guard in a navy uniform with his green flag",
+ "height": 1.77,
+ "vat": {
+  "pos": "person_guard_a_vat_pos.exr",
+  "nrm": "person_guard_a_vat_nrm.png",
+  "verts": 1454,
+  "rows": 427,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.896,
+    -0.7468,
+    -0.0135
+   ],
+   "max": [
+    0.5115,
+    0.5367,
+    2.5667
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 240,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.022,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "wave",
+    "row": 241,
+    "frames": 150,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.032,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 392,
+    "frames": 34,
+    "loop": true,
+    "stride_m": 1.4519,
+    "speed_mps": 1.281,
+    "foot_slide_cm_per_frame": {
+     "max": 0.067,
+     "mean": 0.005
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000977
+ }
 }

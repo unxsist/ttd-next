@@ -37,13 +37,13 @@ SUMMARY = {}
 T0 = time.time()
 
 # ---------------------------------------------------------------- the paints
-# name: (sRGB colour, roughness, metallic, wash). The palette of docs/art/style-bible.md: warm, a notch above reality,
-# full value range; satin on leather and painted metal, matte on cloth. `wash` scales how much the recess shading bites.
+# name: (sRGB colour, roughness, metallic, wash). Natural colours: the dyes, cloth and skin of 1905 as daylight shows them, nothing
+# brighter than the real thing (the bright reds and blues of the first pass read as paint); satin on leather and painted metal, matte on cloth. `wash` scales how much the recess shading bites.
 PAINT = {
     # people
-    "skin": ((0.84, 0.63, 0.50), 0.70, 0.0, 0.75),
-    "skin_fair": ((0.88, 0.70, 0.58), 0.70, 0.0, 0.75),
-    "skin_tan": ((0.74, 0.52, 0.38), 0.70, 0.0, 0.75),
+    "skin": ((0.78, 0.59, 0.48), 0.70, 0.0, 0.75),
+    "skin_fair": ((0.82, 0.66, 0.56), 0.70, 0.0, 0.75),
+    "skin_tan": ((0.68, 0.49, 0.37), 0.70, 0.0, 0.75),
     "hair_dark": ((0.17, 0.12, 0.09), 0.60, 0.0, 0.9),
     "hair_brown": ((0.33, 0.20, 0.11), 0.60, 0.0, 0.9),
     "hair_auburn": ((0.45, 0.22, 0.10), 0.60, 0.0, 0.9),
@@ -59,16 +59,16 @@ PAINT = {
     "khaki": ((0.50, 0.45, 0.30), 0.90, 0.0, 1.0),
     "cream": ((0.88, 0.82, 0.66), 0.88, 0.0, 1.0),
     "white": ((0.92, 0.91, 0.87), 0.85, 0.0, 1.0),
-    "ochre": ((0.76, 0.55, 0.20), 0.88, 0.0, 1.0),
-    "claret": ((0.52, 0.10, 0.15), 0.82, 0.0, 1.0),
+    "ochre": ((0.64, 0.49, 0.24), 0.88, 0.0, 1.0),
+    "claret": ((0.42, 0.11, 0.14), 0.82, 0.0, 1.0),
     "bottle": ((0.08, 0.29, 0.18), 0.82, 0.0, 1.0),
     "moss": ((0.30, 0.40, 0.24), 0.90, 0.0, 1.0),
     "grey_green": ((0.40, 0.48, 0.38), 0.90, 0.0, 1.0),
-    "dusty_blue": ((0.33, 0.46, 0.66), 0.88, 0.0, 1.0),
-    "deep_blue": ((0.15, 0.26, 0.54), 0.85, 0.0, 1.0),
-    "mauve": ((0.52, 0.36, 0.48), 0.88, 0.0, 1.0),
-    "rose": ((0.80, 0.50, 0.52), 0.88, 0.0, 1.0),
-    "red": ((0.74, 0.11, 0.09), 0.75, 0.0, 0.9),
+    "dusty_blue": ((0.35, 0.43, 0.54), 0.88, 0.0, 1.0),
+    "deep_blue": ((0.13, 0.19, 0.34), 0.85, 0.0, 1.0),
+    "mauve": ((0.47, 0.37, 0.44), 0.88, 0.0, 1.0),
+    "rose": ((0.68, 0.47, 0.46), 0.88, 0.0, 1.0),
+    "red": ((0.56, 0.12, 0.10), 0.75, 0.0, 0.9),
     "flag_green": ((0.07, 0.52, 0.20), 0.80, 0.0, 0.9),
     "straw": ((0.87, 0.72, 0.38), 0.90, 0.0, 1.0),
     "grey": ((0.50, 0.50, 0.50), 0.88, 0.0, 1.0),
@@ -122,6 +122,9 @@ PAINT = {
     "duck_green": ((0.05, 0.27, 0.16), 0.40, 0.0, 0.8),
     "beak": ((0.88, 0.60, 0.12), 0.50, 0.0, 0.9),
     "bird_dark": ((0.07, 0.07, 0.085), 0.70, 0.0, 0.5),
+    # faces (added after the first pass: new names go at the end, so the indices baked into older assets stay what they were)
+    "eye": ((0.12, 0.085, 0.07), 0.45, 0.0, 0.6),
+    "lip": ((0.60, 0.37, 0.34), 0.60, 0.0, 0.75),
 }
 NAMES = list(PAINT)
 INDEX = {n: i for i, n in enumerate(NAMES)}

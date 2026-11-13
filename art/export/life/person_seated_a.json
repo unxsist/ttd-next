@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 938956,
+ "bytes": 840800,
  "problems": [],
  "notes": "Animated seated figure: the origin is on the ground under the hips, the feet reach forward (-Y); place the origin seat_height below a seat anchor. The .glb is frame 0 of the first clip; clips as the vat block says.",
  "about": "a man in a flat cap sitting with a folded paper",

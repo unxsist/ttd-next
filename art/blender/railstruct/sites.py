@@ -241,7 +241,7 @@ def pond_scene():
                    ("film_wide", dict(shot=(150.0, 50.0, 5.6, 2.2), az=262.0, target=(0, 0.0, -3.0), tilt_shift=False)),
                    ("game", dict(shot=(170.0, 76.0, 2.0, 36.0), az=236.0, target=(0, 0.0, -3.0))),
                    ("near", dict(shot=(46.0, 70.0, 4.0, 14.0), az=250.0, target=(0, 9.0, -4.0), tilt_shift=False)),
-                   ("end", dict(shot=(60.0, 60.0, 4.0, 16.0), az=300.0, target=(0, 34.0, -2.0), tilt_shift=False))], **kw)
+                   ("end", dict(shot=(46.0, 60.0, 4.0, 13.0), az=243.0, target=(0, -35.0, -0.8), tilt_shift=False))], **kw)
 
 
 def river_scene():

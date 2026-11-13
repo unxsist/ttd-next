@@ -8,7 +8,7 @@ mesh plus that row of offsets. So this is also the check that the files say what
 ("Animated life") says they say. It prints, per asset, what it found: columns in range, frame 0 of the first clip equal to
 the rest mesh, the feet of every walk on the ground.
 
-The scene is a meadow with a path: people walking both ways, a group talking, people at work, a herd, a dog, hens, a duck
+The scene is a meadow (the review stage: real grass, an evening sun) with a path: people walking both ways, a group talking, people at work, a herd, a dog, hens, a duck
 and birds overhead, every one on its own clock. Frames go to work/play/<view>_NNN.jpg on the build PC (make the film there with
 ffmpeg); every sixth frame comes back in art/out/life/play/ for looking at.
 """
@@ -24,6 +24,7 @@ import bpy  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 import common as C  # noqa: E402
 from common import shapes, wb  # noqa: E402
+import stage  # noqa: E402
 
 EXPORT = os.path.join(wb.export_dir(), "life")
 ASSETS = {}
@@ -152,7 +153,8 @@ def cast():
           Actor("animal_cow_b_brown", "walk", (0.5, 12.0), 280.0, 9), Actor("animal_cow_c", "lie", (7.0, 11.5), 200.0, 30), Actor("animal_cow_c_brown", "lie", (11.0, 6.0), 60.0, 150),
           Actor("animal_cow_b", "walk", (13.0, 12.5), 100.0, 20), Actor("animal_cow_a", "graze", (4.0, 14.5), 330.0, 200)]
     a += [Actor("animal_sheep_a", "graze", (14.0, 1.0), 20.0, 0), Actor("animal_sheep_b", "graze", (15.5, 2.6), 200.0, 70), Actor("animal_sheep_a", "walk", (12.2, 3.0), 300.0, 5),
-          Actor("animal_sheep_b", "idle", (16.5, 0.2), 120.0, 40), Actor("animal_sheep_a", "trot", (18.5, 4.5), 250.0, 3), Actor("animal_sheep_b", "walk", (13.2, -0.4), 60.0, 12)]
+          Actor("animal_sheep_b", "idle", (16.5, 0.2), 120.0, 40), Actor("animal_sheep_a", "trot", (18.5, 4.5), 250.0, 3), Actor("animal_sheep_b", "walk", (13.2, -0.4), 60.0, 12),
+          Actor("animal_sheep_c", "lie", (17.2, 2.4), 300.0, 20), Actor("animal_hen_a", "idle", path(-7.7, -9.0), 200.0, 50)]
     a += [Actor("animal_horse_c", "graze", (-2.5, 6.0), 210.0, 0), Actor("animal_horse_a", "walk", (-6.0, 3.2), se, 8), Actor("animal_horse_c", "idle", (-0.5, 16.0), 150.0, 90)]
     a += [Actor("animal_dog_a", "trot", path(-11.0, -1.6), se, 0), Actor("animal_dog_a", "sit", path(1.6, -7.4), 60.0, 30),
           Actor("animal_hen_a", "peck", path(-7.0, -8.0), 100.0, 0), Actor("animal_hen_a", "peck", path(-6.4, -8.7), 300.0, 70), Actor("animal_hen_a", "walk", path(-8.2, -8.4), se, 4),
@@ -194,7 +196,7 @@ def main():
                 a.pose(t)
             bpy.context.view_layer.update()
             p = os.path.join(work, f"{v}_{i:03d}.jpg")
-            wb.gamecam(objs, p, shot=shot, az=225.0, target=target, res=res, samples=samples, figure=False)
+            stage.shoot(objs, p, shot, target, az=225.0, res=res, samples=samples)        # real grass, evening sun
             if i % 6 == 0:
                 shutil.copyfile(p, wb.out("play", f"{v}_{i:03d}.jpg"))
     print("PLAY done")

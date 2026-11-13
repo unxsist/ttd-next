@@ -117,6 +117,34 @@ def fly(B, n, flaps=3, seed=0, amp=1.0):
     return out
 
 
+def whirr(B, n=30, beat=3, rest=6, seed=0):
+    """A small bird's flight: wings beating as fast as thirty frames a second can show (a beat every `beat` frames: ten a second, a starling's
+    own rate is eleven or twelve), in bursts with the wings shut to the body for `rest` frames between them, the bird rising on the burst and
+    sinking through the pause. From any distance it is a flicker and a dip, which is what a starling is."""
+    k = B.k
+    out = []
+    burst = n - rest
+    for f in range(n):
+        u = f / n
+        if f < burst:
+            a = 2 * math.pi * (f % beat) / beat + math.pi / 2
+            lag = a - 0.9
+            up_in = 4.0 + 44.0 * math.sin(a)
+            up_out = 22.0 * math.sin(lag) - 16.0 * max(0.0, math.cos(lag))
+            w = _wings(up_in, up_out, sweep=8.0 + 6.0 * max(0.0, math.sin(a + 0.5)))
+            shut = 0.0
+        else:
+            g = (f - burst + 0.5) / rest
+            shut = math.sin(math.pi * g) ** 0.6
+            w = _wings(-6.0 * shut, -4.0 * shut, sweep=8.0 + 62.0 * shut, fold=12.0 * shut)
+        rise = 0.035 * k * math.sin(2 * math.pi * (u - 0.5 * burst / n + 0.25))            # up through the burst, down through the pause
+        p = {"body_off": np.array([0.0, 0.0, rise]), "body_R": rx(-5.0 + 6.0 * math.cos(2 * math.pi * (u - 0.5 * burst / n))) @ ry(1.5 * math.sin(2 * math.pi * u + seed)),
+             "head": rx(2.0 * math.sin(2 * math.pi * u)), "tail": rx(6.0 * shut)}
+        p.update(w)
+        out.append(p)
+    return out
+
+
 def glide(B, n, seed=0):
     """Soaring: wings held a little above level, tips up, small corrections of bank and tail."""
     out = []
@@ -338,6 +366,33 @@ def dabble(B, n, seed=0, sink=0.122):
         for e, ph in (("l", 0.0), ("r", 0.5)):
             a = 2 * math.pi * (6 * u + ph)
             p[e] = B.foot(e, dy=0.03 + 0.03 * math.sin(a) + 0.05 * t, lift=-sink + 0.035 + 0.012 * math.cos(a) + 0.07 * t, pitch=35.0 + 30.0 * math.sin(a + 1.0))
+        out.append(p)
+    return out
+
+
+def fowl_idle(B, n, seed=0):
+    """A hen standing: the head moves in jerks and holds (a bird looks with one eye, then the other), she shifts a foot, settles her feathers
+    with a shake, flicks her tail."""
+    r = np.random.RandomState(seed + 11)
+    looks = sorted(r.uniform(0.0, 1.0, max(5, n // 30)))
+    yaws = r.uniform(-65.0, 65.0, len(looks))
+    nods = r.uniform(-10.0, 14.0, len(looks))
+    shake_at, step_at = r.uniform(0.25, 0.45), r.uniform(0.6, 0.85)
+    foot = "l" if r.rand() < 0.5 else "r"
+    out = []
+    for f in range(n):
+        u = f / n
+        i = int(np.searchsorted(looks, u, side="right")) - 1          # the look that holds now (the last one of the loop holds across its seam)
+        j = (i + len(looks)) % len(looks)
+        t = min(1.0, ((u - looks[j]) % 1.0) / 0.035)                  # a head turn takes a tenth of a second
+        y = yaws[j - 1] + (yaws[j] - yaws[j - 1]) * smooth(t)
+        nd = nods[j - 1] + (nods[j] - nods[j - 1]) * smooth(t)
+        sh = bump(u, shake_at, 0.01, 0.05, 0.02)
+        st = bump(u, step_at, 0.02, 0.0, 0.02)
+        p = {"body_R": rx(4.0 + 2.0 * sway(u, seed + 1)) @ ry(5.0 * sh * math.sin(2 * math.pi * 16 * u)), "body_off": np.array([0.004 * sway(u, seed + 2), 0.0, -0.004 + 0.003 * sh]),
+             "neck": rx(-8.0 + nd * 0.6), "head": rx(nd * 0.4) @ rz(y), "tail": rx(8.0 * sh) @ rz(8.0 * bump(u, 0.9, 0.015, 0.01, 0.03) * math.sin(2 * math.pi * 20 * u))}
+        p["l"], p["r"] = B.foot("l"), B.foot("r")
+        p[foot] = B.foot(foot, dy=-0.02 * smooth(st * 2), lift=0.02 * math.sin(math.pi * st) if st < 1.0 else 0.0)
         out.append(p)
     return out
 

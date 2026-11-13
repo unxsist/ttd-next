@@ -31,7 +31,10 @@ INST = []       # (placed copy, asset id)
 
 
 def ensure_tint(ob):
-    """COLOR_0 multiplies base colour (the contract): make sure the imported materials do that in Cycles too."""
+    """COLOR_0 multiplies base colour (the contract). The glTF importer does wire the vertex colour in, but on textured
+    materials its mix did not tint in Cycles (every story tint on brick, ashlar, slate and setts was missing from the
+    review renders until 2026-11-13 evening), so the multiply is rebuilt here by hand for every material: base colour
+    = (the texture, or the flat colour) x the mesh's colour attribute."""
     ca = ob.data.color_attributes
     if not len(ca):
         return
@@ -41,22 +44,39 @@ def ensure_tint(ob):
             continue
         nt = m.node_tree
         m["rs_tinted"] = True
-        if any(n.type in ("VERTEX_COLOR", "ATTRIBUTE") for n in nt.nodes):
-            continue                                   # the importer wired it
         b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
         if b is None:
             continue
         sock = b.inputs["Base Color"]
+        tex, seen, todo = None, set(), [l.from_node for l in sock.links]
+        while todo and tex is None:                       # the image that feeds base colour, wherever the importer put it
+            nd = todo.pop(0)
+            if nd.name in seen:
+                continue
+            seen.add(nd.name)
+            if nd.type == "TEX_IMAGE":
+                tex = nd.outputs["Color"]
+            else:
+                todo += [l.from_node for i in nd.inputs for l in i.links]
+        flat = tuple(sock.default_value)
+        if sock.links and tex is None:                    # a flat slot: the importer's own factor, if it has one
+            for nd in nt.nodes:
+                if nd.type in ("MIX", "MIX_RGB"):
+                    for i in nd.inputs:
+                        if i.type == "RGBA" and not i.links:
+                            flat = tuple(i.default_value)
+        for l in list(sock.links):
+            nt.links.remove(l)
         mix = nt.nodes.new("ShaderNodeMix")
         mix.data_type = "RGBA"
         mix.blend_type = "MULTIPLY"
         mix.inputs[0].default_value = 1.0
         col = nt.nodes.new("ShaderNodeVertexColor")
         col.layer_name = ca[0].name
-        if sock.is_linked:
-            nt.links.new(sock.links[0].from_socket, mix.inputs[6])
+        if tex is not None:
+            nt.links.new(tex, mix.inputs[6])
         else:
-            mix.inputs[6].default_value = tuple(sock.default_value)
+            mix.inputs[6].default_value = flat if max(flat[:3]) > 0.0 else (1.0, 1.0, 1.0, 1.0)
         nt.links.new(col.outputs["Color"], mix.inputs[7])
         nt.links.new(mix.outputs[2], sock)
 
@@ -76,7 +96,7 @@ def source(asset_id, ground=0.0, chain=False):
     elif "noweather" not in rs.ARGS:
         print("family:", asset_id, "has no weathering mask in its sidecar")
     ensure_tint(ob)
-    SRC[asset_id] = dict(ob=ob, anchors=side.get("anchors") or {}, mask=mask, ground=ground, chain=chain, age=side.get("age"))
+    SRC[asset_id] = dict(ob=ob, anchors=side.get("anchors") or {}, mask=mask, ground=ground, chain=chain, age=side.get("age"), damp=side.get("damp"))
     ob.hide_render = True
     return ob
 
@@ -95,7 +115,7 @@ def weather_all(damp=0.3, soot=0.5, ground=None):
     for k, (d, aid) in enumerate(INST):
         s = SRC[aid]
         gz = (ground or {}).get(aid, s["ground"])
-        preview.apply(d, age=s["age"] or rs.AGE.get(aid, 0.5), damp=damp, soot=soot, seed=k * 7 + 1, category="building", mask=s["mask"],
+        preview.apply(d, age=s["age"] or rs.AGE.get(aid, 0.5), damp=s.get("damp") or damp, soot=soot, seed=k * 7 + 1, category="building", mask=s["mask"],
                       anchors=s["anchors"], ground=gz, world=s["chain"])
 
 

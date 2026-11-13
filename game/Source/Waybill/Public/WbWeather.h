@@ -20,17 +20,22 @@ struct WAYBILL_API FWbWeatherInstance
 	float Damp = -1.0f;     // how wet the place is: algae, moss, the dark foot
 	float Soot = -1.0f;     // how much smoke its sources have made
 	float Seed = 0.0f;      // shifts every overlay: no two copies match
+	// rail (site fit): where the ground or the water it stands in is, in metres above the instance's origin.
+	// Below -500 = not set: the asset's own (WxGround). A bridge pier's origin is at the deck, and only
+	// whoever places it knows how far below that the water stands: the wet band and the green start there.
+	float Ground = -1000.0f;
 };
 
 namespace WbWeather
 {
 	/**
 	 * Per-instance custom data, one layout for every instanced mesh that uses the asset masters:
-	 *   0 random 0..1, 1 shade, 2..6 the track bend (the railway's masters), 7 age, 8 damp, 9 soot, 10 seed.
+	 *   0 random 0..1, 1 shade, 2..6 the track bend (the railway's masters), 7 age, 8 damp, 9 soot, 10 seed,
+	 *   11 the ground or water line above the origin (FWbWeatherInstance::Ground).
 	 * A component with fewer floats is still weathered: the materials fall back to the defaults.
 	 */
 	constexpr int32 FirstFloat = 7;
-	constexpr int32 NumFloats = 11;
+	constexpr int32 NumFloats = 12;
 
 	/**
 	 * Something that stands on the map. Deterministic from where it stands, so it never changes

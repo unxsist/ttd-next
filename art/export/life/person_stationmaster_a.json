@@ -6,7 +6,7 @@
  "bounds": {
   "min": [
    -0.2734,
-   -0.208,
+   -0.2105,
    -0.0119
   ],
   "max": [
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 694172,
+ "bytes": 749344,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "the stationmaster in a dark frock coat and a gold-banded cap",

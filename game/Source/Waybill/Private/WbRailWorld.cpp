@@ -11,6 +11,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "WbCapture.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -295,6 +296,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	}
 	SiteProblems = Fit.Run(Map, Site);
 	Weir.Build(this, WeirPieces);
+	PaveRoadBridges();
 
 	BuildBoreDarkness();
 
@@ -332,6 +334,30 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
+}
+
+// A road bridge's carriageway (its slot m_road) is "a plain strip: give it the lane's material". The lane is drawn
+// by the land's own material from the ground's kind and the lane's centre line, and WbSite::AddPads runs both on
+// across the bridge: the same material on the slot draws the same cobbles, ruts and dirt, joined to the lane's.
+void AWbRailWorld::PaveRoadBridges()
+{
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	AWbObjects* Objects = AWbObjects::Get(this);
+	UMaterialInterface* Land = Terrain ? Terrain->GetTerrainMaterial() : nullptr;
+	if (!Objects || !Land || WbSite::Before()) { return; }
+	TArray<UInstancedStaticMeshComponent*> Components;
+	Objects->GetComponents<UInstancedStaticMeshComponent>(Components);
+	int32 Paved = 0;
+	for (UInstancedStaticMeshComponent* C : Components)
+	{
+		UStaticMesh* Mesh = C ? C->GetStaticMesh() : nullptr;
+		if (!Mesh || !Mesh->GetName().Contains(TEXT("bridge_road_"))) { continue; }
+		const int32 Slot = Mesh->GetMaterialIndex(TEXT("m_road"));
+		if (Slot == INDEX_NONE) { continue; }
+		C->SetMaterial(Slot, Land);
+		++Paved;
+	}
+	if (Paved > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %d road bridge(s) paved with the lane's own ground"), Paved); }
 }
 
 // The dark of each tunnel. The land is a height field: it is cut open up to the portal, but behind the

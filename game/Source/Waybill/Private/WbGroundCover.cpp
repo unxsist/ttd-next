@@ -203,10 +203,11 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const int32 TX = FMath::Clamp(FMath::FloorToInt32((X + Push.X) / 8.0), 0, M.W - 1), TY = FMath::Clamp(FMath::FloorToInt32((Y + Push.Y) / 8.0), 0, M.H - 1);
 			const float Wear = G.Wear[K], Building = G.Building[K], Track = G.Track[K], Barrier = G.Barrier[K], Wet = G.Wet[K], Tree = G.Tree[K];
 			if (Building < 0.25f || Track < 1.95f || Wear > 0.5f) { continue; }
-			const uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
+			uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
 			float SD = 16.0f, WZ = 0.0f;
-			Land.Shore(X, Y, SD, WZ);
+			Land.ShoreSeen(X, Y, SD, WZ);   // rail (site fit): a bank inside a water tile is bank, and grows (WbLand.h)
 			if (SD < -1.3f) { continue; }
+			if (Kind == uint8(EWbGround::Water)) { uint8 SeenVar = 0; Land.GroundSeen(X, Y, Kind, SeenVar); }   // rail (site fit)
 
 			// Where the material draws its wandering borders (the same noise, the same amounts).
 			const float FX = float(X), FY = float(Y);

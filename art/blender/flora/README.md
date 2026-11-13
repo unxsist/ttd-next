@@ -18,6 +18,8 @@ art/2d/flora/run_jobs.sh                                                    # th
 | `small.py` | Hedgerow segments (a row of hawthorn stems, brambles, a field gate), bushes, ground cover |
 | `scene.py` | The review ground (photographic grass textures on uneven ground) and the game-camera shots on it |
 | `family.py` | The family shot |
+| `stones.py` | The stones (`rock_a`, `_b`, `_c` and their variants `2`, `3`, with their land-only grass collars): its own entry point, because every stone bakes its own textures. `tools/buildpc/bl.sh flora art/blender/flora/stones.py` builds and exports all nine (about 7 minutes) |
+| `stones_scene.py` | Where the stones live: a shallow river below a weir and its grassy bank; the stones' review renders |
 | `dev.py`, `build_all.py` | Iteration and the full rebuild |
 
 ## How a tree is made

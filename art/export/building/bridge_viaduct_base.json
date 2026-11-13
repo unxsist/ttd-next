@@ -23,14 +23,14 @@
    1.0
   ]
  },
- "tris": 798,
+ "tris": 1078,
  "materials": [
   "m_ashlar",
   "m_ashlar_trim"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11202952,
+ "bytes": 11240472,
  "problems": [],
  "notes": "Tall viaduct, the plinth a pier stands on: origin on the joint at the GROUND OR WATER LINE. Plain, for a pier on land. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
@@ -38,11 +38,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 79.0,
-  "coverage": 0.82,
-  "area_m2": 137.69,
-  "borrowed_faces": 0,
-  "seconds": 3.8,
+  "px_per_m": 76.3,
+  "coverage": 0.764,
+  "area_m2": 137.68,
+  "borrowed_faces": 4,
+  "seconds": 3.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -55,8 +55,8 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.051,
-   0.007,
+   0.05,
+   0.008,
    0.135,
    1.0
   ]
@@ -78,5 +78,6 @@
   "in": "land",
   "half_width_m": 3.0
  },
- "age": 0.7
+ "age": 0.7,
+ "damp": 0.9
 }

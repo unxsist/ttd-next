@@ -14,6 +14,24 @@ pair() {  # pair <left> <right> <dest name>
   [[ -f "$1" && -f "$2" ]] || { echo "missing $1 or $2"; return; }
   for q in 74 68 60; do magick "$1" "$2" +append -resize 1280x -quality $q "$dst/$3.jpg"; [[ $(stat -c %s "$dst/$3.jpg") -lt 400000 ]] && break; done
 }
+if [[ "$1" == "stones" ]]; then   # make_review.sh stones [scene tag]: only the stones' images
+  t="${2:-v3}"; st=$src/rocks
+  one $st/scene_${t}_river_far.jpg stones_01_river_far
+  one $st/scene_${t}_river_mid.jpg stones_02_river_mid
+  one $st/scene_${t}_river_near.jpg stones_03_river_near
+  one $st/scene_${t}_river_macro.jpg stones_04_river_macro
+  one $st/scene_${t}_big_near.jpg stones_05_big_near
+  one $st/scene_${t}_bank_near.jpg stones_06_bank_near
+  one $st/scene_${t}_bank_macro.jpg stones_07_bank_macro
+  # the first set's stones in the engine (left) and these in my review river (right), at about the same distance
+  # (the engine frame as it was at commit c067a5b, 2026-11-13 about 19:30: the frame in the working tree was re-shot after the map work cleared the pool)
+  git show c067a5b:docs/review/ue-rail/sitefit/08_weir_mid_after.jpg > /tmp/_fl_s0.jpg
+  magick /tmp/_fl_s0.jpg -resize 1600x900! -crop 560x315+850+585 +repage -resize 640x360! /tmp/_fl_s1.jpg \
+    && magick $st/scene_${t}_river_mid.jpg -resize 640x360! /tmp/_fl_s2.jpg \
+    && magick /tmp/_fl_s1.jpg /tmp/_fl_s2.jpg +append -quality 84 $dst/stones_00_before_after.jpg
+  echo "$(ls $dst/stones_*.jpg | wc -l) stone images"
+  exit 0
+fi
 one $src/family_${tag}_wide.jpg family_01_wide
 one $src/family_${tag}_far_a.jpg family_02_far_oak
 one $src/family_${tag}_far_b.jpg family_03_far_spruce

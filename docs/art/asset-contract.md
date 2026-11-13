@@ -361,6 +361,17 @@ kits, then they are deleted. Every other id of the railway structures is unchang
 `bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece: see
 "Structures that stand in water" below.
 
+**What the pieces carry besides their shape.** Each sidecar suggests an `age` (stone 0.7; the
+girder spans 0.3, since iron is repainted every ten years) and a `damp` (piers and bases 0.9,
+everything else 0.6: they stand in or over water), to be used like `age`. The 8 m girder span
+is a shallower girder than the 16 m one (its top at z = +0.42 against +1.05): where the two
+meet over a pier their tops step, as they would. `bridge_arch_abutment` has ivy on its +X flank
+and parapet only (slot `foliage_weeds`); the abutment at the run's start is turned half round,
+so each side of a bridge sees ivy at one end. The ashlar of every piece is laid as stones on the
+photograph's course lines, each with its own tone in `COLOR_0`, with repaired patches and the
+runs below drains and weeping joints: **`COLOR_0` must multiply base colour on these pieces or
+all of that is lost.**
+
 ### Assembling a run of N tiles at deck level L
 
 1. Work out `C` and take the kit whose `clearance_m` contains it.
@@ -465,6 +476,34 @@ A masonry mill weir of about 1860. Category `building`, `ground = False`.
   `flow.v_at_toe`, `flow.u_per_m`) with `wet_slot`, `wet_slots`, `upper_z`, `lower_z`,
   `crest_y`, `lip_y`, `toe_y`, `fall_toward`, `apron_end_y` and `body_bottom_z`.
 
+- **Optional keys in the `water` block that the engine reads when they are there** (it uses the
+  numbers of this section, written into `WbRailWeir.cpp`, until they are): `lip_z` (the top of
+  the glacis at the lip, -0.14 here: a step below the sill), `toe_z` (the glacis's toe, -1.28),
+  `dish_m` (how far the glacis is dished below a straight line from lip to toe, 0.055), and
+  `run_x`: `[a, b]`, the stretch of the slot's X the water runs over. A plain slot is
+  `[-4, 4]`; `weir_end_a` is `[-4, 1.15]` (to its wing wall) and `weir_end_a_m` `[0.65, 4]`
+  (from its sluice). The engine lays its falling sheet from `lip_y` down that face to where it
+  goes under `lower_z`, 10 cm off the stone, so nothing of the glacis or the sill may stand
+  more than about 8 cm above the line those numbers describe.
+
+### Openings for the track: `track_openings`
+
+The engine checks every structure against the loading gauge of every track (`FWbSiteFit`,
+`game/Source/Waybill/Public/WbRailSite.h`): a box 1.5 m either side of the centre line, wider
+on curves, from 0.5 m to 4.45 m above the track's base. It takes a structure to be solid
+throughout its bounds, so **a structure a track passes through or under must say where**:
+
+```json
+"track_openings": [ { "min": [-5.55, -100, -1.0], "max": [5.55, 100, 5.26] } ]
+```
+
+One box per way through, in the asset's own space (metres), generous along the track. Wanted
+on `footbridge_a` (the box above: between the platform faces, under the girders) and on
+`goods_shed_a` (`min` [-1.52, -100, -1.0], `max` [1.55, 100, 5.27]: through the doors, beside
+the inside platform); until they carry it, those two boxes are in the engine's code. Bridge
+kit spans and abutments need none (their deck is known to be 4.4 m clear above z = 0), and a
+portal's `opening` block (`min_width`, `crown_z`) is read as it is.
+
 ### The stone road bridge: `bridge_road_stone_a`
 
 It fills its two-tile footprint: 16 m along the road (the asset's Y), origin at the road centre
@@ -472,7 +511,11 @@ over the middle of the arch, **z = 0 where the lane meets it at y = -8 and y = +
 `road_a`, `road_b`). Level approaches between parapet walls for 4 m at either end, then the
 hump (crown +0.85). One arch of 5 m springing at z = -1.9; abutments and approach walls go
 down to z = -6.0. **The water must stand at least 0.6 m below the springing**, so the lane
-crosses at least 2.5 m above the river (Hollowbrook: 3.0 m).
+crosses at least 2.5 m above the river (Hollowbrook: 3.0 m). The engine reads the springing
+from the sidecar's `site` block (`springing_z`) and checks the water against it. The
+carriageway's slot `m_road` is drawn with the land's own material, so the lane's cobbles or
+ruts run on over the bridge: keep that slot a plain strip, inside the parapets, with nothing
+modelled on it.
 
 ### Platform ends
 

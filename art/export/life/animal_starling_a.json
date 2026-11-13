@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.1914,
-   -0.1139,
-   -0.0376
+   -0.1346,
+   -0.1123,
+   -0.0548
   ],
   "max": [
-   0.1918,
-   0.1361,
-   0.0398
+   0.1351,
+   0.135,
+   0.1312
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 170792,
+ "bytes": 181856,
  "problems": [],
  "notes": "Animated (vertex animation): a bird, faces -Y. In `fly` and `glide` the origin is the middle of the body: put it in the air and move it by stride_m per loop. In `perch` the origin is under its feet: put it on a ridge, a wire or a post. The .glb is frame 0 of `fly`; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "a starling",
@@ -32,32 +32,32 @@
   "pos": "animal_starling_a_vat_pos.exr",
   "nrm": "animal_starling_a_vat_nrm.png",
   "verts": 292,
-  "rows": 238,
+  "rows": 248,
   "fps": 30,
   "bounds": {
    "min": [
     -0.1987,
-    -0.1146,
-    -0.1012
+    -0.1148,
+    -0.096
    ],
    "max": [
     0.1971,
     0.1619,
-    0.1301
+    0.1664
    ]
   },
   "clips": [
    {
     "name": "fly",
     "row": 0,
-    "frames": 20,
+    "frames": 30,
     "loop": true,
-    "stride_m": 6.6667,
+    "stride_m": 10.0,
     "speed_mps": 10.0
    },
    {
     "name": "glide",
-    "row": 21,
+    "row": 31,
     "frames": 45,
     "loop": true,
     "stride_m": 13.5,
@@ -65,7 +65,7 @@
    },
    {
     "name": "perch",
-    "row": 67,
+    "row": 77,
     "frames": 170,
     "loop": true
    }

@@ -68,8 +68,8 @@ PAINT = {
     "deep_blue": ((0.13, 0.19, 0.34), 0.85, 0.0, 1.0),
     "mauve": ((0.47, 0.37, 0.44), 0.88, 0.0, 1.0),
     "rose": ((0.68, 0.47, 0.46), 0.88, 0.0, 1.0),
-    "red": ((0.56, 0.12, 0.10), 0.75, 0.0, 0.9),
-    "flag_green": ((0.07, 0.52, 0.20), 0.80, 0.0, 0.9),
+    "red": ((0.50, 0.13, 0.11), 0.75, 0.0, 0.9),
+    "flag_green": ((0.10, 0.41, 0.20), 0.86, 0.0, 0.9),
     "straw": ((0.87, 0.72, 0.38), 0.90, 0.0, 1.0),
     "grey": ((0.50, 0.50, 0.50), 0.88, 0.0, 1.0),
     "grey_light": ((0.70, 0.70, 0.68), 0.88, 0.0, 1.0),
@@ -253,11 +253,12 @@ class Field:
         self.parts = []
         self.noise = sdf.Noise(seed)
         self.skin = None            # the bone (or fn(P) -> {bone: weights}) the parts added from now on follow: rig.weights reads it
+        self.soft = None            # (group, fn(P) -> 0..1): the parts added from now on are hair or cloth that follows through (cloth.py)
         self.xf = (1.0, 0.0, (0.0, 0.0))
 
     def add(self, fn, lo, hi, paint, k=0.0, bias=0.0, cloth=0.0, cut=False, cloth_f=(13.0, 13.0, 4.5)):
         self.parts.append({"fn": fn, "lo": np.asarray(lo, np.float32), "hi": np.asarray(hi, np.float32), "paint": paint, "k": float(k),
-                           "bias": float(bias), "cloth": float(cloth), "cut": cut, "cloth_f": np.asarray(cloth_f, np.float32), "skin": self.skin})
+                           "bias": float(bias), "cloth": float(cloth), "cut": cut, "cloth_f": np.asarray(cloth_f, np.float32), "skin": self.skin, "soft": self.soft})
         return self.parts[-1]
 
     # primitives, in a frame

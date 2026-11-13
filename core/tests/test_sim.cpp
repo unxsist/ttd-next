@@ -1,5 +1,6 @@
 // Trains, determinism, snapshots, map files and the golden replay.
 #include <algorithm>
+#include <cmath>
 
 #include "test_util.h"
 
@@ -553,6 +554,90 @@ WB_TEST(hollowbrook_is_what_the_diorama_needs) {
     }
     WB_EXPECT(weir_modules >= 4 && weir_modules <= 6);
     WB_EXPECT_EQ(weir_ends, 2);
+    // The weir's tail pool is as wide as the weir with its two end pieces: water under all six.
+    for (i32 y = 33; y <= 38; ++y) {
+        WB_EXPECT_EQ(m.tile(29, y).ground, static_cast<u8>(Ground::Water));
+        WB_EXPECT_EQ(m.tile(29, y).water_level, 2);
+    }
+    // Straight track before a bridge: the two tiles beyond each end of a bridge run carry the
+    // one straight piece and nothing else, so a curve is over before the abutment's walls.
+    for (i32 y = 0; y < 64; ++y)
+        for (i32 x = 0; x < 64; ++x) {
+            if (m.tile(x, y).bridge != kAxisNS) continue;
+            for (const i32 step : {-1, 1}) {
+                if (m.tile(x, y + step).bridge != kAxisNone) continue; // not an end of the run
+                WB_EXPECT_EQ(m.tile(x, y + step).track, piece_bit(kPieceNS));
+                WB_EXPECT_EQ(m.tile(x, y + 2 * step).track, piece_bit(kPieceNS));
+            }
+        }
+    // Both platforms are twelve tiles and the goods loop ten: a station draws inside them.
+    WB_EXPECT(runs[0].tiles == 12 && runs[1].tiles == 12 && runs[2].tiles == 10);
+    // The cast. Every figure stands where it belongs and can get to: nobody on a tile that
+    // carries track, unless it is a platform or a road crossing. The first pass's pose sets are
+    // gone. People are at work, and washing hangs on a line (one origin, one rotation).
+    int retired = 0;
+    int on_rails = 0;
+    int at_work = 0;
+    int washing = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const std::string& oid = w.content->objects[o.type].id;
+        if (oid.rfind("person_walk_", 0) == 0 || oid.rfind("animal_horse_b", 0) == 0 || oid.rfind("animal_bird_a", 0) == 0) ++retired;
+        if (oid == "person_labourer_a" || oid == "person_smith_a" || oid == "person_mower_a" || oid == "person_farmhand_a" || oid == "person_angler_a") ++at_work;
+        if (oid.rfind("person_", 0) == 0) {
+            const Tile& t = m.tile(o.x_mm / kTileMm, o.y_mm / kTileMm);
+            const Ground gr = static_cast<Ground>(t.ground);
+            const bool road = gr == Ground::RoadCobble || gr == Ground::LaneDirt || gr == Ground::Paving;
+            if (t.track != 0 && (t.flags & (kTilePlatformA | kTilePlatformB)) == 0 && !road) ++on_rails;
+        }
+        if (oid == "prop_life_washing_a") {
+            ++washing;
+            bool on_line = false;
+            for (u32 k = 0; k < m.objects.slot_count(); ++k) {
+                if (!m.objects.alive_at(k)) continue;
+                const MapObject& line = m.objects.at(k);
+                on_line = on_line || (w.content->objects[line.type].id == "prop_life_clothesline_bare" && line.x_mm == o.x_mm && line.y_mm == o.y_mm && line.rot == o.rot && line.fine == o.fine);
+            }
+            WB_EXPECT(on_line);
+        }
+    }
+    WB_EXPECT_EQ(retired, 0);
+    WB_EXPECT_EQ(on_rails, 0);
+    WB_EXPECT(at_work >= 12);
+    WB_EXPECT(washing >= 5);
+    // Stones lie where stones lie. The ford (tiles (44, 37..40)) is crossed on the two low
+    // flat-topped stones only, a stride apart; no stone stands in the water; no two stones lie
+    // in one another, and no stone has its twin beside it.
+    int stepping = 0;
+    int stones_wrong = 0;
+    const auto stone_r = [](const std::string& sid) { return sid[5] == 'a' ? 0.65 : (sid[5] == 'b' ? 1.25 : 1.95); };
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const std::string& oid = w.content->objects[o.type].id;
+        if (oid.rfind("rock_", 0) != 0) continue;
+        const i32 tx = o.x_mm / kTileMm;
+        const i32 ty = o.y_mm / kTileMm;
+        if (static_cast<Ground>(m.tile(tx, ty).ground) == Ground::Water) ++stones_wrong;
+        const bool ford = tx == 44 && ty >= 37 && ty <= 40 && o.x_mm > 352000 && o.x_mm < 353500;
+        if (ford) {
+            ++stepping;
+            if (oid != "rock_a" && oid != "rock_a2") ++stones_wrong;
+        }
+        for (u32 k = 0; k < i; ++k) {
+            if (!m.objects.alive_at(k)) continue;
+            const MapObject& other = m.objects.at(k);
+            const std::string& kid = w.content->objects[other.type].id;
+            if (kid.rfind("rock_", 0) != 0) continue;
+            const double apart = std::hypot((other.x_mm - o.x_mm) / 1000.0, (other.y_mm - o.y_mm) / 1000.0);
+            if (apart < stone_r(oid) + stone_r(kid)) ++stones_wrong;
+            if (kid == oid && apart < (ford ? 1.0 : 6.0)) ++stones_wrong;
+            if (ford && apart < 1.2) ++stones_wrong; // a stride apart, not a causeway
+        }
+    }
+    WB_EXPECT(stepping >= 14 && stepping <= 22);
+    WB_EXPECT_EQ(stones_wrong, 0);
 }
 
 WB_TEST(hollowbrook_trains_run_lap_after_lap) {

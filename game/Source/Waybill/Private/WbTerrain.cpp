@@ -276,12 +276,12 @@ void AWbTerrain::BuildChunk(FChunk& Chunk)
 FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 {
 	uint8 Kind = 0, Var = 0;
-	Land.GroundAt(X, Y, Kind, Var);
+	Land.GroundSeen(X, Y, Kind, Var);   // rail (site fit): a bank inside a water tile is bank (WbLand.h)
 	const FWbGround::FParcel Parcel = Ground.ParcelAt(X, Y);
 	// R tone, G date, B row direction, A crop stage.
 	OutParcel = FColor(Parcel.Tone, Parcel.Date, Parcel.Angle, uint8(Parcel.Stage * 64));
 	float SD = 48.0f, WZ = 0.0f;
-	if (!Land.Shore(X, Y, SD, WZ))
+	if (!Land.ShoreSeen(X, Y, SD, WZ))   // rail (site fit)
 	{
 		SD = Kind == uint8(EWbGround::Water) ? -16.0f : 16.0f;
 	}

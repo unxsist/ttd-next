@@ -22,11 +22,14 @@ OUT = os.path.join(ROOT, "art", "out", "life")
 DST = os.path.join(ROOT, "docs", "art", "review", "life")
 
 
-def small(src, dst, width, q=74):
+def small(src, dst, width, q=74, crop=None):
     if not os.path.exists(src):
         return False
     os.makedirs(os.path.dirname(dst), exist_ok=True)
-    subprocess.run(["magick", src, "-resize", f"{width}x>", "-quality", str(q), "-strip", dst], check=True)
+    cmd = ["magick", src]
+    if crop:
+        cmd += ["-gravity", "center", "-crop", crop, "+repage"]
+    subprocess.run(cmd + ["-resize", f"{width}x>", "-quality", str(q), "-strip", dst], check=True)
     return True
 
 
@@ -54,11 +57,12 @@ def main():
         d = sc[aid]
         v = d["vat"]
         pic = small(os.path.join(OUT, "strips", aid + ".jpg"), os.path.join(DST, "motion", aid + ".jpg"), 1280)
+        far = small(os.path.join(OUT, "strips", aid + "_far.jpg"), os.path.join(DST, "motion", aid + "_far.jpg"), 900, 70, crop="1240x700+0+0")
         for c in v["clips"]:
             worst = max(worst, (c.get("foot_slide_cm_per_frame") or {}).get("max", 0.0) if c["name"] != "peck" else 0.0)
         verdict, why = VERDICTS.get(aid, ("not yet", "no verdict written"))
         rows.append(f"| `{aid}` | {d.get('about', '')} | {d['tris']} / {v['verts']} | {'<br>'.join(clip_text(c, v['fps']) for c in v['clips'])} | **{verdict}** | {why} | "
-                    + (f"[strip](motion/{aid}.jpg)" if pic else "") + " |")
+                    + (f"[close](motion/{aid}.jpg)" if pic else "") + (f" [game&nbsp;camera](motion/{aid}_far.jpg)" if far else "") + " |")
     play = []
     for name, text in (("far_000", "The meadow from the game camera (far, 150 m), every asset read back from its exported files"),
                        ("far_024", "The same, 24 frames (0.8 s) later"),
@@ -87,7 +91,8 @@ def main():
         f.write(INTRO.strip() + "\n\n" + check + "## From the game camera\n\n" + "\n".join(play) + "\n## Every animated asset\n\n"
                 f"Clips: frames (seconds at 30 fps), the ground one loop covers and the speed that makes, and `slide`: the largest speed of a planted foot over the ground in "
                 f"cm per frame after adding the stride (the contract's limit is 1; the worst here is {worst:.2f}). A strip is one rendered frame with ten moments of every clip "
-                "side by side, first clip at the front: walks in profile, standing clips turned to the camera.\n\n"
+                "side by side, first clip at the front: walks in profile, standing clips turned to the camera. Every strip is rendered twice on the review stage "
+                "(real grass, a low evening sun): close, and from the game camera at its far distance (150 m), which is where the game shows them.\n\n"
                 "| Asset | What | Tris / verts | Clips | Verdict | Why | |\n|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n" + NOT_GOOD_ENOUGH.strip() + "\n")
     docs.write_log(docs.sidecars())
     print(len(rows), "animated assets,", len(play), "playback frames ->", os.path.join(DST, "MOTION.md"))

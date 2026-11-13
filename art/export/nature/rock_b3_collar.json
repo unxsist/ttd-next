@@ -1,0 +1,32 @@
+{
+ "id": "rock_b3_collar",
+ "category": "nature",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.758,
+   -1.5424,
+   -0.0029
+  ],
+  "max": [
+   1.5716,
+   1.5255,
+   0.8941
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4156,
+ "materials": [
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 1,
+ "bytes": 908936,
+ "problems": [],
+ "notes": "The longer grass that stands round rock_b3 where nobody mows: real grass blades and a few seed heads as opaque cut geometry, on the stone's own origin. LAND ONLY: show it when the stone stands on the ground, never when it stands in water. Not in the stone's parts list (the engine would spawn it in the river too): it is listed under land_only_parts in rock_b3.json. Vertex colour RGB multiplies base colour, A = sway (0 at the root). Cast no shadow.",
+ "part_of": "rock_b3",
+ "kind": "foliage",
+ "land_only": true
+}

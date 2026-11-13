@@ -68,6 +68,20 @@ is 72 MB) because every vertex carries float colour, tangents and two UV sets: a
 Ground cover was last exported and the hedges on 2026-11-13 (trees and bushes): anything
 imported earlier needs `import_assets.py hedge_ grass_tuft flowers_patch reeds_clump lily_pads --force`.
 
+### The stones (`rock_*`)
+
+- One mesh, one slot (`m_stone_rubble`: `M_Asset`, weathering class `rubble`), three embedded textures, no vertex colour,
+  a weathering mask on UV1. Nanite as any `m_` asset.
+- **Local z = 0 is the water line** when the placement is on water (the placement code already puts the origin at the
+  water surface) and the ground line on land. In water: darken and gloss the stone below about local z = +0.10 m, with
+  a ragged edge. That is the wet band; it is not in the texture, because the same mesh stands in fields. If the weathering
+  instance already carries "near water", driving it from the height above the water surface instead is all it needs.
+- **`<id>_collar`** (slot `foliage_grass`, vertex colour and sway as the grass tufts, no shadow) is the long grass round
+  a stone on land. Spawn it at the stone's transform when the placement is not on water. It is in the sidecar under
+  `land_only_parts`, which nothing reads yet.
+- Variants: `rock_a2`, `rock_a3`, `rock_b2`, `rock_b3`, `rock_c2`, `rock_c3` are exported and waiting for registry lines
+  and a choice in the map generator; until then only `rock_a`, `rock_b`, `rock_c` are placed.
+
 ### Shading foliage
 
 - **Two Sided Foliage** shading model, two-sided, opaque. Base colour = texture x vertex RGB x season tint.

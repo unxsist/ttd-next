@@ -5,29 +5,29 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.0953,
-   -2.6799,
-   4.4372
+   -3.1654,
+   -2.646,
+   4.4508
   ],
   "max": [
-   2.7349,
-   3.3289,
-   16.1166
+   2.8417,
+   3.3501,
+   16.2685
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 212648,
+ "tris": 256412,
  "materials": [
   "foliage_birch"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 23853540,
+ "bytes": 28580052,
  "problems": [
-  "212648 triangles, over the 40000 guideline for 'nature'"
+  "256412 triangles, over the 40000 guideline for 'nature'"
  ],
- "notes": "53162 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
+ "notes": "64103 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_birch_a_wood",
  "kind": "foliage",
  "tree": "tree_birch_a",
@@ -35,5 +35,5 @@
  "evergreen": false,
  "height": 16.63,
  "crown_width": 6.01,
- "leaves": 53162
+ "leaves": 64103
 }

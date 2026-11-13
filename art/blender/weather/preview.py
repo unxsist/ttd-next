@@ -195,7 +195,8 @@ def _wrap(mat, k, age, damp, soot, seed, mask_im, sources, north, offset=(0.0, 0
     if k["moss"] > 0:
         field = b.mul(b.add(b.mul(up, up, 0.8), b.mul(0.9, Mr, up), b.mul(0.5, a0)), b.add(0.6, b.mul(0.7, nth)),
                       b.add(0.3, b.mul(0.7, sky)), 8.0 * k["moss"] * e(0.1, 0.75) * (0.6 + 0.8 * damp), b.add(0.05, b.mul(1.7, macro)))
-        mo = b.mul(box("moss_lichen", 1.0), b.ss(0.30, 0.75, field))
+        clump = b.add(0.12, b.mul(1.25, b.ss(0.22, 0.6, Gr2)))                 # in colonies, with bare stretches between
+        mo = b.mul(box("moss_lichen", 1.0), b.ss(0.30, 0.75, b.mul(field, clump)))
         C = b.mixc(C, b.scalec(box("moss_lichen", 1.0, "color"), 0.75), mo)
 
     # ---------------------------------------------------------------- 6 what settles: soot, low dust, splash, droppings, oil

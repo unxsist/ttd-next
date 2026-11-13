@@ -3,6 +3,7 @@
 #include "WbCapture.h"
 #include "WbCommon.h"
 #include "WbMapData.h"
+#include "WbRailWorld.h"   // rail (second engineer)
 #include "WbObjects.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
@@ -158,11 +159,17 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	// The simulation's map, or the stand-in when it cannot be loaded (or with -standin).
 	TSharedPtr<FWbMapData> MapPtr;
 	TFunction<double(double, double)> CoreHeight;
+	// >>> rail (second engineer): the railway. With -rail=test or -rail=stress it brings its own
+	// simulation and land (the rail test layout, the scale spike's field); otherwise it draws the
+	// railway of the map loaded below (BuildRailway, further down). -rail=off: no railway.
+	AWbRailWorld* Rail = World->SpawnActor<AWbRailWorld>(AWbRailWorld::StaticClass(), FTransform::Identity);
+	MapPtr = bGallery ? TSharedPtr<FWbMapData>() : Rail->CreateWorld(CoreHeight);
+	// <<< rail
 	if (bGallery)
 	{
 		MapPtr = FWbMapData::MakeFlat();
 	}
-	else
+	else if (!MapPtr)   // rail: was a plain else
 	{
 		if (!FParse::Param(Cmd, TEXT("standin")))
 		{
@@ -205,8 +212,19 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	}
 	else
 	{
-		Objects->Build(AWbObjects::FromMap(*Map), Terrain);
+		TArray<FWbPlacement> Placements = AWbObjects::FromMap(*Map);
+		AWbObjects::AddBackdropTrees(*Map, Placements);
+		Objects->Build(Placements, Terrain);
 	}
+	// >>> rail (second engineer): track, structures, lineside, trains and steam. For a map loaded above the
+	// railway reads the same map file into the rail simulation (it runs in step with the bridge's); it then
+	// draws the trains, and AWbTrains only answers the follow camera.
+	{
+		FString RailMap = TEXT("hollowbrook");
+		FParse::Value(Cmd, TEXT("map="), RailMap);
+		if (!bGallery && Rail->BuildRailway(GetSim() ? RailMap : FString())) { FCommandLine::Append(TEXT(" -notrains")); }
+	}
+	// <<< rail
 	if (FWbSimBridge* Bridge = GetSim())
 	{
 		AWbTrains* Trains = World->SpawnActor<AWbTrains>(AWbTrains::StaticClass(), FTransform::Identity);

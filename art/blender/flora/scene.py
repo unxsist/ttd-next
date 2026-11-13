@@ -17,7 +17,7 @@ def _index():
     return {e["name"]: e for e in json.load(open(os.path.join(LIB, "index.json")))["textures"]}
 
 
-def ground(size=240.0, step=0.8, seed=3, bare=(), lane=None):
+def ground(size=240.0, step=0.8, seed=3, bare=(), meadow=None):
     """A piece of rough pasture: grass_rough and pasture mixed in drifts, worn turf and bare earth in patches and under the
     trees (bare = [(x, y, radius)]), gently uneven. Vertex colour R = how bare the ground is there."""
     idx = _index()
@@ -40,7 +40,8 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), lane=None):
     a, bq, c, d = (i * n + j).ravel(), ((i + 1) * n + j).ravel(), ((i + 1) * n + j + 1).ravel(), (i * n + j + 1).ravel()
     T = np.concatenate([np.stack([a, bq, c], 1), np.stack([a, c, d], 1)])
     UV = V[:, :2][T.ravel()]
-    C = np.stack([b.ravel(), b.ravel(), b.ravel(), np.ones(n * n)], 1)
+    mdw = np.zeros_like(X) if meadow is None else np.clip(meadow(X, Y), 0.0, 1.0)     # G = a hay meadow: longer, paler, yellower grass
+    C = np.stack([b.ravel(), mdw.ravel(), b.ravel(), np.ones(n * n)], 1)
     m = bpy.data.materials.new("_review_ground")
     m.use_nodes = True
     nt = m.node_tree
@@ -96,7 +97,11 @@ def ground(size=240.0, step=0.8, seed=3, bare=(), lane=None):
     vc = nt.nodes.new("ShaderNodeVertexColor")
     vc.layer_name = "Color"
     worn = mix(tex("grass_worn", rot=0.3), tex("earth_path", rot=0.9), noise(0.9, 0.35, 0.7, off=5.0))
-    col = mix(col, worn, vc.outputs["Color"])
+    sepc = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(vc.outputs["Color"], sepc.inputs["Color"])
+    hay = mix(tex("meadow_flowers", rot=0.4), tex("grass_rough", rot=1.3), noise(0.5, 0.35, 0.65, off=91.0))
+    col = mix(col, mix(hay, (1.32, 1.24, 0.72, 1.0), 1.0, "MULTIPLY"), sepc.outputs["Green"])
+    col = mix(col, worn, sepc.outputs["Red"])
     col = mix(col, (0.72, 0.72, 0.72, 1.0), noise(0.018, 0.3, 0.75, detail=2.0, off=41.0), "MULTIPLY")      # cloud-like drifts of tone
     col = mix(col, (0.80, 0.86, 0.70, 1.0), noise(0.33, 0.48, 0.74, detail=8.0, off=57.0), "MULTIPLY")      # rank, darker tussocky patches
     col = mix(col, (1.18, 1.14, 0.82, 1.0), noise(0.21, 0.60, 0.72, detail=5.0, off=71.0), "MULTIPLY")      # paler, drier, grazed places

@@ -53,3 +53,17 @@ foliage.summer = 0.68, 0.74, 0.58
 foliage2.summer = 0.64, 0.74, 0.54
 foliage.autumn = 1.55, 0.86, 0.32
 foliage2.autumn = 1.85, 1.22, 0.30
+
+# ---- renderer cost. Lumen at its standard quality: in stills it is indistinguishable from the
+# doubled settings the code defaults to (game/Tune/lean.txt, docs/review/ue/README.md) and it
+# is the largest single cost in the frame. Shadow rays, anti-aliasing history and depth of field
+# stay at their high settings: those are what keep fences and hedges from shimmering.
+lumen.final_gather = 1
+lumen.scene_lighting = 1
+lumen.scene_detail = 1
+lumen.reflection = 1
+lumen.view_distance_m = 3000
+
+# ---- beyond the map edge: woods dense enough to read as woods, out to where the haze takes over
+backdrop.trees_per_cell = 24
+backdrop.tree_reach_m = 1100

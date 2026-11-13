@@ -31,7 +31,7 @@ from .nodes import B
 UV_NAME = "wmask"
 RUN_MAX = 2.5      # metres: run-off is stored as 1 - distance / RUN_MAX
 SKY_DIST = 12.0    # metres: how far up a point looks for shelter
-VERSION = 8
+VERSION = 9
 
 
 def enabled():
@@ -164,7 +164,7 @@ def _small_parts(me, texel):
     return small[lab]
 
 
-def unwrap(work, size, angle=66.0, texel=None, pack="CONCAVE"):
+def unwrap(work, size, angle=66.0, texel=None, pack="AABB"):
     """An automatic non-overlapping unwrap of the work copy into its (new, active) UV layer `wmask`.
     texel: the expected size of a texel in metres; loose pieces under four texels across get no island of their own:
     all their corners take the UV of the nearest point on a larger piece, so a rivet weathers like the plate around it."""
@@ -203,7 +203,9 @@ def unwrap(work, size, angle=66.0, texel=None, pack="CONCAVE"):
         except TypeError:
             bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=margin, area_weight=0.0, correct_aspect=True,
                                      scale_to_bounds=False)
-        # a tighter pack than the projection's own: islands nest inside the hollows of rings and frames
+        # the projection's own pack ignores the margin method; repack. AABB on purpose: measured on five assets it fills
+        # within a few percent of CONVEX and CONCAVE (0.55 against 0.59 on the locomotive, 0.79 against 0.85 on a pier) in
+        # under half a second, where those took 2 to 77 s and were slowest on the simplest meshes
         if len(me.polygons) <= 400_000:
             try:
                 bpy.ops.uv.select_all(action="SELECT")

@@ -5,35 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.8362,
-   -1.8774,
-   2.2775
+   -1.9007,
+   -1.5798,
+   2.2785
   ],
   "max": [
-   2.0801,
-   2.2536,
-   22.5947
+   2.1164,
+   1.8157,
+   21.0928
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 179680,
+ "tris": 112960,
  "materials": [
   "foliage_poplar"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 20363424,
+ "bytes": 13157664,
  "problems": [
-  "179680 triangles, over the 40000 guideline for 'nature'"
+  "112960 triangles, over the 40000 guideline for 'nature'"
  ],
- "notes": "44920 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
+ "notes": "28240 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_poplar_b_wood",
  "kind": "foliage",
  "tree": "tree_poplar_b",
  "species": "poplar",
  "evergreen": false,
- "height": 23.05,
- "crown_width": 4.13,
- "leaves": 44920
+ "height": 21.29,
+ "crown_width": 4.02,
+ "leaves": 28240
 }

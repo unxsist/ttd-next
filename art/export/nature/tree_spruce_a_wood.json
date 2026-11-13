@@ -7,7 +7,7 @@
   "min": [
    -3.4265,
    -3.4168,
-   -0.3037
+   -0.3039
   ],
   "max": [
    3.3493,
@@ -40,6 +40,6 @@
  "species": "spruce",
  "evergreen": true,
  "height": 22.05,
- "crown_width": 7.29,
- "leaves": 38618
+ "crown_width": 7.28,
+ "leaves": 21861
 }

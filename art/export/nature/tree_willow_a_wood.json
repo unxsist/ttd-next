@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -6.4151,
-   -5.1822,
-   -0.3677
+   -6.6373,
+   -7.7142,
+   -0.3668
   ],
   "max": [
-   7.0999,
-   6.6866,
-   11.3843
+   6.3355,
+   7.4451,
+   10.7073
   ]
  },
  "parts": [
@@ -27,21 +27,21 @@
   }
  ],
  "anchors": {},
- "tris": 76522,
+ "tris": 96799,
  "materials": [
   "m_bark_willow"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 10021284,
+ "bytes": 11616776,
  "problems": [
-  "76522 triangles, over the 40000 guideline for 'nature'"
+  "96799 triangles, over the 40000 guideline for 'nature'"
  ],
  "notes": "willow: trunk, limbs, branches and twigs, 4 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_willow_a",
  "species": "willow",
  "evergreen": false,
- "height": 11.41,
- "crown_width": 13.71,
- "leaves": 129342
+ "height": 10.77,
+ "crown_width": 15.27,
+ "leaves": 144797
 }

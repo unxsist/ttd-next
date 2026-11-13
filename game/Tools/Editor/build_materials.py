@@ -5,7 +5,8 @@
   MF_SeasonFoliage_*    shared function: leaf tint, blossom, leaf fall
                         (the suffix is the build time: see STAMP below)
   M_Terrain             the land (wb_ground.py): photographs in two scales, fields, margins, lanes, wear, banks
-  M_Water               river and pond: single layer water, moving ripples
+  M_Water               river and pond (wb_ground.py): a slow green-brown river, single layer water
+  M_GroundCover         every instanced plant on the land (wb_ground.py)
   MI_Cloud              the volumetric cloud layer
   M_Asset, M_AssetNoSnow, M_Glass, M_Foliage, M_Emit    masters for imported assets (slot prefixes)
   M_Marker              plain boxes for map objects whose asset does not exist yet
@@ -89,61 +90,7 @@ def build_season_functions(mpc):
 
 
 # ------------------------------------------------------------------------------------------
-# Terrain: wb_ground.py (the land's material and its texture arrays)
-
-# ------------------------------------------------------------------------------------------
-# Water
-
-WATER = wb_hlsl.FN + r"""
-// Poured resin that moves: a few trains of low ripples drifting with the current, each bent by slow
-// noise so nothing repeats. Ripples smaller than a few pixels fade out instead of shimmering.
-float2 m = float2(WP.x, -WP.y) * 0.01;
-float px = max(length(ddx(m)), length(ddy(m)));
-float2 flow = normalize(Flow.xy + float2(1e-4, 0.0)) * Flow.z;        // metres per second, map axes
-float2 q = m - flow * Time;
-q += (float2(fn.noise(m * 0.043), fn.noise(m * 0.043 + 13.0)) - 0.5) * 9.0;
-float2 g = 0.0;
-const float lambda[6] = { 7.3, 3.1, 1.7, 0.93, 0.51, 0.27 };
-const float amp[6] = { 0.030, 0.034, 0.030, 0.024, 0.018, 0.012 };       // slope each train adds
-const float2 dir[6] = { float2(0.94, 0.34), float2(0.71, -0.70), float2(0.26, 0.97), float2(0.98, -0.17), float2(-0.42, 0.91), float2(0.60, 0.80) };
-for (int i = 0; i < 6; i++)
-{
-    float k = 6.2832 / lambda[i];
-    float omega = sqrt(9.81 * k) * 0.22;
-    float ph = dot(dir[i], q) * k - omega * Time + fn.noise(m * (0.9 / lambda[i]) + float(i) * 7.3) * 6.2832;
-    float fade = saturate(lambda[i] / (px * 5.0) - 0.6);
-    g += dir[i] * (amp[i] * cos(ph) * fade);
-}
-g *= Ripple;
-ONormal = normalize(float3(-g.x, g.y, 1.0));
-return 1.0;
-"""
-
-
-def build_water():
-    g = Graph(MAT, "M_Water", shading_model=unreal.MaterialShadingModel.MSM_SINGLE_LAYER_WATER, tangent_space_normal=False)
-    wp = g.node(unreal.MaterialExpressionWorldPosition)
-    time = g.node(unreal.MaterialExpressionTime)
-    g.tex_object("KindMap", unreal.load_asset("/Engine/EngineResources/Black"), S.SAMPLERTYPE_LINEAR_COLOR)
-    g.vector("KindRect", (0, 0, 1e-6, 2048))
-    flow = g.vector("Flow", (1.0, 0.05, 0.35, 0))
-    ripple = g.scalar("Ripple", 1.0)
-    c = g.custom(WATER, [("WP", wp), ("Time", time), ("Flow", flow, "RGBA"), ("Ripple", ripple)], F1, "Water", outputs=[("ONormal", F3)])
-    g.out(c, "ONormal", MP.MP_NORMAL)
-    g.out(g.vector("WaterTint", (0.0, 0.0, 0.0)), "", MP.MP_BASE_COLOR)
-    g.out(g.scalar("Roughness", 0.035), "", MP.MP_ROUGHNESS)
-    g.out(g.scalar("Specular", 0.75), "", MP.MP_SPECULAR)
-    g.out(g.const(0.0), "", MP.MP_METALLIC)
-    # Opacity is the coverage of a lit layer on top of the water (foam, scum). None: pure water.
-    g.out(g.scalar("TopCoverage", 0.0), "", MP.MP_OPACITY)
-    slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
-    # Per centimetre. Deep teal: red is swallowed first, green last; a little scatter keeps the depths luminous.
-    g.link(g.vector("Absorption", (0.0080, 0.0026, 0.0031)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.00040, 0.00190, 0.00160)), "", slw, "ScatteringCoefficients")
-    g.link(g.scalar("PhaseG", 0.4), "", slw, "PhaseG")
-    g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
-    return g.finish()
-
+# The land, the water and what grows on the land: wb_ground.py (M_Terrain, M_Water, M_GroundCover)
 
 # ------------------------------------------------------------------------------------------
 # Imported assets
@@ -262,7 +209,7 @@ def main():
     surface, foliage = build_season_functions(mpc)
     arrays, covers, means = wb_ground.build_terrain_arrays(index, WORLD)
     wb_ground.build_terrain(mpc, surface, arrays, covers, means, os.path.join(TEXTURE_DIR, "..", "weather", "overlays"))
-    wb_ground.build_water(mpc, index, WORLD)      # ground: the river as a real river (the old build_water above is the resin look)
+    wb_ground.build_water(mpc, index, WORLD)
     build_asset(surface, "M_Asset", True)
     build_asset(surface, "M_AssetNoSnow", False)
     build_glass()

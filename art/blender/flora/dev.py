@@ -17,6 +17,7 @@ ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv
 
 def main():
     seed = int(ARGS.get("seed", "1"))
+    fl.STANDIN = ARGS.get("standin")
     tag = ARGS.get("tag", "v0")
     for what in ARGS.get("what", "oak").split(","):
         lib.reset()

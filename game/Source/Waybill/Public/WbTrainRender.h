@@ -1,0 +1,102 @@
+// Trains: every vehicle of the simulation snapshot drawn at display rate.
+//
+// One instanced component per mesh, no actor and no component per vehicle. Each frame every
+// train is posed between two simulation ticks through wb::present (the core does the track
+// following), and every body, bogie, wheelset and rod gets its transform from exact
+// kinematics: wheels turn by distance rolled over their radius, so they never slide.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "WbRailAssets.h"
+
+#include "wb/api.h"
+
+class AActor;
+class FWbRailSim;
+class UInstancedStaticMeshComponent;
+
+/** What the rest of the presentation may want to know about a train this frame. */
+struct FWbTrainState
+{
+	uint32 Id = 0;
+	uint8 State = 0;              // wb::TrainState
+	double Speed = 0.0;           // m/s
+	double Accel = 0.0;           // m/s^2, smoothed
+	double Rolled = 0.0;          // metres since it was placed
+	double DriverRadius = 0.95;
+	int32 FirstVehicle = 0;       // index into FWbTrainRender::GetBodies()
+	int32 NumVehicles = 0;
+	FName LocoAsset;
+};
+
+class WAYBILL_API FWbTrainRender
+{
+public:
+	struct FStats
+	{
+		int32 Trains = 0, Vehicles = 0, Instances = 0, Components = 0;
+		double PoseMs = 0.0, PushMs = 0.0;
+	};
+
+	void Init(AActor* InOwner, FWbRailSim* InSim);
+	/** Poses and draws every train of the snapshot. Alpha: 0 = the previous tick, 1 = the snapshot's tick. */
+	void Update(const wb::Snapshot& Snapshot, double Alpha, double DeltaSeconds);
+
+	const TArray<FWbTrainState>& GetTrains() const { return Trains; }
+	/** Body frames of all vehicles (asset space to map metres), train after train. */
+	const TArray<FWbRailFrame>& GetBodies() const { return Bodies; }
+	const FWbTrainState* FindTrain(uint32 Id) const;
+	const FStats& GetStats() const { return Stats; }
+
+	/** The sidecar asset id that draws a vehicle type of the core's roster. */
+	static FName AssetOfVehicle(const wb::VehicleType& Type);
+
+private:
+	struct FPart
+	{
+		int32 Batch = 0;
+		EWbRailPart Kind = EWbRailPart::Other;
+		int32 Bogie = -1;            // index into the pose's bogies when the part rides on one
+		bool bIsBogie = false;
+		FVector At = FVector::ZeroVector;   // relative to the body, or to the bogie
+		double Radius = 0.5, Crank = 0.0, Phase = 0.0, Rod = 1.0;
+	};
+	struct FKind
+	{
+		FName Asset;
+		int32 BodyBatch = -1;
+		double DriverRadius = 0.5;
+		TArray<FPart> Parts;
+	};
+	struct FBatch
+	{
+		FName Mesh;
+		TArray<FTransform> Transforms;
+		TArray<FTransform> Previous;     // last frame's, handed to the renderer for motion vectors
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		int32 Count = 0;
+	};
+	struct FLayout     // where one train writes its instances
+	{
+		TArray<int32> Slots;         // one per part instance, in the order PoseOne produces them
+	};
+
+	int32 BatchOf(FName Mesh);
+	void BuildKinds(const wb::Content& Content);
+	void Rebuild(const wb::Snapshot& Snapshot);
+	void PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, double Alpha);
+
+	AActor* Owner = nullptr;
+	FWbRailSim* Sim = nullptr;
+	TArray<FKind> Kinds;             // by vehicle type index
+	TArray<FBatch> Batches;
+	TMap<FName, int32> BatchIndex;
+	TArray<FLayout> Layouts;         // by train index in the snapshot
+	TArray<FWbTrainState> Trains;
+	TArray<FWbRailFrame> Bodies;
+	TMap<uint32, double> LastSpeed;
+	TMap<uint32, double> SmoothAccel;
+	uint64 Signature = 0;
+	bool bKindsBuilt = false;
+	FStats Stats;
+};

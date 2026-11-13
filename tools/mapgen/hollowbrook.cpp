@@ -949,6 +949,45 @@ struct Gen {
     std::vector<Stone> stones;
     std::vector<Seg> fences; // every length of hedge, fence and wall, as laid
     bool ghost = false;
+    std::vector<std::pair<double, double>> ghosts; // where each ghost stands, in order
+    // Take back the ghosts laid since there were `keep` of them (a trial run).
+    void lay_ghosts(std::size_t keep) {
+        while (ghosts.size() > keep) {
+            const int tx = std::clamp(static_cast<int>(ghosts.back().first / 8), 0, kW - 1);
+            const int ty = std::clamp(static_cast<int>(ghosts.back().second / 8), 0, kH - 1);
+            placed[tx][ty].pop_back();
+            radii[tx][ty].pop_back();
+            ghosts.pop_back();
+        }
+    }
+    // Shade a flock lies up in: the side of a tree's trunk, a wall or a hedge that the afternoon
+    // sun (in the west-north-west) does not reach.
+    std::vector<std::pair<double, double>> shade;
+    struct LieUp {
+        double x, y;
+        int parcel, n;
+    };
+    std::vector<LieUp> lie_ups; // where some of a flock lie down: laid in section 13c
+    void build_shade() {
+        if (!shade.empty()) return;
+        build_fences();
+        const double sunx = 0.924; // the way the light travels
+        const double suny = -0.383;
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            const ObjectType& type = content->objects[o.type];
+            if (type.id.rfind("tree_", 0) == 0 && type.radius_dm >= 25) shade.push_back({o.x_mm / 1000.0 + 3.2 * sunx, o.y_mm / 1000.0 + 3.2 * suny}); // under the crown, on the trunk's shaded side
+        }
+        for (const Seg& s : fences) {
+            const double len = std::max(1e-9, std::hypot(s.bx - s.ax, s.by - s.ay));
+            const double nx = -(s.by - s.ay) / len;
+            const double ny = (s.bx - s.ax) / len;
+            const double lit = nx * sunx + ny * suny;
+            if (std::fabs(lit) < 0.45) continue; // the sun shines along it: no shade to speak of
+            for (const double along : {0.25, 0.5, 0.75}) shade.push_back({s.ax + (s.bx - s.ax) * along + nx * (lit > 0 ? 1.3 : -1.3), s.ay + (s.by - s.ay) * along + ny * (lit > 0 ? 1.3 : -1.3)});
+        }
+    }
     static double stone_r(int size) { return size == 0 ? 0.65 : (size == 1 ? 1.25 : 1.95); }
     static double seg_dist(const Seg& s, double x, double y) {
         const double dx = s.bx - s.ax;
@@ -976,6 +1015,75 @@ struct Gen {
     static const char* stone_id(int size, int kind) {
         static const char* const k[3][3] = {{"rock_a", "rock_a2", "rock_a3"}, {"rock_b", "rock_b2", "rock_b3"}, {"rock_c", "rock_c2", "rock_c3"}};
         return k[size][kind];
+    }
+    void build_fences() {
+        if (!fences.empty()) return;
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            if ((content->objects[o.type].flags & kObjEdge) == 0) continue;
+            const double a = ((o.rot & 3) * 90.0 + o.fine * (90.0 / 64.0)) * 3.14159265358979 / 180.0; // rotation 0: it runs east-west
+            fences.push_back({o.x_mm / 1000.0 - 4.0 * std::cos(a), o.y_mm / 1000.0 - 4.0 * std::sin(a), o.x_mm / 1000.0 + 4.0 * std::cos(a), o.y_mm / 1000.0 + 4.0 * std::sin(a)});
+        }
+    }
+    // Room for something of radius r that stands or lies on the ground: clear of every trunk
+    // (a crown is no obstacle), figure, prop and stone, and of every hedge and wall.
+    bool free_at(double x, double y, double r) const {
+        if (x < 1.0 || y < 1.0 || x > kW * 8 - 1.0 || y > kH * 8 - 1.0) return false;
+        const int tx = static_cast<int>(x / 8);
+        const int ty = static_cast<int>(y / 8);
+        if ((w.map.tile(tx, ty).flags & kTileBlocked) != 0 || w.map.tile(tx, ty).track != 0) return false;
+        if (fence_dist(x, y) < r + 0.5) return false;
+        for (int ny = std::max(0, ty - 1); ny <= std::min(kH - 1, ty + 1); ++ny)
+            for (int nx = std::max(0, tx - 1); nx <= std::min(kW - 1, tx + 1); ++nx)
+                for (std::size_t n = 0; n < placed[nx][ny].size(); ++n)
+                    if (std::hypot(placed[nx][ny][n].first - x, placed[nx][ny][n].second - y) < r + (radii[nx][ny][n] > 2.0 ? 0.6 : std::min(radii[nx][ny][n], 0.8))) return false;
+        return true;
+    }
+    // An angler. His float rides on the water about 3 m in front of him, and that water lies
+    // water_below_m (0.30 m: his sidecar) under his feet. So he stands on the bank's own slope,
+    // which on this map is the dry margin of a water tile: at the nearest spot to (x, y) where
+    // the ground is 0.27 to 0.33 m above that water, turned to where it is deepest 3 m ahead
+    // (0.2 m or more), with the water's edge within 2.5 m of his feet.
+    void angler(const present::Terrain& land, double x, double y) {
+        double best = 1e9;
+        double bx = 0.0;
+        double by = 0.0;
+        double byaw = 0.0;
+        for (double py = y - 14.0; py <= y + 14.0; py += 0.25)
+            for (double px = x - 14.0; px <= x + 14.0; px += 0.25) {
+                const double d = std::hypot(px - x, py - y);
+                if (d >= best || px < 4.0 || py < 4.0 || px > kW * 8 - 4.0 || py > kH * 8 - 4.0) continue;
+                const Tile& own = w.map.tile(static_cast<int>(px / 8), static_cast<int>(py / 8));
+                if (static_cast<Ground>(own.ground) != Ground::Water) continue;
+                const double level = own.water_level;
+                const double above = land.height(px, py) - level;
+                if (above < 0.27 || above > 0.33 || tdist(px, py) < 5.0 || !free_at(px, py, 0.5)) continue;
+                double deepest = 0.2;
+                double yaw = -1.0;
+                for (int k = 0; k < 24; ++k) {
+                    const double a = k * 15.0 * 3.14159265358979 / 180.0;
+                    const double fx = std::sin(a); // yaw 0 faces south, and turns counter-clockwise
+                    const double fy = -std::cos(a);
+                    const Tile& out = w.map.tile(static_cast<int>((px + 3.0 * fx) / 8), static_cast<int>((py + 3.0 * fy) / 8));
+                    if (static_cast<Ground>(out.ground) != Ground::Water || out.water_level != own.water_level) continue;
+                    if (land.height(px + 2.5 * fx, py + 2.5 * fy) > level - 0.02) continue;
+                    const double depth = level - land.height(px + 3.0 * fx, py + 3.0 * fy);
+                    if (depth > deepest) {
+                        deepest = depth;
+                        yaw = k * 15.0;
+                    }
+                }
+                if (yaw < 0.0) continue;
+                best = d;
+                bx = px;
+                by = py;
+                byaw = yaw;
+            }
+        if (best > 1e8 || !place_yaw("person_angler_a", bx, by, byaw, 0.5)) {
+            std::fprintf(stderr, "mapgen: no bank for an angler near %.0f, %.0f\n", x, y);
+            ++failures;
+        }
     }
     // Is this a place for a stone of this size? corner: in a field's corner, against its hedge.
     bool stone_fits(int size, double x, double y, bool corner) const {
@@ -1026,6 +1134,7 @@ struct Gen {
             (void)variant();
             placed[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)].push_back({x, y});
             radii[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)].push_back(r);
+            ghosts.push_back({x, y});
             return true;
         }
         const CmdResult res = w.execute(cmd::place_object(type(id), static_cast<i32>(std::lround(x * 1000)), static_cast<i32>(std::lround(y * 1000)), steps >> 6, static_cast<i32>(variant()), steps & 63));
@@ -2266,7 +2375,9 @@ int main(int argc, char** argv) {
                           {58.0, 103.0}, {59.6, 104.6}, {60.8, 102.2}, {57.0, 105.4}, {372.0, 254.0}, {374.2, 255.6}, {375.6, 252.8}, {377.0, 256.2}, {131.0, 270.0}, {133.0, 271.2}})
         g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
     for (const auto& d : {std::pair<double, double>{188.0, 272.0}, {189.6, 273.4}, {191.2, 271.0}, {186.4, 274.6}, {193.0, 274.2}, {184.0, 270.4}}) g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
+    g.ghost = true; // (the three anglers stand by their floats now, section 13b; these keep the draws and the room of the first three)
     g.ashore("person_angler_a", 186.0, 262.0);  // fishing below the embankment, the viaduct over his shoulder
+    g.ghost = false;
     g.ashore("person_man_a", 154.0, 258.0);
     g.ashore("person_child_b", 156.0, 258.6);
     g.dice(28);
@@ -2275,8 +2386,10 @@ int main(int argc, char** argv) {
         g.ashore(g.rng.below(2) != 0 ? "animal_cow_a_brown" : (g.rng.below(2) != 0 ? "animal_cow_b" : "animal_cow_c"), cw.first, cw.second);
     g.ashore("person_man_c", 172.3, 258.6);  // at the jetty
     g.ashore("person_child_a", 174.6, 258.0);
+    g.ghost = true;
     g.ashore("person_angler_a", 72.0, 102.0);   // the angler at the field pond
     g.ashore("person_angler_a", 404.0, 262.0);  // and one on the slow reach
+    g.ghost = false;
     // The weir (weir_a: an 8 m module, crest along its X, the fall towards its -Y, origin on the
     // crest at the upper water level). The crest is corner column 29, x = 232 m, level with the
     // pond from y = 264 to y = 312: four modules across the tail water (y 272..304) and a bank
@@ -2645,18 +2758,69 @@ int main(int argc, char** argv) {
     g.dice(47);
     // ---- 13. Animals: in herds, where they would be ------------------------------------------
     // stay: every head stands in the same parcel as the herd's middle (inside one ring fence).
+    // One sheep in six lies down (animal_sheep_c), where a flock lies up: together, in the shade
+    // nearest to where they graze, never one alone at the far end of its field. A flock is run
+    // twice: once as ghosts, to see where everyone would stand; then for real, and the ones
+    // nearest the shade stay ghosts (their draws and their room are kept, so every other sheep
+    // stands where she stood) and lie down there instead, in section 13c.
     const auto herd = [&](const char* const* ids, int kinds, double cx, double cy, double sx, double sy, int n, bool stay = false) {
         g.sync(47, static_cast<int>(std::lround(cx * 1000)), static_cast<int>(std::lround(cy * 1000)));
         const double facing = g.any_yaw(); // a herd grazes more or less one way
         const int home = g.fid[std::clamp(static_cast<int>(cx / 8), 0, kW - 1)][std::clamp(static_cast<int>(cy / 8), 0, kH - 1)];
-        for (int tries = 0, made = 0; tries < n * 40 && made < n; ++tries) {
-            const double x = cx + (g.rng.below(2001) / 1000.0 - 1.0) * sx;
-            const double y = cy + (g.rng.below(2001) / 1000.0 - 1.0) * sy;
-            if (g.hard_dist(x, y, false) < 2.0 || g.hard_dist(x, y, true) < 1.0) continue;
-            if (stay && g.fid[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)] != home) continue;
-            // (Stock graze right up to a trunk and stand under the crowns: only the trunk is in the way.)
-            if (g.strew(ids[g.rng.below(static_cast<u32>(kinds))], x, y, facing + (static_cast<int>(g.rng.below(120)) - 60), 1.5, 8.0, 0.36)) ++made;
+        std::vector<std::pair<double, double>> stood;
+        std::vector<char> down;
+        const auto run = [&](bool trial) {
+            for (int tries = 0, made = 0; tries < n * 40 && made < n; ++tries) {
+                const double x = cx + (g.rng.below(2001) / 1000.0 - 1.0) * sx;
+                const double y = cy + (g.rng.below(2001) / 1000.0 - 1.0) * sy;
+                if (g.hard_dist(x, y, false) < 2.0 || g.hard_dist(x, y, true) < 1.0) continue;
+                if (stay && g.fid[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)] != home) continue;
+                // (Stock graze right up to a trunk and stand under the crowns: only the trunk is in the way.)
+                g.ghost = trial || (static_cast<std::size_t>(made) < down.size() && down[static_cast<std::size_t>(made)] != 0);
+                const bool ok = g.strew(ids[g.rng.below(static_cast<u32>(kinds))], x, y, facing + (static_cast<int>(g.rng.below(120)) - 60), 1.5, 8.0, 0.36);
+                g.ghost = false;
+                if (!ok) continue;
+                if (trial) stood.push_back({x, y});
+                ++made;
+            }
+        };
+        if (std::strstr(ids[0], "sheep") != nullptr) {
+            const Rng keep = g.rng;
+            const std::size_t ghosts = g.ghosts.size();
+            run(true);
+            g.lay_ghosts(ghosts);
+            g.rng = keep;
+            const int lie = stood.size() < 4 ? 0 : std::max(1, static_cast<int>(std::lround(static_cast<double>(stood.size()) / 6.0)));
+            g.build_shade();
+            double best = 1e9;
+            std::pair<double, double> at{0.0, 0.0};
+            std::vector<std::size_t> order(stood.size());
+            for (const std::pair<double, double>& sp : g.shade) {
+                if (lie == 0 || sp.first < 2.0 || sp.second < 2.0 || sp.first > kW * 8 - 2.0 || sp.second > kH * 8 - 2.0) continue;
+                const int tx = static_cast<int>(sp.first / 8);
+                const int ty = static_cast<int>(sp.second / 8);
+                if (g.fid[tx][ty] != home || g.ground_at(tx, ty) != Ground::Pasture || g.tdist(sp.first, sp.second) < 9.0) continue;
+                std::vector<double> ds;
+                for (const auto& e : stood) ds.push_back(std::hypot(e.first - sp.first, e.second - sp.second));
+                std::sort(ds.begin(), ds.end());
+                if (ds[std::min<std::size_t>(ds.size() - 1, static_cast<std::size_t>(lie) + 2)] > 16.0) continue; // the flock is not here
+                double score = 0.0;
+                for (int k = 0; k < lie; ++k) score += ds[static_cast<std::size_t>(k)];
+                if (score < best) {
+                    best = score;
+                    at = sp;
+                }
+            }
+            if (lie > 0 && best > 1e8) std::printf("sheep: no shade near the flock of %d round (%.0f, %.0f): none lies down\n", static_cast<int>(stood.size()), cx, cy);
+            if (best < 1e8) {
+                for (std::size_t k = 0; k < order.size(); ++k) order[k] = k;
+                std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) { return std::hypot(stood[a].first - at.first, stood[a].second - at.second) < std::hypot(stood[b].first - at.first, stood[b].second - at.second); });
+                down.assign(stood.size(), 0);
+                for (int k = 0; k < lie; ++k) down[order[static_cast<std::size_t>(k)]] = 1;
+                g.lie_ups.push_back({at.first, at.second, home, lie});
+            }
         }
+        run(false);
     };
     const char* const kCows[] = {"animal_cow_a", "animal_cow_a_brown", "animal_cow_b", "animal_cow_b_brown", "animal_cow_c", "animal_cow_c_brown"};
     const char* const kSheep[] = {"animal_sheep_a", "animal_sheep_b"};
@@ -2718,14 +2882,7 @@ int main(int argc, char** argv) {
     // ---- 13b. Stones -------------------------------------------------------------------
     // Laid last, so that nothing made way for them, from a stream of their own.
     g.aside(24, [&] {
-        const World& wd = g.w;
-        for (u32 i = 0; i < wd.map.objects.slot_count(); ++i) {
-            if (!wd.map.objects.alive_at(i)) continue;
-            const MapObject& o = wd.map.objects.at(i);
-            if ((g.content->objects[o.type].flags & kObjEdge) == 0) continue;
-            const double a = ((o.rot & 3) * 90.0 + o.fine * (90.0 / 64.0)) * 3.14159265358979 / 180.0; // rotation 0: it runs east-west
-            g.fences.push_back({o.x_mm / 1000.0 - 4.0 * std::cos(a), o.y_mm / 1000.0 - 4.0 * std::sin(a), o.x_mm / 1000.0 + 4.0 * std::cos(a), o.y_mm / 1000.0 + 4.0 * std::sin(a)});
-        }
+        g.build_fences();
         // The ford's stepping stones: the two flat-topped ones in turn, a stride apart, in a
         // line a little out of true. (rock_a is 1.3 m the long way: at 1.45 m no two touch.)
         {
@@ -2781,6 +2938,36 @@ int main(int argc, char** argv) {
             g.stone(0, at.x, at.y, 3.5, true);
         }
         std::printf("stones: %d laid; boulders in %d field corners\n", static_cast<int>(g.stones.size()), static_cast<int>(taken.size()));
+    });
+
+    // ---- 13c. One sheep in six lies down; the anglers stand by their floats ---------------
+    g.aside(25, [&] {
+        // The sheep that lie down (see herd(), above): beside their flock's shade, a body apart.
+        int lying = 0;
+        for (const Gen::LieUp& lu : g.lie_ups) {
+            const double facing = g.any_yaw();
+            int down = 0;
+            for (double d = 0.0; d <= 4.5 && down < lu.n; d += 0.7)
+                for (int k = 0; k < (d > 0.0 ? 10 : 1) && down < lu.n; ++k) {
+                    const double px = lu.x + d * std::cos(k * 0.6283 + d);
+                    const double py = lu.y + d * std::sin(k * 0.6283 + d);
+                    if (px < 2.0 || py < 2.0 || px > kW * 8 - 2.0 || py > kH * 8 - 2.0) continue;
+                    if (g.fid[static_cast<int>(px / 8)][static_cast<int>(py / 8)] != lu.parcel || g.ground_at(static_cast<int>(px / 8), static_cast<int>(py / 8)) != Ground::Pasture || !g.free_at(px, py, 0.75)) continue;
+                    if (g.place_yaw("animal_sheep_c", px, py, facing + (static_cast<int>(g.rng.below(70)) - 35), 0.75)) ++down;
+                }
+            lying += down;
+            std::printf("sheep: %d lie in the shade at (%.0f, %.0f)\n", down, lu.x, lu.y);
+            if (down < lu.n) {
+                std::fprintf(stderr, "mapgen: no room for %d lying sheep at %.0f, %.0f\n", lu.n - down, lu.x, lu.y);
+                ++g.failures;
+            }
+        }
+        std::printf("sheep: %d lie down\n", lying);
+        present::Terrain land; // as it is now
+        land.build(g.w.map);
+        g.angler(land, 186.0, 262.0);  // the pond, below the embankment: the viaduct over his shoulder
+        g.angler(land, 72.0, 102.0);   // the field pond
+        g.angler(land, 404.0, 262.0);  // the slow reach
     });
 
     // ---- 14. Lines and trains ----------------------------------------------------------
@@ -3140,7 +3327,30 @@ int main(int argc, char** argv) {
             }
             if (id.rfind("person_", 0) == 0) {
                 ++people;
-                if (reach[static_cast<std::size_t>(ty) * kW + tx] == 0) {
+                bool reached = reach[static_cast<std::size_t>(ty) * kW + tx] != 0;
+                if (!reached && g.ground_at(tx, ty) == Ground::Water && land.height(x, y) > m.tile(tx, ty).water_level + 0.15) { // on a water tile's dry margin: from the bank beside it
+                    for (int e = 0; e < 4; ++e) {
+                        const int nx = tx + kEdgeDx[e];
+                        const int ny = ty + kEdgeDy[e];
+                        reached = reached || (m.has_tile(nx, ny) && reach[static_cast<std::size_t>(ny) * kW + nx] != 0);
+                    }
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) reached = reached || (m.has_tile(tx + dx, ty + dy) && reach[static_cast<std::size_t>(ty + dy) * kW + tx + dx] != 0 && std::hypot(std::clamp(x, (tx + dx) * 8.0, (tx + dx + 1) * 8.0) - x, std::clamp(y, (ty + dy) * 8.0, (ty + dy + 1) * 8.0) - y) < 6.0);
+                }
+                if (id == "person_angler_a") {
+                    const double yaw = present::object_yaw_deg(o, type) * 3.14159265358979 / 180.0;
+                    const double fx = std::sin(yaw);
+                    const double fy = -std::cos(yaw);
+                    const double level = m.tile(tx, ty).water_level;
+                    const double above = land.height(x, y) - level;
+                    const double depth = level - land.height(x + 3.0 * fx, y + 3.0 * fy);
+                    double edge = 0.0;
+                    while (edge < 4.0 && land.height(x + edge * fx, y + edge * fy) > level) edge += 0.05;
+                    const bool good = g.ground_at(tx, ty) == Ground::Water && above > 0.2 && above < 0.4 && depth > 0.15 && edge < 2.5;
+                    std::printf("  %sangler at (%.1f, %.1f): his feet %.2f m above the water, its edge %.1f m in front of him, the float over %.1f m of water\n", good ? "" : "WRONG: ", x, y, above, edge, depth);
+                    if (!good) ++misplaced;
+                }
+                if (!reached) {
                     std::printf("  CUT OFF: %s at (%.0f, %.0f): no way there on foot from any road\n", id.c_str(), x, y);
                     ++cut_off;
                 }

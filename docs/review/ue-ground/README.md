@@ -17,7 +17,8 @@ works: `docs/spikes/08-ground.md`. The frames under 500 KB here are reduced from
 | `ground_close.jpg` | Close, 12 m up: the edge of a corn field: plants in rows, the margin with cow parsley, the lane beyond | `close_lane` |
 | `ground_close_gate.jpg` | 12 m up: a field gate: churned earth, a ploughed field, a hedge | `close_gate` |
 | `ground_close_trough.jpg` | 12 m up: the trough in the pasture: mud, puddles, the worn path, molehills | `close_trough` |
-| `ground_season_<season>_classic.jpg`, `_low.jpg` | The ground through the year | `ground_seasons.txt` |
+| `ground_season_<season>_classic.jpg`, `_low.jpg` | The ground through the year (summer, autumn, winter; spring is the frames above) | `ground_seasons.txt` |
+| `ground_motion_pullback.jpg`, `ground_motion_hold_difference.jpg` | Frames out of the motion capture: see "In motion" | `ground_motion.txt` |
 
 Regenerate:
 
@@ -115,7 +116,20 @@ What these say and do not say:
 - An earlier attempt the same morning (`p1` to `p3`), beside six Blender jobs, gave 2 to 4 fps
   for every variant and is worthless.
 
-Judged in motion: **not yet.** No capture of the ground in motion was made (the machine was
-too loaded for a recording worth watching). The plants sway and fade by size on screen and the
-water moves; shimmer, crawling and the fade have only been checked in stills.
+## In motion
+
+One capture, 15 s at 60 frames a second (`ground_motion.txt`; the video is on the build PC,
+`C:\ttd\captures-ground\m1\capture.mp4`, 247 MB): a still hold at 60 m, a pull back from
+160 m to 1,100 m through the range in which the plants fade, and a low pan.
+
+- **Still camera: the ground does not shimmer.** Two frames one sixtieth of a second apart
+  differ by 0.08 of 255 on average. Half a second apart (`ground_motion_hold_difference.jpg`,
+  the difference eight times amplified) the ground is black and the only thing that changed is
+  each plant, swaying.
+- **Pull back** (`ground_motion_pullback.jpg`, eight frames across it): the tufts thin out one
+  by one as the view widens and are gone before the classic distance; there is no line where
+  growth stops, and no frame in the strip where a field changes character.
+- **What I did not do:** watch the video. I looked at frames taken out of it. Crawling of the
+  grass photograph during the pan, and whether individual plants are seen to sink as they
+  fade, can only be judged by eye in motion; treat both as unchecked.
 

@@ -5,8 +5,10 @@ through one weathering layer in the asset master materials, driven by the asset'
 numbers per instance.
 
 **Status (2026-11-13): working in the engine and verified on Hollowbrook and in the proof
-scene.** Every asset master compiles, the railway draws through the weathered masters, 231 assets
-are imported with their masks (0 failed). Not measured: the frame cost (the build PC was saturated all
+scene,** including the art teams' final re-exports of rolling stock, track and lineside. Every
+asset master compiles and the railway draws through the weathered masters. In the weather
+checkout the buildings and props that were re-exported later are not re-imported yet (the
+importer does that wherever it is run next). Not measured: the frame cost (the build PC was saturated all
 morning; see "Cost").
 
 ## What is there
@@ -65,6 +67,35 @@ own. `wx.damp` (and the season's snow) raise every damp; `wx.age_bias` ages the 
 wash and film, streaks, wear and rust) and `wx.gain_b` (algae and moss, soot, dust and splash,
 wetness). Class numbers: change `recipe.json`, run the importer (it only rebuilds the material
 instances, no meshes).
+
+### After the art teams' final hand-overs
+
+All eight re-exported vehicles, the 18 track parts and the 14 lineside meshes are imported and seen
+on Hollowbrook and in the proof scene.
+
+- **`surfaces`** (every vehicle now): the sidecar's shared tiling texture becomes the slot's normal
+  and roughness through a UV scale (`UVScaleU/V`), its albedo a gain on the slot's own colour
+  (`SurfaceMean`, `SurfaceGain`). No extra texture reads.
+- **Running steel stays bright.** On moving parts the class `steel_run` keeps the asset's own
+  surface (tyres, rods), with only the oil on top; a wheel's tread is polished by its radius
+  whatever slot it is on. `recipe.json`: `steel_run` dust 0.7 to 0.3.
+- **The rail head** (`nosnow_steel_track`) is not weathered (a rule in `recipe.json`). In the engine
+  it turns from a mirror into a pale satin strip as it shrinks toward a pixel: a 7 cm mirror seen
+  from the gameplay camera shows mid sky and reads darker than the sunlit ballast, which is why the
+  rails went dull from 150 m. `28_hollowbrook_rails150.jpg`.
+- **Track**: all three slots of a track part are on `M_AssetBend` (the running band is `nosnow_`);
+  the oil stripe down the four-foot is scaled by the sidecar's `traffic`.
+- **Streaks differ from ledge to ledge** (`wx.streak_vary`): one more read of the blotch overlay on
+  the line of the run-off source slides the streak strip, lengthens or shortens the runs and makes
+  one ledge wetter than the next. It answers "every streak from the same overlay strip".
+- **A finer break-up near the camera** (`wx.near_break`): the fine pack read 3.7 times smaller when
+  a pixel is a few millimetres, as specks in tone and gloss only. A first version also cut hard
+  nicks from the chip channel; at that scale they repeated as a wallpaper of ticks and were removed.
+- **Slots**: `m_paint_iron*` weathers as iron (`recipe.json`); `m_wood_grey`, `m_wood_bare`,
+  `m_iron`, `m_paint_black_matt`, `m_paint_scale` fall under existing rules; `m_coal_bright`,
+  `nosnow_cloth`, `nosnow_skin` are not weathered.
+- **Not done from the hand-over**: frames, cylinders and running plate are still smooth shapes with
+  paint on them. That is geometry and authored texture, not something the shared layer can add.
 
 ## Bringing it up in another checkout
 

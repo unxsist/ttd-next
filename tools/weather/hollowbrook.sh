@@ -11,7 +11,7 @@ out="$repo/docs/review/ue-weather"
 mkdir -p "$out"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 n=20
-for view in classic village close station station_near express goods track; do
+for view in classic village close station station_near express goods track rails150; do
   a="$(ls "$src"/*_"${view}"_a_clean.jpg 2>/dev/null | head -1)"; b="$(ls "$src"/*_"${view}"_b_weathered.jpg 2>/dev/null | head -1)"
   [[ -n "$a" && -n "$b" ]] || { echo "missing stills for $view" >&2; continue; }
   magick "$a" -resize 1000x -gravity NorthWest -fill white -undercolor '#000000B0' -font Adwaita-Sans-Bold -pointsize 22 -annotate +0+0 " CLEAN (wx.off 1) " "$tmp/a.jpg"

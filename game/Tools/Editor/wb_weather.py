@@ -57,6 +57,7 @@ PACK = [
     ("WxK5", ("dust", "dust_h", "splash", "bird")),
     ("WxK6", ("oil", "stripe", "railrust", "verge")),
     ("WxK7", ("porous", "rvar", "detail", "on")),
+    ("WxK8", ("polish", "bright", "spare_b", "spare_c")),
 ]
 COLOURS = [("WxFadeTint", "fade_tint"), ("WxWashCol", "wash_col"), ("WxDustCol", "dust_col"), ("WxStreakCol", "streak_col"),
            ("WxUnderCol", "under_col"), ("WxEarthCol", "earth_col"), ("WxLowDustCol", "low_dust_col")]
@@ -67,6 +68,9 @@ COLOURS = [("WxFadeTint", "fade_tint"), ("WxWashCol", "wash_col"), ("WxDustCol",
 DETAIL = {"loco_paint": 1.0, "loco_black": 1.0, "coach_roof": 0.8, "wagon_timber": 0.6, "bright_metal": 0.5, "steel_run": 0.4,
           "underframe": 0.7, "glass": 0.25, "paint_timber": 0.7, "timber": 0.5, "iron": 0.8, "plaster": 0.6, "matte": 0.5, "prop": 0.6,
           "roof_slate": 0.3}
+# Steel that is polished by running (tyres, rods, crossheads on their own slot) keeps its surface on a moving part:
+# dust and brake dust settle on the wheel centres and the frames, not on what rubs.
+POLISH = {"steel_run": 1.0}
 
 _recipe = None
 
@@ -98,6 +102,21 @@ def class_numbers(cls):
     # preview.py: the low dust is always the pale earth dust, even on classes whose own film is dark.
     k["low_dust_col"] = k["dust_col"] if k["dust_col"][0] > 0.15 else recipe()["defaults"]["dust_col"]
     k["detail"] = DETAIL.get(cls, 0.35)
+    k["polish"] = POLISH.get(cls, 0.0)
+    k["bright"] = k["spare_b"] = k["spare_c"] = 0.0
+    k["on"] = 1.0
+    return k
+
+
+def rail_head_numbers():
+    """The running band of the rails (slots nosnow_steel_track*). The recipe does not weather it: it is polished by
+    every wheel. The engine only makes it read from far away (see "bright" in the shader)."""
+    k = class_numbers("matte")
+    for name, fields in PACK:
+        for f in fields:
+            k[f] = 0.0
+    k["damp_h"] = k["dust_h"] = 1.0
+    k["bright"] = 1.0
     k["on"] = 1.0
     return k
 
@@ -105,9 +124,12 @@ def class_numbers(cls):
 def class_parameters(slot_name, category):
     """(class, {vector parameter: rgba}) for a material instance. Unweathered slots get WxK7.a = 0."""
     cls = classify(slot_name, category)
-    if cls is None:
+    if slot_name.startswith("nosnow_steel_track"):
+        cls, k = "rail_head", rail_head_numbers()
+    elif cls is None:
         return None, {"WxK7": (0.0, 0.0, 0.0, 0.0)}
-    k = class_numbers(cls)
+    else:
+        k = class_numbers(cls)
     vectors = {name: tuple(float(k[f]) for f in fields) for name, fields in PACK}
     for name, field in COLOURS:
         vectors[name] = tuple(float(v) for v in k[field]) + (1.0,)
@@ -142,6 +164,7 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
     if part_of:
         kind, height, radius = part_of
         ground = -height                       # parts hang below their parent: measure from the rail top (proof.py)
+        spin = -1.0                            # a moving part (rods, crossheads, bogies): marked, not spinning
         if kind in ("wheelset", "rotor"):
             spin = max(float(radius or 0.0), 0.01)
     elif zmin < -1.0:
@@ -257,7 +280,7 @@ def import_mask(png, asset_id, category, size):
 def build_mpc():
     mpc, _ = get_or_create("MPC_Weather", MAT, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
     scalars = {"WxDampGlobal": 0.0, "WxAgeBias": 0.0, "WxAgeOverride": -1.0, "WxSootOverride": -1.0, "WxOff": 0.0, "WxDetail": 1.0, "WxLodBias": 0.5,
-               "WxMossPatch": 0.6}
+               "WxMossPatch": 0.6, "WxStreakVary": 1.0, "WxNearBreak": 1.0}
     # WxNorth: the horizontal direction away from the sun, in map axes (x east, y north).
     vectors = {"WxNorth": (0.0, 1.0, 0.0, 0.0), "WxGainA": (1.0, 1.0, 1.0, 1.0), "WxGainB": (1.0, 1.0, 1.0, 1.0)}
     mpc.set_editor_property("scalar_parameters", [struct(unreal.CollectionScalarParameter, parameter_name=k, default_value=v) for k, v in scalars.items()])
@@ -321,7 +344,8 @@ float up = saturate(N.z);
 float side = 1.0 - abs(N.z);
 float sideish = 1.0 - smoothstep(0.6, 0.98, N.z);
 float h = Pl.z - Asset.x;
-float spinR = Asset.y;
+float spinR = max(Asset.y, 0.0);                 // Asset.y: a wheel's radius, or -1 for a moving part that does not spin
+bool movingPart = Asset.y != 0.0;
 if (spinR > 0.0) { h = -Asset.x; }               // a wheel's height above the rail is its axle's, whichever way it has turned
 float north = saturate(dot(N, normalize(North.xyz)));
 float sky = M.a, shelter = 1.0 - M.a;
@@ -344,6 +368,8 @@ float macro = 0.55 * Gr + 0.65 * Gr2;
 float So = Tm.r, Al = Tm.g, Ws = Tm.b, Cr = Tm.a;
 float Du = Tf.r, Ch = Tf.g, Oi = Tf.b, Bd = Tf.a;
 
+float3 C0 = C; float R0 = R; float M0 = Mt;       // the surface as the asset made it
+
 // ---------------------------------------------------------------- 1 tone and fading
 float h1 = frac(abs(sin(seed * 12.9898) * 43758.5453));
 float h2 = frac(abs(sin(seed * 78.233) * 12543.21));
@@ -365,10 +391,18 @@ float st = 0.0;
 float dRun = (1.0 - M.b) * 2.5;                  // metres below the run-off source
 [branch] if ((k_streak > 0.0 || k_leak > 0.0) && M.b > 0.02)
 {
+    // The engine's own (Glob3.x, wx.streak_vary; 0 = the recipe as written): one strip of streaks under every ledge of
+    // every asset reads as a stamp. The blotch overlay is read once more on the line of the source itself (same place
+    // along the wall, the height the water starts from), so the number is the same all the way down a run: it slides
+    // the strip sideways, makes the runs of this ledge longer or shorter and this ledge wetter or drier than the next.
+    float Gs = TexMacro.SampleLevel(TexMacroSampler, float2(u / 3.1 + 0.23, (Pl.z + dRun) / 3.1 + off.x), LOD(3.1)).r;
+    float vary = Glob3.x;
+    float us = u / 2.0 + vary * 1.9 * Gs;
+    float vs = clamp(dRun / (2.0 * lerp(1.0, 0.55 + 1.1 * Gs, vary)), 0.003, 0.997);
     // The strip hangs from the top of its image (v = 0 in Unreal). u wraps, v is clamped.
-    float4 Tsr = TexStrip.SampleLevel(TexStripSampler, float2(u / 2.0, clamp(dRun / 2.0, 0.003, 0.997)), LOD(2.0));
-    float Lk = TexStrip.SampleLevel(TexStripSampler, float2(u / 2.0 + 0.31, clamp(dRun / 2.0, 0.003, 0.997)), LOD(2.0)).g;
-    float s0 = smoothstep(0.02, 0.3, M.b) * sideish * E(0.05, 0.6) * (0.25 + 0.75 * sky);
+    float4 Tsr = TexStrip.SampleLevel(TexStripSampler, float2(us, vs), LOD(2.0));
+    float Lk = TexStrip.SampleLevel(TexStripSampler, float2(us + 0.31, vs), LOD(2.0)).g;
+    float s0 = smoothstep(0.02, 0.3, M.b) * sideish * E(0.05, 0.6) * (0.25 + 0.75 * sky) * lerp(1.0, 0.45 + 1.3 * Gs, vary);
     float runs = 2.4 * k_streak * Tsr.r * (0.15 + 1.3 * smoothstep(0.2, 0.7, Gr));
     float leaks = 1.8 * k_leak * Lk * smoothstep(0.3, 0.55, Gr2);
     float beard = 0.55 * k_streak * M.b * M.b * (0.15 + 1.1 * macro);
@@ -472,14 +506,33 @@ Mt = lerp(Mt, k_under_metal, w);
 Mt = lerp(Mt, 0.0, saturate(dep + ru));
 
 // ---------------------------------------------------------------- the engine's own: what the rail keeps bright
+if (movingPart)
+{
+    // Steel that runs (tyres, rods, crossheads: the class says so) keeps its own bright surface on a moving part; only
+    // the oil stays on it. Dust belongs on the wheel centres and the frames.
+    float keep = 0.9 * k_polish * (1.0 - oi);
+    C = lerp(C, C0, keep); R = lerp(R, R0, keep); Mt = lerp(Mt, M0, keep);
+}
 if (spinR > 0.0)
 {
-    // A wheel's tread and flange are polished by the rail every turn: no deposit survives there.
+    // A wheel's tread and flange are polished by the rail every turn, whatever slot they are on: no deposit survives there.
     float rad = length(Pl.yz);
     float tread = smoothstep(spinR - 0.035, spinR - 0.008, rad) * (1.0 - smoothstep(0.35, 0.75, an.x));
     C = lerp(C, float3(0.50, 0.50, 0.51), tread);
     R = lerp(R, 0.27, tread);
     Mt = lerp(Mt, 1.0, tread);
+}
+
+if (k_bright > 0.0)
+{
+    // The polished head of a rail. Close up it is what the asset made it: bright steel that mirrors the sky. From the
+    // gameplay camera a mirror 7 cm wide shows a patch of mid sky, darker than the sunlit ballast beside it, and the line
+    // of the railway goes dull exactly where the eye wants it to gleam. So as the head shrinks toward a pixel it turns
+    // into a pale satin strip, which takes the sun from every side.
+    float farHead = smoothstep(0.004, 0.022, pxm) * k_bright;
+    C = lerp(C, float3(0.86, 0.87, 0.90), 0.85 * farHead);
+    Mt = lerp(Mt, 0.35, farHead);
+    R = lerp(R, 0.42, farHead);
 }
 
 // ---------------------------------------------------------------- the engine's own: surface detail
@@ -500,6 +553,19 @@ float waveFade = saturate(1.6 - pxm / 0.012);
     ONormal = normalize(NW - (axU * grad.x + axV * grad.y));
 }
 R = saturate(R + 0.22 * detail * saturate(1.5 - pxm / 0.004) * (Du - 0.32));
+// A second, finer scale near the camera (Glob3.y, wx.near_break): the fine pack read 3.7 times smaller, so the calm
+// stretches of evenly worn paint between the marks carry specks and rubs of their own when a pixel is a few
+// millimetres. Gone by about 30 m, where it would only be noise.
+float nearFade = saturate(1.6 - pxm / 0.004) * Glob3.y;
+[branch] if (nearFade > 0.01)
+{
+    float4 Tn = TexFine.SampleLevel(TexFineSampler, uvP * 3.7 + 0.41, max(lodBase + log2(3.7), 0.0));
+    // Only the soft speck, in tone and in gloss, and more of it where the surface is already uneven. (A first version
+    // also cut hard little nicks from the chip channel: at this scale they repeated every 27 cm as a wallpaper of ticks.)
+    float speck = (Tn.r - 0.30) * nearFade * (0.35 + macro);
+    C *= 1.0 + 0.24 * speck * (1.0 - 0.6 * dep);
+    R = saturate(R + 0.28 * speck);
+}
 
 ORough = R; OMetal = Mt; OWet = wt;
 return saturate(C);
@@ -590,7 +656,8 @@ def build_function(stamp, mpc=None):
         inputs.append((name[2:], g.vector(name, default), "RGBA"))
     for name, field in COLOURS:
         inputs.append((name[2:], g.vector(name, tuple(matte[field]) + (1.0,)), "RGBA"))
-    inputs += [("Glob", glob), ("Glob2", glob2), ("North", g.mpc(mpc, "WxNorth")), ("GainA", g.mpc(mpc, "WxGainA")), ("GainB", g.mpc(mpc, "WxGainB")),
+    glob3 = g.custom("return float4(Vary, Near, 0.0, 0.0);", [("Vary", g.mpc(mpc, "WxStreakVary")), ("Near", g.mpc(mpc, "WxNearBreak"))], F4, "WxGlobal3")
+    inputs += [("Glob", glob), ("Glob2", glob2), ("Glob3", glob3), ("North", g.mpc(mpc, "WxNorth")), ("GainA", g.mpc(mpc, "WxGainA")), ("GainB", g.mpc(mpc, "WxGainB")),
                ("TexMacro", g.tex_object("WxMacro", tex["wx_macro"], S.SAMPLERTYPE_LINEAR_COLOR)),
                ("TexMid", g.tex_object("WxMid", tex["wx_mid"], S.SAMPLERTYPE_LINEAR_COLOR)),
                ("TexFine", g.tex_object("WxFine", tex["wx_fine"], S.SAMPLERTYPE_LINEAR_COLOR)),

@@ -52,7 +52,7 @@ PREFIX_MASTER = [("nosnow_", "M_AssetNoSnow"), ("glass_", "M_Glass"), ("foliage_
 WEATHERED_MASTERS = ("M_Asset", "M_AssetNoSnow", "M_AssetBend", "M_Glass")
 EVERGREEN_WORDS = ("spruce", "conifer", "pine", "fir", "needle", "evergreen", "ivy", "yew", "holly")
 BLOSSOM_WORDS = ("blossom",)
-MATERIAL_REV = "wx5"       # bump when this script builds material instances differently
+MATERIAL_REV = "wx8"       # bump when this script builds material instances differently
 IMPORT_REV = "2"           # bump when it imports meshes differently (everything is imported again)
 # The static mesh subsystem does not exist in a commandlet; the older library does the same there.
 SMES = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary
@@ -268,7 +268,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         # Interchange names the slot after the glTF material; fall back to the material's own name.
         name = slot_name if slot_name and slot_name != "None" else (current.get_name() if current else f"slot{index}")
         master_name, prefix = master_for(name)
-        if master_name == "M_Asset" and asset_id.startswith("track_"):
+        no_snow = master_name == "M_AssetNoSnow"
+        if master_name in ("M_Asset", "M_AssetNoSnow") and asset_id.startswith("track_"):
             master_name = "M_AssetBend"        # the railway curves track parts in the vertex shader (custom data 2..6)
         src = in_file.get(name) or in_file.get(name.replace("_", ".")) or {}
         textures = texture_params(current)
@@ -278,6 +279,8 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
                 if dup is not None:
                     drop.append(dup)
         scalars, vectors = {}, {}
+        if master_name == "M_AssetBend" and no_snow:
+            scalars["SnowScale"] = 0.0         # the one bend master serves both prefixes (the running band is nosnow_)
         tint = src.get("tint", [1.0, 1.0, 1.0, 1.0])
         vectors["Tint"] = (tint[0], tint[1], tint[2], 1.0)
         # glTF: the factors multiply the texture, or stand alone when there is none (the default ORM is white).
@@ -300,6 +303,12 @@ def assign_materials(mesh, asset_id, category, folder, sidecar, glb, mask_png, p
         params = {k: textures[k] for k in ("BaseColor", "Normal", "ORM") if k in textures}
         if master_name in WEATHERED_MASTERS:
             cls, class_vectors = wb_weather.class_parameters(name, category)
+            traffic = sidecar.get("traffic")
+            if cls and traffic is not None and "WxK6" in class_vectors:
+                # Track: the oil and ash down the four-foot is as strong as the traffic over this piece
+                # (the sidecar's suggestion: 1 plain line, 1.6 platform roads, 0.3 a siding).
+                oil, stripe, railrust, verge = class_vectors["WxK6"]
+                class_vectors["WxK6"] = (oil, stripe * float(traffic), railrust, verge)
             vectors.update(class_vectors)
             if cls:
                 classes[name] = cls

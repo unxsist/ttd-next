@@ -224,7 +224,38 @@ def sheet(parts_fn, name, title, rep=None, rubric="prop"):
         shapes.remove(o)
 
 
+def restore_and_preview():
+    """--only=restore: re-exports track_panel_a without the stains (so the exported set is one consistent build again after an interrupted
+    weathered rebuild), then renders a preview of the weathered line without exporting it and without baked AO (two GPU turns)."""
+    lib.reset()
+    kit.materials()
+    kit.WEATHER = False
+    parts = plain.build_panel_parts("a", 2.0)
+    ob = plain.finish_panel(plain.flat(parts), "track_panel_a", 2.0)
+    export(ob, "track_panel_a", "track", ground=False, length=2.0, extra=plain.panel_extra(2.0),
+           notes="Plain line panel. Runs along +Y from y = 0 to y = length; tiles with every other panel in any order. Vertex colour = tint x baked AO.")
+    hide(ob)
+    log("track_panel_a restored (clean build)")
+    kit.WEATHER = True
+    made = {}
+    for key in ("a", "b", "c"):
+        p = plain.build_panel_parts(key, 2.0)
+        o = kit.finish(plain.flat(p), "preview_" + key, ao=False)
+        made[key] = (o, 2.0)
+        hide(o)
+    run = plain.assemble(made, ["a", "b", "c", "a", "b", "a"], name="run")
+    m = rotate_all(run, 65.0, (0, 6, 0))
+    fig = figure(m @ Vector((2.9, 5.2, 0)), 265)
+    objs = run + [fig]
+    shoot(objs, "weather_preview_macro.jpg", "macro", m @ Vector((0.9, 5.4, 0.3)))
+    shoot(objs, "weather_preview_near.jpg", "near", m @ Vector((0.6, 5.6, 0.3)))
+    log("weathering preview rendered (not exported)")
+
+
 def main():
+    if "restore" in ONLY:
+        restore_and_preview()
+        return
     if "propsonly" in kit.ARGS:
         # the lineside furniture does not need the track parts: build, export and render it alone (no family shot)
         lib.reset()

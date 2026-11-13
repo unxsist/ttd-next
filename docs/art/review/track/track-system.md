@@ -105,19 +105,22 @@ if you want it.
 ## Weathering
 
 The look is "real and alive, never clean" (`docs/art/style-bible.md`, `docs/art/weathering.md`). For track the guide
-puts the centre stripe, the verge and the weeds on the ground side. What these meshes already carry, in the vertex
-colour:
+puts the centre stripe, the verge and the weeds on the ground side. The generator builds the following into the vertex
+colour (`kit.WEATHER`, on by default). **The export set of 2026-11-12 is the clean build and does not carry it yet:
+rebuild with `build_all.py` to get it** (see the README, "State of the hand-over").
 
 - the bed: uneven stone colour, a dark oil-and-ash stripe down the four-foot at open-line strength (about 45 % darker
   on the centre line, 0.36 m wide, patchy), rust dust for about 10 cm either side of each rail, darker stone between
   the rails, a damp green-brown band over the outer 0.35 m of the shoulder;
 - sleepers: oil-dark centres and rust under the chairs, a different amount on each;
-- rail sides, chairs and fishplates are rust-brown from their texture; the head is polished steel.
+- rail sides, chairs and fishplates are rust-brown from their texture; the head is polished steel (both already in
+  the exports).
 
-What the renderer has to add: grass and weeds along the shoulder (x = +-1.9 to 2.3) and in sidings; a heavier stripe
-where engines stand (multiply the bed's base colour toward black in the four-foot near stations, signals, sheds and
-water cranes); puddles in yards. **No asset of this area has a weathering mask (`<id>_wmask.png`, UV layer `wmask`)
-yet**: the tiling parts need a decision first, because a mask baked per panel must also repeat at the panel ends.
+What the renderer has to add either way: grass and weeds along the shoulder (x = +-1.9 to 2.3) and in sidings; a
+heavier stripe where engines stand (multiply the bed's base colour toward black in the four-foot near stations,
+signals, sheds and water cranes); puddles in yards. **No asset of this area has a weathering mask (`<id>_wmask.png`,
+UV layer `wmask`) yet**: the tiling parts need a decision first, because a mask baked per panel must also repeat at the
+panel ends.
 
 ## Junctions
 

@@ -33,6 +33,7 @@ import asset_textures as tex  # noqa: E402
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if a.startswith("--"))
 WORK = os.path.join(lib.ROOT, "art", "work", "track")
 TODAY = "2026-11-12"
+WEATHER = "noweather" not in ARGS       # the track's authored stains (plain.bed_weather, sleepers, stones); --noweather builds the clean first line
 
 # ---------------------------------------------------------------- dimensions (metres)
 

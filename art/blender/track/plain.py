@@ -137,6 +137,8 @@ def weather_at(x):
 def bed_weather(X, Y, U, Vv, left="plain", right="plain"):
     """The bed's tint: uneven stone, the dark centre stripe, brown beside the rails, darker between the rails than at the shoulder, damp green at
     the outer edge where the grass comes in. Everything is a function of x and of noise that repeats every 2 m along y, so the panels still tile."""
+    if not kit.WEATHER:
+        return np.ones(X.shape + (3,))
     H = kit.ballast_height()
     n1 = kit.sample_periodic(H["big"], U * 0.5 + 0.31, Vv)                 # patches about half a metre across
     n2 = kit.sample_periodic(H["big"], U * 0.5 + 0.77, Vv + 0.5)
@@ -188,7 +190,7 @@ def scatter_stones(bed, length, count=110, seed=0, left="plain", right="plain"):
         st.matrix_world = (Matrix.Translation((V[i, 0], V[i, 1], V[i, 2] - dims[2] * 0.45)) @ Matrix.Rotation(rng.uniform(0, 6.28), 4, "Z")
                            @ Matrix.Rotation(rng.uniform(-0.3, 0.3), 4, "X"))
         v = rng.uniform(0.86, 1.0)
-        oil, rust = weather_at(V[i, 0])
+        oil, rust = weather_at(V[i, 0]) if kit.WEATHER else (0.0, 0.0)
         v *= 1 - 0.4 * float(oil)
         kit.tint(st, (v * (1 - 0.08 * float(rust)), v * rng.uniform(0.96, 1.0) * (1 - 0.22 * float(rust)), v * rng.uniform(0.9, 1.0) * (1 - 0.4 * float(rust))))
         stones.append(st)
@@ -267,7 +269,7 @@ def build_sleeper(seed=0, length=SLEEPER_L, width=SLEEPER_W, thick=SLEEPER_T, na
     # what the running line does to it: an oil-dark centre, rust under and beside the chairs; each sleeper its own amount
     xs_v = shapes.verts_of(ob)[:, 0]
     oil, rust = weather_at(xs_v)
-    k_oil, k_rust = rng.uniform(0.3, 0.6), rng.uniform(0.5, 1.0)
+    k_oil, k_rust = (rng.uniform(0.3, 0.6), rng.uniform(0.5, 1.0)) if kit.WEATHER else (0.0, 0.0)
     col = np.asarray(shade, np.float64)[None, :] * np.ones((len(xs_v), 3))
     col *= (1 - k_oil * oil)[:, None]
     col *= np.stack([1 - 0.04 * k_rust * rust, 1 - 0.16 * k_rust * rust, 1 - 0.30 * k_rust * rust], -1)

@@ -184,10 +184,16 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 	Gates.Reset();
 	FWbAssets& Assets = FWbAssets::Get();
 
-	// ---- Hedges, fences and walls stand on tile edges: they divide fields, and things grow at their foot.
+	// ---- Hedges, fences and walls: lines of 8 m pieces. Where one stands on a tile edge it divides two fields;
+	// where it runs free across the tiles it is still the boundary the ground follows (see the material's "push").
 	TArray<uint8> BlockE, BlockN;     // the east edge / the north edge of a tile is closed
 	BlockE.SetNumZeroed(M.W * M.H);
 	BlockN.SetNumZeroed(M.W * M.H);
+	TArray<float> FreeBarrier;        // distance to barriers that do not stand on a tile edge
+	FreeBarrier.Init(MaxBarrier, N * N);
+	struct FLine { FVector2D A, B; };
+	TArray<FLine> FreeLines;
+	int32 OnEdge = 0;
 	for (const FWbMapObject& O : M.Objects)
 	{
 		const FString Id = O.Asset.ToString();
@@ -195,26 +201,50 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		{
 			continue;
 		}
-		const double GX = O.Pos.X / 8.0, GY = O.Pos.Y / 8.0;
-		const double DX = FMath::Abs(GX - FMath::RoundToDouble(GX)), DY = FMath::Abs(GY - FMath::RoundToDouble(GY));
-		const bool bNorthSouth = DX < DY;       // stands on a line x = 8k
-		const FVector2D Along = bNorthSouth ? FVector2D(0.0, 4.0) : FVector2D(4.0, 0.0);
-		SplatSegment(Barrier, O.Pos - Along, O.Pos + Along, MaxBarrier);
-		if (bNorthSouth && DX < 0.08)
+		// The piece runs along its mesh's longer side (hedges along y), turned with the object.
+		bool bAlongX = false;
+		const FWbAssetInfo* Info = Assets.Resolve(O.Asset);
+		if (Info && Info->BoundsM.IsValid)
+		{
+			const FVector Size = Info->BoundsM.GetSize();
+			bAlongX = Size.X > Size.Y;
+		}
+		else
+		{
+			// Not imported: a piece on a tile edge runs along that edge.
+			const double GX = O.Pos.X / 8.0, GY = O.Pos.Y / 8.0;
+			const bool bOnLineX = FMath::Abs(GX - FMath::RoundToDouble(GX)) < FMath::Abs(GY - FMath::RoundToDouble(GY));     // on a line x = 8k: runs north-south
+			const double A = FMath::DegreesToRadians(double(O.Bearing) - 180.0);
+			const bool bYIsNorthSouth = FMath::Abs(FMath::Cos(A)) > 0.707;
+			bAlongX = bOnLineX != bYIsNorthSouth;
+		}
+		const FVector2D A = GroundObjectToMap(O, bAlongX ? -4.0 : 0.0, bAlongX ? 0.0 : -4.0), B = GroundObjectToMap(O, bAlongX ? 4.0 : 0.0, bAlongX ? 0.0 : 4.0);
+		SplatSegment(Barrier, A, B, MaxBarrier);
+		const FVector2D Mid = (A + B) * 0.5, Dir = (B - A).GetSafeNormal();
+		const double GX = Mid.X / 8.0, GY = Mid.Y / 8.0;
+		const double DX = FMath::Abs(GX - FMath::RoundToDouble(GX)) * 8.0, DY = FMath::Abs(GY - FMath::RoundToDouble(GY)) * 8.0;
+		if (DX < 0.4 && FMath::Abs(Dir.X) < 0.08)
 		{
 			const int32 TX = FMath::RoundToInt32(GX) - 1, TY = FMath::FloorToInt32(GY);
 			if (M.HasTile(TX, TY)) { BlockE[M.TileIndex(TX, TY)] = 1; }
+			++OnEdge;
 		}
-		else if (!bNorthSouth && DY < 0.08)
+		else if (DY < 0.4 && FMath::Abs(Dir.Y) < 0.08)
 		{
 			const int32 TX = FMath::FloorToInt32(GX), TY = FMath::RoundToInt32(GY) - 1;
 			if (M.HasTile(TX, TY)) { BlockN[M.TileIndex(TX, TY)] = 1; }
+			++OnEdge;
+		}
+		else
+		{
+			SplatSegment(FreeBarrier, A, B, MaxBarrier);
+			FreeLines.Add({ A, B });
 		}
 		if (Id.StartsWith(TEXT("hedge_gap")))
 		{
 			FGate G;
-			G.Pos = O.Pos;
-			G.Through = bNorthSouth ? FVector2D(1.0, 0.0) : FVector2D(0.0, 1.0);
+			G.Pos = Mid;
+			G.Through = FVector2D(-Dir.Y, Dir.X);
 			Gates.Add(G);
 		}
 	}
@@ -291,18 +321,25 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		for (int32 X = 0; X < M.W; ++X)
 		{
 			const int32 I = M.TileIndex(X, Y);
-			if (X + 1 < M.W && IsBoundary(I, I + 1, BlockE[I] != 0))
+			// (not where a free hedge runs within reach: there the hedge is the boundary, not the tile steps under it)
+			if (X + 1 < M.W && IsBoundary(I, I + 1, BlockE[I] != 0) && (BlockE[I] != 0 || Sample(FreeBarrier, (X + 1) * 8.0, Y * 8.0 + 4.0, MaxBarrier) > 6.0f))
 			{
 				SplatSegment(Edge, FVector2D((X + 1) * 8.0, Y * 8.0), FVector2D((X + 1) * 8.0, (Y + 1) * 8.0), MaxEdge);
 				++Boundaries;
 			}
-			if (Y + 1 < M.H && IsBoundary(I, I + M.W, BlockN[I] != 0))
+			if (Y + 1 < M.H && IsBoundary(I, I + M.W, BlockN[I] != 0) && (BlockN[I] != 0 || Sample(FreeBarrier, X * 8.0 + 4.0, (Y + 1) * 8.0, MaxBarrier) > 6.0f))
 			{
 				SplatSegment(Edge, FVector2D(X * 8.0, (Y + 1) * 8.0), FVector2D((X + 1) * 8.0, (Y + 1) * 8.0), MaxEdge);
 				++Boundaries;
 			}
 		}
 	}
+
+	for (const FLine& L : FreeLines)
+	{
+		SplatSegment(Edge, L.A, L.B, MaxEdge);
+	}
+	Boundaries += FreeLines.Num();
 
 	// ---- Lanes and streets: a line through the middle of each road tile towards its road neighbours.
 	// A lane turning a corner sweeps round it. Yards and squares are road all over.
@@ -605,8 +642,8 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 		});
 	}
 
-	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d gates, %d doors, %d troughs, %d track segments, fields %dx%d at %.2f m, %.0f ms"),
-		Parcels.Num(), Boundaries, Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d barrier pieces on tile edges and %d free, %d gates, %d doors, %d troughs, %d track segments, fields %dx%d at %.2f m, %.0f ms"),
+		Parcels.Num(), Boundaries, OnEdge, FreeLines.Num(), Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
 void FWbGround::Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const

@@ -510,7 +510,8 @@ bool AWbLife::Walk(FAgent& A, double Dt)
 	if ((Here & FWbLifeWorld::Rails) == 0)
 	{
 		const FVector2D Ahead = A.Now.Pos + Delta / Dist * FMath::Min(Dist, 3.0);
-		if ((World.Flags(Ahead.X, Ahead.Y) & (FWbLifeWorld::Rails | FWbLifeWorld::Crossing)) && bTrainsKnown && TrainNear(Ahead, 45.0))
+		// (Only where the rails are crossed: a platform's edge is beside them, not across them.)
+		if ((World.Flags(Ahead.X, Ahead.Y) & FWbLifeWorld::Crossing) && bTrainsKnown && TrainNear(Ahead, 45.0))
 		{
 			A.Speed = FMath::Max(A.Speed - 3.0 * Dt, 0.0);
 			if (A.Speed <= 0.0)

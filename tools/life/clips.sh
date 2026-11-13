@@ -18,7 +18,7 @@ for n in "${names[@]}"; do
   [[ -s "$tmp/$n.txt" ]] || { echo "no block '$n' in $list"; continue; }
   secs=$(awk '{for(i=1;i<=NF;i++) if ($i ~ /^dur=/) {sub("dur=","",$i); s+=$i}} END {print s}' "$tmp/$n.txt")
   extra=""; tune=()
-  [[ "$n" == platform ]] && extra="-railwarp=118"
+  [[ "$n" == platform ]] && extra="-railwarp=130"
   if [[ "$n" == cart ]]; then echo "life.preroll_s = 0" > "$tmp/tune.txt"; tune=(--tune "$tmp/tune.txt"); fi
   echo "=== life_$n: $secs s"
   tools/buildpc/ue-cycle.sh "life_$n" capture "$secs" --editor --shots "$tmp/$n.txt" --res "${LIFE_RES:-1920x1080}" "${tune[@]}" -wbnoui $extra 2>&1 | grep -E "SHARED|otherwise idle|capture.mp4:|error C|Fatal|Ensure|BUILD FAILED" | cut -c1-200 || true

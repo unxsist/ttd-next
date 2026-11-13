@@ -352,6 +352,7 @@ void AWbLife::StepPassenger(FAgent& A, int32 Index, double Dt)
 		return;
 	}
 	case Boarding:
+		if (S.Train == 0 && A.Do == EDo::Walk && A.PathAt < A.Path.Num()) { A.Door = -1; GoBack(); return; }      // it went without him
 		if (Walk(A, Dt) || S.Train == 0)
 		{
 			A.MoveClip = EWbClip::Walk;

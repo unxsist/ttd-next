@@ -5,7 +5,7 @@ shot classic      dur=30 look=296,150 dist=900 bearing=45 pitch=40 fov=15 blur=1
 ## market         the market place, at game distance and close
 shot market       dur=24 look=243,141 dist=200 bearing=45 pitch=40 fov=15 blur=0.6
 shot market_close dur=16 look=243,141,9.5 dist=70 bearing=45 pitch=32 fov=15 blur=0.3
-## platform       a whole train stop at platform 1 (run with -railwarp=118: the express comes in after about 15 s)
+## platform       a whole train stop at platform 1 (run with -railwarp=130: the express comes in after about 20 s and leaves after about 45)
 shot platform     dur=62 look=182,166,10.5 dist=100 bearing=300 pitch=42 fov=15 blur=0.3
 ## pasture        the cow pasture
 shot pasture      dur=22 look=128,215 dist=200 bearing=45 pitch=40 fov=15 blur=0.6

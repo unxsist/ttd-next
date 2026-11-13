@@ -40,7 +40,19 @@ FWbWeirPiece FWbWeirPiece::Of(FName Asset)
 	// "toe_y", or the anchor "foot".
 	(*Water)->TryGetNumberField(TEXT("lip_y"), P.CrestLip);
 	if (const FVector* Foot = Info->Anchors.Find(TEXT("foot"))) { P.FootY = Foot->Y; }
-	(*Water)->TryGetNumberField(TEXT("toe_y"), P.FootY);
+	P.ToeZ = P.Lower;
+	if ((*Water)->TryGetNumberField(TEXT("toe_y"), P.FootY))
+	{
+		// A glacis. The contract's numbers for weir_a (its sill 5 cm under the pool, the slope starting a step
+		// lower, the toe 0.28 m under the lower water, a dish of 5.5 cm), unless the block gives its own.
+		P.bGlacis = true;
+		P.LipZ = P.Upper - 0.14;
+		P.ToeZ = P.Lower - 0.28;
+		P.Dish = 0.055;
+		(*Water)->TryGetNumberField(TEXT("lip_z"), P.LipZ);
+		(*Water)->TryGetNumberField(TEXT("toe_z"), P.ToeZ);
+		(*Water)->TryGetNumberField(TEXT("dish_m"), P.Dish);
+	}
 	P.FootY = FMath::Min(P.FootY, P.CrestLip - 0.3);
 	// An end piece: the water stops at its wing wall, or sooner at a sluice; the bed is lowered as far as the wall's back.
 	// (The block may say so itself with "run_x": [a, b]; until it does, the numbers of weir_end_a.)
@@ -79,7 +91,22 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 		Run.Lower = Placed.Frame.O.Z + Piece.Lower;
 		Run.Lip = -Piece.CrestLip;
 		Run.Back = -Piece.CrestBack - 0.20;   // a hand's width behind the sill, so all of it lies under the darkening film
-		Run.Foot = -Piece.FootY;
+		Run.Toe = -Piece.FootY;
+		Run.Foot = Run.Toe;
+		Run.bGlacis = Piece.bGlacis;
+		Run.LipZ = Piece.LipZ - Piece.Upper;
+		Run.ToeZ = Piece.ToeZ - Piece.Upper;
+		Run.Dish = Piece.Dish;
+		if (Run.bGlacis)
+		{
+			// Where the slope goes under the lower water: the fall ends there, and the boil begins.
+			for (int32 k = 0; k <= 200; ++k)
+			{
+				const double T = k / 200.0;
+				const double Stone = Run.LipZ + (Run.ToeZ - Run.LipZ) * FMath::Pow(T, 0.92) - Run.Dish * FMath::Sin(UE_DOUBLE_PI * T);
+				if (Stone <= Piece.Lower - Piece.Upper - 0.02) { Run.Foot = FMath::Lerp(Run.Lip, Run.Toe, T); break; }
+			}
+		}
 		// The river's upper surface ends on the tile line where its level steps (AWbTerrain::BuildWater): the
 		// sheet takes over exactly there. The crest stands on that line, give or take a hand's width.
 		const double Along = FVector::DotProduct(Placed.Frame.O, Run.Down);
@@ -125,20 +152,26 @@ void FWbWeirWater::Build(AActor* Owner, const TArray<FPlaced>& Pieces)
 		Section.Add({ FMath::Lerp(Run.Back, Run.Lip, 0.55), 0.008, 0.0f });
 		Section.Add({ Run.Lip - 0.22, 0.002, 0.0f });
 		Section.Add({ Run.Lip - 0.06, -0.008, 0.02f });
-		const double FaceRun = FMath::Max(Run.Foot - Run.Lip, 0.3);
-		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FaceRun / 0.3), 3, 24);
+		const double FaceRun = FMath::Max(Run.Toe - Run.Lip, 0.3);
+		const double Wetted = FMath::Max(Run.Foot - Run.Lip, 0.3);     // the part of the face above the lower water
+		const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FaceRun / 0.25), 3, 40);
 		for (int32 k = 0; k <= Steps; ++k)
 		{
 			const double T = double(k) / Steps;
-			// The face: a straight fall from the lip (the sill's edge, a few centimetres under the pool) to the toe
-			// at the lower water. That is the glacis itself; over a stepped face it skims the noses of the steps.
 			const double D = Run.Lip + FaceRun * T;
-			const double Z = FMath::Lerp(-SillDepth, -Drop, T) + FMath::Lerp(SillDepth - 0.012, Film, FMath::Min(T * 4.0, 1.0));
+			// The stone under it. A glacis: from a step below the sill, dished, to its toe under the lower water.
+			// Otherwise a straight fall from the sill's edge to the lower water (over steps it skims their noses).
+			const double Stone = Run.bGlacis ? Run.LipZ + (Run.ToeZ - Run.LipZ) * FMath::Pow(T, 0.92) - Run.Dish * FMath::Sin(UE_DOUBLE_PI * T) : FMath::Lerp(-SillDepth, -Drop, T);
+			// Off the stone by the film; at the lip it is still the pool's surface rounding over.
+			double Z = Stone + Film;
+			if (T < 0.12) { Z = FMath::Lerp(FMath::Max(Z, -0.012), Z, T / 0.12); }
 			// It whitens as it gathers speed: glass for the first hand's widths, threads of white by a quarter of
-			// the way down, all air well before the toe.
-			Section.Add({ D, Z, float(FMath::SmoothStep(0.03, 0.62, T)) });
+			// the way down, all air well before it meets the lower water.
+			const double Down = (D - Run.Lip) / Wetted;
+			Section.Add({ D, FMath::Max(Z, -Drop - 0.07), float(FMath::SmoothStep(0.03, 0.62, Down)) });
+			if (Z <= -Drop - 0.07) { break; }   // under the river's lower surface: that takes over
 		}
-		Section.Add({ Run.Foot + 0.45, -Drop - 0.07, 1.0f });
+		if (Section.Last().Z > -Drop - 0.06) { Section.Add({ Section.Last().D + 0.45, -Drop - 0.07, 1.0f }); }
 
 		const FVector Crest = (Run.B - Run.A).GetSafeNormal();
 		const double Length = FVector::Dist(Run.A, Run.B);

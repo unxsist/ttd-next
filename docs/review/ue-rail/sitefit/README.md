@@ -99,11 +99,14 @@ weir"), so colour, depth and reflections are the river's. Everything that moves 
 
 - **Above**: the pool's surface, flat to the crest. Toward the lip the wind's riffles die away.
 - **The fall**: a mesh of its own from the sidecar's `water` block (the sill, `lip_y`, `toe_y`,
-  the two levels), a few centimetres off the stone, in an instance of the river's material whose
-  water is nine times as dark per centimetre, so the sill and the slope under it look wet. Glass
-  over the sill; below the lip white threads start, widen into ribbons that draw out as the
-  water gathers speed (0.9 m/s at the lip, 3.4 at the toe), and it boils where it meets the
-  lower water.
+  the two levels), five centimetres off the stone, in an instance of the river's material whose
+  water is nine times as dark per centimetre, so the sill and the setts under it look wet. It
+  follows the dished glacis from a step below the sill to where the slope goes under the lower
+  water (3.3 m on; the toe itself is 0.28 m under). Glass over the sill; below the lip white
+  threads start, widen into ribbons that draw out as the water gathers speed (0.9 m/s at the
+  lip, 3.4 where it meets the lower water), and there it boils. The glacis's own numbers (the
+  step below the sill, the toe's depth, the dish) are the contract's, in `WbRailWeir.cpp`; the
+  block's `lip_z`, `toe_z` and `dish_m` replace them when it has them.
 - **Below**: the river's surface again: the boil carried on for two metres, then rafts and
   streaks of foam drifting downstream, breaking up, gone in fifteen metres.
 

@@ -29,7 +29,11 @@ struct WAYBILL_API FWbWeirPiece
 	bool bValid = false;
 	double Upper = 0.0, Lower = -1.0;        // the two water levels, relative to the origin
 	double CrestBack = 0.5, CrestLip = -0.5; // y of the crest's upstream edge and of the lip the water leaves
-	double FootY = -2.18;                    // y where the last step meets the lower water (anchor "foot")
+	double FootY = -2.18;                    // y where the face ends: the toe of a glacis, or where the last step meets the lower water
+	// The face the water runs down, from the lip to the toe. A glacis ("toe_y" in the block): it starts a step
+	// below the sill, is dished, and its toe lies under the lower water. Otherwise a straight fall to the lower water.
+	bool bGlacis = false;
+	double LipZ = -0.03, ToeZ = -1.0, Dish = 0.0;
 	double ApronEndY = -5.5;                 // y where the stones under the lower water end
 	double RunA = -4.0, RunB = 4.0;          // the stretch of x the water runs over (an end piece stops at its wing wall or sluice)
 	double BodyA = -4.0, BodyB = 4.0;        // the stretch of x that needs the bed lowered under it
@@ -59,7 +63,10 @@ private:
 		FVector A = FVector::ZeroVector, B = FVector::ZeroVector;   // the ends of the crest line the water runs over, at the upper water. Map metres
 		FVector Down = FVector(1, 0, 0);                            // downstream, unit
 		double Upper = 0.0, Lower = 0.0;                            // water levels, metres
-		double Back = -0.47, Lip = 0.5, Foot = 2.18;                // metres downstream of the crest line: the crest stones' back edge, the lip, the foot of the fall
+		double Back = -0.47, Lip = 0.5, Foot = 2.18;                // metres downstream of the crest line: the sill's back edge, the lip, where the fall meets the lower water
+		double Toe = 2.18;                                          // where the face ends (under the lower water on a glacis)
+		double LipZ = -0.03, ToeZ = -1.0, Dish = 0.0;               // the face, relative to the upper water (FWbWeirPiece)
+		bool bGlacis = false;
 		double Start = 0.0;                                         // the tile line where the river's level steps
 	};
 	void ApplyTo(UMaterialInstanceDynamic* Material, double GameSeconds, bool bSheet) const;

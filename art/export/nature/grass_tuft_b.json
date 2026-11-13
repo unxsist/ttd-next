@@ -5,26 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.5225,
-   -0.59,
-   0.0
+   -0.5557,
+   -0.574,
+   -0.0016
   ],
   "max": [
-   0.6199,
-   0.4391,
-   0.9478
+   0.5557,
+   0.574,
+   1.0468
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 366,
+ "tris": 1346,
  "materials": [
-  "foliage_grass",
-  "foliage_petal"
+  "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 3533584,
+ "textures": 1,
+ "bytes": 633248,
  "problems": [],
- "notes": "Ground cover clump for instancing. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow. foliage_petal is the seed heads: plain vertex colour, no season tint."
+ "notes": "Ground cover clump for the engine to scatter near the camera: long unmown grass, 40 to 70 cm, with four kinds of seed head on stems to 1 m. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

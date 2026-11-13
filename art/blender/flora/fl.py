@@ -51,14 +51,14 @@ _ATLAS = {}
 
 
 def atlas(name, key="magenta", stations=(0.5,), size=1024, blade=0.16, min_area=1800, grow=1.03, band=0.09, gain=(1.0, 1.0, 1.0),
-          sat=1.0, pick=None, tag=""):
+          sat=1.0, pick=None, tag="", alpha=False, hull=False, connect=0, clean=False):
     """A scanned specimen sheet -> a keyed, colour-bled texture and one outline polygon per piece.
 
     Every piece on the sheet stands upright (tip up). Its polygon runs base, right side stations, tip, left side stations
     (2 + 2k vertices for k stations): the opaque leaf geometry is cut to it. The stalk below the blade is left out (the
     polygon starts where the piece first reaches `blade` of its greatest width). Returns
     {"path", "els": [{"uv" (2+2k, 2), "f" (k,), "wl" (k,), "wr" (k,), "aspect"}], "mean"}; widths are in leaf lengths."""
-    ck = (name, key, tuple(stations), size, blade, grow, tuple(gain), sat, tag)
+    ck = (name, key, tuple(stations), size, blade, grow, tuple(gain), sat, tag, alpha, hull, connect, None if pick is None else tuple(pick), clean)
     if ck in _ATLAS:
         return _ATLAS[ck]
     import asset_textures as at
@@ -73,14 +73,15 @@ def atlas(name, key="magenta", stations=(0.5,), size=1024, blade=0.16, min_area=
         rgb = img.resize(rgb, size, size, "box")
     rgba = at.chroma_key(rgb, key=KEYS[key], tol=(0.10, 0.30))
     mask = rgba[..., 3] > 0.6
-    comps, lab = img.components(mask, min_area)
+    # connect > 0 joins what a thin stalk holds together (a seed head on its stem) before the pieces are told apart
+    comps, lab = img.components(img.dilate(mask, connect) if connect else mask, min_area)
     comps.sort(key=lambda c: (round(c["rect"][1] / (size / 5.0)), c["rect"][0]))
     els = []
     for ci, c in enumerate(comps):
         if pick is not None and ci not in pick:
             continue
         x0, y0, x1, y1 = c["rect"]
-        m = lab[y0:y1, x0:x1] == c["label"]
+        m = (lab[y0:y1, x0:x1] == c["label"]) & mask[y0:y1, x0:x1]
         h, w = m.shape
         has = m.any(1)
         lo = np.where(has, np.argmax(m, 1), w).astype(np.float64)
@@ -95,32 +96,158 @@ def atlas(name, key="magenta", stations=(0.5,), size=1024, blade=0.16, min_area=
         top = slice(yt, min(yt + 3, h))
         xt = 0.5 * (lo[top].min() + hi[top].max())
         f, wl, wr, right, left = [], [], [], [], []
-        for fr in stations:
+        for si, fr in enumerate(stations):
             y = yb - fr * hp
-            r0, r1 = int(max(yt, y - band * hp)), int(min(yb, y + band * hp)) + 1
-            sel = has[r0:r1]
-            l_ = float(np.percentile(lo[r0:r1][sel], 20))
-            r_ = float(np.percentile(hi[r0:r1][sel], 80))
+            if hull:                                          # a card that holds the whole piece between its neighbours (alpha does the outline)
+                f0 = stations[si - 1] if si > 0 else 0.0
+                f1 = stations[si + 1] if si + 1 < len(stations) else 1.0
+                r0, r1 = int(max(yt, yb - f1 * hp)), int(min(yb, yb - f0 * hp)) + 1
+                sel = has[r0:r1]
+                l_, r_ = float(lo[r0:r1][sel].min()) - 2.0, float(hi[r0:r1][sel].max()) + 2.0
+            else:
+                r0, r1 = int(max(yt, y - band * hp)), int(min(yb, y + band * hp)) + 1
+                sel = has[r0:r1]
+                l_ = float(np.percentile(lo[r0:r1][sel], 20))
+                r_ = float(np.percentile(hi[r0:r1][sel], 80))
             xm = xb + (xt - xb) * fr
             a, b = max(xm - l_, 2.0) * grow, max(r_ - xm, 2.0) * grow
             f.append(fr); wl.append(a / hp); wr.append(b / hp)
             right.append((x0 + xm + b, y0 + y)); left.append((x0 + xm - a, y0 + y))
         pts = [(x0 + xb, y0 + yb)] + right + [(x0 + xt, y0 + yt)] + left[::-1]
         uv = np.array([(px / size, 1.0 - py / size) for px, py in pts], np.float32)
-        els.append({"uv": uv, "f": np.array(f), "wl": np.array(wl), "wr": np.array(wr), "aspect": float(ext.max() / hp), "px": hp})
+        els.append({"uv": uv, "f": np.array(f), "wl": np.array(wl), "wr": np.array(wr), "aspect": float(ext.max() / hp), "px": hp,
+                    "rect": (x0, y0, x1, y1), "index": ci})
     col = rgba[..., :3]
+    if clean and key == "magenta":
+        # Thin stems and ferny leaves are mostly edge pixels, and an edge pixel is part background: up to a third magenta
+        # passes the key and would turn every stem purple-brown. So: take the key's share out of the pixels near the edge
+        # (magenta adds equally to red and blue), then give the outermost pixel and all the background the colour of the
+        # plant just inside.
+        c = rgb.copy()
+        near = mask & ~img.erode(mask, 3)
+        d = np.clip(np.minimum(c[..., 0], c[..., 2]) - c[..., 1], 0.0, None) * near
+        c[..., 0] -= d
+        c[..., 2] -= d
+        inner = img.erode(mask, 1)
+        col = np.where(inner[..., None], c, img.bleed(c, inner.astype(np.float32)))
     mean = col[mask].mean(0)
     if tuple(gain) != (1.0, 1.0, 1.0) or sat != 1.0:
         lin = img.to_lin(col)
         yv = img.luma(lin)[..., None]
         col = img.to_srgb(np.clip((yv + (lin - yv) * sat) * np.asarray(gain, np.float32), 0.0, 1.0))
     os.makedirs(WORK, exist_ok=True)
-    path = os.path.join(WORK, f"{name}{tag}_atlas.png")
-    img.save(path, col)
-    out = {"path": path, "els": els, "mean": mean.tolist(), "name": name}
-    print(f"atlas {name}: {len(els)} pieces, mean colour {np.round(mean, 3).tolist()}, aspect {[round(e['aspect'], 2) for e in els]}")
+    path = os.path.join(WORK, f"{name}{tag}_atlas{'_a' if alpha else ''}.png")
+    img.save(path, np.concatenate([col, rgba[..., 3:4]], -1) if alpha else col)
+    out = {"path": path, "els": els, "mean": mean.tolist(), "name": name, "alpha": alpha, "raw": (mask, lab, comps), "size": size}
+    print(f"atlas {name}{tag}: {len(els)} pieces, mean colour {np.round(mean, 3).tolist()}, "
+          f"pieces (index: x0 y0 x1 y1) {['%d: %d %d %d %d' % (e['index'], *e['rect']) for e in els]}")
     _ATLAS[ck] = out
     return out
+
+
+def cut_pieces(at, pick=None, band_px=18, max_bands=30, gap=4, min_run=2, grow=1.0):
+    """The pieces of a specimen sheet as flat triangle meshes that follow their real outline, for plants too open for one
+    polygon (a flowering stem, a seed head, a reed with its leaves). Each piece is cut into horizontal bands; every run of
+    plant inside a band becomes a quad from its extent at the band's lower edge to its extent at the upper edge, tapering
+    to a point where the run starts or ends inside the band. Opaque geometry: no alpha mask.
+    Returns [{"xy" (V, 2) in piece heights (x from the foot of the stem, y 0 at the foot to 1 at the tip), "uv" (V, 2),
+    "tris" (T, 3), "index", "aspect"}], in sheet order."""
+    mask, lab, comps = at["raw"]
+    size = at["size"]
+    out = []
+    for ci, c in enumerate(comps):
+        if pick is not None and ci not in pick:
+            continue
+        x0, y0, x1, y1 = c["rect"]
+        m = (lab[y0:y1, x0:x1] == c["label"]) & mask[y0:y1, x0:x1]
+        rows = np.nonzero(m.any(1))[0]
+        if not len(rows):
+            continue
+        yt, yb = int(rows.min()), int(rows.max())
+        hp = float(yb - yt + 1)
+        foot = np.nonzero(m[max(yb - 3, yt):yb + 1].any(0))[0]
+        xb = 0.5 * (foot.min() + foot.max())
+        nb = int(np.clip(round(hp / band_px), 4, max_bands))
+        edges = np.linspace(yt, yb + 1, nb + 1).round().astype(int)
+        V, UV, T = [], [], []
+        for b in range(nb):
+            r0, r1 = int(edges[b]), int(edges[b + 1])
+            if r1 <= r0:
+                continue
+            sub = m[r0:r1]
+            d = np.diff(sub.any(0).astype(np.int8), prepend=0, append=0)
+            runs = []
+            for s, e in zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()):
+                if runs and s - runs[-1][1] < gap:
+                    runs[-1][1] = e
+                else:
+                    runs.append([s, e])
+            for s, e in runs:
+                if e - s < min_run:
+                    continue
+                # the run's extent on the band's two edge rows (a row either side), so the quads of neighbouring bands
+                # meet and the outline is one broken line through the shape, not a staircase
+                top = np.flatnonzero(m[max(r0 - 1, 0):r0 + 2, s:e].any(0))
+                bot = np.flatnonzero(m[max(r1 - 2, 0):r1 + 1, s:e].any(0))
+                tl, tr = (s + top.min(), s + top.max() + 1) if len(top) else (None, None)
+                bl, br = (s + bot.min(), s + bot.max() + 1) if len(bot) else (None, None)
+                if tl is None and bl is None:
+                    tl, tr, bl, br = s, e, s, e
+                elif tl is None:                              # the run ends inside the band: a tip
+                    tl = tr = 0.5 * (bl + br)
+                elif bl is None:
+                    bl = br = 0.5 * (tl + tr)
+                i0 = len(V)
+                for px, py in ((bl - grow, r1), (br + grow, r1), (tr + grow, r0), (tl - grow, r0)):
+                    V.append(((px - xb) / hp, (yb + 1 - py) / hp))
+                    UV.append(((x0 + px) / size, 1.0 - (y0 + py) / size))
+                T += [(i0, i0 + 1, i0 + 2), (i0, i0 + 2, i0 + 3)]
+        out.append({"xy": np.array(V, np.float64), "uv": np.array(UV, np.float32), "tris": np.array(T, np.int64), "index": ci, "aspect": (x1 - x0) / hp})
+    print(f"cut {at['name']}: " + ", ".join(f"{p['index']}: {len(p['tris'])} tris" for p in out))
+    return out
+
+
+def stem_mesh(sites, pieces, F, rng):
+    """Stems at the sites, each one a cut piece (cut_pieces) stood on its foot along the site's direction, turned to a random
+    side, bent a little and twisted along its length so it is never edge-on to the camera over its whole height.
+    Returns (verts, tris, loop_uv, colors, normals, loop_uv1)."""
+    N = len(sites["pos"])
+
+    def per_piece(key):
+        v = list(F.get(key) or [])[:len(pieces)]
+        return np.asarray(v + [1.0] * (len(pieces) - len(v)), np.float64)
+    w_el, el_size = per_piece("weights"), per_piece("el_size")
+    lo, hi = F.get("size_var", (0.8, 1.15))
+    rd, nu = F.get("root_dark", 0.6), F.get("normal_up", 0.5)
+    tone = np.asarray(F.get("tone", (1.0, 1.0, 1.0)), np.float64)
+    parts = []
+    for i in range(N):
+        e = int(rng.choice(len(pieces), p=w_el / w_el.sum()))
+        pc = pieces[e]
+        if not len(pc["tris"]):
+            continue
+        ln = F["size"] * el_size[e] * rng.uniform(lo, hi)
+        a = sites["tan"][i]
+        h = rng.normal(size=3)
+        h[2] = 0.0
+        n = nrm(h - a * (h @ a))
+        w = np.cross(a, n)
+        x = pc["xy"][:, 0] * ln                               # no mirroring: it would turn the faces against their normals, and a
+        #                                                       two-sided card seen from behind is its mirror image anyway
+        y = pc["xy"][:, 1]
+        tw = rng.normal(0.0, F.get("twist", 0.5)) * y
+        side = w[None, :] * np.cos(tw)[:, None] + n[None, :] * np.sin(tw)[:, None]
+        bend = F.get("bend", 0.12) * rng.uniform(0.3, 1.0)
+        P = sites["pos"][i] + a[None, :] * (y * ln)[:, None] + side * x[:, None] + n[None, :] * (bend * ln * y ** 2)[:, None]
+        nr = nrm(n[None, :] * np.cos(tw)[:, None] - w[None, :] * np.sin(tw)[:, None])
+        nr = nrm(nr * (1.0 - nu) + UP[None, :] * nu)
+        yc = np.clip(y, 0.0, 1.0)
+        C = np.empty((len(y), 4))
+        C[:, :3] = (rng.uniform(0.88, 1.0) * (rd + (1.0 - rd) * yc ** 0.7))[:, None] * tone[None, :]
+        C[:, 3] = yc
+        UV = pc["uv"][pc["tris"].ravel()]
+        parts.append((P, pc["tris"], UV, C, nr, np.repeat(np.array([[rng.random(), 0.0]]), len(UV), 0)))
+    return merge(parts)
 
 
 def bark(name, tile_m=0.8, normal=1.5, rough=(0.88, -0.06, 0.04), gain=(1.0, 1.0, 1.0), sat=1.0, size=1024, tag="", bands="coarse"):
@@ -175,6 +302,7 @@ def bark_material(slot, tex, normal_strength=1.0):
         return m
     m = bpy.data.materials.new(slot)
     m.use_nodes = True
+    m.use_backface_culling = True                              # closed tubes: one-sided in the glTF
     nt = m.node_tree
     bsdf = nt.nodes.get("Principled BSDF")
     nt.links.new(_times_vertex_colour(nt, _img(nt, tex["albedo"]).outputs["Color"]), bsdf.inputs["Base Color"])
@@ -221,6 +349,19 @@ def leaf_material(slot, at, rough=0.48, through=0.38, through_tint=(1.25, 1.2, 0
     nt.links.new(bsdf.outputs[0], mix.inputs[1])
     nt.links.new(tr.outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    if at.get("alpha"):                                       # flowering stems and reed sprays: the photograph's outline as a mask
+        tex = [n for n in nt.nodes if n.type == "TEX_IMAGE"][0]
+        rnd = nt.nodes.new("ShaderNodeMath")                  # alpha -> Round -> Alpha is what the glTF exporter writes as alphaMode MASK
+        rnd.operation = "ROUND"
+        nt.links.new(tex.outputs["Alpha"], rnd.inputs[0])
+        nt.links.new(rnd.outputs[0], bsdf.inputs["Alpha"])
+        clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+        cut = nt.nodes.new("ShaderNodeMixShader")
+        cut.name = "fl_cut"
+        nt.links.new(rnd.outputs[0], cut.inputs[0])
+        nt.links.new(clear.outputs[0], cut.inputs[1])
+        nt.links.new(mix.outputs[0], cut.inputs[2])
+        nt.links.new(cut.outputs[0], out.inputs["Surface"])
     return m
 
 
@@ -231,7 +372,7 @@ def export_mode(on):
             continue
         nt = m.node_tree
         out = [n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"][0]
-        src = nt.nodes["Principled BSDF"] if on else nt.nodes["fl_through"]
+        src = nt.nodes["Principled BSDF"] if on else nt.nodes.get("fl_cut") or nt.nodes["fl_through"]
         nt.links.new(src.outputs[0], out.inputs["Surface"])
 
 
@@ -993,6 +1134,18 @@ def export_simple(asset):
     wb.export_asset(asset["mesh"], asset["id"], "nature", vertex_color="ACTIVE", ground=True, strict=False, anchors=asset.get("anchors"),
                     notes=asset.get("notes", ""), extra=asset.get("extra"))
     export_mode(False)
+
+
+def centre_xy(ob):
+    """Moves a mesh so the middle of its bounding box is over the origin (the contract's footprint centre)."""
+    me = ob.data
+    v = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", v)
+    v = v.reshape(-1, 3)
+    v[:, :2] -= (v[:, :2].min(0) + v[:, :2].max(0)) / 2.0
+    me.vertices.foreach_set("co", v.ravel())
+    me.update()
+    return ob
 
 
 def place(ob, x, y, yaw=0.0, scale=1.0, z=0.0):

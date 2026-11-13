@@ -338,13 +338,15 @@ def mean_colour(a):
 
 
 def level(a, d):
-    """Colour levelling, all optional: level_target (#hex) with level_amount (0..1) pulls the mean colour toward a target; level_sat scales
+    """Colour levelling, all optional: exposure (a gain in linear light: brightness only); level_target (#hex) with level_amount (0..1) pulls the mean colour toward a target; level_sat scales
     the chroma; level_contrast scales the deviation from the mean; flatten = [radius, strength] is a second, smaller lighting flatten that
     calms blotches which would show as repetition."""
     if d.get("flatten"):
         r, s = d["flatten"]
         a = AT.delight(a, r, s, wrap=True)
     lin = img.to_lin(a)
+    if d.get("exposure"):  # a plain gain in linear light, as a camera's exposure: brightness only, hue and saturation untouched
+        lin = lin * float(d["exposure"])
     if d.get("level_target"):
         tgt = img.to_lin(_hex(d["level_target"]))
         mean = lin.reshape(-1, 3).mean(0)
@@ -474,6 +476,28 @@ def overlay_check(rgb, depth, shift):
     return np.stack([np.clip(y * 0.75 + e, 0, 1), y * 0.75 * (1 - e), y * 0.75 * (1 - e)], -1)
 
 
+def rows_across(a):
+    """How many rows (drill rows, furrows) cross a tile whose rows run up the image: the strongest harmonic of its column-mean profile."""
+    prof = img.luma(a).mean(0).astype(np.float64)
+    spec = np.abs(np.fft.rfft(prof - prof.mean()))
+    return int(3 + np.argmax(spec[3:160]))
+
+
+def resize_periodic(a, w, h, block=96):
+    """Lanczos resize of a tileable image that keeps it tiling: the same result as asset_textures.resize_periodic (a 3 x 3 repeat resized,
+    the middle kept), but one channel, one axis and a block of rows or columns at a time, in a few tens of megabytes. The repeat in one go
+    needs 2.5 GB, and the build PC is shared: on 2026-11-13 a build died for want of 300 MB."""
+    out = []
+    for c in range(a.shape[2]):
+        x = a[..., c:c + 1]
+        x = np.concatenate([img.resize(np.concatenate([b, b, b], 1), w * 3, b.shape[0], "lanczos")[:, w:2 * w]
+                            for b in (x[r:r + block] for r in range(0, x.shape[0], block))], 0)
+        x = np.concatenate([img.resize(np.concatenate([b, b, b], 0), b.shape[1], h * 3, "lanczos")[h:2 * h]
+                            for b in (x[:, r:r + block] for r in range(0, x.shape[1], block))], 1)
+        out.append(x[..., 0])
+    return np.stack(out, -1)
+
+
 # ---------------------------------------------------------------- one texture
 
 def build(meta, src, size, out=None):
@@ -495,7 +519,9 @@ def build(meta, src, size, out=None):
         if os.path.exists(dsrc):
             g = load_depth(dsrc, a.shape[:2])
             depth_info = depth_alignment(a, g)
-            ok = depth_info["match"] >= float(d.get("depth_min", 0.3)) and depth_info["blocks"] >= float(d.get("depth_min_block", 0.12))
+            # an unrelated map scores about 0.03; one that lines up scores 0.28 (speckled granite setts: the photograph has many edges the
+            # map has not) to 0.49 (slate), and about as much in every ninth of the frame. A map that drifts fails in the ninths.
+            ok = depth_info["match"] >= float(d.get("depth_min", 0.18)) and depth_info["blocks"] >= max(0.1, 0.5 * depth_info["match"])
             depth_info["used"] = bool(ok or d.get("depth_force"))
             if out:
                 img.save_jpg(os.path.join(out, meta["name"] + "_depthfit.jpg"), img.resize(overlay_check(a, g, depth_info["shift"]), 1000, 1000, "box"), 86)
@@ -513,9 +539,9 @@ def build(meta, src, size, out=None):
         a = AT.delight(a, d["delight"], 0.8, wrap=True)
     a = level(a, d)
     if a.shape[0] != size or a.shape[1] != size:
-        a = AT.resize_periodic(a, size, size)
+        a = resize_periodic(a, size, size)
         if g is not None:
-            g = AT.resize_periodic(g[..., None], size, size)[..., 0]
+            g = resize_periodic(g[..., None], size, size)[..., 0]
     a = np.clip(a, 0.0, 1.0)
     after = AT.seam_score(a)
     after["rank"] = seam_rank(a)
@@ -535,11 +561,12 @@ def build(meta, src, size, out=None):
     orm = np.stack([occlusion(h, float(d.get("ao", 0.5))), r, np.full_like(h, float(d.get("metallic", 0.0)))], -1)
     rng = AT.albedo_range(a)
     nm = nrm.reshape(-1, 3).mean(0)
+    rows = rows_across(a) if d.get("rows") else None
     entry = {"name": meta["name"], "title": meta["title"], "use": meta["use"], "class": meta["class"], "view": meta["view"], "batch": meta["batch"],
              "covers_m": covers, "tiles": "v" if d.get("axes") == "y" else "uv", "look": meta.get("look", "clean"), "px": [size, size], "texels_per_m": [round(size / covers[0], 1), round(size / covers[1], 1)],
              "files": {"albedo": f"{meta['name']}/albedo.png", "normal": f"{meta['name']}/normal.png", "orm": f"{meta['name']}/orm.png", "height": f"{meta['name']}/height.png"},
              "seam_before": before, "seam_after": after, "heal": hinfo, "mean_colour": to_hex(mean_colour(a)), "albedo_range": rng,
-             "height_from": {"depth": "depth map", "luma": "brightness", "inv": "brightness, inverted", "sat": "saturation", "direct": "the image is a height map"}[hmode], "depth_fit": depth_info,
+             "rows_across": rows, "height_from": {"depth": "depth map", "luma": "brightness", "inv": "brightness, inverted", "sat": "saturation", "direct": "the image is a height map"}[hmode], "depth_fit": depth_info,
              "nominal_colour": meta.get("nominal_colour"), "roughness_mean": round(float(r.mean()), 3), "normal_rms_slope": float(d.get("normal", 0.3)), "normal_mean": [round(float(x), 3) for x in nm],
              "gates": {"seam_ok": bool(after["score"] < 1.3 or after["rank"] < 0.95 or (hinfo["mode"] == "period" and after["rank"] < 0.985) or hinfo["mode"] in ("courses", "tiles")), "lowfreq_ok": bool(after["lowfreq"] < 0.02), "normal_ok": bool(np.abs(nm - [0.5, 0.5, 1.0]).max() < 0.15),
                        "albedo_ok": bool((rng["too_dark"] < 0.02 or meta["class"] in ("coal", "heightmap")) and (rng["too_bright"] < 0.02 or meta["class"] in ("snow", "heightmap")))}}
@@ -655,6 +682,18 @@ def main(argv):
         if e.get("detail") not in ready:
             e.pop("detail", None)
             e.pop("detail_shared", None)
+        # a close-up tile with rows takes the row pitch of its large tile (its size is nudged by a few percent), so that the two scales
+        # laid over each other show one set of rows, not two that beat against each other
+        par = entries.get(e.get("detail_of") or "")
+        if par and e.get("rows_across") and par.get("rows_across"):
+            pitch = par["covers_m"][0] / par["rows_across"]
+            f = e["rows_across"] * pitch / e["covers_m"][0]
+            if 0.7 < f < 1.4:
+                e["covers_as_built_m"] = e["covers_m"]
+                e["covers_m"] = [round(c * f, 4) for c in e["covers_m"]]
+                e["texels_per_m"] = [round(e["px"][i] / e["covers_m"][i], 1) for i in (0, 1)]
+                e["row_pitch_m"] = round(pitch, 4)
+                par["row_pitch_m"] = round(pitch, 4)
     head = {"library": "world", "version": VERSION, "note": "covers_m is the real size one tile covers, [along U, along V]. albedo is sRGB; normal (OpenGL, +Y up), orm (occlusion R, roughness G, metallic B) and height are linear. "
             "A ground surface with a `detail` key has a second, close-up tile of that name (about 1.5 m) to lay over it near the camera: see art/2d/world/README.md, 'Two scales'."}
     with open(os.path.join(lib, "index.json"), "w", newline="\n") as f:

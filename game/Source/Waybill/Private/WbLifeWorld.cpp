@@ -421,6 +421,18 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		NX, NY, Walkable * 100 / FMath::Max(NX * NY, 1), Platforms.Num(), Decks.Num(), Doors.Num(), Links.Num(), Footbridges.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
+void FWbLifeWorld::AddObstacle(const FVector2D& Pos, double Radius)
+{
+	for (int32 Cy = FMath::FloorToInt32(Pos.Y - Radius); Cy <= FMath::FloorToInt32(Pos.Y + Radius); ++Cy)
+	{
+		for (int32 Cx = FMath::FloorToInt32(Pos.X - Radius); Cx <= FMath::FloorToInt32(Pos.X + Radius); ++Cx)
+		{
+			if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY) { continue; }
+			if (FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), Pos) <= Radius * Radius) { Flag[Cy * NX + Cx] |= Blocked | Soft; }
+		}
+	}
+}
+
 bool FWbLifeWorld::NearestFree(FVector2D& InOut, double MaxR) const
 {
 	if (Free(InOut.X, InOut.Y)) { return true; }

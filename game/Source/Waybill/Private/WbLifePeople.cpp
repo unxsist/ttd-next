@@ -33,6 +33,22 @@ void AWbLife::StepIdler(FAgent& A, int32 Index, double Dt)
 
 void AWbLife::StepWorker(FAgent& A, double Dt)
 {
+	const FWbLifeKind& K = Render.Kind(A.Kind);
+	if (const FWbLifeClip* Work = K.Has(EWbClip::Work) ? K.Get(EWbClip::Work) : nullptr; Work && Work->StrideM > 0.0f)
+	{
+		// Work that moves him on (the mower): up a swath, round, and back beside it.
+		A.MoveClip = EWbClip::Work;
+		const FVector2D Target = A.Home + Heading(A.HomeYaw) * (A.Stage == 0 ? 8.0 : -8.0) + RightOf(A.HomeYaw) * (A.Stage == 0 ? 0.0 : 1.6);
+		const FVector2D Delta = Target - A.Now.Pos;
+		if (Delta.Size() < 0.7) { A.Stage ^= 1; return; }
+		A.Now.Yaw = WrapPi(A.Now.Yaw + FMath::Clamp(WrapPi(YawOf(Delta) - A.Now.Yaw), -0.7 * Dt, 0.7 * Dt));
+		A.Speed = Work->StrideM / Work->Seconds(K.Fps);
+		const double Move = A.Speed * Dt;
+		const FVector2D Next = A.Now.Pos + Heading(A.Now.Yaw) * Move;
+		if (World.Free(Next.X, Next.Y)) { A.Now.Pos = Next; A.Now.Z = World.SurfaceZ(Next.X, Next.Y); } else { A.Stage ^= 1; }
+		Stride(A, Move, Dt);
+		return;
+	}
 	if (!Stand(A, Dt)) { return; }
 	// A spell of work, a breather, and again.
 	if (A.StandClip == EWbClip::Work) { StopAt(A, Range(A.Rng, 3.0, 9.0), EWbClip::Idle, true, A.HomeYaw); }
@@ -79,8 +95,16 @@ void AWbLife::EndVisit(FAgent& A)
 // in at a door of the village and out again, over to somebody else for a word, a turn down the street.
 void AWbLife::StepVillager(FAgent& A, int32 Index, double Dt)
 {
+	// Children run as often as they walk.
+	const auto Pace = [&](bool bMayRun)
+	{
+		const FWbLifeKind& K = Render.Kind(A.Kind);
+		A.MoveClip = (bMayRun && A.bChild && K.Has(EWbClip::Run) && Rand01(A.Rng) < 0.6f) ? EWbClip::Run : EWbClip::Walk;
+		A.Cruise = FMath::Max(double(K.NaturalSpeed(A.MoveClip)), 0.3) * Range(A.Rng, 0.92, 1.08);
+	};
 	const auto Home = [&]()
 	{
+		Pace(true);
 		A.Stage = GoTo(A, A.Home) ? uint8(GoHome) : uint8(Stranded);
 		A.Patience = 240.0;
 		if (A.Stage == Stranded) { StopAt(A, Range(A.Rng, 5.0, 12.0), EWbClip::Idle); }
@@ -122,7 +146,7 @@ void AWbLife::StepVillager(FAgent& A, int32 Index, double Dt)
 		if (R < DoorShare)
 		{
 			const int32 Door = PickDoor(A, false);
-			if (Door >= 0 && GoTo(A, World.Doors[Door].Out)) { A.Target = Door; A.Stage = ToDoor; return; }
+			if (Door >= 0 && GoTo(A, World.Doors[Door].Out)) { Pace(false); A.Target = Door; A.Stage = ToDoor; return; }
 		}
 		else if (R < DoorShare + VisitShare && Villagers.Num() > 1)
 		{
@@ -135,6 +159,7 @@ void AWbLife::StepVillager(FAgent& A, int32 Index, double Dt)
 				const FVector2D Spot = B.Now.Pos + Heading(B.Now.Yaw) * 1.15;
 				if (!World.Free(Spot.X, Spot.Y) || !World.Clear(B.Now.Pos, Spot)) { continue; }
 				if (!GoTo(A, Spot)) { continue; }
+				Pace(true);
 				A.Target = J;
 				B.Visitor = Index;
 				A.Stage = ToVisit;
@@ -148,7 +173,7 @@ void AWbLife::StepVillager(FAgent& A, int32 Index, double Dt)
 				const double Ang = Range(A.Rng, 0.0, UE_DOUBLE_TWO_PI), Far = Range(A.Rng, 6.0, A.bChild ? 16.0 : 28.0);
 				const FVector2D Spot = A.Home + Heading(Ang) * Far;
 				if (!World.Free(Spot.X, Spot.Y) || (World.Flags(Spot.X, Spot.Y) & (FWbLifeWorld::Road | FWbLifeWorld::Deck)) == 0) { continue; }
-				if (GoTo(A, Spot)) { A.Stage = ToStroll; return; }
+				if (GoTo(A, Spot)) { Pace(true); A.Stage = ToStroll; return; }
 			}
 		}
 		StopAt(A, Range(A.Rng, 4.0, 14.0), EWbClip::Idle, true, A.HomeYaw);      // nowhere to go just now

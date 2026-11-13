@@ -484,6 +484,14 @@ void AWbLife::BuildCarts()
 			if ((A.Role == ERole::Tethered || A.Role == ERole::Herd) && A.Placed.ToString().Contains(TEXT("horse")) && D < Best) { Best = D; Cart.Horse = I; }
 		}
 		if (Cart.Horse < 0) { continue; }
+		// The carter rides when there is a seat and a figure that sits on it (its origin is seat_height below the seat).
+		if (const FWbAssetInfo* Driver = Assets.Find(TEXT("person_driver_a")); Driver && Driver->Sidecar.IsValid() && Cart.Seat.Z > 0.1)
+		{
+			double SeatHeight = 0.46;
+			Driver->Sidecar->TryGetNumberField(TEXT("seat_height"), SeatHeight);
+			Cart.Seat.Z -= SeatHeight;
+			Cart.bRider = true;
+		}
 		FAgent& H = Agents[Cart.Horse];
 		if (!Render.Kind(H.Kind).Has(EWbClip::Walk) || !World.Free(H.Home.X, H.Home.Y)) { Cart.Horse = -1; continue; }
 		H.Role = ERole::Draught;
@@ -494,12 +502,23 @@ void AWbLife::BuildCarts()
 		for (int32 I = 0; I < Agents.Num(); ++I)
 		{
 			FAgent& A = Agents[I];
-			if (A.Role == ERole::Stand && FVector2D::DistSquared(A.Home, H.Home) < 2.4 * 2.4 && Render.Kind(A.Kind).Has(EWbClip::Walk) && A.Placed.ToString().StartsWith(TEXT("person_")))
+			if (A.Role == ERole::Stand && FVector2D::DistSquared(A.Home, H.Home) < 2.4 * 2.4 && A.Placed.ToString().StartsWith(TEXT("person_")))
 			{
 				Cart.Carter = I;
-				A.Role = ERole::Walker;
-				A.Stage = 9;         // walks beside
-				A.Partner = Cart.Horse;
+				if (Cart.bRider && Recast(A, TEXT("person_driver_a")))
+				{
+					// Up on the seat with the reins.
+					A.Role = ERole::Rider;
+					A.StandClip = EWbClip::Sit;
+				}
+				else if (Render.Kind(A.Kind).Has(EWbClip::Walk))
+				{
+					Cart.bRider = false;
+					A.Role = ERole::Walker;
+					A.Stage = 9;         // walks at the horse's head
+					A.Partner = Cart.Horse;
+				}
+				else { Cart.Carter = -1; Cart.bRider = false; continue; }
 				break;
 			}
 		}
@@ -545,5 +564,15 @@ void AWbLife::StepCart(FAgent& H, int32 CartIndex, double Dt)
 		Cart.Yaw = YawOf(Dir);
 		Cart.Pos = NewAxle + Dir * (Cart.WheelAt.Num() ? Cart.WheelAt.Last().Y : 0.0);
 		Cart.Z = World.SurfaceZ(Cart.Pos.X, Cart.Pos.Y);
+	}
+	if (Cart.bRider && Agents.IsValidIndex(Cart.Carter))
+	{
+		FAgent& R = Agents[Cart.Carter];
+		const FWbLifeKind& K = Render.Kind(R.Kind);
+		R.Now.Pos = FWbLifeWorld::ObjectToMap(Cart.Pos, FMath::RadiansToDegrees(Cart.Yaw), FVector2D(Cart.Seat.X, Cart.Seat.Y));
+		R.Now.Z = Cart.Z + Cart.Seat.Z;
+		R.Now.Yaw = Cart.Yaw;
+		PlayClip(R, H.Speed > 0.05 ? EWbClip::Drive : EWbClip::Sit);
+		R.Now.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
 	}
 }

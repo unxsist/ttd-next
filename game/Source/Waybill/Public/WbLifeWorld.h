@@ -80,6 +80,9 @@ public:
 	/** Water surface and signed distance to the shore (negative in water); false far from water. */
 	bool Shore(double X, double Y, float& OutDistance, float& OutWaterZ) const;
 
+	/** Something that stands in the way and came to light after Build (a placed figure that cannot move). */
+	void AddObstacle(const FVector2D& Pos, double Radius);
+
 	/** A route on foot. False when there is none (then nobody sets out). */
 	bool FindPath(const FVector2D& From, const FVector2D& To, TArray<FWbLifePathPoint>& Out, double* OutLength = nullptr);
 	/** The nearest place to stand within MaxR metres. */

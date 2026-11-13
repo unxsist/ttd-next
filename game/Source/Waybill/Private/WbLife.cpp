@@ -73,6 +73,7 @@ bool AWbLife::Claim(const FWbPlacement& P, double GroundZ)
 		C.ParkYaw = C.Yaw = FMath::DegreesToRadians(double(P.Bearing));
 		C.Z = GroundZ;
 		if (const FVector* Hitch = Info->Anchors.Find(TEXT("hitch"))) { C.Hitch = *Hitch; } else { C.Hitch = FVector(0.0, Info->BoundsM.Min.Y, 0.0); }
+		if (const FVector* Seat = Info->Anchors.Find(TEXT("seat"))) { C.Seat = *Seat; }
 		for (const FWbAssetPart& Part : Info->Parts)
 		{
 			const int32 WheelKind = Part.Kind == TEXT("wheelset") ? Render.KindOf(Part.Mesh) : -1;
@@ -110,7 +111,11 @@ bool AWbLife::Claim(const FWbPlacement& P, double GroundZ)
 			Kind = Render.KindOf(Family);
 			if (!Animated(Kind) && bAnimal && !Id.Contains(TEXT("duck"))) { Kind = Render.KindOf(TEXT("animal_cow_a")); }
 		}
-		if (!Animated(Kind)) { return false; }
+		if (!Animated(Kind))
+		{
+			Still.Add(FVector3d(P.Pos.X, P.Pos.Y, bPerson ? 0.45 : Id.Contains(TEXT("duck")) ? 0.0 : 1.1));
+			return false;
+		}
 	}
 
 	FAgent A;
@@ -161,6 +166,7 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 			if (!Rail->IsAttached()) { Rail.Reset(); }
 		}
 		World.Build(*Terrain, Rail.Get());
+		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
 		MapSeed = 0x9E3779B9u ^ uint32(Terrain->GetLand().GetMap().Objects.Num() * 7919);
 		for (FAgent& A : Agents)
 		{
@@ -182,14 +188,31 @@ void AWbLife::Begin(const AWbTerrain* InTerrain, FWbSimBridge* InBridge, bool bI
 		ByRole[int32(ERole::Duck)], ByRole[int32(ERole::Bird)], Carts.Num(), (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
+bool AWbLife::Recast(FAgent& A, const TCHAR* Asset)
+{
+	const int32 Kind = Render.KindOf(Asset);
+	if (Kind < 0 || !Render.Kind(Kind).bVat || Kind == A.Kind) { return false; }
+	Render.Hide(A.Kind, A.Slot);       // its first figure is never drawn again
+	A.Kind = Kind;
+	A.Slot = Render.Add(Kind, A.Seed);
+	const FWbLifeKind& K = Render.Kind(Kind);
+	A.Now.Anim = FWbLifeAnim();
+	A.Now.Anim.Play(K.Resolve(EWbClip::Idle), 0.0);
+	A.Now.Anim.Frame = Rand01(A.Rng) * K.Clips[A.Now.Anim.Clip].Frames;
+	A.Was = A.Now;
+	return true;
+}
+
 // Who does what follows from where the map put them and what their figure can do.
 void AWbLife::AssignRoles()
 {
 	const FWbMapData& Map = Terrain->GetLand().GetMap();
-	TArray<FVector2D> Stalls, Teams;
+	TArray<FVector2D> Stalls, Teams, Smithies, Young;
+	for (const FAgent& A : Agents) { if (A.bChild) { Young.Add(A.Home); } }
 	for (const FWbMapObject& O : Map.Objects)
 	{
 		const FString Id = O.Asset.ToString();
+		if (Id.StartsWith(TEXT("smithy"))) { Smithies.Add(O.Pos); }
 		if (Id.Contains(TEXT("market_stall"))) { Stalls.Add(O.Pos); }
 		else if (Id.Contains(TEXT("_cart")) || Id.Contains(TEXT("wagon")) || Id.Contains(TEXT("carriage")) || Id.Contains(TEXT("plough")) || Id.StartsWith(TEXT("animal_horse"))) { Teams.Add(O.Pos); }
 	}
@@ -198,6 +221,28 @@ void AWbLife::AssignRoles()
 		for (const FVector2D& Q : List) { if (FVector2D::DistSquared(P, Q) < R * R) { return true; } }
 		return false;
 	};
+	// The map places men and women; what each is doing there says which figure he is: the man at the water is
+	// the angler, the one at the smithy the smith, those in the fields the farm hands, those in the yard the
+	// labourers, and some on the platform have their luggage with them.
+	TSet<int32> SmithyTaken;
+	for (FAgent& A : Agents)
+	{
+		const FString Id = A.Placed.ToString();
+		if (!Id.StartsWith(TEXT("person_")) || A.bChild || Id.Contains(TEXT("seated")) || Id.Contains(TEXT("_walk_")) || Id.Contains(TEXT("porter")) || Id.Contains(TEXT("guard")) || Id.Contains(TEXT("master"))) { continue; }
+		const uint8 Ground = Map.Ground[Map.TileIndex(FMath::Clamp(int32(A.Home.X / 8.0), 0, Map.W - 1), FMath::Clamp(int32(A.Home.Y / 8.0), 0, Map.H - 1))];
+		const float Dice = Rand01(A.Rng);
+		float SD = 99.0f, WZ = 0.0f;
+		const bool bWaterside = World.Shore(A.Home.X, A.Home.Y, SD, WZ) && SD < 3.5f;
+		int32 Smithy = -1;
+		for (int32 S = 0; S < Smithies.Num(); ++S) { if (FVector2D::DistSquared(Smithies[S], A.Home) < 9.0 * 9.0 && !SmithyTaken.Contains(S)) { Smithy = S; } }
+		if (Near(Stalls, A.Home, 2.4) || Near(Teams, A.Home, 3.0)) { continue; }
+		if (World.Lift(A.Home.X, A.Home.Y) > 0.8) { if (Dice < 0.4f) { Recast(A, Id.Contains(TEXT("woman")) ? TEXT("person_traveller_b") : TEXT("person_traveller_a")); } }
+		else if (bWaterside && !Near(Young, A.Home, 3.5)) { Recast(A, TEXT("person_angler_a")); }
+		else if (Smithy >= 0) { if (Recast(A, TEXT("person_smith_a"))) { SmithyTaken.Add(Smithy); } }
+		else if (Ground == uint8(EWbGround::Meadow)) { Recast(A, TEXT("person_mower_a")); }
+		else if (Ground >= uint8(EWbGround::FieldCereal) && Ground <= uint8(EWbGround::FieldPloughed)) { Recast(A, TEXT("person_farmhand_a")); }
+		else if (Ground == uint8(EWbGround::Gravel) && Dice < 0.6f) { Recast(A, TEXT("person_labourer_a")); }
+	}
 	for (int32 I = 0; I < Agents.Num(); ++I)
 	{
 		FAgent& A = Agents[I];
@@ -538,7 +583,7 @@ void AWbLife::Step(double Dt)
 		case ERole::Herd: if (Herds.IsValidIndex(A.Group)) { StepHerdAnimal(A, I, Herds[A.Group], Dt); } break;
 		case ERole::Duck: StepDuck(A, I, Dt); break;
 		case ERole::Bird: StepBird(A, I, Dt); break;
-		case ERole::Draught: case ERole::Thing: break;      // moved by their cart, their porter
+		case ERole::Draught: case ERole::Thing: case ERole::Rider: break;      // moved by their cart, their porter
 		default: StepIdler(A, I, Dt); break;
 		}
 		if (A.bJumped) { A.Was = A.Now; }
@@ -635,9 +680,13 @@ void AWbLife::Tick(float DeltaTime)
 	LogClock += DeltaTime;
 	if (LogClock >= 5.0)
 	{
-		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive (%d walking, %d out of sight) in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms; %d routes, %.2f ms each"),
+		// Where to point a camera: a cart on the road, somebody on the footbridge.
+		FString Where;
+		for (const FCart& C : Carts) { if (Agents.IsValidIndex(C.Horse) && Agents[C.Horse].Speed > 0.3) { Where += FString::Printf(TEXT(" cart(%.0f,%.0f)"), C.Pos.X, C.Pos.Y); } }
+		for (const FAgent& A : Agents) { if (A.LinkAt >= 0 && !A.Now.bHidden) { Where += FString::Printf(TEXT(" bridge(%.0f,%.0f)"), A.Now.Pos.X, A.Now.Pos.Y); } }
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: t=%.1f s  %d alive (%d walking, %d out of sight) in %d meshes; per frame: step %.3f ms, pose %.3f ms, push %.3f ms; %d routes, %.2f ms each;%s"),
 			Clock, Agents.Num(), Stats.Walking, Stats.Hidden, Render.GetStats().Kinds, SumStep / LogFrames, SumDraw / LogFrames, SumPush / LogFrames,
-			World.Searches, World.Searches ? World.SearchMs / World.Searches : 0.0);
+			World.Searches, World.Searches ? World.SearchMs / World.Searches : 0.0, *Where.Left(160));
 		LogClock = 0.0; SumStep = SumDraw = SumPush = 0.0; LogFrames = 0;
 	}
 }

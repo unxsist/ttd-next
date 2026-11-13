@@ -65,7 +65,7 @@ public:
 	const FStats& GetStats() const { return Stats; }
 
 private:
-	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing };
+	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider };
 	enum class EDo : uint8 { Stand, Walk, Inside };
 
 	/** Where and how something is, at one step. */
@@ -169,6 +169,7 @@ private:
 	void Step(double Dt);
 	void Draw(double Alpha, bool bCut);
 	void AssignRoles();
+	bool Recast(FAgent& A, const TCHAR* Asset);      // the same person, drawn as another figure (the smith at the smithy)
 	void StepReview(FAgent& A, double Dt);
 	bool Walk(FAgent& A, double Dt);                 // true when it has arrived
 	bool Stand(FAgent& A, double Dt);                // true when its time is up
@@ -217,8 +218,9 @@ private:
 	TArray<int32> Villagers;                     // indices of everyone who can be called on
 	struct FFlock { FVector2D Centre, Home; double Radius = 40.0, Height = 30.0; uint32 Rng = 1; double Scare = 0.0; FVector2D Tree; bool bPerched = false; double Left = 0.0; };
 	TArray<FFlock> Flocks;
-	struct FCart { int32 Body = -1, BodySlot = -1; TArray<int32> WheelKind, WheelSlot; TArray<FVector> WheelAt; TArray<double> WheelRadius; int32 Horse = -1, Carter = -1; FVector Hitch = FVector::ZeroVector; double Rolled = 0.0; FVector2D Pos; double Yaw = 0.0, Z = 0.0; FVector2D Park; double ParkYaw = 0.0; int32 Stop = -1; };
+	struct FCart { int32 Body = -1, BodySlot = -1; TArray<int32> WheelKind, WheelSlot; TArray<FVector> WheelAt; TArray<double> WheelRadius; int32 Horse = -1, Carter = -1; FVector Hitch = FVector::ZeroVector, Seat = FVector::ZeroVector; bool bRider = false; double Rolled = 0.0; FVector2D Pos; double Yaw = 0.0, Z = 0.0; FVector2D Park; double ParkYaw = 0.0; int32 Stop = -1; };
 	TArray<FCart> Carts;
+	TArray<FVector3d> Still;                     // placed figures that cannot move: x, y, radius (they stand in the way)
 	TArray<FVector2D> CartStops;
 	TArray<double> CartStopYaw;
 

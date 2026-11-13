@@ -335,16 +335,21 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 
 void FWbLineside::Flush(AActor* Owner)
 {
+	// Everything is handed over by chunk of the map (FWbInstanceChunks): only chunks whose instances differ are written.
+	TMap<FName, FWbRailBatch> Out;
 	for (TPair<FName, TArray<FTransform>>& Pair : Batches)
 	{
 		if (Pair.Value.Num() == 0) { continue; }
 		// Track-family meshes use the bend material: give them the neutral custom data it expects.
 		const bool bTrackMesh = Pair.Key.ToString().StartsWith(TEXT("track_"));
-		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats, false);
-		if (!C) { continue; }
-		C->AddInstances(Pair.Value, false, true);
+		FWbRailBatch& Batch = Out.Add(Pair.Key);
+		Batch.Floats = bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats;
 		int32 InWater = 0;
-		if (!bTrackMesh)
+		if (bTrackMesh)
+		{
+			Batch.Custom.SetNumZeroed(Pair.Value.Num() * Batch.Floats);
+		}
+		else
 		{
 			// Everything beside the line weathers by where it stands: its own seed and an age from its kind's range
 			// (platforms, walls and viaduct arches share theirs over a stretch, so a run of them reads as one thing).
@@ -353,9 +358,9 @@ void FWbLineside::Flush(AActor* Owner)
 			double SidecarDamp = -1.0;
 			if (Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("damp"), SidecarDamp); }
 			const TArray<float>* Grounds = BatchGround.Find(Pair.Key);
+			Batch.Custom.SetNumUninitialized(Pair.Value.Num() * WbWeather::NumFloats);
 			for (int32 i = 0; i < Pair.Value.Num(); ++i)
 			{
-				float Data[WbWeather::NumFloats];
 				FWbWeatherInstance Weather = Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance();
 				if (SidecarDamp >= 0.0) { Weather.Damp = FMath::Max(Weather.Damp, float(SidecarDamp)); }
 				if (Grounds && Grounds->IsValidIndex(i))
@@ -364,15 +369,16 @@ void FWbLineside::Flush(AActor* Owner)
 					Weather.Ground = Weather.bInWater ? (*Grounds)[i] - 2000.0f : (*Grounds)[i];
 					InWater += Weather.bInWater ? 1 : 0;
 				}
-				WbWeather::Fill(Data, 0.5f, 1.0f, Weather);
-				C->SetCustomData(i, MakeArrayView(Data, WbWeather::NumFloats), i + 1 == Pair.Value.Num());
+				WbWeather::Fill(&Batch.Custom[i * WbWeather::NumFloats], 0.5f, 1.0f, Weather);
 			}
 		}
-		Components.Add(C);
-		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water"), *Pair.Key.ToString(), Pair.Value.Num(), InWater); }
-		Stats.Instances += Pair.Value.Num();
-		++Stats.Components;
+		Batch.Transforms = MoveTemp(Pair.Value);
+		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Verbose, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water"), *Pair.Key.ToString(), Batch.Transforms.Num(), InWater); }
 	}
+	Chunks.ChunkM = FMath::Max(double(FWbTune::Get().F(TEXT("rail.chunk_m"), 128.0f)), 16.0);
+	Chunks.Commit(Owner, Out, WbWeather::NumFloats);
+	Stats.Instances += Chunks.GetStats().Instances;
+	Stats.Components += Chunks.GetStats().Components;
 	Batches.Reset();
 	BatchGround.Reset();
 }

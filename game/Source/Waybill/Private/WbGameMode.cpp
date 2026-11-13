@@ -47,7 +47,10 @@ void AWbGameMode::Tick(float DeltaTime)
 		bool bLand = false, bTrack = false;
 		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
 		{
-			if (AWbTerrain* Terrain = AWbTerrain::Get(this))
+			// rail (building): laying track moves the land's revision without changing levels, ground or water;
+			// the railway then tells the land which tiles to redo (AWbRailWorld::TellLand), which costs no frame.
+			AWbTerrain* Terrain = AWbTerrain::Get(this);
+			if (Terrain && !Bridge->LandMatches(Terrain->GetLand().GetMap()))
 			{
 				Terrain->OnMapChanged(*Bridge->MakeMapData());
 			}

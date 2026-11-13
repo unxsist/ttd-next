@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WbInstanceChunks.h"
 #include "WbRailAssets.h"
 
 #include "wb/map.h"
@@ -31,13 +32,6 @@ struct WAYBILL_API FWbRailCurve
 	double Heading(int32 i) const { return FMath::Atan2(T[i].Y, T[i].X); }
 };
 
-/** Instances of one mesh waiting to be handed to a component. */
-struct FWbRailBatch
-{
-	TArray<FTransform> Transforms;
-	TArray<float> Custom;    // CustomFloats per instance
-};
-
 class WAYBILL_API FWbRailTrack
 {
 public:
@@ -58,10 +52,16 @@ public:
 	struct FStats
 	{
 		int32 Lines = 0, Junctions = 0, Instances = 0, Components = 0, SplineComponents = 0;
+		int32 Changed = 0;            // components handed to the renderer again by the last build
 		double Metres = 0.0, BuildMs = 0.0;
 	};
 
-	/** Builds all track of the map into instanced components owned by Owner. Replaces what it built before. */
+	/**
+	 * Builds all track of the map into instanced components owned by Owner. Called again when the track
+	 * changes: everything is worked out anew, and only the chunks of the map whose instances differ are
+	 * handed to the renderer again (FWbInstanceChunks). A part's random look comes from where it lies,
+	 * never from its line, so a line that grows leaves the parts it already had exactly as they were.
+	 */
 	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry);
 	const TArray<FDeadEnd>& GetDeadEnds() const { return DeadEnds; }
 	const TArray<FTurnout>& GetTurnouts() const { return Turnouts; }
@@ -86,7 +86,7 @@ private:
 	void AddSplinePart(FName Mesh, const FVector& P0, const FVector& T0, const FVector& P1, const FVector& T1, double Length);
 
 	TMap<FName, FWbRailBatch> Batches;
-	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;   // owned by the actor
+	FWbInstanceChunks Chunks;   // the components, owned by the actor
 	// Spike 2's comparison: tune rail.technique = 1 draws every bent part as a spline mesh component instead.
 	TArray<TWeakObjectPtr<USplineMeshComponent>> SplineParts;
 	AActor* BuildOwner = nullptr;

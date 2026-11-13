@@ -51,6 +51,9 @@ struct FWbRailPoiInfo
  *
  * Command line: -rail=map|test|stress|off  -railtrains=<n>  -railwarp=<seconds>  -railshot=<name>
  *               -railspeed=<x> (or the game's -speed=)  -railgoods (test layout: the goods runs too)
+ *               -railscript=<file>  commands at given moments of game time, one a line:
+ *                   <seconds> <CommandName> <a0> <a1> ... [ext <v> <v> ...]      (names: wb::cmd_name)
+ *               each is planned first and its problems are logged; for tests and for start scripts.
  *
  * For the camera and the director:
  *   GetVehicle()             where vehicle N of a train is, this frame (follow camera, cab ride)
@@ -105,6 +108,8 @@ private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
+	/** Which tiles the track changed on since the railway was last built, told to the land (AWbTerrain::OnTilesChanged). */
+	void TellLand(const wb::Map& Map);
 	bool LoadContent(bool bFitToSidecars);
 	void BuildBoreDarkness();
 	void PaveRoadBridges();
@@ -120,6 +125,22 @@ private:
 	FWbWeirWater Weir;   // the water falling over the weirs the map places
 	FWbTrainRender Trains;
 	FWbSteam Steam;
+
+	// What the railway was last built from, to see what a change touched; and what the map places by the line
+	// (for the site check), gathered once per state of the land instead of from every object at every change.
+	std::shared_ptr<const wb::MapSnapshot> BuiltMap;
+	struct FPlacedThing { FName Id; FWbRailFrame Frame; bool bStands = false; };
+	TArray<FPlacedThing> PlacedThings;
+	TSet<FName> PlacedTypes;
+	uint32 PlacedLandRevision = 0xFFFFFFFFu;
+	bool bSceneryBuilt = false;   // the weir's water and the road bridges' paving: once
+
+	// -railscript: commands waiting for their moment
+	struct FScriptLine { double Seconds = 0.0; wb::Command Command; FString Text; };
+	TArray<FScriptLine> Script;
+	int32 ScriptNext = 0;
+	void LoadScript(const FString& Path);
+	void RunScript();
 
 	TArray<TWeakObjectPtr<class UStaticMeshComponent>> BorePanels;
 	TWeakObjectPtr<class AWbObjects> MapObjects;   // the game's object renderer: it draws the signals a map places

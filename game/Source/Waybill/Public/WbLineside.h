@@ -67,7 +67,8 @@ private:
 	TMap<FName, TArray<float>> BatchGround;   // per instance: FWbWeatherInstance::Ground
 	TSet<FName> Skip;
 	FWbSiteFit Fit;
-	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;
+	FWbInstanceChunks Chunks;   // everything that stands still, by chunk of the map: a change redraws only where it is
+	TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Components;   // what moves (the signal arms)
 	TArray<FSignal> Signals;
 	TWeakObjectPtr<UInstancedStaticMeshComponent> Arms;
 	TMap<uint32, float> Whistled;

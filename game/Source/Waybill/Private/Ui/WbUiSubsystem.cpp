@@ -462,21 +462,18 @@ void UWbUiSubsystem::StartSimulation()
 		Sim = nullptr;
 	}
 	// STAND-IN host for when there is no game simulation (the gallery, the stand-in map): see WbUiSimHost.h.
-	FString Objects, Vehicles, Map;
-	const FString Dir = Wb::DataDir() / TEXT("content");
-	if (!FFileHelper::LoadFileToString(Objects, *(Dir / TEXT("objects.wbreg"))) || !FFileHelper::LoadFileToString(Vehicles, *(Dir / TEXT("vehicles.wbveh"))) ||
-		!FFileHelper::LoadFileToString(Map, *(Dir / TEXT("maps") / TEXT("hollowbrook.wbmap"))))
+	// rail: the content is read by the core's one loader (wb::load_content through WbReadContentFile), which knows
+	// which files there are and their order; only the map is read here.
+	FString Map;
+	FString Dir = Wb::DataDir() / TEXT("content");
+	if (!FFileHelper::LoadFileToString(Map, *(Dir / TEXT("maps") / TEXT("hollowbrook.wbmap"))))
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: interface: no simulation content under %s; showing stand-in data only"), *Dir);
 		return;
 	}
 	Sim = new FWbUiSimHost();
 	std::string Err;
-	// rail: the roster's capacities name cargoes, so the cargo file is loaded with it (and the bridge kinds)
-	FString Cargo, Bridges;
-	FFileHelper::LoadFileToString(Cargo, *(Dir / TEXT("cargo.wbdata")));
-	FFileHelper::LoadFileToString(Bridges, *(Dir / TEXT("bridges.wbdata")));
-	if (!Sim->Start(std::string(TCHAR_TO_UTF8(*Objects)), std::string(TCHAR_TO_UTF8(*Vehicles)), std::string(TCHAR_TO_UTF8(*Map)), Err, std::string(TCHAR_TO_UTF8(*Cargo)), std::string(TCHAR_TO_UTF8(*Bridges))))
+	if (!Sim->Start(&WbReadContentFile, &Dir, std::string(TCHAR_TO_UTF8(*Map)), Err))
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: interface: the simulation did not start: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		delete Sim;

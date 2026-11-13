@@ -83,6 +83,13 @@ public:
 	 */
 	void Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const;
 
+	/**
+	 * rail (building): track was laid or lifted inside the rectangle (map metres) and nothing else changed.
+	 * The Track field is worked out again there and for 16 m round it, and the same texels of texture B are
+	 * encoded again into PixelsB. Out: the texel rectangle to upload (X, Y of its top-left texel, width, height).
+	 */
+	void UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX, double MinY, double MaxX, double MaxY, TArray<FColor>& PixelsB, FIntRect& OutTexels);
+
 	/** Gateways, for the growth scatter and for paths: position and the direction through the gate. */
 	struct FGate { FVector2D Pos; FVector2D Through; };
 	TArray<FGate> Gates;

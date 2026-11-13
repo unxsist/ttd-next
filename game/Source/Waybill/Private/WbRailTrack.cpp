@@ -30,6 +30,8 @@ namespace
 
 	uint32 Hash(uint32 A, uint32 B) { return HashCombineFast(GetTypeHash(A * 2654435761u), GetTypeHash(B + 0x9E3779B9u)); }
 	double Frac01(uint32 H) { return double(H & 0xFFFFFF) / double(0x1000000); }
+	/** A number for a place (to an eighth of a metre): what a part's random look hangs on, so it is the same whenever the part is laid again. */
+	uint32 PlaceKey(const FVector& P) { return Hash(uint32(FMath::RoundToInt32(P.X * 8.0)), uint32(FMath::RoundToInt32(P.Y * 8.0)) + 0x51ED27u * uint32(FMath::RoundToInt32(P.Z * 8.0))); }
 
 	/** The frame canted about the rail-top centre line (positive leans left). */
 	FWbRailFrame Canted(const FWbRailFrame& F, double Bank)
@@ -240,12 +242,16 @@ void FWbRailTrack::LayAlong(const FWbRailCurve& Curve, double From, double To, F
 			const double Slope = FMath::Sqrt(FMath::Max(1.0 - T0.Z * T0.Z, 1e-6));
 			const double Kv = (FMath::Asin(FMath::Clamp(T1.Z, -1.0, 1.0)) - FMath::Asin(FMath::Clamp(T0.Z, -1.0, 1.0))) / Lp;
 			FName Use = Mesh;
-			const uint32 H = Hash(Seed, uint32(Index));
+			const uint32 H = Hash(PlaceKey(P0), Seed);
 			if (bVary)
 			{
-				// One panel in five carries a rail joint; never two in a row.
+				// One panel in five carries a rail joint; never two in a row (every other panel along the
+				// line's main compass axis may, so the rule holds wherever the line begins).
 				const uint32 Pick = H % 10;
-				Use = (Pick < 2 && (Index % 2) == 0) ? PanelC : (Pick < 6 ? PanelA : PanelB);
+				const bool bAlongX = FMath::Abs(T0.X) > FMath::Abs(T0.Y);
+				const double Step = FMath::Max(Lp * FMath::Max(FMath::Abs(T0.X), FMath::Abs(T0.Y)), 0.25);
+				const bool bEven = (FMath::RoundToInt64((bAlongX ? P0.X : P0.Y) / Step) & 1) == 0;
+				Use = (Pick < 2 && bEven) ? PanelC : (Pick < 6 ? PanelA : PanelB);
 			}
 			if (Technique == 1 && !bMirror) { AddSplinePart(Use, P0, T0, P1, T1, Lp / Slope); }
 			else { AddPart(Use, FWbRailFrame::Along(P0, T0, FVector::UpVector), bMirror, Kh, Kv, B0, B1, Lp / Slope, PartLength, H); }
@@ -283,7 +289,7 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 		if (Span.Variant != VarPlain && Span.Variant != VarSiding)
 		{
 			const bool bPlatform = Span.Variant == VarPlatformRight || Span.Variant == VarPlatformLeft;
-			LayAlong(Curve, Span.A, Span.B, bPlatform ? PanelPlatform : PanelDeck, Span.Variant == VarPlatformLeft, 2.0, Hash(Seed, uint32(Span.A * 16.0)));
+			LayAlong(Curve, Span.A, Span.B, bPlatform ? PanelPlatform : PanelDeck, Span.Variant == VarPlatformLeft, 2.0, 3u);
 			continue;
 		}
 		// Plain line. Where the curve is tight a whole panel would squeeze its sleepers into wedges, so there
@@ -306,7 +312,7 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 		for (int32 c = 0; c + 1 < Cuts.Num(); ++c)
 		{
 			const double A = Cuts[c], B = Cuts[c + 1];
-			const uint32 H = Hash(Seed, uint32(A * 16.0) + 31u * uint32(c));
+			const uint32 H = 5u;   // a salt per kind of part; the place does the rest (LayAlong)
 			if (!Tight[c])
 			{
 				LayAlong(Curve, A, B, bSiding ? PanelSiding : PanelA, false, 2.0, H, !bSiding);
@@ -321,7 +327,7 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 				FVector Pos, Tan;
 				double Bank = 0.0;
 				Curve.At(A + (j + 0.5) * Pitch, Pos, Tan, Bank);
-				AddRigid(Sleeper, Canted(FWbRailFrame::Along(Pos, Tan, FVector::UpVector), Bank), false, Hash(H, uint32(j)));
+				AddRigid(Sleeper, Canted(FWbRailFrame::Along(Pos, Tan, FVector::UpVector), Bank), false, Hash(PlaceKey(Pos), 9u));
 			}
 		}
 	}
@@ -548,8 +554,6 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry)
 {
 	const double T0 = FPlatformTime::Seconds();
-	for (const TWeakObjectPtr<UInstancedStaticMeshComponent>& C : Components) { if (C.IsValid()) { C->DestroyComponent(); } }
-	Components.Reset();
 	for (const TWeakObjectPtr<USplineMeshComponent>& C : SplineParts) { if (C.IsValid()) { C->DestroyComponent(); } }
 	SplineParts.Reset();
 	BuildOwner = Owner;
@@ -619,20 +623,10 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 
 void FWbRailTrack::Flush(AActor* Owner)
 {
-	for (TPair<FName, FWbRailBatch>& Pair : Batches)
-	{
-		FWbRailBatch& Batch = Pair.Value;
-		if (Batch.Transforms.Num() == 0) { continue; }
-		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, CustomFloats, false);
-		if (!C) { continue; }
-		C->AddInstances(Batch.Transforms, false, true);
-		for (int32 i = 0; i < Batch.Transforms.Num(); ++i)
-		{
-			C->SetCustomData(i, MakeArrayView(&Batch.Custom[i * CustomFloats], CustomFloats), i + 1 == Batch.Transforms.Num());
-		}
-		Components.Add(C);
-		Stats.Instances += Batch.Transforms.Num();
-		++Stats.Components;
-	}
+	Chunks.ChunkM = FMath::Max(double(FWbTune::Get().F(TEXT("rail.chunk_m"), 128.0f)), 16.0);
+	Chunks.Commit(Owner, Batches, CustomFloats);
+	Stats.Instances = Chunks.GetStats().Instances;
+	Stats.Components = Chunks.GetStats().Components;
+	Stats.Changed = Chunks.GetStats().Changed;
 	Batches.Reset();
 }

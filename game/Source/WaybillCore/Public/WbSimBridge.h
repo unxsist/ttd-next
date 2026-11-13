@@ -7,6 +7,14 @@
 class FWbRailSim;
 class FWbUiSimHost;
 
+#include <string>
+/**
+ * Reads one of the game's content files for wb::load_content (the core knows which files there are and
+ * in which order; the game only says how one is read). User: a const FString* holding the content
+ * directory. Every loader in the game reads its content through this.
+ */
+WAYBILLCORE_API bool WbReadContentFile(void* User, const char* Name, std::string& Out);
+
 /** A transform from the simulation's presentation layer: map metres, x east, y north, z up. */
 struct FWbPose
 {
@@ -97,6 +105,12 @@ public:
 	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
 	bool ConsumeMapChange(bool& bOutLand, bool& bOutTrack);
+	/**
+	 * rail (building): true when corner levels, ground kinds and water of the simulation's map are what Drawn
+	 * holds. Laying track moves the land's revision too, but changes none of these: the railway then tells the
+	 * land which tiles to redo (AWbTerrain::OnTilesChanged), and the whole map need not be copied and compared.
+	 */
+	bool LandMatches(const FWbMapData& Drawn);
 
 	// ---- The railway (game thread, before Start) ----
 	/**

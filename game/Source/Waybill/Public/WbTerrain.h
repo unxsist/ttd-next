@@ -59,15 +59,30 @@ public:
 	 */
 	double OnMapChanged(const FWbMapData& NewMap, int32* OutChunks = nullptr);
 
+	/**
+	 * rail (building): track was laid or lifted on these tiles (formation, flat flag); corner levels, water
+	 * and ground kinds are as they were. Edit writes the tiles' new flags into the map copy. What is cheap is
+	 * done at once, round those tiles only: the flat weights, the ground's track field, the kind map. The
+	 * terrain chunks and the ground cover in reach are queued and redone over the next frames (Tick), one
+	 * chunk a frame, so laying track costs no frame. Returns the milliseconds spent now.
+	 */
+	double OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit);
+	/** Terrain chunks still waiting to be rebuilt. */
+	int32 NumQueuedChunks() const { return DirtyChunks.Num(); }
+
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
 	UMaterialInstanceDynamic* GetWaterMaterial() const { return WaterMaterial; }   // rail (the weir's water, WbRailWeir.h)
 	UTexture2D* GetKindMap() const { return KindMap; }
 
-	/** The kind map's placement, for other materials (water) that want the shore distance. Map metres. */
+	/**
+	 * The kind map's placement, for other materials (water) that want the shore distance. Map metres.
+	 * It covers the map and 1792 m of scenery round it: 4096 m for Hollowbrook, 5632 m for a county of
+	 * 256 tiles (BuildWorld sets the size).
+	 */
 	static constexpr double KindMin = -1792.0;
-	static constexpr double KindSize = 4096.0;
 	static constexpr double KindCell = 2.0;
-	static constexpr int32 KindN = 2048;
+	static inline double KindSize = 4096.0;
+	static inline int32 KindN = 2048;
 
 	/** wb.TerraformTest: raise a hill step by step and log what each edit costs. */
 	void StartTerraformTest(int32 Steps) { TestSteps = Steps; TestFrame = 0; TestMs.Reset(); TestPending = 0; }
@@ -109,6 +124,7 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
 	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
+	TArray<int32> DirtyChunks;   // rail (building): chunks to rebuild, oldest first
 	uint32 TuneRevision = 0;
 
 	// wb.TerraformTest: a hill raised step by step, timed (spike 1)

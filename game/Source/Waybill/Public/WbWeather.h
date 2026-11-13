@@ -60,7 +60,7 @@ namespace WbWeather
 	 * track, viaduct), then a small station with trains, houses and clutter. The shot list visits
 	 * them from the proof's far and near cameras, clean and at age 0.2, 0.5 and 0.9.
 	 */
-	WAYBILL_API TArray<FWbPlacement> ProofScene(FString& OutShotList);
+	WAYBILL_API TArray<FWbPlacement> ProofScene(FString& OutShotList, double GroundZ);
 }
 
 /**

@@ -209,7 +209,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	if (bGallery)
 	{
 		FString Shots;
-		Objects->Build(bProof ? WbWeather::ProofScene(Shots) : AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
+		Objects->Build(bProof ? WbWeather::ProofScene(Shots, Terrain->HeightAt(250.0, 330.0)) : AWbObjects::Gallery(GalleryFilter, Shots), Terrain);
 		Wb::ShotListOverride() = Wb::OutDir() / TEXT("gallery-shots.txt");
 		FFileHelper::SaveStringToFile(Shots, *Wb::ShotListOverride());
 	}

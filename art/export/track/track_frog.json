@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 7741804,
+ "bytes": 7675896,
  "problems": [],
  "notes": "A common crossing with wing rails. Origin at the nose (the point where the two gauge lines cross) on the terrain surface; the vee opens toward +Y, its two gauge lines at +-8 degrees from the Y axis. The closure rails arrive at y = -1.30 on those same lines; the vee rails leave at y = 1.60. Stands on its own base plates at plate_ys: put timbers there. Other angles: build_frog() takes the half angle in stages.FROG_HALF.",
  "frog_angle_deg": 16.0,

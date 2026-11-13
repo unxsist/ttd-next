@@ -25,7 +25,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2156572,
+ "bytes": 2143008,
  "problems": [],
  "notes": "Moving part of prop_rail_signal_semaphore_a: the arm with its spectacle, origin at the pivot, horizontal (danger).",
  "texture_sets": [

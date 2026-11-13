@@ -24,7 +24,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 14994928,
+ "bytes": 14929020,
  "problems": [],
  "notes": "For a track between two platforms: no shoulder on either side (the ballast stops at x = +-1.504). Vertex colour = tint x baked AO.",
  "rail_top": 0.45,

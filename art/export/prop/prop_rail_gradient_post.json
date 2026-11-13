@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 2132448,
+ "bytes": 2118884,
  "problems": [],
  "notes": "Gradient post, blank arms. Front (-Y) faces the track; the arms run along the line (X).",
  "texture_sets": [

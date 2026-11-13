@@ -10,6 +10,7 @@ is chosen on measurements: straight panels instanced and bent in the vertex shad
 Everything here is on the railway branch, drawn from the simulation's own smooth centre
 lines (`wb::present::build_track_geometry`), in the rail test layout (`-rail=test`): a loop of about 1 km with a
 platform road, a bay, three turnouts, a 7 m and a 30 m curve, 1 in 8 gradients, an eight-arch viaduct and a tunnel.
+The same code draws the railway of the game's map: Hollowbrook's 1.6 km, nine turnouts, two viaducts and tunnel.
 
 ## What is drawn
 
@@ -21,13 +22,13 @@ platform road, a bay, three turnouts, a 7 m and a 30 m curve, 1 in 8 gradients, 
 | Platform roads | `track_panel_platform_2m`, mirrored for a platform on the left; the deck panel between two platforms |
 | Gradients | Each panel is pitched to the line and bent in elevation too, so rail tops stay continuous through vertical curves |
 | Cant | The core gives up to 4 degrees on curves. The cross-section is rolled about the rail-top centre line (where the vehicles ride), fading out over the ballast shoulder so the shoulder stays on the ground |
-| Turnouts | Built from parts where two centre lines share a stem: bed under both roads, long timbers across both while they are less than 2.75 m apart, four bare rails cut where the inner two cross, chairs under every rail on every timber, `track_point_blades` at the toe (midway between two timbers), `track_frog` where the gauge faces meet, a `track_check_rail_2m` opposite the nose on each outer rail, the lever beside the toe |
+| Turnouts | Built from parts where two centre lines share a stem: bed under both roads, long timbers across both until the roads are 3.5 m apart (stretched to as much as 6 m, as a real turnout's are), four bare rails cut where the inner two cross, chairs under every rail on every timber, `track_point_blades` at the toe (midway between two timbers), `track_frog` where the gauge faces meet, a `track_check_rail_2m` opposite the nose on each outer rail, the lever beside the toe |
 | Ends of track | A buffer stop on every centre line end that no connection touches |
 | Tunnels | Track is drawn as far as 5.5 m behind the portal face and not inside the bore |
 
 Panels never straddle a change of curvature: each centre line is cut where its curvature changes (the core puts a
-sample exactly at every tangent point), and each piece gets a whole number of panels, stretched or squeezed by at
-most a few per cent to fit. Inside one piece every panel is the same circular arc as the line, so panel ends meet
+sample exactly at every tangent point), and each piece gets a whole number of panels, stretched or squeezed to fit (a few per
+cent on a long piece, up to about 12 on the shortest). Inside one piece every panel is the same circular arc as the line, so panel ends meet
 exactly: no kinks, no gaps, no doubled sleepers, on any radius.
 
 ## The technique, and why

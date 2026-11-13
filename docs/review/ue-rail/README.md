@@ -1,7 +1,12 @@
 # The railway in Unreal: review images
 
-Everything here was rendered on the build PC (RX 9070 XT) at 2560 x 1440 from the railway branch, with
-the game's own camera and capture path, offscreen. The captures are recorded in-engine at a fixed 60 fps; the videos
+Everything here was rendered on the build PC (RX 9070 XT) at 2560 x 1440 from the railway branch, with the game's own camera and capture path, offscreen.
+
+**The commits after that one have not been run.** They merge main once more (its 20 newer commits). That merge
+compiles and links on the build PC, but Windows Smart App Control then refused to load the new `UnrealEditor-Waybill.dll`
+ten times in a row (two runs of the build script's own five retries), so nothing could be started from it, and
+the refused file is deleted each time: the checkout `C:\dev\ttd-next-rail` has no editor module until a build
+is accepted. The next `tools/buildpc/ue-build.sh` may simply succeed; I stopped rather than keep trying. The captures are recorded in-engine at a fixed 60 fps; the videos
 stay on the build PC under `C:\ttd\captures-rail\rail-<shot>\capture.mp4`, and what is here are contact sheets and single
 frames pulled from them (`tools/rail/frames.sh`, `tools/rail/publish_review.sh`).
 

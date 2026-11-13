@@ -149,6 +149,7 @@ def build(spec, review_it=True, debug=False):
 
 
 def main():
+    C.guard_animated()          # the animated figures own these ids now (motion_all.py)
     C.reset()
     built = []
     for spec in PEOPLE:

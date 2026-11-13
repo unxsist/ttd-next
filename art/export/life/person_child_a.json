@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 646328,
+ "bytes": 672348,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a girl of about eight in a blue dress with a white pinafore and a straw hat",
@@ -37,13 +37,13 @@
   "bounds": {
    "min": [
     -0.2778,
-    -0.7076,
+    -0.8262,
     -0.0135
    ],
    "max": [
     0.2354,
     0.4267,
-    1.4928
+    1.5787
    ]
   },
   "clips": [
@@ -86,8 +86,8 @@
     "row": 235,
     "frames": 56,
     "loop": false,
-    "advance_m": 0.3569,
-    "rise_m": 0.2141
+    "advance_m": 0.5,
+    "rise_m": 0.3
    }
   ],
   "exr_readback_error_m": 0.000244

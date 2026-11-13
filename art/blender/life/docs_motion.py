@@ -73,10 +73,13 @@ def main():
         bad = [r["id"] for r in rep if not r["columns_ok"]]
         f0 = max(r["frame0_is_rest_mm"] for r in rep)
         seam = max(c["loop_seam_mm"] for r in rep for c in r["clips"].values())
-        nr = [r["normals"]["against_mesh_deg"] for r in rep if "against_mesh_deg" in r.get("normals", {})]
-        ntext = (f" The normal textures decode to unit vectors that lie within {max(n['median'] for n in nr):.1f} degrees (median, worst asset) of the normals Blender "
-                 f"gives the imported rest mesh; the 95th percentile, {max(n['p95'] for n in nr):.0f} degrees, is at UV seams, where the importer's split vertices get "
-                 "one-sided normals and the texture keeps the smooth one.") if nr else ""
+        nr = sorted((r["normals"]["against_mesh_deg"]["median"], r["normals"]["against_mesh_deg"]["p95"], r["id"]) for r in rep if "against_mesh_deg" in r.get("normals", {}))
+        ntext = ""
+        if nr:
+            mid = nr[len(nr) // 2]
+            ntext = (f" The normal textures decode to unit vectors. Against the normals Blender gives the imported rest mesh they differ by {mid[0]:.1f} degrees for the "
+                     f"typical asset (median over its vertices; 95 % of vertices within {mid[1]:.0f}), the rest being UV seams, where the importer's split vertices get one-sided "
+                     f"normals and the texture keeps the smooth one. Thin things are worst: `{nr[-1][2]}` {nr[-1][0]:.0f} degrees, `{nr[-2][2]}` {nr[-2][0]:.0f}.")
         check = (f"**Read back from the files** (`playback.py`, {len(rep)} assets): every vertex's `vat` u lands in a column of its texture and the texture is "
                  f"`verts` x `rows` for {'all of them' if not bad else 'all but ' + ', '.join(bad)}; frame 0 of the first clip differs from the .glb's rest mesh by at most "
                  f"{f0:.2f} mm; a clip's extra last row differs from the row it repeats by at most {seam:.2f} mm.{ntext}\n\n")

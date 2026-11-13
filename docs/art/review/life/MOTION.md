@@ -27,7 +27,33 @@ frames are judged from spacing in the strips and from the numbers, not from seei
 Verdicts: **good** = reads as the real movement from the game camera and holds at the near camera; **far only** = right from the
 game camera, not good enough when the player zooms right in; **not yet** = do not show it.
 
+**Read back from the files** (`playback.py`, 37 assets): every vertex's `vat` u lands in a column of its texture and the texture is `verts` x `rows` for all of them; frame 0 of the first clip differs from the .glb's rest mesh by at most 0.00 mm; a clip's extra last row differs from the row it repeats by at most 0.00 mm. The normal textures decode to unit vectors. Against the normals Blender gives the imported rest mesh they differ by 3.9 degrees for the typical asset (median over its vertices; 95 % of vertices within 21), the rest being UV seams, where the importer's split vertices get one-sided normals and the texture keeps the smooth one. Thin things are worst: `prop_life_washing_a` 15 degrees, `animal_starling_a` 14.
+
 ## From the game camera
+
+### The meadow from the game camera (far, 150 m), every asset read back from its exported files
+
+![far_000](motion/play_far_000.jpg)
+
+### The same, 24 frames (0.8 s) later
+
+![far_024](motion/play_far_024.jpg)
+
+### The path, close (34 m)
+
+![walk_000](motion/play_walk_000.jpg)
+
+### The path, 12 frames (0.4 s) later
+
+![walk_012](motion/play_walk_012.jpg)
+
+### The herd, close (46 m)
+
+![herd_000](motion/play_herd_000.jpg)
+
+### The herd, 24 frames later
+
+![herd_024](motion/play_herd_024.jpg)
 
 ## Every animated asset
 
@@ -36,13 +62,13 @@ Clips: frames (seconds at 30 fps), the ground one loop covers and the speed that
 | Asset | What | Tris / verts | Clips | Verdict | Why | |
 |---|---|---|---|---|---|---|
 | `person_angler_a` | an angler in a tweed jacket and a flat cap with his rod | 2980 / 1494 | `work_fish` 300 f (10.0 s), slide 0.02 | **good** | Holds the rod out, corrects it a little, lifts the tip once a loop. There is no line or float: the rod alone has to say it. | [strip](motion/person_angler_a.jpg) |
-| `person_child_a` | a girl of about eight in a blue dress with a white pinafore and a straw hat | 2899 / 1454 | `idle` 190 f (6.3 s), slide 0.03<br>`walk` 24 f (0.8 s), 0.89 m a loop = 1.11 m/s, slide 0.10<br>`run` 18 f (0.6 s), 1.61 m a loop = 2.68 m/s, slide 0.12<br>`step_up` 56 f (1.9 s), plays once, ends 0.36 m on and 0.21 m up | **good** | Quick small steps; the run has a real flight phase and pumping arms; never still in idle. | [strip](motion/person_child_a.jpg) |
+| `person_child_a` | a girl of about eight in a blue dress with a white pinafore and a straw hat | 2899 / 1454 | `idle` 190 f (6.3 s), slide 0.03<br>`walk` 24 f (0.8 s), 0.89 m a loop = 1.11 m/s, slide 0.10<br>`run` 18 f (0.6 s), 1.61 m a loop = 2.68 m/s, slide 0.12<br>`step_up` 56 f (1.9 s), plays once, ends 0.50 m on and 0.30 m up | **good** | Quick small steps; the run has a real flight phase and pumping arms; never still in idle. | [strip](motion/person_child_a.jpg) |
 | `person_child_b` | a boy of about ten in a shirt, short trousers and a cap | 2900 / 1452 | `idle` 170 f (5.7 s), slide 0.03<br>`walk` 25 f (0.8 s), 0.96 m a loop = 1.15 m/s, slide 0.17<br>`run` 18 f (0.6 s), 1.76 m a loop = 2.94 m/s, slide 0.19 | **good** | The boy's run is the fastest thing on the platform (2.9 m/s); his idle is the most restless. | [strip](motion/person_child_b.jpg) |
 | `person_driver_a` | a carter in a waistcoat and flat cap, seated, the reins in his hands | 2900 / 1452 | `drive` 120 f (4.0 s), slide 0.03<br>`sit` 240 f (8.0 s), slide 0.02 | **good** | drive: the body rides the cart's jolts and the hands work the reins. sit: the same man waiting on his seat. | [strip](motion/person_driver_a.jpg) |
 | `person_farmhand_a` | a farm hand in shirt sleeves and a straw hat with a hoe | 2900 / 1454 | `work_hoe` 110 f (3.7 s), slide 0.00<br>`idle` 250 f (8.3 s), slide 0.02 | **good** | Lifts the blade, chops in ahead and draws back, three times, then a breath. In idle he rests on the hoe. | [strip](motion/person_farmhand_a.jpg) |
 | `person_guard_a` | a railway guard in a navy uniform with his green flag | 2900 / 1454 | `idle` 240 f (8.0 s), slide 0.02<br>`wave` 150 f (5.0 s), slide 0.03<br>`walk` 34 f (1.1 s), 1.45 m a loop = 1.28 m/s, slide 0.08 | **good** | The wave reads from the game camera: the flag goes up, swings from side to side above his head and comes down, his head following the train. The flag is a stiff sheet: it does not flutter. | [strip](motion/person_guard_a.jpg) |
 | `person_labourer_a` | a yard labourer in shirt sleeves with a shovel | 2900 / 1454 | `work_shovel` 96 f (3.2 s), slide 0.00<br>`idle` 240 f (8.0 s), slide 0.01 | **good** | Thrust into the heap, lever, lift, turn and throw to the left. In idle the shovel stands on the ground under his right hand and the left wipes his brow. | [strip](motion/person_labourer_a.jpg) |
-| `person_man_a` | a man in a charcoal three-piece suit and a bowler | 2900 / 1452 | `idle` 240 f (8.0 s), slide 0.02<br>`walk` 34 f (1.1 s), 1.46 m a loop = 1.29 m/s, slide 0.09<br>`talk` 200 f (6.7 s), slide 0.02<br>`step_up` 64 f (2.1 s), plays once, ends 0.51 m on and 0.30 m up | **good** | The reference walk: heel strike, a nearly straight standing leg, push-off from the toe, arms counter-swinging. Idle checks his watch; talk gestures with one hand; step_up takes the rail. | [strip](motion/person_man_a.jpg) |
+| `person_man_a` | a man in a charcoal three-piece suit and a bowler | 2900 / 1452 | `idle` 240 f (8.0 s), slide 0.02<br>`walk` 34 f (1.1 s), 1.46 m a loop = 1.29 m/s, slide 0.09<br>`talk` 200 f (6.7 s), slide 0.02<br>`step_up` 64 f (2.1 s), plays once, ends 0.50 m on and 0.30 m up | **good** | The reference walk: heel strike, a nearly straight standing leg, push-off from the toe, arms counter-swinging. Idle checks his watch; talk gestures with one hand; step_up takes the rail. | [strip](motion/person_man_a.jpg) |
 | `person_man_b` | a working man in a brown tweed jacket, a tan waistcoat and a flat cap | 2900 / 1452 | `idle` 270 f (9.0 s), slide 0.02<br>`walk` 36 f (1.2 s), 1.34 m a loop = 1.12 m/s, slide 0.06<br>`talk` 230 f (7.7 s), slide 0.02 | **good** | A slower, heavier walk than man_a, leaning into it, the arms swinging less. In idle a hand comes up to scratch; talk turns his head to the listener and makes the points with his hands. | [strip](motion/person_man_b.jpg) |
 | `person_man_c` | a young man in a cream linen jacket and a straw boater, a parcel in his hand | 2900 / 1450 | `idle` 210 f (7.0 s), slide 0.02<br>`walk` 32 f (1.1 s), 1.57 m a loop = 1.47 m/s, slide 0.07 | **good** | The longest, briskest stride on the platform; the parcel hangs steady in one hand while the other arm swings. A hand to his boater in idle. | [strip](motion/person_man_c.jpg) |
 | `person_mower_a` | a mower in shirt sleeves and a waistcoat with a scythe | 2900 / 1452 | `work_scythe` 64 f (2.1 s), 0.63 m a loop = 0.30 m/s, slide 0.01 | **good** | One long stroke from right to left with the whole trunk, back with the blade lifted, a short step with each foot: 0.63 m of ground a loop. | [strip](motion/person_mower_a.jpg) |
@@ -51,9 +77,9 @@ Clips: frames (seconds at 30 fps), the ground one loop covers and the speed that
 | `person_seated_b` | a woman in a mauve skirt sitting with a bag on her lap | 2898 / 1447 | `sit` 270 f (9.0 s), slide 0.04 | **good** | Hands on the bag in her lap; breathes, looks round, shifts her weight. | [strip](motion/person_seated_b.jpg) |
 | `person_smith_a` | a blacksmith in a leather apron at his anvil | 2974 / 1487 | `work_hammer` 120 f (4.0 s), slide 0.00 | **good** | Three blows, the iron turned, a look at it; the left hand holds the work. He stays at his anvil: one clip. | [strip](motion/person_smith_a.jpg) |
 | `person_stationmaster_a` | the stationmaster in a dark frock coat and a gold-banded cap | 2900 / 1452 | `idle` 300 f (10.0 s), slide 0.02<br>`walk` 38 f (1.3 s), 1.31 m a loop = 1.04 m/s, slide 0.06 | **good** | A measured walk with little arm swing; in idle he stands very upright and takes out his watch. | [strip](motion/person_stationmaster_a.jpg) |
-| `person_traveller_a` | a man in tweed with a leather suitcase | 2900 / 1452 | `idle` 220 f (7.3 s), slide 0.02<br>`walk` 35 f (1.2 s), 1.42 m a loop = 1.21 m/s, slide 0.08<br>`step_up` 66 f (2.2 s), plays once, ends 0.51 m on and 0.30 m up | **good** | Walks leaning a little away from the suitcase, which swings less than the free arm. step_up takes the rail with the free hand. | [strip](motion/person_traveller_a.jpg) |
-| `person_traveller_b` | a woman in a green jacket and a long mauve skirt with a bag | 2899 / 1454 | `idle` 260 f (8.7 s), slide 0.02<br>`walk` 31 f (1.0 s), 1.11 m a loop = 1.07 m/s, slide 0.09<br>`step_up` 70 f (2.3 s), plays once, ends 0.48 m on and 0.29 m up | **good** | Her bag on the right, short steps, the skirt swinging. | [strip](motion/person_traveller_b.jpg) |
-| `person_woman_a` | a woman in a long blue skirt, a white blouse and a wide flowered hat | 2899 / 1454 | `idle` 250 f (8.3 s), slide 0.02<br>`walk` 32 f (1.1 s), 1.08 m a loop = 1.01 m/s, slide 0.09<br>`talk` 220 f (7.3 s), slide 0.02<br>`step_up` 72 f (2.4 s), plays once, ends 0.47 m on and 0.28 m up | **good** | Short quick steps under a long skirt that swings with the stride; a hand goes to her hat in idle. In step_up the skirt bells out more than cloth would. | [strip](motion/person_woman_a.jpg) |
+| `person_traveller_a` | a man in tweed with a leather suitcase | 2900 / 1452 | `idle` 220 f (7.3 s), slide 0.02<br>`walk` 35 f (1.2 s), 1.42 m a loop = 1.21 m/s, slide 0.08<br>`step_up` 66 f (2.2 s), plays once, ends 0.50 m on and 0.30 m up | **good** | Walks leaning a little away from the suitcase, which swings less than the free arm. step_up takes the rail with the free hand. | [strip](motion/person_traveller_a.jpg) |
+| `person_traveller_b` | a woman in a green jacket and a long mauve skirt with a bag | 2899 / 1454 | `idle` 260 f (8.7 s), slide 0.02<br>`walk` 31 f (1.0 s), 1.11 m a loop = 1.07 m/s, slide 0.09<br>`step_up` 70 f (2.3 s), plays once, ends 0.50 m on and 0.30 m up | **good** | Her bag on the right, short steps, the skirt swinging. | [strip](motion/person_traveller_b.jpg) |
+| `person_woman_a` | a woman in a long blue skirt, a white blouse and a wide flowered hat | 2899 / 1454 | `idle` 250 f (8.3 s), slide 0.02<br>`walk` 32 f (1.1 s), 1.08 m a loop = 1.01 m/s, slide 0.09<br>`talk` 220 f (7.3 s), slide 0.02<br>`step_up` 72 f (2.4 s), plays once, ends 0.50 m on and 0.30 m up | **good** | Short quick steps under a long skirt that swings with the stride; a hand goes to her hat in idle. In step_up the skirt bells out more than cloth would. | [strip](motion/person_woman_a.jpg) |
 | `person_woman_b` | a woman in a long claret coat and a small hat, a furled umbrella in her hand | 2900 / 1456 | `idle` 280 f (9.3 s), slide 0.02<br>`walk` 34 f (1.1 s), 1.06 m a loop = 0.94 m/s, slide 0.11 | **good** | Carries the furled umbrella down by her side; in idle a hand goes to her coat. | [strip](motion/person_woman_b.jpg) |
 | `person_woman_c` | a countrywoman in a grey-green dress, an apron, a shawl and a bonnet, a basket in her hand | 2900 / 1450 | `idle` 230 f (7.7 s), slide 0.02<br>`walk` 34 f (1.1 s), 0.96 m a loop = 0.84 m/s, slide 0.06<br>`talk` 240 f (8.0 s), slide 0.02 | **good** | The basket hangs steady from one hand; in idle the other goes to her hip. A pale patch on the apron (a bake flaw) shows close up. | [strip](motion/person_woman_c.jpg) |
 | `animal_cow_a` | a black-and-white dairy cow | 2950 / 1475 | `idle` 210 f (7.0 s), slide 0.38<br>`graze` 250 f (8.3 s), slide 0.00<br>`walk` 44 f (1.5 s), 1.36 m a loop = 0.93 m/s, slide 0.02 | **good** | Idle: head up, chewing, a look round, ears and tail at the flies, a hind leg rested. Graze: the muzzle works an arc and tears, a foreleg steps. A four-beat walk. | [strip](motion/animal_cow_a.jpg) |

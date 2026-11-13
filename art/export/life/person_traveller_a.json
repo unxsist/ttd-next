@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 862372,
+ "bytes": 779804,
  "problems": [],
  "notes": "Animated (vertex animation): one mesh, faces -Y, origin on the ground. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
  "about": "a man in tweed with a leather suitcase",
@@ -37,13 +37,13 @@
   "bounds": {
    "min": [
     -0.3788,
-    -1.0022,
+    -0.9977,
     -0.0144
    ],
    "max": [
     0.4227,
     0.5447,
-    2.0414
+    2.0381
    ]
   },
   "clips": [
@@ -74,8 +74,8 @@
     "row": 257,
     "frames": 66,
     "loop": false,
-    "advance_m": 0.5055,
-    "rise_m": 0.3033
+    "advance_m": 0.5,
+    "rise_m": 0.3
    }
   ],
   "exr_readback_error_m": 0.000244

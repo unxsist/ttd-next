@@ -1000,8 +1000,25 @@ def reset():
     lib.reset()
 
 
+SKIP = set()       # ids a build script must leave alone (build_all.py puts the animated ids here, so the static first pass cannot overwrite them)
+
+
+def guard_animated():
+    """Called by the first-pass build scripts (people.py, animals.py, build_all.py): everything alive is animated now and built by
+    motion_all.py under the ids the first pass used, so the static versions must not be exported over them. --first-pass lifts the guard
+    (for the record only). Returns True when the guard is on."""
+    if "first-pass" in ARGS:
+        return False
+    import actors
+    import herd
+    SKIP.update({spec["id"] for spec in actors.CAST} | {aid for aid, _ in herd.HERD})
+    return True
+
+
 def only(asset_id):
     """--only=a,b limits a build script to some assets (prefix match)."""
+    if asset_id in SKIP:
+        return False
     sel = ARGS.get("only")
     if not sel:
         return True

@@ -230,8 +230,11 @@ void AWbSky::Apply(float DeltaTime)
 	{
 		// Parameter names of the cloud material: see Tools/Editor/build_materials.py (MI_Cloud).
 		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), State.CloudCover);
-		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.05f));
-		CloudMaterial->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 30.0f));
+		CloudMaterial->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), T.F(TEXT("cloud.density"), 0.008f));
+		CloudMaterial->SetScalarParameterValue(TEXT("Layout_CloudGlobalScale"), T.F(TEXT("cloud.scale"), 256.0f));
+		// Wind: direction (x, y) and speed of the cloud pattern (the engine material's own controls).
+		const FLinearColor Wind = T.C(TEXT("cloud.wind"), FLinearColor(1.0f, 1.0f, 0.5f, 0.3333f));
+		CloudMaterial->SetVectorParameterValue(TEXT("Layout_WindControls"), Wind);
 	}
 
 	FPostProcessSettings& S = Post->Settings;

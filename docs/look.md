@@ -108,7 +108,7 @@ then `tools/buildpc/ue-editor-python.sh game/Tools/Editor/look_materials.py`.
 
 | # | Shot | s | What |
 |---|---|---|---|
-| 1 | `open_viaduct` | 10 | the express crossing the viaduct, from the pond, a long lens panning with it |
+| 1 | `open_viaduct` | 10 | the express crossing the viaduct, from the pond, a long lens panning with it. Strong tilt-shift (2.2) on purpose: the rocks that stand in for the weir, behind the arches, read as blocks when sharp |
 | 2 | `establish` | 13 | high and wide, strong tilt-shift, the train coming down the far side |
 | 3 | `village` | 12 | a drift over the market toward the church |
 | 4 | `arrival` | 15 | a glide down over the station as the express runs in and stops |
@@ -126,6 +126,11 @@ On a hard cut `AWbRailWorld::WarpToLap` runs the one simulation forward to that 
 4,200 ticks, a few tens of milliseconds) and replays the last 14 seconds tick by tick so the
 plume, the house smoke and the signals are as they would be. The other film keys (`cam=`,
 `track=`, `lead=`, `lag=`, `mix=`, `focus=`) are described in `WbDirector.h`.
+
+**The film's own settings** are in `game/Tune/film.txt`, which `film.sh` passes to every shot:
+rolling stock at half the age and soot the weathering gives it (`wx.vehicle_age`,
+`wx.vehicle_soot`, read in `WbWeather::ForVehicle`). At full strength the express's coaches
+were streaked grey-brown with blind windows. The game itself is not changed by this.
 
 ### Shooting it again
 
@@ -148,6 +153,12 @@ quiet machine. Beside two other copies of the game the video memory is full and 
 records at 1 to 2 frames a second: check with
 `tools/buildpc/brun.sh 'Get-Process blender,UnrealEditor-Cmd'` first, and never run stills beside
 a take. Do not edit `tools/look/film.sh` while a take runs (the shell reads it as it goes).
+
+**Before a final take**, when content was rebuilt or imported: `tools/look/stills.sh chk --no-build
+--list film_check -wbnoui` gives six stills to look at first (the track from the hero camera and
+the classic view, the first coach, the rocks under the arches, the rods). The look checkout has
+no generated content of its own: it reaches main's through a junction, so it shows what main
+last imported, and **no game may run here while an importer runs there** (its saves fail).
 
 **Check afterwards:**
 

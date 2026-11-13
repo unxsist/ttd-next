@@ -50,7 +50,20 @@ void FWbRailSim::FinishContent()
 	finish_content(*Building_);
 	Content_ = Building_;
 	Building_.reset();
-	Sim_ = std::make_unique<wb::Sim>(Content_);
+	Owned_ = std::make_unique<wb::Sim>(Content_);
+	Sim_ = Owned_.get();
+}
+
+void FWbRailSim::Attach(wb::Sim* Shared, wb::ContentPtr SharedContent)
+{
+	Owned_.reset();
+	Building_.reset();
+	Sim_ = Shared;
+	Content_ = SharedContent;
+	Pois_.clear();
+	HeroTrain_ = kNoId;
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim_ ? Sim_->snapshot() : nullptr;
+	if (Snap && !Snap->trains.empty()) { HeroTrain_ = Snap->trains.front().id; }
 }
 
 bool FWbRailSim::LoadMapText(const std::string& Text, std::string& Err)

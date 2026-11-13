@@ -5,10 +5,12 @@ public class Waybill : ModuleRules
 	public Waybill(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		// [interface] Every file compiles on its own, as it has until now: UnrealBuildTool switches a game module to
-		// unity builds at 32 source files, the interface's files crossed that line, and several files here define
-		// the same helpers in anonymous namespaces (V3 in WbRailWorld.cpp and WbTrainRender.cpp, Up, Rails).
+		// >>> ground (fourth engineer): every file is compiled on its own. In a unity build the files are
+		// glued together in an order that changes whenever a file is added, and the helpers that
+		// several files keep in their anonymous namespaces (ReadVec, V3, Up, Mix, BoxBlur) then collide:
+		// the merge of the railway and the ground did not compile until this was set.
 		bUseUnity = false;
+		// <<< ground
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "Json", "RHI", "RenderCore", "Renderer",

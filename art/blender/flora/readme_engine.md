@@ -13,18 +13,13 @@ Every tree, hedge segment and bush is two meshes on the same origin (the trunk b
 
 Slot names in use: `m_bark_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`, `_hedge`,
 `_bush`; `m_timber_gate`; `foliage_oak`, `_willow`, `_poplar`, `_spruce`, `_pine`, `_lime`, `_birch`, `_beech`, `_apple`,
-`_hedge`, `_bush`, `_apple_blossom`, `_may_blossom`, `_grass`, `_grass_heads`, `_herbs`, `_dock`, `_reeds`, `_lily`.
+`_hedge`, `_bush`, `_apple_blossom`, `_may_blossom`, `_grass`, `_herbs`, `_reeds`, `_lily`.
 The same slot name always carries the same texture, so one material instance per slot serves every mesh that uses it.
 
-**Trees, hedges and bushes have no opacity mask.** Do not put them on a masked material: their textures have no alpha
-and the vertex colour alpha is wind, not opacity.
-
-Ground cover is one mesh per clump with one slot per plant photograph. Grass blades, dock leaves and lily pads are cut
-geometry like the tree leaves. **Three slots are alpha masked** (glTF `alphaMode: MASK`, cutoff 0.5, alpha in the base
-colour texture), because flowering stems, seed heads and reed sprays are too open to cut as geometry: `foliage_herbs`
-(`flowers_patch_a`, `_b`), `foliage_grass_heads` (`grass_tuft_b`) and `foliage_reeds` (`reeds_clump_a`). Each is a card
-of 8 triangles per stem. The sidecars list them under `masked_slots`. They are small, near the camera only and cast no
-shadow, so the masked cost stays local; if masked Nanite is unwelcome, leave Nanite off for these six small meshes.
+**Nothing in this set has an opacity mask**, ground cover included. Textures carry no alpha, and the vertex colour alpha
+is wind, not opacity. Ground cover is one mesh per clump with one slot per photographed sheet: grass blades, dock leaves
+and lily pads are one outline polygon each, like the tree leaves; flowering stems, seed heads and reeds are cut into
+bands of small quads that follow the real shape of the stem, its side leaves and its flower heads.
 
 ### Vertex data
 
@@ -35,6 +30,40 @@ shadow, so the masked cost stays local; if masked Nanite is unwelcome, leave Nan
 | UV0 | Bark, in metres along and around the branch | The leaf in the photograph atlas |
 | UV1 (`Leaf`, foliage only) | none | u = a random number per leaf, the same on all its vertices. v = a random number per bough |
 | Normal | The tube's | The leaf's own, bent 30 to 45 percent toward "outward and up from the crown centre", so a crown shades as a volume and does not glitter. Ground cover: bent toward straight up |
+
+### What the engine code does with these files today
+
+I read `game/Tools/Editor/import_assets.py` and `build_materials.py` (on 2026-11-13) against the exports.
+I have not run them: this is from the code.
+
+**Works unchanged.** Slot prefixes map as before (`foliage_` to `M_Foliage`, `m_` to `M_Asset`). `Evergreen` is set for
+the spruces and the pine (sidecar `"evergreen": true`, and "spruce" and "pine" are in the ids). `CanBlossom` is set for
+`tree_apple_*_blossom` and `bush_c_blossom` ("blossom" is in the id and the slot name). Vertex colour multiplies base
+colour (`UseVertexColor` 1). `M_Foliage` is masked, but only by the season function's own noise, never by texture
+alpha, and nothing here needs alpha. Its two-sided foliage model, translucency (0.55, tinted yellow-green) and low
+specular (0.18) are close to what I rendered with.
+
+**Worth changing, in this order:**
+
+1. **Nanite Preserve Area on foliage.** `import_one` leaves the Nanite settings as Interchange sets them. For every mesh
+   with a `foliage_` slot, set Preserve Area on its `nanite_settings` (I believe the Python property is `preserve_area`;
+   check with `inspect_params.py`) and rebuild. Without it distant crowns thin out: see "Nanite" below. This is the one
+   that decides whether the 800 spruces look like a wood from the film's camera.
+2. **Leaf fall per leaf.** `SEASON_FOLIAGE` drops leaves by world-space noise cells of 22 m and 6 m ("a cell of the crown
+   is there or it is not"), which was right for sculpted masses. With real leaves, compare the leaf's own random number
+   (`TexCoord[1].x`) with the season's leaf amount, mixed with a little of the cell noise so boughs go at different
+   times: `OMask = (cell * 0.3 + LeafRnd * 0.7 < leaf) ? 1 : 0`. Until then autumn bites holes of several metres out of
+   crowns; summer and winter are unaffected.
+3. **Wind.** Vertex colour alpha is not read yet. See "Wind" below.
+4. **Tint variation.** `Random` is per instance (custom data 0). Add `TexCoord[1].y` (per bough) for variation inside a crown.
+
+**To know.** The foliage base colour textures are RGB without alpha, one 1024 px image per slot, and the same slot
+name always carries the same image, so slots can share one material instance across meshes. The bark slots in the
+tree files exported are flagged double-sided in the glTF (the script now writes them one-sided; the importer
+re-parents to `M_Asset` either way). The files are large (57 meshes, about 850 MB of `.glb`; the beech foliage alone
+is 72 MB) because every vertex carries float colour, tangents and two UV sets: allow for a long first import.
+Ground cover was last re-exported on 2026-11-13: anything imported before that needs
+`import_assets.py grass_tuft flowers_patch reeds_clump lily_pads --force`.
 
 ### Shading foliage
 
@@ -65,7 +94,7 @@ displacement small (20 to 40 cm at A = 1 in a breeze) and set the mesh's maximum
 
 These meshes are built for Nanite: many small opaque triangles, no masks.
 
-- Enable Nanite on every tree, hedge and bush mesh. On every **foliage and blossom** mesh turn on **Preserve Area** in the
+- Enable Nanite on every mesh. On every **foliage, blossom and ground-cover** mesh turn on **Preserve Area** in the
   Nanite settings. Without it Nanite's simplification removes small disconnected triangles as the tree gets smaller
   on screen and the crown thins to bare wood at exactly the distance the game is played from (150 m, a tree 60 to 100
   px tall). With it the remaining leaves are scaled up to keep the crown's coverage. This is the one setting that matters.

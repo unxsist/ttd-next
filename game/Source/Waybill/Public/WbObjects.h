@@ -22,14 +22,17 @@ struct FWbPlacement
 	uint32 Seed = 0;
 	uint8 FootW = 0, FootH = 0;
 	bool bOnWater = false;
+	float Lift = 0.0f;              // metres above the ground it stands on (a vehicle on its rails, a trunk on a platform)
+	float Age = -1.0f, Soot = -1.0f;    // weathering, when the placer knows better than the kind's own range (WbWeather.h)
 };
 
 /**
  * Draws placements as instanced static meshes: one hierarchical instanced component per mesh,
- * however many copies there are. Per-instance custom data (three floats) reaches the materials:
+ * however many copies there are. Per-instance custom data reaches the materials:
  *   0  random 0..1     which autumn colour a tree takes, when it drops its leaves
  *   1  shade           a brightness multiplier around 1, so no two neighbours match
- *   2  reserved        (a per-instance season offset)
+ *   2..6               the track bend (the railway's masters); straight here
+ *   7..10              weathering: age, damp, soot, seed (WbWeather.h), drawn from where the thing stands
  *
  * An asset's "foliage" and "blossom" parts are instanced alongside it, so the season can tint,
  * thin and hide them (bare trees cost nothing in winter). Its moving parts (rotors, later wheels
@@ -53,6 +56,18 @@ public:
 		TSharedPtr<FJsonObject> Json;
 		FName Owner;
 		double Phase = 0.0;
+		// A rotor whose sidecar gives it set angles (rest_deg: signal arm, point lever, gate leaf) is
+		// posed, never spun. One with a clear_deg as well is a signal: FWbLineside::DriveMapSignals
+		// sets Target from the trains; the others rest. Angles are degrees about the axis in the
+		// asset's own (Blender's, right-handed) sense, 0 = as modelled.
+		bool bPosed = false, bSignal = false, bVane = false;
+		double RestDeg = 0.0, ClearDeg = 0.0;
+		double Angle = 0.0, Rate = 0.0, Target = 0.0;
+		bool bApplied = false;
+		FTransform Parent = FTransform::Identity;   // the placement
+		FVector PivotUE = FVector::ZeroVector;      // the pivot in the space
+		FVector PosM = FVector::ZeroVector;         // the position, map metres
+		FVector FrontM = FVector(0, -1, 0);         // the way the front faces, map space
 	};
 
 	AWbObjects();
@@ -83,4 +98,5 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	bool bLeavesShown = true;
+	double Clock = 0.0;
 };

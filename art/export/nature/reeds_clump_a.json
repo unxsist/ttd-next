@@ -5,28 +5,25 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.0428,
-   -1.5378,
-   -0.134
+   -1.0141,
+   -0.9338,
+   -0.0029
   ],
   "max": [
-   1.0428,
-   1.5378,
-   2.3895
+   1.0141,
+   0.9338,
+   2.2545
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 240,
+ "tris": 3256,
  "materials": [
   "foliage_reeds"
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 872284,
+ "bytes": 1070280,
  "problems": [],
- "notes": "Ground cover clump for the engine to scatter near the camera: common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance. Slot foliage_reeds is ALPHA MASKED (glTF alphaMode MASK, cutoff 0.5): flowering stems and sprays are too open to cut as geometry, so a card of 8 triangles carries each and the photograph's alpha is the outline. The only masked slots in the flora set.",
- "masked_slots": [
-  "foliage_reeds"
- ]
+ "notes": "Ground cover clump for the engine to scatter near the camera: common reed with plumes and a bulrush, 1.5 to 2.2 m, for the water's edge. All opaque geometry cut to photographed outlines: no alpha mask. Vertex colour RGB multiplies base colour (dark at the root), A = sway (0 at the root, 1 at the tip). UV1.u = a random number per blade or stem. Normals lean on straight up so a clump shades like the ground. Cast no shadow; fade out by distance."
 }

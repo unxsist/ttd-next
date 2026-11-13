@@ -3,12 +3,15 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "WbGround.h"
 #include "WbLand.h"
+#include "WbSimBridge.h"
 #include "WbTerrain.generated.h"
 
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UTexture2D;
+class AWbGroundCover;
 
 /**
  * Draws the land as three rings of square chunks, each a runtime static mesh:
@@ -18,8 +21,12 @@ class UTexture2D;
  * Every chunk carries a hand-built top-down Lumen card and ray tracing geometry, so the land
  * bounces and occludes light like any imported mesh (docs/spikes/01-terrain.md).
  *
- * The material never sees tiles: it reads one "kind map" texture (2 m per texel, 4 km square)
- * with the ground kind, its variation, the distance to the shore and the built-up weight.
+ * The material never sees tiles. It reads
+ *   the kind map    2 m per texel, 4 km square: ground kind, which field, distance to the shore, built-up weight
+ *   the parcel map  the same grid: each field's tone, date, row direction and crop stage
+ *   two ground maps 0.5 m per texel over the map: distances to field boundaries, hedges, lanes,
+ *                   the railway and buildings, and wear, damp and tree cover (FWbGround)
+ * and draws margins, verges, ruts, headlands and worn ground from those (docs/spikes/08-ground.md).
  *
  * Editing: EditHeights() changes corner levels and rebuilds only the chunks they touch.
  */
@@ -33,9 +40,10 @@ public:
 	static AWbTerrain* Get(const UObject* WorldContext);
 
 	/** Builds everything. Called once by the game mode, before anything that stands on the land. */
-	void BuildWorld(const TSharedRef<FWbMapData>& Map, TFunction<double(double, double)> CoreHeight = nullptr);
+	void BuildWorld(const TSharedRef<FWbMapData>& Map, TFunction<double(double, double)> CoreHeight = nullptr, FWbSimBridge* Bridge = nullptr);
 
 	const FWbLand& GetLand() const { return Land; }
+	const FWbGround& GetGround() const { return Ground; }
 	double HeightAt(double X, double Y) const { return Land.Height(X, Y); }
 
 	/**
@@ -79,19 +87,28 @@ private:
 	void BuildChunk(FChunk& Chunk);
 	void BuildKindMap();
 	void UpdateKindMapRegion(double MinX, double MinY, double MaxX, double MaxY);
-	FColor KindTexel(double X, double Y) const;
+	FColor KindTexel(double X, double Y, FColor& OutParcel) const;
 	void BuildWater();
+	void BuildGround();
+	void ApplyTune();
 
 	FWbLand Land;
+	FWbGround Ground;
+	FWbSimBridge* SimBridge = nullptr;
 	TSharedPtr<FWbMapData> Map;
 	TArray<FChunk> Chunks;
 
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> TerrainMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> WaterMaterial;
 	UPROPERTY() TObjectPtr<UTexture2D> KindMap;
+	UPROPERTY() TObjectPtr<UTexture2D> ParcelMap;
+	UPROPERTY() TObjectPtr<UTexture2D> GroundMapA;
+	UPROPERTY() TObjectPtr<UTexture2D> GroundMapB;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> ChunkComponents;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> WaterComponent;
-	TArray<FColor> KindPixels;
+	UPROPERTY() TObjectPtr<AWbGroundCover> Cover;
+	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
+	uint32 TuneRevision = 0;
 
 	// wb.TerraformTest: a hill raised step by step, timed (spike 1)
 	int32 TestSteps = 0;

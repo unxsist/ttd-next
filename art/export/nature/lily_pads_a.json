@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.8023,
-   -0.6608,
-   -0.0153
+   -0.8299,
+   -0.6838,
+   -0.0179
   ],
   "max": [
-   0.8023,
-   0.6608,
-   0.0645
+   0.8299,
+   0.6838,
+   0.0673
   ]
  },
  "parts": [],
@@ -23,7 +23,7 @@
  ],
  "vertex_color": true,
  "textures": 1,
- "bytes": 729896,
+ "bytes": 638860,
  "problems": [],
  "notes": "Nine water-lily pads lying on the water. z = 0 is the water surface. Opaque geometry cut to photographed leaves: no mask. A = a little sway for bobbing. Hide in winter."
 }

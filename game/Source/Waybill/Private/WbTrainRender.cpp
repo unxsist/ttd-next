@@ -1,4 +1,6 @@
 #include "WbTrainRender.h"
+#include "WbAssets.h"
+#include "WbWeather.h"
 
 #include "Async/ParallelFor.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -95,7 +97,7 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 
 void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 {
-	for (FBatch& Batch : Batches) { Batch.Count = 0; }
+	for (FBatch& Batch : Batches) { Batch.Count = 0; Batch.Custom.Reset(); }
 	Layouts.SetNum(int32(Snapshot.trains.size()));
 	Trains.SetNum(int32(Snapshot.trains.size()));
 	int32 Vehicles = 0;
@@ -113,8 +115,23 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 			if (!Kinds.IsValidIndex(Type)) { continue; }
 			const FKind& Kind = Kinds[Type];
 			if (State.NumVehicles == 0) { State.LocoAsset = Kind.Asset; State.DriverRadius = Kind.DriverRadius; }
-			Layout.Slots.Add(Batches[Kind.BodyBatch].Count++);
-			for (const FPart& Part : Kind.Parts) { Layout.Slots.Add(Batches[Part.Batch].Count++); }
+			// How this vehicle has weathered: its kind's age (the express is the best kept, the goods wagons the
+			// worst), varied per vehicle; body and parts share it, so a wheel is as dirty as its wagon. The hook
+			// for the simulation: WbWeather::ForVehicle takes the distance run since cleaning and the years since
+			// paint; write the result here again when they change.
+			float Data[WbWeather::NumFloats];
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
+			const uint32 Key = View.id * 131u + uint32(State.NumVehicles) * 7919u + 17u;
+			WbWeather::Fill(Data, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Key) : FWbWeatherInstance());
+			auto Take = [&](int32 BatchIndex)
+			{
+				FBatch& B = Batches[BatchIndex];
+				B.Custom.SetNumZeroed((B.Count + 1) * WbWeather::NumFloats);
+				FMemory::Memcpy(&B.Custom[B.Count * WbWeather::NumFloats], Data, sizeof(Data));
+				Layout.Slots.Add(B.Count++);
+			};
+			Take(Kind.BodyBatch);
+			for (const FPart& Part : Kind.Parts) { Take(Part.Batch); }
 			++State.NumVehicles;
 			++Vehicles;
 		}
@@ -130,7 +147,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		for (FTransform& Xf : Batch.Transforms) { Xf = FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::OneVector); }
 		if (Batch.Count > 0 && !Batch.Component.IsValid())
 		{
-			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, 0, true);
+			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, WbWeather::NumFloats, true);
 			// Without the previous transform of every instance the temporal anti-aliasing smears whatever moves:
 			// the rods and spokes came out as ghosts in the first captures.
 			if (UInstancedStaticMeshComponent* New = Batch.Component.Get()) { New->SetHasPerInstancePrevTransforms(true); }
@@ -139,7 +156,14 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		if (UInstancedStaticMeshComponent* C = Batch.Component.Get())
 		{
 			C->ClearInstances();
-			if (Batch.Count > 0) { C->AddInstances(Batch.Transforms, false, true); }
+			if (Batch.Count > 0)
+			{
+				C->AddInstances(Batch.Transforms, false, true);
+				for (int32 i = 0; i < Batch.Count && (i + 1) * WbWeather::NumFloats <= Batch.Custom.Num(); ++i)
+				{
+					C->SetCustomData(i, MakeArrayView(&Batch.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats), i + 1 == Batch.Count);
+				}
+			}
 			Stats.Instances += Batch.Count;
 			++Stats.Components;
 		}

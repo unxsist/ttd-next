@@ -187,13 +187,16 @@ def weather(body, meshes, entries, soot=None, strength=0.55, floor=0.55, samples
     _restore(st)
     for o in posed:
         shapes.remove(o)
-    if soot is not None:
-        me = body.data
-        n = len(me.vertices)
+    me = body.data
+    n = len(me.vertices)
+    tone = np.zeros(n, np.float32)
+    if "tone" in me.attributes:          # per-piece shade (rs.set_tone): boards of different ages
+        me.attributes["tone"].data.foreach_get("value", tone)
+    if soot is not None or tone.any():
         P = shapes.verts_of(body)
         N = np.empty(n * 3, np.float32)
         me.vertex_normals.foreach_get("vector", N)
-        k = 1.0 - np.clip(soot(P, N.reshape(-1, 3)), 0.0, 0.6)
+        k = (1.0 - np.clip(soot(P, N.reshape(-1, 3)), 0.0, 0.6) if soot is not None else np.ones(n)) * (1.0 - np.clip(tone, 0.0, 0.5))
         col = np.empty(n * 4, np.float32)
         ca = me.color_attributes["Color"]
         ca.data.foreach_get("color", col)

@@ -95,6 +95,15 @@ def use_vertex_colours(on=True):
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
 
 
+def set_tone(ob, tone):
+    """Marks a piece as a shade darker than its neighbours (0 = none, 0.1 = ten per cent): a float point attribute "tone"
+    that kit.weather() multiplies into the vertex colour. It gives separate boards their own age without a texture."""
+    me = ob.data
+    a = me.attributes.get("tone") or me.attributes.new("tone", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.full(len(me.vertices), float(tone), np.float32))
+    return ob
+
+
 def white_vertex_colour(ob):
     """Gives a mesh a white "Color" attribute if it has none (so materials that multiply by it stay unchanged)."""
     me = ob.data

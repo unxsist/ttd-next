@@ -49,14 +49,15 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
         cuts[1:-1] += rng.uniform(-0.006, 0.006, n - 1)
         for k in range(n):
             sl = odd[1] if (odd and odd[0] == k) else slot     # one plank replaced and not yet painted
-            objs.append(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26,
-                                 cuts=None))
+            objs.append(rs.set_tone(rs.plate(rs.rect(a0, cuts[k] + 0.0006, a1, cuts[k + 1] - 0.0006), thick + rng.uniform(-0.002, 0.002), sl, frame, at, chamfer=0.006, name=name, part=part or name,
+                                             grid=0.26, cuts=None), rng.uniform(0.0, 0.16)))
     else:
         n = max(1, int(round((a1 - a0) / pitch)))
         cuts = np.linspace(a0, a1, n + 1)
         cuts[1:-1] += rng.uniform(-0.008, 0.008, n - 1)
         for k in range(n):
             lo, hi = cuts[k] + 0.0006, cuts[k + 1] - 0.0006
+            tone_k = rng.uniform(0.0, 0.14)
             spans = [(b0, b1)]
             for (ha0, ha1, hb0, hb1) in holes:
                 if ha0 - 1e-6 < (lo + hi) / 2 < ha1 + 1e-6:
@@ -68,7 +69,7 @@ def boards(frame, at, a0, a1, b0, b1, pitch, along, slot, thick=0.055, holes=(),
                             nxt.append((max(hb1, s0), s1))
                     spans = nxt
             for (s0, s1) in spans:
-                objs.append(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26))
+                objs.append(rs.set_tone(rs.plate(rs.rect(lo, s0, hi, s1), thick + rng.uniform(-0.002, 0.002), slot, frame, at, chamfer=0.006, name=name, part=part or name, grid=0.26), tone_k))
     return rs.join(objs, name, part or name)
 
 

@@ -24,12 +24,12 @@ something you stop to look at) / **not yet**.
 |---|---|---|---|---|---|
 | `loco_express_a` | ![](loco_express_a_01_far.jpg) | ![](loco_express_a_02_near.jpg) | ![](loco_express_a_03_macro.jpg) | **good, premium only from far and near** | Silhouette (copper-capped chimney, bell dome, cab) and livery read at once; the sweeping lined splasher with its brass beading and the complete working motion (crosshead in its slide bars, fluted rods, strap big end, spoked wheels with balance weights) are the best things here. Fittings carry the close-up: lubricators, clack valves and copper feed pipes, injectors under the cab, reversing rod, lamps with lit lenses, riveted valances. Not premium at macro: no surface texture at all (flat paint with baked occlusion and soot only), a plain front platform, no brake rigging, a simplified cab. See "weakest" below |
 | `tender_a` | ![](tender_a_01_far.jpg) | ![](tender_a_02_near.jpg) | | **good** | Lined panels, flared coping, coal, springs and axleboxes are right. The coal is a faceted mound with loose lumps lying on it: convincing from 30 m, still angular up close; the frames are plain black plate |
-| `coach_a` | ![](coach_a_01_far.jpg) | ![](coach_a_02_near.jpg) | | **good** | From far it is the key art's coach: claret, a cream band of windows, grey roof with its row of lamp tops. Near: real beading, brass handles, seats behind the glass. Turn-under below the waist, a gold line on the waist and eaves mouldings. Beading has little contrast below the waist, bogies are simple |
-| `coach_brake_a` | ![](coach_brake_a_01_far.jpg) | ![](coach_brake_a_02_near.jpg) | | **good** | Clearly a sibling and clearly different: duckets, double luggage doors, tail lamp. Same limits as the coach; the guard's van is nearly empty inside |
+| `coach_a` | ![](coach_a_01_far.jpg) | ![](coach_a_02_near.jpg) | | **good, close to premium** | From far it is the key art's coach: claret, a cream band of windows, grey roof with its row of lamp tops. Near: raised lower panels each with a gilt line, real beading and window frames, brass handles and grab rails, varnished droplights, seats behind the glass, turn-under below the waist. Held back by plain bogies, a plain roof skin and plain ends |
+| `coach_brake_a` | ![](coach_brake_a_01_far.jpg) | ![](coach_brake_a_02_near.jpg) | | **good, close to premium** | Clearly a sibling and clearly different: duckets, double luggage doors, tail lamp. Same limits as the coach; the guard's van is nearly empty inside |
 | `loco_tank_a` | ![](loco_tank_a_01_far.jpg) | ![](loco_tank_a_02_near.jpg) | | **good** | A characterful small engine; black-on-black holds together through the red lining and the brass. Less detail than the express (no brake rigging, plain cab), dome a touch large |
-| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | | **good** | Separate planks of slightly different widths, strapping, corner plates, hand brake on one side, three-link couplings. Reads right; the grey paint is flat |
-| `wagon_van_a` | ![](wagon_van_a_01_far.jpg) | ![](wagon_van_a_02_near.jpg) | | **good, plain** | Correct and tidy, but the large grey sides and roof are calm to the point of dull: it needs wood grain and weather |
-| `wagon_brake_a` | ![](wagon_brake_a_01_far.jpg) | ![](wagon_brake_a_02_near.jpg) | | **good, plain** | Verandah, stove chimney, red side lamps and footboards give it character; same flat grey |
+| `wagon_coal_a` | ![](wagon_coal_a_01_far.jpg) | ![](wagon_coal_a_02_near.jpg) | | **good** | Separate planks, each its own width and shade, strapping, corner plates, hand brake on one side, three-link couplings, a coal load with loose lumps. Reads right; no wood grain |
+| `wagon_van_a` | ![](wagon_van_a_01_far.jpg) | ![](wagon_van_a_02_near.jpg) | | **good** | Upright boards of varying shade, framing and braces, a sliding door on its rail and rollers. Correct and tidy; the big roof and sides are calm, and it has the least character of the three |
+| `wagon_brake_a` | ![](wagon_brake_a_01_far.jpg) | ![](wagon_brake_a_02_near.jpg) | | **good** | Verandah with its brake wheel, stove chimney, red side lamps and footboards give it character |
 
 Dimensions, axle positions and part meshes for the simulation: [dimensions.md](dimensions.md) (generated from the
 sidecars).
@@ -56,8 +56,8 @@ tender 16.50 m. 61,000 triangles in the body, 107,000 with all ten part meshes d
 6. Does it sit in the key art? **From the game camera, yes.** In close-up the key art has more small fittings.
 
 **Coaches**: 13.52 m over couplers (12.50 m body), 2.40 m body and 2.69 m over footboards, 3.96 m tall, bogie pivots
-8.40 m apart. About 99,000 triangles with bogies and wheels drawn: over the contract's 80,000 for a wagon (it has no
-line for a coach); two thirds of that is beading, window frames and the 16 wheels.
+8.40 m apart. About 105,000 triangles with bogies and wheels drawn: over the contract's 80,000 for a wagon (it has no
+line for a coach); two thirds of that is beading, lined panels, window frames and the eight wheels.
 Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the roof: yes. Interior hinted: yes. Sits in the key art: yes from far.
 
 **Wagons**: 6.00 m over couplers, wheelbase 2.90 m, 0.95 m wheels. Each recognisable from far by its outline (load, roof, verandah): yes.
@@ -94,10 +94,11 @@ Rhythm of doors and windows readable at 150 m: yes. Lamp tops readable on the ro
    cab has no side windows or seats, and the bogie shows no springs. Half a day of fittings.
 3. **Coal** is a faceted height field with about a hundred loose lumps on top. It needs a glint (a coal normal map or
    a sharper specular in the master material) to stop reading as dark gravel.
-4. **Wagon bodies** are calm and grey. They have a dust gradient towards the solebar and roof soot in vertex colour,
-   but no plank grain. (A replaced, unpainted plank was tried and taken out: in a flat wood colour it read as a stripe.)
-5. **Coaches**: the lower panels are one claret with claret beading, so the panelling only shows in raking light;
-   gilt lining along every moulding, as on the engine, would fix it. The bogies are plain.
+4. **Wagon bodies** are grey boards whose only variation is shade: each board has its own tone, there is a dust
+   gradient towards the solebar and soot on the roofs, all in vertex colour, but no plank grain. (A replaced, unpainted
+   plank was tried and taken out: in a flat wood colour it read as a stripe.)
+5. **Coaches**: the bogies are plain plate frames, the roof is a smooth skin with ribs (no canvas, no rain gutters),
+   the ends are bare. The upper panels have no lining yet; the lower ones do.
 
 ## For the Unreal side
 

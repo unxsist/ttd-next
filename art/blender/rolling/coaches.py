@@ -100,6 +100,14 @@ def side(layout):
         o.append(bead(YA - 0.004, YB + 0.004, z0, z1, 0.014))
     for v in sorted(set([round(q, 4) for q in verticals] + door_edges + [round(YA + 0.022, 4), round(YB - 0.022, 4)])):
         o.append(bead(v - 0.022, v + 0.022, Z_SILL, Z_CANT, 0.011, back=0.0015))
+    # the lower panels between the mouldings: each a slightly raised panel with a gilt line round it, like the engine's lining
+    vs = sorted(set([round(q, 4) for q in verticals] + door_edges + [round(YA + 0.022, 4), round(YB - 0.022, 4)]))
+    for v0, v1 in zip(vs, vs[1:]):
+        y0, y1 = v0 + 0.034, v1 - 0.034
+        if y1 - y0 < 0.22:
+            continue
+        o.append(rs.plate(rs.rect(y0, Z_SILL + 0.062, y1, Z_WAIST - 0.042), 0.008, C, "+X", X_BODY + 0.004, lines=rs.line_only(C, 0.026, line=0.009), name="lower_panel", part="beading", chamfer=0.002,
+                          grid=0.26, line_corner=0.022, corner_n=3))
     # a fine gold line along the waist and the eaves mouldings
     for zc in (Z_WAIST, Z_EAVE):
         o.append(rs.box(X_BODY + 0.008, X_BODY + 0.0162, YA + 0.03, YB - 0.03, zc - 0.006, zc + 0.006, "m_lining", 0.0015, "gold_line", "beading", frame="+X"))

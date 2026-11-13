@@ -78,22 +78,29 @@ def _srgb(r, g, b):
 
 MATERIALS = {
     # paint: satin, deep colour, a soft highlight
-    "m_paint_green":      (_srgb(22, 78, 44), 0.30, 0.0),     # deep bottle green
+    "m_paint_green":      (_srgb(17, 58, 36), 0.27, 0.0),     # deep bottle green (second pass: darker and less saturated, as real coach enamel)
     "m_paint_black":      (_srgb(24, 24, 26), 0.42, 0.0),     # smokebox, cab roof, running plate, tank engine
+    "m_paint_black_matt": (_srgb(27, 26, 25), 0.74, 0.0),     # heat-proof black that has been hot: smokebox, chimney; tarred canvas and coal
+                                                             # space plating. Matt where m_paint_black is satin (second pass)
     "m_paint_red":        (_srgb(178, 30, 24), 0.36, 0.0),    # buffer beams, the tank engine's lining
     "m_paint_claret":     (_srgb(92, 16, 36), 0.30, 0.0),     # coach lower panels, doors and beading: deep wine red
     "m_paint_cream":      (_srgb(236, 220, 176), 0.36, 0.0),  # coach upper panels
     "m_paint_grey":       (_srgb(122, 122, 116), 0.55, 0.0),  # goods wagon bodies: lead grey
-    "m_lining":           (_srgb(226, 178, 64), 0.34, 0.0),   # straw-gold lining
+    "m_lining":           (_srgb(204, 172, 92), 0.34, 0.0),   # straw lining (second pass: paler, less gold)
     "m_roof":             (_srgb(172, 172, 166), 0.75, 0.0),  # coach and van roofs: white lead gone grey
     "m_wood":             (_srgb(126, 88, 54), 0.70, 0.0),    # footboards, cab floor, wagon floors
-    "m_coal":             (_srgb(20, 20, 22), 0.55, 0.0),
+    "m_coal":             (_srgb(20, 20, 22), 0.50, 0.0),
+    "m_coal_bright":      (_srgb(30, 30, 34), 0.16, 0.0),     # the glassy bands of a coal seam: the faces that glint (second pass)
+    "m_paint_scale":      (_srgb(214, 208, 196), 0.90, 0.0),  # what dries on the paint: limescale, ash, chalk, dried water. Its vertex colour
+                                                             # takes it down to the colour it lies on; named m_paint_* so the shared layer
+                                                             # weathers it with the paint around it (second pass)
+    "m_wood_dark":        (_srgb(58, 42, 30), 0.72, 0.0),     # oiled and trodden timber: cab floor, tender front, tool boxes (second pass)
     # bright metal: polished
     "m_brass":            (_srgb(224, 172, 72), 0.22, 1.0),
     "m_copper":           (_srgb(206, 112, 72), 0.24, 1.0),
     "nosnow_steel":       (_srgb(196, 198, 202), 0.28, 1.0),  # rods, slide bars, buffer heads, tyre treads, handrails
     # running gear and undersides
-    "nosnow_wheel_green": (_srgb(22, 78, 44), 0.34, 0.0),     # the express engine's and tender's wheel centres
+    "nosnow_wheel_green": (_srgb(17, 58, 36), 0.34, 0.0),     # the express engine's and tender's wheel centres
     "nosnow_black":       (_srgb(22, 22, 24), 0.50, 0.0),     # frames, wheels, brake gear, underframes
     "nosnow_interior":    (_srgb(132, 98, 66), 0.70, 0.0),    # cab and compartment insides: warm varnished wood
     "nosnow_seat":        (_srgb(64, 78, 140), 0.85, 0.0),    # compartment seats: blue moquette

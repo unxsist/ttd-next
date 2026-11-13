@@ -71,6 +71,8 @@ namespace WbWeather
  *   wx.off           1 shows every asset clean (the "before" of a comparison)
  *   wx.detail        strength of the surface detail layer;  wx.lod_bias  mip bias of the overlays
  *   wx.moss_patch    how much the moss is thinned into patches (0 = the recipe as written: every rosette shows)
+ *   wx.streak_vary   how much the streaks differ from ledge to ledge (0 = the recipe: one strip under every ledge)
+ *   wx.near_break    strength of the finer break-up within a few metres of the camera
  *   wx.north         compass bearing moss and algae prefer (default 0)
  *   wx.gain_a        layer gains: tone and fade, wash and film, streaks, wear and rust
  *   wx.gain_b        layer gains: algae and moss, soot, dust and splash, wetness

@@ -27,10 +27,10 @@ undefs = "\n".join(f"#undef k_{f}" for _, fields in PACK for f in fields)
 args = ["float3 C", "float R", "float Mt", "float3 NW", "float4 M", "float3 LP", "float3 WP", "float3 WR", "float3 NL", "float3 VN", "float3 XW",
         "float3 YW", "float3 ZW", "float3 Cam", "float Depth", "float2 TanFov", "float2 ViewSize", "float4 Inst", "float4 Asset"]
 args += [f"float4 Soot{i}" for i in range(4)] + [f"float4 {n[2:]}" for n, _ in PACK] + [f"float4 {n[2:]}" for n, _ in COLOURS]
-args += ["float4 Glob", "float4 Glob2", "float4 North", "float4 GainA", "float4 GainB"]
+args += ["float4 Glob", "float4 Glob2", "float4 Glob3", "float4 North", "float4 GainA", "float4 GainB"]
 outs = ["out float ORough", "out float OMetal", "out float3 ONormal", "out float OSky", "out float OWet"]
 values = ["p.xyz", "p.x", "p.y", "p.xyz", "p", "p.xyz", "p.xyz", "p.xyz", "p.xyz", "p.xyz", "p.xyz", "p.yzx", "p.zxy", "p.xyz", "p.w", "p.xy", "p.xy", "p", "p"]
-values += ["p"] * (4 + len(PACK) + len(COLOURS) + 5) + ["ORough", "OMetal", "ONormal", "OSky", "OWet"]
+values += ["p"] * (4 + len(PACK) + len(COLOURS) + 6) + ["ORough", "OMetal", "ONormal", "OSky", "OWet"]
 hlsl = "\n".join(f"Texture2D {t}; SamplerState {t}Sampler;" for t in ("TexMacro", "TexMid", "TexFine", "TexStrip", "TexMoss", "TexRust"))
 hlsl += "\nfloat3 Weather(" + ", ".join(args + outs) + ")\n{\n" + defines + "\n" + CODE + "\n" + undefs + "\n}\n"
 hlsl += ("float4 main(float4 p : SV_Position) : SV_Target { float ORough, OMetal, OSky, OWet; float3 ONormal; float3 c = Weather("

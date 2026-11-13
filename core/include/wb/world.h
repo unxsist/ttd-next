@@ -91,8 +91,9 @@ struct StationCargo {
     u16 accept_points = 0; // 100 are needed
     u32 waiting = 0;       // units on the platform
     i32 rating = 0;        // 0..1000
-    u32 since = 0;         // ticks since a train last loaded some
-    u32 served_tick = 0;   // when a train that carries it last called
+    u32 since = 0;         // ticks since a train that carries it last stood here (as of the last rating update)
+    u32 served_tick = 0;   // when a train that carries it last stood here
+    u16 carry = 0;         // thousandths of a unit offered by the houses and not yet a whole one
     i32 last_speed_mm_s = 0; // top speed of the last train that loaded some
     u32 loaded_month = 0;  // statistics, this economy month and last
     u32 loaded_last = 0;
@@ -229,6 +230,10 @@ struct Train {
     u32 stood = 0;              // ticks at the current platform
     bool loaded_last_step = false;
     bool emerging = false;      // leaving a depot: path[0] is the depot's track and the tail is still inside
+    bool at_stop = false;       // it stands at a platform of last_station
+    bool auto_dwell = false;    // ... and leaves when loading is done (the stop has no booked time)
+    bool turned = false;        // it has changed direction at this stand (it does so once)
+    bool claimed = false;       // station blocks: it holds the track all the way to its next platform
     MoneyPair month;            // this economy month: earned, and cost to run
     MoneyPair last_month;
     i64 income_total = 0;
@@ -254,8 +259,7 @@ struct Company {
     Books month;            // the economy month so far
     Books last_month;
     Books total;            // since the game began
-    i64 running_carry = 0;  // twelfths of running cost and upkeep not yet charged
-    i64 upkeep_carry = 0;
+    i64 upkeep_carry = 0;   // twelfths of a year's upkeep not yet charged
 };
 
 // ---- Events (output only, never read by the simulation) ----------------------

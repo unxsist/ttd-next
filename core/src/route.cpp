@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "sim_internal.h"
+#include "wb/balance.h"
 
 namespace wb {
 
@@ -17,6 +18,7 @@ struct Goal {
     i32 hx = 0;         // its entry node, half-tile coordinates
     i32 hy = 0;
     i32 tiles = 0;      // length of the platform run
+    bool busy = false;  // another train holds some of it
 };
 
 void node_of(const Map& m, PieceRef r, Edge e, i32& hx, i32& hy) {
@@ -46,7 +48,7 @@ i32 heuristic(const Map& m, PieceRef r, const std::vector<Goal>& goals) {
     return best;
 }
 
-void collect_goals(const World& w, const LineStop& stop, std::vector<Goal>& goals) {
+void collect_goals(const World& w, u32 index, const LineStop& stop, std::vector<Goal>& goals) {
     const Station* st = w.stations.get(stop.station);
     if (st == nullptr) return;
     std::vector<PlatformRun> runs;
@@ -60,12 +62,19 @@ void collect_goals(const World& w, const LineStop& stop, std::vector<Goal>& goal
         const i32 y = m.tile_y(run.first_tile);
         const i32 dx = run.axis == kAxisEW ? 1 : 0;
         const i32 dy = run.axis == kAxisNS ? 1 : 0;
+        bool busy = false;
+        for (i32 k = 0; k < run.tiles && !busy; ++k) {
+            const u32 holder = w.res.blocker(make_ref(m.tile_index(x + dx * k, y + dy * k), kLayerSurface, p, 0));
+            busy = holder != kNoId && holder != index;
+        }
         Goal fwd;
+        fwd.busy = busy;
         fwd.entry = make_ref(run.first_tile, kLayerSurface, p, 0);
         fwd.tiles = run.tiles;
         node_of(m, fwd.entry, ref_entry_edge(fwd.entry), fwd.hx, fwd.hy);
         goals.push_back(fwd);
         Goal rev;
+        rev.busy = busy;
         rev.entry = make_ref(m.tile_index(x + dx * (run.tiles - 1), y + dy * (run.tiles - 1)), kLayerSurface, p, 1);
         rev.tiles = run.tiles;
         node_of(m, rev.entry, ref_entry_edge(rev.entry), rev.hx, rev.hy);
@@ -87,24 +96,19 @@ void append_run(const Map& m, const Goal& g, std::vector<PieceRef>& refs) {
 
 } // namespace route_impl
 
-bool train_plan_leg(World& w, u32 index) {
-    using namespace route_impl;
-    Train& t = w.trains.at(index);
-    if (t.leg_count >= 2 || t.path.empty()) return false;
-    const Line* line = w.lines.get(t.line);
-    if (line == nullptr || line->stops.empty()) return false;
-    const u16 stop_index = static_cast<u16>(t.next_stop % line->stops.size());
-    const LineStop& stop = line->stops[stop_index];
+namespace route_impl {
 
-    std::vector<Goal> goals;
-    collect_goals(w, stop, goals);
-    if (goals.empty()) return false;
-
+// A* from the piece `start` (the search begins with the pieces after it, so it may well come
+// round to `start` again) to the first platform piece of a goal. Returns the cost in mm, or
+// -1. With station blocks, track another train holds costs extra and a platform another
+// train stands at costs a great deal: the train goes round a blockage when it can and
+// prefers the free platform.
+i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, std::vector<PieceRef>* refs, const Goal** reached_out) {
     const Map& m = w.map;
     const TrackGraph& g = w.track_graph();
-    const PieceRef start = t.path.back().ref;
     const i32 start_d = g.find(start);
-    if (start_d < 0) return false;
+    if (start_d < 0 || goals.empty()) return -1;
+    const bool traffic = w.signalling != 0;
 
     World::RouteScratch& sc = w.route;
     const u32 dn = g.directed_count();
@@ -135,10 +139,77 @@ bool train_plan_leg(World& w, u32 index) {
         for (u32 k = g.succ_first(d); k < g.succ_end(d); ++k) {
             const u32 nd = g.succ(k);
             const PieceRef nr = g.ref_at(nd);
-            const i32 step = ref_base_len(nr) + (ref_heading(nr) != heading ? kTurnPenaltyMm : 0);
+            i32 step = ref_base_len(nr) + (ref_heading(nr) != heading ? kTurnPenaltyMm : 0);
+            if (traffic) {
+                const u32 holder = w.res.blocker(nr);
+                if (holder != kNoId && holder != index) step += static_cast<i32>(balance::kClaimCostMm);
+                for (const Goal& goal : goals)
+                    if (goal.entry == nr && goal.busy) step += static_cast<i32>(balance::kPlatformBusyMm);
+            }
             push(nd, cost + step, root ? kRoot : d);
         }
     };
+
+    const Goal* reached = nullptr;
+    u32 reached_d = 0;
+    i64 total = -1;
+    expand(static_cast<u32>(start_d), 0, true);
+    while (!sc.heap.empty() && reached == nullptr) {
+        std::pop_heap(sc.heap.begin(), sc.heap.end(), std::greater<u64>());
+        const u64 top = sc.heap.back();
+        sc.heap.pop_back();
+        const u32 d = static_cast<u32>(top & 0xFFFFFFFFu);
+        const i32 cost = sc.cost[d];
+        const PieceRef r = g.ref_at(d);
+        if (static_cast<i64>(top >> 32) > static_cast<i64>(cost) + heuristic(m, r, goals)) continue; // stale entry
+        for (const Goal& goal : goals) {
+            if (goal.entry == r) {
+                reached = &goal;
+                reached_d = d;
+                total = cost;
+                break;
+            }
+        }
+        if (reached == nullptr) expand(d, cost, false);
+    }
+    if (reached == nullptr) return -1;
+    if (refs != nullptr) {
+        std::vector<PieceRef> rev;
+        for (u32 d = reached_d;;) {
+            rev.push_back(g.ref_at(d));
+            if (sc.parent[d] == kRoot) break;
+            d = sc.parent[d];
+            if (rev.size() > dn) return -1; // cannot happen; guards a corrupt parent chain
+        }
+        refs->assign(rev.rbegin(), rev.rend());
+    }
+    if (reached_out != nullptr) *reached_out = reached;
+    return total;
+}
+
+} // namespace route_impl
+
+i64 route_cost(World& w, u32 index, PieceRef start, const LineStop& stop, std::vector<PieceRef>* refs) {
+    std::vector<route_impl::Goal> goals;
+    route_impl::collect_goals(w, index, stop, goals);
+    return route_impl::search(w, index, start, goals, refs, nullptr);
+}
+
+bool train_plan_leg(World& w, u32 index, i64* cost_out) {
+    using namespace route_impl;
+    Train& t = w.trains.at(index);
+    if (t.leg_count >= 2 || t.path.empty()) return false;
+    const Line* line = w.lines.get(t.line);
+    if (line == nullptr || line->stops.empty()) return false;
+    const u16 stop_index = static_cast<u16>(t.next_stop % line->stops.size());
+    const LineStop& stop = line->stops[stop_index];
+
+    std::vector<Goal> goals;
+    collect_goals(w, index, stop, goals);
+    if (goals.empty()) return false;
+
+    const Map& m = w.map;
+    const PieceRef start = t.path.back().ref;
 
     // The start piece itself only counts as reached when a train has just been
     // put on the first piece of the platform. Otherwise the train has to come
@@ -146,38 +217,14 @@ bool train_plan_leg(World& w, u32 index) {
     // may well arrive at the start piece again (a loop).
     const Goal* reached = nullptr;
     std::vector<PieceRef> refs;
+    i64 cost = 0;
     for (const Goal& goal : goals)
         if (goal.entry == start && t.head_idx + 1 == t.path.size() && t.leg_count == 0) reached = &goal;
     if (reached == nullptr) {
-        u32 reached_d = 0;
-        expand(static_cast<u32>(start_d), 0, true);
-        while (!sc.heap.empty() && reached == nullptr) {
-            std::pop_heap(sc.heap.begin(), sc.heap.end(), std::greater<u64>());
-            const u64 top = sc.heap.back();
-            sc.heap.pop_back();
-            const u32 d = static_cast<u32>(top & 0xFFFFFFFFu);
-            const i32 cost = sc.cost[d];
-            const PieceRef r = g.ref_at(d);
-            if (static_cast<i64>(top >> 32) > static_cast<i64>(cost) + heuristic(m, r, goals)) continue; // stale entry
-            for (const Goal& goal : goals) {
-                if (goal.entry == r) {
-                    reached = &goal;
-                    reached_d = d;
-                    break;
-                }
-            }
-            if (reached == nullptr) expand(d, cost, false);
-        }
-        if (reached == nullptr) return false;
-        std::vector<PieceRef> rev;
-        for (u32 d = reached_d;;) {
-            rev.push_back(g.ref_at(d));
-            if (sc.parent[d] == kRoot) break;
-            d = sc.parent[d];
-            if (rev.size() > dn) return false; // cannot happen; guards a corrupt parent chain
-        }
-        refs.assign(rev.rbegin(), rev.rend());
+        cost = search(w, index, start, goals, &refs, &reached);
+        if (cost < 0 || reached == nullptr) return false;
     }
+    if (cost_out != nullptr) *cost_out = cost;
     const std::size_t old_size = t.path.size();
     const std::size_t run_first = refs.empty() ? old_size - 1 : old_size + refs.size() - 1;
     append_run(m, *reached, refs);

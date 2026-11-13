@@ -24,9 +24,7 @@ i32 ref_node_level(const Map& map, PieceRef r, Edge e) {
     case kLayerTunnel: return t.tunnel_level;
     default: break;
     }
-    i32 level = 0;
-    map.edge_level(map.tile_x(ti), map.tile_y(ti), e, level);
-    return level;
+    return formation_edge_level(t.formation, t.formation_level, e); // the formation, not the land
 }
 
 void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& out) {
@@ -34,8 +32,7 @@ void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& 
     const u32 ti = map.tile_index(x, y);
     const Tile& t = map.tile_at(ti);
     if (t.track != 0) {
-        i32 lv = 0;
-        if (map.edge_level(x, y, e, lv) && lv == level) {
+        if (formation_edge_level(t.formation, t.formation_level, e) == level) {
             for (int p = 0; p < kPieceCount; ++p) {
                 if ((t.track & (1u << p)) == 0) continue;
                 if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
@@ -231,6 +228,21 @@ void Reservations::release(PieceRef ref, u32 train_index) {
             return;
         }
     }
+}
+
+u32 Reservations::blocker(PieceRef ref) const {
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    switch (ref_layer(ref)) {
+    case kLayerBridge: return slots_[base + 2] != 0 ? track_impl::slot_train(slots_[base + 2]) : kNoId;
+    case kLayerTunnel: return slots_[base + 3] != 0 ? track_impl::slot_train(slots_[base + 3]) : kNoId;
+    default: break;
+    }
+    const Piece p = ref_piece(ref);
+    for (std::size_t k = 0; k < 2; ++k) {
+        const u32 v = slots_[base + k];
+        if (v != 0 && !track_impl::pieces_disjoint(track_impl::slot_piece(v), p)) return track_impl::slot_train(v);
+    }
+    return kNoId;
 }
 
 u32 Reservations::holder(PieceRef ref) const {

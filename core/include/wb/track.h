@@ -143,6 +143,7 @@ public:
     bool try_reserve(PieceRef ref, u32 train_index);
     void release(PieceRef ref, u32 train_index);
     u32 holder(PieceRef ref) const; // train index holding exactly this piece, or kNoId
+    u32 blocker(PieceRef ref) const; // train index holding this piece or one that excludes it, or kNoId
 
 private:
     std::vector<u32> slots_; // 4 per tile: surface, surface, bridge, tunnel

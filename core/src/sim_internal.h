@@ -17,14 +17,34 @@ void trains_on_track_change(World& w);              // revalidate every planned 
 void train_release_all(World& w, u32 index);
 
 // route.cpp: plans one more leg at the end of the train's path.
-bool train_plan_leg(World& w, u32 index);
+bool train_plan_leg(World& w, u32 index, i64* cost_out = nullptr);
+// The cheapest way from the piece `start` (not counting it) to a platform of the stop, for
+// train `index`. Returns its cost in mm, or -1 when there is none. `refs`, when given,
+// receives the pieces after `start` up to and including the first platform piece.
+i64 route_cost(World& w, u32 index, PieceRef start, const LineStop& stop, std::vector<PieceRef>* refs);
 
-inline void world_event(World& w, EventType type, u32 a, u32 b) {
+// build.cpp: the building commands of slice 1, each with a planner of its own.
+bool build_handles(CmdType t);
+Plan build_command(World& w, const Command& c, bool exec);
+void town_adopt_object(World& w, u32 object_id); // a placed house joins the nearest town
+void town_drop_object(World& w, u32 object_id);
+
+// economy.cpp
+void economy_step(World& w);                          // once a tick, before the trains
+void station_update_acceptance(World& w, u32 slot);   // which cargo the buildings in reach want
+void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
+void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
+void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
+
+inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;
     e.tick = w.tick;
     e.type = type;
     e.a = a;
     e.b = b;
+    e.c = c;
+    e.d = d;
+    e.value = value;
     if (w.events.size() >= 200000) w.events.clear(); // nobody is draining them
     w.events.push_back(e);
 }

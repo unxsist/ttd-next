@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -2.3901,
-   -2.0945,
-   -0.3111
+   -2.5589,
+   -2.5246,
+   -0.3349
   ],
   "max": [
-   2.1347,
-   2.2355,
-   4.4075
+   1.8615,
+   2.3636,
+   5.0453
   ]
  },
  "parts": [
@@ -24,31 +24,22 @@
     0,
     0
    ]
-  },
-  {
-   "mesh": "tree_apple_a_blossom",
-   "kind": "foliage",
-   "at": [
-    0,
-    0,
-    0
-   ],
-   "season": "spring"
   }
  ],
  "anchors": {},
- "tris": 5269,
+ "tris": 32436,
  "materials": [
   "m_bark_apple"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5607768,
+ "bytes": 9618640,
  "problems": [],
- "notes": "apple: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "notes": "apple: trunk, limbs, branches and twigs, 5 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "tree_apple_a",
  "species": "apple",
  "evergreen": false,
- "height": 4.98,
- "crown_width": 5.93
+ "height": 5.05,
+ "crown_width": 4.99,
+ "leaves": 18634
 }

@@ -5,32 +5,35 @@
  "length": null,
  "bounds": {
   "min": [
-   -7.2312,
-   -7.85,
-   6.2693
+   -6.5014,
+   -5.7369,
+   3.2158
   ],
   "max": [
-   8.0977,
-   8.6139,
-   15.5654
+   7.2844,
+   7.3302,
+   16.8054
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 38668,
+ "tris": 377012,
  "materials": [
   "foliage_oak"
  ],
  "vertex_color": true,
- "textures": 3,
- "bytes": 10643736,
- "problems": [],
- "notes": "Opaque foliage masses with leafy tufts. Vertex colour RGB = AO x per-pad tint (multiply into base colour), A = sway. Base colour is a late-spring colour: shift hue for the season in the material. Two-sided.",
+ "textures": 1,
+ "bytes": 42084960,
+ "problems": [
+  "377012 triangles, over the 40000 guideline for 'nature'"
+ ],
+ "notes": "94253 real leaves as opaque geometry cut to photographed outlines (4 triangles each); no alpha mask needed. Two-sided. UV1 ('Leaf'): u = a random number per leaf (shed or keep leaves by it), v = a random number per bough. Vertex colour RGB = sky light through the crown x a small tint per bough (multiply into base colour; the inside of the crown is darker), A = wind sway (0.55 or more at the stalk, 1 at the leaf tip). Base colour is early-summer green: shift hue for the season.",
  "part_of": "tree_oak_c_wood",
  "kind": "foliage",
  "tree": "tree_oak_c",
  "species": "oak",
  "evergreen": false,
- "height": 15.57,
- "crown_width": 16.46
+ "height": 16.81,
+ "crown_width": 13.79,
+ "leaves": 94253
 }

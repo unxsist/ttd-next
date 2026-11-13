@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.3627,
-   -1.2136,
-   -0.3064
+   -1.8156,
+   -1.3587,
+   -0.3158
   ],
   "max": [
-   0.7357,
-   1.2175,
-   1.9788
+   1.8877,
+   1.4142,
+   3.3518
   ]
  },
  "parts": [
@@ -27,18 +27,19 @@
   }
  ],
  "anchors": {},
- "tris": 3450,
+ "tris": 9888,
  "materials": [
   "m_bark_bush"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5516308,
+ "bytes": 7139832,
  "problems": [],
- "notes": "bush: trunk, limbs and twigs; winter shows this alone. Vertex colour RGB = AO, A = sway (0 trunk, 1 twig tips).",
+ "notes": "bush: trunk, limbs, branches and twigs, 3 orders of branching; winter shows this alone. Vertex colour RGB = sky light reaching the bark (multiply into base colour), A = wind sway (0 at the trunk, 1 at the twig tips).",
  "tree": "bush_a",
  "species": "bush",
  "evergreen": false,
- "height": 2.46,
- "crown_width": 3.29
+ "height": 3.41,
+ "crown_width": 3.81,
+ "leaves": 9056
 }

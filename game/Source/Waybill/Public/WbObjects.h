@@ -60,6 +60,12 @@ public:
 
 	void Build(const TArray<FWbPlacement>& Placements, const AWbTerrain* Terrain);
 	static TArray<FWbPlacement> FromMap(const FWbMapData& Map);
+	/**
+	 * Trees for the land beyond the map edge, from the backdrop's cover: woods where it says
+	 * forest, a tree here and there in the fields. Presentation only (the simulation knows
+	 * nothing out there), deterministic, and only as far as a camera can make them out.
+	 */
+	static void AddBackdropTrees(const FWbMapData& Map, TArray<FWbPlacement>& InOut);
 
 	virtual void Tick(float DeltaTime) override;
 

@@ -973,10 +973,12 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	}
 	else if (What == TEXT("label"))
 	{
-		// expect label town|station|vehicle on|off: a label of that kind is up
-		const uint8 Type = V1 == TEXT("town") ? 0 : V1 == TEXT("station") ? 1 : 2;
+		// expect label town|station|vehicle[:<id>] on|off: a label of that kind (of that one thing) is up
+		FString Kind = V1, Key;
+		V1.Split(TEXT(":"), &Kind, &Key);
+		const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
 		bool bUp = false;
-		for (const FWbWorldThing& T : Ui->Things) { bUp |= T.Type == Type && Ui->LabelShown(T.Id); }
+		for (const FWbWorldThing& T : Ui->Things) { bUp |= T.Type == Type && (Key.IsEmpty() || T.OpenKey == Key) && Ui->LabelShown(T.Id); }
 		Found = OnOff(bUp); bOk = Found == V2;
 	}
 	else if (What == TEXT("mode")) { Found = Mode == 2 ? TEXT("real") : Mode == 1 ? TEXT("demo") : TEXT("stand"); bOk = Found == V1; }

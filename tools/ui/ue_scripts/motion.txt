@@ -73,11 +73,12 @@ wait 20
 expect hover vehicle
 expect label vehicle on
 jshot m7_hover_goods
+expect label vehicle:t1 on
 cam to 256 420 45 40 420
 film leave 8 4
 wait 90
-expect hover none
-expect label vehicle off
+# (whatever the camera stops over may be under the pointer now, even the other train: the goods train's tag is what must be gone)
+expect label vehicle:t1 off
 jshot m8_camera_moved_tag_gone
 speed 1
 

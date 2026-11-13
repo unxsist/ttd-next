@@ -102,7 +102,8 @@ GPU profile in each): `game/Saved/cycles/p4` (plants on) and `p5` (`cover.densit
 What these say and do not say:
 
 - **The ground costs 1.0 to 3.0 ms for the terrain and 0.2 to 1.2 ms for 242,209 plants** per
-  frame, from the per-pass profile. The terrain figure is the same range the first terrain
+  frame, from the per-pass profile (one profiled frame per view and run, so read them as sizes,
+  not as measurements to a tenth). The terrain figure is the same range the first terrain
   measured (1.3 to 3.1 ms, `docs/spikes/01-terrain.md`): the new material reads far more
   textures but only where they are large on screen.
 - **Whether the game holds 60 fps is not shown.** The run with the plants off was *slower* than

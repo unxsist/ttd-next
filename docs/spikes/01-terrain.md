@@ -69,7 +69,26 @@ landscape variant of `M_Terrain`; about half a day.
 
 ## Hardware or software Lumen
 
-LUMEN_PLACEHOLDER
+**Hardware ray tracing, at Lumen's standard quality.**
+
+- **Look.** `docs/review/ue/lumen_hardware_left_software_right.jpg`: the same frame of the
+  village in both modes, cropped one to one. They are nearly identical. Hardware shows a
+  little more bounced light in the shaded gables; nothing else can be told apart. From this
+  camera most of the gather comes from screen traces (the land the light bounces off is on
+  screen), which hides the difference between the two.
+- **Speed.** Measured back to back on the same shots: 39.8 fps hardware, 32.9 fps software, on a
+  machine that other jobs were loading differently every minute (each number is good to about
+  30 %). No evidence that software tracing is cheaper here.
+- **The reason that decides it.** With software tracing the terrain is not in Lumen's scene at
+  all (no distance field for a runtime mesh): it would neither occlude nor bounce off-screen.
+  With hardware ray tracing it is a full member.
+- **Quality level.** The code first ran Lumen at doubled quality (final gather, scene
+  lighting, scene detail and reflections all at 2). `docs/review/ue/lumen_quality2_left_quality1_right.jpg`:
+  in a still, standard quality cannot be told from it, and it was the largest single cost in
+  the frame: the default camera went from about 63 fps to 82 to 102 fps. The project default
+  (`game/Content/Data/tune.txt`) is now standard quality. Whether it is as stable **in motion**
+  (bounce light crawling, reflections on the water) has only been watched on contact sheets,
+  not judged frame by frame.
 
 ## Numbers
 

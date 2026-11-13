@@ -247,7 +247,11 @@ for (int L = 0; L < 4; L++)
         es[1] = S_PLOUGHED;    ew[1] = 1.0 - standing; et[1] = float3(0.94, 0.96, 1.0) * fieldTone;
     }
     else if (kind == 6) { hasRows = 1.0; es[0] = S_PLOUGHED; et[0] = float3(1, 1, 1) * fieldTone; }
-    else if (kind == 7) { es[0] = S_FOREST; et[0] = float3(0.86, 0.86, 0.80); }
+    else if (kind == 7)   // woodland floor: litter in deep shade, moss and thin grass where light gets in
+    {
+        es[0] = S_FOREST; et[0] = float3(0.50, 0.52, 0.38);
+        es[1] = S_GRASS_B; et[1] = float3(0.62, 0.70, 0.52); ew[1] = smoothstep(0.40, 0.62, patch) * 0.6; ew[0] = 1.0 - ew[1];
+    }
     else if (kind == 8) { es[0] = S_ROCK; }
     else if (kind == 9) { es[0] = S_BANK; et[0] = float3(1.22, 1.16, 1.02); }
     else if (kind == 10) { es[0] = S_BANK; et[0] = float3(0.62, 0.66, 0.58); }

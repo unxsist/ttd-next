@@ -131,7 +131,11 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		if (Batch.Count > 0 && !Batch.Component.IsValid())
 		{
 			Batch.Component = WbRail::MakeInstances(Owner, Batch.Mesh, 0, true);
+			// Without the previous transform of every instance the temporal anti-aliasing smears whatever moves:
+			// the rods and spokes came out as ghosts in the first captures.
+			if (UInstancedStaticMeshComponent* New = Batch.Component.Get()) { New->SetHasPerInstancePrevTransforms(true); }
 		}
+		Batch.Previous.Reset();
 		if (UInstancedStaticMeshComponent* C = Batch.Component.Get())
 		{
 			C->ClearInstances();
@@ -230,21 +234,33 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 		Sig = Sig * 1099511628211ull + View.id;
 		for (const wb::u16 Type : View.vehicles) { Sig = Sig * 1099511628211ull + Type; }
 	}
+	bool bRebuilt = false;
 	if (Sig != Signature)
 	{
 		Signature = Sig;
 		Rebuild(Snapshot);
+		bRebuilt = true;
 	}
 	const double T0 = FPlatformTime::Seconds();
+	// Every slot is written afresh each frame, so last frame's array simply becomes the previous one.
+	for (FBatch& Batch : Batches)
+	{
+		if (Batch.Previous.Num() == Batch.Transforms.Num()) { Swap(Batch.Previous, Batch.Transforms); }
+		else { Batch.Previous = Batch.Transforms; }
+	}
+	const bool bFirst = bRebuilt;   // nothing has a previous place on the frame it appears
 	ParallelFor(Layouts.Num(), [&](int32 TrainIndex) { PoseOne(Snapshot, TrainIndex, Alpha); });
 	for (FWbTrainState& State : Trains)
 	{
 		double& Last = LastSpeed.FindOrAdd(State.Id, State.Speed);
+		// The simulation's speed changes once a tick, so its raw derivative is a row of spikes: smooth it.
+		double& Smooth = SmoothAccel.FindOrAdd(State.Id, 0.0);
 		if (DeltaSeconds > 1e-5)
 		{
-			const double Raw = (State.Speed - Last) / DeltaSeconds;
-			State.Accel = Raw;
+			const double Raw = FMath::Clamp((State.Speed - Last) / DeltaSeconds, -3.0, 3.0);
+			Smooth += (Raw - Smooth) * (1.0 - FMath::Exp(-DeltaSeconds * 2.5));
 		}
+		State.Accel = Smooth;
 		Last = State.Speed;
 	}
 	const double T1 = FPlatformTime::Seconds();
@@ -252,7 +268,8 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 	{
 		if (UInstancedStaticMeshComponent* C = Batch.Component.Get(); C && Batch.Count > 0)
 		{
-			C->BatchUpdateInstancesTransforms(0, Batch.Transforms, true, true, false);
+			const bool bHavePrevious = !bFirst && Batch.Previous.Num() == Batch.Transforms.Num();
+			C->BatchUpdateInstancesTransforms(0, Batch.Transforms, bHavePrevious ? Batch.Previous : Batch.Transforms, true, true, false);
 		}
 	}
 	const double T2 = FPlatformTime::Seconds();

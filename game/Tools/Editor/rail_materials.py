@@ -243,9 +243,12 @@ def build_steam(puff_texture):
     cam = g.node(unreal.MaterialExpressionCameraVectorWS)
     sun = g.node(unreal.MaterialExpressionSkyAtmosphereLightDirection)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
-    normal = g.custom(STEAM_NORMAL, [("VN", vn), ("ToCam", cam), ("Sun", sun), ("Wrap", g.scalar("SunWrap", 0.3))], F3, "PuffNormal")
+    normal = g.custom(STEAM_NORMAL, [("VN", vn), ("ToCam", cam), ("Sun", sun), ("Wrap", g.scalar("SunWrap", 0.42))], F3, "PuffNormal")
     # Thick cores are white; thin rims pick up a little of the sky.
-    col = g.custom("return VC * lerp(Thin, float3(1, 1, 1), saturate(D * 1.4));", [("VC", vc), ("D", tex, "R"), ("Thin", g.vector("ThinTint", (0.86, 0.90, 0.97, 1)))], F3, "SteamColour")
+    # The lit part is kept below white: the rest of a puff's brightness is light passing through it
+    # (Transmission, set by the game from the sun), which also keeps the bounce off the grass from tinting it.
+    col = g.custom("return VC * Albedo * lerp(Thin, float3(1, 1, 1), saturate(D * 1.4));",
+                   [("VC", vc), ("D", tex, "R"), ("Thin", g.vector("ThinTint", (0.90, 0.93, 0.98, 1))), ("Albedo", g.scalar("Albedo", 0.62))], F3, "SteamColour")
     # Puffs erode from the rim inward as they age, which is how steam dissolves (it does not just fade).
     erode = g.custom("return lerp(E0, E1, saturate(UV1.y * UV1.y));", [("UV1", uv1), ("E0", g.scalar("ErodeYoung", 0.02)), ("E1", g.scalar("ErodeOld", 0.55))], F1, "Erode")
     op = g.custom(STEAM_OPACITY, [("Density", tex, "R"), ("Erode", erode), ("Alpha", vc, "A")], F1, "Opacity")
@@ -259,7 +262,7 @@ def build_steam(puff_texture):
     g.out(g.const(1.0), "", MP.MP_ROUGHNESS)
     g.out(g.const(0.0), "", MP.MP_SPECULAR)
     # Light passing through: the shaded side of a puff is never dead grey.
-    glow = g.custom("return VC * G;", [("VC", vc), ("G", g.scalar("Transmission", 0.0))], F3, "Transmission")
+    glow = g.custom("return VC * G * (0.55 + 0.45 * saturate(D * 1.5));", [("VC", vc), ("G", g.scalar("Transmission", 0.0)), ("D", tex, "R")], F3, "Transmission")
     g.out(glow, "", MP.MP_EMISSIVE_COLOR)
     return g.finish()
 

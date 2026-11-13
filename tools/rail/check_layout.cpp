@@ -29,7 +29,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     sim.FinishContent();
-    const bool ok = stress ? sim.BuildStressLayout(seconds > 0 ? 3000 : 3000, err) : sim.BuildTestLayout(argc > 4, err);
+    const bool map = argc > 2 && std::strcmp(argv[2], "test") != 0 && !stress;   // any other word: a map name under content/maps
+    const bool ok = stress ? sim.BuildStressLayout(3000, err) : map ? sim.LoadMapText(slurp(content + "/maps/" + argv[2] + ".wbmap"), err) : sim.BuildTestLayout(argc > 4, err);
     if (!ok) {
         std::printf("layout failed: %s\n", err.c_str());
         return 1;

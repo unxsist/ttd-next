@@ -25,7 +25,7 @@ public:
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
 
 	/** Emits from the trains near the camera, moves every puff, and rebuilds the mesh. */
-	void Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE);
+	void Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux);
 
 	int32 NumPuffs() const { return Puffs.Num(); }
 	double GetUpdateMs() const { return UpdateMs; }
@@ -49,6 +49,7 @@ private:
 		double LastBeat = 0.0;
 		bool bHaveBeat = false;
 		float IdleClock = 0, DrainClock = 0, ValveClock = 0, StartGlow = 0;
+		float BlastLeft = 0, BlastClock = 0, BlastEffort = 0;   // the beat being exhausted right now
 		double DrainUntilRolled = -1.0;
 		bool bWasMoving = false;
 		uint16 Group = 0;

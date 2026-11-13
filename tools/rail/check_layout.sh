@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the core and the rail layout check on the small machine and runs it.
-#   tools/rail/check_layout.sh [test|stress] [seconds]
+#   tools/rail/check_layout.sh [test|stress|<map name, e.g. hollowbrook>] [seconds]
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 build="${WB_RAIL_BUILD:-$repo/build/rail-check}"

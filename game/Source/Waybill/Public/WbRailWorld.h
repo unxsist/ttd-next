@@ -116,6 +116,8 @@ private:
 	bool bTickOrderSet = false;
 	FVector SmoothLook = FVector::ZeroVector;
 	bool bHaveSmoothLook = false;
+	bool bShotStarted = false;
+	FVector ShotOrigin = FVector::ZeroVector, ShotForward = FVector::ForwardVector, ShotSide = FVector::RightVector;
 
 	// running averages for the report
 	double LogClock = 0.0;

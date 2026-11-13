@@ -24,8 +24,11 @@ public:
 	void OnWhistle(uint32 TrainId) { Whistled.Add(TrainId, 6.0f); }
 	const FStats& GetStats() const { return Stats; }
 
-	/** How far in from a tunnel's end the portal face stands: where the core says the cutting ends (the land is cut to match). */
-	static double PortalInset(double CorePortalM) { return CorePortalM; }
+	/**
+	 * How far in from a tunnel's end the portal face stands. The core says where the cutting ends; the land's
+	 * mesh closes the cutting with a short slope just before that, so the face stands 2.5 m forward of it.
+	 */
+	static double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
 
 private:
 	struct FSignal

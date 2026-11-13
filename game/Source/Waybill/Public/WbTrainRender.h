@@ -72,6 +72,7 @@ private:
 	{
 		FName Mesh;
 		TArray<FTransform> Transforms;
+		TArray<FTransform> Previous;     // last frame's, handed to the renderer for motion vectors
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
 	};
@@ -94,6 +95,7 @@ private:
 	TArray<FWbTrainState> Trains;
 	TArray<FWbRailFrame> Bodies;
 	TMap<uint32, double> LastSpeed;
+	TMap<uint32, double> SmoothAccel;
 	uint64 Signature = 0;
 	bool bKindsBuilt = false;
 	FStats Stats;

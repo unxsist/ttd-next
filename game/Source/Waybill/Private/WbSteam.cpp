@@ -103,25 +103,38 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	Effort = FMath::Max(Effort, E.StartGlow * 0.9f) * T.F(TEXT("steam.effort"), 1.0f);
 
 	// The exhaust beats: four to a turn of the driving wheels, so they are locked to the rods.
-	const double BeatPos = 4.0 * Train.Rolled / (2.0 * UE_DOUBLE_PI * FMath::Max(Train.DriverRadius, 0.2));
+	// Each beat is a blast that lasts a part of the beat: at a walking pace they are separate
+	// columns thrown high, at speed they run together into one plume.
+	const double BeatLength = 2.0 * UE_DOUBLE_PI * FMath::Max(Train.DriverRadius, 0.2) / 4.0;
+	const double BeatPos = Train.Rolled / BeatLength;
 	if (!E.bHaveBeat) { E.LastBeat = BeatPos; E.bHaveBeat = true; }
 	if (bMoving)
 	{
-		const int32 NewBeats = FMath::Clamp(int32(FMath::FloorToDouble(BeatPos) - FMath::FloorToDouble(E.LastBeat)), 0, 3);
-		const double BeatsPerSecond = 4.0 * Train.Speed / (2.0 * UE_DOUBLE_PI * FMath::Max(Train.DriverRadius, 0.2));
-		const float Budget = FMath::Min(1.0f, float(T.F(TEXT("steam.puffs_per_second"), 70.0f) / FMath::Max(BeatsPerSecond * 7.0, 1.0)));
-		for (int32 Beat = 0; Beat < NewBeats; ++Beat)
+		const double BeatPeriod = BeatLength / FMath::Max(Train.Speed, 0.05);
+		if (FMath::FloorToDouble(BeatPos) > FMath::FloorToDouble(E.LastBeat))
 		{
-			const int32 Count = FMath::Max(1, FMath::RoundToInt32(FMath::Lerp(2.0f, 7.0f, Effort) * Budget + Rand() * 0.6f));
-			for (int32 k = 0; k < Count; ++k)
-			{
-				const FVector Jitter(RandRange(-0.1f, 0.1f), RandRange(-0.1f, 0.1f), RandRange(0.0f, 0.25f));
-				const float Blast = FMath::Lerp(2.2f, 8.0f, Effort) * RandRange(0.75f, 1.2f);
-				const FVector Vel = TrainVel * 0.82 + Up * Blast + Left * RandRange(-0.5f, 0.5f) + Forward * RandRange(-0.4f, 0.4f);
-				Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(2.6f, 5.6f, Effort) * RandRange(0.85f, 1.15f), RandRange(0.4f, 0.6f),
-					FMath::Lerp(2.0f, 4.8f, Effort) * RandRange(0.8f, 1.25f), FMath::Lerp(0.34f, 0.92f, Effort), FMath::Lerp(0.5f, 1.5f, Effort), 0.85f, FMath::Lerp(1.0f, 0.86f, Effort));
-			}
+			E.BlastLeft = float(FMath::Clamp(BeatPeriod * 0.42, 0.07, 0.42));
+			E.BlastEffort = Effort;
 		}
+		// Between beats a working engine still breathes a little; a coasting one only that.
+		const float Rate = E.BlastLeft > 0.0f ? FMath::Lerp(34.0f, 105.0f, E.BlastEffort) : FMath::Lerp(5.0f, 11.0f, Effort);
+		const float Budget = FMath::Min(1.0f, T.F(TEXT("steam.puffs_per_second"), 80.0f) / FMath::Max(Rate * float(FMath::Clamp(0.42 + 0.58 * (1.0 - FMath::Min(BeatPeriod, 1.0)), 0.42, 1.0)), 1.0f));
+		E.BlastClock += Dt * Rate * Budget;
+		const bool bBlast = E.BlastLeft > 0.0f;
+		const float Power = bBlast ? E.BlastEffort : Effort * 0.35f;
+		while (E.BlastClock >= 1.0f)
+		{
+			E.BlastClock -= 1.0f;
+			const FVector Jitter(RandRange(-0.09f, 0.09f), RandRange(-0.09f, 0.09f), RandRange(0.0f, 0.3f));
+			// Thrown up hard, then stopped by the air within a few metres: the column stands over the engine and rolls back along the train.
+			const float Throw = (bBlast ? FMath::Lerp(4.5f, 9.0f, Power) : FMath::Lerp(1.6f, 3.2f, Power)) * RandRange(0.8f, 1.15f);
+			const FVector Vel = TrainVel * 0.9 + Up * Throw + Left * RandRange(-0.5f, 0.5f) + Forward * RandRange(-0.5f, 0.5f);
+			// A hard-working engine throws some smoke with its steam: a part of the puffs is light grey, which is also what lets the plume read against a bright sky.
+			const float Soot = bBlast ? RandRange(0.0f, 1.0f) * Power : 0.0f;
+			Spawn(E.Group, Chimney + Jitter, Vel, FMath::Lerp(2.6f, 5.6f, Power) * RandRange(0.85f, 1.2f), RandRange(0.38f, 0.55f),
+				FMath::Lerp(1.9f, 4.2f, Power) * RandRange(0.8f, 1.25f), bBlast ? FMath::Lerp(0.55f, 0.95f, Power) : 0.32f, FMath::Lerp(0.3f, 0.7f, Power), FMath::Lerp(1.4f, 2.1f, Power), FMath::Lerp(1.0f, 0.68f, Soot));
+		}
+		E.BlastLeft = FMath::Max(0.0f, E.BlastLeft - Dt);
 	}
 	else
 	{
@@ -147,13 +160,14 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	E.LastBeat = BeatPos;
 
 	// Pulling away: the cylinder cocks are open for the first few turns, and steam rolls out low on both sides.
-	if (bMoving && !E.bWasMoving) { E.DrainUntilRolled = Train.Rolled + 4.5 * 2.0 * UE_DOUBLE_PI * Train.DriverRadius; }
+	const double DrainTurns = T.F(TEXT("steam.drain_turns"), 2.5f);
+	if (bMoving && !E.bWasMoving) { E.DrainUntilRolled = Train.Rolled + DrainTurns * 2.0 * UE_DOUBLE_PI * Train.DriverRadius; }
 	E.bWasMoving = bMoving;
 	if (bMoving && Train.Rolled < E.DrainUntilRolled && State != wb::TrainState::Braking)
 	{
 		const double Drive = Train.Rolled / FMath::Max(Train.DriverRadius, 0.2);
-		const float Remaining = float((E.DrainUntilRolled - Train.Rolled) / (4.5 * 2.0 * UE_DOUBLE_PI * Train.DriverRadius));
-		E.DrainClock += Dt * 46.0f * FMath::Clamp(Remaining * 2.0f, 0.15f, 1.0f);
+		const float Remaining = float((E.DrainUntilRolled - Train.Rolled) / (DrainTurns * 2.0 * UE_DOUBLE_PI * Train.DriverRadius));
+		E.DrainClock += Dt * T.F(TEXT("steam.drain_rate"), 26.0f) * FMath::Clamp(Remaining * 2.0f, 0.1f, 1.0f);
 		while (E.DrainClock > 1.0f)
 		{
 			E.DrainClock -= 1.0f;
@@ -165,9 +179,10 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 			if (Rand() > 0.25f + 0.75f * Stroke) { continue; }
 			const FVector A = Def.Anchor(Anchor);
 			const FVector Out = Left * (A.X >= 0.0 ? 1.0 : -1.0);
-			const FVector Vel = TrainVel * 0.35 + Out * RandRange(1.6f, 3.4f) + Forward * RandRange(0.6f, 2.2f) + Up * RandRange(-0.1f, 0.5f);
-			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.15, Vel, RandRange(1.7f, 2.9f), 0.22f, RandRange(1.7f, 3.0f), 0.8f, 0.22f, 2.2f, 1.0f);
-			P.Lift = 0.18f;
+			// The cocks point forward and down: the jets hug the ballast ahead of the cylinders and thin out fast.
+			const FVector Vel = TrainVel * 0.4 + Out * RandRange(1.2f, 2.6f) + Forward * RandRange(2.0f, 4.2f) + Up * RandRange(-0.5f, 0.15f);
+			FPuff& P = Spawn(E.Group + 1, Loco.Point(A) + Out * 0.12, Vel, RandRange(1.1f, 2.0f), 0.16f, RandRange(1.0f, 1.9f), 0.5f, 0.12f, 2.6f, 1.0f);
+			P.Lift = 0.1f;
 		}
 	}
 
@@ -188,10 +203,16 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	}
 }
 
-void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE)
+void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, const FVector& CameraUE, const FVector& CameraRightUE, const FVector& CameraUpUE, const FVector& SunDirUE, float SunLux)
 {
 	UProceduralMeshComponent* C = Mesh.Get();
 	if (!C) { return; }
+	if (UMaterialInstanceDynamic* Mid = Material.Get())
+	{
+		// Steam lets light through: a part of the sun's light is added whatever way a puff faces, so the
+		// shaded side of a plume glows instead of going grey (or green, from the grass below).
+		Mid->SetScalarParameterValue(TEXT("Transmission"), FWbTune::Get().F(TEXT("steam.transmission"), 0.05f) * SunLux);
+	}
 	const double T0 = FPlatformTime::Seconds();
 	const FWbTune& T = FWbTune::Get();
 	const float Dt = float(FMath::Clamp(DeltaSeconds, 0.0, 0.1));
@@ -252,7 +273,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 
 	// ---- Self-shadow: each puff is darkened by the puffs of its plume that stand between it and the sun.
 	const FVector Sun(SunDirUE.X, -SunDirUE.Y, SunDirUE.Z);
-	const float ShadowStrength = T.F(TEXT("steam.self_shadow"), 0.5f);
+	const float ShadowStrength = T.F(TEXT("steam.self_shadow"), 0.85f);
 	TMap<uint16, TArray<int32, TInlineAllocator<64>>> Groups;
 	for (int32 i = 0; i < Puffs.Num(); ++i) { Groups.FindOrAdd(Puffs[i].Group).Add(i); }
 	const auto SizeOf = [](const FPuff& P)
@@ -303,7 +324,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		Depth[i] = float(FVector::DistSquared(PosUE[i], CameraUE));
 	}
 	Order.Sort([this](int32 A, int32 B) { return Depth[A] > Depth[B]; });
-	const FLinearColor Shade = T.C(TEXT("steam.shade"), FLinearColor(0.50f, 0.56f, 0.70f));
+	const FLinearColor Shade = T.C(TEXT("steam.shade"), FLinearColor(0.40f, 0.45f, 0.58f));
 	const FVector Park = N > 0 ? PosUE[Order[0]] : CameraUE;
 	for (int32 k = 0; k < Capacity; ++k)
 	{

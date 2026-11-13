@@ -289,14 +289,15 @@ bool AWbRailWorld::BuildRailway(const FString& MapName)
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
 
-	// Where the clock starts: a shot knows which moment it wants; -railwarp overrides.
+	// Where the clock starts: a shot knows which moment it wants (on the test layout, on Hollowbrook); -railwarp overrides.
+	const bool bOwnLayout = Mode == TEXT("test");
 	double Warp = 0.0;
-	if (ShotName == TEXT("pullaway")) { Warp = 9.0; }
-	else if (ShotName == TEXT("junction")) { Warp = 24.0; }
-	else if (ShotName == TEXT("curve")) { Warp = 36.0; }
-	else if (ShotName == TEXT("pass")) { Warp = 51.0; }
-	else if (ShotName == TEXT("viaduct")) { Warp = 99.0; }
-	else if (ShotName == TEXT("tunnel")) { Warp = 66.0; }
+	if (ShotName == TEXT("pullaway")) { Warp = bOwnLayout ? 9.0 : 20.5; }
+	else if (ShotName == TEXT("junction")) { Warp = bOwnLayout ? 24.0 : 30.0; }
+	else if (ShotName == TEXT("curve")) { Warp = bOwnLayout ? 36.0 : 107.0; }
+	else if (ShotName == TEXT("pass")) { Warp = bOwnLayout ? 50.0 : 95.0; }
+	else if (ShotName == TEXT("viaduct")) { Warp = bOwnLayout ? 99.0 : 43.5; }
+	else if (ShotName == TEXT("tunnel")) { Warp = bOwnLayout ? 66.0 : 62.0; }
 	FParse::Value(Cmd, TEXT("railwarp="), Warp);
 	FParse::Value(Cmd, TEXT("railspeed="), Speed);
 	// The close shots stand a tripod on the ballast: the camera may come nearer the ground than a player's.
@@ -363,7 +364,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const AWbSky* Sky = AWbSky::Get(this);
 	// While a capture waits for its first frame the train stands still, but its steam keeps drifting:
 	// the recording must not open on an engine with no breath.
-	Steam.Update(Trains, bHoldForCapture ? double(DeltaTime) : Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal());
+	Steam.Update(Trains, bHoldForCapture ? double(DeltaTime) : Dt, CamPos, Rm.GetScaledAxis(EAxis::Y), Rm.GetScaledAxis(EAxis::Z), Sky ? Sky->GetSunDirection() : FVector(0.5, 0.5, 0.7).GetSafeNormal(), Sky ? Sky->GetState().SunLux : 10.0f);
 
 	if (Cam && !ShotName.IsEmpty())
 	{
@@ -444,8 +445,11 @@ bool AWbRailWorld::EvaluateShot(double Time, FWbCamPose& Out)
 {
 	FWbRailVehicleInfo Loco;
 	GetVehicle(GetHeroTrain(), 0, Loco);
-	const FVector LocoPos = Loco.bValid ? Loco.Position : FVector(264, 76, 10.45);
-	const FVector LocoFwd = Loco.bValid ? Loco.Forward : FVector(1, 0, 0);
+	if (!Loco.bValid) { return false; }
+	const FVector LocoPos = Loco.Position;
+	const FVector LocoFwd = Loco.Forward;
+	const bool bOwnLayout = Mode == TEXT("test");
+	const FWbTune& T = FWbTune::Get();
 	// A camera on a tripod: it stands still and looks at a point.
 	const auto Tripod = [&Out](const FVector& Camera, const FVector& Look, double Fov, double Blur)
 	{
@@ -465,47 +469,85 @@ bool AWbRailWorld::EvaluateShot(double Time, FWbCamPose& Out)
 		SmoothLook = FMath::Lerp(SmoothLook, Target, 1.0 - FMath::Exp(-Rate / 60.0));
 		return SmoothLook;
 	};
-	const FWbTune& T = FWbTune::Get();
+	// Where the engine stood and faced when the shot began, and its sunny side: shots are set up from these,
+	// so the same shot works on any map.
+	if (!bShotStarted)
+	{
+		bShotStarted = true;
+		ShotOrigin = LocoPos;
+		ShotForward = FVector(LocoFwd.X, LocoFwd.Y, 0.0).GetSafeNormal();
+		const AWbSky* Sky = AWbSky::Get(this);
+		const FVector SunUE = Sky ? Sky->GetSunDirection() : FVector(-0.9, 0.4, 0.5);
+		const FVector SunMap(SunUE.X, -SunUE.Y, 0.0);
+		const FVector Right(ShotForward.Y, -ShotForward.X, 0.0);
+		ShotSide = FVector::DotProduct(Right, SunMap) >= 0.0 ? Right : -Right;
+	}
+	const FVector Up(0, 0, 1);
 	const double U = FMath::Clamp(Time / 20.0, 0.0, 1.0);
 	if (ShotName == TEXT("pullaway"))
 	{
-		// Low, ahead of the engine and to its sunny side: it starts, comes on and passes close with its rods working.
-		const FVector Camera(T.F(TEXT("railshot.pullaway.x"), 287.0f), T.F(TEXT("railshot.pullaway.y"), 69.8f), T.F(TEXT("railshot.pullaway.z"), 11.25f));
-		Tripod(Camera, Follow(LocoPos + LocoFwd * 0.8 + FVector(0, 0, 1.35), 5.0), FMath::Lerp(27.0, 34.0, U), 0.35);
-		return true;
-	}
-	if (ShotName == TEXT("junction"))
-	{
-		Tripod(FVector(315.5, 61.5, 11.9), FVector(303.6, 69.4, 10.5), 30.0, 0.3);
+		// Low, ahead of the engine and on its sunny side: it starts, comes on and passes close with its rods working.
+		// Far off the frame is wide and holds the sky above the chimney, where the exhaust goes; as the engine
+		// comes close the lens settles on the driving wheels and the rods.
+		const FVector Camera = ShotOrigin + ShotForward * T.F(TEXT("railshot.pullaway.ahead"), 23.0f) + ShotSide * T.F(TEXT("railshot.pullaway.side"), 6.3f) + Up * T.F(TEXT("railshot.pullaway.up"), 0.8f);
+		const double Near = 1.0 - FMath::SmoothStep(8.0, 19.0, FVector::Dist(Camera, LocoPos));
+		const FVector Subject = LocoPos + LocoFwd * FMath::Lerp(1.6, -1.7, Near) + Up * FMath::Lerp(3.3, 1.0, Near);
+		Tripod(Camera, Follow(Subject, 5.0), FMath::Lerp(46.0, 37.0, Near), 0.14);
 		return true;
 	}
 	if (ShotName == TEXT("pass"))
 	{
-		// Side-on from the sunny side of the east straight: the whole train runs through the frame.
-		Tripod(FVector(356.0, 200.0, 15.0), FVector(388.0, 200.0, 14.9), 40.0, 0.3);
-		return true;
-	}
-	if (ShotName == TEXT("curve"))
-	{
-		// The classic view at gameplay distance, over the south-east curve.
-		Out.Look = FVector2D(372.0, 92.0);
-		Out.Bearing = 20.0;
-		Out.Pitch = 40.0;
-		Out.Dist = 250.0;
-		Out.Fov = 15.0;
-		Out.Blur = 1.0;
+		// Side-on from the sunny side, some way ahead of where the engine is: the whole train runs through the frame.
+		const FVector Abreast = ShotOrigin + ShotForward * 78.0;
+		const FVector Camera = Abreast + ShotSide * 36.0;
+		const double Z = FMath::Max(AWbCameraPawn::GroundHeight(Abreast.X, Abreast.Y), LocoPos.Z - 0.45);
+		Tripod(FVector(Camera.X, Camera.Y, Z + 2.6), FVector(Abreast.X, Abreast.Y, Z + 2.3), 40.0, 0.25);
 		return true;
 	}
 	if (ShotName == TEXT("viaduct"))
 	{
-		// Side-on from over the river, tracking the engine a little as it crosses.
-		const FVector Look(76.0, FMath::Lerp(192.0, Follow(LocoPos, 3.0).Y, 0.45), 9.0);
-		Tripod(FVector(-62.0, 180.0, 22.0), Look, 30.0, 0.6);
+		// Side-on to the longest bridge from its sunny side, tracking the engine a little as it crosses.
+		const wb::present::StructureRun* Best = nullptr;
+		for (const wb::present::StructureRun& Run : Geometry.structures)
+		{
+			if (Run.layer == wb::kLayerBridge && (!Best || Run.tiles > Best->tiles)) { Best = &Run; }
+		}
+		if (!Best) { return false; }
+		const bool bEW = Best->axis == wb::kAxisEW;
+		const FVector Along = bEW ? FVector(1, 0, 0) : FVector(0, 1, 0);
+		const double Length = Best->tiles * 8.0;
+		const FVector Centre = (bEW ? FVector(Best->x * 8.0, (Best->y + 0.5) * 8.0, Best->level) : FVector((Best->x + 0.5) * 8.0, Best->y * 8.0, Best->level)) + Along * (Length * 0.5) + WbRail::Origin();
+		const AWbSky* Sky = AWbSky::Get(this);
+		const FVector SunUE = Sky ? Sky->GetSunDirection() : FVector(-0.9, 0.4, 0.5);
+		FVector Side(Along.Y, -Along.X, 0.0);
+		if (FVector::DotProduct(Side, FVector(SunUE.X, -SunUE.Y, 0.0)) < 0.0) { Side = -Side; }
+		const double Back = FMath::Max(120.0, Length * 1.75);
+		const FVector Camera = Centre + Side * Back + Along * (Length * 0.12) + Up * (Back * 0.11);
+		const double AlongLoco = FVector::DotProduct(Follow(LocoPos, 3.0) - Centre, Along);
+		Tripod(Camera, Centre + Along * FMath::Clamp(AlongLoco * 0.35, -Length * 0.2, Length * 0.2) - Up * 3.5, 30.0, 0.6);
+		return true;
+	}
+	if (ShotName == TEXT("junction"))
+	{
+		if (bOwnLayout) { Tripod(FVector(315.5, 61.5, 11.9), FVector(303.6, 69.4, 10.5), 30.0, 0.3); }
+		else { Tripod(FVector(172.6, 233.0, 10.9), FVector(180.6, 220.5, 9.5), 32.0, 0.3); }
+		return true;
+	}
+	if (ShotName == TEXT("curve"))
+	{
+		// The classic view at gameplay distance, over a curve.
+		Out.Look = bOwnLayout ? FVector2D(372.0, 92.0) : FVector2D(212.0, 84.0);
+		Out.Bearing = bOwnLayout ? 20.0 : 15.0;
+		Out.Pitch = 40.0;
+		Out.Dist = bOwnLayout ? 250.0 : 270.0;
+		Out.Fov = 15.0;
+		Out.Blur = 1.0;
 		return true;
 	}
 	if (ShotName == TEXT("tunnel"))
 	{
-		Tripod(FVector(292.0, 268.5, 15.6), FVector(266.0, 276.0, 15.5), 32.0, 0.4);
+		if (bOwnLayout) { Tripod(FVector(292.0, 268.5, 15.6), FVector(266.0, 276.0, 15.5), 32.0, 0.4); }
+		else { Tripod(FVector(272.0, 411.0, 17.5), FVector(302.0, 420.0, 16.2), 32.0, 0.4); }
 		return true;
 	}
 	if (ShotName == TEXT("stress"))
@@ -528,5 +570,6 @@ bool AWbRailWorld::EvaluateShot(double Time, FWbCamPose& Out)
 		Out.Blur = 0.2;
 		return true;
 	}
+	(void)U;
 	return false;
 }

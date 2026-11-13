@@ -23,7 +23,7 @@ namespace
 	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4 };
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
-	double PortalInset(double CorePortalM) { return CorePortalM; }
+	double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
 
 	uint32 Hash(uint32 A, uint32 B) { return HashCombineFast(GetTypeHash(A * 2654435761u), GetTypeHash(B + 0x9E3779B9u)); }
 	double Frac01(uint32 H) { return double(H & 0xFFFFFF) / double(0x1000000); }
@@ -411,9 +411,16 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 			const bool bDivergesRight = SideSign > 0.0;
 			const bool bOuter0Left = bDivergesRight;      // road 0's outer rail is away from the divergence
 
-			// 1. The bed under both roads.
-			LayAlong(Road[0], 0.0, Reach[0], Bed, false, 2.0, Seed);
-			LayAlong(Road[1], 0.0, Reach[1], Bed, false, 2.0, Seed + 1);
+			// 1. The bed under both roads. track_bed_2m is shaped round the sleepers of a plain panel; under a
+			// turnout the timbers lie elsewhere, so it is sunk a little or its high spots bury them.
+			const auto Lowered = [](const FWbRailCurve& In)
+			{
+				FWbRailCurve Out = In;
+				for (FVector& P : Out.P) { P.Z -= 0.04; }
+				return Out;
+			};
+			LayAlong(Lowered(Road[0]), 0.0, Reach[0], Bed, false, 2.0, Seed);
+			LayAlong(Lowered(Road[1]), 0.0, Reach[1], Bed, false, 2.0, Seed + 1);
 
 			// Where the inner rails' gauge faces cross: the nose of the common crossing.
 			double Nose[2] = { Reach[0], Reach[1] };
@@ -468,10 +475,11 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 				const bool bOn0 = D < Reach[0] - 0.05;
 				const bool bOn1 = D1 > 0.0 && D1 < Reach[1] - 0.05;
 				const double Apart = FVector::Dist2D(P0, P1);
-				if (bOn0 && bOn1 && Apart < 2.75)
+				if (bOn0 && bOn1 && Apart < Clear + 0.2)
 				{
+					// One timber under both roads, as long as it must be (a real turnout's last timbers are 5 m and more).
 					const double Need = Apart + 2.0 * (ChairX + 0.55);
-					AddRigid(Timber, FWbRailFrame::Along(0.5 * (P0 + P1), (T0 + T1).GetSafeNormal(), FVector::UpVector), false, H, FVector(FMath::Clamp(Need / 4.2, 0.72, 1.2), 1.0, 1.0));
+					AddRigid(Timber, FWbRailFrame::Along(0.5 * (P0 + P1), (T0 + T1).GetSafeNormal(), FVector::UpVector), false, H, FVector(FMath::Clamp(Need / 4.2, 0.72, 1.5), 1.0, 1.0));
 				}
 				else
 				{

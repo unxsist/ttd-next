@@ -62,10 +62,12 @@ the mill, not on the point behind it the camera aims at. No grain, fringe, dirt,
 motion blur; bloom 0.35. Steam is drawn after the depth of field on purpose: a plume in front of
 a far background would otherwise take the background's blur.
 
-**Distance.** `cvar.r.Nanite.MaxPixelsPerEdge = 0.25` is in `tune.txt` because the new trees are
-cut geometry and Nanite, at its default, simplifies their leaves away at the long lens's
-distances (every wide view showed a bare valley). The proper fix is "preserve area" on the
-foliage meshes at import; then set this back to 1, which is cheaper.
+**Distance.** The new trees are cut geometry, and Nanite at its default of one pixel per edge
+simplified their leaves away at the long lens's distances: every wide view showed a bare valley.
+The look pass first set `cvar.r.Nanite.MaxPixelsPerEdge = 0.25`; on 13 November the
+importer turns on "preserve area" for every foliage mesh, which is the proper fix, and the
+integrator set the value back to 1 in `tune.txt` (3.4 to 5.4 ms of GPU per frame saved). Crowns
+hold at 1 in the establishing view (checked). The `final` take's wide shots were recorded at 0.25.
 
 ## Steam (`FWbSteam`, `M_WbLookSteam`)
 
@@ -194,8 +196,12 @@ film with sound goes anywhere, a person must listen to it once; if anything is w
 
 `C:\ttd\captures-look\final\waybill_showcase.mp4` (silent, the deliverable) and
 `waybill_showcase_sound.mp4`: 135 s, 2560x1440, 60 fps, 8,100 frames, from branch commit `a355e8b`
-with main merged up to `2ecbb65`. No pop in any shot (`motion_check.sh`). One frame and one
-contact sheet per shot: `docs/review/ue-look/film_NN_<shot>_frame.jpg` and `_sheet.jpg`.
+with main merged up to `2ecbb65`; the `rods` shot alone was re-shot ten minutes later at `5a9ffb7`
+(main up to `3c318ba`), which has the turnouts' corrected 26 degree crossing
+(`film.sh final --only "rods"`: 2 minutes 40 with the join and the mix; the first version is kept
+beside the film as `backup_07_rods_first.mp4`). No pop in any shot (`motion_check.sh`). One frame
+and one contact sheet per shot: `docs/review/ue-look/film_NN_<shot>_frame.jpg` and `_sheet.jpg`;
+all eleven frames on one sheet: `film_final_frames.jpg`.
 
 What does not hold up yet, by shot:
 
@@ -207,7 +213,7 @@ What does not hold up yet, by shot:
 | `arrival` | Holds. The near platform's crowd is small in frame; the picture is brown on brown |
 | `whistle` | Holds until the cylinder cocks open: the two jets are white balls that hide half the engine for two seconds. The weakest steam in the film |
 | `pullaway` | Holds: the best frame of the engine. The column is soft and a little out of focus by design of the lens, and still reads as puffs at its base |
-| `rods` | Holds: the centrepiece. The turnout the engine runs over shows its wrong crossing angle (the rail engineer's known fault) |
+| `rods` | Holds: the centrepiece. Re-shot on the corrected crossing; the blades of the turnout it runs over are still straight |
 | `mill` | Weak: the train behind the sails is out of focus and small; it reads as a windmill shot with something behind it |
 | `run` | Holds: trees, river, the express at speed. The plume is an even band here |
 | `year` | Holds as an idea; autumn is thin (yellow birches, little else) and winter's snow is flat white without sparkle or blue shadow |

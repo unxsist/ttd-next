@@ -843,6 +843,14 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 					break;
 				}
 			}
+			else if (Arg.StartsWith(TEXT("ui:")))
+			{
+				// xmouse ui:<name>: the middle of a named control of the frame last drawn (a button by its label, with
+				// underscores for spaces; "buy"; "stock:<vehicle id>"; "line name")
+				const FString Name = Arg.Mid(3).Replace(TEXT("_"), TEXT(" "));
+				if (const FWbRect* R = Ui->Marks.Find(Name)) { XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f); }
+				else { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no control named '%s' on screen"), *Name); ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: no control named '%s' on screen"), ScriptLine, *Name)); ++ExpectFailed; }
+			}
 			else if (Arg.StartsWith(TEXT("win:")) && A.Num() > 3)
 			{
 				// xmouse win:<kind>[:key] DX DY: a point of a window, from its top left corner (negative DX: from its right edge)
@@ -1061,6 +1069,25 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	}
 	else if (What == TEXT("mode")) { Found = Mode == 2 ? TEXT("real") : Mode == 1 ? TEXT("demo") : TEXT("stand"); bOk = Found == V1; }
 	else if (What == TEXT("toasts")) { Found = FString::FromInt(Ui->NumToasts()); bOk = Found == V1; }
+	// ---- the game's own numbers, as the interface holds them ----
+	else if (What == TEXT("money")) { Found = FString::Printf(TEXT("%lld"), Ui->Model.Company.Balance); bOk = Found == V1; }
+	else if (What == TEXT("earned")) { Found = FString::Printf(TEXT("%lld earned since the start"), Ui->Model.Company.Total.Income); bOk = (Ui->Model.Company.Total.Income > 0) == (V1 != TEXT("no")); }
+	else if (What == TEXT("lines")) { Found = FString::FromInt(Ui->Model.Lines.Num()); bOk = Found == V1; }
+	else if (What == TEXT("trains")) { Found = FString::FromInt(Ui->Model.Vehicles.Num()); bOk = Found == V1; }
+	else if (What == TEXT("stations")) { Found = FString::FromInt(Ui->Model.Stations.Num()); bOk = Found == V1; }
+	else if (What == TEXT("depots")) { Found = FString::FromInt(Ui->Model.Depots.Num()); bOk = Found == V1; }
+	else if (What == TEXT("towns")) { Found = FString::FromInt(Ui->Model.Towns.Num()); bOk = Found == V1; }
+	else if (What == TEXT("stops")) { Found = Ui->Model.Lines.Num() > 0 ? FString::FromInt(Ui->Model.Lines.Last().Stops.Num()) : FString(TEXT("no line")); bOk = Found == V1; }
+	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = Found == V1; }
+	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }
+	else if (What == TEXT("startscreen")) { Found = OnOff(Ui->bStartScreen); bOk = Found == V1; }
+	else if (What == TEXT("running"))
+	{
+		// expect running N: that many trains are out on the line (not in a depot)
+		int32 N = 0;
+		for (const FWbVmVehicle& V : Ui->Model.Vehicles) { N += V.bInDepot ? 0 : 1; }
+		Found = FString::FromInt(N); bOk = Found == V1;
+	}
 	else { Found = TEXT("unknown check"); }
 	FString Rest;
 	for (int32 i = 1; i < A.Num(); ++i) { Rest += (i > 1 ? TEXT(" ") : TEXT("")) + A[i]; }

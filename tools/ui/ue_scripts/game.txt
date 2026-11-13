@@ -1,0 +1,173 @@
+# Slice 1, "Lay, run, earn", from the start screen to a train that earns, by mouse and keys.
+# Laying the track, the platforms and the depot is the world's tools' part (the engine side): here the
+# script plays that part with the same core commands (core track | platform | depot), planned first.
+# Everything else goes through the interface: the start screen, the depot's window, Buy, the line drawn
+# by clicking the two stations, the name, the windows that say why the balance moved.
+#   tools/ui/ue_run.sh game tools/ui/ue_scripts/game.txt --res 1920x1080
+capture off
+mode real
+startscreen on
+wait 300
+expect startscreen on
+jshot g00_start
+xkey N
+# ---- the new game: Marlvale, three towns, no railway, 250,000 in the bank ----
+wait 420
+expect startscreen off
+expect money 250000
+expect lines 0
+expect trains 0
+expect towns 3
+jshot g01_new_game
+xkey One
+expect tool track
+jshot g02_track_tool
+xkey Escape
+expect tool none
+# ---- the railway, as the tools will build it: Madderbridge to Elmby in two drags, a station at each end, a depot ----
+core track 122 86 136 72
+wait 6
+core track 136 72 194 40
+wait 6
+core platform 116 86 ew 6
+wait 6
+core platform 194 40 ew 6
+wait 6
+core depot 115 86 e
+wait 40
+expect stations 2
+expect depots 1
+expect money 210748
+cam set 944 690 45 40 420
+wait 120
+jshot g03_station_built
+xkey B
+wait 20
+expect open books
+jshot g04_books_after_building
+xkey B
+wait 10
+# ---- buy a train: the depot's window, an engine, three coaches and a mail van, Buy ----
+xkey V
+wait 30
+expect open depot
+xmouse ui:stock:loco_express_a
+xclick
+wait 6
+xmouse ui:stock:coach_a
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xmouse ui:stock:coach_brake_a
+xclick
+wait 10
+expect draft 6
+jshot g05_train_put_together
+xmouse ui:buy
+xclick
+wait 60
+expect trains 1
+expect lines 1
+expect money 193348
+expect open line
+expect lineedit on
+jshot g06_bought_now_the_stops
+# ---- its line: click the two stations in the world, in order ----
+xmouse @station:s0
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 1
+cam set 1568 330 45 40 420
+wait 90
+xmouse @station:s1
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 2
+jshot g07_two_stops
+xkey Enter
+wait 10
+expect lineedit off
+# its name
+xmouse ui:line_name
+xclick
+wait 6
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey M shift
+xkey a
+xkey r
+xkey l
+xkey SpaceBar
+xkey V shift
+xkey a
+xkey l
+xkey l
+xkey e
+xkey y
+xkey Enter
+wait 40
+jshot g08_named
+xkey Escape
+wait 10
+xkey Escape
+wait 10
+# ---- watch it run and earn (three times speed) ----
+cam set 944 690 45 40 420
+xkey Equals
+expect speed 2
+wait 240
+expect running 1
+xmouse @vehicle
+wait 10
+xclick
+wait 30
+expect open vehicle
+jshot g09_train_running
+xkey C
+wait 900
+jshot g10_followed
+wait 1500
+expect earned yes
+xkey L
+wait 20
+jshot g11_lines_and_train
+xkey B
+wait 20
+jshot g12_books_with_income
+xkey Hyphen
+expect speed 1
+# the station and the town on real numbers
+xkey Escape
+wait 6
+xkey Escape
+wait 6
+xkey Escape
+wait 6
+xkey Escape
+wait 10
+cam set 944 690 45 40 420
+wait 90
+xmouse @station:s0
+wait 10
+xclick
+wait 30
+expect open station
+xmouse @town
+wait 10
+xclick
+wait 30
+expect open town
+jshot g13_station_and_town
+anchors game
+quit

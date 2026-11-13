@@ -168,6 +168,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (St.bTender) { continue; }      // a tender comes with the engine that needs one
 		const FWbRect R(X, Y, Wd, 30.0f);
 		bool bHover = false, bHeld = false;
+		Mark(TEXT("stock:") + St.Id, R);
 		const bool bAdd = Click(MakeId(Win.Id, 700 + i), R, &bHover, &bHeld);
 		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
 		if (i > 0) { HLine(L, Y, Inner, P->Line); }
@@ -266,6 +267,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FString Buy = Draft.Num() > 0 ? TEXT("Buy for ") + WbFmt::Money(Price) : FString(TEXT("Buy"));
 		const float Bw = BtnWidth(Buy, TEXT("vehicles"));
 		const FWbTip Tb{ TEXT("Buy this train"), FString(), Model.Company.bMoneyKnown && Price > Model.Company.Balance ? TEXT("The company cannot pay for it.") : TEXT("It is built in this depot and comes out when the way is clear.") };
+		Mark(TEXT("buy"), FWbRect(X + Wd - 8.0f - Bw, Y + 8.0f, Bw, 26.0f));
 		if (Btn(MakeId(Win.Id, 811), FWbRect(X + Wd - 8.0f - Bw, Y + 8.0f, Bw, 26.0f), Buy, TEXT("vehicles"), bCan ? EWbBtn::Primary : EWbBtn::Default, &Tb))
 		{
 			FWbUiAction A;
@@ -465,6 +467,7 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	// ---- its name and its colour ----
 	{
 		FString Name = L.Name;
+		Mark(TEXT("line name"), FWbRect(Lx - 6.0f, Y, 200.0f, 26.0f));
 		if (TextField(MakeId(Win.Id, 900), FWbRect(Lx - 6.0f, Y, 200.0f, 26.0f), Name, TEXT("Name of the line")))
 		{
 			FWbUiAction A;

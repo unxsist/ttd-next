@@ -64,6 +64,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	Cursor = EWbCursor::Arrow;
 	bTipWant = false;
 	bTextSeen = false;
+	Marks.Reset();
 	LiveRequests.Reset();
 	PrevFocusables = MoveTemp(Focusables);
 	Focusables.Reset();

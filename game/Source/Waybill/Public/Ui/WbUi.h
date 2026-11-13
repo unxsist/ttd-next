@@ -477,6 +477,9 @@ public:
 	// ---- statistics and the hand test's questions ----
 	int32 NumSurfaces() const { return Surfaces.Num(); }
 	bool TipVisible() const { return bTipVisible; }
+	/** Where named controls were drawn this frame (every button by its label, and a few rows): scripts point at them by name. */
+	TMap<FString, FWbRect> Marks;
+	void Mark(const FString& Name, const FWbRect& R) { Marks.Add(Name, R); }
 	bool WhyOpen() const { return Why.bOn; }
 	int32 NumToasts() const { return Toasts.Num(); }
 	bool LabelShown(uint32 ThingId) const { for (const FLabelHit& Hit : LabelHits) { if (Hit.Thing == ThingId) { return true; } } return false; }

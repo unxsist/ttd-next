@@ -1,104 +1,678 @@
 # Spike 4: what a live view costs. Run on the packaged build over the real world:
 #   tools/ui/ue_run.sh live tools/ui/ue_scripts/live.txt --packaged
-# Each "perf <name> <seconds>" line measures frame, game thread, render thread and GPU time.
-# live every=N   each view renders every Nth frame (0 = frozen: the cost of the interface without the cameras)
+#   python3 tools/ui/ue_live_report.py art/out/ui/ue/live/perf.json
+# the build PC is shared, and other programs on the GPU move the frame time far more than a live view does. So
+# every configuration is measured as "a b a b ... a": a = cameras frozen (or the thing off), b = running,
+# 1.5 seconds each. The report takes each b against the two a's around it and throws away every b whose
+# neighbours were not quiet.
+# live every=N   each view renders every Nth frame (0 = frozen: the interface without the cameras)
 # live mode=0|1|2  full renderer | no Lumen, fog, AO, bloom, TSR | also no dynamic shadows
 # live res=R     render target size as a share of the widget's device size
 sim on
 theme dark
 wait 600
+# ---- the interface itself ----
 hud off
-wait 30
-perf world_only 6
+wait 8
+perf hud.a0 1.5
 hud on
-wait 30
-perf hud_only 6
-blur off
-wait 10
-perf hud_only_noblur 6
-blur on
+wait 8
+perf hud.b0 1.5
+hud off
+wait 8
+perf hud.a1 1.5
+hud on
+wait 8
+perf hud.b1 1.5
+hud off
+wait 8
+perf hud.a2 1.5
+hud on
+wait 8
+perf hud.b2 1.5
+hud off
+wait 8
+perf hud.a3 1.5
+hud on
+wait 8
+perf hud.b3 1.5
+hud off
+wait 8
+perf hud.a4 1.5
+hud on
+wait 8
+perf hud.b4 1.5
+hud off
+wait 8
+perf hud.a5 1.5
+hud on
 open lines
 open vehicle:e3
 open liveview:g7
 live every=0
-wait 40
-perf default_layout_frozen 6
+wait 30
+blur off
+wait 8
+perf windows_blur.a0 1.5
+blur on
+wait 8
+perf windows_blur.b0 1.5
+blur off
+wait 8
+perf windows_blur.a1 1.5
+blur on
+wait 8
+perf windows_blur.b1 1.5
+blur off
+wait 8
+perf windows_blur.a2 1.5
+blur on
+wait 8
+perf windows_blur.b2 1.5
+blur off
+wait 8
+perf windows_blur.a3 1.5
+blur on
+wait 8
+perf windows_blur.b3 1.5
+blur off
+wait 8
+perf windows_blur.a4 1.5
+blur on
+wait 8
+perf windows_blur.b4 1.5
+blur off
+wait 8
+perf windows_blur.a5 1.5
+blur on
+# ---- the default layout: one large (378 x 178) and one small (262 x 146) view ----
+live every=0
+wait 8
+perf default.light_every2.a0 1.5
+live every=2 mode=1
+wait 8
+perf default.light_every2.b0 1.5
+live every=0
+wait 8
+perf default.light_every2.a1 1.5
+live every=2 mode=1
+wait 8
+perf default.light_every2.b1 1.5
+live every=0
+wait 8
+perf default.light_every2.a2 1.5
+live every=2 mode=1
+wait 8
+perf default.light_every2.b2 1.5
+live every=0
+wait 8
+perf default.light_every2.a3 1.5
+live every=2 mode=1
+wait 8
+perf default.light_every2.b3 1.5
+live every=0
+wait 8
+perf default.light_every2.a4 1.5
+live every=2 mode=1
+wait 8
+perf default.light_every2.b4 1.5
+live every=0
+wait 8
+perf default.light_every2.a5 1.5
+live every=0
+wait 8
+perf default.light_every4.a0 1.5
+live every=4 mode=1
+wait 8
+perf default.light_every4.b0 1.5
+live every=0
+wait 8
+perf default.light_every4.a1 1.5
+live every=4 mode=1
+wait 8
+perf default.light_every4.b1 1.5
+live every=0
+wait 8
+perf default.light_every4.a2 1.5
+live every=4 mode=1
+wait 8
+perf default.light_every4.b2 1.5
+live every=0
+wait 8
+perf default.light_every4.a3 1.5
+live every=4 mode=1
+wait 8
+perf default.light_every4.b3 1.5
+live every=0
+wait 8
+perf default.light_every4.a4 1.5
+live every=4 mode=1
+wait 8
+perf default.light_every4.b4 1.5
+live every=0
+wait 8
+perf default.light_every4.a5 1.5
+live every=0
+wait 8
+perf default.full_every1.a0 1.5
+live every=1 mode=0
+wait 8
+perf default.full_every1.b0 1.5
+live every=0
+wait 8
+perf default.full_every1.a1 1.5
+live every=1 mode=0
+wait 8
+perf default.full_every1.b1 1.5
+live every=0
+wait 8
+perf default.full_every1.a2 1.5
+live every=1 mode=0
+wait 8
+perf default.full_every1.b2 1.5
+live every=0
+wait 8
+perf default.full_every1.a3 1.5
+live every=1 mode=0
+wait 8
+perf default.full_every1.b3 1.5
+live every=0
+wait 8
+perf default.full_every1.a4 1.5
+live every=1 mode=0
+wait 8
+perf default.full_every1.b4 1.5
+live every=0
+wait 8
+perf default.full_every1.a5 1.5
 live every=2 mode=1
 wait 20
-perf default_layout 6
 shot live_default
 live every=1 mode=0
 wait 20
-perf default_layout_full_every1 6
+shot live_default_full
+live every=2 mode=2
+wait 20
+shot live_default_lighter
 reset
-# ---- one small view (262 x 146) ----
+# ---- one small view ----
 open liveview:e3
 live every=0
 wait 30
-perf small1_frozen 5
+live every=0
+wait 8
+perf small1.full_every1.a0 1.5
 live every=1 mode=0
-wait 20
-perf small1_full_every1 5
+wait 8
+perf small1.full_every1.b0 1.5
+live every=0
+wait 8
+perf small1.full_every1.a1 1.5
+live every=1 mode=0
+wait 8
+perf small1.full_every1.b1 1.5
+live every=0
+wait 8
+perf small1.full_every1.a2 1.5
+live every=1 mode=0
+wait 8
+perf small1.full_every1.b2 1.5
+live every=0
+wait 8
+perf small1.full_every1.a3 1.5
+live every=1 mode=0
+wait 8
+perf small1.full_every1.b3 1.5
+live every=0
+wait 8
+perf small1.full_every1.a4 1.5
+live every=1 mode=0
+wait 8
+perf small1.full_every1.b4 1.5
+live every=0
+wait 8
+perf small1.full_every1.a5 1.5
+live every=0
+wait 8
+perf small1.light_every1.a0 1.5
 live every=1 mode=1
-wait 20
-perf small1_light_every1 5
+wait 8
+perf small1.light_every1.b0 1.5
+live every=0
+wait 8
+perf small1.light_every1.a1 1.5
+live every=1 mode=1
+wait 8
+perf small1.light_every1.b1 1.5
+live every=0
+wait 8
+perf small1.light_every1.a2 1.5
+live every=1 mode=1
+wait 8
+perf small1.light_every1.b2 1.5
+live every=0
+wait 8
+perf small1.light_every1.a3 1.5
+live every=1 mode=1
+wait 8
+perf small1.light_every1.b3 1.5
+live every=0
+wait 8
+perf small1.light_every1.a4 1.5
+live every=1 mode=1
+wait 8
+perf small1.light_every1.b4 1.5
+live every=0
+wait 8
+perf small1.light_every1.a5 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a0 1.5
+live every=1 mode=2
+wait 8
+perf small1.lighter_every1.b0 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a1 1.5
+live every=1 mode=2
+wait 8
+perf small1.lighter_every1.b1 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a2 1.5
+live every=1 mode=2
+wait 8
+perf small1.lighter_every1.b2 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a3 1.5
+live every=1 mode=2
+wait 8
+perf small1.lighter_every1.b3 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a4 1.5
+live every=1 mode=2
+wait 8
+perf small1.lighter_every1.b4 1.5
+live every=0
+wait 8
+perf small1.lighter_every1.a5 1.5
+live every=0
+wait 8
+perf small1.light_every2.a0 1.5
 live every=2 mode=1
-wait 20
-perf small1_light_every2 5
+wait 8
+perf small1.light_every2.b0 1.5
+live every=0
+wait 8
+perf small1.light_every2.a1 1.5
+live every=2 mode=1
+wait 8
+perf small1.light_every2.b1 1.5
+live every=0
+wait 8
+perf small1.light_every2.a2 1.5
+live every=2 mode=1
+wait 8
+perf small1.light_every2.b2 1.5
+live every=0
+wait 8
+perf small1.light_every2.a3 1.5
+live every=2 mode=1
+wait 8
+perf small1.light_every2.b3 1.5
+live every=0
+wait 8
+perf small1.light_every2.a4 1.5
+live every=2 mode=1
+wait 8
+perf small1.light_every2.b4 1.5
+live every=0
+wait 8
+perf small1.light_every2.a5 1.5
+live every=0
+wait 8
+perf small1.light_every4.a0 1.5
 live every=4 mode=1
-wait 20
-perf small1_light_every4 5
+wait 8
+perf small1.light_every4.b0 1.5
+live every=0
+wait 8
+perf small1.light_every4.a1 1.5
+live every=4 mode=1
+wait 8
+perf small1.light_every4.b1 1.5
+live every=0
+wait 8
+perf small1.light_every4.a2 1.5
+live every=4 mode=1
+wait 8
+perf small1.light_every4.b2 1.5
+live every=0
+wait 8
+perf small1.light_every4.a3 1.5
+live every=4 mode=1
+wait 8
+perf small1.light_every4.b3 1.5
+live every=0
+wait 8
+perf small1.light_every4.a4 1.5
+live every=4 mode=1
+wait 8
+perf small1.light_every4.b4 1.5
+live every=0
+wait 8
+perf small1.light_every4.a5 1.5
 # ---- three small views ----
 open liveview:g7
 open liveview:e4
 live every=0
 wait 30
-perf small3_frozen 5
-live every=1 mode=0
-wait 20
-perf small3_full_every1 5
+live every=0
+wait 8
+perf small3.light_every1.a0 1.5
 live every=1 mode=1
-wait 20
-perf small3_light_every1 5
+wait 8
+perf small3.light_every1.b0 1.5
+live every=0
+wait 8
+perf small3.light_every1.a1 1.5
+live every=1 mode=1
+wait 8
+perf small3.light_every1.b1 1.5
+live every=0
+wait 8
+perf small3.light_every1.a2 1.5
+live every=1 mode=1
+wait 8
+perf small3.light_every1.b2 1.5
+live every=0
+wait 8
+perf small3.light_every1.a3 1.5
+live every=1 mode=1
+wait 8
+perf small3.light_every1.b3 1.5
+live every=0
+wait 8
+perf small3.light_every1.a4 1.5
+live every=1 mode=1
+wait 8
+perf small3.light_every1.b4 1.5
+live every=0
+wait 8
+perf small3.light_every1.a5 1.5
+live every=0
+wait 8
+perf small3.light_every2.a0 1.5
 live every=2 mode=1
-wait 20
-perf small3_light_every2 5
+wait 8
+perf small3.light_every2.b0 1.5
+live every=0
+wait 8
+perf small3.light_every2.a1 1.5
+live every=2 mode=1
+wait 8
+perf small3.light_every2.b1 1.5
+live every=0
+wait 8
+perf small3.light_every2.a2 1.5
+live every=2 mode=1
+wait 8
+perf small3.light_every2.b2 1.5
+live every=0
+wait 8
+perf small3.light_every2.a3 1.5
+live every=2 mode=1
+wait 8
+perf small3.light_every2.b3 1.5
+live every=0
+wait 8
+perf small3.light_every2.a4 1.5
+live every=2 mode=1
+wait 8
+perf small3.light_every2.b4 1.5
+live every=0
+wait 8
+perf small3.light_every2.a5 1.5
+live every=0
+wait 8
+perf small3.light_every4.a0 1.5
 live every=4 mode=1
-wait 20
-perf small3_light_every4 5
-# ---- six views: three small, three large (378 x 178) ----
+wait 8
+perf small3.light_every4.b0 1.5
+live every=0
+wait 8
+perf small3.light_every4.a1 1.5
+live every=4 mode=1
+wait 8
+perf small3.light_every4.b1 1.5
+live every=0
+wait 8
+perf small3.light_every4.a2 1.5
+live every=4 mode=1
+wait 8
+perf small3.light_every4.b2 1.5
+live every=0
+wait 8
+perf small3.light_every4.a3 1.5
+live every=4 mode=1
+wait 8
+perf small3.light_every4.b3 1.5
+live every=0
+wait 8
+perf small3.light_every4.a4 1.5
+live every=4 mode=1
+wait 8
+perf small3.light_every4.b4 1.5
+live every=0
+wait 8
+perf small3.light_every4.a5 1.5
+# ---- six views: three small, three large ----
 open vehicle:e3:overview:pin:700:60
 open vehicle:g7:overview:pin:1090:60
 open vehicle:e4:overview:pin:1480:60
 live every=0
 wait 30
-perf six_frozen 5
-live every=1 mode=0
-wait 20
-perf six_full_every1 5
-shot live_six_full
-live every=1 mode=1
-wait 20
-perf six_light_every1 5
+live every=0 res=1
+wait 8
+perf six.light_every2.a0 1.5
 live every=2 mode=1
-wait 20
-perf six_light_every2 5
-shot live_six
+wait 8
+perf six.light_every2.b0 1.5
+live every=0 res=1
+wait 8
+perf six.light_every2.a1 1.5
+live every=2 mode=1
+wait 8
+perf six.light_every2.b1 1.5
+live every=0 res=1
+wait 8
+perf six.light_every2.a2 1.5
+live every=2 mode=1
+wait 8
+perf six.light_every2.b2 1.5
+live every=0 res=1
+wait 8
+perf six.light_every2.a3 1.5
+live every=2 mode=1
+wait 8
+perf six.light_every2.b3 1.5
+live every=0 res=1
+wait 8
+perf six.light_every2.a4 1.5
+live every=2 mode=1
+wait 8
+perf six.light_every2.b4 1.5
+live every=0 res=1
+wait 8
+perf six.light_every2.a5 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a0 1.5
 live every=4 mode=1
-wait 20
-perf six_light_every4 5
+wait 8
+perf six.light_every4.b0 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a1 1.5
+live every=4 mode=1
+wait 8
+perf six.light_every4.b1 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a2 1.5
+live every=4 mode=1
+wait 8
+perf six.light_every4.b2 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a3 1.5
+live every=4 mode=1
+wait 8
+perf six.light_every4.b3 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a4 1.5
+live every=4 mode=1
+wait 8
+perf six.light_every4.b4 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4.a5 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a0 1.5
 live every=6 mode=1
+wait 8
+perf six.light_every6.b0 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a1 1.5
+live every=6 mode=1
+wait 8
+perf six.light_every6.b1 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a2 1.5
+live every=6 mode=1
+wait 8
+perf six.light_every6.b2 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a3 1.5
+live every=6 mode=1
+wait 8
+perf six.light_every6.b3 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a4 1.5
+live every=6 mode=1
+wait 8
+perf six.light_every6.b4 1.5
+live every=0 res=1
+wait 8
+perf six.light_every6.a5 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a0 1.5
+live every=4 mode=2
+wait 8
+perf six.lighter_every4.b0 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a1 1.5
+live every=4 mode=2
+wait 8
+perf six.lighter_every4.b1 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a2 1.5
+live every=4 mode=2
+wait 8
+perf six.lighter_every4.b2 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a3 1.5
+live every=4 mode=2
+wait 8
+perf six.lighter_every4.b3 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a4 1.5
+live every=4 mode=2
+wait 8
+perf six.lighter_every4.b4 1.5
+live every=0 res=1
+wait 8
+perf six.lighter_every4.a5 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a0 1.5
+live every=4 mode=1 res=0.5
+wait 8
+perf six.light_every4_half.b0 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a1 1.5
+live every=4 mode=1 res=0.5
+wait 8
+perf six.light_every4_half.b1 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a2 1.5
+live every=4 mode=1 res=0.5
+wait 8
+perf six.light_every4_half.b2 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a3 1.5
+live every=4 mode=1 res=0.5
+wait 8
+perf six.light_every4_half.b3 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a4 1.5
+live every=4 mode=1 res=0.5
+wait 8
+perf six.light_every4_half.b4 1.5
+live every=0 res=1
+wait 8
+perf six.light_every4_half.a5 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a0 1.5
+live every=2 mode=0
+wait 8
+perf six.full_every2.b0 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a1 1.5
+live every=2 mode=0
+wait 8
+perf six.full_every2.b1 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a2 1.5
+live every=2 mode=0
+wait 8
+perf six.full_every2.b2 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a3 1.5
+live every=2 mode=0
+wait 8
+perf six.full_every2.b3 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a4 1.5
+live every=2 mode=0
+wait 8
+perf six.full_every2.b4 1.5
+live every=0 res=1
+wait 8
+perf six.full_every2.a5 1.5
+live every=4 mode=1 res=1
 wait 20
-perf six_light_every6 5
-live every=2 mode=2
-wait 20
-perf six_lighter_every2 5
-shot live_six_lighter
-live every=2 mode=1 res=0.5
-wait 20
-perf six_light_every2_half 5
-live every=2 mode=1 res=1 dist=600
-wait 20
-perf six_light_every2_dist600 5
-live every=2 mode=1 res=1 dist=0
+shot live_six
 quit

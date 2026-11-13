@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/IndirectArray.h"
 #include "InputCoreTypes.h"
 #include "Ui/WbUiCore.h"
 
@@ -238,7 +239,8 @@ public:
 
 	// ---- window manager (ui.js WM) ----
 	TMap<FString, FWbWindowKind> Kinds;
-	TArray<FWbWindow> Windows;
+	/** Stable addresses: a window's build may open another window while a reference to it is held. */
+	TIndirectArray<FWbWindow> Windows;
 	FWbWindow* Open(const FString& Kind, const FString& Key = FString(), int32 Tab = -1, bool bPinned = false, const FVector2f* At = nullptr);
 	void Close(FWbWindow& Win);
 	void Toggle(const FString& Kind, const FString& Key = FString());

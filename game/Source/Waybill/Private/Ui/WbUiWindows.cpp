@@ -178,7 +178,7 @@ FWbWindow* FWbUi::Open(const FString& Kind, const FString& Key, int32 Tab, bool 
 	else if (SameKind == 0 && SavedPos.Contains(Kind)) { const FVector2f Pos = SavedPos[Kind]; New.X = Pos.X; New.Y = Pos.Y; }
 	else { New.Y = float(SameKind) * 24.0f; }
 	New.Z = ++NextZ;
-	Windows.Add(New);
+	Windows.Add(new FWbWindow(New));
 	return &Windows.Last();
 }
 

@@ -741,6 +741,9 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("mouse") && A.Num() > 2) { Ui->In.Mouse = FVector2f(FCString::Atof(*A[1]), FCString::Atof(*A[2])); }
 	else if (C == TEXT("press")) { Ui->In.Down[0] = true; Ui->In.Pressed[0] = true; }
 	else if (C == TEXT("release")) { Ui->In.Down[0] = false; Ui->In.Released[0] = true; }
+	else if (C == TEXT("rpress")) { Ui->In.Down[1] = true; Ui->In.Pressed[1] = true; }
+	else if (C == TEXT("rrelease")) { Ui->In.Down[1] = false; Ui->In.Released[1] = true; }
+	else if (C == TEXT("alt")) { Ui->In.bAlt = On(); }
 	else if (C == TEXT("key")) { Ui->OnKey(FKey(*Arg), false, false, false); }
 	else if (C == TEXT("live"))
 	{

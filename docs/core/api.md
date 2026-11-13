@@ -240,7 +240,12 @@ position is the centre of the footprint, and the tiles under it are level. Three
 in the registry: `footbridge_a` sits at the midpoint between the two tracks it spans,
 `goods_shed_a` sits on the centre line of the track that runs through it, and
 `bridge_road_stone_a` is one 8 m arch in the middle of a two-tile footprint (the lane runs on the
-banks for 4 m either side).
+banks for 4 m either side). **A road bridge does not stand at `terrain.height` of its position**
+(that is the river bed): its road lies at `wb::present::road_bridge_level_m(map, object, type)`
+(`wb/present/object.h`), the land at the two ends of its footprint. A weir (`weir_a`,
+`weir_end_a`, `weir_end_a_m`) is a row of free-standing water objects along the line where the
+water level steps: each takes the water level of the tile it stands in, and a map places them
+just inside the upper water's tiles.
 
 `snap->map->stations` and `lines` list stations (name, tiles) and lines (name, stops).
 

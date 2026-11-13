@@ -5,27 +5,71 @@
  "length": null,
  "bounds": {
   "min": [
-   -0.2049,
-   -0.2333,
-   -0.0124
+   -0.3051,
+   -0.2091,
+   -0.012
   ],
   "max": [
-   0.3625,
-   0.1914,
-   1.8221
+   0.2579,
+   0.1682,
+   1.8184
   ]
  },
  "parts": [],
  "anchors": {},
- "tris": 2850,
+ "tris": 2900,
  "materials": [
   "m_person_man_a"
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 871432,
+ "bytes": 815808,
  "problems": [],
- "notes": "Model-railway figure, one mesh, faces -Y, origin on the ground between the feet; soles sink 1.2 cm.",
- "about": "a man in a charcoal three-piece suit and a bowler, one hand in his pocket",
- "height": 1.76
+ "notes": "Animated figure (vertex animation): one mesh, faces -Y, origin on the ground between the feet. The .glb is frame 0 of the first clip; the clips are in <id>_vat_pos.exr / <id>_vat_nrm.png, laid out as the sidecar's vat block says. Locomotion plays on the spot: move the instance by stride_m per loop.",
+ "about": "a man in a charcoal three-piece suit and a bowler",
+ "height": 1.76,
+ "vat": {
+  "pos": "person_man_a_vat_pos.exr",
+  "nrm": "person_man_a_vat_nrm.png",
+  "verts": 1452,
+  "rows": 276,
+  "fps": 30,
+  "bounds": {
+   "min": [
+    -0.3051,
+    -0.5505,
+    -0.0135
+   ],
+   "max": [
+    0.3522,
+    0.5159,
+    1.8186
+   ]
+  },
+  "clips": [
+   {
+    "name": "idle",
+    "row": 0,
+    "frames": 240,
+    "loop": true,
+    "foot_slide_cm_per_frame": {
+     "max": 0.02,
+     "mean": 0.0
+    }
+   },
+   {
+    "name": "walk",
+    "row": 241,
+    "frames": 34,
+    "loop": true,
+    "stride_m": 1.4641,
+    "speed_mps": 1.292,
+    "foot_slide_cm_per_frame": {
+     "max": 0.061,
+     "mean": 0.004
+    }
+   }
+  ],
+  "exr_readback_error_m": 0.000244
+ }
 }

@@ -48,6 +48,9 @@ constexpr int kWater = 3;       // the river above the weir and the mill pond
 constexpr int kWaterLow = 2;    // below the weir
 constexpr int kPoolLevel = 7;   // the field pond in its hollow
 constexpr double kWeirX = 29.0;
+constexpr int kRoadBridgeX = 33;    // Bridge Street's column; the river bed under the arch is corner row 36
+constexpr int kRoadBridgeRow = 36;
+constexpr int kRoadBridgeRise = 3;  // the lane's level above the water at the bridge (bridge_road_stone_a needs 1.9 m to its springing)
 
 // ---- Small maths ---------------------------------------------------------------
 double smooth(double t) {
@@ -117,6 +120,10 @@ double d_pool(double cx, double cy) { return std::hypot((cx - 7.4) * 0.85, (cy -
 int water_corner(double cx, double cy) {
     const auto shape = [](double d, int level) { return d < -0.6 ? level - 2 : (d < 0.0 ? level - 1 : (d < 0.55 ? level + 1 : -1)); };
     if (cx == kWeirX && std::fabs(cy - 36.0) < 2.7) return kWater; // the crest of the weir
+    // The stone road bridge (column 33, the arch over corner row 36). Its arch springs 1.9 m
+    // below the road and the water must stand below that, so the lane crosses 3 m above the
+    // river: the bank corners at both ends of the bridge are raised into an approach.
+    if ((cx == kRoadBridgeX || cx == kRoadBridgeX + 1) && (cy == kRoadBridgeRow - 1 || cy == kRoadBridgeRow + 1)) return kWaterLow + kRoadBridgeRise;
     int h = -1;
     for (const int v : {shape(d_upper(cx, cy), kWater), shape(d_lower(cx, cy), kWaterLow), shape(d_pool(cx, cy), kPoolLevel)})
         if (v >= 0 && (h < 0 || v < h)) h = v;
@@ -265,6 +272,18 @@ struct Gen {
         return t;
     }
     u32 variant() { return rng.next_u32(); }
+    // Dice. Everything here draws from one stream, so a change early in the file would re-roll
+    // all that follows it: the crops, the hedges, every tree. Work that is changed after the
+    // valley was laid out (13 November 2026) therefore draws from a stream of its own, and the
+    // main stream is then put back exactly where it stood at that point when the valley was
+    // laid out. The four numbers are that stream's state there. Add new work the same way.
+    void side_stream(u64 tag) { rng.seed(kSeed ^ (tag * 0x9E3779B97F4A7C15ull)); }
+    void resume(u64 a, u64 b, u64 c, u64 d) {
+        rng.s[0] = a;
+        rng.s[1] = b;
+        rng.s[2] = c;
+        rng.s[3] = d;
+    }
     // Crown radius of a tree (or the room any free-standing object needs), from the registry.
     double rad(const char* id) { return content->objects[static_cast<std::size_t>(type(id))].radius_dm / 10.0; }
     const char* hedge() { return rng.below(3) == 0 ? "hedge_8m_b" : "hedge_8m_a"; }
@@ -1331,10 +1350,11 @@ int main(int argc, char** argv) {
     g.put("goods_shed_a", 156.0, 136.0, 0, 3.0);           // the shed road runs through it
     g.put("footbridge_a", 176.0, 172.0, 0, 1.0);           // across both platform tracks
     g.set("prop_rail_water_crane", 182.4, 203.0, 270);
-    g.set("prop_rail_water_crane", 169.6, 195.0, 90);
+    g.set("prop_rail_water_crane", 176.0, 196.0, 90);       // between the two platform tracks, 4 m from each (not in the vee of the loop's points)
     for (int k = 0; k < 6; ++k) {
-        g.set("prop_life_lamp_gas_a", 183.3, 100.0 + k * 19.0, 0, 0.3);
-        if (k < 5) g.set("prop_life_lamp_gas_a", 168.7, 104.0 + k * 20.0, 0, 0.3);
+        // Nothing stands on a platform's two end tiles: the platform comes down to the ground there.
+        g.set("prop_life_lamp_gas_a", 183.3, 106.0 + k * 16.8, 0, 0.3);
+        if (k < 5) g.set("prop_life_lamp_gas_a", 168.7, 107.0 + k * 18.5, 0, 0.3);
     }
     g.bench(183.4, 112.0, 270, 2);
     g.bench(183.4, 131.0, 270, 1);
@@ -1348,7 +1368,7 @@ int main(int argc, char** argv) {
     g.set("prop_life_trunks", 169.2, 141.0, 100);
     g.set("prop_life_milk_churns", 183.0, 189.0, 0);
     g.set("prop_life_milk_churns", 182.7, 191.2, 40);
-    g.set("prop_life_crates", 183.2, 99.0, 20);
+    g.set("prop_life_crates", 183.2, 109.0, 20);
     g.set("person_stationmaster_a", 182.6, 150.0, 262);    // watching the train in from his door
     g.set("person_guard_a", 182.3, 118.0, 250);            // by where the brake coach stops
     g.people(182.9, 132.0, 0.8, 9.0, 7, 180.0, 132.0);     // the waiting crowd, facing the track
@@ -1356,31 +1376,36 @@ int main(int argc, char** argv) {
     g.people(182.9, 184.0, 0.8, 7.0, 4, 180.0, 184.0);
     // Platform 2 is the one the camera sees (the express hides platform 1 while it stands), so
     // the crowd is here too: people seeing others off, people waiting for the next train.
-    g.people(169.3, 116.0, 0.8, 12.0, 6, 172.0, 116.0);
+    g.side_stream(1);
+    g.people(169.3, 117.0, 0.8, 11.0, 6, 172.0, 117.0);
     g.people(169.3, 146.0, 0.8, 9.0, 5, 172.0, 146.0);
-    g.people(169.3, 176.0, 0.8, 12.0, 6, 172.0, 176.0);
+    g.people(169.3, 172.0, 0.8, 11.0, 6, 172.0, 172.0);
+    g.resume(0x51c07adf98029e84ull, 0x282ae96e133c831ull, 0x1d5b2ecc885deaffull, 0x238cc5f0b675e5ffull);
     g.set("prop_life_luggage_trolley", 169.2, 166.0, 185);
     g.set("person_porter_a", 169.6, 168.0, 20);
     g.set("prop_life_trunks", 169.0, 108.5, 10);
-    g.set("prop_life_milk_churns", 169.3, 186.5, 0);
+    g.set("prop_life_milk_churns", 169.3, 181.6, 0);
     g.set("prop_life_crates", 169.1, 133.0, 70);
-    g.people(182.9, 100.5, 0.8, 3.2, 4, 180.0, 100.5);     // the ends of platform 1 show past the train
-    g.people(182.9, 195.8, 0.8, 2.8, 3, 180.0, 195.8);
+    g.side_stream(2);
+    g.people(182.9, 106.0, 0.8, 1.6, 3, 180.0, 106.0);     // by the brake coach's end, and ahead of the engine
+    g.people(182.9, 190.6, 0.8, 1.2, 3, 180.0, 190.6);
+    g.resume(0x4e35bd4484d49886ull, 0x508a10b975ca40ceull, 0x3379b73a6d3bdfd7ull, 0xbd755fb828acdd71ull);
     g.people(196.0, 148.0, 5.0, 8.0, 5, 188.0, 152.0);     // on the forecourt
     g.cart("prop_life_wagon_delivery", 200.5, 142.0, 185, 2.65);
     g.cart("prop_life_carriage", 196.5, 156.5, 5, 1.95, false);
-    g.set("prop_life_postbox", 193.0, 161.2, 180, 0.3);
+    g.set("prop_life_postbox", 193.0, 159.2, 180, 0.3);
     g.set("prop_life_lamp_gas_a", 193.2, 137.0, 0, 0.3);
     g.set("prop_life_lamp_gas_a", 205.5, 159.0, 0, 0.3);
     // Semaphores: a starter at the north end of each track, a home signal on each approach.
-    g.set("prop_rail_signal_semaphore_a", 182.5, 209.0, 0);
-    g.set("prop_rail_signal_semaphore_a", 169.4, 201.0, 0);
+    g.set("prop_rail_signal_semaphore_a", 183.2, 205.0, 0); // (each stands at least 2.2 m from every centre line, curves included)
+    g.set("prop_rail_signal_semaphore_a", 168.8, 203.5, 0);
     g.set("prop_rail_signal_semaphore_a", 161.4, 189.0, 0);
     g.set("prop_rail_signal_semaphore_a", 182.5, 58.0, 0);
     g.set("prop_rail_buffer_stop", 156.0, 167.4, 0);       // the ends of the two yard roads and the headshunt
     g.set("prop_rail_buffer_stop", 148.0, 159.4, 0);
     g.set("prop_rail_buffer_stop", 164.0, 72.6, 180);
-    for (const auto& lv : {std::pair<double, double>{178.0, 82.0}, {170.0, 90.0}, {162.0, 98.0}, {154.0, 106.0}, {169.8, 196.0}, {178.2, 211.0}}) g.set("prop_rail_point_lever", lv.first, lv.second, 90, 0.3);
+    // A lever beside every set of points: on the outside, clear of both roads.
+    for (const auto& lv : {std::pair<double, double>{182.4, 80.5}, {169.4, 86.6}, {166.4, 98.5}, {158.4, 106.5}, {174.3, 199.5}, {177.7, 208.0}}) g.set("prop_rail_point_lever", lv.first, lv.second, 90, 0.3);
     // The yard: work in progress everywhere, clear of the rails.
     const double yard[][4] = { // x, y, yaw, kind (0 crates 1 barrels 2 sacks 3 churns 4 trolley 5 woodpile 6 handcart 7 wheelbarrow)
         {151.6, 124.0, 12, 0}, {152.4, 126.6, 80, 0}, {151.8, 129.4, 33, 2}, {152.2, 133.0, 0, 1}, {151.7, 139.0, 64, 0}, {152.3, 142.2, 10, 2}, {151.9, 146.5, 45, 3},
@@ -1392,11 +1417,15 @@ int main(int argc, char** argv) {
     for (const auto& y : yard) g.set(kYardKinds[static_cast<int>(y[3])], y[0], y[1], y[2], 0.8);
     g.cart("prop_life_wagon_delivery", 141.5, 92.0, 350, 2.65);  // loading at the yard gate
     g.cart("prop_life_cart_hay", 144.5, 113.0, 160, 2.55);
-    g.cart("prop_life_wagon_delivery", 141.0, 131.5, 5, 2.65);   // coal being bagged at the stage
+    g.cart("prop_life_wagon_delivery", 140.5, 141.2, 5, 2.65);   // coal being bagged at the stage: drawn up beside it
     g.people(151.5, 136.0, 1.2, 16.0, 5, 156.0, 136.0);          // men working the shed road
-    g.people(141.5, 136.0, 2.0, 5.0, 3, 138.0, 132.0);
+    g.side_stream(9);
+    g.people(138.2, 141.0, 1.2, 3.4, 3, 140.5, 139.0);           // bagging coal beside the stage (not on its own tile)
+    g.resume(0xb5108601ce5b0963ull, 0x82c7d170a0c10053ull, 0xfbc9e9f9651c9a4bull, 0xd8074f39d99847b5ull);
     g.cart("prop_life_wagon_delivery", 139.6, 124.0, 180, 2.65); // a dray being loaded from the stacks
-    g.people(147.0, 150.0, 2.2, 9.0, 4, 152.0, 150.0);
+    g.side_stream(3);
+    g.people(144.0, 150.0, 1.4, 9.0, 4, 148.0, 150.0);            // beside the coal road, not on it
+    g.resume(0x8b63700236b3ab09ull, 0x7b1a5c6dbc09f381ull, 0x2cdbfebe7f299537ull, 0xdce8a55666b72a71ull);
     g.people(141.2, 119.5, 1.2, 2.0, 2, 139.6, 124.0);
     g.set("prop_life_sacks", 145.2, 130.0, 15, 0.8);              // coal, bagged, at the stage
     g.set("prop_life_sacks", 145.0, 133.6, 80, 0.8);
@@ -1519,7 +1548,7 @@ int main(int argc, char** argv) {
     g.people(240.0, 157.8, 2.5, 0.8, 3, 236.0, 158.0);
     g.cart("prop_life_cart_hay", 226.5, 154.0, 200, 2.55);
     g.set("prop_life_signpost", 239.6, 126.2, 0, 0.3);
-    for (const auto& lp : {std::pair<double, double>{225.2, 129.4}, {254.6, 129.6}, {225.4, 158.6}, {270.6, 149.6}, {262.0, 135.2}}) g.set("prop_life_lamp_gas_a", lp.first, lp.second, 0, 0.3);
+    for (const auto& lp : {std::pair<double, double>{225.2, 129.4}, {254.6, 129.6}, {225.4, 158.6}, {270.6, 149.6}, {262.0, 136.8}}) g.set("prop_life_lamp_gas_a", lp.first, lp.second, 0, 0.3);
     g.put(g.rng.below(2) != 0 ? "tree_lime_a" : "tree_lime_b", 252.5, 156.5, -1, 3.2); // one old lime, off centre
     // The school, the smithy, the church, the mill house.
     g.people(284.0, 146.8, 3.4, 1.4, 8, 284.0, 151.0, true);
@@ -1528,7 +1557,7 @@ int main(int argc, char** argv) {
     g.set("animal_horse_a", 303.6, 153.6, 110, 1.2);
     g.set("person_man_b", 301.4, 153.4, 30);
     g.set("prop_life_water_trough", 297.2, 153.0, 90, 0.8);
-    g.set("prop_life_woodpile", 305.2, 151.6, 0, 0.8);
+    g.set("prop_life_woodpile", 303.2, 152.6, 0, 0.8);
     g.people(311.0, 165.0, 3.0, 1.6, 4, 312.0, 168.0);
     // The churchyard: people on the path, a couple walking round, the sexton at work, a bench.
     g.people(300.2, 182.0, 1.0, 6.0, 3, 304.0, 182.0);
@@ -1539,12 +1568,12 @@ int main(int argc, char** argv) {
     g.set("prop_life_wheelbarrow", 324.3, 187.4, 30);
     g.bench(309.0, 198.6, 0, 2);
     g.cart("prop_life_wagon_delivery", 252.0, 262.0, 268, 2.65); // at the mill house, with sacks
-    g.set("prop_life_sacks", 247.0, 259.2, 20, 0.8);
-    g.set("prop_life_sacks", 245.5, 261.0, 70, 0.8);
+    g.set("prop_life_sacks", 248.8, 259.2, 20, 0.8);
+    g.set("prop_life_sacks", 249.4, 261.0, 70, 0.8);
     // People in the streets: in twos and threes, walking.
     const double walkers[][3] = {{212.0, 148.4, 265}, {213.2, 149.4, 270}, {252.5, 180.0, 5}, {284.0, 149.0, 95}, {296.0, 157.5, 275}, {236.8, 108.0, 182}, {235.8, 109.5, 178},
                                  {244.2, 70.0, 0}, {212.5, 100.0, 180}, {260.0, 212.0, 2}, {268.0, 250.0, 185}, {267.0, 251.4, 180}, {348.0, 180.0, 0}, {186.0, 68.5, 270},
-                                 {126.0, 67.0, 95}, {96.0, 68.4, 268}, {121.8, 96.0, 10}, {356.0, 282.0, 180}, {268.5, 330.0, 5}, {420.0, 172.0, 270}};
+                                 {126.0, 67.0, 95}, {96.0, 68.4, 268}, {121.8, 96.0, 10}, {356.0, 282.0, 180}, {268.5, 330.0, 5}, {429.0, 172.4, 270}};
     for (int k = 0; k < 20; ++k) {
         const bool man = g.rng.below(2) != 0;
         g.set(man ? "person_walk_man_a_1" : "person_walk_woman_a_1", walkers[k][0], walkers[k][1], walkers[k][2], 0.4);
@@ -1807,7 +1836,7 @@ int main(int argc, char** argv) {
     g.place_yaw("prop_life_punt", 181.0, 282.0, 25, 2.2);   // out in front of the viaduct
     g.place_yaw("prop_life_rowboat", 143.0, 303.0, 290, 1.2);
     for (const auto& d : {std::pair<double, double>{160.0, 268.0}, {162.4, 269.2}, {164.0, 266.6}, {165.6, 269.8}, {167.0, 267.4}, {98.0, 262.0}, {99.8, 263.4}, {101.5, 261.5},
-                          {58.0, 103.0}, {59.6, 104.6}, {60.8, 102.2}, {57.0, 105.4}, {384.0, 248.0}, {386.2, 249.6}, {387.6, 246.8}, {389.0, 250.0}, {131.0, 270.0}, {133.0, 271.2}})
+                          {58.0, 103.0}, {59.6, 104.6}, {60.8, 102.2}, {57.0, 105.4}, {372.0, 254.0}, {374.2, 255.6}, {375.6, 252.8}, {377.0, 256.2}, {131.0, 270.0}, {133.0, 271.2}})
         g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
     for (const auto& d : {std::pair<double, double>{188.0, 272.0}, {189.6, 273.4}, {191.2, 271.0}, {186.4, 274.6}, {193.0, 274.2}, {184.0, 270.4}}) g.place_yaw("animal_duck_a", d.first, d.second, g.any_yaw(), 0.3);
     g.ashore("person_man_b", 186.0, 262.0);  // fishing below the embankment, the viaduct over his shoulder
@@ -1820,9 +1849,20 @@ int main(int argc, char** argv) {
     g.ashore("person_child_a", 174.6, 258.0);
     g.ashore("person_man_b", 72.0, 102.0);   // the fisherman at the field pond
     g.ashore("person_man_a", 404.0, 262.0);  // and one on the slow reach
-    // The weir: a rough line of stone across the neck of the pond. Stepping stones at the ford.
-    for (double y = 33.4 * 8.0; y < 38.7 * 8.0; y += 1.15)
-        g.place_yaw(g.rng.below(3) == 0 ? "rock_b" : (g.rng.below(2) != 0 ? "rock_a" : "rock_c"), 232.0 + (static_cast<int>(g.rng.below(100)) - 50) / 90.0, y, g.any_yaw(), 0.3);
+    // The weir (weir_a: an 8 m module, crest along its X, the fall towards its -Y, origin on the
+    // crest at the upper water level). The crest is corner column 29, x = 232 m, level with the
+    // pond from y = 264 to y = 312: four modules across the tail water (y 272..304) and a bank
+    // end in the slot at either side. Rotation 1 turns the fall to the east. They stand 0.1 m
+    // upstream of the crest line, in the pond's own tiles, so that they take the pond's level.
+    g.side_stream(4);
+    for (int k = 0; k < 4; ++k) g.put("weir_a", kWeirX * 8.0 - 0.1, 276.0 + k * 8.0, 1, 0.0);
+    g.put("weir_end_a", kWeirX * 8.0 - 0.1, 308.0, 1, 0.0);   // the +X end: the north bank
+    g.put("weir_end_a_m", kWeirX * 8.0 - 0.1, 268.0, 1, 0.0); // its mirror: the south bank
+    // What the river has left below it: a few boulders where the fall slackens, most by the banks.
+    for (const auto& rk : {std::pair<double, double>{237.4, 276.6}, {238.6, 278.0}, {236.8, 279.2}, {241.5, 299.4}, {240.0, 300.8}, {246.0, 287.0}, {247.3, 288.4}, {252.5, 291.0}, {244.0, 277.5}})
+        g.place_yaw(g.rng.below(3) == 0 ? "rock_b" : (g.rng.below(2) != 0 ? "rock_a" : "rock_c"), rk.first, rk.second, g.any_yaw(), 0.3);
+    g.resume(0xbade4079d3f44fd8ull, 0xcde8f651008bb7cdull, 0x23e02fedfbb130bdull, 0xeadb9b575a8cb8c2ull);
+    // Stepping stones at the ford.
     for (double y = 37.0 * 8.0 + 3.0; y < 41.0 * 8.0 - 3.0; y += 1.25) g.place_yaw(g.rng.below(2) != 0 ? "rock_a" : "rock_c", 352.9 + (static_cast<int>(g.rng.below(100)) - 50) / 160.0, y, g.any_yaw(), 0.3);
     g.set("person_child_a", 353.6, 312.0, 0);  // a boy crossing on the stones
     // A few outcrops on the steep ground.
@@ -2097,6 +2137,8 @@ int main(int argc, char** argv) {
             else scrub(jx, jy);
         }
     }
+    // (The loop above reads the land's slope, which changed at the road bridge; the stream goes on from where it stood.)
+    g.resume(0x7965dd2168f449d7ull, 0x4d2513d6d775f250ull, 0xf01c7f437701151ull, 0xe847fe7f024f8b94ull);
     // The churchyard: dark evergreens at the gate and the corners (pines stand in for yews, which
     // have no asset), two limes, thorn along the wall. Set by hand: they overhang the roof.
     for (const auto& yw : {std::pair<double, double>{298.6, 198.0}, {326.0, 197.6}, {325.6, 163.0}, {306.5, 162.6}}) g.put("tree_pine_a", yw.first, yw.second, -1, 3.0);
@@ -2132,12 +2174,15 @@ int main(int argc, char** argv) {
     }
 
     // ---- 13. Animals: in herds, where they would be ------------------------------------------
-    const auto herd = [&](const char* const* ids, int kinds, double cx, double cy, double sx, double sy, int n) {
+    // stay: every head stands in the same parcel as the herd's middle (inside one ring fence).
+    const auto herd = [&](const char* const* ids, int kinds, double cx, double cy, double sx, double sy, int n, bool stay = false) {
         const double facing = g.any_yaw(); // a herd grazes more or less one way
+        const int home = g.fid[std::clamp(static_cast<int>(cx / 8), 0, kW - 1)][std::clamp(static_cast<int>(cy / 8), 0, kH - 1)];
         for (int tries = 0, made = 0; tries < n * 40 && made < n; ++tries) {
             const double x = cx + (g.rng.below(2001) / 1000.0 - 1.0) * sx;
             const double y = cy + (g.rng.below(2001) / 1000.0 - 1.0) * sy;
             if (g.hard_dist(x, y, false) < 2.0 || g.hard_dist(x, y, true) < 1.0) continue;
+            if (stay && g.fid[std::clamp(static_cast<int>(x / 8), 0, kW - 1)][std::clamp(static_cast<int>(y / 8), 0, kH - 1)] != home) continue;
             // (Stock graze right up to a trunk and stand under the crowns: only the trunk is in the way.)
             if (g.strew(ids[g.rng.below(static_cast<u32>(kinds))], x, y, facing + (static_cast<int>(g.rng.below(120)) - 60), 1.5, 8.0, 0.36)) ++made;
         }
@@ -2147,15 +2192,21 @@ int main(int argc, char** argv) {
     const char* const kHorses[] = {"animal_horse_a"};
     g.strew("prop_life_water_trough", 150.0, 212.0, 10, 0.9);
     herd(kCows, 6, 148.0, 208.0, 7.0, 5.0, 6);    // crowding the trough
-    herd(kCows, 6, 100.0, 198.0, 8.0, 6.0, 5);    // under the oaks
+    g.side_stream(6);
+    herd(kCows, 6, 107.0, 198.0, 7.0, 6.0, 5, true); // under the oaks, on the pasture's side of the fence
+    g.resume(0x12a0ec5010803cull, 0x988fed3532d0bcdcull, 0x62f1ba4c950a4b0full, 0xb762d6580a36ff88ull);
     herd(kCows, 6, 126.0, 226.0, 14.0, 5.0, 3);   // stragglers by the water
     herd(kCows, 6, 277.0, 362.0, 5.0, 8.0, 4);    // Home Farm's paddock
-    herd(kSheep, 2, 462.0, 290.0, 9.0, 14.0, 12); // East Hill, below the wood
-    herd(kSheep, 2, 492.0, 332.0, 8.0, 5.0, 5);
+    g.side_stream(7);
+    herd(kSheep, 2, 455.0, 290.0, 5.5, 14.0, 12, true); // East Hill: the open strip inside the wall, west of the wood
+    herd(kSheep, 2, 452.0, 318.0, 3.5, 8.0, 5, true);
+    g.resume(0xe19544c43c587c86ull, 0xac0423b358eeaf9cull, 0x53eb21236b49c32full, 0xfe25f9c13dbe54d1ull);
     herd(kSheep, 2, 374.0, 98.0, 7.0, 9.0, 9);    // the ridge
     herd(kSheep, 2, 140.0, 452.0, 22.0, 12.0, 14); // the high pasture
-    herd(kCows, 6, 300.0, 232.0, 16.0, 9.0, 5);   // a few in the closes by the river
-    herd(kSheep, 2, 30.0, 190.0, 10.0, 8.0, 6);   // the west meadow
+    // (Five cows stood in the closes by the river: in the corn and the rape, with no fence round them. Gone.)
+    g.side_stream(8);
+    herd(kSheep, 2, 62.0, 190.0, 10.0, 8.0, 6, true); // the hedged pasture in the west
+    g.resume(0x77787b997d3d00c9ull, 0xfb289c0707857005ull, 0x5e2a5b7ea76f554eull, 0xd3be0ee9af7da282ull);
     herd(kHorses, 1, 336.0, 190.0, 4.0, 9.0, 2);  // the glebe
     g.strew("person_man_c", 452.0, 300.0, 200, 0.4); // the shepherd
     g.strew("person_man_b", 142.0, 214.0, 80, 0.4);  // the cowman
@@ -2239,12 +2290,305 @@ int main(int argc, char** argv) {
         }
     }
 
+    // ---- 16. Does everything fit its site? ---------------------------------------------------
+    // For the people who draw it: every bridge with what is under it, every platform end with
+    // what comes next, and whether anything stands in the way of a train. For the people who
+    // make it move: where the placed figures and animals would have trouble.
+    {
+        present::Terrain land; // as it is now, roads and all
+        land.build(g.w.map);
+        const Map& m = g.w.map;
+        const auto wet_at = [&](double x, double y, int& level) { // is there water standing here?
+            const int tx = std::clamp(static_cast<int>(x / 8), 0, kW - 1);
+            const int ty = std::clamp(static_cast<int>(y / 8), 0, kH - 1);
+            bool wet = false;
+            for (int dy = -1; dy <= 0; ++dy)
+                for (int dx = -1; dx <= 0; ++dx) {
+                    // A point on a tile boundary belongs to the tiles on both sides of it.
+                    const int nx = (std::fmod(x, 8.0) == 0.0 ? tx + dx : tx);
+                    const int ny = (std::fmod(y, 8.0) == 0.0 ? ty + dy : ty);
+                    if (!m.has_tile(nx, ny) || static_cast<Ground>(m.tile(nx, ny).ground) != Ground::Water) continue;
+                    if (land.height(x, y) < m.tile(nx, ny).water_level) {
+                        level = wet ? std::max(level, static_cast<int>(m.tile(nx, ny).water_level)) : m.tile(nx, ny).water_level;
+                        wet = true;
+                    }
+                }
+            return wet;
+        };
+        std::printf("\nbridges (levels in metres; clearance = deck minus the water, or minus the ground where it is dry):\n");
+        for (const present::StructureRun& run : geo.structures) {
+            if (run.layer != kLayerBridge) continue;
+            const bool ns = run.axis == kAxisNS;
+            std::printf("  rail bridge, column %d, rows %d..%d (%d m), deck %d:\n", run.x, run.y, run.y + run.tiles - 1, run.tiles * 8, run.level);
+            for (int i = 0; i <= run.tiles; ++i) {
+                const double px = ns ? run.x * 8.0 + 4.0 : (run.x + i) * 8.0;
+                const double py = ns ? (run.y + i) * 8.0 : run.y * 8.0 + 4.0;
+                int level = 0;
+                const bool wet = wet_at(px, py, level);
+                const double ground = land.height(px, py);
+                std::printf("    %-8s at (%3.0f, %3.0f): %s %4.1f, bed or ground %4.1f, clearance %4.1f\n", i == 0 || i == run.tiles ? "abutment" : "pier", px, py, wet ? "water " : "ground", wet ? level * 1.0 : ground,
+                            ground, run.level - (wet ? level * 1.0 : ground));
+            }
+        }
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i) || g.content->objects[m.objects.at(i).type].id != "bridge_road_stone_a") continue;
+            const MapObject& o = m.objects.at(i);
+            const int tx = o.x_mm / kTileMm;
+            const int row = o.y_mm / kTileMm; // the corner row under the crown
+            std::printf("  road bridge at (%d, %d), tiles (%d, %d..%d): the lane meets it at level %d (south) and %d (north), water %d, bed %d; the arch springs 1.9 m below the road: %.1f m above the water\n",
+                        o.x_mm / 1000, o.y_mm / 1000, tx, row - 1, row, m.corner(tx, row - 1), m.corner(tx, row + 1), m.tile(tx, row).water_level, m.corner(tx, row),
+                        m.corner(tx, row - 1) - 1.9 - m.tile(tx, row).water_level);
+        }
+        // Platform ends.
+        const auto pieces_of = [&](int x, int y) {
+            std::string out;
+            if (!m.has_tile(x, y)) return std::string("off the map");
+            const Tile& t = m.tile(x, y);
+            static const char* const kNames[] = {"straight north-south", "straight east-west", "diagonal N-E", "diagonal S-E", "diagonal S-W", "diagonal N-W"};
+            int n = 0;
+            for (int pc = 0; pc < kPieceCount; ++pc)
+                if ((t.track & (1u << pc)) != 0) {
+                    out += n++ > 0 ? " + " : "";
+                    out += kNames[pc];
+                }
+            if (n == 0) out = "no track";
+            if (n > 1) out = "TURNOUT (" + out + ")";
+            if (t.station != 0) out += ", station tile";
+            if (t.bridge != 0) out += ", bridge";
+            if (Gen::is_road(static_cast<Ground>(t.ground)) && t.track != 0) out += ", LEVEL CROSSING";
+            return out;
+        };
+        std::printf("\nplatform ends (a station draws inside its own tiles; this is what stands beyond them):\n");
+        for (u32 si = 0; si < g.w.stations.slot_count(); ++si) {
+            if (!g.w.stations.alive_at(si)) continue;
+            std::vector<PlatformRun> runs;
+            g.w.station_runs(g.w.stations.at(si), runs);
+            for (std::size_t k = 0; k < runs.size(); ++k) {
+                const int x = m.tile_x(runs[k].first_tile);
+                const int y0 = m.tile_y(runs[k].first_tile);
+                const int y1 = y0 + runs[k].tiles - 1;
+                const u8 fl = m.tile(x, y0).flags;
+                std::printf("  track %zu, column %d, rows %d..%d (%d m), platform %s:\n", k + 1, x, y0, y1, runs[k].tiles * 8,
+                            (fl & kTilePlatformA) != 0 ? "on the west side" : ((fl & kTilePlatformB) != 0 ? "on the east side" : "none (a siding)"));
+                // How far beyond each end this track runs straight and alone: the distance to the
+                // nearest rail within 1.2 m of its axis that curves or belongs to another road.
+                const double axis = x * 8.0 + 4.0;
+                double clear_s = 99.0;
+                double clear_n = 99.0;
+                for (const present::CentreLine& line : geo.lines)
+                    for (const present::RailSample& sm : line.samples) {
+                        if (std::fabs(sm.pos.x - axis) > 1.2 || std::fabs(sm.tangent.x) < 0.02) continue;
+                        if (sm.pos.y < y0 * 8.0) clear_s = std::min(clear_s, y0 * 8.0 - sm.pos.y);
+                        if (sm.pos.y > (y1 + 1) * 8.0) clear_n = std::min(clear_n, sm.pos.y - (y1 + 1) * 8.0);
+                    }
+                std::printf("    south end tile (%d, %d): %s | next (%d, %d): %s | then (%d, %d): %s | straight and alone for %.1f m beyond the end tile\n", x, y0, pieces_of(x, y0).c_str(), x, y0 - 1, pieces_of(x, y0 - 1).c_str(), x, y0 - 2,
+                            pieces_of(x, y0 - 2).c_str(), clear_s);
+                std::printf("    north end tile (%d, %d): %s | next (%d, %d): %s | then (%d, %d): %s | straight and alone for %.1f m beyond the end tile\n", x, y1, pieces_of(x, y1).c_str(), x, y1 + 1, pieces_of(x, y1 + 1).c_str(), x, y1 + 2,
+                            pieces_of(x, y1 + 2).c_str(), clear_n);
+                // And inside the station's own tiles: is the track straight from end to end?
+                double bent = 0.0;
+                for (const present::CentreLine& line : geo.lines)
+                    for (const present::RailSample& sm : line.samples)
+                        if (std::fabs(sm.pos.x - axis) < 1.2 && sm.pos.y > y0 * 8.0 && sm.pos.y < (y1 + 1) * 8.0 && std::fabs(sm.tangent.x) >= 0.02) bent = std::max(bent, std::min(sm.pos.y - y0 * 8.0, (y1 + 1) * 8.0 - sm.pos.y));
+                if (bent > 0.0) std::printf("    a curve reaches %.1f m into this track's own end tile\n", bent);
+            }
+        }
+        // Nothing may stand where a train runs.
+        int fouls = 0;
+        std::map<std::string, int> seated_far;
+        struct Being {
+            const char* kind; // cow, sheep, horse, duck
+            double x, y;
+            int herd;
+        };
+        std::vector<Being> beings;
+        std::vector<std::pair<double, double>> benches;
+        std::vector<std::pair<double, double>> carts;
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i)) continue;
+            const MapObject& o = m.objects.at(i);
+            const std::string& id = g.content->objects[o.type].id;
+            if (id == "prop_life_bench_a") benches.push_back({o.x_mm / 1000.0, o.y_mm / 1000.0});
+            if (id.rfind("prop_life_cart", 0) == 0 || id.rfind("prop_life_wagon", 0) == 0 || id == "prop_life_carriage" || id == "prop_life_plough") carts.push_back({o.x_mm / 1000.0, o.y_mm / 1000.0});
+        }
+        std::vector<char> reach(static_cast<std::size_t>(kW) * kH, 0); // tiles a walker can get to from a road
+        {
+            const auto walkable = [&](int x, int y) {
+                const Tile& t = m.tile(x, y);
+                if (static_cast<Ground>(t.ground) == Ground::Water || (t.flags & kTileBlocked) != 0) return false;
+                if (t.track != 0 && t.station == 0 && static_cast<Ground>(t.ground) == Ground::Gravel) return true; // a goods yard is walked across
+                if (t.track != 0 && !Gen::is_road(static_cast<Ground>(t.ground)) && (t.flags & (kTilePlatformA | kTilePlatformB)) == 0) return false; // the rails, except at a crossing or on a platform
+                return true;
+            };
+            std::vector<std::pair<int, int>> todo;
+            for (int y = 0; y < kH; ++y)
+                for (int x = 0; x < kW; ++x)
+                    if (Gen::is_hard(g.ground_at(x, y)) && walkable(x, y)) {
+                        reach[static_cast<std::size_t>(y) * kW + x] = 1;
+                        todo.push_back({x, y});
+                    }
+            while (!todo.empty()) {
+                const std::pair<int, int> at = todo.back();
+                todo.pop_back();
+                for (int e = 0; e < 4; ++e) {
+                    const int nx = at.first + kEdgeDx[e];
+                    const int ny = at.second + kEdgeDy[e];
+                    if (!m.has_tile(nx, ny) || reach[static_cast<std::size_t>(ny) * kW + nx] != 0 || !walkable(nx, ny)) continue;
+                    reach[static_cast<std::size_t>(ny) * kW + nx] = 1;
+                    todo.push_back({nx, ny});
+                }
+            }
+        }
+        std::printf("\nlife (for whoever sets it moving):\n");
+        int people = 0;
+        int cut_off = 0;
+        int on_platform2 = 0;
+        int in_yard = 0;
+        int inside = 0;
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i)) continue;
+            const MapObject& o = m.objects.at(i);
+            const ObjectType& type = g.content->objects[o.type];
+            const std::string& id = type.id;
+            const double x = o.x_mm / 1000.0;
+            const double y = o.y_mm / 1000.0;
+            const int tx = std::clamp(static_cast<int>(x / 8), 0, kW - 1);
+            const int ty = std::clamp(static_cast<int>(y / 8), 0, kH - 1);
+            if ((type.flags & (kObjBlocks | kObjEdge)) == 0) {
+                const bool belongs = id == "prop_rail_crossing_deck" || id == "prop_rail_buffer_stop" || id == "goods_shed_a" || id == "footbridge_a" || id.rfind("weir", 0) == 0;
+                const double need = type.height_m >= 3 ? 2.2 : 1.75; // a lamp or a tree needs more room than a churn
+                if (!belongs && m.tile(tx, ty).bridge == kAxisNone && g.tdist(x, y) < need) { // (what stands under a bridge is not in the way)
+                    std::fprintf(stderr, "mapgen: %s at %.1f, %.1f stands %.1f m from a track centre line\n", id.c_str(), x, y, g.tdist(x, y));
+                    ++fouls;
+                }
+            }
+            if ((type.flags & (kObjBlocks | kObjEdge | kObjOnWater)) == 0 && (m.tile(tx, ty).flags & kTileBlocked) != 0 && type.category != ObjCategory::Nature && id != "goods_shed_a" && id != "footbridge_a") {
+                std::printf("  INSIDE A BUILDING'S TILE: %s at (%.1f, %.1f)\n", id.c_str(), x, y);
+                ++inside;
+            }
+            if (id.rfind("person_", 0) == 0) {
+                ++people;
+                if (reach[static_cast<std::size_t>(ty) * kW + tx] == 0) {
+                    std::printf("  CUT OFF: %s at (%.0f, %.0f): no way there on foot from any road\n", id.c_str(), x, y);
+                    ++cut_off;
+                }
+                if (tx == 21 && ty >= 12 && ty <= 23) ++on_platform2;
+                if (m.tile(tx, ty).track != 0 && m.tile(tx, ty).station == 0 && g.ground_at(tx, ty) == Ground::Gravel) ++in_yard;
+                if (id.rfind("person_seated", 0) == 0) {
+                    double best = 99.0;
+                    for (const auto& b : benches) best = std::min(best, std::hypot(b.first - x, b.second - y));
+                    if (best > 0.6) std::printf("  OFF ITS BENCH: %s at (%.1f, %.1f), %.1f m from the nearest bench\n", id.c_str(), x, y, best);
+                }
+            }
+            if (id.rfind("animal_", 0) == 0) beings.push_back({id.find("cow") != std::string::npos ? "cows" : (id.find("sheep") != std::string::npos ? "sheep" : (id.find("horse") != std::string::npos ? "horses" : "ducks")), x, y, -1});
+        }
+        std::printf("  %d free-standing things stand inside a building's own tile\n", inside);
+        std::printf("  %d people; %d cut off; %d stand on platform 2, which a walker reaches only over the footbridge at (176, 172) or across the rails;\n  %d stand in the goods yard on tiles that carry a siding (gravel with track: walked across)\n", people, cut_off, on_platform2, in_yard);
+        // Herds: animals of one kind within 24 m of each other.
+        int herds = 0;
+        for (std::size_t i = 0; i < beings.size(); ++i) {
+            if (beings[i].herd >= 0) continue;
+            beings[i].herd = herds;
+            std::vector<std::size_t> todo = {i};
+            while (!todo.empty()) {
+                const std::size_t at = todo.back();
+                todo.pop_back();
+                for (std::size_t j = 0; j < beings.size(); ++j)
+                    if (beings[j].herd < 0 && beings[j].kind == beings[i].kind && std::hypot(beings[j].x - beings[at].x, beings[j].y - beings[at].y) < 24.0) {
+                        beings[j].herd = herds;
+                        todo.push_back(j);
+                    }
+            }
+            ++herds;
+        }
+        for (int h = 0; h < herds; ++h) {
+            std::map<int, int> parcels_in;
+            std::map<std::string, int> grounds;
+            int n = 0;
+            int harnessed = 0;
+            int afloat = 0;
+            double cx = 0;
+            double cy = 0;
+            const char* kind = "";
+            for (const Being& b : beings) {
+                if (b.herd != h) continue;
+                kind = b.kind;
+                ++n;
+                cx += b.x;
+                cy += b.y;
+                const int tx = std::clamp(static_cast<int>(b.x / 8), 0, kW - 1);
+                const int ty = std::clamp(static_cast<int>(b.y / 8), 0, kH - 1);
+                bool by_cart = false;
+                for (const auto& c : carts) by_cart = by_cart || std::hypot(c.first - b.x, c.second - b.y) < 3.6;
+                if (by_cart) {
+                    ++harnessed;
+                    continue;
+                }
+                if (g.ground_at(tx, ty) == Ground::Water) ++afloat;
+                ++parcels_in[g.fid[tx][ty]];
+                ++grounds[ground_name(g.ground_at(tx, ty))];
+            }
+            std::string where;
+            bool trouble = false;
+            for (const auto& kv : parcels_in) {
+                const auto enc = g.enclosed.find(kv.first);
+                where += (where.empty() ? "" : "; ") + std::to_string(kv.second) + (kv.first == 0 ? " on open ground (no parcel)" : " in parcel " + std::to_string(kv.first) + (enc != g.enclosed.end() ? std::string(", ringed with ") + enc->second : ", NOT RINGED"));
+                if (std::strcmp(kind, "ducks") != 0 && (kv.first == 0 || enc == g.enclosed.end())) trouble = true;
+            }
+            if (parcels_in.size() > 1 && std::strcmp(kind, "ducks") != 0) trouble = true;
+            std::string on;
+            for (const auto& kv : grounds) on += (on.empty() ? "" : ", ") + std::to_string(kv.second) + " " + kv.first;
+            std::printf("  %s%d %s round (%.0f, %.0f): %s%s%s%s\n", trouble ? "LOOK: " : "", n, kind, cx / n, cy / n, where.c_str(), harnessed > 0 ? (std::string(where.empty() ? "" : "; ") + std::to_string(harnessed) + " in the shafts of a cart or at a plough").c_str() : "",
+                        on.empty() ? "" : (" [" + on + "]").c_str(), std::strcmp(kind, "ducks") == 0 ? (std::string("; ") + std::to_string(afloat) + " on water").c_str() : "");
+        }
+        // How each stocked parcel is closed: its ring by tile edges, and where the ring is open.
+        {
+            std::map<int, int> stocked;
+            for (const Being& b : beings) {
+                const int id = g.fid[std::clamp(static_cast<int>(b.x / 8), 0, kW - 1)][std::clamp(static_cast<int>(b.y / 8), 0, kH - 1)];
+                bool by_cart = false;
+                for (const auto& c : carts) by_cart = by_cart || std::hypot(c.first - b.x, c.second - b.y) < 3.6;
+                if (id != 0 && !by_cart && std::strcmp(b.kind, "ducks") != 0) ++stocked[id];
+            }
+            for (const auto& kv : stocked) {
+                int ring = 0;
+                int laid = 0;
+                int to_water = 0;
+                int to_rail = 0;
+                int to_road = 0;
+                int other = 0;
+                int at_edge = 0;
+                for (int y = 0; y < kH; ++y)
+                    for (int x = 0; x < kW; ++x) {
+                        if (g.fid[x][y] != kv.first) continue;
+                        for (int e = 0; e < 4; ++e) {
+                            const int nx = x + kEdgeDx[e];
+                            const int ny = y + kEdgeDy[e];
+                            if (m.has_tile(nx, ny) && g.fid[nx][ny] == kv.first) continue;
+                            ++ring;
+                            if (g.bedge.count({x * 2 + 1 + kEdgeDx[e], y * 2 + 1 + kEdgeDy[e]}) != 0) ++laid;
+                            else if (!m.has_tile(nx, ny)) ++at_edge;
+                            else if (g.ground_at(nx, ny) == Ground::Water) ++to_water;
+                            else if (m.tile(nx, ny).track != 0 || g.tdist((x * 2 + 1 + kEdgeDx[e]) * 4.0, (y * 2 + 1 + kEdgeDy[e]) * 4.0) < 5.5) ++to_rail;
+                            else if (Gen::is_hard(g.ground_at(nx, ny))) ++to_road;
+                            else ++other;
+                        }
+                    }
+                const auto enc = g.enclosed.find(kv.first);
+                std::printf("  parcel %d (%d head, %s): ring of %d tile edges, %d fenced, open: %d to water, %d to the railway (the engine's lineside fence), %d to a road or yard, %d at the map's edge, %d other\n", kv.first, kv.second,
+                            enc != g.enclosed.end() ? enc->second : "no ring fence", ring, laid, to_water, to_rail, to_road, at_edge, other);
+            }
+            std::printf("  (about 6 in 100 fenced lengths are left out as gaps, and hedges and walls have gates: see lay_boundaries)\n");
+        }
+        g.failures += fouls + inside; // a map with something on the rails or inside a house is not written
+    }
+
     if (g.failures != 0) {
         std::fprintf(stderr, "mapgen: %d problems; nothing written\n", g.failures);
         return 1;
     }
 
-    // ---- 16. Write it, and prove the file gives back the same world ------------------------
+    // ---- 17. Write it, and prove the file gives back the same world ------------------------
     std::string text;
     map_save_text(g.w, text);
     World check;
@@ -2277,7 +2621,7 @@ int main(int argc, char** argv) {
     std::printf("  %-26s %4d\ntrack pieces: %d (loop: %zu), parcels: %d\n", "total", total, pieces, loop.tiles.size(), g.parcels);
     std::printf("boundaries: %d edges asked for; the laid lengths stray %.2f m from them on average, %.2f m at most\n", static_cast<int>(g.bedge.size()), g.stray_sum / std::max(1, g.stray_n), g.stray_max);
 
-    // ---- 17. Run it: the lap, the speeds, and when the express is where ----------------------
+    // ---- 18. Run it: the lap, the speeds, and when the express is where ----------------------
     // (for docs/core/hollowbrook.md and the director's shot list)
     {
         struct Mark {

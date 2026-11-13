@@ -80,7 +80,8 @@ placement; it takes those whose asset has vertex animation and leaves the rest s
 | Log | every 5 s: how many alive, walking, out of sight, the cost of its three parts per frame, and where a cart, a footbridge crossing or a flock is to be seen |
 | Fixture | `Tools/Life/vat_test_bake.py` bakes a crude walk onto any static figure in the contract's format (never art; import it with `WB_EXTRA_EXPORT`) |
 
-Cost at the default game camera on Hollowbrook (440 alive from 39 meshes, 2560 x 1440, editor
+Cost at the default game camera on Hollowbrook (measured with 440 alive from 39 meshes; the map now
+has 506 from 37: 2560 x 1440, editor
 binary, Blender jobs on the same machine, 13 November): game thread 0.25 to 0.4 ms a frame by its
 own timers (steps 0.08 to 0.2, poses 0.05, handing the instances over 0.1) and 3.3 to 3.6 ms
 against 3.3 for the whole frame with `-nolife`; GPU 15.3 ms against 15.1 (median), shadows

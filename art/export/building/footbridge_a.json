@@ -62,7 +62,7 @@
   "coverage": 0.423,
   "area_m2": 322.35,
   "borrowed_faces": 0,
-  "seconds": 5.1,
+  "seconds": 4.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -89,5 +89,19 @@
   "platform_back_x": 4.0,
   "platform_width": 2.45
  },
+ "track_openings": [
+  {
+   "min": [
+    -5.55,
+    -100.0,
+    -1.0
+   ],
+   "max": [
+    5.55,
+    100.0,
+    5.26
+   ]
+  }
+ ],
  "age": 0.5
 }

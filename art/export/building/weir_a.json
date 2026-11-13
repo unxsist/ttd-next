@@ -12,7 +12,7 @@
   "max": [
    4.0,
    0.4419,
-   -0.003
+   -0.0311
   ]
  },
  "parts": [],
@@ -55,7 +55,7 @@
   "coverage": 0.769,
   "area_m2": 206.65,
   "borrowed_faces": 0,
-  "seconds": 10.6,
+  "seconds": 5.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -71,7 +71,7 @@
    0.299,
    0.041,
    0.153,
-   0.609
+   0.608
   ]
  },
  "water": {
@@ -91,6 +91,9 @@
   "fall_toward": "-Y",
   "apron_end_y": -8.6,
   "body_bottom_z": -4.0,
+  "lip_z": -0.14,
+  "toe_z": -1.28,
+  "dish_m": 0.055,
   "flow": {
    "slot": "m_cobble_wet",
    "uv_set": 0,
@@ -99,7 +102,11 @@
    "u_per_m": 0.5,
    "note": "On m_cobble_wet UV0 is the flow: U runs across the weir, V runs down the slope from 0 at the crest's lip to 2 at the toe (flow01 = V / 2). Pan the sheet and the foam along +V."
   },
-  "note": "The whole glacis is wet now (it was three steps): slot m_cobble_wet is the slope the sheet runs down, m_ashlar_wet is the sill it comes over (top about 5 cm under the upper water, sagging up to 7 cm more, so the sheet is thicker in places), the rough toe stones where it boils (their tops between 0.3 m under and just at the lower water) and the sluice floor. Treat every slot ending in _wet as under water."
+  "note": "The whole glacis is wet now (it was three steps): slot m_cobble_wet is the slope the sheet runs down, m_ashlar_wet is the sill it comes over (top about 5 cm under the upper water, sagging up to 7 cm more, so the sheet is thicker in places), the rough toe stones where it boils (their tops between 0.3 m under and just at the lower water) and the sluice floor. Treat every slot ending in _wet as under water.",
+  "run_x": [
+   -4.0,
+   4.0
+  ]
  },
  "age": 0.8,
  "module_m": 8.0,

@@ -420,9 +420,13 @@ A masonry mill weir of about 1860. Category `building`, `ground = False`.
   4; the **toe**, a line of rough set stones whose tops lie between 0.3 m under and just at the
   lower water, and a rubble apron thinning out under the lower water to y = -8.6. The body
   reaches z = -4.0.
-- The ends' wing walls are battered rubble walls that rise out of the pond bank (y = +4.0), stand
-  1.25 m above the upper water by the pond, come down with the fall to 0.35 m, and sink into the
-  river bank at y = -7.8: the banks they are made for stand one metre above each water.
+- The ends' wing walls are battered rubble walls that stand 1.25 m above the upper water by the
+  pond and come down with the fall to 0.35 m: the banks they are made for stand one metre above
+  each water. **At both ends (y = +4.0 and y = -7.8) the wall returns square into the bank**: it
+  runs on to x = 6.6 (2.6 m beyond the slot's edge, on the bank side) and sinks into the ground,
+  and the pocket behind the wall, between the returns, is made ground (slot `m_earth`) up to the
+  copings. So the mesh of an end reaches 2.6 m outside its 8 m slot on the bank side, and no
+  water lies behind the wall whether the tile under the end is land or water at either level.
   `weir_end_a` also carries a bar of silt and shingle along the bank below the wall (to
   y = -13) and a stranded bough; `weir_end_a_m` carries the sluice.
 - **Wet slots.** `m_cobble_wet` is the glacis, the slope the sheet runs down; `m_ashlar_wet` is
@@ -434,8 +438,9 @@ A masonry mill weir of about 1860. Category `building`, `ground = False`.
   `flow.v_at_toe`, `flow.u_per_m`) with `wet_slot`, `wet_slots`, `upper_z`, `lower_z`,
   `crest_y`, `lip_y`, `toe_y`, `fall_toward`, `apron_end_y` and `body_bottom_z`.
 
-- **Optional keys in the `water` block that the engine reads when they are there** (it uses the
-  numbers of this section, written into `WbRailWeir.cpp`, until they are): `lip_z` (the top of
+- **Optional keys in the `water` block that the engine reads when they are there** (all three
+  sidecars carry them since 13 November; until then the engine used the numbers of this
+  section, written into `WbRailWeir.cpp`): `lip_z` (the top of
   the glacis at the lip, -0.14 here: a step below the sill), `toe_z` (the glacis's toe, -1.28),
   `dish_m` (how far the glacis is dished below a straight line from lip to toe, 0.055), and
   `run_x`: `[a, b]`, the stretch of the slot's X the water runs over. A plain slot is
@@ -455,10 +460,10 @@ throughout its bounds, so **a structure a track passes through or under must say
 "track_openings": [ { "min": [-5.55, -100, -1.0], "max": [5.55, 100, 5.26] } ]
 ```
 
-One box per way through, in the asset's own space (metres), generous along the track. Wanted
-on `footbridge_a` (the box above: between the platform faces, under the girders) and on
-`goods_shed_a` (`min` [-1.52, -100, -1.0], `max` [1.55, 100, 5.27]: through the doors, beside
-the inside platform); until they carry it, those two boxes are in the engine's code. Bridge
+One box per way through, in the asset's own space (metres), generous along the track.
+`footbridge_a` carries the box above (between the platform faces, under the girders) and
+`goods_shed_a` carries `min` [-1.52, -100, -1.0], `max` [1.55, 100, 5.27] (through the doors,
+beside the inside platform), both since 13 November; the copies in the engine's code can go. Bridge
 kit spans and abutments need none **as long as nothing of them stands nearer the centre line
 than 2.2 m above z = 0** (their deck is taken to be 4.4 m clear), and a portal's `opening`
 block (`min_width`, `crown_z`) is read as it is. Boxes an asset lists replace those defaults.
@@ -466,15 +471,15 @@ block (`min_width`, `crown_z`) is read as it is. Boxes an asset lists replace th
 A gauge box is 1 m long and must lie inside one box, so where the way narrows give two boxes
 that overlap by a metre along the track.
 
-**`bridge_arch_abutment` breaks the 4.4 m.** Its walls stand 4.4 m apart (4.28 m between the
-copings), but the caps of the pillars that end them (y 5.35 to 6.61, z 1.45 to 1.65 and the
-pyramid above) are 1.2 m square and reach in to x = +-1.768: 3.54 m between them, at the height
-of a coach's solebar. On Hollowbrook the express passes the south abutment's west cap with
-0.1 m or less to spare, and it reads as rubbing. Either the caps come back to the copings' line
-(nothing nearer than 2.14 m: then no box is needed), or the sidecar says what is there:
-`"track_openings": [{"min": [-2.2, -100, -0.05], "max": [2.2, 5.35, 100]}, {"min": [-1.768, 4.35, -0.05], "max": [1.768, 100, 100]}]`.
-Until then those two boxes are in the engine's code. The girder and the tall viaduct's
-abutments keep the 4.4 m (measured on the exported meshes, 13 November).
+**Every span and abutment of the three bridge kits keeps the full 4.4 m** (since 13 November,
+): nothing of them stands nearer the centre line than 2.200 m above the deck, measured on
+the exported meshes (arch kit 4.400 m, tall viaduct 4.402 m, girders 4.406 m), and each carries
+`"track_openings": [{"min": [-2.2, -100, -0.05], "max": [2.2, 100, 100]}]` and
+`bridge_kit.clear_width_m`. The generator refuses to export a piece that breaks it.
+`bridge_arch_abutment` did break it at first (its pillar caps reached in to 1.768 m and the
+express rubbed): the pillars now stand wholly outside the way through, wider than the wall only
+outward and along the track; parapet copings no longer oversail on the track side; the ivy is
+kept off it. The two boxes for it in the engine's code can go.
 
 ### The stone road bridge: `bridge_road_stone_a`
 

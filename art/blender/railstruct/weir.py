@@ -44,9 +44,10 @@ WOOD_WET = (0.105, 0.088, 0.066)
 OAK = (0.24, 0.20, 0.155)
 FERN = (0.060, 0.115, 0.040)
 WALL_UP, WALL_LOW = 1.25, 0.35        # the wing wall's top above the upper water: by the pond, and below the fall
-Y_UP, Y_DN = 4.0, -7.8                # where the wing wall has died into the bank
+Y_UP, Y_DN = 4.0, -7.8                # where the wing wall turns into the bank
+U_BANK, TR = 6.6, 0.70                # its returns and the made ground behind it run 2.6 m beyond the slot's edge; a return's thickness
 WATER = dict(wet_slot=GLACIS, wet_slots=[GLACIS, WET], upper_z=UP, lower_z=LOW, crest_y=[SILL_Y0, SILL_Y1], lip_y=SILL_Y0, toe_y=TOE_Y, fall_toward="-Y",
-             apron_end_y=APRON_END, body_bottom_z=BED,
+             apron_end_y=APRON_END, body_bottom_z=BED, lip_z=-0.14, toe_z=TOE_Z, dish_m=0.055,
              flow=dict(slot=GLACIS, uv_set=0, v_at_lip=0.0, v_at_toe=FLOW_V_TOE, u_per_m=1.0 / FLOW_U_M,
                        note="On m_cobble_wet UV0 is the flow: U runs across the weir, V runs down the slope from 0 at the crest's lip to 2 at the toe "
                             "(flow01 = V / 2). Pan the sheet and the foam along +V."),
@@ -90,7 +91,8 @@ def weir_run(g, u0, u1, s=1):
         lifted = g.rng.random() < 0.2
         a = math.radians(g.rng.uniform(-0.5, 0.5) + (g.rng.choice((-1, 1)) * g.rng.uniform(1.0, 1.8) if lifted else 0.0))
         b = math.radians(g.rng.uniform(-0.8, 0.8) + (g.rng.uniform(1.5, 2.6) if lifted else 0.0))
-        top = UP - 0.045 - sag(xm) + (0.03 if lifted else 0.0)
+        rise = half * abs(math.sin(a)) + SILL_Y1 * abs(math.sin(b))          # how far its highest corner stands above its middle
+        top = min(UP - 0.045 - sag(xm) + (0.03 if lifted else 0.0), UP - 0.03 - rise)   # a lifted stone still lies 3 cm under the pond
         xd, yd = (math.cos(a), 0.0, math.sin(a)), (0.0, math.cos(b), math.sin(b))
         zd = (-math.sin(a) * math.cos(b), -math.cos(a) * math.sin(b), math.cos(a) * math.cos(b))
         with g.at(M=rs.frame_axes((xm, 0.0, top), xd, yd, zd)):
@@ -165,31 +167,64 @@ def limb(g, p0, p1, r0, r1, tint=WOOD_WET, seg=7, kinks=3, bend=0.10):
 
 
 def fern(g, root, n, fronds=8, L=0.42, tint=FERN):
-    """A fern rooted in a joint: fronds that leave the wall along n, arch and droop. Slot foliage_weeds, alpha = sway."""
+    """A fern rooted in a joint. Each frond is a thin stalk that leaves the wall along n, arches and droops, with a row
+    of leaflets down each side, longest a third of the way out and each its own little blade at its own angle: a real
+    frond's comb, not a cut-out. Slot foliage_weeds; vertex alpha is the sway (0 at the root)."""
     root, n = np.asarray(root, float), np.asarray(n, float)
     n = n / np.linalg.norm(n)
     up = np.array((0.0, 0.0, 1.0))
     side = np.cross(n, up)
     side /= np.linalg.norm(side)
-    V, F, Al = [], [], []
+
+    def unit(v):
+        return v / max(np.linalg.norm(v), 1e-9)
+
     for _ in range(fronds):
-        a = math.radians(g.rng.uniform(-75, 75))
-        d = n * math.cos(a) + side * math.sin(a)
+        a = math.radians(g.rng.uniform(-72, 72))
+        d = unit(n * math.cos(a) + side * math.sin(a))
         ln = L * g.rng.uniform(0.6, 1.25)
-        lift = g.rng.uniform(0.35, 0.75)
-        across = np.cross(d, up)
-        across /= np.linalg.norm(across)
-        i0 = len(V)
-        k = 6
+        lift = g.rng.uniform(0.35, 0.8)
+        across = unit(np.cross(d, up))
+
+        def P(t):
+            return root + d * ln * t * (1 - 0.15 * t) + up * ln * (lift * t - 1.05 * t * t)
+
+        # the stalk: a three-sided rod, tapering
+        k = 7
+        V, F, Al = [], [], []
         for j in range(k + 1):
             t = j / k
-            p = root + d * ln * t * (1 - 0.15 * t) + up * ln * (lift * t - 1.05 * t * t)
-            w = 0.16 * ln * math.sin(math.pi * (0.06 + 0.94 * t)) ** 0.8
-            V += [tuple(p - across * w), tuple(p + across * w)]
+            tan = unit(P(t + 0.02) - P(t - 0.02))
+            nf = unit(np.cross(tan, across))
+            r = 0.0042 * (1 - 0.78 * t)
+            V += [tuple(P(t) + (across * math.cos(q) + nf * math.sin(q)) * r) for q in (0.0, 2.094, 4.189)]
         for j in range(k):
-            F.append((i0 + 2 * j, i0 + 2 * j + 1, i0 + 2 * j + 3, i0 + 2 * j + 2))
-            Al.append((j / k, j / k, (j + 1) / k, (j + 1) / k))
-    g.add("foliage_weeds", V, F, g.jit(tint, 0.25, 0.12), alpha=Al)
+            for q in range(3):
+                F.append((3 * j + q, 3 * j + (q + 1) % 3, 3 * j + 3 + (q + 1) % 3, 3 * j + 3 + q))
+                Al.append((j / k, j / k, (j + 1) / k, (j + 1) / k))
+        g.add("foliage_weeds", V, F, g.jit((0.085, 0.085, 0.035), 0.2), alpha=Al)
+        # the leaflets
+        V, F, Al = [], [], []
+        m = max(7, int(ln / 0.027))
+        for q in range(m):
+            t = 0.10 + 0.90 * (q + 0.5) / m
+            p = P(t)
+            tan = unit(P(t + 0.02) - P(t - 0.02))
+            nf = unit(np.cross(tan, across))
+            if nf[2] < 0:
+                nf = -nf
+            lp = 0.31 * ln * math.sin(math.pi * (0.10 + 0.90 * t)) ** 0.75 * g.rng.uniform(0.85, 1.1)
+            wp = max(0.007, 0.21 * lp)
+            for sd in (-1, 1):
+                fwd = math.radians(g.rng.uniform(10, 30))
+                dp = unit(across * sd * math.cos(fwd) + tan * math.sin(fwd) + nf * g.rng.uniform(-0.30, 0.08))
+                wv = unit(np.cross(dp, nf)) * wp / 2
+                b_ = p + dp * 0.002
+                i0 = len(V)
+                V += [tuple(b_), tuple(b_ + dp * 0.42 * lp + wv), tuple(b_ + dp * lp), tuple(b_ + dp * 0.42 * lp - wv)]
+                F.append((i0, i0 + 1, i0 + 2, i0 + 3))
+                Al.append((t, t, min(1.0, t + 0.1), t))
+        g.add("foliage_weeds", V, F, g.jit(tint, 0.25, 0.12), alpha=Al)
 
 
 def build_weir(seed=91):
@@ -221,11 +256,20 @@ def _wall_top(y):
     return WALL_LOW - 0.62 * _smooth((-5.5 - y) / (-5.5 - Y_DN))
 
 
+def fill_z(u, y, u_back):
+    """The made ground behind a wing wall: up to the copings' underside at the wall, falling a little to the slot's edge
+    (x = 4), then sinking under the bank."""
+    return (_wall_top(y) - 0.05 - 0.16 * _smooth((u - u_back) / max(4.0 - u_back, 0.1)) - 0.60 * _smooth((u - 3.6) / (U_BANK - 3.6))
+            + 0.02 * math.sin(2.3 * u + 1.1 * y) * math.sin(1.7 * y + 0.5))
+
+
 def wing_wall(g, u_w, s, T=0.78, keep=(1e9, -1e9)):
     """The wing wall on the s * X side, its water face at u_w (battered: it leans back into the bank as it rises):
     coursed rubble, coping stones each laid to the wall's own line and some since shifted, one fallen behind; ferns in
-    the joints above each water, grass along the top. keep = (y0, y1): a stretch whose copings must stay true (the
-    sluice's bridge lands on them)."""
+    the joints above each water, grass along the top. At both ends the wall RETURNS into the bank: it turns square,
+    runs 2.6 m beyond the slot's edge (to x = s * U_BANK) and sinks into the ground, and the pocket behind it is made
+    ground up to the copings, so no water lies behind the wall whatever the tile under it is.
+    keep = (y0, y1): a stretch whose copings must stay true (the sluice's bridge lands on them)."""
     def uf(z):
         return u_w + 0.045 * z
 
@@ -237,15 +281,53 @@ def wing_wall(g, u_w, s, T=0.78, keep=(1e9, -1e9)):
             zz = [[BED + (_wall_top(y) - BED) * (j + d) / nz for d in (0, 1)] for y in (y0, y1)]
             g.poly(RUB, [(s * uf(zz[0][0]), y0, zz[0][0]), (s * uf(zz[1][0]), y1, zz[1][0]), (s * uf(zz[1][1]), y1, zz[1][1]), (s * uf(zz[0][1]), y0, zz[0][1])], (-s, 0, 0), RUB_T)
             g.poly(RUB, [(s * (u_w + T), y0, zz[0][0]), (s * (u_w + T), y1, zz[1][0]), (s * (u_w + T), y1, zz[1][1]), (s * (u_w + T), y0, zz[0][1])], (s, 0, 0), RUB_T)
+        t0, t1 = _wall_top(y0), _wall_top(y1)                # the wall's own top, where a coping has gone
+        g.poly(RUB, [(s * uf(t0), y0, t0), (s * (u_w + T), y0, t0), (s * (u_w + T), y1, t1), (s * uf(t1), y1, t1)], (0, 0, 1), RUB_T)
+    def ret_top(u, yy):                       # a return's top: the wall's height at that end, sinking into the bank
+        return _wall_top(yy) - 0.60 * _smooth((u - 3.6) / (U_BANK - 3.6))
+
+    us = [u_w + T + (U_BANK - u_w - T) * i / 10 for i in range(11)]
     for yy, ny in ((Y_UP, 1), (Y_DN, -1)):
         zt = _wall_top(yy)
-        g.poly(RUB, [(s * uf(BED), yy, BED), (s * (u_w + T), yy, BED), (s * (u_w + T), yy, zt), (s * uf(zt), yy, zt)], (0, ny, 0), RUB_T)
+        for j in range(nz):                   # the wall's own end
+            za, zb_ = BED + (zt - BED) * j / nz, BED + (zt - BED) * (j + 1) / nz
+            g.poly(RUB, [(s * uf(za), yy, za), (s * (u_w + T), yy, za), (s * (u_w + T), yy, zb_), (s * uf(zb_), yy, zb_)], (0, ny, 0), RUB_T)
+        yi = yy - ny * TR
+        for i in range(10):                   # the return: its face toward the water, and the top of its face toward the made ground
+            u0, u1 = us[i], us[i + 1]
+            for j in range(nz):
+                zz = [[BED + (ret_top(u, yy) - BED) * (j + d) / nz for d in (0, 1)] for u in (u0, u1)]
+                g.poly(RUB, [(s * u0, yy, zz[0][0]), (s * u1, yy, zz[1][0]), (s * u1, yy, zz[1][1]), (s * u0, yy, zz[0][1])], (0, ny, 0), RUB_T)
+            g.poly(RUB, [(s * u0, yi, ret_top(u0, yy) - 0.7), (s * u1, yi, ret_top(u1, yy) - 0.7), (s * u1, yi, ret_top(u1, yy)), (s * u0, yi, ret_top(u0, yy))], (0, -ny, 0), RUB_T)
+        zt = ret_top(U_BANK, yy)
+        g.poly(RUB, [(s * U_BANK, yy, BED), (s * U_BANK, yi, BED), (s * U_BANK, yi, zt), (s * U_BANK, yy, zt)], (s, 0, 0), RUB_T)
+        u = u_w + T + 0.04                    # its copings
+        while u < U_BANK - 0.25:
+            u1 = min(u + g.rng.uniform(0.46, 0.82), U_BANK)
+            thick = g.rng.uniform(0.19, 0.27)
+            z0, z1 = ret_top(u, yy), ret_top(u1, yy)
+            th = math.atan2(z1 - z0, u1 - u)
+            moved = g.rng.random() < 0.3
+            xd = (0.0, -float(s), 0.0)
+            yd = (s * math.cos(th), 0.0, math.sin(th))
+            with g.at(M=rs.frame_axes((s * u, yy - ny * TR / 2 + (g.rng.uniform(-0.05, 0.05) if moved else 0.0), z0 + (g.rng.uniform(0.0, 0.03) if moved else 0.0)),
+                                      xd, yd, tuple(np.cross(xd, yd)))):
+                w2 = TR / 2 + g.rng.uniform(0.03, 0.08)
+                g.box(S_, (-w2, 0.006, -0.012), (w2, math.hypot(u1 - u, z1 - z0) - 0.006, thick), ch=g.rng.uniform(0.04, 0.075), tint=STONE, jit=0.16)
+            u = u1
+    # the made ground behind the wall, between the returns
+    ub = u_w + T - 0.05
+    nu, nyy = 16, 36
+    Vf = [(s * (ub + (U_BANK - ub) * i / nu), (Y_DN + 0.2) + (Y_UP - Y_DN - 0.4) * j / nyy,
+           fill_z(ub + (U_BANK - ub) * i / nu, (Y_DN + 0.2) + (Y_UP - Y_DN - 0.4) * j / nyy, u_w + T)) for i in range(nu + 1) for j in range(nyy + 1)]
+    Ff = [(i * (nyy + 1) + j, (i + 1) * (nyy + 1) + j, (i + 1) * (nyy + 1) + j + 1, i * (nyy + 1) + j + 1) for i in range(nu) for j in range(nyy)]
+    g.add("m_earth", Vf, Ff if s > 0 else [f[::-1] for f in Ff], (0.80, 0.78, 0.74), smooth=True)
     # the copings
-    y = Y_DN + 0.12
+    y = Y_DN - 0.02
     gone = False
-    while y < Y_UP - 0.5:
+    while y < Y_UP - 0.3:
         ln = g.rng.uniform(0.46, 0.82)
-        y1 = min(y + ln, Y_UP - 0.1)
+        y1 = min(y + ln, Y_UP + 0.02)
         thick = g.rng.uniform(0.19, 0.27)
         true = keep[0] - 0.3 <= y <= keep[1] + 0.3 or keep[0] - 0.3 <= y1 <= keep[1] + 0.3
         z0, z1 = _wall_top(y), _wall_top(y1)
@@ -261,7 +343,7 @@ def wing_wall(g, u_w, s, T=0.78, keep=(1e9, -1e9)):
         if (not true) and (not gone) and -5.2 < y < -3.3:        # one has gone: it lies behind the wall where it fell
             gone = True
             c5, s5 = math.cos(0.5), math.sin(0.5)
-            with g.at(M=rs.frame_axes((s * (u_w + T + 0.55), y + 0.2, z0 - 0.30), (c5, s5, 0.0), (-s5, c5, 0.0), (0.0, 0.0, 1.0))):
+            with g.at(M=rs.frame_axes((s * (u_w + T + 0.62), y + 0.2, fill_z(u_w + T + 0.62, y + 0.4, u_w + T) - 0.03), (c5, s5, 0.0), (-s5, c5, 0.0), (0.0, 0.0, 1.0))):
                 g.box(S_, (-0.44, 0.0, 0.0), (0.44, y1 - y - 0.01, thick), ch=0.05, tint=STONE, jit=0.14)
         else:
             with g.at(M=rs.frame_axes((s * (uc + off), y, z0 + lift), xd, yd, zd)):
@@ -275,7 +357,7 @@ def wing_wall(g, u_w, s, T=0.78, keep=(1e9, -1e9)):
             if zz < _wall_top(yy) - 0.12 and not (keep[0] - 0.4 < yy < keep[1] + 0.4 and zz > 0.6):
                 fern(g, (s * (uf(zz) - 0.01), yy, zz), (-s, 0.0, 0.25), fronds=g.rng.randrange(6, 10), L=g.rng.uniform(0.3, 0.5))
     with g.at((s * (u_w + T), 0.0, 0.0), n=(s, 0, 0)):
-        rs.weeds(g, -2.4 if s > 0 else -3.4, 3.4 if s > 0 else 2.4, n=12, z=WALL_UP + 0.14, h=0.24, tint=(0.085, 0.115, 0.050))
+        rs.weeds(g, -0.3 if s > 0 else -2.5, 2.5 if s > 0 else 0.3, n=14, z=WALL_UP - 0.08, h=0.26, reach=0.6, tint=(0.085, 0.115, 0.050))     # on the made ground, along the wall's back
 
 
 def silt_bar(g, s, c=(0.95, -8.9), ru=2.7, ry=3.9):
@@ -469,12 +551,12 @@ NOTE = (" Crest along X, the water falls toward -Y; origin on the crest line at 
         "toe, sluice floor); see the sidecar's `water` block. Vertex colour RGB is tint and must multiply base colour.")
 
 
-def _one(g, asset_id, notes, export=True, extra=None):
+def _one(g, asset_id, notes, export=True, extra=None, run_x=(-4.0, 4.0)):
     rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect", "floating"))
     ob = rs.finish(g, asset_id, shade=weir_shade())
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + NOTE, ground=False, extra=dict(water=WATER, age=0.8, **(extra or {})), wmask_ground_z=None)
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + NOTE, ground=False, extra=dict(water=dict(WATER, run_x=list(run_x)), age=0.8, **(extra or {})), wmask_ground_z=None)
     return ob
 
 
@@ -484,13 +566,17 @@ def main():
     _one(build_weir(), "weir_a", "The mill weir, one 8 m module (x = -4 .. 4) that chains: a worn stone sill, a dished glacis of pitched setts 4.6 m long at about 1 in 4, "
          "a toe of rough set stones and a rubble apron under the lower water to y = -8.6.", export=ex, extra=dict(module_m=8.0, chains_along="X"))
     lib.reset()
-    _one(build_end(92, 1, False), "weir_end_a", "The weir's +X end against the bank, an 8 m slot: the weir runs on to x = +1.2, then a battered rubble wing wall that rises out of "
-         "the pond bank (top 1.25 m over the upper water), comes down with the fall (0.35 m) and sinks into the river bank at y = -7.8; copings shifted, one fallen, ferns in "
-         "the joints. Below it a bar of silt and shingle along the bank, just out of the lower water (to y = -13), and a bough across the sill.", export=ex, extra=dict(module_m=8.0, bank="+X"))
+    back = (" At both ends (y = +4.0 and y = -7.8) the wall returns square into the bank, running 2.6 m beyond the slot's edge and sinking into the ground, and the pocket "
+            "behind it is made ground (slot m_earth) up to the copings: the mesh therefore reaches 2.6 m outside its 8 m slot on the bank side, and no water lies behind the "
+            "wall whether the tile under it is land or water.")
+    _one(build_end(92, 1, False), "weir_end_a", "The weir's +X end against the bank, an 8 m slot: the weir runs on to x = +1.2, then a battered rubble wing wall that stands "
+         "1.25 m over the upper water by the pond and comes down with the fall to 0.35 m; copings shifted, one fallen, ferns in the joints. Below it a bar of silt and "
+         "shingle along the bank, just out of the lower water (to y = -13), and a bough across the sill." + back, export=ex, extra=dict(module_m=8.0, bank="+X"),
+         run_x=(-4.0, 1.15))
     lib.reset()
     _one(build_end(93, -1, True), "weir_end_a_m", "The weir's -X end against the bank, with the mill's sluice in it: a pier, a 1.1 m channel with its oak gate down, the rack "
-         "and hand wheel on an oak frame, a plank bridge; the same rubble wing wall. (Not an exact mirror of weir_end_a: the sluice is here, the silt bar and the bough there.)",
-         export=ex, extra=dict(module_m=8.0, bank="-X", sluice=True))
+         "and hand wheel on an oak frame, a plank bridge; the same rubble wing wall. (Not an exact mirror of weir_end_a: the sluice is here, the silt bar and the bough there.)"
+         + back, export=ex, extra=dict(module_m=8.0, bank="-X", sluice=True), run_x=(0.65, 4.0))
 
 
 if __name__ == "__main__":

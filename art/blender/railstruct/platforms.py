@@ -346,7 +346,8 @@ def main():
                 "stand on the back half of two side platforms (platform tops at z = 1.40, faces at x = -5.55 and +5.55) and descend toward -Y (the front); their feet are at y = -3.32. Walking "
                 "surface at z = 5.50; the girders' underside is 5.26 above the terrain = 4.81 m above rail top. 15.9 x 6.9 m: it needs a 3 x 1 tile strip across the tracks by the "
                 "margin rule although it spans two track tiles. Columns stand on the platforms, so nothing reaches the terrain: ground=False.")
-        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, shade=BRIDGE_SHADE(), gz=F)
+        _one(build_footbridge(5), "footbridge_a", note, footprint=[3, 1], export=ex, cam=("far", "near"), ground_z=0.0, shade=BRIDGE_SHADE(), gz=F,
+             extra=dict(track_openings=[dict(min=[-5.55, -100.0, -1.0], max=[5.55, 100.0, 5.26])]))       # between the platform faces, under the girders
 
 
 if __name__ == "__main__":

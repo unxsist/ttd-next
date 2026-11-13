@@ -665,7 +665,8 @@ def main():
         _one(build_goods_shed(), "goods_shed_a", "Goods shed, 1 x 2 tiles, long axis Y. Origin on the terrain at the tile pair's centre, which is also the centre line of the track "
              "that runs through the shed along Y under the arched doors (3.0 m wide, crown 4.82 m above rail top). Inside, a platform on the +X side with its face 1.55 m from the "
              "track centre and its top at z = 1.40. The road side is +X: cart door on a stone dock under a canopy. The mesh occupies x = -2.9 .. 3.95 (it is set toward the road "
-             "side of its tiles so the track can pass at the tile centre)." + VC, [1, 2], ex, az=140.0)
+             "side of its tiles so the track can pass at the tile centre)." + VC, [1, 2], ex, az=140.0,
+             extra=dict(track_openings=[dict(min=[-1.52, -100.0, -1.0], max=[1.55, 100.0, 5.27])]))       # through the doors, beside the inside platform
     if "coal" in only:
         lib.reset()
         _one(build_coal_stage(), "coal_stage_a", "Coal stage, 1 x 1 tile: a brick coaling platform 1.45 m high with sleeper-built bins, coal heaps and a hand crane. Front (-Y) is "

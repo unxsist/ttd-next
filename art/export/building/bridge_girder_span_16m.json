@@ -48,7 +48,7 @@
   "coverage": 0.377,
   "area_m2": 575.26,
   "borrowed_faces": 3504,
-  "seconds": 12.5,
+  "seconds": 4.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -83,8 +83,23 @@
   "module_m": 16.0,
   "pier_at": "joints",
   "base_depth_m": 0.6,
-  "half_width_m": 2.71
+  "half_width_m": 2.71,
+  "clear_width_m": 4.406
  },
  "age": 0.3,
- "damp": 0.6
+ "damp": 0.6,
+ "track_openings": [
+  {
+   "min": [
+    -2.2,
+    -100.0,
+    -0.05
+   ],
+   "max": [
+    2.2,
+    100.0,
+    100.0
+   ]
+  }
+ ]
 }

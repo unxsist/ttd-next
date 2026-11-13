@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.0914,
+   -6.6076,
    -8.6,
    -4.0
   ],
   "max": [
    4.0,
-   4.0,
-   3.3724
+   4.1019,
+   3.3721
   ]
  },
  "parts": [],
@@ -33,7 +33,7 @@
    -1.5
   ]
  },
- "tris": 8199,
+ "tris": 15587,
  "materials": [
   "m_ashlar_wet",
   "m_cobble_wet",
@@ -41,25 +41,26 @@
   "m_gravel",
   "m_ashlar",
   "m_stone_rubble",
+  "m_earth",
   "foliage_weeds",
   "m_timber",
   "m_iron_paint"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 30147072,
+ "textures": 18,
+ "bytes": 36516356,
  "problems": [],
- "notes": "The weir's -X end against the bank, with the mill's sluice in it: a pier, a 1.1 m channel with its oak gate down, the rack and hand wheel on an oak frame, a plank bridge; the same rubble wing wall. (Not an exact mirror of weir_end_a: the sluice is here, the silt bar and the bough there.) Crest along X, the water falls toward -Y; origin on the crest line at the UPPER water level (z = 0), the lower water at z = -1.0; exported with ground=False. Water is the engine's: what it runs over is in the slots m_cobble_wet (the glacis; UV0 is the flow, V from 0 at the lip to 2 at the toe) and m_ashlar_wet (sill, toe, sluice floor); see the sidecar's `water` block. Vertex colour RGB is tint and must multiply base colour.",
+ "notes": "The weir's -X end against the bank, with the mill's sluice in it: a pier, a 1.1 m channel with its oak gate down, the rack and hand wheel on an oak frame, a plank bridge; the same rubble wing wall. (Not an exact mirror of weir_end_a: the sluice is here, the silt bar and the bough there.) At both ends (y = +4.0 and y = -7.8) the wall returns square into the bank, running 2.6 m beyond the slot's edge and sinking into the ground, and the pocket behind it is made ground (slot m_earth) up to the copings: the mesh therefore reaches 2.6 m outside its 8 m slot on the bank side, and no water lies behind the wall whether the tile under it is land or water. Crest along X, the water falls toward -Y; origin on the crest line at the UPPER water level (z = 0), the lower water at z = -1.0; exported with ground=False. Water is the engine's: what it runs over is in the slots m_cobble_wet (the glacis; UV0 is the flow, V from 0 at the lip to 2 at the toe) and m_ashlar_wet (sill, toe, sluice floor); see the sidecar's `water` block. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
   "file": "weir_end_a_m_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 45.1,
-  "coverage": 0.662,
-  "area_m2": 341.71,
-  "borrowed_faces": 929,
-  "seconds": 19.7,
+  "px_per_m": 38.2,
+  "coverage": 0.67,
+  "area_m2": 481.37,
+  "borrowed_faces": 6399,
+  "seconds": 6.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -72,10 +73,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.17,
-   0.044,
-   0.183,
-   0.563
+   0.178,
+   0.046,
+   0.146,
+   0.511
   ]
  },
  "water": {
@@ -95,6 +96,9 @@
   "fall_toward": "-Y",
   "apron_end_y": -8.6,
   "body_bottom_z": -4.0,
+  "lip_z": -0.14,
+  "toe_z": -1.28,
+  "dish_m": 0.055,
   "flow": {
    "slot": "m_cobble_wet",
    "uv_set": 0,
@@ -103,7 +107,11 @@
    "u_per_m": 0.5,
    "note": "On m_cobble_wet UV0 is the flow: U runs across the weir, V runs down the slope from 0 at the crest's lip to 2 at the toe (flow01 = V / 2). Pan the sheet and the foam along +V."
   },
-  "note": "The whole glacis is wet now (it was three steps): slot m_cobble_wet is the slope the sheet runs down, m_ashlar_wet is the sill it comes over (top about 5 cm under the upper water, sagging up to 7 cm more, so the sheet is thicker in places), the rough toe stones where it boils (their tops between 0.3 m under and just at the lower water) and the sluice floor. Treat every slot ending in _wet as under water."
+  "note": "The whole glacis is wet now (it was three steps): slot m_cobble_wet is the slope the sheet runs down, m_ashlar_wet is the sill it comes over (top about 5 cm under the upper water, sagging up to 7 cm more, so the sheet is thicker in places), the rough toe stones where it boils (their tops between 0.3 m under and just at the lower water) and the sluice floor. Treat every slot ending in _wet as under water.",
+  "run_x": [
+   0.65,
+   4.0
+  ]
  },
  "age": 0.8,
  "module_m": 8.0,

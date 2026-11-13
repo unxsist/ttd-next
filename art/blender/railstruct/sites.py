@@ -327,12 +327,14 @@ def weir_scene():
         F.place("weir_a", x=xx)
     F.place("weir_end_a", x=20.0)
     F.place("weir_end_a_m", x=-20.0)
-    edge = 21.25
+    # As in the engine (docs/review/ue-rail/sitefit/19_weir_end_wall.jpg): the tile under each end slot is water, so the
+    # bank only begins at the slot's outer edge (|x| = 24) and the bed slopes up to it over the last metre and a half.
+    edge = 22.6
 
     def fn(X, Y):
         bank = np.where(Y > -0.4, 1.0, np.where(Y < -3.0, 0.0, (Y + 3.0) / 2.6))
         bed = np.where(Y > 0.0, -3.0, -2.6)
-        t = np.clip((np.abs(X) - edge) / 0.7, 0.0, 1.0)
+        t = np.clip((np.abs(X) - edge) / 1.6, 0.0, 1.0)
         return bed + (bank - bed) * t * t * (3 - 2 * t) + 0.05 * np.sin(X * 0.4 + Y * 0.23) * t
     gm = F.ground_mat("site_weir_ground", ("grass_rough", "meadow_flowers"),
                       layers=[("pasture", ("noise", 0.02, 0.50, 0.66)), ("river_bank", ("below", 0.35, 0.4, 0.5))], vary=0.3)
@@ -398,7 +400,12 @@ def weir_scene():
     shoot("weir", [("game", dict(shot=(120.0, 76.0, 2.0, 36.0), az=160.0, target=(0, -2.0, 0.0))),
                    ("low", dict(shot=(30.0, 50.0, 5.6, 13.0), az=166.0, target=(4.0, -2.4, -0.6), tilt_shift=False)),
                    ("bar", dict(shot=(24.0, 50.0, 4.0, 22.0), az=150.0, target=(19.0, -4.5, -0.3), tilt_shift=False)),
-                   ("sluice", dict(shot=(17.0, 50.0, 4.0, 20.0), az=205.0, target=(-19.4, -1.0, 0.6), tilt_shift=False))], **kw)
+                   ("sluice", dict(shot=(17.0, 50.0, 4.0, 20.0), az=205.0, target=(-19.4, -1.0, 0.6), tilt_shift=False)),
+                   # from the bank behind each end, both waters in view: is there water behind the wall?
+                   ("behind", dict(shot=(24.0, 50.0, 4.0, 26.0), az=62.0, target=(22.6, -2.0, 0.0), tilt_shift=False)),
+                   ("behind_dn", dict(shot=(20.0, 50.0, 4.0, 16.0), az=128.0, target=(22.4, -5.5, -0.3), tilt_shift=False)),
+                   ("behind_m", dict(shot=(24.0, 50.0, 4.0, 26.0), az=298.0, target=(-22.6, -2.0, 0.0), tilt_shift=False)),
+                   ("fern", dict(shot=(4.6, 50.0, 5.6, 12.0), az=255.0, target=(21.15, 2.0, 0.55), tilt_shift=False))], **kw)
 
 
 def station_scene():

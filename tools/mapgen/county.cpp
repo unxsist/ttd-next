@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "wb/balance.h"
 #include "wb/mapfile.h"
 #include "wb/text.h"
 #include "wb/world.h"
@@ -156,49 +157,159 @@ struct Gen {
         ++failures;
     }
 
-    // -- The river: its centre line as a height y for every x, and how far the water reaches.
-    i64 river_raw(i64 x) const { return base_y + amp1 * vnoise(x, 0, 760000, 11) / 1024 + amp2 * vnoise(x, 0, 250000, 12) / 1024; }
-    // Near the weir and the bridge it runs dead straight along a corner row.
+    // -- The valley's line: where the river would run if it ran straight. The river wanders
+    // either side of it; the flood plain is the belt it wanders in.
+    i64 axis_raw(i64 x) const { return base_y + amp1 * vnoise(x, 0, 760000, 11) / 1024 + amp2 * vnoise(x, 0, 250000, 12) / 1024; }
+    // Near the weir and the bridge the river runs dead straight along a corner row.
     i64 straight(i64 x) const {
         const i64 d = std::abs(x - (xw + 3) * kT) / 8; // (in 8 mm units, to keep the numbers small)
         if (d <= 12000) return 1024;
         return 1024 - ease((d - 12000) * 1024 / 12000);
     }
-    i64 river_y(i64 x) const { return lerp(river_raw(x), yrow * kT, straight(x)); }
-    i64 reach(i64 x) const { // half the width of the wet bed, mm
+    i64 axis_y(i64 x) const { return lerp(axis_raw(x), yrow * kT, straight(x)); }
+    int water_at(i64 x) const { return x <= xw * kT ? Wu : Wl; } // the level of the river here
+
+    // -- The river itself: a line marched from far west of the map to far east of it, 4 m at a
+    // step. Its heading swings from side to side like a sine of the distance travelled (the
+    // shape real meanders have), with a swing and a wavelength that change along its length, and
+    // it is steered back towards the valley's line. It never turns back on itself, so x grows
+    // all the way and "upstream of the weir" is simply "west of it".
+    struct RP {
+        i64 x, y;
+        i64 r;    // half the width of the wet bed here, mm
+        int bend; // how hard it is turning, signed (left positive), about -1024..1024
+    };
+    std::vector<RP> riv;
+    std::vector<std::pair<i64, i64>> arms; // points of side channels (a backwater): wet within 6 m
+    static i64 isin16(i64 a) { // sine of a/65536 of a turn, times 16384
+        a &= 65535;
+        const int k = static_cast<int>(a >> 8);
+        return isin(k) + (isin(k + 1) - isin(k)) * (a & 255) / 256;
+    }
+    void march_river() {
+        i64 x = -1720000;
+        i64 y = axis_y(x);
+        i64 phase = static_cast<i64>(rng.below(65536));
+        for (int i = 0; x < kSpan + 1730000 && i < 6000; ++i) {
+            const i64 s = static_cast<i64>(i) * 4000;
+            i64 swing = 8200 + 6200 * (vnoise(s, 0, 900000, 13) + 1024) / 2048;          // 45 to 79 degrees either way
+            swing = swing * (1024 - straight(x)) / 1024;
+            const i64 wave = 300000 + 280000 * (vnoise(s, 0, 640000, 14) + 1024) / 2048;  // 300 to 580 m of channel to a wave
+            phase += 65536 * 4000 / wave;
+            const i64 steer = std::clamp<i64>(-(y - axis_y(x)) * 4550 / 150000, -5500, 5500);
+            const i64 th = std::clamp<i64>(steer + swing * isin16(phase) / 16384, -14500, 14500);
+            riv.push_back({x, y, 0, 0});
+            x += 4000 * isin16(th + 16384) / 16384;
+            y += 4000 * isin16(th) / 16384;
+        }
+        for (RP& p : riv) p.y = lerp(p.y, yrow * kT, straight(p.x));
+        const int n = static_cast<int>(riv.size());
+        for (int i = 0; i < n; ++i) {
+            const RP& a = riv[static_cast<std::size_t>(std::max(0, i - 8))];
+            const RP& b = riv[static_cast<std::size_t>(i)];
+            const RP& c = riv[static_cast<std::size_t>(std::min(n - 1, i + 8))];
+            const i64 cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+            const i64 la = std::max<i64>(1, dist(b.x - a.x, b.y - a.y));
+            const i64 lc = std::max<i64>(1, dist(c.x - b.x, c.y - b.y));
+            riv[static_cast<std::size_t>(i)].bend = static_cast<int>(std::clamp<i64>(cross * 1024 / (la * lc) * 1024 / 560, -1024, 1024));
+        }
+        // Wide and slow round the bends, narrow and quick where it runs straight.
+        for (int i = 0; i < n; ++i) {
+            i64 turn = 0;
+            for (int k = -6; k <= 6; ++k) turn += std::abs(riv[static_cast<std::size_t>(std::clamp(i + k, 0, n - 1))].bend);
+            riv[static_cast<std::size_t>(i)].r = 6400 + 6800 * (turn / 13) / 1024;
+        }
+    }
+    i64 pond(i64 x) const { // the mill pond, the weir, the narrows under the bridge: -1 elsewhere
         const i64 d = x - xw * kT;
-        if (d < -16 * kT) return 9000;
+        if (d < -16 * kT || d >= 11 * kT) return -1;
         if (d < -8 * kT) return 9000 + (d + 16 * kT) * 17000 / (8 * kT);
         if (d < -2 * kT) return 26000 - (d + 8 * kT) * 9000 / (6 * kT);
         if (d < kT) return 17000;
         if (d < 2 * kT) return 9000;
-        if (d < 11 * kT) return 0;
-        return 9000;
+        return 0;
     }
-    int water_at(i64 x) const { return x <= xw * kT ? Wu : Wl; } // the level of the river here
-    // Distance from the river's centre line, mm (signed: north is positive).
-    i64 from_river(i64 x, i64 y) const {
-        const i64 dy = y - river_y(x);
-        const i64 run = river_y(x + kT) - river_y(x - kT); // over 16 m
-        return dy * 16000 / isqrt(16000 * 16000 + run * run);
-    }
-    i64 plain(i64 x, bool north) const { // how wide the flood plain is on this side, mm
-        i64 p = 34000 + 60000 * (vnoise(x, north ? 5000000 : 0, 520000, 21) + 1024) / 2048;
-        const i64 d = x - xw * kT;
-        if (d > -22 * kT && d < -kT) p += 50000 * hump(d + 10 * kT, 12 * kT) / 1024; // the pond's meadows
-        if (!north && d > -4 * kT && d < 18 * kT) p = lerp(p, 14000, hump(d - 7 * kT, 11 * kT)); // the town stands at the terrace's edge
-        return p;
+    struct Bank {
+        i64 d = 0;      // distance from the river's centre line
+        i64 r = 0;      // half the wet width there
+        i64 t = 0;      // how far beyond the flood plain's edge (0 or less: on the plain)
+        int i = 0;      // the nearest point of the line
+        int side = 1;   // +1 on the left bank (the north side), -1 on the right
+        bool north = false; // north of the valley's line
+    };
+    Bank bank(i64 x, i64 y) const {
+        Bank b;
+        // The nearest point: the line's x grows all the way, so look outwards from where x matches.
+        int lo = 0;
+        int hi = static_cast<int>(riv.size()) - 1;
+        while (lo < hi) {
+            const int mid = (lo + hi) / 2;
+            if (riv[static_cast<std::size_t>(mid)].x < x) lo = mid + 1;
+            else hi = mid;
+        }
+        i64 best2 = static_cast<i64>(1) << 62;
+        i64 best = static_cast<i64>(1) << 31;
+        for (int j = lo; j < static_cast<int>(riv.size()) && riv[static_cast<std::size_t>(j)].x - x < best; ++j) {
+            const i64 dx = riv[static_cast<std::size_t>(j)].x - x;
+            const i64 dy = riv[static_cast<std::size_t>(j)].y - y;
+            if (dx * dx + dy * dy < best2) {
+                best2 = dx * dx + dy * dy;
+                best = isqrt(best2) + 1;
+                b.i = j;
+            }
+        }
+        for (int j = lo - 1; j >= 0 && x - riv[static_cast<std::size_t>(j)].x < best; --j) {
+            const i64 dx = riv[static_cast<std::size_t>(j)].x - x;
+            const i64 dy = riv[static_cast<std::size_t>(j)].y - y;
+            if (dx * dx + dy * dy < best2) {
+                best2 = dx * dx + dy * dy;
+                best = isqrt(best2) + 1;
+                b.i = j;
+            }
+        }
+        // The distance to the line itself, not to its points: the two stretches that meet there.
+        const int n = static_cast<int>(riv.size());
+        i64 d2 = best2;
+        for (int j = std::max(0, b.i - 1); j < std::min(n - 1, b.i + 1); ++j) {
+            const RP& p = riv[static_cast<std::size_t>(j)];
+            const RP& q = riv[static_cast<std::size_t>(j) + 1];
+            const i64 sx = q.x - p.x;
+            const i64 sy = q.y - p.y;
+            const i64 len2 = std::max<i64>(1, sx * sx + sy * sy);
+            const i64 u = std::clamp<i64>(((x - p.x) * sx + (y - p.y) * sy) * 1024 / len2, 0, 1024);
+            const i64 fx = p.x + sx * u / 1024 - x;
+            const i64 fy = p.y + sy * u / 1024 - y;
+            d2 = std::min(d2, fx * fx + fy * fy);
+        }
+        b.d = isqrt(d2);
+        const RP& a0 = riv[static_cast<std::size_t>(std::max(0, b.i - 1))];
+        const RP& a1 = riv[static_cast<std::size_t>(std::min(n - 1, b.i + 1))];
+        b.side = (a1.x - a0.x) * (y - a0.y) - (a1.y - a0.y) * (x - a0.x) >= 0 ? 1 : -1;
+        const i64 pr = pond(x);
+        b.r = pr >= 0 ? pr : riv[static_cast<std::size_t>(b.i)].r;
+        // The flood plain: 34 m at least beside the water, and all of the belt the river wanders in.
+        const i64 off = y - axis_y(x);
+        b.north = off > 0;
+        i64 belt = 70000 + 60000 * (vnoise(x, b.north ? 5000000 : 0, 520000, 21) + 1024) / 2048;
+        i64 beside = 34000;
+        const i64 dw = x - xw * kT;
+        if (dw > -22 * kT && dw < -kT) belt += 50000 * hump(dw + 10 * kT, 12 * kT) / 1024; // the pond's meadows
+        if (!b.north && dw > -4 * kT && dw < 18 * kT) { // the town stands at the terrace's edge
+            belt = lerp(belt, 14000, hump(dw - 7 * kT, 11 * kT));
+            beside = lerp(beside, 14000, hump(dw - 7 * kT, 11 * kT));
+        }
+        b.t = std::min(b.d - b.r - beside, std::abs(off) - belt);
+        return b;
     }
     i64 ridge_crest(i64 x) const { return base_y + amp1 * vnoise(x, 0, 760000, 11) / 2048 + ridge_off + 50000 * vnoise(x, 0, 430000, 31) / 1024; }
     // The land's height in cm, anywhere (also beyond the map's edge).
-    i64 land_cm(i64 x, i64 y) const {
-        const i64 d = from_river(x, y);
-        const bool north = d > 0;
-        const i64 e = std::max<i64>(0, std::abs(d) - reach(x));
+    i64 land_cm(i64 x, i64 y) const { return land_cm(x, y, bank(x, y)); }
+    i64 land_cm(i64 x, i64 y, const Bank& bk) const {
+        const bool north = bk.north;
         // The plain lies a metre over the water; above the weir that is a metre higher, a step
         // that is three tiles long on the plain and is gone by the top of the scarp.
         const i64 step = 100 * ease(((xw * kT + 3 * kT / 2) - x) * 1024 / (3 * kT)) / 1024;
-        const i64 t = e - plain(x, north);
+        const i64 t = bk.t;
         if (t <= 0) return (Wl + 1) * 100 + step;
         i64 h = (Wl + 1) * 100 + step * (1024 - ease(t * 1024 / 42000)) / 1024;
         h += 400 * ease(t * 1024 / 42000) / 1024;                    // the scarp up to the terrace
@@ -217,46 +328,116 @@ struct Gen {
             const i64 across = dn < 0 ? hump(dn, 270000) : std::max<i64>(hump(dn, 420000), 560);
             high = rh * across / 1024;
             // The spur: a shoulder of the ridge that comes down to the edge of the flood plain.
-            const i64 nose = river_y(spur_x) + reach(spur_x) + plain(spur_x, true) + 90000;
+            const i64 nose = axis_y(spur_x) + 190000;
             if (crest > nose + 100000) {
                 const i64 axis = spur_x + 90000 * vnoise(0, y, 260000, 35) / 1024;
                 const i64 v = std::clamp<i64>((y - nose) * 1024 / (crest - nose), 0, 1024);
                 const i64 sh = rh * (470 + 380 * v / 1024) / 1024 * (900 + 124 * vnoise(0, y, 170000, 36) / 1024) / 1024;
                 const i64 off = y >= nose ? std::abs(x - axis) : dist(x - axis, y - nose);
-                high = std::max(high, sh * hump(off, 135000 + 40000 * (vnoise(0, y, 210000, 37) + 1024) / 2048) / 1024);
+                high = std::max(high, sh * hump(off, 135000 + 40000 * (vnoise(0, y, 210000, 37) + 1024) / 2048) / 1024 * std::min<i64>(1024, ease(t * 1024 / 60000)) / 1024);
             }
         } else {
-            high = hill_h * hump(dist(x - hill_x, y - hill_y), 260000) / 1024; // one low hill in the south
+            high = hill_h * hump(dist(x - hill_x, y - hill_y), 260000) / 1024 * std::min<i64>(1024, ease(t * 1024 / 60000)) / 1024; // one low hill in the south
         }
         return std::min<i64>(h + high, 5800);
     }
 
+    std::vector<int> isle;        // points of the river where it spreads round an island
+    std::vector<int> brook;       // the brook's corners, from its mouth up
+    std::vector<int> brook_level; // per corner: the brook's water level there, or 0
     void shape_land() {
         // The seed's choices.
         xw = 104 + static_cast<int>(rng.below(48));
         xb = xw + 5;
         base_y = (108 + static_cast<i64>(rng.below(26))) * kT;
-        amp1 = 120000 + static_cast<i64>(rng.below(70000));
-        amp2 = 30000 + static_cast<i64>(rng.below(20000));
-        ridge_off = (74 + static_cast<i64>(rng.below(14))) * kT;
+        amp1 = 60000 + static_cast<i64>(rng.below(50000));
+        amp2 = 20000 + static_cast<i64>(rng.below(15000));
+        ridge_off = (78 + static_cast<i64>(rng.below(12))) * kT;
         ridge_h = 2400 + static_cast<i64>(rng.below(900));
         const int side = rng.below(2) != 0 ? 1 : -1;
         spur_x = (xw + side * (44 + static_cast<int>(rng.below(24)))) * kT;
         hill_x = (40 + static_cast<i64>(rng.below(176))) * kT;
         hill_y = (16 + static_cast<i64>(rng.below(40))) * kT;
         hill_h = 800 + static_cast<i64>(rng.below(700));
-        yrow = static_cast<int>((river_raw(xw * kT) + kT / 2) / kT);
-
+        yrow = static_cast<int>((axis_raw(xw * kT) + kT / 2) / kT);
+        march_river();
+        // An island or two: where the river turns hardest, far from the weir, it spreads round a
+        // bar. And a backwater: an old bend the river has left, still joined at its lower end.
+        const int n = static_cast<int>(riv.size());
+        std::vector<int> bends;
+        for (int i = 20; i < n - 20; ++i) {
+            const RP& p = riv[static_cast<std::size_t>(i)];
+            if (p.x < 12 * kT || p.x > kSpan - 12 * kT || std::abs(p.x - xw * kT) < 34 * kT) continue;
+            if (std::abs(p.bend) > 480 && std::abs(p.bend) >= std::abs(riv[static_cast<std::size_t>(i) - 1].bend) && std::abs(p.bend) > std::abs(riv[static_cast<std::size_t>(i) + 1].bend)) bends.push_back(i);
+        }
+        int isles = 0;
+        int waters = 0;
+        // (In turn along the river, starting where the seed says: a backwater, an island, a bend left alone.)
+        const u32 first = hash3(static_cast<i64>(bends.size()), 0, 15);
+        for (std::size_t k = 0; k < bends.size(); ++k) {
+            const int i = bends[k];
+            const u32 h = first + static_cast<u32>(k);
+            if (h % 3 == 0 && isles < 2) {
+                for (int j = -9; j <= 9; ++j) riv[static_cast<std::size_t>(i + j)].r += 9500 * hump(j, 10) / 1024;
+                isle.push_back(i);
+                ++isles;
+            } else if (h % 3 == 1 && waters < 2) {
+                // It leaves on the outside of the bend and curls round for some 80 m.
+                const RP& p = riv[static_cast<std::size_t>(i)];
+                const int out = p.bend > 0 ? -1 : 1;
+                const RP& q = riv[static_cast<std::size_t>(i) + 4];
+                i64 th = steps_of_line(q.x - p.x, q.y - p.y) + out * 11000;
+                i64 ax = p.x;
+                i64 ay = p.y;
+                for (int s = 0; s < 22; ++s) {
+                    arms.push_back({ax, ay});
+                    ax += 4000 * isin16(th + 16384) / 16384;
+                    ay += 4000 * isin16(th) / 16384;
+                    th -= out * 1500;
+                }
+                ++waters;
+            }
+        }
         lev.assign(C * C, 0);
         wet.assign(C * C, 0);
         for (int cy = 0; cy < C; ++cy)
             for (int cx = 0; cx < C; ++cx) {
                 const i64 x = cx * kT;
                 const i64 y = cy * kT;
-                const i64 d = std::abs(from_river(x, y));
-                if (d <= reach(x)) wet[ci(cx, cy)] = 1;
-                lev[ci(cx, cy)] = static_cast<int>((land_cm(x, y) + 50) / 100);
+                const Bank bk = bank(x, y);
+                if (bk.d <= bk.r + 12) wet[ci(cx, cy)] = 1; // (12 mm: the line's own rounding)
+                lev[ci(cx, cy)] = static_cast<int>((land_cm(x, y, bk) + 50) / 100);
             }
+        for (const auto& a : arms) {
+            const int ax = static_cast<int>(a.first / kT);
+            const int ay = static_cast<int>(a.second / kT);
+            for (int cy = std::max(1, ay - 1); cy <= std::min(N - 1, ay + 2); ++cy)
+                for (int cx = std::max(1, ax - 1); cx <= std::min(N - 1, ax + 2); ++cx)
+                    if (dist(cx * kT - a.first, cy * kT - a.second) <= 6000 && bank(cx * kT, cy * kT).t < -4000) wet[ci(cx, cy)] = 1;
+        }
+        // The island: the corner nearest the middle of the widened bend, dry, if water lies all round it.
+        for (const int i : isle) {
+            const RP& p = riv[static_cast<std::size_t>(i)];
+            const int cx = static_cast<int>((p.x + kT / 2) / kT);
+            const int cy = static_cast<int>((p.y + kT / 2) / kT);
+            bool ring = cx > 1 && cy > 1 && cx < N - 1 && cy < N - 1;
+            for (int dy = -1; dy <= 1 && ring; ++dy)
+                for (int dx = -1; dx <= 1 && ring; ++dx) ring = wet[ci(cx + dx, cy + dy)] != 0;
+            if (ring) wet[ci(cx, cy)] = 3; // (3: an island; made dry land when the bed is laid)
+        }
+    }
+    // The heading (65536ths of a turn, 0 = east, counter-clockwise) of a line.
+    static i64 steps_of_line(i64 dx, i64 dy) {
+        i64 best = 0;
+        i64 most = -(static_cast<i64>(1) << 60);
+        for (i64 a = 0; a < 65536; a += 256) {
+            const i64 dot = dx * isin16(a + 16384) + dy * isin16(a);
+            if (dot > most) {
+                most = dot;
+                best = a;
+            }
+        }
+        return best;
     }
 };
 
@@ -268,9 +449,9 @@ struct Gen {
 void Gen_sites(Gen& g) {
     Town m;
     m.market = true;
-    m.cx = g.xb + 1;
-    m.cy = g.yrow - 15;
-    m.radius = 22;
+    m.cx = g.xb + (g.rng.below(2) != 0 ? 4 : -4) + static_cast<int>(g.rng.below(3)) - 1;
+    m.cy = g.yrow - 14 - static_cast<int>(g.rng.below(3));
+    m.radius = 24;
     m.want = 1200;
     g.towns.push_back(m);
     struct Site {
@@ -284,8 +465,7 @@ void Gen_sites(Gen& g) {
             if (dm < 76 || dm > 110) continue;
             const i64 px = x * kT;
             const i64 py = y * kT;
-            const i64 dr = std::abs(g.from_river(px, py)) - g.reach(px);
-            if (dr < g.plain(px, g.from_river(px, py) > 0) + 110000) continue; // not on the flood plain, nor at its edge
+            if (g.bank(px, py).t < 110000) continue; // not on the flood plain, nor at its edge
             i64 lo = 1 << 30;
             i64 hi = 0;
             for (int dy = -12; dy <= 12; dy += 4)
@@ -305,8 +485,8 @@ void Gen_sites(Gen& g) {
             const i64 d = dist(sites[a].x - sites[b].x, sites[a].y - sites[b].y);
             if (d < 76 || d > 110) continue;
             // One village across the river from the town if the land allows it.
-            const bool na = g.from_river(sites[a].x * kT, sites[a].y * kT) > 0;
-            const bool nb = g.from_river(sites[b].x * kT, sites[b].y * kT) > 0;
+            const bool na = g.bank(sites[a].x * kT, sites[a].y * kT).side > 0;
+            const bool nb = g.bank(sites[b].x * kT, sites[b].y * kT).side > 0;
             const i64 score = sites[a].score + sites[b].score + (na || nb ? 0 : 500) + (na && nb ? 250 : 0);
             if (score < best) {
                 best = score;
@@ -322,7 +502,7 @@ void Gen_sites(Gen& g) {
         Town v;
         v.cx = sites[static_cast<std::size_t>(k)].x;
         v.cy = sites[static_cast<std::size_t>(k)].y;
-        v.radius = 12;
+        v.radius = 14;
         v.want = 300 + static_cast<int>(hash3(v.cx, v.cy, 62) % 90);
         g.towns.push_back(v);
     }
@@ -342,12 +522,19 @@ void Gen_finish_land(Gen& g) {
                 // (Not down onto the flood plain: the bench stops where the plain begins.)
                 const i64 px = cx * kT;
                 const i64 py = cy * kT;
-                const i64 e = std::abs(g.from_river(px, py)) - g.reach(px) - g.plain(px, g.from_river(px, py) > 0);
+                const i64 e = g.bank(px, py).t;
                 if (e <= 0) continue;
                 const i64 hold = std::min<i64>(1024 - keep, ease(e * 1024 / 30000));
                 g.lev[Gen::ci(cx, cy)] = static_cast<int>((lerp(g.land_cm(px, py), tn.level * 100, hold) + 50) / 100);
             }
     }
+    // Islands: dry, a metre over the water.
+    for (int cy = 0; cy < C; ++cy)
+        for (int cx = 0; cx < C; ++cx)
+            if (g.wet[Gen::ci(cx, cy)] == 3) {
+                g.wet[Gen::ci(cx, cy)] = 0;
+                g.lev[Gen::ci(cx, cy)] = g.water_at(cx * kT) + 1;
+            }
     // The bed: a metre of water at the edge, two in the middle.
     for (int cy = 0; cy < C; ++cy)
         for (int cx = 0; cx < C; ++cx) {
@@ -360,6 +547,91 @@ void Gen_finish_land(Gen& g) {
             }
             g.lev[Gen::ci(cx, cy)] = g.Wl - (edge ? 1 : 2);
         }
+    // The brook: it rises at the foot of the ridge and finds its own way down to the river,
+    // downhill where it can, cutting a gully where it cannot. Its water steps down a level at a
+    // time (never more than one in two tiles) and meets the river at the river's level.
+    g.brook_level.assign(C * C, 0);
+    {
+        int sx = -1;
+        int sy = -1;
+        i64 lowest = 1 << 30;
+        for (int k = 0; k < 80; ++k) {
+            const int cx = 14 + pick(k, 0, 16, N - 28);
+            if (std::abs(cx - g.xw) < 40) continue;
+            const int cy = static_cast<int>((g.axis_y(cx * kT) + 250000 + pick(k, 1, 16, 90) * 1000) / kT);
+            if (cy < 8 || cy > N - 8) continue;
+            bool near = false;
+            for (const Town& tn : g.towns) near = near || dist(cx - tn.cx, cy - tn.cy) < tn.radius + 16;
+            const Gen::Bank bk = g.bank(cx * kT, cy * kT);
+            if (near || bk.t < 150000 || bk.side < 0) continue;
+            const i64 h = g.lev[Gen::ci(cx, cy)] * 100 + pick(k, 2, 16, 60);
+            if (h < lowest) {
+                lowest = h;
+                sx = cx;
+                sy = cy;
+            }
+        }
+        std::vector<int> cost(C * C, 1 << 30);
+        std::vector<int> from(C * C, -1);
+        std::vector<std::pair<int, int>> heap;
+        int end = -1;
+        if (sx >= 0) {
+            cost[Gen::ci(sx, sy)] = 0;
+            heap.push_back({0, Gen::ci(sx, sy)});
+        }
+        while (!heap.empty()) {
+            std::pop_heap(heap.begin(), heap.end());
+            const int c = -heap.back().first;
+            const int i = heap.back().second;
+            heap.pop_back();
+            if (c != cost[i]) continue;
+            const int cx = i % C;
+            const int cy = i / C;
+            if (g.wet[i] == 1) {
+                if (std::abs(cx - g.xw) >= 30) end = i;
+                if (end >= 0) break;
+                continue;
+            }
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int nx = cx + dx;
+                    const int ny = cy + dy;
+                    if ((dx == 0 && dy == 0) || nx < 3 || ny < 3 || nx > N - 3 || ny > N - 3) continue;
+                    int step = (dx != 0 && dy != 0 ? 14 : 10) + 90 * std::max(0, g.lev[Gen::ci(nx, ny)] - g.lev[i]) + pick(nx, ny, 17, 5) +
+                               static_cast<int>(26 * (vnoise(nx * kT, ny * kT, 56000, 18) + 1024) / 2048);
+                    for (const Town& tn : g.towns)
+                        if (dist(nx - tn.cx, ny - tn.cy) < tn.radius + 14) step += 4000;
+                    if (c + step < cost[Gen::ci(nx, ny)]) {
+                        cost[Gen::ci(nx, ny)] = c + step;
+                        from[Gen::ci(nx, ny)] = i;
+                        heap.push_back({-(c + step), Gen::ci(nx, ny)});
+                        std::push_heap(heap.begin(), heap.end());
+                    }
+                }
+        }
+        if (end >= 0) {
+            std::vector<int> chain; // from the mouth up to the spring
+            for (int i = from[end]; i >= 0; i = from[i]) chain.push_back(i);
+            int w = g.water_at((end % C) * kT);
+            for (std::size_t k = 0; k < chain.size(); ++k) {
+                const int i = chain[k];
+                if (k % 2 == 1) ++w;                      // it may climb a level every second tile ...
+                w = std::min(w, g.lev[i] - 1);            // ... and lies a metre under its banks at least
+                w = std::max(w, g.water_at((i % C) * kT));
+                g.brook_level[i] = w;
+                g.wet[i] = 2;
+                g.lev[i] = w - 1;
+                g.brook.push_back(i);
+            }
+            // Its banks stand at its water's level or above.
+            for (const int i : g.brook)
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int j = Gen::ci(i % C + dx, i / C + dy);
+                        if (g.wet[j] == 0) g.lev[j] = std::max(g.lev[j], g.brook_level[i]);
+                    }
+        }
+    }
     // Dry land beside the water stands a metre over it (the crest's own column with the pond).
     for (int cy = 0; cy < C; ++cy)
         for (int cx = 0; cx < C; ++cx)
@@ -388,7 +660,7 @@ void Gen_finish_land(Gen& g) {
 }
 
 // ---- What stands on the land ---------------------------------------------------------------
-enum Use : u8 { uFree = 0, uLane, uStreet, uSquare, uBuilt, uGarden, uYard, uStation, uChurchyard, uFord, uWood };
+enum Use : u8 { uFree = 0, uLane, uStreet, uSquare, uBuilt, uGarden, uYard, uStation, uChurchyard, uFord, uWood, uBar, uGreen, uBack };
 
 struct House {
     const char* id;
@@ -456,18 +728,41 @@ struct Build {
     bool is_water(int x, int y) const { return water[Gen::ti(x, y)] != kNoWater; }
     u8& used(int x, int y) { return use[Gen::ti(x, y)]; }
     u8 used(int x, int y) const { return use[Gen::ti(x, y)]; }
-    bool on_plain(int x, int y) const {
-        const i64 px = x * kT + kT / 2;
-        const i64 py = y * kT + kT / 2;
-        const i64 d = g.from_river(px, py);
-        return std::abs(d) - g.reach(px) < g.plain(px, d > 0);
-    }
+    std::vector<char> plain_t;  // per tile: on the flood plain
+    std::vector<char> brook_t;  // per tile: the brook's water, not the river's
+    bool on_plain(int x, int y) const { return plain_t[Gen::ti(x, y)] != 0; }
 
     void lay_water() {
+        if (plain_t.empty()) {
+            plain_t.assign(N * N, 0);
+            for (int y = 0; y < N; ++y)
+                for (int x = 0; x < N; ++x) plain_t[Gen::ti(x, y)] = g.bank(x * kT + kT / 2, y * kT + kT / 2).t < 0 ? 1 : 0;
+        }
+        brook_t.assign(N * N, 0);
         for (int y = 0; y < N; ++y)
             for (int x = 0; x < N; ++x) {
-                const bool any = g.wet[Gen::ci(x, y)] != 0 || g.wet[Gen::ci(x + 1, y)] != 0 || g.wet[Gen::ci(x, y + 1)] != 0 || g.wet[Gen::ci(x + 1, y + 1)] != 0;
-                water[Gen::ti(x, y)] = any ? static_cast<i8>(x < g.xw ? g.Wu : g.Wl) : kNoWater;
+                bool river = false;
+                int brook = 0;
+                for (int k = 0; k < 4; ++k) {
+                    const int c = Gen::ci(x + (k & 1), y + (k >> 1));
+                    river = river || g.wet[c] == 1;
+                    if (g.wet[c] == 2) brook = std::max(brook, g.brook_level[c]);
+                }
+                water[Gen::ti(x, y)] = river ? static_cast<i8>(x < g.xw ? g.Wu : g.Wl) : (brook != 0 ? static_cast<i8>(brook) : kNoWater);
+                brook_t[Gen::ti(x, y)] = !river && brook != 0 ? 1 : 0;
+            }
+    }
+    // Gravel on the inside of the river's bends.
+    void gravel() {
+        for (int y = 1; y < N - 1; ++y)
+            for (int x = 1; x < N - 1; ++x) {
+                if (is_water(x, y) || used(x, y) != uFree || std::abs(x - g.xw) < 20) continue;
+                bool by = false;
+                for (int e = 0; e < 4; ++e) by = by || (is_water(x + (e == 0) - (e == 1), y + (e == 2) - (e == 3)) && brook_t[Gen::ti(x + (e == 0) - (e == 1), y + (e == 2) - (e == 3))] == 0);
+                if (!by) continue;
+                const Gen::Bank bk = g.bank(x * kT + kT / 2, y * kT + kT / 2);
+                const int bend = g.riv[static_cast<std::size_t>(bk.i)].bend;
+                if (std::abs(bend) > 430 && (bend > 0) == (bk.side > 0)) used(x, y) = uBar;
             }
     }
     // The first ground: meadow on the flood plain, grass elsewhere. Everything later paints over it.
@@ -523,6 +818,7 @@ struct Build {
     int step_cost(int x, int y) const {
         if (is_water(x, y)) {
             if (x == g.xb && (y == g.yrow - 1 || y == g.yrow)) return 12;
+            if (brook_t[Gen::ti(x, y)] != 0) return 70; // a brook is forded anywhere, straight across
             if (x == ford_x) return 110;
             return -1;
         }
@@ -565,9 +861,13 @@ struct Build {
                 const int sc = step_cost(nx, ny);
                 if (sc < 0) continue;
                 // (A bridge is crossed along its length, and a ford straight over.)
-                if ((is_water(nx, ny) || is_water(x, y)) && nx != x) continue;
+                const bool brook_here = is_water(x, y) && brook_t[Gen::ti(x, y)] != 0;
+                const bool brook_next = is_water(nx, ny) && brook_t[Gen::ti(nx, ny)] != 0;
+                if (brook_here && e != i % 4) continue;
+                if (((is_water(nx, ny) && !brook_next) || (is_water(x, y) && !brook_here)) && nx != x) continue;
                 const bool road = used(nx, ny) == uLane || used(nx, ny) == uStreet;
-                const int nc = c + sc + (e != i % 4 && !road ? 24 : 0) + pick(nx, ny, 71, 2);
+                const int wander = static_cast<int>(26 * (vnoise(nx * kT, ny * kT, 130000, 76) + 1024) / 2048 + 10 * (vnoise(nx * kT, ny * kT, 50000, 77) + 1024) / 2048); // it keeps to the easy ground, which is never straight
+                const int nc = c + sc + (e != i % 4 && !road ? 9 : 0) + pick(nx, ny, 71, 2) + (road ? 0 : wander);
                 if (nc < cost[Gen::ti(nx, ny) * 4 + e]) {
                     cost[Gen::ti(nx, ny) * 4 + e] = nc;
                     from[Gen::ti(nx, ny) * 4 + e] = i;
@@ -579,18 +879,132 @@ struct Build {
             g.fail("a lane found no way");
             return;
         }
-        for (int i = end; i >= 0; i = from[i]) {
-            if (use[i / 4] == uFree) use[i / 4] = uLane;
-            if (water[i / 4] != kNoWater && (i / 4) % N == ford_x) ford_built = true;
+        std::vector<int> way;
+        for (int i = end; i >= 0; i = from[i]) way.push_back(i / 4);
+        for (const int tile : bend(way)) {
+            if (use[tile] == uFree || use[tile] == uBar) use[tile] = uLane;
+            if (water[tile] != kNoWater && brook_t[tile] == 0 && tile % N == ford_x) ford_built = true;
         }
     }
+    // A way found tile by tile is a staircase. A lane is not: it runs in long easy lines and
+    // bends gently between them. So the stretches across open country are redrawn: the
+    // staircase is reduced to its turning points, the corners are cut three times over, and
+    // the smooth line is put back on the tiles. Water crossings, the two tiles either side of
+    // them and tiles that are road already stay as found.
+    std::vector<int> bend(const std::vector<int>& way) const {
+        const int n = static_cast<int>(way.size());
+        std::vector<char> fixed(static_cast<std::size_t>(n), 0);
+        for (int i = 0; i < n; ++i) {
+            const int tile = way[static_cast<std::size_t>(i)];
+            if (i == 0 || i == n - 1 || use[tile] == uLane || use[tile] == uStreet) fixed[static_cast<std::size_t>(i)] = 1;
+            if (water[tile] != kNoWater)
+                for (int j = std::max(0, i - 2); j <= std::min(n - 1, i + 2); ++j) fixed[static_cast<std::size_t>(j)] = 1;
+        }
+        struct P {
+            i64 x, y;
+        };
+        std::vector<int> out;
+        int i = 0;
+        while (i < n) {
+            if (fixed[static_cast<std::size_t>(i)] != 0) {
+                out.push_back(way[static_cast<std::size_t>(i)]);
+                ++i;
+                continue;
+            }
+            int j = i;
+            while (j < n && fixed[static_cast<std::size_t>(j)] == 0) ++j;
+            // The stretch way[i..j) lies between way[i-1] and way[j], which stay.
+            std::vector<P> pts;
+            for (int k = i - 1; k <= j; ++k) pts.push_back({(way[static_cast<std::size_t>(k)] % N) * 1024 + 512, (way[static_cast<std::size_t>(k)] / N) * 1024 + 512});
+            std::vector<int> drawn;
+            bool ok = j - i >= 6;
+            if (ok) {
+                // Its turning points: the points that stand more than 1.7 tiles off the line between two kept ones.
+                std::vector<char> keep(pts.size(), 0);
+                keep.front() = keep.back() = 1;
+                std::vector<std::pair<std::size_t, std::size_t>> todo = {{0, pts.size() - 1}};
+                while (!todo.empty()) {
+                    const std::pair<std::size_t, std::size_t> seg = todo.back();
+                    todo.pop_back();
+                    const i64 dx = pts[seg.second].x - pts[seg.first].x;
+                    const i64 dy = pts[seg.second].y - pts[seg.first].y;
+                    const i64 len = std::max<i64>(1, dist(dx, dy));
+                    i64 far = 1740;
+                    std::size_t at = 0;
+                    for (std::size_t q = seg.first + 1; q < seg.second; ++q) {
+                        const i64 off = std::abs((pts[q].x - pts[seg.first].x) * dy - (pts[q].y - pts[seg.first].y) * dx) / len;
+                        if (off > far) {
+                            far = off;
+                            at = q;
+                        }
+                    }
+                    if (at != 0) {
+                        keep[at] = 1;
+                        todo.push_back({seg.first, at});
+                        todo.push_back({at, seg.second});
+                    }
+                }
+                std::vector<P> line;
+                for (std::size_t q = 0; q < pts.size(); ++q)
+                    if (keep[q] != 0) line.push_back(pts[q]);
+                for (int round = 0; round < 3 && line.size() > 2; ++round) {
+                    std::vector<P> cut = {line.front()};
+                    for (std::size_t q = 0; q + 1 < line.size(); ++q) {
+                        cut.push_back({(line[q].x * 3 + line[q + 1].x) / 4, (line[q].y * 3 + line[q + 1].y) / 4});
+                        cut.push_back({(line[q].x + line[q + 1].x * 3) / 4, (line[q].y + line[q + 1].y * 3) / 4});
+                    }
+                    cut.push_back(line.back());
+                    line.swap(cut);
+                }
+                // Back on the tiles, each joined to the next by a side.
+                int px = static_cast<int>(pts.front().x / 1024);
+                int py = static_cast<int>(pts.front().y / 1024);
+                for (std::size_t q = 0; q + 1 < line.size() && ok; ++q) {
+                    const i64 len = std::max<i64>(1, dist(line[q + 1].x - line[q].x, line[q + 1].y - line[q].y));
+                    const int steps = static_cast<int>(len / 96) + 1;
+                    for (int s = 1; s <= steps && ok; ++s) {
+                        const int tx = static_cast<int>((line[q].x + (line[q + 1].x - line[q].x) * s / steps) / 1024);
+                        const int ty = static_cast<int>((line[q].y + (line[q + 1].y - line[q].y) * s / steps) / 1024);
+                        while ((tx != px || ty != py) && ok) {
+                            if (tx != px && ty != py) { // a corner step: by the side that is open ground
+                                if (in(tx, py) && step_cost(tx, py) >= 0 && !is_water(tx, py)) px = tx;
+                                else py = ty;
+                            } else if (tx != px) px += tx > px ? 1 : -1;
+                            else py += ty > py ? 1 : -1;
+                            ok = in(px, py) && step_cost(px, py) >= 0 && !is_water(px, py) && used(px, py) != uStation;
+                            if (ok && !(px == way[static_cast<std::size_t>(j)] % N && py == way[static_cast<std::size_t>(j)] / N)) drawn.push_back(Gen::ti(px, py));
+                        }
+                    }
+                }
+                ok = ok && px == way[static_cast<std::size_t>(j)] % N && py == way[static_cast<std::size_t>(j)] / N;
+            }
+            if (ok) out.insert(out.end(), drawn.begin(), drawn.end());
+            else
+                for (int k = i; k < j; ++k) out.push_back(way[static_cast<std::size_t>(k)]);
+            i = j;
+        }
+        return out;
+    }
     void lanes() {
-        // A ford, where the river is shallow and far from the bridge: used if a lane wants it.
-        for (int k = 0; k < 40 && ford_x < 0; ++k) {
+        // A ford, where the river runs across the column in a few tiles, far from the bridge:
+        // used if a lane wants it.
+        for (int k = 0; k < 60 && ford_x < 0; ++k) {
             const int x = 24 + pick(k, 0, 72, N - 48);
-            if (std::abs(x - g.xw) < 64) continue;
-            if (std::abs(g.river_y((x + 3) * kT) - g.river_y((x - 2) * kT)) > kT) continue;
-            ford_x = x;
+            if (std::abs(x - g.xw) < 56) continue;
+            bool ok = true;
+            for (int c = x - 1; c <= x + 1 && ok; ++c) {
+                int first = -1;
+                int last = -1;
+                int n = 0;
+                for (int y = 0; y < N; ++y)
+                    if (is_water(c, y) && brook_t[Gen::ti(c, y)] == 0) {
+                        if (first < 0) first = y;
+                        last = y;
+                        ++n;
+                    }
+                ok = n >= 2 && n <= 6 && last - first + 1 == n;
+            }
+            if (ok) ford_x = x;
         }
         const Town& m = g.towns[0];
         // Bridge Street first: from the market over the stone bridge, and on to the nearest place
@@ -599,7 +1013,7 @@ struct Build {
         {
             int nearest = -1;
             for (std::size_t k = 1; k < g.towns.size(); ++k)
-                if (g.from_river(g.towns[k].cx * kT, g.towns[k].cy * kT) > 0 && (nearest < 0 || std::abs(g.towns[k].cx - g.xb) < std::abs(g.towns[static_cast<std::size_t>(nearest)].cx - g.xb))) nearest = static_cast<int>(k);
+                if (g.bank(g.towns[k].cx * kT, g.towns[k].cy * kT).side > 0 && (nearest < 0 || std::abs(g.towns[k].cx - g.xb) < std::abs(g.towns[static_cast<std::size_t>(nearest)].cx - g.xb))) nearest = static_cast<int>(k);
             if (nearest >= 0) lane(g.xb, g.yrow + 2, g.towns[static_cast<std::size_t>(nearest)].cx, g.towns[static_cast<std::size_t>(nearest)].cy);
             else lane(g.xb, g.yrow + 2, std::clamp(g.xb + pick(g.xb, 0, 75, 31) - 15, 8, N - 9), N - 1);
         }
@@ -626,12 +1040,24 @@ struct Build {
             }
             if (!is_water(bx, by)) lane(sx, sy, bx, by);
         }
+        // Where a lane crosses the brook: the bed raised to the water's level under it.
+        for (int y = 0; y < N; ++y)
+            for (int x = 0; x < N; ++x) {
+                if (used(x, y) != uLane || !is_water(x, y) || brook_t[Gen::ti(x, y)] == 0) continue;
+                for (int k = 0; k < 4; ++k) {
+                    const int c = Gen::ci(x + (k & 1), y + (k >> 1));
+                    if (g.wet[c] != 2) continue;
+                    g.wet[c] = 0;
+                    g.lev[c] = g.brook_level[c] + 1; // (the water above it may be a level higher)
+                }
+                used(x, y) = uFord;
+            }
         if (ford_built) {
             // The ford: the bed raised to the water's own level across the lane's width.
             const int wl = g.water_at(ford_x * kT);
             for (int cy = 0; cy < C; ++cy)
                 for (const int cx : {ford_x, ford_x + 1})
-                    if (g.wet[Gen::ci(cx, cy)] != 0) {
+                    if (g.wet[Gen::ci(cx, cy)] == 1) {
                         g.wet[Gen::ci(cx, cy)] = 0;
                         g.lev[Gen::ci(cx, cy)] = wl;
                     }
@@ -640,6 +1066,7 @@ struct Build {
                 if (used(ford_x, y) == uLane && lo(ford_x, y) == wl && hi(ford_x, y) == wl) used(ford_x, y) = uFord;
         } else {
             ford_x = -1;
+            lay_water();
         }
     }
 
@@ -660,40 +1087,112 @@ struct Build {
         g.towns[static_cast<std::size_t>(tn)].people += people_of(id);
         if (people_of(id) > 0) ++g.towns[static_cast<std::size_t>(tn)].houses;
     }
+    // A street grown from a street's tile: so many tiles the way it sets out, with a dog-leg now
+    // and then. It stops at whatever is in its way and joins a street it meets. Never two side by side.
+    int grow(const Town& tn, int x, int y, int d, int len, Use kind, int rmax, u32 salt) {
+        const int dx[4] = {1, 0, -1, 0};
+        const int dy[4] = {0, 1, 0, -1};
+        const auto way = [&](int tx, int ty) { return in(tx, ty) && (used(tx, ty) == uStreet || used(tx, ty) == uSquare || used(tx, ty) == uBack || used(tx, ty) == uLane); };
+        const auto inside = [&](int tx, int ty) { return in(tx, ty) && (tx - tn.cx) * (tx - tn.cx) + (ty - tn.cy) * (ty - tn.cy) <= rmax * rmax; };
+        std::vector<std::pair<int, int>> made;
+        int cx = x;
+        int cy = y;
+        int straight = 0;
+        for (int s = 0; s < len; ++s) {
+            int nd = d;
+            // A dog-leg: one tile to the side, then on as before.
+            if (straight >= 2 && s + 2 < len && hash3(cx, cy, salt) % 100 < 26) nd = (d + (hash3(cx, cy, salt + 1) % 2 != 0 ? 1 : 3)) % 4;
+            const int nx = cx + dx[nd];
+            const int ny = cy + dy[nd];
+            if (way(nx, ny) && !made.empty()) break; // it has met another street: joined
+            if (!inside(nx, ny) || !free_flat(nx, ny, tn.level)) break;
+            // Room for a house between it and any street it does not come from.
+            bool beside = false;
+            for (int e = 0; e < 4 && !beside; ++e) {
+                const int qx = nx + dx[e];
+                const int qy = ny + dy[e];
+                if ((qx == cx && qy == cy) || e == nd) continue;
+                bool own = false;
+                for (const auto& m : made) own = own || (m.first == qx && m.second == qy);
+                beside = way(qx, qy) && !own && !(made.empty() && qx == x && qy == y);
+            }
+            if (beside && !made.empty()) break;
+            if (beside && made.empty()) return 0;
+            made.push_back({nx, ny});
+            straight = nd == d ? straight + 1 : 0;
+            cx = nx;
+            cy = ny;
+        }
+        if (made.size() < 2) return 0;
+        for (const auto& m : made) used(m.first, m.second) = kind;
+        return static_cast<int>(made.size());
+    }
+    // A place. The market town: an L of a market place where the roads meet, streets that set
+    // out from it and dog-leg, side streets and closes off those, back lanes behind. A street
+    // village: its houses strung along the road through it and one back lane. A green village:
+    // a green with the road round it and the houses facing it. Then the church in its yard, the
+    // inn, a school and a smithy, and houses from the middle out until everyone has a roof: not
+    // every plot built, some houses set back behind a front garden.
     void settle(int k) {
         Town& tn = g.towns[static_cast<std::size_t>(k)];
         const int R = tn.radius;
+        const int kind = tn.market ? 0 : (k == 1 ? 1 : 2);
         const auto inside = [&](int x, int y, int r) { return in(x, y) && (x - tn.cx) * (x - tn.cx) + (y - tn.cy) * (y - tn.cy) <= r * r; };
         for (int y = tn.cy - R; y <= tn.cy + R; ++y)
             for (int x = tn.cx - R; x <= tn.cx + R; ++x)
                 if (inside(x, y, R)) town[Gen::ti(x, y)] = static_cast<u8>(k + 1);
-        // The roads that come in are its main streets; a cross street if only one passes.
+        // The roads that come in are its main streets.
         for (int y = tn.cy - R; y <= tn.cy + R; ++y)
             for (int x = tn.cx - R; x <= tn.cx + R; ++x)
                 if (inside(x, y, R - 2) && used(x, y) == uLane) used(x, y) = uStreet;
-        const auto street = [&](int x, int y) { return in(x, y) && (used(x, y) == uStreet || used(x, y) == uSquare); };
-        const auto carve = [&](int x, int y, int dx, int dy, int len, int rmax) {
-            int made = 0;
-            for (int s = 1; s <= len; ++s) {
-                const int nx = x + dx * s;
-                const int ny = y + dy * s;
-                if (!inside(nx, ny, rmax) || !free_flat(nx, ny, tn.level)) break;
-                // (No street runs beside another: there must be room for a house between.)
-                if (street(nx + dy, ny + dx) || street(nx - dy, ny - dx) || street(nx + dy * 2, ny + dx * 2) || street(nx - dy * 2, ny - dx * 2)) break;
-                ++made;
-            }
-            if (made < 3) return 0;
-            for (int s = 1; s <= made; ++s) used(x + dx * s, y + dy * s) = uStreet;
-            return made;
-        };
+        const auto street = [&](int x, int y) { return in(x, y) && (used(x, y) == uStreet || used(x, y) == uSquare || used(x, y) == uBack); };
         if (used(tn.cx, tn.cy) == uFree) used(tn.cx, tn.cy) = uStreet;
-        for (int e = 0; e < 4; ++e) carve(tn.cx, tn.cy, (e == 0) - (e == 1), (e == 2) - (e == 3), R * 2 / 3, R - 3);
-        // The square beside the crossing.
-        const int sw = tn.market ? 4 : 2;
-        const int sh = tn.market ? 3 : 2;
-        for (int y = tn.cy + 1; y <= tn.cy + sh; ++y)
-            for (int x = tn.cx + 1; x <= tn.cx + sw; ++x)
-                if (free_flat(x, y, tn.level)) used(x, y) = uSquare;
+        const int qx = hash3(tn.cx, tn.cy, 77) % 2 != 0 ? 1 : -1; // which way the market place or the green lies from the crossing
+        const int qy = hash3(tn.cx, tn.cy, 78) % 2 != 0 ? 1 : -1;
+        if (kind == 0) {
+            // The market place: an L, three by two and two by two, with one corner built on.
+            for (int i = 1; i <= 3; ++i)
+                for (int j = 0; j <= 3; ++j) {
+                    if ((j >= 2 && i == 3) || (i == 3 && j == 0 && hash3(tn.cx, tn.cy, 79) % 2 != 0)) continue;
+                    const int x = tn.cx + qx * i;
+                    const int y = tn.cy + qy * j;
+                    if (free_flat(x, y, tn.level)) used(x, y) = uSquare;
+                }
+        } else if (kind == 1) {
+            // A widening of the street by the inn.
+            for (int j = 0; j <= 1; ++j)
+                if (free_flat(tn.cx + qx, tn.cy + qy * j, tn.level)) used(tn.cx + qx, tn.cy + qy * j) = uSquare;
+        } else {
+            // The green: four by three less a corner, grass, and the road goes round it.
+            for (int j = -1; j <= 1; ++j)
+                for (int i = -2; i <= 1; ++i) {
+                    if (i == -2 * qx / 1 && j == qy && qx < 0) continue;
+                    if (i == 1 && j == qy && qx > 0) continue;
+                    const int x = tn.cx + i;
+                    const int y = tn.cy + j;
+                    if (in(x, y) && (free_flat(x, y, tn.level) || used(x, y) == uStreet)) used(x, y) = uGreen;
+                }
+            for (int j = -2; j <= 2; ++j)
+                for (int i = -3; i <= 2; ++i) {
+                    const int x = tn.cx + i;
+                    const int y = tn.cy + j;
+                    if (!in(x, y) || used(x, y) == uGreen || !free_flat(x, y, tn.level)) continue;
+                    bool by = false;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) by = by || (in(x + dx, y + dy) && used(x + dx, y + dy) == uGreen);
+                    if (by) used(x, y) = uStreet;
+                }
+        }
+        // Streets that set out from the middle, where no road leaves it yet.
+        if (kind == 0) {
+            for (int e = 0; e < 4; ++e) {
+                const int dx = (e == 0) - (e == 2);
+                const int dy = (e == 1) - (e == 3);
+                if (!street(tn.cx + dx, tn.cy + dy)) grow(tn, tn.cx, tn.cy, e, R / 2 + static_cast<int>(hash3(tn.cx, e, 80) % 6), uStreet, R - 3, 81 + static_cast<u32>(e));
+            }
+            grow(tn, tn.cx + qx * 2, tn.cy + qy * 3, qy > 0 ? 1 : 3, 7, uStreet, R - 3, 85);
+            grow(tn, tn.cx + qx * 3, tn.cy + qy, qx > 0 ? 0 : 2, 8, uStreet, R - 3, 86);
+        }
         // Plots: every free tile beside a street or the square, facing it.
         struct Plot {
             int x, y, rot, d2, sq;
@@ -709,8 +1208,8 @@ struct Build {
                     for (int r = 0; r < 4; ++r) {
                         const int fx = x + rx[r];
                         const int fy = y + ry[r];
-                        if (!street(fx, fy)) continue;
-                        plots.push_back({x, y, r, (x - tn.cx) * (x - tn.cx) + (y - tn.cy) * (y - tn.cy), used(fx, fy) == uSquare ? 1 : 0});
+                        if (!street(fx, fy) || used(fx, fy) == uBack) continue;
+                        plots.push_back({x, y, r, (x - tn.cx) * (x - tn.cx) + (y - tn.cy) * (y - tn.cy), used(fx, fy) == uSquare || (kind == 2 && std::abs(fx - tn.cx) <= 3 && std::abs(fy - tn.cy) <= 2) ? 1 : 0});
                         break;
                     }
                 }
@@ -720,7 +1219,7 @@ struct Build {
         // The church in its yard: the first place for it from the middle out, beside a street.
         bool church = false;
         for (const Plot& p : plots) {
-            if (church || p.d2 < (R * R) / 9 || p.sq != 0) continue;
+            if (church || p.d2 < (kind == 0 ? (R * R) / 9 : 10)) continue;
             // Yard 4 x 5 lying away from the street, the church 2 x 3 in the middle of it, its front to the street.
             const bool along_y = p.rot == 0 || p.rot == 2;
             const int w = along_y ? 4 : 5;
@@ -737,20 +1236,30 @@ struct Build {
             church = true;
         }
         if (!church) g.fail("no room for the church");
-        // Side streets, and lanes off those: some join up, some end in a close.
-        for (int round = 0; round < (tn.market ? 10 : 4); ++round) {
+        // Side streets and closes off the streets there are, at odd places and of odd lengths;
+        // the last ones are back lanes. A village has only a few.
+        const int need = tn.want * 10 / 52 + 10; // plots: a house holds six or so, and not every plot is built
+        int stale = 0;
+        for (int round = 0; round < 60 && stale < 9; ++round) {
+            gather();
+            const int before = static_cast<int>(plots.size());
+            if (before >= need && round >= (kind == 0 ? 4 : 1)) break;
             std::vector<std::pair<int, int>> from;
             for (int y = tn.cy - R; y <= tn.cy + R; ++y)
                 for (int x = tn.cx - R; x <= tn.cx + R; ++x)
-                    if (used(x, y) == uStreet && inside(x, y, R - 3)) from.push_back({x, y});
+                    if ((used(x, y) == uStreet || (round >= 3 && used(x, y) == uBack)) && inside(x, y, R - 3)) from.push_back({x, y});
             for (const auto& s : from) {
-                if (pick(s.first, s.second, 80 + round, 100) >= (tn.market ? 55 : 32)) continue;
+                if (pick(s.first, s.second, 87 + round, 100) >= std::min(75, (kind == 0 ? 24 : 16) + round * 3)) continue;
                 const bool ew = street(s.first - 1, s.second) || street(s.first + 1, s.second);
                 const bool ns = street(s.first, s.second - 1) || street(s.first, s.second + 1);
                 if (ew == ns) continue; // a corner or a crossing already
-                const int sign = pick(s.first, s.second, 81 + round, 2) != 0 ? 1 : -1;
-                carve(s.first, s.second, ew ? 0 : sign, ew ? sign : 0, 3 + pick(s.first, s.second, 82 + round, tn.market ? 9 : 5), R - 3);
+                const int sign = pick(s.first, s.second, 88 + round, 2) != 0 ? 1 : -1;
+                const int d = ew ? (sign > 0 ? 1 : 3) : (sign > 0 ? 0 : 2);
+                const bool back = pick(s.first, s.second, 89 + round, 4) == 0;
+                grow(tn, s.first, s.second, d, 2 + pick(s.first, s.second, 90 + round, kind == 0 ? 9 : 6), back ? uBack : uStreet, R - 3, 91 + static_cast<u32>(round));
             }
+            gather();
+            stale = static_cast<int>(plots.size()) > before ? 0 : stale + 1;
         }
         gather();
         // The inn on the square or as near to the middle as two plots lie side by side.
@@ -776,15 +1285,32 @@ struct Build {
             const int h1 = pick(p.x, p.y, 84, 100);
             const int ring = p.d2 * 100 / ((R - 2) * (R - 2)); // 0 in the middle, 100 at the edge
             const char* id = nullptr;
-            if (p.sq != 0) id = h1 < 45 ? "shop_a" : (h1 < 85 ? "shop_b" : "house_corner_a");
-            else if (nth < 2 && ring > 25) id = kTrades[nth++];
+            if (p.sq != 0 && kind == 0) id = h1 < 45 ? "shop_a" : (h1 < 85 ? "shop_b" : "house_corner_a");
+            else if (nth < 2 && ring > (kind == 0 ? 25 : 8)) id = kTrades[nth++];
             else if (tn.people >= tn.want) break;
-            else if (h1 < 5) continue; // a gap: a yard, a garden, a way through
+            else if (h1 < 8 + ring / 12) continue; // a gap: a yard, a garden, a way through; more of them further out
+            else if (kind != 0) id = h1 < 34 ? "house_cottage_a" : (h1 < 54 ? "house_cottage_b" : (h1 < 72 ? "house_cottage_c" : (h1 < 84 ? "house_timber_a" : (h1 < 94 ? "house_terrace_b" : "shop_a"))));
             else if (ring < 30) id = h1 < 44 ? "house_terrace_a" : (h1 < 72 ? "house_terrace_b" : (h1 < 76 ? "shop_a" : (h1 < 87 ? "house_timber_a" : (h1 < 97 ? "house_corner_a" : "shop_b"))));
             else if (ring < 62) id = h1 < 34 ? "house_terrace_a" : (h1 < 58 ? "house_terrace_b" : (h1 < 72 ? "house_timber_a" : (h1 < 86 ? "house_cottage_b" : "house_cottage_a")));
             else id = h1 < 30 ? "house_cottage_a" : (h1 < 55 ? "house_cottage_b" : (h1 < 78 ? "house_cottage_c" : (h1 < 90 ? "house_terrace_b" : "house_timber_a")));
             if (ring > 55 && h1 >= 94 && take2("house_villa_a", false)) continue;
+            // Set back behind a front garden, now and then, where there is ground behind.
+            const int bx = p.x - rx[p.rot];
+            const int by = p.y - ry[p.rot];
+            if (ring > 20 && pick(p.x, p.y, 92, 100) < 16 && inside(bx, by, R - 2) && free_flat(bx, by, tn.level)) {
+                bool lone = true; // (not onto another street's frontage)
+                for (int e = 0; e < 4; ++e) lone = lone && !street(bx + rx[e], by + ry[e]);
+                if (lone) {
+                    used(p.x, p.y) = uGarden;
+                    add_house(id, bx, by, 1, 1, p.rot, k);
+                    continue;
+                }
+            }
             add_house(id, p.x, p.y, 1, 1, p.rot, k);
+        }
+        for (const Plot& p : plots) { // not enough roofs: the gaps are built after all
+            if (tn.people >= tn.want) break;
+            if (free_flat(p.x, p.y, tn.level)) add_house(kind == 0 ? "house_terrace_a" : "house_cottage_b", p.x, p.y, 1, 1, p.rot, k);
         }
         if (tn.people < tn.want * 9 / 10) {
             std::fprintf(stderr, "county %llu: the place at (%d, %d) houses %d of %d people (%d plots)\n", static_cast<unsigned long long>(g.seed), tn.cx, tn.cy, tn.people, tn.want, static_cast<int>(plots.size()));
@@ -904,11 +1430,14 @@ struct Build {
                 if (near_town) continue;
                 const i64 px = x * kT + kT / 2;
                 const i64 py = y * kT + kT / 2;
-                const i64 h = (lo(x, y) + hi(x, y)) * 50 + 220 * vnoise(px, py, 180000, 51) / 1024; // cm, with a ragged edge
+                // The wood's edge is not a contour: it comes down in spurs and draws back in bays
+                // (the land's height with 6 m of long waves and 3 m of short ones on it), and
+                // copses stand out in front of it.
+                const i64 h = (lo(x, y) + hi(x, y)) * 50 + 620 * vnoise(px, py, 250000, 51) / 1024 + 300 * vnoise(px, py, 85000, 54) / 1024;
                 const bool steep = hi(x, y) - lo(x, y) >= 3;
-                const bool covert = fbm(px, py, 330000, 2, 52) > 560;
+                const bool covert = fbm(px, py, 330000, 2, 52) > 560 || (h > tree_line * 100 - 1100 && fbm(px, py, 100000, 2, 55) > 540);
                 // Bays of rough grass run up into the wood, and rides cross it.
-                const bool bay = vnoise(px, py, 140000, 53) > 600 && !steep;
+                const bool bay = vnoise(px, py, 140000, 53) > 560 && !steep;
                 if ((h > tree_line * 100 && !bay) || steep || covert) used(x, y) = uWood;
             }
     }
@@ -1011,7 +1540,7 @@ struct Build {
                 const int lf = leaf_at(x * kT + kT / 2, y * kT + kT / 2, block_at(x, y));
                 (void)0;
                 field[Gen::ti(x, y)] = lf + 1;
-                if (used(x, y) != uFree || is_water(x, y) || town[Gen::ti(x, y)] != 0) continue;
+                if (used(x, y) != uFree || is_water(x, y)) continue;
                 const Leaf& leaf = leaves[static_cast<std::size_t>(lf)];
                 const bool crop = leaf.crop != Ground::Pasture && leaf.crop != Ground::Meadow;
                 set(x, y, leaf.crop, (crop ? leaf.rows | ((hash3(lf, 2, 97) % 3) << 2) : 0) | (static_cast<int>(hash3(lf, 3, 97) % 16) << 4));
@@ -1033,10 +1562,11 @@ struct Build {
                 case uStation: set(x, y, Ground::Meadow, tone); break;
                 case uChurchyard: set(x, y, Ground::Grass, tone); break;
                 case uFord: set(x, y, Ground::Sand, tone); break;
+                case uBar: set(x, y, Ground::Sand, tone); break;
+                case uGreen: set(x, y, Ground::Grass, tone); break;
+                case uBack: set(x, y, Ground::LaneDirt, tone); break;
                 case uWood: set(x, y, Ground::ForestFloor, tone); break;
-                default:
-                    if (town[Gen::ti(x, y)] != 0 && !is_water(x, y)) set(x, y, on_plain(x, y) ? Ground::Meadow : Ground::Grass, tone);
-                    break;
+                default: break; // (a field, or the water: as it is)
                 }
             }
     }
@@ -1110,7 +1640,7 @@ struct Build {
     // A free-standing thing on open ground: never on a building's tile or in the water, with room round it.
     bool drop(const char* id, i64 x, i64 y, int steps, i64 r) {
         if (x < 1000 || y < 1000 || x > kSpan - 1000 || y > kSpan - 1000) return false;
-        if (use_at(x, y) == uBuilt || wet_at(x, y) || !room(x, y, r)) return false;
+        if (use_at(x, y) == uBuilt || use_at(x, y) == uStation || wet_at(x, y) || !room(x, y, r)) return false;
         return put(id, x, y, steps, r);
     }
     static void ahead(int steps, i64 d, i64& dx, i64& dy) { // d mm the way a front at `steps` faces
@@ -1166,21 +1696,21 @@ struct Build {
             const i64 x = square[s].first * kT + kT / 2;
             const i64 y = square[s].second * kT + kT / 2;
             if (s == 0) drop("prop_life_well", x - 1500, y - 1500, 0, 1300);
-            else if (tn.market && (square[s].first + square[s].second) % 2 == 0 && stalls < 6) {
+            else if (tn.market && (square[s].first + square[s].second) % 2 == 0 && stalls < 8) {
                 const int st = (stalls % 2) * 128;
                 if (drop(stalls % 2 != 0 ? "prop_village_market_stall_a" : "prop_village_market_stall_b", x, y, st, 1500)) {
                     i64 dx = 0, dy = 0;
                     ahead(st, -1600, dx, dy);
                     drop(someone(hash3(x, y, 151)), x + dx, y + dy, st, 400);
                     ahead(st, 2400, dx, dy);
-                    knot(x + dx, y + dy, 1800, 900, 3, x, y, 15, 152);
+                    knot(x + dx, y + dy, 2000, 1000, 4, x, y, 15, 152);
                     ++stalls;
                 }
             } else if (s == square.size() - 1) {
                 bench(x + 2600, y + 2600, 128, 2);
                 if (tn.market) drop("prop_life_lamp_gas_a", x - 2800, y + 2800, 0, 300);
             } else if (s % 3 == 1) {
-                knot(x, y, 2600, 2600, tn.market ? 4 : 2, tn.cx * kT, tn.cy * kT, 25, 153);
+                knot(x, y, 2600, 2600, tn.market ? 5 : 3, tn.cx * kT, tn.cy * kT, 25, 153);
             }
         }
         // People in the streets, on their way, in ones and twos; a cart here and there.
@@ -1191,7 +1721,7 @@ struct Build {
             const bool ew = in(s.first - 1, s.second) && in(s.first + 1, s.second) && (used(s.first - 1, s.second) == uStreet || used(s.first + 1, s.second) == uStreet);
             const u32 h = hash3(s.first, s.second, 154);
             const int way = (ew ? 64 : 0) + ((h >> 4) % 2 != 0 ? 128 : 0);
-            if (h % 100 < 17) {
+            if (h % 100 < 46) {
                 i64 dx = 0, dy = 0;
                 aside(way, 1400, dx, dy);
                 drop(someone(h >> 8), x + dx, y + dy, way, 400);
@@ -1211,13 +1741,27 @@ struct Build {
             const i64 depth = (hs.rot % 2 == 0 ? hs.h : hs.w) * kT / 2;
             const i64 fx = x + fxs[hs.rot] * (depth + 1700);
             const i64 fy = y + fys[hs.rot] * (depth + 1700);
-            if (std::strcmp(hs.id, "inn_a") == 0) knot(fx, fy, 2400, 1200, 3, x, y, 0, 155);
+            // Someone at one door in four: on the step, looking out at the street.
+            if (people_of(hs.id) > 0 && hash3(hs.x, hs.y, 193) % 100 < 38) drop(someone(hash3(hs.x, hs.y, 194)), x + fxs[hs.rot] * (depth + 900) + static_cast<i64>(hash3(hs.x, hs.y, 195) % 3000) - 1500, y + fys[hs.rot] * (depth + 900), hs.rot * 64 + static_cast<int>(hash3(hs.x, hs.y, 196) % 40) - 20, 400);
+            if (std::strcmp(hs.id, "inn_a") == 0) knot(fx, fy, 2400, 1200, 4, x, y, 0, 155);
             else if (std::strcmp(hs.id, "church_a") == 0) knot(fx, fy, 2000, 1500, tn.market ? 4 : 2, x, y, 10, 156);
             else if (std::strcmp(hs.id, "school_a") == 0) knot(fx, fy, 2800, 1300, 6, x, y, 80, 157);
             else if (std::strcmp(hs.id, "smithy_a") == 0) {
                 drop("person_smith_a", x + fxs[hs.rot] * (depth + 900), y + fys[hs.rot] * (depth + 900), hs.rot * 64 + 64, 600);
                 drop("animal_horse_c", x + fxs[hs.rot] * (depth + 3400) + 1800, y + fys[hs.rot] * (depth + 3400), hs.rot * 64 + 80, 1200);
             }
+        }
+        // At the edge of the station ground (the common, till a railway comes): children at play,
+        // people passing the time. Beside it, never on it.
+        {
+            const Strip& st = strips[static_cast<std::size_t>(k)];
+            const i64 mx = (st.x0 + st.x1 + 1) * kT / 2;
+            const i64 my = (st.y0 + st.y1 + 1) * kT / 2;
+            const i64 tx = tn.cx * kT + kT / 2;
+            const i64 ty = tn.cy * kT + kT / 2;
+            const i64 ox = st.ns ? (tx > mx ? 2 : -2) * kT : 0; // two tiles from its middle line, on the town's side
+            const i64 oy = st.ns ? 0 : (ty > my ? 2 : -2) * kT;
+            knot(mx + ox + ox / 4, my + oy + oy / 4, st.ns ? 3000 : 30000, st.ns ? 30000 : 3000, tn.market ? 9 : 5, mx, my, 55, 197);
         }
         // What lies about in the gardens: a line of washing, a woodpile, hives, a barrow.
         static const char* const kGarden[] = {"prop_life_clothesline_bare", "prop_life_woodpile", "prop_life_wheelbarrow", "prop_life_beehives", "prop_life_barrels", "log_pile_a", "prop_life_water_trough", "prop_life_clothesline_bare"};
@@ -1241,6 +1785,9 @@ struct Build {
             drop("animal_dog_a", x + 2600, y - 2200, static_cast<int>((h >> 8) & 255), 300);
             for (int n = 0; n < 5; ++n) drop("animal_hen_a", x - 2800 + static_cast<i64>(hash3(x, n, 161) % 3000), y + 1800 + static_cast<i64>(hash3(y, n, 162) % 2600), static_cast<int>(hash3(x, y + n, 163) & 255), 250);
             drop("person_woman_c", x - 2400, y - 2600, static_cast<int>((h >> 16) & 255), 400);
+            drop("person_man_b", x + 1400, y + 3000, static_cast<int>((h >> 20) & 255), 400);
+            drop((h >> 5) % 2 != 0 ? "person_child_b" : "person_child_a", x - 1200, y + 3200, static_cast<int>((h >> 12) & 255), 400);
+            drop("person_farmhand_a", x + 3200, y - 600, static_cast<int>((h >> 3) & 255), 500);
             drop("prop_life_water_trough", x + 3000, y + 3000, 0, 900);
             drop("prop_life_woodpile", x - 3200, y + 200, 64, 1000);
             // A rick outside the yard, on the first open ground.
@@ -1255,7 +1802,7 @@ struct Build {
         if (x < 2000 || y < 2000 || x > kSpan - 2000 || y > kSpan - 2000) return false;
         const int tx = static_cast<int>(x / kT);
         const int ty = static_cast<int>(y / kT);
-        return field[Gen::ti(tx, ty)] == lf + 1 && used(tx, ty) == uFree && !is_water(tx, ty) && town[Gen::ti(tx, ty)] == 0 && at(tx, ty) == leaves[static_cast<std::size_t>(lf)].crop &&
+        return field[Gen::ti(tx, ty)] == lf + 1 && used(tx, ty) == uFree && !is_water(tx, ty) && at(tx, ty) == leaves[static_cast<std::size_t>(lf)].crop &&
                leaf_at(x, y, block_near(x, y)) == lf;
     }
     std::vector<int> stocked; // leaves that carry a herd
@@ -1279,14 +1826,14 @@ struct Build {
                     const i64 qy = lf.cy + dy + static_cast<i64>(hash3(lf.cy, n, 166) % 6000) - 3000;
                     if (in_leaf(qx, qy, id)) drop("animal_rook_a", qx, qy, static_cast<int>(hash3(qx, qy, 167) & 255), 200);
                 }
-            } else if (lf.crop == Ground::Meadow && h % 11 == 0) {
+            } else if (lf.crop == Ground::Meadow && h % 5 == 0) {
                 drop("person_mower_a", lf.cx, lf.cy, along, 500);
                 ahead(along, -2400, dx, dy);
                 aside(along, -2000, rx, ry);
                 if (in_leaf(lf.cx + dx + rx, lf.cy + dy + ry, id)) drop("person_mower_a", lf.cx + dx + rx, lf.cy + dy + ry, along, 500);
                 ahead(along, -11000, dx, dy);
                 if (in_leaf(lf.cx + dx, lf.cy + dy, id)) drop("haystack_a", lf.cx + dx, lf.cy + dy, 0, 2300);
-            } else if (lf.crop == Ground::FieldRoots && h % 7 == 0) {
+            } else if (lf.crop == Ground::FieldRoots && h % 3 == 0) {
                 for (int n = 0; n < 2 + static_cast<int>((h >> 8) % 2); ++n) {
                     aside(along, n * 2300, rx, ry);
                     ahead(along, (n % 2) * 1700, dx, dy);
@@ -1326,7 +1873,7 @@ struct Build {
                     if (lie) ++lying;
                 }
                 if (made > 0) stocked.push_back(id);
-                if (made > 0 && (h >> 20) % 3 == 0) {
+                if (made > 0 && (h >> 20) % 2 == 0) {
                     if (drop(sheep ? "person_man_c" : "person_man_b", hx + 5200, hy - 4200, facing + 128, 400) && sheep) drop("animal_dog_a", hx + 6400, hy - 3600, facing + 150, 300);
                 }
                 if (made > 0 && !sheep) drop("prop_life_water_trough", hx - 4000, hy + 4600, facing, 900);
@@ -1337,7 +1884,7 @@ struct Build {
         // Reeds at the edge of slack water, lilies and ducks on the pond, boats by the town's bank.
         for (int cy = 1; cy < N; ++cy)
             for (int cx = 1; cx < N; ++cx) {
-                if (g.wet[Gen::ci(cx, cy)] == 0) continue;
+                if (g.wet[Gen::ci(cx, cy)] != 1) continue;
                 const bool fast = cx >= g.xw - 1 && cx <= g.xw + 12; // the weir, its fall and the narrows below it
                 const bool pond = cx > g.xw - 15 && cx < g.xw - 1;
                 bool edge = false;
@@ -1423,7 +1970,7 @@ struct Build {
     bool rail_ground(int x, int y) const {
         if (!in(x, y) || is_water(x, y)) return false;
         const u8 u = used(x, y);
-        return u == uFree || u == uLane || u == uStreet || u == uStation || u == uWood || u == uFord;
+        return u == uFree || u == uLane || u == uStreet || u == uStation || u == uWood || u == uFord || u == uBar || u == uBack;
     }
     // Earthworks of a formation with the low side at `l0` and the high side `l1` along (dx, dy); -1 if out of reach.
     int earth(int x, int y, int l0, int l1, int dx, int dy, int* fill = nullptr, int* cut = nullptr) const {
@@ -1614,7 +2161,10 @@ struct Build {
         // The stone bridge: its lane three metres over the water at both ends, water under its crown.
         if (level(g.xb, g.yrow - 1) - g.Wl < 3 || level(g.xb, g.yrow + 1) - g.Wl < 3 || !is_water(g.xb, g.yrow - 1) || !is_water(g.xb, g.yrow)) g.fail("the stone bridge does not fit its site");
         for (const int row : {g.yrow - 2, g.yrow + 1})
-            if (used(g.xb, row) != uStreet && used(g.xb, row) != uLane) g.fail("no road leads to the stone bridge");
+            if (used(g.xb, row) != uStreet && used(g.xb, row) != uLane) {
+                std::fprintf(stderr, "county: at the bridge, tile (%d, %d) is use %d, water %d\n", g.xb, row, static_cast<int>(used(g.xb, row)), is_water(g.xb, row) ? 1 : 0);
+                g.fail("no road leads to the stone bridge");
+            }
         // Places: about the people asked for, 600 to 900 m apart.
         for (std::size_t a = 0; a < g.towns.size(); ++a) {
             const Town& ta = g.towns[a];
@@ -1666,7 +2216,7 @@ struct Build {
             if (type.id.rfind("weir", 0) != 0 && tx >= g.xw - 1 && tx <= g.xw + 1 && ty >= g.yrow - 3 && ty <= g.yrow + 2 && is_water(tx, ty)) g.fail("something stands in the weir's fall");
         }
         if (total > 46000 * g.density / 1000 + 4000) g.fail("more objects than the engine's budget");
-        if (people < 150) g.fail("hardly anyone about");
+        if (people < 480) g.fail("too few people about");
         // The railway that could be built.
         for (std::size_t a = 0; a < strips.size(); ++a)
             for (std::size_t b = a + 1; b < strips.size(); ++b) {
@@ -1745,7 +2295,7 @@ struct Build {
                 const int qtx = static_cast<int>(qx / kT);
                 const int qty = static_cast<int>(qy / kT);
                 const u8 u = used(qtx, qty);
-                open = open && !is_water(qtx, qty) && (u == uFree) && town[Gen::ti(qtx, qty)] == 0 && farmed(at(qtx, qty));
+                open = open && !is_water(qtx, qty) && (u == uFree) && farmed(at(qtx, qty));
             }
             // The two ends as well: nothing lies across a lane, a yard or the water.
             for (const i64 s : {static_cast<i64>(-1), static_cast<i64>(1)}) {
@@ -1968,6 +2518,7 @@ std::string generate(Gen& g, bool quiet) {
     Gen_finish_land(g);
     Build b(g);
     b.lay_water();
+    b.gravel();
     b.first_ground();
     b.station_ground();
     if (g.failures != 0) return std::string();
@@ -1986,7 +2537,7 @@ std::string generate(Gen& g, bool quiet) {
     Company& co = g.w.companies[0];
     co.active = true;
     co.name = g.w.map.name + " Railway";
-    co.money = 250000;
+    co.money = balance::kStartMoney;
     co.unlimited = false;
     b.build_towns();
     b.boundaries();
@@ -2012,10 +2563,10 @@ std::string generate(Gen& g, bool quiet) {
             for (int i = 0; i < 81; ++i) {
                 const i64 x = bd.origin_x_mm + i * static_cast<i64>(64000);
                 const i64 y = bd.origin_y_mm + j * static_cast<i64>(64000);
-                const i64 h = g.land_cm(x, y);
-                const i64 d = std::abs(g.from_river(x, y));
+                const Gen::Bank bk = g.bank(x, y);
+                const i64 h = g.land_cm(x, y, bk);
                 Ground cover = Ground::Pasture;
-                if (d <= g.reach(x) + 12000) cover = Ground::Water;
+                if (bk.d <= bk.r + 12000) cover = Ground::Water;
                 else if (h > (g.Wl + 9 + (top - g.Wl - 9) * 42 / 100) * 100) cover = Ground::ForestFloor;
                 else if (hash3(i / 2, j / 2, 190) % 3 == 0) cover = Ground::FieldCereal;
                 else if (hash3(i / 2, j / 2, 190) % 3 == 1) cover = Ground::Meadow;
@@ -2078,6 +2629,31 @@ std::string generate(Gen& g, bool quiet) {
     std::printf("county seed=%llu name=%s objects=%d trees=%d boundaries=%d buildings=%d figures=%d animals=%d heights=%d..%d wood=%d%% crops=%d%% water_tiles=%d ford=%s towns_in_core=%s\n",
                 static_cast<unsigned long long>(g.seed), g.w.map.name.c_str(), b.objects, trees, edges, buildings, people, animals, low, top, wood * 100 / (N * N), farm * 100 / (N * N), wet,
                 b.ford_built ? "yes" : "no", !b.towns_in_core ? "no" : (towns_in_file ? "yes" : "yes-but-not-in-the-file"));
+    {
+        int fords = 0;
+        int bars = 0;
+        int isles = 0;
+        for (int i = 0; i < N * N; ++i) {
+            fords += b.use[i] == uFord ? 1 : 0;
+            bars += b.use[i] == uBar ? 1 : 0;
+        }
+        for (const int i : g.isle) {
+            const int c = Gen::ci(static_cast<int>((g.riv[static_cast<std::size_t>(i)].x + kT / 2) / kT), static_cast<int>((g.riv[static_cast<std::size_t>(i)].y + kT / 2) / kT));
+            isles += g.wet[c] == 0 ? 1 : 0;
+        }
+        // The longest stretch of river that keeps one heading (within 6 degrees), outside the mill reach.
+        int longest = 0;
+        int run = 0;
+        for (std::size_t i = 8; i + 8 < g.riv.size(); ++i) {
+            const bool mill = std::abs(g.riv[i].x - (g.xw + 3) * kT) < 26 * kT;
+            const bool on_map = g.riv[i].x > 0 && g.riv[i].x < kSpan;
+            run = !mill && on_map && std::abs(g.riv[i].bend) < 110 ? run + 1 : 0;
+            longest = std::max(longest, run);
+        }
+        std::printf("  water: the brook %d m long with %d level(s) of fall; %d island(s); %d m of backwater; gravel on %d tiles; %d ford tile(s); longest straight reach of the river %d m\n",
+                    static_cast<int>(g.brook.size()) * 9, g.brook.empty() ? 0 : g.brook_level[static_cast<std::size_t>(g.brook.back())] - g.brook_level[static_cast<std::size_t>(g.brook.front())], isles,
+                    static_cast<int>(g.arms.size()) * 4, bars, fords, longest * 4);
+    }
     for (std::size_t k = 0; k < g.towns.size(); ++k) {
         const Town& tn = g.towns[k];
         const Strip& st = b.strips[k];

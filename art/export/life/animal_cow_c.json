@@ -23,7 +23,7 @@
  ],
  "vertex_color": false,
  "textures": 3,
- "bytes": 902032,
+ "bytes": 882284,
  "problems": [],
  "notes": "Animated (vertex animation): a cow lying down, chewing the cud. One mesh, faces -Y, origin on the ground under her. The .glb is frame 0; the clip is in <id>_vat_pos.exr / <id>_vat_nrm.png as the sidecar's vat block says.",
  "about": "a black-and-white cow lying down, chewing the cud",
@@ -41,7 +41,7 @@
    ],
    "max": [
     0.552,
-    1.3804,
+    1.3805,
     1.0605
    ]
   },
@@ -53,6 +53,6 @@
     "loop": true
    }
   ],
-  "exr_readback_error_m": 0.000119
+  "exr_readback_error_m": 0.000122
  }
 }

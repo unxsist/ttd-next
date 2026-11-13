@@ -60,7 +60,7 @@ def main():
         V = shapes.verts_of(ob)
         P = wind(V)
         block = rig.write_vat(ob, [{"name": "wind", "frames": P, "loop": True}], os.path.join(wb.export_dir(), "life"), AID)
-        actors.KEEP[AID] = (ob, [("wind", P, True)])
+        actors.KEEP[AID] = (ob, [("wind", P, True, False)])
         print(f"LIFE clip {AID} wind: {len(P)} frames, {len(V)} vertices, hem travel {float(np.ptp(P[:, :, 1], 0).max()):.3f} m")
         return {"vat": block}
 

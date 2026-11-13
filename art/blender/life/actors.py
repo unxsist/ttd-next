@@ -27,10 +27,11 @@ if "notex" in C.ARGS:      # a movement test must not land in the export folder 
 KEEP = {}          # asset id -> (object, [(clip name, frames array, facing)]) for the strips
 
 
-def clip(name, n, make, loop=True, stride=None, face=False, slide=True, before=None, **more):
+def clip(name, n, make, loop=True, stride=None, face=False, slide=True, before=None, dense=False, **more):
     """One clip of a spec: make(H, stride) -> poses. stride: metres per loop for a standard adult (scaled to the figure), None for clips that stay put.
-    face: shown facing the camera in the strip. slide: False for clips whose feet are not on the ground (swimming), so they are not measured."""
-    return dict(name=name, n=n, make=make, loop=loop, stride=stride, face=face, slide=slide, before=before, more=more)
+    face: shown facing the camera in the strip. slide: False for clips whose feet are not on the ground (swimming), so they are not measured.
+    dense: the strip shows the clip's first ten frames one after the other instead of ten moments spread over it (a wingbeat of three frames)."""
+    return dict(name=name, n=n, make=make, loop=loop, stride=stride, face=face, slide=slide, before=before, dense=dense, more=more)
 
 
 def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", extra=None, pinned=(), smooth=4, category="life", tex=512,
@@ -84,12 +85,12 @@ def animate(aid, high, F, R, bones, clips, feet, *, tris=2900, k=1.0, notes="", 
                 entry["leg_overreach_m"] = round(R.reach_err, 4)
             entry.update(c["more"])
             out.append(entry)
-            kept.append((c["name"], P, c["face"]))
+            kept.append((c["name"], P, c["face"], c.get("dense", False)))
             print(f"LIFE clip {aid} {c['name']}: {len(P)} frames, stride {st}, slide {entry.get('foot_slide_cm_per_frame')}, overreach {R.reach_err:.4f}")
         block = rig.write_vat(ob, out, os.path.join(wb.export_dir(), category), aid)
         if "turn" in C.ARGS:            # the rest mesh turned round in ten steps: for judging a sculpt from every side
             rest = np.asarray(kept[0][1][0], np.float64)
-            kept.append(("turn", np.stack([rest @ rig.rz(36.0 * i).T for i in range(10)]).astype(np.float32), False))
+            kept.append(("turn", np.stack([rest @ rig.rz(36.0 * i).T for i in range(10)]).astype(np.float32), False, False))
         KEEP[aid] = (ob, kept)
         return {"vat": block}
 
@@ -148,9 +149,9 @@ def strips(ids, per_row=10, spacing=0.95, rows=5.0, side=False, tall=1.8, far=Tr
         ob, kept = KEEP[aid]
         C.hide([o for o, _ in KEEP.values()])
         made = []
-        for r, (name, P, face) in enumerate(kept):
+        for r, (name, P, face, dense) in enumerate(kept):
             n = len(P)
-            picks = [int(round(i * n / per_row)) % n for i in range(per_row)]
+            picks = [i % n for i in range(per_row)] if dense else [int(round(i * n / per_row)) % n for i in range(per_row)]
             made += rig.strip_objects(ob, P, picks, spacing, origin=(r * rows, 0.0, 0.0), along=(0, -1, 0), yaw=(-90.0 if (face and not side) else 0.0))
         C.hide(ob)
         bpy.context.view_layer.update()

@@ -102,7 +102,7 @@ def bird(aid, kind, about, speed, flaps=3, fly_n=27, glide_n=110, perch_n=200, t
         B = birds.Bird(info["joints"], info["k"])
         k = B.k
         flight = (lambda B, st: birds.fly(B, fly_n, flaps=flaps, seed=seed)) if kind == "rook" else (lambda B, st: birds.whirr(B, fly_n, seed=seed))
-        clips = [clip("fly", fly_n, flight, stride=speed * fly_n / 30.0 / k, face=True),
+        clips = [clip("fly", fly_n, flight, stride=speed * fly_n / 30.0 / k, face=True, dense=kind != "rook"),
                  clip("glide", glide_n, lambda B, st: birds.glide(B, glide_n, seed=seed), stride=speed * 0.9 * glide_n / 30.0 / k, face=True),
                  clip("perch", perch_n, lambda B, st: birds.perch(B, perch_n, seed=seed), face=True)]
         return actors.animate(aid, high, info["field"], B, birds.BIRD_BONES, clips, (), tris=tris, k=k, extra={"about": about, "wingspan": round(0.92 * k, 2)}, weather=0.0, wash=0.5,

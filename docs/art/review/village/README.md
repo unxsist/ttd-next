@@ -12,13 +12,11 @@ gameplay distance**; the macro shots still show a cleaner, simpler world than th
 on its own is the roofs.
 
 **About these renders.** Halfway through the session the shared review camera changed from looking north (sun west-south-west)
-to the diagonal view (looking north-east, sun west-north-west). The family shots of the street, the houses, the church, the
-windmill, the shops, the stalls, the barn, the cart shed and the smithy use the new view. **`inn_a`, `farmhouse_a`, `school_a`,
-the boundary kit and the two windmill family shots are still in the old view**, and the windmill family shots predate its
-limewashed-brick tower (its own far, near and macro shots are current): at the end of the session the GPU queue on the build PC was
-saturated and their re-renders did not get a turn. Five house shots (`cottage_c`, both terraces) also predate a last small
-change to the shape of the garden shrubs. The exported `.glb` files are all from the final code.
-`art/blender/village/dev/render_all.sh` re-renders everything.
+to the diagonal view (looking north-east, sun west-north-west). Everything here uses the new view and the final code, except
+**the boundary kit (`prop_village_wall_*`, `prop_village_fence_*`, `prop_village_gate`), whose shots are still in the old view**:
+at the end of the session the GPU queue on the build PC was saturated and their re-renders did not get a turn (the geometry has not
+changed since). The exported `.glb` files are all from the final code. `art/blender/village/dev/render_all.sh` re-renders
+everything, one asset per Blender process.
 
 ## The family
 

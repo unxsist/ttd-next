@@ -149,7 +149,8 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
     scalars["WxGround"] = ground
     scalars["WxSpin"] = spin
     scalars["WxWorld"] = 1.0 if chains(asset_id, category) and not part_of else 0.0
-    age = sidecar.get("age")
+    # integration: the village's sidecars call it suggested_age, rolling stock and track age; read both.
+    age = sidecar.get("age", sidecar.get("suggested_age"))
     if age is None:
         age = suggested_age(asset_id, category)
     scalars["WxAge"] = float(age)

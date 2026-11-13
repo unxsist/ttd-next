@@ -113,7 +113,7 @@ def half_pier(g, sy, plinth=True, impost_inner=True):
         _plinth_half(g, sy)
 
 
-def parapet_run(g, y0, y1, refuge_at=()):
+def parapet_run(g, y0, y1, refuge_at=(), wall=True):
     """Everything above the spandrels from y0 to y1, on both sides: corbels, string course, parapet and coping, with half a
     refuge at the given ends (-1: at y0, +1: at y1). A refuge is a bay of the parapet standing RFG_OUT out on three
     stepped corbel courses over the pilaster, with a niche to stand in."""
@@ -147,7 +147,8 @@ def parapet_run(g, y0, y1, refuge_at=()):
                 cx = ra + (i + 0.5) * (rb - ra) / n
                 g.box(S_, (cx - 0.11, -0.17, Z_STR0 - 0.23), (cx + 0.11, 0.03, Z_STR0 + 0.01), ch=0.022, tint=STONE, jit=0.06)
             rs.coping_row(g, ra, rb, -0.23, 0.05, Z_STR0, Z_STR1, block=1.0, ch=0.035)
-            g.box(A, (ra, 0.0, Z_STR1), (rb, T, Z_PAR), tint=ASH_T, skip=("-z",))
+            if wall:
+                g.box(A, (ra, 0.0, Z_STR1), (rb, T, Z_PAR), tint=ASH_T, skip=("-z",))
             rs.coping_row(g, ra, rb, -0.06, T + 0.06, Z_PAR, Z_PAR + 0.15, block=1.15, ch=0.016)
 
 

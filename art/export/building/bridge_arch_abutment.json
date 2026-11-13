@@ -5,12 +5,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.2628,
+   -3.2616,
    -1.2229,
    -14.5
   ],
   "max": [
-   3.2619,
+   3.2625,
    6.6127,
    1.95
   ]
@@ -23,26 +23,27 @@
    0.0
   ]
  },
- "tris": 4208,
+ "tris": 15048,
  "materials": [
   "m_ashlar_trim",
-  "m_ashlar"
+  "m_ashlar",
+  "foliage_weeds"
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 11659628,
+ "bytes": 13124500,
  "problems": [],
- "notes": "Low arch bridge, the abutment: origin on the run's end at deck level, +Y into the bank (turn 180 degrees at the run's start). Below the springing its front stands 1.1 m forward under the last span. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
+ "notes": "Low arch bridge, the abutment: origin on the run's end at deck level, +Y into the bank (turn 180 degrees at the run's start). Below the springing its front stands 1.1 m forward under the last span. Ivy on its +X flank and parapet only (slot foliage_weeds): the abutment at the run's start is turned half round, so each side of the bridge sees ivy at one end. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
   "file": "bridge_arch_abutment_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 39.7,
-  "coverage": 0.743,
-  "area_m2": 493.72,
-  "borrowed_faces": 60,
-  "seconds": 3.9,
+  "px_per_m": 37.0,
+  "coverage": 0.662,
+  "area_m2": 507.61,
+  "borrowed_faces": 8366,
+  "seconds": 4.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -55,10 +56,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.101,
-   0.049,
-   0.143,
-   0.756
+   0.116,
+   0.038,
+   0.145,
+   0.751
   ]
  },
  "bridge_kit": {
@@ -78,5 +79,6 @@
   "base_depth_m": 14.5,
   "half_width_m": 3.26
  },
- "age": 0.7
+ "age": 0.7,
+ "damp": 0.6
 }

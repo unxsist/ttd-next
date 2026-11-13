@@ -314,6 +314,17 @@ kits, then they are deleted. Every other id of the railway structures is unchang
 `bridge_road_stone_a` is a placed map object (a lane over the river), not a kit piece: see
 "Structures that stand in water" below.
 
+**What the pieces carry besides their shape.** Each sidecar suggests an `age` (stone 0.7; the
+girder spans 0.3, since iron is repainted every ten years) and a `damp` (piers and bases 0.9,
+everything else 0.6: they stand in or over water), to be used like `age`. The 8 m girder span
+is a shallower girder than the 16 m one (its top at z = +0.42 against +1.05): where the two
+meet over a pier their tops step, as they would. `bridge_arch_abutment` has ivy on its +X flank
+and parapet only (slot `foliage_weeds`); the abutment at the run's start is turned half round,
+so each side of a bridge sees ivy at one end. The ashlar of every piece is laid as stones on the
+photograph's course lines, each with its own tone in `COLOR_0`, with repaired patches and the
+runs below drains and weeping joints: **`COLOR_0` must multiply base colour on these pieces or
+all of that is lost.**
+
 ### Assembling a run of N tiles at deck level L
 
 1. Work out `C` and take the kit whose `clearance_m` contains it.

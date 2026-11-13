@@ -49,17 +49,84 @@ def kit_block(kit, role, **more):
 
 # ---------------------------------------------------------------- shared pieces
 
-def cells(g, mat, a, b, z0, z1, toward, tint=ASH_T, cx=0.7, cz=0.64):
-    """A vertical wall face between the plan points a and b from z0 to z1, in cells (so tints have vertices)."""
+COURSE = 2.5938 / 8          # the photographed ashlar has eight courses to its tile: walls are laid on the same lines
+
+
+def macro(a, z):
+    """A slow drift over a wall face, -1 .. 1, by distance along it and height: beds of the quarry, wetter and drier
+    parts, what sixty years have done unevenly."""
+    return 0.5 * math.sin(0.55 * a + 0.9 * z + 1.7) + 0.3 * math.sin(1.3 * a - 0.6 * z + 0.4) + 0.2 * math.sin(0.23 * a + 2.1 * z + 2.9)
+
+
+def stone_tint(g, base=ASH_T, m=0.0, new=False):
+    """One stone's own tone: most a little lighter or darker than the next, now and then one from another bed (browner,
+    or greyer), and rarely a block that was cut out and replaced with newer, paler stone. m: the wall's slow drift
+    here (darker and greener where it is low); new: this stone is part of a repair."""
+    base = tuple(c * (1.0 + 0.13 * m) * k for c, k in zip(base, ((0.97, 1.0, 0.96) if m < -0.25 else (1.02, 1.0, 0.97) if m > 0.35 else (1.0, 1.0, 1.0))))
+    if new:
+        v = 1.0 + g.rng.uniform(-0.03, 0.03)
+        return tuple(min(1.0, c * k * v) for c, k in zip(ASH_T, (1.14, 1.12, 1.03)))
+    r = g.rng.random()
+    if r < 0.035:
+        k = (1.13, 1.12, 1.07)                               # replaced: newer and cleaner
+    elif r < 0.11:
+        k = (0.80, 0.74, 0.64)                               # an iron-stained, browner block
+    elif r < 0.20:
+        k = (0.78, 0.80, 0.80)                               # a greyer, denser one
+    else:
+        v = 1.0 + g.rng.uniform(-0.085, 0.07)
+        k = (v * (1 + g.rng.uniform(-0.02, 0.025)), v, v * (1 + g.rng.uniform(-0.035, 0.02)))
+    return tuple(min(1.0, base[i] * k[i]) for i in range(3))
+
+
+def cells(g, mat, a, b, z0, z1, toward, tint=ASH_T, cx=0.7, cz=0.64, bottom=None, top=None, cuts=(), repair=None):
+    """A vertical wall face between the plan points a and b from z0 to z1, laid as stones: rows on the photograph's
+    course lines, stones of their own lengths breaking joint, each with its own tone (per face, so the steps are crisp).
+    bottom / top: functions of the distance along the wall, where the face is cut by an arch or a raking top.
+    cuts: distances along the wall where stones are also cut, so that a narrow run of water has vertices to live on.
+    repair: None for one chosen by chance on a long wall, False for none: a patch a few courses high relaid in new stone."""
     (ax, ay), (bx, by) = a, b
-    n = max(1, int(round(math.hypot(bx - ax, by - ay) / cx)))
-    m = max(1, int(round((z1 - z0) / cz)))
-    for i in range(n):
-        p0 = (ax + (bx - ax) * i / n, ay + (by - ay) * i / n)
-        p1 = (ax + (bx - ax) * (i + 1) / n, ay + (by - ay) * (i + 1) / n)
-        for j in range(m):
-            za, zb = z0 + (z1 - z0) * j / m, z0 + (z1 - z0) * (j + 1) / m
-            g.poly(mat, [(p0[0], p0[1], za), (p1[0], p1[1], za), (p1[0], p1[1], zb), (p0[0], p0[1], zb)], toward, tint)
+    L = math.hypot(bx - ax, by - ay)
+    if L < 1e-6 or z1 - z0 < 1e-6:
+        return
+    ph = g.rng.uniform(0.0, 40.0)
+    cuts = sorted(c for c in cuts if 0.0 < c < L)
+    patch = None
+    if repair is None and L > 5.0 and z1 - z0 > 1.2 and g.rng.random() < 0.6:
+        pa = g.rng.uniform(0.5, L - 3.0)
+        pk = math.floor((z0 + g.rng.uniform(0.2, 0.8) * (z1 - z0)) / COURSE)
+        patch = (pa, pa + g.rng.uniform(1.8, 3.6), pk, pk + g.rng.randrange(2, 4))
+    k0, k1 = math.floor(z0 / COURSE + 1e-6), math.ceil(z1 / COURSE - 1e-6)
+    for k in range(k0, k1):
+        za, zb = max(z0, k * COURSE), min(z1, (k + 1) * COURSE)
+        if zb - za < 1e-4:
+            continue
+        ctint = tuple(c * (1.0 + g.rng.uniform(-0.035, 0.03)) for c in tint)
+        d = -g.rng.uniform(0.0, 0.7)
+        while d < L - 1e-6:
+            e = d + g.rng.uniform(0.42, 1.15)
+            d0, d1 = max(d, 0.0), min(e, L)
+            d = e
+            if d1 - d0 < 0.02:
+                continue
+            dm = (d0 + d1) / 2
+            st = stone_tint(g, ctint, macro(dm + ph, (za + zb) / 2), new=patch is not None and patch[0] < dm < patch[1] and patch[2] <= k < patch[3])
+            cut = (bottom is not None and max(bottom(d0), bottom(d1), bottom((d0 + d1) / 2)) > za) or (top is not None and min(top(d0), top(d1)) < zb)
+            n = max(1, int(math.ceil((d1 - d0) / 0.09))) if cut else 1          # a stone the arch cuts through: in strips that follow the curve
+            edges = sorted(set([d0 + (d1 - d0) * i / n for i in range(n + 1)] + [c for c in cuts if d0 + 0.012 < c < d1 - 0.012]))
+            for e0, e1 in zip(edges[:-1], edges[1:]):
+                lo0, lo1 = (bottom(e0), bottom(e1)) if bottom else (za, za)
+                hi0, hi1 = (top(e0), top(e1)) if top else (zb, zb)
+                p0z, p1z = min(max(za, lo0), zb), min(max(za, lo1), zb)
+                q0z, q1z = max(min(zb, hi0), p0z), max(min(zb, hi1), p1z)
+                if q0z - p0z < 1e-3 and q1z - p1z < 1e-3:
+                    continue
+                P0 = (ax + (bx - ax) * e0 / L, ay + (by - ay) * e0 / L)
+                P1 = (ax + (bx - ax) * e1 / L, ay + (by - ay) * e1 / L)
+                pts = [(P0[0], P0[1], p0z), (P1[0], P1[1], p1z), (P1[0], P1[1], q1z), (P0[0], P0[1], q0z)]
+                pts = [pts[j] for j in range(4) if max(abs(pts[j][c] - pts[j - 1][c]) for c in range(3)) > 1e-4]
+                if len(pts) >= 3:
+                    g.poly(mat, pts, toward, st)
 
 
 def cutwater_pier(g, half_t, half_w, nose, z_top, z_bot, cap_h, cap_drop, cap_course=0.32, quoin=0.32):
@@ -181,7 +248,7 @@ def build_arch_span(L=16.0, seed=31):
                     xs = [-HW - 0.07, -1.4 + 0.3 * (i % 2), 0.2 - 0.4 * (i % 2), 1.5 - 0.3 * (i % 2), HW + 0.07]
                     for j in range(4):
                         ya, yb = sorted((sy * a, sy * (a + ring)))
-                        g.box(S_, (xs[j] + 0.003, ya, z0 + 0.003), (xs[j + 1] - 0.003, yb, z1 - 0.003), ch=0.02, tint=STONE, jit=0.10)
+                        g.box(S_, (xs[j] + 0.006, ya, z0 + 0.006), (xs[j + 1] - 0.006, yb, z1 + (0.02 if i == n - 1 else -0.006)), ch=0.02, tint=STONE, jit=0.10)
             else:                                                # the skewback: the stone the arch springs from
                 e = (a + ring * math.sin(th), ZS + ring * math.cos(th))
                 poly = [(a, ZS), (a + ring * 1.25, ZS), (a + ring * 1.25, e[1] + 0.02), e]
@@ -199,15 +266,13 @@ def build_arch_span(L=16.0, seed=31):
                 return max(ZS, zc + math.sqrt(rr * rr - y * y))
             return ZS
 
-        ys = sorted(set([-h, h] + [round(v, 4) for v in np.linspace(-h, h, int(round(L / 0.55)) + 1)] + [y + d for y in sp_y for d in (-0.48, -0.24, 0.0, 0.24, 0.48)]))
-        for sx in (-1, 1):
-            for i in range(len(ys) - 1):
-                y0, y1 = ys[i], ys[i + 1]
-                nz_ = max(1, int(math.ceil((zt - min(bottom(y0), bottom(y1))) / 0.45)))
-                for j in range(nz_):
-                    t0, t1 = j / nz_, (j + 1) / nz_
-                    g.poly(A, [(sx * HW, y0, bottom(y0) + (zt - bottom(y0)) * t0), (sx * HW, y1, bottom(y1) + (zt - bottom(y1)) * t0),
-                               (sx * HW, y1, bottom(y1) + (zt - bottom(y1)) * t1), (sx * HW, y0, bottom(y0) + (zt - bottom(y0)) * t1)], (sx, 0, 0), ASH_T)
+        T = HW - PIN
+        g._runs = [(sx, runs(seed * 10 + sx, sp_y, -h, h)) for sx in (-1, 1)]
+        for sx, rn in g._runs:
+            cells(g, A, (sx * HW, -h), (sx * HW, h), ZS, zt, (sx, 0, 0), bottom=lambda d: bottom(d - h), cuts=run_cuts(rn, -h))
+            pa, pb = -h + V.RFG, h - V.RFG                  # the parapet between the refuges: outside, inside
+            cells(g, A, (sx * HW, pa), (sx * HW, pb), V.Z_STR1, V.Z_PAR, (sx, 0, 0))
+            cells(g, A, (sx * PIN, pa), (sx * PIN, pb), 0.0, V.Z_PAR, (-sx, 0, 0))
             for y in sp_y:
                 spout(g, sx, y, Z_STR0 - 0.48)
             with V._side(g, sx):                                 # the pilaster over each pier, half of it in this span
@@ -218,20 +283,127 @@ def build_arch_span(L=16.0, seed=31):
                     g.box(S_, (pa - (0.05 if pb == lb else 0.0), -0.21, ZS), (pb + (0.0 if pb == lb else 0.05), 0.05, ZS + 0.30), ch=0.03, tint=STONE, jit=0.10)
         g._spouts = sp_y
     with g.group("deck"):
-        V.parapet_run(g, -h, h, refuge_at=(-1, 1))
+        V.parapet_run(g, -h, h, refuge_at=(-1, 1), wall=False)
         g.poly(A, [(-PIN, -h, 0.0), (PIN, -h, 0.0), (PIN, h, 0.0), (-PIN, h, 0.0)], (0, 0, 1), DECK_T)
     g.anchor("joint_a", (0, -h, ZS))
     g.anchor("joint_b", (0, h, ZS))
     return g
 
 
-def arch_shade(g):
-    st = []
-    for sx in (-1, 1):
-        for y in getattr(g, "_spouts", []):                      # what the deck drains leave: dark, wet and green
-            for dy in (-0.24, 0.24):
-                st.append((sx * HW, y + dy, Z_STR0 - 0.56, 0.30, 3.6, (0.30, 0.34, 0.25), 0.97))
-    return rs.weather(seed=31, along="y", drift=0.07, stains=st)
+WEEP_COLS = ((0.34, 0.38, 0.30), (0.30, 0.32, 0.27), (0.62, 0.42, 0.26), (0.42, 0.44, 0.38))
+
+
+def runs(seed, spouts, ya, yb):
+    """Where water comes through one flank between ya and yb: below each deck drain a dark wet run with a rust-brown
+    weep down its middle, and here and there along the string course a joint that weeps, each its own width, length
+    and colour. Returns (y, z_top, half_width, length, colour, strength)."""
+    import random
+    rng = random.Random(seed)
+    out = []
+    for y in spouts:
+        for dy in (-0.21, 0.21):
+            out.append((y + dy, Z_STR0 - 0.56, 0.22, 3.4, (0.26, 0.30, 0.22), 0.97))
+        out.append((y, Z_STR0 - 0.56, 0.10, 2.6, (0.66, 0.42, 0.24), 0.95))
+    for _ in range(int((yb - ya) / 1.7)):
+        out.append((rng.uniform(ya + 0.9, yb - 0.9), Z_STR0 - 0.24, rng.uniform(0.08, 0.20), rng.uniform(0.7, 3.0), rng.choice(WEEP_COLS), rng.uniform(0.7, 0.97)))
+    return out
+
+
+def run_cuts(rr, ya):
+    """The distances along a flank (from ya) at which its stones are cut for the runs."""
+    return [y - ya + k * hw for (y, _, hw, _, _, _) in rr for k in (-1.25, -0.4, 0.4, 1.25)]
+
+
+def bridge_story(seed, stains=()):
+    """Sixty years of one bridge, the part the shared layer cannot know. Below every deck drain a dark wet run with a
+    rust-brown weep down its middle; here and there along the string course a joint that weeps, each its own length
+    and colour; soot on the faces that look at the track and on the copings' inner halves; moss on the copings and
+    the ledges, in patches; mustard lichen in blotches on the parapet's outer face. (The wet band and the algae at the
+    water line are the engine's: only it knows where the water stands.)"""
+    from lib.sdf import Noise
+    st = [(sx * HW, y, zt, hw, ln, col, kk) for sx, rr in stains for (y, zt, hw, ln, col, kk) in rr]
+    base = rs.weather(seed=seed, along="y", drift=0.06, stains=st)
+    nz = Noise(seed + 3)
+
+    def fn(P, N, M=None, T=None):
+        k = np.asarray(base(P, N, M, T), np.float64)
+        if k.ndim == 1:
+            k = np.repeat(k[:, None], 3, 1)
+        P = np.asarray(P, np.float64)
+        Pf = P.astype(np.float32)
+        n1 = nz.fbm(Pf * np.array([0.7, 0.7, 0.9], np.float32), 3)
+        n2 = nz.fbm(Pf * np.array([1.05, 1.05, 1.3], np.float32) + 17.0, 3)
+        ms = np.array([str(m) for m in M]) if M is not None else np.array([""] * len(P))
+        trim = ms == "m_ashlar_trim"
+        ax, z = np.abs(P[:, 0]), P[:, 2]
+        out = N[:, 0] * np.sign(P[:, 0])                   # +1: the face looks away from the track
+        up = N[:, 2] > 0.5
+        # soot: what every engine has left on the faces beside it
+        soot = ((out < -0.5) & (ax < PIN + 0.06) & (z > -0.05)) * (0.42 + 0.25 * n1)
+        soot = soot + (up & (z > V.Z_PAR) & (ax < HW + 0.2)) * np.clip(1.0 - (ax - PIN + 0.1) / 0.55, 0.0, 1.0) * 0.40
+        k *= (1.0 - np.clip(soot, 0.0, 0.7))[:, None]
+        # moss: on the copings and on top of the string course and the corbels, in patches
+        moss = ((up & trim & (z > Z_STR0 - 0.9)) * np.clip(0.15 + 2.4 * n1 + 0.6 * n2, 0.0, 1.0) * 0.92)[:, None]
+        k = k * (1 - moss) + k * moss * np.array([0.34, 0.56, 0.16])
+        # lichen: mustard blotches on the parapet's weather face, a few on the spandrel below it
+        face = (out > 0.5) & (z > Z_STR0 - 2.2)
+        lich = (face * np.clip((n2 - 0.10) * 4.5, 0.0, 1.0) * np.clip((z - (Z_STR0 - 2.2)) / 1.6, 0.12, 1.0) * 0.9)[:, None]
+        k = k * (1 - lich) + k * lich * np.array([1.0, 0.80, 0.30])
+        grey = (face * np.clip((-n2 - 0.18) * 3.5, 0.0, 1.0) * 0.6)[:, None]            # and the grey-black crust between them
+        k = k * (1 - grey) + k * grey * np.array([0.58, 0.60, 0.58])
+        return np.clip(k, 0.0, 12.0)
+    return fn
+
+
+def arch_shade(g, L=16.0):
+    return bridge_story(31, getattr(g, "_runs", ()))
+
+
+def ivy(g, sx=1, y0=0.5, y1=5.7, z_root=-3.4, seed=7):
+    """Ivy that has rooted at the foot of the abutment's flank on the sx side and gone up it and over the coping: a few
+    hundred real leaves (opaque, slot foliage_weeds) along its runners, thick on the parapet, ragged at its edge.
+    Only on one flank: the abutment at the run's other end is turned half round, so from either side of the bridge
+    one end has ivy and the other has not."""
+    import random
+    rng = random.Random(seed)
+    spots = []                                               # (y, z) along the runners
+    for _ in range(6):
+        y, z = rng.uniform(y0 + 0.4, y1 - 0.6), z_root + rng.uniform(0.0, 0.7)
+        while z < V.Z_PAR + 0.25:
+            spots.append((y, z))
+            y = min(max(y + rng.uniform(-0.24, 0.24), y0), y1)
+            z += rng.uniform(0.10, 0.22)
+    for _ in range(900):                                     # and the mat it has made of the parapet, thickest toward the bank
+        y = y0 + (y1 - y0) * rng.random() ** 0.6
+        edge = 0.9 + 0.6 * math.sin(y * 2.3 + 0.7) + 0.4 * math.sin(y * 5.1)          # a ragged lower edge
+        if (y - y0) / (y1 - y0) + 0.25 * math.sin(y * 3.7) > 0.22:
+            spots.append((y, rng.uniform(Z_STR0 - edge, V.Z_PAR + 0.25)))
+    greens = [(0.022, 0.058, 0.020), (0.030, 0.075, 0.024), (0.040, 0.090, 0.028), (0.060, 0.115, 0.032)]
+    batches = [([], [], []) for _ in greens]
+    for (y, z) in spots:
+        for _ in range(rng.randrange(3, 6)):
+            yy, zz = y + rng.gauss(0.0, 0.16), z + rng.gauss(0.0, 0.13)
+            if not (y0 - 0.15 < yy < y1 + 0.15):
+                continue
+            if zz > V.Z_PAR + 0.13:                         # over the coping
+                c = np.array((sx * (HW + 0.06 - rng.uniform(0.0, 0.50)), yy, V.Z_PAR + 0.17 + rng.uniform(0.0, 0.04)))
+                n, t1, t2 = np.array((0.0, 0.0, 1.0)), np.array((1.0, 0.0, 0.0)), np.array((0.0, 1.0, 0.0))
+            else:
+                proud = 0.26 if Z_STR0 - 0.05 < zz < V.Z_STR1 + 0.03 else (0.09 if zz > V.Z_PAR - 0.02 else 0.03)
+                c = np.array((sx * (HW + proud + rng.uniform(0.0, 0.06)), yy, zz))
+                n, t1, t2 = np.array((float(sx), 0.0, 0.0)), np.array((0.0, 1.0, 0.0)), np.array((0.0, 0.0, 1.0))
+            a = rng.uniform(0, 2 * math.pi)
+            e1 = t1 * math.cos(a) + t2 * math.sin(a) + n * rng.uniform(-0.15, 0.45)
+            e2 = -t1 * math.sin(a) + t2 * math.cos(a) + n * rng.uniform(-0.25, 0.25)
+            sz = rng.uniform(0.075, 0.135)
+            Vb, Fb, Ab = batches[rng.randrange(len(greens)) if rng.random() < 0.8 else 0]
+            i0 = len(Vb)
+            Vb += [tuple(c - e1 * sz * 0.45), tuple(c + e2 * sz * 0.42), tuple(c + e1 * sz * 0.62), tuple(c - e2 * sz * 0.42)]
+            Fb.append((i0, i0 + 1, i0 + 2, i0 + 3))
+            Ab.append((0.15, 0.3, 0.45, 0.3))
+    for (Vb, Fb, Ab), col in zip(batches, greens):
+        if Fb:
+            g.add("foliage_weeds", Vb, Fb, col, alpha=Ab)
 
 
 def build_arch_pier(seed=33):
@@ -251,6 +423,7 @@ def build_arch_abutment(seed=34, L=6.0):
     g = rs.Geo(seed)
     zb = ARCH_PIER["z_bot"]
     w = HW + 0.05
+    g._runs = [(sx, runs(seed * 10 + sx, (), 0.4, L - 0.6)) for sx in (-1, 1)]
     with g.group("body"):
         # the front, under the last span
         n = 6
@@ -260,7 +433,7 @@ def build_arch_abutment(seed=34, L=6.0):
         cells(g, A, (-w, -PT2), (w, -PT2), zb, ZS - 0.30, (0, -1, 0))
         for sx in (-1, 1):
             cells(g, A, (sx * w, -PT2), (sx * w, 0.0), zb, ZS - 0.30, (sx, 0, 0))
-            cells(g, A, (sx * HW, 0.0), (sx * HW, L), zb, Z_STR0 + 0.02, (sx, 0, 0))
+            cells(g, A, (sx * HW, 0.0), (sx * HW, L), zb, Z_STR0 + 0.02, (sx, 0, 0), cuts=run_cuts(g._runs[0 if sx < 0 else 1][1], 0.0))
             cells(g, A, (sx * w, 0.0), (sx * HW, 0.0), zb, ZS - 0.30, (0, -1, 0))
             with V._side(g, sx):                                  # the other half of the last pilaster
                 pa, pb = sorted((V._ly(sx, 0.0), V._ly(sx, PILW)))
@@ -269,10 +442,14 @@ def build_arch_abutment(seed=34, L=6.0):
                 g.box(S_, (pa - (0.0 if pa == lb else 0.05), -0.21, ZS), (pb + (0.05 if pa == lb else 0.0), 0.05, ZS + 0.30), ch=0.03, tint=STONE, jit=0.10)
         cells(g, A, (HW, L), (-HW, L), zb, 0.0, (0, 1, 0))
     with g.group("deck"):
-        V.parapet_run(g, 0.0, L - 0.55, refuge_at=(-1,))
+        V.parapet_run(g, 0.0, L - 0.55, refuge_at=(-1,), wall=False)
         for sx in (-1, 1):
+            cells(g, A, (sx * HW, V.RFG), (sx * HW, L - 0.55), V.Z_STR1, V.Z_PAR, (sx, 0, 0))
+            cells(g, A, (sx * PIN, V.RFG), (sx * PIN, L - 0.55), 0.0, V.Z_PAR, (-sx, 0, 0))
             terminal_pier(g, sx * (HW - 0.20), L - 0.02, Z_STR0 - 0.9, V.Z_PAR + 0.33)
         g.poly(A, [(-PIN, 0.0, 0.0), (PIN, 0.0, 0.0), (PIN, L, 0.0), (-PIN, L, 0.0)], (0, 0, 1), DECK_T)
+    with g.group("ivy"):
+        ivy(g, 1, 0.5, L - 0.3)
     g.anchor("embankment_top", (0, L, 0.0))
     return g
 
@@ -281,7 +458,8 @@ def build_arch_abutment(seed=34, L=6.0):
 
 GZ = KITS["girder"]["springing_z"]       # the bearing level: top of the piers
 XG = 2.45                                # the girders' webs
-GB, GT = GZ + 0.045, 1.05                # underside of the bottom flange, top of the top flange
+GB, GT16, GT8 = GZ + 0.045, 1.05, 0.42   # underside of the bottom flange; top of the top flange of the 16 m and the 8 m girders
+GT = GT16
 GIRDER = (0.070, 0.074, 0.076)           # bridge paint gone dull: a grey-black
 GIRDER_PIER = dict(half_t=0.95, half_w=2.95, nose=1.35, z_bot=-9.5)
 
@@ -305,7 +483,7 @@ def build_girder_span(L=16.0, seed=41):
     g = rs.Geo(seed)
     g._iron = True
     h = L / 2 - 0.03                     # a finger's gap between the spans over the pier
-    rad = 0.80
+    GT, rad = (GT16, 0.80) if L > 10 else (GT8, 0.42)      # the short span is a shallower girder, as it would be
     np_ = int(round(L / 1.3333))         # panels between stiffeners
     ys = [-h + 0.16 + (2 * h - 0.32) * i / np_ for i in range(np_ + 1)]
     with g.group("girders"):
@@ -353,9 +531,9 @@ def build_girder_span(L=16.0, seed=41):
                 g.box("m_iron", (xw - 0.26, sy * h - (0.52 if sy > 0 else 0.0), GZ), (xw + 0.26, sy * h + (0.0 if sy > 0 else 0.52), GB), ch=0.008, tint=(0.05, 0.045, 0.04))
     with g.group("floor"):
         for i, y in enumerate(ys):                              # cross girders
-            g.box("m_paint", (-XG + 0.01, y - 0.006, -0.50), (XG - 0.01, y + 0.006, -0.10), tint=g.jit(GIRDER, 0.06))
+            g.box("m_paint", (-XG, y - 0.006, -0.50), (XG, y + 0.006, -0.10), tint=g.jit(GIRDER, 0.06))
             for z in (-0.50, -0.112):
-                g.box("m_paint", (-XG + 0.01, y - 0.085, z), (XG - 0.01, y + 0.085, z + 0.014), tint=g.jit(GIRDER, 0.06))
+                g.box("m_paint", (-XG, y - 0.085, z), (XG, y + 0.085, z + 0.014), tint=g.jit(GIRDER, 0.06))
         for x in (-0.76, 0.76):                                 # rail bearers
             g.box("m_paint", (x - 0.008, -h, -0.44), (x + 0.008, h, -0.125), tint=g.jit(GIRDER, 0.06))
             for z in (-0.44, -0.136):
@@ -364,14 +542,14 @@ def build_girder_span(L=16.0, seed=41):
         nb = int(round(2 * h / 0.23))                           # the timber floor the ballast lies on
         for i in range(nb):
             ya, yb = -h + 2 * h * i / nb, -h + 2 * h * (i + 1) / nb
-            g.box("m_timber", (-2.20, ya + 0.004, -0.085), (2.20, yb - 0.004, 0.0), ch=0.006, tint=g.jit((0.34, 0.31, 0.27), 0.16), skip=("-z",))
+            g.box("m_timber", (-2.188, ya + 0.004, -0.085), (2.188, yb - 0.004, 0.0), ch=0.006, tint=g.jit((0.34, 0.31, 0.27), 0.16), skip=("-z",))
         g._iron = True
         for sx in (-1, 1):                                      # ballast plates: the track's ballast trough (4.4 m wide) lies between them
-            xa, xb = sorted((sx * 2.204, sx * 2.218))
-            g.box("m_paint", (xa, -h, -0.02), (xb, h, 0.36), tint=g.jit(GIRDER, 0.06))
+            xa, xb = sorted((sx * 2.206, sx * 2.220))
+            g.box("m_paint", (xa, -h, -0.02), (xb, h, min(0.36, GT - 0.12)), tint=g.jit(GIRDER, 0.06))
             for y in ys:
-                xa2, xb2 = sorted((sx * 2.218, sx * (XG - 0.008)))
-                g.box("m_paint", (xa2, y - 0.006, 0.0), (xb2, y + 0.006, 0.34), tint=g.jit(GIRDER, 0.06))
+                xa2, xb2 = sorted((sx * 2.215, sx * XG))
+                g.box("m_paint", (xa2, y - 0.006, 0.0), (xb2, y + 0.006, min(0.34, GT - 0.14)), tint=g.jit(GIRDER, 0.06))
     g._iron = False
     g.anchor("joint_a", (0, -L / 2, GZ))
     g.anchor("joint_b", (0, L / 2, GZ))
@@ -566,6 +744,8 @@ VC = (" Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge
 
 def _one(g, asset_id, notes, kit, shade=None, export=True):
     rs.quick_report(g, asset_id, ignore=("ground_contact", "attachments", "not_too_perfect", "floating"))
+    if shade == "story":
+        shade = bridge_story(len(asset_id), getattr(g, "_runs", ()))
     ob = rs.finish(g, asset_id, shade=shade or rs.weather(seed=len(asset_id), along="y" if kit["role"] == "span" else None, drift=0.07))
     print(asset_id, "tris", shapes.tri_count(ob))
     if export:
@@ -573,7 +753,9 @@ def _one(g, asset_id, notes, kit, shade=None, export=True):
         kit = dict(kit)
         kit.setdefault("base_depth_m", round(-min(v[2] for v in b), 2))
         kit["half_width_m"] = round(max(abs(v[0]) for v in b), 2)
-        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + VC, ground=False, extra=dict(bridge_kit=kit, age=0.7), wmask_ground_z=None)
+        damp = 0.9 if kit["role"] in ("pier", "base") else 0.6        # a suggestion, like age: these stand in or over water
+        age = 0.3 if kit["kit"] == "girder" and kit["role"] == "span" else 0.7      # stone stands for sixty years; girders are painted every ten
+        rs.export_asset(ob, asset_id, anchors=g.anchors, footprint=None, notes=notes + VC, ground=False, extra=dict(bridge_kit=kit, age=age, damp=damp), wmask_ground_z=None)
     return ob
 
 
@@ -587,19 +769,22 @@ def main():
             _one(g, f"bridge_arch_span_{int(L)}m", f"Low arch bridge, the {int(L)} m span: origin at the middle of the module at deck level, y = -{L / 2:g} .. +{L / 2:g}; everything from the "
                  f"coping down to the springing at z = {ZS}. " + ("A flat segmental arch of 13.8 m clear span, rise 3.55 m." if L > 10 else
                                                                 "A stilted round arch of 5.8 m from the same springing, for odd lengths: put it at an end of the run."),
-                 kit_block("arch_low", "span", module_m=L, pier_at="joints"), shade=arch_shade(g), export=ex)
+                 kit_block("arch_low", "span", module_m=L, pier_at="joints"), shade=arch_shade(g, L), export=ex)
         lib.reset()
         _one(build_arch_pier(), "bridge_arch_pier", f"Low arch bridge, the pier: place on every joint between two spans, at DECK level like the spans. Its top is at z = {ZS}; "
              "uniform shaft with pointed cutwaters to its foot, so water or ground may stand anywhere on it.", kit_block("arch_low", "pier"), export=ex)
         lib.reset()
         _one(build_arch_abutment(), "bridge_arch_abutment", "Low arch bridge, the abutment: origin on the run's end at deck level, +Y into the bank (turn 180 degrees at the run's start). "
-             f"Below the springing its front stands {PT2} m forward under the last span.", kit_block("arch_low", "abutment", into_bank_m=6.0), export=ex)
+             f"Below the springing its front stands {PT2} m forward under the last span. Ivy on its +X flank and parapet only (slot foliage_weeds): the abutment at "
+             "the run's start is turned half round, so each side of the bridge sees ivy at one end.", kit_block("arch_low", "abutment", into_bank_m=6.0),
+             shade="story", export=ex)
     if "girder" in only:
         for L in (16.0, 8.0):
             lib.reset()
             g = build_girder_span(L, 41 if L > 10 else 42)
             _one(g, f"bridge_girder_span_{int(L)}m", f"Girder bridge, the {int(L)} m span: origin at the middle of the module at deck level. Two riveted half-through plate girders (webs at "
-                 f"x = +/-{XG}, top at z = +{GT}) with the track between them on a timber floor; they bear on the piers at z = {GZ}.",
+                 f"x = +/-{XG}, top at z = +{GT16 if L > 10 else GT8}) with the track between them on a timber floor; they bear on the piers at z = {GZ}." + ("" if L > 10 else
+                 " A shallower girder than the 16 m span's (1.0 m deep against 1.6 m): where the two meet over a pier their tops step."),
                  kit_block("girder", "span", module_m=L, pier_at="joints"), shade=girder_shade(), export=ex)
         lib.reset()
         _one(build_girder_pier(), "bridge_girder_pier", f"Girder bridge, the pier: place on every joint between two spans, at DECK level. Its top (the bed stones) is at z = {GZ}.",

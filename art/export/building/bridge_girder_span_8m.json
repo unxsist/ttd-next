@@ -12,7 +12,7 @@
   "max": [
    2.7124,
    3.973,
-   1.0516
+   0.4216
   ]
  },
  "parts": [],
@@ -28,7 +28,7 @@
    -0.6
   ]
  },
- "tris": 5250,
+ "tris": 4906,
  "materials": [
   "m_iron_paint",
   "m_iron",
@@ -36,19 +36,19 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 775324,
+ "bytes": 707212,
  "problems": [],
- "notes": "Girder bridge, the 8 m span: origin at the middle of the module at deck level. Two riveted half-through plate girders (webs at x = +/-2.45, top at z = +1.05) with the track between them on a timber floor; they bear on the piers at z = -0.6. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
+ "notes": "Girder bridge, the 8 m span: origin at the middle of the module at deck level. Two riveted half-through plate girders (webs at x = +/-2.45, top at z = +0.42) with the track between them on a timber floor; they bear on the piers at z = -0.6. A shallower girder than the 16 m span's (1.0 m deep against 1.6 m): where the two meet over a pier their tops step. Bridge kit piece (docs/art/asset-contract.md, 'Bridge kits'): the bridge runs along Y, x = 0 is the track centre line, z = 0 is the DECK surface the track panel sits on; exported with ground=False. Vertex colour RGB is tint and must multiply base colour.",
  "wmask": {
   "file": "bridge_girder_span_8m_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 39.1,
-  "coverage": 0.428,
-  "area_m2": 293.16,
-  "borrowed_faces": 1728,
-  "seconds": 4.6,
+  "px_per_m": 39.9,
+  "coverage": 0.4,
+  "area_m2": 263.3,
+  "borrowed_faces": 1384,
+  "seconds": 4.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -61,10 +61,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.505,
-   0.119,
-   0.218,
-   0.277
+   0.534,
+   0.118,
+   0.199,
+   0.239
   ]
  },
  "bridge_kit": {
@@ -85,5 +85,6 @@
   "base_depth_m": 0.6,
   "half_width_m": 2.71
  },
- "age": 0.7
+ "age": 0.3,
+ "damp": 0.6
 }

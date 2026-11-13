@@ -35,6 +35,8 @@ CATEGORIES = ("rolling", "track", "building", "nature", "prop", "life")
 SLOT_PREFIXES = ("m_", "glass_", "foliage_", "emit_", "nosnow_")
 TRI_CEILING = {"rolling": 250_000, "track": 60_000, "building": 60_000, "nature": 40_000, "prop": 8_000, "life": 3_000}
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+WMASK_CATEGORIES = ("rolling", "track", "building", "prop")
+WMASK_SPIN_KINDS = ("wheelset", "coupling_rod", "connecting_rod", "crosshead", "rotor")
 
 
 def export_dir():
@@ -57,7 +59,8 @@ def _r(v, n=4):
 
 
 def export_asset(ob, asset_id, category, *, footprint_tiles=None, length=None, parts=None, anchors=None, notes="",
-                 vertex_color="NONE", ground=True, strict=True, extra=None):
+                 vertex_color="NONE", ground=True, strict=True, extra=None, part_kind=None, wmask=None,
+                 wmask_ground_z="auto"):
     """Exports one mesh object as <category>/<asset_id>.glb with its sidecar, after checking the contract.
 
       ob               one mesh object (join first: shapes.join). Scale and rotation applied.
@@ -70,6 +73,16 @@ def export_asset(ob, asset_id, category, *, footprint_tiles=None, length=None, p
       ground           True: the origin must be at the base centre on the ground (buildings, props, nature).
                        False: no origin check (rolling stock, moving parts, track).
       strict           raise on contract problems (default) instead of only printing them.
+      part_kind        when this mesh is a moving part of another asset, its kind from the contract ("wheelset",
+                       "coupling_rod", "connecting_rod", "crosshead", "bogie", "rotor", "foliage", ...); None for
+                       a root asset. Used by the weathering mask (spinning parts get no run-off streaks).
+      wmask            bake the weathering mask (docs/art/weathering.md): adds the UV layer `wmask` to the mesh,
+                       writes <asset_id>_wmask.png next to the .glb and a "wmask" entry in the sidecar. Default:
+                       on for rolling, track, building and prop; off for nature and life. TTD_WMASK=0 switches
+                       it off everywhere.
+      wmask_ground_z   height of the implied ground for contact grime: "auto" (0 for things on the ground,
+                       -0.17 for rolling stock, none for moving parts), a number, or None for none (pieces whose
+                       z = 0 is not the ground, such as a viaduct deck: pass None or the real ground height).
     Returns the sidecar dict."""
     problems = []
     if not ID_RE.match(asset_id):
@@ -119,6 +132,23 @@ def export_asset(ob, asset_id, category, *, footprint_tiles=None, length=None, p
     if problems and strict:
         raise RuntimeError(f"{asset_id}: {len(problems)} contract problem(s), see above (strict=False to export anyway)")
 
+    wm = None
+    if wmask if wmask is not None else category in WMASK_CATEGORIES:
+        try:
+            from weather import masks
+            if wmask_ground_z == "auto":
+                gz = None if part_kind else {"rolling": -0.17}.get(category, 0.0)
+            else:
+                gz = wmask_ground_z
+            wm = masks.bake(ob, asset_id, os.path.join(export_dir(), category), ground_z=gz, spin=part_kind in WMASK_SPIN_KINDS)
+            if wm:
+                wm.pop("path", None)
+        except Exception as e:  # noqa: BLE001  (a failed mask must not lose the export)
+            if os.environ.get("TTD_WMASK_STRICT") == "1":
+                raise
+            print(f"WMASK FAILED for {asset_id}: {type(e).__name__}: {e} (exported without a weathering mask; say so in your report)")
+            wm = None
+
     path = os.path.join(export_dir(), category, asset_id + ".glb")
     info = export.export_glb(ob, path, vertex_color=vertex_color)
     side = {
@@ -137,6 +167,10 @@ def export_asset(ob, asset_id, category, *, footprint_tiles=None, length=None, p
         "problems": problems,
         "notes": notes,
     }
+    if part_kind:
+        side["part_kind"] = part_kind
+    if wm:
+        side["wmask"] = wm
     if extra:
         side.update(extra)
     with open(os.path.join(export_dir(), category, asset_id + ".json"), "w", encoding="utf-8") as f:

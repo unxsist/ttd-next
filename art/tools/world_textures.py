@@ -516,6 +516,8 @@ def build(meta, src, size, out=None):
     dsrc = os.path.join(os.path.dirname(src), "height_src.png")
     if hmode == "depth":
         hmode = d.get("height_fallback", "luma")
+        if hmode == "depth":
+            hmode = "luma"
         if os.path.exists(dsrc):
             g = load_depth(dsrc, a.shape[:2])
             depth_info = depth_alignment(a, g)

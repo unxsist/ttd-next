@@ -47,6 +47,8 @@ nearest five:
 - A whistle 70 to 200 m before a bridge longer than 24 m (with its plume: `AWbRailWorld::WhistleFx`).
 - On a stone viaduct the wheels boom hollow, on a girder bridge the deck drums; in a tunnel the
   train is muffled. (Kits are told apart by name: a kit with "girder" in it drums.)
+- Engines that are not steam (by their asset name: diesel, electric, maglev): a diesel's drone, an electric's
+  motor whine rising with speed, a maglev's hum and a rush of air that grows with the square of its speed.
 - Distance, air absorption (about 3 dB at 4 kHz over 300 m), and Doppler: each train is heard
   through a delay line as long as 60 % of the real travel time of sound (`audio.doppler`), so a
   train crossing the valley below rises and falls in pitch and lags its picture a little.
@@ -145,5 +147,6 @@ layers apart.
 - **The safety valves are a studio steam effect**, the clanks are short clatters rather than single
   buffer blows, the rail-joint knocks were recorded inside a coach. All are stand-ins
   (the working notes, "What is weak or missing").
-- **Diesel, electric and maglev engines have no sound of their own** yet (they roll, they do not chuff).
+- **Diesel, electric and maglev engines are synthesised placeholders** (a drone, a motor whine, a hum and a rush
+  of air; a maglev has no joints or rumble). They need recordings or a proper design when those eras are built.
 - **Settings**: the interface's Audio tab must call `WbAudio::SetVolume`; until then the tune file sets the buses.

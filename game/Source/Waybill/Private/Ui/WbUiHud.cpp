@@ -91,7 +91,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawWorld(); }
+		if (bHud) { DrawWorld(); DrawToolProblems(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -253,7 +253,7 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
 	ToolOption = Option;
-	ToolCount = 0; ToolCost = 0; ToolWhyNot.Reset(); ToolCurveM = 0; ToolCurveKmh = 0;
+	ToolCount = 0; ToolCost = 0; ToolWhyNot.Reset(); ToolCurveM = 0; ToolCurveKmh = 0; ToolProblems.Reset(); ToolHint.Reset(); ToolNote.Reset();
 	if (!Id.IsEmpty()) { bWhyMode = false; LineEdit.Reset(); }
 	if (bChanged && OnTool) { OnTool(Tool, ToolOption); }
 }
@@ -370,7 +370,9 @@ void FWbUi::DrawToolOptions()
 		if (ToolCurveM > 0) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ FString::Printf(TEXT("curve %s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit), F4, P->Text }); }
 		if (!ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   Why not? "), F6, P->Warn }); Runs.Add({ ToolWhyNot, F4, P->Text }); }
 		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
+		else if (!ToolNote.IsEmpty()) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ ToolNote, F4, P->Text2 }); }
 	}
+	else if (!ToolHint.IsEmpty() && T->Id != TEXT("upgrade") && T->Id != TEXT("guideway") && T->Price <= 0) { Runs.Add({ ToolHint, F4, P->Text2 }); }
 	else if (T->Id == TEXT("upgrade") && ToolOption == 2) { Runs.Add({ TEXT("a fifth of the difference comes back"), F4, P->Text2 }); }
 	else if (const int32* From = AvailableFrom.Find(T->Id == TEXT("guideway") ? TEXT("track_maglev") : T->Id == TEXT("upgrade") ? (ToolOption == 1 ? TEXT("track_highspeed") : TEXT("track_electric")) : TEXT("")); From && Model.Clock.Year < *From)
 	{
@@ -383,6 +385,7 @@ void FWbUi::DrawToolOptions()
 		const int64 Price = T->Id == TEXT("upgrade") && ToolOption == 1 ? 500 : T->Price;
 		Runs.Add({ WbFmt::Money(Price), F6, P->Text });
 		Runs.Add({ TEXT(" per ") + T->Unit, F4, P->Text2 });
+		if (!ToolHint.IsEmpty()) { Runs.Add({ TEXT("   ") + ToolHint, F4, P->Text2 }); }
 	}
 	float ReadW = 0.0f;
 	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }

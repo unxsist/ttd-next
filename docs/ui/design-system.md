@@ -352,8 +352,7 @@ thing in the world.
 What a player needs to go from an empty county to a train that earns, each at the prototype's standard and
 on the simulation's numbers only.
 
-- **Start screen**: one pane over the living diorama: New game (N), Continue (C) and Load (L) once the game can
-  load, Quit (Q). No options wall. The camera's keys still work behind it.
+- **Start screen**: replaced by the main menu (4.6).
 - **Tools**: a digit takes the tool in hand, Escape or a right-click puts it away. The ghost, the price by the
   pointer and the problems are drawn in the world; the strip above the bar names the tool and what the drag
   costs, and the balance in the top bar moves when something is built, with the month's result beside it.
@@ -374,6 +373,46 @@ on the simulation's numbers only.
 - **When the game says no** (not enough money, a line that needs a second stop), its own sentence appears in a
   snack where the player is looking. Nothing fails silently.
 - **News**: a toast only for something the simulation reports: the first train to reach a town.
+
+### 4.6 The menus
+
+Designed in the prototype first (`?screen=menu|newgame|saves&arg=save|settings&arg=<tab>|pause|credits`),
+built in Slate to its boxes (`WbUiScreens.cpp`, the game side `WbUiMenus.cpp`).
+
+- **The main menu** is a column of glass down the left edge (400 px) over the living world: the logo and the
+  wordmark (38 px, tracked .18 em, upper case), a two-line tagline, then the items as big rows with their keys:
+  Continue (with the newest save's picture, its game date, company and money; Enter), New game (N), Load game
+  (L, with the number of saves), Settings (S), Credits (C), Quit to desktop (Q). The version at the foot. The
+  parts slide in from the left one after the other (420 ms, 40 ms apart). The arrow keys walk the rows.
+- **Behind it** stands the world of the newest saved game, or Marlvale when there is none, running: trains,
+  people, smoke. The camera turns slowly about the county's largest town (a turn in about four minutes, its
+  height and distance breathing a little) and keeps the town in the part of the screen the column leaves free.
+- **A modal** (new game, saved games, settings, credits, pause) sits in the middle over a dimmed, softened
+  screen (the scrim and a 6 px blur), arrives in 160 ms, and takes every key and click: the world gets none.
+  Esc steps back one screen. A refusal is a line at the foot of the screen in the game's own words.
+- **New game** is one screen: the company's name (it follows the county until the player types one), the county
+  (Marlvale, or a new one from a seed: its real map drawn from the generator, its towns named on it; the
+  roll button and the seed field; a few seconds, said plainly), the starting year, and how it plays: the six
+  tiers of the content as a row, a sentence for the chosen one and what it means from its own numbers (money,
+  prices, running costs, upkeep, fares, stuck trains). Enter starts.
+- **The pause menu** (Esc with nothing left to put away, or the menu button): Resume (Esc), Save game (F5, with
+  when it was last saved), Load game (F9), Settings (S), Main menu, Quit to desktop. The game stands still
+  behind it and goes on at its speed when it goes. Leaving the game (main menu, quit) writes an autosave first.
+- **Saved games**: rows with the world's picture taken when it was saved (without the interface), the name,
+  "game date · company · money", when it was saved ("Today, 23:40") and the county. Save names a new one or
+  writes over a picked row; Delete asks once ("Delete for good"); Load (Enter). F5 saves at once ("Quick save"),
+  F9 loads the newest. Autosaves take turns in three files, every 1, 3, 6 or 12 game months (a setting), and
+  carry the badge "Auto". Continue loads the newest. A loaded game opens where the player was looking.
+- **Settings** in six tabs, applied at once and kept (`Saved/Ui/settings.json`; the display through Unreal's
+  game user settings): Display (window, resolution, frame cap, vertical sync), Graphics (overall and six
+  switches that change cost: shadows, global illumination, ground cover, life, anti-aliasing, view distance),
+  Interface (size, names in the world, theme, blur), Controls (edge scrolling, pan, turn and zoom speed,
+  invert turning and zoom, then every key by group: click it, press the new key; the one that had that key
+  takes the old one, Esc keeps it), Game (autosave, the speed a game opens at, km/h or mph), Audio (four
+  levels; the build is silent). "Reset this tab" in every tab. As the game starts only the tabs the player
+  changed are applied: the rest is the game as it was made.
+- **Credits**: who made it and with what, the AI-made content as Steam asks it to be disclosed, OpenTTD and
+  the games before it thanked, trademarks.
 
 ## 5. Input
 

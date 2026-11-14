@@ -51,6 +51,8 @@ namespace
 		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home") };
 
 	bool IsScriptRun() { FString V; return FParse::Value(FCommandLine::Get(), TEXT("wbuiscript="), V); }
+	/** A scripted run starts from the default settings unless it is the test of keeping them (-wbkeepsettings). */
+	bool ReadsSettings() { return !IsScriptRun() || FParse::Param(FCommandLine::Get(), TEXT("wbkeepsettings")); }
 	FString UiDir() { return FPaths::ProjectSavedDir() / TEXT("Ui"); }
 	/** Scripted runs keep their settings apart: a test never changes what the player chose. */
 	FString SettingsPath() { return UiDir() / (IsScriptRun() ? TEXT("settings.script.json") : TEXT("settings.json")); }
@@ -209,7 +211,7 @@ double UWbUiSubsystem::SpeedPerMs() const { return Ui && Ui->Set.Units == 1 ? 2.
 void UWbUiSubsystem::MenuWorld(FString& InOutMap, FString& OutSave)
 {
 	FWbSettings S;
-	ReadSettings(S);
+	if (ReadsSettings()) { ReadSettings(S); }
 	ApplyBuildTunes(S);
 	const TCHAR* Cmd = FCommandLine::Get();
 	FString V;
@@ -230,7 +232,7 @@ void UWbUiSubsystem::MenuWorld(FString& InOutMap, FString& OutSave)
 void UWbUiSubsystem::LoadSettings()
 {
 	FWbSettings S;
-	const bool bHave = ReadSettings(S);
+	const bool bHave = ReadsSettings() && ReadSettings(S);
 	// Display: what the window is now, until the player chooses otherwise.
 	if (UGameUserSettings* Gus = GEngine ? GEngine->GetGameUserSettings() : nullptr; Gus && (S.Chosen & 1) == 0)
 	{

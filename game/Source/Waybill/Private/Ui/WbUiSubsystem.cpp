@@ -888,7 +888,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			{
 				FString Kind = Arg.Mid(1), Key;
 				Kind.Split(TEXT(":"), &Kind, &Key);
-				const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
+				const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : Kind == TEXT("industry") ? 5 : 2;
 				for (const FWbWorldThing& T : Ui->Things)
 				{
 					if (T.Type != Type || (!Key.IsEmpty() && T.OpenKey != Key)) { continue; }
@@ -1146,7 +1146,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("hover"))
 	{
 		const FWbWorldThing* T = Ui->Thing(Ui->HoverThing);
-		Found = !T ? TEXT("none") : T->Type == 0 ? TEXT("town") : T->Type == 1 ? TEXT("station") : T->Type == 2 ? TEXT("vehicle") : TEXT("landmark");
+		Found = !T ? TEXT("none") : T->Type == 0 ? TEXT("town") : T->Type == 1 ? TEXT("station") : T->Type == 2 ? TEXT("vehicle") : T->Type == 5 ? TEXT("industry") : TEXT("landmark");
 		bOk = Found == V1;
 	}
 	else if (What == TEXT("label"))
@@ -1154,7 +1154,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		// expect label town|station|vehicle[:<id>] on|off: a label of that kind (of that one thing) is up
 		FString Kind = V1, Key;
 		V1.Split(TEXT(":"), &Kind, &Key);
-		const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
+		const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : Kind == TEXT("industry") ? 5 : 2;
 		bool bUp = false;
 		for (const FWbWorldThing& T : Ui->Things) { bUp |= T.Type == Type && (Key.IsEmpty() || T.OpenKey == Key) && Ui->LabelShown(T.Id); }
 		Found = OnOff(bUp); bOk = Found == V2;

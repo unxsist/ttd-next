@@ -11,10 +11,15 @@ wait 300
 expect startscreen on
 jshot g00_start
 xkey N
-# ---- the new game: Marlvale, three towns, no railway, 250,000 in the bank ----
-wait 420
+wait 60
+expect screen newgame
+jshot g00b_new_game_screen
+xkey Enter
+# ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
+wait 30
+wait 300
 expect startscreen off
-expect money 250000
+expect money 300000
 expect lines 0
 expect trains 0
 expect towns 3

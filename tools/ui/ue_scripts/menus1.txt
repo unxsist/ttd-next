@@ -1,6 +1,6 @@
 # The menus, first start: the main menu over Marlvale with no saved game, the credits, and settings changed
 # by pointer and keys (kept for menus2.txt, which is the restart).
-#   tools/ui/ue_run.sh menus1 tools/ui/ue_scripts/menus1.txt -wbplainstart
+#   tools/ui/ue_run.sh menus1 tools/ui/ue_scripts/menus1.txt -wbplainstart -wbkeepsettings
 capture off
 mode real
 saves clear

@@ -967,6 +967,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const bool bArmed = SellArm == V->Id && Now - SellArmAt < 4.0;
 			const FString Sell = bArmed ? TEXT("Sell for ") + WbFmt::Money(V->Value) : TEXT("Sell");
 			const float W1 = BtnWidth(Sell, TEXT("trash"));
+			Mark(TEXT("sell"), FWbRect(Bx, By, W1, 26.0f));
 			const FWbTip T1{ TEXT("Sell"), FString(), FString::Printf(TEXT("It fetches %s: what it cost if it never left the depot, less as it ages."), *WbFmt::Money(V->Value)) };
 			if (Btn(MakeId(Win.Id, 130), FWbRect(Bx, By, W1, 26.0f), Sell, TEXT("trash"), bArmed ? EWbBtn::Danger : EWbBtn::Default, &T1, nullptr, 1, bArmed))
 			{

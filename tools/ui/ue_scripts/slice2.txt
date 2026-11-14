@@ -1,0 +1,202 @@
+# Slice 2 in the interface: undo, a train sent to the depot and sold, an industry's window, wagons in the depot.
+# The first part is game.txt (a line and a train on Marlvale); money checks print what they find.
+#   tools/ui/ue_run.sh slice2 tools/ui/ue_scripts/slice2.txt --res 1920x1080
+capture off
+mode real
+startscreen on
+wait 300
+expect startscreen on
+xkey N
+wait 60
+expect screen newgame
+xkey Enter
+# ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
+wait 30
+wait 300
+expect startscreen off
+expect money 300000
+expect lines 0
+expect trains 0
+expect towns 3
+xkey One
+expect tool track
+xkey Escape
+expect tool none
+# ---- the railway, as the tools will build it: Madderbridge to Elmby in two drags, a station at each end, a depot ----
+core track 122 86 136 72
+wait 6
+core track 136 72 194 40
+wait 6
+core platform 116 86 ew 6
+wait 6
+core platform 194 40 ew 6
+wait 6
+core depot 115 86 e
+wait 40
+expect stations 2
+expect depots 1
+expect money 210748
+cam set 944 690 45 40 420
+wait 120
+xkey B
+wait 20
+expect open books
+xkey B
+wait 10
+# ---- buy a train: the depot's window, an engine, three coaches and a mail van, Buy ----
+xkey V
+wait 30
+expect open depot
+xmouse ui:stock:loco_express_a
+xclick
+wait 6
+xmouse ui:stock:coach_a
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xmouse ui:stock:coach_brake_a
+xclick
+wait 10
+expect draft 6
+xmouse ui:buy
+xclick
+wait 60
+# the game sells a train only for a line with two stops: the line is made first, the train is bought when it is finished
+expect trains 0
+expect lines 1
+expect money 210748
+expect open line
+expect lineedit on
+# ---- its line: click the two stations in the world, in order ----
+xmouse @station:s0
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 1
+cam set 1568 330 45 40 420
+wait 90
+xmouse @station:s1
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 2
+xkey Enter
+wait 40
+expect lineedit off
+expect trains 1
+expect money 193348
+# its name
+xmouse ui:line_name
+xclick
+wait 6
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey BackSpace
+xkey M shift
+xkey a
+xkey r
+xkey l
+xkey SpaceBar
+xkey V shift
+xkey a
+xkey l
+xkey l
+xkey e
+xkey y
+xkey Enter
+wait 40
+xkey Escape
+wait 10
+xkey Escape
+wait 10
+# ---- watch it run and earn (three times speed) ----
+cam set 944 690 45 40 420
+xkey Equals
+expect speed 2
+wait 240
+expect running 1
+xmouse @vehicle
+wait 10
+xclick
+wait 30
+expect open vehicle
+jshot g09_train_running
+xkey C
+wait 600
+jshot g10_followed
+# fastest, until the first fares are in the books
+xkey Equals
+expect speed 3
+wait 1500
+expect earned yes
+expect news yes
+xkey Hyphen
+xkey Hyphen
+expect speed 1
+# ---- undo: a spur laid and taken back, its money with it ----
+xkey Escape
+wait 6
+xkey Escape
+wait 6
+core track 136 72 140 72
+wait 30
+xmouse ui:undo
+wait 60
+expect tip on
+jshot s01_undo_tip
+xkey Z ctrl
+wait 30
+jshot s02_undone
+# ---- the train: to the depot, stopped there, sold ----
+xmouse @vehicle
+wait 10
+xclick
+wait 30
+expect open vehicle
+jshot s03_train_window
+xmouse ui:Send_to_depot
+xclick
+wait 20
+jshot s04_sent
+xkey Equals
+xkey Equals
+wait 900
+xkey Hyphen
+xkey Hyphen
+jshot s05_in_the_depot
+xmouse ui:sell
+xclick
+wait 10
+jshot s06_sell_asks
+xmouse ui:sell
+xclick
+wait 40
+expect trains 0
+jshot s07_sold
+# ---- an industry, and wagons in the depot ----
+xkey Escape
+wait 6
+xkey Escape
+wait 6
+cam set 1388 1148 45 40 420
+wait 120
+xmouse @industry
+wait 10
+expect hover industry
+xclick
+wait 30
+expect open industry
+jshot s08_colliery
+xkey V
+wait 30
+expect open depot
+jshot s09_depot_wagons
+quit

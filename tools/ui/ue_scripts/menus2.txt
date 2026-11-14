@@ -1,6 +1,6 @@
 # The menus, the restart: the settings menus1.txt changed are kept; a new game with a name of its own, the
 # pause menu, a save by name, a quick save, back to the main menu, load, and continue.
-#   tools/ui/ue_run.sh menus2 tools/ui/ue_scripts/menus2.txt -wbplainstart
+#   tools/ui/ue_run.sh menus2 tools/ui/ue_scripts/menus2.txt -wbplainstart -wbkeepsettings
 capture off
 mode real
 startscreen on

@@ -1,0 +1,75 @@
+{
+ "id": "guideway_pylon_foot",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.2,
+   -1.8,
+   -0.45
+  ],
+  "max": [
+   2.2,
+   1.8,
+   2.52
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2152,
+ "materials": [
+  "m_stone_concrete_guideway",
+  "m_iron_guideway"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 7863620,
+ "problems": [],
+ "notes": "Foot of a guideway pylon. Origin on the ground on the pylon's axis: pile cap 4.4 x 3.6 m showing 0.35 m, collar 1.9 x 1.5 m round the shaft up to 2.4 m, the downpipe's outlet on -X. Algae, damp and soil splash are in the vertex colour.",
+ "wmask": {
+  "file": "guideway_pylon_foot_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 66.4,
+  "coverage": 0.729,
+  "area_m2": 43.35,
+  "borrowed_faces": 0,
+  "seconds": 1.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.098,
+   0.017,
+   0.364,
+   0.923
+  ]
+ },
+ "era": 2050,
+ "age": 0.55,
+ "texture_sets": [
+  "guideway_concrete",
+  "guideway_trim"
+ ],
+ "cap": {
+  "x": 4.4,
+  "y": 3.6,
+  "top_z": 0.35
+ },
+ "collar": {
+  "x": 1.9,
+  "y": 1.5,
+  "top_z": 2.4
+ },
+ "tag": false
+}

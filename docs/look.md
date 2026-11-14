@@ -320,6 +320,14 @@ after `beyond1`, made four changes:
 - With the build PC's commit memory low, a game can die at startup with D3D12 E_OUTOFMEMORY. `reel.sh`
   waits for 6 GB free before each clip, and a rerun records only the failed clips.
 
+### Merging this branch into main (after v0.2.1)
+
+1. **A normal game sees none of it.** `AWbFuture` builds the maglev only for a map with a `content/maps/<map>_guideway.txt` (only `marlvale_2050`). The film railway and `LightWorks` run only with `-wbfilmrail`. Dusk needs `future.dusk` > 0 (default 0). `tune_2050.txt` loads only for `*_2050` maps.
+2. **Capture changes are film-only.** `WbCapture` hides the HUD only in a director film with `-wbnoui`. `clock=`/`mt=`/`track=m` (`WbDirector`) and `WarpToClock` (`WbRailWorld`) act only when a shot list names them. `era_age` in `wb_weather.py` touches only imports of `era: 2050` assets.
+3. **Works smoke overlaps main's (earlier).** Main lights every industry's `chimney_*`/`steam_*` anchors in every game (`AWbRailWorld`, `FWbSteam::AddChimney(At, Strength, Kind)`). This branch does the same, in film runs only: `AWbFuture::LightWorks`, plus a "strength ≥ 2 is a works plume" path in `FWbSteam::AddChimney` and the chimney loop.
+4. **On merge:** keep main's `WbSteam.cpp`/`.h` and drop this branch's strength-≥-2 path. Delete `AWbFuture::LightWorks` and its call in `BeginPlay`, or the stacks smoke twice in film runs. Main's anchor placement (`Facing(Origin, -Y)`) is the same as this branch's.
+5. **Keep from this branch:** the film's crosswind (`steam.wind.x/y` in `game/Tune/film_beyond.txt`). It acts on main's plumes too, so they lean across the cameras instead of balling. Re-check the two 1905 shots with smoke (`open`, `valley`) once with main's plume.
+
 ## Files
 
 | | |

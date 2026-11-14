@@ -514,8 +514,9 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     i64 price = 0;
     if (!have) price += kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 + junction_price(t.guide, piece);
     if (want_pylon && !has_pylon) {
-        if (t.road != 0 || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
-            problem(plan, Err::NoPylonHere, x, y, index);
+        if ((t.road != 0 && !road_takes_pylon(t.road)) || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone ||
+            (t.flags & kTileBlocked) != 0) {
+            problem(plan, Err::NoPylonHere, x, y, index); // on a road only at its verge: a straight lane, street or main road
             return;
         }
         const i32 height = low_mm / kLevelMm - m.tile_low(x, y);
@@ -591,8 +592,74 @@ bool guide_supported(const Map& m, const Overlay& ov, u32 ti) {
     return formation_low_mm(t.guide_form, t.guide_level) <= m.tile_high(m.tile_x(ti), m.tile_y(ti)) * kLevelMm + kLevelMm;
 }
 
+// ---- Big curves (docs/core/api.md 8.1) ----------------------------------------
+
+u8 layer_mask(const Tile& t, u8 layer) { return layer == kLayerGuide ? t.guide : t.track; }
+
+// Is a curve whole in the overlay: its pieces there, no other track on its tiles' layer, and
+// nothing joining it at its two ends but straight track going on? Else the problem and where.
+bool curve_whole(const Map& m, const Overlay& ov, const TrackCurve& cv, const CurveInfo& info, Err& why, i32& wx, i32& wy) {
+    for (const u32 r : info.pieces) {
+        const u8 mask = layer_mask(ov.get(ref_tile(r)), cv.layer);
+        wx = m.tile_x(ref_tile(r));
+        wy = m.tile_y(ref_tile(r));
+        if ((mask & piece_bit(ref_piece(r))) == 0) {
+            why = Err::CurveOffTrack;
+            return false;
+        }
+        if (mask != piece_bit(ref_piece(r))) {
+            why = Err::CurveInTheWay;
+            return false;
+        }
+    }
+    // Its ends: beyond A, at most one piece, arriving with the heading in; beyond B, at most one,
+    // leaving with the heading out.
+    for (int end = 0; end < 2; ++end) {
+        const u32 r = end == 0 ? ref_reverse(info.pieces.front()) : info.pieces.back(); // leaving the curve
+        const Edge e = ref_exit_edge(r);
+        const i32 nx = m.tile_x(ref_tile(r)) + kEdgeDx[e];
+        const i32 ny = m.tile_y(ref_tile(r)) + kEdgeDy[e];
+        if (!m.has_tile(nx, ny)) continue;
+        const u8 mask = layer_mask(ov.get(m.tile_index(nx, ny)), cv.layer);
+        const Edge back = opposite_edge(e);
+        const u32 want = end == 0 ? (cv.heading + 4u) & 7u : static_cast<u32>((cv.heading + cv.turn) & 7);
+        int n = 0;
+        for (int p = 0; p < kPieceCount; ++p) {
+            if ((mask & (1u << p)) == 0) continue;
+            u32 dir = 2;
+            if (kPieceEndA[p] == back) dir = 0;
+            else if (kPieceEndB[p] == back) dir = 1;
+            if (dir == 2) continue;
+            ++n;
+            if (n > 1 || kPieceHeading[p][dir] != want) {
+                why = Err::CurveInTheWay;
+                wx = nx;
+                wy = ny;
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// Every big curve, the map's and the new ones, still whole after this plan.
+void check_curves(const World& w, const Overlay& ov, Plan& plan, const std::vector<TrackCurve>& adding, const std::vector<CurveInfo>& adding_info) {
+    const Map& m = w.map;
+    for (std::size_t i = 0; i < m.curves.size() + adding.size(); ++i) {
+        const bool fresh = i >= m.curves.size();
+        const TrackCurve& cv = fresh ? adding[i - m.curves.size()] : m.curves[i];
+        const CurveInfo& info = fresh ? adding_info[i - m.curves.size()] : m.curve_info[i];
+        if (!info.ok) continue;
+        if (!fresh && ov.changed.empty()) continue;
+        Err why = Err::Ok;
+        i32 x = 0;
+        i32 y = 0;
+        if (!curve_whole(m, ov, cv, info, why, x, y)) problem(plan, why, x, y, -1, cv.radius_mm / 1000);
+    }
+}
+
 // Every guideway tile the plan touches: a support within the span either way, and wide curves.
-void check_guide(const World& w, const Overlay& ov, Plan& plan) {
+void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vector<u32>& curve_keys) {
     const Map& m = w.map;
     for (const auto& ch : ov.changed) {
         const Tile& t = ch.second;
@@ -625,30 +692,20 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan) {
                     break;
                 }
             }
-            // Curves: no two turns within kGuideRunPieces pieces of each other.
-            std::vector<u32> heads; // the headings along the line round this piece, in order
-            std::vector<u32> back;
-            for (u32 dir = 0; dir < 2; ++dir) {
-                GuideStep s{ch.first, static_cast<Piece>(p), dir};
-                for (i32 k = 0; k < kGuideRunPieces; ++k) {
-                    GuideStep n{};
-                    if (!guide_next(m, ov, s, n)) break;
-                    (dir == 0 ? heads : back).push_back(kPieceHeading[n.piece][dir == 0 ? n.dir : n.dir ^ 1u]);
-                    s = n;
-                }
+            // Turns: only on big curves (a turn at either end of this piece where neither piece is on one).
+            const PieceRef self = make_ref(ch.first, kLayerGuide, static_cast<Piece>(p), 0);
+            const bool self_curved = std::binary_search(curve_keys.begin(), curve_keys.end(), ref_key(self));
+            bool tight = false;
+            for (u32 dir = 0; dir < 2 && !tight && !self_curved; ++dir) {
+                GuideStep st{ch.first, static_cast<Piece>(p), dir};
+                GuideStep n{};
+                if (!guide_next(m, ov, st, n)) continue;
+                const u32 h_here = kPieceHeading[p][dir];
+                const u32 h_next = kPieceHeading[n.piece][n.dir];
+                const PieceRef next = make_ref(n.ti, kLayerGuide, n.piece, 0);
+                if (h_here != h_next && !std::binary_search(curve_keys.begin(), curve_keys.end(), ref_key(next))) tight = true;
             }
-            std::vector<u32> line(back.rbegin(), back.rend());
-            line.push_back(kPieceHeading[p][0]);
-            line.insert(line.end(), heads.begin(), heads.end());
-            i32 last_turn = -1000;
-            for (std::size_t i = 1; i < line.size(); ++i) {
-                if (line[i] == line[i - 1]) continue;
-                if (static_cast<i32>(i) - last_turn < kGuideRunPieces) {
-                    problem(plan, Err::CurveTooTight, x, y, -1, kGuideRunPieces);
-                    break;
-                }
-                last_turn = static_cast<i32>(i);
-            }
+            if (tight) problem(plan, Err::CurveTooTight, x, y, -1, kGuideMinRadiusMm / 1000);
         }
     }
 }
@@ -656,8 +713,10 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan) {
 void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     std::vector<TrackItem> items;
     track_items_of(c, items);
-    if (items.empty() || items.size() > 4096) {
-        if (items.size() > 4096) problem(plan, Err::TooMany, -1, -1, -1);
+    std::vector<TrackCurve> curves;
+    track_curves_of(c, curves);
+    if ((items.empty() && curves.empty()) || items.size() > 4096 || curves.size() > 64) {
+        if (items.size() > 4096 || curves.size() > 64) problem(plan, Err::TooMany, -1, -1, -1);
         return;
     }
     plan.items.reserve(items.size());
@@ -683,7 +742,33 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     }
     check_abutments(w, ov, plan);
     check_joints(w, ov, plan);
-    if (guide_heights_ready) check_guide(w, ov, plan);
+    // Its big curves: each one's staircase laid (now or before), at least the smallest radius.
+    std::vector<CurveInfo> infos;
+    for (const TrackCurve& cv : curves) {
+        CurveInfo info;
+        const i32 least = cv.layer == kLayerGuide ? kGuideMinRadiusMm : kCurveMinRadiusMm;
+        const i32 at_x = cv.hx / 2;
+        const i32 at_y = cv.hy / 2;
+        if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000);
+        else if (!curve_walk(w.map, cv, info)) problem(plan, Err::OutOfMap, at_x, at_y, -1);
+        else {
+            bool dup = false;
+            for (const TrackCurve& old : w.map.curves) dup = dup || old == cv;
+            if (!dup) {
+                plan.curves.push_back(cv);
+                infos.push_back(std::move(info));
+            }
+        }
+    }
+    check_curves(w, ov, plan, plan.curves, infos);
+    if (guide_heights_ready || !curves.empty()) {
+        std::vector<u32> keys;
+        for (const auto& e : w.map.curve_index) keys.push_back(e.first);
+        for (const CurveInfo& info : infos)
+            for (const u32 r : info.pieces) keys.push_back(ref_key(r));
+        std::sort(keys.begin(), keys.end());
+        check_guide(w, ov, plan, keys);
+    }
 }
 
 // ---- LiftTrack ---------------------------------------------------------------
@@ -1083,6 +1168,7 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
         if (st != nullptr) all.insert(all.end(), st->tiles.begin(), st->tiles.end());
     }
     check_joints(w, ov, plan);
+    check_curves(w, ov, plan, {}, {});
     const Reach r = reach_of(w, all);
     plan.info[0] = r.houses;
     plan.info[1] = r.people;
@@ -1118,6 +1204,7 @@ void plan_depot(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     plan.cost += kPriceDepot;
     plan.cost_track += kPriceDepot;
     check_joints(w, ov, plan);
+    check_curves(w, ov, plan, {}, {});
 }
 
 // ---- Applying ----------------------------------------------------------------
@@ -1353,6 +1440,10 @@ void apply_undo(World& w, i32 which) {
         if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) m.objects.create(rec.objects[k].object);
     if (rec.station != kNoId) w.stations.retract(rec.station);
     if (rec.depot != kNoId) w.depots.retract(rec.depot);
+    if (rec.has_curves) {
+        m.curves = rec.curves;
+        m.rebuild_curves();
+    }
     for (const u32 slot : stations_touched) {
         if (!w.stations.alive_at(slot)) continue;
         Station& st = w.stations.at(slot);
@@ -1511,8 +1602,50 @@ bool build_handles(CmdType t) {
     return false;
 }
 
+Plan build_command_inner(World& w, const Command& c, bool exec);
+
 // Plans the command and, when `exec` is set and the plan has no problem, applies it.
 Plan build_command(World& w, const Command& c, bool exec) {
+    using namespace build_impl;
+    Plan plan;
+    std::vector<TrackCurve> curves_before;
+    if (exec && !w.map.curves.empty()) curves_before = w.map.curves;
+    const u32 undo_seq_before = w.undo_seq;
+    plan = build_command_inner(w, c, exec);
+    if (!exec || !plan.ok()) return plan;
+    // The big curves: those it adds; and a curve whose track is gone is one no longer.
+    bool changed = false;
+    for (const TrackCurve& cv : plan.curves) {
+        bool dup = false;
+        for (const TrackCurve& old : w.map.curves) dup = dup || old == cv;
+        if (!dup) {
+            w.map.curves.push_back(cv);
+            changed = true;
+        }
+    }
+    if (changed) w.map.rebuild_curves();
+    for (std::size_t i = w.map.curves.size(); i-- > 0;) {
+        const CurveInfo& info = w.map.curve_info[i];
+        bool whole = info.ok;
+        for (std::size_t k = 0; whole && k < info.pieces.size(); ++k) whole = piece_present(w.map, info.pieces[k]);
+        if (whole) continue;
+        w.map.curves.erase(w.map.curves.begin() + static_cast<std::ptrdiff_t>(i));
+        w.map.rebuild_curves();
+        changed = true;
+    }
+    if (changed) {
+        w.graph_dirty = true;
+        ++w.track_revision;
+        world_event(w, EventType::TrackChanged, 0, 0);
+        if (w.undo_seq != undo_seq_before && !w.undo.empty()) { // its undo puts them back as they were
+            w.undo.back().has_curves = true;
+            w.undo.back().curves = curves_before;
+        }
+    }
+    return plan;
+}
+
+Plan build_command_inner(World& w, const Command& c, bool exec) {
     using namespace build_impl;
     Plan plan;
     if (c.company >= kMaxCompanies || !w.companies[c.company].active) {

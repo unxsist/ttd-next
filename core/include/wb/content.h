@@ -173,6 +173,7 @@ struct VehicleType {
     i32 reliability = 900;     // per mille, when new
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
+    i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
     bool on_sale(i32 year) const { return (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
 

@@ -1,0 +1,70 @@
+{
+ "id": "prop_road_lamp_2040",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.17,
+   -0.79,
+   -0.12
+  ],
+  "max": [
+   0.17,
+   0.07,
+   4.6235
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light": [
+   0.0,
+   -0.62,
+   4.5
+  ]
+ },
+ "tris": 428,
+ "materials": [
+  "m_paint_iron_road",
+  "emit_lamp_warm"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5492668,
+ "problems": [
+  "origin: bounding box centre is at (0.00, -0.36), expected the footprint centre at (0, 0)"
+ ],
+ "notes": "Low slim LED lamp of the 2040s, warm white, a shallow disc head over the footway at -Y; painted warm grey.",
+ "wmask": {
+  "file": "prop_road_lamp_2040_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 53.5,
+  "coverage": 0.081,
+  "area_m2": 1.86,
+  "borrowed_faces": 0,
+  "seconds": 2.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.221,
+   0.464,
+   0.147,
+   0.822
+  ]
+ },
+ "era_from": 2030,
+ "era_to": 2050,
+ "height": 4.7,
+ "age": 0.5
+}

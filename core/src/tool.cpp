@@ -317,6 +317,70 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
 
 } // namespace
 
+std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm) {
+    std::vector<TrackCurve> out;
+    const std::size_t n = route.size();
+    if (n < 2) return out;
+    // The nodes: node[k] is where piece k begins, node[n] where the last ends.
+    const auto node_of = [&](PieceRef r, bool exit_node) {
+        const u32 ti = ref_tile(r);
+        const Edge e = exit_node ? ref_exit_edge(r) : ref_entry_edge(r);
+        return Node{map.tile_x(ti) * 2 + kEdgeHx[e], map.tile_y(ti) * 2 + kEdgeHy[e]};
+    };
+    std::vector<std::size_t> bends; // k: a bend at node k (between piece k-1 and piece k)
+    for (std::size_t k = 1; k < n; ++k)
+        if (ref_heading(route[k]) != ref_heading(route[k - 1])) bends.push_back(k);
+    if (bends.empty()) return out;
+    std::vector<PieceRef> result;
+    std::size_t done = 0; // route[0, done) are settled; node `done` is where the last curve (or the start) ends
+    for (std::size_t b = 0; b < bends.size(); ++b) {
+        const std::size_t k = bends[b];
+        if (k < done) continue; // inside the last curve's staircase
+        const u32 hin = ref_heading(route[k - 1]);
+        const u32 hout = ref_heading(route[k]);
+        const std::size_t next = b + 1 < bends.size() ? bends[b + 1] : n;
+        // Room: back to the last curve's end, and halfway to the next bend (all the way to the end).
+        const i64 step_in = (hin & 1) != 0 ? 5656854 : 8000000; // nm/1000: micrometres
+        const i64 step_out = (hout & 1) != 0 ? 5656854 : 8000000;
+        const i64 room_in = static_cast<i64>(k - done) * step_in;
+        const i64 room_out = static_cast<i64>(b + 1 < bends.size() ? (next - k) / 2 : next - k) * step_out;
+        const i64 t_max_um = min_of(room_in, room_out);
+        i64 r_mm = radius_m > 0 ? static_cast<i64>(radius_m) * 1000 : min_of<i64>(kCurveMaxRadiusMm, t_max_um * 1000 / kTan22Ppm);
+        if (radius_m == 0) r_mm = r_mm / 1000 * 1000; // whole metres
+        if (r_mm < least_mm || r_mm * kTan22Ppm / 1000 > t_max_um) continue; // no room: the kink stays
+        TrackCurve cv;
+        cv.layer = layer;
+        cv.heading = static_cast<u8>(hin);
+        cv.turn = static_cast<i8>(heading_turn(hin, hout));
+        const Node corner = node_of(route[k], false);
+        cv.hx = corner.hx;
+        cv.hy = corner.hy;
+        cv.radius_mm = static_cast<i32>(r_mm);
+        CurveInfo info;
+        if (!curve_walk(map, cv, info)) continue;
+        // Its ends on the route: A on the run in, B on the run out.
+        std::size_t ia = n + 1;
+        std::size_t ib = n + 1;
+        for (std::size_t j = done; j <= k; ++j) {
+            const Node at = j < n ? node_of(route[j], false) : node_of(route[n - 1], true);
+            if (at.hx == info.ahx && at.hy == info.ahy) ia = j;
+        }
+        for (std::size_t j = k; j <= next && j <= n; ++j) {
+            const Node at = j < n ? node_of(route[j], false) : node_of(route[n - 1], true);
+            if (at.hx == info.bhx && at.hy == info.bhy) ib = j;
+        }
+        if (ia > n || ib > n) continue;
+        for (std::size_t j = done; j < ia; ++j) result.push_back(route[j]);
+        for (const u32 r : info.pieces) result.push_back(r);
+        done = ib;
+        out.push_back(cv);
+    }
+    if (out.empty()) return out;
+    for (std::size_t j = done; j < n; ++j) result.push_back(route[j]);
+    route = std::move(result);
+    return out;
+}
+
 namespace {
 Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
@@ -331,14 +395,39 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
     if (!options.elevated) square_to_roads(map, from, end, options.bend_late, steps); // (a guideway passes over the roads)
     if (reached != nullptr) *reached = end;
-    if (options.elevated) return profile_guide(map, content, steps, from, end, options);
+    if (options.elevated || options.curve_radius_m >= 0) { // with big curves: as a route
+        std::vector<PieceRef> route;
+        for (const RouteStep& st : steps) {
+            if (!map.has_tile(st.x, st.y)) return none;
+            route.push_back(make_ref(map.tile_index(st.x, st.y), options.elevated ? kLayerGuide : kLayerSurface, st.piece, st.dir));
+        }
+        return lay_route(map, content, route, options);
+    }
     return profile_route(map, content, steps, from, end, options);
 }
 
-Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route, const DragOptions& options) {
+Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given) {
     Command none = cmd::lay_track({});
     none.company = options.company;
-    if (route.empty() || route.size() > 4096) return none;
+    if (route_in.empty() || route_in.size() > 4096) return none;
+    // Big curves at its bends (a guideway always: it takes no kinks).
+    std::vector<PieceRef> route = route_in;
+    std::vector<TrackCurve> curves;
+    if (given != nullptr) curves = *given;
+    else if (options.elevated || options.curve_radius_m >= 0) {
+        const Layer layer = options.elevated ? kLayerGuide : kLayerSurface;
+        for (PieceRef& r : route) r = make_ref(ref_tile(r), layer, ref_piece(r), ref_dir(r));
+        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), options.elevated ? balance::kGuideMinRadiusMm : kCurveMinRadiusMm);
+        if (route.size() > 4096) return none;
+    }
+    const auto with_curves = [&](Command c) {
+        if (curves.empty() || c.ext.empty()) return c;
+        std::vector<TrackItem> items;
+        track_items_of(c, items);
+        Command d = cmd::lay_track(items, curves);
+        d.company = c.company;
+        return d;
+    };
     std::vector<RouteStep> steps;
     steps.reserve(route.size());
     for (std::size_t i = 0; i < route.size(); ++i) {
@@ -360,8 +449,8 @@ Command lay_route(const Map& map, const Content& content, const std::vector<Piec
     }
     const Edge in = ref_entry_edge(route[0]);
     const Node from{steps[0].x * 2 + kEdgeHx[in], steps[0].y * 2 + kEdgeHy[in]};
-    if (options.elevated) return profile_guide(map, content, steps, from, steps.back().to, options);
-    return profile_route(map, content, steps, from, steps.back().to, options);
+    if (options.elevated) return with_curves(profile_guide(map, content, steps, from, steps.back().to, options));
+    return with_curves(profile_route(map, content, steps, from, steps.back().to, options));
 }
 
 namespace {
@@ -497,7 +586,9 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
     };
     const auto can_stand = [&](std::size_t i) {
         const Tile& t = map.tile(steps[i].x, steps[i].y);
-        if (t.road != 0 || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) return false;
+        if ((t.road != 0 && !road_takes_pylon(t.road)) || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone ||
+            (t.flags & kTileBlocked) != 0)
+            return false;
         return min_of(h[i], h[i + 1]) - map.tile_low(steps[i].x, steps[i].y) <= kGuidePylonMaxM;
     };
     i32 last = -1; // the last support (a tile index), -1: before the start

@@ -20,6 +20,7 @@
 #   years      <first> <last>: calendar years it is on sale (last 0 = still on sale)
 #   life       design life in years: its value, reliability and running cost follow it
 #   reliability   per mille when new (it falls to 30 % of this at the end of its life)
+#   fare       per mille: what its passengers pay against an ordinary coach (a premium service: more; default 1000)
 #   traction   steam | diesel | electric | maglev
 #   needs      electric | highspeed | maglev: the track it must run on (otherwise any rail)
 #
@@ -189,18 +190,19 @@ end
 
 vehicle loco_stream_1937_a
   name "Hobby class 4-6-2"
-  asset loco_express_a
   role loco
-  length 9600
+  length 13400
+  axle 5100 1015 driver
+  axle 7230 1015 driver
+  axle 9360 1015 driver
+  bogie 2550 485 -1065 1065
+  bogie 11700 560 0
+  guide 2550 11700
   mass 105000
   power 1900000
   tractive 160000
   max_speed 44400
   brake 900
-  bogie 2200 525 -1100 1100
-  axle 5300 950 driver
-  axle 8000 950 driver
-  guide 2200 6650
   price 16000
   running_cost 2600
   cab front
@@ -212,15 +214,13 @@ end
 
 vehicle tender_stream_1937_a
   name "Hobby class tender"
-  asset tender_a
   role tender
-  length 6900
+  length 8600
+  bogie 2050 525 -1200 1200
+  bogie 6550 525 -1200 1200
+  guide 2050 6550
   mass 60000
   brake 900
-  axle 1250 600
-  axle 3200 600
-  axle 5150 600
-  guide 1250 5150
   price 2500
   running_cost 150
   stays_with_engine
@@ -230,18 +230,16 @@ end
 
 vehicle loco_diesel_1960_a
   name "Raven class diesel"
-  asset loco_tank_a
   role loco
-  length 9000
+  length 20000
+  bogie 3850 550 -1980 0 1980
+  bogie 16150 550 -1980 0 1980
+  guide 3850 16150
   mass 80000
   power 1100000
   tractive 220000
   max_speed 33300
   brake 900
-  axle 2200 650 driver
-  axle 4500 650 driver
-  axle 6800 650 driver
-  guide 2200 6800
   price 18000
   running_cost 2200
   cab both
@@ -253,18 +251,16 @@ end
 
 vehicle loco_electric_1966_a
   name "Heron class electric"
-  asset loco_tank_a
   role loco
-  length 9000
+  length 17000
+  bogie 3650 575 -1550 1550
+  bogie 13350 575 -1550 1550
+  guide 3650 13350
   mass 78000
   power 1800000
   tractive 200000
   max_speed 44400
   brake 1000
-  axle 2200 650 driver
-  axle 4500 650 driver
-  axle 6800 650 driver
-  guide 2200 6800
   price 16000
   running_cost 1500
   cab both
@@ -277,15 +273,14 @@ end
 
 vehicle coach_1935_a
   name "Steel-panelled coach"
-  asset coach_a
   role coach
-  length 13520
+  length 20000
+  bogie 3750 525 -1200 1200
+  bogie 16250 525 -1200 1200
+  guide 3750 16250
   mass 32000
   max_speed 44400
   brake 900
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 3000
   running_cost 250
   capacity passengers 60
@@ -295,15 +290,14 @@ end
 
 vehicle coach_1970_a
   name "Blue-and-grey coach"
-  asset coach_a
   role coach
-  length 13520
+  length 23000
+  bogie 5250 457 -1300 1300
+  bogie 17750 457 -1300 1300
+  guide 5250 17750
   mass 34000
   max_speed 55600
   brake 1000
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 5000
   running_cost 300
   capacity passengers 72
@@ -311,45 +305,110 @@ vehicle coach_1970_a
   life 40
 end
 
-vehicle emu_1970_a
-  name "Blue electric unit car"
-  asset coach_a
+vehicle emu_1970_a_cab
+  name "Kittiwake cab car"
   role loco
-  length 13520
+  length 20000
+  bogie 3750 460 -1300 1300
+  bogie 16250 460 -1300 1300
+  guide 3750 16250
   mass 40000
   power 600000
   tractive 60000
   max_speed 41700
   brake 1000
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 9000
   running_cost 900
-  cab both
-  capacity passengers 64
   years 1970 2010
   life 35
   reliability 930
   traction electric
   needs electric
+  cab both
+  capacity passengers 64
+end
+
+vehicle emu_1970_a_mid
+  name "Kittiwake middle car"
+  role loco
+  length 20000
+  bogie 3750 460 -1300 1300
+  bogie 16250 460 -1300 1300
+  guide 3750 16250
+  mass 40000
+  power 600000
+  tractive 60000
+  max_speed 41700
+  brake 1000
+  price 9000
+  running_cost 900
+  years 1970 2010
+  life 35
+  reliability 930
+  traction electric
+  needs electric
+  cab none
+  capacity passengers 76
+end
+
+vehicle emu_1970_a_cab_rear
+  name "Kittiwake cab car (rear)"
+  role loco
+  length 20000
+  bogie 16250 460 -1300 1300
+  bogie 3750 460 -1300 1300
+  guide 3750 16250
+  mass 40000
+  power 600000
+  tractive 60000
+  max_speed 41700
+  brake 1000
+  price 9000
+  running_cost 900
+  years 1970 2010
+  life 35
+  reliability 930
+  traction electric
+  needs electric
+  cab both
+  capacity passengers 64
+end
+
+# Curlew: the modern diesel for lines without wires (2005 on), a stand-in on the older body.
+vehicle loco_diesel_2005_a
+  name "Curlew class diesel"
+  role loco
+  length 21000
+  bogie 4350 530 -1950 0 1950
+  bogie 16650 530 -1950 0 1950
+  guide 4350 16650
+  mass 84000
+  power 2200000
+  tractive 260000
+  max_speed 44400
+  brake 1100
+  price 24000
+  running_cost 2400
+  cab both
+  years 2005 0
+  life 35
+  reliability 970
+  traction diesel
 end
 
 # The later electrics (era bible 7.4 and 7.5), stand-ins on the older bodies until their art is made.
 vehicle loco_electric_2000_a
   name "Shrike class electric"
-  asset loco_tank_a
   role loco
-  length 9000
+  length 19000
+  bogie 4550 625 -1300 1300
+  bogie 14450 625 -1300 1300
+  guide 4550 14450
   mass 86000
   power 5600000
   tractive 300000
   max_speed 44400
   brake 1100
-  axle 2200 650 driver
-  axle 4500 650 driver
-  axle 6800 650 driver
-  guide 2200 6800
   price 26000
   running_cost 1700
   cab both
@@ -360,23 +419,45 @@ vehicle loco_electric_2000_a
   needs electric
 end
 
-# Linnet: the regional unit of the 2000s, four cars to a train.
-vehicle emu_2005_a
-  name "Linnet unit car"
-  asset coach_a
+# Linnet: the regional unit of the 2000s; a cab car at each end and middle cars between (stand-ins on the old body).
+vehicle emu_2005_a_cab
+  name "Linnet cab car"
   role loco
-  length 13520
+  length 24000
+  bogie 5750 430 -1250 1250
+  bogie 18250 430 -1250 1250
+  guide 5750 18250
   mass 42000
   power 800000
   tractive 70000
   max_speed 44400
   brake 1100
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
-  price 14000
+  price 16000
   running_cost 1100
   cab both
+  capacity passengers 62
+  years 2005 2045
+  life 35
+  reliability 960
+  traction electric
+  needs electric
+end
+
+vehicle emu_2005_a_mid
+  name "Linnet middle car"
+  role loco
+  length 24000
+  bogie 5750 430 -1250 1250
+  bogie 18250 430 -1250 1250
+  guide 5750 18250
+  mass 42000
+  power 800000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  price 14000
+  running_cost 1100
+  cab none
   capacity passengers 70
   years 2005 2045
   life 35
@@ -385,21 +466,43 @@ vehicle emu_2005_a
   needs electric
 end
 
+vehicle emu_2005_a_cab_rear
+  name "Linnet cab car (rear)"
+  role loco
+  length 24000
+  bogie 18250 430 -1250 1250
+  bogie 5750 430 -1250 1250
+  guide 5750 18250
+  mass 42000
+  power 800000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  price 16000
+  running_cost 1100
+  cab both
+  capacity passengers 62
+  years 2005 2045
+  life 35
+  reliability 960
+  traction electric
+  needs electric
+end
+
+
 # Rook: the driverless freight engine of the Quiet.
 vehicle loco_auto_2040_a
   name "Rook driverless electric"
-  asset loco_tank_a
   role loco
-  length 9000
+  length 20000
+  bogie 4400 625 -1300 1300
+  bogie 15600 625 -1300 1300
+  guide 4400 15600
   mass 88000
   power 6000000
   tractive 320000
   max_speed 44400
   brake 1100
-  axle 2200 650 driver
-  axle 4500 650 driver
-  axle 6800 650 driver
-  guide 2200 6800
   price 30000
   running_cost 1500
   cab both
@@ -410,23 +513,45 @@ vehicle loco_auto_2040_a
   needs electric
 end
 
-# The Quiet's regional unit.
-vehicle emu_2040_a
-  name "Wren unit car"
-  asset coach_a
+# Avocet: the Quiet's regional unit, built the same way.
+vehicle emu_2040_a_cab
+  name "Avocet cab car"
   role loco
-  length 13520
+  length 25000
+  bogie 6250 430 -1250 1250
+  bogie 18750 430 -1250 1250
+  guide 6250 18750
   mass 42000
   power 900000
   tractive 70000
   max_speed 44400
   brake 1100
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
-  price 16000
+  price 18000
   running_cost 1000
   cab both
+  capacity passengers 64
+  years 2040 0
+  life 35
+  reliability 985
+  traction electric
+  needs electric
+end
+
+vehicle emu_2040_a_mid
+  name "Avocet middle car"
+  role loco
+  length 25000
+  bogie 6250 430 -1250 1250
+  bogie 18750 430 -1250 1250
+  guide 6250 18750
+  mass 42000
+  power 900000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  price 16000
+  running_cost 1000
+  cab none
   capacity passengers 72
   years 2040 0
   life 35
@@ -435,19 +560,42 @@ vehicle emu_2040_a
   needs electric
 end
 
+vehicle emu_2040_a_cab_rear
+  name "Avocet cab car (rear)"
+  role loco
+  length 25000
+  bogie 18750 430 -1250 1250
+  bogie 6250 430 -1250 1250
+  guide 6250 18750
+  mass 42000
+  power 900000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  price 18000
+  running_cost 1000
+  cab both
+  capacity passengers 64
+  years 2040 0
+  life 35
+  reliability 985
+  traction electric
+  needs electric
+end
+
+
 vehicle hst_1995_a_power
   name "Peregrine power car"
-  asset coach_brake_a
   role loco
-  length 13520
+  length 22000
+  bogie 4800 460 -1250 1250
+  bogie 17200 460 -1250 1250
+  guide 4800 17200
   mass 70000
   power 4000000
   tractive 200000
   max_speed 83300
   brake 1100
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 40000
   running_cost 4000
   cab both
@@ -460,17 +608,16 @@ end
 
 vehicle hst_1995_a_power_rear
   name "Peregrine power car (rear)"
-  asset coach_brake_a
   role loco
-  length 13520
+  length 22000
+  bogie 17200 460 -1250 1250
+  bogie 4800 460 -1250 1250
+  guide 4800 17200
   mass 70000
   power 4000000
   tractive 200000
   max_speed 83300
   brake 1100
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 40000
   running_cost 4000
   cab both
@@ -483,15 +630,14 @@ end
 
 vehicle hst_1995_a_trailer
   name "Peregrine trailer"
-  asset coach_a
   role coach
-  length 13520
+  length 18700
+  bogie 3350 460 -1250 1250
+  bogie 15350 460 -1250 1250
+  guide 3350 15350
   mass 36000
   max_speed 83300
   brake 1100
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
   price 7000
   running_cost 400
   capacity passengers 64
@@ -556,23 +702,88 @@ vehicle wagon_container_1970_a
 end
 
 # The first maglev (the 2050 film's cars, drawn as they are): on sale from the first guideways
+# Tern: the high-speed set after the Peregrine (2040 on), a stand-in on the older bodies.
+vehicle hst_2040_a_power
+  name "Tern power car"
+  role loco
+  length 24000
+  bogie 5750 460 -1250 1250
+  bogie 18250 460 -1250 1250
+  guide 5750 18250
+  mass 68000
+  power 6000000
+  tractive 240000
+  max_speed 83300
+  brake 1200
+  price 52000
+  running_cost 4200
+  cab both
+  years 2040 0
+  life 35
+  reliability 985
+  traction electric
+  needs highspeed
+end
+
+vehicle hst_2040_a_power_rear
+  name "Tern power car (rear)"
+  asset hst_2040_a_power
+  length 24000
+  bogie 18250 460 -1250 1250
+  bogie 5750 460 -1250 1250
+  guide 5750 18250
+  role loco
+  mass 68000
+  power 6000000
+  tractive 240000
+  max_speed 83300
+  brake 1200
+  price 52000
+  running_cost 4200
+  cab both
+  years 2040 0
+  life 35
+  reliability 985
+  traction electric
+  needs highspeed
+end
+
+vehicle hst_2040_a_trailer
+  name "Tern trailer"
+  asset hst_1995_a_trailer
+  length 18700
+  bogie 3350 460 -1250 1250
+  bogie 15350 460 -1250 1250
+  guide 3350 15350
+  role coach
+  mass 34000
+  max_speed 83300
+  brake 1200
+  price 8000
+  running_cost 400
+  capacity passengers 72
+  years 2040 0
+  life 35
+end
+
 # until the Swift.
 vehicle maglev_car_a
   name "Needle maglev car"
   role loco
   length 26000
+  guide 5000 21000
   mass 40000
   power 3000000
   tractive 150000
   max_speed 119400
   brake 1200
-  guide 5000 21000
   price 30000
   running_cost 2500
   cab both
   capacity passengers 80
   years 2008 2044
   life 40
+  fare 1300
   reliability 990
   traction maglev
   needs maglev
@@ -580,21 +791,43 @@ end
 
 vehicle maglev_2045_lead_a
   name "Swift lead car"
-  asset maglev_car_a
   role loco
-  length 26000
+  length 38000
+  guide 5000 33000
   mass 45000
   power 4000000
   tractive 180000
   max_speed 125000
   brake 1300
-  guide 5000 21000
   price 42000
   running_cost 2800
   cab both
   capacity passengers 60
   years 2045 0
   life 40
+  fare 1600
+  reliability 995
+  traction maglev
+  needs maglev
+end
+
+vehicle maglev_2045_lead_a_rear
+  name "Swift lead car (rear)"
+  role loco
+  length 38000
+  guide 5000 33000
+  mass 45000
+  power 4000000
+  tractive 180000
+  max_speed 125000
+  brake 1300
+  price 42000
+  running_cost 2800
+  cab both
+  capacity passengers 60
+  years 2045 0
+  life 40
+  fare 1600
   reliability 995
   traction maglev
   needs maglev
@@ -602,21 +835,21 @@ end
 
 vehicle maglev_2045_mid_a
   name "Swift middle car"
-  asset maglev_car_a
   role loco
   length 26000
+  guide 5000 21000
   mass 38000
   power 2500000
   tractive 120000
   max_speed 125000
   brake 1300
-  guide 5000 21000
   price 30000
   running_cost 2000
   cab none
   capacity passengers 96
   years 2045 0
   life 40
+  fare 1600
   reliability 995
   traction maglev
   needs maglev

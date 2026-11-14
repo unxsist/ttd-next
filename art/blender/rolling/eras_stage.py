@@ -314,8 +314,9 @@ def scene(era, args):
         name = "emu_1970_a"
         targets = {"far": (0.0, -10.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 2.0), "front": (-0.4, -27.5, 1.9), "side": (-1.0, -18.0, 2.0),
                    "evening": (0.0, -10.0, 1.8)}
-    elif era in ("2000", "2005", "2005d", "2040", "2040r", "2040f"):
+    elif era in ("2000", "2005", "2005d", "2040", "2040r", "2040f", "1970f"):
         sets = {"2000": (["loco_electric_2000_a"] + ["coach_1970_a"] * 3, True, False, 1995),
+                "1970f": (["loco_diesel_1960_a", "wagon_hopper_1970_a", "wagon_hopper_1970_a", "wagon_grain_1970_a", "wagon_container_1970_a"], False, False, 1970),
                 "2005": (["emu_2005_a_cab", "emu_2005_a_mid", "emu_2005_a_mid", "emu_2005_a_cab_rear"], True, False, 1995),
                 "2005d": (["loco_diesel_2005_a"] + ["coach_1970_a"] * 2, False, False, 1995),
                 "2040": (["hst_2040_a_power"] + ["hst_2040_a_trailer"] * 3 + ["hst_2040_a_power_rear"], True, True, 1995),
@@ -331,6 +332,8 @@ def scene(era, args):
             catenary(y0, y1, xs=(0.0, -4.6), portal=False, spacing=56.0)
         concrete_platform(-20.0, 56.0, 1, era=pera)
         name = ids[0].rsplit("_", 1)[0] if ids[0].endswith(("_cab", "_power")) else ids[0]
+        if era == "1970f":
+            name = "freight_1970"
         targets = {"far": (0.0, -12.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 1.9), "front": (-0.4, -28.0, 1.7), "side": (-1.0, -18.0, 2.0),
                    "evening": (0.0, -10.0, 1.8)}
     else:

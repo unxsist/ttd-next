@@ -39,6 +39,9 @@ struct DragOptions {
                              // 9 m up over whatever lies below, pylons where they can stand, ramps down to
                              // track it meets at its ends. Its items (layer kLayerGuide) are the ghost: levels,
                              // and bridge_kind 1 where a pylon stands.
+    i32 curve_radius_m = -1; // big curves at the route's bends (docs/core/api.md 8.1): -1 none (45 degree kinks;
+                             // an elevated guideway always takes curves), 0 the widest that fits, else
+                             // this radius. The command carries them (Plan::curves for the ghost).
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree
@@ -50,12 +53,21 @@ struct DragOptions {
 // `reached`, when given, receives the node the route really ends at.
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
+// The big curves (docs/core/api.md 8.1) that fit a route's 45 degree bends: at each bend, the radius
+// asked for (radius_m > 0) or the widest that fits between its neighbours (0), at least `least_mm`;
+// a bend with no room for one keeps its kink. The route's pieces between each curve's ends
+// become its staircase. Returns the curves, in order along the route.
+std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm);
+
 // Track along any route: consecutive directed surface pieces (PieceRef, direction of travel),
 // each starting where the last ended and at most 45 degrees round from it. The profile is
 // chosen as for drag_track (banks, cuttings, bridges and tunnels by arithmetic; the levels of
 // track already at either end). For tools that find their own way: the autopilot, a path tool.
 // An empty command when the route does not join up.
-Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route, const DragOptions& options);
+// `curves`, when given, are the route's big curves as they are (its pieces already their
+// staircases), instead of fitting them (fit_curves).
+Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route, const DragOptions& options,
+                  const std::vector<TrackCurve>* curves = nullptr);
 
 // The same route, as a LiftTrack command for the pieces that exist along it.
 Command drag_remove(const Map& map, Node from, Node to, const DragOptions& options);

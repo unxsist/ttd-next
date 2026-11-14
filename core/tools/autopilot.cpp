@@ -87,13 +87,36 @@ bool piece_from(const Map& m, i32 hx, i32 hy, int h, PieceRef& out, i32& nx, i32
     return false;
 }
 
+// How tall the buildings on each tile are (metres, 0 none): a guideway 9 m up clears kGuideLowM; it
+// climbs over taller ones away from its stations, up to kGuideHighM.
+constexpr i32 kGuideLowM = balance::kGuideHeightM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 1;
+constexpr i32 kGuideHighM = balance::kGuidePylonMaxM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 2;
+std::vector<u8> tall_for_guideway(const Map& m, const Content& content) {
+    std::vector<u8> out(m.tile_count(), 0);
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& ot = content.objects[o.type];
+        if ((ot.flags & kObjBlocks) == 0 || ot.fp_w == 0) continue;
+        const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+        const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+        const i32 x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+        const i32 y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+        for (i32 y = y0; y < y0 + fh; ++y)
+            for (i32 x = x0; x < x0 + fw; ++x)
+                if (m.has_tile(x, y)) out[m.tile_index(x, y)] = static_cast<u8>(max_of<i32>(out[m.tile_index(x, y)], min_of<i32>(255, max_of<i32>(1, ot.height_m))));
+    }
+    return out;
+}
+
 // ---- Routing new track -----------------------------------------------------------
 // A* over (node, heading): pieces round houses and industries, across existing track only at
 // right angles, over water only straight on and not turning near it, preferring level ground
 // and few turns. The result is laid with tool::lay_route.
 struct Router {
     const Map& m;
-    std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only), 3 a road (a level crossing only), 4 a guideway over a road or track
+    std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only), 3 a road (a level crossing only), 4 a guideway over a road or
+                               // track, 5 a guideway over a low building (no pylon there), 6 over a taller one (away from its ends)
     std::vector<u8> near_water;
     // The search runs inside a box round the two ends: states (node, heading, straight run).
     static constexpr int kRun = 4; // pieces straight on before the next 45 degree turn: curves of 50 km/h
@@ -101,12 +124,69 @@ struct Router {
     std::vector<i32> cost;
     std::vector<u32> parent;
     std::vector<u32> stamp;
+    std::vector<u8> via; // how a state was reached: 0 one piece, else a big curve (wide: macro index + 1)
     u32 gen = 0;
     u32 last_expanded = 0;
+    u32 dbg[8] = {}; // big curves: [0] tried, [3] out of the box, [4] blocked, [5] spans too long
 
+    const Content* content = nullptr; // (building heights, for a guideway)
     explicit Router(const Map& map) : m(map) {}
 
-    bool wide = false; // an elevated guideway: wide curves everywhere, over roads, track, water and low buildings
+    bool wide = false; // an elevated guideway: big curves only (docs/core/api.md 8.1), over roads, track, water and low buildings
+    std::vector<TrackCurve> curves; // wide: the big curves of the route found
+
+    // A big curve as a move (wide): from its first node A, the node moves of its staircase, for a
+    // heading in, a turn, a radius and the parity of A (the staircase is the same wherever A lies).
+    static constexpr int kRadiusCount = 3;
+    static constexpr i32 kRadii[kRadiusCount] = {800000, 550000, 400000};
+    struct Macro {
+        bool ok = false;
+        std::vector<std::pair<i8, i8>> moves; // half-tile moves, A to B
+        i32 ka = 0;                           // A lies this many steps before the corner
+    };
+    std::vector<Macro> macros; // [heading 8][turn 2][radius][parity 4]
+    const Macro& macro(int h, int turn, int ri, i32 hx, i32 hy) {
+        if (macros.empty()) macros.resize(8 * 2 * kRadiusCount * 4);
+        const std::size_t idx = ((static_cast<std::size_t>(h) * 2 + (turn > 0 ? 1 : 0)) * kRadiusCount + static_cast<std::size_t>(ri)) * 4 + static_cast<std::size_t>((hx & 1) * 2 + (hy & 1));
+        Macro& mc = macros[idx];
+        if (mc.ok || !mc.moves.empty()) return mc;
+        mc.moves.push_back({0, 0}); // computed (and empty of moves when it cannot be)
+        TrackCurve cv;
+        cv.layer = kLayerGuide;
+        cv.heading = static_cast<u8>(h);
+        cv.turn = static_cast<i8>(turn);
+        cv.radius_mm = kRadii[ri];
+        const i64 t = static_cast<i64>(cv.radius_mm) * kTan22Ppm / 1000000;
+        const i64 step = (h & 1) != 0 ? 5656854249LL : 8000000000LL;
+        mc.ka = static_cast<i32>((t * 1000000 + step - 1) / step);
+        const i32 ax = 2 * (m.width() / 2) + (hx & 1); // a node in the middle of the map, of A's parity
+        const i32 ay = 2 * (m.height() / 2) + (hy & 1);
+        cv.hx = ax + mc.ka * kHeadingHx[h];
+        cv.hy = ay + mc.ka * kHeadingHy[h];
+        CurveInfo info;
+        mc.moves.clear();
+        if (!curve_walk(m, cv, info) || info.ahx != ax || info.ahy != ay) {
+            mc.moves.push_back({0, 0});
+            return mc;
+        }
+        i32 x = ax;
+        i32 y = ay;
+        for (const u32 r : info.pieces) {
+            const Edge out = ref_exit_edge(r);
+            const i32 nx = m.tile_x(ref_tile(r)) * 2 + kEdgeHx[out];
+            const i32 ny = m.tile_y(ref_tile(r)) * 2 + kEdgeHy[out];
+            mc.moves.push_back({static_cast<i8>(nx - x), static_cast<i8>(ny - y)});
+            x = nx;
+            y = ny;
+        }
+        mc.ok = true;
+        return mc;
+    }
+    static int heading_of_move(int dx, int dy) {
+        for (int h = 0; h < 8; ++h)
+            if (kHeadingHx[h] == dx && kHeadingHy[h] == dy) return h;
+        return -1;
+    }
 
     void prepare(const std::vector<u32>& forbidden, bool maglev = false) {
         const u32 n = m.tile_count();
@@ -118,8 +198,10 @@ struct Router {
             const i32 x = m.tile_x(ti);
             const i32 y = m.tile_y(ti);
             if (x < 2 || y < 2 || x >= m.width() - 2 || y >= m.height() - 2) tile_kind[ti] = 1;
-            else if (maglev) // up on pylons: over roads, track and water, but not over buildings (a 9 m beam clears hardly any)
-                tile_kind[ti] = t.station != 0 || t.depot != 0 || t.guide != 0 || (t.flags & kTileBlocked) != 0 ? 1 : (t.road != 0 || t.track != 0 ? 4 : 0);
+            else if (maglev) // up on pylons: over roads, track and water, but not over buildings (a 9 m beam clears hardly any);
+                             // along a straight road too, its pylons on the verge
+                tile_kind[ti] = t.station != 0 || t.depot != 0 || t.guide != 0 ? 1
+                                : ((t.flags & kTileBlocked) != 0 ? 5 : (t.track != 0 || (t.road != 0 && !road_takes_pylon(t.road)) ? 4 : 0));
             else if ((t.flags & kTileBlocked) != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || t.tunnel != kAxisNone) tile_kind[ti] = 1;
             else if (t.track != 0) tile_kind[ti] = 1; // round other lines, not across them (a train holds a single line all the way)
             else if (t.ground == static_cast<u8>(Ground::Water)) tile_kind[ti] = 2;
@@ -128,6 +210,13 @@ struct Router {
                 const u8 e = road_edges(t.road);
                 const bool straight_road = e == ((1u << kEdgeS) | (1u << kEdgeN)) || e == ((1u << kEdgeE) | (1u << kEdgeW));
                 tile_kind[ti] = !maglev && straight_road && m.tile_low(x, y) == m.tile_high(x, y) ? 3 : 1; // a guideway crosses no road
+            }
+        }
+        if (maglev && content != nullptr) { // over a building only where a guideway 9 m up clears it
+            const std::vector<u8> tall = tall_for_guideway(m, *content);
+            for (u32 ti = 0; ti < n; ++ti) {
+                if (tall[ti] > kGuideHighM) tile_kind[ti] = 1;
+                else if (tall[ti] > kGuideLowM && tile_kind[ti] == 5) tile_kind[ti] = 6; // only where the guideway has climbed
             }
         }
         for (const u32 ti : forbidden) tile_kind[ti] = 1;
@@ -159,7 +248,7 @@ struct Router {
     // heading within 45 degrees of hb.
     bool route(i32 ax, i32 ay, int ha, i32 bx, i32 by, int hb, std::vector<PieceRef>& out) {
         out.clear();
-        const i32 margin = 2 * 48;
+        const i32 margin = wide ? 2 * 80 : 2 * 48; // (room for big curves)
         bx0 = max_of(0, min_of(ax, bx) - margin);
         by0 = max_of(0, min_of(ay, by) - margin);
         bw = min_of(2 * m.width() + 1, max_of(ax, bx) + margin + 1) - bx0;
@@ -169,8 +258,10 @@ struct Router {
             cost.assign(states, 0);
             parent.assign(states, 0);
             stamp.assign(states, 0);
+            via.assign(states, 0);
             gen = 0;
         }
+        curves.clear();
         if (++gen == 0) {
             std::fill(stamp.begin(), stamp.end(), 0u);
             gen = 1;
@@ -188,17 +279,21 @@ struct Router {
             hy = static_cast<i32>(s / static_cast<u32>(bw)) + by0;
         };
         const auto inside = [&](i32 hx, i32 hy) { return hx >= bx0 && hy >= by0 && hx < bx0 + bw && hy < by0 + bh; };
-        const auto push = [&](u32 s, i32 c, u32 from, i32 hx, i32 hy) {
+        const auto near_ends = [&](i32 hx, i32 hy) { // within 8 tiles of a station end, where a guideway is still low
+            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= 16 || max_of(abs_of(hx - bx), abs_of(hy - by)) <= 16;
+        };
+        const auto push = [&](u32 s, i32 c, u32 from, i32 hx, i32 hy, u8 how = 0) {
             if (stamp[s] == gen && cost[s] <= c) return;
             stamp[s] = gen;
             cost[s] = c;
             parent[s] = from;
+            via[s] = how;
             heap.emplace_back(-(static_cast<i64>(c) + octile(bx - hx, by - hy)), s);
             std::push_heap(heap.begin(), heap.end());
         };
         const u32 kStart = 0xFFFFFFFFu;
         // The start: at a, heading ha, after the throat's two straight tiles.
-        const u32 s0 = state(ax, ay, ha, 2);
+        const u32 s0 = state(ax, ay, ha, wide ? 0 : 2);
         stamp[s0] = gen;
         cost[s0] = 0;
         parent[s0] = kStart;
@@ -218,7 +313,49 @@ struct Router {
                 found = s;
                 break;
             }
+            if (wide) // big curves: from here, a whole curve of each radius each way
+                for (int turn = -1; turn <= 1; turn += 2)
+                    for (int ri = 0; ri < kRadiusCount; ++ri) {
+                        const Macro& mc = macro(h, turn, ri, hx, hy);
+                        ++dbg[0];
+                        if (!mc.ok) continue;
+                        i32 cx = hx;
+                        i32 cy = hy;
+                        i32 c = cost[s] + 12000 + ri * 5000; // the wider, the better
+                        int over = run; // tiles in a row where no pylon can stand (wide: the state's run)
+                        bool fine = true;
+                        for (const auto& mv : mc.moves) {
+                            PieceRef r = 0;
+                            i32 nx = 0;
+                            i32 ny = 0;
+                            const int hm = heading_of_move(mv.first, mv.second);
+                            if (hm < 0 || !piece_from(m, cx, cy, hm, r, nx, ny) || !inside(nx, ny)) {
+                                ++dbg[3];
+                                fine = false;
+                                break;
+                            }
+                            u8 kind = tile_kind[ref_tile(r)];
+                            if (kind == 6 && near_ends(nx, ny)) kind = 1;
+                            over = kind >= 4 ? over + 1 : 0;
+                            if (kind == 1 || over > 2) {
+                                ++dbg[kind == 1 ? 4 : 5];
+                                fine = false;
+                                break;
+                            }
+                            c += ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(cx, cy)) + (kind == 4 ? 6000 : (kind >= 5 ? 9000 : 0));
+                            if (nx == bx && ny == by) { // arriving inside a curve: no
+                                fine = false;
+                                break;
+                            }
+                            cx = nx;
+                            cy = ny;
+                        }
+                        if (!fine) continue;
+                        const int h2 = (h + turn + 8) % 8;
+                        push(state(cx, cy, h2, over), c, s, cx, cy, static_cast<u8>(1 + (turn > 0 ? kRadiusCount : 0) + ri));
+                    }
             for (int turn = -1; turn <= 1; ++turn) {
+                if (wide && turn != 0) continue; // (a guideway turns only on big curves)
                 // Curves no sharper than that, except in the first and last 12 tiles, where the
                 // line threads its way out of a town and trains are slow anyway.
                 const bool near_end = !wide && (max_of(abs_of(hx - ax), abs_of(hy - ay)) < 24 || max_of(abs_of(hx - bx), abs_of(hy - by)) < 24);
@@ -229,11 +366,13 @@ struct Router {
                 i32 ny = 0;
                 if (!piece_from(m, hx, hy, h2, r, nx, ny) || !inside(nx, ny)) continue;
                 const u32 ti = ref_tile(r);
-                const u8 kind = tile_kind[ti];
+                u8 kind = tile_kind[ti];
+                if (kind == 6 && near_ends(nx, ny)) kind = 1;
                 const bool straight = piece_is_straight(ref_piece(r));
                 if (kind == 1) continue;
                 if (kind == 2 && (!straight || turn != 0)) continue;   // a bridge: straight on
-                if (kind == 4) { // a guideway over a straight road or track: square across it (no pylon can stand there)
+                if (wide && kind >= 4 && run >= 2) continue; // a guideway: at most three tiles in a row where no pylon stands
+                if (kind == 4 && !wide) { // (unused: a guideway crosses at any angle, its spans counted)
                     const Tile& t4 = m.tile_at(ti);
                     const u8 e = t4.road != 0 ? road_edges(t4.road) : 0;
                     const bool ns_road = e == ((1u << kEdgeS) | (1u << kEdgeN)) || (t4.road == 0 && t4.track == piece_bit(kPieceNS));
@@ -246,35 +385,106 @@ struct Router {
                     if (!across) continue;
                 }
                 if (turn != 0 && near_water[ti] != 0) continue;         // room for the bridge's abutments
-                const int run2 = turn != 0 ? 0 : min_of(run + 1, kRun);
+                const int run2 = wide ? (kind >= 4 ? run + 1 : 0) : (turn != 0 ? 0 : min_of(run + 1, kRun));
                 if (nx == bx && ny == by) {                             // arriving: it must join the throat
                     const int d = (h2 - hb + 8) % 8;
-                    if (d != 0 && d != 1 && d != 7) continue;
+                    if (d != 0 && (wide || (d != 1 && d != 7))) continue; // a guideway straight on
                 }
                 i32 c = cost[s] + ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
                 if (turn != 0) c += 12000;
                 if (kind == 2) c += 6000;
                 if (kind == 3) c += 4000; // few crossings
                 if (kind == 4) c += 6000; // a guideway over a road or track: no pylon there, so across it rather than along it
+                if (kind >= 5) c += 9000; // over a building: rather not
                 push(state(nx, ny, h2, run2), c, s, nx, ny);
             }
         }
         last_expanded = expanded;
+        if (found == kStart && wide && std::getenv("WB_ROUTE_DUMP") != nullptr) { // (debug) the box: kinds, and the nodes reached
+            const i32 tw = bw / 2 + 1;
+            const i32 th = bh / 2 + 1;
+            std::vector<u8> img(static_cast<std::size_t>(tw * th) * 3, 0);
+            for (i32 ty = 0; ty < th; ++ty)
+                for (i32 tx = 0; tx < tw; ++tx) {
+                    const i32 x = bx0 / 2 + tx;
+                    const i32 y = by0 / 2 + ty;
+                    u8* px = &img[static_cast<std::size_t>((th - 1 - ty) * tw + tx) * 3];
+                    if (!m.has_tile(x, y)) continue;
+                    const u8 k = tile_kind[m.tile_index(x, y)];
+                    const u8 col[7][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}};
+                    for (int c = 0; c < 3; ++c) px[c] = col[k < 7 ? k : 1][c];
+                }
+            for (u32 st = 0; st < stamp.size(); ++st) {
+                if (stamp[st] != gen) continue;
+                i32 hx = 0, hy = 0;
+                int h = 0, run = 0;
+                unpack(st, hx, hy, h, run);
+                const i32 tx = hx / 2 - bx0 / 2;
+                const i32 ty = hy / 2 - by0 / 2;
+                if (tx < 0 || ty < 0 || tx >= tw || ty >= th) continue;
+                u8* px = &img[static_cast<std::size_t>((th - 1 - ty) * tw + tx) * 3];
+                px[0] = 255; px[1] = 255; px[2] = 255;
+            }
+            for (const auto& [nx, ny] : {std::pair<i32, i32>{ax, ay}, std::pair<i32, i32>{bx, by}}) {
+                const i32 tx = nx / 2 - bx0 / 2;
+                const i32 ty = ny / 2 - by0 / 2;
+                for (i32 d = -2; d <= 2; ++d)
+                    for (const auto& q : {std::pair<i32, i32>{tx + d, ty}, std::pair<i32, i32>{tx, ty + d}})
+                        if (q.first >= 0 && q.second >= 0 && q.first < tw && q.second < th) {
+                            u8* px = &img[static_cast<std::size_t>((th - 1 - q.second) * tw + q.first) * 3];
+                            px[0] = 255; px[1] = 0; px[2] = 255;
+                        }
+            }
+            if (FILE* f = std::fopen(std::getenv("WB_ROUTE_DUMP"), "wb")) {
+                std::fprintf(f, "P6 %d %d 255\n", tw, th);
+                std::fwrite(img.data(), 1, img.size(), f);
+                std::fclose(f);
+            }
+        }
         if (found == kStart) return false;
         std::vector<PieceRef> rev;
+        std::vector<TrackCurve> rev_curves;
         for (u32 s = found; parent[s] != kStart; s = parent[s]) {
             i32 px = 0, py = 0, hx = 0, hy = 0;
             int ph = 0, prun = 0, h = 0, run = 0;
             unpack(parent[s], px, py, ph, prun);
             unpack(s, hx, hy, h, run);
-            PieceRef r = 0;
-            i32 nx = 0;
-            i32 ny = 0;
-            piece_from(m, px, py, h, r, nx, ny);
-            rev.push_back(r);
+            if (via[s] != 0) { // a big curve: its staircase, backwards
+                const int turn = (via[s] - 1) >= kRadiusCount ? 1 : -1;
+                const int ri = (via[s] - 1) % kRadiusCount;
+                const Macro& mc = macro(ph, turn, ri, px, py);
+                std::vector<PieceRef> fwd;
+                i32 cx = px;
+                i32 cy = py;
+                for (const auto& mv : mc.moves) {
+                    PieceRef r = 0;
+                    i32 nx = 0;
+                    i32 ny = 0;
+                    piece_from(m, cx, cy, heading_of_move(mv.first, mv.second), r, nx, ny);
+                    fwd.push_back(r);
+                    cx = nx;
+                    cy = ny;
+                }
+                rev.insert(rev.end(), fwd.rbegin(), fwd.rend());
+                TrackCurve cv;
+                cv.layer = kLayerGuide;
+                cv.heading = static_cast<u8>(ph);
+                cv.turn = static_cast<i8>(turn);
+                cv.radius_mm = kRadii[ri];
+                cv.hx = px + mc.ka * kHeadingHx[ph];
+                cv.hy = py + mc.ka * kHeadingHy[ph];
+                rev_curves.push_back(cv);
+            } else {
+                PieceRef r = 0;
+                i32 nx = 0;
+                i32 ny = 0;
+                piece_from(m, px, py, h, r, nx, ny);
+                rev.push_back(r);
+            }
             if (rev.size() > 4096) return false;
         }
         out.assign(rev.rbegin(), rev.rend());
+        curves.assign(rev_curves.rbegin(), rev_curves.rend());
         return true;
     }
 };
@@ -283,6 +493,8 @@ struct Router {
 // A terminus: two platforms side by side, a straight throat of two tiles with the turnout to
 // the second platform on the first of them, and a depot behind the first platform.
 constexpr i32 kPlatformTiles = 8;
+constexpr i32 kMaglevPlatformTiles = 10; // a Swift's two lead cars, 76 m
+constexpr i32 platform_tiles(u8 rail) { return rail == kRailMaglev ? kMaglevPlatformTiles : kPlatformTiles; }
 
 struct Site {
     i32 ox = 0, oy = 0; // the platform tile at the throat end
@@ -310,21 +522,22 @@ struct SiteCommands {
 
 SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
     SiteCommands c;
+    const i32 pt = platform_tiles(rail);
     const Axis axis = (s.fwd == kEdgeE || s.fwd == kEdgeW) ? kAxisEW : kAxisNS;
     const i32 fx = step_x(s.fwd);
     const i32 fy = step_y(s.fwd);
     const i32 sx = step_x(s.side);
     const i32 sy = step_y(s.side);
     const bool runs_back = s.fwd == kEdgeE || s.fwd == kEdgeN; // the platform lies towards lower x / y
-    const i32 bx = runs_back ? s.ox - fx * (kPlatformTiles - 1) : s.ox;
-    const i32 by = runs_back ? s.oy - fy * (kPlatformTiles - 1) : s.oy;
-    c.platform1 = cmd::build_platform(bx, by, axis, kPlatformTiles, s.level);
-    c.platform2 = cmd::build_platform(bx + sx, by + sy, axis, kPlatformTiles, s.level);
+    const i32 bx = runs_back ? s.ox - fx * (pt - 1) : s.ox;
+    const i32 by = runs_back ? s.oy - fy * (pt - 1) : s.oy;
+    c.platform1 = cmd::build_platform(bx, by, axis, pt, s.level);
+    c.platform2 = cmd::build_platform(bx + sx, by + sy, axis, pt, s.level);
     const Piece along = axis == kAxisEW ? kPieceEW : kPieceNS;
     if (rail == kRailMaglev) { // an elevated station on the guideway, and its throat up there
         const i32 up = s.level + balance::kGuideHeightM;
-        c.platform1 = cmd::build_platform(bx, by, axis, kPlatformTiles, up, kNoId, kLayerGuide);
-        c.platform2 = cmd::build_platform(bx + sx, by + sy, axis, kPlatformTiles, up, kNoId, kLayerGuide);
+        c.platform1 = cmd::build_platform(bx, by, axis, pt, up, kNoId, kLayerGuide);
+        c.platform2 = cmd::build_platform(bx + sx, by + sy, axis, pt, up, kNoId, kLayerGuide);
         std::vector<TrackItem> items;
         const auto add = [&](i32 x, i32 y, Piece p) {
             TrackItem it;
@@ -343,13 +556,13 @@ SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
         c.throat = cmd::lay_track(items);
         c.single = true; // one platform: the maglev drives from either end and turns there
         // The depot on the ground, ten tiles behind the first platform: a ramp climbs to it (line_attempt lays it).
-        c.depot = cmd::build_depot(s.ox - fx * (kPlatformTiles + 10), s.oy - fy * (kPlatformTiles + 10), s.fwd, s.level, kRailMaglev);
+        c.depot = cmd::build_depot(s.ox - fx * (pt + 10), s.oy - fy * (pt + 10), s.fwd, s.level, kRailMaglev);
         return c;
     }
     if (rail != kRailPlain) { // a platform takes the kind of the track already there
         std::vector<TrackItem> guide;
         for (int row = 0; row < 2; ++row)
-            for (int k = 0; k < kPlatformTiles; ++k) {
+            for (int k = 0; k < pt; ++k) {
                 TrackItem it;
                 it.x = bx + (axis == kAxisEW ? k : 0) + (row == 1 ? sx : 0);
                 it.y = by + (axis == kAxisNS ? k : 0) + (row == 1 ? sy : 0);
@@ -384,7 +597,7 @@ SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
     items.push_back(link);
     for (TrackItem& it : items) it.rail = rail;
     c.throat = cmd::lay_track(items);
-    c.depot = cmd::build_depot(s.ox - fx * kPlatformTiles, s.oy - fy * kPlatformTiles, s.fwd, s.level, rail);
+    c.depot = cmd::build_depot(s.ox - fx * pt, s.oy - fy * pt, s.fwd, s.level, rail);
     return c;
 }
 
@@ -449,10 +662,10 @@ bool industry_in_reach(const World& w, const Site& s, u32 industry) {
 Command maglev_ramp(const World& w, const Site& s) {
     const i32 fx = step_x(s.fwd);
     const i32 fy = step_y(s.fwd);
-    const i32 dxt = s.ox - fx * (kPlatformTiles + 10);
-    const i32 dyt = s.oy - fy * (kPlatformTiles + 10);
-    const i32 bxt = s.ox - fx * (kPlatformTiles - 1);
-    const i32 byt = s.oy - fy * (kPlatformTiles - 1);
+    const i32 dxt = s.ox - fx * (kMaglevPlatformTiles + 10);
+    const i32 dyt = s.oy - fy * (kMaglevPlatformTiles + 10);
+    const i32 bxt = s.ox - fx * (kMaglevPlatformTiles - 1);
+    const i32 byt = s.oy - fy * (kMaglevPlatformTiles - 1);
     const tool::Node from{2 * dxt + kEdgeHx[s.fwd], 2 * dyt + kEdgeHy[s.fwd]};
     const tool::Node to{2 * bxt + kEdgeHx[opposite_edge(s.fwd)], 2 * byt + kEdgeHy[opposite_edge(s.fwd)]};
     tool::DragOptions ro;
@@ -475,6 +688,8 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
     if (abs_of(dx) >= abs_of(dy)) fwds = {ex, ey};
     else fwds = {ey, ex};
     const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 30 : 14); // a guideway's station may stand further out
+    std::vector<u8> tall;
+    if (rail == kRailMaglev) tall = tall_for_guideway(m, *w.content);
     for (std::size_t fi = 0; fi < fwds.size(); ++fi) {
         const Edge fwd = fwds[fi];
         for (const Edge side : {static_cast<Edge>((fwd + 1) & 3), static_cast<Edge>((fwd + 3) & 3)}) {
@@ -489,7 +704,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                     i32 lo = 1000;
                     i32 hi = -1000;
                     bool inside = true;
-                    for (int k = -kPlatformTiles; k <= 2 && inside; ++k) {
+                    for (int k = -platform_tiles(rail); k <= 2 && inside; ++k) {
                         for (int j = 0; j <= 1; ++j) {
                             const i32 x = ox + step_x(fwd) * k + step_x(side) * j;
                             const i32 y = oy + step_y(fwd) * k + step_y(side) * j;
@@ -516,11 +731,22 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         }
                         const Tile& t = m.tile(x, y);
                         open = (t.flags & kTileBlocked) == 0 && t.track == 0 && t.station == 0 && t.depot == 0 && t.ground != static_cast<u8>(Ground::Water);
-                        if (open && rail == kRailMaglev) open = t.road == 0; // a guideway's station leaves over open land (pylons)
-                        if (open && t.road != 0) { // a road there: only one it can cross square, on flat ground
+                        if (open && rail == kRailMaglev) open = t.road == 0 || road_takes_pylon(t.road); // a guideway's station leaves where pylons can stand
+                        if (open && t.road != 0 && rail != kRailMaglev) { // a road there: only one it can cross square, on flat ground
                             const u8 across = (fwd == kEdgeE || fwd == kEdgeW) ? static_cast<u8>((1u << kEdgeS) | (1u << kEdgeN)) : static_cast<u8>((1u << kEdgeE) | (1u << kEdgeW));
                             open = road_edges(t.road) == across && m.tile_low(x, y) == m.tile_high(x, y);
                         }
+                    }
+                    // A guideway turns only on wide curves: a long way straight on clear of tall buildings.
+                    for (int k = 7; k <= 28 && open && rail == kRailMaglev; ++k) {
+                        const i32 x = ox + step_x(fwd) * k;
+                        const i32 y = oy + step_y(fwd) * k;
+                        if (!m.has_tile(x, y)) {
+                            open = false;
+                            break;
+                        }
+                        const Tile& t = m.tile(x, y);
+                        open = tall[m.tile_index(x, y)] <= (k <= 14 ? kGuideLowM : kGuideHighM) && t.station == 0 && t.depot == 0 && t.guide == 0;
                     }
                     if (!open) continue;
                     s.level = (lo + hi + 1) / 2;
@@ -551,8 +777,8 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                     if (rail == kRailMaglev) { // its ramp: only its top, which rests on the platform not built yet, may be missing a support
                         const Plan ramp = w.plan(maglev_ramp(w, s));
                         bool ramp_ok = !ramp.problems.empty() || ramp.ok();
-                        const i32 topx = ox - step_x(fwd) * kPlatformTiles; // the ramp's top tile, next to the platform's back
-                        const i32 topy = oy - step_y(fwd) * kPlatformTiles;
+                        const i32 topx = ox - step_x(fwd) * platform_tiles(rail); // the ramp's top tile, next to the platform's back
+                        const i32 topy = oy - step_y(fwd) * platform_tiles(rail);
                         for (const PlanProblem& pr : ramp.problems) ramp_ok = ramp_ok && pr.code == Err::SpanTooLong && max_of(abs_of(pr.x - topx), abs_of(pr.y - topy)) <= 1;
                         if (!ramp_ok) continue;
                     }
@@ -663,13 +889,36 @@ struct Pilot {
         const auto id = [&](const char* name) { return content->find_vehicle(name); };
         const auto sale = [&](int v) { return v >= 0 && content->vehicles[static_cast<std::size_t>(v)].on_sale(year); };
         std::vector<i32> v;
+        const i32 room = platform_tiles(rail) * kTileMm; // what the platform takes
+        const auto len_of = [&](int vi) { return content->vehicles[static_cast<std::size_t>(vi)].length_mm; };
+        // A set: its two ends, and as many middle cars between them as the platform has room for.
+        const auto set_of = [&](int head, int mid, int tail, int least_mids) {
+            std::vector<i32> out;
+            if (!sale(head) || !sale(tail) || (mid >= 0 && !sale(mid))) return out;
+            i32 used = len_of(head) + len_of(tail);
+            out.push_back(head);
+            while (mid >= 0 && used + len_of(mid) <= room && out.size() < 9) {
+                out.push_back(mid);
+                used += len_of(mid);
+            }
+            if (used > room || static_cast<int>(out.size()) - 1 < least_mids) return std::vector<i32>();
+            out.push_back(tail);
+            return out;
+        };
         if (k == Kind::Passengers && rail == kRailMaglev) {
-            if (sale(id("maglev_2045_lead_a")) && sale(id("maglev_2045_mid_a"))) return {id("maglev_2045_lead_a"), id("maglev_2045_mid_a")};
-            if (sale(id("maglev_car_a"))) return {id("maglev_car_a"), id("maglev_car_a")};
+            v = set_of(id("maglev_2045_lead_a"), id("maglev_2045_mid_a"), id("maglev_2045_lead_a_rear"), 0);
+            if (!v.empty()) return v;
+            const int car = id("maglev_car_a");
+            if (sale(car))
+                for (i32 used = 0; used + len_of(car) <= room; used += len_of(car)) v.push_back(car);
             return v;
         }
-        if (k == Kind::Passengers && rail == kRailHighSpeed && sale(id("hst_1995_a_power")) && sale(id("hst_1995_a_trailer")) && sale(id("hst_1995_a_power_rear")))
-            return {id("hst_1995_a_power"), id("hst_1995_a_trailer"), id("hst_1995_a_trailer"), id("hst_1995_a_power_rear")};
+        if (k == Kind::Passengers && rail == kRailHighSpeed)
+            for (const char* set : {"hst_2040_a", "hst_1995_a"}) { // the newest high-speed set on sale that fits, with a trailer at least
+                const std::string n = set;
+                v = set_of(id((n + "_power").c_str()), id((n + "_trailer").c_str()), id((n + "_power_rear").c_str()), 1);
+                if (!v.empty()) return v;
+            }
         // An engine: the fastest for passengers, the strongest for freight, of those on sale that run on this track.
         int loco = -1;
         for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
@@ -703,22 +952,29 @@ struct Pilot {
             if (car < 0 || vt.year_from > content->vehicles[static_cast<std::size_t>(car)].year_from) car = static_cast<int>(i);
         }
         if (car < 0) {
-            // No coaches any more: a passenger line under wires runs electric units, the newest on sale.
-            int unit = -1;
-            for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
-                const VehicleType& vt = content->vehicles[i];
-                if (k != Kind::Passengers || vt.role != VehicleRole::Loco || vt.power_w <= 0 || vt.cargo != cargo || vt.capacity <= 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailMaglev) continue;
-                if (unit < 0 || vt.year_from > content->vehicles[static_cast<std::size_t>(unit)].year_from) unit = static_cast<int>(i);
+            // No coaches any more: a passenger line under wires runs electric units, the newest on sale:
+            // a cab car at each end and middle cars between, filling the platform.
+            if (k != Kind::Passengers) return {};
+            for (const char* set : {"emu_2040_a", "emu_2005_a", "emu_1970_a"}) {
+                const std::string n = set;
+                const int cab = id((n + "_cab").c_str());
+                const int mid = id((n + "_mid").c_str());
+                const int rear = id((n + "_cab_rear").c_str());
+                if (!sale(cab) || !sale(mid) || !sale(rear) || !rail_allows(rail, content->vehicles[static_cast<std::size_t>(cab)].needs)) continue;
+                const i32 car_len = content->vehicles[static_cast<std::size_t>(mid)].length_mm;
+                const int mids = clamp_of<i32>(room / max_of(1, car_len) - 2, 0, 6);
+                std::vector<i32> u{cab};
+                for (int i = 0; i < mids; ++i) u.push_back(mid);
+                u.push_back(rear);
+                return u;
             }
-            if (unit < 0) return {};
-            const int cars = clamp_of<i32>(kPlatformTiles * 8000 / max_of(1, content->vehicles[static_cast<std::size_t>(unit)].length_mm), 1, 8);
-            return std::vector<i32>(static_cast<std::size_t>(cars), unit);
+            return {};
         }
         const int brake = k == Kind::Passengers ? id("coach_brake_a") : id("wagon_brake_a");
         const bool with_brake = sale(brake);
         if (with_brake) used += content->vehicles[static_cast<std::size_t>(brake)].length_mm;
         const i32 len = content->vehicles[static_cast<std::size_t>(car)].length_mm;
-        const int n = clamp_of<i32>((kPlatformTiles * 8000 - used) / max_of(1, len), 1, 8);
+        const int n = clamp_of<i32>((room - used) / max_of(1, len), 1, 8);
         for (int i = 0; i < n; ++i) v.push_back(car);
         if (with_brake) v.push_back(brake);
         return v;
@@ -825,6 +1081,7 @@ struct Pilot {
             std::vector<u32> forbidden;
             bool laid = false;
             for (int attempt = 0; attempt < 10 && !laid; ++attempt) {
+                router.content = content.get();
                 router.prepare(forbidden, pr.rail == kRailMaglev);
                 std::vector<PieceRef> route;
                 if (!router.route(ax, ay, heading_of_edge(sa.fwd), bx, by, heading_of_edge(opposite_edge(sb.fwd)), route)) {
@@ -835,19 +1092,19 @@ struct Pilot {
                         for (i32 yy = cy0 + 4; yy >= cy0 - 4; --yy) {
                             pic += "\n      ";
                             for (i32 xx = cx0 - 6; xx <= cx0 + 6; ++xx)
-                                pic += w.map.has_tile(xx, yy) ? "0#~X"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
+                                pic += w.map.has_tile(xx, yy) ? "0#~=XB"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
                         }
                         log.push_back("around node " + std::to_string(nx0) + "," + std::to_string(ny0) + ":" + pic);
                     }
                     log.push_back("routing found no way (attempt " + std::to_string(attempt) + ") from node " + std::to_string(ax) + "," + std::to_string(ay) + " h" +
                                   std::to_string(heading_of_edge(sa.fwd)) + " to " + std::to_string(bx) + "," + std::to_string(by) + " h" +
-                                  std::to_string(heading_of_edge(opposite_edge(sb.fwd))) + ", " + std::to_string(router.last_expanded) + " states");
+                                  std::to_string(heading_of_edge(opposite_edge(sb.fwd))) + ", " + std::to_string(router.last_expanded) + " states; big curves " + std::to_string(router.dbg[0]) + " tried, " + std::to_string(router.dbg[3]) + " out of the box, " + std::to_string(router.dbg[4]) + " blocked, " + std::to_string(router.dbg[5]) + " spans too long");
                     break;
                 }
                 tool::DragOptions opt;
                 opt.rail = pr.rail;
                 opt.elevated = pr.rail == kRailMaglev;
-                const Command lay = tool::lay_route(w.map, *content, route, opt);
+                const Command lay = tool::lay_route(w.map, *content, route, opt, pr.rail == kRailMaglev ? &router.curves : nullptr);
                 const Plan plan = w.plan(lay);
                 if (plan.ok()) {
                     laid = build(lay, &cost, nullptr);

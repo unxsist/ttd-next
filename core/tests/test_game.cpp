@@ -1,5 +1,7 @@
 // Slice 1 of "First Haul": building with plans, and a whole scripted game played by commands
 // alone on a map with two towns and a river between them.
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "test_util.h"
@@ -1698,12 +1700,18 @@ WB_TEST(an_elevated_guideway_runs_on_pylons_over_what_lies_below) {
     }
     std::printf("  a maglev up on the guideway: %d arrivals in six minutes\n", arrivals);
     WB_EXPECT(arrivals >= 3);
-    // What cannot be: a span over seven roads in a row (no pylon can stand there), a pylon on a road,
-    // and two turns close together.
-    for (i32 x = 30; x <= 36; ++x) WB_MUST(w, cmd::set_road(x, row + 6, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceTarmac));
+    // What cannot be: a span over seven arterials in a row (no pylon stands on an arterial's
+    // carriageway), a pylon on a junction, and two turns close together. A straight street's verge
+    // carries one.
+    for (i32 x = 30; x <= 36; ++x) WB_MUST(w, cmd::set_road(x, row + 6, kRoadArterial, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceMarked));
     WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{2 * 26, 2 * (row + 6) + 1}, tool::Node{2 * 40, 2 * (row + 6) + 1}, opt)).first_error() == Err::SpanTooLong);
     TrackItem on_road{33, row + 6, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};
     WB_EXPECT(w.plan(cmd::lay_track({on_road})).first_error() == Err::NoPylonHere);
+    WB_MUST(w, cmd::set_road(33, row + 6, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceTarmac));
+    WB_EXPECT(w.plan(cmd::lay_track({on_road})).ok()); // the street's verge
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{2 * 26, 2 * (row + 6) + 1}, tool::Node{2 * 40, 2 * (row + 6) + 1}, opt)).ok());
+    WB_MUST(w, cmd::set_road(33, row + 6, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN) | (1 << kEdgeE), kSurfaceTarmac));
+    WB_EXPECT(w.plan(cmd::lay_track({on_road})).first_error() == Err::NoPylonHere); // a junction
     std::vector<TrackItem> zigzag;
     const i32 zy = row + 12;
     zigzag.push_back(TrackItem{10, zy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev});
@@ -1727,4 +1735,153 @@ WB_TEST(an_elevated_guideway_runs_on_pylons_over_what_lies_below) {
     if (!err.empty()) std::printf("  %s\n", err.c_str());
     WB_EXPECT_EQ(again.map.tile(px, row).guide, piece_bit(kPieceEW));
     WB_EXPECT((again.map.tile(px, row).flags & kTilePylon) != 0);
+}
+
+// Big curves (docs/core/api.md 8.1): the staircase that follows the arc, the arc's length for the
+// trains and the screen, track and guideway round wide bends, and what spoils a curve.
+WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    w.init(content, 192, 192, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 100000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    // The walk: every heading, both ways, three radii.
+    for (int h = 0; h < 8; ++h)
+        for (const int turn : {1, -1})
+            for (const i32 radius : {100000, 400000, 1200000}) {
+                TrackCurve cv;
+                cv.layer = kLayerSurface;
+                cv.heading = static_cast<u8>(h);
+                cv.turn = static_cast<i8>(turn);
+                const int straight = (h & 1) == 0 ? h : (h + turn) & 7; // the straight one of its two headings
+                cv.hx = 2 * 96 + ((straight == 0 || straight == 4) ? 1 : 0);
+                cv.hy = 2 * 96 + ((straight == 0 || straight == 4) ? 0 : 1);
+                cv.radius_mm = radius;
+                CurveInfo info;
+                WB_EXPECT(curve_walk(w.map, cv, info));
+                if (!info.ok) continue;
+                // Joined up, from A to B, in the two headings only, and close to the arc.
+                i32 nx = info.ahx;
+                i32 ny = info.ahy;
+                bool joined = true;
+                bool headings = true;
+                for (const u32 r : info.pieces) {
+                    const u32 ti = ref_tile(r);
+                    const Edge in = ref_entry_edge(r);
+                    const Edge out = ref_exit_edge(r);
+                    joined = joined && w.map.tile_x(ti) * 2 + kEdgeHx[in] == nx && w.map.tile_y(ti) * 2 + kEdgeHy[in] == ny;
+                    nx = w.map.tile_x(ti) * 2 + kEdgeHx[out];
+                    ny = w.map.tile_y(ti) * 2 + kEdgeHy[out];
+                    headings = headings && (ref_heading(r) == static_cast<u32>(h) || ref_heading(r) == static_cast<u32>((h + turn) & 7));
+                }
+                WB_EXPECT(joined && headings && nx == info.bhx && ny == info.bhy);
+                WB_EXPECT(ref_heading(info.pieces.back()) == static_cast<u32>((h + turn) & 7));
+                const double r = radius / 1000.0;
+                const double t = r * 0.41421356237309503;
+                const double expect = info.cum.back() > 0 ? 0 : 1;
+                WB_EXPECT(expect == 0);
+                WB_EXPECT_EQ(info.tangent_mm / 1000, static_cast<i32>(t));
+                WB_EXPECT(info.len_mm > static_cast<i32>(r * 3.14159265 / 4 * 1000) && info.len_mm < static_cast<i32>((r * 3.14159265 / 4 + 20) * 1000));
+                WB_EXPECT(info.len_mm < info.cum.back()); // shorter than the staircase it smooths
+            }
+    // Ordinary track round a wide bend: 70 tiles north, then 60 diagonal steps north-east.
+    tool::DragOptions opt;
+    opt.curve_radius_m = 0;
+    const tool::Node from{2 * 20 + 1, 2 * 20};
+    const tool::Node to{2 * 20 + 1 + 60, 2 * 20 + 200};
+    const Command drag = tool::drag_track(w.map, *content, from, to, opt);
+    const Plan ghost = w.plan(drag);
+    WB_EXPECT(ghost.ok());
+    WB_EXPECT_EQ(ghost.curves.size(), 1);
+    if (ghost.curves.empty()) return;
+    const TrackCurve cv = ghost.curves[0];
+    std::printf("  a bend of %d m radius on ordinary track\n", cv.radius_mm / 1000);
+    WB_EXPECT(cv.radius_mm >= 600000);
+    std::vector<present::Vec2> ghost_line;
+    WB_EXPECT(present::curve_line(w.map, cv, 2.0, ghost_line) && ghost_line.size() > 20);
+    build(g, drag, "the bend");
+    WB_EXPECT_EQ(w.map.curves.size(), 1);
+    // Trains run the arc's length, and the screen draws the same.
+    std::vector<TrackItem> items;
+    track_items_of(drag, items);
+    std::vector<PathStep> steps;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        PathStep st;
+        const u32 ti = w.map.tile_index(items[i].x, items[i].y);
+        st.ref = make_ref(ti, kLayerSurface, static_cast<Piece>(items[i].piece), 0);
+        steps.push_back(st);
+    }
+    // (items are in route order; orient each piece the way the route runs)
+    for (std::size_t i = 0; i + 1 < steps.size(); ++i) {
+        RefList next;
+        successors(w.map, steps[i].ref, next);
+        bool fwd = false;
+        for (int k = 0; k < next.n; ++k) fwd = fwd || ref_key(next.v[k]) == ref_key(steps[i + 1].ref);
+        if (!fwd) steps[i].ref = ref_reverse(steps[i].ref);
+        if (i + 1 == steps.size() - 1) {
+            RefList n2;
+            successors(w.map, steps[i].ref, n2);
+            for (int k = 0; k < n2.n; ++k)
+                if (ref_key(n2.v[k]) == ref_key(steps[i + 1].ref)) steps[i + 1].ref = n2.v[k];
+        }
+    }
+    finish_path_steps(w.map, steps, 0, 0);
+    i64 sim_len = 0;
+    i32 on_curve = 0;
+    for (const PathStep& st : steps) {
+        sim_len += st.len;
+        on_curve += st.radius_m != 0 ? 1 : 0;
+        WB_EXPECT(st.kink == 0); // no kinks: the bend is all curve
+    }
+    WB_EXPECT(on_curve > 30);
+    present::TrackGeometry geo;
+    present::build_track_geometry(w.map, nullptr, present::GeometryOptions(), geo);
+    WB_EXPECT_EQ(geo.lines.size(), 1);
+    if (geo.lines.empty()) return;
+    const std::vector<present::RailSample>& sm = geo.lines[0].samples;
+    const double drawn = sm.back().dist;
+    std::printf("  the line: %.1f m drawn, %.1f m run\n", drawn, static_cast<double>(sim_len) / 1000.0);
+    WB_EXPECT(std::abs(drawn - static_cast<double>(sim_len) / 1000.0) < 0.5);
+    double worst = 0.0;
+    for (std::size_t k = 1; k < sm.size(); ++k) {
+        const double dot = sm[k].tangent.x * sm[k - 1].tangent.x + sm[k].tangent.y * sm[k - 1].tangent.y;
+        const double l = std::hypot(sm[k].tangent.x, sm[k].tangent.y) * std::hypot(sm[k - 1].tangent.x, sm[k - 1].tangent.y);
+        worst = std::max(worst, std::acos(std::min(1.0, dot / l)) * 180.0 / 3.14159265);
+    }
+    WB_EXPECT(worst < 1.0); // smooth: no kink anywhere along it
+    // A turnout on its tiles spoils it: refused. Lifting a piece of it makes it kinks again; undo brings it back.
+    const CurveInfo& info = w.map.curve_info[0];
+    const u32 mid = info.pieces[info.pieces.size() / 2];
+    const i32 mx = w.map.tile_x(ref_tile(mid));
+    const i32 my = w.map.tile_y(ref_tile(mid));
+    TrackItem extra{mx, my, kLayerSurface, static_cast<u8>(ref_piece(mid) == kPieceNS ? kPieceSE : kPieceNS), kFormFlat, static_cast<i8>(kLand), 0, kRailPlain};
+    WB_EXPECT(w.plan(cmd::lay_track({extra})).first_error() == Err::CurveInTheWay);
+    WB_MUST(w, cmd::lift_track({TrackItem{mx, my, kLayerSurface, static_cast<u8>(ref_piece(mid)), 0, 0, 0, 0}}));
+    WB_EXPECT(w.map.curves.empty());
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.curves.size(), 1);
+    // The guideway round the same bend, 60 tiles east: up on pylons, a curve of at least 400 m.
+    tool::DragOptions up;
+    up.rail = kRailMaglev;
+    up.elevated = true;
+    const Command guide = tool::drag_track(w.map, *content, tool::Node{from.hx + 120, from.hy}, tool::Node{to.hx + 120, to.hy}, up);
+    const Plan gp = build(g, guide, "the guideway's bend");
+    WB_EXPECT_EQ(gp.curves.size(), 1);
+    WB_EXPECT(!gp.curves.empty() && gp.curves[0].radius_mm >= balance::kGuideMinRadiusMm && gp.curves[0].layer == kLayerGuide);
+    // Too little room for 400 m: refused, not kinked.
+    const Command tight = tool::drag_track(w.map, *content, tool::Node{from.hx + 40, from.hy}, tool::Node{from.hx + 40 + 20, from.hy + 60}, up);
+    WB_EXPECT(w.plan(tight).first_error() == Err::CurveTooTight);
+    // The map file keeps the curves.
+    std::string text;
+    map_save_text(w, text);
+    World again;
+    std::string err;
+    WB_EXPECT(map_load_text(again, content, text, &err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    WB_EXPECT_EQ(again.map.curves.size(), w.map.curves.size());
+    for (std::size_t i = 0; i < again.map.curves.size() && i < w.map.curves.size(); ++i) WB_EXPECT(again.map.curves[i] == w.map.curves[i]);
 }

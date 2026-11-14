@@ -70,6 +70,9 @@ struct Plan {
     //                  info[2] passenger acceptance points, info[3] mail acceptance points
     //   BuyTrain:      info[0] seats (passenger capacity), info[1] mail capacity, info[2] length mm
     i64 info[4] = {0, 0, 0, 0};
+    // LayTrack: the big curves it adds (docs/core/api.md 8.1), for the ghost: draw each with
+    // present::curve_line.
+    std::vector<TrackCurve> curves;
 
     bool ok() const { return problems.empty(); }
     Err first_error() const { return problems.empty() ? Err::Ok : problems[0].code; }

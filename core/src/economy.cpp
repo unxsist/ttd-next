@@ -483,7 +483,7 @@ void train_exchange(World& w, u32 index) {
                 continue;
             }
             const i64 n = min_of<i64>(load.amount, budget);
-            paid[c] += payment(w, ct, n, load.origin_tile, st->ref_tile, w.tick - load.loaded_tick);
+            paid[c] += payment(w, ct, n, load.origin_tile, st->ref_tile, w.tick - load.loaded_tick) * vt.fare_permille / 1000; // a premium service's fare
             set_down[c] += static_cast<u32>(n);
             budget -= n;
             load.amount = static_cast<u16>(load.amount - n);

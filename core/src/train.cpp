@@ -917,6 +917,10 @@ void train_step(World& w, u32 index) {
                 const i64 v = kink_speed_limit_mm_s(t.path[k].kink);
                 vmax2 = min_of(vmax2, v * v);
             }
+            if (t.path[k].radius_m != 0 && behind <= length) { // a big curve
+                const i64 v = curve_speed_limit_mm_s(t.path[k].radius_m * 1000);
+                vmax2 = min_of(vmax2, v * v);
+            }
             if (behind <= length) { // the track's own limit
                 const i64 v = rail_speed_mm_s(piece_rail(w.map, t.path[k].ref));
                 vmax2 = min_of(vmax2, v * v);
@@ -938,6 +942,10 @@ void train_step(World& w, u32 index) {
         for (std::size_t k = static_cast<std::size_t>(t.head_idx) + 1; k < path_size && d <= horizon; ++k) {
             if (t.path[k].kink != 0) {
                 const i64 v = kink_speed_limit_mm_s(t.path[k].kink);
+                vmax2 = min_of(vmax2, v * v + 2 * brake * d);
+            }
+            if (t.path[k].radius_m != 0) {
+                const i64 v = curve_speed_limit_mm_s(t.path[k].radius_m * 1000);
                 vmax2 = min_of(vmax2, v * v + 2 * brake * d);
             }
             {

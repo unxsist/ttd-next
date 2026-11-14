@@ -270,10 +270,11 @@ def power_car(rear=False):
 
 def cab_interior(Y):
     o = []
-    o.append(rs.box(-0.95, 0.95, Y(3.5), Y(NOSE + 0.2), 1.20, 1.26, "nosnow_floor_dark", 0.0, "cab_floor", "cab"))
-    o.append(rs.box(-0.80, 0.80, Y(3.6), Y(4.2), 1.26, 2.30, NB, 0.05, "desk", "cab"))
-    o.append(rs.box(-0.28, 0.28, Y(4.8), Y(5.3), 1.70, 1.82, "nosnow_seat", 0.03, "cab_seat", "cab"))
-    o.append(rs.box(-0.28, 0.28, Y(5.25), Y(5.37), 1.80, 2.60, "nosnow_seat", 0.03, "cab_seat_back", "cab"))
+    k = NOSE / 6.6                       # the cab sits where the nose is roomy enough: scaled with the nose's length
+    o.append(rs.box(-0.95, 0.95, Y(3.5 * k), Y(NOSE + 0.2), 1.20, 1.26, "nosnow_floor_dark", 0.0, "cab_floor", "cab"))
+    o.append(rs.box(-0.80, 0.80, Y(3.75 * k), Y(4.3 * k), 1.26, 2.20, NB, 0.05, "desk", "cab"))
+    o.append(rs.box(-0.28, 0.28, Y(4.8 * k), Y(5.3 * k), 1.70, 1.82, "nosnow_seat", 0.03, "cab_seat", "cab"))
+    o.append(rs.box(-0.28, 0.28, Y(5.3 * k - 0.05), Y(5.3 * k + 0.07), 1.80, 2.60, "nosnow_seat", 0.03, "cab_seat_back", "cab"))
     o.append(rs.box(-1.35, 1.35, Y(NOSE + 0.25), Y(NOSE + 0.30), 1.26, Z_CANT, "nosnow_floor_dark", 0.0, "cab_back", "cab"))
     return o
 

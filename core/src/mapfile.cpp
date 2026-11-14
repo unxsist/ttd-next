@@ -134,17 +134,38 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     std::vector<u32> line_ids;
     Map& m = world.map;
 
-    std::vector<TrackItem> guide_batch; // consecutive guide lines go as one command (spans are judged whole)
+    std::vector<TrackItem> guide_batch; // consecutive guide lines go as one command (spans are judged whole) ...
+    std::vector<TrackCurve> guide_curves; // ... with the guideway's curves, written just before them
     const auto flush_guide = [&]() {
-        if (guide_batch.empty()) return true;
-        const bool ok = ld.run(cmd::lay_track(guide_batch));
+        if (guide_batch.empty() && guide_curves.empty()) return true;
+        const bool ok = ld.run(cmd::lay_track(guide_batch, guide_curves));
         guide_batch.clear();
+        guide_curves.clear();
         return ok;
     };
     while (sc.next(ln)) {
         ld.line_no = ln.line_no;
         const std::string_view k = ln[0];
-        if (k != "guide" && !flush_guide()) return false;
+        if (k != "guide" && k != "curve" && !flush_guide()) return false;
+        if (k == "curve") {
+            // curve surface|guide hx hy heading left|right radius_mm: a big curve (docs/core/api.md 8.1)
+            TrackCurve cv;
+            i32 heading = -1;
+            i32 radius = 0;
+            i32 layer = -1;
+            for (int i = 0; i < 4; ++i)
+                if (ln[1] == kLayerNames[i]) layer = i;
+            if ((layer != kLayerSurface && layer != kLayerGuide) || !parse_i32(ln[2], cv.hx) || !parse_i32(ln[3], cv.hy) || !parse_i32(ln[4], heading) || heading < 0 || heading > 7 ||
+                (ln[5] != "left" && ln[5] != "right") || !parse_i32(ln[6], radius))
+                return ld.fail("curve needs: surface|guide hx hy heading left|right radius_mm");
+            cv.layer = static_cast<u8>(layer);
+            cv.heading = static_cast<u8>(heading);
+            cv.turn = static_cast<i8>(ln[5] == "right" ? 1 : -1);
+            cv.radius_mm = radius;
+            if (layer == kLayerGuide) guide_curves.push_back(cv); // laid with the guideway's lines that follow
+            else if (!ld.run(cmd::lay_track({}, {cv}))) return false;
+            continue;
+        }
         if (k == "guide") {
             // guide x y pieces formation level [pylon]: an elevated guideway (docs/core/api.md 17.8)
             i32 x = 0;
@@ -973,6 +994,23 @@ void map_save_text(const World& world, std::string& out) {
             append_int(out, m.tile_y(st.ref_tile));
             out += "\n";
         }
+    }
+
+    // Big curves (before the guideway, whose lines lay its curves with it).
+    for (std::size_t i = 0; i < m.curves.size(); ++i) {
+        const TrackCurve& cv = m.curves[i];
+        if (i == 0) out += "\n# curve surface|guide hx hy heading left|right radius_mm   (a big curve: its corner node, the heading in)\n";
+        out += "curve ";
+        out += kLayerNames[cv.layer & 3];
+        out += " ";
+        append_int(out, cv.hx);
+        out += " ";
+        append_int(out, cv.hy);
+        out += " ";
+        append_int(out, cv.heading);
+        out += cv.turn > 0 ? " right " : " left ";
+        append_int(out, cv.radius_mm);
+        out += "\n";
     }
 
     // The elevated guideway (after the stations that carry it), then its signals.

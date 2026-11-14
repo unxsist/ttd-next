@@ -135,6 +135,33 @@ i32 kink_spacing(const Map& map, PieceRef arriving, PieceRef departing);
 constexpr i32 kink_tangent_mm(i32 spacing) { return min_of(spacing / 2, kKinkTangentCapMm); }
 inline i32 kink_speed_limit_mm_s(i32 spacing) { return static_cast<i32>(isqrt64(kCurveAccelMmS2 * spacing)); }
 
+// ---- Big curves (docs/core/api.md 8.1) ------------------------------------------
+// A TrackCurve (map.h) is a 45 degree turn of a given radius: the arc, tangent to the straight
+// line in and the straight line out, with the staircase of grid pieces that follows it closest
+// on the tiles. Trains run the arc's length and take its speed limit; the screen draws the arc.
+constexpr i32 kCurveMinRadiusMm = 100000;      // the smallest big curve (ordinary track; a guideway: balance::kGuideMinRadiusMm)
+constexpr i32 kCurveMaxRadiusMm = 4000000;
+constexpr i64 kCurveAccelPerRadius = 5202;     // v^2 = this * radius (mm/s^2): the same rule as the kinks' fillets
+constexpr i64 kTan22Ppm = 414214;              // tan(22.5 degrees), parts per million
+constexpr i64 kQuarterPiPpm = 785398;
+// Half-tile moves per heading (0 N .. 7 NW).
+constexpr int kHeadingHx[8] = {0, 1, 2, 1, 0, -1, -2, -1};
+constexpr int kHeadingHy[8] = {2, 1, 0, -1, -2, -1, 0, 1};
+inline i32 curve_speed_limit_mm_s(i32 radius_mm) { return static_cast<i32>(isqrt64(kCurveAccelPerRadius * radius_mm)); }
+// The directed piece from node (hx0, hy0) to the next node (hx1, hy1) on `layer`, or false.
+bool piece_between_nodes(const Map& map, Layer layer, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out);
+// The staircase of a curve: from the last node A at or before the arc's start on the line in, to the
+// first node B at or after its end on the line out. False when there is none (off the map, a
+// radius out of range).
+bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out);
+// The curve a piece belongs to (an index into Map::curves), or -1; `pos` its place along it.
+i32 curve_at(const Map& map, PieceRef r, i32* pos = nullptr);
+// A piece's share of its curve's length (mm): the curve's length spread over its pieces by their base lengths.
+inline i32 curve_piece_len(const CurveInfo& c, std::size_t pos) {
+    const i64 s = c.cum.back();
+    return static_cast<i32>(static_cast<i64>(c.len_mm) * c.cum[pos + 1] / s - static_cast<i64>(c.len_mm) * c.cum[pos] / s);
+}
+
 // ---- Paths -----------------------------------------------------------------
 // One step of a train's path. `len` is the length of the smooth centre line
 // over this piece: the base length minus what the curve fillets cut off.
@@ -142,6 +169,7 @@ struct PathStep {
     PieceRef ref = 0;
     u16 len = 0;  // mm
     u16 kink = 0; // spacing (mm) of the kink at the entry node, 0 when the path runs straight on
+    u16 radius_m = 0; // on a big curve: its radius in metres (its speed limit), else 0
 };
 
 // Fills `kink` for steps [from, end) and `len` for every step the new kinks can

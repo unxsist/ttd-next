@@ -143,9 +143,19 @@ kerbs bulged at mid-tile (two half-arms were blended as a junction; collinear ar
 
 **Not good enough yet**
 
-- **No review frames of the newest road styles** (`tarred`, `cycle`, `shared`, the roundabout, boulevard and
-  precinct): they are exported, but the build PC was handed over to the engine's recordings before their frames were
-  rendered. Not seen, so not vouched for.
+- **The newest road styles, seen 2026-11-14** (`road_8` to `road_13`):
+  - `tarred` (1920s): **good.** Dark tar, granite kerbs, flag footways and only a stop line: it reads as its decade at once.
+  - `cycle` (1990s): **good.** Red lanes behind white lines. The give-way lines that cross a cycle lane come out pinkish, and the
+    red runs on across the junction mouths: tolerable, not right.
+  - `shared` (2030s): **good.** Pale paving wall to wall with stone rills. Plain without trees: the engine must plant the `trees`
+    spots or it reads as a car park.
+  - `road_roundabout`: **usable.** The first render had sawtooth kerbs (nine snap lines inside 0.6 m on a 0.2 m grid). It now
+    snaps to the kerb and the island edge only: the island is clean, and the outer kerb is smooth except where the arms join.
+  - `road_boulevard_straight`: **usable.** Beds, red cycle tracks and footways read. But the pod lane is ordinary asphalt (its pale
+    tint was clipped to white), and the low kerbs show as a dark ribbed strip.
+  - `road_precinct`: **good.** Slabs, planter, bench. The slab tones alternate too regularly (almost a chequerboard).
+  - The first frames of the shared street and the roundabout were spoiled by my review layout (one test network on top of the
+    other), not by the meshes; fixed and rendered again.
 - Kerbs on curves and junction fillets are slightly ragged up close (the snapped grid on a bend); fine from the game
   camera.
 - Potholes read as dark smudges, not holes; asphalt patches are soft-edged.
@@ -159,8 +169,19 @@ rendered near black, and the crossing deck's tarmac skin fought its concrete: bo
 `track_catenary_wire_8m` is a constant height: real catenary sags between masts, which this kit does not show.
 
 **Street furniture: good in form.** Gas lamp, swan-neck lamp, concrete sodium column, LED column, power pole, three
-bus stops, traffic light, beacon, bollard. `prop_road_lamp_2040` is coded but not yet exported or seen.
+bus stops, traffic light, beacon, bollard. `prop_road_lamp_2040` (low, slim, disc head over the street; `street_6_2040_near`): good.
 
-**The 2045 guideway** (`guideway2045.py`, for the Swift class) is coded to the bible and the Swift's skirt (beam 2.8 x
-1.8 m, rounded belly, slot on top; oval tapering pylons every 32 m whose heads cup the beam below the skirt) and waits
-for the build PC: not exported, not seen.
+**The 2045 guideway** (`guideway_2045_beam_16m`, `_pylon`, `_pylon_foot`): **good, and it fits the final Swift exactly.** It is
+built to the guideway contract's car envelope (0 vertices inside it, beam and pylon), not to the bible's first drawing (a plain
+2.8 m wide beam would have cut through the Swift's magnets and skirts): a 2.8 m deck, a slender keel and a soft white belly, on
+tapering oval pylons every 32 m whose heads cup the belly.
+
+![The Swift on its guideway](guideway_2045_04_low.jpg)
+
+- `guideway_2045_01_far`, `_02_mid`: the game camera on a 1,400 m curve with the Swift standing on it.
+- `guideway_2045_03_head`: the pylon's cradle under a car joint.
+- `guideway_2045_04_low`: low along the line.
+
+Not good enough: from the game camera the train covers the deck and the keel is in shadow, so the guideway reads mostly as
+"white train on white posts". That is what the bible asks for, but it hides the beam. The concrete is a little too clean for 20
+years. The pylon head's cradle is visible only from low cameras.

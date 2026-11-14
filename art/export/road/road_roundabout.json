@@ -17,7 +17,7 @@
  },
  "parts": [],
  "anchors": {},
- "tris": 29809,
+ "tris": 29810,
  "materials": [
   "m_paving_footway_slabs",
   "m_paving_kerb_concrete",
@@ -28,7 +28,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 31807684,
+ "bytes": 31798600,
  "problems": [],
  "notes": "Roundabout, three tiles by three (24 m), origin at its middle; its four arms meet `road_tarmac_*` modules at the middles of its edges. Traffic goes round clockwise (keep left).",
  "wmask": {
@@ -38,9 +38,9 @@
   "uv_index": 1,
   "px_per_m": 40.3,
   "coverage": 0.928,
-  "area_m2": 600.31,
-  "borrowed_faces": 49,
-  "seconds": 3.7,
+  "area_m2": 600.11,
+  "borrowed_faces": 50,
+  "seconds": 5.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -54,7 +54,7 @@
   },
   "mean": [
    0.026,
-   0.011,
+   0.007,
    0.0,
    0.963
   ]

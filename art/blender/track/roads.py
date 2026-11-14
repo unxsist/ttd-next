@@ -700,6 +700,7 @@ def build_boulevard(seed=11):
 def build_roundabout(seed=13):
     sec = Tarmac("roundabout", (1960, 2050))
     sec.paint = None
+    sec.lines = [3.0, 3.15, 3.75 * 0 + (7.5 - 3.75) * 3.0 / 3.5]      # the kerb front and back, and the island's edge (r = 3.75) in ring units
     step = 0.2
     fld = roundabout_fields
     X, Y, d, along, F, ring = build_grid(sec, fld, 12.0, 12.0, step)
@@ -885,7 +886,7 @@ def review():
 
     only_s = ARGS.get("surfaces", "lane,cobble,tarred,tarmac,cycle,main,shared").split(",")
     origins = {"lane": (-120.0, 24.0), "cobble": (-64.0, 24.0), "tarred": (-8.0, 24.0), "tarmac": (-120.0, -48.0), "cycle": (-64.0, -48.0),
-               "main": (-8.0, -48.0), "shared": (48.0, 24.0)}
+               "main": (-8.0, -48.0), "shared": (40.0, 90.0)}
     cells = set(NET)
     for surface in only_s:
         ox, oy = origins[surface]

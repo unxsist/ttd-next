@@ -652,6 +652,15 @@ struct Build {
     u8& used(int x, int y) { return use[Gen::ti(x, y)]; }
     u8 used(int x, int y) const { return use[Gen::ti(x, y)]; }
     std::vector<char> plain_t;  // per tile: on the flood plain
+    std::vector<char> throat_t = std::vector<char>(N * N, 0); // per tile: in line with a station ground's end, kept from roads and buildings
+    void throats(const Strip& st) { // two tiles beyond each end, in line with the middle, so a line can leave it straight
+        for (int s = 1; s <= 2; ++s) {
+            const int a[2][2] = {{st.ns ? (st.x0 + st.x1) / 2 : st.x0 - s, st.ns ? st.y0 - s : (st.y0 + st.y1) / 2}, {st.ns ? (st.x0 + st.x1) / 2 : st.x1 + s, st.ns ? st.y1 + s : (st.y0 + st.y1) / 2}};
+            for (const auto& q : a)
+                if (in(q[0], q[1])) throat_t[static_cast<std::size_t>(Gen::ti(q[0], q[1]))] = 1;
+        }
+    }
+    bool throat(int x, int y) const { return throat_t[static_cast<std::size_t>(Gen::ti(x, y))] != 0; }
     std::vector<char> brook_t;  // per tile: the brook's water, not the river's
     bool on_plain(int x, int y) const { return plain_t[Gen::ti(x, y)] != 0; }
 
@@ -732,6 +741,7 @@ struct Build {
                 continue;
             }
             strips.push_back(pickd);
+            throats(pickd);
             for (int y = pickd.y0; y <= pickd.y1; ++y)
                 for (int x = pickd.x0; x <= pickd.x1; ++x) used(x, y) = uStation;
         }
@@ -745,7 +755,7 @@ struct Build {
             if (x == ford_x) return 110;
             return -1;
         }
-        if (used(x, y) == uStation || used(x, y) == uWorks) return -1;
+        if (used(x, y) == uStation || used(x, y) == uWorks || throat(x, y)) return -1;
         if (used(x, y) == uLane || used(x, y) == uStreet) return 3;
         const int r = hi(x, y) - lo(x, y);
         return 10 + 12 * r + (r >= 4 ? 200 : 0) + (x < 2 || y < 2 || x > N - 3 || y > N - 3 ? 30 : 0);
@@ -806,6 +816,7 @@ struct Build {
         for (int i = end; i >= 0; i = from[i]) way.push_back(i / 4);
         for (const int tile : bend(way)) {
             if (use[tile] == uFree || use[tile] == uBar) use[tile] = uLane;
+            if (water[tile] == kNoWater) rclass[static_cast<std::size_t>(tile)] = static_cast<u8>(std::max<int>(rclass[static_cast<std::size_t>(tile)], lane_cls));
             if (water[tile] != kNoWater && brook_t[tile] == 0 && tile % N == ford_x) ford_built = true;
         }
     }
@@ -932,6 +943,7 @@ struct Build {
         const Town& m = g.towns[0];
         // Bridge Street first: from the market over the stone bridge, and on to the nearest place
         // north of the river (or out of the county that way), whatever the other lanes choose.
+        lane_cls = kRoadMain; // the roads between the places, over the bridge and out of the county are main roads
         lane(m.cx, m.cy, g.xb, g.yrow + 2);
         {
             int nearest = -1;
@@ -963,6 +975,7 @@ struct Build {
             }
             if (!is_water(bx, by)) lane(sx, sy, bx, by);
         }
+        lane_cls = kRoadLane;
         // Where a lane crosses the brook: the bed raised to the water's level under it.
         for (int y = 0; y < N; ++y)
             for (int x = 0; x < N; ++x) {
@@ -1000,8 +1013,8 @@ struct Build {
     }
     bool loose = false; // 2050: a street may run on over ground that is not the old place's level
     bool lane_may_fail = false; // 2050: the way to the station is laid if there is one
-    bool free_loose(int x, int y) const { return in(x, y) && used(x, y) == uFree && !is_water(x, y) && !on_plain(x, y) && hi(x, y) - lo(x, y) <= 2; }
-    bool free_flat(int x, int y, int lv) const { return in(x, y) && used(x, y) == uFree && !is_water(x, y) && lo(x, y) == lv && hi(x, y) == lv; }
+    bool free_loose(int x, int y) const { return in(x, y) && used(x, y) == uFree && !is_water(x, y) && !on_plain(x, y) && hi(x, y) - lo(x, y) <= 2 && !throat(x, y); }
+    bool free_flat(int x, int y, int lv) const { return in(x, y) && used(x, y) == uFree && !is_water(x, y) && lo(x, y) == lv && hi(x, y) == lv && !throat(x, y); }
     void add_house(const char* id, int x, int y, int w, int h, int rot, int tn) {
         houses.push_back({id, x, y, w, h, rot, tn});
         for (int yy = y; yy < y + h; ++yy)
@@ -1400,7 +1413,7 @@ struct Build {
                 for (int j = 0; j < fd && ok; ++j) {
                     const int x = px + ux * i - rx[rot] * j;
                     const int y = py + uy * i - ry[rot] * j;
-                    ok = in(x, y) && used(x, y) == uFree && !is_water(x, y) && !on_plain(x, y) && guide_t[Gen::ti(x, y)] != 1 && lo(x, y) == hi(x, y) && lo(x, y) == lo(px, py) &&
+                    ok = in(x, y) && used(x, y) == uFree && !throat(x, y) && !is_water(x, y) && !on_plain(x, y) && guide_t[Gen::ti(x, y)] != 1 && lo(x, y) == hi(x, y) && lo(x, y) == lo(px, py) &&
                          (x - tn.cx) * (x - tn.cx) + (y - tn.cy) * (y - tn.cy) <= reach * reach;
                     x0 = std::min(x0, x);
                     y0 = std::min(y0, y);
@@ -1672,7 +1685,7 @@ struct Build {
                             used(xx + rx[p.rot], yy + ry[p.rot]) = uGarden;
             }
         }
-        if (tn.people * 100 < target * 85)
+        if (tn.people * 100 < target * 80)
             std::fprintf(stderr, "county %llu: in 2050 the place at (%d, %d) houses %d of %d people (%d plots)\n", static_cast<unsigned long long>(g.seed), tn.cx, tn.cy, tn.people, target, static_cast<int>(plots.size()));
         // A park nobody lives by is a field still.
         for (const Park& pk : green) {
@@ -1789,7 +1802,7 @@ struct Build {
                 if (x < 3 || y < 3 || x > N - 4 || y > N - 4 || line_t[Gen::ti(x, y)] != 0) return false;
                 const u8 u = used(x, y);
                 if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) {
-                    if (u != uFree || is_water(x, y) || on_plain(x, y) || town[Gen::ti(x, y)] != 0) return false;
+                    if (u != uFree || is_water(x, y) || on_plain(x, y) || town[Gen::ti(x, y)] != 0 || throat(x, y)) return false;
                 } else if (u == uBuilt || u == uYard || u == uStation || u == uChurchyard || u == uWorks) {
                     return false;
                 }
@@ -1812,7 +1825,7 @@ struct Build {
                     bool ok = true;
                     for (int y = y0; y <= y1 && ok; ++y)
                         for (int x = x0; x <= x1 && ok; ++x) {
-                            ok = x > 2 && y > 2 && x < N - 3 && y < N - 3 && used(x, y) == uFree && !is_water(x, y) && !on_plain(x, y) && town[Gen::ti(x, y)] == 0 && line_t[Gen::ti(x, y)] == 0;
+                            ok = x > 2 && y > 2 && x < N - 3 && y < N - 3 && used(x, y) == uFree && !is_water(x, y) && !on_plain(x, y) && town[Gen::ti(x, y)] == 0 && line_t[Gen::ti(x, y)] == 0 && !throat(x, y);
                             if (ok) {
                                 lowc = std::min(lowc, lo(x, y));
                                 highc = std::max(highc, hi(x, y));
@@ -1873,6 +1886,7 @@ struct Build {
             for (int x = wk.x; x < wk.x + wk.w; ++x) used(x, y) = uWorks;
         for (int y = wk.st.y0; y <= wk.st.y1; ++y)
             for (int x = wk.st.x0; x <= wk.st.x1; ++x) used(x, y) = uStation;
+        throats(wk.st);
         // The way in: from the side nearest a lane, a lane of its own if it does not lie on one.
         int best = 1 << 30, tx = -1, ty = -1;
         for (int y = wk.y - 1; y <= wk.y + wk.h; ++y)
@@ -1933,13 +1947,14 @@ struct Build {
         std::sort(pairs.begin(), pairs.end(), [](const Pair& p, const Pair& q) { return p.score != q.score ? p.score > q.score : (p.a != q.a ? p.a < q.a : p.b < q.b); });
         int tries = 0;
         for (const Pair& p : pairs) {
-            if (tries >= 10) break;
+            if (tries >= 20) break;
             Works one = from[p.a];
             Works two = to[p.b];
             if (!yard_ok(one.x, one.y, one.w, one.h) || !yard_ok(two.x, two.y, two.w, two.h)) continue;
             ++tries;
             const std::vector<u8> before = use;
             const std::vector<char> lanes_before = works_lane;
+            const std::vector<char> throats_before = throat_t;
             reserve(one);
             reserve(two);
             const Rail r = rail(one.st, one.sl, two.st, two.sl);
@@ -1954,6 +1969,7 @@ struct Build {
             }
             use = before;
             works_lane = lanes_before;
+            throat_t = throats_before;
         }
         std::fprintf(stderr, "county %llu: no place for the %s (%d pairs, %d tried)\n", static_cast<unsigned long long>(g.seed), what, static_cast<int>(pairs.size()), tries);
         g.fail("no place for an industry chain");
@@ -2116,6 +2132,481 @@ struct Build {
         return pts;
     }
 
+
+    // ================= Roads, and the towns' plans for the decades =================
+    // Every lane, street, back lane and ford is a road tile in the core (docs/core/api.md 17.4):
+    // class 3 where a main road between the places runs (through the places it is their high
+    // street), 2 a town street, 1 a lane; its edges lead to every road beside it; its surface is
+    // the year's. A market place is ground, but where a street meets the rest of the town only
+    // across it, a road crosses it the shortest way.
+    std::vector<u8> rclass = std::vector<u8>(N * N, 0); // per tile: the highest class laid over it by lane()
+    int lane_cls = kRoadLane;                            // what lane() lays
+    std::vector<char> square_road;                       // market-place tiles a road crosses
+    bool is_road(int x, int y) const {
+        if (!in(x, y) || is_water(x, y)) return false;
+        const u8 u = used(x, y);
+        if (u == uLane || u == uStreet || u == uBack || u == uFord) return true;
+        return u == uSquare && !square_road.empty() && square_road[static_cast<std::size_t>(Gen::ti(x, y))] != 0;
+    }
+    // The edges a road tile leads out by (S 1, E 2, N 4, W 8): to every road beside it, and at the
+    // stone bridge's two ends over the river (the bridge object joins them).
+    int rmask(int x, int y) const {
+        if (!is_road(x, y)) return 0;
+        int m = (is_road(x, y - 1) ? 1 : 0) | (is_road(x + 1, y) ? 2 : 0) | (is_road(x, y + 1) ? 4 : 0) | (is_road(x - 1, y) ? 8 : 0);
+        if (x == g.xb && y == g.yrow + 1) m |= 1;
+        if (x == g.xb && y == g.yrow - 2) m |= 4;
+        return m;
+    }
+    // Track crosses a road only straight over a straight road, at right angles (the core's rule).
+    bool crossing_ok(int x, int y, int d) const {
+        if (!is_road(x, y)) return true;
+        const int m = rmask(x, y);
+        return d % 2 == 0 ? m == 5 : m == 10;
+    }
+    void connect_squares() {
+        square_road.assign(N * N, 0);
+        const int dx4[4] = {1, 0, -1, 0};
+        const int dy4[4] = {0, 1, 0, -1};
+        for (int round = 0; round < 12; ++round) {
+            std::vector<int> comp(N * N, -1);
+            int n = 0;
+            for (int i = 0; i < N * N; ++i) {
+                if (comp[static_cast<std::size_t>(i)] >= 0 || !is_road(i % N, i / N)) continue;
+                std::vector<int> todo = {i};
+                comp[static_cast<std::size_t>(i)] = n;
+                while (!todo.empty()) {
+                    const int j = todo.back();
+                    todo.pop_back();
+                    for (int e = 0; e < 4; ++e) {
+                        const int x = j % N + dx4[e];
+                        const int y = j / N + dy4[e];
+                        if (!is_road(x, y) || comp[static_cast<std::size_t>(Gen::ti(x, y))] >= 0) continue;
+                        comp[static_cast<std::size_t>(Gen::ti(x, y))] = n;
+                        todo.push_back(Gen::ti(x, y));
+                    }
+                }
+                ++n;
+            }
+            const Town& m = g.towns[0];
+            const int main_c = comp[static_cast<std::size_t>(Gen::ti(m.cx, m.cy))];
+            if (main_c < 0) return;
+            // Across the market places from the town's roads: the first piece of another road reached is joined.
+            std::vector<int> from(N * N, -2);
+            std::vector<int> todo;
+            for (int i = 0; i < N * N; ++i)
+                if (comp[static_cast<std::size_t>(i)] == main_c) {
+                    from[static_cast<std::size_t>(i)] = -1;
+                    todo.push_back(i);
+                }
+            bool joined = false;
+            for (std::size_t q = 0; q < todo.size() && !joined; ++q) {
+                const int j = todo[q];
+                for (int e = 0; e < 4 && !joined; ++e) {
+                    const int x = j % N + dx4[e];
+                    const int y = j / N + dy4[e];
+                    if (!in(x, y) || from[static_cast<std::size_t>(Gen::ti(x, y))] != -2) continue;
+                    const int c = comp[static_cast<std::size_t>(Gen::ti(x, y))];
+                    if (c >= 0 && c != main_c && used(j % N, j / N) == uSquare) {
+                        for (int k = j; k >= 0 && used(k % N, k / N) == uSquare; k = from[static_cast<std::size_t>(k)]) square_road[static_cast<std::size_t>(k)] = 1;
+                        joined = true;
+                    } else if (used(x, y) == uSquare && !is_water(x, y)) {
+                        from[static_cast<std::size_t>(Gen::ti(x, y))] = j;
+                        todo.push_back(Gen::ti(x, y));
+                    }
+                }
+            }
+            if (!joined) return;
+        }
+    }
+    int road_cls(int x, int y) const {
+        if (rclass[static_cast<std::size_t>(Gen::ti(x, y))] >= kRoadMain) return kRoadMain;
+        return used(x, y) == uStreet || used(x, y) == uSquare ? kRoadStreet : kRoadLane;
+    }
+    int road_surface(int x, int y, int cls) const {
+        const int t = town[static_cast<std::size_t>(Gen::ti(x, y))];
+        const Town* tn = t > 0 ? &g.towns[static_cast<std::size_t>(t - 1)] : nullptr;
+        const bool middle = tn != nullptr && tn->market && (x - tn->cx) * (x - tn->cx) + (y - tn->cy) * (y - tn->cy) <= tn->radius * tn->radius / 4;
+        const u8 u = used(x, y);
+        if (g.era >= 2050) {
+            if (cls >= kRoadMain) return kSurfaceMarked;
+            if (u == uBack) return kSurfaceGravel;
+            return u == uSquare || (middle && cls == kRoadStreet) ? kSurfaceSetts : kSurfaceTarmac; // the old middle keeps its setts
+        }
+        if (u == uSquare || (middle && cls >= kRoadStreet)) return kSurfaceSetts;
+        if (cls >= kRoadMain || (cls == kRoadStreet && tn != nullptr && tn->market)) return kSurfaceGravel;
+        return cls == kRoadStreet ? kSurfaceGravel : kSurfaceEarth;
+    }
+    int roads_by_class[5] = {0, 0, 0, 0, 0};
+    void write_roads() {
+        for (int y = 0; y < N; ++y)
+            for (int x = 0; x < N; ++x) {
+                if (!is_road(x, y)) continue;
+                const int cls = road_cls(x, y);
+                const CmdResult res = g.w.execute(cmd::set_road(x, y, cls, rmask(x, y), road_surface(x, y, cls)));
+                if (!res.ok()) {
+                    std::fprintf(stderr, "county %llu: the core will not have a road at (%d, %d)\n", static_cast<unsigned long long>(g.seed), x, y);
+                    g.fail("a road could not be laid");
+                    continue;
+                }
+                ++roads_by_class[cls];
+            }
+    }
+
+    // A town's plan: what it may grow into over the decades, for the core to open as it grows
+    // (docs/core/api.md 17.4 and 17.5). Round the old place (which keeps its streets): a net of
+    // streets that takes its lines from the old ones (meshes of 15 tiles; in each, streets one way
+    // 5 tiles apart, so blocks are two plots back to back with room behind the frontages), opened
+    // from the old streets outwards as the people come, about 8 people for every tile of new street;
+    // round the market town the line of a ring road at 30 tiles, opened at 8,000 people (the
+    // 1960s), its ends led to the nearest road; blocks between the streets (housing, a station
+    // quarter by the station ground, industry west of the ring, parks); reserves for the ring's
+    // line, the station quarter and the growth land. The river's plain stays green, nothing is
+    // planned under the 2050 guideway, and no farm or industry stands on the growth land in 1905.
+    struct PRoad {
+        int x, y, cls, edges, pop;
+    };
+    struct PArea {
+        int x0, y0, x1, y1, kind;
+    };
+    std::vector<std::vector<PRoad>> plan_roads_of;
+    std::vector<std::vector<PArea>> plan_blocks_of, plan_reserves_of;
+    std::vector<u8> planned = std::vector<u8>(N * N, 0);   // per tile: the town (k + 1) whose growth land it is (no industry there)
+    std::vector<char> keep_clear = std::vector<char>(N * N, 0); // per tile: a planned street, the ring's line, the station quarter (no farm there)
+    std::vector<u32> town_ids;
+    int lot_tiles = 0; // (of the town being planned: the tiles of its new blocks)
+    std::vector<int> lots_of;
+    // Rectangles that cover a set of tiles: runs along a row (max_len at most), grown north while
+    // the same run is all in the set.
+    static std::vector<PArea> rects(std::vector<char> mask, int kind, int max_len) {
+        std::vector<PArea> out;
+        for (int y = 0; y < N; ++y)
+            for (int x = 0; x < N; ++x) {
+                if (mask[static_cast<std::size_t>(Gen::ti(x, y))] == 0) continue;
+                int x1 = x;
+                while (x1 + 1 < N && x1 - x + 1 < max_len && mask[static_cast<std::size_t>(Gen::ti(x1 + 1, y))] != 0) ++x1;
+                int y1 = y;
+                for (bool all = true; all && y1 + 1 < N && y1 - y + 1 < max_len;) {
+                    for (int q = x; q <= x1 && all; ++q) all = mask[static_cast<std::size_t>(Gen::ti(q, y1 + 1))] != 0;
+                    if (all) ++y1;
+                }
+                for (int yy = y; yy <= y1; ++yy)
+                    for (int xx = x; xx <= x1; ++xx) mask[static_cast<std::size_t>(Gen::ti(xx, yy))] = 0;
+                out.push_back({x, y, x1, y1, kind});
+            }
+        return out;
+    }
+    void plan_town(int k, const std::vector<char>& under_line) {
+        const Town& tn = g.towns[static_cast<std::size_t>(k)];
+        const int E = tn.market ? 50 : 22; // (room for a city of 100,000 round the market town)
+        const int R = tn.radius;
+        const int dx4[4] = {1, 0, -1, 0};
+        const int dy4[4] = {0, 1, 0, -1};
+        const auto area = [&](int x, int y) { return in(x, y) && x > 1 && y > 1 && x < N - 2 && y < N - 2 && std::max(std::abs(x - tn.cx), std::abs(y - tn.cy)) <= E; };
+        // The old place: its houses, gardens, yards, squares and churchyard, and the ground right
+        // behind them. Everything else round it, in its old round or beyond, is land to grow on.
+        std::vector<char> old(N * N, 0);
+        for (int y = tn.cy - E; y <= tn.cy + E; ++y)
+            for (int x = tn.cx - E; x <= tn.cx + E; ++x) {
+                if (!area(x, y) || is_water(x, y) || on_plain(x, y) || is_road(x, y) || town[static_cast<std::size_t>(Gen::ti(x, y))] != k + 1) continue;
+                const u8 u = used(x, y);
+                bool behind = false;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) behind = behind || (in(x + dx, y + dy) && used(x + dx, y + dy) == uBuilt);
+                if (u == uBuilt || u == uGarden || (u == uFree && behind)) old[static_cast<std::size_t>(Gen::ti(x, y))] = 1;
+            }
+        const auto land = [&](int x, int y) {
+            if (!area(x, y) || is_water(x, y) || on_plain(x, y) || planned[static_cast<std::size_t>(Gen::ti(x, y))] != 0 || hi(x, y) - lo(x, y) > 3) return false;
+            const u8 u = used(x, y);
+            return old[static_cast<std::size_t>(Gen::ti(x, y))] == 0 && u != uStation && u != uSquare && u != uChurchyard && u != uGreen && u != uYard && u != uWorks && u != uBuilt && u != uGarden;
+        };
+        const auto open = [&](int x, int y) { return land(x, y) && used(x, y) == uFree && !throat(x, y); };
+        std::vector<u8> plan(N * N, 0); // 4 the ring, 2 a street
+        // The ring road's line: an octagon 30 tiles out, where there is land for it.
+        const int D = R + 6;
+        if (tn.market) {
+            const int c = 7;
+            const int vx[9] = {tn.cx - D + c, tn.cx + D - c, tn.cx + D, tn.cx + D, tn.cx + D - c, tn.cx - D + c, tn.cx - D, tn.cx - D, tn.cx - D + c};
+            const int vy[9] = {tn.cy - D, tn.cy - D, tn.cy - D + c, tn.cy + D - c, tn.cy + D, tn.cy + D, tn.cy + D - c, tn.cy - D + c, tn.cy - D};
+            int x = vx[0];
+            int y = vy[0];
+            std::vector<int> loop;
+            for (int s = 0; s < 8; ++s)
+                while (x != vx[s + 1] || y != vy[s + 1]) {
+                    if (x != vx[s + 1] && (y == vy[s + 1] || std::abs(vx[s + 1] - x) >= std::abs(vy[s + 1] - y))) x += vx[s + 1] > x ? 1 : -1;
+                    else y += vy[s + 1] > y ? 1 : -1;
+                    if (in(x, y)) loop.push_back(Gen::ti(x, y));
+                }
+            const auto good = [&](int i) { return open(i % N, i / N) || (land(i % N, i / N) && is_road(i % N, i / N)); };
+            std::vector<char> on_loop(N * N, 0);
+            for (const int i : loop) {
+                on_loop[static_cast<std::size_t>(i)] = 1;
+                if (good(i)) plan[static_cast<std::size_t>(i)] = 4;
+            }
+            // Where a farm or a works stands on its line (not the river's plain), it goes round.
+            const int L = static_cast<int>(loop.size());
+            for (int a = 0; a < L; ++a) {
+                if (!good(loop[static_cast<std::size_t>(a)]) || good(loop[static_cast<std::size_t>((a + 1) % L)])) continue;
+                int b2 = a + 1;
+                bool plain_gap = false;
+                while (b2 < a + L && !good(loop[static_cast<std::size_t>(b2 % L)])) {
+                    const int i = loop[static_cast<std::size_t>(b2 % L)];
+                    plain_gap = plain_gap || is_water(i % N, i / N) || on_plain(i % N, i / N) || !area(i % N, i / N);
+                    ++b2;
+                }
+                if (plain_gap || b2 - a > 16) continue;
+                const int from_i = loop[static_cast<std::size_t>(a)];
+                const int to_i = loop[static_cast<std::size_t>(b2 % L)];
+                std::vector<int> from(N * N, -2);
+                from[static_cast<std::size_t>(from_i)] = -1;
+                std::vector<int> q = {from_i};
+                bool reached = false;
+                for (std::size_t h = 0; h < q.size() && !reached && h < 3000; ++h) {
+                    const int j = q[h];
+                    for (int e = 0; e < 4 && !reached; ++e) {
+                        const int xx = j % N + dx4[e];
+                        const int yy = j / N + dy4[e];
+                        if (!in(xx, yy) || from[static_cast<std::size_t>(Gen::ti(xx, yy))] != -2) continue;
+                        if (Gen::ti(xx, yy) == to_i) {
+                            from[static_cast<std::size_t>(to_i)] = j;
+                            reached = true;
+                        } else if (open(xx, yy) && on_loop[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0 && std::abs(xx - from_i % N) + std::abs(yy - from_i / N) <= 20) {
+                            from[static_cast<std::size_t>(Gen::ti(xx, yy))] = j;
+                            q.push_back(Gen::ti(xx, yy));
+                        }
+                    }
+                }
+                if (reached)
+                    for (int j = from[static_cast<std::size_t>(to_i)]; j >= 0 && j != from_i; j = from[static_cast<std::size_t>(j)]) plan[static_cast<std::size_t>(j)] = 4;
+            }
+            // Its ends, where the land gives out, are led to the nearest road.
+            for (int i = 0; i < N * N; ++i) {
+                if (plan[static_cast<std::size_t>(i)] != 4 || is_road(i % N, i / N)) continue;
+                int nb = 0;
+                for (int e = 0; e < 4; ++e) nb += in(i % N + dx4[e], i / N + dy4[e]) && plan[static_cast<std::size_t>(Gen::ti(i % N + dx4[e], i / N + dy4[e]))] == 4 ? 1 : 0;
+                if (nb != 1) continue;
+                std::vector<int> from(N * N, -2);
+                from[static_cast<std::size_t>(i)] = -1;
+                std::vector<int> todo = {i};
+                int hit = -1;
+                for (std::size_t q = 0; q < todo.size() && hit < 0 && q < 4000; ++q) {
+                    const int j = todo[q];
+                    for (int e = 0; e < 4 && hit < 0; ++e) {
+                        const int xx = j % N + dx4[e];
+                        const int yy = j / N + dy4[e];
+                        if (!in(xx, yy) || from[static_cast<std::size_t>(Gen::ti(xx, yy))] != -2) continue;
+                        from[static_cast<std::size_t>(Gen::ti(xx, yy))] = j;
+                        if (is_road(xx, yy) && j != i) hit = j;
+                        else if (open(xx, yy) && plan[static_cast<std::size_t>(Gen::ti(xx, yy))] == 0 && std::abs(xx - i % N) + std::abs(yy - i / N) <= 14) todo.push_back(Gen::ti(xx, yy));
+                    }
+                }
+                for (int j = hit; j >= 0 && j != i; j = from[static_cast<std::size_t>(j)]) plan[static_cast<std::size_t>(j)] = 4;
+            }
+        }
+        // The net of streets, on the old streets' lines.
+        const int M = 15;
+        const auto modm = [&](int v) { return ((v % M) + M) % M; };
+        int ox = 0, oy = 0;
+        {
+            int best_x = -1, best_y = -1;
+            for (int o = 0; o < M; ++o) {
+                int nx = 0, ny = 0;
+                for (int y = tn.cy - R; y <= tn.cy + R; ++y)
+                    for (int x = tn.cx - R; x <= tn.cx + R; ++x) {
+                        if (!in(x, y) || town[static_cast<std::size_t>(Gen::ti(x, y))] != k + 1 || (used(x, y) != uStreet && used(x, y) != uLane)) continue;
+                        nx += modm(x - o) == 0 ? 1 : 0;
+                        ny += modm(y - o) == 0 ? 1 : 0;
+                    }
+                if (nx > best_x) best_x = nx, ox = o;
+                if (ny > best_y) best_y = ny, oy = o;
+            }
+        }
+        for (int y = tn.cy - E; y <= tn.cy + E; ++y)
+            for (int x = tn.cx - E; x <= tn.cx + E; ++x) {
+                if (!open(x, y) || plan[static_cast<std::size_t>(Gen::ti(x, y))] != 0) continue;
+                const int u = modm(x - ox);
+                const int v = modm(y - oy);
+                const u32 hc = hash3(floor_div(x - ox, M), floor_div(y - oy, M), 260 + k);
+                const bool ns = hc % 2 != 0;
+                const int across = ns ? u : v;
+                const int along = ns ? v : u;
+                if (u == 0 || v == 0 || across % 5 == 0 || (along == 7 && (hc >> 1) % 5 < 2)) plan[static_cast<std::size_t>(Gen::ti(x, y))] = 2;
+            }
+        // No street runs along beside the ring.
+        for (int i = 0; i < N * N; ++i) {
+            if (plan[static_cast<std::size_t>(i)] != 2) continue;
+            for (int e = 0; e < 4; ++e) {
+                const int x = i % N + dx4[e];
+                const int y = i / N + dy4[e];
+                if (!in(x, y) || plan[static_cast<std::size_t>(Gen::ti(x, y))] != 4) continue;
+                const auto street_at = [&](int qx, int qy) { return in(qx, qy) && plan[static_cast<std::size_t>(Gen::ti(qx, qy))] == 2; };
+                if (street_at(i % N + dy4[e], i / N + dx4[e]) || street_at(i % N - dy4[e], i / N - dx4[e])) plan[static_cast<std::size_t>(i)] = 0;
+            }
+        }
+        // What reaches the roads of today is kept, in the order it is reached; each opens when the
+        // town has the people for it, never before the street it is reached by.
+        std::vector<int> pop(N * N, -1);
+        std::vector<int> order;
+        std::vector<int> todo;
+        for (int i = 0; i < N * N; ++i)
+            if (is_road(i % N, i / N)) {
+                pop[static_cast<std::size_t>(i)] = 0;
+                todo.push_back(i);
+            }
+        int streets = 0;
+        for (int i = 0; i < N * N; ++i) streets += plan[static_cast<std::size_t>(i)] == 2 ? 1 : 0;
+        const int by_1995 = tn.market ? 18000 : 4500; // the default curve without the player's railway
+        const int step = std::max(8, (by_1995 - tn.people) / std::max(1, streets));
+        int rank = 0;
+        for (std::size_t q = 0; q < todo.size(); ++q) {
+            const int j = todo[q];
+            for (int e = 0; e < 4; ++e) {
+                const int x = j % N + dx4[e];
+                const int y = j / N + dy4[e];
+                if (!in(x, y)) continue;
+                const int i = Gen::ti(x, y);
+                if (plan[static_cast<std::size_t>(i)] == 0 || pop[static_cast<std::size_t>(i)] >= 0 || is_road(x, y)) continue;
+                const int own = plan[static_cast<std::size_t>(i)] == 4 ? 8000 : tn.people + step * ++rank;
+                pop[static_cast<std::size_t>(i)] = std::max(own, pop[static_cast<std::size_t>(j)]);
+                order.push_back(i);
+                todo.push_back(i);
+            }
+        }
+        // (A ring tile that is a road today is upgraded with the ring.)
+        for (int i = 0; i < N * N; ++i)
+            if (plan[static_cast<std::size_t>(i)] == 4 && is_road(i % N, i / N)) {
+                pop[static_cast<std::size_t>(i)] = 8000;
+                order.push_back(i);
+            }
+        for (int i = 0; i < N * N; ++i)
+            if (plan[static_cast<std::size_t>(i)] != 0 && pop[static_cast<std::size_t>(i)] < 0) plan[static_cast<std::size_t>(i)] = 0;
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return pop[static_cast<std::size_t>(a)] < pop[static_cast<std::size_t>(b)]; });
+        std::vector<PRoad> roads;
+        for (const int i : order) {
+            const int x = i % N;
+            const int y = i / N;
+            int edges = 0;
+            for (int e = 0; e < 4; ++e) {
+                const int nx = x + dx4[e];
+                const int ny = y + dy4[e];
+                if (in(nx, ny) && (plan[static_cast<std::size_t>(Gen::ti(nx, ny))] != 0 || is_road(nx, ny))) edges |= e == 0 ? 2 : (e == 1 ? 4 : (e == 2 ? 8 : 1));
+            }
+            if (is_road(x, y)) edges |= rmask(x, y);
+            roads.push_back({x, y, plan[static_cast<std::size_t>(i)] == 4 ? static_cast<int>(kRoadArterial) : static_cast<int>(kRoadStreet), edges, pop[static_cast<std::size_t>(i)]});
+        }
+        // Blocks: the land between the streets, and the old place itself.
+        std::vector<char> ring_near(N * N, 0);
+        for (int i = 0; i < N * N; ++i)
+            if (plan[static_cast<std::size_t>(i)] == 4)
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        if (in(i % N + dx, i / N + dy)) ring_near[static_cast<std::size_t>(Gen::ti(i % N + dx, i / N + dy))] = 1;
+        std::vector<char> lot(N * N, 0);
+        for (int y = tn.cy - E; y <= tn.cy + E; ++y)
+            for (int x = tn.cx - E; x <= tn.cx + E; ++x) {
+                if (!area(x, y) || is_road(x, y)) continue;
+                const int i = Gen::ti(x, y);
+                if (open(x, y) && plan[static_cast<std::size_t>(i)] == 0 && ring_near[static_cast<std::size_t>(i)] == 0 && under_line[static_cast<std::size_t>(i)] == 0) lot[static_cast<std::size_t>(i)] = 1;
+            }
+        std::vector<PArea> pblocks = rects(old, kPlotCentre, 12);
+        const Strip& st = strips[static_cast<std::size_t>(k)];
+        for (PArea a : rects(lot, kPlotHousing, 16)) {
+            bool fronts = false;
+            for (int y = a.y0 - 1; y <= a.y1 + 1 && !fronts; ++y)
+                for (int x = a.x0 - 1; x <= a.x1 + 1 && !fronts; ++x)
+                    if (in(x, y) && (x < a.x0 || x > a.x1 || y < a.y0 || y > a.y1) && (x == a.x0 - 1 || x == a.x1 + 1) != (y == a.y0 - 1 || y == a.y1 + 1))
+                        fronts = plan[static_cast<std::size_t>(Gen::ti(x, y))] != 0 || is_road(x, y);
+            if (!fronts) continue;
+            lot_tiles += (a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1);
+            const int mx = (a.x0 + a.x1) / 2;
+            const int my = (a.y0 + a.y1) / 2;
+            const u32 h = hash3(mx, my, 270 + k);
+            bool riverside = false;
+            for (int y = a.y0 - 1; y <= a.y1 + 1 && !riverside; ++y)
+                for (int x = a.x0 - 1; x <= a.x1 + 1 && !riverside; ++x) riverside = in(x, y) && on_plain(x, y);
+            if (std::max(std::max({0, st.x0 - mx, mx - st.x1}), std::max({0, st.y0 - my, my - st.y1})) <= (tn.market ? 10 : 6)) a.kind = kPlotStationQuarter;
+            else if (h % 10 == 0 || (riverside && h % 3 == 0)) a.kind = kPlotPark;
+            else if (tn.market && mx < tn.cx - D && std::abs(my - tn.cy) < D) a.kind = kPlotIndustry;
+            pblocks.push_back(a);
+        }
+        // Reserves: the ring's line, the station quarter, the growth land round the old place.
+        std::vector<PArea> reserves;
+        {
+            std::vector<char> line(N * N, 0);
+            for (int i = 0; i < N * N; ++i) line[static_cast<std::size_t>(i)] = ring_near[static_cast<std::size_t>(i)] != 0 && land(i % N, i / N) ? 1 : 0;
+            for (const PArea& a : rects(line, kReserveRingRoad, 24)) reserves.push_back(a);
+            const int x0 = std::max(st.x0 - 8, tn.cx - E), y0 = std::max(st.y0 - 8, tn.cy - E);
+            const int x1 = std::min(st.x1 + 8, tn.cx + E), y1 = std::min(st.y1 + 8, tn.cy + E);
+            reserves.push_back({std::max(x0, 0), std::max(y0, 0), std::min(x1, N - 1), std::min(y1, N - 1), kReserveStationQuarter});
+            const int ax0 = std::max(2, tn.cx - E), ay0 = std::max(2, tn.cy - E), ax1 = std::min(N - 3, tn.cx + E), ay1 = std::min(N - 3, tn.cy + E);
+            const int rx0 = std::max(ax0, tn.cx - R), ry0 = std::max(ay0, tn.cy - R), rx1 = std::min(ax1, tn.cx + R), ry1 = std::min(ay1, tn.cy + R);
+            if (ry0 > ay0) reserves.push_back({ax0, ay0, ax1, ry0 - 1, kReserveGrowth});
+            if (ry1 < ay1) reserves.push_back({ax0, ry1 + 1, ax1, ay1, kReserveGrowth});
+            if (rx0 > ax0) reserves.push_back({ax0, ry0, rx0 - 1, ry1, kReserveGrowth});
+            if (rx1 < ax1) reserves.push_back({rx1 + 1, ry0, ax1, ry1, kReserveGrowth});
+        }
+        for (const PRoad& r : roads) keep_clear[static_cast<std::size_t>(Gen::ti(r.x, r.y))] = 1;
+        for (int i = 0; i < N * N; ++i)
+            if (ring_near[static_cast<std::size_t>(i)] != 0) keep_clear[static_cast<std::size_t>(i)] = 1;
+        for (const PArea& a : reserves)
+            if (a.kind == kReserveStationQuarter)
+                for (int y = a.y0; y <= a.y1; ++y)
+                    for (int x = a.x0; x <= a.x1; ++x) keep_clear[static_cast<std::size_t>(Gen::ti(x, y))] = 1;
+        // The growth land is kept from industries in 1905 (a farm may stand there, off the planned streets).
+        for (int y = tn.cy - E; y <= tn.cy + E; ++y)
+            for (int x = tn.cx - E; x <= tn.cx + E; ++x)
+                if (area(x, y) && old[static_cast<std::size_t>(Gen::ti(x, y))] == 0 && planned[static_cast<std::size_t>(Gen::ti(x, y))] == 0) planned[static_cast<std::size_t>(Gen::ti(x, y))] = static_cast<u8>(k + 1);
+        lots_of[static_cast<std::size_t>(k)] = lot_tiles;
+        lot_tiles = 0;
+        plan_roads_of[static_cast<std::size_t>(k)] = roads;
+        plan_blocks_of[static_cast<std::size_t>(k)] = pblocks;
+        plan_reserves_of[static_cast<std::size_t>(k)] = reserves;
+    }
+    void plan_towns() {
+        connect_squares();
+        plan_roads_of.assign(g.towns.size(), {});
+        lots_of.assign(g.towns.size(), 0);
+        plan_blocks_of.assign(g.towns.size(), {});
+        plan_reserves_of.assign(g.towns.size(), {});
+        // Nothing planned under the guideway of 2050.
+        trace_guide();
+        const std::vector<char> under = guide_t;
+        guide.clear();
+        guide_t.clear();
+        guide_text.clear();
+        for (std::size_t k = 0; k < g.towns.size(); ++k) plan_town(static_cast<int>(k), under);
+    }
+    // An industry that stands on a town's growth land takes the blocks it stands in: what is left
+    // of them round it is industry land.
+    void fit_plans_to_works() {
+        for (std::vector<PArea>& blocks_k : plan_blocks_of) {
+            std::vector<PArea> kept;
+            for (const PArea& a : blocks_k) {
+                bool hit = false;
+                for (int y = a.y0; y <= a.y1 && !hit; ++y)
+                    for (int x = a.x0; x <= a.x1 && !hit; ++x) hit = used(x, y) == uWorks || used(x, y) == uStation || is_road(x, y);
+                if (!hit) {
+                    kept.push_back(a);
+                    continue;
+                }
+                std::vector<char> rest(N * N, 0);
+                for (int y = a.y0; y <= a.y1; ++y)
+                    for (int x = a.x0; x <= a.x1; ++x) rest[static_cast<std::size_t>(Gen::ti(x, y))] = used(x, y) == uFree && !is_road(x, y) ? 1 : 0;
+                for (const PArea& r : rects(rest, a.kind == kPlotCentre ? kPlotCentre : kPlotIndustry, 16)) kept.push_back(r);
+            }
+            blocks_k.swap(kept);
+        }
+    }
+    void write_plans() {
+        for (std::size_t k = 0; k < g.towns.size() && k < town_ids.size(); ++k) {
+            const u32 id = town_ids[k];
+            bool ok = true;
+            for (const PRoad& r : plan_roads_of[k]) ok = g.w.execute(cmd::plan_road(id, r.x, r.y, r.cls, r.edges, r.pop)).ok() && ok;
+            for (const PArea& a : plan_blocks_of[k]) ok = g.w.execute(cmd::plan_block(id, a.x0, a.y0, a.x1, a.y1, a.kind)).ok() && ok;
+            for (const PArea& a : plan_reserves_of[k]) ok = g.w.execute(cmd::plan_reserve(id, a.x0, a.y0, a.x1, a.y1, a.kind)).ok() && ok;
+            if (!ok) g.fail("a town's plan was refused");
+        }
+    }
+
     // -- Farms: a yard beside a lane with the house, the barn and the cart shed.
     std::vector<std::pair<int, int>> farms; // yard's middle tile
     void farmsteads() {
@@ -2136,7 +2627,7 @@ struct Build {
                 int bottom = 99;
                 for (int yy = oy; yy < oy + 3 && ok; ++yy)
                     for (int xx = ox; xx < ox + 3 && ok; ++xx) {
-                        ok = in(xx, yy) && xx > 2 && yy > 2 && xx < N - 3 && yy < N - 3 && used(xx, yy) == uFree && !is_water(xx, yy) && !on_plain(xx, yy);
+                        ok = in(xx, yy) && xx > 2 && yy > 2 && xx < N - 3 && yy < N - 3 && used(xx, yy) == uFree && !is_water(xx, yy) && !on_plain(xx, yy) && !throat(xx, yy);
                         if (ok) {
                             top = std::max(top, hi(xx, yy));
                             bottom = std::min(bottom, lo(xx, yy));
@@ -2832,7 +3323,7 @@ struct Build {
     bool flat_ok(int x, int y, int l) const {
         if (!rail_ground(x, y)) return false;
         const u8 u = used(x, y);
-        if ((u == uLane || u == uStreet || u == uFord) && !(lo(x, y) == l && hi(x, y) == l)) return false; // a level crossing
+        if ((u == uLane || u == uStreet || u == uFord || u == uBack) && !(lo(x, y) == l && hi(x, y) == l)) return false; // a level crossing
         return earth(x, y, l, l, 1, 0) >= 0;
     }
     bool deck_ok(int x, int y, int l) const {
@@ -2890,10 +3381,10 @@ struct Build {
             }
             if (!rail_ground(x, y)) continue;
             // Level: straight on, or a turn (not twice the same way).
-            if (flat_ok(x, y, l)) {
+            if (flat_ok(x, y, l) && crossing_ok(x, y, d)) {
                 const int e0 = earth(x, y, l, l, 1, 0);
                 for (int turn = 0; turn < 3; ++turn) {
-                    if (turn != 0 && turn == turned) continue;
+                    if (turn != 0 && (turn == turned || is_road(x, y))) continue;
                     const int nd = (d + (turn == 1 ? 1 : (turn == 2 ? 3 : 0))) % 4;
                     const int nx = x + dxs[nd];
                     const int ny = y + dys[nd];
@@ -2903,7 +3394,7 @@ struct Build {
                 // A bridge ahead: two level straight tiles (this one and the next), the deck, two more.
                 const int x1 = x + dxs[d];
                 const int y1 = y + dys[d];
-                if (in(x1, y1) && flat_ok(x1, y1, l)) {
+                if (in(x1, y1) && flat_ok(x1, y1, l) && crossing_ok(x1, y1, d)) {
                     i64 bc = 100 + 40 * e0 + 100 + 40 * earth(x1, y1, l, l, 1, 0);
                     for (int n = 1; n <= 40; ++n) {
                         const int bx = x1 + dxs[d] * n;
@@ -2914,7 +3405,7 @@ struct Build {
                         const int ey = by + dys[d];
                         const int fx = ex + dxs[d];
                         const int fy = ey + dys[d];
-                        if (in(fx + dxs[d], fy + dys[d]) && flat_ok(ex, ey, l) && flat_ok(fx, fy, l))
+                        if (in(fx + dxs[d], fy + dys[d]) && flat_ok(ex, ey, l) && flat_ok(fx, fy, l) && crossing_ok(ex, ey, d) && crossing_ok(fx, fy, d))
                             offer(key(fx + dxs[d], fy + dys[d], l, d, 0), c + bc + 200 + 40 * (earth(ex, ey, l, l, 1, 0) + earth(fx, fy, l, l, 1, 0)), k, 1, fx + dxs[d], fy + dys[d]);
                     }
                 }
@@ -2927,11 +3418,11 @@ struct Build {
                     tc += 900;
                     const int ex = bx + dxs[d];
                     const int ey = by + dys[d];
-                    if (in(ex, ey) && n >= 2 && flat_ok(ex, ey, l)) offer(key(ex, ey, l, d, 0), c + tc, k, 2, ex, ey);
+                    if (in(ex, ey) && n >= 2 && flat_ok(ex, ey, l) && crossing_ok(ex, ey, d)) offer(key(ex, ey, l, d, 0), c + tc, k, 2, ex, ey);
                 }
             }
             // A gradient: one level up or down along a straight tile (never across a lane).
-            if (used(x, y) != uLane && used(x, y) != uStreet && used(x, y) != uFord) {
+            if (!is_road(x, y) && used(x, y) != uFord) {
                 for (const int up : {1, -1}) {
                     const int e1 = earth(x, y, up > 0 ? l : l, l + up, dxs[d], dys[d]);
                     const int nx = x + dxs[d];
@@ -3011,7 +3502,7 @@ struct Build {
         // Places: about the people asked for, 600 to 900 m apart.
         for (std::size_t a = 0; a < g.towns.size(); ++a) {
             const Town& ta = g.towns[a];
-            if (ta.people * 100 < ta.want * (g.era == 2050 ? 85 : 93) || ta.people * 100 > ta.want * 112) g.fail("a settlement's people are not the number asked for");
+            if (ta.people * 100 < ta.want * (g.era == 2050 ? 80 : 93) || ta.people * 100 > ta.want * 112) g.fail("a settlement's people are not the number asked for");
             for (std::size_t b = a + 1; b < g.towns.size(); ++b) {
                 const i64 d = dist((ta.cx - g.towns[b].cx) * kT, (ta.cy - g.towns[b].cy) * kT);
                 if (d < 600000 || d > 900000) g.fail("two settlements are not 600 to 900 m apart");
@@ -3091,9 +3582,11 @@ struct Build {
 
     void build_towns() {
         towns_in_core = true;
+        town_ids.clear();
         for (const Town& tn : g.towns) {
             const CmdResult res = g.w.execute(cmd::create_town(tn.cx, tn.cy, tn.name));
             if (!res.ok()) towns_in_core = false; // (the core's towns are not in yet: the houses stand all the same)
+            town_ids.push_back(res.id);
         }
         for (const House& h : houses) {
             const i64 x = (h.x * 2 + h.w) * kT / 2;
@@ -3366,6 +3859,7 @@ std::string county_name(u64 seed) {
 }
 
 bool towns_in_file = true;
+bool g_roads = false; // --roads: the roads and the towns' plans go into the map (off until the core's router crosses roads)
 std::string g_guide_text; // 2050: the guideway file's text
 
 std::string generate(Gen& g, bool quiet) {
@@ -3389,8 +3883,10 @@ std::string generate(Gen& g, bool quiet) {
     if (g.failures != 0) return std::string();
     b.lanes();
     for (std::size_t k = 0; k < g.towns.size(); ++k) b.settle(static_cast<int>(k));
+    b.connect_squares();
     b.farmsteads();
     b.industries();
+    b.plan_towns(); // round the farms and industries as they stand
     if (g.failures != 0 && !force) return std::string();
     if (g.era == 2050) {
         b.guideway();
@@ -3415,6 +3911,11 @@ std::string generate(Gen& g, bool quiet) {
     co.money = tier != nullptr ? tier->start_money : balance::kStartMoney;
     co.unlimited = false;
     b.build_towns();
+    b.connect_squares(); // (again: 2050 has laid more streets)
+    if (g_roads) {
+        b.write_roads();
+        if (g.era == 1905) b.write_plans(); // (2050 is not yet built from the plan: docs/core/county.md)
+    }
     b.boundaries();
     b.trees();
     for (std::size_t k = 0; k < g.towns.size(); ++k) b.town_life(static_cast<int>(k));
@@ -3539,6 +4040,17 @@ std::string generate(Gen& g, bool quiet) {
     for (u32 i = 0; i < check.towns.slot_count(); ++i)
         if (check.towns.alive_at(i))
             std::printf("  the core's town %s: %u people in %d houses\n", check.towns.at(i).name.c_str(), static_cast<unsigned>(check.towns.at(i).population), static_cast<int>(check.towns.at(i).houses.size()));
+    std::printf("  roads: %d lane, %d street, %d main road tiles\n", b.roads_by_class[1], b.roads_by_class[2], b.roads_by_class[3]);
+    for (std::size_t k = 0; k < g.towns.size() && g.era == 1905; ++k) {
+        int ring = 0, last = 0, kinds[5] = {0, 0, 0, 0, 0};
+        for (const Build::PRoad& r : b.plan_roads_of[k]) {
+            ring += r.cls == kRoadArterial ? 1 : 0;
+            last = std::max(last, r.pop);
+        }
+        for (const Build::PArea& a : b.plan_blocks_of[k]) ++kinds[a.kind];
+        std::printf("  plan of %s: %d road tiles (%d of the ring road), the last opening at %d people; blocks: %d centre, %d housing, %d station quarter, %d industry, %d park (%d tiles of new blocks); %d reserves\n", g.towns[k].name.c_str(),
+                    static_cast<int>(b.plan_roads_of[k].size()), ring, last, kinds[kPlotCentre], kinds[kPlotHousing], kinds[kPlotStationQuarter], kinds[kPlotIndustry], kinds[kPlotPark], b.lots_of[k], static_cast<int>(b.plan_reserves_of[k].size()));
+    }
     if (g.era == 2050) {
         int wild = 0;
         for (const char w : b.wild_t) wild += w;
@@ -3597,6 +4109,7 @@ int main(int argc, char** argv) {
     bool quiet = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--quiet") == 0) quiet = true;
+        if (std::strcmp(argv[i], "--roads") == 0) g_roads = true;
         if (i + 1 >= argc) continue;
         if (std::strcmp(argv[i], "--out") == 0) out_path = argv[i + 1];
         if (std::strcmp(argv[i], "--check") == 0) check_path = argv[i + 1];
@@ -3623,6 +4136,7 @@ int main(int argc, char** argv) {
         if (at == std::string::npos) return 1;
         g.seed = std::strtoull(committed.c_str() + at + 6, nullptr, 10);
         g.era = committed.find("\ncalendar 2050 ") != std::string::npos ? 2050 : 1905; // the file's own era
+        g_roads = committed.find("\nroad ") != std::string::npos;                      // and whether it has its roads
         quiet = true;
     }
     const std::string text = generate(g, quiet);

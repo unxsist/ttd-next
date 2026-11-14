@@ -207,6 +207,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	Y += 1.0f + 8.0f;
 	int64 Price = 0, Running = 0;
 	int32 Seats = 0, Bags = 0, LengthMm = 0, Top = 0;
+	TMap<FString, int32> Goods;     // tonnes of each goods cargo
 	bool bEngine = false;
 	for (int32 Type : Draft)
 	{
@@ -214,6 +215,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (!St) { continue; }
 		Price += St->Price; Running += St->Running; LengthMm += St->LengthMm;
 		if (St->Cargo == TEXT("passengers")) { Seats += St->Capacity; } else if (St->Cargo == TEXT("mail")) { Bags += St->Capacity; }
+		else if (St->Capacity > 0) { Goods.FindOrAdd(St->CargoName.ToLower()) += St->Capacity; }
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
 	}
 	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
@@ -221,14 +223,18 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
-		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches and a mail van."), Small, P->Text3);
+		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches, vans or wagons."), Small, P->Text3);
 		Y += 22.0f;
 	}
 	else
 	{
 		DrawConsist(MakeId(Win.Id, 800), L, Y, Inner, Draft, &Draft);
 		Y += 18.0f + 6.0f;
-		FString Sum = FString::Printf(TEXT("%d seats · %d mail bags"), Seats, Bags);
+		TArray<FString> Parts;
+		if (Seats > 0) { Parts.Add(FString::Printf(TEXT("%d seats"), Seats)); }
+		if (Bags > 0) { Parts.Add(FString::Printf(TEXT("%d mail bags"), Bags)); }
+		for (const auto& G : Goods) { Parts.Add(FString::Printf(TEXT("%d t of %s"), G.Value, *G.Key)); }
+		FString Sum = Parts.Num() > 0 ? FString::Join(Parts, TEXT(" \u00B7 ")) : FString(TEXT("nothing to carry"));
 		if (Top > 0) { Sum += FString::Printf(TEXT(" · %d %s"), Top, *Model.SpeedUnit); }
 		RowText(D, L, Y, 20.0f, Sum, Small, P->Text);
 		RowTextRight(D, Rr, Y, 20.0f, TEXT("runs for ") + WbFmt::Money(Running) + TEXT(" a year"), Small, P->Text2);
@@ -239,10 +245,10 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It has no engine yet."), Small, P->Warn);
 			Y += 20.0f;
 		}
-		else if (Seats + Bags == 0)
+		else if (Seats + Bags == 0 && Goods.Num() == 0)
 		{
 			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
-			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It carries nothing yet: add a coach or a mail van."), Small, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It carries nothing yet: add a coach, a van or a wagon."), Small, P->Warn);
 			Y += 20.0f;
 		}
 	}
@@ -585,8 +591,20 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 			{ TEXT("Passengers carried last month"), WbFmt::Int(L.CarriedLast), P->Text } };
 		for (const FKv& R : Rows)
 		{
+			if (FCString::Strcmp(R.K, TEXT("Passengers carried last month")) == 0 && L.CarriedLast == 0 && L.Freight.Num() > 0) { continue; }
 			D.Text(Lx, FWbDraw::Baseline(Y, 22.0f, 13.0f), R.K, FWbFont::W(400, 13.0f), P->Text2);
 			RowTextRight(D, Rr, Y, 22.0f, R.V, FWbFont::W(500, 13.0f), R.C, 22.0f);
+			Y += 22.0f;
+		}
+		// Goods aboard its trains now, by cargo (slice 2).
+		for (const FWbVmCargoOnBoard& F : L.Freight)
+		{
+			Ico(F.Cargo, Lx, Y + 3.0f, 16.0f, P->Text2);
+			D.Text(Lx + 22.0f, FWbDraw::Baseline(Y, 22.0f, 13.0f), F.Name + TEXT(" aboard"), FWbFont::W(400, 13.0f), P->Text2);
+			const FString Amount = FString::Printf(TEXT("%d / %d%s"), F.Amount, F.Cap, F.Unit == TEXT("tonne") ? TEXT(" t") : TEXT(""));
+			const float Aw = D.TextW(Amount, FWbFont::W(500, 13.0f));
+			Bar(FWbRect(Rr - Aw - 8.0f - 64.0f, Y + 9.0f, 64.0f, 4.0f), F.Cap > 0 ? 100.0f * float(F.Amount) / float(F.Cap) : 0.0f);
+			RowTextRight(D, Rr, Y, 22.0f, Amount, FWbFont::W(500, 13.0f), P->Text, 22.0f);
 			Y += 22.0f;
 		}
 	}
@@ -620,3 +638,64 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	Y += 39.0f;
 	return Y - Y0;
 }
+
+// ------------------------------------------------------------------------------------------------ an industry (slice 2)
+
+float FWbUi::BuildIndustry(FWbWindow& Win, float X, float Y0, float Wd)
+{
+	// What it makes and takes, last month, as the simulation keeps it: how much a station took away, what came in.
+	const FWbVmIndustry* Ind = Model.Industry(Win.Key);
+	float Y = Y0 + 8.0f;
+	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 11.0f), Body = FWbFont::W(400, 13.0f);
+	if (!Ind) { RowText(D, L, Y, 22.0f, TEXT("This industry is gone."), Body, P->Text3); return 38.0f; }
+	auto Tonnes = [](int32 N, const FString& Unit) { return Unit == TEXT("tonne") ? FString::Printf(TEXT("%s t"), *WbFmt::Int(N)) : WbFmt::Int(N); };
+	bool bAny = false;
+	for (const FWbVmIndustry::FFlow& F : Ind->Flows)
+	{
+		if (!F.bMakes) { continue; }
+		if (!bAny) { D.Text(L, Y + 14.0f, TEXT("Makes"), Head, P->Text2); D.Text(Rr, Y + 14.0f, TEXT("last month"), FWbFont::W(500, 11.0f, 0.01f), P->Text3, 1.0f); Y += 22.0f; bAny = true; }
+		Ico(F.Cargo, L, Y + 3.0f, 20.0f, P->Text2);
+		float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, F.Name, FWbFont::W(600, 13.0f), P->Text) + 8.0f;
+		RowText(D, Tx, Y, 26.0f, Tonnes(F.Base, F.Unit) + (Ind->Kind == 1 ? TEXT(" a month at most") : TEXT(" a month")), Small, P->Text3);
+		RowTextRight(D, Rr, Y, 26.0f, Tonnes(F.Produced, F.Unit) + TEXT(" made"), FWbFont::W(500, 13.0f), F.Produced > 0 ? P->Text : P->Text3);
+		Y += 26.0f;
+		// How much of it a station took: the share is the station's rating at work.
+		const float Pct = F.Produced > 0 ? 100.0f * float(F.Transported) / float(F.Produced) : 0.0f;
+		Bar(FWbRect(L + 28.0f, Y + 6.0f, Inner - 28.0f - 150.0f, 4.0f), Pct, Pct > 0.0f ? 2 : 0);
+		RowTextRight(D, Rr, Y - 2.0f, 18.0f, F.Transported > 0 ? FString::Printf(TEXT("%s taken away, %s"), *Tonnes(F.Transported, F.Unit), *WbFmt::Pct(Pct)) : FString(TEXT("no station takes it away")), Small, F.Transported > 0 ? P->Text2 : P->Warn);
+		Y += 18.0f + 4.0f;
+	}
+	bool bTakes = false;
+	for (const FWbVmIndustry::FFlow& F : Ind->Flows)
+	{
+		if (!F.bTakes) { continue; }
+		if (!bTakes)
+		{
+			if (bAny) { Y += 4.0f; HLine(X, Y, Wd, P->Line); Y += 1.0f + 8.0f; }
+			D.Text(L, Y + 14.0f, TEXT("Takes"), Head, P->Text2); D.Text(Rr, Y + 14.0f, TEXT("last month"), FWbFont::W(500, 11.0f, 0.01f), P->Text3, 1.0f); Y += 22.0f; bTakes = true;
+		}
+		Ico(F.Cargo, L, Y + 3.0f, 20.0f, P->Text2);
+		float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, F.Name, FWbFont::W(600, 13.0f), P->Text) + 8.0f;
+		if (Ind->Kind == 1) { RowText(D, Tx, Y, 26.0f, Tonnes(F.Stock, F.Unit) + TEXT(" in the yard"), Small, P->Text3); }
+		RowTextRight(D, Rr, Y, 26.0f, F.Received > 0 ? Tonnes(F.Received, F.Unit) + TEXT(" came in") : FString(TEXT("none came in")), FWbFont::W(500, 13.0f), F.Received > 0 ? P->Text : P->Text3);
+		Y += 26.0f;
+	}
+	if (!Ind->Recipe.IsEmpty())
+	{
+		Y += 4.0f;
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 6.0f;
+		const FString Recipe = Ind->Recipe.Left(1).ToUpper() + Ind->Recipe.Mid(1) + TEXT(".");
+		RowText(D, L, Y, 20.0f, Recipe, Small, P->Text2);
+		Y += 20.0f;
+	}
+	Y += 4.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 6.0f;
+	// How freight reaches it: the one rule the player needs.
+	RowText(D, L, Y, 20.0f, TEXT("A station within 12 tiles collects and delivers, once a train for that cargo calls."), Small, P->Text3);
+	Y += 20.0f + 8.0f;
+	return Y - Y0;
+}
+

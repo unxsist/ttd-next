@@ -7,7 +7,7 @@ saves clear
 settings reset
 startscreen on
 film m00_arrive 12 every 3
-wait 200
+wait 120
 expect screen main
 expect saves 0
 jshot m01_main_first
@@ -57,6 +57,10 @@ expect setting labels 1
 xmouse ui:Controls
 xclick
 wait 10
+xmouse ui:set.invzoom
+xclick
+wait 10
+expect setting invertZoom on
 xmouse ui:set.invturn
 xwheel -16
 wait 6
@@ -67,10 +71,6 @@ jshot m06_settings_press_a_key
 xkey K
 wait 6
 expect binding win.lines K
-xmouse ui:set.invzoom
-xclick
-wait 10
-expect setting invertZoom on
 jshot m07_settings_controls
 xmouse ui:Game
 xclick

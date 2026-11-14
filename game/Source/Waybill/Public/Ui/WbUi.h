@@ -37,6 +37,7 @@ struct FWbVmCompany
 };
 struct FWbVmClock { int32 Day = 1; int32 Month = 1; int32 Year = 1905; float YearFrac = 0.0f; FString Season = TEXT("spring"); FString NextSeason; FString YearLength = TEXT("20 minutes"); int32 Speed = 1; };
 struct FWbVmGoal { FString Title; int32 Done = 0; int32 Of = 1; int64 Reward = 0; bool bThousands = false; TArray<FString> Steps; };
+struct FWbVmCargoOnBoard { FString Cargo; int32 Amount = 0; FString To; int32 Cap = 0; FString Name, Unit; };
 struct FWbVmLine
 {
 	FString Id, Code, Name, Cargo, Mode, Issue;
@@ -55,9 +56,9 @@ struct FWbVmLine
 	int64 Income = 0, IncomeLast = 0, Cost = 0, CostLast = 0;   // this economy month and the one before
 	int32 Seats = 0, OnBoard = 0;      // of its trains, now
 	int32 CarriedLast = 0;             // passengers delivered last month
+	TArray<FWbVmCargoOnBoard> Freight; // aboard its trains now and room for it, per goods cargo (slice 2)
 };
 struct FWbVmConsist { FString Type, Name; float Width = 30.0f; int32 Load = 0, Cap = 0; };
-struct FWbVmCargoOnBoard { FString Cargo; int32 Amount = 0; FString To; };
 struct FWbVmYear { int32 Year = 0; int64 Profit = 0; bool bPartial = false; };
 struct FWbVmFix { FString Label, Icon, Cost, Toast, OpenKind, OpenKey; bool bPrimary = false; };
 struct FWbVmWhy { FString Subject, Cause, Detail; TArray<FWbVmFix> Fixes; };
@@ -128,6 +129,16 @@ struct FWbVmTown
 	int32 PaxOffered = 0, PaxCarried = 0, MailOffered = 0, MailCarried = 0;                 // this economy month so far
 	int32 PaxOfferedLast = 0, PaxCarriedLast = 0, MailOfferedLast = 0, MailCarriedLast = 0; // the month before
 	TArray<FString> Stations;
+};
+/** An industry of the running game (wb::IndustryView, wb::IndustryStatus): what it makes and takes, last month. */
+struct FWbVmIndustry
+{
+	FString Id, Name, TypeName, Town, Recipe;
+	uint32 SimId = 0xFFFFFFFFu;
+	int32 Kind = 0;                 // 0 primary, 1 processing, 2 consumer
+	FVector2f MapPos = FVector2f::ZeroVector;
+	struct FFlow { FString Cargo, Name, Unit; int32 Base = 0, Produced = 0, Transported = 0, Received = 0, Stock = 0; bool bMakes = false, bTakes = false; };
+	TArray<FFlow> Flows;
 };
 /** A depot of the running game. */
 struct FWbVmDepot { FString Id, Name; uint32 SimId = 0xFFFFFFFFu; FVector Anchor = FVector::ZeroVector; FVector2f MapPos = FVector2f::ZeroVector; TArray<FString> Trains; };
@@ -248,6 +259,7 @@ struct WAYBILL_API FWbUiModel
 	TArray<FWbVmStation> Stations;      // the simulation's stations (the windows of the running game read these)
 	TArray<FWbVmTown> Towns;
 	TArray<FWbVmDepot> Depots;
+	TArray<FWbVmIndustry> Industries;
 	TArray<FWbVmStock> Stock;           // what can be bought this year
 	FWbVmNews RealNews;                 // the last thing that really happened, for the toast
 	TArray<FWbVmLabel> Labels;
@@ -267,6 +279,7 @@ struct WAYBILL_API FWbUiModel
 	FWbVmVehicle* Vehicle(const FString& Id) { for (FWbVmVehicle& V : Vehicles) { if (V.Id == Id) { return &V; } } return nullptr; }
 	const FWbVmStation* RealStation(const FString& Id) const { for (const FWbVmStation& S : Stations) { if (S.Id == Id) { return &S; } } return nullptr; }
 	const FWbVmDepot* Depot(const FString& Id) const { for (const FWbVmDepot& D : Depots) { if (D.Id == Id) { return &D; } } return nullptr; }
+	const FWbVmIndustry* Industry(const FString& Id) const { for (const FWbVmIndustry& I : Industries) { if (I.Id == Id) { return &I; } } return nullptr; }
 	const FWbVmStock* StockOf(int32 Type) const { for (const FWbVmStock& S : Stock) { if (S.Type == Type) { return &S; } } return nullptr; }
 	const FWbVmTown* Town(const FString& Id) const { for (const FWbVmTown& T : Towns) { if (T.Id == Id) { return &T; } } return Towns.Num() > 0 ? &Towns[0] : nullptr; }
 
@@ -616,6 +629,7 @@ private:
 	float BuildTown(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildDepot(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildBooks(FWbWindow& Win, float X, float Y, float Wd);
+	float BuildIndustry(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildLinesReal(FWbWindow& Win, float X, float Y, float Wd);
 	float BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y, float Wd);
 	float BuildVehicleReal(FWbWindow& Win, FWbVmVehicle& V, float X, float Y, float Wd);

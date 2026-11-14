@@ -147,6 +147,18 @@ void FWbUi::RegisterWindows()
 		Kinds.Add(TEXT("depot"), K);
 	}
 	{
+		// An industry (slice 2): what it makes and takes, last month.
+		FWbWindowKind K;
+		K.Width = 380.0f;
+		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildIndustry(Win, X, Y, Wd); };
+		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
+		{
+			Icon = TEXT("industry");
+			if (const FWbVmIndustry* In = U.Model.Industry(Win.Key)) { Title = In->Name; Sub = In->TypeName.ToLower(); }
+		};
+		Kinds.Add(TEXT("industry"), K);
+	}
+	{
 		// The books: this month and last, as the simulation keeps them.
 		FWbWindowKind K;
 		K.Width = 400.0f;
@@ -869,9 +881,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Ico(C.Cargo, L, Cy + (Ch - 16.0f) * 0.5f, 16.0f, P->Text2);
 			float Tx = L + 24.0f;
 			Tx += RowText(D, Tx, Cy, Ch, WbFmt::Int(C.Amount), FWbFont::W(500, 13.0f), P->Text) + 8.0f;
-			Tx += RowText(D, Tx, Cy, Ch, TEXT("for ") + C.To, Small, P->Text2) + 8.0f;
+			// Goods (the running game): how much of what, of the room there is; the prototype's: who it is for.
+			const FString What = C.To.IsEmpty() ? FString::Printf(TEXT("of %d%s %s"), C.Cap, C.Unit == TEXT("tonne") ? TEXT(" t") : TEXT(""), *C.Name.ToLower()) : TEXT("for ") + C.To;
+			Tx += RowText(D, Tx, Cy, Ch, What, Small, P->Text2) + 8.0f;
 			const float BarW = (Rr - Tx - 8.0f) * 0.5f;
-			Bar(FWbRect(Rr - BarW, Cy + (Ch - 4.0f) * 0.5f, BarW, 4.0f), V->Cap > 0 ? 100.0f * float(C.Amount) / float(V->Cap) : 0.0f);
+			const int32 Room = C.Cap > 0 ? C.Cap : V->Cap;
+			Bar(FWbRect(Rr - BarW, Cy + (Ch - 4.0f) * 0.5f, BarW, 4.0f), Room > 0 ? 100.0f * float(C.Amount) / float(Room) : 0.0f);
 			Y += 24.0f;
 		}
 		Y += 8.0f;

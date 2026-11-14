@@ -404,6 +404,38 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->Places.Add(Place);
 	}
 
+	// ---- industries (slice 2): where they stand, their names; what they make comes with every snapshot ----
+	M.Industries.Reset();
+	for (const wb::IndustryView& Iv : Ms.industries)
+	{
+		if (Iv.type >= Content.industries.size()) { continue; }
+		const wb::IndustryType& It = Content.industries[Iv.type];
+		const uint32 Thing = ThingId(TEXT("industry"), Iv.id);
+		const FVector2D Pos((Iv.x + It.fp_w * 0.5) * 8.0, (Iv.y + It.fp_h * 0.5) * 8.0);
+		const double Z = Iv.level;
+		AddBox(Thing, Pos, It.fp_w * 4.0, It.fp_h * 4.0, Z - 0.3, Z + 14.0);
+		FWbVmIndustry Vm;
+		Vm.Id = FString::Printf(TEXT("i%u"), Iv.id);
+		Vm.SimId = Iv.id;
+		Vm.Name = Str(Iv.name);
+		Vm.TypeName = Str(It.name);
+		Vm.Kind = int32(It.kind);
+		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		if (Iv.town != wb::kNoId) { Vm.Town = FString::Printf(TEXT("w%u"), Iv.town); }
+		auto Unit = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content.cargo.size()) && Str(Content.cargo[Cargo].unit) == TEXT("tonne") ? FString(TEXT("t")) : FString(); };
+		auto CargoName = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content.cargo.size()) ? Str(Content.cargo[Cargo].name).ToLower() : FString(); };
+		if (It.kind == wb::IndustryKind::Processing && It.inputs.size() > 0 && It.outputs.size() > 0)
+		{
+			Vm.Recipe = FString::Printf(TEXT("%d %s of %s from %d %s of %s, up to %d times a month"), It.outputs[0].amount, *Unit(It.outputs[0].cargo), *CargoName(It.outputs[0].cargo),
+				It.inputs[0].amount, *Unit(It.inputs[0].cargo), *CargoName(It.inputs[0].cargo), It.capacity);
+		}
+		M.Industries.Add(Vm);
+		FWbUiPlace Place;
+		Place.Thing = Thing; Place.Type = 5; Place.Key = Vm.Id; Place.Name = Vm.Name;
+		Place.Anchor = Wb::ToUE(Pos.X, Pos.Y, Z + 10.0); Place.MapPos = Vm.MapPos;
+		WS->Places.Add(Place);
+	}
+
 	// ---- towns: the simulation's own (their people, houses and what they offer come with every snapshot) ----
 	for (const wb::TownStatus& Ts : S.towns)
 	{
@@ -673,7 +705,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			if (!bEngine && !bTender && !bCarries) { continue; }
 			FWbVmStock St;
 			St.Type = i; St.Id = Str(Vt.id); St.Name = Str(Vt.name);
-			St.Role = bEngine ? TEXT("engine") : bTender ? TEXT("tender") : Vt.cargo == Content->passengers ? TEXT("coach") : TEXT("van");
+			St.Role = bEngine ? TEXT("engine") : bTender ? TEXT("tender") : Vt.cargo == Content->passengers ? TEXT("coach") : Vt.cargo == Content->mail ? TEXT("van") : TEXT("wagon");
 			St.Price = Vt.price; St.Running = Vt.running_cost;
 			St.LengthMm = Vt.length_mm;
 			St.TopSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs());
@@ -763,6 +795,9 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			{
 				const wb::CargoStatus& Cs = Ss.cargo[c];
 				const wb::CargoType& Ct = Content->cargo[c];
+				// Passengers and mail always; goods once a train collects them here, they are taken here, or they moved.
+				const bool bGoods = c != Content->passengers && c != Content->mail;
+				if (bGoods && !Cs.active && !Cs.accepted && Cs.accept_points == 0 && Cs.waiting == 0 && Cs.loaded_last_month + Cs.delivered_last_month == 0) { continue; }
 				FWbVmStationCargo Row;
 				Row.Cargo = Str(Ct.id); Row.Name = Str(Ct.name); Row.Unit = Str(Ct.unit);
 				Row.Waiting = int32(Cs.waiting);
@@ -773,6 +808,35 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			}
 			break;
 		}
+	}
+
+	// ---- industries: last month's output, what stations took, what came in ----
+	for (int32 i = 0; i < M.Industries.Num() && Content; ++i)
+	{
+		FWbVmIndustry& In = M.Industries[i];
+		In.Flows.Reset();
+		int32 k = 0;
+		while (k < int32(Ms.industries.size()) && Ms.industries[k].id != In.SimId) { ++k; }
+		if (k >= int32(Ms.industries.size()) || Ms.industries[k].type >= Content->industries.size()) { continue; }
+		const wb::IndustryType& It = Content->industries[Ms.industries[k].type];
+		const wb::IndustryStatus* Is = k < int32(S.industries.size()) ? &S.industries[k] : nullptr;
+		auto Flow = [&](int32 Cargo) -> FWbVmIndustry::FFlow&
+		{
+			for (FWbVmIndustry::FFlow& F : In.Flows) { if (F.Cargo == Str(Content->cargo[Cargo].id)) { return F; } }
+			FWbVmIndustry::FFlow& F = In.Flows.AddDefaulted_GetRef();
+			F.Cargo = Str(Content->cargo[Cargo].id); F.Name = Str(Content->cargo[Cargo].name); F.Unit = Str(Content->cargo[Cargo].unit);
+			if (Is && Cargo < int32(Is->cargo.size()))
+			{
+				const wb::IndustryStatus::PerCargo& Pc = Is->cargo[Cargo];
+				F.Produced = int32(Pc.produced_last_month); F.Transported = int32(Pc.transported_last_month); F.Received = int32(Pc.received_last_month); F.Stock = int32(Pc.stock);
+			}
+			return F;
+		};
+		auto Valid = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content->cargo.size()); };
+		for (const wb::CargoAmount& A : It.produce) { if (Valid(A.cargo)) { FWbVmIndustry::FFlow& F = Flow(A.cargo); F.bMakes = true; F.Base = A.amount; } }
+		for (const wb::CargoAmount& A : It.outputs) { if (Valid(A.cargo)) { FWbVmIndustry::FFlow& F = Flow(A.cargo); F.bMakes = true; F.Base = A.amount * It.capacity; } }
+		for (const wb::CargoAmount& A : It.inputs) { if (Valid(A.cargo)) { Flow(A.cargo).bTakes = true; } }
+		for (wb::i16 C : It.accepts) { if (Valid(C)) { Flow(C).bTakes = true; } }
 	}
 
 	// ---- trains ----
@@ -810,13 +874,36 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			Car.Load = k < int32(T.load.size()) ? int32(T.load[k]) : 0;
 			if (Vt.cargo >= 0 && Vt.cargo == Content->passengers) { V.Cap += Vt.capacity; V.Load += Car.Load; }
 			else if (Vt.cargo >= 0 && Vt.cargo == Content->mail) { V.MailCap += Vt.capacity; V.Mail += Car.Load; }
+			else if (Vt.cargo >= 0 && Vt.cargo < int32(Content->cargo.size()) && Vt.capacity > 0)
+			{
+				// Goods (slice 2): coal, grain, flour, by the tonne.
+				const FString Cid = Str(Content->cargo[Vt.cargo].id);
+				FWbVmCargoOnBoard* Cg = V.Cargo.FindByPredicate([&](const FWbVmCargoOnBoard& X) { return X.Cargo == Cid; });
+				if (!Cg) { Cg = &V.Cargo.AddDefaulted_GetRef(); Cg->Cargo = Cid; Cg->Name = Str(Content->cargo[Vt.cargo].name); Cg->Unit = Str(Content->cargo[Vt.cargo].unit); }
+				Cg->Amount += Car.Load; Cg->Cap += Vt.capacity;
+			}
 			if (V.Model.IsEmpty() && Vt.role == wb::VehicleRole::Loco) { V.Model = Car.Name; V.MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()); }
 			V.LengthM += Vt.length_mm;
 			V.Consist.Add(Car);
 		}
 		V.LengthM = FMath::RoundToInt(V.LengthM / 1000.0);
 		V.Unit = TEXT("passengers");
-		if (Line) { Line->Seats += V.Cap; Line->OnBoard += V.Load; }
+		if (V.Cap == 0 && V.Cargo.Num() > 0)
+		{
+			// A goods train: its load is its cargo's (the first it carries; the others are listed on its rows).
+			V.Cap = V.Cargo[0].Cap; V.Load = V.Cargo[0].Amount;
+			V.Unit = (V.Cargo[0].Unit == TEXT("tonne") ? FString(TEXT("t ")) : V.Cargo[0].Unit + TEXT(" ")) + V.Cargo[0].Name.ToLower();
+		}
+		if (Line)
+		{
+			if (V.Unit == TEXT("passengers")) { Line->Seats += V.Cap; Line->OnBoard += V.Load; }
+			for (const FWbVmCargoOnBoard& Cg : V.Cargo)
+			{
+				FWbVmCargoOnBoard* Lc = Line->Freight.FindByPredicate([&](const FWbVmCargoOnBoard& X) { return X.Cargo == Cg.Cargo; });
+				if (!Lc) { Lc = &Line->Freight.AddDefaulted_GetRef(); Lc->Cargo = Cg.Cargo; Lc->Name = Cg.Name; Lc->Unit = Cg.Unit; }
+				Lc->Amount += Cg.Amount; Lc->Cap += Cg.Cap;
+			}
+		}
 		V.Income = T.income_month; V.IncomeLast = T.income_last_month; V.IncomeTotal = T.income_total; V.Costs = T.cost_month; V.CostLast = T.cost_last_month;
 		const wb::TrainState State = wb::TrainState(T.state);
 		V.bInDepot = State == wb::TrainState::InDepot;
@@ -936,7 +1023,14 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		Vehicles.Add(V);
 	}
-	for (FWbVmLine& L : Lines) { L.Load = L.Seats > 0 ? 100.0f * float(L.OnBoard) / float(L.Seats) : 0.0f; }
+	for (FWbVmLine& L : Lines)
+	{
+		// How full: the seats; a goods line's wagons.
+		int32 Room = L.Seats, Aboard = L.OnBoard;
+		if (Room == 0) { for (const FWbVmCargoOnBoard& F : L.Freight) { Room += F.Cap; Aboard += F.Amount; } }
+		L.Load = Room > 0 ? 100.0f * float(Aboard) / float(Room) : 0.0f;
+		if (L.Seats == 0 && Room > 0) { L.Seats = Room; L.OnBoard = Aboard; }
+	}
 	M.Lines = MoveTemp(Lines);
 	M.Vehicles = MoveTemp(Vehicles);
 	for (FWbVmStation& St : M.Stations)
@@ -1260,8 +1354,8 @@ void UWbUiSubsystem::UpdateThings()
 		{
 			if (Pl.Type == 3) { continue; }      // the simulation has no industries yet: a windmill is scenery
 			T.Text = Pl.Name;
-			T.Icon = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : TEXT("station");
-			T.OpenKind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : TEXT("station");
+			T.Icon = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : Pl.Type == 5 ? TEXT("industry") : TEXT("station");
+			T.OpenKind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : Pl.Type == 5 ? TEXT("industry") : TEXT("station");
 			T.OpenKey = Pl.Key;
 			// A town reads from as far as the camera goes; a station only from nearer; a depot when pointed at or open.
 			T.ShowWithin = Pl.Type == 0 ? 0.0f : 1300.0f;
@@ -1275,7 +1369,7 @@ void UWbUiSubsystem::UpdateThings()
 		else
 		{
 			// The showcase: the prototype's sample labels, standing on the real things they name.
-			if (Pl.Type == 4) { continue; }
+			if (Pl.Type == 4 || Pl.Type == 5) { continue; }
 			const TCHAR* Kind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 1 ? TEXT("station") : TEXT("industry");
 			const FWbVmLabel* L = M.Labels.FindByPredicate([&](const FWbVmLabel& X) { return X.Kind == Kind; });
 			if (!L) { continue; }
@@ -1470,6 +1564,17 @@ void UWbUiSubsystem::CoreCommand(const TArray<FString>& A)
 	if ((What == TEXT("track") || What == TEXT("remove")) && A.Num() >= 6) { Command = Sim->DragTrack(MmX(2), MmY(3), MmX(4), MmY(5), A.Contains(TEXT("late")), What == TEXT("remove")); }
 	else if (What == TEXT("platform") && A.Num() >= 6) { Command = Sim->Platform(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("ns"), FCString::Atoi(*A[5])); }
 	else if (What == TEXT("depot") && A.Num() >= 5) { Command = Sim->Depot(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("e") ? 1 : A[4] == TEXT("n") ? 2 : A[4] == TEXT("w") ? 3 : 0); }
+	else if (What == TEXT("industry") && A.Num() >= 5)
+	{
+		// core industry <type id> X Y: an industry with its south-west tile there (a test map's freight)
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		const wb::Content* Content = Snap && Snap->map ? Snap->map->content.get() : nullptr;
+		int32 Type = -1;
+		for (int32 i = 0; Content && i < int32(Content->industries.size()); ++i) { if (Str(Content->industries[i].id) == A[2]) { Type = i; } }
+		if (Type < 0) { ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: core industry: no type %s"), ScriptLine, *A[2])); ++ExpectFailed; return; }
+		Command = wb::cmd::place_industry(Type, FCString::Atoi(*A[3]), FCString::Atoi(*A[4]));
+	}
+	else if (What == TEXT("undo")) { Command = wb::cmd::undo(); }
 	else { return; }
 	Command.company = WS->Company;
 	const wb::Plan Plan = Sim->Plan(Command);

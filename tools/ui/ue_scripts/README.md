@@ -27,3 +27,7 @@ tools/ui/ue_run.sh slice2 tools/ui/ue_scripts/slice2.txt --res 1920x1080 [--pack
 - Each takes about 5 to 15 minutes on a quiet the build PC. A run that ends with "Out of video memory" or "Device Removed"
   in its `summary.txt` met other games on the card, not a fault of the script: run it again alone.
 - `tools/ui/slot.sh` runs 2 to 4 after a build, in that order (1 must have run in the same checkout before).
+- `xmouse ui:<name>` aims at a named control of the frame last drawn. A control the player could not click there
+  is a failed check, not a silent miss: one scrolled or cut off its page (less than a quarter shows) or one under
+  another pane ("the control 'X' is off the page" / "is covered by another pane"). Scroll or close what covers
+  it first. A control only partly cut off is aimed at the middle of the part that shows.

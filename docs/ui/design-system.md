@@ -452,8 +452,9 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   row offers "Replace with <engine>": it puts the line's train with the new engine together in the depot.
 - **Track**: the Upgrade tool (7: wires, high speed, take back) and the Guideway tool (8) drag along track
   like the track tool; the strip above the bar names what is in hand, then while dragging the tiles, the
-  price (or what comes back), the big curve the drag makes ("curve 620 m, 220 km/h") and, when the plan
-  cannot be built, "Why not?" with the world's own sentence.
+  price (or what comes back), the big curve the drag makes ("curve 620 m, 220 km/h"; a bend too tight for its
+  place, in the warning tone: "curve 260 m, too tight (400 m needed)") and, when the plan cannot be built,
+  "Why not?" with the world's own sentence.
 
 ## 5. Input
 

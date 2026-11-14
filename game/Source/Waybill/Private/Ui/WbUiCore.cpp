@@ -549,6 +549,7 @@ void FWbDraw::Begin(float InScale, FWbUiFonts* InFonts, FWbUiIcons* InIcons, FWb
 	Icons = InIcons;
 	Glyphs = InGlyphs;
 	Cmds.Reset();
+	Clips.Reset();
 	LineSets.Reset();
 	Cursor = CursorEnd = INDEX_NONE;
 	Now = FPlatformTime::Seconds();
@@ -669,8 +670,8 @@ void FWbDraw::Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Widt
 	Cmd.C = C; Cmd.P0 = Width; Cmd.Ref = LineSets.Add(Points);
 }
 
-void FWbDraw::PushClip(const FWbRect& R) { Add(EType::ClipPush).R = R; }
-void FWbDraw::PopClip() { Add(EType::ClipPop); }
+void FWbDraw::PushClip(const FWbRect& R) { Add(EType::ClipPush).R = R; Clips.Add(Clips.Num() > 0 ? Clips.Last().Clipped(R) : R); }
+void FWbDraw::PopClip() { Add(EType::ClipPop); if (Clips.Num() > 0) { Clips.Pop(); } }
 
 void FWbDraw::PushXf(const FVector2f& Offset, float InScale, const FVector2f& Pivot, float Alpha)
 {

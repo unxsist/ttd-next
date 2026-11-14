@@ -101,7 +101,36 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	// rail (building): the detail region is the map and 512 m round it, whatever the map's size.
 	DetailSize = FMath::Max(1536.0, FMath::Max(InMap->SizeX(), InMap->SizeY()) + 1024.0);
 	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
+	TownLawn.Reset();
+	MarkTownLawn(0, 0, InMap->W - 1, InMap->H - 1);   // rail (the decades)
 	RebuildMasks();
+}
+
+void FWbLand::MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1)
+{
+	// rail (the decades): fields, meadows and pasture within two tiles of a building are the town's lawns and greens.
+	const FWbMapData& M = *Map;
+	if (M.Building.Num() != M.W * M.H) { TownLawn.Reset(); return; }
+	if (TownLawn.Num() != M.W * M.H) { TownLawn.SetNumZeroed(M.W * M.H); }
+	const int32 R = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.town_lawn_tiles"), 2.0f));
+	for (int32 Y = FMath::Max(Y0 - R, 0); Y <= FMath::Min(Y1 + R, M.H - 1); ++Y)
+	{
+		for (int32 X = FMath::Max(X0 - R, 0); X <= FMath::Min(X1 + R, M.W - 1); ++X)
+		{
+			const int32 I = M.TileIndex(X, Y);
+			const uint8 K = M.Ground[I];
+			const bool bOpen = K == uint8(EWbGround::Meadow) || K == uint8(EWbGround::Pasture) || (K >= uint8(EWbGround::FieldCereal) && K <= uint8(EWbGround::FieldPloughed));
+			uint8 Lawn = 0;
+			for (int32 NY = FMath::Max(Y - R, 0); bOpen && !Lawn && NY <= FMath::Min(Y + R, M.H - 1); ++NY)
+			{
+				for (int32 NX = FMath::Max(X - R, 0); NX <= FMath::Min(X + R, M.W - 1); ++NX)
+				{
+					if (M.Building[M.TileIndex(NX, NY)]) { Lawn = 1; break; }
+				}
+			}
+			TownLawn[I] = Lawn;
+		}
+	}
 }
 
 // >>> rail (site fit): made ground (FWbPad in WbMapData.h)
@@ -329,6 +358,7 @@ double FWbLand::Earthworks(double X, double Y, double Natural) const
 void FWbLand::UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1)
 {
 	MarkFormations(X0, Y0, X1, Y1);
+	MarkTownLawn(X0, Y0, X1, Y1);   // rail (the decades): a new building turns the field round it to lawn
 	if (FlatW.Num() != DetailN * DetailN) { return; }
 	const float Shoulder = FWbTune::Get().F(TEXT("land.flat_shoulder_m"), 6.0f);
 	const int32 I0 = FMath::Clamp(FMath::FloorToInt32(((X0 - 1) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);
@@ -547,6 +577,7 @@ void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
 	{
 		OutKind = M.Ground[M.TileIndex(TX, TY)];
 		OutVar = M.GroundVar[M.TileIndex(TX, TY)];
+		if (TownLawn.Num() > 0 && TownLawn[M.TileIndex(TX, TY)]) { OutKind = uint8(EWbGround::Garden); }   // rail (the decades)
 		// rail (site fit): made ground carries its lane
 		for (const FWbPad& Pad : M.Pads)
 		{

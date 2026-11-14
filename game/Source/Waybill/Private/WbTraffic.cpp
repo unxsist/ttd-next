@@ -255,7 +255,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 		{
 			// rail (the decades): as busy as the core says its roads are (wb::present::road_traffic, docs/core/api.md 17.7):
 			// vehicles an hour on each tile, the motor share of them, and the seconds each spends crossing a tile.
-			const double Dwell = FWbTune::Get().F(TEXT("traffic.dwell_s"), 1.25f);
+			const double Dwell = FWbTune::Get().F(TEXT("traffic.dwell_s"), 2.0f);
 			double PerHour = 0.0;
 			for (const int32 I : Town.Tiles) { PerHour += BusyOf(I); }
 			Town.Moving = FMath::Min(FMath::RoundToInt32(PerHour * MotorShare / 1000.0 * Dwell / 3600.0 * Scale), FMath::Min(300, Town.Tiles.Num()));

@@ -230,6 +230,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.Flat.SetNumUninitialized(M.W * M.H);
 	M.Formation.SetNumUninitialized(M.W * M.H);
 	M.FormationLevel.SetNumUninitialized(M.W * M.H);
+	M.Building.SetNumZeroed(M.W * M.H);   // rail (the decades)
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -245,6 +246,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.Flat[I] = bBuilt ? 1 : 0;
 			M.Formation[I] = T.formation;
 			M.FormationLevel[I] = T.formation_level;
+			M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;   // rail (the decades)
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -399,6 +401,10 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
 				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
+			if (M.Building.Num() == M.W * M.H)
+			{
+				M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;
+			}
 			if (bForm)
 			{
 				M.Formation[I] = T.formation;

@@ -939,7 +939,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land);
 		const int32 Year = Traffic.GetStats().Year;
 		ApplyEraLook(Year);
-		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 2000 ? 3 : 4;
+		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 1990 ? 3 : Year < 2000 ? 4 : Year < 2030 ? 5 : 6;   // rail (the decades): cycle streets from 1990, shared streets and the 2040 lamp from 2030
 		// rail (chunks): the towns build and pave streets as the game runs: the network, the vehicles on it and the kit
 		// follow (the kit's components are written again only in the chunks whose modules changed).
 		bool bRoads = false;

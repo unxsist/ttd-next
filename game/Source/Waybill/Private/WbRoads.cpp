@@ -4,6 +4,7 @@
 #include "WbMapData.h"
 #include "WbRailAssets.h"
 #include "WbWeather.h"
+#include "WbTune.h"
 
 #include "Dom/JsonObject.h"
 #include "wb/map.h"
@@ -80,16 +81,26 @@ void FWbRoadNet::MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 
 double FWbRoadNet::LaneOffset(const FWbRoadTile& T)
 {
-	// The kit's lanes: an earth lane is one track wide (oncoming carts pass close), setts 4.5 m, tarmac 6.0 m,
-	// a main road 7.3 m.
-	switch (ESurface(T.Surface))
-	{
-	case ESurface::Earth:
-	case ESurface::Gravel: return 0.75;
-	case ESurface::Cobbles: return 1.15;
-	case ESurface::Tarmac: return 1.5;
-	default: return T.Class >= 3 ? 1.85 : 1.5;
-	}
+	// The kit's lanes: an earth lane is one track wide (oncoming carts pass close), setts 4.5 m, tarred 5.5 m, tarmac 6.0 m
+	// (with a cycle lane along each kerb the cars keep to 3.6 m), a shared street no lanes, a main road 7.3 m; a narrowed
+	// street's lanes come in with its kerbs (FWbRoadKit::Across).
+	const FName Family = FWbRoadKit::SurfaceName(T, FWbRoadKit::LaidYear, FWbRoadKit::bLaidFromCore);
+	const double Base = Family == FName(TEXT("lane")) ? 0.75 : Family == FName(TEXT("cobble")) ? 1.15 : Family == FName(TEXT("tarred")) ? 1.4
+		: Family == FName(TEXT("cycle")) ? 0.9 : Family == FName(TEXT("shared")) ? 1.0 : Family == FName(TEXT("main")) ? 1.85 : 1.5;
+	return Base * FWbRoadKit::Across(T, Family);
+}
+
+int32 FWbRoadKit::LaidYear = 1905;
+bool FWbRoadKit::bLaidFromCore = true;
+
+double FWbRoadKit::Across(const FWbRoadTile& T, FName Family)
+{
+	static const FName Lane(TEXT("lane")), Shared(TEXT("shared")), Main(TEXT("main")), Cobble(TEXT("cobble")), Tarred(TEXT("tarred"));
+	if (FWbTune::Get().F(TEXT("roads.narrow"), 1.0f) < 0.5f || T.Class >= 3 || Family == Lane || Family == Shared || Family == Main) { return 1.0; }
+	const bool bLane = T.Class <= 1;
+	if (Family == Cobble) { return bLane ? 0.60 : 0.72; }   // a back lane of setts; a Victorian street, 5.8 m kerb to kerb with its flags
+	if (Family == Tarred) { return bLane ? 0.62 : 0.76; }
+	return bLane ? 0.66 : 0.80;                              // tarmac and cycle streets: 6.4 m and a grass strip each side
 }
 
 const FWbRoadNet::FWay& FWbRoadNet::WayOf(int32 In, int32 Out, double Offset) const
@@ -149,13 +160,30 @@ FName FWbRoadKit::SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore)
 	if (bFromCore) {}   // the simulation's surface is the road's (it renews them as the towns grow)
 	else if (Surface == uint8(ESurface::Cobbles) && Year >= 1925) { Surface = uint8(Year >= 1950 ? ESurface::Marked : ESurface::Tarmac); }
 	else if (Surface == uint8(ESurface::Earth) && Year >= 1950 && T.Class >= 2) { Surface = uint8(ESurface::Tarmac); }
+	// rail (the decades): the era's family of a tarmac road, where the kit has it (docs/art/asset-contract.md, "Roads"):
+	// tarred before 1950, a shared street of pale paving from 2030, a cycle street on main roads in town from 1990.
+	static TMap<FName, bool> Have;
+	const auto Kit = [](const TCHAR* Family)
+	{
+		const FName Id(*FString::Printf(TEXT("road_%s_straight"), Family));
+		bool* Known = Have.Find(Id);
+		return Known ? *Known : Have.Add(Id, FWbAssets::Get().Find(Id) != nullptr);
+	};
 	switch (ESurface(Surface))
 	{
 	case ESurface::Earth:
 	case ESurface::Gravel: return FName(TEXT("lane"));
 	case ESurface::Cobbles: return FName(TEXT("cobble"));
-	case ESurface::Tarmac: return FName(TEXT("tarmac"));
-	default: return FName(T.Class >= 3 ? TEXT("main") : TEXT("tarmac"));
+	case ESurface::Tarmac:
+		if (Year < 1950 && Kit(TEXT("tarred"))) { return FName(TEXT("tarred")); }
+		if (Year >= 2030 && T.Class == 2 && Kit(TEXT("shared"))) { return FName(TEXT("shared")); }
+		if (Year >= 1990 && T.Class == 3 && Kit(TEXT("cycle"))) { return FName(TEXT("cycle")); }
+		return FName(TEXT("tarmac"));
+	default:
+		if (T.Class >= 3) { return FName(Year >= 1990 && T.Class == 3 && Kit(TEXT("cycle")) ? TEXT("cycle") : TEXT("main")); }
+		if (Year < 1950 && Kit(TEXT("tarred"))) { return FName(TEXT("tarred")); }
+		if (Year >= 2030 && Kit(TEXT("shared"))) { return FName(TEXT("shared")); }
+		return FName(TEXT("tarmac"));
 	}
 }
 
@@ -181,8 +209,12 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 	FWbAssets& Assets = FWbAssets::Get();
 	TMap<FName, FWbRailBatch> Batches, Lamps;
 	LaidCount = MissingCount = 0;
+	LaidYear = Year;   // rail (the decades): the traffic's lanes follow the kit's widths
+	bLaidFromCore = Net.IsFromCore() && !bDecadePaves;
+	int32 Narrowed = 0, Trees = 0;
 	const FVector Origin = WbRail::Origin();
-	const TCHAR* Lamp = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960") : TEXT("prop_road_lamp_led");
+	const TCHAR* Lamp = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
+		: (Year >= 2030 && Assets.Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");   // rail (the decades): the 2040 lamp
 	const FWbAssetInfo* LampInfo = Assets.Find(FName(Lamp));
 	for (const FWbRoadTile& T : Net.Tiles())
 	{
@@ -202,11 +234,46 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		const FVector Up = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
 		static const FVector2D North[4] = { FVector2D(0, 1), FVector2D(-1, 0), FVector2D(0, -1), FVector2D(1, 0) };   // the module's +Y after its turns
 		const FWbRailFrame Frame = FWbRailFrame::Along(FVector(C.X, C.Y, Z) - Origin, FVector(North[Turns].X, North[Turns].Y, North[Turns].X * DzDx + North[Turns].Y * DzDy), Up);
+		// rail (the decades): a minor street's straight is narrower than its tile (Across): its cross-section scaled across,
+		// the tile's own ground (a verge, a front strip) showing either side. Junctions, curves and ends keep the kit's width.
+		const bool bStraight = Kind == FName(TEXT("straight"));
+		const double Width = bStraight ? Across(T, Surface) : 1.0;
 		FWbRailBatch& B = Batches.FindOrAdd(Id);
-		B.Transforms.Add(Frame.ToUE());
+		FTransform Xf = Frame.ToUE();
+		if (Width < 0.999) { Xf.SetScale3D(Xf.GetScale3D() * FVector(Width, 1.0, 1.0)); ++Narrowed; }
+		B.Transforms.Add(Xf);
 		const int32 At = B.Custom.AddUninitialized(WbWeather::NumFloats);
 		WbWeather::Fill(&B.Custom[At], 0.5f, 1.0f, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
 		++LaidCount;
+		// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
+		const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
+		if (Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
+		{
+			for (const TSharedPtr<FJsonValue>& V : *TreeSpots)
+			{
+				const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
+				if (P.Num() < 2) { continue; }
+				const FVector Spot = Frame.Point(FVector(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0)) + Origin;
+				const uint32 Seed = HashCombineFast(GetTypeHash(FIntPoint(FMath::RoundToInt32(Spot.X * 10.0), FMath::RoundToInt32(Spot.Y * 10.0))), 7u);
+				const FName TreeId((Seed & 1u) ? TEXT("tree_lime_a") : TEXT("tree_birch_a"));
+				const FWbAssetInfo* TreeInfo = Assets.Resolve(TreeId);
+				if (!TreeInfo) { continue; }
+				const double Scale = ((Seed & 1u) ? 0.42 : 0.55) + 0.1 * double((Seed >> 8) & 255u) / 255.0;
+				const FWbRailFrame TreeFrame = FWbRailFrame::Along(FVector(Spot.X, Spot.Y, GroundAt(Spot.X, Spot.Y)) - Origin, FVector(1, 0, 0), FVector::UpVector).AboutZ(double((Seed >> 16) & 1023u) / 1023.0 * UE_DOUBLE_TWO_PI);
+				const auto AddTreeMesh = [&](FName MeshId, const FVector& LocalAt)
+				{
+					FWbRailBatch& TB = Lamps.FindOrAdd(MeshId);
+					FTransform TXf = TreeFrame.Child(LocalAt * Scale).ToUE();
+					TXf.SetScale3D(TXf.GetScale3D() * Scale);
+					TB.Transforms.Add(TXf);
+					const int32 TAt = TB.Custom.AddUninitialized(WbWeather::NumFloats);
+					WbWeather::Fill(&TB.Custom[TAt], 0.5f, 1.0f, WbWeather::ForPlaced(*TreeInfo, Spot));
+				};
+				AddTreeMesh(TreeInfo->Id, FVector::ZeroVector);
+				for (const FWbAssetPart& Part : TreeInfo->Parts) { if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom")) { AddTreeMesh(Part.Mesh, Part.At); } }
+				++Trees;
+			}
+		}
 		// The era's lamps on every other street tile's furniture spots (not on a country lane).
 		const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
 		if (!LampInfo || Surface == FName(TEXT("lane")) || ((T.X + T.Y) & 1) != 0 || !Info->Sidecar.IsValid() || !Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots)) { continue; }
@@ -214,7 +281,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		{
 			const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
 			if (P.Num() < 3) { continue; }
-			const FVector Local(P[0]->AsNumber(), P[1]->AsNumber(), 0.0);
+			const FVector Local(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0);   // rail (the decades): on the narrowed footway
 			const FVector World = Frame.Point(Local) + Origin;
 			const double Ground = GroundAt(World.X, World.Y);
 			// The spot's turn (0: facing -Y, the road) on top of the module's.
@@ -227,5 +294,5 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 	}
 	Modules.Commit(Owner, Batches, WbWeather::NumFloats);
 	Furniture.Commit(Owner, Lamps, WbWeather::NumFloats);
-	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules laid for %d (%d tiles without their module yet), %d lamps"), LaidCount, Year, MissingCount, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules laid for %d (%d tiles without their module yet, %d straights narrowed to their street's width), %d lamps, %d street trees"), LaidCount, Year, MissingCount, Narrowed, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0, Trees);
 }

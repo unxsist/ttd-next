@@ -45,6 +45,8 @@ public:
 	 * lifted) and nothing else: only the flat weights round those tiles are worked out again.
 	 */
 	void UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1);
+	/** rail (the decades): the town's lawn round buildings again over a tile rectangle (and two tiles round it). */
+	void UpdateTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1) { MarkTownLawn(X0, Y0, X1, Y1); }
 
 	const FWbMapData& GetMap() const { return *Map; }
 	bool IsValid() const { return Map.IsValid(); }
@@ -89,4 +91,8 @@ private:
 	TArray<float> ShoreWaterZ; // DetailN^2, metres
 	TArray<float> FlatW;       // DetailN^2, 0..1
 	TArray<uint8> NearFormation;   // per tile: 1 when a tile within two tiles of it has a formation
+	// rail (the decades): per tile, 1 when it is a field, meadow or pasture with a building within two tiles: the town's
+	// ground, seen as mown lawn (until the core says what each yard is). Built with the masks, redone round changes.
+	TArray<uint8> TownLawn;
+	void MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1);
 };

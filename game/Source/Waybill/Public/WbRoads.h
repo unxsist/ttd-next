@@ -91,6 +91,15 @@ public:
 	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves = false);
 	/** The surface a tile shows in a year: the core's, or (until the core has roads) the decade's for its class. */
 	static FName SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore);
+	/**
+	 * rail (the decades): how much of the tile's width a straight of this road is paved (the kit's cross-section scaled
+	 * across; 1 = kerb to the tile's edges). Lanes and streets are narrower than the tile, so a strip of verge or front
+	 * grass shows either side (the road tile's own ground); main roads, shared streets and earth lanes keep the kit's width.
+	 */
+	static double Across(const FWbRoadTile& T, FName Family);
+	/** The year and the source of surfaces the kit was last laid for (the traffic's lanes follow it). */
+	static int32 LaidYear;
+	static bool bLaidFromCore;
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
 	static FName KindFor(uint8 Edges, int32& OutTurns);
 	int32 Laid() const { return LaidCount; }

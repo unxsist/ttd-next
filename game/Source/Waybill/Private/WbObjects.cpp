@@ -98,6 +98,16 @@ FWbPlacement AWbObjects::FromMapObject(const FWbMapObject& O)
 	// rail (the decades): the registry (content/objects.wbreg) still names an 1890s house as the stand-in of every era
 	// building; the type's own art is drawn as soon as it is imported.
 	if (!O.TypeId.IsNone() && O.TypeId != O.Asset && FWbAssets::Get().Resolve(O.TypeId)) { P.Asset = O.TypeId; }
+	// rail (the decades): a tower the registry has one kind of takes turns with its art's sister (tower_1965_point_a and
+	// _b): every other one by the object's seed, where the sister is imported with the same footprint.
+	const FString Id = P.Asset.ToString();
+	if ((O.Seed & 1u) && Id.StartsWith(TEXT("tower_")) && Id.EndsWith(TEXT("_a")))
+	{
+		const FName Sister(*(Id.LeftChop(1) + TEXT("b")));
+		const FWbAssetInfo* Mine = FWbAssets::Get().Find(P.Asset);
+		const FWbAssetInfo* Hers = FWbAssets::Get().Find(Sister);
+		if (Mine && Hers && Mine->FootprintTiles == Hers->FootprintTiles) { P.Asset = Sister; }
+	}
 	P.Pos = FVector(O.Pos.X, O.Pos.Y, -1e9);
 	P.Bearing = O.Bearing;
 	P.Scale = O.Scale;
@@ -190,8 +200,32 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	AWbLife* Life = AWbLife::Get(this);
 	int32 Alive = 0;
 
+	// rail (the decades): the fields' hedges, walls and fences stop where a block of flats, a tower or an office stands: none
+	// on its plot or the tile round it (the town's lawns there; until the core says what each yard is).
+	TSet<FIntPoint> BigPlots;
+	for (const FWbPlacement& B : Placements)
+	{
+		if (B.FootW == 0 || int32(B.FootW) * int32(B.FootH) < 4) { continue; }
+		const FString Id = B.Asset.ToString();
+		if (!(Id.StartsWith(TEXT("flats_")) || Id.StartsWith(TEXT("tower_")) || Id.StartsWith(TEXT("block_")) || Id.StartsWith(TEXT("office_")))) { continue; }
+		const bool bTurned = FMath::Abs(FMath::Fmod(double(B.Bearing) + 360.0, 180.0) - 90.0) < 45.0;
+		const int32 W = bTurned ? B.FootH : B.FootW, H = bTurned ? B.FootW : B.FootH;
+		const int32 TX0 = FMath::FloorToInt32(B.Pos.X / 8.0 - W * 0.5 + 0.5) - 1, TY0 = FMath::FloorToInt32(B.Pos.Y / 8.0 - H * 0.5 + 0.5) - 1;
+		for (int32 Y = TY0; Y < TY0 + H + 2; ++Y) { for (int32 X = TX0; X < TX0 + W + 2; ++X) { BigPlots.Add(FIntPoint(X, Y)); } }
+	}
+	int32 HedgesOff = 0;
 	for (const FWbPlacement& Given : Placements)
 	{
+		if (BigPlots.Num() > 0 && Given.FootW == 0)
+		{
+			const FString Id = Given.Asset.ToString();
+			if ((Id.StartsWith(TEXT("hedge_")) || Id.StartsWith(TEXT("prop_village_wall")) || Id.StartsWith(TEXT("prop_rail_fence")))
+				&& BigPlots.Contains(FIntPoint(FMath::FloorToInt32(Given.Pos.X / 8.0), FMath::FloorToInt32(Given.Pos.Y / 8.0))))
+			{
+				++HedgesOff;
+				continue;
+			}
+		}
 		// rail (the decades): a building whose art is not imported never leaves a hole: an imported building of its
 		// footprint stands in (the nearest in years), logged once.
 		FWbPlacement P = Given;
@@ -588,7 +622,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	TArray<FString> MissingList;
 	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }
 	MissingList.Sort();
-	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %d handed to the life system, %d on a foundation, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), Alive, Footings, (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %d handed to the life system, %d on a foundation, %d hedges and walls left off big buildings' plots, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), Alive, Footings, HedgesOff, (FPlatformTime::Seconds() - T0) * 1000.0);
 	if (MissingList.Num() > 0)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: objects without an asset yet (%s): %s"), bMarkers ? TEXT("drawn as markers") : TEXT("not drawn; -markers shows boxes"), *FString::Join(MissingList, TEXT(", ")));

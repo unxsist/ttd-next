@@ -70,6 +70,7 @@ struct WAYBILLCORE_API FWbMapData
 	TArray<uint8> GroundVar;    // W*H: bits 0-1 row direction (0 east-west, 1 north-south, 2 NE-SW, 3 NW-SE), 2-3 crop stage, 4-7 tone
 	TArray<int8> WaterLevel;    // W*H: surface level of a water tile, or NoWater
 	TArray<uint8> Flat;         // W*H: 1 = show exactly the tile plane (buildings, track, paving)
+	TArray<uint8> Building;     // rail (the decades): W*H, or empty: 1 = a building stands on the tile (blocked, no track, station or depot)
 	// rail (building): the formation of a tile that is built on (wb::Tile::formation, formation_level): 0 none,
 	// 1 level, 2..5 rising one level to the north, east, south, west; and its (low) level in metres. The land
 	// is drawn at the formation's height there, with banks and cuttings down or up to the ground (FWbLand).

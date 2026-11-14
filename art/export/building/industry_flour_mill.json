@@ -64,7 +64,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 53199480,
+ "bytes": 53201336,
  "problems": [
   "78403 triangles, over the 60000 guideline for 'building'"
  ],
@@ -75,10 +75,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 13.8,
-  "coverage": 0.389,
+  "coverage": 0.388,
   "area_m2": 2128.18,
   "borrowed_faces": 18876,
-  "seconds": 9.9,
+  "seconds": 6.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -91,10 +91,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.391,
-   0.051,
-   0.178,
-   0.444
+   0.369,
+   0.057,
+   0.182,
+   0.459
   ]
  },
  "footprint_m": [

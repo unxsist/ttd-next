@@ -36,7 +36,7 @@
    0.0
   ]
  },
- "tris": 135163,
+ "tris": 139533,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
@@ -63,9 +63,9 @@
  ],
  "vertex_color": true,
  "textures": 30,
- "bytes": 66766772,
+ "bytes": 67044708,
  "problems": [
-  "135163 triangles, over the 60000 guideline for 'building'"
+  "139533 triangles, over the 60000 guideline for 'building'"
  ],
  "notes": "The 1880 mill converted to lofts about 1995, on the same footprint and in the same place as industry_mill_1880_a: new dark grey aluminium windows in the old openings, steel and glass balconies hung on the front with plants and chairs, roof lights down the slate roof, the taking-in doors glazed with juliet balconies, the engine house glazed as a gym or cafe, the boiler house replaced by a glass entrance pavilion, the chimney kept and cleaned (no smoke anchor), the yard paved in slabs with planted beds and cycle stands. People: 60. Anchors: door (the pavilion), chimney_b (the lodge, now a cafe), door_tower. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -75,9 +75,9 @@
   "uv_index": 1,
   "px_per_m": 5.3,
   "coverage": 0.271,
-  "area_m2": 10012.34,
+  "area_m2": 10004.45,
   "borrowed_faces": 65962,
-  "seconds": 30.6,
+  "seconds": 7.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -92,8 +92,8 @@
   "mean": [
    0.303,
    0.053,
-   0.129,
-   0.395
+   0.127,
+   0.398
   ]
  },
  "footprint_m": [

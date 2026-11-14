@@ -572,3 +572,24 @@ the order tells the story: `loco_tender_a_01_gamecam.jpg`, `..._02_close.jpg`.
 
 Add a line per asset to `docs/ASSETS.md` under your area's heading: id, how it was made
 (scripted Blender, which GPT image textures or concepts), date.
+
+## The 2050 proof kit (night of 13 to 14 November 2026)
+
+A first look at the year 2050 in the same valley: one maglev line, its train, one station and a
+few buildings, built to the same photoreal bar as 1905 ("real and alive, never clean": in 2050
+that means concrete with rain streaks and lichen, dust on glass, worn paint on the walkways,
+plants growing on roofs and in the cracks, signs of fifteen years of use). Grounded engineering,
+nothing that looks like a spaceship or a toy. Every sidecar of this kit carries `"era": 2050`.
+
+| Id | Who | What |
+|---|---|---|
+| `guideway_beam_16m`, `guideway_beam_8m` | track artist | A straight elevated maglev guideway beam, 16 m and 8 m, along Y. z = 0 is the **running surface** at the beam's centre line (the line a train's origin rides on); the beam hangs below it. Origin at the middle of its length. `ground=False`. The engine bends the 16 m beam along a spline for curves of 400 m radius and more, so give it enough length segments (about every 1 m) and no detail that breaks when bent. |
+| `guideway_pylon` | track artist | One pylon whose head carries the beam ends at z = 0 of the beam. Origin **at the head** (the running surface above the pylon's axis), the shaft going down to z = -20 m; the engine buries what is not needed, so the foot (a pile cap, about 1 m) is a separate mesh `guideway_pylon_foot` with its origin on the ground. Pylons stand every 16 m. The default running height above the ground is **9.0 m**, so the line clears the 1905 railway, roads and houses. |
+| `guideway_station_a` | structures artist | An elevated station on the guideway: a straight run of 96 m (six 16 m beams' worth) with two side platforms or one island, canopy, lifts and stairs down to a concourse at ground level, the concourse's front facing -Y. Origin at the running surface on the track axis at the middle of the station (z = 0 there, platforms at the floor height of the train). Footprint and height in the sidecar. |
+| `maglev_car_a` (lead, nose to -Y), `maglev_car_b` (middle), `maglev_car_a_rear` or a note that the lead car turned 180 degrees serves as the rear | rolling stock artist | A passenger maglev of 2050, three to five cars of about 25 m. Origin at the middle of the car on the guideway centre line **at the running surface** (z = 0), so the car's body floats the levitation gap above it. Coupling planes at +/- length / 2 as for trains. Anchors: `door_l_*` / `door_r_*` at floor level, `light_head_*`, `light_tail_*`. Interior lit (`emit_` slots for the windows' glow at dusk). |
+| `building_2050_*` (three to five types) | village artist | Buildings of a compact 2050 town grown from the old one: terraces and small apartment blocks of four to six floors, timber, brick and concrete, roof gardens and solar, balconies with life on them. On whole tiles like every building (footprint in tiles, front to -Y), category `building`. |
+
+The rolling stock, track and building rules above apply in everything else (materials and slot
+prefixes, weathering masks through `wb.export_asset`, texel density, triangle budgets of their
+kind, review renders on a realistic ground from the game camera).
+

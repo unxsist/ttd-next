@@ -337,3 +337,40 @@ button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 
 /* ---------- &bg=RRGGBB: a flat background for comparing captures with the engine ---------- */
 .flat-bg #world .view, .flat-bg .live .img { display: none; }
+
+/* ---- New game: the two counties, each with a picture of its map ---- */
+.mapcards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mapcard { display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: transparent; border: 1px solid var(--line); border-radius: var(--r-ctl); outline: none; color: var(--text); transition: background var(--t-hover), border-color var(--t-hover); }
+.mapcard:hover { background: var(--hover); border-color: var(--line-strong); }
+.mapcard.is-on { background: var(--select); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.mapcard .t { font-size: var(--fs-body); font-weight: 600; } .mapcard .caption { line-height: 15px; color: var(--text-2); }
+.mapshot { position: relative; height: 150px; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--well); }
+.mapshot canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.seed-row { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: var(--r-ctl); background: var(--on-image); }
+.seed-row .caption { color: var(--on-image-text); } .seed-row .field { height: 22px; background: rgba(0, 0, 0, .35); }
+.newgame .year { font-size: var(--fs-head); }
+.newgame .sect > .field { width: 100%; }
+/* ---- Saved games ---- */
+.save-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; max-height: 420px; overflow: hidden auto; }
+.save-row { display: flex; align-items: center; gap: 12px; padding: 6px 10px 6px 6px; text-align: left; background: transparent; border: 0; border-radius: var(--r-ctl); outline: none; color: var(--text); transition: background var(--t-hover); }
+.save-row:hover { background: var(--hover); } .save-row:active { background: var(--press); }
+.save-row.is-on { background: var(--select); box-shadow: inset 2px 0 0 var(--accent); }
+.save-row .shot { width: 112px; height: 63px; }
+.save-row .t { font-size: var(--fs-title); font-weight: 600; } .save-row .caption { line-height: 16px; }
+.save-row .right { align-items: flex-end; } .save-row .t3 { color: var(--text-3); }
+.save-new { display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+.badge.quiet { color: var(--text-2); background: var(--raise); }
+/* ---- Credits ---- */
+.credits-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 16px; }
+.brand.small { padding: 0 0 14px; } .brand.small .i { --icon: 36px; } .brand.small .wordmark { font-size: 26px; line-height: 28px; }
+.credit p { margin: 4px 0 0; font-size: var(--fs-body); line-height: 19px; color: var(--text); }
+.credit .sect-head { padding: 0; height: auto; }
+.credits .legal { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); line-height: 16px; }
+/* ---- The main menu arrives: the column first, then its items one after another ---- */
+@keyframes menu-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+.mainmenu .brand, .mainmenu .tagline, .mainmenu .big-list > *, .mainmenu .ver { animation: menu-in 420ms var(--ease-out) both; }
+.mainmenu .tagline { animation-delay: 60ms; }
+.mainmenu .big-list > :nth-child(1) { animation-delay: 120ms; } .mainmenu .big-list > :nth-child(2) { animation-delay: 160ms; } .mainmenu .big-list > :nth-child(3) { animation-delay: 200ms; }
+.mainmenu .big-list > :nth-child(4) { animation-delay: 240ms; } .mainmenu .big-list > :nth-child(5) { animation-delay: 280ms; } .mainmenu .big-list > :nth-child(6) { animation-delay: 320ms; }
+.mainmenu .big-list > :nth-child(7) { animation-delay: 360ms; } .mainmenu .ver { animation-delay: 420ms; }
+.capture .mainmenu * { animation: none !important; }

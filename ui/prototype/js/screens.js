@@ -153,6 +153,7 @@
       ],
       audio: () => [Row("Everything", null, vol(80)), Row("Music", null, vol(70)), Row("Effects", "Trains, building, the interface.", vol(85)), Row("Ambience", "Towns, weather, birds.", vol(60))],
     };
+    if (!pages[tab]) tab = "display";
     const page = h(".set-page");
     const show = () => { clear(page); add(page, pages[tab]()); page.scrollTop = 0; };
     const nav = h(".set-nav", [["display", "Display", "monitor"], ["graphics", "Graphics", "eye"], ["interface", "Interface", "select"], ["controls", "Controls", "keyboard"], ["game", "Game", "settings"], ["audio", "Audio", "sound"]].map(([id, label, ic]) => {

@@ -7,6 +7,10 @@
 // Everything here runs on calendar time (the pace), not on economy months: a 1905 start played
 // to 2050 gives the same towns on every pace, only sooner.
 #include <algorithm>
+#ifdef WB_TOWNS_VERIFY
+#include <cstdio>
+#include <cstdlib>
+#endif
 #include <vector>
 
 #include "sim_internal.h"
@@ -101,8 +105,11 @@ struct StopPoint {
 };
 
 struct HouseInfo {
+    u32 object = kNoId;
     i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    u16 people = 0;
     u8 cls = 1;
+    bool alive = true;      // false once it is demolished (its slot in Land::info stays)
     bool keep = false;      // a survivor, the conservation core, or already a site
     bool outdated = false;  // its type is no longer built
     i32 age = 0;
@@ -117,9 +124,10 @@ struct Anchor {
 struct Land {
     i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0, w = 0;
     i32 r = 0;                 // the town's radius
-    std::vector<u32> house;    // per tile: index into Town::houses + 1, or 0
-    std::vector<u8> spot;      // per tile: PlotKind, or kSpotNoBuild / kSpotSite
-    std::vector<HouseInfo> info;
+    std::vector<u32> house;    // per tile: index into info + 1, or 0
+    std::vector<u8> spot;      // per tile: PlotKind (| kSpotPlanned), or kSpotStreet / kSpotNoBuild / kSpotSite
+    std::vector<u8> base_spot; // the same without the building sites
+    std::vector<HouseInfo> info; // the town's buildings (in no particular order; nothing depends on it)
     std::vector<StopPoint> stops;
     bool has_roads = false;
     mutable std::vector<Anchor> grow; // the plots on open land by a road (cached with the land)
@@ -164,6 +172,33 @@ u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
     return c;
 }
 
+// One of the town's buildings into its picture: where it stands and whether it could be replaced.
+void land_add_house(const World& w, const Town& t, Land& l, const House& h) {
+    const Map& m = w.map;
+    HouseInfo hi;
+    hi.object = h.object;
+    hi.people = h.population;
+    hi.keep = true;
+    const MapObject* o = m.objects.get(h.object);
+    if (o != nullptr) {
+        const ObjectType& ot = w.content->objects[o->type];
+        if (!building_rect(m, ot, *o, hi.x0, hi.y0, hi.x1, hi.y1)) {
+            hi.x0 = hi.x1 = m.tile_x(h.tile);
+            hi.y0 = hi.y1 = m.tile_y(h.tile);
+        }
+        hi.cls = type_class(ot);
+        hi.keep = ot.keep || (ot.flags & kObjBlocks) == 0 || max_of(abs_of(m.tile_x(h.tile) - t.cx), abs_of(m.tile_y(h.tile) - t.cy)) <= 3;
+        // About one building in six is liked and kept, whatever its age: every era leaves streets behind.
+        hi.keep = hi.keep || hash3(static_cast<u32>(w.seed), h.object, 0x11CEu) % 6 == 0;
+        hi.outdated = !ot.built_in(w.cal.year);
+        hi.age = h.built != 0 ? w.cal.year - h.built : 0;
+    }
+    l.info.push_back(hi);
+    if (o == nullptr || l.w == 0) return;
+    for (i32 y = max_of(hi.y0, l.y0); y <= min_of(hi.y1, l.y1); ++y)
+        for (i32 x = max_of(hi.x0, l.x0); x <= min_of(hi.x1, l.x1); ++x) l.house[l.at(x, y)] = static_cast<u32>(l.info.size());
+}
+
 Land town_land(const World& w, const Town& t, u32 town_id) {
     const Map& m = w.map;
     Land l;
@@ -201,34 +236,8 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
                 l.spot[l.at(x, y)] = b.kind == kReserveRingRoad ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
     }
     // Its buildings: where they stand and whether they could be replaced.
-    l.info.resize(t.houses.size());
-    for (std::size_t i = 0; i < t.houses.size(); ++i) {
-        const House& h = t.houses[i];
-        const MapObject* o = m.objects.get(h.object);
-        HouseInfo& hi = l.info[i];
-        hi.keep = true;
-        if (o == nullptr) continue;
-        const ObjectType& ot = w.content->objects[o->type];
-        if (!building_rect(m, ot, *o, hi.x0, hi.y0, hi.x1, hi.y1)) {
-            hi.x0 = hi.x1 = m.tile_x(h.tile);
-            hi.y0 = hi.y1 = m.tile_y(h.tile);
-        }
-        hi.cls = type_class(ot);
-        hi.keep = ot.keep || (ot.flags & kObjBlocks) == 0 || max_of(abs_of(m.tile_x(h.tile) - t.cx), abs_of(m.tile_y(h.tile) - t.cy)) <= 3;
-        // About one building in six is liked and kept, whatever its age: every era leaves streets behind.
-        hi.keep = hi.keep || hash3(static_cast<u32>(w.seed), h.object, 0x11CEu) % 6 == 0;
-        hi.outdated = !ot.built_in(w.cal.year);
-        hi.age = h.built != 0 ? w.cal.year - h.built : 0;
-        for (i32 y = max_of(hi.y0, l.y0); y <= min_of(hi.y1, l.y1); ++y)
-            for (i32 x = max_of(hi.x0, l.x0); x <= min_of(hi.x1, l.x1); ++x) l.house[l.at(x, y)] = static_cast<u32>(i + 1);
-    }
-    for (const Site& s : t.sites) {
-        for (i32 y = max_of<i32>(s.y0, l.y0); y <= min_of<i32>(s.y1, l.y1); ++y)
-            for (i32 x = max_of<i32>(s.x0, l.x0); x <= min_of<i32>(s.x1, l.x1); ++x) l.spot[l.at(x, y)] = kSpotSite;
-        for (const u32 old : s.old)
-            for (std::size_t i = 0; i < t.houses.size(); ++i)
-                if (t.houses[i].object == old) l.info[i].keep = true;
-    }
+    l.info.reserve(t.houses.size());
+    for (const House& h : t.houses) land_add_house(w, t, l, h);
     // The two tiles beyond the end of each street stay open, so that it can go on.
     for (i32 y = l.y0; y <= l.y1; ++y)
         for (i32 x = l.x0; x <= l.x1; ++x) {
@@ -242,6 +251,14 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
                 if (l.in(nx, ny) && l.spot[l.at(nx, ny)] < kSpotStreet) l.spot[l.at(nx, ny)] = kSpotStreet;
             }
         }
+    l.base_spot = l.spot;
+    for (const Site& s : t.sites) {
+        for (i32 y = max_of<i32>(s.y0, l.y0); y <= min_of<i32>(s.y1, l.y1); ++y)
+            for (i32 x = max_of<i32>(s.x0, l.x0); x <= min_of<i32>(s.x1, l.x1); ++x) l.spot[l.at(x, y)] = kSpotSite;
+        for (const u32 old : s.old)
+            for (HouseInfo& hi : l.info)
+                if (hi.object == old) hi.keep = true;
+    }
     for (i32 y = max_of(l.y0, t.cy - l.r); y <= min_of(l.y1, t.cy + l.r) && !l.has_roads; ++y)
         for (i32 x = max_of(l.x0, t.cx - l.r); x <= min_of(l.x1, t.cx + l.r) && !l.has_roads; ++x) l.has_roads = town_road_at(m.tile(x, y));
     (void)town_id;
@@ -289,6 +306,7 @@ struct TownLandCache {
         Land land;
     };
     std::vector<Entry> entries;
+    u32 seen = ~0u;          // the land revision the entries were last brought up to date with
     std::vector<u64> loose;  // (tile << 32) | object id of every loose object, sorted
     u32 loose_slots = ~0u;   // the object slots when it was made
     i32 loose_width = 0;
@@ -301,9 +319,58 @@ i32 land_radius(const Town& t) {
     return r;
 }
 
-const Land& town_land_cached(World& w, const Town& t, u32 tid) {
+TownLandCache& towns_cache_of(World& w) {
     if (w.towns_cache.p == nullptr) w.towns_cache.p = std::make_shared<TownLandCache>();
-    TownLandCache& c = *static_cast<TownLandCache*>(w.towns_cache.p.get());
+    return *static_cast<TownLandCache*>(w.towns_cache.p.get());
+}
+
+enum class Step : u8 { Grow, Densify, Renew, Decline };
+std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, Step step);
+
+#ifdef WB_TOWNS_VERIFY
+u64 g_verified = 0;
+u64 g_looks = 0;
+// Checks a kept picture against a fresh one (a build with -DWB_TOWNS_VERIFY): they must agree on
+// everything a step reads. The order of Land::info may differ; nothing depends on it.
+void verify_land(const World& w, const Town& t, u32 tid, const Land& kept) {
+    const Land fresh = town_land(w, t, tid);
+    bool ok = fresh.x0 == kept.x0 && fresh.y0 == kept.y0 && fresh.x1 == kept.x1 && fresh.y1 == kept.y1 && fresh.r == kept.r && fresh.spot == kept.spot &&
+              fresh.base_spot == kept.base_spot && fresh.has_roads == kept.has_roads;
+    for (std::size_t i = 0; ok && i < fresh.house.size(); ++i) {
+        const u32 a = fresh.house[i] == 0 ? kNoId : fresh.info[fresh.house[i] - 1].object;
+        const u32 b = kept.house[i] == 0 ? kNoId : kept.info[kept.house[i] - 1].object;
+        ok = a == b;
+    }
+    std::size_t alive = 0;
+    for (const HouseInfo& k : kept.info) {
+        if (!k.alive) continue;
+        ++alive;
+        bool found = false;
+        for (const HouseInfo& f : fresh.info)
+            if (f.object == k.object)
+                found = f.x0 == k.x0 && f.y0 == k.y0 && f.x1 == k.x1 && f.y1 == k.y1 && f.people == k.people && f.cls == k.cls && f.keep == k.keep &&
+                        f.outdated == k.outdated && f.age == k.age;
+        ok = ok && found;
+    }
+    ok = ok && alive == fresh.info.size();
+    if (ok && kept.grow_ready) {
+        std::vector<Anchor> g = anchors_for(w, t, fresh, Step::Grow);
+        ok = g.size() == kept.grow.size();
+        for (std::size_t i = 0; ok && i < g.size(); ++i) ok = g[i].key == kept.grow[i].key && g[i].x == kept.grow[i].x && g[i].y == kept.grow[i].y && g[i].e == kept.grow[i].e;
+    }
+    if (!ok) {
+        std::fprintf(stderr, "towns: the kept picture of %s differs from a fresh one (tick %u)\n", t.name.c_str(), w.tick);
+        std::abort();
+    }
+}
+#endif
+
+const Land& town_land_cached(World& w, const Town& t, u32 tid) {
+    TownLandCache& c = towns_cache_of(w);
+    if (c.seen != w.land_revision) { // the land changed by something else (a command): every picture goes
+        for (TownLandCache::Entry& x : c.entries) x.land_rev = ~0u;
+        c.seen = w.land_revision;
+    }
     TownLandCache::Entry* e = nullptr;
     for (TownLandCache::Entry& x : c.entries)
         if (x.town == tid) e = &x;
@@ -326,21 +393,95 @@ const Land& town_land_cached(World& w, const Town& t, u32 tid) {
         e->blocks = t.plan_blocks.size();
         e->reserves = t.plan_reserves.size();
     }
+#ifdef WB_TOWNS_VERIFY
+    else {
+        verify_land(w, t, tid, e->land);
+        ++g_verified;
+    }
+    ++g_looks;
+#endif
     town_stops(w, t, e->land.r + 8, e->land.stops);
     return e->land;
+}
+
+// The town's picture when it is up to date now (to be patched along with a change), else nullptr.
+TownLandCache::Entry* current_entry(World& w, u32 tid) {
+    TownLandCache& c = towns_cache_of(w);
+    if (c.seen != w.land_revision) return nullptr;
+    for (TownLandCache::Entry& e : c.entries)
+        if (e.town == tid && e.land_rev == w.land_revision && e.track_rev == w.track_revision && e.year == w.cal.year) return &e;
+    return nullptr;
+}
+
+bool anchor_in(const Anchor& a, i32 x0, i32 y0, i32 x1, i32 y1) { return a.x >= x0 && a.x <= x1 && a.y >= y0 && a.y <= y1; }
+
+// The towns changed the land: the revision moves on (the engine's snapshot follows it). Pictures
+// over the rectangle (and two tiles round it: street ends, road fronts) go stale, and the picture
+// of town `stale`; the picture of town `kept` stays, its caller has patched it. An empty
+// rectangle (x1 < x0) touches no tiles. `closed`: the tiles were only closed off (a new building
+// site), which other towns' pictures take in by dropping their plots there.
+void towns_changed(World& w, i32 x0, i32 y0, i32 x1, i32 y1, u32 stale, u32 kept, bool closed = false) {
+    TownLandCache& c = towns_cache_of(w);
+    const u32 before = w.land_revision;
+    ++w.land_revision;
+    if (c.seen != before) return; // out of step already: every picture goes at the next look
+    for (TownLandCache::Entry& e : c.entries) {
+        if (e.land_rev != before) continue;
+        const Land& l = e.land;
+        const bool hit = x1 >= x0 && !(x1 + 2 < l.x0 || x0 - 2 > l.x1 || y1 + 2 < l.y0 || y0 - 2 > l.y1);
+        if (e.town == stale && e.town != kept) continue; // stale
+        if (hit && e.town != kept) {
+            if (!closed) continue; // stale
+            const auto gone = [&](const Anchor& a) { return anchor_in(a, x0, y0, x1, y1); };
+            e.land.grow.erase(std::remove_if(e.land.grow.begin(), e.land.grow.end(), gone), e.land.grow.end());
+        }
+        e.land_rev = w.land_revision;
+    }
+    c.seen = w.land_revision;
+}
+
+// Patches: what start_site and the sites' stages change in the town's own picture.
+void patch_site_started(Land& l, i32 x0, i32 y0, i32 x1, i32 y1, const std::vector<u32>& olds) {
+    for (i32 y = max_of(y0, l.y0); y <= min_of(y1, l.y1); ++y)
+        for (i32 x = max_of(x0, l.x0); x <= min_of(x1, l.x1); ++x) l.spot[l.at(x, y)] = kSpotSite;
+    for (const u32 h : olds) l.info[h].keep = true;
+    const auto gone = [&](const Anchor& a) { return anchor_in(a, x0, y0, x1, y1); };
+    l.grow.erase(std::remove_if(l.grow.begin(), l.grow.end(), gone), l.grow.end());
+    for (std::vector<Anchor>& list : l.renewal) list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
+}
+
+void patch_demolished(Land& l, const std::vector<u32>& objects) {
+    for (std::size_t i = 0; i < l.info.size(); ++i) {
+        HouseInfo& hi = l.info[i];
+        if (!hi.alive || std::find(objects.begin(), objects.end(), hi.object) == objects.end()) continue;
+        hi.alive = false;
+        for (i32 y = max_of(hi.y0, l.y0); y <= min_of(hi.y1, l.y1); ++y)
+            for (i32 x = max_of(hi.x0, l.x0); x <= min_of(hi.x1, l.x1); ++x)
+                if (l.house[l.at(x, y)] == i + 1) l.house[l.at(x, y)] = 0;
+    }
+    if (!l.has_roads) l.grow_ready = false; // its growth goes by its buildings
+}
+
+void patch_completed(const World& w, const Town& t, Land& l, const Site& s, u32 object) {
+    for (i32 y = max_of<i32>(s.y0, l.y0); y <= min_of<i32>(s.y1, l.y1); ++y)
+        for (i32 x = max_of<i32>(s.x0, l.x0); x <= min_of<i32>(s.x1, l.x1); ++x) l.spot[l.at(x, y)] = l.base_spot[l.at(x, y)];
+    for (const House& h : t.houses)
+        if (h.object == object) land_add_house(w, t, l, h);
+    if (!l.has_roads) l.grow_ready = false;
 }
 
 // ---- Fitting a building -----------------------------------------------------------------
 struct Fit {
     i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    std::vector<u32> olds; // indices into Town::houses
+    std::vector<u32> olds;    // indices into Land::info
+    std::vector<u32> objects; // their map objects
     i32 old_people = 0;
     bool all_outdated = true;
 };
 
 // A building of type `ot` with its front on the road beyond edge `e` of tile (ax, ay), shifted
 // `o` tiles along the front. Tiles must be free land, or buildings it may replace (whole).
-bool try_fit(const World& w, const Town& t, const Land& l, const ObjectType& ot, i32 ax, i32 ay, int e, int o, bool renew, Fit& f) {
+bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay, int e, int o, bool renew, Fit& f) {
     const Map& m = w.map;
     const i32 W = ot.fp_w;
     const i32 D = ot.fp_h;
@@ -353,6 +494,7 @@ bool try_fit(const World& w, const Town& t, const Land& l, const ObjectType& ot,
     }
     if (!l.in(f.x0, f.y0) || !l.in(f.x1, f.y1)) return false;
     f.olds.clear();
+    f.objects.clear();
     f.old_people = 0;
     f.all_outdated = true;
     i32 lo = kMaxHeight;
@@ -377,7 +519,8 @@ bool try_fit(const World& w, const Town& t, const Land& l, const ObjectType& ot,
                 const Tile& tile = m.tile(x, y);
                 if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile)) return false;
                 f.olds.push_back(h);
-                f.old_people += t.houses[h].population;
+                f.objects.push_back(hi2.object);
+                f.old_people += hi2.people;
                 f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= 50;
             } else if (!town_free_tile(m.tile(x, y))) {
                 return false;
@@ -470,6 +613,8 @@ std::vector<u32> loose_objects_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1) {
 void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
     Map& m = w.map;
     Town& t = w.towns.at(slot);
+    const u32 tid = w.towns.id_at(slot);
+    TownLandCache::Entry* kept = current_entry(w, tid);
     Site s;
     s.id = t.next_site++;
     s.type = type;
@@ -478,7 +623,7 @@ void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
     s.y0 = static_cast<i16>(f.y0);
     s.x1 = static_cast<i16>(f.x1);
     s.y1 = static_cast<i16>(f.y1);
-    for (const u32 h : f.olds) s.old.push_back(t.houses[h].object);
+    s.old = f.objects;
     s.people = type != kSiteNoType ? w.content->objects[type].population : 0;
     enter_stage(w, s, s.old.empty() ? kSiteCleared : kSiteScaffold);
     // The ground is cleared of trees and loose things, and closed off.
@@ -492,7 +637,11 @@ void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
     for (const u32 id : loose_objects_in(w, f.x0, f.y0, f.x1, f.y1)) m.objects.destroy(id);
     world_event(w, EventType::SiteStarted, w.towns.id_at(slot), s.id, type, static_cast<u32>(s.old.size()));
     t.sites.push_back(std::move(s));
-    ++w.land_revision;
+    if (kept != nullptr) {
+        patch_site_started(kept->land, f.x0, f.y0, f.x1, f.y1, f.olds);
+        kept->sites = t.sites.size();
+    }
+    towns_changed(w, f.x0, f.y0, f.x1, f.y1, kept == nullptr ? tid : kNoId, kept != nullptr ? tid : kNoId, true);
 }
 
 void remove_building(World& w, u32 object_id) {
@@ -502,7 +651,7 @@ void remove_building(World& w, u32 object_id) {
 }
 
 // A site's stage is over: the next one, or the new building.
-bool advance_site(World& w, u32 slot, std::size_t index) {
+bool advance_site(World& w, u32 slot, std::size_t index, u32* built = nullptr) {
     Map& m = w.map;
     Town& t = w.towns.at(slot);
     Site& s = t.sites[index];
@@ -529,6 +678,7 @@ bool advance_site(World& w, u32 slot, std::size_t index) {
         o.y_mm = (s.y0 + s.y1 + 1) * kHalfTileMm;
         o.variant = hash3(static_cast<u32>(w.seed), w.towns.id_at(slot), s.id);
         const u32 id = m.objects.create(o);
+        if (built != nullptr) *built = id;
         House h;
         h.object = id;
         h.tile = m.tile_index(s.x0, s.y0);
@@ -550,7 +700,7 @@ bool advance_site(World& w, u32 slot, std::size_t index) {
 }
 
 // ---- Steps ----------------------------------------------------------------------------
-enum class Step : u8 { Grow, Densify, Renew, Decline };
+
 
 
 // Tiles on a road (or, in a town without roads, beside its buildings), of the kind the step wants.
@@ -600,7 +750,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
     out.clear();
     l.renewal_sig[slot] = sig;
     for (const HouseInfo& hi : l.info) {
-        if (hi.keep || hi.age < 25) continue;
+        if (!hi.alive || hi.keep || hi.age < 25) continue;
         for (i32 y = max_of(hi.y0, max_of(l.y0, t.cy - r)); y <= min_of(hi.y1, min_of(l.y1, t.cy + r)); ++y)
             for (i32 x = max_of(hi.x0, max_of(l.x0, t.cx - r)); x <= min_of(hi.x1, min_of(l.x1, t.cx + r)); ++x) {
                 const std::size_t i = l.at(x, y);
@@ -687,7 +837,7 @@ bool town_step(World& w, u32 slot, Step step) {
                 for (int o = 0; o < ot.fp_w; ++o) {
                     const int off = static_cast<int>((tk / 7 + static_cast<u32>(o)) % ot.fp_w);
                     Fit f;
-                    if (!try_fit(w, t, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f)) continue;
+                    if (!try_fit(w, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f)) continue;
                     const i32 people = ot.population;
                     if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4)) continue;
                     if (step == Step::Renew && (!f.all_outdated || people * 4 < f.old_people * 3)) continue;
@@ -709,6 +859,7 @@ bool town_step(World& w, u32 slot, Step step) {
             f.x1 = hi.x1;
             f.y1 = hi.y1;
             f.olds.push_back(h);
+            f.objects.push_back(hi.object);
             start_site(w, slot, f, kSiteNoType, 0);
             return true;
         }
@@ -783,7 +934,8 @@ bool extend_street(World& w, u32 slot) {
     Tile& ft = m.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
     world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
-    ++w.land_revision;
+    towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
+                  kNoId);
     return true;
 }
 
@@ -833,9 +985,11 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         --budget;
         changed = true;
         world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+        towns_changed(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1, kNoId, kNoId); // the road and its neighbours' edges
     }
     if (!clear.empty()) {
-        std::sort(clear.begin(), clear.end());
+        // In the order of their map objects (the picture's own order is no order).
+        std::sort(clear.begin(), clear.end(), [&](u32 a, u32 b) { return l.info[a].object < l.info[b].object; });
         clear.erase(std::unique(clear.begin(), clear.end()), clear.end());
         std::vector<Fit> fits;
         for (const u32 h : clear) {
@@ -846,11 +1000,11 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
             f.x1 = hi.x1;
             f.y1 = hi.y1;
             f.olds.push_back(h);
+            f.objects.push_back(hi.object);
             fits.push_back(f);
         }
         for (const Fit& f : fits) start_site(w, slot, f, kSiteNoType, 0);
     }
-    if (changed) ++w.land_revision;
     return changed;
 }
 
@@ -881,7 +1035,7 @@ void pave_roads(World& w, u32 slot) {
         Tile& tile = m.tile_at(due[i].tile);
         tile.road = make_road(road_class(tile.road), road_edges(tile.road), due[i].surface);
     }
-    ++w.land_revision;
+    towns_changed(w, 0, 0, -1, -1, kNoId, kNoId); // surfaces: no picture shows them
 }
 
 // Once a year: the roads out in the country, all at once (nobody watches them change).
@@ -896,7 +1050,7 @@ void pave_country(World& w) {
         tile.road = make_road(road_class(tile.road), road_edges(tile.road), want);
         changed = true;
     }
-    if (changed) ++w.land_revision;
+    if (changed) towns_changed(w, 0, 0, -1, -1, kNoId, kNoId);
 }
 
 // The first time the calendar reaches a town: where it starts from, and the years of the
@@ -1010,11 +1164,33 @@ void towns_step(World& w) {
                 ++i;
                 continue;
             }
-            const bool done = advance_site(w, s, i);
+            const u32 tid = w.towns.id_at(s);
+            const Site was = t.sites[i];
+            TownLandCache::Entry* kept = current_entry(w, tid);
+            u32 built = kNoId;
+            const bool done = advance_site(w, s, i, &built);
             Town& tt = w.towns.at(s);
             if (done) tt.sites.erase(tt.sites.begin() + static_cast<std::ptrdiff_t>(i));
             else ++i;
-            ++w.land_revision;
+            // What changed in the towns' pictures of their land.
+            if (was.stage == kSiteScaffold) { // the old buildings came down (their tiles stay closed)
+                if (kept != nullptr) {
+                    patch_demolished(kept->land, was.old);
+                    kept->houses = tt.houses.size();
+                }
+                towns_changed(w, 0, 0, -1, -1, kNoId, kept != nullptr ? tid : kNoId);
+            } else if (was.stage == kSiteFrame) { // the new building stands
+                if (kept != nullptr) {
+                    patch_completed(w, tt, kept->land, was, built);
+                    kept->houses = tt.houses.size();
+                    kept->sites = tt.sites.size();
+                }
+                towns_changed(w, 0, 0, -1, -1, kNoId, kept != nullptr ? tid : kNoId);
+            } else if (done) { // cleared and left: the land opens again
+                towns_changed(w, was.x0, was.y0, was.x1, was.y1, tid, kNoId);
+            } else {
+                towns_changed(w, 0, 0, -1, -1, kNoId, kNoId);
+            }
         }
         Town& t2 = w.towns.at(s);
         if (t2.steps_left == 0) continue;
@@ -1072,6 +1248,7 @@ void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
     w.cal.den = den0;
     w.cal.frozen = frozen0;
     ++w.land_revision;
+    w.towns_cache.p.reset(); // the pictures were of the fast calendar's run
 }
 
 } // namespace wb

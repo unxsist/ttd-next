@@ -67,6 +67,10 @@ SLOTS = {
                           cover_scale=0.78),
     "m_timber_new": dict(tex="timber", world="timber_weathered", tile=2.0, rough=(0.85, -0.06, 0.03), flat=srgb("#9A8262"), normal=0.5, mean="#978365", sat=0.8, colflat=0.5,
                          cover_scale=0.78),   # replaced boards and glulam: larch that has not gone grey yet
+    # the eras (eras.py): white concrete of The Quiet, white render of the 1930s
+    "m_stone_concrete_white": dict(tex="concrete_2050", tile=2.4, rough=(0.84, -0.05, 0.03), flat=srgb("#C9C6BE"), normal=0.3, mean="#C4C1B8", sat=0.35),
+    "m_plaster_white": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#D2CFC6"), normal=0.12, mean="#CFCBC0", sat=0.3),
+    "emit_sodium": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.5, 0.12), emit=3.0),      # low-pressure sodium lamps in the stair towers of the 1960s
     "m_sedum": dict(tex="sedum_2050", tile=3.0, rough=(0.95, -0.02, 0.02), flat=srgb("#66703F"), normal=0.6),
     "m_solar": dict(tex="solar_2050", tile=0.66, rough=0.22, flat=srgb("#171A22"), raw=True),
     "m_paving_gravel": dict(tex="cobble", world="ballast_fine", tile=1.5, rough=(0.92, -0.04, 0.03), flat=srgb("#8A8378"), normal=1.0),

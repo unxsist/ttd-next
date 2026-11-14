@@ -127,3 +127,77 @@ ASSETS["building_2050_infill_a"] = dict(
     cam={"far": dict(target=(0, 0, 4.0)), "near": dict(shot=(45.0, 85.0, 2.0, 30.0), target=(0, -1.0, 4.5))},
     notes="People living here: 4 (one family). A narrow infill house on one tile, made to stand between two 1905 cottages: brick foot, two floors of larch, a monopitch "
           "zinc roof high at the street falling to the back with six panels, a balcony over the door, a window box, a heat pump at the side. Anchor: door." + _T)
+
+
+# ---------------------------------------------------------------- houses and flats across the eras (docs/art/eras.md, section 7)
+import eras  # noqa: E402
+
+_E = (" Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope "
+      "(the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; "
+      "some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.")
+
+
+def _era(eid, build, fp, fpm, era, people, floors, notes, strict=True, cam=None, age=None):
+    ASSETS[eid] = dict(build=build, category="building", footprint=fp, footprint_m=fpm, strict=strict, extra=dict(era=era, population=people, floors=floors),
+                       cam=cam or {}, notes=f"People living here: {people}. " + notes + _E)
+
+
+_era("house_1890_terrace_a", lambda: eras.build_terrace_1890("a"), [1, 2], [8.0, 15.0], 1890, 10, 2,
+     "Brick and Steam: two houses of a long town terrace on one tile, 8 m wide and 16 deep: sooty red brick with stone dressings, slate, three rows of "
+     "chimney pots, canted bays, front yards behind dwarf walls and iron railings; behind, each house's two-storey outrigger under a lean-to, a yard with "
+     "its privy and coal store, a gate to the back alley, a dustbin, a tin bath, the wash on a line. The side walls at x = +/-4 are party walls on the "
+     "tile edge (blank): place tiles side by side to make a street (exported strict=False for that).", strict=False)
+_era("house_1890_terrace_b", lambda: eras.build_terrace_1890("b", seed=1891), [1, 2], [8.0, 14.0], 1890, 10, 2,
+     "Brick and Steam: two plain two-up two-down houses of the works streets, doors and whitened steps straight onto the pavement, darker sooted brick, "
+     "single-storey sculleries and yards with privies behind. Party walls at x = +/-4 as the terrace above (strict=False).", strict=False)
+_era("house_1930_semi_a", lambda: eras.build_semi_1930("a"), [2, 2], [15.0, 15.0], 1930, 8, 2,
+     "Deco and Wire: a pair of semis under one hipped red tile roof, two-storey canted bays, pebbledash over a red brick ground floor, casements, a "
+     "shared chimney stack; low brick front walls with gates and paths, concrete wheel strips of a drive, sheds, a washing line and a close-boarded fence "
+     "in the back gardens.")
+_era("tower_1965_point_a", lambda: eras.build_point(1965), [3, 3], [23.0, 23.0], 1965, 160, 20,
+     "Concrete and Sodium, the signature: a point block of twenty storeys in precast concrete panels in banded shades, balcony stacks on three faces "
+     "with washing and prams, the stair and lift tower on the north with sodium lamps on its landings (emit_sodium: on at dusk), lift motor room, tank "
+     "room and TV aerials on the flat roof, an entrance canopy, a bin store and rotary dryers on the lawn. Stands in grass: the map gives it lawn round "
+     "it. Anchor: door.", cam={"far": dict(shot=(260.0, 85.0, 2.4, 40.0), target=(0, 0, 25.0)), "near": dict(shot=(110.0, 85.0, 2.0, 32.0), target=(0, -6.0, 18.0))})
+_era("tower_1965_point_a_clad", eras.build_point_clad, [3, 3], [23.0, 23.0], 1995, 160, 20,
+     "Contemporary: the same point block as tower_1965_point_a after its 1990s overcladding: terracotta, cream and blue panels, white windows, balconies "
+     "glazed in, satellite dishes, a curved metal crown over the roof, phone masts, a glass entrance canopy, a CCTV pole, a bike stand. Same footprint "
+     "and pivots as the 1965 tower, so the town can swap one for the other in place. Anchor: door.",
+     cam={"far": dict(shot=(260.0, 85.0, 2.4, 40.0), target=(0, 0, 25.0)), "near": dict(shot=(110.0, 85.0, 2.0, 32.0), target=(0, -6.0, 18.0))})
+_era("flats_1960_slab_a", lambda: eras.build_slab(1960), [8, 2], [63.0, 15.0], 1960, 200, 10,
+     "Concrete and Sodium: a deck-access slab of ten storeys, 62 m long, in precast panels: an access deck on every floor along the street side with "
+     "front doors, kitchen windows and what people leave outside, two stair and lift towers glazed at the landings (sodium-lit, emit_sodium), a passage "
+     "through the ground floor, stores behind painted doors, drying balconies on the back, tank room and aerials on the roof. Anchors: door, door_b "
+     "(the two stair towers).", cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 12.0)), "near": dict(shot=(120.0, 85.0, 2.0, 32.0), target=(-12.0, -6.0, 12.0))})
+_era("tower_2045_timber_a", lambda: eras.build_tower_timber(2045), [3, 3], [23.0, 23.0], 2045, 250, 28,
+     "The Quiet, the signature: a timber-hybrid tower of 28 storeys: white concrete slab edges and piers, larch fins and panels (silvered low down, "
+     "honey high up), floor-to-ceiling glass, planted balconies that wind up the corners floor by floor, a double-height glazed lobby and cafe under a "
+     "timber canopy, a roof garden under a solar pergola, the window-cleaning crane. Anchor: door.",
+     cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 25.0))})
+_era("block_2040_court_a", lambda: eras.build_court(2040), [6, 6], [47.0, 47.0], 2040, 300, 7,
+     "The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, "
+     "workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof "
+     "terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map "
+     "should plant real trees in the court.", cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 10.0)), "near": dict(shot=(120.0, 85.0, 2.0, 35.0), target=(0, 0, 8.0))})
+_era("house_1930_semi_b", eras.build_semi_1930_b, [2, 2], [15.0, 15.0], 1930, 8, 2,
+     "Deco and Wire: the semi pair in red brick throughout, a gabled dormer rendered white over each bay, the same gardens as semi A.")
+_era("flats_1935_deco_a", lambda: eras.build_deco_flats(1935), [4, 2], [31.0, 15.0], 1935, 32, 4,
+     "Deco and Wire: a four-storey deco block in white render: green-painted steel windows in horizontal bands, balconies wrapping both front corners on "
+     "curved parapets, speed lines under the parapet, a stair tower with a tall glazed strip rising as a fin over the flat roof. Anchor: door.")
+_era("house_1960_estate_a", lambda: eras.build_estate_1960(1960), [3, 2], [23.0, 15.0], 1960, 14, 2,
+     "Concrete and Sodium: a council terrace of four in buff brick under a shallow concrete tile roof, big windows with coloured panels under the upper "
+     "ones, flat canopies over the doors, open-plan front lawns with paths, sheds, fences and washing behind.")
+_era("house_1995_a", lambda: eras.build_house_1995(1995), [2, 2], [15.0, 15.0], 1995, 4, 2,
+     "Contemporary: a brick detached house with a brown concrete tile roof, white windows, a porch canopy, an attached garage with an up-and-over door, a "
+     "block-paved drive, wheelie bins, a dish, a fenced back garden with a table and a furled parasol.")
+_era("flats_1995_a", lambda: eras.build_flats_1995(1996), [4, 2], [31.0, 15.0], 1995, 40, 5,
+     "Contemporary: a postmodern block of five storeys: buff brick below, cream render and blue panels above, white windows, steel balconies with glass "
+     "fronts and dishes, a glazed stair tower, a curved metal roof over the whole, a bike shelter and bins on a block-paved forecourt. Anchor: door.")
+_era("house_2040_row_a", lambda: eras.build_row_2040(2041), [3, 2], [19.0, 15.0], 2041, 10, 3,
+     "The Quiet: three townhouses of three storeys, each its own (larch, brick, silvered larch), white slab edges, floor-to-ceiling glass, a balcony each, "
+     "roof terraces with solar panels behind, front gardens with planters, bikes and a green-roofed bin store. The end walls are clad: it stands alone or "
+     "in a row with a gap.")
+_era("tower_2045_white_a", lambda: eras.build_tower_white(2046), [4, 4], [31.0, 31.0], 2046, 400, 42,
+     "The Quiet, the landmark by the station: 42 storeys of white concrete and glass, a white frame, two planted sky gardens, a crown of white fins over "
+     "the plant floor, a tall lobby with cafe tables and bikes in front. Anchor: door.",
+     cam={"far": dict(shot=(480.0, 85.0, 2.4, 40.0), target=(0, 0, 60.0)), "near": dict(shot=(200.0, 85.0, 2.0, 32.0), target=(0, -8.0, 40.0))})

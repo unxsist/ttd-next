@@ -315,8 +315,8 @@ def build_house(seed=0, **params):
                 _timber(g, sh_g, wall, zf + 0.25, None, rng, tm, [o for o in sh_g.openings if o["wall"] == wall], gable=False, z_plate=z1 - 0.02)
 
     # ------------------------------------------------------------ bay and porch
-    if P["bay"]:
-        _bay(g, P["bay"], y0, zf, z1, two, rng, trim, stone, win_col, sty)
+    for b_ in (P["bay"] if isinstance(P["bay"], (list, tuple)) else ([P["bay"]] if P["bay"] else [])):
+        _bay(g, b_, y0, zf, z1, two, rng, trim, stone, win_col, sty)
     if P["porch"]:
         _porch(g, P["porch"], y0, zf, rng, trim, sty)
 

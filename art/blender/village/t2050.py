@@ -109,7 +109,7 @@ FLOORS_IN = [mats.srgb(h) for h in ("#8A6A4A", "#A88A66", "#6E5A48", "#9C9A94", 
 STUFF_IN = [mats.srgb(h) for h in ("#3E4448", "#5A4A3C", "#6E6A62", "#2E3A44", "#7A5A44", "#4A5A4A", "#8A8478", "#B8A88C")]
 
 
-def room_behind(g, w, h, rng, y_glass, floor_dz=-0.9, lit=False, depth=2.7, room_w=(9.0, 9.0)):
+def room_behind(g, w, h, rng, y_glass, floor_dz=-0.9, lit=False, depth=2.7, room_w=(9.0, 9.0), furniture=True, wall=None):
     """The room behind a window, in the window's frame (x along the wall, y into the building, z from the window's foot):
     floor, back and side walls, ceiling, a piece of furniture against the back wall and a picture. Daylight comes in by the
     window; a lit room's ceiling glows warm (emit_room). Every face looks into the room."""
@@ -117,13 +117,15 @@ def room_behind(g, w, h, rng, y_glass, floor_dz=-0.9, lit=False, depth=2.7, room
     WL, WR = min(W, room_w[0]), min(W, room_w[1])          # never wider than the building on either side
     y1, y2 = y_glass, y_glass + depth
     fz, cz = floor_dz, h + rng.uniform(0.25, 0.4)
-    wc = np.array(rng.choice(WALLS_IN)) * 0.85
+    wc = np.array(wall if wall is not None else rng.choice(WALLS_IN)) * 0.85
     fc = np.array(rng.choice(FLOORS_IN))
     g.add([(-WL, y1, fz), (WR, y1, fz), (WR, y2, fz), (-WL, y2, fz)], [(0, 1, 2, 3)], "nosnow_interior", fc)
     g.add([(-WL, y2, fz), (WR, y2, fz), (WR, y2, cz), (-WL, y2, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc)
     g.add([(-WL, y1, fz), (-WL, y2, fz), (-WL, y2, cz), (-WL, y1, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc * 0.92)
     g.add([(WR, y2, fz), (WR, y1, fz), (WR, y1, cz), (WR, y2, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc * 0.92)
     g.add([(-WL, y2, cz), (WR, y2, cz), (WR, y1, cz), (-WL, y1, cz)], [(0, 1, 2, 3)], "emit_room" if lit else "nosnow_interior", (1.0, 1.0, 1.0) if lit else wc * 1.05)
+    if not furniture:
+        return
     # against the back wall: a sofa, a sideboard or shelves; a picture or a mirror above it
     k = rng.random()
     x = rng.uniform(-WL + 0.9, WR - 0.9) if WL + WR > 2.0 else (WR - WL) / 2

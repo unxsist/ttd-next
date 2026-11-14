@@ -713,7 +713,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			}
 			else
 			{
-				if (Map.has_tile(Tile.X, Tile.Y) && (Map.tile(Tile.X, Tile.Y).track & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
+				// Along the track that is there, or the guideway over it (rail, the decades: a station up on the guideway).
+				if (Map.has_tile(Tile.X, Tile.Y) && ((Map.tile(Tile.X, Tile.Y).track | Map.tile(Tile.X, Tile.Y).guide) & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
 				if (State.bBendLate) { Axis = Axis == wb::kAxisNS ? wb::kAxisEW : wb::kAxisNS; }   // B turns it a quarter
 				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
 			}

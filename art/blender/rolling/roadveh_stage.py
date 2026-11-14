@@ -435,9 +435,12 @@ def main():
     if "near" in shots:
         shoot("near", "near", 228.0, (0.5, 4.0, 1.0), allobjs)
     if "close" in shots:            # each vehicle alone at the far end of the street, so nothing stands in the way
-        for _, objs, _, _ in focus:
+        def drop(objs):            # delete, not hide: every close-up loads another weathered vehicle (memory)
             for o in objs:
-                o.hide_render = True
+                if o.name in bpy.data.objects:
+                    bpy.data.objects.remove(o, do_unlink=True)
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+        drop([o for f in focus for o in f[1]])
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
         for k, (vid, x, y, yaw, tint) in enumerate(cast):
@@ -450,8 +453,7 @@ def main():
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
                 wb.gamecam(objs, wb.out("roadveh", f"{vid}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
-            for o in objs:
-                o.hide_render = True
+            drop(objs)
     print("ROADVEH_STAGE done")
 
 

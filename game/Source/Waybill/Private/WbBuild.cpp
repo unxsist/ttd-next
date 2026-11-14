@@ -662,6 +662,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Options.bend_late = State.bBendLate;
 			Options.profile = State.bStayLevel ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
 			Options.rail = State.bGuideway ? wb::kRailMaglev : wb::kRailPlain;   // rail (the decades)
+			Options.elevated = State.bGuideway;   // the guideway on pylons, about 9 m up (docs/core/api.md 17.8)
 			wb::tool::Node From, Reached = Node;
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
@@ -923,7 +924,19 @@ void AWbBuild::BuildGhost()
 			const FVector Dir = (B - A).GetSafeNormal();
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
 			const FVector Up(0, 0, 1);
-			if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
+			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
+			{
+				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the
+				// ground where the plan stands one (bridge_kind 1).
+				Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);
+				if (Item.bridge_kind == 1)
+				{
+					const FVector Mid = (A + B) * 0.5;
+					const double Foot = GroundAt(Mid.X, Mid.Y);
+					if (Mid.Z - 1.94 - Foot > 0.5) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 1.94), 1.6, 1.2, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+				}
+			}
+			else if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
 			{
 				// A deck, and under every other tile a pier down to the land or the water.
 				Box(A - Up * 0.2, B - Up * 0.2, 4.6, 0.4, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);

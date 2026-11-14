@@ -530,19 +530,20 @@ void AWbGroundCover::Tick(float DeltaTime)
 	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
 	if (bStream && Terrain)
 	{
-		// >>> rail (the decades): where the camera looks (its ray down to the land), and how far round that the cover
-		// is grown: about two and a half times the camera's distance, at least cover.stream_min_m; let go 30 % further.
-		const FVector Fwd = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation() + PC->PlayerCameraManager->GetCameraRotation().Vector() * 100.0) - Cam;
-		const double GroundZ = Terrain->HeightAt(Cam.X, Cam.Y);
-		const double Down = FMath::Max(-Fwd.Z, 0.05);
-		const double Reach = FMath::Min((Cam.Z - GroundZ) / Down, 6000.0);
-		const FVector2D Look = FVector2D(Cam.X, Cam.Y) + FVector2D(Fwd.X, Fwd.Y) * Reach;
-		const double Range = FMath::Max(double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 450.0f)), FWbTune::Get().F(TEXT("cover.stream_k"), 2.6f) * FMath::Max(Reach, 1.0));
+		// >>> rail (the decades): the cover is grown only where it can be seen: within the distance from the camera at which
+		// the tall grass still covers a pixel (its MaxPx at this view's metres per pixel; cover.stream_px overrides), the box
+		// of a chunk measured as the drawing below measures it; let go 30 % further. Nothing beyond would ever be drawn.
+		const double StreamPx = FWbTune::Get().F(TEXT("cover.stream_px"), Plants[TallGrass].MaxPx);
+		const double Range = FMath::Clamp(StreamPx / FMath::Max(PxPerM, 1e-7), double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 150.0f)), double(FWbTune::Get().F(TEXT("cover.stream_max_m"), 2000.0f)));
+		const FVector2D Look(Cam.X, Cam.Y);
 		TArray<int32> Want;
 		for (int32 C = 0; C < Chunks.Num(); ++C)
 		{
 			FChunk& Chunk = Chunks[C];
-			const double D = FVector2D::Distance(Chunk.Origin + FVector2D(ChunkSize * 0.5, ChunkSize * 0.5), Look);
+			const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
+			const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
+			const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);
+			const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
 			if (!Chunk.bGrown && D < Range && !Queued.Contains(C)) { Want.Add(C); }
 			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
 		}

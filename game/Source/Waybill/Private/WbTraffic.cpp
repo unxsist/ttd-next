@@ -1,4 +1,6 @@
 #include "WbTraffic.h"
+
+#include "WbRailSim.h"   // the core's road busy-ness, through the core module
 #include "WbAssets.h"
 #include "WbCommon.h"
 #include "WbWeather.h"
@@ -54,14 +56,15 @@ void FWbTraffic::BuildKinds()
 		Kinds.Add(Kind);
 	};
 	Kinds.Reset();
-	K(TEXT("car_1905_a"), 3.6, 1.6, 1.8, 1900, 1925, 3.0f, 32.0, false, FLinearColor(0.35f, 0.12f, 0.10f));
-	K(TEXT("lorry_1905_steam_a"), 5.6, 2.1, 2.9, 1900, 1932, 1.0f, 16.0, true, FLinearColor(0.20f, 0.26f, 0.18f));
-	K(TEXT("bus_1905_a"), 6.6, 2.2, 4.0, 1905, 1928, 1.0f, 20.0, true, FLinearColor(0.45f, 0.10f, 0.08f));
-	K(TEXT("car_1930_a"), 3.9, 1.6, 1.6, 1925, 1955, 3.0f, 60.0, false, FLinearColor(0.08f, 0.08f, 0.10f));
-	K(TEXT("car_1930_b"), 4.3, 1.7, 1.6, 1928, 1958, 2.0f, 70.0, false, FLinearColor(0.12f, 0.18f, 0.28f));
-	K(TEXT("van_1930_a"), 4.4, 1.8, 2.2, 1925, 1958, 1.0f, 55.0, true, FLinearColor(0.30f, 0.22f, 0.12f));
-	K(TEXT("lorry_1930_a"), 6.6, 2.2, 2.7, 1925, 1960, 1.0f, 45.0, true, FLinearColor(0.15f, 0.22f, 0.15f));
-	K(TEXT("bus_1930_dd_a"), 8.4, 2.4, 4.3, 1925, 1962, 0.6f, 45.0, true, FLinearColor(0.55f, 0.08f, 0.06f));
+	// The art of all four eras (63ac63c): a kind runs from a little before its model year to some decades after.
+	K(TEXT("car_1908_a"), 3.9, 1.64, 1.72, 1900, 1930, 3.0f, 45.0, false, FLinearColor(0.35f, 0.12f, 0.10f));
+	K(TEXT("lorry_1905_steam_a"), 6.05, 2.2, 3.3, 1900, 1934, 1.0f, 20.0, true, FLinearColor(0.20f, 0.26f, 0.18f));
+	K(TEXT("bus_1910_a"), 6.55, 2.26, 3.27, 1905, 1932, 1.0f, 20.0, true, FLinearColor(0.45f, 0.10f, 0.08f));
+	K(TEXT("car_1932_a"), 4.2, 1.6, 1.72, 1926, 1958, 3.0f, 90.0, false, FLinearColor(0.08f, 0.08f, 0.10f));
+	K(TEXT("car_1936_a"), 4.4, 1.62, 1.62, 1932, 1962, 2.0f, 105.0, false, FLinearColor(0.12f, 0.18f, 0.28f));
+	K(TEXT("van_1935_a"), 4.56, 1.8, 2.08, 1930, 1962, 1.0f, 80.0, true, FLinearColor(0.30f, 0.22f, 0.12f));
+	K(TEXT("lorry_1932_a"), 6.7, 2.18, 2.55, 1926, 1964, 1.0f, 50.0, true, FLinearColor(0.15f, 0.22f, 0.15f));
+	K(TEXT("bus_1932_dd_a"), 8.57, 2.47, 4.38, 1926, 1962, 0.6f, 64.0, true, FLinearColor(0.55f, 0.08f, 0.06f));
 	K(TEXT("car_1965_a"), 3.7, 1.5, 1.4, 1956, 1988, 3.0f, 115.0, false, FLinearColor(0.70f, 0.66f, 0.55f));
 	K(TEXT("car_1972_a"), 4.2, 1.65, 1.4, 1968, 1994, 3.0f, 140.0, false, FLinearColor(0.25f, 0.35f, 0.40f));
 	K(TEXT("car_1972_b"), 4.4, 1.7, 1.45, 1968, 1994, 2.0f, 140.0, false, FLinearColor(0.50f, 0.20f, 0.12f));
@@ -69,18 +72,23 @@ void FWbTraffic::BuildKinds()
 	K(TEXT("lorry_1972_artic_a"), 15.0, 2.5, 3.9, 1964, 1998, 0.5f, 80.0, true, FLinearColor(0.20f, 0.30f, 0.45f));
 	K(TEXT("bus_1958_dd_a"), 9.0, 2.5, 4.3, 1955, 1985, 0.4f, 70.0, true, FLinearColor(0.60f, 0.08f, 0.06f));
 	K(TEXT("bus_1970_dd_a"), 9.7, 2.5, 4.4, 1966, 2000, 0.4f, 75.0, true, FLinearColor(0.60f, 0.08f, 0.06f));
-	K(TEXT("car_1995_a"), 4.0, 1.75, 1.45, 1990, 2060, 3.0f, 150.0, false, FLinearColor(0.55f, 0.57f, 0.60f));
-	K(TEXT("car_1995_suv_a"), 4.6, 1.9, 1.7, 1995, 2060, 2.0f, 150.0, false, FLinearColor(0.12f, 0.12f, 0.13f));
-	K(TEXT("van_2020_e_a"), 5.0, 2.0, 2.5, 2015, 2100, 1.0f, 110.0, true, FLinearColor(0.85f, 0.85f, 0.85f));
-	K(TEXT("lorry_1995_artic_a"), 16.0, 2.55, 4.0, 1990, 2100, 0.5f, 90.0, true, FLinearColor(0.80f, 0.80f, 0.78f));
-	K(TEXT("bus_2000_a"), 12.0, 2.55, 3.1, 1998, 2100, 0.5f, 80.0, true, FLinearColor(0.15f, 0.35f, 0.25f));
-	K(TEXT("pod_2040_a"), 3.0, 1.5, 1.6, 2038, 2100, 2.0f, 60.0, false, FLinearColor(0.92f, 0.92f, 0.90f));
+	K(TEXT("car_1995_a"), 4.06, 1.9, 1.44, 1990, 2045, 3.0f, 170.0, false, FLinearColor(0.55f, 0.57f, 0.60f));
+	K(TEXT("car_2012_a"), 4.53, 2.03, 1.65, 2008, 2100, 3.0f, 190.0, false, FLinearColor(0.12f, 0.12f, 0.13f));
+	K(TEXT("van_2000_a"), 5.98, 2.28, 2.5, 1996, 2100, 1.0f, 150.0, true, FLinearColor(0.85f, 0.85f, 0.85f));
+	K(TEXT("lorry_2000_artic_a"), 16.0, 2.55, 3.95, 1996, 2100, 0.5f, 90.0, true, FLinearColor(0.80f, 0.80f, 0.78f));
+	K(TEXT("bus_2000_a"), 12.1, 2.55, 3.05, 1998, 2100, 0.5f, 85.0, true, FLinearColor(0.15f, 0.35f, 0.25f));
+	K(TEXT("pod_2045_a"), 3.48, 1.72, 1.7, 2038, 2100, 2.0f, 60.0, false, FLinearColor(0.92f, 0.92f, 0.90f));
 	Drawn.SetNum(Kinds.Num());
 	// The art where it is imported: its own numbers, wheels, paint and trailer (docs/art/asset-contract.md, "Road vehicles").
 	const auto Srgb = [](uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); };
 	const TArray<FLinearColor> CarPalette = { Srgb(225, 222, 212), Srgb(196, 178, 140), Srgb(190, 145, 40), Srgb(205, 95, 30), Srgb(100, 65, 40),
 		Srgb(125, 165, 200), Srgb(165, 30, 25), Srgb(105, 108, 55), Srgb(35, 45, 85) };
 	const TArray<FLinearColor> BusPalette = { Srgb(160, 20, 15), Srgb(35, 65, 130), Srgb(185, 140, 35) };
+	// Before the war: black, deep greens, maroons, dark blues, a brown, now and then a cream. From the nineties: silver,
+	// greys, black, white, dark blue, a red, a bronze. The pods: pale.
+	const TArray<FLinearColor> EarlyPalette = { Srgb(22, 22, 24), Srgb(22, 22, 24), Srgb(30, 50, 36), Srgb(86, 24, 28), Srgb(30, 38, 64), Srgb(62, 44, 30), Srgb(186, 176, 146) };
+	const TArray<FLinearColor> LatePalette = { Srgb(172, 175, 180), Srgb(172, 175, 180), Srgb(78, 80, 84), Srgb(20, 20, 22), Srgb(224, 225, 222), Srgb(32, 46, 82), Srgb(148, 26, 26), Srgb(150, 122, 86) };
+	const TArray<FLinearColor> PodPalette = { Srgb(230, 230, 226), Srgb(196, 198, 196), Srgb(204, 194, 172) };
 	const auto Wheels = [](const FWbAssetInfo& Info, TArray<FKind::FWheel>& Out)
 	{
 		for (const FWbAssetPart& P : Info.Parts)
@@ -118,7 +126,9 @@ void FWbTraffic::BuildKinds()
 		if (J->TryGetNumberField(TEXT("max_speed_kmh"), V)) { Kind.MaxSpeed = V / 3.6; }
 		FString Slot;
 		if (J->TryGetStringField(TEXT("paint_slot"), Slot)) { Kind.PaintSlot = FName(*Slot); }
-		Kind.Palette = Kind.Asset.ToString().StartsWith(TEXT("bus_")) ? BusPalette : CarPalette;
+		const FString Name = Kind.Asset.ToString();
+		Kind.Palette = Name.StartsWith(TEXT("bus_")) ? BusPalette : Name.StartsWith(TEXT("pod_")) ? PodPalette
+			: Kind.From < 1945 ? EarlyPalette : Kind.From >= 1988 ? LatePalette : CarPalette;
 		Wheels(*Info, Kind.Wheels);
 		Kind.Ahead = Kind.Behind = Kind.Length * 0.5;
 		FString Trailer;
@@ -151,12 +161,67 @@ void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionR
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the road net (%s): %d road tiles, %d level crossings"), Net.IsFromCore() ? TEXT("the simulation's roads") : TEXT("the map's lanes"), Net.Tiles().Num(), Crossings);
 }
 
+void FWbTraffic::FindTownTiles(FTown& Town) const
+{
+	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
+	Town.Tiles.Reset();
+	Town.Kerbs.Reset();
+	for (int32 I = 0; I < Tiles.Num(); ++I)
+	{
+		const FWbRoadTile& T = Tiles[I];
+		if (FVector2D::Distance(T.Centre(), Town.Centre) > Town.Radius) { continue; }
+		Town.Tiles.Add(I);
+		const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
+		if (bStraight && T.Class >= 2 && !T.bCrossing) { Town.Kerbs.Add(I); }
+	}
+}
+
+void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
+{
+	// rail (chunks)
+	if (!bBuilt) { return; }
+	const double T0 = FPlatformTime::Seconds();
+	TArray<FIntPoint> Where;
+	Where.Reserve(Cars.Num());
+	for (const FCar& Car : Cars)
+	{
+		Where.Add(Net.Tiles().IsValidIndex(Car.Tile) ? FIntPoint(Net.Tiles()[Car.Tile].X, Net.Tiles()[Car.Tile].Y) : FIntPoint(-1, -1));
+	}
+	Net.Build(Rails, Map, HasTrack);
+	OnTile.SetNum(Net.Tiles().Num());
+	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
+	int32 Dropped = 0;
+	for (int32 I = Cars.Num() - 1; I >= 0; --I)
+	{
+		FCar& Car = Cars[I];
+		const int32 T = Net.IndexAt(Where[I].X, Where[I].Y);
+		if (T == INDEX_NONE || (Tiles[T].Edges & (1 << Car.In)) == 0 || (Tiles[T].Edges & (1 << Car.Out)) == 0)
+		{
+			Cars.RemoveAt(I, EAllowShrinking::No);
+			++Dropped;
+			continue;
+		}
+		Car.Tile = T;
+	}
+	for (FTown& Town : Towns) { FindTownTiles(Town); }
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the roads changed: %d road tiles, %d vehicles kept, %d taken off, %.2f ms"),
+		Tiles.Num(), Cars.Num(), Dropped, (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
 void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 {
 	// As many about as the town's size and the decade give, per thousand people: moving and parked.
-	const double Moving = Year < 1918 ? 0.8 : Year < 1950 ? 6.0 : Year < 1990 ? 14.0 : 18.0;
+	const double Moving = Year < 1918 ? 0.8 : Year < 1950 ? 6.0 : Year < 1990 ? 14.0 : 18.0;   // without the core's busy-ness
 	const double Parked = Year < 1918 ? 0.4 : Year < 1950 ? 5.0 : Year < 1990 ? 20.0 : 26.0;
 	const double Scale = FWbTune::Get().F(TEXT("traffic.scale"), 1.0f);
+	// rail (chunks): again for the same towns (a new year, a town grown past another thousand), the vehicles about stay:
+	// those of kinds still on the roads that year, as many as the town wants now; the rest come or go.
+	TArray<FCar> Kept;
+	int32 KeptCount = 0;
+	if (Towns.Num() == int32(Snapshot.towns.size()) && Cars.Num() > 0)
+	{
+		for (const FCar& Car : Cars) { if (Kinds.IsValidIndex(Car.Kind) && Year >= Kinds[Car.Kind].From && Year <= Kinds[Car.Kind].To) { Kept.Add(Car); } }
+	}
 	Towns.Reset();
 	Cars.Reset();
 	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
@@ -177,24 +242,39 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 		FTown Town;
 		Town.Centre = FVector2D(S.cx * 8.0 + 4.0, S.cy * 8.0 + 4.0);
 		Town.Radius = 70.0 + 0.9 * FMath::Sqrt(double(S.population));
-		for (int32 I = 0; I < Tiles.Num(); ++I)
-		{
-			const FWbRoadTile& T = Tiles[I];
-			if (FVector2D::Distance(T.Centre(), Town.Centre) > Town.Radius) { continue; }
-			Town.Tiles.Add(I);
-			const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
-			if (bStraight && T.Class >= 2 && !T.bCrossing) { Town.Kerbs.Add(I); }
-		}
+		FindTownTiles(Town);
 		Town.Moving = FMath::Min(FMath::RoundToInt32(S.population * Moving * Scale / 1000.0), FMath::Min(300, Town.Tiles.Num()));
+		if (BusyMap.Num() > 0)
+		{
+			// rail (the decades): as busy as the core says its roads are (wb::present::road_traffic, docs/core/api.md 17.7):
+			// vehicles an hour on each tile, the motor share of them, and the seconds each spends crossing a tile.
+			const double Dwell = FWbTune::Get().F(TEXT("traffic.dwell_s"), 1.25f);
+			double PerHour = 0.0;
+			for (const int32 I : Town.Tiles) { PerHour += BusyOf(I); }
+			Town.Moving = FMath::Min(FMath::RoundToInt32(PerHour * MotorShare / 1000.0 * Dwell / 3600.0 * Scale), FMath::Min(300, Town.Tiles.Num()));
+		}
 		Town.Parked = FMath::Min(FMath::RoundToInt32(S.population * Parked * Scale / 1000.0), FMath::Min(500, Town.Kerbs.Num() * 2));
 		const int32 TownIndex = Towns.Add(MoveTemp(Town));
 		const FTown& Made = Towns[TownIndex];
 		TSet<uint64> KerbTaken;
+		int32 HaveMoving = 0, HaveParked = 0;
+		for (const FCar& Car : Kept)
+		{
+			if (Car.Town != TownIndex) { continue; }
+			if (Car.bParked ? HaveParked >= Made.Parked : HaveMoving >= Made.Moving) { continue; }
+			(Car.bParked ? HaveParked : HaveMoving)++;
+			if (Car.bParked) { KerbTaken.Add(uint64(Car.Tile) * 4 + Car.In); }
+			Cars.Add(Car);
+		}
+		const int32 FirstNew = Cars.Num();
+		KeptCount += HaveMoving + HaveParked;
 		for (int32 N = 0; N < Made.Moving + Made.Parked; ++N)
 		{
+			const bool bParkedSlot = N >= Made.Moving;
+			if (bParkedSlot ? N - Made.Moving < HaveParked : N < HaveMoving) { continue; }   // one of those kept
 			FCar Car;
 			Car.Town = TownIndex;
-			Car.Rng = (uint32(S.id) * 2654435761u) ^ (uint32(N) * 2246822519u) ^ 0x9E3779B9u;
+			Car.Rng = (uint32(S.id) * 2654435761u) ^ (uint32(N) * 2246822519u) ^ 0x9E3779B9u ^ (Kept.Num() > 0 ? PopulatedFor * 0x85EBCA6Bu : 0u);
 			if (Car.Rng == 0) { Car.Rng = 1; }
 			Car.Paint = uint8(Rand01(Car.Rng) * 255.0f);
 			float Pick = Rand01(Car.Rng) * TotalWeight;
@@ -222,26 +302,37 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 			else if (!Place(Car, false)) { continue; }
 			Cars.Add(Car);
 		}
+		for (int32 I = FirstNew; I < Cars.Num(); ++I)
+		{
+			// Where a new one is now is where it was a step ago: nothing jumps on its first frame.
+			FCar& Car = Cars[I];
+			const FWbRoadTile& T = Tiles[Car.Tile];
+			Net.WayPoint(T, Car.In, Car.Out, Car.S, Car.Pos, Car.Dir);
+			Car.WasPos = Car.Pos;
+			Car.WasDir = Car.Dir;
+		}
 	}
 	Stats.Towns = Towns.Num();
-	for (FCar& Car : Cars)
-	{
-		// Where it is now is where it was a step ago: nothing jumps on the first frame.
-		const FWbRoadTile& T = Tiles[Car.Tile];
-		Net.WayPoint(T, Car.In, Car.Out, Car.S, Car.Pos, Car.Dir);
-		Car.WasPos = Car.Pos;
-		Car.WasDir = Car.Dir;
-	}
 	int32 Parked2 = 0;
 	for (const FCar& Car : Cars) { Parked2 += Car.bParked ? 1 : 0; }
-	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d vehicles in %d towns (%d moving, %d parked) of %d kinds of the years"), Year, Cars.Num(), Towns.Num(), Cars.Num() - Parked2, Parked2, Choice.Num());
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d vehicles in %d towns (%d moving, %d parked) of %d kinds of the years, %d of them kept from before"), Year, Cars.Num(), Towns.Num(), Cars.Num() - Parked2, Parked2, Choice.Num(), KeptCount);
 }
 
 bool FWbTraffic::Place(FCar& Car, bool bParked)
 {
 	if (!Towns.IsValidIndex(Car.Town) || Towns[Car.Town].Tiles.Num() == 0) { return false; }
 	const FTown& Town = Towns[Car.Town];
-	const FWbRoadTile& T = Net.Tiles()[Town.Tiles[FMath::Min(int32(Rand01(Car.Rng) * Town.Tiles.Num()), Town.Tiles.Num() - 1)]];
+	int32 Pick = Town.Tiles[FMath::Min(int32(Rand01(Car.Rng) * Town.Tiles.Num()), Town.Tiles.Num() - 1)];
+	if (BusyMap.Num() > 0)
+	{
+		// Where the roads are busiest, most are (the core's busy-ness): a few tries, the busiest taken.
+		for (int32 Try = 0; Try < 3; ++Try)
+		{
+			const int32 Other = Town.Tiles[FMath::Min(int32(Rand01(Car.Rng) * Town.Tiles.Num()), Town.Tiles.Num() - 1)];
+			if (BusyOf(Other) > BusyOf(Pick)) { Pick = Other; }
+		}
+	}
+	const FWbRoadTile& T = Net.Tiles()[Pick];
 	Car.Tile = Net.IndexAt(T.X, T.Y);
 	TArray<int32, TInlineAllocator<4>> Ins;
 	for (int32 E = 0; E < 4; ++E) { if (T.Edges & (1 << E)) { Ins.Add(E); } }
@@ -271,6 +362,7 @@ int32 FWbTraffic::ChooseOut(FCar& Car, int32 Tile, int32 In) const
 			const FWbRoadTile& N = Net.Tiles()[Next];
 			if (N.Class < T.Class) { W *= 0.3f; }   // from a street into a lane: seldom
 			if (Town && FVector2D::Distance(N.Centre(), Town->Centre) > Town->Radius * 1.15) { W *= 0.15f; }   // it keeps to its town
+			if (BusyMap.Num() > 0) { W *= FMath::Clamp((float(BusyOf(Next)) + 10.0f) / (float(BusyOf(Tile)) + 10.0f), 0.15f, 2.5f); }   // to the busier road
 		}
 		Weights[E] = W;
 		Total += W;
@@ -334,13 +426,17 @@ void FWbTraffic::Step(double Dt)
 		{
 			const int32 NextIn = Opposite(Car.Out);
 			const FWbRoadTile& N = Tiles[Next];
-			bool bStop = false;
+			bool bStop = false, bGiveWay = false;
 			for (const int32 J : OnTile[Next])
 			{
 				const FCar& Other = Cars[J];
 				if (Other.In == NextIn) { Gap = FMath::Min(Gap, Left + Other.S - Kind.Ahead - Kinds[Other.Kind].Behind); }
-				else if (N.Degree() >= 3) { bStop = true; }   // another is crossing the junction from another side
+				else if (N.Degree() >= 3) { bGiveWay = true; }   // another is crossing the junction from another side
 			}
+			// Held at a junction for a while: it goes on, carefully (the gap ahead still holds). Two junctions side by side
+			// would otherwise wait on each other for ever, and the queues behind them with them.
+			if (bGiveWay && Car.Waited > 4.0f + 2.0f * Rand01(Car.Rng)) { bGiveWay = false; }
+			bStop = bGiveWay;
 			if (N.bCrossing)
 			{
 				bool* Known = Closed.Find(Next);
@@ -349,6 +445,7 @@ void FWbTraffic::Step(double Dt)
 			}
 			// A vehicle already over the line goes on: only one that can still stop does.
 			if (bStop && Left - Kind.Ahead > 0.5) { Gap = FMath::Min(Gap, Left - Kind.Ahead - 1.0); }
+			Car.Waited = bGiveWay && Car.Speed < 0.5 ? Car.Waited + float(Dt) : (Car.Speed > 2.0 ? 0.0f : Car.Waited);
 		}
 		const double Safe = Gap >= 1e8 ? Want : FMath::Sqrt(FMath::Max(0.0, 2.0 * 4.0 * (Gap - 1.5)));
 		const double Target = FMath::Min(Want, Safe);
@@ -416,6 +513,18 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	// The counts follow the decade and the towns' sizes (to the nearest thousand people).
 	uint32 Sig = uint32(Year) * 2654435761u;
 	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }
+	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes.
+	if (Snapshot.map.get() != BusySeen || Year != BusyYear)
+	{
+		BusySeen = Snapshot.map.get();
+		BusyYear = Year;
+		std::vector<wb::u16> PerTile;
+		FWbRailSim::RoadTraffic(Snapshot, PerTile);
+		BusyMap.SetNumUninitialized(int32(PerTile.size()));
+		for (int32 I = 0; I < BusyMap.Num(); ++I) { BusyMap[I] = PerTile[size_t(I)]; }
+		BusyW = Snapshot.map ? Snapshot.map->map.width() : 0;
+		MotorShare = FWbRailSim::MotorSharePermille(Year);
+	}
 	if (Sig != PopulatedFor) { PopulatedFor = Sig; Populate(Snapshot); }
 	// The trains, for the crossings: every vehicle's middle in map metres and its heading.
 	TrainPoints.Reset(); TrainHeads.Reset(); TrainSpeeds.Reset();

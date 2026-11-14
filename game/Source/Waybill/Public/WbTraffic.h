@@ -30,6 +30,11 @@ public:
 	void Init(AActor* InOwner);
 	/** The road network again (a new map, track laid over a road). The vehicles are placed anew. */
 	void Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	/**
+	 * rail (chunks): the simulation's roads changed (a town's new street, a street paved): the network again, and the
+	 * vehicles where they are; one on a road that is gone, or that no longer leads the way it was going, is taken off.
+	 */
+	void OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	/** Track was laid or lifted: the crossings again, the vehicles where they are. */
 	void OnTrackChanged(TFunctionRef<bool(int32 X, int32 Y)> HasTrack) { Net.MarkCrossings(HasTrack); }
 	/** Every frame. GameSeconds is the game's clock; Bodies are the trains' vehicles (rail space, as FWbTrainRender's). */
@@ -73,6 +78,7 @@ private:
 		uint32 Rng = 1;
 		bool bParked = false;
 		bool bWaiting = false;
+		float Waited = 0.0f;          // seconds held at a junction: after a while it goes on, carefully (no two junctions wait on each other)
 		FVector2D Pos = FVector2D::ZeroVector, Dir = FVector2D(1, 0), WasPos = FVector2D::ZeroVector, WasDir = FVector2D(1, 0);
 		uint8 Paint = 0;              // index into its kind's palette
 		double Rolled = 0.0, WasRolled = 0.0;   // metres run (its wheels turn by it)
@@ -82,6 +88,19 @@ private:
 	struct FTown { FVector2D Centre = FVector2D::ZeroVector; double Radius = 100.0; int32 Moving = 0, Parked = 0; TArray<int32> Tiles, Kerbs; };
 
 	void BuildKinds();
+	void FindTownTiles(FTown& Town) const;   // rail (chunks): the road tiles in a town's reach, and its kerbs
+	// The core's busy-ness of every map tile (vehicles an hour both ways), the map and year it is for, and the motor share.
+	TArray<uint16> BusyMap;
+	int32 BusyW = 0;
+	const void* BusySeen = nullptr;
+	int32 BusyYear = 0;
+	int32 MotorShare = 1000;
+	int32 BusyOf(int32 NetTile) const
+	{
+		if (!Net.Tiles().IsValidIndex(NetTile) || BusyW <= 0) { return 0; }
+		const int32 I = Net.Tiles()[NetTile].Y * BusyW + Net.Tiles()[NetTile].X;
+		return BusyMap.IsValidIndex(I) ? int32(BusyMap[I]) : 0;
+	}
 	void Populate(const wb::Snapshot& Snapshot);
 	bool Place(FCar& Car, bool bParked);
 	int32 ChooseOut(FCar& Car, int32 Tile, int32 In) const;

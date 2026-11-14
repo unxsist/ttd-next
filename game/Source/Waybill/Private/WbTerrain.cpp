@@ -556,6 +556,25 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 	TArray<FWbPad> KeepPads = MoveTemp(Old.Pads);
 	Old = NewMap;
 	Old.Pads = MoveTemp(KeepPads);
+	const int32 Count = RedoLandRect(X0, Y0, X1, Y1, bMasks, bKinds);   // rail (chunks)
+	if (OutChunks)
+	{
+		*OutChunks = Count;
+	}
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	if (X1 >= X0) { UE_LOG(LogWb, Display, TEXT("LogWb: land: the map's land changed at corners %d..%d, %d..%d%s%s: %d chunks to redo (%.1f ms)"), X0, X1, Y0, Y1, bKinds ? TEXT(", kinds") : TEXT(""), bMasks ? TEXT(", water") : TEXT(""), Count, Ms); }   // rail (building)
+	if (TestSteps > 0 || TestPending > 0)
+	{
+		TestMs.Add(Ms);
+		UE_LOG(LogWb, Display, TEXT("LogWb: terraform edit %d: %d chunks rebuilt, %.2f ms"), TestMs.Num(), Count, Ms);
+		TestPending = 0;
+	}
+	return Ms;
+}
+
+int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMasks, bool bKinds)
+{
+	// rail (chunks): what OnMapChanged did once it knew the corner rectangle that changed.
 	int32 Count = 0;
 	if (X1 >= X0)
 	{
@@ -594,13 +613,87 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 			Objects->Reseat(FBox2D(FVector2D(MX0, MY0), FVector2D(MX1, MY1)), [this](double X, double Y) { return Land.Height(X, Y); });
 		}
 	}
-	if (OutChunks)
+	return Count;
+}
+
+double AWbTerrain::OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void(FWbMapData&, const FIntRect&)> Fill)
+{
+	// rail (chunks): the simulation's map changed in these chunks (docs/core/api.md 12.1). Each is compared with what is
+	// drawn: a town's new house changes only built-up flags, which are redone round those tiles (as track is); heights,
+	// ground kinds and water (the land tool) are redone as OnMapChanged does, over the rectangle they span.
+	const double T0 = FPlatformTime::Seconds();
+	if (!Map.IsValid() || Areas.Num() == 0) { return 0.0; }
+	FWbMapData& M = *Map;
+	const bool bForm = M.Formation.Num() == M.W * M.H && M.FormationLevel.Num() == M.W * M.H;
+	int32 X0 = MAX_int32, Y0 = MAX_int32, X1 = MIN_int32, Y1 = MIN_int32;
+	bool bMasks = false, bKinds = false;
+	TArray<FIntPoint> FlatTiles;
+	TArray<int8> OldCorner, OldWater;
+	TArray<uint8> OldGround, OldVar, OldFlat, OldForm;
+	TArray<int8> OldFormLevel;
+	for (const FIntRect& R : Areas)
 	{
-		*OutChunks = Count;
+		const int32 AX0 = FMath::Clamp(R.Min.X, 0, M.W), AY0 = FMath::Clamp(R.Min.Y, 0, M.H), AX1 = FMath::Clamp(R.Max.X, 0, M.W), AY1 = FMath::Clamp(R.Max.Y, 0, M.H);
+		if (AX1 <= AX0 || AY1 <= AY0) { continue; }
+		const int32 CW = AX1 - AX0 + 1, TW = AX1 - AX0;
+		OldCorner.Reset(); OldWater.Reset(); OldGround.Reset(); OldVar.Reset(); OldFlat.Reset(); OldForm.Reset(); OldFormLevel.Reset();
+		for (int32 Y = AY0; Y <= AY1; ++Y) { for (int32 X = AX0; X <= AX1; ++X) { OldCorner.Add(M.Corner[Y * (M.W + 1) + X]); } }
+		for (int32 Y = AY0; Y < AY1; ++Y)
+		{
+			for (int32 X = AX0; X < AX1; ++X)
+			{
+				const int32 I = Y * M.W + X;
+				OldGround.Add(M.Ground[I]); OldVar.Add(M.GroundVar[I]); OldWater.Add(M.WaterLevel[I]); OldFlat.Add(M.Flat[I]);
+				OldForm.Add(bForm ? M.Formation[I] : uint8(0)); OldFormLevel.Add(bForm ? M.FormationLevel[I] : int8(0));
+			}
+		}
+		Fill(M, FIntRect(AX0, AY0, AX1, AY1));
+		for (int32 Y = AY0; Y <= AY1; ++Y)
+		{
+			for (int32 X = AX0; X <= AX1; ++X)
+			{
+				if (OldCorner[(Y - AY0) * CW + (X - AX0)] != M.Corner[Y * (M.W + 1) + X])
+				{
+					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X); Y1 = FMath::Max(Y1, Y);
+				}
+			}
+		}
+		for (int32 Y = AY0; Y < AY1; ++Y)
+		{
+			for (int32 X = AX0; X < AX1; ++X)
+			{
+				const int32 I = Y * M.W + X, K = (Y - AY0) * TW + (X - AX0);
+				const bool bWater = OldWater[K] != M.WaterLevel[I];
+				if (bWater || OldGround[K] != M.Ground[I] || OldVar[K] != M.GroundVar[I])
+				{
+					X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);
+					bMasks |= bWater;
+					bKinds = true;
+				}
+				// Built-up flags: a town's house, or track (whose formation changes with it, and which the railway tells
+				// the land about itself: AWbRailWorld::TellLand).
+				const bool bFormChanged = bForm && (OldForm[K] != M.Formation[I] || OldFormLevel[K] != M.FormationLevel[I]);
+				if (OldFlat[K] != M.Flat[I] && !bFormChanged) { FlatTiles.Add(FIntPoint(X, Y)); }
+			}
+		}
+	}
+	int32 Count = 0;
+	if (X1 >= X0)
+	{
+		Count = RedoLandRect(X0, Y0, X1, Y1, bMasks, bKinds);
+	}
+	if (FlatTiles.Num() > 0)
+	{
+		QueuePlaces(FlatTiles);
 	}
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
-	if (X1 >= X0) { UE_LOG(LogWb, Display, TEXT("LogWb: land: the map's land changed at corners %d..%d, %d..%d%s%s: %d chunks to redo (%.1f ms)"), X0, X1, Y0, Y1, bKinds ? TEXT(", kinds") : TEXT(""), bMasks ? TEXT(", water") : TEXT(""), Count, Ms); }   // rail (building)
-	if (TestSteps > 0 || TestPending > 0)
+	if (X1 >= X0 || FlatTiles.Num() > 0)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: land: %d chunks of the map changed: %s%d built-up tiles; %d terrain chunks to redo now (%.2f ms)"), Areas.Num(),
+			X1 >= X0 ? *FString::Printf(TEXT("corners %d..%d, %d..%d%s%s, "), X0, X1, Y0, Y1, bKinds ? TEXT(" kinds") : TEXT(""), bMasks ? TEXT(" water") : TEXT("")) : TEXT(""),
+			FlatTiles.Num(), Count, Ms);
+	}
+	if (X1 >= X0 && (TestSteps > 0 || TestPending > 0))
 	{
 		TestMs.Add(Ms);
 		UE_LOG(LogWb, Display, TEXT("LogWb: terraform edit %d: %d chunks rebuilt, %.2f ms"), TestMs.Num(), Count, Ms);
@@ -609,11 +702,8 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 	return Ms;
 }
 
-double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit)
+void AWbTerrain::QueuePlaces(const TArray<FIntPoint>& Tiles)
 {
-	const double T0 = FPlatformTime::Seconds();
-	if (!Map || Tiles.Num() == 0) { return 0.0; }
-	Edit(*Map);
 	// The tiles in clusters of one terrain chunk (64 m): each cluster's rectangle is redone on its own, so a
 	// long diagonal costs what lies along it and not the square round it.
 	TMap<FIntPoint, FIntRect> Clusters;
@@ -630,9 +720,18 @@ double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<v
 		Land.UpdateFlat(Pair.Value.Min.X, Pair.Value.Min.Y, Pair.Value.Max.X, Pair.Value.Max.Y);
 		DirtyPlaces.Add(Pair.Value);
 	}
+}
+
+double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit)
+{
+	const double T0 = FPlatformTime::Seconds();
+	if (!Map || Tiles.Num() == 0) { return 0.0; }
+	Edit(*Map);
+	const int32 Before = DirtyPlaces.Num();
+	QueuePlaces(Tiles);   // rail (chunks): shared with OnLandChunks
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
 	UE_LOG(LogWb, Display, TEXT("LogWb: land: %d tiles changed in %d places: flat weights and formations %.2f ms; the ground maps, terrain and cover of those places follow"),
-		Tiles.Num(), Clusters.Num(), Ms);
+		Tiles.Num(), DirtyPlaces.Num() - Before, Ms);
 	return Ms;
 }
 

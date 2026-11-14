@@ -20,6 +20,8 @@ struct FWbMapObject
 	uint32 Seed = 0;
 	uint8 FootW = 0, FootH = 0; // footprint in tiles, 0 = none
 	bool bOnWater = false;      // floats: stands on the water surface, not on the bed
+	uint32 SimId = 0;           // rail (chunks): the simulation's object id + 1 (0: not one of the simulation's objects)
+	FName TypeId;               // rail (the decades): the type's own id, drawn instead of Asset (the registry's stand-in) once its art is imported
 };
 
 /**

@@ -53,18 +53,27 @@ TArray<FWbPlacement> AWbObjects::FromMap(const FWbMapData& Map)
 	Out.Reserve(Map.Objects.Num());
 	for (const FWbMapObject& O : Map.Objects)
 	{
-		FWbPlacement P;
-		P.Asset = O.Asset;
-		P.Pos = FVector(O.Pos.X, O.Pos.Y, -1e9);
-		P.Bearing = O.Bearing;
-		P.Scale = O.Scale;
-		P.Seed = O.Seed;
-		P.FootW = O.FootW;
-		P.FootH = O.FootH;
-		P.bOnWater = O.bOnWater;
-		Out.Add(P);
+		Out.Add(FromMapObject(O));
 	}
 	return Out;
+}
+
+FWbPlacement AWbObjects::FromMapObject(const FWbMapObject& O)
+{
+	FWbPlacement P;
+	P.Asset = O.Asset;
+	// rail (the decades): the registry (content/objects.wbreg) still names an 1890s house as the stand-in of every era
+	// building; the type's own art is drawn as soon as it is imported.
+	if (!O.TypeId.IsNone() && O.TypeId != O.Asset && FWbAssets::Get().Resolve(O.TypeId)) { P.Asset = O.TypeId; }
+	P.Pos = FVector(O.Pos.X, O.Pos.Y, -1e9);
+	P.Bearing = O.Bearing;
+	P.Scale = O.Scale;
+	P.Seed = O.Seed;
+	P.FootW = O.FootW;
+	P.FootH = O.FootH;
+	P.bOnWater = O.bOnWater;
+	P.SimId = O.SimId;   // rail (chunks)
+	return P;
 }
 
 void AWbObjects::AddBackdropTrees(const FWbMapData& Map, TArray<FWbPlacement>& InOut)
@@ -129,6 +138,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		TArray<uint32> Seeds;
 		TArray<FWbWeatherInstance> Weather;
 		TArray<FName> Owners;        // rail (building): whose instance each is, for HideWhere
+		TArray<uint32> Ids;          // rail (chunks): and the simulation's id of its owner, for ApplyChanges
 		TArray<float> Bearings;
 		TArray<float> Grounds;       // rail (building): the ground it was set on (-1e9: a height of its own, or afloat), for Reseat
 		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
@@ -140,6 +150,8 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	UMaterialInterface* MarkerMaterial = bMarkers ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker")) : nullptr;
 	int32 Placed = 0;
 	int32 Footings = 0;   // rail (the decades): buildings on a foundation
+	TArray<FWbPlacement> AnchorPlants;   // rail (the decades): the plants on buildings' anchors, placed after them
+	const bool bAnchorPlants = FWbTune::Get().F(TEXT("objects.anchor_plants"), 1.0f) > 0.5f;
 	// The people, animals and birds that can move are drawn by the life system, not as placed meshes.
 	AWbLife* Life = AWbLife::Get(this);
 	int32 Alive = 0;
@@ -237,7 +249,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		const bool bInWater = WbSite::WaterLine(*Info, FVector2D(P.Pos.X, P.Pos.Y), Ground, Terrain, Weather);
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
-		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing); Main.Grounds.Add(OnGround);   // rail (building)
+		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing); Main.Grounds.Add(OnGround); Main.Ids.Add(P.SimId);   // rail (building, chunks)
 		Main.Seeds.Add(P.Seed);
 		Main.Weather.Add(Weather);
 		// >>> rail (the decades): the foundation. Wall segments hang from the floor (their top is the floor, the ground
@@ -253,7 +265,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				const FTransform Piece = FTransform(FQuat(FVector::UpVector, FMath::DegreesToRadians(-TurnDeg)), FWbAssets::AssetToUE(Local), FVector(ScaleX, 1.0, 1.0)) * Transform;
 				FBatch& B = Batches.FindOrAdd(PieceMesh);
 				B.Transforms.Add(Piece);
-				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(-1e9f);
+				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(-1e9f); B.Ids.Add(P.SimId);
 				B.Seeds.Add(P.Seed);
 				const FWbAssetInfo* PieceInfo = Assets.Find(PieceId);
 				B.Weather.Add(PieceInfo ? WbWeather::ForPlaced(*PieceInfo, P.Pos) : Weather);
@@ -300,7 +312,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				{
 					FBatch& B = Batches.FindOrAdd(PartMesh);
 					B.Transforms.Add(PartTransform);
-					B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround);   // rail (building)
+					B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround); B.Ids.Add(P.SimId);   // rail (building, chunks)
 					B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
 					B.Weather.AddDefaulted();
 					B.bSeasonal = true;
@@ -337,6 +349,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 					M.PivotUE = FWbAssets::AssetToUE(At);
 					M.PosM = FVector(P.Pos.X, P.Pos.Y, Ground);
 					M.FrontM = FVector(FMath::Sin(FMath::DegreesToRadians(P.Bearing)), FMath::Cos(FMath::DegreesToRadians(P.Bearing)), 0.0);
+					M.SimId = P.SimId;   // rail (chunks)
 					double Number = 0.0;
 					if (Json.IsValid() && Json->TryGetNumberField(TEXT("rest_deg"), Number))
 					{
@@ -394,11 +407,45 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
 				FBatch& B = Batches.FindOrAdd(PartMesh);
 				B.Transforms.Add(FTransform(FWbAssets::AssetToUE(At)) * Transform);
-				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround);   // rail (building)
+				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround); B.Ids.Add(P.SimId);   // rail (building, chunks)
 				B.Seeds.Add(P.Seed);
 				B.Weather.AddDefaulted();
 				B.bSeasonal = true;
 				B.bEvergreen = true;
+			}
+		}
+		// <<< rail
+		// >>> rail (the decades): plants on a building's anchors (sidecar shrub_NN and tree_NN: terraces, planters, a
+		// court's trees): a flora bush at planter size or a small tree, chosen and turned by the building's seed and the
+		// anchor's name, drawn with the season like any tree. They go with the building (its SimId).
+		if (Info->FootprintTiles.X > 0 && Info->Anchors.Num() > 0 && bAnchorPlants)
+		{
+			static const TCHAR* Bushes[] = { TEXT("bush_a"), TEXT("bush_b"), TEXT("bush_c") };
+			static const TCHAR* Trees[] = { TEXT("tree_apple_a"), TEXT("tree_apple_b"), TEXT("tree_birch_a"), TEXT("tree_birch_b") };
+			for (const TPair<FName, FVector>& Anchor : Info->Anchors)
+			{
+				const FString Name = Anchor.Key.ToString();
+				const bool bShrub = Name.StartsWith(TEXT("shrub_")), bTree = Name.StartsWith(TEXT("tree_"));
+				if (!bShrub && !bTree) { continue; }
+				const uint32 Seed = HashCombineFast(P.Seed, GetTypeHash(Anchor.Key));
+				FWbPlacement Plant;
+				if (bShrub)
+				{
+					Plant.Asset = FName(Bushes[FMath::Min(int32(Rand01(Seed, 1) * 3.0f), 2)]);
+					Plant.Scale = 0.32f + 0.14f * Rand01(Seed, 2);   // a planter's shrub, about 1.2 to 1.6 m
+				}
+				else
+				{
+					const int32 K = FMath::Min(int32(Rand01(Seed, 1) * 4.0f), 3);
+					Plant.Asset = FName(Trees[K]);
+					Plant.Scale = K >= 2 ? 0.26f + 0.08f * Rand01(Seed, 2) : 0.75f + 0.2f * Rand01(Seed, 2);   // four to six metres
+				}
+				if (!Assets.Resolve(Plant.Asset)) { continue; }
+				Plant.Pos = Wb::ToMap(Transform.TransformPosition(FWbAssets::AssetToUE(Anchor.Value)));   // its own height: a terrace's
+				Plant.Bearing = 360.0f * Rand01(Seed, 3);
+				Plant.Seed = Seed;
+				Plant.SimId = P.SimId;
+				AnchorPlants.Add(Plant);
 			}
 		}
 		// <<< rail
@@ -408,6 +455,34 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	{
 		UStaticMesh* Mesh = Pair.Key;
 		FBatch& B = Pair.Value;
+		// rail (chunks): a later Build (the towns' new buildings) adds to the mesh's component when it has one.
+		if (UHierarchicalInstancedStaticMeshComponent* Have = Components.FindRef(Mesh))
+		{
+			const int32 Base = Have->GetInstanceCount();
+			const int32 HaveFloats = Have->NumCustomDataFloats;
+			Have->AddInstances(B.Transforms, false, true);
+			for (int32 i = 0; i < B.Seeds.Num(); ++i)
+			{
+				float Data[WbWeather::NumFloats];
+				WbWeather::Fill(Data, Rand01(B.Seeds[i], 1), 0.93f + 0.14f * Rand01(B.Seeds[i], 2), B.Weather.IsValidIndex(i) ? B.Weather[i] : FWbWeatherInstance());
+				if (HaveFloats == 3) { Data[2] = 0.0f; }
+				Have->SetCustomData(Base + i, MakeArrayView(Data, FMath::Min(HaveFloats, int32(WbWeather::NumFloats))), i + 1 == B.Seeds.Num());
+			}
+			for (int32 i = 0; i < B.Owners.Num() && i < B.Transforms.Num(); ++i)
+			{
+				const FVector M = Wb::ToMap(B.Transforms[i].GetLocation());
+				FPlaced Ref;
+				Ref.Component = Have;
+				Ref.Index = Base + i;
+				Ref.Pos = FVector2D(M.X, M.Y);
+				Ref.Bearing = B.Bearings[i];
+				Ref.Owner = B.Owners[i];
+				Ref.Ground = B.Grounds.IsValidIndex(i) ? B.Grounds[i] : -1e9f;
+				Ref.SimId = B.Ids.IsValidIndex(i) ? B.Ids[i] : 0;
+				PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
+			}
+			continue;
+		}
 		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
 		C->SetMobility(EComponentMobility::Static);
 		C->SetStaticMesh(Mesh);
@@ -445,6 +520,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			Ref.Bearing = B.Bearings[i];
 			Ref.Owner = B.Owners[i];
 			Ref.Ground = B.Grounds.IsValidIndex(i) ? B.Grounds[i] : -1e9f;
+			Ref.SimId = B.Ids.IsValidIndex(i) ? B.Ids[i] : 0;   // rail (chunks)
 			PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
 		}
 		if (B.bSeasonal && !B.bEvergreen)
@@ -454,6 +530,11 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		}
 	}
 
+	if (AnchorPlants.Num() > 0)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d plants on buildings' anchors"), AnchorPlants.Num());
+		Build(AnchorPlants, Terrain);   // rail (the decades): with the components above (a later Build adds to them)
+	}
 	TArray<FString> MissingList;
 	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }
 	MissingList.Sort();
@@ -489,6 +570,62 @@ int32 AWbObjects::HideWhere(const FBox2D& Area, TFunctionRef<bool(FName Asset, c
 	}
 	for (UHierarchicalInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
 	return Hidden;
+}
+
+void AWbObjects::ApplyChanges(const TArray<FWbMapObject>& Added, const TArray<FWbMapObject>& Removed, const AWbTerrain* Terrain)
+{
+	// rail (chunks)
+	const double T0 = FPlatformTime::Seconds();
+	static const FTransform Away(FQuat::Identity, FVector(0.0, 0.0, -1.0e7), FVector(0.001));
+	int32 Hidden = 0;
+	if (Removed.Num() > 0)
+	{
+		TMap<uint32, FVector2D> Gone;
+		double Reach = 12.0;
+		for (const FWbMapObject& O : Removed)
+		{
+			Gone.Add(O.SimId, O.Pos);
+			Reach = FMath::Max(Reach, FMath::Max<double>(O.FootW, O.FootH) * 4.0 + 12.0);   // a foundation's wall reaches the footprint's edge
+		}
+		TSet<FIntPoint> Cells;
+		for (const FWbMapObject& O : Removed)
+		{
+			for (int32 CY = FMath::FloorToInt32((O.Pos.Y - Reach) / 32.0); CY <= FMath::FloorToInt32((O.Pos.Y + Reach) / 32.0); ++CY)
+			{
+				for (int32 CX = FMath::FloorToInt32((O.Pos.X - Reach) / 32.0); CX <= FMath::FloorToInt32((O.Pos.X + Reach) / 32.0); ++CX) { Cells.Add(FIntPoint(CX, CY)); }
+			}
+		}
+		for (const FIntPoint& Cell : Cells)
+		{
+			TArray<FPlaced>* List = PlacedByCell.Find(Cell);
+			if (!List) { continue; }
+			for (FPlaced& Ref : *List)
+			{
+				if (Ref.bHidden || Ref.SimId == 0 || !Gone.Contains(Ref.SimId) || !Ref.Component.IsValid()) { continue; }
+				Ref.bHidden = true;
+				Ref.Component->UpdateInstanceTransform(Ref.Index, Away, true, true, true);
+				++Hidden;
+			}
+		}
+		for (FMovingPart& Part : MovingParts)
+		{
+			if (Part.SimId != 0 && Gone.Contains(Part.SimId) && Part.Component) { Part.Component->SetVisibility(false); }
+		}
+	}
+	if (Added.Num() > 0)
+	{
+		TArray<FWbPlacement> New;
+		New.Reserve(Added.Num());
+		for (const FWbMapObject& O : Added)
+		{
+			// People and animals are the life system's, which places them when the world starts; the towns build houses.
+			const FString Id = O.Asset.ToString();
+			if (Id.StartsWith(TEXT("person_")) || Id.StartsWith(TEXT("animal_"))) { continue; }
+			New.Add(FromMapObject(O));
+		}
+		Build(New, Terrain);
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: objects: the simulation built %d and took down %d (%d instances out of sight), %.2f ms"), Added.Num(), Removed.Num(), Hidden, (FPlatformTime::Seconds() - T0) * 1000.0);
 }
 
 int32 AWbObjects::Reseat(const FBox2D& Area, TFunctionRef<double(double X, double Y)> GroundAt)

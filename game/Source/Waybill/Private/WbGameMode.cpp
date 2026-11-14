@@ -51,12 +51,20 @@ void AWbGameMode::Tick(float DeltaTime)
 		bool bLand = false, bTrack = false;
 		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
 		{
-			// rail (building): laying track moves the land's revision without changing levels, ground or water;
-			// the railway then tells the land which tiles to redo (AWbRailWorld::TellLand), which costs no frame.
+			// rail (chunks): only the chunks the simulation changed are compared with what is drawn and redone
+			// (docs/core/api.md 12.1): a town's house redoes the ground round it, the land tool the land it moved. Track
+			// changes no levels, ground or water; the railway tells the land which tiles to redo (AWbRailWorld::TellLand).
 			AWbTerrain* Terrain = AWbTerrain::Get(this);
-			if (Terrain && !Bridge->LandMatches(Terrain->GetLand().GetMap()))
+			if (Terrain && Bridge->GetChangedChunks().Num() > 0)
 			{
-				Terrain->OnMapChanged(*Bridge->MakeMapData());
+				Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); });
+			}
+			// The towns' new buildings appear, and what they took down goes.
+			if (AWbObjects* Objects = AWbObjects::Get(this))
+			{
+				TArray<FWbMapObject> Added, Removed;
+				Bridge->DiffObjects(Added, Removed);
+				if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); }
 			}
 		}
 	}

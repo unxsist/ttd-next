@@ -43,6 +43,29 @@ namespace
 		return P;
 	}
 
+	/** One of the map's objects (slot I, alive) as the renderer takes it; false for a type the content does not know. */
+	bool ToMapObject(const wb::Map& Map, wb::u32 I, const wb::Content& Content, FWbMapObject& Obj)
+	{
+		const wb::MapObject& O = Map.objects.at(I);
+		if (O.type >= Content.objects.size())
+		{
+			return false;
+		}
+		const wb::ObjectType& Type = Content.objects[O.type];
+		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
+		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
+		// (docs/core/api.md, section 3): counter-clockwise, the front facing south at 0.
+		Obj.Bearing = float(180.0 - wb::present::object_yaw_deg(O, Type));
+		Obj.Seed = O.variant;
+		Obj.FootW = Type.fp_w;
+		Obj.FootH = Type.fp_h;
+		Obj.bOnWater = (Type.flags & wb::kObjOnWater) != 0 && Type.fp_w == 0;
+		Obj.SimId = Map.objects.id_at(I) + 1;   // rail (chunks)
+		Obj.TypeId = FName(UTF8_TO_TCHAR(Type.id.c_str()));   // rail (the decades): the era buildings' art, when it is there
+		return true;
+	}
+
 	/** The simulation's season starts on 1 March; the presentation's 0 is the late-spring look of mid May. */
 	float PresentationSeason(double CoreSeason)
 	{
@@ -56,6 +79,9 @@ struct FWbSimBridge::FImpl
 	TUniquePtr<wb::Sim> Sim;
 	wb::present::Terrain Terrain;
 	std::shared_ptr<const wb::MapSnapshot> BuiltFrom;     // what Terrain was built from
+	// rail (chunks): the map at the last ConsumeMapChange, and the one before it (what DiffObjects compares). Holding
+	// them keeps their chunks alive, so comparing against them is exact (docs/core/api.md 12.1).
+	std::shared_ptr<const wb::MapSnapshot> SeenMap, PrevSeenMap;
 	uint32 SeenLand = 0, SeenTrack = 0;
 	bool bSeenAny = false;
 	FWbSimThread Thread;
@@ -67,7 +93,16 @@ struct FWbSimBridge::FImpl
 		std::shared_ptr<const wb::Snapshot> Snap = Sim->snapshot();
 		if (Snap && Snap->map != BuiltFrom)
 		{
-			Terrain.build(Snap->map->map);
+			// rail (chunks): only round the chunks that changed (docs/core/api.md 12.1): bit for bit what build gives, a
+			// fraction of a millisecond against 8 to 10 on a 4 km map, and the towns change the map every few seconds.
+			if (BuiltFrom && BuiltFrom->map.width() == Snap->map->map.width() && BuiltFrom->map.height() == Snap->map->map.height())
+			{
+				Terrain.update(Snap->map->map, BuiltFrom->map);
+			}
+			else
+			{
+				Terrain.build(Snap->map->map);
+			}
 			BuiltFrom = Snap->map;
 		}
 		return Snap;
@@ -214,27 +249,11 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
 	{
-		if (!Map.objects.alive_at(I))
-		{
-			continue;
-		}
-		const wb::MapObject& O = Map.objects.at(I);
-		if (O.type >= Content.objects.size())
-		{
-			continue;
-		}
-		const wb::ObjectType& Type = Content.objects[O.type];
 		FWbMapObject Obj;
-		Obj.Asset = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
-		Obj.Pos = FVector2D(O.x_mm * 0.001, O.y_mm * 0.001);
-		// Quarter turns, the free-standing object's fine turn and the edge-object rule, all in one
-		// (docs/core/api.md, section 3): counter-clockwise, the front facing south at 0.
-		Obj.Bearing = float(180.0 - wb::present::object_yaw_deg(O, Type));
-		Obj.Seed = O.variant;
-		Obj.FootW = Type.fp_w;
-		Obj.FootH = Type.fp_h;
-		Obj.bOnWater = (Type.flags & wb::kObjOnWater) != 0 && Type.fp_w == 0;
-		M.Objects.Add(Obj);
+		if (Map.objects.alive_at(I) && ToMapObject(Map, I, Content, Obj))
+		{
+			M.Objects.Add(Obj);
+		}
 	}
 	// >>> integration (slice 2): the industries, one asset each on its levelled footprint (industry_<type id>, or the
 	// type's own asset; content/industries.wbdata). The object renderer draws them like a building; a type whose
@@ -325,7 +344,97 @@ bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)
 	Impl->SeenLand = Land;
 	Impl->SeenTrack = Track;
 	Impl->bSeenAny = true;
+	// rail (chunks): which chunks differ from the map of the previous call (a pointer test a chunk).
+	ChangedChunks.Reset();
+	if (Snap->map != Impl->SeenMap)
+	{
+		const wb::Map& Now = Snap->map->map;
+		if (Impl->SeenMap && Impl->SeenMap->map.width() == Now.width() && Impl->SeenMap->map.height() == Now.height())
+		{
+			const wb::Map& Old = Impl->SeenMap->map;
+			for (int32 CY = 0; CY < Now.chunks_y(); ++CY)
+			{
+				for (int32 CX = 0; CX < Now.chunks_x(); ++CX)
+				{
+					if (!Now.chunk_unchanged(Old, CX, CY))
+					{
+						ChangedChunks.Add(FIntRect(CX * wb::kMapChunk, CY * wb::kMapChunk,
+							FMath::Min((CX + 1) * wb::kMapChunk, Now.width()), FMath::Min((CY + 1) * wb::kMapChunk, Now.height())));
+					}
+				}
+			}
+		}
+		Impl->PrevSeenMap = Impl->SeenMap ? Impl->SeenMap : Snap->map;
+		Impl->SeenMap = Snap->map;
+	}
+	else
+	{
+		Impl->PrevSeenMap = Impl->SeenMap;
+	}
 	return bOutLand || bOutTrack;
+}
+
+void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
+{
+	// rail (chunks): as MakeMapData, for one rectangle.
+	if (!Impl->SeenMap) { return; }
+	const wb::Map& Map = Impl->SeenMap->map;
+	if (M.W != Map.width() || M.H != Map.height()) { return; }
+	const int32 X0 = FMath::Max(Tiles.Min.X, 0), Y0 = FMath::Max(Tiles.Min.Y, 0), X1 = FMath::Min(Tiles.Max.X, M.W), Y1 = FMath::Min(Tiles.Max.Y, M.H);
+	for (int32 Y = Y0; Y <= Y1; ++Y)
+	{
+		for (int32 X = X0; X <= X1; ++X) { M.Corner[Y * (M.W + 1) + X] = int8(Map.corner(X, Y)); }
+	}
+	const bool bForm = M.Formation.Num() == M.W * M.H && M.FormationLevel.Num() == M.W * M.H;
+	for (int32 Y = Y0; Y < Y1; ++Y)
+	{
+		for (int32 X = X0; X < X1; ++X)
+		{
+			const wb::Tile& T = Map.tile(X, Y);
+			const int32 I = Y * M.W + X;
+			M.Ground[I] = T.ground;
+			M.GroundVar[I] = T.ground_var;
+			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
+			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
+			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
+				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
+			M.Flat[I] = bBuilt ? 1 : 0;
+			if (bForm)
+			{
+				M.Formation[I] = T.formation;
+				M.FormationLevel[I] = T.formation_level;
+			}
+		}
+	}
+}
+
+void FWbSimBridge::DiffObjects(TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved) const
+{
+	// rail (chunks): ids are stable and slots are taken lowest first, so a slot whose id changed was emptied and
+	// filled again; an object changed in place (the same id) is drawn anew too.
+	OutAdded.Reset();
+	OutRemoved.Reset();
+	if (!Impl->SeenMap || !Impl->PrevSeenMap || Impl->SeenMap == Impl->PrevSeenMap || !Impl->Content) { return; }
+	const wb::Map& A = Impl->PrevSeenMap->map;
+	const wb::Map& B = Impl->SeenMap->map;
+	const wb::Content& Content = *Impl->Content;
+	const wb::u32 N = FMath::Max(A.objects.slot_count(), B.objects.slot_count());
+	for (wb::u32 I = 0; I < N; ++I)
+	{
+		const bool bA = A.objects.alive_at(I), bB = B.objects.alive_at(I);
+		if (!bA && !bB) { continue; }
+		bool bSame = bA && bB && A.objects.id_at(I) == B.objects.id_at(I);
+		if (bSame)
+		{
+			const wb::MapObject& X = A.objects.at(I);
+			const wb::MapObject& Y = B.objects.at(I);
+			bSame = X.type == Y.type && X.x_mm == Y.x_mm && X.y_mm == Y.y_mm && X.rot == Y.rot && X.fine == Y.fine && X.variant == Y.variant;
+		}
+		if (bSame) { continue; }
+		FWbMapObject Obj;
+		if (bA && ToMapObject(A, I, Content, Obj)) { OutRemoved.Add(Obj); }
+		if (bB && ToMapObject(B, I, Content, Obj)) { OutAdded.Add(Obj); }
+	}
 }
 
 bool FWbSimBridge::LandMatches(const FWbMapData& Drawn)

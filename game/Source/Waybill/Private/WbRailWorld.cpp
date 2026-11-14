@@ -879,6 +879,52 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal.
+	if (Snap->map->content)
+	{
+		const wb::Content& Content = *Snap->map->content;
+		TArray<FWbRenewal::FCoreSite> Sites;
+		Sites.Reserve(int32(Snap->map->sites.size()));
+		for (const wb::SiteView& S : Snap->map->sites)
+		{
+			FWbRenewal::FCoreSite C;
+			C.Key = (uint64(S.town) << 32) | uint64(S.id);
+			C.Centre = FVector2D(S.x_mm * 0.001, S.y_mm * 0.001);
+			const int32 WideX = S.x1 - S.x0 + 1, WideY = S.y1 - S.y0 + 1;
+			C.TilesX = (S.rot & 1) ? WideY : WideX;   // across its front: the front faces south at 0, east at 1 (quarter turns anticlockwise)
+			C.TilesY = (S.rot & 1) ? WideX : WideY;
+			if (S.type != wb::kSiteNoType && S.type < Content.objects.size())
+			{
+				const wb::ObjectType& Type = Content.objects[S.type];
+				C.New = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+				const FName Own(UTF8_TO_TCHAR(Type.id.c_str()));
+				if (FWbAssets::Get().Resolve(Own)) { C.New = Own; }   // the type's own art over the registry's stand-in
+				wb::MapObject O;
+				O.type = S.type;
+				O.rot = S.rot;
+				C.Bearing = 180.0 - wb::present::object_yaw_deg(O, Type);
+			}
+			else
+			{
+				C.Bearing = 180.0 - 90.0 * S.rot;
+			}
+			const double Span = double(S.stage_to) - double(S.stage_from);
+			const double P = Span > 0.0 ? FMath::Clamp((double(Snap->tick) - double(S.stage_from)) / Span, 0.0, 1.0) : 1.0;
+			const bool bLeft = S.type == wb::kSiteNoType;   // cleared and left: no footings, no frame
+			switch (S.stage)
+			{
+			case wb::kSiteScaffold: C.T = P * 0.999; break;
+			case wb::kSiteDemolish: C.T = 1.0 + P * 0.999; break;
+			case wb::kSiteCleared:  C.T = bLeft ? 2.0 + P * 0.999 : 2.0 + P * 1.999; break;
+			default:                C.T = 4.0 + P * 2.999; break;   // the frame rising (4, 5), then the building in scaffolding (6)
+			}
+			int32 Year = 0;
+			if (S.era >= 0 && size_t(S.era) < Content.eras.size()) { Year = Content.eras[size_t(S.era)].from_year; }
+			C.bLate = Year >= 1945;
+			Sites.Add(C);
+		}
+		Renewal.SetCoreSites(MoveTemp(Sites));
+	}
 	Renewal.Update(Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this));   // rail (the decades)
 	if (bTraffic)   // rail (the decades): the traffic, and the road kit of the decade (laid again when its surfaces or lamps change)
 	{
@@ -887,7 +933,20 @@ void AWbRailWorld::Tick(float DeltaTime)
 		const int32 Year = Traffic.GetStats().Year;
 		ApplyEraLook(Year);
 		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 2000 ? 3 : 4;
-		if (Band != RoadKitBand && Land)
+		// rail (chunks): the towns build and pave streets as the game runs: the network, the vehicles on it and the kit
+		// follow (the kit's components are written again only in the chunks whose modules changed).
+		bool bRoads = false;
+		if (Snap->map != RoadsSeen)
+		{
+			bRoads = RoadsSeen && Land && RoadsDiffer(Snap->map->map, RoadsSeen->map);
+			RoadsSeen = Snap->map;
+			if (bRoads)
+			{
+				const wb::Map& Rails = Snap->map->map;
+				Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+			}
+		}
+		if ((Band != RoadKitBand || bRoads) && Land)
 		{
 			RoadKitBand = Band;
 			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")));
@@ -1348,6 +1407,26 @@ void AWbRailWorld::RunForwardTo(int64 Target)
 }
 
 // ---- rail (the decades): the look of the era --------------------------------------------------------------
+
+bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old)
+{
+	if (Now.width() != Old.width() || Now.height() != Old.height()) { return true; }
+	for (int32 CY = 0; CY < Now.chunks_y(); ++CY)
+	{
+		for (int32 CX = 0; CX < Now.chunks_x(); ++CX)
+		{
+			if (FWbRailSim::ChunkUnchanged(Now, Old, CX, CY)) { continue; }
+			for (int32 Y = CY * wb::kMapChunk; Y < FMath::Min((CY + 1) * wb::kMapChunk, Now.height()); ++Y)
+			{
+				for (int32 X = CX * wb::kMapChunk; X < FMath::Min((CX + 1) * wb::kMapChunk, Now.width()); ++X)
+				{
+					if (Now.tile(X, Y).road != Old.tile(X, Y).road) { return true; }
+				}
+			}
+		}
+	}
+	return false;
+}
 
 void AWbRailWorld::ApplyEraLook(int32 Year)
 {

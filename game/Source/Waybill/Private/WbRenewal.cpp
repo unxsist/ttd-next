@@ -71,6 +71,7 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	const FString New = Site.New.ToString();
 	int32 Year = 0;
 	for (int32 i = 0; i + 4 < New.Len(); ++i) { if (New[i] == TEXT('_') && FChar::IsDigit(New[i + 1]) && FChar::IsDigit(New[i + 4])) { Year = FCString::Atoi(*New.Mid(i + 1, 4)); break; } }
+	if (Site.Look >= 0) { Year = Site.Look > 0 ? 1960 : 1900; }   // rail (chunks): the simulation's era says
 	const TCHAR* Look = Year >= 1950 ? TEXT("1960") : TEXT("1900");
 	const auto Kit = [Look](const TCHAR* What)
 	{
@@ -99,6 +100,7 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	const double HalfX = Site.TilesX * 4.0 - 0.3, HalfY = Site.TilesY * 4.0 - 0.3;
 	const int32 Stage = FMath::FloorToInt32(T);
 	const double InStage = T - Stage;
+	if (Stage >= Done && Site.New.IsNone()) { return; }
 	if (Stage >= Done)
 	{
 		// Done: the new building stands on its own (until the objects place it themselves, the site keeps drawing it).
@@ -196,7 +198,7 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 		}
 	}
 	if (Stage == Finishing) { Scaffold(Site.Height); }
-	if (Stage >= Finishing) { Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height)); }
+	if (Stage >= Finishing && !Site.New.IsNone()) { Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height)); }
 	// The crane from the footings to the finishing, in the plot's front-left corner, its jib slewing.
 	if (Stage >= Footings && Stage <= Finishing)
 	{
@@ -208,12 +210,12 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 		if (const FWbAssetInfo* CraneInfo = FWbAssets::Get().Find(Crane))
 		{
 			// The jib (a rotor about Z in the kit) slews to and fro over the plot.
-			const double Slew = 40.0 * FMath::Sin(T * 0.9) + 30.0 * T;
+			const double Slew = 40.0 * FMath::Sin(Clock * 0.11) + 3.0 * Clock;   // by the game's clock: a stage lasts days
 			for (const FWbAssetPart& Part : CraneInfo->Parts) { if (Part.Kind == TEXT("rotor")) { Put(Part.Mesh, Corner + Part.At, Slew, FVector(1.0, 1.0, 1.0)); } }
 		}
 		else
 		{
-			const double Slew = 40.0 * FMath::Sin(T * 0.9) + 30.0 * T;
+			const double Slew = 40.0 * FMath::Sin(Clock * 0.11) + 3.0 * Clock;
 			const double Jib = bTower ? 30.0 : 12.0;
 			const double A = FMath::DegreesToRadians(Slew);
 			Put(Crane, Corner + FVector(FMath::Cos(A) * Jib * 0.35, FMath::Sin(A) * Jib * 0.35, Mast), -Slew, FVector(Jib, 1.0, 1.0));
@@ -221,9 +223,30 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	}
 }
 
+void FWbRenewal::SetCoreSites(TArray<FCoreSite>&& InSites)
+{
+	CoreSites = MoveTemp(InSites);
+	// Logged when a site begins, ends or moves to another stage.
+	uint64 Digest = 1469598103934665603ull;
+	int32 ByStage[8] = {};
+	for (const FCoreSite& S : CoreSites)
+	{
+		const int32 Stage = FMath::Clamp(FMath::FloorToInt32(S.T), 0, 7);
+		Digest = (Digest ^ (S.Key * 8 + uint64(Stage))) * 1099511628211ull;
+		++ByStage[Stage];
+	}
+	if (Digest != CoreSeen)
+	{
+		CoreSeen = Digest;
+		UE_LOG(LogWb, Display, TEXT("LogWb: renewal: %d sites of the simulation: %d fenced, %d coming down, %d cleared, %d on footings, %d rising, %d being finished"),
+			CoreSites.Num(), ByStage[0], ByStage[1], ByStage[2], ByStage[3], ByStage[4] + ByStage[5], ByStage[6]);
+	}
+}
+
 void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
 {
 	if (!Owner) { return; }
+	Clock = GameSeconds;   // rail (chunks)
 	while (Script.IsValidIndex(ScriptNext) && Script[ScriptNext].At <= GameSeconds)
 	{
 		const FSite& S = Script[ScriptNext].Site;
@@ -257,6 +280,22 @@ void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
 		}
 		const double Ground = Terrain ? Terrain->HeightAt(Site.Centre.X, Site.Centre.Y) : 0.0;
 		Lay(Site, FMath::Max(T, 0.0), Ground, Pieces);
+	}
+	// rail (chunks): the simulation's sites. Their old buildings stand until the demolition begins, and are then taken
+	// away by the objects, as the new building is put up there when the simulation has finished it.
+	for (const FCoreSite& C : CoreSites)
+	{
+		FSite Site;
+		Site.Centre = C.Centre;
+		Site.TilesX = C.TilesX;
+		Site.TilesY = C.TilesY;
+		Site.New = C.New;
+		Site.Bearing = C.Bearing;
+		Site.bOldGone = true;
+		Site.Look = C.bLate ? 1 : 0;
+		if (const FWbAssetInfo* Info = C.New.IsNone() ? nullptr : FWbAssets::Get().Find(C.New); Info && Info->BoundsM.IsValid) { Site.Height = FMath::Max(Info->BoundsM.Max.Z, 3.0); }
+		const double Ground = Terrain ? Terrain->HeightAt(C.Centre.X, C.Centre.Y) : 0.0;
+		Lay(Site, FMath::Max(C.T, 0.0), Ground, Pieces);
 	}
 	FWbAssets& Assets = FWbAssets::Get();
 	static UStaticMesh* Cube = nullptr;

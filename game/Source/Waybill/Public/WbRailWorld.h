@@ -162,6 +162,9 @@ private:
 	bool bMemReported = false;
 	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
 	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
+	std::shared_ptr<const wb::MapSnapshot> RoadsSeen;   // rail (chunks): the map whose roads the traffic and the kit show
+	/** rail (chunks): true when a road differs between the two maps, in the chunks that changed (docs/core/api.md 12.1). */
+	static bool RoadsDiffer(const wb::Map& Now, const wb::Map& Old);
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.

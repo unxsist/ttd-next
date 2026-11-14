@@ -103,6 +103,11 @@ public:
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
 	/** rail (the decades): the track along a drag's route converted to a kind (wb::tool::rail_along, api.md 17.3). */
 	wb::Command RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const;
+	// rail (chunks, the decades): the core's functions the game module calls (the core is compiled into this module and
+	// exports nothing itself): which chunks changed (docs/core/api.md 12.1), and how busy the roads are (17.7).
+	static bool ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY);
+	static void RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile);
+	static wb::i32 MotorSharePermille(wb::i32 Year);
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;

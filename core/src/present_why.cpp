@@ -190,7 +190,11 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::GroundTooHigh:
         return "The ground here is " + num(n1) + " m above the track, and a cutting can be at most 6 m deep. A tunnel would take it, or lead the track higher.";
     case Err::GroundUneven: return "Neither an embankment, a cutting, a bridge nor a tunnel fits here.";
-    case Err::NeedsLevelTrack: return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
+    case Err::NeedsLevelTrack:
+        if (n2 > 0) // a station up on a guideway (n1 its level here, -1 climbing; n2 the platform's)
+            return (n1 < 0 ? std::string("The guideway climbs here") : "The guideway runs at " + num(n1) + " m here") + ", and the station's platform would be at " + num(n2) +
+                   " m. A station needs the guideway level along the whole platform: build it where the guideway is level, or lay that stretch level first.";
+        return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
     case Err::FormationDiffers:
         return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) + " m. Rails must meet at the same height.";
     case Err::BridgeTooHigh: return "A bridge here would stand " + num(n1) + " m tall, and the tallest kind stands " + num(n2) + " m. Lead the track lower.";

@@ -1279,8 +1279,13 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
                     }
                 }
             if (!plaza_ok) continue;
-            if (before.guide != 0 && (before.guide != piece_bit(piece) || before.guide_form != kFormFlat || before.guide_level != level)) {
-                problem(plan, Err::TrackInTheWay, x, y, -1);
+            if (before.guide != 0 && before.guide != piece_bit(piece)) {
+                problem(plan, Err::TrackInTheWay, x, y, -1); // a junction or another piece up there
+                continue;
+            }
+            if (before.guide != 0 && (before.guide_form != kFormFlat || before.guide_level != level)) {
+                // The guideway is not level at the platform's height here (it climbs, or runs at another level).
+                problem(plan, Err::NeedsLevelTrack, x, y, -1, before.guide_form != kFormFlat ? -1 : before.guide_level, level);
                 continue;
             }
             TrackItem gi;

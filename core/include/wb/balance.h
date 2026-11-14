@@ -18,6 +18,8 @@ constexpr i64 kPriceHighSpeed = 500;    // per tile layer: relaid for high speed
 constexpr i64 kPriceGuidewayFactor = 4; // a maglev guideway costs this many times ordinary track
 // ---- The elevated guideway (docs/core/api.md 17.8; the era bible 7.6) ----------------------
 constexpr i32 kGuideHeightM = 9;         // its running surface stands this high where nothing below asks for more
+constexpr i32 kGuideBandLowM = 7;        // the drag holds its level while the running surface stays this high over the ground ...
+constexpr i32 kGuideBandHighM = 12;      // ... and no higher than this (more where clearance asks), changing it at a steady grade
 constexpr i32 kGuideBeamMm = 1940;       // the beam's depth below the running surface
 constexpr i32 kGuideOverMm = 6000;       // room under the beam over unwired track, roads and stations
 // Over wired track (electric and high speed): the catenary's messenger hangs at 6.75 m, its masts and

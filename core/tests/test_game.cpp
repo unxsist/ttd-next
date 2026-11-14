@@ -2043,6 +2043,61 @@ WB_TEST(a_guideway_passes_over_a_terrace_row_its_pylons_in_the_gardens) {
     WB_EXPECT(clear(w.plan(cmd::lay_track({TrackItem{58, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 0, kRailMaglev}})))); // unwired: 6 m
 }
 
+// The drag holds the guideway's level over gentle ground and changes it at a steady grade where
+// it must (docs/core/api.md 17.8); a station on a climbing stretch says why it cannot stand there.
+WB_TEST(a_guideway_holds_its_level_over_gentle_ground) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    w.init(content, 160, 48, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 100000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    // A low swell (2 m) across the line's way, x 40 to 47, and a high one (10 m) from x 100 on.
+    for (i32 y = 0; y <= 48; ++y) {
+        for (i32 x = 40; x <= 48; ++x) w.map.set_corner(x, y, kLand + (x >= 42 && x <= 46 ? 2 : 1));
+        for (i32 x = 100; x <= 160; ++x) w.map.set_corner(x, y, kLand + min_of<i32>(10, (x - 99)));
+    }
+    WB_EXPECT(w.map.heights_valid());
+    tool::DragOptions opt;
+    opt.rail = kRailMaglev;
+    opt.elevated = true;
+    const i32 row = 20;
+    const Command flat = tool::drag_track(w.map, *content, tool::Node{2 * 20, 2 * row + 1}, tool::Node{2 * 80, 2 * row + 1}, opt);
+    std::vector<TrackItem> items;
+    track_items_of(flat, items);
+    i32 lo = 1000, hi = -1000;
+    for (const TrackItem& it : items) {
+        lo = min_of<i32>(lo, it.level);
+        hi = max_of<i32>(hi, it.level);
+    }
+    std::printf("  over a 2 m swell: levels %d to %d\n", lo, hi);
+    WB_EXPECT(!items.empty() && lo == hi); // one level all along
+    WB_EXPECT(w.plan(flat).ok());
+    // Up onto the high ground: it climbs once, steadily, never down and up again.
+    const Command climb = tool::drag_track(w.map, *content, tool::Node{2 * 60, 2 * (row + 10) + 1}, tool::Node{2 * 140, 2 * (row + 10) + 1}, opt);
+    items.clear();
+    track_items_of(climb, items);
+    int downs = 0, rises = 0;
+    for (std::size_t i = 1; i < items.size(); ++i) {
+        downs += items[i].level < items[i - 1].level ? 1 : 0;
+        rises += items[i].level > items[i - 1].level ? 1 : 0;
+    }
+    std::printf("  up onto 10 m of high ground: %d rises, %d falls, %d to %d m\n", rises, downs, items.empty() ? 0 : items.front().level, items.empty() ? 0 : items.back().level);
+    WB_EXPECT(downs == 0 && rises >= 8);
+    build(g, climb, "the climb");
+    // A station on the climb: refused, saying the guideway is not level there.
+    i32 cx = -1;
+    for (const TrackItem& it : items)
+        if (cx < 0 && it.formation != kFormFlat) cx = it.x;
+    WB_EXPECT(cx > 0);
+    const Plan st = w.plan(cmd::build_platform(cx - 2, row + 10, kAxisEW, 6, w.map.tile(cx - 2, row + 10).guide_level, kNoId, kLayerGuide));
+    WB_EXPECT(st.first_error() == Err::NeedsLevelTrack);
+    if (!st.problems.empty()) std::printf("  %s\n", why_problem(st.problems[0].code, st.problems[0].n1, st.problems[0].n2).c_str());
+}
+
 // Near a guideway station its curves may be as tight as 200 m (trains are slowing for it there);
 // elsewhere they stay at 400 m or more.
 WB_TEST(a_guideway_curves_tighter_near_its_stations) {

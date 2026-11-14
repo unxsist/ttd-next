@@ -594,20 +594,121 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
             cap[i] = min_of(cap[i], c);
         }
     }
-    // A node wants what the pieces on either side want (within the caps), and needs what they need.
+    // Hold the level (docs/core/api.md 17.8). Each node may lie in a band: at least what the pieces
+    // either side need (clearance) and a comfortable kGuideBandLowM over the ground, at most
+    // kGuideBandHighM over it (more where the clearance asks) and what a fixed end's ramp allows.
+    // The line through the bands is pulled taut, so it holds its level for as long as it can and
+    // changes it at a steady grade; a node takes the nearest whole metre.
     std::vector<i32> h(n + 1, 0);
     std::vector<i32> need(n + 1, -kFree);
+    std::vector<i32> lo(n + 1, -kFree);
+    std::vector<i32> hi(n + 1, kFree);
     for (std::size_t k = 0; k <= n; ++k) {
-        i32 wv = -kFree;
-        if (k > 0) {
-            wv = max_of(wv, want[k - 1]);
-            need[k] = max_of(need[k], hard[k - 1]);
+        for (std::size_t i : {k - 1, k}) {
+            if (i >= n) continue; // (k - 1 wraps at k 0)
+            const Tile& t = map.tile(steps[i].x, steps[i].y);
+            const i32 g = map.tile_high(steps[i].x, steps[i].y);
+            need[k] = max_of(need[k], hard[i]);
+            i32 band_lo = max_of(hard[i], g + kGuideBandLowM);
+            i32 band_hi = max_of(band_lo, g + kGuideBandHighM);
+            if (t.guide != 0) band_lo = band_hi = t.guide_level; // joining guideway already there: its level
+            lo[k] = max_of(lo[k], band_lo);
+            hi[k] = min_of(hi[k], band_hi);
         }
-        if (k < n) {
-            wv = max_of(wv, want[k]);
-            need[k] = max_of(need[k], hard[k]);
+        hi[k] = min_of(max_of(hi[k], lo[k]), min_of(cap[k], kMaxHeight));
+        lo[k] = min_of(lo[k], hi[k]);
+    }
+    if (fixed_a >= 0) lo[0] = hi[0] = fixed_a;
+    if (fixed_b >= 0) lo[n] = hi[n] = fixed_b;
+    {
+        // Distance along the line counts straight pieces only (a diagonal stays level): nodes at
+        // the same distance are one point, with the bands of all of them.
+        std::vector<i32> gx;  // the points' distances
+        std::vector<i32> glo, ghi;
+        std::vector<std::size_t> group(n + 1, 0);
+        i32 dist = 0;
+        for (std::size_t k = 0; k <= n; ++k) {
+            if (k > 0) dist += slope[k - 1];
+            if (gx.empty() || gx.back() != dist) {
+                gx.push_back(dist);
+                glo.push_back(lo[k]);
+                ghi.push_back(hi[k]);
+            } else {
+                glo.back() = max_of(glo.back(), lo[k]);
+                ghi.back() = max_of(glo.back(), min_of(ghi.back(), hi[k]));
+            }
+            group[k] = gx.size() - 1;
         }
-        h[k] = max_of(min_of(wv, cap[k]), need[k]);
+        const std::size_t g = gx.size();
+        // Slopes are fractions (metres over straight pieces): every bend of the line lies on a
+        // band's edge, a whole metre, so the line is exact in integers.
+        struct Frac {
+            i64 p, q; // q > 0
+        };
+        const auto less = [](Frac a, Frac b) { return a.p * b.q < b.p * a.q; };
+        std::vector<Frac> sv(g, Frac{0, 1}); // each point's height, as a fraction
+        // The start: a fixed level, else kGuideHeightM over the ground within its band.
+        const i32 g0 = map.tile_high(steps[0].x, steps[0].y) + kGuideHeightM;
+        i64 va = clamp_of(g0, glo[0], ghi[0]);
+        std::size_t a = 0;
+        sv[0] = Frac{va, 1};
+        const auto fill = [&](std::size_t at, std::size_t to, Frac sl) { // the points after `at`, before `to`
+            for (std::size_t j = at + 1; j < to; ++j) {
+                const i64 dx = gx[j] - gx[at];
+                sv[j] = Frac{va * sl.q + sl.p * dx, sl.q};
+            }
+        };
+        while (a + 1 < g) {
+            bool has_up = false, has_dn = false;
+            Frac up{0, 1}, dn{0, 1}; // the slopes the line from a may take
+            std::size_t iu = a, id = a;
+            std::size_t pivot = g;
+            i64 pv = 0;
+            Frac used{0, 1};
+            for (std::size_t b = a + 1; b < g; ++b) {
+                const i64 dx = gx[b] - gx[a];
+                const Frac su{ghi[b] - va, dx};
+                const Frac sd{glo[b] - va, dx};
+                if (has_dn && less(su, dn)) { // below what a lower point forces: bend over that point
+                    pivot = id;
+                    pv = glo[id];
+                    used = dn;
+                    break;
+                }
+                if (has_up && less(up, sd)) { // above what a higher point allows: bend under it
+                    pivot = iu;
+                    pv = ghi[iu];
+                    used = up;
+                    break;
+                }
+                if (!has_up || less(su, up)) {
+                    up = su;
+                    iu = b;
+                    has_up = true;
+                }
+                if (!has_dn || less(dn, sd)) {
+                    dn = sd;
+                    id = b;
+                    has_dn = true;
+                }
+            }
+            if (pivot == g) { // through to the end: as level as the bands let it be
+                used = Frac{0, 1};
+                if (has_dn && dn.p > 0) used = dn;
+                if (has_up && up.p < 0) used = up;
+                fill(a, g, used);
+                break;
+            }
+            fill(a, pivot, used);
+            sv[pivot] = Frac{pv, 1};
+            a = pivot;
+            va = pv;
+        }
+        for (std::size_t k = 0; k <= n; ++k) {
+            const Frac v = sv[group[k]];
+            const i64 r = v.p >= 0 ? (2 * v.p + v.q) / (2 * v.q) : -((-2 * v.p + v.q) / (2 * v.q)); // the nearest whole metre
+            h[k] = clamp_of(static_cast<i32>(r), lo[k], max_of(lo[k], hi[k]));
+        }
     }
     if (fixed_a >= 0) h[0] = fixed_a;
     if (fixed_b >= 0) h[n] = fixed_b;

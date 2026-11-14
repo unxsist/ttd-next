@@ -1593,8 +1593,16 @@ and the bore:
     left standing. A taller building (a tower, a block of flats) is refused: `Err::ObjectInTheWay`,
     `n1` 2, `n2` its height. Go round it.
 
-  Between its fixed ends the height eases up and down (the drag's profile: two relaxation passes,
-  never below the clearance). It climbs as track does, one level a tile at most.
+  The drag holds its level (`profile_guide`): each node may lie in a band, from what the clearance
+  asks and `kGuideBandLowM` (7 m) over the ground up to `kGuideBandHighM` (12 m) over it (more where
+  the clearance asks) and what a fixed end's ramp allows. The line through the bands is pulled
+  taut (whole numbers: every bend lies on a band's edge), so it holds one level as long as the bands
+  let it and changes it at a steady grade, never down and up again on gentle ground; each node takes
+  the nearest whole metre. A straight piece climbs a metre at most, a diagonal stays level. On the
+  2030 county's 70-tile smoke drag it climbs steadily from 26 to 41 m (it wandered 25 to 28 m before).
+- **Stations on it.** A guideway platform needs the guideway level at its height along the whole
+  platform. Where it climbs or runs at another level the plan says so: `Err::NeedsLevelTrack`, `n1`
+  the guideway's level there (-1: climbing), `n2` the platform's.
 - **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand: in back
   gardens, yards, forecourts, fields and water. A pylon never stands on a station, a depot, a
   bridge, or a tile with a building.

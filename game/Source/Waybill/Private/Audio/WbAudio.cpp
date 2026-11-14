@@ -747,6 +747,8 @@ void AWbAudio::Life(const FVector& Ear, const FVector& Look, double Height, doub
 {
 	AWbLife* LifeActor = AWbLife::Get(this);
 	if (!LifeActor || Height > 420.0) { return; }
+	// Paused, the life stands still: nobody calls, walks or hammers (the beds go on, behind the muffle).
+	if (const FWbSimBridge* Bridge = AWbGameMode::GetSim(this); Bridge && Bridge->GetSpeed() <= 0.0) { return; }
 	const FWbTune& T = FWbTune::Get();
 	TArray<FWbLifeSound> Sources;
 	LifeActor->GetSoundSources(FVector2D(Look.X, Look.Y), 140.0 + Height * 0.8, Sources);

@@ -26,7 +26,7 @@
    0.0
   ]
  },
- "tris": 51018,
+ "tris": 51082,
  "materials": [
   "m_stone_boardmark",
   "m_ashlar_trim",
@@ -41,14 +41,13 @@
   "m_paint",
   "m_stone_concrete",
   "m_paving_slab",
-  "glass_water_pond",
   "m_paving_mud",
   "foliage_herbs",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 20,
- "bytes": 39857932,
+ "bytes": 39867272,
  "problems": [],
  "notes": "Brutalist civic centre and library of about 1970 on 6 x 5 tiles: a massive upper block of board-marked concrete with deep fins and tall slot windows cantilevered over a recessed glazed ground floor on columns, an angular council chamber with a sloping roof and tall windows on the east, a blank stair tower on the west, a raised podium with broad steps down to a plaza with a fountain basin, an abstract concrete sculpture and planters. Board-marked concrete is the slot m_stone_boardmark (ashlar class: streaks, algae). Anchor: door. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -56,11 +55,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 5.9,
-  "coverage": 0.586,
-  "area_m2": 17963.25,
-  "borrowed_faces": 36325,
-  "seconds": 14.0,
+  "px_per_m": 5.8,
+  "coverage": 0.581,
+  "area_m2": 18004.69,
+  "borrowed_faces": 36349,
+  "seconds": 6.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -73,10 +72,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.306,
-   0.012,
+   0.302,
+   0.013,
    0.072,
-   0.244
+   0.245
   ]
  },
  "footprint_m": [

@@ -185,7 +185,7 @@ def body(c):
                 return NB
         return BL
 
-    sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=34.0)
+    sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=34.0, axis_z=2.4)
     E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3, lining="nosnow_floor_dark")
     o.append(sk)
     # the two cab fronts

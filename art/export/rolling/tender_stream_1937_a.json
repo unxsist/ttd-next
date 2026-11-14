@@ -108,7 +108,7 @@
    3.81
   ]
  },
- "tris": 26744,
+ "tris": 26784,
  "materials": [
   "m_paint_green",
   "nosnow_steel",
@@ -123,11 +123,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3742848,
+ "bytes": 3745140,
  "problems": [],
  "notes": "Hobby class streamlined tender (1937): casing to match the engine, coal open at the top, water filler at the rear. Its two bogies are the company's bogie (coach_a_bogie and coach_a_wheelset, exported with coach_a): shared part meshes. emit_tail: the tail lamp on the rear beam (dark unless the engine lights it).  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 8.6,
- "tris_all_parts_drawn": 71736,
+ "tris_all_parts_drawn": 71776,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -385,7 +385,7 @@
   "coverage": 0.741,
   "area_m2": 201.5,
   "borrowed_faces": 0,
-  "seconds": 20.4,
+  "seconds": 20.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -399,9 +399,9 @@
   },
   "mean": [
    0.254,
-   0.061,
+   0.054,
    0.137,
-   0.402
+   0.387
   ]
  }
 }

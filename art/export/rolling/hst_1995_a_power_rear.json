@@ -1,0 +1,475 @@
+{
+ "id": "hst_1995_a_power_rear",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 22.0,
+ "bounds": {
+  "min": [
+   -1.51,
+   -11.02,
+   0.42
+  ],
+  "max": [
+   1.51,
+   10.99,
+   4.38
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "hst_1995_a_bogie_power",
+   "kind": "bogie",
+   "at": [
+    0,
+    6.2,
+    0
+   ],
+   "wheelbase": 2.5,
+   "parts": [
+    {
+     "mesh": "hst_1995_a_wheelset_power",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.25,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "hst_1995_a_wheelset_power",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.25,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  },
+  {
+   "mesh": "hst_1995_a_bogie_power",
+   "kind": "bogie",
+   "at": [
+    0,
+    -6.2,
+    0
+   ],
+   "wheelbase": 2.5,
+   "parts": [
+    {
+     "mesh": "hst_1995_a_wheelset_power",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.25,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "hst_1995_a_wheelset_power",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.25,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  },
+  {
+   "mesh": "hst_1995_a_panto_lower",
+   "kind": "pantograph",
+   "at": [
+    -0.0,
+    -5.640000000000001,
+    3.9800000000000004
+   ],
+   "l1": 1.62,
+   "l2": 1.8,
+   "head_dy": 0.06,
+   "head_top_dz": 0.088,
+   "rest_h": 0.16,
+   "parts": [
+    {
+     "mesh": "hst_1995_a_panto_upper",
+     "kind": "pantograph_upper",
+     "at": [
+      0.0,
+      1.62,
+      0.0
+     ]
+    },
+    {
+     "mesh": "hst_1995_a_panto_head",
+     "kind": "pantograph_head",
+     "at": [
+      0.0,
+      0.06,
+      0.0
+     ]
+    }
+   ],
+   "flip": false
+  }
+ ],
+ "anchors": {
+  "light_head_r": [
+   0.7023,
+   9.614,
+   0.8834
+  ],
+  "light_tail_r": [
+   0.7023,
+   9.614,
+   0.7434
+  ],
+  "light_head_l": [
+   -0.7023,
+   9.614,
+   0.8834
+  ],
+  "light_tail_l": [
+   -0.7023,
+   9.614,
+   0.7434
+  ],
+  "coupler_rear": [
+   0.0,
+   11.0,
+   0.86
+  ],
+  "coupler_front": [
+   0.0,
+   -11.0,
+   1.0
+  ],
+  "cab": [
+   -0.0,
+   6.868,
+   2.3
+  ],
+  "door_r_1": [
+   1.45,
+   3.375,
+   1.05
+  ],
+  "door_l_1": [
+   -1.45,
+   3.375,
+   1.05
+  ]
+ },
+ "tris": 50923,
+ "materials": [
+  "m_paint_charcoal",
+  "m_paint_white",
+  "m_paint_band_red",
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "nosnow_lens_dark",
+  "emit_tail",
+  "glass_window",
+  "nosnow_floor_dark",
+  "nosnow_steel",
+  "nosnow_insulator",
+  "nosnow_panto",
+  "m_copper",
+  "nosnow_seat"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2894412,
+ "problems": [],
+ "notes": "Peregrine class high-speed electric set (1995): two power cars (hst_1995_a_power leading, hst_1995_a_power_rear trailing: the same car modelled turned round, tail lamps lit; place it like any car, do not rotate it) and up to ten hst_1995_a_trailer. Not articulated: every car has two bogies (one mesh, used twice, its wheelsets listed under it). The noses carry their couplers under a cover (coupler_front at the tip, z 0.86); inner ends couple by bars under gangway bellows. glass_window: windscreen and cab and door windows; glass_saloon: saloon windows (base colour is the light inside: raise Glow at dusk). left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). The power car's pantograph entry has flip true: it is mirrored in Y (its arms reach towards the nose). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 22.0,
+ "tris_all_parts_drawn": 122467,
+ "material_params": {
+  "m_paint_charcoal": {
+   "base_color_linear": [
+    0.0319,
+    0.0343,
+    0.0369
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_paint_white": {
+   "base_color_linear": [
+    0.7305,
+    0.7231,
+    0.6795
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_paint_band_red": {
+   "base_color_linear": [
+    0.2874,
+    0.008,
+    0.016
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_insulator": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.22,
+   "metallic": 0.0
+  },
+  "nosnow_panto": {
+   "base_color_linear": [
+    0.305,
+    0.314,
+    0.305
+   ],
+   "roughness": 0.5,
+   "metallic": 0.6
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -7.45,
+   "radius": 0.46,
+   "on": "hst_1995_a_bogie_power",
+   "mesh": "hst_1995_a_wheelset_power",
+   "driven": false
+  },
+  {
+   "y": -4.95,
+   "radius": 0.46,
+   "on": "hst_1995_a_bogie_power",
+   "mesh": "hst_1995_a_wheelset_power",
+   "driven": false
+  },
+  {
+   "y": 4.95,
+   "radius": 0.46,
+   "on": "hst_1995_a_bogie_power",
+   "mesh": "hst_1995_a_wheelset_power",
+   "driven": false
+  },
+  {
+   "y": 7.45,
+   "radius": 0.46,
+   "on": "hst_1995_a_bogie_power",
+   "mesh": "hst_1995_a_wheelset_power",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": 6.2,
+   "mesh": "hst_1995_a_bogie_power",
+   "wheelbase": 2.5
+  },
+  {
+   "y": -6.2,
+   "mesh": "hst_1995_a_bogie_power",
+   "wheelbase": 2.5
+  }
+ ],
+ "rigid_span": 12.4,
+ "era": 1995,
+ "years_on_sale": [
+  1994,
+  2035
+ ],
+ "class_name": "Peregrine",
+ "traction": "electric",
+ "needs": "highspeed",
+ "age": 0.45,
+ "surfaces": {
+  "m_paint_charcoal": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_white": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_band_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_panto": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "hst_1995_a_power_rear_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 80.2,
+  "coverage": 0.699,
+  "area_m2": 455.1,
+  "borrowed_faces": 0,
+  "seconds": 25.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.143,
+   0.037,
+   0.091,
+   0.423
+  ]
+ }
+}

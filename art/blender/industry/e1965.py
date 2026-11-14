@@ -30,7 +30,7 @@ def build_precinct(seed=1965):
     W = x1 - x0
     sw = W / nshop
     fronts = [sh.opening(0, (i + 0.5) * sw, sw - 0.5, 0.0, zg - 0.45, reveal=0.25) for i in range(nshop)]
-    up = sh.opening(0, W / 2, W - 1.6, zg + 0.9, 1.6, reveal=0.2)
+    up = sh.opening(0, W / 2, W - 1.6, zg + 0.55, 2.0, reveal=0.2)       # the upper band: coloured panels under the glass
     back_d = [sh.opening(2, (i + 0.5) * sw, 1.6, 0.0, 2.4, reveal=0.2) for i in range(nshop)]
     back_w = [sh.opening(2, (i + 0.5) * sw + 1.6, 1.2, zg + 1.0, 1.2, reveal=0.2) for i in range(nshop)]
 
@@ -60,7 +60,16 @@ def build_precinct(seed=1965):
             g.box((-0.6, 0.015, 2.0), (0.6, 0.02, 2.3), "m_paint", srgb("#C44A2A"))
         g.pop()
     g.push(up)
-    tk.ribbon(g, W - 1.6, 1.6, rng, bay=1.5, frame=tk.ALU, glass="glass_window", depth=3.0, sill=True, sill_slot=PC, blinds=0.45, open_some=0.1)
+    tk.ribbon(g, W - 1.6, 2.0, rng, bay=1.5, frame=tk.ALU, glass="glass_window", depth=3.0, sill=True, sill_slot=PC, blinds=0.45, open_some=0.1)
+    # enamelled infill panels in the lower part of every bay, in runs of each shop's colour (the precinct's stripe of colour
+    # in the concept), faded and streaked by the weathering
+    nb = max(1, int(round((W - 1.6) / 1.5)))
+    bw = (W - 1.6) / nb
+    PANEL = [srgb("#C2602E"), srgb("#C99A3A"), srgb("#3E6A6A"), srgb("#C2602E"), srgb("#D8C9A0"), srgb("#B8502A")]
+    for i in range(nb):
+        xa = -(W - 1.6) / 2 + i * bw + 0.03
+        shop = min(int((xa + (W - 1.6) / 2) / (W - 1.6) * nshop), nshop - 1)
+        g.box((xa, 0.075, 0.03), (xa + bw - 0.06, 0.098, 0.72), "m_paint", jit(PANEL[shop], rng, 0.04))
     g.pop()
     for f in back_d:
         g.push(f)
@@ -435,9 +444,9 @@ def build_civic(seed=1971):
     z = pad.height(bx, by)
     g.lathe([(5.0, -0.1), (5.0, 0.55), (4.6, 0.55), (4.6, 0.1), (0.0, 0.1)], 32, BM, (0.82, 0.82, 0.8), center=(bx, by, z))
     # dry: the floor stained where the water stood, a rain puddle in the low side, leaves (a full pond read as a black hole)
-    g.lathe([(0.0, 0.106), (4.5, 0.106)], 32, "m_matte", (0.36, 0.37, 0.35), center=(bx, by, z), cap_ends=False)
-    g.lathe([(0.0, 0.112), (3.6, 0.112)], 28, "m_matte", (0.46, 0.46, 0.44), center=(bx - 0.3, by + 0.2, z), cap_ends=False)
-    pp = [(bx + 2.2 + 1.5 * math.cos(t) * (1 + 0.18 * math.sin(3 * t)), by - 1.6 + 0.9 * math.sin(t) * (1 + 0.15 * math.cos(2 * t)), z + 0.118)
+    g.lathe([(0.0, 0.106), (4.5, 0.106)], 32, "m_matte", (0.24, 0.245, 0.23), center=(bx, by, z), cap_ends=False)
+    g.lathe([(0.0, 0.112), (3.6, 0.112)], 28, "m_matte", (0.3, 0.3, 0.285), center=(bx - 0.3, by + 0.2, z), cap_ends=False)
+    pp = [(bx + 2.6 + 0.8 * math.cos(t) * (1 + 0.22 * math.sin(3 * t)), by - 1.9 + 0.55 * math.sin(t) * (1 + 0.2 * math.cos(2 * t)), z + 0.118)
           for t in np.linspace(0, 2 * math.pi, 14, endpoint=False)]
     g.add(pp, [tuple(range(14))], "glass_water_puddle", (0.5, 0.5, 0.5))
     for k in range(24):

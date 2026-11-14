@@ -119,7 +119,7 @@ ASSETS["shop_1965_precinct_a"] = dict(
     extra=dict(era="concrete_and_sodium", years=[1955, 1989], population=6, floors=2, height_class=2, plot="centre"),
     cam={"far": dict(shot=(140.0, 135.0, 1.4, 40.0), target=(0, -1, 3.5)), "near": dict(shot=(40.0, 85.0, 2.0, 22.0), target=(-3, -6, 3.0))},
     notes="A block of the 1960s shopping precinct on 4 x 2 tiles: two storeys of exposed-aggregate precast panels, a continuous office window "
-          "upstairs, the cantilevered concrete canopy along the front with its fascia in panels of orange, white, brown and mustard and fluorescent "
+          "upstairs over a band of enamelled infill panels in each shop's colour (orange, mustard, teal, cream), the cantilevered concrete canopy along the front with its fascia in panels of orange, white, brown and mustard and fluorescent "
           "fittings in its soffit, six aluminium shop units (one empty, its glass whitewashed), a long flat gravel roof with ponding, a plant room, "
           "a lift motor room, rooflights and an aerial; grey slab paving in front with planters, a bench and a bin, a service yard behind. The end "
           "walls at x = +/-16 are on the tile edges so blocks chain into a precinct (strict=False). Anchors: door, door_0..door_5." + _E)

@@ -143,7 +143,7 @@ def morph(sec, s, w, zt, zb, e):
 
 # ================================================================ the loft
 
-def loft(loops, slot_fn, name="skin", part="body", tip_front=None, tip_rear=None, tip_slot=None, floor_slot=NB, sharp=36.0):
+def loft(loops, slot_fn, name="skin", part="body", tip_front=None, tip_rear=None, tip_slot=None, floor_slot=NB, sharp=36.0, axis_z=None):
     """One skin through loops [(y, X, Z)] (half sections with the same number of rows, crown last at x = 0), mirrored to -X.
     slot_fn(j, row, side) is the slot of the strip between loops j and j + 1 and rows row and row + 1 on side -1 or +1.
     tip_front / tip_rear: a point (x, y, z) the first / last loop closes on (a nose); else that end is left open.
@@ -192,6 +192,11 @@ def loft(loops, slot_fn, name="skin", part="body", tip_front=None, tip_rear=None
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if axis_z is not None:       # a box body: every face looks away from the body's axis (robust where the loft is not manifold)
+        for f in bm.faces:
+            c = f.calc_center_median()
+            if f.normal.x * c.x + f.normal.z * (c.z - axis_z) < 0 and abs(f.normal.y) < 0.95:
+                f.normal_flip()
     bm.to_mesh(ob.data)
     bm.free()
     ob.data.update()
@@ -259,6 +264,23 @@ def line_skin(ob, inset=0.05, floor_z=None, lining="nosnow_lining_pale", reveal=
     return ob
 
 
+def recolor(ob, src, dst, where):
+    """Moves the faces of slot `src` whose centre satisfies where(centre) to slot `dst` (a dark cab inside a pale saloon)."""
+    me = ob.data
+    names = [m.name for m in me.materials]
+    if src not in names:
+        return ob
+    if dst not in names:
+        me.materials.append(rs.material(dst))
+        names.append(dst)
+    si, di = names.index(src), names.index(dst)
+    for poly in me.polygons:
+        if poly.material_index == si and where(poly.center):
+            poly.material_index = di
+    me.update()
+    return ob
+
+
 def loop_outline(x, z, out=0.0):
     """The full outline (x, z) of a half section, mirrored: a plate outline for an end wall (frame +Y / -Y)."""
     n = len(x)
@@ -291,7 +313,7 @@ def cab_end_loops(x, z, y_front, back, yf, rc=0.10, n=4):
     for k in range(n + 1):
         ph = math.pi / 2 * k / n
         xs = x * (1.0 - (rc / xm) * (1.0 - math.cos(ph)))
-        w = np.clip(xs / xm, 0.0, 1.0) ** 3
+        w = np.maximum(np.clip(xs / xm, 0.0, 1.0) ** 3, 0.06)     # never zero: the crown's vertices must not merge (it flips faces)
         ys = np.array([yf(zz, xx) for zz, xx in zip(z, xs)]) + back * rc * (1.0 - math.sin(ph)) * w
         out.append((ys, xs, z))
     return out

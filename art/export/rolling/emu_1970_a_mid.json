@@ -1,0 +1,479 @@
+{
+ "id": "emu_1970_a_mid",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 20.0,
+ "bounds": {
+  "min": [
+   -1.4211,
+   -9.97,
+   0.163
+  ],
+  "max": [
+   1.4211,
+   9.97,
+   3.835
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "emu_1970_a_bogie_motor",
+   "kind": "bogie",
+   "at": [
+    0,
+    -6.25,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "emu_1970_a_wheelset_motor",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "emu_1970_a_wheelset_motor",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  },
+  {
+   "mesh": "emu_1970_a_bogie_motor",
+   "kind": "bogie",
+   "at": [
+    0,
+    6.25,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "emu_1970_a_wheelset_motor",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "emu_1970_a_wheelset_motor",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  },
+  {
+   "mesh": "emu_1970_a_panto_lower",
+   "kind": "pantograph",
+   "at": [
+    0.0,
+    -1.6,
+    3.74
+   ],
+   "l1": 1.62,
+   "l2": 1.8,
+   "head_dy": 0.06,
+   "head_top_dz": 0.088,
+   "rest_h": 0.16,
+   "parts": [
+    {
+     "mesh": "emu_1970_a_panto_upper",
+     "kind": "pantograph_upper",
+     "at": [
+      0.0,
+      1.62,
+      0.0
+     ]
+    },
+    {
+     "mesh": "emu_1970_a_panto_head",
+     "kind": "pantograph_head",
+     "at": [
+      0.0,
+      0.06,
+      0.0
+     ]
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -10.0,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   10.0,
+   1.05
+  ],
+  "door_l_1": [
+   -1.41,
+   -4.85,
+   1.12
+  ],
+  "door_r_1": [
+   1.41,
+   -4.85,
+   1.12
+  ],
+  "door_l_2": [
+   -1.41,
+   4.85,
+   1.12
+  ],
+  "door_r_2": [
+   1.41,
+   4.85,
+   1.12
+  ]
+ },
+ "tris": 48936,
+ "materials": [
+  "nosnow_black",
+  "m_paint_rail_blue",
+  "m_paint_coach_grey",
+  "m_paint_roof_grey",
+  "glass_saloon",
+  "nosnow_black_rubber",
+  "glass_window",
+  "nosnow_lining_pale",
+  "nosnow_steel",
+  "nosnow_floor_dark",
+  "nosnow_seat",
+  "nosnow_skin",
+  "nosnow_cloth",
+  "nosnow_insulator",
+  "nosnow_panto",
+  "m_copper"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3196412,
+ "problems": [],
+ "notes": "Kittiwake class four-car electric unit (1970): emu_1970_a_cab + emu_1970_a_mid + emu_1970_a_mid + emu_1970_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Bogies: one mesh used twice per car, wheelsets listed under each. glass_saloon: saloon windows (raise Glow at dusk); glass_window: cab and door windows. Doors: double sliding doors, anchors door_l_n / door_r_n at the sill. left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 20.0,
+ "tris_all_parts_drawn": 124448,
+ "material_params": {
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_rail_blue": {
+   "base_color_linear": [
+    0.0176,
+    0.0482,
+    0.1119
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_coach_grey": {
+   "base_color_linear": [
+    0.4233,
+    0.4452,
+    0.4342
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.0762,
+    0.0802,
+    0.0802
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "glass_saloon": {
+   "base_color_linear": [
+    1.0,
+    0.7305,
+    0.4342
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_lining_pale": {
+   "base_color_linear": [
+    0.5149,
+    0.491,
+    0.4452
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_skin": {
+   "base_color_linear": [
+    0.5029,
+    0.305,
+    0.2016
+   ],
+   "roughness": 0.65,
+   "metallic": 0.0
+  },
+  "nosnow_cloth": {
+   "base_color_linear": [
+    0.0252,
+    0.0212,
+    0.0194
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "nosnow_insulator": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.22,
+   "metallic": 0.0
+  },
+  "nosnow_panto": {
+   "base_color_linear": [
+    0.305,
+    0.314,
+    0.305
+   ],
+   "roughness": 0.5,
+   "metallic": 0.6
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -7.55,
+   "radius": 0.46,
+   "on": "emu_1970_a_bogie_motor",
+   "mesh": "emu_1970_a_wheelset_motor",
+   "driven": false
+  },
+  {
+   "y": -4.95,
+   "radius": 0.46,
+   "on": "emu_1970_a_bogie_motor",
+   "mesh": "emu_1970_a_wheelset_motor",
+   "driven": false
+  },
+  {
+   "y": 4.95,
+   "radius": 0.46,
+   "on": "emu_1970_a_bogie_motor",
+   "mesh": "emu_1970_a_wheelset_motor",
+   "driven": false
+  },
+  {
+   "y": 7.55,
+   "radius": 0.46,
+   "on": "emu_1970_a_bogie_motor",
+   "mesh": "emu_1970_a_wheelset_motor",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -6.25,
+   "mesh": "emu_1970_a_bogie_motor",
+   "wheelbase": 2.6
+  },
+  {
+   "y": 6.25,
+   "mesh": "emu_1970_a_bogie_motor",
+   "wheelbase": 2.6
+  }
+ ],
+ "rigid_span": 12.5,
+ "era": 1970,
+ "years_on_sale": [
+  1968,
+  2005
+ ],
+ "class_name": "Kittiwake",
+ "traction": "electric",
+ "needs": "electric",
+ "age": 0.55,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_rail_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_coach_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_roof_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_panto": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "emu_1970_a_mid_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 64.7,
+  "coverage": 0.728,
+  "area_m2": 729.64,
+  "borrowed_faces": 544,
+  "seconds": 19.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.326,
+   0.096,
+   0.142,
+   0.229
+  ]
+ }
+}

@@ -32,6 +32,9 @@ NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 WH, RD, CH = "m_paint_white", "m_paint_band_red", "m_paint_charcoal"
 GW, GS = "glass_window", "glass_saloon"
 ERA, YEARS, CLS = 1995, (1994, 2035), "Peregrine"
+PREFIX = "hst_1995_a"
+BAND, LINE, SKIRT = RD, WH, CH
+NOSE_SHAPE = (1.04, 1.6, 1.5, 2.2, 0.78)      # tip height, roof-line exponents, plan exponents
 
 W = 1.45
 Z_SKIRT, Z_CH, Z_B0, Z_B1, Z_CANT, Z_CROWN = 0.42, 1.15, 1.92, 2.76, 3.18, 4.00
@@ -112,8 +115,9 @@ def nose_xz(f):
     e = 0.55 * E.ss(0.15, 1.0, f)
     u = u + (np.cos(th) - u) * e
     v = v + (np.sin(th) - v) * e
-    w = max(0.02, (1.0 - f ** 2.2) ** 0.78)
-    zt = 1.04 + (Z_CROWN - 1.04) * (1.0 - f ** 1.6) ** 1.5
+    tz, a1, a2, b1, b2 = NOSE_SHAPE
+    w = max(0.02, (1.0 - f ** b1) ** b2)
+    zt = tz + (Z_CROWN - tz) * (1.0 - f ** a1) ** a2
     zb = Z_SKIRT + 0.34 * f ** 2.6
     return SEC.W * w * u, zb + (zt - zb) * v
 
@@ -145,12 +149,15 @@ def power_car(rear=False):
     for f in sorted(fr, reverse=True):
         sts.append(("n", f, NOSE * (1.0 - f)))
     s_body0, s_end = NOSE, L - 0.36
-    door = (7.25, 7.92)
-    grilles = [(9.4, 11.9, 2.30, 3.00), (13.0, 14.2, 1.50, 2.70), (19.6, 20.9, 2.30, 3.00)]
+    d0 = NOSE + 0.65
+    door = (d0, d0 + 0.67)
+    k = L - 22.0 + NOSE - 6.6                       # the Tern's longer car and nose shift the machine room aft
+    grilles = [(9.4 + k * 0.4, 11.9 + k * 0.4, 2.30, 3.00), (13.0 + k * 0.6, 14.2 + k * 0.6, 1.50, 2.70), (L - 2.4, L - 1.1, 2.30, 3.00)]
     feats = [s_body0, s_end, door[0] - 0.004, door[0] + 0.004, door[1] - 0.004, door[1] + 0.004, WELL[0], WELL[0] + 0.25, WELL[1] - 0.25, WELL[1]]
     for g in grilles:
         feats += [g[0], g[1]]
-    for s in (12.4, 15.0, 18.6):
+    seams = (12.4 + k * 0.5, 15.0 + k * 0.6, L - 3.4)
+    for s in seams:
         feats += [s - 0.004, s + 0.004]
     for yb in bog:
         feats += [yb - L / 2 * 0 + (L / 2 - 0.04) - 1.95, (L / 2 - 0.04) + yb - 1.55, (L / 2 - 0.04) + yb + 1.55, (L / 2 - 0.04) + yb + 1.95]
@@ -195,14 +202,14 @@ def power_car(rear=False):
             if zn in ("skirt", "skirt_line") and fm > 0.88:
                 return CH
         else:
-            if any(abs(sm - d) < 0.0045 for d in door + (12.4, 15.0, 18.6)) and zn not in ("roof", "skirt"):
+            if any(abs(sm - d) < 0.0045 for d in door + seams) and zn not in ("roof", "skirt"):
                 return RB
             if door[0] + 0.12 < sm < door[1] - 0.12 and ROWS_Z[r] is not None and Z_W0 - 1e-6 <= ROWS_Z[r] < Z_W1 - 1e-6:
                 return GW
             for (a, b, g0, g1) in grilles:
                 if a < sm < b and ROWS_Z[r] is not None and g0 - 0.01 <= ROWS_Z[r] < g1 - 1e-6:
                     return NB
-        return {"skirt": CH, "skirt_line": RB, "low": WH, "line": WH, "band": RD, "high": WH, "roof": WH}[zn]
+        return {"skirt": SKIRT, "skirt_line": RB, "low": WH, "line": LINE, "band": BAND, "high": WH, "roof": WH}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", tip_front=(0.0, Y(-0.03), 0.86), floor_slot=NB, sharp=40.0)
     E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5), lining="nosnow_floor_dark")
@@ -282,7 +289,7 @@ def trailer():
     door = (ya + 0.55, ya + 1.40)
     wins = []
     pitch = 1.90
-    n = 7
+    n = int((L / 2 - 0.36 - 0.5 - (door[1] + 0.55)) / pitch)
     span = pitch * n
     y0w = door[1] + 0.55
     for k in range(n):
@@ -309,7 +316,7 @@ def trailer():
             return GS
         if door[0] < sm < door[1] and zn == "band":
             return WH
-        return {"skirt": CH, "skirt_line": RB, "low": WH, "line": WH, "band": RD, "high": WH, "roof": WH}[zn]
+        return {"skirt": SKIRT, "skirt_line": RB, "low": WH, "line": LINE, "band": BAND, "high": WH, "roof": WH}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=40.0)
     E.line_skin(sk, 0.04, floor_z=1.3)
@@ -341,8 +348,8 @@ def trailer():
 
 
 def parts(powered):
-    wid = "hst_1995_a_wheelset_power" if powered else "hst_1995_a_wheelset"
-    bid = "hst_1995_a_bogie_power" if powered else "hst_1995_a_bogie"
+    wid = PREFIX + ("_wheelset_power" if powered else "_wheelset")
+    bid = PREFIX + ("_bogie_power" if powered else "_bogie")
     half = WB / 2
     ws = E.disc_wheelset(2 * R_W, wid, NB, axle_discs=0 if powered else 3, wheel_discs=powered, gear=powered)
     meshes = {wid: rs.finish([ws], wid),
@@ -365,6 +372,21 @@ def stories(sk, bog, nose_y=None):
         story.mark(sk, E.front_bugs(nose_y, NOSE, 0.85), (0.52, 0.47, 0.40))
 
 
+def use_tern():
+    """The Tern class (2040), the Peregrine's successor: a 9 m nose that falls in one smoother, lower curve, longer cars, white
+    with one dark glass band the length of the train and a sage line under it, charcoal skirts."""
+    global ERA, YEARS, CLS, PREFIX, BAND, LINE, SKIRT, NOSE_SHAPE, NOSE, LP, LT, BOGIE_P, BOGIE_T, PANTO_S, WELL, F_WS0, F_WS1, F_SW0, F_SW1, F_L0, F_L1, NOTES
+    ERA, YEARS, CLS, PREFIX = 2040, (2038, 0), "Tern", "hst_2040_a"
+    S.MATERIALS.setdefault("m_paint_sage", (S._srgb(122, 146, 118), 0.32, 0.0))
+    BAND, LINE, SKIRT = "m_paint_film_black", "m_paint_sage", CH
+    NOSE_SHAPE = (0.95, 1.45, 1.35, 2.0, 0.85)
+    NOSE, LP, LT = 9.0, 24.0, 20.0
+    BOGIE_P, BOGIE_T = 6.25, 6.25
+    PANTO_S, WELL = 18.6, (16.6, 21.2, 3.74)
+    F_WS0, F_WS1, F_SW0, F_SW1, F_L0, F_L1 = 0.24, 0.44, 0.05, 0.16, 0.78, 0.86
+    NOTES = NOTES.replace("Peregrine class high-speed electric set (1995)", "Tern class high-speed electric set (2040)").replace("hst_1995_a", "hst_2040_a")
+
+
 NOTES = ("Peregrine class high-speed electric set (1995): two power cars (hst_1995_a_power leading, hst_1995_a_power_rear trailing: the same car modelled turned round, "
          "tail lamps lit; place it like any car, do not rotate it) and up to ten hst_1995_a_trailer. Not articulated: every car has two bogies (one mesh, used twice, its "
          "wheelsets listed under it). The noses carry their couplers under a cover (coupler_front at the tip, z 0.86); inner ends couple by bars under gangway bellows. "
@@ -374,18 +396,20 @@ NOTES = ("Peregrine class high-speed electric set (1995): two power cars (hst_19
 def main():
     args = kit.args()
     only = args.get("only", "").split(",") if args.get("only") else None
+    if args.get("set") == "tern":
+        use_tern()
     extra = {"era": ERA, "years_on_sale": list(YEARS), "class_name": CLS, "traction": "electric", "needs": "highspeed"}
-    for vid in ("hst_1995_a_power", "hst_1995_a_power_rear", "hst_1995_a_trailer"):
+    for vid in (PREFIX + "_power", PREFIX + "_power_rear", PREFIX + "_trailer"):
         if only and vid not in only:
             continue
         rs.init()
-        if vid.startswith("hst_1995_a_power"):
+        if vid.startswith(PREFIX + "_power"):
             rear = vid.endswith("_rear")
             objs, sk, anchors, Y = power_car(rear)
             meshes, bid, wid = parts(True)
             ys = (-BOGIE_P, BOGIE_P)
             ents = entries_for(bid, wid, ys)
-            pid = "hst_1995_a_panto"
+            pid = PREFIX + "_panto"
             bo, pm, pe = E.pantograph(pid, (0.0, Y(PANTO_S), WELL[2] + 0.24), rest_h=0.16)
             pe = dict(pe)
             pe["flip"] = True                       # its arms reach towards the nose

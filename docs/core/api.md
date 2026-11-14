@@ -1250,6 +1250,8 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   from the centre again each January); *densify* (replace buildings 25 years old or more with taller
   ones, at least a quarter more people); *renew* (a type no longer built, 50 years old, by the
   era's); *decline* (a building above what its place now allows, given up or replaced smaller).
+  The plan's station quarter is held for buildings of class 4 and up (yards and sidings until
+  then), and its plots come first when their time comes.
   Survivors (`keep`: church, inn, school), the conservation core (3 tiles round the centre) and
   about one building in six (keyed) are never replaced, so every era leaves streets behind.
 - **Building sites** (`Town::sites`, `Site`): every new building goes up in stages the engine
@@ -1272,6 +1274,11 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   player and prints its towns decade by decade (people, trend, buildings by class and by era, sites,
   road surfaces, tick time).
 
+A town keeps its picture of its land between steps and patches it with its own changes (a new
+site, buildings coming down, a building finished); changes elsewhere make only the pictures over
+them stale, and a command's change all of them. The core built with `WB_TOWNS_VERIFY` checks every
+kept picture against a fresh one (ctest `towns_keep_true_pictures`).
+
 Measured (the 1905 county without a player, Saga pace): on a 512 county Madderbridge 41,318 in
 2040 (trend 41,534), Long Lingholt 13,406, Elmby 12,087; about 20 to 30 microseconds a tick for the
 towns with a city of 40,000. On the 256 county Madderbridge stops out of room at 37,100 in 2050.
@@ -1281,9 +1288,16 @@ towns with a city of 40,000. On the 256 county Madderbridge stops out of room at
 `wb::advance_towns(World&, i32 to_year, i32 service_per_mille = -1)` runs the towns, their roads and
 buildings forward from the calendar's year to 1 January of `to_year` by the rules of 17.5, without
 trains, on a fast calendar (two ticks a day). `service_per_mille` -1: nobody serves them, so they
-follow the county's curve. Sites still going up at the end are finished; the tick count and the
-pace are what they were; the calendar stands at `to_year`. Deterministic. 1905 to 2050 on a 512
-county: 13 s (Madderbridge 45,473).
+follow the county's curve. Each place's station ground (the middle of its plan's station-quarter
+reserve) counts as a station served well while it runs, so the point blocks and towers rise round
+it as the bible's 6.2 table has them, and the player's first station there finds them about it.
+Sites still going up at the end are finished; the tick count and the pace are what they were; the
+calendar stands at `to_year`. Deterministic.
+
+Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge 8,270 people in
+1965 (5 point blocks, H5), 18,642 in 1995 (6), 46,616 in 2050 (8); the tallest class is H5: H6 needs
+a town above 50,000, which the default curve does not reach (a well-served player's city does).
+1905 to 2050 takes 2.6 s.
 
 The county generator writes the 1905 county with its plans, calls `advance_towns` for a later
 start, and writes the map. A town's building keeps its year in the map file (`object ... variant

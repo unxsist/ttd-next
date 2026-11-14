@@ -265,6 +265,8 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
     return l;
 }
 
+void town_assumed_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>& out);
+
 // The stations a town's tiles may be near, as they are now (ratings change all the time).
 void town_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>& out) {
     out.clear();
@@ -283,6 +285,7 @@ void town_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>
         }
         out.push_back(p);
     }
+    town_assumed_stops(w, t, reach, out);
 }
 
 // What kind of place a tile is: its plot kind, the station quarter within 6 tiles of a good
@@ -307,6 +310,7 @@ struct TownLandCache {
     };
     std::vector<Entry> entries;
     u32 seen = ~0u;          // the land revision the entries were last brought up to date with
+    std::vector<StopPoint> assumed; // advance_towns: each place's station ground, as a station served well
     std::vector<u64> loose;  // (tile << 32) | object id of every loose object, sorted
     u32 loose_slots = ~0u;   // the object slots when it was made
     i32 loose_width = 0;
@@ -317,6 +321,13 @@ i32 land_radius(const Town& t) {
     for (const PlanRoad& p : t.plan_roads)
         if (p.opened) r = max_of<i32>(r, max_of(abs_of(p.x - t.cx), abs_of(p.y - t.cy)) + 1);
     return r;
+}
+
+// While advance_towns runs, the station grounds count as stations served well (docs/core/api.md 17.6).
+void town_assumed_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>& out) {
+    if (w.towns_cache.p == nullptr) return;
+    for (const StopPoint& p : static_cast<const TownLandCache*>(w.towns_cache.p.get())->assumed)
+        if (max_of(abs_of(p.x - t.cx), abs_of(p.y - t.cy)) <= reach + 25) out.push_back(p);
 }
 
 TownLandCache& towns_cache_of(World& w) {
@@ -732,7 +743,10 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     const std::size_t i = l.at(x, y);
                     if (l.spot[i] >= kSpotStreet || l.house[i] != 0 || !town_free_tile(m.tile(x, y))) continue;
                     const int e = front_edge(m, l, x, y, true);
-                    if (e >= 0) l.grow.push_back(Anchor{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), x, y, e});
+                    // The plan's station quarter first, whenever its time comes (its tall buildings).
+                    const bool quarter = l.spot[i] == static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
+                    const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
+                    if (e >= 0) l.grow.push_back(Anchor{quarter ? d - 1000 : d, x, y, e});
                 }
             std::sort(l.grow.begin(), l.grow.end(), anchor_before);
             l.grow_ready = true;
@@ -787,9 +801,11 @@ bool town_step(World& w, u32 slot, Step step) {
     // Growth goes on from where it last built (the gaps nearer in were tried and are too small
     // for anything built now); in January it looks from the centre again.
     if (step == Step::Grow && t.grow_from > 0) {
-        std::size_t k = 0;
+        std::size_t q = 0; // the station quarter's plots stay in front
+        while (q < anchors.size() && anchors[q].key < 0) ++q;
+        std::size_t k = q;
         while (k < anchors.size() && anchors[k].key < t.grow_from) ++k;
-        if (k < anchors.size()) anchors.erase(anchors.begin(), anchors.begin() + static_cast<std::ptrdiff_t>(k));
+        if (k < anchors.size()) anchors.erase(anchors.begin() + static_cast<std::ptrdiff_t>(q), anchors.begin() + static_cast<std::ptrdiff_t>(k));
     }
     if (anchors.empty()) return false;
     const u32 key = hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) * 4u + static_cast<u32>(step));
@@ -825,6 +841,8 @@ bool town_step(World& w, u32 slot, Step step) {
         } else {
             cls_hi = static_cast<u8>(min_of<i32>(maxc, max_of<i32>(1, old_cls - 1)));
         }
+        // The plan's station quarter is held for the tall buildings (yards and sidings until then).
+        if (spot == kPlotStationQuarter && (l.spot[l.at(a.x, a.y)] & kSpotPlanned) != 0) cls_lo = max_of<u8>(cls_lo, 4);
         for (i32 cls = cls_hi; cls >= cls_lo; --cls) {
             std::vector<u16> types;
             for (const u16 i : by_class[cls])
@@ -843,7 +861,7 @@ bool town_step(World& w, u32 slot, Step step) {
                     if (step == Step::Renew && (!f.all_outdated || people * 4 < f.old_people * 3)) continue;
                     if (step == Step::Decline && people >= f.old_people) continue;
                     if (step != Step::Grow && f.olds.empty()) continue;
-                    if (step == Step::Grow) w.towns.at(slot).grow_from = static_cast<u16>(max_of<i32>(0, a.key - 2));
+                    if (step == Step::Grow && a.key >= 0) w.towns.at(slot).grow_from = static_cast<u16>(max_of<i32>(0, a.key - 2));
                     start_site(w, slot, f, ti, static_cast<u8>(a.e));
                     return true;
                 }
@@ -1219,6 +1237,16 @@ void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
     w.cal.frozen = false;
     const i32 natural = w.tier_rules() != nullptr ? w.tier_rules()->natural_service : kNaturalService;
     const i32 service = service_per_mille < 0 ? natural : service_per_mille;
+    // Each place's station ground (the middle of its plan's station quarter) is a station served
+    // well, so the towers rise round it as the era bible's 6.2 has them; the player's first
+    // station there finds them about it.
+    w.towns_cache.p.reset();
+    TownLandCache& cache = towns_cache_of(w);
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        for (const PlanArea& a : w.towns.at(s).plan_reserves)
+            if (a.kind == kReserveStationQuarter) cache.assumed.push_back(StopPoint{(a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2, true, true});
+    }
     while (w.cal.year < to_year) {
         for (u32 s = 0; s < w.towns.slot_count(); ++s)
             if (w.towns.alive_at(s)) w.towns.at(s).service = service;

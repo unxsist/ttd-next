@@ -140,6 +140,18 @@ the build PC has 6 GB of commit free. A capture writes `stem_effects.f32` and `s
 `capture.wav` (headerless float stereo, 48 kHz: `ffmpeg -f f32le -ar 48000 -ac 2 -i...`) to tell the
 layers apart.
 
+## The clips (14 November, commit `cf3ea3b`, 1920x1080, 30 fps, editor binary)
+
+On the build PC, picture and sound together (`capture_sound.mp4`), the sound alone beside it (`capture.wav`):
+
+| Clip | What | Sound |
+|---|---|---|
+| `C:\ttd\captures-sound\snd-station\capture_sound.mp4` (49 s) | the express through a whole stop at platform 1, close (`tools/audio/shots/station.txt`): rolling in, standing, the guard and the whistle at 38 to 41 s, pulling away with the cylinder cocks | -19.4 LUFS, range 8 LU, peak -1.1 dBFS (the whistle; 2 dB lower since) |
+| `C:\ttd\captures-sound\snd-review\capture_sound.mp4` (69 s) | the default game camera through a stop (0 to 30 s, a whistle plume at 20 s), the weir (30 to 38), the express crossing the viaduct (38 to 54, the crossing at 50 to 54), the market close up (54 to 68) (`tools/audio/shots/review.txt`) | -22.4 LUFS, range 10.7 LU, peak -3.0 dBFS; game camera -27 to -33 dB, the viaduct crossing -18 |
+
+Frames at the moments measured: `docs/review/sound/station_frames.jpg` (3, 12, 25, 36, 39, 41, 44, 47 s)
+and `review_frames.jpg` (5, 20, 33, 44, 51, 53, 58, 64 s).
+
 ## Open
 
 - **Nobody has listened.** Everything was judged by loudness, band energies, onset timing and

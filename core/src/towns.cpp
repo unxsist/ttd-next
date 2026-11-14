@@ -961,7 +961,7 @@ bool extend_street(World& w, u32 slot) {
 // The roads of its plan whose time has come (Town::plan_roads, in its order): when it reaches
 // their population, or sooner when it has no room left. Returns whether it opened any.
 bool open_plan_roads(World& w, u32 slot, bool need_room) {
-    Map& m = w.map;
+    const Map& m = w.map; // reads; the roads opened are written through w.map
     Town& t = w.towns.at(slot);
     const u32 tid = w.towns.id_at(slot);
     u32 budget = need_room ? 4 : 8 + static_cast<u32>(t.plan_roads.size()) / 50;
@@ -971,7 +971,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
     for (PlanRoad& p : t.plan_roads) {
         if (budget == 0) break;
         if (p.opened || (p.opens_at > t.population && !need_room) || !m.has_tile(p.x, p.y)) continue;
-        Tile& tile = m.tile(p.x, p.y);
+        const Tile& tile = m.tile(p.x, p.y);
         if (tile.station != 0 || tile.depot != 0 || tile.ground == static_cast<u8>(Ground::Water)) continue;
         if ((tile.flags & kTileBlocked) != 0) {
             // A building in the way goes first (the era bible 6.1, rule 4), unless it is a survivor.
@@ -994,12 +994,13 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         if (!road_track_compatible(road, tile.track)) continue;
         for (int e = 0; e < 4; ++e) {
             if ((edges & (1u << e)) == 0) continue;
-            Tile& nb = m.tile(p.x + kEdgeDx[e], p.y + kEdgeDy[e]);
+            Tile& nb = w.map.tile(p.x + kEdgeDx[e], p.y + kEdgeDy[e]);
             nb.road = static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e))));
         }
-        tile.forest_type = 0;
-        tile.forest_density = 0;
-        tile.road = road;
+        Tile& open = w.map.tile(p.x, p.y);
+        open.forest_type = 0;
+        open.forest_density = 0;
+        open.road = road;
         p.opened = true;
         --budget;
         changed = true;

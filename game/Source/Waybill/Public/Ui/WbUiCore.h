@@ -37,6 +37,12 @@ struct FWbRect
 	float R() const { return X + W; }
 	float B() const { return Y + H; }
 	bool Contains(const FVector2f& P) const { return P.X >= X && P.X < X + W && P.Y >= Y && P.Y < Y + H; }
+	/** The part both rectangles cover (W or H 0 when they do not meet). */
+	FWbRect Clipped(const FWbRect& O) const
+	{
+		const float L = FMath::Max(X, O.X), T = FMath::Max(Y, O.Y);
+		return FWbRect(L, T, FMath::Max(0.0f, FMath::Min(R(), O.R()) - L), FMath::Max(0.0f, FMath::Min(B(), O.B()) - T));
+	}
 	FWbRect Inset(float D) const { return FWbRect(X + D, Y + D, W - 2 * D, H - 2 * D); }
 	FWbRect Inset(float L, float T, float Rr, float Bb) const { return FWbRect(X + L, Y + T, W - L - Rr, H - T - Bb); }
 };
@@ -227,6 +233,9 @@ public:
 	void Lines(const TArray<FVector2f>& Points, const FWbCol& C, float Width);
 	void PushClip(const FWbRect& R);
 	void PopClip();
+	/** The clip in force while drawing now (each nested clip within the one around it); false: none. */
+	bool CurrentClip(FWbRect& Out) const { if (Clips.Num() == 0) { return false; } Out = Clips.Last(); return true; }
+	TArray<FWbRect> Clips;
 	/** Everything until PopXf moves by Offset, scales around Pivot and fades by Alpha (window and toast motion). */
 	void PushXf(const FVector2f& Offset, float Scale, const FVector2f& Pivot, float Alpha);
 	void PopXf();

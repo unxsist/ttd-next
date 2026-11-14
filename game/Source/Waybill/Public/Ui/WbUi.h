@@ -490,6 +490,7 @@ public:
 	FString ToolWhyNot;                // the plan in hand cannot be built: the first problem, in the world's own words
 	TMap<FString, int32> AvailableFrom;   // the decades: the year a kind of track can first be built ("track_highspeed", 1964)
 	int32 ToolCurveM = 0, ToolCurveKmh = 0;   // the big curve the drag makes: its radius and the speed it allows (0: none)
+	int32 ToolCurveNeedM = 0;          // the least radius allowed there, when the drag's curve is tighter (0: it fits)
 	// The plan's problems, each pinned to its place in the world (the world's tool no longer draws its own labels),
 	// and the notes its labels carried: the hint, the price's split, what a platform reaches, a signal's room.
 	struct FWbToolProblem { FString Text; FVector World = FVector::ZeroVector; };
@@ -629,7 +630,20 @@ bool bCanSave = false;              // the game can write and read a saved game
 	bool TipVisible() const { return bTipVisible; }
 	/** Where named controls were drawn this frame (every button by its label, and a few rows): scripts point at them by name. */
 	TMap<FString, FWbRect> Marks;
-	void Mark(const FString& Name, const FWbRect& R) { Marks.Add(Name, R); }
+	// Scripts: where each named control is, how much of it shows (within the clip it is drawn in and the screen),
+	// and the surface it belongs to (a click lands on the topmost surface under the pointer).
+	struct FMarkSeen { FWbRect Shown; uint32 Surface = 0; };
+	TMap<FString, FMarkSeen> MarksSeen;
+	void Mark(const FString& Name, const FWbRect& R)
+	{
+		Marks.Add(Name, R);
+		FWbRect Clip;
+		FWbRect Shown = R.Clipped(FWbRect(0.0f, 0.0f, W, H));
+		if (D.CurrentClip(Clip)) { Shown = Shown.Clipped(Clip); }
+		MarksSeen.Add(Name, FMarkSeen{ Shown, CurSurface });
+	}
+	/** The topmost surface of the frame last drawn under a point (0: none). */
+	uint32 SurfaceAt(const FVector2f& P) const { for (int32 i = Surfaces.Num() - 1; i >= 0; --i) { if (Surfaces[i].R.Contains(P)) { return Surfaces[i].Id; } } return 0; }
 	bool WhyOpen() const { return Why.bOn; }
 	int32 NumToasts() const { return Toasts.Num(); }
 	bool LabelShown(uint32 ThingId) const { for (const FLabelHit& Hit : LabelHits) { if (Hit.Thing == ThingId) { return true; } } return false; }

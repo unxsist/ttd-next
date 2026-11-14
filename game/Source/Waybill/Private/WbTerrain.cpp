@@ -599,6 +599,7 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		*OutChunks = Count;
 	}
 	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	if (X1 >= X0) { UE_LOG(LogWb, Display, TEXT("LogWb: land: the map's land changed at corners %d..%d, %d..%d%s%s: %d chunks to redo (%.1f ms)"), X0, X1, Y0, Y1, bKinds ? TEXT(", kinds") : TEXT(""), bMasks ? TEXT(", water") : TEXT(""), Count, Ms); }   // rail (building)
 	if (TestSteps > 0 || TestPending > 0)
 	{
 		TestMs.Add(Ms);

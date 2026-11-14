@@ -2,6 +2,7 @@
  "version": 1,
  "note": "The weathering recipe's numbers: one source for the Blender preview (art/blender/weather/preview.py) and the Unreal master material. Colours are linear RGB. Formulas: docs/art/weathering.md, 'The recipe'. A class is its overrides over 'defaults'. 'slots' is tried top to bottom: [regular expression on the slot name, category or null for any, class or null for 'not weathered'].",
  "world_default": {"age": 0.5, "damp": 0.3, "soot": 0.5},
+ "era_age": {"note": "scales a suggested age by the asset's era (sidecar era): 2050 buildings are fifteen years old (wb_weather.asset_parameters)", "2050": 0.33},
  "instance_age": {
   "note": "suggested age per kind of thing; the game adds +-0.12 per instance from its seed",
   "loco_express": 0.25, "loco_goods": 0.75, "coach": 0.4, "wagon": 0.7, "track_main": 0.45, "track_siding": 0.85,

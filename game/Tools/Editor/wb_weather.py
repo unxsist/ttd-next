@@ -180,6 +180,12 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
     age = sidecar.get("age", sidecar.get("suggested_age"))
     if age is None:
         age = suggested_age(asset_id, category)
+    # look (2050 film): a thing of another era than 1905 is younger than its kind: an era-2050 building is fifteen
+    # years old where a 1905 cottage has stood for decades. recipe.json "era_age" scales an age that is only a
+    # suggestion (suggested_age, or the kind's); an age its artist states ("age") is kept.
+    era = str(sidecar.get("era", ""))
+    if era and "age" not in sidecar:
+        age = float(age) * float(recipe().get("era_age", {}).get(era, 1.0))
     scalars["WxAge"] = float(age)
     for i in range(4):
         vectors[f"WxSoot{i}"] = (0.0, 0.0, 0.0, 0.0)

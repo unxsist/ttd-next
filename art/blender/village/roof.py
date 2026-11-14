@@ -31,6 +31,8 @@ def style(kind="clay", tint=(1, 1, 1), **over):
     s = dict(CLAY if kind == "clay" else SLATE)
     # the photographs set the colour: a per-roof tint only nudges it (old tints were tuned against painted swatches)
     s["tint"] = tuple(1.0 - 0.35 * (1.0 - min(float(c), 1.0)) for c in tint)
+    if "tint_exact" in over:          # a roof whose colour must change (a young suburban roof): the tint as given
+        s["tint"] = tuple(float(c) for c in over.pop("tint_exact"))
     s.update({k: v for k, v in over.items() if k not in ("w", "gauge", "moss")})
     s["var"] = min(s["var"], 0.08)
     rows = mats.SLOTS[s["mat"]].get("rows")

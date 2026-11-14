@@ -345,6 +345,38 @@ def build_terrace_1890(kind="a", seed=1890):
 
 
 # ================================================================ 1930: the semi-detached pair
+def privet(g, rng, x0, y0, x1, y1, h):
+    """A clipped privet hedge: the photographed leaf surface on a hedge that is square-cut but never quite straight (a
+    little high here, a bulge there, a darker inside where the clippers do not reach)."""
+    n = max(2, int((x1 - x0) / 0.5))
+    xs = np.linspace(x0, x1, n + 1)
+    top = [h + rng.uniform(-0.05, 0.05) for _ in xs]
+    bul = [rng.uniform(-0.04, 0.05) for _ in xs]
+    dk = (0.55, 0.62, 0.45)
+    for i in range(n):
+        xa, xb = xs[i], xs[i + 1]
+        ta, tb = top[i], top[i + 1]
+        ba, bb = bul[i], bul[i + 1]
+        cl = [tuple(v * rng.uniform(0.9, 1.08) for v in dk) for _ in range(4)]
+        g.add([(xa, y0 - ba, 0.0), (xb, y0 - bb, 0.0), (xb, y0 - bb * 0.5, tb), (xa, y0 - ba * 0.5, ta)], [(0, 1, 2, 3)], "m_planting", np.array(cl) * 0.85)
+        g.add([(xb, y1 + bb, 0.0), (xa, y1 + ba, 0.0), (xa, y1 + ba * 0.5, ta), (xb, y1 + bb * 0.5, tb)], [(0, 1, 2, 3)], "m_planting", np.array(cl) * 0.8)
+        g.add([(xa, y0 - ba * 0.5, ta), (xb, y0 - bb * 0.5, tb), (xb, y1 + bb * 0.5, tb), (xa, y1 + ba * 0.5, ta)], [(0, 1, 2, 3)], "m_planting", np.array(cl))
+    for (xe, ti, sg) in ((x0, top[0], -1), (x1, top[-1], 1)):
+        pts = [(xe, y0, 0.0), (xe, y1, 0.0), (xe, y1, ti), (xe, y0, ti)]
+        g.add(pts, [(3, 2, 1, 0) if sg < 0 else (0, 1, 2, 3)], "m_planting", np.array([dk] * 4) * 0.8)
+
+
+def rose_head(g, rng, x, y, z):
+    """The head of a standard rose: a ball of leaves with a scatter of flowers."""
+    g.lathe([(0.0, -0.2), (0.17, -0.12), (0.22, 0.0), (0.17, 0.13), (0.0, 0.2)], 8, "m_planting", (0.55, 0.62, 0.45), center=(x, y, z))
+    c = rng.choice([mats.srgb("#B8243A"), mats.srgb("#E07A8A"), mats.srgb("#F0D8C8"), mats.srgb("#D8B23A")])
+    for k in range(7):
+        a = rng.uniform(0, 6.28)
+        e = rng.uniform(-0.6, 1.0)
+        p = (x + 0.2 * math.cos(a) * math.cos(e), y + 0.2 * math.sin(a) * math.cos(e), z + 0.2 * math.sin(e))
+        g.box((p[0] - 0.035, p[1] - 0.035, p[2] - 0.03), (p[0] + 0.035, p[1] + 0.035, p[2] + 0.03), "m_matte", vg.tint(c, rng, 0.1, 0.02))
+
+
 def build_semi_1930(kind="a", seed=1930):
     """2x2 tiles: a pair of semis under one hipped tile roof, two-storey canted bays at the outer ends, pebbledash over a
     brick ground floor ("a") or all brick with mock-timber gables over the bays ("b"); low front walls, gates, paths, a
@@ -353,14 +385,14 @@ def build_semi_1930(kind="a", seed=1930):
     rng = random.Random(seed)
     a = kind == "a"
     yf = -4.0
-    p = dict(seed=seed, age=0.3 if a else 0.36, w=13.7, d=8.0, x=0.0, y_front=yf, floor=0.3, storeys=2, h_ground=2.75, h_upper=2.6, pitch=40.0, axis="x",
+    p = dict(seed=seed, age=0.18 if a else 0.22, w=13.7, d=8.0, x=0.0, y_front=yf, floor=0.3, storeys=2, h_ground=2.75, h_upper=2.6, pitch=40.0, axis="x",
              hip=(1.0, 1.0), roof="clay", roof_tint=(1.18, 0.9, 0.78), plot=(16.0, 16.0), party=False,
              wall="m_brick_red", wall_tint=(1.0, 0.95, 0.92), upper=("m_plaster", mats.srgb("#DAD5C9")) if a else None, plinth=None,
              ground=("w", "d", "d", "w"), upper_cols=("w", "w", "w", "w"),
              win=dict(kind="casement", panes=(2, 3), w=1.5, h=1.35, head="arch", brick=mats.srgb("#8A4A36")), win_up=dict(w=1.3, h=1.15), sill_h=0.85,
              door=dict(col="green" if a else "brown", panels=2, fanlight=0.0, hood="flat"), trim=mats.WHITE, flowerboxes=0.0, side_windows=1, gable_win=False, back=True,
              chimneys=(dict(pos="center", pots=4, w=1.2, d=0.6, rise=1.2), dict(pos="left", pots=2, w=0.65, d=0.5, rise=1.0), dict(pos="right", pots=2, w=0.65, d=0.5, rise=1.0)),
-             garden=dict(kind=None), eave_oh=0.42, sag=0.02,
+             garden=dict(kind=None), eave_oh=0.42, sag=0.015, roof_style=dict(tint_exact=(1.0, 0.7, 0.58) if a else (0.96, 0.66, 0.55)),
              bay=[dict(x=-4.92, w=2.7, d=0.75, cant=0.55, storeys=2, post=0.04, cornice=0.03, roof="tile", mat=("m_brick_red", (1.0, 0.95, 0.92))), dict(x=4.92, w=2.7, d=0.75, cant=0.55, storeys=2, post=0.04, cornice=0.03, roof="tile", mat=("m_brick_red", (1.0, 0.95, 0.92)))])
     if not a:
         p["dormers"] = (dict(s=1.9375, w=2.9, h=1.3, hip=0.0, cheek=("m_plaster_white", (0.92, 0.91, 0.88))), dict(s=11.7625, w=2.9, h=1.3, hip=0.0, cheek=("m_plaster_white", (0.92, 0.91, 0.88))))
@@ -390,17 +422,34 @@ def build_semi_1930(kind="a", seed=1930):
             lo, hi = (-7.45, -3.0) if sgn < 0 else (3.0, 7.45)
             gate = (xd - 0.5, xd + 0.5)
             segs = [(min(lo, hi), min(gate)), (max(gate), max(lo, hi))] if sgn < 0 else [(min(lo, hi), min(gate)), (max(gate), max(lo, hi))]
-            for (x0, x1) in ((-7.45, -2.2), (-1.15, -0.2)) if sgn < 0 else ((0.2, 1.15), (2.2, 7.45)):
-                if x1 - x0 > 0.2:
-                    g.box((x0, -7.45, -0.1), (x1, -7.2, 0.62), "m_brick_red", (0.95, 0.9, 0.86), bevel=True)
-                    g.box((x0 - 0.02, -7.47, 0.62), (x1 + 0.02, -7.18, 0.7), "m_brick_red", (0.8, 0.72, 0.7), bevel=True)
+            # a dwarf brick wall on the street line with a clipped privet hedge behind it, a gate to the path, and a gap
+            # at the outer side where a later owner broke through for a drive
+            segs = ((-5.0, -2.2), (-1.15, -0.2)) if sgn < 0 else ((0.2, 1.15), (2.2, 5.0))
+            for (x0, x1) in segs:
+                g.box((x0, -7.45, -0.1), (x1, -7.25, 0.45), "m_brick_red", (0.95, 0.9, 0.86), bevel=True)
+                g.box((x0 - 0.02, -7.47, 0.45), (x1 + 0.02, -7.23, 0.52), "m_brick_red", (0.8, 0.72, 0.7), bevel=True)
+                privet(g, rng, x0 + 0.05, -7.2, x1 - 0.05, -6.6, 1.25)
+            # the lawn and the flower border under the bay
+            lx0, lx1 = (-5.0, -2.25) if sgn < 0 else (1.15 + 1.1, 5.0)
+            lx0, lx1 = (min(lx0, lx1), max(lx0, lx1)) if sgn < 0 else (2.25, 5.0)
+            T.grid(g, lx0, -6.55, lx1, yf - 1.0, 0.03, "m_lawn", rng, cell=1.0, var=0.08, base=(0.95, 0.97, 0.9))
+            bx0, bx1 = (sgn * 4.92 - 1.3, sgn * 4.92 + 1.3)
+            bx0, bx1 = max(min(bx0, bx1), -7.0), min(max(bx0, bx1), 7.0)
+            g.box((bx0, yf - 1.0, -0.05), (bx1, yf - 0.78, 0.06), "m_matte", T.EARTH, skip=("z0",))
+            for k in range(2):
+                T.plant(g, P, "grass_tuft_a", (bx0 + 0.6 + k * (bx1 - bx0 - 1.2), yf - 0.9, 0.04), rng, 0.6)
+            for k in range(4):                    # the border's flowers
+                rose_head(g, rng, bx0 + 0.35 + k * (bx1 - bx0 - 0.7) / 3, yf - 0.89, 0.2)
+            for k in range(3):                    # three standard roses along the path, the 1930s front garden
+                rx = xd + sgn * 0.75
+                ry = -6.2 + k * 0.7
+                g.beam((rx, ry, 0.0), (rx, ry, 0.95), 0.02, 0.02, "m_timber", (0.5, 0.45, 0.4))
+                rose_head(g, rng, rx, ry, 1.0)
             g.box((xd - 0.55, -7.2, -0.05), (xd + 0.55, yf, 0.03), "m_paving", (0.8, 0.78, 0.75), skip=("z0",), uvoff=(rng.uniform(0, 2), 0))
             g.box((xd - 0.5, -7.33, 0.02), (xd + 0.45, -7.29, 0.95), "m_paint", vg.tint(mats.WHITE, rng, 0.06, 0.01))
             # a concrete drive to the side: strips for the wheels (cars came to these streets)
             for xs in ((-7.2, -6.6), (-5.9, -5.3)) if sgn < 0 else ((5.3, 5.9), (6.6, 7.2)):
                 g.box((xs[0], -7.2, -0.05), (xs[1], yf - 0.1, 0.03), "m_paving", (0.75, 0.74, 0.72), skip=("z0",))
-            for k in range(3):
-                T.plant(g, P, rng.choice(("grass_tuft_a", "flowers_patch_a" if k == 1 else "grass_tuft_a")), (sgn * rng.uniform(2.6, 4.6), -7.0, 0.0), rng, 0.55)
             # back garden: a shed, a path, a line with washing, a fence to the neighbour
             sx0, sx1 = (-7.3, -5.3) if sgn < 0 else (5.3, 7.3)
             sh = pt.Shell(sx0, 5.9, sx1, 7.4, -0.1, 2.3)

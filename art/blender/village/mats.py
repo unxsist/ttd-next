@@ -71,6 +71,7 @@ SLOTS = {
     "m_stone_concrete_white": dict(tex="concrete_2050", tile=2.4, rough=(0.84, -0.05, 0.03), flat=srgb("#C9C6BE"), normal=0.3, mean="#C4C1B8", sat=0.35),
     "m_plaster_white": dict(tex="plaster", world="plaster_cream", tile=2.0, rough=(0.92, -0.04, 0.02), flat=srgb("#D2CFC6"), normal=0.12, mean="#CFCBC0", sat=0.3),
     "emit_sodium": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.5, 0.12), emit=3.0),      # low-pressure sodium lamps in the stair towers of the 1960s
+    "m_lawn": dict(tex="hedge", world="grass_flock_a", tile=7.2, rough=(0.92, -0.03, 0.02), flat=srgb("#6A7235"), normal=0.8),   # a mown front lawn
     "m_planting": dict(tex="hedge", world="leaf_surface_broadleaf", tile=0.9, rough=(0.85, -0.04, 0.03), flat=srgb("#5E7A3A"), normal=0.6),   # dense planting in planters, seen from above
     "m_sedum": dict(tex="sedum_2050", tile=3.0, rough=(0.95, -0.02, 0.02), flat=srgb("#66703F"), normal=0.6),
     "m_solar": dict(tex="solar_2050", tile=0.66, rough=0.22, flat=srgb("#171A22"), raw=True),

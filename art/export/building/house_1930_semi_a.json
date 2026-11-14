@@ -8,12 +8,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -7.47,
+   -7.45,
    -7.47,
    -0.24
   ],
   "max": [
-   7.47,
+   7.4,
    7.45,
    10.7356
   ]
@@ -46,7 +46,7 @@
    10.7212
   ]
  },
- "tris": 51192,
+ "tris": 52719,
  "materials": [
   "m_brick_red",
   "m_plaster",
@@ -61,13 +61,15 @@
   "m_roof_clay_plain",
   "m_roof_clay",
   "m_iron",
+  "m_planting",
+  "m_lawn",
   "m_paving",
   "m_timber_bare",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 23,
- "bytes": 45808280,
+ "textures": 29,
+ "bytes": 56845144,
  "problems": [],
  "notes": "People living here: 8. Deco and Wire: a pair of semis under one hipped red tile roof, two-storey canted bays, pebbledash over a red brick ground floor, casements, a shared chimney stack; low brick front walls with gates and paths, concrete wheel strips of a drive, sheds, a washing line and a close-boarded fence in the back gardens. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -75,11 +77,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 15.1,
-  "coverage": 0.445,
-  "area_m2": 2056.52,
-  "borrowed_faces": 15178,
-  "seconds": 7.7,
+  "px_per_m": 15.0,
+  "coverage": 0.448,
+  "area_m2": 2087.97,
+  "borrowed_faces": 15272,
+  "seconds": 7.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -93,9 +95,9 @@
   },
   "mean": [
    0.447,
-   0.05,
+   0.048,
    0.177,
-   0.263
+   0.265
   ]
  },
  "footprint_m": [
@@ -103,7 +105,7 @@
   15.0
  ],
  "made_by": "art/blender/village",
- "suggested_age": 0.3,
+ "suggested_age": 0.18,
  "height_m": 10.74,
  "era": 1930,
  "population": 8,

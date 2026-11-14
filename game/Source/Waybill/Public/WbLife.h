@@ -178,6 +178,7 @@ private:
 		TArray<int32> DoorTakers, DoorBusy;      // per door: how many have chosen it, who is on its step (-1 nobody)
 		FVector2D Van = FVector2D::ZeroVector;   // abreast of the last vehicle (luggage)
 		bool bGoing = false;
+		double TopUp = 0.0;                      // rail (building): seconds until its crowd is next held against the waiting count
 	};
 
 	// ---- WbLife.cpp: the clock, the roles, moving and standing ----
@@ -219,6 +220,7 @@ private:
 	// ---- WbLifeStation.cpp ----
 	void BuildStations();
 	void StepStations(double Dt);
+	void TopUpCrowds(double Dt);   // rail (building): a station's crowd follows the passengers the simulation has waiting there
 	void StepPassenger(FAgent& A, int32 Index, double Dt);
 	void StepPorter(FAgent& A, int32 Index, double Dt);
 	void StepGuard(FAgent& A, int32 Index, double Dt);

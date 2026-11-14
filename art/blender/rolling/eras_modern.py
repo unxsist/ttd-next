@@ -88,7 +88,7 @@ def rook():
     c.id, c.cls, c.kind, c.era, c.years, c.age = "loco_auto_2040_a", "Rook", "electric", 2040, (2038, 0), 0.35
     c.L, c.hb = 20.0, 9.52
     c.z_bot, c.x_max, c.z_lean, c.x_cant, c.z_cant, c.z_crown = 1.24, 1.50, 2.55, 1.40, 3.30, 3.96
-    c.body, c.end, c.line, c.surround, c.roof = PG, PG, "emit_strip", CH, RG
+    c.body, c.end, c.line, c.surround, c.roof = PG, PG, CH, CH, RG
     c.cab = 1.6
     c.door = (2.2, 2.8)
     c.bogie_y, c.axles, c.R = 5.6, (-1.30, 1.30), 0.625
@@ -134,7 +134,7 @@ def body(c):
     o = []
     sec = section(c)
     win = (2.32, 3.16)
-    wall = [c.z_bot, 1.32, 1.50, 1.72, 1.92, 2.00, 2.10, 2.22, win[0], 2.55, 2.75, 2.95, win[1], c.z_cant]
+    wall = [c.z_bot, 1.32, 1.50, 1.72, 1.92, 2.00, 2.10, 2.22, win[0], 2.52, 2.55, 2.75, 2.80, 2.95, win[1], c.z_cant]
     for g in c.grilles:
         wall += [g[2], g[3]]
     rows_s, rows_z = E.rows_for(sec, sorted(set(wall)), 16, 0.18, c.z_cant)
@@ -202,6 +202,8 @@ def body(c):
         if 1.92 - 1e-6 <= z0 < 2.00 - 1e-6:
             return c.line                                    # the waist line (Rook: a green light line)
         if sym < c.cab + 0.01:
+            if c.sensor and 2.52 - 1e-6 <= z0 < 2.80 - 1e-6:
+                return "nosnow_lens_dark"                      # the sensor band wraps round the nose like a visor
             if not c.sensor:
                 if c.door[0] + 0.10 < sym < c.door[1] - 0.10 and win[0] - 1e-6 <= z0 < win[1] - 1e-6:
                     return GW

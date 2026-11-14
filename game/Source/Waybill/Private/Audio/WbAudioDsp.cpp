@@ -422,8 +422,18 @@ namespace wba
 		}
 		const Clip* PickGroup(const char* realGroup, const char* synthGroup, Rng& r)
 		{
-			if (groups.count(realGroup)) { return Pick(realGroup, r); }
-			return Pick(synthGroup, r);
+			// The hot names are looked up once (Prepare): no string is built on the audio thread for them.
+			const std::vector<const Clip*>* g = Cached(realGroup);
+			if (!g || g->empty()) { g = Cached(synthGroup); }
+			if (!g || g->empty()) { return nullptr; }
+			return (*g)[size_t(r.Next() % uint32_t(g->size()))];
+		}
+		std::vector<std::pair<const char*, const std::vector<const Clip*>*>> cache;
+		const std::vector<const Clip*>* Cached(const char* name)
+		{
+			for (const auto& c : cache) { if (c.first == name || std::strcmp(c.first, name) == 0) { return c.second; } }
+			auto it = groups.find(name);
+			return it == groups.end() ? nullptr : &it->second;
 		}
 
 		Voice* NewVoice(uint8_t kind = 0, uint32_t owner = 0, int ownerCap = 0)
@@ -965,7 +975,8 @@ namespace wba
 						const double pitch = (heavy ? 0.9 : 1.0) * (1.0 + double(t.rng.N()) * 0.05);
 						const Clip* c = PickGroup("train/joint_", "synth/joint_", t.rng);
 						Grain(t, t.body, c, g, pitch, offset, 0.35f, 1, 28);
-						if (groups.count("train/joint_")) { Grain(t, t.body, Pick("synth/joint_", t.rng), g * 0.55f, pitch * (1.0 + double(t.rng.N()) * 0.04), offset, 0.25f, 1, 28); }
+						const std::vector<const Clip*>* recorded = Cached("train/joint_");
+						if (recorded && !recorded->empty()) { Grain(t, t.body, PickGroup("synth/joint_", "synth/joint_", t.rng), g * 0.55f, pitch * (1.0 + double(t.rng.N()) * 0.04), offset, 0.25f, 1, 28); }
 					}
 					t.joint[i] = idx;
 				}
@@ -1293,6 +1304,14 @@ namespace wba
 		impl_->voices.resize(kMaxVoices);
 		impl_->loops.resize(kMaxLoops);
 		impl_->trains.resize(kMaxTrains);
+		for (TrainVoice& t : impl_->trains)
+		{
+			// The delay lines are made here, not on the audio thread when a train first comes near.
+			t.eng.line.assign(size_t(kDelayLen), 0.0f);
+			t.body.line.assign(size_t(kDelayLen), 0.0f);
+			t.joint.reserve(256);
+			t.sched.reserve(64);
+		}
 		impl_->reverb.Init();
 	}
 
@@ -1388,6 +1407,10 @@ namespace wba
 			if (e < n.size() && e > 0 && n[e - 1] == '_') { m.groups[n.substr(0, e)].push_back(c.get()); }
 		}
 		for (auto& g : m.groups) { std::sort(g.second.begin(), g.second.end(), [](const Clip* a, const Clip* b) { return a->name < b->name; }); }
+		static const char* Hot[] = { "train/chuff_hard_", "train/chuff_soft_", "synth/chuff_", "train/joint_", "synth/joint_", "train/drain_", "synth/drain_",
+			"train/clank_", "synth/clank_", "train/door_", "train/squeal_", "train/whistle_" };
+		m.cache.clear();
+		for (const char* h : Hot) { auto it = m.groups.find(h); m.cache.emplace_back(h, it == m.groups.end() ? nullptr : &it->second); }
 		m.rng = Rng(seed * 31u + 7u);
 		m.prepared = true;
 	}

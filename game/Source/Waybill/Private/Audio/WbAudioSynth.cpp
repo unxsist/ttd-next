@@ -160,7 +160,7 @@ namespace wba
 			Clip c = Make("ui/hover", 0.03);
 			Tone(c, 0.0, 3150.0, 1.0, 0.0008, 0.0045);
 			Burst(c, n, 0.0, 3000.0, 9000.0, 0.25, 0.0004, 0.0015);
-			Normalise(c, Db(-40.0f));
+			Normalise(c, Db(-34.0f));
 			Edges(c, 0.0005, 0.004);
 			out.push_back(std::move(c));
 		}
@@ -172,7 +172,7 @@ namespace wba
 			Burst(c, n, 0.0, 2500.0, 11000.0, 1.0, 0.0003, 0.0014);
 			Tone(c, 0.0, 1850.0 + 160.0 * k, 0.55, 0.0006, 0.009);
 			Tone(c, 0.0, 640.0 + 25.0 * k, 0.35, 0.0008, 0.006);
-			Normalise(c, Db(-27.0f));
+			Normalise(c, Db(-21.0f));
 			Edges(c, 0.0003, 0.01);
 			out.push_back(std::move(c));
 		}
@@ -181,7 +181,7 @@ namespace wba
 			Sweep(c, n, 0.0, 0.11, 380.0, 2600.0, 1.6, 1.0);
 			Tone(c, 0.012, 880.0, 0.28, 0.004, 0.06);
 			Tone(c, 0.040, 1320.0, 0.22, 0.004, 0.07);
-			Normalise(c, Db(-30.0f));
+			Normalise(c, Db(-24.0f));
 			Edges(c, 0.001, 0.03);
 			out.push_back(std::move(c));
 		}
@@ -189,7 +189,7 @@ namespace wba
 			Clip c = Make("ui/close", 0.16);
 			Sweep(c, n, 0.0, 0.085, 2200.0, 420.0, 1.6, 1.0);
 			Tone(c, 0.006, 1180.0, 0.22, 0.003, 0.04, 760.0);
-			Normalise(c, Db(-32.0f));
+			Normalise(c, Db(-26.0f));
 			Edges(c, 0.001, 0.03);
 			out.push_back(std::move(c));
 		}
@@ -200,7 +200,7 @@ namespace wba
 			Burst(c, n, 0.028, 3000.0, 11000.0, 0.6, 0.0003, 0.0012);
 			Tone(c, 0.028, 3280.0, 0.38, 0.0005, 0.008);
 			Tone(c, 0.0, 420.0, 0.3, 0.001, 0.012);
-			Normalise(c, Db(-28.0f));
+			Normalise(c, Db(-22.0f));
 			Edges(c, 0.0003, 0.015);
 			out.push_back(std::move(c));
 		}
@@ -210,7 +210,7 @@ namespace wba
 			Tone(c, 0.0, 1568.0, 0.08, 0.006, 0.05);
 			Tone(c, 0.075, 1046.5, 0.5, 0.006, 0.12);
 			Tone(c, 0.075, 2093.0, 0.07, 0.006, 0.06);
-			Normalise(c, Db(-31.0f));
+			Normalise(c, Db(-25.0f));
 			Edges(c, 0.001, 0.05);
 			out.push_back(std::move(c));
 		}
@@ -220,7 +220,7 @@ namespace wba
 			Tone(c, 0.0, 443.0, 0.25, 0.008, 0.07);
 			Tone(c, 0.11, 349.2, 0.5, 0.008, 0.08);
 			Tone(c, 0.11, 351.5, 0.25, 0.008, 0.08);
-			Normalise(c, Db(-31.0f));
+			Normalise(c, Db(-25.0f));
 			Edges(c, 0.001, 0.05);
 			out.push_back(std::move(c));
 		}
@@ -235,7 +235,7 @@ namespace wba
 				Tone(c, at, notes[k] * 2.76, 0.09, 0.002, 0.05);
 				Tone(c, at, notes[k] * 5.4, 0.025, 0.001, 0.02);
 			}
-			Normalise(c, Db(-28.0f));
+			Normalise(c, Db(-22.0f));
 			Edges(c, 0.001, 0.12);
 			out.push_back(std::move(c));
 		}
@@ -249,7 +249,7 @@ namespace wba
 				Tone(c, 0.0, a[m], aa[m], 0.0015, ad[m]);
 				Tone(c, 0.06, b[m], ba[m], 0.0015, bd[m]);
 			}
-			Normalise(c, Db(-31.0f));
+			Normalise(c, Db(-25.0f));
 			Edges(c, 0.0005, 0.08);
 			out.push_back(std::move(c));
 		}
@@ -257,7 +257,7 @@ namespace wba
 			Clip c = Make("ui/tick", 0.025);
 			Burst(c, n, 0.0, 4000.0, 12000.0, 0.7, 0.0002, 0.0008);
 			Tone(c, 0.0, 2800.0, 0.4, 0.0003, 0.004);
-			Normalise(c, Db(-38.0f));
+			Normalise(c, Db(-32.0f));
 			Edges(c, 0.0002, 0.006);
 			out.push_back(std::move(c));
 		}

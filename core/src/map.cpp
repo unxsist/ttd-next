@@ -111,7 +111,7 @@ void tile_save(Writer& w, const Tile& t) {
     w.put_u8(t.guide);
     w.put_u8(t.guide_form);
     w.put_i8(t.guide_level);
-    w.put_u16(t.guide_signals);
+    w.put_u16(t.guide_signals); // (not the yard: derived from the towns, set again after loading)
 }
 
 void tile_load(Reader& r, Tile& t) {

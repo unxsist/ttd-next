@@ -68,6 +68,7 @@ object shop_1930_parade_a   building footprint 4 1 height 9  population 8  accep
 object house_1960_estate_a  building footprint 3 2 height 8  population 14 accept 15 8 class 2 years 1950 1985
 object flats_1960_slab_a    building footprint 8 2 height 32 population 200 accept 60 30 class 4 years 1955 1980
 object tower_1965_point_a   building footprint 3 3 height 59 population 160 accept 50 25 class 5 years 1958 1985
+object tower_1965_point_b   building footprint 3 3 height 59 population 160 accept 50 25 class 5 years 1958 1985
 object shop_1965_precinct_a building footprint 4 2 height 12 population 6  accept 60 30 accepts flour 80 class 2 plot centre years 1955 1989
 object house_1995_a         building footprint 2 2 height 9  population 4  accept 8 4 class 1 years 1990 2029
 object flats_1995_a         building footprint 4 2 height 17 population 40 accept 30 15 class 3 years 1990 2029
@@ -79,7 +80,7 @@ object tower_2045_timber_a  building footprint 3 3 height 94 population 250 acce
 object tower_2045_white_a   building footprint 4 4 height 148 population 400 accept 80 40 class 6 plot station_quarter years 2035 0
 # Building one old plot taller: the bible's P2 rows, and four ids it does not have yet (marked NEW:
 # proposed to the era bible) so that a town can densify plot by plot in every era.
-object shop_1890_corner_a   building footprint 2 2 height 14 population 16 accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917 asset house_corner_a
+object shop_1890_corner_a   building footprint 2 2 height 20 population 8  accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917
 object house_1925_council_a building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1919 1939
 object flats_1960_walkup_a  building footprint 3 2 height 14 population 36 accept 25 12 class 3 years 1950 1989
 object house_1975_semi_a    building footprint 2 2 height 7  population 7  accept 10 5 class 2 years 1965 1989
@@ -90,7 +91,7 @@ object flats_2035_infill_a  building footprint 2 2 height 19 population 24 accep
 object block_1965_maison_a  building footprint 4 2 height 24 population 60 accept 30 15 class 4 years 1958 1985
 object flats_2000_row_a     building footprint 3 2 height 13 population 30 accept 20 10 class 3 years 1995 2029
 object flats_2035_row_a     building footprint 3 2 height 19 population 36 accept 20 10 class 3 years 2030 0
-object tower_1995_glass_a   building footprint 3 3 height 62 population 170 accept 70 40 class 5 years 1990 2029
+object tower_1995_glass_a   building footprint 3 3 height 65 population 170 accept 70 40 class 5 years 1990 2029
 object tower_2035_mid_a     building footprint 3 3 height 58 population 180 accept 70 40 class 5 years 2030 0
 # The centre and civic set and the interwar works (their sidecars: footprint, height, plot, years, class)
 object cinema_1935_a        building footprint 3 4 height 22 population 0  accept 60 20 class 3 plot centre years 1928 1949 per 3000 keep

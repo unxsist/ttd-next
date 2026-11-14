@@ -15,7 +15,7 @@
   "max": [
    4.1,
    7.46,
-   14.5955
+   14.5906
   ]
  },
  "parts": [],
@@ -26,32 +26,32 @@
    0.0
   ],
   "chimney_a": [
-   -3.835,
-   -1.9069,
-   14.522
+   -3.8234,
+   -1.903,
+   14.3892
   ],
   "chimney_b": [
-   3.5655,
-   -1.903,
-   14.493
+   3.5731,
+   -1.9196,
+   14.5906
   ],
   "chimney_c": [
-   -1.9915,
-   6.0804,
-   8.9412
+   -1.9923,
+   6.0987,
+   9.0096
   ]
  },
- "tris": 19910,
+ "tris": 20744,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
   "m_paint",
   "m_brass",
-  "glass_window",
   "nosnow_interior",
-  "emit_window",
+  "emit_shop",
   "m_matte",
   "m_cobble",
+  "glass_window",
   "nosnow_under",
   "m_iron",
   "m_timber_bare",
@@ -65,7 +65,7 @@
  ],
  "vertex_color": true,
  "textures": 28,
- "bytes": 51777436,
+ "bytes": 51894452,
  "problems": [
   "footprint: 8.20 x 14.96 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
  ],
@@ -75,11 +75,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 21.1,
-  "coverage": 0.513,
-  "area_m2": 1210.95,
-  "borrowed_faces": 2130,
-  "seconds": 17.8,
+  "px_per_m": 20.8,
+  "coverage": 0.506,
+  "area_m2": 1222.82,
+  "borrowed_faces": 2136,
+  "seconds": 7.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -92,10 +92,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.378,
+   0.394,
    0.051,
-   0.192,
-   0.547
+   0.188,
+   0.542
   ]
  },
  "footprint_m": [
@@ -105,7 +105,7 @@
  "made_by": "art/blender/industry",
  "age": 0.7,
  "suggested_age": 0.7,
- "height_m": 14.6,
+ "height_m": 14.59,
  "era": "brick_and_steam",
  "years": [
   1870,

@@ -300,6 +300,7 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
             for (i32 x = fp.x0; x <= fp.x1; ++x) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags | kTileBlocked);
     }
     town_adopt_object(w, id);
+    if ((type.flags & kObjBlocks) != 0) town_yards_in(w, fp.x0, fp.y0, fp.x1, fp.y1); // the ground round a building
     land_changed(w);
     return done(0, id);
 }
@@ -319,6 +320,7 @@ CmdResult do_remove_object(World& w, const Command& c, bool exec) {
     }
     town_drop_object(w, id);
     m.objects.destroy(id);
+    if ((type.flags & kObjBlocks) != 0 && fp.x1 >= fp.x0) town_yards_in(w, fp.x0, fp.y0, fp.x1, fp.y1);
     land_changed(w);
     return done();
 }

@@ -56,7 +56,7 @@
    0.0
   ]
  },
- "tris": 24642,
+ "tris": 26272,
  "materials": [
   "m_stone_precast",
   "m_brick_buff",
@@ -66,10 +66,11 @@
   "m_ashlar_trim",
   "m_zinc",
   "m_matte",
-  "glass_window",
   "nosnow_interior",
-  "emit_window",
+  "emit_shop",
+  "glass_window",
   "nosnow_under",
+  "emit_window",
   "m_paving_gravel",
   "glass_water_puddle",
   "m_iron",
@@ -81,21 +82,21 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 48279836,
+ "bytes": 48498952,
  "problems": [
   "footprint: 32.00 x 14.94 m does not fit 4 x 2 tiles with 0.5 m margin (31.0 x 15.0 m)"
  ],
- "notes": "A block of the 1960s shopping precinct on 4 x 2 tiles: two storeys of exposed-aggregate precast panels, a continuous office window upstairs, the cantilevered concrete canopy along the front with its fascia in panels of orange, white, brown and mustard and fluorescent fittings in its soffit, six aluminium shop units (one empty, its glass whitewashed), a long flat gravel roof with ponding, a plant room, a lift motor room, rooflights and an aerial; grey slab paving in front with planters, a bench and a bin, a service yard behind. The end walls at x = +/-16 are on the tile edges so blocks chain into a precinct (strict=False). Anchors: door, door_0..door_5. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
+ "notes": "A block of the 1960s shopping precinct on 4 x 2 tiles: two storeys of exposed-aggregate precast panels, a continuous office window upstairs over a band of enamelled infill panels in each shop's colour (orange, mustard, teal, cream), the cantilevered concrete canopy along the front with its fascia in panels of orange, white, brown and mustard and fluorescent fittings in its soffit, six aluminium shop units (one empty, its glass whitewashed), a long flat gravel roof with ponding, a plant room, a lift motor room, rooflights and an aerial; grey slab paving in front with planters, a bench and a bin, a service yard behind. The end walls at x = +/-16 are on the tile edges so blocks chain into a precinct (strict=False). Anchors: door, door_0..door_5. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
   "file": "shop_1965_precinct_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 12.5,
-  "coverage": 0.493,
-  "area_m2": 3308.07,
-  "borrowed_faces": 13825,
-  "seconds": 6.1,
+  "px_per_m": 12.6,
+  "coverage": 0.483,
+  "area_m2": 3189.17,
+  "borrowed_faces": 14248,
+  "seconds": 6.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -108,10 +109,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.297,
-   0.053,
-   0.14,
-   0.375
+   0.302,
+   0.06,
+   0.147,
+   0.389
   ]
  },
  "footprint_m": [

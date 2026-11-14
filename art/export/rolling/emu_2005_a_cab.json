@@ -1,0 +1,480 @@
+{
+ "id": "emu_2005_a_cab",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 24.0,
+ "bounds": {
+  "min": [
+   -1.422,
+   -11.6952,
+   0.13
+  ],
+  "max": [
+   1.422,
+   11.4,
+   3.98
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "emu_2005_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -6.25,
+    0
+   ],
+   "wheelbase": 2.5,
+   "parts": [
+    {
+     "mesh": "emu_2005_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.25,
+      0.43
+     ],
+     "radius": 0.43
+    },
+    {
+     "mesh": "emu_2005_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.25,
+      0.43
+     ],
+     "radius": 0.43
+    }
+   ]
+  },
+  {
+   "mesh": "emu_2005_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    6.25,
+    0
+   ],
+   "wheelbase": 2.5,
+   "parts": [
+    {
+     "mesh": "emu_2005_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.25,
+      0.43
+     ],
+     "radius": 0.43
+    },
+    {
+     "mesh": "emu_2005_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.25,
+      0.43
+     ],
+     "radius": 0.43
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -12.0,
+   1.0
+  ],
+  "coupler_rear": [
+   0.0,
+   12.0,
+   1.0
+  ],
+  "light_head_l": [
+   -0.86,
+   -11.67,
+   1.58
+  ],
+  "light_tail_l": [
+   -1.06,
+   -11.67,
+   1.58
+  ],
+  "light_head_r": [
+   0.86,
+   -11.67,
+   1.58
+  ],
+  "light_tail_r": [
+   1.06,
+   -11.67,
+   1.58
+  ],
+  "door_l_1": [
+   -1.41,
+   -6.0,
+   1.2
+  ],
+  "door_r_1": [
+   1.41,
+   -6.0,
+   1.2
+  ],
+  "door_l_2": [
+   -1.41,
+   6.0,
+   1.2
+  ],
+  "door_r_2": [
+   1.41,
+   6.0,
+   1.2
+  ]
+ },
+ "tris": 45792,
+ "materials": [
+  "m_paint_charcoal",
+  "m_paint_white",
+  "m_paint_company_green",
+  "m_paint_film_black",
+  "m_paint_roof_grey",
+  "nosnow_black",
+  "glass_window",
+  "glass_saloon",
+  "nosnow_black_rubber",
+  "nosnow_lining_pale",
+  "nosnow_floor_dark",
+  "emit_head",
+  "nosnow_lens_dark",
+  "nosnow_seat",
+  "nosnow_skin",
+  "nosnow_cloth"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2531132,
+ "problems": [],
+ "notes": "Linnet class four-car regional electric unit (2005): emu_2005_a_cab + emu_2005_a_mid + emu_2005_a_mid + emu_2005_a_cab_rear (the cab car modelled turned round, tail lamps lit: place it like any car). Plug doors, anchors door_l_n / door_r_n at the sill. glass_saloon: saloon windows (raise Glow at dusk); glass_window: windscreen, door and cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 24.0,
+ "tris_all_parts_drawn": 108720,
+ "material_params": {
+  "m_paint_charcoal": {
+   "base_color_linear": [
+    0.0319,
+    0.0343,
+    0.0369
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_paint_white": {
+   "base_color_linear": [
+    0.7305,
+    0.7231,
+    0.6795
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_paint_company_green": {
+   "base_color_linear": [
+    0.016,
+    0.1384,
+    0.0513
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0
+  },
+  "m_paint_film_black": {
+   "base_color_linear": [
+    0.004,
+    0.0044,
+    0.0048
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.0762,
+    0.0802,
+    0.0802
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "glass_saloon": {
+   "base_color_linear": [
+    1.0,
+    0.7305,
+    0.4342
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "nosnow_lining_pale": {
+   "base_color_linear": [
+    0.5149,
+    0.491,
+    0.4452
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_skin": {
+   "base_color_linear": [
+    0.5029,
+    0.305,
+    0.2016
+   ],
+   "roughness": 0.65,
+   "metallic": 0.0
+  },
+  "nosnow_cloth": {
+   "base_color_linear": [
+    0.0252,
+    0.0212,
+    0.0194
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -7.5,
+   "radius": 0.43,
+   "on": "emu_2005_a_bogie",
+   "mesh": "emu_2005_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -5.0,
+   "radius": 0.43,
+   "on": "emu_2005_a_bogie",
+   "mesh": "emu_2005_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 5.0,
+   "radius": 0.43,
+   "on": "emu_2005_a_bogie",
+   "mesh": "emu_2005_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 7.5,
+   "radius": 0.43,
+   "on": "emu_2005_a_bogie",
+   "mesh": "emu_2005_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -6.25,
+   "mesh": "emu_2005_a_bogie",
+   "wheelbase": 2.5
+  },
+  {
+   "y": 6.25,
+   "mesh": "emu_2005_a_bogie",
+   "wheelbase": 2.5
+  }
+ ],
+ "rigid_span": 12.5,
+ "era": 2005,
+ "years_on_sale": [
+  2003,
+  2045
+ ],
+ "class_name": "Linnet",
+ "traction": "electric",
+ "needs": "electric",
+ "lit_glass": {
+  "glass_saloon": {
+   "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
+   "glow": 2.5
+  }
+ },
+ "age": 0.45,
+ "surfaces": {
+  "m_paint_charcoal": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_white": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_company_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_roof_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "emu_2005_a_cab_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 67.3,
+  "coverage": 0.808,
+  "area_m2": 748.04,
+  "borrowed_faces": 20,
+  "seconds": 17.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.21,
+   0.059,
+   0.167,
+   0.256
+  ]
+ }
+}

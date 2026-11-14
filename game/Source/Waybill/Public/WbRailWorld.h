@@ -10,6 +10,9 @@
 #include "WbRailWeir.h"
 #include "WbSimThread.h"
 #include "WbSteam.h"
+#include "WbTraffic.h"
+#include "WbWires.h"
+#include "WbRenewal.h"
 #include "WbTrainRender.h"
 #include "WbRailWorld.generated.h"
 
@@ -147,6 +150,23 @@ private:
 	FWbWeirWater Weir;   // the water falling over the weirs the map places
 	FWbTrainRender Trains;
 	FWbSteam Steam;
+	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
+	bool bTraffic = false;
+	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
+	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)
+	FWbRenewal Renewal;       // the decades: buildings replaced in stages you can watch (WbRenewal.h)
+	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */
+	void ApplyEraLook(int32 Year);
+	int32 EraLookBand = -1;
+	double MemReportClock = 0.0;     // rail (the decades): seconds of play, for debug.memreport_at
+	bool bMemReported = false;
+	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
+	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
+	std::shared_ptr<const wb::MapSnapshot> RoadsSeen;   // rail (chunks): the map whose roads the traffic and the kit show
+	bool TrackKitSwift = false;   // rail (the decades): the track was last laid with the 2045 guideway kit
+	/** rail (chunks): true when a road differs between the two maps, in the chunks that changed (docs/core/api.md 12.1). */
+	/** rail (chunks): the road tiles that differ between two maps (their road, or the track or formation under one). */
+	static bool RoadsDiffer(const wb::Map& Now, const wb::Map& Old, TSet<FIntPoint>& OutChanged);
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.

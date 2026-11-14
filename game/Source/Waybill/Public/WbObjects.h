@@ -24,6 +24,7 @@ struct FWbPlacement
 	bool bOnWater = false;
 	float Lift = 0.0f;              // metres above the ground it stands on (a vehicle on its rails, a trunk on a platform)
 	float Age = -1.0f, Soot = -1.0f;    // weathering, when the placer knows better than the kind's own range (WbWeather.h)
+	uint32 SimId = 0;               // rail (chunks): the simulation's object id + 1 (FWbMapObject::SimId), 0 none
 };
 
 /**
@@ -72,6 +73,7 @@ public:
 		FVector PivotUE = FVector::ZeroVector;      // the pivot in the space
 		FVector PosM = FVector::ZeroVector;         // the position, map metres
 		FVector FrontM = FVector(0, -1, 0);         // the way the front faces, map space
+		uint32 SimId = 0;                           // rail (chunks): the (FWbPlacement::SimId)
 	};
 
 	AWbObjects();
@@ -106,6 +108,14 @@ public:
 	 * (not what the map gave a height of its own, not what floats) is lifted or lowered to the ground as it is now.
 	 */
 	int32 Reseat(const FBox2D& AreaM, TFunctionRef<double(double X, double Y)> GroundAt);
+	/**
+	 * rail (chunks): the simulation built and took down objects (FWbSimBridge::DiffObjects): a town's new house appears,
+	 * the hedge and the trees it took the place of go. Removed ones are found by their SimId round where they stood.
+	 */
+	void ApplyChanges(const TArray<FWbMapObject>& Added, const TArray<FWbMapObject>& Removed, const AWbTerrain* Terrain);
+	static FWbPlacement FromMapObject(const FWbMapObject& O);
+	/** rail (the decades): the imported building that stands in for a type without art (its footprint W x H tiles). */
+	static FName StandInBuilding(FName Id, uint8 W, uint8 H);
 
 	/**
 	 * The gallery: every imported asset (or those whose id starts with Filter) in rows on grass,
@@ -119,9 +129,10 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	// rail (building): where every instance is, by 32 m cell, for HideWhere
-	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; float Ground = -1e9f; };
+	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; float Ground = -1e9f; uint32 SimId = 0; };
 	TMap<FIntPoint, TArray<FPlaced>> PlacedByCell;
 	bool bLeavesShown = true;
 	double Clock = 0.0;
 	TArray<FVector2D> IdleAt;   // rail (industries)
+	TSet<FName> LoggedStandIns;   // rail (the decades)
 };

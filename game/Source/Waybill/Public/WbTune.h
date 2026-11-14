@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Misc/ScopeRWLock.h"
 
 /**
  * Every look constant worth arguing about is read through here, so variants can be compared
@@ -25,9 +26,16 @@ public:
 
 	float F(const TCHAR* Key, float Default) const;
 	FLinearColor C(const TCHAR* Key, const FLinearColor& Default) const;
-	bool Has(const TCHAR* Key) const { return Values.Contains(FName(Key)); }
+	bool Has(const TCHAR* Key) const { FReadScopeLock Read(ValuesLock); return Values.Contains(FName(Key)); }
 	/** Every override whose key starts with Prefix: (key without the prefix, first number). */
 	void ForEachPrefixed(const TCHAR* Prefix, TFunctionRef<void(const FString&, float)> Fn) const;
+	/**
+	 * The same, with the value's first word as it was written: a console variable takes it as text, so an integer
+	 * stays an integer ("4194304", not the float's "4.1943e+06" that an integer cvar reads as 4).
+	 */
+	void ForEachPrefixedText(const TCHAR* Prefix, TFunctionRef<void(const FString& Name, const FString& Text)> Fn) const;
+	/** The first word of an override as written; false when the key is not set. */
+	bool Text(const TCHAR* Key, FString& Out) const;
 
 	void Set(const FString& Key, const FString& Value);
 	void LoadFile(const FString& Path);
@@ -39,6 +47,9 @@ public:
 
 private:
 	TMap<FName, FVector4f> Values;
+	TMap<FName, FString> Texts;      // the first word of each value, as written
+	// rail (the decades): values may be set while the game runs (the era's look) while other threads read them.
+	mutable FRWLock ValuesLock;
 	mutable TMap<FName, FVector4f> Seen;
 	// rail: F() and C() are called from parallel loops (the ground cover's Grow); two threads adding to Seen
 	// at once crashed a start ("Assertion failed: !AllocationFlags[Index]", 2026-11-13).

@@ -45,6 +45,8 @@ public:
 	 * lifted) and nothing else: only the flat weights round those tiles are worked out again.
 	 */
 	void UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1);
+	/** rail (the decades): the town's yards again over a tile rectangle (and two tiles round it, when guessed). */
+	void UpdateTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1) { MarkTownLawn(X0, Y0, X1, Y1); }
 
 	const FWbMapData& GetMap() const { return *Map; }
 	bool IsValid() const { return Map.IsValid(); }
@@ -89,4 +91,21 @@ private:
 	TArray<float> ShoreWaterZ; // DetailN^2, metres
 	TArray<float> FlatW;       // DetailN^2, 0..1
 	TArray<uint8> NearFormation;   // per tile: 1 when a tile within two tiles of it has a formation
+	// rail (the decades): per tile, the town's yard (wb::Yard: 1 lawn, 2 paving, 3 parking, 4 garden; 0 none): the core's
+	// (FWbMapData::Yard), or on a map without them a lawn on any field, meadow or pasture with a building within two tiles.
+	// Built with the masks, redone round changes.
+	TArray<uint8> TownLawn;
+	void MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1);
+public:
+	/** rail (the decades): a building stands within two tiles of tile (X, Y) (a street there is a town street). */
+	bool NearBuilding(int32 X, int32 Y) const;
+	/** rail (the decades): the town's yard on tile (X, Y) (wb::Yard; 0 none). */
+	uint8 YardAt(int32 X, int32 Y) const { return X >= 0 && X < Map->W && TownLawn.IsValidIndex(Y * Map->W + X) ? TownLawn[Y * Map->W + X] : 0; }
+	/** rail (the decades): the ground kind a tile of kind Kind shows with its yard: lawn and gardens as garden, forecourts and parking courts as paving. */
+	uint8 YardGround(int32 X, int32 Y, uint8 Kind) const
+	{
+		const uint8 Yard = YardAt(X, Y);
+		return Yard == 0 ? Kind : (Yard == 2 || Yard == 3) ? uint8(EWbGround::Paving) : uint8(EWbGround::Garden);
+	}
+private:
 };

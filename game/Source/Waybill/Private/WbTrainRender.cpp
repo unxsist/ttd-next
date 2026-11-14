@@ -1,6 +1,7 @@
 #include "WbTrainRender.h"
 #include "WbAssets.h"
 #include "WbWeather.h"
+#include "WbTune.h"   // rail (the decades): the contact wire's height for the pantographs
 
 #include "WbCommon.h"
 
@@ -26,6 +27,10 @@ FName FWbTrainRender::AssetOfVehicle(const wb::VehicleType& Type)
 		{ TEXT("wagon_brake_a"), TEXT("wagon_van_a") },
 	};
 	const FName Asset(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+	// rail (the decades): the roster lends the era trains an older body (its asset line) until their art exists: once the
+	// vehicle's own art is imported, that is drawn.
+	const FName Own(UTF8_TO_TCHAR(Type.id.c_str()));
+	if (Own != Asset && FWbAssets::Get().Find(Own)) { return Own; }
 	if (const FName* Found = Alias.Find(Asset)) { return *Found; }
 	return Asset;
 }
@@ -72,6 +77,39 @@ void FWbTrainRender::BuildKinds(const wb::Content& Content)
 			{
 				if (P.CrankRadius > 0.0 && Driver <= 0.0) { Driver = P.Radius; }
 				if (AnyWheel <= 0.0) { AnyWheel = P.Radius; }
+			}
+			if (P.Kind == EWbRailPart::Pantograph)
+			{
+				// rail (the decades): the stated motion (sidecar notes, eras_kit.pose_pantograph): a two-link arm from the
+				// hinge to a head that stays level and head_dy ahead of it. The rear one (+Y: trailing when the vehicle
+				// leads with its front) is raised to the contact wire, the others folded; a lone one is raised.
+				int32 Pantos = 0;
+				for (const FWbRailPartDef& Q : Def.Parts) { Pantos += Q.Kind == EWbRailPart::Pantograph ? 1 : 0; }
+				const bool bRaised = Pantos <= 1 || P.At.Y > 0.0;
+				const double WireZ = FWbTune::Get().F(TEXT("rail.contact_wire_m"), 5.5f);
+				const double H = FMath::Max(bRaised ? WireZ - P.At.Z - P.PantoHeadTopDz : P.PantoRestH, 0.05);
+				const double D0 = P.PantoHeadDy, L1 = FMath::Max(P.PantoL1, 0.1), L2 = FMath::Max(P.PantoL2, 0.1);
+				const double Dist = FMath::Clamp(FMath::Sqrt(D0 * D0 + H * H), 0.01, L1 + L2 - 0.001);
+				const double Alpha = FMath::Atan2(H, D0);
+				const double Gamma = FMath::Acos(FMath::Clamp((L1 * L1 + Dist * Dist - L2 * L2) / (2.0 * L1 * Dist), -1.0, 1.0));
+				const double T1 = Alpha - Gamma;
+				const FVector Knee(0.0, L1 * FMath::Cos(T1), L1 * FMath::Sin(T1));
+				const double B = FMath::Atan2(H - Knee.Z, Knee.Y - D0);
+				Part.bFlip = P.bPantoFlip;
+				Part.AngleX = T1;
+				Kind.Parts.Add(Part);
+				for (const FWbRailPartDef& C : P.Children)
+				{
+					FPart Child;
+					Child.Batch = BatchOf(C.Mesh);
+					Child.Kind = EWbRailPart::Pantograph;
+					Child.At = P.At;
+					Child.bFlip = P.bPantoFlip;
+					if (C.Kind == EWbRailPart::PantographUpper) { Child.Offset = Knee; Child.AngleX = -B; }
+					else { Child.Offset = FVector(0.0, D0, H); Child.AngleX = 0.0; }
+					Kind.Parts.Add(Child);
+				}
+				continue;
 			}
 			if (P.Kind == EWbRailPart::Bogie)
 			{
@@ -276,6 +314,14 @@ void FWbTrainRender::PoseVehicle(const FKind& Kind, const wb::present::VehiclePo
 					const double Slide = R * FMath::Sin(A) + L - FMath::Sqrt(L * L - Lift * Lift);
 					F = Parent.Child(Part.At + FVector(0.0, Slide, 0.0));
 					if (Part.Kind == EWbRailPart::ConnectingRod) { F = F.AboutX(FMath::Asin(Lift / L)); }
+					break;
+				}
+				case EWbRailPart::Pantograph:
+				{
+					// rail (the decades): from the hinge (turned half round for one that reaches the other way).
+					FWbRailFrame Hinge = Parent.Child(Part.At);
+					if (Part.bFlip) { Hinge = Hinge.AboutZ(UE_DOUBLE_PI); }
+					F = Hinge.Child(Part.Offset).AboutX(Part.AngleX);
 					break;
 				}
 				default:

@@ -51,12 +51,20 @@ void AWbGameMode::Tick(float DeltaTime)
 		bool bLand = false, bTrack = false;
 		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
 		{
-			// rail (building): laying track moves the land's revision without changing levels, ground or water;
-			// the railway then tells the land which tiles to redo (AWbRailWorld::TellLand), which costs no frame.
+			// rail (chunks): only the chunks the simulation changed are compared with what is drawn and redone
+			// (docs/core/api.md 12.1): a town's house redoes the ground round it, the land tool the land it moved. Track
+			// changes no levels, ground or water; the railway tells the land which tiles to redo (AWbRailWorld::TellLand).
 			AWbTerrain* Terrain = AWbTerrain::Get(this);
-			if (Terrain && !Bridge->LandMatches(Terrain->GetLand().GetMap()))
+			if (Terrain && Bridge->GetChangedChunks().Num() > 0)
 			{
-				Terrain->OnMapChanged(*Bridge->MakeMapData());
+				Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); });
+			}
+			// The towns' new buildings appear, and what they took down goes.
+			if (AWbObjects* Objects = AWbObjects::Get(this))
+			{
+				TArray<FWbMapObject> Added, Removed;
+				Bridge->DiffObjects(Added, Removed);
+				if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); }
 			}
 		}
 	}
@@ -110,7 +118,10 @@ void AWbGameMode::ApplyRendererSettings()
 	{
 		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(S.Name))
 		{
-			Var->Set(T.F(*(FString(TEXT("cvar.")) + S.Name), S.Value), ECVF_SetByCode);
+			// A tune file's value goes as written (an integer stays an integer); the default as a number.
+			FString Text;
+			if (T.Text(*(FString(TEXT("cvar.")) + S.Name), Text)) { Var->Set(*Text, ECVF_SetByCode); }
+			else { Var->Set(S.Value, ECVF_SetByCode); }
 		}
 		else
 		{
@@ -118,12 +129,13 @@ void AWbGameMode::ApplyRendererSettings()
 		}
 	}
 	// Any other console variable named in the tune file ("cvar.<name> = value").
-	T.ForEachPrefixed(TEXT("cvar."), [](const FString& Name, float Value)
+	T.ForEachPrefixedText(TEXT("cvar."), [](const FString& Name, const FString& Value)
 	{
 		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
 		{
-			Var->Set(Value, ECVF_SetByCode);
-			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %g (tune file)"), *Name, Value);
+			// As written: "4194304" stays an integer (a float's "4.1943e+06" made an integer cvar read 4).
+			Var->Set(*Value, ECVF_SetByCode);
+			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %s (tune file); it reads %s"), *Name, *Value, *Var->GetString());
 		}
 		else
 		{

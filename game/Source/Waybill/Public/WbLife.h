@@ -252,6 +252,10 @@ private:
 
 	double Clock = 0.0;          // game seconds
 	int64 StepsDone = 0;
+	// rail (the decades): on a large map a route costs about 2 ms to plan; a frame plans a few, near the camera only.
+	int32 RoutesThisFrame = 0;
+	FVector2D EyeXY = FVector2D::ZeroVector;
+	bool bHaveEye = false;
 	FStats Stats;
 	double LogClock = 0.0, SumStep = 0.0, SumDraw = 0.0, SumPush = 0.0;
 	int32 LogFrames = 0;

@@ -22,8 +22,10 @@
 
 #include <algorithm>
 
+#include "wb/balance.h"
 #include "wb/map.h"
 #include "wb/track.h"
+#include "wb/track_curve.h"
 
 // The command and the plan in hand, in the core's own types.
 struct AWbBuild::FPlanData
@@ -33,6 +35,16 @@ struct AWbBuild::FPlanData
 	std::shared_ptr<const wb::Snapshot> Snapshot;   // the map the plan was made on
 	bool bRemove = false;
 };
+
+// rail (the decades): the interface's curve readout (UWbUiSubsystem::SetToolCurve) lives on the interface engineer's branch
+// until it is merged; this calls it where it exists, so either branch can land first. Once both are on main, call it directly.
+namespace WbBuildUi
+{
+	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh)
+	{
+		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh); }) { Ui->SetToolCurve(RadiusM, SpeedKmh); }
+	}
+}
 
 namespace
 {
@@ -171,14 +183,18 @@ void AWbBuild::SetTool(EWbBuildTool Tool)
 void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 {
 	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
-		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
+		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land
+		: Tool == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
 	if (Tool == TEXT("signals")) { SetSignalBoth(Option == 1); }
 	if (Tool == TEXT("land")) { State.LandDelta = (Option % 2) == 0 ? 1 : -1; State.LandSize = Option >= 2 ? 1 : 0; bDirty = true; }
+	if (Tool == TEXT("upgrade")) { State.UpgradeKind = Option == 1 ? wb::kRailHighSpeed : Option == 2 ? wb::kRailPlain : wb::kRailElectric; bDirty = true; }   // rail (the decades)
 	// The track tool's options (the strip above the bar): bend first, bend last, and the same two keeping level.
 	if (Tool == TEXT("track"))
 	{
-		SetBendLate((Option & 1) != 0);
-		SetStayLevel(Option >= 2);
+		// rail (the decades): the fifth option lays a maglev guideway (straight first, keeping no level: the core decides).
+		State.bGuideway = Option == 4;
+		SetBendLate(Option < 4 && (Option & 1) != 0);
+		SetStayLevel(Option >= 2 && Option < 4);
 	}
 }
 
@@ -206,6 +222,8 @@ void AWbBuild::ClearPlan()
 	State.Problems.Reset();
 	State.bRouteCutShort = false;
 	State.StandingRoomM = 0.0;
+	State.CurveM = State.CurveKmh = 0;
+	State.ReadoutCost = 0;
 	for (int64& V : State.Info) { V = 0; }
 }
 
@@ -369,6 +387,7 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::M)) { Toggle(EWbBuildTool::Depot); }
 			if (PC->WasInputKeyJustPressed(EKeys::G)) { Toggle(EWbBuildTool::Signal); }
 			if (PC->WasInputKeyJustPressed(EKeys::K)) { Toggle(EWbBuildTool::Land); }
+			if (PC->WasInputKeyJustPressed(EKeys::U)) { Toggle(EWbBuildTool::Upgrade); }   // rail (the decades)
 		}
 		if (State.Tool != EWbBuildTool::None && !bUiOn)
 		{
@@ -436,7 +455,7 @@ void AWbBuild::RunScript(double Seconds)
 		{
 			SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
 				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
-				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
+				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : Step.Arg == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
 		}
 		else if (Step.Kind == 5)
 		{
@@ -447,6 +466,11 @@ void AWbBuild::RunScript(double Seconds)
 			else if (Step.Arg == TEXT("cancel")) { Cancel(); }
 			else if (Step.Arg == TEXT("lower")) { State.LandDelta = -State.LandDelta; bDirty = true; }   // land: raise or lower
 			else if (Step.Arg == TEXT("tile")) { State.LandSize = 1 - State.LandSize; bDirty = true; }   // land: a corner or a tile
+			else if (Step.Arg == TEXT("wires") || Step.Arg == TEXT("highspeed") || Step.Arg == TEXT("plain"))   // upgrade: the kind
+			{
+				State.UpgradeKind = Step.Arg == TEXT("wires") ? wb::kRailElectric : Step.Arg == TEXT("highspeed") ? wb::kRailHighSpeed : wb::kRailPlain;
+				bDirty = true;
+			}
 		}
 		else
 		{
@@ -506,7 +530,8 @@ void AWbBuild::Tick(float DeltaTime)
 			PointerScreen = UiPx;
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
-			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.Cost : 0);
+			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
+			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0);
 		}
 		else
 		{
@@ -560,7 +585,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
 	const wb::Map& Map = Snap->map->map;
-	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove;
+	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade;
 	if (!State.bPointerOnLand && !State.bDragging)
 	{
 		if (State.bHasPlan || ShownBoxes > 0) { ClearPlan(); Boxes.Reset(); FlushGhost(); }
@@ -637,11 +662,23 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
 		Data->Snapshot = Snap;
 		bool bHave = false;
-		if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
+		if (State.Tool == EWbBuildTool::Upgrade && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
+		{
+			// rail (the decades): the track along the drag's route becomes the kind in hand.
+			wb::tool::Node From;
+			From.hx = StartNode.X;
+			From.hy = StartNode.Y;
+			Data->Command = Sim->RailAlong(Map, From, Node, State.UpgradeKind);
+			bHave = true;
+		}
+		else if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
 			wb::tool::DragOptions Options;
 			Options.bend_late = State.bBendLate;
 			Options.profile = State.bStayLevel ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
+			Options.rail = State.bGuideway ? wb::kRailMaglev : wb::kRailPlain;   // rail (the decades)
+			Options.elevated = State.bGuideway;   // the guideway on pylons, about 9 m up (docs/core/api.md 17.8)
+			if (State.bGuideway) { Options.curve_radius_m = 0; }   // the widest big curve that fits at each bend (8.1)
 			wb::tool::Node From, Reached = Node;
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
@@ -728,6 +765,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.CostEarth = P.cost_earth;
 			State.CostBridge = P.cost_bridge;
 			State.CostTunnel = P.cost_tunnel;
+			// rail (the decades): what the readout says it costs. A kind change that is refused costs nothing in the plan, and
+			// the interface would fall back on the tool's own price (the wires'): it shows what the stretch would cost in the
+			// kind in hand instead (high speed 500 a tile, wires included), from the tiles' kinds now.
+			State.ReadoutCost = P.cost;
+			if (!State.bOk && P.cost == 0 && State.Tool == EWbBuildTool::Upgrade)
+			{
+				const auto Price = [](uint8 Kind) -> int64 { return Kind == wb::kRailElectric ? wb::balance::kPriceWires : Kind == wb::kRailHighSpeed ? wb::balance::kPriceHighSpeed : 0; };
+				for (const wb::PlanItem& Item : P.items)
+				{
+					if (Item.what != wb::PlanWhat::Rail || Item.layer > wb::kLayerTunnel || !Map.has_tile(Item.x, Item.y)) { continue; }
+					State.ReadoutCost += FMath::Max<int64>(Price(Item.rail) - Price(wb::rail_of(Map.tile(Item.x, Item.y), Item.layer)), 0);
+				}
+				if (State.ReadoutCost == 0) { State.Items = 0; }   // nothing to price: the tool's own line, not the wires' sum
+			}
+			// rail (the decades): the tightest big curve the drag makes and the speed it allows (docs/core/api.md 8.1).
+			State.CurveM = State.CurveKmh = 0;
+			for (const wb::TrackCurve& C : P.curves)
+			{
+				const int32 M = FMath::RoundToInt32(C.radius_mm / 1000.0);
+				if (M <= 0 || (State.CurveM > 0 && M >= State.CurveM)) { continue; }
+				State.CurveM = M;
+				State.CurveKmh = FMath::RoundToInt32(wb::curve_speed_limit_mm_s(C.radius_mm) * 0.0036);
+			}
 			State.Available = P.available;
 			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
 			const AWbTerrain* Terrain = AWbTerrain::Get(this);
@@ -759,6 +819,8 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Remove: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on the track and drag along it"); break;
 	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
+	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))
+		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;
 	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
 	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
 		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
@@ -777,7 +839,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
 				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
-					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : TEXT("depot built"),
+					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : State.Tool == EWbBuildTool::Upgrade ? TEXT("track converted") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
 			HoldGhost = State.Tool == EWbBuildTool::Land ? 0.0 : 0.35;   // the land tool goes on painting
 			PlannedRevision = Revision;
@@ -835,7 +897,7 @@ void AWbBuild::BuildGhost()
 	Boxes.Reset();
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
-	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove;
+	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove || State.Tool == EWbBuildTool::Upgrade;
 	// From far off a rail of true width is a hair: the ghost's rails and bed are drawn as wide as the view needs.
 	double RailW = 0.11, BedW = 2.8;
 	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager && State.bPointerOnLand)
@@ -867,12 +929,62 @@ void AWbBuild::BuildGhost()
 	for (const wb::PlanItem& Item : P.items) { if (Item.what != wb::PlanWhat::Land && Item.what != wb::PlanWhat::Signal && Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
 	const wb::Map& Map = Plan->Snapshot->map->map;
 	TSet<FIntPoint> PadDone;
+	// rail (the decades): big curves (docs/core/api.md 8.1) are drawn as their arc, not the staircase of pieces under it:
+	// the pieces on the arc's tiles keep their bed, the arc gets the rails (and a guideway's beam).
+	TSet<FIntPoint> ArcTiles;
+	{
+		TMap<FIntPoint, double> TileZ;
+		for (const wb::PlanItem& Item : P.items) { if (Item.what == wb::PlanWhat::Track && Item.action != wb::PlanAction::Remove) { TileZ.Add(FIntPoint(Item.x, Item.y), double(Item.level)); } }
+		for (const wb::TrackCurve& C : P.curves)
+		{
+			std::vector<wb::present::Vec2> Pts;
+			if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
+			TArray<FVector> Arc;
+			for (const wb::present::Vec2& Q : Pts)
+			{
+				const FIntPoint T(FMath::FloorToInt32(Q.x / 8.0), FMath::FloorToInt32(Q.y / 8.0));
+				ArcTiles.Add(T);
+				const double* Z = TileZ.Find(T);
+				Arc.Add(FVector(Q.x, Q.y, Z ? *Z : GroundAt(Q.x, Q.y)));
+			}
+			const FVector Up(0, 0, 1);
+			const double Half = FMath::Max(0.7175, RailW * 1.6);
+			for (int32 i = 0; i + 1 < Arc.Num(); ++i)
+			{
+				const FVector A = Arc[i], B = Arc[i + 1];
+				const FVector Dir = (B - A).GetSafeNormal();
+				const FVector Side(Dir.Y, -Dir.X, 0.0);
+				if (C.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, ColBridge); }
+				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
+				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
+			}
+		}
+	}
 	for (const wb::PlanItem& Item : P.items)
 	{
 		const double X0 = Item.x * 8.0, Y0 = Item.y * 8.0;
 		const bool bRemove = Item.action == wb::PlanAction::Remove;
 		const bool bKeep = Item.action == wb::PlanAction::Keep;
 		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : ColBuild;
+		if (Item.what == wb::PlanWhat::Rail && Map.has_tile(Item.x, Item.y))
+		{
+			// rail (the decades): a converted tile: its pieces in the kind's colour (wires blue-white with the contact
+			// wire's line above, high speed amber, back to plain orange); red where the plan says no.
+			const wb::Tile& Under = Map.tile(Item.x, Item.y);
+			const FLinearColor Kind = Item.bad ? ColBad : Item.rail == wb::kRailPlain ? ColRemove : Item.rail == wb::kRailHighSpeed ? FLinearColor(0.98f, 0.78f, 0.30f, 0.95f) : ColBuild;
+			for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
+			{
+				if (Item.layer == wb::kLayerSurface && (Under.track & wb::piece_bit(wb::Piece(Pc))) == 0) { continue; }
+				const wb::Edge EA = wb::kPieceEndA[Pc], EB = wb::kPieceEndB[Pc];
+				const double ZA = Under.formation != 0 ? wb::formation_edge_mm(Under.formation, Under.formation_level, EA) / 1000.0 : GroundAt(X0 + wb::kEdgeHx[EA] * 4.0, Y0 + wb::kEdgeHy[EA] * 4.0);
+				const double ZB = Under.formation != 0 ? wb::formation_edge_mm(Under.formation, Under.formation_level, EB) / 1000.0 : GroundAt(X0 + wb::kEdgeHx[EB] * 4.0, Y0 + wb::kEdgeHy[EB] * 4.0);
+				const FVector A(X0 + wb::kEdgeHx[EA] * 4.0, Y0 + wb::kEdgeHy[EA] * 4.0, ZA), B(X0 + wb::kEdgeHx[EB] * 4.0, Y0 + wb::kEdgeHy[EB] * 4.0, ZB);
+				Box(A + FVector(0, 0, 0.5), B + FVector(0, 0, 0.5), BedW * 0.8, 0.08, Faded(Kind, 0.55f));
+				if (Item.rail != wb::kRailPlain) { Box(A + FVector(0, 0, 5.6), B + FVector(0, 0, 5.6), RailW * 1.5, RailW * 1.5, Kind); }
+				if (Item.layer != wb::kLayerSurface) { break; }   // a bridge or tunnel layer: one line is enough
+			}
+			continue;
+		}
 		if ((Item.what == wb::PlanWhat::Track || Item.what == wb::PlanWhat::Platform) && Item.piece < wb::kPieceCount)
 		{
 			const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
@@ -882,7 +994,20 @@ void AWbBuild::BuildGhost()
 			const FVector Dir = (B - A).GetSafeNormal();
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
 			const FVector Up(0, 0, 1);
-			if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
+			const bool bOnArc = ArcTiles.Contains(FIntPoint(Item.x, Item.y));   // rail (the decades): the arc draws it
+			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
+			{
+				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the
+				// ground where the plan stands one (bridge_kind 1).
+				if (!bOnArc || Item.bad) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+				if (Item.bridge_kind == 1)
+				{
+					const FVector Mid = (A + B) * 0.5;
+					const double Foot = GroundAt(Mid.X, Mid.Y);
+					if (Mid.Z - 1.94 - Foot > 0.5) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 1.94), 1.6, 1.2, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+				}
+			}
+			else if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
 			{
 				// A deck, and under every other tile a pier down to the land or the water.
 				Box(A - Up * 0.2, B - Up * 0.2, 4.6, 0.4, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);
@@ -900,8 +1025,11 @@ void AWbBuild::BuildGhost()
 				Box(A + Up * 0.15, B + Up * 0.15, BedW, 0.06, Faded(Line, 0.30f));
 			}
 			const double Half = FMath::Max(0.7175, RailW * 1.6);
-			Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
-			Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
+			if (!bOnArc || Item.bad || bRemove)
+			{
+				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
+				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
+			}
 		}
 		if (Item.what == wb::PlanWhat::Platform)
 		{

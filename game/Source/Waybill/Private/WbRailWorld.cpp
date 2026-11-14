@@ -27,6 +27,7 @@
 #include "WbSimBridge.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
+#include "Engine/Engine.h"
 #include "WbTune.h"
 
 #include "wb/present/object.h"
@@ -364,8 +365,12 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		for (wb::u32 i = 0; i < Map.tile_count(); ++i) { if (Map.tile_at(i).track != 0) { ChangedTiles.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i))); } }
 	}
 	ClearTheWay();
+	if (bTraffic) { const wb::Map& Rails = Map; Traffic.OnTrackChanged([&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }   // rail (the decades)
 	const double T2 = FPlatformTime::Seconds();
+	Track.SetYear(Snapshot.year);   // rail (the decades): the guideway kit of the years
+	TrackKitSwift = FWbRailTrack::IsSwiftYear(Snapshot.year);
 	Track.Build(this, Map, Geometry);
+	Wires.Build(this, Map, Geometry);   // rail (the decades)
 	const double T3 = FPlatformTime::Seconds();
 	const wb::Content& Content = Sim->Content();
 	const FWbSite Site = FWbSite::Of(AWbTerrain::Get(this), WbRail::Origin());
@@ -624,6 +629,25 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
+	// >>> rail (the decades): renewal sites (driven by -renewalscript until the core has building stages)
+	Renewal.Init(this);
+	{
+		FString RenewalScript;
+		if (FParse::Value(Cmd, TEXT("renewalscript="), RenewalScript)) { Renewal.LoadScript(RenewalScript); }
+	}
+	// the towns' traffic on the map's roads (a game's map only; -notraffic or traffic.on 0: none)
+	bTraffic = Bridge && !FParse::Param(Cmd, TEXT("notraffic")) && FWbTune::Get().F(TEXT("traffic.on"), 1.0f) > 0.5f;
+	if (bTraffic)
+	{
+		if (const AWbTerrain* Land = AWbTerrain::Get(this); Land && Snap && Snap->map)
+		{
+			const wb::Map& Rails = Snap->map->map;
+			Traffic.Init(this);
+			Traffic.Rebuild(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+		}
+		else { bTraffic = false; }
+	}
+	// <<< rail
 
 	// Where the clock starts: a shot knows which moment it wants (on the test layout, on Hollowbrook); -railwarp overrides.
 	const bool bOwnLayout = Mode == TEXT("test");
@@ -804,6 +828,24 @@ void AWbRailWorld::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!bBuilt || !Sim) { return; }
+	// >>> rail (the decades): where the memory goes. With the tune debug.memreport_at = <seconds>, the engine's full
+	// memory report (Saved/Profiling/MemReports) and the GPU's resources are written once, that long into the run.
+	if (!bMemReported)
+	{
+		const float At = FWbTune::Get().F(TEXT("debug.memreport_at"), 0.0f);
+		MemReportClock += DeltaTime;
+		if (At > 0.0f && MemReportClock >= At && GEngine)
+		{
+			bMemReported = true;
+			const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
+			UE_LOG(LogWb, Display, TEXT("LogWb: memory: %.0f s in: used physical %.0f MB (peak %.0f), used virtual %.0f MB (peak %.0f)"), MemReportClock,
+				Mem.UsedPhysical / 1048576.0, Mem.PeakUsedPhysical / 1048576.0, Mem.UsedVirtual / 1048576.0, Mem.PeakUsedVirtual / 1048576.0);
+			GEngine->Exec(GetWorld(), TEXT("memreport -full"));
+			GEngine->Exec(GetWorld(), TEXT("rhi.DumpResourceMemory 40"));
+			GEngine->Exec(GetWorld(), TEXT("r.DumpRenderTargetPoolMemory"));
+		}
+	}
+	// <<< rail
 	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
 	if (!bTickOrderSet)
 	{
@@ -833,12 +875,94 @@ void AWbRailWorld::Tick(float DeltaTime)
 	RunScript();
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
-	if (Snap->map->track_revision != BuiltTrackRevision) { RebuildFromMap(*Snap); }
+	if (Snap->map->track_revision != BuiltTrackRevision || FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift) { RebuildFromMap(*Snap); }   // rail (the decades): and when the guideway's kit changes with the year
 	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
 	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	// rail (chunks): the simulation's building sites (docs/core/api.md 17.5), drawn by the renewal.
+	if (Snap->map->content)
+	{
+		const wb::Content& Content = *Snap->map->content;
+		TArray<FWbRenewal::FCoreSite> Sites;
+		Sites.Reserve(int32(Snap->map->sites.size()));
+		for (const wb::SiteView& S : Snap->map->sites)
+		{
+			FWbRenewal::FCoreSite C;
+			C.Key = (uint64(S.town) << 32) | uint64(S.id);
+			C.Centre = FVector2D(S.x_mm * 0.001, S.y_mm * 0.001);
+			const int32 WideX = S.x1 - S.x0 + 1, WideY = S.y1 - S.y0 + 1;
+			C.TilesX = (S.rot & 1) ? WideY : WideX;   // across its front: the front faces south at 0, east at 1 (quarter turns anticlockwise)
+			C.TilesY = (S.rot & 1) ? WideX : WideY;
+			if (S.type != wb::kSiteNoType && S.type < Content.objects.size())
+			{
+				const wb::ObjectType& Type = Content.objects[S.type];
+				C.New = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
+				const FName Own(UTF8_TO_TCHAR(Type.id.c_str()));
+				if (FWbAssets::Get().Resolve(Own)) { C.New = Own; }   // the type's own art over the registry's stand-in
+				else if (!FWbAssets::Get().Resolve(C.New))
+				{
+					const FName Sub = AWbObjects::StandInBuilding(C.New, Type.fp_w, Type.fp_h);   // never a hole
+					if (!Sub.IsNone()) { C.New = Sub; }
+				}
+				wb::MapObject O;
+				O.type = S.type;
+				O.rot = S.rot;
+				C.Bearing = 180.0 - wb::present::object_yaw_deg(O, Type);
+			}
+			else
+			{
+				C.Bearing = 180.0 - 90.0 * S.rot;
+			}
+			const double Span = double(S.stage_to) - double(S.stage_from);
+			const double P = Span > 0.0 ? FMath::Clamp((double(Snap->tick) - double(S.stage_from)) / Span, 0.0, 1.0) : 1.0;
+			const bool bLeft = S.type == wb::kSiteNoType;   // cleared and left: no footings, no frame
+			switch (S.stage)
+			{
+			case wb::kSiteScaffold: C.T = P * 0.999; break;
+			case wb::kSiteDemolish: C.T = 1.0 + P * 0.999; break;
+			case wb::kSiteCleared:  C.T = bLeft ? 2.0 + P * 0.999 : 2.0 + P * 1.999; break;
+			default:                C.T = 4.0 + P * 2.999; break;   // the frame rising (4, 5), then the building in scaffolding (6)
+			}
+			int32 Year = 0;
+			if (S.era >= 0 && size_t(S.era) < Content.eras.size()) { Year = Content.eras[size_t(S.era)].from_year; }
+			C.bLate = Year >= 1945;
+			Sites.Add(C);
+		}
+		Renewal.SetCoreSites(MoveTemp(Sites));
+	}
+	Renewal.Update(Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this));   // rail (the decades)
+	if (bTraffic)   // rail (the decades): the traffic, and the road kit of the decade (laid again when its surfaces or lamps change)
+	{
+		const AWbTerrain* Land = AWbTerrain::Get(this);
+		Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land);
+		const int32 Year = Traffic.GetStats().Year;
+		ApplyEraLook(Year);
+		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 1990 ? 3 : Year < 2000 ? 4 : Year < 2030 ? 5 : 6;   // rail (the decades): cycle streets from 1990, shared streets and the 2040 lamp from 2030
+		// rail (chunks): the towns build and pave streets as the game runs: the network, the vehicles on it and the kit
+		// follow (the kit's components are written again only in the chunks whose modules changed).
+		bool bRoads = false;
+		TSet<FIntPoint> RoadsChanged;
+		if (Snap->map != RoadsSeen)
+		{
+			bRoads = RoadsSeen && Land && RoadsDiffer(Snap->map->map, RoadsSeen->map, RoadsChanged);
+			RoadsSeen = Snap->map;
+			if (bRoads)
+			{
+				const wb::Map& Rails = Snap->map->map;
+				Traffic.OnRoadsChanged(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+			}
+		}
+		if ((Band != RoadKitBand || bRoads) && Land)
+		{
+			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
+			const bool bLocal = Band == RoadKitBand && bRoads && RoadsChanged.Num() > 0;
+			RoadKitBand = Band;
+			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
+				bLocal ? &RoadsChanged : nullptr);
+		}
+	}
 
 	std::vector<wb::Event> Events;
 	Sim->DrainEvents(Events);
@@ -911,6 +1035,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 		LogClock = 0.0;
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: t=%.1f s  %d trains, %d vehicles, %d instances; pose %.2f ms, push %.2f ms, steam %.2f ms (%d puffs), sim tick %.3f ms (worst %.2f)"),
 			SimSeconds + WarpTicks / 30.0, Ts.Trains, Ts.Vehicles, Ts.Instances, Ts.PoseMs, Ts.PushMs, Steam.GetUpdateMs(), Steam.NumPuffs(), TickMs, TickWorstMs);
+		if (bTraffic)   // rail (the decades)
+		{
+			const FWbTraffic::FStats& Tf = Traffic.GetStats();
+			UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d moving (%d waiting), %d parked in %d towns; step %.2f ms, draw %.2f ms"), Tf.Year, Tf.Moving, Tf.Waiting, Tf.Parked, Tf.Towns, Tf.StepMs, Tf.DrawMs);
+		}
 	}
 }
 
@@ -1286,4 +1415,64 @@ void AWbRailWorld::RunForwardTo(int64 Target)
 	SimSeconds = Bridge->GetSimSeconds();
 	Bridge->SetHold(bHoldForCapture);
 	bHaveSmoothLook = false;
+}
+
+// ---- rail (the decades): the look of the era --------------------------------------------------------------
+
+bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old, TSet<FIntPoint>& OutChanged)
+{
+	OutChanged.Reset();
+	if (Now.width() != Old.width() || Now.height() != Old.height()) { return true; }   // a new map: everything (no tiles to go by)
+	for (int32 CY = 0; CY < Now.chunks_y(); ++CY)
+	{
+		for (int32 CX = 0; CX < Now.chunks_x(); ++CX)
+		{
+			if (FWbRailSim::ChunkUnchanged(Now, Old, CX, CY)) { continue; }
+			for (int32 Y = CY * wb::kMapChunk; Y < FMath::Min((CY + 1) * wb::kMapChunk, Now.height()); ++Y)
+			{
+				for (int32 X = CX * wb::kMapChunk; X < FMath::Min((CX + 1) * wb::kMapChunk, Now.width()); ++X)
+				{
+					const wb::Tile& A = Now.tile(X, Y);
+					const wb::Tile& B = Old.tile(X, Y);
+					// Its road, or under a road the track (a level crossing) or the formation (the ground it lies on).
+					if (A.road != B.road || ((A.road | B.road) != 0 && ((A.track != 0) != (B.track != 0) || A.formation != B.formation || A.formation_level != B.formation_level)))
+					{
+						OutChanged.Add(FIntPoint(X, Y));
+					}
+				}
+			}
+		}
+	}
+	return OutChanged.Num() > 0;
+}
+
+void AWbRailWorld::ApplyEraLook(int32 Year)
+{
+	// The sun keeps its place in every era; the air and the grade change (docs/art/eras.md 7.8). 1905 is the look as
+	// it is tuned; the later eras are told relative to it. Only the look's tunes the tune file leaves alone are set,
+	// so a tune file still has the last word.
+	const int32 Band = Year < 1918 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
+	if (Band == EraLookBand) { return; }
+	FWbTune& T = FWbTune::Get();
+	static const TCHAR* Keys[] = { TEXT("air.low.per_km"), TEXT("air.high.add"), TEXT("grade.temp"), TEXT("grade.saturation"), TEXT("sun.angle"), TEXT("cloud.density") };
+	if (EraLookBand < 0) { for (const TCHAR* K : Keys) { if (T.Has(K)) { EraLookOwnTunes.Add(FName(K)); } } }
+	EraLookBand = Band;
+	// Per era: low haze per km, high haze, white balance (higher is warmer), saturation, the sun's angle (larger:
+	// softer shadows), cloud density (the 1960s' thin high veil). Brick and Steam: the tuned look's own values.
+	struct FLook { float Haze, High, Temp, Sat, SunAngle, Cloud; };
+	static const FLook Looks[5] = {
+		{ 2.2f, 0.06f, 6500.0f, 1.10f, 1.4f, 0.008f },   // Brick and Steam: warm coal haze (as tuned)
+		{ 1.9f, 0.055f, 6550.0f, 1.10f, 1.4f, 0.008f },  // Deco and Wire: lighter haze, warm and clearer
+		{ 2.0f, 0.06f, 6150.0f, 0.99f, 3.0f, 0.013f },   // Concrete and Sodium: cooler, whiter, greens 10 % down, a thin high veil, softer shadows
+		{ 1.5f, 0.045f, 6450.0f, 1.08f, 1.6f, 0.008f },  // Contemporary: clear and neutral
+		{ 1.1f, 0.035f, 6450.0f, 1.12f, 1.4f, 0.007f },  // The Quiet: the clearest air
+	};
+	const FLook& L = Looks[Band];
+	const float Values[] = { L.Haze, L.High, L.Temp, L.Sat, L.SunAngle, L.Cloud };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Keys); ++i)
+	{
+		if (EraLookOwnTunes.Contains(FName(Keys[i]))) { continue; }
+		T.Set(Keys[i], FString::SanitizeFloat(Values[i]));
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: look: the air and the grade of %d (era %d)"), Year, Band);
 }

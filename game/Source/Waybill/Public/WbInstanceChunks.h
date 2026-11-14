@@ -45,7 +45,9 @@ public:
 	 * DefaultFloats: custom data floats of a batch that does not say. OutWhere, when given: for every mesh,
 	 * where each instance of its batch now is (for parts that are moved afterwards).
 	 */
-	void Commit(AActor* Owner, const TMap<FName, FWbRailBatch>& Batches, int32 DefaultFloats, bool bShadow = true, TMap<FName, TArray<FWhere>>* OutWhere = nullptr);
+	void Commit(AActor* Owner, const TMap<FName, FWbRailBatch>& Batches, int32 DefaultFloats, bool bShadow = true, TMap<FName, TArray<FWhere>>* OutWhere = nullptr, const TSet<FIntPoint>* Only = nullptr);
+	/** rail (chunks): the chunk an instance at this place (Unreal centimetres) belongs to. */
+	FIntPoint ChunkOf(const FVector& LocationCm) const { const double C = FMath::Max(ChunkM, 8.0) * 100.0; return FIntPoint(FMath::FloorToInt32(LocationCm.X / C), FMath::FloorToInt32(LocationCm.Y / C)); }
 	/** Removes everything. */
 	void Clear();
 	const FStats& GetStats() const { return Stats; }

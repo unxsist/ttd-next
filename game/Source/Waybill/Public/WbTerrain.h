@@ -67,6 +67,13 @@ public:
 	 * chunk a frame, so laying track costs no frame. Returns the milliseconds spent now.
 	 */
 	double OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit);
+	/**
+	 * rail (chunks): the simulation's map changed in these tile rectangles (its changed chunks, FWbSimBridge::GetChangedChunks);
+	 * Fill writes the simulation's land of one rectangle into the map it is given (FWbSimBridge::CopyLand). Only what differs
+	 * from what is drawn is redone: built-up tiles (a town's new house) round those tiles over the next frames, as for
+	 * track; heights, ground kinds and water over the rectangle they span, as OnMapChanged. Returns the milliseconds spent now.
+	 */
+	double OnLandChunks(const TArray<FIntRect>& Areas, TFunctionRef<void(FWbMapData&, const FIntRect&)> Fill);
 	/** Terrain chunks still waiting to be rebuilt. */
 	int32 NumQueuedChunks() const { return DirtyChunks.Num(); }
 
@@ -126,6 +133,10 @@ private:
 	TArray<FColor> KindPixels, ParcelPixels, GroundPixelsA, GroundPixelsB;
 	TArray<int32> DirtyChunks;   // rail (building): chunks to rebuild, oldest first
 	TArray<FIntRect> DirtyPlaces;   // rail (building): tile rectangles whose ground maps wait to be redone
+	/** rail (chunks): the flat weights of these tiles now, their ground maps, chunks and cover queued (DirtyPlaces). */
+	void QueuePlaces(const TArray<FIntPoint>& Tiles);
+	/** rail (chunks): the corners X0..X1, Y0..Y1 changed (and ground kinds or water with them): what reaches them is redone. */
+	int32 RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMasks, bool bKinds);
 	void RedoPlace(const FIntRect& Tiles, const TArray<struct FWbTrackLine>& Lines);
 	uint32 TuneRevision = 0;
 

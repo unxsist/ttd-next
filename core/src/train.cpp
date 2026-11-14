@@ -710,7 +710,7 @@ void trains_on_track_change(World& w) {
             for (u32 s = l.run_first; s <= l.run_last && !broken; ++s) {
                 const PieceRef r = t.path[s].ref;
                 const Tile& tile = m.tile_at(ref_tile(r));
-                if (ref_layer(r) != kLayerSurface || tile.station != tag || tile.track != piece_bit(ref_piece(r))) broken = true;
+                if (ref_layer(r) != platform_layer(tile) || tile.station != tag || platform_pieces(tile) != piece_bit(ref_piece(r))) broken = true;
             }
         }
         if (broken) {
@@ -733,7 +733,7 @@ void train_on_placed(World& w, u32 index) {
     const PieceRef head = t.path[t.head_idx].ref;
     const u32 head_tile = ref_tile(head);
     const Tile& tile = m.tile_at(head_tile);
-    if (ref_layer(head) != kLayerSurface || tile.station == 0 || tile.track != piece_bit(ref_piece(head))) return;
+    if (ref_layer(head) != platform_layer(tile) || tile.station == 0 || platform_pieces(tile) != piece_bit(ref_piece(head))) return;
     // Standing at a platform of one of the line's stops: begin by dwelling there.
     for (std::size_t k = 0; k < line->stops.size(); ++k) {
         const LineStop& stop = line->stops[k];
@@ -760,7 +760,7 @@ void train_on_placed(World& w, u32 index) {
                 x += kEdgeDx[e];
                 y += kEdgeDy[e];
                 PathStep s;
-                s.ref = make_ref(m.tile_index(x, y), kLayerSurface, ref_piece(head), ref_dir(head));
+                s.ref = make_ref(m.tile_index(x, y), ref_layer(head), ref_piece(head), ref_dir(head));
                 t.path.push_back(s);
             }
             finish_path_steps(m, t.path, old_size, static_cast<std::size_t>(t.head_idx) + 1);

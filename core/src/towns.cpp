@@ -536,6 +536,9 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
             } else if (!town_free_tile(m.tile(x, y))) {
                 return false;
             }
+            if (m.tile(x, y).guide != 0 && (m.tile(x, y).guide_level * kLevelMm - kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < ot.height_m + 1) {
+                return false; // under an elevated guideway: only what fits beneath it
+            }
         }
     return true;
 }

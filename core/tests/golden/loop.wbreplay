@@ -238,9 +238,9 @@ cmd 7000 0 set_water 5 41 7 42 3 0
 cmd 7000 0 build_bridge 4 42 8 42 5 0
 cmd 7000 0 line_set_speed 1 0 0 0 0 0
 cmd 9500 0 remove_train 1 0 0 0 0 0
-check 900 6d4cb0452cfa34df
-check 3000 c9119f0df7d4bbed
-check 5000 94b671d5bf045b97
-check 7000 0582941bc69a3c1c
-check 9500 fc9b3565e6c1f01f
-end 12000 95783cdad0135da5
+check 900 d2ac104e53b79951
+check 3000 7a28993e59439136
+check 5000 93905493f2e1a42c
+check 7000 a807f609d9472c7d
+check 9500 60b3ae225e318c62
+end 12000 8d8fc65256700fbb

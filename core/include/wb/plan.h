@@ -31,11 +31,11 @@ struct PlanItem {
     PlanWhat what = PlanWhat::Track;
     i32 x = 0;          // tile
     i32 y = 0;
-    u8 layer = 0;       // Layer: surface, bridge, tunnel
+    u8 layer = 0;       // Layer: surface, bridge, tunnel, guide (an elevated guideway)
     u8 piece = 0;       // Piece
     u8 formation = 0;   // Formation of a surface item (flat, or rising one level to a side)
     i8 level = 0;       // formation's low level, deck level or bore level, in metres
-    u8 bridge_kind = 0; // index into Content::bridges, for bridge items
+    u8 bridge_kind = 0; // index into Content::bridges, for bridge items; guideway items (layer kLayerGuide): 1 = a pylon stands here
     u8 rail = 0;        // the RailKind of track items and rail items
     u8 signal = 0;      // signal items: bit 0 = a signal for direction 0 of the piece (A to B), bit 1 = for direction 1
     bool bad = false;   // some problem names this item: draw it red

@@ -105,7 +105,8 @@ void World::station_runs(const Station& st, std::vector<PlatformRun>& out) const
     const u16 tag = map.tile_at(st.tiles[0]).station;
     for (const u32 ti : st.tiles) {
         const Tile& t = map.tile_at(ti);
-        const u8 axis = (t.track == piece_bit(kPieceNS)) ? kAxisNS : (t.track == piece_bit(kPieceEW) ? kAxisEW : kAxisNone);
+        const u8 pieces = platform_pieces(t);
+        const u8 axis = (pieces == piece_bit(kPieceNS)) ? kAxisNS : (pieces == piece_bit(kPieceEW) ? kAxisEW : kAxisNone);
         if (axis == kAxisNone) continue;
         const i32 x = map.tile_x(ti);
         const i32 y = map.tile_y(ti);
@@ -114,14 +115,15 @@ void World::station_runs(const Station& st, std::vector<PlatformRun>& out) const
         const u8 want = piece_bit(axis_piece(axis));
         if (map.has_tile(x - dx, y - dy)) {
             const Tile& p = map.tile(x - dx, y - dy);
-            if (p.station == tag && p.track == want) continue; // not the first tile of its run
+            if (p.station == tag && platform_pieces(p) == want) continue; // not the first tile of its run
         }
         PlatformRun run;
         run.first_tile = ti;
         run.axis = axis;
+        run.layer = platform_layer(t);
         i32 cx = x;
         i32 cy = y;
-        while (map.has_tile(cx, cy) && map.tile(cx, cy).station == tag && map.tile(cx, cy).track == want) {
+        while (map.has_tile(cx, cy) && map.tile(cx, cy).station == tag && platform_pieces(map.tile(cx, cy)) == want) {
             ++run.tiles;
             cx += dx;
             cy += dy;

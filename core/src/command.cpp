@@ -273,6 +273,8 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
                 if (!wet && hi - lo > balance::kFoundationMax) return fail(Err::NeedsFlatLand, x, y);
                 if (t.bridge != kAxisNone && t.bridge_level - m.tile_high(x, y) < type.height_m + 1)
                     return fail(Err::NoClearance, x, y);
+                if (t.guide != 0 && (t.guide_level * kLevelMm - balance::kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < type.height_m + 1)
+                    return fail(Err::NoClearance, x, y); // under an elevated guideway
             }
         }
     } else if ((type.flags & kObjEdge) != 0) {
@@ -731,7 +733,7 @@ CmdResult do_place_train(World& w, const Command& c, bool exec) {
     if (!m.has_tile(x, y)) return fail(Err::OutOfMap, x, y);
     const i32 layer = (where >> 4) & 3;
     const i32 piece = (where >> 1) & 7;
-    if (where < 0 || where > 0x3F || layer > kLayerTunnel || piece >= kPieceCount) return fail(Err::BadArgument);
+    if (where < 0 || where > 0x3F || layer > kLayerGuide || piece >= kPieceCount) return fail(Err::BadArgument);
     const PieceRef head = make_ref(m.tile_index(x, y), static_cast<Layer>(layer), static_cast<Piece>(piece), static_cast<u32>(where & 1));
     if (!piece_present(m, head)) return fail(Err::NothingThere, x, y);
     if (off < 0 || off > ref_base_len(head)) return fail(Err::BadArgument);
@@ -1283,6 +1285,9 @@ const char* err_text(Err e) {
     case Err::LineCallsHere: return "a line still calls at this station";
     case Err::NotOnSale: return "that model is not on sale this year";
     case Err::RailKindDiffers: return "a guideway and ordinary track cannot share a tile";
+    case Err::SpanTooLong: return "the guideway needs a pylon closer";
+    case Err::NoPylonHere: return "a pylon cannot stand here";
+    case Err::CurveTooTight: return "the guideway cannot turn so soon again";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

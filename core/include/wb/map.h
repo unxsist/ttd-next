@@ -48,6 +48,7 @@ constexpr i8 kNoWater = -128;
 constexpr u8 kTileBlocked = 0x01;   // covered by the footprint of a blocking object
 constexpr u8 kTilePlatformA = 0x02; // station platform on the west side (NS track) or south side (EW track)
 constexpr u8 kTilePlatformB = 0x04; // station platform on the east side (NS track) or north side (EW track)
+constexpr u8 kTilePylon = 0x08;     // a guideway pylon stands here (docs/core/api.md 17.8); the tile is kTileBlocked too
 
 struct Tile {
     u8 ground = 0;       // Ground
@@ -82,6 +83,12 @@ struct Tile {
     // The rail kind of each layer's track (docs/core/api.md 17.3): bits 0-1 surface, 2-3 deck,
     // 4-5 bore; RailKind. All pieces of a layer of a tile share it.
     u8 rail = 0;
+    // An elevated guideway (kLayerGuide, docs/core/api.md 17.8): maglev pieces on beams about 9 m
+    // up, over whatever lies below, carried by pylons (kTilePylon) on the tiles that have one.
+    u8 guide = 0;           // its pieces, bit (1 << Piece)
+    u8 guide_form = 0;      // its Formation: level, or climbing to a side as a surface formation does (no earthworks)
+    i8 guide_level = 0;     // the running surface's level; for a climbing one, the level of its low edge
+    u16 guide_signals = 0;  // signals on its pieces, as `signals` for the surface pieces
 };
 
 enum RailKind : u8 { kRailPlain = 0, kRailElectric = 1, kRailHighSpeed = 2, kRailMaglev = 3 };

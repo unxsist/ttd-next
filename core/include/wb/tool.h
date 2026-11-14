@@ -35,6 +35,10 @@ struct DragOptions {
     i32 end_level = -1;      // level at the end; -1 = whatever is cheapest (existing track there always wins)
     i32 bridge_kind = -1;    // index into Content::bridges; -1 = the cheapest kind that fits each bridge
     u8 rail = 0;             // kRailPlain for ordinary track, kRailMaglev for a guideway (wires and high speed: rail_along)
+    bool elevated = false;   // with rail kRailMaglev: an elevated guideway on pylons (docs/core/api.md 17.8): about
+                             // 9 m up over whatever lies below, pylons where they can stand, ramps down to
+                             // track it meets at its ends. Its items (layer kLayerGuide) are the ghost: levels,
+                             // and bridge_kind 1 where a pylon stands.
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree

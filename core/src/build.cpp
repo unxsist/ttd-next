@@ -124,6 +124,10 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
             problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
             return index;
         }
+        if (t.guide != 0 && t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level) < kGuideOverMm) { // under an elevated guideway
+            problem(plan, Err::NoClearance, x, y, index, max_of(0, (t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level)) / kLevelMm));
+            return index;
+        }
         if (t.tunnel != kAxisNone && level - t.tunnel_level < kBoreHeadroom) {
             problem(plan, Err::NoCover, x, y, index, level - t.tunnel_level);
             return index;
@@ -316,6 +320,11 @@ i32 end_level(const Tile& t, int layer, Edge e) {
             if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.formation, t.formation_level, e);
         return kNoEnd;
     }
+    if (layer == kLayerGuide) {
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.guide & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.guide_form, t.guide_level, e);
+        return kNoEnd;
+    }
     const u8 axis = layer == kLayerBridge ? t.bridge : t.tunnel;
     if (axis == kAxisNone) return kNoEnd;
     const Piece p = axis_piece(axis);
@@ -336,13 +345,13 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
             const i32 ny = y + kEdgeDy[e];
             if (!m.has_tile(nx, ny)) continue;
             const Tile& n = ov.get(m.tile_index(nx, ny));
-            for (int la = 0; la < 3; ++la) {
+            for (int la = 0; la < 4; ++la) {
                 const i32 mine = end_level(ch.second, la, static_cast<Edge>(e));
                 if (mine == kNoEnd) continue;
                 bool joined = false;
                 i32 step = 0;
                 i32 other = 0;
-                for (int lb = 0; lb < 3; ++lb) {
+                for (int lb = 0; lb < 4; ++lb) {
                     const i32 theirs = end_level(n, lb, opposite_edge(static_cast<Edge>(e)));
                     if (theirs == kNoEnd) continue;
                     if (theirs == mine) joined = true;
@@ -389,6 +398,261 @@ void finish_money(const World& w, const Command& c, Plan& plan) {
 
 // ---- LayTrack ----------------------------------------------------------------
 
+// ---- The elevated guideway (docs/core/api.md 17.8) ----------------------------------------
+
+// The lowest edge of a formation, mm (a climbing one is lower at one side).
+i32 formation_low_mm(u8 formation, i32 level) {
+    i32 lo = formation_edge_mm(formation, level, kEdgeS);
+    for (const Edge e : {kEdgeE, kEdgeN, kEdgeW}) lo = min_of(lo, formation_edge_mm(formation, level, e));
+    return lo;
+}
+
+// How tall the blocking objects are on each tile that the plan's guideway pieces cross (one pass
+// over the objects, only when there is a blocked tile to ask about).
+std::vector<std::pair<u32, i32>> guide_heights_below(const World& w, const std::vector<TrackItem>& items) {
+    const Map& m = w.map;
+    std::vector<u32> want;
+    for (const TrackItem& in : items)
+        if (in.layer == kLayerGuide && m.has_tile(in.x, in.y) && (m.tile(in.x, in.y).flags & (kTileBlocked | kTilePylon)) == kTileBlocked) want.push_back(m.tile_index(in.x, in.y));
+    std::vector<std::pair<u32, i32>> out;
+    if (want.empty()) return out;
+    std::sort(want.begin(), want.end());
+    want.erase(std::unique(want.begin(), want.end()), want.end());
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& ot = w.content->objects[o.type];
+        if ((ot.flags & kObjBlocks) == 0 || ot.fp_w == 0) continue;
+        const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+        const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+        const i32 x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+        const i32 y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+        for (i32 y = y0; y < y0 + fh; ++y)
+            for (i32 x = x0; x < x0 + fw; ++x) {
+                if (!m.has_tile(x, y)) continue;
+                const u32 ti = m.tile_index(x, y);
+                if (!std::binary_search(want.begin(), want.end(), ti)) continue;
+                out.push_back({ti, ot.height_m});
+            }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+// One guideway piece (with a pylon under it when the item asks, bridge_kind 1).
+void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const TrackItem& in, const std::vector<std::pair<u32, i32>>& tall) {
+    const Map& m = w.map;
+    PlanItem it;
+    it.what = PlanWhat::Track;
+    it.x = in.x;
+    it.y = in.y;
+    it.layer = kLayerGuide;
+    it.piece = in.piece;
+    it.formation = in.formation;
+    it.level = in.level;
+    it.bridge_kind = static_cast<u8>(in.bridge_kind & 1u);
+    it.rail = kRailMaglev;
+    const i32 index = static_cast<i32>(plan.items.size());
+    plan.items.push_back(it);
+    PlanItem& item = plan.items.back();
+    const i32 x = in.x;
+    const i32 y = in.y;
+    if (x < 1 || y < 1 || x >= m.width() - 1 || y >= m.height() - 1) {
+        problem(plan, Err::OutOfMap, x, y, index);
+        return;
+    }
+    const u8 formation = in.formation;
+    if (in.piece >= kPieceCount || form_kind(formation) < kFormFlat || form_kind(formation) > kFormTiltNW || (formation & ~(kFormKindMask | kFormHalf)) != 0 ||
+        in.level < 0 || in.level > kMaxHeight) {
+        problem(plan, Err::BadArgument, x, y, index);
+        return;
+    }
+    const Piece piece = static_cast<Piece>(in.piece);
+    const u32 ti = m.tile_index(x, y);
+    const Tile& t = ov.get(ti);
+    const bool want_pylon = (in.bridge_kind & 1u) != 0;
+    const bool has_pylon = (t.flags & kTilePylon) != 0;
+    const bool have = (t.guide & piece_bit(piece)) != 0 && t.guide_form == formation && t.guide_level == in.level;
+    if (have && (!want_pylon || has_pylon)) {
+        item.action = PlanAction::Keep; // dragging over your own guideway is harmless
+        return;
+    }
+    if (t.guide != 0 && (t.guide_form != formation || t.guide_level != in.level)) {
+        problem(plan, Err::FormationDiffers, x, y, index, t.guide_level);
+        return;
+    }
+    if (t.owner != 0xFF && t.owner != company) {
+        problem(plan, Err::NotOwner, x, y, index);
+        return;
+    }
+    const u8 after = static_cast<u8>(t.guide | piece_bit(piece));
+    if (!rules::formation_carries(formation, after)) {
+        problem(plan, Err::NeedsLevelTrack, x, y, index);
+        return;
+    }
+    if (!have && any_reserved(w, ti, kLayerGuide)) {
+        problem(plan, Err::TrainInTheWay, x, y, index);
+        return;
+    }
+    // Room under the beam for what lies below; on free land it may come down to the ground (a ramp's foot).
+    const i32 low_mm = formation_low_mm(formation, in.level);
+    const i32 ground = m.tile_high(x, y) * kLevelMm;
+    i32 need = -1; // the lowest the beam's underside may be, or -1: free land
+    if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) need = max_of(ground, t.formation != kFormNone ? t.formation_level * kLevelMm : ground) + kGuideOverMm;
+    if (t.formation != kFormNone && t.track == 0) need = max_of(need, t.formation_level * kLevelMm + kGuideOverMm);
+    if (t.bridge != kAxisNone) need = max_of(need, t.bridge_level * kLevelMm + kGuideOverMm);
+    if (t.ground == static_cast<u8>(Ground::Water)) need = max_of(need, t.water_level * kLevelMm + kLevelMm);
+    if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
+        i32 h = 10; // something stands here: as tall as it is
+        for (auto i = std::lower_bound(tall.begin(), tall.end(), std::pair<u32, i32>{ti, -1}); i != tall.end() && i->first == ti; ++i) h = max_of(h, i->second);
+        need = max_of(need, ground + (h + 1) * kLevelMm);
+    }
+    if (need >= 0 ? low_mm - kGuideBeamMm < need : low_mm < m.tile_low(x, y) * kLevelMm) {
+        problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - ground) / kLevelMm));
+        return;
+    }
+    i64 price = 0;
+    if (!have) price += kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 + junction_price(t.guide, piece);
+    if (want_pylon && !has_pylon) {
+        if (t.road != 0 || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
+            problem(plan, Err::NoPylonHere, x, y, index);
+            return;
+        }
+        const i32 height = low_mm / kLevelMm - m.tile_low(x, y);
+        if (height > kGuidePylonMaxM) {
+            problem(plan, Err::NoPylonHere, x, y, index, height);
+            return;
+        }
+        price += t.ground == static_cast<u8>(Ground::Water) ? kPriceGuidePylonWater : kPriceGuidePylon;
+    }
+    item.cost = static_cast<i32>(price);
+    plan.cost += price;
+    plan.cost_track += price;
+    Tile& e = ov.edit(ti);
+    e.guide = after;
+    e.guide_form = formation;
+    e.guide_level = static_cast<i8>(in.level);
+    e.owner = company;
+    e.rail = with_rail(e.rail, kLayerGuide, kRailMaglev);
+    for (int p = 0; p < kPieceCount; ++p) // no signal stays on what has become a junction
+        if (surface_piece_in_conflict(after, static_cast<Piece>(p))) e.guide_signals = static_cast<u16>(e.guide_signals & ~(3u << (2 * p)));
+    if (want_pylon) e.flags = static_cast<u8>(e.flags | kTileBlocked | kTilePylon);
+}
+
+// A guideway piece on a tile, in the overlay: (tile, piece, direction).
+struct GuideStep {
+    u32 ti;
+    Piece piece;
+    u32 dir;
+};
+
+// The next guideway piece beyond `s` (the one joining its exit at the same height), or false.
+bool guide_next(const Map& m, const Overlay& ov, const GuideStep& s, GuideStep& out) {
+    const Tile& t = ov.get(s.ti);
+    const Edge e = s.dir == 0 ? kPieceEndB[s.piece] : kPieceEndA[s.piece];
+    const i32 z = formation_edge_mm(t.guide_form, t.guide_level, e);
+    const i32 nx = m.tile_x(s.ti) + kEdgeDx[e];
+    const i32 ny = m.tile_y(s.ti) + kEdgeDy[e];
+    if (!m.has_tile(nx, ny)) return false;
+    const u32 ni = m.tile_index(nx, ny);
+    const Tile& n = ov.get(ni);
+    const Edge back = opposite_edge(e);
+    if (n.guide == 0 || formation_edge_mm(n.guide_form, n.guide_level, back) != z) return false;
+    const u32 h = kPieceHeading[s.piece][s.dir];
+    for (int p = 0; p < kPieceCount; ++p) {
+        if ((n.guide & (1u << p)) == 0) continue;
+        const u32 dir = kPieceEndA[p] == back ? 0u : (kPieceEndB[p] == back ? 1u : 2u);
+        if (dir == 2 || heading_turn(h, kPieceHeading[p][dir]) == 2) continue;
+        out = GuideStep{ni, static_cast<Piece>(p), dir};
+        return true;
+    }
+    return false;
+}
+
+// A guideway that ends where track on the ground (or a depot) meets it at the same height rests on it.
+bool guide_meets_ground_track(const Map& m, const Overlay& ov, const GuideStep& s) {
+    const Tile& t = ov.get(s.ti);
+    const Edge e = s.dir == 0 ? kPieceEndB[s.piece] : kPieceEndA[s.piece];
+    const i32 nx = m.tile_x(s.ti) + kEdgeDx[e];
+    const i32 ny = m.tile_y(s.ti) + kEdgeDy[e];
+    if (!m.has_tile(nx, ny)) return false;
+    const Tile& n = ov.get(m.tile_index(nx, ny));
+    const Edge back = opposite_edge(e);
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((n.track & (1u << p)) != 0 && (kPieceEndA[p] == back || kPieceEndB[p] == back))
+            return formation_edge_mm(n.formation, n.formation_level, back) == formation_edge_mm(t.guide_form, t.guide_level, e);
+    return false;
+}
+
+// What carries a guideway tile: a pylon, a station, a depot, or the ground (a ramp's foot).
+bool guide_supported(const Map& m, const Overlay& ov, u32 ti) {
+    const Tile& t = ov.get(ti);
+    if ((t.flags & kTilePylon) != 0 || t.station != 0 || t.depot != 0) return true;
+    return formation_low_mm(t.guide_form, t.guide_level) <= m.tile_high(m.tile_x(ti), m.tile_y(ti)) * kLevelMm + kLevelMm;
+}
+
+// Every guideway tile the plan touches: a support within the span either way, and wide curves.
+void check_guide(const World& w, const Overlay& ov, Plan& plan) {
+    const Map& m = w.map;
+    for (const auto& ch : ov.changed) {
+        const Tile& t = ch.second;
+        if (t.guide == 0) continue;
+        const i32 x = m.tile_x(ch.first);
+        const i32 y = m.tile_y(ch.first);
+        for (int p = 0; p < kPieceCount; ++p) {
+            if ((t.guide & (1u << p)) == 0) continue;
+            // Spans: the nearest support each way.
+            if (!guide_supported(m, ov, ch.first)) {
+                i32 reach[2] = {-1, -1};
+                for (u32 dir = 0; dir < 2; ++dir) {
+                    GuideStep s{ch.first, static_cast<Piece>(p), dir};
+                    for (i32 k = 1; k <= kGuideMaxSpanTiles; ++k) {
+                        GuideStep n{};
+                        if (!guide_next(m, ov, s, n)) {
+                            if (guide_meets_ground_track(m, ov, s)) reach[dir] = k; // it rests on the track it joins
+                            break;
+                        }
+                        if (guide_supported(m, ov, n.ti)) {
+                            reach[dir] = k;
+                            break;
+                        }
+                        s = n;
+                    }
+                }
+                if (reach[0] < 0 || reach[1] < 0 || reach[0] + reach[1] > kGuideMaxSpanTiles) {
+                    problem(plan, Err::SpanTooLong, x, y, -1, kGuideMaxSpanTiles * kTileMm / 1000,
+                            reach[0] > 0 && reach[1] > 0 ? (reach[0] + reach[1]) * kTileMm / 1000 : 0);
+                    break;
+                }
+            }
+            // Curves: no two turns within kGuideRunPieces pieces of each other.
+            std::vector<u32> heads; // the headings along the line round this piece, in order
+            std::vector<u32> back;
+            for (u32 dir = 0; dir < 2; ++dir) {
+                GuideStep s{ch.first, static_cast<Piece>(p), dir};
+                for (i32 k = 0; k < kGuideRunPieces; ++k) {
+                    GuideStep n{};
+                    if (!guide_next(m, ov, s, n)) break;
+                    (dir == 0 ? heads : back).push_back(kPieceHeading[n.piece][dir == 0 ? n.dir : n.dir ^ 1u]);
+                    s = n;
+                }
+            }
+            std::vector<u32> line(back.rbegin(), back.rend());
+            line.push_back(kPieceHeading[p][0]);
+            line.insert(line.end(), heads.begin(), heads.end());
+            i32 last_turn = -1000;
+            for (std::size_t i = 1; i < line.size(); ++i) {
+                if (line[i] == line[i - 1]) continue;
+                if (static_cast<i32>(i) - last_turn < kGuideRunPieces) {
+                    problem(plan, Err::CurveTooTight, x, y, -1, kGuideRunPieces);
+                    break;
+                }
+                last_turn = static_cast<i32>(i);
+            }
+        }
+    }
+}
+
 void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     std::vector<TrackItem> items;
     track_items_of(c, items);
@@ -397,8 +661,10 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         return;
     }
     plan.items.reserve(items.size());
+    std::vector<std::pair<u32, i32>> tall;
+    bool guide_heights_ready = false;
     for (const TrackItem& in : items) {
-        if ((in.rail & 3) == kRailMaglev) {
+        if ((in.rail & 3) == kRailMaglev || in.layer == kLayerGuide) {
             const i32 from = w.content->available_from("track_maglev");
             if (from > 0 && w.cal.year < from) {
                 problem(plan, Err::NotOnSale, in.x, in.y, -1, from);
@@ -407,10 +673,17 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         }
         if (in.layer == kLayerSurface) plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3));
         else if (in.layer == kLayerBridge || in.layer == kLayerTunnel) plan_deck_or_bore(w, ov, plan, c.company, in);
-        else problem(plan, Err::BadArgument, in.x, in.y, -1);
+        else if (in.layer == kLayerGuide) {
+            if (!guide_heights_ready) {
+                tall = guide_heights_below(w, items);
+                guide_heights_ready = true;
+            }
+            plan_guide_piece(w, ov, plan, c.company, in, tall);
+        } else problem(plan, Err::BadArgument, in.x, in.y, -1);
     }
     check_abutments(w, ov, plan);
     check_joints(w, ov, plan);
+    if (guide_heights_ready) check_guide(w, ov, plan);
 }
 
 // ---- LiftTrack ---------------------------------------------------------------
@@ -424,7 +697,7 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         return;
     }
     for (const TrackItem& in : items) {
-        if (!m.has_tile(in.x, in.y) || in.piece >= kPieceCount || in.layer > kLayerTunnel) continue;
+        if (!m.has_tile(in.x, in.y) || in.piece >= kPieceCount || in.layer > kLayerGuide) continue;
         const u32 ti = m.tile_index(in.x, in.y);
         const Tile& t = ov.get(ti);
         const Piece piece = static_cast<Piece>(in.piece);
@@ -432,6 +705,7 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         bool there = false;
         if (in.layer == kLayerSurface) there = (t.track & piece_bit(piece)) != 0;
         else if (in.layer == kLayerBridge) there = t.bridge != kAxisNone && axis_piece(t.bridge) == piece;
+        else if (in.layer == kLayerGuide) there = (t.guide & piece_bit(piece)) != 0;
         else there = t.tunnel != kAxisNone && axis_piece(t.tunnel) == piece;
         if (!there) continue; // nothing to lift here
         PlanItem it;
@@ -441,14 +715,15 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         it.layer = in.layer;
         it.piece = in.piece;
         it.formation = t.formation;
-        it.level = in.layer == kLayerSurface ? t.formation_level : (in.layer == kLayerBridge ? t.bridge_level : t.tunnel_level);
+        it.level = in.layer == kLayerSurface ? t.formation_level : (in.layer == kLayerBridge ? t.bridge_level : (in.layer == kLayerGuide ? t.guide_level : t.tunnel_level));
+        if (in.layer == kLayerGuide) it.formation = t.guide_form;
         const i32 index = static_cast<i32>(plan.items.size());
         plan.items.push_back(it);
         if (t.owner != c.company) {
             problem(plan, Err::NotOwner, in.x, in.y, index);
             continue;
         }
-        if (in.layer == kLayerSurface && (t.station != 0 || t.depot != 0)) {
+        if ((in.layer == kLayerSurface || in.layer == kLayerGuide) && (t.station != 0 || t.depot != 0)) {
             problem(plan, Err::StationInTheWay, in.x, in.y, index); // remove the platform or the depot first
             continue;
         }
@@ -456,12 +731,17 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
             problem(plan, Err::TrainInTheWay, in.x, in.y, index);
             continue;
         }
-        const i64 salvage = rules::piece_price(piece) * kSalvagePercent / 100;
+        i64 salvage = rules::piece_price(piece) * kSalvagePercent / 100;
+        if (in.layer == kLayerGuide) {
+            salvage = kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 * kSalvagePercent / 100;
+            if ((t.flags & kTilePylon) != 0 && (t.guide & ~piece_bit(piece)) == 0) salvage += kPriceGuidePylon * kSalvagePercent / 100; // its pylon goes too
+        }
         plan.items.back().cost = static_cast<i32>(-salvage);
         plan.cost -= salvage;
         plan.cost_track -= salvage;
         Tile& e = ov.edit(ti);
-        e.signals = static_cast<u16>(e.signals & ~(3u << (2 * signal_slot(static_cast<Layer>(in.layer), piece))));
+        layer_signals(e, static_cast<Layer>(in.layer)) =
+            static_cast<u16>(layer_signals(e, static_cast<Layer>(in.layer)) & ~(3u << (2 * signal_slot(static_cast<Layer>(in.layer), piece))));
         if (in.layer == kLayerSurface) {
             e.track = static_cast<u8>(e.track & ~piece_bit(piece));
             if (e.track == 0) {
@@ -471,10 +751,18 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         } else if (in.layer == kLayerBridge) {
             e.bridge = kAxisNone;
             e.bridge_kind = 0;
+        } else if (in.layer == kLayerGuide) {
+            e.guide = static_cast<u8>(e.guide & ~piece_bit(piece));
+            if (e.guide == 0) {
+                e.guide_form = 0;
+                e.guide_level = 0;
+                e.guide_signals = 0;
+                if ((e.flags & kTilePylon) != 0) e.flags = static_cast<u8>(e.flags & ~(kTilePylon | kTileBlocked));
+            }
         } else {
             e.tunnel = kAxisNone;
         }
-        if (e.track == 0 && e.bridge == kAxisNone && e.tunnel == kAxisNone) e.owner = 0xFF;
+        if (e.track == 0 && e.bridge == kAxisNone && e.tunnel == kAxisNone && e.guide == 0) e.owner = 0xFF;
     }
 }
 
@@ -576,7 +864,7 @@ void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         it.signal = in.directions;
         const i32 index = static_cast<i32>(plan.items.size());
         plan.items.push_back(it);
-        if (!m.has_tile(in.x, in.y) || in.piece >= kPieceCount || in.layer > kLayerTunnel) {
+        if (!m.has_tile(in.x, in.y) || in.piece >= kPieceCount || in.layer > kLayerGuide) {
             problem(plan, m.has_tile(in.x, in.y) ? Err::BadArgument : Err::OutOfMap, in.x, in.y, index);
             continue;
         }
@@ -585,7 +873,7 @@ void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         const Layer layer = static_cast<Layer>(in.layer);
         const Piece piece = static_cast<Piece>(in.piece);
         const PieceRef ref = make_ref(ti, layer, piece, 0);
-        plan.items.back().level = layer == kLayerSurface ? t.formation_level : (layer == kLayerBridge ? t.bridge_level : t.tunnel_level);
+        plan.items.back().level = layer == kLayerSurface ? t.formation_level : (layer == kLayerBridge ? t.bridge_level : (layer == kLayerGuide ? t.guide_level : t.tunnel_level));
         if (!piece_present(m, ref)) {
             problem(plan, Err::NothingThere, in.x, in.y, index);
             continue;
@@ -595,13 +883,13 @@ void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
             continue;
         }
         const int slot = signal_slot(layer, piece);
-        const u8 have = static_cast<u8>((t.signals >> (2 * slot)) & 3u);
+        const u8 have = static_cast<u8>((layer_signals(t, layer) >> (2 * slot)) & 3u);
         const u8 want = static_cast<u8>(in.directions & 3u);
         if (have == want) {
             plan.items.back().action = PlanAction::Keep;
             continue;
         }
-        if (want != 0 && layer == kLayerSurface && surface_piece_in_conflict(t.track, piece)) {
+        if (want != 0 && ((layer == kLayerSurface && surface_piece_in_conflict(t.track, piece)) || (layer == kLayerGuide && surface_piece_in_conflict(t.guide, piece)))) {
             problem(plan, Err::SignalOnJunction, in.x, in.y, index);
             continue;
         }
@@ -626,7 +914,7 @@ void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         plan.cost += cost;
         plan.cost_track += cost;
         Tile& e = ov.edit(ti);
-        e.signals = static_cast<u16>((e.signals & ~(3u << (2 * slot))) | (static_cast<u32>(want) << (2 * slot)));
+        layer_signals(e, layer) = static_cast<u16>((layer_signals(e, layer) & ~(3u << (2 * slot))) | (static_cast<u32>(want) << (2 * slot)));
     }
 }
 
@@ -677,10 +965,15 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
     const Map& m = w.map;
     const i32 x0 = c.a[0];
     const i32 y0 = c.a[1];
-    const i32 axis = c.a[2];
+    const i32 axis = c.a[2] & 15;
+    const i32 layer = c.a[2] >> 4; // kLayerGuide: up on an elevated guideway
     const i32 length = c.a[3];
     const i32 level = c.a[4];
     pp.station = static_cast<u32>(c.a[5]);
+    if (layer != kLayerSurface && layer != kLayerGuide) {
+        problem(plan, Err::BadArgument, x0, y0, -1);
+        return;
+    }
     if ((axis != kAxisNS && axis != kAxisEW) || length < 1 || length > 64) {
         problem(plan, Err::BadArgument, x0, y0, -1);
         return;
@@ -709,6 +1002,47 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
         const Tile before = ov.get(ti);
         if (before.station != 0) {
             problem(plan, Err::StationInTheWay, x, y, -1);
+            continue;
+        }
+        if (layer == kLayerGuide) { // up on the guideway: the station stands on its own ground (its plaza) and carries the beam
+            if (before.track != 0 || before.road != 0 || before.depot != 0 || before.formation != kFormNone || before.ground == static_cast<u8>(Ground::Water) ||
+                (before.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
+                problem(plan, before.track != 0 || before.road != 0 ? Err::TrackInTheWay : Err::ObjectInTheWay, x, y, -1);
+                continue;
+            }
+            if (before.guide != 0 && (before.guide != piece_bit(piece) || before.guide_form != kFormFlat || before.guide_level != level)) {
+                problem(plan, Err::TrackInTheWay, x, y, -1);
+                continue;
+            }
+            TrackItem gi;
+            gi.x = x;
+            gi.y = y;
+            gi.layer = kLayerGuide;
+            gi.piece = static_cast<u8>(piece);
+            gi.formation = kFormFlat;
+            gi.level = static_cast<i8>(level);
+            const i32 item = static_cast<i32>(plan.items.size());
+            plan_guide_piece(w, ov, plan, c.company, gi, {});
+            if (plan.items[static_cast<std::size_t>(item)].bad) continue;
+            plan.items[static_cast<std::size_t>(item)].what = PlanWhat::Platform;
+            plan.items[static_cast<std::size_t>(item)].action = PlanAction::Build;
+            plan.items[static_cast<std::size_t>(item)].cost += static_cast<i32>(kPricePlatformTile * 2); // up there: twice the price
+            plan.cost += kPricePlatformTile * 2;
+            plan.cost_track += kPricePlatformTile * 2;
+            ov.edit(ti).station = 0xFFFF;
+            pp.tiles.push_back(ti);
+            if (pp.station == kNoId) {
+                for (int e = 0; e < 4; ++e) {
+                    const i32 nx = x + kEdgeDx[e];
+                    const i32 ny = y + kEdgeDy[e];
+                    if (!m.has_tile(nx, ny)) continue;
+                    const Tile& n = m.tile(nx, ny);
+                    if (n.station != 0 && n.owner == c.company && w.stations.alive_at(n.station - 1u)) {
+                        pp.station = w.stations.id_at(n.station - 1u);
+                        break;
+                    }
+                }
+            }
             continue;
         }
         if (before.track != 0 && before.track != piece_bit(piece)) {

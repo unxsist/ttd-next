@@ -87,18 +87,20 @@ track x y pieces                # pieces: ns ew ne se sw nw joined with +
 track x y pieces flat 7         # ... on a formation of its own (a bank or a cutting): flat | rise_n |
                                 #     rise_e | rise_s | rise_w | tilt_ne | tilt_se | tilt_sw | tilt_nw,
                                 #     then its level (the low edge's; a diagonal's may end in .5)
-depot x y s|e|n|w level "Name"  # a depot tile; its track leaves by that side
+depot x y s|e|n|w level "Name" [maglev]   # a depot tile; its track leaves by that side (maglev: a guideway's)
 rail x y <surface> <deck> <bore>                # track kinds where not plain: 1 wired, 2 high-speed, 3 maglev guideway
-signal x y surface|bridge|tunnel <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
+signal x y surface|bridge|tunnel|guide <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
 bridge x0 y0 x1 y1 level ns|ew [bridge kind id]
 tunnel x0 y0 x1 y1 level ns|ew
 station "Name"                  # stations are numbered from 1 in the order they appear
-platform <station> x y ns|ew length none|a|b|ab
+platform <station> x y ns|ew length none|a|b|ab [guide <level>]   # guide: up on an elevated guideway
+guide x y pieces formation level [pylon]         # an elevated guideway (api.md 17.8), after the stations;
+                                                 #   level: its running surface; consecutive lines are one command
 stationref <station> x y        # optional: the tile payment distances are measured from
 line "Name" <speed limit mm/s>  # lines are numbered from 1
 stop <line> <station> <track, 0 = any> <dwell ticks, 0 = until loading is done>
 consist <line> <vehicle ids, front first>        # what the line's trains are built to
-train <line or 0> x y surface|bridge|tunnel <piece> fwd|rev <head offset mm> <vehicle ids, front first>
+train <line or 0> x y surface|bridge|tunnel|guide <piece> fwd|rev <head offset mm> <vehicle ids, front first>
 road x y <class> <edges> <surface>              # one road per tile; before the towns (docs/core/api.md 17.4)
 town "Name" <centre x> <centre y>                # before the objects: a house joins the nearest town
 plan road <town#> x y <class> <edges> <opens at population>   # the town's plan, after the towns
@@ -150,13 +152,13 @@ that carry a list (`lay_track`, `lift_track`: four numbers per piece; `set_signa
 
 ```
 u32  magic "WBSV"
-u32  version (2)
+u32  version (5)
 u32  n, then n strings: object ids in content order       (lets a newer build remap indices)
 u32  n, then n strings: vehicle ids
 u32  n, then n strings: cargo ids                          (must be the same list on loading)
 u32  n, then n strings: bridge kind ids                    (the same)
      the state stream: content hash, seed, tick, random generator, calendar, map (name, size,
-     corners, tiles with their formations, objects, backdrop), stations with their cargo,
+     corners, tiles with their formations and guideways, objects, backdrop), stations with their cargo,
      lines, trains with what they carry, towns and their houses, depots, the block rule,
      companies with their books, pending commands
 ```

@@ -335,6 +335,106 @@ vehicle emu_1970_a
   needs electric
 end
 
+# The later electrics (era bible 7.4 and 7.5), stand-ins on the older bodies until their art is made.
+vehicle loco_electric_2000_a
+  name "Shrike class electric"
+  asset loco_tank_a
+  role loco
+  length 9000
+  mass 86000
+  power 5600000
+  tractive 300000
+  max_speed 44400
+  brake 1100
+  axle 2200 650 driver
+  axle 4500 650 driver
+  axle 6800 650 driver
+  guide 2200 6800
+  price 26000
+  running_cost 1700
+  cab both
+  years 2000 2045
+  life 40
+  reliability 970
+  traction electric
+  needs electric
+end
+
+# Linnet: the regional unit of the 2000s, four cars to a train.
+vehicle emu_2005_a
+  name "Linnet unit car"
+  asset coach_a
+  role loco
+  length 13520
+  mass 42000
+  power 800000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 14000
+  running_cost 1100
+  cab both
+  capacity passengers 70
+  years 2005 2045
+  life 35
+  reliability 960
+  traction electric
+  needs electric
+end
+
+# Rook: the driverless freight engine of the Quiet.
+vehicle loco_auto_2040_a
+  name "Rook driverless electric"
+  asset loco_tank_a
+  role loco
+  length 9000
+  mass 88000
+  power 6000000
+  tractive 320000
+  max_speed 44400
+  brake 1100
+  axle 2200 650 driver
+  axle 4500 650 driver
+  axle 6800 650 driver
+  guide 2200 6800
+  price 30000
+  running_cost 1500
+  cab both
+  years 2040 0
+  life 40
+  reliability 990
+  traction electric
+  needs electric
+end
+
+# The Quiet's regional unit.
+vehicle emu_2040_a
+  name "Wren unit car"
+  asset coach_a
+  role loco
+  length 13520
+  mass 42000
+  power 900000
+  tractive 70000
+  max_speed 44400
+  brake 1100
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 16000
+  running_cost 1000
+  cab both
+  capacity passengers 72
+  years 2040 0
+  life 35
+  reliability 985
+  traction electric
+  needs electric
+end
+
 vehicle hst_1995_a_power
   name "Peregrine power car"
   asset coach_brake_a

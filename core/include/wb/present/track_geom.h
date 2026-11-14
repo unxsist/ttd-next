@@ -71,10 +71,21 @@ struct StructureRun {
     double portal_b_m = 0; // from the north or east end
 };
 
+// A pylon of an elevated guideway (docs/core/api.md 17.8): it stands on the line's centre at the
+// middle of its tile's piece; the beams run from pylon to pylon (and to stations and ramps' feet)
+// along the line's samples (lines whose pieces are on kLayerGuide).
+struct GuidePylon {
+    Vec3 top;           // the running surface over it, metres (the pylon's head is kGuideBeamMm below)
+    double ground = 0;  // the ground at its foot, metres (the lowest corner of its tile)
+    double yaw = 0;     // the line's direction there, radians from +x
+    i32 x = 0, y = 0;   // its tile
+};
+
 struct TrackGeometry {
-    std::vector<CentreLine> lines;
+    std::vector<CentreLine> lines;      // every layer's: a line on kLayerGuide (ref_layer of its pieces) is guideway beams
     std::vector<Junction> junctions;
     std::vector<StructureRun> structures;
+    std::vector<GuidePylon> pylons;
 };
 
 // Fillet tangent length in metres for a kink of the given spacing (PathStep::kink).

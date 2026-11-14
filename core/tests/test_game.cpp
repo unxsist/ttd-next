@@ -1623,3 +1623,108 @@ WB_TEST(sim_snapshot_shows_what_the_screen_needs) {
     WB_EXPECT_EQ(m->depots.size(), 1);
     WB_EXPECT(m->stations[0].town != kNoId);
 }
+
+// ---- The elevated guideway (docs/core/api.md 17.8) -------------------------------------------
+
+WB_TEST(an_elevated_guideway_runs_on_pylons_over_what_lies_below) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    make_map(w, content); // the river runs north to south through x 46 to 50
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    const i32 row = 8;           // a row clear of the towns
+    const i32 up = kLand + 9;    // the running surface over the plain
+    tool::DragOptions opt;
+    opt.rail = kRailMaglev;
+    opt.elevated = true;
+    // Two stations up on the guideway, eight tiles each.
+    const u32 west = build(g, cmd::build_platform(20, row, kAxisEW, 8, up, kNoId, kLayerGuide), "west station").id;
+    const u32 east = build(g, cmd::build_platform(70, row, kAxisEW, 8, up, kNoId, kLayerGuide), "east station").id;
+    WB_EXPECT(w.map.tile(20, row).guide == piece_bit(kPieceEW) && w.map.tile(20, row).station != 0 && w.map.tile(20, row).guide_level == up);
+    // A street and a cottage under the line, and the river.
+    WB_MUST(w, cmd::set_road(34, row, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceTarmac));
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 40 * kTileMm + kHalfTileMm, row * kTileMm + kHalfTileMm, 0, 1));
+    w.companies[0].unlimited = false;
+    // The drag between them: about 9 m up, the ends at the stations' level, a pylon at least every 32 m.
+    const Command line = tool::drag_track(w.map, *content, tool::Node{2 * 28, 2 * row + 1}, tool::Node{2 * 70, 2 * row + 1}, opt);
+    std::vector<TrackItem> items;
+    track_items_of(line, items);
+    WB_EXPECT_EQ(items.size(), 42);
+    i32 last_pylon = 27;
+    bool road_pylon = false;
+    i32 over_house = 0;
+    for (const TrackItem& it : items) {
+        WB_EXPECT(it.layer == kLayerGuide && it.rail == kRailMaglev);
+        if (it.bridge_kind != 0) {
+            WB_EXPECT(it.x - last_pylon <= balance::kGuideMaxSpanTiles);
+            last_pylon = it.x;
+            road_pylon = road_pylon || it.x == 34 || it.x == 40;
+        }
+        if (it.x == 40) over_house = it.level;
+    }
+    WB_EXPECT(!road_pylon);
+    WB_EXPECT(over_house * kLevelMm - balance::kGuideBeamMm >= (kLand + 8 + 1) * kLevelMm); // clear of the cottage (8 m)
+    const Plan built = build(g, line, "the guideway");
+    std::printf("  guideway: 42 tiles, %lld\n", static_cast<long long>(built.cost));
+    WB_EXPECT((w.map.tile(48, row).flags & kTilePylon) != 0 || (w.map.tile(47, row).flags & kTilePylon) != 0 || (w.map.tile(49, row).flags & kTilePylon) != 0); // a pylon in the river
+    // A depot on the ground west of the station, and a ramp up to it.
+    const u32 depot = build(g, cmd::build_depot(5, row, kEdgeE, kLand, kRailMaglev), "depot").id;
+    build(g, tool::drag_track(w.map, *content, tool::Node{2 * 6, 2 * row + 1}, tool::Node{2 * 20, 2 * row + 1}, opt), "the ramp");
+    WB_EXPECT_EQ(w.map.tile(6, row).guide_level, kLand); // the ramp's foot at the ground
+    // The engine's geometry: the beams' centre line on the guideway layer, and every pylon.
+    present::TrackGeometry geo;
+    present::build_track_geometry(w.map, nullptr, present::GeometryOptions(), geo);
+    std::size_t pylons = 0;
+    for (i32 y = 0; y < w.map.height(); ++y)
+        for (i32 x = 0; x < w.map.width(); ++x) pylons += (w.map.tile(x, y).flags & kTilePylon) != 0 ? 1u : 0u;
+    WB_EXPECT(pylons >= 9 && geo.pylons.size() == pylons);
+    bool beams = false;
+    for (const present::CentreLine& cl : geo.lines) beams = beams || ref_layer(cl.from) == kLayerGuide || ref_layer(cl.to) == kLayerGuide;
+    WB_EXPECT(beams);
+    for (const present::GuidePylon& py : geo.pylons) WB_EXPECT(py.top.z > py.ground + 2.0);
+    // A maglev runs between the two stations, up there.
+    const u32 l = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(l, west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(l, east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(l, {content->find_vehicle("maglev_car_a"), content->find_vehicle("maglev_car_a")}));
+    w.companies[0].money = 10000000;
+    const u32 train = WB_MUST(w, cmd::buy_train(l, depot)).id;
+    int arrivals = 0;
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::TrainArrived && e.a == train ? 1 : 0;
+        w.events.clear();
+    }
+    std::printf("  a maglev up on the guideway: %d arrivals in six minutes\n", arrivals);
+    WB_EXPECT(arrivals >= 3);
+    // What cannot be: a span over seven roads in a row (no pylon can stand there), a pylon on a road,
+    // and two turns close together.
+    for (i32 x = 30; x <= 36; ++x) WB_MUST(w, cmd::set_road(x, row + 6, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceTarmac));
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{2 * 26, 2 * (row + 6) + 1}, tool::Node{2 * 40, 2 * (row + 6) + 1}, opt)).first_error() == Err::SpanTooLong);
+    TrackItem on_road{33, row + 6, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};
+    WB_EXPECT(w.plan(cmd::lay_track({on_road})).first_error() == Err::NoPylonHere);
+    std::vector<TrackItem> zigzag;
+    const i32 zy = row + 12;
+    zigzag.push_back(TrackItem{10, zy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev});
+    zigzag.push_back(TrackItem{11, zy, kLayerGuide, kPieceNW, kFormFlat, static_cast<i8>(up), 0, kRailMaglev});
+    zigzag.push_back(TrackItem{11, zy + 1, kLayerGuide, kPieceSE, kFormFlat, static_cast<i8>(up), 0, kRailMaglev});
+    zigzag.push_back(TrackItem{12, zy + 1, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev});
+    WB_EXPECT(w.plan(cmd::lay_track(zigzag)).first_error() == Err::CurveTooTight);
+    // Lifting a piece takes its pylon with it, and gives back part of the price.
+    i32 px = -1;
+    for (i32 x = 30; x < 70 && px < 0; ++x)
+        if ((w.map.tile(x, row).flags & kTilePylon) != 0) px = x;
+    WB_EXPECT(px > 0);
+    const Plan lift = w.plan(cmd::lift_track({TrackItem{px, row, kLayerGuide, kPieceEW, 0, 0, 0, 0}}));
+    WB_EXPECT(lift.cost < 0);
+    // The map file keeps it.
+    std::string text;
+    map_save_text(w, text);
+    World again;
+    std::string err;
+    WB_EXPECT(map_load_text(again, content, text, &err));
+    if (!err.empty()) std::printf("  %s\n", err.c_str());
+    WB_EXPECT_EQ(again.map.tile(px, row).guide, piece_bit(kPieceEW));
+    WB_EXPECT((again.map.tile(px, row).flags & kTilePylon) != 0);
+}

@@ -105,6 +105,10 @@ void tile_save(Writer& w, const Tile& t) {
     w.put_u16(t.signals);
     w.put_u16(t.road);
     w.put_u8(t.rail);
+    w.put_u8(t.guide);
+    w.put_u8(t.guide_form);
+    w.put_i8(t.guide_level);
+    w.put_u16(t.guide_signals);
 }
 
 void tile_load(Reader& r, Tile& t) {
@@ -128,13 +132,18 @@ void tile_load(Reader& r, Tile& t) {
     t.signals = r.get_u16();
     t.road = r.get_u16();
     t.rail = r.get_u8();
+    t.guide = r.get_u8();
+    t.guide_form = r.get_u8();
+    t.guide_level = r.get_i8();
+    t.guide_signals = r.get_u16();
 }
 
 bool tile_equal(const Tile& a, const Tile& b) {
     return a.ground == b.ground && a.ground_var == b.ground_var && a.water_level == b.water_level && a.track == b.track && a.flags == b.flags &&
            a.bridge == b.bridge && a.bridge_level == b.bridge_level && a.tunnel == b.tunnel && a.tunnel_level == b.tunnel_level && a.owner == b.owner &&
            a.station == b.station && a.forest_type == b.forest_type && a.forest_density == b.forest_density && a.formation == b.formation &&
-           a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals && a.road == b.road && a.rail == b.rail;
+           a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals && a.road == b.road && a.rail == b.rail &&
+           a.guide == b.guide && a.guide_form == b.guide_form && a.guide_level == b.guide_level && a.guide_signals == b.guide_signals;
 }
 
 void Map::save(Writer& w) const {
@@ -180,7 +189,7 @@ bool Map::load(Reader& r) {
         r.get_bytes(row.data(), row.size());
         for (i32 x = 0; x <= w_; ++x) set_corner(x, y, static_cast<i8>(row[static_cast<std::size_t>(x)]));
     }
-    if (r.remaining() < static_cast<std::size_t>(tile_count()) * 24) {
+    if (r.remaining() < static_cast<std::size_t>(tile_count()) * 29) {
         r.fail();
         return false;
     }

@@ -25,7 +25,7 @@ enum Piece : u8 {
     kPieceCount = 6
 };
 
-enum Layer : u8 { kLayerSurface = 0, kLayerBridge = 1, kLayerTunnel = 2 };
+enum Layer : u8 { kLayerSurface = 0, kLayerBridge = 1, kLayerTunnel = 2, kLayerGuide = 3 }; // kLayerGuide: an elevated guideway (Tile::guide)
 
 // A piece runs from end A to end B; direction 0 travels A to B, direction 1 B to A.
 constexpr Edge kPieceEndA[kPieceCount] = {kEdgeS, kEdgeW, kEdgeN, kEdgeS, kEdgeS, kEdgeN};
@@ -62,7 +62,10 @@ constexpr i32 ref_base_len(PieceRef r) { return kPieceLenMm[ref_piece(r)]; }
 // ---- Signals -------------------------------------------------------------------
 // A signal belongs to a directed piece: it stands at the piece's exit node and faces trains
 // travelling in that direction. A piece with a signal for one direction only is one-way.
-constexpr int signal_slot(Layer layer, Piece piece) { return layer == kLayerSurface ? piece : (layer == kLayerBridge ? 6 : 7); }
+constexpr int signal_slot(Layer layer, Piece piece) { return layer == kLayerSurface || layer == kLayerGuide ? piece : (layer == kLayerBridge ? 6 : 7); }
+// The signal bits a layer's pieces keep: the guideway its own (Tile::guide_signals), the others Tile::signals.
+constexpr u16 layer_signals(const Tile& t, Layer layer) { return layer == kLayerGuide ? t.guide_signals : t.signals; }
+inline u16& layer_signals(Tile& t, Layer layer) { return layer == kLayerGuide ? t.guide_signals : t.signals; }
 constexpr u16 signal_bit(Layer layer, Piece piece, u32 dir) { return static_cast<u16>(1u << (signal_slot(layer, piece) * 2 + static_cast<int>(dir & 1u))); }
 constexpr u16 signal_bit(PieceRef r) { return signal_bit(ref_layer(r), ref_piece(r), ref_dir(r)); }
 // Two surface pieces of one tile exclude each other unless they are the two diagonals that never touch.
@@ -95,7 +98,7 @@ bool piece_present(const Map& map, PieceRef r);
 bool piece_has_signal(const Map& map, PieceRef r);    // a signal faces trains travelling along r
 bool piece_one_way_against(const Map& map, PieceRef r); // r's piece is signalled for the other direction only
 bool piece_in_conflict(const Map& map, PieceRef r);   // it shares its tile with a piece it crosses or joins
-inline u8 piece_rail(const Map& map, PieceRef r) { return rail_of(map.tile_at(ref_tile(r)), ref_layer(r)); }
+inline u8 piece_rail(const Map& map, PieceRef r) { return ref_layer(r) == kLayerGuide ? static_cast<u8>(kRailMaglev) : rail_of(map.tile_at(ref_tile(r)), ref_layer(r)); }
 // May a train that needs `needs` (VehicleType::needs) run on track of `kind`? Maglevs only on
 // guideway, everything else never on it; electric trains need wires, high-speed sets high-speed track.
 constexpr bool rail_allows(u8 kind, u8 needs) { return needs == kRailMaglev ? kind == kRailMaglev : (kind != kRailMaglev && kind >= needs); }
@@ -178,7 +181,8 @@ public:
     u32 blocker(PieceRef ref) const; // train index holding this piece or one that excludes it, or kNoId
 
 private:
-    std::vector<u32> slots_; // 4 per tile: surface, surface, bridge, tunnel
+    static constexpr std::size_t kSlotsPerTile = 6;
+    std::vector<u32> slots_; // 6 per tile: surface, surface, bridge, tunnel, guideway, guideway
 };
 
 } // namespace wb

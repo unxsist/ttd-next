@@ -231,3 +231,21 @@ WB_TEST(map_copies_share_chunks_until_written) {
     WB_EXPECT_EQ(back.corner(100, 70), 9);
     WB_EXPECT_EQ(back.corner(32, 64), 7);
 }
+
+// A train up on a guideway and a train on the track beneath it hold their pieces apart.
+WB_TEST(guideway_and_track_below_are_held_apart) {
+    Reservations r;
+    r.reset(16);
+    const PieceRef below = make_ref(5, kLayerSurface, kPieceEW, 0);
+    const PieceRef above = make_ref(5, kLayerGuide, kPieceEW, 0);
+    WB_EXPECT(r.try_reserve(below, 1));
+    WB_EXPECT(r.can_reserve(above));
+    WB_EXPECT_EQ(r.holder(above), kNoId);
+    WB_EXPECT(r.try_reserve(above, 2));
+    WB_EXPECT_EQ(r.holder(below), 1u);
+    WB_EXPECT_EQ(r.holder(above), 2u);
+    WB_EXPECT(!r.can_reserve(make_ref(5, kLayerGuide, kPieceNS, 0))); // the guideway's own pieces still exclude each other
+    r.release(above, 2);
+    WB_EXPECT_EQ(r.holder(above), kNoId);
+    WB_EXPECT_EQ(r.holder(below), 1u);
+}

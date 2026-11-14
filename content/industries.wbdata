@@ -1,0 +1,22 @@
+# Waybill industry types. Read by the simulation core (core/src/content.cpp), after the cargo
+# and before the objects. docs/mechanics/09-industries.md, 4.1: the M2 set.
+#
+#   industry <id> "<name>" primary|processing|consumer footprint <w> <h> [attributes]
+#
+#   footprint  tiles, x by y; the yard is levelled (it may stand on land up to 3 m uneven)
+#   produce    primary: <cargo> <units per economy month>
+#   input      processing: <cargo> <units one run takes>
+#   output     processing: <cargo> <units one run makes>
+#   capacity   processing: runs per economy month at most
+#   accept     consumer: <cargo> it takes in (a processing industry takes its inputs)
+#   asset      what the renderer draws on the footprint (default: industry_<id>). NO ART YET:
+#              these ids are the art needed (docs/core/api.md, 15.5).
+#
+# Every 300 ticks an industry makes a tenth of its month and offers it to the best-rated
+# station in reach (12 tiles of its footprint); it gives 100 acceptance points for each cargo
+# it takes in.
+
+industry colliery      "Colliery"      primary    footprint 3 3 produce coal 120
+industry power_station "Power Station" consumer   footprint 3 3 accept coal
+industry farm          "Farm"          primary    footprint 2 2 produce grain 90
+industry flour_mill    "Flour Mill"    processing footprint 2 2 input grain 10 output flour 8 capacity 30

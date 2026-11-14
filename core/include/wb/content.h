@@ -32,6 +32,8 @@ struct ObjectType {
     u16 population = 0;   // people; they produce passengers and mail
     u8 accept_passengers = 0; // acceptance points: a station accepts a cargo when the buildings
     u8 accept_mail = 0;       // in its reach add up to 100
+    i16 accept_cargo = -1;    // one more cargo it takes in (a shop: flour), index into Content::cargo
+    u8 accept_cargo_points = 0;
 };
 
 // ---- Cargo -----------------------------------------------------------------------
@@ -59,6 +61,28 @@ struct BridgeKind {
     i32 top_speed_mm_s = 0; // 0 = no limit of its own
     i32 abutment_mm = 0;  // how far each abutment reaches into the bank: the track there must
                           // run straight on from the bridge (the kit's into_bank_m)
+};
+
+// ---- Industries (spec 09) ------------------------------------------------------------
+enum class IndustryKind : u8 { Primary = 0, Processing = 1, Consumer = 2 };
+
+struct CargoAmount {
+    i16 cargo = -1; // index into Content::cargo
+    i32 amount = 0;
+};
+
+struct IndustryType {
+    std::string id;
+    std::string name;
+    std::string asset;        // what the renderer draws on the footprint (defaults to "industry_" + id)
+    IndustryKind kind = IndustryKind::Primary;
+    u8 fp_w = 1;              // footprint in tiles, x by y
+    u8 fp_h = 1;
+    std::vector<CargoAmount> produce; // primary: cargo and its base output, units per economy month
+    std::vector<CargoAmount> inputs;  // processing: what one run takes ...
+    std::vector<CargoAmount> outputs; // ... and makes
+    i32 capacity = 0;                 // processing: runs per economy month at most
+    std::vector<i16> accepts;         // consumer: what it takes in (processing takes its inputs)
 };
 
 // ---- Vehicles ----------------------------------------------------------------
@@ -107,6 +131,7 @@ struct Content {
     std::vector<VehicleType> vehicles;
     std::vector<CargoType> cargo;
     std::vector<BridgeKind> bridges;
+    std::vector<IndustryType> industries;
     i16 passengers = -1; // index of the cargo with id "passengers", or -1
     i16 mail = -1;       // index of the cargo with id "mail", or -1
     u64 hash = 0; // of the parsed tables; part of the state hash
@@ -115,6 +140,7 @@ struct Content {
     int find_vehicle(std::string_view id) const; // -1 if unknown
     int find_cargo(std::string_view id) const;   // -1 if unknown
     int find_bridge(std::string_view id) const;  // -1 if unknown
+    int find_industry(std::string_view id) const; // -1 if unknown
 };
 
 using ContentPtr = std::shared_ptr<const Content>;
@@ -124,6 +150,7 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
 bool load_vehicles_text(std::string_view text, Content& content, std::string* err);
 bool load_cargo_text(std::string_view text, Content& content, std::string* err);    // before the vehicles
 bool load_bridges_text(std::string_view text, Content& content, std::string* err);
+bool load_industries_text(std::string_view text, Content& content, std::string* err); // after the cargo
 void finish_content(Content& content);
 
 // The one way to load the game's content. The core knows which files there are and in which
@@ -134,7 +161,7 @@ void finish_content(Content& content);
 using ContentReadFn = bool (*)(void* user, const char* name, std::string& out);
 ContentPtr load_content(ContentReadFn read, void* user, std::string* err);
 int content_file_count();
-const char* content_file_name(int index); // "cargo.wbdata", "bridges.wbdata", "objects.wbreg", "vehicles.wbveh"
+const char* content_file_name(int index); // "cargo.wbdata", "bridges.wbdata", "industries.wbdata", "objects.wbreg", "vehicles.wbveh"
 
 // The same, from the files in directory `dir`.
 ContentPtr load_content_dir(const char* dir, std::string* err);

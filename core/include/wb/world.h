@@ -75,6 +75,29 @@ struct Town {
     bool visited = false; // a train has called at a station of this town
 };
 
+// ---- Industries ------------------------------------------------------------------
+struct IndustryCargo {
+    u32 produced_month = 0;    // what it made (primary, processing) ...
+    u32 produced_last = 0;
+    u32 transported_month = 0; // ... and what a station took
+    u32 transported_last = 0;
+    u32 received_month = 0;    // what was delivered to it
+    u32 received_last = 0;
+    u32 stock = 0;             // processing: delivered and not yet used
+    u16 rem = 0;               // tenths of a month's output not yet made
+};
+
+struct Industry {
+    std::string name;
+    u16 type = 0;  // index into Content::industries
+    i32 x = 0;     // its south-west tile; the footprint is the type's
+    i32 y = 0;
+    i32 level = 0; // the height its yard stands at (the highest corner of the footprint)
+    u32 town = kNoId;
+    u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
+    IndustryCargo cargo[kMaxCargo];
+};
+
 // ---- Depots --------------------------------------------------------------------
 // One tile with a stub of track. Trains are bought here and enter the network through `entry`.
 struct Depot {
@@ -352,6 +375,7 @@ struct World {
     Pool<Train> trains;
     Pool<Town> towns;
     Pool<Depot> depots;
+    Pool<Industry> industries;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number

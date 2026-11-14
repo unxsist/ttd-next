@@ -403,6 +403,33 @@ void load_town(Reader& rr, Town& t) {
     t.visited = rr.get_bool();
 }
 
+void save_industry(Writer& ww, const Industry& d) {
+    ww.put_str(d.name);
+    ww.put_u16(d.type);
+    ww.put_i32(d.x);
+    ww.put_i32(d.y);
+    ww.put_i32(d.level);
+    ww.put_u32(d.town);
+    ww.put_u16(d.cap_rem);
+    for (const IndustryCargo& c : d.cargo) {
+        for (const u32 v : {c.produced_month, c.produced_last, c.transported_month, c.transported_last, c.received_month, c.received_last, c.stock}) ww.put_u32(v);
+        ww.put_u16(c.rem);
+    }
+}
+void load_industry(Reader& rr, Industry& d) {
+    d.name = rr.get_str();
+    d.type = rr.get_u16();
+    d.x = rr.get_i32();
+    d.y = rr.get_i32();
+    d.level = rr.get_i32();
+    d.town = rr.get_u32();
+    d.cap_rem = rr.get_u16();
+    for (IndustryCargo& c : d.cargo) {
+        for (u32* v : {&c.produced_month, &c.produced_last, &c.transported_month, &c.transported_last, &c.received_month, &c.received_last, &c.stock}) *v = rr.get_u32();
+        c.rem = rr.get_u16();
+    }
+}
+
 void save_depot(Writer& ww, const Depot& d) {
     ww.put_str(d.name);
     ww.put_u8(d.owner);
@@ -646,6 +673,7 @@ void World::save(Writer& w) const {
     trains.save(w, world_impl::save_train);
     towns.save(w, world_impl::save_town);
     depots.save(w, world_impl::save_depot);
+    industries.save(w, world_impl::save_industry);
     w.put_u8(signalling);
     w.put_u32(undo_seq);
     w.put_u32(static_cast<u32>(undo.size()));
@@ -685,10 +713,13 @@ void World::save_snapshot(std::vector<u8>& out) const {
     for (std::size_t i = 0; i < nv; ++i) w.put_str(content->vehicles[i].id);
     const std::size_t nc = content != nullptr ? content->cargo.size() : 0;
     const std::size_t nb = content != nullptr ? content->bridges.size() : 0;
+    const std::size_t ni = content != nullptr ? content->industries.size() : 0;
     w.put_u32(static_cast<u32>(nc));
     for (std::size_t i = 0; i < nc; ++i) w.put_str(content->cargo[i].id);
     w.put_u32(static_cast<u32>(nb));
     for (std::size_t i = 0; i < nb; ++i) w.put_str(content->bridges[i].id);
+    w.put_u32(static_cast<u32>(ni));
+    for (std::size_t i = 0; i < ni; ++i) w.put_str(content->industries[i].id);
     save(w);
 }
 
@@ -719,6 +750,9 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     const u32 bridge_count = r.get_count(4);
     for (u32 i = 0; i < bridge_count; ++i)
         if (i >= content_in->bridges.size() || content_in->bridges[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other bridge kinds");
+    const u32 industry_count = r.get_count(4);
+    for (u32 i = 0; i < industry_count; ++i)
+        if (i >= content_in->industries.size() || content_in->industries[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other industry types");
 
     World tmp;
     tmp.content = content_in;
@@ -737,6 +771,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.trains.load(r, world_impl::load_train);
     tmp.towns.load(r, world_impl::load_town);
     tmp.depots.load(r, world_impl::load_depot);
+    tmp.industries.load(r, world_impl::load_industry);
     tmp.signalling = r.get_u8();
     tmp.undo_seq = r.get_u32();
     tmp.undo.resize(r.get_count(40));
@@ -794,6 +829,13 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
     for (u32 i = 0; i < tmp.depots.slot_count(); ++i)
         if (tmp.depots.alive_at(i) && tmp.depots.at(i).tile >= tiles) return text_error(err, 0, "snapshot is damaged (depot tile)");
+    for (u32 i = 0; i < tmp.industries.slot_count(); ++i) {
+        if (!tmp.industries.alive_at(i)) continue;
+        const Industry& ind = tmp.industries.at(i);
+        if (ind.type >= content_in->industries.size() || !tmp.map.has_tile(ind.x, ind.y)) return text_error(err, 0, "snapshot is damaged (industry)");
+        const IndustryType& it = content_in->industries[ind.type];
+        if (!tmp.map.has_tile(ind.x + it.fp_w - 1, ind.y + it.fp_h - 1)) return text_error(err, 0, "snapshot is damaged (industry)");
+    }
     for (u32 ti = 0; ti < tiles; ++ti)
         if (tmp.map.tile_at(ti).bridge_kind != 0 && tmp.map.tile_at(ti).bridge_kind >= content_in->bridges.size())
             return text_error(err, 0, "snapshot is damaged (bridge kind)");

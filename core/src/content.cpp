@@ -29,6 +29,12 @@ int Content::find_bridge(std::string_view id) const {
     return -1;
 }
 
+int Content::find_industry(std::string_view id) const {
+    for (std::size_t i = 0; i < industries.size(); ++i)
+        if (industries[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
 namespace content_impl {
 
 bool category_from(std::string_view s, ObjCategory& out) {
@@ -110,6 +116,13 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                     return text_error(err, ln.line_no, "accept needs passenger and mail points, 0 to 255");
                 t.accept_passengers = static_cast<u8>(a);
                 t.accept_mail = static_cast<u8>(b);
+                i += 2;
+            } else if (k == "accepts") {
+                // accepts <cargo id> <points>: one more cargo it takes in
+                const int cargo = content.find_cargo(ln[i + 1]);
+                if (cargo < 0 || !parse_i32(ln[i + 2], a) || a < 0 || a > 255) return text_error(err, ln.line_no, "accepts needs a known cargo id and points, 0 to 255");
+                t.accept_cargo = static_cast<i16>(cargo);
+                t.accept_cargo_points = static_cast<u8>(a);
                 i += 2;
             } else if (k == "edge") {
                 t.flags = static_cast<u8>(t.flags | kObjEdge);
@@ -265,6 +278,69 @@ bool load_bridges_text(std::string_view text, Content& content, std::string* err
     return true;
 }
 
+bool load_industries_text(std::string_view text, Content& content, std::string* err) {
+    // industry <id> "<name>" primary|processing|consumer footprint <w> <h> [produce <cargo> <units>]...
+    //          [input <cargo> <units>]... [output <cargo> <units>]... [capacity <runs>] [accept <cargo>]... [asset <id>]
+    TextScanner sc(text);
+    TextLine ln;
+    while (sc.next(ln)) {
+        if (!ln.is("industry") || ln.size() < 4) return text_error(err, ln.line_no, "expected: industry <id> \"name\" primary|processing|consumer ...");
+        IndustryType t;
+        t.id = std::string(ln[1]);
+        t.name = std::string(ln[2]);
+        t.asset = "industry_" + t.id;
+        if (content.find_industry(t.id) >= 0) return text_error(err, ln.line_no, "duplicate industry id");
+        const std::string_view kind = ln[3];
+        if (kind == "primary") t.kind = IndustryKind::Primary;
+        else if (kind == "processing") t.kind = IndustryKind::Processing;
+        else if (kind == "consumer") t.kind = IndustryKind::Consumer;
+        else return text_error(err, ln.line_no, "industry kind must be primary, processing or consumer");
+        for (std::size_t i = 4; i < ln.size(); ++i) {
+            const std::string_view k = ln[i];
+            i32 a = 0;
+            i32 b = 0;
+            if (k == "footprint") {
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 1 || b < 1 || a > 8 || b > 8) return text_error(err, ln.line_no, "footprint needs two sizes from 1 to 8");
+                t.fp_w = static_cast<u8>(a);
+                t.fp_h = static_cast<u8>(b);
+                i += 2;
+            } else if (k == "produce" || k == "input" || k == "output") {
+                const int cargo = content.find_cargo(ln[i + 1]);
+                if (cargo < 0 || !parse_i32(ln[i + 2], a) || a < 1 || a > 100000) return text_error(err, ln.line_no, "needs a known cargo id and a number of units");
+                CargoAmount ca;
+                ca.cargo = static_cast<i16>(cargo);
+                ca.amount = a;
+                (k == "produce" ? t.produce : (k == "input" ? t.inputs : t.outputs)).push_back(ca);
+                i += 2;
+            } else if (k == "capacity") {
+                if (!parse_i32(ln[i + 1], a) || a < 1 || a > 100000) return text_error(err, ln.line_no, "capacity needs runs per month");
+                t.capacity = a;
+                i += 1;
+            } else if (k == "accept") {
+                const int cargo = content.find_cargo(ln[i + 1]);
+                if (cargo < 0) return text_error(err, ln.line_no, "accept needs a known cargo id");
+                t.accepts.push_back(static_cast<i16>(cargo));
+                i += 1;
+            } else if (k == "asset") {
+                if (ln[i + 1].empty()) return text_error(err, ln.line_no, "asset needs an id");
+                t.asset = std::string(ln[i + 1]);
+                i += 1;
+            } else {
+                return text_error(err, ln.line_no, "unknown industry attribute");
+            }
+        }
+        if (t.kind == IndustryKind::Primary && t.produce.empty()) return text_error(err, ln.line_no, "a primary industry produces something");
+        if (t.kind == IndustryKind::Processing && (t.inputs.empty() || t.outputs.empty() || t.capacity == 0))
+            return text_error(err, ln.line_no, "a processing industry needs inputs, outputs and a capacity");
+        if (t.kind == IndustryKind::Consumer && t.accepts.empty()) return text_error(err, ln.line_no, "a consumer accepts something");
+        if (t.kind == IndustryKind::Processing)
+            for (const CargoAmount& in : t.inputs) t.accepts.push_back(in.cargo);
+        if (content.industries.size() >= 250) return text_error(err, ln.line_no, "too many industry types");
+        content.industries.push_back(std::move(t));
+    }
+    return true;
+}
+
 void finish_content(Content& content) {
     content.passengers = static_cast<i16>(content.find_cargo("passengers"));
     content.mail = static_cast<i16>(content.find_cargo("mail"));
@@ -282,6 +358,10 @@ void finish_content(Content& content) {
         w.put_u16(t.population);
         w.put_u8(t.accept_passengers);
         w.put_u8(t.accept_mail);
+        if (t.accept_cargo >= 0) { // (absent from the hash when unused, so older content keeps its hash)
+            w.put_i16(t.accept_cargo);
+            w.put_u8(t.accept_cargo_points);
+        }
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));
     for (const VehicleType& v : content.vehicles) {
@@ -325,6 +405,25 @@ void finish_content(Content& content) {
         w.put_str(b.id);
         for (const i32 f : {b.price_tile, b.price_level, b.max_height, b.top_speed_mm_s, b.abutment_mm}) w.put_i32(f);
     }
+    if (!content.industries.empty()) {
+        w.put_u32(static_cast<u32>(content.industries.size()));
+        for (const IndustryType& t : content.industries) {
+            w.put_str(t.id);
+            w.put_u8(static_cast<u8>(t.kind));
+            w.put_u8(t.fp_w);
+            w.put_u8(t.fp_h);
+            for (const std::vector<CargoAmount>* list : {&t.produce, &t.inputs, &t.outputs}) {
+                w.put_u32(static_cast<u32>(list->size()));
+                for (const CargoAmount& ca : *list) {
+                    w.put_i16(ca.cargo);
+                    w.put_i32(ca.amount);
+                }
+            }
+            w.put_i32(t.capacity);
+            w.put_u32(static_cast<u32>(t.accepts.size()));
+            for (const i16 c : t.accepts) w.put_i16(c);
+        }
+    }
     content.hash = h.finish();
 }
 
@@ -340,6 +439,7 @@ struct ContentFile {
 constexpr ContentFile kContentFiles[] = {
     {"cargo.wbdata", false, load_cargo_text},
     {"bridges.wbdata", false, load_bridges_text},
+    {"industries.wbdata", false, load_industries_text},
     {"objects.wbreg", true, load_objects_text},
     {"vehicles.wbveh", true, load_vehicles_text},
 };

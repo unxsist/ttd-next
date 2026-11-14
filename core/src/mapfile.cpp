@@ -354,6 +354,12 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             const int directions = ln[5] == "fwd" ? 1 : (ln[5] == "rev" ? 2 : (ln[5] == "both" ? 3 : 0));
             if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || layer < 0 || piece < 0 || directions == 0) return ld.fail("signal needs: x y surface|bridge|tunnel piece fwd|rev|both");
             if (!ld.run(cmd::place_signal(x, y, layer, piece, directions))) return false;
+        } else if (k == "industry") {
+            const int type = content->find_industry(ln[1]);
+            i32 x = 0;
+            i32 y = 0;
+            if (type < 0 || !parse_i32(ln[2], x) || !parse_i32(ln[3], y)) return ld.fail("industry needs: type-id x y (a known type, its south-west tile)");
+            if (!ld.run(cmd::place_industry(type, x, y))) return false;
         } else if (k == "rules") {
             if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks or free");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
@@ -846,6 +852,21 @@ void map_save_text(const World& world, std::string& out) {
         append_int(out, town.cx);
         out += " ";
         append_int(out, town.cy);
+        out += "\n";
+    }
+
+    bool industry_header = false;
+    for (u32 i = 0; i < world.industries.slot_count(); ++i) {
+        if (!world.industries.alive_at(i)) continue;
+        const Industry& ind = world.industries.at(i);
+        if (!industry_header) out += "\n# industry type-id x y   (its south-west tile; after the towns, so that it takes the nearest one's name)\n";
+        industry_header = true;
+        out += "industry ";
+        out += world.content->industries[ind.type].id;
+        out += " ";
+        append_int(out, ind.x);
+        out += " ";
+        append_int(out, ind.y);
         out += "\n";
     }
 

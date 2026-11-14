@@ -40,6 +40,16 @@ struct DepotView {
     i32 level = 0; // track level
 };
 
+struct IndustryView {
+    u32 id = 0;
+    std::string name;      // "Madderbridge Colliery"
+    u16 type = 0;          // index into Content::industries (its name, asset, footprint, what it makes and takes)
+    i32 x = 0;             // its south-west tile
+    i32 y = 0;
+    i32 level = 0;         // the height its yard stands at
+    u32 town = kNoId;
+};
+
 struct LineView {
     u32 id = 0;
     std::string name;
@@ -59,6 +69,7 @@ struct MapSnapshot {
     std::vector<StationView> stations;
     std::vector<LineView> lines;
     std::vector<DepotView> depots;
+    std::vector<IndustryView> industries;
     ContentPtr content;
 };
 
@@ -89,6 +100,17 @@ struct TownStatus {
     bool visited = false; // a train has called
     TownMonth month;      // passengers and mail offered and carried, this month so far
     TownMonth last_month;
+};
+
+struct IndustryStatus {
+    u32 id = 0;
+    struct PerCargo {
+        u32 produced_last_month = 0;
+        u32 transported_last_month = 0; // what stations took of it
+        u32 received_last_month = 0;    // what was delivered to it
+        u32 stock = 0;                  // processing: delivered, waiting to be used
+    };
+    std::vector<PerCargo> cargo; // one per Content::cargo
 };
 
 struct LineStatus {
@@ -135,6 +157,7 @@ struct Snapshot {
     std::vector<StationStatus> stations; // same order as map->stations
     std::vector<TownStatus> towns;
     std::vector<LineStatus> lines;       // same order as map->lines
+    std::vector<IndustryStatus> industries; // same order as map->industries
     // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.

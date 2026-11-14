@@ -1146,6 +1146,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::Undo, "undo"},
     {CmdType::SendToDepot, "send_to_depot"},
     {CmdType::SellTrain, "sell_train"},
+    {CmdType::PlaceIndustry, "place_industry"},
 };
 
 } // namespace command_impl

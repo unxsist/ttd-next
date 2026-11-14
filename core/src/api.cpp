@@ -124,6 +124,19 @@ void Sim::publish_locked() {
             v.town = s.town;
             fresh->stations.push_back(std::move(v));
         }
+        for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+            if (!world_.industries.alive_at(i)) continue;
+            const Industry& d = world_.industries.at(i);
+            IndustryView v;
+            v.id = world_.industries.id_at(i);
+            v.name = d.name;
+            v.type = d.type;
+            v.x = d.x;
+            v.y = d.y;
+            v.level = d.level;
+            v.town = d.town;
+            fresh->industries.push_back(std::move(v));
+        }
         for (u32 i = 0; i < world_.depots.slot_count(); ++i) {
             if (!world_.depots.alive_at(i)) continue;
             const Depot& d = world_.depots.at(i);
@@ -195,6 +208,20 @@ void Sim::publish_locked() {
             out.lost_last_month = sc.lost_last;
         }
         snap->stations.push_back(std::move(v));
+    }
+    for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+        if (!world_.industries.alive_at(i)) continue;
+        const Industry& d = world_.industries.at(i);
+        IndustryStatus v;
+        v.id = world_.industries.id_at(i);
+        v.cargo.resize(cargo_kinds);
+        for (std::size_t c = 0; c < cargo_kinds; ++c) {
+            v.cargo[c].produced_last_month = d.cargo[c].produced_last;
+            v.cargo[c].transported_last_month = d.cargo[c].transported_last;
+            v.cargo[c].received_last_month = d.cargo[c].received_last;
+            v.cargo[c].stock = d.cargo[c].stock;
+        }
+        snap->industries.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;

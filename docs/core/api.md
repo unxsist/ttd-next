@@ -864,9 +864,52 @@ sim.submit(cmd::train_set_line(train, line));   // onto another line; also sends
   the new line's stations, it goes on to the stop after that one. On a train stopped in a depot
   it sends it out on that line. It also calls off a trip to a depot.
 
+### 15.5 Industries and freight
+
+**A new content file: `content/industries.wbdata`** (read after `cargo.wbdata`, before the
+objects). `wb::load_content` reads it; a game that loads content any other way must add it.
+Also new in content: the cargoes `coal`, `grain`, `flour`; `capacity` on the coal wagon (coal
+10 t) and the covered van (flour 8 t); a new `wagon_grain_a` (grain 10 t, drawn as the van for
+now); and `accepts flour 40` on the shops, `accepts flour 30` on the inn.
+
+| Type | Kind | Footprint | Makes | Takes |
+|---|---|---|---|---|
+| `colliery` | primary | 3 x 3 | 120 t of coal a month | |
+| `power_station` | consumer | 3 x 3 | | coal |
+| `farm` | primary | 2 x 2 | 90 t of grain a month | |
+| `flour_mill` | processing | 2 x 2 | 8 t of flour from 10 t of grain, up to 30 times a month | grain |
+
+The chains: colliery to power station; farm to mill, mill to a town whose shops and inns take
+flour (three shops in a station's reach are enough).
+
+- **Placing** (map making): `cmd::place_industry(type, x, y)`, the footprint's south-west tile.
+  It is refused on water, track or buildings, and on land more than 3 m uneven (the yard
+  levels it). Its tiles are blocked (`kTileBlocked`) and its name is the nearest town's plus
+  the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
+- **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
+  A primary industry makes its base output; a processing one makes as many runs as its stock and
+  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
+  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  freight cargo once a train that carries it is bought for a line calling there.
+- **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
+  `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their
+  own rates and time limits) and goes to the first industry in reach that takes it: into a
+  mill's stock, or a power station's books.
+- **What the screen reads**: `MapSnapshot::industries` (`IndustryView`: name, type, tile,
+  level, town; the type's name, footprint, `asset` and recipe are in `Content::industries`) and
+  `Snapshot::industries` (same order; per cargo produced, transported and received last month,
+  and the stock).
+- **Art needed** (no models yet; the core names them): `industry_colliery`,
+  `industry_power_station`, `industry_farm`, `industry_flour_mill` (one asset per footprint,
+  standing on the yard at `level`), and a grain wagon for `wagon_grain_a`.
+
+Simplified against spec 09: no fields (a farm always makes its base), no level changes,
+closures or new industries (M3), one cargo per wagon (no refitting), deliveries go to one
+industry even if two in reach take the cargo.
+
 ## 16. Not there yet
 
-- No industries, town growth, loans or AI yet (slices 2 and 3).
+- No town growth, loans or AI yet (slices 2 and 3).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

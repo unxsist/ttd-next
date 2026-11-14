@@ -1043,6 +1043,7 @@ bool build_handles(CmdType t) {
     case CmdType::CreateTown:
     case CmdType::SetSignals:
     case CmdType::ShapeLand:
+    case CmdType::PlaceIndustry:
     case CmdType::Undo:
     case CmdType::SetRules: return true;
     default: break;
@@ -1202,6 +1203,62 @@ Plan build_command(World& w, const Command& c, bool exec) {
             w.depots.destroy(id);
             apply_overlay(w, ov, false);
         }
+        break;
+    }
+    case CmdType::PlaceIndustry: {
+        const Map& m = w.map;
+        const i32 type = c.a[0];
+        const i32 x0 = c.a[1];
+        const i32 y0 = c.a[2];
+        if (type < 0 || type >= static_cast<i32>(w.content->industries.size())) {
+            problem(plan, Err::UnknownType, x0, y0, -1);
+            break;
+        }
+        const IndustryType& it = w.content->industries[static_cast<std::size_t>(type)];
+        if (x0 < 1 || y0 < 1 || x0 + it.fp_w >= m.width() || y0 + it.fp_h >= m.height()) {
+            problem(plan, Err::OutOfMap, x0, y0, -1);
+            break;
+        }
+        i32 lo = kMaxHeight;
+        i32 hi = 0;
+        for (i32 y = y0; y <= y0 + it.fp_h; ++y)
+            for (i32 x = x0; x <= x0 + it.fp_w; ++x) {
+                lo = min_of(lo, m.corner(x, y));
+                hi = max_of(hi, m.corner(x, y));
+            }
+        for (i32 y = y0; y < y0 + it.fp_h; ++y) {
+            for (i32 x = x0; x < x0 + it.fp_w; ++x) {
+                const Tile& t = m.tile(x, y);
+                if ((t.flags & kTileBlocked) != 0) problem(plan, Err::ObjectInTheWay, x, y, -1);
+                else if (t.track != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone) problem(plan, Err::TrackInTheWay, x, y, -1);
+                else if (t.ground == static_cast<u8>(Ground::Water)) problem(plan, Err::WaterInTheWay, x, y, -1);
+            }
+        }
+        if (hi - lo > 3) problem(plan, Err::NeedsFlatLand, x0, y0, -1, hi - lo); // a yard levels up to 3 m
+        if (!plan.ok() || !exec) break;
+        Industry ind;
+        ind.type = static_cast<u16>(type);
+        ind.x = x0;
+        ind.y = y0;
+        ind.level = hi;
+        ind.town = nearest_town(w, x0 + it.fp_w / 2, y0 + it.fp_h / 2, 4 * kTownReachTiles);
+        const Town* town = w.towns.get(ind.town);
+        ind.name = town != nullptr ? town->name + " " + it.name : it.name;
+        plan.id = w.industries.create(std::move(ind));
+        std::vector<u32> tiles;
+        for (i32 y = y0; y < y0 + it.fp_h; ++y) {
+            for (i32 x = x0; x < x0 + it.fp_w; ++x) {
+                Tile& t = w.map.tile(x, y);
+                t.flags = static_cast<u8>(t.flags | kTileBlocked);
+                tiles.push_back(m.tile_index(x, y));
+            }
+        }
+        clear_loose_objects(w, tiles, nullptr);
+        for (u32 s = 0; s < w.stations.slot_count(); ++s)
+            if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+        ++w.land_revision;
+        ++w.meta_revision;
+        world_event(w, EventType::LandChanged, 0, 0);
         break;
     }
     case CmdType::CreateTown: {

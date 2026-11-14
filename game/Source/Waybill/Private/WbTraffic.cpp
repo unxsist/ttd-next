@@ -15,6 +15,7 @@
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Dom/JsonObject.h"
+#include "wb/map.h"
 
 using namespace WbRoad;
 
@@ -325,6 +326,80 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d vehicles in %d towns (%d moving, %d parked) of %d kinds of the years, %d of them kept from before"), Year, Cars.Num(), Towns.Num(), Cars.Num() - Parked2, Parked2, Choice.Num(), KeptCount);
 }
 
+void FWbTraffic::BuildCourts(const wb::Map& Map)
+{
+	// rail (the decades): the towns' parking courts (the core's yards, kYardParking: docs/core/api.md 17.5) with cars parked
+	// nose-in, three bays of 2.5 m to a tile along the edge it is driven into from (a road beside it; inside a court, rows
+	// back to back along its longer way). More of the bays are taken in later decades, fewer once the pods come. Each bay
+	// picks its car from its own place, so building the courts again (a new street, a new year) keeps the cars that stay.
+	CourtCars.Reset();
+	const double Taken = (Year < 1975 ? 0.45 : Year < 2000 ? 0.62 : Year < 2030 ? 0.72 : 0.40) * FWbTune::Get().F(TEXT("traffic.court_share"), 1.0f);
+	TArray<int32> CarKinds;
+	TArray<float> Weights;
+	float Total = 0.0f;
+	for (int32 K = 0; K < Kinds.Num(); ++K)
+	{
+		if (Year < Kinds[K].From || Year > Kinds[K].To || Kinds[K].bBox || Kinds[K].Length > 5.4) { continue; }   // cars, not buses, lorries or vans
+		CarKinds.Add(K);
+		Weights.Add(Kinds[K].Weight);
+		Total += Kinds[K].Weight;
+	}
+	if (CarKinds.Num() == 0 || Taken <= 0.0) { return; }
+	const auto IsCourt = [&Map](int32 X, int32 Y)
+	{
+		if (!Map.has_tile(X, Y)) { return false; }
+		const wb::Tile& T = Map.tile(X, Y);
+		return T.yard == wb::kYardParking && wb::road_class(T.road) == 0 && T.track == 0 && (T.flags & wb::kTileBlocked) == 0 && T.station == 0 && T.depot == 0;
+	};
+	const auto IsRoad = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && wb::road_class(Map.tile(X, Y).road) != 0; };
+	int32 Tiles = 0;
+	for (int32 Y = 0; Y < Map.height() && CourtCars.Num() < 3000; ++Y)
+	{
+		for (int32 X = 0; X < Map.width(); ++X)
+		{
+			if (!IsCourt(X, Y)) { continue; }
+			++Tiles;
+			int32 Edge = -1;
+			for (int32 E = 0; E < 4 && Edge < 0; ++E) { if (IsRoad(X + DX[E], Y + DY[E])) { Edge = E; } }
+			if (Edge < 0)
+			{
+				const bool bRowsEW = IsCourt(X - 1, Y) || IsCourt(X + 1, Y);
+				Edge = bRowsEW ? ((Y & 1) ? 2 : 0) : ((X & 1) ? 1 : 3);
+			}
+			const FVector2D Centre(X * 8.0 + 4.0, Y * 8.0 + 4.0);
+			const FVector2D Out(DX[Edge], DY[Edge]);   // towards the road or the aisle: the cars' backs
+			const FVector2D Along(-Out.Y, Out.X);
+			for (int32 B = -1; B <= 1; ++B)
+			{
+				uint32 Rng = HashCombineFast(GetTypeHash(FIntPoint(X, Y)), uint32(B + 2) * 0x9E3779B9u) | 1u;
+				Rand01(Rng);
+				if (Rand01(Rng) >= Taken) { continue; }
+				float Pick = Rand01(Rng) * Total;
+				int32 Kind = CarKinds.Last();
+				for (int32 C = 0; C < CarKinds.Num(); ++C) { Pick -= Weights[C]; if (Pick <= 0.0f) { Kind = CarKinds[C]; break; } }
+				FCar Car;
+				Car.Kind = Kind;
+				Car.bParked = true;
+				Car.Rng = Rng;
+				Car.Paint = uint8(Rand01(Rng) * 255.0f);
+				// Nose in: its back a little in from the edge, not quite square and not quite in the middle of its bay.
+				const double Back = 3.55 - 0.25 * Rand01(Rng);
+				const double Turn = FMath::DegreesToRadians((Rand01(Rng) - 0.5f) * 7.0f);
+				Car.Dir = (-Out).GetRotated(FMath::RadiansToDegrees(Turn)).GetSafeNormal();
+				Car.Pos = Centre + Out * (Back - Kinds[Kind].Length * 0.5) + Along * (B * 2.5 + (Rand01(Rng) - 0.5f) * 0.3);
+				Car.WasPos = Car.Pos;
+				Car.WasDir = Car.Dir;
+				CourtCars.Add(MoveTemp(Car));
+			}
+		}
+	}
+	if (Year != CourtsLogged)
+	{
+		CourtsLogged = Year;
+		UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d cars parked on %d tiles of parking courts (%.0f %% of the bays)"), Year, CourtCars.Num(), Tiles, Taken * 100.0);
+	}
+}
+
 bool FWbTraffic::Place(FCar& Car, bool bParked)
 {
 	if (!Towns.IsValidIndex(Car.Town) || Towns[Car.Town].Tiles.Num() == 0) { return false; }
@@ -533,6 +608,14 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 		MotorShare = FWbRailSim::MotorSharePermille(Year);
 	}
 	if (Sig != PopulatedFor) { PopulatedFor = Sig; Populate(Snapshot); }
+	// rail (the decades): the parking courts' cars, again for a new year or a changed map (at most every two seconds).
+	if (Snapshot.map && (Year != CourtsYear || (Snapshot.map.get() != CourtsSeen && FPlatformTime::Seconds() - CourtsAt > 2.0)))
+	{
+		CourtsYear = Year;
+		CourtsSeen = Snapshot.map.get();
+		CourtsAt = FPlatformTime::Seconds();
+		BuildCourts(Snapshot.map->map);
+	}
 	// The trains, for the crossings: every vehicle's middle in map metres and its heading.
 	TrainPoints.Reset(); TrainHeads.Reset(); TrainSpeeds.Reset();
 	const TArray<FWbRailFrame>& Bodies = Trains.GetBodies();
@@ -564,7 +647,7 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	Stats.DrawMs = (FPlatformTime::Seconds() - T1) * 1000.0;
 	int32 Parked = 0;
 	for (const FCar& Car : Cars) { Parked += Car.bParked ? 1 : 0; }
-	Stats.Parked = Parked;
+	Stats.Parked = Parked + CourtCars.Num();   // rail (the decades): and the courts' cars
 	Stats.Moving = Cars.Num() - Parked;
 }
 
@@ -604,7 +687,8 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	for (TPair<FString, FDrawn>& A : ArtDrawn) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); }
 	const FVector Origin = WbRail::Origin();
 	const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
-	for (const FCar& Car : Cars)
+	for (const TArray<FCar>* List : { &Cars, &CourtCars })   // rail (the decades): the streets' vehicles, then the courts' cars
+	for (const FCar& Car : *List)
 	{
 		const FKind& Kind = Kinds[Car.Kind];
 		const FVector2D P = FMath::Lerp(Car.WasPos, Car.Pos, Alpha);

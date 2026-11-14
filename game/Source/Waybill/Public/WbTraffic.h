@@ -103,6 +103,12 @@ private:
 		return BusyMap.IsValidIndex(I) ? int32(BusyMap[I]) : 0;
 	}
 	void Populate(const wb::Snapshot& Snapshot);
+	// rail (the decades): cars parked nose-in on the towns' parking courts (the core's yards), apart from the street traffic.
+	void BuildCourts(const wb::Map& Map);
+	TArray<FCar> CourtCars;
+	const void* CourtsSeen = nullptr;
+	int32 CourtsYear = 0, CourtsLogged = 0;
+	double CourtsAt = 0.0;
 	bool Place(FCar& Car, bool bParked);
 	int32 ChooseOut(FCar& Car, int32 Tile, int32 In) const;
 	void Step(double Dt);

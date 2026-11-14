@@ -42,7 +42,7 @@
  ],
  "vertex_color": true,
  "textures": 19,
- "bytes": 36947724,
+ "bytes": 36947660,
  "problems": [],
  "notes": "Brick threshing barn, 1 tile wide and 2 deep, gable and great doors toward the street, half-hipped at the back. Anchor: door. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -50,12 +50,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 26.8,
-  "coverage": 0.464,
+  "px_per_m": 26.7,
+  "coverage": 0.463,
   "area_m2": 680.44,
   "borrowed_faces": 5239,
-  "seconds": 6.4,
-  "device": "CPU",
+  "seconds": 6.9,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -67,10 +67,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.427,
-   0.028,
-   0.142,
-   0.616
+   0.402,
+   0.105,
+   0.132,
+   0.627
   ]
  },
  "footprint_m": [

@@ -65,7 +65,7 @@
   "coverage": 0.492,
   "area_m2": 595.77,
   "borrowed_faces": 1180,
-  "seconds": 19.8,
+  "seconds": 7.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

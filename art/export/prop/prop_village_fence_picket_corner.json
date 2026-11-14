@@ -35,8 +35,8 @@
   "coverage": 0.461,
   "area_m2": 0.75,
   "borrowed_faces": 0,
-  "seconds": 0.2,
-  "device": "CPU",
+  "seconds": 1.7,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -49,7 +49,7 @@
   },
   "mean": [
    0.151,
-   0.096,
+   0.175,
    0.505,
    0.921
   ]

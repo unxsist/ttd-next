@@ -6,7 +6,7 @@
 - **Saved games:** named saves with a picture, quick save (F5) and load (F9), autosave, Continue.
 - **Sound:** steam engines whose beats follow the driving wheels, rail joints, brakes, doors and whistles at the platform, bridges and tunnels that change the sound, the village, the fields, the river and the weir, and quiet interface sounds. 137 free (CC0 or public domain) recordings. Nobody has listened to it yet: it was measured, not heard.
 - **Signals and junctions:** path signals with a ghost, a reserved path drawn ahead of a selected train, trains passing at loops; a stuck pair of trains is freed by itself on the gentle tiers.
-- **Freight:** a colliery and a power station, a farm, a flour mill and the town's shops; wagons for coal, grain and flour; smoke from the works.
+- **Freight:** a colliery and a power station, a farm, a flour mill and the town's shops; wagons for coal, grain and flour.
 - **Building:** undo (Ctrl+Z, full refund), raising and lowering land, diagonal track that climbs, trees cleared where track goes, trains sent to the depot, sold, or moved to another line.
 - **Towns grow** when a station serves them. **Why?** explains in plain words why a train waits or why something cannot be built.
 - **Balance:** measured by playing twenty years on Cozy; the first line pays back in under two years and freight pays as well as passengers.

@@ -88,7 +88,13 @@ class WAYBILL_API FWbRoadKit
 public:
 	/** Lays (or lays again) every module; cheap to call again when the decade or the roads change. */
 	/** bDecadePaves: the decade decides the surfaces (a map without roads, or a year tried with decade.year). */
-	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves = false);
+	/**
+	 * rail (chunks): Near, when given, holds the tiles whose road changed since the last build: only they and the tiles
+	 * beside them are looked at again (the rest keep what they were laid with). Without it, or when the era's surfaces
+	 * or lamps changed since, every road tile is.
+	 */
+	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves = false,
+		const TSet<FIntPoint>* Near = nullptr);
 	/** The surface a tile shows in a year: the core's, or (until the core has roads) the decade's for its class. */
 	static FName SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore);
 	/**
@@ -100,6 +106,7 @@ public:
 	/** The year and the source of surfaces the kit was last laid for (the traffic's lanes follow it). */
 	static int32 LaidYear;
 	static bool bLaidFromCore;
+	static bool bLaidNarrow;   // roads.narrow, as the kit was last laid (read once a build, not per tile and vehicle)
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
 	static FName KindFor(uint8 Edges, int32& OutTurns);
 	int32 Laid() const { return LaidCount; }
@@ -117,5 +124,9 @@ private:
 		bool bMissing = false, bNarrowed = false;
 	};
 	TMap<FIntPoint, FLaidTile> LaidTiles;
-	int32 LaidCount = 0, MissingCount = 0;
+	// rail (chunks): which road tiles have pieces in each component chunk, so a dirty chunk is put together from its own
+	// tiles; the kit's totals, kept as tiles are laid and lifted; what the era asked of the kit at the last build.
+	TMap<FIntPoint, TSet<FIntPoint>> ModuleTiles, FurnitureTiles;
+	int32 LaidCount = 0, MissingCount = 0, NarrowedCount = 0, TreeCount = 0, LampCount = 0;
+	uint32 EraKey = 0;
 };

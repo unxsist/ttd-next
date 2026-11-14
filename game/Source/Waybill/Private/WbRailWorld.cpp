@@ -943,9 +943,10 @@ void AWbRailWorld::Tick(float DeltaTime)
 		// rail (chunks): the towns build and pave streets as the game runs: the network, the vehicles on it and the kit
 		// follow (the kit's components are written again only in the chunks whose modules changed).
 		bool bRoads = false;
+		TSet<FIntPoint> RoadsChanged;
 		if (Snap->map != RoadsSeen)
 		{
-			bRoads = RoadsSeen && Land && RoadsDiffer(Snap->map->map, RoadsSeen->map);
+			bRoads = RoadsSeen && Land && RoadsDiffer(Snap->map->map, RoadsSeen->map, RoadsChanged);
 			RoadsSeen = Snap->map;
 			if (bRoads)
 			{
@@ -955,8 +956,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 		}
 		if ((Band != RoadKitBand || bRoads) && Land)
 		{
+			// rail (chunks): a street built or paved is laid where it changed; a new era's surfaces and lamps everywhere.
+			const bool bLocal = Band == RoadKitBand && bRoads && RoadsChanged.Num() > 0;
 			RoadKitBand = Band;
-			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")));
+			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")),
+				bLocal ? &RoadsChanged : nullptr);
 		}
 	}
 
@@ -1415,9 +1419,10 @@ void AWbRailWorld::RunForwardTo(int64 Target)
 
 // ---- rail (the decades): the look of the era --------------------------------------------------------------
 
-bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old)
+bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old, TSet<FIntPoint>& OutChanged)
 {
-	if (Now.width() != Old.width() || Now.height() != Old.height()) { return true; }
+	OutChanged.Reset();
+	if (Now.width() != Old.width() || Now.height() != Old.height()) { return true; }   // a new map: everything (no tiles to go by)
 	for (int32 CY = 0; CY < Now.chunks_y(); ++CY)
 	{
 		for (int32 CX = 0; CX < Now.chunks_x(); ++CX)
@@ -1427,12 +1432,18 @@ bool AWbRailWorld::RoadsDiffer(const wb::Map& Now, const wb::Map& Old)
 			{
 				for (int32 X = CX * wb::kMapChunk; X < FMath::Min((CX + 1) * wb::kMapChunk, Now.width()); ++X)
 				{
-					if (Now.tile(X, Y).road != Old.tile(X, Y).road) { return true; }
+					const wb::Tile& A = Now.tile(X, Y);
+					const wb::Tile& B = Old.tile(X, Y);
+					// Its road, or under a road the track (a level crossing) or the formation (the ground it lies on).
+					if (A.road != B.road || ((A.road | B.road) != 0 && ((A.track != 0) != (B.track != 0) || A.formation != B.formation || A.formation_level != B.formation_level)))
+					{
+						OutChanged.Add(FIntPoint(X, Y));
+					}
 				}
 			}
 		}
 	}
-	return false;
+	return OutChanged.Num() > 0;
 }
 
 void AWbRailWorld::ApplyEraLook(int32 Year)

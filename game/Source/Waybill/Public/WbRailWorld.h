@@ -165,7 +165,8 @@ private:
 	std::shared_ptr<const wb::MapSnapshot> RoadsSeen;   // rail (chunks): the map whose roads the traffic and the kit show
 	bool TrackKitSwift = false;   // rail (the decades): the track was last laid with the 2045 guideway kit
 	/** rail (chunks): true when a road differs between the two maps, in the chunks that changed (docs/core/api.md 12.1). */
-	static bool RoadsDiffer(const wb::Map& Now, const wb::Map& Old);
+	/** rail (chunks): the road tiles that differ between two maps (their road, or the track or formation under one). */
+	static bool RoadsDiffer(const wb::Map& Now, const wb::Map& Old, TSet<FIntPoint>& OutChanged);
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.

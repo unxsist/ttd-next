@@ -41,6 +41,13 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     stations.clear();
     lines.clear();
     trains.clear();
+    towns.clear();
+    depots.clear();
+    industries.clear();
+    undo.clear();
+    undo_seq = 0;
+    signalling = 0;
+    tier = content != nullptr && content->default_tier >= 0 ? static_cast<u8>(content->default_tier) : static_cast<u8>(0xFF);
     for (Company& c : companies) c = Company();
     companies[0].active = true;
     companies[0].unlimited = true;
@@ -693,6 +700,7 @@ void World::save(Writer& w) const {
     depots.save(w, world_impl::save_depot);
     industries.save(w, world_impl::save_industry);
     w.put_u8(signalling);
+    w.put_u8(tier);
     w.put_u32(undo_seq);
     w.put_u32(static_cast<u32>(undo.size()));
     for (const UndoRecord& u : undo) world_impl::save_undo(w, u);
@@ -738,6 +746,9 @@ void World::save_snapshot(std::vector<u8>& out) const {
     for (std::size_t i = 0; i < nb; ++i) w.put_str(content->bridges[i].id);
     w.put_u32(static_cast<u32>(ni));
     for (std::size_t i = 0; i < ni; ++i) w.put_str(content->industries[i].id);
+    const std::size_t nt = content != nullptr ? content->tiers.size() : 0;
+    w.put_u32(static_cast<u32>(nt));
+    for (std::size_t i = 0; i < nt; ++i) w.put_str(content->tiers[i].id);
     save(w);
 }
 
@@ -771,6 +782,9 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     const u32 industry_count = r.get_count(4);
     for (u32 i = 0; i < industry_count; ++i)
         if (i >= content_in->industries.size() || content_in->industries[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other industry types");
+    const u32 tier_count = r.get_count(4);
+    for (u32 i = 0; i < tier_count; ++i)
+        if (i >= content_in->tiers.size() || content_in->tiers[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other difficulty tiers");
 
     World tmp;
     tmp.content = content_in;
@@ -791,6 +805,8 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.depots.load(r, world_impl::load_depot);
     tmp.industries.load(r, world_impl::load_industry);
     tmp.signalling = r.get_u8();
+    tmp.tier = r.get_u8();
+    if (tmp.tier != 0xFF && tmp.tier >= content_in->tiers.size()) return text_error(err, 0, "snapshot was made with other difficulty tiers");
     tmp.undo_seq = r.get_u32();
     tmp.undo.resize(r.get_count(40));
     for (UndoRecord& u : tmp.undo) world_impl::load_undo(r, u);

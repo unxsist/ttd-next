@@ -85,6 +85,21 @@ struct IndustryType {
     std::vector<i16> accepts;         // consumer: what it takes in (processing takes its inputs)
 };
 
+// ---- Difficulty tiers (spec 12 4.2, 06 4.8, 08 4.10) -------------------------------------
+// Prices in wb/balance.h are base prices: the Medium tier, factor 1000.
+struct TierRules {
+    std::string id;           // "cozy", "medium", ...
+    std::string name;
+    i64 start_money = 0;      // a new company's cash
+    i32 build_permille = 1000; // construction and vehicle prices
+    i32 running_permille = 1000;
+    i32 upkeep_permille = 1000;
+    i32 income_permille = 1000;
+    i32 rating_start = 600;   // a new station's rating ...
+    i32 rating_floor = 100;   // ... and the lowest target it can have
+    i32 natural_service = 100; // how a town nobody serves grows (spec 08)
+};
+
 // ---- Vehicles ----------------------------------------------------------------
 enum class VehicleRole : u8 { Loco = 0, Tender = 1, Coach = 2, Wagon = 3, Brake = 4 };
 
@@ -132,6 +147,8 @@ struct Content {
     std::vector<CargoType> cargo;
     std::vector<BridgeKind> bridges;
     std::vector<IndustryType> industries;
+    std::vector<TierRules> tiers;
+    i16 default_tier = -1; // a new world's tier: the one marked 'default', or -1 when there are none
     i16 passengers = -1; // index of the cargo with id "passengers", or -1
     i16 mail = -1;       // index of the cargo with id "mail", or -1
     u64 hash = 0; // of the parsed tables; part of the state hash
@@ -141,6 +158,7 @@ struct Content {
     int find_cargo(std::string_view id) const;   // -1 if unknown
     int find_bridge(std::string_view id) const;  // -1 if unknown
     int find_industry(std::string_view id) const; // -1 if unknown
+    int find_tier(std::string_view id) const;     // -1 if unknown
 };
 
 using ContentPtr = std::shared_ptr<const Content>;
@@ -151,6 +169,7 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
 bool load_cargo_text(std::string_view text, Content& content, std::string* err);    // before the vehicles
 bool load_bridges_text(std::string_view text, Content& content, std::string* err);
 bool load_industries_text(std::string_view text, Content& content, std::string* err); // after the cargo
+bool load_tiers_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
 // The one way to load the game's content. The core knows which files there are and in which
@@ -161,7 +180,7 @@ void finish_content(Content& content);
 using ContentReadFn = bool (*)(void* user, const char* name, std::string& out);
 ContentPtr load_content(ContentReadFn read, void* user, std::string* err);
 int content_file_count();
-const char* content_file_name(int index); // "cargo.wbdata", "bridges.wbdata", "industries.wbdata", "objects.wbreg", "vehicles.wbveh"
+const char* content_file_name(int index); // "tiers.wbdata", "cargo.wbdata", "bridges.wbdata", "industries.wbdata", "objects.wbreg", "vehicles.wbveh"
 
 // The same, from the files in directory `dir`.
 ContentPtr load_content_dir(const char* dir, std::string* err);

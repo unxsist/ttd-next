@@ -388,6 +388,7 @@ struct World {
     Pool<Depot> depots;
     Pool<Industry> industries;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
@@ -437,6 +438,7 @@ struct World {
     const TrackGraph& track_graph(); // rebuilds if needed
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
     u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
+    const TierRules* tier_rules() const { return content != nullptr && tier < content->tiers.size() ? &content->tiers[tier] : nullptr; }
 };
 
 // What a train would fetch if it were sold now: what it cost if it has never left the depot it

@@ -71,7 +71,8 @@ enum class CmdType : u8 {
                          // TrainSetLine sends it out again (or cancels the trip).
     SellTrain = 41,      // a0 train, in a depot. Result cost = minus what it fetches.
     PlaceIndustry = 42,  // a0 type (index into Content::industries), a1 x, a2 y: its south-west tile. (Map making.)
-    Count = 43
+    SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.)
+    Count = 44
 };
 
 struct Command {
@@ -238,6 +239,7 @@ inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signal
 inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType::SendToDepot, static_cast<i32>(train), static_cast<i32>(depot)); }
 inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
 inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }
+inline Command set_tier(i32 tier) { return make(CmdType::SetTier, tier); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 Command set_signals(const std::vector<SignalItem>& items);

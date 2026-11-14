@@ -564,7 +564,7 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
         st.owner = c.company;
         st.ref_tile = m.tile_index(x0, y0);
         st.town = town_nearest(w, x0, y0);
-        for (StationCargo& sc : st.cargo) sc.rating = balance::kRatingStart;
+        for (StationCargo& sc : st.cargo) sc.rating = tier_rating_start(w);
         id = w.stations.create(st);
         Station* created = w.stations.get(id);
         created->name = "Station ";
@@ -954,6 +954,7 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     if (spec.power_w <= 0) return fail(Err::NoPower, dx, dy);
     i64 price = 0;
     for (const u16 v : line->consist) price += w.content->vehicles[v].price;
+    price = tier_price(w, price);
     if (!exec) return done(price);
     Train t;
     t.owner = c.company;
@@ -1147,6 +1148,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SendToDepot, "send_to_depot"},
     {CmdType::SellTrain, "sell_train"},
     {CmdType::PlaceIndustry, "place_industry"},
+    {CmdType::SetTier, "set_tier"},
 };
 
 } // namespace command_impl
@@ -1168,6 +1170,8 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     CmdResult r = command_impl::dispatch(w, c, false);
     if (!r.ok()) return r;
+    const bool priced_inside = c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain;
+    if (!priced_inside) r.cost = tier_price(w, r.cost);
     Company& co = w.companies[c.company];
     if (!co.unlimited && r.cost > co.money) {
         r.err = Err::NotEnoughMoney;
@@ -1175,6 +1179,7 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     if (!exec) return r;
     r = command_impl::dispatch(w, c, true);
+    if (!priced_inside) r.cost = tier_price(w, r.cost);
     if (r.ok() && !co.unlimited) {
         co.money -= r.cost;
         Books& month = co.month;

@@ -29,6 +29,12 @@ int Content::find_bridge(std::string_view id) const {
     return -1;
 }
 
+int Content::find_tier(std::string_view id) const {
+    for (std::size_t i = 0; i < tiers.size(); ++i)
+        if (tiers[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
 int Content::find_industry(std::string_view id) const {
     for (std::size_t i = 0; i < industries.size(); ++i)
         if (industries[i].id == id) return static_cast<int>(i);
@@ -278,6 +284,45 @@ bool load_bridges_text(std::string_view text, Content& content, std::string* err
     return true;
 }
 
+bool load_tiers_text(std::string_view text, Content& content, std::string* err) {
+    // tier <id> "<name>" [start_money <n>] [build <permille>] [running <permille>] [upkeep <permille>]
+    //      [income <permille>] [rating_start <n>] [rating_floor <n>] [natural <permille>] [default]
+    TextScanner sc(text);
+    TextLine ln;
+    while (sc.next(ln)) {
+        if (!ln.is("tier") || ln.size() < 3) return text_error(err, ln.line_no, "expected: tier <id> \"name\" ...");
+        TierRules t;
+        t.id = std::string(ln[1]);
+        t.name = std::string(ln[2]);
+        if (content.find_tier(t.id) >= 0) return text_error(err, ln.line_no, "duplicate tier id");
+        bool is_default = false;
+        for (std::size_t i = 3; i < ln.size(); ++i) {
+            const std::string_view k = ln[i];
+            if (k == "default") {
+                is_default = true;
+                continue;
+            }
+            i64 v = 0;
+            if (!parse_i64(ln[i + 1], v) || v < 0 || v > 1000000000) return text_error(err, ln.line_no, "bad tier value");
+            ++i;
+            if (k == "start_money") t.start_money = v;
+            else if (k == "build") t.build_permille = static_cast<i32>(v);
+            else if (k == "running") t.running_permille = static_cast<i32>(v);
+            else if (k == "upkeep") t.upkeep_permille = static_cast<i32>(v);
+            else if (k == "income") t.income_permille = static_cast<i32>(v);
+            else if (k == "rating_start") t.rating_start = static_cast<i32>(v);
+            else if (k == "rating_floor") t.rating_floor = static_cast<i32>(v);
+            else if (k == "natural") t.natural_service = static_cast<i32>(v);
+            else return text_error(err, ln.line_no, "unknown tier attribute");
+        }
+        if (content.tiers.size() >= 16) return text_error(err, ln.line_no, "too many tiers");
+        if (is_default) content.default_tier = static_cast<i16>(content.tiers.size());
+        content.tiers.push_back(std::move(t));
+    }
+    if (content.default_tier < 0 && !content.tiers.empty()) content.default_tier = 0;
+    return true;
+}
+
 bool load_industries_text(std::string_view text, Content& content, std::string* err) {
     // industry <id> "<name>" primary|processing|consumer footprint <w> <h> [produce <cargo> <units>]...
     //          [input <cargo> <units>]... [output <cargo> <units>]... [capacity <runs>] [accept <cargo>]... [asset <id>]
@@ -424,6 +469,15 @@ void finish_content(Content& content) {
             for (const i16 c : t.accepts) w.put_i16(c);
         }
     }
+    if (!content.tiers.empty()) {
+        w.put_u32(static_cast<u32>(content.tiers.size()));
+        for (const TierRules& t : content.tiers) {
+            w.put_str(t.id);
+            w.put_i64(t.start_money);
+            for (const i32 v : {t.build_permille, t.running_permille, t.upkeep_permille, t.income_permille, t.rating_start, t.rating_floor, t.natural_service}) w.put_i32(v);
+        }
+        w.put_i16(content.default_tier);
+    }
     content.hash = h.finish();
 }
 
@@ -437,6 +491,7 @@ struct ContentFile {
 // Every content file, in the order they must be read: a later file may name what an earlier
 // one defines (the vehicles name their cargo). A new content file is added here and nowhere else.
 constexpr ContentFile kContentFiles[] = {
+    {"tiers.wbdata", false, load_tiers_text},
     {"cargo.wbdata", false, load_cargo_text},
     {"bridges.wbdata", false, load_bridges_text},
     {"industries.wbdata", false, load_industries_text},

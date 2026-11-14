@@ -141,7 +141,7 @@ i32 town_want(const World& w, const Town& t, u32& amount) {
 // The first tick of a town's month: how well it was served, and how much it grows.
 void town_plan_growth(World& w, u32 slot) {
     Town& t = w.towns.at(slot);
-    i64 service = kNaturalService;
+    i64 service = w.tier_rules() != nullptr ? w.tier_rules()->natural_service : kNaturalService;
     if (t.last_month.passengers_offered > 0) service += static_cast<i64>(kServicePassengers) * t.last_month.passengers_carried / t.last_month.passengers_offered;
     if (t.last_month.mail_offered > 0) service += static_cast<i64>(kServiceMail) * t.last_month.mail_carried / t.last_month.mail_offered;
     u32 amount = 0;
@@ -284,7 +284,7 @@ void update_rating(World& w, u32 slot) {
             target += static_cast<i32>(100 * clamp_of<i64>(2 * static_cast<i64>(sc.last_speed_mm_s) - expected, 0, span) / span);
             target += 50; // vehicles do not age yet
         }
-        target = clamp_of(target, static_cast<i32>(kRatingFloor), 1000);
+        target = clamp_of(target, w.tier_rules() != nullptr ? w.tier_rules()->rating_floor : static_cast<i32>(kRatingFloor), 1000);
         sc.rating += clamp_of(target - sc.rating, -static_cast<i32>(kRatingStep), static_cast<i32>(kRatingStep));
     }
 }
@@ -357,7 +357,8 @@ void close_month(World& w) {
         if (t.state != TrainState::Limbo && t.state != TrainState::InDepot && t.owner < kMaxCompanies) {
             i64 year = 0;
             for (const u16 v : t.vehicles) year += w.content->vehicles[v].running_cost;
-            const i64 cost = year / 12;
+            const TierRules* tr = w.tier_rules();
+            const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
             if (!w.companies[t.owner].unlimited) {
                 charge(w.companies[t.owner], cost, &Books::running);
                 t.month.cost += cost;
@@ -384,7 +385,8 @@ void close_month(World& w) {
         Company& co = w.companies[k];
         if (!co.active) continue;
         if (!co.unlimited) {
-            const i64 due = upkeep[k] + co.upkeep_carry;
+            const TierRules* tr = w.tier_rules();
+            const i64 due = (tr != nullptr ? scale_permille(upkeep[k], tr->upkeep_permille) : upkeep[k]) + co.upkeep_carry;
             co.upkeep_carry = due % 12;
             charge(co, due / 12, &Books::upkeep);
         }
@@ -446,7 +448,9 @@ i64 payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 des
         const i64 late = static_cast<i64>(transit) - ct.fast_ticks;
         f = (ct.slow_ticks <= 0 || late >= ct.slow_ticks) ? ct.floor_permille : 1000 - (1000 - ct.floor_permille) * late / ct.slow_ticks;
     }
-    return n * (d_m + ct.base_m) * ct.rate_milli / 1000 * f / 1000000;
+    const i64 pay = n * (d_m + ct.base_m) * ct.rate_milli / 1000 * f / 1000000;
+    const TierRules* tr = w.tier_rules();
+    return tr != nullptr ? pay * tr->income_permille / 1000 : pay;
 }
 
 } // namespace economy_impl

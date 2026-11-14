@@ -361,7 +361,13 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             if (type < 0 || !parse_i32(ln[2], x) || !parse_i32(ln[3], y)) return ld.fail("industry needs: type-id x y (a known type, its south-west tile)");
             if (!ld.run(cmd::place_industry(type, x, y))) return false;
         } else if (k == "rules") {
-            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks or free");
+            if (ln[1] == "tier") {
+                const int tier = content->find_tier(ln[2]);
+                if (tier < 0) return ld.fail("rules tier needs a known tier id");
+                if (!ld.run(cmd::set_tier(tier))) return false;
+                continue;
+            }
+            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free or tier <id>");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
         } else if (k == "town") {
             i32 x = 0;
@@ -628,6 +634,11 @@ void map_save_text(const World& world, std::string& out) {
     }
 
     if (world.signalling != 0) out += "\n# With no signals the track from one station to the next is one block.\nrules station_blocks\n";
+    if (world.tier != 0xFF && world.content->default_tier != world.tier) {
+        out += "rules tier ";
+        out += world.content->tiers[world.tier].id;
+        out += "\n";
+    }
 
     out += "\n# track x y pieces\n";
     for (i32 y = 0; y < h; ++y) {

@@ -45,6 +45,7 @@ void add_town(World& w, const char* name, i32 cx, i32 cy) {
 // middle (water at level 3 over a bed at level 2), a town on either side.
 void make_map(World& w, ContentPtr content, bool river = true) {
     w.init(content, 96, 48, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium")); // base prices: the sums below are the balance.h numbers
     w.companies[0].active = true;
     w.companies[0].name = "Test Railway";
     w.companies[0].money = kStart;
@@ -802,7 +803,7 @@ WB_TEST(a_served_town_grows) {
                 static_cast<u32>(a.houses.size()), a.grown, a.service, a.population, static_cast<u32>(b.houses.size()), b.grown, b.service);
     WB_EXPECT(a.grown >= b.grown + 4);
     WB_EXPECT(b.grown >= 1 && b.grown <= 4); // nobody serves it: a house or two a year, as spec 08 says
-    WB_EXPECT(a.service > 400 && b.service == balance::kNaturalService);
+    WB_EXPECT(a.service > 400 && b.service == content->tiers[static_cast<std::size_t>(content->find_tier("medium"))].natural_service);
     WB_EXPECT_EQ(static_cast<u32>(built), a.grown + served.w.towns.at(1).grown);
     // The new houses stand in the town, beside its houses, and count for passengers and mail.
     u32 people = 0;
@@ -991,6 +992,7 @@ WB_TEST(a_diagonal_line_climbs) {
     const ContentPtr content = wbt::game_content();
     World w;
     w.init(content, 72, 72, kLand, 11);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
     for (i32 y = 0; y <= 72; ++y)
         for (i32 x = 0; x <= 72; ++x) w.map.set_corner(x, y, kLand + clamp_of((x + y - 40) / 3, 0, 14)); // 14 m up towards the north-east
     WB_EXPECT(w.map.heights_valid());

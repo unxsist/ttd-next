@@ -346,7 +346,22 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
     }
 }
 
+// Base prices times the tier's factor, item by item and in each column.
+void scale_plan(const World& w, Plan& plan) {
+    const TierRules* t = w.tier_rules();
+    if (t == nullptr || t->build_permille == 1000) return;
+    const i32 f = t->build_permille;
+    for (PlanItem& it : plan.items) it.cost = static_cast<i32>(scale_permille(it.cost, f));
+    plan.cost_track = scale_permille(plan.cost_track, f);
+    plan.cost_earth = scale_permille(plan.cost_earth, f);
+    plan.cost_bridge = scale_permille(plan.cost_bridge, f);
+    plan.cost_tunnel = scale_permille(plan.cost_tunnel, f);
+    plan.cost_vehicles = scale_permille(plan.cost_vehicles, f);
+    plan.cost = plan.cost_track + plan.cost_earth + plan.cost_bridge + plan.cost_tunnel + plan.cost_vehicles;
+}
+
 void finish_money(const World& w, const Command& c, Plan& plan) {
+    if (c.type != CmdType::Undo) scale_plan(w, plan); // an undo gives back what was paid
     const Company& co = w.companies[c.company];
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
     if (co.unlimited) return;
@@ -1042,6 +1057,7 @@ bool build_handles(CmdType t) {
     case CmdType::RemoveDepot:
     case CmdType::CreateTown:
     case CmdType::SetSignals:
+    case CmdType::SetTier:
     case CmdType::ShapeLand:
     case CmdType::PlaceIndustry:
     case CmdType::Undo:
@@ -1096,6 +1112,7 @@ Plan build_command(World& w, const Command& c, bool exec) {
     }
     case CmdType::LiftTrack: {
         plan_lift_track(w, c, plan, ov);
+        scale_plan(w, plan);
         plan.available = w.companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : w.companies[c.company].money;
         if (exec && plan.ok() && !ov.changed.empty()) {
             UndoRecord rec;
@@ -1127,7 +1144,7 @@ Plan build_command(World& w, const Command& c, bool exec) {
                 st.owner = c.company;
                 st.ref_tile = pp.tiles[0];
                 st.town = nearest_town(w, w.map.tile_x(pp.tiles[0]), w.map.tile_y(pp.tiles[0]), kTownReachTiles);
-                for (StationCargo& sc : st.cargo) sc.rating = kRatingStart;
+                for (StationCargo& sc : st.cargo) sc.rating = tier_rating_start(w);
                 // Named after its town; a second station there gets a number.
                 u32 same_town = 0;
                 for (u32 i = 0; i < w.stations.slot_count(); ++i)
@@ -1276,6 +1293,14 @@ Plan build_command(World& w, const Command& c, bool exec) {
             plan.id = w.towns.create(std::move(t));
             ++w.meta_revision;
         }
+        break;
+    }
+    case CmdType::SetTier: {
+        if (c.a[0] < 0 || c.a[0] >= static_cast<i32>(w.content->tiers.size())) {
+            problem(plan, Err::BadArgument, -1, -1, -1);
+            break;
+        }
+        if (exec) w.tier = static_cast<u8>(c.a[0]);
         break;
     }
     case CmdType::SetRules: {

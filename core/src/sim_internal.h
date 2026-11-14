@@ -1,6 +1,7 @@
 // Internal interfaces between the simulation's source files. Not installed.
 #pragma once
 
+#include "wb/balance.h"
 #include "wb/world.h"
 
 namespace wb {
@@ -47,6 +48,17 @@ void train_exchange(World& w, u32 index);             // one loading step of a t
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
+
+// The tier's factors (spec 12 4.2). Without tiers: base prices.
+inline i64 scale_permille(i64 v, i32 f) { return (v * f + (v >= 0 ? 500 : -500)) / 1000; }
+inline i64 tier_price(const World& w, i64 base) {
+    const TierRules* t = w.tier_rules();
+    return t != nullptr ? scale_permille(base, t->build_permille) : base;
+}
+inline i32 tier_rating_start(const World& w) {
+    const TierRules* t = w.tier_rules();
+    return t != nullptr ? t->rating_start : balance::kRatingStart;
+}
 
 inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;

@@ -69,6 +69,9 @@ MATS = {
     "m_earth": dict(color=(0.20, 0.17, 0.13), rough=0.93, tex="earth_path"),          # made ground behind a wall: the library's trodden earth
     # ---- 2050 (guideway_station_a)
     "m_stone_concrete": dict(color=(0.26, 0.255, 0.245), rough=0.82, tex="concrete_2050"),      # fair-faced concrete; weathers as the ashlar class (crust, streaks, lichen)
+    "m_plaster": dict(color=(0.6, 0.58, 0.52), rough=0.88, tex="plaster_cream"),                    # render: the library's old limewashed render (deco white)
+    "m_stone_concrete_white": dict(color=(0.7, 0.69, 0.66), rough=0.6, tex="concrete_white_2045"),   # smooth white precast concrete (2045)
+    "m_stone_concrete_board": dict(color=(0.3, 0.3, 0.29), rough=0.85, tex="concrete_board_1965"),   # board-marked concrete (1965)
     "m_paving_2050": dict(color=(0.33, 0.32, 0.30), rough=0.6, tex="floor_2050"),               # platform and concourse floor slabs, fifteen years walked on
     "m_timber_boards": dict(color=(0.22, 0.195, 0.16), rough=0.8, tex="timber_weathered"),      # glulam and cladding: the library's weathered boards
     "foliage_roofgarden": dict(color=(0.16, 0.18, 0.07), rough=0.95, tex="meadow_flowers_detail"),   # a flowering green roof: the library's hay meadow, close up
@@ -134,14 +137,18 @@ def _iron(fn):
 # the walls here are the same brick and ashlar as the village's. `tex` is this area's own swatch, used for what the library
 # does not have (dressed stone without joints) and as the fall-back when the library is not there.
 TEX_SRC = {"brick_rail": "swatch_brick_rail", "limestone_plain": "swatch_limestone_plain", "limestone_ashlar": "swatch_limestone_ashlar",
-           "concrete_2050": "swatch_concrete_2050", "floor_2050": "swatch_floor_2050"}
+           "concrete_2050": "swatch_concrete_2050", "floor_2050": "swatch_floor_2050", "concrete_white_2045": "swatch_concrete_white_2045",
+           "concrete_board_1965": "swatch_concrete_board_1965"}
 TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limestone_plain": dict(normal=0.22, rough=(0.82, -0.05, 0.03)),
             "limestone_ashlar": dict(normal=1.1, rough=(0.82, -0.06, 0.03))}
 TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4, "concrete_2050": 2.4, "floor_2050": 2.4}
 TEX_OPTS.update({"concrete_2050": dict(normal=0.5, rough=(0.80, -0.05, 0.03)), "floor_2050": dict(normal=0.8, rough=(0.58, -0.08, 0.04))})
+TEX_TILE.update({"concrete_white_2045": 2.4, "concrete_board_1965": 2.4})
+TEX_OPTS.update({"concrete_white_2045": dict(normal=0.35, rough=(0.62, -0.05, 0.03)), "concrete_board_1965": dict(normal=1.1, rough=(0.84, -0.05, 0.03))})
 WORLD = {"brick_rail": "brick_red", "limestone_ashlar": "limestone_ashlar", "roof_slate": "roof_slate", "paving_flagstone": "paving_flagstone",
          "coal": "coal", "cobblestone": "cobblestone", "stone_rubble": "stone_rubble", "river_bank_detail": "river_bank_detail", "earth_path": "earth_path",
-         "timber_weathered": "timber_weathered", "meadow_flowers_detail": "meadow_flowers_detail"}                                                             # texture -> the world photograph used for it
+         "timber_weathered": "timber_weathered", "meadow_flowers_detail": "meadow_flowers_detail",
+         "plaster_cream": "plaster_cream"}                                                             # texture -> the world photograph used for it
 MATCH = {"limestone_plain": "limestone_ashlar"}                                     # own swatch -> world texture whose colour it is levelled to
 WORLD_LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 TEX_DIR = os.path.join(lib.ROOT, "art", "work", "railstruct", "tex")
@@ -205,7 +212,7 @@ def texture_set(name):
                     alb = np.clip(img.to_srgb(lin), 0.0, 1.0)
                 elif name.startswith("limestone"):
                     alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
-                elif name.endswith("_2050"):
+                elif name.endswith(("_2050", "_2045", "_1965")):
                     pass                                         # a photograph: kept as it is
                 else:
                     alb = np.clip((lum + (alb - lum) * 0.90) * np.array([0.93, 0.90, 0.90], np.float32), 0.0, 1.0)

@@ -561,6 +561,7 @@ for (int L = 0; L < 4; L++)
         else if (kind == 8) { sl = S_ROCK; tint = float3(1.0, 1.0, 1.0); }
         else if (kind == 9) { sl = S_BANK; tint = float3(1.12, 1.10, 1.04); }
         else if (kind == 10) { sl = S_BANK; tint = float3(0.62, 0.66, 0.58); }
+        else if (kind == 13 && fmod(ids[L], 256.0) > 127.5) { sl = S_GRAVEL; tint = float3(0.60, 0.60, 0.62) * lerp(1.04, 0.86, grunge); }   // (rail) a parking court: tarmac and chippings, no flags
         else if (kind == 13) { sl = S_PAVING; tint = float3(1.18, 1.16, 1.12) * lerp(1.05, 0.84, grunge); }
         else { yardW += w; }
         float2 cv = COVER[sl];
@@ -583,8 +584,8 @@ for (int L = 0; L < 4; L++)
         }
         if (kind == 13 && fmod(ids[L], 256.0) > 127.5)
         {
-            // (rail, the decades) a parking court (the engine sets G where the town's yard is one): laid concrete, greyer and
-            // flatter than flags, darkened in patches where cars stand and drip, a little moss along the edges of the bays
+            // (rail, the decades) a parking court (the engine sets G where the town's yard is one): tarmac with chippings,
+            // greyer and flatter than flags, darkened in patches where cars stand and drip, a little moss at its edges
             lc = lerp(lc, dot(lc, float3(0.3, 0.59, 0.11)) * float3(0.98, 0.98, 1.0), 0.6) * lerp(0.98, 0.80, grunge);
             lc *= lerp(1.0, 0.62, smoothstep(0.58, 0.80, n17 * 0.6 + n5 * 0.4) * 0.7);
             lc = lerp(lc, luD * float3(0.62, 0.68, 0.52), smoothstep(0.62, 0.86, (1.0 - lo.r) * 0.7 + n2 * 0.4) * 0.3);

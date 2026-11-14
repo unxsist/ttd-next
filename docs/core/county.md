@@ -330,6 +330,32 @@ The size is a setting of the one generator: on 256 tiles everything is as it was
 - 85,620 objects: four times the 2 km county's area with only 2.4 times its objects, by thinning
   the trees; more needs the engine's measure.
 
+## The 8 km county (1,024 tiles)
+
+![Marlvale at 8 km (debug, roads and plans as above; the places named)](marlvale_1024.jpg)
+
+`county --seed 5 --size 1024` lays out a county, not the 4 km one stretched (not shipped yet;
+the core's tests make it and load it). The 2 km and 4 km counties are unchanged, byte for byte.
+- **Places**: Madderbridge by the bridge, the city-to-be, with its plan 90 tiles out and both
+  rings; **three smaller market towns** 300 to 460 tiles out (2.4 to 3.7 km) and 280 apart, one
+  across the river when the land has room, each with its market-town layout (650 to 800 people
+  in 1905), a plan 50 tiles out and its own inner ring (opening at 4,000); **eight villages**
+  spread between them, each as far from every place as it can be (90 tiles at least, the
+  county's edge counting as a place half as far). Seed 5: Elmbridge and Lingmarket in the
+  south, Wrenbridge across the river in the east; the villages from the ridge to the south.
+- **Roads**: main roads from the city to the market towns, from every village to its nearest
+  market town and to its nearest village; lanes over the country about every 72 tiles; a ford
+  as the second crossing of the river.
+- **Railways proved**: the shortest tree that joins every place, and the city to each market
+  town (15 lines of 227 to 594 tiles on seed 5); the search leans to its goal here (a line, not
+  the cheapest). The freight chains run 120 to 560 tiles (coal 517, grain 463, flour 186).
+- **Objects**: about 150,000 (seed 5: 151,678): larger fields, two field edges in five left
+  open without a hedge, density 260. Made in about 25 s.
+
+Not good enough yet: the river's meanders are the 2 km county's, so at 8 km it reads as an even
+wiggle across the county; a second valley or river would make the land; the ridge's woods take
+the north third.
+
 ## Industries and freight
 
 ![Marlvale 1905: the yards filled (red colliery, orange power station, blue farm, white flour mill by the river), their station grounds outlined, Madderbridge's in violet](marlvale_industries.jpg)

@@ -410,6 +410,26 @@ bool FWbRailSim::CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, doub
 
 wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station) const
 {
+	// rail (the decades): along an elevated guideway the platform goes up on it, at its level (docs/core/api.md 17.8:
+	// build_platform on kLayerGuide); tool::platform lays ground platforms only. The run's middle tile gives the level.
+	const int N = std::max(Length, 1);
+	int OnGuide = 0;
+	for (int I = 0; I < N; ++I)
+	{
+		const int TX = Axis == wb::kAxisNS ? X : X + I, TY = Axis == wb::kAxisNS ? Y + I : Y;
+		OnGuide += Map.has_tile(TX, TY) && Map.tile(TX, TY).guide != 0 ? 1 : 0;
+	}
+	if (OnGuide * 2 > N)
+	{
+		const int MX = Axis == wb::kAxisNS ? X : X + N / 2, MY = Axis == wb::kAxisNS ? Y + N / 2 : Y;
+		int Level = Map.has_tile(MX, MY) && Map.tile(MX, MY).guide != 0 ? Map.tile(MX, MY).guide_level : -1;
+		for (int I = 0; I < N && Level < 0; ++I)
+		{
+			const int TX = Axis == wb::kAxisNS ? X : X + I, TY = Axis == wb::kAxisNS ? Y + I : Y;
+			if (Map.has_tile(TX, TY) && Map.tile(TX, TY).guide != 0) { Level = Map.tile(TX, TY).guide_level; }
+		}
+		return wb::cmd::build_platform(X, Y, Axis, Length, Level, Station, wb::kLayerGuide);
+	}
 	return wb::tool::platform(Map, X, Y, Axis, Length, Station);
 }
 

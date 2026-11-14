@@ -616,16 +616,6 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 
 // ---- The whole map --------------------------------------------------------------------------
 
-namespace WbGuide
-{
-	/** rail (the decades): a pylon whose foot stands beside track (the core's coming GuidePylon::on_track), false until the core has it. */
-	template <typename TPylon> bool OnTrack(const TPylon& Py)
-	{
-		if constexpr (requires { Py.on_track; }) { return Py.on_track; }
-		else { return false; }
-	}
-}
-
 void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry)
 {
 	const double T0 = FPlatformTime::Seconds();
@@ -761,7 +751,7 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 		const FVector Top(Py.top.x, Py.top.y, Py.top.z + wb::present::kRailTopM);
 		const FVector Dir(FMath::Cos(Py.yaw), FMath::Sin(Py.yaw), 0.0);
 		const uint32 Seed = Hash(PlaceKey(Top), 12u);
-		const bool bLineside = Py.on_road || WbGuide::OnTrack(Py);
+		const bool bLineside = Py.on_road || Py.on_track;   // a foot at a road's verge or beside track (docs/core/api.md 17.8)
 		if (bSwiftSide && bLineside)
 		{
 			// The cantilever: its origin over the beam's axis, its shaft 3.4 m to +X, turned about Z to the foot's side.

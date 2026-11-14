@@ -1,5 +1,5 @@
-# The menus, the restart: the settings menus1.txt changed are kept; a new game with a name of its own, the
-# pause menu, a save by name, a quick save, back to the main menu, load, and continue.
+# The menus, the restart: the settings menus1.txt changed are kept; a new game with a name of its own, a save
+# by name from the pause menu, a quick save, quit to the main menu, Continue, and load the named save.
 #   tools/ui/ue_run.sh menus2 tools/ui/ue_scripts/menus2.txt -wbplainstart -wbkeepsettings
 capture off
 mode real
@@ -14,6 +14,8 @@ expect setting autosaveMonths 1
 expect setting invertZoom on
 expect binding win.lines K
 expect setting light off
+# kept; now off for the rest of the run, so that only the saves this script makes are counted
+setting autosaveMonths 0
 # ---- new game ----
 xmouse ui:New_game
 xclick
@@ -79,7 +81,7 @@ wait 10
 expect open lines
 xkey Escape
 wait 10
-# ---- the pause menu ----
+# ---- a named save, from the pause menu ----
 xkey Escape
 wait 30
 expect screen pause
@@ -111,13 +113,14 @@ xkey Escape
 wait 10
 expect screen none
 expect speed 1
+# ---- quick save ----
 wait 120
 xkey F5
 wait 30
 expect saves 2
 expect save 0 Quick_save thumb
 jshot m18_quick_saved
-# ---- back to the main menu ----
+# ---- quit to the main menu (an autosave first) ----
 xkey Escape
 wait 20
 xmouse ui:Main_menu
@@ -128,20 +131,14 @@ expect screen main
 expect saves 3
 expect save 0 Autosave thumb
 jshot m19_main_with_saves
-xmouse ui:Load_game
-xclick
-wait 30
-expect screen saves
-xkey Down
-xkey Down
-wait 10
-jshot m20_load
+# ---- Continue: the newest ----
 xkey Enter
 wait 30
 wait 100
 expect startscreen off
 expect company Kestrel_Lines
-jshot m21_loaded
+jshot m20_continued
+# ---- back to the menu, and load the named save ----
 xkey Escape
 wait 20
 xmouse ui:Main_menu
@@ -149,11 +146,22 @@ xclick
 wait 30
 wait 100
 expect screen main
+xmouse ui:Load_game
+xclick
+wait 30
+expect screen saves
+expect saves 4
+xkey Down
+xkey Down
+xkey Down
+wait 10
+expect pick First_day
+jshot m21_load
 xkey Enter
 wait 30
 wait 100
 expect startscreen off
 expect company Kestrel_Lines
-jshot m22_continued
+jshot m22_loaded_first_day
 settings reset
 quit

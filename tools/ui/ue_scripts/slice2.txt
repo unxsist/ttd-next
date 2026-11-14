@@ -51,7 +51,11 @@ xdrag map:1416,652 map:1420,968 170
 cam set 1560 1060 340 47 440
 wait 30
 at 27.5
-xdrag map:1420,968 map:1688,1140 170
+# (the flour mill stands at tiles 193..194, 136..137 since 868d32c: the straight dogleg ran through it; two legs round it,
+# checked with the core's own tool on the small machine: tools/integration/route_check.cpp)
+xdrag map:1420,968 map:1484,1048 80
+at 30.5
+xdrag map:1484,1048 map:1688,1140 120
 at 33.5
 xkey Two
 cam set 1716 1140 340 44 170
@@ -68,6 +72,7 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
+# ui (interface engineer): Escape with nothing left to put away opens the pause menu; the tool is put away directly
 tool none
 expect stations 2
 expect depots 1

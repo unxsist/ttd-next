@@ -1148,6 +1148,12 @@ that first"). The words come from the snapshot, so the interface can call these 
 English only; every sentence is made in `core/src/present_why.cpp` and nowhere else, so that a
 translation replaces one file. `err_text` stays the short form for logs.
 
+The sentence names the real cause. A road is `Err::RoadInTheWay` (track crosses a road only
+straight across, on level ground; a guideway passes over it), never "track". A guideway's beam
+too low is `Err::NoClearance` with `n2` 1, which speaks of the beam, a building and 6 m over a
+road or track, not of a bridge. A building under an elevated station's roof is
+`Err::ObjectInTheWay` with `n1` 1.
+
 ### 16.3 Ways out of a deadlock
 
 ```cpp
@@ -1344,8 +1350,8 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   population it has reached, and paves its roads.
 - **What it builds**: the content's buildings with a `class` (height class H1 to H6), `plot` and
   `years` (`content/objects.wbreg`; the bible's ids, drawn as stand-ins until the art exists). The
-  tallest class a tile may build is the bible's 6.2 table: within 6 tiles of a good station (its
-  passengers rated 60 % or more) H5, H6 in towns above 50,000; within 12, H5; within 25 of any
+  tallest class a tile may build is the bible's 6.2 table: within 10 tiles of a good station (its
+  passengers rated 60 % or more) H5, H6 in towns above 30,000; within 12, H5; within 25 of any
   served station, H4; in a town above 10,000, H3; else H2. Towns under 2,000 stop at H3, under 5,000
   at H4, and the edge of town at H2. Shops and offices (`plot centre`) stand in the centre and the
   station quarter; `plot station_quarter` only there.
@@ -1372,6 +1378,26 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   `old_cores_are_built_not_paved` checks it in 1905 and 1965. The rows give later eras plots four
   tiles deep to renew on: by 2050 the 4 km county's market town has 49 slabs, 104 maisonette
   blocks and 31 courts.
+- **Estates and variety** (`towns.cpp`, the choice of a building):
+  - The post-war estates' blocks (class 3 and up, 1950 to 1989) and the towers (class 5 and up)
+    are set pieces: each keeps at least a tile of lawn from any other, never a row. An oblong one
+    (a slab, a maisonette block) may stand turned a quarter, its end to the street, so the
+    estates are staggered and turned. Point blocks and walk-ups mix in among them.
+  - No building of class 3 and up touches one of its own model (going up or standing), and no
+    model is more than four in ten of the tall buildings within 12 tiles. Variants of an era and a
+    footprint take turns (`flats_1960_slab_a` and `_b`, `tower_1965_point_a` and `_b`,
+    `tower_2005_a` and `_b`); where a rule refuses, the town builds another type or a lower class.
+  - Test `late_eras_renew_the_town` checks that in 1975 and 2050 no estate block or tower touches
+    another and no model touches itself.
+- **Renewal through the late eras.** From 1990, a post-war estate's oblong block of 35 years may
+  come down (a clearance site, now and then: one chance in sixteen a year) when nothing replaces
+  it whole; the land is built again by the era's growth. Point blocks stay until their 50 years.
+  An outdated building of 50 is renewed as before.
+  - Madderbridge's buildings in 2050 by their type's era, with the share of the people they house
+    (4 km county): to 1917 2 %, 1918-49 2 %, 1950-89 7 % (it was 20 %), 1990-2029 59 %, 2030-50
+    30 % (it was 17 %).
+  - Most common: the 1990s and 2000s flats, then the 2035 flats. Some 1960s slabs and maisonette
+    blocks still stand among 2040 courts, 2035 mid-rises and 2045 timber towers.
 - **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
   engine to draw instead of the land's own ground (no pasture inside a town):
   - `kYardLawn` (estate green, a front lawn, the churchyard);
@@ -1382,17 +1408,31 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
 
   Every tile within 4 tiles of a town building takes the yard of the nearest one (ties: the one
   further south, then west). The kind follows the building, its era and the tile's side of it:
-  - a centre or station-quarter building: paving;
-  - the Quiet (2030 on): paving in front, lawn round it;
+  - paving only as a building's own rectangles:
+    - the forecourt of a centre, station-quarter, works or Quiet (2030 on) building: each column
+      straight out from its front to the street, paved where it reaches the street within 4 tiles,
+      so it is bounded by the building and the street and follows the street line;
+    - the yard behind a centre or works building: as wide as the building, as deep as its
+      shallowest free column (at most 2);
   - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats): parking courts beside a
     road, lawn elsewhere;
   - houses: back gardens behind, a lawn in front;
-  - survivors and buildings without a class: lawn.
+  - everything else round a centre, survivor or Quiet building: lawn.
+
+  No paving patch steps where it meets open land, and no big square of paving lies in the open:
+  test `yards_are_clear_and_square`.
 
   It is derived from the towns' buildings and roads alone. It is not saved or hashed, and is set
   again after a map or a snapshot loads. A yard means nothing under a road, track, a station, a
-  building site or trees: draw those. When a building is finished, the old field hedges on the
-  yards round it go. Read it from the snapshot's map tiles like the ground.
+  building site or trees: draw those. Read it from the snapshot's map tiles like the ground.
+- **Field boundaries inside yards** go: a hedge, a field wall or a gate with lawn, paving or a
+  parking court on both sides (a garden keeps its walls; the town's edge its hedge). This happens
+  wherever a town is made or grows:
+  - whenever growth updates a yard (a building finished, a site begun, a road opened);
+  - at the end of `advance_towns` (a county started in any year);
+  - in `town_yards_settle(world)`, which the county generator calls before it writes a map.
+
+  The test checks counties started in 1905, 1965 and 2050.
 - **Amenities and works.**
   - An amenity (`per <people>` in the registry: the cinema, the civic centre, the car park and the
     garages) is built at most once for every so many people in its town.
@@ -1453,9 +1493,9 @@ it as the bible's 6.2 table has them, and the player's first station there finds
 Sites still going up at the end are finished; the tick count and the pace are what they were; the
 calendar stands at `to_year`. Deterministic.
 
-Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge 8,270 people in
-1965 (5 point blocks, H5), 18,642 in 1995 (6), 46,616 in 2050 (8); the tallest class is H5: H6 needs
-a town above 50,000, which the default curve does not reach (a well-served player's city does).
+Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge about 8,300
+people in 1965, 18,400 in 1995 and 44,600 in 2050, with H6 by its station from about 2025 (H6
+needs a town above 30,000).
 1905 to 2050 takes 2.6 s.
 
 The county generator writes the 1905 county with its plans, calls `advance_towns` for a later
@@ -1511,9 +1551,9 @@ and the bore:
   never below the clearance). It climbs as track does, one level a tile at most.
 - **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand. A pylon
   never stands on track, a station, a depot, a bank or cutting, a bridge, or a tile with a
-  building. On a road it stands only at the verge of a straight lane, street or main road
-  (`road_takes_pylon`): never on a junction, a bend, a level crossing or an arterial's
-  carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
+  building. On a road it stands only at the verge of a straight lane, street or main road,
+  or at a street's dead end (`road_takes_pylon`): never on a junction, a bend, a level crossing or
+  an arterial's carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
   (`kGuidePylonMaxM`), and it may stand in water.
   - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
     metres). Seven arterials side by side, with no tile between them, cannot be crossed.
@@ -1542,13 +1582,27 @@ and the bore:
 layer travels in the axis argument as `axis | layer << 4`; commands carry six numbers).
 - It builds the platform up on the guideway at `level` (the running surface). The platform edge is
   1 m higher (the `station_2045_maglev_*` sidecars' `station_kit`).
-- The ground below must be free: no track, road, water or building. That ground is the plaza under
-  the station.
-- Twice the price of a ground platform.
+- It may stand over a street or ground track (10 m up, the beam's 6 m clearance kept), not over
+  water, a building or a depot.
+- Its roof and piers: the 2045 kit is 32 m wide (piers at 11.3 and 14 m from the axis), so it
+  claims `kStationPlazaTiles` (2) tiles each side of its platform. A building there refuses it
+  (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or another
+  company's station; its own platforms may stand there. Trees and props there are cleared (an
+  undo brings them back), and each plaza tile costs `kPricePlazaTile` (150).
+- Twice the price of a ground platform, and the plaza.
 - `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
   `platform_pieces(tile)` say it for one tile.
 - The station is a single platform road. A turnout's S-bend would break the curve rule (no kinks
   on a guideway).
+
+**Taking it up.** `tool::drag_remove` lifts guideway pieces as it does track, with the salvage
+refund; a pylon goes with its tile's last piece, and an undo puts it all back. An elevated
+station comes off with `cmd::remove_station` first (as a ground station does), then its
+guideway with the tool.
+
+**Big curves and new track.** New track that ends against a big curve's tile without joining it
+(beside its staircase, where the drawn curve passes) is refused, `Err::CurveInTheWay`: it would
+look joined and not be. Join a curve at its ends, straight on.
 
 **Depots and ramps.** A maglev depot stands on a ground guideway (`build_depot(..., kRailMaglev)`).
 The elevated guideway comes down to it on a ramp. `DragOptions::elevated` from a fixed end at

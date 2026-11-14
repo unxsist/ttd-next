@@ -4372,6 +4372,7 @@ std::string generate(Gen& g, bool quiet) {
     }
     b.verify();
     if (g.failures != 0 && !force) return std::string();
+    const u32 settled = town_yards_settle(g.w); // the towns' yards, and the old field boundaries inside them gone (docs/core/api.md 17.5)
     std::string text;
     map_save_text(g.w, text);
     std::string err;
@@ -4384,6 +4385,16 @@ std::string generate(Gen& g, bool quiet) {
     if (g.year > 1905) {
         // After the years from 1905 have run, the core holds town state a map file does not carry
         // (a town's fortune, its trend's start): the file must read back to what it says.
+        std::string again;
+        map_save_text(check, again);
+        if (again != text) {
+            std::fprintf(stderr, "county: the written map does not read back to itself\n");
+            ++g.failures;
+            return std::string();
+        }
+    } else if (settled > 0) {
+        // Field boundaries were taken out of the towns' yards: the objects' numbering has gaps a file
+        // does not keep, so the file must read back to itself.
         std::string again;
         map_save_text(check, again);
         if (again != text) {

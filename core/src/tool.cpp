@@ -820,6 +820,12 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
                 it.level = t.tunnel_level;
                 items.push_back(it);
             }
+            if ((t.guide & piece_bit(st.piece)) != 0) { // an elevated guideway (its pylon goes with its tile's last piece)
+                it.layer = kLayerGuide;
+                it.formation = t.guide_form;
+                it.level = t.guide_level;
+                items.push_back(it);
+            }
         }
     }
     Command c = cmd::lift_track(items);

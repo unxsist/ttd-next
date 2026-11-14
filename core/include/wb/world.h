@@ -560,6 +560,11 @@ u32 town_trend_population(const World& w, const Town& t);
 // going up at the end are finished. The tick count and the pace are what they were; the calendar
 // stands at to_year. Deterministic, and fast: 1905 to 2050 on a 512 county in seconds.
 void advance_towns(World& w, i32 to_year, i32 service_per_mille = -1);
+// The towns' yards (Tile::yard) everywhere, and the old field boundaries inside them cleared
+// (hedges, field walls and gates with lawn, paving or a parking court on both sides). Map makers
+// call it before writing a map; advance_towns calls it at the end (docs/core/api.md 17.5).
+// Returns how many boundaries it took away.
+u32 town_yards_settle(World& w);
 
 // The tick a building site will be finished (its new building standing, or the land cleared), as
 // its stages are planned now (docs/core/api.md 17.5).

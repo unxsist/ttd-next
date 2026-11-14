@@ -668,7 +668,7 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
             py.on_road = true;
             const double cx = (py.x + 0.5) * kTileM;
             const double cy = (py.y + 0.5) * kTileM;
-            if (road_edges(t.road) == 5) py.foot_x = cx + (py.top.x < cx - 0.01 ? -kGuideVergeM : kGuideVergeM); // a north-south road
+            if ((road_edges(t.road) & 5) != 0) py.foot_x = cx + (py.top.x < cx - 0.01 ? -kGuideVergeM : kGuideVergeM); // a north-south road
             else py.foot_y = cy + (py.top.y < cy - 0.01 ? -kGuideVergeM : kGuideVergeM);
         }
         out.pylons.push_back(py);

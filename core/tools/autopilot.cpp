@@ -249,7 +249,7 @@ struct Router {
     // heading within 45 degrees of hb.
     bool route(i32 ax, i32 ay, int ha, i32 bx, i32 by, int hb, std::vector<PieceRef>& out) {
         out.clear();
-        const i32 margin = wide ? 2 * 80 : 2 * 48; // (room for big curves)
+        const i32 margin = wide ? 2 * 120 : 2 * 48; // (room for big curves)
         bx0 = max_of(0, min_of(ax, bx) - margin);
         by0 = max_of(0, min_of(ay, by) - margin);
         bw = min_of(2 * m.width() + 1, max_of(ax, bx) + margin + 1) - bx0;
@@ -722,7 +722,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
     const Edge ey = dy >= 0 ? kEdgeN : kEdgeS;
     if (abs_of(dx) >= abs_of(dy)) fwds = {ex, ey};
     else fwds = {ey, ex};
-    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 30 : 14); // a guideway's station may stand further out
+    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 45 : 14); // a guideway's station may stand further out (a city's edge)
     std::vector<u8> tall;
     if (rail == kRailMaglev) tall = tall_for_guideway(m, *w.content);
     for (std::size_t fi = 0; fi < fwds.size(); ++fi) {

@@ -139,11 +139,11 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         return index;
     }
     if (rail == kRailMaglev && (t.road != 0 || t.station != 0)) {
-        problem(plan, t.road != 0 ? Err::TrackInTheWay : Err::StationInTheWay, x, y, index);
+        problem(plan, t.road != 0 ? Err::RoadInTheWay : Err::StationInTheWay, x, y, index);
         return index;
     }
     if (!road_track_compatible(t.road, after)) { // a road crosses here: only straight track at right angles
-        problem(plan, Err::TrackInTheWay, x, y, index);
+        problem(plan, Err::RoadInTheWay, x, y, index);
         return index;
     }
     if (!level_crossing_ok(m, x, y, t.road, after, formation, level)) { // ... on flat ground, at its level
@@ -508,7 +508,7 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
         need = max_of(need, ground + (h + 1) * kLevelMm);
     }
     if (need >= 0 ? low_mm - kGuideBeamMm < need : low_mm < m.tile_low(x, y) * kLevelMm) {
-        problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - ground) / kLevelMm));
+        problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - ground) / kLevelMm), 1); // n2 1: a guideway's beam
         return;
     }
     i64 price = 0;
@@ -761,6 +761,35 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         }
     }
     check_curves(w, ov, plan, plan.curves, infos);
+    // New track that ends against a big curve without joining it (beside its staircase, where the
+    // drawn curve passes): a line that only looks joined. Refused, naming the curve.
+    {
+        std::vector<u32> curve_keys;
+        for (const auto& e : w.map.curve_index) curve_keys.push_back(e.first);
+        for (const CurveInfo& info : infos)
+            for (const u32 r : info.pieces) curve_keys.push_back(ref_key(r));
+        std::sort(curve_keys.begin(), curve_keys.end());
+        const Map& m = w.map;
+        for (const TrackItem& in : items) {
+            if ((in.layer != kLayerSurface && in.layer != kLayerGuide) || !m.has_tile(in.x, in.y) || curve_keys.empty()) continue;
+            for (const Edge e : {kPieceEndA[in.piece], kPieceEndB[in.piece]}) {
+                const i32 nx = in.x + kEdgeDx[e];
+                const i32 ny = in.y + kEdgeDy[e];
+                if (!m.has_tile(nx, ny)) continue;
+                const u32 ni = m.tile_index(nx, ny);
+                const u8 mask = layer_mask(ov.get(ni), in.layer);
+                if (mask == 0) continue;
+                bool joins = false;
+                bool curved = false;
+                for (int p = 0; p < kPieceCount; ++p) {
+                    if ((mask & (1u << p)) == 0) continue;
+                    joins = joins || kPieceEndA[p] == opposite_edge(e) || kPieceEndB[p] == opposite_edge(e);
+                    curved = curved || std::binary_search(curve_keys.begin(), curve_keys.end(), ref_key(make_ref(ni, static_cast<Layer>(in.layer), static_cast<Piece>(p), 0)));
+                }
+                if (!joins && curved) problem(plan, Err::CurveInTheWay, nx, ny, -1);
+            }
+        }
+    }
     if (guide_heights_ready || !curves.empty()) {
         std::vector<u32> keys;
         for (const auto& e : w.map.curve_index) keys.push_back(e.first);
@@ -1044,6 +1073,7 @@ Reach reach_of(const World& w, const std::vector<u32>& tiles) {
 struct PlatformPlan {
     u32 station = kNoId; // the station joined, or kNoId for a new one
     std::vector<u32> tiles;
+    std::vector<u32> plaza; // an elevated station: the ground its roof and piers stand on (cleared of trees and props)
 };
 
 void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, PlatformPlan& pp) {
@@ -1089,12 +1119,41 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
             problem(plan, Err::StationInTheWay, x, y, -1);
             continue;
         }
-        if (layer == kLayerGuide) { // up on the guideway: the station stands on its own ground (its plaza) and carries the beam
-            if (before.track != 0 || before.road != 0 || before.depot != 0 || before.formation != kFormNone || before.ground == static_cast<u8>(Ground::Water) ||
-                (before.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
-                problem(plan, before.track != 0 || before.road != 0 ? Err::TrackInTheWay : Err::ObjectInTheWay, x, y, -1);
+        if (layer == kLayerGuide) { // up on the guideway, 10 m up: over a street or track as well as open ground
+            if (before.depot != 0) {
+                problem(plan, Err::StationInTheWay, x, y, -1);
                 continue;
             }
+            if (before.ground == static_cast<u8>(Ground::Water)) {
+                problem(plan, Err::WaterInTheWay, x, y, -1);
+                continue;
+            }
+            if ((before.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
+                problem(plan, Err::ObjectInTheWay, x, y, -1);
+                continue;
+            }
+            // Its roof and piers (the 2045 kit is 32 m wide): kStationPlazaTiles each side of the
+            // platform, clear of buildings, depots and other stations (its own platforms may stand there).
+            bool plaza_ok = true;
+            for (int sdir = -1; sdir <= 1 && plaza_ok; sdir += 2)
+                for (i32 k = 1; k <= kStationPlazaTiles && plaza_ok; ++k) {
+                    const i32 px = x + (dx != 0 ? 0 : sdir * k);
+                    const i32 py = y + (dx != 0 ? sdir * k : 0);
+                    if (!m.has_tile(px, py)) continue;
+                    const Tile& pt = ov.get(m.tile_index(px, py));
+                    if ((pt.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
+                        problem(plan, Err::ObjectInTheWay, px, py, -1, 1);
+                        plaza_ok = false;
+                    } else if (pt.depot != 0 || (pt.station != 0 && pt.owner != c.company)) {
+                        problem(plan, Err::StationInTheWay, px, py, -1);
+                        plaza_ok = false;
+                    } else if (std::find(pp.plaza.begin(), pp.plaza.end(), m.tile_index(px, py)) == pp.plaza.end()) {
+                        pp.plaza.push_back(m.tile_index(px, py));
+                        plan.cost += kPricePlazaTile;
+                        plan.cost_track += kPricePlazaTile;
+                    }
+                }
+            if (!plaza_ok) continue;
             if (before.guide != 0 && (before.guide != piece_bit(piece) || before.guide_form != kFormFlat || before.guide_level != level)) {
                 problem(plan, Err::TrackInTheWay, x, y, -1);
                 continue;
@@ -1755,6 +1814,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             UndoRecord rec;
             if (pp.station == kNoId) rec.station = id; // it made the station: undoing it unmakes it
             apply_overlay(w, ov, true, &rec);
+            clear_loose_objects(w, pp.plaza, &rec); // an elevated station's ground: trees and props go (back with an undo)
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
             station_update_acceptance(w, pool_index(id));

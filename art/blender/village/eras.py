@@ -732,7 +732,7 @@ def build_point_clad(seed=1965):
 
 
 # ================================================================ 1960: the deck-access slab
-def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1):
+def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, variant="a"):
     """8x2 tiles: a slab of ten storeys in precast panels with an access deck on every floor along its street side, front
     doors and kitchen windows along each deck, two stair and lift towers whose glazed landings glow sodium orange, a
     passage through the ground floor, stores behind painted doors, living rooms and drying balconies on the far side, plant
@@ -794,7 +794,10 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1):
             return ("m_stone_concrete", tint(k, int(s / 3.6), -1, (0.8, 0.8, 0.78)))
         fl = int((z - z1) / hu)
         rel = z - (z1 + fl * hu)
-        base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
+        if variant == "b":       # another estate's panels: warm buff with dark exposed-aggregate spandrels
+            base = (0.62, 0.58, 0.52) if rel < 0.85 else (1.0, 0.95, 0.85)
+        else:
+            base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
         return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
     sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
     for z in floors[1:] + [zr]:
@@ -852,10 +855,12 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1):
         g.box((tx - tw / 2 - 0.05, -7.35, zp + 3.0), (tx + tw / 2 + 0.05, y0, zp + 3.15), "m_stone_concrete", (0.85, 0.85, 0.83), skip=("z0",))
         for zl in (zp + 0.7, zp + 1.7):
             g.box((tx - 1.2, -7.33, zl), (tx + 1.2, -7.3, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))
-    # ---- drying balconies on the far side, every other flat
+    # ---- drying balconies on the far side: every other flat (A); B: a balcony to every flat, on the deck floors only
     for i, z in enumerate(floors):
-        for j in range(0, nfl, 2):
-            s_ = 2.6 + j * 5.2 + (2.6 if i % 2 else 0.0)
+        if variant == "b" and z not in deck_floors:
+            continue
+        for j in (range(0, nfl, 2) if variant == "a" else range(nfl)):
+            s_ = 2.6 + j * 5.2 + (2.6 if (i % 2 and variant == "a") else 0.0)
             if s_ > LX - 2.0:
                 continue
             g.push(sh.frame(2, s_, z))
@@ -866,16 +871,52 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1):
             g.pop()
     # ---- the roof
     T.flat_roof(g, rng, x0, y0, x1, y1, zr, zp, sedum=False, gravel=0.6, coping=(0.62, 0.62, 0.6))
-    for (x, y) in ((-26.0 * sc, 2.0), (-8.0 * sc, 3.5), (8.0 * sc, 0.5), (27.0 * sc, 3.0)):
-        T.vent(g, x, y, zr + 0.05, rng, h=rng.uniform(0.5, 0.9), r=0.09)
-    for x in ((-12.0 * sc, 4.0 * sc, 22.0 * sc) if half > 20 else (-8.0, 6.0)):
-        aerial(g, x, 2.5, zr + 0.05, rng, h=3.2, n=4)
-    g.box((-4.0, 1.0, zr), (4.0, 4.5, zr + 2.4), "m_stone_concrete", (0.9, 0.9, 0.88), skip=("z0",))          # the tank room
+    if variant == "a":
+        for (x, y) in ((-26.0 * sc, 2.0), (-8.0 * sc, 3.5), (8.0 * sc, 0.5), (27.0 * sc, 3.0)):
+            T.vent(g, x, y, zr + 0.05, rng, h=rng.uniform(0.5, 0.9), r=0.09)
+        for x in ((-12.0 * sc, 4.0 * sc, 22.0 * sc) if half > 20 else (-8.0, 6.0)):
+            aerial(g, x, 2.5, zr + 0.05, rng, h=3.2, n=4)
+        g.box((-4.0, 1.0, zr), (4.0, 4.5, zr + 2.4), "m_stone_concrete", (0.9, 0.9, 0.88), skip=("z0",))          # the tank room
+    else:
+        # B: a long low plant housing along the back edge, louvred, and a row of chimneys of the district heating flues
+        plant_room(g, rng, -20.0, 2.6, 18.0, 5.4, zr, 1.7)
+        for x in (-25.0, 22.0, 25.0):
+            g.box((x - 0.4, 1.0, zr), (x + 0.4, 1.8, zr + 2.6), "m_brick_red", (0.6, 0.55, 0.52), skip=("z0",))
+            g.box((x - 0.45, 0.95, zr + 2.6), (x + 0.45, 1.85, zr + 2.7), "m_stone_concrete", (0.7, 0.7, 0.68))
+        for x in (-14.0, -2.0, 10.0):
+            aerial(g, x, -1.5, zr + 0.05, rng, h=2.6, n=3)
+        # the exposed stair tower at the west gable: a concrete cage with open landings and a lift shaft
+        sx0, sx1 = x0 - 2.1, x0
+        cage = pt.Shell(sx0, -2.4, sx1, 4.0, -0.5, zp + 2.4)
+        for z in floors:
+            cage.opening(3, 3.2, 4.2, z + 0.9, 1.25, reveal=0.25)
+            cage.opening(0, 1.05, 1.5, z, 2.2, reveal=0.25)
+        cage.build(g, ("m_stone_concrete", (0.8, 0.79, 0.76)), walls=(0, 2, 3), zsplit=floors, uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
+        for z in floors:                                             # the flights and landings showing through the openings
+            g.box((sx0 + 0.3, -2.1, z - 0.2), (sx1 - 0.2, 3.7, z), "m_stone_concrete", (0.7, 0.7, 0.68))
+            g.box((sx0 + 0.35, 0.8, z + 0.95), (sx0 + 0.37, 3.6, z + 1.0), "m_iron", mats.srgb("#3E5A4A"))
+            g.box((sx0 + 0.45, 3.0, z + 2.2), (sx0 + 0.75, 3.3, z + 2.3), "emit_sodium", (1.0, 1.0, 1.0))
+        g.box((sx0 - 0.05, -2.45, zp + 2.4), (sx1 + 0.05, 4.05, zp + 2.55), "m_stone_concrete", (0.75, 0.75, 0.73), skip=("z0",))
+        # the mural on the east gable: a grid of coloured enamel panels, an abstract of the town, faded
+        MUR = [mats.srgb(h) for h in ("#B8642E", "#C9A24A", "#3E6A8A", "#6E7A4A", "#D8CDB8", "#8A4A3A", "#2E3A44")]
+        g.push(sh.frame(1, 0.0, 0.0))
+        cw, ch = 1.3, 1.4
+        for cx in range(int((LY - 1.2) / cw)):
+            for cz in range(int((zr - z1 - 1.0) / ch)):
+                if rng.random() < 0.12:
+                    continue
+                c = vg.tint(rng.choice(MUR), rng, 0.06, 0.02)
+                xa_ = 0.6 + cx * cw
+                za_ = z1 + 0.5 + cz * ch
+                g.box((xa_ + 0.03, -0.04, za_ + 0.03), (xa_ + cw - 0.03, 0.0, za_ + ch - 0.03), "m_paint", c, skip=("y1",))
+        g.pop()
     # ---- the ground: a paved forecourt, bins, the passage
     T.paving(g, rng, x0, -7.45, x1, y0, "m_paving", z=0.015, col=(0.82, 0.82, 0.8))
     T.paving(g, rng, -2.7, y1, 2.7, 7.45, "m_paving", z=0.015, col=(0.82, 0.82, 0.8))
     for x in (-half + 3.2, -half + 3.9, half - 4.6, half - 3.9, half - 3.2):
         g.lathe([(0.3, 0.0), (0.33, 1.05), (0.35, 1.08), (0.0, 1.12)], 10, "m_zinc", vg.tint(GALV, rng, 0.12, 0.0), center=(x, -6.8, 0.0))   # the big communal bins
+    if variant == "b":
+        g.anchor("door_b", (x0 - 1.0, -2.9, zf))
     g.anchor("door", (towers[0], -7.6, zf))
     if len(towers) > 1:
         g.anchor("door_b", (towers[1], -7.6, zf))
@@ -2681,3 +2722,64 @@ def plant_room(g, rng, x0, y0, x1, y1, z, h, roof_edge=None):
             for k in range(int(L / 2.4) + 1):
                 p = a + (b - a) * min(1.0, k * 2.4 / L)
                 g.beam((p[0], p[1], ez - 0.05), (p[0], p[1], ez + 1.12), 0.05, 0.05, "m_zinc", (0.5, 0.48, 0.42), up=(1, 0, 0))
+
+
+
+def build_slab_b(seed=1962):
+    """flats_1960_slab_b: another estate's slab, same footprint, height and people as A: warm buff panels with dark
+    spandrels, maisonettes on access decks every second floor, one lift tower off-centre, an exposed stair tower at the
+    west gable, a faded enamel mural on the east gable, a long plant housing and flues on the roof."""
+    return build_slab(seed, half=29.1, n=9, towers=(13.0,), deck_every=2, variant="b")
+
+
+def build_tower_2005_b(seed=2006):
+    """tower_2005_b: the second residential tower of the 2000s, same footprint, height class and people as A. A charcoal
+    spandrel grid with a tight vertical glazing rhythm and open corner balconies, a two-storey glazed lobby, the top three
+    floors set back behind a terrace, and a crown of vertical aluminium fins screening the plant: no box, no blade."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    R = 9.9
+    zf, hl, hu = 0.15, 5.6, 3.0
+    CHAR = mats.srgb("#3A3C3E")
+    st = dict(zones=_zones_tower(0, "glass", cw=4.4), band=("m_alu", CHAR), white=CHAR, soffit=(0.42, 0.43, 0.44), soffit_slot="m_alu", frame=(0.28, 0.29, 0.3),
+              mull=1.1, lit=0.22, life=0.3, planters=False, slab=0.62)
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    low = [(zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res") for i in range(0, 25)]
+    _rect_faces(g, P, A, rng, -R, -R, R, R, low, st, corner="loggia")
+    Rt = R - 2.2
+    top = [(zs(i), hu, "res") for i in range(25, 28)]
+    _rect_faces(g, P, A, rng, -Rt, -Rt, Rt, Rt, top, dict(st, life=0.0), corner="pier", li0=25)
+    z25, zt = zs(25), zs(28)
+    # the terrace round the set-back floors: paving, a glass balustrade on the edge, tables
+    for (x0_, y0_, x1_, y1_) in ((-R, -R, R, -Rt), (-R, Rt, R, R), (-R, -Rt, -Rt, Rt), (Rt, -Rt, R, Rt)):
+        g.box((x0_ + 0.05, y0_ + 0.05, z25 - 0.04), (x1_ - 0.05, y1_ - 0.05, z25 + 0.02), "m_paving", (0.8, 0.8, 0.78), skip=("z0",), uvoff=(rng.uniform(0, 2), 0))
+    for (a_, b_) in (((-R + 0.1, -R + 0.1), (R - 0.1, -R + 0.1)), ((R - 0.1, -R + 0.1), (R - 0.1, R - 0.1)), ((R - 0.1, R - 0.1), (-R + 0.1, R - 0.1)), ((-R + 0.1, R - 0.1), (-R + 0.1, -R + 0.1))):
+        g.add([(a_[0], a_[1], z25 + 0.1), (b_[0], b_[1], z25 + 0.1), (b_[0], b_[1], z25 + 1.1), (a_[0], a_[1], z25 + 1.1)], [(0, 1, 2, 3), (3, 2, 1, 0)], "glass_window")
+        g.beam((a_[0], a_[1], z25 + 1.12), (b_[0], b_[1], z25 + 1.12), 0.05, 0.04, "m_zinc", GALV, up=Z)
+    for (x, y) in ((-6.0, -R + 1.1), (5.0, -R + 1.1), (R - 1.1, 3.0)):
+        table_light(g, x, y, rng, n=2, z=z25 + 0.04, r=0.3)
+    T.parasol(g, -6.0, -R + 1.1, z25 + 0.04, rng, r=0.9)
+    # the crown: a roof over the top floor, and vertical fins round the plant above it
+    T.flat_roof(g, rng, -Rt, -Rt, Rt, Rt, zt, zt + 0.6, sedum=False, gravel=0.5, coping=(0.3, 0.31, 0.32))
+    plant_room(g, rng, -4.0, -3.0, 4.0, 4.0, zt, 2.6)
+    zc = zt + 4.2
+    FIN = (0.72, 0.73, 0.74)
+    for (a_, b_) in (((-Rt, -Rt), (Rt, -Rt)), ((Rt, -Rt), (Rt, Rt)), ((Rt, Rt), (-Rt, Rt)), ((-Rt, Rt), (-Rt, -Rt))):
+        a3, b3 = np.array(a_, float), np.array(b_, float)
+        L = float(np.linalg.norm(b3 - a3))
+        t = (b3 - a3) / L
+        nrm = np.array([t[1], -t[0]])
+        for k in range(int(L / 0.75) + 1):
+            p = a3 + t * min(L, k * 0.75)
+            q0, q1 = p - nrm * 0.05, p + nrm * 0.4
+            g.add([(q0[0], q0[1], zt + 0.6), (q1[0], q1[1], zt + 0.6), (q1[0], q1[1], zc), (q0[0], q0[1], zc)], [(0, 1, 2, 3), (3, 2, 1, 0)], "m_alu", FIN)
+        g.beam((a3[0], a3[1], zc), (b3[0], b3[1], zc), 0.45, 0.25, "m_alu", (0.6, 0.61, 0.62), up=Z)
+    T.paving(g, rng, -11.45, -11.45, 11.45, -R, "m_paving", z=0.015, col=(0.88, 0.86, 0.83))
+    T.bench(g, 5.0, -10.9, 0.0, rng)
+    for k in range(3):
+        T.bike_stand(g, -7.0 + k * 1.8, -10.9, 0.0)
+    T.bike(g, -7.0, -10.75, rng.uniform(-3, 3), rng, lean=-6.0)
+    g.anchor("door", (0.0, -R - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.3}

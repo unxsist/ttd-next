@@ -66,6 +66,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	bTipWant = false;
 	bTextSeen = false;
 	Marks.Reset();
+	MarksSeen.Reset();
 	LiveRequests.Reset();
 	PrevFocusables = MoveTemp(Focusables);
 	Focusables.Reset();

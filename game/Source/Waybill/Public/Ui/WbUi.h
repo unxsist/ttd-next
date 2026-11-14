@@ -630,7 +630,20 @@ bool bCanSave = false;              // the game can write and read a saved game
 	bool TipVisible() const { return bTipVisible; }
 	/** Where named controls were drawn this frame (every button by its label, and a few rows): scripts point at them by name. */
 	TMap<FString, FWbRect> Marks;
-	void Mark(const FString& Name, const FWbRect& R) { Marks.Add(Name, R); }
+	// Scripts: where each named control is, how much of it shows (within the clip it is drawn in and the screen),
+	// and the surface it belongs to (a click lands on the topmost surface under the pointer).
+	struct FMarkSeen { FWbRect Shown; uint32 Surface = 0; };
+	TMap<FString, FMarkSeen> MarksSeen;
+	void Mark(const FString& Name, const FWbRect& R)
+	{
+		Marks.Add(Name, R);
+		FWbRect Clip;
+		FWbRect Shown = R.Clipped(FWbRect(0.0f, 0.0f, W, H));
+		if (D.CurrentClip(Clip)) { Shown = Shown.Clipped(Clip); }
+		MarksSeen.Add(Name, FMarkSeen{ Shown, CurSurface });
+	}
+	/** The topmost surface of the frame last drawn under a point (0: none). */
+	uint32 SurfaceAt(const FVector2f& P) const { for (int32 i = Surfaces.Num() - 1; i >= 0; --i) { if (Surfaces[i].R.Contains(P)) { return Surfaces[i].Id; } } return 0; }
 	bool WhyOpen() const { return Why.bOn; }
 	int32 NumToasts() const { return Toasts.Num(); }
 	bool LabelShown(uint32 ThingId) const { for (const FLabelHit& Hit : LabelHits) { if (Hit.Thing == ThingId) { return true; } } return false; }

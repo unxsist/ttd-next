@@ -1005,8 +1005,33 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 				// underscores for spaces; "buy"; "stock:<vehicle id>"; "line name")
 				const FString Raw = Arg.Mid(3), Name = Raw.Replace(TEXT("_"), TEXT(" "));
 				const FWbRect* R = Ui->Marks.Find(Raw);
-				if (!R) { R = Ui->Marks.Find(Name); }
-				if (R) { XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f); }
+				const FWbUi::FMarkSeen* Seen = Ui->MarksSeen.Find(Raw);
+				if (!R) { R = Ui->Marks.Find(Name); Seen = Ui->MarksSeen.Find(Name); }
+				if (R)
+				{
+					XMouse = FVector2f(R->X + R->W * 0.5f, R->Y + R->H * 0.5f);
+					// A control the player could not click is a failed check, not a silent miss: one scrolled or cut off
+					// the page (less than a quarter of it shows), or one under another pane where the pointer would be.
+					// A control partly cut off is aimed at the middle of the part that shows.
+					FString Why;
+					if (Seen)
+					{
+						const float Area = R->W * R->H, ShownArea = Seen->Shown.W * Seen->Shown.H;
+						if (Area > 0.0f && ShownArea < Area * 0.25f) { Why = TEXT("is off the page (scrolled or cut off)"); }
+						else
+						{
+							if (ShownArea < Area) { XMouse = FVector2f(Seen->Shown.X + Seen->Shown.W * 0.5f, Seen->Shown.Y + Seen->Shown.H * 0.5f); }
+							const uint32 Top = Ui->SurfaceAt(XMouse);
+							if (Seen->Surface != 0 && Top != Seen->Surface) { Why = TEXT("is covered by another pane"); }
+						}
+					}
+					if (!Why.IsEmpty())
+					{
+						UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: the control '%s' %s"), *Name, *Why);
+						ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: the control '%s' %s"), ScriptLine, *Name, *Why));
+						++ExpectFailed;
+					}
+				}
 				else { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no control named '%s' on screen"), *Name); ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: no control named '%s' on screen"), ScriptLine, *Name)); ++ExpectFailed; }
 			}
 			else if (Arg.StartsWith(TEXT("win:")) && A.Num() > 3)

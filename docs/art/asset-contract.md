@@ -638,3 +638,23 @@ car's length. Built to the guideway's section above.
 | Lamps | `light_head_l`, `light_head_r` (white) and `light_tail_l`, `light_tail_r` (red) in the nose of both end cars; slots `emit_head`, `emit_tail`, `emit_cabin` (the saloon's lighting, seen through the glass) |
 | Coupling | planes at y = +-length / 2, as for trains; the gangway bellows of two cars meet there |
 
+### `guideway_station_a` as built (structures artist, 2026-11-14)
+
+- **Frame:** the line along Y, x = 0 the guideway's axis, z = 0 the running surface at the middle of the 96 m;
+  the ground at z = -9.0 (`ground_z` in the sidecar, with `running_height_m`); the concourse and its forecourt at
+  the -Y end. Category `building`, footprint 3 x 12 tiles, `ground = False`, 17.2 m from the ground to the canopy.
+- **The guideway is not in the mesh.** Lay six `guideway_beam_16m_bare` (y = -40 .. +40) and the pylons
+  (y = -48, -32 .. +48) through it. The station's own columns stand at y = +/-8, +/-24, +/-40 at x = +/-3.9 .. 4.8,
+  and nothing of it is nearer the axis than 1.94 m, except the platform nosing: 1.80 m at z = 0.88 .. 1.00.
+  `track_openings` gives the two boxes; the canopy's ribs are 7.1 m above the running surface at the crown.
+- **Platforms:** two side platforms, top at z = +1.00, y = -45 .. +45, with half-height glass edge screens and a
+  gate (1.9 m clear) at each of the six doors of a three-car set standing centred (`platform.gates_y`;
+  anchors `gate_l_0..5`, `gate_r_0..5`). A four-car set would overhang the platforms and miss the gates.
+- **Slots new with this asset:** `m_stone_concrete` (fair-faced concrete; ashlar class), `m_paving_2050`,
+  `m_timber_boards`, `foliage_roofgarden` (a textured, flowering roof surface: no sway), `m_solar` (photovoltaic
+  glass, opaque), `m_steel`, `m_cloth`, `emit_led`, `emit_screen`, and **`glass_clear`: glass people see through**
+  (edge screens, balustrades, lift shafts, shelter, shop fronts, the canopy's crown). It is exported as alpha blend
+  (0.28) and needs a translucent material; rendered opaque, the platforms stand behind black walls.
+- Anchors for life: `door_concourse_l/r`, `stair_foot_l/r`, `lift_l/r`, `platform_l/r`, `cafe`, `bike_racks`,
+  `shuttle_bay`, `light_a/b`.
+

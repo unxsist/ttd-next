@@ -4,6 +4,50 @@ Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on
 (`art/blender/railstruct/rs.py`); `build_all.py` rebuilds and exports all of it, `family.py` then loads the exported
 `.glb` files with their sidecars and weathering masks and renders the review scenes.
 
+## The 2050 station, night of 13 to 14 November: `guideway_station_a`
+
+One pass, for the 1905 / 2050 film. A regional station of 2050 on the maglev line at the edge of the old town,
+fifteen years in use (`art/blender/railstruct/guideway.py`; contract: "The 2050 proof kit" and "`guideway_station_a`
+as built"). Built to the track artist's guideway (deck 2.80 m, pylons every 16 m) and the rolling stock artist's
+train (floor at +1.00, 3.44 m wide, six doors a side). The images are the exported `.glb` with its mask and the
+shared weathering previewed, on photographed ground. **The guideway and the train in them are plain stand-ins**
+built to those numbers: the real ones had not been exported when these were rendered.
+
+![from the game camera](site_maglev_01_game.jpg)
+![the concourse and forecourt](site_maglev_02_front.jpg)
+![on the platform](site_maglev_03_platform.jpg)
+![the roof garden, the lift and the stairs](site_maglev_04_roof.jpg)
+![the cafe and the bicycle racks](site_maglev_06_cafe.jpg)
+![from the side: the gates stand at the train's doors](site_maglev_05_side.jpg)
+
+What it is: two side platforms on their own concrete columns either side of the guideway; a canopy of glulam ribs
+on steel struts under photovoltaic glass with a clear strip over the track; glass edge screens with a gate at each
+of the train's doors; a stair and a glass lift on each side; two timber pavilions under the platforms with flowering
+roof gardens; a forecourt with bicycle racks and what is left at them, a shuttle bay and shelter, a cafe's tables
+under a faded parasol, steel planters, lamp masts and bins. No words anywhere: the displays carry amber bars, the
+route board lines and dots.
+
+What says fifteen years: gum and dirt in the floor slabs (their photograph), the floor polished pale along the
+walking line and at the gates and dark along the back; a warning strip faded with tiles since replaced; a display
+with dead rows, a gate light and a length of lighting that have failed; photovoltaic modules dusty in drifts and one
+in thirty replaced by a bluer one; concrete green at the foot of the columns and on north faces; boarding silvered;
+fallen leaves in the corners; rust at the feet of the steel.
+
+**Not good enough yet (one pass, not a second):**
+- It is tidy. The wear is mostly tints and the engine's weathering; there is no graffiti, no sticker, no taped-up
+  notice, no broken pane, no puddle, and nobody in it. From the game camera it is a clean dark roof on a clean deck.
+- The canopy is one plain vault with an abrupt cut end and no fascia; the glulam is the library's grey boards
+  tinted warm, not laminated timber.
+- The pavilions are boxes: boarding on two sides, glass on two, a counter and benches inside. No signs, awnings or
+  shop fittings worth the name.
+- Roof garden: a meadow photograph with clumps of leaves on it. It reads as green roof from the game camera and as
+  a lawn with pompoms close to.
+- Stairs but no escalators; the stairs are open to the weather beyond the canopy's edge.
+- Everything of glass depends on the engine giving slot `glass_clear` a translucent material.
+- My concrete is my own swatch; the guideway's is the track artist's. They have not been seen side by side.
+- The mask is coarse (4.8 px/m for a 96 m asset), and `coplanar_faces` lists 5.3 m2 of hidden contact faces.
+- A four-car train (101.6 m) does not fit its 90 m platforms or its gates.
+
 ## Third pass, 2026-11-13 evening: structures that fit their sites
 
 The structures were well made and did not fit their sites: a tall viaduct laid across a pond six metres under its

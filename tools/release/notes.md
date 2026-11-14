@@ -17,6 +17,8 @@
 1. Download `{{ZIP}}` ({{SIZE}}) and unzip the whole folder.
 2. Double-click `Waybill.exe`; choose **New game** on the main menu.
 
+**You need** Windows 10 or 11 (64-bit), DirectX 12 and a graphics card with at least 12 GB of video memory: on Marlvale the game uses about 10 GB.
+
 The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
 
 ## Keys

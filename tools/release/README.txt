@@ -16,8 +16,9 @@ HOW TO RUN
   Windows may refuse the file outright; there is no way round that from our side yet.
 
 WHAT YOU NEED
-  Windows 10 or 11, 64-bit, DirectX 12, a recent dedicated graphics card (built on a
-  Radeon RX 9070 XT). Speakers: the game has sound now.
+  Windows 10 or 11, 64-bit, DirectX 12, a recent dedicated graphics card with at least
+  12 GB of video memory: on Marlvale the game uses about 10 GB (built and measured on a
+  Radeon RX 9070 XT with 16 GB). Speakers: the game has sound now.
 
 A FIRST LINE
   1. Press 2 (Station) and drag a platform beside Madderbridge, the market town.

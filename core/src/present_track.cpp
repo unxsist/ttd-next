@@ -135,6 +135,138 @@ u64 shape_hash_of(const std::vector<RailSample>& samples) {
     return h.finish();
 }
 
+// ---- The guideway's ramps -----------------------------------------------------------
+// The simulation keeps a guideway's levels in whole metres per node, so a steady climb is a run of
+// 1 m steps (docs/core/api.md 17.8). The screen and the trains see it as one straight slope: the
+// line through the middles of the steps of a climb (steps of one way within kRampGapM of each
+// other), easing onto and off its level runs over half a step's spacing (kRampDefaultM for a
+// lone step). Worked out from the map alone, a little way each side, so that the beams, the
+// pylons and every train's pose agree wherever their own stretch of line begins.
+constexpr double kRampGapM = 64.0;
+constexpr double kRampDefaultM = 32.0; // a lone 1 m step: a slope of 1 in 32
+constexpr int kRampWalk = 32;          // pieces walked each way
+
+struct RampPiece {
+    PieceRef r;
+    double x0, len;   // along the window, metres
+    double z0, z1;    // its node levels
+    bool station;
+};
+
+// The window of plain guideway round `r` (in r's direction), and r's place in it.
+void ramp_window(const Map& m, PieceRef r, std::vector<RampPiece>& out, std::size_t& at, bool& open_back, bool& open_ahead) {
+    std::vector<PieceRef> back;
+    PieceRef cur = ref_reverse(r);
+    open_back = true;
+    for (int k = 0; k < kRampWalk; ++k) {
+        PieceRef nx = 0;
+        if (!plain_next(m, cur, nx)) {
+            open_back = false;
+            break;
+        }
+        back.push_back(ref_reverse(nx));
+        cur = nx;
+    }
+    std::vector<PieceRef> seq(back.rbegin(), back.rend());
+    at = seq.size();
+    seq.push_back(r);
+    cur = r;
+    open_ahead = true;
+    for (int k = 0; k < kRampWalk; ++k) {
+        PieceRef nx = 0;
+        if (!plain_next(m, cur, nx)) {
+            open_ahead = false;
+            break;
+        }
+        seq.push_back(nx);
+        cur = nx;
+    }
+    out.clear();
+    double x = 0.0;
+    for (const PieceRef p : seq) {
+        const Vec2 a = node_pos(m, p, ref_entry_edge(p));
+        const Vec2 b = node_pos(m, p, ref_exit_edge(p));
+        const double len = std::hypot(b.x - a.x, b.y - a.y);
+        out.push_back(RampPiece{p, x, len, ref_entry_mm(m, p) / 1000.0, ref_exit_mm(m, p) / 1000.0, m.tile_at(ref_tile(p)).station != 0});
+        x += len;
+    }
+}
+
+// The smoothed heights at `count` places `u[k]` metres into guideway piece `r` (`on[k]` false where
+// a place is not on a ramp). False when none is.
+bool guide_ramp_z(const Map& m, PieceRef r, const double* u, int count, double* z, bool* on) {
+    if (ref_layer(r) != kLayerGuide) return false;
+    std::vector<RampPiece> w;
+    std::size_t at = 0;
+    bool open_back = false, open_ahead = false;
+    ramp_window(m, r, w, at, open_back, open_ahead);
+    struct Step {
+        double mid, zmid;
+        int sign;
+    };
+    std::vector<Step> st;
+    for (const RampPiece& p : w)
+        if (p.z0 != p.z1) st.push_back(Step{p.x0 + p.len / 2.0, (p.z0 + p.z1) / 2.0, p.z1 > p.z0 ? 1 : -1});
+    for (int k = 0; k < count; ++k) on[k] = false;
+    if (st.empty()) return false;
+    const double end = w.back().x0 + w.back().len;
+    // The room a ramp has from a step's middle, back (dir -1) or ahead (+1): to the next station piece,
+    // to a junction or the line's end, and half way to a step it does not share a climb with.
+    const auto room = [&](std::size_t si, int dir) {
+        double lim = 1e9;
+        const double mid = st[si].mid;
+        for (const RampPiece& p : w) {
+            if (!p.station) continue;
+            if (dir > 0 && p.x0 >= mid) lim = std::min(lim, p.x0 - mid);
+            if (dir < 0 && p.x0 + p.len <= mid) lim = std::min(lim, mid - (p.x0 + p.len));
+        }
+        if (dir > 0 && !open_ahead) lim = std::min(lim, end - mid);
+        if (dir < 0 && !open_back) lim = std::min(lim, mid);
+        if (dir > 0 && si + 1 < st.size()) lim = std::min(lim, (st[si + 1].mid - mid) / 2.0);
+        if (dir < 0 && si > 0) lim = std::min(lim, (mid - st[si - 1].mid) / 2.0);
+        return lim;
+    };
+    const auto climb = [&](std::size_t a, std::size_t b) { return st[a].sign == st[b].sign && st[b].mid - st[a].mid <= kRampGapM; };
+    // The grade at a climb's end step: from its neighbour in the climb, else a lone step's.
+    const auto spacing = [&](std::size_t si, int dir) { // dir: the side the ramp runs to
+        if (dir > 0 && si > 0 && climb(si - 1, si)) return st[si].mid - st[si - 1].mid;
+        if (dir < 0 && si + 1 < st.size() && climb(si, si + 1)) return st[si + 1].mid - st[si].mid;
+        return kRampDefaultM;
+    };
+    const auto one = [&](double x, double& out) {
+        std::size_t b = 0;
+        while (b < st.size() && st[b].mid <= x) ++b; // st[b]: the first step ahead
+        if (b > 0 && b < st.size() && climb(b - 1, b)) { // between two steps of a climb: the straight line
+            const Step& s0 = st[b - 1];
+            const Step& s1 = st[b];
+            out = s0.zmid + (s1.zmid - s0.zmid) * (x - s0.mid) / (s1.mid - s0.mid);
+            return true;
+        }
+        if (b > 0) { // after a climb's last step: onto the level
+            const std::size_t a = b - 1;
+            const double ext = std::min(spacing(a, 1) / 2.0, room(a, 1));
+            if (ext > 0.0 && x <= st[a].mid + ext) {
+                out = st[a].zmid + st[a].sign * 0.5 * (x - st[a].mid) / ext;
+                return true;
+            }
+        }
+        if (b < st.size()) { // before a climb's first step: off the level
+            const double ext = std::min(spacing(b, -1) / 2.0, room(b, -1));
+            if (ext > 0.0 && x >= st[b].mid - ext) {
+                out = st[b].zmid - st[b].sign * 0.5 * (st[b].mid - x) / ext;
+                return true;
+            }
+        }
+        return false;
+    };
+    bool any = false;
+    for (int k = 0; k < count; ++k) {
+        on[k] = one(w[at].x0 + u[k], z[k]);
+        any = any || on[k];
+    }
+    return any;
+}
+
 } // namespace track_geom_impl
 
 double kink_tangent_m(i32 spacing_mm) {
@@ -179,6 +311,17 @@ void RouteCurve::build(const Map& map, const PathStep* steps, std::size_t count)
         const double gradient = (p.z1 - p.z0) / len;
         p.m0 = end_gradient(map, r, ref_entry_edge(r), gradient);
         p.m1 = end_gradient(map, r, ref_exit_edge(r), gradient);
+        if (ref_layer(r) == kLayerGuide) { // its smoothed ramp (the same wherever a line or a train sees it)
+            double u[5], zr[5];
+            bool on[5];
+            for (int k = 0; k < 5; ++k) u[k] = len * k / 4.0;
+            p.ramp = guide_ramp_z(map, r, u, 5, zr, on);
+            for (int k = 0; k < 5; ++k) {
+                const double tt = k / 4.0; // off a ramp: the cubic through the node levels, as below
+                const double h0 = (2.0 * tt - 3.0) * tt * tt + 1.0;
+                p.rz[k] = on[k] ? zr[k] : h0 * p.z0 + (1.0 - h0) * p.z1;
+            }
+        }
         // On a big curve?
         i32 pos = 0;
         const i32 ci = map.curve_index.empty() ? -1 : curve_at(map, r, &pos);
@@ -323,12 +466,17 @@ void RouteCurve::eval(double s, RailSample& out) const {
     out.piece = ref_key(ref_[i]);
     out.layer = static_cast<u8>(ref_layer(ref_[i]));
 
-    // Height along the piece: a cubic through the two node levels.
+    // Height along the piece: a cubic through the two node levels (a guideway on a ramp: its line).
     const Profile& p = prof_[i];
     const double tt = clamp_of(u / base_[i], 0.0, 1.0);
     double z = p.z0;
     double dzds = 0.0;
-    if (p.z0 != p.z1) {
+    if (p.ramp) {
+        const int k = min_of(3, static_cast<int>(tt * 4.0));
+        const double f = tt * 4.0 - k;
+        z = p.rz[k] + (p.rz[k + 1] - p.rz[k]) * f;
+        dzds = (p.rz[k + 1] - p.rz[k]) / (base_[i] / 4.0);
+    } else if (p.z0 != p.z1) {
         const double h0 = (2.0 * tt - 3.0) * tt * tt + 1.0;
         const double g0 = ((tt - 2.0) * tt + 1.0) * tt;
         const double g1 = (tt - 1.0) * tt * tt;
@@ -403,7 +551,7 @@ bool RouteCurve::on_curve_or_grade(double s) const {
     const std::size_t count = base_.size();
     if (count == 0) return false;
     const std::size_t i = step_at(s);
-    if (prof_[i].z0 != prof_[i].z1 || on_arc_[i].arc >= 0) return true;
+    if (prof_[i].z0 != prof_[i].z1 || prof_[i].ramp || on_arc_[i].arc >= 0) return true;
     const std::size_t j0 = i > 4 ? i - 4 : 1;
     for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j)
         if (t_[j] > 0.0 && s > s_[j] - t_[j] && s < s_[j] + t_[j]) return true;
@@ -650,6 +798,12 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
         GuidePylon py;
         py.top = Vec3{(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (ref_node_mm(map, r, ref_entry_edge(r)) + ref_node_mm(map, r, ref_exit_edge(r))) / 2000.0};
         py.ground = map.tile_low(map.tile_x(ti), map.tile_y(ti));
+        { // on a ramp: under the beam's line
+            const double mid = std::hypot(b.x - a.x, b.y - a.y) / 2.0;
+            double zr = 0.0;
+            bool on = false;
+            if (guide_ramp_z(map, r, &mid, 1, &zr, &on)) py.top.z = zr;
+        }
         py.yaw = std::atan2(b.y - a.y, b.x - a.x);
         py.x = map.tile_x(ti);
         py.y = map.tile_y(ti);

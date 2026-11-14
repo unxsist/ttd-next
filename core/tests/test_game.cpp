@@ -9,6 +9,7 @@
 #include "wb/balance.h"
 #include "wb/tool.h"
 #include "wb/present/why.h"
+#include "wb/present/track_geom.h"
 
 using namespace wb;
 
@@ -2088,6 +2089,50 @@ WB_TEST(a_guideway_holds_its_level_over_gentle_ground) {
     std::printf("  up onto 10 m of high ground: %d rises, %d falls, %d to %d m\n", rises, downs, items.empty() ? 0 : items.front().level, items.empty() ? 0 : items.back().level);
     WB_EXPECT(downs == 0 && rises >= 8);
     build(g, climb, "the climb");
+    // On screen and for the trains it is one straight slope (the 1 m steps smoothed), the same
+    // whether the whole line or only a train's short stretch of it is seen.
+    {
+        std::vector<PathStep> chain;
+        PathStep st;
+        st.ref = make_ref(w.map.tile_index(items[0].x, items[0].y), kLayerGuide, static_cast<Piece>(items[0].piece), 0);
+        RefList first; // (successors adds to the list it is given)
+        successors(w.map, st.ref, first);
+        if (first.n == 0) st.ref = ref_reverse(st.ref);
+        chain.push_back(st);
+        for (std::size_t k = 1; k < items.size(); ++k) {
+            RefList nx;
+            successors(w.map, chain.back().ref, nx);
+            if (nx.n != 1) break;
+            st.ref = nx.v[0];
+            chain.push_back(st);
+        }
+        WB_EXPECT(chain.size() + 2 >= items.size());
+        present::RouteCurve all;
+        all.build(w.map, chain.data(), chain.size());
+        double worst = 0.0, steepest = 0.0, fall = 0.0;
+        for (std::size_t i = 4; i + 4 < chain.size(); ++i) {
+            present::RouteCurve part; // a train's own stretch: five pieces round this one
+            part.build(w.map, chain.data() + (i - 2), 5);
+            for (const double f : {0.1, 0.5, 0.9}) {
+                present::RailSample a, b;
+                all.eval(all.logical_start(i) + f * all.base_len(i), a);
+                part.eval(part.logical_start(2) + f * part.base_len(2), b);
+                worst = std::max(worst, std::abs(a.pos.z - b.pos.z));
+            }
+            for (int q = 0; q < 8; ++q) { // the grade along it, every metre
+                present::RailSample p0, p1;
+                all.eval(all.logical_start(i) + q * all.base_len(i) / 8.0, p0);
+                all.eval(all.logical_start(i) + (q + 1) * all.base_len(i) / 8.0, p1);
+                const double grade = (p1.pos.z - p0.pos.z) / (all.base_len(i) / 8.0);
+                steepest = std::max(steepest, std::abs(grade));
+                fall = std::max(fall, -grade);
+            }
+        }
+        std::printf("  the climb as drawn: a short stretch differs by %.4f m at most; steepest grade %.3f, never falling (%.3f)\n", worst, steepest, fall);
+        WB_EXPECT(worst < 1e-6);
+        WB_EXPECT(steepest < 0.07); // a slope (here 1 in 16 at its steepest), not 1 m steps eased over a tile (1 in 5 at their middle)
+        WB_EXPECT(fall < 1e-9);
+    }
     // A station on the climb: refused, saying the guideway is not level there.
     i32 cx = -1;
     for (const TrackItem& it : items)

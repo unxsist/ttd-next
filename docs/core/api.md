@@ -1686,6 +1686,15 @@ ground track.
 
 **Drawing it** (`present::TrackGeometry`):
 - The centre lines of `kLayerGuide` pieces (`ref_layer` of a line's pieces) are the beams.
+- **Ramps.** The simulation keeps a guideway's levels in whole metres, so a climb is a run of 1 m
+  steps. The screen and the trains see one straight slope: the line through the middles of a
+  climb's steps (steps of one way within 64 m of each other), easing onto and off its level runs
+  over half a step's spacing (a lone step: a slope of 1 in 32), never onto a station's platform
+  or past a junction or the line's end. `RouteCurve` works it out from the map alone, 32 pieces
+  each way, so the centre line's samples, `GuidePylon::top` and `pose_train` agree to the
+  millimetre wherever their own stretch of line begins (test
+  `a_guideway_holds_its_level_over_gentle_ground`). Presentation only: the simulation's levels,
+  clearances and lengths are unchanged.
 - `TrackGeometry::pylons` holds one `GuidePylon` per pylon: `top` (the running surface over it;
   the pylon's head is 1.94 m below), `ground` (the foot), `yaw` (the line's direction) and its
   tile. On a big curve, `top` is on the drawn arc, not the piece's chord.

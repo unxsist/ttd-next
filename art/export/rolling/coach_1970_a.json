@@ -1,0 +1,417 @@
+{
+ "id": "coach_1970_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 23.0,
+ "bounds": {
+  "min": [
+   -1.4681,
+   -11.48,
+   0.163
+  ],
+  "max": [
+   1.4681,
+   11.48,
+   3.935
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "coach_1970_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -8.0,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "coach_1970_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.457
+     ],
+     "radius": 0.457
+    },
+    {
+     "mesh": "coach_1970_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.457
+     ],
+     "radius": 0.457
+    }
+   ]
+  },
+  {
+   "mesh": "coach_1970_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    8.0,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "coach_1970_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.457
+     ],
+     "radius": 0.457
+    },
+    {
+     "mesh": "coach_1970_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.457
+     ],
+     "radius": 0.457
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -11.5,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   11.5,
+   1.05
+  ],
+  "door_l_1": [
+   -1.4,
+   -10.42,
+   1.1
+  ],
+  "door_r_1": [
+   1.4,
+   -10.42,
+   1.1
+  ],
+  "door_l_2": [
+   -1.4,
+   10.42,
+   1.1
+  ],
+  "door_r_2": [
+   1.4,
+   10.42,
+   1.1
+  ],
+  "soot_roof_a": [
+   0.0,
+   -5.55,
+   4.16
+  ],
+  "soot_roof_b": [
+   0.0,
+   5.55,
+   4.16
+  ]
+ },
+ "tris": 76602,
+ "materials": [
+  "m_paint_rail_blue",
+  "m_paint_coach_grey",
+  "m_paint_roof_grey",
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "glass_window",
+  "glass_saloon",
+  "nosnow_lining_pale",
+  "nosnow_steel",
+  "nosnow_floor_dark",
+  "nosnow_seat",
+  "nosnow_skin",
+  "nosnow_cloth"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 4476076,
+ "problems": [],
+ "notes": "Corridor coach, second class (1970). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 23.0,
+ "tris_all_parts_drawn": 144202,
+ "material_params": {
+  "m_paint_rail_blue": {
+   "base_color_linear": [
+    0.0176,
+    0.0482,
+    0.1119
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_coach_grey": {
+   "base_color_linear": [
+    0.4233,
+    0.4452,
+    0.4342
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.0762,
+    0.0802,
+    0.0802
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "glass_saloon": {
+   "base_color_linear": [
+    1.0,
+    0.7305,
+    0.4342
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_lining_pale": {
+   "base_color_linear": [
+    0.5149,
+    0.491,
+    0.4452
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_skin": {
+   "base_color_linear": [
+    0.5029,
+    0.305,
+    0.2016
+   ],
+   "roughness": 0.65,
+   "metallic": 0.0
+  },
+  "nosnow_cloth": {
+   "base_color_linear": [
+    0.0252,
+    0.0212,
+    0.0194
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -9.3,
+   "radius": 0.457,
+   "on": "coach_1970_a_bogie",
+   "mesh": "coach_1970_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -6.7,
+   "radius": 0.457,
+   "on": "coach_1970_a_bogie",
+   "mesh": "coach_1970_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 6.7,
+   "radius": 0.457,
+   "on": "coach_1970_a_bogie",
+   "mesh": "coach_1970_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 9.3,
+   "radius": 0.457,
+   "on": "coach_1970_a_bogie",
+   "mesh": "coach_1970_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -8.0,
+   "mesh": "coach_1970_a_bogie",
+   "wheelbase": 2.6
+  },
+  {
+   "y": 8.0,
+   "mesh": "coach_1970_a_bogie",
+   "wheelbase": 2.6
+  }
+ ],
+ "rigid_span": 16.0,
+ "era": 1970,
+ "years_on_sale": [
+  1966,
+  2000
+ ],
+ "class_name": "Corridor coach, second class",
+ "lit_glass": {
+  "glass_saloon": {
+   "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
+   "glow": 2.5
+  }
+ },
+ "age": 0.55,
+ "surfaces": {
+  "m_paint_rail_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_coach_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_roof_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "coach_1970_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 60.3,
+  "coverage": 0.756,
+  "area_m2": 872.74,
+  "borrowed_faces": 1424,
+  "seconds": 23.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.354,
+   0.05,
+   0.15,
+   0.21
+  ]
+ }
+}

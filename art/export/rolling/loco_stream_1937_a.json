@@ -1,0 +1,635 @@
+{
+ "id": "loco_stream_1937_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 13.4,
+ "bounds": {
+  "min": [
+   -1.42,
+   -6.67,
+   0.0987
+  ],
+  "max": [
+   1.42,
+   6.72,
+   4.045
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_stream_1937_a_driver_1",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -1.6000000000000005,
+    1.015
+   ],
+   "radius": 1.015,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_stream_1937_a_driver_2",
+   "kind": "wheelset",
+   "at": [
+    0,
+    0.5300000000000002,
+    1.015
+   ],
+   "radius": 1.015,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_stream_1937_a_driver_3",
+   "kind": "wheelset",
+   "at": [
+    0,
+    2.6599999999999993,
+    1.015
+   ],
+   "radius": 1.015,
+   "crank_radius": 0.33,
+   "phase_deg": {
+    "left": 0,
+    "right": 90
+   }
+  },
+  {
+   "mesh": "loco_stream_1937_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -4.15,
+    0
+   ],
+   "wheelbase": 2.13,
+   "parts": [
+    {
+     "mesh": "loco_stream_1937_a_bogie_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.065,
+      0.485
+     ],
+     "radius": 0.485
+    },
+    {
+     "mesh": "loco_stream_1937_a_bogie_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.065,
+      0.485
+     ],
+     "radius": 0.485
+    }
+   ]
+  },
+  {
+   "mesh": "loco_stream_1937_a_truck",
+   "kind": "bogie",
+   "at": [
+    0,
+    4.999999999999999,
+    0
+   ],
+   "wheelbase": 0.0,
+   "parts": [
+    {
+     "mesh": "loco_stream_1937_a_truck_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      0.0,
+      0.56
+     ],
+     "radius": 0.56
+    }
+   ]
+  },
+  {
+   "mesh": "loco_stream_1937_a_coupling_rod_right",
+   "kind": "coupling_rod",
+   "side": "right",
+   "at": [
+    0.905,
+    -1.6000000000000005,
+    0.6849999999999998
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "length": 4.26
+  },
+  {
+   "mesh": "loco_stream_1937_a_crosshead_right",
+   "kind": "crosshead",
+   "side": "right",
+   "at": [
+    1.095,
+    -2.3,
+    1.015
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90,
+   "rod_length": 2.83
+  },
+  {
+   "mesh": "loco_stream_1937_a_connecting_rod_right",
+   "kind": "connecting_rod",
+   "side": "right",
+   "at": [
+    1.095,
+    -2.3,
+    1.015
+   ],
+   "length": 2.83,
+   "pin_axle_at": [
+    1.095,
+    0.5300000000000002,
+    1.015
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 90
+  },
+  {
+   "mesh": "loco_stream_1937_a_coupling_rod_left",
+   "kind": "coupling_rod",
+   "side": "left",
+   "at": [
+    -0.905,
+    -1.6000000000000005,
+    0.6849999999999998
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "length": 4.26
+  },
+  {
+   "mesh": "loco_stream_1937_a_crosshead_left",
+   "kind": "crosshead",
+   "side": "left",
+   "at": [
+    -1.095,
+    -2.3,
+    1.015
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0,
+   "rod_length": 2.83
+  },
+  {
+   "mesh": "loco_stream_1937_a_connecting_rod_left",
+   "kind": "connecting_rod",
+   "side": "left",
+   "at": [
+    -1.095,
+    -2.3,
+    1.015
+   ],
+   "length": 2.83,
+   "pin_axle_at": [
+    -1.095,
+    0.5300000000000002,
+    1.015
+   ],
+   "crank_radius": 0.33,
+   "phase_deg": 0
+  }
+ ],
+ "anchors": {
+  "smoke": [
+   0.0,
+   -2.63,
+   3.7565
+  ],
+  "chimney_a": [
+   0.0,
+   -2.63,
+   3.7565
+  ],
+  "whistle": [
+   0.0,
+   2.85,
+   4.05
+  ],
+  "safety_valve": [
+   0.0,
+   2.25,
+   3.84
+  ],
+  "light_head_l": [
+   -1.0197,
+   -5.49,
+   1.5517
+  ],
+  "light_head_r": [
+   1.0197,
+   -5.49,
+   1.5517
+  ],
+  "steam_right": [
+   1.095,
+   -4.06,
+   0.645
+  ],
+  "steam_left": [
+   -1.095,
+   -4.06,
+   0.645
+  ],
+  "coupler_front": [
+   0.0,
+   -6.7,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   6.7,
+   1.05
+  ],
+  "firebox_glow": [
+   0.0,
+   4.02,
+   1.95
+  ],
+  "cab": [
+   0.0,
+   4.9,
+   2.6
+  ],
+  "door_l": [
+   -1.34,
+   5.05,
+   1.22
+  ],
+  "door_r": [
+   1.34,
+   5.05,
+   1.22
+  ]
+ },
+ "tris": 44369,
+ "materials": [
+  "m_paint_green",
+  "nosnow_steel",
+  "m_paint_deco_cream",
+  "nosnow_black_rubber",
+  "glass_window",
+  "nosnow_black",
+  "nosnow_lining_pale",
+  "m_wood_dark",
+  "emit_firebox",
+  "m_paint_black",
+  "m_brass",
+  "m_copper",
+  "m_paint_red",
+  "m_paint_black_matt",
+  "emit_lamp"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3105948,
+ "problems": [],
+ "notes": "Hobby class 4-6-2, streamlined (1937). Sides: left = -X, right = +X. Wheel angle a = distance / radius, positive about Blender +X when running forward (towards -Y); crank pin of side s at angle a + phase_deg(s) from straight down towards +Y; the driver wheelsets are modelled at a = 0. coupling_rod: one mesh over the three coupled wheels (two lengths and a knuckle), origin = the LEADING crank pin when straight down, translates only. crosshead: exact slide r sin(a+p) + L - sqrt(L^2 - r^2 cos^2(a+p)), L = rod_length. connecting_rod: origin = small end, modelled pointing +Y, pitch = asin(-r cos(a+p) / L). The leading bogie and the trailing truck are bogies (the truck has one wheelset, at its pivot). The casing and valances hide the boiler; under them: frames, splashers, cylinders, slide bars, the expansion link (the valve gear's rods are not modelled). glass_window: the cab's side and front windows. emit_lamp: the two lamps in the prow; emit_firebox: the fire door (seen in the cab).  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 13.4,
+ "tris_all_parts_drawn": 121509,
+ "material_params": {
+  "m_paint_green": {
+   "base_color_linear": [
+    0.0056,
+    0.0423,
+    0.0176
+   ],
+   "roughness": 0.27,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_paint_deco_cream": {
+   "base_color_linear": [
+    0.7305,
+    0.6308,
+    0.402
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_lining_pale": {
+   "base_color_linear": [
+    0.5149,
+    0.491,
+    0.4452
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_wood_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0232,
+    0.013
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "emit_firebox": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.0319
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "m_paint_red": {
+   "base_color_linear": [
+    0.4452,
+    0.013,
+    0.0091
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "emit_lamp": {
+   "base_color_linear": [
+    1.0,
+    0.8388,
+    0.5149
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_wheel_green": {
+   "base_color_linear": [
+    0.0056,
+    0.0423,
+    0.0176
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -5.215,
+   "radius": 0.485,
+   "on": "loco_stream_1937_a_bogie",
+   "mesh": "loco_stream_1937_a_bogie_wheelset",
+   "driven": false
+  },
+  {
+   "y": -3.085,
+   "radius": 0.485,
+   "on": "loco_stream_1937_a_bogie",
+   "mesh": "loco_stream_1937_a_bogie_wheelset",
+   "driven": false
+  },
+  {
+   "y": -1.6,
+   "radius": 1.015,
+   "on": "body",
+   "mesh": "loco_stream_1937_a_driver_1",
+   "driven": true
+  },
+  {
+   "y": 0.53,
+   "radius": 1.015,
+   "on": "body",
+   "mesh": "loco_stream_1937_a_driver_2",
+   "driven": true
+  },
+  {
+   "y": 2.66,
+   "radius": 1.015,
+   "on": "body",
+   "mesh": "loco_stream_1937_a_driver_3",
+   "driven": true
+  },
+  {
+   "y": 5.0,
+   "radius": 0.56,
+   "on": "loco_stream_1937_a_truck",
+   "mesh": "loco_stream_1937_a_truck_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -4.15,
+   "mesh": "loco_stream_1937_a_bogie",
+   "wheelbase": 2.13
+  },
+  {
+   "y": 5.0,
+   "mesh": "loco_stream_1937_a_truck",
+   "wheelbase": 0.0
+  }
+ ],
+ "rigid_span": 9.15,
+ "era": 1937,
+ "years_on_sale": [
+  1937,
+  1955
+ ],
+ "class_name": "Hobby",
+ "traction": "steam",
+ "age": 0.4,
+ "surfaces": {
+  "m_paint_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_deco_cream": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood_dark": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "loco_stream_1937_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 91.8,
+  "coverage": 0.719,
+  "area_m2": 357.62,
+  "borrowed_faces": 1252,
+  "seconds": 25.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.296,
+   0.058,
+   0.147,
+   0.283
+  ]
+ }
+}

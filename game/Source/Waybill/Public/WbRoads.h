@@ -10,7 +10,9 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "WbInstanceChunks.h"
 
+class AActor;
 struct FWbMapData;
 
 namespace WbRoad
@@ -66,4 +68,27 @@ private:
 	TArray<FWbRoadTile> Roads;
 	TMap<FIntPoint, int32> Index;
 	mutable TMap<uint32, FWay> Ways;   // local ways by (in, out, offset in centimetres)
+};
+
+/**
+ * The era's road kit laid on the net (docs/art/asset-contract.md, "Roads"): on every road tile the module its edges
+ * ask for (straight, curve, t, x, end), turned in quarter turns, of the surface the decade gives, tilted onto the
+ * ground's plane; the era's lamps on the furniture spots of every other street tile. A module that is not imported
+ * yet is left out, and the ground's own lane shows there as before.
+ */
+class WAYBILL_API FWbRoadKit
+{
+public:
+	/** Lays (or lays again) every module; cheap to call again when the decade or the roads change. */
+	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt);
+	/** The surface a tile shows in a year: the core's, or (until the core has roads) the decade's for its class. */
+	static FName SurfaceName(const FWbRoadTile& T, int32 Year);
+	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
+	static FName KindFor(uint8 Edges, int32& OutTurns);
+	int32 Laid() const { return LaidCount; }
+	int32 Missing() const { return MissingCount; }
+
+private:
+	FWbInstanceChunks Modules, Furniture;
+	int32 LaidCount = 0, MissingCount = 0;
 };

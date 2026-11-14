@@ -1,5 +1,11 @@
 #include "WbRoads.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
 #include "WbMapData.h"
+#include "WbRailAssets.h"
+#include "WbWeather.h"
+
+#include "Dom/JsonObject.h"
 
 using namespace WbRoad;
 
@@ -105,4 +111,95 @@ void FWbRoadNet::WayPoint(const FWbRoadTile& T, int32 In, int32 Out, double S, F
 	const double F = FMath::Clamp((C - Way.Along[I - 1]) / Seg, 0.0, 1.0);
 	OutPos = T.Centre() + FMath::Lerp(Way.Points[I - 1], Way.Points[I], F);
 	OutDir = (Way.Points[I] - Way.Points[I - 1]).GetSafeNormal();
+}
+
+// ---- The road kit -------------------------------------------------------------------------------------------
+
+FName FWbRoadKit::SurfaceName(const FWbRoadTile& T, int32 Year)
+{
+	// The core's surfaces: 0 earth and 1 gravel a lane, 2 setts, 3 tarmac, 4 tarmac with markings and kerbs (a main
+	// road for class 3 and 4). The map's lanes stand in until the core has roads, and then the decade paves them:
+	// town streets go from setts to tarmac in the twenties, lanes take tarmac after the war.
+	uint8 Surface = T.Surface;
+	if (Surface == uint8(ESurface::Cobbles) && Year >= 1925) { Surface = uint8(Year >= 1950 ? ESurface::Marked : ESurface::Tarmac); }
+	else if (Surface == uint8(ESurface::Earth) && Year >= 1950 && T.Class >= 2) { Surface = uint8(ESurface::Tarmac); }
+	switch (ESurface(Surface))
+	{
+	case ESurface::Earth:
+	case ESurface::Gravel: return FName(TEXT("lane"));
+	case ESurface::Cobbles: return FName(TEXT("cobble"));
+	case ESurface::Tarmac: return FName(TEXT("tarmac"));
+	default: return FName(T.Class >= 3 ? TEXT("main") : TEXT("tarmac"));
+	}
+}
+
+FName FWbRoadKit::KindFor(uint8 Edges, int32& OutTurns)
+{
+	// The modules as modelled (S 0, E 1, N 2, W 3): a quarter turn anticlockwise takes edge e to e + 1.
+	static const TPair<const TCHAR*, uint8> Kinds[] = { { TEXT("straight"), 1 | 4 }, { TEXT("curve"), 1 | 2 }, { TEXT("t"), 8 | 2 | 1 }, { TEXT("x"), 15 }, { TEXT("end"), 1 } };
+	for (const TPair<const TCHAR*, uint8>& K : Kinds)
+	{
+		uint8 Mask = K.Value;
+		for (int32 Turn = 0; Turn < 4; ++Turn)
+		{
+			if (Mask == Edges) { OutTurns = Turn; return FName(K.Key); }
+			Mask = uint8(((Mask << 1) | (Mask >> 3)) & 15);
+		}
+	}
+	OutTurns = 0;
+	return NAME_None;
+}
+
+void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt)
+{
+	FWbAssets& Assets = FWbAssets::Get();
+	TMap<FName, FWbRailBatch> Batches, Lamps;
+	LaidCount = MissingCount = 0;
+	const FVector Origin = WbRail::Origin();
+	const TCHAR* Lamp = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960") : TEXT("prop_road_lamp_led");
+	const FWbAssetInfo* LampInfo = Assets.Find(FName(Lamp));
+	for (const FWbRoadTile& T : Net.Tiles())
+	{
+		if (T.bCrossing) { continue; }   // a level crossing keeps the ground's lane under the track until the kit has a crossing deck
+		int32 Turns = 0;
+		const FName Kind = KindFor(T.Edges, Turns);
+		if (Kind.IsNone()) { continue; }
+		const FName Surface = SurfaceName(T, Year);
+		const FName Id(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
+		const FWbAssetInfo* Info = Assets.Find(Id);
+		if (!Info) { ++MissingCount; continue; }
+		// On the ground's plane at the tile: its height in the middle and its slope across three metres either way.
+		const FVector2D C = T.Centre();
+		const double Z = GroundAt(C.X, C.Y);
+		const double DzDx = (GroundAt(C.X + 3.0, C.Y) - GroundAt(C.X - 3.0, C.Y)) / 6.0;
+		const double DzDy = (GroundAt(C.X, C.Y + 3.0) - GroundAt(C.X, C.Y - 3.0)) / 6.0;
+		const FVector Up = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
+		static const FVector2D North[4] = { FVector2D(0, 1), FVector2D(-1, 0), FVector2D(0, -1), FVector2D(1, 0) };   // the module's +Y after its turns
+		const FWbRailFrame Frame = FWbRailFrame::Along(FVector(C.X, C.Y, Z) - Origin, FVector(North[Turns].X, North[Turns].Y, North[Turns].X * DzDx + North[Turns].Y * DzDy), Up);
+		FWbRailBatch& B = Batches.FindOrAdd(Id);
+		B.Transforms.Add(Frame.ToUE());
+		const int32 At = B.Custom.AddUninitialized(WbWeather::NumFloats);
+		WbWeather::Fill(&B.Custom[At], 0.5f, 1.0f, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
+		++LaidCount;
+		// The era's lamps on every other street tile's furniture spots (not on a country lane).
+		const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
+		if (!LampInfo || Surface == FName(TEXT("lane")) || ((T.X + T.Y) & 1) != 0 || !Info->Sidecar.IsValid() || !Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots)) { continue; }
+		for (const TSharedPtr<FJsonValue>& V : *Spots)
+		{
+			const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
+			if (P.Num() < 3) { continue; }
+			const FVector Local(P[0]->AsNumber(), P[1]->AsNumber(), 0.0);
+			const FVector World = Frame.Point(Local) + Origin;
+			const double Ground = GroundAt(World.X, World.Y);
+			// The spot's turn (0: facing -Y, the road) on top of the module's.
+			const FWbRailFrame Spot = FWbRailFrame::Along(FVector(World.X, World.Y, Ground) - Origin, Frame.Y, FVector::UpVector).AboutZ(FMath::DegreesToRadians(P[2]->AsNumber()));
+			FWbRailBatch& L = Lamps.FindOrAdd(LampInfo->Id);
+			L.Transforms.Add(Spot.ToUE());
+			const int32 LAt = L.Custom.AddUninitialized(WbWeather::NumFloats);
+			WbWeather::Fill(&L.Custom[LAt], 0.5f, 1.0f, WbWeather::ForPlaced(*LampInfo, FVector(World.X, World.Y, Ground)));
+		}
+	}
+	Modules.Commit(Owner, Batches, WbWeather::NumFloats);
+	Furniture.Commit(Owner, Lamps, WbWeather::NumFloats);
+	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules laid for %d (%d tiles without their module yet), %d lamps"), LaidCount, Year, MissingCount, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0);
 }

@@ -326,7 +326,8 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 {
 	if (!bBuilt || !Owner || Net.Tiles().Num() == 0) { return; }
 	const double T0 = FPlatformTime::Seconds();
-	const int32 Forced = FMath::RoundToInt32(FWbTune::Get().F(TEXT("traffic.year"), 0.0f));
+	// The year the world shows: the game's, or (to try a decade) the tune's decade.year.
+	const int32 Forced = FMath::RoundToInt32(FWbTune::Get().F(TEXT("decade.year"), FWbTune::Get().F(TEXT("traffic.year"), 0.0f)));
 	Year = Forced > 0 ? Forced : Snapshot.year;
 	Stats.Year = Year;
 	// The counts follow the decade and the towns' sizes (to the nearest thousand people).

@@ -150,6 +150,8 @@ private:
 	FWbSteam Steam;
 	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
 	bool bTraffic = false;
+	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
+	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.

@@ -853,7 +853,18 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
-	if (bTraffic) { Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this)); }   // rail (the decades)
+	if (bTraffic)   // rail (the decades): the traffic, and the road kit of the decade (laid again when its surfaces or lamps change)
+	{
+		const AWbTerrain* Land = AWbTerrain::Get(this);
+		Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land);
+		const int32 Year = Traffic.GetStats().Year;
+		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 2000 ? 3 : 4;
+		if (Band != RoadKitBand && Land)
+		{
+			RoadKitBand = Band;
+			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); });
+		}
+	}
 
 	std::vector<wb::Event> Events;
 	Sim->DrainEvents(Events);

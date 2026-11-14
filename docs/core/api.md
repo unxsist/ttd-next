@@ -1112,7 +1112,83 @@ multiplayer exist. Nothing else of space is in the core: no rules, no content.
 Not done, though the design lists it: gravity as a per-world constant in train movement. It is a rule
 of later worlds, and the plan was to add none yet; the one literal is `kGradeMnPerKg` in `train.cpp`.
 
-## 17. Not there yet
+## 17. The decades
+
+the plan, "After M2: the decades, then space". Each part below is on main when it has a heading.
+
+### 17.1 Eras and the pace
+
+`content/eras.wbdata` (a content file `wb::load_content` reads after `tiers.wbdata`):
+
+- **Eras** by their first year: `victorian` 1850, `interwar` 1918, `cold_war` 1950,
+  `contemporary` 1990. The calendar year's era is `World::era()` and `Snapshot::era` (an index into
+  `Content::eras`); event `EraBegins` (`a` the era, `b` the year) on the 1st of January it begins.
+- **Paces**, chosen at a new game: `long` 36,000, `normal` 14,400, `saga` 5,400 ticks per calendar
+  year (`cmd::set_calendar_pace(content.paces[i].ticks_per_year)`). **The pace changes the calendar,
+  not the economy month**, which stays 3,000 ticks on every pace: the money keeps its feel (16.1's
+  balance holds on every pace), while the years, ageing, the eras and renewal go faster or slower.
+- **When things can first be built**: `available <what> <year>` (`Content::available_from`):
+  electric track 1895, high-speed 1964, maglev 2008; setts 1850, tarmac 1920, markings 1950.
+- **Start year**: `cmd::set_calendar_date(year, day)`, 1850 to 2050 (17.6 makes the county match).
+
+### 17.2 Vehicles through time
+
+Each roster entry may say (`content/vehicles.wbveh`):
+- `years <first> <last>`: the calendar years it is on sale (`VehicleType::on_sale(year)`);
+- `life` (design years, 30 by default) and `reliability` (per mille when new, 900);
+- `traction` (steam, diesel, electric, maglev: for sound, smoke and looks);
+- `needs` (electric, highspeed, maglev: the track it must run on, enforced from 17.3).
+
+The steam stock now leaves the shops between 1935 and 1945.
+
+**Stand-ins** for the later eras, until the art exists (each borrows a steam-era look via `asset`):
+`loco_diesel_a` (1950 to 2005), `loco_electric_a` (1925 to 1995, needs wires),
+`coach_steel_a` and `coach_steel_brake_a` (1930 to 1995), `coach_modern_a` (1965 on),
+`hst_power_a` with `hst_coach_a` (1976 on, high-speed track), `maglev_car_a` (2015 on, the
+guideway; it already has its own model).
+
+- **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
+- **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).
+- **Reliability** (`TrainView::reliability`) falls from the engine's new value to 30 % of it at the
+  end of its life.
+- **Breakdowns:** every 10 s a running train may fail, with a chance of a tenth of its
+  unreliability (keyed randomness). A new train fails about once a game year; a 45-year-old one
+  about once every six minutes. The tier says what follows (`breakdowns` in `tiers.wbdata`):
+  - off on Sandbox, and for any unlimited company (Hollowbrook);
+  - mild on Cozy and Easy: it limps at half speed for 30 s;
+  - on, from Medium up: it stands for 15 s first.
+
+  Event `TrainBrokeDown` (`c` 1 when it stopped); reason `BrokenDown` while it stands.
+- **Running cost** rises 3 % for every year past the design life, at most double (spec 10 4.4).
+- **Value** falls in a straight line to a tenth over the train's own life (spec 10 4.6).
+- **Passengers prefer newer trains**: the rating's vehicle part counts the age of the last train
+  that loaded, and the speed customers expect rises with the calendar year: 40 km/h in 1850, 70 in
+  1900, 110 in 1950, 150 in 2000, 200 in 2050 (spec 06 4.6).
+- Old trains can be kept for ever (heritage): nothing forces a replacement.
+
+### 17.4 Roads (the network; growth and renewal follow in 17.5)
+
+One road per tile, in `Tile::road`: `road_edges` (the edges it leads out by: S 1, E 2, N 4, W 8),
+`road_class` (1 lane, 2 street, 3 main road, 4 arterial), `road_surface` (0 earth, 1 gravel, 2 setts,
+3 tarmac, 4 tarmac with markings and kerbs). A road follows the ground (it has no formation);
+squares and yards stay ground. The engine derives lights, kerbs, verges and traffic from class,
+surface, year and the town's size.
+
+- **Level crossings**: a road tile may carry one straight track piece at right angles to a straight
+  road (east-west track over a road with edges S+N, or north-south over E+W). Any other track on a
+  road tile is refused (`Err::TrackInTheWay`), and so is a building.
+- **Map making**: `cmd::set_road(x, y, class, edges, surface)` (class 0 removes), free when a map is
+  made; map line `road x y class edges surface`, after the ground and before the towns.
+- **A town's plan** (from the county generator): `cmd::plan_road(town, x, y, class, edges,
+  opens_at_population)`, `cmd::plan_block(town, x0, y0, x1, y1, kind)` (kind `PlotKind`: housing,
+  centre, industry, station_quarter, park), `cmd::plan_reserve(town, x0, y0, x1, y1, what)`
+  (`ReserveKind`: ring_road, growth, station_quarter). Map lines `plan road|block|reserve <town#>
+  ...`, after the town lines (towns are numbered from 1 in file order). They are kept in
+  `Town::plan_roads`, `plan_blocks`, `plan_reserves`; 17.5 opens and fills them.
+- **Buildings on a foundation**: a footprint may stand on land up to 2 m out of level
+  (`balance::kFoundationMax`); the engine draws the foundation from the corners under it.
+
+## 18. Not there yet
 
 - No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.

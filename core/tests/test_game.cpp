@@ -766,6 +766,99 @@ WB_TEST(eras_follow_the_calendar_at_the_chosen_pace) {
     WB_EXPECT_EQ(w.economy_month(), 3u); // the money's month is the same 3,000 ticks on every pace
 }
 
+WB_TEST(trains_come_and_go_with_the_years_and_age) {
+    const ContentPtr content = wbt::game_content();
+    Game g; // 1905, Medium (breakdowns on)
+    play(g, content);
+    World& w = g.w;
+    // What is on sale follows the calendar: no maglev in 1905.
+    const u32 future = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(future, g.west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(future, g.east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(future, {content->find_vehicle("maglev_car_a")}));
+    WB_EXPECT(w.plan(cmd::buy_train(future, g.depot)).first_error() == Err::NotOnSale);
+    WB_EXPECT(!content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_tank_a"))].on_sale(1950));
+    WB_EXPECT(content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_diesel_a"))].on_sale(1950));
+    // A new train: reliable, worth what it cost once it has run.
+    for (int i = 0; i < 60 * kTicksPerSecond; ++i) w.step();
+    Train& t = *w.trains.get(g.train);
+    const i32 fresh = content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_tank_a"))].reliability;
+    WB_EXPECT(w.cal.year == 1905);
+    const i64 value_new = train_value(w, t);
+    // Forty-five years on (the tank engine's life is 35): worn, worth a tenth, dearer to run.
+    i64 year = 0;
+    for (const u16 v : t.vehicles) year += content->vehicles[v].running_cost;
+    WB_MUST(w, cmd::set_calendar_date(1950, 100));
+    WB_EXPECT_EQ(train_value(w, t), g.bought / 10);
+    WB_EXPECT(value_new > train_value(w, t) * 9);
+    Sim sim(content);
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    std::string err;
+    WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+    sim.step(1);
+    const present::TrainView& tv = sim.snapshot()->trains[0];
+    WB_EXPECT(tv.age_years == 45 && tv.life_years == 35);
+    WB_EXPECT_EQ(tv.reliability, fresh * 300 / 1000);
+    // Running costs: ten years past its life, 30 % more.
+    const u32 next_month = (w.tick / balance::kMonthTicks + 1) * balance::kMonthTicks;
+    while (w.tick <= next_month) w.step();
+    WB_EXPECT_EQ(w.trains.get(g.train)->last_month.cost, year * 1300 / 1000 / 12);
+    // An old train breaks down: on Medium it stops, then limps.
+    int stops = 0;
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) {
+        const std::size_t seen = w.events.size();
+        w.step();
+        for (std::size_t k = seen; k < w.events.size(); ++k) stops += w.events[k].type == EventType::TrainBrokeDown && w.events[k].c == 1 ? 1 : 0;
+    }
+    std::printf("  ageing: %d breakdowns in six minutes at 45 years\n", stops);
+    WB_EXPECT(stops >= 1);
+    // Passengers notice: the station's rating counts the train's age against it.
+    const Station& st = *w.stations.get(g.east);
+    WB_EXPECT(st.cargo[content->passengers].last_age_permille > 1000);
+}
+
+WB_TEST(roads_and_town_plans_in_the_map) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    w.companies[0].unlimited = true;
+    // A street running north-south through tile column 40, and a lane bend.
+    for (i32 y = 4; y <= 14; ++y) WB_MUST(w, cmd::set_road(40, y, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceSetts));
+    WB_MUST(w, cmd::set_road(60, 30, kRoadLane, (1 << kEdgeS) | (1 << kEdgeE), kSurfaceEarth));
+    WB_EXPECT_EQ(road_class(w.map.tile(40, 9).road), kRoadStreet);
+    WB_EXPECT_EQ(road_surface(w.map.tile(40, 9).road), kSurfaceSetts);
+    // Track across the street at right angles is a level crossing; along it, or onto a bend, it is refused.
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{70, 19}, tool::Node{94, 19}, tool::DragOptions())).ok());
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceNS, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{60, 30, kLayerSurface, kPieceEW, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    // No building on a road.
+    WB_EXPECT(w.plan(cmd::place_object(content->find_object("house_cottage_a"), 40 * kTileMm + kHalfTileMm, 9 * kTileMm + kHalfTileMm, 0, 1)).first_error() ==
+              Err::TrackInTheWay);
+    // A town's plan.
+    const u32 west = w.towns.id_at(0);
+    WB_MUST(w, cmd::plan_road(west, 30, 20, kRoadMain, (1 << kEdgeE) | (1 << kEdgeW), 2000));
+    WB_MUST(w, cmd::plan_block(west, 10, 10, 14, 14, kPlotCentre));
+    WB_MUST(w, cmd::plan_reserve(west, 2, 2, 40, 3, kReserveRingRoad));
+    WB_EXPECT(w.plan(cmd::plan_block(west, 10, 10, 14, 14, 9)).first_error() == Err::BadArgument);
+    // The map file carries it all, and loads to the same world.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find("road 40 9 2 5 2") != std::string::npos);
+    WB_EXPECT(text.find("plan road 1 30 20 3 10 2000") != std::string::npos);
+    WB_EXPECT(text.find("plan block 1 10 10 14 14 centre") != std::string::npos);
+    WB_EXPECT(text.find("plan reserve 1 2 2 40 3 ring_road") != std::string::npos);
+    World again;
+    std::string err;
+    const bool loaded = map_load_text(again, content, text, &err);
+    if (!loaded) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    std::string text2;
+    map_save_text(again, text2);
+    WB_EXPECT(text2 == text);
+    WB_EXPECT_EQ(again.towns.at(0).plan_roads.size(), 1);
+}
+
 // ---- Seeds for later worlds ---------------------------------------------------------
 
 WB_TEST(the_calendar_runs_on_past_2050) {

@@ -138,6 +138,9 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
         return "Stuck: this train and " + other + " are each waiting for the other to move." + way;
     }
     case WaitReason::Stopped: return "Stopped.";
+    case WaitReason::BrokenDown:
+        return "Broken down. It will limp on at half speed in a moment" +
+               (t.age_years >= t.life_years ? ": at " + num(t.age_years) + " years it is past its working life of " + num(t.life_years) + ", and old trains fail more often." : std::string("."));
     default: break;
     }
     if (t.depot_target != kNoId) return "On its way to " + depot_name(s, t.depot_target) + ".";
@@ -192,6 +195,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NothingToUndo: return "There is nothing left to undo.";
     case Err::UndoChanged: return "This cannot be undone: something was built or changed here afterwards. Undo that first.";
     case Err::LineCallsHere: return "A line still stops at this station. Take the station out of the line first.";
+    case Err::NotOnSale: return n1 > 0 ? "That model is not on sale until " + num(n1) + "." : std::string("That model is no longer built. Choose a newer one.");
     default: break;
     }
     return "This cannot be done.";

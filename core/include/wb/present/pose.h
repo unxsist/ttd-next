@@ -54,6 +54,9 @@ struct TrainView {
     u32 depot_target = kNoId; // the depot it is running to, when it was sent to one
     i64 value = 0;            // what it would fetch if sold now (it must be in a depot to be sold)
     u8 fix = 0;               // in a deadlock: 1 sending this train back would free the others, 2 recalling it would
+    i32 age_years = 0;        // since it was built, whole calendar years
+    i32 life_years = 30;      // its design life
+    i32 reliability = 1000;   // per mille, now (it falls with age)
 };
 
 struct Xform {

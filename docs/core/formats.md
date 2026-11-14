@@ -94,7 +94,11 @@ line "Name" <speed limit mm/s>  # lines are numbered from 1
 stop <line> <station> <track, 0 = any> <dwell ticks, 0 = until loading is done>
 consist <line> <vehicle ids, front first>        # what the line's trains are built to
 train <line or 0> x y surface|bridge|tunnel <piece> fwd|rev <head offset mm> <vehicle ids, front first>
+road x y <class> <edges> <surface>              # one road per tile; before the towns (docs/core/api.md 17.4)
 town "Name" <centre x> <centre y>                # before the objects: a house joins the nearest town
+plan road <town#> x y <class> <edges> <opens at population>   # the town's plan, after the towns
+plan block <town#> x0 y0 x1 y1 housing|centre|industry|station_quarter|park
+plan reserve <town#> x0 y0 x1 y1 ring_road|growth|station_quarter
 industry <type id> x y                           # its footprint's south-west tile; after the towns
 object <id> <x mm> <y mm> <rotation> <variant>   # rotation: quarter turns 0..3, or q+f (see below)
 backdrop <cell mm> <origin x mm> <origin y mm> <width> <height>

@@ -324,6 +324,7 @@ void save_station(Writer& ww, const Station& s) {
         ww.put_i32(c.rating);
         ww.put_u32(c.since);
         ww.put_u32(c.served_tick);
+        ww.put_i32(c.last_age_permille);
         ww.put_u16(c.carry);
         ww.put_i32(c.last_speed_mm_s);
         ww.put_u32(c.loaded_month);
@@ -351,6 +352,7 @@ void load_station(Reader& rr, Station& s) {
         c.rating = rr.get_i32();
         c.since = rr.get_u32();
         c.served_tick = rr.get_u32();
+        c.last_age_permille = rr.get_i32();
         c.carry = rr.get_u16();
         c.last_speed_mm_s = rr.get_i32();
         c.loaded_month = rr.get_u32();
@@ -423,6 +425,24 @@ void save_town(Writer& ww, const Town& t) {
     ww.put_bool(t.no_room);
     for (const u32 v : t.received_month) ww.put_u32(v);
     for (const u32 v : t.received_last) ww.put_u32(v);
+    ww.put_u32(static_cast<u32>(t.plan_roads.size()));
+    for (const PlanRoad& p : t.plan_roads) {
+        ww.put_i16(p.x);
+        ww.put_i16(p.y);
+        ww.put_u16(p.road);
+        ww.put_u32(p.opens_at);
+        ww.put_bool(p.opened);
+    }
+    for (const std::vector<PlanArea>* list : {&t.plan_blocks, &t.plan_reserves}) {
+        ww.put_u32(static_cast<u32>(list->size()));
+        for (const PlanArea& a : *list) {
+            ww.put_i16(a.x0);
+            ww.put_i16(a.y0);
+            ww.put_i16(a.x1);
+            ww.put_i16(a.y1);
+            ww.put_u8(a.kind);
+        }
+    }
 }
 void load_town(Reader& rr, Town& t) {
     t.world = rr.get_u8();
@@ -450,6 +470,24 @@ void load_town(Reader& rr, Town& t) {
     t.no_room = rr.get_bool();
     for (u32& v : t.received_month) v = rr.get_u32();
     for (u32& v : t.received_last) v = rr.get_u32();
+    t.plan_roads.resize(rr.get_count(11));
+    for (PlanRoad& p : t.plan_roads) {
+        p.x = rr.get_i16();
+        p.y = rr.get_i16();
+        p.road = rr.get_u16();
+        p.opens_at = rr.get_u32();
+        p.opened = rr.get_bool();
+    }
+    for (std::vector<PlanArea>* list : {&t.plan_blocks, &t.plan_reserves}) {
+        list->resize(rr.get_count(9));
+        for (PlanArea& a : *list) {
+            a.x0 = rr.get_i16();
+            a.y0 = rr.get_i16();
+            a.x1 = rr.get_i16();
+            a.y1 = rr.get_i16();
+            a.kind = rr.get_u8();
+        }
+    }
 }
 
 void save_industry(Writer& ww, const Industry& d) {
@@ -628,6 +666,10 @@ void save_train(Writer& w, const Train& t) {
     w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0)));
     w.put_u32(t.deadlock_tick);
     w.put_u8(t.fix);
+    w.put_i32(t.built_year);
+    w.put_u32(t.built_q16);
+    w.put_u32(t.breakdown_stop);
+    w.put_u32(t.breakdown_slow);
     w.put_i64(t.price_paid);
     w.put_u32(t.built_tick);
 }
@@ -701,6 +743,10 @@ void load_train(Reader& r, Train& t) {
     t.ever_left = (more & 2) != 0;
     t.deadlock_tick = r.get_u32();
     t.fix = r.get_u8();
+    t.built_year = r.get_i32();
+    t.built_q16 = r.get_u32();
+    t.breakdown_stop = r.get_u32();
+    t.breakdown_slow = r.get_u32();
     t.price_paid = r.get_i64();
     t.built_tick = r.get_u32();
     if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);

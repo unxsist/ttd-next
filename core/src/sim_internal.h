@@ -53,6 +53,40 @@ void train_called_at(World& w, u32 index, u32 station_id); // it has come to a s
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
 
+// Can a road and this track share a tile? Only as a level crossing: one straight piece at right
+// angles across a straight road (edges S+N under an east-west piece, or E+W under north-south).
+inline bool road_track_compatible(u16 road, u8 track) {
+    if (track == 0 || road == 0) return true;
+    const u8 e = road_edges(road);
+    if (track == piece_bit(kPieceEW)) return e == ((1u << kEdgeS) | (1u << kEdgeN));
+    if (track == piece_bit(kPieceNS)) return e == ((1u << kEdgeE) | (1u << kEdgeW));
+    return false;
+}
+
+// ---- Through time (docs/core/api.md 17.2) ----
+// A train's age in calendar years, Q16.
+inline i64 train_age_q16(const World& w, const Train& t) {
+    return max_of<i64>(0, (static_cast<i64>(w.cal.year - t.built_year) << 16) + static_cast<i64>(w.cal.year_q16()) - static_cast<i64>(t.built_q16));
+}
+// The design life and new reliability of a train: its engine's (the first powered vehicle).
+inline const VehicleType* train_engine(const World& w, const Train& t) {
+    for (const u16 v : t.vehicles)
+        if (v < w.content->vehicles.size() && w.content->vehicles[v].power_w > 0) return &w.content->vehicles[v];
+    return t.vehicles.empty() || t.vehicles[0] >= w.content->vehicles.size() ? nullptr : &w.content->vehicles[t.vehicles[0]];
+}
+// How far through its design life it is, per mille (1000 at the end, more beyond it).
+inline i32 train_life_permille(const World& w, const Train& t) {
+    const VehicleType* e = train_engine(w, t);
+    const i64 life = e != nullptr ? e->life_years : 30;
+    return static_cast<i32>(min_of<i64>(4000, train_age_q16(w, t) * 1000 / (life << 16)));
+}
+// Per mille: the engine's when new, falling to 30 % of it at the end of its life.
+inline i32 train_reliability(const World& w, const Train& t) {
+    const VehicleType* e = train_engine(w, t);
+    const i32 fresh = e != nullptr ? e->reliability : 900;
+    return fresh * max_of(300, 1000 - 700 * min_of(train_life_permille(w, t), 1000) / 1000) / 1000;
+}
+
 // The tier's factors (spec 12 4.2). Without tiers: base prices.
 inline i64 scale_permille(i64 v, i32 f) { return (v * f + (v >= 0 ? 500 : -500)) / 1000; }
 inline i64 tier_price(const World& w, i64 base) {

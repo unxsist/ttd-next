@@ -157,7 +157,7 @@ void town_plan_growth(World& w, u32 slot) {
     t.step_wait = static_cast<u16>(t.step_every / 2);
 }
 
-bool is_road(const Tile& t) { return t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
+bool is_road(const Tile& t) { return t.road != 0 || t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
 
 // One growth step: a house on one of the plots nearest the centre, by a road (or, in a town
 // that has none, by one of its houses), facing it. Keyed randomness: the same on every machine.
@@ -243,6 +243,18 @@ void town_grow_step(World& w, u32 slot) {
     world_event(w, EventType::HouseBuilt, w.towns.id_at(slot), id);
 }
 
+// What customers expect of a train's top speed in a calendar year (spec 06 4.6): 40 km/h in
+// 1850, 70 in 1900, 110 in 1950, 150 in 2000, 200 in 2050, in straight lines between.
+i64 expected_speed_mm_s(i32 year) {
+    const i32 years[5] = {1850, 1900, 1950, 2000, 2050};
+    const i64 kmh[5] = {40, 70, 110, 150, 200};
+    i64 v = kmh[0];
+    if (year >= years[4]) v = kmh[4];
+    for (int k = 0; k < 4; ++k)
+        if (year >= years[k] && year < years[k + 1]) v = kmh[k] + (kmh[k + 1] - kmh[k]) * (year - years[k]) / (years[k + 1] - years[k]);
+    return v * 1000000 / 3600;
+}
+
 // `top` points up to x0, falling in a straight line to none at x1.
 i32 falling(i64 x, i64 x0, i64 x1, i32 top) {
     if (x <= x0) return top;
@@ -279,10 +291,10 @@ void update_rating(World& w, u32 slot) {
         target += falling(sc.since, ct.patience_ticks / 4, 2 * static_cast<i64>(ct.patience_ticks), 400);
         target += falling(sc.waiting, comfort / 2, 2 * static_cast<i64>(comfort), 250);
         if (sc.last_speed_mm_s > 0) {
-            const i64 expected = kExpectedSpeedMmS;
+            const i64 expected = expected_speed_mm_s(w.cal.year);
             const i64 span = expected * 3 / 2;
             target += static_cast<i32>(100 * clamp_of<i64>(2 * static_cast<i64>(sc.last_speed_mm_s) - expected, 0, span) / span);
-            target += 50; // vehicles do not age yet
+            target += clamp_of(50 * (1000 - sc.last_age_permille) / 750, 0, 50); // passengers prefer newer trains
         }
         target = clamp_of(target, w.tier_rules() != nullptr ? w.tier_rules()->rating_floor : static_cast<i32>(kRatingFloor), 1000);
         sc.rating += clamp_of(target - sc.rating, -static_cast<i32>(kRatingStep), static_cast<i32>(kRatingStep));
@@ -357,6 +369,13 @@ void close_month(World& w) {
         if (t.state != TrainState::Limbo && t.state != TrainState::InDepot && t.owner < kMaxCompanies) {
             i64 year = 0;
             for (const u16 v : t.vehicles) year += w.content->vehicles[v].running_cost;
+            // Old trains cost more to run: 3 % more for every year past their design life, at most double.
+            const i32 past = train_life_permille(w, t) - 1000;
+            if (past > 0) {
+                const VehicleType* e = train_engine(w, t);
+                const i64 years_past = static_cast<i64>(past) * (e != nullptr ? e->life_years : 30) / 1000;
+                year = year * (1000 + min_of<i64>(1000, 30 * years_past)) / 1000;
+            }
             const TierRules* tr = w.tier_rules();
             const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
             if (!w.companies[t.owner].unlimited) {
@@ -599,6 +618,7 @@ void train_exchange(World& w, u32 index) {
             sc.waiting -= static_cast<u32>(take);
             sc.loaded_month += static_cast<u32>(take);
             sc.last_speed_mm_s = t.spec.max_speed_mm_s;
+            sc.last_age_permille = train_life_permille(w, t);
             t.loaded_last_step = true;
         }
     }

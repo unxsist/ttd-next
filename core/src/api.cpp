@@ -276,6 +276,9 @@ void Sim::publish_locked() {
         v.depot_target = t.depot_target;
         v.value = train_value(world_, t);
         v.fix = t.fix;
+        v.age_years = static_cast<i32>(train_age_q16(world_, t) >> 16);
+        if (const VehicleType* e = train_engine(world_, t)) v.life_years = e->life_years;
+        v.reliability = train_reliability(world_, t);
         v.blocked_by = t.blocked_by;
         v.depot = (in_depot || t.emerging) ? t.depot : kNoId;
         v.vehicle_flags = t.vflags;

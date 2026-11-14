@@ -55,6 +55,8 @@ int hex_digit(char c) {
 
 const char* const kFormationNames[10] = {"none", "flat", "rise_n", "rise_e", "rise_s", "rise_w", "tilt_ne", "tilt_se", "tilt_sw", "tilt_nw"};
 const char* const kEdgeNames[4] = {"s", "e", "n", "w"};
+const char* const kPlotNames[kPlotKinds] = {"housing", "centre", "industry", "station_quarter", "park"};
+const char* const kReserveNames[kReserveKinds] = {"ring_road", "growth", "station_quarter"};
 
 // The formation track gets from the M1 commands: it lies on the land as it is.
 bool land_formation_of(const Map& m, i32 x, i32 y, u8& formation, i32& level) {
@@ -117,6 +119,7 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
 
     bool sized = false;
     bool have_heights = false;
+    std::vector<u32> town_ids; // in the order of the town lines: plan lines name them by number
     i64 map_money[kMaxCompanies];
     for (i64& m : map_money) m = -1;
     Section section = Section::None;
@@ -372,11 +375,37 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             }
             if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free or tier <id>");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
+        } else if (k == "road") {
+            i32 a[5] = {0, 0, 0, 0, 0};
+            for (int i = 0; i < 5; ++i)
+                if (!parse_i32(ln[static_cast<std::size_t>(i) + 1], a[i])) return ld.fail("road needs: x y class edges surface");
+            if (!ld.run(cmd::set_road(a[0], a[1], a[2], a[3], a[4]))) return false;
+        } else if (k == "plan") {
+            i32 n = 0;
+            if (!parse_i32(ln[2], n) || n < 1 || n > static_cast<i32>(town_ids.size())) return ld.fail("plan refers to an unknown town number");
+            const u32 town = town_ids[static_cast<std::size_t>(n - 1)];
+            i32 a[5] = {0, 0, 0, 0, 0};
+            for (int i = 0; i < 5; ++i)
+                if (!parse_i32(ln[static_cast<std::size_t>(i) + 3], a[i]) && !(ln[1] != "road" && i == 4)) return ld.fail("plan road needs: town# x y class edges opens-at-population");
+            if (ln[1] == "road") { // x y class edges opens-at-population
+                if (!ld.run(cmd::plan_road(town, a[0], a[1], a[2], a[3], a[4]))) return false;
+            } else if (ln[1] == "block" || ln[1] == "reserve") {
+                const bool block = ln[1] == "block";
+                i32 kind = -1;
+                for (int i = 0; i < (block ? static_cast<int>(kPlotKinds) : static_cast<int>(kReserveKinds)); ++i)
+                    if (ln[7] == (block ? kPlotNames[i] : kReserveNames[i])) kind = i;
+                if (kind < 0) return ld.fail(block ? "plan block kind: housing, centre, industry, station_quarter or park" : "plan reserve: ring_road, growth or station_quarter");
+                if (!ld.run(block ? cmd::plan_block(town, a[0], a[1], a[2], a[3], kind) : cmd::plan_reserve(town, a[0], a[1], a[2], a[3], kind))) return false;
+            } else {
+                return ld.fail("plan must be road, block or reserve");
+            }
         } else if (k == "town") {
             i32 x = 0;
             i32 y = 0;
             if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y)) return ld.fail("town needs: \"name\" centre-x centre-y");
-            if (!ld.run(cmd::create_town(x, y, ln[1]))) return false;
+            u32 id = kNoId;
+            if (!ld.run(cmd::create_town(x, y, ln[1]), &id)) return false;
+            town_ids.push_back(id);
         } else if (k == "depot") {
             i32 x = 0;
             i32 y = 0;
@@ -645,6 +674,27 @@ void map_save_text(const World& world, std::string& out) {
         out += "\n";
     }
 
+    bool road_header = false;
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.road == 0) continue;
+            if (!road_header) out += "\n# road x y class edges surface   (class 1 lane 2 street 3 main 4 arterial; edges S1 E2 N4 W8; surface 0 earth 1 gravel 2 setts 3 tarmac 4 marked)\n";
+            road_header = true;
+            out += "road ";
+            append_int(out, x);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_int(out, road_class(t.road));
+            out += " ";
+            append_int(out, road_edges(t.road));
+            out += " ";
+            append_int(out, road_surface(t.road));
+            out += "\n";
+        }
+    }
+
     out += "\n# track x y pieces\n";
     for (i32 y = 0; y < h; ++y) {
         for (i32 x = 0; x < w; ++x) {
@@ -869,6 +919,34 @@ void map_save_text(const World& world, std::string& out) {
         out += " ";
         append_int(out, town.cy);
         out += "\n";
+    }
+    i32 town_number = 0;
+    for (u32 i = 0; i < world.towns.slot_count(); ++i) {
+        if (!world.towns.alive_at(i)) continue;
+        const Town& town = world.towns.at(i);
+        ++town_number;
+        if (town.plan_roads.empty() && town.plan_blocks.empty() && town.plan_reserves.empty()) continue;
+        out += "\n# plan road town# x y class edges opens-at-population | plan block|reserve town# x0 y0 x1 y1 kind\n";
+        for (const PlanRoad& p : town.plan_roads) {
+            out += "plan road ";
+            for (const i64 v : {static_cast<i64>(town_number), static_cast<i64>(p.x), static_cast<i64>(p.y), static_cast<i64>(road_class(p.road)), static_cast<i64>(road_edges(p.road)),
+                                static_cast<i64>(p.opens_at)}) {
+                append_int(out, v);
+                out += " ";
+            }
+            out.back() = '\n';
+        }
+        for (int list = 0; list < 2; ++list) {
+            for (const PlanArea& a : list == 0 ? town.plan_blocks : town.plan_reserves) {
+                out += list == 0 ? "plan block " : "plan reserve ";
+                for (const i64 v : {static_cast<i64>(town_number), static_cast<i64>(a.x0), static_cast<i64>(a.y0), static_cast<i64>(a.x1), static_cast<i64>(a.y1)}) {
+                    append_int(out, v);
+                    out += " ";
+                }
+                out += list == 0 ? kPlotNames[a.kind < kPlotKinds ? a.kind : 0] : kReserveNames[a.kind < kReserveKinds ? a.kind : 0];
+                out += "\n";
+            }
+        }
     }
 
     bool industry_header = false;

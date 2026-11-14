@@ -54,9 +54,26 @@ constexpr u32 kBlockRetryTicks = 30;   // station blocks: a waiting train looks 
 
 i64 value_of(const World& w, const Train& t) {
     if (!t.ever_left) return t.price_paid;
-    const i64 life = static_cast<i64>(balance::kDesignLifeYears) * balance::kYearTicks;
-    const i64 age = static_cast<i64>(w.tick - t.built_tick);
-    return t.price_paid * max_of<i64>(100, 1000 - 900 * age / life) / 1000;
+    // A straight line from the price to a tenth of it at the end of its design life (spec 10 4.6).
+    return t.price_paid * max_of<i64>(100, 1000 - 900 * min_of(train_life_permille(w, t), 1000) / 1000) / 1000;
+}
+
+// Old trains break down more often (spec 10 4.7). Every 10 s a running train may fail, by a
+// keyed draw: the chance is a tenth of its unreliability. On mild tiers it then limps at half
+// speed for 30 s; where breakdowns are on it first stands for 15 s.
+void maybe_break_down(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    const TierRules* tier = w.tier_rules();
+    u8 mode = tier != nullptr ? tier->breakdowns : 0;
+    if (t.owner < kMaxCompanies && w.companies[t.owner].unlimited) mode = 0; // an unlimited company plays as on Sandbox
+    if (mode == 0 || t.breakdown_stop != 0 || t.breakdown_slow != 0 || t.speed_q == 0) return;
+    if ((w.tick + 37u * index) % 300u != 0) return;
+    const u32 chance = static_cast<u32>(1000 - train_reliability(w, t)) / 10;
+    const u32 draw = hash3(static_cast<u32>(w.seed), w.trains.id_at(index), w.tick) % 1000u;
+    if (draw >= chance) return;
+    t.breakdown_stop = mode >= 2 ? 450u : 0u;
+    t.breakdown_slow = 900u;
+    world_event(w, EventType::TrainBrokeDown, w.trains.id_at(index), 0, mode >= 2 ? 1u : 0u);
 }
 
 PieceRef depot_exit_ref(const Depot& d) {
@@ -878,6 +895,16 @@ void train_step(World& w, u32 index) {
     i64 cap = sp.max_speed_mm_s;
     if (line != nullptr && line->speed_limit_mm_s > 0) cap = min_of<i64>(cap, line->speed_limit_mm_s);
     if (t.emerging) cap = min_of<i64>(cap, balance::kDepotSpeedMmS);
+    // A fault: it stands, then limps.
+    maybe_break_down(w, index);
+    const bool broken = t.breakdown_stop > 0;
+    if (t.breakdown_stop > 0) {
+        --t.breakdown_stop;
+        cap = 0;
+    } else if (t.breakdown_slow > 0) {
+        --t.breakdown_slow;
+        cap = max_of<i64>(1, cap / 2);
+    }
     i64 vmax2 = cap * cap;
 
     // Curves the train is standing on.
@@ -1043,7 +1070,10 @@ void train_step(World& w, u32 index) {
     t.reason = WaitReason::None;
     t.blocked_by = kNoId;
     if (!refused.ok) note_refusal(w, t, refused);
-    if (t.speed_q == 0 && move == 0) {
+    if (broken && t.speed_q == 0) {
+        t.state = TrainState::Blocked;
+        t.reason = WaitReason::BrokenDown;
+    } else if (t.speed_q == 0 && move == 0) {
         if (!has_leg) {
             t.state = has_line ? TrainState::NoRoute : TrainState::Idle;
             t.reason = has_line ? WaitReason::NoRoute : WaitReason::NoLine;

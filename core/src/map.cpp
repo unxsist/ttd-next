@@ -78,6 +78,7 @@ void tile_save(Writer& w, const Tile& t) {
     w.put_u8(t.bridge_kind);
     w.put_u16(t.depot);
     w.put_u16(t.signals);
+    w.put_u16(t.road);
 }
 
 void tile_load(Reader& r, Tile& t) {
@@ -99,13 +100,14 @@ void tile_load(Reader& r, Tile& t) {
     t.bridge_kind = r.get_u8();
     t.depot = r.get_u16();
     t.signals = r.get_u16();
+    t.road = r.get_u16();
 }
 
 bool tile_equal(const Tile& a, const Tile& b) {
     return a.ground == b.ground && a.ground_var == b.ground_var && a.water_level == b.water_level && a.track == b.track && a.flags == b.flags &&
            a.bridge == b.bridge && a.bridge_level == b.bridge_level && a.tunnel == b.tunnel && a.tunnel_level == b.tunnel_level && a.owner == b.owner &&
            a.station == b.station && a.forest_type == b.forest_type && a.forest_density == b.forest_density && a.formation == b.formation &&
-           a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals;
+           a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals && a.road == b.road;
 }
 
 void Map::save(Writer& w) const {
@@ -142,7 +144,7 @@ bool Map::load(Reader& r) {
     }
     reset(width, height, 0);
     r.get_bytes(corners_.data(), corners_.size());
-    if (r.remaining() < tiles_.size() * 21) {
+    if (r.remaining() < tiles_.size() * 23) {
         r.fail();
         return false;
     }

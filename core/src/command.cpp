@@ -255,15 +255,22 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     Rect fp{};
     if ((type.flags & kObjBlocks) != 0) {
         if (!object_footprint(m, type, x_mm, y_mm, rot, fp)) return fail(Err::NotAligned);
-        const i32 level = m.corner(fp.x0, fp.y0);
+        // A building stands on a foundation: the land under it may be up to 2 m out of level.
+        i32 lo = kMaxHeight;
+        i32 hi = 0;
+        for (i32 y = fp.y0; y <= fp.y1 + 1; ++y)
+            for (i32 x = fp.x0; x <= fp.x1 + 1; ++x) {
+                lo = min_of(lo, m.corner(x, y));
+                hi = max_of(hi, m.corner(x, y));
+            }
         for (i32 y = fp.y0; y <= fp.y1; ++y) {
             for (i32 x = fp.x0; x <= fp.x1; ++x) {
                 const Tile& t = m.tile(x, y);
                 if ((t.flags & kTileBlocked) != 0) return fail(Err::ObjectInTheWay, x, y);
-                if (t.track != 0 || t.station != 0) return fail(Err::TrackInTheWay, x, y);
+                if (t.track != 0 || t.station != 0 || t.road != 0) return fail(Err::TrackInTheWay, x, y);
                 const bool wet = t.ground == static_cast<u8>(Ground::Water);
                 if (wet && !on_water) return fail(Err::WaterInTheWay, x, y);
-                if (!wet && (!m.tile_flat(x, y) || m.corner(x, y) != level)) return fail(Err::NeedsFlatLand, x, y);
+                if (!wet && hi - lo > balance::kFoundationMax) return fail(Err::NeedsFlatLand, x, y);
                 if (t.bridge != kAxisNone && t.bridge_level - m.tile_high(x, y) < type.height_m + 1)
                     return fail(Err::NoClearance, x, y);
             }
@@ -374,6 +381,7 @@ CmdResult do_build_track(World& w, const Command& c, bool exec) {
     const Err fit = track_fits(m, x, y, static_cast<u8>(t.track | mask));
     if (fit != Err::Ok) return fail(fit, x, y);
     if (t.depot != 0) return fail(Err::TrackInTheWay, x, y);
+    if (!road_track_compatible(t.road, static_cast<u8>(t.track | mask))) return fail(Err::TrackInTheWay, x, y);
     u8 formation = kFormFlat;
     i32 level = 0;
     land_formation(m, x, y, formation, level);
@@ -810,6 +818,8 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
         Train t;
         t.owner = c.company;
         t.line = line;
+        t.built_year = w.cal.year;
+        t.built_q16 = w.cal.year_q16();
         return done(0, w.trains.create(std::move(t)));
     }
     if (c.type == CmdType::PlaceTrain) return do_place_train(w, c, exec);
@@ -971,6 +981,8 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     if (w.trains.slot_count() >= 1000000) return fail(Err::TooMany);
     const TrainSpec spec = w.make_spec(line->consist);
     if (spec.power_w <= 0) return fail(Err::NoPower, dx, dy);
+    for (const u16 v : line->consist)
+        if (!w.content->vehicles[v].on_sale(w.cal.year)) return fail(Err::NotOnSale, dx, dy);
     i64 price = 0;
     for (const u16 v : line->consist) price += w.content->vehicles[v].price;
     price = tier_price(w, price);
@@ -986,6 +998,8 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     t.reason = WaitReason::TrackOccupied;
     t.price_paid = price;
     t.built_tick = w.tick;
+    t.built_year = w.cal.year;
+    t.built_q16 = w.cal.year_q16();
     const u32 id = w.trains.create(std::move(t));
     // The timetable is posted: people and mail for this train start to gather at its stations.
     for (const LineStop& stop : line->stops) {
@@ -1171,6 +1185,10 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlaceIndustry, "place_industry"},
     {CmdType::SetTier, "set_tier"},
     {CmdType::SendBack, "send_back"},
+    {CmdType::SetRoad, "set_road"},
+    {CmdType::PlanRoad, "plan_road"},
+    {CmdType::PlanBlock, "plan_block"},
+    {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
 };
 
@@ -1262,6 +1280,7 @@ const char* err_text(Err e) {
     case Err::NothingToUndo: return "there is nothing to undo";
     case Err::UndoChanged: return "this cannot be undone: something was changed here afterwards";
     case Err::LineCallsHere: return "a line still calls at this station";
+    case Err::NotOnSale: return "that model is not on sale this year";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

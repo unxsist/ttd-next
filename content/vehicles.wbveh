@@ -1,4 +1,4 @@
-# Waybill vehicle roster, era 1905. Read by the simulation core (core/src/content.cpp).
+# Waybill vehicle roster, 1850 to 2050. Read by the simulation core (core/src/content.cpp).
 #
 # All lengths in millimetres, measured from the FRONT of the vehicle towards the rear.
 #   length     over couplers: vehicles in a consist touch end to end
@@ -17,6 +17,11 @@
 #   cab        none | front | both: whether it can lead a train, and facing which way.
 #              An engine with "both" simply reverses at a terminus; with "front" it runs round.
 #   stays_with_engine   a tender: it moves with its engine when the engine runs round
+#   years      <first> <last>: calendar years it is on sale (last 0 = still on sale)
+#   life       design life in years: its value, reliability and running cost follow it
+#   reliability   per mille when new (it falls to 30 % of this at the end of its life)
+#   traction   steam | diesel | electric | maglev
+#   needs      electric | highspeed | maglev: the track it must run on (otherwise any rail)
 #
 # The ids are the asset ids of art/export/rolling/, and lengths, bogie pivots, axle positions
 # and wheel radii are taken from those sidecars (position from front = length / 2 + sidecar y).
@@ -38,6 +43,9 @@ vehicle loco_express_a
   price 8500
   running_cost 1400
   cab front
+  years 1895 1940
+  life 35
+  traction steam
 end
 
 vehicle tender_a
@@ -53,6 +61,8 @@ vehicle tender_a
   price 1500
   running_cost 100
   stays_with_engine
+  years 1895 1940
+  life 35
 end
 
 vehicle loco_tank_a
@@ -71,6 +81,9 @@ vehicle loco_tank_a
   price 5500
   running_cost 900
   cab both
+  years 1880 1935
+  life 35
+  traction steam
 end
 
 vehicle coach_a
@@ -85,6 +98,8 @@ vehicle coach_a
   price 1800
   running_cost 180
   capacity passengers 40
+  years 1880 1945
+  life 40
 end
 
 vehicle coach_brake_a
@@ -99,6 +114,8 @@ vehicle coach_brake_a
   price 2000
   running_cost 200
   capacity mail 40
+  years 1880 1945
+  life 40
 end
 
 vehicle wagon_coal_a
@@ -113,6 +130,8 @@ vehicle wagon_coal_a
   price 600
   running_cost 60
   capacity coal 20
+  years 1860 1975
+  life 40
 end
 
 vehicle wagon_van_a
@@ -127,6 +146,8 @@ vehicle wagon_van_a
   price 700
   running_cost 70
   capacity flour 16
+  years 1860 1975
+  life 40
 end
 
 # Stand-in: drawn as the covered van until a grain wagon of its own is made (docs/core/api.md, 15.5).
@@ -143,6 +164,8 @@ vehicle wagon_grain_a
   price 700
   running_cost 70
   capacity grain 20
+  years 1860 1975
+  life 40
 end
 
 vehicle wagon_brake_a
@@ -156,4 +179,172 @@ vehicle wagon_brake_a
   guide 1550 4450
   price 800
   running_cost 90
+  years 1860 1975
+  life 40
+end
+
+# ---- Later railway eras: STAND-INS until the era bible's art exists (docs/art/eras.md). Each
+# borrows the look and wheels of a steam-era vehicle (asset); the numbers are the era's.
+
+vehicle loco_diesel_a
+  name "Heron diesel"
+  asset loco_tank_a
+  role loco
+  length 9000
+  mass 80000
+  power 1100000
+  tractive 220000
+  max_speed 33300
+  brake 900
+  axle 2200 650 driver
+  axle 4500 650 driver
+  axle 6800 650 driver
+  guide 2200 6800
+  price 18000
+  running_cost 2200
+  cab both
+  years 1950 2005
+  life 35
+  reliability 920
+  traction diesel
+end
+
+vehicle loco_electric_a
+  name "Kite electric"
+  asset loco_tank_a
+  role loco
+  length 9000
+  mass 78000
+  power 1800000
+  tractive 200000
+  max_speed 44400
+  brake 1000
+  axle 2200 650 driver
+  axle 4500 650 driver
+  axle 6800 650 driver
+  guide 2200 6800
+  price 16000
+  running_cost 1500
+  cab both
+  years 1925 1995
+  life 40
+  reliability 950
+  traction electric
+  needs electric
+end
+
+vehicle coach_steel_a
+  name "Steel corridor coach"
+  asset coach_a
+  role coach
+  length 13520
+  mass 32000
+  max_speed 44400
+  brake 900
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 3000
+  running_cost 250
+  capacity passengers 60
+  years 1930 1995
+  life 40
+end
+
+vehicle coach_steel_brake_a
+  name "Steel brake coach"
+  asset coach_brake_a
+  role brake
+  length 13520
+  mass 33000
+  max_speed 44400
+  brake 900
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 3200
+  running_cost 260
+  capacity mail 60
+  years 1930 1995
+  life 40
+end
+
+vehicle coach_modern_a
+  name "Express saloon"
+  asset coach_a
+  role coach
+  length 13520
+  mass 34000
+  max_speed 55600
+  brake 1000
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 5000
+  running_cost 300
+  capacity passengers 72
+  years 1965 0
+  life 40
+end
+
+vehicle hst_power_a
+  name "Swift high-speed power car"
+  asset coach_brake_a
+  role loco
+  length 13520
+  mass 70000
+  power 4000000
+  tractive 200000
+  max_speed 69400
+  brake 1100
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 40000
+  running_cost 4000
+  cab both
+  years 1976 2040
+  life 35
+  reliability 950
+  traction electric
+  needs highspeed
+end
+
+vehicle hst_coach_a
+  name "Swift saloon"
+  asset coach_a
+  role coach
+  length 13520
+  mass 36000
+  max_speed 83300
+  brake 1100
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 7000
+  running_cost 400
+  capacity passengers 64
+  years 1976 0
+  life 35
+end
+
+vehicle maglev_car_a
+  name "Needle maglev car"
+  role loco
+  length 26000
+  mass 40000
+  power 3000000
+  tractive 150000
+  max_speed 119400
+  brake 1200
+  guide 5000 21000
+  price 30000
+  running_cost 2500
+  cab both
+  capacity passengers 80
+  years 2015 0
+  life 40
+  reliability 990
+  traction maglev
+  needs maglev
 end

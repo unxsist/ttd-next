@@ -160,8 +160,11 @@ WB_TEST(objects_block_and_need_flat_land) {
     // Turned a quarter, the footprint is 3 x 2.
     WB_EXPECT(w.validate(cmd::place_object(church, 10 * kTileMm + 4000, 10 * kTileMm, 1, 0)).ok());
     WB_EXPECT(w.validate(cmd::place_object(church, 10 * kTileMm, 10 * kTileMm, 1, 0)).err == Err::NotAligned);
-    // Not on a slope.
-    w.map.set_corner(12, 3, 6);
+    // On a foundation up to 2 m out of level, not more.
+    const i32 base = w.map.corner(12, 3);
+    w.map.set_corner(12, 3, base + 2);
+    WB_EXPECT(w.validate(cmd::place_object(church, 12 * kTileMm, 3 * kTileMm + 4000, 0, 0)).ok());
+    w.map.set_corner(12, 3, base + 3);
     WB_EXPECT(w.validate(cmd::place_object(church, 12 * kTileMm, 3 * kTileMm + 4000, 0, 0)).err == Err::NeedsFlatLand);
     // Trees stand anywhere on land. So do lengths of hedge: along a tile edge, or across country.
     WB_MUST(w, cmd::place_object(oak, 12345, 54321, 2, 77));

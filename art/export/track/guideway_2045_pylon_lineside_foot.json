@@ -1,0 +1,62 @@
+{
+ "id": "guideway_2045_pylon_lineside_foot",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0,
+   -1.05,
+   -0.3
+  ],
+  "max": [
+   1.0,
+   1.05,
+   0.1
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 278,
+ "materials": [
+  "m_stone_concrete_white"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 4920716,
+ "problems": [],
+ "notes": "Plinth for the lineside pylon, origin on the ground at the foot (x = 3.4 in the pylon's frame); keeps clear of the ballast shoulder at 2.3 m.",
+ "wmask": {
+  "file": "guideway_2045_pylon_lineside_foot_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 64.7,
+  "coverage": 0.377,
+  "area_m2": 5.9,
+  "borrowed_faces": 0,
+  "seconds": 2.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.125,
+   0.019,
+   0.283,
+   1.0
+  ]
+ },
+ "era": 2045,
+ "age": 0.35,
+ "texture_sets": [
+  "guideway_white"
+ ]
+}

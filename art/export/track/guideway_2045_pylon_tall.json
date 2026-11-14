@@ -1,0 +1,68 @@
+{
+ "id": "guideway_2045_pylon_tall",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.22,
+   -0.8,
+   -32.0
+  ],
+  "max": [
+   1.22,
+   0.8,
+   -1.06
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2722,
+ "materials": [
+  "m_stone_concrete_white"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5030564,
+ "problems": [],
+ "notes": "Tall Swift pylon (2045): the kit pylon's head and cradle on an oval shaft tapering all the way to z = -32. Origin on the running surface on its axis. Place it by its top and bury it at the ground: no stretching (a taller pylon shows more of the taper, so its foot is wider). For running heights up to 30 m.",
+ "wmask": {
+  "file": "guideway_2045_pylon_tall_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 32.4,
+  "coverage": 0.158,
+  "area_m2": 158.05,
+  "borrowed_faces": 0,
+  "seconds": 4.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.018,
+   0.004,
+   0.019,
+   0.911
+  ]
+ },
+ "era": 2045,
+ "age": 0.35,
+ "texture_sets": [
+  "guideway_white"
+ ],
+ "bottom_z": -32.0,
+ "shaft": {
+  "head_x": 1.2,
+  "x_at_32m": 2.4
+ },
+ "max_running_height": 30.0
+}

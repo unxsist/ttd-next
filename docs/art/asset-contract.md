@@ -632,6 +632,30 @@ running surface on the axis, a single tapering oval shaft (1.2 m across the line
 a flared head whose two curved arms cup the belly up to z = -1.06; buried at the ground. `guideway_2045_pylon_foot`:
 a low oval plinth, origin on the ground on the axis. Bends along curves of 1,000 m radius and more (a ring every 0.25 m).
 
+#### Pylons over houses and beside the railway (track artist, 2026-11-14; core: docs/core/api.md 8.1, 17.8)
+
+| Id | Origin | Use |
+|---|---|---|
+| `guideway_2045_pylon_tall` | the running surface on the pylon's axis | any running height up to 30 m (the core allows 28 m): the kit's head and cradle on an oval shaft that tapers all the way down to z = -32 (1.2 m across the line at the head, 1.7 m at 15 m down, 2.2 m at 28 m, 2.4 m at 32 m) |
+| `guideway_2045_pylon_tall_foot` | the ground on the pylon's axis | its plinth (3.2 x 2.3 m), fits the shaft at any height |
+| `guideway_2045_pylon_lineside` | the running surface **over the beam's axis** (the engine's `GuidePylon::top`) | a cantilever for a foot at the lineside (`on_track`) or a road verge (`on_road`): the shaft stands **3.4 m to +X** (`kGuideVergeM`); **turn it 180 degrees about Z for a foot on -X**. A haunched bracket reaches under the beam and carries the kit's cradle. Shaft to z = -32 like the tall pylon |
+| `guideway_2045_pylon_lineside_foot` | the ground at the foot (x = 3.4 in the pylon's frame) | its plinth (2.0 x 2.1 m), keeps clear of a ballast shoulder at 2.3 m |
+
+- **Height: place by the top and bury; never stretch.** Both shafts are long and taper all the way, so a taller pylon simply
+  shows more of the taper and gets a wider foot, as a real one does. Do not scale them in Z: the head, cradle and bracket
+  would stretch. Use `guideway_2045_pylon` up to about 18 m if you like (the same head), the tall one for anything taller.
+- **The lineside bracket's underside** is 2.32 m below the running surface over the track (|x| < 1.5 m from the beam's
+  axis), and level there. Outside 1.5 m it sweeps down into the shaft (to 3.9 m below the top at x = 3.0).
+- **Overhead wires.** The kit's catenary has its messenger wire 6.75 m above the ground (contact wire 5.55 m), and its masts
+  and cantilevers reach 7.30 m (`track_catenary_mast_1965_a`, 3.1 m to +X) and the portal 8.5 m. So over **wired** track:
+  - the beam's underside must be at least 7.35 m above the ground (0.6 m over the messenger), a running surface of
+    9.3 m or more; and where a lineside pylon stands, 9.7 m or more (its bracket hangs 2.32 m below the top).
+    The core's 6 m under the beam (`kGuideOverMm`) is enough for unwired track and roads, **not for wired track**.
+  - Leave out the catenary mast on a lineside pylon's tile (or put it on the track's other side): the pylon's foot and a
+    mast 3.1 m out on the same side would stand in each other.
+- Weathering: column streaks and dark runs from the head down the faces across the line; whatever shows near the ground
+  is a shade dirtier (the deep part of the shaft is). Splash and algae at the real ground line are the engine's layer.
+
 ### The train's numbers (rolling stock artist, fixed 2026-11-14: the station is built to these)
 
 In each car's own frame: x across, y along with the nose to -Y, **z = 0 the running surface**, origin at the middle of the

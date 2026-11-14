@@ -253,7 +253,7 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
 	ToolOption = Option;
-	ToolCount = 0; ToolCost = 0; ToolWhyNot.Reset(); ToolCurveM = 0; ToolCurveKmh = 0; ToolProblems.Reset(); ToolHint.Reset(); ToolNote.Reset();
+	ToolCount = 0; ToolCost = 0; ToolWhyNot.Reset(); ToolCurveM = 0; ToolCurveKmh = 0; ToolCurveNeedM = 0; ToolProblems.Reset(); ToolHint.Reset(); ToolNote.Reset();
 	if (!Id.IsEmpty()) { bWhyMode = false; LineEdit.Reset(); }
 	if (bChanged && OnTool) { OnTool(Tool, ToolOption); }
 }
@@ -367,7 +367,14 @@ void FWbUi::DrawToolOptions()
 		Runs.Add({ FString::Printf(TEXT("%d %s%s"), ToolCount, *T->Unit, ToolCount > 1 ? TEXT("s") : TEXT("")), F6, P->Text });
 		Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 });
 		Runs.Add({ Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost), F6, P->AccentText });
-		if (ToolCurveM > 0) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ FString::Printf(TEXT("curve %s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit), F4, P->Text }); }
+		if (ToolCurveNeedM > ToolCurveM)
+		{
+			// Too tight: the radius the drag tried and the least allowed there, in the warning tone.
+			Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 });
+			Runs.Add({ ToolCurveM > 0 ? FString::Printf(TEXT("curve %s m, too tight (%s m needed)"), *WbFmt::Int(ToolCurveM), *WbFmt::Int(ToolCurveNeedM))
+				: FString::Printf(TEXT("curve too tight (%s m needed)"), *WbFmt::Int(ToolCurveNeedM)), F4, P->Warn });
+		}
+		else if (ToolCurveM > 0) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ FString::Printf(TEXT("curve %s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit), F4, P->Text }); }
 		if (!ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   Why not? "), F6, P->Warn }); Runs.Add({ ToolWhyNot, F4, P->Text }); }
 		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
 		else if (!ToolNote.IsEmpty()) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ ToolNote, F4, P->Text2 }); }

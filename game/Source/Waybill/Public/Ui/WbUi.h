@@ -490,6 +490,7 @@ public:
 	FString ToolWhyNot;                // the plan in hand cannot be built: the first problem, in the world's own words
 	TMap<FString, int32> AvailableFrom;   // the decades: the year a kind of track can first be built ("track_highspeed", 1964)
 	int32 ToolCurveM = 0, ToolCurveKmh = 0;   // the big curve the drag makes: its radius and the speed it allows (0: none)
+	int32 ToolCurveNeedM = 0;          // the least radius allowed there, when the drag's curve is tighter (0: it fits)
 	// The plan's problems, each pinned to its place in the world (the world's tool no longer draws its own labels),
 	// and the notes its labels carried: the hint, the price's split, what a platform reaches, a signal's room.
 	struct FWbToolProblem { FString Text; FVector World = FVector::ZeroVector; };

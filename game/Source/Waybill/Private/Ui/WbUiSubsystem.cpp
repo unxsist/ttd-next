@@ -392,7 +392,7 @@ void UWbUiSubsystem::Deinitialize()
 // ui (the decades): the guideway is a tool of its own on the bar; the world's tools lay it as the track tool's fifth option.
 FString UWbUiSubsystem::GetTool() const { return Ui ? (Ui->Tool == TEXT("guideway") ? FString(TEXT("track")) : Ui->Tool) : FString(); }
 int32 UWbUiSubsystem::GetToolOption() const { return Ui ? (Ui->Tool == TEXT("guideway") ? 4 : Ui->ToolOption) : 0; }
-void UWbUiSubsystem::SetToolCurve(int32 RadiusM, int32 SpeedKmh) { if (Ui) { Ui->ToolCurveM = RadiusM; Ui->ToolCurveKmh = SpeedKmh; } }
+void UWbUiSubsystem::SetToolCurve(int32 RadiusM, int32 SpeedKmh, int32 NeededM) { if (Ui) { Ui->ToolCurveM = RadiusM; Ui->ToolCurveKmh = SpeedKmh; Ui->ToolCurveNeedM = NeededM; } }
 void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->SetTool(Tool, Option); } }
 void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
 bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }

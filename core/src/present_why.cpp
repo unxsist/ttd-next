@@ -1,5 +1,5 @@
 // "Why?" sentences (wb/why.h). Words only: nothing here is read by the simulation.
-#include "wb/why.h"
+#include "wb/present/why.h"
 
 #include "wb/text.h"
 

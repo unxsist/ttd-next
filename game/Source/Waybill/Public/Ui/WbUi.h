@@ -35,7 +35,8 @@ struct FWbVmCompany
 	int32 EconomyMonth = 0;       // months completed
 	float MonthFrac = 0.0f;       // how far into the current one
 };
-struct FWbVmClock { int32 Day = 1; int32 Month = 1; int32 Year = 1905; float YearFrac = 0.0f; FString Season = TEXT("spring"); FString NextSeason; FString YearLength = TEXT("20 minutes"); int32 Speed = 1; };
+struct FWbVmClock { int32 Day = 1; int32 Month = 1; int32 Year = 1905; float YearFrac = 0.0f; FString Season = TEXT("spring"); FString NextSeason; FString YearLength = TEXT("20 minutes"); int32 Speed = 1;
+	FString EraName; };   // the decades: the calendar year's era ("Cold war modern"), empty when the content has none
 struct FWbVmGoal { FString Title; int32 Done = 0; int32 Of = 1; int64 Reward = 0; bool bThousands = false; TArray<FString> Steps; };
 struct FWbVmCargoOnBoard { FString Cargo; int32 Amount = 0; FString To; int32 Cap = 0; FString Name, Unit; };
 struct FWbVmLine
@@ -93,6 +94,11 @@ struct FWbVmVehicle
 	FString DepotTarget;               // the depot it was sent to and is running to, or empty
 	bool bStopped = false;             // standing in a depot it was sent to: until it is sold or given a line
 	int32 Fix = 0;                     // stuck with others: 1 sending it back frees them, 2 recalling it does
+	// Ageing (the decades): years since it was built of its design life, how reliable it is now, and the newer
+	// engine that runs on the track its line has (empty: none yet).
+	int32 AgeYears = 0, LifeYears = 30, ReliabilityPm = 1000;
+	FString ReplaceWith;
+	int32 ReplaceType = -1;
 	int64 IncomeLast = 0, IncomeTotal = 0, CostLast = 0;   // Income and Costs are this economy month
 	int32 LengthM = 0;
 };
@@ -153,6 +159,12 @@ struct FWbVmStock
 	int32 Capacity = 0, LengthMm = 0, TopSpeed = 0, PowerKw = 0;
 	bool bCanLead = false, bTender = false;
 	bool bNeedsTender = false;  // an engine with a cab at one end only: it is bought with its tender
+	// The decades (docs/core/api.md 17.2): when it is sold, how long it lasts, what it runs on.
+	int32 YearFrom = 0, YearTo = 0;    // 0: always, never withdrawn
+	int32 LifeYears = 30, Reliability = 900;
+	uint8 Needs = 0;                   // wb::RailKind it must run on: 0 any, 1 wires, 2 high speed, 3 guideway
+	FString Traction;                  // steam, diesel, electric, maglev
+	bool OnSale(int32 Year) const { return (YearFrom == 0 || Year >= YearFrom) && (YearTo == 0 || Year <= YearTo); }
 };
 
 /** Something the player asks of the game. The game answers at once: done, or a sentence saying why not. */
@@ -475,6 +487,9 @@ public:
 	bool bCanUndo = false;             // the newest building command can be taken back now
 	FString UndoNote;                  // why not (the simulation's reason), or what it gives back
 	int64 ToolCost = 0;                // what that build costs, when the world's tool knows (else pieces times the tool's price)
+	FString ToolWhyNot;                // the plan in hand cannot be built: the first problem, in the world's own words
+	TMap<FString, int32> AvailableFrom;   // the decades: the year a kind of track can first be built ("track_highspeed", 1964)
+	int32 ToolCurveM = 0, ToolCurveKmh = 0;   // the big curve the drag makes: its radius and the speed it allows (0: none)
 	void SetTool(const FString& Id, int32 Option = 0);
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
@@ -566,17 +581,25 @@ public:
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
 	FString Version = TEXT("Version 0.2 \u00B7 First Haul");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
-	TArray<FNgTown> NgTowns[2];
-	FString NgNote[2];
+	TArray<FNgTown> NgTowns[3];
+	FString NgNote[3];
 	void SettingsChanged(int32 Tab) { Set.Chosen |= 1 << Tab; if (Tab == 2) { ApplyInterfaceSettings(); } if (OnSettings) { OnSettings(Tab); } }
 	bool KeyIs(const FKey& Key, const TCHAR* Action) const { return Key.IsValid() && Key == KeyOf(FName(Action)); }
 	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
-	int32 NgMap = 0, NgSeed = 7, NgMode = 0;   // NgMode: the tier, an index into Tiers
+	int32 NgMap = 2, NgSeed = 7, NgMode = 0;   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
+	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
+	struct FNgEra { FString Id, Name; int32 From = 1850; };
+	struct FNgPace { FString Id, Name; int32 Ticks = 14400; bool bDefault = false; };
+	TArray<FNgEra> Eras;
+	TArray<FNgPace> Paces;
+	int32 NgYear = 1905, NgPace = -1;
+	FString NgYearText = TEXT("1905");
+	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
-	TWeakObjectPtr<UTexture> NgPreview[2];
+	TWeakObjectPtr<UTexture> NgPreview[3];
 	bool bNgBusy = false;               // a county is being made
 	double MainAt = -100.0, ScreenAt = -100.0;
 	bool bStartScreen = false;

@@ -30,13 +30,16 @@
 
 #include "WbUiSimHost.h"
 
-bool FWbUiSimHost::MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err)
+bool FWbUiSimHost::MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err, int Size, int Year)
 {
 	// The generator keeps its seed in a global of its own: one county at a time.
 	static std::mutex Lock;
 	std::lock_guard<std::mutex> Hold(Lock);
 	std::string SeedText = std::to_string(Seed), Out = OutFile, Content = ContentDir;
-	std::string Args[] = { "county", "--seed", SeedText, "--out", Out, "--content", Content, "--quiet" };
+	std::vector<std::string> Args = { "county", "--seed", SeedText, "--out", Out, "--content", Content, "--quiet" };
+	// The decades: the 4 km county (--size 512), and a county as it stands in a later year (--year: its towns grown).
+	if (Size > 0) { Args.push_back("--size"); Args.push_back(std::to_string(Size)); }
+	if (Year > 0) { Args.push_back("--year"); Args.push_back(std::to_string(Year)); }
 	std::vector<char*> Argv;
 	for (std::string& A : Args) { Argv.push_back(A.data()); }
 	Argv.push_back(nullptr);

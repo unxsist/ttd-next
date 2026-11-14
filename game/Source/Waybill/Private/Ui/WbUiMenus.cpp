@@ -525,6 +525,7 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 {
 	Ui->bLoading = true;
 	Ui->LoadingWhat = What;
+	Ui->LoadingCaption.Reset();
 	Ui->Screens.Reset();
 	TravelOptions = Options;
 	TravelIn = 3;      // the curtain and a save's picture are drawn first
@@ -534,19 +535,60 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
-	const bool bCounty = A.A == TEXT("county");
+	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512");
 	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.
 	const FWbVmTier* Tier = Ui->Tiers.FindByPredicate([&](const FWbVmTier& T) { return T.Id == A.B; });
 	const bool bSandbox = A.B == TEXT("sandbox");
-	FString Source = Wb::DataDir() / TEXT("content") / TEXT("maps") / TEXT("marlvale.wbmap"), Name = TEXT("Marlvale");
+	// The decades: the year it begins and the calendar's pace (ticks a year; 0: the map's own).
+	const int32 Year = A.List.IsValidIndex(2) ? FMath::Clamp(A.List[2], 1850, 2050) : 1905;
+	const int32 PaceTicks = A.List.IsValidIndex(3) ? A.List[3] : 0;
+	const FString MapsDir = Wb::DataDir() / TEXT("content") / TEXT("maps");
+	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : TEXT("marlvale.wbmap")), Name = TEXT("Marlvale");
+	int32 Seed = 5;
 	if (bCounty)
 	{
 		const TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = WS ? WS->Job[1] : nullptr;
 		if (!Job.IsValid() || !Job->bDone || !Job->bOk) { OutProblem = TEXT("The county is still being made."); return false; }
-		Source = Job->MapFile; Name = Job->Name;
+		Source = Job->MapFile; Name = Job->Name; Seed = Job->UsedSeed;
 	}
 	FString Text;
 	if (!FFileHelper::LoadFileToString(Text, *Source)) { OutProblem = TEXT("The county's map is not in this build."); return false; }
+	// A start in another year than the map's: the county is made as it stands then (its towns grown, its roads
+	// paved: docs/core/api.md 17.6), once, on a thread of its own, and kept for the next time.
+	int32 MapYear = 1905;
+	{
+		const int32 At = Text.Find(TEXT("\ncalendar "));
+		if (At >= 0) { MapYear = FCString::Atoi(*Text.Mid(At + 10, 6)); }
+	}
+	if (Year != MapYear)
+	{
+		const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
+		const FString Made = Counties / FString::Printf(TEXT("county_%d_%d_%d.wbmap"), Seed, bDecades ? 512 : 256, Year);
+		if (!FPaths::FileExists(Made))
+		{
+			if (WS && WS->MakeJob.IsValid() && !WS->MakeJob->bDone) { OutProblem = TEXT("The county is still being made."); return false; }
+			TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
+			Job->Seed = Seed; Job->Size = bDecades ? 512 : 0; Job->Year = Year; Job->MapFile = Made; Job->Name = Name;
+			if (WS) { WS->MakeJob = Job; }
+			PendingNewGame = A;
+			const FString Content = FPaths::ConvertRelativePathToFull(Wb::DataDir() / TEXT("content"));
+			Async(EAsyncExecution::Thread, [Job, Content, Counties]()
+			{
+				IFileManager::Get().MakeDirectory(*Counties, true);
+				std::string Err;
+				Job->bOk = FWbUiSimHost::MakeCounty(uint64(Job->Seed), std::string(TCHAR_TO_UTF8(*Content)), std::string(TCHAR_TO_UTF8(*Job->MapFile)), Err, Job->Size, Job->Year);
+				if (!Job->bOk) { Job->Error = UTF8_TO_TCHAR(Err.c_str()); }
+				Job->bDone = true;
+			});
+			Ui->bLoading = true;
+			Ui->LoadingCaption = TEXT("MAKING THE COUNTY");
+			Ui->LoadingWhat = FString::Printf(TEXT("%s as it stands in %d"), *Name, Year);
+			Ui->Screens.Reset();
+			UE_LOG(LogWb, Display, TEXT("LogWb: interface: making %s as it stands in %d (seed %d, %s)"), *Name, Year, Seed, bDecades ? TEXT("4 km") : TEXT("2 km"));
+			return true;
+		}
+		if (!FFileHelper::LoadFileToString(Text, *Made)) { OutProblem = TEXT("The county could not be read."); return false; }
+	}
 	// The company: its name, and whether it keeps accounts (Cozy) or has money without end (Sandbox).
 	TArray<FString> Lines;
 	Text.ParseIntoArrayLines(Lines, false);
@@ -564,6 +606,17 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		bFound = true;
 	}
 	if (!bFound) { OutProblem = TEXT("The county's map has no company in it."); return false; }
+	// The pace: the calendar line's ticks a year (calendar <year> <day> <ticks>).
+	if (PaceTicks > 0)
+	{
+		for (FString& L : Lines)
+		{
+			if (!L.StartsWith(TEXT("calendar "))) { continue; }
+			TArray<FString> Parts;
+			L.ParseIntoArrayWS(Parts);
+			if (Parts.Num() >= 3) { L = FString::Printf(TEXT("calendar %s %s %d"), *Parts[1], *Parts[2], PaceTicks); }
+		}
+	}
 	if (Tier)
 	{
 		// After the map's own rules: the core gives a tier named in the map the money its company line says.
@@ -587,8 +640,8 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 
 void UWbUiSubsystem::AskPreview(int32 Seed)
 {
-	const int32 Slot = Seed == 0 ? 0 : 1;
-	if (!WS || (Slot == 0 && WS->Preview[0].IsValid())) { return; }
+	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : 1;      // -1: the 4 km Marlvale, the decades county
+	if (!WS || (Slot != 1 && WS->Preview[Slot].IsValid())) { return; }
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
 	Job->Slot = Slot; Job->Seed = Seed;
 	WS->Job[Slot] = Job;
@@ -599,6 +652,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 	{
 		// The county a seed makes (cached: the same seed is the same county), or Marlvale as it ships.
 		if (Job->Slot == 0) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale.wbmap"); Job->UsedSeed = 0; }
+		else if (Job->Slot == 2) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale_512.wbmap"); Job->UsedSeed = 5; }
 		else
 		{
 			IFileManager::Get().MakeDirectory(*Counties, true);
@@ -625,6 +679,13 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 		const wb::Map& Map = S->map->map;
 		if (const wb::Content* C = S->map->content.get())
 		{
+			for (const wb::EraDef& E : C->eras) { FWbUiPreviewJob::FEra Era; Era.Id = UTF8_TO_TCHAR(E.id.c_str()); Era.Name = UTF8_TO_TCHAR(E.name.c_str()); Era.From = E.from_year; Job->Eras.Add(Era); }
+			for (int32 i = 0; i < int32(C->paces.size()); ++i)
+			{
+				FWbUiPreviewJob::FPace Pc;
+				Pc.Id = UTF8_TO_TCHAR(C->paces[i].id.c_str()); Pc.Name = UTF8_TO_TCHAR(C->paces[i].name.c_str()); Pc.Ticks = C->paces[i].ticks_per_year; Pc.bDefault = i == C->default_pace;
+				Job->Paces.Add(Pc);
+			}
 			for (int32 i = 0; i < int32(C->tiers.size()); ++i)
 			{
 				const wb::TierRules& R = C->tiers[i];
@@ -635,9 +696,11 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 				Job->Tiers.Add(T);
 			}
 		}
-		const int32 K = 2;
+		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile.
+		const bool bBig = Map.width() > 300;
+		const int32 K = bBig ? 1 : 2;
 		Job->W = Map.width() * K; Job->H = Map.height() * K;
-		WbUiMapPixels(Map, K, Job->Px);
+		WbUiMapPixels(Map, K, Job->Px, true);
 		// The buildings, as on the mini-map: a light speck each.
 		if (const wb::Content* C = S->map->content.get())
 		{
@@ -653,10 +716,28 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 					{
 						if (X + dx < 0 || Y + dy < 0 || X + dx >= Job->W || Y + dy >= Job->H) { continue; }
 						uint8* P = &Job->Px[((Y + dy) * Job->W + X + dx) * 4];
-						P[0] = uint8(P[0] * 0.15f + 178 * 0.85f); P[1] = uint8(P[1] * 0.15f + 194 * 0.85f); P[2] = uint8(P[2] * 0.15f + 206 * 0.85f);
+						P[0] = uint8(P[0] * 0.1f + 208 * 0.9f); P[1] = uint8(P[1] * 0.1f + 224 * 0.9f); P[2] = uint8(P[2] * 0.1f + 232 * 0.9f);
 					}
 				}
 			}
+		}
+		if (bBig)
+		{
+			const int32 W2 = Job->W / 2, H2 = Job->H / 2;
+			TArray<uint8> Half;
+			Half.SetNumUninitialized(W2 * H2 * 4);
+			for (int32 y = 0; y < H2; ++y)
+			{
+				for (int32 x = 0; x < W2; ++x)
+				{
+					for (int32 c = 0; c < 4; ++c)
+					{
+						const int32 Sum = Job->Px[((2 * y) * Job->W + 2 * x) * 4 + c] + Job->Px[((2 * y) * Job->W + 2 * x + 1) * 4 + c] + Job->Px[((2 * y + 1) * Job->W + 2 * x) * 4 + c] + Job->Px[((2 * y + 1) * Job->W + 2 * x + 1) * 4 + c];
+						Half[(y * W2 + x) * 4 + c] = uint8(Sum / 4);
+					}
+				}
+			}
+			Job->Px = MoveTemp(Half); Job->W = W2; Job->H = H2;
 		}
 		// The towns: where they are, and which is the market town.
 		uint32 Most = 0;
@@ -681,7 +762,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 void UWbUiSubsystem::PollPreview()
 {
 	if (!WS) { return; }
-	for (int32 Slot = 0; Slot < 2; ++Slot)
+	for (int32 Slot = 0; Slot < 3; ++Slot)
 	{
 		TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe>& Job = WS->Job[Slot];
 		if (!Job.IsValid() || !Job->bDone || Job->W == -1) { continue; }
@@ -692,6 +773,8 @@ void UWbUiSubsystem::PollPreview()
 			Ui->NgTowns[Slot].Reset();
 			for (const TPair<FString, FVector2f>& T : Job->Towns) { FWbUi::FNgTown Town; Town.Name = T.Key; Town.At = T.Value; Ui->NgTowns[Slot].Add(Town); }
 			Ui->NgNote[Slot] = Job->Note;
+			if (Ui->Eras.Num() == 0) { for (const FWbUiPreviewJob::FEra& E : Job->Eras) { FWbUi::FNgEra V; V.Id = E.Id; V.Name = E.Name; V.From = E.From; Ui->Eras.Add(V); } }
+			if (Ui->Paces.Num() == 0) { for (const FWbUiPreviewJob::FPace& Pc : Job->Paces) { FWbUi::FNgPace V; V.Id = Pc.Id; V.Name = Pc.Name; V.Ticks = Pc.Ticks; V.bDefault = Pc.bDefault; Ui->Paces.Add(V); } }
 			if (Ui->Tiers.Num() == 0 && Job->Tiers.Num() > 0)
 			{
 				for (const FWbUiPreviewJob::FTier& T : Job->Tiers)
@@ -781,6 +864,21 @@ void UWbUiSubsystem::TickMenus(float DeltaTime)
 		return;
 	}
 	PollPreview();
+	// A new game's county, made in its year: start the game when it is there.
+	if (WS && WS->MakeJob.IsValid() && WS->MakeJob->bDone)
+	{
+		const TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = WS->MakeJob;
+		WS->MakeJob.Reset();
+		FString Problem;
+		if (!Job->bOk || !StartNewGame(PendingNewGame, Problem))
+		{
+			Ui->bLoading = false;
+			Ui->bStartScreen = true;
+			Ui->PushScreen(EWbScreen::NewGame);
+			Ui->ScreenNote = Job->bOk ? Problem : FString::Printf(TEXT("The county could not be made as it stands in %d."), Job->Year);
+			Ui->ScreenNoteAt = Ui->Now;
+		}
+	}
 	// A saved game's picture: the next frame, with nothing of the interface on it.
 	if (!ThumbFor.IsEmpty() && !bThumbPending && !bShotPending) { bThumbPending = true; FScreenshotRequest::RequestScreenshot(false); }
 	FWbSimBridge* Bridge = AWbGameMode::GetSim(this);

@@ -1,6 +1,7 @@
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
+#include "WbBuild.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -291,7 +292,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
 	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
-	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool, Option); };
+	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool == TEXT("guideway") ? FString(TEXT("track")) : Tool, Tool == TEXT("guideway") ? 4 : Option); };
 	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.
 	Ui->OnSettings = [this](int32 Tab) { ApplySettings(Tab, false); SaveSettings(); };
 	LoadSettings();
@@ -388,8 +389,10 @@ void UWbUiSubsystem::Deinitialize()
 
 // ------------------------------------------------------------------------------------------------ for the world's build tools
 
-FString UWbUiSubsystem::GetTool() const { return Ui ? Ui->Tool : FString(); }
-int32 UWbUiSubsystem::GetToolOption() const { return Ui ? Ui->ToolOption : 0; }
+// ui (the decades): the guideway is a tool of its own on the bar; the world's tools lay it as the track tool's fifth option.
+FString UWbUiSubsystem::GetTool() const { return Ui ? (Ui->Tool == TEXT("guideway") ? FString(TEXT("track")) : Ui->Tool) : FString(); }
+int32 UWbUiSubsystem::GetToolOption() const { return Ui ? (Ui->Tool == TEXT("guideway") ? 4 : Ui->ToolOption) : 0; }
+void UWbUiSubsystem::SetToolCurve(int32 RadiusM, int32 SpeedKmh) { if (Ui) { Ui->ToolCurveM = RadiusM; Ui->ToolCurveKmh = SpeedKmh; } }
 void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->SetTool(Tool, Option); } }
 void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
 bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }
@@ -442,7 +445,7 @@ void UWbUiSubsystem::StepDrag()
 	if (F == Lead) { Input->HandleMouseButtonDownEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, NoMods)); }
 	if (F >= Lead + XDragFrames + Tail)
 	{
-		Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, NoMods));
+		if (!XDragHold) { Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, NoMods)); }   // ui: xdrag ... hold
 		XDragFrame = -1;
 	}
 }
@@ -496,6 +499,24 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (!Ui) { return; }
 	++Frame;
 	TickMenus(DeltaTime);
+	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
+	if (!Ui->Tool.IsEmpty())
+	{
+		const AWbBuild* Build = AWbBuild::Get(this);
+		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
+		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		// A kind of track refused for its year: say when it comes, not that a "model" is not on sale.
+		const TCHAR* Kind = Ui->Tool == TEXT("guideway") ? TEXT("track_maglev") : Ui->Tool == TEXT("upgrade") ? (Ui->ToolOption == 1 ? TEXT("track_highspeed") : Ui->ToolOption == 0 ? TEXT("track_electric") : nullptr) : nullptr;
+		if (Kind && !Ui->ToolWhyNot.IsEmpty())
+		{
+			if (const int32* From = Ui->AvailableFrom.Find(Kind); From && Ui->Model.Clock.Year < *From)
+			{
+				static const TCHAR* What[] = { TEXT("Overhead wires"), TEXT("High-speed track"), TEXT("A guideway") };
+				const int32 W = FCString::Strcmp(Kind, TEXT("track_electric")) == 0 ? 0 : FCString::Strcmp(Kind, TEXT("track_highspeed")) == 0 ? 1 : 2;
+				Ui->ToolWhyNot = FString::Printf(TEXT("%s can be built from %d."), What[W], *From);
+			}
+		}
+	}
 	StepSimulation(DeltaTime);
 	UpdateWorld();
 	UpdateLiveViews();
@@ -877,6 +898,10 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
 		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		// waitfor ingame: until a game is running (after a new game, a load, or a county made in its year; at most 8000 frames)
+		if (Arg == TEXT("ingame") && (Ui->bStartScreen || Ui->bLoading || !Ui->Model.bFromSimulation) && ++WaitForFrames < 8000) { --ScriptAt; ScriptWait = 1; return true; }
+		// waitfor year N: until the calendar reaches that year (at most 40000 frames)
+		if (Arg == TEXT("year") && A.Num() > 2 && Ui->Model.Clock.Year < FCString::Atoi(*A[2]) && ++WaitForFrames < 40000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor stopped: until a train sent to a depot stands in it (at most 6000 frames)
 		if (Arg == TEXT("stopped") && !Ui->Model.Vehicles.ContainsByPredicate([](const FWbVmVehicle& V) { return V.bStopped; }) && ++WaitForFrames < 6000) { --ScriptAt; ScriptWait = 1; return true; }
 		WaitForFrames = 0;
@@ -1001,6 +1026,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		if (Place(A[1], XDragFrom) && Place(A[2], XDragTo))
 		{
 			XDragFrames = A.Num() > 3 ? FMath::Max(FCString::Atoi(*A[3]), 2) : 90;
+			XDragHold = A.Contains(TEXT("hold"));      // ui: the button stays down at the end, so the plan can be captured; then xrelease
 			XDragFrame = 0;
 			ScriptWait = XDragFrames + 12 + 16 + 6;
 		}
@@ -1031,7 +1057,9 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		FVector2f At;
 		const bool bAt = P.IsValidIndex(5);
 		if (bAt) { At = FVector2f(FCString::Atof(*P[4]), FCString::Atof(*P[5])); }
-		Ui->Open(P[0], P.IsValidIndex(1) ? P[1] : FString(), Tab, bPin, bAt ? &At : nullptr);
+		FString Key = P.IsValidIndex(1) ? P[1] : FString();
+		if (Key == TEXT("first") && Ui->Model.Vehicles.Num() > 0) { Key = Ui->Model.Vehicles[0].Id; }      // open vehicle:first
+		Ui->Open(P[0], Key, Tab, bPin, bAt ? &At : nullptr);
 	}
 	else if (C == TEXT("tool")) { Ui->SetTool(Arg == TEXT("none") ? FString() : Arg); }
 	else if (C == TEXT("news")) { Ui->ShowNews(); }
@@ -1208,7 +1236,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("towns")) { Found = FString::FromInt(Ui->Model.Towns.Num()); bOk = Found == V1; }
 	else if (What == TEXT("news")) { Found = Ui->Model.RealNews.Headline.IsEmpty() ? FString(TEXT("none")) : Ui->Model.RealNews.Headline; bOk = (!Ui->Model.RealNews.Headline.IsEmpty()) == (V1 != TEXT("no")); }
 	else if (What == TEXT("stops")) { Found = Ui->Model.Lines.Num() > 0 ? FString::FromInt(Ui->Model.Lines.Last().Stops.Num()) : FString(TEXT("no line")); bOk = Found == V1; }
-	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = Found == V1; }
+	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = V1.StartsWith(TEXT(">")) ? Ui->Draft.Num() > FCString::Atoi(*V1.Mid(1)) : Found == V1; }
 	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }
 	else if (What == TEXT("startscreen")) { Found = OnOff(Ui->bStartScreen); bOk = Found == V1; }
 	// ---- the menus ----
@@ -1242,6 +1270,10 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		bOk = Sv && Sv->Name == V2.Replace(TEXT("_"), TEXT(" ")) && (A.Num() < 5 || A[4] != TEXT("thumb") || Sv->Thumb.IsValid());
 	}
 	else if (What == TEXT("stopped")) { int32 N = 0; for (const FWbVmVehicle& V : Ui->Model.Vehicles) { N += V.bStopped ? 1 : 0; } Found = FString::FromInt(N); bOk = Found == V1; }      // expect stopped N: trains standing in the depot they were sent to
+	else if (What == TEXT("year")) { Found = FString::FromInt(Ui->Model.Clock.Year); bOk = V1.StartsWith(TEXT(">")) ? Ui->Model.Clock.Year >= FCString::Atoi(*V1.Mid(1)) : Found == V1; }
+	else if (What == TEXT("era")) { Found = Ui->Model.Clock.EraName.IsEmpty() ? FString(TEXT("none")) : Ui->Model.Clock.EraName; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
+	else if (What == TEXT("replace")) { const FWbVmVehicle* V = Ui->Model.Vehicles.Num() > 0 ? &Ui->Model.Vehicles[0] : nullptr; Found = V ? (V->ReplaceWith.IsEmpty() ? FString(TEXT("none")) : V->ReplaceWith) : FString(TEXT("no train")); bOk = V1 == TEXT("any") ? (V && !V->ReplaceWith.IsEmpty()) : Found == V1.Replace(TEXT("_"), TEXT(" ")); }
+	else if (What == TEXT("age")) { const FWbVmVehicle* V = Ui->Model.Vehicles.Num() > 0 ? &Ui->Model.Vehicles[0] : nullptr; Found = V ? FString::Printf(TEXT("%d of %d"), V->AgeYears, V->LifeYears) : FString(TEXT("no train")); bOk = V && V->AgeYears >= FCString::Atoi(*V1); }
 	else if (What == TEXT("pick")) { Found = Ui->Saves.IsValidIndex(Ui->SavePick) ? Ui->Saves[Ui->SavePick].Name : FString(TEXT("none")); bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }      // expect pick <save name>: the row chosen on the saved games screen
 	else if (What == TEXT("company")) { Found = Ui->Model.Company.Name; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
 	else if (What == TEXT("county")) { Found = Ui->NgCountyName.IsEmpty() ? FString(TEXT("none")) : Ui->NgCountyName; bOk = V1 == TEXT("any") ? !Ui->NgCountyName.IsEmpty() : Found == V1; }

@@ -1,0 +1,222 @@
+# The decades, 2: a 1905 game on Marlvale at the Saga pace (a year in about 20 s at the fastest speed): the line and
+# its train as in game.txt, then the years go by: the roster through time, a new engine said once, the train's
+# age, reliability and running cost, and Replace with the newer engine. Then the upgrade tool's Why not? (high
+# speed before 1964) and the guideway tool's (before 2008). The upgrade and guideway tools act in the world only
+# with the engine engineer's build tools (their branch).
+#   tools/ui/ue_run.sh decades2 tools/ui/ue_scripts/decades2.txt --res 1920x1080
+capture off
+mode real
+startscreen on
+wait 300
+expect startscreen on
+jshot g00_start
+xkey N
+wait 60
+expect screen newgame
+xmouse ui:card_marlvale
+xclick
+xmouse ui:year:1905
+xclick
+xmouse ui:pace:Saga
+xclick
+wait 10
+xkey Enter
+# ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
+wait 30
+waitfor ingame
+wait 120
+expect startscreen off
+expect money 300000
+expect lines 0
+expect trains 0
+expect towns 3
+jshot g01_new_game
+# ---- the railway, built by pointer and keys with the world's own tools (as tools/integration/first_haul_checked.txt):
+# Madderbridge's platforms, track east and north over the river to Long Lingholt, its platforms, a depot ----
+at 3
+xkey Two
+cam set 936 700 20 45 190
+wait 30
+at 4
+xdrag map:900,708 map:948,708 80
+# ---- track: out of the east end, a quarter turn south between the houses, east along the fields ----
+at 8
+xkey One
+cam set 956 684 20 50 170
+wait 30
+at 9
+xdrag map:952,708 map:972,704 40
+at 11.5
+xdrag map:972,704 map:972,664 50
+at 14
+xkey W
+cam set 1190 664 0 52 560
+wait 30
+at 15
+xdrag map:972,664 map:1416,652 170
+# ---- north over the river (a bridge where the water is), and on to Long Lingholt ----
+at 20.5
+xkey Q
+cam set 1410 830 300 40 430
+wait 30
+at 21.5
+xdrag map:1416,652 map:1420,968 170
+cam set 1560 1060 340 47 440
+wait 30
+at 27.5
+# (the flour mill stands at tiles 193..194, 136..137 since 868d32c: the straight dogleg ran through it; two legs round it,
+# checked with the core's own tool on the small machine: tools/integration/route_check.cpp)
+xdrag map:1420,968 map:1484,1048 80
+at 30.5
+xdrag map:1484,1048 map:1688,1140 120
+at 33.5
+xkey Two
+cam set 1716 1140 340 44 170
+wait 30
+at 34.5
+xdrag map:1692,1140 map:1740,1140 80
+# ---- the depot at the town end of the first platform; its track leaves by the edge the pointer is nearest ----
+at 39
+xkey Three
+cam set 926 704 20 44 150
+wait 30
+at 40
+xmouse map:894.5,708
+wait 40
+xclick
+wait 50
+# ui (interface engineer): Escape with nothing left to put away opens the pause menu; the tool is put away directly
+tool none
+expect stations 2
+expect depots 1
+jshot g03_station_built
+xkey B
+wait 20
+expect open books
+jshot g04_books_after_building
+xkey B
+wait 10
+# ---- buy a train: the depot's window, an engine, three coaches and a mail van, Buy ----
+xkey V
+wait 30
+expect open depot
+xmouse ui:stock:loco_express_a
+xclick
+wait 6
+xmouse ui:stock:coach_a
+xclick
+wait 6
+xclick
+wait 6
+xclick
+wait 6
+xmouse ui:stock:coach_brake_a
+xclick
+wait 10
+expect draft 6
+jshot g05_train_put_together
+xmouse ui:buy
+xclick
+wait 60
+# the game sells a train only for a line with two stops: the line is made first, the train is bought when it is finished
+expect trains 0
+expect lines 1
+expect open line
+expect lineedit on
+jshot g06_now_the_stops
+# ---- its line: click the two stations in the world, in order ----
+xmouse @station:s0
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 1
+cam set 1716 1140 340 44 420
+wait 90
+xmouse @station:s1
+wait 10
+expect hover station
+xclick
+wait 30
+expect stops 2
+jshot g07_two_stops
+xkey Enter
+wait 40
+expect lineedit off
+expect trains 1
+jshot g07b_bought
+closeall
+tool none
+# ---- the years go by, at the fastest speed ----
+xkey Equals
+xkey Equals
+xkey Equals
+waitfor year 1937
+wait 30
+jshot d10_hobby_on_sale_1937
+waitfor year 1941
+xkey Hyphen
+xkey Hyphen
+xkey Hyphen
+expect year >1941
+expect age 35
+expect replace any
+open vehicle:first
+wait 30
+expect open vehicle
+jshot d11_train_old_replace
+# ---- Replace with the newer engine: the depot opens with the line's train and the new engine; buy it; it runs ----
+xmouse ui:Replace_with_Hobby_class_4-6-2
+xclick
+wait 30
+expect open depot
+expect draft >0
+jshot d11c_replace_draft
+xmouse ui:buy
+xclick
+wait 30
+# the game stands paused here; the buy is a command, so it lands on the next tick: let time run before counting
+closeall
+xkey Equals
+wait 600
+xkey Hyphen
+expect trains 2
+expect running 2
+jshot d11d_new_train_running
+xkey L
+wait 20
+xmouse win:lines 60 60
+xclick
+wait 30
+jshot d11b_line_with_age
+closeall
+xkey V
+wait 30
+expect open depot
+jshot d12_roster_1941
+closeall
+tool none
+# ---- the upgrade tool: wires along the line, and high speed refused before 1964 (Why not?) ----
+xkey Seven
+expect tool upgrade
+xkey W
+cam set 1190 664 0 52 560
+wait 40
+xdrag map:972,664 map:1416,652 170 hold
+jshot d13_upgrade_high_speed_why_not
+xrelease
+wait 20
+xkey Q
+xdrag map:972,664 map:1416,652 170 hold
+jshot d14_upgrade_wires
+xrelease
+wait 30
+tool none
+xkey Eight
+expect tool guideway
+xdrag map:980,760 map:1300,760 120 hold
+jshot d15_guideway_why_not
+xrelease
+wait 20
+tool none
+quit

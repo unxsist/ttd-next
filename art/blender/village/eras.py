@@ -534,7 +534,7 @@ def _balcony_60(g, sh, wall, s, z, w, d, rng, P, clad=False):
     g.pop()
 
 
-def build_point(seed=1965, clad=False):
+def build_point(seed=1965, clad=False, variant="a"):
     """3x3 tiles: a point block of twenty storeys in precast concrete panels standing in its lawn: balcony stacks on three
     faces, the stair and lift tower on the north with sodium lamps on its landings, the lift motor room and tank room on
     the flat roof, TV aerials; an entrance canopy, a bin store, a drying green. 160 people. clad=True: the same block in
@@ -563,15 +563,16 @@ def build_point(seed=1965, clad=False):
         W(0, s, zf + 1.0, 2.0, 1.3)
     for s in (9.0, 14.0):
         W(1, s, zf + 1.0, 1.8, 1.3)
-    for s in (4.5, 9.0):
+    for s in ((4.5, 9.0) if variant == "a" else (2.6, LY - 2.6)):
         W(3, s, zf + 1.0, 1.8, 1.3)
     for s in (3.0, LX - 3.0):
         W(2, s, zf + 1.0, 1.8, 1.3)
     door_in(g, sh, 1, 4.0, zf, 1.6, 2.2, rng, mats.srgb("#3E5A4A") if not clad else mats.srgb("#3A4A5E"))
-    door_in(g, sh, 3, LY - 3.5, zf, 1.6, 2.2, rng, mats.srgb("#6A6E72"))
+    if variant == "a":
+        door_in(g, sh, 3, LY - 3.5, zf, 1.6, 2.2, rng, mats.srgb("#6A6E72"))
     # ---- the nineteen floors of flats
     bal = []
-    for i, z in enumerate(floors):
+    for i, z in (enumerate(floors) if variant == "a" else ()):
         for sb in (3.6, LX - 3.6):
             W(0, sb - 1.0, z, 0.85, 2.1, mull=(), transom=None, sill=None, floor_dz=-0.02)
             W(0, sb + 0.55, z + 0.85, 1.6, 1.25)
@@ -588,6 +589,27 @@ def build_point(seed=1965, clad=False):
             W(3, s, z + (1.0 if w < 1 else 0.85), w, 1.1 if w < 1 else 1.25)
         for s in (2.4, 5.4, 13.8, 16.8):
             W(2, s, z + 0.85, 1.5, 1.25)
+    if variant == "b":
+        # variant B: balconies at the front corners, alternating left and right floor by floor; three tall windows between;
+        # the back with a middle stack of balconies; the stair core on the west side
+        for i, z in enumerate(floors):
+            sb = 1.75 if i % 2 == 0 else LX - 1.75
+            so = LX - 1.75 if i % 2 == 0 else 1.75
+            W(0, sb - 0.75, z, 0.85, 2.1, mull=(), transom=None, sill=None, floor_dz=-0.02)
+            W(0, sb + 0.65, z + 0.85, 1.2, 1.25)
+            bal.append((0, sb, z))
+            W(0, so, z + 0.85, 1.9, 1.25)
+            for sm in (6.1, 9.6, 13.1):
+                W(0, sm, z + 0.6, 1.3, 1.6, mull=())
+            for s_ in (2.2, 5.6, 12.4, 15.8):
+                W(2, s_, z + 0.85, 1.6, 1.25)
+            W(2, LX / 2 - 0.6, z, 0.85, 2.1, mull=(), transom=None, sill=None, floor_dz=-0.02)
+            W(2, LX / 2 + 0.75, z + 0.85, 1.2, 1.25)
+            bal.append((2, LX / 2, z))
+            for s_ in (2.4, 6.3, 11.7, 15.6):
+                W(1, s_, z + 0.85, 1.7, 1.25)
+            for s_ in (2.6, LY - 2.6):
+                W(3, s_, z + 0.85, 1.7, 1.25)
     if clad:
         corner = lambda k, s: s < 2.4 or s > sh.wall_len(k) - 2.4
         TERRA, CREAM, BLUE, DARK = mats.srgb("#9C5640"), mats.srgb("#D6CDB9"), mats.srgb("#3F5C80"), mats.srgb("#4A4C4E")
@@ -606,10 +628,14 @@ def build_point(seed=1965, clad=False):
                 return ("m_stone_concrete", tint(k, int(s / 2.4), -1, (0.82, 0.82, 0.8)))
             fl = int((z - z1) / hu)
             rel = z - (z1 + fl * hu)
+            if variant == "b":       # vertical panel stripes: exposed-aggregate panels between smooth ones, 1.2 m apart
+                col_ = int(s / 2.4)
+                base = (0.8, 0.79, 0.74) if col_ % 2 == 0 else (0.96, 0.95, 0.91)
+                return ("m_stone_concrete", tint(k, col_, fl, base, 0.04))
             base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)      # the spandrel panels a shade darker: the horizontal bands
             return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
-    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
-    for z in [z1] + floors[1:] + [zr]:
+    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=(3.6 if variant == "a" else 2.4), bevel=False)
+    for z in ([z1] + floors[1:] + [zr]) if variant == "a" else ([z1] + floors[1::2] + [zr]):
         if clad:
             if (floors.index(z) if z in floors else 0) % 3 == 0:
                 T.band(g, sh, z - 0.02, h=0.04, proud=0.03, col=(0.55, 0.56, 0.56))
@@ -618,22 +644,33 @@ def build_point(seed=1965, clad=False):
     for (k, s, z) in bal:
         _balcony_60(g, sh, k, s, z, 3.4, 1.25, rng, P, clad=clad)
     # ---- the stair and lift tower on the north: landing lights, sodium-lit at dusk
-    st = pt.Shell(-2.2, y1, 2.2, y1 + 1.7, -0.5, zp + 3.1)
+    if variant == "a":
+        st = pt.Shell(-2.2, y1, 2.2, y1 + 1.7, -0.5, zp + 3.1)
+        ow, sides = 2, (1, 3)
+    else:                                   # variant B: the core on the west side, a slot of glass running up it
+        st = pt.Shell(x0 - 1.7, -2.2, x0, 2.2, -0.5, zp + 3.1)
+        ow, sides = 3, (0, 2)
     for i, z in enumerate(floors):
-        win(g, st, 2, 2.2, z - 1.0, 1.0, 1.6, rng, frame_col=fr["frame_col"], lit_p=0.0, modes=(["none"], [1]), room_wall=mats.srgb("#A8B49A"), floor_dz=-0.3,
+        win(g, st, ow, 2.2, z - 1.0, 1.0, 1.6, rng, frame_col=fr["frame_col"], lit_p=0.0, modes=(["none"], [1]), room_wall=mats.srgb("#A8B49A"), floor_dz=-0.3,
             room_depth=1.4, lamp="sodium" if not clad else "white")
-        for k_ in (1, 3):
+        for k_ in sides:
             win(g, st, k_, 0.85, z - 0.7, 0.45, 1.2, rng, frame_col=fr["frame_col"], lit_p=0.0, modes=(["none"], [1]), room_depth=1.0, sill=None)
-    door_in(g, st, 2, 2.2, zf, 1.0, 2.1, rng, mats.srgb("#6A6E72"))
+    door_in(g, st, ow, 2.2, zf, 1.0, 2.1, rng, mats.srgb("#6A6E72"))
     st.build(g, (lambda k, s, z: ("m_stone_concrete", (0.9, 0.9, 0.88)) if not clad else ("m_alu", tint(k, int(s / 1.2), int(z / 2.72), mats.srgb("#3F5C80"), 0.03))),
-             zsplit=[f for f in floors], uvoff=(rng.uniform(0, 2), 0.0), cell=2.4, bevel=False)
-    g.box((-2.25, y1 - 0.05, zp + 3.1), (2.25, y1 + 1.75, zp + 3.25), "m_stone_concrete", (0.85, 0.85, 0.85), skip=("z0",))
-    for zl in (zp + 0.6, zp + 1.6):          # louvres of the lift motor room
-        g.box((-1.2, y1 + 1.71, zl), (1.2, y1 + 1.74, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))
+             walls=(0, 1, 2, 3) if variant == "a" else (0, 2, 3), zsplit=[f for f in floors], uvoff=(rng.uniform(0, 2), 0.0), cell=2.4, bevel=False)
+    if variant == "a":
+        g.box((-2.25, y1 - 0.05, zp + 3.1), (2.25, y1 + 1.75, zp + 3.25), "m_stone_concrete", (0.85, 0.85, 0.85), skip=("z0",))
+        for zl in (zp + 0.6, zp + 1.6):          # louvres of the lift motor room
+            g.box((-1.2, y1 + 1.71, zl), (1.2, y1 + 1.74, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))
+    else:
+        g.box((x0 - 1.75, -2.25, zp + 3.1), (x0 + 0.05, 2.25, zp + 3.25), "m_stone_concrete", (0.85, 0.85, 0.85), skip=("z0",))
+        for zl in (zp + 0.6, zp + 1.6):
+            g.box((x0 - 1.74, -1.2, zl), (x0 - 1.71, 1.2, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))
     # ---- the roof
     T.flat_roof(g, rng, x0, y0, x1, y1, zr, zp, sedum=False, gravel=0.6, coping=(0.62, 0.62, 0.6) if not clad else (0.7, 0.7, 0.68))
-    g.box((-7.0, 2.0, zr), (-2.8, 6.2, zr + 2.7), "m_stone_concrete", (0.9, 0.9, 0.88), skip=("z0",))      # the tank room
-    g.box((-6.6, 1.97, zr + 1.2), (-3.2, 2.0, zr + 2.2), "m_alu", (0.25, 0.26, 0.26))
+    tx = -7.0 if variant == "a" else 2.6
+    g.box((tx, 2.0, zr), (tx + 4.2, 6.2, zr + 2.7), "m_stone_concrete", (0.9, 0.9, 0.88), skip=("z0",))      # the tank room
+    g.box((tx + 0.4, 1.97, zr + 1.2), (tx + 3.8, 2.0, zr + 2.2), "m_alu", (0.25, 0.26, 0.26))
     for (x, y) in ((5.0, -4.0), (6.5, 4.5), (-5.5, -5.5), (2.0, -6.5)):
         T.vent(g, x, y, zr + 0.05, rng, h=rng.uniform(0.5, 0.9), r=0.09)
     if clad:
@@ -656,8 +693,8 @@ def build_point(seed=1965, clad=False):
                 ca, sa = math.cos(math.radians(a_)), math.sin(math.radians(a_))
                 g.box((x + ca * 0.12 - 0.12, y + sa * 0.12 - 0.04, zp + 5.6), (x + ca * 0.12 + 0.12, y + sa * 0.12 + 0.04, zp + 6.9), "m_alu", (0.82, 0.82, 0.8))
     else:
-        aerial(g, 4.5, 3.0, zr + 0.05, rng, h=4.0, n=5)
-        aerial(g, -4.0, -4.5, zr + 0.05, rng, h=3.2, n=4)
+        for (ax, ay, ah) in (((4.5, 3.0, 4.0), (-4.0, -4.5, 3.2)) if variant == "a" else ((-5.5, 5.0, 3.6), (3.5, -5.0, 3.0), (-2.0, -2.0, 2.6))):
+            aerial(g, ax, ay, zr + 0.05, rng, h=ah, n=4)
     # ---- the ground: canopy, path, apron, bin store, drying green, planters
     g.push(sh.frame(0, LX / 2, zf + 2.62))
     if clad:
@@ -1800,7 +1837,7 @@ def build_tower_2005(seed=2005):
     for k in range(4):
         facade(g, P, rng, c[k], c[(k + 1) % 4], levels, 5, st if k in (0, 3) else stp)
     T.flat_roof(g, rng, -R, -R, R, R, ztop, ztop + 1.0, sedum=False, gravel=0.6, coping=(0.75, 0.76, 0.76))
-    g.box((-4.5, -3.0, ztop), (4.5, 5.0, ztop + 3.4), "m_alu", (0.6, 0.62, 0.64), skip=("z0",))
+    plant_room(g, rng, -4.5, -3.0, 4.5, 5.0, ztop, 3.4, roof_edge=(-R, -R, R, R, ztop + 1.0))
     g.box((-R - 0.6, -R - 0.6, ztop + 3.6), (R + 0.6, R + 0.6, ztop + 3.9), "m_alu", (0.78, 0.79, 0.8))         # the roof blade
     for (x, y) in ((-R + 0.4, -R + 0.4), (R - 0.4, -R + 0.4), (-R + 0.4, R - 0.4), (R - 0.4, R - 0.4)):
         g.beam((x, y, ztop + 1.0), (x, y, ztop + 3.6), 0.25, 0.25, "m_alu", (0.7, 0.71, 0.72), up=(1, 0, 0))
@@ -2511,9 +2548,7 @@ def build_tower_1995_glass(seed=1995):
         g.beam((sx, -R - 0.6, zf + 3.85), (sx, -R, zf + 5.2), 0.03, 0.03, "m_zinc", GALV, up=(1, 0, 0))
     # the roof: plant crown in louvred metal, the cleaning cradle on its track
     T.flat_roof(g, rng, -R, -R, R, R, zt, zt + 1.0, sedum=False, gravel=0.6, coping=(0.6, 0.62, 0.62))
-    g.box((-6.0, -5.0, zt), (6.0, 6.0, zt + 3.6), "m_alu", (0.5, 0.53, 0.55), skip=("z0",))
-    for zz in np.arange(zt + 0.4, zt + 3.4, 0.25):
-        g.box((-6.02, -5.02, zz), (6.02, -5.0, zz + 0.08), "m_alu", (0.38, 0.4, 0.42))
+    plant_room(g, rng, -6.0, -5.0, 6.0, 6.0, zt, 3.6, roof_edge=(-R, -R, R, R, zt + 1.0))
     for x in (-R + 0.6, R - 0.6):
         g.box((x - 0.1, -R + 0.8, zt + 1.0), (x + 0.1, R - 0.8, zt + 1.15), "m_zinc", GALV)
     g.box((-R + 0.4, -8.0, zt + 1.15), (R - 0.4, -7.2, zt + 2.0), "m_alu", (0.8, 0.8, 0.78))
@@ -2578,3 +2613,71 @@ def build_tower_2035_mid(seed=2035):
     _anchors(g, A)
     g.anchor("door", (0.0, -R - 0.5, zf))
     return {"main": g, "plants": P, "age": 0.25}
+
+
+
+def build_point_b(seed=1966):
+    """Variant B of the 1965 point block (same footprint and height class): vertical panel stripes, corner balconies
+    alternating floor by floor, three tall windows between, a middle balcony stack at the back, the stair core on the west."""
+    return build_point(seed, variant="b")
+
+
+
+def plant_room(g, rng, x0, y0, x1, y1, z, h, roof_edge=None):
+    """Roof plant as it really looks after years up there: a box clad in grey cement-board panels that the rain has
+    streaked below the coping and the roof has dirtied at the foot, a band of dark louvres on two faces, a felt top with
+    a fan unit, two galvanised ducts running down to the roof, and a two-rail edge protection round the roof edge."""
+    cols = {}
+    walls = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    zr = [z, z + 0.35, z + h - 0.3, z + h]
+    for k, (a, b) in enumerate(walls):
+        a, b = np.array(a, float), np.array(b, float)
+        L = float(np.linalg.norm(b - a))
+        n = max(2, int(L / 0.6))
+        verts, cl, faces = [], [], []
+        streak = [rng.random() < 0.35 for _ in range(n + 1)]
+        base = rng.uniform(0.5, 0.58)
+        for i in range(n + 1):
+            p = a + (b - a) * i / n
+            for j, zz in enumerate(zr):
+                v = base * rng.uniform(0.94, 1.04)
+                if j == 0:
+                    v *= 0.55                       # roof dirt and splash at the foot
+                elif j == 1:
+                    v *= 0.8
+                if streak[i] and j in (1, 2):
+                    v *= 0.62 if j == 2 else 0.78  # a rain streak from the coping down
+                verts.append((p[0], p[1], zz))
+                cl.append((v, v * 0.99, v * 0.96))
+        for i in range(n):
+            for j in range(3):
+                q = i * 4 + j
+                faces.append((q, q + 4, q + 5, q + 1))
+        g.add(verts, faces, "m_stone_concrete", np.array(cl))
+        if k in (0, 2):                             # a band of dark louvres
+            t = (b - a) / L
+            nrm = np.array([t[1], -t[0], 0.0])
+            for zz in np.arange(z + 1.0, z + h - 0.6, 0.18):
+                p0 = a + t * (L * 0.2)
+                p1 = a + t * (L * 0.62)
+                g.beam(np.array([p0[0], p0[1], zz]) + nrm * 0.04, np.array([p1[0], p1[1], zz]) + nrm * 0.04, 0.12, 0.02, "m_alu", (0.16, 0.17, 0.18), up=Z)
+    g.quad((x0, y0, z + h), (x1, y0, z + h), (x1, y1, z + h), (x0, y1, z + h), "m_matte", (0.1, 0.1, 0.1))
+    ring_xy = T.ring_xy
+    ring_xy(g, x0, y0, x1, y1, z + h, z + h + 0.1, 0.12, "m_alu", (0.36, 0.37, 0.38), out=0.04)
+    T.heat_pump(g, (x0 + x1) / 2, (y0 + y1) / 2, 0.0, rng, big=True, z=z + h)
+    for f in (0.3, 0.7):                            # two ducts down the side to the roof
+        xd = x0 + (x1 - x0) * f
+        g.beam((xd, y0 - 0.3, z + h - 0.6), (xd, y0 - 0.3, z + 0.3), 0.45, 0.35, "m_zinc", (0.42, 0.43, 0.44), up=(0, 1, 0))
+        g.beam((xd, y0 - 0.3, z + 0.3), (xd, y0 - 1.6, z + 0.3), 0.45, 0.35, "m_zinc", (0.42, 0.43, 0.44), up=Z)
+    if roof_edge:
+        ex0, ey0, ex1, ey1, ez = roof_edge
+        m = 0.55
+        pts = [(ex0 + m, ey0 + m), (ex1 - m, ey0 + m), (ex1 - m, ey1 - m), (ex0 + m, ey1 - m)]
+        for i in range(4):
+            a, b = np.array(pts[i]), np.array(pts[(i + 1) % 4])
+            L = float(np.linalg.norm(b - a))
+            for zz in (ez + 0.55, ez + 1.1):
+                g.beam((a[0], a[1], zz), (b[0], b[1], zz), 0.04, 0.04, "m_zinc", (0.5, 0.48, 0.42), up=Z)
+            for k in range(int(L / 2.4) + 1):
+                p = a + (b - a) * min(1.0, k * 2.4 / L)
+                g.beam((p[0], p[1], ez - 0.05), (p[0], p[1], ez + 1.12), 0.05, 0.05, "m_zinc", (0.5, 0.48, 0.42), up=(1, 0, 0))

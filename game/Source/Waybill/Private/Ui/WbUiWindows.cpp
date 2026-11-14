@@ -1267,7 +1267,7 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 			float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, C.Name, FWbFont::W(600, 13.0f), Ink) + 10.0f;
 			if (C.bActive)
 			{
-				Tx += RowText(D, Tx, Y, 26.0f, WbFmt::Int(C.Waiting), FWbFont::W(500, 13.0f), P->Text) + 5.0f;
+				Tx += RowText(D, Tx, Y, 26.0f, WbFmt::Int(C.Waiting) + (C.Unit == TEXT("tonne") ? TEXT(" t") : TEXT("")), FWbFont::W(500, 13.0f), P->Text) + 5.0f;
 				RowText(D, Tx, Y, 26.0f, TEXT("waiting"), FWbFont::W(400, 11.0f), P->Text3);
 				const float PctR = Rr, BarX = PctR - 34.0f - 8.0f - 64.0f;
 				Bar(FWbRect(BarX, Y + 11.0f, 64.0f, 4.0f), float(C.Rating), C.Rating < 50 ? 3 : C.Rating < 70 ? 4 : 2);
@@ -1277,7 +1277,9 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 			else { RowTextRight(D, Rr, Y, 26.0f, TEXT("no train calls for this yet"), FWbFont::W(400, 11.0f), P->Text3); }
 			Y += 26.0f;
 			// second line: is it accepted here, and last month's traffic
-			const FString Accept = C.bAccepted ? FString(TEXT("Deliveries here are paid")) : FString::Printf(TEXT("Not accepted here: too few buildings near (%d of 100)"), C.AcceptPoints);
+			// Goods are taken where an industry or enough shops stand near; passengers and mail by the houses.
+			const bool bGoods = C.Cargo != TEXT("passengers") && C.Cargo != TEXT("mail");
+			const FString Accept = C.bAccepted ? FString(TEXT("Deliveries here are paid")) : bGoods ? FString::Printf(TEXT("Not taken here: nothing near uses it (%d of 100)"), C.AcceptPoints) : FString::Printf(TEXT("Not accepted here: too few buildings near (%d of 100)"), C.AcceptPoints);
 			RowText(D, L + 28.0f, Y - 4.0f, 18.0f, Accept, FWbFont::W(400, 11.0f), C.bAccepted ? P->Text2 : P->Warn);
 			if (C.LoadedLast + C.DeliveredLast + C.LostLast > 0)
 			{

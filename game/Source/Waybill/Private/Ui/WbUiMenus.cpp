@@ -38,6 +38,8 @@
 #include <string>
 
 bool GWbUiInGame = false;
+FString GWbUiNote;
+bool GWbUiMenuFellBack = false;
 
 namespace
 {

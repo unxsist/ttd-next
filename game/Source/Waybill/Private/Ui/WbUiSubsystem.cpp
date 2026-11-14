@@ -297,6 +297,22 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	LoadSettings();
 	ApplySettings(-1, true);
 	ListSaves();
+	// A saved game the simulation could not read leaves the world without one: back to the main menu over
+	// Marlvale, with a sentence, instead of a game on the stand-in.
+	{
+		FString Named;
+		const bool bPlain = !bScript || FParse::Param(Cmd, TEXT("wbplainstart"));
+		const bool bNoGame = AWbGameMode::GetSim(this) == nullptr && !FParse::Param(Cmd, TEXT("wbdemo")) && !FParse::Value(Cmd, TEXT("map="), Named);
+		if (bNoGame && bPlain && !GWbUiMenuFellBack)
+		{
+			GWbUiMenuFellBack = true;
+			if (GWbUiInGame) { GWbUiNote = TEXT("That saved game could not be read: it was made by another version of the game."); }
+			GWbUiInGame = false;
+			Ui->bStartScreen = true;
+			Travel(TEXT("map=marlvale"), FString());
+		}
+		if (!GWbUiNote.IsEmpty() && !bNoGame) { Ui->ScreenNote = GWbUiNote; Ui->ScreenNoteAt = 0.5; GWbUiNote.Reset(); }
+	}
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);

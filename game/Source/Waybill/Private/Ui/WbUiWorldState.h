@@ -18,6 +18,9 @@ void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& OutBgra);
 bool WbUiTakeLoadedView(FWbCamPose& InOutPose);
 /** Process-wide: past the main menu (a game was started or loaded), across the change of world that brings it. */
 extern bool GWbUiInGame;
+/** Process-wide: a sentence for the next main menu (a saved game that could not be read), and whether the menu already fell back to Marlvale. */
+extern FString GWbUiNote;
+extern bool GWbUiMenuFellBack;
 
 /** A county being made and drawn for the new game screen, on a thread of its own. */
 struct FWbUiPreviewJob

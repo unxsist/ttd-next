@@ -816,7 +816,7 @@ void FWbUi::DrawSettings()
 		bChanged |= SliderRow(TEXT("set.effects"), TEXT("Effects"), TEXT("Trains, building, the interface."), Set.Effects, 0, 100, 5, TEXT("%"));
 		bChanged |= SliderRow(TEXT("set.ambience"), TEXT("Ambience"), TEXT("Towns, weather, birds."), Set.Ambience, 0, 100, 5, TEXT("%"));
 		HLine(Page.X, Y, Page.W, P->Line);
-		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("This build is silent: the sounds are still being made. The levels are kept for them."), FHint, P->Text3);
+		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("Everything sets the game's volume; music, effects and ambience take theirs as their sounds arrive."), FHint, P->Text3);
 		Y += 40.0f;
 	}
 	SettingsContentH = Y + SettingsScroll - Page.Y;

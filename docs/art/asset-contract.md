@@ -824,3 +824,46 @@ multiplying the base colour, the weathering mask as for track. The ground's own 
 lanes drawn into the land's texture) stays underneath as the verge and dirt around a module; the module replaces
 it where it stands. Era to surface (`lane`, `cobble`, `tarmac`, `main`) is the eras file's business, not the mesh's.
 Tram rails in the street and their wire are not in this kit yet.
+
+## Foundations and renewal sites (traffic and renewal engineer, 2026-11-14)
+
+### Foundations (a building on land up to 2 m out of level, docs/core/api.md 17.4)
+
+The engine stands the building at the height of its footprint's highest corner and puts a foundation round it,
+so the downhill side shows a plinth wall and the door steps down to the street. One trick makes every height work
+without stretching: **a wall segment hangs from its top**. Its top (the coping or plinth course) is at z = 0 and the
+wall runs on down to z = -2.2; the engine lays its top at the building's floor and the ground hides what is below.
+
+| Id | What |
+|---|---|
+| `prop_foundation_brick_a` | 1.0 m of brick plinth wall, 0.45 m thick, a projecting plinth course at the top, from z = 0 down to -2.2 (1850 to 1949; terraces, villas, shops) |
+| `prop_foundation_stone_a` | the same in rubble stone with a dressed top course (cottages, farms, chapels) |
+| `prop_foundation_concrete_a` | the same in board-marked concrete with a plain top (1950 on) |
+| `prop_foundation_steps_<material>_a` | a flight of steps 1.2 m wide with low side walls, from a landing at z = 0 down outward (toward -Y) at 0.17 m a step to z = -2.2, for the same three materials |
+
+Origin: the top's middle, on the outer face; the wall's face to -Y (outward); length along X (the engine lays them
+side by side, every 1.0 m). Slots as buildings (`m_brick*`, `m_rubble*`, `m_concrete*`), weathered with
+`wmask_ground_z` at the top (water runs down the wall; the foot is damp). Budget: 2,000 triangles a segment.
+
+### Renewal sites (docs/art/eras.md 6.1: renewal is something you watch)
+
+A building is replaced in stages the player can watch over weeks of game time: a fence round it or scaffolding on
+it; demolition with rubble and dust; a cleared site with puddles; foundations; a crane and a rising frame; the new
+building in scaffolding; done. The engine lays these from the building's footprint, so they are kits on a 2 m grid.
+Each comes in two looks where the eras differ: `_1900` (timber poles and boards, a steam or hand crane) and `_1960`
+(steel tube and boards, a tower crane, machines).
+
+| Id | What |
+|---|---|
+| `prop_site_hoarding_<look>_a` | 2.0 m of site fence or hoarding, 2.4 m high (boards with posters for 1900; plywood or mesh panels later); front to -Y outward |
+| `prop_site_hoarding_gate_<look>_a` | a 4.0 m gate in it |
+| `prop_site_scaffold_<look>_a` | one scaffold bay: 2.0 m along X, 1.2 m deep (-Y outward), one lift 2.0 m high with its boards and ledgers; the engine stacks lifts and lines bays along a facade |
+| `prop_site_scaffold_<look>_top_a` | the top lift with its guard rail and toe boards |
+| `prop_site_rubble_a` | a heap of broken brick and timber about 6 x 6 x 2 m (it is scaled with the footprint) |
+| `prop_site_cleared_a` | a cleared site's ground for one tile: trodden mud, puddles, tyre tracks, a few stacked materials (a flat module like a road's) |
+| `prop_site_crane_<look>_a` | the crane: 1900 a derrick or steam crane about 15 m; 1960 a tower crane about 35 m with its jib as a part of kind `rotor` (`axis` [0, 0, 1]) and the hook block as an anchor `hook` |
+| `prop_site_frame_<look>_a` | one bay of a building's frame going up: 4 x 4 m of columns and a floor slab one storey (3.2 m) high (steel or concrete for 1960; timber joists on brick for 1900); the engine stacks storeys to the new building's height |
+| `prop_site_machine_1960_a` | an excavator; `prop_site_lorry_1960_a` comes from the road vehicles |
+
+Budget as props (8,000 triangles), weathered as their materials. Dust and smoke are the engine's (anchors
+`dust_*` on the rubble and the crane's `exhaust`).

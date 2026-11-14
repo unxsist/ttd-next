@@ -21,6 +21,20 @@ import tk
 from ik import Z, jit, srgb, mats, vg, pt, rf
 
 import more
+import contextlib
+
+
+@contextlib.contextmanager
+def flat(g):
+    """Everything added inside stays unbevelled. From the game camera an 8 mm bevel is below a pixel, and round a mill's
+    hundred and fifty windows, its quoins and reveals it cost some 40,000 triangles (2026-11-14). The chimney keeps its
+    bevels."""
+    oadd = vg.Geo.add
+    g.add = lambda verts, faces, mat, col=(1, 1, 1), uv=None, bevel=False, *a, **kw: oadd(g, verts, faces, mat, col, uv, False, *a, **kw)
+    try:
+        yield
+    finally:
+        del g.add
 
 X0, X1, Y0, Y1 = -22.5, 10.5, -5.0, 10.5
 FLOORS = [0.0, 4.2, 7.8, 11.4, 15.0]
@@ -35,22 +49,50 @@ def mill_window(g, w, h, rng, loft=False, head="arch"):
         pt.sill(g, w, ik.STONE_GREY)
         pt.lintel(g, w, h, "stone", ik.STONE_GREY, None, rng)
         y0 = 0.12
-        g.box((-w / 2, y0, 0.0), (w / 2, y0 + 0.06, 0.06), "m_alu", c)
-        g.box((-w / 2, y0, h - 0.06), (w / 2, y0 + 0.06, h), "m_alu", c)
-        for x in (-w / 2, 0.0, w / 2):
-            g.box((x - 0.03, y0, 0.0), (x + 0.03, y0 + 0.06, h), "m_alu", c)
-        g.box((-w / 2, y0, h * 0.78), (w / 2, y0 + 0.06, h * 0.78 + 0.05), "m_alu", c)
+        g.box((-w / 2, y0, 0.0), (w / 2, y0 + 0.06, 0.06), "m_alu", c, skip=("y1", "x0", "x1", "z0"))
+        g.box((-w / 2, y0, h - 0.06), (w / 2, y0 + 0.06, h), "m_alu", c, skip=("y1", "x0", "x1", "z1"))
+        for x, sk in ((-w / 2 + 0.03, ("y1", "x0", "z0", "z1")), (0.0, ("y1", "z0", "z1")), (w / 2 - 0.03, ("y1", "x1", "z0", "z1"))):
+            g.box((x - 0.03, y0, 0.06), (x + 0.03, y0 + 0.06, h - 0.06), "m_alu", c, skip=sk)
+        g.box((-w / 2 + 0.06, y0, h * 0.78), (w / 2 - 0.06, y0 + 0.06, h * 0.78 + 0.05), "m_alu", c, skip=("y1", "x0", "x1"))
         g.quad((-w / 2, y0 + 0.03, 0.0), (w / 2, y0 + 0.03, 0.0), (w / 2, y0 + 0.03, h), (-w / 2, y0 + 0.03, h), "glass_window")
-        g.push(vg.translate(0, y0, 0))
-        tk.interior(g, w, h, 1.4, rng, rng.uniform(0.02, 0.08))
-        g.pop()
+        t = rng.uniform(0.02, 0.08)
+        g.quad((-w / 2, y0 + 1.2, 0.0), (w / 2, y0 + 1.2, 0.0), (w / 2, y0 + 1.2, h), (-w / 2, y0 + 1.2, h), "nosnow_interior", (t, t * 0.97, t * 0.93))
         if rng.random() < 0.35:
             zb = h * rng.uniform(0.45, 0.9)
             g.quad((-w / 2 + 0.04, y0 + 0.1, zb), (w / 2 - 0.04, y0 + 0.1, zb), (w / 2 - 0.04, y0 + 0.1, h - 0.05), (-w / 2 + 0.04, y0 + 0.1, h - 0.05), "nosnow_interior",
                    jit(rng.choice([(0.6, 0.58, 0.52), (0.42, 0.45, 0.48), (0.55, 0.42, 0.3)]), rng, 0.08))
         return
-    pt.window(g, w, h, rng, kind="fixed", panes=(3, 5), col=jit(srgb("#2C2E2C"), rng, 0.08), head=head, sill_col=ik.STONE_GREY, interior="none",
-              damage=rng.choice([None] * 6 + ["cracked", "boarded"]))
+    # a cast-iron frame of fifteen panes, built lean: only the faces that can be seen (front and the sides of the bars;
+    # nothing against the reveal or facing into the mill), a dark room behind as one quad, a pane out or boarded here and there
+    pt.sill(g, w, ik.STONE_GREY)
+    pt.lintel(g, w, h, "stone", ik.STONE_GREY, None, rng)
+    c = jit(srgb("#2C2E2C"), rng, 0.08)
+    y0, ft, bt = 0.1, 0.07, 0.018
+    g.box((-w / 2, y0, 0.0), (w / 2, y0 + 0.06, ft), "m_paint", c, skip=("y1", "x0", "x1", "z0"))
+    g.box((-w / 2, y0, h - ft), (w / 2, y0 + 0.06, h), "m_paint", c, skip=("y1", "x0", "x1", "z1"))
+    g.box((-w / 2, y0, ft), (-w / 2 + ft, y0 + 0.06, h - ft), "m_paint", c, skip=("y1", "x0", "z0", "z1"))
+    g.box((w / 2 - ft, y0, ft), (w / 2, y0 + 0.06, h - ft), "m_paint", c, skip=("y1", "x1", "z0", "z1"))
+    for i in (1, 2):
+        x = -w / 2 + w * i / 3
+        g.box((x - bt, y0 + 0.01, ft), (x + bt, y0 + 0.05, h - ft), "m_paint", c, skip=("y1", "z0", "z1"))
+    for j in (1, 2, 3, 4):
+        z = h * j / 5
+        g.box((-w / 2 + ft, y0 + 0.01, z - bt), (w / 2 - ft, y0 + 0.05, z + bt), "m_paint", c, skip=("y1", "x0", "x1"))
+    g.quad((-w / 2, y0 + 0.03, 0.0), (w / 2, y0 + 0.03, 0.0), (w / 2, y0 + 0.03, h), (-w / 2, y0 + 0.03, h), "glass_window")
+    t = rng.uniform(0.02, 0.06)
+    g.quad((-w / 2, y0 + 0.9, 0.0), (w / 2, y0 + 0.9, 0.0), (w / 2, y0 + 0.9, h), (-w / 2, y0 + 0.9, h), "nosnow_interior", (t, t * 0.97, t * 0.93))
+    if rng.random() < 0.25:                         # a pane out (black) or boarded (timber)
+        i, j = rng.randrange(3), rng.randrange(5)
+        xa, za = -w / 2 + w * i / 3 + bt, h * j / 5 + bt
+        boarded = rng.random() < 0.5
+        g.quad((xa, y0 + 0.025, za), (xa + w / 3 - 2 * bt, y0 + 0.025, za), (xa + w / 3 - 2 * bt, y0 + 0.025, za + h / 5 - 2 * bt),
+               (xa, y0 + 0.025, za + h / 5 - 2 * bt), "m_timber_bare" if boarded else "nosnow_interior",
+               jit(srgb("#6A5E50"), rng, 0.1) if boarded else (0.01, 0.01, 0.01))
+
+
+def roof_y(g, x0, x1, y0, y1, z_eave, pitch, rng, col):
+    """A slate course roof with its ridge along Y (tk.course_roof runs along X): built in a frame turned a quarter."""
+    tk.course_roof_y(g, x0, x1, y0, y1, z_eave, pitch, rng, col=col, oh=0.25, verge=0.22)
 
 
 def taking_in_openings(sh, s):
@@ -122,7 +164,7 @@ def mill_block(g, rng, loft):
         return (0.8 + 0.2 * t) * (1.0 - 0.22 * soot_k * up)
     zs = [0.9] + sum(([zb - 0.1, zb + 0.25] for zb in bands), []) + [ZP]
     tops = taking_in_openings(sh, (hoist + 0.5) * W / nb)
-    sh.build(g, mat, clip=roofp.wall_clip(), zsplit=zs, uvoff=(rng.uniform(0, 2), 0), shade=shade, cell=2.5)
+    sh.build(g, mat, clip=roofp.wall_clip(), zsplit=zs, uvoff=(rng.uniform(0, 2), 0), shade=shade, cell=2.5, bevel=False)
     st = jit(srgb("#B4AC9C"), rng, 0.03)
     pt.band(g, sh, 0.9, 0.16, 0.06, "m_ashlar_trim", st, walls=(0, 2, 3))
     pt.band(g, sh, ZP - 0.5, 0.28, 0.14, "m_ashlar_trim", st, walls=(0, 2, 3))
@@ -144,7 +186,7 @@ def mill_block(g, rng, loft):
     # iron tie plates where the floors bear
     for zf in FLOORS[1:]:
         for i in range(1, nb):
-            if not loft or i % 2:
+            if i % (4 if loft else 2) == 1:
                 pt.tie_plate(g, sh, 0, i * W / nb, zf + 0.45, rng)
     tk.course_roof(g, X0, X1, Y0, Y1, ZP, 23.0, rng, col=(0.86, 0.86, 0.9) if not loft else (0.92, 0.92, 0.95), oh=0.12, verge=0.12)
     for (xx, yy, out) in ((X0 + 0.4, Y0, -1), (X0 + 0.4, Y1, 1), (-6.0, Y1, 1), (6.0, Y0, -1), (6.0, Y1, 1)):
@@ -202,7 +244,7 @@ def tower(g, rng, loft):
 
     def shade(v):
         return (0.82 + 0.18 * min(max(v[2] / 1.6, 0.0), 1.0)) * (1.0 - (0.0 if loft else 0.2) * min(max((v[2] - 14) / 8, 0), 1))
-    sh.build(g, ("m_brick_red", (0.97, 0.95, 0.93)), zsplit=[zt - 2.3, zt], uvoff=(rng.uniform(0, 2), 0), shade=shade, cell=2.5)
+    sh.build(g, ("m_brick_red", (0.97, 0.95, 0.93)), zsplit=[zt - 2.3, zt], uvoff=(rng.uniform(0, 2), 0), shade=shade, cell=2.5, bevel=False)
     pt.quoins(g, sh, corners=(0, 1, 2, 3), z0=0.9, z1=zt - 2.4, col=jit(srgb("#B4AC9C"), rng, 0.04))
     st = jit(srgb("#B4AC9C"), rng, 0.03)
     for zb, hh, pr in ((zt - 2.5, 0.22, 0.12), (zt - 0.05, 0.3, 0.22), (zt + 0.25, 0.2, 0.32), (zt + 1.9, 0.3, 0.3)):
@@ -234,7 +276,7 @@ def engine_house(g, rng, loft):
     oc = sh.opening(0, 3.4, 2.2, zp - 1.4, 1.1, arch="round", arch_n=10, reveal=0.4)
     dr = sh.opening(0, 3.4, 1.8, 0.0, 3.0, arch="round", arch_n=10, reveal=0.4)
     sh.build(g, ("m_brick_red", (0.96, 0.94, 0.92)), clip=roofp.wall_clip(), zsplit=[0.9, zp], walls=(0, 1, 2), uvoff=(rng.uniform(0, 2), 0),
-             shade=lambda v: 0.8 + 0.2 * min(max(v[2] / 1.6, 0), 1), cell=2.5)
+             shade=lambda v: 0.8 + 0.2 * min(max(v[2] / 1.6, 0), 1), cell=2.5, bevel=False)
     pt.band(g, sh, 0.9, 0.16, 0.06, "m_ashlar_trim", jit(srgb("#B4AC9C"), rng, 0.03), walls=(0, 1, 2))
     pt.quoins(g, sh, corners=(0, 1), z0=1.06, z1=zp - 0.1, col=jit(srgb("#B4AC9C"), rng, 0.04))
     for f in side:
@@ -253,7 +295,7 @@ def engine_house(g, rng, loft):
     else:
         more._big_door(g, 1.8, 3.0, rng, (0.5, 0.47, 0.44), y=0.05)
     g.pop()
-    rf.build(g, [roofp], rf.style("slate", (0.82, 0.82, 0.86), var=0.18), seed=201)
+    roof_y(g, ex0, ex1, ey0, ey1, zp, 34.0, rng, col=(0.82, 0.82, 0.86))
     if not loft:
         zr = roofp.height(X1 + 4.6, 2.5)
         ik.pipe(g, [(X1 + 4.6, 2.5, zr - 0.4), (X1 + 4.6, 2.5, zr + 2.3)], 0.14, ik.SOOT)
@@ -280,7 +322,7 @@ def boiler_house(g, rng, loft):
     dr = sh.opening(0, 2.3, 2.4, 0.0, 3.0, arch="seg", rise=0.3, arch_n=10, reveal=0.3)
     ws = [sh.opening(1, s, 1.1, 1.6, 2.4, arch="seg", rise=0.15, arch_n=10, reveal=0.3) for s in (2.0, 5.0)]
     sh.build(g, ("m_brick_red", (0.9, 0.88, 0.86)), clip=roofp.wall_clip(), zsplit=[zp], uvoff=(rng.uniform(0, 2), 0),
-             shade=lambda v: 0.72 + 0.28 * min(max(v[2] / 1.6, 0), 1), cell=2.5)
+             shade=lambda v: 0.72 + 0.28 * min(max(v[2] / 1.6, 0), 1), cell=2.5, bevel=False)
     g.push(dr)
     g.add([(-1.4, 4.0, -0.05), (1.4, 4.0, -0.05), (1.4, 4.0, 3.4), (-1.4, 4.0, 3.4), (-1.4, 0.3, -0.05), (1.4, 0.3, -0.05), (1.4, 0.3, 3.4), (-1.4, 0.3, 3.4)],
           [(0, 1, 2, 3), (4, 0, 3, 7), (1, 5, 6, 2), (4, 5, 1, 0), (3, 2, 6, 7)], "nosnow_interior", (0.03, 0.025, 0.02))
@@ -291,7 +333,7 @@ def boiler_house(g, rng, loft):
         g.push(f)
         ik.arched_window(g, 1.1, 2.4, 0.15, rng, nx=3, nz=4, broken=0.08)
         g.pop()
-    rf.build(g, [roofp], rf.style("slate", (0.76, 0.76, 0.8), var=0.22), seed=211)
+    roof_y(g, bx0, bx1, by0, by1, zp, 30.0, rng, col=(0.76, 0.76, 0.8))
     g.anchor("door", (X0 + 13.0, Y0 - 1.5, 0.0))
 
 
@@ -324,7 +366,7 @@ def yard(g, rng, loft):
     lw = [lsh.opening(0, 2.0, 1.2, 0.9, 1.4, arch="seg", rise=0.12, arch_n=10, reveal=0.2), lsh.opening(1, 1.9, 0.9, 0.9, 1.4, arch="seg", rise=0.12, arch_n=10, reveal=0.2)]
     ld = lsh.opening(3, 1.9, 0.9, 0.0, 2.1, reveal=0.2)
     lsh.build(g, ("m_brick_red", (0.95, 0.93, 0.91)), clip=lr.wall_clip(), zsplit=[3.0], uvoff=(rng.uniform(0, 2), 0), shade=lambda v: 0.8 + 0.2 * min(max(v[2] / 1.4, 0), 1),
-              cell=2.0)
+              cell=2.0, bevel=False)
     for f in lw:
         g.push(f)
         pt.window(g, 1.2 if f is lw[0] else 0.9, 1.4, rng, kind="sash", panes=(2, 2), col=jit(mats.WHITE, rng, 0.05), head="arch", interior="blind")
@@ -357,12 +399,12 @@ def yard(g, rng, loft):
             g.box((sx - 0.5, sy - 0.35, sz + 0.86), (sx + 0.5, sy + 0.35, sz + 0.91), "m_matte", jit(srgb("#C8BCA4"), rng, 0.05))
             for (cx, cy) in ((-0.45, -0.3), (0.45, -0.3), (-0.45, 0.3), (0.45, 0.3)):
                 g.box((sx + cx - 0.05, sy + cy - 0.05, sz), (sx + cx + 0.05, sy + cy + 0.05, sz + 0.12), "m_iron", ik.IRON)
-        for i in range(4):
+        for i in range(2):
             bx, by = X1 - 3.0 - i * 0.7, Y0 - 1.0 + rng.uniform(-0.05, 0.05)
             g.push(vg.translate(0.0, 0.0, pad.height(bx, by) + 0.01))
             more.barrel(g, bx, by, rng, h=0.9, r=0.3)
             g.pop()
-        for i in range(3):
+        for i in range(1):
             more.crate(g, hx - 6.0 + i * 0.6, Y0 - 1.2, pad.height(hx - 6.0, Y0 - 1.2), rng, rz=rng.uniform(-8, 8))
         g.push(vg.translate(hx + 3.2, -8.8, pad.height(hx + 3.2, -8.8) - 0.03) @ vg.rot_z(15))
         more.cart(g, 0.0, 0.0, rng, col=jit(srgb("#3A4A5A"), rng, 0.06))
@@ -388,11 +430,12 @@ def yard(g, rng, loft):
 def build(loft=False):
     rng = random.Random(1880 + (7 if loft else 0))
     g = vg.Geo(1880)
-    pad = yard(g, rng, loft)
-    mill_block(g, rng, loft)
-    tower(g, rng, loft)
-    engine_house(g, rng, loft)
-    boiler_house(g, rng, loft)
+    with flat(g):
+        pad = yard(g, rng, loft)
+        mill_block(g, rng, loft)
+        tower(g, rng, loft)
+        engine_house(g, rng, loft)
+        boiler_house(g, rng, loft)
     cx, cy = 20.6, -5.6
     g.box((cx - 1.7, cy - 1.7, -0.2), (cx + 1.7, cy + 1.7, 4.2), "m_brick_red", (0.88, 0.85, 0.83), bevel=True, uvoff=(rng.uniform(0, 2), 0))
     g.box((cx - 1.8, cy - 1.8, 4.2), (cx + 1.8, cy + 1.8, 4.45), "m_ashlar_trim", ik.STONE_GREY, bevel=True)
@@ -400,12 +443,15 @@ def build(loft=False):
     P = []
     pr = random.Random(91)
     zf = pad.height
-    ik.weeds_along(P, (X0 + 0.3, Y1 + 0.15), (X1 - 0.3, Y1 + 0.15), pr, zf, every=1.1, off=(0.0, 0.25), side=-1, big=0.3)
-    ik.weeds_along(P, (-23.0, -11.0), (-23.0, 11.0), pr, zf, every=1.2, off=(0.0, 0.2), side=1, big=0.3)
-    ik.weeds_along(P, (23.0, 11.0), (23.0, -11.0), pr, zf, every=1.2, off=(0.0, 0.2), side=1, big=0.3)
+    # plants are the flora area's meshes merged in: the light tuft (264 triangles) only, the flower patch (2,000) once
+    sk = 0.55 if not loft else 0.75
+    ik.weeds_along(P, (X0 + 0.3, Y1 + 0.15), (X1 - 0.3, Y1 + 0.15), pr, zf, every=1.6, off=(0.0, 0.25), side=-1, big=0.0, skip=sk)
+    ik.weeds_along(P, (-23.0, -11.0), (-23.0, 11.0), pr, zf, every=1.8, off=(0.0, 0.2), side=1, big=0.0, skip=sk)
+    ik.weeds_along(P, (23.0, 11.0), (23.0, -11.0), pr, zf, every=1.8, off=(0.0, 0.2), side=1, big=0.0, skip=sk)
     if loft:
-        for (cx2, cy2, w) in ((-19.0, -3.0, 5.0), (-3.0, -9.0, 6.0), (12.0, -9.6, 4.0)):
-            for k in range(int(w / 0.7)):
-                ik.plant(P, "flowers_patch_a" if k % 3 == 0 else "grass_tuft_b", (cx2 - w / 2 + 0.4 + k * 0.7, cy2 + pr.uniform(-0.3, 0.3), 0.55), pr,
-                         0.4 if k % 3 == 0 else 0.45)
+        for n, (cx2, cy2, w) in enumerate(((-19.0, -3.0, 5.0), (-3.0, -9.0, 6.0), (12.0, -9.6, 4.0))):
+            for k in range(int(w / 1.0)):
+                big = n == 1 and k == 3
+                ik.plant(P, "flowers_patch_b" if big else "grass_tuft_a", (cx2 - w / 2 + 0.5 + k * 1.0, cy2 + pr.uniform(-0.3, 0.3), 0.55), pr,
+                         0.5 if big else 1.0)
     return {"main": g, "parts": [], "plants": P, "age": 0.75 if not loft else 0.35}

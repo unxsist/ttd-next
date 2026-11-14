@@ -15,6 +15,50 @@ import review as R  # noqa: E402
 from railstruct import family as F  # noqa: E402
 
 
+def fix_emit(ob):
+    """Unreal's M_Emit glows with base colour x vertex colour x 14; the imported emit_shop material ignores the vertex
+    colour, so the review would show every lit shop display as a white lamp. Rebuild its emission as Unreal does."""
+    ca = ob.data.color_attributes
+    if not len(ca):
+        return
+    for slot in ob.material_slots:
+        m = slot.material
+        if m is None or not m.name.startswith("emit_shop") or m.node_tree is None or m.get("wb_shop"):
+            continue
+        m["wb_shop"] = True
+        nt = m.node_tree
+        b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None:
+            continue
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = ca[0].name
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs[0].default_value = 1.0
+        mix.inputs[6].default_value = (1.0, 0.92, 0.8, 1.0)
+        nt.links.new(vc.outputs["Color"], mix.inputs[7])
+        for l in list(b.inputs["Emission Color"].links):
+            nt.links.remove(l)
+        nt.links.new(mix.outputs[2], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = 14.0
+
+
+_place = R.place
+
+
+def _place_fixed(aid, *a, **kw):
+    d = _place(aid, *a, **kw)
+    s = R.SRC.get(aid)
+    if s is not None:
+        fix_emit(s["ob"])
+        fix_emit(d)
+    return d
+
+
+R.place = _place_fixed
+
+
 def street(surface, y, x0, x1, rot=90.0):
     """A straight street of road modules along X at y (tile centres every 8 m)."""
     x = x0
@@ -217,13 +261,47 @@ def seventies():
                           ("garage", dict(shot=(48.0, 85.0, 2.0, 22.0), az=40.0, target=(20.0, -34.0, 3.0)))])
 
 
+def corner():
+    """The corner pub of 1890 at a crossroads of setted streets: the 1890 shops along the main street east of it,
+    terraces opposite and along the side street, gas lamps."""
+    R.reset()
+    R.place("shop_1890_corner_a", 0.0, 12.0)
+    for x in (12.0, 20.0):
+        opt("shop_1890_a", x, 12.0)
+    for x in (28.0, 36.0):
+        opt("house_1890_terrace_a" if x == 28.0 else "house_1890_terrace_b", x, 12.0)
+    for i, x in enumerate(range(-36, 44, 8)):
+        if x == -12:
+            continue
+        opt("house_1890_terrace_b" if i % 3 == 1 else "house_1890_terrace_a", float(x), -12.0, 180.0)
+    for y in (12.0, 20.0, 28.0):
+        opt("house_1890_terrace_a", -20.0, y, 90.0)
+    for x in range(-44, 48, 8):
+        aid = "road_cobble_x" if x == -12 else "road_cobble_straight"
+        try:
+            R.place(aid, float(x), 0.0, 0.0 if x == -12 else 90.0, category="road")
+        except FileNotFoundError:
+            print("era_review: no road module", aid)
+    for y in (8.0, 16.0, 24.0, 32.0, -8.0, -16.0):
+        try:
+            R.place("road_cobble_straight", -12.0, y, 0.0, category="road")
+        except FileNotFoundError:
+            pass
+    for (x, y) in ((-7.9, -3.7), (14.0, 3.7), (-16.3, 14.0)):
+        opt("prop_road_lamp_gas", x, y, 0.0, category="prop")
+    opt("prop_life_wagon_delivery", 8.0, 1.8, 90.0, category="prop")
+    R.ground("corner", [], flat_r=70.0)
+    R.shoot("corner", [("game", dict(shot=(170.0, 135.0, 1.4, 40.0), az=225.0, target=(2.0, 8.0, 6.0))),
+                       ("near", dict(shot=(46.0, 85.0, 2.0, 24.0), az=222.0, target=(-5.0, 7.0, 7.0)))])
+
+
 def main():
     only = R.ARGS.get("only", "shop1890,mill,loft,cinema,precinct,office").split(",")
     for name in only:
         try:
             {"shop1890": shop1890, "mill": lambda: mill(False), "loft": lambda: mill(True), "cinema": cinema, "precinct": precinct, "office": office,
              "factory": factory, "sixties": sixties, "gasworks": gasworks, "power65": power65,
-             "seventies": seventies}[name]()
+             "seventies": seventies, "corner": corner}[name]()
         except Exception:  # noqa: BLE001
             import traceback
             traceback.print_exc()

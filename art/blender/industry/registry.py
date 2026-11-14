@@ -207,3 +207,13 @@ ASSETS["garage_1965_a"] = dict(
           "banded red, white and blue (an oil company's colours, no words), fluorescent fittings in the soffit (emit_window), a glass sales kiosk, a "
           "buff-brick service building with two roller-shuttered bays (one half open), a concrete forecourt with oil stains, a sign pylon with a "
           "blank lightbox, an air line and a stack of tyres. Anchor: door (the kiosk)." + _E)
+ASSETS["shop_1890_corner_a"] = dict(
+    build=e1890.build_corner, category="building", footprint=[2, 2], footprint_m=[16.0, 16.0], age=0.7, bevel=0.008, strict=False,
+    extra=dict(era="brick_and_steam", years=[1880, 2100], population=8, floors=4, height_class=2, plot="corner"),
+    cam={"far": dict(shot=(150.0, 135.0, 1.4, 40.0), target=(0, 0, 6.0)), "near": dict(shot=(42.0, 85.0, 2.0, 22.0), target=(-4, -5, 6.0))},
+    notes="The corner public house of 1890 on 2 x 2 tiles, four storeys: red brick with stone dressings, a ground floor in dark green glazed "
+          "faience with tall windows (frosted lower lights, clear small panes above), an octagonal corner turret over the corner door rising past "
+          "the eaves to an ogee lead cap with a finial, a blank sign on an iron bracket (no lettering), a lantern over the door, the cellar flap in "
+          "the footway with barrels, sashes under pediments and segmental heads, a slate roof gabled to the side street, stacks on the party wall, a "
+          "back wing on the side street and a yard of setts with empties. The corner is at -X/-Y (front -Y, side street -X); the +X wall stands "
+          "on the tile edge as a party wall so the street chains on (strict=False). Anchors: door (the corner), door_b (the yard), chimney_a..c." + _E)

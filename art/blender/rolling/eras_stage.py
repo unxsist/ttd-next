@@ -31,7 +31,8 @@ import stage  # noqa: E402
 
 GZ = stage.GROUND_Z
 WIRE_Z = 5.10                  # contact wire above the rail top on the stand-in catenary
-SOOT = {"loco_stream_1937_a": 0.35, "tender_stream_1937_a": 0.35, "coach_1935_a": 0.30, "loco_diesel_1960_a": 0.30, "loco_electric_1966_a": 0.12, "coach_1970_a": 0.22,
+SOOT = {"loco_diesel_2005_a": 0.25, "loco_electric_2000_a": 0.10, "loco_auto_2040_a": 0.05, "hst_2040_a_power": 0.05, "hst_2040_a_trailer": 0.05, "emu_2040_a_cab": 0.05,
+        "emu_2040_a_mid": 0.05, "emu_2005_a_cab": 0.10, "emu_2005_a_mid": 0.10, "loco_stream_1937_a": 0.35, "tender_stream_1937_a": 0.35, "coach_1935_a": 0.30, "loco_diesel_1960_a": 0.30, "loco_electric_1966_a": 0.12, "coach_1970_a": 0.22,
         "emu_1970_a_cab": 0.12, "emu_1970_a_mid": 0.12, "hst_1995_a_power": 0.10, "hst_1995_a_power_rear": 0.10, "hst_1995_a_trailer": 0.08}
 _made = []
 
@@ -312,6 +313,25 @@ def scene(era, args):
         catenary(y0, y1, xs=(0.0, -4.4), portal=True)
         name = "emu_1970_a"
         targets = {"far": (0.0, -10.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 2.0), "front": (-0.4, -27.5, 1.9), "side": (-1.0, -18.0, 2.0),
+                   "evening": (0.0, -10.0, 1.8)}
+    elif era in ("2000", "2005", "2005d", "2040", "2040r", "2040f"):
+        sets = {"2000": (["loco_electric_2000_a"] + ["coach_1970_a"] * 3, True, False, 1995),
+                "2005": (["emu_2005_a_cab", "emu_2005_a_mid", "emu_2005_a_mid", "emu_2005_a_cab_rear"], True, False, 1995),
+                "2005d": (["loco_diesel_2005_a"] + ["coach_1970_a"] * 2, False, False, 1995),
+                "2040": (["hst_2040_a_power"] + ["hst_2040_a_trailer"] * 3 + ["hst_2040_a_power_rear"], True, True, 1995),
+                "2040r": (["emu_2040_a_cab", "emu_2040_a_mid", "emu_2040_a_mid", "emu_2040_a_cab_rear"], True, False, 1995),
+                "2040f": (["loco_auto_2040_a"], True, False, 1995)}
+        ids, wired, slab, pera = sets[era]
+        vs = train(ids, -30.0, wire=WIRE_Z if wired else None)
+        y_end = -30.0 + sum(v["side"]["length"] for v in vs)
+        y0, y1 = -48.0, 8.0 * math.ceil((y_end + 12.0) / 8.0)
+        concrete_track(y0, y1, slab=slab)
+        concrete_track(y0, y1, x=-4.6, slab=slab)
+        if wired:
+            catenary(y0, y1, xs=(0.0, -4.6), portal=False, spacing=56.0)
+        concrete_platform(-20.0, 56.0, 1, era=pera)
+        name = ids[0].rsplit("_", 1)[0] if ids[0].endswith(("_cab", "_power")) else ids[0]
+        targets = {"far": (0.0, -12.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 1.9), "front": (-0.4, -28.0, 1.7), "side": (-1.0, -18.0, 2.0),
                    "evening": (0.0, -10.0, 1.8)}
     else:
         ids = ["hst_1995_a_power"] + ["hst_1995_a_trailer"] * 4 + ["hst_1995_a_power_rear"]

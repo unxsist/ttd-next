@@ -19,7 +19,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 3;
+constexpr u32 kSnapshotVersion = 4;
 constexpr int kMaxCompanies = 8;
 constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
@@ -76,6 +76,7 @@ struct Site {
     u8 stage = kSiteScaffold;
     u32 stage_from = 0;          // the tick the stage began ...
     u32 stage_to = 0;            // ... and the tick it ends
+    u32 started = 0;             // the tick the site began
     std::vector<u32> old;        // the map objects it replaces, standing until the demolition
     u16 people = 0;              // the new building's population
 };
@@ -551,5 +552,9 @@ u32 town_trend_population(const World& w, const Town& t);
 // going up at the end are finished. The tick count and the pace are what they were; the calendar
 // stands at to_year. Deterministic, and fast: 1905 to 2050 on a 512 county in seconds.
 void advance_towns(World& w, i32 to_year, i32 service_per_mille = -1);
+
+// The tick a building site will be finished (its new building standing, or the land cleared), as
+// its stages are planned now (docs/core/api.md 17.5).
+u32 site_finishes(const World& w, const Site& s);
 
 } // namespace wb

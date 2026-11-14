@@ -61,6 +61,37 @@ struct LineView {
 
 // The slowly changing part of the world. A new copy is made only when the
 // map, the track, a station or a line changes; in between, snapshots share it.
+// A town's building (docs/core/api.md 17.5): its look is the map object's type; its weathering and
+// details follow the year it went up.
+struct BuildingView {
+    u32 object = kNoId; // its map object (type, position, rotation, variant in MapSnapshot::map.objects)
+    u32 town = kNoId;
+    i16 built = 0;      // the calendar year it went up
+    i16 era = -1;       // the era of that year (index into Content::eras), -1 when the content has none
+};
+
+// A building site: a building replaced, or a new one going up, in stages (Site, SiteStage). The
+// engine lays the renewal kit (docs/art/asset-contract.md, "Renewal sites") over the footprint and
+// animates it between the ticks: a stage runs from stage_from to stage_to (Snapshot::tick between
+// them gives its progress), the whole site from started to finishes.
+struct SiteView {
+    u32 town = kNoId;
+    u32 id = 0;              // per town
+    u16 type = 0xFFFF;       // what goes up (index into Content::objects), or kSiteNoType: cleared and left
+    u8 rot = 0;              // its rotation (its front faces the road)
+    i32 x0 = 0, y0 = 0;      // the tiles it covers, inclusive
+    i32 x1 = 0, y1 = 0;
+    i32 x_mm = 0, y_mm = 0;  // where the new building's centre will stand (as its map object will)
+    i32 level = 0;           // the highest corner under it: the new building's floor
+    u8 stage = 0;            // SiteStage: scaffold, demolish, cleared, frame
+    u32 stage_from = 0;      // ticks
+    u32 stage_to = 0;
+    u32 started = 0;
+    u32 finishes = 0;
+    std::vector<u32> old;    // the map objects it replaces (standing until the demolition begins)
+    i16 era = -1;            // the era now: which look of the kit (1900 or 1960)
+};
+
 struct MapSnapshot {
     u32 land_revision = 0;  // changes when heights, ground, water or objects change
     u32 track_revision = 0; // changes when track, bridges, tunnels or stations change
@@ -70,6 +101,8 @@ struct MapSnapshot {
     std::vector<LineView> lines;
     std::vector<DepotView> depots;
     std::vector<IndustryView> industries;
+    std::vector<BuildingView> buildings; // every town's buildings
+    std::vector<SiteView> sites;         // every town's building sites
     ContentPtr content;
 };
 

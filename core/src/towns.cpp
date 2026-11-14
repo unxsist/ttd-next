@@ -637,6 +637,7 @@ void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
     s.old = f.objects;
     s.people = type != kSiteNoType ? w.content->objects[type].population : 0;
     enter_stage(w, s, s.old.empty() ? kSiteCleared : kSiteScaffold);
+    s.started = w.tick;
     // The ground is cleared of trees and loose things, and closed off.
     for (i32 y = f.y0; y <= f.y1; ++y)
         for (i32 x = f.x0; x <= f.x1; ++x) {
@@ -1226,6 +1227,17 @@ void towns_step(World& w) {
 }
 
 u32 town_trend_population(const World& w, const Town& t) { return towns_impl::trend_population(w, t); }
+
+u32 site_finishes(const World& w, const Site& s) {
+    using namespace towns_impl;
+    u32 end = s.stage_to;
+    const u32 day = ticks_per_day(w);
+    for (u8 st = static_cast<u8>(s.stage + 1); st <= kSiteFrame; ++st) {
+        if (st == kSiteFrame && s.type == kSiteNoType) break; // cleared and left
+        end += stage_days(w, s, st) * day;
+    }
+    return end;
+}
 
 void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
     using namespace towns_impl;

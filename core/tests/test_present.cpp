@@ -359,3 +359,45 @@ WB_TEST(terrain_update_matches_a_fresh_build) {
     WB_EXPECT(kept.update(m, older));
     WB_EXPECT(kept.same_surface(fresh));
 }
+
+// The engine draws renewal from the snapshot (docs/core/api.md 17.5): every town's buildings with
+// their years, and the building sites with their stages and ticks.
+WB_TEST(snapshots_show_buildings_and_building_sites) {
+    std::string text;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    const ContentPtr content = wbt::game_content();
+    Sim sim(content);
+    std::string err;
+    WB_EXPECT(sim.load_map(text, &err));
+    sim.world().execute(cmd::set_calendar_pace(5400));
+    u32 seen_sites = 0;
+    u32 seen_frames = 0;
+    for (int round = 0; round < 40; ++round) {
+        sim.step(270);
+        const std::shared_ptr<const Snapshot> snap = sim.snapshot();
+        const MapSnapshot& ms = *snap->map;
+        std::size_t houses = 0;
+        for (u32 s = 0; s < sim.world().towns.slot_count(); ++s)
+            if (sim.world().towns.alive_at(s)) houses += sim.world().towns.at(s).houses.size();
+        WB_EXPECT_EQ(ms.buildings.size(), houses);
+        for (const BuildingView& b : ms.buildings) {
+            WB_EXPECT(ms.map.objects.get(b.object) != nullptr);
+            WB_EXPECT(b.built > 1700 && b.built <= snap->year);
+            WB_EXPECT_EQ(b.era, content->era_at(b.built));
+        }
+        for (const SiteView& v : ms.sites) {
+            ++seen_sites;
+            seen_frames += v.stage == kSiteFrame ? 1u : 0u;
+            WB_EXPECT(ms.map.has_tile(v.x0, v.y0) && ms.map.has_tile(v.x1, v.y1) && v.x0 <= v.x1 && v.y0 <= v.y1);
+            WB_EXPECT(v.started <= v.stage_from && v.stage_from < v.stage_to && v.stage_to <= v.finishes);
+            WB_EXPECT(v.stage_from <= snap->tick && snap->tick <= v.stage_to);
+            WB_EXPECT(v.type == kSiteNoType || v.type < content->objects.size());
+            WB_EXPECT_EQ(v.x_mm, (v.x0 + v.x1 + 1) * kHalfTileMm);
+            WB_EXPECT_EQ(v.era, content->era_at(snap->year));
+            if (v.stage == kSiteScaffold)
+                for (const u32 o : v.old) WB_EXPECT(ms.map.objects.get(o) != nullptr); // still standing
+        }
+    }
+    std::printf("  %u sites seen in 40 snapshots, %u of them with their frame going up\n", seen_sites, seen_frames);
+    WB_EXPECT(seen_sites > 0 && seen_frames > 0);
+}

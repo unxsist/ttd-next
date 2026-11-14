@@ -33,6 +33,7 @@ Reference studied: OpenTTD master as cloned on 2026-11-12 at
 | 12 | [Company finance](12-company-finance.md) | Start with cash and no debt, borrowing offered when needed, a loan limit that grows with the company, linear upkeep, every figure traceable to a line, six answers to running out of money | Draft 1 |
 | 13 | [Commands and multiplayer](13-commands-and-multiplayer.md) | Commands planned then applied (estimate equals charge), a fixed tick order, keyed randomness with no stream, per-subsystem state hashes, saves and replays that reproduce exactly, lockstep outline | Draft 1 |
 | 14 | [Road vehicles](14-road-vehicles.md) | Road arms and lanes, following distances, junction boxes with first-come priority, passing only on one-way roads, roadside stops and yards, trams, no crashes | Draft 1 |
+| 15 | [Destinations and transfers](15-destinations-and-transfers.md) | Gravity demand between places, routes over rides of every mode, changes at stations, each leg paid at once, demand overlay, waiting by next stop | Draft 1 |
 
 M2 ("First Haul") needs 01 to 08, and the parts of 10, 11, 12 and 13 that each spec's
 status line names. All 14 are first drafts: complete enough to implement from, with the

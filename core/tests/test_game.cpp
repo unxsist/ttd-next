@@ -884,6 +884,19 @@ WB_TEST(roads_and_town_plans_in_the_map) {
     WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{70, 19}, tool::Node{94, 19}, tool::DragOptions())).ok());
     WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceNS, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
     WB_EXPECT(w.plan(cmd::lay_track({TrackItem{60, 30, kLayerSurface, kPieceEW, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    // Only at the ground's level: not on a bank across the street.
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand + 1), 0}})).first_error() == Err::NeedsFlatLand);
+    // Dragged across the street at a slant, the tool bends the line so that it crosses square.
+    tool::DragOptions slant;
+    slant.bend_late = true; // the 45 degree run first: it would cross the street on a diagonal
+    const Command across = tool::drag_track(w.map, *content, tool::Node{70, 13}, tool::Node{94, 25}, slant);
+    std::vector<TrackItem> items;
+    track_items_of(across, items);
+    int at_street = 0;
+    for (const TrackItem& it : items)
+        if (it.x == 40) at_street += it.piece == kPieceEW && it.level == kLand ? 1 : 100;
+    WB_EXPECT_EQ(at_street, 1);
+    WB_EXPECT(w.plan(across).ok());
     // No building on a road.
     WB_EXPECT(w.plan(cmd::place_object(content->find_object("house_cottage_a"), 40 * kTileMm + kHalfTileMm, 9 * kTileMm + kHalfTileMm, 0, 1)).first_error() ==
               Err::TrackInTheWay);

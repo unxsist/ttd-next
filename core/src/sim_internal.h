@@ -1,6 +1,7 @@
 // Internal interfaces between the simulation's source files. Not installed.
 #pragma once
 
+#include "build_rules.h"
 #include "wb/balance.h"
 #include "wb/world.h"
 
@@ -56,15 +57,6 @@ i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wa
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);
 
-// Can a road and this track share a tile? Only as a level crossing: one straight piece at right
-// angles across a straight road (edges S+N under an east-west piece, or E+W under north-south).
-inline bool road_track_compatible(u16 road, u8 track) {
-    if (track == 0 || road == 0) return true;
-    const u8 e = road_edges(road);
-    if (track == piece_bit(kPieceEW)) return e == ((1u << kEdgeS) | (1u << kEdgeN));
-    if (track == piece_bit(kPieceNS)) return e == ((1u << kEdgeE) | (1u << kEdgeW));
-    return false;
-}
 
 // ---- Through time (docs/core/api.md 17.2) ----
 // A train's age in calendar years, Q16.

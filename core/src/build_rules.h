@@ -9,6 +9,26 @@
 #include "wb/map.h"
 #include "wb/track.h"
 
+namespace wb {
+
+// Can a road and this track share a tile? Only as a level crossing: one straight piece at right
+// angles across a straight road (edges S+N under an east-west piece, or E+W under north-south).
+inline bool road_track_compatible(u16 road, u8 track) {
+    if (track == 0 || road == 0) return true;
+    const u8 e = road_edges(road);
+    if (track == piece_bit(kPieceEW)) return e == ((1u << kEdgeS) | (1u << kEdgeN));
+    if (track == piece_bit(kPieceNS)) return e == ((1u << kEdgeE) | (1u << kEdgeW));
+    return false;
+}
+
+// Track across a road tile: a level crossing, on flat ground, at the ground's level.
+inline bool level_crossing_ok(const Map& m, i32 x, i32 y, u16 road, u8 track_after, u8 formation, i32 level) {
+    if (road == 0) return true;
+    return road_track_compatible(road, track_after) && formation == kFormFlat && m.tile_low(x, y) == m.tile_high(x, y) && level == m.tile_low(x, y);
+}
+
+} // namespace wb
+
 namespace wb::rules {
 
 struct Fit {

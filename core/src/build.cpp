@@ -142,6 +142,10 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         problem(plan, Err::TrackInTheWay, x, y, index);
         return index;
     }
+    if (!level_crossing_ok(m, x, y, t.road, after, formation, level)) { // ... on flat ground, at its level
+        problem(plan, Err::NeedsFlatLand, x, y, index);
+        return index;
+    }
     // A one-metre climb carries one straight piece along it and nothing else; a tilt the
     // diagonals that run its way; a half level diagonals only.
     if (!rules::formation_carries(formation, after)) {

@@ -53,6 +53,9 @@ void train_called_at(World& w, u32 index, u32 station_id); // it has come to a s
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
 
+// towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
+void towns_step(World& w);
+
 // Can a road and this track share a tile? Only as a level crossing: one straight piece at right
 // angles across a straight road (edges S+N under an east-west piece, or E+W under north-south).
 inline bool road_track_compatible(u16 road, u8 track) {

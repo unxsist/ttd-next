@@ -19,7 +19,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 2;
+constexpr u32 kSnapshotVersion = 3;
 constexpr int kMaxCompanies = 8;
 constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
@@ -55,6 +55,29 @@ struct House {
     u16 population = 0;
     u16 rem_passengers = 0; // thousandths of a passenger not yet offered
     u16 rem_mail = 0;
+    i16 built = 0;          // the calendar year it was built (one the map placed: a year its type was built in)
+};
+
+// A building site (docs/core/api.md 17.5): a building replaced, or a new one going up, in stages
+// the player watches. Its tiles are blocked from the start; the old buildings stand until the
+// demolition begins.
+enum SiteStage : u8 {
+    kSiteScaffold = 0, // a fence round the old building, scaffolding on it
+    kSiteDemolish = 1, // the old building comes down: a machine, dust, a heap of rubble
+    kSiteCleared = 2,  // a cleared site: mud, puddles, materials; then the foundations
+    kSiteFrame = 3,    // a crane and the frame rising storey by storey, then the building in scaffolding
+};
+constexpr u16 kSiteNoType = 0xFFFF; // a site that is cleared and left (a demolition, a town in decline)
+struct Site {
+    u32 id = 0;                  // per town
+    u16 type = kSiteNoType;      // what goes up (index into Content::objects)
+    u8 rot = 0;                  // its rotation (its front faces the road)
+    i16 x0 = 0, y0 = 0, x1 = 0, y1 = 0; // the tiles it covers, inclusive
+    u8 stage = kSiteScaffold;
+    u32 stage_from = 0;          // the tick the stage began ...
+    u32 stage_to = 0;            // ... and the tick it ends
+    std::vector<u32> old;        // the map objects it replaces, standing until the demolition
+    u16 people = 0;              // the new building's population
 };
 
 struct TownMonth {
@@ -101,6 +124,16 @@ struct Town {
     std::vector<PlanRoad> plan_roads;    // in the order it lays them
     std::vector<PlanArea> plan_blocks;
     std::vector<PlanArea> plan_reserves;
+    // Through the decades (docs/core/api.md 17.5).
+    std::vector<Site> sites;
+    u32 next_site = 1;
+    i32 cal_month = -1;       // the calendar month (year * 12 + month - 1) it last planned for; -1 before its first
+    u32 trend_base = 0;       // its population when the calendar first reached it ...
+    i32 trend_q16 = 0;        // ... and the calendar year then (Q16): it follows the county's trend from there
+    i32 fortune = 1000;       // per mille of the trend it heads for: 1000 unserved, up to 3000 served well for years
+    u32 target = 0;           // the population it heads for this month
+    u16 renew_left = 0;       // renewals still to start this month
+    u16 decline_left = 0;     // buildings it gives up this month
 };
 
 // ---- Industries ------------------------------------------------------------------
@@ -392,7 +425,9 @@ enum class EventType : u8 {
                           // fewer), value = how many there are. Reported once per ring.
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
-    HouseBuilt = 16,      // a town id, b the new house's map object id
+    HouseBuilt = 16,      // a town id, b the new house's map object id (a site finished)
+    SiteStarted = 21,     // a town id, b the site id, c the type going up (kSiteNoType: cleared and left), d buildings it replaces
+    RoadOpened = 22,      // a town id, b the tile: a road of its plan, or a new street
     EraBegins = 19,       // a the era (index into Content::eras), b the calendar year
     TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
@@ -486,5 +521,9 @@ i64 train_value(const World& w, const Train& t);
 
 // Height of the track, in mm, `off` mm into a path step of length `len`.
 i32 path_height_mm(const Map& map, const PathStep& step, i32 off);
+
+// What a town would have now without the player: the county's trend from its size when the
+// calendar first reached it (docs/core/api.md 17.5). Its target is this times its fortune.
+u32 town_trend_population(const World& w, const Town& t);
 
 } // namespace wb

@@ -1528,6 +1528,7 @@ void town_adopt_object(World& w, u32 object_id) {
     h.object = object_id;
     h.tile = w.map.tile_index(tx, ty);
     h.population = type.population;
+    h.built = static_cast<i16>(w.tick == 0 ? 0 : w.cal.year); // the map's own: a year its type was built in (towns.cpp)
     // Kept in the order of the objects, so that a map loads to the same town however it was made.
     std::size_t pos = t->houses.size();
     while (pos > 0 && t->houses[pos - 1].object > object_id) --pos;

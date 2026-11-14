@@ -4,12 +4,16 @@
 //   wb_headless replay <file.wbreplay> [--content dir] [--map file.wbmap] [--bless]
 //                                                           check a replay's hashes, or rewrite them
 //   wb_headless hash <map.wbmap>                            print the state hash of a freshly loaded map
+//   wb_headless towns <map.wbmap> [--to year] [--pace ticks-per-year] [--every years] [--save file]
+//                                                           the county without the player: its towns
+//                                                           decade by decade (docs/core/api.md 17.5)
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 
+#include "wb/command.h"
 #include "wb/mapfile.h"
 #include "wb/replay.h"
 #include "wb/text.h"
@@ -98,6 +102,75 @@ int main(int argc, char** argv) {
                 std::printf("train %u: ran %lld mm, state %d, money %lld\n", i, static_cast<long long>(w.trains.at(i).odometer_mm),
                             static_cast<int>(w.trains.at(i).state), static_cast<long long>(w.companies[w.trains.at(i).owner].money));
         print_hash("hash at the end:", w.hash());
+        return 0;
+    }
+    if (mode == "towns") {
+        wb::World w;
+        if (!wb::map_load_text(w, content, text, &err)) {
+            std::fprintf(stderr, "%s: %s\n", file.c_str(), err.c_str());
+            return 1;
+        }
+        const char* to_opt = option(argc, argv, "--to");
+        const char* pace_opt = option(argc, argv, "--pace");
+        const char* every_opt = option(argc, argv, "--every");
+        const int to = to_opt != nullptr ? std::atoi(to_opt) : 2050;
+        const int every = every_opt != nullptr ? std::atoi(every_opt) : 10;
+        if (pace_opt != nullptr && !w.execute(wb::cmd::set_calendar_pace(std::atoi(pace_opt))).ok()) {
+            std::fprintf(stderr, "bad pace\n");
+            return 1;
+        }
+        const auto report = [&](double seconds, wb::u64 ticks) {
+            std::printf("%d  tick %u  (%.2f microseconds a tick over the last stretch)\n", w.cal.year, w.tick, ticks > 0 ? seconds * 1e6 / static_cast<double>(ticks) : 0.0);
+            for (wb::u32 s = 0; s < w.towns.slot_count(); ++s) {
+                if (!w.towns.alive_at(s)) continue;
+                const wb::Town& t = w.towns.at(s);
+                int cls[7] = {};
+                int eras[8] = {};
+                for (const wb::House& h : t.houses) {
+                    const wb::MapObject* o = w.map.objects.get(h.object);
+                    if (o == nullptr) continue;
+                    const wb::ObjectType& ot = content->objects[o->type];
+                    ++cls[ot.height_class > 6 ? 0 : ot.height_class];
+                    const int e = content->era_at(h.built);
+                    ++eras[e < 0 ? 7 : (e > 6 ? 6 : e)];
+                }
+                std::printf("  %-16s %7u people (trend %6u, fortune %4d, target %6u)  %5u buildings  H0-6 %d/%d/%d/%d/%d/%d/%d  by era %d/%d/%d/%d  sites %u%s\n",
+                            t.name.c_str(), t.population, wb::town_trend_population(w, t), t.fortune, t.target, static_cast<wb::u32>(t.houses.size()), cls[0],
+                            cls[1], cls[2], cls[3], cls[4], cls[5], cls[6], eras[0], eras[1], eras[2], eras[3], static_cast<wb::u32>(t.sites.size()),
+                            t.no_room ? "  NO ROOM" : "");
+            }
+            int surf[8] = {};
+            for (wb::u32 i = 0; i < w.map.tile_count(); ++i)
+                if (w.map.tile_at(i).road != 0) ++surf[wb::road_surface(w.map.tile_at(i).road)];
+            std::printf("  roads: earth %d, gravel %d, setts %d, tarmac %d, marked %d;  objects %u\n", surf[0], surf[1], surf[2], surf[3], surf[4],
+                        w.map.objects.live_count());
+            std::fflush(stdout);
+        };
+        report(0, 0);
+        int next = (w.cal.year / every + 1) * every;
+        auto t0 = std::chrono::steady_clock::now();
+        wb::u64 stretch = 0;
+        const auto all0 = t0;
+        while (w.cal.year < to || (w.cal.year == to && w.cal.num == 0 && false)) {
+            w.step();
+            w.events.clear();
+            ++stretch;
+            if (w.cal.year >= next) {
+                const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+                report(s, stretch);
+                next += every;
+                stretch = 0;
+                t0 = std::chrono::steady_clock::now();
+            }
+        }
+        std::vector<wb::u8> save;
+        w.save_snapshot(save);
+        std::printf("done in %.1f s; a save is %zu bytes\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - all0).count(), save.size());
+        if (const char* out = option(argc, argv, "--save"); out != nullptr) {
+            std::string mt;
+            wb::map_save_text(w, mt);
+            if (!wb::write_file(out, mt.data(), mt.size())) return 1;
+        }
         return 0;
     }
     if (mode == "replay") {

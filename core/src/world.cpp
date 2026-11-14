@@ -412,6 +412,7 @@ void save_town(Writer& ww, const Town& t) {
         ww.put_u16(h.population);
         ww.put_u16(h.rem_passengers);
         ww.put_u16(h.rem_mail);
+        ww.put_i16(h.built);
     }
     ww.put_u32(t.population);
     save_town_month(ww, t.month);
@@ -444,19 +445,44 @@ void save_town(Writer& ww, const Town& t) {
             ww.put_u8(a.kind);
         }
     }
+    ww.put_u32(static_cast<u32>(t.sites.size()));
+    for (const Site& s : t.sites) {
+        ww.put_u32(s.id);
+        ww.put_u16(s.type);
+        ww.put_u8(s.rot);
+        ww.put_i16(s.x0);
+        ww.put_i16(s.y0);
+        ww.put_i16(s.x1);
+        ww.put_i16(s.y1);
+        ww.put_u8(s.stage);
+        ww.put_u32(s.stage_from);
+        ww.put_u32(s.stage_to);
+        ww.put_u32(static_cast<u32>(s.old.size()));
+        for (const u32 o : s.old) ww.put_u32(o);
+        ww.put_u16(s.people);
+    }
+    ww.put_u32(t.next_site);
+    ww.put_i32(t.cal_month);
+    ww.put_u32(t.trend_base);
+    ww.put_i32(t.trend_q16);
+    ww.put_i32(t.fortune);
+    ww.put_u32(t.target);
+    ww.put_u16(t.renew_left);
+    ww.put_u16(t.decline_left);
 }
 void load_town(Reader& rr, Town& t) {
     t.world = rr.get_u8();
     t.name = rr.get_str();
     t.cx = rr.get_i32();
     t.cy = rr.get_i32();
-    t.houses.resize(rr.get_count(14));
+    t.houses.resize(rr.get_count(16));
     for (House& h : t.houses) {
         h.object = rr.get_u32();
         h.tile = rr.get_u32();
         h.population = rr.get_u16();
         h.rem_passengers = rr.get_u16();
         h.rem_mail = rr.get_u16();
+        h.built = rr.get_i16();
     }
     t.population = rr.get_u32();
     load_town_month(rr, t.month);
@@ -489,6 +515,30 @@ void load_town(Reader& rr, Town& t) {
             a.kind = rr.get_u8();
         }
     }
+    t.sites.resize(rr.get_count(31));
+    for (Site& s : t.sites) {
+        s.id = rr.get_u32();
+        s.type = rr.get_u16();
+        s.rot = static_cast<u8>(rr.get_u8() & 3u);
+        s.x0 = rr.get_i16();
+        s.y0 = rr.get_i16();
+        s.x1 = rr.get_i16();
+        s.y1 = rr.get_i16();
+        s.stage = rr.get_u8();
+        s.stage_from = rr.get_u32();
+        s.stage_to = rr.get_u32();
+        s.old.resize(rr.get_count(4));
+        for (u32& o : s.old) o = rr.get_u32();
+        s.people = rr.get_u16();
+    }
+    t.next_site = rr.get_u32();
+    t.cal_month = rr.get_i32();
+    t.trend_base = rr.get_u32();
+    t.trend_q16 = rr.get_i32();
+    t.fortune = rr.get_i32();
+    t.target = rr.get_u32();
+    t.renew_left = rr.get_u16();
+    t.decline_left = rr.get_u16();
 }
 
 void save_industry(Writer& ww, const Industry& d) {
@@ -941,6 +991,14 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         if (!tmp.towns.alive_at(i)) continue;
         for (const House& h : tmp.towns.at(i).houses)
             if (h.tile >= tiles) return text_error(err, 0, "snapshot is damaged (house tile)");
+        for (Site& s : tmp.towns.at(i).sites) {
+            if (!tmp.map.has_tile(s.x0, s.y0) || !tmp.map.has_tile(s.x1, s.y1) || s.x1 < s.x0 || s.y1 < s.y0 || s.stage > kSiteFrame)
+                return text_error(err, 0, "snapshot is damaged (building site)");
+            if (s.type != kSiteNoType) {
+                if (s.type >= object_map.size()) return text_error(err, 0, "snapshot is damaged (building site)");
+                s.type = object_map[s.type];
+            }
+        }
     }
     for (u32 i = 0; i < tmp.depots.slot_count(); ++i)
         if (tmp.depots.alive_at(i) && tmp.depots.at(i).tile >= tiles) return text_error(err, 0, "snapshot is damaged (depot tile)");

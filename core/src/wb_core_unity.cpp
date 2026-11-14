@@ -18,6 +18,7 @@
 #include "route.cpp"
 #include "text.cpp"
 #include "tool.cpp"
+#include "towns.cpp"
 #include "track.cpp"
 #include "train.cpp"
 #include "present_why.cpp"

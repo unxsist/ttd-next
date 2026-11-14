@@ -1,0 +1,9 @@
+# The look of a map of the year 2050 (FWbTune reads it after tune.txt when the map's name ends in _2050).
+# The same valley under the same sun: what has changed is the air. A hundred and forty-five years without
+# coal smoke from every chimney and engine: clearer distance, less veil at the top of the frame, colour that
+# carries further. Nothing cold, nothing tinted: the light is the same light.
+air.high.top = 0.17
+air.low.per_km = 2.6
+atmo.mie = 0.010
+haze.density.spring = 0.75
+steam.chimneys = 0

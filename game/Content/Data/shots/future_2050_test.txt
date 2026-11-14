@@ -1,0 +1,8 @@
+# Marlvale 2050 bring-up (look engineer).  tools/look/stills.sh <label> --no-build --list future_2050_test -map=marlvale_2050 -wbnoui
+shot station_classic dur=1 mt=-10 look=1190,815 dist=520 bearing=45 pitch=36 fov=15 blur=1.6
+shot station_close   dur=1 mt=-10 look=1208,828,9 dist=150 bearing=65 pitch=22 fov=15 blur=1.2
+shot station_west    dur=1 mt=-10 cam=1130,800,14g look=1208,828,10 fov=34 blur=0.6
+shot river_cross     dur=1 mt=-38 track=m.1 dist=520 bearing=55 pitch=28 fov=15 blur=1.6
+shot town_classic    dur=1 mt=-10 look=1000,790 dist=760 bearing=45 pitch=38 fov=15 blur=2.0
+shot leave_low       dur=1 mt=10  cam=1235,700,6g track=m.1 lift=2 fov=30 blur=0.6
+shot county          dur=1 mt=30  look=1024,1000 dist=3700 bearing=45 pitch=40 fov=15 blur=3.0

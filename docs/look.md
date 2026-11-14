@@ -219,6 +219,116 @@ What does not hold up yet, by shot:
 | `year` | Holds as an idea; autumn is thin (yellow birches, little else) and winter's snow is flat white without sparkle or blue shadow |
 | `close` | Weakest light in the film: grey-white snow, a dark river, no warmth from the low sun |
 
+## The film of two years: Marlvale in 1905 and 2050 (`beyond`)
+
+The same places from the same cameras, 1905 dissolving into 2050: the county, the town, the river and
+its old bridge, the valley, the station, the maglev at speed, a pull-out over the county. 80 s at
+2560x1440 and 60 fps, silent, plus a version with sound beside it.
+
+```sh
+cp tools/look/reel.sh /tmp/r.sh && bash /tmp/r.sh <take> [--only "town valley"] [--rough] [--no-build]
+```
+
+- **The reel** is `game/Content/Data/shots/beyond.txt`; its format is described in `tools/look/reel.py`.
+  Each `segment` is one camera move recorded in 1905, in 2050, or in both. In both, the 1905
+  picture dissolves into the 2050 one partway through the same move. `1905:` and `2050:` lines
+  carry the keys for one year only.
+- **One run per clip.** Every clip (a segment in one year) is recorded by a game of its own:
+  - 1905: `-map=marlvale -wbfilmrail`;
+  - 2050: `-map=marlvale_2050`;
+  - both: `-wbnoui` and the tune `game/Tune/film_beyond.txt`.
+
+  A clip already recorded with the same shot, size and tune is kept (`done.txt` beside its
+  capture), so `--only` or a plain rerun re-shoots only what changed.
+- **Assembly on the build PC.** The clips are joined with ffmpeg (`trim`, `xfade`, `concat`, fades in and
+  out) and encoded with AMF into `C:\ttd\captures-look\<take>\reel.mp4`. Eight frames of every
+  clip come back to `game/Saved/cycles/<take>/shots/`.
+- **Sound:** `tools/look/sound.py <take> --shots game/Content/Data/shots/beyond.txt --cues tools/look/sound_cues_beyond.txt --video reel.mp4 --name waybill_1905_2050`.
+- **Holding the machine.** While `C:\ttd\tmp\look-hold.txt` exists, `reel.sh` starts no new clip.
+  A teammate's import into main's content cannot save files that a running game holds open.
+- **Moments come from the clocks, not the frame count:**
+  - `clock=` is game seconds since load. Use it for the 1905 express of the film railway, which
+    is laid at start (`AWbFuture::StepFilmRail`).
+  - `mt=` is maglev seconds after leaving the station. `track=m.<car>` follows a maglev car.
+  - The log prints both timetables: `film railway: clock ...` every 5 game seconds, and
+    `maglev: timetable ...` once.
+  - Check lists that show a camera at a chosen moment in both years: `beyond_cams*.txt`,
+    `beyond_1905_probe.txt`, `beyond_2050_check.txt`.
+- **The grade and the air are one for both years** (`game/Tune/film_beyond.txt`, loaded after
+  `Content/Data/tune_2050.txt`), toward the concept art (`docs/design/beyond_sheet.jpg`): a clear,
+  warm late afternoon. The sun is low for long shadows. In a high view the haze starts well
+  behind the subject (`air.high.start` 1.6), so distance only softens the far edge. Colour and
+  contrast are a little fuller than the game's. 2050 differs only in having no coal smoke
+  (`steam.chimneys 0`).
+- **Works smoke** is main's (`AWbRailWorld` lights every industry's `chimney_*` and `steam_*` anchors,
+  df2227a). The film's tune blows the plume wind across its cameras, toward the south-east
+  (`steam.wind.x/y`). Blowing away from the lens, every plume foreshortened into a ball on its stack.
+  The takes of 14 November were shot with this branch's own works plume, which was dropped at the
+  merge with main after v0.2.1.
+
+Timetables on main's map of 14 November:
+- **The 1905 express** loads at Madderbridge until clock ~350. It runs east along the fields
+  (1351,652 at 400), turns north (1420,695 at 414), crosses the river bridge at about 445, and
+  reaches Long Lingholt at about 470.
+- **The maglev:**
+  - Outward, mt-50 is at 1107,1202 (108 km/h) and mt-40 at 1176,971. It stands in the station
+    from mt-24 to 0. It is at 1266,585 at mt+20 and at 1434,325 at mt+30 (135 km/h).
+  - A round takes 319 s.
+
+### The takes of 14 November
+
+`beyond2` is the film. `beyond1`, the first cut, stays on the build PC in
+`C:\ttd\captures-look\beyond1\` as the fallback. The second round, asked for by the plan
+after `beyond1`, made four changes:
+- clear warm air instead of a grey-brown haze;
+- the drawn industries, with their smoke;
+- a station shot that opens on the maglev crossing the river on its approach;
+- with the clearer air, the 2050 quarter's warm brick and roof gardens read.
+
+**Files.** All are 80 s, 2560x1440, 60 fps.
+- On the build PC: `the desktop\Waybill - 1905 to 2050.mp4` (silent, the deliverable) and
+  `Waybill - 1905 to 2050 (sound).mp4` (the same picture with the mix).
+- Copies of both in `./film/`.
+- One frame per moment: `docs/review/ue-look/beyond_frames.jpg`.
+
+**Checks.**
+- No pop: the frame-to-frame change stands out only at the cuts.
+- No overlay: an average of each clip's frames shows nothing fixed on the screen.
+- The mix is −19.8 LUFS with a −3.1 dBFS peak. Nobody has heard it (see "Sound" above).
+
+| Shot | Verdict |
+|---|---|
+| `open` (1905) | Holds: the county from the game camera, the express's plume in the fields, the colliery and the mill smoking at the top |
+| `town` | The best dissolve: the church and the old streets stay, and the fields south of them become the 2050 quarter |
+| `bridge` | Holds: blue sky, works smoke leaning over the trees; the guideway and the maglev rise behind the stone bridge |
+| `valley` | Holds: the express steams over its river bridge under the smoking colliery, and the pan ends on the maglev crossing the river. The maglev is small in frame |
+| `station` | Holds: the maglev crosses the river on its approach and glides in. Once under the canopy, the platform's parapet and screens hide it |
+| `speed` | Clear and golden; a tree whips past mid-shot. The only close shot of the train; the nose is kept out |
+| `pullout` | Holds: from the station and the warm brick quarter out to the whole county with the guideway across it. The one-second dissolve in from `speed` is a busy double exposure |
+
+**Not in the film, and why:**
+- **Dusk** (`future.dusk`: lit windows, street lamps) works in the engine, but close up the
+  windows are flat glowing panels, and the sun does not go down with it.
+- **The 2050 people wear 1905 clothes.** Nothing is shot close enough to show it.
+- **The maglev standing at the platform.**
+
+**Found while shooting:**
+- Main's flour mill (tile 193,136) stood on the played game's drag to Long Lingholt. The film's
+  railway now runs on north first; main's slice script goes round the mill in two legs
+  (earlier).
+- The build tools' HUD draws a scripted pointer's ring in every benchmark run whose viewport
+  reports a pointer. Films without the interface now hide the HUD (`AWbCapture::Tick`).
+- With the build PC's commit memory low, a game can die at startup with D3D12 E_OUTOFMEMORY. `reel.sh`
+  waits for 6 GB free before each clip, and a rerun records only the failed clips.
+
+### Merged with main after v0.2.1
+
+Main's head was merged in on 14 November, and main's `WbSteam` was kept. This branch's works-plume
+path (strength 2 and more) and `AWbFuture::LightWorks` were removed, so works smoke is main's alone.
+The film's crosswind stays. Nothing of this branch acts in a normal game: the maglev needs a
+`<map>_guideway.txt`; the film railway needs `-wbfilmrail`; dusk needs `future.dusk` > 0; the HUD is
+hidden only in a director film with `-wbnoui`.
+
 ## Files
 
 | | |
@@ -231,3 +341,5 @@ What does not hold up yet, by shot:
 | `game/Tools/Editor/look_materials.py`, `art/blender/look/steam_puffs.py` | the baked puffs and their materials |
 | `game/Content/Data/shots/film.txt`, `look_*.txt` | the film; reference views for stills |
 | `tools/look/` | `env.sh`, `stills.sh`, `take.sh`, `film.sh`, `sound.py`, `sound_cues.txt`, the checks |
+| `WbMaglev.*`, `WbFuture.*` | the maglev line of 2050 (guideway, station, train, timetable), the film's 1905 railway, dusk |
+| `tools/look/reel.sh`, `reel.py`, `sound_cues_beyond.txt`; `shots/beyond*.txt`; `game/Tune/film_beyond.txt`, `Content/Data/tune_2050.txt` | the film of two years |

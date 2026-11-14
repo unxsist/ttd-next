@@ -1,7 +1,9 @@
 #include "WbCapture.h"
 #include "EngineUtils.h"
+#include "WbBuild.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
+#include "WbFuture.h"
 #include "WbGameMode.h"
 #include "WbRailWorld.h"
 #include "WbSky.h"
@@ -12,6 +14,8 @@
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/Runnable.h"
 #include "HAL/RunnableThread.h"
@@ -315,6 +319,20 @@ void AWbCapture::Tick(float DeltaTime)
 	{
 		return;
 	}
+	// A film without the interface carries no heads-up drawing. The build tools' HUD draws a scripted pointer's
+	// ring in every benchmark run whose viewport reports a pointer (AWbBuildHud::DrawHUD): it stood at one spot
+	// of the screen through a whole shot. A recording whose tools follow a script keeps it (it shows the hand).
+	if (bHaveDirector && FParse::Param(FCommandLine::Get(), TEXT("wbnoui")))
+	{
+		const AWbBuild* Build = AWbBuild::Get(this);
+		if (!Build || !Build->IsScripted())
+		{
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (APlayerController* PC = It->Get()) { if (AHUD* Hud = PC->GetHUD()) { Hud->bShowHUD = false; } }
+			}
+		}
+	}
 	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
 	auto Place = [&](double At, bool bCut)
 	{
@@ -333,9 +351,22 @@ void AWbCapture::Tick(float DeltaTime)
 					: Mode == EMode::Shots ? FWbTune::Get().F(TEXT("capture.still_settle_frames"), 120.0f) / Fps : 0.0;
 				Rail->WarpToLap(Shot->Lap + (At - Shot->Start) - RunUp);
 			}
+			AWbFuture* Future = AWbFuture::Get(this);
+			if (bCut && Shot && (Shot->bHasClock || Shot->bHasMag))
+			{
+				const double RunUp = Mode == EMode::Capture ? FWbTune::Get().F(TEXT("capture.cut_settle_frames"), 40.0f) / Fps
+					: Mode == EMode::Shots ? FWbTune::Get().F(TEXT("capture.still_settle_frames"), 120.0f) / Fps : 0.0;
+				if (Shot->bHasClock && Rail) { Rail->WarpToClock(Shot->Clock + (At - Shot->Start) - RunUp); }
+				if (Shot->bHasMag && Future) { Future->SetMaglevTime(Shot->Mag + (At - Shot->Start) - RunUp); }
+			}
 			// Aiming at a train: where it is now, a little late if the shot says so.
 			FWbRailVehicleInfo Vehicle;
-			const bool bTrack = F.Track > 0 && Rail && Rail->GetTrainVehicle(F.Track - 1, F.TrackVehicle, Vehicle);
+			bool bTrack = false;
+			if (F.Track == FWbDirector::MaglevTrack)
+			{
+				bTrack = Future && Future->GetMaglevCar(F.TrackVehicle, Vehicle.Position, Vehicle.Forward, Vehicle.Speed);
+			}
+			else { bTrack = F.Track > 0 && Rail && Rail->GetTrainVehicle(F.Track - 1, F.TrackVehicle, Vehicle); }
 			FVector Aim(F.Pose.Look.X, F.Pose.Look.Y, F.Pose.LookZ);
 			const bool bAutoZ = F.Pose.LookZ == TNumericLimits<double>::Lowest();
 			if (bAutoZ) { Aim.Z = AWbCameraPawn::GroundHeight(Aim.X, Aim.Y); }
@@ -408,7 +439,7 @@ void AWbCapture::Tick(float DeltaTime)
 		WallStart = FPlatformTime::Seconds();
 		// A recording whose first shot names its moment in the train's lap begins with a cut, so the
 		// railway is put there now that everything has loaded (the trains ran on while it did).
-		if (WarmFrames == 0 && Mode == EMode::Capture && bHaveDirector && Director.GetShots()[0].bHasLap) { LastShot = INDEX_NONE; }
+		if (WarmFrames == 0 && Mode == EMode::Capture && bHaveDirector && (Director.GetShots()[0].bHasLap || Director.GetShots()[0].bHasMag || Director.GetShots()[0].bHasClock)) { LastShot = INDEX_NONE; }
 		return;
 	}
 

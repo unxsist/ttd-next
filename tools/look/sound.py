@@ -2,13 +2,14 @@
 """Mixes the film's soundtrack on the build PC and puts it under the picture.
 
     tools/look/sound.py <take label> [--audio C:/ttd/audio-look] [--silent-only] [--mix-only] [--print]
+                        [--shots <shot list or reel>] [--cues <cue sheet>] [--video <file in the take's folder>] [--name <output base>]
 
 Reads tools/look/sound_cues.txt (which recording plays where, by shot name) and the film's shot
 list (when each shot begins), builds one ffmpeg command, and runs it on the build PC:
 
     C:\\ttd\\captures-look\\<label>\\capture.mp4                the picture, as recorded (silent)
- -> C:\\ttd\\captures-look\\<label>\\waybill_showcase.mp4       the film, trimmed to its length, faded in and out, silent
- -> C:\\ttd\\captures-look\\<label>\\waybill_showcase_sound.mp4 the same with the soundtrack
+-> C:\\ttd\\captures-look\\<label>\\<name>.mp4       the film (name: waybill_showcase unless --name), trimmed to its length, faded in and out, silent
+-> C:\\ttd\\captures-look\\<label>\\<name>_sound.mp4 the same with the soundtrack
 
 The recordings are not in git (the working notes lists every one with its source and
 licence); they live on the build PC in C:\\ttd\\audio-look.
@@ -23,16 +24,26 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 
 def shots(path):
+    """Where each shot (or reel segment) starts in the film, and the film's length. A reel's segments that join
+    by a dissolve start that many seconds early (tools/look/reel.py)."""
     out, t = {}, 0.0
+    join = "cut"
     for line in open(path, encoding="utf-8"):
         tok = line.split("#")[0].split()
+        if not tok:
+            continue
+        if tok[0] == "segment":
+            join = next((k[5:] for k in tok[3:] if k.startswith("join=")), "cut")
         if len(tok) >= 2 and tok[0] == "shot":
             dur = 5.0
             for k in tok[2:]:
                 if k.startswith("dur="):
                     dur = float(k[4:])
+            if join != "cut" and t > 0.0:
+                t -= float(join)
             out[tok[1]] = t
             t += dur
+            join = "cut"
     return out, t
 
 
@@ -69,8 +80,11 @@ def main():
     if "--audio" in sys.argv:
         audio = sys.argv[sys.argv.index("--audio") + 1]
     capture = os.environ.get("UE_CAPTURE_DIR", "C:/ttd/captures-look")
-    starts, total = shots(os.path.join(REPO, "game", "Content", "Data", "shots", "film.txt"))
-    cs = cues(os.path.join(HERE, "sound_cues.txt"), starts)
+    opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d   # noqa: E731
+    starts, total = shots(opt("--shots", os.path.join(REPO, "game", "Content", "Data", "shots", "film.txt")))
+    cs = cues(opt("--cues", os.path.join(HERE, "sound_cues.txt")), starts)
+    video = opt("--video", "capture.mp4")
+    base = opt("--name", "waybill_showcase")
     folder = f"{capture}/{label}"
     inputs, graph, mix = [], [], []
     for i, c in enumerate(cs):
@@ -96,24 +110,24 @@ def main():
     silent = (
         f"$ErrorActionPreference='Continue'; Set-Location '{folder}'; "
         # The silent film: the recording trimmed to its length with a fade in and out (visually lossless re-encode on the GPU).
-        f"& ffmpeg -y -loglevel error -i capture.mp4 -t {total:.3f} -vf \"{fade}\" -c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 15 -qp_p 17 -qp_b 19 "
-        f"-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an waybill_showcase.mp4; "
+        f"& ffmpeg -y -loglevel error -i {video} -t {total:.3f} -vf \"{fade}\" -c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 15 -qp_p 17 -qp_b 19 "
+        f"-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an {base}.mp4; "
     )
     mixed = (
-        f"& ffmpeg -y -loglevel error -i waybill_showcase.mp4 {' '.join(inputs)} -filter_complex \"{';'.join(graph)}\" -map 0:v -map '[mix]' -c:v copy -c:a aac -b:a 256k "
-        f"-movflags +faststart waybill_showcase_sound.mp4; "
+        f"& ffmpeg -y -loglevel error -i {base}.mp4 {' '.join(inputs)} -filter_complex \"{';'.join(graph)}\" -map 0:v -map '[mix]' -c:v copy -c:a aac -b:a 256k "
+        f"-movflags +faststart {base}_sound.mp4; "
     )
     report = (
-        f"Get-ChildItem waybill_showcase*.mp4 | ForEach-Object {{ $_.Name + '  ' + [int]($_.Length / 1MB) + ' MB  ' + (& ffprobe -v error -show_entries format=duration -of csv=p=0 $_.FullName) + ' s' }}; "
+        f"Get-ChildItem {base}*.mp4 | ForEach-Object {{ $_.Name + '  ' + [int]($_.Length / 1MB) + ' MB  ' + (& ffprobe -v error -show_entries format=duration -of csv=p=0 $_.FullName) + ' s' }}; "
     )
     loud = (
-        f"& ffmpeg -hide_banner -nostats -i waybill_showcase_sound.mp4 -vn -af ebur128=peak=true -f null - 2>&1 | Select-String -Pattern 'I:|LRA:|Peak:' | Select-Object -Last 3 | ForEach-Object {{ $_.Line.Trim() }}"
+        f"& ffmpeg -hide_banner -nostats -i {base}_sound.mp4 -vn -af ebur128=peak=true -f null - 2>&1 | Select-String -Pattern 'I:|LRA:|Peak:' | Select-Object -Last 3 | ForEach-Object {{ $_.Line.Trim() }}"
     )
     only_silent = "--silent-only" in sys.argv
     if "--mix-only" in sys.argv:      # the silent film is already there: only the soundtrack is made again
         ps = f"$ErrorActionPreference='Continue'; Set-Location '{folder}'; " + mixed + report + loud
     else:
-        ps = silent + ("Remove-Item waybill_showcase_sound.mp4 -ErrorAction SilentlyContinue; " + report if only_silent else mixed + report + loud)
+        ps = silent + (f"Remove-Item {base}_sound.mp4 -ErrorAction SilentlyContinue; " + report if only_silent else mixed + report + loud)
     if "--print" in sys.argv:
         print(ps)
         return
@@ -130,7 +144,7 @@ def main():
     for line in (r.stdout + r.stderr).splitlines():
         if not re.search(r"post-quantum|store now|server may need|CLIXML|Objs Version", line, re.I):
             print(line)
-    print(f"film: the build PC {folder}/waybill_showcase.mp4 (silent) and waybill_showcase_sound.mp4; {total:.0f} s, {len(cs)} sound cues")
+    print(f"film: the build PC {folder}/{base}.mp4 (silent) and {base}_sound.mp4; {total:.0f} s, {len(cs)} sound cues")
 
 
 main()

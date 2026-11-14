@@ -1,5 +1,6 @@
 #include "WbGameMode.h"
 #include "WbAudio.h"   // sound
+#include "WbFuture.h"   // future (look)
 #include "WbCamera.h"
 #include "WbCapture.h"
 #include "WbCommon.h"
@@ -267,5 +268,8 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbAudio>(AWbAudio::StaticClass(), FTransform::Identity);   // sound: the world as the camera hears it
+	// >>> future (look): the maglev of a 2050 map, and the film's helpers. Does nothing on a map without a route.
+	if (!bGallery) { World->SpawnActor<AWbFuture>(AWbFuture::StaticClass(), FTransform::Identity); }
+	// <<< future
 }
 

@@ -1,0 +1,12 @@
+# Second round of candidate cameras for the reel (look engineer). -map=marlvale_2050, then -map=marlvale -wbfilmrail.
+shot town0     dur=1 look=1105,752 dist=960 bearing=40 pitch=36 fov=15 blur=2.6 mt=-36 clock=346
+shot town1     dur=1 look=1088,736 dist=830 bearing=44 pitch=36 fov=15 blur=2.6 mt=-24 clock=358
+shot stationG1 dur=1 look=1203,838 dist=420 bearing=70 pitch=28 fov=15 blur=1.6 mt=-30 clock=300
+shot stationG2 dur=1 look=1203,838 dist=480 bearing=100 pitch=30 fov=15 blur=1.6 mt=-30 clock=300
+shot stationW1 dur=1 cam=1120,850,30g look=1206,830,12 fov=34 blur=0.7 mt=-30 clock=300
+shot stationW3 dur=1 cam=1110,770,36g look=1205,842,12 fov=30 blur=0.7 mt=-30 clock=300
+shot valley0   dur=1 look=1350,985 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 mt=-52 clock=420
+shot valley1   dur=1 look=1282,997 dist=1130 bearing=46 pitch=33 fov=15 blur=2.6 mt=-46 clock=426
+shot awningSW  dur=1 cam=1092,738,6g look=1112,756,4 fov=40 blur=0.7 mt=-30 clock=300
+shot awningNE  dur=1 cam=1132,776,6g look=1112,756,4 fov=40 blur=0.7 mt=-30 clock=300
+shot awningHi  dur=1 cam=1088,732,16g look=1112,756,3 fov=34 blur=0.7 mt=-30 clock=300

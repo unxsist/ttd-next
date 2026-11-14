@@ -41,6 +41,13 @@
  *       focus=train|look|<m>   where the sharp band lies: on the tracked vehicle, on the aim point
  *                      (default), or at a fixed distance from the lens
  *
+ *     For the film of two years (WbFuture.h):
+ *       mt=<seconds>   where the maglev is when the shot begins: seconds after it leaves its station on
+ *                      the outward trip (negative: before; -24 to 0 it stands at the platform)
+ *       track=m[.<v>]  aim at car v of the maglev (0 = the lead car)
+ *       clock=<seconds>  game time when the shot begins, in seconds since the map was loaded: the
+ *                      railway is run forward to it on the cut (the film's own 1905 line, -wbfilmrail)
+ *
  *   at <seconds> <event>      an event, timed from the start of the shot above it
  *       season <0..1> [over <seconds>]     set the season, or glide to it
  *       seasonrun <seconds per year>       let the year run; 0 stops
@@ -50,6 +57,8 @@
 class WAYBILL_API FWbDirector
 {
 public:
+	/** track=m: the maglev, where a train's number would stand. */
+	static constexpr int32 MaglevTrack = 1000;
 	struct FEvent
 	{
 		double Time = 0.0;          // seconds from the start of the list
@@ -77,6 +86,8 @@ public:
 		double LeadFrom = 0.0, LeadTo = 0.0, Lift = 1.6, Lag = 0.0, MixFrom = 1.0, MixTo = 1.0;
 		int32 FocusMode = 0;        // 0 the aim point, 1 the tracked vehicle, 2 a fixed distance
 		double FocusM = 0.0;
+		bool bHasMag = false, bHasClock = false;
+		double Mag = 0.0, Clock = 0.0;   // mt=, clock=
 	};
 
 	/** Everything a shot asks for at one moment. */

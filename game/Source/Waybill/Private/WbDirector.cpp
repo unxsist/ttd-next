@@ -116,9 +116,11 @@ bool FWbDirector::LoadText(const FString& Text, const FString& SourceName)
 				else if (Key == TEXT("track"))
 				{
 					FString N, V;
-					if (Value.Split(TEXT("."), &N, &V)) { Shot.Track = FCString::Atoi(*N); Shot.TrackVehicle = FCString::Atoi(*V); }
-					else { Shot.Track = FCString::Atoi(*Value); }
+					if (Value.Split(TEXT("."), &N, &V)) { Shot.TrackVehicle = FCString::Atoi(*V); } else { N = Value; }
+					Shot.Track = N == TEXT("m") ? MaglevTrack : FCString::Atoi(*N);
 				}
+				else if (Key == TEXT("mt")) { Shot.bHasMag = true; Shot.Mag = FCString::Atod(*Value); }
+				else if (Key == TEXT("clock")) { Shot.bHasClock = true; Shot.Clock = FCString::Atod(*Value); }
 				else if (Key == TEXT("lead")) { Shot.LeadFrom = FCString::Atod(*A); Shot.LeadTo = FCString::Atod(*B); }
 				else if (Key == TEXT("lift")) { Shot.Lift = FCString::Atod(*Value); }
 				else if (Key == TEXT("lag")) { Shot.Lag = FCString::Atod(*Value); }

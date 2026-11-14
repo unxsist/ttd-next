@@ -1,0 +1,7 @@
+# The 1905 opening and valley framed for the industries (look engineer). -map=marlvale -wbfilmrail
+shot open0    dur=1 look=1230,965 dist=2900 bearing=40 pitch=36 fov=15 blur=3.4 clock=392
+shot open1    dur=1 look=1215,975 dist=2550 bearing=44 pitch=36 fov=15 blur=3.4 clock=401
+shot valley0  dur=1 look=1420,1050 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=440
+shot valley5  dur=1 look=1347,1036 dist=1135 bearing=46 pitch=33 fov=15 blur=2.6 clock=445
+shot colliery dur=1 look=1390,1150 dist=420 bearing=50 pitch=30 fov=15 blur=1.6 clock=440
+shot mill     dur=1 look=1555,1100 dist=420 bearing=50 pitch=30 fov=15 blur=1.6 clock=440

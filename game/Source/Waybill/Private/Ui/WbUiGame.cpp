@@ -928,6 +928,13 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		V.Value = T.value;
 		V.Fix = T.fix;
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
+		// A train sent to a depot has arrived: said once, with what can be done with it there.
+		if (V.bStopped && !WS->StoppedTrains.Contains(T.id))
+		{
+			WS->StoppedTrains.Add(T.id);
+			if (Ui->bCanSave) { Ui->ShowSnack(TEXT("depot"), 0, V.Name + TEXT(" is in the depot"), FString::Printf(TEXT("Sell it for %s, or send it out again"), *WbFmt::Money(V.Value)), FString(), FString(), 6.0f); }
+		}
+		else if (!V.bStopped) { WS->StoppedTrains.Remove(T.id); }
 		V.DepotTarget.Reset();
 		if (T.depot_target != wb::kNoId)
 		{

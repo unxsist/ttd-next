@@ -155,6 +155,7 @@ struct FWbUiWorldState
 	TMap<uint32, int32> LineNumber, LineColour, TrainNumber;
 	int32 LinesSeen = 0, TrainsSeen = 0;
 	TMap<uint32, bool> TownVisited; // to tell the first train's arrival from a town that had one already
+	TSet<uint32> StoppedTrains;     // trains standing in a depot they were sent to (to say so once when one arrives)
 	// A line that was asked for and has not appeared in a snapshot yet, and what to do with it when it does.
 	struct FPendingLine { bool bOn = false; TArray<int32> Types; uint32 Depot = 0xFFFFFFFFu; FString Name; double Since = 0.0; TSet<uint32> Known; };
 	FPendingLine Pending;

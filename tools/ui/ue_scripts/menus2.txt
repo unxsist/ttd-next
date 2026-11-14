@@ -4,7 +4,7 @@
 capture off
 mode real
 startscreen on
-wait 200
+wait 120
 expect screen main
 expect setting shadows 2
 expect setting cover 1
@@ -64,7 +64,7 @@ jshot m14_newgame_named
 xkey Enter
 wait 30
 # ---- the new world ----
-wait 360
+wait 100
 expect startscreen off
 expect company Kestrel_Lines
 expect accounts on
@@ -123,7 +123,7 @@ wait 20
 xmouse ui:Main_menu
 xclick
 wait 30
-wait 360
+wait 100
 expect screen main
 expect saves 3
 expect save 0 Autosave thumb
@@ -138,7 +138,7 @@ wait 10
 jshot m20_load
 xkey Enter
 wait 30
-wait 360
+wait 100
 expect startscreen off
 expect company Kestrel_Lines
 jshot m21_loaded
@@ -147,11 +147,11 @@ wait 20
 xmouse ui:Main_menu
 xclick
 wait 30
-wait 360
+wait 100
 expect screen main
 xkey Enter
 wait 30
-wait 360
+wait 100
 expect startscreen off
 expect company Kestrel_Lines
 jshot m22_continued

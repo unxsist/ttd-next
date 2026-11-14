@@ -928,8 +928,76 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 24.0f;
 		}
 	}
-	// A train of the running game has no foot: sending to a depot, replacing and selling are not in the game yet.
-	if (V->bReal) { return Y - Y0; }
+	if (V->bReal)
+	{
+		// ---- .win-foot of a train of the running game: to the depot and back, sell, replace; its line ----
+		HLine(X, Y, Wd, P->Line);
+		float Bx = X + 8.0f;
+		const float By = Y + 8.0f;
+		FWbUiAction A;
+		A.A = V->Id;
+		if (V->bStopped)
+		{
+			// Standing in the depot it was sent to: sold for what it is worth, or sent out again.
+			const bool bArmed = SellArm == V->Id && Now - SellArmAt < 4.0;
+			const FString Sell = bArmed ? TEXT("Sell for ") + WbFmt::Money(V->Value) : TEXT("Sell");
+			const float W1 = BtnWidth(Sell, TEXT("trash"));
+			const FWbTip T1{ TEXT("Sell"), FString(), FString::Printf(TEXT("It fetches %s: what it cost if it never left the depot, less as it ages."), *WbFmt::Money(V->Value)) };
+			if (Btn(MakeId(Win.Id, 130), FWbRect(Bx, By, W1, 26.0f), Sell, TEXT("trash"), bArmed ? EWbBtn::Danger : EWbBtn::Default, &T1, nullptr, 1, bArmed))
+			{
+				if (!bArmed) { SellArm = V->Id; SellArmAt = Now; }
+				else { SellArm.Reset(); A.Type = EWbAct::SellTrain; }
+			}
+			Bx += W1 + 6.0f;
+			const float W2 = BtnWidth(TEXT("Send out"), TEXT("play"));
+			const FWbTip T2{ TEXT("Send out"), FString(), TEXT("Back to work on its line.") };
+			if (Btn(MakeId(Win.Id, 131), FWbRect(Bx, By, W2, 26.0f), TEXT("Send out"), TEXT("play"), EWbBtn::Default, &T2, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
+		}
+		else if (!V->DepotTarget.IsEmpty())
+		{
+			const float W1 = BtnWidth(TEXT("Back to its line"), TEXT("lines"));
+			const FWbTip T1{ TEXT("Back to its line"), FString(), TEXT("Calls off the trip to the depot.") };
+			if (Btn(MakeId(Win.Id, 132), FWbRect(Bx, By, W1, 26.0f), TEXT("Back to its line"), TEXT("lines"), EWbBtn::Default, &T1, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
+		}
+		else
+		{
+			const float W1 = BtnWidth(TEXT("Send to depot"), TEXT("depot"));
+			const FWbTip T1{ TEXT("Send to depot"), FString(), TEXT("It runs to the nearest depot and stops there: no running costs. Sell it there, or send it out again.") };
+			if (Btn(MakeId(Win.Id, 120), FWbRect(Bx, By, W1, 26.0f), TEXT("Send to depot"), TEXT("depot"), EWbBtn::Default, &T1, nullptr, 1, false, V->bInDepot)) { A.Type = EWbAct::SendToDepot; }
+			Bx += W1 + 6.0f;
+			const float W2 = BtnWidth(TEXT("Replace"), TEXT("replace"));
+			const FWbTip T2{ TEXT("Replace"), FString(), TEXT("Puts a train for its line together in the depot. Buy it, then send this one to the depot and sell it.") };
+			if (Btn(MakeId(Win.Id, 121), FWbRect(Bx, By, W2, 26.0f), TEXT("Replace"), TEXT("replace"), EWbBtn::Default, &T2, nullptr, 1, false, Model.Depots.Num() == 0))
+			{
+				const FWbVmLine* ItsLine = Model.Line(V->LineId);
+				DraftLine = V->LineId;
+				if (ItsLine && ItsLine->Consist.Num() > 0) { Draft = ItsLine->Consist; }
+				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
+			}
+		}
+		// Its line: another one at any time (a stopped train goes out on it).
+		TArray<FString> Names;
+		int32 At = INDEX_NONE;
+		for (int32 i = 0; i < Model.Lines.Num(); ++i) { Names.Add(Model.Lines[i].Name); if (Model.Lines[i].Id == V->LineId) { At = i; } }
+		if (Names.Num() > 0)
+		{
+			float Lw = 0.0f;
+			for (const FString& N : Names) { Lw = FMath::Max(Lw, D.TextW(N, FWbFont::W(500, 12.0f))); }
+			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), 170.0f);
+			const FWbRect Sr(X + Wd - 8.0f - Lw, By, Lw, 26.0f);
+			if (At == INDEX_NONE) { Names.Insert(TEXT("No line"), 0); At = 0; }
+			int32 Pick = At;
+			if (Select(MakeId(Win.Id, 133), Sr, Names, Pick) && Pick != At)
+			{
+				const FString Chosen = Names[Pick];
+				for (const FWbVmLine& Other : Model.Lines) { if (Other.Name == Chosen) { A.Type = EWbAct::TrainSetLine; A.B = Other.Id; } }
+			}
+			if (Hover(Sr)) { Tip(Sr, FWbTip{ TEXT("Its line"), FString(), TEXT("Move it to another line: it heads for that line's next stop.") }); }
+		}
+		if (A.Type != EWbAct::None) { Act(A); }
+		Y += 41.0f;
+		return Y - Y0;
+	}
 	// ---- .win-foot ----
 	HLine(X, Y, Wd, P->Line);
 	{

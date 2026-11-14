@@ -270,7 +270,8 @@ void FWbUi::SetSpeed(int32 Speed)
 
 void FWbUi::DrawBuildBar()
 {
-	const int32 N = 1 + Model.Tools.Num() + Model.Panels.Num();
+	const bool bUndo = !bDemo;      // the showcase's bar is the prototype's
+	const int32 N = 1 + Model.Tools.Num() + Model.Panels.Num() + (bUndo ? 1 : 0);
 	const float Wd = 2.0f + 6.0f + 40.0f * N + 2.0f * (N - 1) + 2.0f * 9.0f;
 	const FWbRect R((W - Wd) * 0.5f, H - 8.0f - 48.0f, Wd, 48.0f);
 	BeginSurface(MakeId(TEXT("toolbar")), R);
@@ -297,16 +298,40 @@ void FWbUi::DrawBuildBar()
 	auto Sep = [&]() { VLine(X + 3.0f, R.Y + 10.0f, 28.0f, P->Line); X += 7.0f + 2.0f; };
 	if (ToolBtn(MakeId(TEXT("tool.select")), TEXT("select"), TEXT("Esc"), Tool.IsEmpty(), FWbTip{ TEXT("Select"), TEXT("Esc"), TEXT("Click things in the world to open them. Right-click puts any tool away."), FString(), 1 })) { SetTool(FString()); }
 	Sep();
-	for (const FWbVmTool& T : Model.Tools)
+	for (int32 i = 0; i < Model.Tools.Num(); ++i)
 	{
-		const FWbTip Tp{ T.Name, T.Key, T.Desc, T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
-		if (ToolBtn(MakeId(*(TEXT("tool.") + T.Id)), T.Icon, T.Key, Tool == T.Id, Tp)) { SetTool(Tool == T.Id ? FString() : T.Id); }
+		const FWbVmTool& T = Model.Tools[i];
+		// The key the player gave it (Settings, Controls), in the showcase the prototype's.
+		const FString Key = bDemo ? T.Key : KeyText(*FString::Printf(TEXT("tool.%d"), i + 1));
+		const FWbTip Tp{ T.Name, Key, T.Desc, T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
+		Mark(TEXT("tool:") + T.Id, FWbRect(X, Y, 40.0f, 40.0f));
+		if (ToolBtn(MakeId(*(TEXT("tool.") + T.Id)), T.Icon, Key, Tool == T.Id, Tp)) { SetTool(Tool == T.Id ? FString() : T.Id); }
+	}
+	if (bUndo)
+	{
+		// Undo: the newest thing built, taken back with its money. Greyed when it cannot, and the tooltip says why.
+		const FWbRect B(X, Y, 40.0f, 40.0f);
+		const uint32 Id = MakeId(TEXT("tool.undo"));
+		bool bHover = false, bHeld = false;
+		Mark(TEXT("undo"), B);
+		const bool bClicked = Click(Id, B, &bHover, &bHeld) && bCanUndo;
+		if (bHover) { Tip(B, FWbTip{ TEXT("Undo"), TEXT("Ctrl+Z"), UndoNote.IsEmpty() ? FString(TEXT("Takes back the newest thing you built, with its money.")) : UndoNote, FString(), 1 }); }
+		const float Hv = Anim(Id, bHover && bCanUndo ? 1.0f : 0.0f, 80.0f);
+		FWbRect Bd = B;
+		if (bHeld && bCanUndo) { Bd.Y += 1.0f; }
+		D.Fill(Bd, bHeld && bCanUndo ? P->Press : P->Hover.MulA(Hv), 4.0f);
+		Ico(TEXT("undo"), Bd.X + 8.0f, Bd.Y + 8.0f, 24.0f, FWbCol::Mix(P->Text2, P->Text, Hv).MulA(bCanUndo ? 1.0f : 0.38f));
+		X += 42.0f;
+		if (bClicked) { FWbUiAction A; A.Type = EWbAct::Undo; Act(A); }
 	}
 	Sep();
-	for (const FWbVmTool& Pn : Model.Panels)
+	static const TCHAR* PanelKeys[] = { TEXT("win.trains"), TEXT("win.lines"), TEXT("win.books") };
+	for (int32 i = 0; i < Model.Panels.Num(); ++i)
 	{
-		const FWbTip Tp{ Pn.Name, Pn.Key, Pn.Desc, FString(), 1 };
-		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Pn.Key, false, Tp))
+		const FWbVmTool& Pn = Model.Panels[i];
+		const FString Key = bDemo || i >= 3 ? Pn.Key : KeyText(PanelKeys[i]);
+		const FWbTip Tp{ Pn.Name, Key, Pn.Desc, FString(), 1 };
+		if (ToolBtn(MakeId(*(TEXT("panel.") + Pn.Id)), Pn.Icon, Key, false, Tp))
 		{
 			OpenPanel(Pn.Id);
 		}
@@ -823,7 +848,8 @@ if (Key == EKeys::Escape) { return Back(); }
 	if (Key == EKeys::Enter && !LineEdit.IsEmpty()) { EndLineEdit(); return true; }
 	if (bCtrl)
 	{
-		if (Key == EKeys::Z || Key == EKeys::Y) { ShowSnack(TEXT("undo"), 0, TEXT("Nothing to undo"), FString(), FString(), FString(), 2.5f); return true; }
+		if (Key == EKeys::Z && !bDemo) { FWbUiAction A; A.Type = EWbAct::Undo; Act(A); return true; }
+		if (Key == EKeys::Z || Key == EKeys::Y) { ShowSnack(TEXT("undo"), 0, bDemo ? TEXT("Nothing to undo") : TEXT("There is no redo: build it again"), FString(), FString(), FString(), 2.5f); return true; }
 		return false;
 	}
 	if (bAlt) { return false; }

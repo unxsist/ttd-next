@@ -612,6 +612,12 @@ namespace
 	{
 		if (Code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
 		if (Code == wb::Err::NotEnoughMoney) { return TEXT("There is not enough money for this."); }
+		// Undo's refusals, as the player reads them on the undo key.
+		if (Code == wb::Err::NothingToUndo) { return TEXT("Nothing to undo."); }
+		if (Code == wb::Err::UndoChanged) { return TEXT("Something was built or changed there since: undo that first."); }
+		if (Code == wb::Err::TrainInTheWay) { return TEXT("A train stands on that track: move it first."); }
+		if (Code == wb::Err::LineCallsHere) { return TEXT("A line still calls at that station: take it off the line first."); }
+		if (Code == wb::Err::NotConnected) { return TEXT("No track leads to a depot from there."); }
 		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Code));
 		return Text.Left(1).ToUpper() + Text.Mid(1) + TEXT(".");
 	}
@@ -650,6 +656,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
+		// Slot 5 is the land tool's (engine engineer: cmd::shape_land); its entry joins here with options raise and lower.
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
@@ -814,6 +821,16 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		const wb::TrainState State = wb::TrainState(T.state);
 		V.bInDepot = State == wb::TrainState::InDepot;
 		if (T.depot != wb::kNoId) { V.DepotId = FString::Printf(TEXT("d%u"), T.depot); }
+		// Slice 2: sent to a depot, standing there, and what it would fetch.
+		V.Value = T.value;
+		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
+		V.DepotTarget.Reset();
+		if (T.depot_target != wb::kNoId)
+		{
+			const FString Dk = FString::Printf(TEXT("d%u"), T.depot_target);
+			const FWbVmDepot* Dp = M.Depot(Dk);
+			V.DepotTarget = Dp && !Dp->Name.IsEmpty() ? Dp->Name : FString(TEXT("the depot"));
+		}
 		// Where it is and how fast: the train the player sees (the railway's), vehicle by vehicle. A train
 		// still in its depot is nowhere on the map.
 		bool bMoving = false;
@@ -870,6 +887,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
 		case wb::WaitReason::NoPlatform: V.Reason = TEXT("No platform on its line is free: a second train needs a second platform at each station"); break;
+		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;
 		}
 		if (V.bInDepot)
@@ -883,7 +901,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			V.State = TEXT("lost"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Cannot find a way to its next stop")) : V.Reason;
 			V.Alert = V.Name + TEXT(": ") + V.StateText.Left(1).ToLower() + V.StateText.Mid(1);
 		}
-		else if (bMoving) { V.State = TEXT("running"); V.StateText = V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
+		else if (bMoving) { V.State = TEXT("running"); V.StateText = !V.DepotTarget.IsEmpty() ? TEXT("Running to ") + V.DepotTarget : V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
 		else if (State == wb::TrainState::Blocked || Reason == wb::WaitReason::TrackOccupied || Reason == wb::WaitReason::NoLine || Reason == wb::WaitReason::NoPower)
 		{
 			V.State = TEXT("waiting"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Waiting")) : V.Reason;
@@ -1009,6 +1027,16 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 			}
 		}
 }
+	// The undo key: whether it can, and if not the simulation's reason (asked twice a second).
+	if (--UndoCheckIn <= 0)
+	{
+		UndoCheckIn = 15;
+		wb::Command Undo = wb::cmd::undo();
+		Undo.company = WS->Company;
+		const wb::Plan Plan = Sim->Plan(Undo);
+		Ui->bCanUndo = Plan.ok();
+		Ui->UndoNote = !Plan.ok() ? Sentence(Plan.first_error()) : Plan.cost < 0 ? FString::Printf(TEXT("Takes back the newest thing you built: %s back."), *WbFmt::Money(-Plan.cost)) : FString(TEXT("Takes back the newest thing you built."));
+	}
 }
 
 // ------------------------------------------------------------------------------------------------ what the player asks for
@@ -1090,6 +1118,32 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	}
 	case EWbAct::LineClearStops: { const FWbVmLine* Line = M.Line(Action.A); return Line && Do(wb::cmd::line_clear_stops(Line->SimId)); }
 	case EWbAct::DeleteLine: { const FWbVmLine* Line = M.Line(Action.A); return Line && Do(wb::cmd::delete_line(Line->SimId)); }
+	case EWbAct::Undo:
+	{
+		wb::Command C = wb::cmd::undo();
+		C.company = WS->Company;
+		const wb::Plan Plan = Sim->Plan(C);
+		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		Sim->Submit(C);
+		Ui->ShowSnack(TEXT("undo"), 0, TEXT("Undone"), Plan.cost < 0 ? WbFmt::Money(-Plan.cost) + TEXT(" back") : FString(), FString(), FString(), 3.0f);
+		UndoCheckIn = 0;
+		return true;
+	}
+	case EWbAct::SendToDepot:
+	{
+		if (!Do(wb::cmd::send_to_depot(IdOf(Action.A)))) { return false; }
+		if (const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A)) { Ui->ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" is on its way to the depot"), TEXT("Sell it there, or give it a line"), FString(), FString(), 4.0f); }
+		return true;
+	}
+	case EWbAct::SellTrain:
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		const int64 Fetch = V ? V->Value : 0;
+		if (!Do(wb::cmd::sell_train(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(TEXT("check"), 2, Name + TEXT(" sold"), WbFmt::Money(Fetch, true), FString(), FString(), 4.0f);
+		return true;
+	}
 	case EWbAct::TrainSetLine:
 	{
 		const FWbVmLine* Line = M.Line(Action.B);

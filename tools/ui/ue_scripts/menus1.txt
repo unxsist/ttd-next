@@ -57,6 +57,9 @@ expect setting labels 1
 xmouse ui:Controls
 xclick
 wait 10
+xmouse ui:set.invturn
+xwheel -16
+wait 6
 xmouse ui:key:win.lines
 xclick
 wait 6

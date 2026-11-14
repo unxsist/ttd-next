@@ -199,6 +199,7 @@ private:
 	void StepDrag();
 	int32 XClickRelease = 0;
 	int32 WaitForFrames = 0;
+	int32 UndoCheckIn = 0;        // frames until the undo key's plan is asked again
 	FKey XClickButton;
 	FString PerfName;
 	double PerfUntil = 0.0;

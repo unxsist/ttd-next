@@ -752,8 +752,8 @@ void UWbUiSubsystem::DriftCamera(float DeltaTime)
 	DriftT += FMath::Min(DeltaTime, 0.1f);
 	FWbCamPose Pose = AWbCameraPawn::DefaultPose();
 	Pose.Bearing = 205.0 + DriftT * 1.5;
-	Pose.Pitch = 31.0 + 3.0 * FMath::Sin(DriftT * 0.045);
-	Pose.Dist = 600.0 + 70.0 * FMath::Sin(DriftT * 0.031 + 1.0);
+	Pose.Pitch = 30.0 + 3.0 * FMath::Sin(DriftT * 0.045);
+	Pose.Dist = 1050.0 + 90.0 * FMath::Sin(DriftT * 0.031 + 1.0);
 	const double B = FMath::DegreesToRadians(Pose.Bearing);
 	const FVector2D Right(FMath::Cos(B), -FMath::Sin(B));
 	const double Wide = 2.0 * Pose.Dist * FMath::Tan(FMath::DegreesToRadians(Pose.Fov * 0.5));

@@ -88,6 +88,9 @@ struct FWbVmVehicle
 	FString DepotId;           // the depot it waits in, or empty
 	bool bInDepot = false;
 	int32 Mail = 0, MailCap = 0;       // bags aboard and room for them (Load and Cap are the passengers)
+	int64 Value = 0;                   // what it would fetch if sold now (in a depot)
+	FString DepotTarget;               // the depot it was sent to and is running to, or empty
+	bool bStopped = false;             // standing in a depot it was sent to: until it is sold or given a line
 	int64 IncomeLast = 0, IncomeTotal = 0, CostLast = 0;   // Income and Costs are this economy month
 	int32 LengthM = 0;
 };
@@ -152,6 +155,9 @@ enum class EWbAct : uint8
 	Rename,          // A kind (line, station, town, depot, company), B id, Text the name
 	TrainSetLine,    // A vehicle id, B line id
 	LineColour,      // A line id, List[0] one of the design system's line colours (the interface keeps it; the simulation has none)
+	Undo,            // the company's newest building command, taken back with its money
+	SendToDepot,     // A vehicle id
+	SellTrain,       // A vehicle id (in a depot)
 	NewGame,         // Text the company's name, A "marlvale" or "county", List { seed, mode (0 Cozy, 1 Sandbox) }
 	Continue,        // the newest saved game
 	Save,            // Text the save's name; A "quick" or "auto" for those; B the file to write over, if any
@@ -444,6 +450,10 @@ public:
 	int32 ToolOption = 0;
 	bool bWhyMode = false;
 	int32 ToolCount = 0;               // tiles (or pieces) in the build being dragged; 0 at rest
+	FString SellArm;                   // the train whose Sell button asked once
+	double SellArmAt = -100.0;
+	bool bCanUndo = false;             // the newest building command can be taken back now
+	FString UndoNote;                  // why not (the simulation's reason), or what it gives back
 	int64 ToolCost = 0;                // what that build costs, when the world's tool knows (else pieces times the tool's price)
 	void SetTool(const FString& Id, int32 Option = 0);
 	/** Closes every window, toast, snack, menu and popover (scripts). */

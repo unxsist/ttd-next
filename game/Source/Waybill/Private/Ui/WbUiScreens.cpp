@@ -410,12 +410,9 @@ void FWbUi::DrawMainMenu()
 	D.PopXf();
 	Arrive(60.0f);
 	{
-		float Ty = 243.0f;
-		for (const FString& Ln : WrapText(D, TEXT("A living model railway you run as a business, from 1850 to 2050."), FWbFont::W(400, 13.0f), 339.0f))
-		{
-			D.TextBox(30.0f, Ty, 19.0f, Ln, FWbFont::W(400, 13.0f), P->Text2);
-			Ty += 19.0f;
-		}
+		// Two lines that break where the sentence does, not a word left on its own.
+		D.TextBox(30.0f, 243.0f, 19.0f, TEXT("A living model railway you run as a business,"), FWbFont::W(400, 13.0f), P->Text2);
+		D.TextBox(30.0f, 262.0f, 19.0f, TEXT("from 1850 to 2050."), FWbFont::W(400, 13.0f), P->Text2);
 	}
 	D.PopXf();
 

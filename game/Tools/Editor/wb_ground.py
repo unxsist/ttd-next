@@ -581,7 +581,15 @@ for (int L = 0; L < 4; L++)
             lc = lerp(lc, eD * float3(0.52, 0.48, 0.42), smoothstep(0.55, 0.80, n5 * 0.6 + n2 * 0.4) * 0.8);
             lc = lerp(lc, luD * float3(0.78, 0.84, 0.70), smoothstep(0.44, 0.66, n17 * 0.7 + n5 * 0.3) * 0.55);
         }
-        if (kind == 13)
+        if (kind == 13 && fmod(ids[L], 256.0) > 127.5)
+        {
+            // (rail, the decades) a parking court (the engine sets G where the town's yard is one): laid concrete, greyer and
+            // flatter than flags, darkened in patches where cars stand and drip, a little moss along the edges of the bays
+            lc = lerp(lc, dot(lc, float3(0.3, 0.59, 0.11)) * float3(0.98, 0.98, 1.0), 0.6) * lerp(0.98, 0.80, grunge);
+            lc *= lerp(1.0, 0.62, smoothstep(0.58, 0.80, n17 * 0.6 + n5 * 0.4) * 0.7);
+            lc = lerp(lc, luD * float3(0.62, 0.68, 0.52), smoothstep(0.62, 0.86, (1.0 - lo.r) * 0.7 + n2 * 0.4) * 0.3);
+        }
+        else if (kind == 13)
         {
             // earth trodden into the joints and lying in drifts where nobody sweeps
             lc = lerp(lc, eD * float3(0.92, 0.89, 0.84), saturate(smoothstep(0.50, 0.85, grunge * 0.7 + n5 * 0.4) * 0.5 + (1.0 - lo.r) * 0.35));

@@ -21,6 +21,20 @@ DEFINE_LOG_CATEGORY_STATIC(LogWbSim, Log, All);
 
 namespace
 {
+	/**
+	 * rail (the decades): the core's yard on a tile (docs/core/api.md 17.5), where it is open ground: a yard means
+	 * nothing under a road, track, a station or depot, a building or a site (blocked or with a formation), trees or water.
+	 */
+	uint8 YardOf(const wb::Tile& T)
+	{
+		if (T.yard == wb::kYardNone || T.track != 0 || T.station != 0 || T.depot != 0 || wb::road_class(T.road) != 0 || (T.flags & wb::kTileBlocked) != 0
+			|| T.formation != wb::kFormNone || T.forest_type != 0 || T.ground == uint8(wb::Ground::Water) || T.ground == uint8(wb::Ground::ForestFloor))
+		{
+			return 0;
+		}
+		return T.yard <= wb::kYardGarden ? T.yard : uint8(wb::kYardLawn);
+	}
+
 	bool ReadUtf8(const FString& Path, std::string& Out)
 	{
 		TArray<uint8> Bytes;
@@ -231,6 +245,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.Formation.SetNumUninitialized(M.W * M.H);
 	M.FormationLevel.SetNumUninitialized(M.W * M.H);
 	M.Building.SetNumZeroed(M.W * M.H);   // rail (the decades)
+	M.Yard.SetNumZeroed(M.W * M.H);
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -247,6 +262,7 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.Formation[I] = T.formation;
 			M.FormationLevel[I] = T.formation_level;
 			M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;   // rail (the decades)
+			M.Yard[I] = YardOf(T);
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -405,6 +421,7 @@ void FWbSimBridge::CopyLand(FWbMapData& M, const FIntRect& Tiles) const
 			{
 				M.Building[I] = ((T.flags & wb::kTileBlocked) != 0 && T.track == 0 && T.station == 0 && T.depot == 0 && wb::road_class(T.road) == 0) ? 1 : 0;
 			}
+			if (M.Yard.Num() == M.W * M.H) { M.Yard[I] = YardOf(T); }
 			if (bForm)
 			{
 				M.Formation[I] = T.formation;

@@ -298,6 +298,12 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 		const bool bTown = Land.NearBuilding(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0));
 		return FColor(Kind, bTown ? 255 : 0, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 	}
+	// rail (the decades): on paving G says whether it is a parking court (wb::kYardParking): laid concrete, not flags.
+	if (Kind == uint8(EWbGround::Paving))
+	{
+		const bool bParking = Land.YardAt(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0)) == 3;
+		return FColor(Kind, bParking ? 255 : 0, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
+	}
 	return FColor(Kind, Parcel.Hash, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 }
 

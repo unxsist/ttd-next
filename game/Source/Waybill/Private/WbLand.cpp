@@ -119,8 +119,18 @@ bool FWbLand::NearBuilding(int32 X, int32 Y) const
 
 void FWbLand::MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1)
 {
-	// rail (the decades): fields, meadows and pasture within two tiles of a building are the town's lawns and greens.
+	// rail (the decades): the core's yards (docs/core/api.md 17.5), when the map has them.
 	const FWbMapData& M = *Map;
+	if (M.Yard.Num() == M.W * M.H)
+	{
+		if (TownLawn.Num() != M.W * M.H) { TownLawn.SetNumZeroed(M.W * M.H); }
+		for (int32 Y = FMath::Max(Y0, 0); Y <= FMath::Min(Y1, M.H - 1); ++Y)
+		{
+			for (int32 X = FMath::Max(X0, 0); X <= FMath::Min(X1, M.W - 1); ++X) { TownLawn[M.TileIndex(X, Y)] = M.Yard[M.TileIndex(X, Y)]; }
+		}
+		return;
+	}
+	// Else fields, meadows and pasture within two tiles of a building are the town's lawns and greens.
 	if (M.Building.Num() != M.W * M.H) { TownLawn.Reset(); return; }
 	if (TownLawn.Num() != M.W * M.H) { TownLawn.SetNumZeroed(M.W * M.H); }
 	const int32 R = FMath::RoundToInt32(FWbTune::Get().F(TEXT("land.town_lawn_tiles"), 2.0f));
@@ -588,7 +598,7 @@ void FWbLand::GroundAt(double X, double Y, uint8& OutKind, uint8& OutVar) const
 	{
 		OutKind = M.Ground[M.TileIndex(TX, TY)];
 		OutVar = M.GroundVar[M.TileIndex(TX, TY)];
-		if (TownLawn.Num() > 0 && TownLawn[M.TileIndex(TX, TY)]) { OutKind = uint8(EWbGround::Garden); }   // rail (the decades)
+		OutKind = YardGround(TX, TY, OutKind);   // rail (the decades): the town's yards
 		// rail (site fit): made ground carries its lane
 		for (const FWbPad& Pad : M.Pads)
 		{

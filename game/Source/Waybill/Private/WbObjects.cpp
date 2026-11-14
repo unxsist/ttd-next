@@ -98,16 +98,7 @@ FWbPlacement AWbObjects::FromMapObject(const FWbMapObject& O)
 	// rail (the decades): the registry (content/objects.wbreg) still names an 1890s house as the stand-in of every era
 	// building; the type's own art is drawn as soon as it is imported.
 	if (!O.TypeId.IsNone() && O.TypeId != O.Asset && FWbAssets::Get().Resolve(O.TypeId)) { P.Asset = O.TypeId; }
-	// rail (the decades): a tower the registry has one kind of takes turns with its art's sister (tower_1965_point_a and
-	// _b): every other one by the object's seed, where the sister is imported with the same footprint.
-	const FString Id = P.Asset.ToString();
-	if ((O.Seed & 1u) && Id.StartsWith(TEXT("tower_")) && Id.EndsWith(TEXT("_a")))
-	{
-		const FName Sister(*(Id.LeftChop(1) + TEXT("b")));
-		const FWbAssetInfo* Mine = FWbAssets::Get().Find(P.Asset);
-		const FWbAssetInfo* Hers = FWbAssets::Get().Find(Sister);
-		if (Mine && Hers && Mine->FootprintTiles == Hers->FootprintTiles) { P.Asset = Sister; }
-	}
+	// (The towers' sisters, tower_1965_point_a and _b, are the registry's own types since a4a0f0a: the core mixes them.)
 	P.Pos = FVector(O.Pos.X, O.Pos.Y, -1e9);
 	P.Bearing = O.Bearing;
 	P.Scale = O.Scale;

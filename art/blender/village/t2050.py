@@ -28,6 +28,7 @@ RUBBER = (0.025, 0.025, 0.027)
 CANVAS = [mats.srgb(h) for h in ("#C9BFA8", "#9FA79A", "#A9584C", "#CFC8B6", "#7F8FA0", "#BFA25E")]
 CLOTH = [mats.srgb(h) for h in ("#D8D4CA", "#9DB0C2", "#B8695C", "#E0D6B6", "#6F7F8F", "#B5C4A6", "#4A5568", "#D4A59E", "#E4E0D8")]
 BIKE = [mats.srgb(h) for h in ("#2E3A44", "#7A2E2A", "#3E5C4A", "#B8B4A8", "#B9832E", "#3A4F7A", "#1D1E20")]
+RUGS = [mats.srgb(h) for h in ("#A65A42", "#C9A65E", "#5E7A78", "#D8D0BE", "#7A4A5A", "#4E5E7A", "#B88A6A")]
 CHAIR = [mats.srgb(h) for h in ("#5E6E64", "#8A5A46", "#4F5C6E", "#9A9688", "#3F4245")]
 DOORS = [mats.srgb(h) for h in ("#3F5A4C", "#7C3B32", "#40526C", "#8A6A3C", "#4A4D50", "#6A7A5A")]
 
@@ -103,14 +104,49 @@ def battens(g, sh, walls, z0, z1, rng, step=0.3, w=0.045, d=0.026, top=None, bas
 
 
 # ---------------------------------------------------------------- windows and doors
-def opening(g, sh, wall, s, z0, w, h, rng, kind="win", frame=ANTH, mull=(), transom=None, sill=True, interior=None, rail=False, leaf=None, reveal=0.17):
+WALLS_IN = [mats.srgb(h) for h in ("#D9D3C6", "#E2DDD2", "#CFC6B4", "#D8CFC4", "#C9CDC6", "#E0D2BC")]
+FLOORS_IN = [mats.srgb(h) for h in ("#8A6A4A", "#A88A66", "#6E5A48", "#9C9A94", "#7A5E44")]
+STUFF_IN = [mats.srgb(h) for h in ("#3E4448", "#5A4A3C", "#6E6A62", "#2E3A44", "#7A5A44", "#4A5A4A", "#8A8478", "#B8A88C")]
+
+
+def room_behind(g, w, h, rng, y_glass, floor_dz=-0.9, lit=False, depth=2.7, room_w=(9.0, 9.0)):
+    """The room behind a window, in the window's frame (x along the wall, y into the building, z from the window's foot):
+    floor, back and side walls, ceiling, a piece of furniture against the back wall and a picture. Daylight comes in by the
+    window; a lit room's ceiling glows warm (emit_room). Every face looks into the room."""
+    W = w / 2 + rng.uniform(0.6, 1.2)
+    WL, WR = min(W, room_w[0]), min(W, room_w[1])          # never wider than the building on either side
+    y1, y2 = y_glass, y_glass + depth
+    fz, cz = floor_dz, h + rng.uniform(0.25, 0.4)
+    wc = np.array(rng.choice(WALLS_IN)) * 0.85
+    fc = np.array(rng.choice(FLOORS_IN))
+    g.add([(-WL, y1, fz), (WR, y1, fz), (WR, y2, fz), (-WL, y2, fz)], [(0, 1, 2, 3)], "nosnow_interior", fc)
+    g.add([(-WL, y2, fz), (WR, y2, fz), (WR, y2, cz), (-WL, y2, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc)
+    g.add([(-WL, y1, fz), (-WL, y2, fz), (-WL, y2, cz), (-WL, y1, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc * 0.92)
+    g.add([(WR, y2, fz), (WR, y1, fz), (WR, y1, cz), (WR, y2, cz)], [(0, 1, 2, 3)], "nosnow_interior", wc * 0.92)
+    g.add([(-WL, y2, cz), (WR, y2, cz), (WR, y1, cz), (-WL, y1, cz)], [(0, 1, 2, 3)], "emit_room" if lit else "nosnow_interior", (1.0, 1.0, 1.0) if lit else wc * 1.05)
+    # against the back wall: a sofa, a sideboard or shelves; a picture or a mirror above it
+    k = rng.random()
+    x = rng.uniform(-WL + 0.9, WR - 0.9) if WL + WR > 2.0 else (WR - WL) / 2
+    sc = vg.tint(rng.choice(STUFF_IN), rng, 0.1, 0.03)
+    if k < 0.45:
+        g.box((x - 0.9, y2 - 0.85, fz), (x + 0.9, y2 - 0.02, fz + 0.42), "nosnow_interior", sc)
+        g.box((x - 0.9, y2 - 0.25, fz + 0.42), (x + 0.9, y2 - 0.02, fz + 0.85), "nosnow_interior", tuple(v * 0.9 for v in sc))
+    elif k < 0.8:
+        g.box((x - 0.7, y2 - 0.45, fz), (x + 0.7, y2 - 0.02, fz + 0.8), "nosnow_interior", sc)
+    else:
+        g.box((x - 0.5, y2 - 0.35, fz), (x + 0.5, y2 - 0.02, min(cz - 0.1, fz + 2.0)), "nosnow_interior", sc)
+    pc = vg.tint(rng.choice(STUFF_IN + WALLS_IN), rng, 0.15, 0.05)
+    g.box((x - 0.35, y2 - 0.03, fz + 1.2), (x + 0.35, y2 - 0.01, fz + 1.7), "nosnow_interior", pc)
+
+
+def opening(g, sh, wall, s, z0, w, h, rng, kind="win", frame=ANTH, mull=(), transom=None, sill=True, interior=None, rail=False, leaf=None, reveal=0.3, lit=None, inside=True):
     """A window or door of 2050 in the shell: a slim aluminium-clad timber frame set back in the reveal, one sheet of glass
     per light, a pressed sill that stands 4.5 cm proud. kind "win": glazed, `mull` = mullions at these fractions of the width,
     `transom` = one at this fraction of the height. "door": a solid leaf with a slim light. "glazed": a glazed entrance door
     (kick plates, a push bar). rail: a balustrade across the opening (a French window)."""
     f = sh.opening(wall, s, w, z0, h, reveal=reveal)
     g.push(f)
-    t, y0 = 0.055, 0.1
+    t, y0 = 0.055, 0.16
     pt._ring(g, -w / 2, w / 2, 0.0, h, y0, y0 + 0.07, t, "m_alu", frame)
     xa, xb, za, zb = -w / 2 + t, w / 2 - t, t, h - t
     gy = y0 + 0.035
@@ -133,7 +169,14 @@ def opening(g, sh, wall, s, z0, w, h, rng, kind="win", frame=ANTH, mull=(), tran
             g.box((xa, y0 + 0.02, za), (xb, y0 + 0.05, 0.22), "m_zinc", GALV)
             g.box((xa + 0.1, y0 - 0.02, 1.02), (xb - 0.1, y0 + 0.0, 1.06), "m_zinc", GALV)
         mode = interior or rng.choices(["none", "blind", "drapes"], [36, 30, 34])[0]
-        pt._interior(g, w, h, rng, depth=y0 + 0.34, mode="none" if mode == "drapes" else mode)
+        lit = (rng.random() < 0.22) if lit is None else lit
+        if inside:
+            L = sh.wall_len(wall)
+            room_behind(g, w, h, rng, reveal + 0.01, floor_dz=max(-0.9 if sill else -0.02, -z0 + 0.02), lit=lit, room_w=(s - 0.15, L - s - 0.15))
+        if mode == "blind":        # a roller blind part way down, pale cloth
+            zb = h * rng.uniform(0.55, 0.85)
+            bc = np.array(rng.choice(mats.CURTAIN)) * 0.9
+            g.add([(-w / 2 + 0.06, y0 + 0.12, zb), (w / 2 - 0.06, y0 + 0.12, zb), (w / 2 - 0.06, y0 + 0.12, h - 0.06), (-w / 2 + 0.06, y0 + 0.12, h - 0.06)], [(0, 1, 2, 3)], "nosnow_interior", bc)
         if mode == "drapes":       # plain curtains drawn to the sides, or half across
             c = np.array(rng.choice(mats.CURTAIN)) * rng.uniform(0.7, 0.95)
             yy = y0 + 0.16
@@ -436,9 +479,25 @@ def balcony(g, sh, wall, s, z, w, d, rng, P, kind="bars", life=(), soffit=(0.42,
                 x, y = rng.uniform(-w / 2 + 0.25, w / 2 - 0.25), rng.uniform(-d + 0.25, -0.3)
                 r = rng.uniform(0.13, 0.19)
                 g.lathe([(r * 0.7, 0.0), (r, r * 1.7), (r * 0.9, r * 1.7), (r * 0.85, r * 1.55), (0.0, r * 1.55)], 8, "m_roof_clay_plain", vg.tint((1.0, 0.95, 0.9), rng, 0.08, 0.02), center=(x, y, 0.0))
-                plant(g, P, "grass_tuft_a", (x, y, r * 1.5), rng, 0.6)
+                plant(g, P, "grass_tuft_b" if r > 0.18 else "grass_tuft_a", (x, y, r * 1.5), rng, 0.5 if r > 0.18 else 0.7)
         elif item == "parasol":
-            parasol(g, rng.uniform(-w * 0.25, w * 0.25), -d * 0.55, 0.0, rng, r=1.0, up=rng.random() < 0.4)
+            parasol(g, rng.uniform(-w * 0.2, w * 0.2), -d * 0.55, 0.0, rng, r=1.05, up=rng.random() < 0.8)
+        elif item == "rug":       # an outdoor rug, faded, a little crooked
+            c = np.array(rng.choice(RUGS))
+            rx, ry, a = rng.uniform(-w * 0.15, w * 0.15), -d * 0.5, math.radians(rng.uniform(-6, 6))
+            hw, hd = rng.uniform(0.6, 0.85), rng.uniform(0.4, 0.55)
+            pts = [(rx + ca * hw * sx - sa * hd * sy, ry + sa * hw * sx + ca * hd * sy, 0.006) for (sx, sy) in ((-1, -1), (1, -1), (1, 1), (-1, 1)) for ca, sa in ((math.cos(a), math.sin(a)),)]
+            g.add(pts, [(0, 1, 2, 3)], "m_matte", np.array([c * 0.9, c, c * 1.05, c * 0.95]))
+        elif item == "lounger":   # a folding deck chair with its canvas, turned to the sun
+            lc = np.array(rng.choice(CANVAS))
+            x = rng.choice((-1, 1)) * (w / 2 - 0.55)
+            g.push(vg.translate(x, -d * 0.5, 0.0) @ vg.rot_z(rng.uniform(-20, 20)))
+            for sx in (-0.28, 0.28):
+                g.beam((sx, -0.55, 0.0), (sx, 0.35, 0.95), 0.03, 0.02, "m_timber_clad", (0.9, 0.9, 0.9), up=(1, 0, 0))
+                g.beam((sx, 0.3, 0.0), (sx, -0.45, 0.45), 0.03, 0.02, "m_timber_clad", (0.9, 0.9, 0.9), up=(1, 0, 0))
+            g.add([(-0.26, -0.5, 0.36), (0.26, -0.5, 0.36), (0.26, 0.28, 0.88), (-0.26, 0.28, 0.88)], [(0, 1, 2, 3)], "m_matte", lc)
+            g.add([(-0.26, -0.5, 0.355), (0.26, -0.5, 0.355), (0.26, 0.28, 0.875), (-0.26, 0.28, 0.875)], [(3, 2, 1, 0)], "nosnow_under", lc * 0.6)
+            g.pop()
         elif item == "bike":
             bike(g, rng.uniform(-w * 0.15, w * 0.15), -0.28, rng.uniform(-4, 4), rng, lean=-9.0)
         elif item == "screen":    # a privacy cloth tied inside the front rail, sun-bleached, sagging between its ties
@@ -665,7 +724,8 @@ def build_apartments(seed=2050):
     g.pop()
 
     # ---- balconies: two stacks on galvanised posts, each with its own household
-    sets = [("table", "box", "screen"), ("airer", "pots"), ("trough", "table", "parasol"), ("pots", "bike", "screen"), ("table", "trough"), ("airer", "box"), ("pots", "table", "screen"), ("trough", "airer")]
+    sets = [("rug", "table", "box", "screen"), ("airer", "pots", "lounger"), ("rug", "trough", "table", "parasol"), ("pots", "bike", "screen"), ("rug", "lounger", "trough"),
+            ("airer", "box", "rug"), ("pots", "table", "parasol"), ("rug", "trough", "airer")]
     rng.shuffle(sets)
     for j, s in enumerate(bal_s):
         for i, z in enumerate(floors):
@@ -694,7 +754,11 @@ def build_apartments(seed=2050):
     core = pt.Shell(cx0, cy0, cx1, cy1, zd - 0.02, zd + 2.45)
     opening(g, core, 3, (cy1 - cy0) / 2, zd + 0.12, 0.95, 2.05, rng, kind="door", leaf=mats.srgb("#55585A"), sill=False)
     core.build(g, ("m_stone_concrete", (0.97, 0.97, 0.97)), uvoff=(rng.uniform(0, 2), rng.uniform(0, 2)), cell=1.6)
-    g.box((cx0 - 0.04, cy0 - 0.04, zd + 2.45), (cx1 + 0.04, cy1 + 0.04, zd + 2.5), "m_alu", ALU)
+    green_top(g, rng, cx0, cy0, cx1, cy1, zd + 2.45)
+    for (sx, sy) in ((-5.6, 4.3), (-3.7, 4.3)):
+        roof_light(g, rng, sx, sy, zd + 0.07)
+    tray(g, [(ix0 + 0.6, cy0 - 0.35, zd + 0.1), (cx0 - 0.05, cy0 - 0.35, zd + 0.1)])
+    g.box((cx0 + 0.6, cy0 - 0.05, zd + 0.1), (cx0 + 1.1, cy0, zd + 2.2), "m_zinc", GALV)       # the cable going down into the core
     solar_rows(g, rng, ix0 + 0.75, ix1 - 0.7, (iy0 + 0.75, iy0 + 2.55, iy0 + 4.35), zd + 0.07, gone=1)
     solar_rows(g, rng, ix0 + 0.75, cx0 - 0.6, (cy0 + 0.6,), zd + 0.07, gone=0)
     heat_pump(g, cx1 + 1.3, cy0 + 1.0, 90.0, rng, big=True, z=zd + 0.05)
@@ -703,7 +767,7 @@ def build_apartments(seed=2050):
         vent(g, x, y, zd + 0.05, rng, h=rng.uniform(0.45, 0.8))
     g.box((cx1 + 2.6, iy1 - 1.5, zd + 0.05), (cx1 + 3.5, iy1 - 0.6, zd + 0.3), "m_alu", vg.tint(CASE, rng, 0.04, 0.0), bevel=True)       # the roof hatch
     # grass and weeds have seeded into the mat, as they do after fifteen summers
-    for _ in range(7):
+    for _ in range(4):
         x, y = rng.uniform(ix0 + 0.8, ix1 - 0.8), rng.uniform(iy0 + 0.6, iy1 - 0.6)
         if cx0 - 0.6 < x < cx1 + 2.2 and y > cy0 - 0.5:
             continue
@@ -800,8 +864,34 @@ def stair_head(g, rng, x0, y0, x1, y1, z, h=2.3, door_wall=0, slot="m_stone_conc
     L = sh.wall_len(door_wall)
     opening(g, sh, door_wall, L / 2, z + 0.08, 0.92, 2.02, rng, kind="door", leaf=mats.srgb("#55585A"), sill=False)
     sh.build(g, (slot, tint), uvoff=(rng.uniform(0, 2), rng.uniform(0, 2)), cell=1.6)
-    g.box((x0 - 0.04, y0 - 0.04, z + h), (x1 + 0.04, y1 + 0.04, z + h + 0.05), "m_alu", ALU)
+    green_top(g, rng, x0, y0, x1, y1, z + h)
     return sh
+
+
+def green_top(g, rng, x0, y0, x1, y1, z):
+    """The flat top of a stair head or plant box: a coping round a sedum mat, a weed or two."""
+    ring_xy(g, x0, y0, x1, y1, z, z + 0.12, 0.08, "m_alu", CAP, out=0.04)
+    grid(g, x0 + 0.08, y0 + 0.08, x1 - 0.08, y1 - 0.08, z + 0.07, "m_sedum", rng, cell=0.9, var=0.14, base=(0.93, 0.93, 0.93), warm=0.5)
+    g.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), "m_alu", CAP)
+
+
+def roof_light(g, rng, x, y, z, w=0.95, d=0.95):
+    """A flat roof light: an insulated upstand, an aluminium frame and one sheet of glass, dust and a leaf or two on it."""
+    g.box((x - w / 2, y - d / 2, z), (x + w / 2, y + d / 2, z + 0.28), "m_alu", vg.tint(CAP, rng, 0.05, 0.0))
+    ring_xy(g, x - w / 2, y - d / 2, x + w / 2, y + d / 2, z + 0.28, z + 0.33, 0.06, "m_alu", ANTH, out=0.02)
+    g.quad((x - w / 2 + 0.06, y - d / 2 + 0.06, z + 0.32), (x + w / 2 - 0.06, y - d / 2 + 0.06, z + 0.32), (x + w / 2 - 0.06, y + d / 2 - 0.06, z + 0.32), (x - w / 2 + 0.06, y + d / 2 - 0.06, z + 0.32), "glass_window")
+    g.quad((x - w / 2 + 0.06, y - d / 2 + 0.06, z + 0.29), (x - w / 2 + 0.06, y + d / 2 - 0.06, z + 0.29), (x + w / 2 - 0.06, y + d / 2 - 0.06, z + 0.29), (x + w / 2 - 0.06, y - d / 2 + 0.06, z + 0.29), "nosnow_interior", (0.35, 0.33, 0.3))
+
+
+def tray(g, path):
+    """A galvanised cable tray on little feet across a flat roof."""
+    for a, b in zip(path[:-1], path[1:]):
+        g.beam(a, b, 0.15, 0.05, "m_zinc", GALV, up=Z)
+        a_, b_ = np.asarray(a), np.asarray(b)
+        n = max(1, int(np.linalg.norm(b_ - a_) / 1.2))
+        for i in range(n + 1):
+            p = a_ + (b_ - a_) * i / n
+            g.box((p[0] - 0.06, p[1] - 0.1, p[2] - 0.1), (p[0] + 0.06, p[1] + 0.1, p[2] - 0.025), "m_matte", (0.06, 0.06, 0.06))
 
 
 def pergola(g, rng, x0, y0, x1, y1, z, h=2.25):
@@ -906,7 +996,7 @@ def build_corner(seed=2051):
     table_set(g, x0 + 1.3, -2.88, rng, n=2, col=cc, r=0.3, a0=0.0, jit=7.0)
     table_set(g, x0 + 3.3, -2.9, rng, n=2, col=cc, r=0.3, a0=0.0, jit=7.0)
     a_board(g, x0 + 4.6, -2.95, rng.uniform(-12, 12), rng)
-    planter(g, P, rng, -7.4, -3.4, -6.7, -2.85, h=0.6, kind="steel", plants=("grass_tuft_a", "grass_tuft_b"), step=0.4)
+    planter(g, P, rng, -7.25, -3.4, -6.6, -2.85, h=0.6, kind="steel", plants=("grass_tuft_a",), step=0.32)
     wheelie_bin(g, -6.85, 3.0, 90.0, rng)
     stall_table(g, x0 + 11.3, -2.75, 0.0, rng, w=2.4, crates=4)
     bike_stand(g, 6.55, -2.85, 0.0)
@@ -1069,9 +1159,9 @@ def build_market(seed=2053):
     # ---- the street gable: three bays between glulam posts, the middle one open
     sh.opening(0, LX / 2, 4.4, zf, 3.7, reveal=0.2)
     for s in (2.6, LX - 2.6):
-        opening(g, sh, 0, s, zf + 0.95, 3.5, 2.8, rng, mull=(0.33, 0.66), transom=0.72, interior="none")
+        opening(g, sh, 0, s, zf + 0.95, 3.5, 2.8, rng, mull=(0.33, 0.66), transom=0.72, interior="none", inside=False)
     for (s, w) in ((2.6, 3.5), (LX / 2, 4.4), (LX - 2.6, 3.5)):
-        opening(g, sh, 0, s, 4.25, w, 1.0, rng, mull=(0.5,) if w < 4 else (0.33, 0.66), interior="none", sill=False)
+        opening(g, sh, 0, s, 4.25, w, 1.0, rng, mull=(0.5,) if w < 4 else (0.33, 0.66), interior="none", sill=False, inside=False)
     # the folding doors of the middle bay, pushed open to each side
     g.push(sh.frame(0, LX / 2, zf))
     for sgn in (-1, 1):
@@ -1082,11 +1172,11 @@ def build_market(seed=2053):
     # ---- the long sides: a ribbon of high lights, a pair of doors on the west
     for wall in (1, 3):
         for i in range(4):
-            opening(g, sh, wall, 1.9 + i * 3.05, 3.9, 2.3, 0.95, rng, mull=(0.5,), interior="none")
+            opening(g, sh, wall, 1.9 + i * 3.05, 3.9, 2.3, 0.95, rng, mull=(0.5,), interior="none", inside=False)
     opening(g, sh, 3, 6.4, zf, 1.9, 2.45, rng, kind="door", leaf=mats.srgb("#4F5C4E"), sill=False)
     opening(g, sh, 2, 3.2, zf, 1.0, 2.2, rng, kind="door", leaf=mats.srgb("#4A4D50"), sill=False)
     opening(g, sh, 2, LX - 3.2, zf, 2.4, 2.6, rng, kind="door", leaf=mats.srgb("#5A5D5E"), sill=False)
-    opening(g, sh, 2, LX / 2, 4.0, 3.0, 1.2, rng, mull=(0.33, 0.66), interior="none")
+    opening(g, sh, 2, LX / 2, 4.0, 3.0, 1.2, rng, mull=(0.33, 0.66), interior="none", inside=False)
     tone = vg.tint((1.0, 0.98, 0.95), rng, 0.03, 0.01)
 
     def mat(kk, s, z):
@@ -1121,7 +1211,7 @@ def build_market(seed=2053):
         ring = (v + lo) if sgn < 0 else ([v[1], v[0], v[3], v[2]] + [lo[1], lo[0], lo[3], lo[2]])
         # hexa wants the bottom ring first
         b, tp = ring[4:], ring[:4]
-        zc = vg.tint((0.5, 0.52, 0.54), rng, 0.04, 0.0)
+        zc = vg.tint((0.2, 0.215, 0.23), rng, 0.04, 0.0)          # zinc after fifteen years: dark blue-grey, not bright
         g.hexa([b[0], b[1], b[2], b[3], tp[0], tp[1], tp[2], tp[3]] if sgn < 0 else [b[0], b[1], b[2], b[3], tp[0], tp[1], tp[2], tp[3]], "m_zinc", zc)
         sl = np.array([-sgn * 1.0, 0.0, tn]) / k
         n = np.array([sgn * tn, 0.0, 1.0]) / k
@@ -1215,7 +1305,7 @@ def build_infill(seed=2054):
     n = np.array([0.0, tn, 1.0]) / k
     L = (LY + 2 * oh) * k
     u = np.array([LX + 2 * oh, 0.0, 0.0])
-    zc = vg.tint((0.5, 0.52, 0.54), rng, 0.04, 0.0)
+    zc = vg.tint((0.2, 0.215, 0.23), rng, 0.04, 0.0)          # zinc after fifteen years: dark blue-grey, not bright
     top = [a, a + u, a + u + sl * L, a + sl * L]
     bot = [p - n * 0.2 for p in top]
     g.hexa(bot + top, "m_zinc", zc)

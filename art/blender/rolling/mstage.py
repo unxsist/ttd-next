@@ -111,8 +111,9 @@ def scenery(y0, y1, seed=7, old_line=True):
     objs, real = guideway(y0, y1)
     _scene.extend(objs)
     g = stage.ground((0.0, (y0 + y1) / 2), cess_x=None, z=-RUN_H)
-    near = [(-13.0, y0 + 18.0), (-19.0, -6.0), (-11.5, y1 - 22.0), (15.0, -20.0), (12.0, 14.0)]
-    stage._made.extend(stage.backdrop(y0, y1, seed, z=-RUN_H, near=near))
+    # a few trees where the cameras look past the train (instanced, lighter species): scale, and something for the glass to mirror
+    near = [(-13.0, y0 + 18.0), (-19.0, -6.0), (-11.5, y1 - 22.0), (15.0, -20.0), (12.0, 14.0), (17.0, -48.0), (21.0, 30.0), (14.0, 58.0), (-24.0, 40.0), (-16.0, -60.0)]
+    stage._made.extend(stage.backdrop(y0, y1, seed, z=-RUN_H, near=near, far_side=False, cam_side=False))
     if old_line:          # the 1905 line, passing under the guideway
         for i in range(-4, 5):
             stage._made.extend(stage._wx("track_panel_8m", (8.0 * i + 8.0, y0 + 40.0, -RUN_H), 90.0, age=0.6, seed=seed + 3))
@@ -151,8 +152,36 @@ def views(total):
         "joint": (dict(shot=(13.0, 85.0, 4.0, 16.0), az=250.0), (-1.7, yn + 26.0, 1.5)),
         "roof": (dict(shot=(19.0, 70.0, 4.0, 56.0), az=236.0), (0.0, yn + 20.0, 3.9)),
         "under": (dict(shot=(15.0, 50.0, 4.0, -11.0), az=236.0), (-1.5, yn + 17.0, -0.2)),
-        "dusk": (dict(shot=(34.0, 85.0, 2.8, 20.0), az=232.0, sun_az=300.0, sun_el=4.0), (-0.5, yn + 16.0, 1.7)),
+        "dusk": (dict(shot=(34.0, 85.0, 2.8, 20.0), az=232.0, sun_az=300.0, sun_el=3.0), (-0.5, yn + 16.0, 1.7)),
     }
+
+
+def _dusk(scene, *_):
+    """Half an hour after sunset: the sun's last warm light low across the land, a deep blue sky that lights very little."""
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("_review_sun"):
+            ob.data.energy = 0.45
+            ob.data.color = (1.0, 0.52, 0.28)
+    w = scene.world
+    if w is not None and w.node_tree is not None and w.node_tree.nodes.get("Background"):
+        bg = w.node_tree.nodes["Background"]
+        bg.inputs["Color"].default_value = (0.09, 0.14, 0.30, 1.0)
+        bg.inputs["Strength"].default_value = 0.16
+
+
+def _shoot(view, focus, target, args, name, tag):
+    """One frame; when the shared GPU is full (HIP errors while the Unreal captures run) wait and try again, twice."""
+    import time
+    for attempt in range(3):
+        try:
+            p = stage.shoot("maglev", view, focus, target=target, args=args, name=name, tag=tag)
+            if os.path.exists(p) and os.path.getsize(p) > 20000:
+                return p
+            print(f"mstage: {name}: no image (attempt {attempt + 1})")
+        except Exception as e:  # noqa: BLE001
+            print(f"mstage: {name}: {type(e).__name__}: {e} (attempt {attempt + 1})")
+        time.sleep(45)
+    return None
 
 
 def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", "under", "dusk"), tag=""):
@@ -177,15 +206,17 @@ def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", 
         if name not in V or name == "dusk":
             continue
         view, target = V[name]
-        out.append(stage.shoot("maglev", view, focus, target=target, args=args, name=name, tag=tag))
+        out.append(_shoot(view, focus, target, args, name, tag))
     if "dusk" in shots:      # the same train with its saloon lit: the glass slot takes the colour of the light inside
         clear_cars()
-        surf.GLOW = float(args.get("glow", 3.0))
+        surf.GLOW = float(args.get("glow", 1.4))
         stage.init()
         vs, total = place_set()
-        bpy.context.scene.view_settings.exposure = 1.6
         view, target = V["dusk"]
-        out.append(stage.shoot("maglev", view, vs[0]["objects"], target=target, args=args, name="dusk", tag=tag))
-        bpy.context.scene.view_settings.exposure = 0.0
+        bpy.app.handlers.render_pre.append(_dusk)          # wb.gamecam makes its sun and sky afresh: turn them down to dusk
+        try:
+            out.append(_shoot(view, vs[0]["objects"], target, args, "dusk", tag))
+        finally:
+            bpy.app.handlers.render_pre.remove(_dusk)
         surf.GLOW = 0.0
     return out

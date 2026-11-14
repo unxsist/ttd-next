@@ -1,4 +1,6 @@
-# Track: review (second pass, 2026-11-13)
+# Track: review
+
+Two sets here: the 2050 maglev guideway (2026-11-14, below) and the 1905 permanent way (second pass, 2026-11-13).
 
 The permanent way and the lineside furniture, rebuilt for the photoreal look. How the parts go together is in
 [`track-system.md`](track-system.md); every id, dimension, origin and end row is as it was.
@@ -60,3 +62,58 @@ Not done: lichen; paint worn from the lever's bar; buffer marks on the beam; any
 - Per-prop far and near frames (the set frames stand in for them), the family shot, the critique sheets.
 - The trim sheet's iron, steel, paint and end-grain strips are still my first-day swatches; only ballast and sleeper
   timber are library photographs.
+
+# The 2050 maglev guideway (2026-11-14)
+
+The pieces, their numbers and how the engine lays them: `track-system.md`, "The 2050 maglev guideway", and the contract,
+"The guideway's section". Built by `art/blender/track/guideway.py`.
+
+**Every image is of the exported build**: the `.glb` files and their masks were loaded back from `C:\ttd\export\track`,
+laid as seven spans on nine pylons at a running height of 9 m on the flora review ground (pasture with bare earth round
+the feet), with the rolling stock artist's exported three-car maglev (`maglev_car_a`, `_b`, `_a_rear`) standing on it.
+Low sun, neutral colour look, the weathering preview on at each sidecar's age (0.55). Exports (beams).
+
+![Far, the game camera](guideway_01_far.jpg)
+![The joint over a pylon](guideway_03_joint.jpg)
+
+| Image | What |
+|---|---|
+| `guideway_01_far` | 150 m, the game camera: four spans, three pylons (one with ivy), the train's lead car |
+| `guideway_02_mid` | 70 m: a joint over the pylon with the tagged foot |
+| `guideway_03_joint` | 26 m, side on, low: two beams and a pylon head at a joint, the walkway side |
+| `guideway_04_foot_tag` | 13 m: the tagged foot, its pile cap and the downpipe's outlet |
+| `guideway_05_ivy` | 17 m: the ivy pylon's foot and lower shaft |
+| `guideway_06_bend_r400` | five beams bent to 400 m radius on pylons along the arc (rendered from the export, clean; the bend's geometry has not changed since) |
+
+Measured on the mesh: no vertex of any beam inside the car's envelope; the bearings' tops at z = -1.812, exactly where
+the beam's sole plates are; at 400 m radius a straight part strays at most 0.31 mm from the curve and the joint between
+two bent beams is 29.9 to 32.1 mm wide (30 mm straight).
+
+## Verdict
+
+**It reads at once as a real elevated maglev guideway carrying a real train: good, and the joint and the bend are right.
+Not yet as alive as the 1905 line.**
+
+- Right: the T beam's proportions against the car; the guidance rail plates with their rain streaks; the stator packs
+  and the cable trays; the walkway with its grating, posts and two rails; the pylon's head and flare, bearings, pour
+  joints and downpipe; the pile caps with algae, soil splash and the wet fan below the outlet. Two beams and a pylon
+  head meet without a gap from every camera, including side on, where the joint is a dark filler line.
+- The tag is painted into the collar's own vertices: a faded black tag on the concrete, with no plaque or outline. The
+  first try (a separate patch 5 mm proud) showed as a pale rectangle; fixed.
+- The deck had moss all over it (the ashlar class grows lichen on every upward face). The running surface now has its
+  own slot, weathered as a matte surface: dust, no moss. Fixed.
+
+**Not good enough yet**
+
+- **From 150 m the beams look cleaner than fifteen years.** The drain runs and the damp ends are on the web, in the
+  walkway's shadow; the deck's dust is faint. Needs heavier grime along the deck edges and below the joints.
+- **The concrete is the station's photograph:** formwork panel lines every 1.2 m and tie holes every 60 cm. That is right
+  for the cast-in-place pylon and feet, and wrong for a precast beam cast in a steel form (nearly seamless). Invisible from
+  the game camera, visible at 30 m. A seamless precast concrete image would fix it.
+- **The ivy reads as ivy from the game camera, as cut-out shapes at 15 m.** Each leaf is one smooth six-triangle shape
+  with no lobes or veins, its colour in the vertex colour only. A leaf texture would lift it.
+- There is no concrete weathering class; the concrete weathers as ashlar.
+- Each `.glb` embeds both 1024 texture sets (about 9 MB each); the engine should load the sets once (`texture_sets` in
+  the sidecars).
+- Not seen in motion or in the engine. Not rendered: the bare beam (the station artist has it in its station renders),
+  the 8 m beam at close range, a joint seen from below.

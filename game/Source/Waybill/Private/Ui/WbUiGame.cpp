@@ -281,6 +281,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	const wb::MapSnapshot& Ms = *S.map;
 	const wb::Map& Map = Ms.map;
 	WS->BuiltFor = S.map.get();
+	WS->BuiltTrackRev = Ms.track_revision; WS->BuiltMetaRev = Ms.meta_revision; WS->BuiltAt = FPlatformTime::Seconds();
 	WS->Places.Reset(); WS->StaticBoxes.Reset(); WS->Occluders.Reset();
 	WS->MapSizeM = FVector2f(Map.width() * 8.0f, Map.height() * 8.0f);
 	FWbUiModel& M = Ui->Model;
@@ -734,7 +735,19 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// the track tool's fifth option: UWbUiSubsystem::GetTool says "track", 4 while it is in hand)
 		for (FWbVmTool& T : M.Tools)
 		{
-			if (T.Id == TEXT("upgrade")) { T.Icon = TEXT("electric"); }
+			// Icons the art kit has for what the engine side named by id.
+			if (T.Id == TEXT("upgrade"))
+			{
+				T.Icon = TEXT("electric");
+				static const TCHAR* OptIcons[] = { TEXT("electric"), TEXT("fastest"), TEXT("undo") };
+				for (int32 o = 0; o < T.Options.Num() && o < 3; ++o) { T.Options[o].Icon = OptIcons[o]; }
+			}
+			if (T.Id == TEXT("land"))
+			{
+				T.Icon = TEXT("raise_land");
+				static const TCHAR* OptIcons[] = { TEXT("raise_land"), TEXT("lower_land"), TEXT("raise_land"), TEXT("lower_land") };
+				for (int32 o = 0; o < T.Options.Num() && o < 4; ++o) { T.Options[o].Icon = OptIcons[o]; }
+			}
 			if (T.Id == TEXT("track") && T.Options.Num() > 4) { T.Options.SetNum(4); }
 		}
 		M.Tools.Add(Tool(TEXT("guideway"), TEXT("8"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320));
@@ -1200,13 +1213,14 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			if (WS->OnSaleYear >= 0 && !WS->OnSaleEngines.Contains(i))
 			{
 				static const TCHAR* Needs[] = { TEXT(""), TEXT(", on wired track"), TEXT(", on high-speed track"), TEXT(", on a guideway") };
-				New.Add(FString::Printf(TEXT("%s (%d %s%s)"), *Str(Vt.name), FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()), *M.SpeedUnit, Vt.needs < 4 ? Needs[Vt.needs] : TEXT("")));
+				New.Add(FString::Printf(TEXT("%s, %d %s%s"), *Str(Vt.name), FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()), *M.SpeedUnit, Vt.needs < 4 ? Needs[Vt.needs] : TEXT("")));
 			}
 		}
 		if (New.Num() > 0)
 		{
 			M.RealNews.Kicker = FString::Printf(TEXT("New on sale \u00B7 %d"), S.year);
-			M.RealNews.Headline = (New.Num() == 1 ? TEXT("Now on sale: ") : TEXT("Now on sale: ")) + FString::Join(New, TEXT(", "));
+			// Short enough for the toast: the first one, and how many more came with it.
+			M.RealNews.Headline = New[0] + (New.Num() > 1 ? FString::Printf(TEXT(" and %d more"), New.Num() - 1) : FString());
 			M.RealNews.Picture = FString();
 			Ui->ShowNews();
 		}
@@ -1598,7 +1612,13 @@ void UWbUiSubsystem::UpdateWorld()
 	const std::shared_ptr<const wb::Snapshot> S = Sim->Snapshot();
 	if (!S || !S->map) { return; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
-	if (S->map.get() != WS->BuiltFor) { BuildPlaces(*S); }
+	// The places (labels, pick boxes, the mini-map picture) follow the map. Track, stations and names at once; the land
+	// alone (a town's new house: in a decades game every few moments) at most every five seconds.
+	if (S->map.get() != WS->BuiltFor)
+	{
+		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > 5.0;
+		if (bNow) { BuildPlaces(*S); }
+	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{
 		// A new game opens looking at its largest town. The camera's own start view and pan limits are still

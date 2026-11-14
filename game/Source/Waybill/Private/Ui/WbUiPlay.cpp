@@ -304,7 +304,8 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (!NotSold.IsEmpty())
 		{
 			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
-			RowText(D, L + 20.0f, Y, 20.0f, NotSold + TEXT(" is not on sale this year: click it in the train above to take it off."), Small, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, NotSold + TEXT(" is no longer sold."), Small, P->Warn);
+			if (Hover(FWbRect(L, Y, Inner, 20.0f))) { Tip(FWbRect(L, Y, Inner, 20.0f), FWbTip{ TEXT("Not on sale"), FString(), TEXT("Click it in the train above to take it off, and pick what is on sale instead.") }); }
 			Y += 20.0f;
 		}
 		else if (!bEngine)

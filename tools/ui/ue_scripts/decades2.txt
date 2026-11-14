@@ -161,12 +161,16 @@ xkey Hyphen
 expect year >1941
 expect age 35
 expect replace any
-xmouse @vehicle
-wait 10
-xclick
+open vehicle:first
 wait 30
 expect open vehicle
 jshot d11_train_old_replace
+xkey L
+wait 20
+xmouse win:lines 60 60
+xclick
+wait 30
+jshot d11b_line_with_age
 xkey V
 wait 30
 expect open depot
@@ -179,15 +183,21 @@ expect tool upgrade
 xkey W
 cam set 1190 664 0 52 560
 wait 40
-xdrag map:972,664 map:1416,652 170
+xdrag map:972,664 map:1416,652 170 hold
 jshot d13_upgrade_high_speed_why_not
+xrelease
+wait 20
 xkey Q
-xdrag map:972,664 map:1416,652 170
+xdrag map:972,664 map:1416,652 170 hold
 jshot d14_upgrade_wires
+xrelease
+wait 30
 tool none
 xkey Eight
 expect tool guideway
-xdrag map:980,760 map:1300,760 120
+xdrag map:980,760 map:1300,760 120 hold
 jshot d15_guideway_why_not
+xrelease
+wait 20
 tool none
 quit

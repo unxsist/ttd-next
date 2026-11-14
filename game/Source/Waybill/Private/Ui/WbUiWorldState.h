@@ -126,6 +126,8 @@ struct FWbUiWorldState
 	bool bFromRenderer = false;
 
 	const void* BuiltFor = nullptr; // the map snapshot the places were made from
+	uint32 BuiltTrackRev = 0, BuiltMetaRev = 0;
+	double BuiltAt = -100.0;
 	TArray<FWbUiPlace> Places;
 	TArray<FWbUiPickBox> StaticBoxes, TrainBoxes;
 	TArray<FWbUiOccluder> Occluders;

@@ -371,9 +371,12 @@ void FWbUi::DrawToolOptions()
 		if (!ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   Why not? "), F6, P->Warn }); Runs.Add({ ToolWhyNot, F4, P->Text }); }
 		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
 	}
+	else if (T->Id == TEXT("upgrade") && ToolOption == 2) { Runs.Add({ TEXT("a fifth of the difference comes back"), F4, P->Text2 }); }
 	else if (T->Price > 0)
 	{
-		Runs.Add({ WbFmt::Money(T->Price), F6, P->Text });
+		// The upgrade's price is the option's: wires 120 a tile, high speed 500 (wires included).
+		const int64 Price = T->Id == TEXT("upgrade") && ToolOption == 1 ? 500 : T->Price;
+		Runs.Add({ WbFmt::Money(Price), F6, P->Text });
 		Runs.Add({ TEXT(" per ") + T->Unit, F4, P->Text2 });
 	}
 	float ReadW = 0.0f;

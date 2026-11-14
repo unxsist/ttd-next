@@ -445,7 +445,7 @@ void UWbUiSubsystem::StepDrag()
 	if (F == Lead) { Input->HandleMouseButtonDownEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, NoMods)); }
 	if (F >= Lead + XDragFrames + Tail)
 	{
-		Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, NoMods));
+		if (!XDragHold) { Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, NoMods)); }   // ui: xdrag ... hold
 		XDragFrame = -1;
 	}
 }
@@ -1015,6 +1015,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		if (Place(A[1], XDragFrom) && Place(A[2], XDragTo))
 		{
 			XDragFrames = A.Num() > 3 ? FMath::Max(FCString::Atoi(*A[3]), 2) : 90;
+			XDragHold = A.Contains(TEXT("hold"));      // ui: the button stays down at the end, so the plan can be captured; then xrelease
 			XDragFrame = 0;
 			ScriptWait = XDragFrames + 12 + 16 + 6;
 		}
@@ -1045,7 +1046,9 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		FVector2f At;
 		const bool bAt = P.IsValidIndex(5);
 		if (bAt) { At = FVector2f(FCString::Atof(*P[4]), FCString::Atof(*P[5])); }
-		Ui->Open(P[0], P.IsValidIndex(1) ? P[1] : FString(), Tab, bPin, bAt ? &At : nullptr);
+		FString Key = P.IsValidIndex(1) ? P[1] : FString();
+		if (Key == TEXT("first") && Ui->Model.Vehicles.Num() > 0) { Key = Ui->Model.Vehicles[0].Id; }      // open vehicle:first
+		Ui->Open(P[0], Key, Tab, bPin, bAt ? &At : nullptr);
 	}
 	else if (C == TEXT("tool")) { Ui->SetTool(Arg == TEXT("none") ? FString() : Arg); }
 	else if (C == TEXT("news")) { Ui->ShowNews(); }

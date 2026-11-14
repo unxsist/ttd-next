@@ -48,19 +48,144 @@ RISER = (FLOOR - G) / (2 * NSTEP)
 LIFT = (6.9, 9.5, -24.8, -22.2)
 PAV = (2.9, 10.5, -38.5, -22.0, 4.4)             # the pavilions: x0, x1, y0, y1, height
 
-CONC = (0.95, 0.95, 0.95)
+CONC = (0.78, 0.78, 0.77)      # under white, so lime bloom has somewhere to go
 FLOOR_T, FLOOR_OUT = (0.84, 0.84, 0.84), (0.70, 0.69, 0.67)
 GLULAM, CLAD = (0.95, 0.78, 0.56), (0.92, 0.90, 0.86)
 PAINT, DARK, STAINLESS = (0.40, 0.41, 0.41), (0.035, 0.037, 0.040), (0.50, 0.50, 0.50)
 PV_T = (0.012, 0.016, 0.028)
 YELLOW = (0.50, 0.38, 0.08)
 RUSTY = (0.20, 0.085, 0.040)
+ZINC = (0.20, 0.21, 0.22)
+GALV = (0.42, 0.43, 0.44)
+MOSS = (0.075, 0.105, 0.022)
+SEDUM = [(0.10, 0.13, 0.05), (0.17, 0.10, 0.06), (0.07, 0.11, 0.05)]
+GRASS = [(0.20, 0.20, 0.07), (0.32, 0.27, 0.11), (0.10, 0.16, 0.05), (0.26, 0.20, 0.09)]
+STICK = [(0.50, 0.09, 0.07), (0.62, 0.50, 0.05), (0.05, 0.17, 0.42), (0.66, 0.66, 0.64), (0.04, 0.04, 0.04), (0.09, 0.38, 0.17), (0.58, 0.25, 0.50), (0.60, 0.32, 0.06)]
 LEAF = [(0.030, 0.070, 0.022), (0.045, 0.090, 0.028), (0.070, 0.110, 0.035)]
 DEAD = [(0.16, 0.10, 0.04), (0.11, 0.07, 0.03), (0.20, 0.14, 0.05)]
 
 
 def arc_z(x):
     return ZC - R_ARC + math.sqrt(R_ARC ** 2 - x * x)
+
+
+def arc_len(x):
+    return R_ARC * math.asin(x / R_ARC)
+
+
+def roof_frame(x):
+    """A frame lying on the canopy at x: local x down the roof's own slope direction (+X side up or down as it falls),
+    y along the station, z out of the roof. Origin on the ribs' top line."""
+    ph = math.atan2(-x, math.sqrt(R_ARC ** 2 - x * x))
+    return rs.frame_axes((x, 0.0, arc_z(x)), (math.cos(ph), 0.0, math.sin(ph)), (0.0, 1.0, 0.0), (-math.sin(ph), 0.0, math.cos(ph)))
+
+
+def cells_plain(g, mat, a, b, z0, z1, toward, tint, cx=0.35, cz=0.45):
+    """A wall face in cells, so stains and damp have vertices to live on."""
+    (ax, ay), (bx, by) = a, b
+    n = max(1, int(round(math.hypot(bx - ax, by - ay) / cx)))
+    m = max(1, int(round((z1 - z0) / cz)))
+    for i in range(n):
+        p0 = (ax + (bx - ax) * i / n, ay + (by - ay) * i / n)
+        p1 = (ax + (bx - ax) * (i + 1) / n, ay + (by - ay) * (i + 1) / n)
+        for j in range(m):
+            za, zb = z0 + (z1 - z0) * j / m, z0 + (z1 - z0) * (j + 1) / m
+            g.poly(mat, [(p0[0], p0[1], za), (p1[0], p1[1], za), (p1[0], p1[1], zb), (p0[0], p0[1], zb)], toward, tint)
+
+
+def grass(g, c, h, n=14, tint=(0.2, 0.2, 0.07)):
+    """A clump of ornamental grass: long blades arching out from one crown (slot foliage_weeds, alpha = sway)."""
+    V, F, A = [], [], []
+    for _ in range(n):
+        a = g.rng.uniform(0, 2 * math.pi)
+        hh = h * g.rng.uniform(0.6, 1.1)
+        lean = g.rng.uniform(0.15, 0.65) * hh
+        w = g.rng.uniform(0.006, 0.013)
+        bx, by = c[0] + g.rng.uniform(-0.05, 0.05), c[1] + g.rng.uniform(-0.05, 0.05)
+        dx, dy = math.cos(a), math.sin(a)
+        px, py = -dy * w, dx * w
+        p1 = (bx + dx * lean * 0.35, by + dy * lean * 0.35, c[2] + hh * 0.62)
+        p2 = (bx + dx * lean, by + dy * lean, c[2] + hh * (1.0 - 0.3 * lean / hh))
+        i0 = len(V)
+        V += [(bx - px, by - py, c[2] - 0.02), (bx + px, by + py, c[2] - 0.02), (p1[0] + px * 0.8, p1[1] + py * 0.8, p1[2]), (p1[0] - px * 0.8, p1[1] - py * 0.8, p1[2]), p2]
+        F += [(i0, i0 + 1, i0 + 2, i0 + 3), (i0 + 3, i0 + 2, i0 + 4)]
+        A += [(0.0, 0.0, 0.5, 0.5), (0.5, 0.5, 1.0)]
+    g.add("foliage_weeds", V, F, g.jit(tint, 0.2, 0.1), alpha=A)
+
+
+def tree(g, c, h=3.2):
+    """A small multi-stemmed tree for a planter: three stems, boughs, leaves at their ends."""
+    bark = (0.10, 0.085, 0.07)
+    c = np.asarray(c, float)
+    tips = []
+    for k in range(3):
+        a = 2.1 * k + g.rng.uniform(-0.3, 0.3)
+        top = c + np.array((math.cos(a) * 0.5, math.sin(a) * 0.5, h * g.rng.uniform(0.6, 0.75)))
+        tube(g, "m_timber", c + np.array((math.cos(a) * 0.06, math.sin(a) * 0.06, 0.0)), top, 0.032, bark, 6)
+        for _ in range(4):
+            t = g.rng.uniform(0.45, 1.0)
+            base = c + (top - c) * t
+            aa = g.rng.uniform(0, 2 * math.pi)
+            tip = base + np.array((math.cos(aa) * g.rng.uniform(0.4, 0.9), math.sin(aa) * g.rng.uniform(0.4, 0.9), g.rng.uniform(0.35, 0.95)))
+            tube(g, "m_timber", base, tip, 0.013, bark, 5)
+            tips.append(tip)
+        tips.append(top)
+    for tip in tips:
+        shrub(g, tip - np.array((0.0, 0.0, 0.18)), g.rng.uniform(0.38, 0.55), g.rng.uniform(0.35, 0.5), n=54, cols=[(0.05, 0.10, 0.03), (0.08, 0.14, 0.04), (0.11, 0.16, 0.05)])
+
+
+def cup(g, x, y, z):
+    """A paper cup somebody left."""
+    g.lathe("m_cloth", [(0.0, 0.0), (0.030, 0.0), (0.041, 0.105), (0.0, 0.105)], 8, center=(x, y, z), tint=g.jit((0.58, 0.56, 0.50), 0.1))
+    g.lathe("m_cloth", [(0.043, 0.104), (0.043, 0.116), (0.0, 0.120)], 8, center=(x, y, z), tint=(0.10, 0.07, 0.05))
+
+
+def sticker(g, p, n, col=None, size=None):
+    """A sticker on a post, a pane or a door: a small faded patch of colour, 2 mm proud. n is +-x or +-y."""
+    n = np.asarray(n, float)
+    e1 = np.array((0.0, 1.0, 0.0)) if abs(n[0]) > 0.5 else np.array((1.0, 0.0, 0.0))
+    e2 = np.array((0.0, 0.0, 1.0))
+    a = g.rng.uniform(-0.35, 0.35)
+    e1, e2 = e1 * math.cos(a) + e2 * math.sin(a), -e1 * math.sin(a) + e2 * math.cos(a)
+    w, h = (size or (g.rng.uniform(0.035, 0.07), g.rng.uniform(0.03, 0.06)))
+    c = np.asarray(p, float) + n * 0.002
+    g.poly("m_paint", [tuple(c - e1 * w - e2 * h), tuple(c + e1 * w - e2 * h), tuple(c + e1 * w + e2 * h), tuple(c - e1 * w + e2 * h)], tuple(n),
+           g.jit(col or g.rng.choice(STICK), 0.2))
+
+
+def spikes(g, a, b, z):
+    """A strip of pigeon spikes along a ledge from a to b (plan points)."""
+    (ax, ay), (bx, by) = a, b
+    L = math.hypot(bx - ax, by - ay)
+    dx, dy = (bx - ax) / L, (by - ay) / L
+    g.box(ST, (min(ax, bx) - 0.012 * abs(dy), min(ay, by) - 0.012 * abs(dx), z), (max(ax, bx) + 0.012 * abs(dy), max(ay, by) + 0.012 * abs(dx), z + 0.006), tint=GALV, grow=False)
+    n = int(L / 0.055)
+    for i in range(n):
+        t = (i + 0.5) / n
+        x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+        lean = (-0.03, 0.0, 0.03)[i % 3]
+        tube(g, ST, (x, y, z + 0.004), (x - dy * lean, y + dx * lean, z + 0.105), 0.0016, GALV, 3)
+
+
+def poster(g, x, y, z, n, w=1.2, h=1.75, torn=False):
+    """A poster case facing n (+-x): a dark frame, and inside it a faded sheet of colour blocks and bars. No words."""
+    n = np.asarray(n, float)
+    xa, xb = sorted((x, x - n[0] * 0.06))
+    g.box(ST, (xa, y - w / 2, z), (xb, y + w / 2, z + h), ch=0.008, tint=DARK)
+    xf = x + n[0] * 0.003
+    bg = g.jit(g.rng.choice(((0.42, 0.40, 0.34), (0.20, 0.30, 0.38), (0.45, 0.30, 0.16), (0.30, 0.36, 0.24))), 0.15)
+    ya, yb, za, zb = y - w / 2 + 0.05, y + w / 2 - 0.05, z + 0.05, z + h - 0.05
+    if torn:                                                 # its lower corner has come away
+        g.poly("m_paint", [(xf, ya, za), (xf, yb - 0.45, za), (xf, yb, za + 0.5), (xf, yb, zb), (xf, ya, zb)], tuple(n), bg)
+        g.poly("m_paint", [(xf, yb - 0.45, za), (xf + n[0] * 0.10, yb - 0.12, za + 0.10), (xf, yb, za + 0.5)], tuple(n), tuple(c * 1.25 for c in bg))
+    else:
+        g.poly("m_paint", [(xf, ya, za), (xf, yb, za), (xf, yb, zb), (xf, ya, zb)], tuple(n), bg)
+    x2 = xf + n[0] * 0.002
+    c2 = g.jit(g.rng.choice(STICK), 0.2)
+    g.poly("m_paint", [(x2, ya + 0.12, zb - 0.85), (x2, yb - 0.12, zb - 0.85), (x2, yb - 0.12, zb - 0.15), (x2, ya + 0.12, zb - 0.15)], tuple(n), tuple(c * 0.8 + 0.08 for c in c2))
+    for r in range(3):
+        g.poly("m_paint", [(x2, ya + 0.12, zb - 1.02 - 0.11 * r), (x2, ya + 0.12 + g.rng.uniform(0.4, 0.9), zb - 1.02 - 0.11 * r),
+                           (x2, ya + 0.12 + g.rng.uniform(0.4, 0.9), zb - 0.97 - 0.11 * r), (x2, ya + 0.12, zb - 0.97 - 0.11 * r)], tuple(n), (0.10, 0.10, 0.10))
 
 
 def tube(g, mat, p0, p1, r, tint, seg=8):
@@ -212,13 +337,38 @@ def platform(g, sx):
             ca, cb = X(STRUCT + 0.10, BACK + 0.15)
             g.box(C, (ca, y - 0.70, FLOOR - 2.30), (cb, y + 0.70, FLOOR - 1.39), ch=0.05, tint=CONC)
             pa, pb = X(3.90, 4.80)
-            n = 14
-            for i in range(n):                                                                   # in lifts, so the foot can go green
-                g.box(C, (pa, y - 0.95, G - 0.2 + (FLOOR - 2.29 - G + 0.2) * i / n), (pb, y + 0.95, G - 0.2 + (FLOOR - 2.29 - G + 0.2) * (i + 1) / n), tint=CONC,
-                      skip=("-z",) if i else ())
+            zc0, zc1 = G - 0.2, FLOOR - 2.29
+            for (a_, b_, n_) in (((pa, y - 0.95), (pb, y - 0.95), (0, -1, 0)), ((pb, y - 0.95), (pb, y + 0.95), (1, 0, 0)),
+                                 ((pb, y + 0.95), (pa, y + 0.95), (0, 1, 0)), ((pa, y + 0.95), (pa, y - 0.95), (-1, 0, 0))):     # in cells: damp, lime and rust need vertices
+                cells_plain(g, C, a_, b_, zc0, zc1, n_, CONC, cx=0.32, cz=0.72)
+            xo = sx * 4.80                                                                       # the bearing under the crosshead: a steel shoe, four bolts, rust below it
+            for xx in (sx * 3.90, sx * 4.80):
+                ba, bb = sorted((xx - 0.012, xx + 0.012))
+                g.box("m_iron", (ba - 0.006, y - 0.32, zc1 - 0.26), (bb + 0.006, y + 0.32, zc1 - 0.02), tint=g.jit(RUSTY, 0.2))
+                for (dy, dz) in ((-0.24, -0.20), (0.24, -0.20), (-0.24, -0.07), (0.24, -0.07)):
+                    g.box("m_iron", (ba - 0.03, y + dy - 0.022, zc1 + dz - 0.022), (bb + 0.03, y + dy + 0.022, zc1 + dz + 0.022), tint=(0.10, 0.05, 0.03))
+                g._stains.append((xx, y + g.rng.uniform(-0.2, 0.2), zc1 - 0.26, g.rng.uniform(0.12, 0.22), g.rng.uniform(1.2, 2.8), (0.70, 0.44, 0.26), 0.85))
+            for _ in range(2):                                                                   # lime bloom below the joint
+                yy = y + g.rng.uniform(-0.8, 0.8)
+                g._stains.append((xo, yy, zc1, g.rng.uniform(0.10, 0.22), g.rng.uniform(0.6, 1.6), (1.26, 1.25, 1.22), 0.9))
+                g._stains.append((xo - sx * 0.45, y + (0.95 if g.rng.random() < 0.5 else -0.95), zc1, g.rng.uniform(0.10, 0.2), g.rng.uniform(0.5, 1.4), (1.26, 1.25, 1.22), 0.85))
         for sy in (-1, 1):                                                                       # end walls
             ya, yb = sorted((sy * (PY - 0.12), sy * PY))
             g.box(C, (xa, ya, FLOOR), (xb, yb, FLOOR + 1.15), ch=0.01, tint=CONC)
+        # the deck's outer edge as the town sees it, in cells: lime bloom at the joints, rust below every fixing, drips
+        xf = sx * (BACK + 0.006)
+        cells_plain(g, C, (xf, -PY), (xf, PY), FLOOR - 0.34, FLOOR - 0.002, (sx, 0, 0), CONC, cx=0.30, cz=0.34)
+        xg = sx * (BACK - 0.144)
+        cells_plain(g, C, (xg, -PY), (xg, PY), FLOOR - 1.40, FLOOR - 0.34, (sx, 0, 0), CONC, cx=0.30, cz=0.36)
+        for yr in RIBS:                                                                          # under each strut's base plate
+            g._stains.append((xf, yr + g.rng.uniform(-0.1, 0.1), FLOOR - 0.02, g.rng.uniform(0.10, 0.2), g.rng.uniform(0.5, 1.3), (0.66, 0.42, 0.25), 0.85))
+        yy = -PY + g.rng.uniform(1.0, 3.0)
+        while yy < PY - 1.0:                                                                     # joints that weep lime; drips that have left the edge dark
+            if g.rng.random() < 0.6:
+                g._stains.append((xf, yy, FLOOR - 0.34, g.rng.uniform(0.08, 0.2), g.rng.uniform(0.4, 1.05), (1.27, 1.26, 1.23), 0.9))
+            else:
+                g._stains.append((xf, yy, FLOOR - 0.02, g.rng.uniform(0.12, 0.3), g.rng.uniform(0.5, 1.3), (0.55, 0.56, 0.52), 0.8))
+            yy += g.rng.uniform(1.4, 4.2)
     with g.group("screens"):
         xs = sx * (EDGE + 0.16)
         gates = [(d - 0.95, d + 0.95) for d in DOORS]
@@ -280,23 +430,80 @@ def platform(g, sx):
         ya, yb = -PY + 0.3, PY - 0.3
         fx = sorted((sx * (EDGE + 0.9), sx * (BACK - 0.2)))
         corners = [(sx * (BACK - 0.35), y) for y in (-44.2, -38.0, -27.0, -8.5, 9.5, 26.0, 44.2)] + [(sx * (EDGE + 0.35), d + 1.2) for d in DOORS[::2]]
-        leaves(g, fx[0], ya, fx[1], yb, FLOOR, 150, cluster=corners)
+        leaves(g, fx[0], ya, fx[1], yb, FLOOR, 300, cluster=corners, size=0.065)
+        side = "r" if sx > 0 else "l"
+        xs = sx * (EDGE + 0.16)
+        # posters on the back screen, one of them coming away
+        for k, y in enumerate((-30.5, 4.5, 18.5, 31.5)):
+            poster(g, sx * (BACK - 0.20), y, FLOOR + 0.36, (-sx, 0, 0), torn=(k == 2 and sx > 0) or (k == 0 and sx < 0))
+        # stickers where hands reach: gate posts, screen posts, panes by the gates, the displays' backs
+        for d in DOORS:
+            for _ in range(g.rng.randrange(2, 6)):
+                yy = d + g.rng.choice((-0.95, 0.95))
+                sticker(g, (xs + sx * 0.062, yy + g.rng.uniform(-0.04, 0.04), FLOOR + g.rng.uniform(0.9, 1.75)), (sx, 0, 0))
+            for _ in range(g.rng.randrange(1, 4)):
+                sticker(g, (xs + sx * 0.004, d + g.rng.choice((-1, 1)) * g.rng.uniform(1.1, 2.0), FLOOR + g.rng.uniform(0.7, 1.4)), (sx, 0, 0))
+        for y in (-14.0, 14.0):
+            for _ in range(5):
+                sticker(g, (sx * (BACK - 0.42) + sx * 0.072, y + g.rng.uniform(-0.5, 0.5), FLOOR + g.rng.uniform(0.6, 1.9)), (sx, 0, 0))
+            spikes(g, (sx * (BACK - 0.42), y - 0.58), (sx * (BACK - 0.42), y + 0.58), FLOOR + 2.352)
+        # the scuff line bags and shoes have drawn along the glass at knee height
+        yy = -PY + 0.5
+        while yy < PY - 1.0:
+            ln = g.rng.uniform(0.12, 0.75)
+            z = FLOOR + g.rng.uniform(0.26, 0.66)
+            hgt = g.rng.uniform(0.006, 0.02)
+            near = min(abs(yy - d) for d in DOORS)
+            if g.rng.random() < (0.9 if near < 3.0 else 0.45):
+                xq = xs + sx * 0.006
+                g.poly("m_paint", [(xq, yy, z), (xq, yy + ln, z + g.rng.uniform(-0.015, 0.015)), (xq, yy + ln, z + hgt), (xq, yy, z + hgt)], (sx, 0, 0), g.jit((0.20, 0.19, 0.18), 0.3))
+            yy += g.rng.uniform(0.3, 1.1)
+        # what was left behind: a cup on a bench, another by a bin, a paper folded on a seat
+        bx = sx * (BACK - 0.62)
+        cup(g, bx + 0.05, 11.0 + 0.7, FLOOR + 0.464)
+        cup(g, sx * (BACK - 0.50) + 0.28, 36.0 + 1.75, FLOOR + 0.004)
+        g.box("m_cloth", (bx - 0.14, -34.0 - 0.6, FLOOR + 0.462), (bx + 0.14, -34.0 - 0.22, FLOOR + 0.475), tint=(0.50, 0.49, 0.45), grow=False)
+        for r in range(4):
+            g.box("m_paint", (bx - 0.11, -34.0 - 0.56 + 0.08 * r, FLOOR + 0.4752), (bx + 0.11 - 0.05 * (r % 2), -34.0 - 0.53 + 0.08 * r, FLOOR + 0.4758), tint=(0.12, 0.12, 0.12), grow=False)
+        g.anchor(f"bench_{side}", (bx, 11.0, FLOOR))
 
 
 # ---------------------------------------------------------------- the canopy
 
 def canopy(g):
     with g.group("canopy"):
-        nseg = 16
+        nseg = 12
         xs = [-SPAN + 2 * SPAN * i / nseg for i in range(nseg + 1)]
-        for y in RIBS:                                                                           # glulam ribs
-            t = g.jit(GLULAM, 0.07)
+        nlam, D = 12, 0.72
+        for y in RIBS:
+            # glulam: sixteen lamellae glued up along the curve, each its own tone, its boards finger-jointed end to end;
+            # every lamella is laid on one photographed board with the grain along the rib
+            lam = []
+            for _ in range(nlam):
+                base = g.jit(GLULAM, 0.11, 0.03) if g.rng.random() > 0.16 else g.jit((0.78, 0.56, 0.36), 0.08)
+                cuts = sorted(g.rng.sample(range(1, nseg), 3))
+                tones = [tuple(c * (1 + g.rng.uniform(-0.08, 0.08)) for c in base) for _ in range(4)]
+                lam.append([tones[sum(1 for c_ in cuts if i >= c_)] for i in range(nseg)])
+            uo = g.rng.randrange(11)
             for i in range(nseg):
                 x0, x1 = xs[i], xs[i + 1]
-                v = [(x0, y - 0.11, arc_z(x0) - 0.72), (x1, y - 0.11, arc_z(x1) - 0.72), (x1, y + 0.11, arc_z(x1) - 0.72), (x0, y + 0.11, arc_z(x0) - 0.72),
-                     (x0, y - 0.11, arc_z(x0)), (x1, y - 0.11, arc_z(x1)), (x1, y + 0.11, arc_z(x1)), (x0, y + 0.11, arc_z(x0))]
-                fs = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6)] + ([(0, 4, 7, 3)] if i == 0 else []) + ([(1, 2, 6, 5)] if i == nseg - 1 else [])
-                g.convex(TB, v, fs, t)
+                v0, v1 = arc_len(x0) / 1.8, arc_len(x1) / 1.8
+                for l in range(nlam):
+                    d0, d1 = D * (1 - l / nlam), D * (1 - (l + 1) / nlam)
+                    u0 = ((uo + l) % 11) / 11.0 + 0.026
+                    u1 = u0 + 0.040
+                    pts = [(x0, y - 0.11, arc_z(x0) - d0), (x1, y - 0.11, arc_z(x1) - d0), (x1, y - 0.11, arc_z(x1) - d1), (x0, y - 0.11, arc_z(x0) - d1)]
+                    uv = [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]
+                    g.add(TB, pts, [(0, 1, 2, 3)], lam[l][i], uv=[uv])
+                    pts = [(x, y + 0.11, z) for (x, _, z) in pts]
+                    g.add(TB, pts, [(3, 2, 1, 0)], lam[l][i], uv=[uv[::-1]])
+                g.poly(TB, [(x0, y - 0.11, arc_z(x0) - D), (x1, y - 0.11, arc_z(x1) - D), (x1, y + 0.11, arc_z(x1) - D), (x0, y + 0.11, arc_z(x0) - D)], (0, 0, -1), lam[0][i])
+                g.poly(TB, [(x0, y - 0.11, arc_z(x0)), (x1, y - 0.11, arc_z(x1)), (x1, y + 0.11, arc_z(x1)), (x0, y + 0.11, arc_z(x0))], (0, 0, 1), lam[-1][i])
+            for xe, i in ((-SPAN, 0), (SPAN, nseg - 1)):                                         # end grain: darker, each lamella showing
+                for l in range(nlam):
+                    d0, d1 = D * (1 - l / nlam), D * (1 - (l + 1) / nlam)
+                    g.poly(TB, [(xe, y - 0.11, arc_z(xe) - d0), (xe, y + 0.11, arc_z(xe) - d0), (xe, y + 0.11, arc_z(xe) - d1), (xe, y - 0.11, arc_z(xe) - d1)],
+                           (1 if xe > 0 else -1, 0, 0), tuple(c * g.rng.uniform(0.45, 0.62) for c in lam[l][i]))
             g._iron = True
             for sx in (-1, 1):                                                                   # steel struts from the platform
                 base = (sx * 6.10, y, FLOOR)
@@ -318,29 +525,97 @@ def canopy(g):
             frames.append((np.array((x, 0.0, arc_z(x))), np.array(nrm)))
             with g.at(M=rs.frame_axes((x, 0.0, arc_z(x)), t, (0.0, 1.0, 0.0), nrm)):
                 g.box(TB, (-0.07, -CAN_Y, 0.0), (0.07, CAN_Y, 0.24), tint=g.jit(GLULAM, 0.07))
-                g.box(ST, (-0.045, -CAN_Y, 0.275), (0.045, CAN_Y, 0.30), tint=g.jit(STAINLESS, 0.1))
+                g.box(ST, (-0.06, -CAN_Y, 0.275), (0.06, CAN_Y, 0.305), tint=g.jit((0.56, 0.57, 0.58), 0.12))
                 if j in (3, 9):                                                                  # LED lines over the platforms; one length has failed
                     for k in range(19):
                         ya = -CAN_Y + 1.0 + 4.0 * k
                         g.box("emit_led", (-0.03, ya, -0.035), (0.03, ya + 3.6, -0.008), tint=(1.0, 1.0, 1.0) if not (j == 9 and k == 6) else (0.04, 0.04, 0.04), grow=False)
         ny = int(2 * CAN_Y / 2.0)
-        for j in range(npur - 1):                                                                # photovoltaic glass, clear glass over the track
+        # fifteen years of modules: the first fit; five runs re-fitted with newer, bluer ones; a scatter gone hazy and brown
+        refit = [(g.rng.randrange(0, npur - 1), g.rng.randrange(2, ny - 8), g.rng.randrange(3, 8)) for _ in range(5)]
+        strips = []
+        for j in range(npur - 1):
             a = frames[j][0] + frames[j][1] * 0.268
             b = frames[j + 1][0] + frames[j + 1][1] * 0.268
             xm = (px[j] + px[j + 1]) / 2
+            strips.append((a, b, xm))
             for k in range(ny):
                 y0, y1 = -CAN_Y + 2.0 * k + 0.02, -CAN_Y + 2.0 * (k + 1) - 0.02
-                pts = [(a[0] + 0.05, y0, a[2]), (b[0] - 0.05, y0, b[2]), (b[0] - 0.05, y1, b[2]), (a[0] + 0.05, y1, a[2])]
+                pts = [(a[0] + 0.07, y0, a[2]), (b[0] - 0.07, y0, b[2]), (b[0] - 0.07, y1, b[2]), (a[0] + 0.07, y1, a[2])]
                 if abs(xm) < 1.5:
                     pane(g, pts, (0, 0, 1))
+                    continue
+                r = g.rng.random()
+                if any(j == rj and rk <= k < rk + rn for rj, rk, rn in refit):
+                    t = g.jit((0.010, 0.024, 0.055), 0.10)
+                elif r < 0.08:
+                    t = g.jit((0.046, 0.040, 0.032), 0.2)
                 else:
-                    r = g.rng.random()
-                    pane(g, pts, (0, 0, 1), PV, g.jit(PV_T if r > 0.03 else (0.030, 0.034, 0.045), 0.25, 0.06))       # one in thirty replaced by a newer, bluer module
-        g._iron = True
-        for sx in (-1, 1):                                                                       # gutters
-            xa, xb = sorted((sx * 8.22, sx * 8.52))
-            g.box("m_paint", (xa, -CAN_Y, arc_z(8.4) - 0.20), (xb, CAN_Y, arc_z(8.4) - 0.04), tint=PAINT)
-        g._iron = False
+                    t = g.jit(PV_T, 0.32, 0.08)
+                pane(g, pts, (0, 0, 1), PV, t)
+            for yr in RIBS:                                                                      # a cover strip over every rib: the roof reads in bays of 8 m
+                g.poly(ST, [(a[0], yr - 0.07, a[2] + 0.035), (b[0], yr - 0.07, b[2] + 0.035), (b[0], yr + 0.07, b[2] + 0.035), (a[0], yr + 0.07, a[2] + 0.035)], (0, 0, 1),
+                       g.jit((0.56, 0.57, 0.58), 0.12))
+
+        def on_roof(j, t, y, lift=0.012):
+            a, b, _ = strips[j]
+            return a + (b - a) * t + np.array((0.0, y, lift)), (b - a) / np.linalg.norm(b - a)
+
+        # bird lime: under the walkway's rail and along the eaves, each splash with its run down the slope
+        for _ in range(110):
+            j = g.rng.choice((7, 7, 7, 8, 8, 0, 11, 3, 9))
+            c, e1 = on_roof(j, g.rng.random(), g.rng.uniform(-CAN_Y + 0.5, CAN_Y - 0.5))
+            down = e1 if c[0] > 0 else -e1
+            r = g.rng.uniform(0.035, 0.11)
+            ring = [tuple(c + e1 * math.cos(q) * r * g.rng.uniform(0.6, 1.2) + np.array((0.0, math.sin(q) * r * g.rng.uniform(0.6, 1.2), 0.0))) for q in np.linspace(0, 2 * math.pi, 7)[:-1]]
+            g.poly("m_paint", ring, (0, 0, 1), g.jit((0.50, 0.50, 0.46), 0.15))
+            ln = g.rng.uniform(0.08, 0.45)
+            g.poly("m_paint", [tuple(c + np.array((0.0, -0.012, 0.0))), tuple(c + np.array((0.0, 0.012, 0.0))), tuple(c + down * ln + np.array((0.0, 0.006, 0.0))),
+                               tuple(c + down * ln - np.array((0.0, 0.006, 0.0)))], (0, 0, 1), g.jit((0.44, 0.44, 0.40), 0.15))
+        # where water stands at a sagged joint: moss, and the modules round it gone green
+        for (j, yc) in ((0, 13.0), (11, -22.0), (10, 30.0)):
+            for _ in range(16):
+                c, e1 = on_roof(j, g.rng.uniform(0.05, 0.5) if j == 0 else g.rng.uniform(0.5, 0.95), yc + g.rng.gauss(0, 0.9), lift=0.0)
+                g.lathe("foliage_weeds", [(g.rng.uniform(0.05, 0.14), 0.0), (0.05, 0.02), (0.0, g.rng.uniform(0.025, 0.05))], 7, center=tuple(c), tint=g.jit(MOSS, 0.25))
+        # eaves: a zinc fascia and an open gutter each side, leaves and moss lying in them; arched fascias close the two ends
+        zg = arc_z(8.4)
+        for sx in (-1, 1):
+            for (ua, ub, za, zb) in ((8.52, 8.58, zg - 0.44, zg + 0.20), (8.20, 8.52, zg - 0.24, zg - 0.20), (8.17, 8.20, zg - 0.24, zg - 0.06)):
+                xa, xb = sorted((sx * ua, sx * ub))
+                for k in range(19):                                                              # in 4 m lengths, each weathered a little differently
+                    ya = -CAN_Y + 4.0 * k
+                    g.box(ST, (xa, ya + 0.004, za), (xb, ya + 3.996, zb), tint=g.jit(ZINC, 0.12))
+            xa, xb = sorted((sx * 8.22, sx * 8.50))
+            spots = [(sx * 8.36, y) for y in (-33.0, -19.5, -4.0, 6.5, 21.0, 30.0)]
+            leaves(g, xa, -CAN_Y + 0.2, xb, CAN_Y - 0.2, zg - 0.20, 170, cluster=spots, size=0.045)
+            for _ in range(12):
+                g.lathe("foliage_weeds", [(g.rng.uniform(0.06, 0.12), 0.0), (0.05, 0.025), (0.0, g.rng.uniform(0.03, 0.06))], 7,
+                        center=(sx * g.rng.uniform(8.26, 8.46), g.rng.choice((-33.0, -4.0, 21.0)) + g.rng.gauss(0, 1.2), zg - 0.198), tint=g.jit(MOSS, 0.25))
+        for sy in (-1, 1):
+            yf = sy * (CAN_Y + 0.04)
+            for i in range(nseg):
+                x0, x1 = xs[i], xs[i + 1]
+                v = [(x0, yf - 0.03, arc_z(x0) - 0.50), (x1, yf - 0.03, arc_z(x1) - 0.50), (x1, yf + 0.03, arc_z(x1) - 0.50), (x0, yf + 0.03, arc_z(x0) - 0.50),
+                     (x0, yf - 0.03, arc_z(x0) + 0.36), (x1, yf - 0.03, arc_z(x1) + 0.36), (x1, yf + 0.03, arc_z(x1) + 0.36), (x0, yf + 0.03, arc_z(x0) + 0.36)]
+                g.convex(ST, v, [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (0, 4, 7, 3), (1, 2, 6, 5)], g.jit(ZINC, 0.12))
+        # the maintenance walkway along the ridge: galvanised grating in 2 m lengths, a guard rail on its outer side, a ladder to it at the north end
+        with g.at(M=roof_frame(2.03)):
+            for k in range(37):
+                ya = -37.0 + 2.0 * k
+                g.box(ST, (-0.31, ya + 0.01, 0.40), (0.31, ya + 1.99, 0.43), tint=g.jit(GALV, 0.14))
+                for xx in (-0.29, 0.29):
+                    g.box(ST, (xx - 0.02, ya + 0.01, 0.30), (xx + 0.02, ya + 1.99, 0.40), tint=g.jit(GALV, 0.14))
+                g.box(ST, (0.29, ya - 0.02, 0.43), (0.33, ya + 0.02, 1.53), tint=GALV)
+            g.box(ST, (0.29, 37.0 - 0.02, 0.43), (0.33, 37.0 + 0.02, 1.53), tint=GALV)
+            for z in (0.98, 1.53):
+                tube(g, ST, (0.31, -37.0, z), (0.31, 37.0, z), 0.021, GALV, 6)
+        for k, xr in enumerate(np.linspace(2.5, 8.3, 16)):                                        # a roof ladder from the east eave up to it
+            c = np.array((xr, 36.4, arc_z(xr) + 0.34))
+            tube(g, ST, c - np.array((0.0, 0.22, 0.0)), c + np.array((0.0, 0.22, 0.0)), 0.014, GALV, 5)
+        for dy in (-0.22, 0.22):
+            pts_ = [np.array((xr, 36.4 + dy, arc_z(xr) + 0.34)) for xr in np.linspace(2.5, 8.3, 9)]
+            for q0, q1 in zip(pts_[:-1], pts_[1:]):
+                tube(g, ST, q0, q1, 0.018, GALV, 5)
 
 
 # ---------------------------------------------------------------- stairs and lifts
@@ -387,6 +662,31 @@ def stair(g, sx):
         tube(g, ST, (xo, yt, FLOOR + 1.12), (xo, yt + 2.42, FLOOR + 1.12), 0.022, STAINLESS, 6)
         tube(g, ST, (xa + 0.05, yt + 2.42, FLOOR + 1.12), (xb - 0.05, yt + 2.42, FLOOR + 1.12), 0.022, STAINLESS, 6)
         leaves(g, xa + 0.2, ST_FOOT - 1.5, xb - 0.2, ST_FOOT + 1.0, G + 0.04, 26)
+    with g.group("stair_canopy"):
+        # a glass roof of its own on steel posts, following the flights from a porch at the foot to the head landing
+        HR = 2.85
+        yl0 = ST_FOOT + NSTEP * TREAD
+        keys = [(ST_FOOT - 1.5, G), (ST_FOOT + 0.3, G)]
+        keys += [(ST_FOOT + NSTEP * TREAD * t, G + NSTEP * RISER * t) for t in (0.34, 0.67, 1.0)]
+        keys += [(yl0 + 2.0, G + NSTEP * RISER)]
+        keys += [(yl0 + 2.0 + NSTEP * TREAD * t, G + NSTEP * RISER * (1 + t)) for t in (0.34, 0.67, 1.0)]
+        keys += [(yl0 + 2.0 + NSTEP * TREAD + 2.45, FLOOR)]
+        ra, rb = xa - 0.12, xb + 0.28
+        g._iron = True
+        for i, (yk, zk) in enumerate(keys):
+            for xx in (xa + 0.035, xb - 0.035):
+                g.box("m_paint", (xx - 0.045, yk - 0.045, zk + (0.0 if i < 2 else 1.02)), (xx + 0.045, yk + 0.045, zk + HR), tint=PAINT)
+            tube(g, "m_paint", (ra, yk, zk + HR), (rb, yk, zk + HR), 0.04, PAINT, 6)
+        for (y0, z0), (y1, z1) in zip(keys[:-1], keys[1:]):
+            for xx in (ra, rb):
+                tube(g, "m_paint", (xx, y0, z0 + HR), (xx, y1, z1 + HR), 0.04, PAINT, 6)
+        g._iron = False
+        for (y0, z0), (y1, z1) in zip(keys[:-1], keys[1:]):
+            pane(g, [(ra + 0.05, y0 + 0.04, z0 + HR + 0.05), (rb - 0.05, y0 + 0.04, z0 + HR + 0.05), (rb - 0.05, y1 - 0.04, z1 + HR + 0.05), (ra + 0.05, y1 - 0.04, z1 + HR + 0.05)], (0, 0, 1))
+        xo = xb - 0.035 if sx > 0 else xa + 0.035                                                # leaves on its glass, a sticker or two on its posts
+        leaves(g, ra + 0.2, ST_FOOT - 1.3, rb - 0.2, ST_FOOT + 0.2, G + HR + 0.05, 30, size=0.045)
+        for _ in range(4):
+            sticker(g, (xo - sx * 0.0, ST_FOOT - 1.5 - 0.047, G + g.rng.uniform(1.0, 1.7)), (0, -1, 0))
     g.anchor(f"stair_foot_{'r' if sx > 0 else 'l'}", (sx * (ST_X0 + ST_X1) / 2, ST_FOOT - 0.3, G))
 
 
@@ -459,12 +759,43 @@ def pavilion(g, sx, cafe):
                     continue
                 F.append((i * (ny_ + 1) + j, (i + 1) * (ny_ + 1) + j, (i + 1) * (ny_ + 1) + j + 1, i * (ny_ + 1) + j + 1))
         g.add("foliage_roofgarden", V, F, (0.92, 0.92, 0.88), smooth=True)
-        for _ in range(26):
-            px, py = g.rng.uniform(ra + 0.5, rb - 0.5), g.rng.uniform(y0 - 1.2, y1)
-            if lx[0] - 0.6 < px < lx[1] + 0.6 and LIFT[2] - 0.6 < py < LIFT[3] + 0.6:
-                continue
-            shrub(g, (px, py, zt + 0.15), g.rng.uniform(0.25, 0.5), g.rng.uniform(0.18, 0.4), n=50,
-                  flowers=g.rng.choice(((0.75, 0.60, 0.06), (0.80, 0.78, 0.70), (0.45, 0.16, 0.42), (0.70, 0.22, 0.16))))
+        def free(px, py, m=0.6):
+            return not (lx[0] - m < px < lx[1] + m and LIFT[2] - m < py < LIFT[3] + m)
+
+        zr = zt + 0.17
+        ga, gb, ya_, yb_ = ra + 0.06, rb - 0.06, y0 - 1.62, y1 + 0.38
+        for (a_, b_) in (((ga, ya_), (gb, ya_ + 0.45)), ((ga, yb_ - 0.45), (gb, yb_)), ((ga, ya_), (ga + 0.45, yb_)), ((gb - 0.45, ya_), (gb, yb_))):     # a gravel margin
+            g.box("m_gravel", (a_[0], a_[1], zt + 0.10), (b_[0], b_[1], zr + 0.025), tint=(0.78, 0.77, 0.75), skip=("-z",))
+        # sedum in mats, some in flower; ornamental grasses in three drifts; a small tree in a planter; the gardener's can and stepping slabs
+        for _ in range(52):
+            px, py = g.rng.uniform(ga + 0.6, gb - 0.6), g.rng.uniform(ya_ + 0.6, yb_ - 0.6)
+            if free(px, py):
+                shrub(g, (px, py, zr), g.rng.uniform(0.20, 0.48), g.rng.uniform(0.05, 0.11), n=24, cols=SEDUM,
+                      flowers=g.rng.choice(((0.62, 0.24, 0.34), (0.72, 0.58, 0.08), None, None)))
+        outer = sx * (x1 - 1.9)
+        drifts = [(outer, y0 + 2.0), (outer + sx * 0.6, y0 + 9.5), (sx * (x0 + 4.4), y1 - 1.5)]
+        for _ in range(46):
+            cx, cy = drifts[g.rng.randrange(3)]
+            px, py = cx + g.rng.gauss(0, 1.1), cy + g.rng.gauss(0, 1.6)
+            if ga + 0.5 < px < gb - 0.5 and ya_ + 0.5 < py < yb_ - 0.5 and free(px, py):
+                grass(g, (px, py, zr), g.rng.uniform(0.35, 0.85), n=g.rng.randrange(12, 20), tint=g.rng.choice(GRASS))
+        tx, ty = outer, y0 + 6.0
+        for i in range(6):                                                                       # a planter of boards
+            g.box(TB, (tx - 0.65, ty - 0.65, zr + 0.13 * i), (tx + 0.65, ty + 0.65, zr + 0.13 * i + 0.125), tint=g.jit(CLAD, 0.14), skip=("-z", "+z") if 0 < i < 5 else ())
+        g.box("m_earth", (tx - 0.58, ty - 0.58, zr + 0.70), (tx + 0.58, ty + 0.58, zr + 0.74), tint=(0.5, 0.45, 0.4), skip=("-z",))
+        tree(g, (tx, ty, zr + 0.74), 3.1)
+        for _ in range(5):
+            grass(g, (tx + g.rng.uniform(-0.45, 0.45), ty + g.rng.uniform(-0.45, 0.45), zr + 0.74), g.rng.uniform(0.2, 0.4), n=10, tint=GRASS[2])
+        cx, cy = tx - sx * 1.0, ty + 0.9                                                         # the watering can
+        g.lathe(ST, [(0.0, 0.0), (0.11, 0.0), (0.11, 0.25), (0.085, 0.27), (0.0, 0.27)], 10, center=(cx, cy, zr + 0.01), tint=g.jit(GALV, 0.1))
+        tube(g, ST, (cx + 0.09, cy, zr + 0.07), (cx + 0.34, cy, zr + 0.30), 0.014, GALV, 6)
+        g.lathe(ST, [(0.0, 0.0), (0.035, 0.0), (0.0, 0.03)], 7, center=(cx + 0.35, cy, zr + 0.30), tint=GALV)
+        tube(g, ST, (cx - 0.10, cy, zr + 0.24), (cx - 0.20, cy, zr + 0.14), 0.01, GALV, 5)
+        tube(g, ST, (cx - 0.20, cy, zr + 0.14), (cx - 0.11, cy, zr + 0.05), 0.01, GALV, 5)
+        for k in range(5):                                                                       # stepping slabs from the lift's side to the planter
+            sxp, syp = sx * (LIFT[0] + 1.3) + (tx - sx * (LIFT[0] + 1.3)) * 0.2 * k, LIFT[2] - 1.2 - (LIFT[2] - 1.2 - ty - 1.2) * 0.25 * k
+            g.box(FLR, (sxp - 0.28, syp - 0.28, zr - 0.02), (sxp + 0.28, syp + 0.28, zr + 0.03), tint=g.jit(FLOOR_OUT, 0.1), skip=("-z",))
+        spikes(g, (ra + 0.3, y0 - 1.70), (ra + 0.3 + sx * 0.0 + 2.2, y0 - 1.70), zt + 0.30)
         # posts, glass to the forecourt and the court, boarding to the outside and the rear
         for yy in np.linspace(y0 + 0.1, y1 - 0.1, 7):
             for xx in (sx * (x0 + 0.1), sx * (x1 - 0.1)):
@@ -569,7 +900,34 @@ def forecourt(g):
             g.anchor(f"light_{'ab'[k]}", (lx_ * 0.9 - 0.15, ly_, G + 5.5))
         for (bx, by) in ((-3.2, -40.1), (3.6, -43.0), (-9.6, -45.6)):
             bin_(g, bx, by, G + 0.035)
-        leaves(g, -11.3, -47.3, 11.3, ST_FOOT, G + 0.03, 260,
+        z0 = G + 0.036
+        for (cx, cy, n) in ((6.2, -43.2, 22), (-9.4, -45.3, 12), (3.4, -42.7, 10), (-3.0, -39.8, 9), (-7.0, -41.0, 8)):      # cigarette ends where people wait
+            for _ in range(n):
+                with g.at((cx + g.rng.gauss(0, 0.5), cy + g.rng.gauss(0, 0.4), z0), rot_z=g.rng.uniform(0, 180)):
+                    g.box("m_cloth", (-0.013, -0.004, 0.0), (0.004, 0.004, 0.008), tint=(0.60, 0.58, 0.52), grow=False)
+                    g.box("m_cloth", (0.004, -0.004, 0.0), (0.013, 0.004, 0.008), tint=(0.42, 0.26, 0.10), grow=False)
+        # a delivery for the cafe: a roll cage with two cartons, left by the door
+        with g.at((-9.9, -39.3, z0), rot_z=12.0):
+            for (px_, py_) in ((-0.35, -0.4), (0.35, -0.4), (-0.35, 0.4), (0.35, 0.4)):
+                tube(g, ST, (px_, py_, 0.12), (px_, py_, 1.65), 0.014, GALV, 5)
+                g.lathe(ST, [(0.0, -0.02), (0.06, -0.02), (0.06, 0.02), (0.0, 0.02)], 8, center=(px_, py_, 0.06), tint=(0.03, 0.03, 0.03), axis="x")
+            g.box(ST, (-0.37, -0.42, 0.12), (0.37, 0.42, 0.15), tint=GALV)
+            for z in (0.6, 1.1, 1.65):
+                for (p0, p1) in (((-0.35, -0.4), (-0.35, 0.4)), ((0.35, -0.4), (0.35, 0.4)), ((-0.35, 0.4), (0.35, 0.4))):
+                    tube(g, ST, (p0[0], p0[1], z), (p1[0], p1[1], z), 0.008, GALV, 4)
+            g.box("m_cloth", (-0.30, -0.36, 0.15), (0.30, 0.20, 0.55), tint=g.jit((0.36, 0.26, 0.15), 0.1))
+            g.box("m_cloth", (-0.26, -0.30, 0.55), (0.22, 0.14, 0.86), tint=g.jit((0.40, 0.29, 0.17), 0.1))
+            g.box("m_paint", (-0.10, -0.362, 0.30), (0.12, -0.36, 0.40), tint=(0.55, 0.55, 0.52), grow=False)
+        for (lx_, ly_) in ((-11.0, -44.6), (11.0, -40.6)):                                      # stickers on the lamp masts, the bins, the shelter
+            for _ in range(4):
+                sticker(g, (lx_, ly_ - 0.062, G + g.rng.uniform(1.0, 1.8)), (0, -1, 0))
+        for _ in range(7):
+            sticker(g, (g.rng.uniform(4.3, 8.1), -43.3 - 0.008, G + g.rng.uniform(0.6, 1.9)), (0, -1, 0))
+        poster(g, 8.34, -43.95, G + 0.45, (-1, 0, 0), w=1.1, h=1.7)
+        cup(g, 5.6, -43.7, G + 0.50)
+        cup(g, -8.3, -41.35, G + 0.77)
+        bin_(g, 9.2, -43.6, G + 0.035)
+        leaves(g, -11.3, -47.3, 11.3, ST_FOOT, G + 0.03, 420,
                cluster=[(-2.3, -43.0), (10.2, -41.0), (-11.0, -41.5), (2.95, -39.0), (-2.95, -30.0), (1.2, -44.8), (-10.5, -46.2), (8.0, -43.5)])
 
 
@@ -577,6 +935,7 @@ def forecourt(g):
 
 def build(seed=50):
     g = rs.Geo(seed)
+    g._stains = []
     for sx in (-1, 1):
         platform(g, sx)
         stair(g, sx)
@@ -589,13 +948,13 @@ def build(seed=50):
     return g
 
 
-def station_shade():
+def station_shade(stains=()):
     """Fifteen years of use, the part the shared layer cannot know: the floor polished pale where people walk and wait
     at the gates and dark with grime along the back and in the corners; the forecourt damp and green in the viaduct's
     shade; concrete gone green-black on its north faces and at the foot of every column; timber silvered where the
     rain reaches it; dust lying in drifts on the photovoltaic glass."""
     from lib.sdf import Noise
-    base = rs.weather(seed=50, drift=0.05, peel=0.22, rust_feet=[FLOOR, G + 0.03])
+    base = rs.weather(seed=50, drift=0.05, peel=0.22, rust_feet=[FLOOR, G + 0.03], stains=list(stains))
     nz = Noise(77)
 
     def fn(P, N, M=None, T=None):
@@ -623,9 +982,11 @@ def station_shade():
         for d in DOORS:
             gate = np.maximum(gate, np.exp(-((y - d) / 1.2) ** 2) * np.exp(-((ax - 2.7) / 0.9) ** 2))
         walk = np.exp(-((ax - 4.0) / 0.9) ** 2)
-        mix(plat * (0.55 * walk + 0.95 * gate) * (0.75 + 0.5 * n2), (1.17, 1.16, 1.13))
-        mix(plat * (np.clip((ax - 5.5) / 0.8, 0, 1) * (0.45 + 0.6 * np.clip(n1 + 0.4, 0, 1)) + np.clip(1.6 * n1 - 0.25, 0, 1) * 0.35
-                    + np.clip((np.abs(y) - 43.0) / 2.0, 0, 1) * 0.5), (0.60, 0.585, 0.55))
+        mix(plat * (0.55 * walk + 0.95 * gate) * (0.75 + 0.5 * n2), (1.19, 1.18, 1.15))
+        mix(plat * (np.clip((ax - 5.3) / 0.7, 0, 1) * (0.6 + 0.6 * np.clip(n1 + 0.4, 0, 1)) + np.clip(1.6 * n1 - 0.15, 0, 1) * 0.5
+                    + np.clip((np.abs(y) - 43.0) / 2.0, 0, 1) * 0.6), (0.52, 0.50, 0.46))
+        mix(plat * np.clip(1.0 - (ax - 2.0) / 0.22, 0, 1) * (ax > 1.95) * 0.75, (0.45, 0.44, 0.41))                                 # grime along the foot of the screens
+        mix(plat * np.clip(2.2 * n2 - 1.0, 0, 1) * 0.55, (0.58, 0.55, 0.50))                                                        # spills and dried puddle marks
         out = floor & (z < G + 1.0)
         mix(out * np.clip(1.0 - ax / 3.4, 0, 1) * (y > -41.0) * (0.45 + 0.4 * np.clip(n1 + 0.3, 0, 1)), (0.60, 0.68, 0.52))        # the court under the viaduct: never dry
         mix(out * np.clip(1.5 * n1 - 0.1, 0, 1) * 0.45, (0.66, 0.64, 0.60))
@@ -633,10 +994,17 @@ def station_shade():
         conc = ms == C
         vert = np.abs(N[:, 2]) < 0.5
         mix(conc * np.clip(N[:, 1], 0, 1) * (0.40 + 0.45 * np.clip(n1 + 0.3, 0, 1)), (0.60, 0.69, 0.52))                            # north faces
-        mix(conc * vert * np.clip(1.0 - (z - G) / (0.7 + 0.5 * n2), 0, 1) * 0.65, (0.52, 0.60, 0.45))                               # the foot of every column
+        mix(conc * vert * np.clip(1.0 - (z - G) / (0.9 + 0.7 * n2), 0, 1) * 0.85, (0.46, 0.55, 0.38))                               # the foot of every column: damp and green
+        mix(conc * vert * np.clip(1.0 - (z - G) / 0.22, 0, 1) * 0.6, (0.55, 0.52, 0.48))                                            # and splashed with dirt at the very bottom
         mix(conc * vert * (z > FLOOR - 1.5) * (z < FLOOR) * np.clip(0.3 + 1.4 * n2, 0, 1) * 0.5, (0.62, 0.62, 0.60))                # runs down the deck edges
         tb = ms == TB
-        mix(tb * np.clip((ax - 6.9) / 1.3, 0, 1) * (z > 2.0) * 0.6, (0.62, 0.70, 0.80))                                             # the ribs' wet ends, silvered
+        rib = tb * (z > FLOOR + 3.5)
+        mix(rib * np.clip((ax - 6.6) / 1.4, 0, 1) * 0.75, (0.50, 0.52, 0.56))                                                       # the ribs' ends, where rain is blown in: dark and wet
+        mix(rib * np.clip(-N[:, 1], 0, 1) * np.clip((ax - 4.5) / 3.0, 0, 1) * 0.55, (0.86, 0.96, 1.12))                             # their south faces toward the edge: silvered by the sun
+        seat = np.zeros(len(P))
+        for xp in [-8.1 + 16.2 * j / 12 for j in range(13)]:
+            seat = np.maximum(seat, np.exp(-((x - xp) / 0.10) ** 2))
+        mix(rib * seat * np.clip(0.4 + n2, 0, 1) * 0.5, (0.60, 0.58, 0.56))                                                         # a dark run below every purlin seat
         mix(tb * vert * np.clip(1.0 - (z - G - 0.2) / 1.2, 0, 1) * (z < G + 2.0) * 0.5, (0.60, 0.62, 0.60))                         # boarding dark at its foot
         pv = ms == PV
         d = (pv * np.clip(0.15 + 1.2 * n1 + 0.5 * n2, 0, 1) * 0.6)[:, None]
@@ -662,7 +1030,7 @@ def main():
     lib.reset()
     g = build()
     rs.quick_report(g, "guideway_station_a", ignore=("ground_contact", "attachments", "not_too_perfect", "floating", "triangle_budget"))
-    ob = rs.finish(g, "guideway_station_a", shade=station_shade())
+    ob = rs.finish(g, "guideway_station_a", shade=station_shade(g._stains))
     b = [ob.matrix_world @ __import__("mathutils").Vector(v) for v in ob.bound_box]
     print("guideway_station_a tris", shapes.tri_count(ob), "bounds x", round(min(v.x for v in b), 2), round(max(v.x for v in b), 2), "y", round(min(v.y for v in b), 2),
           round(max(v.y for v in b), 2), "z", round(min(v.z for v in b), 2), round(max(v.z for v in b), 2))
@@ -680,7 +1048,8 @@ def main():
                                    own_columns_y=list(COLS_Y), note="the guideway is not part of this mesh"),
                      track_openings=[dict(min=[-(EDGE - 0.005), -100.0, 0.87], max=[EDGE - 0.005, 100.0, FLOOR + 5.9]),
                                      dict(min=[-(STRUCT - 0.005), -100.0, G], max=[STRUCT - 0.005, 100.0, 0.87])])
-        rs.export_asset(ob, "guideway_station_a", anchors=g.anchors, footprint=[3, 12], notes=NOTES, ground=False, extra=extra, wmask_ground_z=G)
+        # strict=False: a 96 m station with its planting is over the 60,000-triangle guideline for one building (it stands on twelve tiles)
+        rs.export_asset(ob, "guideway_station_a", anchors=g.anchors, footprint=[3, 12], notes=NOTES, ground=False, extra=extra, wmask_ground_z=G, strict=False)
 
 
 if __name__ == "__main__":

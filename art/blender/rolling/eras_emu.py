@@ -37,7 +37,7 @@ Z_BOT, X_MAX, Z_CANT, X_CANT, Z_CROWN = 1.12, 1.41, 3.08, 1.38, 3.82
 Z_SPLIT, Z_W0, Z_W1 = 2.02, 2.08, 2.86
 DOORS = (-4.85, 4.85)                 # centres of the double sliding doors
 DOOR_W = 1.30
-BOGIE_Y, WB, R_W = 7.0, 2.6, 0.46
+BOGIE_Y, WB, R_W = 6.25, 2.6, 0.46     # 12.5 m between pivots (standards.MAX_RIGID_SPAN)
 WELL = (-3.6, 3.6, 3.50)              # the motor car's pantograph well (y0, y1, floor z)
 
 

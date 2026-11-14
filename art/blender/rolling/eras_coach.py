@@ -48,7 +48,7 @@ def spec_1935():
     c.frame_slot, c.frame_r = "m_paint_deco_cream", 0.10
     c.toplight = True
     c.ribs = False
-    c.bogie_y = 7.0
+    c.bogie_y = 6.25                 # 12.5 m between pivots: the kit's limit for the 30 m curves (standards.MAX_RIGID_SPAN)
     c.bogie = "coach_a"
     c.roof_vents = True
     c.seat = "nosnow_seat"
@@ -69,7 +69,7 @@ def spec_1970():
     c.frame_slot, c.frame_r = RB, 0.12
     c.toplight = True
     c.ribs = True
-    c.bogie_y = 8.0
+    c.bogie_y = 6.25
     c.bogie = "b4"
     c.roof_vents = False
     c.seat = "nosnow_seat"

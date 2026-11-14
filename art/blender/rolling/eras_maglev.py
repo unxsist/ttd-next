@@ -46,7 +46,8 @@ END_GAP = 0.16                         # the body stops this far inside the coup
 # ---- the half section: (x, z, kind) from the underside's centre line round to the crown
 _ROWS = [(0.00, 0.12, "u"), (0.55, 0.12, "u"), (1.05, 0.115, "u"), (1.40, 0.10, "u"), (1.49, 0.04, "u"),
          (1.50, -0.25, "s"), (1.50, -0.60, "s"), (1.515, -0.84, "s"), (1.57, -0.915, "s"), (1.70, -0.93, "s"), (1.785, -0.88, "s"), (1.80, -0.60, "s"),
-         (1.79, -0.20, "s"), (1.775, 0.30, "w"), (1.765, 0.75, "w"), (1.768, Z_FLOOR, "w"), (1.78, 1.30, "w"), (1.81, 1.62, "w"), (1.838, Z_L0 - 0.06, "w"),
+         (1.79, -0.20, "s"), (1.775, 0.30, "w"), (1.770, 0.45, "w"), (1.766, 0.60, "w"), (1.765, 0.75, "w"), (1.766, 0.88, "w"), (1.768, Z_FLOOR, "w"), (1.772, 1.15, "w"),
+         (1.78, 1.30, "w"), (1.794, 1.46, "w"), (1.81, 1.62, "w"), (1.825, 1.72, "w"), (1.838, Z_L0 - 0.06, "w"),
          (1.843, Z_L0, "w"), (1.844, Z_L1, "w"), (1.848, Z_G0 - 0.012, "w"), (1.850, Z_G0, "w"), (1.849, 2.25, "w"), (1.838, Z_G1, "w"), (1.832, Z_G1 + 0.012, "w"),
          (1.80, 2.70, "w"), (1.775, Z_DOOR, "w")]
 _roof = E.superellipse(1.775, Z_DOOR, Z_TOP, 2.25, 160)
@@ -161,7 +162,7 @@ class Car:
                 feats += [yd + d - 0.004, yd + d + 0.004]
         for p in self.pillars:
             feats += [p - 0.12, p + 0.12]
-        body = E.fill(feats, 0.42)
+        body = E.fill(feats, 0.16)          # close stations: the rain from the band needs vertices to run down
         st += [(y, None) for y in body if not (self.lead and y < self.y0 + 1e-6)]
         return st
 

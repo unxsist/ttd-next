@@ -892,4 +892,48 @@ void towns_step(World& w) {
 
 u32 town_trend_population(const World& w, const Town& t) { return towns_impl::trend_population(w, t); }
 
+void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
+    using namespace towns_impl;
+    if (w.content == nullptr || w.cal.year >= to_year) return;
+    const u32 tick0 = w.tick;
+    const u32 den0 = w.cal.den;
+    const bool frozen0 = w.cal.frozen;
+    // A fast calendar: two ticks a day. Every rule of 17.5 runs on calendar days and months.
+    constexpr u32 kFastYear = 2 * kDaysPerYear;
+    w.cal.num = static_cast<u32>(static_cast<u64>(w.cal.num) * kFastYear / max_of<u32>(1, den0));
+    w.cal.den = kFastYear;
+    w.cal.frozen = false;
+    const i32 natural = w.tier_rules() != nullptr ? w.tier_rules()->natural_service : kNaturalService;
+    const i32 service = service_per_mille < 0 ? natural : service_per_mille;
+    while (w.cal.year < to_year) {
+        for (u32 s = 0; s < w.towns.slot_count(); ++s)
+            if (w.towns.alive_at(s)) w.towns.at(s).service = service;
+        towns_step(w);
+        if (++w.cal.num >= w.cal.den) {
+            w.cal.num = 0;
+            ++w.cal.year;
+        }
+        ++w.tick;
+        if (w.events.size() > 10000) w.events.clear();
+    }
+    // What is still going up is finished; nothing is left half done.
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        while (!w.towns.at(s).sites.empty())
+            if (advance_site(w, s, 0)) w.towns.at(s).sites.erase(w.towns.at(s).sites.begin());
+        Town& t = w.towns.at(s);
+        t.steps_left = 0;
+        t.renew_left = 0;
+        t.decline_left = 0;
+        t.cal_month = -1; // the new game begins its towns' months afresh ...
+        t.trend_base = 0; // ... and its trend from here
+    }
+    w.events.clear();
+    w.tick = tick0;
+    w.cal.num = 0;
+    w.cal.den = den0;
+    w.cal.frozen = frozen0;
+    ++w.land_revision;
+}
+
 } // namespace wb

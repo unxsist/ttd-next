@@ -42,7 +42,7 @@ PieceRef depot_entry_ref(const Depot& d); // the depot's piece, directed into th
 // build.cpp: the building commands of slice 1, each with a planner of its own.
 bool build_handles(CmdType t);
 Plan build_command(World& w, const Command& c, bool exec);
-void town_adopt_object(World& w, u32 object_id); // a placed house joins the nearest town
+void town_adopt_object(World& w, u32 object_id, i32 reach = balance::kTownReachTiles); // a placed house joins the nearest town within reach
 void town_drop_object(World& w, u32 object_id);
 u32 town_nearest(const World& w, i32 x, i32 y);  // the town a tile belongs to, or kNoId
 

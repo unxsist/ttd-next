@@ -317,3 +317,53 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
     }
     WB_EXPECT(now.map.objects.live_count() > 20000 && now.map.objects.live_count() < 64000);
 }
+
+// Start in any year (docs/core/api.md 17.6): the county's towns run forward without trains,
+// the same every time, and the map file keeps what they became.
+WB_TEST(the_county_advances_to_a_start_year) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World a;
+    World b;
+    std::string err;
+    WB_EXPECT(map_load_text(a, content, text, &err) && map_load_text(b, content, text, &err));
+    const u32 before = a.towns.at(0).population;
+    const i32 year = a.cal.year;
+    advance_towns(a, year + 20);
+    advance_towns(b, year + 20);
+    std::printf("  advanced: %s %u -> %u people in 20 years\n", a.towns.at(0).name.c_str(), before, a.towns.at(0).population);
+    WB_EXPECT_EQ(a.cal.year, year + 20);
+    WB_EXPECT_EQ(a.cal.num, 0);
+    WB_EXPECT_EQ(a.tick, 0);
+    WB_EXPECT(a.hash() == b.hash());
+    // Along the county's curve: Madderbridge's 1,200 of 1905 is about 2,400 in 1925.
+    WB_EXPECT(a.towns.at(0).population > before * 3 / 2 && a.towns.at(0).population < before * 5 / 2);
+    bool newer = false;
+    for (u32 s = 0; s < a.towns.slot_count(); ++s) {
+        if (!a.towns.alive_at(s)) continue;
+        WB_EXPECT(a.towns.at(s).sites.empty()); // nothing is left half built
+        for (const House& h : a.towns.at(s).houses) newer = newer || h.built > year;
+    }
+    WB_EXPECT(newer);
+    // The map file keeps every town's buildings, their years and their people.
+    std::string saved;
+    map_save_text(a, saved);
+    World c;
+    WB_EXPECT(map_load_text(c, content, saved, &err));
+    for (u32 s = 0; s < a.towns.slot_count(); ++s) {
+        if (!a.towns.alive_at(s)) continue;
+        WB_EXPECT_EQ(c.towns.at(s).population, a.towns.at(s).population);
+        WB_EXPECT_EQ(c.towns.at(s).houses.size(), a.towns.at(s).houses.size());
+        std::vector<i16> ya;
+        std::vector<i16> yc;
+        for (const House& h : a.towns.at(s).houses) ya.push_back(h.built);
+        for (const House& h : c.towns.at(s).houses) yc.push_back(h.built);
+        std::sort(ya.begin(), ya.end());
+        std::sort(yc.begin(), yc.end());
+        WB_EXPECT(ya == yc); // (the objects are numbered afresh when the map loads)
+    }
+}

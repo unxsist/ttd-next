@@ -4,7 +4,7 @@
 //   wb_headless replay <file.wbreplay> [--content dir] [--map file.wbmap] [--bless]
 //                                                           check a replay's hashes, or rewrite them
 //   wb_headless hash <map.wbmap>                            print the state hash of a freshly loaded map
-//   wb_headless towns <map.wbmap> [--to year] [--pace ticks-per-year] [--every years] [--save file]
+//   wb_headless towns <map.wbmap> [--to year] [--pace ticks-per-year] [--every years] [--save file] [--advance]
 //                                                           the county without the player: its towns
 //                                                           decade by decade (docs/core/api.md 17.5)
 #include <chrono>
@@ -147,6 +147,18 @@ int main(int argc, char** argv) {
             std::fflush(stdout);
         };
         report(0, 0);
+        if (flag(argc, argv, "--advance")) { // the start-year call (wb::advance_towns), as the county generator makes it
+            const auto a0 = std::chrono::steady_clock::now();
+            wb::advance_towns(w, to);
+            std::printf("advance_towns to %d in %.2f s\n", to, std::chrono::duration<double>(std::chrono::steady_clock::now() - a0).count());
+            report(0, 0);
+            if (const char* out = option(argc, argv, "--save"); out != nullptr) {
+                std::string mt;
+                wb::map_save_text(w, mt);
+                if (!wb::write_file(out, mt.data(), mt.size())) return 1;
+            }
+            return 0;
+        }
         int next = (w.cal.year / every + 1) * every;
         auto t0 = std::chrono::steady_clock::now();
         wb::u64 stretch = 0;

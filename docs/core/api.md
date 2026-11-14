@@ -1035,6 +1035,24 @@ What the measuring also showed, for the interface and the tutorial:
 Marlvale's industries are the autopilot's stand-ins until the county generator places them. When
 it does, the tables should be measured again (`wb_autopilot --years 20`).
 
+### 16.2 "Why?" sentences
+
+```cpp
+#include "wb/why.h"
+std::string a = wb::why_train(*snapshot, train_view);  // "Waiting at Elmby for Madderbridge - Elmby train 1 to clear the track ahead."
+std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 5 m below the track, and an embankment can be at most 3 m high. ..."
+std::string c = wb::train_name(*snapshot, train_id);     // "the Madderbridge - Elmby train", "Madderbridge - Elmby train 2"
+std::string d = wb::money_text(-1234567);                // "-¤1,234,567"
+```
+
+One plain sentence for every reason a train waits and every reason a build is refused, for someone
+who has never played a train game, with the numbers that matter: how far the ground is below the
+track and how high a bank can be, what it costs and what there is, how much room there is under a
+bridge. A refused build's sentence also says what would work ("A bridge would carry it", "Undo
+that first"). The words come from the snapshot, so the interface can call these on any thread.
+English only; every sentence is made in `core/src/why.cpp` and nowhere else, so that a
+translation replaces one file. `err_text` stays the short form for logs.
+
 ## 17. Not there yet
 
 - No loans or AI yet (slice 3 and later).

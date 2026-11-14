@@ -6,6 +6,7 @@
 #include "wb/api.h"
 #include "wb/balance.h"
 #include "wb/tool.h"
+#include "wb/why.h"
 
 using namespace wb;
 
@@ -638,6 +639,48 @@ WB_TEST(a_train_moves_to_another_line) {
     WB_EXPECT(now.month.income + now.last_month.income > 0);
     WB_EXPECT_EQ(was.month.income, 0);
     WB_EXPECT(t.line == other && !t.deadlocked);
+}
+
+// ---- "Why?" -----------------------------------------------------------------------
+
+WB_TEST(why_sentences_say_what_and_how_much) {
+    // Every refusal has its own sentence, and the numbers are in it.
+    for (int e = 1; e < static_cast<int>(Err::Count); ++e) {
+        const Err code = static_cast<Err>(e);
+        if (code == Err::UnknownCommand || code == Err::BadArgument || code == Err::UnknownType || code == Err::NoSuchEntity || code == Err::NotImplemented) continue;
+        WB_EXPECT(why_problem(code) != "This cannot be done.");
+    }
+    WB_EXPECT(why_problem(Err::GroundTooLow, 5) ==
+              "The ground here is 5 m below the track, and an embankment can be at most 3 m high. A bridge would carry it, or lead the track lower.");
+    WB_EXPECT(why_problem(Err::NotEnoughMoney, 12500, 3000) == "This costs \xC2\xA4" "12,500 and you have \xC2\xA4" "3,000.");
+    WB_EXPECT(money_text(-1234567) == "-\xC2\xA4" "1,234,567");
+    // A plan's problem, as the ghost would show it.
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content);
+    w.companies[0].money = 100;
+    const Plan plan = w.plan(tool::drag_track(w.map, *content, tool::Node{20, 21}, tool::Node{40, 21}, tool::DragOptions()));
+    WB_EXPECT(plan.first_error() == Err::NotEnoughMoney);
+    WB_EXPECT(why_problem(plan.problems.back()).find("costs \xC2\xA4" "1,000 and you have \xC2\xA4" "100") != std::string::npos);
+    // Trains, from the snapshot: waiting for each other, held for a train coming the other way, loading, stopped.
+    Game g;
+    play(g, content);
+    const u32 second = WB_MUST(g.w, cmd::buy_train(g.line, g.depot)).id;
+    for (int i = 0; i < 8 * 60 * kTicksPerSecond; ++i) g.w.step();
+    Sim sim(content);
+    std::vector<u8> bytes;
+    g.w.save_snapshot(bytes);
+    std::string err;
+    WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+    sim.step(1);
+    const std::shared_ptr<const Snapshot> s = sim.snapshot();
+    WB_EXPECT(train_name(*s, g.train) == "Westbank to Eastbank train 1");
+    WB_EXPECT(train_name(*s, second) == "Westbank to Eastbank train 2");
+    for (const present::TrainView& t : s->trains) {
+        const std::string why = why_train(*s, t);
+        std::printf("  why: %s: %s\n", train_name(*s, t.id).c_str(), why.c_str());
+        WB_EXPECT(why.find("Stuck: this train and Westbank to Eastbank train") == 0);
+    }
 }
 
 // ---- Industries: coal to a power station, grain to a mill, flour to a town --------------

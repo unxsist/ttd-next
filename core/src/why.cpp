@@ -1,0 +1,193 @@
+// "Why?" sentences (wb/why.h). Words only: nothing here is read by the simulation.
+#include "wb/why.h"
+
+#include "wb/text.h"
+
+namespace wb {
+
+namespace why_impl {
+
+std::string num(i64 v) {
+    std::string s;
+    append_int(s, v);
+    return s;
+}
+
+const StationView* station_of(const Snapshot& s, u32 id) {
+    if (s.map == nullptr) return nullptr;
+    for (const StationView& v : s.map->stations)
+        if (v.id == id) return &v;
+    return nullptr;
+}
+
+std::string station_name(const Snapshot& s, u32 id) {
+    const StationView* v = station_of(s, id);
+    return v != nullptr ? v->name : std::string("the station");
+}
+
+std::string depot_name(const Snapshot& s, u32 id) {
+    if (s.map != nullptr)
+        for (const DepotView& d : s.map->depots)
+            if (d.id == id) return d.name;
+    return "the depot";
+}
+
+const present::TrainView* train_of(const Snapshot& s, u32 id) {
+    for (const present::TrainView& t : s.trains)
+        if (t.id == id) return &t;
+    return nullptr;
+}
+
+std::string cargo_word(const Snapshot& s, const present::TrainView& t) {
+    // what it carries, for "n passengers aboard"
+    if (s.map == nullptr || s.map->content == nullptr) return "units";
+    const Content& c = *s.map->content;
+    for (const u16 v : t.vehicles) {
+        if (v >= c.vehicles.size() || c.vehicles[v].cargo < 0) continue;
+        const CargoType& ct = c.cargo[static_cast<std::size_t>(c.vehicles[v].cargo)];
+        if (ct.id == "passengers") return "passengers";
+        if (ct.id == "mail") return "bags of mail";
+        std::string n = ct.name;
+        for (char& ch : n) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+        return "t of " + n;
+    }
+    return "units";
+}
+
+u32 aboard(const present::TrainView& t) {
+    u32 n = 0;
+    for (const u32 v : t.load) n += v;
+    return n;
+}
+
+} // namespace why_impl
+
+std::string money_text(i64 amount) {
+    std::string digits = why_impl::num(amount < 0 ? -amount : amount);
+    std::string out;
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return (amount < 0 ? "-\xC2\xA4" : "\xC2\xA4") + out;
+}
+
+std::string train_name(const Snapshot& s, u32 train_id) {
+    using namespace why_impl;
+    const present::TrainView* t = train_of(s, train_id);
+    if (t == nullptr) return "a train";
+    std::string line_name;
+    if (s.map != nullptr)
+        for (const LineView& l : s.map->lines)
+            if (l.id == t->line) line_name = l.name;
+    if (line_name.empty()) return "train " + num(pool_index(train_id) + 1);
+    u32 count = 0;
+    u32 mine = 0;
+    for (const present::TrainView& o : s.trains) {
+        if (o.line != t->line) continue;
+        ++count;
+        if (o.id == train_id) mine = count;
+    }
+    if (count <= 1) return "the " + line_name + " train";
+    return line_name + " train " + num(mine);
+}
+
+std::string why_train(const Snapshot& s, const present::TrainView& t) {
+    using namespace why_impl;
+    const std::string other = t.blocked_by != kNoId ? train_name(s, t.blocked_by) : std::string("another train");
+    const std::string next = t.next_station != kNoId ? station_name(s, t.next_station) : std::string();
+    const std::string here = t.station != kNoId ? station_name(s, t.station) : std::string();
+    const auto state = static_cast<TrainState>(t.state);
+    const auto reason = static_cast<WaitReason>(t.reason);
+    if (state == TrainState::InDepot) {
+        const std::string depot = depot_name(s, t.depot);
+        switch (reason) {
+        case WaitReason::Stopped:
+            return "Stopped in " + depot + ". Give it a line to send it out again, or sell it for " + money_text(t.value) + ".";
+        case WaitReason::NoLine: return "Waiting in " + depot + ": its line needs two stations before it can set off.";
+        case WaitReason::NoRoute: return "Waiting in " + depot + ": no track leads from here to its line's stations.";
+        case WaitReason::NoPlatform: return "Waiting in " + depot + " for a free platform at " + (next.empty() ? std::string("its first station") : next) + ".";
+        default: return "Waiting in " + depot + " until " + other + " has cleared the way out.";
+        }
+    }
+    switch (reason) {
+    case WaitReason::Loading: {
+        const u32 n = aboard(t);
+        return "Loading at " + here + ": " + num(n) + " " + cargo_word(s, t) + " aboard.";
+    }
+    case WaitReason::TrackOccupied:
+        return (here.empty() || state != TrainState::Dwelling ? std::string("Waiting at a signal") : "Waiting at " + here) + " for " + other +
+               " to clear the track ahead.";
+    case WaitReason::NoRoute:
+        return next.empty() ? std::string("No track leads to where this train is going.")
+                            : "No track leads from here to " + next + ". Lay track to join them, or check that a signal does not point the wrong way.";
+    case WaitReason::NoLine: return "This train has no line to run. Give it a line with two or more stations.";
+    case WaitReason::Turning: return "Changing ends" + (here.empty() ? std::string() : " at " + here) + ", to head back the way it came.";
+    case WaitReason::NoPower: return "This train has no engine, so it cannot move.";
+    case WaitReason::NoPlatform: return "Waiting for a free platform at " + (next.empty() ? std::string("the next station") : next) + ": every one there has a train.";
+    case WaitReason::HeadOn: return "Holding here to let " + other + " come through the single track ahead. Trains can only pass where there are two tracks.";
+    case WaitReason::Deadlocked:
+        return "Stuck: this train and " + other + " are each waiting for the other to move. Send one back to its depot, or add a passing loop or a platform.";
+    case WaitReason::Stopped: return "Stopped.";
+    default: break;
+    }
+    if (t.depot_target != kNoId) return "On its way to " + depot_name(s, t.depot_target) + ".";
+    if (!next.empty()) return "On its way to " + next + ".";
+    return "Running.";
+}
+
+std::string why_problem(Err code, i32 n1, i32 n2) {
+    using namespace why_impl;
+    switch (code) {
+    case Err::Ok: return "This can be built.";
+    case Err::OutOfMap: return "That is off the edge of the map.";
+    case Err::NeedsFlatLand: return n1 > 0 ? "The ground here rises " + num(n1) + " m; it needs to be within 3 m of level." : std::string("This needs level ground.");
+    case Err::SlopeNotAllowed: return "Track cannot lie on ground this steep or this uneven.";
+    case Err::HeightLimit: return "The land cannot go any higher or lower here.";
+    case Err::ObjectInTheWay: return "Something is built here: a house, a farm or a works. Go round it.";
+    case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
+    case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it.";
+    case Err::StationInTheWay: return "A station or a depot is here. Take it away first, or build round it.";
+    case Err::TrainInTheWay: return "A train is on this track or about to use it. Wait until it has passed.";
+    case Err::AlreadyBuilt: return "This is already built.";
+    case Err::NothingThere: return "There is nothing here to take away.";
+    case Err::NotOwner: return "This belongs to another company.";
+    case Err::NoClearance:
+        return n1 > 0 ? "There is only " + num(n1) + " m of room here; a train needs 7 m to pass under a bridge." : std::string("There is not enough room above for a train to pass under.");
+    case Err::NoCover:
+        return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here."));
+    case Err::NotAligned: return "This must line up with the tiles of the map.";
+    case Err::NotStraight: return "This must be built in a straight line.";
+    case Err::NotEnoughMoney:
+        return "This costs " + money_text(n1) + " and you have " + money_text(n2) + ".";
+    case Err::TrackTooShort: return "The track here is shorter than the train.";
+    case Err::TrainNotReady: return "The train must stand in a depot for that.";
+    case Err::TooMany: return "That is too much in one go.";
+    case Err::GroundTooLow:
+        return "The ground here is " + num(n1) + " m below the track, and an embankment can be at most 3 m high. A bridge would carry it, or lead the track lower.";
+    case Err::GroundTooHigh:
+        return "The ground here is " + num(n1) + " m above the track, and a cutting can be at most 6 m deep. A tunnel would take it, or lead the track higher.";
+    case Err::GroundUneven: return "Neither an embankment, a cutting, a bridge nor a tunnel fits here.";
+    case Err::NeedsLevelTrack: return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
+    case Err::FormationDiffers:
+        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) + " m. Rails must meet at the same height.";
+    case Err::BridgeTooHigh: return "A bridge here would stand " + num(n1) + " m tall, and the tallest kind stands " + num(n2) + " m. Lead the track lower.";
+    case Err::BridgeNeedsStraight:
+        return "Track must run straight on for " + num(n1) + (n1 == 1 ? " tile" : " tiles") + " beyond the end of a bridge, where the bridge rests on the bank.";
+    case Err::BankInWater: return "An embankment must stand at least 1 m above the water; the water here is at " + num(n1) + " m.";
+    case Err::NoConsist: return "The line has no train set yet: choose the engine and the carriages first.";
+    case Err::NoPower: return "That train has no engine.";
+    case Err::NotConnected: return "No track leads there.";
+    case Err::LineIncomplete: return "A line needs at least two stations.";
+    case Err::SignalOnJunction: return "A signal cannot stand where tracks join or cross. Put it a little before or after.";
+    case Err::NothingToUndo: return "There is nothing left to undo.";
+    case Err::UndoChanged: return "This cannot be undone: something was built or changed here afterwards. Undo that first.";
+    case Err::LineCallsHere: return "A line still stops at this station. Take the station out of the line first.";
+    default: break;
+    }
+    return "This cannot be done.";
+}
+
+std::string why_problem(const PlanProblem& p) { return why_problem(p.code, p.n1, p.n2); }
+
+} // namespace wb

@@ -620,3 +620,21 @@ All in the beam's own frame: x across, y along, **z = 0 the running surface** (t
 | `guideway_pylon_foot` | origin on the ground on the pylon's axis: a pile cap 4.4 x 3.6 m showing 0.35 m, and a collar 1.9 x 1.5 m round the shaft up to 2.4 m (the graffiti and the damp are on it) |
 | Extra ids | `guideway_beam_16m_bare` (no walkway, trays or handrail: for stations and tight places), `guideway_pylon_foot_tag` (the foot with a graffiti tag), `guideway_pylon_ivy` (ivy for one pylon in four, origin on the ground on the pylon's axis) |
 
+### The train's numbers (rolling stock artist, fixed 2026-11-14: the station is built to these)
+
+In each car's own frame: x across, y along with the nose to -Y, **z = 0 the running surface**, origin at the middle of the
+car's length. Built to the guideway's section above.
+
+| What | Number |
+|---|---|
+| Ids | `maglev_car_a` (lead, nose at -Y, head lamps lit), `maglev_car_b` (middle), `maglev_car_a_rear` (the same lead car modelled turned round, nose at +Y, tail lamps lit: place it like any car, do not rotate it) |
+| Length over coupling planes | lead and rear 26.0 m, middle 24.8 m. A three-car set (a, b, a_rear) is 76.8 m and fits the 96 m station; four cars are 101.6 m and do not |
+| Body width | 3.44 m (half width 1.72 at floor level and at the waist) |
+| **Floor and door sill** | z = +1.00. Platforms at z = +1.00 for level boarding, platform edge at \|x\| = 1.80 |
+| Roof | 3.86 m; 4.08 m over the roof equipment. Keep anything over the track above z = +4.60 |
+| Lowest point | z = -0.92: the skirts beside the deck (\|x\| 1.46 .. 1.78) and the levitation magnets under its edge (\|x\| 1.04 .. 1.38, top at z = -0.60) |
+| Doors | two per side per car, both sides, 1.30 m clear and 2.05 m high. Centres from the car's middle: lead car y = -4.30 and +7.20 (rear car, turned: y = -7.20 and +4.30), middle car y = -6.20 and +6.20. Anchors `door_l_1`, `door_l_2` (-X) and `door_r_1`, `door_r_2` (+X), numbered from -Y, at the middle of the opening on the sill (z = 1.00, \|x\| = 1.72) |
+| Doors along a three-car set | from the tip of the nose: 8.7, 20.2, 32.2, 44.6, 56.6 and 68.1 m |
+| Lamps | `light_head_l`, `light_head_r` (white) and `light_tail_l`, `light_tail_r` (red) in the nose of both end cars; slots `emit_head`, `emit_tail`, `emit_cabin` (the saloon's lighting, seen through the glass) |
+| Coupling | planes at y = +-length / 2, as for trains; the gangway bellows of two cars meet there |
+

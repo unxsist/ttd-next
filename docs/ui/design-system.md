@@ -373,6 +373,15 @@ on the simulation's numbers only.
 - **When the game says no** (not enough money, a line that needs a second stop), its own sentence appears in a
   snack where the player is looking. Nothing fails silently.
 - **News**: a toast only for something the simulation reports: the first train to reach a town.
+- **Undo** (slice 2): a button after the tools on the bar and Ctrl+Z take back the newest thing built with its
+  money; greyed when it cannot, its tooltip then says why in the game's words. There is no redo.
+- **A train's foot** (slice 2): Send to depot and Replace while it runs; on its way, Back to its line; stopped
+  in the depot, Sell (it asks once, with the price) and Send out; its line as a dropdown at the right. A train
+  stuck with others shows the one move that frees them first, as the primary button: Send back or Recall.
+- **Freight** (slice 2): an industry is a named place in the world; its window says what it makes a month, how
+  much a station took away last month, what it takes and holds in its yard. Wagons show their cargo in the
+  depot, stations list goods only where a train collects them or something near takes them, and a goods
+  train's load is its cargo by the tonne.
 
 ### 4.6 The menus
 

@@ -74,7 +74,7 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
-xkey Escape
+tool none
 expect stations 2
 expect depots 1
 jshot g03_station_built
@@ -157,9 +157,8 @@ xkey y
 xkey Enter
 wait 40
 jshot g08_named
-xkey Escape
-wait 10
-xkey Escape
+closeall
+tool none
 wait 10
 # ---- watch it run and earn (three times speed) ----
 cam set 944 690 45 40 420
@@ -192,13 +191,8 @@ xkey Hyphen
 xkey Hyphen
 expect speed 1
 # the station and the town on real numbers
-xkey Escape
-wait 6
-xkey Escape
-wait 6
-xkey Escape
-wait 6
-xkey Escape
+closeall
+tool none
 wait 10
 cam set 944 690 45 40 420
 wait 90

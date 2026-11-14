@@ -68,7 +68,7 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
-xkey Escape
+tool none
 expect stations 2
 expect depots 1
 jshot g03_station_built
@@ -86,7 +86,7 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
-xkey Escape
+tool none
 wait 10
 expect depots 1
 xkey B
@@ -162,9 +162,8 @@ xkey e
 xkey y
 xkey Enter
 wait 40
-xkey Escape
-wait 10
-xkey Escape
+closeall
+tool none
 wait 10
 # ---- watch it run and earn (three times speed) ----
 cam set 944 690 45 40 420
@@ -217,9 +216,8 @@ wait 40
 expect trains 0
 jshot s07_sold
 # ---- an industry, and wagons in the depot ----
-xkey Escape
-wait 6
-xkey Escape
+closeall
+tool none
 wait 6
 cam set 1388 1148 45 40 420
 wait 120

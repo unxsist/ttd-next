@@ -47,7 +47,8 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
-xkey Escape
+# ui (interface engineer): Escape with nothing left to put away opens the pause menu; the tool is put away directly
+tool none
 # ---- a train: the depot's window, a tank engine, two coaches and a brake, Buy; then its line, station by station ----
 at 44
 xkey V
@@ -76,9 +77,9 @@ xclick
 wait 40
 xkey Enter
 wait 60
-xkey Escape
-wait 10
-xkey Escape
+# ui (interface engineer): the windows closed directly (an Escape too many would open the pause menu)
+closeall
+tool none
 # ---- it comes out of the depot, loads and goes; then faster, to see it cross the river and arrive ----
 at 70
 xkey Equals

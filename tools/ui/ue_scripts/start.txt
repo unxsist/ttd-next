@@ -1,4 +1,4 @@
-# The start screen over the diorama, a new game on the county by its key, the menu, and back.
+# The main menu over the diorama, a new game on the county by its keys (N, then Enter), the pause menu, and back.
 #   tools/ui/ue_run.sh start tools/ui/ue_scripts/start.txt --res 1920x1080
 capture off
 mode real
@@ -9,6 +9,10 @@ xkey F
 expect key passed
 xkey N
 expect key used
+wait 60
+expect screen newgame
+xkey Enter
+wait 30
 # ---- the script goes on in the new game ----
 wait 400
 expect mode real
@@ -16,9 +20,11 @@ expect windows 0
 jshot s1_new_game
 xkey Escape
 wait 20
+expect screen pause
 jshot s2_menu
 xkey Escape
 wait 10
+expect screen none
 xkey B
 wait 20
 expect open books

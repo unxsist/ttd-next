@@ -24,6 +24,7 @@ print(dst, sheet.size)
 PY
 }
 sheet menus_main_settings menus1/m01_main_first menus1/m02_credits menus1/m04_settings_graphics menus1/m07_settings_controls
-sheet menus_newgame_saves menus2/m11_newgame_county menus2/m16_pause menus2/m17_save menus2/m20_load
-sheet menus_game_loaded menus2/m15_in_game menus2/m19_main_with_saves menus2/m21_loaded menus2/m22_continued
-sheet slice2_trains_freight slice2/s01_undo_tip slice2/s05_in_the_depot slice2/s08_colliery slice2/s09_depot_wagons
+sheet menus_newgame_pause_save menus2/m11_newgame_county menus2/m13_newgame_sandbox menus2/m16_pause menus2/m17_save
+[[ -f art/out/ui/ue/menus2/m21_loaded.jpg ]] && sheet menus_game_loaded menus2/m15_in_game menus2/m19_main_with_saves menus2/m21_loaded menus2/m22_continued
+[[ -f art/out/ui/ue/slice2/s08_colliery.jpg ]] && sheet slice2_trains_freight slice2/s01_undo_tip slice2/s05_in_the_depot slice2/s08_colliery slice2/s09_depot_wagons
+exit 0

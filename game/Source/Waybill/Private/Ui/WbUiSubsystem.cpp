@@ -1225,6 +1225,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		Found = Sv ? Sv->Name + TEXT(" | ") + Sv->Date + TEXT(" | ") + Sv->Company + TEXT(" | ") + WbFmt::Money(Sv->Money) + (Sv->Thumb.IsValid() ? TEXT(" | picture") : TEXT(" | no picture")) : FString(TEXT("none"));
 		bOk = Sv && Sv->Name == V2.Replace(TEXT("_"), TEXT(" ")) && (A.Num() < 5 || A[4] != TEXT("thumb") || Sv->Thumb.IsValid());
 	}
+	else if (What == TEXT("pick")) { Found = Ui->Saves.IsValidIndex(Ui->SavePick) ? Ui->Saves[Ui->SavePick].Name : FString(TEXT("none")); bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }      // expect pick <save name>: the row chosen on the saved games screen
 	else if (What == TEXT("company")) { Found = Ui->Model.Company.Name; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
 	else if (What == TEXT("county")) { Found = Ui->NgCountyName.IsEmpty() ? FString(TEXT("none")) : Ui->NgCountyName; bOk = V1 == TEXT("any") ? !Ui->NgCountyName.IsEmpty() : Found == V1; }
 	else if (What == TEXT("accounts")) { Found = OnOff(Ui->Model.Company.bMoneyKnown); bOk = Found == V1; }

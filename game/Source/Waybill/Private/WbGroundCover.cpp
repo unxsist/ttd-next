@@ -140,6 +140,13 @@ void AWbGroundCover::Build(AWbTerrain* InTerrain)
 	{
 		for (int32 I = 0; I < NX; ++I) { Chunks[J * NX + I].Origin = FVector2D(I * ChunkSize, J * ChunkSize); }
 	}
+	// rail (the decades): a large map grows its cover round the camera's view only (Tick), from the first frame.
+	bStream = Chunks.Num() > FMath::RoundToInt32(T.F(TEXT("cover.stream_from"), 1600.0f));
+	if (bStream)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks: grown round the camera's view as it goes"), Chunks.Num());
+		return;
+	}
 	TArray<FGrown> Grown;
 	Grown.SetNum(Chunks.Num());
 	ParallelFor(Chunks.Num(), [&](int32 C) { Grow(Chunks[C], Grown[C]); });
@@ -414,6 +421,22 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 		Chunk.Instances += Count;
 	}
 	TotalInstances += Chunk.Instances;
+	Chunk.bGrown = true;   // rail (the decades)
+}
+
+void AWbGroundCover::Release(FChunk& Chunk)
+{
+	// rail (the decades): a chunk far out of view lets its plants go (they grow again when the view comes back).
+	for (int32 P = 0; P < PlantCount; ++P)
+	{
+		if (!Chunk.Components[P]) { continue; }
+		AllComponents.Remove(Chunk.Components[P]);
+		Chunk.Components[P]->DestroyComponent();
+		Chunk.Components[P] = nullptr;
+	}
+	TotalInstances -= Chunk.Instances;
+	Chunk.Instances = 0;
+	Chunk.bGrown = false;
 }
 
 double AWbGroundCover::RebuildArea(double MinX, double MinY, double MaxX, double MaxY)
@@ -461,7 +484,9 @@ void AWbGroundCover::Tick(float DeltaTime)
 	if (Queued.Num() > 0)
 	{
 		// rail (building): a few of the chunks that wait, grown side by side and planted here.
-		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("cover.regrow_per_frame"), 2.0f))));
+		// rail (the decades): streaming in as the view moves takes more a frame than a regrowth after building.
+		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f));
+		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, PerFrame));
 		TArray<FGrown> Grown;
 		Grown.SetNum(Count);
 		ParallelFor(Count, [&](int32 I) { Grow(Chunks[Queued[I]], Grown[I]); });
@@ -503,6 +528,42 @@ void AWbGroundCover::Tick(float DeltaTime)
 		}
 	}
 	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+	if (bStream && Terrain)
+	{
+		// >>> rail (the decades): where the camera looks (its ray down to the land), and how far round that the cover
+		// is grown: about two and a half times the camera's distance, at least cover.stream_min_m; let go 30 % further.
+		const FVector Fwd = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation() + PC->PlayerCameraManager->GetCameraRotation().Vector() * 100.0) - Cam;
+		const double GroundZ = Terrain->HeightAt(Cam.X, Cam.Y);
+		const double Down = FMath::Max(-Fwd.Z, 0.05);
+		const double Reach = FMath::Min((Cam.Z - GroundZ) / Down, 6000.0);
+		const FVector2D Look = FVector2D(Cam.X, Cam.Y) + FVector2D(Fwd.X, Fwd.Y) * Reach;
+		const double Range = FMath::Max(double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 450.0f)), FWbTune::Get().F(TEXT("cover.stream_k"), 2.6f) * FMath::Max(Reach, 1.0));
+		TArray<int32> Want;
+		for (int32 C = 0; C < Chunks.Num(); ++C)
+		{
+			FChunk& Chunk = Chunks[C];
+			const double D = FVector2D::Distance(Chunk.Origin + FVector2D(ChunkSize * 0.5, ChunkSize * 0.5), Look);
+			if (!Chunk.bGrown && D < Range && !Queued.Contains(C)) { Want.Add(C); }
+			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
+		}
+		if (!bStreamStarted && Want.Num() > 0)
+		{
+			// The first frame: everything in view at once, so no recording opens on bare ground.
+			bStreamStarted = true;
+			TArray<FGrown> Grown;
+			Grown.SetNum(Want.Num());
+			ParallelFor(Want.Num(), [&](int32 I) { Grow(Chunks[Want[I]], Grown[I]); });
+			for (int32 I = 0; I < Want.Num(); ++I) { Plant(Chunks[Want[I]], Grown[I]); }
+			UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks grown round the first view (%.0f m), %d plants"), Want.Num(), Range, TotalInstances);
+		}
+		else
+		{
+			// The nearest first.
+			Want.Sort([&](int32 A, int32 B) { return FVector2D::DistSquared(Chunks[A].Origin, Look) < FVector2D::DistSquared(Chunks[B].Origin, Look); });
+			Queued.Append(Want);
+		}
+	}
+	// <<< rail
 	for (FChunk& Chunk : Chunks)
 	{
 		const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);

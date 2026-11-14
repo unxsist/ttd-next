@@ -79,6 +79,7 @@ private:
 		double MinZ = 0.0, MaxZ = 0.0;
 		TObjectPtr<UInstancedStaticMeshComponent> Components[PlantCount];
 		int32 Instances = 0;
+		bool bGrown = false;    // rail (the decades): on a large map only the chunks round the camera's view are grown
 	};
 	struct FGrown
 	{
@@ -100,6 +101,11 @@ private:
 	TArray<FChunk> Chunks;
 	int32 TotalInstances = 0;
 	TArray<int32> Queued;       // rail (building): chunks waiting to be regrown, oldest first
+	// rail (the decades): a 4 km county grew 17.9 M plants at load, most of them never in view; on a map of more than
+	// cover.stream_from chunks they are grown round where the camera looks and let go further off.
+	bool bStream = false;
+	bool bStreamStarted = false;
+	void Release(FChunk& Chunk);
 	float Density = 1.0f;
 	uint32 TuneRevision = 0;
 	static constexpr double ChunkSize = 64.0;

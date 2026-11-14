@@ -75,6 +75,7 @@ namespace wba
 		double curvature = 0.0;       // 1/m under the engine
 		TrainState state = TrainState::Running;
 		bool steam = true;
+		uint8_t traction = 0;         // 0 steam, 1 diesel, 2 electric, 3 maglev (no wheels on rails: no joints, no rumble)
 		Deck deckLoco = Deck::Ground; // under the engine
 		Deck deckTrain = Deck::Ground;// under most of the train
 		std::vector<float> axles;     // metres behind the head, every axle

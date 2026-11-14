@@ -283,6 +283,8 @@ namespace wba
 		float wStone = 0, wGirder = 0, wTunnel = 0, wTunnelE = 0;
 		float grindGain = 0.0f, squealGain = 0.0f;
 		Wander squealWobble;
+		double motorPhase[8] = {};
+		Biquad whoosh, motorNoise;
 		std::vector<Sched> sched;
 		double clock = 0.0;                      // seconds since it was first heard
 		Rng rng;
@@ -697,6 +699,8 @@ namespace wba
 			t.girderEq.Peak(170.0, 1.2, 8.0);
 			t.tunnelLp.Lowpass(650.0, 0.7);
 			t.tunnelLpE.Lowpass(650.0, 0.7);
+			t.whoosh.Bandpass(500.0, 0.5);
+			t.motorNoise.Lowpass(300.0, 0.7);
 			t.squealA.Bandpass(2650.0, 40.0);
 			t.squealB.Bandpass(3920.0, 50.0);
 			auto& wh = groups["train/whistle_"];
@@ -848,7 +852,7 @@ namespace wba
 			// ---- starting: slack taken up along the train, the cocks open ----
 			if (movingNow && !t.moving)
 			{
-				if (wasStill > 1.0 && t.clock > 0.5)
+				if (wasStill > 1.0 && t.clock > 0.5 && in.traction != 3)
 				{
 					float when = 0.12f + t.rng.R(0.0f, 0.06f);
 					float g = 1.0f;
@@ -948,6 +952,34 @@ namespace wba
 			const float fastShare = Smooth(3.8f, 7.0f, t.beatRate) * Clamp((t.effort - 0.15f) * 1.6f, 0.0f, 1.0f);
 			t.fast.Add(t.eng.dry, 0.6f * tune.chuff * trainGain * fastShare * (in.steam ? 1.0f : 0.0f), Clamp(t.beatRate / 6.6f, 0.85f, 1.22f), coef);
 
+			// ---- engines that are not steam: a diesel's drone, an electric's motor whine, a maglev's hum and rush of air ----
+			if (in.traction == 1 || in.traction == 2 || in.traction == 3)
+			{
+				const float sp = float(t.speed);
+				float f0 = 0.0f, g = 0.0f;
+				int partials = 0;
+				if (in.traction == 1) { f0 = Lerp(24.0f, 46.0f, Clamp(t.effort * 0.7f + sp / 60.0f, 0.0f, 1.0f)); g = 0.16f * (0.45f + 0.55f * t.effort); partials = 8; }
+				else if (in.traction == 2) { f0 = 70.0f + sp * 22.0f; g = 0.035f * Clamp(sp / 4.0f, 0.0f, 1.0f) * (0.4f + 0.6f * t.effort); partials = 3; }
+				else { f0 = 100.0f; g = 0.02f; partials = 2; }
+				const float wg = in.traction == 3 ? 0.6f * Clamp((sp / 50.0f) * (sp / 50.0f), 0.0f, 2.0f) : 0.0f;
+				t.whoosh.Bandpass(380.0 + 14.0 * double(sp), 0.5);
+				for (int i = 0; i < kBlock; ++i)
+				{
+					float x = 0.0f;
+					for (int k = 1; k <= partials; ++k)
+					{
+						double& ph = t.motorPhase[k - 1];
+						ph += 2.0 * kPi * double(f0) * k / kRate;
+						if (ph > 2.0 * kPi) { ph -= 2.0 * kPi; }
+						x += float(std::sin(ph)) / float(k) * (in.traction == 1 && (k & 1) == 0 ? 1.3f : 1.0f);
+					}
+					const float n = t.pink2.Next(t.rng);
+					x = x * g + t.motorNoise.Run(n) * g * (in.traction == 1 ? 1.2f : 0.2f);
+					t.eng.dry[i] += x * trainGain;
+					t.body.dry[i] += t.whoosh.Run(n) * wg * trainGain;
+				}
+			}
+
 			// ---- the wheels: every axle over every rail joint ----
 			const double L = std::max(3.0, double(tune.jointSpacing));
 			if (t.joint.size() != in.axles.size())
@@ -955,7 +987,7 @@ namespace wba
 				t.joint.resize(in.axles.size());
 				for (size_t i = 0; i < in.axles.size(); ++i) { t.joint[i] = int64_t(std::floor((t.rolled - double(in.axles[i]) + t.jointPhase) / L)); }
 			}
-			if (movingNow && moved > 0.0 && t.speed > 0.4)
+			if (movingNow && moved > 0.0 && t.speed > 0.4 && in.traction != 3)
 			{
 				const float sp = float(t.speed);
 				const float jg = tune.joints * trainGain * Clamp(std::pow(sp / 14.0f, 0.8f), 0.12f, 1.35f);
@@ -984,7 +1016,7 @@ namespace wba
 
 			// ---- rumble, brakes, squeal ----
 			const float spd = float(t.speed);
-			const float rum = tune.rumble * trainGain * Clamp(std::pow(spd / 20.0f, 1.25f), 0.0f, 1.6f);
+			const float rum = in.traction == 3 ? 0.0f : tune.rumble * trainGain * Clamp(std::pow(spd / 20.0f, 1.25f), 0.0f, 1.6f);
 			const bool braking = in.state == TrainState::Braking && movingNow;
 			t.grindGain += ((braking && spd < 12.0f ? Clamp(spd / 6.0f, 0.15f, 1.0f) : 0.0f) - t.grindGain) * BlockCoef(0.3f);
 			const float squealWant = (braking && spd < 5.5f && spd > 0.15f) ? (1.0f - spd / 5.5f) : 0.0f;
@@ -1007,7 +1039,7 @@ namespace wba
 				const Clip* c = groups.count("train/squeal_") ? Pick("train/squeal_", t.rng) : nullptr;
 				if (c) { Grain(t, t.body, c, tune.brakes * trainGain * t.rng.R(0.5f, 0.9f), 1.0 + double(t.rng.N()) * 0.05, 0, 0.0f, 5, 2); }
 			}
-			t.roll.Add(t.body.dry, 0.4f * tune.rumble * trainGain * Clamp(spd / 18.0f, 0.0f, 1.3f), Clamp(0.75f + spd / 50.0f, 0.75f, 1.35f), coef);
+			if (in.traction != 3) t.roll.Add(t.body.dry, 0.4f * tune.rumble * trainGain * Clamp(spd / 18.0f, 0.0f, 1.3f), Clamp(0.75f + spd / 50.0f, 0.75f, 1.35f), coef);
 
 			// ---- what was scheduled: clanks, doors, the answer to the guard, the brake release ----
 			for (size_t i = 0; i < t.sched.size();)

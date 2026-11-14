@@ -541,7 +541,8 @@ void AWbAudio::Trains(const FVector& Ear, double Dt)
 		In.driverRadius = S.DriverRadius;
 		In.state = wba::TrainState(S.State);
 		const FString LocoName = S.LocoAsset.ToString();
-		In.steam = !(LocoName.Contains(TEXT("diesel")) || LocoName.Contains(TEXT("electric")) || LocoName.Contains(TEXT("maglev")));
+		In.traction = LocoName.Contains(TEXT("maglev")) ? 3 : LocoName.Contains(TEXT("electric")) ? 2 : LocoName.Contains(TEXT("diesel")) ? 1 : 0;
+		In.steam = In.traction == 0;
 		// Where every axle, coupling and door is: the vehicles' half lengths follow from the spacing of their centres.
 		double Behind = LocoHalf, Half = LocoHalf;
 		FVector Tail = Head;

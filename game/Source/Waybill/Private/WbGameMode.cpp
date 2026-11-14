@@ -110,7 +110,10 @@ void AWbGameMode::ApplyRendererSettings()
 	{
 		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(S.Name))
 		{
-			Var->Set(T.F(*(FString(TEXT("cvar.")) + S.Name), S.Value), ECVF_SetByCode);
+			// A tune file's value goes as written (an integer stays an integer); the default as a number.
+			FString Text;
+			if (T.Text(*(FString(TEXT("cvar.")) + S.Name), Text)) { Var->Set(*Text, ECVF_SetByCode); }
+			else { Var->Set(S.Value, ECVF_SetByCode); }
 		}
 		else
 		{
@@ -118,12 +121,13 @@ void AWbGameMode::ApplyRendererSettings()
 		}
 	}
 	// Any other console variable named in the tune file ("cvar.<name> = value").
-	T.ForEachPrefixed(TEXT("cvar."), [](const FString& Name, float Value)
+	T.ForEachPrefixedText(TEXT("cvar."), [](const FString& Name, const FString& Value)
 	{
 		if (IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(*Name))
 		{
-			Var->Set(Value, ECVF_SetByCode);
-			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %g (tune file)"), *Name, Value);
+			// As written: "4194304" stays an integer (a float's "4.1943e+06" made an integer cvar read 4).
+			Var->Set(*Value, ECVF_SetByCode);
+			UE_LOG(LogWb, Display, TEXT("LogWb: cvar %s = %s (tune file); it reads %s"), *Name, *Value, *Var->GetString());
 		}
 		else
 		{

@@ -1,0 +1,90 @@
+{
+ "id": "tower_1965_point_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -10.6,
+   -11.45,
+   -0.5
+  ],
+  "max": [
+   11.2093,
+   10.75,
+   59.13
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -11.2,
+   0.2
+  ]
+ },
+ "tris": 56304,
+ "materials": [
+  "m_brick_red",
+  "m_stone_concrete",
+  "m_alu",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_paint",
+  "m_zinc",
+  "m_iron",
+  "m_matte",
+  "m_roof_clay_plain",
+  "emit_sodium",
+  "m_paving_gravel",
+  "m_paving",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 16,
+ "bytes": 33287644,
+ "problems": [],
+ "notes": "People living here: 160. Concrete and Sodium, the signature: a point block of twenty storeys in precast concrete panels in banded shades, balcony stacks on three faces with washing and prams, the stair and lift tower on the north with sodium lamps on its landings (emit_sodium: on at dusk), lift motor room, tank room and TV aerials on the flat roof, an entrance canopy, a bin store and rotary dryers on the lawn. Stands in grass: the map gives it lawn round it. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "tower_1965_point_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 4.3,
+  "coverage": 0.441,
+  "area_m2": 24610.79,
+  "borrowed_faces": 15914,
+  "seconds": 12.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.277,
+   0.011,
+   0.155,
+   0.2
+  ]
+ },
+ "footprint_m": [
+  23.0,
+  23.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.55,
+ "height_m": 59.13,
+ "era": 1965,
+ "population": 160,
+ "floors": 20
+}

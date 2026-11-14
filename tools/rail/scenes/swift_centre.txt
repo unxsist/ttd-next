@@ -1,3 +1,8 @@
+# RETIRED (2026-11-14): tied to the terraced county of 32892c0, before the core's 2050 round (2018e69). On the current
+# county its first station's tiles hold a building and the scene stops there. The 2050 Swift scene is now the autopilot's
+# own game (its line Madderbridge 2 - Elmby 2, the 2045 towers round the station): record decades_2050.wbsave as it is.
+# tools/rail/swift_scene.sh refuses to build this unless WB_OLD_COUNTY=1. Kept as an example of a scene file.
+#
 # The Swift through Madderbridge in 2050: the decades game (the core's autopilot played from 1905, saved in 2050) with a
 # second Swift line across the town's north side, built with the player's own commands and plans (tools/rail/scene.cpp).
 # Made by tools/rail/swift_scene.sh: {base} is the autopilot's save, {out} the scene's.

@@ -230,6 +230,14 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		WbWeather::Fill(I.Custom, 0.5f, 1.0f, Weather);
 	};
 	TSet<FIntPoint> Seen;
+	// rail (chunks): the chunks a relaid tile's pieces were in and are in now; only they are written again.
+	TSet<FIntPoint> DirtyModules, DirtyFurniture;
+	const bool bFirst = LaidTiles.Num() == 0;
+	const auto MarkDirty = [&](const FLaidTile& Tile)
+	{
+		for (const FInst& I : Tile.Modules) { DirtyModules.Add(Modules.ChunkOf(I.Xf.GetLocation())); }
+		for (const FInst& I : Tile.Furniture) { DirtyFurniture.Add(Furniture.ChunkOf(I.Xf.GetLocation())); }
+	};
 	for (const FWbRoadTile& T : Net.Tiles())
 	{
 		const FIntPoint Key(T.X, T.Y);
@@ -245,9 +253,11 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		Stamp = HashCombineFast(Stamp, (uint32(T.Edges) << 8) | (uint32(Turns) << 4) | uint32(T.Class));
 		Stamp = HashCombineFast(Stamp, HashCombineFast(GetTypeHash(FName(Lamp)), uint32(FMath::RoundToInt32(Z * 100.0)) ^ (uint32(FMath::RoundToInt32(Width * 1000.0)) << 20)));
 		FLaidTile& Tile = LaidTiles.FindOrAdd(Key);
-		if (Tile.Stamp != Stamp || Tile.Stamp == 0)
+		const bool bRelaidNow = Tile.Stamp != Stamp || Tile.Stamp == 0;
+		if (bRelaidNow)
 		{
 			++Relaid;
+			MarkDirty(Tile);
 			Tile = FLaidTile();
 			Tile.Stamp = Stamp == 0 ? 1u : Stamp;
 			const FName Id = Kind.IsNone() ? NAME_None : FName(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
@@ -311,27 +321,35 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 				}
 			}
 		}
+		if (bRelaidNow) { MarkDirty(Tile); }   // and the chunks of its new pieces
 		MissingCount += Tile.bMissing ? 1 : 0;
 		LaidCount += Tile.Modules.Num();
 		Narrowed += Tile.bNarrowed ? 1 : 0;
 		Trees += Tile.Trees;
-		for (const FInst& I : Tile.Modules)
+	}
+	// Tiles whose road is gone.
+	for (auto It = LaidTiles.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { MarkDirty(It.Value()); It.RemoveCurrent(); ++Relaid; } }
+	// Everything again the first time and when much has changed (a new era's surfaces or lamps); else the dirty chunks.
+	const bool bAll = bFirst || Relaid * 4 > LaidTiles.Num();
+	for (const TPair<FIntPoint, FLaidTile>& Pair : LaidTiles)
+	{
+		for (const FInst& I : Pair.Value.Modules)
 		{
+			if (!bAll && !DirtyModules.Contains(Modules.ChunkOf(I.Xf.GetLocation()))) { continue; }
 			FWbRailBatch& B = Batches.FindOrAdd(I.Mesh);
 			B.Transforms.Add(I.Xf);
 			B.Custom.Append(I.Custom, WbWeather::NumFloats);
 		}
-		for (const FInst& I : Tile.Furniture)
+		for (const FInst& I : Pair.Value.Furniture)
 		{
+			if (!bAll && !DirtyFurniture.Contains(Furniture.ChunkOf(I.Xf.GetLocation()))) { continue; }
 			FWbRailBatch& B = Lamps.FindOrAdd(I.Mesh);
 			B.Transforms.Add(I.Xf);
 			B.Custom.Append(I.Custom, WbWeather::NumFloats);
 		}
 	}
-	// Tiles whose road is gone.
-	for (auto It = LaidTiles.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); ++Relaid; } }
-	Modules.Commit(Owner, Batches, WbWeather::NumFloats);
-	Furniture.Commit(Owner, Lamps, WbWeather::NumFloats);
+	if (bAll || DirtyModules.Num() > 0) { Modules.Commit(Owner, Batches, WbWeather::NumFloats, true, nullptr, bAll ? nullptr : &DirtyModules); }
+	if (bAll || DirtyFurniture.Num() > 0) { Furniture.Commit(Owner, Lamps, WbWeather::NumFloats, true, nullptr, bAll ? nullptr : &DirtyFurniture); }
 	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules for %d, %d tiles laid anew (%d tiles without their module yet, %d straights narrowed to their street's width), %d lamps, %d street trees, %.1f ms"),
 		LaidCount, Year, Relaid, MissingCount, Narrowed, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0, Trees, (FPlatformTime::Seconds() - T0) * 1000.0);
 }

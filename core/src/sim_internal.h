@@ -20,7 +20,11 @@ void train_release_all(World& w, u32 index);
 void train_trim_authority(World& w, u32 index, u32 keep);
 u32 train_braking_step(const World& w, u32 index); // the first path step it could still stop on
 int train_claim_direction(const World& w, u32 index, PieceRef piece); // which way it holds the piece (0, 1), or -1
-void trains_check_deadlocks(World& w);              // finds rings of trains waiting for each other
+void trains_check_deadlocks(World& w);              // finds rings of trains waiting for each other, and frees them on gentle tiers
+// SendBack: can it (exec false), or do it: turn round and head for the nearest earlier stop it can reach.
+bool train_send_back(World& w, u32 index, bool exec, u32* station);
+u32 train_nearest_depot(const World& w, u32 index);  // the company's depot nearest the train, or kNoId
+void train_recall(World& w, u32 index, u32 depot);   // off the track and into the depot, stopped
 
 // route.cpp: plans one more leg at the end of the train's path.
 bool train_plan_leg(World& w, u32 index, i64* cost_out = nullptr);
@@ -63,6 +67,7 @@ inline i32 tier_rating_start(const World& w) {
 inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;
     e.tick = w.tick;
+    e.world = w.map.world;
     e.type = type;
     e.a = a;
     e.b = b;

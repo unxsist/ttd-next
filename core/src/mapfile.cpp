@@ -117,6 +117,8 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
 
     bool sized = false;
     bool have_heights = false;
+    i64 map_money[kMaxCompanies];
+    for (i64& m : map_money) m = -1;
     Section section = Section::None;
     i32 row = 0;
     i32 rows_wanted = 0;
@@ -241,6 +243,7 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             c.name = std::string(ln[2]);
             c.money = money;
             c.unlimited = ln[4] == "unlimited";
+            map_money[idx] = money;
         } else if (k == "heights") {
             section = Section::Heights;
             row = 0;
@@ -497,6 +500,8 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
     if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
     world.events.clear();
+    for (int i = 0; i < kMaxCompanies; ++i) // the map's own money stands (a 'rules tier' line does not replace it)
+        if (map_money[i] >= 0) world.companies[i].money = map_money[i];
     world.undo.clear(); // what a map contains is where the game starts: nothing to take back
     world.undo_seq = 0;
     return true;

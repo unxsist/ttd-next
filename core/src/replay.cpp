@@ -36,12 +36,25 @@ bool replay_parse(std::string_view text, Replay& out, std::string* err) {
             c.company = static_cast<u8>(company);
             for (std::size_t i = 0; i < 6; ++i)
                 if (!parse_i32(ln[4 + i], c.a[i])) return text_error(err, ln.line_no, "cmd needs six integer arguments");
-            // Then the text, when the command has one, and "ext" with the numbers of its list.
+            // Then the text, when the command has one, "world <n>" when it is not the home world,
+            // and "ext" with the numbers of its list.
             std::size_t at = 10;
-            if (!(ln[at] == "ext" && ln.size() > at + 1)) {
+            if (ln[at] == "world") {
+                i32 wid = 0;
+                if (!parse_i32(ln[at + 1], wid) || wid < 0 || wid > 255) return text_error(err, ln.line_no, "cmd: bad world");
+                c.world = static_cast<WorldId>(wid);
+                at += 2;
+            }
+            if (!(ln[at] == "ext" && ln.size() > at + 1) && at < ln.size()) {
                 const std::string_view t = ln[at];
                 for (std::size_t i = 0; i < t.size() && i + 1 < sizeof(c.text); ++i) c.text[i] = t[i];
                 ++at;
+                if (ln[at] == "world") {
+                    i32 wid = 0;
+                    if (!parse_i32(ln[at + 1], wid) || wid < 0 || wid > 255) return text_error(err, ln.line_no, "cmd: bad world");
+                    c.world = static_cast<WorldId>(wid);
+                    at += 2;
+                }
             }
             if (at < ln.size()) {
                 if (ln[at] != "ext") return text_error(err, ln.line_no, "cmd: expected 'ext' before the list");
@@ -101,6 +114,11 @@ void replay_write(const Replay& rp, std::string& out) {
         if (c.text[0] != 0) {
             out += " ";
             append_quoted(out, c.text);
+        }
+        if (c.world != kHomeWorld) {
+            if (c.text[0] == 0) out += " \"\""; // (so that the text slot is not taken for the world)
+            out += " world ";
+            append_int(out, c.world);
         }
         if (!c.ext.empty()) {
             out += " ext";

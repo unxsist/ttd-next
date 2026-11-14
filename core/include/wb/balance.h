@@ -21,6 +21,7 @@ constexpr int kExtendSteps = 4;         // signals a fast train may take in one 
 constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for a train coming the other way
 constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
 constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
+constexpr u32 kAutoResolveTicks = 600;  // on tiers that do, the game frees a ring this long after finding it
 
 // ---- Land and undo -----------------------------------------------------------
 constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
@@ -68,7 +69,7 @@ constexpr i64 kProfileBendCost = 200;  // per change of gradient
 constexpr i32 kReachTiles = 12;        // how far a platform tile collects and delivers
 constexpr i32 kAcceptMin = 100;        // acceptance points a station needs to accept a cargo
 constexpr i32 kComfortBase = 100;      // units that can wait without anyone minding ...
-constexpr i32 kComfortPlatformTile = 20; // ... plus this per platform tile
+constexpr i32 kComfortPlatformTile = 40; // ... plus this per platform tile
 constexpr u32 kRatingPeriod = 150;
 constexpr i32 kRatingStep = 8;
 constexpr i32 kRatingStart = 700;      // Cozy; tiers arrive with slice 3

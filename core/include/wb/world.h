@@ -65,6 +65,7 @@ struct TownMonth {
 };
 
 struct Town {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     i32 cx = 0; // centre tile
     i32 cy = 0;
@@ -98,6 +99,7 @@ struct IndustryCargo {
 };
 
 struct Industry {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u16 type = 0;  // index into Content::industries
     i32 x = 0;     // its south-west tile; the footprint is the type's
@@ -111,6 +113,7 @@ struct Industry {
 // ---- Depots --------------------------------------------------------------------
 // One tile with a stub of track. Trains are bought here and enter the network through `entry`.
 struct Depot {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     u32 tile = 0;
@@ -137,6 +140,7 @@ struct StationCargo {
 };
 
 struct Station {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     std::vector<u32> tiles; // station track tiles, ascending tile index
@@ -235,6 +239,7 @@ struct TrainSpec {
 };
 
 struct Train {
+    WorldId world = kHomeWorld; // the world it is on
     u8 owner = 0;
     TrainState state = TrainState::Limbo;
     u32 line = kNoId;
@@ -274,6 +279,8 @@ struct Train {
     bool turned = false;        // it has changed direction at this stand (it does so once)
     bool claimed = false;       // it holds track ahead of it up to a signal or its platform
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
+    u32 deadlock_tick = 0;      // ... since when
+    u8 fix = 0;                 // the ring's way out, on the train it concerns: 1 send it back, 2 recall it to a depot
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
     // Slice 2: depots and selling.
@@ -361,9 +368,12 @@ enum class EventType : u8 {
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
     HouseBuilt = 16,      // a town id, b the new house's map object id
+    TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
+    TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
 };
 
 struct Event {
+    WorldId world = kHomeWorld; // the world it is on
     u32 tick = 0;
     EventType type = EventType::TrackChanged;
     u32 a = 0;
@@ -420,7 +430,8 @@ struct World {
 
     // ---- running ----
     void submit(const Command& c); // applies at tick max(c.tick, current tick)
-    void step();                   // one tick: due commands, trains, calendar
+    void step();                   // one tick: due commands, then each world (towns, industries, trains), then the calendar
+    void step_world();             // one world's part of a tick
     CmdResult validate(const Command& c) const; // what execute() would return, without changing anything
     CmdResult execute(const Command& c);        // apply now (map loading, tools, and step() itself)
     // Everything the command would build or remove, its price, and every problem with its

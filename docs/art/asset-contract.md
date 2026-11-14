@@ -658,3 +658,32 @@ car's length. Built to the guideway's section above.
 - Anchors for life: `door_concourse_l/r`, `stair_foot_l/r`, `lift_l/r`, `platform_l/r`, `cafe`, `bike_racks`,
   `shuttle_bay`, `light_a/b`.
 
+## Industries (industry artist, 2026-11-14)
+
+One asset per industry type, id `industry_<type id>` as `content/industries.wbdata` names it, category `building`,
+footprint in whole tiles (colliery and power station 3 x 3, farm and flour mill 2 x 2), origin at the middle of the
+footprint on the levelled yard (z = 0), front to -Y. Built on the village kit (`art/blender/industry/`), so the slots
+are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produces` / `accepts`), `age`, `height_m`.
+
+- **The yard is in the mesh.** Each industry carries its own ground (cinders, mud, setts) over the whole footprint,
+  10 to 20 cm proud of z = 0, its rim sunk 7 cm below z = 0 within 0.7 m of the footprint's edge, so the levelled
+  terrain under it never shows and no edge shows either. Puddles are flat sheets on slot **`glass_water_puddle`** set
+  into hollows of that ground (the shore is where they meet): render it like still water (dark, reflective, no snow).
+  The cooling pond and troughs use **`glass_water_pond`** the same way. Both are opaque in the export (alpha 1).
+- **Rails in the yard** are the industry's own (a colliery siding, a power station's coal road): rail tops about
+  0.3 m above z = 0, along X, ending in a buffer stop at the -X end and running out at the +X edge of the footprint.
+  They are not the player's track; nothing connects to them.
+- **Moving parts:** the colliery's two sheave wheels are one mesh, `industry_colliery_sheave`, listed twice in `parts`
+  (`shared_part_meshes`), kind `rotor`, `axis` [1, 0, 0], with **`spin`** +1 or -1: they turn opposite ways (one cage
+  rises while the other falls). Turn them only while the colliery is "winding" (puffs from `steam_a` at the same time).
+- **Anchors:** `chimney_*` (smoke: the industries' stacks are tall and smoke heavily and all the time), `steam_*`
+  (engine exhausts puff; the power station's cooling tower, `steam_b`/`steam_c`, plumes all the time), `door`,
+  `door_b`, `light_firing` (a firing door glowing on `emit_hearth`), `loading_a/b` (the colliery's chute mouths over
+  the wagons), `hoist` (the mill's sack on its rope), `pump`, `hens` (where the engine's hens should scratch about).
+- **Slots new with the industries:** `m_coal`, `m_coal_spoil` (not weathered), `m_paving_cinder`, `m_paving_mud`,
+  `m_paving_setts` (paving class), `m_iron_corrugated` (iron class: rusts), `m_hay_rick`, `m_hay_thatch`, `m_hay_straw`
+  (not weathered), `m_flour` (flour dust lying on things: matte), `nosnow_steel_track` (a rail's polished head), and
+  the two water slots above. Plants on the yards are the flora area's `grass_tuft_*` / `flowers_patch_*` joined into
+  the mesh on their own `foliage_` slots, as on the 2050 buildings.
+- **`wagon_grain_a`** (rolling stock): the four-wheel kit's underframe and length (6.00 m over couplers), sharing
+  `wagon_wheelset_a`; anchors `hatch_a..c` (grain pours in) and `outlet_a/b` (it runs out below).

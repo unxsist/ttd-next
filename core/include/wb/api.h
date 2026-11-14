@@ -65,7 +65,7 @@ struct MapSnapshot {
     u32 land_revision = 0;  // changes when heights, ground, water or objects change
     u32 track_revision = 0; // changes when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // changes when lines or names change
-    Map map;                // heights, tiles (ground, water, track, platforms), objects, backdrop
+    Map map;                // heights, tiles (ground, water, track, platforms), objects, backdrop; map.world is its world
     std::vector<StationView> stations;
     std::vector<LineView> lines;
     std::vector<DepotView> depots;

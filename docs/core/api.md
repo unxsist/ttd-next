@@ -936,7 +936,183 @@ Left out: the street plan and new streets (the core has no road network yet, so 
 along the roads and lanes the map gives it), building time and scaffolding, landmarks, house types
 by era and zone from content data, renewal, decline, the council.
 
-## 16. Not there yet
+## 16. Balance, words, and seeds for later (after slice 2)
+
+### 16.1 Balance, measured
+
+`build/core/wb_autopilot [--tier cozy|medium|...] [--years 20] [--quiet] [--check]` plays Marlvale
+headless the way a careful beginner would, and `ctest` runs it for six years as
+`autopilot_meets_the_balance_targets`.
+
+**How it plays.** It builds lines in this order, each when it has the price and a tenth of its
+starting money in hand:
+1. a passenger line between the two nearest towns;
+2. a second passenger line;
+3. coal from a colliery to a power station;
+4. grain from a farm to the mill;
+5. flour from the mill to the nearest town that takes it;
+6. a third passenger line.
+
+Each line has:
+- a terminus at each end with two platforms of 8 tiles, a two-tile throat and a depot behind the
+  first platform;
+- single track between, routed round houses and other lines, over water straight on, and with
+  four straight pieces between turns out in the country;
+- a tank engine with three coaches and a brake coach, or eight wagons and a van.
+
+Every 300 ticks it looks at buying a train. A line gets a second one when a full load is waiting
+(two for freight), and only once a passing loop near the middle with two one-way signals is
+built. It buys it while the first train stands at the far end, so the two meet at the loop.
+It uses the map's industries: on Marlvale the generator's colliery, power station, farm and mill
+(on a map with none it places stand-ins).
+
+Before the real game it silently plays a twin game with at most one train a line, to measure what a
+second train does to the ratings.
+
+**The targets, and what `--check` holds them to:**
+
+| Target | Measured on Cozy |
+|---|---|
+| The first line pays back its cost (stations, track, depot, first train) within about two game years | 1 year 9 months |
+| A coal train earns at least what a passenger train on a line of the same length does | ¤21,238 against ¤20,376 a train-year (126 and 150 pieces) |
+| Money never runs out for the beginner | lowest balance ¤96,604 (from ¤300,000) |
+| A second train visibly raises the ratings | 56 % against 46 % in the twin game (Medium: 58 % against 47 %) |
+| No deadlock, and the books add up every month | none in twenty years on either tier; they do |
+
+**Cozy, twenty years** (income per year by line kind, profit per train-year, ratings):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Profit per passenger train | Per freight train | Trains | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 146,386 | 34,226 | 11,186 | 9,376 | 0 | 10,456 | 6,195 | 6 | 68 % | 72 % |
+| 2 | 247,485 | 55,275 | 20,224 | 17,344 | 10,988 | 17,201 | 15,053 | 6 | 55 % | 68 % |
+| 5 | 548,027 | 52,917 | 25,280 | 17,344 | 14,424 | 16,415 | 17,884 | 6 | 51 % | 65 % |
+| 10 | 1,061,807 | 55,275 | 20,224 | 21,680 | 14,093 | 17,201 | 17,533 | 6 | 51 % | 64 % |
+| 15 | 1,570,458 | 52,906 | 25,280 | 17,344 | 13,666 | 16,411 | 17,631 | 6 | 51 % | 63 % |
+| 20 | 2,082,434 | 50,742 | 20,224 | 21,680 | 14,093 | 15,690 | 17,533 | 6 | 51 % | 63 % |
+
+**Medium, twenty years** (start ¤120,000; prices, running costs and upkeep at base, income at base):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Per passenger train | Per freight train | Trains | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 35,480 | 27,075 | 0 | 0 | 0 | 7,982 | 0 | 3 | 63 % | – |
+| 2 | 9,065 | 48,383 | 0 | 0 | 0 | 14,495 | 0 | 4 | 50 % | 76 % |
+| 5 | 46,966 | 47,291 | 17,600 | 18,880 | 6,049 | 10,530 | 12,656 | 7 | 51 % | 68 % |
+| 10 | 497,992 | 67,518 | 22,000 | 15,104 | 6,688 | 15,247 | 13,077 | 7 | 50 % | 65 % |
+| 15 | 948,763 | 64,924 | 17,600 | 18,880 | 6,852 | 14,599 | 12,924 | 7 | 50 % | 64 % |
+| 20 | 1,396,162 | 65,447 | 22,000 | 18,880 | 6,239 | 14,729 | 14,186 | 7 | 50 % | 64 % |
+
+On Medium the first line pays back in 2 years 10 months and the balance falls to ¤5,198 in the
+second year, while the freight lines are being built: tight but never negative, which is what a
+middle tier should feel like.
+
+**What was tuned** (all in content data except two constants):
+
+| | Before | Now | Why |
+|---|---|---|---|
+| Passenger, mail rate (m¤ per unit-km) | 4,000; 5,500 | 12,000; 16,000 | A train makes only about nine trips a game year (a year is twenty minutes); at the old fares a line took twelve years to pay back |
+| Coal, grain, flour rate | 4,500; 4,800; 6,500 | 28,000; 26,000; 32,000 | Freight runs loaded one way only and a mine makes a fixed amount: per train it must match passengers |
+| Coal, grain wagon; flour van | 10 t; 10 t; 8 t | 20 t; 20 t; 16 t | Eight wagons fill an 8-tile platform; with 10 t a freight train carried less than a coach train |
+| Passenger, mail patience | 1,500; 3,000 ticks | 3,000; 4,500 | Trains call every 5,000 to 8,000 ticks; at 1,500 the frequency part of the rating was always nothing, so a second train could not raise it |
+| `balance::kComfortPlatformTile` | 20 | 40 | A second platform should leave room to wait |
+| Tiers | constants in code | `content/tiers.wbdata` | Spec 12's factors, spec 06's rating start and floor, spec 08's natural growth, per tier |
+
+Core changes the measuring showed were needed:
+- **The head-on rule** no longer holds a train at a signal for an oncoming train that will pass by
+  another track (a passing loop): it refuses only when the other train's planned way runs over
+  the stretch this one would stand on.
+- **`tool::lay_route`** lays any route the caller has found.
+
+What the measuring also showed, for the interface and the tutorial:
+- **A second train on a single track earns nothing** without a passing loop, and the loop must be
+  near the middle and longer than the train (a 9-piece loop is passed through: the train does not
+  fit at its signal).
+- **Two trains that end up at the same end run as a convoy for ever**, unless the second starts
+  when the first is at the other end. Timetables (M3) are the real cure.
+- **A town's growth eats the gain** of a second train's frequency: the crowd waiting grows past
+  what the station is comfortable with, so the rating's "room" part falls as the "frequency"
+  part rises. Measured against a twin game the second train is worth about ten points.
+
+The tables are measured on Marlvale as the county generator makes it, with its own industries
+(868d32c). Run `wb_autopilot --years 20` again after any change to content, prices or the map.
+
+**Starting money.** A new game's cash is its tier's `start_money`: the county writes the default
+tier's (Cozy, ¤300,000), and `cmd::set_tier` at the start of a game (tick 0, nothing spent) gives
+every company the chosen tier's. Later it changes the rules, not the money. A map that names its
+tier keeps the money its `company` line says.
+
+### 16.2 "Why?" sentences
+
+```cpp
+#include "wb/present/why.h"
+std::string a = wb::why_train(*snapshot, train_view);  // "Waiting at Elmby for Madderbridge - Elmby train 1 to clear the track ahead."
+std::string b = wb::why_problem(plan.problems[0]);       // "The ground here is 5 m below the track, and an embankment can be at most 3 m high. ..."
+std::string c = wb::train_name(*snapshot, train_id);     // "the Madderbridge - Elmby train", "Madderbridge - Elmby train 2"
+std::string d = wb::money_text(-1234567);                // "-¤1,234,567"
+```
+
+One plain sentence for every reason a train waits and every reason a build is refused, for someone
+who has never played a train game, with the numbers that matter: how far the ground is below the
+track and how high a bank can be, what it costs and what there is, how much room there is under a
+bridge. A refused build's sentence also says what would work ("A bridge would carry it", "Undo
+that first"). The words come from the snapshot, so the interface can call these on any thread.
+English only; every sentence is made in `core/src/present_why.cpp` and nowhere else, so that a
+translation replaces one file. `err_text` stays the short form for logs.
+
+### 16.3 Ways out of a deadlock
+
+```cpp
+sim.submit(cmd::send_back(train));   // a standing train turns round and runs back to the nearest earlier stop it can reach
+sim.submit(cmd::recall(train));      // lifted off the track into the company's nearest depot, stopped (fee by tier)
+```
+
+- **When a ring is found** (15.1), the core also works out its way out, and marks it on the train it
+  concerns: `TrainView::fix` 1, "sending this train back frees them" (the first member, lowest id,
+  that can turn and find a clear way, as far as the first signal, to an earlier stop of its line);
+  else 2, "recalling this train frees them" (the first member that has a depot). The "Why?" sentence
+  of each train in the ring says so; the interface's one-click fix is the command on that train.
+- **SendBack** works on any standing train (not only in a ring). It turns round as at a terminus
+  (5 s, or 15 s when the engine runs round). It then runs to the nearest stop before the one it was
+  making for that it can reach the other way, and goes on with its line from there. It does not
+  turn again on the way. `Err::NotConnected` when there is no such stop or the way is not clear.
+  Event `TrainSentBack` (`b` the station, `c` 1 when the game did it).
+- **Recall** takes any train on the map into its company's nearest depot at once (as the crow
+  flies), stopped (`InDepot`, reason `Stopped`). Whoever is aboard gets off. The fee is the tier's
+  `recall_fee` share of its value: nothing on Sandbox, Cozy and Easy, 10 % on Medium, 20 % on Hard,
+  30 % on Godlike (spec 10). Event `TrainRecalled` (`b` the depot, `value` the fee).
+- **On Sandbox, Cozy and Easy** (`auto_resolve` in `content/tiers.wbdata`) the game frees a ring
+  itself 600 ticks (20 s) after finding it. It sends a train back when one can go, as spec 04 says.
+  When none can, it recalls one: that goes beyond the spec, so that nothing ever stays stuck on the
+  gentle tiers. On the others the fix is offered, never taken.
+
+Left out: waiting at the place it was sent back to until the track it wanted has been used (spec 04:
+`SENDBACK_HOLD`); a train sent back simply goes on with its line, and on a busy line it may meet
+the same ring again.
+
+### 16.4 Seeds for later worlds
+
+From `docs/design/beyond.md` 4.4: the two changes that are cheap now and dear after saves and
+multiplayer exist. Nothing else of space is in the core: no rules, no content.
+
+- **A world id** (`wb::WorldId`, `kHomeWorld` = 0). Each of these says which world it is on, saved and hashed:
+  - the map (`Map::world`, so `Snapshot::map->map.world`);
+  - every command (`Command::world`, 0 unless set);
+  - everything placed on a map: stations, depots, towns, industries, trains;
+  - every event.
+
+  A command for any other world is refused (`Err::OutOfMap`): there is one world today.
+  The tick runs each world in id order (`World::step_world`). Replays write `world <n>` for a
+  command that is not on the home world. Track pieces and train paths stay within one map, since
+  no train runs from one world to another: a later world is a second map in the same game, not a
+  change of every record.
+- **A calendar that runs on.** Years are 32-bit and nothing stops at 2050: a test runs the calendar
+  from 2040 to 2240 and saves and loads there. `wb::date_text(year, month, day)` (and
+  `date_text(snapshot)`, in `wb/present/why.h`) writes "12 May 1905" for any year.
+  `cmd::set_calendar_date` takes years 1 to 9999.
+
+Not done, though the design lists it: gravity as a per-world constant in train movement. It is a rule
+of later worlds, and the plan was to add none yet; the one literal is `kGradeMnPerKg` in `train.cpp`.
+
+## 17. Not there yet
 
 - No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.

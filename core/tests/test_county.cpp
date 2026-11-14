@@ -10,6 +10,32 @@
 
 using namespace wb;
 
+namespace {
+// The industries of a county by kind: colliery, power station, farm, flour mill (nullptr if none).
+struct Chains {
+    const Industry* at[4] = {nullptr, nullptr, nullptr, nullptr};
+    int count = 0;
+};
+Chains industries_of(const World& w) {
+    Chains c;
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        const Industry& ind = w.industries.at(i);
+        const std::string& id = w.content->industries[ind.type].id;
+        const int k = id == "colliery" ? 0 : (id == "power_station" ? 1 : (id == "farm" ? 2 : (id == "flour_mill" ? 3 : -1)));
+        ++c.count;
+        if (k >= 0) c.at[k] = &ind;
+    }
+    return c;
+}
+// Tiles between two industries' middles, east-west plus north-south (as fares are reckoned).
+int apart(const World& w, const Industry* a, const Industry* b) {
+    const IndustryType& ta = w.content->industries[a->type];
+    const IndustryType& tb = w.content->industries[b->type];
+    return std::abs(2 * a->x + ta.fp_w - 2 * b->x - tb.fp_w) / 2 + std::abs(2 * a->y + ta.fp_h - 2 * b->y - tb.fp_h) / 2;
+}
+} // namespace
+
 WB_TEST(the_county_is_a_place_to_build_a_railway) {
     std::string text;
     if (!read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text)) {
@@ -96,6 +122,23 @@ WB_TEST(the_county_is_a_place_to_build_a_railway) {
             const i64 dy = churches[a].y - churches[b].y;
             WB_EXPECT(dx * dx + dy * dy > static_cast<i64>(400000) * 400000 && dx * dx + dy * dy < static_cast<i64>(1150000) * 1150000);
         }
+    // Two chains for freight: a colliery up on the hill and a power station, a farm and a flour
+    // mill, each chain's ends 60 to 140 tiles apart; an industry's yard is blocked and level enough.
+    const Chains c = industries_of(w);
+    WB_EXPECT_EQ(c.count, 4);
+    for (const Industry* ind : c.at) {
+        WB_EXPECT(ind != nullptr);
+        if (ind == nullptr) continue;
+        const IndustryType& it = w.content->industries[ind->type];
+        for (i32 y = ind->y; y < ind->y + it.fp_h; ++y)
+            for (i32 x = ind->x; x < ind->x + it.fp_w; ++x) WB_EXPECT((m.tile(x, y).flags & kTileBlocked) != 0 && static_cast<Ground>(m.tile(x, y).ground) != Ground::Water);
+        WB_EXPECT(!ind->name.empty());
+    }
+    if (c.at[0] != nullptr && c.at[1] != nullptr && c.at[2] != nullptr && c.at[3] != nullptr) {
+        WB_EXPECT(apart(w, c.at[0], c.at[1]) >= 60 && apart(w, c.at[0], c.at[1]) <= 140);
+        WB_EXPECT(apart(w, c.at[2], c.at[3]) >= 60 && apart(w, c.at[2], c.at[3]) <= 140);
+        WB_EXPECT(c.at[0]->level >= 15); // the pit is on the ridge or its spur, the river's level is 3 and 4
+    }
 }
 
 // The same county a hundred and forty-five years on: content/maps/marlvale_2050.wbmap, from the
@@ -162,5 +205,14 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
     WB_EXPECT_EQ(halls, 1);
     WB_EXPECT(churches == 3 && bridge == 1);
     WB_EXPECT(figures > 1500); // about three times the people about in 1905
+    // The same industries where they stood, but the colliery: closed long ago and grown over.
+    const Chains a = industries_of(then);
+    const Chains b = industries_of(now);
+    WB_EXPECT_EQ(b.count, 3);
+    WB_EXPECT(b.at[0] == nullptr);
+    for (int k = 1; k < 4; ++k) {
+        WB_EXPECT(a.at[k] != nullptr && b.at[k] != nullptr);
+        if (a.at[k] != nullptr && b.at[k] != nullptr) WB_EXPECT(a.at[k]->x == b.at[k]->x && a.at[k]->y == b.at[k]->y && a.at[k]->name == b.at[k]->name);
+    }
     WB_EXPECT(now.map.objects.live_count() > 20000 && now.map.objects.live_count() < 64000);
 }

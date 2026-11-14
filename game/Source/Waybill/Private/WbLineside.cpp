@@ -113,7 +113,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	const int32 W = Map.width(), H = Map.height();
 	// The level track stands at on a tile: its formation's when it has one (track a player laid stands on a
 	// formation that need not be the land's level), else the land's.
-	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? double(T.formation_level) : double(Map.corner(X, Y)); };
+	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? wb::formation_base_mm(T.formation, T.formation_level) / 1000.0 : double(Map.corner(X, Y)); };
 
 	// ---- Platforms: a module per platform tile, a canopy along an island.
 	// Everything a station draws stays on the station's own tiles: the ramp down at each end of a platform is
@@ -241,7 +241,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 						const wb::Edge EA = wb::kPieceEndA[Piece], EB = wb::kPieceEndB[Piece];
 						const wb::Edge From = Dir ? EB : EA, To = Dir ? EA : EB;
 						const double Z = Layer == wb::kLayerBridge ? double(Tile.bridge_level)
-							: Tile.formation != wb::kFormNone ? double(wb::formation_edge_level(Tile.formation, Tile.formation_level, To)) : Site.GroundAt(X * 8.0 + wb::kEdgeHx[To] * 4.0, Y * 8.0 + wb::kEdgeHy[To] * 4.0);
+							: Tile.formation != wb::kFormNone ? wb::formation_edge_mm(Tile.formation, Tile.formation_level, To) / 1000.0 : Site.GroundAt(X * 8.0 + wb::kEdgeHx[To] * 4.0, Y * 8.0 + wb::kEdgeHy[To] * 4.0);
 						const FVector A(X * 8.0 + wb::kEdgeHx[From] * 4.0, Y * 8.0 + wb::kEdgeHy[From] * 4.0, Z), B(X * 8.0 + wb::kEdgeHx[To] * 4.0, Y * 8.0 + wb::kEdgeHy[To] * 4.0, Z);
 						// A metre and a half short of the node: where the train that it holds stops.
 						const FVector Travel = (B - A).GetSafeNormal();

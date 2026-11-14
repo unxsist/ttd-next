@@ -20,7 +20,7 @@
 // (GetWorldPointer: a real mouse or a script's, and never a press that began on a pane) and hands the
 // strip its readout (SetToolReadout). Without the interface (-wbnoui) the tools have keys of their own:
 // T track, Y remove, N platform, M depot, Esc or a right click to put the drag and then the tool away.
-// The track tool's options come from the bar's strip (Q W E R: bend first, bend last, and the same two
+// The track tool's options come from the bar's strip (Q W E R: straight first, slant first, and the same two
 // keeping the line level); without the interface B bends the other way (a platform: turns it a quarter),
 // L keeps the line level, and [ and ] shorten and lengthen a platform that is clicked, not dragged.
 //
@@ -83,7 +83,7 @@ struct FWbBuildState
 	bool bPointerOnLand = false;
 	FVector PointerMap = FVector::ZeroVector;   // where the pointer meets the land, map metres
 	// Options of the tool in hand.
-	bool bBendLate = false;      // track: the other of the two dogleg shapes
+	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
 	bool bStayLevel = false;     // track: keep the starting level
 	int32 PlatformTiles = 5;     // platform: length of a click without a drag
 	bool bSignalBoth = false;    // signal: two-way pairs

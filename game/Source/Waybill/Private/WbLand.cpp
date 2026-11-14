@@ -3,6 +3,8 @@
 #include "WbCommon.h"
 #include "WbTune.h"
 
+#include "wb/map.h"
+
 namespace
 {
 	/** Uniform cubic B-spline weights for the four samples around t in [0, 1). */
@@ -307,18 +309,14 @@ double FWbLand::Earthworks(double X, double Y, double Natural) const
 			const int32 I = M.TileIndex(NX, NY);
 			const uint8 Form = M.Formation[I];
 			if (!Form) { continue; }
-			// The formation's height at the point of its tile nearest to (X, Y): level, or a ramp of one level across the tile.
+			// The formation's height at the point of its tile nearest to (X, Y), from its four corners (exact for a level
+			// formation, a one-metre rise, a tilt under a climbing diagonal and a half level alike).
 			const double PX = FMath::Clamp(X, NX * 8.0, (NX + 1) * 8.0), PY = FMath::Clamp(Y, NY * 8.0, (NY + 1) * 8.0);
 			const double U = (PX - NX * 8.0) / 8.0, V = (PY - NY * 8.0) / 8.0;
-			double F = double(M.FormationLevel[I]);
-			switch (Form)
-			{
-			case 2: F += V; break;          // rises to the north
-			case 3: F += U; break;          // east
-			case 4: F += 1.0 - V; break;    // south
-			case 5: F += 1.0 - U; break;    // west
-			default: break;
-			}
+			const int32 Level = M.FormationLevel[I];
+			const double C0 = wb::formation_corner_mm(Form, Level, 0) / 1000.0, C1 = wb::formation_corner_mm(Form, Level, 1) / 1000.0;
+			const double C2 = wb::formation_corner_mm(Form, Level, 2) / 1000.0, C3 = wb::formation_corner_mm(Form, Level, 3) / 1000.0;
+			const double F = FMath::Lerp(FMath::Lerp(C0, C1, U), FMath::Lerp(C3, C2, U), V);
 			const double D = FMath::Sqrt(FMath::Square(X - PX) + FMath::Square(Y - PY));
 			Lower = FMath::Max(Lower, F - D * Slope);
 			Upper = FMath::Min(Upper, F + D * Slope);

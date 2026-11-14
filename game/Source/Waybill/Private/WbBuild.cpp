@@ -846,8 +846,8 @@ void AWbBuild::BuildGhost()
 		if ((Item.what == wb::PlanWhat::Track || Item.what == wb::PlanWhat::Platform) && Item.piece < wb::kPieceCount)
 		{
 			const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
-			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EA) : Item.level;
-			const double ZB = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EB) : Item.level;
+			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_mm(Item.formation, Item.level, EA) / 1000.0 : Item.level;
+			const double ZB = Item.layer == wb::kLayerSurface ? wb::formation_edge_mm(Item.formation, Item.level, EB) / 1000.0 : Item.level;
 			const FVector A(X0 + wb::kEdgeHx[EA] * 4.0, Y0 + wb::kEdgeHy[EA] * 4.0, ZA), B(X0 + wb::kEdgeHx[EB] * 4.0, Y0 + wb::kEdgeHy[EB] * 4.0, ZB);
 			const FVector Dir = (B - A).GetSafeNormal();
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
@@ -898,7 +898,7 @@ void AWbBuild::BuildGhost()
 				const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
 				const wb::Edge From = Dir ? EB : EA, To = Dir ? EA : EB;
 				const double Z = Item.layer == wb::kLayerBridge ? double(Under.bridge_level)
-					: Under.formation != wb::kFormNone ? double(wb::formation_edge_level(Under.formation, Under.formation_level, To)) : GroundAt(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0);
+					: Under.formation != wb::kFormNone ? wb::formation_edge_mm(Under.formation, Under.formation_level, To) / 1000.0 : GroundAt(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0);
 				const FVector A(X0 + wb::kEdgeHx[From] * 4.0, Y0 + wb::kEdgeHy[From] * 4.0, Z), B(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0, Z);
 				const FVector Travel = (B - A).GetSafeNormal();
 				const FVector LeftOf(-Travel.Y, Travel.X, 0.0);
@@ -924,10 +924,10 @@ void AWbBuild::BuildGhost()
 		const int32 Sum = Item.d[0] + Item.d[1] + Item.d[2] + Item.d[3];
 		const FLinearColor Earth = Item.bad ? Faded(ColBad, 0.35f) : Sum >= 0 ? ColFill : ColCut;
 		double F[4];   // the formation at the south-west, south-east, north-east and north-west corner
-		for (int32 c = 0; c < 4; ++c) { F[c] = wb::formation_corner_level(Item.formation, Item.level, c); }
+		for (int32 c = 0; c < 4; ++c) { F[c] = wb::formation_corner_mm(Item.formation, Item.level, c) / 1000.0; }   // exact: tilts and half levels under diagonals
 		static const double CX[4] = { 0.0, 8.0, 8.0, 0.0 }, CY[4] = { 0.0, 0.0, 8.0, 8.0 };
 		// The top, eight metres wide: along the way it rises, when it does.
-		if (Item.formation == wb::kFormRiseN || Item.formation == wb::kFormRiseS)
+		if (wb::form_kind(Item.formation) == wb::kFormRiseN || wb::form_kind(Item.formation) == wb::kFormRiseS)
 		{
 			Box(FVector(X0 + 4.0, Y0, 0.5 * (F[0] + F[1])), FVector(X0 + 4.0, Y0 + 8.0, 0.5 * (F[2] + F[3])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
 		}

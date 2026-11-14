@@ -628,11 +628,12 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return T;
 		};
 		M.Tools.Add(Tool(TEXT("track"), TEXT("1"), TEXT("Track"), TEXT("Drag to lay track. Banks, cuttings, bridges and tunnels are added where the land needs them."), TEXT("tile"), wb::balance::kPriceStraight));
-		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index)
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend first"), TEXT("The route turns at once, then runs straight to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend last"), TEXT("The route runs straight on, then turns to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend last"), TEXT("Keeps the starting level and turns last.") });
+		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index;
+		// the core's bend_late is "the slant first")
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first.") });
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));

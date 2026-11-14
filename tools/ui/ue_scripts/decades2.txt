@@ -174,11 +174,13 @@ expect draft >0
 jshot d11c_replace_draft
 xmouse ui:buy
 xclick
-wait 60
-expect trains 2
+wait 30
+# the game stands paused here; the buy is a command, so it lands on the next tick: let time run before counting
+closeall
 xkey Equals
 wait 600
 xkey Hyphen
+expect trains 2
 expect running 2
 jshot d11d_new_train_running
 xkey L
@@ -187,6 +189,7 @@ xmouse win:lines 60 60
 xclick
 wait 30
 jshot d11b_line_with_age
+closeall
 xkey V
 wait 30
 expect open depot

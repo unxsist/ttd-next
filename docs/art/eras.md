@@ -32,7 +32,8 @@ culprits: roads (the colour and the markings), what moves on them, the roofline,
 
 **Era boundaries.** Each era's content is built from its first year; the look of the previous era
 lingers until renewal replaces it (section 6). The war years 1914–18 and 1939–45 build nothing
-new; the game never shows war.
+new; the game never shows war. These four names replace the seven working names for 1850–2060 in
+`docs/design/beyond.md` (Iron Road to The Quiet); its space eras from The Lift on are unchanged.
 
 ## 2. Brick and Steam, 1850–1917
 

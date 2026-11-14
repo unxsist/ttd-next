@@ -138,7 +138,7 @@ namespace wba
 		float chuff = 1.0f;
 		float joints = 0.42f;
 		float rumble = 1.0f;
-		float whistle = 0.8f;
+		float whistle = 0.65f;
 		float valve = 0.55f;
 		float brakes = 0.5f;
 		float clanks = 0.7f;

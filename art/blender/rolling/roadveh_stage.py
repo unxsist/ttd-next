@@ -33,8 +33,8 @@ import roadveh as R  # noqa: E402
 CAT = "roadveh"
 # what I would have the shared recipe do with a road vehicle's slots (it has no rules for them yet: m_car_paint falls to
 # "matte", which streaks and greens it like a wall): painted vehicle metal, cleaned now and then, like the engines' paint
-CLASSES = {"m_car_paint": "loco_paint", "m_bus_paint": "loco_paint", "m_lorry_paint": "loco_paint", "m_bus_relief": "loco_paint", "m_wheel_paint": "underframe",
-           "m_chrome": "steel_run", "m_car_trim": "underframe"}
+CLASSES = {"m_car_paint": "loco_paint", "m_bus_paint": "loco_paint", "m_lorry_paint": "loco_paint", "m_bus_relief": "loco_paint", "m_wheel_paint": "steel_run",
+           "m_chrome": "steel_run", "m_car_trim": "underframe", "m_canvas": "coach_roof"}
 GZ = 0.0
 _cache = {}
 
@@ -210,7 +210,17 @@ def _mat(name, col, rough, tex=None, scale=1.0, dark=1.0):
 
 
 ROADS = {"1905": ("cobblestone", 0.8, 1.0, False), "1935": ("cinder_ash", 0.45, 0.45, False), "1965": ("cinder_ash", 0.45, 0.62, True), "1995": ("cinder_ash", 0.4, 0.55, True)}
-HOUSES = {"1995": ["building_2050_terrace_a", "building_2050_infill_a", "building_2050_corner_a", "building_2050_market_a"]}
+# (far side +X, camera side -X: low houses only, so the camera sees the road over them)
+HOUSES = {"1965": (["house_terrace_a", "shop_a", "house_terrace_b", "inn_a", "shop_b", "house_corner_a"],
+                   ["house_corner_a", "house_terrace_a", "shop_a", "house_terrace_b", "inn_a", "shop_b"]),
+          "1995": (["house_2005_town_a", "flats_2000_infill_a", "house_1995_a", "office_1995_a", "house_2040_row_a"],
+                   ["house_1995_a", "house_1975_semi_a"]),
+          "1935": (["house_1930_semi_a", "shop_1930_parade_a", "house_1925_council_a", "house_1930_semi_b", "garage_1930_a"],
+                   ["house_1930_semi_b", "house_1925_council_a", "house_1930_semi_a"]),
+          "1905": (["house_1890_terrace_a", "shop_1890_a", "house_1890_terrace_b", "inn_a", "shop_1890_corner_a"],
+                   ["house_1890_terrace_b", "house_cottage_a", "house_1890_terrace_a"])}
+FRONT_X = 7.6       # the house fronts: a strip of front garden behind the pavement (the street trees stand in it)
+NEAR_MAX_H = 10.0
 
 
 def street(y0, y1, era="1965", seed=3):
@@ -252,20 +262,56 @@ def street(y0, y1, era="1965", seed=3):
         lan.data.materials.append(conc)
         objs.append(lan)
     stage._made.extend(objs)
-    # houses: the village's exports, fronts to the street
-    ids = HOUSES.get(era, ["house_terrace_a", "shop_a", "house_terrace_b", "inn_a", "shop_b", "house_corner_a"])
-    rr = np.random.RandomState(seed)
-    for sx, rot in ((1, -90.0), (-1, 90.0)):
-        yy = y0 + 4.0
+    # houses: the village's exports, fronts to the street, each set back by its own footprint and spaced by its width
+    far_ids, near_ids = HOUSES.get(era, HOUSES["1965"])
+    first = {}                  # each house loaded and weathered once; the rest are linked copies (memory)
+
+    def frame(at, rot):
+        return Matrix.Translation(at) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+
+    def bounds(obs):
+        pts = [ob.matrix_world @ Vector(c) for ob in obs for c in ob.bound_box]
+        return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+    for sx, rot, ids in ((1, -90.0, far_ids), (-1, 90.0, near_ids)):
+        yy = y0 + 2.0
         k = 0
-        while yy < y1 - 4.0:
-            aid = ids[(k + (0 if sx > 0 else 3)) % len(ids)]
+        while yy < y1 - 6.0 and k < 40:
+            aid = ids[k % len(ids)]
+            k += 1
+            at = (sx * 40.0, 0.0, 0.0)
             try:
-                stage._made.extend(stage._wx(aid, (sx * 10.4, yy, 0.0), rot, age=0.55, seed=seed + k, world=False))
+                if aid not in first:
+                    obs = stage._wx(aid, at, rot, age=0.55, seed=seed + k, world=False)
+                    if not obs:
+                        continue
+                    first[aid] = (obs, frame(at, rot).inverted(), [ob.matrix_world.copy() for ob in obs])
+                else:
+                    src, inv, mws = first[aid]
+                    m = frame(at, rot) @ inv
+                    obs = []
+                    for ob, mw in zip(src, mws):
+                        c = ob.copy()
+                        c.parent = None
+                        c.matrix_world = m @ mw
+                        bpy.context.scene.collection.objects.link(c)
+                        obs.append(c)
             except Exception as e:  # noqa: BLE001
                 print("roadveh_stage: house", aid, e)
-            yy += 8.0
-            k += 1
+                continue
+            roots = [ob for ob in obs if ob.parent is None or ob.parent not in obs]
+            lo, hi = bounds(obs)
+            if sx < 0 and hi[2] > NEAR_MAX_H:
+                print("roadveh_stage: too tall for the camera side", aid, round(hi[2], 1))
+            if hi[1] - lo[1] > 40.0 or (sx < 0 and hi[2] > NEAR_MAX_H):
+                for ob in roots:      # parked out of sight (an original keeps its data for the copies)
+                    ob.matrix_world = Matrix.Translation((sx * 400.0, 0.0, -50.0)) @ ob.matrix_world
+                continue
+            front = lo[0] if sx > 0 else hi[0]
+            d = Vector((sx * FRONT_X - front, yy - lo[1], 0.0))
+            for ob in roots:
+                ob.matrix_world = Matrix.Translation(d) @ ob.matrix_world
+            stage._made.extend(obs)
+            yy += (hi[1] - lo[1]) + 0.6
     stage.ground((0.0, (y0 + y1) / 2), cess_x=None, z=-0.02)
     stage._made.extend(stage.backdrop(y0, y1, seed, near=[(6.6, y0 + 9.0), (-6.8, y1 - 5.0), (6.7, y1 - 16.0)], far_side=False, cam_side=False,
                                       kinds=["tree_lime_b", "tree_birch_a", "tree_poplar_b"]))

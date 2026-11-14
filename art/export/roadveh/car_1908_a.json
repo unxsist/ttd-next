@@ -7,7 +7,7 @@
   "min": [
    -0.82,
    -1.927,
-   0.52
+   0.4714
   ],
   "max": [
    0.82,
@@ -105,7 +105,7 @@
    0.6
   ]
  },
- "tris": 10756,
+ "tris": 7956,
  "materials": [
   "nosnow_black",
   "m_car_paint",
@@ -119,7 +119,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 819352,
+ "bytes": 631412,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
@@ -127,11 +127,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 56.1,
-  "coverage": 0.554,
-  "area_m2": 46.17,
+  "px_per_m": 56.4,
+  "coverage": 0.558,
+  "area_m2": 46.02,
   "borrowed_faces": 0,
-  "seconds": 8.8,
+  "seconds": 2.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -145,9 +145,9 @@
   },
   "mean": [
    0.466,
-   0.086,
-   0.175,
-   0.383
+   0.084,
+   0.179,
+   0.381
   ]
  },
  "width": 1.64,
@@ -159,7 +159,7 @@
  "seats": 5,
  "max_speed_kmh": 45,
  "paint_slot": "m_car_paint",
- "tris_all_parts_drawn": 14788,
+ "tris_all_parts_drawn": 11988,
  "age": 0.6,
  "surfaces": {
   "nosnow_black": {

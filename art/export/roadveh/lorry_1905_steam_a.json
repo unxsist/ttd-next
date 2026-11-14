@@ -7,7 +7,7 @@
   "min": [
    -1.11,
    -3.05,
-   0.5146
+   0.4828
   ],
   "max": [
    1.11,
@@ -95,7 +95,7 @@
    0.84
   ]
  },
- "tris": 8832,
+ "tris": 7432,
  "materials": [
   "nosnow_black",
   "m_wood",
@@ -112,7 +112,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 733172,
+ "bytes": 653092,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Steam waggon: the anchor `smoke` is the chimney top (the life system's steam and smoke); no exhaust.",
  "wmask": {
@@ -120,11 +120,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 94.7,
-  "coverage": 0.722,
-  "area_m2": 84.39,
+  "px_per_m": 96.0,
+  "coverage": 0.741,
+  "area_m2": 84.28,
   "borrowed_faces": 220,
-  "seconds": 10.9,
+  "seconds": 5.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -137,8 +137,8 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.317,
-   0.062,
+   0.316,
+   0.06,
    0.165,
    0.365
   ]
@@ -151,7 +151,7 @@
  "era": 1905,
  "max_speed_kmh": 20,
  "paint_slot": "m_lorry_paint",
- "tris_all_parts_drawn": 15136,
+ "tris_all_parts_drawn": 13736,
  "age": 0.6,
  "surfaces": {
   "nosnow_black": {

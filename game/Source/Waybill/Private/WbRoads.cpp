@@ -204,95 +204,134 @@ FName FWbRoadKit::KindFor(uint8 Edges, int32& OutTurns)
 	return NAME_None;
 }
 
+static_assert(WbWeather::NumFloats <= 16, "FWbRoadKit::FInst keeps 16 custom floats");
+
 void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves)
 {
+	// rail (chunks): every road tile's pieces (its module, lamps and street trees) are kept by tile with what they were
+	// laid from; a tile is laid again only when that changes (its road, the era's surface or lamp, its ground), so a town's
+	// new street costs its own tiles. The components are written again only in the chunks whose instances differ.
+	const double T0 = FPlatformTime::Seconds();
 	FWbAssets& Assets = FWbAssets::Get();
 	TMap<FName, FWbRailBatch> Batches, Lamps;
 	LaidCount = MissingCount = 0;
 	LaidYear = Year;   // rail (the decades): the traffic's lanes follow the kit's widths
 	bLaidFromCore = Net.IsFromCore() && !bDecadePaves;
-	int32 Narrowed = 0, Trees = 0;
+	int32 Narrowed = 0, Trees = 0, Relaid = 0;
 	const FVector Origin = WbRail::Origin();
 	const TCHAR* Lamp = Year < 1925 ? TEXT("prop_road_lamp_gas") : Year < 1955 ? TEXT("prop_road_lamp_1930") : Year < 2000 ? TEXT("prop_road_lamp_1960")
 		: (Year >= 2030 && Assets.Find(FName(TEXT("prop_road_lamp_2040")))) ? TEXT("prop_road_lamp_2040") : TEXT("prop_road_lamp_led");   // rail (the decades): the 2040 lamp
 	const FWbAssetInfo* LampInfo = Assets.Find(FName(Lamp));
+	const auto Add = [](TArray<FInst>& Out, FName Mesh, const FTransform& Xf, const FWbWeatherInstance& Weather)
+	{
+		FInst& I = Out.AddDefaulted_GetRef();
+		I.Mesh = Mesh;
+		I.Xf = Xf;
+		WbWeather::Fill(I.Custom, 0.5f, 1.0f, Weather);
+	};
+	TSet<FIntPoint> Seen;
 	for (const FWbRoadTile& T : Net.Tiles())
 	{
-		if (T.bCrossing) { continue; }   // a level crossing keeps the ground's lane under the track until the kit has a crossing deck
+		const FIntPoint Key(T.X, T.Y);
+		Seen.Add(Key);
 		int32 Turns = 0;
-		const FName Kind = KindFor(T.Edges, Turns);
-		if (Kind.IsNone()) { continue; }
+		const FName Kind = T.bCrossing ? NAME_None : KindFor(T.Edges, Turns);   // a level crossing keeps the ground's lane under the track
 		const FName Surface = SurfaceName(T, Year, Net.IsFromCore() && !bDecadePaves);
-		const FName Id(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
-		const FWbAssetInfo* Info = Assets.Find(Id);
-		if (!Info) { ++MissingCount; continue; }
-		// On the ground's plane at the tile: its height in the middle and its slope across three metres either way.
 		const FVector2D C = T.Centre();
 		const double Z = GroundAt(C.X, C.Y);
-		const double DzDx = (GroundAt(C.X + 3.0, C.Y) - GroundAt(C.X - 3.0, C.Y)) / 6.0;
-		const double DzDy = (GroundAt(C.X, C.Y + 3.0) - GroundAt(C.X, C.Y - 3.0)) / 6.0;
-		const FVector Up = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
-		static const FVector2D North[4] = { FVector2D(0, 1), FVector2D(-1, 0), FVector2D(0, -1), FVector2D(1, 0) };   // the module's +Y after its turns
-		const FWbRailFrame Frame = FWbRailFrame::Along(FVector(C.X, C.Y, Z) - Origin, FVector(North[Turns].X, North[Turns].Y, North[Turns].X * DzDx + North[Turns].Y * DzDy), Up);
-		// rail (the decades): a minor street's straight is narrower than its tile (Across): its cross-section scaled across,
-		// the tile's own ground (a verge, a front strip) showing either side. Junctions, curves and ends keep the kit's width.
 		const bool bStraight = Kind == FName(TEXT("straight"));
 		const double Width = bStraight ? Across(T, Surface) : 1.0;
-		FWbRailBatch& B = Batches.FindOrAdd(Id);
-		FTransform Xf = Frame.ToUE();
-		if (Width < 0.999) { Xf.SetScale3D(Xf.GetScale3D() * FVector(Width, 1.0, 1.0)); ++Narrowed; }
-		B.Transforms.Add(Xf);
-		const int32 At = B.Custom.AddUninitialized(WbWeather::NumFloats);
-		WbWeather::Fill(&B.Custom[At], 0.5f, 1.0f, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
-		++LaidCount;
-		// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
-		const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
-		if (Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
+		uint32 Stamp = HashCombineFast(GetTypeHash(Kind), GetTypeHash(Surface));
+		Stamp = HashCombineFast(Stamp, (uint32(T.Edges) << 8) | (uint32(Turns) << 4) | uint32(T.Class));
+		Stamp = HashCombineFast(Stamp, HashCombineFast(GetTypeHash(FName(Lamp)), uint32(FMath::RoundToInt32(Z * 100.0)) ^ (uint32(FMath::RoundToInt32(Width * 1000.0)) << 20)));
+		FLaidTile& Tile = LaidTiles.FindOrAdd(Key);
+		if (Tile.Stamp != Stamp || Tile.Stamp == 0)
 		{
-			for (const TSharedPtr<FJsonValue>& V : *TreeSpots)
+			++Relaid;
+			Tile = FLaidTile();
+			Tile.Stamp = Stamp == 0 ? 1u : Stamp;
+			const FName Id = Kind.IsNone() ? NAME_None : FName(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
+			const FWbAssetInfo* Info = Kind.IsNone() ? nullptr : Assets.Find(Id);
+			Tile.bMissing = !Kind.IsNone() && !Info;
+			if (Info)
 			{
-				const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
-				if (P.Num() < 2) { continue; }
-				const FVector Spot = Frame.Point(FVector(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0)) + Origin;
-				const uint32 Seed = HashCombineFast(GetTypeHash(FIntPoint(FMath::RoundToInt32(Spot.X * 10.0), FMath::RoundToInt32(Spot.Y * 10.0))), 7u);
-				const FName TreeId((Seed & 1u) ? TEXT("tree_lime_a") : TEXT("tree_birch_a"));
-				const FWbAssetInfo* TreeInfo = Assets.Resolve(TreeId);
-				if (!TreeInfo) { continue; }
-				const double Scale = ((Seed & 1u) ? 0.42 : 0.55) + 0.1 * double((Seed >> 8) & 255u) / 255.0;
-				const FWbRailFrame TreeFrame = FWbRailFrame::Along(FVector(Spot.X, Spot.Y, GroundAt(Spot.X, Spot.Y)) - Origin, FVector(1, 0, 0), FVector::UpVector).AboutZ(double((Seed >> 16) & 1023u) / 1023.0 * UE_DOUBLE_TWO_PI);
-				const auto AddTreeMesh = [&](FName MeshId, const FVector& LocalAt)
+				// On the ground's plane at the tile: its height in the middle and its slope across three metres either way.
+				const double DzDx = (GroundAt(C.X + 3.0, C.Y) - GroundAt(C.X - 3.0, C.Y)) / 6.0;
+				const double DzDy = (GroundAt(C.X, C.Y + 3.0) - GroundAt(C.X, C.Y - 3.0)) / 6.0;
+				const FVector Up = FVector(-DzDx, -DzDy, 1.0).GetSafeNormal();
+				static const FVector2D North[4] = { FVector2D(0, 1), FVector2D(-1, 0), FVector2D(0, -1), FVector2D(1, 0) };   // the module's +Y after its turns
+				const FWbRailFrame Frame = FWbRailFrame::Along(FVector(C.X, C.Y, Z) - Origin, FVector(North[Turns].X, North[Turns].Y, North[Turns].X * DzDx + North[Turns].Y * DzDy), Up);
+				// rail (the decades): a minor street's straight is narrower than its tile (Across): its cross-section scaled
+				// across, the tile's own ground (a verge, a front strip) showing either side. Junctions, curves and ends keep the kit's width.
+				FTransform Xf = Frame.ToUE();
+				if (Width < 0.999) { Xf.SetScale3D(Xf.GetScale3D() * FVector(Width, 1.0, 1.0)); Tile.bNarrowed = true; }
+				Add(Tile.Modules, Id, Xf, WbWeather::ForPlaced(*Info, FVector(C.X, C.Y, Z)));
+				// rail (the decades): street trees on the kit's tree spots (shared streets, boulevards): a young lime or birch.
+				const TArray<TSharedPtr<FJsonValue>>* TreeSpots = nullptr;
+				if (Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("trees"), TreeSpots))
 				{
-					FWbRailBatch& TB = Lamps.FindOrAdd(MeshId);
-					FTransform TXf = TreeFrame.Child(LocalAt * Scale).ToUE();
-					TXf.SetScale3D(TXf.GetScale3D() * Scale);
-					TB.Transforms.Add(TXf);
-					const int32 TAt = TB.Custom.AddUninitialized(WbWeather::NumFloats);
-					WbWeather::Fill(&TB.Custom[TAt], 0.5f, 1.0f, WbWeather::ForPlaced(*TreeInfo, Spot));
-				};
-				AddTreeMesh(TreeInfo->Id, FVector::ZeroVector);
-				for (const FWbAssetPart& Part : TreeInfo->Parts) { if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom")) { AddTreeMesh(Part.Mesh, Part.At); } }
-				++Trees;
+					for (const TSharedPtr<FJsonValue>& V : *TreeSpots)
+					{
+						const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
+						if (P.Num() < 2) { continue; }
+						const FVector Spot = Frame.Point(FVector(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0)) + Origin;
+						const uint32 Seed = HashCombineFast(GetTypeHash(FIntPoint(FMath::RoundToInt32(Spot.X * 10.0), FMath::RoundToInt32(Spot.Y * 10.0))), 7u);
+						const FName TreeId((Seed & 1u) ? TEXT("tree_lime_a") : TEXT("tree_birch_a"));
+						const FWbAssetInfo* TreeInfo = Assets.Resolve(TreeId);
+						if (!TreeInfo) { continue; }
+						const double Scale = ((Seed & 1u) ? 0.42 : 0.55) + 0.1 * double((Seed >> 8) & 255u) / 255.0;
+						const FWbRailFrame TreeFrame = FWbRailFrame::Along(FVector(Spot.X, Spot.Y, GroundAt(Spot.X, Spot.Y)) - Origin, FVector(1, 0, 0), FVector::UpVector).AboutZ(double((Seed >> 16) & 1023u) / 1023.0 * UE_DOUBLE_TWO_PI);
+						const auto AddTreeMesh = [&](FName MeshId, const FVector& LocalAt)
+						{
+							FTransform TXf = TreeFrame.Child(LocalAt * Scale).ToUE();
+							TXf.SetScale3D(TXf.GetScale3D() * Scale);
+							Add(Tile.Furniture, MeshId, TXf, WbWeather::ForPlaced(*TreeInfo, Spot));
+						};
+						AddTreeMesh(TreeInfo->Id, FVector::ZeroVector);
+						for (const FWbAssetPart& Part : TreeInfo->Parts) { if (Part.Kind == TEXT("foliage") || Part.Kind == TEXT("blossom")) { AddTreeMesh(Part.Mesh, Part.At); } }
+						++Tile.Trees;
+					}
+				}
+				// The era's lamps on every other street tile's furniture spots (not on a country lane).
+				const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
+				if (LampInfo && Surface != FName(TEXT("lane")) && ((T.X + T.Y) & 1) == 0 && Info->Sidecar.IsValid() && Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots))
+				{
+					for (const TSharedPtr<FJsonValue>& V : *Spots)
+					{
+						const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
+						if (P.Num() < 3) { continue; }
+						const FVector Local(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0);   // rail (the decades): on the narrowed footway
+						const FVector World = Frame.Point(Local) + Origin;
+						const double Ground = GroundAt(World.X, World.Y);
+						// The spot's turn (0: facing -Y, the road) on top of the module's.
+						const FWbRailFrame Spot = FWbRailFrame::Along(FVector(World.X, World.Y, Ground) - Origin, Frame.Y, FVector::UpVector).AboutZ(FMath::DegreesToRadians(P[2]->AsNumber()));
+						Add(Tile.Furniture, LampInfo->Id, Spot.ToUE(), WbWeather::ForPlaced(*LampInfo, FVector(World.X, World.Y, Ground)));
+						++Tile.Lamps;
+					}
+				}
 			}
 		}
-		// The era's lamps on every other street tile's furniture spots (not on a country lane).
-		const TArray<TSharedPtr<FJsonValue>>* Spots = nullptr;
-		if (!LampInfo || Surface == FName(TEXT("lane")) || ((T.X + T.Y) & 1) != 0 || !Info->Sidecar.IsValid() || !Info->Sidecar->TryGetArrayField(TEXT("furniture"), Spots)) { continue; }
-		for (const TSharedPtr<FJsonValue>& V : *Spots)
+		MissingCount += Tile.bMissing ? 1 : 0;
+		LaidCount += Tile.Modules.Num();
+		Narrowed += Tile.bNarrowed ? 1 : 0;
+		Trees += Tile.Trees;
+		for (const FInst& I : Tile.Modules)
 		{
-			const TArray<TSharedPtr<FJsonValue>>& P = V->AsArray();
-			if (P.Num() < 3) { continue; }
-			const FVector Local(P[0]->AsNumber() * Width, P[1]->AsNumber(), 0.0);   // rail (the decades): on the narrowed footway
-			const FVector World = Frame.Point(Local) + Origin;
-			const double Ground = GroundAt(World.X, World.Y);
-			// The spot's turn (0: facing -Y, the road) on top of the module's.
-			const FWbRailFrame Spot = FWbRailFrame::Along(FVector(World.X, World.Y, Ground) - Origin, Frame.Y, FVector::UpVector).AboutZ(FMath::DegreesToRadians(P[2]->AsNumber()));
-			FWbRailBatch& L = Lamps.FindOrAdd(LampInfo->Id);
-			L.Transforms.Add(Spot.ToUE());
-			const int32 LAt = L.Custom.AddUninitialized(WbWeather::NumFloats);
-			WbWeather::Fill(&L.Custom[LAt], 0.5f, 1.0f, WbWeather::ForPlaced(*LampInfo, FVector(World.X, World.Y, Ground)));
+			FWbRailBatch& B = Batches.FindOrAdd(I.Mesh);
+			B.Transforms.Add(I.Xf);
+			B.Custom.Append(I.Custom, WbWeather::NumFloats);
+		}
+		for (const FInst& I : Tile.Furniture)
+		{
+			FWbRailBatch& B = Lamps.FindOrAdd(I.Mesh);
+			B.Transforms.Add(I.Xf);
+			B.Custom.Append(I.Custom, WbWeather::NumFloats);
 		}
 	}
+	// Tiles whose road is gone.
+	for (auto It = LaidTiles.CreateIterator(); It; ++It) { if (!Seen.Contains(It.Key())) { It.RemoveCurrent(); ++Relaid; } }
 	Modules.Commit(Owner, Batches, WbWeather::NumFloats);
 	Furniture.Commit(Owner, Lamps, WbWeather::NumFloats);
-	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules laid for %d (%d tiles without their module yet, %d straights narrowed to their street's width), %d lamps, %d street trees"), LaidCount, Year, MissingCount, Narrowed, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0, Trees);
+	UE_LOG(LogWb, Display, TEXT("LogWb: roads: %d modules for %d, %d tiles laid anew (%d tiles without their module yet, %d straights narrowed to their street's width), %d lamps, %d street trees, %.1f ms"),
+		LaidCount, Year, Relaid, MissingCount, Narrowed, Lamps.Contains(FName(Lamp)) ? Lamps[FName(Lamp)].Transforms.Num() : 0, Trees, (FPlatformTime::Seconds() - T0) * 1000.0);
 }

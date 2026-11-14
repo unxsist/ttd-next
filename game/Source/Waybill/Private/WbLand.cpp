@@ -106,6 +106,17 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 	RebuildMasks();
 }
 
+bool FWbLand::NearBuilding(int32 X, int32 Y) const
+{
+	const FWbMapData& M = *Map;
+	if (M.Building.Num() != M.W * M.H) { return false; }
+	for (int32 NY = FMath::Max(Y - 2, 0); NY <= FMath::Min(Y + 2, M.H - 1); ++NY)
+	{
+		for (int32 NX = FMath::Max(X - 2, 0); NX <= FMath::Min(X + 2, M.W - 1); ++NX) { if (M.Building[M.TileIndex(NX, NY)]) { return true; } }
+	}
+	return false;
+}
+
 void FWbLand::MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1)
 {
 	// rail (the decades): fields, meadows and pasture within two tiles of a building are the town's lawns and greens.

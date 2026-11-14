@@ -95,4 +95,10 @@ private:
 	// ground, seen as mown lawn (until the core says what each yard is). Built with the masks, redone round changes.
 	TArray<uint8> TownLawn;
 	void MarkTownLawn(int32 X0, int32 Y0, int32 X1, int32 Y1);
+public:
+	/** rail (the decades): a building stands within two tiles of tile (X, Y) (a street there is a town street). */
+	bool NearBuilding(int32 X, int32 Y) const;
+	/** rail (the decades): tile (X, Y) is one of the town's lawns (a field, meadow or pasture by its buildings). */
+	bool IsTownLawn(int32 X, int32 Y) const { return TownLawn.IsValidIndex(Y * Map->W + X) && X >= 0 && X < Map->W && TownLawn[Y * Map->W + X] != 0; }
+private:
 };

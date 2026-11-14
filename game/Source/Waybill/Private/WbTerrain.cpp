@@ -291,6 +291,13 @@ FColor AWbTerrain::KindTexel(double X, double Y, FColor& OutParcel) const
 	}
 	const float Flat = Land.FlatWeight(X, Y);
 	// R kind, G which field, B shore distance (-16..+16 m around 128), A built-up weight.
+	// rail (the decades): on a street (kind RoadCobble) G says whether it is a town street (a building within two tiles): its
+	// verge is then mown grass, not the worn strip of a country road (wb_ground.py).
+	if (Kind == uint8(EWbGround::RoadCobble))
+	{
+		const bool bTown = Land.NearBuilding(FMath::FloorToInt32(X / 8.0), FMath::FloorToInt32(Y / 8.0));
+		return FColor(Kind, bTown ? 255 : 0, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
+	}
 	return FColor(Kind, Parcel.Hash, uint8(FMath::Clamp(FMath::RoundToInt32(128.0f + SD * 7.9f), 0, 255)), uint8(FMath::RoundToInt32(Flat * 255.0f)));
 }
 

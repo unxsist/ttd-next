@@ -7,6 +7,7 @@
 #include "WbTune.h"
 
 #include "wb/track.h"
+#include "wb/world.h"   // rail (the decades): platform_layer
 
 namespace
 {
@@ -684,6 +685,59 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 	}
 	// rail (the decades): the elevated guideway's pylons (docs/core/api.md 17.8): the pylon hangs from the running surface
 	// (its shaft runs down into the ground), its foot stands on the ground, ivy climbs one in four of the taller ones.
+	// rail (the decades): the Swift's station on a guide-layer platform run (docs/art/asset-contract.md, the 2045 maglev
+	// station): an end at each end (turned outward), the entry module (stairs, escalators, lifts, ticket hall) in the middle
+	// and bays between, along the run at its running surface; the guideway's beams run through it. A run beside one
+	// already laid (a second platform of the same station) is left to that one's roof: the kit is a whole station 32 m wide.
+	{
+		static const FName StBay(TEXT("station_2045_maglev_a")), StEntry(TEXT("station_2045_maglev_entry_a")), StEnd(TEXT("station_2045_maglev_end_a"));
+		if (WbRail::FindMesh(StBay) && WbRail::FindMesh(StEnd))
+		{
+			const auto GuideStation = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && Map.tile(X, Y).station != 0 && wb::platform_layer(Map.tile(X, Y)) == wb::kLayerGuide; };
+			TSet<FIntPoint> Laid;
+			for (int32 Y = 0; Y < Map.height(); ++Y)
+			{
+				for (int32 X = 0; X < Map.width(); ++X)
+				{
+					if (!GuideStation(X, Y) || Laid.Contains(FIntPoint(X, Y))) { continue; }
+					const bool bEW = GuideStation(X + 1, Y) || !GuideStation(X, Y + 1);
+					const FIntPoint Step = bEW ? FIntPoint(1, 0) : FIntPoint(0, 1), Side = bEW ? FIntPoint(0, 1) : FIntPoint(1, 0);
+					int32 N = 0;
+					bool bBeside = false;
+					while (GuideStation(X + Step.X * N, Y + Step.Y * N))
+					{
+						const FIntPoint T(X + Step.X * N, Y + Step.Y * N);
+						bBeside |= Laid.Contains(T - Side) || Laid.Contains(T + Side);
+						Laid.Add(T);
+						++N;
+					}
+					if (bBeside || N < 3) { continue; }
+					const wb::Tile& First = Map.tile(X, Y);
+					const double Z = First.guide_level + wb::present::kRailTopM;
+					const FVector Dir(Step.X, Step.Y, 0.0);
+					const FVector Start((X + 0.5) * 8.0 - Step.X * 4.0, (Y + 0.5) * 8.0 - Step.Y * 4.0, Z);
+					const double Length = N * 8.0;
+					const double Middle = Length - 16.0;   // between the ends
+					const bool bEntry = WbRail::FindMesh(StEntry) != nullptr && Middle >= 32.0;
+					const int32 Bays = FMath::Max(0, FMath::RoundToInt32((Middle - (bEntry ? 32.0 : 0.0)) / 16.0));
+					const double Stretch = (Middle - (bEntry ? 32.0 : 0.0)) / FMath::Max(Bays * 16.0, 1.0);
+					const uint32 Seed = Hash(PlaceKey(Start), 21u);
+					// The ends: origin on the joint with the last bay, +Y outward.
+					AddRigid(StEnd, FWbRailFrame::Along(Start + Dir * 8.0, -Dir, FVector::UpVector), false, Seed);
+					AddRigid(StEnd, FWbRailFrame::Along(Start + Dir * (Length - 8.0), Dir, FVector::UpVector), false, Hash(Seed, 1u));
+					double At = 8.0;
+					const int32 Before = Bays / 2;
+					for (int32 B = 0; B < Bays + (bEntry ? 1 : 0); ++B)
+					{
+						const bool bIsEntry = bEntry && B == Before;
+						const double Len = bIsEntry ? 32.0 : 16.0 * Stretch;
+						AddRigid(bIsEntry ? StEntry : StBay, FWbRailFrame::Along(Start + Dir * (At + Len * 0.5), Dir, FVector::UpVector), false, Hash(Seed, 2u + B), FVector(1.0, bIsEntry ? 1.0 : Stretch, 1.0));
+						At += Len;
+					}
+				}
+			}
+		}
+	}
 	const bool bSwift = IsSwiftYear(Year) && WbRail::FindMesh(SwiftPylon) != nullptr;
 	for (const wb::present::GuidePylon& Py : Geometry.pylons)
 	{

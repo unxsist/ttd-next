@@ -148,9 +148,11 @@ for (int q = 0; q < 4; q++)
     lw[q] = 0.0;
     if (k <= 2 || k == 15 || k == 12 || k == 11)
     {
-        // grass, meadow, pasture, garden lawn; the verge a lane runs through; the trodden strip beside a street
+        // grass, meadow, pasture, garden lawn; the verge a lane runs through; the trodden strip beside a street, and
+        // (rail, the decades) a town street's verge mown like a lawn (the engine sets G on a street with a building near)
         float4 p = k == 0 ? float4(0.45, 0.50, 0.0, 0.14) : (k == 1 ? float4(0.50, 0.60, 0.0, 0.0) : (k == 2 ? float4(0.06, 0.48, 0.0, 0.26)
-                 : (k == 15 ? float4(0.15, 0.62, 0.0, 0.20) : (k == 12 ? float4(0.85, 0.52, 0.0, 0.28) : float4(0.35, 0.45, 0.0, 0.66)))));
+                 : (k == 15 ? float4(0.15, 0.62, 0.0, 0.20) : (k == 12 ? float4(0.85, 0.52, 0.0, 0.28)
+                 : (kk[q].g > 0.5 ? float4(0.12, 0.64, 0.0, 0.12) : float4(0.35, 0.45, 0.0, 0.66))))));
         wG += ws[q];
         gp += p * ws[q];
         gTone += pp[q].r * ws[q];

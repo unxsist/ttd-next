@@ -211,6 +211,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const float Wear = G.Wear[K], Building = G.Building[K], Track = G.Track[K], Barrier = G.Barrier[K], Wet = G.Wet[K], Tree = G.Tree[K];
 			if (Building < 0.25f || Track < 1.95f || Wear > 0.5f) { continue; }
 			uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
+			if (Land.IsTownLawn(TX, TY)) { Kind = uint8(EWbGround::Garden); }   // rail (the decades): the town's lawns (WbLand.h)
 			float SD = 16.0f, WZ = 0.0f;
 			Land.ShoreSeen(X, Y, SD, WZ);   // rail (site fit): a bank inside a water tile is bank, and grows (WbLand.h)
 			if (SD < -1.3f) { continue; }
@@ -355,7 +356,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			}
 			else if (Pick < Tall + Short)
 			{
-				Look = (bLane || bStreet) ? 5.0f : (bPasture ? 2.0f : (bMeadow ? 3.0f : (bLushHere ? 1.0f : 0.0f)));
+				Look = (bStreet && Land.NearBuilding(TX, TY)) ? 1.0f : (bLane || bStreet) ? 5.0f : (bPasture ? 2.0f : (bMeadow ? 3.0f : (bLushHere ? 1.0f : 0.0f)));   // rail (the decades): a town street's verge is mown
 				Add(ShortGrass, X, Y, (bPasture ? 0.8f : 0.7f) + 0.6f * R5, (bPasture ? 0.9f : 0.7f) + 0.6f * R6, Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
 			}
 			else if (Pick < Tall + Short + Herb)

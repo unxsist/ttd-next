@@ -107,5 +107,15 @@ public:
 
 private:
 	FWbInstanceChunks Modules, Furniture;
+	// rail (chunks): what each road tile was laid with, and its pieces, so a rebuild lays only the tiles that changed.
+	struct FInst { FName Mesh; FTransform Xf; float Custom[16] = {}; };
+	struct FLaidTile
+	{
+		uint32 Stamp = 0;
+		TArray<FInst> Modules, Furniture;
+		int32 Trees = 0, Lamps = 0;
+		bool bMissing = false, bNarrowed = false;
+	};
+	TMap<FIntPoint, FLaidTile> LaidTiles;
 	int32 LaidCount = 0, MissingCount = 0;
 };

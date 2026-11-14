@@ -329,6 +329,23 @@ The film's crosswind stays. Nothing of this branch acts in a normal game: the ma
 `<map>_guideway.txt`; the film railway needs `-wbfilmrail`; dusk needs `future.dusk` > 0; the HUD is
 hidden only in a director film with `-wbnoui`.
 
+## Town ground (rail engineer, 14 November)
+
+The ground between a town's buildings, so a town does not read as a sea of tarmac or as pasture with hedges running
+into its towers:
+
+- **A town street's verge is mown grass.** A street tile (kind 11, `RoadCobble`) with a building within two tiles
+  carries G = 255 in the kind map (`AWbTerrain::KindTexel`; G is otherwise the parcel, unused on streets), and
+  `wb_ground.py` draws it with lawn parameters (rough 0.12, lush 0.64, worn 0.12) instead of the worn strip beside a
+  country road (0.35, 0.45, 0.66). Country lanes (kind 12) keep their worn look. It shows where a minor street's
+  straight is narrower than its tile (`FWbRoadKit::Across`: 60 to 80 % by class and era); the ground cover there takes
+  the lush lawn colour.
+- **Fields, meadow and pasture within two tiles of a building are the town's lawns** (`FWbLand::TownLawn`, seen as
+  kind 15 by the terrain and the ground cover alike) until the core says what each yard is. Hedges and field walls on
+  or beside a block of flats, tower or office plot are left out (`AWbObjects::Build`).
+- **Street trees** stand on the road kit's tree spots of shared streets and boulevards (2030 on): young limes and
+  birches.
+
 ## Files
 
 | | |

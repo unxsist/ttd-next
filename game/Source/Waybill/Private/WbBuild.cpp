@@ -36,16 +36,6 @@ struct AWbBuild::FPlanData
 	bool bRemove = false;
 };
 
-// rail (the decades): the interface's curve readout (UWbUiSubsystem::SetToolCurve) lives on the interface engineer's branch
-// until it is merged; this calls it where it exists, so either branch can land first. Once both are on main, call it directly.
-namespace WbBuildUi
-{
-	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh)
-	{
-		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh); }) { Ui->SetToolCurve(RadiusM, SpeedKmh); }
-	}
-}
-
 namespace
 {
 	const FLinearColor ColBuild(0.62f, 0.86f, 1.0f, 0.95f);
@@ -531,7 +521,7 @@ void AWbBuild::Tick(float DeltaTime)
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
 			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
-			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0);
+			Ui->SetToolCurve(State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0);   // the strip's curve readout
 		}
 		else
 		{

@@ -53,6 +53,7 @@ struct TrainView {
     // Slice 2: depots and selling.
     u32 depot_target = kNoId; // the depot it is running to, when it was sent to one
     i64 value = 0;            // what it would fetch if sold now (it must be in a depot to be sold)
+    u8 fix = 0;               // in a deadlock: 1 sending this train back would free the others, 2 recalling it would
 };
 
 struct Xform {

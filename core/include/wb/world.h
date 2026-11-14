@@ -274,6 +274,8 @@ struct Train {
     bool turned = false;        // it has changed direction at this stand (it does so once)
     bool claimed = false;       // it holds track ahead of it up to a signal or its platform
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
+    u32 deadlock_tick = 0;      // ... since when
+    u8 fix = 0;                 // the ring's way out, on the train it concerns: 1 send it back, 2 recall it to a depot
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
     // Slice 2: depots and selling.
@@ -361,6 +363,8 @@ enum class EventType : u8 {
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
     HouseBuilt = 16,      // a town id, b the new house's map object id
+    TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
+    TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
 };
 
 struct Event {

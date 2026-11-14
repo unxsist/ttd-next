@@ -1,5 +1,6 @@
 // Train movement: speed control, reservation of the track ahead, stopping at
 // platforms and dwelling. See docs/core/design.md, "Trains".
+#include <algorithm>
 #include <vector>
 
 #include "sim_internal.h"
@@ -183,6 +184,7 @@ void note_refusal(World& w, Train& t, const Grant& g) {
 void note_granted(Train& t) {
     t.need_since = 0xFFFFFFFFu;
     t.deadlocked = false;
+    t.fix = 0;
     t.reason = WaitReason::None;
     t.blocked_by = kNoId;
     t.wait_ref = 0;
@@ -463,6 +465,104 @@ int train_claim_direction(const World& w, u32 index, PieceRef piece) {
     return -1;
 }
 
+bool train_send_back(World& w, u32 index, bool exec, u32* station) {
+    using namespace train_impl;
+    Train& t = w.trains.at(index);
+    if (t.state == TrainState::Limbo || t.state == TrainState::InDepot || t.state == TrainState::Turning || t.speed_q != 0 || t.emerging || t.path.empty()) return false;
+    const Line* line = w.lines.get(t.line);
+    if (line == nullptr || line->stops.empty()) return false;
+    u32 ti = 0;
+    i64 toff = 0;
+    tail_position(t, t.spec.length_mm, ti, toff);
+    for (u32 k = ti; k <= t.head_idx; ++k) // not against a signal that makes its own track one-way
+        if (piece_one_way_against(w.map, ref_reverse(t.path[k].ref))) return false;
+    const PieceRef back = ref_reverse(t.path[ti].ref);
+    const std::size_t n = line->stops.size();
+    const std::size_t target = (t.leg_count > 0 && t.legs[0].stop != kLegDepot ? t.legs[0].stop : t.next_stop) % n;
+    // The nearest earlier stop it can reach running the other way, and the way to it clear
+    // (as far as the first signal): another train standing there would only make a new ring.
+    std::vector<PieceRef> refs;
+    std::size_t chosen = n;
+    for (std::size_t step = 1; step <= n && chosen == n; ++step) {
+        const std::size_t s = (target + n - step % n) % n;
+        if (route_cost(w, index, back, line->stops[s], &refs) < 0) continue;
+        bool clear = true;
+        for (std::size_t k = 0; k < refs.size() && k < 400 && clear; ++k) {
+            const u32 holder = w.res.blocker(refs[k]);
+            clear = holder == kNoId || holder == index;
+            if (piece_has_signal(w.map, refs[k])) break;
+        }
+        if (clear) chosen = s;
+    }
+    if (chosen == n) return false;
+    if (station != nullptr) *station = line->stops[chosen].station;
+    if (!exec) return true;
+    train_reset_route(w, index);
+    t.next_stop = static_cast<u16>(chosen);
+    t.depot_target = kNoId;
+    t.state = TrainState::Turning;
+    t.reason = WaitReason::Turning;
+    t.turn_left = static_cast<u32>(needs_run_round(w, t) ? balance::kRunRoundTicks : balance::kReverseTicks);
+    t.turned = true; // and it does not turn again before it has got there
+    t.deadlocked = false;
+    t.fix = 0;
+    t.need_since = 0xFFFFFFFFu;
+    t.blocked_by = kNoId;
+    t.retry_in = 0;
+    return true;
+}
+
+u32 train_nearest_depot(const World& w, u32 index) {
+    const Train& t = w.trains.at(index);
+    if (t.path.empty()) return kNoId;
+    const u32 at = ref_tile(t.path[t.head_idx].ref);
+    const i64 x = w.map.tile_x(at);
+    const i64 y = w.map.tile_y(at);
+    u32 best = kNoId;
+    i64 best_d = -1;
+    for (u32 i = 0; i < w.depots.slot_count(); ++i) {
+        if (!w.depots.alive_at(i) || w.depots.at(i).owner != t.owner) continue;
+        const i64 dx = w.map.tile_x(w.depots.at(i).tile) - x;
+        const i64 dy = w.map.tile_y(w.depots.at(i).tile) - y;
+        const i64 d = dx * dx + dy * dy;
+        if (best_d < 0 || d < best_d) {
+            best_d = d;
+            best = w.depots.id_at(i);
+        }
+    }
+    return best;
+}
+
+void train_recall(World& w, u32 index, u32 depot) {
+    Train& t = w.trains.at(index);
+    train_release_all(w, index);
+    t.path.clear();
+    t.head_idx = 0;
+    t.head_off = 0;
+    t.tail_idx = 0;
+    t.res_idx = 0;
+    t.leg_count = 0;
+    t.speed_q = 0;
+    t.frac_q = 0;
+    t.last_move_q = 0;
+    t.state = TrainState::InDepot;
+    t.depot = depot;
+    t.depot_target = kNoId;
+    t.hold = true;
+    t.at_stop = false;
+    t.claimed = false;
+    t.emerging = false;
+    t.turned = false;
+    t.reason = WaitReason::Stopped;
+    t.blocked_by = kNoId;
+    t.need_since = 0xFFFFFFFFu;
+    t.deadlocked = false;
+    t.fix = 0;
+    t.last_station = kNoId;
+    t.cargo.clear(); // whoever was aboard got off where it stood
+    train_refresh_spec(w, t);
+}
+
 // Trains that wait for each other in a ring will wait for ever. Find such rings, in the same
 // order on every machine, mark their trains and report each ring once.
 void trains_check_deadlocks(World& w) {
@@ -495,10 +595,54 @@ void trains_check_deadlocks(World& w) {
         for (std::size_t k = 0; k < ring.size(); ++k) {
             Train& t = w.trains.at(ring[k]);
             t.deadlocked = true;
+            t.deadlock_tick = w.tick;
+            t.fix = 0;
             t.reason = WaitReason::Deadlocked;
             if (k < 4) ids[k] = w.trains.id_at(ring[k]);
         }
+        // The way out: the first of them (lowest id) that can go back with its way clear; else
+        // the first of them that a depot can take.
+        std::vector<u32> by_id = ring;
+        std::sort(by_id.begin(), by_id.end());
+        bool marked = false;
+        for (const u32 m : by_id) {
+            if (train_send_back(w, m, false, nullptr)) {
+                w.trains.at(m).fix = 1;
+                marked = true;
+                break;
+            }
+        }
+        for (std::size_t k = 0; k < by_id.size() && !marked; ++k) {
+            if (train_nearest_depot(w, by_id[k]) == kNoId) continue;
+            w.trains.at(by_id[k]).fix = 2;
+            marked = true;
+        }
         world_event(w, EventType::Deadlock, ids[0], ids[1], ids[2], ids[3], static_cast<i64>(ring.size()));
+    }
+    // On the gentle tiers the game frees a ring itself, 20 s after it was found.
+    const TierRules* tier = w.tier_rules();
+    if (tier == nullptr || !tier->auto_resolve) return;
+    for (u32 i = 0; i < n; ++i) {
+        if (!w.trains.alive_at(i)) continue;
+        Train& t = w.trains.at(i);
+        if (!t.deadlocked || t.fix == 0 || w.tick - t.deadlock_tick < balance::kAutoResolveTicks) continue;
+        const u32 id = w.trains.id_at(i);
+        u32 station = kNoId;
+        if (t.fix == 1 && train_send_back(w, i, true, &station)) {
+            world_event(w, EventType::TrainSentBack, id, station, 1);
+            continue;
+        }
+        const u32 depot = train_nearest_depot(w, i);
+        if (depot == kNoId) continue;
+        const i64 fee = train_value(w, t) * tier->recall_fee_permille / 1000;
+        Company& co = w.companies[t.owner < kMaxCompanies ? t.owner : 0];
+        if (!co.unlimited && fee > 0) {
+            co.money -= fee;
+            co.month.vehicles += fee;
+            co.total.vehicles += fee;
+        }
+        train_recall(w, i, depot);
+        world_event(w, EventType::TrainRecalled, id, depot, 1, 0, fee);
     }
 }
 

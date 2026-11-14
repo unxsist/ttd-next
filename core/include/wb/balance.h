@@ -21,6 +21,7 @@ constexpr int kExtendSteps = 4;         // signals a fast train may take in one 
 constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for a train coming the other way
 constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
 constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
+constexpr u32 kAutoResolveTicks = 600;  // on tiers that do, the game frees a ring this long after finding it
 
 // ---- Land and undo -----------------------------------------------------------
 constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)

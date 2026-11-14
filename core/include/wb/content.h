@@ -98,6 +98,8 @@ struct TierRules {
     i32 rating_start = 600;   // a new station's rating ...
     i32 rating_floor = 100;   // ... and the lowest target it can have
     i32 natural_service = 100; // how a town nobody serves grows (spec 08)
+    i32 recall_fee_permille = 0; // lifting a stranded train back into a depot costs this share of its value (spec 10)
+    bool auto_resolve = false;   // trains stuck waiting for each other are freed by the game itself (spec 04 4.9)
 };
 
 // ---- Vehicles ----------------------------------------------------------------

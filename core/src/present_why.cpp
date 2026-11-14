@@ -126,8 +126,12 @@ std::string why_train(const Snapshot& s, const present::TrainView& t) {
     case WaitReason::NoPower: return "This train has no engine, so it cannot move.";
     case WaitReason::NoPlatform: return "Waiting for a free platform at " + (next.empty() ? std::string("the next station") : next) + ": every one there has a train.";
     case WaitReason::HeadOn: return "Holding here to let " + other + " come through the single track ahead. Trains can only pass where there are two tracks.";
-    case WaitReason::Deadlocked:
-        return "Stuck: this train and " + other + " are each waiting for the other to move. Send one back to its depot, or add a passing loop or a platform.";
+    case WaitReason::Deadlocked: {
+        std::string way = t.fix == 1 ? std::string(" Sending this train back would free them.")
+                                     : (t.fix == 2 ? std::string(" Only taking a train off the line will free them: recall this one to its depot.")
+                                                   : std::string(" Send one of them back or recall it to its depot, or add a passing loop or a platform."));
+        return "Stuck: this train and " + other + " are each waiting for the other to move." + way;
+    }
     case WaitReason::Stopped: return "Stopped.";
     default: break;
     }

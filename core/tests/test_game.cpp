@@ -657,6 +657,85 @@ WB_TEST(a_new_game_starts_with_its_tiers_money) {
     WB_EXPECT_EQ(w.companies[0].money, 120000);
 }
 
+// ---- Ways out of a deadlock ----------------------------------------------------------
+
+WB_TEST(a_stuck_train_is_recalled_and_the_other_runs_on) {
+    const ContentPtr content = wbt::game_content();
+    Game g; // Medium: the player frees the ring
+    play(g, content);
+    World& w = g.w;
+    const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
+    for (int i = 0; i < 8 * 60 * kTicksPerSecond; ++i) w.step();
+    const Train& a = *w.trains.get(g.train);
+    const Train& b = *w.trains.get(second);
+    WB_EXPECT(a.deadlocked && b.deadlocked);
+    // Neither can go back (each stands at a terminus with the buffer behind it): recall one.
+    WB_EXPECT(w.plan(cmd::send_back(g.train)).first_error() == Err::NotConnected);
+    const u32 marked = a.fix == 2 ? g.train : second;
+    WB_EXPECT((a.fix == 2) != (b.fix == 2));
+    const i64 value = train_value(w, *w.trains.get(marked));
+    const i64 money = w.companies[0].money;
+    WB_EXPECT_EQ(w.plan(cmd::recall(marked)).cost, value / 10); // Medium: a tenth of its value
+    WB_MUST(w, cmd::recall(marked));
+    WB_EXPECT_EQ(w.companies[0].money, money - value / 10);
+    const Train& gone = *w.trains.get(marked);
+    WB_EXPECT(gone.state == TrainState::InDepot && gone.hold && gone.path.empty());
+    const u32 other = marked == g.train ? second : g.train;
+    const i64 before = w.trains.get(other)->odometer_mm;
+    for (int i = 0; i < 3 * 60 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(other)->odometer_mm > before + 800000);
+    WB_EXPECT(!w.trains.get(other)->deadlocked);
+}
+
+WB_TEST(on_cozy_the_game_frees_a_ring_itself) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    w.tier = static_cast<u8>(content->find_tier("cozy"));
+    const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
+    for (int i = 0; i < 10 * 60 * kTicksPerSecond; ++i) w.step();
+    int found = 0;
+    int freed = 0;
+    for (const Event& e : w.events) {
+        found += e.type == EventType::Deadlock ? 1 : 0;
+        freed += e.type == EventType::TrainRecalled && e.c == 1 && e.value == 0 ? 1 : 0; // no fee on Cozy
+    }
+    WB_EXPECT(found >= 1);
+    WB_EXPECT_EQ(freed, found);
+    const bool one_in = (w.trains.get(g.train)->state == TrainState::InDepot) != (w.trains.get(second)->state == TrainState::InDepot);
+    WB_EXPECT(one_in);
+}
+
+WB_TEST(a_train_sent_back_runs_to_the_stop_before) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    // Westbank, a through station in the middle, Eastbank.
+    const u32 west = WB_MUST(w, tool::platform(w.map, 18, kRow, kAxisEW, 8)).id;
+    const u32 mid = WB_MUST(w, tool::platform(w.map, 44, kRow, kAxisEW, 8)).id;
+    const u32 east = WB_MUST(w, tool::platform(w.map, 72, kRow, kAxisEW, 8)).id;
+    lay(w, content, tool::Node{52, kRowHx}, tool::Node{144, kRowHx});
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    for (const u32 st : {west, mid, east}) WB_MUST(w, cmd::line_add_stop(line, st, 0, 0));
+    const u32 train = WB_MUST(w, cmd::create_train(line)).id;
+    for (const char* id : {"loco_tank_a", "coach_a", "coach_brake_a"}) WB_MUST(w, cmd::train_add_vehicle(train, content->find_vehicle(id)));
+    WB_MUST(w, cmd::place_train(train, 50, kRow, kLayerSurface, kPieceEW, 0, 4000)); // at the middle station, heading east
+    for (int i = 0; i < 60; ++i) w.step();
+    u32 back_to = kNoId;
+    WB_MUST(w, cmd::send_back(train));
+    for (const Event& e : w.events)
+        if (e.type == EventType::TrainSentBack) back_to = e.b;
+    WB_EXPECT(back_to == west);
+    bool arrived = false;
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond && !arrived; ++i) {
+        const std::size_t seen = w.events.size();
+        w.step();
+        for (std::size_t k = seen; k < w.events.size(); ++k) arrived = arrived || (w.events[k].type == EventType::TrainArrived && w.events[k].b == west);
+    }
+    WB_EXPECT(arrived);
+}
+
 // ---- "Why?" -----------------------------------------------------------------------
 
 WB_TEST(why_sentences_say_what_and_how_much) {
@@ -696,6 +775,7 @@ WB_TEST(why_sentences_say_what_and_how_much) {
         const std::string why = why_train(*s, t);
         std::printf("  why: %s: %s\n", train_name(*s, t.id).c_str(), why.c_str());
         WB_EXPECT(why.find("Stuck: this train and Westbank to Eastbank train") == 0);
+        WB_EXPECT(why.find(t.fix == 2 ? "recall this one" : "Send one of them back") != std::string::npos);
     }
 }
 

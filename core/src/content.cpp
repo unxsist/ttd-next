@@ -302,6 +302,10 @@ bool load_tiers_text(std::string_view text, Content& content, std::string* err) 
                 is_default = true;
                 continue;
             }
+            if (k == "auto_resolve") {
+                t.auto_resolve = true;
+                continue;
+            }
             i64 v = 0;
             if (!parse_i64(ln[i + 1], v) || v < 0 || v > 1000000000) return text_error(err, ln.line_no, "bad tier value");
             ++i;
@@ -313,6 +317,7 @@ bool load_tiers_text(std::string_view text, Content& content, std::string* err) 
             else if (k == "rating_start") t.rating_start = static_cast<i32>(v);
             else if (k == "rating_floor") t.rating_floor = static_cast<i32>(v);
             else if (k == "natural") t.natural_service = static_cast<i32>(v);
+            else if (k == "recall_fee") t.recall_fee_permille = static_cast<i32>(v);
             else return text_error(err, ln.line_no, "unknown tier attribute");
         }
         if (content.tiers.size() >= 16) return text_error(err, ln.line_no, "too many tiers");
@@ -475,6 +480,8 @@ void finish_content(Content& content) {
             w.put_str(t.id);
             w.put_i64(t.start_money);
             for (const i32 v : {t.build_permille, t.running_permille, t.upkeep_permille, t.income_permille, t.rating_start, t.rating_floor, t.natural_service}) w.put_i32(v);
+            w.put_i32(t.recall_fee_permille);
+            w.put_bool(t.auto_resolve);
         }
         w.put_i16(content.default_tier);
     }

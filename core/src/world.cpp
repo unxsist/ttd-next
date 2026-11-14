@@ -597,6 +597,8 @@ void save_train(Writer& w, const Train& t) {
     w.put_u32(t.wait_ref);
     w.put_u32(t.depot_target);
     w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0)));
+    w.put_u32(t.deadlock_tick);
+    w.put_u8(t.fix);
     w.put_i64(t.price_paid);
     w.put_u32(t.built_tick);
 }
@@ -667,6 +669,8 @@ void load_train(Reader& r, Train& t) {
     const u8 more = r.get_u8();
     t.hold = (more & 1) != 0;
     t.ever_left = (more & 2) != 0;
+    t.deadlock_tick = r.get_u32();
+    t.fix = r.get_u8();
     t.price_paid = r.get_i64();
     t.built_tick = r.get_u32();
     if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);

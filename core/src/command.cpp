@@ -922,6 +922,25 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
         ++w.meta_revision;
         return done(0, depot);
     }
+    case CmdType::SendBack: {
+        u32 station = kNoId;
+        if (!train_send_back(w, pool_index(id), false, &station)) return fail(Err::NotConnected);
+        if (!exec) return done();
+        train_send_back(w, pool_index(id), true, &station);
+        world_event(w, EventType::TrainSentBack, id, station, 0);
+        return done();
+    }
+    case CmdType::Recall: {
+        if (t->state == TrainState::Limbo || t->state == TrainState::InDepot) return fail(Err::TrainNotReady);
+        const u32 depot = train_nearest_depot(w, pool_index(id));
+        if (depot == kNoId) return fail(Err::NotConnected);
+        const TierRules* tr = w.tier_rules();
+        const i64 fee = tr != nullptr ? train_value(w, *t) * tr->recall_fee_permille / 1000 : 0;
+        if (!exec) return done(fee);
+        train_recall(w, pool_index(id), depot);
+        world_event(w, EventType::TrainRecalled, id, depot, 0, 0, fee);
+        return done(fee);
+    }
     case CmdType::SellTrain: {
         if (t->state != TrainState::InDepot && t->state != TrainState::Limbo) return fail(Err::TrainNotReady);
         const i64 value = train_value(w, *t);
@@ -1089,6 +1108,8 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::RemoveTrain:
     case CmdType::TrainSetLine:
     case CmdType::SendToDepot:
+    case CmdType::SendBack:
+    case CmdType::Recall:
     case CmdType::SellTrain: return do_train(w, c, exec);
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
@@ -1149,6 +1170,8 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SellTrain, "sell_train"},
     {CmdType::PlaceIndustry, "place_industry"},
     {CmdType::SetTier, "set_tier"},
+    {CmdType::SendBack, "send_back"},
+    {CmdType::Recall, "recall"},
 };
 
 } // namespace command_impl
@@ -1170,7 +1193,7 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     CmdResult r = command_impl::dispatch(w, c, false);
     if (!r.ok()) return r;
-    const bool priced_inside = c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain;
+    const bool priced_inside = c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain || c.type == CmdType::Recall;
     if (!priced_inside) r.cost = tier_price(w, r.cost);
     Company& co = w.companies[c.company];
     if (!co.unlimited && r.cost > co.money) {
@@ -1184,7 +1207,7 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
         co.money -= r.cost;
         Books& month = co.month;
         Books& total = co.total;
-        if (c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain) {
+        if (c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain || c.type == CmdType::Recall) {
             month.vehicles += r.cost;
             total.vehicles += r.cost;
         } else {

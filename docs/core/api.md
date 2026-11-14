@@ -1058,6 +1058,36 @@ that first"). The words come from the snapshot, so the interface can call these 
 English only; every sentence is made in `core/src/present_why.cpp` and nowhere else, so that a
 translation replaces one file. `err_text` stays the short form for logs.
 
+### 16.3 Ways out of a deadlock
+
+```cpp
+sim.submit(cmd::send_back(train));   // a standing train turns round and runs back to the nearest earlier stop it can reach
+sim.submit(cmd::recall(train));      // lifted off the track into the company's nearest depot, stopped (fee by tier)
+```
+
+- **When a ring is found** (15.1), the core also works out its way out, and marks it on the train it
+  concerns: `TrainView::fix` 1, "sending this train back frees them" (the first member, lowest id,
+  that can turn and find a clear way, as far as the first signal, to an earlier stop of its line);
+  else 2, "recalling this train frees them" (the first member that has a depot). The "Why?" sentence
+  of each train in the ring says so; the interface's one-click fix is the command on that train.
+- **SendBack** works on any standing train (not only in a ring). It turns round as at a terminus
+  (5 s, or 15 s when the engine runs round). It then runs to the nearest stop before the one it was
+  making for that it can reach the other way, and goes on with its line from there. It does not
+  turn again on the way. `Err::NotConnected` when there is no such stop or the way is not clear.
+  Event `TrainSentBack` (`b` the station, `c` 1 when the game did it).
+- **Recall** takes any train on the map into its company's nearest depot at once (as the crow
+  flies), stopped (`InDepot`, reason `Stopped`). Whoever is aboard gets off. The fee is the tier's
+  `recall_fee` share of its value: nothing on Sandbox, Cozy and Easy, 10 % on Medium, 20 % on Hard,
+  30 % on Godlike (spec 10). Event `TrainRecalled` (`b` the depot, `value` the fee).
+- **On Sandbox, Cozy and Easy** (`auto_resolve` in `content/tiers.wbdata`) the game frees a ring
+  itself 600 ticks (20 s) after finding it. It sends a train back when one can go, as spec 04 says.
+  When none can, it recalls one: that goes beyond the spec, so that nothing ever stays stuck on the
+  gentle tiers. On the others the fix is offered, never taken.
+
+Left out: waiting at the place it was sent back to until the track it wanted has been used (spec 04:
+`SENDBACK_HOLD`); a train sent back simply goes on with its line, and on a busy line it may meet
+the same ring again.
+
 ## 17. Not there yet
 
 - No loans or AI yet (slice 3 and later).

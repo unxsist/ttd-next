@@ -696,9 +696,11 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 				Job->Tiers.Add(T);
 			}
 		}
-		const int32 K = Map.width() > 300 ? 1 : 2;      // the 4 km county is drawn a pixel a tile
+		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile.
+		const bool bBig = Map.width() > 300;
+		const int32 K = bBig ? 1 : 2;
 		Job->W = Map.width() * K; Job->H = Map.height() * K;
-		WbUiMapPixels(Map, K, Job->Px);
+		WbUiMapPixels(Map, K, Job->Px, true);
 		// The buildings, as on the mini-map: a light speck each.
 		if (const wb::Content* C = S->map->content.get())
 		{
@@ -714,10 +716,28 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 					{
 						if (X + dx < 0 || Y + dy < 0 || X + dx >= Job->W || Y + dy >= Job->H) { continue; }
 						uint8* P = &Job->Px[((Y + dy) * Job->W + X + dx) * 4];
-						P[0] = uint8(P[0] * 0.15f + 178 * 0.85f); P[1] = uint8(P[1] * 0.15f + 194 * 0.85f); P[2] = uint8(P[2] * 0.15f + 206 * 0.85f);
+						P[0] = uint8(P[0] * 0.1f + 208 * 0.9f); P[1] = uint8(P[1] * 0.1f + 224 * 0.9f); P[2] = uint8(P[2] * 0.1f + 232 * 0.9f);
 					}
 				}
 			}
+		}
+		if (bBig)
+		{
+			const int32 W2 = Job->W / 2, H2 = Job->H / 2;
+			TArray<uint8> Half;
+			Half.SetNumUninitialized(W2 * H2 * 4);
+			for (int32 y = 0; y < H2; ++y)
+			{
+				for (int32 x = 0; x < W2; ++x)
+				{
+					for (int32 c = 0; c < 4; ++c)
+					{
+						const int32 Sum = Job->Px[((2 * y) * Job->W + 2 * x) * 4 + c] + Job->Px[((2 * y) * Job->W + 2 * x + 1) * 4 + c] + Job->Px[((2 * y + 1) * Job->W + 2 * x) * 4 + c] + Job->Px[((2 * y + 1) * Job->W + 2 * x + 1) * 4 + c];
+						Half[(y * W2 + x) * 4 + c] = uint8(Sum / 4);
+					}
+				}
+			}
+			Job->Px = MoveTemp(Half); Job->W = W2; Job->H = H2;
 		}
 		// The towns: where they are, and which is the market town.
 		uint32 Most = 0;

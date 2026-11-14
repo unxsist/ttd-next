@@ -99,7 +99,7 @@ namespace
 		{ 98, 98, 96 }, { 134, 126, 104 }, { 54, 86, 108 }, { 112, 108, 102 }, { 114, 102, 86 }, { 120, 116, 110 }, { 112, 110, 104 }, { 84, 104, 76 } };
 }
 
-void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px, bool bQuiet)
 {
 	// The land as a printed map: ground kinds, woods, light from the north-west; K pixels to a tile, BGRA, north up.
 	const int32 Tw = Map.width(), Th = Map.height(), Pw = Tw * K, Ph = Th * K;
@@ -112,11 +112,27 @@ void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
 			const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
 			const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
 			const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
-			float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
+			float R = C[0], G = C[1], B = C[2];
+			float Lit = Shade;
+			if (bQuiet)
+			{
+				// The new game screen's pictures: two calm tones (grass and pasture one green, the fields one soft straw),
+				// each keeping a little of its own colour, and the lie of the land a touch stronger. The patchwork goes.
+				const uint8 Gk = T.ground;
+				const bool bWater = Gk == uint8(wb::Ground::Water), bWood = Gk == uint8(wb::Ground::ForestFloor), bBuilt = Gk >= uint8(wb::Ground::RoadCobble) && Gk <= uint8(wb::Ground::Gravel);
+				const bool bField = Gk >= uint8(wb::Ground::FieldCereal) && Gk <= uint8(wb::Ground::FieldPloughed);
+				if (!bWater && !bWood && !bBuilt)
+				{
+					const float Kq = 0.62f, Tr = bField ? 128.0f : 90.0f, Tg = bField ? 122.0f : 106.0f, Tb = bField ? 86.0f : 76.0f;
+					R += (Tr - R) * Kq; G += (Tg - G) * Kq; B += (Tb - B) * Kq;
+				}
+				Lit = FMath::Clamp(1.0f + Slope * 0.10f, 0.72f, 1.25f);
+			}
+			R *= Lit; G *= Lit; B *= Lit;
 			if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
 			{
-				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
-				R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
+				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * (bQuiet ? 0.85f : 0.7f);
+				R = FMath::Lerp(R, 44.0f * Lit, F); G = FMath::Lerp(G, 64.0f * Lit, F); B = FMath::Lerp(B, 52.0f * Lit, F);
 			}
 			const uint8 Out[3] = { uint8(FMath::Min(B, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(R, 255.0f)) };
 			for (int32 y = 0; y < K; ++y)

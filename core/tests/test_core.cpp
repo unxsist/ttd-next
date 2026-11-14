@@ -187,3 +187,47 @@ WB_TEST(calendar_runs_separately_from_ticks) {
     calendar_month_day(364, month, day);
     WB_EXPECT(month == 12 && day == 31);
 }
+
+// The map's chunks (docs/core/api.md 12.1): a copy shares them until one side writes; the copy
+// never sees the other's changes, and chunk_unchanged says which chunks differ.
+WB_TEST(map_copies_share_chunks_until_written) {
+    Map m;
+    m.reset(100, 70, 5); // not a whole number of chunks either way
+    m.tile(40, 40).road = 0x123;
+    m.set_corner(100, 70, 9);
+    const Map before = m; // a snapshot
+    WB_EXPECT_EQ(m.chunks_x(), 4);
+    WB_EXPECT_EQ(m.chunks_y(), 3);
+    for (i32 cy = 0; cy < m.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < m.chunks_x(); ++cx) WB_EXPECT(m.chunk_unchanged(before, cx, cy));
+    const u64 copies = m.chunk_copies();
+    // Reading through a const map copies nothing.
+    const Map& cm = m;
+    u32 roads = 0;
+    for (i32 y = 0; y < cm.height(); ++y)
+        for (i32 x = 0; x < cm.width(); ++x) roads += cm.tile(x, y).road != 0 ? 1u : 0u;
+    WB_EXPECT_EQ(roads, 1u);
+    WB_EXPECT_EQ(m.chunk_copies(), copies);
+    // A write copies its chunk only; the snapshot keeps the old value.
+    m.tile(70, 10).track = 1;
+    m.set_corner(32, 64, 7); // a corner on the edge of four chunks: its own corner chunk changes
+    WB_EXPECT_EQ(before.tile(70, 10).track, 0);
+    WB_EXPECT_EQ(before.corner(32, 64), 5);
+    WB_EXPECT_EQ(m.corner(32, 64), 7);
+    WB_EXPECT(!m.chunk_unchanged(before, 2, 0));               // the tile's chunk
+    WB_EXPECT(!m.chunk_unchanged(before, 1, 2));               // the corner's chunk (1, 2) ...
+    WB_EXPECT(!m.chunk_unchanged(before, 0, 1) && !m.chunk_unchanged(before, 1, 1) && !m.chunk_unchanged(before, 0, 2)); // ... and the tiles it is a far corner of
+    WB_EXPECT(m.chunk_unchanged(before, 3, 0) && m.chunk_unchanged(before, 3, 2));
+    WB_EXPECT_EQ(m.chunk_copies(), copies + 2);
+    // The same bytes in a save as a flat map would give, and the same after loading.
+    std::vector<u8> a;
+    Writer w(&a);
+    m.save(w);
+    Map back;
+    Reader r(a.data(), a.size());
+    WB_EXPECT(back.load(r));
+    WB_EXPECT_EQ(back.tile(70, 10).track, 1);
+    WB_EXPECT_EQ(back.tile(40, 40).road, 0x123);
+    WB_EXPECT_EQ(back.corner(100, 70), 9);
+    WB_EXPECT_EQ(back.corner(32, 64), 7);
+}

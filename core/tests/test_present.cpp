@@ -329,3 +329,33 @@ WB_TEST(sim_facade_is_safe_across_threads) {
     WB_EXPECT(other.state_hash() == sim.state_hash());
     WB_EXPECT_EQ(other.snapshot()->tick, 3000);
 }
+
+// Terrain::update (docs/core/api.md 12.1): after edits here and there, bringing the old terrain up
+// to date gives exactly the surface a fresh build gives, and touches nothing when nothing changed.
+WB_TEST(terrain_update_matches_a_fresh_build) {
+    Map m;
+    m.reset(150, 110, 10);
+    Rng rng;
+    rng.seed(9);
+    for (i32 y = 0; y <= m.height(); ++y) // rolling land, steps of at most a metre
+        for (i32 x = 0; x <= m.width(); ++x) m.set_corner(x, y, 10 + (x / 9 + y / 13) % 4 + ((x * 7 + y * 3) % 11 == 0 ? 1 : 0));
+    m.tile(31, 31).track = piece_bit(kPieceEW);
+    present::Terrain kept;
+    kept.build(m);
+    const Map older = m;
+    present::Terrain same = kept;
+    WB_EXPECT(!same.update(m, older) && same.same_surface(kept));
+    // Edits: a building on a chunk corner, track on a ramp across a chunk edge, a pond, a raised
+    // corner, and land at the map's edge.
+    m.tile(63, 64).flags = static_cast<u8>(m.tile(63, 64).flags | kTileBlocked);
+    m.tile(95, 20).track = piece_bit(kPieceNS);
+    m.tile(95, 21).track = piece_bit(kPieceNS);
+    m.tile(120, 90).ground = static_cast<u8>(Ground::Water);
+    m.set_corner(40, 77, 13);
+    m.set_corner(150, 0, 12);
+    m.tile(0, 109).ground = static_cast<u8>(Ground::Paving);
+    present::Terrain fresh;
+    fresh.build(m);
+    WB_EXPECT(kept.update(m, older));
+    WB_EXPECT(kept.same_surface(fresh));
+}

@@ -2558,6 +2558,7 @@ struct Build {
         // Nothing planned under the guideway of 2050.
         trace_guide();
         const std::vector<char> under = guide_t;
+        line_keep = under;
         const std::vector<char> conc = concourse(48000 * Gen::isin16(st_a + 16384) / 16384, 48000 * Gen::isin16(st_a) / 16384);
         guide.clear();
         guide_t.clear();
@@ -3124,7 +3125,7 @@ struct Build {
                 if (a.kind != kPlotPark) continue;
                 const int mx = (a.x0 + a.x1) / 2;
                 const int my = (a.y0 + a.y1) / 2;
-                if (!in(mx, my) || town[Gen::ti(mx, my)] != k + 1 || used(mx, my) != uFree || (a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1) < 6) continue;
+                if (!in(mx, my) || town[Gen::ti(mx, my)] != k + 1 || (used(mx, my) != uFree && used(mx, my) != uGreen) || (a.x1 - a.x0 + 1) * (a.y1 - a.y0 + 1) < 6) continue;
                 const std::pair<int, int> pk{mx, my};
                 const i64 x = pk.first * kT + kT / 2;
                 const i64 y = pk.second * kT + kT / 2;
@@ -3224,6 +3225,99 @@ struct Build {
                     if (in(x, y) && town[static_cast<std::size_t>(Gen::ti(x, y))] == 0 && (x - tn.cx) * (x - tn.cx) + (y - tn.cy) * (y - tn.cy) <= tn.extent * tn.extent)
                         town[static_cast<std::size_t>(Gen::ti(x, y))] = static_cast<u8>(k + 1);
         }
+        repaint_towns(built);
+    }
+    // Farmland a town has grown round is no longer farmed: the plan's parks are lawn with a path
+    // and a few trees, the kept corridors (the railway's, the guideway's, the station grounds')
+    // rough grass with a shrub here and there, other walled-in plots allotments or rough grass.
+    // Their hedges, fences and walls go (stock and ploughs keep to the fields that are left).
+    // Walled in: a town's building, garden or street within six tiles on three sides of four.
+    int repainted = 0;
+    void repaint_towns(const std::vector<char>& built) {
+        std::vector<char> park(N * N, 0);
+        for (const std::vector<PArea>& blocks_k : plan_blocks_of)
+            for (const PArea& a : blocks_k)
+                if (a.kind == kPlotPark)
+                    for (int y = a.y0; y <= a.y1; ++y)
+                        for (int x = a.x0; x <= a.x1; ++x)
+                            if (in(x, y)) park[static_cast<std::size_t>(Gen::ti(x, y))] = 1;
+        const auto kept = [&](int x, int y) {
+            const std::size_t i = static_cast<std::size_t>(Gen::ti(x, y));
+            return rail_t[i] != 0 || (!line_keep.empty() && line_keep[i] == 1) || throat(x, y) || used(x, y) == uStation;
+        };
+        const auto walled = [&](int x, int y) {
+            int sides = 0;
+            const int dx4[4] = {1, 0, -1, 0};
+            const int dy4[4] = {0, 1, 0, -1};
+            for (int e = 0; e < 4; ++e)
+                for (int s = 1; s <= 6; ++s) {
+                    const int qx = x + dx4[e] * s;
+                    const int qy = y + dy4[e] * s;
+                    if (!in(qx, qy)) break;
+                    const u8 u = used(qx, qy);
+                    if (built[static_cast<std::size_t>(Gen::ti(qx, qy))] != 0 || (town[static_cast<std::size_t>(Gen::ti(qx, qy))] != 0 && (u == uStreet || u == uGarden || u == uSquare))) {
+                        ++sides;
+                        break;
+                    }
+                }
+            return sides >= 3;
+        };
+        std::vector<char> done(N * N, 0);
+        for (int y = 1; y < N - 1; ++y)
+            for (int x = 1; x < N - 1; ++x) {
+                const std::size_t i = static_cast<std::size_t>(Gen::ti(x, y));
+                if (used(x, y) != uFree && used(x, y) != uStation) continue;
+                if (is_water(x, y) || on_plain(x, y) || town[i] == 0 || !(farmed(at(x, y)) || at(x, y) == Ground::Meadow) || at(x, y) == Ground::Grass) continue;
+                if (!walled(x, y)) continue;
+                const u32 h = hash3(x, y, 290);
+                Ground gr = Ground::Meadow; // rough grass
+                if (kept(x, y)) gr = Ground::Meadow;
+                else if (park[i] != 0) gr = Ground::Grass;
+                else if (hash3(x / 6, y / 6, 291) % 100 < 40) gr = Ground::Garden; // allotments, in patches
+                const int tone = pick(x, y, 70, 16) << 4;
+                set(x, y, gr, tone);
+                g.w.execute(cmd::set_ground(x, y, x, y, static_cast<i32>(gr), tone));
+                if (used(x, y) == uFree) used(x, y) = uGreen;
+                done[i] = 1;
+                ++repainted;
+                (void)h;
+            }
+        // The hedges, fences and walls of the old fields go where the ground is no longer farmed.
+        Map& m = g.w.map;
+        for (u32 j = 0; j < m.objects.slot_count(); ++j) {
+            if (!m.objects.alive_at(j)) continue;
+            const MapObject& o = m.objects.at(j);
+            if ((g.content->objects[o.type].flags & kObjEdge) == 0) continue;
+            const int tx = std::min(o.x_mm / static_cast<i32>(kT), N - 1);
+            const int ty = std::min(o.y_mm / static_cast<i32>(kT), N - 1);
+            if (done[static_cast<std::size_t>(Gen::ti(tx, ty))] != 0) m.objects.destroy(m.objects.id_at(j));
+        }
+        // A path through each park the town has reached, and a shrub here and there on the corridors.
+        for (const std::vector<PArea>& blocks_k : plan_blocks_of)
+            for (const PArea& a : blocks_k) {
+                if (a.kind != kPlotPark) continue;
+                const int mx = (a.x0 + a.x1) / 2;
+                const int my = (a.y0 + a.y1) / 2;
+                if (!in(mx, my) || done[static_cast<std::size_t>(Gen::ti(mx, my))] == 0 || kept(mx, my)) continue;
+                const bool along_x = a.x1 - a.x0 >= a.y1 - a.y0;
+                for (int q = along_x ? a.x0 : a.y0; q <= (along_x ? a.x1 : a.y1); ++q) {
+                    const int x = along_x ? q : mx;
+                    const int y = along_x ? my : q;
+                    if (in(x, y) && done[static_cast<std::size_t>(Gen::ti(x, y))] != 0 && at(x, y) == Ground::Grass) {
+                        const int tone = pick(x, y, 70, 16) << 4;
+                        set(x, y, Ground::Gravel, tone);
+                        g.w.execute(cmd::set_ground(x, y, x, y, static_cast<i32>(Ground::Gravel), tone));
+                    }
+                }
+            }
+        static const char* const kBush[] = {"bush_a", "bush_b", "bush_c"};
+        for (int y = 1; y < N - 1; ++y)
+            for (int x = 1; x < N - 1; ++x) {
+                if (done[static_cast<std::size_t>(Gen::ti(x, y))] == 0 || !kept(x, y) || hash3(x, y, 292) % 100 >= 12) continue;
+                const i64 cx = x * kT + 1500 + static_cast<i64>(hash3(x, y, 293) % 5000);
+                const i64 cy = y * kT + 1500 + static_cast<i64>(hash3(x, y, 294) % 5000);
+                if (room(cx, cy, 1200)) put(kBush[hash3(x, y, 295) % 3], cx, cy, static_cast<int>(hash3(x, y, 296) & 255), 1000);
+            }
     }
     void works_life() {
         static const int kPeople[] = {5, 2, 3, 3};
@@ -3714,6 +3808,7 @@ struct Build {
     // freight lines', are kept as corridors: no planned street or block on them, and nothing
     // built there by a town in any year, so a game started later can still lay its lines.
     std::vector<char> rail_t = std::vector<char>(N * N, 0);
+    std::vector<char> line_keep; // the 2050 guideway's corridor (1) and its sides (2), as the plans keep it
     void prove_places() {
         for (std::size_t a = 0; a < strips.size(); ++a)
             for (std::size_t b = a + 1; b < strips.size(); ++b) {

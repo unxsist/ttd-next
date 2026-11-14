@@ -14,6 +14,12 @@ class Terrain {
 public:
     // Reads everything it needs from the map; the Terrain does not refer to the map afterwards.
     void build(const Map& map);
+    // Brings a terrain built from `older` (an earlier snapshot's map) up to `now`, working out only
+    // the parts round the chunks that changed (Map::chunk_unchanged); the result is exactly what
+    // build(now) gives. Returns whether anything changed (false: the same surface as before).
+    bool update(const Map& now, const Map& older);
+    // The same surface to the bit (for tests).
+    bool same_surface(const Terrain& other) const;
 
     double width_m() const { return w_ * kTileM; }
     double depth_m() const { return h_ * kTileM; }
@@ -36,6 +42,7 @@ public:
     bool tile_is_level(int x, int y) const;
 
 private:
+    void compute(const Map& map, int wx0, int wy0, int wx1, int wy1);
     double patch(double x, double y) const;
     double backdrop(double x, double y) const;
     std::size_t ci(int x, int y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(w_ + 1) + static_cast<std::size_t>(x); }

@@ -16,6 +16,7 @@
 //     surface and its normals are continuous everywhere.
 #include "wb/present/terrain.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "wb/track.h"
@@ -71,62 +72,106 @@ double catmull(double p0, double p1, double p2, double p3, double t) {
 } // namespace terrain_impl
 
 void Terrain::build(const Map& map) {
-    using namespace terrain_impl;
     w_ = map.width();
     h_ = map.height();
     const std::size_t corners = static_cast<std::size_t>(w_ + 1) * static_cast<std::size_t>(h_ + 1);
     z_.assign(corners, 0.0);
     gx_.assign(corners, 0.0);
     gy_.assign(corners, 0.0);
-    std::vector<u8> pinned(corners, 0);
-    for (int y = 0; y <= h_; ++y) {
-        for (int x = 0; x <= w_; ++x) {
-            z_[ci(x, y)] = map.corner(x, y);
-            if (x == 0 || y == 0 || x == w_ || y == h_) pinned[ci(x, y)] = 1;
-        }
-    }
     tunnel_axis_.assign(map.tile_count(), 0);
     tunnel_level_.assign(map.tile_count(), 0);
-    for (int y = 0; y < h_; ++y) {
-        for (int x = 0; x < w_; ++x) {
+    compute(map, 0, 0, w_, h_);
+    backdrop_ = map.backdrop;
+}
+
+bool Terrain::update(const Map& now, const Map& older) {
+    const Backdrop& a = now.backdrop;
+    const Backdrop& b = backdrop_;
+    const bool same_backdrop = a.cell_mm == b.cell_mm && a.origin_x_mm == b.origin_x_mm && a.origin_y_mm == b.origin_y_mm && a.w == b.w && a.h == b.h &&
+                               a.height_dm == b.height_dm && a.cover == b.cover;
+    if (z_.empty() || now.width() != w_ || now.height() != h_ || older.width() != w_ || older.height() != h_ || !same_backdrop) {
+        build(now);
+        return true;
+    }
+    // A changed tile or corner moves the surface up to kRelaxPasses + 2 corners away.
+    const int reach = terrain_impl::kRelaxPasses + 3;
+    bool any = false;
+    for (i32 cy = 0; cy < now.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < now.chunks_x(); ++cx) {
+            if (now.chunk_unchanged(older, cx, cy)) continue;
+            any = true;
+            const int x0 = cx * kMapChunk;
+            const int y0 = cy * kMapChunk;
+            compute(now, std::max(0, x0 - reach), std::max(0, y0 - reach), std::min(w_, x0 + kMapChunk + reach), std::min(h_, y0 + kMapChunk + reach));
+        }
+    return any;
+}
+
+// The surface for the corners [wx0, wx1] x [wy0, wy1] (and the tiles between them), worked out over
+// a window wide enough that they come out exactly as a build of the whole map gives them.
+void Terrain::compute(const Map& map, int wx0, int wy0, int wx1, int wy1) {
+    using namespace terrain_impl;
+    const int margin = kRelaxPasses + 4;
+    const int X0 = std::max(0, wx0 - margin);
+    const int Y0 = std::max(0, wy0 - margin);
+    const int X1 = std::min(w_, wx1 + margin);
+    const int Y1 = std::min(h_, wy1 + margin);
+    const int W = X1 - X0 + 1;
+    const auto li = [&](int x, int y) { return static_cast<std::size_t>(y - Y0) * static_cast<std::size_t>(W) + static_cast<std::size_t>(x - X0); };
+    const std::size_t n = static_cast<std::size_t>(W) * static_cast<std::size_t>(Y1 - Y0 + 1);
+    std::vector<double> z(n, 0.0);
+    std::vector<double> gx(n, 0.0);
+    std::vector<double> gy(n, 0.0);
+    std::vector<u8> pinned(n, 0);
+    for (int y = Y0; y <= Y1; ++y) {
+        for (int x = X0; x <= X1; ++x) {
+            z[li(x, y)] = map.corner(x, y);
+            // The map's edge stays put; so does the window's (it is far enough out not to matter).
+            if (x == 0 || y == 0 || x == w_ || y == h_ || x == X0 || y == Y0 || x == X1 || y == Y1) pinned[li(x, y)] = 1;
+        }
+    }
+    for (int y = Y0; y < Y1; ++y) {
+        for (int x = X0; x < X1; ++x) {
             const Tile& t = map.tile(x, y);
-            tunnel_axis_[map.tile_index(x, y)] = t.tunnel;
-            tunnel_level_[map.tile_index(x, y)] = t.tunnel_level;
+            if (x >= wx0 && x < wx1 + 1 && y >= wy0 && y < wy1 + 1 && x < w_ && y < h_) {
+                tunnel_axis_[map.tile_index(x, y)] = t.tunnel;
+                tunnel_level_[map.tile_index(x, y)] = t.tunnel_level;
+            }
             if (!pins_corners(t)) continue;
-            pinned[ci(x, y)] = 1;
-            pinned[ci(x + 1, y)] = 1;
-            pinned[ci(x, y + 1)] = 1;
-            pinned[ci(x + 1, y + 1)] = 1;
+            pinned[li(x, y)] = 1;
+            pinned[li(x + 1, y)] = 1;
+            pinned[li(x, y + 1)] = 1;
+            pinned[li(x + 1, y + 1)] = 1;
         }
     }
 
     // 1. Relax the free corners.
-    const std::vector<double> exact = z_;
+    const std::vector<double> exact = z;
     std::vector<double> prev;
     for (int pass = 0; pass < kRelaxPasses; ++pass) {
-        prev = z_;
-        for (int y = 1; y < h_; ++y) {
-            for (int x = 1; x < w_; ++x) {
-                const std::size_t i = ci(x, y);
+        prev = z;
+        for (int y = Y0 + 1; y < Y1; ++y) {
+            for (int x = X0 + 1; x < X1; ++x) {
+                const std::size_t i = li(x, y);
                 if (pinned[i] != 0) continue;
-                const double avg = (4.0 * prev[i] + 2.0 * (prev[ci(x - 1, y)] + prev[ci(x + 1, y)] + prev[ci(x, y - 1)] + prev[ci(x, y + 1)]) +
-                                    prev[ci(x - 1, y - 1)] + prev[ci(x + 1, y - 1)] + prev[ci(x - 1, y + 1)] + prev[ci(x + 1, y + 1)]) /
+                const double avg = (4.0 * prev[i] + 2.0 * (prev[li(x - 1, y)] + prev[li(x + 1, y)] + prev[li(x, y - 1)] + prev[li(x, y + 1)]) +
+                                    prev[li(x - 1, y - 1)] + prev[li(x + 1, y - 1)] + prev[li(x - 1, y + 1)] + prev[li(x + 1, y + 1)]) /
                                    16.0;
                 double delta = avg - exact[i];
                 if (delta > kRelaxLimitM) delta = kRelaxLimitM;
                 if (delta < -kRelaxLimitM) delta = -kRelaxLimitM;
-                z_[i] = exact[i] + delta;
+                z[i] = exact[i] + delta;
             }
         }
     }
 
     // 2. Monotone gradients. At the map edge the gradient across the edge is
     //    zero, so the land meets the backdrop blend without a crease.
-    for (int y = 0; y <= h_; ++y) {
-        for (int x = 0; x <= w_; ++x) {
-            const std::size_t i = ci(x, y);
-            if (x > 0 && x < w_) gx_[i] = pchip((z_[i] - z_[ci(x - 1, y)]) / kTileM, (z_[ci(x + 1, y)] - z_[i]) / kTileM);
-            if (y > 0 && y < h_) gy_[i] = pchip((z_[i] - z_[ci(x, y - 1)]) / kTileM, (z_[ci(x, y + 1)] - z_[i]) / kTileM);
+    for (int y = Y0; y <= Y1; ++y) {
+        for (int x = X0; x <= X1; ++x) {
+            const std::size_t i = li(x, y);
+            if (x > X0 && x < X1) gx[i] = pchip((z[i] - z[li(x - 1, y)]) / kTileM, (z[li(x + 1, y)] - z[i]) / kTileM);
+            if (y > Y0 && y < Y1) gy[i] = pchip((z[i] - z[li(x, y - 1)]) / kTileM, (z[li(x, y + 1)] - z[i]) / kTileM);
         }
     }
 
@@ -134,8 +179,8 @@ void Terrain::build(const Map& map) {
     // ramp continues into the next tile, and zero where it meets level track,
     // a bridge, a tunnel or the end of the line. RouteCurve uses the same rule,
     // so the ground and the track agree.
-    for (int y = 0; y < h_; ++y) {
-        for (int x = 0; x < w_; ++x) {
+    for (int y = Y0; y < Y1; ++y) {
+        for (int x = X0; x < X1; ++x) {
             const Tile& t = map.tile(x, y);
             if (t.track == 0) continue;
             const SlopeKind kind = map.slope(x, y).kind;
@@ -148,21 +193,30 @@ void Terrain::build(const Map& map) {
             if (ns) {
                 const double lo = continues(x, y - 1) ? slope : 0.0;
                 const double hi = continues(x, y + 1) ? slope : 0.0;
-                gy_[ci(x, y)] = lo;
-                gy_[ci(x + 1, y)] = lo;
-                gy_[ci(x, y + 1)] = hi;
-                gy_[ci(x + 1, y + 1)] = hi;
+                gy[li(x, y)] = lo;
+                gy[li(x + 1, y)] = lo;
+                gy[li(x, y + 1)] = hi;
+                gy[li(x + 1, y + 1)] = hi;
             } else {
                 const double lo = continues(x - 1, y) ? slope : 0.0;
                 const double hi = continues(x + 1, y) ? slope : 0.0;
-                gx_[ci(x, y)] = lo;
-                gx_[ci(x, y + 1)] = lo;
-                gx_[ci(x + 1, y)] = hi;
-                gx_[ci(x + 1, y + 1)] = hi;
+                gx[li(x, y)] = lo;
+                gx[li(x, y + 1)] = lo;
+                gx[li(x + 1, y)] = hi;
+                gx[li(x + 1, y + 1)] = hi;
             }
         }
     }
-    backdrop_ = map.backdrop;
+    for (int y = std::max(wy0, Y0); y <= std::min(wy1, Y1); ++y)
+        for (int x = std::max(wx0, X0); x <= std::min(wx1, X1); ++x) {
+            z_[ci(x, y)] = z[li(x, y)];
+            gx_[ci(x, y)] = gx[li(x, y)];
+            gy_[ci(x, y)] = gy[li(x, y)];
+        }
+}
+
+bool Terrain::same_surface(const Terrain& o) const {
+    return w_ == o.w_ && h_ == o.h_ && z_ == o.z_ && gx_ == o.gx_ && gy_ == o.gy_ && tunnel_axis_ == o.tunnel_axis_ && tunnel_level_ == o.tunnel_level_;
 }
 
 double Terrain::patch(double x, double y) const {

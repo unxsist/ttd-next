@@ -5,11 +5,36 @@ namespace wb {
 void Map::reset(i32 width, i32 height, i32 base_level) {
     w_ = width;
     h_ = height;
-    corners_.assign(static_cast<std::size_t>(width + 1) * static_cast<std::size_t>(height + 1),
-                    static_cast<i8>(base_level));
-    tiles_.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), Tile());
+    wshift_ = -1;
+    for (i32 b = 0; b < 31; ++b)
+        if ((1 << b) == width) wshift_ = b;
+    tcx_ = (width + kMapChunk - 1) / kMapChunk;
+    tcy_ = (height + kMapChunk - 1) / kMapChunk;
+    ccx_ = (width + 1 + kMapChunk - 1) / kMapChunk;
+    ccy_ = (height + 1 + kMapChunk - 1) / kMapChunk;
+    tile_chunks_.clear();
+    corner_chunks_.clear();
+    for (i32 i = 0; i < tcx_ * tcy_; ++i) tile_chunks_.push_back(std::make_shared<TileChunk>());
+    CornerChunk flat;
+    for (i8& c : flat.c) c = static_cast<i8>(base_level);
+    for (i32 i = 0; i < ccx_ * ccy_; ++i) corner_chunks_.push_back(std::make_shared<CornerChunk>(flat));
     objects.clear();
     backdrop = Backdrop();
+}
+
+bool Map::chunk_unchanged(const Map& older, i32 cx, i32 cy) const {
+    if (older.w_ != w_ || older.h_ != h_ || cx < 0 || cy < 0 || cx >= tcx_ || cy >= tcy_) return false;
+    if (tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)] != older.tile_chunks_[static_cast<std::size_t>(cy * tcx_ + cx)]) return false;
+    // Its corners: the corner chunk with the same number, and the next ones along each axis (the
+    // chunk's far corners).
+    for (i32 dy = 0; dy <= 1; ++dy)
+        for (i32 dx = 0; dx <= 1; ++dx) {
+            const i32 x = cx + dx;
+            const i32 y = cy + dy;
+            if (x >= ccx_ || y >= ccy_) continue;
+            if (corner_chunks_[static_cast<std::size_t>(y * ccx_ + x)] != older.corner_chunks_[static_cast<std::size_t>(y * ccx_ + x)]) return false;
+        }
+    return true;
 }
 
 TileSlope Map::slope(i32 x, i32 y) const {
@@ -117,8 +142,13 @@ void Map::save(Writer& w) const {
     w.put_u8(world);
     w.put_i32(w_);
     w.put_i32(h_);
-    w.put_bytes(corners_.data(), corners_.size());
-    for (const Tile& t : tiles_) tile_save(w, t);
+    std::vector<u8> row(static_cast<std::size_t>(w_ + 1));
+    for (i32 y = 0; y <= h_; ++y) { // row by row, the bytes as they always were
+        for (i32 x = 0; x <= w_; ++x) row[static_cast<std::size_t>(x)] = static_cast<u8>(corner(x, y));
+        w.put_bytes(row.data(), row.size());
+    }
+    for (i32 y = 0; y < h_; ++y)
+        for (i32 x = 0; x < w_; ++x) tile_save(w, tile(x, y));
     objects.save(w, [](Writer& ww, const MapObject& o) {
         ww.put_u16(o.type);
         ww.put_u8(static_cast<u8>(o.rot | (o.fine << 2))); // one byte: unchanged for fine == 0
@@ -145,12 +175,17 @@ bool Map::load(Reader& r) {
         return false;
     }
     reset(width, height, 0);
-    r.get_bytes(corners_.data(), corners_.size());
-    if (r.remaining() < tiles_.size() * 24) {
+    std::vector<u8> row(static_cast<std::size_t>(width + 1));
+    for (i32 y = 0; y <= h_; ++y) {
+        r.get_bytes(row.data(), row.size());
+        for (i32 x = 0; x <= w_; ++x) set_corner(x, y, static_cast<i8>(row[static_cast<std::size_t>(x)]));
+    }
+    if (r.remaining() < static_cast<std::size_t>(tile_count()) * 24) {
         r.fail();
         return false;
     }
-    for (Tile& t : tiles_) tile_load(r, t);
+    for (i32 y = 0; y < h_; ++y)
+        for (i32 x = 0; x < w_; ++x) tile_load(r, tile(x, y));
     objects.load(r, [](Reader& rr, MapObject& o) {
         o.type = rr.get_u16();
         const u8 turn = rr.get_u8();

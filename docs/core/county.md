@@ -456,10 +456,24 @@ Format: `#` lines are comments; one `station x y bearing` line; then one `x y` p
 with three decimals in the map's own frame (x east, y north, the origin at the map's south-west
 corner). The running surface is 9 m above the ground under each point.
 
-**Not good enough yet** (start years): no towers in any year without a station (above); some
-fields stay inside the grown towns where the plan's corridors and parks cut them off; the 2 km
-county's town stops near 10,000; the figures wear 1905 clothes; two thirds of a 2050 county's
-buildings are stand-ins until the era art lands.
+**The towns' own green.** Once the towns have run on, farmland a town has grown round is no
+longer farmed (walled in: one of its buildings, gardens or streets within six tiles on three
+sides of four). The plan's parks become lawn with a gravel path along them, the bench, trees and
+people of the town's life; the kept corridors (the railway's, the guideway's, the station
+grounds') rough grass with a shrub here and there; other walled-in plots allotments (in patches)
+or rough grass. The old fields' hedges, fences and walls there go, and stock and ploughs keep to
+the fields that are left: crops only beyond the built edge. Round Madderbridge on the 4 km
+county in 2050 this leaves 175 walled-in tiles of crop and pasture, against 958 before (most of
+the rest on the river's plain, which stays green on purpose).
+
+![Madderbridge, 4 km county, 2050 (debug solids): the towers by the station ground south of the old core, lawns, rough grass and allotments where the fields were](marlvale_512_2050.jpg)
+
+Since the core's skyline (9793a79) each place's station ground counts as a well-served station
+while the towns run on, so towers rise round it: Marlvale 2050's Madderbridge has 13,971
+people (2 km), the 4 km county's 43,484.
+
+**Not good enough yet** (start years): the 2 km county's town stops near 14,000; the figures
+wear 1905 clothes; most of a later county's buildings are stand-ins until the era art lands.
 
 ## Running it
 

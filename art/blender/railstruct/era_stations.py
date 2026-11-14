@@ -66,11 +66,28 @@ def steel_window(g, x0, x1, z0, z1, d=0.12, cols=None, rows=None, mat="m_paint",
     g.box(CON, (x0 - 0.06, -0.06, z0 - 0.08), (x1 + 0.06, d, z0 + 0.004), ch=0.01, tint=CONC)
 
 
-def story(seed, soot=0.0, streak_z=None, extra=None):
+def edge_stains(g, edges, z_top, length=(0.8, 2.6), every=(0.5, 1.6), col=(0.55, 0.56, 0.54), rust=0.12):
+    """Rain-darkened runs below an edge: edges = [((x0, y0), (x1, y1), (nx, ny))] in plan, the face at the line and its
+    outward normal; one run every 0.5 to 1.6 m, each its own width and length, now and then a rust weep."""
+    out = []
+    for (a, b, n) in edges:
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        t = g.rng.uniform(0.0, every[0])
+        while t < L:
+            p = (a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L)
+            if g.rng.random() < rust:
+                out.append((p[0], p[1], z_top, g.rng.uniform(0.04, 0.09), g.rng.uniform(0.6, 1.8), (0.62, 0.42, 0.28), 0.9))
+            else:
+                out.append((p[0], p[1], z_top, g.rng.uniform(0.10, 0.32), g.rng.uniform(*length), tuple(c * g.rng.uniform(0.9, 1.1) for c in col), 0.9))
+            t += g.rng.uniform(*every)
+    return out
+
+
+def story(seed, soot=0.0, streak_z=None, extra=None, stains=()):
     """The building's own years: rain streaks below every slab edge and sill (in the cells of its walls), damp at the foot,
     soot (steam era) or traffic grime."""
     from lib.sdf import Noise
-    base = rs.weather(seed=seed, drift=0.06, peel=0.3, rust_feet=[0.0, F])
+    base = rs.weather(seed=seed, drift=0.06, peel=0.3, rust_feet=[0.0, F], stains=list(stains))
     nz = Noise(seed + 2)
 
     def fn(P, N, M=None, T=None):
@@ -90,7 +107,7 @@ def story(seed, soot=0.0, streak_z=None, extra=None):
             m = np.clip(m, 0.0, 1.0)[:, None]
             k = k * (1 - m) + k * m * np.asarray(col)
         wallish = (ms == PL) | (ms == CON) | (ms == BOARD) | (ms == BR)
-        mix(wallish * vert * np.clip(0.15 + 1.9 * st, 0, 1) * 0.55, (0.70, 0.69, 0.66))
+        mix(wallish * vert * np.clip(0.15 + 1.9 * st, 0, 1) * 0.35, (0.74, 0.73, 0.70))
         mix(wallish * vert * np.clip(1.0 - z / (0.8 + 0.5 * n1), 0, 1) * 0.6, (0.60, 0.64, 0.55))
         if soot:
             mix(wallish * np.clip(0.3 + 1.2 * n1, 0, 1) * soot, (0.55, 0.53, 0.50))
@@ -282,7 +299,15 @@ def build_1965(seed=72):
         cells_plain(g, CON, (-24.62, YB + 2.62), (20.62, YB + 2.62), ZR - 0.4, ZR + 1.0, (0, 1, 0), (0.72, 0.72, 0.70), cx=0.6, cz=0.35)
         g.box(CON, (-24.62, YB + 2.0, ZR - 0.4), (20.62, YB + 2.62, ZR + 1.0), tint=(0.72, 0.72, 0.70), skip=("+y",))
         g.box(CON, (-24.62, YF - 0.32, ZR + 0.3), (20.62, YF - 0.0, ZR + 1.0), tint=(0.72, 0.72, 0.70))
-        g.box("m_gravel", (-24.3, YF, ZR + 0.3), (20.3, YB + 2.0, ZR + 0.34), tint=(0.62, 0.62, 0.60), skip=("-z",))
+        g.box("m_matte", (-24.3, YF, ZR + 0.3), (20.3, YB + 2.0, ZR + 0.34), tint=(0.11, 0.11, 0.115), skip=("-z",))           # felt
+        g._stains = edge_stains(g, [((-24.62, YB + 2.62), (20.62, YB + 2.62), (0, 1)), ((-24.62, YF - 0.32), (20.62, YF - 0.32), (0, -1))], ZR - 0.4)
+        g._stains += edge_stains(g, [((-31.0, -7.47), (25.0, -7.47), (0, -1))], F + 3.6 - 0.2)
+        g._stains += edge_stains(g, [((20.0, -2.5), (25.0, -2.5), (0, -1)), ((25.0, -2.5), (25.0, 4.5), (1, 0)), ((20.0, 4.5), (25.0, 4.5), (0, 1))], 9.0, length=(1.5, 4.5))
+        g._stains += edge_stains(g, [((-31.4, -4.0), (-24.0, -4.0), (0, -1)), ((-31.4, -4.0), (-31.4, 6.5), (-1, 0)), ((-31.4, 6.5), (-24.0, 6.5), (0, 1))], 5.2, length=(1.0, 3.5))
+        # the name box on the front fascia, lit; blank, a pale panel with a dark bar
+        g.box("m_paint", (-12.0, YB + 2.62, ZR - 0.3), (-2.0, YB + 2.85, ZR + 0.9), ch=0.03, tint=(0.08, 0.08, 0.09))
+        g.box("emit_screen", (-11.8, YB + 2.851, ZR - 0.15), (-2.2, YB + 2.86, ZR + 0.75), tint=(0.92, 0.92, 0.88), grow=False)
+        g.box("m_paint", (-10.8, YB + 2.862, ZR + 0.12), (-3.2, YB + 2.868, ZR + 0.42), tint=(0.10, 0.18, 0.40), grow=False)
         for x in (-20.0, -10.0, 0.0, 10.0):                        # columns under the front canopy, and sodium lamps
             g.box(CON, (x - 0.18, YB + 2.0, 0.0), (x + 0.18, YB + 2.36, ZR), ch=0.02, tint=CONC)
             g.box("emit_lamp", (x + 2.0, YB + 1.0, ZR - 0.08), (x + 3.0, YB + 1.3, ZR - 0.01), tint=SODIUM)
@@ -290,12 +315,14 @@ def build_1965(seed=72):
         for x in (-3.5, -1.5, 0.5, 2.5):
             g.lathe(ST, [(0.0, 0.0), (0.35, 0.0), (0.35, 0.8), (0.0, 0.8)], 10, center=(x, 1.5, ZR + 2.0), tint=ALU)
     with g.group("service"):
-        g.box(BOARD, (-31.4, -4.0, -0.2), (-24.0, 6.5, 5.2), tint=WHITE)
+        for (a_, b_, n_) in (((-31.4, -4.0), (-24.0, -4.0), (0, -1, 0)), ((-24.0, -4.0), (-24.0, 6.5), (1, 0, 0)), ((-24.0, 6.5), (-31.4, 6.5), (0, 1, 0)), ((-31.4, 6.5), (-31.4, -4.0), (-1, 0, 0))):
+            cells_plain(g, BOARD, a_, b_, -0.2, 5.2, n_, WHITE, cx=0.4, cz=0.4)
         g.box(CON, (-31.48, -4.1, 5.2), (-23.9, 6.6, 5.45), tint=CONC)
         for k in range(3):
             g.box("m_paint", (-30.5 + 2.4 * k, 6.49, 0.0), (-29.2 + 2.4 * k, 6.55, 2.2), tint=(0.10, 0.22, 0.30))            # service doors
     with g.group("tower"):
-        g.box(BOARD, (20.0, -2.5, -0.2), (25.0, 4.5, 9.0), tint=WHITE)
+        for (a_, b_, n_) in (((20.0, -2.5), (25.0, -2.5), (0, -1, 0)), ((25.0, -2.5), (25.0, 4.5), (1, 0, 0)), ((25.0, 4.5), (20.0, 4.5), (0, 1, 0)), ((20.0, 4.5), (20.0, -2.5), (-1, 0, 0))):
+            cells_plain(g, BOARD, a_, b_, -0.2, 9.0, n_, WHITE, cx=0.4, cz=0.4)
         g.box(CON, (19.9, -2.6, 9.0), (25.1, 4.6, 9.3), tint=CONC)
         for z in np.arange(1.5, 8.0, 1.6):                          # slot windows up the stair
             g.poly(GLW, [(22.0, 4.51, z), (23.0, 4.51, z), (23.0, 4.51, z + 1.0), (22.0, 4.51, z + 1.0)], (0, 1, 0))
@@ -315,6 +342,19 @@ def build_1965(seed=72):
             poster(g, x - 2.6, -3.0 - 0.27, F + 0.5, (0, -1, 0), w=1.0, h=1.4, torn=x > 0)
         g.box("m_paint", (6.0, -3.9, F), (7.0, -3.27, F + 1.9), ch=0.02, tint=(0.45, 0.06, 0.05))   # a vending machine
         g.box("emit_screen", (6.15, -3.905, F + 1.1), (6.85, -3.9, F + 1.75), tint=(0.9, 0.85, 0.7), grow=False)
+        # a phone box: a steel and glass kiosk, its roof sign dark
+        g.box(ST, (-15.0, -5.6, F), (-14.0, -4.6, F + 2.4), ch=0.03, tint=(0.62, 0.63, 0.64))
+        for (p0, p1, n) in (((-14.98, -5.62), (-14.02, -5.62), (0, -1, 0)), ((-15.02, -5.58), (-15.02, -4.62), (-1, 0, 0))):
+            pane(g, [(p0[0], p0[1], F + 0.4), (p1[0], p1[1], F + 0.4), (p1[0], p1[1], F + 2.1), (p0[0], p0[1], F + 2.1)], n, GLW)
+        g.box("emit_screen", (-14.9, -5.63, F + 2.15), (-14.1, -5.62, F + 2.32), tint=(0.85, 0.85, 0.80), grow=False)
+        # the clock on the stair tower, blank dial with marks
+        g.lathe("m_paint", [(0.0, -0.02), (0.6, -0.02), (0.6, 0.05), (0.0, 0.05)], 20, center=(22.5, -2.55, 7.6), tint=(0.90, 0.90, 0.88), axis="y")
+        for h in range(12):
+            a = 2 * math.pi * h / 12
+            g.box("m_paint", (22.5 + 0.5 * math.cos(a) - 0.025, -2.62, 7.6 + 0.5 * math.sin(a) - 0.025), (22.5 + 0.5 * math.cos(a) + 0.025, -2.6, 7.6 + 0.5 * math.sin(a) + 0.025), tint=DARK, grow=False)
+        g.box("m_paint", (22.48, -2.63, 7.6), (22.52, -2.61, 7.95), tint=DARK, grow=False)
+        g.box("m_paint", (22.5, -2.63, 7.58), (22.78, -2.61, 7.62), tint=DARK, grow=False)
+        g.anchor("clock", (22.5, -2.6, 7.6))
         for _ in range(14):
             sticker(g, (g.rng.uniform(-28, 24), -6.85 - 0.002, F + g.rng.uniform(0.8, 1.9)), (0, -1, 0))
         leaves(g, -31.0, -7.5, 25.0, -3.1, F, 120, cluster=[(-31.0, -3.4), (25.0, -3.4), (6.5, -4.2)])
@@ -338,6 +378,8 @@ def build_canopy_1965(seed=73):
         for sx in (-1, 1):
             pts = [(0.0, zg), (sx * 3.5, ze), (sx * 3.5, ze + 0.16), (0.0, zg + 0.16)]
             g.prism(CON, pts if sx > 0 else pts[::-1], -4.0, 4.0, axis="y", tint=CONC)
+            ft = [(0.0, zg + 0.165), (sx * 3.45, ze + 0.165), (sx * 3.45, ze + 0.18), (0.0, zg + 0.18)]
+            g.prism("m_matte", ft if sx > 0 else ft[::-1], -4.0, 4.0, axis="y", tint=(0.11, 0.11, 0.115))      # felt
             g.prism(CON, ([(sx * 0.0, zg - 0.30), (sx * 2.6, zg + 0.35 * 2.6 / 3.5 - 0.2), (sx * 2.6, zg + 0.35 * 2.6 / 3.5 + 0.01), (0.0, zg + 0.01)]
                           if sx > 0 else [(0.0, zg + 0.01), (sx * 2.6, zg + 0.35 * 2.6 / 3.5 + 0.01), (sx * 2.6, zg + 0.35 * 2.6 / 3.5 - 0.2), (0.0, zg - 0.30)]),
                     -0.2, 0.2, axis="y", tint=CONC)
@@ -351,6 +393,8 @@ def build_canopy_1965(seed=73):
     with g.group("furniture"):
         bench(g, 0.0, 2.6, F, along="y", L=2.0)
         bin_(g, 0.6, -2.2, F)
+        poster(g, -0.2, 1.2, F + 0.6, (-1, 0, 0), w=1.0, h=1.3)
+        g._stains = edge_stains(g, [((3.5, -4.0), (3.5, 4.0), (1, 0)), ((-3.5, -4.0), (-3.5, 4.0), (-1, 0))], ze - 0.05, length=(0.3, 0.6))
         g.box(ST, (-0.04, -3.4, F), (0.04, -3.3, F + 2.6), tint=ALU)
         g.box("m_paint", (-0.5, -3.42, F + 2.1), (0.5, -3.28, F + 2.55), tint=(0.86, 0.86, 0.84))                 # a blank name board
         g.box("m_paint", (-0.48, -3.43, F + 2.13), (0.48, -3.422, F + 2.20), tint=(0.10, 0.20, 0.45), grow=False)
@@ -395,10 +439,15 @@ def build_roof_1995(seed=74):
             for j in range(4):
                 ya, yb = -4.0 + 2.0 * j + 0.02, -4.0 + 2.0 * (j + 1) - 0.02
                 pts = [(xa + 0.04, ya, arch(xa) + 0.33), (xb - 0.04, ya, arch(xb) + 0.33), (xb - 0.04, yb, arch(xb) + 0.33), (xa + 0.04, yb, arch(xa) + 0.33)]
-                if abs(xm) > SX - 5.0:
-                    pane(g, pts, (0, 0, 1), "m_paint", g.jit((0.80, 0.81, 0.80), 0.04))     # opaque white panels low down
+                if abs(xm) > SX - 5.0 or i % 4 == 1:
+                    pane(g, pts, (0, 0, 1), "m_paint", g.jit((0.80, 0.81, 0.80), 0.06))     # opaque white panels low down and in bands
                 else:
-                    pane(g, pts, (0, 0, 1))
+                    pane(g, pts, (0, 0, 1), GLW, g.jit((1.0, 1.0, 1.0), 0.08))             # reflective glazing
+                for (xa_, za_, xb_, zb_) in ((xa + 0.04, arch(xa) + 0.335, xa + 0.22, arch(xa + 0.22) + 0.335), (xb - 0.22, arch(xb - 0.22) + 0.335, xb - 0.04, arch(xb) + 0.335)):
+                    g.poly("m_paint", [(xa_, ya, za_), (xb_, ya, zb_), (xb_, yb, zb_), (xa_, yb, za_)], (0, 0, 1), g.jit((0.30, 0.29, 0.26), 0.2))   # dirt along the bars
+                if g.rng.random() < 0.12:
+                    c = np.array((xm + g.rng.uniform(-0.4, 0.4), g.rng.uniform(ya + 0.2, yb - 0.2), arch(xm) + 0.34))
+                    g.poly("m_paint", [tuple(c + np.array((math.cos(q) * 0.07, math.sin(q) * 0.07, 0.0))) for q in np.linspace(0, 2 * math.pi, 7)[:-1]], (0, 0, 1), (0.6, 0.6, 0.56))
         for sx in (-1, 1):
             ga, gb = X(sx, SX - 0.4, SX + 0.5)
             g.box(ST, (ga, -4.0, ZS - 0.1), (gb, 4.0, ZS + 0.4), tint=W)                     # gutter box
@@ -406,6 +455,14 @@ def build_roof_1995(seed=74):
             tube(g, "m_paint", (sx * (SX + 0.3), 0.6, ZS), (sx * (SX + 0.3), 0.6, 0.1), 0.06, (0.7, 0.71, 0.72), 6)
             g._iron = False
         spikes(g, (-2.0, -0.2), (2.0, -0.2), arch(0.0) + 0.21)
+        for xw in (-14.0, 0.0, 14.0):                                  # maintenance walkways along the roof, a guard rail each
+            z = arch(xw) + 0.55
+            g.box(ST, (xw - 0.40, -4.0, z), (xw + 0.40, 4.0, z + 0.04), tint=(0.42, 0.43, 0.44))
+            for yy in (-4.0, 0.0):
+                g.box(ST, (xw + 0.38, yy - 0.02, z), (xw + 0.42, yy + 0.02, z + 1.1), tint=(0.42, 0.43, 0.44))
+            tube(g, ST, (xw + 0.40, -4.0, z + 1.1), (xw + 0.40, 4.0, z + 1.1), 0.02, (0.42, 0.43, 0.44), 6)
+            for yy in (-3.0, -1.0, 1.0, 3.0):
+                g.box(ST, (xw - 0.05, yy - 0.05, arch(xw) + 0.30), (xw + 0.05, yy + 0.05, z), tint=(0.42, 0.43, 0.44))
     g.anchor("springing_w", (-SX, 0.0, ZS))
     g.anchor("springing_e", (SX, 0.0, ZS))
     return g
@@ -505,7 +562,7 @@ def main():
         lib.reset()
         g = fn()
         rs.quick_report(g, aid, ignore=("ground_contact", "attachments", "not_too_perfect", "floating", "triangle_budget", "coplanar_faces"))
-        shade = shed_shade() if key == "1890" else story(len(aid), **sk)
+        shade = shed_shade() if key == "1890" else story(len(aid), stains=getattr(g, "_stains", ()), **sk)
         ob = rs.finish(g, aid, shade=shade)
         print(aid, "tris", shapes.tri_count(ob))
         era = int(key[:4])

@@ -27,6 +27,7 @@
 #include "WbSimBridge.h"
 #include "WbSky.h"
 #include "WbTerrain.h"
+#include "Engine/Engine.h"
 #include "WbTune.h"
 
 #include "wb/present/object.h"
@@ -825,6 +826,24 @@ void AWbRailWorld::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!bBuilt || !Sim) { return; }
+	// >>> rail (the decades): where the memory goes. With the tune debug.memreport_at = <seconds>, the engine's full
+	// memory report (Saved/Profiling/MemReports) and the GPU's resources are written once, that long into the run.
+	if (!bMemReported)
+	{
+		const float At = FWbTune::Get().F(TEXT("debug.memreport_at"), 0.0f);
+		MemReportClock += DeltaTime;
+		if (At > 0.0f && MemReportClock >= At && GEngine)
+		{
+			bMemReported = true;
+			const FPlatformMemoryStats Mem = FPlatformMemory::GetStats();
+			UE_LOG(LogWb, Display, TEXT("LogWb: memory: %.0f s in: used physical %.0f MB (peak %.0f), used virtual %.0f MB (peak %.0f)"), MemReportClock,
+				Mem.UsedPhysical / 1048576.0, Mem.PeakUsedPhysical / 1048576.0, Mem.UsedVirtual / 1048576.0, Mem.PeakUsedVirtual / 1048576.0);
+			GEngine->Exec(GetWorld(), TEXT("memreport -full"));
+			GEngine->Exec(GetWorld(), TEXT("rhi.DumpResourceMemory 40"));
+			GEngine->Exec(GetWorld(), TEXT("r.DumpRenderTargetPoolMemory"));
+		}
+	}
+	// <<< rail
 	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
 	if (!bTickOrderSet)
 	{

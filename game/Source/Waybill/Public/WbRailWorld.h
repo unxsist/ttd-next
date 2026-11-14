@@ -158,6 +158,8 @@ private:
 	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */
 	void ApplyEraLook(int32 Year);
 	int32 EraLookBand = -1;
+	double MemReportClock = 0.0;     // rail (the decades): seconds of play, for debug.memreport_at
+	bool bMemReported = false;
 	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
 	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
 

@@ -295,7 +295,7 @@ void AWbAudio::BuildMap()
 	GridW = Map.W; GridH = Map.H;
 	const int32 N = GridW * GridH;
 	Water.Init(0, N); Trees.Init(0, N); Village.Init(0, N); Open.Init(0, N); Hard.Init(0, N);
-	WaterPoints.Reset(); Weirs.Reset(); WeirPieces.Reset(); Smithies.Reset();
+	WaterPoints.Reset(); Weirs.Reset(); WeirPieces.Reset(); Smithies.Reset(); Churches.Reset();
 	auto Add = [&](TArray<uint8>& Grid, int32 X, int32 Y, int32 Amount)
 	{
 		if (!Map.HasTile(X, Y)) { return; }
@@ -347,6 +347,7 @@ void AWbAudio::BuildMap()
 		{
 			for (int32 Dy = -1; Dy <= 1; ++Dy) { for (int32 Dx = -1; Dx <= 1; ++Dx) { Add(Village, X + Dx, Y + Dy, (Dx == 0 && Dy == 0) ? 120 : 45); } }
 			if (Id.StartsWith(TEXT("smithy"))) { Smithies.Add(FVector(O.Pos.X, O.Pos.Y, Terrain->HeightAt(O.Pos.X, O.Pos.Y))); }
+			if (Id.StartsWith(TEXT("church"))) { Churches.Add(FVector(O.Pos.X, O.Pos.Y, Terrain->HeightAt(O.Pos.X, O.Pos.Y) + 18.0)); }
 		}
 	}
 	for (int32 w = 0; w < Weirs.Num(); ++w) { Weirs[w] /= FMath::Max(1.0, WeirPieces[w]); }
@@ -465,8 +466,8 @@ void AWbAudio::Tick(float DeltaTime)
 	{
 		LogClock = Clock;
 		const wba::Engine::Stats S = Mixer->TakeStats();
-		UE_LOG(LogWb, Display, TEXT("LogWb: audio: %d voices, %d loops, %d trains; peak %.2f, limiter %.2f; ear %.0f m above the ground; %s; %.0f s rendered%s"),
-			S.voices, S.loops, S.trains, S.peak, S.minLimiterGain, Height, *BedLog, S.renderedSeconds, Out ? *FString::Printf(TEXT(", device pulls %d"), Out->Pulls) : TEXT(""));
+		UE_LOG(LogWb, Display, TEXT("LogWb: audio: %d voices, %d loops, %d trains; peak %.2f, limiter %.2f, bend %.1f %%; ear %.0f m above the ground; %s; %.0f s rendered%s"),
+			S.voices, S.loops, S.trains, S.peak, S.minLimiterGain, S.maxBend * 100.0f, Height, *BedLog, S.renderedSeconds, Out ? *FString::Printf(TEXT(", device pulls %d"), Out->Pulls) : TEXT(""));
 	}
 }
 
@@ -676,6 +677,33 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	Murmur.lowpass = 1800.0f + 1400.0f * (1.0f - High);   // a crowd far enough off that no word comes through
 	Mixer->SetLoop(Key(KVillage, 0), Murmur);
 
+	// The church tower's clock strikes now and then (game time: never while paused), heard over the village.
+	{
+		const FWbSimBridge* Bridge = AWbGameMode::GetSim(this);
+		const double Rate = Bridge ? FMath::Min(Bridge->GetSpeed(), 4.0) : 1.0;
+		GameClock += FMath::Max(0.0, Clock - LastBedClock) * Rate;
+		LastBedClock = Clock;
+		if (BellClock <= 0.0) { BellClock = GameClock + 60.0 + Rand() * 120.0; }
+		if (GameClock >= BellClock && Churches.Num() > 0)
+		{
+			BellClock = GameClock + 240.0 + Rand() * 180.0;
+			if (FVector::Dist(Churches[0], Ear) < 700.0)
+			{
+				wba::ShotIn Bell;
+				Bell.group = "world/bell_hour";
+				Bell.bus = wba::Bus::Ambience;
+				Bell.pos = V(Churches[0]);
+				Bell.gain = T.F(TEXT("audio.bell"), 1.0f) * 0.4f;
+				Bell.ref = 40.0f;
+				Bell.pitchJitter = 0.0f;
+				Bell.gainJitter = 0.0f;
+				Bell.lowpass = 7000.0f;
+				Bell.send = 0.6f;
+				Bell.maxDist = 900.0f;
+				Mixer->Shot(Bell);
+			}
+		}
+	}
 	// Running water from its nearest point, the weirs from where they are.
 	const FVector* Nearest = nullptr;
 	double Best = 450.0 * 450.0;

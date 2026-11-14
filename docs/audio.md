@@ -22,10 +22,13 @@ woods and trees, houses, fields and pasture, cobbles) sets the beds:
 
 The life (`AWbLife`) tells the ear who is near (`AWbLife::GetSoundSources`, defined in
 `Private/Audio/WbAudioLife.cpp`): the nearest five walkers' footsteps (cobbles or earth by the
-ground under them, a step every 0.72 m), a few voices where people stand talking, the smith's
+ground under them, a step every 0.72 m), voices where people stand talking (none recorded yet: see
+"Open"), the smith's
 hammer when the smith works (a few blows, a pause), cows, sheep, horses, ducks and dogs calling now
 and then (the nearer, the likelier), hens at the farm, wings when a flock is startled, and the
-wheels and hooves of every moving cart. A dog may bark at a passing train.
+wheels and hooves of every moving cart. A dog may bark at a passing train. Where people stand about in
+numbers (the platform, the market) they murmur, low-passed so that no word carries. The church clock
+strikes now and then (every four to seven minutes of game time, within 700 m).
 
 **The trains** (the mixer, `Private/Audio/WbAudioDsp.cpp`). Every train within 3.2 km, the
 nearest five:
@@ -59,6 +62,13 @@ another (a low thud, the ballast settling, a faint ring of the rail).
 (reserved). A reverb for the valley (little: outdoors there is little), the world muffled behind
 glass while the game is paused (the interface stays crisp), and a limiter that looks one block
 ahead and keeps the sum under -1 dBFS.
+
+**Measured** (small machine bench, `tools/audio/bench.sh`): the mixer costs about 2 % of one core with a
+train and every bed playing. The exhaust beats are on the wheels: of the 33 beats of a departure, every
+one has its onset within 80 ms of the moment the wheels say (median 6 ms, 80 % within about 25 ms),
+the rest being the travel time of sound. A coach train's rolling noise has the energy of a real
+recorded pass-by (about 70 % below 250 Hz). From the game camera a passing train stands about 12 dB
+over the valley's bed.
 
 ## Settings
 
@@ -113,3 +123,27 @@ tools/audio/bench.sh station                                             # the m
 ```
 
 Interactive play: `-nogamesound` silences it; anything else plays on the default device.
+`tools/audio/live.sh` checks that path on the build PC: the game in real time with its device, at -60 dB
+(`-wbaudioquiet`, inaudible), writing what the device pulls (`-wbaudiotap=<file>`).
+
+`clip.sh --fast` records with the cheapest picture the renderer makes (`tools/audio/sound_only_tune.txt`,
+640x360): for checking the sound on a busy GPU, never for a clip anyone is shown. `clip.sh` waits until
+the build PC has 6 GB of commit free. A capture writes `stem_effects.f32` and `stem_ambience.f32` beside
+`capture.wav` (headerless float stereo, 48 kHz: `ffmpeg -f f32le -ar 48000 -ac 2 -i...`) to tell the
+layers apart.
+
+## Open
+
+- **Nobody has listened.** Everything was judged by loudness, band energies, onset timing and
+  spectrograms, against real recordings where there were some. A person must listen before a clip with
+  sound goes anywhere.
+- **No voices.** No CC0 recording of a few people talking at a distance without clear words was found;
+  the crowd murmur stands in where people gather. Recording two people murmuring would fix it.
+- **Nothing English but the birds.** The beds are French and Danish, the engines British (one, a lossy
+  copy) and American; `village_loop` is a French crowd, low-passed. The evening birdsong stands in for
+  the afternoon.
+- **The safety valves are a studio steam effect**, the clanks are short clatters rather than single
+  buffer blows, the rail-joint knocks were recorded inside a coach. All are stand-ins
+  (the working notes, "What is weak or missing").
+- **Diesel, electric and maglev engines have no sound of their own** yet (they roll, they do not chuff).
+- **Settings**: the interface's Audio tab must call `WbAudio::SetVolume`; until then the tune file sets the buses.

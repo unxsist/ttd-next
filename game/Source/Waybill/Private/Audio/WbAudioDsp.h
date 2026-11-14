@@ -199,6 +199,7 @@ namespace wba
 			int voices = 0, loops = 0, trains = 0;
 			float peak = 0.0f;            // since the last read, after the limiter
 			float minLimiterGain = 1.0f;  // since the last read
+			float maxBend = 0.0f;         // since the last read: the largest pitch shift a train's travel time made (0.03 = 3 %)
 			double renderedSeconds = 0.0;
 		};
 		/** Any thread; resets the peak and limiter numbers. */

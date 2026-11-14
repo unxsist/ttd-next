@@ -102,6 +102,8 @@ private:
 	TArray<uint8> Water, Trees, Village, Open, Hard;
 	TArray<FVector> WaterPoints, Weirs, Smithies;
 	TArray<double> WeirPieces;
+	TArray<FVector> Churches;
+	double BellClock = 0.0, GameClock = 0.0, LastBedClock = 0.0;
 	TArray<IFileHandle*> StemFile;
 	TArray<float> StemFx, StemAmb;
 	FString BedLog;

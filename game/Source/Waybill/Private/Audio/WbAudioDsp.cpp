@@ -391,7 +391,7 @@ namespace wba
 		bool haveDelayed = false;
 		// stats
 		std::atomic<int> statVoices { 0 }, statLoops { 0 }, statTrains { 0 };
-		std::atomic<float> statPeak { 0.0f }, statLim { 1.0f };
+		std::atomic<float> statPeak { 0.0f }, statLim { 1.0f }, statBend { 0.0f };
 
 		// ---- helpers ----
 		const Clip* Find(const std::string& name) const
@@ -1055,14 +1055,24 @@ namespace wba
 		{
 			if (e.line.empty()) { e.line.assign(size_t(kDelayLen), 0.0f); }
 			const double d = Len(at - earP);
-			const double want = std::min(double(kDelayLen - 8), double(tune.doppler) * d / kSound * kRate);
-			if (e.delay < 0.0 || jumped || std::fabs(want - e.delay) > 0.06 * kRate)
+			double want = std::min(double(kDelayLen - 8), double(tune.doppler) * d / kSound * kRate);
+			const double err = want - e.delay;
+			if (e.delay < 0.0 || jumped || std::fabs(err) > 0.4 * kRate)
 			{
 				// A cut: the travel time jumps; a short fade hides it.
 				e.delay = want;
 				e.mute = int(0.012f * kRate);
 			}
+			else
+			{
+				// Only the train's own motion bends its pitch. The camera is not a listener in the world: when the
+				// player pans or zooms, the travel time follows slowly (at most a 3 % shift) instead of warbling.
+				const double natural = double(tune.doppler) * (std::fabs(t.speed) + 2.0) / kSound * kBlock;
+				const double step = std::max(natural, std::fabs(err) > 0.03 * kRate ? 0.03 * kBlock : 0.0);
+				want = e.delay + ClampD(err, -step, step);
+			}
 			const double d0 = e.delay, dd = (want - d0) / kBlock;
+			if (e.mute == 0 && float(std::fabs(dd)) > statBend.load()) { statBend.store(float(std::fabs(dd))); }
 			float out[kBlock];
 			const int mask = kDelayLen - 1;
 			for (int i = 0; i < kBlock; ++i)
@@ -1510,6 +1520,7 @@ namespace wba
 		s.trains = m.statTrains.load();
 		s.peak = m.statPeak.exchange(0.0f);
 		s.minLimiterGain = m.statLim.exchange(1.0f);
+		s.maxBend = m.statBend.exchange(0.0f);
 		s.renderedSeconds = m.clock;
 		return s;
 	}

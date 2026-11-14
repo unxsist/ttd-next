@@ -549,91 +549,11 @@ void Gen_finish_land(Gen& g) {
             }
             g.lev[Gen::ci(cx, cy)] = g.Wl - (edge ? 1 : 2);
         }
-    // The brook: it rises at the foot of the ridge and finds its own way down to the river,
-    // downhill where it can, cutting a gully where it cannot. Its water steps down a level at a
-    // time (never more than one in two tiles) and meets the river at the river's level.
+    // No brook. One that falls to the river has to step down a level at a time, and the engine
+    // cannot draw water at two levels meeting (docs/core/county.md, "Not good enough yet"); one at
+    // the river's level all the way would need a gully cut metres deep into the hill. The rest of
+    // the generator still knows a brook (fords, its tiles), and finds none.
     g.brook_level.assign(C * C, 0);
-    {
-        int sx = -1;
-        int sy = -1;
-        i64 lowest = 1 << 30;
-        for (int k = 0; k < 80; ++k) {
-            const int cx = 14 + pick(k, 0, 16, N - 28);
-            if (std::abs(cx - g.xw) < 40) continue;
-            const int cy = static_cast<int>((g.axis_y(cx * kT) + 250000 + pick(k, 1, 16, 90) * 1000) / kT);
-            if (cy < 8 || cy > N - 8) continue;
-            bool near = false;
-            for (const Town& tn : g.towns) near = near || dist(cx - tn.cx, cy - tn.cy) < tn.radius + 16;
-            const Gen::Bank bk = g.bank(cx * kT, cy * kT);
-            if (near || bk.t < 150000 || bk.side < 0) continue;
-            const i64 h = g.lev[Gen::ci(cx, cy)] * 100 + pick(k, 2, 16, 60);
-            if (h < lowest) {
-                lowest = h;
-                sx = cx;
-                sy = cy;
-            }
-        }
-        std::vector<int> cost(C * C, 1 << 30);
-        std::vector<int> from(C * C, -1);
-        std::vector<std::pair<int, int>> heap;
-        int end = -1;
-        if (sx >= 0) {
-            cost[Gen::ci(sx, sy)] = 0;
-            heap.push_back({0, Gen::ci(sx, sy)});
-        }
-        while (!heap.empty()) {
-            std::pop_heap(heap.begin(), heap.end());
-            const int c = -heap.back().first;
-            const int i = heap.back().second;
-            heap.pop_back();
-            if (c != cost[i]) continue;
-            const int cx = i % C;
-            const int cy = i / C;
-            if (g.wet[i] == 1) {
-                if (std::abs(cx - g.xw) >= 30) end = i;
-                if (end >= 0) break;
-                continue;
-            }
-            for (int dy = -1; dy <= 1; ++dy)
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const int nx = cx + dx;
-                    const int ny = cy + dy;
-                    if ((dx == 0 && dy == 0) || nx < 3 || ny < 3 || nx > N - 3 || ny > N - 3) continue;
-                    int step = (dx != 0 && dy != 0 ? 14 : 10) + 90 * std::max(0, g.lev[Gen::ci(nx, ny)] - g.lev[i]) + pick(nx, ny, 17, 5) +
-                               static_cast<int>(26 * (vnoise(nx * kT, ny * kT, 56000, 18) + 1024) / 2048);
-                    for (const Town& tn : g.towns)
-                        if (dist(nx - tn.cx, ny - tn.cy) < tn.radius + 14) step += 4000;
-                    if (c + step < cost[Gen::ci(nx, ny)]) {
-                        cost[Gen::ci(nx, ny)] = c + step;
-                        from[Gen::ci(nx, ny)] = i;
-                        heap.push_back({-(c + step), Gen::ci(nx, ny)});
-                        std::push_heap(heap.begin(), heap.end());
-                    }
-                }
-        }
-        if (end >= 0) {
-            std::vector<int> chain; // from the mouth up to the spring
-            for (int i = from[end]; i >= 0; i = from[i]) chain.push_back(i);
-            int w = g.water_at((end % C) * kT);
-            for (std::size_t k = 0; k < chain.size(); ++k) {
-                const int i = chain[k];
-                if (k % 2 == 1) ++w;                      // it may climb a level every second tile ...
-                w = std::min(w, g.lev[i] - 1);            // ... and lies a metre under its banks at least
-                w = std::max(w, g.water_at((i % C) * kT));
-                g.brook_level[i] = w;
-                g.wet[i] = 2;
-                g.lev[i] = w - 1;
-                g.brook.push_back(i);
-            }
-            // Its banks stand at its water's level or above.
-            for (const int i : g.brook)
-                for (int dy = -1; dy <= 1; ++dy)
-                    for (int dx = -1; dx <= 1; ++dx) {
-                        const int j = Gen::ci(i % C + dx, i / C + dy);
-                        if (g.wet[j] == 0) g.lev[j] = std::max(g.lev[j], g.brook_level[i]);
-                    }
-        }
-    }
     // Dry land beside the water stands a metre over it (the crest's own column with the pond).
     for (int cy = 0; cy < C; ++cy)
         for (int cx = 0; cx < C; ++cx)
@@ -3606,8 +3526,7 @@ std::string generate(Gen& g, bool quiet) {
             run = !mill && on_map && std::abs(g.riv[i].bend) < 110 ? run + 1 : 0;
             longest = std::max(longest, run);
         }
-        std::printf("  water: the brook %d m long with %d level(s) of fall; %d island(s); %d m of backwater; gravel on %d tiles; %d ford tile(s); longest straight reach of the river %d m\n",
-                    static_cast<int>(g.brook.size()) * 9, g.brook.empty() ? 0 : g.brook_level[static_cast<std::size_t>(g.brook.back())] - g.brook_level[static_cast<std::size_t>(g.brook.front())], isles,
+        std::printf("  water: %d island(s); %d m of backwater; gravel on %d tiles; %d ford tile(s); longest straight reach of the river %d m\n", isles,
                     static_cast<int>(g.arms.size()) * 4, bars, fords, longest * 4);
     }
     for (std::size_t k = 0; k < g.towns.size(); ++k) {

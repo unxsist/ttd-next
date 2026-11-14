@@ -19,14 +19,14 @@ They judge layout, not the look.
 |---|---|
 | Size | 256 x 256 tiles, heights 1 to 45 m |
 | River | west to east in meanders, 13 to 26 m wide, level 4 above the weir and 3 below; no reach keeps one heading for more than 36 m outside the mill reach. A mill pond, the weir, an 8 m narrows under the stone bridge; gravel on the inside of the bends (101 tiles); two islands; 176 m of backwater |
-| Brook | rises at the foot of the ridge, 225 m long, falls six levels to the river east of the town; a lane fords it |
+| Brook | none (taken out: see "The rules") |
 | **Madderbridge** (market town) | centre tile (119, 103), ground level 8; **1,220 people in 190 houses** by the core's count; station ground: tiles (111..126, 87..89), east-west |
 | **Elmby** (a street village) | centre tile (204, 42), level 19; 326 people in 58 houses; station ground (198..209, 49..51), east-west |
 | **Long Lingholt** (a green village) | centre tile (216, 150), level 6, across the river; 378 people in 69 houses; station ground (210..221, 141..143), east-west |
 | Apart | Madderbridge to Elmby 836 m, to Long Lingholt 862 m; Elmby to Long Lingholt 869 m |
 | Farms | 11 farmsteads on the lanes (house, barn, cart shed) |
 | Land | 28 % wood, 33 % crops, the rest pasture, meadow and rough grass |
-| **Objects** | **35,214**: 22,601 trees and bushes, 10,506 lengths of hedge, fence and wall, 343 buildings, **684 figures**, 621 animals, about 460 other things |
+| **Objects** | **35,201**: 22,573 trees and bushes, 10,520 lengths of hedge, fence and wall, 343 buildings, **685 figures**, 621 animals, about 460 other things |
 | **Industries** | a colliery, a power station, a farm and a flour mill (section "Industries and freight") |
 | Figures | about 520 in and round the three places and at the farms (the market, the streets, at the doors, by the station ground), about 150 at work in the fields |
 
@@ -45,7 +45,7 @@ the spur.
 |---|---|
 | ![Madderbridge: the pond, the weir, the stone bridge, the market place, the church](marlvale_town.jpg) | ![The same from the game camera's side](marlvale_town_oblique.jpg) |
 
-![The river east of the town: meanders, gravel inside the bends, an island, the brook coming in over its ford](marlvale_river.jpg)
+![The river east of the town: meanders, gravel inside the bends, an island; the colliery's yard (top left) and the flour mill's on the north bank](marlvale_river.jpg)
 
 ## The rules
 
@@ -71,11 +71,12 @@ wide, the **weir** (four `weir_a` and the two bank ends, as on Hollowbrook; the 
 level), an 8 m narrows where the **stone bridge** stands with its lane three metres over the
 water on both banks, then the open river again.
 
-**The brook** rises at the foot of the ridge in the lowest ground it finds and makes its own
-way down to the river: downhill where it can, wandering, cutting a gully where it must. Its
-water lies a metre under its banks and steps down a level at a time, never more than one level
-in two tiles, and meets the river at the river's level. Where a lane crosses it the bed is
-raised into a ford.
+**No brook.** There was one from the foot of the ridge down to the river, its water stepping
+down a level at a time. The engine cannot draw two water levels meeting (the water ends in a hard
+triangle with a ridge across it), and a brook at the river's level all the way would need a gully
+cut metres deep into the hill, so it was taken out on 14 November: the land it ran through is
+dry, and the lane that forded it is a lane. All the water is the river's, at two levels, above
+the weir and below it.
 
 **Three places.** The market town stands on the terrace's edge south of the bridge, a little
 to one side of it, so that its street bends down to the bridge. The two villages take the two
@@ -112,7 +113,7 @@ smooth line**: the stretches across open country are reduced to their turning po
 corners are cut three times over, and the result is put back on the tiles. So a lane runs in
 long easy lines with gentle bends, goes round a wood or a farm, and meets another at a slight
 angle. Crossings of the river (the bridge; a ford where the river runs square across three
-columns, if a lane wants it) and of the brook stay square. Farmsteads stand on the lanes.
+columns, if a lane wants it) stay square. Farmsteads stand on the lanes.
 
 **Fields.** Twenty-five middles on a loose grid each take the land nearest to them, and each
 such block has its own lie: its fields are cut by straight boundaries at the block's angle,
@@ -197,14 +198,14 @@ of river that keeps one heading: 56 m at most over the thirty.
   `county_2050_matches_its_seed` go red: the files are no longer what the generator writes.
   Write both counties again (two commands, below) and commit them with the change. `--check`
   takes the era from the file's own `calendar` line.
-- **The brook is water at several levels.** Its tiles step down one level at a time (rule W1
-  of the terrain spec allows a river that); the rest of the water has two levels, as before.
+- **Water has two levels**: the river above the weir and below it. (The brook, the one water
+  at more levels, was taken out.)
 - **Woods are objects**, not `forest_type` tiles: ground `ForestFloor` marks a wood, and what
   must be cleared to build there is the trees standing on the tile.
 
 ## For the engine
 
-- 35,249 objects on Marlvale; other seeds reach 38,900, and the check allows 50,000. Every id
+- 35,201 objects on Marlvale; other seeds reach 38,900, and the check allows 50,000. Every id
   is one Hollowbrook already uses.
 - **Lanes are still tiles, and a lane's line is what the engine makes of them.** The generator
   draws a lane as a smooth line and puts it on the tiles, so a slanting stretch is a staircase
@@ -214,10 +215,7 @@ of river that keeps one heading: 56 m at most over the thirty.
   two edges the lane crosses with a straight chord** instead of the arc. Then E, N, E, N is a
   straight lane on the slant, and E, E, E, N is a straight lane with a 45 degree kink.
   Until then lanes in the county will look more kinked than they are.
-- **The brook's water steps.** Seven water levels meet edge to edge down its 225 m, with no
-  weir object at the steps: each wants a small fall or a riffle.
-- **Fords**: where a lane crosses the brook the tiles are `Sand` at one level above the water
-  below the ford. Gravel bars inside the river's bends are `Sand` too, a metre over the water.
+- Gravel bars inside the river's bends are `Sand`, a metre over the water.
 - An island is one dry corner in the river, a metre over the water, with water tiles all round.
 - Hedges, fences and walls lie at any angle, as on Hollowbrook. Ground kinds change tile by
   tile under them, so a crop shows up to 3 m across a hedge that runs on the slant.
@@ -246,7 +244,7 @@ of river that keeps one heading: 56 m at most over the thirty.
 
 ## Industries and freight
 
-![Marlvale 1905: the yards filled (red colliery, orange power station, blue farm, white flour mill), their station grounds outlined, Madderbridge's in violet](marlvale_industries.jpg)
+![Marlvale 1905: the yards filled (red colliery, orange power station, blue farm, white flour mill by the river), their station grounds outlined, Madderbridge's in violet](marlvale_industries.jpg)
 
 Two chains for the core's freight (`docs/core/api.md` 15.5). The map lines are `industry <id> x y`
 (the footprint's south-west tile), after the towns; each is named after the nearest town.
@@ -254,15 +252,15 @@ Two chains for the core's freight (`docs/core/api.md` 15.5). The map lines are `
 | Marlvale | Yard (tiles) | Level | Station ground (8 x 2, kept free) | |
 |---|---|---|---|---|
 | **Long Lingholt Colliery** | (172..174, 142..144) | 22 | (171..178, 146..147) at 22, east-west | on the spur's lower flank north of the river, 1 m uneven; a lane laid down to the river road |
-| **Madderbridge Power Station** | (73..75, 106..108) | 9 | (61..68, 103..104) at 9, east-west | by the river 44 tiles west of the town, on a lane laid from the west road |
+| **Madderbridge Power Station** | (73..75, 106..108) | 7 | (61..68, 103..104) at 9, east-west | by the river 44 tiles west of the town, on a lane laid from the west road |
 | **Long Lingholt Farm** | (243..244, 151..152) | 9 | (241..248, 148..149) at 9, east-west | among the fields east of Long Lingholt, on its road |
-| **Madderbridge Flour Mill** | (152..153, 142..143) | 8 | (148..149, 145..152) at 8, north-south | by the brook, north of the river, between the farm and the town |
+| **Long Lingholt Flour Mill** | (193..194, 136..137) | 8 | (186..193, 132..133) at 5, east-west | on the river's north bank west of Long Lingholt, between the farm and the town |
 
 | Leg | Apart | The proof's railway |
 |---|---|---|
 | Coal: colliery to power station | 135 tiles | 148 tiles, one bridge over the river, banks and cuttings to 2 m, 25 m climbed and fallen |
-| Grain: farm to mill | 100 tiles | 129 tiles, no bridge, 9 m climbed and fallen |
-| Flour: mill to Madderbridge's station ground | 72 tiles | 90 tiles, one bridge over the river |
+| Grain: farm to mill | 65 tiles | 67 tiles, no bridge, 6 m climbed and fallen |
+| Flour: mill to Madderbridge's station ground | 107 tiles | 106 tiles, one bridge of 3 tiles over the river, 7 m climbed and fallen |
 
 Flour: Madderbridge has 12 shops in reach of its station ground (480 points; 100 takes it),
 Elmby 110 (two shops and the inn: it takes flour too), Long Lingholt 70 (it does not).
@@ -305,9 +303,9 @@ guideway is drawn.
 |---|---|
 | **Madderbridge** | **5,129 people in 543 houses** by the core's count (1,220 in 1905; 6,000 was asked, see below). The old middle is kept: church, inn, market place, the cottages round them, a gap here and there filled with a narrow new house (107 `building_2050_infill_a`). Round it, over the old fields, quarters on a net of streets 120 m apart laid on the lines of the old main streets; in each mesh streets one way 40 m apart, two rows of plots back to back with gardens between. **92 `building_2050_apartments_a`** (densest by the station), **161 `building_2050_terrace_a`**, **15 `building_2050_corner_a`** (each on a corner with a street on its café side, -X), **one `building_2050_market_a`** by the station, 69 tiles of small park. New streets nobody lives on are not laid |
 | **Elmby, Long Lingholt** | 521 people (326 in 1905) and 637 (378): their streets run on a little, built up two thirds with cottages as before, the rest with 2050 terraces and infill |
-| Country | fields 1.7 times larger and fewer (5,030 lengths of hedge, fence and wall against 10,552); **5,624 tiles of field gone back to wood** (8.6 % of the county): nearly half the old meadows on the river's plain are wet woodland now and the rest wet meadow without stock, and one field in seven far from the places is young wood. The hedges have grown into tree lines. Wood 37 % (28 % in 1905), crops 32 % |
-| **Figures** | **2,009** (684 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
-| Objects | 34,607: 25,869 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
+| Country | fields 1.7 times larger and fewer (5,021 lengths of hedge, fence and wall against 10,520); **5,637 tiles of field gone back to wood** (8.6 % of the county): nearly half the old meadows on the river's plain are wet woodland now and the rest wet meadow without stock, and one field in seven far from the places is young wood. The hedges have grown into tree lines. Wood 37 % (28 % in 1905), crops 32 % |
+| **Figures** | **2,009** (685 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
+| Objects | 34,580: 25,832 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
 | Industries | the power station, the farm and the flour mill of 1905; the colliery closed and grown over |
 
 **The guideway** (`content/maps/marlvale_2050_guideway.txt`). The river lies north of the town

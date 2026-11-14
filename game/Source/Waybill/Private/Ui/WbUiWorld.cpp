@@ -306,7 +306,7 @@ void FWbUi::DrawToolProblems()
 		if (!Safe.Inset(4.0f).Contains(Foot) || MiniMap.Contains(Foot)) { continue; }
 		// The same sentence close by is said once.
 		bool bSaid = false;
-		for (const FTag& T : Tags) { if (T.Text == Pr.Text && FVector2f::Distance(T.Foot, Foot) < 280.0f) { bSaid = true; break; } }
+		for (const FTag& Tg : Tags) { if (Tg.Text == Pr.Text && FVector2f::Distance(Tg.Foot, Foot) < 280.0f) { bSaid = true; break; } }
 		if (bSaid) { continue; }
 		// A long sentence is cut to the tag's width; the strip carries the first one whole.
 		FString Text = Pr.Text;
@@ -331,20 +331,20 @@ void FWbUi::DrawToolProblems()
 			break;
 		}
 	}
-	for (const FTag& T : Tags)
+	for (const FTag& Tg : Tags)
 	{
-		const FWbRect& R = T.R;
+		const FWbRect& R = Tg.R;
 		// The leader from the tag's near edge to a small dot on the place, a hairline with a dark edge.
-		const bool bAbove = R.B() <= T.Foot.Y;
-		const float Lx = FMath::Clamp(T.Foot.X, R.X + 6.0f, R.R() - 6.0f);
-		const float Y0 = bAbove ? R.B() + 1.0f : T.Foot.Y, Y1 = bAbove ? T.Foot.Y : R.Y - 1.0f;
+		const bool bAbove = R.B() <= Tg.Foot.Y;
+		const float Lx = FMath::Clamp(Tg.Foot.X, R.X + 6.0f, R.R() - 6.0f);
+		const float Y0 = bAbove ? R.B() + 1.0f : Tg.Foot.Y, Y1 = bAbove ? Tg.Foot.Y : R.Y - 1.0f;
 		if (Y1 > Y0)
 		{
 			D.Fill(FWbRect(Lx - 1.0f, Y0, 3.0f, Y1 - Y0), P->EdgeLo.MulA(0.55f));
 			D.Fill(FWbRect(Lx, Y0, 1.0f, Y1 - Y0), P->Warn.MulA(0.9f));
 		}
-		D.Fill(FWbRect(T.Foot.X - 3.0f, T.Foot.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
-		D.Fill(FWbRect(T.Foot.X - 2.0f, T.Foot.Y - 2.0f, 5.0f, 5.0f), P->Warn, 2.5f);
+		D.Fill(FWbRect(Tg.Foot.X - 3.0f, Tg.Foot.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
+		D.Fill(FWbRect(Tg.Foot.X - 2.0f, Tg.Foot.Y - 2.0f, 5.0f, 5.0f), P->Warn, 2.5f);
 		// .wlabel, edged in the warning colour, a small warning dot before the words.
 		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
@@ -352,7 +352,7 @@ void FWbUi::DrawToolProblems()
 		D.Fill(R, P->WorldLabel, 3.0f);
 		D.Stroke(R, P->Warn.MulA(0.55f), 3.0f, 1.0f, false);
 		D.Fill(FWbRect(R.X + 6.0f, R.Y + 7.0f, 6.0f, 6.0f), P->Warn, 3.0f);
-		RowText(D, R.X + 18.0f, R.Y, TagH, T.Text, Fn, P->Text);
+		RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
 	}
 	ToolProblemsDrawn = Tags.Num();
 }

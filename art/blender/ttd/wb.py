@@ -31,11 +31,11 @@ LEVEL = 1.0         # metres per height level
 GAUGE = 1.435       # metres between the inner rail faces
 RAIL_TOP = 0.45     # metres from the terrain surface to the top of the rail
 
-CATEGORIES = ("rolling", "track", "building", "nature", "prop", "life")
+CATEGORIES = ("rolling", "track", "road", "building", "nature", "prop", "life")
 SLOT_PREFIXES = ("m_", "glass_", "foliage_", "emit_", "nosnow_")
-TRI_CEILING = {"rolling": 250_000, "track": 60_000, "building": 60_000, "nature": 40_000, "prop": 8_000, "life": 3_000}
+TRI_CEILING = {"rolling": 250_000, "track": 60_000, "road": 40_000, "building": 60_000, "nature": 40_000, "prop": 8_000, "life": 3_000}
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
-WMASK_CATEGORIES = ("rolling", "track", "building", "prop")
+WMASK_CATEGORIES = ("rolling", "track", "road", "building", "prop")
 WMASK_SPIN_KINDS = ("wheelset", "coupling_rod", "connecting_rod", "crosshead", "rotor")
 
 

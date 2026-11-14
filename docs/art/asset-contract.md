@@ -33,9 +33,9 @@ Blender runs on the build PC. Exports go to `%TTD_EXPORT%` (`C:\ttd\export`):
 <category>/<asset_id>.json     the sidecar (pulled back to art/export/ and committed)
 ```
 
-Categories: `rolling`, `track`, `building`, `nature`, `prop`, `life`. Asset ids are
+Categories: `rolling`, `track`, `road`, `building`, `nature`, `prop`, `life`. Asset ids are
 `snake_case`, unique across categories, prefixed by kind: `loco_`, `tender_`, `wagon_`, `coach_`,
-`track_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
+`track_`, `road_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
 
 Each area has one entry point that rebuilds everything it owns:
 `art/blender/<area>/build_all.py` (run with `tools/buildpc/bl.sh <label> art/blender/<area>/build_all.py`).

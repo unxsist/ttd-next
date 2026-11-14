@@ -778,7 +778,7 @@ WB_TEST(trains_come_and_go_with_the_years_and_age) {
     WB_MUST(w, cmd::line_set_consist(future, {content->find_vehicle("maglev_car_a")}));
     WB_EXPECT(w.plan(cmd::buy_train(future, g.depot)).first_error() == Err::NotOnSale);
     WB_EXPECT(!content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_tank_a"))].on_sale(1950));
-    WB_EXPECT(content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_diesel_a"))].on_sale(1950));
+    WB_EXPECT(content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_diesel_1960_a"))].on_sale(1960));
     // A new train: reliable, worth what it cost once it has run.
     for (int i = 0; i < 60 * kTicksPerSecond; ++i) w.step();
     Train& t = *w.trains.get(g.train);
@@ -828,12 +828,12 @@ WB_TEST(track_is_wired_relaid_and_guideways_are_their_own_network) {
     const Command fast = tool::rail_along(w.map, tool::Node{36, kRowHx}, tool::Node{160, kRowHx}, kRailHighSpeed);
     const Plan too_early = w.plan(fast);
     WB_EXPECT(too_early.first_error() == Err::NotOnSale && too_early.problems[0].n1 == 1964);
-    // An electric train in 1930 cannot leave its depot on plain track.
-    WB_MUST(w, cmd::set_calendar_date(1930, 10));
+    // An electric train in 1970 cannot leave its depot on plain track.
+    WB_MUST(w, cmd::set_calendar_date(1970, 10));
     const u32 line = WB_MUST(w, cmd::create_line()).id;
     WB_MUST(w, cmd::line_add_stop(line, g.west, 0, 0));
     WB_MUST(w, cmd::line_add_stop(line, g.east, 0, 0));
-    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("loco_electric_a"), content->find_vehicle("coach_steel_a"), content->find_vehicle("coach_steel_brake_a")}));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("loco_electric_1966_a"), content->find_vehicle("coach_1970_a"), content->find_vehicle("coach_1970_a")}));
     WB_MUST(w, cmd::remove_train(g.train)); // the steam train makes way
     const u32 sparky = WB_MUST(w, cmd::buy_train(line, g.depot)).id;
     for (int i = 0; i < 20 * kTicksPerSecond; ++i) w.step();

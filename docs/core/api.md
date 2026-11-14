@@ -1141,11 +1141,14 @@ Each roster entry may say (`content/vehicles.wbveh`):
 
 The steam stock now leaves the shops between 1935 and 1945.
 
-**Stand-ins** for the later eras, until the art exists (each borrows a steam-era look via `asset`):
-`loco_diesel_a` (1950 to 2005), `loco_electric_a` (1925 to 1995, needs wires),
-`coach_steel_a` and `coach_steel_brake_a` (1930 to 1995), `coach_modern_a` (1965 on),
-`hst_power_a` with `hst_coach_a` (1976 on, high-speed track), `maglev_car_a` (2015 on, the
-guideway; it already has its own model).
+**Stand-ins** for the later eras under the era bible's ids and years (7.2 to 7.6), until the art
+exists (each borrows an existing look via `asset`): `loco_stream_1937_a` (Hobby class) with
+`tender_stream_1937_a` (1937 to 1955), `loco_diesel_1960_a` (Raven, 1958 to 2005),
+`loco_electric_1966_a` (Heron, 1966 to 2010, needs wires), `coach_1935_a` (1935 to 1975),
+`coach_1970_a` (1966 to 2025), `emu_1970_a` (four-car unit, one car a vehicle, 1970 to 2010, needs
+wires), `hst_1995_a_power` and `hst_1995_a_power_rear` with `hst_1995_a_trailer` (Peregrine, 1995
+to 2045, high-speed track), `maglev_car_a` (the first maglev, the 2050 film's cars, 2008 to 2044)
+and `maglev_2045_lead_a` with `maglev_2045_mid_a` (Swift, 2045 on, the guideway).
 
 - **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
 - **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).

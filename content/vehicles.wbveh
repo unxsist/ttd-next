@@ -183,11 +183,53 @@ vehicle wagon_brake_a
   life 40
 end
 
-# ---- Later railway eras: STAND-INS until the era bible's art exists (docs/art/eras.md). Each
-# borrows the look and wheels of a steam-era vehicle (asset); the numbers are the era's.
+# ---- Later railway eras: STAND-INS until the era bible's art exists (docs/art/eras.md 7). The
+# ids, classes and years on sale are the bible's; each borrows the look and wheels of an existing
+# vehicle (asset) until its own is built; the numbers are the era's.
 
-vehicle loco_diesel_a
-  name "Heron diesel"
+vehicle loco_stream_1937_a
+  name "Hobby class 4-6-2"
+  asset loco_express_a
+  role loco
+  length 9600
+  mass 105000
+  power 1900000
+  tractive 160000
+  max_speed 44400
+  brake 900
+  bogie 2200 525 -1100 1100
+  axle 5300 950 driver
+  axle 8000 950 driver
+  guide 2200 6650
+  price 16000
+  running_cost 2600
+  cab front
+  years 1937 1955
+  life 30
+  reliability 880
+  traction steam
+end
+
+vehicle tender_stream_1937_a
+  name "Hobby class tender"
+  asset tender_a
+  role tender
+  length 6900
+  mass 60000
+  brake 900
+  axle 1250 600
+  axle 3200 600
+  axle 5150 600
+  guide 1250 5150
+  price 2500
+  running_cost 150
+  stays_with_engine
+  years 1937 1955
+  life 30
+end
+
+vehicle loco_diesel_1960_a
+  name "Raven class diesel"
   asset loco_tank_a
   role loco
   length 9000
@@ -203,14 +245,14 @@ vehicle loco_diesel_a
   price 18000
   running_cost 2200
   cab both
-  years 1950 2005
+  years 1958 2005
   life 35
   reliability 920
   traction diesel
 end
 
-vehicle loco_electric_a
-  name "Kite electric"
+vehicle loco_electric_1966_a
+  name "Heron class electric"
   asset loco_tank_a
   role loco
   length 9000
@@ -226,15 +268,15 @@ vehicle loco_electric_a
   price 16000
   running_cost 1500
   cab both
-  years 1925 1995
+  years 1966 2010
   life 40
   reliability 950
   traction electric
   needs electric
 end
 
-vehicle coach_steel_a
-  name "Steel corridor coach"
+vehicle coach_1935_a
+  name "Steel-panelled coach"
   asset coach_a
   role coach
   length 13520
@@ -247,30 +289,12 @@ vehicle coach_steel_a
   price 3000
   running_cost 250
   capacity passengers 60
-  years 1930 1995
+  years 1935 1975
   life 40
 end
 
-vehicle coach_steel_brake_a
-  name "Steel brake coach"
-  asset coach_brake_a
-  role brake
-  length 13520
-  mass 33000
-  max_speed 44400
-  brake 900
-  bogie 2560 525 -1200 1200
-  bogie 10960 525 -1200 1200
-  guide 2560 10960
-  price 3200
-  running_cost 260
-  capacity mail 60
-  years 1930 1995
-  life 40
-end
-
-vehicle coach_modern_a
-  name "Express saloon"
+vehicle coach_1970_a
+  name "Blue-and-grey coach"
   asset coach_a
   role coach
   length 13520
@@ -283,19 +307,43 @@ vehicle coach_modern_a
   price 5000
   running_cost 300
   capacity passengers 72
-  years 1965 0
+  years 1966 2025
   life 40
 end
 
-vehicle hst_power_a
-  name "Swift high-speed power car"
+vehicle emu_1970_a
+  name "Blue electric unit car"
+  asset coach_a
+  role loco
+  length 13520
+  mass 40000
+  power 600000
+  tractive 60000
+  max_speed 41700
+  brake 1000
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 9000
+  running_cost 900
+  cab both
+  capacity passengers 64
+  years 1970 2010
+  life 35
+  reliability 930
+  traction electric
+  needs electric
+end
+
+vehicle hst_1995_a_power
+  name "Peregrine power car"
   asset coach_brake_a
   role loco
   length 13520
   mass 70000
   power 4000000
   tractive 200000
-  max_speed 69400
+  max_speed 83300
   brake 1100
   bogie 2560 525 -1200 1200
   bogie 10960 525 -1200 1200
@@ -303,15 +351,38 @@ vehicle hst_power_a
   price 40000
   running_cost 4000
   cab both
-  years 1976 2040
+  years 1995 2045
   life 35
   reliability 950
   traction electric
   needs highspeed
 end
 
-vehicle hst_coach_a
-  name "Swift saloon"
+vehicle hst_1995_a_power_rear
+  name "Peregrine power car (rear)"
+  asset coach_brake_a
+  role loco
+  length 13520
+  mass 70000
+  power 4000000
+  tractive 200000
+  max_speed 83300
+  brake 1100
+  bogie 2560 525 -1200 1200
+  bogie 10960 525 -1200 1200
+  guide 2560 10960
+  price 40000
+  running_cost 4000
+  cab both
+  years 1995 2045
+  life 35
+  reliability 950
+  traction electric
+  needs highspeed
+end
+
+vehicle hst_1995_a_trailer
+  name "Peregrine trailer"
   asset coach_a
   role coach
   length 13520
@@ -324,10 +395,12 @@ vehicle hst_coach_a
   price 7000
   running_cost 400
   capacity passengers 64
-  years 1976 0
+  years 1995 2045
   life 35
 end
 
+# The first maglev (the 2050 film's cars, drawn as they are): on sale from the first guideways
+# until the Swift.
 vehicle maglev_car_a
   name "Needle maglev car"
   role loco
@@ -342,9 +415,53 @@ vehicle maglev_car_a
   running_cost 2500
   cab both
   capacity passengers 80
-  years 2015 0
+  years 2008 2044
   life 40
   reliability 990
+  traction maglev
+  needs maglev
+end
+
+vehicle maglev_2045_lead_a
+  name "Swift lead car"
+  asset maglev_car_a
+  role loco
+  length 26000
+  mass 45000
+  power 4000000
+  tractive 180000
+  max_speed 125000
+  brake 1300
+  guide 5000 21000
+  price 42000
+  running_cost 2800
+  cab both
+  capacity passengers 60
+  years 2045 0
+  life 40
+  reliability 995
+  traction maglev
+  needs maglev
+end
+
+vehicle maglev_2045_mid_a
+  name "Swift middle car"
+  asset maglev_car_a
+  role loco
+  length 26000
+  mass 38000
+  power 2500000
+  tractive 120000
+  max_speed 125000
+  brake 1300
+  guide 5000 21000
+  price 30000
+  running_cost 2000
+  cab none
+  capacity passengers 96
+  years 2045 0
+  life 40
+  reliability 995
   traction maglev
   needs maglev
 end

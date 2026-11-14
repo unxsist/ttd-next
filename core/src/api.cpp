@@ -173,6 +173,7 @@ void Sim::publish_locked() {
     snap->year_q16 = world_.cal.year_q16();
     snap->season_q16 = world_.cal.season_q16();
     snap->ticks_per_year = world_.cal.den;
+    snap->era = world_.era();
     snap->calendar_frozen = world_.cal.frozen;
     snap->map = map_snap;
     for (int i = 0; i < kMaxCompanies; ++i) {

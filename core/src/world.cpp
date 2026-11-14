@@ -215,7 +215,9 @@ void World::step() {
     if (!cal.frozen) {
         if (++cal.num >= cal.den) {
             cal.num = 0;
+            const int was = era();
             ++cal.year;
+            if (era() != was) world_event(*this, EventType::EraBegins, static_cast<u32>(era()), static_cast<u32>(cal.year));
         }
     }
     ++tick;

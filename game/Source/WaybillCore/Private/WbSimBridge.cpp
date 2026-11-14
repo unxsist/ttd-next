@@ -236,6 +236,27 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 		Obj.bOnWater = (Type.flags & wb::kObjOnWater) != 0 && Type.fp_w == 0;
 		M.Objects.Add(Obj);
 	}
+	// >>> integration (slice 2): the industries, one asset each on its levelled footprint (industry_<type id>, or the
+	// type's own asset; content/industries.wbdata). The object renderer draws them like a building; a type whose
+	// art is not imported yet is listed with the other missing assets.
+	for (const wb::IndustryView& Industry : Snap->map->industries)
+	{
+		if (Industry.type >= Content.industries.size())
+		{
+			continue;
+		}
+		const wb::IndustryType& Type = Content.industries[Industry.type];
+		const std::string Asset = Type.asset.empty() ? "industry_" + Type.id : Type.asset;
+		FWbMapObject Obj;
+		Obj.Asset = FName(UTF8_TO_TCHAR(Asset.c_str()));
+		Obj.Pos = FVector2D((Industry.x + Type.fp_w * 0.5) * 8.0, (Industry.y + Type.fp_h * 0.5) * 8.0);
+		Obj.Bearing = 180.0f;
+		Obj.Seed = Industry.id;
+		Obj.FootW = Type.fp_w;
+		Obj.FootH = Type.fp_h;
+		M.Objects.Add(Obj);
+	}
+	// <<< integration
 	const wb::Backdrop& B = Map.backdrop;
 	if (B.cell_mm > 0 && B.w > 1 && B.h > 1)
 	{

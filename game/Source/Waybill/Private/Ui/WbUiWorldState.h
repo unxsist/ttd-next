@@ -6,7 +6,30 @@
 #include "SceneViewExtension.h"
 #include "UObject/StrongObjectPtr.h"
 
+#include <atomic>
+
 class UTexture2D;
+struct FWbCamPose;
+namespace wb { class Map; }
+
+/** The land as a printed map, K pixels to a tile, BGRA, north up (the mini-map and the new game screen's previews). */
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& OutBgra);
+/** Once after a saved game was loaded: where the player was looking when it was saved. False: no view was kept. */
+bool WbUiTakeLoadedView(FWbCamPose& InOutPose);
+/** Process-wide: past the main menu (a game was started or loaded), across the change of world that brings it. */
+extern bool GWbUiInGame;
+
+/** A county being made and drawn for the new game screen, on a thread of its own. */
+struct FWbUiPreviewJob
+{
+	int32 Slot = 0, Seed = 0, UsedSeed = 0;    // slot 0 Marlvale, 1 the county of a seed
+	std::atomic<bool> bDone{ false };
+	bool bOk = false;
+	FString Name, Note, Error, MapFile;
+	TArray<uint8> Px;
+	int32 W = 0, H = 0;
+	TArray<TPair<FString, FVector2f>> Towns;   // name, where (0..1 from the north-west corner)
+};
 
 /** One camera: enough to put a world point on the screen and a screen point into the world. */
 struct FWbUiView
@@ -137,4 +160,9 @@ struct FWbUiWorldState
 	// Where a new game opens: the largest town (until the simulation publishes its towns: the thickest cluster of houses).
 	FVector2D MainPlace = FVector2D::ZeroVector;
 	bool bHaveMainPlace = false, bCameraPlaced = false;
+
+	// ---- the menus ----
+	TMap<FString, TStrongObjectPtr<UTexture2D>> Thumbs;            // saved games' pictures, by file
+	TStrongObjectPtr<UTexture2D> Preview[2];                       // the new game screen's maps
+	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[2];
 };

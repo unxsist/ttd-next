@@ -152,9 +152,57 @@ enum class EWbAct : uint8
 	Rename,          // A kind (line, station, town, depot, company), B id, Text the name
 	TrainSetLine,    // A vehicle id, B line id
 	LineColour,      // A line id, List[0] one of the design system's line colours (the interface keeps it; the simulation has none)
-	NewGame, Continue, Save, Load, Quit, MainMenu
+	NewGame,         // Text the company's name, A "marlvale" or "county", List { seed, mode (0 Cozy, 1 Sandbox) }
+	Continue,        // the newest saved game
+	Save,            // Text the save's name; A "quick" or "auto" for those; B the file to write over, if any
+	Load,            // Text the save's file
+	DeleteSave,      // Text the save's file
+	QuickLoad,       // the quick save, or the newest
+	Preview,         // List { seed }: make that county and its map picture for the new game screen (0: Marlvale)
+Quit, MainMenu
 };
 struct FWbUiAction { EWbAct Type = EWbAct::None; FString A, B, Text; TArray<int32> List; };
+
+/** The player's settings: applied at once, kept between runs (Saved/Ui/settings.json). Levels run 0 low to 3 ultra. */
+struct FWbSettings
+{
+	// Display
+	int32 WindowMode = 1;          // 0 full screen, 1 borderless, 2 window
+	int32 ResX = 0, ResY = 0;      // 0: the monitor's own
+	int32 FrameCap = 0;            // 0 match the monitor, -1 no limit, else frames a second
+	bool bVSync = true;
+	// Graphics
+	int32 Shadows = 3, Gi = 3, Cover = 3, Life = 3, Aa = 3, ViewDist = 3;   // 3 is the look as it was made; lower levels give some of it up
+	// Interface
+	int32 ScalePct = 100, Labels = 0;   // names in the world: 0 towns and stations, 1 towns only, 2 none
+	bool bLight = false, bBlur = true;
+	// Controls
+	bool bEdgeScroll = false, bInvertTurn = false, bInvertZoom = false;
+	int32 PanPct = 100, TurnPct = 100, ZoomPct = 100;
+	TMap<FName, FKey> Keys;        // only the keys the player changed
+	// Game
+	int32 AutosaveMonths = 3;      // 0 never
+	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
+	// Audio
+	int32 Master = 80, Music = 70, Effects = 85, Ambience = 60;
+	int32 Chosen = 0;              // the tabs the player has changed something on (bit per tab): only those are applied as the game starts
+};
+/** Something the player can do with a key. The default is the design system's; Settings, Controls rebinds it. */
+struct FWbKeyDef { FName Id; const TCHAR* Label; const TCHAR* Group; FKey Default; };
+WAYBILL_API const TArray<FWbKeyDef>& WbKeyDefs();
+/** A key as a key chip shows it ("Space", "+", "F5"). */
+WAYBILL_API FString WbKeyLabel(const FKey& Key);
+
+/** A saved game as the menus list it. */
+struct FWbSaveInfo
+{
+	FString File, Name, Date, Company, Map, Real;
+	int64 Money = 0;
+	bool bAuto = false, bMoneyKnown = true;
+	FDateTime Time;
+	TWeakObjectPtr<UTexture> Thumb;
+};
+enum class EWbScreen : uint8 { None, Main, NewGame, Pause, Saves, Settings, Credits };
 struct FWbVmLabel { FString Kind, Icon, Text, N, LineId, OpenKind, OpenKey, Tip; bool bWarn = false; float U = 0, V = 0; bool bInWorld = false; FVector WorldPos = FVector::ZeroVector; };
 struct FWbVmCallout { FString Text, Why; float U = 0, V = 0; bool bValid = false; };
 
@@ -452,15 +500,57 @@ public:
 	// ---- the train being put together in a depot's window ----
 	TArray<int32> Draft;                // vehicle types, front first
 	FString DraftLine;                  // the line it is for; empty: a new line
-	// ---- the start screen ----
+	// ---- the menus (WbUiScreens.cpp): the main menu, new game, pause, saved games, settings, credits ----
+	FWbSettings Set;
+	/** Tab 0 display, 1 graphics, 2 interface, 3 controls, 4 game, 5 audio; -1 everything. The game applies and keeps them. */
+	TFunction<void(int32 Tab)> OnSettings;
+	FKey KeyOf(FName Action) const;
+	/** The settings that are the interface's own (size, names, theme, blur, the keys shown on the bar). */
+	void ApplyInterfaceSettings();
+	TArray<EWbScreen> Screens;          // what is up, the last on top (the main menu is not on it: bStartScreen)
+	void PushScreen(EWbScreen S);
+	void PopScreen();
+	EWbScreen TopScreen() const { return Screens.Num() > 0 ? Screens.Last() : EWbScreen::None; }
+	bool MenuUp() const { return bStartScreen || bLoading || Screens.Num() > 0; }
+	TArray<FWbSaveInfo> Saves;          // newest first, listed by the game
+	bool bSavesSaving = false;          // the saved games screen: saving (a name field) or loading
+	int32 SavePick = 0;
+	FString SaveName;
+	int32 SettingsTab = 0;
+	FName KeyCapture;                   // the action whose key is being pressed in Settings, Controls
+	float SettingsScroll = 0.0f, SavesScroll = 0.0f;
+	int32 ScaleDrag = -1;               // the size slider while it is held: the interface changes size when it is let go
+	int32 ListFocus = -1;               // the arrow keys walk the main menu and the pause menu
+	TArray<FIntPoint> Resolutions;      // what the monitor offers, listed by the game
+	float SettingsContentH = 0.0f, SavesContentH = 0.0f;
+	TArray<int32> ListIds;              // the items of the list on screen that can be chosen, in order
+	int32 ListDo = 0;                   // the item a key chose, done when the list is next drawn
+	void MenuDo(int32 Code);
+	FString ScreenNote;                 // what a menu could not do, in a sentence
+	double ScreenNoteAt = -100.0;
+	int32 PauseSpeed = 1;               // the speed the game had before the pause menu
+	int32 DeleteArm = -1;               // the save the Delete button asked about once (a second press deletes)
+	double DeleteArmAt = -100.0;
+	bool bLoading = false;              // a game is being loaded or started: the screen says so until the world changes
+	FString LoadingWhat;
+double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
+	FString Version = TEXT("Version 0.2 \u00B7 First Haul");
+	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
+	TArray<FNgTown> NgTowns[2];
+	FString NgNote[2];
+	void SettingsChanged(int32 Tab) { Set.Chosen |= 1 << Tab; if (Tab == 2) { ApplyInterfaceSettings(); } if (OnSettings) { OnSettings(Tab); } }
+	bool KeyIs(const FKey& Key, const TCHAR* Action) const { return Key.IsValid() && Key == KeyOf(FName(Action)); }
+	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
+	// the new game form
+	FString NgCompany = TEXT("Marlvale Railway");
+	int32 NgMap = 0, NgSeed = 7, NgMode = 0;
+	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
+	TWeakObjectPtr<UTexture> NgPreview[2];
+	bool bNgBusy = false;               // a county is being made
+	double MainAt = -100.0, ScreenAt = -100.0;
 	bool bStartScreen = false;
-	bool bCanContinue = false;
-	TArray<FString> SaveNames;          // saved games the menu offers
-	FString NewGameName = TEXT("Marlvale");   // the county a new game starts on, as the start screen names it
-	bool bCanSave = false;              // the game can write and read a saved game
-	/** The menu button and Escape with nothing left to put away. */
-	void OpenMainMenu(const FWbRect& Anchor);
-	/** Where each world label was drawn this frame, for the anchor self-check: the anchor, its projection, the device-pixel place of the leader's foot. */
+bool bCanSave = false;              // the game can write and read a saved game
+/** Where each world label was drawn this frame, for the anchor self-check: the anchor, its projection, the device-pixel place of the leader's foot. */
 	struct FAnchorDrawn { FVector World; FVector2f Foot, Drawn; uint32 Thing = 0; };
 	TArray<FAnchorDrawn> AnchorsDrawn;
 	/** The mini-map of the running game: a picture made from the simulation's map, the camera's footprint, the trains. */
@@ -520,7 +610,25 @@ private:
 	float BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y, float Wd);
 	float BuildVehicleReal(FWbWindow& Win, FWbVmVehicle& V, float X, float Y, float Wd);
 	void DrawLineEdit();
-	void DrawStartScreen();
+	void DrawScreens();
+	void DrawLoading();
+	void DrawMainMenu();
+	void DrawNewGame();
+	void DrawPause();
+	void DrawSaves();
+	void DrawSettings();
+	void DrawCredits();
+	bool ScreenKey(const FKey& Key, bool bCtrl, bool bShift);
+	/** A modal over a blurred, dimmed screen: returns where its body goes. */
+	FWbRect BeginModal(const TCHAR* Title, const TCHAR* Icon, float Wd, float BodyH, float FootH, bool* bOutClose);
+	void EndModal();
+	bool BigItem(uint32 Id, const FWbRect& R, const FString& Label, const FString& Sub, const TCHAR* Key, bool bOn, const TCHAR* Icon = nullptr, UTexture* Thumb = nullptr, float TitleSize = 14.0f, bool bDisabled = false);
+	bool Slider(uint32 Id, const FWbRect& R, int32& Value, int32 Min, int32 Max, int32 Step);
+	bool Switch(uint32 Id, float X, float Y, bool& bOn);
+	bool Select(uint32 Id, const FWbRect& R, const TArray<FString>& Options, int32& Index);
+	float SegWidth(const TArray<FString>& Labels, int32 Value) const;
+	/** A form's field (.field): what is typed is the value at once. Returns true when Enter was pressed in it. */
+	bool Field(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* Placeholder, const TCHAR* Icon = nullptr, bool bDigits = false, int32 MaxLen = 30, bool bOnImage = false);
 	/** A one-line text field. Returns true when Enter committed a changed value. */
 	bool TextField(uint32 Id, const FWbRect& R, FString& Value, const TCHAR* Placeholder);
 	/** The train a list of vehicle types makes, as the buying window and the line window draw it. */
@@ -543,7 +651,10 @@ private:
 	bool bTextFocus = false;
 	uint32 TextId = 0;                 // the text field being typed into
 	FString TextBuf;
-	bool bTextCommit = false, bTextSeen = false;
+	bool bTextCommit = false, bTextSeen = false, bTextDigits = false, bTextFresh = false;
+	int32 TextMax = 30;
+	FWbRect ModalRect, ModalFoot;
+	double ModalAlpha = 1.0;
 	int32 NextZ = 20;
 
 	// tooltip

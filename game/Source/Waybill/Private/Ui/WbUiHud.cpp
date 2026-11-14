@@ -80,9 +80,12 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	{
 		DrawCalibration();
 	}
-	else if (bStartScreen)
+	else if (bStartScreen || bLoading)
 	{
-		DrawStartScreen();
+		// The main menu over the living world: no HUD, nothing in the world named.
+		if (bLoading) { DrawLoading(); }
+		else { DrawMainMenu(); DrawScreens(); }
+		DrawMenu();
 		DrawTooltip();
 	}
 	else
@@ -100,6 +103,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 			DrawTopBar();
 		}
 		DrawWhy();
+		DrawScreens();
 		DrawMenu();
 		DrawTooltip();
 	}
@@ -191,16 +195,7 @@ void FWbUi::DrawTopBar()
 		const FWbTip Tm{ TEXT("Menu"), TEXT("Esc") }, Tc{ TEXT("Postcard mode"), TEXT("P"), TEXT("Hide the interface and take a picture.") };
 		const FWbTip Tn{ TEXT("Notifications"), FString(), bDemo ? TEXT("Three things want your attention.") : TEXT("Nothing needs you.") }, Tw{ TEXT("Why?"), TEXT("F1"), TEXT("Click, then click anything in the world to have it explained.") };
 		const FWbRect MenuBtn(Rx, By, 28.0f, 28.0f);
-		if (IconBtn(MakeId(TEXT("tb.menu")), MenuBtn, TEXT("menu"), false, &Tm) && !bDemo) { OpenMainMenu(MenuBtn); }
-		{
-			const FString Pick = TakeMenuPick(TEXT("main"));
-			if (!Pick.IsEmpty())
-			{
-				FWbUiAction A;
-				A.Type = Pick == TEXT("Quit") ? EWbAct::Quit : Pick == TEXT("Main menu") ? EWbAct::MainMenu : Pick.StartsWith(TEXT("Save")) ? EWbAct::Save : EWbAct::None;
-				if (A.Type != EWbAct::None && Act(A) && A.Type == EWbAct::Save) { ShowSnack(TEXT("check"), 2, TEXT("Game saved"), FString(), FString(), FString(), 3.0f); }
-			}
-		}
+		if (IconBtn(MakeId(TEXT("tb.menu")), MenuBtn, TEXT("menu"), false, &Tm) && !bDemo) { PushScreen(EWbScreen::Pause); }
 		Rx -= 32.0f;
 		if (IconBtn(MakeId(TEXT("tb.camera")), FWbRect(Rx, By, 28.0f, 28.0f), TEXT("camera"), false, &Tc)) { bHud = false; }
 		Rx -= 32.0f;
@@ -636,18 +631,6 @@ FString FWbUi::TakeMenuPick(const TCHAR* Tag)
 	return Out;
 }
 
-void FWbUi::OpenMainMenu(const FWbRect& Anchor)
-{
-	// Only what works: leaving for the start screen, and quitting. Saving and loading join when the game can.
-	TArray<FString> Items;
-	Items.Add(TEXT("#") + Model.Company.Name);
-	if (bCanSave) { Items.Add(TEXT("check|Save the game|")); }
-	Items.Add(TEXT("home|Main menu|"));
-	Items.Add(TEXT("-"));
-	Items.Add(TEXT("close|Quit|"));
-	OpenMenu(Items, Anchor, TEXT("main"));
-}
-
 void FWbUi::DrawMenu()
 {
 	if (!Menu.bOn) { return; }
@@ -685,6 +668,7 @@ void FWbUi::DrawMenu()
 		It.ParseIntoArray(Parts, TEXT("|"), false);
 		const bool bDanger = Parts.IsValidIndex(2) && Parts[2] == TEXT("!");
 		const FWbRect Row(X + 5.0f, Iy, Wd - 10.0f, 24.0f);
+		Mark(Parts.IsValidIndex(1) ? Parts[1] : It, Row);
 		bool bHover = false, bHeld = false;
 		if (Click(MakeId(Id, uint32(i + 1)), Row, &bHover, &bHeld)) { bPicked = true; Menu.PickTag = Menu.Tag; Menu.Pick = Parts.IsValidIndex(1) ? Parts[1] : It; }
 		if (bHover) { D.Fill(Row, bHeld ? P->Press : P->Hover, 3.0f); }
@@ -793,8 +777,8 @@ bool FWbUi::Back()
 	if (bWhyMode) { bWhyMode = false; return true; }
 	if (!bHud) { bHud = true; return true; }
 	if (CloseTop()) { return true; }
-	// Nothing left to put away: the menu (the running game only; the showcase has none).
-	if (!bDemo && !bStartScreen) { OpenMainMenu(FWbRect(W - 6.0f - 28.0f, 3.5f, 28.0f, 28.0f)); return true; }
+	// Nothing left to put away: the pause menu (the running game only; the showcase has none).
+	if (!bDemo && !bStartScreen) { PushScreen(EWbScreen::Pause); return true; }
 	return false;
 }
 
@@ -805,34 +789,37 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 	if (bTextFocus && TextId != 0)
 	{
 		// Typing a name: every key is the field's until Enter or Escape; no hotkey fires and the camera gets none.
+		// A field just clicked holds its whole text as chosen: the first key typed replaces it, Backspace clears it.
+		const bool bFresh = bTextFresh;
+		bTextFresh = false;
 		if (Key == EKeys::Enter) { bTextCommit = true; }
 		else if (Key == EKeys::Escape) { TextId = 0; bTextFocus = false; }
-		else if (Key == EKeys::BackSpace) { if (TextBuf.Len() > 0) { TextBuf.LeftChopInline(1); } }
-		else if (!bCtrl && !bAlt && TextBuf.Len() < 30)
+		else if (Key == EKeys::BackSpace) { if (bFresh) { TextBuf.Reset(); } else if (TextBuf.Len() > 0) { TextBuf.LeftChopInline(1); } }
+		else if (!bCtrl && !bAlt)
 		{
-			const FString N = Key.GetFName().ToString();
+			FString N = Key.GetFName().ToString();
+			const bool bPad = N.RemoveFromStart(TEXT("NumPad"));
 			static const TCHAR* DigitNames[10] = { TEXT("Zero"), TEXT("One"), TEXT("Two"), TEXT("Three"), TEXT("Four"), TEXT("Five"), TEXT("Six"), TEXT("Seven"), TEXT("Eight"), TEXT("Nine") };
-			if (N.Len() == 1 && FChar::IsAlpha(N[0])) { TextBuf.AppendChar(bShift ? FChar::ToUpper(N[0]) : FChar::ToLower(N[0])); }
-			else if (Key == EKeys::SpaceBar) { if (TextBuf.Len() > 0) { TextBuf.AppendChar(TEXT(' ')); } }
-			else if (Key == EKeys::Hyphen) { TextBuf.AppendChar(TEXT('-')); }
-			else if (Key == EKeys::Apostrophe) { TextBuf.AppendChar(TEXT('\'')); }
-			else if (Key == EKeys::Period) { TextBuf.AppendChar(TEXT('.')); }
-			else if (bShift && Key == EKeys::Seven) { TextBuf.AppendChar(TEXT('&')); }
-			else { for (int32 i = 0; i < 10; ++i) { if (N == DigitNames[i]) { TextBuf.AppendChar(TCHAR('0' + i)); } } }
+			TCHAR C = 0;
+			if (!bPad && N.Len() == 1 && FChar::IsAlpha(N[0])) { C = bShift ? FChar::ToUpper(N[0]) : FChar::ToLower(N[0]); }
+			else if (Key == EKeys::SpaceBar) { C = TEXT(' '); }
+			else if (Key == EKeys::Hyphen) { C = TEXT('-'); }
+			else if (Key == EKeys::Apostrophe) { C = TEXT('\''); }
+			else if (Key == EKeys::Period) { C = TEXT('.'); }
+			else if (Key == EKeys::Comma) { C = TEXT(','); }
+			else if (!bPad && bShift && Key == EKeys::Seven) { C = TEXT('&'); }
+			else if (bPad || !bShift) { for (int32 i = 0; i < 10; ++i) { if (N == DigitNames[i]) { C = TCHAR('0' + i); } } }
+			if (C != 0 && bTextDigits && !FChar::IsDigit(C)) { C = 0; }
+			if (C != 0)
+			{
+				if (bFresh) { TextBuf.Reset(); }
+				if (TextBuf.Len() < TextMax && (C != TEXT(' ') || TextBuf.Len() > 0)) { TextBuf.AppendChar(C); }
+			}
 		}
 		return true;
 	}
-	if (bStartScreen)
-	{
-		// The start screen takes its four letters and nothing else; the camera keeps its keys.
-		FWbUiAction A;
-		A.Type = (Key == EKeys::N || Key == EKeys::Enter) ? EWbAct::NewGame : (Key == EKeys::C && bCanContinue) ? EWbAct::Continue : (Key == EKeys::L && SaveNames.Num() > 0) ? EWbAct::Load : Key == EKeys::Q ? EWbAct::Quit : EWbAct::None;
-		if (A.Type == EWbAct::None) { return false; }
-		if (A.Type == EWbAct::Load) { A.Text = SaveNames[0]; }
-		Act(A);
-		return true;
-	}
-	if (Key == EKeys::Escape) { return Back(); }
+	if (MenuUp()) { return ScreenKey(Key, bCtrl, bShift); }
+if (Key == EKeys::Escape) { return Back(); }
 	if (Key == EKeys::Enter && !LineEdit.IsEmpty()) { EndLineEdit(); return true; }
 	if (bCtrl)
 	{
@@ -856,38 +843,52 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 		FocusActivate = FocusId;
 		return true;
 	}
-	// Build tools: the digits in bar order.
-	static const FKey Digits[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight };
+	// Every hotkey is the player's to change (Settings, Controls): what each does is looked up, not written here.
+	// Saving: at once, without asking; loading the quick save (or the newest) at once.
+	if (KeyIs(Key, TEXT("game.quicksave")) && !bDemo)
+	{
+		FWbUiAction A;
+		A.Type = EWbAct::Save; A.A = TEXT("quick"); A.Text = TEXT("Quick save");
+		if (Act(A)) { SavedAt = Now; ShowSnack(TEXT("save"), 2, TEXT("Game saved"), TEXT("Quick save"), FString(), FString(), 2.5f); }
+		return true;
+	}
+	if (KeyIs(Key, TEXT("game.quickload")) && !bDemo)
+	{
+		FWbUiAction A;
+		A.Type = EWbAct::QuickLoad;
+		Act(A);
+		return true;
+	}
+	// Build tools: in bar order.
 	for (int32 i = 0; i < 8 && i < Model.Tools.Num(); ++i)
 	{
-		if (Key == Digits[i]) { SetTool(Tool == Model.Tools[i].Id ? FString() : Model.Tools[i].Id); return true; }
+		if (KeyIs(Key, *FString::Printf(TEXT("tool.%d"), i + 1))) { SetTool(Tool == Model.Tools[i].Id ? FString() : Model.Tools[i].Id); return true; }
 	}
-	// The options of the active tool: Q W E R T in strip order. With no tool these keys stay the camera's.
+	// The options of the active tool (Q W E R T by default) in strip order. With no tool these keys stay the camera's.
 	if (!Tool.IsEmpty())
 	{
-		static const FKey Opts[] = { EKeys::Q, EKeys::W, EKeys::E, EKeys::R, EKeys::T };
 		for (const FWbVmTool& T : Model.Tools)
 		{
 			if (T.Id != Tool) { continue; }
 			for (int32 i = 0; i < 5; ++i)
 			{
 				// Only the keys that are an option of this tool are taken; the others stay the camera's.
-				if (Key == Opts[i] && i < T.Options.Num()) { SetTool(Tool, i); return true; }
+				if (KeyIs(Key, *FString::Printf(TEXT("opt.%d"), i + 1)) && i < T.Options.Num()) { SetTool(Tool, i); return true; }
 			}
 		}
 	}
-	if (Key == EKeys::V) { OpenPanel(TEXT("vehicles")); return true; }
-	if (Key == EKeys::L) { Toggle(TEXT("lines")); return true; }
+	if (KeyIs(Key, TEXT("win.trains"))) { OpenPanel(TEXT("vehicles")); return true; }
+	if (KeyIs(Key, TEXT("win.lines"))) { Toggle(TEXT("lines")); return true; }
 	// F and R tilt the camera (game/README.md): finances is B, "the books".
-	if (Key == EKeys::B) { OpenPanel(TEXT("finances")); return true; }
+	if (KeyIs(Key, TEXT("win.books"))) { OpenPanel(TEXT("finances")); return true; }
 	if (Key == EKeys::G && bDemo) { ShowNews(); return true; }     // the Gazette is sample news: only in the showcase
-	if (Key == EKeys::H)
+	if (KeyIs(Key, TEXT("view.labels")))
 	{
 		bWorldLabels = !bWorldLabels;
-		ShowSnack(TEXT("town"), 0, bWorldLabels ? TEXT("World labels on") : TEXT("World labels off"), FString(), FString(), TEXT("H"), 2.0f);
+		ShowSnack(TEXT("town"), 0, bWorldLabels ? TEXT("World labels on") : TEXT("World labels off"), FString(), FString(), KeyText(TEXT("view.labels")), 2.0f);
 		return true;
 	}
-	if (Key == EKeys::C)
+	if (KeyIs(Key, TEXT("view.follow")))
 	{
 		// Follow: the main camera keeps on the vehicle of the front window (the key shown on the live view's button).
 		FWbWindow* Front = Focused();
@@ -898,15 +899,16 @@ bool FWbUi::OnKey(const FKey& Key, bool bCtrl, bool bShift, bool bAlt)
 		if (OnFollow) { OnFollow(Front->Key, bOn); }
 		return true;
 	}
-	if (Key == EKeys::SpaceBar) { SetSpeed(Model.Clock.Speed == 0 ? 1 : 0); return true; }
-	if (Key == EKeys::Equals || Key == EKeys::Add) { SetSpeed(Model.Clock.Speed + 1); return true; }
-	if (Key == EKeys::Hyphen || Key == EKeys::Subtract) { SetSpeed(Model.Clock.Speed - 1); return true; }
-	if (Key == EKeys::F1) { bWhyMode = !bWhyMode; if (bWhyMode) { SetTool(FString()); } return true; }
-	if (Key == EKeys::P) { bHud = !bHud; return true; }
-	if (Key == EKeys::F6) { Theme.Toggle(); SaveLayout(); return true; }
-	if (Key == EKeys::F3) { SetUserScale(UserScale * 100.0f - 5.0f); SaveLayout(); return true; }
-	if (Key == EKeys::F4) { SetUserScale(UserScale * 100.0f + 5.0f); SaveLayout(); return true; }
-	if (Key == EKeys::F7) { bBlur = !bBlur; SaveLayout(); return true; }
+	if (KeyIs(Key, TEXT("game.pause"))) { SetSpeed(Model.Clock.Speed == 0 ? 1 : 0); return true; }
+	if (KeyIs(Key, TEXT("game.faster")) || Key == EKeys::Add) { SetSpeed(Model.Clock.Speed + 1); return true; }
+	if (KeyIs(Key, TEXT("game.slower")) || Key == EKeys::Subtract) { SetSpeed(Model.Clock.Speed - 1); return true; }
+	if (KeyIs(Key, TEXT("view.why"))) { bWhyMode = !bWhyMode; if (bWhyMode) { SetTool(FString()); } return true; }
+	if (KeyIs(Key, TEXT("view.postcard"))) { bHud = !bHud; return true; }
+	// The interface's own settings, also in Settings, Interface: kept like every other setting.
+	if (KeyIs(Key, TEXT("ui.theme"))) { Set.bLight = !Set.bLight; SettingsChanged(2); return true; }
+	if (KeyIs(Key, TEXT("ui.smaller"))) { Set.ScalePct = FMath::Clamp(Set.ScalePct - 5, 75, 150); SettingsChanged(2); return true; }
+	if (KeyIs(Key, TEXT("ui.larger"))) { Set.ScalePct = FMath::Clamp(Set.ScalePct + 5, 75, 150); SettingsChanged(2); return true; }
+	if (KeyIs(Key, TEXT("ui.blur"))) { Set.bBlur = !Set.bBlur; SettingsChanged(2); return true; }
 	if (Key == EKeys::Enter && Why.bOn && Why.Data.Fixes.Num() > 0)
 	{
 		const FWbVmFix Fix = Why.Data.Fixes[0];

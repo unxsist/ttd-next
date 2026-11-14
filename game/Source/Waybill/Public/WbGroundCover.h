@@ -54,6 +54,9 @@ public:
 	 * (tune cover.regrow_per_frame, 2), so track laid while the game runs costs no frame.
 	 */
 	void QueueArea(double MinX, double MinY, double MaxX, double MaxY);
+	// >>> ui (interface engineer): Settings, Graphics, Ground cover: the fields regrow at the new density, a few chunks a frame.
+	void SetDensity(float InDensity) { if (Chunks.Num() > 0 && !FMath::IsNearlyEqual(InDensity, Density)) { Density = InDensity; QueueArea(-1.0e9, -1.0e9, 1.0e9, 1.0e9); } }
+	// <<< ui
 	int32 NumQueued() const { return Queued.Num(); }
 
 	virtual void Tick(float DeltaTime) override;

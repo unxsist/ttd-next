@@ -97,6 +97,60 @@ namespace
 		{ 98, 98, 96 }, { 134, 126, 104 }, { 54, 86, 108 }, { 112, 108, 102 }, { 114, 102, 86 }, { 120, 116, 110 }, { 112, 110, 104 }, { 84, 104, 76 } };
 }
 
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
+{
+	// The land as a printed map: ground kinds, woods, light from the north-west; K pixels to a tile, BGRA, north up.
+	const int32 Tw = Map.width(), Th = Map.height(), Pw = Tw * K, Ph = Th * K;
+	Px.SetNumZeroed(Pw * Ph * 4);
+	for (int32 Ty = 0; Ty < Th; ++Ty)
+	{
+		for (int32 Tx = 0; Tx < Tw; ++Tx)
+		{
+			const wb::Tile& T = Map.tile(Tx, Ty);
+			const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
+			const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
+			const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
+			float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
+			if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
+			{
+				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
+				R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
+			}
+			const uint8 Out[3] = { uint8(FMath::Min(B, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(R, 255.0f)) };
+			for (int32 y = 0; y < K; ++y)
+			{
+				for (int32 x = 0; x < K; ++x)
+				{
+					uint8* P = &Px[((Ph - 1 - (Ty * K + y)) * Pw + Tx * K + x) * 4];
+					P[0] = Out[0]; P[1] = Out[1]; P[2] = Out[2]; P[3] = 255;
+				}
+			}
+		}
+	}
+	// Tiles are squares; the land is not. One soft pass takes the staircase out of every boundary.
+	const int32 Soft = K / 2;      // half a tile: nothing at all on a large map, where a tile is one pixel
+	if (Soft == 0) { return; }
+	const TArray<uint8> Src = Px;
+	for (int32 y = 0; y < Ph; ++y)
+	{
+		for (int32 x = 0; x < Pw; ++x)
+		{
+			int32 Sum[3] = { 0, 0, 0 }, N = 0;
+			for (int32 dy = -Soft; dy <= Soft; ++dy)
+			{
+				for (int32 dx = -Soft; dx <= Soft; ++dx)
+				{
+					const int32 Sx = FMath::Clamp(x + dx, 0, Pw - 1), Sy = FMath::Clamp(y + dy, 0, Ph - 1);
+					const uint8* S0 = &Src[(Sy * Pw + Sx) * 4];
+					Sum[0] += S0[0]; Sum[1] += S0[1]; Sum[2] += S0[2]; ++N;
+				}
+			}
+			uint8* Dst = &Px[(y * Pw + x) * 4];
+			Dst[0] = uint8(Sum[0] / N); Dst[1] = uint8(Sum[1] / N); Dst[2] = uint8(Sum[2] / N);
+		}
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ the camera of this frame
 
 void FWbUiViewExt::SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView)
@@ -473,54 +527,13 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		const int32 Tw = Map.width(), Th = Map.height(), K = FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
 		const int32 Pw = Tw * K, Ph = Th * K;
 		TArray<uint8> Px;
-		Px.SetNumZeroed(Pw * Ph * 4);
+		WbUiMapPixels(Map, K, Px);
 		auto Put = [&](int32 X, int32 Y, uint8 R, uint8 G, uint8 B, float A)
 		{
 			if (X < 0 || Y < 0 || X >= Pw || Y >= Ph) { return; }
 			uint8* P = &Px[((Ph - 1 - Y) * Pw + X) * 4];     // row 0 is the north edge
 			P[0] = uint8(FMath::Lerp(float(P[0]), float(B), A)); P[1] = uint8(FMath::Lerp(float(P[1]), float(G), A)); P[2] = uint8(FMath::Lerp(float(P[2]), float(R), A)); P[3] = 255;
 		};
-		for (int32 Ty = 0; Ty < Th; ++Ty)
-		{
-			for (int32 Tx = 0; Tx < Tw; ++Tx)
-			{
-				const wb::Tile& T = Map.tile(Tx, Ty);
-				const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
-				// Light from the north-west, as on a printed map.
-				const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
-				const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
-				float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
-				if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
-				{
-					const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
-					R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
-				}
-				for (int32 y = 0; y < K; ++y) { for (int32 x = 0; x < K; ++x) { Put(Tx * K + x, Ty * K + y, uint8(FMath::Min(R, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(B, 255.0f)), 1.0f); } }
-			}
-		}
-		{
-			// Tiles are squares; the land is not. One soft pass takes the staircase out of every boundary.
-			const TArray<uint8> Src = Px;
-			for (int32 y = 0; y < Ph; ++y)
-			{
-				for (int32 x = 0; x < Pw; ++x)
-				{
-					int32 Sum[3] = { 0, 0, 0 }, N = 0;
-					const int32 Soft = K / 2;      // half a tile: nothing at all on a large map, where a tile is one pixel
-					for (int32 dy = -Soft; dy <= Soft; ++dy)
-					{
-						for (int32 dx = -Soft; dx <= Soft; ++dx)
-						{
-							const int32 Sx = FMath::Clamp(x + dx, 0, Pw - 1), Sy = FMath::Clamp(y + dy, 0, Ph - 1);
-							const uint8* S0 = &Src[(Sy * Pw + Sx) * 4];
-							Sum[0] += S0[0]; Sum[1] += S0[1]; Sum[2] += S0[2]; ++N;
-						}
-					}
-					uint8* Dst = &Px[(y * Pw + x) * 4];
-					Dst[0] = uint8(Sum[0] / N); Dst[1] = uint8(Sum[1] / N); Dst[2] = uint8(Sum[2] / N);
-				}
-			}
-		}
 		for (const FBuilding& B : Village) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 206, 194, 178, 0.9f); } } }
 		for (const FBuilding& B : Others) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 196, 186, 172, 0.8f); } } }
 		// The railway: every tile with track, joined to its neighbours that have track too.
@@ -607,6 +620,7 @@ namespace
 void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 {
 	FWbUiModel& M = Ui->Model;
+	M.SpeedUnit = Ui->Set.Units == 1 ? TEXT("mph") : TEXT("km/h");
 	const wb::MapSnapshot& Ms = *S.map;
 	const wb::Content* Content = Ms.content.get();
 	if (!M.bFromSimulation)
@@ -655,7 +669,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.Role = bEngine ? TEXT("engine") : bTender ? TEXT("tender") : Vt.cargo == Content->passengers ? TEXT("coach") : TEXT("van");
 			St.Price = Vt.price; St.Running = Vt.running_cost;
 			St.LengthMm = Vt.length_mm;
-			St.TopSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * 3.6);
+			St.TopSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs());
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
@@ -789,7 +803,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			Car.Load = k < int32(T.load.size()) ? int32(T.load[k]) : 0;
 			if (Vt.cargo >= 0 && Vt.cargo == Content->passengers) { V.Cap += Vt.capacity; V.Load += Car.Load; }
 			else if (Vt.cargo >= 0 && Vt.cargo == Content->mail) { V.MailCap += Vt.capacity; V.Mail += Car.Load; }
-			if (V.Model.IsEmpty() && Vt.role == wb::VehicleRole::Loco) { V.Model = Car.Name; V.MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * 3.6); }
+			if (V.Model.IsEmpty() && Vt.role == wb::VehicleRole::Loco) { V.Model = Car.Name; V.MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()); }
 			V.LengthM += Vt.length_mm;
 			V.Consist.Add(Car);
 		}
@@ -821,7 +835,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			{
 				V.LabelAnchor = Pos + Up * 400.0;      // the top of the engine
 				V.MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y));
-				V.Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * 3.6);
+				V.Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * SpeedPerMs());
 				bMoving = FMath::Abs(Info.Speed) > 0.15;
 				V.bInWorld = true;
 				V.WorldPos = Pos; V.WorldDir = Fwd;
@@ -830,7 +844,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		if (!V.bInWorld && !V.bInDepot)
 		{
-			V.Speed = FMath::RoundToInt(double(T.speed_q) / 65536.0 * 30.0 / 1000.0 * 3.6);
+			V.Speed = FMath::RoundToInt(double(T.speed_q) / 65536.0 * 30.0 / 1000.0 * SpeedPerMs());
 			bMoving = T.speed_q != 0;
 			double Pos[3], Dir[3];
 			if (!T.path.empty() && FWbUiSimHost::TrainPoint(S, T.id, 6.0, Pos, Dir))
@@ -1002,7 +1016,8 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 
 bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem)
 {
-	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::Continue || Action.Type == EWbAct::Save || Action.Type == EWbAct::Load || Action.Type == EWbAct::Quit || Action.Type == EWbAct::MainMenu)
+	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::Continue || Action.Type == EWbAct::Save || Action.Type == EWbAct::Load || Action.Type == EWbAct::Quit || Action.Type == EWbAct::MainMenu
+		|| Action.Type == EWbAct::DeleteSave || Action.Type == EWbAct::QuickLoad || Action.Type == EWbAct::Preview)
 	{
 		return HandleGameAction(Action, OutProblem);
 	}
@@ -1290,6 +1305,7 @@ void UWbUiSubsystem::UpdateWorld()
 			FWbCamPose Pose = AWbCameraPawn::DefaultPose();
 			Pose.Look = WS->MainPlace;
 			Pose.Dist = 760.0;
+			WbUiTakeLoadedView(Pose);      // a saved game opens where the player was looking when it was saved
 			Cam->SetDirected(Pose, true);
 			Cam->ReleaseDirected();
 			Cam->SetTarget(Pose);

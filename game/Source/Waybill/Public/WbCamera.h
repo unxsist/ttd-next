@@ -66,6 +66,10 @@ public:
 	 * Tune map.size_m and cam.default.* still win when they are set.
 	 */
 	static inline double MapSizeM = 512.0;
+	// >>> ui (interface engineer): the player's camera keys (Settings, Controls). Index: 0 forward, 1 back, 2 left, 3 right,
+	// 4 turn left, 5 turn right, 6 tilt up, 7 tilt down, 8 zoom in, 9 zoom out, 10 default view. Unset: the defaults. The arrows stay.
+	static inline TFunction<FKey(int32 Index, const FKey& Default)> KeyFor;
+	// <<< ui
 	static inline bool bHaveStartLook = false;
 	static inline FVector2D StartLook = FVector2D(296.0, 150.0);
 

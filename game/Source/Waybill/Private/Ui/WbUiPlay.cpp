@@ -24,6 +24,7 @@ bool FWbUi::Act(const FWbUiAction& Action)
 	FString Problem;
 	if (OnAction && OnAction(Action, Problem)) { return true; }
 	// The game said no: its reason, in its own sentence, where the player is looking.
+	if (MenuUp()) { ScreenNote = Problem.IsEmpty() ? FString(TEXT("The game cannot do this yet.")) : Problem; ScreenNoteAt = Now; return false; }
 	ShowSnack(TEXT("warning"), 0, Problem.IsEmpty() ? FString(TEXT("The game cannot do this yet.")) : Problem, FString(), FString(), FString(), 5.0f);
 	return false;
 }
@@ -216,7 +217,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
 	}
 	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
-	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f)), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
+	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
@@ -618,52 +619,4 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	}
 	Y += 39.0f;
 	return Y - Y0;
-}
-
-// ------------------------------------------------------------------------------------------------ the start screen
-
-void FWbUi::DrawStartScreen()
-{
-	// One pane over the living diorama: start a game, pick one up, or leave. Nothing else on screen.
-	struct FItem { const TCHAR* Label; const TCHAR* Key; const TCHAR* Note; EWbAct What; bool bShow; };
-	const FString NewNote = TEXT("The county of ") + NewGameName + TEXT(": three towns and no railway yet.");
-	const FItem Items[4] = {
-		{ TEXT("New game"), TEXT("N"), *NewNote, EWbAct::NewGame, true },
-		{ TEXT("Continue"), TEXT("C"), TEXT("Where you left off."), EWbAct::Continue, bCanContinue },
-		{ TEXT("Load a game"), TEXT("L"), TEXT(""), EWbAct::Load, SaveNames.Num() > 0 },
-		{ TEXT("Quit"), TEXT("Q"), TEXT(""), EWbAct::Quit, true } };
-	int32 Shown = 0;
-	for (const FItem& It : Items) { Shown += It.bShow ? 1 : 0; }
-	const float Wd = 340.0f, Ht = 20.0f + 44.0f + 16.0f + 62.0f + 40.0f * (Shown - 1) + 14.0f;
-	const FWbRect R(FMath::RoundToFloat(W * 0.09f), FMath::RoundToFloat((H - Ht) * 0.46f), Wd, Ht);
-	BeginSurface(MakeId(TEXT("start")), R);
-	Pane(R);
-	const float L = R.X + 20.0f;
-	float Y = R.Y + 20.0f;
-	Ico(TEXT("logo"), L, Y + 6.0f, 32.0f, P->AccentText);
-	D.Text(L + 44.0f, FWbDraw::Baseline(Y, 44.0f, 28.0f), TEXT("Waybill"), FWbFont::W(600, 28.0f, -0.005f), P->Text);
-	Y += 44.0f + 16.0f;
-	bool bFirst = true;
-	for (int32 i = 0; i < 4; ++i)
-	{
-		const FItem& It = Items[i];
-		if (!It.bShow) { continue; }
-		const FWbRect B(L, Y, Wd - 40.0f, 34.0f);
-		if (Btn(MakeId(MakeId(TEXT("start.item")), uint32(i)), B, It.Label, nullptr, bFirst ? EWbBtn::Primary : EWbBtn::Default, nullptr, It.Key, 2))
-		{
-			FWbUiAction A;
-			A.Type = It.What;
-			if (It.What == EWbAct::Load) { A.Text = SaveNames[0]; }
-			Act(A);
-		}
-		Y += 34.0f;
-		if (bFirst)
-		{
-			D.Text(L + 2.0f, FWbDraw::Baseline(Y + 5.0f, 16.0f, 12.0f), It.Note, FWbFont::W(400, 12.0f), P->Text2);
-			Y += 22.0f;
-			bFirst = false;
-		}
-		Y += 6.0f;
-	}
-	EndSurface();
 }

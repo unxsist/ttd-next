@@ -681,15 +681,19 @@ u8 yard_for(const Map& m, const ObjectType& ot, const MapObject& o, i32 bx0, i32
     static constexpr i32 kFrontX[4] = {0, 1, 0, -1}; // rotation 0: the front faces south, then counter-clockwise
     static constexpr i32 kFrontY[4] = {-1, 0, 1, 0};
     const i32 facing = dx * kFrontX[o.rot & 3] + dy * kFrontY[o.rot & 3];
+    // Straight in front of it or behind it (within its own width): a forecourt or a yard is the
+    // building's own rectangle out to the street, never a square of its own in the open.
+    const bool in_line = (kFrontX[o.rot & 3] != 0 ? dy : dx) == 0;
     bool by_road = false;
     for (int e = 0; e < 4; ++e)
         if (m.has_tile(x + kEdgeDx[e], y + kEdgeDy[e]) && m.tile(x + kEdgeDx[e], y + kEdgeDy[e]).road != 0) by_road = true;
     const i32 era = ot.year_from != 0 ? ot.year_from : 1850;
-    if (ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter) return kYardPaving; // forecourts and squares
+    (void)in_line;
+    if (ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter) return kYardLawn; // (its paved forecourt: yards_in)
     if (ot.keep || ot.height_class == 0) return kYardLawn;                         // the churchyard, the school's green
-    if (era >= 2030) return facing > 0 ? kYardPaving : kYardLawn;                 // the Quiet: paved squares, planted lawn
-    if (ot.height_class >= 3 && era >= 1950) return by_road ? kYardParking : kYardLawn; // the estates: green and parking courts
-    if (ot.plot == kPlotIndustry) return by_road ? kYardParking : kYardPaving;
+    if (era >= 2030) return kYardLawn;                                             // the Quiet: planted lawn (and a paved forecourt)
+    if (ot.height_class >= 3 && era >= 1950) return by_road ? kYardParking : kYardLawn; // the estates: green and parking courts along the street
+    if (ot.plot == kPlotIndustry) return by_road ? kYardParking : kYardLawn;
     return facing < 0 ? kYardGarden : kYardLawn;                                   // houses: back gardens, a front lawn
 }
 
@@ -730,6 +734,87 @@ void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
                 }
         }
     }
+    // Forecourts: a centre, station-quarter, Quiet or works building's ground straight out from its
+    // front to the street, column by column within its width, paved where the column reaches the
+    // street within kYardReach (a rectangle bounded by the building and the street, never a square
+    // of its own in the open). It is the building's whatever is nearer.
+    std::vector<u8> fore(own.size(), 0);
+    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
+        if (!w.towns.alive_at(ts)) continue;
+        for (const House& h : w.towns.at(ts).houses) {
+            const MapObject* o = m.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = c.objects[o->type];
+            const i32 era = ot.year_from != 0 ? ot.year_from : 1850;
+            if (ot.fp_w == 0 || !(ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter || ot.plot == kPlotIndustry || (era >= 2030 && ot.height_class >= 2))) continue;
+            const i32 fw = (o->rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+            const i32 fh = (o->rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+            const i32 bx0 = (o->x_mm - fw * kHalfTileMm) / kTileMm;
+            const i32 by0 = (o->y_mm - fh * kHalfTileMm) / kTileMm;
+            const i32 bx1 = bx0 + fw - 1;
+            const i32 by1 = by0 + fh - 1;
+            if (bx1 + kYardReach < x0 || bx0 - kYardReach > x1 || by1 + kYardReach < y0 || by0 - kYardReach > y1) continue;
+            static constexpr i32 kFx[4] = {0, 1, 0, -1};
+            static constexpr i32 kFy[4] = {-1, 0, 1, 0};
+            const i32 fx = kFx[o->rot & 3];
+            const i32 fy = kFy[o->rot & 3];
+            const i32 n = fx != 0 ? fh : fw; // columns across its front
+            // A centre or works building's yard behind it: a rectangle as wide as it is, as deep as
+            // its shallowest column of free ground (at most 2).
+            if (ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter || ot.plot == kPlotIndustry) {
+                i32 deep = 2;
+                for (i32 k = 0; k < n && deep > 0; ++k) {
+                    const i32 bxk = fx > 0 ? bx0 - 1 : (fx < 0 ? bx1 + 1 : bx0 + k);
+                    const i32 byk = fy > 0 ? by0 - 1 : (fy < 0 ? by1 + 1 : by0 + k);
+                    const i32 sx = fx != 0 ? bxk : bxk;
+                    const i32 sy = fx != 0 ? by0 + k : byk;
+                    i32 d = 0;
+                    while (d < deep) {
+                        const i32 cx = sx - fx * d;
+                        const i32 cy = sy - fy * d;
+                        if (!m.has_tile(cx, cy)) break;
+                        const Tile& t = m.tile(cx, cy);
+                        if (t.road != 0 || (t.flags & kTileBlocked) != 0 || t.ground == static_cast<u8>(Ground::Water)) break;
+                        ++d;
+                    }
+                    deep = min_of(deep, d);
+                }
+                for (i32 k = 0; k < n; ++k)
+                    for (i32 d = 0; d < deep; ++d) {
+                        const i32 cx = (fx > 0 ? bx0 - 1 : (fx < 0 ? bx1 + 1 : bx0 + k)) - fx * d;
+                        const i32 cy = (fx != 0 ? by0 + k : (fy > 0 ? by0 - 1 : by1 + 1)) - fy * d;
+                        if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+                        fore[static_cast<std::size_t>((cy - y0) * ww + (cx - x0))] = 1;
+                    }
+            }
+            for (i32 k = 0; k < n; ++k) {
+                // From the tile in front of the facade outward.
+                i32 x = fx > 0 ? bx1 + 1 : (fx < 0 ? bx0 - 1 : bx0 + k);
+                i32 y = fy > 0 ? by1 + 1 : (fy < 0 ? by0 - 1 : by0 + k);
+                if (fx != 0) y = by0 + k;
+                i32 depth = 0;
+                bool street = false;
+                for (; depth < kYardReach; ++depth) {
+                    const i32 cx = x + fx * depth;
+                    const i32 cy = y + fy * depth;
+                    if (!m.has_tile(cx, cy)) break;
+                    const Tile& t = m.tile(cx, cy);
+                    if (t.road != 0) {
+                        street = true;
+                        break;
+                    }
+                    if ((t.flags & kTileBlocked) != 0 || t.ground == static_cast<u8>(Ground::Water)) break;
+                }
+                if (!street) continue;
+                for (i32 d = 0; d < depth; ++d) {
+                    const i32 cx = x + fx * d;
+                    const i32 cy = y + fy * d;
+                    if (cx < x0 || cx > x1 || cy < y0 || cy > y1) continue;
+                    fore[static_cast<std::size_t>((cy - y0) * ww + (cx - x0))] = 1;
+                }
+            }
+        }
+    }
     for (i32 y = y0; y <= y1; ++y)
         for (i32 x = x0; x <= x1; ++x) {
             const Owner& ow = own[static_cast<std::size_t>((y - y0) * ww + (x - x0))];
@@ -738,22 +823,34 @@ void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
             // (A pure function of the towns' buildings, roads and water, so that a map loaded again
             // gives the same: track, a station, a site or trees over a yard hide it on screen.)
             const bool open = t.road == 0 && t.ground != static_cast<u8>(Ground::Water);
-            if (open && ow.object != kNoId && ow.d >= 1) {
+            if (open && fore[static_cast<std::size_t>((y - y0) * ww + (x - x0))] != 0) yard = kYardPaving;
+            else if (open && ow.object != kNoId && ow.d >= 1) {
                 const MapObject* o = m.objects.get(ow.object);
                 yard = yard_for(m, c.objects[o->type], *o, ow.bx0, ow.by0, ow.bx1, ow.by1, x, y);
             }
             if (t.yard != yard) m.tile(x, y).yard = yard; // (a chunk is copied only when it changes)
         }
     if (!clear_hedges) return;
-    // The old field hedges inside the block go with it.
-    for (const u32 id : loose_objects_in(w, x0, y0, x1, y1)) {
+    // The old field boundaries inside a yard go with it: hedges, field walls and gates with lawn,
+    // paving or a parking court on both sides (a garden keeps its walls; a town's edge its hedge).
+    const int stone = c.find_object("prop_village_wall_stone_8m");
+    const int gate = c.find_object("prop_village_gate");
+    const auto inside = [&](i32 x, i32 y) {
+        if (!m.has_tile(x, y)) return false;
+        const u8 yd = m.tile(x, y).yard;
+        return yd == kYardLawn || yd == kYardPaving || yd == kYardParking;
+    };
+    for (const u32 id : loose_objects_in(w, max_of(0, x0 - 1), max_of(0, y0 - 1), min_of(m.width() - 1, x1 + 1), min_of(m.height() - 1, y1 + 1))) {
         const MapObject* o = m.objects.get(id);
         if (o == nullptr) continue;
         const ObjectType& ot = c.objects[o->type];
-        if (ot.category != ObjCategory::Nature || (ot.flags & kObjEdge) == 0) continue;
+        if ((ot.flags & kObjEdge) == 0 || !(ot.category == ObjCategory::Nature || o->type == stone || o->type == gate)) continue;
         const i32 hx = min_of(o->x_mm / kTileMm, m.width() - 1);
         const i32 hy = min_of(o->y_mm / kTileMm, m.height() - 1);
-        if (m.tile(hx, hy).yard != kYardNone) m.objects.destroy(id);
+        bool both = inside(hx, hy);
+        if (o->x_mm % kTileMm == 0) both = both && inside(hx - 1, hy); // on a tile edge: the tiles either side
+        if (o->y_mm % kTileMm == 0) both = both && inside(hx, hy - 1);
+        if (both) m.objects.destroy(id);
     }
 }
 
@@ -1142,7 +1239,7 @@ bool extend_street(World& w, u32 slot) {
     Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
     world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
-    yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, false);
+    yards_in(w, p.x - kYardReach - 1, p.y - kYardReach - 1, p.x + kYardReach + 1, p.y + kYardReach + 1, true);
     towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
                   kNoId);
     return true;
@@ -1197,7 +1294,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
         changed = true;
         world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
         towns_changed(w, p.x - 1, p.y - 1, p.x + 1, p.y + 1, kNoId, kNoId); // the road and its neighbours' edges
-        yards_in(w, p.x - kYardReach, p.y - kYardReach, p.x + kYardReach, p.y + kYardReach, false);
+        yards_in(w, p.x - kYardReach, p.y - kYardReach, p.x + kYardReach, p.y + kYardReach, true);
     }
     if (!clear.empty()) {
         // In the order of their map objects (the picture's own order is no order).
@@ -1358,6 +1455,11 @@ void town_take_step(World& w, u32 slot) {
 } // namespace towns_impl
 
 void town_yards_all(World& w) { towns_impl::yards_in(w, 0, 0, w.map.width() - 1, w.map.height() - 1, false); }
+u32 town_yards_settle(World& w) {
+    const u32 before = w.map.objects.live_count();
+    towns_impl::yards_in(w, 0, 0, w.map.width() - 1, w.map.height() - 1, true);
+    return before - w.map.objects.live_count();
+}
 void town_yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1) {
     towns_impl::yards_in(w, x0 - towns_impl::kYardReach, y0 - towns_impl::kYardReach, x1 + towns_impl::kYardReach, y1 + towns_impl::kYardReach, false);
 }
@@ -1393,7 +1495,7 @@ void towns_step(World& w) {
             if (done) tt.sites.erase(tt.sites.begin() + static_cast<std::ptrdiff_t>(i));
             else ++i;
             // The yards round it: the new building's (and the field hedges inside go), or the gap it leaves.
-            yards_in(w, was.x0 - kYardReach, was.y0 - kYardReach, was.x1 + kYardReach, was.y1 + kYardReach, was.stage == kSiteFrame);
+            yards_in(w, was.x0 - kYardReach, was.y0 - kYardReach, was.x1 + kYardReach, was.y1 + kYardReach, true);
             // What changed in the towns' pictures of their land.
             if (was.stage == kSiteScaffold) { // the old buildings came down (their tiles stay closed)
                 if (kept != nullptr) {
@@ -1479,7 +1581,7 @@ void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
         while (!w.towns.at(s).sites.empty()) {
             const Site was = w.towns.at(s).sites[0];
             if (advance_site(w, s, 0)) w.towns.at(s).sites.erase(w.towns.at(s).sites.begin());
-            yards_in(w, was.x0 - kYardReach, was.y0 - kYardReach, was.x1 + kYardReach, was.y1 + kYardReach, was.stage == kSiteFrame);
+            yards_in(w, was.x0 - kYardReach, was.y0 - kYardReach, was.x1 + kYardReach, was.y1 + kYardReach, true);
         }
         Town& t = w.towns.at(s);
         t.steps_left = 0;
@@ -1488,6 +1590,7 @@ void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
         t.cal_month = -1; // the new game begins its towns' months afresh ...
         t.trend_base = 0; // ... and its trend from here
     }
+    town_yards_settle(w); // the yards as the towns now stand, and the field boundaries inside them gone
     w.events.clear();
     w.tick = tick0;
     w.cal.num = 0;

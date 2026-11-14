@@ -429,8 +429,7 @@ WB_TEST(survivors_stand_to_2050) {
 }
 
 // Yards (Tile::yard, docs/core/api.md 17.5): the ground between a town's buildings, chosen from
-// the nearest building and its era; field hedges inside a block go when it is built; a map saved
-// and loaded again has the same yards.
+// the nearest building and its era; a map saved and loaded again has the same yards.
 WB_TEST(towns_have_yards_not_fields) {
     std::string text;
     if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
@@ -477,28 +476,7 @@ WB_TEST(towns_have_yards_not_fields) {
     WB_EXPECT(slab[kYardLawn] + point[kYardLawn] > 0 && slab[kYardParking] + point[kYardParking] > 0);
     WB_EXPECT((slab[kYardLawn] + point[kYardLawn] + slab[kYardParking] + point[kYardParking]) * 10 >=
               (slab[1] + slab[2] + slab[3] + slab[4] + point[1] + point[2] + point[3] + point[4]) * 8);
-    // No field hedge on a yard round anything built since 1950.
-    u32 hedges = 0;
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses) {
-            if (h.built < 1950) continue;
-            const i32 hx = m.tile_x(h.tile);
-            const i32 hy = m.tile_y(h.tile);
-            for (u32 i = 0; i < m.objects.slot_count(); ++i) {
-                if (!m.objects.alive_at(i)) continue;
-                const MapObject& o = m.objects.at(i);
-                const ObjectType& ot = content->objects[o.type];
-                if (ot.category != ObjCategory::Nature || (ot.flags & kObjEdge) == 0) continue;
-                const i32 ox = o.x_mm / kTileMm;
-                const i32 oy = o.y_mm / kTileMm;
-                if (abs_of(ox - hx) <= 3 && abs_of(oy - hy) <= 3 && m.tile(ox, oy).yard != kYardNone) ++hedges;
-            }
-            if (hedges > 0) break;
-        }
-        if (hedges > 0) break;
-    }
-    WB_EXPECT_EQ(hedges, 0);
+    // (Field boundaries inside yards: yards_are_clear_and_square.)
     // Saved and loaded again: the same yards.
     std::string saved;
     map_save_text(w, saved);
@@ -685,4 +663,96 @@ WB_TEST(late_eras_renew_the_town) {
     WB_EXPECT(mix.people[4] * 5 >= people);  // the Quiet's buildings: a fifth of the people at least
     WB_EXPECT(mix.people[2] * 2 <= people);  // the post-war estates are no longer half the town
     WB_EXPECT(mix.people[2] > 0);            // ... but some stand
+}
+
+// Yards in every county, whatever year it starts in (docs/core/api.md 17.5): no field hedge, field
+// wall or gate inside a lawn, paving or parking court (yard on both sides); and paving only as a
+// building's own rectangles, never stepping where it meets open land.
+WB_TEST(yards_are_clear_and_square) {
+    const ContentPtr content = wbt::game_content();
+    const auto check = [&](const World& w, const char* what) {
+        const Map& m = w.map;
+        const int stone = content->find_object("prop_village_wall_stone_8m");
+        const int gate = content->find_object("prop_village_gate");
+        const auto inside = [&](i32 x, i32 y) {
+            if (!m.has_tile(x, y)) return false;
+            const u8 yd = m.tile(x, y).yard;
+            return yd == kYardLawn || yd == kYardPaving || yd == kYardParking;
+        };
+        u32 fences = 0;
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i)) continue;
+            const MapObject& o = m.objects.at(i);
+            const ObjectType& ot = content->objects[o.type];
+            if ((ot.flags & kObjEdge) == 0 || !(ot.category == ObjCategory::Nature || o.type == stone || o.type == gate)) continue;
+            const i32 hx = std::min(o.x_mm / kTileMm, m.width() - 1);
+            const i32 hy = std::min(o.y_mm / kTileMm, m.height() - 1);
+            bool both = inside(hx, hy);
+            if (o.x_mm % kTileMm == 0) both = both && inside(hx - 1, hy);
+            if (o.y_mm % kTileMm == 0) both = both && inside(hx, hy - 1);
+            fences += both ? 1u : 0u;
+        }
+        // Paving patches: a rectangle each.
+        std::vector<char> seen(static_cast<std::size_t>(m.width()) * m.height(), 0);
+        u32 patches = 0;
+        u32 crooked = 0;
+        for (i32 y = 0; y < m.height(); ++y)
+            for (i32 x = 0; x < m.width(); ++x) {
+                const std::size_t i = static_cast<std::size_t>(y) * m.width() + x;
+                if (seen[i] || m.tile(x, y).yard != kYardPaving || m.tile(x, y).road != 0) continue;
+                i32 x0 = x, x1 = x, y0 = y, y1 = y;
+                u32 n = 0; // (its size)
+                std::vector<std::pair<i32, i32>> todo = {{x, y}};
+                seen[i] = 1;
+                while (!todo.empty()) {
+                    const auto [cx, cy] = todo.back();
+                    todo.pop_back();
+                    ++n;
+                    x0 = std::min(x0, cx), x1 = std::max(x1, cx), y0 = std::min(y0, cy), y1 = std::max(y1, cy);
+                    for (int e = 0; e < 4; ++e) {
+                        const i32 nx = cx + kEdgeDx[e];
+                        const i32 ny = cy + kEdgeDy[e];
+                        if (!m.has_tile(nx, ny)) continue;
+                        const std::size_t j = static_cast<std::size_t>(ny) * m.width() + nx;
+                        if (seen[j] || m.tile(nx, ny).yard != kYardPaving || m.tile(nx, ny).road != 0) continue;
+                        seen[j] = 1;
+                        todo.push_back({nx, ny});
+                    }
+                }
+                ++patches;
+                // Where it meets open land (no yard, no road, no building, no water) its outline does not
+                // step: corners with open land on both sides, at most a rectangle's four.
+                const auto open_land = [&](i32 xx, i32 yy) {
+                    if (!m.has_tile(xx, yy)) return false;
+                    const Tile& tt = m.tile(xx, yy);
+                    return tt.yard == kYardNone && tt.road == 0 && (tt.flags & kTileBlocked) == 0 && tt.ground != static_cast<u8>(Ground::Water);
+                };
+                u32 corners = 0;
+                for (i32 yy = y0; yy <= y1; ++yy)
+                    for (i32 xx = x0; xx <= x1; ++xx) {
+                        if (m.tile(xx, yy).yard != kYardPaving || m.tile(xx, yy).road != 0) continue;
+                        for (const auto [ex, ey] : {std::pair<int, int>{1, 1}, {1, -1}, {-1, 1}, {-1, -1}})
+                            if (open_land(xx + ex, yy) && open_land(xx, yy + ey)) ++corners;
+                    }
+                if (corners > 4) std::printf("    a stepped edge in the open: patch %d..%d x %d..%d, %u tiles, %u corners\n", x0, x1, y0, y1, n, corners);
+                crooked += corners > 4 ? 1u : 0u;
+            }
+        std::printf("  %s: field boundaries inside yards %u; paving patches %u, stepped in the open %u\n", what, fences, patches, crooked);
+        WB_EXPECT_EQ(fences, 0);
+        WB_EXPECT_EQ(crooked, 0);
+    };
+    std::string text;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text));
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    check(w, "4 km county, 1905");
+    advance_towns(w, 1965);
+    check(w, "started in 1965");
+    advance_towns(w, 2050);
+    check(w, "started in 2050");
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale_2050.wbmap").c_str(), text));
+    World late;
+    WB_EXPECT(map_load_text(late, content, text, &err));
+    check(late, "the county of 2050 as shipped");
 }

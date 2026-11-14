@@ -1408,17 +1408,31 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
 
   Every tile within 4 tiles of a town building takes the yard of the nearest one (ties: the one
   further south, then west). The kind follows the building, its era and the tile's side of it:
-  - a centre or station-quarter building: paving;
-  - the Quiet (2030 on): paving in front, lawn round it;
+  - paving only as a building's own rectangles:
+    - the forecourt of a centre, station-quarter, works or Quiet (2030 on) building: each column
+      straight out from its front to the street, paved where it reaches the street within 4 tiles,
+      so it is bounded by the building and the street and follows the street line;
+    - the yard behind a centre or works building: as wide as the building, as deep as its
+      shallowest free column (at most 2);
   - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats): parking courts beside a
     road, lawn elsewhere;
   - houses: back gardens behind, a lawn in front;
-  - survivors and buildings without a class: lawn.
+  - everything else round a centre, survivor or Quiet building: lawn.
+
+  No paving patch steps where it meets open land, and no big square of paving lies in the open:
+  test `yards_are_clear_and_square`.
 
   It is derived from the towns' buildings and roads alone. It is not saved or hashed, and is set
   again after a map or a snapshot loads. A yard means nothing under a road, track, a station, a
-  building site or trees: draw those. When a building is finished, the old field hedges on the
-  yards round it go. Read it from the snapshot's map tiles like the ground.
+  building site or trees: draw those. Read it from the snapshot's map tiles like the ground.
+- **Field boundaries inside yards** go: a hedge, a field wall or a gate with lawn, paving or a
+  parking court on both sides (a garden keeps its walls; the town's edge its hedge). This happens
+  wherever a town is made or grows:
+  - whenever growth updates a yard (a building finished, a site begun, a road opened);
+  - at the end of `advance_towns` (a county started in any year);
+  - in `town_yards_settle(world)`, which the county generator calls before it writes a map.
+
+  The test checks counties started in 1905, 1965 and 2050.
 - **Amenities and works.**
   - An amenity (`per <people>` in the registry: the cinema, the civic centre, the car park and the
     garages) is built at most once for every so many people in its town.

@@ -249,7 +249,7 @@ struct Router {
     // heading within 45 degrees of hb.
     bool route(i32 ax, i32 ay, int ha, i32 bx, i32 by, int hb, std::vector<PieceRef>& out) {
         out.clear();
-        const i32 margin = wide ? 2 * 80 : 2 * 48; // (room for big curves)
+        const i32 margin = wide ? 2 * 120 : 2 * 48; // (room for big curves)
         bx0 = max_of(0, min_of(ax, bx) - margin);
         by0 = max_of(0, min_of(ay, by) - margin);
         bw = min_of(2 * m.width() + 1, max_of(ax, bx) + margin + 1) - bx0;

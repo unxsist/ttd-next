@@ -24,13 +24,15 @@ at 14
 xkey W
 at 15
 xdrag map:972,664 map:1416,652 170
-# ---- north over the river (a bridge where the water is), and on to Long Lingholt ----
+# ---- north over the river (a bridge where the water is), and on to Long Lingholt, round the flour mill (193, 136) ----
 at 20.5
 xkey Q
 at 21.5
 xdrag map:1416,652 map:1420,968 170
 at 27.5
-xdrag map:1420,968 map:1688,1140 170
+xdrag map:1420,968 map:1484,1048 80
+at 30.5
+xdrag map:1484,1048 map:1688,1140 120
 at 33.5
 xkey Two
 at 34.5

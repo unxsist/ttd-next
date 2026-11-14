@@ -130,10 +130,13 @@ private:
 	int64 StepsDone = 0;
 	bool bBuilt = false;
 	// Drawing: stand-in boxes, two per vehicle (body and cab), one component for each kind's colour.
-	struct FDrawn { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; int32 Shown = 0; };
+	struct FDrawn { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; int32 Shown = 0; bool bStatic = false; };
+	// rail (the decades): parked cars (at the kerb and in the courts) stand still: their instances are written again only
+	// for a few frames after the set changes (new cars, a new court), not every frame with the moving ones.
+	int32 StaticDirtyFrames = 3;
 	TArray<FDrawn> Drawn;                     // per kind
 	// The art: a component per mesh and paint (a body's paint slot tinted), wheels per mesh.
 	TMap<FString, FDrawn> ArtDrawn;
-	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour);
+	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic = false);
 	FStats Stats;
 };

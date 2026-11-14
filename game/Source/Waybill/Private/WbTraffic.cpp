@@ -157,6 +157,7 @@ void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionR
 	Cars.Reset();
 	PopulatedFor = 0;
 	bBuilt = true;
+	StaticDirtyFrames = 3;
 	int32 Crossings = 0;
 	for (const FWbRoadTile& T : Net.Tiles()) { Crossings += T.bCrossing ? 1 : 0; }
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the road net (%s): %d road tiles, %d level crossings"), Net.IsFromCore() ? TEXT("the simulation's roads") : TEXT("the map's lanes"), Net.Tiles().Num(), Crossings);
@@ -210,6 +211,7 @@ void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFu
 		Car.Tile = T;
 	}
 	for (FTown& Town : Towns) { FindTownTiles(Town); }
+	StaticDirtyFrames = 3;   // rail (the decades): parked cars taken off with their street
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the roads changed: %d road tiles, %d vehicles kept, %d taken off, %.2f ms"),
 		Tiles.Num(), Cars.Num(), Dropped, (FPlatformTime::Seconds() - T0) * 1000.0);
 }
@@ -324,6 +326,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 	int32 Parked2 = 0;
 	for (const FCar& Car : Cars) { Parked2 += Car.bParked ? 1 : 0; }
 	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d vehicles in %d towns (%d moving, %d parked) of %d kinds of the years, %d of them kept from before"), Year, Cars.Num(), Towns.Num(), Cars.Num() - Parked2, Parked2, Choice.Num(), KeptCount);
+	StaticDirtyFrames = 3;   // the parked ones' instances again (their kerb places settle in the next steps)
 }
 
 void FWbTraffic::BuildCourts(const wb::Map& Map)
@@ -393,6 +396,7 @@ void FWbTraffic::BuildCourts(const wb::Map& Map)
 			}
 		}
 	}
+	StaticDirtyFrames = 3;
 	if (Year != CourtsLogged)
 	{
 		CourtsLogged = Year;
@@ -651,10 +655,11 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	Stats.Moving = Cars.Num() - Parked;
 }
 
-FWbTraffic::FDrawn& FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour)
+FWbTraffic::FDrawn& FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour, bool bStatic)
 {
-	const FString Key = PaintSlot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%d"), *Mesh.ToString(), Paint);
+	const FString Key = (bStatic ? TEXT("parked|") : TEXT("")) + (PaintSlot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%d"), *Mesh.ToString(), Paint));
 	FDrawn& D = ArtDrawn.FindOrAdd(Key);
+	D.bStatic = bStatic;
 	if (D.Component.IsValid() || !Owner) { return D; }
 	UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true);
 	if (!C) { return D; }
@@ -684,13 +689,16 @@ FWbTraffic::FDrawn& FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, int32 Pain
 void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 {
 	for (FDrawn& D : Drawn) { D.Xf.Reset(); }
-	for (TPair<FString, FDrawn>& A : ArtDrawn) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); }
+	const bool bStaticToo = StaticDirtyFrames > 0;   // rail (the decades): the parked cars' instances too, this frame
+	StaticDirtyFrames = FMath::Max(StaticDirtyFrames - 1, 0);
+	for (TPair<FString, FDrawn>& A : ArtDrawn) { if (!A.Value.bStatic || bStaticToo) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); } }
 	const FVector Origin = WbRail::Origin();
 	const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
 	for (const TArray<FCar>* List : { &Cars, &CourtCars })   // rail (the decades): the streets' vehicles, then the courts' cars
 	for (const FCar& Car : *List)
 	{
 		const FKind& Kind = Kinds[Car.Kind];
+		if (Car.bParked && Kind.bArt && !bStaticToo) { continue; }   // its instances stand as they were written
 		const FVector2D P = FMath::Lerp(Car.WasPos, Car.Pos, Alpha);
 		FVector2D D = (Car.WasDir * (1.0 - Alpha) + Car.Dir * Alpha).GetSafeNormal();
 		if (D.IsNearlyZero()) { D = Car.Dir; }
@@ -721,10 +729,10 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 					if (W.bSteer) { F = F.AboutZ(-double(Car.Steer)); }
 					// A left wheel is the right one turned about Z: its own X runs the other way, so it turns back.
 					F = W.bLeft ? F.AboutZ(UE_DOUBLE_PI).AboutX(-Rolled / W.Radius) : F.AboutX(Rolled / W.Radius);
-					Put(ArtBatch(W.Mesh, NAME_None, 0, FLinearColor::White), F.ToUE());
+					Put(ArtBatch(W.Mesh, NAME_None, 0, FLinearColor::White, Car.bParked), F.ToUE());
 				}
 			};
-			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour), Body.ToUE());
+			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour, Car.bParked), Body.ToUE());
 			PutWheels(Body, Kind.Wheels);
 			if (!Kind.Trailer.IsNone())
 			{
@@ -751,7 +759,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 				FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 				Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 				const int32 TPaint = Paint;
-				Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, TPaint, Colour), Trailer.ToUE());
+				Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, TPaint, Colour, Car.bParked), Trailer.ToUE());
 				PutWheels(Trailer, Kind.TrailerWheels);
 			}
 			continue;
@@ -773,7 +781,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	{
 		FDrawn& D = Pair.Value;
 		UInstancedStaticMeshComponent* C = D.Component.Get();
-		if (!C) { continue; }
+		if (!C || (D.bStatic && !bStaticToo)) { continue; }
 		if (C->GetInstanceCount() != D.Xf.Num())
 		{
 			C->ClearInstances();

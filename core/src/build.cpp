@@ -151,6 +151,8 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
     e.formation = formation;
     e.formation_level = static_cast<i8>(level);
     e.owner = company;
+    for (int p = 0; p < kPieceCount; ++p) // no signal stays on what has become a junction
+        if (surface_piece_in_conflict(after, static_cast<Piece>(p))) e.signals = static_cast<u16>(e.signals & ~(3u << (2 * p)));
     return index;
 }
 
@@ -418,6 +420,7 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         plan.cost -= salvage;
         plan.cost_track -= salvage;
         Tile& e = ov.edit(ti);
+        e.signals = static_cast<u16>(e.signals & ~(3u << (2 * signal_slot(static_cast<Layer>(in.layer), piece))));
         if (in.layer == kLayerSurface) {
             e.track = static_cast<u8>(e.track & ~piece_bit(piece));
             if (e.track == 0) {
@@ -431,6 +434,80 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
             e.tunnel = kAxisNone;
         }
         if (e.track == 0 && e.bridge == kAxisNone && e.tunnel == kAxisNone) e.owner = 0xFF;
+    }
+}
+
+// ---- Signals -----------------------------------------------------------------
+
+void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
+    const Map& m = w.map;
+    std::vector<SignalItem> items;
+    signal_items_of(c, items);
+    if (items.size() > 4096) {
+        problem(plan, Err::TooMany, -1, -1, -1);
+        return;
+    }
+    for (const SignalItem& in : items) {
+        PlanItem it;
+        it.what = PlanWhat::Signal;
+        it.x = in.x;
+        it.y = in.y;
+        it.layer = in.layer;
+        it.piece = in.piece;
+        it.signal = in.directions;
+        const i32 index = static_cast<i32>(plan.items.size());
+        plan.items.push_back(it);
+        if (!m.has_tile(in.x, in.y) || in.piece >= kPieceCount || in.layer > kLayerTunnel) {
+            problem(plan, m.has_tile(in.x, in.y) ? Err::BadArgument : Err::OutOfMap, in.x, in.y, index);
+            continue;
+        }
+        const u32 ti = m.tile_index(in.x, in.y);
+        const Tile& t = ov.get(ti);
+        const Layer layer = static_cast<Layer>(in.layer);
+        const Piece piece = static_cast<Piece>(in.piece);
+        const PieceRef ref = make_ref(ti, layer, piece, 0);
+        plan.items.back().level = layer == kLayerSurface ? t.formation_level : (layer == kLayerBridge ? t.bridge_level : t.tunnel_level);
+        if (!piece_present(m, ref)) {
+            problem(plan, Err::NothingThere, in.x, in.y, index);
+            continue;
+        }
+        if (t.owner != c.company) {
+            problem(plan, Err::NotOwner, in.x, in.y, index);
+            continue;
+        }
+        const int slot = signal_slot(layer, piece);
+        const u8 have = static_cast<u8>((t.signals >> (2 * slot)) & 3u);
+        const u8 want = static_cast<u8>(in.directions & 3u);
+        if (have == want) {
+            plan.items.back().action = PlanAction::Keep;
+            continue;
+        }
+        if (want != 0 && layer == kLayerSurface && surface_piece_in_conflict(t.track, piece)) {
+            problem(plan, Err::SignalOnJunction, in.x, in.y, index);
+            continue;
+        }
+        // A piece signalled one way cannot be run the other way: not under a train that is doing so.
+        if (want == 1 || want == 2) {
+            const u32 holder = w.res.holder(ref);
+            const int dir = holder != kNoId ? train_claim_direction(w, holder, ref) : -1;
+            if (dir >= 0 && dir != (want == 1 ? 0 : 1)) {
+                problem(plan, Err::TrainInTheWay, in.x, in.y, index);
+                continue;
+            }
+        }
+        i64 cost = 0;
+        for (int d = 0; d < 2; ++d) {
+            const bool was = (have & (1u << d)) != 0;
+            const bool will = (want & (1u << d)) != 0;
+            if (will && !was) cost += kPriceSignal;
+            if (was && !will) cost -= kPriceSignal * kSalvagePercent / 100;
+        }
+        plan.items.back().action = want == 0 ? PlanAction::Remove : PlanAction::Build;
+        plan.items.back().cost = static_cast<i32>(cost);
+        plan.cost += cost;
+        plan.cost_track += cost;
+        Tile& e = ov.edit(ti);
+        e.signals = static_cast<u16>((e.signals & ~(3u << (2 * slot))) | (static_cast<u32>(want) << (2 * slot)));
     }
 }
 
@@ -669,6 +746,7 @@ bool build_handles(CmdType t) {
     case CmdType::BuildDepot:
     case CmdType::RemoveDepot:
     case CmdType::CreateTown:
+    case CmdType::SetSignals:
     case CmdType::SetRules: return true;
     default: break;
     }
@@ -697,6 +775,15 @@ Plan build_command(World& w, const Command& c, bool exec) {
     case CmdType::LiftTrack: {
         plan_lift_track(w, c, plan, ov);
         plan.available = w.companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : w.companies[c.company].money;
+        if (exec && plan.ok() && !ov.changed.empty()) {
+            apply_overlay(w, ov, false);
+            book_construction(w, c.company, plan.cost);
+        }
+        break;
+    }
+    case CmdType::SetSignals: {
+        plan_signals(w, c, plan, ov);
+        finish_money(w, c, plan);
         if (exec && plan.ok() && !ov.changed.empty()) {
             apply_overlay(w, ov, false);
             book_construction(w, c.company, plan.cost);

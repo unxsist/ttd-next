@@ -60,7 +60,10 @@ enum class CmdType : u8 {
                          // way is clear. Result id = train.
     SetRules = 36,       // a0 signalling: 0 = trains keep apart by braking distance (the M1 diorama),
                          // 1 = the track between stopping places is one block (new games). (Map making.)
-    Count = 37
+    SetSignals = 37,     // ext: 3 numbers per piece: x, y, layer | piece << 4 | directions << 8, where
+                         // directions is what the piece shall have afterwards: bit 0 a signal for
+                         // direction 0 (A to B), bit 1 for direction 1; 0 removes them. See SignalItem.
+    Count = 38
 };
 
 struct Command {
@@ -70,6 +73,15 @@ struct Command {
     i32 a[6] = {0, 0, 0, 0, 0, 0};
     char text[32] = {}; // zero-terminated, only used by SetName and CreateTown
     std::vector<i32> ext; // a list, for the commands that say so
+};
+
+// One piece of a SetSignals command: the signals the piece shall have afterwards.
+struct SignalItem {
+    i32 x = 0;
+    i32 y = 0;
+    u8 layer = 0;      // Layer
+    u8 piece = 0;      // Piece
+    u8 directions = 0; // bit 0: a signal facing trains that run A to B; bit 1: B to A; 0: none
 };
 
 // One piece of a LayTrack or LiftTrack command.
@@ -122,6 +134,7 @@ enum class Err : u16 {
     NoPower,           // the consist has no engine
     NotConnected,      // no track leads there
     LineIncomplete,    // a line needs two stops
+    SignalOnJunction,  // no signal stands on a piece of a turnout or a crossing
     NotImplemented,
     Count
 };
@@ -211,10 +224,24 @@ inline Command line_set_consist(u32 line, const std::vector<i32>& vehicle_types)
 }
 inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, static_cast<i32>(line), static_cast<i32>(depot)); }
 inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
+Command set_signals(const std::vector<SignalItem>& items);
+// One piece: directions 1 = a signal for trains running A to B (south to north, west to east, ...),
+// 2 = B to A, 3 = both (a two-way pair), 0 = none.
+inline Command place_signal(i32 x, i32 y, int layer, int piece, int directions) {
+    SignalItem it;
+    it.x = x;
+    it.y = y;
+    it.layer = static_cast<u8>(layer);
+    it.piece = static_cast<u8>(piece);
+    it.directions = static_cast<u8>(directions);
+    return set_signals({it});
+}
+inline Command remove_signal(i32 x, i32 y, int layer, int piece) { return place_signal(x, y, layer, piece, 0); }
 
 } // namespace cmd
 
 // The pieces listed in a LayTrack or LiftTrack command.
 void track_items_of(const Command& c, std::vector<TrackItem>& out);
+void signal_items_of(const Command& c, std::vector<SignalItem>& out);
 
 } // namespace wb

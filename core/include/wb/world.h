@@ -164,7 +164,9 @@ enum class WaitReason : u8 {
     NoLine = 4,         // it has no line, or the line has fewer than two stops
     Turning = 5,        // changing direction
     NoPower = 6,        // it has no engine
-    NoPlatform = 7,     // in its depot: the line's stations have no platform to spare for one more train
+    NoPlatform = 7,     // every platform it could use at its next station is taken
+    HeadOn = 8,         // holding back to let a train through the single track ahead (blocked_by)
+    Deadlocked = 9,     // it and the trains in its way are all waiting for each other (blocked_by is the next of them)
 };
 
 // What a train carries: part of a vehicle's load, with where and when it boarded.
@@ -234,7 +236,10 @@ struct Train {
     bool at_stop = false;       // it stands at a platform of last_station
     bool auto_dwell = false;    // ... and leaves when loading is done (the stop has no booked time)
     bool turned = false;        // it has changed direction at this stand (it does so once)
-    bool claimed = false;       // station blocks: it holds the track all the way to its next platform
+    bool claimed = false;       // it holds track ahead of it up to a signal or its platform
+    bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
+    u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
+    PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
     MoneyPair month;            // this economy month: earned, and cost to run
     MoneyPair last_month;
     i64 income_total = 0;
@@ -277,6 +282,8 @@ enum class EventType : u8 {
     TrainLost = 10,       // a train id: no track leads to its next stop (b = the stop's station id)
     TrainTurned = 11,     // a train id, b station id, c 0 = reversed, 1 = the engine ran round
     MonthClosed = 12,     // a company, b the economy month that ended, value = its result (income minus expenses)
+    Deadlock = 13,        // trains wait for each other in a ring: a, b, c, d = up to four of them (kNoId when
+                          // fewer), value = how many there are. Reported once per ring.
 };
 
 struct Event {

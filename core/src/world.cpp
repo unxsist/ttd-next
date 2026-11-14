@@ -1,8 +1,10 @@
 #include "wb/world.h"
 
+#include <algorithm>
 #include <utility>
 
 #include "sim_internal.h"
+#include "wb/balance.h"
 #include "wb/text.h"
 
 namespace wb {
@@ -191,8 +193,22 @@ void World::step() {
     }
     economy_step(*this);
     const u32 n = trains.slot_count();
-    for (u32 i = 0; i < n; ++i)
-        if (trains.alive_at(i)) train_step(*this, i);
+    if (signalling == 0) {
+        for (u32 i = 0; i < n; ++i)
+            if (trains.alive_at(i)) train_step(*this, i);
+    } else {
+        // Trains that have waited longest for track go first, so that none is passed over for ever.
+        std::vector<u64> order;
+        order.reserve(n);
+        for (u32 i = 0; i < n; ++i)
+            if (trains.alive_at(i)) order.push_back((static_cast<u64>(trains.at(i).need_since) << 32) | i);
+        std::sort(order.begin(), order.end());
+        for (const u64 key : order) {
+            const u32 i = static_cast<u32>(key & 0xFFFFFFFFu);
+            if (trains.alive_at(i)) train_step(*this, i);
+        }
+        if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
+    }
     if (!cal.frozen) {
         if (++cal.num >= cal.den) {
             cal.num = 0;
@@ -447,10 +463,12 @@ void save_train(Writer& w, const Train& t) {
     w.put_u32(t.turn_left);
     w.put_u32(t.stood);
     w.put_u8(static_cast<u8>((t.loaded_last_step ? 1 : 0) | (t.emerging ? 2 : 0) | (t.at_stop ? 4 : 0) | (t.auto_dwell ? 8 : 0) |
-                             (t.turned ? 16 : 0) | (t.claimed ? 32 : 0)));
+                             (t.turned ? 16 : 0) | (t.claimed ? 32 : 0) | (t.deadlocked ? 64 : 0)));
     save_pair(w, t.month);
     save_pair(w, t.last_month);
     w.put_i64(t.income_total);
+    w.put_u32(t.need_since);
+    w.put_u32(t.wait_ref);
 }
 
 void load_train(Reader& r, Train& t) {
@@ -509,9 +527,12 @@ void load_train(Reader& r, Train& t) {
     t.auto_dwell = (bits & 8) != 0;
     t.turned = (bits & 16) != 0;
     t.claimed = (bits & 32) != 0;
+    t.deadlocked = (bits & 64) != 0;
     load_pair(r, t.month);
     load_pair(r, t.last_month);
     t.income_total = r.get_i64();
+    t.need_since = r.get_u32();
+    t.wait_ref = r.get_u32();
     if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);
     // Reject states that would index outside the path.
     const u32 n = static_cast<u32>(t.path.size());

@@ -59,6 +59,24 @@ constexpr Edge ref_exit_edge(PieceRef r) { return ref_dir(r) != 0 ? kPieceEndA[r
 constexpr u32 ref_heading(PieceRef r) { return kPieceHeading[ref_piece(r)][ref_dir(r)]; }
 constexpr i32 ref_base_len(PieceRef r) { return kPieceLenMm[ref_piece(r)]; }
 
+// ---- Signals -------------------------------------------------------------------
+// A signal belongs to a directed piece: it stands at the piece's exit node and faces trains
+// travelling in that direction. A piece with a signal for one direction only is one-way.
+constexpr int signal_slot(Layer layer, Piece piece) { return layer == kLayerSurface ? piece : (layer == kLayerBridge ? 6 : 7); }
+constexpr u16 signal_bit(Layer layer, Piece piece, u32 dir) { return static_cast<u16>(1u << (signal_slot(layer, piece) * 2 + static_cast<int>(dir & 1u))); }
+constexpr u16 signal_bit(PieceRef r) { return signal_bit(ref_layer(r), ref_piece(r), ref_dir(r)); }
+// Two surface pieces of one tile exclude each other unless they are the two diagonals that never touch.
+constexpr bool pieces_conflict(Piece a, Piece b) {
+    return a != b && !((a == kPieceNE && b == kPieceSW) || (a == kPieceSW && b == kPieceNE) || (a == kPieceSE && b == kPieceNW) || (a == kPieceNW && b == kPieceSE));
+}
+// A conflict piece: part of a turnout or a crossing. No signal stands on one, and no train
+// may be made to wait on one.
+constexpr bool surface_piece_in_conflict(u8 track_mask, Piece p) {
+    for (int q = 0; q < kPieceCount; ++q)
+        if ((track_mask & (1u << q)) != 0 && pieces_conflict(p, static_cast<Piece>(q))) return true;
+    return false;
+}
+
 // 0 straight on, +1 a 45 degree turn to the right, -1 to the left, 2 not connectable.
 constexpr int heading_turn(u32 from, u32 to) {
     const u32 d = (to - from) & 7u;
@@ -74,6 +92,9 @@ struct RefList {
 };
 
 bool piece_present(const Map& map, PieceRef r);
+bool piece_has_signal(const Map& map, PieceRef r);    // a signal faces trains travelling along r
+bool piece_one_way_against(const Map& map, PieceRef r); // r's piece is signalled for the other direction only
+bool piece_in_conflict(const Map& map, PieceRef r);   // it shares its tile with a piece it crosses or joins
 // Level of the track node where the piece meets edge e of its tile.
 i32 ref_node_level(const Map& map, PieceRef r, Edge e);
 inline i32 ref_entry_level(const Map& map, PieceRef r) { return ref_node_level(map, r, ref_entry_edge(r)); }

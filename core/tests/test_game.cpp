@@ -43,16 +43,18 @@ void add_town(World& w, const char* name, i32 cx, i32 cy) {
 
 // 96 x 48 tiles of plain at level 4, a river 5 tiles wide running north to south through the
 // middle (water at level 3 over a bed at level 2), a town on either side.
-void make_map(World& w, ContentPtr content) {
+void make_map(World& w, ContentPtr content, bool river = true) {
     w.init(content, 96, 48, kLand, 7);
     w.companies[0].active = true;
     w.companies[0].name = "Test Railway";
     w.companies[0].money = kStart;
-    for (i32 y = 0; y <= 48; ++y)
-        for (i32 x = 47; x <= 50; ++x) w.map.set_corner(x, y, 2);
-    WB_EXPECT(w.map.heights_valid());
     w.companies[0].unlimited = true; // the land is not the company's doing
-    WB_MUST(w, cmd::set_water(46, 0, 50, 47, 3));
+    if (river) {
+        for (i32 y = 0; y <= 48; ++y)
+            for (i32 x = 47; x <= 50; ++x) w.map.set_corner(x, y, 2);
+        WB_EXPECT(w.map.heights_valid());
+        WB_MUST(w, cmd::set_water(46, 0, 50, 47, 3));
+    }
     add_town(w, "Westbank", 20, kRow);
     add_town(w, "Eastbank", 76, kRow);
     WB_MUST(w, cmd::set_rules(1));
@@ -426,66 +428,261 @@ WB_TEST(recorded_game_replays_from_its_text) {
     WB_EXPECT(again.hash() == w.hash());
 }
 
-WB_TEST(second_train_waits_for_the_block) {
+// ---- Path signals --------------------------------------------------------------
+
+namespace {
+
+const i32 kRowHx = 2 * kRow + 1; // hy of the nodes on the west and east edges of the railway's row
+
+// Track between two nodes, by the tool, which must find nothing wrong.
+void lay(World& w, const ContentPtr& content, tool::Node a, tool::Node b) {
+    tool::DragOptions opt;
+    const Command c = tool::drag_track(w.map, *content, a, b, opt);
+    const Plan plan = w.plan(c);
+    if (!plan.ok()) std::printf("  lay %d,%d -> %d,%d: %s at %d,%d\n", a.hx, a.hy, b.hx, b.hy, err_text(plan.first_error()), plan.problems[0].x, plan.problems[0].y);
+    WB_EXPECT(plan.ok() && !plan.items.empty());
+    w.execute(c);
+}
+
+struct Watch {
+    int deadlocks = 0;
+    int held_at_signal = 0;   // ticks some train stood at a signal waiting for track
+    int reasons[16] = {};
+};
+
+// Runs the world and checks at every tick that no two trains hold the same track.
+void run_watched(World& w, u32 ticks, Watch& watch) {
+    for (u32 i = 0; i < ticks; ++i) {
+        w.step();
+        for (u32 k = 0; k < w.trains.slot_count(); ++k) {
+            if (!w.trains.alive_at(k)) continue;
+            const Train& t = w.trains.at(k);
+            if (t.state == TrainState::InDepot || t.state == TrainState::Limbo) continue;
+            for (u32 j = t.tail_idx; j <= t.res_idx && j < t.path.size(); ++j) WB_EXPECT(w.res.blocker(t.path[j].ref) == k);
+            if (t.state == TrainState::Blocked && !t.at_stop) {
+                ++watch.held_at_signal;
+                ++watch.reasons[static_cast<int>(t.reason) & 15];
+            }
+        }
+    }
+    for (const Event& e : w.events) watch.deadlocks += e.type == EventType::Deadlock ? 1 : 0;
+}
+
+u32 make_line(World& w, const ContentPtr& content, const char* name, u32 a, u32 b) {
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::set_name(2, line, name));
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    std::vector<i32> consist;
+    for (const char* id : {"loco_tank_a", "coach_a", "coach_a", "coach_brake_a"}) consist.push_back(content->find_vehicle(id));
+    WB_MUST(w, cmd::line_set_consist(line, consist));
+    return line;
+}
+
+} // namespace
+
+WB_TEST(signals_are_placed_by_plan_and_make_track_one_way) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    lay(w, content, tool::Node{60, 21}, tool::Node{100, 21});     // tiles 30..49 of row 10
+    lay(w, content, tool::Node{80, 21}, tool::Node{83, 24});      // a turnout off tile 40
+    const i64 money = w.companies[0].money;
+    // One signal: ¤60, shown in the plan; the piece is then one-way.
+    const Command one = cmd::place_signal(35, 10, kLayerSurface, kPieceEW, 1);
+    Plan plan = w.plan(one);
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, balance::kPriceSignal);
+    WB_EXPECT(plan.items.size() == 1 && plan.items[0].what == PlanWhat::Signal && plan.items[0].signal == 1);
+    WB_MUST(w, one);
+    WB_EXPECT_EQ(w.companies[0].money, money - 60);
+    const PieceRef east = make_ref(w.map.tile_index(35, 10), kLayerSurface, kPieceEW, 0);
+    WB_EXPECT(piece_has_signal(w.map, east) && !piece_has_signal(w.map, ref_reverse(east)));
+    WB_EXPECT(piece_one_way_against(w.map, ref_reverse(east)));
+    RefList next;
+    successors(w.map, make_ref(w.map.tile_index(36, 10), kLayerSurface, kPieceEW, 1), next); // running west towards it
+    WB_EXPECT_EQ(next.n, 0);
+    next = RefList();
+    successors(w.map, make_ref(w.map.tile_index(34, 10), kLayerSurface, kPieceEW, 0), next); // running east
+    WB_EXPECT_EQ(next.n, 1);
+    // A pair: the second costs another 60 and the track is open both ways again.
+    WB_EXPECT_EQ(w.plan(cmd::place_signal(35, 10, kLayerSurface, kPieceEW, 3)).cost, balance::kPriceSignal);
+    WB_MUST(w, cmd::place_signal(35, 10, kLayerSurface, kPieceEW, 3));
+    WB_EXPECT(!piece_one_way_against(w.map, ref_reverse(east)));
+    // Not on a junction, not where there is no track.
+    WB_EXPECT(w.plan(cmd::place_signal(40, 10, kLayerSurface, kPieceEW, 1)).first_error() == Err::SignalOnJunction);
+    WB_EXPECT(w.plan(cmd::place_signal(35, 12, kLayerSurface, kPieceEW, 1)).first_error() == Err::NothingThere);
+    // Standing room: back to the turnout at tile 40 from a signal on tile 45, five tiles.
+    const PieceRef at45 = make_ref(w.map.tile_index(45, 10), kLayerSurface, kPieceEW, 0);
+    WB_EXPECT_EQ(tool::standing_room_mm(w.map, at45), 5 * kTileMm);
+    // Signals along a drag: every sixth tile, facing the drag, the junction skipped.
+    const Command along = tool::signals_along(w.map, tool::Node{60, 21}, tool::Node{100, 21}, 6, false);
+    plan = w.plan(along);
+    WB_EXPECT(plan.ok());
+    int fresh = 0;
+    for (const PlanItem& it : plan.items) {
+        WB_EXPECT(it.what == PlanWhat::Signal && it.signal == 1 && it.x != 40);
+        fresh += it.action == PlanAction::Build ? 1 : 0;
+    }
+    WB_EXPECT_EQ(fresh, 3);
+    WB_MUST(w, along);
+    // A map with signals writes them and reads them back.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find("signal 35 10 surface ew fwd") != std::string::npos);
+    World again;
+    std::string err;
+    WB_EXPECT(map_load_text(again, content, text, &err));
+    WB_EXPECT_EQ(again.map.tile(35, 10).signals, w.map.tile(35, 10).signals);
+    // Building a turnout onto a signalled piece takes the signal away; lifting the piece too.
+    lay(w, content, tool::Node{70, 21}, tool::Node{73, 24});
+    WB_EXPECT_EQ(w.map.tile(35, 10).signals, 0);
+    // Removing gives a fifth back.
+    const i32 sx = plan.items[1].x; // (the first stood on tile 35, which is now a turnout)
+    WB_EXPECT_EQ(w.plan(cmd::remove_signal(sx, 10, kLayerSurface, kPieceEW)).cost, -balance::kPriceSignal * balance::kSalvagePercent / 100);
+}
+
+// A single line with a passing loop in the middle: two trains, one each way round.
+WB_TEST(two_trains_pass_at_a_loop) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    const u32 west = WB_MUST(w, tool::platform(w.map, 18, kRow, kAxisEW, 8)).id;
+    const u32 east = WB_MUST(w, tool::platform(w.map, 72, kRow, kAxisEW, 8)).id;
+    lay(w, content, tool::Node{52, kRowHx}, tool::Node{144, kRowHx});              // the line, tiles 26..71
+    lay(w, content, tool::Node{78, kRowHx}, tool::Node{80, kRowHx + 2});           // the loop leaves at tile 39,
+    lay(w, content, tool::Node{80, kRowHx + 2}, tool::Node{114, kRowHx + 2});      // runs along the next row, tiles 40..56,
+    lay(w, content, tool::Node{114, kRowHx + 2}, tool::Node{116, kRowHx});         // and comes back at tile 57
+    // Eastbound keeps to the line, westbound to the loop: one signal at the leaving end of each.
+    WB_MUST(w, cmd::place_signal(56, kRow, kLayerSurface, kPieceEW, 1));
+    WB_MUST(w, cmd::place_signal(40, kRow + 1, kLayerSurface, kPieceEW, 2));
+    const u32 depot = WB_MUST(w, tool::depot(w.map, 30, kRow + 1, kEdgeS)).id;
+    lay(w, content, tool::Node{61, 2 * kRow + 2}, tool::Node{62, kRowHx});
+    const u32 line = make_line(w, content, "Shuttle", west, east);
+    const u32 a = WB_MUST(w, cmd::buy_train(line, depot)).id;
+    const u32 b = WB_MUST(w, cmd::buy_train(line, depot)).id;
+    Watch watch;
+    run_watched(w, 15 * 60 * kTicksPerSecond, watch);
+    const Train& ta = *w.trains.get(a);
+    const Train& tb = *w.trains.get(b);
+    std::printf("  loop: ran %lld m and %lld m, earned %lld and %lld, %d ticks held at a signal, %d deadlocks\n", static_cast<long long>(ta.odometer_mm / 1000),
+                static_cast<long long>(tb.odometer_mm / 1000), static_cast<long long>(ta.income_total), static_cast<long long>(tb.income_total), watch.held_at_signal, watch.deadlocks);
+    WB_EXPECT_EQ(watch.deadlocks, 0);
+    WB_EXPECT(watch.held_at_signal > 0); // one of them did wait in the loop for the other
+    WB_EXPECT(ta.odometer_mm > 2500000 && tb.odometer_mm > 2500000);
+    WB_EXPECT(ta.income_total > 0 && tb.income_total > 0);
+    WB_EXPECT(!ta.deadlocked && !tb.deadlocked);
+}
+
+// Double track from a terminus to a terminus, a branch off it to a third, signals along it,
+// two lines with two trains each.
+WB_TEST(four_trains_on_a_junction) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::create_town(56, 38, "Northby"));
+    const int house = content->find_object("house_terrace_a");
+    for (i32 y = 30; y <= 44; y += 2)
+        for (i32 x = 50; x <= 60; x += 2) WB_MUST(w, cmd::place_object(house, x * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, x + y));
+    w.companies[0].unlimited = false;
+    const i32 n = kRowHx + 2; // the northern (westbound) track's nodes
+    // Westbank and Eastbank: two platforms each, eastbound on the south track, westbound on the north.
+    const u32 west = WB_MUST(w, tool::platform(w.map, 18, kRow, kAxisEW, 8)).id;
+    WB_MUST(w, tool::platform(w.map, 18, kRow + 1, kAxisEW, 8, west));
+    const u32 east = WB_MUST(w, tool::platform(w.map, 72, kRow, kAxisEW, 8)).id;
+    WB_MUST(w, tool::platform(w.map, 72, kRow + 1, kAxisEW, 8, east));
+    lay(w, content, tool::Node{52, kRowHx}, tool::Node{144, kRowHx});
+    lay(w, content, tool::Node{52, n}, tool::Node{144, n});
+    lay(w, content, tool::Node{56, n}, tool::Node{54, kRowHx});      // Westbank: in from the north track to the south platform
+    lay(w, content, tool::Node{56, n}, tool::Node{58, kRowHx});      // ... and out of the north platform to the south track
+    lay(w, content, tool::Node{140, kRowHx}, tool::Node{138, n});    // Eastbank: out of the south platform to the north track
+    lay(w, content, tool::Node{140, kRowHx}, tool::Node{142, n});    // ... and in from the south track to the north platform
+    // The branch north from tile 46, to Northby's two platforms.
+    lay(w, content, tool::Node{93, 2 * kRow + 4}, tool::Node{93, 2 * kRow + 12});   // tiles 46, rows 26..29
+    lay(w, content, tool::Node{94, n}, tool::Node{93, 2 * kRow + 4});              // westbound trains turn north
+    lay(w, content, tool::Node{93, 2 * kRow + 4}, tool::Node{94, kRowHx});         // southbound trains cross and join the eastbound track
+    const u32 north = WB_MUST(w, tool::platform(w.map, 46, kRow + 6, kAxisNS, 8)).id;
+    lay(w, content, tool::Node{93, 2 * kRow + 10}, tool::Node{95, 2 * kRow + 12});
+    WB_MUST(w, tool::platform(w.map, 47, kRow + 6, kAxisNS, 8, north));
+    // Signals: one before and one after the junction on each running line.
+    for (const i32 x : {42, 56}) WB_MUST(w, cmd::place_signal(x, kRow, kLayerSurface, kPieceEW, 1));
+    for (const i32 x : {59, 36}) WB_MUST(w, cmd::place_signal(x, kRow + 1, kLayerSurface, kPieceEW, 2));
+    const u32 depot = WB_MUST(w, tool::depot(w.map, 32, kRow - 1, kEdgeN)).id;
+    lay(w, content, tool::Node{65, 2 * kRow}, tool::Node{66, kRowHx});
+    const u32 main_line = make_line(w, content, "Main", west, east);
+    const u32 branch = make_line(w, content, "Branch", north, east);
+    u32 trains[4];
+    trains[0] = WB_MUST(w, cmd::buy_train(main_line, depot)).id;
+    trains[1] = WB_MUST(w, cmd::buy_train(branch, depot)).id;
+    trains[2] = WB_MUST(w, cmd::buy_train(main_line, depot)).id;
+    trains[3] = WB_MUST(w, cmd::buy_train(branch, depot)).id;
+    Watch watch;
+    run_watched(w, 20 * 60 * kTicksPerSecond, watch);
+    int calls[3] = {0, 0, 0};
+    for (const Event& e : w.events)
+        if (e.type == EventType::TrainArrived) calls[e.b == west ? 0 : (e.b == east ? 1 : 2)]++;
+    std::printf("  junction: calls west %d east %d north %d; %d ticks held at signals (occupied %d, platform %d, head-on %d); %d deadlocks\n", calls[0], calls[1], calls[2],
+                watch.held_at_signal, watch.reasons[2], watch.reasons[7], watch.reasons[8], watch.deadlocks);
+    WB_EXPECT_EQ(watch.deadlocks, 0);
+    WB_EXPECT(calls[0] >= 6 && calls[1] >= 12 && calls[2] >= 6);
+    for (const u32 id : trains) {
+        const Train& t = *w.trains.get(id);
+        std::printf("  junction: train %u ran %lld m, earned %lld\n", pool_index(id), static_cast<long long>(t.odometer_mm / 1000), static_cast<long long>(t.income_total));
+        WB_EXPECT(t.odometer_mm > 3000000);
+        WB_EXPECT(t.income_total > 0);
+        WB_EXPECT(!t.deadlocked);
+        WB_EXPECT(t.need_since == 0xFFFFFFFFu || w.tick - t.need_since < 120 * kTicksPerSecond); // nobody is left waiting for minutes
+    }
+    // What the screen draws: each train's held track, and the signals standing at clear.
+    Sim sim(content);
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    std::string err;
+    WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+    bool saw_clear = false;
+    for (int i = 0; i < 600 && !saw_clear; ++i) {
+        sim.step(1);
+        const std::shared_ptr<const Snapshot> s = sim.snapshot();
+        for (const PieceRef r : s->clear_signals) saw_clear = saw_clear || piece_has_signal(s->map->map, r);
+        for (const present::TrainView& tv : s->trains) WB_EXPECT(tv.path.empty() || (tv.held_idx >= tv.head_idx && tv.held_idx < tv.path.size()));
+    }
+    WB_EXPECT(saw_clear);
+}
+
+// Two trains on a single line with one platform at each end can only end up face to face.
+// That is said, on each train, and reported once; it is not a silent freeze.
+WB_TEST(a_deadlock_is_reported) {
     const ContentPtr content = wbt::game_content();
     Game g;
     play(g, content);
     World& w = g.w;
     const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
-    // One platform at each end: a second train out on the line would leave both standing
-    // face to face for good. It stays in the depot and says why.
-    for (int i = 0; i < 90 * kTicksPerSecond; ++i) w.step();
-    WB_EXPECT(w.trains.get(second)->state == TrainState::InDepot);
-    WB_EXPECT(w.trains.get(second)->reason == WaitReason::NoPlatform);
-    WB_EXPECT(w.trains.get(g.train)->odometer_mm > 0);
-
-    // A second platform at Eastbank, reached by a turnout off the line. (Lay it while no train is on that track.)
-    tool::DragOptions opt;
-    bool laid = false;
-    for (int i = 0; i < 200 * kTicksPerSecond && !laid; ++i) {
-        const Command link = tool::drag_track(w.map, *content, tool::Node{140, 2 * kRow + 1}, tool::Node{144, 2 * kRow + 3}, opt);
-        if (w.plan(link).ok()) {
-            WB_MUST(w, link);
-            WB_MUST(w, tool::platform(w.map, 72, kRow + 1, kAxisEW, 8, g.east));
-            laid = true;
-        }
-        w.step();
-    }
-    WB_EXPECT(laid);
-    std::vector<PlatformRun> runs;
-    w.station_runs(*w.stations.get(g.east), runs);
-    WB_EXPECT_EQ(runs.size(), 2);
-
-    // Now it comes out, but only when the first train is out of its way; and from then on
-    // each waits for the other at a platform, never out on the line.
-    bool waited_in_depot = false;
-    bool waited_at_platform = false;
-    for (u32 i = 0; i < 8 * 60 * kTicksPerSecond; ++i) {
-        w.step();
-        const Train& a = *w.trains.get(g.train);
-        const Train& b = *w.trains.get(second);
-        if (b.state == TrainState::InDepot && b.reason == WaitReason::TrackOccupied && b.blocked_by == g.train) waited_in_depot = true;
-        for (const Train* t : {&a, &b}) {
-            if (t->state == TrainState::InDepot) continue;
-            if (t->reason == WaitReason::TrackOccupied) {
-                WB_EXPECT(t->at_stop && t->speed_q == 0); // it waits where passengers can still board
-                WB_EXPECT(t->blocked_by == (t == &a ? second : g.train));
-                waited_at_platform = true;
-            }
-            // A train only ever stands or moves on track it holds, and nobody else does.
-            for (u32 k = t->tail_idx; k <= t->head_idx; ++k) WB_EXPECT(w.res.blocker(t->path[k].ref) == pool_index(t == &a ? g.train : second));
-        }
-    }
+    Watch watch;
+    run_watched(w, 8 * 60 * kTicksPerSecond, watch);
     const Train& a = *w.trains.get(g.train);
     const Train& b = *w.trains.get(second);
-    WB_EXPECT(waited_in_depot);
-    WB_EXPECT(waited_at_platform);
-    WB_EXPECT(b.state != TrainState::InDepot);
-    // Neither is stuck: both went on running and earning to the end.
-    WB_EXPECT(a.income_total > 0 && b.income_total > 0);
-    WB_EXPECT(a.odometer_mm > 1500000 && b.odometer_mm > 1500000);
-    std::printf("  two trains: ran %lld m and %lld m, earned %lld and %lld\n", static_cast<long long>(a.odometer_mm / 1000), static_cast<long long>(b.odometer_mm / 1000),
-                static_cast<long long>(a.income_total), static_cast<long long>(b.income_total));
+    WB_EXPECT_EQ(watch.deadlocks, 1);
+    WB_EXPECT(a.deadlocked && b.deadlocked);
+    WB_EXPECT(a.reason == WaitReason::Deadlocked && b.reason == WaitReason::Deadlocked);
+    WB_EXPECT(a.blocked_by == second && b.blocked_by == g.train);
+    for (const Event& e : w.events) {
+        if (e.type != EventType::Deadlock) continue;
+        WB_EXPECT_EQ(e.value, 2);
+        WB_EXPECT((e.a == g.train && e.b == second) || (e.a == second && e.b == g.train));
+    }
+    // A second platform at Eastbank, and a way to it, sets them going again.
+    tool::DragOptions opt;
+    WB_MUST(w, tool::drag_track(w.map, *content, tool::Node{140, kRowHx}, tool::Node{144, kRowHx + 2}, opt));
+    WB_MUST(w, tool::platform(w.map, 72, kRow + 1, kAxisEW, 8, g.east));
+    const i64 before_a = a.odometer_mm;
+    const i64 before_b = b.odometer_mm;
+    Watch after;
+    run_watched(w, 6 * 60 * kTicksPerSecond, after);
+    WB_EXPECT(!a.deadlocked && !b.deadlocked);
+    WB_EXPECT(a.odometer_mm > before_a + 800000 && b.odometer_mm > before_b + 800000);
+    std::printf("  deadlock: reported once, and after a second platform both ran on (%lld m and %lld m more)\n", static_cast<long long>((a.odometer_mm - before_a) / 1000),
+                static_cast<long long>((b.odometer_mm - before_b) / 1000));
 }
 
 WB_TEST(sim_snapshot_shows_what_the_screen_needs) {

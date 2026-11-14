@@ -267,7 +267,12 @@ void Sim::publish_locked() {
         }
         // Only the stretch of path the train is on, with a little context for the curves.
         const u32 first = t.tail_idx > kHistorySteps ? t.tail_idx - kHistorySteps : 0;
-        const u32 last = min_of<u32>(static_cast<u32>(t.path.size()), t.head_idx + kHistorySteps + 1);
+        const u32 held = min_of<u32>(t.res_idx, t.head_idx + 2000); // the track it holds ahead
+        const u32 last = min_of<u32>(static_cast<u32>(t.path.size()), max_of(t.head_idx + kHistorySteps, held) + 1);
+        v.held_idx = held - first;
+        v.wait_ref = t.wait_ref;
+        for (u32 k = t.head_idx; k < t.res_idx && k < t.path.size(); ++k)
+            if (piece_has_signal(world_.map, t.path[k].ref)) snap->clear_signals.push_back(t.path[k].ref);
         v.path.assign(t.path.begin() + first, t.path.begin() + last);
         v.head_idx = t.head_idx - first;
         v.head_off = t.head_off;

@@ -7,8 +7,10 @@ soft rounded underside and a fine dark slot on top, on single tapering oval pylo
                             one every 32 m (every other beam end)
   guideway_2045_pylon_foot  a low oval plinth on the ground round the shaft (origin on the ground on the axis)
 
-The Swift (art/blender/rolling/maglev_2045.py) wraps its skirt round the beam inside |x| 1.48 .. 1.86 down to z = -0.50: the
-beam keeps inside |x| 1.40 to that depth, and the pylon's cradle stays below z = -0.62.
+The Swift (art/blender/rolling/eras_maglev.py, final 0c33709) is built to the guideway contract's car envelope (asset-contract.md,
+"The guideway's section"): its skirts hang beside the deck to z = -0.92 outside |x| 1.50 and its levitation magnets reach under the
+deck's edge (|x| 0.95 .. 1.40, z -0.62 .. -0.90). So this beam has the same deck (2.80 wide, 0.40 deep) and below it a slender keel
+no wider than |x| 0.84 down to z = -1.0, ending in the soft rounded belly at z = -1.8; the pylon's cradle cups the belly below -1.0.
 
   tools/buildpc/bl.sh track art/blender/track/guideway2045.py --only=export,review
 """
@@ -37,10 +39,12 @@ SAMPLES = int(ARGS.get("samples", 48))
 WHITE = "m_stone_concrete_white"      # sides, underside, pylons: ashlar class (streaks, lichen on the north faces)
 DECK = "m_concrete_deck_white"        # the running surface: matte
 SLOT = "nosnow_dark_slot"             # the slot on top: not weathered
-HW = 1.40                             # half width
-Z_SIDE = -0.55                        # where the vertical side turns into the rounded underside
+HW = 1.40                             # half width of the deck
+DECK_D = 0.40                         # the deck's depth at its edge
+KW = 0.84                             # half width of the keel (the car's magnets run outside |x| 0.88 below the deck)
+Z_SIDE = -1.0                         # where the keel's straight sides turn into the rounded belly
 DEPTH = 1.80
-P = 2.4                               # the underside's superellipse power: soft, not a semicircle
+P = 2.4                               # the belly's superellipse power: soft, not a semicircle
 AGE = 0.3
 
 
@@ -73,9 +77,9 @@ def materials():
 
 
 def under_x(z):
-    """Half width of the beam at height z below Z_SIDE: a superellipse down to the soffit's middle."""
+    """Half width of the keel at height z below Z_SIDE: a superellipse down to the soffit's middle."""
     t = np.clip((Z_SIDE - z) / (DEPTH + Z_SIDE), 0.0, 1.0)
-    return HW * (1.0 - t ** P) ** (1.0 / P)
+    return KW * (1.0 - t ** P) ** (1.0 / P)
 
 
 def section():
@@ -85,7 +89,8 @@ def section():
     for z in zs:
         right.append((float(under_x(z)) if z > -DEPTH + 1e-6 else 0.0, float(z)))
     right[0] = (0.0, -DEPTH)
-    right += [(HW, -0.35), (HW, -0.15), (HW, -0.03), (HW - 0.03, 0.0), (0.9, 0.0), (0.4, 0.0), (0.03, 0.0), (0.03, -0.03), (0.0, -0.03)]
+    right += [(KW, -0.80), (KW, -0.60), (KW, -0.48), (KW + 0.03, -0.425), (KW + 0.11, -DECK_D), (1.15, -DECK_D), (HW - 0.04, -DECK_D), (HW, -DECK_D + 0.04),
+              (HW, -0.15), (HW, -0.03), (HW - 0.03, 0.0), (0.9, 0.0), (0.4, 0.0), (0.03, 0.0), (0.03, -0.03), (0.0, -0.03)]
     left = [(-x, z) for (x, z) in reversed(right[1:-1])]
     return right + left
 
@@ -124,7 +129,9 @@ def build_beam(L=16.0, seed=4):
     rs = np.random.RandomState(seed)
     run = 1.0 - (0.14 * gw.vnoise(y, 0.35, seed + 1, 3) + 0.22 * np.clip(gw.vnoise(y, 0.8, seed + 2, 1) - 0.62, 0.0, 1.0) / 0.38) * ends
     flank = (z < -0.02) & (z > -1.75)
-    t[flank] *= (run[flank] ** np.interp(z[flank], [-1.75, -1.2, -0.55, -0.02], [0.4, 1.0, 1.3, 0.6]))[:, None]
+    t[flank] *= (run[flank] ** np.interp(z[flank], [-1.75, -1.2, -0.45, -0.38, -0.02], [0.4, 1.0, 1.3, 1.1, 0.6]))[:, None]
+    under = (z < -0.39) & (z > -0.41)
+    gw.stain(t, under, (0.80, 0.79, 0.75), np.ones(int(under.sum())) * 0.6)                 # the deck's underside in its own shade
     belly = z < -1.3
     gw.stain(t, belly, (0.80, 0.76, 0.70), np.clip((-1.3 - z[belly]) / 0.5, 0.0, 1.0) * (0.6 + 0.4 * gw.vnoise(y[belly], 1.4, seed + 3)) * (0.5 + 0.5 * ends[belly]))
     top = z > -0.001
@@ -133,9 +140,16 @@ def build_beam(L=16.0, seed=4):
     K.add(ob)
     out = kit.finish(K.parts, "guideway_2045_beam_16m", ao=True, samples=24, strength=0.85, floor=0.5, ground=False)
     Pm = shapes.verts_of(out)
-    bad = int(((np.abs(Pm[:, 0]) > 1.46) & (Pm[:, 2] > -0.5)).sum()) + int((Pm[:, 2] > 0.001).sum())
+    bad = envelope_hits(Pm) + int((Pm[:, 2] > 0.001).sum())
     log(f"beam: x {Pm[:, 0].min():.3f}..{Pm[:, 0].max():.3f}, z {Pm[:, 2].min():.3f}..{Pm[:, 2].max():.3f}, vertices where the Swift's skirt runs: {bad}; tris {shapes.tri_count(out)}")
     return out
+
+
+def envelope_hits(Pm):
+    """Vertices where the contract lets the car be: beside the deck |x| >= 1.46 down to z = -1.00, under its edge |x| 0.90 .. 1.46
+    between z = -0.60 and -1.00, and above the running surface."""
+    x, z = np.abs(Pm[:, 0]), Pm[:, 2]
+    return int(((x >= 1.46) & (z > -1.0)).sum() + ((x > 0.90) & (x < 1.46) & (z < -0.60) & (z > -1.0)).sum() + (z > 0.02).sum())
 
 
 def oval(a, b, z, n=32, p=2.2):
@@ -176,7 +190,7 @@ def build_pylon(seed=6):
     K.add(gw.cap(R[-1], "top", (0, 0, 1), uv_axes=(0, 1), scale=1.0 / gw.CT, mat=WHITE), (0.8, 0.8, 0.78))
     # the cradle: two curved arms that rise from the head round the beam's belly, 0.28 m thick, 1.6 m along the line
     for sx in (-1, 1):
-        zz = np.linspace(-1.78, -0.66, 15)
+        zz = np.linspace(-1.78, -1.06, 13)
         pts = [(sx * (float(under_x(z)) + 0.012), float(z)) for z in zz]
         rings = []
         for i, (px, pz) in enumerate(pts):
@@ -196,7 +210,7 @@ def build_pylon(seed=6):
     occ = [kit.block((2.8, 15.9, 1.8), (0, sy * 8.0, -0.9), chamfer=0.02) for sy in (-1, 1)]
     ob = gw.finish(K, "guideway_2045_pylon", ground=False, occluders=occ)
     Pm = shapes.verts_of(ob)
-    bad = int(((np.abs(Pm[:, 0]) > 1.46) & (Pm[:, 2] > -0.5)).sum())
+    bad = envelope_hits(Pm)
     log(f"pylon: top of the cradle z {Pm[:, 2].max():.3f}, x {Pm[:, 0].min():.2f}..{Pm[:, 0].max():.2f}; vertices where the Swift's skirt runs: {bad}; tris {shapes.tri_count(ob)}")
     return ob
 
@@ -217,14 +231,15 @@ def export_all():
     gw.gw_materials()
     materials()
     made = []
-    sec = {"deck_width": 2.80, "depth": DEPTH, "side_to_z": Z_SIDE, "underside": "superellipse power 2.4", "slot_width": 0.06, "joint": 0.0, "ring_every_m": 0.25}
+    sec = {"deck_width": 2.80, "deck_edge_depth": DECK_D, "keel_half_width": KW, "depth": DEPTH, "belly_from_z": Z_SIDE, "underside": "superellipse power 2.4",
+           "slot_width": 0.06, "joint": 0.0, "ring_every_m": 0.25, "car_envelope": "as guideway_beam_16m (asset-contract.md, The guideway's section)"}
     for aid, fn, ground, extra, notes in (
             ("guideway_2045_beam_16m", build_beam, False, {"beam_length": 16.0, "section": sec, "pylon_spacing": 32.0},
-             "Swift guideway beam (2045): white concrete, 2.8 m wide, 1.8 m deep, rounded underside, a fine dark slot on top. Along Y, origin at mid length on the running "
+             "Swift guideway beam (2045): white concrete; the deck 2.8 m wide and 0.40 deep as the guideway contract's section, a slender keel (|x| <= 0.84) with a soft rounded belly to 1.8 m, a fine dark slot on top. Along Y, origin at mid length on the running "
              "surface, ends at +-8.0 exactly: lengths join without a joint. Pylons every 32 m, under every other beam end. Bends along curves of 1,000 m radius and more."),
             ("guideway_2045_pylon", build_pylon, False, {"spacing": 32.0, "shaft": {"head_x": 1.2, "foot_x": 2.0, "bottom_z": -20.0}},
              "Swift guideway pylon (2045): origin on the running surface on its axis; a single tapering oval shaft (1.2 m across at the head, 2.0 m at 20 m down) with a "
-             "flared head whose two curved arms cup the beam's belly up to z = -0.66 (below the Swift's skirt). Buried at the ground."),
+             "flared head whose two curved arms cup the beam's belly up to z = -1.06 (below the car's envelope). Buried at the ground."),
             ("guideway_2045_pylon_foot", build_foot, True, {}, "A low oval plinth round the 2045 pylon at the ground; origin on the ground on the pylon's axis.")):
         ob = fn()
         e = {"era": 2045, "age": AGE, "texture_sets": ["guideway_white"]}

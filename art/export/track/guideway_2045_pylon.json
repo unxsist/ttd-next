@@ -1,0 +1,68 @@
+{
+ "id": "guideway_2045_pylon",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.22,
+   -0.8,
+   -20.0
+  ],
+  "max": [
+   1.22,
+   0.8,
+   -1.06
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 2210,
+ "materials": [
+  "m_stone_concrete_white"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5008600,
+ "problems": [],
+ "notes": "Swift guideway pylon (2045): origin on the running surface on its axis; a single tapering oval shaft (1.2 m across at the head, 2.0 m at 20 m down) with a flared head whose two curved arms cup the beam's belly up to z = -1.06 (below the car's envelope). Buried at the ground.",
+ "wmask": {
+  "file": "guideway_2045_pylon_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 53.7,
+  "coverage": 0.247,
+  "area_m2": 90.03,
+  "borrowed_faces": 0,
+  "seconds": 17.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.031,
+   0.007,
+   0.034,
+   0.843
+  ]
+ },
+ "era": 2045,
+ "age": 0.3,
+ "texture_sets": [
+  "guideway_white"
+ ],
+ "spacing": 32.0,
+ "shaft": {
+  "head_x": 1.2,
+  "foot_x": 2.0,
+  "bottom_z": -20.0
+ }
+}

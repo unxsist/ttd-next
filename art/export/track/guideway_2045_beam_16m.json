@@ -1,0 +1,78 @@
+{
+ "id": "guideway_2045_beam_16m",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.4,
+   -8.0,
+   -1.8
+  ],
+  "max": [
+   1.4,
+   8.0,
+   0.0
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 7168,
+ "materials": [
+  "m_stone_concrete_white",
+  "m_concrete_deck_white",
+  "nosnow_dark_slot"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5252016,
+ "problems": [],
+ "notes": "Swift guideway beam (2045): white concrete; the deck 2.8 m wide and 0.40 deep as the guideway contract's section, a slender keel (|x| <= 0.84) with a soft rounded belly to 1.8 m, a fine dark slot on top. Along Y, origin at mid length on the running surface, ends at +-8.0 exactly: lengths join without a joint. Pylons every 32 m, under every other beam end. Bends along curves of 1,000 m radius and more.",
+ "wmask": {
+  "file": "guideway_2045_beam_16m_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 63.0,
+  "coverage": 0.512,
+  "area_m2": 135.51,
+  "borrowed_faces": 0,
+  "seconds": 3.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.032,
+   0.014,
+   0.057,
+   0.439
+  ]
+ },
+ "era": 2045,
+ "age": 0.3,
+ "texture_sets": [
+  "guideway_white"
+ ],
+ "beam_length": 16.0,
+ "section": {
+  "deck_width": 2.8,
+  "deck_edge_depth": 0.4,
+  "keel_half_width": 0.84,
+  "depth": 1.8,
+  "belly_from_z": -1.0,
+  "underside": "superellipse power 2.4",
+  "slot_width": 0.06,
+  "joint": 0.0,
+  "ring_every_m": 0.25,
+  "car_envelope": "as guideway_beam_16m (asset-contract.md, The guideway's section)"
+ },
+ "pylon_spacing": 32.0
+}

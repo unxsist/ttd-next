@@ -620,6 +620,18 @@ All in the beam's own frame: x across, y along, **z = 0 the running surface** (t
 | `guideway_pylon_foot` | origin on the ground on the pylon's axis: a pile cap 4.4 x 3.6 m showing 0.35 m, and a collar 1.9 x 1.5 m round the shaft up to 2.4 m (the graffiti and the damp are on it) |
 | Extra ids | `guideway_beam_16m_bare` (no walkway, trays or handrail: for stations and tight places), `guideway_pylon_foot_tag` (the foot with a graffiti tag), `guideway_pylon_ivy` (ivy for one pylon in four, origin on the ground on the pylon's axis) |
 
+### The 2045 guideway (track artist, 2026-11-14: the Swift class rides it)
+
+`guideway_2045_beam_16m`, `guideway_2045_pylon`, `guideway_2045_pylon_foot` (category `track`, `"era": 2045`), built by
+`art/blender/track/guideway2045.py`. Same frame and **same car envelope as the section above** (the Swift is built to it):
+the deck 2.80 wide and 0.40 deep with rounded edges, a fine dark slot on top (`nosnow_dark_slot`); below the deck a
+slender keel |x| <= 0.84 down to z = -1.0, then a soft rounded belly to z = -1.80. White concrete
+(`m_stone_concrete_white`, ashlar; the running surface `m_concrete_deck_white`, matte). Beams end at y = +-8.0 exactly:
+lengths join without a joint (continuous girders). **Pylons every 32 m**, under every other beam end; origin on the
+running surface on the axis, a single tapering oval shaft (1.2 m across the line at the head, 2.0 m at 20 m down) with
+a flared head whose two curved arms cup the belly up to z = -1.06; buried at the ground. `guideway_2045_pylon_foot`:
+a low oval plinth, origin on the ground on the axis. Bends along curves of 1,000 m radius and more (a ring every 0.25 m).
+
 ### The train's numbers (rolling stock artist, fixed 2026-11-14: the station is built to these)
 
 In each car's own frame: x across, y along with the nose to -Y, **z = 0 the running surface**, origin at the middle of the

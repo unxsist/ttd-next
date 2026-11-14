@@ -781,7 +781,8 @@ void FWbUi::DrawWhy()
 		if (bClicked)
 		{
 			Why.bOn = false;
-			if (!Fix.OpenKind.IsEmpty()) { Open(Fix.OpenKind, Fix.OpenKey); }
+			if (Fix.Act != 0) { FWbUiAction A; A.Type = EWbAct(Fix.Act); A.A = Fix.ActOn; Act(A); }
+			else if (!Fix.OpenKind.IsEmpty()) { Open(Fix.OpenKind, Fix.OpenKey); }
 			else { ShowSnack(TEXT("check"), 2, Fix.Toast.IsEmpty() ? Fix.Label : Fix.Toast, Fix.Cost.IsEmpty() ? TEXT("Done") : TEXT("−") + Fix.Cost, TEXT("Undo"), TEXT("Ctrl+Z")); }
 		}
 		Ty += 32.0f;
@@ -939,7 +940,8 @@ if (Key == EKeys::Escape) { return Back(); }
 	{
 		const FWbVmFix Fix = Why.Data.Fixes[0];
 		Why.bOn = false;
-		if (!Fix.OpenKind.IsEmpty()) { Open(Fix.OpenKind, Fix.OpenKey); }
+		if (Fix.Act != 0) { FWbUiAction A; A.Type = EWbAct(Fix.Act); A.A = Fix.ActOn; Act(A); }
+		else if (!Fix.OpenKind.IsEmpty()) { Open(Fix.OpenKind, Fix.OpenKey); }
 		else { ShowSnack(TEXT("check"), 2, Fix.Toast.IsEmpty() ? Fix.Label : Fix.Toast, Fix.Cost.IsEmpty() ? TEXT("Done") : TEXT("−") + Fix.Cost, TEXT("Undo"), TEXT("Ctrl+Z")); }
 		return true;
 	}

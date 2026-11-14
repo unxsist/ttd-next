@@ -1020,6 +1020,35 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		else if (State == wb::TrainState::Idle || State == wb::TrainState::Limbo) { V.State = TEXT("waiting"); V.StateText = TEXT("Standing without a line"); }
 		else { V.State = TEXT("loading"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Standing at ")) + At : V.Reason; }
 		V.Eta = V.NextStop.IsEmpty() ? FString() : TEXT("Next stop ") + V.NextStop;
+		// The Why? panel: the core's own sentence (it names the other train as the interface does), and the one
+		// move that frees a stuck train.
+		{
+			FString Core = UTF8_TO_TCHAR(FWbUiSimHost::WhyTrain(S, T.id).c_str());
+			if (T.blocked_by != wb::kNoId && !Blocker.IsEmpty())
+			{
+				const FString CoreName = UTF8_TO_TCHAR(FWbUiSimHost::TrainName(S, T.blocked_by).c_str());
+				if (!CoreName.IsEmpty()) { Core.ReplaceInline(*CoreName, *Blocker, ESearchCase::CaseSensitive); }
+			}
+			Core.ReplaceInline(TEXT("\u00A4"), TEXT("\u00A3"));
+			V.Why = FWbVmWhy();
+			V.Why.Subject = V.Name;
+			V.Why.Cause = Core;
+			if (V.Reason.IsEmpty() && (Reason == wb::WaitReason::HeadOn || Reason == wb::WaitReason::Deadlocked)) { V.Reason = Core; V.StateText = Core; V.State = TEXT("waiting"); }
+			if (Reason == wb::WaitReason::Deadlocked && V.Alert.IsEmpty()) { V.Alert = V.Name + TEXT(" is stuck with ") + (Blocker.IsEmpty() ? FString(TEXT("another train")) : Blocker); }
+			if (T.fix == 1 || T.fix == 2)
+			{
+				FWbVmFix F;
+				F.Label = T.fix == 1 ? TEXT("Send it back") : TEXT("Recall it to the depot");
+				F.Icon = T.fix == 1 ? TEXT("replace") : TEXT("depot");
+				F.bPrimary = true;
+				F.Act = uint8(T.fix == 1 ? EWbAct::SendBack : EWbAct::Recall);
+				F.ActOn = V.Id;
+				V.Why.Fixes.Add(F);
+			}
+			FWbVmFix OpenIt;
+			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
+			V.Why.Fixes.Add(OpenIt);
+		}
 		if (WS->TestAlert == V.Id) { V.Alert = V.Name + TEXT(" cannot find a way to its next stop"); }
 		// How far along: learnt from one departure to the next arrival.
 		FWbUiWorldState::FLap& Lap = WS->Lap(T.id);

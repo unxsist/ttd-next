@@ -52,6 +52,9 @@ public:
 	static const char* ErrText(wb::Err Code);
 	/** The core's plain sentence for a refusal, with its numbers (wb::why_problem). */
 	static std::string WhyProblem(const wb::PlanProblem& Problem);
+	/** The core's sentence for what a train is doing or why it stands (wb::why_train), and how it names a train there. */
+	static std::string WhyTrain(const wb::Snapshot& S, wb::u32 TrainId);
+	static std::string TrainName(const wb::Snapshot& S, wb::u32 TrainId);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

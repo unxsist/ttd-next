@@ -60,7 +60,7 @@ struct FWbVmLine
 };
 struct FWbVmConsist { FString Type, Name; float Width = 30.0f; int32 Load = 0, Cap = 0; };
 struct FWbVmYear { int32 Year = 0; int64 Profit = 0; bool bPartial = false; };
-struct FWbVmFix { FString Label, Icon, Cost, Toast, OpenKind, OpenKey; bool bPrimary = false; };
+struct FWbVmFix { FString Label, Icon, Cost, Toast, OpenKind, OpenKey; bool bPrimary = false; uint8 Act = 0; FString ActOn; };   // Act: an EWbAct to ask the game for (the running game's fixes)
 struct FWbVmWhy { FString Subject, Cause, Detail; TArray<FWbVmFix> Fixes; };
 struct FWbVmVehicle
 {

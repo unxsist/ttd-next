@@ -20,6 +20,23 @@ void FWbRenewal::Init(AActor* InOwner)
 {
 	Owner = InOwner;
 	StageSeconds = FMath::Max(double(FWbTune::Get().F(TEXT("renewal.stage_s"), 8.0f)), 0.5);
+	// rail (chunks): the whole kit now, while the world loads: a site's first hoarding or crane mid-game would wait for
+	// its mesh (a hitch).
+	FWbAssets& Assets = FWbAssets::Get();
+	int32 Loaded = 0;
+	for (const TCHAR* Look : { TEXT("1900"), TEXT("1960") })
+	{
+		for (const TCHAR* What : { TEXT("hoarding"), TEXT("hoarding_gate"), TEXT("scaffold"), TEXT("crane"), TEXT("frame"), TEXT("machine") })
+		{
+			const FName Id(*FString::Printf(TEXT("prop_site_%s_%s_a"), What, Look));
+			if (Assets.Find(Id) && Assets.LoadMesh(Id)) { ++Loaded; }
+			if (const FWbAssetInfo* Info = Assets.Find(Id)) { for (const FWbAssetPart& Part : Info->Parts) { if (Assets.Find(Part.Mesh) && Assets.LoadMesh(Part.Mesh)) { ++Loaded; } } }
+		}
+		const FName Top(*FString::Printf(TEXT("prop_site_scaffold_%s_top_a"), Look));
+		if (Assets.Find(Top) && Assets.LoadMesh(Top)) { ++Loaded; }
+	}
+	for (const TCHAR* Id : { TEXT("prop_site_rubble_a"), TEXT("prop_site_cleared_a") }) { if (Assets.Find(FName(Id)) && Assets.LoadMesh(FName(Id))) { ++Loaded; } }
+	UE_LOG(LogWb, Display, TEXT("LogWb: renewal: %d meshes of the site kit loaded ahead"), Loaded);
 }
 
 void FWbRenewal::LoadScript(const FString& Path)
@@ -177,8 +194,17 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	default:
 		break;
 	}
+	// A house (under 12 m) goes up in brick inside its scaffolding: no concrete frame, no crane. The scaffold climbs with
+	// the walls (the house itself, rising), then stands round it while it is finished.
+	const bool bSmall = Site.Height < 12.0 && !Site.New.IsNone();
+	if (bSmall && (Stage == Rising || Stage == Rising + 1))
+	{
+		const double Rise = FMath::Clamp((T - Rising) / 2.0, 0.0, 1.0);
+		Scaffold(FMath::Max(2.0, Site.Height * Rise + 1.0));
+		Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height * FMath::Max(Rise, 0.1)), FVector(1.0, 1.0, FMath::Lerp(0.15, 1.0, Rise)));
+	}
 	// The frame rising storey by storey (stages 4 and 5), then the new building in scaffolding.
-	if (Stage == Rising || Stage == Rising + 1)
+	if (!bSmall && (Stage == Rising || Stage == Rising + 1))
 	{
 		const double FloorH = ArtSize(Kit(TEXT("frame")), FVector(4.0, 4.0, Storey)).Z;
 		const double Up = Site.Height * FMath::Clamp((T - Rising) / 2.0, 0.0, 1.0);
@@ -200,7 +226,7 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	if (Stage == Finishing) { Scaffold(Site.Height); }
 	if (Stage >= Finishing && !Site.New.IsNone()) { Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height)); }
 	// The crane from the footings to the finishing, in the plot's front-left corner, its jib slewing.
-	if (Stage >= Footings && Stage <= Finishing)
+	if (Stage >= Footings && Stage <= Finishing && !bSmall)
 	{
 		const bool bTower = Year >= 1950;
 		const double Mast = bTower ? FMath::Max(Site.Height + 12.0, 30.0) : 15.0;

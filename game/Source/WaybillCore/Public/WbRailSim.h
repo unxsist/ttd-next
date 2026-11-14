@@ -108,6 +108,8 @@ public:
 	static bool ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY);
 	static void RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile);
 	static wb::i32 MotorSharePermille(wb::i32 Year);
+	/** rail (the decades): a big curve's arc for the ghost (docs/core/api.md 8.1, present::curve_line). */
+	static bool CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, double StepM, std::vector<wb::present::Vec2>& Out);
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;

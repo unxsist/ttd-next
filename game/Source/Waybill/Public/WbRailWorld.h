@@ -163,6 +163,7 @@ private:
 	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
 	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
 	std::shared_ptr<const wb::MapSnapshot> RoadsSeen;   // rail (chunks): the map whose roads the traffic and the kit show
+	bool TrackKitSwift = false;   // rail (the decades): the track was last laid with the 2045 guideway kit
 	/** rail (chunks): true when a road differs between the two maps, in the chunks that changed (docs/core/api.md 12.1). */
 	static bool RoadsDiffer(const wb::Map& Now, const wb::Map& Old);
 

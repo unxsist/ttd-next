@@ -367,6 +367,8 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	ClearTheWay();
 	if (bTraffic) { const wb::Map& Rails = Map; Traffic.OnTrackChanged([&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }   // rail (the decades)
 	const double T2 = FPlatformTime::Seconds();
+	Track.SetYear(Snapshot.year);   // rail (the decades): the guideway kit of the years
+	TrackKitSwift = FWbRailTrack::IsSwiftYear(Snapshot.year);
 	Track.Build(this, Map, Geometry);
 	Wires.Build(this, Map, Geometry);   // rail (the decades)
 	const double T3 = FPlatformTime::Seconds();
@@ -873,7 +875,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	RunScript();
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
-	if (Snap->map->track_revision != BuiltTrackRevision) { RebuildFromMap(*Snap); }
+	if (Snap->map->track_revision != BuiltTrackRevision || FWbRailTrack::IsSwiftYear(Snap->year) != TrackKitSwift) { RebuildFromMap(*Snap); }   // rail (the decades): and when the guideway's kit changes with the year
 	// One tick behind the simulation, so there are always two real states to blend between: the snapshot
 	// is the world after its tick, and alpha places a train between the tick before (0) and it (1).
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
@@ -899,6 +901,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 				C.New = FName(UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str()));
 				const FName Own(UTF8_TO_TCHAR(Type.id.c_str()));
 				if (FWbAssets::Get().Resolve(Own)) { C.New = Own; }   // the type's own art over the registry's stand-in
+				else if (!FWbAssets::Get().Resolve(C.New))
+				{
+					const FName Sub = AWbObjects::StandInBuilding(C.New, Type.fp_w, Type.fp_h);   // never a hole
+					if (!Sub.IsNone()) { C.New = Sub; }
+				}
 				wb::MapObject O;
 				O.type = S.type;
 				O.rot = S.rot;

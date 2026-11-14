@@ -169,7 +169,12 @@ void FWbTraffic::FindTownTiles(FTown& Town) const
 	for (int32 I = 0; I < Tiles.Num(); ++I)
 	{
 		const FWbRoadTile& T = Tiles[I];
-		if (FVector2D::Distance(T.Centre(), Town.Centre) > Town.Radius) { continue; }
+		// As the core counts a town's roads (docs/core/api.md 17.7): within its reach, and nearer to it than to any other.
+		const double D = FVector2D::DistSquared(T.Centre(), Town.Centre);
+		if (D > FMath::Square(Town.Radius)) { continue; }
+		bool bOther = false;
+		for (const FVector2D& C : TownCentres) { if (FVector2D::DistSquared(T.Centre(), C) < D - 1.0) { bOther = true; break; } }
+		if (bOther) { continue; }
 		Town.Tiles.Add(I);
 		const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
 		if (bStraight && T.Class >= 2 && !T.bCrossing) { Town.Kerbs.Add(I); }
@@ -224,6 +229,8 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 	}
 	Towns.Reset();
 	Cars.Reset();
+	TownCentres.Reset();
+	for (const wb::TownStatus& S : Snapshot.towns) { TownCentres.Add(FVector2D(S.cx * 8.0 + 4.0, S.cy * 8.0 + 4.0)); }
 	const TArray<FWbRoadTile>& Tiles = Net.Tiles();
 	TArray<int32> Choice;
 	TArray<float> ChoiceWeight;
@@ -241,7 +248,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 		const wb::TownStatus& S = Snapshot.towns[t];
 		FTown Town;
 		Town.Centre = FVector2D(S.cx * 8.0 + 4.0, S.cy * 8.0 + 4.0);
-		Town.Radius = 70.0 + 0.9 * FMath::Sqrt(double(S.population));
+		Town.Radius = 512.0;   // the core's reach of a town (kTownReachTiles)
 		FindTownTiles(Town);
 		Town.Moving = FMath::Min(FMath::RoundToInt32(S.population * Moving * Scale / 1000.0), FMath::Min(300, Town.Tiles.Num()));
 		if (BusyMap.Num() > 0)

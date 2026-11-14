@@ -114,6 +114,8 @@ public:
 	 */
 	void ApplyChanges(const TArray<FWbMapObject>& Added, const TArray<FWbMapObject>& Removed, const AWbTerrain* Terrain);
 	static FWbPlacement FromMapObject(const FWbMapObject& O);
+	/** rail (the decades): the imported building that stands in for a type without art (its footprint W x H tiles). */
+	static FName StandInBuilding(FName Id, uint8 W, uint8 H);
 
 	/**
 	 * The gallery: every imported asset (or those whose id starts with Filter) in rows on grass,
@@ -132,4 +134,5 @@ private:
 	bool bLeavesShown = true;
 	double Clock = 0.0;
 	TArray<FVector2D> IdleAt;   // rail (industries)
+	TSet<FName> LoggedStandIns;   // rail (the decades)
 };

@@ -58,6 +58,39 @@ TArray<FWbPlacement> AWbObjects::FromMap(const FWbMapData& Map)
 	return Out;
 }
 
+FName AWbObjects::StandInBuilding(FName Id, uint8 W, uint8 H)
+{
+	// rail (the decades): an imported building of the same footprint (either way round), the nearest in years; else the
+	// nearest footprint. Only buildings people live and work in stand in (no station, industry, bridge or church).
+	static TMap<FName, FName> Cache;
+	if (const FName* Known = Cache.Find(Id)) { return *Known; }
+	if (W == 0) { return NAME_None; }
+	const auto YearOf = [](const FString& S)
+	{
+		for (int32 i = 0; i + 4 < S.Len(); ++i) { if (S[i] == TEXT('_') && FChar::IsDigit(S[i + 1]) && FChar::IsDigit(S[i + 4])) { return FCString::Atoi(*S.Mid(i + 1, 4)); } }
+		return 1890;
+	};
+	const FString Name = Id.ToString();
+	const int32 Year = YearOf(Name);
+	static const TCHAR* Kinds[] = { TEXT("house_"), TEXT("flats_"), TEXT("tower_"), TEXT("block_"), TEXT("shop_"), TEXT("office_") };
+	FName Best;
+	int64 BestScore = MAX_int64;
+	for (const TPair<FName, FWbAssetInfo>& Pair : FWbAssets::Get().All())
+	{
+		const FWbAssetInfo& I = Pair.Value;
+		const FString Other = Pair.Key.ToString();
+		bool bKind = false;
+		for (const TCHAR* K : Kinds) { bKind |= Other.StartsWith(K); }
+		if (!bKind || I.FootprintTiles.X <= 0 || Pair.Key == Id) { continue; }
+		const bool bSame = (I.FootprintTiles.X == W && I.FootprintTiles.Y == H) || (I.FootprintTiles.X == H && I.FootprintTiles.Y == W);
+		const int64 Score = (bSame ? 0 : 100000 + int64(FMath::Abs(I.FootprintTiles.X * I.FootprintTiles.Y - int32(W) * int32(H))) * 1000)
+			+ FMath::Abs(YearOf(Other) - Year) * 4 + (Other.StartsWith(Name.Left(Name.Find(TEXT("_")) + 1)) ? 0 : 50);
+		if (Score < BestScore || (Score == BestScore && Other < Best.ToString())) { BestScore = Score; Best = Pair.Key; }
+	}
+	Cache.Add(Id, Best);
+	return Best;
+}
+
 FWbPlacement AWbObjects::FromMapObject(const FWbMapObject& O)
 {
 	FWbPlacement P;
@@ -150,14 +183,23 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	UMaterialInterface* MarkerMaterial = bMarkers ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker")) : nullptr;
 	int32 Placed = 0;
 	int32 Footings = 0;   // rail (the decades): buildings on a foundation
+	TMap<FName, int32> StoodIn;   // rail (the decades): building types without art, drawn as another of their footprint
 	TArray<FWbPlacement> AnchorPlants;   // rail (the decades): the plants on buildings' anchors, placed after them
 	const bool bAnchorPlants = FWbTune::Get().F(TEXT("objects.anchor_plants"), 1.0f) > 0.5f;
 	// The people, animals and birds that can move are drawn by the life system, not as placed meshes.
 	AWbLife* Life = AWbLife::Get(this);
 	int32 Alive = 0;
 
-	for (const FWbPlacement& P : Placements)
+	for (const FWbPlacement& Given : Placements)
 	{
+		// rail (the decades): a building whose art is not imported never leaves a hole: an imported building of its
+		// footprint stands in (the nearest in years), logged once.
+		FWbPlacement P = Given;
+		if (P.FootW > 0 && !Assets.Resolve(P.Asset))
+		{
+			const FName Sub = StandInBuilding(P.Asset, P.FootW, P.FootH);
+			if (!Sub.IsNone()) { StoodIn.FindOrAdd(P.Asset)++; P.Asset = Sub; }
+		}
 		double Ground = P.Pos.Z > -1e8 ? P.Pos.Z : (Terrain ? Terrain->HeightAt(P.Pos.X, P.Pos.Y) : 0.0);
 		if (!P.bOnWater && P.FootW == 0 && Terrain && P.Pos.Z < -1e8)
 		{
@@ -534,6 +576,14 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d plants on buildings' anchors"), AnchorPlants.Num());
 		Build(AnchorPlants, Terrain);   // rail (the decades): with the components above (a later Build adds to them)
+	}
+	for (const TPair<FName, int32>& Pair : StoodIn)
+	{
+		if (!LoggedStandIns.Contains(Pair.Key))
+		{
+			LoggedStandIns.Add(Pair.Key);
+			UE_LOG(LogWb, Display, TEXT("LogWb: objects: %s has no art yet: drawn as %s (x%d)"), *Pair.Key.ToString(), *StandInBuilding(Pair.Key, 0, 0).ToString(), Pair.Value);
+		}
 	}
 	TArray<FString> MissingList;
 	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }

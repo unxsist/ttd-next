@@ -89,6 +89,7 @@ private:
 
 	void BuildKinds();
 	void FindTownTiles(FTown& Town) const;   // rail (chunks): the road tiles in a town's reach, and its kerbs
+	TArray<FVector2D> TownCentres;            // every town's middle: a road tile is the nearest town's (within its reach)
 	// The core's busy-ness of every map tile (vehicles an hour both ways), the map and year it is for, and the motor share.
 	TArray<uint16> BusyMap;
 	int32 BusyW = 0;

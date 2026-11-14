@@ -30,6 +30,9 @@ namespace
 	// rail (the decades): the elevated guideway (docs/core/api.md 17.8): 16 m beams where the line is straight enough,
 	// the pylon's foot (pile cap and collar) on the ground, ivy up one pylon in four that stands 7.5 m or more.
 	const FName GuidewayBeam16(TEXT("guideway_beam_16m")), GuidewayFoot(TEXT("guideway_pylon_foot")), GuidewayIvy(TEXT("guideway_pylon_ivy"));
+	// From 2040 the 2045 Swift guideway: white 16 m beams joining without a joint, an oval pylon cupping the beam, a plinth.
+	const FName SwiftBeam(TEXT("guideway_2045_beam_16m")), SwiftPylon(TEXT("guideway_2045_pylon")), SwiftFoot(TEXT("guideway_2045_pylon_foot"));
+	const FName StandInBox(TEXT("stand_in_box"));
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
 	double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
@@ -300,6 +303,21 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 8.0));
 			const FVector Lift(0.0, 0.0, wb::present::kRailTopM);
 			const bool bLong = WbRail::FindMesh(GuidewayBeam16) != nullptr;
+			if (IsSwiftYear(Year) && WbRail::FindMesh(SwiftBeam) != nullptr)
+			{
+				// The Swift's beams: 16 m chords along the line (a 400 m curve bows 8 cm from them).
+				const int32 N16 = FMath::Max(1, FMath::RoundToInt32(Len / 16.0));
+				for (int32 j = 0; j < N16; ++j)
+				{
+					FVector P0, T0, P1, T1;
+					double B0 = 0.0, B1 = 0.0;
+					Curve.At(Span.A + Len * j / N16, P0, T0, B0);
+					Curve.At(Span.A + Len * (j + 1) / N16, P1, T1, B1);
+					const double Stretch = FVector::Dist(P0, P1) / 16.0;
+					AddRigid(SwiftBeam, FWbRailFrame::Along((P0 + P1) * 0.5 + Lift, (P1 - P0).GetSafeNormal(), FVector::UpVector), false, Hash(PlaceKey(P0), 11u), FVector(1.0, Stretch, 1.0));
+				}
+				continue;
+			}
 			for (int32 j = 0; j < N; ++j)
 			{
 				FVector P0, T0, P1, T1;
@@ -666,15 +684,29 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 	}
 	// rail (the decades): the elevated guideway's pylons (docs/core/api.md 17.8): the pylon hangs from the running surface
 	// (its shaft runs down into the ground), its foot stands on the ground, ivy climbs one in four of the taller ones.
+	const bool bSwift = IsSwiftYear(Year) && WbRail::FindMesh(SwiftPylon) != nullptr;
 	for (const wb::present::GuidePylon& Py : Geometry.pylons)
 	{
 		const FVector Top(Py.top.x, Py.top.y, Py.top.z + wb::present::kRailTopM);
 		const FVector Dir(FMath::Cos(Py.yaw), FMath::Sin(Py.yaw), 0.0);
 		const uint32 Seed = Hash(PlaceKey(Top), 12u);
-		AddRigid(GuidewayPylon, FWbRailFrame::Along(Top, Dir, FVector::UpVector), false, Seed);
-		const FWbRailFrame Foot = FWbRailFrame::Along(FVector(Py.top.x, Py.top.y, Py.ground), Dir, FVector::UpVector);
-		AddRigid(GuidewayFoot, Foot, false, Hash(Seed, 13u));
-		if (Py.top.z - Py.ground >= 7.5 && (Hash(Seed, 14u) & 3u) == 0u) { AddRigid(GuidewayIvy, Foot, false, Hash(Seed, 15u)); }
+		// On a road the pylon stands at the verge (the core's foot) and its head reaches across to the beam: the shaft at
+		// the foot, and (until the kit has a reaching head) a plain arm from its head to under the beam.
+		const FVector Shaft = Py.on_road ? FVector(Py.foot_x, Py.foot_y, Top.Z) : Top;
+		AddRigid(bSwift ? SwiftPylon : GuidewayPylon, FWbRailFrame::Along(Shaft, Dir, FVector::UpVector), false, Seed);
+		const FWbRailFrame Foot = FWbRailFrame::Along(FVector(Shaft.X, Shaft.Y, Py.ground), Dir, FVector::UpVector);
+		AddRigid(bSwift ? SwiftFoot : GuidewayFoot, Foot, false, Hash(Seed, 13u));
+		if (!bSwift && Py.top.z - Py.ground >= 7.5 && (Hash(Seed, 14u) & 3u) == 0u) { AddRigid(GuidewayIvy, Foot, false, Hash(Seed, 15u)); }
+		if (Py.on_road)
+		{
+			const FVector Across = FVector(Top.X - Shaft.X, Top.Y - Shaft.Y, 0.0);
+			const double Reach = Across.Size();
+			if (Reach > 0.3)
+			{
+				const FVector Mid = (Shaft + Top) * 0.5 - FVector(0.0, 0.0, 2.6);
+				AddRigid(StandInBox, FWbRailFrame::Along(Mid, Across / Reach, FVector::UpVector), false, Hash(Seed, 16u), FVector(1.2, Reach + 1.2, 1.0));
+			}
+		}
 	}
 	Flush(Owner);
 	Stats.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;

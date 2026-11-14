@@ -62,6 +62,11 @@ private:
 		bool bIsBogie = false;
 		FVector At = FVector::ZeroVector;   // relative to the body, or to the bogie
 		double Radius = 0.5, Crank = 0.0, Phase = 0.0, Rod = 1.0;
+		// rail (the decades): a pantograph's arm or head: from its hinge (At), turned half round when it reaches the other
+		// way, its own origin there and its turn about X (solved once: raised to the wire or folded).
+		bool bFlip = false;
+		FVector Offset = FVector::ZeroVector;
+		double AngleX = 0.0;
 	};
 	struct FKind
 	{

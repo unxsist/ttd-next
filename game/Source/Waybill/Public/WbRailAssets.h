@@ -10,7 +10,7 @@ class UInstancedStaticMeshComponent;
 class AActor;
 
 /** Part kinds of the asset contract. */
-enum class EWbRailPart : uint8 { Wheelset, CouplingRod, Crosshead, ConnectingRod, Bogie, Rotor, Other };
+enum class EWbRailPart : uint8 { Wheelset, CouplingRod, Crosshead, ConnectingRod, Bogie, Rotor, Other, Pantograph, PantographUpper, PantographHead };
 
 /** One moving part of a sidecar. Positions are asset space: Blender metres, Z up, front at -Y. */
 struct FWbRailPartDef
@@ -24,6 +24,10 @@ struct FWbRailPartDef
 	double RodLength = 1.0;       // connecting rod length (also the crosshead's)
 	FVector Axis = FVector(0, 0, 1);   // rotor
 	double RestDeg = 0.0, ActiveDeg = 0.0;   // rotor that turns between two angles (signal arm, lever)
+	// rail (the decades): a pantograph (the lower arm; its children the upper arm and the head): the arms' lengths, the head
+	// pivot's lead over the hinge, the contact strips over the head pivot, the folded height, mirrored in Y.
+	double PantoL1 = 1.6, PantoL2 = 1.8, PantoHeadDy = 0.06, PantoHeadTopDz = 0.09, PantoRestH = 0.16;
+	bool bPantoFlip = false;
 	TArray<FWbRailPartDef> Children;   // a bogie's wheelsets, relative to the bogie
 };
 

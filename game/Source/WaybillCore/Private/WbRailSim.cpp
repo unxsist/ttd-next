@@ -405,6 +405,7 @@ wb::Command FWbRailSim::RailAlong(const wb::Map& Map, wb::tool::Node From, wb::t
 bool FWbRailSim::ChunkUnchanged(const wb::Map& Now, const wb::Map& Older, wb::i32 CX, wb::i32 CY) { return Now.chunk_unchanged(Older, CX, CY); }   // rail (chunks)
 void FWbRailSim::RoadTraffic(const wb::Snapshot& Snapshot, std::vector<wb::u16>& PerTile) { wb::present::road_traffic(Snapshot, PerTile); }   // rail (the decades)
 wb::i32 FWbRailSim::MotorSharePermille(wb::i32 Year) { return wb::present::motor_share_permille(Year); }   // rail (the decades)
+bool FWbRailSim::CurveLine(const wb::Map& Map, const wb::TrackCurve& Curve, double StepM, std::vector<wb::present::Vec2>& Out) { return wb::present::curve_line(Map, Curve, StepM, Out); }   // rail (the decades)
 
 wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station) const
 {

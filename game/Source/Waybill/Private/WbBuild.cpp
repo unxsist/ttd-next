@@ -663,6 +663,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Options.profile = State.bStayLevel ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
 			Options.rail = State.bGuideway ? wb::kRailMaglev : wb::kRailPlain;   // rail (the decades)
 			Options.elevated = State.bGuideway;   // the guideway on pylons, about 9 m up (docs/core/api.md 17.8)
+			if (State.bGuideway) { Options.curve_radius_m = 0; }   // the widest big curve that fits at each bend (8.1)
 			wb::tool::Node From, Reached = Node;
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
@@ -890,6 +891,37 @@ void AWbBuild::BuildGhost()
 	for (const wb::PlanItem& Item : P.items) { if (Item.what != wb::PlanWhat::Land && Item.what != wb::PlanWhat::Signal && Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
 	const wb::Map& Map = Plan->Snapshot->map->map;
 	TSet<FIntPoint> PadDone;
+	// rail (the decades): big curves (docs/core/api.md 8.1) are drawn as their arc, not the staircase of pieces under it:
+	// the pieces on the arc's tiles keep their bed, the arc gets the rails (and a guideway's beam).
+	TSet<FIntPoint> ArcTiles;
+	{
+		TMap<FIntPoint, double> TileZ;
+		for (const wb::PlanItem& Item : P.items) { if (Item.what == wb::PlanWhat::Track && Item.action != wb::PlanAction::Remove) { TileZ.Add(FIntPoint(Item.x, Item.y), double(Item.level)); } }
+		for (const wb::TrackCurve& C : P.curves)
+		{
+			std::vector<wb::present::Vec2> Pts;
+			if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
+			TArray<FVector> Arc;
+			for (const wb::present::Vec2& Q : Pts)
+			{
+				const FIntPoint T(FMath::FloorToInt32(Q.x / 8.0), FMath::FloorToInt32(Q.y / 8.0));
+				ArcTiles.Add(T);
+				const double* Z = TileZ.Find(T);
+				Arc.Add(FVector(Q.x, Q.y, Z ? *Z : GroundAt(Q.x, Q.y)));
+			}
+			const FVector Up(0, 0, 1);
+			const double Half = FMath::Max(0.7175, RailW * 1.6);
+			for (int32 i = 0; i + 1 < Arc.Num(); ++i)
+			{
+				const FVector A = Arc[i], B = Arc[i + 1];
+				const FVector Dir = (B - A).GetSafeNormal();
+				const FVector Side(Dir.Y, -Dir.X, 0.0);
+				if (C.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, ColBridge); }
+				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
+				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
+			}
+		}
+	}
 	for (const wb::PlanItem& Item : P.items)
 	{
 		const double X0 = Item.x * 8.0, Y0 = Item.y * 8.0;
@@ -924,11 +956,12 @@ void AWbBuild::BuildGhost()
 			const FVector Dir = (B - A).GetSafeNormal();
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
 			const FVector Up(0, 0, 1);
+			const bool bOnArc = ArcTiles.Contains(FIntPoint(Item.x, Item.y));   // rail (the decades): the arc draws it
 			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
 			{
 				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the
 				// ground where the plan stands one (bridge_kind 1).
-				Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);
+				if (!bOnArc || Item.bad) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
 				if (Item.bridge_kind == 1)
 				{
 					const FVector Mid = (A + B) * 0.5;
@@ -954,8 +987,11 @@ void AWbBuild::BuildGhost()
 				Box(A + Up * 0.15, B + Up * 0.15, BedW, 0.06, Faded(Line, 0.30f));
 			}
 			const double Half = FMath::Max(0.7175, RailW * 1.6);
-			Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
-			Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
+			if (!bOnArc || Item.bad || bRemove)
+			{
+				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
+				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
+			}
 		}
 		if (Item.what == wb::PlanWhat::Platform)
 		{

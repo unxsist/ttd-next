@@ -534,7 +534,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 		// the tall grass still covers a pixel (its MaxPx at this view's metres per pixel; cover.stream_px overrides), the box
 		// of a chunk measured as the drawing below measures it; let go 30 % further. Nothing beyond would ever be drawn.
 		const double StreamPx = FWbTune::Get().F(TEXT("cover.stream_px"), Plants[TallGrass].MaxPx);
-		const double Range = FMath::Clamp(StreamPx / FMath::Max(PxPerM, 1e-7), double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 150.0f)), double(FWbTune::Get().F(TEXT("cover.stream_max_m"), 2000.0f)));
+		const double Range = FMath::Clamp(StreamPx / FMath::Max(PxPerM, 1e-7), double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 150.0f)), double(FWbTune::Get().F(TEXT("cover.stream_max_m"), 1000.0f)));
 		const FVector2D Look(Cam.X, Cam.Y);
 		TArray<int32> Want;
 		for (int32 C = 0; C < Chunks.Num(); ++C)

@@ -1,6 +1,7 @@
 // The window manager and the contextual windows. Numbers are the prototype's (css/components.css,
 // css/screens.css, js/windows.js); tools/ui/ue_rects.sh prints the boxes they were checked against.
 #include "Ui/WbUi.h"
+#include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
 #include "Dom/JsonObject.h"
@@ -229,6 +230,7 @@ FWbWindow* FWbUi::Open(const FString& Kind, const FString& Key, int32 Tab, bool 
 	else { New.Y = float(SameKind) * 24.0f; }
 	New.Z = ++NextZ;
 	Windows.Add(new FWbWindow(New));
+	WbAudio::Ui(EWbSound::Open);   // sound
 	return &Windows.Last();
 }
 
@@ -237,6 +239,7 @@ void FWbUi::Close(FWbWindow& Win)
 	if (Win.bClosing) { return; }
 	Win.bClosing = true;
 	Win.ClosedAt = Now;
+	WbAudio::Ui(EWbSound::Close);   // sound
 }
 
 void FWbUi::Toggle(const FString& Kind, const FString& Key)

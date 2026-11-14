@@ -11,3 +11,6 @@ Content/Data/assets.json
 # What the importer has imported from which file; a sync must not remove it. (A comment after a
 # pattern is part of the pattern: this line once had one and ignored nothing.)
 Content/Data/import_state.json
+
+# Generated on the build PC by Tools/Pc/stage-sound.ps1 (the recordings decoded for the game to read)
+Content/Data/sound/

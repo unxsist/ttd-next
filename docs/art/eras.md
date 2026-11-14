@@ -454,7 +454,7 @@ era: **never copy a real model's face or a real make**.
 **P1** is the minimum set that makes each era read in the first "decades" build; **P2** follows;
 **P3** is later. Existing assets are marked *(exists)*.
 
-P1 is about 82 models plus four outfits of people per era: some 20 each for four artists. If that
+P1 is about 84 models plus four outfits of people per era: some 21 each for four artists. If that
 is too much for the first build, start with the **signatures**, the models that carry the
 two-second read on their own, and fill in P1 behind them:
 
@@ -537,7 +537,7 @@ track, catenary, signals, viaducts, the guideway).
 | `house_1960_estate_a` | two-storey council terrace of four, shallow roof, buff brick and panels | 3x2 | 24 x 9 x 7 | 14 | P1 |
 | `house_1975_semi_a` | 1970s private semi with picture window and open lawn | 2x2 | 13 x 8 x 7 | 7 | P2 |
 | `flats_1960_slab_a` | eight- to ten-storey deck-access slab, precast panels | 8x2 | 64 x 14 x 30 | 200 | P1 |
-| `tower_1965_point_a` | **the signature**: 20-storey point block, balcony stacks, roof plant, in lawns | 3x3 | 24 x 24 x 60 | 160 | P1 |
+| `tower_1965_point_a` | **the signature**: 20-storey point block, balcony stacks, roof plant, in lawns (built until 1985) | 3x3 | 24 x 24 x 60 | 160 | P1 |
 | `flats_1960_walkup_a` | four-storey walk-up flats on an old plot: buff brick and concrete bands, flat roof, open stair, balconies; the everyday cold-war renewal of a terrace plot | 3x2 | 24 x 14 x 13 | 36 | P1 |
 | `block_1965_maison_a` | six-storey maisonette block: precast panels, two-storey flats reached from access decks on every second floor, a lift tower | 4x2 | 32 x 14 x 20 | 60 | P1 |
 | `tower_1972_brutal_a` | brutalist tower in board-marked concrete, 25 storeys | 3x3 | 22 x 22 x 75 | 180 | P3 |
@@ -587,7 +587,8 @@ track, catenary, signals, viaducts, the guideway).
 | `industry_mill_1880_a_loft` | the 1880 mill as lofts: new windows, balconies, roof terrace | 6x3 | as the mill | 60 | P2 |
 | `tower_1965_point_a_clad` | the point block overclad in coloured panels | 3x3 | as the tower | 160 | P1 |
 | `office_1995_a` | glass office of ten storeys, granite base | 4x3 | 32 x 24 x 38 | | P1 |
-| `tower_2005_a` | 28-storey glass-balcony residential tower: **the only high-rise of 1995–2029**, so the skyline shows service in that era | 3x3 | 24 x 24 x 90 | 220 | P1 |
+| `tower_1995_glass_a` | 18-storey glass tower in the station quarter: blue-green glass curtain wall in horizontal bands, a two-storey stone base with shops and an entrance canopy, offices low and flats above with recessed balconies, a plant crown on the flat roof; streaked glass, a window-cleaning cradle | 3x3 | 24 x 24 x 62 | 170 | P1 |
+| `tower_2005_a` | 28-storey glass-balcony residential tower: **the tallest of 1995–2029**, so the skyline shows service in that era | 3x3 | 24 x 24 x 90 | 220 | P1 |
 | `retail_1995_shed_a` | big-box retail shed with car park | 10x8 | 80 x 64 x 10 | | P2 |
 | `station_1995_roof_a` | white steel arched glazed roof over an older station (modular, 8 m bays) | 8xN | 64 wide, 18 high | | P1 |
 | `road_1995_paved` | red brick paving for pedestrian streets, bollards | per tile | | | P2 |
@@ -617,6 +618,7 @@ track, catenary, signals, viaducts, the guideway).
 | `flats_2035_infill_a` | five-storey timber infill flats on a single old plot: a white concrete ground floor, timber above, deep planted balconies, a green roof with solar glass | 2x2 | 16 x 14 x 18 | 24 | P1 |
 | `flats_2035_row_a` | five-storey timber flats on a terrace plot: the same language as the infill, a roof terrace, bikes at the door | 3x2 | 24 x 14 x 17 | 36 | P1 |
 | `block_2040_court_a` | **courtyard block**, seven storeys, white concrete frame, timber, green roof, solar glass | 6x6 | 48 x 48 x 24 | 300 | P1 |
+| `tower_2035_mid_a` | 16-storey timber mid-rise in the station quarter: white concrete core and ground floor, pale timber facade with deep planted balconies that step back near the top, a green roof with solar glass; greyed timber, rain marks on the concrete | 3x3 | 24 x 24 x 58 | 180 | P1 |
 | `tower_2045_timber_a` | **the signature**: timber-hybrid tower, 28 storeys, planted terraces | 3x3 | 24 x 24 x 90 | 250 | P1 |
 | `tower_2045_white_a` | landmark tower by the station, 42 storeys, white concrete and glass, sky gardens | 4x4 | 32 x 32 x 150 | 400 | P1 |
 | `tower_1965_point_a_timber` | the 1965 point block wrapped in new timber balconies | 3x3 | 28 x 28 x 60 | 160 | P2 |

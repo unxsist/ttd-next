@@ -88,6 +88,7 @@ u8 era_surface(const World& w, u8 cls, bool town) {
 
 // ---- The town's land, for one step ----------------------------------------------------
 enum : u8 {
+    kSpotPlanned = 0x40, // a flag on a plot kind: the plan's block says so (no station quarter over it)
     kSpotStreet = 0xFD,  // kept open beyond the end of a street: it may go on (no building)
     kSpotNoBuild = 0xFE, // nothing at all: a park, an industry's block, the ring road's line
     kSpotSite = 0xFF,    // a building site
@@ -107,6 +108,12 @@ struct HouseInfo {
     i32 age = 0;
 };
 
+struct Anchor {
+    i32 key; // smaller first
+    i32 x, y;
+    int e;   // the edge its road is on
+};
+
 struct Land {
     i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0, w = 0;
     i32 r = 0;                 // the town's radius
@@ -115,6 +122,10 @@ struct Land {
     std::vector<HouseInfo> info;
     std::vector<StopPoint> stops;
     bool has_roads = false;
+    mutable std::vector<Anchor> grow; // the plots on open land by a road (cached with the land)
+    mutable bool grow_ready = false;
+    mutable std::vector<Anchor> renewal[3]; // densify, renew, decline: cached while what decides them holds
+    mutable u64 renewal_sig[3] = {~0ull, ~0ull, ~0ull};
     bool in(i32 x, i32 y) const { return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
     std::size_t at(i32 x, i32 y) const { return static_cast<std::size_t>((y - y0) * w + (x - x0)); }
 };
@@ -174,40 +185,20 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
     const std::size_t n = static_cast<std::size_t>(l.w) * static_cast<std::size_t>(l.y1 - l.y0 + 1);
     l.house.assign(n, 0);
     l.spot.assign(n, kPlotHousing);
-    // Stations near it.
-    const i16 pax = w.content->passengers;
-    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
-        if (!w.stations.alive_at(i)) continue;
-        const Station& st = w.stations.at(i);
-        const i32 sx = m.tile_x(st.ref_tile);
-        const i32 sy = m.tile_y(st.ref_tile);
-        if (max_of(abs_of(sx - t.cx), abs_of(sy - t.cy)) > reach + 25) continue;
-        StopPoint p{sx, sy, false, false};
-        if (pax >= 0 && pax < kMaxCargo) {
-            p.active = st.cargo[pax].active;
-            p.good = st.cargo[pax].active && st.cargo[pax].rating >= 600;
-        }
-        l.stops.push_back(p);
-    }
-    // What kind of place each tile is: the plan's blocks, else by the station and the centre.
+    // What kind of place each tile is: the plan's blocks, else by the centre (and by the stations:
+    // spot_of, as their ratings change).
     const i32 centre = max_of(2, l.r / 4);
-    for (i32 y = l.y0; y <= l.y1; ++y)
-        for (i32 x = l.x0; x <= l.x1; ++x) {
-            u8 k = kPlotHousing;
-            if (max_of(abs_of(x - t.cx), abs_of(y - t.cy)) <= centre) k = kPlotCentre;
-            for (const StopPoint& s : l.stops)
-                if (s.good && max_of(abs_of(s.x - x), abs_of(s.y - y)) <= 6) k = kPlotStationQuarter;
-            l.spot[l.at(x, y)] = k;
-        }
+    for (i32 y = max_of(l.y0, t.cy - centre); y <= min_of(l.y1, t.cy + centre); ++y)
+        for (i32 x = max_of(l.x0, t.cx - centre); x <= min_of(l.x1, t.cx + centre); ++x) l.spot[l.at(x, y)] = kPlotCentre;
     for (const PlanArea& b : t.plan_blocks)
         for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
             for (i32 x = max_of<i32>(b.x0, l.x0); x <= min_of<i32>(b.x1, l.x1); ++x)
-                l.spot[l.at(x, y)] = (b.kind == kPlotPark || b.kind == kPlotIndustry) ? static_cast<u8>(kSpotNoBuild) : b.kind;
+                l.spot[l.at(x, y)] = (b.kind == kPlotPark || b.kind == kPlotIndustry) ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(b.kind | static_cast<u8>(kSpotPlanned));
     for (const PlanArea& b : t.plan_reserves) {
         if (b.kind == kReserveGrowth) continue;
         for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
             for (i32 x = max_of<i32>(b.x0, l.x0); x <= min_of<i32>(b.x1, l.x1); ++x)
-                l.spot[l.at(x, y)] = b.kind == kReserveRingRoad ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(kPlotStationQuarter);
+                l.spot[l.at(x, y)] = b.kind == kReserveRingRoad ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
     }
     // Its buildings: where they stand and whether they could be replaced.
     l.info.resize(t.houses.size());
@@ -255,6 +246,88 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
         for (i32 x = max_of(l.x0, t.cx - l.r); x <= min_of(l.x1, t.cx + l.r) && !l.has_roads; ++x) l.has_roads = town_road_at(m.tile(x, y));
     (void)town_id;
     return l;
+}
+
+// The stations a town's tiles may be near, as they are now (ratings change all the time).
+void town_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>& out) {
+    out.clear();
+    const Map& m = w.map;
+    const i16 pax = w.content->passengers;
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i)) continue;
+        const Station& st = w.stations.at(i);
+        const i32 sx = m.tile_x(st.ref_tile);
+        const i32 sy = m.tile_y(st.ref_tile);
+        if (max_of(abs_of(sx - t.cx), abs_of(sy - t.cy)) > reach + 25) continue;
+        StopPoint p{sx, sy, false, false};
+        if (pax >= 0 && pax < kMaxCargo) {
+            p.active = st.cargo[pax].active;
+            p.good = st.cargo[pax].active && st.cargo[pax].rating >= 600;
+        }
+        out.push_back(p);
+    }
+}
+
+// What kind of place a tile is: its plot kind, the station quarter within 6 tiles of a good
+// station (unless the plan says otherwise), or kSpotStreet / kSpotNoBuild / kSpotSite.
+u8 spot_of(const Land& l, i32 x, i32 y) {
+    const u8 s = l.spot[l.at(x, y)];
+    if (s >= kSpotStreet) return s;
+    if ((s & kSpotPlanned) != 0) return static_cast<u8>(s & static_cast<u8>(~static_cast<u32>(kSpotPlanned)));
+    for (const StopPoint& p : l.stops)
+        if (p.good && max_of(abs_of(p.x - x), abs_of(p.y - y)) <= 6) return kPlotStationQuarter;
+    return s;
+}
+
+// The towns' pictures of their land, kept between steps while nothing they show has changed.
+struct TownLandCache {
+    struct Entry {
+        u32 town = kNoId;
+        u32 land_rev = 0, track_rev = 0;
+        i32 year = 0, r = 0;
+        std::size_t houses = 0, sites = 0, blocks = 0, reserves = 0;
+        Land land;
+    };
+    std::vector<Entry> entries;
+    std::vector<u64> loose;  // (tile << 32) | object id of every loose object, sorted
+    u32 loose_slots = ~0u;   // the object slots when it was made
+    i32 loose_width = 0;
+};
+
+i32 land_radius(const Town& t) {
+    i32 r = town_radius_of(t);
+    for (const PlanRoad& p : t.plan_roads)
+        if (p.opened) r = max_of<i32>(r, max_of(abs_of(p.x - t.cx), abs_of(p.y - t.cy)) + 1);
+    return r;
+}
+
+const Land& town_land_cached(World& w, const Town& t, u32 tid) {
+    if (w.towns_cache.p == nullptr) w.towns_cache.p = std::make_shared<TownLandCache>();
+    TownLandCache& c = *static_cast<TownLandCache*>(w.towns_cache.p.get());
+    TownLandCache::Entry* e = nullptr;
+    for (TownLandCache::Entry& x : c.entries)
+        if (x.town == tid) e = &x;
+    if (e == nullptr) {
+        c.entries.emplace_back();
+        e = &c.entries.back();
+        e->town = tid;
+        e->land_rev = ~0u;
+    }
+    const i32 r = land_radius(t);
+    if (e->land_rev != w.land_revision || e->track_rev != w.track_revision || e->year != w.cal.year || e->r != r || e->houses != t.houses.size() ||
+        e->sites != t.sites.size() || e->blocks != t.plan_blocks.size() || e->reserves != t.plan_reserves.size()) {
+        e->land = town_land(w, t, tid);
+        e->land_rev = w.land_revision;
+        e->track_rev = w.track_revision;
+        e->year = w.cal.year;
+        e->r = r;
+        e->houses = t.houses.size();
+        e->sites = t.sites.size();
+        e->blocks = t.plan_blocks.size();
+        e->reserves = t.plan_reserves.size();
+    }
+    town_stops(w, t, e->land.r + 8, e->land.stops);
+    return e->land;
 }
 
 // ---- Fitting a building -----------------------------------------------------------------
@@ -343,6 +416,57 @@ void enter_stage(World& w, Site& s, u8 stage) {
     s.stage_to = w.tick + stage_days(w, s, stage) * ticks_per_day(w);
 }
 
+// The loose things (trees, props, hedges) standing on a rectangle of tiles. An index of them by
+// tile, made once and again when the map has more object slots than when it was made (towns only
+// add buildings, which are not loose).
+std::vector<u32> loose_objects_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1) {
+    if (w.towns_cache.p == nullptr) w.towns_cache.p = std::make_shared<TownLandCache>();
+    TownLandCache& c = *static_cast<TownLandCache*>(w.towns_cache.p.get());
+    const Map& m = w.map;
+    const auto add = [&](u32 i) {
+        if (!m.objects.alive_at(i)) return;
+        const MapObject& o = m.objects.at(i);
+        if ((w.content->objects[o.type].flags & (kObjBlocks | kObjOnWater)) != 0) return;
+        const i32 x = min_of(o.x_mm / kTileMm, m.width() - 1);
+        const i32 y = min_of(o.y_mm / kTileMm, m.height() - 1);
+        const u64 v = (static_cast<u64>(m.tile_index(x, y)) << 32) | m.objects.id_at(i);
+        c.loose.insert(std::lower_bound(c.loose.begin(), c.loose.end(), v), v);
+    };
+    if (c.loose_slots == ~0u || c.loose_width != m.width() || c.loose_slots > m.objects.slot_count()) {
+        c.loose.clear();
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i)) continue;
+            const MapObject& o = m.objects.at(i);
+            if ((w.content->objects[o.type].flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+            const i32 x = min_of(o.x_mm / kTileMm, m.width() - 1);
+            const i32 y = min_of(o.y_mm / kTileMm, m.height() - 1);
+            c.loose.push_back((static_cast<u64>(m.tile_index(x, y)) << 32) | m.objects.id_at(i));
+        }
+        std::sort(c.loose.begin(), c.loose.end());
+    } else {
+        for (u32 i = c.loose_slots; i < m.objects.slot_count(); ++i) add(i); // only the new slots
+    }
+    c.loose_slots = m.objects.slot_count();
+    c.loose_width = m.width();
+    std::vector<u32> out;
+    for (i32 y = y0; y <= y1; ++y) {
+        const u64 from = static_cast<u64>(m.tile_index(x0, y)) << 32;
+        const u64 to = (static_cast<u64>(m.tile_index(x1, y)) << 32) | 0xFFFFFFFFull;
+        for (auto it = std::lower_bound(c.loose.begin(), c.loose.end(), from); it != c.loose.end() && *it <= to; ++it) {
+            const u32 id = static_cast<u32>(*it & 0xFFFFFFFFull);
+            const MapObject* o = m.objects.get(id);
+            if (o == nullptr || (w.content->objects[o->type].flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+            const i32 x = o->x_mm / kTileMm;
+            const i32 yy = o->y_mm / kTileMm;
+            if (x >= x0 && x <= x1 && yy >= y0 && yy <= y1) out.push_back(id);
+        }
+    }
+    // In the order of their slots (as a scan of the objects would find them).
+    std::sort(out.begin(), out.end(), [](u32 a, u32 b) { return pool_index(a) < pool_index(b); });
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
 void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
     Map& m = w.map;
     Town& t = w.towns.at(slot);
@@ -365,14 +489,7 @@ void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
             tile.forest_density = 0;
             tile.flags = static_cast<u8>(tile.flags | kTileBlocked);
         }
-    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
-        if (!m.objects.alive_at(i)) continue;
-        const MapObject& lo = m.objects.at(i);
-        if ((w.content->objects[lo.type].flags & (kObjBlocks | kObjOnWater)) != 0) continue;
-        const i32 x = lo.x_mm / kTileMm;
-        const i32 y = lo.y_mm / kTileMm;
-        if (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) m.objects.destroy(m.objects.id_at(i));
-    }
+    for (const u32 id : loose_objects_in(w, f.x0, f.y0, f.x1, f.y1)) m.objects.destroy(id);
     world_event(w, EventType::SiteStarted, w.towns.id_at(slot), s.id, type, static_cast<u32>(s.old.size()));
     t.sites.push_back(std::move(s));
     ++w.land_revision;
@@ -435,32 +552,62 @@ bool advance_site(World& w, u32 slot, std::size_t index) {
 // ---- Steps ----------------------------------------------------------------------------
 enum class Step : u8 { Grow, Densify, Renew, Decline };
 
-struct Anchor {
-    i32 key; // smaller first
-    i32 x, y;
-    int e;   // the edge its road is on
-};
 
 // Tiles on a road (or, in a town without roads, beside its buildings), of the kind the step wants.
+// The edge of tile (x, y) its front would face: a road beside it (or, in a town without roads,
+// one of its buildings, for growth), or -1.
+int front_edge(const Map& m, const Land& l, i32 x, i32 y, bool grow) {
+    for (const int e : {static_cast<int>(kEdgeS), static_cast<int>(kEdgeE), static_cast<int>(kEdgeN), static_cast<int>(kEdgeW)}) {
+        const i32 nx = x + kEdgeDx[e];
+        const i32 ny = y + kEdgeDy[e];
+        if (!m.has_tile(nx, ny)) continue;
+        const bool by = l.has_roads ? town_road_at(m.tile(nx, ny)) : (grow && l.in(nx, ny) && l.house[l.at(nx, ny)] != 0);
+        if (by) return e;
+    }
+    return -1;
+}
+
+bool anchor_before(const Anchor& a, const Anchor& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : a.x < b.x); }
+
+// Tiles on a road (or, in a town without roads, beside its buildings), of the kind the step wants,
+// best first.
 std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, Step step) {
     const Map& m = w.map;
-    std::vector<Anchor> out;
     const i32 r = l.r + 2;
-    for (i32 y = max_of(l.y0, t.cy - r); y <= min_of(l.y1, t.cy + r); ++y)
-        for (i32 x = max_of(l.x0, t.cx - r); x <= min_of(l.x1, t.cx + r); ++x) {
-            const std::size_t i = l.at(x, y);
-            if (l.spot[i] >= kSpotStreet) continue;
-            const u32 h = l.house[i];
-            const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
-            i32 key = 0;
-            if (step == Step::Grow) {
-                if (h != 0 || !town_free_tile(m.tile(x, y))) continue;
-                key = d;
-            } else {
-                if (h == 0) continue;
-                const HouseInfo& hi = l.info[h - 1];
-                if (hi.keep || hi.age < 25) continue;
+    if (step == Step::Grow) { // open land: the same until the land changes
+        if (!l.grow_ready) {
+            l.grow.clear();
+            for (i32 y = max_of(l.y0, t.cy - r); y <= min_of(l.y1, t.cy + r); ++y)
+                for (i32 x = max_of(l.x0, t.cx - r); x <= min_of(l.x1, t.cx + r); ++x) {
+                    const std::size_t i = l.at(x, y);
+                    if (l.spot[i] >= kSpotStreet || l.house[i] != 0 || !town_free_tile(m.tile(x, y))) continue;
+                    const int e = front_edge(m, l, x, y, true);
+                    if (e >= 0) l.grow.push_back(Anchor{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), x, y, e});
+                }
+            std::sort(l.grow.begin(), l.grow.end(), anchor_before);
+            l.grow_ready = true;
+        }
+        return l.grow;
+    }
+    // Its buildings: only their own tiles need looking at. What decides them besides the land:
+    // the town's size bracket, whether it is under pressure, and the stations near it.
+    u64 sig = static_cast<u64>(t.population < 2000 ? 0 : (t.population < 5000 ? 1 : (t.population <= 10000 ? 2 : (t.population <= 50000 ? 3 : 4))));
+    sig = sig * 2 + (under_pressure(t) ? 1u : 0u);
+    for (const StopPoint& p : l.stops) sig = sig * 1000003u + static_cast<u64>(hash3(static_cast<u32>(p.x), static_cast<u32>(p.y), (p.good ? 2u : 0u) + (p.active ? 1u : 0u)));
+    const int slot = step == Step::Densify ? 0 : (step == Step::Renew ? 1 : 2);
+    if (l.renewal_sig[slot] == sig) return l.renewal[slot];
+    std::vector<Anchor>& out = l.renewal[slot];
+    out.clear();
+    l.renewal_sig[slot] = sig;
+    for (const HouseInfo& hi : l.info) {
+        if (hi.keep || hi.age < 25) continue;
+        for (i32 y = max_of(hi.y0, max_of(l.y0, t.cy - r)); y <= min_of(hi.y1, min_of(l.y1, t.cy + r)); ++y)
+            for (i32 x = max_of(hi.x0, max_of(l.x0, t.cx - r)); x <= min_of(hi.x1, min_of(l.x1, t.cx + r)); ++x) {
+                const std::size_t i = l.at(x, y);
+                if (l.spot[i] >= kSpotStreet || l.house[i] == 0) continue;
+                const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
                 const u8 maxc = max_class_at(t, l, x, y);
+                i32 key = 0;
                 if (step == Step::Densify) {
                     if (maxc < hi.cls + (under_pressure(t) ? 1 : 2)) continue;
                     key = -100 * (maxc - hi.cls) + d;
@@ -472,20 +619,11 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     else if (hi.outdated && hi.age >= 30) key = -d;
                     else continue;
                 }
+                const int e = front_edge(m, l, x, y, false);
+                if (e >= 0) out.push_back(Anchor{key, x, y, e});
             }
-            for (const int e : {static_cast<int>(kEdgeS), static_cast<int>(kEdgeE), static_cast<int>(kEdgeN), static_cast<int>(kEdgeW)}) {
-                const i32 nx = x + kEdgeDx[e];
-                const i32 ny = y + kEdgeDy[e];
-                if (!m.has_tile(nx, ny)) continue;
-                bool by = false;
-                if (l.has_roads) by = town_road_at(m.tile(nx, ny));
-                else by = l.in(nx, ny) && l.house[l.at(nx, ny)] != 0 && step == Step::Grow;
-                if (!by) continue;
-                out.push_back(Anchor{key, x, y, e});
-                break;
-            }
-        }
-    std::sort(out.begin(), out.end(), [](const Anchor& a, const Anchor& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+    }
+    std::sort(out.begin(), out.end(), anchor_before);
     return out;
 }
 
@@ -493,7 +631,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
 bool town_step(World& w, u32 slot, Step step) {
     Town& t = w.towns.at(slot);
     const u32 tid = w.towns.id_at(slot);
-    const Land l = town_land(w, t, tid);
+    const Land& l = town_land_cached(w, t, tid);
     if (l.w == 0) return false;
     std::vector<Anchor> anchors = anchors_for(w, t, l, step);
     // Growth goes on from where it last built (the gaps nearer in were tried and are too small
@@ -520,7 +658,7 @@ bool town_step(World& w, u32 slot, Step step) {
     const u32 tries = min_of<u32>(256, static_cast<u32>(anchors.size()));
     for (u32 n = 0; n < tries; ++n) {
         const Anchor& a = anchors[(first + n) % anchors.size()];
-        const u8 spot = l.spot[l.at(a.x, a.y)];
+        const u8 spot = spot_of(l, a.x, a.y);
         const u8 maxc = max_class_at(t, l, a.x, a.y);
         u8 cls_hi = maxc;
         u8 cls_lo = 1;
@@ -583,7 +721,7 @@ bool extend_street(World& w, u32 slot) {
     Map& m = w.map;
     Town& t = w.towns.at(slot);
     const u32 tid = w.towns.id_at(slot);
-    const Land l = town_land(w, t, tid);
+    const Land& l = town_land_cached(w, t, tid);
     if (l.w == 0 || !l.has_roads) return false;
     struct Cand {
         i32 key, x, y;
@@ -658,7 +796,7 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
     u32 budget = need_room ? 4 : 8 + static_cast<u32>(t.plan_roads.size()) / 50;
     bool changed = false;
     std::vector<u32> clear; // buildings in the way (indices into Town::houses)
-    const Land l = town_land(w, t, tid);
+    const Land& l = town_land_cached(w, t, tid);
     for (PlanRoad& p : t.plan_roads) {
         if (budget == 0) break;
         if (p.opened || (p.opens_at > t.population && !need_room) || !m.has_tile(p.x, p.y)) continue;

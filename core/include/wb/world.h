@@ -489,6 +489,19 @@ struct World {
         std::vector<u64> heap;
         u32 generation = 0;
     } route;
+    // towns.cpp keeps each town's picture of its land here between steps while nothing changes
+    // (keyed by the revisions). Not state: a copy of the world starts without it.
+    struct TownsCache {
+        std::shared_ptr<void> p;
+        TownsCache() = default;
+        TownsCache(const TownsCache&) {}
+        TownsCache& operator=(const TownsCache&) {
+            p.reset();
+            return *this;
+        }
+        TownsCache(TownsCache&&) = default;
+        TownsCache& operator=(TownsCache&&) = default;
+    } towns_cache;
 
     // ---- lifecycle ----
     void init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u64 seed_in);

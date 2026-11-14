@@ -385,6 +385,20 @@ bool UWbUiSubsystem::GetWorldPointer(FVector2D& OutViewportPx, bool& bOutLeftOnW
 	return true;
 }
 
+bool UWbUiSubsystem::GetSelectedTrain(uint32& OutTrainId) const
+{
+	// A vehicle's window is keyed "t<train id>" (WbUiGame.cpp); the one in front is the selection.
+	const FWbWindow* Front = nullptr;
+	if (!Ui || bUiOff) { return false; }
+	for (const FWbWindow& Win : Ui->Windows)
+	{
+		if (Win.Kind == TEXT("vehicle") && !Win.bClosing && Win.Key.StartsWith(TEXT("t")) && Win.Key.Mid(1).IsNumeric() && (!Front || Win.Z > Front->Z)) { Front = &Win; }
+	}
+	if (!Front) { return false; }
+	OutTrainId = uint32(FCString::Atoi(*Front->Key.Mid(1)));
+	return true;
+}
+
 bool UWbUiSubsystem::MapToRef(const FVector2D& MapM, FVector2f& OutRefPx) const
 {
 	const AWbTerrain* Terrain = AWbTerrain::Get(GetWorld());

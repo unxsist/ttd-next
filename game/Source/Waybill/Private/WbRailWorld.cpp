@@ -404,6 +404,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 			PlacedThings.Add({ IdName, FWbRailFrame::Facing(FVector(Pos.X, Pos.Y, Z), Front, FVector::UpVector), bRailProp && !Id.Contains(TEXT("fence")) && !Id.Contains(TEXT("crossing_deck")) });
 		}
 	}
+	Lineside.bPathSignals = Bridge != nullptr && Sim->Signalling() != 0;   // new games: the simulation's own signals are drawn
 	Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site);
 	const double T4 = FPlatformTime::Seconds();
 
@@ -811,6 +812,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	{
 		if (E.type == wb::EventType::TrainWhistle) { Steam.Whistle(E.a); Lineside.OnWhistle(E.a); }
 	}
+	Lineside.SetClearSignals(Snap->clear_signals);
 	Lineside.Update(Trains, Dt);
 	Weir.Update(this, SimSeconds + WarpTicks / 30.0);   // the game's clock: the water stops when the game is paused
 	if (!MapObjects.IsValid()) { MapObjects = AWbObjects::Get(this); }

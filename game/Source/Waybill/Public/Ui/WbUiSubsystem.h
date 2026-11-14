@@ -66,6 +66,8 @@ public:
 	 * pane). The build tools take their pointer from here. False before any pointer event.
 	 */
 	bool GetWorldPointer(FVector2D& OutViewportPx, bool& bOutLeftOnWorld) const;
+	/** rail (signals): the train the player has selected (its window in front), for the ribbon of its reserved path. */
+	bool GetSelectedTrain(uint32& OutTrainId) const;
 	/** Called by the root widget: runs one interface frame and hands the draw list to Slate. */
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }

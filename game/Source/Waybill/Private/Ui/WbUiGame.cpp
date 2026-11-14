@@ -636,6 +636,11 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
+		// >>> rail (signals): path signals (AWbBuild draws the ghost and submits; the option's index is read by AWbBuild::OnUiTool)
+		M.Tools.Add(Tool(TEXT("signals"), TEXT("5"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60));
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way.") });
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways.") });
+		// <<< rail
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));

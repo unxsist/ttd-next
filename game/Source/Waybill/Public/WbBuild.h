@@ -32,6 +32,13 @@
 //   Remove    the same drag; the plan shows what goes and what comes back.
 //   Platform  press on a tile, drag along the track's axis for the length, release.
 //   Depot     point at a tile; the depot's track leaves by the edge nearest the pointer. Click.
+//   Signal    click a piece of track: a path signal at the end of the piece nearer the pointer, facing trains
+//             that run towards it (click it again to take it away); or drag along track for one every few
+//             tiles facing the way of the drag. With "both ways", two-way pairs. The label says how long a
+//             train may be to wait there.
+//
+// The reserved path of the selected train (its window in front, or the train under the pointer while no tool
+// is in hand) is drawn as a thin ribbon from its head to where its authority ends.
 //
 // The ghost is engine styling: boxes in one unlit material, drawn over the world. Blue-white is
 // what will be built, amber a bank, umber a cutting, steel a bridge, violet a tunnel, red a
@@ -49,7 +56,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
 UENUM()
-enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot };
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal };
 
 /** One problem of the plan in hand, in words, where it is. */
 struct FWbBuildProblem
@@ -79,6 +86,9 @@ struct FWbBuildState
 	bool bBendLate = false;      // track: the other of the two dogleg shapes
 	bool bStayLevel = false;     // track: keep the starting level
 	int32 PlatformTiles = 5;     // platform: length of a click without a drag
+	bool bSignalBoth = false;    // signal: two-way pairs
+	int32 SignalSpacing = 8;     // signal: a dragged row puts one every so many tiles
+	double StandingRoomM = 0.0;  // signal: how long a train may be to wait at the signal in hand (0: not known)
 	bool bRouteCutShort = false; // track: the route ends before the pointer's node (it cannot be reached exactly)
 };
 
@@ -113,6 +123,7 @@ public:
 	void SetBendLate(bool bLate) { State.bBendLate = bLate; bDirty = true; }
 	void SetStayLevel(bool bLevel) { State.bStayLevel = bLevel; bDirty = true; }
 	void SetPlatformTiles(int32 Tiles) { State.PlatformTiles = FMath::Clamp(Tiles, 1, 24); bDirty = true; }
+	void SetSignalBoth(bool bBoth) { State.bSignalBoth = bBoth; bDirty = true; }
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
@@ -153,12 +164,17 @@ private:
 	void BuildGhost();
 	void Box(const FVector& A, const FVector& B, double Width, double Thick, const FLinearColor& Color);
 	void FlushGhost();
+	void UpdateRibbon();
 
 	TWeakObjectPtr<AWbRailWorld> Rail;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ghost;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMaterial;
 	TArray<FGhostBox> Boxes;
 	int32 ShownBoxes = 0;
+	// The reserved path of the selected train.
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ribbon;
+	uint64 RibbonKey = 0;
+	int32 RibbonShown = 0;
 
 	FWbBuildState State;
 	struct FPlanData;                 // the core's command and plan in hand (WbBuild.cpp)

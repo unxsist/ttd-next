@@ -57,6 +57,43 @@ bool FWbLineside::AddSignal(const FVector& TrackPoint, const FVector& TravelDir,
 	return true;
 }
 
+bool FWbLineside::AddPathSignal(const FVector& TrackPoint, const FVector& TravelDir, uint32 Ref, const FWbSite& Site)
+{
+	// On the left of its track, facing the train it governs; on the right where the left is taken (water, a
+	// platform, another track's gauge); and on the left all the same when neither side is free: it must be seen.
+	FWbRailFrame F = FWbRailFrame::Along(TrackPoint, TravelDir, Up);
+	const FVector Left = TrackPoint - F.X * 3.2, Right = TrackPoint + F.X * 3.2;
+	const auto Free = [&](const FVector& At)
+	{
+		FWbRailFrame Try = F;
+		Try.O = At;
+		return !(Fit.Fouls(SignalPost, Try) || Site.IsWet(At.X, At.Y) || Fit.InsideAny(At + FVector(0, 0, 0.5), TEXT("platform_")));
+	};
+	F.O = Free(Left) || !Free(Right) ? Left : Right;
+	FSignal S;
+	S.Frame = F;
+	S.Dir = TravelDir.GetSafeNormal();
+	S.Ref = Ref;
+	const FWbRailAssetDef& Def = WbRail::Asset(SignalPost);
+	for (const FWbRailPartDef& P : Def.Parts)
+	{
+		if (P.Kind == EWbRailPart::Rotor) { S.ArmAt = P.At; S.ClearDeg = P.ActiveDeg; S.Angle = P.RestDeg; }
+	}
+	if (const FVector2D* Was = ArmWas.Find(Ref)) { S.Angle = Was->X; S.Rate = Was->Y; }
+	Signals.Add(S);
+	// Not through Add(): a map that places signal posts of its own must not keep the simulation's from being drawn.
+	Batches.FindOrAdd(SignalPost).Add(F.ToUE(FVector::ZeroVector, false));
+	BatchGround.FindOrAdd(SignalPost).Add(-1000.0f);
+	Fit.Add(SignalPost, F, 0, true);
+	return true;
+}
+
+void FWbLineside::SetClearSignals(const std::vector<wb::PieceRef>& Clear)
+{
+	ClearNow.Reset();
+	for (const wb::PieceRef Ref : Clear) { ClearNow.Add(uint32(Ref)); }
+}
+
 void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry, const FWbRailTrack& Track, const TSet<FName>& Placed, const FWbSite& Site)
 {
 	const auto Ground = [&Site](double X, double Y) { return Site.GroundAt(X, Y); };
@@ -68,6 +105,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	Components.Reset();
 	Batches.Reset();
 	BatchGround.Reset();
+	// A path signal's arm stays where it is when the railway is drawn again (a piece of track laid elsewhere).
+	ArmWas.Reset();
+	for (const FSignal& S : Signals) { if (S.Ref != 0xFFFFFFFFu) { ArmWas.Add(S.Ref, FVector2D(S.Angle, S.Rate)); } }
 	Signals.Reset();
 	Stats = FStats();
 	const int32 W = Map.width(), H = Map.height();
@@ -160,7 +200,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		for (int32 X = 0; X < W; ++X)
 		{
 			const wb::Tile& Tile = Map.tile(X, Y);
-			if (Tile.station == 0 || Tile.track == 0) { continue; }
+			if (bPathSignals || Tile.station == 0 || Tile.track == 0) { continue; }   // with path signals none stands for show
 			const bool bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
 			const int32 Dx = bNS ? 0 : 1, Dy = bNS ? 1 : 0;
 			for (const int32 Step : { 1, -1 })
@@ -178,6 +218,36 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				// ramp), not out on the next tile.
 				const FVector Dir(Dx * Step, Dy * Step, 0);
 				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y)) + Dir * 3.92, Dir, Site);
+			}
+		}
+	}
+
+	// ---- Path signals: one at the exit node of every signalled directed piece (not in a tunnel's bore).
+	if (bPathSignals)
+	{
+		for (int32 Y = 0; Y < H; ++Y)
+		{
+			for (int32 X = 0; X < W; ++X)
+			{
+				const wb::Tile& Tile = Map.tile(X, Y);
+				if (Tile.signals == 0) { continue; }
+				for (int32 Slot = 0; Slot < 7; ++Slot)
+				{
+					for (uint32 Dir = 0; Dir < 2; ++Dir)
+					{
+						if ((Tile.signals & (1u << (Slot * 2 + int32(Dir)))) == 0) { continue; }
+						const wb::Layer Layer = Slot < 6 ? wb::kLayerSurface : wb::kLayerBridge;
+						const wb::Piece Piece = Slot < 6 ? wb::Piece(Slot) : wb::axis_piece(Tile.bridge);
+						const wb::Edge EA = wb::kPieceEndA[Piece], EB = wb::kPieceEndB[Piece];
+						const wb::Edge From = Dir ? EB : EA, To = Dir ? EA : EB;
+						const double Z = Layer == wb::kLayerBridge ? double(Tile.bridge_level)
+							: Tile.formation != wb::kFormNone ? double(wb::formation_edge_level(Tile.formation, Tile.formation_level, To)) : Site.GroundAt(X * 8.0 + wb::kEdgeHx[To] * 4.0, Y * 8.0 + wb::kEdgeHy[To] * 4.0);
+						const FVector A(X * 8.0 + wb::kEdgeHx[From] * 4.0, Y * 8.0 + wb::kEdgeHy[From] * 4.0, Z), B(X * 8.0 + wb::kEdgeHx[To] * 4.0, Y * 8.0 + wb::kEdgeHy[To] * 4.0, Z);
+						// A metre and a half short of the node: where the train that it holds stops.
+						const FVector Travel = (B - A).GetSafeNormal();
+						AddPathSignal(B - Travel * 1.5, Travel, uint32(wb::make_ref(Map.tile_index(X, Y), Layer, Piece, Dir)), Site);
+					}
+				}
 			}
 		}
 	}
@@ -416,7 +486,7 @@ void FWbLineside::Update(const FWbTrainRender& Trains, double DeltaSeconds)
 	UInstancedStaticMeshComponent* C = Arms.Get();
 	// Every signal looks at every train: fine for a railway, not for the scale spike's 3,000 stations.
 	// (When the core has signals of its own, their aspects come from the snapshot and this search goes.)
-	if (!C || Signals.Num() == 0 || Signals.Num() > 128) { return; }
+	if (!C || Signals.Num() == 0 || Signals.Num() > 4096) { return; }
 	const TArray<FWbTrainState>& States = Trains.GetTrains();
 	const TArray<FWbRailFrame>& Bodies = Trains.GetBodies();
 	bool bMoved = false;
@@ -425,9 +495,10 @@ void FWbLineside::Update(const FWbTrainRender& Trains, double DeltaSeconds)
 	for (FSignal& S : Signals)
 	{
 		const FVector At = S.Frame.O + S.Frame.X * 3.2;   // the point of its track abreast of the post
-		bool bClear = false;
+		bool bClear = S.Ref != 0xFFFFFFFFu && ClearNow.Contains(S.Ref);   // a path signal shows what the simulation says
 		for (const FWbTrainState& Train : States)
 		{
+			if (S.Ref != 0xFFFFFFFFu) { break; }
 			if (Train.NumVehicles == 0 || !Bodies.IsValidIndex(Train.FirstVehicle)) { continue; }
 			const FWbRailFrame& Loco = Bodies[Train.FirstVehicle];
 			const FVector Heading = -Loco.Y;

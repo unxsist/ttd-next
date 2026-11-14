@@ -141,6 +141,10 @@ constexpr i32 formation_top_mm(u8 formation, i32 level) {
 constexpr i32 formation_edge_level(u8 formation, i32 level, Edge e) { return (formation_edge_mm(formation, level, e) + 1000000) / 1000 - 1000; }
 constexpr i32 formation_corner_level(u8 formation, i32 level, int corner) { return (formation_corner_mm(formation, level, corner) + 1000000) / 1000 - 1000; }
 
+void tile_save(Writer& w, const Tile& t); // the canonical tile record (21 bytes)
+void tile_load(Reader& r, Tile& t);
+bool tile_equal(const Tile& a, const Tile& b);
+
 struct MapObject {
     u16 type = 0;     // index into Content::objects
     u8 rot = 0;       // quarter turns counter-clockwise seen from above; 0 = front faces south (-y).

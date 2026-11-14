@@ -170,6 +170,7 @@ void Sim::publish_locked() {
         snap->companies[i].month = c.month;
         snap->companies[i].last_month = c.last_month;
         snap->companies[i].total = c.total;
+        for (const UndoRecord& u : world_.undo) snap->companies[i].undo_records += u.company == i ? 1u : 0u;
     }
     snap->economy_month = world_.economy_month();
     snap->month_tick = world_.tick % 3000u;

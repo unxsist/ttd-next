@@ -58,6 +58,12 @@ Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 statio
 // already at that node, else the ground.
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company = 0);
 
+// The corner of the land nearest to a point (millimetres): what cmd::shape_land raises or lowers.
+inline void nearest_corner(i32 x_mm, i32 y_mm, i32& corner_x, i32& corner_y) {
+    corner_x = (x_mm + kHalfTileMm) / kTileMm;
+    corner_y = (y_mm + kHalfTileMm) / kTileMm;
+}
+
 // Signals along existing track, from one node to another by the same dogleg as drag_track:
 // one every `spacing` tiles (the longest train that will run there, plus two, is a good
 // number), each facing a train that runs the way of the drag, so the track becomes one-way

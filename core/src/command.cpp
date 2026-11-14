@@ -1052,6 +1052,8 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::BuyTrain, "buy_train"},
     {CmdType::SetRules, "set_rules"},
     {CmdType::SetSignals, "set_signals"},
+    {CmdType::ShapeLand, "shape_land"},
+    {CmdType::Undo, "undo"},
 };
 
 } // namespace command_impl
@@ -1135,6 +1137,9 @@ const char* err_text(Err e) {
     case Err::NotConnected: return "no track leads there";
     case Err::LineIncomplete: return "a line needs at least two stops";
     case Err::SignalOnJunction: return "a signal cannot stand on a turnout or a crossing";
+    case Err::NothingToUndo: return "there is nothing to undo";
+    case Err::UndoChanged: return "this cannot be undone: something was changed here afterwards";
+    case Err::LineCallsHere: return "a line still calls at this station";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

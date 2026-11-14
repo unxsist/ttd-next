@@ -453,6 +453,25 @@ era: **never copy a real model's face or a real make**.
 **P1** is the minimum set that makes each era read in the first "decades" build; **P2** follows;
 **P3** is later. Existing assets are marked *(exists)*.
 
+P1 is about 75 models plus four outfits of people per era: some 19 each for four artists. If that
+is too much for the first build, start with the **signatures**, the models that carry the
+two-second read on their own, and fill in P1 behind them:
+
+| Era | Signatures (build these first) |
+|---|---|
+| Brick and Steam | `house_1890_terrace_a`, `shop_1890_a`, `industry_mill_1880_a`, `road_1880_setts` |
+| Deco and Wire | `house_1930_semi_a`, `cinema_1935_a`, `road_1925_tarmac` with `prop_pole_wires_a` and `prop_lamp_1930_a`, `bus_1932_dd_a`, `car_1936_a`, `loco_stream_1937_a` |
+| Concrete and Sodium | `tower_1965_point_a`, `flats_1960_slab_a`, `shop_1965_precinct_a`, `road_1965_dual` and `road_1965_roundabout` with `prop_lamp_1965_sodium_a`, `car_1972_a`, `loco_diesel_1960_a`, `track_catenary_portal_1965_a` |
+| Contemporary | `office_1995_a`, `tower_1965_point_a_clad`, `car_1995_a`, `hst_1995_a` with `bridge_1995_viaduct_*` and `prop_rail_noisewall_8m` |
+| The Quiet | `tower_2045_timber_a`, `block_2040_court_a`, `road_2040_boulevard`, `pod_2045_a`, `maglev_2045_*`, `guideway_2045_*`, `station_2045_maglev_a` |
+
+A split that keeps each artist on one kind of thing across all eras, so each era's set comes out
+consistent: **houses and flats** (terraces, semis, estates, slabs, towers, courtyard blocks);
+**centre, civic, industry and stations** (shops, precinct, cinema, offices, mill, factories,
+station buildings and canopies); **road vehicles and street furniture** (cars, buses, lorries,
+trams, pods, lamps, poles, signs, road surfaces with the engine team); **railway** (trains,
+track, catenary, signals, viaducts, the guideway).
+
 ### 7.1 Brick and Steam (1850–1917)
 
 | Id | What | Tiles | Metres | People | P |
@@ -655,5 +674,48 @@ beside each image in `art/2d/concept/eras/<job>/`. The town series is drawn from
 over the 2244 game frame (the village the player played), each image built on the previous one so that
 what survives stays in place; it stands in for Madderbridge.
 
-(Images and verdicts are added as the jobs finish; see the folder.)
+What each image is for, and what is wrong in it: the image is the target for mood, mix and
+density; where it copies a real vehicle, build our own.
+
+**The town series** (the game camera, the same frame in every year):
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `town_1935` | the interwar town: tarred main roads with poles and wires, the deco cinema on the square, a garage with pumps, semis with hipped roofs and long gardens, a deco factory, a double-deck bus, the doubled railway with semaphores | the centre is a little too tidy for 1935 |
+| `town_1965` | **the reference for cold-war modern**: two point blocks and a slab in lawns, council terraces, the precinct, a multi-storey car park, the ring road with roundabout and flyover, a demolition site with a crane, catenary portals and colour lights on the curve, the concrete station with a blue diesel and a container train; the church and the cinema survive in place | cars a little too clean |
+| `town_1995` | regeneration: towers overclad in terracotta and blue, a demolished tower's site as a park, glass offices by the station, the precinct as red-paved streets under a glazed arcade, a tram, the high-speed viaduct with noise walls on the curve, the mill as lofts, a supermarket | over-sharpened, slightly illustrated finish; the game's finish is softer |
+| `town_2050_b` | the city round the maglev: slim towers of white concrete, glass and timber by the new station (one of about 40 storeys), courtyard blocks with green and solar roofs, the slender white guideway sweeping along the curve into a timber-ribbed station, the old station building kept, light rail on pylons, the river rewilded; church, cinema, school and mill still in place | the finish is over-sharpened and illustrated (it built up along the chain of images: the game's finish is the soft one of 1905); no maglev train visible on the guideway; still more tan timber than white; the towers should be taller and more of them for 180,000 people. A first take (`town_2050`) had low towers and a heavy guideway |
+
+![1935](../../art/2d/concept/eras/town_1935/eras_town_1935.jpg)
+![1965](../../art/2d/concept/eras/town_1965/eras_town_1965.jpg)
+![1995](../../art/2d/concept/eras/town_1995/eras_town_1995.jpg)
+![2050](../../art/2d/concept/eras/town_2050_b/eras_town_2050_b.jpg)
+
+**Street level** (the closer game camera; the frame about 150 m across):
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `street_1905` | the Victorian town street the game lacks: setts with tram rails, an open-top electric tram, drays and cabs, gas lamps, awnings, a chapel, terraces with yards, smoke | very crowded (right for a market day, not for every street) |
+| `street_1935` | **the reference for the interwar street**: deco cinema, faience department store, shopping parade, garage with pumps, tram and double-deck bus, dark saloons, Belisha beacons, poles and wires | zebra stripes came in 1951: use the studded crossing for 1934–50 |
+| `street_1970` | **the reference for cold-war street life**: the concrete precinct with planters and a canopy, the ring road flyover, point blocks and deck-access flats, sodium lamp heads, boxy cars, a rear-engine double-deck | the cars and the van are close copies of real 1970s models: ours must be generic |
+| `street_2050` | the future street: a boulevard of trees, a cycle track, a light railway on white pylons, driverless pods, timber blocks with green roofs, a kept Victorian terrace, a timber market hall | edges toward an architect's rendering: more wear, more mess in the game |
+
+![1905](../../art/2d/concept/eras/street_1905/eras_street_1905.jpg)
+![1935](../../art/2d/concept/eras/street_1935/eras_street_1935.jpg)
+![1970](../../art/2d/concept/eras/street_1970/eras_street_1970.jpg)
+![2050](../../art/2d/concept/eras/street_2050/eras_street_2050.jpg)
+
+**The railway of each era:**
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `rail_1935` | the deco station (glazed drum with clock, flat cantilevered canopies, concrete footbridge), the streamliner's proportions, the green electric unit, the forecourt with a bus | the streamliner is very close to a real 1937 engine (blue with silver lines): the Hobby class needs its own nose and livery |
+| `rail_1970` | **the reference for the 1970s railway**: butterfly canopies on V-columns, catenary portals, colour lights, the power signal box, sodium light on wet concrete, a container train | the locomotive, unit and shunter copy real British designs closely: build our own Raven and Heron |
+| `rail_1995` | the high-speed line: concrete viaduct with round piers and noise walls, tubular masts, a long white train with a red band, a new station roof, regeneration round it | the regional unit copies a real one |
+| `rail_2050` | **the reference for the maglev, its guideway and its station**: needle nose, white and dark glass with a light strip, timber-ribbed roof over glass, the old station building as the entrance, pods and light rail below | the pylon is heavier than section 7.6 asks (keep the shape, halve the bulk) |
+
+![1935](../../art/2d/concept/eras/rail_1935/eras_rail_1935.jpg)
+![1970](../../art/2d/concept/eras/rail_1970/eras_rail_1970.jpg)
+![1995](../../art/2d/concept/eras/rail_1995/eras_rail_1995.jpg)
+![2050](../../art/2d/concept/eras/rail_2050/eras_rail_2050.jpg)
 

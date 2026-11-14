@@ -1,0 +1,11 @@
+# The camera for tools/rail/scripts/signals.txt: the building by pointer, then two trains passing at the loop.
+# Film times; the game runs three times as fast from its 37th to its 136th second (film 37 to 70).
+shot platform_a dur=7 look=1062,652 dist=190 bearing=20 pitch=45 fov=22 blur=0.2
+shot main dur=5 look=1228,652 dist=560 bearing=0 pitch=52 fov=28 blur=0.2 cut=1
+shot platform_b dur=4.5 look=1392,652 dist=190 bearing=20 pitch=45 fov=22 blur=0.2 cut=1
+shot depot dur=3.5 look=1046,652 dist=140 bearing=20 pitch=44 fov=22 blur=0.2 cut=1
+shot loop dur=8 look=1224,656 dist=230 bearing=20 pitch=48 fov=24 blur=0.2 cut=1
+shot signals dur=6 look=1220,656 dist=170 bearing=15 pitch=42 fov=24 blur=0.2 cut=1
+shot bought dur=4 look=1060,652 dist=210 bearing=20 pitch=42 fov=24 blur=0.2 cut=1
+shot running dur=33 look=1228,652 dist=620 bearing=10 pitch=55 fov=28 blur=0.2 cut=1
+shot passing dur=50 look=1250,656 dist=300 bearing=20 pitch=42 fov=24 blur=0.2 cut=1

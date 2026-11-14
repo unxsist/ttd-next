@@ -106,6 +106,19 @@ public:
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;
 	wb::Command LiftTrack(const std::vector<wb::TrackItem>& Items) const;
 	void TrackItemsOf(const wb::Command& C, std::vector<wb::TrackItem>& Out) const;
+	// Path signals (docs/core/api.md, 15.1)
+	wb::Command SignalsAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, int Spacing, bool bBoth) const;
+	wb::Command SetSignals(const std::vector<wb::SignalItem>& Items) const;
+	void SignalItemsOf(const wb::Command& C, std::vector<wb::SignalItem>& Out) const;
+	/** How long a train can be to stand at a signal on the directed piece, millimetres (wb::tool::standing_room_mm). */
+	int StandingRoomMm(const wb::Map& Map, wb::PieceRef At) const;
+	/** The map's signalling rule: 0 the M1 diorama (trains keep apart by braking distance), 1 station blocks and path signals. */
+	int Signalling() const;
+	/**
+	 * The smooth centre line along consecutive pieces (a train's reserved path), sampled every StepM metres from
+	 * FromM metres into the first piece to the end of the last. Rail top is 0.45 m above the samples.
+	 */
+	void RouteLine(const wb::Map& Map, const wb::PathStep* Steps, size_t Count, double FromM, double StepM, std::vector<wb::present::RailSample>& Out) const;
 	/** What the command would build, what it costs and every problem it has. Changes nothing. */
 	wb::Plan Plan(const wb::Command& C) const;
 	/** Applied by the simulation at the start of its next tick. */

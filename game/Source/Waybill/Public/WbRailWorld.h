@@ -182,6 +182,9 @@ private:
 	bool bHaveSmoothLook = false;
 	bool bShotStarted = false;
 	bool bChimneysLit = false;
+	struct FWindingVent { int32 Handle = -1; FVector2D At = FVector2D::ZeroVector; };   // rail (industries)
+	TArray<FWindingVent> WindingVents;
+	uint32 IdleMonth = 0xFFFFFFFFu;
 	int32 SiteProblems = 0;
 	FVector ShotOrigin = FVector::ZeroVector, ShotForward = FVector::ForwardVector, ShotSide = FVector::RightVector;
 

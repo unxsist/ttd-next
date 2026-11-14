@@ -59,6 +59,13 @@ public:
 	bool Claim(const FWbPlacement& Placement, double GroundZ);
 	/** Everything is placed, the railway is built: work out who does what. Review: the asset gallery (every clip in turn). */
 	void Begin(const AWbTerrain* Terrain, FWbSimBridge* Bridge, bool bReview);
+	/**
+	 * rail (building): the track changed while the game runs. When platforms were built or taken up, the walkable
+	 * world is worked out again, every station keeps its platform, and each new platform gets a few people to
+	 * wait on it (tune life.new_platform_crowd, 4, and two more who come off the first train): they board and
+	 * alight as the crowds the map placed do.
+	 */
+	void OnRailwayChanged();
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -230,6 +237,7 @@ private:
 	struct FCart { int32 Body = -1, BodySlot = -1; TArray<int32> WheelKind, WheelSlot; TArray<FVector> WheelAt; TArray<double> WheelRadius; int32 Horse = -1, Carter = -1; FVector Hitch = FVector::ZeroVector, Seat = FVector::ZeroVector; bool bRider = false; double Rolled = 0.0; FVector2D Pos; double Yaw = 0.0, Z = 0.0; FVector2D Park; double ParkYaw = 0.0; int32 Stop = -1; };
 	TArray<FCart> Carts;
 	TArray<FVector3d> Still;                     // placed figures that cannot move: x, y, radius (they stand in the way)
+	uint64 PlatformsSeen = 0;                    // rail (building): the station tiles the world was last built from, as a number
 	TArray<FVector2D> CartStops;
 	TArray<double> CartStopYaw;
 

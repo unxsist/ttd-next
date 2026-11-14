@@ -432,6 +432,8 @@ void FWbSimBridge::GetTrains(TArray<FWbTrainPose>& Out)
 	Out.Reserve(int32(Snap->trains.size()));
 	for (const wb::present::TrainView& View : Snap->trains)
 	{
+		// rail (building): a train that waits in its depot has no place on the map (docs/core/api.md, 14.5: do not pose it)
+		if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty()) { continue; }
 		wb::present::pose_train(Map, Content, View, Alpha, Pose);
 		FWbTrainPose& T = Out.AddDefaulted_GetRef();
 		T.Id = View.id;
@@ -443,6 +445,7 @@ void FWbSimBridge::GetTrains(TArray<FWbTrainPose>& Out)
 		{
 			FWbVehiclePose& Vehicle = T.Vehicles.AddDefaulted_GetRef();
 			Vehicle.Type = VP.type;
+			Vehicle.bVisible = VP.visible;
 			Vehicle.Body = ToPose(VP.body);
 			if (VP.type < Content.vehicles.size())
 			{

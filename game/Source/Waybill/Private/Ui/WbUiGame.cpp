@@ -696,15 +696,25 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return T;
 		};
 		M.Tools.Add(Tool(TEXT("track"), TEXT("1"), TEXT("Track"), TEXT("Drag to lay track. Banks, cuttings, bridges and tunnels are added where the land needs them."), TEXT("tile"), wb::balance::kPriceStraight));
-		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index)
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend first"), TEXT("The route turns at once, then runs straight to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend last"), TEXT("The route runs straight on, then turns to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend last"), TEXT("Keeps the starting level and turns last.") });
+		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index;
+		// the core's bend_late is "the slant first")
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first.") });
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
-		// Slot 5 is the land tool's (engine engineer: cmd::shape_land); its entry joins here with options raise and lower.
+		// >>> rail (signals): path signals (AWbBuild draws the ghost and submits; the option's index is read by AWbBuild::OnUiTool)
+		M.Tools.Add(Tool(TEXT("signals"), TEXT("5"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60));
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way.") });
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways.") });
+		M.Tools.Add(Tool(TEXT("land"), TEXT("6"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150));
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre.") });
+		// <<< rail
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));

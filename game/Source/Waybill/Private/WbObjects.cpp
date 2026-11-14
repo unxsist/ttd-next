@@ -130,6 +130,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		TArray<FWbWeatherInstance> Weather;
 		TArray<FName> Owners;        // rail (building): whose instance each is, for HideWhere
 		TArray<float> Bearings;
+		TArray<float> Grounds;       // rail (building): the ground it was set on (-1e9: a height of its own, or afloat), for Reseat
 		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
 	};
 	TMap<UStaticMesh*, FBatch> Batches;
@@ -160,6 +161,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			float SD = 0.0f, WZ = 0.0f;
 			if (Terrain->GetLand().Shore(P.Pos.X, P.Pos.Y, SD, WZ)) { Ground = FMath::Max(Ground, double(WZ)); }
 		}
+		const float OnGround = P.Pos.Z > -1e8 || P.bOnWater ? -1e9f : float(Ground);   // rail (building): what follows the land
 		Ground += P.Lift;
 		if (Life && Life->Claim(P, Ground)) { ++Alive; continue; }
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
@@ -199,7 +201,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		const bool bInWater = WbSite::WaterLine(*Info, FVector2D(P.Pos.X, P.Pos.Y), Ground, Terrain, Weather);
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
-		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing);   // rail (building)
+		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing); Main.Grounds.Add(OnGround);   // rail (building)
 		Main.Seeds.Add(P.Seed);
 		Main.Weather.Add(Weather);
 
@@ -216,7 +218,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				{
 					FBatch& B = Batches.FindOrAdd(PartMesh);
 					B.Transforms.Add(PartTransform);
-					B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing);   // rail (building)
+					B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround);   // rail (building)
 					B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
 					B.Weather.AddDefaulted();
 					B.bSeasonal = true;
@@ -264,6 +266,13 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 					{
 						M.bPosed = M.bVane = true;   // points into the wind and wanders a little; it does not spin
 					}
+					else if (Json.IsValid() && Json->TryGetNumberField(TEXT("spin"), Number))
+					{
+						// rail (industries): a sheave on a headframe: it turns with the winding (Tick), never on its own.
+						M.bPosed = M.bWinding = true;
+						M.Spin = Number >= 0.0 ? 1.0 : -1.0;
+						if (Json->TryGetNumberField(TEXT("radius"), Number) && Number > 0.2) { M.WindRadius = Number; }
+					}
 					MovingParts.Add(M);
 				}
 			}
@@ -303,7 +312,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
 				FBatch& B = Batches.FindOrAdd(PartMesh);
 				B.Transforms.Add(FTransform(FWbAssets::AssetToUE(At)) * Transform);
-				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing);   // rail (building)
+				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(OnGround);   // rail (building)
 				B.Seeds.Add(P.Seed);
 				B.Weather.AddDefaulted();
 				B.bSeasonal = true;
@@ -353,6 +362,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 			Ref.Pos = FVector2D(M.X, M.Y);
 			Ref.Bearing = B.Bearings[i];
 			Ref.Owner = B.Owners[i];
+			Ref.Ground = B.Grounds.IsValidIndex(i) ? B.Grounds[i] : -1e9f;
 			PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
 		}
 		if (B.bSeasonal && !B.bEvergreen)
@@ -399,6 +409,36 @@ int32 AWbObjects::HideWhere(const FBox2D& Area, TFunctionRef<bool(FName Asset, c
 	return Hidden;
 }
 
+int32 AWbObjects::Reseat(const FBox2D& Area, TFunctionRef<double(double X, double Y)> GroundAt)
+{
+	// rail (building)
+	int32 Moved = 0;
+	TSet<UHierarchicalInstancedStaticMeshComponent*> Touched;
+	for (int32 CY = FMath::FloorToInt32(Area.Min.Y / 32.0); CY <= FMath::FloorToInt32(Area.Max.Y / 32.0); ++CY)
+	{
+		for (int32 CX = FMath::FloorToInt32(Area.Min.X / 32.0); CX <= FMath::FloorToInt32(Area.Max.X / 32.0); ++CX)
+		{
+			TArray<FPlaced>* Cell = PlacedByCell.Find(FIntPoint(CX, CY));
+			if (!Cell) { continue; }
+			for (FPlaced& Ref : *Cell)
+			{
+				if (Ref.bHidden || Ref.Ground < -1e8f || !Area.IsInside(Ref.Pos) || !Ref.Component.IsValid()) { continue; }
+				const float Now = float(GroundAt(Ref.Pos.X, Ref.Pos.Y));
+				if (FMath::Abs(Now - Ref.Ground) < 0.005f) { continue; }
+				FTransform Xf;
+				if (!Ref.Component->GetInstanceTransform(Ref.Index, Xf, false)) { continue; }
+				Xf.AddToTranslation(FVector(0.0, 0.0, double(Now - Ref.Ground) * Wb::CmPerM));
+				Ref.Component->UpdateInstanceTransform(Ref.Index, Xf, false, false, true);
+				Ref.Ground = Now;
+				Touched.Add(Ref.Component.Get());
+				++Moved;
+			}
+		}
+	}
+	for (UHierarchicalInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
+	return Moved;
+}
+
 void AWbObjects::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -435,7 +475,22 @@ void AWbObjects::Tick(float DeltaTime)
 			continue;
 		}
 		const double Before = M.Angle;
-		if (M.bVane)
+		if (M.bWinding)
+		{
+			// rail (industries): a wind every minute: three seconds to speed, a run, three seconds to a stop, then the
+			// cages are changed; the next wind goes the other way. Each colliery keeps its own time (its phase).
+			const double Cycle = 60.0;
+			const double T = Clock + M.Phase / 360.0 * Cycle;
+			const double In = FMath::Fmod(T, Cycle);
+			const double Way = (FMath::FloorToInt64(T / Cycle) & 1) == 0 ? 1.0 : -1.0;
+			bool bIdle = false;
+			for (const FVector2D& I : IdleAt) { bIdle = bIdle || FVector2D::Distance(I, FVector2D(M.PosM.X, M.PosM.Y)) < 2.0; }
+			const double Effort = bIdle ? 0.0 : In < 3.0 ? FMath::SmoothStep(0.0, 3.0, In) : In < 27.0 ? 1.0 : In < 30.0 ? 1.0 - FMath::SmoothStep(27.0, 30.0, In) : 0.0;
+			M.Rate = Effort;
+			const double RopeMS = FWbTune::Get().F(TEXT("industry.wind_m_s"), 8.0f);
+			M.Angle += M.Spin * Way * Effort * FMath::RadiansToDegrees(RopeMS / M.WindRadius) * Dt;
+		}
+		else if (M.bVane)
 		{
 			// The head (+X at 0 degrees) points into the wind whichever way the building faces.
 			const double BuildingYaw = FMath::RadiansToDegrees(FMath::Atan2(M.FrontM.X, -M.FrontM.Y));   // counter-clockwise, 0 = front south
@@ -454,6 +509,17 @@ void AWbObjects::Tick(float DeltaTime)
 		const FQuat Local(M.AxisUE, -FMath::DegreesToRadians(M.Angle));
 		M.Component->SetWorldTransform(FTransform(Local, M.PivotUE) * M.Parent);
 	}
+}
+
+float AWbObjects::WindingNear(const FVector2D& PosM) const
+{
+	// rail (industries)
+	float Effort = 0.0f;
+	for (const FMovingPart& M : MovingParts)
+	{
+		if (M.bWinding && FVector2D::Distance(PosM, FVector2D(M.PosM.X, M.PosM.Y)) < 40.0) { Effort = FMath::Max(Effort, float(M.Rate)); }
+	}
+	return Effort;
 }
 
 TArray<FWbPlacement> AWbObjects::Gallery(const FString& Filter, FString& OutShotList)

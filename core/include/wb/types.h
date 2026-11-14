@@ -18,6 +18,13 @@ using u16 = std::uint16_t;
 using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 
+// Which world a thing is on. One world today: the home county, 0. The id is in every command
+// and on everything placed on a map, so that further worlds (docs/design/beyond.md, 4.4) are a
+// new map in the same game, not a change of every record.
+using WorldId = u8;
+constexpr WorldId kHomeWorld = 0;
+
+
 // ---- Units -----------------------------------------------------------------
 // Time:    one tick is 1/30 s of game time at normal speed.
 // Length:  millimetres (i32 for local distances, i64 for odometers).

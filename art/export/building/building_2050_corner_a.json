@@ -1,0 +1,101 @@
+{
+ "id": "building_2050_corner_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.4928,
+   -3.45,
+   -0.15
+  ],
+  "max": [
+   7.445,
+   3.4171,
+   14.2526
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.6,
+   -2.5,
+   0.1
+  ],
+  "door_b": [
+   -1.15,
+   -2.5,
+   0.1
+  ]
+ },
+ "tris": 38506,
+ "materials": [
+  "m_stone_concrete",
+  "m_brick_buff",
+  "m_timber_clad",
+  "m_alu",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_zinc",
+  "m_paint",
+  "m_matte",
+  "m_roof_clay_plain",
+  "m_sign_cafe",
+  "m_sign_shop",
+  "nosnow_under",
+  "m_paving",
+  "m_iron",
+  "m_paving_gravel",
+  "m_sedum",
+  "m_solar",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 32,
+ "bytes": 48109928,
+ "problems": [],
+ "notes": "People living here: 12 (five flats over the shops). Corner building on 2 x 1 tiles for a street corner with the side street to the WEST (-X): a fair-faced concrete ground floor with a cafe on the corner (its tables on the pavement on both streets) and a grocer beside it (crates on a trestle), awnings out, projecting signs with pictograms only, two floors of buff brick, a set-back top floor in larch behind a roof terrace with planters, a parasol and washing, solar and heat pumps on top. The pavement terraces are inside the footprint. Anchors: door (the flats), door_b (the cafe). Front to the street (-Y), origin at the middle of the footprint on the ground. Era 2050, fifteen years old. Vertex colour RGB is the tint and must multiply base colour. The plants on it are the flora area's real plants joined into this mesh on their own foliage_ slots (leaves are opaque geometry; vertex alpha there is sway).",
+ "wmask": {
+  "file": "building_2050_corner_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 13.5,
+  "coverage": 0.574,
+  "area_m2": 3282.64,
+  "borrowed_faces": 20350,
+  "seconds": 315.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.497,
+   0.024,
+   0.17,
+   0.171
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  7.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.48,
+ "height_m": 14.25,
+ "era": 2050,
+ "population": 12,
+ "floors": 4
+}

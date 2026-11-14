@@ -18,29 +18,29 @@
  "parts": [],
  "anchors": {
   "light_head_l": [
-   -1.1872,
+   -1.0328,
    -10.84,
-   1.1489
+   1.1653
   ],
   "light_head_r": [
-   1.1872,
+   1.0328,
    -10.84,
-   1.1489
+   1.1653
   ],
   "light_tail_l": [
-   -1.1026,
+   -0.9821,
    -10.84,
-   1.0068
+   1.0433
   ],
   "light_tail_r": [
-   1.1026,
+   0.9821,
    -10.84,
-   1.0068
+   1.0433
   ],
   "light_head_top": [
    0.0,
-   -8.3,
-   3.6187
+   -7.8752,
+   3.5301
   ],
   "door_l_1": [
    -1.72,
@@ -78,16 +78,16 @@
    2.3
   ]
  },
- "tris": 74200,
+ "tris": 75678,
  "materials": [
   "m_paint_film_ivory",
   "m_paint_film_green",
   "m_lining",
-  "m_paint_film_grey",
   "nosnow_black",
   "nosnow_black_rubber",
   "m_paint_film_black",
   "glass_window",
+  "m_paint_film_grey",
   "glass_saloon",
   "m_paint_film_dark",
   "nosnow_lining_pale",
@@ -102,11 +102,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 5204724,
+ "bytes": 5248460,
  "problems": [],
  "notes": "Swift class: the county's regional maglev of 2050 (electromagnetic suspension, riding astride the guideway of docs/art/asset-contract.md). z = 0 is the RUNNING SURFACE (the deck top); the nose is at -Y (maglev_car_a_rear: at +Y, it is the lead car turned round with its tail lamps lit: place it like any car). No moving parts. Floor and door sills at z = 1.00, platforms at 1.00, platform edge at |x| = 1.80; the body is 3.44 m wide; the skirts hang beside the deck to z = -0.92. Doors: two a side, 1.30 m clear, anchors door_l_n (-X) and door_r_n (+X) numbered from -Y, at the middle of the opening on the sill. WINDOW GLOW: the saloon's and the doors' panes are the slot glass_saloon, whose base colour is the light inside (warm white). The engine's glass shows a dark room by day; raise the Glow of that slot's material instance for dusk (about 2 to 4) and the windows are lit behind their reflections. emit_cabin is the ceiling's light lines inside (seen only through see-through glass), emit_head / emit_tail the LED lamps in the nose, emit_display the amber destination displays (no text). Flat PBR factors per slot (material_params), surfaces per slot (surfaces), COLOR_0 = occlusion times faded panels and nose grime; it must multiply base colour (m_paint_scale: bird lime and scuffs, pale by their vertex colour). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 26.0,
- "tris_all_parts_drawn": 74200,
+ "tris_all_parts_drawn": 75678,
  "material_params": {
   "m_paint_film_ivory": {
    "base_color_linear": [
@@ -133,15 +133,6 @@
     0.107
    ],
    "roughness": 0.34,
-   "metallic": 0.0
-  },
-  "m_paint_film_grey": {
-   "base_color_linear": [
-    0.162,
-    0.1683,
-    0.162
-   ],
-   "roughness": 0.56,
    "metallic": 0.0
   },
   "nosnow_black": {
@@ -178,6 +169,15 @@
     0.0273
    ],
    "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "m_paint_film_grey": {
+   "base_color_linear": [
+    0.162,
+    0.1683,
+    0.162
+   ],
+   "roughness": 0.56,
    "metallic": 0.0
   },
   "glass_saloon": {
@@ -333,18 +333,6 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_film_grey": {
-   "texture": "film_aged",
-   "library": "rolling",
-   "covers_m": [
-    1.0,
-    1.0
-   ],
-   "albedo_gain": 0.7,
-   "normal_strength": 0.16,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
   "nosnow_black": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
@@ -355,6 +343,18 @@
    "albedo_gain": 0.5,
    "normal_strength": 0.3,
    "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_film_grey": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.16,
+   "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_paint_film_dark": {
@@ -376,10 +376,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 45.1,
-  "coverage": 0.628,
-  "area_m2": 1295.13,
-  "borrowed_faces": 6562,
-  "seconds": 27.3,
+  "coverage": 0.623,
+  "area_m2": 1287.55,
+  "borrowed_faces": 6206,
+  "seconds": 623.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -392,10 +392,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.203,
-   0.102,
+   0.208,
+   0.1,
    0.108,
-   0.248
+   0.249
   ]
  }
 }

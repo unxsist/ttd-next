@@ -81,11 +81,10 @@ def ensure_tint(ob):
         nt.links.new(col.outputs["Color"], mix.inputs[7])
         nt.links.new(mix.outputs[2], sock)
         spec = rs.MATS.get(re.sub(r"\.\d+$", "", m.name)) or {}
-        if spec.get("alpha") is not None:                  # see-through glass: its own alpha, never the mesh's sway alpha
-            a = b.inputs["Alpha"]
-            for l in list(a.links):
-                nt.links.remove(l)
-            a.default_value = spec["alpha"]
+        a = b.inputs["Alpha"]                              # vertex alpha is wind sway, never opacity (the contract): unhook it everywhere
+        for l in list(a.links):
+            nt.links.remove(l)
+        a.default_value = spec["alpha"] if spec.get("alpha") is not None else 1.0
 
 
 def source(asset_id, ground=0.0, chain=False):

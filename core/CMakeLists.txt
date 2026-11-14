@@ -59,5 +59,11 @@ target_compile_options(wb_headless PRIVATE ${WB_WARNINGS})
 add_executable(wb_stress tools/stress.cpp)
 target_link_libraries(wb_stress PRIVATE wb_core Threads::Threads)
 target_compile_options(wb_stress PRIVATE ${WB_WARNINGS})
+add_executable(wb_autopilot tools/autopilot.cpp)
+target_link_libraries(wb_autopilot PRIVATE wb_core Threads::Threads)
+target_compile_options(wb_autopilot PRIVATE ${WB_WARNINGS})
+# The balance targets (docs/core/api.md 16.1), measured by the autopilot on Marlvale.
+add_test(NAME autopilot_meets_the_balance_targets
+  COMMAND wb_autopilot --years 6 --quiet --check --map ${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/marlvale.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../content)
 add_subdirectory(../tools/simview ${CMAKE_BINARY_DIR}/simview)
 add_subdirectory(../tools/mapgen ${CMAKE_BINARY_DIR}/mapgen)

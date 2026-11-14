@@ -213,6 +213,7 @@ public:
     bool load(Reader& r);
 
     std::string name;
+    WorldId world = kHomeWorld; // which world this map is
     Pool<MapObject> objects;
     Backdrop backdrop;
 

@@ -41,7 +41,17 @@ bridge <id> "Name" tile <price> level <price per metre of pier> max_height <m> t
 The id is the prefix of the kind's art kit. `abutment` is how far the abutment reaches into
 the bank (the kit's `into_bank_m`): track must run straight on from the bridge that far.
 
-`wb::load_content` reads all four files in the right order; the list is in `content.cpp`
+## Industry types: `content/industries.wbdata`
+
+```
+industry <id> "Name" primary|processing|consumer footprint <w> <h> [produce <cargo> <units/month>]
+         [input <cargo> <units/run>] [output <cargo> <units/run>] [capacity <runs/month>] [accept <cargo>] [asset <id>]
+```
+
+Read after the cargo, before the objects. Objects may name one more cargo they take in:
+`accepts <cargo id> <points>`.
+
+`wb::load_content` reads all five files in the right order; the list is in `content.cpp`
 (`kContentFiles`) and nowhere else.
 
 ## Map: `*.wbmap`
@@ -85,6 +95,7 @@ stop <line> <station> <track, 0 = any> <dwell ticks, 0 = until loading is done>
 consist <line> <vehicle ids, front first>        # what the line's trains are built to
 train <line or 0> x y surface|bridge|tunnel <piece> fwd|rev <head offset mm> <vehicle ids, front first>
 town "Name" <centre x> <centre y>                # before the objects: a house joins the nearest town
+industry <type id> x y                           # its footprint's south-west tile; after the towns
 object <id> <x mm> <y mm> <rotation> <variant>   # rotation: quarter turns 0..3, or q+f (see below)
 backdrop <cell mm> <origin x mm> <origin y mm> <width> <height>
 r 52 55 61 ...                  # heights in decimetres, north row first

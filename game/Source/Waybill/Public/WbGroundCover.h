@@ -49,6 +49,12 @@ public:
 	void Build(AWbTerrain* Terrain);
 	/** The land changed inside this rectangle (map metres): regrow the chunks it touches. Returns the milliseconds spent. */
 	double RebuildArea(double MinX, double MinY, double MaxX, double MaxY);
+	/**
+	 * rail (building): the same, but not now: the chunks the rectangle touches are regrown a few a frame
+	 * (tune cover.regrow_per_frame, 2), so track laid while the game runs costs no frame.
+	 */
+	void QueueArea(double MinX, double MinY, double MaxX, double MaxY);
+	int32 NumQueued() const { return Queued.Num(); }
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -90,6 +96,7 @@ private:
 	FPlant Plants[PlantCount];
 	TArray<FChunk> Chunks;
 	int32 TotalInstances = 0;
+	TArray<int32> Queued;       // rail (building): chunks waiting to be regrown, oldest first
 	float Density = 1.0f;
 	uint32 TuneRevision = 0;
 	static constexpr double ChunkSize = 64.0;

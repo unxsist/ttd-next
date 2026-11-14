@@ -267,7 +267,32 @@ def build_steam(puff_texture):
     return g.finish()
 
 
+def build_ghost():
+    """The build tools' ghost (WbBuild.h): one unlit translucent colour per instance, drawn over the world
+    and after the depth of field, so a plan reads crisply whatever stands in front of it.
+    Per-instance custom data: 0..2 colour, 3 opacity."""
+    g = Graph(MAT, "M_WbGhost", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, shading_model=unreal.MaterialShadingModel.MSM_UNLIT, two_sided=True)
+    for prop, value in (("disable_depth_test", True), ("used_with_instanced_static_meshes", True),
+                        ("translucency_pass", enum_value(unreal.MaterialTranslucencyPass, "MTP_AFTER_DOF", "AFTER_DOF")),
+                        ("apply_fogging", False)):
+        try:
+            g.mat.set_editor_property(prop, value)
+        except Exception as e:
+            log(f"ghost material: {prop} not set: {e}")
+    col = g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=0, const_default_value=unreal.LinearColor(0.62, 0.86, 1.0, 1.0))
+    alpha = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=3, const_default_value=0.8)
+    # A little brighter than the colour says: it must stand out against grass in sun and in shade.
+    glow = g.custom("return C * G;", [("C", col), ("G", g.scalar("Glow", 1.6))], F3, "GhostColour")
+    g.out(glow, "", MP.MP_EMISSIVE_COLOR)
+    g.out(alpha, "", MP.MP_OPACITY)
+    return g.finish()
+
+
 def build_all(puff_texture=None):
+    try:
+        build_ghost()
+    except Exception as e:  # the rest must still build when the ghost graph has a problem
+        log(f"GHOST MATERIAL FAILED: {e}")
     build_surface("M_WbRail", False)
     build_surface("M_WbRailBend", True)
     build_glass()

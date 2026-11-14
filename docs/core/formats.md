@@ -73,6 +73,7 @@ track x y pieces                # pieces: ns ew ne se sw nw joined with +
 track x y pieces flat 7         # ... on a formation of its own (a bank or a cutting): flat | rise_n |
                                 #     rise_e | rise_s | rise_w, then its level (the low edge's)
 depot x y s|e|n|w level "Name"  # a depot tile; its track leaves by that side
+signal x y surface|bridge|tunnel <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
 bridge x0 y0 x1 y1 level ns|ew [bridge kind id]
 tunnel x0 y0 x1 y1 level ns|ew
 station "Name"                  # stations are numbered from 1 in the order they appear
@@ -115,8 +116,8 @@ end <tick> <16 hex digits>
 
 Commands apply at the start of the tick they name, in file order. Command names are those of
 `wb::cmd_name` (`build_track`, `terraform`, ...); arguments are in `wb/command.h`. Commands
-that carry a list (`lay_track`, `lift_track`: four numbers per piece; `line_set_consist`: the
-vehicle type indices) write it after `ext`.
+that carry a list (`lay_track`, `lift_track`: four numbers per piece; `set_signals`: three;
+`line_set_consist`: the vehicle type indices) write it after `ext`.
 
 ## Snapshot (binary)
 

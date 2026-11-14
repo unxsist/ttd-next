@@ -443,9 +443,35 @@ double AWbGroundCover::RebuildArea(double MinX, double MinY, double MaxX, double
 	return Ms;
 }
 
+void AWbGroundCover::QueueArea(double MinX, double MinY, double MaxX, double MaxY)
+{
+	for (int32 C = 0; C < Chunks.Num(); ++C)
+	{
+		const FChunk& Chunk = Chunks[C];
+		if (Chunk.Origin.X - 24.0 < MaxX && Chunk.Origin.X + ChunkSize + 24.0 > MinX && Chunk.Origin.Y - 24.0 < MaxY && Chunk.Origin.Y + ChunkSize + 24.0 > MinY)
+		{
+			Queued.AddUnique(C);
+		}
+	}
+}
+
 void AWbGroundCover::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (Queued.Num() > 0)
+	{
+		// rail (building): a few of the chunks that wait, grown side by side and planted here.
+		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("cover.regrow_per_frame"), 2.0f))));
+		TArray<FGrown> Grown;
+		Grown.SetNum(Count);
+		ParallelFor(Count, [&](int32 I) { Grow(Chunks[Queued[I]], Grown[I]); });
+		for (int32 I = 0; I < Count; ++I)
+		{
+			TotalInstances -= Chunks[Queued[I]].Instances;
+			Plant(Chunks[Queued[I]], Grown[I]);
+		}
+		Queued.RemoveAt(0, Count, EAllowShrinking::No);
+	}
 	if (TuneRevision != FWbTune::Get().Revision)
 	{
 		// The plants take the same tint as the grass they stand in (ground.grass_tint).

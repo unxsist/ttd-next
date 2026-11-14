@@ -336,6 +336,18 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             } else if (!ld.run(cmd::build_track(x, y, mask))) {
                 return false;
             }
+        } else if (k == "signal") {
+            i32 x = 0;
+            i32 y = 0;
+            i32 layer = -1;
+            i32 piece = -1;
+            for (int i = 0; i < 3; ++i)
+                if (ln[3] == kLayerNames[i]) layer = i;
+            for (int i = 0; i < kPieceCount; ++i)
+                if (ln[4] == kPieceNames[i]) piece = i;
+            const int directions = ln[5] == "fwd" ? 1 : (ln[5] == "rev" ? 2 : (ln[5] == "both" ? 3 : 0));
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || layer < 0 || piece < 0 || directions == 0) return ld.fail("signal needs: x y surface|bridge|tunnel piece fwd|rev|both");
+            if (!ld.run(cmd::place_signal(x, y, layer, piece, directions))) return false;
         } else if (k == "rules") {
             if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks or free");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
@@ -677,6 +689,31 @@ void map_save_text(const World& world, std::string& out) {
                     out += world.content->bridges[t.bridge_kind].id;
                 }
                 out += "\n";
+            }
+        }
+    }
+
+    bool signal_header = false;
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.signals == 0) continue;
+            for (int slot = 0; slot < 8; ++slot) {
+                const u32 bits = (t.signals >> (2 * slot)) & 3u;
+                if (bits == 0) continue;
+                if (!signal_header) out += "\n# signal x y layer piece fwd|rev|both   (fwd faces trains that run south to north, or west to east)\n";
+                signal_header = true;
+                const int layer = slot < 6 ? 0 : (slot == 6 ? 1 : 2);
+                const Piece piece = slot < 6 ? static_cast<Piece>(slot) : axis_piece(slot == 6 ? t.bridge : t.tunnel);
+                out += "signal ";
+                append_int(out, x);
+                out += " ";
+                append_int(out, y);
+                out += " ";
+                out += kLayerNames[layer];
+                out += " ";
+                out += kPieceNames[piece];
+                out += bits == 1 ? " fwd\n" : (bits == 2 ? " rev\n" : " both\n");
             }
         }
     }

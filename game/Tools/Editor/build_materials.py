@@ -269,6 +269,13 @@ def main():
     wb_life.build_life(asset_inputs)
     wb_ground.build_ground_cover(mpc, arrays, covers)
     build_cloud()
+    # rail (building): the build tools' ghost lives with the rail masters, which only the rail import rebuilds;
+    # it is made here too, so every checkout that builds its materials has it.
+    try:
+        import rail_materials
+        rail_materials.build_ghost()
+    except Exception as e:
+        log(f"GHOST MATERIAL FAILED: {e}")
     log("BUILD_MATERIALS_OK")
 
 

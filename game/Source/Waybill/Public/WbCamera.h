@@ -60,6 +60,14 @@ public:
 
 	/** Ground height in metres at a map position; set by the terrain. */
 	static TFunction<double(double X, double Y)> GroundHeight;
+	/**
+	 * rail (building): the map the camera is over, set while the world is built: how far it may pan (the map's
+	 * size, metres) and where it starts (the map's largest town; none: tune cam.default.x / y, Hollowbrook's).
+	 * Tune map.size_m and cam.default.* still win when they are set.
+	 */
+	static inline double MapSizeM = 512.0;
+	static inline bool bHaveStartLook = false;
+	static inline FVector2D StartLook = FVector2D(296.0, 150.0);
 
 private:
 	void ReadInput(float DeltaTime);

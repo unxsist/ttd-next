@@ -71,6 +71,9 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 	Signals.Reset();
 	Stats = FStats();
 	const int32 W = Map.width(), H = Map.height();
+	// The level track stands at on a tile: its formation's when it has one (track a player laid stands on a
+	// formation that need not be the land's level), else the land's.
+	const auto TrackLevel = [&Map](int32 X, int32 Y) { const wb::Tile& T = Map.tile(X, Y); return T.formation != wb::kFormNone ? double(T.formation_level) : double(Map.corner(X, Y)); };
 
 	// ---- Platforms: a module per platform tile, a canopy along an island.
 	// Everything a station draws stays on the station's own tiles: the ramp down at each end of a platform is
@@ -97,7 +100,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				FVector Side, Along;
 				if (!PlatformSide(X, Y, Flag, 0, Side, Along)) { continue; }
 				const uint16 Station = Map.tile(X, Y).station;
-				const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y)));
+				const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y));
 				// An island: the next track over has a platform facing this one.
 				const int32 Nx = X + FMath::RoundToInt32(Side.X), Ny = Y + FMath::RoundToInt32(Side.Y);
 				FVector S2, A2;
@@ -174,7 +177,7 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 				// The starter stands at the very end of the station's last tile (beside the foot of the platform
 				// ramp), not out on the next tile.
 				const FVector Dir(Dx * Step, Dy * Step, 0);
-				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, double(Map.corner(X, Y))) + Dir * 3.92, Dir, Site);
+				AddSignal(FVector((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y)) + Dir * 3.92, Dir, Site);
 			}
 		}
 	}
@@ -318,6 +321,25 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		if (bPlaced) { break; }
 	}
 
+	// ---- Depots. Until an engine shed is modelled a depot is the goods shed, over its tile's stub of track: the
+	// track runs through it along its length, and its far door is the depot's closed end.
+	static const FName DepotShed(TEXT("goods_shed_a"));
+	for (int32 Y = 0; Y < H; ++Y)
+	{
+		for (int32 X = 0; X < W; ++X)
+		{
+			const wb::Tile& Tile = Map.tile(X, Y);
+			if (Tile.depot == 0) { continue; }
+			const bool bNS = (Tile.track & wb::piece_bit(wb::kPieceNS)) != 0;
+			const FVector Centre((X + 0.5) * 8.0, (Y + 0.5) * 8.0, TrackLevel(X, Y));
+			// Not through Add(): a map that places goods sheds of its own must not keep the depot's from being drawn.
+			const FWbRailFrame Frame = FWbRailFrame::Along(Centre, bNS ? FVector(0, 1, 0) : FVector(1, 0, 0), FVector::UpVector);
+			Batches.FindOrAdd(DepotShed).Add(Frame.ToUE(FVector::ZeroVector, false));
+			BatchGround.FindOrAdd(DepotShed).Add(-1000.0f);
+			Fit.Add(DepotShed, Frame, 0, true);
+		}
+	}
+
 	Flush(Owner);
 	if (Signals.Num() > 0)
 	{
@@ -335,16 +357,21 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 
 void FWbLineside::Flush(AActor* Owner)
 {
+	// Everything is handed over by chunk of the map (FWbInstanceChunks): only chunks whose instances differ are written.
+	TMap<FName, FWbRailBatch> Out;
 	for (TPair<FName, TArray<FTransform>>& Pair : Batches)
 	{
 		if (Pair.Value.Num() == 0) { continue; }
 		// Track-family meshes use the bend material: give them the neutral custom data it expects.
 		const bool bTrackMesh = Pair.Key.ToString().StartsWith(TEXT("track_"));
-		UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Pair.Key, bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats, false);
-		if (!C) { continue; }
-		C->AddInstances(Pair.Value, false, true);
+		FWbRailBatch& Batch = Out.Add(Pair.Key);
+		Batch.Floats = bTrackMesh ? FWbRailTrack::CustomFloats : WbWeather::NumFloats;
 		int32 InWater = 0;
-		if (!bTrackMesh)
+		if (bTrackMesh)
+		{
+			Batch.Custom.SetNumZeroed(Pair.Value.Num() * Batch.Floats);
+		}
+		else
 		{
 			// Everything beside the line weathers by where it stands: its own seed and an age from its kind's range
 			// (platforms, walls and viaduct arches share theirs over a stretch, so a run of them reads as one thing).
@@ -353,9 +380,9 @@ void FWbLineside::Flush(AActor* Owner)
 			double SidecarDamp = -1.0;
 			if (Info && Info->Sidecar.IsValid()) { Info->Sidecar->TryGetNumberField(TEXT("damp"), SidecarDamp); }
 			const TArray<float>* Grounds = BatchGround.Find(Pair.Key);
+			Batch.Custom.SetNumUninitialized(Pair.Value.Num() * WbWeather::NumFloats);
 			for (int32 i = 0; i < Pair.Value.Num(); ++i)
 			{
-				float Data[WbWeather::NumFloats];
 				FWbWeatherInstance Weather = Info ? WbWeather::ForPlaced(*Info, Wb::ToMap(Pair.Value[i].GetLocation())) : FWbWeatherInstance();
 				if (SidecarDamp >= 0.0) { Weather.Damp = FMath::Max(Weather.Damp, float(SidecarDamp)); }
 				if (Grounds && Grounds->IsValidIndex(i))
@@ -364,15 +391,16 @@ void FWbLineside::Flush(AActor* Owner)
 					Weather.Ground = Weather.bInWater ? (*Grounds)[i] - 2000.0f : (*Grounds)[i];
 					InWater += Weather.bInWater ? 1 : 0;
 				}
-				WbWeather::Fill(Data, 0.5f, 1.0f, Weather);
-				C->SetCustomData(i, MakeArrayView(Data, WbWeather::NumFloats), i + 1 == Pair.Value.Num());
+				WbWeather::Fill(&Batch.Custom[i * WbWeather::NumFloats], 0.5f, 1.0f, Weather);
 			}
 		}
-		Components.Add(C);
-		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water"), *Pair.Key.ToString(), Pair.Value.Num(), InWater); }
-		Stats.Instances += Pair.Value.Num();
-		++Stats.Components;
+		Batch.Transforms = MoveTemp(Pair.Value);
+		if (!bTrackMesh && Pair.Key.ToString().StartsWith(TEXT("bridge_"))) { UE_LOG(LogWb, Verbose, TEXT("LogWb: sitefit: %s: %d laid, %d standing in water"), *Pair.Key.ToString(), Batch.Transforms.Num(), InWater); }
 	}
+	Chunks.ChunkM = FMath::Max(double(FWbTune::Get().F(TEXT("rail.chunk_m"), 128.0f)), 16.0);
+	Chunks.Commit(Owner, Out, WbWeather::NumFloats);
+	Stats.Instances += Chunks.GetStats().Instances;
+	Stats.Components += Chunks.GetStats().Components;
 	Batches.Reset();
 	BatchGround.Reset();
 }

@@ -594,16 +594,12 @@ sim.submit(cmd::buy_train(line, depot));
   `TrainTurned`. While it leaves the depot it moves at 15 km/h and its rear is still inside
   (`TrainView::emerged_mm`, `VehiclePose::visible`).
 - **More than one train.** New games use station blocks (`cmd::set_rules(1)`, which the map
-  sets: `rules station_blocks`): the track from one stopping place to the next is one block,
-  and a train only starts when the whole way to its next platform is its own. A second train
-  waits where it stands (at its platform it stays `Dwelling`, in the depot `InDepot`, out on
-  the line `Blocked`) with `reason == WaitReason::TrackOccupied` and `blocked_by` = the train in
-  its way, and looks again every second. Trains pass each other only at platforms, so a line
-  needs a platform to spare: **a train stays in its depot (`WaitReason::NoPlatform`) while the
-  line's stations together have no more platforms than there would be trains out**. Two
-  single-platform termini carry one train; give one of them a second platform (a drag off the
-  line and `tool::platform` with the station's id) and the second train comes out, and the two
-  take turns on the single line. Path signals come in slice 2.
+  sets: `rules station_blocks`): a train only starts when the way to the next signal, or with
+  no signals the whole way to its next platform, is its own. A second train waits where it
+  stands (at its platform it stays `Dwelling`, in the depot `InDepot`, out on the line
+  `Blocked`) with a `reason` and `blocked_by`. Signals, passing loops and what happens when
+  trains wait for each other are in 15.1. (Two trains on a single line with one platform at
+  each end end up waiting for each other; that is reported as a deadlock, not prevented.)
 - Ids: `create_line`, `build_platform` (new station), `build_depot` and `buy_train` create
   entities. The id is in the `CmdResult` of `World::execute`; through `Sim::submit` it arrives
   in the next snapshot (`map->lines`, `map->stations`, `map->depots`, `trains`), and for
@@ -637,7 +633,7 @@ sim.submit(cmd::buy_train(line, depot));
 |---|---|
 | Money; this month's and last month's income and expenses by kind | `Snapshot::companies[c]`: `money`, `month`, `last_month`, `total` (`wb::Books`: `income`, `construction`, `vehicles`, `running`, `upkeep`) |
 | Date | `Snapshot::year`, `month`, `day`; economy month and ticks into it |
-| A train | `Snapshot::trains[i]` (`present::TrainView`): `state`, `next_station`, `reason` (`wb::WaitReason`: loading, track occupied, no route, no line, turning, no platform to spare), `blocked_by`, `load` per vehicle, `income_month`, `income_last_month`, `income_total`, `cost_month`, `line`, `depot`, `speed_q`. Trains waiting in a depot are listed too (`state == InDepot`, no path): do not pose them |
+| A train | `Snapshot::trains[i]` (`present::TrainView`): `state`, `next_station`, `reason` (`wb::WaitReason`: loading, track occupied, no route, no line, turning, no free platform, head-on, deadlocked), `blocked_by`, `load` per vehicle, `income_month`, `income_last_month`, `income_total`, `cost_month`, `line`, `depot`, `speed_q`. Trains waiting in a depot are listed too (`state == InDepot`, no path): do not pose them |
 | A line | `Snapshot::map->lines[i]` (name, stops, consist) and `Snapshot::lines[i]` (same order): trains, income and running cost this month and last, units carried per cargo |
 | A station | `Snapshot::map->stations[i]` (name, tiles, town) and `Snapshot::stations[i]` (same order): per cargo `waiting`, `rating`, `active`, `accepted`, `accept_points`, loaded / delivered / lost last month |
 | A town | `Snapshot::towns[i]`: name, centre tile, population, houses, passengers and mail offered and carried this month and last, `visited` |
@@ -700,9 +696,75 @@ The M1 commands (`build_track`, `build_station`, `build_bridge`, `build_tunnel`)
 for Hollowbrook and old maps: they lay track on the land as it is and derive the formation from
 it. New code should use the slice-1 commands.
 
-## 15. Not there yet
+## 15. A railway (slice 2)
 
-- No path signals, industries, town growth, loans, undo or AI (slices 2 and 3).
+Headers as in section 14. Each part below is on main when it has a heading here.
+
+### 15.1 Path signals
+
+```cpp
+sim.submit(cmd::place_signal(x, y, wb::kLayerSurface, wb::kPieceEW, 1));   // 1 = faces trains running A to B
+sim.submit(tool::signals_along(map, a, b, 8, false));                      // a drag: one every 8 tiles, one-way
+i32 room = tool::standing_room_mm(map, wb::make_ref(tile, layer, piece, dir));   // for the ghost: "room for 96 m"
+```
+
+- **A signal belongs to a directed piece.** It stands at the piece's exit node and faces trains
+  travelling that way. `Tile::signals` holds them: bit `2 * slot + direction`, slot 0..5 the
+  surface pieces, 6 the bridge deck, 7 the tunnel (`wb::signal_bit`, `piece_has_signal`).
+  Directions of a piece: 0 runs from its end A to its end B (`kPieceEndA`, `kPieceEndB`: for
+  `ns` south to north, for `ew` west to east), 1 the other way.
+- **One-way rule.** A piece with a signal for one direction only cannot be run the other way:
+  routing treats that direction as absent (`piece_one_way_against`). A two-way pair
+  (`directions` 3) keeps the track open both ways.
+- **`SetSignals`** says what each listed piece shall have afterwards (`SignalItem::directions`:
+  0 none, 1, 2, or 3 both). `cmd::place_signal`, `cmd::remove_signal` and `cmd::set_signals` make
+  it; its plan has one `PlanWhat::Signal` item per piece (`PlanItem::signal`), costs 60 per new
+  signal and gives 12 back per signal removed. Refused: on a piece of a turnout or crossing
+  (`Err::SignalOnJunction`), where there is no track, on another company's track, and when it
+  would make the piece one-way against a train that holds it (`Err::TrainInTheWay`). Laying a
+  piece that turns signalled track into a junction takes those signals away.
+- **What a signal does.** With `rules station_blocks` a train moves only over track it has been
+  given. It is given the way from where its authority ends to the next place it may stop, all
+  of it or nothing: the next signal that faces it **and where it fits** (its whole length plus
+  3.5 m clear of every turnout and crossing behind it), else its platform. So with no signals
+  the block is station to station, as in slice 1; every signal the train fits at divides it.
+  A signal the train does not fit at is passed at clear. A train stops 1.5 m before the node
+  of the signal that holds it.
+- **Running.** A train asks for the next stretch before its brakes would have to come on for the
+  end of what it holds (so on a free line it never slows for a signal). Refused, it keeps what
+  it has, plans the way beyond again with the traffic as it is (another platform, the other
+  track of a loop), and asks again every tick; the train that has waited longest is asked first.
+- **Single track.** A train is not sent to a signal if, beyond it, as far as the next place
+  where it has a choice of ways or could stop again, a train is coming towards it
+  (`WaitReason::HeadOn`). So signals in the middle of a single line cannot bring two trains nose
+  to nose; they pass where there are two tracks.
+- **Stations** need no exit signal: the platform is a stopping place. A station with several
+  platforms wants a signal before its throat (far enough out for a train to stand clear), and
+  the first signal on the way out far enough beyond the throat for a train to fit.
+- **Deadlocks.** Every second the core looks for trains that wait for each other in a ring
+  (each standing, refused for at least 10 s). Each gets `reason == WaitReason::Deadlocked`
+  (`blocked_by` = the next in the ring) and the ring is reported once: event `Deadlock`
+  (`a`..`d` up to four of the trains, `value` how many). They are released when one of them gets
+  its track (the player adds a platform, a loop or a signal, or removes a train).
+
+What the screen reads:
+
+| Shown | Where |
+|---|---|
+| Where signals stand | `Tile::signals` in `Snapshot::map->map` (changes `track_revision`) |
+| Which show clear | `Snapshot::clear_signals`: the directed pieces whose signal a train's reserved path runs past and whose head has not passed. All others show stop |
+| A train's reserved path (the ribbon) | `TrainView::path` from `head_idx` to `held_idx` (the path is copied that far) |
+| Why a train waits | `TrainView::reason`: `TrackOccupied` (2), `NoPlatform` (7: every platform it could use at its next station is taken), `HeadOn` (8), `Deadlocked` (9); `blocked_by` the train in its way; `wait_ref` the piece it could not have |
+| Standing room at a signal | `tool::standing_room_mm` (needs the train's length + 3.5 m to hold it) |
+
+Simplified against spec 04: no automatic "send back" to clear a deadlock (it is reported; the
+player cures it); the reasons `no_standing_room`, `one_way_ahead` and `track_closing` are not
+told apart (the train simply waits further back, or reports no route); no level crossings; a
+train whose line is changed keeps the track it holds.
+
+## 16. Not there yet
+
+- No industries, town growth, loans, undo or AI yet (slices 2 and 3).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

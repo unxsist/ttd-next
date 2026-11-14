@@ -1,4 +1,5 @@
 #include "WbCapture.h"
+#include "EngineUtils.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFuture.h"
@@ -179,6 +180,22 @@ AWbCapture::AWbCapture()
 	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
 }
 
+// rail (building): a recording of an interface script (-wbuiscript=) or with -wbcaptureui shows the interface too:
+// the frame is then taken through Slate, panes, cursor readouts and all. Otherwise the world alone, as before.
+static bool WbCaptureShowsUi()
+{
+	static const bool bUi = FCString::Strifind(FCommandLine::Get(), TEXT("-wbuiscript=")) != nullptr || FParse::Param(FCommandLine::Get(), TEXT("wbcaptureui"));
+	return bUi;
+}
+
+bool AWbCapture::IsRecording(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) { return false; }
+	for (TActorIterator<AWbCapture> It(World); It; ++It) { return It->FramesRecorded > 0; }
+	return false;
+}
+
 void AWbCapture::BeginPlay()
 {
 	Super::BeginPlay();
@@ -289,7 +306,7 @@ void AWbCapture::FireEvents(double UpTo, bool bStillsToo)
 void AWbCapture::RequestStill(const FString& Name)
 {
 	PendingStill = Name;
-	FScreenshotRequest::RequestScreenshot(false);
+	FScreenshotRequest::RequestScreenshot(WbCaptureShowsUi());   // rail (building): with the interface when a script plays it
 }
 
 void AWbCapture::Tick(float DeltaTime)
@@ -472,7 +489,7 @@ void AWbCapture::Tick(float DeltaTime)
 		if (!bRecordThisFrame)
 		{
 			bRecordThisFrame = true;
-			FScreenshotRequest::RequestScreenshot(false);
+			FScreenshotRequest::RequestScreenshot(WbCaptureShowsUi());   // rail (building): with the interface when a script plays it
 			Time += 1.0 / Fps;
 		}
 	}

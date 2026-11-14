@@ -173,18 +173,37 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, double Alpha)
 {
 	const wb::present::TrainView& View = Snapshot.trains[size_t(TrainIndex)];
-	wb::present::TrainPose Pose;
-	Sim->PoseTrain(Snapshot.map->map, View, Alpha, Pose);
 	FWbTrainState& State = Trains[TrainIndex];
-	State.State = View.state;
-	State.Speed = Pose.speed_m_s;
-	State.Rolled = Pose.rolled_m;
 	const FLayout& Layout = Layouts[TrainIndex];
 	int32 Slot = 0;
 	int32 BodyIndex = State.FirstVehicle;
+	// A vehicle that is not on the map (its train waits in a depot, or it has not come out of the depot yet) keeps
+	// its instances, far below the land: nothing is added or removed while a train leaves its depot.
+	static const FTransform Away(FQuat::Identity, FVector(0.0, 0.0, -1.0e7));
+	const auto PutAway = [&](wb::u16 Type)
+	{
+		if (!Kinds.IsValidIndex(Type)) { return; }
+		const FKind& Kind = Kinds[Type];
+		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { return; }
+		Bodies[BodyIndex++] = FWbRailFrame::Facing(FVector(0.0, 0.0, -1.0e5), FVector(0.0, 1.0, 0.0), FVector::UpVector);
+		Batches[Kind.BodyBatch].Transforms[Layout.Slots[Slot++]] = Away;
+		for (const FPart& Part : Kind.Parts) { Batches[Part.Batch].Transforms[Layout.Slots[Slot++]] = Away; }
+	};
+	State.State = View.state;
+	if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty())
+	{
+		State.Speed = 0.0;
+		for (const wb::u16 Type : View.vehicles) { PutAway(Type); }
+		return;
+	}
+	wb::present::TrainPose Pose;
+	Sim->PoseTrain(Snapshot.map->map, View, Alpha, Pose);
+	State.Speed = Pose.speed_m_s;
+	State.Rolled = Pose.rolled_m;
 	for (const wb::present::VehiclePose& Vp : Pose.vehicles)
 	{
 		if (!Kinds.IsValidIndex(Vp.type)) { continue; }
+		if (!Vp.visible) { PutAway(Vp.type); continue; }
 		const FKind& Kind = Kinds[Vp.type];
 		if (Slot + 1 + Kind.Parts.Num() > Layout.Slots.Num()) { break; }
 		const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));

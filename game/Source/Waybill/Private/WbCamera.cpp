@@ -1,4 +1,5 @@
 #include "WbCamera.h"
+#include "WbBuild.h"
 #include "WbCommon.h"
 #include "WbSky.h"
 #include "WbTune.h"
@@ -43,7 +44,7 @@ FWbCamPose AWbCameraPawn::DefaultPose()
 	const FWbTune& T = FWbTune::Get();
 	FWbCamPose P;
 	// The classic view: looking north-east along the diagonal of the tile grid, over the station and the village.
-	P.Look = FVector2D(T.F(TEXT("cam.default.x"), 296.0f), T.F(TEXT("cam.default.y"), 150.0f));
+	P.Look = FVector2D(T.F(TEXT("cam.default.x"), bHaveStartLook ? float(StartLook.X) : 296.0f), T.F(TEXT("cam.default.y"), bHaveStartLook ? float(StartLook.Y) : 150.0f));   // rail (building): the map's largest town
 	P.Bearing = T.F(TEXT("cam.default.bearing"), 45.0f);
 	P.Pitch = T.F(TEXT("cam.default.pitch"), 40.0f);
 	P.Dist = T.F(TEXT("cam.default.dist"), 900.0f);
@@ -103,7 +104,9 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	PC->GetViewportSize(ViewX, ViewY);
 	const double MetresPerPixel = 2.0 * Target.Dist * FMath::Tan(FMath::DegreesToRadians(Target.Fov * 0.5)) / FMath::Max(ViewX, 1);
 	double DragFwd = 0.0, DragSide = 0.0;
-	if (Down(EKeys::LeftMouseButton) || Down(EKeys::MiddleMouseButton))
+	// rail (building): while a build tool is in hand the left button is the tool's; the middle button still grabs the ground.
+	const AWbBuild* BuildTools = AWbBuild::Get(this);
+	if ((Down(EKeys::LeftMouseButton) && !(BuildTools && BuildTools->WantsMouse())) || Down(EKeys::MiddleMouseButton))
 	{
 		// Grab the ground: it moves with the cursor. Depth is foreshortened by the tilt.
 		DragSide = -MouseX * MetresPerPixel;
@@ -143,7 +146,7 @@ void AWbCameraPawn::ClampTarget()
 	Target.Dist = FMath::Clamp(Target.Dist, double(T.F(TEXT("cam.dist.min"), 28.0f)), double(T.F(TEXT("cam.dist.max"), 2300.0f)));
 	Target.Pitch = FMath::Clamp(Target.Pitch, double(T.F(TEXT("cam.pitch.min"), 18.0f)), double(T.F(TEXT("cam.pitch.max"), 78.0f)));
 	const double Margin = T.F(TEXT("cam.pan_margin"), 40.0f);
-	const double Size = T.F(TEXT("map.size_m"), 512.0f);
+	const double Size = T.F(TEXT("map.size_m"), float(MapSizeM));   // rail (building): the map's own size
 	Target.Look.X = FMath::Clamp(Target.Look.X, -Margin, Size + Margin);
 	Target.Look.Y = FMath::Clamp(Target.Look.Y, -Margin, Size + Margin);
 }

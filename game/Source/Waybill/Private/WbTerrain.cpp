@@ -146,6 +146,9 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 		Base = UMaterial::GetDefaultMaterial(MD_Surface);
 	}
 	TerrainMaterial = UMaterialInstanceDynamic::Create(Base, this);
+	// rail (building): the kind map covers the map and 1792 m round it, in whole far chunks (256 m).
+	KindSize = FMath::Max(4096.0, FMath::CeilToDouble((FMath::Max(Map->SizeX(), Map->SizeY()) - 2.0 * KindMin) / 256.0) * 256.0);
+	KindN = FMath::RoundToInt32(KindSize / KindCell);
 	BuildKindMap();
 	TerrainMaterial->SetTextureParameterValue(TEXT("KindMap"), KindMap);
 	TerrainMaterial->SetVectorParameterValue(TEXT("KindRect"),
@@ -592,9 +595,76 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 	return Ms;
 }
 
+double AWbTerrain::OnTilesChanged(const TArray<FIntPoint>& Tiles, TFunctionRef<void(FWbMapData&)> Edit)
+{
+	const double T0 = FPlatformTime::Seconds();
+	if (!Map || Tiles.Num() == 0) { return 0.0; }
+	Edit(*Map);
+	// The tiles in clusters of one terrain chunk (64 m): each cluster's rectangle is redone on its own, so a
+	// long diagonal costs what lies along it and not the square round it.
+	TMap<FIntPoint, FIntRect> Clusters;
+	for (const FIntPoint& T : Tiles)
+	{
+		FIntRect& R = Clusters.FindOrAdd(FIntPoint(T.X >> 3, T.Y >> 3), FIntRect(T.X, T.Y, T.X, T.Y));
+		R.Min.X = FMath::Min(R.Min.X, T.X); R.Min.Y = FMath::Min(R.Min.Y, T.Y);
+		R.Max.X = FMath::Max(R.Max.X, T.X); R.Max.Y = FMath::Max(R.Max.Y, T.Y);
+	}
+	// At once, because what stands on the land asks for its height this frame: the flat weights and the formations
+	// (cheap). The ground's maps, the terrain chunks and the cover of each place follow over the next frames.
+	for (const TPair<FIntPoint, FIntRect>& Pair : Clusters)
+	{
+		Land.UpdateFlat(Pair.Value.Min.X, Pair.Value.Min.Y, Pair.Value.Max.X, Pair.Value.Max.Y);
+		DirtyPlaces.Add(Pair.Value);
+	}
+	const double Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+	UE_LOG(LogWb, Display, TEXT("LogWb: land: %d tiles changed in %d places: flat weights and formations %.2f ms; the ground maps, terrain and cover of those places follow"),
+		Tiles.Num(), Clusters.Num(), Ms);
+	return Ms;
+}
+
+void AWbTerrain::RedoPlace(const FIntRect& R, const TArray<FWbTrackLine>& Lines)
+{
+	const double X0 = R.Min.X * 8.0, Y0 = R.Min.Y * 8.0, X1 = (R.Max.X + 1) * 8.0, Y1 = (R.Max.Y + 1) * 8.0;
+	FIntRect Texels;
+	Ground.UpdateTrack(Lines, X0 - 8.0, Y0 - 8.0, X1 + 8.0, Y1 + 8.0, GroundPixelsB, Texels);
+	if (GroundMapB && Texels.Width() > 0 && Texels.Height() > 0)
+	{
+		FUpdateTextureRegion2D* Region = new FUpdateTextureRegion2D(Texels.Min.X, Texels.Min.Y, Texels.Min.X, Texels.Min.Y, Texels.Width(), Texels.Height());
+		GroundMapB->UpdateTextureRegions(0, 1, Region, Ground.N * sizeof(FColor), sizeof(FColor), reinterpret_cast<uint8*>(GroundPixelsB.GetData()),
+			[](uint8*, const FUpdateTextureRegion2D* Regions) { delete Regions; });
+	}
+	UpdateKindMapRegion(X0 - 8.0, Y0 - 8.0, X1 + 8.0, Y1 + 8.0);
+	// The formation's banks and cuttings reach three tiles from it.
+	const double MX0 = X0 - 24.0, MY0 = Y0 - 24.0, MX1 = X1 + 24.0, MY1 = Y1 + 24.0;
+	for (int32 C = 0; C < Chunks.Num(); ++C)
+	{
+		const FChunk& Chunk = Chunks[C];
+		const double M = Chunk.Size / Chunk.Cells;
+		if (Chunk.Origin.X - M < MX1 && Chunk.Origin.X + Chunk.Size + M > MX0 && Chunk.Origin.Y - M < MY1 && Chunk.Origin.Y + Chunk.Size + M > MY0) { DirtyChunks.AddUnique(C); }
+	}
+	if (Cover) { Cover->QueueArea(X0 - 8.0, Y0 - 8.0, X1 + 8.0, Y1 + 8.0); }
+}
+
 void AWbTerrain::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (DirtyPlaces.Num() > 0)
+	{
+		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
+		TArray<FWbTrackLine> Lines;
+		TArray<FWbTrackStructure> Structures;
+		if (SimBridge) { SimBridge->GetTrack(Lines, Structures); }
+		const int32 Count = FMath::Min(DirtyPlaces.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.places_per_frame"), 2.0f))));
+		for (int32 I = 0; I < Count; ++I) { RedoPlace(DirtyPlaces[I], Lines); }
+		DirtyPlaces.RemoveAt(0, Count, EAllowShrinking::No);
+	}
+	else if (DirtyChunks.Num() > 0)
+	{
+		// rail (building): the chunks a change reached, a few a frame (tune terrain.rebuild_per_frame, 1).
+		const int32 Count = FMath::Min(DirtyChunks.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.rebuild_per_frame"), 1.0f))));
+		for (int32 I = 0; I < Count; ++I) { BuildChunk(Chunks[DirtyChunks[I]]); }
+		DirtyChunks.RemoveAt(0, Count, EAllowShrinking::No);
+	}
 	if (TuneRevision != FWbTune::Get().Revision)
 	{
 		ApplyTune();

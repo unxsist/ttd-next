@@ -22,6 +22,8 @@
 #include <vector>
 
 #include "wb/api.h"
+#include "wb/plan.h"
+#include "wb/tool.h"
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
@@ -62,8 +64,8 @@ public:
 	~FWbRailSim();
 
 	// ---- Content (before a world exists) ----
-	/** CargoText and BridgesText: content/cargo.wbdata and bridges.wbdata (the roster's capacities name cargoes). */
-	bool LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err, const std::string& CargoText = std::string(), const std::string& BridgesText = std::string());
+	/** Read: how one content file is read (WbReadContentFile; the core knows the files and their order). */
+	bool LoadContent(wb::ContentReadFn Read, void* User, std::string& Err);
 	/** Overrides a vehicle's geometry with what the art was built to. Unknown ids are ignored. */
 	void PatchVehicle(const FWbRailVehiclePatch& Patch);
 	void FinishContent();
@@ -94,6 +96,23 @@ public:
 	void Step(int Ticks);   // simulation thread
 	std::shared_ptr<const wb::Snapshot> Snapshot() const;
 	void DrainEvents(std::vector<wb::Event>& Out);
+
+	// ---- Building (any thread): the core's tools, plans and commands, forwarded (docs/core/api.md, section 14) ----
+	wb::tool::Node NearestNode(int XMm, int YMm) const;
+	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
+	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
+	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
+	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
+	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;
+	wb::Command LiftTrack(const std::vector<wb::TrackItem>& Items) const;
+	void TrackItemsOf(const wb::Command& C, std::vector<wb::TrackItem>& Out) const;
+	/** What the command would build, what it costs and every problem it has. Changes nothing. */
+	wb::Plan Plan(const wb::Command& C) const;
+	/** Applied by the simulation at the start of its next tick. */
+	void Submit(const wb::Command& C);
+	const char* ErrText(wb::Err E) const;
+	/** A command by its name (wb::cmd_name: "BuildTrack", "BuyTrain", ...). False when there is no such command. */
+	bool CommandByName(const std::string& Name, wb::CmdType& Out) const;
 
 	// ---- Presentation (any thread; const data in, plain data out) ----
 	/** Builds the smooth terrain and all centre lines, junctions and structure runs of a map. */

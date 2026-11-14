@@ -1,0 +1,201 @@
+// Building: the tools the player lays a railway with, and what is under the cursor.
+//
+// One actor (spawned by the railway). It turns the pointer into commands through the core's own
+// tools (wb::tool, docs/core/api.md section 14), shows the plan of the command as a ghost in the
+// world, and submits it on release. It owns no game state and decides nothing about the route:
+// the ghost is the core's plan, drawn; what is built is exactly what was shown.
+//
+// For the interface (the build bar, the hotkeys, the price label):
+//
+//     AWbBuild* Build = AWbBuild::Get(this);
+//     Build->SetTool(EWbBuildTool::Track);            // or Remove, Platform, Depot, None
+//     const FWbBuildState& S = Build->GetState();      // every frame: cost and its split, problems, hint
+//     Build->Cancel();                                 // Esc, right click
+//     Build->SetPointerBlocked(true);                  // while the cursor is over a window of yours
+//     Build->bDrawLabels = false;                      // once you draw the price and the problems yourself
+//     FWbPick Pick; Build->PickAtPointer(Pick);        // track, platform, depot or train under the cursor
+//
+// With the interface on, the build bar is the master: this actor follows UWbUiSubsystem's tool in hand
+// (OnToolChanged: "track", "station", "depot", "remove"), takes its pointer from the interface's input
+// (GetWorldPointer: a real mouse or a script's, and never a press that began on a pane) and hands the
+// strip its readout (SetToolReadout). Without the interface (-wbnoui) the tools have keys of their own:
+// T track, Y remove, N platform, M depot, Esc or a right click to put the drag and then the tool away.
+// The track tool's options come from the bar's strip (Q W E R: bend first, bend last, and the same two
+// keeping the line level); without the interface B bends the other way (a platform: turns it a quarter),
+// L keeps the line level, and [ and ] shorten and lengthen a platform that is clicked, not dragged.
+//
+// The tools:
+//   Track     press on a node (the middle of a tile's edge), drag to another, release. The route is
+//             the core's: a run, at most one 45 degree bend, a run; banks, cuttings, bridges and
+//             tunnels as the land asks. Where the pointer's node cannot be reached the route ends
+//             at the nearest node that can, and the ghost shows that.
+//   Remove    the same drag; the plan shows what goes and what comes back.
+//   Platform  press on a tile, drag along the track's axis for the length, release.
+//   Depot     point at a tile; the depot's track leaves by the edge nearest the pointer. Click.
+//
+// The ghost is engine styling: boxes in one unlit material, drawn over the world. Blue-white is
+// what will be built, amber a bank, umber a cutting, steel a bridge, violet a tunnel, red a
+// piece with a problem; a problem's sentence stands at its tile.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/HUD.h"
+#include "WbBuild.generated.h"
+
+class AWbRailWorld;
+class FWbRailSim;
+class UInstancedStaticMeshComponent;
+class UMaterialInstanceDynamic;
+
+UENUM()
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot };
+
+/** One problem of the plan in hand, in words, where it is. */
+struct FWbBuildProblem
+{
+	FString Text;
+	FVector MapPos = FVector::ZeroVector;   // map metres, on the ground of its tile (or at the pointer when it has no place)
+	int32 TileX = -1, TileY = -1;
+};
+
+/** What the interface shows about the tool in hand. Read it every frame. */
+struct FWbBuildState
+{
+	EWbBuildTool Tool = EWbBuildTool::None;
+	bool bDragging = false;      // the button is down on a drag
+	bool bHasPlan = false;       // a plan is shown (Cost and the rest are its)
+	bool bOk = false;            // the plan has no problem: releasing (or clicking) builds it
+	int32 Items = 0;             // pieces the plan builds or removes
+	int64 Cost = 0;              // negative: money comes back
+	int64 CostTrack = 0, CostEarth = 0, CostBridge = 0, CostTunnel = 0;
+	int64 Available = 0;
+	int64 Info[4] = { 0, 0, 0, 0 };   // platform: houses, people, passenger and mail acceptance points in reach
+	TArray<FWbBuildProblem> Problems;
+	FString Hint;                // one line: what the pointer does now
+	bool bPointerOnLand = false;
+	FVector PointerMap = FVector::ZeroVector;   // where the pointer meets the land, map metres
+	// Options of the tool in hand.
+	bool bBendLate = false;      // track: the other of the two dogleg shapes
+	bool bStayLevel = false;     // track: keep the starting level
+	int32 PlatformTiles = 5;     // platform: length of a click without a drag
+	bool bRouteCutShort = false; // track: the route ends before the pointer's node (it cannot be reached exactly)
+};
+
+enum class EWbPickKind : uint8 { None, Track, Platform, Depot, Train };
+
+/** What is under the cursor. */
+struct FWbPick
+{
+	EWbPickKind Kind = EWbPickKind::None;
+	int32 TileX = -1, TileY = -1;
+	uint32 Id = 0xFFFFFFFFu;     // station id (Platform), depot id (Depot), train id (Train)
+	int32 Vehicle = -1;          // Train: which vehicle, 0 = the front
+	FVector MapPos = FVector::ZeroVector;
+};
+
+UCLASS()
+class WAYBILL_API AWbBuild : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AWbBuild();
+	static AWbBuild* Get(const UObject* WorldContext);
+	/** Called by the railway once it reads the game's simulation. */
+	void Init(AWbRailWorld* InRail);
+
+	void SetTool(EWbBuildTool Tool);
+	EWbBuildTool GetTool() const { return State.Tool; }
+	/** Esc, right click: a drag in progress is dropped; with no drag the tool is put away. */
+	void Cancel();
+	const FWbBuildState& GetState() const { return State; }
+	void SetBendLate(bool bLate) { State.bBendLate = bLate; bDirty = true; }
+	void SetStayLevel(bool bLevel) { State.bStayLevel = bLevel; bDirty = true; }
+	void SetPlatformTiles(int32 Tiles) { State.PlatformTiles = FMath::Clamp(Tiles, 1, 24); bDirty = true; }
+	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
+	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
+	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
+	bool WantsMouse() const { return State.Tool != EWbBuildTool::None; }
+
+	/** What is under a point of the screen (pixels), or under the pointer. False when nothing of the railway is. */
+	bool Pick(const FVector2D& ScreenPos, FWbPick& Out) const;
+	bool PickAtPointer(FWbPick& Out) const;
+
+	/**
+	 * A pointer for scripts and recordings, in place of the mouse: it points at a place on the map (it is
+	 * put on the screen there and found again through the same ray the mouse takes) and its button is
+	 * down or up. Call every frame while it is in use; StopScriptPointer() gives the pointer back.
+	 */
+	void ScriptPointer(const FVector2D& MapPos, bool bDown);
+	void StopScriptPointer() { bScripted = false; }
+
+	/** The price, its split and the problems, drawn next to the pointer by this actor until the interface does. */
+	bool bDrawLabels = true;
+	/** For the label drawing (AWbBuildHud). */
+	bool GetPointerScreen(FVector2D& Out) const { Out = PointerScreen; return bHavePointer; }
+	bool IsScripted() const { return bScripted; }
+	bool IsButtonDown() const { return bDown; }
+
+	virtual void Tick(float DeltaTime) override;
+
+private:
+	struct FGhostBox { FTransform Xf; FLinearColor Color; };
+
+	bool RayAt(const FVector2D& ScreenPos, FVector& OutOriginMap, FVector& OutDirMap) const;
+	bool HitLand(const FVector& OriginMap, const FVector& DirMap, FVector& OutMap) const;
+	void ReadKeys();
+	void OnUiTool(const FString& Tool, int32 Option);
+	void LoadScript(const FString& Path);
+	void RunScript(double Seconds);
+	void UpdatePlan(bool bPressed, bool bReleased);
+	void ClearPlan();
+	void BuildGhost();
+	void Box(const FVector& A, const FVector& B, double Width, double Thick, const FLinearColor& Color);
+	void FlushGhost();
+
+	TWeakObjectPtr<AWbRailWorld> Rail;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ghost;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GhostMaterial;
+	TArray<FGhostBox> Boxes;
+	int32 ShownBoxes = 0;
+
+	FWbBuildState State;
+	struct FPlanData;                 // the core's command and plan in hand (WbBuild.cpp)
+	TSharedPtr<FPlanData> Plan;
+	bool bDirty = false;              // an option changed: plan again
+	bool bUiBound = false;            // the interface's build bar drives the tool in hand
+	bool bPointerBlocked = false;
+	bool bHavePointer = false;
+	bool bDown = false, bWasDown = false;
+	bool bRightWasDown = false;
+	FVector2D PointerScreen = FVector2D::ZeroVector;
+	FVector2D RightDownAt = FVector2D::ZeroVector;
+	// The drag: where the button went down (node and tile) and where the pointer is now.
+	FIntPoint StartNode = FIntPoint(0, 0), EndNode = FIntPoint(0, 0), PlannedTo = FIntPoint(MIN_int32, 0);
+	FIntPoint StartTile = FIntPoint(0, 0);
+	uint32 PlannedRevision = 0xFFFFFFFFu;
+	double HoldGhost = 0.0;           // seconds the ghost of a submitted plan is still shown (until the track appears)
+
+	// A scripted pointer.
+	bool bScripted = false;
+	bool bScriptDown = false;
+	FVector2D ScriptMap = FVector2D::ZeroVector;
+	struct FScriptStep { double At = 0.0, Dur = 0.0; int32 Kind = 0; FVector2D A = FVector2D::ZeroVector, B = FVector2D::ZeroVector; FString Arg; };
+	TArray<FScriptStep> Script;
+	int32 ScriptNext = 0;
+	int32 ScriptActive = INDEX_NONE;
+};
+
+/**
+ * The price, its split and the plan's problems next to the pointer, and a ring where a scripted pointer
+ * is: plain canvas text, until the interface draws them in its own style (AWbBuild::bDrawLabels).
+ */
+UCLASS()
+class WAYBILL_API AWbBuildHud : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	virtual void DrawHUD() override;
+};

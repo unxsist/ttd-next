@@ -568,6 +568,13 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		};
 		for (const FBuilding& B : Village) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 206, 194, 178, 0.9f); } } }
 		for (const FBuilding& B : Others) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 196, 186, 172, 0.8f); } } }
+		// Industries: their yards, a dark slate block as a printed map draws works.
+		for (const wb::IndustryView& Iv : Ms.industries)
+		{
+			if (Iv.type >= Content.industries.size()) { continue; }
+			const wb::IndustryType& It = Content.industries[Iv.type];
+			for (int32 y = Iv.y * K; y < (Iv.y + It.fp_h) * K; ++y) { for (int32 x = Iv.x * K; x < (Iv.x + It.fp_w) * K; ++x) { Put(x, y, 92, 84, 80, 0.85f); } }
+		}
 		// The railway: every tile with track, joined to its neighbours that have track too.
 		auto HasTrack = [&](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return false; } const wb::Tile& T = Map.tile(X, Y); return T.track != 0 || T.bridge != 0 || T.tunnel != 0; };
 		for (int32 Ty = 0; Ty < Th; ++Ty)

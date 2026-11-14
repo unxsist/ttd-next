@@ -412,7 +412,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		const wb::IndustryType& It = Content.industries[Iv.type];
 		const uint32 Thing = ThingId(TEXT("industry"), Iv.id);
 		const FVector2D Pos((Iv.x + It.fp_w * 0.5) * 8.0, (Iv.y + It.fp_h * 0.5) * 8.0);
-		const double Z = Iv.level;
+		const double Z = Ground(Pos.X, Pos.Y);      // the levelled yard, as the land under it is drawn
 		AddBox(Thing, Pos, It.fp_w * 4.0, It.fp_h * 4.0, Z - 0.3, Z + 14.0);
 		FWbVmIndustry Vm;
 		Vm.Id = FString::Printf(TEXT("i%u"), Iv.id);

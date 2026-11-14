@@ -13,9 +13,8 @@ Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on
 
 Not good enough yet: the 1935 render is greyish rather than white; the 1965 flat roofs and canopies are plain felt
 and its board-marked walls still read mostly as even grey from the game camera; the 1995 roof's opaque panels run in
-regular stripes; the 2045 roof's timber shows only through the glass; `station_1890_shed_a` is exported but its
-review frames and a fix to its glass (see-through, grimed) wait until the build PC is free; the 1935 entrance canopy reaches
-0.2 m past its tiles in the exported mesh (fixed in the script, not yet re-exported).
+regular stripes; the 2045 roof's timber shows only through the glass; `station_1890_shed_a`'s glass is see-through now
+but reads too clean for a century of steam (`station_1890_01_game.jpg`).
 
 ## Foundations and renewal sites, 14 November
 

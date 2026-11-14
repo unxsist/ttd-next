@@ -1,0 +1,82 @@
+{
+ "id": "station_1890_shed_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -16.05,
+   -4.0026,
+   0.0
+  ],
+  "max": [
+   16.05,
+   4.002,
+   15.3018
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "smoke_vent": [
+   0.0,
+   0.0,
+   15.2
+  ]
+ },
+ "tris": 3188,
+ "materials": [
+  "m_iron_paint",
+  "m_roof_slate",
+  "glass_clear"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5758208,
+ "problems": [],
+ "notes": "One 8 m bay of an iron-and-glass train shed 32 m wide: an arched wrought-iron rib on cast-iron columns at x = +/-15.6, 14 m at the crown with a smoke vent along it, the glass blackened by steam. Origin at the bay's centre on the terrain; chains along Y. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text anywhere: the clock has marks and hands, no numerals; boards and posters are colour blocks.",
+ "wmask": {
+  "file": "station_1890_shed_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 30.8,
+  "coverage": 0.679,
+  "area_m2": 751.0,
+  "borrowed_faces": 0,
+  "seconds": 11.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.127,
+   0.063,
+   0.063,
+   0.406
+  ]
+ },
+ "era": 1890,
+ "age": 0.6,
+ "module_m": 8.0,
+ "track_openings": [
+  {
+   "min": [
+    -14.9,
+    -100.0,
+    -1.0
+   ],
+   "max": [
+    14.9,
+    100.0,
+    6.5
+   ]
+  }
+ ]
+}

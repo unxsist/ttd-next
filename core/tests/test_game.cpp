@@ -45,6 +45,7 @@ void add_town(World& w, const char* name, i32 cx, i32 cy) {
 // middle (water at level 3 over a bed at level 2), a town on either side.
 void make_map(World& w, ContentPtr content, bool river = true) {
     w.init(content, 96, 48, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium")); // base prices: the sums below are the balance.h numbers
     w.companies[0].active = true;
     w.companies[0].name = "Test Railway";
     w.companies[0].money = kStart;
@@ -542,6 +543,299 @@ WB_TEST(signals_are_placed_by_plan_and_make_track_one_way) {
     WB_EXPECT_EQ(w.plan(cmd::remove_signal(sx, 10, kLayerSurface, kPieceEW)).cost, -balance::kPriceSignal * balance::kSalvagePercent / 100);
 }
 
+// ---- Depots, selling, another line ------------------------------------------------
+
+WB_TEST(a_train_sold_before_it_leaves_returns_its_price) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    const i64 money = w.companies[0].money;
+    const u32 spare = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
+    WB_EXPECT_EQ(w.companies[0].money, money - g.bought);
+    const Plan plan = w.plan(cmd::sell_train(spare));
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, -g.bought);
+    WB_EXPECT_EQ(plan.cost_vehicles, -g.bought);
+    WB_MUST(w, cmd::sell_train(spare));
+    WB_EXPECT(!w.trains.valid(spare));
+    WB_EXPECT_EQ(w.companies[0].money, money);
+    WB_EXPECT_EQ(w.companies[0].total.vehicles, g.bought); // the first train's purchase, and nothing for this one
+    // A train out on the line cannot be sold.
+    for (int i = 0; i < 30 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.plan(cmd::sell_train(g.train)).first_error() == Err::TrainNotReady);
+}
+
+WB_TEST(a_train_sent_to_the_depot_goes_in_stays_and_can_be_sold) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    for (int i = 0; i < 90 * kTicksPerSecond; ++i) w.step(); // out on the line, earning
+    Train& t = *w.trains.get(g.train);
+    WB_EXPECT(t.state != TrainState::InDepot && t.ever_left);
+    const CmdResult sent = WB_MUST(w, cmd::send_to_depot(g.train)); // the nearest: there is one
+    WB_EXPECT_EQ(sent.id, g.depot);
+    bool entered = false;
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond && !entered; ++i) {
+        w.step();
+        entered = w.trains.get(g.train)->state == TrainState::InDepot;
+    }
+    WB_EXPECT(entered);
+    int events = 0;
+    for (const Event& e : w.events) events += e.type == EventType::TrainEnteredDepot && e.a == g.train && e.b == g.depot ? 1 : 0;
+    WB_EXPECT_EQ(events, 1);
+    // It stays in, holds no track, and is not charged running costs while it stands there.
+    for (u32 i = 0; i < 2 * balance::kMonthTicks; ++i) w.step();
+    const Train& in = *w.trains.get(g.train);
+    WB_EXPECT(in.state == TrainState::InDepot && in.hold && in.reason == WaitReason::Stopped && in.path.empty());
+    WB_EXPECT_EQ(in.last_month.cost, 0);
+    for (u32 k = 0; k < w.map.tile_count(); ++k) WB_EXPECT(w.res.blocker(make_ref(k, kLayerSurface, kPieceEW, 0)) == kNoId);
+    // What it fetches: a little less than it cost, for it has run.
+    const i64 value = train_value(w, in);
+    WB_EXPECT(value < g.bought && value > g.bought * 9 / 10);
+    // Sent out again on its line, it runs and earns again.
+    const i64 earned = in.income_total;
+    WB_MUST(w, cmd::train_set_line(g.train, g.line));
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(g.train)->state != TrainState::InDepot);
+    WB_EXPECT(w.trains.get(g.train)->income_total > earned);
+    // Sent in again, and sold.
+    WB_MUST(w, cmd::send_to_depot(g.train, g.depot));
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond && w.trains.get(g.train)->state != TrainState::InDepot; ++i) w.step();
+    const i64 money = w.companies[0].money;
+    const i64 vehicles = w.companies[0].total.vehicles;
+    const i64 fetched = train_value(w, *w.trains.get(g.train));
+    WB_MUST(w, cmd::sell_train(g.train));
+    WB_EXPECT_EQ(w.companies[0].money, money + fetched);
+    WB_EXPECT_EQ(w.companies[0].total.vehicles, vehicles - fetched);
+    WB_EXPECT_EQ(w.companies[0].money, kStart - w.companies[0].total.expenses() + w.companies[0].total.income); // the books still add up
+    bool sold = false;
+    for (const Event& e : w.events) sold = sold || (e.type == EventType::TrainSold && e.a == g.train && e.value == fetched);
+    WB_EXPECT(sold);
+}
+
+WB_TEST(a_train_moves_to_another_line) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    // A second line the other way round, from Eastbank.
+    const u32 other = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(other, g.east, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(other, g.west, 0, 0));
+    for (int i = 0; i < 70 * kTicksPerSecond; ++i) w.step(); // running, on its way
+    WB_MUST(w, cmd::train_set_line(g.train, other));
+    const u64 events_before = w.events.size();
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) w.step();
+    const Train& t = *w.trains.get(g.train);
+    const Line& was = *w.lines.get(g.line);
+    const Line& now = *w.lines.get(other);
+    std::printf("  new line: income %lld on it, state %d, reason %d\n", static_cast<long long>(now.month.income + now.last_month.income), static_cast<int>(t.state), static_cast<int>(t.reason));
+    int calls = 0;
+    for (std::size_t k = events_before; k < w.events.size(); ++k) calls += w.events[k].type == EventType::TrainArrived ? 1 : 0;
+    WB_EXPECT(calls >= 3);
+    WB_EXPECT(now.month.income + now.last_month.income > 0);
+    WB_EXPECT_EQ(was.month.income, 0);
+    WB_EXPECT(t.line == other && !t.deadlocked);
+}
+
+// ---- Industries: coal to a power station, grain to a mill, flour to a town --------------
+
+namespace {
+
+struct Freight {
+    World w;
+    u32 colliery = kNoId, power = kNoId, farm = kNoId, mill = kNoId;
+    u32 coal_a = kNoId, coal_b = kNoId, farm_st = kNoId, mill_st = kNoId, town_st = kNoId;
+    u32 coal_line = kNoId, grain_line = kNoId, flour_line = kNoId;
+    u32 trains[3] = {kNoId, kNoId, kNoId};
+};
+
+u32 freight_line(World& w, const ContentPtr& content, u32 a, u32 b, const char* wagon, int wagons) {
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, b, 0, 0));
+    std::vector<i32> consist;
+    consist.push_back(content->find_vehicle("loco_tank_a"));
+    for (int k = 0; k < wagons; ++k) consist.push_back(content->find_vehicle(wagon));
+    consist.push_back(content->find_vehicle("wagon_brake_a"));
+    WB_MUST(w, cmd::line_set_consist(line, consist));
+    return line;
+}
+
+void play_freight(Freight& f, const ContentPtr& content) {
+    World& w = f.w;
+    make_map(w, content, false);
+    // Map making: four industries, and three shops in Eastbank that sell bread.
+    w.companies[0].unlimited = true;
+    f.colliery = WB_MUST(w, cmd::place_industry(content->find_industry("colliery"), 8, 8)).id;
+    f.power = WB_MUST(w, cmd::place_industry(content->find_industry("power_station"), 80, 8)).id;
+    f.farm = WB_MUST(w, cmd::place_industry(content->find_industry("farm"), 10, 38)).id;
+    f.mill = WB_MUST(w, cmd::place_industry(content->find_industry("flour_mill"), 46, 38)).id;
+    const int shop = content->find_object("shop_a");
+    for (const i32 x : {74, 76, 78}) WB_MUST(w, cmd::place_object(shop, x * kTileMm + kHalfTileMm, 33 * kTileMm + kHalfTileMm, 0, x));
+    w.companies[0].unlimited = false;
+    // Coal: along row 6, from the colliery to the power station.
+    f.coal_a = WB_MUST(w, tool::platform(w.map, 12, 6, kAxisEW, 6)).id;
+    f.coal_b = WB_MUST(w, tool::platform(w.map, 72, 6, kAxisEW, 6)).id;
+    lay(w, content, tool::Node{36, 13}, tool::Node{144, 13});
+    const u32 coal_depot = WB_MUST(w, tool::depot(w.map, 30, 7, kEdgeS)).id;
+    lay(w, content, tool::Node{61, 14}, tool::Node{62, 13});
+    // Grain and flour: along row 36, farm, mill, town.
+    f.farm_st = WB_MUST(w, tool::platform(w.map, 12, 36, kAxisEW, 6)).id;
+    f.mill_st = WB_MUST(w, tool::platform(w.map, 44, 36, kAxisEW, 6)).id;
+    f.town_st = WB_MUST(w, tool::platform(w.map, 72, 36, kAxisEW, 6)).id;
+    lay(w, content, tool::Node{36, 73}, tool::Node{144, 73});
+    const u32 farm_depot = WB_MUST(w, tool::depot(w.map, 30, 37, kEdgeS)).id;
+    lay(w, content, tool::Node{61, 74}, tool::Node{62, 73});
+    f.coal_line = freight_line(w, content, f.coal_a, f.coal_b, "wagon_coal_a", 5);
+    f.grain_line = freight_line(w, content, f.farm_st, f.mill_st, "wagon_grain_a", 4);
+    f.flour_line = freight_line(w, content, f.mill_st, f.town_st, "wagon_van_a", 4);
+    f.trains[0] = WB_MUST(w, cmd::buy_train(f.coal_line, coal_depot)).id;
+    f.trains[1] = WB_MUST(w, cmd::buy_train(f.grain_line, farm_depot)).id;
+    f.trains[2] = WB_MUST(w, cmd::buy_train(f.flour_line, farm_depot)).id;
+}
+
+} // namespace
+
+WB_TEST(industries_produce_accept_and_process) {
+    const ContentPtr content = wbt::game_content();
+    Freight f;
+    play_freight(f, content);
+    World& w = f.w;
+    const int coal = content->find_cargo("coal");
+    const int grain = content->find_cargo("grain");
+    const int flour = content->find_cargo("flour");
+    WB_EXPECT(coal >= 0 && grain >= 0 && flour >= 0);
+    // Names, and what each station takes in.
+    WB_EXPECT(w.industries.get(f.colliery)->name == "Westbank Colliery");
+    WB_EXPECT(w.stations.get(f.coal_b)->cargo[coal].accepted && w.stations.get(f.coal_b)->cargo[coal].accept_points == 100);
+    WB_EXPECT(!w.stations.get(f.coal_a)->cargo[coal].accepted);
+    WB_EXPECT(w.stations.get(f.mill_st)->cargo[grain].accepted && !w.stations.get(f.mill_st)->cargo[flour].accepted);
+    WB_EXPECT(w.stations.get(f.town_st)->cargo[flour].accepted); // three shops at 40 points
+    WB_EXPECT(!w.stations.get(f.town_st)->cargo[grain].accepted);
+    // An industry's yard cannot be built over.
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{16, 19}, tool::Node{24, 19}, tool::DragOptions())).first_error() == Err::ObjectInTheWay);
+
+    const u32 kTen = 10 * 60 * kTicksPerSecond;
+    std::vector<u8> half;
+    for (u32 i = 0; i < kTen; ++i) {
+        if (i == kTen / 2) w.save_snapshot(half);
+        w.step();
+    }
+    u32 delivered[kMaxCargo] = {};
+    i64 paid[kMaxCargo] = {};
+    for (const Event& e : w.events) {
+        if (e.type != EventType::CargoDelivered) continue;
+        delivered[e.c] += e.d;
+        paid[e.c] += e.value;
+    }
+    const Industry& power = *w.industries.get(f.power);
+    const Industry& mill = *w.industries.get(f.mill);
+    u32 mill_got = 0;
+    u32 mill_made = 0;
+    u32 colliery_made = 0;
+    u32 power_got = 0;
+    for (const Event& e : w.events) (void)e;
+    mill_got = mill.cargo[grain].received_month + mill.cargo[grain].received_last;
+    std::printf("  freight: coal %u t (paid %lld), grain %u t (paid %lld), flour %u t (paid %lld); mill stock %u t, flour made last month %u t\n", delivered[coal],
+                static_cast<long long>(paid[coal]), delivered[grain], static_cast<long long>(paid[grain]), delivered[flour], static_cast<long long>(paid[flour]),
+                mill.cargo[grain].stock, mill.cargo[flour].produced_last);
+    colliery_made = w.industries.get(f.colliery)->cargo[coal].produced_last;
+    power_got = power.cargo[coal].received_month + power.cargo[coal].received_last;
+    mill_made = mill.cargo[flour].produced_month + mill.cargo[flour].produced_last;
+    WB_EXPECT_EQ(colliery_made, 120); // a whole month at its base, in tenths
+    WB_EXPECT(delivered[coal] > 0 && paid[coal] > 0 && power_got > 0);
+    WB_EXPECT(delivered[grain] > 0 && mill_got > 0);
+    WB_EXPECT(mill_made > 0);
+    WB_EXPECT(delivered[flour] > 0 && paid[flour] > 0);
+    const Company& co = w.companies[0];
+    WB_EXPECT_EQ(co.money, kStart - co.total.expenses() + co.total.income);
+    // A heavy train is heavier: the coal train with its load weighs more than empty.
+    // (Load, payment and the books are those of passengers; spec 07 covers every cargo.)
+    // The same again, and from the save half-way, to the bit.
+    Freight again;
+    play_freight(again, content);
+    for (u32 i = 0; i < kTen; ++i) again.w.step();
+    WB_EXPECT(again.w.hash() == w.hash());
+    World resumed;
+    std::string err;
+    WB_EXPECT(resumed.load_snapshot(half.data(), half.size(), content, &err));
+    for (u32 i = kTen / 2; i < kTen; ++i) resumed.step();
+    WB_EXPECT(resumed.hash() == w.hash());
+    // Map files carry the industries.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find("industry flour_mill 46 38") != std::string::npos);
+    World loaded;
+    WB_EXPECT(map_load_text(loaded, content, text, &err));
+    WB_EXPECT_EQ(loaded.industries.live_count(), 4);
+    // And the screen sees them.
+    Sim sim(content);
+    WB_EXPECT(sim.load_state(half.data(), half.size(), &err));
+    sim.step(1);
+    const std::shared_ptr<const Snapshot> snap = sim.snapshot();
+    WB_EXPECT_EQ(snap->map->industries.size(), 4);
+    WB_EXPECT_EQ(snap->industries.size(), 4);
+    WB_EXPECT(snap->industries[0].cargo.size() == content->cargo.size());
+}
+
+// ---- Towns grow -----------------------------------------------------------------
+
+WB_TEST(a_served_town_grows) {
+    const ContentPtr content = wbt::game_content();
+    // The same two towns a year on: once with the railway running, once with nobody serving them.
+    Game served;
+    play(served, content);
+    World alone;
+    make_map(alone, content);
+    const u32 year = 12 * balance::kMonthTicks;
+    for (u32 i = 0; i < year; ++i) {
+        served.w.step();
+        alone.step();
+    }
+    const Town& a = served.w.towns.at(0);
+    const Town& b = alone.towns.at(0);
+    int built = 0;
+    for (const Event& e : served.w.events) built += e.type == EventType::HouseBuilt ? 1 : 0;
+    std::printf("  towns: served %s %u houses (%u built, service %d, %u people), unserved %u houses (%u built, service %d)\n", a.name.c_str(),
+                static_cast<u32>(a.houses.size()), a.grown, a.service, a.population, static_cast<u32>(b.houses.size()), b.grown, b.service);
+    WB_EXPECT(a.grown >= b.grown + 4);
+    WB_EXPECT(b.grown >= 1 && b.grown <= 4); // nobody serves it: a house or two a year, as spec 08 says
+    WB_EXPECT(a.service > 400 && b.service == content->tiers[static_cast<std::size_t>(content->find_tier("medium"))].natural_service);
+    WB_EXPECT_EQ(static_cast<u32>(built), a.grown + served.w.towns.at(1).grown);
+    // The new houses stand in the town, beside its houses, and count for passengers and mail.
+    u32 people = 0;
+    for (const House& h : a.houses) {
+        people += h.population;
+        const i32 x = served.w.map.tile_x(h.tile);
+        const i32 y = served.w.map.tile_y(h.tile);
+        WB_EXPECT(max_of(abs_of(x - a.cx), abs_of(y - a.cy)) <= 4 + 3 * static_cast<i32>(isqrt64(static_cast<i64>(a.houses.size()))) / 2);
+        WB_EXPECT((served.w.map.tile(x, y).flags & kTileBlocked) != 0);
+    }
+    WB_EXPECT_EQ(people, a.population);
+    // Growth is part of the state: the same again gives the same town, and so does a save.
+    Game again;
+    play(again, content);
+    std::vector<u8> half;
+    for (u32 i = 0; i < year; ++i) {
+        if (i == year / 2) again.w.save_snapshot(half);
+        again.w.step();
+    }
+    WB_EXPECT(again.w.hash() == served.w.hash());
+    World resumed;
+    std::string err;
+    WB_EXPECT(resumed.load_snapshot(half.data(), half.size(), content, &err));
+    for (u32 i = year / 2; i < year; ++i) resumed.step();
+    WB_EXPECT(resumed.hash() == served.w.hash());
+    // What the screen reads.
+    Sim sim(content);
+    WB_EXPECT(sim.load_state(half.data(), half.size(), &err));
+    sim.step(1);
+    WB_EXPECT(sim.snapshot()->towns[0].service > 0);
+}
+
 // ---- Undo and land ---------------------------------------------------------------
 
 WB_TEST(undo_takes_a_build_back_exactly) {
@@ -698,6 +992,7 @@ WB_TEST(a_diagonal_line_climbs) {
     const ContentPtr content = wbt::game_content();
     World w;
     w.init(content, 72, 72, kLand, 11);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
     for (i32 y = 0; y <= 72; ++y)
         for (i32 x = 0; x <= 72; ++x) w.map.set_corner(x, y, kLand + clamp_of((x + y - 40) / 3, 0, 14)); // 14 m up towards the north-east
     WB_EXPECT(w.map.heights_valid());
@@ -880,6 +1175,7 @@ WB_TEST(a_deadlock_is_reported) {
     Game g;
     play(g, content);
     World& w = g.w;
+    lay(w, content, tool::Node{144, kRowHx + 2}, tool::Node{160, kRowHx + 2}); // the land for a second platform, not joined yet (towns do not build on track)
     const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
     Watch watch;
     run_watched(w, 8 * 60 * kTicksPerSecond, watch);

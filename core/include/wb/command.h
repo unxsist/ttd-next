@@ -67,7 +67,12 @@ enum class CmdType : u8 {
                          // square of (n + 1) x (n + 1) corners from it. Land under track may move as far as
                          // the track's bank or cutting allows.
     Undo = 39,           // a0 the sequence number of the record to undo, or -1 = the company's newest
-    Count = 40
+    SendToDepot = 40,    // a0 train, a1 depot, or -1 = the one it reaches soonest. It runs there, goes in and stays.
+                         // TrainSetLine sends it out again (or cancels the trip).
+    SellTrain = 41,      // a0 train, in a depot. Result cost = minus what it fetches.
+    PlaceIndustry = 42,  // a0 type (index into Content::industries), a1 x, a2 y: its south-west tile. (Map making.)
+    SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.)
+    Count = 44
 };
 
 struct Command {
@@ -231,6 +236,10 @@ inline Command line_set_consist(u32 line, const std::vector<i32>& vehicle_types)
 }
 inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, static_cast<i32>(line), static_cast<i32>(depot)); }
 inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
+inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType::SendToDepot, static_cast<i32>(train), static_cast<i32>(depot)); }
+inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
+inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }
+inline Command set_tier(i32 tier) { return make(CmdType::SetTier, tier); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 Command set_signals(const std::vector<SignalItem>& items);

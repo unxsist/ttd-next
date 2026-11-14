@@ -232,7 +232,7 @@ def part_kinds(entries, out=None):
 
 
 def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axles=None, dry=False, extra=None, all_meshes=None, soot=None, weathered=True, age=None,
-                   story=None, mask_size=None):
+                   story=None, mask_size=None, mask_ground_z=-0.17):
     """Exports the body and every moving part, each as its own .glb with a sidecar; the body's sidecar lists the parts.
     meshes: the part meshes to export now; all_meshes: every mesh the entries refer to (when some were exported with a sibling).
     age: the suggested weathering age for the sidecar. story: fn(body, meshes) called after the occlusion bake, to write
@@ -281,7 +281,7 @@ def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axle
         # Hero bodies get the same bake at 2048, written the way wb.export_asset writes it.
         from weather import masks
         try:
-            wm = masks.bake(body, asset_id, os.path.join(wb.export_dir(), CATEGORY), size=mask_size, ground_z=-0.17)
+            wm = masks.bake(body, asset_id, os.path.join(wb.export_dir(), CATEGORY), size=mask_size, ground_z=mask_ground_z)
         except Exception as e:  # noqa: BLE001  (the build PC short of memory: the shared export's own 1024 mask instead)
             print(f"WMASK {mask_size} FAILED for {asset_id}: {type(e).__name__}: {e}; falling back to the shared export's mask")
             wm = None
@@ -289,7 +289,8 @@ def export_vehicle(asset_id, body, meshes, entries, anchors, length, notes, axle
             wm.pop("path", None)
             info["wmask"] = wm
             wmask = False
-    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info, vertex_color=vc, wmask=wmask)
+    side = wb.export_asset(body, asset_id, CATEGORY, length=length, parts=entries, anchors=anchors, ground=False, notes=notes, extra=info, vertex_color=vc, wmask=wmask,
+                           wmask_ground_z=("auto" if mask_ground_z == -0.17 else mask_ground_z))
     surf.dress(True, weathered)      # from here on (review renders) the materials show their surfaces and the vertex colour, as the game will
     return side
 

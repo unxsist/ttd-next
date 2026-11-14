@@ -41,6 +41,13 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     stations.clear();
     lines.clear();
     trains.clear();
+    towns.clear();
+    depots.clear();
+    industries.clear();
+    undo.clear();
+    undo_seq = 0;
+    signalling = 0;
+    tier = content != nullptr && content->default_tier >= 0 ? static_cast<u8>(content->default_tier) : static_cast<u8>(0xFF);
     for (Company& c : companies) c = Company();
     companies[0].active = true;
     companies[0].unlimited = true;
@@ -151,7 +158,9 @@ Plan World::plan(const Command& c) const {
     const CmdResult r = validate(c);
     p.cost = r.cost;
     p.id = r.id;
-    if (c.type == CmdType::BuyTrain) {
+    if (c.type == CmdType::SellTrain) {
+        p.cost_vehicles = r.cost;
+    } else if (c.type == CmdType::BuyTrain) {
         // What the money buys: seats, room for mail, and how long a platform it wants.
         p.cost_vehicles = r.cost;
         if (const Line* line = lines.get(static_cast<u32>(c.a[0])); line != nullptr && content != nullptr) {
@@ -382,6 +391,15 @@ void save_town(Writer& ww, const Town& t) {
     save_town_month(ww, t.month);
     save_town_month(ww, t.last_month);
     ww.put_bool(t.visited);
+    ww.put_i32(t.budget);
+    ww.put_u16(t.steps_left);
+    ww.put_u16(t.step_every);
+    ww.put_u16(t.step_wait);
+    ww.put_i32(t.service);
+    ww.put_u32(t.grown);
+    ww.put_bool(t.no_room);
+    for (const u32 v : t.received_month) ww.put_u32(v);
+    for (const u32 v : t.received_last) ww.put_u32(v);
 }
 void load_town(Reader& rr, Town& t) {
     t.name = rr.get_str();
@@ -399,6 +417,42 @@ void load_town(Reader& rr, Town& t) {
     load_town_month(rr, t.month);
     load_town_month(rr, t.last_month);
     t.visited = rr.get_bool();
+    t.budget = rr.get_i32();
+    t.steps_left = rr.get_u16();
+    t.step_every = rr.get_u16();
+    t.step_wait = rr.get_u16();
+    t.service = rr.get_i32();
+    t.grown = rr.get_u32();
+    t.no_room = rr.get_bool();
+    for (u32& v : t.received_month) v = rr.get_u32();
+    for (u32& v : t.received_last) v = rr.get_u32();
+}
+
+void save_industry(Writer& ww, const Industry& d) {
+    ww.put_str(d.name);
+    ww.put_u16(d.type);
+    ww.put_i32(d.x);
+    ww.put_i32(d.y);
+    ww.put_i32(d.level);
+    ww.put_u32(d.town);
+    ww.put_u16(d.cap_rem);
+    for (const IndustryCargo& c : d.cargo) {
+        for (const u32 v : {c.produced_month, c.produced_last, c.transported_month, c.transported_last, c.received_month, c.received_last, c.stock}) ww.put_u32(v);
+        ww.put_u16(c.rem);
+    }
+}
+void load_industry(Reader& rr, Industry& d) {
+    d.name = rr.get_str();
+    d.type = rr.get_u16();
+    d.x = rr.get_i32();
+    d.y = rr.get_i32();
+    d.level = rr.get_i32();
+    d.town = rr.get_u32();
+    d.cap_rem = rr.get_u16();
+    for (IndustryCargo& c : d.cargo) {
+        for (u32* v : {&c.produced_month, &c.produced_last, &c.transported_month, &c.transported_last, &c.received_month, &c.received_last, &c.stock}) *v = rr.get_u32();
+        c.rem = rr.get_u16();
+    }
 }
 
 void save_depot(Writer& ww, const Depot& d) {
@@ -541,6 +595,10 @@ void save_train(Writer& w, const Train& t) {
     w.put_i64(t.income_total);
     w.put_u32(t.need_since);
     w.put_u32(t.wait_ref);
+    w.put_u32(t.depot_target);
+    w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0)));
+    w.put_i64(t.price_paid);
+    w.put_u32(t.built_tick);
 }
 
 void load_train(Reader& r, Train& t) {
@@ -605,6 +663,12 @@ void load_train(Reader& r, Train& t) {
     t.income_total = r.get_i64();
     t.need_since = r.get_u32();
     t.wait_ref = r.get_u32();
+    t.depot_target = r.get_u32();
+    const u8 more = r.get_u8();
+    t.hold = (more & 1) != 0;
+    t.ever_left = (more & 2) != 0;
+    t.price_paid = r.get_i64();
+    t.built_tick = r.get_u32();
     if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);
     // Reject states that would index outside the path.
     const u32 n = static_cast<u32>(t.path.size());
@@ -634,7 +698,9 @@ void World::save(Writer& w) const {
     trains.save(w, world_impl::save_train);
     towns.save(w, world_impl::save_town);
     depots.save(w, world_impl::save_depot);
+    industries.save(w, world_impl::save_industry);
     w.put_u8(signalling);
+    w.put_u8(tier);
     w.put_u32(undo_seq);
     w.put_u32(static_cast<u32>(undo.size()));
     for (const UndoRecord& u : undo) world_impl::save_undo(w, u);
@@ -673,10 +739,16 @@ void World::save_snapshot(std::vector<u8>& out) const {
     for (std::size_t i = 0; i < nv; ++i) w.put_str(content->vehicles[i].id);
     const std::size_t nc = content != nullptr ? content->cargo.size() : 0;
     const std::size_t nb = content != nullptr ? content->bridges.size() : 0;
+    const std::size_t ni = content != nullptr ? content->industries.size() : 0;
     w.put_u32(static_cast<u32>(nc));
     for (std::size_t i = 0; i < nc; ++i) w.put_str(content->cargo[i].id);
     w.put_u32(static_cast<u32>(nb));
     for (std::size_t i = 0; i < nb; ++i) w.put_str(content->bridges[i].id);
+    w.put_u32(static_cast<u32>(ni));
+    for (std::size_t i = 0; i < ni; ++i) w.put_str(content->industries[i].id);
+    const std::size_t nt = content != nullptr ? content->tiers.size() : 0;
+    w.put_u32(static_cast<u32>(nt));
+    for (std::size_t i = 0; i < nt; ++i) w.put_str(content->tiers[i].id);
     save(w);
 }
 
@@ -707,6 +779,12 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     const u32 bridge_count = r.get_count(4);
     for (u32 i = 0; i < bridge_count; ++i)
         if (i >= content_in->bridges.size() || content_in->bridges[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other bridge kinds");
+    const u32 industry_count = r.get_count(4);
+    for (u32 i = 0; i < industry_count; ++i)
+        if (i >= content_in->industries.size() || content_in->industries[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other industry types");
+    const u32 tier_count = r.get_count(4);
+    for (u32 i = 0; i < tier_count; ++i)
+        if (i >= content_in->tiers.size() || content_in->tiers[i].id != r.get_str()) return text_error(err, 0, "snapshot was made with other difficulty tiers");
 
     World tmp;
     tmp.content = content_in;
@@ -725,7 +803,10 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.trains.load(r, world_impl::load_train);
     tmp.towns.load(r, world_impl::load_town);
     tmp.depots.load(r, world_impl::load_depot);
+    tmp.industries.load(r, world_impl::load_industry);
     tmp.signalling = r.get_u8();
+    tmp.tier = r.get_u8();
+    if (tmp.tier != 0xFF && tmp.tier >= content_in->tiers.size()) return text_error(err, 0, "snapshot was made with other difficulty tiers");
     tmp.undo_seq = r.get_u32();
     tmp.undo.resize(r.get_count(40));
     for (UndoRecord& u : tmp.undo) world_impl::load_undo(r, u);
@@ -782,6 +863,13 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
     for (u32 i = 0; i < tmp.depots.slot_count(); ++i)
         if (tmp.depots.alive_at(i) && tmp.depots.at(i).tile >= tiles) return text_error(err, 0, "snapshot is damaged (depot tile)");
+    for (u32 i = 0; i < tmp.industries.slot_count(); ++i) {
+        if (!tmp.industries.alive_at(i)) continue;
+        const Industry& ind = tmp.industries.at(i);
+        if (ind.type >= content_in->industries.size() || !tmp.map.has_tile(ind.x, ind.y)) return text_error(err, 0, "snapshot is damaged (industry)");
+        const IndustryType& it = content_in->industries[ind.type];
+        if (!tmp.map.has_tile(ind.x + it.fp_w - 1, ind.y + it.fp_h - 1)) return text_error(err, 0, "snapshot is damaged (industry)");
+    }
     for (u32 ti = 0; ti < tiles; ++ti)
         if (tmp.map.tile_at(ti).bridge_kind != 0 && tmp.map.tile_at(ti).bridge_kind >= content_in->bridges.size())
             return text_error(err, 0, "snapshot is damaged (bridge kind)");

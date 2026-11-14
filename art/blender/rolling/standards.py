@@ -111,6 +111,22 @@ MATERIALS = {
     "nosnow_seat":        (_srgb(52, 62, 104), 0.88, 0.0),    # compartment seats: blue moquette (second pass: duller, worn)
     "nosnow_cloth":       (_srgb(44, 40, 38), 0.92, 0.0),     # dark cloth behind glass: passengers' coats and hats, luggage nets, tarpaulins' undersides (second pass)
     "nosnow_skin":        (_srgb(188, 150, 124), 0.65, 0.0),  # a passenger's face, seen through a window from far away (second pass)
+    # ---- the 2050 maglev (maglev.py). Livery film on aluminium, in the county's colours: the 1905 engine's green and straw
+    "m_paint_film_ivory": (_srgb(212, 207, 194), 0.36, 0.0),  # body: pale warm grey-white film, gone a little chalky
+    "m_paint_film_green": (_srgb(17, 58, 36), 0.34, 0.0),     # lower body, doors: the county's bottle green
+    "m_paint_film_grey":  (_srgb(112, 114, 112), 0.56, 0.0),  # roof and roof equipment
+    "m_paint_film_black": (_srgb(13, 14, 15), 0.10, 0.0),     # the window band: black ceramic frit behind bonded glass
+    "m_paint_film_dark":  (_srgb(50, 52, 54), 0.50, 0.0),     # levitation frame fairings, end walls: charcoal
+    "nosnow_black_rubber": (_srgb(19, 19, 20), 0.82, 0.0),    # door seals, gaskets, gangway bellows, wiper arms
+    "nosnow_lining_pale": (_srgb(190, 186, 178), 0.62, 0.0),  # interior wall and ceiling panels
+    "nosnow_floor_dark":  (_srgb(56, 58, 60), 0.72, 0.0),     # interior floor
+    "nosnow_lens_dark":   (_srgb(24, 24, 26), 0.10, 0.0),     # lamp housings and unlit lamp lenses
+    "glass_saloon":       (_srgb(255, 222, 176), 0.06, 0.0),  # saloon and door windows. Its colour is the LIGHT INSIDE (warm white):
+                                                             # the engine's glass shows a dark room by day and takes this colour
+                                                             # when its Glow is raised at dusk. Review renders draw it dark (LIT_GLASS)
+    "emit_cabin":         (_srgb(255, 226, 190), 0.50, 0.0),  # the saloon's ceiling light lines
+    "emit_head":          (_srgb(255, 246, 232), 0.50, 0.0),  # LED head lamps
+    "emit_display":       (_srgb(255, 150, 40), 0.50, 0.0),   # amber destination displays (no text)
     # special
     "glass_window":       (_srgb(30, 40, 46), 0.06, 0.0),
     "emit_firebox":       (_srgb(255, 150, 50), 0.50, 0.0),
@@ -129,3 +145,6 @@ THIN_SCALE = 1.2              # handrails, rods, pipes are 20 % thicker than rea
 HANDRAIL_R = 0.019            # radius of a handrail (real: 0.016)
 PIPE_R = 0.022
 BEVEL = 0.006                 # the default real bevel on plate edges
+
+# Glass slots whose base colour is the light behind them (see glass_saloon): the colour review renders use by day.
+LIT_GLASS = {"glass_saloon": _srgb(26, 34, 38)}

@@ -89,3 +89,41 @@ ASSETS["prop_village_fence_picket_8m"] = dict(build=more.build_fence_picket, cat
 ASSETS["prop_village_fence_picket_corner"] = dict(build=lambda: more.build_corner("picket"), category="prop", footprint=None, notes="Corner post for the picket fence. Origin at the corner.")
 ASSETS["prop_village_gate"] = dict(build=lambda: more.build_wall_stone(179, gate=True), category="prop", footprint=None,
                                    notes="An 8 m stone wall segment with a 2.4 m gateway in the middle: ashlar piers and a white five-bar field gate standing a little open." + _B)
+
+
+# ---------------------------------------------------------------- the 2050 market town (asset contract, "The 2050 proof kit")
+import t2050  # noqa: E402
+
+_T = (" Front to the street (-Y), origin at the middle of the footprint on the ground. Era 2050, fifteen years old. Vertex colour RGB is the tint and must multiply base "
+      "colour. The plants on it are the flora area's real plants joined into this mesh on their own foliage_ slots (leaves are opaque geometry; vertex alpha there is sway).")
+ASSETS["building_2050_apartments_a"] = dict(
+    build=t2050.build_apartments, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], extra=dict(era=2050, population=22, floors=5),
+    cam={"far": dict(target=(0, 0, 7.0)), "near": dict(shot=(75.0, 85.0, 2.0, 30.0), target=(0, -2.0, 7.5))},
+    notes="People living here: 22 (ten flats). Apartment block of five floors on 2 x 2 tiles: brick ground floor on a concrete plinth, four floors of larch boards gone silver, "
+          "two stacks of balconies on galvanised posts toward the street, a sedum roof with solar panels, two heat pumps and a concrete stair head. Planters, bicycle stands and "
+          "a bench in front, bins and two heat pumps behind. Anchor: door (the entrance)." + _T)
+ASSETS["building_2050_corner_a"] = dict(
+    build=t2050.build_corner, category="building", footprint=[2, 1], footprint_m=[15.0, 7.0], extra=dict(era=2050, population=12, floors=4),
+    cam={"far": dict(target=(0, 0, 5.0)), "near": dict(shot=(60.0, 85.0, 2.0, 30.0), target=(-1.0, -1.5, 5.0))},
+    notes="People living here: 12 (five flats over the shops). Corner building on 2 x 1 tiles for a street corner with the side street to the WEST (-X): a fair-faced concrete "
+          "ground floor with a cafe on the corner (its tables on the pavement on both streets) and a grocer beside it (crates on a trestle), awnings out, projecting signs with "
+          "pictograms only, two floors of buff brick, a set-back top floor in larch behind a roof terrace with planters, a parasol and washing, solar and heat pumps on top. "
+          "The pavement terraces are inside the footprint. Anchors: door (the flats), door_b (the cafe)." + _T)
+ASSETS["building_2050_terrace_a"] = dict(
+    build=t2050.build_terrace, category="building", footprint=[2, 1], footprint_m=[15.0, 7.0], strict=False, extra=dict(era=2050, population=9, floors=3),
+    cam={"far": dict(target=(0, 0, 5.0)), "near": dict(shot=(55.0, 85.0, 2.0, 30.0), target=(0, -1.0, 5.5))},
+    notes="People living here: 9 (three houses). Three narrow town houses of three floors on 2 x 1 tiles, each different (buff brick, larch, red brick): two roof terraces "
+          "(a pergola, a parasol, tables, washing, planters) and a sedum roof with solar between them, planters and bicycles at the doors. X extent is the full 15 m "
+          "on purpose: the end walls at x = +/-7.5 are party walls so the terrace can continue into its neighbours (exported strict=False for the footprint margin). "
+          "Anchor: door (the first house)." + _T)
+ASSETS["building_2050_market_a"] = dict(
+    build=t2050.build_market, category="building", footprint=[2, 2], footprint_m=[15.0, 15.0], extra=dict(era=2050, population=0, floors=1),
+    cam={"far": dict(target=(0, 0, 4.0)), "near": dict(shot=(70.0, 85.0, 2.0, 30.0), target=(0, -3.0, 4.0))},
+    notes="People living here: 0 (a workplace: the town's market hall). A hall of glulam frames and larch boards on a brick plinth, gable to the street with its middle bay "
+          "open (folding doors pushed back, stalls inside, lamps lit on emit_window), a zinc roof with standing seams and a field of solar panels on each slope, a ridge "
+          "lantern, a steel canopy along the front with stalls under it. Anchor: door (the open bay)." + _T)
+ASSETS["building_2050_infill_a"] = dict(
+    build=t2050.build_infill, category="building", footprint=[1, 1], footprint_m=[7.0, 7.0], extra=dict(era=2050, population=4, floors=3),
+    cam={"far": dict(target=(0, 0, 4.0)), "near": dict(shot=(45.0, 85.0, 2.0, 30.0), target=(0, -1.0, 4.5))},
+    notes="People living here: 4 (one family). A narrow infill house on one tile, made to stand between two 1905 cottages: brick foot, two floors of larch, a monopitch "
+          "zinc roof high at the street falling to the back with six panels, a balcony over the door, a window box, a heat pump at the side. Anchor: door." + _T)

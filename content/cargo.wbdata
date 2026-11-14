@@ -16,3 +16,6 @@
 
 cargo passengers "Passengers" passenger rate 4000 base 250 fast 1800 slow 7200 floor 300 mass 80 handling 6 patience 1500
 cargo mail       "Mail"       bag       rate 5500 base 250 fast 2400 slow 9000 floor 300 mass 50 handling 4 patience 3000
+cargo coal       "Coal"       tonne     rate 4500 base 100 fast 9000 slow 36000 floor 500 mass 1000 handling 10 patience 6000
+cargo grain      "Grain"      tonne     rate 4800 base 100 fast 6000 slow 24000 floor 400 mass 1000 handling 10 patience 6000
+cargo flour      "Flour"      tonne     rate 6500 base 100 fast 4500 slow 18000 floor 350 mass 1000 handling 8 patience 4500

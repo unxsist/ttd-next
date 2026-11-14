@@ -564,7 +564,7 @@ CmdResult do_build_station(World& w, const Command& c, bool exec) {
         st.owner = c.company;
         st.ref_tile = m.tile_index(x0, y0);
         st.town = town_nearest(w, x0, y0);
-        for (StationCargo& sc : st.cargo) sc.rating = balance::kRatingStart;
+        for (StationCargo& sc : st.cargo) sc.rating = tier_rating_start(w);
         id = w.stations.create(st);
         Station* created = w.stations.get(id);
         created->name = "Station ";
@@ -841,10 +841,96 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
             if (l->owner != c.company) return fail(Err::NotOwner);
         }
         if (!exec) return done();
+        // Its new line from the next of its stops it can reach; a trip to a depot is called off,
+        // and a train standing in a depot goes out on it.
         t->line = line;
         if (t->state != TrainState::Limbo) train_reset_route(w, pool_index(id));
         t->next_stop = 0;
+        t->depot_target = kNoId;
+        t->hold = false;
+        t->retry_in = 0;
+        t->turned = false;
+        // Standing at one of the new line's stations, it goes on to the stop after it.
+        const Line* nl = w.lines.get(line);
+        if (nl != nullptr && t->at_stop && (t->state == TrainState::Dwelling || t->state == TrainState::Turning)) {
+            for (std::size_t k = 0; k < nl->stops.size(); ++k) {
+                if (nl->stops[k].station != t->last_station) continue;
+                t->next_stop = static_cast<u16>((k + 1) % nl->stops.size());
+                break;
+            }
+        }
+        // Out on the line, it gives back what it holds beyond where it can stop and plans afresh.
+        if (w.signalling != 0 && !t->at_stop && t->state != TrainState::Limbo && t->state != TrainState::InDepot) train_trim_authority(w, pool_index(id), 0);
+        ++w.meta_revision;
         return done();
+    }
+    case CmdType::SendToDepot: {
+        if (t->state == TrainState::Limbo || t->state == TrainState::InDepot) return fail(Err::TrainNotReady);
+        if (t->path.empty()) return fail(Err::TrainNotReady);
+        const u32 index = pool_index(id);
+        // Ahead: from the first piece of what it holds that it can still stop short of
+        // (spec 04 4.7: what lies beyond is given back), or back the way it came, after turning round.
+        const u32 first = train_braking_step(w, index);
+        const u32 last = min_of<u32>(t->res_idx, static_cast<u32>(t->path.size() - 1));
+        u32 tail = t->head_idx;
+        for (i64 behind = t->head_off; tail > 0 && behind < t->spec.length_mm; --tail) behind += t->path[tail - 1].len;
+        const PieceRef back = ref_reverse(t->path[tail].ref);
+        u32 keep_at = last;
+        const auto reach = [&](u32 depot, u32& from) {
+            i64 best = -1;
+            for (u32 k = first; k <= last && best < 0; ++k) {
+                best = route_cost_to_depot(w, index, t->path[k].ref, depot);
+                from = k;
+            }
+            const i64 turning = route_cost_to_depot(w, index, back, depot);
+            if (turning >= 0 && (best < 0 || turning + balance::kReverseCostMm < best)) {
+                best = turning + balance::kReverseCostMm;
+                from = last;
+            }
+            return best;
+        };
+        u32 depot = static_cast<u32>(c.a[1]);
+        if (depot != kNoId) {
+            const Depot* d = w.depots.get(depot);
+            if (d == nullptr) return fail(Err::NoSuchEntity);
+            if (d->owner != c.company) return fail(Err::NotOwner);
+            if (reach(depot, keep_at) < 0) return fail(Err::NotConnected, w.map.tile_x(d->tile), w.map.tile_y(d->tile));
+        } else {
+            i64 best = -1;
+            for (u32 i = 0; i < w.depots.slot_count(); ++i) {
+                if (!w.depots.alive_at(i) || w.depots.at(i).owner != c.company) continue;
+                u32 from = last;
+                const i64 cost = reach(w.depots.id_at(i), from);
+                if (cost >= 0 && (best < 0 || cost < best)) {
+                    best = cost;
+                    depot = w.depots.id_at(i);
+                    keep_at = from;
+                }
+            }
+            if (depot == kNoId) return fail(Err::NotConnected);
+        }
+        if (!exec) return done(0, depot);
+        train_reset_route(w, index);
+        if (w.signalling != 0 && !t->at_stop) train_trim_authority(w, index, keep_at);
+        t->depot_target = depot;
+        t->retry_in = 0;
+        t->turned = false;
+        if (t->state == TrainState::Dwelling) { // it leaves without waiting for more passengers
+            t->auto_dwell = false;
+            t->dwell_left = min_of<u32>(t->dwell_left, 46);
+        }
+        ++w.meta_revision;
+        return done(0, depot);
+    }
+    case CmdType::SellTrain: {
+        if (t->state != TrainState::InDepot && t->state != TrainState::Limbo) return fail(Err::TrainNotReady);
+        const i64 value = train_value(w, *t);
+        if (!exec) return done(-value);
+        world_event(w, EventType::TrainSold, id, 0, 0, 0, value);
+        train_release_all(w, pool_index(id));
+        w.trains.destroy(id);
+        ++w.meta_revision;
+        return done(-value);
     }
     default: break;
     }
@@ -868,6 +954,7 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     if (spec.power_w <= 0) return fail(Err::NoPower, dx, dy);
     i64 price = 0;
     for (const u16 v : line->consist) price += w.content->vehicles[v].price;
+    price = tier_price(w, price);
     if (!exec) return done(price);
     Train t;
     t.owner = c.company;
@@ -878,6 +965,8 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     t.state = TrainState::InDepot;
     t.depot = depot_id;
     t.reason = WaitReason::TrackOccupied;
+    t.price_paid = price;
+    t.built_tick = w.tick;
     const u32 id = w.trains.create(std::move(t));
     // The timetable is posted: people and mail for this train start to gather at its stations.
     for (const LineStop& stop : line->stops) {
@@ -998,7 +1087,9 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::TrainAddVehicle:
     case CmdType::PlaceTrain:
     case CmdType::RemoveTrain:
-    case CmdType::TrainSetLine: return do_train(w, c, exec);
+    case CmdType::TrainSetLine:
+    case CmdType::SendToDepot:
+    case CmdType::SellTrain: return do_train(w, c, exec);
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
@@ -1054,6 +1145,10 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SetSignals, "set_signals"},
     {CmdType::ShapeLand, "shape_land"},
     {CmdType::Undo, "undo"},
+    {CmdType::SendToDepot, "send_to_depot"},
+    {CmdType::SellTrain, "sell_train"},
+    {CmdType::PlaceIndustry, "place_industry"},
+    {CmdType::SetTier, "set_tier"},
 };
 
 } // namespace command_impl
@@ -1075,6 +1170,8 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     CmdResult r = command_impl::dispatch(w, c, false);
     if (!r.ok()) return r;
+    const bool priced_inside = c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain;
+    if (!priced_inside) r.cost = tier_price(w, r.cost);
     Company& co = w.companies[c.company];
     if (!co.unlimited && r.cost > co.money) {
         r.err = Err::NotEnoughMoney;
@@ -1082,11 +1179,12 @@ CmdResult command_apply(World& w, const Command& c, bool exec) {
     }
     if (!exec) return r;
     r = command_impl::dispatch(w, c, true);
+    if (!priced_inside) r.cost = tier_price(w, r.cost);
     if (r.ok() && !co.unlimited) {
         co.money -= r.cost;
         Books& month = co.month;
         Books& total = co.total;
-        if (c.type == CmdType::BuyTrain) {
+        if (c.type == CmdType::BuyTrain || c.type == CmdType::SellTrain) {
             month.vehicles += r.cost;
             total.vehicles += r.cost;
         } else {

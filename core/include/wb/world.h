@@ -73,6 +73,39 @@ struct Town {
     TownMonth month;      // the economy month so far
     TownMonth last_month;
     bool visited = false; // a train has called at a station of this town
+    // Slice 2: growth (spec 08 4.4) and its want (4.6).
+    i32 budget = 0;       // thousandths of a growth step
+    u16 steps_left = 0;   // growth steps still to take this month ...
+    u16 step_every = 0;   // ... one every this many ticks
+    u16 step_wait = 0;
+    i32 service = 0;      // per mille, worked out at the start of the month from last month
+    u32 grown = 0;        // houses it has built
+    bool no_room = false; // its last growth step found no plot
+    u32 received_month[kMaxCargo] = {}; // deliveries to the town itself (not to an industry in it)
+    u32 received_last[kMaxCargo] = {};
+};
+
+// ---- Industries ------------------------------------------------------------------
+struct IndustryCargo {
+    u32 produced_month = 0;    // what it made (primary, processing) ...
+    u32 produced_last = 0;
+    u32 transported_month = 0; // ... and what a station took
+    u32 transported_last = 0;
+    u32 received_month = 0;    // what was delivered to it
+    u32 received_last = 0;
+    u32 stock = 0;             // processing: delivered and not yet used
+    u16 rem = 0;               // tenths of a month's output not yet made
+};
+
+struct Industry {
+    std::string name;
+    u16 type = 0;  // index into Content::industries
+    i32 x = 0;     // its south-west tile; the footprint is the type's
+    i32 y = 0;
+    i32 level = 0; // the height its yard stands at (the highest corner of the footprint)
+    u32 town = kNoId;
+    u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
+    IndustryCargo cargo[kMaxCargo];
 };
 
 // ---- Depots --------------------------------------------------------------------
@@ -167,7 +200,10 @@ enum class WaitReason : u8 {
     NoPlatform = 7,     // every platform it could use at its next station is taken
     HeadOn = 8,         // holding back to let a train through the single track ahead (blocked_by)
     Deadlocked = 9,     // it and the trains in its way are all waiting for each other (blocked_by is the next of them)
+    Stopped = 10,       // in a depot it was sent to: it stays until it is given a line (or sold)
 };
+
+constexpr u16 kLegDepot = 0xFFFF; // Leg::stop of a leg that ends in the depot the train is sent to
 
 // What a train carries: part of a vehicle's load, with where and when it boarded.
 struct CargoLoad {
@@ -181,7 +217,7 @@ struct CargoLoad {
 
 // One planned leg: the path leads to a stop at a platform.
 struct Leg {
-    u16 stop = 0;       // index into the line's stops
+    u16 stop = 0;       // index into the line's stops, or kLegDepot
     u32 run_first = 0;  // path index of the first platform piece
     u32 run_last = 0;   // path index of the last platform piece
     u32 stop_idx = 0;   // where the head stops: path index ...
@@ -240,6 +276,12 @@ struct Train {
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
+    // Slice 2: depots and selling.
+    u32 depot_target = kNoId;   // the depot it is sent to (SendToDepot), or kNoId
+    bool hold = false;          // InDepot: it was sent here and stays
+    bool ever_left = false;     // it has left the depot it was bought in (until then it sells for what it cost)
+    i64 price_paid = 0;
+    u32 built_tick = 0;
     MoneyPair month;            // this economy month: earned, and cost to run
     MoneyPair last_month;
     i64 income_total = 0;
@@ -316,6 +358,9 @@ enum class EventType : u8 {
     MonthClosed = 12,     // a company, b the economy month that ended, value = its result (income minus expenses)
     Deadlock = 13,        // trains wait for each other in a ring: a, b, c, d = up to four of them (kNoId when
                           // fewer), value = how many there are. Reported once per ring.
+    TrainEnteredDepot = 14, // a train id, b depot id
+    TrainSold = 15,       // a train id (gone now), value = what it fetched
+    HouseBuilt = 16,      // a town id, b the new house's map object id
 };
 
 struct Event {
@@ -341,7 +386,9 @@ struct World {
     Pool<Train> trains;
     Pool<Town> towns;
     Pool<Depot> depots;
+    Pool<Industry> industries;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
@@ -391,7 +438,12 @@ struct World {
     const TrackGraph& track_graph(); // rebuilds if needed
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
     u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
+    const TierRules* tier_rules() const { return content != nullptr && tier < content->tiers.size() ? &content->tiers[tier] : nullptr; }
 };
+
+// What a train would fetch if it were sold now: what it cost if it has never left the depot it
+// was bought in, else that falling in a straight line to a tenth over balance::kDesignLifeYears.
+i64 train_value(const World& w, const Train& t);
 
 // Height of the track, in mm, `off` mm into a path step of length `len`.
 i32 path_height_mm(const Map& map, const PathStep& step, i32 off);

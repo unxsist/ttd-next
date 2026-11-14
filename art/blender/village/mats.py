@@ -57,6 +57,22 @@ SLOTS = {
     "glass_window": dict(tex=None, tile=1.0, rough=0.06, flat=(0.04, 0.05, 0.06), alpha=0.3),
     "emit_hearth": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.42, 0.08), emit=6.0),
     "emit_window": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.72, 0.38), emit=1.5),
+    # ---- the 2050 town (t2050.py). Slot names choose the weathering class: m_stone_* weathers as ashlar (rain streaks, algae, moss),
+    # m_timber_* as timber (silvers, damp at the foot), m_iron as iron (rust), m_paving_* as paving, everything else as plain grime
+    "m_stone_concrete": dict(tex="concrete_2050", tile=2.4, rough=(0.86, -0.05, 0.03), flat=srgb("#8C8A84"), normal=0.35),   # the structures artist's photograph
+    # larch cladding gone silver: the photographed boards a little narrower (13 cm), cooler, and with the board-to-board contrast
+    # taken down (colflat), because a whole facade of it must read as one silver wall of boards and not as patches
+    "m_timber_clad": dict(tex="timber", world="timber_weathered", tile=2.0, rough=(0.9, -0.06, 0.03), flat=srgb("#8C877F"), normal=0.5, mean="#8C877F", sat=0.6, colflat=0.65,
+                          cover_scale=0.78),
+    "m_timber_new": dict(tex="timber", world="timber_weathered", tile=2.0, rough=(0.85, -0.06, 0.03), flat=srgb("#9A8262"), normal=0.5, mean="#978365", sat=0.8, colflat=0.5,
+                         cover_scale=0.78),   # replaced boards and glulam: larch that has not gone grey yet
+    "m_sedum": dict(tex="sedum_2050", tile=3.0, rough=(0.95, -0.02, 0.02), flat=srgb("#66703F"), normal=0.6),
+    "m_solar": dict(tex="solar_2050", tile=0.66, rough=0.22, flat=srgb("#171A22"), raw=True),
+    "m_paving_gravel": dict(tex="cobble", world="ballast_fine", tile=1.5, rough=(0.92, -0.04, 0.03), flat=srgb("#8A8378"), normal=1.0),
+    "m_sign_cafe": dict(tex="sign_cafe", tile=1.0, rough=0.45, flat=srgb("#2F4A3C"), raw=True),
+    "m_sign_shop": dict(tex="sign_shop", tile=1.0, rough=0.45, flat=srgb("#8A4B3A"), raw=True),
+    "m_alu": dict(tex=None, tile=1.0, rough=0.42, flat=(1, 1, 1), metal=0.0),      # powder-coated aluminium and coated steel: frames, copings, casings; colour from the tint
+    "m_zinc": dict(tex=None, tile=1.0, rough=0.5, flat=(1, 1, 1), metal=0.85),     # galvanised steel and zinc: posts, railings, standing seams
     # review scenes only (never exported): a photographic ground
     "m_review_grass": dict(tex="hedge", world="grass_rough", tile=4.0, rough=(0.9, 0, 0), flat=srgb("#656440"), normal=1.0),
     "m_review_pasture": dict(tex="hedge", world="pasture", tile=10.0, rough=(0.9, 0, 0), flat=srgb("#6C7431"), normal=1.0),
@@ -77,7 +93,9 @@ def tile_of(slot):
 
 def _source(name):
     for p in (os.path.join(ROOT, "art", "2d", "world", name + ".png"), os.path.join(ROOT, "art", "2d", "world", name, name + ".png"),
-              os.path.join(ROOT, "art", "2d", "village", "swatch_" + name, name + ".png")):
+              os.path.join(ROOT, "art", "2d", "village", "swatch_" + name, name + ".png"),
+              os.path.join(ROOT, "art", "2d", "village", name + "_2050", name + ".png"),
+              os.path.join(ROOT, "art", "2d", "railstruct", "swatch_" + name, name + ".png")):
         if os.path.exists(p):
             return p
     return None
@@ -110,9 +128,14 @@ def prepare_textures(size=1024, verbose=True):
                 out = os.path.join(WORK, f"world_{slot}_a.png")
                 st = os.stat(paths["a"])
                 tag = os.path.join(WORK, f"world_{slot}.txt")
-                key = f"{st.st_size}:{s.get('mean')}:{s.get('sat')}"
+                key = f"{st.st_size}:{s.get('mean')}:{s.get('sat')}:{s.get('colflat')}"
                 if not (os.path.exists(out) and os.path.exists(tag) and open(tag).read() == key):
                     lin = img.to_lin(img.load(paths["a"])[..., :3])
+                    if s.get("colflat"):
+                        # upright boards: pull each column of the photograph toward the mean tone (board against board), keep grain and knots
+                        y = np.maximum(img.luma(lin), 1e-4)
+                        colm = y.mean(0, keepdims=True)
+                        lin = lin * ((y.mean() / colm) ** s["colflat"])[..., None]
                     if s.get("sat") is not None:
                         y = img.luma(lin)[..., None]
                         lin = y + (lin - y) * s["sat"]
@@ -125,6 +148,8 @@ def prepare_textures(size=1024, verbose=True):
             _TEX[slot] = paths
             cm = t["covers_m"]
             _TILE[slot] = (float(cm[0]), float(cm[1])) if hasattr(cm, "__len__") else (float(cm), float(cm))
+            if s.get("cover_scale"):
+                _TILE[slot] = (_TILE[slot][0] * s["cover_scale"], _TILE[slot][1] * s["cover_scale"])
             report[slot] = {"source": "art/2d/world/" + wname, "shared": True, "covers_m": _TILE[slot]}
             if verbose:
                 print(f"mats: {slot}: shared world texture {wname}, covers {_TILE[slot]}")
@@ -144,6 +169,18 @@ def prepare_textures(size=1024, verbose=True):
                 meta = json.load(f)
             if meta.get("key") != key:
                 meta = None
+        if meta is None and s.get("raw"):
+            a = img.load(src)[..., :3]
+            nrm = np.zeros(a.shape[:2] + (3,), np.float32)
+            nrm[...] = (0.5, 0.5, 1.0)
+            img.save(paths["a"], a)
+            img.save(paths["n"], nrm)
+            bake.pack_orm(np.ones(a.shape[:2], np.float32), np.full(a.shape[:2], float(s["rough"]), np.float32), 0.0, paths["orm"])
+            meta = {"key": key, "source": os.path.relpath(src, ROOT).replace("\\", "/"), "info": {"raw": True}}
+            with open(meta_path, "w") as f:
+                json.dump(meta, f, indent=1)
+            if verbose:
+                print(f"mats: {slot}: {name} used as photographed")
         if meta is None:
             rgb = img.load(src)[..., :3]
             a, nrm, r, h, info = tex.process_swatch(rgb, s["tile"], size, s.get("normal", 1.0), s["rough"])

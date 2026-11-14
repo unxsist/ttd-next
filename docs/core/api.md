@@ -685,7 +685,8 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |
 | Bridge speed limits (`BridgeKind::top_speed_mm_s`) | not enforced | enforced (03) |
 | A train with no way forward out on the line | reports `NoRoute` | may reverse (05, lost trains) |
-| Trains | cannot return to a depot or be sold | spec 10 |
+| Trains entering a depot | vanish when the head reaches the back wall; no recall of a stranded train | vehicle by vehicle at the door; `Recall` (spec 10) |
+| A train's value | by economy years and one design life for all | by calendar age and each model's design life |
 | Station spacing, station buildings, catchment by building | none: 12 tiles round every platform tile | 06 4.1 |
 | Terraforming | corners only (no level-area drag, no clearing command) | 01 4.6 |
 | Undo | always a full refund, records never expire | by tier (02 4.9) |
@@ -836,9 +837,108 @@ tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
   corner, `level` its new height, `d[0]` the change.
 - The M1 `Terraform` command still exists for map making; it refuses any tile with track.
 
+### 15.4 Depots, selling, another line
+
+```cpp
+sim.submit(cmd::send_to_depot(train));          // the depot it reaches soonest (Plan::id says which)
+sim.submit(cmd::send_to_depot(train, depot));   // that one
+sim.submit(cmd::sell_train(train));             // in a depot; Plan::cost is minus what it fetches
+sim.submit(cmd::train_set_line(train, line));   // onto another line; also sends a stopped train out again
+```
+
+- **`SendToDepot`** sends a train to a depot. It finishes boarding at once if it stands at a
+  platform, gives back the track it holds beyond where it can still stop (so it can take a
+  turnout it was about to pass), runs there (turning round if that is the shorter way), and goes
+  in: `TrainEnteredDepot`, `state == InDepot`, `reason == Stopped`. It disappears when its head
+  reaches the back of the depot; the engine may fade it in at the door. It stays there, holds no
+  track and costs no running costs, until it is sold or given a line. On its way,
+  `TrainView::depot_target` names the depot and `next_station` is `kNoId`. Refused with
+  `Err::NotConnected` when no track leads to that depot (or, with no depot named, to any).
+- **`SellTrain`** works only for a train in a depot. It fetches `TrainView::value`: what it cost if
+  it never left the depot it was bought in (so buying by mistake is undone by selling at once),
+  else falling in a straight line to a tenth over 30 economy years (spec 10 4.6;
+  `balance::kDesignLifeYears` until vehicles have a design life of their own). The money is booked
+  under `vehicles` (negative). Event `TrainSold`.
+- **`TrainSetLine`** on a running train switches it to the new line. It gives back the track
+  ahead beyond its braking distance and plans to the new line's next stop; standing at one of
+  the new line's stations, it goes on to the stop after that one. On a train stopped in a depot
+  it sends it out on that line. It also calls off a trip to a depot.
+
+### 15.5 Industries and freight
+
+**A new content file: `content/industries.wbdata`** (read after `cargo.wbdata`, before the
+objects). `wb::load_content` reads it; a game that loads content any other way must add it.
+Also new in content: the cargoes `coal`, `grain`, `flour`; `capacity` on the coal wagon (coal
+10 t) and the covered van (flour 8 t); a new `wagon_grain_a` (grain 10 t, drawn as the van for
+now); and `accepts flour 40` on the shops, `accepts flour 30` on the inn.
+
+| Type | Kind | Footprint | Makes | Takes |
+|---|---|---|---|---|
+| `colliery` | primary | 3 x 3 | 120 t of coal a month | |
+| `power_station` | consumer | 3 x 3 | | coal |
+| `farm` | primary | 2 x 2 | 90 t of grain a month | |
+| `flour_mill` | processing | 2 x 2 | 8 t of flour from 10 t of grain, up to 30 times a month | grain |
+
+The chains: colliery to power station; farm to mill, mill to a town whose shops and inns take
+flour (three shops in a station's reach are enough).
+
+- **Placing** (map making): `cmd::place_industry(type, x, y)`, the footprint's south-west tile.
+  It is refused on water, track or buildings, and on land more than 3 m uneven (the yard
+  levels it). Its tiles are blocked (`kTileBlocked`) and its name is the nearest town's plus
+  the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
+- **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
+  A primary industry makes its base output; a processing one makes as many runs as its stock and
+  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
+  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  freight cargo once a train that carries it is bought for a line calling there.
+- **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
+  `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their
+  own rates and time limits) and goes to the first industry in reach that takes it: into a
+  mill's stock, or a power station's books.
+- **What the screen reads**: `MapSnapshot::industries` (`IndustryView`: name, type, tile,
+  level, town; the type's name, footprint, `asset` and recipe are in `Content::industries`) and
+  `Snapshot::industries` (same order; per cargo produced, transported and received last month,
+  and the stock).
+- **Art needed** (no models yet; the core names them): `industry_colliery`,
+  `industry_power_station`, `industry_farm`, `industry_flour_mill` (one asset per footprint,
+  standing on the yard at `level`), and a grain wagon for `wagon_grain_a`.
+
+Simplified against spec 09: no fields (a farm always makes its base), no level changes,
+closures or new industries (M3), one cargo per wagon (no refitting), deliveries go to one
+industry even if two in reach take the cargo.
+
+### 15.6 Towns grow
+
+Spec 08 4.4 in its simplest form, at the Cozy tier's numbers.
+
+- **Each month** (each town at its own tick, `(37 x id) mod 3,000` into the month) a town works
+  out its **service** from last month: 150 of its own, up to 600 for the share of its passengers
+  carried, up to 200 for mail, and 150 when its want was met. It earns
+  `600 x (1 + isqrt(houses) / 4) x service / 1000` thousandths of a growth step, and spreads the
+  whole steps evenly over the month.
+- **A growth step** builds one house on one of the 8 free plots nearest its centre (within
+  `4 + 1.5 x isqrt(houses)` tiles), drawn by keyed randomness. A plot is dry, flat to 2 m, has
+  nothing on it (no building, track or yard), and lies beside a road or lane (`Ground::RoadCobble`,
+  `LaneDirt`); in a town with no roads, beside one of its houses. The house faces that road.
+  Near the centre it is a terrace, a corner house or a shop; further out a cottage. Trees and
+  props on the plot go. The house joins the town at once (people, passengers, mail, acceptance).
+  Event `HouseBuilt` (`a` the town, `b` the map object); the map snapshot changes
+  (`land_revision`), so the new object appears.
+- **Its want**: a town of 300 people or more wants a tonne of flour a month for every 20 people,
+  once an industry on the map makes flour. Flour delivered to a station of the town (and not to
+  an industry there) counts.
+- Measured (`a_served_town_grows`): a village of 42 houses served by one train for an economy year
+  grows to 53 houses (service 595); the same village unserved builds 2.
+- What the screen reads: `TownStatus::service`, `grown`, `no_room` (it found no plot),
+  `want_cargo`, `want_amount`, `want_received_last_month`.
+
+Left out: the street plan and new streets (the core has no road network yet, so a town grows only
+along the roads and lanes the map gives it), building time and scaffolding, landmarks, house types
+by era and zone from content data, renewal, decline, the council.
+
 ## 16. Not there yet
 
-- No industries, town growth, loans or AI yet (slices 2 and 3).
+- No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

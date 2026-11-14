@@ -242,6 +242,10 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
 
 } // namespace
 
+namespace {
+Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
+} // namespace
+
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
     Command none = cmd::lay_track({});
     none.company = options.company;
@@ -250,6 +254,42 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     Node end = from;
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
     if (reached != nullptr) *reached = end;
+    return profile_route(map, content, steps, from, end, options);
+}
+
+Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route, const DragOptions& options) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    if (route.empty() || route.size() > 4096) return none;
+    std::vector<RouteStep> steps;
+    steps.reserve(route.size());
+    for (std::size_t i = 0; i < route.size(); ++i) {
+        const PieceRef r = route[i];
+        if (ref_tile(r) >= map.tile_count()) return none;
+        RouteStep st;
+        st.x = map.tile_x(ref_tile(r));
+        st.y = map.tile_y(ref_tile(r));
+        st.piece = ref_piece(r);
+        st.dir = ref_dir(r);
+        const Edge out = ref_exit_edge(r);
+        st.to = Node{st.x * 2 + kEdgeHx[out], st.y * 2 + kEdgeHy[out]};
+        if (i > 0) { // each piece must start where the last one ended, at most 45 degrees round
+            const Edge in = ref_entry_edge(r);
+            const Node at{st.x * 2 + kEdgeHx[in], st.y * 2 + kEdgeHy[in]};
+            if (at.hx != steps.back().to.hx || at.hy != steps.back().to.hy || heading_turn(ref_heading(route[i - 1]), ref_heading(r)) == 2) return none;
+        }
+        steps.push_back(st);
+    }
+    const Edge in = ref_entry_edge(route[0]);
+    const Node from{steps[0].x * 2 + kEdgeHx[in], steps[0].y * 2 + kEdgeHy[in]};
+    return profile_route(map, content, steps, from, steps.back().to, options);
+}
+
+namespace {
+
+Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
     const std::size_t n = steps.size();
 
     // How much straight track of the same line lies on either side of each step: a bridge
@@ -394,6 +434,8 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     c.company = options.company;
     return c;
 }
+
+} // namespace
 
 Command drag_remove(const Map& map, Node from, Node to, const DragOptions& options) {
     std::vector<RouteStep> steps;

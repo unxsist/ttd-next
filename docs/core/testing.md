@@ -12,7 +12,7 @@ One optimised build (`-O2`, no debug info) with `-Wall -Wextra -Wpedantic -Wshad
 
 | Test | What it proves |
 |---|---|
-| `wb_tests` | 48 cases (and growing with slice 2: path signals, a passing loop, four trains on a junction, a reported deadlock): foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
+| `wb_tests` | 58 cases (slice 2 added path signals, a passing loop, four trains on a junction, a reported deadlock, the climbing diagonal, undo, land shaping, depots and selling, the freight game, town growth): foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
 | `wb_tests_unity` | the same cases against the library compiled as one translation unit, the way Unreal builds it |
 | `wb_source_checks` | no floating point in the simulation, no presentation includes there, no exceptions / RTTI / iostream / macro-prone names, and every source file is in `wb_core_unity.cpp` |
 
@@ -79,7 +79,7 @@ Studio 18), from the repository root on the small machine:
 
 ```sh
 tar -cf - -C core include src tests -C .. content/cargo.wbdata content/bridges.wbdata content/objects.wbreg content/vehicles.wbveh \
-    content/maps/hollowbrook.wbmap content/maps/marlvale.wbmap \
+    content/industries.wbdata content/maps/hollowbrook.wbmap content/maps/marlvale.wbmap content/maps/marlvale_2050.wbmap \
   | ssh buildpc 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force C:\ttd\ws\core-msvc | Out-Null" && tar -xf - -C C:\ttd\ws\core-msvc'
 tools/buildpc/brun.sh 'cd C:\ttd\ws\core-msvc; cmd /c "call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1 && cl /nologo /c /std:c++20 /W4 /permissive- /EHs-c- /GR- /D_HAS_EXCEPTIONS=0 /Iinclude /Isrc src\wb_core_unity.cpp"'
 ```
@@ -89,5 +89,6 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-13 (slice 1): no warnings at `/W4`; 45 of 45 tests pass; hashes identical,
-and the scripted game of `test_game.cpp` ends on the same balance as on Linux.
+Last checked 2026-11-14 (slice 2): no warnings at `/W4`; 58 of 58 tests pass; hashes identical,
+and the scripted games (passengers, freight, four trains on a junction, a growing town) end
+on the same numbers as on Linux.

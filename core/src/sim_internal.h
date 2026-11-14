@@ -1,6 +1,7 @@
 // Internal interfaces between the simulation's source files. Not installed.
 #pragma once
 
+#include "wb/balance.h"
 #include "wb/world.h"
 
 namespace wb {
@@ -15,6 +16,9 @@ void train_reset_route(World& w, u32 index);        // forget the planned legs, 
 void train_update_stops(Train& t);                  // recompute where each leg's stop lies on the path
 void trains_on_track_change(World& w);              // revalidate every planned path
 void train_release_all(World& w, u32 index);
+// Its plans change: give back the track it holds beyond step `keep` (never inside its braking distance).
+void train_trim_authority(World& w, u32 index, u32 keep);
+u32 train_braking_step(const World& w, u32 index); // the first path step it could still stop on
 int train_claim_direction(const World& w, u32 index, PieceRef piece); // which way it holds the piece (0, 1), or -1
 void trains_check_deadlocks(World& w);              // finds rings of trains waiting for each other
 
@@ -24,6 +28,11 @@ bool train_plan_leg(World& w, u32 index, i64* cost_out = nullptr);
 // train `index`. Returns its cost in mm, or -1 when there is none. `refs`, when given,
 // receives the pieces after `start` up to and including the first platform piece.
 i64 route_cost(World& w, u32 index, PieceRef start, const LineStop& stop, std::vector<PieceRef>* refs);
+// The same to the inside of a depot.
+i64 route_cost_to_depot(World& w, u32 index, PieceRef start, u32 depot);
+// To wherever the train is going now: the depot it is sent to, or its next stop.
+i64 route_cost_target(World& w, u32 index, PieceRef start);
+PieceRef depot_entry_ref(const Depot& d); // the depot's piece, directed into the depot
 
 // build.cpp: the building commands of slice 1, each with a planner of its own.
 bool build_handles(CmdType t);
@@ -38,6 +47,18 @@ void station_update_acceptance(World& w, u32 slot);   // which cargo the buildin
 void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
+i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
+
+// The tier's factors (spec 12 4.2). Without tiers: base prices.
+inline i64 scale_permille(i64 v, i32 f) { return (v * f + (v >= 0 ? 500 : -500)) / 1000; }
+inline i64 tier_price(const World& w, i64 base) {
+    const TierRules* t = w.tier_rules();
+    return t != nullptr ? scale_permille(base, t->build_permille) : base;
+}
+inline i32 tier_rating_start(const World& w) {
+    const TierRules* t = w.tier_rules();
+    return t != nullptr ? t->rating_start : balance::kRatingStart;
+}
 
 inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;

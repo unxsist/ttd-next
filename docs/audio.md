@@ -126,7 +126,13 @@ tools/audio/bench.sh station                                             # the m
 
 Interactive play: `-nogamesound` silences it; anything else plays on the default device.
 `tools/audio/live.sh` checks that path on the build PC: the game in real time with its device, at -60 dB
-(`-wbaudioquiet`, inaudible), writing what the device pulls (`-wbaudiotap=<file>`).
+(`-wbaudioquiet`, inaudible), writing what the device pulls (`-wbaudiotap=<file>`). Checked 14 November
+ (commit `592efdf`, editor binary, the default shot list): the device pulled the mix 6,898 times in
+74 s (512-frame callbacks), 82.5 s written, no gap of silence, no clipped sample, peak -6.3 dBFS.
+
+From the default game camera (a capture, 14 November): the mix sits at -27 LUFS, the trains
+about 6 dB over the valley's bed (-28 to -34 dB against -36 to -42), no limiting; close on a train
+rolling into the platform it reaches about -20 LUFS, peaks -2.6 dBFS.
 
 `clip.sh --fast` records with the cheapest picture the renderer makes (`tools/audio/sound_only_tune.txt`,
 640x360): for checking the sound on a busy GPU, never for a clip anyone is shown. `clip.sh` waits until

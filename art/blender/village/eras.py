@@ -559,7 +559,7 @@ def build_point(seed=1965, clad=False):
             rel = z - (z1 + fl * hu)
             base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)      # the spandrel panels a shade darker: the horizontal bands
             return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
-    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6)
+    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
     for z in [z1] + floors[1:] + [zr]:
         if clad:
             if (floors.index(z) if z in floors else 0) % 3 == 0:
@@ -577,7 +577,7 @@ def build_point(seed=1965, clad=False):
             win(g, st, k_, 0.85, z - 0.7, 0.45, 1.2, rng, frame_col=fr["frame_col"], lit_p=0.0, modes=(["none"], [1]), room_depth=1.0, sill=None)
     door_in(g, st, 2, 2.2, zf, 1.0, 2.1, rng, mats.srgb("#6A6E72"))
     st.build(g, (lambda k, s, z: ("m_stone_concrete", (0.9, 0.9, 0.88)) if not clad else ("m_alu", tint(k, int(s / 1.2), int(z / 2.72), mats.srgb("#3F5C80"), 0.03))),
-             zsplit=[f for f in floors], uvoff=(rng.uniform(0, 2), 0.0), cell=2.4)
+             zsplit=[f for f in floors], uvoff=(rng.uniform(0, 2), 0.0), cell=2.4, bevel=False)
     g.box((-2.25, y1 - 0.05, zp + 3.1), (2.25, y1 + 1.75, zp + 3.25), "m_stone_concrete", (0.85, 0.85, 0.85), skip=("z0",))
     for zl in (zp + 0.6, zp + 1.6):          # louvres of the lift motor room
         g.box((-1.2, y1 + 1.71, zl), (1.2, y1 + 1.74, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))
@@ -700,7 +700,7 @@ def build_slab(seed=1960):
         rel = z - (z1 + fl * hu)
         base = (0.86, 0.85, 0.82) if rel < 0.85 else (0.97, 0.96, 0.93)
         return ("m_stone_concrete", tint(k, int(s / 3.6), fl * 2 + (rel < 0.85), base, 0.05))
-    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6)
+    sh.build(g, mat, zsplit=[0.62, z1] + floors + [zr], uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
     for z in floors[1:] + [zr]:
         T.band(g, sh, z - 0.14, h=0.24, proud=0.035, slot="m_stone_concrete", col=(0.93, 0.92, 0.9), walls=(1, 2, 3))
     # ---- the decks: slab, precast parapet panels, a painted rail, and what people leave outside their doors
@@ -750,7 +750,7 @@ def build_slab(seed=1960):
             win(g, ts, 0, tw / 2, z + 1.2, 1.4, 1.9, rng, frame_col=fr["frame_col"], lit_p=0.0, modes=(["none"], [1]), room_wall=mats.srgb("#B4BCA0"), floor_dz=-0.4,
                 room_depth=2.0, lamp="sodium", sill=None, transom=0.5)
         door_in(g, ts, 0, tw / 2, zf, 1.4, 2.2, rng, mats.srgb("#3A3D40"), glazed=0.6)
-        ts.build(g, ("m_stone_concrete", (0.86, 0.86, 0.84)), walls=(0, 1, 3), zsplit=floors, uvoff=(rng.uniform(0, 2), 0.0), cell=3.6)
+        ts.build(g, ("m_stone_concrete", (0.86, 0.86, 0.84)), walls=(0, 1, 3), zsplit=floors, uvoff=(rng.uniform(0, 2), 0.0), cell=3.6, bevel=False)
         g.box((tx - tw / 2 - 0.05, -7.35, zp + 3.0), (tx + tw / 2 + 0.05, y0, zp + 3.15), "m_stone_concrete", (0.85, 0.85, 0.83), skip=("z0",))
         for zl in (zp + 0.7, zp + 1.7):
             g.box((tx - 1.2, -7.33, zl), (tx + 1.2, -7.3, zl + 0.6), "m_alu", (0.25, 0.26, 0.26))

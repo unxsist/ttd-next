@@ -1,0 +1,111 @@
+{
+ "id": "block_2040_court_a",
+ "category": "building",
+ "footprint_tiles": [
+  6,
+  6
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -23.45,
+   -23.47,
+   -0.21
+  ],
+  "max": [
+   23.45,
+   22.82,
+   25.0
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "tree_a": [
+   -6.0,
+   0.5,
+   0.0
+  ],
+  "tree_b": [
+   6.5,
+   0.5,
+   0.0
+  ],
+  "tree_c": [
+   -6.0,
+   -8.8,
+   0.0
+  ],
+  "tree_d": [
+   7.0,
+   8.8,
+   0.0
+  ],
+  "door": [
+   0.0,
+   -23.0,
+   0.15
+  ]
+ },
+ "tris": 54118,
+ "materials": [
+  "m_stone_concrete",
+  "m_stone_concrete_white",
+  "m_alu",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_timber_clad",
+  "m_sedum",
+  "m_timber_new",
+  "m_matte",
+  "m_zinc",
+  "m_paving",
+  "nosnow_under",
+  "m_paving_gravel",
+  "m_solar",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 23,
+ "bytes": 43448684,
+ "problems": [],
+ "notes": "People living here: 300. The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map should plant real trees in the court. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "block_2040_court_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 3.7,
+  "coverage": 0.513,
+  "area_m2": 39271.23,
+  "borrowed_faces": 28212,
+  "seconds": 25.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.297,
+   0.021,
+   0.05,
+   0.136
+  ]
+ },
+ "footprint_m": [
+  47.0,
+  47.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.3,
+ "height_m": 25.0,
+ "era": 2040,
+ "population": 300,
+ "floors": 7
+}

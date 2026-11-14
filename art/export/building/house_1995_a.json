@@ -1,0 +1,98 @@
+{
+ "id": "house_1995_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.411,
+   -7.45,
+   -0.17
+  ],
+  "max": [
+   7.411,
+   7.411,
+   9.1306
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -1.9,
+   -3.1,
+   0.2
+  ],
+  "chimney_a": [
+   -5.782,
+   1.0102,
+   9.1306
+  ]
+ },
+ "tris": 32911,
+ "materials": [
+  "m_brick_red",
+  "m_ashlar_trim",
+  "m_plaster",
+  "m_paint",
+  "glass_window",
+  "nosnow_interior",
+  "m_brass",
+  "emit_room",
+  "m_iron",
+  "m_roof_clay",
+  "m_roof_clay_plain",
+  "m_matte",
+  "m_alu",
+  "m_paving",
+  "m_zinc",
+  "m_timber_bare",
+  "m_stone_concrete",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 23,
+ "bytes": 43301516,
+ "problems": [],
+ "notes": "People living here: 4. Contemporary: a brick detached house with a brown concrete tile roof, white windows, a porch canopy, an attached garage with an up-and-over door, a block-paved drive, wheelie bins, a dish, a fenced back garden with a table and a furled parasol. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "house_1995_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 20.0,
+  "coverage": 0.527,
+  "area_m2": 1385.31,
+  "borrowed_faces": 10018,
+  "seconds": 10.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.529,
+   0.026,
+   0.133,
+   0.279
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  15.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.32,
+ "height_m": 9.13,
+ "era": 1995,
+ "population": 4,
+ "floors": 2
+}

@@ -26,7 +26,8 @@ They judge layout, not the look.
 | Apart | Madderbridge to Elmby 836 m, to Long Lingholt 862 m; Elmby to Long Lingholt 869 m |
 | Farms | 11 farmsteads on the lanes (house, barn, cart shed) |
 | Land | 28 % wood, 33 % crops, the rest pasture, meadow and rough grass |
-| **Objects** | **35,249**: 21,707 trees and 896 bushes, 10,552 lengths of hedge, fence and wall, 343 buildings, **671 figures**, 621 animals, about 460 other things |
+| **Objects** | **35,214**: 22,601 trees and bushes, 10,506 lengths of hedge, fence and wall, 343 buildings, **684 figures**, 621 animals, about 460 other things |
+| **Industries** | a colliery, a power station, a farm and a flour mill (section "Industries and freight") |
 | Figures | about 520 in and round the three places and at the farms (the market, the streets, at the doors, by the station ground), about 150 at work in the fields |
 
 What a first line needs, by the generator's own proof (below):
@@ -176,6 +177,13 @@ rule otherwise.
   churchyard or the market place; a lane is crossed on the level. The search is over the
   generator's own height field and takes the cheapest route by `wb/balance.h`'s prices.
 
+- **Industries**: all four stand where the generator put them (the core refuses water, track,
+  buildings and land more than 3 m uneven; the generator asks 2 m at most), each chain's ends
+  are 60 to 140 tiles apart (east-west plus north-south, between the yards' middles), a railway
+  by the rules above joins the colliery's station ground to the power station's, the farm's to
+  the mill's and the mill's to the market town's, and the market town takes flour at its station
+  ground (100 points or more of shops and inns in reach).
+
 **Seeds 1 to 30: all thirty pass.** `county` also prints, for every seed, the longest stretch
 of river that keeps one heading: 56 m at most over the thirty.
 
@@ -218,6 +226,12 @@ of river that keeps one heading: 56 m at most over the thirty.
 
 ## Not good enough yet
 
+- **The industries are bare gravel yards** until their art lands (the engine draws stand-ins):
+  no spoil tip, coal stacks, sidings or carts round them, nothing to say a pit is a pit.
+- The colliery stands on open grass on the spur's flank, not in a fold of the hill with
+  its own row of cottages. The farm is 9 tiles from the map's east edge.
+- An industry's station ground is 8 tiles (64 m); it is not checked against a freight train's
+  length.
 - **Lanes read as kinked in the engine** until corner tiles are drawn as chords (above). In the
   map they are as smooth as tiles allow, which on a 45 degree slant is one step a tile.
 - **A place is still on the grid.** Houses stand on whole tiles and face four ways, so every
@@ -229,6 +243,52 @@ of river that keeps one heading: 56 m at most over the thirty.
 - **No anglers.** Their rule needs the engine's smoothed ground surface, which a whole-number
   generator does not have.
 - The relief asks little of a railway (kept so for a first game).
+
+## Industries and freight
+
+![Marlvale 1905: the yards filled (red colliery, orange power station, blue farm, white flour mill), their station grounds outlined, Madderbridge's in violet](marlvale_industries.jpg)
+
+Two chains for the core's freight (`docs/core/api.md` 15.5). The map lines are `industry <id> x y`
+(the footprint's south-west tile), after the towns; each is named after the nearest town.
+
+| Marlvale | Yard (tiles) | Level | Station ground (8 x 2, kept free) | |
+|---|---|---|---|---|
+| **Long Lingholt Colliery** | (172..174, 142..144) | 22 | (171..178, 146..147) at 22, east-west | on the spur's lower flank north of the river, 1 m uneven; a lane laid down to the river road |
+| **Madderbridge Power Station** | (73..75, 106..108) | 9 | (61..68, 103..104) at 9, east-west | by the river 44 tiles west of the town, on a lane laid from the west road |
+| **Long Lingholt Farm** | (243..244, 151..152) | 9 | (241..248, 148..149) at 9, east-west | among the fields east of Long Lingholt, on its road |
+| **Madderbridge Flour Mill** | (152..153, 142..143) | 8 | (148..149, 145..152) at 8, north-south | by the brook, north of the river, between the farm and the town |
+
+| Leg | Apart | The proof's railway |
+|---|---|---|
+| Coal: colliery to power station | 135 tiles | 148 tiles, one bridge over the river, banks and cuttings to 2 m, 25 m climbed and fallen |
+| Grain: farm to mill | 100 tiles | 129 tiles, no bridge, 9 m climbed and fallen |
+| Flour: mill to Madderbridge's station ground | 72 tiles | 90 tiles, one bridge over the river |
+
+Flour: Madderbridge has 12 shops in reach of its station ground (480 points; 100 takes it),
+Elmby 110 (two shops and the inn: it takes flour too), Long Lingholt 70 (it does not).
+A few workers stand at each yard's gate.
+
+The rules. The sites are chosen after the farms and **before the two eras part**, so 1905 and
+2050 have the same ones; no yard or station ground lies within four tiles of the 2050 guideway or
+on the ground the places grow over by 2050.
+- **Colliery** (3 x 3): north of the river and 14 m or more above it (the ridge or its spur),
+  about half way up, away from the map's edge, by a lane if it can be.
+- **Power station** (3 x 3): within 4 tiles of the river, or within 22 tiles of a place's edge.
+- **Farm** (2 x 2): below the woods, away from the places and 12 tiles from any farmstead, on a lane.
+- **Flour mill** (2 x 2): by water if it can be, nearer the market town than the farm is and
+  about on the way (the two legs no more than 1.3 times the straight way), its station 40 tiles
+  or more from the town's so the flour leg pays.
+- Every yard has 8 x 2 tiles of ground for a station 2 to 10 tiles from it (within the core's
+  reach of 12), at a level the formation rules can make with the least earth moved.
+- A yard is gravel, kept clear of trees, hedges and props; a lane is laid to its gate from the
+  nearest lane if it is not on one (no avenue of poplars along such a lane).
+- The best-scoring pairs 60 to 140 tiles apart are tried in turn, ten at most, each kept only
+  if the railway proof builds the leg (and, for the grain, the flour leg as well).
+- If the market town's shops lie out of reach of its station ground, the houses on its high
+  street nearest the middle become shops until it takes flour. (Marlvale needs none.)
+
+In 2050 the colliery is **closed and grown over**: its yard is young wood and its station ground
+open land again. The power station, the farm and the mill stand where they did.
 
 ## 2050
 
@@ -246,8 +306,9 @@ guideway is drawn.
 | **Madderbridge** | **5,129 people in 543 houses** by the core's count (1,220 in 1905; 6,000 was asked, see below). The old middle is kept: church, inn, market place, the cottages round them, a gap here and there filled with a narrow new house (107 `building_2050_infill_a`). Round it, over the old fields, quarters on a net of streets 120 m apart laid on the lines of the old main streets; in each mesh streets one way 40 m apart, two rows of plots back to back with gardens between. **92 `building_2050_apartments_a`** (densest by the station), **161 `building_2050_terrace_a`**, **15 `building_2050_corner_a`** (each on a corner with a street on its café side, -X), **one `building_2050_market_a`** by the station, 69 tiles of small park. New streets nobody lives on are not laid |
 | **Elmby, Long Lingholt** | 521 people (326 in 1905) and 637 (378): their streets run on a little, built up two thirds with cottages as before, the rest with 2050 terraces and infill |
 | Country | fields 1.7 times larger and fewer (5,030 lengths of hedge, fence and wall against 10,552); **5,624 tiles of field gone back to wood** (8.6 % of the county): nearly half the old meadows on the river's plain are wet woodland now and the rest wet meadow without stock, and one field in seven far from the places is young wood. The hedges have grown into tree lines. Wood 37 % (28 % in 1905), crops 32 % |
-| **Figures** | **2,001** (671 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
-| Objects | 34,603: 25,853 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
+| **Figures** | **2,009** (684 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
+| Objects | 34,607: 25,869 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
+| Industries | the power station, the farm and the flour mill of 1905; the colliery closed and grown over |
 
 **The guideway** (`content/maps/marlvale_2050_guideway.txt`). The river lies north of the town
 here, so the line comes off the ridge in the north-west, **crosses the river at about
@@ -278,6 +339,8 @@ corner). The running surface is 9 m above the ground under each point.
   player builds it), and laying one would bring banks and cuttings that change the ground the
   test holds to the 1905 corners. A heritage line belongs on the player's own route, if a game
   is ever carried from 1905 into 2050.
+- **The power station still stands in 2050 with no coal to burn** (the core has one power
+  station type). Nobody plays 2050 yet, so it costs nothing, but it is not a story.
 - **The figures wear 1905 clothes**; no new figures were made. No bicycles, cars or kiosks.
 - Some old fields are left inside the town between the quarters, where the ground slopes.
   They read as allotments at best.

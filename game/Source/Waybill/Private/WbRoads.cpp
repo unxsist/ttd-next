@@ -377,7 +377,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		// The tiles whose road changed and those beside them (a neighbour's edges and crossing can follow it).
 		TSet<FIntPoint> Look;
 		Look.Reserve(Near->Num() * 9);
-		for (const FIntPoint& P : *Near) { for (int32 DY = -1; DY <= 1; ++DY) { for (int32 DX = -1; DX <= 1; ++DX) { Look.Add(P + FIntPoint(DX, DY)); } } }
+		for (const FIntPoint& P : *Near) { for (int32 OY = -1; OY <= 1; ++OY) { for (int32 OX = -1; OX <= 1; ++OX) { Look.Add(P + FIntPoint(OX, OY)); } } }
 		for (const FIntPoint& P : Look)
 		{
 			const int32 I = Net.IndexAt(P.X, P.Y);

@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include "sim_internal.h"
 #include "wb/text.h"
 
 namespace wb {
@@ -313,8 +314,47 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             const std::string_view turn = ln[4];
             const std::size_t plus = turn.find('+');
             const bool turn_ok = plus == std::string_view::npos ? parse_i32(turn, rot) : (parse_i32(turn.substr(0, plus), rot) && parse_i32(turn.substr(plus + 1), fine));
-            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !turn_ok || !parse_u32(ln[5], variant)) return ld.fail("object needs: id x-mm y-mm rotation variant");
-            if (!ld.run(cmd::place_object(type, x, y, rot, static_cast<i32>(variant), fine))) return false;
+            if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !turn_ok || !parse_u32(ln[5], variant)) return ld.fail("object needs: id x-mm y-mm rotation variant [built]");
+            u32 placed = kNoId;
+            if (!ld.run(cmd::place_object(type, x, y, rot, static_cast<i32>(variant), fine), &placed)) return false;
+            if (ln.size() > 6) { // a town's building: the year it was built
+                i32 built = 0;
+                if (!parse_i32(ln[6], built) || built < 1000 || built > 9999) return ld.fail("object: the year it was built must be a year");
+                // Whose it is: the town number after the year (a town that has spread far), else the nearest town.
+                if (ln.size() > 7) {
+                    i32 n = 0;
+                    if (!parse_i32(ln[7], n) || n < 1 || n > static_cast<i32>(town_ids.size())) return ld.fail("object refers to an unknown town number");
+                    const u32 owner = town_ids[static_cast<std::size_t>(n - 1)];
+                    for (u32 s = 0; s < world.towns.slot_count(); ++s) // not the nearest town's, if it took it
+                        if (world.towns.alive_at(s) && world.towns.id_at(s) != owner) {
+                            Town& other = world.towns.at(s);
+                            for (std::size_t hk = 0; hk < other.houses.size(); ++hk)
+                                if (other.houses[hk].object == placed) {
+                                    other.population -= other.houses[hk].population;
+                                    other.houses.erase(other.houses.begin() + static_cast<std::ptrdiff_t>(hk));
+                                    break;
+                                }
+                        }
+                    Town* t = world.towns.get(owner);
+                    const MapObject* o = world.map.objects.get(placed);
+                    bool has = false;
+                    for (const House& had : t->houses) has = has || had.object == placed;
+                    if (!has && o != nullptr) {
+                        House h;
+                        h.object = placed;
+                        h.tile = world.map.tile_index(min_of(o->x_mm / kTileMm, world.map.width() - 1), min_of(o->y_mm / kTileMm, world.map.height() - 1));
+                        h.population = content->objects[o->type].population;
+                        std::size_t pos = t->houses.size();
+                        while (pos > 0 && t->houses[pos - 1].object > placed) --pos;
+                        t->houses.insert(t->houses.begin() + static_cast<std::ptrdiff_t>(pos), h);
+                        t->population += h.population;
+                    }
+                }
+                for (u32 s = 0; s < world.towns.slot_count(); ++s)
+                    if (world.towns.alive_at(s))
+                        for (House& h : world.towns.at(s).houses)
+                            if (h.object == placed) h.built = static_cast<i16>(built);
+            }
         } else if (k == "track") {
             i32 x = 0;
             i32 y = 0;
@@ -996,7 +1036,22 @@ void map_save_text(const World& world, std::string& out) {
         out += "\n";
     }
 
+    // (A town's building may carry two more numbers: the year it went up, and its town's number
+    // when that is not the nearest town; docs/core/formats.md. The comment stays as it was, so
+    // that maps saved before are unchanged.)
     out += "\n# object id x-mm y-mm rotation variant   (rotation: quarter turns, or q+f with f 64ths of a quarter turn more)\n";
+    std::vector<i16> built_of(m.objects.slot_count(), 0);
+    std::vector<i32> town_of(m.objects.slot_count(), 0);
+    i32 town_n = 0;
+    for (u32 s = 0; s < world.towns.slot_count(); ++s) {
+        if (!world.towns.alive_at(s)) continue;
+        ++town_n;
+        for (const House& house : world.towns.at(s).houses) {
+            if (m.objects.get(house.object) == nullptr) continue;
+            built_of[pool_index(house.object)] = house.built;
+            town_of[pool_index(house.object)] = town_n;
+        }
+    }
     for (u32 i = 0; i < m.objects.slot_count(); ++i) {
         if (!m.objects.alive_at(i)) continue;
         const MapObject& o = m.objects.at(i);
@@ -1014,6 +1069,24 @@ void map_save_text(const World& world, std::string& out) {
         }
         out += " ";
         append_int(out, o.variant);
+        if (built_of[i] != 0) { // a town's building: its year, and the town when it is not the nearest within reach
+            out += " ";
+            append_int(out, built_of[i]);
+            const i32 tx = min_of(o.x_mm / kTileMm, m.width() - 1);
+            const i32 ty = min_of(o.y_mm / kTileMm, m.height() - 1);
+            const u32 nearest = town_nearest(world, tx, ty);
+            i32 nearest_n = 0;
+            i32 n = 0;
+            for (u32 s = 0; s < world.towns.slot_count(); ++s) {
+                if (!world.towns.alive_at(s)) continue;
+                ++n;
+                if (world.towns.id_at(s) == nearest) nearest_n = n;
+            }
+            if (nearest_n != town_of[i]) {
+                out += " ";
+                append_int(out, town_of[i]);
+            }
+        }
         out += "\n";
     }
 

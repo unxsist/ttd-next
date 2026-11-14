@@ -168,6 +168,9 @@ class Geo:
             uvs += [(per[j], 0), (per[j + 1], 0), (per[j + 1], L), (per[j], L)]
         if courses:   # masonry: the courses run along the length, so u is the length and v goes up the section
             uvs = [(q[1], q[0]) for q in uvs]
+        # the faces above wind inward (normal into the box); reverse each, (a, b, c, d) -> (a, d, c, b), and its UV loop with it
+        faces = [(f[0], f[3], f[2], f[1]) for f in faces]
+        uvs = [q for k in range(6) for q in (uvs[4 * k], uvs[4 * k + 3], uvs[4 * k + 2], uvs[4 * k + 1])]
         self.add(v, faces, mat, col, uv=uvs, bevel=bevel, **kw)
 
     def lathe(self, profile, segs, mat, col=(1, 1, 1), center=(0, 0, 0), arc=(0.0, 360.0), bevel=False, cap_ends=True, squash=(1.0, 1.0), **kw):

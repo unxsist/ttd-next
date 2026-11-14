@@ -201,3 +201,28 @@ _era("tower_2045_white_a", lambda: eras.build_tower_white(2046), [4, 4], [31.0, 
      "The Quiet, the landmark by the station: 42 storeys of white concrete and glass, a white frame, two planted sky gardens, a crown of white fins over "
      "the plant floor, a tall lobby with cafe tables and bikes in front. Anchor: door.",
      cam={"far": dict(shot=(480.0, 85.0, 2.4, 40.0), target=(0, 0, 60.0)), "near": dict(shot=(200.0, 85.0, 2.0, 32.0), target=(0, -8.0, 40.0))})
+_era("flats_1960_walkup_a", lambda: eras.build_walkup(1961), [3, 2], [23.0, 15.0], 1960, 36, 4,
+     "Concrete and Sodium, renewal of an old plot: four-storey walk-up flats in buff brick with concrete floor bands, a flat roof with aerials, an open "
+     "stairwell in the middle of the front (concrete flights, painted railings, a sodium lamp on each landing), balconies with coloured infill panels and "
+     "washing, net curtains. Anchor: door.")
+_era("block_1965_maison_a", lambda: eras.build_maison(1965), [4, 2], [31.0, 15.0], 1965, 60, 7,
+     "Concrete and Sodium: a maisonette block in precast panels, a store floor and six floors of two-storey flats reached from access decks on every "
+     "second floor (bedrooms over each deck), one lift and stair tower with sodium-lit landings, drying balconies behind. About 24 m to the lift room. "
+     "Anchor: door (the tower).")
+_era("flats_2000_infill_a", lambda: eras.build_flats_2000_infill(2001), [2, 2], [15.0, 15.0], 2000, 20, 5,
+     "Contemporary, renewal of a single old plot between older buildings: a shop with a fascia and big glass on the ground floor, three floors of brick "
+     "with glass balconies, a rendered top floor set back behind a roof terrace. Blank party walls on both sides (on the tile edge: strict=False). "
+     "Anchor: door.", strict=False)
+_era("flats_2000_row_a", lambda: eras.build_flats_2000_row(2000), [3, 2], [23.0, 15.0], 2000, 30, 4,
+     "Contemporary, renewal of a terrace plot: four-storey flats, brick below and terracotta render panels above, white windows, glass-fronted balconies "
+     "with dishes, a glazed stair tower, a shallow curved metal roof with standing seams. Anchor: door.")
+_era("flats_2035_infill_a", lambda: eras.build_flats_2035_infill(2035), [2, 2], [15.0, 15.0], 2035, 24, 5,
+     "The Quiet, renewal of a single old plot: five-storey timber flats, a white concrete ground floor with a workshop behind big glass, larch above, "
+     "deep planted balconies, a green roof under a solar glass pergola, bikes at the door. Anchor: door.")
+_era("flats_2035_row_a", lambda: eras.build_flats_2035_row(2036), [3, 2], [23.0, 15.0], 2035, 36, 5,
+     "The Quiet, renewal of a terrace plot: five-storey timber flats in the same language as the infill, a roof terrace and a solar glass pergola, bikes "
+     "and a planter at the door. Anchor: door.")
+_era("tower_2005_a", lambda: eras.build_tower_2005(2005), [3, 3], [23.0, 23.0], 2005, 220, 28,
+     "Contemporary, the only high-rise of 1995 to 2029: a 28-storey residential tower, grey and white panel frame, glass balconies stacked up two faces, "
+     "a band of terracotta panels low down, a projecting roof blade over the plant floor, phone masts, a double-height glazed lobby. Anchor: door.",
+     cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 25.0))})

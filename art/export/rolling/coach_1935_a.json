@@ -1,0 +1,463 @@
+{
+ "id": "coach_1935_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 20.0,
+ "bounds": {
+  "min": [
+   -1.5014,
+   -9.98,
+   0.163
+  ],
+  "max": [
+   1.5014,
+   9.98,
+   4.01
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "coach_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -7.0,
+    0
+   ],
+   "wheelbase": 2.4,
+   "parts": [
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.2,
+      0.525
+     ],
+     "radius": 0.525
+    },
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.2,
+      0.525
+     ],
+     "radius": 0.525
+    }
+   ]
+  },
+  {
+   "mesh": "coach_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    7.0,
+    0
+   ],
+   "wheelbase": 2.4,
+   "parts": [
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.2,
+      0.525
+     ],
+     "radius": 0.525
+    },
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.2,
+      0.525
+     ],
+     "radius": 0.525
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -10.0,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   10.0,
+   1.05
+  ],
+  "door_l_1": [
+   -1.435,
+   -8.86,
+   1.12
+  ],
+  "door_r_1": [
+   1.435,
+   -8.86,
+   1.12
+  ],
+  "door_l_2": [
+   -1.435,
+   8.86,
+   1.12
+  ],
+  "door_r_2": [
+   1.435,
+   8.86,
+   1.12
+  ],
+  "soot_roof_a": [
+   0.0,
+   -4.8,
+   4.18
+  ],
+  "soot_roof_b": [
+   0.0,
+   4.8,
+   4.18
+  ]
+ },
+ "tris": 57746,
+ "materials": [
+  "m_paint_green",
+  "m_paint_deco_cream",
+  "m_roof",
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "glass_window",
+  "glass_saloon",
+  "nosnow_lining_pale",
+  "nosnow_steel",
+  "nosnow_carbon",
+  "nosnow_floor_dark",
+  "nosnow_seat",
+  "nosnow_skin",
+  "nosnow_cloth",
+  "nosnow_interior",
+  "m_brass"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3635692,
+ "problems": [],
+ "notes": "Deco steel open coach (1935). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 20.0,
+ "tris_all_parts_drawn": 102738,
+ "material_params": {
+  "m_paint_green": {
+   "base_color_linear": [
+    0.0056,
+    0.0423,
+    0.0176
+   ],
+   "roughness": 0.27,
+   "metallic": 0.0
+  },
+  "m_paint_deco_cream": {
+   "base_color_linear": [
+    0.7305,
+    0.6308,
+    0.402
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_roof": {
+   "base_color_linear": [
+    0.4125,
+    0.4125,
+    0.3813
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "glass_saloon": {
+   "base_color_linear": [
+    1.0,
+    0.7305,
+    0.4342
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_lining_pale": {
+   "base_color_linear": [
+    0.5149,
+    0.491,
+    0.4452
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_skin": {
+   "base_color_linear": [
+    0.5029,
+    0.305,
+    0.2016
+   ],
+   "roughness": 0.65,
+   "metallic": 0.0
+  },
+  "nosnow_cloth": {
+   "base_color_linear": [
+    0.0252,
+    0.0212,
+    0.0194
+   ],
+   "roughness": 0.92,
+   "metallic": 0.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.2307,
+    0.1221,
+    0.0545
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -8.2,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -5.8,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 5.8,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 8.2,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -7.0,
+   "mesh": "coach_a_bogie",
+   "wheelbase": 2.4
+  },
+  {
+   "y": 7.0,
+   "mesh": "coach_a_bogie",
+   "wheelbase": 2.4
+  }
+ ],
+ "rigid_span": 14.0,
+ "era": 1935,
+ "years_on_sale": [
+  1934,
+  1965
+ ],
+ "class_name": "Deco steel open coach",
+ "lit_glass": {
+  "glass_saloon": {
+   "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
+   "glow": 2.5
+  }
+ },
+ "shared_part_meshes": [
+  "coach_a_bogie",
+  "coach_a_wheelset"
+ ],
+ "age": 0.45,
+ "surfaces": {
+  "m_paint_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_deco_cream": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_roof": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.25,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.5,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_interior": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "coach_1935_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 64.9,
+  "coverage": 0.776,
+  "area_m2": 772.36,
+  "borrowed_faces": 1424,
+  "seconds": 23.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.339,
+   0.088,
+   0.155,
+   0.201
+  ]
+ }
+}

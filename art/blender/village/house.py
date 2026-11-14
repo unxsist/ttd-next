@@ -526,8 +526,9 @@ def _bay(g, b, y_wall, zf, z1, two, rng, trim, stone, win_col, sty):
             t = dvec / L
             nrm = np.array([t[1], -t[0], 0.0])
             # corner posts
+            pp = b.get("post", 0.07)
             for p in (a3, c3):
-                g.box((p[0] - 0.07, p[1] - 0.07, zs), (p[0] + 0.07, p[1] + 0.07, zs + wh), "m_paint", trim, bevel=True)
+                g.box((p[0] - pp, p[1] - pp, zs), (p[0] + pp, p[1] + pp, zs + wh), "m_paint", trim, bevel=True)
             ww = L - 0.16
             fr = vg.frame(tuple(a3 + t * (L / 2) + Z * zs + nrm * 0.05), tuple(t), tuple(-nrm))
             g.push(fr)
@@ -538,11 +539,18 @@ def _bay(g, b, y_wall, zf, z1, two, rng, trim, stone, win_col, sty):
             ring(zs + wh + 0.16, levels[li + 1][0] - 0.08, 0.0, slot, tint)
         ztop = zs + wh + 0.16
     # cornice and a low lead roof
-    ring(ztop, ztop + 0.1, 0.09)
+    ring(ztop, ztop + 0.1, b.get("cornice", 0.09))
     cx = bx
     apex = (cx, y_wall + 0.02, ztop + 0.55)
     rim = [(out[0][0] - 0.1, out[0][1], ztop + 0.1), (out[1][0] - 0.07, out[1][1] - 0.1, ztop + 0.1), (out[2][0] + 0.07, out[2][1] - 0.1, ztop + 0.1), (out[3][0] + 0.1, out[3][1], ztop + 0.1)]
     ridge = [(cx - (bw / 2 - cant) * 0.55, y_wall + 0.02, ztop + 0.5), (cx + (bw / 2 - cant) * 0.55, y_wall + 0.02, ztop + 0.5)]
+    if b.get("roof") == "tile":       # a little hipped roof of plain clay tiles (the 1930s bay)
+        tc = b.get("roof_tint", (1.1, 0.85, 0.75))
+        rs = b.get("roof_slot", "m_roof_clay_plain")
+        g.add(rim + ridge, [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5)], rs, np.array([tc] * 4 + [tuple(c * 1.05 for c in tc)] * 2))
+        for (p, q) in ((rim[1], ridge[0]), (rim[2], ridge[1])):
+            g.tube([p, q], 0.045, rs, tuple(c * 0.9 for c in tc), segs=5)
+        return
     lead = mats.LEAD
     g.add(rim + ridge, [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5)], "m_matte", np.array([lead] * 4 + [tuple(c * 1.1 for c in lead)] * 2))
     # lead rolls down the roof

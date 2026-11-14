@@ -1519,15 +1519,17 @@ Plan build_command(World& w, const Command& c, bool exec) {
 u32 town_nearest(const World& w, i32 x, i32 y) { return build_impl::nearest_town(w, x, y, balance::kTownReachTiles); }
 
 // A house joins the nearest town when it is placed, and leaves it when it is removed.
-void town_adopt_object(World& w, u32 object_id) {
+void town_adopt_object(World& w, u32 object_id, i32 reach) {
     const MapObject* o = w.map.objects.get(object_id);
     if (o == nullptr) return;
     const ObjectType& type = w.content->objects[o->type];
     if (type.population == 0 && type.accept_passengers == 0 && type.accept_mail == 0) return;
     const i32 tx = min_of(o->x_mm / kTileMm, w.map.width() - 1);
     const i32 ty = min_of(o->y_mm / kTileMm, w.map.height() - 1);
-    Town* t = w.towns.get(build_impl::nearest_town(w, tx, ty, balance::kTownReachTiles));
+    Town* t = w.towns.get(build_impl::nearest_town(w, tx, ty, reach));
     if (t == nullptr) return;
+    for (const House& had : t->houses)
+        if (had.object == object_id) return;
     House h;
     h.object = object_id;
     h.tile = w.map.tile_index(tx, ty);

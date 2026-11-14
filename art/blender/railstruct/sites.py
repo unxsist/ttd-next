@@ -24,6 +24,7 @@ from lib import shapes  # noqa: E402
 from ttd import wb  # noqa: E402
 from railstruct import rs  # noqa: E402
 from railstruct import family as F  # noqa: E402
+from railstruct.guideway import tube  # noqa: E402
 from weather import assets, preview  # noqa: E402
 
 EXTRA = []          # (object, sidecar, category): track and train, weathered with their own masks
@@ -657,7 +658,119 @@ def shoot_extra(tag, cams, **common):
             wb.gamecam(obs, wb.out(f"site_{tag}_{cname}_{state}.jpg"), **k)
 
 
-SCENES = {"renewal": renewal_scene, "pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene, "maglev": maglev_scene}
+def swift_standins(g, y0, y1, H, n_cars=6):
+    """Stand-ins built to the era bible's Swift (7.6) and its guideway, until the railway artist's land: a slender white
+    beam 2.8 x 1.8 m with a rounded underside on single tapering oval pylons every 32 m; a low white train with a dark
+    glass band and a needle nose."""
+    from railstruct import maglev2045 as M
+    W = (0.86, 0.85, 0.82)
+    n = 24
+    for k in range(int((y1 - y0) / 4.0)):
+        ya, yb = y0 + 4.0 * k, y0 + 4.0 * (k + 1)
+        prof = [(1.4, 0.0), (1.4, -1.2), (1.0, -1.7), (0.5, -1.8), (-0.5, -1.8), (-1.0, -1.7), (-1.4, -1.2), (-1.4, 0.0)]
+        g.prism(M.WC, [(x, H + z) for x, z in prof[::-1]], ya, yb, axis="y", tint=W)
+    for k in range(int(y0 // 32) + 1, int(y1 // 32) + 1):
+        y = 32.0 * k
+        M.oval_shaft(g, 0.0, y, 0.0, H - 1.8, 1.0, 0.62, ry_k=0.7)
+        for dx in (-1, 1):
+            tube(g, M.WC, (0.0, y, H - 2.3), (dx * 1.25, y, H - 1.6), 0.35, W, 10)
+    # the train, centred: 2 lead cars of 38 m and middle cars of 26 m, needle noses of 15 m
+    L = 2 * 38.0 + (n_cars - 2) * 26.0
+    ya, yb = -L / 2, L / 2
+    sec = [(1.85, 0.25), (1.85, 2.2), (1.55, 3.3), (0.9, 3.6), (-0.9, 3.6), (-1.55, 3.3), (-1.85, 2.2), (-1.85, 0.25), (-1.45, -0.6), (1.45, -0.6)]
+    g.prism("m_paint", [(x, H + z) for x, z in sec[::-1]], ya + 15.0, yb - 15.0, axis="y", tint=(0.88, 0.86, 0.82))
+    for sy, ye in ((-1, ya), (1, yb)):
+        nn = 12
+        for i in range(nn):
+            t0, t1 = i / nn, (i + 1) / nn
+            s0, s1 = (1 - t0) ** 0.8, (1 - t1) ** 0.8
+            y_a, y_b = ye - sy * 15.0 * (1 - t0) + sy * 0.0, ye - sy * 15.0 * (1 - t1)
+            y_a, y_b = (ye + sy * (-15.0 + 15.0 * t0), ye + sy * (-15.0 + 15.0 * t1))
+            for j in range(len(sec)):
+                p, q = sec[j], sec[(j + 1) % len(sec)]
+                zc = 1.5
+                pa = (p[0] * s0, H + zc + (p[1] - zc) * (0.3 + 0.7 * s0)); qa = (q[0] * s0, H + zc + (q[1] - zc) * (0.3 + 0.7 * s0))
+                pb = (p[0] * s1, H + zc + (p[1] - zc) * (0.3 + 0.7 * s1)); qb = (q[0] * s1, H + zc + (q[1] - zc) * (0.3 + 0.7 * s1))
+                quad = [(pa[0], y_a, pa[1]), (qa[0], y_a, qa[1]), (qb[0], y_b, qb[1]), (pb[0], y_b, pb[1])]
+                g.add("m_paint", quad, [(0, 1, 2, 3) if sy > 0 else (3, 2, 1, 0)], (0.88, 0.86, 0.82))
+    for sx in (-1, 1):
+        g.box(GLC_, (sx * 1.851 - 0.002, ya + 14.0, H + 2.2), (sx * 1.851 + 0.002, yb - 14.0, H + 2.85), tint=(0.02, 0.025, 0.03))
+        g.box("emit_led", (sx * 1.853 - 0.002, ya + 14.0, H + 2.15), (sx * 1.853 + 0.002, yb - 14.0, H + 2.17), tint=(0.8, 0.9, 1.0))
+
+
+GLC_ = "glass_window"
+
+
+def maglev2045_scene():
+    """station_2045_maglev_a in its site: end, two bays, the entry module, two bays, end (112 m) on a plaza at ground,
+    the running surface 9 m up, a six-car Swift stand-in at the platforms, the slender guideway running on."""
+    reset()
+    H = 9.0
+    for aid in ("station_2045_maglev_a", "station_2045_maglev_entry_a", "station_2045_maglev_end_a"):
+        F.source(aid, ground=-H)
+    layout = [("station_2045_maglev_end_a", -48.0, 180.0), ("station_2045_maglev_a", -40.0, 0.0), ("station_2045_maglev_a", -24.0, 0.0),
+              ("station_2045_maglev_entry_a", 0.0, 0.0), ("station_2045_maglev_a", 24.0, 0.0), ("station_2045_maglev_a", 40.0, 0.0),
+              ("station_2045_maglev_end_a", 48.0, 0.0)]
+    for aid, y, rot in layout:
+        F.place(aid, y=y, z=H, rot=rot)
+    g = rs.Geo(7)
+    swift_standins(g, -200.0, 200.0, H, n_cars=4)
+    so = g.to_object("standins")
+    so.data.color_attributes[0].name = F.SRC["station_2045_maglev_a"]["ob"].data.color_attributes[0].name
+    F.ensure_tint(so)
+    gm = F.ground_mat("site_maglev45_ground", ("grass_rough", "meadow_flowers"),
+                      layers=[("paving_flagstone", ("rect", 0.0, 22.0, 0.0, 70.0, 0.4, 0.3)), ("earth_path", ("rect", -30.0, 2.0, -10.0, 60.0, 0.6, 0.8))], vary=0.24)
+    F._grid("ground", lambda X, Y: 0.015 * np.sin(X * 0.4) * np.sin(Y * 0.33), -420, 420, -420, 420, 6.0, gm)
+    kw = dict(sun_az=250.0, sun_el=20.0, ground_z=-H)
+    shoot("maglev45", [("game", dict(shot=(230.0, 76.0, 2.0, 36.0), az=225.0, target=(0.0, 0.0, 6.0))),
+                       ("side", dict(shot=(150.0, 60.0, 4.0, 6.0), az=270.0, target=(0.0, 0.0, 9.0), tilt_shift=False)),
+                       ("plaza", dict(shot=(40.0, 28.0, 4.0, 3.0), az=235.0, target=(10.0, -6.0, 6.0), tilt_shift=False)),
+                       ("platform", dict(shot=(30.0, 26.0, 4.0, 1.0), az=180.0, target=(-5.0, 10.0, 11.4), tilt_shift=False))], **kw)
+
+
+def era_station_scene(era):
+    """An era's station in its setting, laid as the engine lays a station: the building on its two tiles behind platform
+    1 (track 1 at y = -12), an island between tracks 2 and 3 (y = -20, -28) under the era's canopy; for 1995 and 1890
+    the roof bays over all three tracks and the 1905 building. Tracks are the track kit's panels; no train."""
+    reset()
+    _srcs.clear()
+    T1, T2, T3 = -12.0, -20.0, -28.0
+    xs = [-36.0 + 8.0 * k for k in range(10)]
+    bld = {"1935": ("station_1935_deco_a", 0.0), "1965": ("station_1965_a", 0.0), "1995": ("station_building_a", 4.0), "1890": ("station_building_a", 4.0)}[era]
+    put("building", bld[0], 0.0, bld[1] if era in ("1995", "1890") else 0.0)
+    for i, x in enumerate(xs):
+        last = i in (0, len(xs) - 1)
+        rot1 = 90.0
+        put("building", ("platform_ramp_plain_8m" + ("_m" if i == 0 else "")) if last else "platform_side_plain_8m", x, T1, rot=rot1)
+        put("building", ("platform_ramp_plain_8m" + ("" if i == 0 else "_m")) if last else "platform_side_plain_8m", x, T2, rot=-90.0)
+        put("building", ("platform_ramp_plain_8m" + ("_m" if i == 0 else "")) if last else "platform_side_plain_8m", x, T3, rot=90.0)
+    if era in ("1935", "1965"):
+        for x in xs[2:-2]:
+            put("building", f"platform_canopy_{era}_8m", x, (T2 + T3) / 2, rot=90.0)
+    else:
+        aid = "station_1995_roof_a" if era == "1995" else "station_1890_shed_a"
+        cy = -14.0 if era == "1995" else -20.0
+        for x in xs[1:-1]:
+            put("building", aid, x, cy, rot=90.0)
+    src, side = load("track", "track_panel_8m", "_src_era_track")
+    src.hide_render = True
+    for ty in (T1, T2, T3):                                        # the tracks run along X here
+        for k in range(30):
+            d = shapes.duplicate(src, f"era_track_{len(EXTRA)}")
+            d.matrix_world = Matrix.Translation((-120.0 + 8.0 * k, ty, 0.0)) @ Matrix.Rotation(math.radians(-90.0), 4, "Z")
+            EXTRA.append((d, side, "track"))
+    gm = F.ground_mat(f"site_era{era}_ground", ("grass_worn", "pasture"),
+                      layers=[("ballast_weedy", ("rect", 0.0, 200.0, -20.0, 11.0, 1.0, 1.0)), ("paving_flagstone" if era in ("1890", "1935") else "soil_lane", ("rect", 0.0, 60.0, 12.0, 4.0, 0.3, 0.3))],
+                      vary=0.26)
+    F._grid("ground", lambda X_, Y_: 0.015 * np.sin(X_ * 0.4) * np.sin(Y_ * 0.33), -300, 300, -300, 300, 6.0, gm)
+    kw = dict(sun_az=250.0, sun_el=22.0)
+    shoot_extra(f"era{era}", [("game", dict(shot=(150.0, 76.0, 2.0, 36.0), az=200.0, target=(0.0, -12.0, 3.0))),
+                              ("near", dict(shot=(52.0, 45.0, 4.0, 16.0), az=205.0, target=(0.0, -6.0, 4.0), tilt_shift=False)),
+                              ("platform", dict(shot=(26.0, 30.0, 4.0, 2.0), az=245.0, target=(4.0, -24.0, 3.0), tilt_shift=False))], **kw)
+
+
+SCENES = {"era1935": lambda: era_station_scene("1935"), "era1965": lambda: era_station_scene("1965"), "era1995": lambda: era_station_scene("1995"),
+          "era1890": lambda: era_station_scene("1890"), "maglev45": maglev2045_scene, "renewal": renewal_scene, "pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene, "maglev": maglev_scene}
 
 
 def main():

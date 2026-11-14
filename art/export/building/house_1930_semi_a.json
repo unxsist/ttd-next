@@ -1,0 +1,111 @@
+{
+ "id": "house_1930_semi_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.47,
+   -7.47,
+   -0.24
+  ],
+  "max": [
+   7.47,
+   7.45,
+   10.7529
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -1.6625,
+   -4.3,
+   0.3
+  ],
+  "door_b": [
+   1.6625,
+   -4.3,
+   0.3
+  ],
+  "chimney_a": [
+   -0.4274,
+   -0.0095,
+   10.6475
+  ],
+  "chimney_b": [
+   -6.5877,
+   0.0137,
+   10.6207
+  ],
+  "chimney_c": [
+   6.2799,
+   0.0337,
+   10.7307
+  ]
+ },
+ "tris": 51192,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_ashlar_trim",
+  "m_paint",
+  "m_timber",
+  "glass_window",
+  "nosnow_interior",
+  "m_brass",
+  "m_matte",
+  "emit_room",
+  "m_roof_clay_plain",
+  "m_roof_clay",
+  "m_iron",
+  "m_paving",
+  "m_timber_bare",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 23,
+ "bytes": 45773204,
+ "problems": [],
+ "notes": "People living here: 8. Deco and Wire: a pair of semis under one hipped red tile roof, two-storey canted bays, pebbledash over a red brick ground floor, casements, a shared chimney stack; low brick front walls with gates and paths, concrete wheel strips of a drive, sheds, a washing line and a close-boarded fence in the back gardens. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "house_1930_semi_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 15.2,
+  "coverage": 0.451,
+  "area_m2": 2057.13,
+  "borrowed_faces": 15178,
+  "seconds": 12.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.44,
+   0.047,
+   0.168,
+   0.244
+  ]
+ },
+ "footprint_m": [
+  15.0,
+  15.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.3,
+ "height_m": 10.75,
+ "era": 1930,
+ "population": 8,
+ "floors": 2
+}

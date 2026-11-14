@@ -5,6 +5,7 @@
 //                                                           check a replay's hashes, or rewrite them
 //   wb_headless hash <map.wbmap>                            print the state hash of a freshly loaded map
 //   wb_headless towns <map.wbmap> [--to year] [--pace ticks-per-year] [--every years] [--save file]
+//                     [--advance [--service per-mille] [--then years]]
 //                                                           the county without the player: its towns
 //                                                           decade by decade (docs/core/api.md 17.5)
 #include <chrono>
@@ -147,6 +148,56 @@ int main(int argc, char** argv) {
             std::fflush(stdout);
         };
         report(0, 0);
+        if (flag(argc, argv, "--advance")) { // the start-year call (wb::advance_towns), as the county generator makes it
+            const auto a0 = std::chrono::steady_clock::now();
+            const char* service_opt = option(argc, argv, "--service");
+            wb::advance_towns(w, to, service_opt != nullptr ? std::atoi(service_opt) : -1);
+            std::printf("advance_towns to %d in %.2f s\n", to, std::chrono::duration<double>(std::chrono::steady_clock::now() - a0).count());
+            report(0, 0);
+            // What a big map costs: a copy of the map (the engine's snapshot makes one when the land
+            // changes), a save, and the towns' ticks for a few more years at the pace.
+            {
+                const auto c0 = std::chrono::steady_clock::now();
+                wb::Map copy = w.map;
+                const double ms = std::chrono::duration<double>(std::chrono::steady_clock::now() - c0).count() * 1000.0;
+                std::vector<wb::u8> save;
+                w.save_snapshot(save);
+                std::printf("map %dx%d: %u objects; a copy of the map %.1f ms; a save %zu bytes\n", w.map.width(), w.map.height(), copy.objects.live_count(), ms,
+                            save.size());
+            }
+            if (const char* then = option(argc, argv, "--then"); then != nullptr) {
+                const int until = w.cal.year + std::atoi(then);
+                auto t1 = std::chrono::steady_clock::now();
+                wb::u64 n = 0;
+                wb::u32 revisions = w.land_revision;
+                while (w.cal.year < until) {
+                    w.step();
+                    w.events.clear();
+                    ++n;
+                    if (w.cal.num == 0) {
+                        const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
+                        std::printf("  a year at the pace: %.2f microseconds a tick, %u land changes\n", sec * 1e6 / static_cast<double>(n), w.land_revision - revisions);
+                        report(sec, n);
+                        n = 0;
+                        revisions = w.land_revision;
+                        t1 = std::chrono::steady_clock::now();
+                    }
+                }
+            }
+            if (const char* out = option(argc, argv, "--save"); out != nullptr) {
+                std::string mt;
+                wb::map_save_text(w, mt);
+                if (!wb::write_file(out, mt.data(), mt.size())) return 1;
+            }
+#ifdef __linux__
+            std::string status;
+            if (wb::read_file("/proc/self/status", status)) {
+                const std::size_t at = status.find("VmHWM:");
+                if (at != std::string::npos) std::printf("peak memory: %s\n", status.substr(at + 6, status.find('\n', at) - at - 6).c_str());
+            }
+#endif
+            return 0;
+        }
         int next = (w.cal.year / every + 1) * every;
         auto t0 = std::chrono::steady_clock::now();
         wb::u64 stretch = 0;

@@ -489,6 +489,19 @@ struct World {
         std::vector<u64> heap;
         u32 generation = 0;
     } route;
+    // towns.cpp keeps each town's picture of its land here between steps while nothing changes
+    // (keyed by the revisions). Not state: a copy of the world starts without it.
+    struct TownsCache {
+        std::shared_ptr<void> p;
+        TownsCache() = default;
+        TownsCache(const TownsCache&) {}
+        TownsCache& operator=(const TownsCache&) {
+            p.reset();
+            return *this;
+        }
+        TownsCache(TownsCache&&) = default;
+        TownsCache& operator=(TownsCache&&) = default;
+    } towns_cache;
 
     // ---- lifecycle ----
     void init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u64 seed_in);
@@ -506,7 +519,8 @@ struct World {
 
     // ---- snapshots and hashing ----
     void save(Writer& w) const;                                   // the canonical state stream
-    void save_snapshot(std::vector<u8>& out) const;               // header + state
+    void save_snapshot(std::vector<u8>& out) const;               // header + state, compressed (wb/compress.h)
+    void save_snapshot_raw(std::vector<u8>& out) const;           // the same uncompressed
     bool load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, std::string* err);
     u64 hash() const;
 
@@ -529,5 +543,13 @@ i32 path_height_mm(const Map& map, const PathStep& step, i32 off);
 // What a town would have now without the player: the county's trend from its size when the
 // calendar first reached it (docs/core/api.md 17.5). Its target is this times its fortune.
 u32 town_trend_population(const World& w, const Town& t);
+
+// Start in any year (docs/core/api.md 17.6): the towns, their roads and buildings, run forward
+// from the calendar's year to 1 January of `to_year` by the rules of 17.5, without trains. Every
+// town is served at `service_per_mille` (-1: nobody serves them, so they follow the county's
+// curve; Madderbridge's 1,200 in 1905 becomes about 45,000 by 2050 on a 512 county). Sites still
+// going up at the end are finished. The tick count and the pace are what they were; the calendar
+// stands at to_year. Deterministic, and fast: 1905 to 2050 on a 512 county in seconds.
+void advance_towns(World& w, i32 to_year, i32 service_per_mille = -1);
 
 } // namespace wb

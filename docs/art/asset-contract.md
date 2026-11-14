@@ -915,3 +915,25 @@ exactly; frame bays share their corner columns the same way. The cranes' moving 
 (kind `rotor`, axis [0, 0, 1], `at` the slewing ring: z = 30 for 1960, the mast's foot for 1900); `hook` is given in
 its rest pose. Sites with work going on carry anchors `worker_*` and a `people` block naming the life artist's
 `person_labourer_a` (clip `work_shovel`): stand one at each anchor. The hoardings' posters are colour blocks, no words.
+
+## Stations of the eras (structures artist, 2026-11-14; `art/blender/railstruct/era_stations.py`, `maglev2045.py`)
+
+- **Station buildings** (`station_1935_deco_a` 3 x 2 tiles, `station_1965_a` 8 x 2) follow `station_building_a`: origin at
+  the footprint's centre on the terrain, platform side to -Y with floor and apron at z = 1.40 and the apron's coping at
+  y = -7.98 meeting the back of a platform module in the track tile (track 1's centre at y = -12), road side to +Y at z = 0.
+- **Island canopies** (`platform_canopy_1935_8m`, `platform_canopy_1965_8m`) follow `platform_canopy_8m`: origin on the
+  island's centre line on the terrain, 8 m along Y, standing on z = 1.40; their edges oversail the platform faces, at
+  4.70 m (1935) and 5.0 m (1965) above the terrain, with `track_openings` in the sidecar.
+- **Roof and shed bays** (`station_1995_roof_a` 64 m wide, `station_1890_shed_a` 32 m wide): origin at the bay's centre on
+  the terrain, 8 m along Y (lay them with Y along the tracks), spanning X across the tracks; `track_openings` keep the
+  columns outside the outer tracks.
+- **`station_2045_maglev_a`** supersedes `guideway_station_a` for The Quiet. Frame as the guideway: the line along Y,
+  x = 0 the axis, z = 0 the running surface, the plaza at z = -9.0, platforms at z = +1.0 (10 m up). Modular:
+  `station_2045_maglev_a` is a 16 m bay, `station_2045_maglev_entry_a` a 32 m entry module (stairs, escalators, lifts,
+  ticket hall), `station_2045_maglev_end_a` an 8 m end (origin on the joint with the last bay, +Y outward; turn it 180
+  degrees at the other end). A 12-car Swift set (334 m) wants about 19 bays plus the entry and two ends. Swift: body
+  |x| <= 1.85; platform nosing at 1.95, glass edge doors at 2.10 (a fixed pane and a door pair alternately, 2 m each:
+  the engine opens the pairs nearest the train's doors), nothing else of the station nearer than 2.05; the white piers
+  stand at x = +/-11.3 (bays) and +/-14.0 (entry), clear of the guideway's axial pylons. Sidecar block `station_kit`
+  (`module_m`, `role`, `floor_z`, `ground_z`, `platform_edge_x`, `edge_doors_x`, `roof_crown_z`).
+

@@ -7,6 +7,7 @@
 #include "api.cpp"
 #include "build.cpp"
 #include "command.cpp"
+#include "compress.cpp"
 #include "content.cpp"
 #include "economy.cpp"
 #include "map.cpp"

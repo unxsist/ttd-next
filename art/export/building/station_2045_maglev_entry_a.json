@@ -1,0 +1,156 @@
+{
+ "id": "station_2045_maglev_entry_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -16.0026,
+   -16.0627,
+   -10.2827
+  ],
+  "max": [
+   16.0019,
+   16.0622,
+   13.22
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "stair_foot_e": [
+   -10.45,
+   -14.3,
+   -9.0
+  ],
+  "escalator_foot_e": [
+   -12.25,
+   -13.0,
+   -9.0
+  ],
+  "lift_e": [
+   -10.575,
+   10.2,
+   -9.0
+  ],
+  "stair_foot_w": [
+   10.45,
+   -14.3,
+   -9.0
+  ],
+  "escalator_foot_w": [
+   12.25,
+   -13.0,
+   -9.0
+  ],
+  "lift_w": [
+   10.575,
+   10.2,
+   -9.0
+  ],
+  "hall_door_e": [
+   -5.8,
+   -6.6,
+   -9.0
+  ],
+  "hall_door_w": [
+   5.8,
+   -6.6,
+   -9.0
+  ],
+  "cafe": [
+   -5.8,
+   0.0,
+   -9.0
+  ]
+ },
+ "tris": 29886,
+ "materials": [
+  "m_timber_boards",
+  "glass_clear",
+  "m_solar",
+  "m_paint_timber",
+  "m_steel",
+  "m_stone_concrete_white",
+  "m_paving_2050",
+  "emit_led",
+  "emit_screen",
+  "foliage_weeds",
+  "emit_lamp"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 19485012,
+ "problems": [],
+ "notes": "The entry module, TWO bays long (32 m, y = -16 .. +16): as two station_2045_maglev_a, with the ways down outside each glass wall (a straight stair of three flights and an escalator from the plaza at y = -14 up to the platform at y = 5 .. 8, a glass lift at y = 9 .. 11.4), its piers standing out at x = +/-14 to leave the aisles free, and a glass ticket hall and cafe under the platforms. Frame: the line along Y, x = 0 the guideway's axis, z = 0 the RUNNING SURFACE; the plaza at z = -9.0, the platforms at z = +1.0 (10 m up). Exported with ground=False. Modular: bays of 16 m chain along Y; put station_2045_maglev_entry_a where the town is, station_2045_maglev_end_a at both ends (turned 180 degrees at the -Y end). Nothing of the station stands nearer the axis than 1.95 m (the platform nosing, z 0.68 .. 1.0) or 2.05 m below it. Slot glass_clear is see-through glass. Vertex colour RGB multiplies base colour; alpha is sway on foliage only. No text anywhere.",
+ "wmask": {
+  "file": "station_2045_maglev_entry_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 6.1,
+  "coverage": 0.397,
+  "area_m2": 11229.92,
+  "borrowed_faces": 10084,
+  "seconds": 80.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.253,
+   0.031,
+   0.143,
+   0.282
+  ]
+ },
+ "era": 2045,
+ "age": 0.25,
+ "damp": 0.35,
+ "station_kit": {
+  "module_m": 32.0,
+  "floor_z": 1.0,
+  "ground_z": -9.0,
+  "running_height_m": 9.0,
+  "platform_edge_x": 1.95,
+  "edge_doors_x": 2.1,
+  "platform_back_x": 9.0,
+  "roof_crown_z": 13.0,
+  "width_m": 32.0,
+  "train": "Swift (maglev_2045_*), body |x| <= 1.85, 3.6 m tall",
+  "guideway": "not in the mesh: lay the 2045 guideway through it",
+  "role": "entry"
+ },
+ "track_openings": [
+  {
+   "min": [
+    -2.0700000000000003,
+    -100.0,
+    1.01
+   ],
+   "max": [
+    2.0700000000000003,
+    100.0,
+    4.6
+   ]
+  },
+  {
+   "min": [
+    -1.945,
+    -100.0,
+    -2.0
+   ],
+   "max": [
+    1.945,
+    100.0,
+    1.01
+   ]
+  }
+ ]
+}

@@ -11,6 +11,8 @@ Algorithms implemented here from their published descriptions (no code copied):
 
 - **xoshiro256\*\*** and **splitmix64** (David Blackman, Sebastiano Vigna; public domain): the
   simulation's random number generator, `core/include/wb/rng.h`.
+- **LZ77** (Ziv and Lempel, 1977) with a hash chain of earlier positions: save compression,
+  `core/src/compress.cpp`.
 - **Monotone cubic interpolation** after Fritsch and Carlson (1980): the smooth terrain,
   `core/src/present_terrain.cpp`.
 

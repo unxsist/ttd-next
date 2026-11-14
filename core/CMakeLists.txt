@@ -49,6 +49,17 @@ target_compile_definitions(wb_tests_unity PRIVATE
   WB_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests"
   WB_CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content")
 add_test(NAME wb_tests_unity COMMAND wb_tests_unity)
+# The towns' kept pictures of their land (core/src/towns.cpp) checked against fresh ones at every
+# look, while the county runs forward and a city is served for a year.
+add_library(wb_core_verify STATIC src/wb_core_unity.cpp)
+target_include_directories(wb_core_verify PUBLIC include PRIVATE src)
+target_compile_options(wb_core_verify PRIVATE ${WB_WARNINGS} ${WB_LIB_FLAGS})
+target_compile_definitions(wb_core_verify PRIVATE WB_TOWNS_VERIFY)
+add_executable(wb_towns_verify tools/towns_verify.cpp)
+target_link_libraries(wb_towns_verify PRIVATE wb_core_verify Threads::Threads)
+target_compile_options(wb_towns_verify PRIVATE ${WB_WARNINGS})
+add_test(NAME towns_keep_true_pictures
+  COMMAND wb_towns_verify ${CMAKE_CURRENT_SOURCE_DIR}/../content/maps/marlvale.wbmap ${CMAKE_CURRENT_SOURCE_DIR}/../content)
 add_test(NAME wb_source_checks
   COMMAND ${CMAKE_COMMAND} -DCORE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_sources.cmake)
 

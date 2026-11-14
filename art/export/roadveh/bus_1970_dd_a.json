@@ -1,0 +1,326 @@
+{
+ "id": "bus_1970_dd_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 9.724,
+ "bounds": {
+  "min": [
+   -1.5258,
+   -4.85,
+   0.26
+  ],
+  "max": [
+   1.5258,
+   4.8738,
+   4.38
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_heavy_1960_a",
+   "kind": "wheel",
+   "at": [
+    1.01,
+    -2.45,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "right",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_heavy_1960_a",
+   "kind": "wheel",
+   "at": [
+    -1.01,
+    -2.45,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "left",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    0.93,
+    2.6,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    -0.93,
+    2.6,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_head_l": [
+   -0.95,
+   -4.78,
+   0.72
+  ],
+  "light_head_r": [
+   0.95,
+   -4.78,
+   0.72
+  ],
+  "light_tail_l": [
+   -1.09,
+   4.78,
+   1.1
+  ],
+  "light_tail_r": [
+   1.09,
+   4.78,
+   1.1
+  ],
+  "light_brake_l": [
+   -1.09,
+   4.78,
+   1.02
+  ],
+  "light_brake_r": [
+   1.09,
+   4.78,
+   1.02
+  ],
+  "indicator_fl": [
+   -1.11,
+   -4.78,
+   0.9
+  ],
+  "indicator_fr": [
+   1.11,
+   -4.78,
+   0.9
+  ],
+  "indicator_rl": [
+   -1.09,
+   4.78,
+   1.28
+  ],
+  "indicator_rr": [
+   1.09,
+   4.78,
+   1.28
+  ],
+  "exhaust": [
+   -1.0,
+   4.89,
+   0.3
+  ],
+  "door_front": [
+   1.25,
+   -4.07,
+   0.4
+  ],
+  "door_centre": [
+   1.25,
+   0.72,
+   0.4
+  ],
+  "driver": [
+   -0.7,
+   -4.2,
+   2.0
+  ]
+ },
+ "tris": 15160,
+ "materials": [
+  "m_bus_paint",
+  "nosnow_black",
+  "m_bus_relief",
+  "glass_car",
+  "nosnow_black_rubber",
+  "nosnow_lens_dark",
+  "m_car_trim",
+  "emit_head",
+  "m_chrome",
+  "emit_indicator",
+  "emit_tail",
+  "nosnow_steel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1022944,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
+ "wmask": {
+  "file": "bus_1970_dd_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 65.9,
+  "coverage": 0.71,
+  "area_m2": 171.55,
+  "borrowed_faces": 0,
+  "seconds": 5.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.187,
+   0.055,
+   0.386,
+   0.688
+  ]
+ },
+ "width": 3.052,
+ "height": 4.38,
+ "wheelbase": 5.050000000000001,
+ "front_axle_y": -2.45,
+ "track": 2.02,
+ "track_rear": 1.86,
+ "era": 1968,
+ "seats": 74,
+ "max_speed_kmh": 75,
+ "paint_slot": "m_bus_paint",
+ "tris_all_parts_drawn": 22616,
+ "age": 0.6,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_heavy_1960_a",
+  "wheel_heavy_1960_dual_a"
+ ],
+ "material_params": {
+  "m_bus_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_bus_relief": {
+   "base_color_linear": [
+    0.7011,
+    0.6172,
+    0.402
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "m_car_trim": {
+   "base_color_linear": [
+    0.0116,
+    0.0123,
+    0.013
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_chrome": {
+   "base_color_linear": [
+    0.6172,
+    0.6308,
+    0.6584
+   ],
+   "roughness": 0.16,
+   "metallic": 1.0
+  },
+  "emit_indicator": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.013
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  }
+ }
+}

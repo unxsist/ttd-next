@@ -433,7 +433,11 @@ Hollowbrook, has unlimited money.
 ## 12. Saving, hashing, replays
 
 - `save_state(bytes)` / `load_state(bytes, size, &err)`: a versioned binary snapshot of the whole
-  running game. Loading and continuing is identical to never having stopped.
+  running game. Loading and continuing is identical to never having stopped. A save is compressed
+  (`wb/compress.h`: our own LZ77, the same bytes on every machine, with the raw size and a hash of
+  the raw bytes in its header, so a damaged save is refused). `World::save_snapshot_raw` gives the
+  uncompressed bytes; `load_state` takes either. A 4 km county in 2050: 8.2 MB raw, 2.0 MB saved;
+  an 8 km map with 315,000 objects: 31.6 MB raw, 2.5 MB saved in about 0.2 s.
 - `state_hash()`: 64 bits over the whole state. Two machines that applied the same commands on
   the same ticks have the same hash; compare it every few seconds to catch divergence.
 - Replays (`wb/replay.h`): a starting map plus the command log reproduces a game exactly.
@@ -1141,11 +1145,14 @@ Each roster entry may say (`content/vehicles.wbveh`):
 
 The steam stock now leaves the shops between 1935 and 1945.
 
-**Stand-ins** for the later eras, until the art exists (each borrows a steam-era look via `asset`):
-`loco_diesel_a` (1950 to 2005), `loco_electric_a` (1925 to 1995, needs wires),
-`coach_steel_a` and `coach_steel_brake_a` (1930 to 1995), `coach_modern_a` (1965 on),
-`hst_power_a` with `hst_coach_a` (1976 on, high-speed track), `maglev_car_a` (2015 on, the
-guideway; it already has its own model).
+**Stand-ins** for the later eras under the era bible's ids and years (7.2 to 7.6), until the art
+exists (each borrows an existing look via `asset`): `loco_stream_1937_a` (Hobby class) with
+`tender_stream_1937_a` (1937 to 1955), `loco_diesel_1960_a` (Raven, 1958 to 2005),
+`loco_electric_1966_a` (Heron, 1966 to 2010, needs wires), `coach_1935_a` (1935 to 1975),
+`coach_1970_a` (1966 to 2025), `emu_1970_a` (four-car unit, one car a vehicle, 1970 to 2010, needs
+wires), `hst_1995_a_power` and `hst_1995_a_power_rear` with `hst_1995_a_trailer` (Peregrine, 1995
+to 2045, high-speed track), `maglev_car_a` (the first maglev, the 2050 film's cars, 2008 to 2044)
+and `maglev_2045_lead_a` with `maglev_2045_mid_a` (Swift, 2045 on, the guideway).
 
 - **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
 - **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).
@@ -1203,8 +1210,11 @@ squares and yards stay ground. The engine derives lights, kerbs, verges and traf
 surface, year and the town's size.
 
 - **Level crossings**: a road tile may carry one straight track piece at right angles to a straight
-  road (east-west track over a road with edges S+N, or north-south over E+W). Any other track on a
-  road tile is refused (`Err::TrackInTheWay`), and so is a building.
+  road (east-west track over a road with edges S+N, or north-south over E+W), on flat ground at the
+  ground's level (`level_crossing_ok`). Any other track on a road tile is refused
+  (`Err::TrackInTheWay`; on a bank or a slope `Err::NeedsFlatLand`), and so is a building.
+  `tool::drag_track` bends a drag across a road so that its straight run crosses square (the
+  three-run shape nearest the dogleg asked for); `tool::lay_route` follows the same rules.
 - **Map making**: `cmd::set_road(x, y, class, edges, surface)` (class 0 removes), free when a map is
   made; map line `road x y class edges surface`, after the ground and before the towns.
 - **A town's plan** (from the county generator): `cmd::plan_road(town, x, y, class, edges,
@@ -1215,6 +1225,88 @@ surface, year and the town's size.
   `Town::plan_roads`, `plan_blocks`, `plan_reserves`; 17.5 opens and fills them.
 - **Buildings on a foundation**: a footprint may stand on land up to 2 m out of level
   (`balance::kFoundationMax`); the engine draws the foundation from the corners under it.
+
+### 17.5 Towns through the decades (`core/src/towns.cpp`)
+
+The era bible (`docs/art/eras.md` 6) in rules. Everything runs on **calendar** time, so a game
+played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, no councils.
+
+- **Where a town is heading**: the county's curve, Madderbridge without the player: 1,200 in 1905,
+  3,000 in 1935, 8,000 in 1965, 18,000 in 1995, 45,000 in 2050 (then a per cent a year). Each town
+  follows it from its own size when the calendar first reached it (`town_trend_population`).
+  `Town::fortune` (per mille) follows its service over a couple of years: 1000 unserved, up to 3000
+  served well, so a well-served market town passes 100,000. `Town::target` = trend x fortune.
+- **Each calendar month** a town works out how many buildings to start (to close the gap to its
+  target), how many old ones to renew (about one in a hundred a year, two and a half with the best
+  service) and, above 125 % of its target, how many to give up; it opens the roads of its plan whose
+  population it has reached, and paves its roads.
+- **What it builds**: the content's buildings with a `class` (height class H1 to H6), `plot` and
+  `years` (`content/objects.wbreg`; the bible's ids, drawn as stand-ins until the art exists). The
+  tallest class a tile may build is the bible's 6.2 table: within 6 tiles of a good station (its
+  passengers rated 60 % or more) H5, H6 in towns above 50,000; within 12, H5; within 25 of any
+  served station, H4; in a town above 10,000, H3; else H2. Towns under 2,000 stop at H3, under 5,000
+  at H4, and the edge of town at H2. Shops and offices (`plot centre`) stand in the centre and the
+  station quarter; `plot station_quarter` only there.
+- **Land pressure**: a town whose growth finds no plot comes under pressure (`Town::pressure`): it
+  builds a class taller (H3, H4 above 10,000) anywhere, densifies before it sprawls, and reaches
+  further out (`Town::spread`, up to 30 tiles). On a 2 km county a town stops when its land is full.
+- **Steps**: *grow* on open land by a road, nearest the centre first (on from where it last built,
+  from the centre again each January); *densify* (replace buildings 25 years old or more with taller
+  ones, at least a quarter more people); *renew* (a type no longer built, 50 years old, by the
+  era's); *decline* (a building above what its place now allows, given up or replaced smaller).
+  The plan's station quarter is held for buildings of class 4 and up (yards and sidings until
+  then), and its plots come first when their time comes.
+  Survivors (`keep`: church, inn, school), the conservation core (3 tiles round the centre) and
+  about one building in six (keyed) are never replaced, so every era leaves streets behind.
+- **Building sites** (`Town::sites`, `Site`): every new building goes up in stages the engine
+  draws from the asset contract's renewal kit: `kSiteScaffold` (the old buildings stand, fenced and
+  scaffolded), `kSiteDemolish` (they come down: rubble, dust), `kSiteCleared` (mud, puddles,
+  foundations), `kSiteFrame` (crane, frame rising to the new building's height), then the building.
+  A stage's start and end ticks are `stage_from` and `stage_to`; durations are calendar days (a
+  cottage about a month in all, a tower a season). A site's tiles are blocked from the start.
+  Events `SiteStarted` (town, site id, type, buildings it replaces) and `HouseBuilt`.
+- **Roads**: plan roads open at their population, or in plan order when the town has no room;
+  a building in their way is cleared first (not a survivor). Without a plan the town lays streets
+  (`RoadOpened`): from a dead end or a side of a street onto open land with room for buildings, a
+  monthly budget of them; the two tiles beyond a dead end are kept open. Surfaces follow the era
+  from the centre out (`available road_cobbles/road_tarmac/road_markings`): lanes in town setted
+  by 1880, main roads tarred from 1920, every town road by 1950, markings on main roads from 1950;
+  country roads ten years behind, once a year.
+- **Houses** carry the year they were built (`House::built`); a map's own buildings get a keyed
+  year their type was built in, before the map's year.
+- `wb_headless towns <map> [--to year] [--pace ticks] [--every years]` runs a county without the
+  player and prints its towns decade by decade (people, trend, buildings by class and by era, sites,
+  road surfaces, tick time).
+
+A town keeps its picture of its land between steps and patches it with its own changes (a new
+site, buildings coming down, a building finished); changes elsewhere make only the pictures over
+them stale, and a command's change all of them. The core built with `WB_TOWNS_VERIFY` checks every
+kept picture against a fresh one (ctest `towns_keep_true_pictures`).
+
+Measured (the 1905 county without a player, Saga pace): on a 512 county Madderbridge 41,318 in
+2040 (trend 41,534), Long Lingholt 13,406, Elmby 12,087; about 20 to 30 microseconds a tick for the
+towns with a city of 40,000. On the 256 county Madderbridge stops out of room at 37,100 in 2050.
+
+### 17.6 Start in any year
+
+`wb::advance_towns(World&, i32 to_year, i32 service_per_mille = -1)` runs the towns, their roads and
+buildings forward from the calendar's year to 1 January of `to_year` by the rules of 17.5, without
+trains, on a fast calendar (two ticks a day). `service_per_mille` -1: nobody serves them, so they
+follow the county's curve. Each place's station ground (the middle of its plan's station-quarter
+reserve) counts as a station served well while it runs, so the point blocks and towers rise round
+it as the bible's 6.2 table has them, and the player's first station there finds them about it.
+Sites still going up at the end are finished; the tick count and the pace are what they were; the
+calendar stands at `to_year`. Deterministic.
+
+Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge 8,270 people in
+1965 (5 point blocks, H5), 18,642 in 1995 (6), 46,616 in 2050 (8); the tallest class is H5: H6 needs
+a town above 50,000, which the default curve does not reach (a well-served player's city does).
+1905 to 2050 takes 2.6 s.
+
+The county generator writes the 1905 county with its plans, calls `advance_towns` for a later
+start, and writes the map. A town's building keeps its year in the map file (`object ... variant
+built [town#]`, docs/core/formats.md), and its town when that is not the nearest within
+`kTownReachTiles` (64).
 
 ## 18. Not there yet
 

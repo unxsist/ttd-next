@@ -7,7 +7,11 @@ blanks, `"double quotes"` round text with spaces, `#` starts a comment.
 
 ```
 object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge | edge_y] [water] [asset <id>]
+       [population <n>] [accept <passenger points> <mail points>] [accepts <cargo> <points>]
+       [class <1..6>] [plot housing|centre|industry|station_quarter] [years <first> <last>] [keep]
 ```
+
+`class`, `plot`, `years` and `keep` say what towns build through the decades (docs/core/api.md 17.5).
 
 Explained at the top of the file itself. Category is `building`, `nature`, `prop`, `life` or
 `structure`. The order of the lines is the type index the simulation uses; snapshots store the
@@ -101,13 +105,17 @@ plan road <town#> x y <class> <edges> <opens at population>   # the town's plan,
 plan block <town#> x0 y0 x1 y1 housing|centre|industry|station_quarter|park
 plan reserve <town#> x0 y0 x1 y1 ring_road|growth|station_quarter
 industry <type id> x y                           # its footprint's south-west tile; after the towns
-object <id> <x mm> <y mm> <rotation> <variant>   # rotation: quarter turns 0..3, or q+f (see below)
+object <id> <x mm> <y mm> <rotation> <variant> [<built> [<town#>]]   # rotation: quarter turns 0..3, or q+f (see below)
 backdrop <cell mm> <origin x mm> <origin y mm> <width> <height>
 r 52 55 61 ...                  # heights in decimetres, north row first
 backdropcover
 r gggcccfff...                  # ground codes (w = water)
 end
 ```
+
+A town's building may carry the year it was built and, when its town is not the nearest within
+64 tiles (a town that has spread), that town's number (docs/core/api.md 17.6). Without a year, a
+map's own buildings get a keyed year their type was built in.
 
 An object's rotation is a number of quarter turns counter-clockwise (0 = the front faces
 south; for a hedge, fence or wall, 0 = it runs east-west). An object without a footprint may

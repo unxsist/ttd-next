@@ -57,7 +57,7 @@
  ],
  "vertex_color": true,
  "textures": 32,
- "bytes": 48109928,
+ "bytes": 48109736,
  "problems": [],
  "notes": "People living here: 12 (five flats over the shops). Corner building on 2 x 1 tiles for a street corner with the side street to the WEST (-X): a fair-faced concrete ground floor with a cafe on the corner (its tables on the pavement on both streets) and a grocer beside it (crates on a trestle), awnings out, projecting signs with pictograms only, two floors of buff brick, a set-back top floor in larch behind a roof terrace with planters, a parasol and washing, solar and heat pumps on top. The pavement terraces are inside the footprint. Anchors: door (the flats), door_b (the cafe). Front to the street (-Y), origin at the middle of the footprint on the ground. Era 2050, fifteen years old. Vertex colour RGB is the tint and must multiply base colour. The plants on it are the flora area's real plants joined into this mesh on their own foliage_ slots (leaves are opaque geometry; vertex alpha there is sway).",
  "wmask": {
@@ -69,7 +69,7 @@
   "coverage": 0.574,
   "area_m2": 3282.64,
   "borrowed_faces": 20350,
-  "seconds": 315.5,
+  "seconds": 27.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -83,7 +83,7 @@
   },
   "mean": [
    0.497,
-   0.024,
+   0.023,
    0.17,
    0.171
   ]

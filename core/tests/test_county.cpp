@@ -232,8 +232,8 @@ WB_TEST(the_decades_county_has_room_for_a_city) {
 }
 
 // The same county a hundred and forty-five years on: content/maps/marlvale_2050.wbmap, from the
-// same seed with --era 2050 (docs/core/county.md, "2050"). The land and the river of 1905 to the
-// corner; the market town four times the size, built with the houses of 2050; no track.
+// same seed with --year 2050 (docs/core/county.md, "Any start year"): the 1905 county with its
+// plans, its towns run forward by the core. The land and the river of 1905 to the corner; no track.
 // (That the file and its guideway are exactly what the seed gives is `county_2050_matches_its_seed`.)
 WB_TEST(the_county_of_2050_is_the_same_land) {
     World then;
@@ -276,23 +276,21 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
         people_now = std::max<int>(people_now, now.towns.at(i).population);
     }
     WB_EXPECT(people_then > 1050 && people_then < 1400);
-    WB_EXPECT(people_now > 4800 && people_now < 6600); // asked for: about 6,000; the level ground carries a little over 5,000
-    // The houses of 2050 are there, each kind; the old church and the old bridge still stand.
-    int flats = 0, terraces = 0, corner_houses = 0, halls = 0, infill = 0, churches = 0, bridge = 0, figures = 0;
+    // The county's towns ran from 1905 to 2050 by the core's rules (advance_towns): on the 2 km
+    // county Madderbridge fills its land at about 10,000. Their buildings are of every era, the
+    // later ones taller; the old church and the old bridge still stand.
+    WB_EXPECT(people_now > 8000);
+    int taller = 0, later = 0, churches = 0, bridge = 0, figures = 0;
     for (u32 i = 0; i < now.map.objects.slot_count(); ++i) {
         if (!now.map.objects.alive_at(i)) continue;
-        const std::string& id = now.content->objects[now.map.objects.at(i).type].id;
-        flats += id == "building_2050_apartments_a" ? 1 : 0;
-        terraces += id == "building_2050_terrace_a" ? 1 : 0;
-        corner_houses += id == "building_2050_corner_a" ? 1 : 0;
-        halls += id == "building_2050_market_a" ? 1 : 0;
-        infill += id == "building_2050_infill_a" ? 1 : 0;
-        churches += id == "church_a" ? 1 : 0;
-        bridge += id == "bridge_road_stone_a" ? 1 : 0;
-        figures += id.rfind("person_", 0) == 0 ? 1 : 0;
+        const ObjectType& ot = now.content->objects[now.map.objects.at(i).type];
+        taller += ot.height_class >= 3 ? 1 : 0;
+        later += ot.year_from >= 1950 ? 1 : 0;
+        churches += ot.id == "church_a" ? 1 : 0;
+        bridge += ot.id == "bridge_road_stone_a" ? 1 : 0;
+        figures += ot.id.rfind("person_", 0) == 0 ? 1 : 0;
     }
-    WB_EXPECT(flats > 60 && terraces > 100 && corner_houses > 8 && infill > 40);
-    WB_EXPECT_EQ(halls, 1);
+    WB_EXPECT(taller > 200 && later > 200);
     WB_EXPECT(churches == 3 && bridge == 1);
     WB_EXPECT(figures > 1500); // about three times the people about in 1905
     // Its roads are tarmac now, the main roads marked.
@@ -316,4 +314,54 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
         if (a.at[k] != nullptr && b.at[k] != nullptr) WB_EXPECT(a.at[k]->x == b.at[k]->x && a.at[k]->y == b.at[k]->y && a.at[k]->name == b.at[k]->name);
     }
     WB_EXPECT(now.map.objects.live_count() > 20000 && now.map.objects.live_count() < 64000);
+}
+
+// Start in any year (docs/core/api.md 17.6): the county's towns run forward without trains,
+// the same every time, and the map file keeps what they became.
+WB_TEST(the_county_advances_to_a_start_year) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World a;
+    World b;
+    std::string err;
+    WB_EXPECT(map_load_text(a, content, text, &err) && map_load_text(b, content, text, &err));
+    const u32 before = a.towns.at(0).population;
+    const i32 year = a.cal.year;
+    advance_towns(a, year + 20);
+    advance_towns(b, year + 20);
+    std::printf("  advanced: %s %u -> %u people in 20 years\n", a.towns.at(0).name.c_str(), before, a.towns.at(0).population);
+    WB_EXPECT_EQ(a.cal.year, year + 20);
+    WB_EXPECT_EQ(a.cal.num, 0);
+    WB_EXPECT_EQ(a.tick, 0);
+    WB_EXPECT(a.hash() == b.hash());
+    // Along the county's curve: Madderbridge's 1,200 of 1905 is about 2,400 in 1925.
+    WB_EXPECT(a.towns.at(0).population > before * 3 / 2 && a.towns.at(0).population < before * 5 / 2);
+    bool newer = false;
+    for (u32 s = 0; s < a.towns.slot_count(); ++s) {
+        if (!a.towns.alive_at(s)) continue;
+        WB_EXPECT(a.towns.at(s).sites.empty()); // nothing is left half built
+        for (const House& h : a.towns.at(s).houses) newer = newer || h.built > year;
+    }
+    WB_EXPECT(newer);
+    // The map file keeps every town's buildings, their years and their people.
+    std::string saved;
+    map_save_text(a, saved);
+    World c;
+    WB_EXPECT(map_load_text(c, content, saved, &err));
+    for (u32 s = 0; s < a.towns.slot_count(); ++s) {
+        if (!a.towns.alive_at(s)) continue;
+        WB_EXPECT_EQ(c.towns.at(s).population, a.towns.at(s).population);
+        WB_EXPECT_EQ(c.towns.at(s).houses.size(), a.towns.at(s).houses.size());
+        std::vector<i16> ya;
+        std::vector<i16> yc;
+        for (const House& h : a.towns.at(s).houses) ya.push_back(h.built);
+        for (const House& h : c.towns.at(s).houses) yc.push_back(h.built);
+        std::sort(ya.begin(), ya.end());
+        std::sort(yc.begin(), yc.end());
+        WB_EXPECT(ya == yc); // (the objects are numbered afresh when the map loads)
+    }
 }

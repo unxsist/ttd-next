@@ -1,0 +1,407 @@
+{
+ "id": "tender_stream_1937_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 8.6,
+ "bounds": {
+  "min": [
+   -1.4,
+   -4.46,
+   0.163
+  ],
+  "max": [
+   1.4,
+   4.27,
+   4.01
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "coach_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -2.25,
+    0
+   ],
+   "wheelbase": 2.4,
+   "parts": [
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.2,
+      0.525
+     ],
+     "radius": 0.525
+    },
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.2,
+      0.525
+     ],
+     "radius": 0.525
+    }
+   ]
+  },
+  {
+   "mesh": "coach_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    2.25,
+    0
+   ],
+   "wheelbase": 2.4,
+   "parts": [
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.2,
+      0.525
+     ],
+     "radius": 0.525
+    },
+    {
+     "mesh": "coach_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.2,
+      0.525
+     ],
+     "radius": 0.525
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -4.3,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   4.3,
+   1.05
+  ],
+  "coal": [
+   0.0,
+   -1.5,
+   3.76
+  ],
+  "light_tail": [
+   0.75,
+   3.93,
+   1.55
+  ],
+  "water_filler": [
+   0.0,
+   1.8,
+   3.81
+  ]
+ },
+ "tris": 26744,
+ "materials": [
+  "m_paint_green",
+  "nosnow_steel",
+  "m_paint_deco_cream",
+  "m_paint_black_matt",
+  "m_paint_black",
+  "m_coal",
+  "m_coal_bright",
+  "nosnow_black",
+  "emit_tail",
+  "nosnow_black_rubber"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 3742848,
+ "problems": [],
+ "notes": "Hobby class streamlined tender (1937): casing to match the engine, coal open at the top, water filler at the rear. Its two bogies are the company's bogie (coach_a_bogie and coach_a_wheelset, exported with coach_a): shared part meshes. emit_tail: the tail lamp on the rear beam (dark unless the engine lights it).  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 8.6,
+ "tris_all_parts_drawn": 71736,
+ "material_params": {
+  "m_paint_green": {
+   "base_color_linear": [
+    0.0056,
+    0.0423,
+    0.0176
+   ],
+   "roughness": 0.27,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_paint_deco_cream": {
+   "base_color_linear": [
+    0.7305,
+    0.6308,
+    0.402
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_paint_black_matt": {
+   "base_color_linear": [
+    0.011,
+    0.0103,
+    0.0097
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "m_paint_black": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.42,
+   "metallic": 0.0
+  },
+  "m_coal": {
+   "base_color_linear": [
+    0.007,
+    0.007,
+    0.008
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_coal_bright": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.016
+   ],
+   "roughness": 0.21,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -3.45,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -1.05,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 1.05,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 3.45,
+   "radius": 0.525,
+   "on": "coach_a_bogie",
+   "mesh": "coach_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -2.25,
+   "mesh": "coach_a_bogie",
+   "wheelbase": 2.4
+  },
+  {
+   "y": 2.25,
+   "mesh": "coach_a_bogie",
+   "wheelbase": 2.4
+  }
+ ],
+ "rigid_span": 4.5,
+ "era": 1937,
+ "years_on_sale": [
+  1937,
+  1955
+ ],
+ "class_name": "Hobby",
+ "traction": "steam",
+ "shared_part_meshes": [
+  "coach_a_bogie",
+  "coach_a_wheelset"
+ ],
+ "age": 0.4,
+ "surfaces": {
+  "m_paint_green": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_deco_cream": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black_matt": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.6,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_coal_bright": {
+   "texture": "coal",
+   "library": "world",
+   "covers_m": [
+    1.3505,
+    1.3505
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.2,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "tender_stream_1937_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 124.2,
+  "coverage": 0.741,
+  "area_m2": 201.5,
+  "borrowed_faces": 0,
+  "seconds": 20.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.254,
+   0.061,
+   0.137,
+   0.402
+  ]
+ }
+}

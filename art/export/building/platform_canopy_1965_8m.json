@@ -1,0 +1,95 @@
+{
+ "id": "platform_canopy_1965_8m",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.52,
+   -4.0,
+   1.3777
+  ],
+  "max": [
+   3.52,
+   4.0,
+   5.3
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "column_a": [
+   0.0,
+   0.0,
+   1.4
+  ]
+ },
+ "tris": 572,
+ "materials": [
+  "m_stone_concrete",
+  "m_steel",
+  "m_paint_timber",
+  "emit_lamp",
+  "m_timber_boards"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 10612836,
+ "problems": [],
+ "notes": "Butterfly canopy on a V of concrete legs, 7 m wide: its edges are its high points, 5.0 m above the terrain, clear of the trains; sodium lamps under it. Island module like platform_canopy_8m: origin on the island's centre line (the tile edge between two tracks 8 m apart) on the terrain, 8 m along Y, standing on the platform top at z = 1.40; chains along Y. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text anywhere: the clock has marks and hands, no numerals; boards and posters are colour blocks.",
+ "wmask": {
+  "file": "platform_canopy_1965_8m_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 57.6,
+  "coverage": 0.555,
+  "area_m2": 175.62,
+  "borrowed_faces": 0,
+  "seconds": 3.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.162,
+   0.035,
+   0.062,
+   0.428
+  ]
+ },
+ "era": 1965,
+ "age": 0.5,
+ "track_openings": [
+  {
+   "min": [
+    -5.5,
+    -100.0,
+    -1.0
+   ],
+   "max": [
+    -2.45,
+    100.0,
+    4.6
+   ]
+  },
+  {
+   "min": [
+    2.45,
+    -100.0,
+    -1.0
+   ],
+   "max": [
+    5.5,
+    100.0,
+    4.6
+   ]
+  }
+ ]
+}

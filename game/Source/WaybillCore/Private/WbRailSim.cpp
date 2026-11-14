@@ -400,6 +400,8 @@ wb::Command FWbRailSim::DragRemove(const wb::Map& Map, wb::tool::Node From, wb::
 	return wb::tool::drag_remove(Map, From, To, Options);
 }
 
+wb::Command FWbRailSim::RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const { return wb::tool::rail_along(Map, From, To, Kind); }   // rail (the decades)
+
 wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station) const
 {
 	return wb::tool::platform(Map, X, Y, Axis, Length, Station);

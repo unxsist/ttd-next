@@ -101,6 +101,8 @@ public:
 	wb::tool::Node NearestNode(int XMm, int YMm) const;
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
+	/** rail (the decades): the track along a drag's route converted to a kind (wb::tool::rail_along, api.md 17.3). */
+	wb::Command RailAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, wb::u8 Kind) const;
 	wb::Command Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station = wb::kNoId) const;
 	wb::Command Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const;
 	wb::Command LayTrack(const std::vector<wb::TrackItem>& Items) const;

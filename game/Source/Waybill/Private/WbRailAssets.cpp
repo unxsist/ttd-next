@@ -118,6 +118,11 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 	if (const TWeakObjectPtr<UStaticMesh>* Found = Cache.Find(Id); Found && Found->IsValid()) { return Found->Get(); }
 	if (Missing.Contains(Id)) { return nullptr; }
 	const FString Name = Id.ToString();
+	// rail (the decades): a plain box (1 m each way) for stand-ins drawn through the chunks until their art exists.
+	if (Name == TEXT("stand_in_box"))
+	{
+		if (UStaticMesh* Box = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))) { Cache.Add(Id, Box); return Box; }
+	}
 	// The game's own import (Tools/Editor/import_assets.py), through its manifest: the asset masters, which
 	// weather (docs/art/weathering.md) and, for track parts, bend (M_AssetBend).
 	if (FWbAssets::Get().Find(Id))

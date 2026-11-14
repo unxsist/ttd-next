@@ -1,0 +1,277 @@
+#include "WbRenewal.h"
+#include "WbAssets.h"
+#include "WbCommon.h"
+#include "WbObjects.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Actor.h"
+#include "Misc/FileHelper.h"
+
+namespace
+{
+	enum EStage : int32 { Fenced = 0, Demolished = 1, Cleared = 2, Footings = 3, Rising = 4, Finishing = 6, Done = 7 };
+	constexpr double Storey = 3.2;
+}
+
+void FWbRenewal::Init(AActor* InOwner)
+{
+	Owner = InOwner;
+	StageSeconds = FMath::Max(double(FWbTune::Get().F(TEXT("renewal.stage_s"), 8.0f)), 0.5);
+}
+
+void FWbRenewal::LoadScript(const FString& Path)
+{
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path)) { UE_LOG(LogWb, Warning, TEXT("LogWb: renewal: script %s not found"), *Path); return; }
+	for (const FString& Raw : Lines)
+	{
+		const FString Line = Raw.TrimStartAndEnd();
+		if (Line.IsEmpty() || Line.StartsWith(TEXT("#"))) { continue; }
+		TArray<FString> T;
+		Line.ParseIntoArrayWS(T);
+		if (T.Num() < 8 || T[1] != TEXT("renew")) { UE_LOG(LogWb, Warning, TEXT("LogWb: renewal: not understood: %s"), *Line); continue; }
+		FScripted S;
+		S.At = FCString::Atod(*T[0]);
+		S.Site.Centre = FVector2D(FCString::Atod(*T[2]), FCString::Atod(*T[3]));
+		S.Site.Old = T[4] == TEXT("-") ? NAME_None : FName(*T[4]);
+		S.Site.New = FName(*T[5]);
+		S.Site.TilesX = FMath::Max(1, FCString::Atoi(*T[6]));
+		S.Site.TilesY = FMath::Max(1, FCString::Atoi(*T[7]));
+		S.Site.Bearing = T.Num() > 8 ? FCString::Atod(*T[8]) : 180.0;
+		Script.Add(S);
+	}
+	Script.Sort([](const FScripted& A, const FScripted& B) { return A.At < B.At; });
+	UE_LOG(LogWb, Display, TEXT("LogWb: renewal: script %s: %d renewals, a stage every %.0f s"), *Path, Script.Num(), StageSeconds);
+}
+
+void FWbRenewal::Start(const FVector2D& Centre, int32 TilesX, int32 TilesY, FName Old, FName New, double Bearing, double GameSeconds)
+{
+	FSite S;
+	S.Centre = Centre;
+	S.TilesX = TilesX;
+	S.TilesY = TilesY;
+	S.Old = Old;
+	S.New = New;
+	S.Bearing = Bearing;
+	S.Start = GameSeconds;
+	if (const FWbAssetInfo* Info = FWbAssets::Get().Find(New); Info && Info->BoundsM.IsValid) { S.Height = FMath::Max(Info->BoundsM.Max.Z, 3.0); }
+	Sites.Add(S);
+}
+
+void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>& Out) const
+{
+	// The plot's frame: X across, Y deep, its front (-Y) toward the bearing; z = 0 on the ground at its middle.
+	const double Yaw = FWbAssets::YawForBearing(Site.Bearing);
+	const FQuat Rot(FRotator(0.0, Yaw, 0.0));
+	const FVector Base = Wb::ToUE(Site.Centre.X, Site.Centre.Y, Ground);
+	const auto Local = [&](double X, double Y, double Z) { return Base + Rot.RotateVector(FWbAssets::AssetToUE(FVector(X, Y, Z))); };
+	const FString New = Site.New.ToString();
+	int32 Year = 0;
+	for (int32 i = 0; i + 4 < New.Len(); ++i) { if (New[i] == TEXT('_') && FChar::IsDigit(New[i + 1]) && FChar::IsDigit(New[i + 4])) { Year = FCString::Atoi(*New.Mid(i + 1, 4)); break; } }
+	const TCHAR* Look = Year >= 1950 ? TEXT("1960") : TEXT("1900");
+	const auto Kit = [Look](const TCHAR* What) { return FName(*FString::Printf(TEXT("prop_site_%s_%s_a"), What, Look)); };
+	// A piece: its kit id, where its origin goes in the plot's frame, its turn about Z (degrees, the asset's sense),
+	// and the size of the box that stands in for it until the art exists.
+	const auto Put = [&](FName Id, const FVector& At, double TurnDeg, const FVector& BoxSize, const FVector& Scale = FVector::OneVector)
+	{
+		FPiece P;
+		P.Kit = Id;
+		const FQuat Turn = Rot * FQuat(FVector::UpVector, FMath::DegreesToRadians(-TurnDeg));
+		const bool bArt = FWbAssets::Get().Find(Id) != nullptr;
+		// A stand-in box stands on its origin's ground: lift it by half its height.
+		P.Xf = FTransform(Turn, Local(At.X, At.Y, At.Z + (bArt ? 0.0 : BoxSize.Z * 0.5)), bArt ? Scale : BoxSize);
+		Out.Add(P);
+	};
+	const double HalfX = Site.TilesX * 4.0 - 0.3, HalfY = Site.TilesY * 4.0 - 0.3;
+	const int32 Stage = FMath::FloorToInt32(T);
+	const double InStage = T - Stage;
+	if (Stage >= Done)
+	{
+		// Done: the new building stands on its own (until the objects place it themselves, the site keeps drawing it).
+		Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height));
+		return;
+	}
+
+	// The hoarding round the plot, 2 m a panel, facing out; a gate in the front.
+	if (Stage <= Finishing)
+	{
+		struct FEdge { FVector A, B; double Turn; };
+		const FEdge Edges[4] = { { FVector(-HalfX, -HalfY, 0), FVector(HalfX, -HalfY, 0), 0.0 }, { FVector(HalfX, HalfY, 0), FVector(-HalfX, HalfY, 0), 180.0 },
+			{ FVector(HalfX, -HalfY, 0), FVector(HalfX, HalfY, 0), 90.0 }, { FVector(-HalfX, HalfY, 0), FVector(-HalfX, -HalfY, 0), -90.0 } };
+		Put(Kit(TEXT("hoarding_gate")), FVector(0, -HalfY, 0), 0.0, FVector(4.0, 0.12, 2.4));
+		for (int32 E = 0; E < 4; ++E)
+		{
+			const double Len = FVector::Dist(Edges[E].A, Edges[E].B);
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 2.0));
+			for (int32 i = 0; i < N; ++i)
+			{
+				const FVector At = FMath::Lerp(Edges[E].A, Edges[E].B, (i + 0.5) / N);
+				if (E == 0 && FMath::Abs(At.X) < 2.0) { continue; }   // the gate's place
+				Put(Kit(TEXT("hoarding")), At, Edges[E].Turn, FVector(Len / N, 0.1, 2.4));
+			}
+		}
+	}
+	// Scaffolding up a building's faces: bays 2 m wide, lifts 2 m high, to its height.
+	const auto Scaffold = [&](double Height)
+	{
+		const double SX = HalfX - 0.8, SY = HalfY - 0.8;
+		const int32 Lifts = FMath::Max(1, FMath::CeilToInt32(Height / 2.0));
+		struct FFace { FVector A, B; double Turn; };
+		const FFace Faces[4] = { { FVector(-SX, -SY, 0), FVector(SX, -SY, 0), 0.0 }, { FVector(SX, SY, 0), FVector(-SX, SY, 0), 180.0 },
+			{ FVector(SX, -SY, 0), FVector(SX, SY, 0), 90.0 }, { FVector(-SX, SY, 0), FVector(-SX, -SY, 0), -90.0 } };
+		for (const FFace& F : Faces)
+		{
+			const int32 Bays = FMath::Max(1, FMath::RoundToInt32(FVector::Dist(F.A, F.B) / 2.0));
+			for (int32 b = 0; b < Bays; ++b)
+			{
+				const FVector At = FMath::Lerp(F.A, F.B, (b + 0.5) / Bays);
+				for (int32 L = 0; L < Lifts; ++L)
+				{
+					const bool bTop = L == Lifts - 1;
+					// The stand-in is the bay's boards and its outer standard: a slab and a post, not a solid box.
+					Put(Kit(bTop ? TEXT("scaffold_top") : TEXT("scaffold")), At + FVector(0, 0, L * 2.0), F.Turn, FVector(2.0, 1.2, 0.08));
+					if (FWbAssets::Get().Find(Kit(TEXT("scaffold"))) == nullptr) { Put(Kit(TEXT("scaffold")), At + FVector(0, 0, L * 2.0), F.Turn, FVector(0.06, 0.06, 2.0)); }
+				}
+			}
+		}
+	};
+	switch (Stage)
+	{
+	case Fenced:
+		Scaffold(9.0);
+		break;
+	case Demolished:
+	{
+		// The heap, carted away over the stage.
+		const double Left = FMath::Lerp(1.0, 0.25, InStage);
+		Put(FName(TEXT("prop_site_rubble_a")), FVector::ZeroVector, 0.0, FVector(HalfX * 1.4, HalfY * 1.4, 2.0 * Left), FVector(HalfX / 3.0, HalfY / 3.0, Left));
+		break;
+	}
+	case Cleared:
+	case Footings:
+		for (int32 X = 0; X < Site.TilesX; ++X)
+		{
+			for (int32 Y = 0; Y < Site.TilesY; ++Y) { Put(FName(TEXT("prop_site_cleared_a")), FVector((X - (Site.TilesX - 1) * 0.5) * 8.0, (Y - (Site.TilesY - 1) * 0.5) * 8.0, 0.0), 0.0, FVector(8.0, 8.0, 0.05)); }
+		}
+		if (Stage == Footings) { Put(FName(TEXT("stand_in_slab")), FVector::ZeroVector, 0.0, FVector(HalfX * 2.0 - 2.0, HalfY * 2.0 - 2.0, FMath::Lerp(0.05, 0.4, InStage))); }
+		break;
+	default:
+		break;
+	}
+	// The frame rising storey by storey (stages 4 and 5), then the new building in scaffolding.
+	if (Stage == Rising || Stage == Rising + 1)
+	{
+		const double Up = Site.Height * FMath::Clamp((T - Rising) / 2.0, 0.0, 1.0);
+		const int32 Storeys = FMath::Max(1, FMath::CeilToInt32(Up / Storey));
+		const int32 BX = FMath::Max(1, FMath::RoundToInt32((HalfX * 2.0 - 2.0) / 4.0)), BY = FMath::Max(1, FMath::RoundToInt32((HalfY * 2.0 - 2.0) / 4.0));
+		for (int32 S = 0; S < Storeys; ++S)
+		{
+			for (int32 X = 0; X < BX; ++X)
+			{
+				for (int32 Y = 0; Y < BY; ++Y)
+				{
+					const FVector At(((X + 0.5) / BX - 0.5) * (HalfX * 2.0 - 2.0), ((Y + 0.5) / BY - 0.5) * (HalfY * 2.0 - 2.0), S * Storey);
+					Put(Kit(TEXT("frame")), At, 0.0, FVector(4.0, 4.0, 0.25));
+					if (FWbAssets::Get().Find(Kit(TEXT("frame"))) == nullptr) { Put(Kit(TEXT("frame")), At + FVector(-1.9, -1.9, 0.25), 0.0, FVector(0.3, 0.3, Storey - 0.25)); }
+				}
+			}
+		}
+	}
+	if (Stage == Finishing) { Scaffold(Site.Height); }
+	if (Stage >= Finishing) { Put(Site.New, FVector::ZeroVector, 0.0, FVector(HalfX * 2.0, HalfY * 2.0, Site.Height)); }
+	// The crane from the footings to the finishing, in the plot's front-left corner, its jib slewing.
+	if (Stage >= Footings && Stage <= Finishing)
+	{
+		const bool bTower = Year >= 1950;
+		const double Mast = bTower ? FMath::Max(Site.Height + 12.0, 30.0) : 15.0;
+		const FVector Corner(-HalfX + 2.0, -HalfY + 2.0, 0.0);
+		const FName Crane = Kit(TEXT("crane"));
+		Put(Crane, Corner, 0.0, FVector(1.6, 1.6, Mast));
+		if (FWbAssets::Get().Find(Crane) == nullptr)
+		{
+			const double Slew = 40.0 * FMath::Sin(T * 0.9) + 30.0 * T;
+			const double Jib = bTower ? 30.0 : 12.0;
+			const double A = FMath::DegreesToRadians(Slew);
+			Put(Crane, Corner + FVector(FMath::Cos(A) * Jib * 0.35, FMath::Sin(A) * Jib * 0.35, Mast), -Slew, FVector(Jib, 1.0, 1.0));
+		}
+	}
+}
+
+void FWbRenewal::Update(double GameSeconds, const AWbTerrain* Terrain)
+{
+	if (!Owner) { return; }
+	while (Script.IsValidIndex(ScriptNext) && Script[ScriptNext].At <= GameSeconds)
+	{
+		const FSite& S = Script[ScriptNext].Site;
+		Start(S.Centre, S.TilesX, S.TilesY, S.Old, S.New, S.Bearing, GameSeconds);
+		UE_LOG(LogWb, Display, TEXT("LogWb: renewal: a site at (%.0f, %.0f): %s becomes %s"), S.Centre.X, S.Centre.Y, S.Old.IsNone() ? TEXT("whatever stands there") : *S.Old.ToString(), *S.New.ToString());
+		++ScriptNext;
+	}
+	for (TPair<FName, FDrawn>& D : Drawn) { D.Value.Xf.Reset(); }
+	TArray<FPiece> Pieces;
+	for (FSite& Site : Sites)
+	{
+		const double T = (GameSeconds - Site.Start) / StageSeconds;
+		const int32 Stage = FMath::FloorToInt32(T);
+		if (Stage != Site.Stage)
+		{
+			Site.Stage = Stage;
+			UE_LOG(LogWb, Display, TEXT("LogWb: renewal: the site at (%.0f, %.0f) is %s"), Site.Centre.X, Site.Centre.Y,
+				Stage <= 0 ? TEXT("fenced") : Stage == 1 ? TEXT("being demolished") : Stage == 2 ? TEXT("cleared") : Stage == 3 ? TEXT("on its footings") : Stage <= 5 ? TEXT("rising") : Stage == 6 ? TEXT("being finished") : TEXT("done"));
+		}
+		if (T >= Demolished && !Site.bOldGone)
+		{
+			// The old building comes down: whatever stands on the plot (or only the named building) goes from sight.
+			Site.bOldGone = true;
+			if (AWbObjects* Objects = AWbObjects::Get(Owner))
+			{
+				const FVector2D Half(Site.TilesX * 4.0, Site.TilesY * 4.0);
+				const FName Old = Site.Old;
+				const int32 Gone = Objects->HideWhere(FBox2D(Site.Centre - Half, Site.Centre + Half), [Old](FName Asset, const FVector2D&, float) { return Old.IsNone() ? !Asset.ToString().StartsWith(TEXT("tree_")) : Asset == Old; });
+				UE_LOG(LogWb, Display, TEXT("LogWb: renewal: %d pieces of the old building taken down"), Gone);
+			}
+		}
+		const double Ground = Terrain ? Terrain->HeightAt(Site.Centre.X, Site.Centre.Y) : 0.0;
+		Lay(Site, FMath::Max(T, 0.0), Ground, Pieces);
+	}
+	FWbAssets& Assets = FWbAssets::Get();
+	static UStaticMesh* Cube = nullptr;
+	if (!Cube) { Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")); if (Cube) { Cube->AddToRoot(); } }
+	for (const FPiece& P : Pieces)
+	{
+		const bool bArt = Assets.Find(P.Kit) != nullptr;
+		Drawn.FindOrAdd(bArt ? P.Kit : FName(*(TEXT("box:") + P.Kit.ToString()))).Xf.Add(P.Xf);
+	}
+	for (TPair<FName, FDrawn>& Pair : Drawn)
+	{
+		FDrawn& D = Pair.Value;
+		UInstancedStaticMeshComponent* C = D.Component.Get();
+		if (!C && D.Xf.Num() == 0) { continue; }
+		if (!C)
+		{
+			const FString Key = Pair.Key.ToString();
+			UStaticMesh* Mesh = Key.StartsWith(TEXT("box:")) ? Cube : Assets.LoadMesh(Pair.Key);
+			if (!Mesh) { continue; }
+			C = NewObject<UInstancedStaticMeshComponent>(Owner);
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(Mesh);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCanEverAffectNavigation(false);
+			C->SetupAttachment(Owner->GetRootComponent());
+			C->RegisterComponent();
+			D.Component = C;
+		}
+		if (C->GetInstanceCount() != D.Xf.Num())
+		{
+			C->ClearInstances();
+			if (D.Xf.Num() > 0) { C->AddInstances(D.Xf, false, true); }
+		}
+		else if (D.Xf.Num() > 0)
+		{
+			C->BatchUpdateInstancesTransforms(0, D.Xf, true, true, false);
+		}
+	}
+}

@@ -11,6 +11,8 @@
 #include "WbSimThread.h"
 #include "WbSteam.h"
 #include "WbTraffic.h"
+#include "WbWires.h"
+#include "WbRenewal.h"
 #include "WbTrainRender.h"
 #include "WbRailWorld.generated.h"
 
@@ -151,6 +153,12 @@ private:
 	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
 	bool bTraffic = false;
 	FWbRoadKit RoadKit;       // the decades: the era's road modules on the road net (WbRoads.h)
+	FWbWires Wires;           // the decades: overhead wires along wired and high-speed track (WbWires.h)
+	FWbRenewal Renewal;       // the decades: buildings replaced in stages you can watch (WbRenewal.h)
+	/** The decades: the air and the grade follow the year (docs/art/eras.md 7.8), through the look's own tunes. */
+	void ApplyEraLook(int32 Year);
+	int32 EraLookBand = -1;
+	TSet<FName> EraLookOwnTunes;   // the look tunes the tune file sets itself: those are never touched
 	int32 RoadKitBand = -1;   // the stretch of years the kit was laid for (the surfaces and lamps change at its ends)
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line

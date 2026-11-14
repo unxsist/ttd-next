@@ -29,7 +29,7 @@ public:
 
 	void Init(AActor* InOwner);
 	/** The road network again (a new map, track laid over a road). The vehicles are placed anew. */
-	void Rebuild(const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	void Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 	/** Track was laid or lifted: the crossings again, the vehicles where they are. */
 	void OnTrackChanged(TFunctionRef<bool(int32 X, int32 Y)> HasTrack) { Net.MarkCrossings(HasTrack); }
 	/** Every frame. GameSeconds is the game's clock; Bodies are the trains' vehicles (rail space, as FWbTrainRender's). */

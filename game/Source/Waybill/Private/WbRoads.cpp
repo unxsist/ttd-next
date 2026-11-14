@@ -6,13 +6,38 @@
 #include "WbWeather.h"
 
 #include "Dom/JsonObject.h"
+#include "wb/map.h"
 
 using namespace WbRoad;
 
-void FWbRoadNet::Build(const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
+void FWbRoadNet::Build(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
 	Roads.Reset();
 	Index.Reset();
+	// The simulation's roads, when the map has any.
+	bFromCore = false;
+	for (wb::u32 i = 0; i < Rails.tile_count() && !bFromCore; ++i) { bFromCore = wb::road_class(Rails.tile_at(i).road) != wb::kRoadNone; }
+	if (bFromCore)
+	{
+		for (int32 Y = 0; Y < Rails.height(); ++Y)
+		{
+			for (int32 X = 0; X < Rails.width(); ++X)
+			{
+				const wb::u16 Road = Rails.tile(X, Y).road;
+				if (wb::road_class(Road) == wb::kRoadNone) { continue; }
+				FWbRoadTile T;
+				T.X = X;
+				T.Y = Y;
+				T.Edges = wb::road_edges(Road);
+				T.Class = wb::road_class(Road);
+				T.Surface = wb::road_surface(Road);
+				const bool bStraight = T.Edges == (1 | 4) || T.Edges == (2 | 8);
+				T.bCrossing = bStraight && HasTrack(X, Y);
+				Index.Add(FIntPoint(X, Y), Roads.Add(T));
+			}
+		}
+		return;
+	}
 	const auto IsRoad = [&Map](int32 X, int32 Y, uint8& Kind) -> bool
 	{
 		if (!Map.HasTile(X, Y)) { return false; }
@@ -115,13 +140,14 @@ void FWbRoadNet::WayPoint(const FWbRoadTile& T, int32 In, int32 Out, double S, F
 
 // ---- The road kit -------------------------------------------------------------------------------------------
 
-FName FWbRoadKit::SurfaceName(const FWbRoadTile& T, int32 Year)
+FName FWbRoadKit::SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore)
 {
 	// The core's surfaces: 0 earth and 1 gravel a lane, 2 setts, 3 tarmac, 4 tarmac with markings and kerbs (a main
 	// road for class 3 and 4). The map's lanes stand in until the core has roads, and then the decade paves them:
 	// town streets go from setts to tarmac in the twenties, lanes take tarmac after the war.
 	uint8 Surface = T.Surface;
-	if (Surface == uint8(ESurface::Cobbles) && Year >= 1925) { Surface = uint8(Year >= 1950 ? ESurface::Marked : ESurface::Tarmac); }
+	if (bFromCore) {}   // the simulation's surface is the road's (it renews them as the towns grow)
+	else if (Surface == uint8(ESurface::Cobbles) && Year >= 1925) { Surface = uint8(Year >= 1950 ? ESurface::Marked : ESurface::Tarmac); }
 	else if (Surface == uint8(ESurface::Earth) && Year >= 1950 && T.Class >= 2) { Surface = uint8(ESurface::Tarmac); }
 	switch (ESurface(Surface))
 	{
@@ -164,7 +190,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		int32 Turns = 0;
 		const FName Kind = KindFor(T.Edges, Turns);
 		if (Kind.IsNone()) { continue; }
-		const FName Surface = SurfaceName(T, Year);
+		const FName Surface = SurfaceName(T, Year, Net.IsFromCore());
 		const FName Id(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
 		const FWbAssetInfo* Info = Assets.Find(Id);
 		if (!Info) { ++MissingCount; continue; }

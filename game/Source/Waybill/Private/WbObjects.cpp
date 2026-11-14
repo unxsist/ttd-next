@@ -139,6 +139,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	UStaticMesh* Cone = bMarkers ? LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone")) : nullptr;
 	UMaterialInterface* MarkerMaterial = bMarkers ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_Marker.M_Marker")) : nullptr;
 	int32 Placed = 0;
+	int32 Footings = 0;   // rail (the decades): buildings on a foundation
 	// The people, animals and birds that can move are drawn by the life system, not as placed meshes.
 	AWbLife* Life = AWbLife::Get(this);
 	int32 Alive = 0;
@@ -164,6 +165,41 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		const float OnGround = P.Pos.Z > -1e8 || P.bOnWater ? -1e9f : float(Ground);   // rail (building): what follows the land
 		Ground += P.Lift;
 		if (Life && Life->Claim(P, Ground)) { ++Alive; continue; }
+		// >>> rail (the decades): a building on land out of level (up to 2 m, docs/core/api.md 17.4) stands at the height
+		// of its highest corner, on a foundation (FoundationFor below). Only once the foundation kit is imported.
+		const FWbAssetInfo* Footing = nullptr;
+		FName FootingWall, FootingSteps;
+		if (P.FootW > 0 && Terrain && P.Pos.Z < -1e8 && !P.bOnWater)
+		{
+			const FWbAssetInfo* BuildingInfo = Assets.Resolve(P.Asset);
+			const FString Id = P.Asset.ToString();
+			const bool bStone = Id.Contains(TEXT("cottage")) || Id.Contains(TEXT("farm")) || Id.Contains(TEXT("barn")) || Id.Contains(TEXT("chapel")) || Id.Contains(TEXT("church")) || Id.Contains(TEXT("smithy"));
+			int32 BuiltIn = 0;
+			for (int32 i = 0; i + 4 < Id.Len(); ++i) { if (Id[i] == TEXT('_') && FChar::IsDigit(Id[i + 1]) && FChar::IsDigit(Id[i + 4])) { BuiltIn = FCString::Atoi(*Id.Mid(i + 1, 4)); break; } }
+			const TCHAR* Material = BuiltIn >= 1950 ? TEXT("concrete") : bStone ? TEXT("stone") : TEXT("brick");
+			FootingWall = FName(*FString::Printf(TEXT("prop_foundation_%s_a"), Material));
+			FootingSteps = FName(*FString::Printf(TEXT("prop_foundation_steps_%s_a"), Material));
+			if (BuildingInfo && Assets.Find(FootingWall) && BuildingInfo->BoundsM.IsValid)
+			{
+				const FTransform Turn(FRotator(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0), Wb::ToUE(P.Pos.X, P.Pos.Y, 0.0), FVector(P.Scale));
+				const FBox& Bx = BuildingInfo->BoundsM;
+				double High = -1e9, Low = 1e9;
+				for (int32 k = 0; k < 4; ++k)
+				{
+					const FVector Local((k & 1) ? Bx.Max.X : Bx.Min.X, (k & 2) ? Bx.Max.Y : Bx.Min.Y, 0.0);
+					const FVector Map = Wb::ToMap(Turn.TransformPosition(FWbAssets::AssetToUE(Local)));
+					const double H = Terrain->HeightAt(Map.X, Map.Y);
+					High = FMath::Max(High, H);
+					Low = FMath::Min(Low, H);
+				}
+				if (High - Low > 0.15)
+				{
+					Footing = BuildingInfo;
+					Ground = High + 0.02 + P.Lift;
+				}
+			}
+		}
+		// <<< rail
 		const FVector Location = Wb::ToUE(P.Pos.X, P.Pos.Y, Ground);
 		const FRotator Rotation(0.0, FWbAssets::YawForBearing(P.Bearing), 0.0);
 		const FTransform Transform(Rotation, Location, FVector(P.Scale));
@@ -204,6 +240,52 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing); Main.Grounds.Add(OnGround);   // rail (building)
 		Main.Seeds.Add(P.Seed);
 		Main.Weather.Add(Weather);
+		// >>> rail (the decades): the foundation. Wall segments hang from the floor (their top is the floor, the ground
+		// hides the rest) along every side where the land falls away, a metre apart; steps down from the door.
+		if (Footing)
+		{
+			const FBox& Bx = Footing->BoundsM;
+			UStaticMesh* WallMesh = Assets.LoadMesh(FootingWall);
+			UStaticMesh* StepMesh = Assets.Find(FootingSteps) ? Assets.LoadMesh(FootingSteps) : nullptr;
+			const auto Lay = [&](UStaticMesh* PieceMesh, FName PieceId, const FVector& Local, double TurnDeg, double ScaleX)
+			{
+				// TurnDeg: anticlockwise in the asset's (Blender's) frame, which is clockwise in Unreal's.
+				const FTransform Piece = FTransform(FQuat(FVector::UpVector, FMath::DegreesToRadians(-TurnDeg)), FWbAssets::AssetToUE(Local), FVector(ScaleX, 1.0, 1.0)) * Transform;
+				FBatch& B = Batches.FindOrAdd(PieceMesh);
+				B.Transforms.Add(Piece);
+				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing); B.Grounds.Add(-1e9f);
+				B.Seeds.Add(P.Seed);
+				const FWbAssetInfo* PieceInfo = Assets.Find(PieceId);
+				B.Weather.Add(PieceInfo ? WbWeather::ForPlaced(*PieceInfo, P.Pos) : Weather);
+			};
+			struct FSide { FVector A, B; double Turn; };
+			const FSide Sides[4] = {
+				{ FVector(Bx.Min.X, Bx.Min.Y, 0), FVector(Bx.Max.X, Bx.Min.Y, 0), 0.0 },     // the front, facing -Y
+				{ FVector(Bx.Max.X, Bx.Max.Y, 0), FVector(Bx.Min.X, Bx.Max.Y, 0), 180.0 },   // the back
+				{ FVector(Bx.Max.X, Bx.Min.Y, 0), FVector(Bx.Max.X, Bx.Max.Y, 0), 90.0 },    // the right, facing +X
+				{ FVector(Bx.Min.X, Bx.Max.Y, 0), FVector(Bx.Min.X, Bx.Min.Y, 0), -90.0 } }; // the left, facing -X
+			int32 Laid = 0;
+			for (const FSide& S : Sides)
+			{
+				const double Len = FVector::Dist(S.A, S.B);
+				const int32 N = FMath::Max(1, FMath::RoundToInt32(Len));
+				for (int32 i = 0; i < N && WallMesh; ++i)
+				{
+					const FVector Local = FMath::Lerp(S.A, S.B, (i + 0.5) / N);
+					const FVector Map = Wb::ToMap(Transform.TransformPosition(FWbAssets::AssetToUE(Local)));
+					if (Terrain->HeightAt(Map.X, Map.Y) > Ground - 0.05) { continue; }   // buried here: the land is up to the floor
+					Lay(WallMesh, FootingWall, Local, S.Turn, Len / N);
+					++Laid;
+				}
+			}
+			// Steps down from the door (or the front's middle) where the street lies more than a step or two below.
+			FVector Door(0.5 * (Bx.Min.X + Bx.Max.X), Bx.Min.Y, 0.0);
+			if (const FVector* Anchor = Footing->Anchors.Find(FName(TEXT("door")))) { Door = FVector(Anchor->X, Bx.Min.Y, 0.0); }
+			const FVector DoorMap = Wb::ToMap(Transform.TransformPosition(FWbAssets::AssetToUE(Door + FVector(0, -1.0, 0))));
+			if (StepMesh && Ground - Terrain->HeightAt(DoorMap.X, DoorMap.Y) > 0.3) { Lay(StepMesh, FootingSteps, Door, 0.0, 1.0); ++Laid; }
+			if (Laid > 0) { ++Footings; }
+		}
+		// <<< rail
 
 		// Parts, and the parts of parts (a bogie carries its wheelsets).
 		TFunction<void(const TArray<TSharedPtr<FJsonValue>>*, const FTransform&)> NestedParts;
@@ -375,7 +457,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	TArray<FString> MissingList;
 	for (const auto& Pair : Missing) { MissingList.Add(FString::Printf(TEXT("%s x%d"), *Pair.Key.ToString(), Pair.Value)); }
 	MissingList.Sort();
-	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %d handed to the life system, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), Alive, (FPlatformTime::Seconds() - T0) * 1000.0);
+	UE_LOG(LogWb, Display, TEXT("LogWb: objects: %d placed from %d meshes, %d moving parts, %d handed to the life system, %d on a foundation, %.0f ms"), Placed, Batches.Num(), MovingParts.Num(), Alive, Footings, (FPlatformTime::Seconds() - T0) * 1000.0);
 	if (MissingList.Num() > 0)
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: objects without an asset yet (%s): %s"), bMarkers ? TEXT("drawn as markers") : TEXT("not drawn; -markers shows boxes"), *FString::Join(MissingList, TEXT(", ")));

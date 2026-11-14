@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A synthetic large map for measuring: Hollowbrook laid out N x N times, every other copy
-mirrored so the land meets at the seams. No railway (the county starts without one).
+mirrored so the land meets at the seams. No railway (the county starts without one). Its towns and industries are copied
+with it (named after their copy), so a tiled county has towns of its own (the decades' traffic).
 
     tools/rail/synth_county.py content/maps/hollowbrook.wbmap out.wbmap [copies=4] [--keep <fraction of objects>]
 
@@ -23,6 +24,7 @@ def main():
     grids = {}      # name -> rows
     head = {}
     waters, objects, backdrop_head = [], [], None
+    towns, industries = [], []
     section = None
     for l in lines:
         if not l or l.startswith("#"):
@@ -41,6 +43,11 @@ def main():
             waters.append([int(v) for v in l.split()[1:]])
         elif key == "object":
             objects.append(l.split())
+        elif key == "town":
+            q = l.split('"')
+            towns.append((q[1], [int(v) for v in q[2].split()[:2]]))
+        elif key == "industry":
+            industries.append(l.split())
         elif key in ("name", "seed", "calendar", "company"):
             head[key] = l
     # Rows run north to south: row 0 is the north edge. Work in "row from the north" throughout.
@@ -81,6 +88,25 @@ def main():
                 ax0, ax1 = (w - 1 - x1, w - 1 - x0) if mx else (x0, x1)
                 ay0, ay1 = (h - 1 - y1, h - 1 - y0) if my else (y0, y1)
                 out.append("water %d %d %d %d %d" % (cx * w + ax0, cy * h + ay0, cx * w + ax1, cy * h + ay1, level))
+    # Towns (a copy's towns are named after it) and industries, mirrored with their copy. Before the objects: a house
+    # joins the nearest town.
+    footprint = {"colliery": 3, "power_station": 3, "farm": 2, "flour_mill": 2}
+    for cy in range(n):
+        for cx in range(n):
+            mx, my = cx % 2 == 1, mirrored_y(cy)
+            for name, (tx, ty) in towns:
+                x = w - 1 - tx if mx else tx
+                y = h - 1 - ty if my else ty
+                out.append('town "%s%s" %d %d' % (name, "" if cx == 0 and cy == 0 else " %d%d" % (cx, cy), cx * w + x, cy * h + y))
+    for cy in range(n):
+        for cx in range(n):
+            mx, my = cx % 2 == 1, mirrored_y(cy)
+            for o in industries:
+                f = footprint.get(o[1], 1)
+                x, y = int(o[2]), int(o[3])
+                x = w - x - f if mx else x
+                y = h - y - f if my else y
+                out.append("industry %s %d %d" % (o[1], cx * w + x, cy * h + y))
     size_mm = w * 8000
     count = 0
     for cy in range(n):
@@ -118,7 +144,7 @@ def main():
         out.append("r " + "".join(crow[bsrc(y, bh)][bsrc(x, bw)] for x in range(bw + grow)))
     out.append("end")
     open(dst, "w").write("\n".join(out) + "\n")
-    print("%s: %d x %d tiles, %d objects, %d water rectangles" % (dst, W, W, count, len(waters) * n * n))
+    print("%s: %d x %d tiles, %d objects, %d water rectangles, %d towns, %d industries" % (dst, W, W, count, len(waters) * n * n, len(towns) * n * n, len(industries) * n * n))
 
 
 if __name__ == "__main__":

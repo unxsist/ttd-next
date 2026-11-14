@@ -74,16 +74,16 @@ void FWbTraffic::BuildKinds()
 	Drawn.SetNum(Kinds.Num());
 }
 
-void FWbTraffic::Rebuild(const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
+void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
-	Net.Build(Map, HasTrack);
+	Net.Build(Rails, Map, HasTrack);
 	OnTile.SetNum(Net.Tiles().Num());
 	Cars.Reset();
 	PopulatedFor = 0;
 	bBuilt = true;
 	int32 Crossings = 0;
 	for (const FWbRoadTile& T : Net.Tiles()) { Crossings += T.bCrossing ? 1 : 0; }
-	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the road net: %d road tiles, %d level crossings"), Net.Tiles().Num(), Crossings);
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: the road net (%s): %d road tiles, %d level crossings"), Net.IsFromCore() ? TEXT("the simulation's roads") : TEXT("the map's lanes"), Net.Tiles().Num(), Crossings);
 }
 
 void FWbTraffic::Populate(const wb::Snapshot& Snapshot)

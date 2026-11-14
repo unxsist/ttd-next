@@ -1,4 +1,5 @@
 #include "WbRailTrack.h"
+#include "wb/present/vec.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SplineMeshComponent.h"
@@ -23,7 +24,9 @@ namespace
 	constexpr double ChairX = 0.7625;       // centre line to the middle of a rail foot
 	constexpr double SleeperPitch = 2.0 / 3.0;
 
-	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4, VarSiding = 5 };
+	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4, VarSiding = 5, VarGuideway = 6 };
+	// rail (the decades): a maglev guideway (docs/core/api.md 17.3) is laid with the 2050 kit's beams and pylons.
+	const FName GuidewayBeam(TEXT("guideway_beam_8m")), GuidewayPylon(TEXT("guideway_pylon"));
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
 	double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
@@ -192,6 +195,7 @@ uint8 FWbRailTrack::VariantAt(const wb::Map& Map, const FVector& Mid, const FVec
 		}
 		return VarPlain;
 	}
+	if (wb::rail_of(Tile, LayerA) == wb::kRailMaglev) { return VarGuideway; }   // rail (the decades)
 	if ((LayerA == wb::kLayerBridge || LayerB == wb::kLayerBridge) && Tile.bridge != wb::kAxisNone) { return VarDeck; }
 	const uint8 Platforms = Tile.flags & (wb::kTilePlatformA | wb::kTilePlatformB);
 	// A station tile without a platform is a siding that trains stand on (the goods loop).
@@ -284,6 +288,29 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 	{
 		if (Span.Variant == VarHidden) { continue; }
 		Stats.Metres += Span.B - Span.A;
+		if (Span.Variant == VarGuideway)
+		{
+			// rail (the decades): 8 m beams as chords along the line, their running surface at the rail top; a pylon under
+			// every other joint where the guideway is on a bridge (its shaft runs on down into the ground).
+			const double Len = Span.B - Span.A;
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 8.0));
+			const FVector Lift(0.0, 0.0, wb::present::kRailTopM);
+			for (int32 j = 0; j < N; ++j)
+			{
+				FVector P0, T0, P1, T1;
+				double B0 = 0.0, B1 = 0.0;
+				Curve.At(Span.A + Len * j / N, P0, T0, B0);
+				Curve.At(Span.A + Len * (j + 1) / N, P1, T1, B1);
+				const FVector Dir = (P1 - P0).GetSafeNormal();
+				AddRigid(GuidewayBeam, FWbRailFrame::Along((P0 + P1) * 0.5 + Lift, Dir, FVector::UpVector), false, Hash(PlaceKey(P0), 11u));
+				const int32 Tx = FMath::FloorToInt32(P0.X / 8.0), Ty = FMath::FloorToInt32(P0.Y / 8.0);
+				if ((j & 1) == 0 && Map.has_tile(Tx, Ty) && Map.tile(Tx, Ty).bridge != wb::kAxisNone)
+				{
+					AddRigid(GuidewayPylon, FWbRailFrame::Along(P0 + Lift, FVector(Dir.X, Dir.Y, 0.0).GetSafeNormal(), FVector::UpVector), false, Hash(PlaceKey(P0), 12u));
+				}
+			}
+			continue;
+		}
 		// Sidings (a line that ends at a buffer stop, a station road without a platform) are plain line laid with the siding panel.
 		const bool bSiding = bHaveSidingPanel && (bSidingLine || Span.Variant == VarSiding);
 		if (Span.Variant != VarPlain && Span.Variant != VarSiding)

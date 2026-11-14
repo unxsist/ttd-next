@@ -14,6 +14,7 @@
 
 class AActor;
 struct FWbMapData;
+namespace wb { class Map; }
 
 namespace WbRoad
 {
@@ -44,8 +45,13 @@ struct FWbRoadTile
 class WAYBILL_API FWbRoadNet
 {
 public:
-	/** The road tiles of the map (until the core's roads: from its ground kinds). Track over a road makes a crossing. */
-	void Build(const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	/**
+	 * The road tiles of the simulation's map (Tile::road, docs/core/api.md 17.4). A map without any road (made before
+	 * the core had them) has its lanes and cobbled streets read from the drawn ground's kinds instead. A straight
+	 * road with track across it is a level crossing.
+	 */
+	void Build(const wb::Map& Rails, const FWbMapData& Ground, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	bool IsFromCore() const { return bFromCore; }
 	/** Track was laid or lifted: which road tiles are level crossings now. */
 	void MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
 
@@ -67,6 +73,7 @@ private:
 
 	TArray<FWbRoadTile> Roads;
 	TMap<FIntPoint, int32> Index;
+	bool bFromCore = false;
 	mutable TMap<uint32, FWay> Ways;   // local ways by (in, out, offset in centimetres)
 };
 
@@ -82,7 +89,7 @@ public:
 	/** Lays (or lays again) every module; cheap to call again when the decade or the roads change. */
 	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt);
 	/** The surface a tile shows in a year: the core's, or (until the core has roads) the decade's for its class. */
-	static FName SurfaceName(const FWbRoadTile& T, int32 Year);
+	static FName SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore);
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */
 	static FName KindFor(uint8 Edges, int32& OutTurns);
 	int32 Laid() const { return LaidCount; }

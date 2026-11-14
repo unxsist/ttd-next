@@ -367,6 +367,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	if (bTraffic) { const wb::Map& Rails = Map; Traffic.OnTrackChanged([&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }   // rail (the decades)
 	const double T2 = FPlatformTime::Seconds();
 	Track.Build(this, Map, Geometry);
+	Wires.Build(this, Map, Geometry);   // rail (the decades)
 	const double T3 = FPlatformTime::Seconds();
 	const wb::Content& Content = Sim->Content();
 	const FWbSite Site = FWbSite::Of(AWbTerrain::Get(this), WbRail::Origin());
@@ -625,7 +626,13 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
-	// >>> rail (the decades): the towns' traffic on the map's roads (a game's map only; -notraffic or traffic.on 0: none)
+	// >>> rail (the decades): renewal sites (driven by -renewalscript until the core has building stages)
+	Renewal.Init(this);
+	{
+		FString RenewalScript;
+		if (FParse::Value(Cmd, TEXT("renewalscript="), RenewalScript)) { Renewal.LoadScript(RenewalScript); }
+	}
+	// the towns' traffic on the map's roads (a game's map only; -notraffic or traffic.on 0: none)
 	bTraffic = Bridge && !FParse::Param(Cmd, TEXT("notraffic")) && FWbTune::Get().F(TEXT("traffic.on"), 1.0f) > 0.5f;
 	if (bTraffic)
 	{
@@ -633,7 +640,7 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		{
 			const wb::Map& Rails = Snap->map->map;
 			Traffic.Init(this);
-			Traffic.Rebuild(Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+			Traffic.Rebuild(Rails, Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
 		}
 		else { bTraffic = false; }
 	}
@@ -853,11 +860,13 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	Renewal.Update(Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this));   // rail (the decades)
 	if (bTraffic)   // rail (the decades): the traffic, and the road kit of the decade (laid again when its surfaces or lamps change)
 	{
 		const AWbTerrain* Land = AWbTerrain::Get(this);
 		Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, Land);
 		const int32 Year = Traffic.GetStats().Year;
+		ApplyEraLook(Year);
 		const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1955 ? 2 : Year < 2000 ? 3 : 4;
 		if (Band != RoadKitBand && Land)
 		{
@@ -1317,4 +1326,37 @@ void AWbRailWorld::RunForwardTo(int64 Target)
 	SimSeconds = Bridge->GetSimSeconds();
 	Bridge->SetHold(bHoldForCapture);
 	bHaveSmoothLook = false;
+}
+
+// ---- rail (the decades): the look of the era --------------------------------------------------------------
+
+void AWbRailWorld::ApplyEraLook(int32 Year)
+{
+	// The sun keeps its place in every era; the air and the grade change (docs/art/eras.md 7.8). 1905 is the look as
+	// it is tuned; the later eras are told relative to it. Only the look's tunes the tune file leaves alone are set,
+	// so a tune file still has the last word.
+	const int32 Band = Year < 1918 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
+	if (Band == EraLookBand) { return; }
+	FWbTune& T = FWbTune::Get();
+	static const TCHAR* Keys[] = { TEXT("air.low.per_km"), TEXT("air.high.add"), TEXT("grade.temp"), TEXT("grade.saturation"), TEXT("sun.angle"), TEXT("cloud.density") };
+	if (EraLookBand < 0) { for (const TCHAR* K : Keys) { if (T.Has(K)) { EraLookOwnTunes.Add(FName(K)); } } }
+	EraLookBand = Band;
+	// Per era: low haze per km, high haze, white balance (higher is warmer), saturation, the sun's angle (larger:
+	// softer shadows), cloud density (the 1960s' thin high veil). Brick and Steam: the tuned look's own values.
+	struct FLook { float Haze, High, Temp, Sat, SunAngle, Cloud; };
+	static const FLook Looks[5] = {
+		{ 2.2f, 0.06f, 6500.0f, 1.10f, 1.4f, 0.008f },   // Brick and Steam: warm coal haze (as tuned)
+		{ 1.9f, 0.055f, 6550.0f, 1.10f, 1.4f, 0.008f },  // Deco and Wire: lighter haze, warm and clearer
+		{ 2.0f, 0.06f, 6150.0f, 0.99f, 3.0f, 0.013f },   // Concrete and Sodium: cooler, whiter, greens 10 % down, a thin high veil, softer shadows
+		{ 1.5f, 0.045f, 6450.0f, 1.08f, 1.6f, 0.008f },  // Contemporary: clear and neutral
+		{ 1.1f, 0.035f, 6450.0f, 1.12f, 1.4f, 0.007f },  // The Quiet: the clearest air
+	};
+	const FLook& L = Looks[Band];
+	const float Values[] = { L.Haze, L.High, L.Temp, L.Sat, L.SunAngle, L.Cloud };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Keys); ++i)
+	{
+		if (EraLookOwnTunes.Contains(FName(Keys[i]))) { continue; }
+		T.Set(Keys[i], FString::SanitizeFloat(Values[i]));
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: look: the air and the grade of %d (era %d)"), Year, Band);
 }

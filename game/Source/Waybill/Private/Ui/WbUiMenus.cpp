@@ -166,6 +166,22 @@ namespace
 		return FString::Printf(TEXT("%d %s %d"), Local.GetDay(), Months[Local.GetMonth() - 1], Local.GetYear());
 	}
 
+	/**
+	 * When a save was written: the exact moment its sidecar keeps (a file's time stamp can be a whole second, and
+	 * a quick save and the autosave made on leaving can fall in the same one), else the file's time stamp.
+	 */
+	FDateTime SaveTime(const FString& Base)
+	{
+		FString Text, Ticks;
+		TSharedPtr<FJsonObject> J;
+		if (FFileHelper::LoadFileToString(Text, *(FWbSimBridge::SaveDir() / (Base + TEXT(".json")))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) && J.IsValid()
+			&& J->TryGetStringField(TEXT("savedAt"), Ticks) && !Ticks.IsEmpty())
+		{
+			return FDateTime(FCString::Strtoi64(*Ticks, nullptr, 10));
+		}
+		return IFileManager::Get().GetTimeStamp(*(FWbSimBridge::SaveDir() / (Base + TEXT(".wbsave"))));
+	}
+
 	/** The newest saved game that is there, or empty. */
 	FString NewestSave()
 	{
@@ -175,7 +191,7 @@ namespace
 		FDateTime BestTime = FDateTime::MinValue();
 		for (const FString& F : Files)
 		{
-			const FDateTime T = IFileManager::Get().GetTimeStamp(*(FWbSimBridge::SaveDir() / F));
+			const FDateTime T = SaveTime(FPaths::GetBaseFilename(F));
 			if (T > BestTime) { BestTime = T; Best = FPaths::GetBaseFilename(F); }
 		}
 		return Best;
@@ -385,7 +401,7 @@ void UWbUiSubsystem::ListSaves()
 	{
 		FWbSaveInfo I;
 		I.File = FPaths::GetBaseFilename(F);
-		I.Time = IFileManager::Get().GetTimeStamp(*(Dir / F));
+		I.Time = SaveTime(I.File);
 		const TSharedPtr<FJsonObject> J = ReadJson(Dir / (I.File + TEXT(".json")));
 		I.Name = JStr(J, TEXT("name"));
 		if (I.Name.IsEmpty()) { I.Name = I.File; }
@@ -451,6 +467,7 @@ bool UWbUiSubsystem::SaveGame(const FString& Name, const FString& Kind, const FS
 	J->SetNumberField(TEXT("money"), double(M.Company.Balance));
 	J->SetNumberField(TEXT("moneyKnown"), M.Company.bMoneyKnown ? 1 : 0);
 	J->SetStringField(TEXT("map"), GWbMapName);
+	J->SetStringField(TEXT("savedAt"), FString::Printf(TEXT("%lld"), FDateTime::UtcNow().GetTicks()));   // to the tenth of a microsecond: the newest is the newest
 	if (const AWbCameraPawn* Cam = AWbCameraPawn::Get(this))
 	{
 		const FWbCamPose& P = Cam->GetPose();

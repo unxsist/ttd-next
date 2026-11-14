@@ -324,8 +324,7 @@ The size is a setting of the one generator: on 256 tiles everything is as it was
 - The plan is the streets and blocks only: what stands in a block in 1935, 1965 or 2050, and the
   county for a start year after 1905, come from the core's growth run forward (asked of the core:
   `advance_towns`); the 2050 county is still the stopgap built by its own rules.
-- The decades county's industries cluster in the east, and two villages lie within 60 tiles of
-  the south edge.
+- Two of the decades county's villages lie within 60 tiles of its south edge (450 m).
 - 85,620 objects: four times the 2 km county's area with only 2.4 times its objects, by thinning
   the trees; more needs the engine's measure.
 

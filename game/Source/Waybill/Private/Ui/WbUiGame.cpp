@@ -726,6 +726,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back.") });
 		// <<< rail
 		// <<< rail
+		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
+		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
+		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
+		M.Stock.Reset();
 		// >>> ui (the decades): the upgrade tool's icon, and the guideway as a tool of its own on the bar (the world lays it as
 		// the track tool's fifth option: UWbUiSubsystem::GetTool says "track", 4 while it is in hand)
 		for (FWbVmTool& T : M.Tools)
@@ -736,10 +740,6 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Add(Tool(TEXT("guideway"), TEXT("8"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320));
 		M.Tools.Last().Icon = TEXT("maglev");
 		// <<< ui
-		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
-		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
-		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
-		M.Stock.Reset();
 	}
 	if (M.Stock.Num() == 0 && Content)
 	{

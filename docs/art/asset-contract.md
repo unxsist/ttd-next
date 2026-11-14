@@ -627,16 +627,18 @@ car's length. Built to the guideway's section above.
 
 | What | Number |
 |---|---|
+| Class | The **Swift** class (the 1905 express is a Kestrel): the county's regional maglev |
 | Ids | `maglev_car_a` (lead, nose at -Y, head lamps lit), `maglev_car_b` (middle), `maglev_car_a_rear` (the same lead car modelled turned round, nose at +Y, tail lamps lit: place it like any car, do not rotate it) |
 | Length over coupling planes | lead and rear 26.0 m, middle 24.8 m. A three-car set (a, b, a_rear) is 76.8 m and fits the 96 m station; four cars are 101.6 m and do not |
 | Body width | 3.44 m (half width 1.72 at floor level and at the waist) |
 | **Floor and door sill** | z = +1.00. Platforms at z = +1.00 for level boarding, platform edge at \|x\| = 1.80 |
-| Roof | 3.86 m; 4.08 m over the roof equipment. Keep anything over the track above z = +4.60 |
+| Roof | 3.86 m; 4.10 m over the roof equipment (as built). Keep anything over the track above z = +4.60 |
 | Lowest point | z = -0.92: the skirts beside the deck (\|x\| 1.46 .. 1.78) and the levitation magnets under its edge (\|x\| 1.04 .. 1.38, top at z = -0.60) |
 | Doors | two per side per car, both sides, 1.30 m clear and 2.05 m high. Centres from the car's middle: lead car y = -4.30 and +7.20 (rear car, turned: y = -7.20 and +4.30), middle car y = -6.20 and +6.20. Anchors `door_l_1`, `door_l_2` (-X) and `door_r_1`, `door_r_2` (+X), numbered from -Y, at the middle of the opening on the sill (z = 1.00, \|x\| = 1.72) |
 | Doors along a three-car set | from the tip of the nose: 8.7, 20.2, 32.2, 44.6, 56.6 and 68.1 m |
 | Lamps | `light_head_l`, `light_head_r` (white) and `light_tail_l`, `light_tail_r` (red) in the nose of both end cars; slots `emit_head`, `emit_tail`, `emit_cabin` (the saloon's lighting, seen through the glass) |
 | Coupling | planes at y = +-length / 2, as for trains; the gangway bellows of two cars meet there |
+| Lit windows | the saloon's and doors' panes are the slot `glass_saloon`, whose base colour is the light INSIDE (warm white): the glass master shows a dark room by day; raise that slot's `Glow` (about 1.5 to 3) at dusk. `emit_cabin` (ceiling light lines), `emit_head`, `emit_tail`, `emit_display` (amber destination displays, no text) are ordinary emissive slots |
 
 ### `guideway_station_a` as built (structures artist, 2026-11-14)
 

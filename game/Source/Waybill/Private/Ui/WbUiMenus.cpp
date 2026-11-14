@@ -83,7 +83,10 @@ namespace
 			TArray<uint8> Bytes;
 			if (FFileHelper::LoadFileToArray(Bytes, *(ContentDir / F))) { Md5.Update(Bytes.GetData(), Bytes.Num()); }
 		}
-		FString Bin = FModuleManager::Get().GetModuleFilename(TEXT("WaybillCore"));
+		FString Bin;
+#if !IS_MONOLITHIC   // integration: a module's own file exists only in modular (editor) builds; the game target is one executable
+		Bin = FModuleManager::Get().GetModuleFilename(TEXT("WaybillCore"));
+#endif
 		if (Bin.IsEmpty() || !FPaths::FileExists(Bin)) { Bin = FPlatformProcess::ExecutablePath(); }
 		const FString Build = FString::Printf(TEXT("%s|%lld|%lld"), *FPaths::GetCleanFilename(Bin), IFileManager::Get().GetTimeStamp(*Bin).GetTicks(), IFileManager::Get().FileSize(*Bin));
 		const FTCHARToUTF8 BuildUtf8(*Build);

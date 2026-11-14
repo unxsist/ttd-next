@@ -1,0 +1,296 @@
+{
+ "id": "wagon_grain_1970_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 15.0,
+ "bounds": {
+  "min": [
+   -1.465,
+   -7.47,
+   0.163
+  ],
+  "max": [
+   1.465,
+   7.47,
+   3.75
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wagon_1970_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -4.9,
+    0
+   ],
+   "wheelbase": 1.83,
+   "parts": [
+    {
+     "mesh": "wagon_1970_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -0.915,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "wagon_1970_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      0.915,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  },
+  {
+   "mesh": "wagon_1970_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    4.9,
+    0
+   ],
+   "wheelbase": 1.83,
+   "parts": [
+    {
+     "mesh": "wagon_1970_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -0.915,
+      0.46
+     ],
+     "radius": 0.46
+    },
+    {
+     "mesh": "wagon_1970_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      0.915,
+      0.46
+     ],
+     "radius": 0.46
+    }
+   ]
+  }
+ ],
+ "anchors": {
+  "hatch": [
+   0.0,
+   0.0,
+   3.75
+  ],
+  "coupler_front": [
+   0.0,
+   -7.5,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   7.5,
+   1.05
+  ]
+ },
+ "tris": 19022,
+ "materials": [
+  "m_paint_grain_buff",
+  "nosnow_black",
+  "nosnow_steel",
+  "m_paint_warn_yellow"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1472616,
+ "problems": [],
+ "notes": "1970s bogie freight wagon of the corporate railway. Both bogies are one mesh (wagon_1970_bogie, with wagon_1970_wheelset), shared by the three 1970 wagons: each entry lists its wheelsets. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 15.0,
+ "tris_all_parts_drawn": 87006,
+ "material_params": {
+  "m_paint_grain_buff": {
+   "base_color_linear": [
+    0.5029,
+    0.4125,
+    0.2462
+   ],
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_paint_warn_yellow": {
+   "base_color_linear": [
+    0.7305,
+    0.4125,
+    0.013
+   ],
+   "roughness": 0.44,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -5.815,
+   "radius": 0.46,
+   "on": "wagon_1970_bogie",
+   "mesh": "wagon_1970_wheelset",
+   "driven": false
+  },
+  {
+   "y": -3.985,
+   "radius": 0.46,
+   "on": "wagon_1970_bogie",
+   "mesh": "wagon_1970_wheelset",
+   "driven": false
+  },
+  {
+   "y": 3.985,
+   "radius": 0.46,
+   "on": "wagon_1970_bogie",
+   "mesh": "wagon_1970_wheelset",
+   "driven": false
+  },
+  {
+   "y": 5.815,
+   "radius": 0.46,
+   "on": "wagon_1970_bogie",
+   "mesh": "wagon_1970_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -4.9,
+   "mesh": "wagon_1970_bogie",
+   "wheelbase": 1.83
+  },
+  {
+   "y": 4.9,
+   "mesh": "wagon_1970_bogie",
+   "wheelbase": 1.83
+  }
+ ],
+ "rigid_span": 9.8,
+ "era": 1970,
+ "years_on_sale": [
+  1968,
+  2010
+ ],
+ "shared_part_meshes": [
+  "wagon_1970_bogie",
+  "wagon_1970_wheelset"
+ ],
+ "age": 0.7,
+ "surfaces": {
+  "m_paint_grain_buff": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.75,
+   "normal_strength": 0.18,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_warn_yellow": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "wagon_grain_1970_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 42.1,
+  "coverage": 0.565,
+  "area_m2": 334.5,
+  "borrowed_faces": 1344,
+  "seconds": 6.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.163,
+   0.096,
+   0.207,
+   0.333
+  ]
+ }
+}

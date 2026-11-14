@@ -1,0 +1,520 @@
+{
+ "id": "loco_electric_2000_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 19.0,
+ "bounds": {
+  "min": [
+   -1.57,
+   -9.47,
+   0.11
+  ],
+  "max": [
+   1.57,
+   9.47,
+   4.56
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "loco_electric_2000_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    -4.95,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "loco_electric_2000_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.625
+     ],
+     "radius": 0.625
+    },
+    {
+     "mesh": "loco_electric_2000_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.625
+     ],
+     "radius": 0.625
+    }
+   ]
+  },
+  {
+   "mesh": "loco_electric_2000_a_bogie",
+   "kind": "bogie",
+   "at": [
+    0,
+    4.95,
+    0
+   ],
+   "wheelbase": 2.6,
+   "parts": [
+    {
+     "mesh": "loco_electric_2000_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      -1.3,
+      0.625
+     ],
+     "radius": 0.625
+    },
+    {
+     "mesh": "loco_electric_2000_a_wheelset",
+     "kind": "wheelset",
+     "at": [
+      0,
+      1.3,
+      0.625
+     ],
+     "radius": 0.625
+    }
+   ]
+  },
+  {
+   "mesh": "loco_electric_2000_a_panto_lower",
+   "kind": "pantograph",
+   "at": [
+    0.0,
+    -6.069999999999999,
+    3.9400000000000004
+   ],
+   "l1": 1.62,
+   "l2": 1.8,
+   "head_dy": 0.06,
+   "head_top_dz": 0.088,
+   "rest_h": 0.16,
+   "parts": [
+    {
+     "mesh": "loco_electric_2000_a_panto_upper",
+     "kind": "pantograph_upper",
+     "at": [
+      0.0,
+      1.62,
+      0.0
+     ]
+    },
+    {
+     "mesh": "loco_electric_2000_a_panto_head",
+     "kind": "pantograph_head",
+     "at": [
+      0.0,
+      0.06,
+      0.0
+     ]
+    }
+   ],
+   "flip": false
+  },
+  {
+   "mesh": "loco_electric_2000_a_panto_lower",
+   "kind": "pantograph",
+   "at": [
+    0.0,
+    6.07,
+    3.9400000000000004
+   ],
+   "l1": 1.62,
+   "l2": 1.8,
+   "head_dy": 0.06,
+   "head_top_dz": 0.088,
+   "rest_h": 0.16,
+   "parts": [
+    {
+     "mesh": "loco_electric_2000_a_panto_upper",
+     "kind": "pantograph_upper",
+     "at": [
+      0.0,
+      1.62,
+      0.0
+     ]
+    },
+    {
+     "mesh": "loco_electric_2000_a_panto_head",
+     "kind": "pantograph_head",
+     "at": [
+      0.0,
+      0.06,
+      0.0
+     ]
+    }
+   ],
+   "flip": true
+  }
+ ],
+ "anchors": {
+  "coupler_front": [
+   0.0,
+   -9.5,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   9.5,
+   1.05
+  ],
+  "light_head_l": [
+   -0.82,
+   -9.08,
+   1.62
+  ],
+  "light_head_r": [
+   0.82,
+   -9.08,
+   1.62
+  ],
+  "light_tail_l": [
+   -1.06,
+   9.08,
+   1.62
+  ],
+  "light_tail_r": [
+   1.06,
+   9.08,
+   1.62
+  ],
+  "horn": [
+   0.0,
+   -8.62,
+   3.4
+  ],
+  "cab_front": [
+   0.0,
+   -7.82,
+   2.6
+  ],
+  "cab_rear": [
+   0.0,
+   7.82,
+   2.6
+  ]
+ },
+ "tris": 66498,
+ "materials": [
+  "m_paint_charcoal",
+  "m_paint_band_red",
+  "m_paint_roof_grey",
+  "nosnow_black",
+  "nosnow_black_rubber",
+  "glass_window",
+  "nosnow_floor_dark",
+  "emit_head",
+  "nosnow_lens_dark",
+  "nosnow_steel",
+  "emit_tail",
+  "nosnow_insulator",
+  "nosnow_panto",
+  "m_copper",
+  "nosnow_seat"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 4620168,
+ "problems": [],
+ "notes": "Shrike class (2000), electric. Bogies: one mesh used twice, each entry lists its wheelsets. Lamps: the -Y end's head lamps lit (emit_head), the +Y end's tail lamps (emit_tail); swap per instance when the +Y end leads. left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). Both pantographs share one set of meshes; the entry with flip true is mirrored in Y. Raise the trailing one only. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "length_over_couplers": 19.0,
+ "tris_all_parts_drawn": 162130,
+ "material_params": {
+  "m_paint_charcoal": {
+   "base_color_linear": [
+    0.0319,
+    0.0343,
+    0.0369
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "m_paint_band_red": {
+   "base_color_linear": [
+    0.2874,
+    0.008,
+    0.016
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "m_paint_roof_grey": {
+   "base_color_linear": [
+    0.0762,
+    0.0802,
+    0.0802
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "glass_window": {
+   "base_color_linear": [
+    0.013,
+    0.0212,
+    0.0273
+   ],
+   "roughness": 0.06,
+   "metallic": 0.0
+  },
+  "nosnow_floor_dark": {
+   "base_color_linear": [
+    0.0395,
+    0.0423,
+    0.0452
+   ],
+   "roughness": 0.72,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_lens_dark": {
+   "base_color_linear": [
+    0.0091,
+    0.0091,
+    0.0103
+   ],
+   "roughness": 0.1,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_insulator": {
+   "base_color_linear": [
+    0.6724,
+    0.6308,
+    0.552
+   ],
+   "roughness": 0.22,
+   "metallic": 0.0
+  },
+  "nosnow_panto": {
+   "base_color_linear": [
+    0.305,
+    0.314,
+    0.305
+   ],
+   "roughness": 0.5,
+   "metallic": 0.6
+  },
+  "m_copper": {
+   "base_color_linear": [
+    0.6172,
+    0.162,
+    0.0648
+   ],
+   "roughness": 0.24,
+   "metallic": 1.0
+  },
+  "nosnow_seat": {
+   "base_color_linear": [
+    0.0343,
+    0.0482,
+    0.1384
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "nosnow_carbon": {
+   "base_color_linear": [
+    0.013,
+    0.013,
+    0.0144
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -6.25,
+   "radius": 0.625,
+   "on": "loco_electric_2000_a_bogie",
+   "mesh": "loco_electric_2000_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": -3.65,
+   "radius": 0.625,
+   "on": "loco_electric_2000_a_bogie",
+   "mesh": "loco_electric_2000_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 3.65,
+   "radius": 0.625,
+   "on": "loco_electric_2000_a_bogie",
+   "mesh": "loco_electric_2000_a_wheelset",
+   "driven": false
+  },
+  {
+   "y": 6.25,
+   "radius": 0.625,
+   "on": "loco_electric_2000_a_bogie",
+   "mesh": "loco_electric_2000_a_wheelset",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [
+  {
+   "y": -4.95,
+   "mesh": "loco_electric_2000_a_bogie",
+   "wheelbase": 2.6
+  },
+  {
+   "y": 4.95,
+   "mesh": "loco_electric_2000_a_bogie",
+   "wheelbase": 2.6
+  }
+ ],
+ "rigid_span": 9.9,
+ "era": 2000,
+ "years_on_sale": [
+  1999,
+  2040
+ ],
+ "class_name": "Shrike",
+ "traction": "electric",
+ "needs": "electric",
+ "age": 0.45,
+ "surfaces": {
+  "m_paint_charcoal": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_band_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_roof_grey": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_panto": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "wmask": {
+  "file": "loco_electric_2000_a_wmask.png",
+  "size": 2048,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 71.6,
+  "coverage": 0.688,
+  "area_m2": 563.1,
+  "borrowed_faces": 544,
+  "seconds": 17.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.28,
+   0.14,
+   0.093,
+   0.319
+  ]
+ }
+}

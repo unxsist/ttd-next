@@ -332,10 +332,11 @@ def scene(era, args):
             catenary(y0, y1, xs=(0.0, -4.6), portal=False, spacing=56.0)
         concrete_platform(-20.0, 56.0, 1, era=pera)
         name = ids[0].rsplit("_", 1)[0] if ids[0].endswith(("_cab", "_power")) else ids[0]
-        if era == "1970f":
-            name = "freight_1970"
         targets = {"far": (0.0, -12.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 1.9), "front": (-0.4, -28.0, 1.7), "side": (-1.0, -18.0, 2.0),
                    "evening": (0.0, -10.0, 1.8)}
+        if era == "1970f":
+            name = "freight_1970"
+            targets = {"far": (0.0, 22.0, 1.5), "near": (-0.3, 36.0, 2.0), "hero": (-0.6, 33.0, 2.0), "front": (-0.4, -28.0, 1.7)}
     else:
         ids = ["hst_1995_a_power"] + ["hst_1995_a_trailer"] * 4 + ["hst_1995_a_power_rear"]
         vs = train(ids, -30.0, wire=WIRE_Z)

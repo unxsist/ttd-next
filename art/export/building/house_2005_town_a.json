@@ -1,0 +1,90 @@
+{
+ "id": "house_2005_town_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -9.346,
+   -7.45,
+   -0.4
+  ],
+  "max": [
+   9.346,
+   7.4,
+   11.0283
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -4.5,
+   -5.1,
+   0.15
+  ]
+ },
+ "tris": 47808,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_alu",
+  "m_zinc",
+  "m_paint",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_ashlar_trim",
+  "m_roof_clay",
+  "m_iron",
+  "m_roof_clay_plain",
+  "m_paving",
+  "m_matte",
+  "m_timber_bare"
+ ],
+ "vertex_color": true,
+ "textures": 19,
+ "bytes": 39870720,
+ "problems": [],
+ "notes": "People living here: 10. Contemporary: a row of three townhouses of the 2000s, three storeys, each with its own gable to the street: red brick with a cream rendered top floor, white uPVC windows, a Juliet balcony, an integral garage, a block-paved forecourt with wheelie bins, a dish, small fenced gardens behind. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "house_2005_town_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 14.8,
+  "coverage": 0.53,
+  "area_m2": 2544.28,
+  "borrowed_faces": 18946,
+  "seconds": 11.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.289,
+   0.013,
+   0.112,
+   0.359
+  ]
+ },
+ "footprint_m": [
+  19.0,
+  15.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.28,
+ "height_m": 11.03,
+ "era": 2005,
+ "population": 10,
+ "floors": 3
+}

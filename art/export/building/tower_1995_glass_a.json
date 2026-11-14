@@ -1,0 +1,87 @@
+{
+ "id": "tower_1995_glass_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.45,
+   -11.45,
+   -0.4
+  ],
+  "max": [
+   11.45,
+   10.92,
+   63.55
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   0.0,
+   -11.3,
+   0.15
+  ]
+ },
+ "tris": 15720,
+ "materials": [
+  "m_alu",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_stone_concrete_white",
+  "m_paving",
+  "m_zinc",
+  "m_matte",
+  "m_stone_concrete",
+  "nosnow_under",
+  "m_ashlar_trim",
+  "m_paving_gravel"
+ ],
+ "vertex_color": true,
+ "textures": 15,
+ "bytes": 28367240,
+ "problems": [],
+ "notes": "People living here: 170. Contemporary: the 18-storey glass tower of the station quarter: blue-green glass curtain wall in horizontal bands (dark spandrel glass at every floor), a two-storey granite base with lit shop windows and a cantilevered entrance canopy, offices on the lower six floors, flats above with recessed corner balconies, a louvred plant crown, the window-cleaning cradle part way down the street face. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "wmask": {
+  "file": "tower_1995_glass_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 4.9,
+  "coverage": 0.613,
+  "area_m2": 26975.25,
+  "borrowed_faces": 3813,
+  "seconds": 9.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.179,
+   0.004,
+   0.034,
+   0.151
+  ]
+ },
+ "footprint_m": [
+  23.0,
+  23.0
+ ],
+ "made_by": "art/blender/village",
+ "suggested_age": 0.32,
+ "height_m": 63.55,
+ "era": 1995,
+ "population": 170,
+ "floors": 18
+}

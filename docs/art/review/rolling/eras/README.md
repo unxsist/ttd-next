@@ -16,7 +16,14 @@ maglev runs on the 2050 proof kit's guideway (the new `guideway_2045_*` is the t
 | Concrete and Sodium | mainline diesel | `loco_diesel_1960_a` + `coach_1970_a` | Raven |
 | Concrete and Sodium | mainline electric | `loco_electric_1966_a` + `coach_1970_a` | Heron |
 | Concrete and Sodium | electric multiple unit | `emu_1970_a_cab` + `emu_1970_a_mid` x 2 + `emu_1970_a_cab_rear` | Kittiwake |
+| Concrete and Sodium | freight wagons | `wagon_hopper_1970_a`, `wagon_grain_1970_a`, `wagon_container_1970_a` | |
 | Glass and Current | high-speed electric | `hst_1995_a_power` + `hst_1995_a_trailer` x 10 + `hst_1995_a_power_rear` | Peregrine |
+| Glass and Current | electric locomotive | `loco_electric_2000_a` | Shrike |
+| Glass and Current | regional electric unit | `emu_2005_a_cab` + `emu_2005_a_mid` x 2 + `emu_2005_a_cab_rear` | Linnet |
+| Glass and Current | diesel locomotive | `loco_diesel_2005_a` | Curlew |
+| The Quiet | high-speed electric | `hst_2040_a_power` + `hst_2040_a_trailer` x 10 + `hst_2040_a_power_rear` | Tern |
+| The Quiet | regional electric unit | `emu_2040_a_cab` + `emu_2040_a_mid` x 2 + `emu_2040_a_cab_rear` | Avocet |
+| The Quiet | driverless electric locomotive | `loco_auto_2040_a` | Rook |
 | The Quiet | next-generation maglev | `maglev_2045_lead_a` + `maglev_2045_mid_a` x 10 + `maglev_2045_lead_a_rear` | Swift |
 
 Numbers for the simulation (lengths, axles, bogie pivots, roster lines): `dimensions.md`.
@@ -42,6 +49,13 @@ Numbers for the simulation (lengths, axles, bogie pivots, roster lines): `dimens
 | 1970 Kittiwake unit | `1970_kittiwake_01_far.jpg` | `1970_kittiwake_02_evening.jpg` | |
 | 1995 Peregrine | `1995_peregrine_01_far.jpg` | `1995_peregrine_02_evening.jpg` | |
 | 2045 Swift | `2045_swift_01_far.jpg` | `2045_swift_02_nose.jpg`, `2045_swift_03_side.jpg` | `2045_swift_04_dusk.jpg` (lit band, light strip) |
+| 1970 freight: hoppers, grain hopper, container flat | `1970_freight_01_far.jpg` | `1970_freight_02_near.jpg` | |
+| 2000 Shrike electric | `2000_shrike_01_far.jpg` | `2000_shrike_02_evening.jpg` | |
+| 2005 Linnet unit | `2005_linnet_01_far.jpg` | `2005_linnet_02_evening.jpg` | |
+| 2005 Curlew diesel | `2005_curlew_01_far.jpg` | `2005_curlew_02_evening.jpg` | |
+| 2040 Tern high-speed | `2040_tern_01_far.jpg` | `2040_tern_02_evening.jpg` | |
+| 2040 Avocet unit | `2040_avocet_01_far.jpg` | `2040_avocet_02_evening.jpg` | |
+| 2040 Rook driverless | `2040_rook_01_far.jpg` | `2040_rook_02_evening.jpg` | |
 
 ## Not good enough yet (said plainly)
 
@@ -57,5 +71,10 @@ Numbers for the simulation (lengths, axles, bogie pivots, roster lines): `dimens
   the closest view; it rides the 2050 proof kit's thick guideway until the new one exists.
 - **The long coaches and the units** keep the bible's lengths but put their bogies 12.5 m apart (the kit's limit for the
   game's 30 m curves), so their ends overhang more than a real coach's.
-- **Shrike, Curlew, Rook, Linnet, Avocet, Tern** (2000 to 2040) are built and exported in the next run; their review frames
-  follow.
+- **Shrike, Curlew, Rook**: the shared modern cab is convincing at game distance; close up the front is a smooth lattice with
+  lamps and wipers, no sun visors or cab detail. The Rook's sensor nose is plain (a dark band, a lidar dome).
+- **Linnet, Avocet**: roof air-conditioning is a plain block; the windscreens show the dark cab through alpha glass in these
+  renders (the engine's glass is reflective).
+- **Tern**: shares the Peregrine's body and section; the nose is longer and smoother but the family resemblance is strong.
+- **1970 wagons**: 87k to 109k triangles with bogies drawn, over the 80k guideline (the shared freight bogie's coil springs
+  and the coal lumps); the container flat has two 20 ft boxes near its middle and bare deck at the ends.

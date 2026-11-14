@@ -2317,8 +2317,8 @@ def _front_garden(g, P, rng, segs, ys, path_xs, hedge=True, wall=True, lawn=None
     the doors, a lawn, a few standard roses."""
     for (x0, x1) in segs:
         if wall:
-            g.box((x0, -7.45, -0.1), (x1, -7.25, 0.45), "m_brick_red", (0.95, 0.9, 0.86), bevel=True)
-            g.box((x0 - 0.02, -7.47, 0.45), (x1 + 0.02, -7.23, 0.52), "m_brick_red", (0.8, 0.72, 0.7), bevel=True)
+            g.box((x0, -7.42, -0.1), (x1, -7.22, 0.45), "m_brick_red", (0.95, 0.9, 0.86), bevel=True)
+            g.box((x0 - 0.02, -7.44, 0.45), (x1 + 0.02, -7.2, 0.52), "m_brick_red", (0.8, 0.72, 0.7), bevel=True)
         if hedge:
             privet(g, rng, x0 + 0.05, -7.2 if wall else -7.4, x1 - 0.05, -6.6 if wall else -6.8, 1.2)
     for xd in path_xs:
@@ -2353,12 +2353,12 @@ def build_council_1925(seed=1925):
         for sgn in (-1, 1):
             # behind: a vegetable plot in rows, a shed, a line of washing
             x0, x1 = sorted((sgn * 1.0, sgn * 6.6))
-            g.box((x0, y1 + 1.2, -0.05), (x1, 6.6, 0.04), "m_matte", T.EARTH, skip=("z0",))
+            g.box((x0, y1 + 1.2, -0.05), (x1, 5.6, 0.04), "m_matte", T.EARTH, skip=("z0",))
             for k in range(5):
                 xx = x0 + 0.5 + k * (x1 - x0 - 1.0) / 4
-                for j in range(4):
+                for j in range(3):
                     if (k + j) % 3 == 0:
-                        T.plant(g, P, "grass_tuft_a", (xx, y1 + 1.6 + j * 1.0, 0.04), rng, 0.45)
+                        T.plant(g, P, "grass_tuft_a", (xx, y1 + 1.4 + j * 0.9, 0.04), rng, 0.45)
             g.box((sgn * 6.4 - 0.9, 6.0, -0.05), (sgn * 6.4 + 0.9, 7.3, 2.0), "m_timber", vg.tint((0.8, 0.75, 0.68), rng, 0.08, 0.02))
             g.box((sgn * 6.4 - 1.0, 5.9, 2.0), (sgn * 6.4 + 1.0, 7.4, 2.06), "m_matte", (0.06, 0.06, 0.06))
             washing_line(g, (sgn * 0.6, y1 + 0.6, 1.9), (sgn * 0.6, 5.8, 1.9), rng, z=1.9)
@@ -2444,7 +2444,7 @@ def build_town_2005(seed=2005):
         W(0, 4.6, zf + h + 0.8, 1.2, 1.3)
         W(0, 1.4, zf + h + 0.8, 1.2, 1.3)
         W(0, 3.0, zf + 2 * h + 0.75, 2.2, 1.3)
-        W(0, 3.0, zt + 1.0, 0.9, 1.0, mull=())
+        W(0, 3.0, zt + 0.8, 0.9, 1.0, mull=(), room_depth=0.9, floor_dz=-0.05, room_w=(0.5, 0.5))
         for z in (zf, zf + h, zf + 2 * h):
             W(2, 1.6, z + 0.8, 1.4, 1.3)
             W(2, 4.4, z + 0.8, 1.2, 1.3)

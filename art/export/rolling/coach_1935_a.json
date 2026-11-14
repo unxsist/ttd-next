@@ -21,7 +21,7 @@
    "kind": "bogie",
    "at": [
     0,
-    -7.0,
+    -6.25,
     0
    ],
    "wheelbase": 2.4,
@@ -53,7 +53,7 @@
    "kind": "bogie",
    "at": [
     0,
-    7.0,
+    6.25,
     0
    ],
    "wheelbase": 2.4,
@@ -123,7 +123,7 @@
    4.18
   ]
  },
- "tris": 57746,
+ "tris": 57642,
  "materials": [
   "m_paint_green",
   "m_paint_deco_cream",
@@ -144,11 +144,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3635692,
+ "bytes": 3627132,
  "problems": [],
  "notes": "Deco steel open coach (1935). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 102738,
+ "tris_all_parts_drawn": 102634,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -312,28 +312,28 @@
  },
  "axles": [
   {
-   "y": -8.2,
+   "y": -7.45,
    "radius": 0.525,
    "on": "coach_a_bogie",
    "mesh": "coach_a_wheelset",
    "driven": false
   },
   {
-   "y": -5.8,
+   "y": -5.05,
    "radius": 0.525,
    "on": "coach_a_bogie",
    "mesh": "coach_a_wheelset",
    "driven": false
   },
   {
-   "y": 5.8,
+   "y": 5.05,
    "radius": 0.525,
    "on": "coach_a_bogie",
    "mesh": "coach_a_wheelset",
    "driven": false
   },
   {
-   "y": 8.2,
+   "y": 7.45,
    "radius": 0.525,
    "on": "coach_a_bogie",
    "mesh": "coach_a_wheelset",
@@ -342,17 +342,17 @@
  ],
  "bogie_pivots": [
   {
-   "y": -7.0,
+   "y": -6.25,
    "mesh": "coach_a_bogie",
    "wheelbase": 2.4
   },
   {
-   "y": 7.0,
+   "y": 6.25,
    "mesh": "coach_a_bogie",
    "wheelbase": 2.4
   }
  ],
- "rigid_span": 14.0,
+ "rigid_span": 12.5,
  "era": 1935,
  "years_on_sale": [
   1934,
@@ -437,11 +437,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 64.9,
-  "coverage": 0.776,
-  "area_m2": 772.36,
+  "px_per_m": 65.0,
+  "coverage": 0.777,
+  "area_m2": 771.43,
   "borrowed_faces": 1424,
-  "seconds": 23.8,
+  "seconds": 22.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -454,9 +454,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.339,
+   0.338,
    0.088,
-   0.155,
+   0.156,
    0.201
   ]
  }

@@ -21,7 +21,7 @@
    "kind": "bogie",
    "at": [
     0,
-    -8.0,
+    -6.25,
     0
    ],
    "wheelbase": 2.6,
@@ -53,7 +53,7 @@
    "kind": "bogie",
    "at": [
     0,
-    8.0,
+    6.25,
     0
    ],
    "wheelbase": 2.6,
@@ -123,7 +123,7 @@
    4.16
   ]
  },
- "tris": 76602,
+ "tris": 76394,
  "materials": [
   "m_paint_rail_blue",
   "m_paint_coach_grey",
@@ -141,11 +141,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4476076,
+ "bytes": 4458956,
  "problems": [],
  "notes": "Corridor coach, second class (1970). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 23.0,
- "tris_all_parts_drawn": 144202,
+ "tris_all_parts_drawn": 143994,
  "material_params": {
   "m_paint_rail_blue": {
    "base_color_linear": [
@@ -282,28 +282,28 @@
  },
  "axles": [
   {
-   "y": -9.3,
+   "y": -7.55,
    "radius": 0.457,
    "on": "coach_1970_a_bogie",
    "mesh": "coach_1970_a_wheelset",
    "driven": false
   },
   {
-   "y": -6.7,
+   "y": -4.95,
    "radius": 0.457,
    "on": "coach_1970_a_bogie",
    "mesh": "coach_1970_a_wheelset",
    "driven": false
   },
   {
-   "y": 6.7,
+   "y": 4.95,
    "radius": 0.457,
    "on": "coach_1970_a_bogie",
    "mesh": "coach_1970_a_wheelset",
    "driven": false
   },
   {
-   "y": 9.3,
+   "y": 7.55,
    "radius": 0.457,
    "on": "coach_1970_a_bogie",
    "mesh": "coach_1970_a_wheelset",
@@ -312,17 +312,17 @@
  ],
  "bogie_pivots": [
   {
-   "y": -8.0,
+   "y": -6.25,
    "mesh": "coach_1970_a_bogie",
    "wheelbase": 2.6
   },
   {
-   "y": 8.0,
+   "y": 6.25,
    "mesh": "coach_1970_a_bogie",
    "wheelbase": 2.6
   }
  ],
- "rigid_span": 16.0,
+ "rigid_span": 12.5,
  "era": 1970,
  "years_on_sale": [
   1966,
@@ -392,10 +392,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 60.3,
-  "coverage": 0.756,
-  "area_m2": 872.74,
+  "coverage": 0.755,
+  "area_m2": 870.87,
   "borrowed_faces": 1424,
-  "seconds": 23.3,
+  "seconds": 21.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -408,9 +408,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.354,
-   0.05,
-   0.15,
+   0.353,
+   0.049,
+   0.151,
    0.21
   ]
  }

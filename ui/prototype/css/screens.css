@@ -374,3 +374,6 @@ button.callout { border: 1px solid var(--line-strong); color: var(--text); }
 .mainmenu .big-list > :nth-child(4) { animation-delay: 240ms; } .mainmenu .big-list > :nth-child(5) { animation-delay: 280ms; } .mainmenu .big-list > :nth-child(6) { animation-delay: 320ms; }
 .mainmenu .big-list > :nth-child(7) { animation-delay: 360ms; } .mainmenu .ver { animation-delay: 420ms; }
 .capture .mainmenu * { animation: none !important; }
+.tier-pick { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 4px; }
+.tier-pick .seg { align-self: flex-start; }
+.tier-say { margin: 0; font-size: var(--fs-body); line-height: 19px; color: var(--text-2); min-height: 38px; }

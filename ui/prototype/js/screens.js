@@ -48,18 +48,31 @@
   /* ---------------- New game: one screen ---------------- */
   Screens.newgame = function () {
     let tier = "cozy", map = "marlvale", seed = 7;
+    /* The six tiers as content/tiers.wbdata has them (the game reads that file; these are its numbers). */
+    const RULES = [
+      { id: "sandbox", name: "Sandbox", money: 0, build: 0, run: 0, upkeep: 0, income: 1000, auto: true, say: "Money without end and nothing to pay for. For building the railway you have in mind and watching it run." },
+      { id: "cozy", name: "Cozy", money: 300000, build: 750, run: 750, upkeep: 0, income: 1150, auto: true, say: "Generous money, cheap to build and run, and towns that are glad of a railway. Every pound is counted; nothing hurries you." },
+      { id: "easy", name: "Easy", money: 200000, build: 900, run: 900, upkeep: 500, income: 1050, auto: true, say: "Still kind, but track and buildings cost their upkeep." },
+      { id: "medium", name: "Medium", money: 120000, build: 1000, run: 1000, upkeep: 1000, income: 1000, recall: 100, say: "Prices and fares as listed. A railway has to pay its way." },
+      { id: "hard", name: "Hard", money: 80000, build: 1150, run: 1150, upkeep: 1250, income: 950, recall: 200, say: "Dearer to build and to run, thinner fares, and stations that start with little trust." },
+      { id: "godlike", name: "Godlike", money: 50000, build: 1300, run: 1300, upkeep: 1500, income: 900, recall: 300, say: "Little money, high prices and nothing given back. For players who know the game well." },
+    ];
+    const share = (pm, zero, listed) => pm === 0 ? zero : pm === 1000 ? listed : Math.round(pm / 10) + "% of the list";
     const NAMES = ["Alderdale", "Thornwick", "Marshby Vale", "Ashcombe", "Westmere", "Linfold"];
     const facts = { // the plan section 7
       sandbox: ["Unlimited", "None", "Everything is free", "Always friendly"], cozy: ["£150,000 to start", "None", "All of it", "Forgiving"],
     };
-    const factBox = h("dl.kv.facts"), tiers = h(".tiers"), cards = h(".mapcards");
+    const factBox = h("dl.kv.facts"), tiers = h(".tier-pick"), cards = h(".mapcards");
     const preview = s => { const cv = h("canvas", { width: 472, height: 400 }); setTimeout(() => HUD.drawMap(cv, "map", s)); return cv; };
     const draw = () => {
-      clear(tiers); add(tiers, TIERS.filter(t => t.id === "cozy" || t.id === "sandbox").map(t => {
-        const b = h("button.tier", { type: "button", cls: t.id === tier ? "is-on" : "" }, h("span.radio"), h(".col.grow", h("span.t", t.name), h("span.caption", t.text)));
-        b.addEventListener("click", () => { tier = t.id; sfx("ui.toggle.on"); draw(); });
-        return b; }));
-      clear(factBox); add(factBox, ["Money", "Bankruptcy", "Undo gives back", "Town councils"].map((k, i) => [h("dt", k), h("dd", facts[tier][i])]));
+      const r = RULES.find(t => t.id === tier);
+      clear(tiers); add(tiers, Seg(RULES.map(t => ({ id: t.id, label: t.name })), tier, v => { tier = v; draw(); }), h("p.tier-say", r.say));
+      clear(factBox); add(factBox, [
+        ["Money to start", r.id === "sandbox" ? "Unlimited" : fmt.money(r.money)], ["Track, stations and trains", share(r.build, "Free", "At list prices")],
+        ["Running a train", share(r.run, "Free", "At list prices")], ["Upkeep of track and buildings", share(r.upkeep, "None", "At list prices")],
+        ["Fares and freight", r.income === 1000 ? "As listed" : (r.income > 1000 ? "+" : "\u2212") + Math.abs(r.income - 1000) / 10 + "%"],
+        ["Trains stuck for each other", r.auto ? "The game frees them" : r.recall ? "Yours to free; a recall costs " + r.recall / 10 + "%" : "Yours to free"],
+      ].map(([k, v]) => [h("dt", k), h("dd", v)]));
       clear(cards);
       const card = (id, title, sub, body) => { const b = h("button.mapcard", { type: "button", cls: id === map ? "is-on" : "" }, body, h(".col", h("span.t", title), h("span.caption", sub)));
         b.addEventListener("click", e => { if (e.target.closest(".field, .ibtn")) return; map = id; sfx("ui.toggle.on"); draw(); }); return b; };
@@ -75,7 +88,7 @@
         h(".col", h(".sect", h(".sect-head", "Your company"), h("label.field", icon("edit"), h("input", { value: "Marlvale Railway" }))),
           h(".sect", h(".sect-head", "The county"), cards),
           h(".sect.flush", Row("Starting year", "Steam, gaslight and the penny post. Later years come with later builds.", h("span.strong.num.year", "1905")))),
-        h(".col", h(".sect", h(".sect-head", "How it plays", h("span.more", "You can change this later")), tiers), h(".sect", h(".sect-head", "What that means"), factBox))),
+        h(".col", h(".sect", h(".sect-head", "How it plays"), tiers), h(".sect", h(".sect-head", "What that means"), factBox))),
       onClose: () => document.body.classList.remove("in-menu"),
       foot: [Btn("Back", { cls: "ghost", key: "Esc", on: () => { m.close(); Screens.menu(); } }), h(".spacer"), h("span.caption", "A new county takes a few seconds to make."), Btn("Start", { cls: "primary lg", key: "Enter", on: () => m.close() })] });
     if (q.get("screen") === "newgame") document.body.classList.add("in-menu");

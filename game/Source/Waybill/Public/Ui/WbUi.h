@@ -425,7 +425,8 @@ public:
 	bool Btn(uint32 Id, const FWbRect& R, const FString& Label, const TCHAR* Icon = nullptr, EWbBtn Style = EWbBtn::Default, const FWbTip* T = nullptr, const TCHAR* Key = nullptr, int32 Size = 1, bool bOn = false, bool bDisabled = false);
 	bool IconBtn(uint32 Id, const FWbRect& R, const TCHAR* Icon, bool bOn = false, const FWbTip* T = nullptr, bool bOnImage = false, const TCHAR* Badge = nullptr);
 	float KeyChipWidth(const FString& Key) const;
-	void KeyChip(float X, float Y, const FString& Key);
+	/** bOnAccent: on a primary button (a darker wash of the accent, the button's own ink). */
+	void KeyChip(float X, float Y, const FString& Key, bool bOnAccent = false);
 	float PillWidth(const FString& Name) const;
 	bool Pill(uint32 Id, float X, float Y, const FWbVmLine& L, bool bClick);
 	void Code(float X, float Y, const FWbVmLine& L);

@@ -152,8 +152,21 @@ def views(total):
         "joint": (dict(shot=(13.0, 85.0, 4.0, 16.0), az=250.0), (-1.7, yn + 26.0, 1.5)),
         "roof": (dict(shot=(19.0, 70.0, 4.0, 56.0), az=236.0), (0.0, yn + 20.0, 3.9)),
         "under": (dict(shot=(15.0, 50.0, 4.0, -11.0), az=236.0), (-1.5, yn + 17.0, -0.2)),
-        "dusk": (dict(shot=(34.0, 85.0, 2.8, 20.0), az=232.0, sun_az=300.0, sun_el=4.0), (-0.5, yn + 16.0, 1.7)),
+        "dusk": (dict(shot=(34.0, 85.0, 2.8, 20.0), az=232.0, sun_az=300.0, sun_el=3.0), (-0.5, yn + 16.0, 1.7)),
     }
+
+
+def _dusk(scene, *_):
+    """Half an hour after sunset: the sun's last warm light low across the land, a deep blue sky that lights very little."""
+    for ob in scene.objects:
+        if ob.type == "LIGHT" and ob.name.startswith("_review_sun"):
+            ob.data.energy = 0.45
+            ob.data.color = (1.0, 0.52, 0.28)
+    w = scene.world
+    if w is not None and w.node_tree is not None and w.node_tree.nodes.get("Background"):
+        bg = w.node_tree.nodes["Background"]
+        bg.inputs["Color"].default_value = (0.09, 0.14, 0.30, 1.0)
+        bg.inputs["Strength"].default_value = 0.16
 
 
 def _shoot(view, focus, target, args, name, tag):
@@ -196,12 +209,14 @@ def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", 
         out.append(_shoot(view, focus, target, args, name, tag))
     if "dusk" in shots:      # the same train with its saloon lit: the glass slot takes the colour of the light inside
         clear_cars()
-        surf.GLOW = float(args.get("glow", 3.0))
+        surf.GLOW = float(args.get("glow", 1.4))
         stage.init()
         vs, total = place_set()
-        bpy.context.scene.view_settings.exposure = 1.6
         view, target = V["dusk"]
-        out.append(_shoot(view, vs[0]["objects"], target, args, "dusk", tag))
-        bpy.context.scene.view_settings.exposure = 0.0
+        bpy.app.handlers.render_pre.append(_dusk)          # wb.gamecam makes its sun and sky afresh: turn them down to dusk
+        try:
+            out.append(_shoot(view, vs[0]["objects"], target, args, "dusk", tag))
+        finally:
+            bpy.app.handlers.render_pre.remove(_dusk)
         surf.GLOW = 0.0
     return out

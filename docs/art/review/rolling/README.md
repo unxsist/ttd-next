@@ -1,5 +1,7 @@
 # Rolling stock: review (second pass, 2026-11-13)
 
+**2050:** the Swift class maglev has its own review page, [maglev.md](maglev.md).
+
 The Hollowbrook company's first trains, about 1905: an express 4-4-0 and its tender in bottle green, two claret-and-cream
 bogie coaches, a black 0-6-0 tank engine and three goods wagons. Fictional designs on period archetypes, no lettering.
 All of it is scripted Blender (`art/blender/rolling/`, rebuilt by `build_all.py`), exported to `C:\ttd\export\rolling\`

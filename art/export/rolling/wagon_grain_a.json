@@ -1,0 +1,289 @@
+{
+ "id": "wagon_grain_a",
+ "category": "rolling",
+ "footprint_tiles": null,
+ "length": 6.0,
+ "bounds": {
+  "min": [
+   -1.26,
+   -2.97,
+   0.262
+  ],
+  "max": [
+   1.26,
+   2.97,
+   3.8789
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wagon_wheelset_a",
+   "kind": "wheelset",
+   "at": [
+    0,
+    -1.45,
+    0.475
+   ],
+   "radius": 0.475
+  },
+  {
+   "mesh": "wagon_wheelset_a",
+   "kind": "wheelset",
+   "at": [
+    0,
+    1.45,
+    0.475
+   ],
+   "radius": 0.475
+  }
+ ],
+ "anchors": {
+  "hatch_a": [
+   0.0,
+   -1.55,
+   3.59
+  ],
+  "hatch_b": [
+   0.0,
+   0.0,
+   3.59
+  ],
+  "hatch_c": [
+   0.0,
+   1.55,
+   3.59
+  ],
+  "outlet_a": [
+   0.0,
+   -0.515,
+   0.6
+  ],
+  "outlet_b": [
+   0.0,
+   0.515,
+   0.6
+  ],
+  "coupler_front": [
+   0.0,
+   -3.0,
+   1.05
+  ],
+  "coupler_rear": [
+   0.0,
+   3.0,
+   1.05
+  ]
+ },
+ "tris": 31016,
+ "materials": [
+  "m_wood_oxide",
+  "m_iron",
+  "m_roof",
+  "nosnow_interior",
+  "m_wood",
+  "nosnow_black",
+  "nosnow_steel"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2585812,
+ "problems": [],
+ "notes": "Covered grain hopper wagon of about 1905: red-oxide planked body with no side doors, three loading hatches on the roof (the middle lid thrown open) reached by a running board and an end ladder at +Y, two iron discharge hoppers under the floor between the wheels with their slides and levers. Carries grain (10 t in content). Anchors hatch_a..c (where grain pours in), outlet_a/b (where it runs out). Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_wheelset_a), exported with wagon_coal_a. The hand brake is on the +X side only. Every board is separate geometry; no textures, flat PBR factors per slot (material_params). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
+ "wmask": {
+  "file": "wagon_grain_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 51.9,
+  "coverage": 0.568,
+  "area_m2": 221.05,
+  "borrowed_faces": 2400,
+  "seconds": 9.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.459,
+   0.068,
+   0.171,
+   0.227
+  ]
+ },
+ "length_over_couplers": 6.0,
+ "tris_all_parts_drawn": 43160,
+ "material_params": {
+  "m_wood_oxide": {
+   "base_color_linear": [
+    0.162,
+    0.0423,
+    0.0252
+   ],
+   "roughness": 0.74,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_roof": {
+   "base_color_linear": [
+    0.4125,
+    0.4125,
+    0.3813
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0
+  },
+  "nosnow_interior": {
+   "base_color_linear": [
+    0.2307,
+    0.1221,
+    0.0545
+   ],
+   "roughness": 0.7,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  }
+ },
+ "standards": {
+  "buffer_z": 1.05,
+  "buffer_x": 0.86,
+  "coupler_z": 1.05,
+  "gauge": 1.435
+ },
+ "axles": [
+  {
+   "y": -1.45,
+   "radius": 0.475,
+   "on": "body",
+   "mesh": "wagon_wheelset_a",
+   "driven": false
+  },
+  {
+   "y": 1.45,
+   "radius": 0.475,
+   "on": "body",
+   "mesh": "wagon_wheelset_a",
+   "driven": false
+  }
+ ],
+ "bogie_pivots": [],
+ "rigid_span": 2.9,
+ "shared_part_meshes": [
+  "wagon_wheelset_a"
+ ],
+ "age": 0.65,
+ "surfaces": {
+  "m_wood_oxide": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_roof": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.25,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.5,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_interior": {
+   "texture": "timber_dark",
+   "library": "world",
+   "covers_m": [
+    1.9011,
+    1.8006
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ }
+}

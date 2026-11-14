@@ -166,14 +166,17 @@ void AWbFuture::StepFilmRail()
 	case 2: bOk = Do(Drag(972, 704, 972, 664), TEXT("track south between the houses")); break;
 	case 3: bOk = Do(Drag(972, 664, 1416, 652), TEXT("track east along the fields")); break;
 	case 4: bOk = Do(Drag(1416, 652, 1420, 968), TEXT("track north over the river")); break;
-	case 5: bOk = Do(Drag(1420, 968, 1688, 1140), TEXT("track to Long Lingholt")); break;
-	case 6: bOk = Do(Host->Platform(211, 142, false, 7), TEXT("platforms at Long Lingholt")); break;
-	case 7: bOk = Do(Host->Depot(111, 88, 1), TEXT("depot")); break;
-	case 8:
+	// North of the river the played game's drag runs on the diagonal into the flour mill that main's industries
+	// put at tile 193, 136; the film's railway first runs on north, so that its diagonal passes above the mill.
+	case 5: bOk = Do(Drag(1420, 968, 1420, 1010), TEXT("track north past the river")); break;
+	case 6: bOk = Do(Drag(1420, 1010, 1688, 1140), TEXT("track to Long Lingholt, north of the mill")); break;
+	case 7: bOk = Do(Host->Platform(211, 142, false, 7), TEXT("platforms at Long Lingholt")); break;
+	case 8: bOk = Do(Host->Depot(111, 88, 1), TEXT("depot")); break;
+	case 9:
 		if (Ms.stations.size() < 2 || Ms.depots.empty()) { UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: %d stations and %d depots after building: no train"), int32(Ms.stations.size()), int32(Ms.depots.size())); bFilmDone = true; return; }
 		bOk = Do(wb::cmd::create_line(), TEXT("a line"), false);
 		break;
-	case 9:
+	case 10:
 	{
 		if (Ms.lines.empty()) { return; }      // not there yet: ask again in a few ticks
 		FilmLine = Ms.lines.back().id;
@@ -190,15 +193,15 @@ void AWbFuture::StepFilmRail()
 		bOk = Do(wb::cmd::line_set_consist(FilmLine, Types), TEXT("the express's consist"), false);
 		break;
 	}
-	case 10: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[0].id, 0, 0), TEXT("first stop"), false); break;
-	case 11: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[1].id, 0, 0), TEXT("second stop"), false); break;
-	case 12: bOk = Do(wb::cmd::buy_train(FilmLine, Ms.depots[0].id), TEXT("the express"), false); break;
+	case 11: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[0].id, 0, 0), TEXT("first stop"), false); break;
+	case 12: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[1].id, 0, 0), TEXT("second stop"), false); break;
+	case 13: bOk = Do(wb::cmd::buy_train(FilmLine, Ms.depots[0].id), TEXT("the express"), false); break;
 	default:
 		bFilmDone = true;
 		UE_LOG(LogWb, Display, TEXT("LogWb: film railway: laid; %d trains at tick %u"), int32(Snap->trains.size()), Snap->tick);
 		return;
 	}
-	if (!bOk && FilmStep < 8) { bFilmDone = true; UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: stopped at step %d: no train"), FilmStep); return; }
+	if (!bOk && FilmStep < 9) { bFilmDone = true; UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: stopped at step %d: no train"), FilmStep); return; }
 	++FilmStep;
 }
 

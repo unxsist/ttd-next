@@ -1,0 +1,11 @@
+# Where the film's 1905 train is through the valley shot (look engineer). -map=marlvale -wbfilmrail
+shot p380 dur=1 look=1350,985 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=380
+shot p400 dur=1 look=1350,985 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=400
+shot p415 dur=1 look=1350,985 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=415
+shot p425 dur=1 look=1350,985 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=425
+shot p435 dur=1 look=1330,990 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=435
+shot p445 dur=1 look=1310,994 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=445
+shot p455 dur=1 look=1290,997 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=455
+shot p470 dur=1 look=1270,1000 dist=1150 bearing=45 pitch=33 fov=15 blur=2.6 clock=470
+shot town  dur=1 look=1096,744 dist=900 bearing=42 pitch=36 fov=15 blur=2.6 clock=352
+shot open  dur=1 look=1060,900 dist=2450 bearing=42 pitch=36 fov=15 blur=3.4 clock=396

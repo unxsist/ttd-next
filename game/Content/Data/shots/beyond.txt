@@ -14,22 +14,22 @@ shot open dur=9 look=1060,900 dist=2600>2300 bearing=40>44 pitch=36 fov=15 blur=
 1905: clock=392
 
 segment town 1905>2050 dissolve=4.5,3.0
-shot town dur=12 look=1000,800>1030,815 dist=700>620 bearing=40>46 pitch=36 fov=15 blur=2.6
+shot town dur=12 look=1105,752>1088,736 dist=960>830 bearing=40>44 pitch=36 fov=15 blur=2.6
 1905: clock=346
-2050: mt=-40
+2050: mt=-36
 
 segment bridge 1905>2050 dissolve=3.5,3.0
 shot bridge dur=11 cam=868,918,7g>876,914,7g look=990,946,7 fov=26 blur=0.8
 1905: clock=300
 2050: mt=-50
 
-segment valley 1905>2050 dissolve=5.5,2.5
-shot valley dur=12 look=1300,962>1284,960 dist=1180>1100 bearing=44>47 pitch=33 fov=15 blur=2.6
-1905: clock=420
-2050: mt=-52
+segment valley 1905>2050 dissolve=7,2.5
+shot valley dur=14 look=1350,985>1215,1010 dist=1150>1110 bearing=45>47 pitch=33 fov=15 blur=2.6
+1905: clock=440
+2050: mt=-54
 
 segment station 1905>2050 dissolve=2.0,2.5
-shot station dur=13 cam=1112,786,16g>1118,790,15g look=1204,832,12 fov=34 blur=0.7
+shot station dur=13 look=1204,836 dist=440>400 bearing=74>86 pitch=29 fov=15 blur=1.6
 1905: clock=300
 2050: mt=-36
 

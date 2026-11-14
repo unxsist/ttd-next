@@ -49,6 +49,12 @@ while read -r id year dur; do
   want="$res@$fps $(cat "$f" "$tune" | md5sum | cut -c1-12)"
   if [[ $fresh == 0 && "$have" == "$want" && ( -z "$only" || "$only" != *" $seg "* ) ]]; then echo "clip $id: kept"; continue; fi
   if [[ -n "$only" && "$only" != *" $seg "* && "$have" != no ]]; then echo "clip $id: kept (not asked for)"; continue; fi
+  # A teammate can hold the machine between clips (an import into main's content cannot save files a game
+  # holds open): while C:\ttd\tmp\look-hold.txt exists no new clip starts (at most 20 minutes).
+  for wait in $(seq 1 60); do
+    [[ "$(ue_ps "Test-Path 'C:/ttd/tmp/look-hold.txt'" | tr -d '\r' | tail -1)" == True ]] || break
+    echo "   held by C:/ttd/tmp/look-hold.txt ($(date +%H:%M))"; sleep 20
+  done
   # Never beside a starved machine: a capture next to three other games crawls, and paging makes it worse.
   for wait in $(seq 1 40); do
     free=$(ue_ps "[int]((Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB)" | tr -d '\r' | tail -1)

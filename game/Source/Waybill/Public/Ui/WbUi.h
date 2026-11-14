@@ -588,8 +588,8 @@ public:
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
 	FString Version = TEXT("Version 0.2 \u00B7 First Haul");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
-	TArray<FNgTown> NgTowns[3];
-	FString NgNote[3];
+	TArray<FNgTown> NgTowns[4];
+	FString NgNote[4];
 	void SettingsChanged(int32 Tab) { Set.Chosen |= 1 << Tab; if (Tab == 2) { ApplyInterfaceSettings(); } if (OnSettings) { OnSettings(Tab); } }
 	bool KeyIs(const FKey& Key, const TCHAR* Action) const { return Key.IsValid() && Key == KeyOf(FName(Action)); }
 	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
@@ -606,7 +606,7 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
-	TWeakObjectPtr<UTexture> NgPreview[3];
+	TWeakObjectPtr<UTexture> NgPreview[4];
 	bool bNgBusy = false;               // a county is being made
 	double MainAt = -100.0, ScreenAt = -100.0;
 	bool bStartScreen = false;

@@ -178,7 +178,7 @@ struct FWbUiWorldState
 
 	// ---- the menus ----
 	TMap<FString, TStrongObjectPtr<UTexture2D>> Thumbs;            // saved games' pictures, by file
-	TStrongObjectPtr<UTexture2D> Preview[3];                       // the new game screen's maps: Marlvale, a county from a seed, the 4 km Marlvale
-	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[3];
+	TStrongObjectPtr<UTexture2D> Preview[4];                       // the new game screen's maps: Marlvale, a county from a seed, the 4 km Marlvale, Hollowbrook
+	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[4];
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> MakeJob;     // the county of a new game, made as it stands in its starting year
 };

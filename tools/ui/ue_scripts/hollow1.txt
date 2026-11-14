@@ -1,0 +1,38 @@
+# Hollowbrook on the new game screen, and a problem tag cut at its first full stop.
+# The fourth card (after the 4 km and the 2 km Marlvale): Hollowbrook, kept in spring 1905 (no year to choose).
+# Then a track drag across the village: refused, each reason tagged where it is, a long one cut to its first sentence.
+#   tools/ui/ue_run.sh hollow1 tools/ui/ue_scripts/hollow1.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+expect screen newgame
+waitfor preview
+wait 30
+jshot h00_newgame_four_cards
+xmouse ui:card_hollowbrook
+xclick
+wait 20
+jshot h01_newgame_hollowbrook
+xkey Enter
+waitfor ingame
+wait 200
+expect year 1905
+expect startscreen off
+jshot h02_hollowbrook
+xkey One
+xkey Q
+expect tool track
+# the whole valley in view (512 m), so every problem of the drag has its tag on the screen
+cam set 256 256 0 62 1000
+wait 60
+xdrag map:40,200 map:470,330 160 hold
+jshot h03_track_problems_tagged
+expect problems >0
+xkey Escape
+xrelease
+wait 20
+tool none
+quit

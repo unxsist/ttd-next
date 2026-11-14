@@ -30,6 +30,9 @@
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/SecureHash.h"
+#include "Modules/ModuleManager.h"
+#include "HAL/PlatformProcess.h"
 #include "RHI.h"
 #include "Scalability.h"
 #include "Serialization/JsonReader.h"
@@ -57,6 +60,49 @@ namespace
 	/** A scripted run starts from the default settings unless it is the test of keeping them (-wbkeepsettings). */
 	bool ReadsSettings() { return !IsScriptRun() || FParse::Param(FCommandLine::Get(), TEXT("wbkeepsettings")); }
 	FString UiDir() { return FPaths::ProjectSavedDir() / TEXT("Ui"); }
+
+	/**
+	 * The made counties' cache tag: which generator made a county. A county is kept by its seed, size and year and this
+	 * tag, which hashes the content tables it is made from (content/*.wb*, not the maps) and the build of the core
+	 * that made it (the WaybillCore module's binary, or the game's executable when the modules are built into it: its
+	 * name, time and size). The first time in a session, every county in the cache made by another generator is deleted:
+	 * after an update the same seed makes the county the new generator makes, never an old one kept from before.
+	 * Game thread only (it runs before any county job starts).
+	 */
+	const FString& CountyCacheTag()
+	{
+		static FString Tag;
+		if (!Tag.IsEmpty()) { return Tag; }
+		FMD5 Md5;
+		const FString ContentDir = Wb::DataDir() / TEXT("content");
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(ContentDir / TEXT("*.wb*")), true, false);
+		Files.Sort();
+		for (const FString& F : Files)
+		{
+			TArray<uint8> Bytes;
+			if (FFileHelper::LoadFileToArray(Bytes, *(ContentDir / F))) { Md5.Update(Bytes.GetData(), Bytes.Num()); }
+		}
+		FString Bin = FModuleManager::Get().GetModuleFilename(TEXT("WaybillCore"));
+		if (Bin.IsEmpty() || !FPaths::FileExists(Bin)) { Bin = FPlatformProcess::ExecutablePath(); }
+		const FString Build = FString::Printf(TEXT("%s|%lld|%lld"), *FPaths::GetCleanFilename(Bin), IFileManager::Get().GetTimeStamp(*Bin).GetTicks(), IFileManager::Get().FileSize(*Bin));
+		const FTCHARToUTF8 BuildUtf8(*Build);
+		Md5.Update(reinterpret_cast<const uint8*>(BuildUtf8.Get()), BuildUtf8.Length());
+		uint8 Digest[16];
+		Md5.Final(Digest);
+		Tag = BytesToHex(Digest, 4).ToLower();
+		// Counties of any other generator go.
+		const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
+		TArray<FString> Made;
+		IFileManager::Get().FindFiles(Made, *(Counties / TEXT("county_*.wbmap")), true, false);
+		int32 Gone = 0;
+		for (const FString& F : Made)
+		{
+			if (!F.EndsWith(TEXT("_") + Tag + TEXT(".wbmap")) && IFileManager::Get().Delete(*(Counties / F))) { ++Gone; }
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: interface: made counties are kept for generator %s (%d files; %d from other generators deleted)"), *Tag, Made.Num() - Gone, Gone);
+		return Tag;
+	}
 	/** Scripted runs keep their settings apart: a test never changes what the player chose. */
 	FString SettingsPath() { return UiDir() / (IsScriptRun() ? TEXT("settings.script.json") : TEXT("settings.json")); }
 
@@ -535,7 +581,7 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
-	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512");
+	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512"), bHollow = A.A == TEXT("hollowbrook");
 	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.
 	const FWbVmTier* Tier = Ui->Tiers.FindByPredicate([&](const FWbVmTier& T) { return T.Id == A.B; });
 	const bool bSandbox = A.B == TEXT("sandbox");
@@ -543,7 +589,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	const int32 Year = A.List.IsValidIndex(2) ? FMath::Clamp(A.List[2], 1850, 2050) : 1905;
 	const int32 PaceTicks = A.List.IsValidIndex(3) ? A.List[3] : 0;
 	const FString MapsDir = Wb::DataDir() / TEXT("content") / TEXT("maps");
-	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : TEXT("marlvale.wbmap")), Name = TEXT("Marlvale");
+	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : bHollow ? TEXT("hollowbrook.wbmap") : TEXT("marlvale.wbmap")), Name = bHollow ? TEXT("Hollowbrook") : TEXT("Marlvale");
 	int32 Seed = 5;
 	if (bCounty)
 	{
@@ -560,10 +606,10 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		const int32 At = Text.Find(TEXT("\ncalendar "));
 		if (At >= 0) { MapYear = FCString::Atoi(*Text.Mid(At + 10, 6)); }
 	}
-	if (Year != MapYear)
+	if (Year != MapYear && !bHollow)      // Hollowbrook is kept as it was made: spring 1905
 	{
 		const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
-		const FString Made = Counties / FString::Printf(TEXT("county_%d_%d_%d.wbmap"), Seed, bDecades ? 512 : 256, Year);
+		const FString Made = Counties / FString::Printf(TEXT("county_%d_%d_%d_%s.wbmap"), Seed, bDecades ? 512 : 256, Year, *CountyCacheTag());
 		if (!FPaths::FileExists(Made))
 		{
 			if (WS && WS->MakeJob.IsValid() && !WS->MakeJob->bDone) { OutProblem = TEXT("The county is still being made."); return false; }
@@ -640,7 +686,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 
 void UWbUiSubsystem::AskPreview(int32 Seed)
 {
-	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : 1;      // -1: the 4 km Marlvale, the decades county
+	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : Seed == -2 ? 3 : 1;      // -1: the 4 km Marlvale, the decades county; -2: Hollowbrook
 	if (!WS || (Slot != 1 && WS->Preview[Slot].IsValid())) { return; }
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
 	Job->Slot = Slot; Job->Seed = Seed;
@@ -648,18 +694,20 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 	if (Slot == 1) { Ui->bNgBusy = true; }
 	const FString Content = FPaths::ConvertRelativePathToFull(Wb::DataDir() / TEXT("content"));
 	const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
-	Async(EAsyncExecution::Thread, [Job, Content, Counties]()
+	const FString Tag = CountyCacheTag();      // on this thread: it may delete counties of another generator
+	Async(EAsyncExecution::Thread, [Job, Content, Counties, Tag]()
 	{
-		// The county a seed makes (cached: the same seed is the same county), or Marlvale as it ships.
+		// The county a seed makes (cached for this generator: the same seed is the same county), or a map as it ships.
 		if (Job->Slot == 0) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale.wbmap"); Job->UsedSeed = 0; }
 		else if (Job->Slot == 2) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale_512.wbmap"); Job->UsedSeed = 5; }
+		else if (Job->Slot == 3) { Job->MapFile = Content / TEXT("maps") / TEXT("hollowbrook.wbmap"); Job->UsedSeed = 0; }
 		else
 		{
 			IFileManager::Get().MakeDirectory(*Counties, true);
 			for (int32 Try = 0; Try < 6 && Job->MapFile.IsEmpty(); ++Try)
 			{
 				const int32 S = Job->Seed + Try;
-				const FString File = Counties / FString::Printf(TEXT("county_%d.wbmap"), S);
+				const FString File = Counties / FString::Printf(TEXT("county_%d_%s.wbmap"), S, *Tag);
 				std::string Err;
 				if (FPaths::FileExists(File) || FWbUiSimHost::MakeCounty(uint64(S), std::string(TCHAR_TO_UTF8(*Content)), std::string(TCHAR_TO_UTF8(*File)), Err)) { Job->MapFile = File; Job->UsedSeed = S; }
 			}
@@ -696,9 +744,10 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 				Job->Tiers.Add(T);
 			}
 		}
-		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile.
+		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile,
+		// Hollowbrook (half a kilometre) at four.
 		const bool bBig = Map.width() > 300;
-		const int32 K = bBig ? 1 : 2;
+		const int32 K = bBig ? 1 : Map.width() <= 96 ? 4 : 2;
 		Job->W = Map.width() * K; Job->H = Map.height() * K;
 		WbUiMapPixels(Map, K, Job->Px, true);
 		// The buildings, as on the mini-map: a light speck each.
@@ -762,7 +811,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 void UWbUiSubsystem::PollPreview()
 {
 	if (!WS) { return; }
-	for (int32 Slot = 0; Slot < 3; ++Slot)
+	for (int32 Slot = 0; Slot < 4; ++Slot)
 	{
 		TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe>& Job = WS->Job[Slot];
 		if (!Job.IsValid() || !Job->bDone || Job->W == -1) { continue; }

@@ -122,41 +122,50 @@ void AWbFuture::Tick(float DeltaTime)
 	ApplyDusk();
 }
 
-// The first railway, as the scripted game of the interface lays it (tools/ui/ue_scripts/game.txt): two
-// drags of track from Madderbridge's station ground to Elmby's, a platform row at each, a depot, then a
-// line between the two stations with an express on it. One command at a time, each planned first.
+// The first railway, as the engine engineer's played game lays it by pointer (tools/rail/scripts/first_haul.txt):
+// a platform row on Madderbridge's station ground, track out of its east end, south between the houses, east
+// along the fields, north over the river on a bridge, and on to Long Lingholt's station ground; a depot at the
+// town end of the first platform; then a line between the two stations with an express on it. One command at
+// a time, each planned first, through the same tools the player's pointer drives.
 void AWbFuture::StepFilmRail()
 {
 	const std::shared_ptr<const wb::Snapshot> Snap = Host->Snapshot();
 	if (!Snap || !Snap->map || Snap->tick < FilmWaitTick) { return; }
 	const wb::MapSnapshot& Ms = *Snap->map;
-	const auto Do = [&](wb::Command Command, const TCHAR* What)
+	const auto Do = [&](wb::Command Command, const TCHAR* What, bool bBuilds = true)
 	{
 		Command.company = 0;
 		const wb::Plan Plan = Host->Plan(Command);
-		if (!Plan.ok())
+		// A build that builds nothing is a miss; a line, a stop or a purchase builds nothing on the land.
+		if (!Plan.ok() || (bBuilds && Plan.items.empty() && Plan.cost == 0))
 		{
-			UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: %s refused: %s"), What, Plan.problems.empty() ? TEXT("?") : UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Plan.problems[0].code)));
+			const bool bProblem = !Plan.problems.empty();
+			UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: %s refused: %s (tile %d, %d; %d problems)"), What,
+				bProblem ? UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Plan.problems[0].code)) : TEXT("nothing to build"), bProblem ? Plan.problems[0].x : -1, bProblem ? Plan.problems[0].y : -1, int32(Plan.problems.size()));
 			return false;
 		}
 		Host->Submit(Command);
 		UE_LOG(LogWb, Display, TEXT("LogWb: film railway: %s (cost %lld) at tick %u"), What, int64(Plan.cost), Snap->tick);
 		return true;
 	};
-	const auto Mm = [](int32 Tile) { return Tile * 8000; };
-	FilmWaitTick = Snap->tick + 4;
+	const auto Drag = [&](double X0, double Y0, double X1, double Y1) { return Host->DragTrack(FMath::RoundToInt32(X0 * 1000.0), FMath::RoundToInt32(Y0 * 1000.0), FMath::RoundToInt32(X1 * 1000.0), FMath::RoundToInt32(Y1 * 1000.0), false, false); };
+	FilmWaitTick = Snap->tick + 5;
+	bool bOk = true;
 	switch (FilmStep)
 	{
-	case 0: Do(Host->DragTrack(Mm(122), Mm(86) + 4000, Mm(136), Mm(72) + 4000, false, false), TEXT("track out of Madderbridge")); break;
-	case 1: Do(Host->DragTrack(Mm(136), Mm(72) + 4000, Mm(194), Mm(40) + 4000, false, false), TEXT("track to Elmby")); break;
-	case 2: Do(Host->Platform(116, 86, false, 6), TEXT("platforms at Madderbridge")); break;
-	case 3: Do(Host->Platform(194, 40, false, 6), TEXT("platforms at Elmby")); break;
-	case 4: Do(Host->Depot(115, 86, 1), TEXT("depot")); break;
-	case 5:
+	case 0: bOk = Do(Host->Platform(112, 88, false, 7), TEXT("platforms at Madderbridge")); break;
+	case 1: bOk = Do(Drag(952, 708, 972, 704), TEXT("track out of the station")); break;
+	case 2: bOk = Do(Drag(972, 704, 972, 664), TEXT("track south between the houses")); break;
+	case 3: bOk = Do(Drag(972, 664, 1416, 652), TEXT("track east along the fields")); break;
+	case 4: bOk = Do(Drag(1416, 652, 1420, 968), TEXT("track north over the river")); break;
+	case 5: bOk = Do(Drag(1420, 968, 1688, 1140), TEXT("track to Long Lingholt")); break;
+	case 6: bOk = Do(Host->Platform(211, 142, false, 7), TEXT("platforms at Long Lingholt")); break;
+	case 7: bOk = Do(Host->Depot(111, 88, 1), TEXT("depot")); break;
+	case 8:
 		if (Ms.stations.size() < 2 || Ms.depots.empty()) { UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: %d stations and %d depots after building: no train"), int32(Ms.stations.size()), int32(Ms.depots.size())); bFilmDone = true; return; }
-		Do(wb::cmd::create_line(), TEXT("a line"));
+		bOk = Do(wb::cmd::create_line(), TEXT("a line"), false);
 		break;
-	case 6:
+	case 9:
 	{
 		if (Ms.lines.empty()) { return; }      // not there yet: ask again in a few ticks
 		FilmLine = Ms.lines.back().id;
@@ -168,18 +177,20 @@ void AWbFuture::StepFilmRail()
 				if (Ms.content->vehicles[i].id == Id) { for (int32 k = 0; k < Count; ++k) { Types.push_back(wb::i32(i)); } return; }
 			}
 		};
-		Add("loco_express_a", 1); Add("tender_a", 1); Add("coach_a", 4); Add("coach_brake_a", 1);
-		Do(wb::cmd::line_set_consist(FilmLine, Types), TEXT("the express's consist"));
+		const int32 Coaches = FMath::RoundToInt32(FWbTune::Get().F(TEXT("film.coaches"), 2.0f));
+		Add("loco_express_a", 1); Add("tender_a", 1); Add("coach_a", Coaches); Add("coach_brake_a", 1);
+		bOk = Do(wb::cmd::line_set_consist(FilmLine, Types), TEXT("the express's consist"), false);
 		break;
 	}
-	case 7: Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[0].id, 0, 0), TEXT("first stop")); break;
-	case 8: Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[1].id, 0, 0), TEXT("second stop")); break;
-	case 9: Do(wb::cmd::buy_train(FilmLine, Ms.depots[0].id), TEXT("the express")); break;
+	case 10: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[0].id, 0, 0), TEXT("first stop"), false); break;
+	case 11: bOk = Do(wb::cmd::line_add_stop(FilmLine, Ms.stations[1].id, 0, 0), TEXT("second stop"), false); break;
+	case 12: bOk = Do(wb::cmd::buy_train(FilmLine, Ms.depots[0].id), TEXT("the express"), false); break;
 	default:
 		bFilmDone = true;
 		UE_LOG(LogWb, Display, TEXT("LogWb: film railway: laid; %d trains at tick %u"), int32(Snap->trains.size()), Snap->tick);
 		return;
 	}
+	if (!bOk && FilmStep < 8) { bFilmDone = true; UE_LOG(LogWb, Warning, TEXT("LogWb: film railway: stopped at step %d: no train"), FilmStep); return; }
 	++FilmStep;
 }
 

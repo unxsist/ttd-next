@@ -81,6 +81,15 @@ constexpr u32 kGenPeriod = 300;        // houses offer passengers and mail ten t
 constexpr i32 kPaxRate = 600;          // per mille per person per month
 constexpr i32 kMailRate = 150;
 constexpr i32 kTownReachTiles = 40;    // a house belongs to the nearest town within this distance
+// Town growth (spec 08 4.4, 4.6, the Cozy tier).
+constexpr i32 kGrowUnit = 600;         // thousandths of a growth step a month, scaled by size and service
+constexpr i32 kNaturalService = 150;   // the service of a town nobody serves, per mille
+constexpr i32 kServicePassengers = 600; // per mille, all its passengers carried
+constexpr i32 kServiceMail = 200;
+constexpr i32 kServiceWant = 150;      // its want met last month
+constexpr u32 kWantPopulation = 300;   // a town this big wants flour ...
+constexpr u32 kWantPeople = 20;        // ... a tonne a month for every this many people
+constexpr i32 kGrowPlots = 8;          // a house goes on one of the nearest this many plots
 
 // ---- Lines and loading (spec 11) -----------------------------------------------
 constexpr u32 kLoadStep = 30;

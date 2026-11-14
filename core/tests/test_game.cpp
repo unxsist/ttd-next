@@ -780,6 +780,61 @@ WB_TEST(industries_produce_accept_and_process) {
     WB_EXPECT(snap->industries[0].cargo.size() == content->cargo.size());
 }
 
+// ---- Towns grow -----------------------------------------------------------------
+
+WB_TEST(a_served_town_grows) {
+    const ContentPtr content = wbt::game_content();
+    // The same two towns a year on: once with the railway running, once with nobody serving them.
+    Game served;
+    play(served, content);
+    World alone;
+    make_map(alone, content);
+    const u32 year = 12 * balance::kMonthTicks;
+    for (u32 i = 0; i < year; ++i) {
+        served.w.step();
+        alone.step();
+    }
+    const Town& a = served.w.towns.at(0);
+    const Town& b = alone.towns.at(0);
+    int built = 0;
+    for (const Event& e : served.w.events) built += e.type == EventType::HouseBuilt ? 1 : 0;
+    std::printf("  towns: served %s %u houses (%u built, service %d, %u people), unserved %u houses (%u built, service %d)\n", a.name.c_str(),
+                static_cast<u32>(a.houses.size()), a.grown, a.service, a.population, static_cast<u32>(b.houses.size()), b.grown, b.service);
+    WB_EXPECT(a.grown >= b.grown + 4);
+    WB_EXPECT(b.grown >= 1 && b.grown <= 4); // nobody serves it: a house or two a year, as spec 08 says
+    WB_EXPECT(a.service > 400 && b.service == balance::kNaturalService);
+    WB_EXPECT_EQ(static_cast<u32>(built), a.grown + served.w.towns.at(1).grown);
+    // The new houses stand in the town, beside its houses, and count for passengers and mail.
+    u32 people = 0;
+    for (const House& h : a.houses) {
+        people += h.population;
+        const i32 x = served.w.map.tile_x(h.tile);
+        const i32 y = served.w.map.tile_y(h.tile);
+        WB_EXPECT(max_of(abs_of(x - a.cx), abs_of(y - a.cy)) <= 4 + 3 * static_cast<i32>(isqrt64(static_cast<i64>(a.houses.size()))) / 2);
+        WB_EXPECT((served.w.map.tile(x, y).flags & kTileBlocked) != 0);
+    }
+    WB_EXPECT_EQ(people, a.population);
+    // Growth is part of the state: the same again gives the same town, and so does a save.
+    Game again;
+    play(again, content);
+    std::vector<u8> half;
+    for (u32 i = 0; i < year; ++i) {
+        if (i == year / 2) again.w.save_snapshot(half);
+        again.w.step();
+    }
+    WB_EXPECT(again.w.hash() == served.w.hash());
+    World resumed;
+    std::string err;
+    WB_EXPECT(resumed.load_snapshot(half.data(), half.size(), content, &err));
+    for (u32 i = year / 2; i < year; ++i) resumed.step();
+    WB_EXPECT(resumed.hash() == served.w.hash());
+    // What the screen reads.
+    Sim sim(content);
+    WB_EXPECT(sim.load_state(half.data(), half.size(), &err));
+    sim.step(1);
+    WB_EXPECT(sim.snapshot()->towns[0].service > 0);
+}
+
 // ---- Undo and land ---------------------------------------------------------------
 
 WB_TEST(undo_takes_a_build_back_exactly) {
@@ -1118,6 +1173,7 @@ WB_TEST(a_deadlock_is_reported) {
     Game g;
     play(g, content);
     World& w = g.w;
+    lay(w, content, tool::Node{144, kRowHx + 2}, tool::Node{160, kRowHx + 2}); // the land for a second platform, not joined yet (towns do not build on track)
     const u32 second = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
     Watch watch;
     run_watched(w, 8 * 60 * kTicksPerSecond, watch);

@@ -73,6 +73,16 @@ struct Town {
     TownMonth month;      // the economy month so far
     TownMonth last_month;
     bool visited = false; // a train has called at a station of this town
+    // Slice 2: growth (spec 08 4.4) and its want (4.6).
+    i32 budget = 0;       // thousandths of a growth step
+    u16 steps_left = 0;   // growth steps still to take this month ...
+    u16 step_every = 0;   // ... one every this many ticks
+    u16 step_wait = 0;
+    i32 service = 0;      // per mille, worked out at the start of the month from last month
+    u32 grown = 0;        // houses it has built
+    bool no_room = false; // its last growth step found no plot
+    u32 received_month[kMaxCargo] = {}; // deliveries to the town itself (not to an industry in it)
+    u32 received_last[kMaxCargo] = {};
 };
 
 // ---- Industries ------------------------------------------------------------------
@@ -350,6 +360,7 @@ enum class EventType : u8 {
                           // fewer), value = how many there are. Reported once per ring.
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
+    HouseBuilt = 16,      // a town id, b the new house's map object id
 };
 
 struct Event {

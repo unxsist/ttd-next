@@ -46,6 +46,7 @@ void station_update_acceptance(World& w, u32 slot);   // which cargo the buildin
 void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
+i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
 
 inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;

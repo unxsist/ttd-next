@@ -236,6 +236,11 @@ void Sim::publish_locked() {
         v.visited = town.visited;
         v.month = town.month;
         v.last_month = town.last_month;
+        v.service = town.service;
+        v.grown = town.grown;
+        v.no_room = town.no_room;
+        v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
+        if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {

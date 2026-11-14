@@ -907,9 +907,38 @@ Simplified against spec 09: no fields (a farm always makes its base), no level c
 closures or new industries (M3), one cargo per wagon (no refitting), deliveries go to one
 industry even if two in reach take the cargo.
 
+### 15.6 Towns grow
+
+Spec 08 4.4 in its simplest form, at the Cozy tier's numbers.
+
+- **Each month** (each town at its own tick, `(37 x id) mod 3,000` into the month) a town works
+  out its **service** from last month: 150 of its own, up to 600 for the share of its passengers
+  carried, up to 200 for mail, and 150 when its want was met. It earns
+  `600 x (1 + isqrt(houses) / 4) x service / 1000` thousandths of a growth step, and spreads the
+  whole steps evenly over the month.
+- **A growth step** builds one house on one of the 8 free plots nearest its centre (within
+  `4 + 1.5 x isqrt(houses)` tiles), drawn by keyed randomness. A plot is dry, flat to 2 m, has
+  nothing on it (no building, track or yard), and lies beside a road or lane (`Ground::RoadCobble`,
+  `LaneDirt`); in a town with no roads, beside one of its houses. The house faces that road.
+  Near the centre it is a terrace, a corner house or a shop; further out a cottage. Trees and
+  props on the plot go. The house joins the town at once (people, passengers, mail, acceptance).
+  Event `HouseBuilt` (`a` the town, `b` the map object); the map snapshot changes
+  (`land_revision`), so the new object appears.
+- **Its want**: a town of 300 people or more wants a tonne of flour a month for every 20 people,
+  once an industry on the map makes flour. Flour delivered to a station of the town (and not to
+  an industry there) counts.
+- Measured (`a_served_town_grows`): a village of 42 houses served by one train for an economy year
+  grows to 53 houses (service 595); the same village unserved builds 2.
+- What the screen reads: `TownStatus::service`, `grown`, `no_room` (it found no plot),
+  `want_cargo`, `want_amount`, `want_received_last_month`.
+
+Left out: the street plan and new streets (the core has no road network yet, so a town grows only
+along the roads and lanes the map gives it), building time and scaffolding, landmarks, house types
+by era and zone from content data, renewal, decline, the council.
+
 ## 16. Not there yet
 
-- No town growth, loans or AI yet (slices 2 and 3).
+- No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

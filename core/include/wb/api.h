@@ -100,6 +100,13 @@ struct TownStatus {
     bool visited = false; // a train has called
     TownMonth month;      // passengers and mail offered and carried, this month so far
     TownMonth last_month;
+    // Growth (slice 2).
+    i32 service = 0;      // per mille: how well it was served last month (what its growth this month follows)
+    u32 grown = 0;        // houses it has built itself
+    bool no_room = false; // it could not find a plot for its last house
+    i16 want_cargo = -1;  // what it would like (flour), or -1 ...
+    u32 want_amount = 0;  // ... how much a month ...
+    u32 want_received_last_month = 0; // ... and what it got last month
 };
 
 struct IndustryStatus {

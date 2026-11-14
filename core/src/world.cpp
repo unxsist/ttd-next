@@ -384,6 +384,15 @@ void save_town(Writer& ww, const Town& t) {
     save_town_month(ww, t.month);
     save_town_month(ww, t.last_month);
     ww.put_bool(t.visited);
+    ww.put_i32(t.budget);
+    ww.put_u16(t.steps_left);
+    ww.put_u16(t.step_every);
+    ww.put_u16(t.step_wait);
+    ww.put_i32(t.service);
+    ww.put_u32(t.grown);
+    ww.put_bool(t.no_room);
+    for (const u32 v : t.received_month) ww.put_u32(v);
+    for (const u32 v : t.received_last) ww.put_u32(v);
 }
 void load_town(Reader& rr, Town& t) {
     t.name = rr.get_str();
@@ -401,6 +410,15 @@ void load_town(Reader& rr, Town& t) {
     load_town_month(rr, t.month);
     load_town_month(rr, t.last_month);
     t.visited = rr.get_bool();
+    t.budget = rr.get_i32();
+    t.steps_left = rr.get_u16();
+    t.step_every = rr.get_u16();
+    t.step_wait = rr.get_u16();
+    t.service = rr.get_i32();
+    t.grown = rr.get_u32();
+    t.no_room = rr.get_bool();
+    for (u32& v : t.received_month) v = rr.get_u32();
+    for (u32& v : t.received_last) v = rr.get_u32();
 }
 
 void save_industry(Writer& ww, const Industry& d) {

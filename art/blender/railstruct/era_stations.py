@@ -191,9 +191,9 @@ def build_1935(seed=70):
                 24, center=(0.0, CY, 0.0), tint=CONC, smooth=False)
         g.lathe(CON, [(0.0, ZD - 0.02), (RD + 1.0, ZD - 0.02)], 24, center=(0.0, CY, 0.0), tint=(0.82, 0.82, 0.8), smooth=False)
         # the entrance: a flat canopy on two slim columns, steps of terrazzo
-        g.box(CON, (-3.4, RD + CY - 0.4, 3.4), (3.4, RD + CY + 2.2, 3.62), ch=0.03, tint=CONC)
+        g.box(CON, (-3.4, RD + CY - 0.4, 3.4), (3.4, RD + CY + 1.45, 3.62), ch=0.03, tint=CONC)
         for xx in (-3.0, 3.0):
-            tube(g, ST, (xx, RD + CY + 1.9, 0.0), (xx, RD + CY + 1.9, 3.4), 0.08, (0.15, 0.17, 0.16), 10)
+            tube(g, ST, (xx, RD + CY + 1.2, 0.0), (xx, RD + CY + 1.2, 3.4), 0.08, (0.15, 0.17, 0.16), 10)
         for k in range(3):
             g.box(CON, (-2.6 + 0.3 * k, RD + CY - 0.1 + 0.0, -0.2), (2.6 - 0.3 * k, RD + CY + 1.2 - 0.3 * k, 0.05 + 0.15 * k), ch=0.01, tint=CONC)
         g.box("m_paint", (-1.1, RD + CY - 0.12, 0.2), (1.1, RD + CY - 0.06, 2.6), tint=CRITTALL)

@@ -6,13 +6,13 @@
  "bounds": {
   "min": [
    -31.9028,
-   -4.0029,
+   -4.0224,
    -0.3022
   ],
   "max": [
    31.9022,
-   4.0029,
-   18.33
+   4.0026,
+   19.6673
   ]
  },
  "parts": [],
@@ -28,17 +28,17 @@
    6.5
   ]
  },
- "tris": 5832,
+ "tris": 6712,
  "materials": [
   "m_steel",
   "m_stone_concrete",
   "m_paint_timber",
-  "glass_clear",
+  "glass_window",
   "m_iron_paint"
  ],
  "vertex_color": true,
  "textures": 3,
- "bytes": 5816792,
+ "bytes": 5929444,
  "problems": [],
  "notes": "One 8 m bay of a white steel arched glazed roof put up over an older station: 64 m between the springing columns (x = +/-31.2), 18 m at the crown, springing at 6.5 m. Origin at the bay's centre on the terrain; chains along Y; the columns stand outside the outer tracks' gauge. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text anywhere: the clock has marks and hands, no numerals; boards and posters are colour blocks.",
  "wmask": {
@@ -46,11 +46,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 21.8,
-  "coverage": 0.643,
-  "area_m2": 1419.93,
-  "borrowed_faces": 588,
-  "seconds": 14.4,
+  "px_per_m": 20.6,
+  "coverage": 0.633,
+  "area_m2": 1567.87,
+  "borrowed_faces": 644,
+  "seconds": 12.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -63,10 +63,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.104,
-   0.026,
-   0.033,
-   0.405
+   0.177,
+   0.076,
+   0.043,
+   0.428
   ]
  },
  "era": 1995,

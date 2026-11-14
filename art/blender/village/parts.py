@@ -295,7 +295,7 @@ def _interior(g, w, h, rng, depth=0.3, mode=None):
     if ROOMS:
         import t2050
         t2050.room_behind(g, w, h, rng, depth - 0.12, floor_dz=-0.85, lit=rng.random() < LIT, room_w=(w / 2 + 0.4, w / 2 + 0.4),
-                          depth=ROOM_DEPTH if depth > 0.3 else 0.8, furniture=depth > 0.3)
+                          depth=ROOM_DEPTH if depth > 0.3 else 0.8, furniture=depth > 0.3, wall=None if depth > 0.3 else (0.22, 0.2, 0.18))
     else:
       g.add([(-a, depth, -0.02), (a, depth, -0.02), (a, depth, b), (-a, depth, b), (-a, y_in, -0.02), (a, y_in, -0.02), (a, y_in, b), (-a, y_in, b)],
           [(0, 1, 2, 3), (4, 0, 3, 7), (1, 5, 6, 2), (4, 5, 1, 0), (3, 2, 6, 7)], "nosnow_interior", mats.DARK)

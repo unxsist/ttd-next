@@ -1351,6 +1351,23 @@ start, and writes the map. A town's building keeps its year in the map file (`ob
 built [town#]`, docs/core/formats.md), and its town when that is not the nearest within
 `kTownReachTiles` (64).
 
+### 17.7 Ambient traffic (`wb/present/traffic.h`)
+
+Presentation only, as all ambient life: the engine draws carts, cars, buses and pods; the core
+says how busy each road is. `present::road_traffic_per_hour(snapshot, x, y)` and
+`present::road_traffic(snapshot, per_tile)` (every tile, row by row) give vehicles an hour on a road
+tile, both ways together, 0 off the road. It follows the calendar year (carts and a few motors in
+1850, rising to its height about 1990, a little less from 2030), the road's class (in a town of
+10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900), the town it
+belongs to (the nearest within 64 tiles: by the square root of its people), and where it lies in it
+(full at the centre, a third at its edge, falling to a tenth of that in the country).
+`present::motor_share_permille(year)` is how much of it is motor traffic (none before 1895, all
+from 1950); which vehicles, the era bible's sections 2 to 5. Work it out again when the map
+snapshot or the year changes; it is cheap (a tile scan).
+
+Measured: Madderbridge in 1905 (1,264 people), about 10 vehicles an hour round the centre and 1 out
+at 40 to 60 tiles; in 2000 the county's roads carry more than three times as much.
+
 ## 18. Not there yet
 
 - No loans or AI yet (slice 3 and later).

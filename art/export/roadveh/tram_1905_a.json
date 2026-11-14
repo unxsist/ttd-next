@@ -1,0 +1,274 @@
+{
+ "id": "tram_1905_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 8.952,
+ "bounds": {
+  "min": [
+   -1.07,
+   -4.476,
+   0.12
+  ],
+  "max": [
+   1.07,
+   4.476,
+   4.1715
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_tram_1905_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    -1.0,
+    0.34
+   ],
+   "radius": 0.34,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_1905_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    -1.0,
+    0.34
+   ],
+   "radius": 0.34,
+   "side": "left"
+  },
+  {
+   "mesh": "wheel_tram_1905_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    1.0,
+    0.34
+   ],
+   "radius": 0.34,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_1905_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    1.0,
+    0.34
+   ],
+   "radius": 0.34,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_head_l": [
+   0.0,
+   -4.6,
+   1.3
+  ],
+  "light_head_r": [
+   0.0,
+   -4.6,
+   1.3
+  ],
+  "light_tail_l": [
+   0.0,
+   4.6,
+   1.3
+  ],
+  "light_tail_r": [
+   0.0,
+   4.6,
+   1.3
+  ],
+  "door_front": [
+   1.05,
+   -4.1,
+   0.62
+  ],
+  "door_rear": [
+   1.05,
+   4.1,
+   0.62
+  ],
+  "driver": [
+   0.0,
+   -4.15,
+   1.85
+  ],
+  "trolley_head": [
+   0.0,
+   4.2,
+   4.15
+  ]
+ },
+ "tris": 11032,
+ "materials": [
+  "m_car_paint",
+  "nosnow_black",
+  "m_bus_paint",
+  "glass_car",
+  "m_wood",
+  "emit_head",
+  "m_brass",
+  "m_car_trim",
+  "m_bus_relief"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 804320,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Tram: z = 0 is the rail top; the trolley pole is drawn lowered along the deck (anchor trolley_head is its tip; P2: a rotor part that raises it to the wire at 5.5 m). The same both ways: either platform leads.",
+ "wmask": {
+  "file": "tram_1905_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 49.9,
+  "coverage": 0.497,
+  "area_m2": 208.87,
+  "borrowed_faces": 0,
+  "seconds": 5.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.288,
+   0.072,
+   0.241,
+   0.406
+  ]
+ },
+ "width": 2.14,
+ "height": 3.72,
+ "wheelbase": 2.0,
+ "front_axle_y": -1.0,
+ "track": 1.505,
+ "era": 1901,
+ "seats": 56,
+ "max_speed_kmh": 25,
+ "paint_slot": "m_car_paint",
+ "tris_all_parts_drawn": 13144,
+ "age": 0.55,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_tram_1905_a"
+ ],
+ "material_params": {
+  "m_car_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_bus_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_brass": {
+   "base_color_linear": [
+    0.7454,
+    0.4125,
+    0.0648
+   ],
+   "roughness": 0.22,
+   "metallic": 1.0
+  },
+  "m_car_trim": {
+   "base_color_linear": [
+    0.0116,
+    0.0123,
+    0.013
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_bus_relief": {
+   "base_color_linear": [
+    0.7011,
+    0.6172,
+    0.402
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  }
+ }
+}

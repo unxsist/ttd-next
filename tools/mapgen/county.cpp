@@ -132,7 +132,8 @@ struct Town {
     int people = 0;       // people housed
     int houses = 0;
     int extent = 0;       // tiles from its middle to where it ends (its radius in 1905; further in 2050)
-    bool market = false;
+    bool market = false;  // a market town: the city-to-be, or (on the 8 km county) one of the smaller towns
+    int rank = 2;         // 0 the market town that becomes the city, 1 a smaller market town (8 km county), 2 a village
 };
 
 struct Gen {
@@ -462,6 +463,7 @@ struct Gen {
 void Gen_sites(Gen& g) {
     Town m;
     m.market = true;
+    m.rank = 0;
     m.cx = g.xb + (g.rng.below(2) != 0 ? 4 : -4) + static_cast<int>(g.rng.below(3)) - 1;
     m.cy = g.yrow - 14 - static_cast<int>(g.rng.below(3));
     m.radius = 24;
@@ -490,6 +492,73 @@ void Gen_sites(Gen& g) {
             if (hi - lo > 700) continue; // too steep a place for a village
             sites.push_back({x, y, (hi - lo) + static_cast<i64>(hash3(x, y, 61) % 300)});
         }
+    if (S >= 4) {
+        // The 8 km county: three smaller market towns 300 to 460 tiles from the city-to-be and
+        // 280 or more from each other (one across the river if the land has room), then eight
+        // villages spread between them, each as far from every place as it can be (and 90 tiles
+        // at least), 40 tiles or more from the county's edge. Flat sites only, off the plain.
+        std::vector<Site> all;
+        for (int y = 40; y <= N - 40; y += 4)
+            for (int x = 40; x <= N - 40; x += 4) {
+                if (g.bank(x * kT, y * kT).t < 110000) continue;
+                i64 lo = 1 << 30;
+                i64 hi = 0;
+                for (int dy = -12; dy <= 12; dy += 4)
+                    for (int dx = -12; dx <= 12; dx += 4) {
+                        const i64 h = g.land_cm((x + dx) * kT, (y + dy) * kT);
+                        lo = std::min(lo, h);
+                        hi = std::max(hi, h);
+                    }
+                if (hi - lo > 700) continue;
+                all.push_back({x, y, (hi - lo) + static_cast<i64>(hash3(x, y, 61) % 300)});
+            }
+        std::sort(all.begin(), all.end(), [](const Site& a, const Site& b) { return a.score != b.score ? a.score < b.score : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+        bool north_town = false;
+        for (int pass = 0; pass < 2 && g.towns.size() < 4; ++pass)
+            for (const Site& s : all) {
+                if (g.towns.size() >= 4) break;
+                const i64 dm = dist(s.x - m.cx, s.y - m.cy);
+                if (dm < 300 || dm > 460 || std::min(std::min(s.x, s.y), std::min(N - 1 - s.x, N - 1 - s.y)) < 110) continue;
+                const bool n_side = g.bank(s.x * kT, s.y * kT).side > 0;
+                if (pass == 0 && !north_town && !n_side && g.towns.size() == 3) continue; // the last town of the first pass: across the river
+                bool clear = true;
+                for (const Town& o : g.towns) clear = clear && (o.rank == 0 || dist(o.cx - s.x, o.cy - s.y) >= 280);
+                if (!clear) continue;
+                Town t2;
+                t2.cx = s.x;
+                t2.cy = s.y;
+                t2.market = true;
+                t2.rank = 1;
+                t2.radius = 18;
+                t2.want = g.scaled(650 + static_cast<int>(hash3(s.x, s.y, 64) % 150));
+                g.towns.push_back(t2);
+                north_town = north_town || n_side;
+            }
+        while (g.towns.size() < 12) {
+            const Site* best = nullptr;
+            i64 best_d = -1;
+            for (const Site& s : all) {
+                i64 dmin = static_cast<i64>(1) << 40;
+                for (const Town& o : g.towns) dmin = std::min(dmin, dist(o.cx - s.x, o.cy - s.y) - (o.rank == 0 ? 30 : 0));
+                if (dmin < 90) continue;
+                dmin = std::min(dmin, static_cast<i64>(2 * std::min(std::min(s.x, s.y), std::min(N - 1 - s.x, N - 1 - s.y)))); // the county's edge counts as a place half as far
+                const i64 d = dmin * 1000 - s.score; // as far from every place as can be; the flatter of two
+                if (d > best_d) {
+                    best_d = d;
+                    best = &s;
+                }
+            }
+            if (best == nullptr) break;
+            Town v;
+            v.cx = best->x;
+            v.cy = best->y;
+            v.radius = 14;
+            v.want = g.scaled(300 + static_cast<int>(hash3(v.cx, v.cy, 62) % 90));
+            g.towns.push_back(v);
+        }
+        if (g.towns.size() < 12) g.fail("no room for the 8 km county's towns and villages");
+        return;
+    }
     if (S > 1) {
         // The decades county: five villages 110 to 200 tiles from the town (beyond the land it
         // grows over) and 80 or more from each other, the flattest first, on both sides of the river.
@@ -1003,7 +1072,16 @@ struct Build {
             if (nearest >= 0) lane(g.xb, g.yrow + 2, g.towns[static_cast<std::size_t>(nearest)].cx, g.towns[static_cast<std::size_t>(nearest)].cy);
             else lane(g.xb, g.yrow + 2, std::clamp(g.xb + pick(g.xb, 0, 75, 31) - 15, 8, N - 9), N - 1);
         }
-        for (std::size_t k = 1; k < g.towns.size(); ++k) lane(m.cx, m.cy, g.towns[k].cx, g.towns[k].cy);
+        for (std::size_t k = 1; k < g.towns.size(); ++k) {
+            if (S >= 4 && g.towns[k].rank == 2) { // a village: to its nearest market town
+                std::size_t best = 0;
+                for (std::size_t j = 0; j < g.towns.size(); ++j)
+                    if (g.towns[j].rank <= 1 && dist(g.towns[j].cx - g.towns[k].cx, g.towns[j].cy - g.towns[k].cy) < dist(g.towns[best].cx - g.towns[k].cx, g.towns[best].cy - g.towns[k].cy)) best = j;
+                lane(g.towns[k].cx, g.towns[k].cy, g.towns[best].cx, g.towns[best].cy);
+            } else {
+                lane(m.cx, m.cy, g.towns[k].cx, g.towns[k].cy);
+            }
+        }
         if (S == 1 && g.towns.size() > 2) lane(g.towns[1].cx, g.towns[1].cy, g.towns[2].cx, g.towns[2].cy);
         for (std::size_t k = 1; k < g.towns.size() && S > 1; ++k) { // each village to its nearest neighbour
             std::size_t best = 0;
@@ -1045,10 +1123,11 @@ struct Build {
             // 48 tiles joined to the nearest road and to its nearest neighbour, so farms have lanes
             // to stand on everywhere and not only along the main roads.
             std::vector<std::pair<int, int>> pts;
-            for (int gy = 0; gy < N / 48; ++gy)
-                for (int gx = 0; gx < N / 48; ++gx) {
-                    const int x = gx * 48 + 12 + pick(gx, gy, 300, 24);
-                    const int y = gy * 48 + 12 + pick(gx, gy, 301, 24);
+            const int cell = S >= 4 ? 72 : 48;
+            for (int gy = 0; gy < N / cell; ++gy)
+                for (int gx = 0; gx < N / cell; ++gx) {
+                    const int x = gx * cell + 12 + pick(gx, gy, 300, cell / 2);
+                    const int y = gy * cell + 12 + pick(gx, gy, 301, cell / 2);
                     if (x < 8 || y < 8 || x > N - 9 || y > N - 9 || is_water(x, y) || on_plain(x, y) || step_cost(x, y) < 0) continue;
                     bool near_place = false;
                     for (const Town& tn : g.towns) near_place = near_place || dist(x - tn.cx, y - tn.cy) < tn.radius + 10;
@@ -1766,8 +1845,8 @@ struct Build {
             for (int y = 0; y < N; ++y)
                 for (int x = 0; x < N; ++x) {
                     bool grown = S == 1 ? std::max(std::abs(x - m.cx), std::abs(y - m.cy)) <= 41 && (off(x * kT + kT / 2, y * kT + kT / 2) > 0) == home
-                                        : std::max(std::abs(x - m.cx), std::abs(y - m.cy)) <= 77;
-                    for (std::size_t k = 1; k < g.towns.size(); ++k) grown = grown || dist(x - g.towns[k].cx, y - g.towns[k].cy) <= (S == 1 ? 23 : 32);
+                                        : std::max(std::abs(x - m.cx), std::abs(y - m.cy)) <= (S >= 4 ? 92 : 77);
+                    for (std::size_t k = 1; k < g.towns.size(); ++k) grown = grown || dist(x - g.towns[k].cx, y - g.towns[k].cy) <= (S == 1 ? 23 : (g.towns[k].rank == 1 ? 52 : 32));
                     if (grown) line_t[static_cast<std::size_t>(Gen::ti(x, y))] = 1;
                 }
         }
@@ -2072,7 +2151,7 @@ struct Build {
     }
     void plan_town(int k, const std::vector<char>& under_line) {
         const Town& tn = g.towns[static_cast<std::size_t>(k)];
-        const int E = tn.market ? (S == 1 ? 50 : 75) : (S == 1 ? 22 : 30); // (room for a city of 100,000 and more round the market town)
+        const int E = tn.rank == 0 ? (S == 1 ? 50 : (S == 2 ? 75 : 90)) : (tn.rank == 1 ? 50 : (S == 1 ? 22 : 30)); // (room for a city of 100,000 and more round the market town)
         const int R = tn.radius;
         const int dx4[4] = {1, 0, -1, 0};
         const int dy4[4] = {0, 1, 0, -1};
@@ -2190,11 +2269,11 @@ struct Build {
             }
         };
         if (tn.market) {
-            lay_ring(D, 8000);
-            if (S > 1) lay_ring(D2, 18000);
+            lay_ring(D, tn.rank == 0 ? 8000 : 4000);
+            if (S > 1 && tn.rank == 0) lay_ring(D2, 18000);
         }
         // Arterials (class 3, opening at 3,000: the interwar main roads) on the quarters where no main road leaves.
-        const int art_at = tn.market ? 3000 : 1000;
+        const int art_at = tn.rank == 0 ? 3000 : (tn.rank == 1 ? 2000 : 1000);
         for (int qd = 0; qd < 4; ++qd) {
             const int ux = dx4[qd];
             const int uy = dy4[qd];
@@ -2436,12 +2515,13 @@ struct Build {
                 }
             }
         }
-        const int bands[4] = {tn.people, tn.market ? 8000 : 2000, tn.market ? 18000 : 4500, tn.market ? 45000 : 11250};
+        const int bands[4] = {tn.people, tn.rank == 0 ? 8000 : (tn.rank == 1 ? 4000 : 2000), tn.rank == 0 ? 18000 : (tn.rank == 1 ? 9000 : 4500), tn.rank == 0 ? 45000 : (tn.rank == 1 ? 22000 : 11250)};
         const auto band_of = [&](int i) {
             const int ddx = i % N - tn.cx;
             const int ddy = i / N - tn.cy;
             const int d2 = ddx * ddx + ddy * ddy;
-            if (tn.market) return d2 <= D * D ? 0 : (S == 1 || d2 <= D2 * D2 ? 1 : 2);
+            if (tn.rank == 0) return d2 <= D * D ? 0 : (S == 1 || d2 <= D2 * D2 ? 1 : 2);
+            if (tn.rank == 1) return d2 <= D * D ? 0 : (d2 <= (D + 14) * (D + 14) ? 1 : 2);
             return d2 <= 15 * 15 ? 0 : (d2 <= 25 * 25 ? 1 : 2);
         };
         int in_band[3] = {0, 0, 0};
@@ -2513,7 +2593,7 @@ struct Build {
             if (park_t[static_cast<std::size_t>(Gen::ti(mx, my))] != 0) a.kind = kPlotPark;
             else if (std::max(std::max({0, st.x0 - mx, mx - st.x1}), std::max({0, st.y0 - my, my - st.y1})) <= (tn.market ? 10 : 6)) a.kind = kPlotStationQuarter;
             else if (h % 10 == 0 || (riverside && h % 3 == 0)) a.kind = kPlotPark;
-            else if (tn.market && mx < tn.cx - D && std::abs(my - tn.cy) < D) a.kind = kPlotIndustry;
+            else if (tn.rank == 0 && mx < tn.cx - D && std::abs(my - tn.cy) < D) a.kind = kPlotIndustry;
             pblocks.push_back(a);
         }
         // Reserves: the ring's line, the station quarter, the growth land round the old place.
@@ -2599,7 +2679,11 @@ struct Build {
         for (std::size_t k = 0; k < g.towns.size(); ++k)
             for (int i = 0; i < N * N; ++i) all[static_cast<std::size_t>(i)] = static_cast<char>(all[static_cast<std::size_t>(i)] | keep[k][static_cast<std::size_t>(i)]);
         for (const PArea& a : rects(all, kPlotPark, 32))
-            for (std::size_t k = 0; k < g.towns.size(); ++k) plan_blocks_of[k].push_back(a);
+            for (std::size_t k = 0; k < g.towns.size(); ++k) {
+                const int ddx = std::max({0, a.x0 - g.towns[k].cx, g.towns[k].cx - a.x1});
+                const int ddy = std::max({0, a.y0 - g.towns[k].cy, g.towns[k].cy - a.y1});
+                if (S < 4 || std::max(ddx, ddy) <= balance::kTownReachTiles + 36) plan_blocks_of[k].push_back(a); // (the core grows a town 64 tiles out and 30 more)
+            }
     }
     // An industry that stands on a town's growth land takes the blocks it stands in: what is left
     // of them round it is industry land.
@@ -2757,6 +2841,7 @@ struct Build {
         i64 near = 1 << 30;
         for (const Town& tn : g.towns) near = std::min(near, dist(wx - tn.cx * kT, wy - tn.cy * kT) - tn.radius * kT);
         i64 want = 52000 + std::clamp<i64>(near, 0, 600000) / 9 + static_cast<i64>(hash3(mu, mv, 90 + block) % 24000); // 52 m by a village, 140 m far out
+        if (S >= 4) want = want * 8 / 5; // the 8 km county: larger fields (fewer hedges for the engine)
         if (g.era == 2050) want = want * 17 / 10; // fewer and larger fields
         else if (g.year >= 1950) want = want * 27 / 20; // the hedges grubbed out for the machines
         const i64 du = u1 - u0;
@@ -3569,7 +3654,7 @@ struct Build {
         std::vector<std::pair<i64, u32>> heap;
         const int gx = (b.x0 + b.x1) / 2;
         const int gy = (b.y0 + b.y1) / 2;
-        const auto guess = [&](int x, int y) { return static_cast<i64>(std::max(0, std::abs(x - gx) + std::abs(y - gy) - 8)) * 100; };
+        const auto guess = [&](int x, int y) { return static_cast<i64>(std::max(0, std::abs(x - gx) + std::abs(y - gy) - 8)) * (S >= 4 ? 160 : 100); }; // (the 8 km county leans to its goal: a line, not the cheapest)
         const int dxs[4] = {1, 0, -1, 0};
         const int dys[4] = {0, 1, 0, -1};
         const auto offer = [&](u32 k, i64 c, u32 from, u8 kind, int x, int y) {
@@ -3729,7 +3814,8 @@ struct Build {
             for (std::size_t b = a + 1; b < g.towns.size(); ++b) {
                 const i64 d = dist((ta.cx - g.towns[b].cx) * kT, (ta.cy - g.towns[b].cy) * kT);
                 if (S == 1 && (d < 600000 || d > 900000)) g.fail("two settlements are not 600 to 900 m apart");
-                if (S > 1 && (d < 80 * kT || (ta.market && (d < 110 * kT || d > 200 * kT)))) g.fail("the places are not spread over the county");
+                if (S == 2 && (d < 80 * kT || (ta.market && (d < 110 * kT || d > 200 * kT)))) g.fail("the places are not spread over the county");
+                if (S >= 4 && (d < 80 * kT || (ta.rank == 0 && d < (g.towns[b].rank == 1 ? 300 : 110) * kT))) g.fail("the places are not spread over the county");
             }
         }
         // Everything that stands: where it may, and people where they can be walked to.
@@ -3810,9 +3896,32 @@ struct Build {
     std::vector<char> rail_t = std::vector<char>(N * N, 0);
     std::vector<char> line_keep; // the 2050 guideway's corridor (1) and its sides (2), as the plans keep it
     void prove_places() {
+        std::vector<std::pair<std::size_t, std::size_t>> tree_pairs;
+        if (S >= 4) { // the shortest tree that joins every place (Prim's), and the city to each market town
+            std::vector<char> joined(g.towns.size(), 0);
+            joined[0] = 1;
+            for (std::size_t n = 1; n < g.towns.size(); ++n) {
+                std::size_t ba = 0, bb = 0;
+                i64 bd = static_cast<i64>(1) << 40;
+                for (std::size_t a = 0; a < g.towns.size(); ++a)
+                    for (std::size_t b = 0; b < g.towns.size() && joined[a] != 0; ++b) {
+                        if (joined[b] != 0) continue;
+                        const i64 d = dist(g.towns[a].cx - g.towns[b].cx, g.towns[a].cy - g.towns[b].cy);
+                        if (d < bd) bd = d, ba = a, bb = b;
+                    }
+                joined[bb] = 1;
+                tree_pairs.push_back({std::min(ba, bb), std::max(ba, bb)});
+            }
+            for (std::size_t k = 1; k < g.towns.size(); ++k)
+                if (g.towns[k].rank == 1) tree_pairs.push_back({0, k});
+        }
         for (std::size_t a = 0; a < strips.size(); ++a)
             for (std::size_t b = a + 1; b < strips.size(); ++b) {
-                if (S > 1 && a > 0) {
+                if (S >= 4) {
+                    bool want = false;
+                    for (const auto& pr : tree_pairs) want = want || (pr.first == a && pr.second == b);
+                    if (!want) continue;
+                } else if (S > 1 && a > 0) {
                     std::size_t near_a = 0, near_b = 0;
                     for (std::size_t q = 1; q < g.towns.size(); ++q) {
                         if (q != a && (near_a == 0 || dist(g.towns[q].cx - g.towns[a].cx, g.towns[q].cy - g.towns[a].cy) < dist(g.towns[near_a].cx - g.towns[a].cx, g.towns[near_a].cy - g.towns[a].cy))) near_a = q;
@@ -3874,6 +3983,7 @@ struct Build {
         if (pieces < 1) return;
         // One kind for the whole boundary.
         const int kh = static_cast<int>(mix64(key * 7919ull + 13) % 100);
+        if (S >= 4 && static_cast<int>(mix64(key * 104729ull + 7) % 100) < 40) return; // an open field edge: no hedge
         const i64 mx = (ax + bx) / 2;
         const i64 my = (ay + by) / 2;
         const int mtx = static_cast<int>(std::clamp<i64>(mx / kT, 0, N - 1));
@@ -4174,8 +4284,8 @@ std::string generate(Gen& g, bool quiet) {
         wb::advance_towns(g.w, g.year);
         g.w.execute(cmd::set_calendar_date(g.year, 131));
         b.after_advance();
-        b.walkable();
     }
+    b.walkable(); // people only where they can walk to
     for (std::size_t k = 0; k < g.towns.size(); ++k) b.town_life(static_cast<int>(k));
     b.farm_life();
     b.works_life();
@@ -4383,7 +4493,7 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--no-roads") == 0) g_roads = false;
         if (i + 1 < argc && std::strcmp(argv[i], "--size") == 0) {
             set_size(std::atoi(argv[i + 1]));
-            if (S > 1 && !density_given) g.density = 500; // the decades county: about 85,000 objects (its hedges do not thin), until the engine is measured
+            if (S > 1 && !density_given) g.density = S >= 4 ? 260 : 500; // the decades county: about 85,000 objects (its hedges do not thin); the 8 km county about 150,000
         }
         if (i + 1 >= argc) continue;
         if (std::strcmp(argv[i], "--out") == 0) out_path = argv[i + 1];
@@ -4419,7 +4529,7 @@ int main(int argc, char** argv) {
         g_checking = true;
         const std::size_t sz = committed.find("\nsize ");
         set_size(sz == std::string::npos ? 256 : std::atoi(committed.c_str() + sz + 6)); // and its size
-        if (S > 1 && !density_given) g.density = 500;
+        if (S > 1 && !density_given) g.density = S >= 4 ? 260 : 500;
         quiet = true;
     }
     g.era = g.year >= 2030 ? 2050 : 1905; // the look of the country follows the start year

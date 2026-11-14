@@ -4,6 +4,19 @@ Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on
 (`art/blender/railstruct/rs.py`); `build_all.py` rebuilds and exports all of it, `family.py` then loads the exported
 `.glb` files with their sidecars and weathering masks and renders the review scenes.
 
+## Stations of the eras, 14 November
+
+![1935: the deco booking hall](station_1935_01_game.jpg)
+![1965: the concrete concourse and the butterfly canopy](station_1965_01_game.jpg)
+![1995: the white arched roof over the 1905 station](station_1995_01_game.jpg)
+![2045: the maglev station](station_2045_01_game.jpg)
+
+Not good enough yet: the 1935 render is greyish rather than white; the 1965 flat roofs and canopies are plain felt
+and its board-marked walls still read mostly as even grey from the game camera; the 1995 roof's opaque panels run in
+regular stripes; the 2045 roof's timber shows only through the glass; `station_1890_shed_a` is exported but its
+review frames and a fix to its glass (see-through, grimed) wait until the build PC is free; the 1935 entrance canopy reaches
+0.2 m past its tiles in the exported mesh (fixed in the script, not yet re-exported).
+
 ## Foundations and renewal sites, 14 November
 
 ![the two looks side by side from the game camera; houses on foundations in front](site_renewal_01_game.jpg)

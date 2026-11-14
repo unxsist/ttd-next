@@ -14,8 +14,8 @@
   ],
   "max": [
    31.503,
-   7.2217,
-   9.3021
+   7.468,
+   9.3029
   ]
  },
  "parts": [],
@@ -55,6 +55,11 @@
    -5.85,
    4.9
   ],
+  "clock": [
+   22.5,
+   -2.6,
+   7.6
+  ],
   "door": [
    16.5,
    -3.0,
@@ -66,7 +71,7 @@
    0.0
   ]
  },
- "tris": 9904,
+ "tris": 15484,
  "materials": [
   "m_stone_concrete_board",
   "m_stone_concrete",
@@ -74,17 +79,17 @@
   "m_steel",
   "glass_window",
   "m_paint_timber",
-  "m_gravel",
+  "m_lead",
+  "emit_screen",
   "emit_lamp",
   "m_timber_boards",
-  "emit_screen",
   "foliage_weeds"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 29160840,
+ "textures": 12,
+ "bytes": 23661324,
  "problems": [
-  "footprint: 63.01 x 15.20 m does not fit 8 x 2 tiles with 0.5 m margin (63.0 x 15.0 m)"
+  "footprint: 63.01 x 15.45 m does not fit 8 x 2 tiles with 0.5 m margin (63.0 x 15.0 m)"
  ],
  "notes": "Concrete concourse, 8 x 2 tiles (64 x 16 x 9 m): board-marked concrete, a curtain wall of aluminium and dark glass to the road under a deep fascia, a stair tower east, a flat canopy on columns over the platform side, sodium lamps. Split level like station_building_a: the platform side's floor and apron at z = 1.40, the apron's coping reaching y = -7.98 to meet the back of a platform module in the track tile; the road side at z = 0. Origin at the footprint's centre on the terrain. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text anywhere: the clock has marks and hands, no numerals; boards and posters are colour blocks.",
  "wmask": {
@@ -92,11 +97,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 11.4,
-  "coverage": 0.683,
-  "area_m2": 5478.47,
-  "borrowed_faces": 407,
-  "seconds": 8.5,
+  "px_per_m": 10.4,
+  "coverage": 0.547,
+  "area_m2": 5323.56,
+  "borrowed_faces": 575,
+  "seconds": 9.7,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -109,10 +114,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.217,
-   0.043,
-   0.089,
-   0.28
+   0.221,
+   0.042,
+   0.104,
+   0.297
   ]
  },
  "era": 1965,

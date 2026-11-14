@@ -307,6 +307,7 @@ void close_month(World& w) {
         if (t.station != 0) year += kUpkeepPlatformTile;
         if (t.depot != 0) year += kUpkeepDepot;
         year = year * kUpkeepRailPermille[rail_of(t, kLayerSurface)] / 1000; // wires and fast track cost more to keep
+        year += piece_count_of(t.guide) * kUpkeepGuidePiece; // an elevated guideway: its beams and pylons
         upkeep[t.owner] += year;
     }
     for (int k = 0; k < kMaxCompanies; ++k) {

@@ -16,6 +16,17 @@ constexpr i64 kStartMoney = 150000;
 constexpr i64 kPriceWires = 120;        // per tile layer: overhead wires
 constexpr i64 kPriceHighSpeed = 500;    // per tile layer: relaid for high speed (wires included)
 constexpr i64 kPriceGuidewayFactor = 4; // a maglev guideway costs this many times ordinary track
+// ---- The elevated guideway (docs/core/api.md 17.8; the era bible 7.6) ----------------------
+constexpr i32 kGuideHeightM = 9;         // its running surface stands this high where nothing below asks for more
+constexpr i32 kGuideBeamMm = 1940;       // the beam's depth below the running surface
+constexpr i32 kGuideOverMm = 6000;       // room under the beam over track (and its wires), roads and stations
+constexpr i32 kGuidePylonMaxM = 18;      // a pylon carries the running surface at most this high above its foot
+constexpr i32 kGuideMaxSpanTiles = 4;    // pylons at most 32 m apart
+constexpr i32 kGuideRunPieces = 4;       // straight on for this many pieces between two turns (wide curves)
+constexpr i64 kPriceGuideBeamPerKm = 75000; // beams: 600 a straight tile, six times plain track
+constexpr i64 kPriceGuidePylon = 1200;
+constexpr i64 kPriceGuidePylonWater = 3000;
+constexpr i64 kUpkeepGuidePiece = 16;
 constexpr i32 kUpkeepRailPermille[4] = {1000, 1500, 2000, 3000}; // upkeep of track by its kind
 
 // ---- Path signals (spec 04) --------------------------------------------------

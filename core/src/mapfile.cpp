@@ -10,7 +10,7 @@ namespace wb {
 namespace mapfile_impl {
 
 const char* const kPieceNames[kPieceCount] = {"ns", "ew", "ne", "se", "sw", "nw"};
-const char* const kLayerNames[3] = {"surface", "bridge", "tunnel"};
+const char* const kLayerNames[4] = {"surface", "bridge", "tunnel", "guide"};
 
 bool pieces_from(std::string_view s, i32& mask) {
     mask = 0;
@@ -134,9 +134,51 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     std::vector<u32> line_ids;
     Map& m = world.map;
 
+    std::vector<TrackItem> guide_batch; // consecutive guide lines go as one command (spans are judged whole)
+    const auto flush_guide = [&]() {
+        if (guide_batch.empty()) return true;
+        const bool ok = ld.run(cmd::lay_track(guide_batch));
+        guide_batch.clear();
+        return ok;
+    };
     while (sc.next(ln)) {
         ld.line_no = ln.line_no;
         const std::string_view k = ln[0];
+        if (k != "guide" && !flush_guide()) return false;
+        if (k == "guide") {
+            // guide x y pieces formation level [pylon]: an elevated guideway (docs/core/api.md 17.8)
+            i32 x = 0;
+            i32 y = 0;
+            i32 mask = 0;
+            i32 formation = 0;
+            for (int i = 1; i < 10; ++i)
+                if (ln[4] == kFormationNames[i]) formation = i;
+            std::string_view level_text = ln[5];
+            if (level_text.size() > 2 && level_text.substr(level_text.size() - 2) == ".5") {
+                formation |= kFormHalf;
+                level_text.remove_suffix(2);
+            }
+            i32 level = 0;
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || !pieces_from(ln[3], mask) || (formation & kFormKindMask) == 0 || !parse_i32(level_text, level))
+                return ld.fail("guide needs: x y pieces formation level [pylon]");
+            const bool pylon = ln.size() > 6 && ln[6] == "pylon";
+            bool first = true;
+            for (int p = 0; p < kPieceCount; ++p) {
+                if ((mask & (1 << p)) == 0) continue;
+                TrackItem it;
+                it.x = x;
+                it.y = y;
+                it.layer = kLayerGuide;
+                it.piece = static_cast<u8>(p);
+                it.formation = static_cast<u8>(formation);
+                it.level = static_cast<i8>(level);
+                it.bridge_kind = pylon && first ? 1 : 0;
+                it.rail = kRailMaglev;
+                guide_batch.push_back(it);
+                first = false;
+            }
+            continue;
+        }
         if (k == "r") {
             if (section == Section::None || row >= rows_wanted) return ld.fail("unexpected data row");
             const i32 y_tile = rows_wanted - 1 - row; // rows are written north first
@@ -410,12 +452,12 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             i32 y = 0;
             i32 layer = -1;
             i32 piece = -1;
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < 4; ++i)
                 if (ln[3] == kLayerNames[i]) layer = i;
             for (int i = 0; i < kPieceCount; ++i)
                 if (ln[4] == kPieceNames[i]) piece = i;
             const int directions = ln[5] == "fwd" ? 1 : (ln[5] == "rev" ? 2 : (ln[5] == "both" ? 3 : 0));
-            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || layer < 0 || piece < 0 || directions == 0) return ld.fail("signal needs: x y surface|bridge|tunnel piece fwd|rev|both");
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || layer < 0 || piece < 0 || directions == 0) return ld.fail("signal needs: x y surface|bridge|tunnel|guide piece fwd|rev|both");
             if (!ld.run(cmd::place_signal(x, y, layer, piece, directions))) return false;
         } else if (k == "industry") {
             const int type = content->find_industry(ln[1]);
@@ -472,7 +514,8 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 if (ln[3] == kEdgeNames[i]) entry = i;
             if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || entry < 0 || !parse_i32(ln[4], level)) return ld.fail("depot needs: x y s|e|n|w level [\"name\"]");
             u32 id = kNoId;
-            if (!ld.run(cmd::build_depot(x, y, static_cast<Edge>(entry), level), &id)) return false;
+            const i32 rail = ln.size() > 6 && ln[6] == "maglev" ? kRailMaglev : kRailPlain; // a guideway's depot
+            if (!ld.run(cmd::build_depot(x, y, static_cast<Edge>(entry), level, rail), &id)) return false;
             if (ln.size() > 5 && !ld.run(cmd::set_name(5, id, ln[5]))) return false;
         } else if (k == "stationref") {
             i32 n = 0;
@@ -525,7 +568,15 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 const bool even = land_formation_of(world.map, tx, ty, formation, level);
                 on_land = t.formation == kFormNone ? even : (even && t.formation == formation && t.formation_level == level);
             }
-            if (on_land) {
+            if (ln.size() > 8 && ln[7] == "guide") { // up on an elevated guideway, at its level
+                i32 up = 0;
+                if (!parse_i32(ln[8], up)) return ld.fail("platform ... guide needs the guideway's level");
+                if (!ld.run(cmd::build_platform(x, y, static_cast<Axis>(axis), length, up, station_ids[si], kLayerGuide), &id)) return false;
+                for (i32 i = 0; i < length; ++i) {
+                    Tile& t = world.map.tile(x + (axis == kAxisEW ? i : 0), y + (axis == kAxisNS ? i : 0));
+                    t.flags = static_cast<u8>((t.flags & ~(kTilePlatformA | kTilePlatformB)) | sides);
+                }
+            } else if (on_land) {
                 if (!ld.run(cmd::build_station(x, y, axis, length, sides, station_ids[si]), &id)) return false;
             } else {
                 const Tile& t0 = world.map.tile(x, y);
@@ -565,7 +616,7 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             i32 piece = -1;
             if (!parse_i32(ln[1], n) || n < 0 || n > static_cast<i32>(line_ids.size())) return ld.fail("train refers to an unknown line number");
             if (!parse_i32(ln[2], x) || !parse_i32(ln[3], y) || !parse_i32(ln[7], off)) return ld.fail("train needs: line x y layer piece fwd|rev offset-mm vehicles...");
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < 4; ++i)
                 if (ln[4] == kLayerNames[i]) layer = i;
             for (int i = 0; i < kPieceCount; ++i)
                 if (ln[5] == kPieceNames[i]) piece = i;
@@ -583,6 +634,7 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             return ld.fail("unknown keyword");
         }
     }
+    if (!flush_guide()) return false;
     if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
     if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
     world.events.clear();
@@ -779,7 +831,7 @@ void map_save_text(const World& world, std::string& out) {
     for (u32 i = 0; i < world.depots.slot_count(); ++i) {
         if (!world.depots.alive_at(i)) continue;
         const Depot& d = world.depots.at(i);
-        if (!depot_header) out += "\n# depot x y s|e|n|w level \"name\"   (the side its track leaves by)\n";
+        if (!depot_header) out += "\n# depot x y s|e|n|w level \"name\" [maglev]   (the side its track leaves by; maglev: a guideway's)\n";
         depot_header = true;
         out += "depot ";
         append_int(out, m.tile_x(d.tile));
@@ -791,6 +843,7 @@ void map_save_text(const World& world, std::string& out) {
         append_int(out, m.tile_at(d.tile).formation_level);
         out += " ";
         append_quoted(out, d.name);
+        if (rail_of(m.tile_at(d.tile), kLayerSurface) == kRailMaglev) out += " maglev";
         out += "\n";
     }
     for (int pass = 0; pass < 2; ++pass) {
@@ -835,7 +888,7 @@ void map_save_text(const World& world, std::string& out) {
     for (i32 y = 0; y < h; ++y) {
         for (i32 x = 0; x < w; ++x) {
             const Tile& t = m.tile(x, y);
-            if (t.rail == 0) continue;
+            if ((t.rail & 0x3F) == 0 || (t.depot != 0 && rail_of(t, kLayerSurface) == kRailMaglev && (t.rail & 0x3C) == 0)) continue; // (a guideway's kind is its own; a maglev depot says so)
             if (!rail_header) out += "\n# rail x y surface deck bore   (track kinds: 0 plain, 1 electrified, 2 high-speed, 3 maglev guideway)\n";
             rail_header = true;
             out += "rail ";
@@ -850,14 +903,14 @@ void map_save_text(const World& world, std::string& out) {
     for (i32 y = 0; y < h; ++y) {
         for (i32 x = 0; x < w; ++x) {
             const Tile& t = m.tile(x, y);
-            if (t.signals == 0) continue;
-            for (int slot = 0; slot < 8; ++slot) {
+            if (t.signals == 0 && t.guide_signals == 0) continue;
+            for (int slot = 0; slot < 8; ++slot) { // Tile::signals (surface, deck, bore); the guideway's come after it
                 const u32 bits = (t.signals >> (2 * slot)) & 3u;
                 if (bits == 0) continue;
                 if (!signal_header) out += "\n# signal x y layer piece fwd|rev|both   (fwd faces trains that run south to north, or west to east)\n";
                 signal_header = true;
-                const int layer = slot < 6 ? 0 : (slot == 6 ? 1 : 2);
-                const Piece piece = slot < 6 ? static_cast<Piece>(slot) : axis_piece(slot == 6 ? t.bridge : t.tunnel);
+                const int layer = slot < 6 ? 0 : (slot == 6 ? 1 : (slot == 7 ? 2 : 3));
+                const Piece piece = slot < 6 ? static_cast<Piece>(slot) : (slot >= 8 ? static_cast<Piece>(slot - 8) : axis_piece(slot == 6 ? t.bridge : t.tunnel));
                 out += "signal ";
                 append_int(out, x);
                 out += " ";
@@ -903,6 +956,10 @@ void map_save_text(const World& world, std::string& out) {
                 out += run.axis == kAxisNS ? " ns " : " ew ";
                 append_int(out, n);
                 out += sides == 0 ? " none" : (sides == kTilePlatformA ? " a" : (sides == kTilePlatformB ? " b" : " ab"));
+                if (run.layer == kLayerGuide) { // up on the guideway
+                    out += " guide ";
+                    append_int(out, m.tile(x0 + dx * start, y0 + dy * start).guide_level);
+                }
                 out += "\n";
                 start += n;
             }
@@ -915,6 +972,46 @@ void map_save_text(const World& world, std::string& out) {
             out += " ";
             append_int(out, m.tile_y(st.ref_tile));
             out += "\n";
+        }
+    }
+
+    // The elevated guideway (after the stations that carry it), then its signals.
+    bool guide_header = false;
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.guide == 0 || t.station != 0) continue;
+            if (!guide_header) out += "\n# guide x y pieces formation level [pylon]   (an elevated guideway; pylon: one stands on this tile)\n";
+            guide_header = true;
+            out += "guide ";
+            append_int(out, x);
+            out += " ";
+            append_int(out, y);
+            out += " ";
+            append_pieces(out, t.guide);
+            out += " ";
+            out += kFormationNames[form_kind(t.guide_form) < 10 ? form_kind(t.guide_form) : 0];
+            out += " ";
+            append_int(out, t.guide_level);
+            if ((t.guide_form & kFormHalf) != 0) out += ".5";
+            if ((t.flags & kTilePylon) != 0) out += " pylon";
+            out += "\n";
+        }
+    }
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            for (int p = 0; p < kPieceCount && t.guide_signals != 0; ++p) {
+                const u32 bits = (t.guide_signals >> (2 * p)) & 3u;
+                if (bits == 0) continue;
+                out += "signal ";
+                append_int(out, x);
+                out += " ";
+                append_int(out, y);
+                out += " guide ";
+                out += kPieceNames[p];
+                out += bits == 1 ? " fwd\n" : (bits == 2 ? " rev\n" : " both\n");
+            }
         }
     }
 

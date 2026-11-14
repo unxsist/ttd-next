@@ -12,23 +12,25 @@ bool piece_present(const Map& map, PieceRef r) {
     case kLayerSurface: return (t.track & piece_bit(p)) != 0;
     case kLayerBridge: return t.bridge != kAxisNone && axis_piece(t.bridge) == p;
     case kLayerTunnel: return t.tunnel != kAxisNone && axis_piece(t.tunnel) == p;
+    case kLayerGuide: return (t.guide & piece_bit(p)) != 0;
     default: return false;
     }
 }
 
 bool piece_has_signal(const Map& map, PieceRef r) {
     const u32 ti = ref_tile(r);
-    return ti < map.tile_count() && (map.tile_at(ti).signals & signal_bit(r)) != 0;
+    return ti < map.tile_count() && (layer_signals(map.tile_at(ti), ref_layer(r)) & signal_bit(r)) != 0;
 }
 
 bool piece_one_way_against(const Map& map, PieceRef r) {
     const u32 ti = ref_tile(r);
     if (ti >= map.tile_count()) return false;
-    const u16 s = map.tile_at(ti).signals;
+    const u16 s = layer_signals(map.tile_at(ti), ref_layer(r));
     return (s & signal_bit(ref_reverse(r))) != 0 && (s & signal_bit(r)) == 0;
 }
 
 bool piece_in_conflict(const Map& map, PieceRef r) {
+    if (ref_layer(r) == kLayerGuide) return surface_piece_in_conflict(map.tile_at(ref_tile(r)).guide, ref_piece(r));
     if (ref_layer(r) != kLayerSurface) return false;
     return surface_piece_in_conflict(map.tile_at(ref_tile(r)).track, ref_piece(r));
 }
@@ -39,6 +41,7 @@ i32 ref_node_mm(const Map& map, PieceRef r, Edge e) {
     switch (ref_layer(r)) {
     case kLayerBridge: return t.bridge_level * kLevelMm;
     case kLayerTunnel: return t.tunnel_level * kLevelMm;
+    case kLayerGuide: return formation_edge_mm(t.guide_form, t.guide_level, e);
     default: break;
     }
     return formation_edge_mm(t.formation, t.formation_level, e); // the formation, not the land
@@ -68,6 +71,13 @@ void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 z_mm, RefList& o
         const Piece p = axis_piece(t.tunnel);
         if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerTunnel, p, 0));
         else if (kPieceEndB[p] == e) out.add(make_ref(ti, kLayerTunnel, p, 1));
+    }
+    if (t.guide != 0 && formation_edge_mm(t.guide_form, t.guide_level, e) == z_mm) { // an elevated guideway (it meets the ground where its height does)
+        for (int p = 0; p < kPieceCount; ++p) {
+            if ((t.guide & (1u << p)) == 0) continue;
+            if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
+            else if (kPieceEndB[p] == e) out.add(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 1));
+        }
     }
 }
 
@@ -163,6 +173,8 @@ void TrackGraph::build(const Map& map) {
         }
         if (t.bridge != kAxisNone) keys_.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
         if (t.tunnel != kAxisNone) keys_.push_back(make_ref(ti, kLayerTunnel, axis_piece(t.tunnel), 0));
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.guide & (1u << p)) != 0) keys_.push_back(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
     }
     const u32 dn = directed_count();
     first_.reserve(dn + 1);
@@ -205,17 +217,18 @@ constexpr u32 slot_train(u32 v) { return (v & 0x0FFFFFFFu) - 1u; }
 
 } // namespace track_impl
 
-void Reservations::reset(u32 tile_count) { slots_.assign(static_cast<std::size_t>(tile_count) * 4, 0); }
+void Reservations::reset(u32 tile_count) { slots_.assign(static_cast<std::size_t>(tile_count) * kSlotsPerTile, 0); }
 
 bool Reservations::can_reserve(PieceRef ref) const {
-    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     switch (ref_layer(ref)) {
     case kLayerBridge: return slots_[base + 2] == 0;
     case kLayerTunnel: return slots_[base + 3] == 0;
     default: break;
     }
     const Piece p = ref_piece(ref);
-    for (std::size_t k = 0; k < 2; ++k) {
+    const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0; // the guideway's own pair
+    for (std::size_t k = pair; k < pair + 2; ++k) {
         const u32 v = slots_[base + k];
         if (v != 0 && !track_impl::pieces_disjoint(track_impl::slot_piece(v), p)) return false;
     }
@@ -224,25 +237,27 @@ bool Reservations::can_reserve(PieceRef ref) const {
 
 bool Reservations::try_reserve(PieceRef ref, u32 train_index) {
     if (!can_reserve(ref)) return false;
-    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     const u32 v = track_impl::slot_value(ref_piece(ref), train_index);
     switch (ref_layer(ref)) {
     case kLayerBridge: slots_[base + 2] = v; return true;
     case kLayerTunnel: slots_[base + 3] = v; return true;
     default: break;
     }
-    if (slots_[base] == 0) slots_[base] = v;
-    else slots_[base + 1] = v;
+    const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0;
+    if (slots_[base + pair] == 0) slots_[base + pair] = v;
+    else slots_[base + pair + 1] = v;
     return true;
 }
 
 void Reservations::release(PieceRef ref, u32 train_index) {
-    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     const u32 v = track_impl::slot_value(ref_piece(ref), train_index);
     std::size_t lo = 0;
     std::size_t hi = 2;
     if (ref_layer(ref) == kLayerBridge) { lo = 2; hi = 3; }
     else if (ref_layer(ref) == kLayerTunnel) { lo = 3; hi = 4; }
+    else if (ref_layer(ref) == kLayerGuide) { lo = 4; hi = 6; }
     for (std::size_t k = lo; k < hi; ++k) {
         if (slots_[base + k] == v) {
             slots_[base + k] = 0;
@@ -252,14 +267,15 @@ void Reservations::release(PieceRef ref, u32 train_index) {
 }
 
 u32 Reservations::blocker(PieceRef ref) const {
-    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     switch (ref_layer(ref)) {
     case kLayerBridge: return slots_[base + 2] != 0 ? track_impl::slot_train(slots_[base + 2]) : kNoId;
     case kLayerTunnel: return slots_[base + 3] != 0 ? track_impl::slot_train(slots_[base + 3]) : kNoId;
     default: break;
     }
     const Piece p = ref_piece(ref);
-    for (std::size_t k = 0; k < 2; ++k) {
+    const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0;
+    for (std::size_t k = pair; k < pair + 2; ++k) {
         const u32 v = slots_[base + k];
         if (v != 0 && !track_impl::pieces_disjoint(track_impl::slot_piece(v), p)) return track_impl::slot_train(v);
     }
@@ -267,11 +283,12 @@ u32 Reservations::blocker(PieceRef ref) const {
 }
 
 u32 Reservations::holder(PieceRef ref) const {
-    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * 4;
+    const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     std::size_t lo = 0;
     std::size_t hi = 2;
     if (ref_layer(ref) == kLayerBridge) { lo = 2; hi = 3; }
     else if (ref_layer(ref) == kLayerTunnel) { lo = 3; hi = 4; }
+    else if (ref_layer(ref) == kLayerGuide) { lo = 4; hi = 6; }
     for (std::size_t k = lo; k < hi; ++k) {
         const u32 v = slots_[base + k];
         if (v != 0 && track_impl::slot_piece(v) == ref_piece(ref)) return track_impl::slot_train(v);

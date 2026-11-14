@@ -197,6 +197,13 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::LineCallsHere: return "A line still stops at this station. Take the station out of the line first.";
     case Err::NotOnSale: return n1 > 0 ? "That is not built until " + num(n1) + "." : std::string("That model is no longer built. Choose a newer one.");
     case Err::RailKindDiffers: return "A maglev guideway and ordinary track cannot share a tile: they are separate networks.";
+    case Err::SpanTooLong:
+        return "The guideway's beams reach " + num(n1) + " m between pylons" + (n2 > 0 ? ", and here they would have to span " + num(n2) + " m." : std::string(".")) +
+               " Put a pylon where the ground is free.";
+    case Err::NoPylonHere:
+        return n1 > 0 ? "A pylon can carry the guideway at most 18 m up, and it would have to be " + num(n1) + " m tall here."
+                      : std::string("A pylon cannot stand on a road, on track or where a building is.");
+    case Err::CurveTooTight: return "The maglev takes only wide curves: the guideway runs straight on for " + num(n1) + " pieces between one turn and the next.";
     default: break;
     }
     return "This cannot be done.";

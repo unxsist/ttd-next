@@ -64,18 +64,18 @@ void collect_goals(const World& w, u32 index, const LineStop& stop, std::vector<
         const i32 dy = run.axis == kAxisNS ? 1 : 0;
         bool busy = false;
         for (i32 k = 0; k < run.tiles && !busy; ++k) {
-            const u32 holder = w.res.blocker(make_ref(m.tile_index(x + dx * k, y + dy * k), kLayerSurface, p, 0));
+            const u32 holder = w.res.blocker(make_ref(m.tile_index(x + dx * k, y + dy * k), static_cast<Layer>(run.layer), p, 0));
             busy = holder != kNoId && holder != index;
         }
         Goal fwd;
         fwd.busy = busy;
-        fwd.entry = make_ref(run.first_tile, kLayerSurface, p, 0);
+        fwd.entry = make_ref(run.first_tile, static_cast<Layer>(run.layer), p, 0);
         fwd.tiles = run.tiles;
         node_of(m, fwd.entry, ref_entry_edge(fwd.entry), fwd.hx, fwd.hy);
         goals.push_back(fwd);
         Goal rev;
         rev.busy = busy;
-        rev.entry = make_ref(m.tile_index(x + dx * (run.tiles - 1), y + dy * (run.tiles - 1)), kLayerSurface, p, 1);
+        rev.entry = make_ref(m.tile_index(x + dx * (run.tiles - 1), y + dy * (run.tiles - 1)), static_cast<Layer>(run.layer), p, 1);
         rev.tiles = run.tiles;
         node_of(m, rev.entry, ref_entry_edge(rev.entry), rev.hx, rev.hy);
         goals.push_back(rev);
@@ -90,7 +90,7 @@ void append_run(const Map& m, const Goal& g, std::vector<PieceRef>& refs) {
     for (i32 i = 1; i < g.tiles; ++i) {
         x += kEdgeDx[e];
         y += kEdgeDy[e];
-        refs.push_back(make_ref(m.tile_index(x, y), kLayerSurface, ref_piece(g.entry), ref_dir(g.entry)));
+        refs.push_back(make_ref(m.tile_index(x, y), ref_layer(g.entry), ref_piece(g.entry), ref_dir(g.entry)));
     }
 }
 

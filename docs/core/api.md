@@ -1186,7 +1186,10 @@ exists (each borrows an existing look via `asset`): `loco_stream_1937_a` (Hobby 
 `coach_1970_a` (1966 to 2025), `emu_1970_a` (four-car unit, one car a vehicle, 1970 to 2010, needs
 wires), `hst_1995_a_power` and `hst_1995_a_power_rear` with `hst_1995_a_trailer` (Peregrine, 1995
 to 2045, high-speed track), `maglev_car_a` (the first maglev, the 2050 film's cars, 2008 to 2044)
-and `maglev_2045_lead_a` with `maglev_2045_mid_a` (Swift, 2045 on, the guideway).
+and `maglev_2045_lead_a` with `maglev_2045_mid_a` (Swift, 2045 on, the guideway). After them, from
+the bible's 7.4 and 7.5: `loco_electric_2000_a` (Shrike, 2000 to 2045), `emu_2005_a` (Linnet, 2005
+to 2045), `loco_auto_2040_a` (Rook, 2040 on) and `emu_2040_a` (Wren, 2040 on), all needing wires.
+No diesel is sold after 2005: an unwired line keeps its old engines from then on.
 
 - **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
 - **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).
@@ -1221,7 +1224,8 @@ Every tile layer's track has a kind (`Tile::rail`, `wb::rail_of(tile, layer)`, `
 - **A guideway is a network of its own**: it never joins ordinary track (`successors`), and the two
   cannot share a tile (`Err::RailKindDiffers`). Lay it with `DragOptions::rail = kRailMaglev`
   (four times the price of track, from 2008); `tool::platform` and `tool::depot` take the kind of
-  the track they stand on or face. No road crosses a guideway.
+  the track they stand on or face. No road crosses a guideway on the ground; an elevated one
+  (17.8) passes over roads, track and buildings.
 - **Speed limits by kind**: plain 120 km/h, electrified 160, high-speed 300, maglev 450
   (`wb::rail_speed_mm_s`); trains brake for a slower stretch ahead as for a curve.
 - **Upgrading in place**: `tool::rail_along(map, from, to, kind)` (the drag's route) or
@@ -1367,6 +1371,105 @@ snapshot or the year changes; it is cheap (a tile scan).
 
 Measured: Madderbridge in 1905 (1,264 people), about 10 vehicles an hour round the centre and 1 out
 at 40 to 60 tiles; in 2000 the county's roads carry more than three times as much.
+
+### 17.8 The elevated guideway
+
+The maglev's way through the late game (the era bible 7.6): maglev track on beams about 9 m up,
+carried by pylons, passing over roads, buildings, track and water. Only its pylons touch the ground.
+
+**Where it lives.** A tile layer of its own, `kLayerGuide` (3), beside the surface, the bridge deck
+and the bore:
+- `Tile::guide` holds the pieces, `guide_form` the formation, `guide_level` the running surface's
+  level, and `guide_signals` the signals.
+- Its kind is always `kRailMaglev`.
+- A tile with a pylon has `kTilePylon` (and `kTileBlocked`).
+- Every track function takes the layer as for a bridge: `PieceRef`, `successors`, signals,
+  reservations, routing and `rail_of`.
+- It joins other track only where their edges meet at the same height. That happens where its ramp
+  comes down to a ground guideway, at a depot.
+- Trains above and below hold their reservations apart (6 slots a tile).
+
+**Building it: `tool::drag_track` or `tool::lay_route` with `DragOptions::rail = kRailMaglev` and
+`DragOptions::elevated = true`.** The route is planned like track, with these rules:
+- **Height.** The running surface stands `kGuideHeightM` (9 m) above the ground, and higher where
+  something below needs room:
+  - track, roads, stations and depots: 6 m under the beam (`kGuideOverMm`), the beam being 1.94 m
+    deep (`kGuideBeamMm`);
+  - bridges and banks: 6 m over their deck;
+  - water: 1 m;
+  - a building: its height plus 1 m.
+
+  Between its fixed ends the height eases up and down (the drag's profile: two relaxation passes,
+  never below the clearance). It climbs as track does, one level a tile at most.
+- **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand. A pylon
+  never stands on a road, track, a station, a depot, a bank or cutting, a bridge, or a tile with a
+  building. It carries at most 18 m (`kGuidePylonMaxM`), and it may stand in water.
+  - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
+    metres). Seven roads side by side, with no tile between them, cannot be crossed.
+  - A pylon asked for where none may stand: `Err::NoPylonHere` (`n1` its height when it is too
+    tall).
+  - Each span needs a support at each end: a pylon, a station, a depot, or the ground (a ramp's foot
+    within 1 m of it, or ordinary track it rests on).
+- **Curves.** It turns at most once in four pieces (`kGuideRunPieces`), otherwise
+  `Err::CurveTooTight`. The grid can draw no 400 m radius (the Swift's minimum in the bible), so a
+  guideway curve is a run of 45-degree kinks four pieces apart. Its trains slow for them as for any
+  curve.
+- **Clearance.** A building may not rise into it (towns stop a building too tall below it,
+  `towns.cpp`'s `try_fit`; `place_object` refuses it, `Err::NoClearance`). Track laid beneath
+  it must leave 6 m.
+- **The ghost.** The plan's items are on `kLayerGuide`. Each has its formation and level (the running
+  surface, so the height above the ground is `level - tile_low`). `bridge_kind` is 1 where a pylon
+  stands. The engine draws the beams from the items' levels and a pylon under each flagged item.
+  `cmd::lay_track` takes the same items (`TrackItem{x, y, kLayerGuide, piece, formation, level,
+  bridge_kind = 1 for a pylon}`). A whole drag goes as one command, because spans are judged
+  whole.
+- **Prices** (`balance.h`): beams 75,000 per km (600 a straight tile, six times plain track). A
+  pylon costs 1,200, or 3,000 in water. Upkeep is 16 a piece a year. Lifting pays the usual salvage,
+  and the pylon goes with the tile's last piece.
+
+**Stations at 10 m.** `cmd::build_platform(x, y, axis, length, level, station, kLayerGuide)` (the
+layer travels in the axis argument as `axis | layer << 4`; commands carry six numbers).
+- It builds the platform up on the guideway at `level` (the running surface). The platform edge is
+  1 m higher (the `station_2045_maglev_*` sidecars' `station_kit`).
+- The ground below must be free: no track, road, water or building. That ground is the plaza under
+  the station.
+- Twice the price of a ground platform.
+- `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
+  `platform_pieces(tile)` say it for one tile.
+- The station is a single platform road. A turnout's S-bend would break the curve rule.
+
+**Depots and ramps.** A maglev depot stands on a ground guideway (`build_depot(..., kRailMaglev)`).
+The elevated guideway comes down to it on a ramp. `DragOptions::elevated` from a fixed end at
+ground level to one up at the station gives the ramp: one level a tile, its foot resting on the
+ground track.
+
+**Drawing it** (`present::TrackGeometry`):
+- The centre lines of `kLayerGuide` pieces (`ref_layer` of a line's pieces) are the beams.
+- `TrackGeometry::pylons` holds one `GuidePylon` per pylon: `top` (the running surface over it;
+  the pylon's head is 1.94 m below), `ground` (the foot), `yaw` (the line's direction) and its
+  tile.
+- The art kit's beams are 16 m long (`guideway_2045_beam_16m`), and pylons stand up to 32 m apart.
+  Between two pylons the engine lays two beams on a slim cross-head, or longer ones.
+
+**The map file**:
+- `guide x y pieces formation level [pylon]`, after the stations. Consecutive lines are one
+  command.
+- `signal x y guide piece dir`.
+- `platform ... guide <level>`.
+- `depot ... maglev`.
+
+See formats.md.
+
+**Measured** (`wb_autopilot --until 2050`, 4 km county): the autopilot builds a maglev line
+Madderbridge to Wrenfield in 2008.
+- Size and cost: 195 pieces, with an elevated station at each end at the town's edge, a ramp
+  down to a depot, and ¤156,825 (more than five times the 1905 line between the same towns).
+- Use: one train, 10 trips a train-year, 121 passengers a trip, ¤108,515 earned by 2050. It does
+  not pay back by 2050.
+- Speed: on the kinks of a 45-degree curve it averages 54 km/h. Pylons may not stand on roads,
+  so it cannot cross a dense town. Its stations stand where open land begins, and the old line
+  into the centre stays the better earner.
+- The Swift replaces the first maglev car in 2045.
 
 ## 18. Not there yet
 

@@ -170,6 +170,9 @@ enum class Err : u16 {
     LineCallsHere,     // a line still calls at the station that would go
     NotOnSale,         // n1 = the year it comes on sale (or 0 when it has been withdrawn): not in this year
     RailKindDiffers,   // a maglev guideway and ordinary track cannot share a tile layer
+    SpanTooLong,       // an elevated guideway's beams need a pylon at least every n1 m (n2 = the span here, m)
+    NoPylonHere,       // a guideway pylon cannot stand on this tile (a road, track, a building, or too tall: n1 = its height)
+    CurveTooTight,     // a guideway turns at most once in n1 pieces (it takes wide curves)
     NotImplemented,
     Count
 };
@@ -240,8 +243,10 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
 // ---- Slice 1 ----------------------------------------------------------------
 Command lay_track(const std::vector<TrackItem>& items);
 Command lift_track(const std::vector<TrackItem>& items);
-inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId) {
-    return make(CmdType::BuildPlatform, x, y, axis, length, level, static_cast<i32>(station));
+// layer kLayerGuide (3): a platform up on an elevated guideway at `level` (docs/core/api.md 17.8);
+// it travels in the axis argument (axis | layer << 4).
+inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId, i32 layer = 0) {
+    return make(CmdType::BuildPlatform, x, y, axis | (layer << 4), length, level, static_cast<i32>(station));
 }
 inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level, i32 rail = 0) { return make(CmdType::BuildDepot, x, y, entry_edge, level, rail); }
 inline Command remove_depot(u32 depot) { return make(CmdType::RemoveDepot, static_cast<i32>(depot)); }

@@ -1,6 +1,7 @@
 // Building tools (wb/tool.h). They read the map and return commands; they change nothing.
 #include "wb/tool.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "build_rules.h"
@@ -318,6 +319,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
 
 namespace {
 Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
+Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 } // namespace
 
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
@@ -327,8 +329,9 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     std::vector<RouteStep> steps;
     Node end = from;
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
-    square_to_roads(map, from, end, options.bend_late, steps);
+    if (!options.elevated) square_to_roads(map, from, end, options.bend_late, steps); // (a guideway passes over the roads)
     if (reached != nullptr) *reached = end;
+    if (options.elevated) return profile_guide(map, content, steps, from, end, options);
     return profile_route(map, content, steps, from, end, options);
 }
 
@@ -357,10 +360,195 @@ Command lay_route(const Map& map, const Content& content, const std::vector<Piec
     }
     const Edge in = ref_entry_edge(route[0]);
     const Node from{steps[0].x * 2 + kEdgeHx[in], steps[0].y * 2 + kEdgeHy[in]};
+    if (options.elevated) return profile_guide(map, content, steps, from, steps.back().to, options);
     return profile_route(map, content, steps, from, steps.back().to, options);
 }
 
 namespace {
+
+
+// ---- The elevated guideway (docs/core/api.md 17.8) ---------------------------------------
+
+// The level (metres) of track or guideway that already ends at a node, or -1.
+i32 guide_meets_at(const Map& m, Node n) {
+    const bool horizontal_edge = node_on_ns_track(n);
+    for (int side = 0; side < 2; ++side) {
+        i32 x = 0;
+        i32 y = 0;
+        Edge e = kEdgeS;
+        if (horizontal_edge) {
+            x = (n.hx - 1) / 2;
+            y = side == 0 ? n.hy / 2 : n.hy / 2 - 1;
+            e = side == 0 ? kEdgeS : kEdgeN;
+        } else {
+            y = (n.hy - 1) / 2;
+            x = side == 0 ? n.hx / 2 : n.hx / 2 - 1;
+            e = side == 0 ? kEdgeW : kEdgeE;
+        }
+        if (!m.has_tile(x, y)) continue;
+        const Tile& t = m.tile(x, y);
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.guide & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.guide_form, t.guide_level, e) / kLevelMm;
+    }
+    const i32 h2 = track_h2_at(m, n);
+    return h2 >= 0 ? h2 / 2 : -1;
+}
+
+Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options) {
+    using namespace balance;
+    Command none = cmd::lay_track({});
+    none.company = options.company;
+    const std::size_t n = steps.size();
+    if (n == 0) return none;
+    // What stands on the tiles it crosses, and how tall (one pass over the objects).
+    std::vector<std::pair<u32, i32>> tall;
+    {
+        std::vector<u32> want;
+        for (const RouteStep& st : steps)
+            if (map.has_tile(st.x, st.y) && (map.tile(st.x, st.y).flags & (kTileBlocked | kTilePylon)) == kTileBlocked) want.push_back(map.tile_index(st.x, st.y));
+        std::sort(want.begin(), want.end());
+        if (!want.empty())
+            for (u32 i = 0; i < map.objects.slot_count(); ++i) {
+                if (!map.objects.alive_at(i)) continue;
+                const MapObject& o = map.objects.at(i);
+                const ObjectType& ot = content.objects[o.type];
+                if ((ot.flags & kObjBlocks) == 0 || ot.fp_w == 0) continue;
+                const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+                const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+                const i32 x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+                const i32 y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+                for (i32 y = y0; y < y0 + fh; ++y)
+                    for (i32 x = x0; x < x0 + fw; ++x)
+                        if (map.has_tile(x, y) && std::binary_search(want.begin(), want.end(), map.tile_index(x, y))) tall.push_back({map.tile_index(x, y), ot.height_m});
+            }
+    }
+    // Each tile: the lowest running level it allows (room for what lies below), and the level
+    // wanted (kGuideHeightM over the ground). Metres.
+    std::vector<i32> hard(n);
+    std::vector<i32> want(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const RouteStep& st = steps[i];
+        if (!map.has_tile(st.x, st.y)) return none;
+        const Tile& t = map.tile(st.x, st.y);
+        const i32 ground = map.tile_high(st.x, st.y);
+        i32 below = -1000000; // mm the beam's underside must clear
+        if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) below = max_of(ground, t.formation != kFormNone ? static_cast<i32>(t.formation_level) : ground) * kLevelMm + kGuideOverMm;
+        if (t.bridge != kAxisNone) below = max_of(below, t.bridge_level * kLevelMm + kGuideOverMm);
+        if (t.ground == static_cast<u8>(Ground::Water)) below = max_of(below, t.water_level * kLevelMm + kLevelMm);
+        if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
+            i32 h = 10;
+            for (const auto& [ti, ht] : tall)
+                if (ti == map.tile_index(st.x, st.y)) h = max_of(h, ht);
+            below = max_of(below, (ground + h + 1) * kLevelMm);
+        }
+        hard[i] = below > -1000000 ? (below + kGuideBeamMm + kLevelMm - 1) / kLevelMm : map.tile_low(st.x, st.y);
+        want[i] = max_of(hard[i], ground + kGuideHeightM);
+        if (t.guide != 0) hard[i] = want[i] = t.guide_level; // over guideway already there: its level (it is joined, not crossed)
+    }
+    // Node levels: n + 1 of them. A straight piece climbs at most a metre, a diagonal stays level.
+    std::vector<i32> slope(n);
+    for (std::size_t i = 0; i < n; ++i) slope[i] = piece_is_straight(steps[i].piece) ? 1 : 0;
+    const i32 fixed_a = options.start_level >= 0 ? options.start_level : guide_meets_at(map, from);
+    const i32 fixed_b = options.end_level >= 0 ? options.end_level : guide_meets_at(map, end);
+    // Upper bounds from the fixed ends: a ramp can come down at its slope only.
+    constexpr i32 kFree = 1 << 20;
+    std::vector<i32> cap(n + 1, kFree);
+    if (fixed_a >= 0) {
+        cap[0] = fixed_a;
+        for (std::size_t i = 0; i < n; ++i) cap[i + 1] = min_of(cap[i + 1], cap[i] >= kFree ? kFree : cap[i] + slope[i]);
+    }
+    if (fixed_b >= 0) {
+        i32 c = fixed_b;
+        cap[n] = min_of(cap[n], c);
+        for (std::size_t i = n; i-- > 0;) {
+            c = c >= kFree ? kFree : c + slope[i];
+            cap[i] = min_of(cap[i], c);
+        }
+    }
+    // A node wants what the pieces on either side want (within the caps), and needs what they need.
+    std::vector<i32> h(n + 1, 0);
+    std::vector<i32> need(n + 1, -kFree);
+    for (std::size_t k = 0; k <= n; ++k) {
+        i32 wv = -kFree;
+        if (k > 0) {
+            wv = max_of(wv, want[k - 1]);
+            need[k] = max_of(need[k], hard[k - 1]);
+        }
+        if (k < n) {
+            wv = max_of(wv, want[k]);
+            need[k] = max_of(need[k], hard[k]);
+        }
+        h[k] = max_of(min_of(wv, cap[k]), need[k]);
+    }
+    if (fixed_a >= 0) h[0] = fixed_a;
+    if (fixed_b >= 0) h[n] = fixed_b;
+    for (int pass = 0; pass < 2; ++pass) { // the slopes: raise the lower side of any step too steep
+        for (std::size_t i = 0; i < n; ++i) h[i + 1] = max_of(h[i + 1], h[i] - slope[i]);
+        for (std::size_t i = n; i-- > 0;) h[i] = max_of(h[i], h[i + 1] - slope[i]);
+    }
+    // The fixed ends hold: nothing rises faster than a ramp can from them (the slopes stay within
+    // bounds). Where that leaves too little room below, the plan says so at that tile.
+    for (std::size_t k = 0; k <= n; ++k) h[k] = min_of(h[k], cap[k]);
+    // Pylons: every kGuideMaxSpanTiles tiles at most, as far apart as the ground lets them be.
+    std::vector<u8> pylon(n, 0);
+    const auto supported = [&](std::size_t i) {
+        const Tile& t = map.tile(steps[i].x, steps[i].y);
+        return (t.flags & kTilePylon) != 0 || t.station != 0 || t.depot != 0 || min_of(h[i], h[i + 1]) <= map.tile_high(steps[i].x, steps[i].y) + 1;
+    };
+    const auto can_stand = [&](std::size_t i) {
+        const Tile& t = map.tile(steps[i].x, steps[i].y);
+        if (t.road != 0 || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) return false;
+        return min_of(h[i], h[i + 1]) - map.tile_low(steps[i].x, steps[i].y) <= kGuidePylonMaxM;
+    };
+    i32 last = -1; // the last support (a tile index), -1: before the start
+    if (guide_meets_at(map, from) >= 0) last = -1; // the guideway or track it starts from carries its first beam end
+    else if (!supported(0) && can_stand(0)) {
+        pylon[0] = 1;
+        last = 0;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        if (supported(i) || pylon[i] != 0) {
+            last = static_cast<i32>(i);
+            continue;
+        }
+        if (static_cast<i32>(i) - last < kGuideMaxSpanTiles) continue;
+        // The farthest tile back from here that can carry a pylon.
+        for (i32 k = static_cast<i32>(i); k > last; --k)
+            if (can_stand(static_cast<std::size_t>(k))) {
+                pylon[static_cast<std::size_t>(k)] = 1;
+                last = k;
+                break;
+            }
+        if (last < static_cast<i32>(i) - kGuideMaxSpanTiles + 1) last = static_cast<i32>(i); // none: the plan says the span is too long
+    }
+    if (guide_meets_at(map, end) < 0 && !supported(n - 1) && pylon[n - 1] == 0) // its far end stands on a pylon too
+        for (i32 k = static_cast<i32>(n) - 1; k > last; --k)
+            if (can_stand(static_cast<std::size_t>(k))) {
+                pylon[static_cast<std::size_t>(k)] = 1;
+                break;
+            }
+    std::vector<TrackItem> items;
+    for (std::size_t i = 0; i < n; ++i) {
+        const RouteStep& st = steps[i];
+        u8 formation = kFormFlat;
+        i32 level = 0;
+        if (!rules::formation_for_piece(st.piece, st.dir, 2 * h[i], 2 * h[i + 1], formation, level)) return none;
+        TrackItem it;
+        it.x = st.x;
+        it.y = st.y;
+        it.layer = kLayerGuide;
+        it.piece = static_cast<u8>(st.piece);
+        it.formation = formation;
+        it.level = static_cast<i8>(level);
+        it.bridge_kind = pylon[i];
+        it.rail = kRailMaglev;
+        items.push_back(it);
+    }
+    (void)content;
+    Command c = cmd::lay_track(items);
+    c.company = options.company;
+    return c;
+}
 
 Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options) {
     Command none = cmd::lay_track({});

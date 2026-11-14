@@ -19,7 +19,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 4;
+constexpr u32 kSnapshotVersion = 5;
 constexpr int kMaxCompanies = 8;
 constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
@@ -210,7 +210,13 @@ struct PlatformRun {
     u32 first_tile = 0; // lowest tile index (the south or west end)
     u8 axis = kAxisNone;
     i32 tiles = 0;
+    u8 layer = 0;       // kLayerSurface, or kLayerGuide for a platform up on an elevated guideway
 };
+
+// The track a station tile's platform stands on: its guideway pieces when it is an elevated
+// station (docs/core/api.md 17.8), else its surface pieces; and that layer.
+inline u8 platform_pieces(const Tile& t) { return t.guide != 0 && t.track == 0 ? t.guide : t.track; }
+inline u8 platform_layer(const Tile& t) { return t.guide != 0 && t.track == 0 ? 3 : 0; }
 
 struct LineStop {
     u32 station = kNoId;

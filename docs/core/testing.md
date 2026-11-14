@@ -90,17 +90,20 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after the decades: towns, compressed saves, chunked maps): no
-warnings at `/W4`; 75 of 75 tests pass; the golden replays give the same hashes as on Linux. Send
+Last checked 2026-11-14 (after the elevated guideway): no
+warnings at `/W4`; 81 of 81 tests pass; the golden replays give the same hashes as on Linux. Send
 `content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).
 
 ## The decades game
 
 `wb_autopilot --map content/maps/marlvale_512.wbmap --until 2050` plays the 4 km county from 1905 on
-the Saga pace: the era's trains as they come on sale (steam, the Hobby, Raven, Heron, Peregrine),
+the Saga pace: the era's trains as they come on sale (steam, the Hobby, Raven, Heron, Shrike,
+Peregrine, Linnet, Rook, Wren, the first maglev, Swift), passenger lines turning to electric units
+once coaches are no longer sold,
 old trains renewed at the end of their life or when their make is an era behind (15 years on),
 every line wired once an electric engine beats the plain-track one, the busiest passenger line
-made high-speed when the Peregrine is on sale, and a maglev line between the two biggest towns
-when guideways and their trains can be had. It prints a line a decade: balance, income by kind,
+made high-speed when the Peregrine is on sale, and an elevated maglev line between the two
+biggest towns when guideways and their trains can be had (its stations up at 10 m where open land
+begins, a ramp down to its depot). It prints a line a decade: balance, income by kind,
 ratings, trains, the three first towns (people and tallest class), what it bought and built.
 It takes about 20 s.

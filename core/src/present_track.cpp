@@ -324,7 +324,10 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
             if ((t.track & (1u << p)) != 0) keys.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
         if (t.bridge != kAxisNone) keys.push_back(make_ref(ti, kLayerBridge, axis_piece(t.bridge), 0));
         if (t.tunnel != kAxisNone) keys.push_back(make_ref(ti, kLayerTunnel, axis_piece(t.tunnel), 0));
+        for (int p = 0; p < kPieceCount; ++p)
+            if ((t.guide & (1u << p)) != 0) keys.push_back(make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0));
     }
+    std::sort(keys.begin(), keys.end());
     const auto index_of = [&](PieceRef r) {
         return static_cast<std::size_t>(std::lower_bound(keys.begin(), keys.end(), ref_key(r)) - keys.begin());
     };
@@ -471,6 +474,25 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
                 out.junctions[found->second].branches.push_back(branch);
             }
         }
+    }
+
+    // The guideway's pylons.
+    out.pylons.clear();
+    for (u32 ti = 0; ti < tiles; ++ti) {
+        const Tile& t = map.tile_at(ti);
+        if ((t.flags & kTilePylon) == 0 || t.guide == 0) continue;
+        int p = 0;
+        while ((t.guide & (1u << p)) == 0) ++p;
+        const PieceRef r = make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0);
+        const Vec2 a = node_pos(map, r, ref_entry_edge(r));
+        const Vec2 b = node_pos(map, r, ref_exit_edge(r));
+        GuidePylon py;
+        py.top = Vec3{(a.x + b.x) / 2.0, (a.y + b.y) / 2.0, (ref_node_mm(map, r, ref_entry_edge(r)) + ref_node_mm(map, r, ref_exit_edge(r))) / 2000.0};
+        py.ground = map.tile_low(map.tile_x(ti), map.tile_y(ti));
+        py.yaw = std::atan2(b.y - a.y, b.x - a.x);
+        py.x = map.tile_x(ti);
+        py.y = map.tile_y(ti);
+        out.pylons.push_back(py);
     }
 
     // Bridges and tunnels.

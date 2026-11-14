@@ -96,6 +96,17 @@ public:
 
 	/** Reads objects.wbreg, vehicles.wbveh and maps/<Map>.wbmap from ContentDir. */
 	bool Load(const FString& ContentDir, const FString& MapName, FString& OutError);
+	/**
+	 * rail (building): a saved game. LoadSaved starts the world from a file Save wrote (the core's own state:
+	 * a game saved, loaded and continued is the game that never stopped). Save may be called at any time.
+	 * The game mode loads one with -load=<file> or the travel option load=<file> (a name without a path is
+	 * looked for in SaveDir()).
+	 */
+	bool LoadSaved(const FString& ContentDir, const FString& SaveFile, FString& OutError);
+	bool Save(const FString& SaveFile, FString& OutError) const;
+	static FString SaveDir();
+	/** True when the world came from a saved game (LoadSaved), not from a map. */
+	bool IsFromSave() const { return bFromSave; }
 	bool IsLoaded() const;
 
 	// ---- The land (game thread) ----
@@ -163,4 +174,5 @@ private:
 	double Speed = 1.0;
 	double LastAlpha = 0.0;
 	bool bHold = false;
+	bool bFromSave = false;
 };

@@ -98,6 +98,24 @@ Open, cut when the fix pass ended (13 November), for whoever takes the life furt
 - Avoidance is the simplest that works: walkers step round each other and wait for a moving cart, carts wait and plan round whoever stands; nothing better than that. Dogs only sit or stand, seated people never get up, three carts have no horse in reach of their hitch and stay parked.
 - No levels of detail (2,900 triangles a figure); routes are planned on the game thread (0.3 to 1 ms each); cost numbers are from the editor binary on a shared machine.
 
+## Building (slice 1: lay, run, earn)
+
+The player builds through `AWbBuild` (`Source/Waybill/Public/WbBuild.h`), which turns the pointer
+into the core's commands (`wb::tool`, `docs/core/api.md` section 14), draws the command's plan as a
+ghost and hands it in on release. The world then redraws only what changed.
+
+| | |
+|---|---|
+| Tools | Track and Remove by dragging from node to node, Platform by dragging along the track, Depot by a click (its track leaves by the edge of the tile nearest the pointer). The route, the banks, cuttings, bridges and tunnels are the core's choice: the ghost is its plan |
+| With the interface | The build bar is the master: `UWbUiSubsystem::OnToolChanged` sets the tool (`track`, `station`, `depot`, `remove`; the track tool's strip: bend first, bend last, and both keeping level), `GetWorldPointer` gives the pointer (a real mouse or a script's, never a press on a pane), `SetToolReadout` gets pieces and cost. The price, its split and every problem's sentence are drawn by `AWbBuildHud` until the interface draws them (`AWbBuild::bDrawLabels`) |
+| Without it (`-wbnoui`) | Keys T track, Y remove, N platform, M depot, B bend, L level, `[` `]` platform length, Esc or a right click to put away; `-buildscript=<file>` plays a pointer (WbBuild.cpp, "A scripted pointer") |
+| Picking | `AWbBuild::Pick` / `PickAtPointer`: track, platform (station id), depot (depot id) or train (id and vehicle) under the cursor |
+| The world follows | `AWbRailWorld::RebuildFromMap` on every change of the track: track and lineside in 128 m chunks, written only where their instances differ (`FWbInstanceChunks`); the land is told which tiles changed (`AWbTerrain::OnTilesChanged`): banks and cuttings from the formation (`FWbLand::Earthworks`), terrain chunks and ground cover a few a frame; trees and hedges in the way are taken out of sight (`AWbObjects::HideWhere`); the site check runs again |
+| Trains | A bought train waits out of sight (`TrainState::InDepot`) and appears vehicle by vehicle as it leaves (`VehiclePose::visible`). A depot is drawn as `goods_shed_a` until an engine shed is modelled |
+| Saved games | `FWbSimBridge::Save` / `LoadSaved`; console `wb.Save <name>`, start with `-load=<name>` or the travel option `load=<name>` (files in `Saved/Games`) |
+| Scripts | `-railscript=<file>`: core commands at moments of game time (`$line`, `$station0`, `$depot0`, `veh:<id>`). The interface's script language gained `at <seconds>`, `xmouse map:<x>,<y>` and `xdrag map:<a> map:<b> <frames>`; `tools/rail/first_haul.sh` records the slice played with them |
+| Measuring | `tools/rail/synth_county.py` makes a 256 x 256 test map out of Hollowbrook; every change of the track logs what it cost by part (`rail: track changed: ...`) |
+
 ## Notes that save time
 
 - **Coordinates.** Map and Blender space are the same (metres, x east, y north, z up). Unreal is

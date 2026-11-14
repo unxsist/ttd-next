@@ -128,6 +128,8 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		TArray<FTransform> Transforms;
 		TArray<uint32> Seeds;
 		TArray<FWbWeatherInstance> Weather;
+		TArray<FName> Owners;        // rail (building): whose instance each is, for HideWhere
+		TArray<float> Bearings;
 		bool bSeasonal = false, bEvergreen = false, bBlossom = false;
 	};
 	TMap<UStaticMesh*, FBatch> Batches;
@@ -197,6 +199,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		const bool bInWater = WbSite::WaterLine(*Info, FVector2D(P.Pos.X, P.Pos.Y), Ground, Terrain, Weather);
 		FBatch& Main = Batches.FindOrAdd(Mesh);
 		Main.Transforms.Add(Transform);
+		Main.Owners.Add(P.Asset); Main.Bearings.Add(P.Bearing);   // rail (building)
 		Main.Seeds.Add(P.Seed);
 		Main.Weather.Add(Weather);
 
@@ -213,6 +216,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				{
 					FBatch& B = Batches.FindOrAdd(PartMesh);
 					B.Transforms.Add(PartTransform);
+					B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing);   // rail (building)
 					B.Seeds.Add(P.Seed);       // the same seed as the wood: one tree, one autumn colour
 					B.Weather.AddDefaulted();
 					B.bSeasonal = true;
@@ -299,6 +303,7 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 				if (J->TryGetArrayField(TEXT("at"), A) && A->Num() >= 3) { At = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); }
 				FBatch& B = Batches.FindOrAdd(PartMesh);
 				B.Transforms.Add(FTransform(FWbAssets::AssetToUE(At)) * Transform);
+				B.Owners.Add(P.Asset); B.Bearings.Add(P.Bearing);   // rail (building)
 				B.Seeds.Add(P.Seed);
 				B.Weather.AddDefaulted();
 				B.bSeasonal = true;
@@ -338,6 +343,18 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		}
 		C->MarkRenderStateDirty();
 		Components.Add(Mesh, C);
+		// rail (building): where each instance stands, for HideWhere
+		for (int32 i = 0; i < B.Owners.Num() && i < B.Transforms.Num(); ++i)
+		{
+			const FVector M = Wb::ToMap(B.Transforms[i].GetLocation());
+			FPlaced Ref;
+			Ref.Component = C;
+			Ref.Index = i;
+			Ref.Pos = FVector2D(M.X, M.Y);
+			Ref.Bearing = B.Bearings[i];
+			Ref.Owner = B.Owners[i];
+			PlacedByCell.FindOrAdd(FIntPoint(FMath::FloorToInt32(M.X / 32.0), FMath::FloorToInt32(M.Y / 32.0))).Add(Ref);
+		}
 		if (B.bSeasonal && !B.bEvergreen)
 		{
 			C->ComponentTags.Add(B.bBlossom ? TEXT("blossom") : TEXT("leaf"));
@@ -353,6 +370,33 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: objects without an asset yet (%s): %s"), bMarkers ? TEXT("drawn as markers") : TEXT("not drawn; -markers shows boxes"), *FString::Join(MissingList, TEXT(", ")));
 	}
+}
+
+int32 AWbObjects::HideWhere(const FBox2D& Area, TFunctionRef<bool(FName Asset, const FVector2D& PosM, float Bearing)> Pred)
+{
+	// rail (building). An instance taken out of sight keeps its slot (nothing else is renumbered): it is shrunk to
+	// nothing far below the land.
+	static const FTransform Away(FQuat::Identity, FVector(0.0, 0.0, -1.0e7), FVector(0.001));
+	int32 Hidden = 0;
+	TSet<UHierarchicalInstancedStaticMeshComponent*> Touched;
+	for (int32 CY = FMath::FloorToInt32(Area.Min.Y / 32.0); CY <= FMath::FloorToInt32(Area.Max.Y / 32.0); ++CY)
+	{
+		for (int32 CX = FMath::FloorToInt32(Area.Min.X / 32.0); CX <= FMath::FloorToInt32(Area.Max.X / 32.0); ++CX)
+		{
+			TArray<FPlaced>* Cell = PlacedByCell.Find(FIntPoint(CX, CY));
+			if (!Cell) { continue; }
+			for (FPlaced& Ref : *Cell)
+			{
+				if (Ref.bHidden || !Area.IsInside(Ref.Pos) || !Ref.Component.IsValid() || !Pred(Ref.Owner, Ref.Pos, Ref.Bearing)) { continue; }
+				Ref.bHidden = true;
+				Ref.Component->UpdateInstanceTransform(Ref.Index, Away, true, false, true);
+				Touched.Add(Ref.Component.Get());
+				++Hidden;
+			}
+		}
+	}
+	for (UHierarchicalInstancedStaticMeshComponent* C : Touched) { C->MarkRenderStateDirty(); }
+	return Hidden;
 }
 
 void AWbObjects::Tick(float DeltaTime)

@@ -16,6 +16,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 
@@ -44,7 +45,7 @@ namespace
 	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
 	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
-	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.55f);
+	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
@@ -131,10 +132,6 @@ void AWbBuild::Init(AWbRailWorld* InRail)
 	Ghost->SetupAttachment(GetRootComponent());
 	Ghost->RegisterComponent();
 
-	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-	{
-		if (!PC->GetHUD()) { PC->ClientSetHUD(AWbBuildHud::StaticClass()); }
-	}
 	if (Rail.IsValid()) { AddTickPrerequisiteActor(Rail.Get()); }
 	// The interface's build bar, when there is one, says which tool is in hand.
 	if (UWbUiSubsystem* Ui = GetWorld()->GetSubsystem<UWbUiSubsystem>())
@@ -160,6 +157,12 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 {
 	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
 		: Tool == TEXT("remove") ? EWbBuildTool::Remove : EWbBuildTool::None);
+	// The track tool's options (the strip above the bar): bend first, bend last, and the same two keeping level.
+	if (Tool == TEXT("track"))
+	{
+		SetBendLate((Option & 1) != 0);
+		SetStayLevel(Option >= 2);
+	}
 }
 
 void AWbBuild::Cancel()
@@ -347,7 +350,7 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::N)) { Toggle(EWbBuildTool::Platform); }
 			if (PC->WasInputKeyJustPressed(EKeys::M)) { Toggle(EWbBuildTool::Depot); }
 		}
-		if (State.Tool != EWbBuildTool::None)
+		if (State.Tool != EWbBuildTool::None && !bUiOn)
 		{
 			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); }
 			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetStayLevel(!State.bStayLevel); }
@@ -452,6 +455,7 @@ void AWbBuild::Tick(float DeltaTime)
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
 	if (!PC || !Sim) { return; }
+	if (!PC->GetHUD()) { PC->ClientSetHUD(AWbBuildHud::StaticClass()); }   // the labels' canvas (there is no controller yet when the railway is built)
 	ReadKeys();
 	RunScript(Rail->GetSimSeconds());
 
@@ -721,6 +725,15 @@ void AWbBuild::BuildGhost()
 	const AWbTerrain* Terrain = AWbTerrain::Get(this);
 	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
 	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove;
+	// From far off a rail of true width is a hair: the ghost's rails and bed are drawn as wide as the view needs.
+	double RailW = 0.11, BedW = 2.8;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager && State.bPointerOnLand)
+	{
+		const double Dist = FVector::Dist(Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation()), State.PointerMap);
+		const double PerPx = 2.0 * Dist * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5)) / 2560.0;   // metres a pixel of a 2560 wide view
+		RailW = FMath::Clamp(PerPx * 2.2, 0.11, 0.55);
+		BedW = FMath::Max(2.8, RailW * 7.0);
+	}
 	// Where a drag starts (or would start): a mark on the node.
 	if (bTrackTool && State.bPointerOnLand)
 	{
@@ -749,7 +762,7 @@ void AWbBuild::BuildGhost()
 		const bool bRemove = Item.action == wb::PlanAction::Remove;
 		const bool bKeep = Item.action == wb::PlanAction::Keep;
 		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : ColBuild;
-		if (Item.what == wb::PlanWhat::Track && Item.piece < wb::kPieceCount)
+		if ((Item.what == wb::PlanWhat::Track || Item.what == wb::PlanWhat::Platform) && Item.piece < wb::kPieceCount)
 		{
 			const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
 			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EA) : Item.level;
@@ -773,15 +786,16 @@ void AWbBuild::BuildGhost()
 			}
 			else if (!bKeep)
 			{
-				Box(A + Up * 0.15, B + Up * 0.15, 2.8, 0.06, Faded(Line, 0.30f));
+				Box(A + Up * 0.15, B + Up * 0.15, BedW, 0.06, Faded(Line, 0.30f));
 			}
-			Box(A + Side * 0.7175 + Up * 0.45, B + Side * 0.7175 + Up * 0.45, 0.11, 0.11, Line);
-			Box(A - Side * 0.7175 + Up * 0.45, B - Side * 0.7175 + Up * 0.45, 0.11, 0.11, Line);
+			const double Half = FMath::Max(0.7175, RailW * 1.6);
+			Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
+			Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
 		}
-		else if (Item.what == wb::PlanWhat::Platform)
+		if (Item.what == wb::PlanWhat::Platform)
 		{
-			// A slab either side of the track that runs through the tile (the core builds both).
-			const bool bNS = Map.has_tile(Item.x, Item.y) && ((Map.tile(Item.x, Item.y).track & wb::piece_bit(wb::kPieceNS)) != 0 || Item.piece == wb::kPieceNS);
+			// A platform tile is its track (drawn above) and a slab either side of it (the core builds both sides).
+			const bool bNS = Item.piece == wb::kPieceNS;
 			const double Z = Item.level + 0.5;
 			for (int32 S = -1; S <= 1; S += 2)
 			{
@@ -843,7 +857,7 @@ void AWbBuildHud::DrawHUD()
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
-	if (Build->IsScripted() && bPointer)
+	if ((Build->IsScripted() || FApp::IsBenchmarking()) && bPointer)   // a recording has no cursor of its own
 	{
 		const float R = 9.0f * Scale;
 		const FLinearColor Ring(1.0f, 1.0f, 1.0f, 0.95f);

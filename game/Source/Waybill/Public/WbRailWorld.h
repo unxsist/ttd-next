@@ -119,6 +119,9 @@ private:
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
 	/** Which tiles the track changed on since the railway was last built, told to the land (AWbTerrain::OnTilesChanged). */
 	void TellLand(const wb::Map& Map);
+	/** Trees, bushes, hedges and fences that stand in track laid since the last build are taken out of sight (AWbObjects::HideWhere). */
+	void ClearTheWay();
+	TArray<FIntPoint> ChangedTiles;   // what TellLand found, for ClearTheWay
 	bool LoadContent(bool bFitToSidecars);
 	void BuildBoreDarkness();
 	void PaveRoadBridges();

@@ -123,6 +123,58 @@ bool FWbSimBridge::Load(const FString& ContentDir, const FString& MapName, FStri
 	return true;
 }
 
+FString FWbSimBridge::SaveDir() { return FPaths::ProjectSavedDir() / TEXT("Games"); }
+
+bool FWbSimBridge::LoadSaved(const FString& ContentDir, const FString& SaveFile, FString& OutError)
+{
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *Path))
+	{
+		OutError = FString::Printf(TEXT("saved game not found: %s"), *Path);
+		return false;
+	}
+	std::string Err;
+	FString Dir = ContentDir;
+	const wb::ContentPtr Content = wb::load_content(&WbReadContentFile, &Dir, &Err);
+	if (!Content)
+	{
+		OutError = FString::Printf(TEXT("content in %s: %s"), *ContentDir, UTF8_TO_TCHAR(Err.c_str()));
+		return false;
+	}
+	Impl->Content = Content;
+	Impl->Sim = MakeUnique<wb::Sim>(Impl->Content);
+	if (!Impl->Sim->load_state(Bytes.GetData(), size_t(Bytes.Num()), &Err))
+	{
+		OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+		Impl->Sim.Reset();
+		return false;
+	}
+	bFromSave = true;
+	Impl->Refresh();
+	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation loaded the saved game %s: tick %u, state hash %016llx"), *Path, Impl->Sim->tick(), Impl->Sim->state_hash());
+	return true;
+}
+
+bool FWbSimBridge::Save(const FString& SaveFile, FString& OutError) const
+{
+	if (!Impl->Sim) { OutError = TEXT("no simulation"); return false; }
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	std::vector<wb::u8> Bytes;
+	Impl->Sim->save_state(Bytes);
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *Path))
+	{
+		OutError = FString::Printf(TEXT("could not write %s"), *Path);
+		return false;
+	}
+	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation saved to %s: %d bytes, tick %u, state hash %016llx"), *Path, int32(Bytes.size()), Impl->Sim->tick(), Impl->Sim->state_hash());
+	return true;
+}
+
 TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 {
 	TSharedRef<FWbMapData> Out = MakeShared<FWbMapData>();

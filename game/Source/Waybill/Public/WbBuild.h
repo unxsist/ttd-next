@@ -20,8 +20,9 @@
 // (GetWorldPointer: a real mouse or a script's, and never a press that began on a pane) and hands the
 // strip its readout (SetToolReadout). Without the interface (-wbnoui) the tools have keys of their own:
 // T track, Y remove, N platform, M depot, Esc or a right click to put the drag and then the tool away.
-// Either way, while a tool is in hand: B bends the other way (a platform: turns it a quarter), L keeps
-// the line level (bridges and tunnels instead of gradients), [ and ] shorten and lengthen the platform.
+// The track tool's options come from the bar's strip (Q W E R: bend first, bend last, and the same two
+// keeping the line level); without the interface B bends the other way (a platform: turns it a quarter),
+// L keeps the line level, and [ and ] shorten and lengthen a platform that is clicked, not dragged.
 //
 // The tools:
 //   Track     press on a node (the middle of a tile's edge), drag to another, release. The route is

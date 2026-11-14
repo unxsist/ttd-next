@@ -7,17 +7,20 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "WbAssets.h"
 #include "WbBuild.h"
 #include "WbCapture.h"
+#include "WbGameMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "WbMapData.h"
+#include "WbObjects.h"
 #include "WbRailSim.h"
 #include "WbSimBridge.h"
 #include "WbSky.h"
@@ -249,10 +252,11 @@ TSharedRef<FWbMapData> AWbRailWorld::MakeLand(const wb::Map& Map) const
 void AWbRailWorld::TellLand(const wb::Map& Map)
 {
 	AWbTerrain* Terrain = AWbTerrain::Get(this);
+	ChangedTiles.Reset();
 	if (!Terrain || !BuiltMap) { return; }
 	const wb::Map& Old = BuiltMap->map;
 	if (Old.width() != Map.width() || Old.height() != Map.height()) { return; }
-	TArray<FIntPoint> Changed;
+	TArray<FIntPoint>& Changed = ChangedTiles;
 	const wb::u32 Count = Map.tile_count();
 	for (wb::u32 i = 0; i < Count; ++i)
 	{
@@ -284,6 +288,59 @@ void AWbRailWorld::TellLand(const wb::Map& Map)
 	});
 }
 
+void AWbRailWorld::ClearTheWay()
+{
+	AWbObjects* Objects = AWbObjects::Get(this);
+	if (!Objects || ChangedTiles.Num() == 0) { return; }
+	// The pieces of centre line on the changed tiles (on the ground: nothing is cleared under a bridge).
+	TSet<FIntPoint> Tiles(ChangedTiles);
+	struct FSeg { FVector2D A, B; };
+	TArray<FSeg> Segs;
+	FBox2D Area(ForceInit);
+	for (const wb::present::CentreLine& Line : Geometry.lines)
+	{
+		for (size_t i = 0; i + 1 < Line.samples.size(); ++i)
+		{
+			const wb::present::RailSample& S0 = Line.samples[i];
+			const wb::present::RailSample& S1 = Line.samples[i + 1];
+			if (S0.layer != wb::kLayerSurface || S1.layer != wb::kLayerSurface) { continue; }
+			const FVector2D A(S0.pos.x, S0.pos.y), B(S1.pos.x, S1.pos.y);
+			const FVector2D Mid = (A + B) * 0.5;
+			if (!Tiles.Contains(FIntPoint(FMath::FloorToInt32(Mid.X / 8.0), FMath::FloorToInt32(Mid.Y / 8.0)))) { continue; }
+			Segs.Add({ A, B });
+			Area += A;
+			Area += B;
+		}
+	}
+	if (Segs.Num() == 0) { return; }
+	Area = Area.ExpandBy(8.0);
+	const auto PointToSeg = [](const FVector2D& P, const FVector2D& A, const FVector2D& B)
+	{
+		const FVector2D AB = B - A;
+		const double L2 = AB.SizeSquared();
+		const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
+		return FVector2D::Distance(P, A + AB * T);
+	};
+	const int32 Hidden = Objects->HideWhere(Area, [&](FName Asset, const FVector2D& Pos, float Bearing)
+	{
+		const FString Id = Asset.ToString();
+		const bool bLong = Id.StartsWith(TEXT("hedge_")) || Id.Contains(TEXT("fence")) || Id.Contains(TEXT("wall")) || Id.Contains(TEXT("gate"));
+		const bool bPoint = Id.StartsWith(TEXT("tree_")) || Id.StartsWith(TEXT("bush_")) || Id.StartsWith(TEXT("reeds_")) || Id.StartsWith(TEXT("rock_")) || Id.Contains(TEXT("_wood")) || Id.StartsWith(TEXT("shrub"));
+		if (!bLong && !bPoint) { return false; }
+		// A hedge, fence or wall piece is eight metres long, across the way its front faces: it goes when any of it
+		// comes within the track's width. A tree goes when its trunk stands that near.
+		const double Rad = FMath::DegreesToRadians(double(Bearing) + 90.0);
+		const FVector2D Along(FMath::Sin(Rad), FMath::Cos(Rad));
+		for (const FSeg& S : Segs)
+		{
+			if (!bLong) { if (PointToSeg(Pos, S.A, S.B) < 2.9) { return true; } continue; }
+			for (double T = -4.0; T <= 4.01; T += 1.0) { if (PointToSeg(Pos + Along * T, S.A, S.B) < 2.3) { return true; } }
+		}
+		return false;
+	});
+	if (Hidden > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: the way cleared: %d trees, bushes and hedge pieces that stood in the new track"), Hidden); }
+}
+
 void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 {
 	// Called once when the railway is built and again whenever the track changes while the game runs. Everything
@@ -296,6 +353,13 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const double T1 = FPlatformTime::Seconds();
 	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); bHaveGeometry = true; }   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
+	if (!BuiltMap && Bridge && Bridge->IsFromSave())
+	{
+		// A saved game: the trees and hedges that were cleared when its track was laid are cleared again
+		// (the simulation never knew of them). A map's own track is left alone: its maker saw to it.
+		for (wb::u32 i = 0; i < Map.tile_count(); ++i) { if (Map.tile_at(i).track != 0) { ChangedTiles.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i))); } }
+	}
+	ClearTheWay();
 	const double T2 = FPlatformTime::Seconds();
 	Track.Build(this, Map, Geometry);
 	const double T3 = FPlatformTime::Seconds();
@@ -510,6 +574,17 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d meshes of the railway loaded ahead in %.0f ms"), Loaded, (FPlatformTime::Seconds() - T0) * 1000.0);
 	}
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	if (Bridge && Snap && Snap->map)
+	{
+		// The camera pans over this map and starts at its largest town (Hollowbrook has none: its own start stays).
+		AWbCameraPawn::MapSizeM = FMath::Max(Snap->map->map.width(), Snap->map->map.height()) * 8.0;
+		AWbCameraPawn::bHaveStartLook = false;
+		wb::u32 Most = 0;
+		for (const wb::TownStatus& Town : Snap->towns)
+		{
+			if (Town.population >= Most) { Most = Town.population; AWbCameraPawn::StartLook = FVector2D(Town.cx * 8.0 + 4.0, Town.cy * 8.0 + 4.0); AWbCameraPawn::bHaveStartLook = true; }
+		}
+	}
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
@@ -538,7 +613,8 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	bWaitForSim = FApp::UseFixedTimeStep();
 	// A capture's clock starts with its first recorded frame, not while shaders and textures are still arriving.
 	// (So does a recording of a build script: what the script does must happen in the film, not before it.)
-	bHoldForCapture = RunMode == TEXT("capture") && (!ShotName.IsEmpty() || FCString::Strifind(Cmd, TEXT("-buildscript=")) != nullptr || FCString::Strifind(Cmd, TEXT("-railscript=")) != nullptr);
+	bHoldForCapture = RunMode == TEXT("capture") && (!ShotName.IsEmpty() || FCString::Strifind(Cmd, TEXT("-buildscript=")) != nullptr || FCString::Strifind(Cmd, TEXT("-railscript=")) != nullptr
+		|| FCString::Strifind(Cmd, TEXT("-wbuiscript=")) != nullptr);
 	if (Bridge)
 	{
 		// The game mode starts the bridge and moves its clock; -speed= is read there, -railspeed= here.
@@ -567,6 +643,17 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
 	return !Snap->trains.empty();
 }
+
+// wb.Save <name>: writes the running game to Saved/Games/<name>.wbsave (FWbSimBridge::Save); start the game with
+// -load=<name> to go on from there.
+static FAutoConsoleCommandWithWorldAndArgs GWbSaveCommand(TEXT("wb.Save"), TEXT("wb.Save <name>: saves the running game (load it with -load=<name>)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		FWbSimBridge* Bridge = AWbGameMode::GetSim(World);
+		FString Error;
+		if (!Bridge) { UE_LOG(LogWb, Warning, TEXT("LogWb: wb.Save: no simulation is running")); }
+		else if (!Bridge->Save(Args.Num() > 0 ? Args[0] : TEXT("quick"), Error)) { UE_LOG(LogWb, Warning, TEXT("LogWb: wb.Save: %s"), *Error); }
+	}));
 
 // ---- A script of commands (-railscript) ----------------------------------------------------------
 
@@ -688,7 +775,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (Cam) { Cam->AddTickPrerequisiteActor(this); }
 		bTickOrderSet = true;
 	}
-	if (bHoldForCapture && IFileManager::Get().FileExists(*(Wb::OutDir() / TEXT("capture.mp4")))) { bHoldForCapture = false; }
+	if (bHoldForCapture && AWbCapture::IsRecording(this)) { bHoldForCapture = false; }   // this world's recording, not a file an earlier world left
 	double Dt = 0.0;
 	if (Bridge)
 	{

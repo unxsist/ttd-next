@@ -382,7 +382,36 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			{
 				for (int32 D = 0; D < 4; ++D) { if (bTo[D] && bTo[(D + 1) & 3]) { Turn = D; } }
 			}
+			// rail (county): a lane on the slant is a staircase of corner tiles. Where the next tile along either leg
+			// turns too, the corner is one step of a slant, and the lane crosses it on the straight chord between
+			// the middles of its two edges: E, N, E, N is then a straight lane, E, E, N, E, E a lane with a short
+			// slant in it (docs/core/county.md, "For the engine"). A corner on its own keeps its sweep.
+			bool bStep = false;
 			if (Turn >= 0)
+			{
+				const auto TurnsToo = [&](int32 TX, int32 TY)
+				{
+					if (!M.HasTile(TX, TY) || M.Ground[M.TileIndex(TX, TY)] != uint8(EWbGround::LaneDirt)) { return false; }
+					bool bN[4];
+					int32 N = 0;
+					for (int32 D = 0; D < 4; ++D)
+					{
+						const int32 NX = TX + DX[D], NY = TY + DY[D];
+						bN[D] = M.HasTile(NX, NY) ? GroundIsRoad(M.Ground[M.TileIndex(NX, NY)]) : true;
+						N += bN[D] ? 1 : 0;
+					}
+					if (N != 2) { return false; }
+					for (int32 D = 0; D < 4; ++D) { if (bN[D] && bN[(D + 1) & 3]) { return true; } }
+					return false;
+				};
+				bStep = TurnsToo(X + DX[Turn], Y + DY[Turn]) || TurnsToo(X + DX[(Turn + 1) & 3], Y + DY[(Turn + 1) & 3]);
+			}
+			if (Turn >= 0 && bStep)
+			{
+				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);
+				SplatSegment(Road, C + A * 4.0, C + B * 4.0, 24.0f);
+			}
+			else if (Turn >= 0)
 			{
 				// A quarter circle of 3 m radius between the two legs.
 				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);

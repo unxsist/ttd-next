@@ -157,6 +157,7 @@ private:
 	FVector2f XMouse = FVector2f(-1000.0f, -1000.0f), Marked = FVector2f::ZeroVector;
 	bool XConsumed = false;
 	// rail (building): xdrag, a press that glides from one place on the map to another and lets go
+	double ScriptAtSeconds = -1.0;   // "at <seconds>": the script waits for the game's clock
 	int32 XDragFrame = -1, XDragFrames = 0;
 	FVector2D XDragFrom = FVector2D::ZeroVector, XDragTo = FVector2D::ZeroVector;
 	bool MapToRef(const FVector2D& MapM, FVector2f& OutRefPx) const;

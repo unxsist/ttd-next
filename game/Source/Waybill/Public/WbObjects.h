@@ -87,6 +87,14 @@ public:
 	TArray<FMovingPart>& GetMovingParts() { return MovingParts; }
 
 	/**
+	 * rail (building): takes out of sight every instance (an object with its leaves and its collar) inside
+	 * the rectangle for which Pred says so: the asset id, where it stands (map metres) and the
+	 * compass bearing its front faces. Track laid through a hedge or under a tree clears them: the
+	 * simulation does not (objects that block nothing are ignored when track is laid). Returns how many.
+	 */
+	int32 HideWhere(const FBox2D& AreaM, TFunctionRef<bool(FName Asset, const FVector2D& PosM, float Bearing)> Pred);
+
+	/**
 	 * The gallery: every imported asset (or those whose id starts with Filter) in rows on grass,
 	 * each with a 1.7 m figure, and a shot list that visits them one by one.
 	 */
@@ -97,6 +105,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> LeafComponents;   // hidden when the trees are bare
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
+	// rail (building): where every instance is, by 32 m cell, for HideWhere
+	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; };
+	TMap<FIntPoint, TArray<FPlaced>> PlacedByCell;
 	bool bLeavesShown = true;
 	double Clock = 0.0;
 };

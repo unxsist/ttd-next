@@ -951,6 +951,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		}
 		if (C == TEXT("xclick")) { ScriptWait = 4; }
 	}
+	else if (C == TEXT("at")) { ScriptAtSeconds = FCString::Atod(*Arg); ScriptWait = 1; }   // rail (building): at <seconds of game time>
 	else if (C == TEXT("xdrag") && A.Num() > 2)
 	{
 		// rail (building): xdrag map:<x0>,<y0> map:<x1>,<y1> [frames]: the left button goes down on the first place of
@@ -1058,6 +1059,14 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 void UWbUiSubsystem::RunScript()
 {
 	if (XDragFrame >= 0) { StepDrag(); }   // rail (building)
+	if (ScriptAtSeconds >= 0.0)
+	{
+		// rail (building): the game's clock, which a recording holds until its first frame and at every cut,
+		// so what a script does at a moment happens at that moment of the film.
+		const AWbRailWorld* RailWorld = AWbRailWorld::Get(GetWorld());
+		if (RailWorld && RailWorld->GetSimSeconds() < ScriptAtSeconds) { return; }
+		ScriptAtSeconds = -1.0;
+	}
 	if (XClickRelease > 0 && --XClickRelease == 0 && Input.IsValid() && Root.IsValid())
 	{
 		const FGeometry& G = Root->GetTickSpaceGeometry();

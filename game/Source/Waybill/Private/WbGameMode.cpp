@@ -191,7 +191,11 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			}
 			// <<< ui
 			Sim = MakeUnique<FWbSimBridge>();
-			if (Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error))
+			// >>> rail (building): a saved game instead of a map: -load=<file>, or the travel option load=<file>.
+			FString SaveFile = UGameplayStatics::ParseOption(Options, TEXT("load"));
+			if (SaveFile.IsEmpty()) { FParse::Value(Cmd, TEXT("load="), SaveFile); }
+			// <<< rail
+			if (SaveFile.IsEmpty() ? Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error) : Sim->LoadSaved(Wb::DataDir() / TEXT("content"), SaveFile, Error))
 			{
 				MapPtr = Sim->MakeMapData();
 				FWbSimBridge* Bridge = Sim.Get();

@@ -61,6 +61,7 @@ private:
 		float Evaporate = 1;                 // steam vanishes into dry air; smoke only thins
 		uint8 Seq = 0;                       // which of the baked sequences
 		uint16 Group = 0;                    // puffs of one source shadow each other
+		float Delay = 0;                     // rail (steam at speed): how far into its first frame it was let out, seconds
 	};
 	struct FEmitter     // per train
 	{
@@ -72,6 +73,8 @@ private:
 		double DrainUntilRolled = -1.0;
 		bool bWasMoving = false;
 		uint16 Group = 0;
+		FVector LastLoco = FVector::ZeroVector;   // rail (steam at speed): where the engine stood last frame
+		bool bHaveLoco = false;
 	};
 	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; };
 
@@ -94,6 +97,11 @@ private:
 	TMap<uint32, float> WhistleTrains;
 	TArray<FChimney> Chimneys;
 	FRandomStream Stream { 1905 };
+	// rail (steam at speed): what the puffs let out this frame are spread over. A frame of game time can be long (the
+	// game at nine times its speed): the puffs of one frame are let out at moments through it, each where the engine
+	// was at that moment, and live only the rest of it. So the plume stays one trail at any speed.
+	FVector SpawnShift = FVector::ZeroVector;   // how far the engine moved during this frame, map metres
+	float SpawnDt = 0.0f;                      // the frame's game time
 	uint16 NextGroup = 1;
 	int32 Capacity = 0;
 	int32 NumSequences = 4;

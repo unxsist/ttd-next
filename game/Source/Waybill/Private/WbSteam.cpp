@@ -54,6 +54,17 @@ void FWbSteam::Init(AActor* InOwner)
 	}
 	UProceduralMeshComponent* C = MakeQuads(Owner, N, Vtx, Nrm, Uv0, Uv1, Uv2, Uv3, Col);
 	Mesh = C;
+	// rail (steam at speed): camera-facing quads are no geometry for ray-traced reflections, reflection captures or
+	// the sky's capture to see (tune steam.rt = 1 puts them back, to compare).
+	if (T.F(TEXT("steam.rt"), 0.0f) < 0.5f)
+	{
+		C->SetVisibleInRayTracing(false);
+		C->bVisibleInReflectionCaptures = false;
+		C->bVisibleInRealTimeSkyCaptures = false;
+		C->bAffectDistanceFieldLighting = false;
+		C->bAffectDynamicIndirectLighting = false;
+		C->MarkRenderStateDirty();
+	}
 
 	// The baked puffs (Tools/Editor/look_materials.py). Without them, the first look's material.
 	UMaterialInterface* Base = T.F(TEXT("steam.legacy"), 0.0f) > 0.5f ? nullptr : LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Look/M_WbLookSteam.M_WbLookSteam"));
@@ -159,6 +170,11 @@ FWbSteam::FPuff& FWbSteam::Spawn(uint16 Group, const FVector& Pos, const FVector
 	P.Seq = uint8(Stream.RandHelper(FMath::Max(NumSequences, 1)));
 	P.Group = Group;
 	P.Shadow = 1.0f;
+	// rail (steam at speed): let out at a moment F through this frame, where the source was then; it lives the rest of the frame.
+	const float F = Rand();
+	P.Pos -= SpawnShift * (1.0f - F);
+	P.BaseZ = float(P.Pos.Z);
+	P.Delay = F * SpawnDt;
 	return P;
 }
 
@@ -170,6 +186,10 @@ void FWbSteam::EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, F
 	const FVector Forward = -Loco.Y, Up = Loco.Z, Left = Loco.X;
 	const FVector TrainVel = Forward * Train.Speed;
 	const FVector Chimney = Loco.Point(Def.Anchor(TEXT("smoke")));
+	// rail (steam at speed): how far the engine came this frame (not a jump: a train placed anew, a warp)
+	SpawnShift = E.bHaveLoco && FVector::DistSquared(Loco.O, E.LastLoco) < FMath::Square(60.0) ? Loco.O - E.LastLoco : FVector::ZeroVector;
+	E.LastLoco = Loco.O;
+	E.bHaveLoco = true;
 	const bool bMoving = Train.Speed > 0.03;
 	const wb::TrainState State = wb::TrainState(Train.State);
 	// Coal smoke: grey-brown, a different grey every time.
@@ -357,7 +377,10 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	{
 		Mid->SetScalarParameterValue(TEXT("ShadowDensity"), T.F(TEXT("steam.shadow_density"), 1.0f));
 	}
-	const float Dt = float(FMath::Clamp(DeltaSeconds, 0.0, 0.1));
+	// rail (steam at speed): the whole frame of game time (at nine times the speed a frame is a sixth of a second),
+	// moved in steps of a tenth of a second at most; only a long stall is cut short.
+	const float Dt = float(FMath::Clamp(DeltaSeconds, 0.0, 0.6));
+	SpawnDt = Dt;
 	Clock += Dt;
 	Wind = FVector(T.F(TEXT("steam.wind.x"), 1.0f), T.F(TEXT("steam.wind.y"), 0.45f), 0.0);
 	const float Turbulence = T.F(TEXT("steam.turbulence"), 0.55f);
@@ -386,6 +409,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			if (E.Group == 0) { E.Group = NextGroup; NextGroup += 2; }
 			EmitTrain(Train, Bodies[Train.FirstVehicle], E, Dt);
 		}
+		SpawnShift = FVector::ZeroVector;   // rail (steam at speed): what stands still
 		// House smoke: it climbs slowly, meets the still evening air a few metres over the roof, and lies there in a drifting layer.
 		const float ChimneyGap = T.F(TEXT("steam.chimney_gap"), 0.5f);
 		for (FChimney& Ch : Chimneys)
@@ -409,13 +433,21 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	for (int32 i = Puffs.Num() - 1; i >= 0; --i)
 	{
 		FPuff& P = Puffs[i];
-		P.Age += Dt;
-		if (P.Age >= P.Life) { Puffs.RemoveAtSwap(i, EAllowShrinking::No); continue; }
+		// rail (steam at speed): a puff let out during this frame lives only the rest of it; a long frame is taken in steps.
+		const float Live = FMath::Max(Dt - P.Delay, 0.0f);
+		P.Delay = 0.0f;
+		const int32 Steps = FMath::Max(1, FMath::CeilToInt32(Live / 0.1f));
+		const float Sdt = Live / Steps;
+		bool bGone = false;
+		for (int32 Step = 0; Step < Steps && !bGone; ++Step)
+		{
+		P.Age += Sdt;
+		if (P.Age >= P.Life) { bGone = true; break; }
 		// Air drag takes the puff from the speed it left the engine with to the speed of the wind,
 		// and the wind is faster higher up: a plume leans and shears.
 		const float Height = float(P.Pos.Z) - P.BaseZ;
 		const float Shear = 0.55f + 0.45f * FMath::Clamp((Height + 4.0f) / 14.0f, 0.0f, 1.0f);
-		const float K = 1.0f - FMath::Exp(-P.Drag * Dt);
+		const float K = 1.0f - FMath::Exp(-P.Drag * Sdt);
 		P.Vel.X += (Wind.X * Shear - P.Vel.X) * K;
 		P.Vel.Y += (Wind.Y * Shear - P.Vel.Y) * K;
 		P.Vel.Z += (0.0 - P.Vel.Z) * K * 0.9;
@@ -425,12 +457,14 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			// Under the lid of still air: the rise dies away as the smoke nears it.
 			const float Room = FMath::Clamp((P.Ceiling - Height) / 3.0f, 0.0f, 1.0f);
 			Lift *= Room;
-			P.Vel.Z *= FMath::Lerp(FMath::Exp(-Dt * 2.5f), 1.0f, Room);
+			P.Vel.Z *= FMath::Lerp(FMath::Exp(-Sdt * 2.5f), 1.0f, Room);
 		}
-		P.Vel.Z += Lift * Dt;
+		P.Vel.Z += Lift * Sdt;
 		// The air tumbles a fresh puff hard and an old one gently.
 		const FVector Tumble = Gust(P.Pos) * (Turbulence * P.Turb * (0.3f + 0.7f * FMath::Exp(-P.Age * 0.5f)) * (P.Ceiling > 0.0f ? FVector(1.0, 1.0, 0.25) : FVector(1.0, 1.0, 1.0)));
-		P.Pos += (P.Vel + Tumble) * Dt;
+		P.Pos += (P.Vel + Tumble) * Sdt;
+		}
+		if (bGone) { Puffs.RemoveAtSwap(i, EAllowShrinking::No); }
 	}
 
 	// ---- Self-shadow: each puff is darkened by the puffs of its plume that stand between it and the sun.

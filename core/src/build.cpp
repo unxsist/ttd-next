@@ -82,7 +82,8 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         problem(plan, Err::OutOfMap, x, y, index);
         return index;
     }
-    if (formation < kFormFlat || formation > kFormRiseW || level < 0 || level > kMaxHeight || piece >= kPieceCount) {
+    if (form_kind(formation) < kFormFlat || form_kind(formation) > kFormTiltNW || (formation & ~(kFormKindMask | kFormHalf)) != 0 || level < 0 || level > kMaxHeight ||
+        piece >= kPieceCount) {
         problem(plan, Err::BadArgument, x, y, index);
         return index;
     }
@@ -119,7 +120,7 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
         price += fit.price;
         plan.cost_earth += fit.price;
-        if (t.bridge != kAxisNone && t.bridge_level - (formation == kFormFlat ? level : level + 1) < kUnderRail) {
+        if (t.bridge != kAxisNone && t.bridge_level * kLevelMm - formation_top_mm(formation, level) < kUnderRail * kLevelMm) {
             problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
             return index;
         }
@@ -129,13 +130,11 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
     }
     const u8 after = static_cast<u8>(t.track | piece_bit(piece));
-    if (formation != kFormFlat) {
-        // A climbing tile carries one straight piece along its climb and nothing else.
-        const bool ns = formation == kFormRiseN || formation == kFormRiseS;
-        if (after != piece_bit(ns ? kPieceNS : kPieceEW)) {
-            problem(plan, Err::NeedsLevelTrack, x, y, index);
-            return index;
-        }
+    // A one-metre climb carries one straight piece along it and nothing else; a tilt the
+    // diagonals that run its way; a half level diagonals only.
+    if (!rules::formation_carries(formation, after)) {
+        problem(plan, Err::NeedsLevelTrack, x, y, index);
+        return index;
     }
     if (any_reserved(w, ti, kLayerSurface)) {
         problem(plan, Err::TrainInTheWay, x, y, index);
@@ -202,7 +201,7 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
             return;
         }
         if (t.formation != kFormNone) {
-            const i32 top = t.formation == kFormFlat ? t.formation_level : t.formation_level + 1;
+            const i32 top = (formation_top_mm(t.formation, t.formation_level) + kLevelMm - 1) / kLevelMm;
             if (in.level - top < kUnderRail) {
                 problem(plan, Err::NoClearance, x, y, index, in.level - top, kUnderRail);
                 return;
@@ -290,18 +289,19 @@ void check_abutments(const World& w, const Overlay& ov, Plan& plan) {
     }
 }
 
-// Level of the layer's piece of tile `t` that ends at edge e, or -1000 when none does.
+// Height in millimetres of the layer's piece of tile `t` that ends at edge e, or kNoEnd when none does.
+constexpr i32 kNoEnd = -1000000;
 i32 end_level(const Tile& t, int layer, Edge e) {
     if (layer == kLayerSurface) {
         for (int p = 0; p < kPieceCount; ++p)
-            if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_level(t.formation, t.formation_level, e);
-        return -1000;
+            if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.formation, t.formation_level, e);
+        return kNoEnd;
     }
     const u8 axis = layer == kLayerBridge ? t.bridge : t.tunnel;
-    if (axis == kAxisNone) return -1000;
+    if (axis == kAxisNone) return kNoEnd;
     const Piece p = axis_piece(axis);
-    if (kPieceEndA[p] != e && kPieceEndB[p] != e) return -1000;
-    return layer == kLayerBridge ? t.bridge_level : t.tunnel_level;
+    if (kPieceEndA[p] != e && kPieceEndB[p] != e) return kNoEnd;
+    return (layer == kLayerBridge ? t.bridge_level : t.tunnel_level) * kLevelMm;
 }
 
 // Rails that meet must meet at one level. Two pieces that end at the same point from either
@@ -319,15 +319,15 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
             const Tile& n = ov.get(m.tile_index(nx, ny));
             for (int la = 0; la < 3; ++la) {
                 const i32 mine = end_level(ch.second, la, static_cast<Edge>(e));
-                if (mine <= -1000) continue;
+                if (mine == kNoEnd) continue;
                 bool joined = false;
                 i32 step = 0;
                 i32 other = 0;
                 for (int lb = 0; lb < 3; ++lb) {
                     const i32 theirs = end_level(n, lb, opposite_edge(static_cast<Edge>(e)));
-                    if (theirs <= -1000) continue;
+                    if (theirs == kNoEnd) continue;
                     if (theirs == mine) joined = true;
-                    else if (abs_of(theirs - mine) < kUnderRail && (step == 0 || abs_of(theirs - mine) < abs_of(step))) {
+                    else if (abs_of(theirs - mine) < kUnderRail * kLevelMm && (step == 0 || abs_of(theirs - mine) < abs_of(step))) {
                         step = theirs - mine;
                         other = theirs;
                     }
@@ -340,7 +340,7 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
                 i32 item = -1;
                 for (std::size_t i = 0; i < plan.items.size(); ++i)
                     if (plan.items[i].x == x && plan.items[i].y == y && plan.items[i].layer == la) item = static_cast<i32>(i);
-                problem(plan, Err::FormationDiffers, x, y, item, other, mine);
+                problem(plan, Err::FormationDiffers, x, y, item, other / kLevelMm, mine / kLevelMm);
             }
         }
     }
@@ -677,7 +677,7 @@ void book_construction(World& w, u8 company, i64 cost) {
 }
 
 // Trees, bushes and other loose things do not stay on a tile that is built on.
-void clear_loose_objects(World& w, std::vector<u32> tiles) {
+void clear_loose_objects(World& w, std::vector<u32> tiles, UndoRecord* rec) {
     if (tiles.empty()) return;
     std::sort(tiles.begin(), tiles.end());
     Map& m = w.map;
@@ -692,18 +692,34 @@ void clear_loose_objects(World& w, std::vector<u32> tiles) {
         if ((type.flags & (kObjBlocks | kObjOnWater)) != 0) continue;
         const i32 tx = min_of(o.x_mm / kTileMm, m.width() - 1);
         const i32 ty = min_of(o.y_mm / kTileMm, m.height() - 1);
-        if (std::binary_search(tiles.begin(), tiles.end(), m.tile_index(tx, ty))) m.objects.destroy(m.objects.id_at(i));
+        if (!std::binary_search(tiles.begin(), tiles.end(), m.tile_index(tx, ty))) continue;
+        if (rec != nullptr) {
+            UndoObject gone;
+            gone.id = m.objects.id_at(i);
+            gone.object = o;
+            rec->objects.push_back(gone);
+        }
+        m.objects.destroy(m.objects.id_at(i));
     }
 }
 
-void apply_overlay(World& w, const Overlay& ov, bool clear) {
+// Applies what was planned. `rec`, when given, receives what it takes to take it back.
+void apply_overlay(World& w, const Overlay& ov, bool clear, UndoRecord* rec = nullptr) {
     std::vector<u32> built;
     for (const auto& ch : ov.changed) {
         Tile& t = w.map.tile_at(ch.first);
         if (clear && ch.second.track != 0 && t.track == 0) built.push_back(ch.first);
+        if (rec != nullptr) {
+            UndoTile ut;
+            ut.index = ch.first;
+            ut.before = t;
+            rec->tiles.push_back(ut);
+        }
         t = ch.second;
     }
-    if (clear) clear_loose_objects(w, built);
+    if (clear) clear_loose_objects(w, built, rec);
+    if (rec != nullptr)
+        for (UndoTile& ut : rec->tiles) ut.after = w.map.tile_at(ut.index);
     w.graph_dirty = true;
     ++w.track_revision;
     ++w.land_revision;
@@ -736,6 +752,285 @@ u32 nearest_town(const World& w, i32 x, i32 y, i32 within) {
     return best;
 }
 
+// ---- Undo ---------------------------------------------------------------------
+
+void keep_undo(World& w, UndoRecord& rec, const Command& c, i64 money) {
+    rec.seq = ++w.undo_seq;
+    rec.company = c.company;
+    rec.type = static_cast<u8>(c.type);
+    rec.tick = w.tick;
+    rec.money = w.companies[c.company].unlimited ? 0 : money;
+    w.undo.push_back(std::move(rec));
+    u32 kept = 0;
+    for (const UndoRecord& r : w.undo) kept += r.company == c.company ? 1u : 0u;
+    for (std::size_t i = 0; kept > kUndoKeep && i < w.undo.size(); ++i) {
+        if (w.undo[i].company != c.company) continue;
+        w.undo.erase(w.undo.begin() + static_cast<std::ptrdiff_t>(i));
+        --kept;
+        --i;
+    }
+}
+
+i32 find_undo(const World& w, u8 company, i32 seq) {
+    for (std::size_t i = w.undo.size(); i-- > 0;)
+        if (w.undo[i].company == company && (seq < 0 || w.undo[i].seq == static_cast<u32>(seq))) return static_cast<i32>(i);
+    return -1;
+}
+
+void plan_undo(const World& w, const Command& c, Plan& plan, i32& which) {
+    const Map& m = w.map;
+    which = find_undo(w, c.company, c.a[0]);
+    if (which < 0) {
+        problem(plan, Err::NothingToUndo, -1, -1, -1);
+        return;
+    }
+    const UndoRecord& rec = w.undo[static_cast<std::size_t>(which)];
+    plan.id = rec.seq;
+    for (const UndoTile& ut : rec.tiles) {
+        const i32 x = m.tile_x(ut.index);
+        const i32 y = m.tile_y(ut.index);
+        const Tile& now = m.tile_at(ut.index);
+        if (!tile_equal(now, ut.after)) {
+            problem(plan, Err::UndoChanged, x, y, -1);
+            continue;
+        }
+        // What goes and what comes back, for the ghost.
+        const auto item = [&](PlanAction action, int layer, Piece piece, const Tile& from) {
+            PlanItem it;
+            it.action = action;
+            it.x = x;
+            it.y = y;
+            it.layer = static_cast<u8>(layer);
+            it.piece = piece;
+            it.formation = layer == kLayerSurface ? from.formation : static_cast<u8>(kFormFlat);
+            it.level = layer == kLayerSurface ? from.formation_level : (layer == kLayerBridge ? from.bridge_level : from.tunnel_level);
+            it.bridge_kind = from.bridge_kind;
+            plan.items.push_back(it);
+        };
+        bool rails_change = false;
+        for (int p = 0; p < kPieceCount; ++p) {
+            const bool was = (ut.before.track & (1u << p)) != 0;
+            const bool is = (ut.after.track & (1u << p)) != 0;
+            if (is && !was) item(PlanAction::Remove, kLayerSurface, static_cast<Piece>(p), ut.after);
+            if (was && !is) item(PlanAction::Build, kLayerSurface, static_cast<Piece>(p), ut.before);
+            rails_change = rails_change || was != is;
+        }
+        if (ut.after.bridge != ut.before.bridge || ut.after.bridge_level != ut.before.bridge_level) {
+            if (ut.after.bridge != kAxisNone) item(PlanAction::Remove, kLayerBridge, axis_piece(ut.after.bridge), ut.after);
+            if (ut.before.bridge != kAxisNone) item(PlanAction::Build, kLayerBridge, axis_piece(ut.before.bridge), ut.before);
+            rails_change = true;
+        }
+        if (ut.after.tunnel != ut.before.tunnel || ut.after.tunnel_level != ut.before.tunnel_level) {
+            if (ut.after.tunnel != kAxisNone) item(PlanAction::Remove, kLayerTunnel, axis_piece(ut.after.tunnel), ut.after);
+            if (ut.before.tunnel != kAxisNone) item(PlanAction::Build, kLayerTunnel, axis_piece(ut.before.tunnel), ut.before);
+            rails_change = true;
+        }
+        // Not under a train: no piece of a tile whose rails, platform or signals change may be held.
+        if (rails_change || ut.after.station != ut.before.station || ut.after.signals != ut.before.signals || ut.after.depot != ut.before.depot) {
+            if (any_reserved(w, ut.index, kLayerSurface) || any_reserved(w, ut.index, kLayerBridge) || any_reserved(w, ut.index, kLayerTunnel))
+                problem(plan, Err::TrainInTheWay, x, y, -1);
+        }
+    }
+    for (const UndoCorner& uc : rec.corners) {
+        if (m.corner(uc.x, uc.y) != uc.after) {
+            problem(plan, Err::UndoChanged, uc.x, uc.y, -1);
+            continue;
+        }
+        PlanItem it;
+        it.what = PlanWhat::Land;
+        it.x = uc.x;
+        it.y = uc.y;
+        it.level = uc.before;
+        it.d[0] = static_cast<i8>(uc.before - uc.after);
+        plan.items.push_back(it);
+    }
+    if (rec.station != kNoId) { // the station it made goes with it: not while a line calls there
+        for (u32 i = 0; i < w.lines.slot_count(); ++i) {
+            if (!w.lines.alive_at(i)) continue;
+            for (const LineStop& stop : w.lines.at(i).stops) {
+                if (stop.station != rec.station) continue;
+                const Station* st = w.stations.get(rec.station);
+                const u32 at = st != nullptr ? st->ref_tile : 0;
+                problem(plan, Err::LineCallsHere, m.tile_x(at), m.tile_y(at), -1);
+                i = w.lines.slot_count();
+                break;
+            }
+        }
+    }
+    if (rec.depot != kNoId) {
+        for (u32 i = 0; i < w.trains.slot_count(); ++i) {
+            if (!w.trains.alive_at(i) || w.trains.at(i).depot != rec.depot) continue;
+            const Train& t = w.trains.at(i);
+            if (t.state != TrainState::InDepot && !t.emerging) continue;
+            const Depot* d = w.depots.get(rec.depot);
+            problem(plan, Err::TrainInTheWay, d != nullptr ? m.tile_x(d->tile) : -1, d != nullptr ? m.tile_y(d->tile) : -1, -1);
+            break;
+        }
+    }
+    plan.cost = -rec.money; // it all comes back (and salvage that was paid out is paid back)
+    plan.cost_track = plan.cost;
+}
+
+void apply_undo(World& w, i32 which) {
+    UndoRecord rec = std::move(w.undo[static_cast<std::size_t>(which)]);
+    w.undo.erase(w.undo.begin() + which);
+    if (rec.seq == w.undo_seq) --w.undo_seq;
+    Map& m = w.map;
+    std::vector<u32> stations_touched;
+    for (const UndoTile& ut : rec.tiles) {
+        if (ut.after.station != 0 && ut.before.station != ut.after.station) {
+            const u32 slot = ut.after.station - 1u;
+            if (w.stations.alive_at(slot)) {
+                Station& st = w.stations.at(slot);
+                for (std::size_t k = 0; k < st.tiles.size(); ++k) {
+                    if (st.tiles[k] != ut.index) continue;
+                    st.tiles.erase(st.tiles.begin() + static_cast<std::ptrdiff_t>(k));
+                    break;
+                }
+                bool seen = false;
+                for (const u32 s : stations_touched) seen = seen || s == slot;
+                if (!seen) stations_touched.push_back(slot);
+            }
+        }
+        m.tile_at(ut.index) = ut.before;
+    }
+    for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
+    for (std::size_t k = rec.objects.size(); k-- > 0;) // back under the ids they had, when those are still free
+        if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) m.objects.create(rec.objects[k].object);
+    if (rec.station != kNoId) w.stations.retract(rec.station);
+    if (rec.depot != kNoId) w.depots.retract(rec.depot);
+    for (const u32 slot : stations_touched) {
+        if (!w.stations.alive_at(slot)) continue;
+        Station& st = w.stations.at(slot);
+        if (st.tiles.empty()) w.stations.destroy(w.stations.id_at(slot));
+        else station_update_acceptance(w, slot);
+    }
+    Company& co = w.companies[rec.company];
+    if (!co.unlimited) {
+        co.money += rec.money;
+        co.month.construction -= rec.money;
+        co.total.construction -= rec.money;
+    }
+    w.graph_dirty = true;
+    ++w.track_revision;
+    ++w.land_revision;
+    ++w.meta_revision;
+    trains_on_track_change(w);
+    world_event(w, EventType::TrackChanged, 0, 0);
+    world_event(w, EventType::LandChanged, 0, 0);
+}
+
+// ---- Land -------------------------------------------------------------------
+
+// Raise or lower corners by a metre. Neighbours follow as far as the steepest slope allows.
+// Land under track may move as long as the track's bank or cutting stays within its reach.
+void plan_shape_land(const World& w, const Command& c, Plan& plan, std::vector<UndoCorner>& moves) {
+    const Map& m = w.map;
+    const i32 cx = c.a[0];
+    const i32 cy = c.a[1];
+    const i32 delta = c.a[2];
+    const i32 size = c.a[3];
+    if ((delta != 1 && delta != -1) || size < 0 || size > 16) {
+        problem(plan, Err::BadArgument, cx, cy, -1);
+        return;
+    }
+    if (!m.has_corner(cx, cy) || !m.has_corner(cx + size, cy + size)) {
+        problem(plan, Err::OutOfMap, cx, cy, -1);
+        return;
+    }
+    const auto find = [&](i32 x, i32 y) {
+        for (std::size_t k = 0; k < moves.size(); ++k)
+            if (moves[k].x == x && moves[k].y == y) return static_cast<i32>(k);
+        return -1;
+    };
+    const auto height_of = [&](i32 x, i32 y) {
+        const i32 k = find(x, y);
+        return k >= 0 ? static_cast<i32>(moves[static_cast<std::size_t>(k)].after) : m.corner(x, y);
+    };
+    const auto move_to = [&](i32 x, i32 y, i32 h) {
+        const i32 k = find(x, y);
+        if (k >= 0) {
+            UndoCorner& uc = moves[static_cast<std::size_t>(k)];
+            if ((delta > 0 && h > uc.after) || (delta < 0 && h < uc.after)) uc.after = static_cast<i8>(h);
+            return;
+        }
+        UndoCorner uc;
+        uc.x = static_cast<i16>(x);
+        uc.y = static_cast<i16>(y);
+        uc.before = static_cast<i8>(m.corner(x, y));
+        uc.after = static_cast<i8>(h);
+        moves.push_back(uc);
+    };
+    for (i32 y = cy; y <= cy + size; ++y)
+        for (i32 x = cx; x <= cx + size; ++x) move_to(x, y, m.corner(x, y) + delta);
+    // Neighbours follow, breadth first, north, east, south, west.
+    const int order[4] = {kEdgeN, kEdgeE, kEdgeS, kEdgeW};
+    for (std::size_t i = 0; i < moves.size() && moves.size() <= 4096; ++i) {
+        const UndoCorner cur = moves[i];
+        for (const int e : order) {
+            const i32 nx = cur.x + kEdgeDx[e];
+            const i32 ny = cur.y + kEdgeDy[e];
+            if (!m.has_corner(nx, ny)) continue;
+            const i32 nh = height_of(nx, ny);
+            if (delta > 0 && nh < cur.after - kMaxCornerStep) move_to(nx, ny, cur.after - kMaxCornerStep);
+            else if (delta < 0 && nh > cur.after + kMaxCornerStep) move_to(nx, ny, cur.after + kMaxCornerStep);
+        }
+    }
+    if (moves.size() > 4096) {
+        problem(plan, Err::TooMany, cx, cy, -1);
+        return;
+    }
+    i64 levels = 0;
+    std::vector<u32> tiles;
+    for (const UndoCorner& uc : moves) {
+        PlanItem it;
+        it.what = PlanWhat::Land;
+        it.x = uc.x;
+        it.y = uc.y;
+        it.level = uc.after;
+        it.d[0] = static_cast<i8>(uc.after - uc.before);
+        const i32 index = static_cast<i32>(plan.items.size());
+        plan.items.push_back(it);
+        levels += abs_of(uc.after - uc.before);
+        if (uc.x == 0 || uc.y == 0 || uc.x == m.width() || uc.y == m.height()) problem(plan, Err::OutOfMap, uc.x, uc.y, index); // the map's edge is fixed
+        else if (uc.after < 0 || uc.after > kMaxHeight) problem(plan, Err::HeightLimit, uc.x, uc.y, index);
+        for (i32 ty = uc.y - 1; ty <= uc.y; ++ty)
+            for (i32 tx = uc.x - 1; tx <= uc.x; ++tx)
+                if (m.has_tile(tx, ty)) tiles.push_back(m.tile_index(tx, ty));
+    }
+    std::sort(tiles.begin(), tiles.end());
+    tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
+    i64 earth = 0;
+    for (const u32 ti : tiles) {
+        const i32 x = m.tile_x(ti);
+        const i32 y = m.tile_y(ti);
+        const Tile& t = m.tile_at(ti);
+        i32 was[4];
+        rules::corners_of(m, x, y, was);
+        const i32 h[4] = {height_of(x, y), height_of(x + 1, y), height_of(x + 1, y + 1), height_of(x, y + 1)};
+        const i32 lowest = min_of(min_of(h[0], h[1]), min_of(h[2], h[3]));
+        const i32 highest = max_of(max_of(h[0], h[1]), max_of(h[2], h[3]));
+        if ((t.flags & kTileBlocked) != 0) {
+            problem(plan, Err::ObjectInTheWay, x, y, -1);
+        } else if (t.ground == static_cast<u8>(Ground::Water)) {
+            problem(plan, Err::WaterInTheWay, x, y, -1); // rivers and lakes keep their beds
+        }
+        if (t.formation != kFormNone) {
+            const rules::Fit fit = rules::fit_ground_on(t, h, t.formation, t.formation_level);
+            if (fit.err != Err::Ok) problem(plan, fit.err, x, y, -1, fit.n1, fit.n2);
+            else earth += max_of<i64>(0, fit.price - rules::fit_ground_on(t, was, t.formation, t.formation_level).price);
+        }
+        if (t.bridge != kAxisNone) {
+            const i32 tallest = t.bridge_kind < w.content->bridges.size() ? w.content->bridges[t.bridge_kind].max_height : kDeckHeightMax;
+            if (t.bridge_level - highest < 1) problem(plan, Err::GroundTooHigh, x, y, -1, highest - t.bridge_level);
+            else if (t.bridge_level - lowest > tallest) problem(plan, Err::BridgeTooHigh, x, y, -1, t.bridge_level - lowest, tallest);
+        }
+        if (t.tunnel != kAxisNone && lowest - t.tunnel_level < kBoreCoverMin) problem(plan, Err::NoCover, x, y, -1, lowest - t.tunnel_level);
+    }
+    plan.cost = kTerraformUnit * levels + earth;
+    plan.cost_earth = plan.cost;
+}
+
 } // namespace build_impl
 
 bool build_handles(CmdType t) {
@@ -747,6 +1042,8 @@ bool build_handles(CmdType t) {
     case CmdType::RemoveDepot:
     case CmdType::CreateTown:
     case CmdType::SetSignals:
+    case CmdType::ShapeLand:
+    case CmdType::Undo:
     case CmdType::SetRules: return true;
     default: break;
     }
@@ -767,17 +1064,43 @@ Plan build_command(World& w, const Command& c, bool exec) {
         plan_lay_track(w, c, plan, ov);
         finish_money(w, c, plan);
         if (exec && plan.ok()) {
-            apply_overlay(w, ov, true);
+            UndoRecord rec;
+            apply_overlay(w, ov, true, &rec);
             book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
         }
+        break;
+    }
+    case CmdType::ShapeLand: {
+        std::vector<UndoCorner> moves;
+        plan_shape_land(w, c, plan, moves);
+        finish_money(w, c, plan);
+        if (exec && plan.ok()) {
+            UndoRecord rec;
+            for (const UndoCorner& uc : moves) w.map.set_corner(uc.x, uc.y, uc.after);
+            rec.corners = moves;
+            book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
+            ++w.land_revision;
+            world_event(w, EventType::LandChanged, 0, 0);
+        }
+        break;
+    }
+    case CmdType::Undo: {
+        i32 which = -1;
+        plan_undo(w, c, plan, which);
+        finish_money(w, c, plan);
+        if (exec && plan.ok()) apply_undo(w, which);
         break;
     }
     case CmdType::LiftTrack: {
         plan_lift_track(w, c, plan, ov);
         plan.available = w.companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : w.companies[c.company].money;
         if (exec && plan.ok() && !ov.changed.empty()) {
-            apply_overlay(w, ov, false);
+            UndoRecord rec;
+            apply_overlay(w, ov, false, &rec);
             book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
         }
         break;
     }
@@ -785,8 +1108,10 @@ Plan build_command(World& w, const Command& c, bool exec) {
         plan_signals(w, c, plan, ov);
         finish_money(w, c, plan);
         if (exec && plan.ok() && !ov.changed.empty()) {
-            apply_overlay(w, ov, false);
+            UndoRecord rec;
+            apply_overlay(w, ov, false, &rec);
             book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
         }
         break;
     }
@@ -821,8 +1146,11 @@ Plan build_command(World& w, const Command& c, bool exec) {
                 while (pos < st->tiles.size() && st->tiles[pos] < ch.first) ++pos;
                 st->tiles.insert(st->tiles.begin() + static_cast<std::ptrdiff_t>(pos), ch.first);
             }
-            apply_overlay(w, ov, true);
+            UndoRecord rec;
+            if (pp.station == kNoId) rec.station = id; // it made the station: undoing it unmakes it
+            apply_overlay(w, ov, true, &rec);
             book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
             station_update_acceptance(w, pool_index(id));
             plan.id = id;
         }
@@ -839,8 +1167,11 @@ Plan build_command(World& w, const Command& c, bool exec) {
             const u32 id = w.depots.create(d);
             w.depots.get(id)->name = numbered("Depot ", pool_index(id) + 1);
             ov.edit(d.tile).depot = static_cast<u16>(pool_index(id) + 1);
-            apply_overlay(w, ov, true);
+            UndoRecord rec;
+            rec.depot = id;
+            apply_overlay(w, ov, true, &rec);
             book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
             plan.id = id;
         }
         break;

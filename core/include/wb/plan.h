@@ -22,6 +22,7 @@ enum class PlanWhat : u8 {
     Platform = 1, // a platform tile (its track piece is a separate item when it is new)
     Depot = 2,
     Signal = 3,   // signals on one piece: PlanItem::signal says for which directions
+    Land = 4,     // a corner of the land moved: x, y are the corner, level its new height, d[0] the change
 };
 
 struct PlanItem {

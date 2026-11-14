@@ -268,6 +268,38 @@ struct Company {
     i64 upkeep_carry = 0;   // twelfths of a year's upkeep not yet charged
 };
 
+// ---- Undo ---------------------------------------------------------------------
+// What a building command changed, kept so that it can be taken back exactly: every tile it
+// touched as it was before and as it left it (a later change to one of them blocks the undo),
+// the corners it moved, the loose objects it cleared, what it created, and the money it moved.
+struct UndoTile {
+    u32 index = 0;
+    Tile before;
+    Tile after;
+};
+struct UndoCorner {
+    i16 x = 0;
+    i16 y = 0;
+    i8 before = 0;
+    i8 after = 0;
+};
+struct UndoObject {
+    u32 id = kNoId;
+    MapObject object;
+};
+struct UndoRecord {
+    u32 seq = 0;         // the number cmd::undo names
+    u8 company = 0;
+    u8 type = 0;         // CmdType of the command
+    u32 tick = 0;
+    i64 money = 0;       // what it cost (negative: what it paid out as salvage)
+    std::vector<UndoTile> tiles;
+    std::vector<UndoCorner> corners;
+    std::vector<UndoObject> objects; // trees, hedges and props it cleared
+    u32 station = kNoId;             // the station it created
+    u32 depot = kNoId;               // the depot it created
+};
+
 // ---- Events (output only, never read by the simulation) ----------------------
 enum class EventType : u8 {
     TrainDeparted = 1, // a train id, b station id
@@ -310,6 +342,8 @@ struct World {
     Pool<Town> towns;
     Pool<Depot> depots;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
+    u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
     std::vector<Command> queue; // submitted, not yet applied; ordered by tick, then by arrival
 

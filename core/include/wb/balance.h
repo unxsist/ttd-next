@@ -22,6 +22,10 @@ constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for 
 constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
 constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
 
+// ---- Land and undo -----------------------------------------------------------
+constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
+constexpr u32 kUndoKeep = 64;           // undo records kept per company
+
 // ---- Time ------------------------------------------------------------------
 constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them

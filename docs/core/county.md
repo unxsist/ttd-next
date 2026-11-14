@@ -2,7 +2,9 @@
 
 The map a new game starts on: 256 x 256 tiles (2,048 m square), spring 1905, **no railway**.
 It is made from a seed by `tools/mapgen/county.cpp`. The county that ships is **Marlvale**,
-seed 5: `content/maps/marlvale.wbmap`.
+seed 5: `content/maps/marlvale.wbmap`. The same county in 2050, from the same seed with
+`--era 2050`, is `content/maps/marlvale_2050.wbmap`, with the centre line of its maglev in
+`content/maps/marlvale_2050_guideway.txt` (section "2050" below).
 
 The pictures here are the debug viewer's (`simview`): simple solids at true size, for engineers.
 They judge layout, not the look.
@@ -183,9 +185,10 @@ of river that keeps one heading: 56 m at most over the thirty.
   are placed, then `set_rules(1)`, and gives company 0 `balance::kStartMoney`, limited. The
   file carries `rules station_blocks` and three `town` lines before the objects. The core's own
   count after loading is printed by `county` and is in the table above.
-- **If the map format or the generator changes**, the test `county_matches_its_seed` goes red:
-  the file is no longer what the generator writes. Write the county again (one command, below)
-  and commit it with the change.
+- **If the map format or the generator changes**, the tests `county_matches_its_seed` and
+  `county_2050_matches_its_seed` go red: the files are no longer what the generator writes.
+  Write both counties again (two commands, below) and commit them with the change. `--check`
+  takes the era from the file's own `calendar` line.
 - **The brook is water at several levels.** Its tiles step down one level at a time (rule W1
   of the terrain spec allows a river that); the rest of the water has two levels, as before.
 - **Woods are objects**, not `forest_type` tiles: ground `ForestFloor` marks a wood, and what
@@ -227,6 +230,62 @@ of river that keeps one heading: 56 m at most over the thirty.
   generator does not have.
 - The relief asks little of a railway (kept so for a first game).
 
+## 2050
+
+![Marlvale in 2050, north up; the white line is the maglev, the red dot its station's middle](marlvale_2050_map.jpg)
+
+![Madderbridge in 2050: the old middle round the church, the new quarters, the station on the east edge](marlvale_2050_town.jpg)
+
+The same county a hundred and forty-five years on. `--era 2050` is a setting, not a second
+generator: everything up to the farms runs exactly as for 1905, so **the land and the water are
+the same to the corner** (a test says so), and then the places grow, the country changes and the
+guideway is drawn.
+
+| Marlvale 2050 | |
+|---|---|
+| **Madderbridge** | **5,129 people in 543 houses** by the core's count (1,220 in 1905; 6,000 was asked, see below). The old middle is kept: church, inn, market place, the cottages round them, a gap here and there filled with a narrow new house (107 `building_2050_infill_a`). Round it, over the old fields, quarters on a net of streets 120 m apart laid on the lines of the old main streets; in each mesh streets one way 40 m apart, two rows of plots back to back with gardens between. **92 `building_2050_apartments_a`** (densest by the station), **161 `building_2050_terrace_a`**, **15 `building_2050_corner_a`** (each on a corner with a street on its café side, -X), **one `building_2050_market_a`** by the station, 69 tiles of small park. New streets nobody lives on are not laid |
+| **Elmby, Long Lingholt** | 521 people (326 in 1905) and 637 (378): their streets run on a little, built up two thirds with cottages as before, the rest with 2050 terraces and infill |
+| Country | fields 1.7 times larger and fewer (5,030 lengths of hedge, fence and wall against 10,552); **5,624 tiles of field gone back to wood** (8.6 % of the county): nearly half the old meadows on the river's plain are wet woodland now and the rest wet meadow without stock, and one field in seven far from the places is young wood. The hedges have grown into tree lines. Wood 37 % (28 % in 1905), crops 32 % |
+| **Figures** | **2,001** (671 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
+| Objects | 34,603: 25,853 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
+
+**The guideway** (`content/maps/marlvale_2050_guideway.txt`). The river lies north of the town
+here, so the line comes off the ridge in the north-west, **crosses the river at about
+(1170, 1000) m**, 175 m north of the station, runs down the **east edge of Madderbridge** through
+its station and leaves to the south-east, passing 230 m west of Elmby. Two curves of 30 degrees,
+**640 m and 560 m radius**, between straights; 2,976 m of centre line in 187 points 16 m apart
+(a pylon's spacing), the first and the last beyond the map's edge (2,496 m on the map).
+`station 1208.000 828.000 167.2`: the middle of the 96 m straight, heading 167.2 degrees
+clockwise from north the way the points run. **The town and its paved forecourt lie west of
+the line**, on the right looking the way the points run: the station's concourse front faces
+west. No building stands on a tile whose middle is within 9.4 m of the line (so no wall within
+3.7 m of it, clear of a 6 m corridor); no tree stands on a tile within 16 m.
+
+Format: `#` lines are comments; one `station x y bearing` line; then one `x y` per line, metres
+with three decimals in the map's own frame (x east, y north, the origin at the map's south-west
+corner). The running surface is 9 m above the ground under each point.
+
+**What was asked and is not there:**
+
+- **6,000 people: 5,129.** Buildings need a level tile, the land must be the 1905 land to the
+  corner, the river's plain north of the town is kept for the rewilding, and the core counts a
+  house to a town only within 40 tiles of its middle. On Marlvale the level ground on the town's
+  side of the line runs out at about 5,100. More would take terracing (then the land is no longer
+  the same), more blocks of flats in place of terraces, or a quarter east of the line.
+- **No solar field, no wind turbines, no dead trees standing in water**: the registry has no ids
+  for them, and none were invented. The beavers' backwaters are the 1905 backwaters.
+- **No heritage branch.** There is no old line to keep: in 1905 the county has no railway (the
+  player builds it), and laying one would bring banks and cuttings that change the ground the
+  test holds to the 1905 corners. A heritage line belongs on the player's own route, if a game
+  is ever carried from 1905 into 2050.
+- **The figures wear 1905 clothes**; no new figures were made. No bicycles, cars or kiosks.
+- Some old fields are left inside the town between the quarters, where the ground slopes.
+  They read as allotments at best.
+- The quarters are a strict net: every street north-south or east-west, 120 m meshes.
+  Planned, as a 1960s or 2030s extension would be, but regular.
+- On 30 seeds, 26 pass every check in 2050; on four the town is short of 85 % of its people
+  (seeds 7, 15, 25, 27). Every seed passes in 1905, as before.
+
 ## Running it
 
 ```sh
@@ -234,9 +293,13 @@ cmake --build build/core --target county simview
 build/core/mapgen/county --seed 5 --out content/maps/marlvale.wbmap     # the county that ships; prints its numbers
 build/core/mapgen/county --seed 12 --out /tmp/c.wbmap --density 700     # another, thinner
 build/core/mapgen/county --check content/maps/marlvale.wbmap            # is the file what its seed gives?
+build/core/mapgen/county --seed 5 --era 2050 --out content/maps/marlvale_2050.wbmap \
+    --guideway content/maps/marlvale_2050_guideway.txt                   # the same county in 2050, and the maglev's line
+build/core/mapgen/county --check content/maps/marlvale_2050.wbmap --guideway content/maps/marlvale_2050_guideway.txt
 build/core/simview/simview content/maps/marlvale.wbmap --out /tmp/map.png --ppm 2 --margin 0
 build/core/simview/simview content/maps/marlvale.wbmap --oblique --out /tmp/oblique.png --ppm 1 --margin 20
-ctest --test-dir build/core        # county_matches_its_seed, and the_county_is_a_place_to_build_a_railway in wb_tests
+ctest --test-dir build/core        # county_matches_its_seed, county_2050_matches_its_seed, and in wb_tests
+                                   # the_county_is_a_place_to_build_a_railway, the_county_of_2050_is_the_same_land
 ```
 
 What is keyed (which crop, which house, where a tree stands) comes from a hash of the place and

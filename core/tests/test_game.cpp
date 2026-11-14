@@ -542,6 +542,229 @@ WB_TEST(signals_are_placed_by_plan_and_make_track_one_way) {
     WB_EXPECT_EQ(w.plan(cmd::remove_signal(sx, 10, kLayerSurface, kPieceEW)).cost, -balance::kPriceSignal * balance::kSalvagePercent / 100);
 }
 
+// ---- Undo and land ---------------------------------------------------------------
+
+WB_TEST(undo_takes_a_build_back_exactly) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content);
+    // Woods and a few loose trees where the line will run.
+    w.companies[0].unlimited = true;
+    const int oak = content->find_object("tree_oak_a");
+    WB_MUST(w, cmd::set_forest(30, kRow - 1, 36, kRow + 1, oak, 120));
+    for (i32 k = 0; k < 6; ++k) WB_MUST(w, cmd::place_object(oak, (38 + k) * kTileMm + 3000, kRow * kTileMm + 2500, 0, k));
+    w.companies[0].unlimited = false;
+    tool::DragOptions opt;
+    const u64 clean = w.hash();
+    const u32 objects = w.map.objects.live_count();
+
+    // A line across the river, through the woods: built, then taken back.
+    const Command line = tool::drag_track(w.map, *content, tool::Node{52, kRowHx}, tool::Node{144, kRowHx}, opt);
+    const i64 price = w.plan(line).cost;
+    WB_MUST(w, line);
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects - 6); // the trees on the line are gone
+    WB_EXPECT_EQ(w.map.tile(32, kRow).forest_density, 0);
+    Plan plan = w.plan(cmd::undo());
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, -price); // on this tier it all comes back
+    int goes = 0;
+    for (const PlanItem& it : plan.items) goes += it.action == PlanAction::Remove ? 1 : 0;
+    WB_EXPECT_EQ(goes, 46);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == clean); // rails, bridge, banks, woods, trees, money, books: all as before
+    WB_EXPECT_EQ(w.companies[0].money, kStart);
+    WB_EXPECT(w.plan(cmd::undo()).first_error() == Err::NothingToUndo);
+
+    // A station and a depot unmake themselves too.
+    const u32 station = WB_MUST(w, tool::platform(w.map, 18, kRow, kAxisEW, 8)).id;
+    WB_EXPECT(w.stations.valid(station));
+    WB_MUST(w, tool::depot(w.map, 30, kRow + 1, kEdgeS));
+    WB_MUST(w, cmd::undo());
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(!w.stations.valid(station) && w.depots.live_count() == 0);
+    WB_EXPECT(w.hash() == clean);
+
+    // Later work on the same tiles blocks the undo of earlier work, and says where.
+    WB_MUST(w, line);
+    const u32 first = w.undo_seq;
+    WB_MUST(w, tool::drag_track(w.map, *content, tool::Node{80, kRowHx}, tool::Node{83, kRowHx + 3}, opt)); // a turnout off tile 40
+    plan = w.plan(cmd::undo(static_cast<i32>(first)));
+    WB_EXPECT(plan.first_error() == Err::UndoChanged);
+    WB_EXPECT(plan.problems[0].x == 40 && plan.problems[0].y == kRow);
+    WB_MUST(w, cmd::undo());                              // the turnout first,
+    WB_MUST(w, cmd::undo(static_cast<i32>(first)));       // then the line
+    WB_EXPECT(w.hash() == clean);
+
+    // Lifting track pays salvage; undoing the lift pays it back and the track is there again.
+    WB_MUST(w, line);
+    const u64 built = w.hash();
+    const i64 money = w.companies[0].money;
+    WB_MUST(w, tool::drag_remove(w.map, tool::Node{52, kRowHx}, tool::Node{100, kRowHx}, opt));
+    WB_EXPECT(w.companies[0].money > money);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.companies[0].money, money);
+    // (the woods the first build cleared stay cleared: that was the build, and it still stands)
+    WB_EXPECT_EQ(w.map.tile(40, kRow).track, piece_bit(kPieceEW));
+    WB_MUST(w, cmd::place_signal(60, kRow, kLayerSurface, kPieceEW, 1));
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == built);
+
+    // A saved game keeps its undo records.
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    World loaded;
+    std::string err;
+    WB_EXPECT(loaded.load_snapshot(bytes.data(), bytes.size(), content, &err));
+    WB_EXPECT(loaded.hash() == w.hash());
+    WB_MUST(loaded, cmd::undo());
+    WB_EXPECT(loaded.hash() == clean);
+}
+
+WB_TEST(undo_is_refused_under_a_train_and_under_a_line) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    for (int i = 0; i < 40 * kTicksPerSecond; ++i) w.step(); // the train is out on the line
+    // Records, oldest first: west station, east station, main line, depot, depot link.
+    const i32 newest = static_cast<i32>(w.undo_seq);
+    Plan plan = w.plan(cmd::undo(newest - 2)); // the main line: a train is on it
+    WB_EXPECT(plan.first_error() == Err::TrainInTheWay || plan.first_error() == Err::UndoChanged);
+    bool train_in_the_way = false;
+    for (const PlanProblem& pr : plan.problems) train_in_the_way = train_in_the_way || pr.code == Err::TrainInTheWay;
+    WB_EXPECT(train_in_the_way);
+    plan = w.plan(cmd::undo(newest - 3)); // the east station: the line calls there
+    bool line_calls = false;
+    for (const PlanProblem& pr : plan.problems) line_calls = line_calls || pr.code == Err::LineCallsHere;
+    WB_EXPECT(line_calls);
+    const u64 before = w.hash();
+    WB_EXPECT(!w.execute(cmd::undo(newest - 2)).ok());
+    WB_EXPECT(w.hash() == before);
+}
+
+WB_TEST(land_is_shaped_by_the_corner_within_what_the_track_bears) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content);
+    tool::DragOptions opt;
+    lay(w, content, tool::Node{60, 21}, tool::Node{80, 21}); // tiles 30..39 of row 10, level on the plain
+    const u64 before = w.hash();
+    // On open land: one corner, ¤150; its neighbours follow only when the slope would pass 4 m.
+    Plan plan = w.plan(cmd::shape_land(20, 40, 1));
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, balance::kTerraformUnit);
+    WB_EXPECT(plan.items.size() == 1 && plan.items[0].what == PlanWhat::Land && plan.items[0].level == kLand + 1);
+    for (int i = 0; i < 4; ++i) WB_MUST(w, cmd::shape_land(20, 40, 1));
+    plan = w.plan(cmd::shape_land(20, 40, 1)); // the fifth metre drags the four neighbours up
+    WB_EXPECT_EQ(plan.items.size(), 5);
+    WB_EXPECT_EQ(plan.cost, 5 * balance::kTerraformUnit);
+    WB_MUST(w, cmd::shape_land(20, 40, 1));
+    WB_EXPECT_EQ(w.map.corner(20, 40), kLand + 5);
+    WB_EXPECT_EQ(w.map.corner(21, 40), kLand + 1);
+    WB_EXPECT(w.map.heights_valid());
+    for (int i = 0; i < 5; ++i) WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+    // A square brush: the four corners of a tile.
+    plan = w.plan(cmd::shape_land(20, 40, -1, 1));
+    WB_EXPECT_EQ(plan.cost, 4 * balance::kTerraformUnit);
+    // Under track the land may rise as far as a cutting goes (6 m) and fall as far as a bank (3 m);
+    // the growing earthworks are paid for.
+    plan = w.plan(cmd::shape_land(33, 10, 1));
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, balance::kTerraformUnit + 2 * balance::kEarthUnit); // two track tiles share the corner
+    for (int i = 0; i < 4; ++i) WB_MUST(w, cmd::shape_land(33, 10, 1, 1)); // the whole of tile 33,10, four metres up
+    WB_EXPECT_EQ(w.map.tile(33, 10).formation_level, kLand); // the track has not moved: it is in a cutting now
+    WB_EXPECT_EQ(w.map.corner(33, 10), kLand + 4);
+    WB_MUST(w, cmd::shape_land(33, 10, 1, 1));
+    WB_MUST(w, cmd::shape_land(33, 10, 1, 1));
+    plan = w.plan(cmd::shape_land(33, 10, 1, 1)); // a seventh metre: deeper than a cutting can be
+    WB_EXPECT(plan.first_error() == Err::GroundTooHigh);
+    for (int i = 0; i < 6; ++i) WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+    for (int i = 0; i < 3; ++i) WB_MUST(w, cmd::shape_land(36, 10, -1, 1));
+    WB_EXPECT(w.plan(cmd::shape_land(36, 10, -1, 1)).first_error() == Err::GroundTooLow); // higher than a bank can be
+    // What does not move: the bed of the river, the ground under a house, the edge of the map.
+    WB_EXPECT(w.plan(cmd::shape_land(48, 20, 1)).first_error() == Err::WaterInTheWay);
+    WB_EXPECT(w.plan(cmd::shape_land(14, 16, 1)).first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(w.plan(cmd::shape_land(0, 20, 1)).first_error() == Err::OutOfMap);
+    i32 cx = 0;
+    i32 cy = 0;
+    tool::nearest_corner(33 * kTileMm + 3000, 10 * kTileMm + 5000, cx, cy);
+    WB_EXPECT(cx == 33 && cy == 11);
+}
+
+// A diagonal line climbs half a metre a piece: up a hillside no level line could cross.
+WB_TEST(a_diagonal_line_climbs) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    w.init(content, 72, 72, kLand, 11);
+    for (i32 y = 0; y <= 72; ++y)
+        for (i32 x = 0; x <= 72; ++x) w.map.set_corner(x, y, kLand + clamp_of((x + y - 40) / 3, 0, 14)); // 14 m up towards the north-east
+    WB_EXPECT(w.map.heights_valid());
+    WB_MUST(w, cmd::set_rules(1));
+    const u32 low = WB_MUST(w, tool::platform(w.map, 2, 10, kAxisEW, 8)).id;
+    tool::DragOptions opt;
+    const Command drag = tool::drag_track(w.map, *content, tool::Node{20, 21}, tool::Node{100, 101}, opt);
+    const Plan plan = w.plan(drag);
+    if (!plan.ok()) std::printf("  %s at %d,%d\n", err_text(plan.first_error()), plan.problems[0].x, plan.problems[0].y);
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.items.size(), 80);
+    int climbing = 0;
+    int half = 0;
+    for (const PlanItem& it : plan.items) {
+        WB_EXPECT(it.layer == kLayerSurface && !piece_is_straight(static_cast<Piece>(it.piece)));
+        climbing += form_kind(it.formation) == kFormTiltNE ? 1 : 0;
+        half += (it.formation & kFormHalf) != 0 ? 1 : 0;
+        for (const i8 d : it.d) WB_EXPECT(d <= balance::kFillMax && d >= -balance::kCutMax);
+    }
+    WB_EXPECT(climbing >= 20 && half > 0); // 14 m at half a metre a piece: 28 pieces, less what the banks take up
+    WB_EXPECT_EQ(plan.cost_bridge + plan.cost_tunnel, 0);
+    WB_MUST(w, drag);
+    // The rails join from end to end and never step: each piece leaves at the height the next enters.
+    i32 z = 0;
+    for (std::size_t i = 0; i < plan.items.size(); ++i) {
+        const PlanItem& it = plan.items[i];
+        const Piece piece = static_cast<Piece>(it.piece);
+        const u32 dir = kPieceHeading[piece][0] == 1 ? 0u : 1u; // the direction that heads north-east
+        const PieceRef r = make_ref(w.map.tile_index(it.x, it.y), kLayerSurface, piece, dir);
+        WB_EXPECT_EQ(ref_heading(r), 1);
+        if (i > 0) WB_EXPECT_EQ(ref_entry_mm(w.map, r), z);
+        WB_EXPECT(ref_exit_mm(w.map, r) - ref_entry_mm(w.map, r) == 0 || ref_exit_mm(w.map, r) - ref_entry_mm(w.map, r) == 500);
+        z = ref_exit_mm(w.map, r);
+        RefList next;
+        successors(w.map, r, next);
+        WB_EXPECT_EQ(next.n, i + 1 < plan.items.size() ? 1 : 0);
+    }
+    WB_EXPECT(z >= (kLand + 14 - balance::kCutMax) * kLevelMm && z % kLevelMm == 0); // it ends on a whole metre
+    // A platform at the top takes the level the line arrived at, and a train runs up and down.
+    const u32 high = WB_MUST(w, tool::platform(w.map, 50, 50, kAxisEW, 8)).id;
+    WB_EXPECT_EQ(w.map.tile(50, 50).formation_level * kLevelMm, z);
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, low, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, high, 0, 0));
+    const u32 train = WB_MUST(w, cmd::create_train(line)).id;
+    for (const char* id : {"loco_tank_a", "coach_a", "coach_brake_a"}) WB_MUST(w, cmd::train_add_vehicle(train, content->find_vehicle(id)));
+    WB_MUST(w, cmd::place_train(train, 8, 10, kLayerSurface, kPieceEW, 0, 4000));
+    int calls[2] = {0, 0};
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) w.step();
+    for (const Event& e : w.events)
+        if (e.type == EventType::TrainArrived) calls[e.b == high ? 1 : 0]++;
+    WB_EXPECT(calls[0] >= 1 && calls[1] >= 2);
+    // The map file knows tilted and half-level formations.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find(" tilt_ne ") != std::string::npos && text.find(".5\n") != std::string::npos);
+    World again;
+    std::string err;
+    const bool loaded = map_load_text(again, content, text, &err);
+    if (!loaded) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    for (const PlanItem& it : plan.items) {
+        WB_EXPECT_EQ(again.map.tile(it.x, it.y).formation, w.map.tile(it.x, it.y).formation);
+        WB_EXPECT_EQ(again.map.tile(it.x, it.y).formation_level, w.map.tile(it.x, it.y).formation_level);
+    }
+}
+
 // A single line with a passing loop in the middle: two trains, one each way round.
 WB_TEST(two_trains_pass_at_a_loop) {
     const ContentPtr content = wbt::game_content();

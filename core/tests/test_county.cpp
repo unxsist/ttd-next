@@ -97,3 +97,70 @@ WB_TEST(the_county_is_a_place_to_build_a_railway) {
             WB_EXPECT(dx * dx + dy * dy > static_cast<i64>(400000) * 400000 && dx * dx + dy * dy < static_cast<i64>(1150000) * 1150000);
         }
 }
+
+// The same county a hundred and forty-five years on: content/maps/marlvale_2050.wbmap, from the
+// same seed with --era 2050 (docs/core/county.md, "2050"). The land and the river of 1905 to the
+// corner; the market town four times the size, built with the houses of 2050; no track.
+// (That the file and its guideway are exactly what the seed gives is `county_2050_matches_its_seed`.)
+WB_TEST(the_county_of_2050_is_the_same_land) {
+    World then;
+    World now;
+    std::string text;
+    std::string err;
+    if (!read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text) || !map_load_text(then, wbt::game_content(), text, &err) ||
+        !read_file(wbt::content_path("maps/marlvale_2050.wbmap").c_str(), text) || !map_load_text(now, wbt::game_content(), text, &err)) {
+        std::printf("  %s\n", err.c_str());
+        wbt::report_failure(__FILE__, __LINE__, "marlvale.wbmap or marlvale_2050.wbmap does not load");
+        return;
+    }
+    WB_EXPECT_EQ(now.cal.year, 2050);
+    WB_EXPECT(now.map.width() == 256 && now.map.height() == 256 && now.map.heights_valid());
+    int corners = 0;
+    for (i32 y = 0; y <= 256; ++y)
+        for (i32 x = 0; x <= 256; ++x) corners += then.map.corner(x, y) != now.map.corner(x, y) ? 1 : 0;
+    WB_EXPECT_EQ(corners, 0);
+    int waters = 0;
+    for (i32 y = 0; y < 256; ++y)
+        for (i32 x = 0; x < 256; ++x) {
+            const Tile& a = then.map.tile(x, y);
+            const Tile& b = now.map.tile(x, y);
+            const bool wet_a = static_cast<Ground>(a.ground) == Ground::Water;
+            const bool wet_b = static_cast<Ground>(b.ground) == Ground::Water;
+            waters += wet_a != wet_b || (wet_a && a.water_level != b.water_level) ? 1 : 0;
+            WB_EXPECT(b.track == 0 && b.station == 0);
+        }
+    WB_EXPECT_EQ(waters, 0);
+    WB_EXPECT_EQ(now.trains.live_count(), 0);
+    // The same three places under the same names; the town has grown, the villages too.
+    int people_then = 0;
+    int people_now = 0;
+    for (u32 i = 0; i < then.towns.slot_count() && i < now.towns.slot_count(); ++i) {
+        if (!then.towns.alive_at(i) || !now.towns.alive_at(i)) continue;
+        WB_EXPECT(then.towns.at(i).name == now.towns.at(i).name);
+        WB_EXPECT(then.towns.at(i).cx == now.towns.at(i).cx && then.towns.at(i).cy == now.towns.at(i).cy);
+        WB_EXPECT(now.towns.at(i).population > then.towns.at(i).population * 3 / 2);
+        people_then = std::max<int>(people_then, then.towns.at(i).population);
+        people_now = std::max<int>(people_now, now.towns.at(i).population);
+    }
+    WB_EXPECT(people_then > 1050 && people_then < 1400);
+    WB_EXPECT(people_now > 4800 && people_now < 6600); // asked for: about 6,000; the level ground carries a little over 5,000
+    // The houses of 2050 are there, each kind; the old church and the old bridge still stand.
+    int flats = 0, terraces = 0, corner_houses = 0, halls = 0, infill = 0, churches = 0, bridge = 0, figures = 0;
+    for (u32 i = 0; i < now.map.objects.slot_count(); ++i) {
+        if (!now.map.objects.alive_at(i)) continue;
+        const std::string& id = now.content->objects[now.map.objects.at(i).type].id;
+        flats += id == "building_2050_apartments_a" ? 1 : 0;
+        terraces += id == "building_2050_terrace_a" ? 1 : 0;
+        corner_houses += id == "building_2050_corner_a" ? 1 : 0;
+        halls += id == "building_2050_market_a" ? 1 : 0;
+        infill += id == "building_2050_infill_a" ? 1 : 0;
+        churches += id == "church_a" ? 1 : 0;
+        bridge += id == "bridge_road_stone_a" ? 1 : 0;
+        figures += id.rfind("person_", 0) == 0 ? 1 : 0;
+    }
+    WB_EXPECT(flats > 60 && terraces > 100 && corner_houses > 8 && infill > 40);
+    WB_EXPECT_EQ(halls, 1);
+    WB_EXPECT(churches == 3 && bridge == 1);
+    WB_EXPECT(figures > 1500); // about three times the people about in 1905
+    WB_EXPECT(now.map.objects.live_count() > 20000 && now.map.objects.live_count() < 64000);
+}

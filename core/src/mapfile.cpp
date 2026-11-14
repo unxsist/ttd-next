@@ -53,7 +53,7 @@ int hex_digit(char c) {
     return -1;
 }
 
-const char* const kFormationNames[6] = {"none", "flat", "rise_n", "rise_e", "rise_s", "rise_w"};
+const char* const kFormationNames[10] = {"none", "flat", "rise_n", "rise_e", "rise_s", "rise_w", "tilt_ne", "tilt_se", "tilt_sw", "tilt_nw"};
 const char* const kEdgeNames[4] = {"s", "e", "n", "w"};
 
 // The formation track gets from the M1 commands: it lies on the land as it is.
@@ -318,9 +318,15 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 // On a formation of its own (a bank or a cutting): the land does not say where the track lies.
                 i32 formation = 0;
                 i32 level = 0;
-                for (int i = 1; i < 6; ++i)
+                for (int i = 1; i < 10; ++i)
                     if (ln[4] == kFormationNames[i]) formation = i;
-                if (formation == 0 || !parse_i32(ln[5], level)) return ld.fail("track formation must be flat, rise_n, rise_e, rise_s or rise_w, then its level");
+                // The level is in metres; a diagonal's may end in .5.
+                std::string_view level_text = ln[5];
+                if (level_text.size() > 2 && level_text.substr(level_text.size() - 2) == ".5") {
+                    formation |= kFormHalf;
+                    level_text.remove_suffix(2);
+                }
+                if ((formation & kFormKindMask) == 0 || !parse_i32(level_text, level)) return ld.fail("track formation must be flat, rise_n/e/s/w or tilt_ne/se/sw/nw, then its level");
                 std::vector<TrackItem> items;
                 for (int p = 0; p < kPieceCount; ++p) {
                     if ((mask & (1 << p)) == 0) continue;
@@ -479,6 +485,8 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
     if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
     world.events.clear();
+    world.undo.clear(); // what a map contains is where the game starts: nothing to take back
+    world.undo_seq = 0;
     return true;
 }
 
@@ -630,9 +638,10 @@ void map_save_text(const World& world, std::string& out) {
             i32 level = 0;
             if (!land_formation_of(m, x, y, formation, level) || formation != t.formation || level != t.formation_level) {
                 out += " ";
-                out += kFormationNames[t.formation < 6 ? t.formation : 0];
+                out += kFormationNames[form_kind(t.formation) < 10 ? form_kind(t.formation) : 0];
                 out += " ";
                 append_int(out, t.formation_level);
+                if ((t.formation & kFormHalf) != 0) out += ".5";
             }
             out += "\n";
         }

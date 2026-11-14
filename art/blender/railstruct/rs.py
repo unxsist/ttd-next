@@ -67,6 +67,17 @@ MATS = {
     "m_stone_rubble": dict(color=STONE_FLAT, rough=0.85, tex="stone_rubble"),         # coursed rubble walling: the library's old limestone wall
     "m_gravel": dict(color=(0.17, 0.15, 0.12), rough=0.9, tex="river_bank_detail"),   # silt and shingle: the library's river margin, close up
     "m_earth": dict(color=(0.20, 0.17, 0.13), rough=0.93, tex="earth_path"),          # made ground behind a wall: the library's trodden earth
+    # ---- 2050 (guideway_station_a)
+    "m_stone_concrete": dict(color=(0.26, 0.255, 0.245), rough=0.82, tex="concrete_2050"),      # fair-faced concrete; weathers as the ashlar class (crust, streaks, lichen)
+    "m_paving_2050": dict(color=(0.33, 0.32, 0.30), rough=0.6, tex="floor_2050"),               # platform and concourse floor slabs, fifteen years walked on
+    "m_timber_boards": dict(color=(0.22, 0.195, 0.16), rough=0.8, tex="timber_weathered"),      # glulam and cladding: the library's weathered boards
+    "foliage_roofgarden": dict(color=(0.16, 0.18, 0.07), rough=0.95, tex="meadow_flowers_detail"),   # a flowering green roof: the library's hay meadow, close up
+    "m_solar": dict(color=WHITE, rough=0.16),                                         # photovoltaic glass
+    "glass_clear": dict(color=(0.10, 0.13, 0.13), rough=0.03, alpha=0.28),            # free-standing glass you see THROUGH (screens, balustrades, lift shafts, shop fronts)
+    "m_steel": dict(color=WHITE, rough=0.38, metal=0.9),                              # stainless, galvanised and anodised metal
+    "m_cloth": dict(color=WHITE, rough=0.9),                                          # awnings and parasols
+    "emit_led": dict(color=(0.92, 0.95, 1.0), rough=0.3),                             # LED lighting
+    "emit_screen": dict(color=(1.0, 0.62, 0.18), rough=0.3),                          # the lit rows of a departure display
     "m_paving": dict(color=(0.20, 0.18, 0.15), rough=0.85, tex="paving_flagstone"),   # flags: the library's York stone
     "m_roof_slate": dict(color=(0.14, 0.14, 0.15), rough=0.62, tex="roof_slate"),      # the library's old Welsh slate roof
     "m_roof_clay": dict(color=WHITE, rough=0.86),                                     # ridge tiles, chimney pots
@@ -122,12 +133,15 @@ def _iron(fn):
 # Textured slots. `world` names a texture of the shared world library (art/2d/world, built on the build PC into C:\ttd\textures\world):
 # the walls here are the same brick and ashlar as the village's. `tex` is this area's own swatch, used for what the library
 # does not have (dressed stone without joints) and as the fall-back when the library is not there.
-TEX_SRC = {"brick_rail": "swatch_brick_rail", "limestone_plain": "swatch_limestone_plain", "limestone_ashlar": "swatch_limestone_ashlar"}
+TEX_SRC = {"brick_rail": "swatch_brick_rail", "limestone_plain": "swatch_limestone_plain", "limestone_ashlar": "swatch_limestone_ashlar",
+           "concrete_2050": "swatch_concrete_2050", "floor_2050": "swatch_floor_2050"}
 TEX_OPTS = {"brick_rail": dict(normal=1.3, rough=(0.86, -0.06, 0.03)), "limestone_plain": dict(normal=0.22, rough=(0.82, -0.05, 0.03)),
             "limestone_ashlar": dict(normal=1.1, rough=(0.82, -0.06, 0.03))}
-TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4}
+TEX_TILE = {"brick_rail": 2.25, "limestone_plain": 1.5, "limestone_ashlar": 2.4, "concrete_2050": 2.4, "floor_2050": 2.4}
+TEX_OPTS.update({"concrete_2050": dict(normal=0.5, rough=(0.80, -0.05, 0.03)), "floor_2050": dict(normal=0.8, rough=(0.58, -0.08, 0.04))})
 WORLD = {"brick_rail": "brick_red", "limestone_ashlar": "limestone_ashlar", "roof_slate": "roof_slate", "paving_flagstone": "paving_flagstone",
-         "coal": "coal", "cobblestone": "cobblestone", "stone_rubble": "stone_rubble", "river_bank_detail": "river_bank_detail", "earth_path": "earth_path"}                                                             # texture -> the world photograph used for it
+         "coal": "coal", "cobblestone": "cobblestone", "stone_rubble": "stone_rubble", "river_bank_detail": "river_bank_detail", "earth_path": "earth_path",
+         "timber_weathered": "timber_weathered", "meadow_flowers_detail": "meadow_flowers_detail"}                                                             # texture -> the world photograph used for it
 MATCH = {"limestone_plain": "limestone_ashlar"}                                     # own swatch -> world texture whose colour it is levelled to
 WORLD_LIB = os.path.join(os.environ.get("TTD_TEXTURES", r"C:\ttd\textures"), "world")
 TEX_DIR = os.path.join(lib.ROOT, "art", "work", "railstruct", "tex")
@@ -191,6 +205,8 @@ def texture_set(name):
                     alb = np.clip(img.to_srgb(lin), 0.0, 1.0)
                 elif name.startswith("limestone"):
                     alb = np.clip((lum + (alb - lum) * 0.80) * np.array([1.04, 1.02, 0.985], np.float32), 0.0, 1.0)
+                elif name.endswith("_2050"):
+                    pass                                         # a photograph: kept as it is
                 else:
                     alb = np.clip((lum + (alb - lum) * 0.90) * np.array([0.93, 0.90, 0.90], np.float32), 0.0, 1.0)
                 img.save(a, alb)
@@ -236,6 +252,13 @@ def material(name):
         b.inputs["Metallic"].default_value = spec.get("metal", 0.0)
         if name.startswith("glass_"):
             b.inputs["Specular IOR Level"].default_value = 1.0
+        if spec.get("alpha") is not None:                 # see-through: exported as alpha blend
+            b.inputs["Alpha"].default_value = spec["alpha"]
+            for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+                try:
+                    setattr(m, attr, val)
+                except Exception:  # noqa: BLE001  (the name differs between versions)
+                    pass
     if name.startswith("foliage_"):
         m.use_backface_culling = False
     m.diffuse_color = (*spec["color"], 1.0)

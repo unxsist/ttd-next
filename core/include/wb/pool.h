@@ -48,6 +48,32 @@ public:
         return true;
     }
 
+    // Undo support. restore() puts back an entity destroyed since, under the id it had;
+    // retract() removes one as if it had never been created (its id will be given out again:
+    // only for entities nothing else refers to). Both leave the pool exactly as it was before
+    // the destroy or the create they reverse.
+    bool restore(u32 old_id, T value) {
+        const u32 i = pool_index(old_id);
+        if (i >= slots_.size() || slots_[i].alive || slots_[i].generation != static_cast<u8>(pool_generation(old_id) + 1u)) return false;
+        Slot& s = slots_[i];
+        s.alive = true;
+        s.generation = static_cast<u8>(pool_generation(old_id));
+        s.value = std::move(value);
+        ++live_;
+        return true;
+    }
+    bool retract(u32 id) {
+        const u32 i = pool_index(id);
+        if (!valid(id)) return false;
+        slots_[i].alive = false;
+        slots_[i].value = T();
+        --live_;
+        if (i < free_hint_) free_hint_ = i;
+        if (i + 1 == slots_.size() && slots_[i].generation == 0) slots_.pop_back(); // the slot did not exist before
+        if (free_hint_ > slots_.size()) free_hint_ = static_cast<u32>(slots_.size());
+        return true;
+    }
+
     bool valid(u32 id) const {
         const u32 i = pool_index(id);
         return i < slots_.size() && slots_[i].alive && slots_[i].generation == pool_generation(id);

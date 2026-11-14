@@ -528,9 +528,7 @@ if (ghost.ok()) sim.submit(lay);
   diagonal cannot climb) the route is still returned, on the ground there, and the plan names
   the tile and the reason. The command is empty only when there is no route at all, or the two
   ends are further apart in height than the track between them can climb.
-- **A limit worth knowing:** diagonal pieces cannot climb. A long diagonal across rolling land
-  therefore fails where the land leaves a 9 m band; the straight part of a dogleg does the
-  climbing. (See 14.8.)
+- Diagonal pieces climb too, half a metre a piece (15.2); bridges and tunnels are straight only.
 - **Turnouts** are not built: wherever two pieces of a tile share a node there is one, and the
   track geometry (section 8) shows it. A surcharge is in the price.
 - **Bridges** take the cheapest kind (`Content::bridges`) that can stand that tall, unless
@@ -676,7 +674,7 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | What | Now | Spec |
 |---|---|---|
 | Bridge decks and tunnel bores | level only | may incline one level (01) |
-| Diagonal track | level only | the same in 01; in rolling land this bites (see 14.2) |
+| Bridges and tunnels on diagonals | none: a diagonal cannot cross water | the same in 02 |
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
@@ -689,7 +687,8 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | A train with no way forward out on the line | reports `NoRoute` | may reverse (05, lost trains) |
 | Trains | cannot return to a depot or be sold | spec 10 |
 | Station spacing, station buildings, catchment by building | none: 12 tiles round every platform tile | 06 4.1 |
-| Terraforming | the M1 command; it refuses any tile with track | on formations (01) |
+| Terraforming | corners only (no level-area drag, no clearing command) | 01 4.6 |
+| Undo | always a full refund, records never expire | by tier (02 4.9) |
 | Balance numbers | `wb/balance.h` | content data, by difficulty tier (the Cozy values are used) |
 
 The M1 commands (`build_track`, `build_station`, `build_bridge`, `build_tunnel`) still exist
@@ -762,9 +761,84 @@ player cures it); the reasons `no_standing_room`, `one_way_ahead` and `track_clo
 told apart (the train simply waits further back, or reports no route); no level crossings; a
 train whose line is changed keeps the track it holds.
 
+### 15.2 Diagonals that climb
+
+**The decision.** A long diagonal across rolling land could not be built: diagonal pieces
+were level, so the line had to stay within a 9 m band (3 m of bank, 6 m of cutting). Of the
+ways round that (routing the line somewhere else as a staircase of straights, or letting the
+diagonal itself climb) the core now lets the diagonal climb, by the means spec 02 names: **track
+nodes may lie at half metres along a diagonal run, and a diagonal piece climbs half a metre**
+(8.8 %, gentler than the 12.5 % of a straight). The line stays where the player drew it and keeps
+its speed. On Marlvale the 240-piece diagonal that failed on 154 tiles now fails on 4, all at
+the river.
+
+What changed:
+
+- **Formations.** Besides flat (1) and the one-metre rises (2..5) there are four **tilts**
+  (`kFormTiltNE` 6, `kFormTiltSE` 7, `kFormTiltSW` 8, `kFormTiltNW` 9): the tile leans towards
+  that corner, half a metre from the nodes of the two edges away from it to the nodes of the two
+  at it. A tilt carries the diagonal pieces that run its way (both of the parallel pair, so a
+  double diagonal climbs together) and nothing else. The bit `kFormHalf` (0x10) in
+  `Tile::formation` (and `PlanItem::formation`, `TrackItem::formation`) says the formation lies
+  half a metre above `formation_level`; only tiles with nothing but diagonal pieces are at a
+  half level, so straights, junctions, platforms, depots, bridges and tunnels are always at
+  whole metres. `wb::form_kind(f)` gives the kind without the bit.
+- **Heights.** `wb::formation_edge_mm(formation, level, edge)` and
+  `wb::formation_corner_mm(formation, level, corner)` give exact heights in millimetres for
+  every kind (a tilt's corners are at -0.25, +0.25, +0.25 and +0.75 m from its low nodes);
+  `formation_top_mm` the highest node. **Use these to draw ghosts and earthworks.** The older
+  `formation_edge_level` and `formation_corner_level` still work and round down to whole
+  metres: exact for the old kinds, up to 0.75 m low on tilted and half-level tiles. Track
+  geometry and train poses already use the exact heights (`ref_node_mm`).
+- **The tool.** `tool::drag_track` searches the profile in half-metre steps: a straight climbs
+  0 or 1 m, a diagonal 0 or 0.5 m, and a route always ends on a whole metre (unless it ends on
+  track that is there). Nothing changes for the caller. A 240-piece diagonal takes 1.7 ms, a
+  360-piece one 5 ms.
+- **Map files** write `tilt_ne`, `tilt_se`, `tilt_sw`, `tilt_nw` and levels ending in `.5`.
+
+Still true: **bridges and tunnels carry straight track only**, so a diagonal cannot cross open
+water or a ridge too high to cut: there the plan says so, tile by tile, and the player crosses
+on a straight (the dogleg's straight part, or a short run of his own). Diagonal bridges would
+need a bridge kit for them.
+
+### 15.3 Undo and shaping the land
+
+```cpp
+sim.submit(cmd::undo());                    // the company's newest building command, taken back
+Plan p = sim.plan(cmd::undo());             // what it would remove (Remove) and put back (Build), and why not
+sim.submit(cmd::undo(seq));                 // a particular one (seq: Plan::id of the undo plan, or count back)
+sim.submit(cmd::shape_land(cx, cy, +1));    // raise the corner (cx, cy) a metre; -1 lowers it
+sim.submit(cmd::shape_land(cx, cy, +1, 1)); // ... the four corners of tile (cx, cy); size n: (n+1) x (n+1) corners
+tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
+```
+
+- **Undo.** Every slice-1 and slice-2 building command (`LayTrack`, `LiftTrack`, `SetSignals`,
+  `BuildPlatform`, `BuildDepot`, `ShapeLand`) keeps a record: every tile it touched as it was
+  before and as it left it, the corners it moved, the trees and props it cleared, the station or
+  depot it made, and the money. `cmd::undo()` takes back the newest; `cmd::undo(seq)` a given
+  one. It puts everything back exactly (the state hash is the one from before the command) and
+  returns the money in full (the Cozy tier; salvage that was paid out is paid back). The
+  company's last 64 records are kept, in the saved game too. `CompanyView::undo_records` says how
+  many there are (grey out the undo key at 0).
+- **When it is refused**, the plan says why, tile by tile: something was changed on one of its
+  tiles or corners afterwards (`Err::UndoChanged`: undo the later command first); a train holds
+  track it would change (`TrainInTheWay`); it would remove a station a line still calls at
+  (`LineCallsHere`) or a depot a train is in; there is nothing to undo (`NothingToUndo`). As the
+  spec says, the undo key reports the newest record's reason rather than skipping to an older one.
+- Not recorded: the M1 commands, buying a train (sell it instead, 15.4), lines and names. A
+  map's contents cannot be undone.
+- **Shaping the land.** `ShapeLand` raises or lowers corners by a metre; neighbours follow as far
+  as the steepest slope (4 m per tile edge) needs, breadth first. ¤150 per corner-metre moved.
+  Land under track may move as long as the track's bank stays within 3 m and its cutting within
+  6 m (the track never moves; the growing earthworks are paid for at ¤40 a corner-metre), and
+  under bridges and tunnels as long as they still stand. It is refused under buildings, in
+  water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
+  corner, `level` its new height, `d[0]` the change.
+- The M1 `Terraform` command still exists for map making; it refuses any tile with track.
+
 ## 16. Not there yet
 
-- No industries, town growth, loans, undo or AI yet (slices 2 and 3).
+- No industries, town growth, loans or AI yet (slices 2 and 3).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

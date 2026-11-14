@@ -121,8 +121,8 @@ void World::station_runs(const Station& st, std::vector<PlatformRun>& out) const
 }
 
 i32 path_height_mm(const Map& map, const PathStep& step, i32 off) {
-    const i32 zin = ref_entry_level(map, step.ref) * kLevelMm;
-    const i32 zout = ref_exit_level(map, step.ref) * kLevelMm;
+    const i32 zin = ref_entry_mm(map, step.ref);
+    const i32 zout = ref_exit_mm(map, step.ref);
     if (zin == zout || step.len == 0) return zin;
     return zin + static_cast<i32>((static_cast<i64>(zout - zin) * off) / step.len);
 }
@@ -414,6 +414,78 @@ void load_depot(Reader& rr, Depot& d) {
     d.entry = static_cast<u8>(rr.get_u8() & 3u);
 }
 
+void save_object(Writer& ww, const MapObject& o) {
+    ww.put_u16(o.type);
+    ww.put_u8(static_cast<u8>(o.rot | (o.fine << 2)));
+    ww.put_i32(o.x_mm);
+    ww.put_i32(o.y_mm);
+    ww.put_u32(o.variant);
+}
+void load_object(Reader& rr, MapObject& o) {
+    o.type = rr.get_u16();
+    const u8 turn = rr.get_u8();
+    o.rot = static_cast<u8>(turn & 3u);
+    o.fine = static_cast<u8>(turn >> 2);
+    o.x_mm = rr.get_i32();
+    o.y_mm = rr.get_i32();
+    o.variant = rr.get_u32();
+}
+void save_undo(Writer& w, const UndoRecord& u) {
+    w.put_u32(u.seq);
+    w.put_u8(u.company);
+    w.put_u8(u.type);
+    w.put_u32(u.tick);
+    w.put_i64(u.money);
+    w.put_u32(static_cast<u32>(u.tiles.size()));
+    for (const UndoTile& t : u.tiles) {
+        w.put_u32(t.index);
+        tile_save(w, t.before);
+        tile_save(w, t.after);
+    }
+    w.put_u32(static_cast<u32>(u.corners.size()));
+    for (const UndoCorner& c : u.corners) {
+        w.put_i16(c.x);
+        w.put_i16(c.y);
+        w.put_i8(c.before);
+        w.put_i8(c.after);
+    }
+    w.put_u32(static_cast<u32>(u.objects.size()));
+    for (const UndoObject& o : u.objects) {
+        w.put_u32(o.id);
+        save_object(w, o.object);
+    }
+    w.put_u32(u.station);
+    w.put_u32(u.depot);
+}
+void load_undo(Reader& r, UndoRecord& u) {
+    u.seq = r.get_u32();
+    u.company = r.get_u8();
+    u.type = r.get_u8();
+    u.tick = r.get_u32();
+    u.money = r.get_i64();
+    u.tiles.resize(r.get_count(46));
+    for (UndoTile& t : u.tiles) {
+        t.index = r.get_u32();
+        tile_load(r, t.before);
+        tile_load(r, t.after);
+    }
+    u.corners.resize(r.get_count(6));
+    for (UndoCorner& c : u.corners) {
+        c.x = r.get_i16();
+        c.y = r.get_i16();
+        c.before = r.get_i8();
+        c.after = r.get_i8();
+    }
+    u.objects.resize(r.get_count(19));
+    for (UndoObject& o : u.objects) {
+        o.id = r.get_u32();
+        load_object(r, o.object);
+    }
+    u.station = r.get_u32();
+    u.depot = r.get_u32();
+    if (u.company >= kMaxCompanies) r.fail();
+}
+
 void save_train(Writer& w, const Train& t) {
     w.put_u8(t.owner);
     w.put_u8(static_cast<u8>(t.state));
@@ -563,6 +635,9 @@ void World::save(Writer& w) const {
     towns.save(w, world_impl::save_town);
     depots.save(w, world_impl::save_depot);
     w.put_u8(signalling);
+    w.put_u32(undo_seq);
+    w.put_u32(static_cast<u32>(undo.size()));
+    for (const UndoRecord& u : undo) world_impl::save_undo(w, u);
     for (const Company& c : companies) {
         w.put_str(c.name);
         w.put_i64(c.money);
@@ -651,6 +726,9 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     tmp.towns.load(r, world_impl::load_town);
     tmp.depots.load(r, world_impl::load_depot);
     tmp.signalling = r.get_u8();
+    tmp.undo_seq = r.get_u32();
+    tmp.undo.resize(r.get_count(40));
+    for (UndoRecord& u : tmp.undo) world_impl::load_undo(r, u);
     for (Company& c : tmp.companies) {
         c.name = r.get_str();
         c.money = r.get_i64();
@@ -673,13 +751,22 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
         if (o.type >= object_map.size()) return text_error(err, 0, "snapshot is damaged (object type)");
         o.type = object_map[o.type];
     }
-    for (u32 ti = 0; ti < tiles; ++ti) {
-        Tile& t = tmp.map.tile_at(ti);
-        if (t.forest_type != 0) {
-            if (t.forest_type > object_map.size()) return text_error(err, 0, "snapshot is damaged (forest type)");
-            const u16 mapped = object_map[t.forest_type - 1u];
-            if (mapped >= 255) return text_error(err, 0, "forest type index too large");
-            t.forest_type = static_cast<u8>(mapped + 1u);
+    const auto remap_forest = [&](Tile& t) {
+        if (t.forest_type == 0) return true;
+        if (t.forest_type > object_map.size() || object_map[t.forest_type - 1u] >= 255) return false;
+        t.forest_type = static_cast<u8>(object_map[t.forest_type - 1u] + 1u);
+        return true;
+    };
+    for (u32 ti = 0; ti < tiles; ++ti)
+        if (!remap_forest(tmp.map.tile_at(ti))) return text_error(err, 0, "snapshot is damaged (forest type)");
+    for (UndoRecord& u : tmp.undo) {
+        for (UndoTile& t : u.tiles)
+            if (t.index >= tiles || !remap_forest(t.before) || !remap_forest(t.after)) return text_error(err, 0, "snapshot is damaged (undo record)");
+        for (UndoCorner& c : u.corners)
+            if (!tmp.map.has_corner(c.x, c.y)) return text_error(err, 0, "snapshot is damaged (undo record)");
+        for (UndoObject& o : u.objects) {
+            if (o.object.type >= object_map.size()) return text_error(err, 0, "snapshot is damaged (undo record)");
+            o.object.type = object_map[o.object.type];
         }
     }
     for (u32 i = 0; i < tmp.stations.slot_count(); ++i) {

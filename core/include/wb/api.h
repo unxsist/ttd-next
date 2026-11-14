@@ -110,6 +110,7 @@ struct CompanyView {
     Books month;      // income and expenses by kind: this economy month so far,
     Books last_month; // the month before,
     Books total;      // and since the game began
+    u32 undo_records = 0; // how many of its building commands can still be undone (cmd::undo takes the newest)
 };
 
 // The state of the world after `tick` ticks.

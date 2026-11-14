@@ -227,3 +227,26 @@ _era("tower_2005_a", lambda: eras.build_tower_2005(2005), [3, 3], [23.0, 23.0], 
      "Contemporary, the only high-rise of 1995 to 2029: a 28-storey residential tower, grey and white panel frame, glass balconies stacked up two faces, "
      "a band of terracotta panels low down, a projecting roof blade over the plant floor, phone masts, a double-height glazed lobby. Anchor: door.",
      cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 25.0))})
+
+_era("house_1925_council_a", lambda: eras.build_council_1925(1925), [2, 2], [15.0, 15.0], 1925, 8, 2,
+     "Deco and Wire: a garden-suburb cottage pair of the 1920s: red brick under a steep clay roof hipped at the ends with two gabled dormers, small-paned "
+     "casements, a tall central stack; privet behind a dwarf wall with a gate to each house, lawns and standard roses in front, vegetable plots, sheds and "
+     "washing behind. Anchor: door.")
+_era("house_1975_semi_a", lambda: eras.build_semi_1975(1975), [2, 2], [15.0, 15.0], 1975, 7, 2,
+     "Concrete and Sodium: a 1970s private semi pair: a shallow concrete-tile roof, buff brick below and dark-stained boards above, wide picture windows, a "
+     "flat-roofed garage with an up-and-over door at each end, open-plan front lawns with no wall, concrete drives, carriage lamps (emit_window), rotary "
+     "dryers in the fenced back gardens. Anchor: door.")
+_era("house_2005_town_a", lambda: eras.build_town_2005(2005), [3, 2], [19.0, 15.0], 2005, 10, 3,
+     "Contemporary: a row of three townhouses of the 2000s, three storeys, each with its own gable to the street: red brick with a cream rendered top floor, "
+     "white uPVC windows, a Juliet balcony, an integral garage, a block-paved forecourt with wheelie bins, a dish, small fenced gardens behind. Anchor: door.")
+_era("tower_1995_glass_a", lambda: eras.build_tower_1995_glass(1995), [3, 3], [23.0, 23.0], 1995, 170, 18,
+     "Contemporary: the 18-storey glass tower of the station quarter: blue-green glass curtain wall in horizontal bands (dark spandrel glass at every "
+     "floor), a two-storey granite base with lit shop windows and a cantilevered entrance canopy, offices on the lower six floors, flats above with "
+     "recessed corner balconies, a louvred plant crown, the window-cleaning cradle part way down the street face. Anchor: door.",
+     cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 28.0)), "near": dict(shot=(130.0, 85.0, 2.0, 32.0), target=(0, -6.0, 20.0))})
+_era("tower_2035_mid_a", lambda: eras.build_tower_2035_mid(2035), [3, 3], [23.0, 23.0], 2035, 180, 16,
+     "The Quiet: the 16-storey timber mid-rise of the station quarter: white concrete ground floor, slab bands and corner piers, pale larch panels "
+     "(greyed on the lower floors), deep planted balconies in the middle of each face, stepping back on two sides over the top four floors with planted "
+     "terraces, a green roof under solar glass in a white frame, a lit ground floor with a cafe. Anchor: door." + " Anchors shrub_NN mark planters where the map "
+     "should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces for a small tree.",
+     cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 26.0)), "near": dict(shot=(130.0, 85.0, 2.0, 32.0), target=(0, -6.0, 20.0))})

@@ -1070,10 +1070,38 @@ Reach reach_of(const World& w, const std::vector<u32>& tiles) {
     return r;
 }
 
+// A building's tiles (its footprint at its rotation).
+void building_rect(const ObjectType& ot, const MapObject& o, i32& x0, i32& y0, i32& x1, i32& y1) {
+    const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+    const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+    x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+    y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+    x1 = x0 + fw - 1;
+    y1 = y0 + fh - 1;
+}
+
+// The town building standing on tile (x, y), or kNoId.
+u32 town_building_at(const World& w, i32 x, i32 y) {
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        for (const House& h : w.towns.at(s).houses) {
+            const MapObject* o = w.map.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = w.content->objects[o->type];
+            if (ot.fp_w == 0) continue;
+            i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            building_rect(ot, *o, x0, y0, x1, y1);
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return h.object;
+        }
+    }
+    return kNoId;
+}
+
 struct PlatformPlan {
     u32 station = kNoId; // the station joined, or kNoId for a new one
     std::vector<u32> tiles;
     std::vector<u32> plaza; // an elevated station: the ground its roof and piers stand on (cleared of trees and props)
+    std::vector<u32> clear; // ... and the town buildings bought and cleared from it (map objects)
 };
 
 void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, PlatformPlan& pp) {
@@ -1142,13 +1170,41 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
                     if (!m.has_tile(px, py)) continue;
                     const Tile& pt = ov.get(m.tile_index(px, py));
                     if ((pt.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
-                        problem(plan, Err::ObjectInTheWay, px, py, -1, 1);
-                        plaza_ok = false;
-                    } else if (pt.depot != 0 || (pt.station != 0 && pt.owner != c.company)) {
+                        // A town's building here is bought and cleared (a survivor or works is not).
+                        const u32 bought = town_building_at(w, px, py);
+                        const MapObject* bo = bought != kNoId ? m.objects.get(bought) : nullptr;
+                        const ObjectType* bt = bo != nullptr ? &w.content->objects[bo->type] : nullptr;
+                        if (bt == nullptr || bt->keep || bt->plot == kPlotIndustry || bt->category != ObjCategory::Building || bt->per_people != 0) {
+                            problem(plan, Err::ObjectInTheWay, px, py, -1, 1);
+                            plaza_ok = false;
+                            continue;
+                        }
+                        i32 fp_x0 = 0, fp_y0 = 0, fp_x1 = 0, fp_y1 = 0;
+                        building_rect(*bt, *bo, fp_x0, fp_y0, fp_x1, fp_y1);
+                        for (i32 fy = fp_y0; fy <= fp_y1; ++fy)
+                            for (i32 fx = fp_x0; fx <= fp_x1; ++fx) {
+                                Tile& ft = ov.edit(m.tile_index(fx, fy));
+                                ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+                            }
+                        const i64 price = kPriceClearPerson * bt->population + kPriceClearTile * (fp_x1 - fp_x0 + 1) * (fp_y1 - fp_y0 + 1);
+                        PlanItem gone;
+                        gone.action = PlanAction::Remove;
+                        gone.what = PlanWhat::Building;
+                        gone.x = fp_x0;
+                        gone.y = fp_y0;
+                        gone.cost = static_cast<i32>(price);
+                        plan.items.push_back(gone);
+                        plan.cost += price;
+                        plan.cost_track += price;
+                        pp.clear.push_back(bought);
+                    }
+                    if (!plaza_ok) continue;
+                    if (pt.depot != 0 || (pt.station != 0 && pt.owner != c.company)) {
                         problem(plan, Err::StationInTheWay, px, py, -1);
                         plaza_ok = false;
                     } else if (std::find(pp.plaza.begin(), pp.plaza.end(), m.tile_index(px, py)) == pp.plaza.end()) {
                         pp.plaza.push_back(m.tile_index(px, py));
+                        if (pt.owner == 0xFF) ov.edit(m.tile_index(px, py)).owner = c.company; // the station's ground: towns keep off
                         plan.cost += kPricePlazaTile;
                         plan.cost_track += kPricePlazaTile;
                     }
@@ -1495,8 +1551,11 @@ void apply_undo(World& w, i32 which) {
         m.tile_at(ut.index) = ut.before;
     }
     for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
-    for (std::size_t k = rec.objects.size(); k-- > 0;) // back under the ids they had, when those are still free
-        if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) m.objects.create(rec.objects[k].object);
+    for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
+        u32 id = rec.objects[k].id;
+        if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) id = m.objects.create(rec.objects[k].object);
+        town_adopt_object(w, id); // a town's building cleared for a station: back in its town
+    }
     if (rec.station != kNoId) w.stations.retract(rec.station);
     if (rec.depot != kNoId) w.depots.retract(rec.depot);
     if (rec.has_curves) {
@@ -1815,6 +1874,16 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             if (pp.station == kNoId) rec.station = id; // it made the station: undoing it unmakes it
             apply_overlay(w, ov, true, &rec);
             clear_loose_objects(w, pp.plaza, &rec); // an elevated station's ground: trees and props go (back with an undo)
+            for (const u32 gone : pp.clear) { // the town buildings bought for it (an undo puts them back in their town)
+                const MapObject* o = w.map.objects.get(gone);
+                if (o == nullptr) continue;
+                UndoObject u;
+                u.id = gone;
+                u.object = *o;
+                rec.objects.push_back(u);
+                town_drop_object(w, gone);
+                w.map.objects.destroy(gone);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
             station_update_acceptance(w, pool_index(id));

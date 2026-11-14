@@ -1915,16 +1915,24 @@ WB_TEST(the_guideway_builds_where_a_player_expects) {
     WB_EXPECT(ground.first_error() == Err::RoadInTheWay);
     WB_EXPECT(why_problem(ground.problems[0]).find("road") != std::string::npos);
     build(g, cmd::build_platform(20, 10, kAxisEW, 8, up, kNoId, kLayerGuide), "the station over the street");
-    // 5. Its roof and piers: two tiles each side are claimed. A house there refuses it; a tree there goes.
+    // 5. Its roof and piers: two tiles each side are claimed. A town's house there is bought and
+    // cleared (priced; an undo puts it back in its town); a survivor (the church) refuses it; a tree goes.
+    WB_MUST(w, cmd::create_town(54, 34, "Plazaby"));
     w.companies[0].unlimited = true;
     WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 52 * kTileMm + kHalfTileMm, 32 * kTileMm + kHalfTileMm, 0, 1)); // two tiles north of row 30
     WB_MUST(w, cmd::place_object(content->find_object("tree_oak_a"), 60 * kTileMm + kHalfTileMm, 29 * kTileMm + kHalfTileMm, 0, 2));       // a tile south of row 30
     WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 64 * kTileMm + kHalfTileMm, 33 * kTileMm + kHalfTileMm, 0, 3)); // three tiles north: clear of it
+    WB_MUST(w, cmd::place_object(content->find_object("church_a"), 81 * kTileMm, 33 * kTileMm + kHalfTileMm, 0, 4));                    // north of row 30 at x 80-81
     w.companies[0].unlimited = false;
-    const Plan near_house = w.plan(cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
-    WB_EXPECT(near_house.first_error() == Err::ObjectInTheWay);
-    WB_EXPECT(!near_house.problems.empty() && near_house.problems[0].x == 52 && near_house.problems[0].y == 32);
-    WB_EXPECT(why_problem(near_house.problems[0]).find("32 m") != std::string::npos);
+    const u32 people_before = w.towns.at(0).population;
+    const Plan bought = w.plan(cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(bought.ok());
+    u32 cleared = 0;
+    for (const PlanItem& it : bought.items) cleared += it.what == PlanWhat::Building ? 1u : 0u;
+    WB_EXPECT_EQ(cleared, 1);
+    const Plan church = w.plan(cmd::build_platform(76, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(church.first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(!church.problems.empty() && why_problem(church.problems[0]).find("32 m") != std::string::npos);
     const Plan plain = w.plan(cmd::build_platform(56, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
     WB_EXPECT(plain.ok());
     WB_EXPECT(plain.cost >= 8 * (2 * balance::kPricePlatformTile + 4 * balance::kPricePlazaTile));
@@ -1933,6 +1941,12 @@ WB_TEST(the_guideway_builds_where_a_player_expects) {
     WB_EXPECT_EQ(w.map.objects.live_count(), objects_before - 1); // the oak went; the house three tiles off stands
     WB_MUST(w, cmd::undo());
     WB_EXPECT_EQ(w.map.objects.live_count(), objects_before);
+    build(g, cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide), "the station that buys a house");
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before - 1);
+    WB_EXPECT(w.towns.at(0).population < people_before);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before);
+    WB_EXPECT_EQ(w.towns.at(0).population, people_before); // back in its town
     // 4. A pylon at the end of a street (one edge), not on a junction.
     street(40, 60, 1 << kEdgeS);
     TrackItem end_pylon{40, 60, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};

@@ -1585,10 +1585,14 @@ layer travels in the axis argument as `axis | layer << 4`; commands carry six nu
 - It may stand over a street or ground track (10 m up, the beam's 6 m clearance kept), not over
   water, a building or a depot.
 - Its roof and piers: the 2045 kit is 32 m wide (piers at 11.3 and 14 m from the axis), so it
-  claims `kStationPlazaTiles` (2) tiles each side of its platform. A building there refuses it
-  (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or another
-  company's station; its own platforms may stand there. Trees and props there are cleared (an
-  undo brings them back), and each plaza tile costs `kPricePlazaTile` (150).
+  claims `kStationPlazaTiles` (2) tiles each side of its platform. A town's building there is
+  bought and cleared, as a player would: `kPriceClearPerson` (60) for each of its people and
+  `kPriceClearTile` (250) for each of its tiles, a `PlanWhat::Building` item in the plan (x, y its
+  south-west tile); an undo puts it back in its town. A survivor (`keep`), a works or an amenity
+  refuses it (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or
+  another company's station; its own platforms may stand there. Trees and props there are
+  cleared, each plaza tile costs `kPricePlazaTile` (150), and the plaza becomes the company's
+  ground: towns do not build on it.
 - Twice the price of a ground platform, and the plaza.
 - `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
   `platform_pieces(tile)` say it for one tile.
@@ -1632,17 +1636,20 @@ See formats.md.
 **Fares.** A maglev's passengers pay a premium: `fare` in the roster, per mille (17.2). The first
 maglev car pays 1.3 times an ordinary coach, the Swift 1.6 times.
 
-**Measured** (`wb_autopilot --until 2050`, 4 km county, Cozy): the autopilot builds a maglev line
-Madderbridge to Elmby in 2008.
-- It routes with whole curves of 400, 550 and 800 m, and passes over houses away from its ends,
-  climbing over them (at most 14 m tall).
-- Size and cost: 246 pieces, with an elevated station of 10 tiles at each end, a ramp down to a
-  depot, and ¤109,763. The first maglev is three cars of 80 seats.
-- Use: one train, 12 trips a train-year, 176 passengers a trip, ¤442,782 earned by 2050.
-- It pays back in 2 years 11 months, against 2 years 5 months to 3 years 6 months for the other
-  lines. It earns ¤63.6k a train-year, against ¤8k to ¤18k for the others.
-- Before the curves it averaged 54 km/h while moving; now 83 km/h. The line is short (about
-  2 km), so it brakes half its running time.
+**Measured** (`wb_autopilot --until 2050`, 4 km county, Cozy). The autopilot looks for a guideway's
+stations as a player would. Its first four tries put a station in the middle of the town over its
+streets, buying the houses under its plaza; the far station needs no depot. After that it falls
+back to open ground at the edge.
+- It opens Madderbridge to Elmby in 2008. Elmby's station stands 9 tiles from the centre;
+  Madderbridge's 40, since nothing nearer can be left on wide curves.
+- The line is 652 pieces for a straight distance of 151 tiles, and cost ¤285,789. It makes 8
+  trips a train-year at 175 passengers a trip, earns ¤190,562 by 2050, and does not pay back.
+- Why it does not pay back:
+  - The guideway turns only on curves of 400 m and more, and cannot pass over towers or long rows
+    of houses. Through the dense towns of the 2000s it loops round them: 4.3 times the straight
+    distance.
+  - Its cost and its trip time grow with its length; its fare grows with the straight distance.
+  - It is not fares, running cost (¤34,506 in 42 years) or demand (its trains run full).
 - The Swift replaces the first maglev in 2045.
 
 ## 18. Not there yet

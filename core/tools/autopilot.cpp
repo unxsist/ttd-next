@@ -712,7 +712,10 @@ Command maglev_ramp(const World& w, const Site& s) {
 }
 
 // The best site at a place for a line towards tile (tx, ty), away from the sites already tried.
-bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain, i32 reserve = 0) {
+// `depot`: the site must have room for the line's depot (and, for a guideway, its ramp); the far
+// end of a line needs none, so a guideway's station there may stand in the middle of the town.
+bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain, i32 reserve = 0, bool depot = true,
+               i32 min_d = 0, bool buy = false) {
     const Map& m = w.map;
     bool any = false;
     const i32 dx = tx - p.cx;
@@ -752,6 +755,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         }
                     }
                     if (!inside || hi - lo > 4) continue;
+                    if (max_of(abs_of(ox - p.cx), abs_of(oy - p.cy)) < min_d) continue; // (further out, after a failure)
                     bool near_tried = false;
                     for (const Site& t : tried) near_tried = near_tried || (t.fwd == fwd && max_of(abs_of(t.ox - ox), abs_of(t.oy - oy)) <= 6);
                     if (near_tried) continue;
@@ -795,6 +799,11 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                     if ((c.has_guide && !w.plan(c.guide).ok()) || (c.has_reserve && !w.plan(c.reserve).ok())) continue;
                     const Plan p1 = w.plan(c.platform1);
                     if (!p1.ok()) continue;
+                    if (!buy) { // (not buying houses for its plaza)
+                        bool buys = false;
+                        for (const PlanItem& it : p1.items) buys = buys || it.what == PlanWhat::Building;
+                        if (buys) continue;
+                    }
                     if (p.industry == kNoId) {
                         if (p1.info[0] < (rail == kRailMaglev ? 6 : 12)) continue; // a station in the town, not beside it
                         score = p1.info[0] * 10 - max_of(abs_of(ox - p.cx), abs_of(oy - p.cy));
@@ -808,8 +817,8 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         throat_ok = true;
                         for (const PlanProblem& pr : throat.problems) throat_ok = throat_ok && pr.code == Err::SpanTooLong;
                     }
-                    if ((!c.single && !w.plan(c.platform2).ok()) || !throat_ok || !w.plan(c.depot).ok()) continue;
-                    if (rail == kRailMaglev) { // its ramp: only its top, which rests on the platform not built yet, may be missing a support
+                    if ((!c.single && !w.plan(c.platform2).ok()) || !throat_ok || (depot && !w.plan(c.depot).ok())) continue;
+                    if (rail == kRailMaglev && depot) { // its ramp: only its top, which rests on the platform not built yet, may be missing a support
                         const Plan ramp = w.plan(maglev_ramp(w, s));
                         bool ramp_ok = !ramp.problems.empty() || ramp.ok();
                         const i32 topx = ox - step_x(fwd) * platform_tiles(rail); // the ramp's top tile, next to the platform's back
@@ -881,6 +890,8 @@ struct Pilot {
     ContentPtr content;
     Router router{w.map};
     std::vector<LineRec> lines;
+    i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
+    bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
     std::size_t next_project = 0;
     i64 min_balance = 0;
@@ -1046,10 +1057,17 @@ struct Pilot {
         Site best_a;
         Site best_b;
         std::size_t best_pieces = 0;
-        for (int attempt = 0; attempt < 6; ++attempt) {
+        const int attempts = pr.rail == kRailMaglev ? 10 : 6;
+        for (int attempt = 0; attempt < attempts; ++attempt) {
             Site sa;
             Site sb;
             std::size_t pieces = 0;
+            // A guideway's stations: as central as the line can still leave from (it turns only on
+            // wide curves, never through towers): each failure looks further out.
+            // The first tries as a player would: a station in the middle of the town over its streets (the
+            // plaza's houses bought), the far one without a depot. Then as before: open ground.
+            site_central = pr.rail == kRailMaglev && attempt < 4;
+            site_min_d = pr.rail == kRailMaglev && attempt < 4 ? (attempt < 2 ? 0 : 15) : 0;
             const bool routed = line_attempt(pr, tried_a, tried_b, nullptr, nullptr, false, sa, sb, pieces);
             if (routed && (!any || pieces < best_pieces)) {
                 any = true;
@@ -1065,6 +1083,8 @@ struct Pilot {
             if (attempt % 2 == 0) tried_b.push_back(sb);
             else tried_a.push_back(sa);
         }
+        site_min_d = 0;
+        site_central = false;
         if (!any) return false;
         Site a;
         Site b;
@@ -1082,7 +1102,7 @@ struct Pilot {
         Site sb;
         const i32 held = reserve_for(pr); // track kept behind the platforms
         if (force_a != nullptr) sa = *force_a;
-        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail, held)) {
+        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail, held, true, site_min_d, site_central)) {
             log.push_back("no site at " + pr.a.name);
             return false;
         }
@@ -1102,7 +1122,7 @@ struct Pilot {
         }
         Site sb_found;
         if (ok && force_b != nullptr) sb_found = *force_b;
-        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail, held)) {
+        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail, held, !site_central, site_min_d, site_central)) { // (central: its depot is at the first end)
             log.push_back("no site at " + pr.b.name);
             ok = false;
         }

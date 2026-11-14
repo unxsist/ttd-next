@@ -205,7 +205,7 @@ def power_car(rear=False):
         return {"skirt": CH, "skirt_line": RB, "low": WH, "line": WH, "band": RD, "high": WH, "roof": WH}[zn]
 
     sk = E.loft(loops, slot, name="body", part="body", tip_front=(0.0, Y(-0.03), 0.86), floor_slot=NB, sharp=40.0)
-    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5))
+    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: q.y < Y(NOSE + 1.5), lining="nosnow_floor_dark")
     o = [sk]
     x, z = loops[-1][1], loops[-1][2]
     o.append(E.end_wall(x, z, loops[-1][0], 0.05, WH, 1, "end_wall", "ends"))
@@ -267,7 +267,7 @@ def cab_interior(Y):
     o.append(rs.box(-0.80, 0.80, Y(3.6), Y(4.2), 1.26, 2.30, NB, 0.05, "desk", "cab"))
     o.append(rs.box(-0.28, 0.28, Y(4.8), Y(5.3), 1.70, 1.82, "nosnow_seat", 0.03, "cab_seat", "cab"))
     o.append(rs.box(-0.28, 0.28, Y(5.25), Y(5.37), 1.80, 2.60, "nosnow_seat", 0.03, "cab_seat_back", "cab"))
-    o.append(rs.box(-1.35, 1.35, Y(NOSE + 0.25), Y(NOSE + 0.30), 1.26, Z_CANT, "nosnow_lining_pale", 0.0, "cab_back", "cab"))
+    o.append(rs.box(-1.35, 1.35, Y(NOSE + 0.25), Y(NOSE + 0.30), 1.26, Z_CANT, "nosnow_floor_dark", 0.0, "cab_back", "cab"))
     return o
 
 

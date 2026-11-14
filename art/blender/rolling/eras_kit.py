@@ -770,7 +770,7 @@ def lamp(at, r=0.075, facing=-1, slot="emit_head", housing=NB, name="lamp", dept
     x, y, z = at
     prof = [(0, 0.0), (r + 0.02, 0.0), (r + 0.025, 0.01), (r + 0.02, depth), (0, depth)]
     h = rs.revolve(prof, "Y", (x, y, z), 20, housing, name + "_housing", "lamps")
-    lens = rs.revolve([(0, -0.012), (r * 0.6, -0.009), (r, 0.0), (0, 0.0)], "Y", (x, y, z), 20, slot, name + "_lens", "lamps")
+    lens = rs.revolve([(0, depth - 0.004), (r, depth - 0.004), (r, depth + 0.002), (r * 0.6, depth + 0.010), (0, depth + 0.013)], "Y", (x, y, z), 20, slot, name + "_lens", "lamps")
     o = [h, lens]
     if facing < 0:
         for q in o:

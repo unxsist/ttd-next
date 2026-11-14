@@ -200,7 +200,7 @@ def car(kind, rear=False):
         o.append(rs.box(-1.30, 1.30, -HB + 0.30, -HB + 2.30, 1.26, 1.32, "nosnow_floor_dark", 0.0, "cab_floor", "cab"))
         o.append(rs.box(-1.25, -0.35, -HB + 0.35, -HB + 0.90, 1.32, 2.15, NB, 0.04, "desk", "cab"))
         o.append(rs.box(-0.95, -0.45, -HB + 1.15, -HB + 1.60, 1.70, 1.82, "nosnow_seat", 0.03, "cab_seat", "cab"))
-        o.append(rs.box(-1.36, 1.36, -HB + 2.30, -HB + 2.35, 1.32, Z_CANT, "nosnow_lining_pale", 0.0, "cab_back", "cab"))
+        o.append(rs.box(-1.36, 1.36, -HB + 2.30, -HB + 2.35, 1.32, Z_CANT, "nosnow_floor_dark", 0.0, "cab_back", "cab"))
     else:
         first = loops[0]
         o.append(E.end_wall(first[1], first[2], first[0], 0.05, GR, -1, "end_wall", "ends"))

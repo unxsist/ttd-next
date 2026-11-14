@@ -50,8 +50,8 @@ def keep(objs):
 def concrete_track(y0, y1, x=0.0, slab=False):
     """Flat-bottom welded rail on concrete sleepers in clean grey ballast (1965), or on a concrete slab (1995)."""
     o = []
-    bal = _mat("_er_ballast", (0.20, 0.195, 0.185), 0.95)
-    con = _mat("_er_concrete", (0.36, 0.35, 0.33), 0.85)
+    bal = _mat("_er_ballast", (0.115, 0.11, 0.10), 0.95)
+    con = _mat("_er_concrete", (0.20, 0.195, 0.18), 0.85)
     rail = _mat("_er_rail", (0.30, 0.27, 0.25), 0.40, 1.0)
     head = _mat("_er_railhead", (0.62, 0.62, 0.64), 0.22, 1.0)
     pts = [(x, y0, 0.0), (x, y1, 0.0)]
@@ -155,8 +155,8 @@ def concrete_platform(y0, y1, side=1, edge=1.55, top=0.95, canopy=True, era=1970
     """A concrete platform on one side: slab edge with a yellow line (1970: white), a butterfly canopy on V-columns (1970) or a
     flat glazed canopy (1995)."""
     o = []
-    con = _mat("_er_pconcrete", (0.30, 0.29, 0.27), 0.9)
-    edge_m = _mat("_er_pedge", (0.42, 0.41, 0.38), 0.8)
+    con = _mat("_er_pconcrete", (0.20, 0.195, 0.18), 0.9)
+    edge_m = _mat("_er_pedge", (0.30, 0.29, 0.27), 0.8)
     line = _mat("_er_pline", (0.55, 0.45, 0.08) if era >= 1990 else (0.55, 0.55, 0.52), 0.7)
     w = 6.0
     x0 = side * edge
@@ -175,7 +175,7 @@ def concrete_platform(y0, y1, side=1, edge=1.55, top=0.95, canopy=True, era=1970
     o.append(l_)
     if canopy:
         xc = side * (edge + 3.4)
-        roof = _mat("_er_croof", (0.24, 0.24, 0.23), 0.85)
+        roof = _mat("_er_croof", (0.14, 0.14, 0.135), 0.85)
         for y in np.arange(y0 + 4.0, y1 - 2.0, 8.0):
             for d in (-0.9, 0.9):
                 c = rs.tube([(xc, y, top), (xc + d, y, top + 3.4)], 0.13, "nosnow_black", 10, name="_vcol")
@@ -227,12 +227,14 @@ def train(ids, y_front, angle=-35.0, wire=None, seed=3):
         v = stage.vehicle(vid, y=y + Lv / 2, yaw=180.0 if turned else 0.0, angle=angle + 37.0 * k, seed=seed + k, soot=SOOT.get(vid, 0.3))
         # pantographs: kit.pose leaves them out
         M = Matrix.Translation((0.0, y + Lv / 2, 0.0)) @ Matrix.Rotation(math.radians(180.0 if turned else 0.0), 4, "Z")
-        for e in side.get("parts", []):
+        pans = [e for e in side.get("parts", []) if e.get("kind") == "pantograph"]
+        trail = max(pans, key=lambda e: e["at"][1] * (-1 if turned else 1)) if pans else None   # only the trailing one is raised
+        for e in pans:
             if e.get("kind") == "pantograph":
                 ms = {e["mesh"]: stage.load(e["mesh"])[0]}
                 for q in e["parts"]:
                     ms[q["mesh"]] = stage.load(q["mesh"])[0]
-                posed = E.pose_pantograph(ms, e, wire, flip=e.get("flip", False), base=M)
+                posed = E.pose_pantograph(ms, e, wire if e is trail else None, flip=e.get("flip", False), base=M)
                 from weather import preview
                 for i, o in enumerate(posed):
                     o.matrix_world = Matrix.Identity(4)
@@ -300,7 +302,7 @@ def scene(era, args):
         targets = {"far": (0.0, -14.0, 1.5), "near": (-0.3, -22.0, 2.0), "hero": (-0.6, -24.5, 2.0), "front": (-0.4, -27.5, 1.8), "side": (-1.0, -20.0, 2.0),
                    "evening": (0.0, -12.0, 1.8)}
     elif era == "1970":
-        ids = ["emu_1970_a_cab", "emu_1970_a_mid", "emu_1970_a_mid", "emu_1970_a_cab@r"]
+        ids = ["emu_1970_a_cab", "emu_1970_a_mid", "emu_1970_a_mid", "emu_1970_a_cab_rear"]
         vs = train(ids, -30.0, wire=WIRE_Z)
         y_end = -30.0 + sum(v["side"]["length"] for v in vs)
         y0, y1 = -48.0, 8.0 * math.ceil((y_end + 12.0) / 8.0)

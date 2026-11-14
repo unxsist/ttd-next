@@ -186,7 +186,7 @@ def body(c):
         return BL
 
     sk = E.loft(loops, slot, name="body", part="body", floor_slot=NB, sharp=34.0)
-    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3)
+    E.line_skin(sk, 0.04, floor_z=1.3, keep=lambda q: abs(q.y) > c.hb - c.cab - 0.3, lining="nosnow_floor_dark")
     o.append(sk)
     # the two cab fronts
     fx, fz, fy = front[0][1], front[0][2], front[0][0]
@@ -395,7 +395,7 @@ def cab_interiors(c, Y):
             yseat = Y(s0 + sg * 1.25)
             o.append(rs.box(sx - 0.25, sx + 0.25, yseat - 0.25, yseat + 0.25, 1.70, 1.82, "nosnow_seat", 0.03, "cab_seat", "cab"))
         yw = Y(s0 + sg * (c.cab - 0.04))
-        o.append(rs.box(-c.x_max + 0.06, c.x_max - 0.06, yw - 0.02, yw + 0.02, 1.36, c.z_cant, "nosnow_lining_pale", 0.0, "cab_back", "cab"))
+        o.append(rs.box(-c.x_max + 0.06, c.x_max - 0.06, yw - 0.02, yw + 0.02, 1.36, c.z_cant, "nosnow_floor_dark", 0.0, "cab_back", "cab"))
     return o
 
 

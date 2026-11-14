@@ -121,7 +121,7 @@ def nose_section(f):
     return x, z
 
 
-F_WS0, F_WS1 = 0.30, 0.50              # the windscreen slit
+F_WS0, F_WS1 = 0.27, 0.53              # the windscreen slit
 F_LAMP0, F_LAMP1 = 0.80, 0.90          # LED lamps in the strip near the point
 
 
@@ -150,7 +150,8 @@ class Car:
         if self.lead:
             nf = 110
             fr = set(round(1.0 - (k / nf) ** 1.3, 5) for k in range(nf + 1))
-            fr.update([F_WS0, F_WS1, F_WS0 - 0.012, F_WS1 + 0.012, F_LAMP0, F_LAMP1, 0.26, 0.50])
+            fr.update([F_LAMP0, F_LAMP1, 0.26, 0.50])
+            fr.update([F_WS0, F_WS1, F_WS0 - 0.012, F_WS1 + 0.012])
             fr = sorted(f for f in fr if f < 0.997)
             for f in reversed(fr):
                 st.append((self.y0 - f * NOSE, f))
@@ -179,12 +180,10 @@ class Car:
                 if F_LAMP0 < fm < F_LAMP1:
                     return "emit_tail" if self.rear else "emit_head"
                 return STRIP if fm < 0.56 else WH
-            if r >= NR - 2:                                         # the windscreen: a narrow slit along the crown
-                if F_WS0 < fm < F_WS1:
-                    return GW
-                if F_WS0 - 0.012 < fm < F_WS1 + 0.012:
-                    return RB
-            if r == NR - 3 and F_WS0 - 0.012 < fm < F_WS1 + 0.012:
+            d = (NR - 2) - r                                        # the windscreen: a pointed slit along the crown
+            if d == 0 and F_WS0 < fm < F_WS1:                       # a narrow slit along the crown, framed in rubber
+                return GW
+            if d <= 1 and F_WS0 - 0.012 < fm < F_WS1 + 0.012:
                 return RB
             if I_G0 <= r < I_G1:
                 return FRIT if fm < 0.56 else WH
@@ -236,8 +235,14 @@ class Car:
                 info[0:0] = [(b[0], "f"), (a[0], "f")]
 
         def slot(j, r, sd):
-            if info[j][1] == "f" or info[j + 1][1] == "f":
-                return RB if not (RK[r] == "u" and RK[r + 1] == "u") else DARK
+            if info[j][1] == "f" or info[j + 1][1] == "f":          # the fairing to the next car: body colours, a dark gap at its very end
+                if RK[r] == "u" and RK[r + 1] == "u":
+                    return DARK
+                if I_G0 <= r < I_G1:
+                    return FRIT
+                if I_L0 <= r < I_L1:
+                    return STRIP
+                return WH
             return self.slot(info[j], info[j + 1], r)
 
         tip = (0.0, self.y_tip, float(nose_section(0.997)[1][NR // 2])) if self.lead else None
@@ -264,6 +269,35 @@ def magnets(car):
                 rs.box(1.466, 1.505, a, b, -0.90, -0.06, "nosnow_black", 0.008, "magnet_frame", "magnets")]
         for q in side:
             o += rs.both(q)
+    return o
+
+
+def seams(car):
+    """What a flush body still shows close to: the skirt's maintenance hatches (one per magnet frame, with two latches), the
+    joint where skirt meets body, transverse joints over the roof between the body's sections."""
+    o = []
+    y0 = car.y0 + (1.0 if car.lead else 0.6)
+    y1 = car.y1 - 0.6
+    n = int((y1 - y0) / 3.1)
+
+    def xs(z):
+        return float(np.interp(z, RZ[5:20], RX[5:20])) + 0.002 if z < 1.0 else float(np.interp(z, RZ[12:28], RX[12:28])) + 0.002
+    side = []
+    for k in range(n):
+        a = y0 + (y1 - y0) * k / n + 0.20
+        b = y0 + (y1 - y0) * (k + 1) / n - 0.20
+        za, zb = -0.78, 0.14
+        loop = [(xs(za), a, za), (xs(za), b, za), (xs(zb), b, zb), (xs(zb), a, zb)]
+        side.append(rs.tube(loop, 0.004, RB, 5, name="skirt_hatch", part="seams", closed=True))
+        for yy in (a + 0.18, b - 0.18):
+            side.append(rs.revolve([(0, -0.004), (0.013, -0.004), (0.013, 0.003), (0.008, 0.005), (0, 0.005)], "X", (xs(-0.62), yy, -0.62), 10, "nosnow_steel", "latch", "seams"))
+    side.append(rs.tube([(xs(0.30), car.y0 + (0.0 if car.lead else 0.02), 0.30), (xs(0.30), car.y1 - 0.02, 0.30)], 0.0035, RB, 5, name="skirt_joint", part="seams"))
+    for q in side:
+        o += rs.both(q)
+    for yy in np.arange(car.y0 + 2.6, car.y1 - 1.0, 4.4):
+        pts = [(float(RX[i]) + 0.002, yy, float(RZ[i]) + 0.002) for i in range(I_DT, NR)]
+        pts = [(-p_[0], p_[1], p_[2]) for p_ in pts[::-1]][:-1] + pts
+        o.append(rs.tube(pts, 0.0035, RB, 5, name="roof_joint", part="seams"))
     return o
 
 
@@ -328,6 +362,7 @@ def main():
         o, sk, loops = car.skin()
         tell_story(car, sk)
         o += magnets(car)
+        o += seams(car)
         o += interior(car)
         anchors = {"coupler_front": (0, -car.L / 2, 1.0), "coupler_rear": (0, car.L / 2, 1.0)}
         for k, yd in enumerate(sorted(car.doors)):

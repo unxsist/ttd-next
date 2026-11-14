@@ -1,4 +1,5 @@
 #include "WbLand.h"
+#include "Async/ParallelFor.h"
 #include "WbCommon.h"
 #include "WbTune.h"
 
@@ -95,6 +96,9 @@ void FWbLand::Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double
 {
 	Map = InMap;
 	CoreHeight = MoveTemp(InCoreHeight);
+	// rail (building): the detail region is the map and 512 m round it, whatever the map's size.
+	DetailSize = FMath::Max(1536.0, FMath::Max(InMap->SizeX(), InMap->SizeY()) + 1024.0);
+	DetailN = FMath::RoundToInt32(DetailSize / DetailCell);
 	RebuildMasks();
 }
 
@@ -226,36 +230,117 @@ void FWbLand::RebuildMasks()
 	BoxBlur(Level, N, 1);
 	ShoreWaterZ = MoveTemp(Level);
 
-	// Flat ground: full weight on the tile, a soft shoulder of a few metres around it.
-	TArray<uint8> FlatMask;
-	FlatMask.SetNumZeroed(N * N);
-	bool bAnyFlat = false;
-	for (int32 J = 0; J < N; ++J)
-	{
-		for (int32 I = 0; I < N; ++I)
-		{
-			const double X = DetailMin + (I + 0.5) * DetailCell, Y = DetailMin + (J + 0.5) * DetailCell;
-			const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
-			if (M.HasTile(TX, TY) && M.Flat[M.TileIndex(TX, TY)])
-			{
-				FlatMask[J * N + I] = 1;
-				bAnyFlat = true;
-			}
-		}
-	}
+	// Flat ground: full weight on the tile, a soft shoulder of a few metres around it. Worked out from the
+	// tiles themselves (the distance to the nearest flat tile's square), so a change to a few tiles can be
+	// redone on its own (UpdateFlat).
+	MarkFormations(0, 0, M.W - 1, M.H - 1);
 	FlatW.SetNumZeroed(N * N);
-	if (bAnyFlat)
 	{
-		TArray<float> ToFlat;
-		DistanceToMask(FlatMask, N, ToFlat);
 		const float Shoulder = FWbTune::Get().F(TEXT("land.flat_shoulder_m"), 6.0f);
-		for (int32 K = 0; K < N * N; ++K)
+		ParallelFor(N, [&](int32 J)
 		{
-			const float Metres = FMath::Max(ToFlat[K] - 0.5f, 0.0f) * float(DetailCell);
-			FlatW[K] = 1.0f - FMath::SmoothStep(0.0f, Shoulder, Metres);
-		}
+			const double Y = DetailMin + (J + 0.5) * DetailCell;
+			if (Y < -8.0 || Y > M.SizeY() + 8.0) { return; }
+			for (int32 I = 0; I < N; ++I) { FlatW[J * N + I] = FlatAt(DetailMin + (I + 0.5) * DetailCell, Y, Shoulder); }
+		});
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: land masks rebuilt in %.1f ms"), (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+float FWbLand::FlatAt(double X, double Y, float Shoulder) const
+{
+	const FWbMapData& M = *Map;
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	double Best = 1e9;
+	for (int32 DY = -1; DY <= 1; ++DY)
+	{
+		for (int32 DX = -1; DX <= 1; ++DX)
+		{
+			const int32 NX = TX + DX, NY = TY + DY;
+			if (!M.HasTile(NX, NY) || !M.Flat[M.TileIndex(NX, NY)]) { continue; }
+			const double OX = FMath::Max3(NX * 8.0 - X, 0.0, X - (NX + 1) * 8.0), OY = FMath::Max3(NY * 8.0 - Y, 0.0, Y - (NY + 1) * 8.0);
+			Best = FMath::Min(Best, FMath::Sqrt(OX * OX + OY * OY));
+		}
+	}
+	return Best > 1e8 ? 0.0f : 1.0f - FMath::SmoothStep(0.0f, Shoulder, float(Best));
+}
+
+void FWbLand::MarkFormations(int32 X0, int32 Y0, int32 X1, int32 Y1)
+{
+	const FWbMapData& M = *Map;
+	if (M.Formation.Num() != M.W * M.H)
+	{
+		NearFormation.Reset();
+		return;
+	}
+	if (NearFormation.Num() != M.W * M.H) { NearFormation.SetNumZeroed(M.W * M.H); }
+	for (int32 Y = FMath::Max(Y0 - 2, 0); Y <= FMath::Min(Y1 + 2, M.H - 1); ++Y)
+	{
+		for (int32 X = FMath::Max(X0 - 2, 0); X <= FMath::Min(X1 + 2, M.W - 1); ++X)
+		{
+			uint8 Near = 0;
+			for (int32 NY = FMath::Max(Y - 2, 0); NY <= FMath::Min(Y + 2, M.H - 1) && !Near; ++NY)
+			{
+				for (int32 NX = FMath::Max(X - 2, 0); NX <= FMath::Min(X + 2, M.W - 1); ++NX)
+				{
+					if (M.Formation[M.TileIndex(NX, NY)]) { Near = 1; break; }
+				}
+			}
+			NearFormation[M.TileIndex(X, Y)] = Near;
+		}
+	}
+}
+
+double FWbLand::Earthworks(double X, double Y, double Natural) const
+{
+	const FWbMapData& M = *Map;
+	const int32 TX = FMath::FloorToInt32(X / 8.0), TY = FMath::FloorToInt32(Y / 8.0);
+	if (NearFormation.Num() == 0 || !M.HasTile(TX, TY) || !NearFormation[M.TileIndex(TX, TY)]) { return Natural; }
+	// The natural ground may lie no lower than a bank falling from the nearest formation's edge and no higher than
+	// a cutting's side rising from it.
+	const double Slope = 1.0 / 1.5;
+	double Lower = -1e9, Upper = 1e9;
+	for (int32 NY = FMath::Max(TY - 2, 0); NY <= FMath::Min(TY + 2, M.H - 1); ++NY)
+	{
+		for (int32 NX = FMath::Max(TX - 2, 0); NX <= FMath::Min(TX + 2, M.W - 1); ++NX)
+		{
+			const int32 I = M.TileIndex(NX, NY);
+			const uint8 Form = M.Formation[I];
+			if (!Form) { continue; }
+			// The formation's height at the point of its tile nearest to (X, Y): level, or a ramp of one level across the tile.
+			const double PX = FMath::Clamp(X, NX * 8.0, (NX + 1) * 8.0), PY = FMath::Clamp(Y, NY * 8.0, (NY + 1) * 8.0);
+			const double U = (PX - NX * 8.0) / 8.0, V = (PY - NY * 8.0) / 8.0;
+			double F = double(M.FormationLevel[I]);
+			switch (Form)
+			{
+			case 2: F += V; break;          // rises to the north
+			case 3: F += U; break;          // east
+			case 4: F += 1.0 - V; break;    // south
+			case 5: F += 1.0 - U; break;    // west
+			default: break;
+			}
+			const double D = FMath::Sqrt(FMath::Square(X - PX) + FMath::Square(Y - PY));
+			Lower = FMath::Max(Lower, F - D * Slope);
+			Upper = FMath::Min(Upper, F + D * Slope);
+		}
+	}
+	if (Lower > Upper) { return 0.5 * (Lower + Upper); }   // two formations at different levels side by side: half way
+	return FMath::Clamp(Natural, Lower, Upper);
+}
+
+void FWbLand::UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1)
+{
+	MarkFormations(X0, Y0, X1, Y1);
+	if (FlatW.Num() != DetailN * DetailN) { return; }
+	const float Shoulder = FWbTune::Get().F(TEXT("land.flat_shoulder_m"), 6.0f);
+	const int32 I0 = FMath::Clamp(FMath::FloorToInt32(((X0 - 1) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);
+	const int32 I1 = FMath::Clamp(FMath::CeilToInt32(((X1 + 2) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32(((Y0 - 1) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32(((Y1 + 2) * 8.0 - DetailMin) / DetailCell), 0, DetailN - 1);
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		for (int32 I = I0; I <= I1; ++I) { FlatW[J * DetailN + I] = FlatAt(DetailMin + (I + 0.5) * DetailCell, DetailMin + (J + 0.5) * DetailCell, Shoulder); }
+	}
 }
 
 bool FWbLand::DetailSample(const TArray<float>& Raster, double X, double Y, float& Out) const
@@ -401,7 +486,7 @@ double FWbLand::Height(double X, double Y) const
 			H = FMath::Lerp(H, Profile, W);
 		}
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
-		return FMath::Min(FMath::Max(H, PadZ), PadCut);   // rail
+		return Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut));   // rail
 	}
 
 	const double DX = FMath::Max3(0.0, -X, X - M.SizeX()), DY = FMath::Max3(0.0, -Y, Y - M.SizeY());

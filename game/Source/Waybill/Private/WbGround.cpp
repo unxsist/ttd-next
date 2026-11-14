@@ -382,7 +382,36 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 			{
 				for (int32 D = 0; D < 4; ++D) { if (bTo[D] && bTo[(D + 1) & 3]) { Turn = D; } }
 			}
+			// rail (county): a lane on the slant is a staircase of corner tiles. Where the next tile along either leg
+			// turns too, the corner is one step of a slant, and the lane crosses it on the straight chord between
+			// the middles of its two edges: E, N, E, N is then a straight lane, E, E, N, E, E a lane with a short
+			// slant in it (docs/core/county.md, "For the engine"). A corner on its own keeps its sweep.
+			bool bStep = false;
 			if (Turn >= 0)
+			{
+				const auto TurnsToo = [&](int32 TX, int32 TY)
+				{
+					if (!M.HasTile(TX, TY) || M.Ground[M.TileIndex(TX, TY)] != uint8(EWbGround::LaneDirt)) { return false; }
+					bool bN[4];
+					int32 N = 0;
+					for (int32 D = 0; D < 4; ++D)
+					{
+						const int32 NX = TX + DX[D], NY = TY + DY[D];
+						bN[D] = M.HasTile(NX, NY) ? GroundIsRoad(M.Ground[M.TileIndex(NX, NY)]) : true;
+						N += bN[D] ? 1 : 0;
+					}
+					if (N != 2) { return false; }
+					for (int32 D = 0; D < 4; ++D) { if (bN[D] && bN[(D + 1) & 3]) { return true; } }
+					return false;
+				};
+				bStep = TurnsToo(X + DX[Turn], Y + DY[Turn]) || TurnsToo(X + DX[(Turn + 1) & 3], Y + DY[(Turn + 1) & 3]);
+			}
+			if (Turn >= 0 && bStep)
+			{
+				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);
+				SplatSegment(Road, C + A * 4.0, C + B * 4.0, 24.0f);
+			}
+			else if (Turn >= 0)
 			{
 				// A quarter circle of 3 m radius between the two legs.
 				const FVector2D A(DX[Turn], DY[Turn]), B(DX[(Turn + 1) & 3], DY[(Turn + 1) & 3]);
@@ -672,6 +701,56 @@ void FWbGround::Build(const FWbLand& Land, const TArray<FWbTrackLine>& TrackLine
 
 	UE_LOG(LogWb, Display, TEXT("LogWb: ground: %d parcels, %d boundary edges, %d barrier pieces on tile edges and %d free, %d gates, %d doors, %d troughs, %d track segments, fields %dx%d at %.2f m, %.0f ms"),
 		Parcels.Num(), Boundaries, OnEdge, FreeLines.Num(), Gates.Num(), Doors.Num(), Troughs.Num(), TrackSegments, N, N, Cell, (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+
+void FWbGround::UpdateTrack(const TArray<FWbTrackLine>& TrackLines, double MinX, double MinY, double MaxX, double MaxY, TArray<FColor>& PixelsB, FIntRect& OutTexels)
+{
+	OutTexels = FIntRect(0, 0, 0, 0);
+	if (N <= 2 || Track.Num() != N * N) { return; }
+	const int32 I0 = FMath::Clamp(FMath::FloorToInt32((MinX - MaxTrack - Min) / Cell), 1, N - 2);
+	const int32 I1 = FMath::Clamp(FMath::CeilToInt32((MaxX + MaxTrack - Min) / Cell), 1, N - 2);
+	const int32 J0 = FMath::Clamp(FMath::FloorToInt32((MinY - MaxTrack - Min) / Cell), 1, N - 2);
+	const int32 J1 = FMath::Clamp(FMath::CeilToInt32((MaxY + MaxTrack - Min) / Cell), 1, N - 2);
+	if (I1 < I0 || J1 < J0) { return; }
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		for (int32 I = I0; I <= I1; ++I) { Track[J * N + I] = MaxTrack; }
+	}
+	// Every piece of line near the rectangle, splatted into the rectangle only.
+	const double RX0 = Min + I0 * Cell - MaxTrack, RX1 = Min + (I1 + 1) * Cell + MaxTrack, RY0 = Min + J0 * Cell - MaxTrack, RY1 = Min + (J1 + 1) * Cell + MaxTrack;
+	for (const FWbTrackLine& Line : TrackLines)
+	{
+		for (int32 S = 0; S + 1 < Line.Samples.Num(); ++S)
+		{
+			const FWbTrackSample& SA = Line.Samples[S];
+			const FWbTrackSample& SB = Line.Samples[S + 1];
+			if (SA.Layer != 0 || SB.Layer != 0) { continue; }
+			const FVector2D A(SA.Pos.X, SA.Pos.Y), B(SB.Pos.X, SB.Pos.Y);
+			if (FMath::Max(A.X, B.X) < RX0 || FMath::Min(A.X, B.X) > RX1 || FMath::Max(A.Y, B.Y) < RY0 || FMath::Min(A.Y, B.Y) > RY1) { continue; }
+			const int32 SI0 = FMath::Max(I0, FMath::FloorToInt32((FMath::Min(A.X, B.X) - MaxTrack - Min) / Cell)), SI1 = FMath::Min(I1, FMath::CeilToInt32((FMath::Max(A.X, B.X) + MaxTrack - Min) / Cell));
+			const int32 SJ0 = FMath::Max(J0, FMath::FloorToInt32((FMath::Min(A.Y, B.Y) - MaxTrack - Min) / Cell)), SJ1 = FMath::Min(J1, FMath::CeilToInt32((FMath::Max(A.Y, B.Y) + MaxTrack - Min) / Cell));
+			const FVector2D AB = B - A;
+			const double L2 = AB.SizeSquared();
+			for (int32 J = SJ0; J <= SJ1; ++J)
+			{
+				for (int32 I = SI0; I <= SI1; ++I)
+				{
+					const FVector2D P(Min + (I + 0.5) * Cell, Min + (J + 0.5) * Cell);
+					const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
+					float& F = Track[J * N + I];
+					F = FMath::Min(F, float((A + AB * T - P).Size()));
+				}
+			}
+		}
+	}
+	if (PixelsB.Num() != N * N) { return; }
+	auto Byte = [](float V) { return uint8(FMath::Clamp(FMath::RoundToInt32(V * 255.0f), 0, 255)); };
+	for (int32 J = J0; J <= J1; ++J)
+	{
+		const int32 Row = N - 1 - J;      // texture row 0 is the north edge
+		for (int32 I = I0; I <= I1; ++I) { PixelsB[Row * N + I].G = Byte(Track[J * N + I] / MaxTrack); }
+	}
+	OutTexels = FIntRect(I0, N - 1 - J1, I1 + 1, N - J0);
 }
 
 void FWbGround::Encode(TArray<FColor>& OutA, TArray<FColor>& OutB) const

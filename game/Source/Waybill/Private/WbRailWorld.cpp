@@ -7,15 +7,20 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "WbAssets.h"
+#include "WbBuild.h"
 #include "WbCapture.h"
+#include "WbGameMode.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "WbMapData.h"
+#include "WbObjects.h"
 #include "WbRailSim.h"
 #include "WbSimBridge.h"
 #include "WbSky.h"
@@ -120,22 +125,12 @@ AWbRailWorld* AWbRailWorld::Get(const UObject* WorldContext)
 
 bool AWbRailWorld::LoadContent(bool bFitToSidecars)
 {
-	FString Objects, Vehicles;
-	const FString ContentDir = Wb::DataDir() / TEXT("content");
-	FFileHelper::LoadFileToString(Objects, *(ContentDir / TEXT("objects.wbreg")));
-	if (!FFileHelper::LoadFileToString(Vehicles, *(ContentDir / TEXT("vehicles.wbveh"))))
-	{
-		UE_LOG(LogWb, Error, TEXT("LogWb: rail: no vehicle roster at %s (Tools/Pc/stage-data.ps1 copies it): no railway"), *ContentDir);
-		return false;
-	}
+	FString ContentDir = Wb::DataDir() / TEXT("content");
 	Sim = MakeUnique<FWbRailSim>();
 	std::string Err;
-	FString Cargo, Bridges;
-	FFileHelper::LoadFileToString(Cargo, *(ContentDir / TEXT("cargo.wbdata")));
-	FFileHelper::LoadFileToString(Bridges, *(ContentDir / TEXT("bridges.wbdata")));
-	if (!Sim->LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err, TCHAR_TO_UTF8(*Cargo), TCHAR_TO_UTF8(*Bridges)))
+	if (!Sim->LoadContent(&WbReadContentFile, &ContentDir, Err))
 	{
-		UE_LOG(LogWb, Error, TEXT("LogWb: rail: content: %s"), UTF8_TO_TCHAR(Err.c_str()));
+		UE_LOG(LogWb, Error, TEXT("LogWb: rail: content in %s (Tools/Pc/stage-data.ps1 copies it): %s: no railway"), *ContentDir, UTF8_TO_TCHAR(Err.c_str()));
 		Sim.Reset();
 		return false;
 	}
@@ -254,52 +249,178 @@ TSharedRef<FWbMapData> AWbRailWorld::MakeLand(const wb::Map& Map) const
 
 // ---- Building what is drawn -------------------------------------------------------------------
 
+void AWbRailWorld::TellLand(const wb::Map& Map)
+{
+	AWbTerrain* Terrain = AWbTerrain::Get(this);
+	ChangedTiles.Reset();
+	if (!Terrain || !BuiltMap) { return; }
+	const wb::Map& Old = BuiltMap->map;
+	if (Old.width() != Map.width() || Old.height() != Map.height()) { return; }
+	TArray<FIntPoint>& Changed = ChangedTiles;
+	const wb::u32 Count = Map.tile_count();
+	for (wb::u32 i = 0; i < Count; ++i)
+	{
+		const wb::Tile& A = Old.tile_at(i);
+		const wb::Tile& B = Map.tile_at(i);
+		if (A.track != B.track || A.formation != B.formation || A.formation_level != B.formation_level || A.bridge != B.bridge || A.bridge_level != B.bridge_level
+			|| A.tunnel != B.tunnel || A.tunnel_level != B.tunnel_level || A.station != B.station || A.depot != B.depot || ((A.flags ^ B.flags) & wb::kTileBlocked) != 0)
+		{
+			Changed.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i)));
+		}
+	}
+	if (Changed.Num() == 0) { return; }
+	Terrain->OnTilesChanged(Changed, [&](FWbMapData& M)
+	{
+		if (M.W != Map.width() || M.H != Map.height()) { return; }
+		for (const FIntPoint& T : Changed)
+		{
+			// As FWbSimBridge::MakeMapData marks built ground, and what stands on a formation.
+			const wb::Tile& Tile = Map.tile(T.X, T.Y);
+			const bool bBuilt = Tile.track != 0 || (Tile.flags & wb::kTileBlocked) != 0 || Tile.station != 0 || Tile.depot != 0 || Tile.formation != wb::kFormNone
+				|| Tile.ground == uint8(wb::Ground::RoadCobble) || Tile.ground == uint8(wb::Ground::Paving) || Tile.ground == uint8(wb::Ground::Gravel);
+			M.Flat[M.TileIndex(T.X, T.Y)] = bBuilt ? 1 : 0;
+			if (M.Formation.Num() == M.W * M.H)
+			{
+				M.Formation[M.TileIndex(T.X, T.Y)] = Tile.formation;
+				M.FormationLevel[M.TileIndex(T.X, T.Y)] = Tile.formation_level;
+			}
+		}
+	});
+}
+
+void AWbRailWorld::ClearTheWay()
+{
+	AWbObjects* Objects = AWbObjects::Get(this);
+	if (!Objects || ChangedTiles.Num() == 0) { return; }
+	// The pieces of centre line on the changed tiles (on the ground: nothing is cleared under a bridge).
+	TSet<FIntPoint> Tiles(ChangedTiles);
+	struct FSeg { FVector2D A, B; };
+	TArray<FSeg> Segs;
+	FBox2D Area(ForceInit);
+	for (const wb::present::CentreLine& Line : Geometry.lines)
+	{
+		for (size_t i = 0; i + 1 < Line.samples.size(); ++i)
+		{
+			const wb::present::RailSample& S0 = Line.samples[i];
+			const wb::present::RailSample& S1 = Line.samples[i + 1];
+			if (S0.layer != wb::kLayerSurface || S1.layer != wb::kLayerSurface) { continue; }
+			const FVector2D A(S0.pos.x, S0.pos.y), B(S1.pos.x, S1.pos.y);
+			const FVector2D Mid = (A + B) * 0.5;
+			if (!Tiles.Contains(FIntPoint(FMath::FloorToInt32(Mid.X / 8.0), FMath::FloorToInt32(Mid.Y / 8.0)))) { continue; }
+			Segs.Add({ A, B });
+			Area += A;
+			Area += B;
+		}
+	}
+	if (Segs.Num() == 0) { return; }
+	Area = Area.ExpandBy(8.0);
+	const auto PointToSeg = [](const FVector2D& P, const FVector2D& A, const FVector2D& B)
+	{
+		const FVector2D AB = B - A;
+		const double L2 = AB.SizeSquared();
+		const double T = L2 > 1e-9 ? FMath::Clamp(FVector2D::DotProduct(P - A, AB) / L2, 0.0, 1.0) : 0.0;
+		return FVector2D::Distance(P, A + AB * T);
+	};
+	const int32 Hidden = Objects->HideWhere(Area, [&](FName Asset, const FVector2D& Pos, float Bearing)
+	{
+		const FString Id = Asset.ToString();
+		const bool bLong = Id.StartsWith(TEXT("hedge_")) || Id.Contains(TEXT("fence")) || Id.Contains(TEXT("wall")) || Id.Contains(TEXT("gate"));
+		const bool bPoint = Id.StartsWith(TEXT("tree_")) || Id.StartsWith(TEXT("bush_")) || Id.StartsWith(TEXT("reeds_")) || Id.StartsWith(TEXT("rock_")) || Id.Contains(TEXT("_wood")) || Id.StartsWith(TEXT("shrub"));
+		if (!bLong && !bPoint) { return false; }
+		// A hedge, fence or wall piece is eight metres long, across the way its front faces: it goes when any of it
+		// comes within the track's width. A tree goes when its trunk stands that near.
+		const double Rad = FMath::DegreesToRadians(double(Bearing) + 90.0);
+		const FVector2D Along(FMath::Sin(Rad), FMath::Cos(Rad));
+		for (const FSeg& S : Segs)
+		{
+			if (!bLong) { if (PointToSeg(Pos, S.A, S.B) < 2.9) { return true; } continue; }
+			for (double T = -4.0; T <= 4.01; T += 1.0) { if (PointToSeg(Pos + Along * T, S.A, S.B) < 2.3) { return true; } }
+		}
+		return false;
+	});
+	if (Hidden > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: the way cleared: %d trees, bushes and hedge pieces that stood in the new track"), Hidden); }
+}
+
 void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 {
+	// Called once when the railway is built and again whenever the track changes while the game runs. Everything
+	// is worked out anew from the snapshot (cheap), but only what differs reaches the renderer: the land is told
+	// which tiles changed, and the track and the lineside are held in chunks that are written only when their
+	// instances differ (FWbInstanceChunks).
+	const double T0 = FPlatformTime::Seconds();
 	const wb::Map& Map = Snapshot.map->map;
+	TellLand(Map);
+	const double T1 = FPlatformTime::Seconds();
 	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); bHaveGeometry = true; }   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
-	Track.Build(this, Map, Geometry);
-	// What the map already places as objects (Hollowbrook brings its own poles, levers and signals) is not placed twice.
-	TSet<FName> Placed;
-	const wb::Content& Content = Sim->Content();
-	for (wb::u32 i = 0; i < Map.objects.slot_count(); ++i)
+	if (!BuiltMap && Bridge && Bridge->IsFromSave())
 	{
-		if (!Map.objects.alive_at(i)) { continue; }
-		const wb::u16 Type = Map.objects.at(i).type;
-		if (Type < Content.objects.size()) { Placed.Add(FName(UTF8_TO_TCHAR(Content.objects[Type].id.c_str()))); }
+		// A saved game: the trees and hedges that were cleared when its track was laid are cleared again
+		// (the simulation never knew of them). A map's own track is left alone: its maker saw to it.
+		for (wb::u32 i = 0; i < Map.tile_count(); ++i) { if (Map.tile_at(i).track != 0) { ChangedTiles.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i))); } }
 	}
+	ClearTheWay();
+	const double T2 = FPlatformTime::Seconds();
+	Track.Build(this, Map, Geometry);
+	const double T3 = FPlatformTime::Seconds();
+	const wb::Content& Content = Sim->Content();
 	const FWbSite Site = FWbSite::Of(AWbTerrain::Get(this), WbRail::Origin());
-	Lineside.Build(this, Map, Geometry, Track, Placed, Site);
+	// What the map places itself: gathered when the land's objects change, not at every piece of track.
+	if (PlacedLandRevision != Snapshot.map->land_revision)
+	{
+		PlacedLandRevision = Snapshot.map->land_revision;
+		PlacedTypes.Reset();
+		PlacedThings.Reset();
+		const WbSite::FTiles Tiles = WbSite::TilesOf(Map);
+		TArray<int8> Kind;   // per object type: 0 not looked at yet, 1 of no interest, 2 a railway prop, 3 a building or structure
+		Kind.SetNumZeroed(int32(Content.objects.size()));
+		TArray<FName> TypeId;
+		TypeId.SetNum(Kind.Num());
+		for (wb::u32 i = 0; i < Map.objects.slot_count(); ++i)
+		{
+			if (!Map.objects.alive_at(i)) { continue; }
+			const wb::MapObject& Object = Map.objects.at(i);
+			if (Object.type >= Content.objects.size()) { continue; }
+			const wb::ObjectType& Type = Content.objects[Object.type];
+			if (Kind[Object.type] == 0)
+			{
+				// What the map already places as objects (Hollowbrook brings its own poles, levers and signals) is not placed twice.
+				PlacedTypes.Add(FName(UTF8_TO_TCHAR(Type.id.c_str())));
+				const FString Id = UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str());
+				TypeId[Object.type] = FName(*Id);
+				Kind[Object.type] = Id.StartsWith(TEXT("prop_rail_")) ? 2 : (Type.category == wb::ObjCategory::Building || Type.category == wb::ObjCategory::Structure) ? 3 : 1;
+			}
+			if (Kind[Object.type] < 2) { continue; }
+			const bool bRailProp = Kind[Object.type] == 2;
+			const FName IdName = TypeId[Object.type];
+			const FString Id = IdName.ToString();
+			// As the object renderer places it: counter-clockwise from the front facing south.
+			const double Bearing = 180.0 - wb::present::object_yaw_deg(Object, Type);
+			const FVector2D Pos(Object.x_mm / 1000.0, Object.y_mm / 1000.0);
+			double Z = 0.0;
+			if (!WbSite::SeatHeight(IdName, Pos, Bearing, Type.fp_w, Type.fp_h, Tiles, Z)) { Z = Site.GroundAt(Pos.X, Pos.Y); }
+			const FVector Front(FMath::Sin(FMath::DegreesToRadians(Bearing)), FMath::Cos(FMath::DegreesToRadians(Bearing)), 0.0);
+			PlacedThings.Add({ IdName, FWbRailFrame::Facing(FVector(Pos.X, Pos.Y, Z), Front, FVector::UpVector), bRailProp && !Id.Contains(TEXT("fence")) && !Id.Contains(TEXT("crossing_deck")) });
+		}
+	}
+	Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site);
+	const double T4 = FPlatformTime::Seconds();
 
 	// The site-fit check (WbRailSite.h): what the lineside laid is in it already; add what the map places
 	// by or over the railway (its buildings, structures and railway props), then test the lot. It runs
 	// again whenever the track changes, so a line the player builds is checked like the map's own.
 	FWbSiteFit& Fit = Lineside.GetFit();
-	const WbSite::FTiles Tiles = WbSite::TilesOf(Map);
-	TArray<FWbWeirWater::FPlaced> WeirPieces;
-	for (wb::u32 i = 0; i < Map.objects.slot_count(); ++i)
-	{
-		if (!Map.objects.alive_at(i)) { continue; }
-		const wb::MapObject& Object = Map.objects.at(i);
-		if (Object.type >= Content.objects.size()) { continue; }
-		const wb::ObjectType& Type = Content.objects[Object.type];
-		const FString Id = UTF8_TO_TCHAR(Type.asset.empty() ? Type.id.c_str() : Type.asset.c_str());
-		const bool bRailProp = Id.StartsWith(TEXT("prop_rail_"));
-		if (!bRailProp && Type.category != wb::ObjCategory::Building && Type.category != wb::ObjCategory::Structure) { continue; }
-		// As the object renderer places it: counter-clockwise from the front facing south.
-		const double Bearing = 180.0 - wb::present::object_yaw_deg(Object, Type);
-		const FVector2D Pos(Object.x_mm / 1000.0, Object.y_mm / 1000.0);
-		double Z = 0.0;
-		if (!WbSite::SeatHeight(FName(*Id), Pos, Bearing, Type.fp_w, Type.fp_h, Tiles, Z)) { Z = Site.GroundAt(Pos.X, Pos.Y); }
-		const FVector Front(FMath::Sin(FMath::DegreesToRadians(Bearing)), FMath::Cos(FMath::DegreesToRadians(Bearing)), 0.0);
-		const FWbRailFrame Frame = FWbRailFrame::Facing(FVector(Pos.X, Pos.Y, Z), Front, FVector::UpVector);
-		Fit.Add(FName(*Id), Frame, 0, bRailProp && !Id.Contains(TEXT("fence")) && !Id.Contains(TEXT("crossing_deck")), true);
-		if (Id.StartsWith(TEXT("weir_"))) { WeirPieces.Add({ FName(*Id), Frame }); }
-	}
+	for (const FPlacedThing& Thing : PlacedThings) { Fit.Add(Thing.Id, Thing.Frame, 0, Thing.bStands, true); }
 	SiteProblems = Fit.Run(Map, Site);
-	Weir.Build(this, WeirPieces);
-	PaveRoadBridges();
+	const double T5 = FPlatformTime::Seconds();
+	if (!bSceneryBuilt)
+	{
+		bSceneryBuilt = true;
+		TArray<FWbWeirWater::FPlaced> WeirPieces;
+		for (const FPlacedThing& Thing : PlacedThings) { if (Thing.Id.ToString().StartsWith(TEXT("weir_"))) { WeirPieces.Add({ Thing.Id, Thing.Frame }); } }
+		Weir.Build(this, WeirPieces);
+		PaveRoadBridges();
+	}
 
 	BuildBoreDarkness();
 
@@ -337,6 +458,14 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
+	if (BuiltMap)
+	{
+		// What a change to the track cost this frame, by part (the terrain and the cover follow over the next frames).
+		const double T6 = FPlatformTime::Seconds();
+		UE_LOG(LogWb, Display, TEXT("LogWb: rail: track changed: %.1f ms (land %.2f, geometry %.2f, track %.2f with %d components written, lineside %.2f, site check %.2f, rest %.2f)"),
+			(T6 - T0) * 1000.0, (T1 - T0) * 1000.0, (T2 - T1) * 1000.0, (T3 - T2) * 1000.0, S.Changed, (T4 - T3) * 1000.0, (T5 - T4) * 1000.0, (T6 - T5) * 1000.0);
+	}
+	BuiltMap = Snapshot.map;
 }
 
 // A road bridge's carriageway (its slot m_road) is "a plain strip: give it the lane's material". The lane is drawn
@@ -427,7 +556,35 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		}
 	}
 	if (!Sim) { return false; }
+	if (Bridge)
+	{
+		// What a player may lay or buy at any moment is loaded now: the first piece of track, the first
+		// platform and the first train must not wait for their meshes to come off the disk.
+		const double T0 = FPlatformTime::Seconds();
+		int32 Loaded = 0;
+		for (const TPair<FName, FWbAssetInfo>& Pair : FWbAssets::Get().All())
+		{
+			const FString Id = Pair.Key.ToString();
+			if (Pair.Value.Category == TEXT("rolling") || Id.StartsWith(TEXT("track_")) || Id.StartsWith(TEXT("bridge_")) || Id.StartsWith(TEXT("platform_")) || Id.StartsWith(TEXT("tunnel_"))
+				|| Id.StartsWith(TEXT("prop_rail_")) || Id.StartsWith(TEXT("signal")) || Id == TEXT("goods_shed_a"))
+			{
+				Loaded += WbRail::FindMesh(Pair.Key) ? 1 : 0;
+			}
+		}
+		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d meshes of the railway loaded ahead in %.0f ms"), Loaded, (FPlatformTime::Seconds() - T0) * 1000.0);
+	}
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	if (Bridge && Snap && Snap->map)
+	{
+		// The camera pans over this map and starts at its largest town (Hollowbrook has none: its own start stays).
+		AWbCameraPawn::MapSizeM = FMath::Max(Snap->map->map.width(), Snap->map->map.height()) * 8.0;
+		AWbCameraPawn::bHaveStartLook = false;
+		wb::u32 Most = 0;
+		for (const wb::TownStatus& Town : Snap->towns)
+		{
+			if (Town.population >= Most) { Most = Town.population; AWbCameraPawn::StartLook = FVector2D(Town.cx * 8.0 + 4.0, Town.cy * 8.0 + 4.0); AWbCameraPawn::bHaveStartLook = true; }
+		}
+	}
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
@@ -455,7 +612,9 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	FParse::Value(Cmd, TEXT("wbmode="), RunMode);
 	bWaitForSim = FApp::UseFixedTimeStep();
 	// A capture's clock starts with its first recorded frame, not while shaders and textures are still arriving.
-	bHoldForCapture = RunMode == TEXT("capture") && !ShotName.IsEmpty();
+	// (So does a recording of a build script: what the script does must happen in the film, not before it.)
+	bHoldForCapture = RunMode == TEXT("capture") && (!ShotName.IsEmpty() || FCString::Strifind(Cmd, TEXT("-buildscript=")) != nullptr || FCString::Strifind(Cmd, TEXT("-railscript=")) != nullptr
+		|| FCString::Strifind(Cmd, TEXT("-wbuiscript=")) != nullptr);
 	if (Bridge)
 	{
 		// The game mode starts the bridge and moves its clock; -speed= is read there, -railspeed= here.
@@ -468,6 +627,13 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 		SimThread.Start(30.0, [this](uint64) { Sim->Step(1); });
 	}
 	bBuilt = true;
+	// The build tools (WbBuild.h): on the game's map only.
+	if (Bridge)
+	{
+		if (AWbBuild* Build = GetWorld()->SpawnActor<AWbBuild>(AWbBuild::StaticClass(), FTransform::Identity)) { Build->Init(this); }
+	}
+	FString ScriptPath;
+	if (FParse::Value(Cmd, TEXT("railscript="), ScriptPath)) { LoadScript(ScriptPath); }
 	if (Bridge)   // look: the film's lap clock
 	{
 		FString MapName = TEXT("hollowbrook");
@@ -476,6 +642,123 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: running (%s); %d trains; warp %.1f s, speed %.2f, shot '%s'"), *Mode, int32(Snap->trains.size()), Warp, Speed, *ShotName);
 	return !Snap->trains.empty();
+}
+
+// wb.Save <name>: writes the running game to Saved/Games/<name>.wbsave (FWbSimBridge::Save); start the game with
+// -load=<name> to go on from there.
+static FAutoConsoleCommandWithWorldAndArgs GWbSaveCommand(TEXT("wb.Save"), TEXT("wb.Save <name>: saves the running game (load it with -load=<name>)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		FWbSimBridge* Bridge = AWbGameMode::GetSim(World);
+		FString Error;
+		if (!Bridge) { UE_LOG(LogWb, Warning, TEXT("LogWb: wb.Save: no simulation is running")); }
+		else if (!Bridge->Save(Args.Num() > 0 ? Args[0] : TEXT("quick"), Error)) { UE_LOG(LogWb, Warning, TEXT("LogWb: wb.Save: %s"), *Error); }
+	}));
+
+// ---- A script of commands (-railscript) ----------------------------------------------------------
+
+void AWbRailWorld::LoadScript(const FString& Path)
+{
+	TArray<FString> Lines;
+	if (!Sim || !FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: rail: script %s not found"), *Path);
+		return;
+	}
+	for (FString Line : Lines)
+	{
+		int32 Hash = INDEX_NONE;
+		if (Line.FindChar(TEXT('#'), Hash)) { Line.LeftInline(Hash); }
+		TArray<FString> Tok;
+		Line.ParseIntoArrayWS(Tok);
+		if (Tok.Num() < 2) { continue; }
+		FScriptLine Entry;
+		Entry.Seconds = FCString::Atod(*Tok[0]);
+		Entry.Text = Line.TrimStartAndEnd();
+		if ((Tok[1] == TEXT("LayRun") || Tok[1] == TEXT("LiftRun")) && Tok.Num() >= 7)
+		{
+			// A straight run of surface track on a level formation, tile (x0, y0) to (x1, y1), for tests:
+			//   <seconds> LayRun <x0> <y0> <x1> <y1> <level>
+			const int32 X0 = FCString::Atoi(*Tok[2]), Y0 = FCString::Atoi(*Tok[3]), X1 = FCString::Atoi(*Tok[4]), Y1 = FCString::Atoi(*Tok[5]);
+			std::vector<wb::TrackItem> Items;
+			const int32 Steps = FMath::Max(FMath::Abs(X1 - X0), FMath::Abs(Y1 - Y0));
+			for (int32 i = 0; i <= Steps; ++i)
+			{
+				wb::TrackItem Item;
+				Item.x = X0 + (Steps ? (X1 - X0) * i / Steps : 0);
+				Item.y = Y0 + (Steps ? (Y1 - Y0) * i / Steps : 0);
+				Item.layer = wb::kLayerSurface;
+				Item.piece = uint8(X0 == X1 ? wb::kPieceNS : wb::kPieceEW);
+				Item.formation = wb::kFormFlat;
+				Item.level = int8(FCString::Atoi(*Tok[6]));
+				Items.push_back(Item);
+			}
+			Entry.Command = Tok[1] == TEXT("LayRun") ? Sim->LayTrack(Items) : Sim->LiftTrack(Items);
+			Entry.bReady = true;
+			Script.Add(MoveTemp(Entry));
+			continue;
+		}
+		if (!Sim->CommandByName(TCHAR_TO_UTF8(*Tok[1]), Entry.Command.type))
+		{
+			UE_LOG(LogWb, Warning, TEXT("LogWb: rail: script: no command named %s"), *Tok[1]);
+			continue;
+		}
+		for (int32 i = 2; i < Tok.Num(); ++i) { Entry.Tokens.Add(Tok[i]); }   // numbers and names, read when the command runs
+		Script.Add(MoveTemp(Entry));
+	}
+	Script.StableSort([](const FScriptLine& A, const FScriptLine& B) { return A.Seconds < B.Seconds; });
+	UE_LOG(LogWb, Display, TEXT("LogWb: rail: script %s: %d commands"), *Path, Script.Num());
+}
+
+void AWbRailWorld::RunScript()
+{
+	while (ScriptNext < Script.Num() && Script[ScriptNext].Seconds <= SimSeconds)
+	{
+		FScriptLine& Entry = Script[ScriptNext++];
+		if (!Entry.bReady)
+		{
+			// The numbers: plain, or the id of something that exists by now, or a vehicle of the roster by name.
+			const std::shared_ptr<const wb::Snapshot> Now = Sim->Snapshot();
+			const wb::Content& Content = Sim->Content();
+			int32 Arg = 0;
+			bool bExt = false;
+			for (const FString& Tok : Entry.Tokens)
+			{
+				if (Tok == TEXT("ext")) { bExt = true; continue; }
+				int32 Value = FCString::Atoi(*Tok);
+				if (Tok.StartsWith(TEXT("veh:")))
+				{
+					Value = -1;
+					for (int32 v = 0; v < int32(Content.vehicles.size()); ++v) { if (Tok.Mid(4) == UTF8_TO_TCHAR(Content.vehicles[size_t(v)].id.c_str())) { Value = v; } }
+				}
+				else if (Tok.StartsWith(TEXT("$")) && Now && Now->map)
+				{
+					const int32 Index = FCString::Atoi(*Tok.Mid(Tok.StartsWith(TEXT("$station")) ? 8 : Tok.StartsWith(TEXT("$depot")) ? 6 : Tok.StartsWith(TEXT("$line")) ? 5 : 1));
+					Value = -1;
+					if (Tok.StartsWith(TEXT("$station")) && Index < int32(Now->map->stations.size())) { Value = int32(Now->map->stations[size_t(Index)].id); }
+					else if (Tok.StartsWith(TEXT("$depot")) && Index < int32(Now->map->depots.size())) { Value = int32(Now->map->depots[size_t(Index)].id); }
+					else if (Tok == TEXT("$line") && !Now->map->lines.empty()) { Value = int32(Now->map->lines.back().id); }
+					else if (Tok.StartsWith(TEXT("$line")) && Index < int32(Now->map->lines.size())) { Value = int32(Now->map->lines[size_t(Index)].id); }
+				}
+				if (bExt) { Entry.Command.ext.push_back(Value); }
+				else if (Arg < 6) { Entry.Command.a[Arg++] = Value; }
+			}
+			Entry.bReady = true;
+		}
+		const wb::Plan Plan = Sim->Plan(Entry.Command);
+		if (Plan.ok())
+		{
+			Sim->Submit(Entry.Command);
+			UE_LOG(LogWb, Display, TEXT("LogWb: rail: script: %s: %d items, costs %lld"), *Entry.Text, int32(Plan.items.size()), int64(Plan.cost));
+		}
+		else
+		{
+			for (const wb::PlanProblem& P : Plan.problems)
+			{
+				UE_LOG(LogWb, Warning, TEXT("LogWb: rail: script: %s: refused at tile (%d, %d): %s"), *Entry.Text, P.x, P.y, UTF8_TO_TCHAR(Sim->ErrText(P.code)));
+			}
+		}
+	}
 }
 
 // ---- Every frame ------------------------------------------------------------------------------
@@ -492,7 +775,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (Cam) { Cam->AddTickPrerequisiteActor(this); }
 		bTickOrderSet = true;
 	}
-	if (bHoldForCapture && IFileManager::Get().FileExists(*(Wb::OutDir() / TEXT("capture.mp4")))) { bHoldForCapture = false; }
+	if (bHoldForCapture && AWbCapture::IsRecording(this)) { bHoldForCapture = false; }   // this world's recording, not a file an earlier world left
 	double Dt = 0.0;
 	if (Bridge)
 	{
@@ -510,6 +793,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	}
 	ShotSeconds += bHoldForCapture ? 0.0 : double(DeltaTime);
 
+	RunScript();
 	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
 	if (!Snap || !Snap->map) { return; }
 	if (Snap->map->track_revision != BuiltTrackRevision) { RebuildFromMap(*Snap); }
@@ -589,6 +873,30 @@ void AWbRailWorld::WriteReport() const
 // ---- For the camera and the director ----------------------------------------------------------
 
 uint32 AWbRailWorld::GetHeroTrain() const { return Sim ? Sim->HeroTrain() : 0xFFFFFFFFu; }
+
+bool AWbRailWorld::PickTrain(const FVector& Origin, const FVector& Dir, uint32& OutTrain, int32& OutVehicle, double& OutDist) const
+{
+	// A vehicle as a ball round the middle of its body: near enough for a cursor, and cheap.
+	bool bHit = false;
+	OutDist = 1e12;
+	for (const FWbTrainState& Train : Trains.GetTrains())
+	{
+		for (int32 v = 0; v < Train.NumVehicles; ++v)
+		{
+			if (!Trains.GetBodies().IsValidIndex(Train.FirstVehicle + v)) { continue; }
+			const FWbRailFrame& Body = Trains.GetBodies()[Train.FirstVehicle + v];
+			const FVector Centre = Body.O + WbRail::Origin() + Body.Z * 1.6;
+			const double Along = FVector::DotProduct(Centre - Origin, Dir);
+			if (Along <= 0.0 || Along >= OutDist) { continue; }
+			if (FVector::DistSquared(Origin + Dir * Along, Centre) > 3.2 * 3.2) { continue; }
+			OutDist = Along;
+			OutTrain = Train.Id;
+			OutVehicle = v;
+			bHit = true;
+		}
+	}
+	return bHit;
+}
 
 bool AWbRailWorld::GetVehicle(uint32 TrainId, int32 VehicleIndex, FWbRailVehicleInfo& Out) const
 {
@@ -795,17 +1103,13 @@ bool AWbRailWorld::GetTrainVehicle(int32 TrainIndex, int32 VehicleIndex, FWbRail
 void AWbRailWorld::ScanLaps(const FString& MapName)
 {
 	LapStarts.Reset();
-	const FString ContentDir = Wb::DataDir() / TEXT("content");
-	FString Objects, Vehicles, Text;
-	FFileHelper::LoadFileToString(Objects, *(ContentDir / TEXT("objects.wbreg")));
-	if (!FFileHelper::LoadFileToString(Vehicles, *(ContentDir / TEXT("vehicles.wbveh"))) || !FFileHelper::LoadFileToString(Text, *(ContentDir / TEXT("maps") / (MapName + TEXT(".wbmap"))))) { return; }
+	FString ContentDir = Wb::DataDir() / TEXT("content");
+	FString Text;
+	if (!FFileHelper::LoadFileToString(Text, *(ContentDir / TEXT("maps") / (MapName + TEXT(".wbmap"))))) { return; }
 	const double T0 = FPlatformTime::Seconds();
 	FWbRailSim Scan;
 	std::string Err;
-	FString Cargo, Bridges;
-	FFileHelper::LoadFileToString(Cargo, *(ContentDir / TEXT("cargo.wbdata")));
-	FFileHelper::LoadFileToString(Bridges, *(ContentDir / TEXT("bridges.wbdata")));
-	if (!Scan.LoadContent(TCHAR_TO_UTF8(*Objects), TCHAR_TO_UTF8(*Vehicles), Err, TCHAR_TO_UTF8(*Cargo), TCHAR_TO_UTF8(*Bridges))) { return; }
+	if (!Scan.LoadContent(&WbReadContentFile, &ContentDir, Err)) { return; }
 	Scan.FinishContent();
 	if (!Scan.LoadMapText(TCHAR_TO_UTF8(*Text), Err)) { return; }
 	const wb::u32 Hero = Scan.HeroTrain();

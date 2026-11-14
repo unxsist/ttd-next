@@ -51,6 +51,11 @@ struct FWbRailPoiInfo
  *
  * Command line: -rail=map|test|stress|off  -railtrains=<n>  -railwarp=<seconds>  -railshot=<name>
  *               -railspeed=<x> (or the game's -speed=)  -railgoods (test layout: the goods runs too)
+ *               -railscript=<file>  commands at given moments of game time, one a line:
+ *                   <seconds> <CommandName> <a0> <a1> ... [ext <v> <v> ...]      (names: wb::cmd_name)
+ *               each is planned first and its problems are logged; for tests and for start scripts. A number may
+ *               be $line, $station0, $station1, $depot0 (ids as they are when the command runs; $line is the
+ *               newest line) or veh:<vehicle id> (its index in the roster).
  *
  * For the camera and the director:
  *   GetVehicle()             where vehicle N of a train is, this frame (follow camera, cab ride)
@@ -83,6 +88,13 @@ public:
 	int32 AddChimneySmoke(const FVector& MapPos, float Strength = 1.0f) { return Steam.AddChimney(MapPos, Strength); }
 	/** Seconds of game time the railway has run. */
 	double GetSimSeconds() const { return SimSeconds; }
+	/** The railway's door into the simulation (the core's tools, plans and commands): for the build tools. Null without a railway. */
+	FWbRailSim* GetRailSim() const { return Sim.Get(); }
+	/**
+	 * The vehicle a ray meets first (map metres, unit direction): which train, which of its vehicles (0 = the
+	 * front) and how far along the ray. For picking under the cursor.
+	 */
+	bool PickTrain(const FVector& Origin, const FVector& Dir, uint32& OutTrain, int32& OutVehicle, double& OutDist) const;
 	/** What the site-fit check found when the railway was last built (WbRailSite.h): 0 on a map that is fit to ship. */
 	int32 GetSiteProblems() const { return SiteProblems; }
 
@@ -105,6 +117,11 @@ private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;
 	void RebuildFromMap(const wb::Snapshot& Snapshot);
+	/** Which tiles the track changed on since the railway was last built, told to the land (AWbTerrain::OnTilesChanged). */
+	void TellLand(const wb::Map& Map);
+	/** Trees, bushes, hedges and fences that stand in track laid since the last build are taken out of sight (AWbObjects::HideWhere). */
+	void ClearTheWay();
+	TArray<FIntPoint> ChangedTiles;   // what TellLand found, for ClearTheWay
 	bool LoadContent(bool bFitToSidecars);
 	void BuildBoreDarkness();
 	void PaveRoadBridges();
@@ -120,6 +137,22 @@ private:
 	FWbWeirWater Weir;   // the water falling over the weirs the map places
 	FWbTrainRender Trains;
 	FWbSteam Steam;
+
+	// What the railway was last built from, to see what a change touched; and what the map places by the line
+	// (for the site check), gathered once per state of the land instead of from every object at every change.
+	std::shared_ptr<const wb::MapSnapshot> BuiltMap;
+	struct FPlacedThing { FName Id; FWbRailFrame Frame; bool bStands = false; };
+	TArray<FPlacedThing> PlacedThings;
+	TSet<FName> PlacedTypes;
+	uint32 PlacedLandRevision = 0xFFFFFFFFu;
+	bool bSceneryBuilt = false;   // the weir's water and the road bridges' paving: once
+
+	// -railscript: commands waiting for their moment
+	struct FScriptLine { double Seconds = 0.0; wb::Command Command; FString Text; TArray<FString> Tokens; bool bReady = false; };
+	TArray<FScriptLine> Script;
+	int32 ScriptNext = 0;
+	void LoadScript(const FString& Path);
+	void RunScript();
 
 	TArray<TWeakObjectPtr<class UStaticMeshComponent>> BorePanels;
 	TWeakObjectPtr<class AWbObjects> MapObjects;   // the game's object renderer: it draws the signals a map places

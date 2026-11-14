@@ -32,7 +32,8 @@ public:
 	~FWbUiSimHost();
 
 	/** Loads the object registry, the vehicle roster and a map (the text of the files in content/). */
-	bool Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err, const std::string& CargoText = std::string(), const std::string& BridgesText = std::string());
+	/** Read: how one content file is read (WbReadContentFile; the core knows the files and their order). */
+	bool Start(wb::ContentReadFn Read, void* User, const std::string& MapText, std::string& Err);
 	/** Reads a simulation that someone else owns and steps (FWbSimBridge::AttachUi). Step() then does nothing. */
 	void Attach(wb::Sim* Shared) { Owned_.reset(); Sim_ = Shared; }
 	bool IsAttached() const { return Sim_ != nullptr && !Owned_; }

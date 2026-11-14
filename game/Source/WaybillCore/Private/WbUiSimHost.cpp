@@ -5,20 +5,14 @@
 FWbUiSimHost::FWbUiSimHost() = default;
 FWbUiSimHost::~FWbUiSimHost() = default;
 
-bool FWbUiSimHost::Start(const std::string& ObjectsText, const std::string& VehiclesText, const std::string& MapText, std::string& Err, const std::string& CargoText, const std::string& BridgesText)
+bool FWbUiSimHost::Start(wb::ContentReadFn Read, void* User, const std::string& MapText, std::string& Err)
 {
-	auto Building = std::make_shared<wb::Content>();
-	// rail: cargo before the vehicles (a capacity names a cargo), as wb::load_content_dir does
-	if ((!CargoText.empty() && !wb::load_cargo_text(CargoText, *Building, &Err)) || (!BridgesText.empty() && !wb::load_bridges_text(BridgesText, *Building, &Err)))
+	const wb::ContentPtr Building = wb::load_content(Read, User, &Err);   // rail: the core's one way to load content
+	if (!Building)
 	{
 		return false;
 	}
-	if (!wb::load_objects_text(ObjectsText, *Building, &Err) || !wb::load_vehicles_text(VehiclesText, *Building, &Err))
-	{
-		return false;
-	}
-	wb::finish_content(*Building);
-	auto NewSim = std::make_unique<wb::Sim>(wb::ContentPtr(Building));
+	auto NewSim = std::make_unique<wb::Sim>(Building);
 	if (!NewSim->load_map(MapText, &Err))
 	{
 		return false;

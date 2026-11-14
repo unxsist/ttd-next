@@ -28,6 +28,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	/** rail (building): true once this world's recording has taken its first frame (a script's clock waits for that). */
+	static bool IsRecording(const UObject* WorldContext);
 
 private:
 	enum class EMode : uint8 { None, Capture, Perf, Shots };

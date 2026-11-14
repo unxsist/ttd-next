@@ -23,11 +23,14 @@
 class WAYBILL_API FWbLand
 {
 public:
-	/** The detail region: where shore, bank and flat masks exist. Map metres. */
+	/**
+	 * The detail region: where shore, bank and flat masks exist. Map metres. It is the map and 512 m
+	 * round it: 1536 m for Hollowbrook, 3072 m for a county of 256 tiles (Build sets the size).
+	 */
 	static constexpr double DetailMin = -512.0;
-	static constexpr double DetailSize = 1536.0;
 	static constexpr double DetailCell = 2.0;
-	static constexpr int32 DetailN = 768;
+	static inline double DetailSize = 1536.0;
+	static inline int32 DetailN = 768;
 	/**
 	 * CoreHeight, when given, is the simulation's own smooth surface (wb::present::Terrain through
 	 * the bridge): exact under track and buildings, with tunnel cuts and the backdrop. The land
@@ -37,6 +40,11 @@ public:
 	void Build(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> InCoreHeight = nullptr);
 	/** After corner heights, water or flat flags changed inside a tile rectangle. */
 	void RebuildMasks();
+	/**
+	 * rail (building): after the flat flags of the tiles in [X0..X1] x [Y0..Y1] changed (track was laid or
+	 * lifted) and nothing else: only the flat weights round those tiles are worked out again.
+	 */
+	void UpdateFlat(int32 X0, int32 Y0, int32 X1, int32 Y1);
 
 	const FWbMapData& GetMap() const { return *Map; }
 	bool IsValid() const { return Map.IsValid(); }
@@ -64,10 +72,19 @@ public:
 
 private:
 	bool DetailSample(const TArray<float>& Raster, double X, double Y, float& Out) const;
+	float FlatAt(double X, double Y, float Shoulder) const;   // 1 on a flat tile, falling to 0 over Shoulder metres beside it
+	/**
+	 * rail (building): earthworks. On a tile with a formation the ground is the formation; beside it the
+	 * natural ground is kept between a bank falling away from the formation's edge and a cutting's side
+	 * rising from it (both at 1 in 1.5), so fill and cut appear as the plan priced them.
+	 */
+	double Earthworks(double X, double Y, double Natural) const;
+	void MarkFormations(int32 X0, int32 Y0, int32 X1, int32 Y1);
 
 	TSharedPtr<FWbMapData> Map;
 	TFunction<double(double, double)> CoreHeight;
 	TArray<float> ShoreSD;     // DetailN^2, metres, clamped
 	TArray<float> ShoreWaterZ; // DetailN^2, metres
 	TArray<float> FlatW;       // DetailN^2, 0..1
+	TArray<uint8> NearFormation;   // per tile: 1 when a tile within two tiles of it has a formation
 };

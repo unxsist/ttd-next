@@ -1,0 +1,906 @@
+#include "WbBuild.h"
+#include "WbCommon.h"
+#include "WbMeshBuild.h"
+#include "WbRailSim.h"
+#include "WbRailWorld.h"
+#include "WbTerrain.h"
+#include "WbTune.h"
+#include "Ui/WbUiSubsystem.h"
+
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+
+#include <algorithm>
+
+#include "wb/map.h"
+#include "wb/track.h"
+
+// The command and the plan in hand, in the core's own types.
+struct AWbBuild::FPlanData
+{
+	wb::Command Command;
+	wb::Plan Plan;
+	std::shared_ptr<const wb::Snapshot> Snapshot;   // the map the plan was made on
+	bool bRemove = false;
+};
+
+namespace
+{
+	const FLinearColor ColBuild(0.62f, 0.86f, 1.0f, 0.95f);
+	const FLinearColor ColBed(0.62f, 0.86f, 1.0f, 0.30f);
+	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
+	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
+	const FLinearColor ColBad(1.0f, 0.12f, 0.08f, 0.95f);
+	const FLinearColor ColFill(0.95f, 0.72f, 0.25f, 0.34f);
+	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
+	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
+	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
+	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
+	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
+
+	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
+
+	/** A node (half-tile units) as a place on the map, metres. */
+	FVector2D NodeXY(int32 Hx, int32 Hy) { return FVector2D(Hx * 4.0, Hy * 4.0); }
+
+	FString Money(int64 V)
+	{
+		// 12,340 with a minus sign in front when money comes back.
+		FString Digits = FString::Printf(TEXT("%lld"), FMath::Abs(V));
+		for (int32 i = Digits.Len() - 3; i > 0; i -= 3) { Digits.InsertAt(i, TEXT(",")); }
+		return (V < 0 ? TEXT("+") : TEXT("")) + Digits;
+	}
+
+	FString Sentence(const FWbRailSim& Sim, const wb::PlanProblem& P)
+	{
+		FString Text = UTF8_TO_TCHAR(Sim.ErrText(P.code));
+		if (Text.Len() > 0) { Text[0] = FChar::ToUpper(Text[0]); }
+		switch (P.code)
+		{
+		case wb::Err::GroundTooLow: Text += FString::Printf(TEXT(" (%d m below; a bank may be 3 m)"), P.n1); break;
+		case wb::Err::GroundTooHigh: Text += FString::Printf(TEXT(" (%d m above; a cutting may be 6 m)"), P.n1); break;
+		case wb::Err::BridgeTooHigh: Text += FString::Printf(TEXT(" (%d m here, %d m at most)"), P.n1, P.n2); break;
+		case wb::Err::BridgeNeedsStraight: Text += FString::Printf(TEXT(" (%d tile%s)"), P.n1, P.n1 == 1 ? TEXT("") : TEXT("s")); break;
+		case wb::Err::FormationDiffers: Text += FString::Printf(TEXT(" (level %d)"), P.n1); break;
+		default: break;
+		}
+		return Text;
+	}
+}
+
+AWbBuild::AWbBuild()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+AWbBuild* AWbBuild::Get(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) { return nullptr; }
+	for (TActorIterator<AWbBuild> It(World); It; ++It) { return *It; }
+	return nullptr;
+}
+
+void AWbBuild::Init(AWbRailWorld* InRail)
+{
+	Rail = InRail;
+	// One cube, a centimetre a side: every part of the ghost is that cube, stretched.
+	UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/Rail/M_WbGhost.M_WbGhost"));
+	if (!Base)
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: build: M_WbGhost not found (Tools/Editor/rail_materials.py makes it): the ghost shows the default material"));
+		Base = UMaterial::GetDefaultMaterial(MD_Surface);
+	}
+	GhostMaterial = UMaterialInstanceDynamic::Create(Base, this);
+	TArray<FWbMeshVertex> Vertices;
+	TArray<uint32> Indices;
+	for (int32 i = 0; i < 8; ++i)
+	{
+		FWbMeshVertex V;
+		V.Position = FVector3f((i & 1) ? 0.5f : -0.5f, (i & 2) ? 0.5f : -0.5f, (i & 4) ? 0.5f : -0.5f);
+		V.Normal = V.Position.GetSafeNormal();
+		V.UV = FVector2f((i & 1) ? 1.0f : 0.0f, (i & 2) ? 1.0f : 0.0f);
+		Vertices.Add(V);
+	}
+	static const uint32 Faces[36] = { 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5 };
+	Indices.Append(Faces, 36);
+	UStaticMesh* Cube = WbMesh::Build(this, Vertices, Indices, GhostMaterial, false, false);
+	Ghost = NewObject<UInstancedStaticMeshComponent>(this);
+	Ghost->SetMobility(EComponentMobility::Movable);
+	Ghost->SetStaticMesh(Cube);
+	Ghost->SetMaterial(0, GhostMaterial);
+	Ghost->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ghost->SetGenerateOverlapEvents(false);
+	Ghost->SetCanEverAffectNavigation(false);
+	Ghost->SetCastShadow(false);
+	Ghost->bAffectDistanceFieldLighting = false;
+	Ghost->bAffectDynamicIndirectLighting = false;
+	Ghost->NumCustomDataFloats = 4;
+	Ghost->SetTranslucentSortPriority(100);
+	Ghost->SetupAttachment(GetRootComponent());
+	Ghost->RegisterComponent();
+
+	if (Rail.IsValid()) { AddTickPrerequisiteActor(Rail.Get()); }
+	// The interface's build bar, when there is one, says which tool is in hand.
+	if (UWbUiSubsystem* Ui = GetWorld()->GetSubsystem<UWbUiSubsystem>())
+	{
+		Ui->OnToolChanged.AddUObject(this, &AWbBuild::OnUiTool);
+		bUiBound = true;
+		OnUiTool(Ui->GetTool(), Ui->GetToolOption());
+	}
+	State.PlatformTiles = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.platform_tiles"), 5.0f)), 1, 24);
+	FString ScriptPath;
+	if (FParse::Value(FCommandLine::Get(), TEXT("buildscript="), ScriptPath)) { LoadScript(ScriptPath); }
+}
+
+void AWbBuild::SetTool(EWbBuildTool Tool)
+{
+	if (State.Tool == Tool) { return; }
+	State.Tool = Tool;
+	State.bDragging = false;
+	ClearPlan();
+}
+
+void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
+{
+	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
+		: Tool == TEXT("remove") ? EWbBuildTool::Remove : EWbBuildTool::None);
+	// The track tool's options (the strip above the bar): bend first, bend last, and the same two keeping level.
+	if (Tool == TEXT("track"))
+	{
+		SetBendLate((Option & 1) != 0);
+		SetStayLevel(Option >= 2);
+	}
+}
+
+void AWbBuild::Cancel()
+{
+	if (State.bDragging)
+	{
+		State.bDragging = false;
+		ClearPlan();
+	}
+	else
+	{
+		SetTool(EWbBuildTool::None);
+	}
+}
+
+void AWbBuild::ClearPlan()
+{
+	Plan.Reset();
+	PlannedTo = FIntPoint(MIN_int32, 0);
+	State.bHasPlan = false;
+	State.bOk = false;
+	State.Items = 0;
+	State.Cost = State.CostTrack = State.CostEarth = State.CostBridge = State.CostTunnel = 0;
+	State.Problems.Reset();
+	State.bRouteCutShort = false;
+	for (int64& V : State.Info) { V = 0; }
+}
+
+// ---- The pointer -----------------------------------------------------------------------------
+
+bool AWbBuild::RayAt(const FVector2D& ScreenPos, FVector& OutOriginMap, FVector& OutDirMap) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	FVector Origin, Dir;
+	if (!PC || !PC->DeprojectScreenPositionToWorld(float(ScreenPos.X), float(ScreenPos.Y), Origin, Dir)) { return false; }
+	OutOriginMap = Wb::ToMap(Origin);
+	OutDirMap = FVector(Dir.X, -Dir.Y, Dir.Z).GetSafeNormal();
+	return true;
+}
+
+bool AWbBuild::HitLand(const FVector& Origin, const FVector& Dir, FVector& OutMap) const
+{
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	if (!Terrain || Dir.Z > -0.02) { return false; }
+	const FWbLand& Land = Terrain->GetLand();
+	// The land or the water, whichever the eye meets: a river is pointed at on its surface.
+	const auto Surface = [&Land](double X, double Y)
+	{
+		double Z = Land.Height(X, Y);
+		float SD = 0.0f, WZ = 0.0f;
+		if (Land.Shore(X, Y, SD, WZ) && SD < 0.0f) { Z = FMath::Max(Z, double(WZ)); }
+		return Z;
+	};
+	// March down the ray in steps that grow with the distance, then close in on the crossing.
+	double T0 = 0.0;
+	const double Far = FMath::Min((Origin.Z + 200.0) / -Dir.Z, 20000.0);
+	for (double T = 2.0; T < Far; T += FMath::Max(1.0, T * 0.01))
+	{
+		const FVector P = Origin + Dir * T;
+		if (P.Z <= Surface(P.X, P.Y))
+		{
+			double A = T0, B = T;
+			for (int32 i = 0; i < 16; ++i)
+			{
+				const double M = 0.5 * (A + B);
+				const FVector Q = Origin + Dir * M;
+				if (Q.Z <= Surface(Q.X, Q.Y)) { B = M; } else { A = M; }
+			}
+			OutMap = Origin + Dir * B;
+			return true;
+		}
+		T0 = T;
+	}
+	return false;
+}
+
+void AWbBuild::ScriptPointer(const FVector2D& MapPos, bool bInDown)
+{
+	bScripted = true;
+	ScriptMap = MapPos;
+	bScriptDown = bInDown;
+}
+
+// ---- Picking ---------------------------------------------------------------------------------
+
+bool AWbBuild::Pick(const FVector2D& ScreenPos, FWbPick& Out) const
+{
+	Out = FWbPick();
+	FVector Origin, Dir;
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	if (!Sim || !RayAt(ScreenPos, Origin, Dir)) { return false; }
+	FVector Land;
+	const bool bLand = HitLand(Origin, Dir, Land);
+	const double LandDist = bLand ? FVector::Dist(Origin, Land) : 1e12;
+	// A train in front of the land wins.
+	uint32 Train = 0;
+	int32 Vehicle = 0;
+	double TrainDist = 0.0;
+	if (Rail->PickTrain(Origin, Dir, Train, Vehicle, TrainDist) && TrainDist < LandDist + 3.0)
+	{
+		Out.Kind = EWbPickKind::Train;
+		Out.Id = Train;
+		Out.Vehicle = Vehicle;
+		Out.MapPos = Origin + Dir * TrainDist;
+		Out.TileX = FMath::FloorToInt32(Out.MapPos.X / 8.0);
+		Out.TileY = FMath::FloorToInt32(Out.MapPos.Y / 8.0);
+		return true;
+	}
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	if (!Snap || !Snap->map) { return false; }
+	const wb::Map& Map = Snap->map->map;
+	// A bridge deck is met in the air, before the land under it.
+	FVector At = Land;
+	bool bFound = bLand;
+	const double Far = FMath::Min(LandDist, 6000.0);
+	for (double T = 2.0; T < Far; T += 1.0)
+	{
+		const FVector P = Origin + Dir * T;
+		const int32 TX = FMath::FloorToInt32(P.X / 8.0), TY = FMath::FloorToInt32(P.Y / 8.0);
+		if (!Map.has_tile(TX, TY)) { continue; }
+		const wb::Tile& Tile = Map.tile(TX, TY);
+		if (Tile.bridge != wb::kAxisNone && P.Z <= double(Tile.bridge_level) + 0.6 && P.Z >= double(Tile.bridge_level) - 1.5)
+		{
+			At = P;
+			bFound = true;
+			break;
+		}
+	}
+	if (!bFound) { return false; }
+	const int32 TX = FMath::FloorToInt32(At.X / 8.0), TY = FMath::FloorToInt32(At.Y / 8.0);
+	if (!Map.has_tile(TX, TY)) { return false; }
+	const wb::Tile& Tile = Map.tile(TX, TY);
+	Out.TileX = TX;
+	Out.TileY = TY;
+	Out.MapPos = At;
+	if (Tile.depot != 0)
+	{
+		Out.Kind = EWbPickKind::Depot;
+		for (const wb::DepotView& D : Snap->map->depots) { if (D.x == TX && D.y == TY) { Out.Id = D.id; } }
+		return true;
+	}
+	if (Tile.station != 0 && (Tile.flags & (wb::kTilePlatformA | wb::kTilePlatformB)) != 0)
+	{
+		Out.Kind = EWbPickKind::Platform;
+		const wb::u32 Index = Map.tile_index(TX, TY);
+		for (const wb::StationView& S : Snap->map->stations)
+		{
+			if (std::binary_search(S.tiles.begin(), S.tiles.end(), Index)) { Out.Id = S.id; }
+		}
+		return true;
+	}
+	if (Tile.track != 0 || Tile.bridge != wb::kAxisNone)
+	{
+		Out.Kind = EWbPickKind::Track;
+		return true;
+	}
+	Out = FWbPick();
+	return false;
+}
+
+bool AWbBuild::PickAtPointer(FWbPick& Out) const
+{
+	if (!bHavePointer) { Out = FWbPick(); return false; }
+	return Pick(PointerScreen, Out);
+}
+
+// ---- Keys (until the build bar drives the tools) --------------------------------------------------
+
+void AWbBuild::ReadKeys()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC) { return; }
+	// With the interface on, its bar and its keys choose the tool and put it away; this actor only reads the options.
+	const UWbUiSubsystem* Ui = bUiBound ? GetWorld()->GetSubsystem<UWbUiSubsystem>() : nullptr;
+	FVector2D UiPx;
+	bool bUiLeft = false;
+	const bool bUiOn = Ui && Ui->GetWorldPointer(UiPx, bUiLeft);
+	if (FWbTune::Get().F(TEXT("build.keys"), 1.0f) > 0.5f)
+	{
+		const auto Toggle = [this](EWbBuildTool Tool) { SetTool(State.Tool == Tool ? EWbBuildTool::None : Tool); };
+		if (!bUiOn)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::T)) { Toggle(EWbBuildTool::Track); }
+			if (PC->WasInputKeyJustPressed(EKeys::Y)) { Toggle(EWbBuildTool::Remove); }
+			if (PC->WasInputKeyJustPressed(EKeys::N)) { Toggle(EWbBuildTool::Platform); }
+			if (PC->WasInputKeyJustPressed(EKeys::M)) { Toggle(EWbBuildTool::Depot); }
+		}
+		if (State.Tool != EWbBuildTool::None && !bUiOn)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); }
+			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetStayLevel(!State.bStayLevel); }
+			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
+			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
+		}
+	}
+	if (bUiOn) { return; }
+	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
+	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
+	const bool bRight = PC->IsInputKeyDown(EKeys::RightMouseButton);
+	float MX = 0.0f, MY = 0.0f;
+	const bool bMouse = PC->GetMousePosition(MX, MY);
+	if (bRight && !bRightWasDown) { RightDownAt = FVector2D(MX, MY); }
+	if (!bRight && bRightWasDown && bMouse && FVector2D::Distance(RightDownAt, FVector2D(MX, MY)) < 6.0 && State.Tool != EWbBuildTool::None) { Cancel(); }
+	bRightWasDown = bRight;
+}
+
+// ---- A scripted pointer (-buildscript=<file>) -------------------------------------------------
+//   <seconds> tool track|remove|platform|depot|none
+//   <seconds> drag <x0> <y0> <x1> <y1> <seconds it takes>     press at the first place (map metres), move, release
+//   <seconds> click <x> <y>
+//   <seconds> move <x> <y>                                      the pointer goes there, button up
+//   <seconds> key bend|level|longer|shorter|cancel
+
+void AWbBuild::LoadScript(const FString& Path)
+{
+	TArray<FString> Lines;
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		UE_LOG(LogWb, Warning, TEXT("LogWb: build: script %s not found"), *Path);
+		return;
+	}
+	for (FString Line : Lines)
+	{
+		int32 Hash = INDEX_NONE;
+		if (Line.FindChar(TEXT('#'), Hash)) { Line.LeftInline(Hash); }
+		TArray<FString> Tok;
+		Line.ParseIntoArrayWS(Tok);
+		if (Tok.Num() < 2) { continue; }
+		FScriptStep Step;
+		Step.At = FCString::Atod(*Tok[0]);
+		const auto Num = [&Tok](int32 i) { return Tok.IsValidIndex(i) ? FCString::Atod(*Tok[i]) : 0.0; };
+		if (Tok[1] == TEXT("tool")) { Step.Kind = 1; Step.Arg = Tok.IsValidIndex(2) ? Tok[2] : FString(); }
+		else if (Tok[1] == TEXT("drag")) { Step.Kind = 2; Step.A = FVector2D(Num(2), Num(3)); Step.B = FVector2D(Num(4), Num(5)); Step.Dur = FMath::Max(Num(6), 0.2); }
+		else if (Tok[1] == TEXT("click")) { Step.Kind = 3; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.0; }
+		else if (Tok[1] == TEXT("move")) { Step.Kind = 4; Step.A = Step.B = FVector2D(Num(2), Num(3)); Step.Dur = 0.3; }
+		else if (Tok[1] == TEXT("key")) { Step.Kind = 5; Step.Arg = Tok.IsValidIndex(2) ? Tok[2] : FString(); }
+		else { continue; }
+		Script.Add(Step);
+	}
+	Script.StableSort([](const FScriptStep& A, const FScriptStep& B) { return A.At < B.At; });
+	UE_LOG(LogWb, Display, TEXT("LogWb: build: script %s: %d steps"), *Path, Script.Num());
+}
+
+void AWbBuild::RunScript(double Seconds)
+{
+	if (Script.Num() == 0) { return; }
+	while (ScriptNext < Script.Num() && Script[ScriptNext].At <= Seconds)
+	{
+		const FScriptStep& Step = Script[ScriptNext];
+		if (Step.Kind == 1)
+		{
+			SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
+				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : EWbBuildTool::None);
+		}
+		else if (Step.Kind == 5)
+		{
+			if (Step.Arg == TEXT("bend")) { SetBendLate(!State.bBendLate); }
+			else if (Step.Arg == TEXT("level")) { SetStayLevel(!State.bStayLevel); }
+			else if (Step.Arg == TEXT("longer")) { SetPlatformTiles(State.PlatformTiles + 1); }
+			else if (Step.Arg == TEXT("shorter")) { SetPlatformTiles(State.PlatformTiles - 1); }
+			else if (Step.Arg == TEXT("cancel")) { Cancel(); }
+		}
+		else
+		{
+			ScriptActive = ScriptNext;
+		}
+		++ScriptNext;
+	}
+	if (!Script.IsValidIndex(ScriptActive)) { return; }
+	// A press lasts: a moment on the spot, the button goes down, the move, a moment more, the button comes up.
+	const FScriptStep& Step = Script[ScriptActive];
+	const double Lead = 0.35, Tail = 0.45;
+	const double T = Seconds - Step.At;
+	if (Step.Kind == 4)
+	{
+		ScriptPointer(Step.A, false);
+		return;
+	}
+	const double U = FMath::Clamp((T - Lead) / FMath::Max(Step.Dur, 1e-3), 0.0, 1.0);
+	const double Ease = U * U * (3.0 - 2.0 * U);
+	const bool bPressed = T >= Lead && T < Lead + Step.Dur + Tail;
+	ScriptPointer(FMath::Lerp(Step.A, Step.B, Ease), bPressed);
+}
+
+// ---- Every frame ------------------------------------------------------------------------------
+
+void AWbBuild::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	if (!PC || !Sim) { return; }
+	if (!PC->GetHUD()) { PC->ClientSetHUD(AWbBuildHud::StaticClass()); }   // the labels' canvas (there is no controller yet when the railway is built)
+	ReadKeys();
+	RunScript(Rail->GetSimSeconds());
+
+	// Where the pointer is on the screen and whether its button is down.
+	bWasDown = bDown;
+	if (bScripted)
+	{
+		const AWbTerrain* Terrain = AWbTerrain::Get(this);
+		const double Z = Terrain ? Terrain->HeightAt(ScriptMap.X, ScriptMap.Y) : 0.0;
+		FVector2D Screen;
+		bHavePointer = PC->ProjectWorldLocationToScreen(Wb::ToUE(ScriptMap.X, ScriptMap.Y, Z), Screen);
+		PointerScreen = Screen;
+		bDown = bScriptDown && bHavePointer;
+	}
+	else
+	{
+		// The interface's input, when it is on: it has the real mouse and its scripts' pointer alike, and knows which
+		// presses began on one of its panes. Otherwise the player controller's mouse.
+		UWbUiSubsystem* Ui = bUiBound ? GetWorld()->GetSubsystem<UWbUiSubsystem>() : nullptr;
+		FVector2D UiPx;
+		bool bUiLeft = false;
+		if (Ui && Ui->GetWorldPointer(UiPx, bUiLeft))
+		{
+			const bool bOver = Ui->IsPointerOverUi() && !State.bDragging;
+			PointerScreen = UiPx;
+			bHavePointer = !bOver;
+			bDown = bUiLeft;
+			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.Cost : 0);
+		}
+		else
+		{
+			float MX = 0.0f, MY = 0.0f;
+			const bool bMouse = PC->GetMousePosition(MX, MY);
+			// A drag that left the window or went over a panel keeps its last place; a press only counts on the world.
+			if (bMouse && (!bPointerBlocked || State.bDragging)) { PointerScreen = FVector2D(MX, MY); }
+			bHavePointer = bMouse && (!bPointerBlocked || State.bDragging);
+			const bool bLeft = PC->IsInputKeyDown(EKeys::LeftMouseButton);
+			bDown = bLeft && (State.bDragging || (bHavePointer && !bPointerBlocked));
+		}
+	}
+	State.bPointerOnLand = false;
+	FVector Origin, Dir, Land;
+	if (bHavePointer && RayAt(PointerScreen, Origin, Dir) && HitLand(Origin, Dir, Land))
+	{
+		State.bPointerOnLand = true;
+		State.PointerMap = Land;
+	}
+
+	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
+	if (State.Tool == EWbBuildTool::None)
+	{
+		State.Hint.Reset();
+		if (ShownBoxes > 0) { Boxes.Reset(); FlushGhost(); }
+		return;
+	}
+	if (HoldGhost > 0.0)
+	{
+		// A plan was just handed in: its ghost stays until the track itself appears (or a third of a second).
+		HoldGhost -= DeltaTime;
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		if (HoldGhost > 0.0 && Snap && Snap->map && Snap->map->track_revision == PlannedRevision && !bPressed) { return; }
+		HoldGhost = 0.0;
+		ClearPlan();
+	}
+	UpdatePlan(bPressed, bReleased);
+}
+
+void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
+{
+	FWbRailSim* Sim = Rail->GetRailSim();
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	if (!Snap || !Snap->map) { return; }
+	const wb::Map& Map = Snap->map->map;
+	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove;
+	if (!State.bPointerOnLand && !State.bDragging)
+	{
+		if (State.bHasPlan || ShownBoxes > 0) { ClearPlan(); Boxes.Reset(); FlushGhost(); }
+		State.Hint = TEXT("Point at the land");
+		return;
+	}
+	const wb::tool::Node Node = Sim->NearestNode(FMath::RoundToInt32(State.PointerMap.X * 1000.0), FMath::RoundToInt32(State.PointerMap.Y * 1000.0));
+	const FIntPoint Tile(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+
+	if (bPressed && State.bPointerOnLand)
+	{
+		State.bDragging = State.Tool != EWbBuildTool::Depot;
+		StartNode = FIntPoint(Node.hx, Node.hy);
+		StartTile = Tile;
+		PlannedTo = FIntPoint(MIN_int32, 0);
+	}
+	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
+	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : Tile;
+	if (State.Tool == EWbBuildTool::Depot)
+	{
+		// The depot's track leaves by the edge of the tile nearest the pointer.
+		const double U = State.PointerMap.X / 8.0 - Tile.X, V = State.PointerMap.Y / 8.0 - Tile.Y;
+		const double D[4] = { V, 1.0 - U, 1.0 - V, U };   // south, east, north, west
+		int32 Edge = 0;
+		for (int32 e = 1; e < 4; ++e) { if (D[e] < D[Edge]) { Edge = e; } }
+		Key = FIntPoint(Tile.X * 4 + Edge, Tile.Y);
+	}
+	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Snap->map->track_revision;
+	if (bChanged)
+	{
+		bDirty = false;
+		PlannedTo = Key;
+		PlannedRevision = Snap->map->track_revision;
+		ClearPlan();
+		PlannedTo = Key;
+		TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
+		Data->Snapshot = Snap;
+		bool bHave = false;
+		if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
+		{
+			wb::tool::DragOptions Options;
+			Options.bend_late = State.bBendLate;
+			Options.profile = State.bStayLevel ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
+			wb::tool::Node From, Reached = Node;
+			From.hx = StartNode.X;
+			From.hy = StartNode.Y;
+			Data->bRemove = State.Tool == EWbBuildTool::Remove;
+			Data->Command = Data->bRemove ? Sim->DragRemove(Map, From, Node, Options) : Sim->DragTrack(Map, From, Node, Options, &Reached);
+			State.bRouteCutShort = !Data->bRemove && (Reached.hx != Node.hx || Reached.hy != Node.hy);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Platform)
+		{
+			// Dragged: from the tile the button went down on, along the longer way. Not dragged: the usual length,
+			// along the track that is there (east-west on open land), with the pointer's tile in its middle.
+			int32 X = Tile.X, Y = Tile.Y, Length = State.PlatformTiles;
+			wb::Axis Axis = wb::kAxisEW;
+			if (State.bDragging && Tile != StartTile)
+			{
+				const bool bEW = FMath::Abs(Tile.X - StartTile.X) >= FMath::Abs(Tile.Y - StartTile.Y);
+				Axis = bEW ? wb::kAxisEW : wb::kAxisNS;
+				Length = (bEW ? FMath::Abs(Tile.X - StartTile.X) : FMath::Abs(Tile.Y - StartTile.Y)) + 1;
+				X = bEW ? FMath::Min(Tile.X, StartTile.X) : StartTile.X;
+				Y = bEW ? StartTile.Y : FMath::Min(Tile.Y, StartTile.Y);
+			}
+			else
+			{
+				if (Map.has_tile(Tile.X, Tile.Y) && (Map.tile(Tile.X, Tile.Y).track & wb::piece_bit(wb::kPieceNS)) != 0) { Axis = wb::kAxisNS; }
+				if (State.bBendLate) { Axis = Axis == wb::kAxisNS ? wb::kAxisEW : wb::kAxisNS; }   // B turns it a quarter
+				(Axis == wb::kAxisEW ? X : Y) -= (Length - 1) / 2;
+			}
+			Data->Command = Sim->Platform(Map, X, Y, Axis, FMath::Clamp(Length, 1, 24));
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Depot)
+		{
+			Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, wb::Edge(Key.X - Tile.X * 4));
+			bHave = true;
+		}
+		if (bHave)
+		{
+			Data->Plan = Sim->Plan(Data->Command);
+			Plan = Data;
+			const wb::Plan& P = Data->Plan;
+			State.bHasPlan = true;
+			State.bOk = P.ok() && !P.items.empty();
+			State.Items = 0;
+			for (const wb::PlanItem& Item : P.items) { State.Items += Item.action != wb::PlanAction::Keep ? 1 : 0; }
+			State.Cost = P.cost;
+			State.CostTrack = P.cost_track;
+			State.CostEarth = P.cost_earth;
+			State.CostBridge = P.cost_bridge;
+			State.CostTunnel = P.cost_tunnel;
+			State.Available = P.available;
+			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
+			const AWbTerrain* Terrain = AWbTerrain::Get(this);
+			for (const wb::PlanProblem& Problem : P.problems)
+			{
+				FWbBuildProblem Out;
+				Out.Text = Sentence(*Sim, Problem);
+				Out.TileX = Problem.x;
+				Out.TileY = Problem.y;
+				Out.MapPos = State.PointerMap;
+				if (Problem.x >= 0 && Problem.y >= 0)
+				{
+					const double CX = Problem.x * 8.0 + 4.0, CY = Problem.y * 8.0 + 4.0;
+					Out.MapPos = FVector(CX, CY, Terrain ? Terrain->HeightAt(CX, CY) : 0.0);
+				}
+				// The same sentence on many tiles is said once per run of them (the first), not on every tile.
+				bool bSaid = false;
+				for (const FWbBuildProblem& Before : State.Problems) { if (Before.Text == Out.Text && FVector::Dist2D(Before.MapPos, Out.MapPos) < 60.0) { bSaid = true; break; } }
+				if (!bSaid) { State.Problems.Add(MoveTemp(Out)); }
+			}
+		}
+		BuildGhost();
+	}
+
+	// What the pointer does now, in a line.
+	switch (State.Tool)
+	{
+	case EWbBuildTool::Track: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build") : TEXT("Cannot be built like this")) : TEXT("Drag to where the track should go")) : TEXT("Press where the track starts and drag"); break;
+	case EWbBuildTool::Remove: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on the track and drag along it"); break;
+	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
+	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
+	default: State.Hint.Reset(); break;
+	}
+
+	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
+	const bool bSubmit = (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && bReleased && State.bDragging);
+	if (bReleased) { State.bDragging = false; }
+	if (bSubmit)
+	{
+		if (Plan.IsValid() && State.bOk)
+		{
+			Sim->Submit(Plan->Command);
+			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
+				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built") : TEXT("depot built"),
+				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
+			HoldGhost = 0.35;
+			PlannedRevision = Snap->map->track_revision;
+		}
+		else
+		{
+			for (const FWbBuildProblem& Problem : State.Problems) { UE_LOG(LogWb, Display, TEXT("LogWb: build: not built: %s at tile (%d, %d)"), *Problem.Text, Problem.TileX, Problem.TileY); }
+			ClearPlan();
+			Boxes.Reset();
+			FlushGhost();
+		}
+	}
+}
+
+// ---- The ghost -------------------------------------------------------------------------------
+
+void AWbBuild::Box(const FVector& A, const FVector& B, double Width, double Thick, const FLinearColor& Color)
+{
+	// A box from A to B (map metres): Width across (level), Thick the third way. An upright one (A below B) is a pillar
+	// Width by Thick in plan.
+	const FVector UA = Wb::ToUE(A), UB = Wb::ToUE(B);
+	const FVector Along = UB - UA;
+	const double Length = Along.Size();
+	if (Length < 0.5) { return; }
+	const FVector X = Along / Length;
+	FVector Y = FVector::CrossProduct(FVector::UpVector, X);
+	if (Y.SizeSquared() < 1e-6) { Y = FVector(0, 1, 0); }
+	Y.Normalize();
+	const FMatrix Rot = FRotationMatrix::MakeFromXY(X, Y);
+	FGhostBox G;
+	G.Xf = FTransform(Rot.ToQuat(), (UA + UB) * 0.5, FVector(Length, Width * 100.0, Thick * 100.0));
+	G.Color = Color;
+	Boxes.Add(G);
+}
+
+void AWbBuild::FlushGhost()
+{
+	if (!Ghost) { return; }
+	Ghost->ClearInstances();
+	ShownBoxes = Boxes.Num();
+	if (Boxes.Num() == 0) { return; }
+	TArray<FTransform> Xf;
+	Xf.Reserve(Boxes.Num());
+	for (const FGhostBox& G : Boxes) { Xf.Add(G.Xf); }
+	Ghost->AddInstances(Xf, false, true);
+	for (int32 i = 0; i < Boxes.Num(); ++i)
+	{
+		const float Data[4] = { Boxes[i].Color.R, Boxes[i].Color.G, Boxes[i].Color.B, Boxes[i].Color.A };
+		Ghost->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Boxes.Num());
+	}
+}
+
+void AWbBuild::BuildGhost()
+{
+	Boxes.Reset();
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
+	const bool bTrackTool = State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Remove;
+	// From far off a rail of true width is a hair: the ghost's rails and bed are drawn as wide as the view needs.
+	double RailW = 0.11, BedW = 2.8;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager && State.bPointerOnLand)
+	{
+		const double Dist = FVector::Dist(Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation()), State.PointerMap);
+		const double PerPx = 2.0 * Dist * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle() * 0.5)) / 2560.0;   // metres a pixel of a 2560 wide view
+		RailW = FMath::Clamp(PerPx * 2.2, 0.11, 0.55);
+		BedW = FMath::Max(2.8, RailW * 7.0);
+	}
+	// Where a drag starts (or would start): a mark on the node.
+	if (bTrackTool && State.bPointerOnLand)
+	{
+		const FIntPoint N = State.bDragging ? StartNode : PlannedTo;
+		if (N.X != MIN_int32)
+		{
+			const FVector2D P = NodeXY(N.X, N.Y);
+			const double Z = GroundAt(P.X, P.Y) + 0.25;
+			Box(FVector(P.X - 0.9, P.Y, Z), FVector(P.X + 0.9, P.Y, Z), 1.8, 0.12, ColMarker);
+		}
+	}
+	if (!Plan.IsValid())
+	{
+		FlushGhost();
+		return;
+	}
+	const wb::Plan& P = Plan->Plan;
+	// Tiles of the plan that get a formation: earthworks are drawn round the lot, not between its tiles.
+	TSet<FIntPoint> Formed;
+	for (const wb::PlanItem& Item : P.items) { if (Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
+	const wb::Map& Map = Plan->Snapshot->map->map;
+	TSet<FIntPoint> PadDone;
+	for (const wb::PlanItem& Item : P.items)
+	{
+		const double X0 = Item.x * 8.0, Y0 = Item.y * 8.0;
+		const bool bRemove = Item.action == wb::PlanAction::Remove;
+		const bool bKeep = Item.action == wb::PlanAction::Keep;
+		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : ColBuild;
+		if ((Item.what == wb::PlanWhat::Track || Item.what == wb::PlanWhat::Platform) && Item.piece < wb::kPieceCount)
+		{
+			const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
+			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EA) : Item.level;
+			const double ZB = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EB) : Item.level;
+			const FVector A(X0 + wb::kEdgeHx[EA] * 4.0, Y0 + wb::kEdgeHy[EA] * 4.0, ZA), B(X0 + wb::kEdgeHx[EB] * 4.0, Y0 + wb::kEdgeHy[EB] * 4.0, ZB);
+			const FVector Dir = (B - A).GetSafeNormal();
+			const FVector Side(Dir.Y, -Dir.X, 0.0);
+			const FVector Up(0, 0, 1);
+			if (Item.layer == wb::kLayerBridge && !bRemove && !bKeep)
+			{
+				// A deck, and under every other tile a pier down to the land or the water.
+				Box(A - Up * 0.2, B - Up * 0.2, 4.6, 0.4, Item.bad ? Faded(ColBad, 0.5f) : ColBridge);
+				if (((Item.x + Item.y) & 1) == 0)
+				{
+					const FVector Mid = (A + B) * 0.5;
+					double Foot = GroundAt(Mid.X, Mid.Y);
+					if (Map.has_tile(Item.x, Item.y) && Map.tile(Item.x, Item.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(Item.x, Item.y).water_level)); }
+					const bool bEW = Item.piece == wb::kPieceEW;   // the pier stands across the track
+					if (Mid.Z - 0.4 - Foot > 1.0) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 0.4), bEW ? 3.6 : 1.4, bEW ? 1.4 : 3.6, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
+				}
+			}
+			else if (!bKeep)
+			{
+				Box(A + Up * 0.15, B + Up * 0.15, BedW, 0.06, Faded(Line, 0.30f));
+			}
+			const double Half = FMath::Max(0.7175, RailW * 1.6);
+			Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, Line);
+			Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, Line);
+		}
+		if (Item.what == wb::PlanWhat::Platform)
+		{
+			// A platform tile is its track (drawn above) and a slab either side of it (the core builds both sides).
+			const bool bNS = Item.piece == wb::kPieceNS;
+			const double Z = Item.level + 0.5;
+			for (int32 S = -1; S <= 1; S += 2)
+			{
+				const FVector A = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0, Z) : FVector(X0, Y0 + 4.0 + S * 2.9, Z);
+				const FVector B = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0 + 8.0, Z) : FVector(X0 + 8.0, Y0 + 4.0 + S * 2.9, Z);
+				Box(A, B, 2.2, 1.0, Item.bad ? Faded(ColBad, 0.55f) : bRemove ? Faded(ColRemove, 0.55f) : ColPlatform);
+			}
+		}
+		else if (Item.what == wb::PlanWhat::Depot)
+		{
+			// The shed, as a block over its tile.
+			const double Z = Item.level;
+			Box(FVector(X0 + 0.6, Y0 + 4.0, Z + 2.6), FVector(X0 + 7.4, Y0 + 4.0, Z + 2.6), 6.8, 5.2, Item.bad ? Faded(ColBad, 0.45f) : Faded(ColPlatform, 0.40f));
+		}
+		// Earthworks of a surface item: the formation's top where it is not the ground, and a skirt down or up to
+		// the ground along every edge of the tile that is not shared with another tile of the plan.
+		if (Item.layer != wb::kLayerSurface || bRemove || bKeep || PadDone.Contains(FIntPoint(Item.x, Item.y))) { continue; }
+		if (Item.d[0] == 0 && Item.d[1] == 0 && Item.d[2] == 0 && Item.d[3] == 0) { continue; }
+		PadDone.Add(FIntPoint(Item.x, Item.y));
+		const int32 Sum = Item.d[0] + Item.d[1] + Item.d[2] + Item.d[3];
+		const FLinearColor Earth = Item.bad ? Faded(ColBad, 0.35f) : Sum >= 0 ? ColFill : ColCut;
+		double F[4];   // the formation at the south-west, south-east, north-east and north-west corner
+		for (int32 c = 0; c < 4; ++c) { F[c] = wb::formation_corner_level(Item.formation, Item.level, c); }
+		static const double CX[4] = { 0.0, 8.0, 8.0, 0.0 }, CY[4] = { 0.0, 0.0, 8.0, 8.0 };
+		// The top, eight metres wide: along the way it rises, when it does.
+		if (Item.formation == wb::kFormRiseN || Item.formation == wb::kFormRiseS)
+		{
+			Box(FVector(X0 + 4.0, Y0, 0.5 * (F[0] + F[1])), FVector(X0 + 4.0, Y0 + 8.0, 0.5 * (F[2] + F[3])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
+		}
+		else
+		{
+			Box(FVector(X0, Y0 + 4.0, 0.5 * (F[0] + F[3])), FVector(X0 + 8.0, Y0 + 4.0, 0.5 * (F[1] + F[2])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
+		}
+		static const int32 EdgeDX[4] = { 0, 1, 0, -1 }, EdgeDY[4] = { -1, 0, 1, 0 };   // south, east, north, west
+		for (int32 e = 0; e < 4; ++e)
+		{
+			if (Formed.Contains(FIntPoint(Item.x + EdgeDX[e], Item.y + EdgeDY[e]))) { continue; }
+			const int32 C0 = e, C1 = (e + 1) & 3;   // the edge's two corners, going round
+			if (Item.d[C0] == 0 && Item.d[C1] == 0) { continue; }
+			const double G0 = F[C0] - Item.d[C0], G1 = F[C1] - Item.d[C1];
+			const FVector A(X0 + CX[C0], Y0 + CY[C0], 0.5 * (F[C0] + G0)), B(X0 + CX[C1], Y0 + CY[C1], 0.5 * (F[C1] + G1));
+			const double Height = 0.5 * (FMath::Abs(double(Item.d[C0])) + FMath::Abs(double(Item.d[C1])));
+			Box(A, B, 0.08, FMath::Max(Height, 0.15), Earth);
+		}
+	}
+	FlushGhost();
+}
+
+// ---- The labels (until the interface draws them) --------------------------------------------------
+
+void AWbBuildHud::DrawHUD()
+{
+	Super::DrawHUD();
+	const AWbBuild* Build = AWbBuild::Get(this);
+	if (!Build || !Canvas || !GEngine) { return; }
+	const FWbBuildState& S = Build->GetState();
+	FVector2D Pointer;
+	const bool bPointer = Build->GetPointerScreen(Pointer);
+	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
+	UFont* Font = GEngine->GetMediumFont();
+	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
+	if ((Build->IsScripted() || FApp::IsBenchmarking()) && bPointer)   // a recording has no cursor of its own
+	{
+		const float R = 9.0f * Scale;
+		const FLinearColor Ring(1.0f, 1.0f, 1.0f, 0.95f);
+		for (int32 i = 0; i < 24; ++i)
+		{
+			const float A0 = i * (2.0f * PI / 24.0f), A1 = (i + 1) * (2.0f * PI / 24.0f);
+			DrawLine(Pointer.X + R * FMath::Cos(A0), Pointer.Y + R * FMath::Sin(A0), Pointer.X + R * FMath::Cos(A1), Pointer.Y + R * FMath::Sin(A1), Ring, 2.0f * Scale);
+		}
+		if (Build->IsButtonDown()) { DrawRect(Ring, Pointer.X - 3.0f * Scale, Pointer.Y - 3.0f * Scale, 6.0f * Scale, 6.0f * Scale); }
+	}
+	if (!Build->bDrawLabels || S.Tool == EWbBuildTool::None) { return; }
+	const auto Label = [&](const FString& Text, float X, float Y, const FLinearColor& Color)
+	{
+		float W = 0.0f, H = 0.0f;
+		GetTextSize(Text, W, H, Font, Scale);
+		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * Scale, Y - 3.0f * Scale, W + 12.0f * Scale, H + 6.0f * Scale);
+		DrawText(Text, Color, X, Y, Font, Scale);
+		return H + 8.0f * Scale;
+	};
+	const FLinearColor White(0.95f, 0.96f, 0.98f), Dim(0.68f, 0.72f, 0.78f), Red(1.0f, 0.42f, 0.36f), Green(0.55f, 0.92f, 0.62f);
+	// The problems, each at its place.
+	for (const FWbBuildProblem& Problem : S.Problems)
+	{
+		const FVector Screen = Project(Wb::ToUE(Problem.MapPos.X, Problem.MapPos.Y, Problem.MapPos.Z + 3.0), false);
+		if (Screen.Z <= 0.0) { continue; }
+		Label(Problem.Text, float(Screen.X) + 10.0f * Scale, float(Screen.Y) - 10.0f * Scale, Red);
+	}
+	if (!bPointer) { return; }
+	// Next to the pointer: the price, its split, what a platform would serve, and the hint.
+	float X = float(Pointer.X) + 22.0f * Scale, Y = float(Pointer.Y) + 18.0f * Scale;
+	if (S.bHasPlan && S.Items > 0)
+	{
+		const bool bShort = S.Cost > S.Available;
+		Y += Label(S.Cost < 0 ? FString::Printf(TEXT("%s back"), *Money(S.Cost)) : Money(S.Cost), X, Y, !S.bOk || bShort ? Red : S.Cost < 0 ? Green : White);
+		FString Split;
+		const auto Part = [&Split](const TCHAR* Name, int64 V) { if (V != 0) { Split += (Split.IsEmpty() ? TEXT("") : TEXT("   ")) + FString::Printf(TEXT("%s %s"), Name, *Money(V)); } };
+		Part(TEXT("track"), S.CostTrack);
+		Part(TEXT("earthworks"), S.CostEarth);
+		Part(TEXT("bridge"), S.CostBridge);
+		Part(TEXT("tunnel"), S.CostTunnel);
+		if (!Split.IsEmpty() && (S.CostEarth != 0 || S.CostBridge != 0 || S.CostTunnel != 0)) { Y += Label(Split, X, Y, Dim); }
+		if (S.Tool == EWbBuildTool::Platform && S.bOk) { Y += Label(FString::Printf(TEXT("%lld houses, %lld people in reach"), S.Info[0], S.Info[1]), X, Y, Dim); }
+		if (S.Tool == EWbBuildTool::Track && S.bRouteCutShort) { Y += Label(TEXT("The route ends where it can"), X, Y, Dim); }
+	}
+	if (!S.Hint.IsEmpty()) { Label(S.Hint, X, Y, Dim); }
+}

@@ -74,6 +74,12 @@ struct FWbSimBridge::FImpl
 	}
 };
 
+bool WbReadContentFile(void* User, const char* Name, std::string& Out)
+{
+	const FString* Dir = static_cast<const FString*>(User);
+	return Dir != nullptr && ReadUtf8(*Dir / UTF8_TO_TCHAR(Name), Out);
+}
+
 FWbSimBridge::FWbSimBridge() : Impl(MakeUnique<FImpl>()) {}
 
 FWbSimBridge::~FWbSimBridge()
@@ -88,33 +94,21 @@ bool FWbSimBridge::IsLoaded() const
 
 bool FWbSimBridge::Load(const FString& ContentDir, const FString& MapName, FString& OutError)
 {
-	std::string Objects, Vehicles, MapText, Err;
-	if (!ReadUtf8(ContentDir / TEXT("objects.wbreg"), Objects) || !ReadUtf8(ContentDir / TEXT("vehicles.wbveh"), Vehicles))
-	{
-		OutError = FString::Printf(TEXT("content not found in %s"), *ContentDir);
-		return false;
-	}
+	std::string MapText, Err;
 	const FString MapPath = ContentDir / TEXT("maps") / (MapName + TEXT(".wbmap"));
 	if (!ReadUtf8(MapPath, MapText))
 	{
 		OutError = FString::Printf(TEXT("map not found: %s"), *MapPath);
 		return false;
 	}
-	std::shared_ptr<wb::Content> Content = std::make_shared<wb::Content>();
-	// Cargo before the vehicles (a vehicle's capacity names a cargo); both files are optional, as in wb::load_content_dir.
-	std::string Cargo, Bridges;
-	if ((ReadUtf8(ContentDir / TEXT("cargo.wbdata"), Cargo) && !wb::load_cargo_text(Cargo, *Content, &Err))
-		|| (ReadUtf8(ContentDir / TEXT("bridges.wbdata"), Bridges) && !wb::load_bridges_text(Bridges, *Content, &Err)))
+	// The core says which content files there are and reads them in its order (wb::load_content).
+	FString Dir = ContentDir;
+	const wb::ContentPtr Content = wb::load_content(&WbReadContentFile, &Dir, &Err);
+	if (!Content)
 	{
-		OutError = FString::Printf(TEXT("content: %s"), UTF8_TO_TCHAR(Err.c_str()));
+		OutError = FString::Printf(TEXT("content in %s: %s"), *ContentDir, UTF8_TO_TCHAR(Err.c_str()));
 		return false;
 	}
-	if (!wb::load_objects_text(Objects, *Content, &Err) || !wb::load_vehicles_text(Vehicles, *Content, &Err))
-	{
-		OutError = FString::Printf(TEXT("content: %s"), UTF8_TO_TCHAR(Err.c_str()));
-		return false;
-	}
-	wb::finish_content(*Content);
 	Impl->Content = Content;
 	Impl->Sim = MakeUnique<wb::Sim>(Impl->Content);
 	if (!Impl->Sim->load_map(MapText, &Err))
@@ -126,6 +120,58 @@ bool FWbSimBridge::Load(const FString& ContentDir, const FString& MapName, FStri
 	Impl->Refresh();
 	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation loaded %s: %d object types, %d vehicle types, state hash %016llx"),
 		*MapPath, int32(Content->objects.size()), int32(Content->vehicles.size()), Impl->Sim->state_hash());
+	return true;
+}
+
+FString FWbSimBridge::SaveDir() { return FPaths::ProjectSavedDir() / TEXT("Games"); }
+
+bool FWbSimBridge::LoadSaved(const FString& ContentDir, const FString& SaveFile, FString& OutError)
+{
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *Path))
+	{
+		OutError = FString::Printf(TEXT("saved game not found: %s"), *Path);
+		return false;
+	}
+	std::string Err;
+	FString Dir = ContentDir;
+	const wb::ContentPtr Content = wb::load_content(&WbReadContentFile, &Dir, &Err);
+	if (!Content)
+	{
+		OutError = FString::Printf(TEXT("content in %s: %s"), *ContentDir, UTF8_TO_TCHAR(Err.c_str()));
+		return false;
+	}
+	Impl->Content = Content;
+	Impl->Sim = MakeUnique<wb::Sim>(Impl->Content);
+	if (!Impl->Sim->load_state(Bytes.GetData(), size_t(Bytes.Num()), &Err))
+	{
+		OutError = FString::Printf(TEXT("%s: %s"), *Path, UTF8_TO_TCHAR(Err.c_str()));
+		Impl->Sim.Reset();
+		return false;
+	}
+	bFromSave = true;
+	Impl->Refresh();
+	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation loaded the saved game %s: tick %u, state hash %016llx"), *Path, Impl->Sim->tick(), Impl->Sim->state_hash());
+	return true;
+}
+
+bool FWbSimBridge::Save(const FString& SaveFile, FString& OutError) const
+{
+	if (!Impl->Sim) { OutError = TEXT("no simulation"); return false; }
+	FString Path = SaveFile;
+	if (FPaths::GetPath(Path).IsEmpty()) { Path = SaveDir() / Path; }
+	if (FPaths::GetExtension(Path).IsEmpty()) { Path += TEXT(".wbsave"); }
+	std::vector<wb::u8> Bytes;
+	Impl->Sim->save_state(Bytes);
+	if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *Path))
+	{
+		OutError = FString::Printf(TEXT("could not write %s"), *Path);
+		return false;
+	}
+	UE_LOG(LogWbSim, Display, TEXT("LogWb: simulation saved to %s: %d bytes, tick %u, state hash %016llx"), *Path, int32(Bytes.size()), Impl->Sim->tick(), Impl->Sim->state_hash());
 	return true;
 }
 
@@ -147,6 +193,8 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 	M.GroundVar.SetNumUninitialized(M.W * M.H);
 	M.WaterLevel.SetNumUninitialized(M.W * M.H);
 	M.Flat.SetNumUninitialized(M.W * M.H);
+	M.Formation.SetNumUninitialized(M.W * M.H);
+	M.FormationLevel.SetNumUninitialized(M.W * M.H);
 	for (int32 Y = 0; Y < M.H; ++Y)
 	{
 		for (int32 X = 0; X < M.W; ++X)
@@ -157,9 +205,11 @@ TSharedRef<FWbMapData> FWbSimBridge::MakeMapData()
 			M.GroundVar[I] = T.ground_var;
 			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
 			M.WaterLevel[I] = bWater ? int8(T.water_level) : FWbMapData::NoWater;
-			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0
+			const bool bBuilt = T.track != 0 || (T.flags & wb::kTileBlocked) != 0 || T.station != 0 || T.depot != 0 || T.formation != wb::kFormNone
 				|| T.ground == uint8(wb::Ground::RoadCobble) || T.ground == uint8(wb::Ground::Paving) || T.ground == uint8(wb::Ground::Gravel);
 			M.Flat[I] = bBuilt ? 1 : 0;
+			M.Formation[I] = T.formation;
+			M.FormationLevel[I] = T.formation_level;
 		}
 	}
 	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
@@ -255,6 +305,28 @@ bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)
 	Impl->SeenTrack = Track;
 	Impl->bSeenAny = true;
 	return bOutLand || bOutTrack;
+}
+
+bool FWbSimBridge::LandMatches(const FWbMapData& Drawn)
+{
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	const wb::Map& Map = Snap->map->map;
+	if (Drawn.W != Map.width() || Drawn.H != Map.height()) { return false; }
+	for (int32 Y = 0; Y <= Drawn.H; ++Y)
+	{
+		for (int32 X = 0; X <= Drawn.W; ++X) { if (Drawn.Corner[Y * (Drawn.W + 1) + X] != int8(Map.corner(X, Y))) { return false; } }
+	}
+	for (int32 Y = 0; Y < Drawn.H; ++Y)
+	{
+		for (int32 X = 0; X < Drawn.W; ++X)
+		{
+			const wb::Tile& T = Map.tile(X, Y);
+			const int32 I = Y * Drawn.W + X;
+			const bool bWater = T.ground == uint8(wb::Ground::Water) && T.water_level != wb::kNoWater;
+			if (Drawn.Ground[I] != T.ground || Drawn.GroundVar[I] != T.ground_var || Drawn.WaterLevel[I] != (bWater ? int8(T.water_level) : FWbMapData::NoWater)) { return false; }
+		}
+	}
+	return true;
 }
 
 void FWbSimBridge::Start()

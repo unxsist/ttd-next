@@ -7,6 +7,14 @@
 class FWbRailSim;
 class FWbUiSimHost;
 
+#include <string>
+/**
+ * Reads one of the game's content files for wb::load_content (the core knows which files there are and
+ * in which order; the game only says how one is read). User: a const FString* holding the content
+ * directory. Every loader in the game reads its content through this.
+ */
+WAYBILLCORE_API bool WbReadContentFile(void* User, const char* Name, std::string& Out);
+
 /** A transform from the simulation's presentation layer: map metres, x east, y north, z up. */
 struct FWbPose
 {
@@ -88,6 +96,17 @@ public:
 
 	/** Reads objects.wbreg, vehicles.wbveh and maps/<Map>.wbmap from ContentDir. */
 	bool Load(const FString& ContentDir, const FString& MapName, FString& OutError);
+	/**
+	 * rail (building): a saved game. LoadSaved starts the world from a file Save wrote (the core's own state:
+	 * a game saved, loaded and continued is the game that never stopped). Save may be called at any time.
+	 * The game mode loads one with -load=<file> or the travel option load=<file> (a name without a path is
+	 * looked for in SaveDir()).
+	 */
+	bool LoadSaved(const FString& ContentDir, const FString& SaveFile, FString& OutError);
+	bool Save(const FString& SaveFile, FString& OutError) const;
+	static FString SaveDir();
+	/** True when the world came from a saved game (LoadSaved), not from a map. */
+	bool IsFromSave() const { return bFromSave; }
 	bool IsLoaded() const;
 
 	// ---- The land (game thread) ----
@@ -97,6 +116,12 @@ public:
 	void GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures);
 	/** True once after the land or the track changed since the last call (rebuild what depends on it). */
 	bool ConsumeMapChange(bool& bOutLand, bool& bOutTrack);
+	/**
+	 * rail (building): true when corner levels, ground kinds and water of the simulation's map are what Drawn
+	 * holds. Laying track moves the land's revision too, but changes none of these: the railway then tells the
+	 * land which tiles to redo (AWbTerrain::OnTilesChanged), and the whole map need not be copied and compared.
+	 */
+	bool LandMatches(const FWbMapData& Drawn);
 
 	// ---- The railway (game thread, before Start) ----
 	/**
@@ -149,4 +174,5 @@ private:
 	double Speed = 1.0;
 	double LastAlpha = 0.0;
 	bool bHold = false;
+	bool bFromSave = false;
 };

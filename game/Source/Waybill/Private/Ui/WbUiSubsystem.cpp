@@ -6,6 +6,7 @@
 #include "WbGameMode.h"
 #include "WbRailWorld.h"
 #include "WbSimBridge.h"
+#include "WbTerrain.h"
 #include "WbTrains.h"
 #include "WbUiSimHost.h"
 
@@ -115,11 +116,17 @@ public:
 
 	static int32 Button(const FKey& Key) { return Key == EKeys::LeftMouseButton ? 0 : Key == EKeys::RightMouseButton ? 1 : Key == EKeys::MiddleMouseButton ? 2 : -1; }
 
+	// rail (building): for UWbUiSubsystem::GetWorldPointer
+	FVector2f LastDevice = FVector2f(-1000.0f, -1000.0f);
+	bool bHaveDevice = false;
+	bool LeftOnWorld() const { return bWorld[0]; }
+
 	virtual bool HandleMouseMoveEvent(FSlateApplication& SlateApp, const FPointerEvent& E) override
 	{
 		FWbUi* Ui = Owner.IsValid() ? Owner->GetUi() : nullptr;
 		FVector2f P;
 		if (!Ui || !Pos(E, P)) { return false; }
+		LastDevice = P; bHaveDevice = true;   // rail (building)
 		// While a drag that began on the world is going on, the interface does not see the pointer (nothing
 		// hovers while the camera is being dragged). A press that has not moved yet is still a click in the making.
 		const bool bWorldHeld = bWorld[0] || bWorld[1] || bWorld[2];
@@ -135,6 +142,7 @@ public:
 		const int32 B = Button(E.GetEffectingButton());
 		FVector2f P;
 		if (!Ui || B < 0 || !Pos(E, P)) { return false; }
+		LastDevice = P; bHaveDevice = true;   // rail (building)
 		Ui->In.Mouse = P / FMath::Max(Ui->Scale, 0.01f);
 		if (Ui->WantsMouse(P))
 		{
@@ -367,6 +375,46 @@ void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->
 void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
 bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }
 
+// >>> rail (building)
+bool UWbUiSubsystem::GetWorldPointer(FVector2D& OutViewportPx, bool& bOutLeftOnWorld) const
+{
+	const FWbUiInputProcessor* P = static_cast<const FWbUiInputProcessor*>(Input.Get());
+	if (!P || !P->bHaveDevice || bUiOff) { return false; }
+	OutViewportPx = FVector2D(P->LastDevice);
+	bOutLeftOnWorld = P->LeftOnWorld();
+	return true;
+}
+
+bool UWbUiSubsystem::MapToRef(const FVector2D& MapM, FVector2f& OutRefPx) const
+{
+	const AWbTerrain* Terrain = AWbTerrain::Get(GetWorld());
+	const double Z = Terrain ? Terrain->HeightAt(MapM.X, MapM.Y) : 0.0;
+	return Ui && Ui->Project && Ui->Project(Wb::ToUE(MapM.X, MapM.Y, Z), OutRefPx);
+}
+
+void UWbUiSubsystem::StepDrag()
+{
+	// A moment on the spot, the button goes down, the glide, a moment more, the button comes up: as a hand drags.
+	const int32 Lead = 12, Tail = 16;
+	if (!Input.IsValid() || !Root.IsValid()) { XDragFrame = -1; return; }
+	const int32 F = XDragFrame++;
+	const double U = FMath::Clamp(double(F - Lead) / FMath::Max(XDragFrames, 1), 0.0, 1.0);
+	FVector2f At;
+	if (MapToRef(FMath::Lerp(XDragFrom, XDragTo, U * U * (3.0 - 2.0 * U)), At)) { XMouse = At; }
+	const FGeometry& G = Root->GetTickSpaceGeometry();
+	const FVector2D Screen = FVector2D(G.LocalToAbsolute(FVector2f(XMouse * Ui->Scale / FMath::Max(G.Scale, 0.01f))));
+	FSlateApplication& Slate = FSlateApplication::Get();
+	const FModifierKeysState NoMods;
+	Input->HandleMouseMoveEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::Invalid, 0.0f, NoMods));
+	if (F == Lead) { Input->HandleMouseButtonDownEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>({ EKeys::LeftMouseButton }), EKeys::LeftMouseButton, 0.0f, NoMods)); }
+	if (F >= Lead + XDragFrames + Tail)
+	{
+		Input->HandleMouseButtonUpEvent(Slate, FPointerEvent(0, Screen, Screen, TSet<FKey>(), EKeys::LeftMouseButton, 0.0f, NoMods));
+		XDragFrame = -1;
+	}
+}
+// <<< rail
+
 bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutProblem)
 {
 	UWorld* World = GetWorld();
@@ -545,21 +593,18 @@ void UWbUiSubsystem::StartSimulation()
 		Sim = nullptr;
 	}
 	// STAND-IN host for when there is no game simulation (the gallery, the stand-in map): see WbUiSimHost.h.
-	FString Objects, Vehicles, Map;
-	const FString Dir = Wb::DataDir() / TEXT("content");
-	if (!FFileHelper::LoadFileToString(Objects, *(Dir / TEXT("objects.wbreg"))) || !FFileHelper::LoadFileToString(Vehicles, *(Dir / TEXT("vehicles.wbveh"))) ||
-		!FFileHelper::LoadFileToString(Map, *(Dir / TEXT("maps") / TEXT("hollowbrook.wbmap"))))
+	// rail: the content is read by the core's one loader (wb::load_content through WbReadContentFile), which knows
+	// which files there are and their order; only the map is read here.
+	FString Map;
+	FString Dir = Wb::DataDir() / TEXT("content");
+	if (!FFileHelper::LoadFileToString(Map, *(Dir / TEXT("maps") / TEXT("hollowbrook.wbmap"))))
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: interface: no simulation content under %s; showing stand-in data only"), *Dir);
 		return;
 	}
 	Sim = new FWbUiSimHost();
 	std::string Err;
-	// rail: the roster's capacities name cargoes, so the cargo file is loaded with it (and the bridge kinds)
-	FString Cargo, Bridges;
-	FFileHelper::LoadFileToString(Cargo, *(Dir / TEXT("cargo.wbdata")));
-	FFileHelper::LoadFileToString(Bridges, *(Dir / TEXT("bridges.wbdata")));
-	if (!Sim->Start(std::string(TCHAR_TO_UTF8(*Objects)), std::string(TCHAR_TO_UTF8(*Vehicles)), std::string(TCHAR_TO_UTF8(*Map)), Err, std::string(TCHAR_TO_UTF8(*Cargo)), std::string(TCHAR_TO_UTF8(*Bridges))))
+	if (!Sim->Start(&WbReadContentFile, &Dir, std::string(TCHAR_TO_UTF8(*Map)), Err))
 	{
 		UE_LOG(LogWb, Warning, TEXT("LogWb: interface: the simulation did not start: %s"), UTF8_TO_TCHAR(Err.c_str()));
 		delete Sim;
@@ -855,6 +900,13 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 					break;
 				}
 			}
+			else if (Arg.StartsWith(TEXT("map:")))
+			{
+				// rail (building): xmouse map:<x>,<y>: a place on the map (metres), where the land is
+				FString SX, SY;
+				FVector2f At;
+				if (Arg.Mid(4).Split(TEXT(","), &SX, &SY) && MapToRef(FVector2D(FCString::Atod(*SX), FCString::Atod(*SY)), At)) { XMouse = At; }
+			}
 			else if (Arg.StartsWith(TEXT("ui:")))
 			{
 				// xmouse ui:<name>: the middle of a named control of the frame last drawn (a button by its label, with
@@ -898,6 +950,25 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			Input->HandleKeyUpEvent(Slate, Event);
 		}
 		if (C == TEXT("xclick")) { ScriptWait = 4; }
+	}
+	else if (C == TEXT("at")) { ScriptAtSeconds = FCString::Atod(*Arg); ScriptWait = 1; }   // rail (building): at <seconds of game time>
+	else if (C == TEXT("xdrag") && A.Num() > 2)
+	{
+		// rail (building): xdrag map:<x0>,<y0> map:<x1>,<y1> [frames]: the left button goes down on the first place of
+		// the map, the pointer glides to the second over that many frames (90), and the button comes up.
+		const auto Place = [](const FString& Tok, FVector2D& Out)
+		{
+			FString SX, SY;
+			if (!Tok.RightChop(Tok.StartsWith(TEXT("map:")) ? 4 : 0).Split(TEXT(","), &SX, &SY)) { return false; }
+			Out = FVector2D(FCString::Atod(*SX), FCString::Atod(*SY));
+			return true;
+		};
+		if (Place(A[1], XDragFrom) && Place(A[2], XDragTo))
+		{
+			XDragFrames = A.Num() > 3 ? FMath::Max(FCString::Atoi(*A[3]), 2) : 90;
+			XDragFrame = 0;
+			ScriptWait = XDragFrames + 12 + 16 + 6;
+		}
 	}
 	else if (C == TEXT("mark")) { for (const FWbWindow& Win : Ui->Windows) { if (Win.Kind == Arg && !Win.bClosing) { Marked = FVector2f(Win.X, Win.Y); } } }
 	else if (C == TEXT("expect")) { Expect(A); }
@@ -987,6 +1058,15 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 
 void UWbUiSubsystem::RunScript()
 {
+	if (XDragFrame >= 0) { StepDrag(); }   // rail (building)
+	if (ScriptAtSeconds >= 0.0)
+	{
+		// rail (building): the game's clock, which a recording holds until its first frame and at every cut,
+		// so what a script does at a moment happens at that moment of the film.
+		const AWbRailWorld* RailWorld = AWbRailWorld::Get(GetWorld());
+		if (RailWorld && RailWorld->GetSimSeconds() < ScriptAtSeconds) { return; }
+		ScriptAtSeconds = -1.0;
+	}
 	if (XClickRelease > 0 && --XClickRelease == 0 && Input.IsValid() && Root.IsValid())
 	{
 		const FGeometry& G = Root->GetTickSpaceGeometry();

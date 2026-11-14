@@ -21,13 +21,11 @@ struct FWbRailTurtle
 FWbRailSim::FWbRailSim() = default;
 FWbRailSim::~FWbRailSim() = default;
 
-bool FWbRailSim::LoadContent(const std::string& ObjectsText, const std::string& VehiclesText, std::string& Err, const std::string& CargoText, const std::string& BridgesText)
+bool FWbRailSim::LoadContent(wb::ContentReadFn Read, void* User, std::string& Err)
 {
-	Building_ = std::make_shared<wb::Content>();
-	if (!CargoText.empty() && !load_cargo_text(CargoText, *Building_, &Err)) { return false; }   // before the vehicles: a capacity names a cargo
-	if (!BridgesText.empty() && !load_bridges_text(BridgesText, *Building_, &Err)) { return false; }
-	if (!ObjectsText.empty() && !load_objects_text(ObjectsText, *Building_, &Err)) { return false; }
-	if (!load_vehicles_text(VehiclesText, *Building_, &Err)) { return false; }
+	const wb::ContentPtr Loaded = wb::load_content(Read, User, &Err);
+	if (!Loaded) { return false; }
+	Building_ = std::make_shared<wb::Content>(*Loaded);   // a copy that can still be patched; FinishContent() seals it
 	return true;
 }
 
@@ -387,3 +385,39 @@ bool FWbRailSim::BuildStressLayout(int Trains, std::string& Err)
 	Sim_->publish();
 	return true;
 }
+
+// ---- Building ---------------------------------------------------------------------------------
+
+wb::tool::Node FWbRailSim::NearestNode(int XMm, int YMm) const { return wb::tool::nearest_node(XMm, YMm); }
+
+wb::Command FWbRailSim::DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached) const
+{
+	return wb::tool::drag_track(Map, *Content_, From, To, Options, Reached);
+}
+
+wb::Command FWbRailSim::DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const
+{
+	return wb::tool::drag_remove(Map, From, To, Options);
+}
+
+wb::Command FWbRailSim::Platform(const wb::Map& Map, int X, int Y, wb::Axis Axis, int Length, wb::u32 Station) const
+{
+	return wb::tool::platform(Map, X, Y, Axis, Length, Station);
+}
+
+wb::Command FWbRailSim::Depot(const wb::Map& Map, int X, int Y, wb::Edge Entry) const { return wb::tool::depot(Map, X, Y, Entry); }
+
+wb::Plan FWbRailSim::Plan(const wb::Command& C) const { return Sim_ ? Sim_->plan(C) : wb::Plan(); }
+
+void FWbRailSim::Submit(const wb::Command& C)
+{
+	if (Sim_) { Sim_->submit(C); }
+}
+
+const char* FWbRailSim::ErrText(wb::Err E) const { return wb::err_text(E); }
+
+bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const { return wb::cmd_from_name(Name, Out); }
+
+wb::Command FWbRailSim::LayTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lay_track(Items); }
+wb::Command FWbRailSim::LiftTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lift_track(Items); }
+void FWbRailSim::TrackItemsOf(const wb::Command& C, std::vector<wb::TrackItem>& Out) const { wb::track_items_of(C, Out); }

@@ -409,7 +409,19 @@ def main():
     sun = dict(sun_az=292.0, sun_el=33.0)
     shots = args.get("shots", "tiny,far,near,close").split(",")
     # memory: Cycles loads every texture whole; the street's houses are small in these frames (the build PC is shared)
-    bpy.context.scene.cycles.texture_limit_render = "2048" if shots == ["close"] else "1024"
+    sc = bpy.context.scene
+    sc.cycles.texture_limit_render = "2048" if shots == ["close"] else "1024"
+    if hasattr(sc.cycles, "feature_set"):           # no adaptive subdivision (Blender 5 has no such switch)
+        sc.cycles.feature_set = "SUPPORTED"
+    sc.render.use_simplify = True
+    sc.render.simplify_subdivision_render = 1
+    for m in bpy.data.materials:                    # bump only: true displacement dices whole houses at render time
+        for owner in (m, getattr(m, "cycles", None)):
+            if owner is not None and hasattr(owner, "displacement_method"):
+                try:
+                    owner.displacement_method = "BUMP"
+                except Exception:  # noqa: BLE001
+                    pass
 
     def shoot(name, shot, az, target, focus_objs):
         wb.gamecam(focus_objs, wb.out("roadveh", f"street_{era}_{name}.jpg"), shot=shot, az=az, target=target, ground=False, figure=False, samples=samples, res=res,

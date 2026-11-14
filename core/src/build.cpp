@@ -505,7 +505,11 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
         i32 h = 10; // something stands here: as tall as it is
         for (auto i = std::lower_bound(tall.begin(), tall.end(), std::pair<u32, i32>{ti, -1}); i != tall.end() && i->first == ti; ++i) h = max_of(h, i->second);
-        need = max_of(need, ground + (h + 1) * kLevelMm);
+        if (h > kGuideOverBuildingMaxM) { // houses, terraces and low blocks it passes over; towers and tall blocks it goes round
+            problem(plan, Err::ObjectInTheWay, x, y, index, 2, h);
+            return;
+        }
+        need = max_of(need, ground + (h + kGuideOverBuildingM) * kLevelMm);
     }
     if (need >= 0 ? low_mm - kGuideBeamMm < need : low_mm < m.tile_low(x, y) * kLevelMm) {
         problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - ground) / kLevelMm), 1); // n2 1: a guideway's beam
@@ -514,8 +518,11 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     i64 price = 0;
     if (!have) price += kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 + junction_price(t.guide, piece);
     if (want_pylon && !has_pylon) {
-        if ((t.road != 0 && !road_takes_pylon(t.road)) || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone ||
-            (t.flags & kTileBlocked) != 0) {
+        // On a road only at its verge (a straight lane, street or main road); on track only at the
+        // lineside of the company's own straight railway (the old corridor into a town).
+        const bool lineside = t.track != 0 && track_takes_pylon(t) && t.owner == company;
+        if ((t.road != 0 && !road_takes_pylon(t.road)) || (t.track != 0 && !lineside) || t.station != 0 || t.depot != 0 || (t.formation != kFormNone && !lineside) ||
+            t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
             problem(plan, Err::NoPylonHere, x, y, index); // on a road only at its verge: a straight lane, street or main road
             return;
         }
@@ -524,7 +531,7 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
             problem(plan, Err::NoPylonHere, x, y, index, height);
             return;
         }
-        price += t.ground == static_cast<u8>(Ground::Water) ? kPriceGuidePylonWater : kPriceGuidePylon;
+        price += guide_pylon_price(height, t.ground == static_cast<u8>(Ground::Water));
     }
     item.cost = static_cast<i32>(price);
     plan.cost += price;
@@ -746,7 +753,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     std::vector<CurveInfo> infos;
     for (const TrackCurve& cv : curves) {
         CurveInfo info;
-        const i32 least = cv.layer == kLayerGuide ? kGuideMinRadiusMm : kCurveMinRadiusMm;
+        const i32 least = curve_least_radius_mm(w.map, cv.layer, cv.hx, cv.hy); // a guideway: 200 m near its stations, 400 m elsewhere
         const i32 at_x = cv.hx / 2;
         const i32 at_y = cv.hy / 2;
         if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000);
@@ -848,7 +855,8 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         i64 salvage = rules::piece_price(piece) * kSalvagePercent / 100;
         if (in.layer == kLayerGuide) {
             salvage = kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 * kSalvagePercent / 100;
-            if ((t.flags & kTilePylon) != 0 && (t.guide & ~piece_bit(piece)) == 0) salvage += kPriceGuidePylon * kSalvagePercent / 100; // its pylon goes too
+            if ((t.flags & kTilePylon) != 0 && (t.guide & ~piece_bit(piece)) == 0) salvage += guide_pylon_price(formation_low_mm(t.guide_form, t.guide_level) / kLevelMm - m.tile_low(in.x, in.y), t.ground == static_cast<u8>(Ground::Water)) *
+                           kSalvagePercent / 100; // its pylon goes too
         }
         plan.items.back().cost = static_cast<i32>(-salvage);
         plan.cost -= salvage;

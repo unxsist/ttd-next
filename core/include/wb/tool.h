@@ -54,7 +54,8 @@ struct DragOptions {
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
 // The big curves (docs/core/api.md 8.1) that fit a route's 45 degree bends: at each bend, the radius
-// asked for (radius_m > 0) or the widest that fits between its neighbours (0), at least `least_mm`;
+// asked for (radius_m > 0) or the widest that fits between its neighbours (0), at least `least_mm`
+// (0: the map's own rule at each corner, curve_least_radius_mm: a guideway 200 m near its stations);
 // a bend with no room for one keeps its kink. The route's pieces between each curve's ends
 // become its staircase. Returns the curves, in order along the route.
 std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm);

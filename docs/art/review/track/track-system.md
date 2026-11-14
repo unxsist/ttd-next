@@ -235,7 +235,7 @@ Built by `art/blender/track/guideway.py`; the numbers are in the contract under 
 
 | Id | Origin | What the engine does with it |
 |---|---|---|
-| `guideway_beam_16m` | mid length, on the running surface (z = 0) | one per 16 m of line; bent along the spline on curves (400 m radius or more) |
+| `guideway_beam_16m` | mid length, on the running surface (z = 0) | one per 16 m of line; bent along the spline on curves (400 m radius or more; down to 200 m within 1 km of a guideway station) |
 | `guideway_beam_8m` | the same | to close a run whose length is not a multiple of 16 m; needs a pylon at both ends |
 | `guideway_beam_16m_bare` | the same | in stations (`guideway_station_a` lays six of them) and wherever the walkway would foul something |
 | `guideway_pylon` | on the running surface on its axis | at every joint between two beams; its shaft reaches 20 m below the running surface and is buried in the ground |
@@ -248,13 +248,16 @@ Built by `art/blender/track/guideway.py`; the numbers are in the contract under 
   seal in its deck slab, so two beams close the joint at the deck; below the deck it stays open, as it is in the real thing.
 - **Height.** The running surface stands 9.0 m above the ground by default. Place the pylon at the running surface
   and the foot on the terrain under it; the shaft reaches down to 20 m below the rail, so any running height up to
-  about 19 m is covered without a gap.
+  about 19 m is covered without a gap. Since 2026-11-14 the core lets the guideway pass 3 m over houses and low
+  blocks up to 12 m, its pylons in the gardens, so running heights reach 28 m (`kGuidePylonMaxM`): those need a
+  tall pylon (a shaft of about 30 m), and pylons at a street's verge or a railway's lineside (`on_road`, `on_track`)
+  a cantilever head.
 - **Which way round.** The walkway, its handrail and the larger cable tray are on the beam's +X side. Keep one
   side along a whole line (turn every beam of a line together), so the walkway runs continuously. The pylon's downpipe
   is on its -X face; pylon and foot may be turned half round together.
 - **Bending.** The concrete has a ring of vertices every 12.5 cm, and no rigid steel part is longer than 1 m (the
   stator packs, grating panels and guidance rail plates are separate pieces; cables, trays and rails have a ring
-  every metre). At 400 m radius a 1 m straight piece strays 0.3 mm from the curve. Bend about the beam's own
+  every metre). At 400 m radius a 1 m straight piece strays 0.3 mm from the curve, at 200 m (the tightest, near stations) 0.6 mm. Bend about the beam's own
   centre line (x = 0): the walkway side follows a slightly tighter or wider radius, as it would in the real thing.
 - **Vertex colour.** COLOR_0 is tint x baked AO, as for the 1905 track: the run-off below each deck drain, the damp
   ends at the joints, the rust weeps, the stains down the pylons below the joint and the bearings, the algae and soil

@@ -274,7 +274,7 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
                 if (!wet && hi - lo > balance::kFoundationMax) return fail(Err::NeedsFlatLand, x, y);
                 if (t.bridge != kAxisNone && t.bridge_level - m.tile_high(x, y) < type.height_m + 1)
                     return fail(Err::NoClearance, x, y);
-                if (t.guide != 0 && (t.guide_level * kLevelMm - balance::kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < type.height_m + 1)
+                if (t.guide != 0 && (t.guide_level * kLevelMm - balance::kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < type.height_m + balance::kGuideOverBuildingM)
                     return fail(Err::NoClearance, x, y); // under an elevated guideway
             }
         }

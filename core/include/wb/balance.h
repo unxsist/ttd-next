@@ -20,12 +20,22 @@ constexpr i64 kPriceGuidewayFactor = 4; // a maglev guideway costs this many tim
 constexpr i32 kGuideHeightM = 9;         // its running surface stands this high where nothing below asks for more
 constexpr i32 kGuideBeamMm = 1940;       // the beam's depth below the running surface
 constexpr i32 kGuideOverMm = 6000;       // room under the beam over track (and its wires), roads and stations
-constexpr i32 kGuidePylonMaxM = 18;      // a pylon carries the running surface at most this high above its foot
+constexpr i32 kGuidePylonMaxM = 28;      // a pylon carries the running surface at most this high above its foot
+constexpr i32 kGuidePylonBaseM = 10;     // ... and costs more for every metre above this
+constexpr i32 kGuideOverBuildingM = 3;   // room between the beam and a building it passes over
+constexpr i32 kGuideOverBuildingMaxM = 12; // the tallest building it passes over (houses, terraces, low blocks; never towers)
+constexpr i32 kGuideNearMinRadiusMm = 200000; // near a guideway station its curves may be this tight (trains slow there)
+constexpr i32 kGuideNearStationTiles = 125;   // ... within this many tiles (1 km)
 constexpr i32 kGuideMaxSpanTiles = 4;    // pylons at most 32 m apart
 constexpr i32 kGuideMinRadiusMm = 400000; // a guideway turns only on big curves of at least this radius (the Swift's)
 constexpr i64 kPriceGuideBeamPerKm = 40000; // beams: 320 a straight tile, a little over three times plain track
 constexpr i64 kPriceGuidePylon = 700;
+constexpr i64 kPriceGuidePylonPerM = 80;  // for each metre of pylon above kGuidePylonBaseM
 constexpr i64 kPriceGuidePylonWater = 1800;
+// A pylon's price: taller ones (over houses and gardens) cost more for every metre above kGuidePylonBaseM.
+constexpr i64 guide_pylon_price(i32 height_m, bool water) {
+    return (water ? kPriceGuidePylonWater : kPriceGuidePylon) + (height_m > kGuidePylonBaseM ? (height_m - kGuidePylonBaseM) * kPriceGuidePylonPerM : 0);
+}
 constexpr i32 kStationPlazaTiles = 2;      // an elevated station's roof and piers: this many tiles each side of its platform
 constexpr i64 kPricePlazaTile = 150;       // and their ground: cleared, paved, the piers' footings
 constexpr i64 kPriceClearPerson = 60;      // a town's building cleared for it: for each of its people ...

@@ -87,10 +87,11 @@ bool piece_from(const Map& m, i32 hx, i32 hy, int h, PieceRef& out, i32& nx, i32
     return false;
 }
 
-// How tall the buildings on each tile are (metres, 0 none): a guideway 9 m up clears kGuideLowM; it
-// climbs over taller ones away from its stations, up to kGuideHighM.
-constexpr i32 kGuideLowM = balance::kGuideHeightM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 1;
-constexpr i32 kGuideHighM = balance::kGuidePylonMaxM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 2;
+// How tall the buildings on each tile are (metres, 0 none): a guideway 9 m up clears kGuideLowM (3 m
+// under its beam); it climbs over taller ones away from its stations, up to kGuideHighM (houses,
+// terraces and low blocks; never towers).
+constexpr i32 kGuideLowM = balance::kGuideHeightM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - balance::kGuideOverBuildingM;
+constexpr i32 kGuideHighM = balance::kGuideOverBuildingMaxM;
 std::vector<u8> tall_for_guideway(const Map& m, const Content& content) {
     std::vector<u8> out(m.tile_count(), 0);
     for (u32 i = 0; i < m.objects.slot_count(); ++i) {
@@ -116,7 +117,8 @@ std::vector<u8> tall_for_guideway(const Map& m, const Content& content) {
 struct Router {
     const Map& m;
     std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only), 3 a road (a level crossing only), 4 a guideway over a road or
-                               // track, 5 a guideway over a low building (no pylon there), 6 over a taller one (away from its ends)
+                               // track, 5 a guideway over a low building (no pylon there), 6 over a taller one (away from its ends),
+                               // 7 a taller one still (farther from its ends), 8 a guideway along its own railway (pylons at the lineside)
     std::vector<u8> near_water;
     // The search runs inside a box round the two ends: states (node, heading, straight run).
     static constexpr int kRun = 4; // pieces straight on before the next 45 degree turn: curves of 50 km/h
@@ -137,8 +139,9 @@ struct Router {
 
     // A big curve as a move (wide): from its first node A, the node moves of its staircase, for a
     // heading in, a turn, a radius and the parity of A (the staircase is the same wherever A lies).
-    static constexpr int kRadiusCount = 3;
-    static constexpr i32 kRadii[kRadiusCount] = {800000, 550000, 400000};
+    static constexpr int kRadiusCount = 5;
+    static constexpr i32 kRadii[kRadiusCount] = {800000, 550000, 400000, 300000, 200000}; // under 400 m only near a station
+    static constexpr int kNearRadii = 3; // kRadii[kNearRadii..]: within kGuideNearStationTiles of an end
     struct Macro {
         bool ok = false;
         std::vector<std::pair<i8, i8>> moves; // half-tile moves, A to B
@@ -201,7 +204,9 @@ struct Router {
             else if (maglev) // up on pylons: over roads, track and water, but not over buildings (a 9 m beam clears hardly any);
                              // along a straight road too, its pylons on the verge
                 tile_kind[ti] = t.station != 0 || t.depot != 0 || t.guide != 0 ? 1
-                                : ((t.flags & kTileBlocked) != 0 ? 5 : (t.track != 0 || (t.road != 0 && !road_takes_pylon(t.road)) ? 4 : 0));
+                                : (t.flags & kTileBlocked) != 0                 ? 5
+                                : t.track != 0 && track_takes_pylon(t) && t.owner == 0 ? 8 // its own line: the old corridor into town
+                                : (t.track != 0 || (t.road != 0 && !road_takes_pylon(t.road)) ? 4 : 0);
             else if ((t.flags & kTileBlocked) != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || t.tunnel != kAxisNone) tile_kind[ti] = 1;
             else if (t.track != 0) tile_kind[ti] = 1; // round other lines, not across them (a train holds a single line all the way)
             else if (t.ground == static_cast<u8>(Ground::Water)) tile_kind[ti] = 2;
@@ -284,6 +289,12 @@ struct Router {
             const i32 r = kind == 7 ? 16 : 8;                    // a metre a tile up from 9 m
             return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= r || max_of(abs_of(hx - bx), abs_of(hy - by)) <= r;
         };
+        const auto near_station = [&](i32 hx, i32 hy) { // a curve's corner within 1 km of either end's station (a little short: the throat)
+            const i32 r = 2 * (balance::kGuideNearStationTiles - 4);
+            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= r || max_of(abs_of(hx - bx), abs_of(hy - by)) <= r;
+        };
+        // A piece's length, cheaper along its own railway: the guideway follows the old corridor into town.
+        const auto corridor_len = [&](PieceRef r, u8 kind) { return kind == 8 ? ref_base_len(r) * 6 / 10 : ref_base_len(r); };
         const auto push = [&](u32 s, i32 c, u32 from, i32 hx, i32 hy, u8 how = 0) {
             if (stamp[s] == gen && cost[s] <= c) return;
             stamp[s] = gen;
@@ -323,6 +334,7 @@ struct Router {
                         if (!mc.ok) continue;
                         i32 cx = hx;
                         i32 cy = hy;
+                        if (ri >= kNearRadii && !near_station(hx + mc.ka * kHeadingHx[h], hy + mc.ka * kHeadingHy[h])) continue; // tight: near a station only
                         i32 c = cost[s] + 12000 + ri * 5000; // the wider, the better
                         int over = run; // tiles in a row where no pylon can stand (wide: the state's run)
                         bool fine = true;
@@ -337,14 +349,14 @@ struct Router {
                                 break;
                             }
                             u8 kind = tile_kind[ref_tile(r)];
-                            if (kind >= 6 && near_ends(nx, ny, kind)) kind = 1;
-                            over = kind >= 4 ? over + 1 : 0;
+                            if ((kind == 6 || kind == 7) && near_ends(nx, ny, kind)) kind = 1;
+                            over = kind >= 4 && kind <= 7 ? over + 1 : 0; // (8: a pylon at the lineside)
                             if (kind == 1 || over > 2) {
                                 ++dbg[kind == 1 ? 4 : 5];
                                 fine = false;
                                 break;
                             }
-                            c += ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(cx, cy)) + (kind == 4 ? 6000 : (kind >= 5 ? 9000 : 0));
+                            c += corridor_len(r, kind) + 1500 * abs_of(ground2(nx, ny) - ground2(cx, cy)) + (kind == 4 ? 6000 : (kind >= 5 && kind <= 7 ? 9000 : 0));
                             if (nx == bx && ny == by) { // arriving inside a curve: no
                                 fine = false;
                                 break;
@@ -369,11 +381,11 @@ struct Router {
                 if (!piece_from(m, hx, hy, h2, r, nx, ny) || !inside(nx, ny)) continue;
                 const u32 ti = ref_tile(r);
                 u8 kind = tile_kind[ti];
-                if (kind >= 6 && near_ends(nx, ny, kind)) kind = 1;
+                if ((kind == 6 || kind == 7) && near_ends(nx, ny, kind)) kind = 1;
                 const bool straight = piece_is_straight(ref_piece(r));
                 if (kind == 1) continue;
                 if (kind == 2 && (!straight || turn != 0)) continue;   // a bridge: straight on
-                if (wide && kind >= 4 && run >= 2) continue; // a guideway: at most three tiles in a row where no pylon stands
+                if (wide && kind >= 4 && kind <= 7 && run >= 2) continue; // a guideway: at most three tiles in a row where no pylon stands
                 if (kind == 4 && !wide) { // (unused: a guideway crosses at any angle, its spans counted)
                     const Tile& t4 = m.tile_at(ti);
                     const u8 e = t4.road != 0 ? road_edges(t4.road) : 0;
@@ -387,17 +399,17 @@ struct Router {
                     if (!across) continue;
                 }
                 if (turn != 0 && near_water[ti] != 0) continue;         // room for the bridge's abutments
-                const int run2 = wide ? (kind >= 4 ? run + 1 : 0) : (turn != 0 ? 0 : min_of(run + 1, kRun));
+                const int run2 = wide ? (kind >= 4 && kind <= 7 ? run + 1 : 0) : (turn != 0 ? 0 : min_of(run + 1, kRun));
                 if (nx == bx && ny == by) {                             // arriving: it must join the throat
                     const int d = (h2 - hb + 8) % 8;
                     if (d != 0 && (wide || (d != 1 && d != 7))) continue; // a guideway straight on
                 }
-                i32 c = cost[s] + ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
+                i32 c = cost[s] + corridor_len(r, kind) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
                 if (turn != 0) c += 12000;
                 if (kind == 2) c += 6000;
                 if (kind == 3) c += 4000; // few crossings
                 if (kind == 4) c += 6000; // a guideway over a road or track: no pylon there, so across it rather than along it
-                if (kind >= 5) c += 9000; // over a building: rather not
+                if (kind >= 5 && kind <= 7) c += 9000; // over a building: rather not
                 push(state(nx, ny, h2, run2), c, s, nx, ny);
             }
         }
@@ -413,8 +425,8 @@ struct Router {
                     u8* px = &img[static_cast<std::size_t>((th - 1 - ty) * tw + tx) * 3];
                     if (!m.has_tile(x, y)) continue;
                     const u8 k = tile_kind[m.tile_index(x, y)];
-                    const u8 col[8][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}, {120, 60, 20}};
-                    for (int c = 0; c < 3; ++c) px[c] = col[k < 8 ? k : 1][c];
+                    const u8 col[9][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}, {120, 60, 20}, {120, 120, 200}};
+                    for (int c = 0; c < 3; ++c) px[c] = col[k < 9 ? k : 1][c];
                 }
             for (u32 st = 0; st < stamp.size(); ++st) {
                 if (stamp[st] != gen) continue;
@@ -1154,7 +1166,7 @@ struct Pilot {
                         for (i32 yy = cy0 + 4; yy >= cy0 - 4; --yy) {
                             pic += "\n      ";
                             for (i32 xx = cx0 - 6; xx <= cx0 + 6; ++xx)
-                                pic += w.map.has_tile(xx, yy) ? "0#~=XB"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
+                                pic += w.map.has_tile(xx, yy) ? "0#~=XBhH-"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
                         }
                         log.push_back("around node " + std::to_string(nx0) + "," + std::to_string(ny0) + ":" + pic);
                     }
@@ -1483,6 +1495,37 @@ struct Pilot {
                 maglev_tried = true;
                 dec_done.push_back("maglev " + lines.back().name);
                 SAY("  %d: maglev line %s opened\n", year, lines.back().name.c_str());
+                { // what it is like: its length against the straight distance, its stations, curves, what it passes over
+                    const LineRec& l = lines.back();
+                    const auto dist = [](i32 dx, i32 dy) { return static_cast<i32>(isqrt64(static_cast<i64>(dx) * dx + static_cast<i64>(dy) * dy)); };
+                    const Map& m = w.map;
+                    i64 len_mm = 0;
+                    int over_houses = 0, along_track = 0, over_roads = 0, pylons = 0, tallest = 0;
+                    std::vector<u32> seen;
+                    for (const PieceRef r : l.route) {
+                        len_mm += ref_base_len(r);
+                        const u32 ti = ref_tile(r);
+                        if (std::find(seen.begin(), seen.end(), ti) != seen.end()) continue;
+                        seen.push_back(ti);
+                        const Tile& t = m.tile_at(ti);
+                        if ((t.flags & kTilePylon) != 0) {
+                            ++pylons;
+                            tallest = max_of(tallest, t.guide_level - m.tile_low(m.tile_x(ti), m.tile_y(ti)));
+                        }
+                        if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) ++over_houses;
+                        if (t.track != 0) ++along_track;
+                        if (t.road != 0) ++over_roads;
+                    }
+                    std::string radii;
+                    for (const TrackCurve& cv : m.curves)
+                        if (cv.layer == kLayerGuide) radii += (radii.empty() ? "" : " ") + std::to_string(cv.radius_mm / 1000);
+                    const i32 straight = dist(l.sa.ox - l.sb.ox, l.sa.oy - l.sb.oy);
+                    SAY("    %zu pieces (%lld m) over %d tiles straight (%d.%d x); stations %d and %d tiles from the centres; curves %s m;\n"
+                        "    over %d tiles of buildings, %d of roads, %d of track; %d pylons, the tallest %d m\n",
+                        l.route.size(), static_cast<long long>(len_mm / 1000), straight, straight > 0 ? static_cast<int>(l.route.size() / static_cast<std::size_t>(straight)) : 0,
+                        straight > 0 ? static_cast<int>((l.route.size() * 10 / static_cast<std::size_t>(straight)) % 10) : 0, dist(l.sa.ox - pr.a.cx, l.sa.oy - pr.a.cy),
+                        dist(l.sb.ox - pr.b.cx, l.sb.oy - pr.b.cy), radii.c_str(), over_houses, over_roads, along_track, pylons, tallest);
+                }
             } else {
                 maglev_retry_year = year + 5;
                 dec_done.push_back("no maglev line yet (" + (log.empty() ? std::string("?") : log.back()) + ")");

@@ -722,11 +722,15 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const FString Su = TEXT(" ") + Model.SpeedUnit;
 			// A train of the running game: what it earned and cost by month, as the simulation keeps it (it keeps
 			// no reliability and no age yet, so those rows are not shown).
+			// The fourth row's right half: mail, or a goods train's second cargo.
+			const bool bSecond = V->MailCap <= 0 && V->Cargo.Num() > 1 && V->Unit != TEXT("passengers");
+			const FString K4 = bSecond ? V->Cargo[1].Name : FString(TEXT("Mail"));
+			const FString V4 = bSecond ? FString::Printf(TEXT("%d / %d%s"), V->Cargo[1].Amount, V->Cargo[1].Cap, V->Cargo[1].Unit == TEXT("tonne") ? TEXT(" t") : TEXT("")) : V->MailCap > 0 ? FString::Printf(TEXT("%d / %d"), V->Mail, V->MailCap) : FString(TEXT("\u2014"));
 			const FRow RealRows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
 				{ TEXT("Earned this month"), WbFmt::Money(V->Income, V->Income > 0), V->Income > 0 ? P->Pos : P->Text3, TEXT("Cost to run"), V->Costs > 0 ? WbFmt::Money(-V->Costs) : WbFmt::Money(0), V->Costs > 0 ? P->Text : P->Text3 },
 				{ TEXT("Last month"), WbFmt::Money(V->IncomeLast, V->IncomeLast > 0), V->IncomeLast > 0 ? P->Pos : P->Text3, TEXT("Earned in all"), WbFmt::Money(V->IncomeTotal), V->IncomeTotal > 0 ? P->Text : P->Text3 },
-				{ TEXT("Engine"), V->Model, P->Text, TEXT("Mail"), V->MailCap > 0 ? FString::Printf(TEXT("%d / %d"), V->Mail, V->MailCap) : FString(TEXT("\u2014")), V->MailCap > 0 ? P->Text : P->Text3 },
+				{ TEXT("Engine"), V->Model, P->Text, K4, V4, (V->MailCap > 0 || bSecond) ? P->Text : P->Text3 },
 			};
 			const FRow ProtoRows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },

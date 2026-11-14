@@ -11,6 +11,7 @@
 #include "wb/track.h"
 #include "wb/turtle.h"
 #include "wb/present/traffic.h"
+#include "wb/present/why.h"
 
 using namespace wb;
 
@@ -422,6 +423,7 @@ void FWbRailSim::Submit(const wb::Command& C)
 }
 
 const char* FWbRailSim::ErrText(wb::Err E) const { return wb::err_text(E); }
+std::string FWbRailSim::WhyProblem(const wb::PlanProblem& Problem) { return wb::why_problem(Problem); }
 
 bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const { return wb::cmd_from_name(Name, Out); }
 

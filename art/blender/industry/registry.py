@@ -65,3 +65,145 @@ ASSETS["industry_flour_mill"] = dict(
           "boiler wing to the east and a 23 m square brick chimney behind it, a setted yard with a cart of grain sacks under the hoist, flour sacks "
           "on a sack barrow, flour dust lying pale on the setts (slot m_flour), a brick wall along the west side. No moving parts. Anchors: "
           "chimney_a (smoke), steam_a (the engine's exhaust), door (the cart door), hoist." + _N)
+
+# ---------------------------------------------------------------- the decades: centre, civic and industry (docs/art/eras.md 7)
+import e1890  # noqa: E402
+import mill1880  # noqa: E402
+import e1935  # noqa: E402
+import e1965  # noqa: E402
+import e1995  # noqa: E402
+
+_E = (" Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base "
+      "colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.")
+
+ASSETS["shop_1890_a"] = dict(
+    build=lambda: e1890.build_shop(1890, 0), category="building", footprint=[1, 2], footprint_m=[8.0, 16.0], age=0.7, bevel=0.008, strict=False,
+    extra=dict(era="brick_and_steam", years=[1870, 1917], population=6, floors=3, height_class=3, plot="centre"),
+    cam={"far": dict(shot=(110.0, 135.0, 1.4, 40.0), target=(0, -1, 5.0)), "near": dict(shot=(34.0, 85.0, 2.0, 24.0), target=(0, -5, 4.0))},
+    notes="Three-storey High Victorian shop with flats over on 1 x 2 tiles: a painted timber shop front (pilasters, consoles, fascia with a blank "
+          "sign board, stall riser, three lights, a recessed door), a striped canvas awning let down, brick upper floors with stone hoods, string "
+          "courses and a cornice with blocking course, a slate roof with stacks on the party walls; behind, a two-storey back wing, a yard of setts "
+          "with a privy and wash-house, washing on a line, a wall and gate to the back alley. The side walls at x = +/-4 are party walls on the tile "
+          "edges (blank brick gables, a ghost advertisement on the west one) so shops chain into a street; exported strict=False for that. "
+          "Anchors: door, chimney_a..c." + _E)
+ASSETS["industry_mill_1880_a"] = dict(
+    build=lambda: mill1880.build(False), category="building", footprint=[6, 3], footprint_m=[48.0, 24.0], age=0.75, bevel=0.008, strict=False,
+    extra=dict(era="brick_and_steam", years=[1860, 1917], floors=5, height_class=4, plot="industry", variant_of=None, becomes="industry_mill_1880_a_loft"),
+    cam={"far": dict(shot=(200.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(70.0, 85.0, 2.0, 28.0), target=(-6, -6, 8.0))},
+    notes="Five-storey brick spinning mill of the 1880s on 6 x 3 tiles: eleven bays of iron windows between brick piers, buff bands at the floors, "
+          "a stone cornice, a long slate roof, the taking-in doors stacked in one bay with a jib and chain; the stair and water tower at the back "
+          "east corner with its tank stage and pyramid roof; the engine house (tall round-headed windows, a round window in its gable), the "
+          "boiler house with a firing door glowing (emit_hearth), the square chimney of 40 m; a setted yard behind gate piers with the "
+          "timekeeper's lodge, cotton bales by the hoist, a cart, a gas lamp. In 1995 it becomes industry_mill_1880_a_loft on the same footprint. "
+          "Anchors: chimney_a (40 m stack: heavy smoke), chimney_b (the lodge), steam_a, light_firing, door, door_tower." + _E)
+ASSETS["industry_mill_1880_a_loft"] = dict(
+    build=lambda: mill1880.build(True), category="building", footprint=[6, 3], footprint_m=[48.0, 24.0], age=0.35, bevel=0.008, strict=False,
+    extra=dict(era="contemporary", years=[1990, 2049], population=60, floors=5, height_class=4, plot="centre", variant_of="industry_mill_1880_a"),
+    cam={"far": dict(shot=(200.0, 135.0, 1.4, 40.0), target=(0, 0, 9.0)), "near": dict(shot=(70.0, 85.0, 2.0, 28.0), target=(-6, -6, 8.0))},
+    notes="The 1880 mill converted to lofts about 1995, on the same footprint and in the same place as industry_mill_1880_a: new dark grey "
+          "aluminium windows in the old openings, steel and glass balconies hung on the front with plants and chairs, roof lights down the slate "
+          "roof, the taking-in doors glazed with juliet balconies, the engine house glazed as a gym or cafe, the boiler house replaced by a glass "
+          "entrance pavilion, the chimney kept and cleaned (no smoke anchor), the yard paved in slabs with planted beds and cycle stands. "
+          "People: 60. Anchors: door (the pavilion), chimney_b (the lodge, now a cafe), door_tower." + _E)
+ASSETS["cinema_1935_a"] = dict(
+    build=e1935.build_cinema, category="building", footprint=[3, 4], footprint_m=[24.0, 32.0], age=0.35, bevel=0.008, strict=False,
+    extra=dict(era="deco_and_wire", years=[1928, 1949], floors=3, height_class=3, plot="centre", landmark=True),
+    cam={"far": dict(shot=(160.0, 135.0, 1.4, 40.0), target=(0, -2, 7.0)), "near": dict(shot=(52.0, 85.0, 2.0, 22.0), target=(-1, -11, 6.0))},
+    notes="The interwar landmark on 3 x 4 tiles: a cream faience front with a curved corner block and ribbon windows, a stepped fin tower of 22 m "
+          "with three neon tubes up its edge, three tall windows between fluted piers, a stepped parapet, a canopy with rounded ends across the "
+          "whole front with neon on its fascia and lights in its soffit, glazed bronze doors, poster cases (colour only); behind, the brick "
+          "auditorium under a low hipped slate roof with exit doors and a steel fire escape. Neon and soffit lights are emit_neon / emit_window: "
+          "the engine lights them at dusk only. Anchors: door, light_neon_fin, light_neon_canopy." + _E)
+ASSETS["shop_1965_precinct_a"] = dict(
+    build=e1965.build_precinct, category="building", footprint=[4, 2], footprint_m=[32.0, 16.0], age=0.55, bevel=0.008, strict=False,
+    extra=dict(era="concrete_and_sodium", years=[1955, 1989], population=6, floors=2, height_class=2, plot="centre"),
+    cam={"far": dict(shot=(140.0, 135.0, 1.4, 40.0), target=(0, -1, 3.5)), "near": dict(shot=(40.0, 85.0, 2.0, 22.0), target=(-3, -6, 3.0))},
+    notes="A block of the 1960s shopping precinct on 4 x 2 tiles: two storeys of exposed-aggregate precast panels, a continuous office window "
+          "upstairs, the cantilevered concrete canopy along the front with its fascia in panels of orange, white, brown and mustard and fluorescent "
+          "fittings in its soffit, six aluminium shop units (one empty, its glass whitewashed), a long flat gravel roof with ponding, a plant room, "
+          "a lift motor room, rooflights and an aerial; grey slab paving in front with planters, a bench and a bin, a service yard behind. The end "
+          "walls at x = +/-16 are on the tile edges so blocks chain into a precinct (strict=False). Anchors: door, door_0..door_5." + _E)
+ASSETS["office_1995_a"] = dict(
+    build=e1995.build_office, category="building", footprint=[4, 3], footprint_m=[32.0, 24.0], age=0.3, bevel=0.008, strict=False,
+    extra=dict(era="contemporary", years=[1990, 2029], population=120, floors=10, height_class=4, plot="centre"),
+    cam={"far": dict(shot=(190.0, 135.0, 1.4, 40.0), target=(0, 0, 15.0)), "near": dict(shot=(70.0, 85.0, 2.0, 24.0), target=(-3, -8, 12.0))},
+    notes="Glass office of ten storeys on 4 x 3 tiles: a two-storey base of polished granite piers with tall glazing and a glass entrance canopy on "
+          "steel arms, eight floors of blue-green curtain wall with spandrels, mullions and blinds at all heights behind, a glass drum the full "
+          "height on the front-west corner, a granite core tower on the east side above the roof, a barrel-vaulted standing-seam plant enclosure "
+          "on top, a window-cleaning rail and a flagpole; a forecourt of granite paving with bollards, planters and three flagpoles. Glass is the "
+          "slot glass_office (tinted blue-green, reflective). Anchor: door." + _E)
+ASSETS["shop_1930_parade_a"] = dict(
+    build=e1935.build_parade, category="building", footprint=[4, 1], footprint_m=[32.0, 8.0], age=0.4, bevel=0.008, strict=False,
+    extra=dict(era="deco_and_wire", years=[1925, 1949], population=8, floors=2, height_class=2, plot="centre"),
+    cam={"far": dict(shot=(130.0, 135.0, 1.4, 40.0), target=(0, -1, 3.5)), "near": dict(shot=(36.0, 85.0, 2.0, 22.0), target=(-4, -2.5, 3.5))},
+    notes="Two-storey shopping parade with flats over on 4 x 1 tiles: six shops (bronze-and-black fronts on black faience risers, cream fascias "
+          "with no words) under a continuous steel canopy, brown brick flats over with steel windows in bands and a white rendered band, a raised "
+          "white centre panel with three fins, a flat roof with stacks for the flats' fires. The end walls at x = +/-16 are on the tile edges so "
+          "parades chain (strict=False). Anchors: door, door_0..door_5, chimney_a..f." + _E)
+ASSETS["garage_1930_a"] = dict(
+    build=e1935.build_garage, category="building", footprint=[2, 2], footprint_m=[16.0, 16.0], age=0.4, bevel=0.008, strict=True,
+    extra=dict(era="deco_and_wire", years=[1925, 1949], floors=1, height_class=1, plot="centre"),
+    cam={"far": dict(shot=(110.0, 135.0, 1.4, 40.0), target=(0, -1, 3.0)), "near": dict(shot=(32.0, 85.0, 2.0, 22.0), target=(0, -3, 2.5))},
+    notes="Rendered garage of the 1930s on 2 x 2 tiles: a white workshop with green-painted folding doors (one bay open, a car up on the ramp "
+          "inside), a showroom window, a stepped tower over the corner with fins and a blank name panel lined in neon (emit_neon, dusk only), a "
+          "flat roof; a concrete forecourt with three kerbside pumps (glass globes lit as emit_window) on an island, an air and water stand, an oil "
+          "cabinet, oil stains. Anchors: door, light_neon_sign." + _E)
+ASSETS["factory_1935_a"] = dict(
+    build=e1935.build_factory, category="building", footprint=[6, 4], footprint_m=[48.0, 32.0], age=0.45, bevel=0.008, strict=True,
+    extra=dict(era="deco_and_wire", years=[1928, 1949], floors=2, height_class=3, plot="industry"),
+    cam={"far": dict(shot=(200.0, 135.0, 1.4, 40.0), target=(0, 0, 5.0)), "near": dict(shot=(60.0, 85.0, 2.0, 24.0), target=(-4, -12, 5.0))},
+    notes="Deco works by the bypass on 6 x 4 tiles: a white rendered office front with green steel windows in bands, half-round ends and a "
+          "central tower with five fins and a flagpole over the entrance; behind, brick production sheds under four north-light sawtooth roofs "
+          "(glazing to the north, slate to the south); a boiler house and a round chimney of 30 m; a loading yard and dock on the east. "
+          "Anchors: chimney_a (smoke), door, loading_a." + _E)
+ASSETS["carpark_1968_a"] = dict(
+    build=e1965.build_carpark, category="building", footprint=[6, 4], footprint_m=[48.0, 32.0], age=0.55, bevel=0.008, strict=True,
+    extra=dict(era="concrete_and_sodium", years=[1960, 1989], floors=5, height_class=3, plot="centre"),
+    cam={"far": dict(shot=(200.0, 135.0, 1.4, 40.0), target=(0, 0, 6.0)), "near": dict(shot=(60.0, 85.0, 2.0, 24.0), target=(4, -10, 6.0))},
+    notes="Multi-storey car park on 6 x 4 tiles: four open decks and a roof deck behind continuous precast spandrels, columns on an 8 m grid, "
+          "bay lines, oil stains and fluorescent fittings (emit_window) on the decks, roof-deck lamps; a helical ramp drum with its spiral parapet "
+          "at the south-east; a stair and lift tower with a glazed slot at the north-east; a barrier, a pay kiosk and a blue sign panel with no "
+          "letters at the entrance. The decks are empty: the engine parks cars on them (anchors deck_0..deck_4 at each deck's middle, on its "
+          "surface). Anchor: door." + _E)
+ASSETS["industry_power_1965_tower_a"] = dict(
+    build=e1965.build_cooling_tower, category="building", footprint=[12, 12], footprint_m=[96.0, 96.0], age=0.55, bevel=0.0, strict=True,
+    extra=dict(era="concrete_and_sodium", years=[1955, 2010], height_class=6, plot="industry", landmark=True),
+    cam={"far": dict(shot=(420.0, 135.0, 2.0, 32.0), target=(0, 0, 45.0)), "near": dict(shot=(160.0, 85.0, 2.0, 18.0), target=(0, -30, 25.0))},
+    notes="Natural-draught cooling tower of reinforced concrete on 12 x 12 tiles: a hyperboloid shell 110 m high, 90 m across the base and 54 m "
+          "at the throat, on a ring of 48 pairs of raking columns over its pond; formwork lifts as faint rings, the shell darker toward the lip, "
+          "the cold-water channel out toward its power station on +X, a cinder apron round it. Place three to six in a row by a power station "
+          "(era bible 7.3). Steam rises all the time: anchors steam_a (the middle of the top) and steam_a..f round it, at the lip." + _E)
+ASSETS["office_1970_a"] = dict(
+    build=e1965.build_office_slab, category="building", footprint=[5, 2], footprint_m=[40.0, 16.0], age=0.55, bevel=0.008, strict=True,
+    extra=dict(era="concrete_and_sodium", years=[1960, 1989], population=0, floors=12, height_class=5, plot="centre"),
+    cam={"far": dict(shot=(220.0, 135.0, 1.4, 40.0), target=(0, 0, 18.0)), "near": dict(shot=(80.0, 85.0, 2.0, 22.0), target=(-6, -6, 14.0))},
+    notes="Twelve-storey office slab of about 1970 on 5 x 2 tiles: a recessed glass lobby behind concrete pilotis, eleven floors of continuous "
+          "aluminium ribbon windows (blinds at all heights) between exposed-aggregate spandrel bands, blank precast end walls with a strip of stair "
+          "windows, a gravel roof with plant rooms, a lift motor room and an aerial mast; slab paving and a raised planter in front. A workplace "
+          "(people: 0). Anchor: door." + _E)
+ASSETS["civic_1970_a"] = dict(
+    build=e1965.build_civic, category="building", footprint=[6, 5], footprint_m=[48.0, 40.0], age=0.6, bevel=0.008, strict=True,
+    extra=dict(era="concrete_and_sodium", years=[1962, 1989], population=0, floors=3, height_class=3, plot="centre", landmark=True),
+    cam={"far": dict(shot=(220.0, 135.0, 1.4, 40.0), target=(0, 0, 8.0)), "near": dict(shot=(70.0, 85.0, 2.0, 22.0), target=(-4, -8, 7.0))},
+    notes="Brutalist civic centre and library of about 1970 on 6 x 5 tiles: a massive upper block of board-marked concrete with deep fins and "
+          "tall slot windows cantilevered over a recessed glazed ground floor on columns, an angular council chamber with a sloping roof and tall "
+          "windows on the east, a blank stair tower on the west, a raised podium with broad steps down to a plaza with a fountain basin, an "
+          "abstract concrete sculpture and planters. Board-marked concrete is the slot m_stone_boardmark (ashlar class: streaks, algae). "
+          "Anchor: door." + _E)
+ASSETS["industry_gasworks_1880_a"] = dict(
+    build=e1890.build_gasworks, category="building", footprint=[5, 5], footprint_m=[40.0, 40.0], age=0.8, bevel=0.008, strict=True,
+    extra=dict(era="brick_and_steam", years=[1860, 1960], height_class=4, plot="industry", landmark=True),
+    cam={"far": dict(shot=(220.0, 135.0, 1.4, 40.0), target=(0, 0, 10.0)), "near": dict(shot=(70.0, 85.0, 2.0, 24.0), target=(0, -6, 10.0))},
+    notes="The town gasworks on 5 x 5 tiles: a gasholder of 28 m in a two-tier guide frame of sixteen cast-iron columns with lattice girders, "
+          "its riveted bell part-risen (anchor gasholder at the crown: the engine may move the bell up and down if it is ever split out), a brick "
+          "retort house with round-headed windows, a louvred ridge and a glow at its open door (emit_hearth), a square stack of 27 m, coke heaps "
+          "in a cinder yard, a purifier shed in corrugated iron, a brick yard wall with an iron gate. Anchors: chimney_a, gasholder, "
+          "soot_retort_0..3, door." + _E)
+ASSETS["garage_1965_a"] = dict(
+    build=e1965.build_filling_station, category="building", footprint=[4, 3], footprint_m=[32.0, 24.0], age=0.5, bevel=0.008, strict=True,
+    extra=dict(era="concrete_and_sodium", years=[1958, 1989], height_class=1, plot="centre"),
+    cam={"far": dict(shot=(150.0, 135.0, 1.4, 40.0), target=(0, 0, 3.0)), "near": dict(shot=(44.0, 85.0, 2.0, 22.0), target=(-4, -6, 3.0))},
+    notes="Filling station of the 1960s on 4 x 3 tiles: a broad flat canopy on slim columns over two islands of tall square pumps, its fascia "
+          "banded red, white and blue (an oil company's colours, no words), fluorescent fittings in the soffit (emit_window), a glass sales kiosk, a "
+          "buff-brick service building with two roller-shuttered bays (one half open), a concrete forecourt with oil stains, a sign pylon with a "
+          "blank lightbox, an air line and a stack of tyres. Anchor: door (the kiosk)." + _E)

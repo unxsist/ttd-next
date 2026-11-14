@@ -441,6 +441,9 @@ def main():
                     bpy.data.objects.remove(o, do_unlink=True)
             bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
         drop([o for f in focus for o in f[1]])
+        for o in bpy.data.objects:  # the side camera of a long vehicle stands 15-20 m out on the camera side: clear that side
+            if o.type == "MESH" and not o.hide_render and o.matrix_world.translation.x < -6.5:
+                o.hide_render = True
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
         for k, (vid, x, y, yaw, tint) in enumerate(cast):

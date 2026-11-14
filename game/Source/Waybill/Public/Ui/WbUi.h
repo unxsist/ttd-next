@@ -643,7 +643,7 @@ bool bCanSave = false;              // the game can write and read a saved game
 		MarksSeen.Add(Name, FMarkSeen{ Shown, CurSurface });
 	}
 	/** The topmost surface of the frame last drawn under a point (0: none). */
-	uint32 SurfaceAt(const FVector2f& P) const { for (int32 i = Surfaces.Num() - 1; i >= 0; --i) { if (Surfaces[i].R.Contains(P)) { return Surfaces[i].Id; } } return 0; }
+	uint32 SurfaceAt(const FVector2f& At) const { for (int32 i = Surfaces.Num() - 1; i >= 0; --i) { if (Surfaces[i].R.Contains(At)) { return Surfaces[i].Id; } } return 0; }   // integration: was P, which hides the palette member (C4458, an error in this module)
 	bool WhyOpen() const { return Why.bOn; }
 	int32 NumToasts() const { return Toasts.Num(); }
 	bool LabelShown(uint32 ThingId) const { for (const FLabelHit& Hit : LabelHits) { if (Hit.Thing == ThingId) { return true; } } return false; }

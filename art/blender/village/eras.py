@@ -897,18 +897,49 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             g.box((sx0 + 0.35, 0.8, z + 0.95), (sx0 + 0.37, 3.6, z + 1.0), "m_iron", mats.srgb("#3E5A4A"))
             g.box((sx0 + 0.45, 3.0, z + 2.2), (sx0 + 0.75, 3.3, z + 2.3), "emit_sodium", (1.0, 1.0, 1.0))
         g.box((sx0 - 0.05, -2.45, zp + 2.4), (sx1 + 0.05, 4.05, zp + 2.55), "m_stone_concrete", (0.75, 0.75, 0.73), skip=("z0",))
-        # the mural on the east gable: a grid of coloured enamel panels, an abstract of the town, faded
-        MUR = [mats.srgb(h) for h in ("#B8642E", "#C9A24A", "#3E6A8A", "#6E7A4A", "#D8CDB8", "#8A4A3A", "#2E3A44")]
+        # the mural on the east gable: one framed enamel panel in the upper middle, about a third of the gable, of the
+        # kind a 1960s council commissioned: a sun over a river and the town's blocks, in large flat shapes. Sixty
+        # years have faded the enamel toward chalk and grey, and rain runs down over it from the coping.
+        def faded(hexc, k=0.55):
+            c = np.array(mats.srgb(hexc))
+            grey = np.full(3, c.mean())
+            return tuple(np.clip((c * (1 - k) + grey * k) * 0.85 + 0.06, 0, 1))
         g.push(sh.frame(1, 0.0, 0.0))
-        cw, ch = 1.3, 1.4
-        for cx in range(int((LY - 1.2) / cw)):
-            for cz in range(int((zr - z1 - 1.0) / ch)):
-                if rng.random() < 0.12:
-                    continue
-                c = vg.tint(rng.choice(MUR), rng, 0.06, 0.02)
-                xa_ = 0.6 + cx * cw
-                za_ = z1 + 0.5 + cz * ch
-                g.box((xa_ + 0.03, -0.04, za_ + 0.03), (xa_ + cw - 0.03, 0.0, za_ + ch - 0.03), "m_paint", c, skip=("y1",))
+        pw, ph = 5.4, 10.2
+        px0 = (LY - pw) / 2
+        pz0 = zr - 1.6 - ph
+        fy = -0.06                                           # the panel stands 6 cm proud on its frame
+        g.box((px0 - 0.18, fy - 0.04, pz0 - 0.18), (px0 + pw + 0.18, 0.0, pz0 + ph + 0.18), "m_alu", (0.42, 0.42, 0.4), skip=("y1",))   # the steel frame
+        def rect(xa, za, xb, zb, c, d=0.0):
+            g.quad((px0 + xa, fy - 0.045 - d, pz0 + za), (px0 + xb, fy - 0.045 - d, pz0 + za), (px0 + xb, fy - 0.045 - d, pz0 + zb), (px0 + xa, fy - 0.045 - d, pz0 + zb), "m_paint", c)
+        rect(0.0, 0.0, pw, ph, faded("#C9BFA6", 0.3))                                         # the ground: chalky cream
+        rect(0.0, ph * 0.62, pw, ph, faded("#6E8FA6", 0.45), 0.003)                           # the sky band, a pale blue
+        sun_c, sun_r = (pw * 0.62, ph * 0.8), 1.15                                            # the sun: an ochre disc
+        n = 20
+        pts = [(px0 + sun_c[0] + sun_r * math.cos(2 * math.pi * k / n), fy - 0.052, pz0 + sun_c[1] + sun_r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        g.add(pts, [tuple(range(n))[::-1]], "m_paint", faded("#D99A2E", 0.4))
+        for k, zz in enumerate((ph * 0.44, ph * 0.38, ph * 0.32)):                           # the river: three bands of blue-green
+            rect(0.0, zz, pw, zz + 0.32, faded(("#3E6A6E", "#567E7A", "#2E5260")[k], 0.45), 0.006)
+        xs = 0.2                                                                               # the town: stepped blocks, slab and tower
+        for (w, h, c) in ((0.9, 1.6, "#8A4A3A"), (0.7, 2.6, "#5A5E62"), (1.1, 1.2, "#B8642E"), (0.6, 3.4, "#4A4E52"), (1.0, 2.0, "#8A6A4A"), (0.7, 1.4, "#7A3E3A")):
+            rect(xs, ph * 0.5, xs + w, ph * 0.5 + h, faded(c, 0.5), 0.009)
+            for wz in np.arange(ph * 0.5 + 0.3, ph * 0.5 + h - 0.2, 0.45):                   # their windows, as dark slits
+                rect(xs + 0.12, wz, xs + w - 0.12, wz + 0.1, faded("#2E3236", 0.3), 0.012)
+            xs += w + 0.05
+        rect(0.0, 0.0, pw, ph * 0.3, faded("#6E7A4A", 0.5), 0.003)                           # the fields below the river
+        for k in range(4):                                                                     # furrows as long diagonals
+            x0_ = 0.3 + k * 1.3
+            g.add([(px0 + x0_, fy - 0.058, pz0 + 0.2), (px0 + x0_ + 0.18, fy - 0.058, pz0 + 0.2), (px0 + x0_ + 1.0, fy - 0.058, pz0 + ph * 0.28), (px0 + x0_ + 0.82, fy - 0.058, pz0 + ph * 0.28)],
+                  [(3, 2, 1, 0)], "m_paint", faded("#5A6438", 0.5))
+        # rain: dark streaks from the coping over the panel and down the concrete below it (cut as strips, so the tint has vertices)
+        for k in range(9):
+            xr = rng.uniform(-0.1, pw + 0.1)
+            ln = rng.uniform(ph * 0.3, ph + 1.2)
+            wr = rng.uniform(0.04, 0.1)
+            ztop = pz0 + ph + 0.18
+            cs = np.array([[0.62, 0.61, 0.58], [0.62, 0.61, 0.58], [0.4, 0.4, 0.38], [0.4, 0.4, 0.38]])      # darkest at the coping, fading down
+            g.add([(px0 + xr, fy - 0.07, ztop - ln), (px0 + xr + wr, fy - 0.07, ztop - ln), (px0 + xr + wr, fy - 0.07, ztop), (px0 + xr, fy - 0.07, ztop)],
+                  [(3, 2, 1, 0)], "m_matte", cs)
         g.pop()
     # ---- the ground: a paved forecourt, bins, the passage
     T.paving(g, rng, x0, -7.45, x1, y0, "m_paving", z=0.015, col=(0.82, 0.82, 0.8))

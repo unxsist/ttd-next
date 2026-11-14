@@ -13,7 +13,7 @@
    -0.5
   ],
   "max": [
-   29.15,
+   29.23,
    7.45,
    32.45
   ]
@@ -31,7 +31,7 @@
    0.2
   ]
  },
- "tris": 48004,
+ "tris": 47070,
  "materials": [
   "m_alu",
   "m_paint",
@@ -50,7 +50,7 @@
  ],
  "vertex_color": true,
  "textures": 15,
- "bytes": 31810844,
+ "bytes": 31684664,
  "problems": [],
  "notes": "People living here: 200. Concrete and Sodium: another estate's deck-access slab, to mix with flats_1960_slab_a (same footprint, height and people): warm buff precast panels with dark exposed-aggregate spandrels, maisonettes on access decks every second floor, one lift tower off-centre, an exposed concrete stair tower on the west gable with sodium-lit landings, a faded enamel-panel mural on the east gable, a balcony to every flat at the back, a long louvred plant housing and brick flues on the roof. Anchors: door (the lift tower), door_b (the gable stair). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -59,10 +59,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 4.5,
-  "coverage": 0.455,
-  "area_m2": 24098.55,
-  "borrowed_faces": 9550,
-  "seconds": 11.2,
+  "coverage": 0.46,
+  "area_m2": 24082.72,
+  "borrowed_faces": 9590,
+  "seconds": 8.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -75,10 +75,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.297,
-   0.011,
-   0.13,
-   0.176
+   0.296,
+   0.01,
+   0.122,
+   0.181
   ]
  },
  "footprint_m": [

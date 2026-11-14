@@ -60,7 +60,7 @@ SCENES["var"] = dict(road=("m_paving_gravel", (0.5, 0.5, 0.51)), pave=(0.86, 0.8
 ERA = ARGS.get("era", "1890")
 TOWN = [(a, x, y, 0) for (a, x, y) in SCENES[ERA]["assets"]]
 VIEWS = {"street": SCENES[ERA]["street"], "near": SCENES[ERA]["near"]}
-VIEWS.update({"b05": ((240.0, 85.0, 2.2, 40.0), (84, 40, 50.0)), "slabb": ((170.0, 85.0, 2.2, 38.0), (16, -2, 14.0)), "roof95": ((110.0, 85.0, 2.0, 40.0), (40, 44, 58.0)), "b65": ((120.0, 85.0, 2.0, 34.0), (-36, 40, 22.0))})
+VIEWS.update({"gable": ((110.0, 85.0, 2.0, 38.0), (65, 1, 17.0), 135.0), "b05": ((240.0, 85.0, 2.2, 40.0), (84, 40, 50.0)), "slabb": ((170.0, 85.0, 2.2, 38.0), (16, -2, 14.0)), "roof95": ((110.0, 85.0, 2.0, 40.0), (40, 44, 58.0)), "b65": ((120.0, 85.0, 2.0, 34.0), (-36, 40, 22.0))})
 SUN = dict(sun_az=292.0, sun_el=24.0)      # a spring evening: low, from the west-north-west
 
 
@@ -119,7 +119,7 @@ def main():
             except Exception as e:  # noqa: BLE001
                 print(f"eras: preview on {side.get('id')} failed: {e}")
         for v in views:
-            wb.gamecam(objs, wb.out(f"eras_{ERA}_{v}.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
+            wb.gamecam(objs, wb.out(f"eras_{ERA}_{v}.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **({**kw, "az": VIEWS[v][2]} if len(VIEWS[v]) > 2 else kw))
     if "clean" in ARGS or "both" in ARGS:
         for (ob, side, path) in placed:
             try:
@@ -127,7 +127,7 @@ def main():
             except Exception as e:  # noqa: BLE001
                 print(f"eras: remove on {side.get('id')} failed: {e}")
         for v in views:
-            wb.gamecam(objs, wb.out(f"eras_{ERA}_{v}_clean.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **kw)
+            wb.gamecam(objs, wb.out(f"eras_{ERA}_{v}_clean.jpg"), shot=VIEWS[v][0], target=VIEWS[v][1], **({**kw, "az": VIEWS[v][2]} if len(VIEWS[v]) > 2 else kw))
 
 
 main()

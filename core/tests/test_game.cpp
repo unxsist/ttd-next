@@ -884,8 +884,8 @@ WB_TEST(roads_and_town_plans_in_the_map) {
     WB_EXPECT_EQ(road_surface(w.map.tile(40, 9).road), kSurfaceSetts);
     // Track across the street at right angles is a level crossing; along it, or onto a bend, it is refused.
     WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{70, 19}, tool::Node{94, 19}, tool::DragOptions())).ok());
-    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceNS, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
-    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{60, 30, kLayerSurface, kPieceEW, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceNS, kFormFlat, kLand, 0}})).first_error() == Err::RoadInTheWay);
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{60, 30, kLayerSurface, kPieceEW, kFormFlat, kLand, 0}})).first_error() == Err::RoadInTheWay);
     // Only at the ground's level: not on a bank across the street.
     WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand + 1), 0}})).first_error() == Err::NeedsFlatLand);
     // Dragged across the street at a slant, the tool bends the line so that it crosses square.
@@ -901,7 +901,7 @@ WB_TEST(roads_and_town_plans_in_the_map) {
     WB_EXPECT(w.plan(across).ok());
     // No building on a road.
     WB_EXPECT(w.plan(cmd::place_object(content->find_object("house_cottage_a"), 40 * kTileMm + kHalfTileMm, 9 * kTileMm + kHalfTileMm, 0, 1)).first_error() ==
-              Err::TrackInTheWay);
+              Err::RoadInTheWay);
     // A town's plan.
     const u32 west = w.towns.id_at(0);
     WB_MUST(w, cmd::plan_road(west, 30, 20, kRoadMain, (1 << kEdgeE) | (1 << kEdgeW), 2000));
@@ -1884,4 +1884,118 @@ WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
     if (!err.empty()) std::printf("  %s\n", err.c_str());
     WB_EXPECT_EQ(again.map.curves.size(), w.map.curves.size());
     for (std::size_t i = 0; i < again.map.curves.size() && i < w.map.curves.size(); ++i) WB_EXPECT(again.map.curves[i] == w.map.curves[i]);
+}
+
+// Five things a player expects to build with the guideway (the engine engineer's Swift scene):
+// a station over a street, taking a guideway up again, a drag that only looks joined to a big
+// curve, a pylon at the end of a street, and the station's 32 m roof and piers.
+WB_TEST(the_guideway_builds_where_a_player_expects) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    w.init(content, 192, 128, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 100000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    const i32 up = kLand + 9;
+    const auto street = [&](i32 x, i32 y, int edges) {
+        w.companies[0].unlimited = true;
+        WB_MUST(w, cmd::set_road(x, y, kRoadStreet, edges, kSurfaceTarmac));
+        w.companies[0].unlimited = false;
+    };
+    // 1. A station over a street (it is 10 m up); and a road is called a road, not track.
+    for (i32 y = 4; y <= 14; ++y) street(24, y, (1 << kEdgeS) | (1 << kEdgeN));
+    const Plan over = w.plan(cmd::build_platform(20, 10, kAxisEW, 8, up, kNoId, kLayerGuide));
+    if (!over.ok()) std::printf("  over a street: %s\n", err_text(over.first_error()));
+    WB_EXPECT(over.ok());
+    street(30, 20, (1 << kEdgeS) | (1 << kEdgeN));
+    const Plan ground = w.plan(cmd::lay_track({TrackItem{30, 20, kLayerSurface, kPieceNS, kFormFlat, static_cast<i8>(kLand), 0, kRailMaglev}}));
+    WB_EXPECT(ground.first_error() == Err::RoadInTheWay);
+    WB_EXPECT(why_problem(ground.problems[0]).find("road") != std::string::npos);
+    build(g, cmd::build_platform(20, 10, kAxisEW, 8, up, kNoId, kLayerGuide), "the station over the street");
+    // 5. Its roof and piers: two tiles each side are claimed. A house there refuses it; a tree there goes.
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 52 * kTileMm + kHalfTileMm, 32 * kTileMm + kHalfTileMm, 0, 1)); // two tiles north of row 30
+    WB_MUST(w, cmd::place_object(content->find_object("tree_oak_a"), 60 * kTileMm + kHalfTileMm, 29 * kTileMm + kHalfTileMm, 0, 2));       // a tile south of row 30
+    WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 64 * kTileMm + kHalfTileMm, 33 * kTileMm + kHalfTileMm, 0, 3)); // three tiles north: clear of it
+    w.companies[0].unlimited = false;
+    const Plan near_house = w.plan(cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(near_house.first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(!near_house.problems.empty() && near_house.problems[0].x == 52 && near_house.problems[0].y == 32);
+    WB_EXPECT(why_problem(near_house.problems[0]).find("32 m") != std::string::npos);
+    const Plan plain = w.plan(cmd::build_platform(56, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(plain.ok());
+    WB_EXPECT(plain.cost >= 8 * (2 * balance::kPricePlatformTile + 4 * balance::kPricePlazaTile));
+    const u32 objects_before = w.map.objects.live_count();
+    build(g, cmd::build_platform(56, 30, kAxisEW, 8, up, kNoId, kLayerGuide), "the station with its plaza");
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before - 1); // the oak went; the house three tiles off stands
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before);
+    // 4. A pylon at the end of a street (one edge), not on a junction.
+    street(40, 60, 1 << kEdgeS);
+    TrackItem end_pylon{40, 60, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};
+    WB_EXPECT(w.plan(cmd::lay_track({end_pylon})).ok());
+    street(44, 60, (1 << kEdgeS) | (1 << kEdgeN) | (1 << kEdgeE));
+    TrackItem junction_pylon{44, 60, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};
+    WB_EXPECT(w.plan(cmd::lay_track({junction_pylon})).first_error() == Err::NoPylonHere);
+    // 2. Taking a guideway up again: the remove tool lifts it, pays some back, and an undo restores it.
+    tool::DragOptions el;
+    el.rail = kRailMaglev;
+    el.elevated = true;
+    build(g, tool::drag_track(w.map, *content, tool::Node{2 * 100, 2 * 80 + 1}, tool::Node{2 * 130, 2 * 80 + 1}, el), "a guideway to take up");
+    u32 pylons = 0;
+    for (i32 x = 100; x < 130; ++x) pylons += (w.map.tile(x, 80).flags & kTilePylon) != 0 ? 1u : 0u;
+    WB_EXPECT(pylons >= 6);
+    const Command lift = tool::drag_remove(w.map, tool::Node{2 * 100, 2 * 80 + 1}, tool::Node{2 * 130, 2 * 80 + 1}, el);
+    std::vector<TrackItem> lifted;
+    track_items_of(lift, lifted);
+    WB_EXPECT_EQ(lifted.size(), 30);
+    const Plan lp = w.plan(lift);
+    WB_EXPECT(lp.ok() && lp.cost < 0);
+    build(g, lift, "taking it up");
+    u32 left = 0;
+    for (i32 x = 100; x < 130; ++x) left += w.map.tile(x, 80).guide != 0 || (w.map.tile(x, 80).flags & (kTilePylon | kTileBlocked)) != 0 ? 1u : 0u;
+    WB_EXPECT_EQ(left, 0);
+    WB_MUST(w, cmd::undo());
+    u32 back = 0;
+    for (i32 x = 100; x < 130; ++x) back += (w.map.tile(x, 80).flags & kTilePylon) != 0 ? 1u : 0u;
+    WB_EXPECT_EQ(back, pylons);
+    // ... and an elevated station comes off it with remove_station, then its guideway with the tool.
+    WB_MUST(w, cmd::remove_station(20, 10, 27, 10));
+    WB_EXPECT(w.plan(tool::drag_remove(w.map, tool::Node{2 * 20, 2 * 10 + 1}, tool::Node{2 * 28, 2 * 10 + 1}, el)).ok());
+    // 3. A drag that starts beside a big curve's staircase (where the drawn curve passes) without
+    // joining it is refused, naming the curve; from the curve's own end it joins.
+    tool::DragOptions bend;
+    bend.curve_radius_m = 0;
+    build(g, tool::drag_track(w.map, *content, tool::Node{2 * 150 + 1, 2 * 4}, tool::Node{2 * 150 + 1 + 30, 2 * 4 + 120}, bend), "a line with a big curve");
+    WB_EXPECT_EQ(w.map.curves.size(), 1);
+    if (w.map.curves.empty()) return;
+    const CurveInfo& info = w.map.curve_info[0];
+    // A piece in the middle of the staircase, and a free tile across one of the edges it does not use.
+    bool tried = false;
+    for (std::size_t k = info.pieces.size() / 3; k < info.pieces.size() && !tried; ++k) {
+        const u32 r = info.pieces[k];
+        const i32 tx = w.map.tile_x(ref_tile(r));
+        const i32 ty = w.map.tile_y(ref_tile(r));
+        for (int e = 0; e < 4 && !tried; ++e) {
+            if (kPieceEndA[ref_piece(r)] == e || kPieceEndB[ref_piece(r)] == e) continue;
+            const i32 nx = tx + kEdgeDx[e];
+            const i32 ny = ty + kEdgeDy[e];
+            if (w.map.tile(nx, ny).track != 0) continue;
+            // Start on the shared edge, run straight away from the curve for six tiles.
+            const tool::Node from{2 * tx + kEdgeHx[e], 2 * ty + kEdgeHy[e]};
+            const tool::Node to{from.hx + 12 * kEdgeDx[e], from.hy + 12 * kEdgeDy[e]};
+            const Plan beside = w.plan(tool::drag_track(w.map, *content, from, to, tool::DragOptions()));
+            WB_EXPECT(beside.first_error() == Err::CurveInTheWay);
+            tried = true;
+        }
+    }
+    WB_EXPECT(tried);
+    const tool::Node b{info.bhx, info.bhy};
+    const u32 hout = ref_heading(info.pieces.back());
+    const tool::Node on{b.hx + 10 * kHeadingHx[hout], b.hy + 10 * kHeadingHy[hout]};
+    const Plan joined = w.plan(tool::drag_track(w.map, *content, b, on, tool::DragOptions()));
+    WB_EXPECT(joined.ok() || joined.first_error() != Err::CurveInTheWay);
 }

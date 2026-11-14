@@ -26,6 +26,8 @@ constexpr i32 kGuideMinRadiusMm = 400000; // a guideway turns only on big curves
 constexpr i64 kPriceGuideBeamPerKm = 40000; // beams: 320 a straight tile, a little over three times plain track
 constexpr i64 kPriceGuidePylon = 700;
 constexpr i64 kPriceGuidePylonWater = 1800;
+constexpr i32 kStationPlazaTiles = 2;      // an elevated station's roof and piers: this many tiles each side of its platform
+constexpr i64 kPricePlazaTile = 150;       // and their ground: cleared, paved, the piers' footings
 constexpr i64 kUpkeepGuidePiece = 16;
 constexpr i32 kUpkeepRailPermille[4] = {1000, 1500, 2000, 3000}; // upkeep of track by its kind
 

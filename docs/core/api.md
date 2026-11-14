@@ -1148,6 +1148,12 @@ that first"). The words come from the snapshot, so the interface can call these 
 English only; every sentence is made in `core/src/present_why.cpp` and nowhere else, so that a
 translation replaces one file. `err_text` stays the short form for logs.
 
+The sentence names the real cause. A road is `Err::RoadInTheWay` (track crosses a road only
+straight across, on level ground; a guideway passes over it), never "track". A guideway's beam
+too low is `Err::NoClearance` with `n2` 1, which speaks of the beam, a building and 6 m over a
+road or track, not of a bridge. A building under an elevated station's roof is
+`Err::ObjectInTheWay` with `n1` 1.
+
 ### 16.3 Ways out of a deadlock
 
 ```cpp
@@ -1511,9 +1517,9 @@ and the bore:
   never below the clearance). It climbs as track does, one level a tile at most.
 - **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand. A pylon
   never stands on track, a station, a depot, a bank or cutting, a bridge, or a tile with a
-  building. On a road it stands only at the verge of a straight lane, street or main road
-  (`road_takes_pylon`): never on a junction, a bend, a level crossing or an arterial's
-  carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
+  building. On a road it stands only at the verge of a straight lane, street or main road,
+  or at a street's dead end (`road_takes_pylon`): never on a junction, a bend, a level crossing or
+  an arterial's carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
   (`kGuidePylonMaxM`), and it may stand in water.
   - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
     metres). Seven arterials side by side, with no tile between them, cannot be crossed.
@@ -1542,13 +1548,27 @@ and the bore:
 layer travels in the axis argument as `axis | layer << 4`; commands carry six numbers).
 - It builds the platform up on the guideway at `level` (the running surface). The platform edge is
   1 m higher (the `station_2045_maglev_*` sidecars' `station_kit`).
-- The ground below must be free: no track, road, water or building. That ground is the plaza under
-  the station.
-- Twice the price of a ground platform.
+- It may stand over a street or ground track (10 m up, the beam's 6 m clearance kept), not over
+  water, a building or a depot.
+- Its roof and piers: the 2045 kit is 32 m wide (piers at 11.3 and 14 m from the axis), so it
+  claims `kStationPlazaTiles` (2) tiles each side of its platform. A building there refuses it
+  (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or another
+  company's station; its own platforms may stand there. Trees and props there are cleared (an
+  undo brings them back), and each plaza tile costs `kPricePlazaTile` (150).
+- Twice the price of a ground platform, and the plaza.
 - `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
   `platform_pieces(tile)` say it for one tile.
 - The station is a single platform road. A turnout's S-bend would break the curve rule (no kinks
   on a guideway).
+
+**Taking it up.** `tool::drag_remove` lifts guideway pieces as it does track, with the salvage
+refund; a pylon goes with its tile's last piece, and an undo puts it all back. An elevated
+station comes off with `cmd::remove_station` first (as a ground station does), then its
+guideway with the tool.
+
+**Big curves and new track.** New track that ends against a big curve's tile without joining it
+(beside its staircase, where the drawn curve passes) is refused, `Err::CurveInTheWay`: it would
+look joined and not be. Join a curve at its ends, straight on.
 
 **Depots and ramps.** A maglev depot stands on a ground guideway (`build_depot(..., kRailMaglev)`).
 The elevated guideway comes down to it on a ramp. `DragOptions::elevated` from a fixed end at

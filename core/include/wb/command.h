@@ -176,7 +176,8 @@ enum class Err : u16 {
     NoPylonHere,       // a guideway pylon cannot stand on this tile (a road, track, a building, or too tall: n1 = its height)
     CurveTooTight,     // a guideway turns only on big curves of at least n1 m radius (docs/core/api.md 8.1)
     CurveOffTrack,     // a big curve's staircase of pieces is not all there (n1 the radius in m)
-    CurveInTheWay,     // other track on a big curve's tiles, or joining it at its ends other than straight on
+    CurveInTheWay,     // other track on a big curve's tiles, or joining it at its ends other than straight on, or ending against it
+    RoadInTheWay,      // a road is here (track crosses one only straight across, on level ground)
     NotImplemented,
     Count
 };

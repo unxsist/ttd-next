@@ -110,11 +110,12 @@ constexpr u16 make_road(int cls, int edges, int surface) {
     return static_cast<u16>((edges & 0xF) | ((cls & 7) << 4) | ((surface & 7) << 8));
 }
 enum RoadClass : u8 { kRoadNone = 0, kRoadLane = 1, kRoadStreet = 2, kRoadMain = 3, kRoadArterial = 4 };
-// May a guideway pylon stand on this road's verge (docs/core/api.md 17.8)? A straight road (no
-// junction, no bend) of a lane, a street or a main road; never an arterial's carriageway. (A level
-// crossing is refused by its track.)
+// May a guideway pylon stand on this road's verge (docs/core/api.md 17.8)? A straight road or the
+// end of one (no junction, no bend) of a lane, a street or a main road; never an arterial's
+// carriageway. (A level crossing is refused by its track.)
 constexpr bool road_takes_pylon(u16 road) {
-    return road_class(road) >= kRoadLane && road_class(road) <= kRoadMain && (road_edges(road) == 5 || road_edges(road) == 10);
+    const u8 e = road_edges(road);
+    return road_class(road) >= kRoadLane && road_class(road) <= kRoadMain && (e == 5 || e == 10 || e == 1 || e == 2 || e == 4 || e == 8);
 }
 enum RoadSurface : u8 { kSurfaceEarth = 0, kSurfaceGravel = 1, kSurfaceSetts = 2, kSurfaceTarmac = 3, kSurfaceMarked = 4 };
 

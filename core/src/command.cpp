@@ -267,7 +267,8 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
             for (i32 x = fp.x0; x <= fp.x1; ++x) {
                 const Tile& t = m.tile(x, y);
                 if ((t.flags & kTileBlocked) != 0) return fail(Err::ObjectInTheWay, x, y);
-                if (t.track != 0 || t.station != 0 || t.road != 0) return fail(Err::TrackInTheWay, x, y);
+                if (t.track != 0 || t.station != 0) return fail(Err::TrackInTheWay, x, y);
+                if (t.road != 0) return fail(Err::RoadInTheWay, x, y);
                 const bool wet = t.ground == static_cast<u8>(Ground::Water);
                 if (wet && !on_water) return fail(Err::WaterInTheWay, x, y);
                 if (!wet && hi - lo > balance::kFoundationMax) return fail(Err::NeedsFlatLand, x, y);
@@ -385,7 +386,7 @@ CmdResult do_build_track(World& w, const Command& c, bool exec) {
     const Err fit = track_fits(m, x, y, static_cast<u8>(t.track | mask));
     if (fit != Err::Ok) return fail(fit, x, y);
     if (t.depot != 0) return fail(Err::TrackInTheWay, x, y);
-    if (!road_track_compatible(t.road, static_cast<u8>(t.track | mask))) return fail(Err::TrackInTheWay, x, y);
+    if (!road_track_compatible(t.road, static_cast<u8>(t.track | mask))) return fail(Err::RoadInTheWay, x, y);
     u8 formation = kFormFlat;
     i32 level = 0;
     land_formation(m, x, y, formation, level);
@@ -619,7 +620,7 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
             const Tile& t = m.tile(x, y);
             if (t.station == 0) continue;
             if (t.owner != c.company) return fail(Err::NotOwner, x, y);
-            if (any_piece_reserved(w, m.tile_index(x, y), kLayerSurface, t.track)) return fail(Err::TrainInTheWay, x, y);
+            if (any_piece_reserved(w, m.tile_index(x, y), static_cast<Layer>(platform_layer(t)), platform_pieces(t))) return fail(Err::TrainInTheWay, x, y); // (an elevated station: its guideway)
             any = true;
         }
     }
@@ -1259,7 +1260,7 @@ const char* err_text(Err e) {
     case Err::AlreadyBuilt: return "already built";
     case Err::NothingThere: return "nothing to act on here";
     case Err::NotOwner: return "this belongs to another company";
-    case Err::NoClearance: return "not enough room under the bridge";
+    case Err::NoClearance: return "not enough room underneath";
     case Err::NoCover: return "not enough ground over the tunnel";
     case Err::NotAligned: return "not aligned to the grid";
     case Err::NotStraight: return "must be a straight row of tiles";
@@ -1292,6 +1293,7 @@ const char* err_text(Err e) {
     case Err::CurveTooTight: return "the curve is too tight";
     case Err::CurveOffTrack: return "the track does not follow the curve";
     case Err::CurveInTheWay: return "a curve is in the way";
+    case Err::RoadInTheWay: return "a road is in the way";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

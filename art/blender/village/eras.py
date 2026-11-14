@@ -820,9 +820,9 @@ def facade(g, P, rng, a, b, levels, nb, st, ends=(True, True)):
             eb = pw if (i < nb - 1 or ends[1]) else 0.0
             # piers between bays (white), full storey
             if i > 0 or ends[0]:
-                g.box((bx0 - (pw / 2 if i > 0 else 0.0), -0.04, z), (bx0 + pw / 2, 0.0, zt), "m_stone_concrete_white", vg.tint(wc, rng, 0.02, 0.0), skip=("y1", "z0", "z1"))
+                g.box((bx0 - (pw / 2 if i > 0 else 0.0), -st.get("pier_out", 0.04), z), (bx0 + pw / 2, 0.0, zt), "m_stone_concrete_white", vg.tint(wc, rng, 0.02, 0.0), skip=("y1", "z0", "z1"))
             if i == nb - 1 and ends[1]:
-                g.box((bx1 - pw / 2, -0.04, z), (bx1, 0.0, zt), "m_stone_concrete_white", vg.tint(wc, rng, 0.02, 0.0), skip=("y1", "z0", "z1"))
+                g.box((bx1 - pw / 2, -st.get("pier_out", 0.04), z), (bx1, 0.0, zt), "m_stone_concrete_white", vg.tint(wc, rng, 0.02, 0.0), skip=("y1", "z0", "z1"))
             xa, xb = bx0 + (pw / 2 if i > 0 else (pw if ends[0] else 0.0)), bx1 - (pw / 2 if i < nb - 1 else (pw if ends[1] else 0.0))
             typ = st["bay"](li, i, kind, rng)
             _bay_2045(g, P, rng, xa, xb, z, zt, typ, st, li, i)
@@ -937,7 +937,7 @@ def build_tower_timber(seed=2045):
         if corner:
             return "balcony"
         return "glass" if rng_.random() < 0.62 else "timber"
-    st = dict(bay=bay, timber=_timber_mix(9), fins=2, lit=0.18, balcony_d=1.7, planted=True, plants=0.3, frame=ANTH)
+    st = dict(bay=bay, timber=_timber_mix(9), fins=2, lit=0.18, balcony_d=1.7, planted=True, plants=0.3, frame=ANTH, pier=0.42, pier_out=0.16, slab=0.26)
     corners = [(-R, -R), (R, -R), (R, R), (-R, R)]
     for k in range(4):
         facade(g, P, rng, corners[k], corners[(k + 1) % 4], levels, 5, st)

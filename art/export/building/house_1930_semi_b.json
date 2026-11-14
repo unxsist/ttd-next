@@ -15,7 +15,7 @@
   "max": [
    7.47,
    7.45,
-   10.9451
+   10.9763
   ]
  },
  "parts": [],
@@ -31,22 +31,22 @@
    0.3
   ],
   "chimney_a": [
-   -0.4337,
-   0.0035,
-   10.6353
+   -0.4225,
+   -0.0176,
+   10.6402
   ],
   "chimney_b": [
-   -6.5902,
-   0.0186,
-   10.8581
+   -6.6003,
+   0.0291,
+   10.8887
   ],
   "chimney_c": [
-   6.255,
-   -0.0234,
-   10.9451
+   6.2939,
+   0.0111,
+   10.8495
   ]
  },
- "tris": 58946,
+ "tris": 58903,
  "materials": [
   "m_brick_red",
   "m_plaster_white",
@@ -56,20 +56,20 @@
   "m_timber",
   "glass_window",
   "nosnow_interior",
-  "m_timber_bare",
   "m_brass",
   "m_matte",
   "emit_room",
-  "m_roof_clay",
   "m_roof_clay_plain",
+  "m_roof_clay",
   "m_iron",
   "m_paving",
+  "m_timber_bare",
   "foliage_grass",
   "foliage_herbs"
  ],
  "vertex_color": true,
  "textures": 25,
- "bytes": 49653464,
+ "bytes": 49638136,
  "problems": [],
  "notes": "People living here: 8. Deco and Wire: the semi pair in red brick throughout, a gabled dormer rendered white over each bay, the same gardens as semi A. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -77,11 +77,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 14.0,
-  "coverage": 0.423,
-  "area_m2": 2275.13,
-  "borrowed_faces": 20502,
-  "seconds": 10.8,
+  "px_per_m": 13.8,
+  "coverage": 0.415,
+  "area_m2": 2277.06,
+  "borrowed_faces": 20441,
+  "seconds": 22.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -94,10 +94,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.473,
-   0.04,
-   0.166,
-   0.222
+   0.445,
+   0.045,
+   0.185,
+   0.227
   ]
  },
  "footprint_m": [
@@ -105,8 +105,8 @@
   15.0
  ],
  "made_by": "art/blender/village",
- "suggested_age": 0.48,
- "height_m": 10.95,
+ "suggested_age": 0.36,
+ "height_m": 10.98,
  "era": 1930,
  "population": 8,
  "floors": 2

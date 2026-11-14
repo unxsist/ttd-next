@@ -42,15 +42,16 @@ SCENES = {
         street=((170.0, 85.0, 2.2, 38.0), (6, -2, 5.0)), near=((60.0, 85.0, 2.0, 34.0), (-8, -4, 4.0))),
     "1965": dict(road=("m_paving_gravel", (0.5, 0.5, 0.51)), pave=(0.86, 0.86, 0.85), assets=[
         ("tower_1965_point_a", -36, 4), ("flats_1960_slab_a", 16, 0), ("house_1960_estate_a", 64, 0), ("house_1890_terrace_a", 80, 0), ("house_1890_terrace_a", 88, 0),
-        ("tower_1965_point_a", -36, 44), ("church_a", 16, 34), ("house_1960_estate_a", -68, 0)],
+        ("tower_1965_point_a", -36, 44), ("church_a", 16, 34), ("house_1960_estate_a", -68, 0), ("flats_1960_walkup_a", 104, 0), ("block_1965_maison_a", -96, 0)],
         street=((300.0, 85.0, 2.4, 40.0), (8, 6, 14.0)), near=((120.0, 85.0, 2.0, 34.0), (-36, -2, 20.0))),
     "1995": dict(road=("m_paving_gravel", (0.45, 0.45, 0.46)), pave=(0.9, 0.84, 0.8), assets=[
         ("tower_1965_point_a_clad", -36, 4), ("flats_1995_a", 0, 0), ("house_1995_a", 28, 0), ("house_1995_a", 44, 0), ("house_1960_estate_a", 64, 0),
-        ("house_1890_terrace_a", 80, 0), ("house_1930_semi_a", -64, 0), ("tower_1965_point_a_clad", -36, 44), ("church_a", 16, 34)],
+        ("house_1890_terrace_a", 80, 0), ("house_1930_semi_a", -64, 0), ("tower_1965_point_a_clad", -36, 44), ("church_a", 16, 34),
+        ("flats_2000_infill_a", 92, 0), ("house_1890_terrace_a", 104, 0), ("flats_2000_row_a", 120, 0), ("tower_2005_a", 40, 44)],
         street=((300.0, 85.0, 2.4, 40.0), (2, 6, 14.0)), near=((120.0, 85.0, 2.0, 34.0), (-36, -2, 20.0))),
     "2045": dict(road=("m_paving", (1.04, 1.04, 1.02)), pave=(1.04, 1.04, 1.02), assets=[
         ("tower_2045_timber_a", -36, 4), ("block_2040_court_a", 8, 16), ("house_2040_row_a", 48, 0), ("tower_2045_white_a", 80, 8), ("house_1890_terrace_a", -56, 0),
-        ("house_1890_terrace_a", -64, 0), ("church_a", -40, 50), ("tower_2045_timber_a", 48, 44)],
+        ("house_1890_terrace_a", -64, 0), ("church_a", -40, 50), ("tower_2045_timber_a", 48, 44), ("flats_2035_infill_a", -76, 0), ("flats_2035_row_a", 108, 0)],
         street=((420.0, 85.0, 2.6, 40.0), (8, 10, 24.0)), near=((150.0, 85.0, 2.0, 34.0), (-36, -2, 28.0))),
 }
 ERA = ARGS.get("era", "1890")

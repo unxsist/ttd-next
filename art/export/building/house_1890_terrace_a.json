@@ -58,8 +58,8 @@
   "emit_room",
   "m_brass",
   "m_matte",
-  "m_roof_slate",
   "m_roof_slate_plain",
+  "m_roof_slate",
   "m_iron",
   "m_roof_clay_plain",
   "m_paving",
@@ -70,7 +70,7 @@
  ],
  "vertex_color": true,
  "textures": 29,
- "bytes": 53328468,
+ "bytes": 53327896,
  "problems": [
   "footprint: 8.20 x 14.90 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
  ],
@@ -82,9 +82,9 @@
   "uv_index": 1,
   "px_per_m": 17.8,
   "coverage": 0.534,
-  "area_m2": 1766.55,
+  "area_m2": 1762.1,
   "borrowed_faces": 3704,
-  "seconds": 14.9,
+  "seconds": 14.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -97,10 +97,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.403,
-   0.048,
-   0.151,
-   0.295
+   0.387,
+   0.049,
+   0.159,
+   0.308
   ]
  },
  "footprint_m": [

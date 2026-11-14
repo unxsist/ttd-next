@@ -26,7 +26,7 @@
    0.25
   ]
  },
- "tris": 16194,
+ "tris": 16146,
  "materials": [
   "m_stone_concrete_white",
   "m_alu",
@@ -35,13 +35,14 @@
   "m_timber_new",
   "emit_room",
   "m_timber_clad",
-  "m_sedum",
+  "m_planting",
+  "m_zinc",
   "m_paving_gravel",
   "m_stone_concrete",
-  "m_zinc",
   "m_solar",
   "m_matte",
   "m_paving",
+  "m_sedum",
   "m_timber_bare",
   "m_brick_red",
   "nosnow_under",
@@ -49,8 +50,8 @@
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 27,
- "bytes": 46214088,
+ "textures": 30,
+ "bytes": 51412124,
  "problems": [],
  "notes": "People living here: 10. The Quiet: three townhouses of three storeys, each its own (larch, brick, silvered larch), white slab edges, floor-to-ceiling glass, a balcony each, roof terraces with solar panels behind, front gardens with planters, bikes and a green-roofed bin store. The end walls are clad: it stands alone or in a row with a gap. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -59,10 +60,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 13.1,
-  "coverage": 0.654,
-  "area_m2": 3973.03,
-  "borrowed_faces": 10691,
-  "seconds": 20.1,
+  "coverage": 0.657,
+  "area_m2": 4008.94,
+  "borrowed_faces": 10653,
+  "seconds": 7.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -75,10 +76,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.282,
-   0.024,
-   0.103,
-   0.215
+   0.291,
+   0.019,
+   0.102,
+   0.213
   ]
  },
  "footprint_m": [

@@ -46,7 +46,7 @@
  ],
  "vertex_color": true,
  "textures": 20,
- "bytes": 30284400,
+ "bytes": 30284336,
  "problems": [],
  "notes": "People living here: 4 (one family). A narrow infill house on one tile, made to stand between two 1905 cottages: brick foot, two floors of larch, a monopitch zinc roof high at the street falling to the back with six panels, a balcony over the door, a window box, a heat pump at the side. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground. Era 2050, fifteen years old. Vertex colour RGB is the tint and must multiply base colour. The plants on it are the flora area's real plants joined into this mesh on their own foliage_ slots (leaves are opaque geometry; vertex alpha there is sway).",
  "wmask": {
@@ -58,7 +58,7 @@
   "coverage": 0.626,
   "area_m2": 1028.83,
   "borrowed_faces": 6368,
-  "seconds": 10.1,
+  "seconds": 8.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -71,10 +71,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.419,
-   0.046,
-   0.119,
-   0.21
+   0.417,
+   0.048,
+   0.118,
+   0.211
   ]
  },
  "footprint_m": [

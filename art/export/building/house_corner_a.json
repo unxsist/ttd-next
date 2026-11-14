@@ -53,7 +53,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 33974348,
+ "bytes": 33977868,
  "problems": [],
  "notes": "L-shaped corner house: main range along the street, a wing with its gable to the street at the right. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
  "wmask": {
@@ -61,12 +61,12 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 29.5,
-  "coverage": 0.493,
+  "px_per_m": 29.4,
+  "coverage": 0.492,
   "area_m2": 595.77,
   "borrowed_faces": 1180,
-  "seconds": 7.1,
-  "device": "CPU",
+  "seconds": 19.8,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -78,10 +78,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.55,
-   0.03,
-   0.312,
-   0.336
+   0.508,
+   0.077,
+   0.335,
+   0.366
   ]
  },
  "footprint_m": [

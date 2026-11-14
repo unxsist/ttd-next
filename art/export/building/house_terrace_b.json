@@ -55,7 +55,7 @@
  ],
  "vertex_color": true,
  "textures": 24,
- "bytes": 44668016,
+ "bytes": 44665840,
  "problems": [
   "footprint: 8.00 x 6.74 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
@@ -66,11 +66,11 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 33.6,
-  "coverage": 0.48,
+  "coverage": 0.478,
   "area_m2": 445.06,
   "borrowed_faces": 3002,
-  "seconds": 6.7,
-  "device": "CPU",
+  "seconds": 16.3,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -82,10 +82,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.488,
-   0.036,
-   0.25,
-   0.496
+   0.453,
+   0.1,
+   0.241,
+   0.509
   ]
  },
  "footprint_m": [

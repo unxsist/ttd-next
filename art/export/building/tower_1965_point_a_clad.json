@@ -26,11 +26,11 @@
    0.2
   ]
  },
- "tris": 50965,
+ "tris": 43888,
  "materials": [
-  "m_alu",
   "m_brick_red",
   "m_stone_concrete",
+  "m_alu",
   "glass_window",
   "nosnow_interior",
   "emit_room",
@@ -44,7 +44,7 @@
  ],
  "vertex_color": true,
  "textures": 13,
- "bytes": 27906788,
+ "bytes": 27188084,
  "problems": [],
  "notes": "People living here: 160. Contemporary: the same point block as tower_1965_point_a after its 1990s overcladding: terracotta, cream and blue panels, white windows, balconies glazed in, satellite dishes, a curved metal crown over the roof, phone masts, a glass entrance canopy, a CCTV pole, a bike stand. Same footprint and pivots as the 1965 tower, so the town can swap one for the other in place. Anchor: door. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -52,11 +52,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 4.7,
-  "coverage": 0.52,
-  "area_m2": 24596.05,
-  "borrowed_faces": 9183,
-  "seconds": 10.8,
+  "px_per_m": 4.6,
+  "coverage": 0.496,
+  "area_m2": 24638.89,
+  "borrowed_faces": 9475,
+  "seconds": 718.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -69,10 +69,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.243,
-   0.009,
-   0.102,
-   0.2
+   0.247,
+   0.01,
+   0.092,
+   0.187
   ]
  },
  "footprint_m": [

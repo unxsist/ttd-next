@@ -9,7 +9,7 @@
  "bounds": {
   "min": [
    -23.45,
-   -23.47,
+   -23.45,
    -0.21
   ],
   "max": [
@@ -46,7 +46,7 @@
    0.15
   ]
  },
- "tris": 54118,
+ "tris": 53840,
  "materials": [
   "m_stone_concrete",
   "m_stone_concrete_white",
@@ -55,19 +55,20 @@
   "nosnow_interior",
   "emit_room",
   "m_timber_clad",
-  "m_sedum",
+  "m_planting",
   "m_timber_new",
-  "m_matte",
   "m_zinc",
-  "m_paving",
+  "m_matte",
   "nosnow_under",
+  "m_paving",
   "m_paving_gravel",
+  "m_sedum",
   "m_solar",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 23,
- "bytes": 43448684,
+ "textures": 26,
+ "bytes": 48617664,
  "problems": [],
  "notes": "People living here: 300. The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map should plant real trees in the court. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -77,9 +78,9 @@
   "uv_index": 1,
   "px_per_m": 3.7,
   "coverage": 0.513,
-  "area_m2": 39271.23,
-  "borrowed_faces": 28212,
-  "seconds": 25.6,
+  "area_m2": 38689.52,
+  "borrowed_faces": 27883,
+  "seconds": 12.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -92,10 +93,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.297,
-   0.021,
-   0.05,
-   0.136
+   0.282,
+   0.02,
+   0.053,
+   0.14
   ]
  },
  "footprint_m": [

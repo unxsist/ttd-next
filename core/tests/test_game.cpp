@@ -1666,7 +1666,7 @@ WB_TEST(an_elevated_guideway_runs_on_pylons_over_what_lies_below) {
         if (it.x == 40) over_house = it.level;
     }
     WB_EXPECT(!road_pylon);
-    WB_EXPECT(over_house * kLevelMm - balance::kGuideBeamMm >= (kLand + 8 + 1) * kLevelMm); // clear of the cottage (8 m)
+    WB_EXPECT(over_house * kLevelMm - balance::kGuideBeamMm >= (kLand + 8 + balance::kGuideOverBuildingM) * kLevelMm); // 3 m clear of the cottage (8 m)
     const Plan built = build(g, line, "the guideway");
     std::printf("  guideway: 42 tiles, %lld\n", static_cast<long long>(built.cost));
     WB_EXPECT((w.map.tile(48, row).flags & kTilePylon) != 0 || (w.map.tile(47, row).flags & kTilePylon) != 0 || (w.map.tile(49, row).flags & kTilePylon) != 0); // a pylon in the river
@@ -1874,7 +1874,11 @@ WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
     WB_EXPECT(!gp.curves.empty() && gp.curves[0].radius_mm >= balance::kGuideMinRadiusMm && gp.curves[0].layer == kLayerGuide);
     // Too little room for 400 m: refused, not kinked.
     const Command tight = tool::drag_track(w.map, *content, tool::Node{from.hx + 40, from.hy}, tool::Node{from.hx + 40 + 20, from.hy + 60}, up);
-    WB_EXPECT(w.plan(tight).first_error() == Err::CurveTooTight);
+    const Plan tight_plan = w.plan(tight);
+    WB_EXPECT(tight_plan.first_error() == Err::CurveTooTight);
+    // ... saying the least radius (n1) and the widest the bend has room for (n2).
+    WB_EXPECT(!tight_plan.problems.empty() && tight_plan.problems[0].n1 == 400 && tight_plan.problems[0].n2 > 100 && tight_plan.problems[0].n2 < 400);
+    if (!tight_plan.problems.empty()) std::printf("  %s\n", why_problem(Err::CurveTooTight, tight_plan.problems[0].n1, tight_plan.problems[0].n2).c_str());
     // The map file keeps the curves.
     std::string text;
     map_save_text(w, text);
@@ -1884,6 +1888,199 @@ WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
     if (!err.empty()) std::printf("  %s\n", err.c_str());
     WB_EXPECT_EQ(again.map.curves.size(), w.map.curves.size());
     for (std::size_t i = 0; i < again.map.curves.size() && i < w.map.curves.size(); ++i) WB_EXPECT(again.map.curves[i] == w.map.curves[i]);
+}
+
+// A big curve on track is surface track: where the drag's profile would put part of it on a bridge
+// or in a tunnel, that bend keeps its kink and the line builds (never refused as "off its curve").
+WB_TEST(a_curve_meeting_a_bridge_keeps_its_kink) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    make_map(w, content); // the river runs north to south through x 46 to 50
+    w.companies[0].money = 10000000;
+    tool::DragOptions opt;
+    opt.curve_radius_m = 0;
+    // 22 tiles east from x 30 (over the river), then 20 diagonal steps: the curve's lead-in would lie on the bridge.
+    const Command drag = tool::drag_track(w.map, *content, tool::Node{2 * 30, 2 * 6 + 1}, tool::Node{2 * 30 + 44 + 40, 2 * 6 + 1 + 40}, opt);
+    const Plan plan = w.plan(drag);
+    bool off = false;
+    for (const PlanProblem& pr : plan.problems) off = off || pr.code == Err::CurveOffTrack;
+    if (!plan.problems.empty()) std::printf("  %s at %d,%d\n", err_text(plan.problems[0].code), plan.problems[0].x, plan.problems[0].y);
+    WB_EXPECT(!off);
+    WB_EXPECT(plan.ok());
+    std::vector<TrackItem> items;
+    track_items_of(drag, items);
+    bool bridge = false;
+    for (const TrackItem& it : items) bridge = bridge || it.layer == kLayerBridge;
+    WB_EXPECT(bridge);
+    std::printf("  over the river: %zu curves (the bend by the bridge keeps its kink)\n", plan.curves.size());
+}
+
+// The guideway over a town as real elevated lines are built (docs/core/api.md 17.8): over a row of
+// terraces 3 m clear of their roofs, its pylons in the back gardens and on the streets' verges, the
+// houses left standing; never over a taller block; along its own railway with pylons at the lineside.
+WB_TEST(a_guideway_passes_over_a_terrace_row_its_pylons_in_the_gardens) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    w.init(content, 96, 48, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 10000000;
+    w.companies[0].unlimited = true; // the town is not the company's doing
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    // Two terraced blocks, back to back: street, a row of terraces (10 m), two gardens, a row of
+    // terraces, street ... from x 30 to x 40, rows 4 to 12.
+    const i32 row = 8;
+    const int terrace = content->find_object("house_terrace_a");
+    for (const i32 sx : {30, 35, 40})
+        for (i32 y = 4; y <= 12; ++y) WB_MUST(w, cmd::set_road(sx, y, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceTarmac));
+    u32 seed = 1;
+    for (const i32 hx : {31, 34, 36, 39})
+        for (i32 y = 4; y <= 12; ++y) WB_MUST(w, cmd::place_object(terrace, hx * kTileMm + kHalfTileMm, y * kTileMm + kHalfTileMm, 0, static_cast<i32>(seed++)));
+    const u32 houses = w.map.objects.live_count();
+    w.companies[0].unlimited = false;
+    tool::DragOptions opt;
+    opt.rail = kRailMaglev;
+    opt.elevated = true;
+    const Command line = tool::drag_track(w.map, *content, tool::Node{2 * 18, 2 * row + 1}, tool::Node{2 * 52, 2 * row + 1}, opt);
+    const Plan plan = w.plan(line);
+    WB_EXPECT(plan.ok());
+    if (!plan.problems.empty()) std::printf("  over the terraces: %s at %d,%d\n", err_text(plan.problems[0].code), plan.problems[0].x, plan.problems[0].y);
+    bool garden_pylon = false;
+    bool house_pylon = false;
+    i64 tall_pylon_cost = 0;
+    for (const PlanItem& it : plan.items) {
+        if (it.layer != kLayerGuide) continue;
+        const bool house = it.x == 31 || it.x == 34 || it.x == 36 || it.x == 39;
+        if (house) WB_EXPECT((it.level - 2) * kLevelMm >= (kLand + 10 + balance::kGuideOverBuildingM) * kLevelMm); // 3 m over the roofs (the beam ~2 m deep)
+        if (it.bridge_kind == 0) continue;
+        house_pylon = house_pylon || house;
+        if (it.x == 32 || it.x == 33 || it.x == 37 || it.x == 38) {
+            garden_pylon = true;
+            const i32 height = it.level - kLand;
+            WB_EXPECT(height > balance::kGuidePylonBaseM); // up over the roofs: a tall pylon ...
+            tall_pylon_cost = it.cost - kPieceLenMm[kPieceEW] * balance::kPriceGuideBeamPerKm / 1000000;
+            WB_EXPECT_EQ(tall_pylon_cost, balance::guide_pylon_price(height, false)); // ... priced by its height
+        }
+    }
+    WB_EXPECT(garden_pylon && !house_pylon);
+    std::printf("  over a terrace row: a pylon in the gardens %lld, the line %lld\n", static_cast<long long>(tall_pylon_cost), static_cast<long long>(plan.cost));
+    build(g, line, "over the terraces");
+    WB_EXPECT_EQ(w.map.objects.live_count(), houses); // no house demolished
+    // A tall block (17 m flats) under the line: refused, naming it.
+    w.companies[0].unlimited = true;
+    WB_MUST(w, cmd::place_object(content->find_object("flats_2000_infill_a"), 41 * kTileMm, (row + 20) * kTileMm, 0, 99));
+    w.companies[0].unlimited = false;
+    const Plan block = w.plan(tool::drag_track(w.map, *content, tool::Node{2 * 30, 2 * (row + 20) + 1}, tool::Node{2 * 52, 2 * (row + 20) + 1}, opt));
+    WB_EXPECT(block.first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(!block.problems.empty() && block.problems[0].n1 == 2 && block.problems[0].n2 == 17);
+    // Along its own railway: the pylons stand at the lineside, the track stays.
+    const i32 ry = row + 30;
+    std::vector<TrackItem> rail;
+    for (i32 x = 20; x <= 50; ++x) rail.push_back(TrackItem{x, ry, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand), 0, kRailPlain});
+    build(g, cmd::lay_track(rail), "the old railway");
+    tool::DragOptions high = opt; // (a piece of a longer line: both ends up at 9 m)
+    high.start_level = high.end_level = kLand + 9;
+    const Command along = tool::drag_track(w.map, *content, tool::Node{2 * 18, 2 * ry + 1}, tool::Node{2 * 52, 2 * ry + 1}, high);
+    build(g, along, "the guideway along it");
+    present::TrackGeometry geo;
+    present::build_track_geometry(w.map, nullptr, present::GeometryOptions(), geo);
+    int lineside = 0;
+    for (const present::GuidePylon& py : geo.pylons)
+        if (py.y == ry && w.map.tile(py.x, py.y).track != 0) { // (its ends stand on open ground beyond the track)
+            WB_EXPECT(py.on_track && !py.on_road);
+            WB_EXPECT(std::abs(py.foot_y - (ry + 0.5) * 8.0) > 3.0); // beside the track, not on it
+            ++lineside;
+        }
+    WB_EXPECT(lineside >= 5);
+    // Overhead wires need more room (docs/art/asset-contract.md): wiring the track under this
+    // guideway (9 m up: the beam 7.06 m over the rail) is refused, with its sentence.
+    w.companies[0].money = 10000000;
+    const Plan wire = w.plan(cmd::set_rail({RailItem{30, ry, kLayerSurface, kRailElectric}}));
+    WB_EXPECT(wire.first_error() == Err::NoClearance);
+    WB_EXPECT(!wire.problems.empty() && wire.problems[0].n2 == 3);
+    // Over wired track the drag lifts the guideway to 10 m (the beam 7.35 m over the wires' rail at
+    // least), its lineside pylons 9.7 m up at least; laid by hand at 9 m it is refused.
+    const i32 wy = ry - 6;
+    std::vector<TrackItem> wired_rail;
+    std::vector<RailItem> wires;
+    for (i32 x = 20; x <= 50; ++x) {
+        wired_rail.push_back(TrackItem{x, wy, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand), 0, kRailPlain});
+        wires.push_back(RailItem{x, wy, kLayerSurface, kRailElectric});
+    }
+    build(g, cmd::lay_track(wired_rail), "the wired railway");
+    w.cal.year = std::max(w.cal.year, 2030);
+    build(g, cmd::set_rail(wires), "its wires");
+    const Command over_wires = tool::drag_track(w.map, *content, tool::Node{2 * 18, 2 * wy + 1}, tool::Node{2 * 52, 2 * wy + 1}, high);
+    std::vector<TrackItem> ow;
+    track_items_of(over_wires, ow);
+    bool high_enough = !ow.empty();
+    int wired_pylons = 0;
+    for (const TrackItem& it : ow) {
+        if (w.map.tile(it.x, it.y).track == 0) continue;
+        high_enough = high_enough && it.level * kLevelMm - balance::kGuideBeamMm - kLand * kLevelMm >= balance::kGuideOverWiresMm;
+        if (it.bridge_kind != 0) {
+            ++wired_pylons;
+            high_enough = high_enough && (it.level - kLand) * kLevelMm >= balance::kGuideLinesideWiresMm;
+        }
+    }
+    WB_EXPECT(high_enough && wired_pylons >= 3);
+    build(g, over_wires, "the guideway over the wires");
+    TrackItem low_over{20, wy - 1, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 1, kRailMaglev};
+    WB_EXPECT(w.plan(cmd::lay_track({low_over})).ok()); // (beside it, on open land: fine)
+    std::vector<TrackItem> wired2;
+    for (i32 x = 56; x <= 58; ++x) wired2.push_back(TrackItem{x, wy, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand), 0, kRailPlain});
+    build(g, cmd::lay_track(wired2), "more wired track");
+    build(g, cmd::set_rail({RailItem{57, wy, kLayerSurface, kRailElectric}}), "its wires");
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{57, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 0, kRailMaglev}})).first_error() == Err::NoClearance);
+    const auto clear = [&](const Plan& pl) { // (a lone piece lacks its supports: only the clearance is asked here)
+        for (const PlanProblem& pr : pl.problems)
+            if (pr.code == Err::NoClearance) return false;
+        return true;
+    };
+    WB_EXPECT(clear(w.plan(cmd::lay_track({TrackItem{57, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 10), 0, kRailMaglev}}))));
+    WB_EXPECT(clear(w.plan(cmd::lay_track({TrackItem{58, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 0, kRailMaglev}})))); // unwired: 6 m
+}
+
+// Near a guideway station its curves may be as tight as 200 m (trains are slowing for it there);
+// elsewhere they stay at 400 m or more.
+WB_TEST(a_guideway_curves_tighter_near_its_stations) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    w.init(content, 320, 96, kLand, 7);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 100000000;
+    w.companies[0].unlimited = false;
+    WB_MUST(w, cmd::set_calendar_date(2030, 10));
+    build(g, cmd::build_platform(10, 20, kAxisEW, 8, kLand + 9, kNoId, kLayerGuide), "the station");
+    tool::DragOptions up;
+    up.rail = kRailMaglev;
+    up.elevated = true;
+    // 20 tiles north, then 20 diagonal steps north-east: room for a 200 m curve, not a 400 m one.
+    const auto bend = [&](i32 tx) { return tool::drag_track(w.map, *content, tool::Node{2 * tx + 1, 2 * 30}, tool::Node{2 * tx + 1 + 20, 2 * 30 + 60}, up); };
+    const Plan near = w.plan(bend(40)); // about 30 tiles from the station
+    WB_EXPECT(near.ok());
+    WB_EXPECT_EQ(near.curves.size(), 1);
+    if (!near.curves.empty()) {
+        std::printf("  near the station: a curve of %d m\n", near.curves[0].radius_mm / 1000);
+        WB_EXPECT(near.curves[0].radius_mm >= balance::kGuideNearMinRadiusMm && near.curves[0].radius_mm < balance::kGuideMinRadiusMm);
+    }
+    WB_EXPECT(w.plan(bend(200)).first_error() == Err::CurveTooTight); // 190 tiles away: 400 m
+    // The same curve laid by hand: 200 m near the station, refused far from it.
+    if (near.curves.empty()) return;
+    TrackCurve far = near.curves[0];
+    far.hx += 2 * 160;
+    std::vector<TrackItem> items;
+    track_items_of(bend(40), items);
+    std::vector<TrackItem> moved = items;
+    for (TrackItem& it : moved) it.x += 160;
+    Command by_hand = cmd::lay_track(moved, {far});
+    WB_EXPECT(w.plan(by_hand).first_error() == Err::CurveTooTight);
+    build(g, cmd::lay_track(items, {near.curves[0]}), "the curve near the station");
+    WB_EXPECT_EQ(w.map.curves.size(), 1);
 }
 
 // Five things a player expects to build with the guideway (the engine engineer's Swift scene):
@@ -1915,16 +2112,24 @@ WB_TEST(the_guideway_builds_where_a_player_expects) {
     WB_EXPECT(ground.first_error() == Err::RoadInTheWay);
     WB_EXPECT(why_problem(ground.problems[0]).find("road") != std::string::npos);
     build(g, cmd::build_platform(20, 10, kAxisEW, 8, up, kNoId, kLayerGuide), "the station over the street");
-    // 5. Its roof and piers: two tiles each side are claimed. A house there refuses it; a tree there goes.
+    // 5. Its roof and piers: two tiles each side are claimed. A town's house there is bought and
+    // cleared (priced; an undo puts it back in its town); a survivor (the church) refuses it; a tree goes.
+    WB_MUST(w, cmd::create_town(54, 34, "Plazaby"));
     w.companies[0].unlimited = true;
     WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 52 * kTileMm + kHalfTileMm, 32 * kTileMm + kHalfTileMm, 0, 1)); // two tiles north of row 30
     WB_MUST(w, cmd::place_object(content->find_object("tree_oak_a"), 60 * kTileMm + kHalfTileMm, 29 * kTileMm + kHalfTileMm, 0, 2));       // a tile south of row 30
     WB_MUST(w, cmd::place_object(content->find_object("house_cottage_a"), 64 * kTileMm + kHalfTileMm, 33 * kTileMm + kHalfTileMm, 0, 3)); // three tiles north: clear of it
+    WB_MUST(w, cmd::place_object(content->find_object("church_a"), 81 * kTileMm, 33 * kTileMm + kHalfTileMm, 0, 4));                    // north of row 30 at x 80-81
     w.companies[0].unlimited = false;
-    const Plan near_house = w.plan(cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
-    WB_EXPECT(near_house.first_error() == Err::ObjectInTheWay);
-    WB_EXPECT(!near_house.problems.empty() && near_house.problems[0].x == 52 && near_house.problems[0].y == 32);
-    WB_EXPECT(why_problem(near_house.problems[0]).find("32 m") != std::string::npos);
+    const u32 people_before = w.towns.at(0).population;
+    const Plan bought = w.plan(cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(bought.ok());
+    u32 cleared = 0;
+    for (const PlanItem& it : bought.items) cleared += it.what == PlanWhat::Building ? 1u : 0u;
+    WB_EXPECT_EQ(cleared, 1);
+    const Plan church = w.plan(cmd::build_platform(76, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
+    WB_EXPECT(church.first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(!church.problems.empty() && why_problem(church.problems[0]).find("32 m") != std::string::npos);
     const Plan plain = w.plan(cmd::build_platform(56, 30, kAxisEW, 8, up, kNoId, kLayerGuide));
     WB_EXPECT(plain.ok());
     WB_EXPECT(plain.cost >= 8 * (2 * balance::kPricePlatformTile + 4 * balance::kPricePlazaTile));
@@ -1933,6 +2138,12 @@ WB_TEST(the_guideway_builds_where_a_player_expects) {
     WB_EXPECT_EQ(w.map.objects.live_count(), objects_before - 1); // the oak went; the house three tiles off stands
     WB_MUST(w, cmd::undo());
     WB_EXPECT_EQ(w.map.objects.live_count(), objects_before);
+    build(g, cmd::build_platform(48, 30, kAxisEW, 8, up, kNoId, kLayerGuide), "the station that buys a house");
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before - 1);
+    WB_EXPECT(w.towns.at(0).population < people_before);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects_before);
+    WB_EXPECT_EQ(w.towns.at(0).population, people_before); // back in its town
     // 4. A pylon at the end of a street (one edge), not on a junction.
     street(40, 60, 1 << kEdgeS);
     TrackItem end_pylon{40, 60, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(up), 1, kRailMaglev};

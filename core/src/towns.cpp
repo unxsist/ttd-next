@@ -101,9 +101,23 @@ enum : u8 {
 
 struct StopPoint {
     i32 x, y;
-    bool good;   // passengers rated above 60 %
-    bool active; // passengers collected at all
+    bool good;          // passengers rated above 60 %
+    bool active;        // passengers collected at all
+    bool guide = false; // a guideway's station: the maglev draws its own station quarter round it
 };
+
+// A guideway station's quarter (docs/core/api.md 17.5): the station quarter within this many tiles
+// of it, the tallest class within kGuideSkylineTiles (transit-oriented growth round the maglev).
+constexpr i32 kGuideQuarterTiles = 12;
+constexpr i32 kGuideSkylineTiles = 16;
+// No tall building (class 4 and up) within this many tiles (about 400 m) of another of its own
+// model, where another model of its class fits; and never within kTallNearTiles (200 m) (town_step).
+constexpr i32 kTallApartTiles = 50;
+constexpr i32 kTallNearTiles = 25;
+// The year the newest layer takes over: from then an outdated building is renewed at 25 years
+// (the 1990s and 2000s give way to the 2035-2050 models), before then at 50.
+constexpr i32 kNewestLayerYear = 2035;
+constexpr i32 renew_age(i32 year) { return year >= kNewestLayerYear ? 25 : 50; }
 
 struct HouseInfo {
     u32 object = kNoId;
@@ -158,6 +172,11 @@ u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
         if (s.good) good = min_of(good, d);
         if (s.active) any = min_of(any, d);
     }
+    i32 guide = 1 << 20;
+    for (const StopPoint& s : l.stops)
+        if (s.guide && s.active) guide = min_of(guide, max_of(abs_of(s.x - x), abs_of(s.y - y)));
+    // Round a guideway station the maglev draws its own skyline, at the edge of town too.
+    if (guide <= kGuideSkylineTiles && t.population >= 5000) return t.population > 10000 ? 6 : 5;
     u8 c = 2;
     if (good <= 10) c = t.population > 30000 ? 6 : 5; // (a city's high-rise by its station)
     else if (good <= 12) c = 5;
@@ -285,6 +304,17 @@ void town_stops(const World& w, const Town& t, i32 reach, std::vector<StopPoint>
             p.good = st.cargo[pax].active && st.cargo[pax].rating >= 600;
         }
         out.push_back(p);
+        // Its platforms up on a guideway (a station of its own, or joined to a ground station): the
+        // maglev's quarter is drawn round them.
+        for (const u32 ti : st.tiles)
+            if (platform_layer(m.tile_at(ti)) == kLayerGuide) {
+                StopPoint g = p;
+                g.x = m.tile_x(ti);
+                g.y = m.tile_y(ti);
+                g.guide = true;
+                out.push_back(g);
+                break;
+            }
     }
     town_assumed_stops(w, t, reach, out);
 }
@@ -295,8 +325,10 @@ u8 spot_of(const Land& l, i32 x, i32 y) {
     const u8 s = l.spot[l.at(x, y)];
     if (s >= kSpotStreet) return s;
     if ((s & kSpotPlanned) != 0) return static_cast<u8>(s & static_cast<u8>(~static_cast<u32>(kSpotPlanned)));
-    for (const StopPoint& p : l.stops)
-        if (p.good && max_of(abs_of(p.x - x), abs_of(p.y - y)) <= 6) return kPlotStationQuarter;
+    for (const StopPoint& p : l.stops) {
+        const i32 d = max_of(abs_of(p.x - x), abs_of(p.y - y));
+        if ((p.good && d <= 6) || (p.guide && p.active && d <= kGuideQuarterTiles)) return kPlotStationQuarter;
+    }
     return s;
 }
 
@@ -457,7 +489,13 @@ void patch_site_started(Land& l, i32 x0, i32 y0, i32 x1, i32 y1, const std::vect
     for (i32 y = max_of(y0, l.y0); y <= min_of(y1, l.y1); ++y)
         for (i32 x = max_of(x0, l.x0); x <= min_of(x1, l.x1); ++x) l.spot[l.at(x, y)] = kSpotSite;
     for (const u32 h : olds) l.info[h].keep = true;
-    const auto gone = [&](const Anchor& a) { return anchor_in(a, x0, y0, x1, y1); };
+    // (and on the old buildings' own tiles: from 2035 a renewal may be smaller than what it replaces)
+    const auto gone = [&](const Anchor& a) {
+        if (anchor_in(a, x0, y0, x1, y1)) return true;
+        for (const u32 h : olds)
+            if (anchor_in(a, l.info[h].x0, l.info[h].y0, l.info[h].x1, l.info[h].y1)) return true;
+        return false;
+    };
     l.grow.erase(std::remove_if(l.grow.begin(), l.grow.end(), gone), l.grow.end());
     for (std::vector<Anchor>& list : l.renewal) list.erase(std::remove_if(list.begin(), list.end(), gone), list.end());
 }
@@ -528,17 +566,25 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
                 const u32 h = l.house[i] - 1;
                 if (std::find(f.olds.begin(), f.olds.end(), h) != f.olds.end()) continue;
                 const HouseInfo& hi2 = l.info[h];
-                if (hi2.keep || hi2.age < 25 || hi2.x0 < f.x0 || hi2.x1 > f.x1 || hi2.y0 < f.y0 || hi2.y1 > f.y1) return false;
+                if (hi2.keep || hi2.age < 25) return false;
+                // Whole buildings only; from 2035 a smaller one of the newest layer may take a larger
+                // one's place (the rest of its ground becomes yard).
+                const bool beyond = hi2.x0 < f.x0 || hi2.x1 > f.x1 || hi2.y0 < f.y0 || hi2.y1 > f.y1;
+                if (beyond && w.cal.year < kNewestLayerYear) return false;
+                if (beyond) // ... and only where its ground beyond the new one is clear of the street and track
+                    for (i32 y2 = hi2.y0; y2 <= hi2.y1; ++y2)
+                        for (i32 x2 = hi2.x0; x2 <= hi2.x1; ++x2)
+                            if (!l.in(x2, y2) || town_road_at(m.tile(x2, y2)) || m.tile(x2, y2).track != 0 || m.tile(x2, y2).station != 0) return false;
                 const Tile& tile = m.tile(x, y);
                 if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile)) return false;
                 f.olds.push_back(h);
                 f.objects.push_back(hi2.object);
                 f.old_people += hi2.people;
-                f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= 50;
+                f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= renew_age(w.cal.year);
             } else if (!town_free_tile(m.tile(x, y))) {
                 return false;
             }
-            if (m.tile(x, y).guide != 0 && (m.tile(x, y).guide_level * kLevelMm - kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < ot.height_m + 1) {
+            if (m.tile(x, y).guide != 0 && (m.tile(x, y).guide_level * kLevelMm - kGuideBeamMm) / kLevelMm - m.tile_high(x, y) < ot.height_m + balance::kGuideOverBuildingM) {
                 return false; // under an elevated guideway: only what fits beneath it
             }
         }
@@ -674,6 +720,7 @@ void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
 // the one further south, then west; not the object id, which a map file renumbers): what kind of
 // building it is, its era, and which side of it the tile lies.
 constexpr i32 kYardReach = 4;
+constexpr i32 kCourtOver = 2;
 
 u8 yard_for(const Map& m, const ObjectType& ot, const MapObject& o, i32 bx0, i32 by0, i32 bx1, i32 by1, i32 x, i32 y) {
     const i32 dx = x < bx0 ? x - bx0 : (x > bx1 ? x - bx1 : 0);
@@ -692,19 +739,36 @@ u8 yard_for(const Map& m, const ObjectType& ot, const MapObject& o, i32 bx0, i32
     if (ot.plot == kPlotCentre || ot.plot == kPlotStationQuarter) return kYardLawn; // (its paved forecourt: yards_in)
     if (ot.keep || ot.height_class == 0) return kYardLawn;                         // the churchyard, the school's green
     if (era >= 2030) return kYardLawn;                                             // the Quiet: planted lawn (and a paved forecourt)
-    if (ot.height_class >= 3 && era >= 1950) return by_road ? kYardParking : kYardLawn; // the estates: green and parking courts along the street
-    if (ot.plot == kPlotIndustry) return by_road ? kYardParking : kYardLawn;
+    (void)by_road;
+    if (ot.height_class >= 3 && era >= 1950) return kYardLawn; // the estates: green (their parking court: yards_in)
+    if (ot.plot == kPlotIndustry) return kYardLawn;
     return facing < 0 ? kYardGarden : kYardLawn;                                   // houses: back gardens, a front lawn
 }
 
-void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
+// Whether a building has a parking court (an estate's block, 1950 to 2029, or a works).
+bool has_court(const ObjectType& ot) {
+    const i32 era = ot.year_from != 0 ? ot.year_from : 1850;
+    if (ot.fp_w == 0 || ot.keep || ot.height_class == 0) return false;
+    if (ot.plot == kPlotIndustry) return true;
+    return ot.plot != kPlotCentre && ot.plot != kPlotStationQuarter && ot.height_class >= 3 && era >= 1950 && era < 2030;
+}
+
+void yards_in(World& w, i32 rx0, i32 ry0, i32 rx1, i32 ry1, bool clear_hedges) {
     Map& m = w.map;
     const Content& c = *w.content;
-    x0 = max_of(0, x0);
-    y0 = max_of(0, y0);
-    x1 = min_of(m.width() - 1, x1);
-    y1 = min_of(m.height() - 1, y1);
-    if (x1 < x0 || y1 < y0) return;
+    rx0 = max_of(0, rx0);
+    ry0 = max_of(0, ry0);
+    rx1 = min_of(m.width() - 1, rx1);
+    ry1 = min_of(m.height() - 1, ry1);
+    if (rx1 < rx0 || ry1 < ry0) return;
+    // The owners and forecourts are worked out a little beyond the tiles asked for, so that a
+    // building's parking court (decided from its own ground and the streets round it) is the same
+    // whichever part of the map is asked for.
+    constexpr i32 kAround = 2 * kYardReach + 2;
+    const i32 x0 = max_of(0, rx0 - kAround);
+    const i32 y0 = max_of(0, ry0 - kAround);
+    const i32 x1 = min_of(m.width() - 1, rx1 + kAround);
+    const i32 y1 = min_of(m.height() - 1, ry1 + kAround);
     const i32 ww = x1 - x0 + 1;
     struct Owner {
         i32 d = 1 << 30;
@@ -815,8 +879,85 @@ void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
             }
         }
     }
-    for (i32 y = y0; y <= y1; ++y)
-        for (i32 x = x0; x <= x1; ++x) {
+    // Parking courts: each estate block or works has at most one, a single rectangle of 6 to 20
+    // tiles behind it or beside it (reaching at most kCourtOver tiles past its corners), on its own ground, reached from a
+    // street along one of its sides, and a tile clear of any other such building's ground (so two
+    // courts never run together).
+    const auto idx = [&](i32 x, i32 y) { return static_cast<std::size_t>((y - y0) * ww + (x - x0)); };
+    std::vector<u32> courted; // the objects that may have a court
+    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
+        if (!w.towns.alive_at(ts)) continue;
+        for (const House& h : w.towns.at(ts).houses)
+            if (const MapObject* o = m.objects.get(h.object); o != nullptr && has_court(c.objects[o->type])) courted.push_back(h.object);
+    }
+    std::sort(courted.begin(), courted.end());
+    std::vector<u8> court(own.size(), 0);
+    for (const u32 id : courted) {
+        const MapObject* o = m.objects.get(id);
+        const ObjectType& ot = c.objects[o->type];
+        const i32 fw = (o->rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+        const i32 fh = (o->rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+        const i32 bx0 = (o->x_mm - fw * kHalfTileMm) / kTileMm;
+        const i32 by0 = (o->y_mm - fh * kHalfTileMm) / kTileMm;
+        const i32 bx1 = bx0 + fw - 1;
+        const i32 by1 = by0 + fh - 1;
+        if (bx1 + kYardReach < rx0 || bx0 - kYardReach > rx1 || by1 + kYardReach < ry0 || by0 - kYardReach > ry1) continue;
+        static constexpr i32 kFx[4] = {0, 1, 0, -1}; // its front, by rotation
+        static constexpr i32 kFy[4] = {-1, 0, 1, 0};
+        const int front = static_cast<int>(o->rot & 3);
+        i32 best_area = 0;
+        i32 bxa = 0, bya = 0, bxb = -1, byb = -1;
+        for (const int turn : {2, 1, 3}) { // behind it, then beside it
+            const int sd = (front + turn) & 3;
+            const i32 ox = kFx[sd];
+            const i32 oy = kFy[sd];
+            const i32 span = ox != 0 ? fh : fw; // along that side
+            for (i32 len = span + 2 * kCourtOver; len >= 2; --len)
+                for (i32 off = -kCourtOver; off + len <= span + kCourtOver; ++off)
+                    for (i32 depth = 1; depth <= kYardReach; ++depth) {
+                        const i32 area = len * depth;
+                        if (area < 6 || area > 20 || area < best_area || (area == best_area && best_area > 0)) continue;
+                        i32 ax, ay, bx, by;
+                        if (ox != 0) {
+                            ax = ox > 0 ? bx1 + 1 : bx0 - depth;
+                            bx = ax + depth - 1;
+                            ay = by0 + off;
+                            by = ay + len - 1;
+                        } else {
+                            ay = oy > 0 ? by1 + 1 : by0 - depth;
+                            by = ay + depth - 1;
+                            ax = bx0 + off;
+                            bx = ax + len - 1;
+                        }
+                        if (ax - 1 < x0 || ay - 1 < y0 || bx + 1 > x1 || by + 1 > y1) continue;
+                        bool ok = true;
+                        for (i32 y = ay; y <= by && ok; ++y)
+                            for (i32 x = ax; x <= bx && ok; ++x) {
+                                const Tile& t = m.tile(x, y);
+                                const Owner& ow = own[idx(x, y)];
+                                ok = t.road == 0 && (t.flags & kTileBlocked) == 0 && t.ground != static_cast<u8>(Ground::Water) && ow.object == id && ow.d >= 1 && fore[idx(x, y)] == 0;
+                            }
+                        bool street = false;
+                        for (i32 y = ay - 1; y <= by + 1 && ok; ++y)
+                            for (i32 x = ax - 1; x <= bx + 1 && ok; ++x) {
+                                if ((x >= ax && x <= bx && y >= ay && y <= by) || ((x < ax || x > bx) && (y < ay || y > by))) continue; // (its four sides, not the corners)
+                                if (m.tile(x, y).road != 0) street = true;
+                                const u32 other = own[idx(x, y)].object;
+                                if (other != kNoId && other != id && std::binary_search(courted.begin(), courted.end(), other)) ok = false;
+                            }
+                        if (!ok || !street) continue;
+                        best_area = area;
+                        bxa = ax;
+                        bya = ay;
+                        bxb = bx;
+                        byb = by;
+                    }
+        }
+        for (i32 y = bya; y <= byb; ++y)
+            for (i32 x = bxa; x <= bxb; ++x) court[idx(x, y)] = 1;
+    }
+    for (i32 y = ry0; y <= ry1; ++y)
+        for (i32 x = rx0; x <= rx1; ++x) {
             const Owner& ow = own[static_cast<std::size_t>((y - y0) * ww + (x - x0))];
             const Tile& t = m.tile(x, y);
             u8 yard = kYardNone;
@@ -824,6 +965,7 @@ void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
             // gives the same: track, a station, a site or trees over a yard hide it on screen.)
             const bool open = t.road == 0 && t.ground != static_cast<u8>(Ground::Water);
             if (open && fore[static_cast<std::size_t>((y - y0) * ww + (x - x0))] != 0) yard = kYardPaving;
+            else if (open && court[idx(x, y)] != 0) yard = kYardParking;
             else if (open && ow.object != kNoId && ow.d >= 1) {
                 const MapObject* o = m.objects.get(ow.object);
                 yard = yard_for(m, c.objects[o->type], *o, ow.bx0, ow.by0, ow.bx1, ow.by1, x, y);
@@ -840,7 +982,7 @@ void yards_in(World& w, i32 x0, i32 y0, i32 x1, i32 y1, bool clear_hedges) {
         const u8 yd = m.tile(x, y).yard;
         return yd == kYardLawn || yd == kYardPaving || yd == kYardParking;
     };
-    for (const u32 id : loose_objects_in(w, max_of(0, x0 - 1), max_of(0, y0 - 1), min_of(m.width() - 1, x1 + 1), min_of(m.height() - 1, y1 + 1))) {
+    for (const u32 id : loose_objects_in(w, max_of(0, rx0 - 1), max_of(0, ry0 - 1), min_of(m.width() - 1, rx1 + 1), min_of(m.height() - 1, ry1 + 1))) {
         const MapObject* o = m.objects.get(id);
         if (o == nullptr) continue;
         const ObjectType& ot = c.objects[o->type];
@@ -958,7 +1100,8 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
     u64 sig = static_cast<u64>(t.population < 2000 ? 0 : (t.population < 5000 ? 1 : (t.population <= 10000 ? 2 : (t.population <= 50000 ? 3 : 4))));
     sig = sig * 2 + (under_pressure(t) ? 1u : 0u);
     sig = sig * 2 + (w.cal.year >= 1990 ? 1u : 0u); // (from 1990 the estates come down)
-    for (const StopPoint& p : l.stops) sig = sig * 1000003u + static_cast<u64>(hash3(static_cast<u32>(p.x), static_cast<u32>(p.y), (p.good ? 2u : 0u) + (p.active ? 1u : 0u)));
+    sig = sig * 2 + (w.cal.year >= kNewestLayerYear ? 1u : 0u); // (from 2035 the newest layer renews sooner)
+    for (const StopPoint& p : l.stops) sig = sig * 1000003u + static_cast<u64>(hash3(static_cast<u32>(p.x), static_cast<u32>(p.y), (p.guide ? 4u : 0u) + (p.good ? 2u : 0u) + (p.active ? 1u : 0u)));
     const int slot = step == Step::Densify ? 0 : (step == Step::Renew ? 1 : 2);
     if (l.renewal_sig[slot] == sig) return l.renewal[slot];
     std::vector<Anchor>& out = l.renewal[slot];
@@ -977,10 +1120,10 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     if (maxc < hi.cls + (under_pressure(t) ? 1 : 2)) continue;
                     key = -100 * (maxc - hi.cls) + d;
                 } else if (step == Step::Renew) {
-                    // An outdated building of 50; or, from 1990, a post-war estate block of 35.
+                    // An outdated building of 50 (25 from 2035); or, from 1990, a post-war estate block of 35.
                     const MapObject* ob = m.objects.get(hi.object);
                     const bool estate = ob != nullptr && estate_block(w.content->objects[ob->type]) && w.cal.year >= 1990 && hi.age >= 35;
-                    if (!estate && (!hi.outdated || hi.age < 50)) continue;
+                    if (!estate && (!hi.outdated || hi.age < renew_age(w.cal.year))) continue;
                     key = -hi.age * 4 + d;
                 } else {
                     if (hi.cls > maxc) key = -1000 * (hi.cls - maxc) - d;
@@ -1064,6 +1207,28 @@ bool town_step(World& w, u32 slot, Step step) {
         }
         return same < 4 || same * 10 <= all * 4;
     };
+    // The tall buildings standing and going up (class 4 and up): no model within kTallApartTiles
+    // (about 400 m) of another of its own, where another model fits.
+    struct Tall {
+        u16 type;
+        i32 x, y;
+    };
+    std::vector<Tall> talls;
+    bool talls_ready = false;
+    const auto near_same = [&](u16 ti, const Anchor& at, i32 apart) {
+        if (!talls_ready) {
+            talls_ready = true;
+            for (const HouseInfo& hi : l.info) {
+                if (!hi.alive || hi.cls < 4) continue;
+                if (const MapObject* ob = w.map.objects.get(hi.object); ob != nullptr) talls.push_back(Tall{ob->type, (hi.x0 + hi.x1) / 2, (hi.y0 + hi.y1) / 2});
+            }
+            for (const Site& st : t.sites)
+                if (st.type != kSiteNoType && c.objects[st.type].height_class >= 4) talls.push_back(Tall{st.type, (st.x0 + st.x1) / 2, (st.y0 + st.y1) / 2});
+        }
+        for (const Tall& tl : talls)
+            if (tl.type == ti && max_of(abs_of(tl.x - at.x), abs_of(tl.y - at.y)) <= apart) return true;
+        return false;
+    };
     for (u32 n = 0; n < tries; ++n) {
         const Anchor& a = anchors[(first + n) % anchors.size()];
         const u8 spot = spot_of(l, a.x, a.y);
@@ -1071,7 +1236,10 @@ bool town_step(World& w, u32 slot, Step step) {
         u8 cls_hi = maxc;
         u8 cls_lo = 1;
         i32 old_cls = 0;
-        if (step != Step::Grow) old_cls = l.info[l.house[l.at(a.x, a.y)] - 1].cls;
+        if (step != Step::Grow) {
+            if (l.house[l.at(a.x, a.y)] == 0) continue; // (gone since the list was made)
+            old_cls = l.info[l.house[l.at(a.x, a.y)] - 1].cls;
+        }
         if (step == Step::Grow) {
             // Mostly the tallest it may build, now and then a step or two lower: a mixed street.
             const u32 roll = hash3(key, n, 7) % 10;
@@ -1088,11 +1256,22 @@ bool town_step(World& w, u32 slot, Step step) {
         // What faces the street here: a main road or an arterial (for a garage, a car park)?
         bool main_road = spot == kPlotStationQuarter;
         if (const i32 rx = a.x + kEdgeDx[a.e], ry = a.y + kEdgeDy[a.e]; w.map.has_tile(rx, ry)) main_road = main_road || road_class(w.map.tile(rx, ry).road) >= kRoadMain;
-        for (i32 cls = cls_hi; cls >= cls_lo; --cls) {
+        // Tall models are kept apart always. Where the plan's station quarter holds a plot for the tall
+        // classes and none fits without repeating a model nearby, a class 3 block goes there instead.
+        bool held = false; // a tall model was passed over for one of its own nearby
+        for (int pass = 0; pass < 2; ++pass)
+        for (i32 cls = pass == 0 ? cls_hi : min_of<i32>(cls_lo - 1, 3); cls >= (pass == 0 ? cls_lo : 3); --cls)
+        for (int apart = 0; apart < (cls >= 4 ? 2 : 1); ++apart) { // 400 m apart; else, in this class, 200 m
+            if (pass == 1 && (step != Step::Grow || cls_lo <= 3 || !held)) break;
             std::vector<u16> types;
             for (const u16 i : by_class[cls]) {
                 const ObjectType& cand = c.objects[i];
                 if (!suits_spot(cand, spot) || (cand.main_road && !main_road)) continue;
+                if (cls >= 4 && near_same(i, a, apart == 0 ? kTallApartTiles : kTallNearTiles)) {
+                    held = held || apart == 1;
+                    continue;
+                }
+                if (cls >= 4 && apart == 1 && !near_same(i, a, kTallApartTiles)) continue; // (tried the first time)
                 if (cand.per_people != 0) { // at most one for every so many people
                     if (!counted) { // (counted once a step: the types with a limit, standing or going up)
                         counted = true;
@@ -1408,7 +1587,8 @@ void town_month(World& w, u32 slot) {
     u32 grow = 0;
     if (have < t.target) grow = static_cast<u32>(min_of<i64>((t.target - have) / 12 + 1, 3 + houses / 30));
     // Renewal: about one building in a hundred a year, two and a half with the best service.
-    t.budget = min_of(t.budget + static_cast<i32>(static_cast<i64>(houses) * t.fortune / 1200), 4000);
+    // From 2035 twice that: the newest layer takes over from the 1990s and 2000s.
+    t.budget = min_of(t.budget + static_cast<i32>(static_cast<i64>(houses) * t.fortune * (w.cal.year >= kNewestLayerYear ? 2 : 1) / 1200), 4000);
     t.renew_left = static_cast<u16>(min_of<u32>(static_cast<u32>(t.budget / 1000), 1 + houses / 50));
     t.budget -= 1000 * t.renew_left;
     t.decline_left = static_cast<u16>(have > static_cast<i64>(t.target) * 5 / 4 + 20 ? 1 + houses / 200 : 0);

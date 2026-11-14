@@ -1,0 +1,42 @@
+# The decades, 1: the new game screen (the decades county, any start year, the pace), a game begun in 1955 on Marlvale
+# (the county made as it stands then), and the era in the top bar.
+#   tools/ui/ue_run.sh decades1 tools/ui/ue_scripts/decades1.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+expect screen main
+xkey N
+wait 90
+expect screen newgame
+jshot d01_newgame_decades_county
+xmouse ui:year:1955
+xclick
+wait 10
+xmouse ui:pace:Saga
+xclick
+wait 10
+expect year 1905
+jshot d02_newgame_1955_saga
+xmouse ui:year:2030
+xclick
+wait 10
+jshot d03_newgame_2030
+xmouse ui:card_marlvale
+xclick
+xmouse ui:year:1955
+xclick
+wait 10
+jshot d04_newgame_marlvale_1955
+xkey Enter
+wait 20
+jshot d05_making_the_county
+wait 30
+# ---- the new world: 1955 (the county is made first, behind the curtain) ----
+waitfor ingame
+wait 120
+expect startscreen off
+expect year 1955
+expect era Cold_war_modern
+jshot d06_in_game_1955
+quit

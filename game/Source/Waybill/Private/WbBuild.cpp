@@ -36,16 +36,15 @@ struct AWbBuild::FPlanData
 	bool bRemove = false;
 };
 
-// rail (the decades): the interface's curve readout (UWbUiSubsystem::SetToolCurve) lives on the interface engineer's branch
-// until it is merged; this calls it where it exists, so either branch can land first. Once both are on main, call it directly.
+// rail (the decades): the strip's curve readout (UWbUiSubsystem::SetToolCurve). A bend too tight for its curve also
+// hands over the radius it needs (NeededM, 0 when it fits: "curve 260 m, too tight (400 m needed)") once the interface
+// takes a third argument; until then the radius and speed alone. When it does, call it directly again.
 namespace WbBuildUi
 {
-	// NeededM: the radius the bend needs when it is too tight (0: it fits), for "curve 260 m, too tight (400 m needed)"
-	// where the interface takes it (a third argument), else only the radius and speed.
 	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh, int32 NeededM)
 	{
 		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }) { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }
-		else if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh); }) { Ui->SetToolCurve(RadiusM, SpeedKmh); }
+		else { Ui->SetToolCurve(RadiusM, SpeedKmh); }
 	}
 }
 
@@ -541,7 +540,7 @@ void AWbBuild::Tick(float DeltaTime)
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
 			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
-			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0, State.bHasPlan ? State.CurveNeededM : 0);
+			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0, State.bHasPlan ? State.CurveNeededM : 0);   // the strip's curve readout
 		}
 		else
 		{

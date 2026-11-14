@@ -718,6 +718,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		}
 		Y += 20.0f + 8.0f;
 		// ---- key and value rows (.kv.two) ----
+		int32 NumRows = 4;
 		HLine(X, Y, Wd, P->Line);
 		Y += 1.0f + 8.0f;
 		{
@@ -729,11 +730,15 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const bool bSecond = V->MailCap <= 0 && V->Cargo.Num() > 1 && V->Unit != TEXT("passengers");
 			const FString K4 = bSecond ? V->Cargo[1].Name : FString(TEXT("Mail"));
 			const FString V4 = bSecond ? FString::Printf(TEXT("%d / %d%s"), V->Cargo[1].Amount, V->Cargo[1].Cap, V->Cargo[1].Unit == TEXT("tonne") ? TEXT(" t") : TEXT("")) : V->MailCap > 0 ? FString::Printf(TEXT("%d / %d"), V->Mail, V->MailCap) : FString(TEXT("\u2014"));
-			const FRow RealRows[4] = {
+			// Ageing (the decades): its years of its life, how reliable it is now; past its life it costs more to run.
+			const int32 PastLife = FMath::Max(0, V->AgeYears - V->LifeYears);
+			const FString AgeText = PastLife > 0 ? FString::Printf(TEXT("%d of %d yrs, +%d%% to run"), V->AgeYears, V->LifeYears, FMath::Min(100, 3 * PastLife)) : FString::Printf(TEXT("%d of %d years"), V->AgeYears, V->LifeYears);
+			const FRow RealRows[5] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
 				{ TEXT("Earned this month"), WbFmt::Money(V->Income, V->Income > 0), V->Income > 0 ? P->Pos : P->Text3, TEXT("Cost to run"), V->Costs > 0 ? WbFmt::Money(-V->Costs) : WbFmt::Money(0), V->Costs > 0 ? P->Text : P->Text3 },
 				{ TEXT("Last month"), WbFmt::Money(V->IncomeLast, V->IncomeLast > 0), V->IncomeLast > 0 ? P->Pos : P->Text3, TEXT("Earned in all"), WbFmt::Money(V->IncomeTotal), V->IncomeTotal > 0 ? P->Text : P->Text3 },
 				{ TEXT("Engine"), V->Model, P->Text, K4, V4, (V->MailCap > 0 || bSecond) ? P->Text : P->Text3 },
+				{ TEXT("Age"), AgeText, PastLife > 0 ? P->Warn : P->Text, TEXT("Reliability"), WbFmt::Pct(V->ReliabilityPm / 10.0f), V->ReliabilityPm < 600 ? P->Warn : P->Text },
 			};
 			const FRow ProtoRows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
@@ -742,13 +747,14 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				{ TEXT("Model"), V->Model, P->Text, TEXT("Age"), FString::Printf(TEXT("%d of %d years"), V->Age, V->Life), P->Text },
 			};
 			const FRow* Rows = V->bReal ? RealRows : ProtoRows;
+			NumRows = V->bReal ? 5 : 4;
 			float K1 = 0.0f, K2 = 0.0f;
-			for (int32 i = 0; i < 4; ++i) { K1 = FMath::Max(K1, D.TextW(Rows[i].K1, Body)); K2 = FMath::Max(K2, D.TextW(Rows[i].K2, Body)); }
+			for (int32 i = 0; i < NumRows; ++i) { K1 = FMath::Max(K1, D.TextW(Rows[i].K1, Body)); K2 = FMath::Max(K2, D.TextW(Rows[i].K2, Body)); }
 			K2 += 13.0f;   // 12 padding and the hairline at its left
 			const float Fr = (Inner - 24.0f - K1 - K2) * 0.5f;
 			const float V1x = L + K1 + 8.0f, K2x = V1x + Fr + 8.0f, V2x = K2x + K2 + 8.0f;
 			const FWbFont Val = FWbFont::W(500, 13.0f);
-			for (int32 i = 0; i < 4; ++i)
+			for (int32 i = 0; i < NumRows; ++i)
 			{
 				const float Ry = Y + 22.0f * i;
 				const float Base = FWbDraw::Baseline(Ry, 22.0f, 13.0f);
@@ -759,7 +765,41 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				D.Text(V2x + Fr, Base, Rows[i].V2, Val, Rows[i].C2, 1.0f);
 			}
 		}
-		Y += 88.0f + 8.0f;
+		Y += 22.0f * NumRows + 8.0f;
+		if (V->bReal && V->ReplaceType >= 0 && !V->LineId.IsEmpty())
+		{
+			// A newer engine that runs on the track its line has: one plain action, never a nag.
+			HLine(X, Y, Wd, P->Line);
+			Y += 1.0f;
+			const FString ReplaceLabel = TEXT("Replace with ") + V->ReplaceWith;
+			const float Bw = BtnWidth(ReplaceLabel, TEXT("replace"));
+			// Two lines: why, then the action (a long engine name never runs under the sentence).
+			RowText(D, L, Y + 4.0f, 20.0f, V->AgeYears > V->LifeYears ? FString(TEXT("Past its life, and a newer engine runs on this line's track.")) : FString(TEXT("A newer engine runs on this line's track.")), FWbFont::W(400, 12.0f), P->Text2);
+			const FWbRect Br(L, Y + 26.0f, FMath::Min(Bw, Wd - 20.0f), 26.0f);
+			const FWbTip Tr{ ReplaceLabel, FString(), TEXT("Puts the same train with the new engine together in the depot for this line. Buy it, then send this one to the depot and sell it.") };
+			if (Btn(MakeId(Win.Id, 140), Br, ReplaceLabel, TEXT("replace"), EWbBtn::Default, &Tr) && Model.Depots.Num() > 0)
+			{
+				// The line's train design with its engine (and a tender it brought) swapped for the new one.
+				const FWbVmLine* ItsLine = Model.Line(V->LineId);
+				TArray<int32> NewDraft;
+				const FWbVmStock* NewEngine = Model.StockOf(V->ReplaceType);
+				NewDraft.Add(V->ReplaceType);
+				if (NewEngine && NewEngine->bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Model.Clock.Year)) { NewDraft.Add(T.Type); break; } } }
+				if (ItsLine)
+				{
+					for (int32 Type : ItsLine->Consist)
+					{
+						const FWbVmStock* St = Model.StockOf(Type);
+						if (St && (St->Role == TEXT("engine") || St->bTender)) { continue; }
+						NewDraft.Add(Type);
+					}
+				}
+				Draft = NewDraft;
+				DraftLine = V->LineId;
+				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
+			}
+			Y += 60.0f;
+		}
 		// ---- route ----
 		HLine(X, Y, Wd, P->Line);
 		Y += 1.0f + 8.0f;

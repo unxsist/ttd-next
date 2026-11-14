@@ -298,3 +298,10 @@ object building_2050_terrace_a    building footprint 2 1 height 11 population 9 
 object building_2050_corner_a     building footprint 2 1 height 14 population 12 accept 26 10
 object building_2050_market_a     building footprint 2 2 height 10 population 0 accept 40 12
 object building_2050_infill_a     building footprint 1 1 height 10 population 4 accept 8 4
+
+# ---- The Quiet, a second model at H4 and H5 (village artist, 895a1e6) ----------------------
+# So the tall-model rule (docs/core/api.md 17.5) has an alternative in each class from 2030.
+# Appended, so the types before them keep their indices. office_2040_a can renew
+# office_1995_a's plot (the same 4 x 3); tower_2040_terrace_a is a staircase of planted terraces.
+object office_2040_a        building footprint 4 3 height 42 population 120 accept 80 60 class 4 plot centre years 2030 0
+object tower_2040_terrace_a building footprint 3 3 height 75 population 190 accept 70 40 class 5 years 2030 0

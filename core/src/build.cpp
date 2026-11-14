@@ -124,7 +124,8 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
             problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
             return index;
         }
-        if (t.guide != 0 && t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level) < kGuideOverMm) { // under an elevated guideway
+        const i32 under = rail_wired(rail_of(t, kLayerSurface)) ? kGuideOverWiresMm : kGuideOverMm; // (joining wired track: its wires)
+        if (t.guide != 0 && t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level) < under) { // under an elevated guideway
             problem(plan, Err::NoClearance, x, y, index, max_of(0, (t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level)) / kLevelMm));
             return index;
         }
@@ -498,14 +499,21 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     const i32 low_mm = formation_low_mm(formation, in.level);
     const i32 ground = m.tile_high(x, y) * kLevelMm;
     i32 need = -1; // the lowest the beam's underside may be, or -1: free land
-    if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) need = max_of(ground, t.formation != kFormNone ? t.formation_level * kLevelMm : ground) + kGuideOverMm;
+    // Over wired track (electric, high speed) its catenary needs more room: kGuideOverWiresMm.
+    const bool wired = (t.track != 0 || t.station != 0) && rail_wired(rail_of(t, kLayerSurface));
+    const i32 rail_base = max_of(ground, t.formation != kFormNone ? t.formation_level * kLevelMm : ground);
+    if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) need = rail_base + (wired ? kGuideOverWiresMm : kGuideOverMm);
     if (t.formation != kFormNone && t.track == 0) need = max_of(need, t.formation_level * kLevelMm + kGuideOverMm);
-    if (t.bridge != kAxisNone) need = max_of(need, t.bridge_level * kLevelMm + kGuideOverMm);
+    if (t.bridge != kAxisNone) need = max_of(need, t.bridge_level * kLevelMm + (rail_wired(rail_of(t, kLayerBridge)) ? kGuideOverWiresMm : kGuideOverMm));
     if (t.ground == static_cast<u8>(Ground::Water)) need = max_of(need, t.water_level * kLevelMm + kLevelMm);
     if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
         i32 h = 10; // something stands here: as tall as it is
         for (auto i = std::lower_bound(tall.begin(), tall.end(), std::pair<u32, i32>{ti, -1}); i != tall.end() && i->first == ti; ++i) h = max_of(h, i->second);
-        need = max_of(need, ground + (h + 1) * kLevelMm);
+        if (h > kGuideOverBuildingMaxM) { // houses, terraces and low blocks it passes over; towers and tall blocks it goes round
+            problem(plan, Err::ObjectInTheWay, x, y, index, 2, h);
+            return;
+        }
+        need = max_of(need, ground + (h + kGuideOverBuildingM) * kLevelMm);
     }
     if (need >= 0 ? low_mm - kGuideBeamMm < need : low_mm < m.tile_low(x, y) * kLevelMm) {
         problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - ground) / kLevelMm), 1); // n2 1: a guideway's beam
@@ -514,9 +522,16 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     i64 price = 0;
     if (!have) price += kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 + junction_price(t.guide, piece);
     if (want_pylon && !has_pylon) {
-        if ((t.road != 0 && !road_takes_pylon(t.road)) || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone ||
-            (t.flags & kTileBlocked) != 0) {
+        // On a road only at its verge (a straight lane, street or main road); on track only at the
+        // lineside of the company's own straight railway (the old corridor into a town).
+        const bool lineside = t.track != 0 && track_takes_pylon(t) && t.owner == company;
+        if ((t.road != 0 && !road_takes_pylon(t.road)) || (t.track != 0 && !lineside) || t.station != 0 || t.depot != 0 || (t.formation != kFormNone && !lineside) ||
+            t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
             problem(plan, Err::NoPylonHere, x, y, index); // on a road only at its verge: a straight lane, street or main road
+            return;
+        }
+        if (lineside && wired && low_mm - rail_base < kGuideLinesideWiresMm) { // its bracket over the wires
+            problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - rail_base) / kLevelMm), 2);
             return;
         }
         const i32 height = low_mm / kLevelMm - m.tile_low(x, y);
@@ -524,7 +539,7 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
             problem(plan, Err::NoPylonHere, x, y, index, height);
             return;
         }
-        price += t.ground == static_cast<u8>(Ground::Water) ? kPriceGuidePylonWater : kPriceGuidePylon;
+        price += guide_pylon_price(height, t.ground == static_cast<u8>(Ground::Water));
     }
     item.cost = static_cast<i32>(price);
     plan.cost += price;
@@ -642,6 +657,14 @@ bool curve_whole(const Map& m, const Overlay& ov, const TrackCurve& cv, const Cu
     return true;
 }
 
+// Whether one of the plan's own pieces at this tile was refused (its problem says why; what follows
+// from the piece being missing, a span or a curve off its track, is not said again).
+bool item_refused_at(const Plan& plan, i32 x, i32 y) {
+    for (const PlanProblem& pr : plan.problems)
+        if (pr.item >= 0 && pr.x == x && pr.y == y) return true;
+    return false;
+}
+
 // Every big curve, the map's and the new ones, still whole after this plan.
 void check_curves(const World& w, const Overlay& ov, Plan& plan, const std::vector<TrackCurve>& adding, const std::vector<CurveInfo>& adding_info) {
     const Map& m = w.map;
@@ -654,8 +677,38 @@ void check_curves(const World& w, const Overlay& ov, Plan& plan, const std::vect
         Err why = Err::Ok;
         i32 x = 0;
         i32 y = 0;
-        if (!curve_whole(m, ov, cv, info, why, x, y)) problem(plan, why, x, y, -1, cv.radius_mm / 1000);
+        if (!curve_whole(m, ov, cv, info, why, x, y) && !(why == Err::CurveOffTrack && item_refused_at(plan, x, y))) problem(plan, why, x, y, -1, cv.radius_mm / 1000);
     }
+}
+
+// The widest big curve a kink in the guideway at this piece would have room for (metres, whole):
+// the straight runs either side of the bend, the shorter one the curve's tangent (as the drag's
+// fit_curves has it), 0 when there is none.
+i32 guide_kink_room_m(const Map& m, const Overlay& ov, u32 ti, Piece p) {
+    i32 best = 0;
+    for (u32 dir = 0; dir < 2; ++dir) {
+        GuideStep st{ti, p, dir};
+        GuideStep n{};
+        if (!guide_next(m, ov, st, n)) continue;
+        const u32 h_in = kPieceHeading[p][dir];
+        const u32 h_out = kPieceHeading[n.piece][n.dir];
+        if (h_in == h_out) continue;
+        const auto run = [&](GuideStep s, u32 h) { // pieces in a row with heading h, from s on
+            i64 um = 0;
+            for (int k = 0; k < 512; ++k) {
+                um += (h & 1u) != 0 ? 5656854 : 8000000;
+                GuideStep nx{};
+                if (!guide_next(m, ov, s, nx) || kPieceHeading[nx.piece][nx.dir] != h) break;
+                s = nx;
+            }
+            return um;
+        };
+        const i64 back = run(GuideStep{ti, p, dir ^ 1u}, kPieceHeading[p][dir ^ 1u]);
+        const i64 on = run(n, h_out);
+        const i64 r_mm = min_of(back, on) * 1000 / kTan22Ppm;
+        best = max_of(best, static_cast<i32>(min_of<i64>(r_mm / 1000, kCurveMaxRadiusMm / 1000)));
+    }
+    return best;
 }
 
 // Every guideway tile the plan touches: a support within the span either way, and wide curves.
@@ -673,10 +726,14 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 i32 reach[2] = {-1, -1};
                 for (u32 dir = 0; dir < 2; ++dir) {
                     GuideStep s{ch.first, static_cast<Piece>(p), dir};
-                    for (i32 k = 1; k <= kGuideMaxSpanTiles; ++k) {
+                    for (i32 k = 1; k <= 4 * kGuideMaxSpanTiles; ++k) { // (further than the span, to say how long it is)
                         GuideStep n{};
                         if (!guide_next(m, ov, s, n)) {
                             if (guide_meets_ground_track(m, ov, s)) reach[dir] = k; // it rests on the track it joins
+                            else { // a piece of the plan refused there: its own problem says why
+                                const Edge e = s.dir == 0 ? kPieceEndB[s.piece] : kPieceEndA[s.piece];
+                                if (item_refused_at(plan, m.tile_x(s.ti) + kEdgeDx[e], m.tile_y(s.ti) + kEdgeDy[e])) reach[dir] = 0;
+                            }
                             break;
                         }
                         if (guide_supported(m, ov, n.ti)) {
@@ -688,7 +745,7 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 }
                 if (reach[0] < 0 || reach[1] < 0 || reach[0] + reach[1] > kGuideMaxSpanTiles) {
                     problem(plan, Err::SpanTooLong, x, y, -1, kGuideMaxSpanTiles * kTileMm / 1000,
-                            reach[0] > 0 && reach[1] > 0 ? (reach[0] + reach[1]) * kTileMm / 1000 : 0);
+                            reach[0] >= 0 && reach[1] >= 0 ? (reach[0] + reach[1]) * kTileMm / 1000 : 0); // n2 0: no support within 128 m
                     break;
                 }
             }
@@ -705,7 +762,7 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 const PieceRef next = make_ref(n.ti, kLayerGuide, n.piece, 0);
                 if (h_here != h_next && !std::binary_search(curve_keys.begin(), curve_keys.end(), ref_key(next))) tight = true;
             }
-            if (tight) problem(plan, Err::CurveTooTight, x, y, -1, kGuideMinRadiusMm / 1000);
+            if (tight) problem(plan, Err::CurveTooTight, x, y, -1, kGuideMinRadiusMm / 1000, guide_kink_room_m(m, ov, ch.first, static_cast<Piece>(p)));
         }
     }
 }
@@ -746,10 +803,10 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     std::vector<CurveInfo> infos;
     for (const TrackCurve& cv : curves) {
         CurveInfo info;
-        const i32 least = cv.layer == kLayerGuide ? kGuideMinRadiusMm : kCurveMinRadiusMm;
+        const i32 least = curve_least_radius_mm(w.map, cv.layer, cv.hx, cv.hy); // a guideway: 200 m near its stations, 400 m elsewhere
         const i32 at_x = cv.hx / 2;
         const i32 at_y = cv.hy / 2;
-        if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000);
+        if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000, cv.radius_mm / 1000); // n2: the curve's own radius
         else if (!curve_walk(w.map, cv, info)) problem(plan, Err::OutOfMap, at_x, at_y, -1);
         else {
             bool dup = false;
@@ -848,7 +905,8 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
         i64 salvage = rules::piece_price(piece) * kSalvagePercent / 100;
         if (in.layer == kLayerGuide) {
             salvage = kPieceLenMm[piece] * kPriceGuideBeamPerKm / 1000000 * kSalvagePercent / 100;
-            if ((t.flags & kTilePylon) != 0 && (t.guide & ~piece_bit(piece)) == 0) salvage += kPriceGuidePylon * kSalvagePercent / 100; // its pylon goes too
+            if ((t.flags & kTilePylon) != 0 && (t.guide & ~piece_bit(piece)) == 0) salvage += guide_pylon_price(formation_low_mm(t.guide_form, t.guide_level) / kLevelMm - m.tile_low(in.x, in.y), t.ground == static_cast<u8>(Ground::Water)) *
+                           kSalvagePercent / 100; // its pylon goes too
         }
         plan.items.back().cost = static_cast<i32>(-salvage);
         plan.cost -= salvage;
@@ -937,6 +995,17 @@ void plan_rail(const World& w, const Command& c, Plan& plan, Overlay& ov) {
             }
             if (in.layer == kLayerSurface && (t.road != 0 || t.station != 0 || t.depot != 0)) {
                 problem(plan, Err::StationInTheWay, in.x, in.y, index);
+                continue;
+            }
+        }
+        // Wires under an elevated guideway: only where its beam clears the catenary (and a lineside
+        // pylon's bracket on this tile clears it too).
+        if (rail_wired(in.kind) && !rail_wired(from) && t.guide != 0 && (in.layer == kLayerSurface || in.layer == kLayerBridge)) {
+            const i32 low = formation_low_mm(t.guide_form, t.guide_level);
+            const i32 base = in.layer == kLayerBridge ? t.bridge_level * kLevelMm : max_of(m.tile_high(in.x, in.y), t.formation != kFormNone ? static_cast<i32>(t.formation_level) : 0) * kLevelMm;
+            const bool pylon = in.layer == kLayerSurface && (t.flags & kTilePylon) != 0;
+            if (low - kGuideBeamMm - base < kGuideOverWiresMm || (pylon && low - base < kGuideLinesideWiresMm)) {
+                problem(plan, Err::NoClearance, in.x, in.y, index, max_of(0, (low - kGuideBeamMm - base) / kLevelMm), 3); // n2 3: wires under a guideway
                 continue;
             }
         }
@@ -1070,10 +1139,38 @@ Reach reach_of(const World& w, const std::vector<u32>& tiles) {
     return r;
 }
 
+// A building's tiles (its footprint at its rotation).
+void building_rect(const ObjectType& ot, const MapObject& o, i32& x0, i32& y0, i32& x1, i32& y1) {
+    const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+    const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+    x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+    y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+    x1 = x0 + fw - 1;
+    y1 = y0 + fh - 1;
+}
+
+// The town building standing on tile (x, y), or kNoId.
+u32 town_building_at(const World& w, i32 x, i32 y) {
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        for (const House& h : w.towns.at(s).houses) {
+            const MapObject* o = w.map.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = w.content->objects[o->type];
+            if (ot.fp_w == 0) continue;
+            i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+            building_rect(ot, *o, x0, y0, x1, y1);
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return h.object;
+        }
+    }
+    return kNoId;
+}
+
 struct PlatformPlan {
     u32 station = kNoId; // the station joined, or kNoId for a new one
     std::vector<u32> tiles;
     std::vector<u32> plaza; // an elevated station: the ground its roof and piers stand on (cleared of trees and props)
+    std::vector<u32> clear; // ... and the town buildings bought and cleared from it (map objects)
 };
 
 void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, PlatformPlan& pp) {
@@ -1142,13 +1239,41 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
                     if (!m.has_tile(px, py)) continue;
                     const Tile& pt = ov.get(m.tile_index(px, py));
                     if ((pt.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
-                        problem(plan, Err::ObjectInTheWay, px, py, -1, 1);
-                        plaza_ok = false;
-                    } else if (pt.depot != 0 || (pt.station != 0 && pt.owner != c.company)) {
+                        // A town's building here is bought and cleared (a survivor or works is not).
+                        const u32 bought = town_building_at(w, px, py);
+                        const MapObject* bo = bought != kNoId ? m.objects.get(bought) : nullptr;
+                        const ObjectType* bt = bo != nullptr ? &w.content->objects[bo->type] : nullptr;
+                        if (bt == nullptr || bt->keep || bt->plot == kPlotIndustry || bt->category != ObjCategory::Building || bt->per_people != 0) {
+                            problem(plan, Err::ObjectInTheWay, px, py, -1, 1);
+                            plaza_ok = false;
+                            continue;
+                        }
+                        i32 fp_x0 = 0, fp_y0 = 0, fp_x1 = 0, fp_y1 = 0;
+                        building_rect(*bt, *bo, fp_x0, fp_y0, fp_x1, fp_y1);
+                        for (i32 fy = fp_y0; fy <= fp_y1; ++fy)
+                            for (i32 fx = fp_x0; fx <= fp_x1; ++fx) {
+                                Tile& ft = ov.edit(m.tile_index(fx, fy));
+                                ft.flags = static_cast<u8>(ft.flags & ~kTileBlocked);
+                            }
+                        const i64 price = kPriceClearPerson * bt->population + kPriceClearTile * (fp_x1 - fp_x0 + 1) * (fp_y1 - fp_y0 + 1);
+                        PlanItem gone;
+                        gone.action = PlanAction::Remove;
+                        gone.what = PlanWhat::Building;
+                        gone.x = fp_x0;
+                        gone.y = fp_y0;
+                        gone.cost = static_cast<i32>(price);
+                        plan.items.push_back(gone);
+                        plan.cost += price;
+                        plan.cost_track += price;
+                        pp.clear.push_back(bought);
+                    }
+                    if (!plaza_ok) continue;
+                    if (pt.depot != 0 || (pt.station != 0 && pt.owner != c.company)) {
                         problem(plan, Err::StationInTheWay, px, py, -1);
                         plaza_ok = false;
                     } else if (std::find(pp.plaza.begin(), pp.plaza.end(), m.tile_index(px, py)) == pp.plaza.end()) {
                         pp.plaza.push_back(m.tile_index(px, py));
+                        if (pt.owner == 0xFF) ov.edit(m.tile_index(px, py)).owner = c.company; // the station's ground: towns keep off
                         plan.cost += kPricePlazaTile;
                         plan.cost_track += kPricePlazaTile;
                     }
@@ -1495,8 +1620,11 @@ void apply_undo(World& w, i32 which) {
         m.tile_at(ut.index) = ut.before;
     }
     for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
-    for (std::size_t k = rec.objects.size(); k-- > 0;) // back under the ids they had, when those are still free
-        if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) m.objects.create(rec.objects[k].object);
+    for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
+        u32 id = rec.objects[k].id;
+        if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) id = m.objects.create(rec.objects[k].object);
+        town_adopt_object(w, id); // a town's building cleared for a station: back in its town
+    }
     if (rec.station != kNoId) w.stations.retract(rec.station);
     if (rec.depot != kNoId) w.depots.retract(rec.depot);
     if (rec.has_curves) {
@@ -1815,6 +1943,16 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             if (pp.station == kNoId) rec.station = id; // it made the station: undoing it unmakes it
             apply_overlay(w, ov, true, &rec);
             clear_loose_objects(w, pp.plaza, &rec); // an elevated station's ground: trees and props go (back with an undo)
+            for (const u32 gone : pp.clear) { // the town buildings bought for it (an undo puts them back in their town)
+                const MapObject* o = w.map.objects.get(gone);
+                if (o == nullptr) continue;
+                UndoObject u;
+                u.id = gone;
+                u.object = *o;
+                rec.objects.push_back(u);
+                town_drop_object(w, gone);
+                w.map.objects.destroy(gone);
+            }
             book_construction(w, c.company, plan.cost);
             keep_undo(w, rec, c, plan.cost);
             station_update_acceptance(w, pool_index(id));

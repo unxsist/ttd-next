@@ -10,6 +10,8 @@
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
 #include "wb/balance.h"
+#include "wb/track.h"
+#include "wb/world.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/Engine.h"
@@ -97,7 +99,7 @@ namespace
 		{ 98, 98, 96 }, { 134, 126, 104 }, { 54, 86, 108 }, { 112, 108, 102 }, { 114, 102, 86 }, { 120, 116, 110 }, { 112, 110, 104 }, { 84, 104, 76 } };
 }
 
-void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px, bool bQuiet)
 {
 	// The land as a printed map: ground kinds, woods, light from the north-west; K pixels to a tile, BGRA, north up.
 	const int32 Tw = Map.width(), Th = Map.height(), Pw = Tw * K, Ph = Th * K;
@@ -110,11 +112,27 @@ void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
 			const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
 			const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
 			const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
-			float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
+			float R = C[0], G = C[1], B = C[2];
+			float Lit = Shade;
+			if (bQuiet)
+			{
+				// The new game screen's pictures: two calm tones (grass and pasture one green, the fields one soft straw),
+				// each keeping a little of its own colour, and the lie of the land a touch stronger. The patchwork goes.
+				const uint8 Gk = T.ground;
+				const bool bWater = Gk == uint8(wb::Ground::Water), bWood = Gk == uint8(wb::Ground::ForestFloor), bBuilt = Gk >= uint8(wb::Ground::RoadCobble) && Gk <= uint8(wb::Ground::Gravel);
+				const bool bField = Gk >= uint8(wb::Ground::FieldCereal) && Gk <= uint8(wb::Ground::FieldPloughed);
+				if (!bWater && !bWood && !bBuilt)
+				{
+					const float Kq = 0.62f, Tr = bField ? 128.0f : 90.0f, Tg = bField ? 122.0f : 106.0f, Tb = bField ? 86.0f : 76.0f;
+					R += (Tr - R) * Kq; G += (Tg - G) * Kq; B += (Tb - B) * Kq;
+				}
+				Lit = FMath::Clamp(1.0f + Slope * 0.10f, 0.72f, 1.25f);
+			}
+			R *= Lit; G *= Lit; B *= Lit;
 			if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
 			{
-				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
-				R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
+				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * (bQuiet ? 0.85f : 0.7f);
+				R = FMath::Lerp(R, 44.0f * Lit, F); G = FMath::Lerp(G, 64.0f * Lit, F); B = FMath::Lerp(B, 52.0f * Lit, F);
 			}
 			const uint8 Out[3] = { uint8(FMath::Min(B, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(R, 255.0f)) };
 			for (int32 y = 0; y < K; ++y)
@@ -279,6 +297,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	const wb::MapSnapshot& Ms = *S.map;
 	const wb::Map& Map = Ms.map;
 	WS->BuiltFor = S.map.get();
+	WS->BuiltTrackRev = Ms.track_revision; WS->BuiltMetaRev = Ms.meta_revision; WS->BuiltAt = FPlatformTime::Seconds();
 	WS->Places.Reset(); WS->StaticBoxes.Reset(); WS->Occluders.Reset();
 	WS->MapSizeM = FVector2f(Map.width() * 8.0f, Map.height() * 8.0f);
 	FWbUiModel& M = Ui->Model;
@@ -632,6 +651,9 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 		M.Clock.YearLength = FString::Printf(TEXT("%d %s"), Minutes, Minutes == 1 ? TEXT("minute") : TEXT("minutes"));
 	}
 	M.Clock.Speed = SimSpeed;
+	M.Clock.EraName.Reset();
+	if (Ui->AvailableFrom.Num() == 0 && S.map && S.map->content) { for (const auto& Av : S.map->content->available) { Ui->AvailableFrom.Add(Str(Av.first), Av.second); } }
+	if (S.map && S.map->content && S.era >= 0 && S.era < int32(S.map->content->eras.size())) { M.Clock.EraName = Str(S.map->content->eras[S.era].name); }
 	for (int32 i = 0; i < wb::kMaxCompanies; ++i)
 	{
 		const wb::CompanyView& C = S.companies[i];
@@ -726,6 +748,28 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
 		M.Stock.Reset();
+		// >>> ui (the decades): the upgrade tool's icon, and the guideway as a tool of its own on the bar (the world lays it as
+		// the track tool's fifth option: UWbUiSubsystem::GetTool says "track", 4 while it is in hand)
+		for (FWbVmTool& T : M.Tools)
+		{
+			// Icons the art kit has for what the engine side named by id.
+			if (T.Id == TEXT("upgrade"))
+			{
+				T.Icon = TEXT("electric");
+				static const TCHAR* OptIcons[] = { TEXT("electric"), TEXT("fastest"), TEXT("undo") };
+				for (int32 o = 0; o < T.Options.Num() && o < 3; ++o) { T.Options[o].Icon = OptIcons[o]; }
+			}
+			if (T.Id == TEXT("land"))
+			{
+				T.Icon = TEXT("raise_land");
+				static const TCHAR* OptIcons[] = { TEXT("raise_land"), TEXT("lower_land"), TEXT("raise_land"), TEXT("lower_land") };
+				for (int32 o = 0; o < T.Options.Num() && o < 4; ++o) { T.Options[o].Icon = OptIcons[o]; }
+			}
+			if (T.Id == TEXT("track") && T.Options.Num() > 4) { T.Options.SetNum(4); }
+		}
+		M.Tools.Add(Tool(TEXT("guideway"), TEXT("8"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320));
+		M.Tools.Last().Icon = TEXT("maglev");
+		// <<< ui
 	}
 	if (M.Stock.Num() == 0 && Content)
 	{
@@ -745,6 +789,9 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
+			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
+			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
+			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];
@@ -944,6 +991,41 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// Slice 2: sent to a depot, standing there, and what it would fetch.
 		V.Value = T.value;
 		V.Fix = T.fix;
+		// Ageing (the decades): its years of its life, how reliable it is now, and what could replace its engine.
+		V.AgeYears = T.age_years; V.LifeYears = T.life_years; V.ReliabilityPm = T.reliability;
+		V.ReplaceWith.Reset(); V.ReplaceType = -1;
+		if (Content && T.vehicles.size() > 0 && T.vehicles[0] < Content->vehicles.size() && Content->vehicles[T.vehicles[0]].role == wb::VehicleRole::Loco)
+		{
+			const wb::VehicleType& LeadType = Content->vehicles[T.vehicles[0]];
+			// The track its line has: the least kind at its stations (a newer engine that cannot run there is no successor).
+			wb::u8 Kind = 0;
+			bool bAnyTile = false;
+			if (Line)
+			{
+				for (const FString& Sid : Line->StopIds)
+				{
+					const wb::u32 StationId = wb::u32(FCString::Atoi(*Sid.Mid(1)));
+					for (const wb::StationView& Sv : Ms.stations)
+					{
+						if (Sv.id != StationId) { continue; }
+						for (const wb::u32 Ti : Sv.tiles)
+						{
+							const wb::Tile& Tl = Ms.map.tile_at(Ti);
+							const wb::u8 K = wb::platform_layer(Tl) == 3 ? wb::u8(wb::kRailMaglev) : wb::rail_of(Tl, 0);
+							Kind = bAnyTile ? FMath::Min(Kind, K) : K;
+							bAnyTile = true;
+						}
+					}
+				}
+			}
+			int32 BestFrom = LeadType.year_from;
+			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
+			{
+				const wb::VehicleType& Vt = Content->vehicles[Vi];
+				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
+				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
+			}
+		}
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
 		// A train sent to a depot has arrived: said once, with what can be done with it there.
 		if (V.bStopped && !WS->StoppedTrains.Contains(T.id))
@@ -1133,6 +1215,34 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			M.RealNews.Picture = FString();
 			Ui->ShowNews();
 		}
+	}
+
+	// ---- the decades: a new engine on sale is said once, calmly (a toast, never a window) ----
+	if (Content && S.year != WS->OnSaleYear)
+	{
+		TSet<int32> Now;
+		TArray<FString> New;
+		for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
+		{
+			const wb::VehicleType& Vt = Content->vehicles[i];
+			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year)) { continue; }
+			Now.Add(i);
+			if (WS->OnSaleYear >= 0 && !WS->OnSaleEngines.Contains(i))
+			{
+				static const TCHAR* Needs[] = { TEXT(""), TEXT(", on wired track"), TEXT(", on high-speed track"), TEXT(", on a guideway") };
+				New.Add(FString::Printf(TEXT("%s, %d %s%s"), *Str(Vt.name), FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()), *M.SpeedUnit, Vt.needs < 4 ? Needs[Vt.needs] : TEXT("")));
+			}
+		}
+		if (New.Num() > 0)
+		{
+			M.RealNews.Kicker = FString::Printf(TEXT("New on sale \u00B7 %d"), S.year);
+			// Short enough for the toast: the first one, and how many more came with it.
+			M.RealNews.Headline = New[0] + (New.Num() > 1 ? FString::Printf(TEXT(" and %d more"), New.Num() - 1) : FString());
+			M.RealNews.Picture = FString();
+			Ui->ShowNews();
+		}
+		WS->OnSaleEngines = MoveTemp(Now);
+		WS->OnSaleYear = S.year;
 	}
 
 	// ---- a line asked for a moment ago has arrived: give it its train design, buy its train, ask for its stops ----
@@ -1519,7 +1629,13 @@ void UWbUiSubsystem::UpdateWorld()
 	const std::shared_ptr<const wb::Snapshot> S = Sim->Snapshot();
 	if (!S || !S->map) { return; }
 	if (Mode == 0) { Ui->Things.Reset(); Ui->Mini.bValid = false; return; }
-	if (S->map.get() != WS->BuiltFor) { BuildPlaces(*S); }
+	// The places (labels, pick boxes, the mini-map picture) follow the map. Track, stations and names at once; the land
+	// alone (a town's new house: in a decades game every few moments) at most every five seconds.
+	if (S->map.get() != WS->BuiltFor)
+	{
+		const bool bNow = WS->BuiltFor == nullptr || S->map->track_revision != WS->BuiltTrackRev || S->map->meta_revision != WS->BuiltMetaRev || FPlatformTime::Seconds() - WS->BuiltAt > 5.0;
+		if (bNow) { BuildPlaces(*S); }
+	}
 	if (bPlaceCamera && !WS->bCameraPlaced && WS->bHaveMainPlace && Frame > 8)      // after the camera's own start-up, which sets its default view
 	{
 		// A new game opens looking at its largest town. The camera's own start view and pan limits are still

@@ -280,3 +280,79 @@ void FWbUi::DrawProtoLabels()
 		RowText(D, R.X + 28.0f, R.Y + 1.0f, 22.0f, Model.Callout.Text, Fc, P->Text);
 	}
 }
+
+void FWbUi::DrawToolProblems()
+{
+	// Why a plan cannot be built, at the places it cannot: a red-edged tag on a short leader over each problem's
+	// tile, anchored like every world label. A problem off the screen is not shown (the strip above the bar says
+	// the first one in words), a tag never covers another tag or a world label, nor the bars, the strip or the
+	// small map; where it finds no clear room it is left out. The world's tool draws none of its own (bDrawLabels).
+	ToolProblemsDrawn = 0;
+	if (!Project || Tool.IsEmpty() || ToolProblems.Num() == 0) { return; }
+	const FWbFont Fn = FWbFont::W(500, 12.0f);
+	const float MaxW = 360.0f, TagH = 20.0f;
+	const FWbRect Safe(8.0f, 36.0f + 8.0f, W - 16.0f, H - 36.0f - 8.0f - 104.0f);   // under the top bar, over the strip
+	const FWbRect MiniMap(0.0f, H - 190.0f, 190.0f, 190.0f);
+	TArray<FWbRect, TInlineAllocator<16>> Kept;
+	for (const FLabelHit& Hit : LabelHits) { Kept.Add(Hit.R); }
+	struct FTag { FWbRect R; FVector2f Foot; FString Text; };
+	TArray<FTag, TInlineAllocator<8>> Tags;
+	for (const FWbToolProblem& Pr : ToolProblems)
+	{
+		if (Tags.Num() >= 5) { break; }
+		FVector2f Foot;
+		if (!Project(Pr.World, Foot)) { continue; }
+		Foot = FVector2f(FMath::RoundToFloat(Foot.X * Scale) / Scale, FMath::RoundToFloat(Foot.Y * Scale) / Scale);
+		if (!Safe.Inset(4.0f).Contains(Foot) || MiniMap.Contains(Foot)) { continue; }
+		// The same sentence close by is said once.
+		bool bSaid = false;
+		for (const FTag& Tg : Tags) { if (Tg.Text == Pr.Text && FVector2f::Distance(Tg.Foot, Foot) < 280.0f) { bSaid = true; break; } }
+		if (bSaid) { continue; }
+		// A long sentence is cut to the tag's width; the strip carries the first one whole.
+		FString Text = Pr.Text;
+		if (D.TextW(Text, Fn) > MaxW)
+		{
+			int32 Lo = 8, Hi = Text.Len();
+			while (Lo < Hi) { const int32 Mid = (Lo + Hi + 1) / 2; if (D.TextW(Text.Left(Mid) + TEXT("…"), Fn) <= MaxW) { Lo = Mid; } else { Hi = Mid - 1; } }
+			Text = Text.Left(Lo).TrimEnd() + TEXT("…");
+		}
+		const float Wd = FMath::CeilToFloat(6.0f + 6.0f + 6.0f + D.TextW(Text, Fn) + 8.0f);
+		// Above the place first (centred, then hanging right or left of it), then below it, then higher above.
+		const FVector2f Try[] = { { -Wd * 0.5f, -30.0f }, { -12.0f, -30.0f }, { -Wd + 12.0f, -30.0f }, { -Wd * 0.5f, 10.0f }, { -12.0f, 10.0f }, { -Wd + 12.0f, 10.0f }, { -Wd * 0.5f, -54.0f } };
+		for (const FVector2f& O : Try)
+		{
+			const FWbRect R(FMath::RoundToFloat(Foot.X + O.X), FMath::RoundToFloat(Foot.Y + O.Y), Wd, TagH);
+			if (R.X < Safe.X || R.Y < Safe.Y || R.R() > Safe.R() || R.B() > Safe.B() || Overlap(R, MiniMap, 4.0f)) { continue; }
+			bool bFree = true;
+			for (const FWbRect& K : Kept) { if (Overlap(R, K, 4.0f)) { bFree = false; break; } }
+			if (!bFree) { continue; }
+			Kept.Add(R);
+			Tags.Add({ R, Foot, Text });
+			break;
+		}
+	}
+	for (const FTag& Tg : Tags)
+	{
+		const FWbRect& R = Tg.R;
+		// The leader from the tag's near edge to a small dot on the place, a hairline with a dark edge.
+		const bool bAbove = R.B() <= Tg.Foot.Y;
+		const float Lx = FMath::Clamp(Tg.Foot.X, R.X + 6.0f, R.R() - 6.0f);
+		const float Y0 = bAbove ? R.B() + 1.0f : Tg.Foot.Y, Y1 = bAbove ? Tg.Foot.Y : R.Y - 1.0f;
+		if (Y1 > Y0)
+		{
+			D.Fill(FWbRect(Lx - 1.0f, Y0, 3.0f, Y1 - Y0), P->EdgeLo.MulA(0.55f));
+			D.Fill(FWbRect(Lx, Y0, 1.0f, Y1 - Y0), P->Warn.MulA(0.9f));
+		}
+		D.Fill(FWbRect(Tg.Foot.X - 3.0f, Tg.Foot.Y - 3.0f, 7.0f, 7.0f), P->EdgeLo, 3.5f);
+		D.Fill(FWbRect(Tg.Foot.X - 2.0f, Tg.Foot.Y - 2.0f, 5.0f, 5.0f), P->Warn, 2.5f);
+		// .wlabel, edged in the warning colour, a small warning dot before the words.
+		D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
+		if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
+		D.Fill(R, P->WorldLabel, 3.0f);
+		D.Stroke(R, P->Warn.MulA(0.55f), 3.0f, 1.0f, false);
+		D.Fill(FWbRect(R.X + 6.0f, R.Y + 7.0f, 6.0f, 6.0f), P->Warn, 3.0f);
+		RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
+	}
+	ToolProblemsDrawn = Tags.Num();
+}

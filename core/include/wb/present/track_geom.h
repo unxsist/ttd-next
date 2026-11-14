@@ -81,9 +81,11 @@ struct GuidePylon {
     i32 x = 0, y = 0;   // its tile
     // Where its foot stands, metres: under `top`, or on a road tile at the road's verge
     // (kGuideVergeM from the road's centre line, on the beam's side; east or north when the beam
-    // is over the middle), the head reaching across to the beam.
+    // is over the middle), the head reaching across to the beam. On a track tile (the company's
+    // own straight railway) the same, at the lineside: kGuideVergeM from the track's centre line.
     double foot_x = 0, foot_y = 0;
     bool on_road = false;
+    bool on_track = false;
 };
 constexpr double kGuideVergeM = 3.4;
 

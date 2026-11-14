@@ -897,18 +897,49 @@ def build_slab(seed=1960, half=31.2, n=9, towers=(-19.5, 19.5), deck_every=1, va
             g.box((sx0 + 0.35, 0.8, z + 0.95), (sx0 + 0.37, 3.6, z + 1.0), "m_iron", mats.srgb("#3E5A4A"))
             g.box((sx0 + 0.45, 3.0, z + 2.2), (sx0 + 0.75, 3.3, z + 2.3), "emit_sodium", (1.0, 1.0, 1.0))
         g.box((sx0 - 0.05, -2.45, zp + 2.4), (sx1 + 0.05, 4.05, zp + 2.55), "m_stone_concrete", (0.75, 0.75, 0.73), skip=("z0",))
-        # the mural on the east gable: a grid of coloured enamel panels, an abstract of the town, faded
-        MUR = [mats.srgb(h) for h in ("#B8642E", "#C9A24A", "#3E6A8A", "#6E7A4A", "#D8CDB8", "#8A4A3A", "#2E3A44")]
+        # the mural on the east gable: one framed enamel panel in the upper middle, about a third of the gable, of the
+        # kind a 1960s council commissioned: a sun over a river and the town's blocks, in large flat shapes. Sixty
+        # years have faded the enamel toward chalk and grey, and rain runs down over it from the coping.
+        def faded(hexc, k=0.55):
+            c = np.array(mats.srgb(hexc))
+            grey = np.full(3, c.mean())
+            return tuple(np.clip((c * (1 - k) + grey * k) * 0.85 + 0.06, 0, 1))
         g.push(sh.frame(1, 0.0, 0.0))
-        cw, ch = 1.3, 1.4
-        for cx in range(int((LY - 1.2) / cw)):
-            for cz in range(int((zr - z1 - 1.0) / ch)):
-                if rng.random() < 0.12:
-                    continue
-                c = vg.tint(rng.choice(MUR), rng, 0.06, 0.02)
-                xa_ = 0.6 + cx * cw
-                za_ = z1 + 0.5 + cz * ch
-                g.box((xa_ + 0.03, -0.04, za_ + 0.03), (xa_ + cw - 0.03, 0.0, za_ + ch - 0.03), "m_paint", c, skip=("y1",))
+        pw, ph = 5.4, 10.2
+        px0 = (LY - pw) / 2
+        pz0 = zr - 1.6 - ph
+        fy = -0.06                                           # the panel stands 6 cm proud on its frame
+        g.box((px0 - 0.18, fy - 0.04, pz0 - 0.18), (px0 + pw + 0.18, 0.0, pz0 + ph + 0.18), "m_alu", (0.42, 0.42, 0.4), skip=("y1",))   # the steel frame
+        def rect(xa, za, xb, zb, c, d=0.0):
+            g.quad((px0 + xa, fy - 0.045 - d, pz0 + za), (px0 + xb, fy - 0.045 - d, pz0 + za), (px0 + xb, fy - 0.045 - d, pz0 + zb), (px0 + xa, fy - 0.045 - d, pz0 + zb), "m_paint", c)
+        rect(0.0, 0.0, pw, ph, faded("#C9BFA6", 0.3))                                         # the ground: chalky cream
+        rect(0.0, ph * 0.62, pw, ph, faded("#6E8FA6", 0.45), 0.003)                           # the sky band, a pale blue
+        sun_c, sun_r = (pw * 0.62, ph * 0.8), 1.15                                            # the sun: an ochre disc
+        n = 20
+        pts = [(px0 + sun_c[0] + sun_r * math.cos(2 * math.pi * k / n), fy - 0.052, pz0 + sun_c[1] + sun_r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        g.add(pts, [tuple(range(n))[::-1]], "m_paint", faded("#D99A2E", 0.4))
+        for k, zz in enumerate((ph * 0.44, ph * 0.38, ph * 0.32)):                           # the river: three bands of blue-green
+            rect(0.0, zz, pw, zz + 0.32, faded(("#3E6A6E", "#567E7A", "#2E5260")[k], 0.45), 0.006)
+        xs = 0.2                                                                               # the town: stepped blocks, slab and tower
+        for (w, h, c) in ((0.9, 1.6, "#8A4A3A"), (0.7, 2.6, "#5A5E62"), (1.1, 1.2, "#B8642E"), (0.6, 3.4, "#4A4E52"), (1.0, 2.0, "#8A6A4A"), (0.7, 1.4, "#7A3E3A")):
+            rect(xs, ph * 0.5, xs + w, ph * 0.5 + h, faded(c, 0.5), 0.009)
+            for wz in np.arange(ph * 0.5 + 0.3, ph * 0.5 + h - 0.2, 0.45):                   # their windows, as dark slits
+                rect(xs + 0.12, wz, xs + w - 0.12, wz + 0.1, faded("#2E3236", 0.3), 0.012)
+            xs += w + 0.05
+        rect(0.0, 0.0, pw, ph * 0.3, faded("#6E7A4A", 0.5), 0.003)                           # the fields below the river
+        for k in range(4):                                                                     # furrows as long diagonals
+            x0_ = 0.3 + k * 1.3
+            g.add([(px0 + x0_, fy - 0.058, pz0 + 0.2), (px0 + x0_ + 0.18, fy - 0.058, pz0 + 0.2), (px0 + x0_ + 1.0, fy - 0.058, pz0 + ph * 0.28), (px0 + x0_ + 0.82, fy - 0.058, pz0 + ph * 0.28)],
+                  [(3, 2, 1, 0)], "m_paint", faded("#5A6438", 0.5))
+        # rain: dark streaks from the coping over the panel and down the concrete below it (cut as strips, so the tint has vertices)
+        for k in range(9):
+            xr = rng.uniform(-0.1, pw + 0.1)
+            ln = rng.uniform(ph * 0.3, ph + 1.2)
+            wr = rng.uniform(0.04, 0.1)
+            ztop = pz0 + ph + 0.18
+            cs = np.array([[0.62, 0.61, 0.58], [0.62, 0.61, 0.58], [0.4, 0.4, 0.38], [0.4, 0.4, 0.38]])      # darkest at the coping, fading down
+            g.add([(px0 + xr, fy - 0.07, ztop - ln), (px0 + xr + wr, fy - 0.07, ztop - ln), (px0 + xr + wr, fy - 0.07, ztop), (px0 + xr, fy - 0.07, ztop)],
+                  [(3, 2, 1, 0)], "m_matte", cs)
         g.pop()
     # ---- the ground: a paved forecourt, bins, the passage
     T.paving(g, rng, x0, -7.45, x1, y0, "m_paving", z=0.015, col=(0.82, 0.82, 0.8))
@@ -2783,3 +2814,124 @@ def build_tower_2005_b(seed=2006):
     T.bike(g, -7.0, -10.75, rng.uniform(-3, 3), rng, lean=-6.0)
     g.anchor("door", (0.0, -R - 0.5, zf))
     return {"main": g, "plants": P, "age": 0.3}
+
+
+# ================================================================ 2030-2050: centre office block and terraced tower
+def _zones_rhythm(unit, pat, margin=0.5):
+    """Zones repeating a pattern [(width, kind)] across a face, scaled to fit."""
+    def z(L):
+        out, x = [(0.0, margin, "panel")], margin
+        u = sum(w for (w, k) in pat)
+        n = max(1, int(round((L - 2 * margin) / u)))
+        sc = (L - 2 * margin) / (n * u)
+        for _ in range(n):
+            for (w, k) in pat:
+                out.append((x, x + w * sc, k))
+                x += w * sc
+        out.append((x, L, "panel"))
+        return out
+    return z
+
+
+def build_office_2040(seed=2040):
+    """4x3 tiles, class 4, centre plot: an office and mixed-use block of the 2040s, ten storeys. A two-storey lit glazed
+    ground floor of shops and a cafe under a deep timber soffit; above, calm white slab bands with floor-to-ceiling glass
+    behind tall vertical larch louvres in pairs; a planted loggia slot cut into each long face every other floor; the
+    top two floors set back behind planted terraces; a solar-glass canopy on slim white columns over the roof garden."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    X, Y = 15.2, 9.6
+    zf, hl, hu = 0.15, 6.2, 3.6
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    louvres = _zones_rhythm(1, [(0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (4.0, "loggia")])
+    tm = lambda li, r: ("m_timber_new" if li > 3 else "m_timber_clad", vg.tint((1.0, 0.96, 0.9), r, 0.05, 0.02))
+    st = dict(zones=louvres, timber=tm, lit=0.4, life=0.3, shrub_every=2, shrub_upto=9, tufts_upto=-1, slab=0.42, mull=1.3)
+    sts = dict(st, zones=_zones_rhythm(1, [(0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (1.3, "glass")]))
+    low = [(zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res") for i in range(0, 8)]
+    c = [(-X, -Y), (X, -Y), (X, Y), (-X, Y)]
+    for k in range(4):
+        sleek_face(g, P, A, rng, c[k], c[(k + 1) % 4], low, st if k in (0, 2) else sts, start=("pier", 0.7), end=("none", 0.0))
+    Xt, Yt = X - 3.2, Y - 2.6
+    top = [(zs(i), hu, "res") for i in range(8, 10)]
+    ct = [(-Xt, -Yt), (Xt, -Yt), (Xt, Yt), (-Xt, Yt)]
+    for k in range(4):
+        sleek_face(g, P, A, rng, ct[k], ct[(k + 1) % 4], top, dict(sts, life=0.0), start=("pier", 0.5), end=("none", 0.0), li0=8)
+    z8 = zs(8)
+    _terrace(g, P, A, rng, [(-X + 0.4, -Y + 0.4, X - 0.4, -Yt), (-X + 0.4, Yt, X - 0.4, Y - 0.4)], z8, None, trees=2,
+             edges=((-X + 0.4, -Y + 0.55, X - 0.4, -Y + 0.55), (-X + 0.4, Y - 0.55, X - 0.4, Y - 0.55)))
+    for (x0_, y0_, x1_, y1_) in ((-X + 0.4, -Yt, -Xt, Yt), (Xt, -Yt, X - 0.4, Yt)):
+        T.deck(g, rng, x0_, y0_, x1_, y1_, z8 + 0.02, along_x=False)
+    for (x, y) in ((-X + 1.6, 0.0), (X - 1.6, -2.0)):
+        A.append(("shrub", np.array([x, y, z8 + 0.06])))
+    _crown(g, P, A, rng, -Xt, -Yt, Xt, Yt, zs(10), h=3.6)
+    _street_floor(g, P, rng, -X + 0.3, -Y, X - 0.3, Y, zf + hl - 0.4, sides=("s",), dp=0.9)
+    T.paving(g, rng, -15.45, -11.45, 15.45, -Y, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(4):
+        table_light(g, -11.0 + k * 2.3, -10.6, rng, n=2, r=0.3)
+    T.parasol(g, -8.7, -10.6, 0.0, rng, r=0.8)
+    for k in range(4):
+        T.bike_stand(g, 4.0 + k * 1.6, -10.7, 0.0)
+        if k % 2 == 0:
+            T.bike(g, 4.0 + k * 1.6, -10.85, rng.uniform(-3, 3), rng, lean=-6.0)
+    T.planter(g, P, rng, 11.0, -11.3, 14.8, -10.8, h=0.5, kind="concrete", plants=("grass_tuft_a", "grass_tuft_b"), step=0.8)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -Y - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.25}
+
+
+def build_tower_terrace_2040(seed=2041):
+    """3x3 tiles, class 5, 22 storeys: a terraced residential tower of the 2040s. The plan steps back from the south-west
+    corner every three floors, alternately on the street face and the west face, so the tower climbs as a staircase of
+    planted terraces to a slim top; white composite slab bands, warm larch panels, corner loggias; each terrace has a
+    deck, a planted edge and a tree anchor; a solar crown on the last step; a lit ground floor."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    R = 10.8
+    zf, hl, hu = 0.15, 5.0, 3.15
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    tm = lambda li, r: ("m_timber_clad" if li < 7 else "m_timber_new", vg.tint((1.0, 0.98, 0.94), r, 0.05, 0.02))
+    st = dict(zones=_zones_tower(2, "panel", cw=4.2), timber=tm, lit=0.22, life=0.35, shrub_every=3, shrub_upto=20, tufts_upto=1, slab=0.3,
+              white=(0.93, 0.92, 0.89))
+    steps = [(0, 7, (-R, -R, R, R))]
+    x0, y0, x1, y1 = -R, -R, R, R
+    f = 7
+    k = 0
+    while f < 22:
+        if k % 2 == 0:
+            y0 += 3.0
+        else:
+            x0 += 3.0
+        k += 1
+        nf = min(3, 22 - f)
+        steps.append((f, f + nf, (x0, y0, x1, y1)))
+        f += nf
+    for si, (f0, f1, (ax0, ay0, ax1, ay1)) in enumerate(steps):
+        levels = [(zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res") for i in range(f0, f1)]
+        _rect_faces(g, P, A, rng, ax0, ay0, ax1, ay1, levels, st, corner="loggia", li0=f0)
+        if si + 1 < len(steps):
+            nx0, ny0, nx1, ny1 = steps[si + 1][2]
+            z = zs(f1)
+            if ny0 > ay0:
+                rect = (ax0 + 0.4, ay0 + 0.4, ax1 - 0.4, ny0)
+                edge = (ax0 + 0.4, ay0 + 0.55, ax1 - 0.4, ay0 + 0.55)
+            else:
+                rect = (ax0 + 0.4, ay0 + 0.4, nx0, ay1 - 0.4)
+                edge = (ax0 + 0.55, ay0 + 0.4, ax0 + 0.55, ay1 - 0.4)
+            _terrace(g, P, A, rng, [rect], z, None, trees=1, edges=(edge,))
+    ax0, ay0, ax1, ay1 = steps[-1][2]
+    _crown(g, P, A, rng, ax0, ay0, ax1, ay1, zs(22), h=3.2)
+    _street_floor(g, P, rng, -R + 0.3, -R, R - 0.3, R, zf + hl - 0.3, dp=0.6)
+    T.paving(g, rng, -11.45, -11.45, 11.45, -R, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    T.paving(g, rng, -11.45, -R, -R, 11.45, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(3):
+        table_light(g, -6.0 + k * 2.3, -10.5, rng, n=2, r=0.32)
+    for k in range(3):
+        T.bike_stand(g, 3.0 + k * 2.0, -10.9, 0.0)
+    T.bike(g, 3.0, -10.85, rng.uniform(-3, 3), rng, lean=-6.0)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -R - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.22}

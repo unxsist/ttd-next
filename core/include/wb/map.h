@@ -117,6 +117,12 @@ constexpr bool road_takes_pylon(u16 road) {
     const u8 e = road_edges(road);
     return road_class(road) >= kRoadLane && road_class(road) <= kRoadMain && (e == 5 || e == 10 || e == 1 || e == 2 || e == 4 || e == 8);
 }
+// May a guideway pylon stand at this tile's lineside (a company's own railway: docs/core/api.md
+// 17.8)? One straight piece of plain track, no turnout, no station, depot, bridge or level crossing.
+constexpr bool track_takes_pylon(const Tile& t) {
+    return (t.track == 1u || t.track == 2u) && t.station == 0 && t.depot == 0 && t.bridge == 0 && t.road == 0;
+}
+
 enum RoadSurface : u8 { kSurfaceEarth = 0, kSurfaceGravel = 1, kSurfaceSetts = 2, kSurfaceTarmac = 3, kSurfaceMarked = 4 };
 
 // A formation is level, or rises exactly one metre across the tile towards one side (under

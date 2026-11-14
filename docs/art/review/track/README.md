@@ -185,3 +185,16 @@ tapering oval pylons every 32 m whose heads cup the belly.
 Not good enough: from the game camera the train covers the deck and the keel is in shadow, so the guideway reads mostly as
 "white train on white posts". That is what the bible asks for, but it hides the beam. The concrete is a little too clean for 20
 years. The pylon head's cradle is visible only from low cameras.
+
+## The tall and lineside Swift pylons (2026-11-14)
+
+![Lineside cantilever beside a wired railway](guideway_2045_08_lineside_near.jpg)
+
+`guideway_2045_05/06`: the guideway crossing a terrace row at 16 m, tall pylons in the back garden and at the street side.
+`guideway_2045_07/08`: beside a wired double track at 10 m, lineside cantilevers 3.4 m out, the beam over the track.
+
+- **Tall pylon: good.** One family with the kit's: the same head and cradle, a longer taper, and it reads right over the roofs.
+- **Lineside pylon: good, after one redo.** The first version was a bent tube of constant section and read as a pipe. It is
+  now a haunched bracket: level under the beam, flat over the track, sweeping down into the shaft.
+- Not good enough: the shaft's flat top shows at the bracket's outer corner; the white is still on the clean side for 20
+  years; over wired track the core's 6 m clearance would put the beam into the wires (see the contract).

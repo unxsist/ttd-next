@@ -154,6 +154,12 @@ bool piece_between_nodes(const Map& map, Layer layer, i32 hx0, i32 hy0, i32 hx1,
 // first node B at or after its end on the line out. False when there is none (off the map, a
 // radius out of range).
 bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out);
+// Whether a guideway station stands within balance::kGuideNearStationTiles (1 km) of the tile under
+// node (hx, hy): there trains are slowing for it, and a guideway may curve tighter.
+bool near_guide_station(const Map& map, i32 hx, i32 hy);
+// The smallest radius a big curve on `layer` may have with its corner at node (hx, hy) (mm):
+// kCurveMinRadiusMm for track; for a guideway 400 m, or 200 m near a guideway station.
+i32 curve_least_radius_mm(const Map& map, u8 layer, i32 hx, i32 hy);
 // The curve a piece belongs to (an index into Map::curves), or -1; `pos` its place along it.
 i32 curve_at(const Map& map, PieceRef r, i32* pos = nullptr);
 // A piece's share of its curve's length (mm): the curve's length spread over its pieces by their base lengths.

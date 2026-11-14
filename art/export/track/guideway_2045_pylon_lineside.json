@@ -1,0 +1,66 @@
+{
+ "id": "guideway_2045_pylon_lineside",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0236,
+   -0.75,
+   -32.0
+  ],
+  "max": [
+   4.2,
+   0.75,
+   -1.06
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 3412,
+ "materials": [
+  "m_stone_concrete_white"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5065408,
+ "problems": [],
+ "notes": "Lineside cantilever Swift pylon (2045): origin on the running surface over the beam's axis; its shaft stands 3.4 m to +X (turn 180 degrees for a foot on -X), an arm sweeps under the beam and carries the kit's cradle. Bury the shaft at the ground. The arm's underside is 2.32 m below the running surface.",
+ "wmask": {
+  "file": "guideway_2045_pylon_lineside_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 32.4,
+  "coverage": 0.144,
+  "area_m2": 143.8,
+  "borrowed_faces": 0,
+  "seconds": 4.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.033,
+   0.004,
+   0.027,
+   0.895
+  ]
+ },
+ "era": 2045,
+ "age": 0.35,
+ "texture_sets": [
+  "guideway_white"
+ ],
+ "foot_x": 3.4,
+ "bottom_z": -32.0,
+ "arm_underside_z": -2.32,
+ "max_running_height": 30.0
+}

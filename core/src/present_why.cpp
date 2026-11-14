@@ -158,6 +158,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::HeightLimit: return "The land cannot go any higher or lower here.";
     case Err::ObjectInTheWay:
         if (n1 == 1) return "Something is built here, where the elevated station's roof and piers stand: it is 32 m wide and needs two tiles each side of the platform clear of buildings.";
+        if (n1 == 2) return "A building " + num(n2) + " m tall stands here. A guideway passes over houses, terraces and low blocks up to 12 m, never over towers: go round it.";
         return "Something is built here: a house, a farm or a works. Go round it.";
     case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
     case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it.";
@@ -168,8 +169,12 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NotOwner: return "This belongs to another company.";
     case Err::NoClearance:
         if (n2 == 1) // a guideway's beam (plan_guide_piece)
-            return "The guideway's beam is too low here: it must clear a building by a metre, and a road or track by 6 m" + (n1 > 0 ? std::string(" (there is ") + num(n1) + " m)." : std::string(".")) +
-                   " Start it higher, or go round.";
+            return "The guideway's beam is too low here: it must clear a building by 3 m, a road or track by 6 m, and wired track by 7.35 m (its overhead wires)" +
+                   (n1 > 0 ? std::string(" (there is ") + num(n1) + " m)." : std::string(".")) + " Start it higher, or go round.";
+        if (n2 == 2) // a lineside pylon over wired track
+            return "A pylon beside wired track needs the guideway at least 9.7 m up, so that its bracket clears the overhead wires. Start it higher, or put the pylon elsewhere.";
+        if (n2 == 3) // wiring track under a guideway
+            return "The overhead wires would not fit under the guideway here: its beam is " + num(n1) + " m above the track, and the wires and their masts need 7.35 m. Raise the guideway, or leave this track unwired.";
         return n1 > 0 ? "There is only " + num(n1) + " m of room here; a train needs 7 m to pass under a bridge." : std::string("There is not enough room above for a train to pass under.");
     case Err::NoCover:
         return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here."));
@@ -206,9 +211,15 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
         return "The guideway's beams reach " + num(n1) + " m between pylons" + (n2 > 0 ? ", and here they would have to span " + num(n2) + " m." : std::string(".")) +
                " Put a pylon where the ground is free.";
     case Err::NoPylonHere:
-        return n1 > 0 ? "A pylon can carry the guideway at most 18 m up, and it would have to be " + num(n1) + " m tall here."
-                      : std::string("A pylon cannot stand on a road, on track or where a building is.");
-    case Err::CurveTooTight: return "The maglev takes only wide curves: the guideway turns on curves of at least " + num(n1) + " m radius, with room for them on both sides.";
+        return n1 > 0 ? "A pylon can carry the guideway at most 28 m up, and it would have to be " + num(n1) + " m tall here."
+                      : std::string("A pylon cannot stand where a building is, on a junction or a busy road, or on track other than your own straight line (it stands at the lineside).");
+    case Err::CurveTooTight: {
+        // n1 the least radius here, n2 the widest the bend has room for (0: none).
+        const std::string room = n2 > 0 ? " This bend has room for " + num(n2) + " m." : std::string();
+        if (n1 < 200) // ordinary track (kCurveMinRadiusMm)
+            return "A big curve on track has a radius of at least " + num(n1) + " m." + room + " Give it more room, or let the track bend in kinks.";
+        return "The maglev takes only wide curves: the guideway turns on curves of at least " + num(n1) + " m radius here (200 m within 1 km of its stations), with room for them on both sides." + room;
+    }
     case Err::CurveOffTrack: return "The track here does not follow the curve of " + num(n1) + " m it should make.";
     case Err::RoadInTheWay: return "A road is here. Track crosses a road only straight across it, on level ground; a guideway passes over it.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";

@@ -144,7 +144,10 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     wheels = R.pose_wheels(meshes, side["parts"], origin=(x, y, GZ), yaw=yaw, angle=roll)
     a = age if age is not None else side.get("age", 0.55)
     for k, o in enumerate([body] + wheels):
-        o.data = o.data.copy() if False else o.data
+        for sl in o.material_slots:      # weather per object: a mesh-linked slot would hand the weathered copy to every
+            m = sl.material              # instance sharing the mesh, and the next one would weather it again (beige wheels)
+            sl.link = "OBJECT"
+            sl.material = m
         s = side if o is body else sidecar(o.data.name.split(".")[0]) if False else None
         wm = side.get("wmask") if o is body else None
         mask = os.path.join(wb.export_dir(), CAT, wm["file"]) if wm else None
@@ -441,6 +444,9 @@ def main():
                     bpy.data.objects.remove(o, do_unlink=True)
             bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
         drop([o for f in focus for o in f[1]])
+        for o in bpy.data.objects:  # the side camera of a long vehicle stands 15-20 m out on the camera side: clear that side
+            if o.type == "MESH" and not o.hide_render and o.matrix_world.translation.x < -6.5:
+                o.hide_render = True
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
         for k, (vid, x, y, yaw, tint) in enumerate(cast):

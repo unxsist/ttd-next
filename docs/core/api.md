@@ -348,8 +348,10 @@ bridge run: one `viaduct_arch_8m` per tile, deck at `level`, the ground below fr
 ### 8.1 Big curves
 
 Kinks make curves of at most 30 m radius. For a fast line, a **big curve** is a 45 degree turn
-of any radius from 100 m (ordinary track, `kCurveMinRadiusMm`) or 400 m (a guideway) up to 4 km.
-It spans as many tiles as its radius needs.
+of any radius from 100 m (ordinary track, `kCurveMinRadiusMm`) or 400 m (a guideway; 200 m within
+1 km of a guideway station, 17.8) up to 4 km. It spans as many tiles as its radius needs.
+`curve_least_radius_mm(map, layer, hx, hy)` gives the smallest radius allowed at a corner, and
+`near_guide_station(map, hx, hy)` whether a guideway station stands within 1 km of it.
 
 - **The record.** `TrackCurve` (`wb/track_curve.h`) holds:
   - `layer` (surface or guideway);
@@ -366,12 +368,18 @@ It spans as many tiles as its radius needs.
   - The tiles hold these pieces like any track: the graph, reservations, signals and routing do not
     change.
   - `Map::curve_info` and `curve_at(map, piece)` say which curve a piece belongs to.
+- **The drag** (`DragOptions::curve_radius_m` 0 or more) fits a curve to each bend. Where track's
+  profile would put part of a curve on a bridge, in a tunnel or over water, that bend keeps its
+  kink and the route is laid again (a curve is surface track): the drag is never refused for a
+  curve off its own track. A curve under the least radius is refused `Err::CurveTooTight`, `n1`
+  the least radius here (100 m track; 400 m or 200 m guideway), `n2` the widest the bend has room
+  for (0: none); `why_problem` has a wording for track and for the maglev.
 - **Trains** run the curve's length, not the staircase's.
   - `CurveInfo::len_mm` is A to T1, the arc `R pi/4`, then T2 to B. It is spread over the curve's
     pieces by their base lengths (`curve_piece_len`).
   - There are no kinks in a curve or at its ends.
   - The speed limit is `curve_speed_limit_mm_s(R)`: v squared = 5202 R mm/s squared, the kinks'
-    own rule. That is 164 km/h at 400 m and 300 km/h at 1.3 km.
+    own rule. That is 116 km/h at 200 m, 164 km/h at 400 m and 300 km/h at 1.3 km.
   - `PathStep::radius_m` carries it.
 - **The screen** draws the arc (`RouteCurve`). Samples come every R/200 metres, between 0.5 and
   2 m. A train's pose follows it, and the drawn length equals the run length (the test checks
@@ -1355,6 +1363,13 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   served station, H4; in a town above 10,000, H3; else H2. Towns under 2,000 stop at H3, under 5,000
   at H4, and the edge of town at H2. Shops and offices (`plot centre`) stand in the centre and the
   station quarter; `plot station_quarter` only there.
+- **The maglev's quarter.** A guideway station (an elevated platform, on its own or joined to a
+  ground station) that collects passengers draws its own station quarter round it: the station
+  quarter within 12 tiles (`kGuideQuarterTiles`) and H6 within 16 (`kGuideSkylineTiles`; H5 in
+  towns of 5,000 to 10,000), at the edge of town too. The 2045 towers (`tower_2045_white_a`,
+  `tower_2045_timber_a`), 2035 mid-rises and 2040 courts gather there: transit-oriented growth.
+  Measured (decades game, 2050): 6 buildings of H6 within 16 tiles of each maglev station, 2 or 3
+  of them 2045 towers (before: 1 at Madderbridge, none at Elmby).
 - **Land pressure**: a town whose growth finds no plot comes under pressure (`Town::pressure`): it
   builds a class taller (H3, H4 above 10,000) anywhere, densifies before it sprawls, and reaches
   further out (`Town::spread`, up to 30 tiles). On a 2 km county a town stops when its land is full.
@@ -1384,19 +1399,35 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     (a slab, a maisonette block) may stand turned a quarter, its end to the street, so the
     estates are staggered and turned. Point blocks and walk-ups mix in among them.
   - No building of class 3 and up touches one of its own model (going up or standing), and no
-    model is more than four in ten of the tall buildings within 12 tiles. Variants of an era and a
+    model is more than four in ten of the tall buildings within 12 tiles.
+  - **Tall models apart.** A building of class 4 and up is a model with none of its own within 50
+    tiles (`kTallApartTiles`, about 400 m) where one of its class fits; failing that, one with none
+    within 25 tiles (`kTallNearTiles`, 200 m); never closer. Where the plan's station quarter
+    holds a plot for the tall classes and only a repeat would fit, a class 3 block goes there.
+    Measured on Madderbridge in 2050 (decades game): `office_1995_a` (the glass office with the
+    barrel-vaulted plant room) 3 (it was 20, with 167 pairs within 400 m); 14 pairs of one tall model within
+    400 m among 35 tall buildings on the 4 km county, none within 200 m. From 2030 each tall class
+    has two models at least: H4 `block_2040_court_a` and `office_2040_a` (centre), H5
+    `tower_2035_mid_a` and `tower_2040_terrace_a`, H6 the two 2045 towers. Variants of an era and a
     footprint take turns (`flats_1960_slab_a` and `_b`, `tower_1965_point_a` and `_b`,
     `tower_2005_a` and `_b`); where a rule refuses, the town builds another type or a lower class.
   - Test `late_eras_renew_the_town` checks that in 1975 and 2050 no estate block or tower touches
-    another and no model touches itself.
+    another and no model touches itself, and in 2050 that no two of one tall model stand within
+    200 m, that every parking court is one rectangle of 6 to 20 tiles, and that the newest layer
+    houses a third of Madderbridge at least.
 - **Renewal through the late eras.** From 1990, a post-war estate's oblong block of 35 years may
   come down (a clearance site, now and then: one chance in sixteen a year) when nothing replaces
   it whole; the land is built again by the era's growth. Point blocks stay until their 50 years.
   An outdated building of 50 is renewed as before.
-  - Madderbridge's buildings in 2050 by their type's era, with the share of the people they house
-    (4 km county): to 1917 2 %, 1918-49 2 %, 1950-89 7 % (it was 20 %), 1990-2029 59 %, 2030-50
-    30 % (it was 17 %).
-  - Most common: the 1990s and 2000s flats, then the 2035 flats. Some 1960s slabs and maisonette
+- **The newest layer** (2035 on, `kNewestLayerYear`): an outdated building is renewed at 25 years
+  (the 1990s and 2000s give way to the 2035-2050 models), the town renews twice as often, and a
+  renewal may put a smaller model of the newest layer in a larger old one's place (the rest of its
+  ground becomes yard; never where that ground touches a street or track).
+  - Madderbridge's people in 2050 by their building's era (4 km county, `advance_towns`): to 1917
+    2 %, 1918-49 2 %, 1950-89 7 %, 1990-2029 41 % (it was 57 %), 2030-50 46 % (it was 30 %); 42,507
+    people (45,246 before: fewer towers). In the decades game: 1990-2029 42 %, 2030-50 46 % (22 %),
+    50,777 people.
+  - Most common: the 2035 flats, then the 1990s and 2000s flats. Some 1960s slabs and maisonette
     blocks still stand among 2040 courts, 2035 mid-rises and 2045 timber towers.
 - **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
   engine to draw instead of the land's own ground (no pasture inside a town):
@@ -1414,8 +1445,12 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
       so it is bounded by the building and the street and follows the street line;
     - the yard behind a centre or works building: as wide as the building, as deep as its
       shallowest free column (at most 2);
-  - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats): parking courts beside a
-    road, lawn elsewhere;
+  - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats), or a works: lawn, and at
+    most one parking court: a single rectangle of 6 to 20 tiles behind it or beside it (reaching
+    at most 2 tiles past its corners), on its own ground, reached from a street along one of its
+    sides, and a tile clear of any other such building's ground, so courts never run together
+    (the 4 km county in 2050: 29 courts of 9 tiles on average; they were 115 strips of 2.3 tiles
+    in one town). The largest that fits is taken; a block with no room for one has none;
   - houses: back gardens behind, a lawn in front;
   - everything else round a centre, survivor or Quiet building: lawn.
 
@@ -1543,29 +1578,56 @@ and the bore:
   something below needs room:
   - track, roads, stations and depots: 6 m under the beam (`kGuideOverMm`), the beam being 1.94 m
     deep (`kGuideBeamMm`);
+  - wired track (electric or high speed, on the ground, in a station or on a bridge): 7.35 m under
+    the beam (`kGuideOverWiresMm`; the catenary's messenger hangs at 6.75 m, its masts reach
+    7.30 m), so the running surface is 10 m up there (whole metres); a lineside pylon on wired
+    track needs 9.7 m (`kGuideLinesideWiresMm`: its bracket hangs 2.32 m below the top).
+    `Err::NoClearance` `n2` 2 for the pylon. Wiring track (`cmd::set_rail`, electric or high
+    speed) under a guideway without that room is refused: `Err::NoClearance`, `n2` 3, `n1` the
+    beam's height over the rail. Laying track under a guideway keeps its 6 m, 7.35 m on a wired
+    tile;
   - bridges and banks: 6 m over their deck;
   - water: 1 m;
-  - a building: its height plus 1 m.
+  - a building: 3 m over its roof (`kGuideOverBuildingM`), as real elevated lines pass over houses,
+    terraces and low blocks up to 12 m (`kGuideOverBuildingMaxM`): about 15 to 18 m up, the houses
+    left standing. A taller building (a tower, a block of flats) is refused: `Err::ObjectInTheWay`,
+    `n1` 2, `n2` its height. Go round it.
 
   Between its fixed ends the height eases up and down (the drag's profile: two relaxation passes,
   never below the clearance). It climbs as track does, one level a tile at most.
-- **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand. A pylon
-  never stands on track, a station, a depot, a bank or cutting, a bridge, or a tile with a
-  building. On a road it stands only at the verge of a straight lane, street or main road,
-  or at a street's dead end (`road_takes_pylon`): never on a junction, a bend, a level crossing or
-  an arterial's carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
-  (`kGuidePylonMaxM`), and it may stand in water.
+- **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand: in back
+  gardens, yards, forecourts, fields and water. A pylon never stands on a station, a depot, a
+  bridge, or a tile with a building.
+  - On a road it stands only at the verge of a straight lane, street or main road, or at a
+    street's dead end (`road_takes_pylon`): never on a junction, a bend, a level crossing or an
+    arterial's carriageway. Towns do not add a junction under a pylon.
+  - On track it stands only at the lineside of the company's own railway: one straight piece of
+    plain track, no turnout, station, depot, bridge or crossing (`track_takes_pylon`). That is the
+    old corridor into a town; another company's track or a junction refuses it.
+  - It carries at most 28 m (`kGuidePylonMaxM`); over 10 m (`kGuidePylonBaseM`) it costs more for
+    each metre.
   - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
-    metres). Seven arterials side by side, with no tile between them, cannot be crossed.
+    metres, 0 when no support stands within 128 m). Seven arterials side by side, with no tile
+    between them, cannot be crossed. Where the drag finds no tile for a pylon within a span, it
+    puts one on the next tile that can carry it, so the gap is as short as it can be.
+    A span is not reported where it ends at one of the plan's own refused pieces (that piece's
+    problem says why), nor a curve off its track there.
   - A pylon asked for where none may stand: `Err::NoPylonHere` (`n1` its height when it is too
     tall).
   - Each span needs a support at each end: a pylon, a station, a depot, or the ground (a ramp's foot
     within 1 m of it, or ordinary track it rests on).
 - **Curves.** It turns only on big curves (8.1) of at least 400 m (`kGuideMinRadiusMm`, the
-  Swift's minimum in the bible). A turn anywhere else is refused: `Err::CurveTooTight`, `n1` 400.
-  The drag fits the widest curve its bend has room for; with less room than 400 m takes, the drag
-  is refused.
-- **Clearance.** A building may not rise into it (towns stop a building too tall below it,
+  Swift's minimum in the bible). Within 1 km (`kGuideNearStationTiles`, 125 tiles) of a guideway
+  station the trains are slowing for it anyway, and a curve may be as tight as 200 m
+  (`kGuideNearMinRadiusMm`, 116 km/h); the corner node decides. A turn anywhere else, or a curve
+  under the least radius there, is refused: `Err::CurveTooTight`, `n1` the least radius, `n2` the
+  widest curve the bend has room for (the shorter straight run either side, as the tangent). The drag
+  fits the widest curve its bend has room for; with less room than the least radius takes, the
+  drag is refused. A curve laid near a station stays when the station goes.
+- **The drag's heights** never go above `kMaxHeight` (60 m) and are not lifted for a building
+  over 12 m (the plan refuses that one, `Err::ObjectInTheWay` `n1` 2, `n2` its height), so a drag
+  across a tower is refused for the tower, not as a bad argument with every span too long.
+- **Clearance.** A building may not rise within 3 m of its beam (towns stop a building too tall below it,
   `towns.cpp`'s `try_fit`; `place_object` refuses it, `Err::NoClearance`). Track laid beneath
   it must leave 6 m.
 - **The ghost.** The plan's items are on `kLayerGuide`. Each has its formation and level (the running
@@ -1575,8 +1637,9 @@ and the bore:
   bridge_kind = 1 for a pylon}`). A whole drag goes as one command, because spans are judged
   whole.
 - **Prices** (`balance.h`): beams 40,000 per km (320 a straight tile, a little over three times
-  plain track). A pylon costs 700, or 1,800 in water. Upkeep is 16 a piece a year. Lifting pays the usual salvage,
-  and the pylon goes with the tile's last piece.
+  plain track). A pylon costs 700, or 1,800 in water, and 80 more for each metre above 10 m
+  (`guide_pylon_price`: a 17 m pylon over a garden, 1,260). Upkeep is 16 a piece a year. Lifting
+  pays the usual salvage, and the pylon goes with the tile's last piece.
 
 **Stations at 10 m.** `cmd::build_platform(x, y, axis, length, level, station, kLayerGuide)` (the
 layer travels in the axis argument as `axis | layer << 4`; commands carry six numbers).
@@ -1585,10 +1648,14 @@ layer travels in the axis argument as `axis | layer << 4`; commands carry six nu
 - It may stand over a street or ground track (10 m up, the beam's 6 m clearance kept), not over
   water, a building or a depot.
 - Its roof and piers: the 2045 kit is 32 m wide (piers at 11.3 and 14 m from the axis), so it
-  claims `kStationPlazaTiles` (2) tiles each side of its platform. A building there refuses it
-  (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or another
-  company's station; its own platforms may stand there. Trees and props there are cleared (an
-  undo brings them back), and each plaza tile costs `kPricePlazaTile` (150).
+  claims `kStationPlazaTiles` (2) tiles each side of its platform. A town's building there is
+  bought and cleared, as a player would: `kPriceClearPerson` (60) for each of its people and
+  `kPriceClearTile` (250) for each of its tiles, a `PlanWhat::Building` item in the plan (x, y its
+  south-west tile); an undo puts it back in its town. A survivor (`keep`), a works or an amenity
+  refuses it (`Err::ObjectInTheWay`, `n1` 1: "the station's roof and piers"), as do a depot or
+  another company's station; its own platforms may stand there. Trees and props there are
+  cleared, each plaza tile costs `kPricePlazaTile` (150), and the plaza becomes the company's
+  ground: towns do not build on it.
 - Twice the price of a ground platform, and the plaza.
 - `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
   `platform_pieces(tile)` say it for one tile.
@@ -1615,8 +1682,9 @@ ground track.
   the pylon's head is 1.94 m below), `ground` (the foot), `yaw` (the line's direction) and its
   tile. On a big curve, `top` is on the drawn arc, not the piece's chord.
 - `foot_x`, `foot_y` say where its foot stands: under `top`, or on a road at the verge,
-  `kGuideVergeM` (3.4 m) from the road's centre line on the beam's side (`on_road`). The head
-  reaches across to the beam (a cantilever or T head).
+  `kGuideVergeM` (3.4 m) from the road's centre line on the beam's side (`on_road`), or on track
+  at the lineside, 3.4 m from the track's centre line (`on_track`). The head reaches across to the
+  beam (a cantilever or T head). Pylons now reach 28 m: over gardens they stand 13 to 18 m tall.
 - The art kit's beams are 16 m long (`guideway_2045_beam_16m`), and pylons stand up to 32 m apart.
   Between two pylons the engine lays two beams on a slim cross-head, or longer ones.
 
@@ -1632,17 +1700,28 @@ See formats.md.
 **Fares.** A maglev's passengers pay a premium: `fare` in the roster, per mille (17.2). The first
 maglev car pays 1.3 times an ordinary coach, the Swift 1.6 times.
 
-**Measured** (`wb_autopilot --until 2050`, 4 km county, Cozy): the autopilot builds a maglev line
-Madderbridge to Elmby in 2008.
-- It routes with whole curves of 400, 550 and 800 m, and passes over houses away from its ends,
-  climbing over them (at most 14 m tall).
-- Size and cost: 246 pieces, with an elevated station of 10 tiles at each end, a ramp down to a
-  depot, and ¤109,763. The first maglev is three cars of 80 seats.
-- Use: one train, 12 trips a train-year, 176 passengers a trip, ¤442,782 earned by 2050.
-- It pays back in 2 years 11 months, against 2 years 5 months to 3 years 6 months for the other
-  lines. It earns ¤63.6k a train-year, against ¤8k to ¤18k for the others.
-- Before the curves it averaged 54 km/h while moving; now 83 km/h. The line is short (about
-  2 km), so it brakes half its running time.
+**Measured** (`wb_autopilot --until 2050`, 4 km county, Cozy, 2026-11-14). The autopilot looks for a guideway's
+stations as a player would. Its first four tries put a station in the middle of the town over its
+streets, buying the houses under its plaza; the far station needs no depot. After that it falls
+back to open ground at the edge.
+- The guideway passes over houses and low blocks (pylons in the gardens and at street verges),
+  curves down to 200 m near its stations, and prefers the company's own railway into a town
+  (its lineside pieces cost the router 0.6 of a piece). The router's macros are 800, 550 and
+  400 m, and 300 and 200 m within 1 km of either end.
+- Its far end is the biggest town at least 150 tiles (1.2 km) from the biggest (a maglev is for
+  distance; a near town has its railway), and it tries all four central station pairs and keeps
+  the shortest route.
+- It opens Madderbridge to Elmby in 2008: 282 pieces (1,869 m) for a straight distance of 197
+  tiles, 1.4 times (it was 652 pieces for 151 tiles, 4.3 times, on 400 m curves round every
+  house). Curves of 200, 550, 200, 300, 400 and 200 m. It passes over 7 tiles of roads; 70
+  pylons, the tallest 14 m. Madderbridge's station stands 41 tiles from the centre, Elmby's 18
+  (since the wired track's clearance its first central sites, over wired track at 9 m, no longer
+  fit). The log prints these lines when a maglev opens, and at the end the biggest town's
+  models, its tall models' repeats, what stands round each guideway station and its era mix.
+- It cost ¤150,563 (was ¤285,789). It makes 12 trips a train-year (was 8) at 176 passengers a
+  trip, earns ¤60,508 a train-year after running costs, and pays back in 3 years 8 months. The
+  2050 balance is ¤1,496,521 (was about ¤1.13 million).
+- Fares stay by straight distance: a fare by line length would let players loop lines to farm it.
 - The Swift replaces the first maglev in 2045.
 
 ## 18. Not there yet

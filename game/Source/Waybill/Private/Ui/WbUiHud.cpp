@@ -91,7 +91,7 @@ void FWbUi::Frame(float ViewW, float ViewH, float DeltaSeconds)
 	}
 	else
 	{
-		if (bHud) { DrawWorld(); }
+		if (bHud) { DrawWorld(); DrawToolProblems(); }
 		DrawWindows();
 		if (bHud)
 		{
@@ -169,11 +169,17 @@ void FWbUi::DrawTopBar()
 	}
 	// ---- centre: season, date with the year line, speed ----
 	{
-		const float Cw = 122.0f + 10.0f + 121.0f;
+		// The decades: the era's name beside the date, quietly (only in the running game).
+		const FString Era = bDemo ? FString() : Model.Clock.EraName;
+		const FWbFont FEra = FWbFont::W(400, 11.0f);
+		const float EraW = Era.IsEmpty() ? 0.0f : D.TextW(Era, FEra) + 10.0f;
+		const float DateW = 122.0f + EraW;
+		const float Cw = DateW + 10.0f + 121.0f;
 		const float Cx = 6.0f + (W - 12.0f - Cw) * 0.5f;
 		FString SeasonName = Model.Clock.Season.Left(1).ToUpper() + Model.Clock.Season.Mid(1);
-		const FWbTip T{ SeasonName, FString(), Model.Clock.NextSeason + (bDemo ? TEXT(" Farms deliver most grain in late summer.") : TEXT("")), TEXT("Year length|") + Model.Clock.YearLength };
-		TbBtn(MakeId(TEXT("tb.when")), FWbRect(Cx, By, 122.0f, Bh), &T);
+		const FWbTip T{ Era.IsEmpty() ? SeasonName : SeasonName + TEXT(", ") + Era, FString(), Model.Clock.NextSeason + (bDemo ? TEXT(" Farms deliver most grain in late summer.") : TEXT("")), TEXT("Year length|") + Model.Clock.YearLength };
+		TbBtn(MakeId(TEXT("tb.when")), FWbRect(Cx, By, DateW, Bh), &T);
+		if (!Era.IsEmpty()) { D.TextBox(Cx + 122.0f - 4.0f, By + 4.0f, 15.0f, Era, FEra, P->Text3); }
 		Ico(Model.Clock.Season, Cx + 8.0f, By + 6.0f, 16.0f, P->Text2);
 		D.Text(Cx + 32.0f, FWbDraw::Baseline(By + 4.0f, 15.0f, 13.0f), WbFmt::Date(Model.Clock.Day, Model.Clock.Month, Model.Clock.Year), FWbFont::W(600, 13.0f), P->Text);
 		for (int32 i = 0; i < 4; ++i)
@@ -187,7 +193,7 @@ void FWbUi::DrawTopBar()
 		static const TArray<FWbTip> SpeedTips = {
 			FWbTip{ TEXT("Pause"), TEXT("Space"), TEXT("You can still build while paused.") }, FWbTip{ TEXT("Normal speed"), TEXT("Space") },
 			FWbTip{ TEXT("Fast"), TEXT("+"), TEXT("Three times normal speed.") }, FWbTip{ TEXT("Fastest"), TEXT("+"), TEXT("As fast as your computer allows.") } };
-		const int32 NewSpeed = Seg(MakeId(TEXT("tb.speed")), Cx + 132.0f, By, TArray<FString>(), SpeedIcons, Model.Clock.Speed, false, nullptr, &SpeedTips, Model.Clock.Speed == 0);
+		const int32 NewSpeed = Seg(MakeId(TEXT("tb.speed")), Cx + DateW + 10.0f, By, TArray<FString>(), SpeedIcons, Model.Clock.Speed, false, nullptr, &SpeedTips, Model.Clock.Speed == 0);
 		if (NewSpeed != Model.Clock.Speed) { SetSpeed(NewSpeed); }
 	}
 	// ---- right: goal, Why?, notifications, postcard, menu ----
@@ -247,7 +253,7 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 	const bool bChanged = Tool != Id || ToolOption != Option;
 	Tool = Id;
 	ToolOption = Option;
-	ToolCount = 0; ToolCost = 0;
+	ToolCount = 0; ToolCost = 0; ToolWhyNot.Reset(); ToolCurveM = 0; ToolCurveKmh = 0; ToolProblems.Reset(); ToolHint.Reset(); ToolNote.Reset();
 	if (!Id.IsEmpty()) { bWhyMode = false; LineEdit.Reset(); }
 	if (bChanged && OnTool) { OnTool(Tool, ToolOption); }
 }
@@ -348,8 +354,44 @@ void FWbUi::DrawToolOptions()
 	const float Show = Anim(AnimId, T ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (!T) { return; }
 	const float OptsW = 32.0f * T->Options.Num() + 2.0f * FMath::Max(0, T->Options.Num() - 1);
-	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + 220.0f + 12.0f + 1.0f;
-	const FWbRect R((W - Wd) * 0.5f, H - 58.0f - 38.0f, Wd, 38.0f);
+	// The readout, as runs of text: what is in hand; while dragging what it builds and costs, the big curve it makes
+	// (radius, the speed it allows), and why it cannot be built when it cannot.
+	struct FRun { FString S; FWbFont F; FWbCol C; };
+	TArray<FRun> Runs;
+	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 12.0f);
+	const FString What = T->Options.IsValidIndex(ToolOption) ? T->Options[ToolOption].Name : T->Name;
+	Runs.Add({ What + TEXT("  "), F6, P->Text });
+	if (ToolCount > 0)
+	{
+		const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
+		Runs.Add({ FString::Printf(TEXT("%d %s%s"), ToolCount, *T->Unit, ToolCount > 1 ? TEXT("s") : TEXT("")), F6, P->Text });
+		Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 });
+		Runs.Add({ Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost), F6, P->AccentText });
+		if (ToolCurveM > 0) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ FString::Printf(TEXT("curve %s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit), F4, P->Text }); }
+		if (!ToolWhyNot.IsEmpty()) { Runs.Add({ TEXT("   Why not? "), F6, P->Warn }); Runs.Add({ ToolWhyNot, F4, P->Text }); }
+		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
+		else if (!ToolNote.IsEmpty()) { Runs.Add({ TEXT(" \u00B7 "), F4, P->Text2 }); Runs.Add({ ToolNote, F4, P->Text2 }); }
+	}
+	else if (!ToolHint.IsEmpty() && T->Id != TEXT("upgrade") && T->Id != TEXT("guideway") && T->Price <= 0) { Runs.Add({ ToolHint, F4, P->Text2 }); }
+	else if (T->Id == TEXT("upgrade") && ToolOption == 2) { Runs.Add({ TEXT("a fifth of the difference comes back"), F4, P->Text2 }); }
+	else if (const int32* From = AvailableFrom.Find(T->Id == TEXT("guideway") ? TEXT("track_maglev") : T->Id == TEXT("upgrade") ? (ToolOption == 1 ? TEXT("track_highspeed") : TEXT("track_electric")) : TEXT("")); From && Model.Clock.Year < *From)
+	{
+		// Not yet: when it can first be built, said before the drag.
+		Runs.Add({ FString::Printf(TEXT("can be built from %d"), *From), F4, P->Warn });
+	}
+	else if (T->Price > 0)
+	{
+		// The upgrade's price is the option's: wires 120 a tile, high speed 500 (wires included).
+		const int64 Price = T->Id == TEXT("upgrade") && ToolOption == 1 ? 500 : T->Price;
+		Runs.Add({ WbFmt::Money(Price), F6, P->Text });
+		Runs.Add({ TEXT(" per ") + T->Unit, F4, P->Text2 });
+		if (!ToolHint.IsEmpty()) { Runs.Add({ TEXT("   ") + ToolHint, F4, P->Text2 }); }
+	}
+	float ReadW = 0.0f;
+	for (const FRun& Ru : Runs) { ReadW += D.TextW(Ru.S, Ru.F); }
+	ReadW = FMath::Clamp(ReadW, 220.0f, W - 120.0f - OptsW);
+	const float Wd = 1.0f + 3.0f + OptsW + 4.0f + 5.0f + 4.0f + ReadW + 12.0f + 1.0f;
+	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 58.0f - 38.0f, Wd, 38.0f);
 	const float E = Theme.Ease(TEXT("ease-out"), Show);
 	if (E < 1.0f) { D.PushXf(FVector2f(0.0f, 6.0f * (1.0f - E)), 1.0f, FVector2f::ZeroVector, E); }
 	BeginSurface(MakeId(TEXT("toolopts")), R);
@@ -362,7 +404,7 @@ void FWbUi::DrawToolOptions()
 		bool bHover = false, bHeld = false;
 		const uint32 Id = MakeId(MakeId(TEXT("opt")), uint32(i));
 		if (Click(Id, B, &bHover, &bHeld)) { SetTool(Tool, i); }
-		const FString Key = Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString();
+		const FString Key = bDemo ? (Model.OptionKeys.IsValidIndex(i) ? Model.OptionKeys[i] : FString()) : KeyText(*FString::Printf(TEXT("opt.%d"), i + 1));
 		if (bHover) { Tip(B, FWbTip{ T->Options[i].Name, Key, T->Options[i].Desc, FString(), 1 }); }
 		D.Fill(B, bOn ? P->Select : bHeld ? P->Press : bHover ? P->Hover : FWbCol(), 4.0f);
 		Ico(T->Options[i].Icon, B.X + 6.0f, B.Y + 6.0f, 20.0f, bOn ? P->AccentText : bHover ? P->Text : P->Text2);
@@ -370,30 +412,17 @@ void FWbUi::DrawToolOptions()
 		D.Text(B.X + 29.0f, B.Y + 29.0f, Key, F, bOn ? P->AccentText : P->Text3, 1.0f);
 		X += 34.0f;
 	}
-	X += 2.0f + 2.0f;
-	VLine(X, R.Y + 7.0f, 24.0f, P->Line);
-	X += 1.0f + 2.0f + 4.0f;
-	// .readout: what is being built and the cost as you go
-	const FString What = T->Options.IsValidIndex(ToolOption) ? T->Options[ToolOption].Name : T->Name;
+	if (T->Options.Num() > 0)
+	{
+		X += 2.0f + 2.0f;
+		VLine(X, R.Y + 7.0f, 24.0f, P->Line);
+		X += 1.0f + 2.0f + 4.0f;
+	}
+	// .readout
 	float Tx = X + 6.0f;
-	Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, What, FWbFont::W(600, 12.0f), P->Text) + 8.0f;
-	if (ToolCount > 0)
-	{
-		// While dragging: "14 tiles, then the running cost", in red when the company cannot pay for it.
-		const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
-		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, FString::Printf(TEXT("%d %s%s"), ToolCount, *T->Unit, ToolCount > 1 ? TEXT("s") : TEXT("")), FWbFont::W(600, 12.0f), P->Text);
-		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, TEXT(" \u00B7 "), FWbFont::W(400, 12.0f), P->Text2);
-		Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, WbFmt::Money(Cost), FWbFont::W(600, 12.0f), P->AccentText);
-		if (Cost > Model.Company.Balance) { RowText(D, Tx + 3.0f, R.Y + 9.0f, 20.0f, TEXT("not enough money"), FWbFont::W(400, 12.0f), P->Neg); }
-	}
-	else
-	{
-		if (T->Price > 0)
-		{
-			Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, WbFmt::Money(T->Price), FWbFont::W(600, 12.0f), P->Text);
-			RowText(D, Tx + 3.0f, R.Y + 9.0f, 20.0f, TEXT("per ") + T->Unit, FWbFont::W(400, 12.0f), P->Text2);
-		}
-	}
+	D.PushClip(FWbRect(X, R.Y, R.R() - X - 6.0f, R.H));
+	for (const FRun& Ru : Runs) { Tx += RowText(D, Tx, R.Y + 9.0f, 20.0f, Ru.S, Ru.F, Ru.C); }
+	D.PopClip();
 	EndSurface();
 	if (E < 1.0f) { D.PopXf(); }
 }

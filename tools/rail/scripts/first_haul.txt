@@ -8,6 +8,10 @@ mode real
 startscreen on
 wait 240
 xkey N
+# ui (interface engineer): N opens the new game screen (Marlvale, Cozy); Enter starts it
+wait 60
+xkey Enter
+wait 30
 # ---- the new game: Marlvale. Madderbridge's station ground lies between the houses (tiles 111..126, 87..89). ----
 at 3
 xkey Two

@@ -101,6 +101,8 @@ struct FWbBuildState
 	int32 SignalSpacing = 8;     // signal: a dragged row puts one every so many tiles
 	double StandingRoomM = 0.0;  // signal: how long a train may be to wait at the signal in hand (0: not known)
 	bool bRouteCutShort = false; // track: the route ends before the pointer's node (it cannot be reached exactly)
+	int32 CurveM = 0, CurveKmh = 0;   // rail (the decades): the tightest big curve of the plan (8.1): its radius and the speed it allows (0: none)
+	int64 ReadoutCost = 0;       // rail (the decades): the price the interface shows: the plan's, or for a refused kind change what it would cost (0: the tool's own price)
 };
 
 enum class EWbPickKind : uint8 { None, Track, Platform, Depot, Train };

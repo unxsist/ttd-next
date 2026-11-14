@@ -22,8 +22,10 @@
 
 #include <algorithm>
 
+#include "wb/balance.h"
 #include "wb/map.h"
 #include "wb/track.h"
+#include "wb/track_curve.h"
 
 // The command and the plan in hand, in the core's own types.
 struct AWbBuild::FPlanData
@@ -33,6 +35,16 @@ struct AWbBuild::FPlanData
 	std::shared_ptr<const wb::Snapshot> Snapshot;   // the map the plan was made on
 	bool bRemove = false;
 };
+
+// rail (the decades): the interface's curve readout (UWbUiSubsystem::SetToolCurve) lives on the interface engineer's branch
+// until it is merged; this calls it where it exists, so either branch can land first. Once both are on main, call it directly.
+namespace WbBuildUi
+{
+	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh)
+	{
+		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh); }) { Ui->SetToolCurve(RadiusM, SpeedKmh); }
+	}
+}
 
 namespace
 {
@@ -210,6 +222,8 @@ void AWbBuild::ClearPlan()
 	State.Problems.Reset();
 	State.bRouteCutShort = false;
 	State.StandingRoomM = 0.0;
+	State.CurveM = State.CurveKmh = 0;
+	State.ReadoutCost = 0;
 	for (int64& V : State.Info) { V = 0; }
 }
 
@@ -516,7 +530,8 @@ void AWbBuild::Tick(float DeltaTime)
 			PointerScreen = UiPx;
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
-			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.Cost : 0);
+			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
+			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0);
 		}
 		else
 		{
@@ -750,6 +765,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			State.CostEarth = P.cost_earth;
 			State.CostBridge = P.cost_bridge;
 			State.CostTunnel = P.cost_tunnel;
+			// rail (the decades): what the readout says it costs. A kind change that is refused costs nothing in the plan, and
+			// the interface would fall back on the tool's own price (the wires'): it shows what the stretch would cost in the
+			// kind in hand instead (high speed 500 a tile, wires included), from the tiles' kinds now.
+			State.ReadoutCost = P.cost;
+			if (!State.bOk && P.cost == 0 && State.Tool == EWbBuildTool::Upgrade)
+			{
+				const auto Price = [](uint8 Kind) -> int64 { return Kind == wb::kRailElectric ? wb::balance::kPriceWires : Kind == wb::kRailHighSpeed ? wb::balance::kPriceHighSpeed : 0; };
+				for (const wb::PlanItem& Item : P.items)
+				{
+					if (Item.what != wb::PlanWhat::Rail || Item.layer > wb::kLayerTunnel || !Map.has_tile(Item.x, Item.y)) { continue; }
+					State.ReadoutCost += FMath::Max<int64>(Price(Item.rail) - Price(wb::rail_of(Map.tile(Item.x, Item.y), Item.layer)), 0);
+				}
+				if (State.ReadoutCost == 0) { State.Items = 0; }   // nothing to price: the tool's own line, not the wires' sum
+			}
+			// rail (the decades): the tightest big curve the drag makes and the speed it allows (docs/core/api.md 8.1).
+			State.CurveM = State.CurveKmh = 0;
+			for (const wb::TrackCurve& C : P.curves)
+			{
+				const int32 M = FMath::RoundToInt32(C.radius_mm / 1000.0);
+				if (M <= 0 || (State.CurveM > 0 && M >= State.CurveM)) { continue; }
+				State.CurveM = M;
+				State.CurveKmh = FMath::RoundToInt32(wb::curve_speed_limit_mm_s(C.radius_mm) * 0.0036);
+			}
 			State.Available = P.available;
 			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
 			const AWbTerrain* Terrain = AWbTerrain::Get(this);

@@ -119,7 +119,15 @@ struct Land {
     std::size_t at(i32 x, i32 y) const { return static_cast<std::size_t>((y - y0) * w + (x - x0)); }
 };
 
-i32 town_radius_of(const Town& t) { return 4 + 3 * static_cast<i32>(isqrt64(static_cast<i64>(t.houses.size()))) / 2; }
+// How far out it builds: as for a town of cottages its size (taller buildings make it denser, not smaller).
+// A town out of room for months reaches further out (Town::spread).
+i32 town_radius_of(const Town& t) {
+    return 4 + 3 * static_cast<i32>(isqrt64(max_of<i64>(static_cast<i64>(t.houses.size()), t.population / 8))) / 2 + t.spread;
+}
+
+// Out of room: its growth steps lately found no plot. It builds a class taller (the era bible 6.2's
+// "anywhere in a town above 10,000", reached early when the land runs out).
+bool under_pressure(const Town& t) { return t.pressure >= 4; }
 
 // The tallest class a tile may build (the era bible 6.2): towers round a well-served station.
 u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
@@ -135,12 +143,13 @@ u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
     else if (good <= 12) c = 5;
     else if (any <= 25) c = 4;
     else if (t.population > 10000) c = 3;
+    if (under_pressure(t)) c = max_of<u8>(c, t.population > 10000 ? 4 : 3);
     // A small town does not build towers, however good its station.
     if (t.population < 2000) c = min_of<u8>(c, 3);
     else if (t.population < 5000) c = min_of<u8>(c, 4);
     // The edge of town is houses with gardens.
     const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
-    if (d > l.r * 3 / 4 && l.r > 6) c = min_of<u8>(c, 2);
+    if (d > l.r * 3 / 4 && l.r > 6 && !under_pressure(t)) c = min_of<u8>(c, 2);
     return c;
 }
 
@@ -215,6 +224,8 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
         }
         hi.cls = type_class(ot);
         hi.keep = ot.keep || (ot.flags & kObjBlocks) == 0 || max_of(abs_of(m.tile_x(h.tile) - t.cx), abs_of(m.tile_y(h.tile) - t.cy)) <= 3;
+        // About one building in six is liked and kept, whatever its age: every era leaves streets behind.
+        hi.keep = hi.keep || hash3(static_cast<u32>(w.seed), h.object, 0x11CEu) % 6 == 0;
         hi.outdated = !ot.built_in(w.cal.year);
         hi.age = h.built != 0 ? w.cal.year - h.built : 0;
         for (i32 y = max_of(hi.y0, l.y0); y <= min_of(hi.y1, l.y1); ++y)
@@ -289,12 +300,12 @@ bool try_fit(const World& w, const Town& t, const Land& l, const ObjectType& ot,
                 const u32 h = l.house[i] - 1;
                 if (std::find(f.olds.begin(), f.olds.end(), h) != f.olds.end()) continue;
                 const HouseInfo& hi2 = l.info[h];
-                if (hi2.keep || hi2.age < 15 || hi2.x0 < f.x0 || hi2.x1 > f.x1 || hi2.y0 < f.y0 || hi2.y1 > f.y1) return false;
+                if (hi2.keep || hi2.age < 25 || hi2.x0 < f.x0 || hi2.x1 > f.x1 || hi2.y0 < f.y0 || hi2.y1 > f.y1) return false;
                 const Tile& tile = m.tile(x, y);
                 if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile)) return false;
                 f.olds.push_back(h);
                 f.old_people += t.houses[h].population;
-                f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= 30;
+                f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= 50;
             } else if (!town_free_tile(m.tile(x, y))) {
                 return false;
             }
@@ -448,13 +459,13 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
             } else {
                 if (h == 0) continue;
                 const HouseInfo& hi = l.info[h - 1];
-                if (hi.keep || hi.age < 15) continue;
+                if (hi.keep || hi.age < 25) continue;
                 const u8 maxc = max_class_at(t, l, x, y);
                 if (step == Step::Densify) {
-                    if (maxc < hi.cls + 2) continue;
+                    if (maxc < hi.cls + (under_pressure(t) ? 1 : 2)) continue;
                     key = -100 * (maxc - hi.cls) + d;
                 } else if (step == Step::Renew) {
-                    if (!hi.outdated || hi.age < 30) continue;
+                    if (!hi.outdated || hi.age < 50) continue;
                     key = -hi.age * 4 + d;
                 } else {
                     if (hi.cls > maxc) key = -1000 * (hi.cls - maxc) - d;
@@ -484,10 +495,24 @@ bool town_step(World& w, u32 slot, Step step) {
     const u32 tid = w.towns.id_at(slot);
     const Land l = town_land(w, t, tid);
     if (l.w == 0) return false;
-    const std::vector<Anchor> anchors = anchors_for(w, t, l, step);
+    std::vector<Anchor> anchors = anchors_for(w, t, l, step);
+    // Growth goes on from where it last built (the gaps nearer in were tried and are too small
+    // for anything built now); in January it looks from the centre again.
+    if (step == Step::Grow && t.grow_from > 0) {
+        std::size_t k = 0;
+        while (k < anchors.size() && anchors[k].key < t.grow_from) ++k;
+        if (k < anchors.size()) anchors.erase(anchors.begin(), anchors.begin() + static_cast<std::ptrdiff_t>(k));
+    }
     if (anchors.empty()) return false;
     const u32 key = hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) * 4u + static_cast<u32>(step));
     const Content& c = *w.content;
+    // What is built now, by class.
+    std::vector<u16> by_class[7];
+    for (std::size_t i = 0; i < c.objects.size(); ++i) {
+        const ObjectType& ot = c.objects[i];
+        if (ot.height_class == 0 || ot.height_class > 6 || !ot.built_in(w.cal.year) || ot.category != ObjCategory::Building || ot.fp_w == 0) continue;
+        by_class[ot.height_class].push_back(static_cast<u16>(i));
+    }
     const u32 pick = min_of<u32>(static_cast<u32>(kGrowPlots), static_cast<u32>(anchors.size()));
     const u32 first = key % pick;
     // From one of the best few, on down the list until something fits (the nearest gaps may be
@@ -514,12 +539,8 @@ bool town_step(World& w, u32 slot, Step step) {
         }
         for (i32 cls = cls_hi; cls >= cls_lo; --cls) {
             std::vector<u16> types;
-            for (std::size_t i = 0; i < c.objects.size(); ++i) {
-                const ObjectType& ot = c.objects[i];
-                if (ot.height_class != cls || !ot.built_in(w.cal.year) || ot.category != ObjCategory::Building || ot.fp_w == 0) continue;
-                if (!suits_spot(ot, spot)) continue;
-                types.push_back(static_cast<u16>(i));
-            }
+            for (const u16 i : by_class[cls])
+                if (suits_spot(c.objects[i], spot)) types.push_back(i);
             if (types.empty()) continue;
             const u32 tk = hash3(key, n, static_cast<u32>(cls));
             for (std::size_t k = 0; k < types.size(); ++k) {
@@ -534,6 +555,7 @@ bool town_step(World& w, u32 slot, Step step) {
                     if (step == Step::Renew && (!f.all_outdated || people * 4 < f.old_people * 3)) continue;
                     if (step == Step::Decline && people >= f.old_people) continue;
                     if (step != Step::Grow && f.olds.empty()) continue;
+                    if (step == Step::Grow) w.towns.at(slot).grow_from = static_cast<u16>(max_of<i32>(0, a.key - 2));
                     start_site(w, slot, f, ti, static_cast<u8>(a.e));
                     return true;
                 }
@@ -596,6 +618,18 @@ bool extend_street(World& w, u32 slot) {
                         crowded = crowded || (m.has_tile(sx, sy) && town_road_at(m.tile(sx, sy)));
                     }
                 if (crowded) continue;
+                // And it must have land to build on: open three tiles deep on one side at least.
+                bool plots = false;
+                for (const int sd : {s1, s2}) {
+                    bool open = true;
+                    for (int k = 1; k <= 3 && open; ++k) {
+                        const i32 sx = nx + k * kEdgeDx[sd];
+                        const i32 sy = ny + k * kEdgeDy[sd];
+                        open = l.in(sx, sy) && l.spot[l.at(sx, sy)] < kSpotStreet && l.house[l.at(sx, sy)] == 0 && town_free_tile(m.tile(sx, sy));
+                    }
+                    plots = plots || open;
+                }
+                if (!plots) continue;
                 const i32 d = max_of(abs_of(nx - t.cx), abs_of(ny - t.cy));
                 cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e});
             }
@@ -759,6 +793,10 @@ void town_month(World& w, u32 slot) {
     t.target = static_cast<u32>(static_cast<i64>(trend_population(w, t)) * t.fortune / 1000);
     open_plan_roads(w, slot, false);
     pave_roads(w, slot);
+    if (under_pressure(t) && t.cal_month % 3 == 0) t.spread = static_cast<u16>(min_of(t.spread + 1, 30));
+    t.streets_left = static_cast<u16>(2 + t.houses.size() / 200); // new streets follow the building, not ahead of it
+    t.pressure = static_cast<u16>(t.pressure - (t.pressure + 7) / 8);
+    if (t.cal_month % 12 == 0) t.grow_from = 0;
     u32 pending = 0;
     for (const Site& s : t.sites) pending += s.people;
     const i64 have = static_cast<i64>(t.population) + pending;
@@ -792,13 +830,21 @@ void town_take_step(World& w, u32 slot) {
     u32 pending = 0;
     for (const Site& s : t.sites) pending += s.people;
     if (static_cast<i64>(t.population) + pending >= t.target) return;
-    // Densify where a station allows it (half the time), else grow onto open land; else the other.
-    const bool dense_first = t.population >= 2000 && (hash3(static_cast<u32>(w.seed), w.tick, w.towns.id_at(slot)) & 1u) != 0;
+    // Densify where a station allows it (half the time; always when out of room), else grow onto
+    // open land; else the other.
+    const bool dense_first = under_pressure(t) || (t.population >= 2000 && (hash3(static_cast<u32>(w.seed), w.tick, w.towns.id_at(slot)) & 1u) != 0);
     if (dense_first && town_step(w, slot, Step::Densify)) return;
     if (town_step(w, slot, Step::Grow)) return;
+    w.towns.at(slot).pressure = static_cast<u16>(min_of<u32>(w.towns.at(slot).pressure + 1u, 1000u));
     if (!dense_first && town_step(w, slot, Step::Densify)) return;
     // No room: the next roads of its plan, or a new street; a house by it next time.
-    t.no_room = !open_plan_roads(w, slot, true) && !extend_street(w, slot);
+    bool more = open_plan_roads(w, slot, true);
+    if (!more && t.streets_left > 0 && extend_street(w, slot)) {
+        more = true;
+        --t.streets_left;
+    }
+    t.no_room = !more;
+    if (t.no_room) t.pressure = static_cast<u16>(min_of<u32>(t.pressure + 8u, 1000u)); // no room at all: real pressure
     if (t.no_room) t.steps_left = static_cast<u16>(t.renew_left + t.decline_left); // no more tries this month
 }
 

@@ -29,12 +29,55 @@ inline void corners_of(const Map& m, i32 x, i32 y, i32 h[4]) {
 
 constexpr i64 piece_price(Piece p) { return piece_is_straight(p) ? balance::kPriceStraight : balance::kPriceDiagonal; }
 
-// The formation a straight piece needs to climb from `from_level` at its entry to `to_level`.
-constexpr u8 formation_for(Edge exit_edge, i32 from_level, i32 to_level) {
-    if (to_level == from_level) return kFormFlat;
-    // It rises towards the exit when climbing, towards the entry when falling.
-    const Edge high = to_level > from_level ? exit_edge : opposite_edge(exit_edge);
-    return static_cast<u8>(kFormRiseN + ((2 - high) & 3)); // kEdgeN -> RiseN, kEdgeE -> RiseE, kEdgeS -> RiseS, kEdgeW -> RiseW
+// The formation a piece needs to run from height `from` at its entry node to `to` at its exit,
+// both in half metres. A straight is level or climbs a whole metre, from whole metre to whole
+// metre; a diagonal is level or climbs half a metre. False when the piece cannot do it.
+inline bool formation_for_piece(Piece piece, u32 dir, i32 from, i32 to, u8& formation, i32& level) {
+    const i32 base = min_of(from, to);
+    if (base < 0) return false;
+    level = base / 2;
+    const u8 half = (base & 1) != 0 ? kFormHalf : static_cast<u8>(0);
+    const i32 d = to - from;
+    if (piece_is_straight(piece)) {
+        if (half != 0 || (d != 0 && d != 2 && d != -2)) return false;
+        if (d == 0) {
+            formation = kFormFlat;
+            return true;
+        }
+        const Edge exit_edge = dir == 0 ? kPieceEndB[piece] : kPieceEndA[piece];
+        const Edge high = d > 0 ? exit_edge : opposite_edge(exit_edge);
+        formation = static_cast<u8>(kFormRiseN + ((2 - high) & 3)); // kEdgeN -> RiseN, kEdgeE -> RiseE, kEdgeS -> RiseS, kEdgeW -> RiseW
+        return true;
+    }
+    if (d == 0) {
+        formation = static_cast<u8>(kFormFlat | half);
+        return true;
+    }
+    if (d != 1 && d != -1) return false;
+    u32 heading = kPieceHeading[piece][dir & 1u]; // 1 NE, 3 SE, 5 SW, 7 NW: it leans the way it climbs
+    if (d < 0) heading = (heading + 4u) & 7u;
+    const u8 kind = heading == 1 ? kFormTiltNE : (heading == 3 ? kFormTiltSE : (heading == 5 ? kFormTiltSW : kFormTiltNW));
+    formation = static_cast<u8>(kind | half);
+    return true;
+}
+
+// What a formation may carry: a one-metre rise one straight along it; a tilt the diagonals
+// that run its way; a formation at a half level diagonals only.
+constexpr bool formation_carries(u8 formation, u8 pieces) {
+    const u8 straights = static_cast<u8>(piece_bit(kPieceNS) | piece_bit(kPieceEW));
+    if ((formation & kFormHalf) != 0 && (pieces & straights) != 0) return false;
+    switch (form_kind(formation)) {
+    case kFormFlat: return true;
+    case kFormRiseN:
+    case kFormRiseS: return (formation & kFormHalf) == 0 && pieces == piece_bit(kPieceNS);
+    case kFormRiseE:
+    case kFormRiseW: return (formation & kFormHalf) == 0 && pieces == piece_bit(kPieceEW);
+    case kFormTiltNE:
+    case kFormTiltSW: return (pieces & ~(piece_bit(kPieceSE) | piece_bit(kPieceNW))) == 0;
+    case kFormTiltSE:
+    case kFormTiltNW: return (pieces & ~(piece_bit(kPieceNE) | piece_bit(kPieceSW))) == 0;
+    default: return false;
+    }
 }
 
 // A formation on the ground: every corner within 3 m of fill and 6 m of cut, clear of water.
@@ -47,25 +90,27 @@ inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
     int wet = 0;
     i32 worst_fill = 0;
     i32 worst_cut = 0;
+    i64 moved = 0; // millimetres of fill and cut over the four corners
     bool in_water = false;
     for (int k = 0; k < 4; ++k) {
-        const i32 fh = formation_corner_level(formation, level, k);
-        const i32 d = fh - h[k];
-        f.d[k] = static_cast<i8>(clamp_of(d, -127, 127));
-        f.price += balance::kEarthUnit * abs_of(d);
+        const i32 fh = formation_corner_mm(formation, level, k);
+        const i32 d = fh - h[k] * kLevelMm;
+        f.d[k] = static_cast<i8>(clamp_of((d + (d >= 0 ? 500 : -500)) / kLevelMm, -127, 127));
+        moved += abs_of(d);
         worst_fill = max_of(worst_fill, d);
         worst_cut = max_of(worst_cut, -d);
         if (water && h[k] < t.water_level) ++wet;
-        if (water && fh < t.water_level + 1) in_water = true;
+        if (water && fh < (t.water_level + 1) * kLevelMm) in_water = true;
     }
+    f.price = balance::kEarthUnit * moved / kLevelMm;
     if (wet == 4) {
         f.err = Err::WaterInTheWay;
-    } else if (worst_fill > balance::kFillMax) {
+    } else if (worst_fill > balance::kFillMax * kLevelMm) {
         f.err = Err::GroundTooLow;
-        f.n1 = worst_fill;
-    } else if (worst_cut > balance::kCutMax) {
+        f.n1 = (worst_fill + kLevelMm - 1) / kLevelMm;
+    } else if (worst_cut > balance::kCutMax * kLevelMm) {
         f.err = Err::GroundTooHigh;
-        f.n1 = worst_cut;
+        f.n1 = (worst_cut + kLevelMm - 1) / kLevelMm;
     } else if (wet > 0 && in_water) {
         f.err = Err::BankInWater;
         f.n1 = t.water_level;

@@ -71,7 +71,8 @@ forest x0 y0 x1 y1 tree-id density
 rules station_blocks            # optional: with no signals, station to station is one block (new games)
 track x y pieces                # pieces: ns ew ne se sw nw joined with +
 track x y pieces flat 7         # ... on a formation of its own (a bank or a cutting): flat | rise_n |
-                                #     rise_e | rise_s | rise_w, then its level (the low edge's)
+                                #     rise_e | rise_s | rise_w | tilt_ne | tilt_se | tilt_sw | tilt_nw,
+                                #     then its level (the low edge's; a diagonal's may end in .5)
 depot x y s|e|n|w level "Name"  # a depot tile; its track leaves by that side
 signal x y surface|bridge|tunnel <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
 bridge x0 y0 x1 y1 level ns|ew [bridge kind id]

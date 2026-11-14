@@ -33,23 +33,25 @@ bool piece_in_conflict(const Map& map, PieceRef r) {
     return surface_piece_in_conflict(map.tile_at(ref_tile(r)).track, ref_piece(r));
 }
 
-i32 ref_node_level(const Map& map, PieceRef r, Edge e) {
+i32 ref_node_mm(const Map& map, PieceRef r, Edge e) {
     const u32 ti = ref_tile(r);
     const Tile& t = map.tile_at(ti);
     switch (ref_layer(r)) {
-    case kLayerBridge: return t.bridge_level;
-    case kLayerTunnel: return t.tunnel_level;
+    case kLayerBridge: return t.bridge_level * kLevelMm;
+    case kLayerTunnel: return t.tunnel_level * kLevelMm;
     default: break;
     }
-    return formation_edge_level(t.formation, t.formation_level, e); // the formation, not the land
+    return formation_edge_mm(t.formation, t.formation_level, e); // the formation, not the land
 }
 
-void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& out) {
+void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 z_mm, RefList& out) {
     if (!map.has_tile(x, y)) return;
     const u32 ti = map.tile_index(x, y);
     const Tile& t = map.tile_at(ti);
+    const i32 level = z_mm / kLevelMm;
+    const bool whole = z_mm % kLevelMm == 0; // decks and bores are at whole metres
     if (t.track != 0) {
-        if (formation_edge_level(t.formation, t.formation_level, e) == level) {
+        if (formation_edge_mm(t.formation, t.formation_level, e) == z_mm) {
             for (int p = 0; p < kPieceCount; ++p) {
                 if ((t.track & (1u << p)) == 0) continue;
                 if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
@@ -57,12 +59,12 @@ void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& 
             }
         }
     }
-    if (t.bridge != kAxisNone && t.bridge_level == level) {
+    if (whole && t.bridge != kAxisNone && t.bridge_level == level) {
         const Piece p = axis_piece(t.bridge);
         if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerBridge, p, 0));
         else if (kPieceEndB[p] == e) out.add(make_ref(ti, kLayerBridge, p, 1));
     }
-    if (t.tunnel != kAxisNone && t.tunnel_level == level) {
+    if (whole && t.tunnel != kAxisNone && t.tunnel_level == level) {
         const Piece p = axis_piece(t.tunnel);
         if (kPieceEndA[p] == e) out.add(make_ref(ti, kLayerTunnel, p, 0));
         else if (kPieceEndB[p] == e) out.add(make_ref(ti, kLayerTunnel, p, 1));
@@ -72,7 +74,7 @@ void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& 
 void successors(const Map& map, PieceRef r, RefList& out) {
     const u32 ti = ref_tile(r);
     const Edge e = ref_exit_edge(r);
-    const i32 level = ref_node_level(map, r, e);
+    const i32 level = ref_node_mm(map, r, e);
     RefList cand;
     pieces_from_edge(map, map.tile_x(ti) + kEdgeDx[e], map.tile_y(ti) + kEdgeDy[e], opposite_edge(e), level, cand);
     const u32 h = ref_heading(r);
@@ -90,7 +92,7 @@ i32 run_length(const Map& map, PieceRef first, i32 cap) {
         const i32 x = map.tile_x(ti);
         const i32 y = map.tile_y(ti);
         const Edge e = ref_exit_edge(cur);
-        const i32 level = ref_node_level(map, cur, e);
+        const i32 level = ref_node_mm(map, cur, e);
         RefList own;
         pieces_from_edge(map, x, y, e, level, own);
         RefList beyond;

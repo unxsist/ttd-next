@@ -75,25 +75,71 @@ struct Tile {
     u16 signals = 0;
 };
 
-// A formation is level, or rises exactly one level across the tile towards one side.
-enum Formation : u8 { kFormNone = 0, kFormFlat = 1, kFormRiseN = 2, kFormRiseE = 3, kFormRiseS = 4, kFormRiseW = 5 };
+// A formation is level, or rises exactly one metre across the tile towards one side (under
+// one straight piece along the climb), or is tilted towards a corner, rising half a metre
+// from the nodes of the two edges away from that corner to the nodes of the two at it (under
+// the diagonal pieces that run that way: this is how a diagonal line climbs, 0.5 m a piece).
+// The low four bits are the kind; kFormHalf says the formation lies half a metre above
+// formation_level. Only tiles that hold nothing but diagonal pieces are at a half level, so
+// straights, junctions, platforms, bridges and tunnels are always at whole metres.
+enum Formation : u8 {
+    kFormNone = 0,
+    kFormFlat = 1,
+    kFormRiseN = 2,
+    kFormRiseE = 3,
+    kFormRiseS = 4,
+    kFormRiseW = 5,
+    kFormTiltNE = 6, // low at the south and west edges, high at the north and east
+    kFormTiltSE = 7, // low at the north and west, high at the south and east
+    kFormTiltSW = 8, // low at the north and east, high at the south and west
+    kFormTiltNW = 9  // low at the south and east, high at the north and west
+};
+constexpr u8 kFormKindMask = 0x0F;
+constexpr u8 kFormHalf = 0x10;
+constexpr u8 form_kind(u8 formation) { return static_cast<u8>(formation & kFormKindMask); }
 
-// Height of a formation (levels) where it meets edge e of its tile. Track runs along the
-// rise, so only the low and the high edge matter; the side edges report the low level.
-constexpr i32 formation_edge_level(u8 formation, i32 level, Edge e) {
-    // RiseN, RiseE, RiseS, RiseW are 2..5; the edges are S 0, E 1, N 2, W 3.
-    return (formation >= kFormRiseN && static_cast<Edge>((2 - (formation - kFormRiseN)) & 3) == e) ? level + 1 : level;
-}
-// Height of a formation at a corner: 0 south-west, 1 south-east, 2 north-east, 3 north-west.
-constexpr i32 formation_corner_level(u8 formation, i32 level, int corner) {
-    switch (formation) {
-    case kFormRiseN: return corner >= 2 ? level + 1 : level;
-    case kFormRiseS: return corner <= 1 ? level + 1 : level;
-    case kFormRiseE: return (corner == 1 || corner == 2) ? level + 1 : level;
-    case kFormRiseW: return (corner == 0 || corner == 3) ? level + 1 : level;
-    default: return level;
+// Heights of a formation in millimetres: at its low reference, where it meets the middle of
+// edge e (a track node), and at a corner (0 south-west, 1 south-east, 2 north-east, 3 north-west).
+constexpr i32 formation_base_mm(u8 formation, i32 level) { return level * 1000 + ((formation & kFormHalf) != 0 ? 500 : 0); }
+constexpr i32 formation_edge_mm(u8 formation, i32 level, Edge e) {
+    const i32 base = formation_base_mm(formation, level);
+    switch (form_kind(formation)) {
+    case kFormRiseN: return e == kEdgeN ? base + 1000 : (e == kEdgeS ? base : base + 500);
+    case kFormRiseE: return e == kEdgeE ? base + 1000 : (e == kEdgeW ? base : base + 500);
+    case kFormRiseS: return e == kEdgeS ? base + 1000 : (e == kEdgeN ? base : base + 500);
+    case kFormRiseW: return e == kEdgeW ? base + 1000 : (e == kEdgeE ? base : base + 500);
+    case kFormTiltNE: return (e == kEdgeN || e == kEdgeE) ? base + 500 : base;
+    case kFormTiltSE: return (e == kEdgeS || e == kEdgeE) ? base + 500 : base;
+    case kFormTiltSW: return (e == kEdgeS || e == kEdgeW) ? base + 500 : base;
+    case kFormTiltNW: return (e == kEdgeN || e == kEdgeW) ? base + 500 : base;
+    default: return base;
     }
 }
+constexpr i32 formation_corner_mm(u8 formation, i32 level, int corner) {
+    const i32 base = formation_base_mm(formation, level);
+    // A tilt: the corner it leans towards is 0.75 m up, the opposite one 0.25 m down, the others 0.25 m up.
+    const auto tilt = [&](int high) { return corner == high ? base + 750 : (corner == ((high + 2) & 3) ? base - 250 : base + 250); };
+    switch (form_kind(formation)) {
+    case kFormRiseN: return corner >= 2 ? base + 1000 : base;
+    case kFormRiseS: return corner <= 1 ? base + 1000 : base;
+    case kFormRiseE: return (corner == 1 || corner == 2) ? base + 1000 : base;
+    case kFormRiseW: return (corner == 0 || corner == 3) ? base + 1000 : base;
+    case kFormTiltNE: return tilt(2);
+    case kFormTiltSE: return tilt(1);
+    case kFormTiltSW: return tilt(0);
+    case kFormTiltNW: return tilt(3);
+    default: return base;
+    }
+}
+// The highest node of a formation: what a bridge over it must clear.
+constexpr i32 formation_top_mm(u8 formation, i32 level) {
+    const u8 k = form_kind(formation);
+    return formation_base_mm(formation, level) + (k >= kFormTiltNE ? 500 : (k >= kFormRiseN ? 1000 : 0));
+}
+// The same in whole metres, rounded down (kept for callers that only know whole levels: exact
+// for level formations and for the low and high edge of a one-metre rise).
+constexpr i32 formation_edge_level(u8 formation, i32 level, Edge e) { return (formation_edge_mm(formation, level, e) + 1000000) / 1000 - 1000; }
+constexpr i32 formation_corner_level(u8 formation, i32 level, int corner) { return (formation_corner_mm(formation, level, corner) + 1000000) / 1000 - 1000; }
 
 struct MapObject {
     u16 type = 0;     // index into Content::objects

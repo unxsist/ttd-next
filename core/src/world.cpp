@@ -423,6 +423,24 @@ void save_town(Writer& ww, const Town& t) {
     ww.put_bool(t.no_room);
     for (const u32 v : t.received_month) ww.put_u32(v);
     for (const u32 v : t.received_last) ww.put_u32(v);
+    ww.put_u32(static_cast<u32>(t.plan_roads.size()));
+    for (const PlanRoad& p : t.plan_roads) {
+        ww.put_i16(p.x);
+        ww.put_i16(p.y);
+        ww.put_u16(p.road);
+        ww.put_u32(p.opens_at);
+        ww.put_bool(p.opened);
+    }
+    for (const std::vector<PlanArea>* list : {&t.plan_blocks, &t.plan_reserves}) {
+        ww.put_u32(static_cast<u32>(list->size()));
+        for (const PlanArea& a : *list) {
+            ww.put_i16(a.x0);
+            ww.put_i16(a.y0);
+            ww.put_i16(a.x1);
+            ww.put_i16(a.y1);
+            ww.put_u8(a.kind);
+        }
+    }
 }
 void load_town(Reader& rr, Town& t) {
     t.world = rr.get_u8();
@@ -450,6 +468,24 @@ void load_town(Reader& rr, Town& t) {
     t.no_room = rr.get_bool();
     for (u32& v : t.received_month) v = rr.get_u32();
     for (u32& v : t.received_last) v = rr.get_u32();
+    t.plan_roads.resize(rr.get_count(11));
+    for (PlanRoad& p : t.plan_roads) {
+        p.x = rr.get_i16();
+        p.y = rr.get_i16();
+        p.road = rr.get_u16();
+        p.opens_at = rr.get_u32();
+        p.opened = rr.get_bool();
+    }
+    for (std::vector<PlanArea>* list : {&t.plan_blocks, &t.plan_reserves}) {
+        list->resize(rr.get_count(9));
+        for (PlanArea& a : *list) {
+            a.x0 = rr.get_i16();
+            a.y0 = rr.get_i16();
+            a.x1 = rr.get_i16();
+            a.y1 = rr.get_i16();
+            a.kind = rr.get_u8();
+        }
+    }
 }
 
 void save_industry(Writer& ww, const Industry& d) {

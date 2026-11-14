@@ -157,7 +157,7 @@ void town_plan_growth(World& w, u32 slot) {
     t.step_wait = static_cast<u16>(t.step_every / 2);
 }
 
-bool is_road(const Tile& t) { return t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
+bool is_road(const Tile& t) { return t.road != 0 || t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
 
 // One growth step: a house on one of the plots nearest the centre, by a road (or, in a town
 // that has none, by one of its houses), facing it. Keyed randomness: the same on every machine.

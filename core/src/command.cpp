@@ -255,15 +255,22 @@ CmdResult do_place_object(World& w, const Command& c, bool exec) {
     Rect fp{};
     if ((type.flags & kObjBlocks) != 0) {
         if (!object_footprint(m, type, x_mm, y_mm, rot, fp)) return fail(Err::NotAligned);
-        const i32 level = m.corner(fp.x0, fp.y0);
+        // A building stands on a foundation: the land under it may be up to 2 m out of level.
+        i32 lo = kMaxHeight;
+        i32 hi = 0;
+        for (i32 y = fp.y0; y <= fp.y1 + 1; ++y)
+            for (i32 x = fp.x0; x <= fp.x1 + 1; ++x) {
+                lo = min_of(lo, m.corner(x, y));
+                hi = max_of(hi, m.corner(x, y));
+            }
         for (i32 y = fp.y0; y <= fp.y1; ++y) {
             for (i32 x = fp.x0; x <= fp.x1; ++x) {
                 const Tile& t = m.tile(x, y);
                 if ((t.flags & kTileBlocked) != 0) return fail(Err::ObjectInTheWay, x, y);
-                if (t.track != 0 || t.station != 0) return fail(Err::TrackInTheWay, x, y);
+                if (t.track != 0 || t.station != 0 || t.road != 0) return fail(Err::TrackInTheWay, x, y);
                 const bool wet = t.ground == static_cast<u8>(Ground::Water);
                 if (wet && !on_water) return fail(Err::WaterInTheWay, x, y);
-                if (!wet && (!m.tile_flat(x, y) || m.corner(x, y) != level)) return fail(Err::NeedsFlatLand, x, y);
+                if (!wet && hi - lo > balance::kFoundationMax) return fail(Err::NeedsFlatLand, x, y);
                 if (t.bridge != kAxisNone && t.bridge_level - m.tile_high(x, y) < type.height_m + 1)
                     return fail(Err::NoClearance, x, y);
             }
@@ -374,6 +381,7 @@ CmdResult do_build_track(World& w, const Command& c, bool exec) {
     const Err fit = track_fits(m, x, y, static_cast<u8>(t.track | mask));
     if (fit != Err::Ok) return fail(fit, x, y);
     if (t.depot != 0) return fail(Err::TrackInTheWay, x, y);
+    if (!road_track_compatible(t.road, static_cast<u8>(t.track | mask))) return fail(Err::TrackInTheWay, x, y);
     u8 formation = kFormFlat;
     i32 level = 0;
     land_formation(m, x, y, formation, level);
@@ -1171,6 +1179,10 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlaceIndustry, "place_industry"},
     {CmdType::SetTier, "set_tier"},
     {CmdType::SendBack, "send_back"},
+    {CmdType::SetRoad, "set_road"},
+    {CmdType::PlanRoad, "plan_road"},
+    {CmdType::PlanBlock, "plan_block"},
+    {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
 };
 

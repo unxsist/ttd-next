@@ -130,6 +130,10 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
     }
     const u8 after = static_cast<u8>(t.track | piece_bit(piece));
+    if (!road_track_compatible(t.road, after)) { // a road crosses here: only straight track at right angles
+        problem(plan, Err::TrackInTheWay, x, y, index);
+        return index;
+    }
     // A one-metre climb carries one straight piece along it and nothing else; a tilt the
     // diagonals that run its way; a half level diagonals only.
     if (!rules::formation_carries(formation, after)) {
@@ -1059,6 +1063,10 @@ bool build_handles(CmdType t) {
     case CmdType::SetSignals:
     case CmdType::SetTier:
     case CmdType::ShapeLand:
+    case CmdType::SetRoad:
+    case CmdType::PlanRoad:
+    case CmdType::PlanBlock:
+    case CmdType::PlanReserve:
     case CmdType::PlaceIndustry:
     case CmdType::Undo:
     case CmdType::SetRules: return true;
@@ -1276,6 +1284,79 @@ Plan build_command(World& w, const Command& c, bool exec) {
         ++w.land_revision;
         ++w.meta_revision;
         world_event(w, EventType::LandChanged, 0, 0);
+        break;
+    }
+    case CmdType::SetRoad: {
+        const Map& m = w.map;
+        const i32 x = c.a[0];
+        const i32 y = c.a[1];
+        if (!m.has_tile(x, y)) {
+            problem(plan, Err::OutOfMap, x, y, -1);
+            break;
+        }
+        if (c.a[2] < 0 || c.a[2] > kRoadArterial || c.a[3] < 0 || c.a[3] > 15 || c.a[4] < 0 || c.a[4] > kSurfaceMarked) {
+            problem(plan, Err::BadArgument, x, y, -1);
+            break;
+        }
+        const Tile& t = m.tile(x, y);
+        const u16 road = c.a[2] == 0 ? static_cast<u16>(0) : make_road(c.a[2], c.a[3], c.a[4]);
+        if (road != 0 && !road_track_compatible(road, t.track)) {
+            problem(plan, Err::TrackInTheWay, x, y, -1); // only a level crossing: straight track across a straight road
+            break;
+        }
+        if (road != 0 && (t.flags & kTileBlocked) != 0) {
+            problem(plan, Err::ObjectInTheWay, x, y, -1);
+            break;
+        }
+        if (exec) {
+            w.map.tile(x, y).road = road;
+            ++w.land_revision;
+            world_event(w, EventType::LandChanged, 0, 0);
+        }
+        break;
+    }
+    case CmdType::PlanRoad:
+    case CmdType::PlanBlock:
+    case CmdType::PlanReserve: {
+        Town* town = w.towns.get(static_cast<u32>(c.a[0]));
+        if (town == nullptr) {
+            problem(plan, Err::NoSuchEntity, -1, -1, -1);
+            break;
+        }
+        const Map& m = w.map;
+        if (c.type == CmdType::PlanRoad) {
+            if (!m.has_tile(c.a[1], c.a[2]) || c.a[3] < 1 || c.a[3] > kRoadArterial || c.a[4] < 0 || c.a[4] > 15 || c.a[5] < 0) {
+                problem(plan, m.has_tile(c.a[1], c.a[2]) ? Err::BadArgument : Err::OutOfMap, c.a[1], c.a[2], -1);
+                break;
+            }
+            if (exec) {
+                PlanRoad pr;
+                pr.x = static_cast<i16>(c.a[1]);
+                pr.y = static_cast<i16>(c.a[2]);
+                pr.road = make_road(c.a[3], c.a[4], kSurfaceEarth);
+                pr.opens_at = static_cast<u32>(c.a[5]);
+                town->plan_roads.push_back(pr);
+            }
+            break;
+        }
+        const i32 x0 = min_of(c.a[1], c.a[3]);
+        const i32 y0 = min_of(c.a[2], c.a[4]);
+        const i32 x1 = max_of(c.a[1], c.a[3]);
+        const i32 y1 = max_of(c.a[2], c.a[4]);
+        const i32 kinds = c.type == CmdType::PlanBlock ? static_cast<i32>(kPlotKinds) : static_cast<i32>(kReserveKinds);
+        if (!m.has_tile(x0, y0) || !m.has_tile(x1, y1) || c.a[5] < 0 || c.a[5] >= kinds) {
+            problem(plan, m.has_tile(x0, y0) && m.has_tile(x1, y1) ? Err::BadArgument : Err::OutOfMap, x0, y0, -1);
+            break;
+        }
+        if (exec) {
+            PlanArea a;
+            a.x0 = static_cast<i16>(x0);
+            a.y0 = static_cast<i16>(y0);
+            a.x1 = static_cast<i16>(x1);
+            a.y1 = static_cast<i16>(y1);
+            a.kind = static_cast<u8>(c.a[5]);
+            (c.type == CmdType::PlanBlock ? town->plan_blocks : town->plan_reserves).push_back(a);
+        }
         break;
     }
     case CmdType::CreateTown: {

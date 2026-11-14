@@ -53,6 +53,16 @@ void train_called_at(World& w, u32 index, u32 station_id); // it has come to a s
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
 
+// Can a road and this track share a tile? Only as a level crossing: one straight piece at right
+// angles across a straight road (edges S+N under an east-west piece, or E+W under north-south).
+inline bool road_track_compatible(u16 road, u8 track) {
+    if (track == 0 || road == 0) return true;
+    const u8 e = road_edges(road);
+    if (track == piece_bit(kPieceEW)) return e == ((1u << kEdgeS) | (1u << kEdgeN));
+    if (track == piece_bit(kPieceNS)) return e == ((1u << kEdgeE) | (1u << kEdgeW));
+    return false;
+}
+
 // The tier's factors (spec 12 4.2). Without tiers: base prices.
 inline i64 scale_permille(i64 v, i32 f) { return (v * f + (v >= 0 ? 500 : -500)) / 1000; }
 inline i64 tier_price(const World& w, i64 base) {

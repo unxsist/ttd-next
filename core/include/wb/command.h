@@ -77,7 +77,11 @@ enum class CmdType : u8 {
                          // Costs the tier's recall fee (a share of its value). For a stranded train.
     SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.) At
                          // tick 0, before anything is spent, it also gives every company the tier's start money.
-    Count = 46
+    SetRoad = 46,        // a0 x, a1 y, a2 class (0 removes), a3 edges (S 1 E 2 N 4 W 8), a4 surface. (Map making.)
+    PlanRoad = 47,       // a0 town, a1 x, a2 y, a3 class, a4 edges, a5 the population it opens at. (Map making.)
+    PlanBlock = 48,      // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 PlotKind. (Map making.)
+    PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
+    Count = 50
 };
 
 struct Command {
@@ -246,6 +250,12 @@ inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType
 inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
 inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }
 inline Command set_tier(i32 tier) { return make(CmdType::SetTier, tier); }
+inline Command set_road(i32 x, i32 y, i32 cls, i32 edges, i32 surface) { return make(CmdType::SetRoad, x, y, cls, edges, surface); }
+inline Command plan_road(u32 town, i32 x, i32 y, i32 cls, i32 edges, i32 opens_at_population) {
+    return make(CmdType::PlanRoad, static_cast<i32>(town), x, y, cls, edges, opens_at_population);
+}
+inline Command plan_block(u32 town, i32 x0, i32 y0, i32 x1, i32 y1, i32 kind) { return make(CmdType::PlanBlock, static_cast<i32>(town), x0, y0, x1, y1, kind); }
+inline Command plan_reserve(u32 town, i32 x0, i32 y0, i32 x1, i32 y1, i32 what) { return make(CmdType::PlanReserve, static_cast<i32>(town), x0, y0, x1, y1, what); }
 inline Command send_back(u32 train) { return make(CmdType::SendBack, static_cast<i32>(train)); }
 inline Command recall(u32 train) { return make(CmdType::Recall, static_cast<i32>(train)); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }

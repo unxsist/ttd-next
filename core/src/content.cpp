@@ -207,6 +207,26 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
             else return text_error(err, ln.line_no, "cab must be none, front or both");
         } else if (k == "stays_with_engine") {
             v.stays_with_engine = true;
+        } else if (k == "years") {
+            if (!parse_i32(ln[1], v.year_from) || !parse_i32(ln[2], v.year_to) || (v.year_to != 0 && v.year_to < v.year_from))
+                return text_error(err, ln.line_no, "years needs: <first year on sale> <last year, 0 = still on sale>");
+        } else if (k == "life") {
+            if (!parse_i32(ln[1], v.life_years) || v.life_years < 1 || v.life_years > 200) return text_error(err, ln.line_no, "life needs years, 1 to 200");
+        } else if (k == "reliability") {
+            if (!parse_i32(ln[1], v.reliability) || v.reliability < 100 || v.reliability > 1000) return text_error(err, ln.line_no, "reliability needs per mille, 100 to 1000");
+        } else if (k == "traction") {
+            const std::string_view t = ln[1];
+            if (t == "steam") v.traction = kTractionSteam;
+            else if (t == "diesel") v.traction = kTractionDiesel;
+            else if (t == "electric") v.traction = kTractionElectric;
+            else if (t == "maglev") v.traction = kTractionMaglev;
+            else return text_error(err, ln.line_no, "traction must be steam, diesel, electric or maglev");
+        } else if (k == "needs") {
+            const std::string_view t = ln[1];
+            if (t == "electric") v.needs = 1;
+            else if (t == "highspeed") v.needs = 2;
+            else if (t == "maglev") v.needs = 3;
+            else return text_error(err, ln.line_no, "needs must be electric, highspeed or maglev");
         } else if (k == "guide") {
             if (!parse_i32(ln[1], v.guide_front_mm) || !parse_i32(ln[2], v.guide_rear_mm))
                 return text_error(err, ln.line_no, "guide needs two positions");
@@ -355,6 +375,15 @@ bool load_tiers_text(std::string_view text, Content& content, std::string* err) 
                 t.auto_resolve = true;
                 continue;
             }
+            if (k == "breakdowns") {
+                const std::string_view b = ln[i + 1];
+                ++i;
+                if (b == "off") t.breakdowns = 0;
+                else if (b == "mild") t.breakdowns = 1;
+                else if (b == "on") t.breakdowns = 2;
+                else return text_error(err, ln.line_no, "breakdowns must be off, mild or on");
+                continue;
+            }
             i64 v = 0;
             if (!parse_i64(ln[i + 1], v) || v < 0 || v > 1000000000) return text_error(err, ln.line_no, "bad tier value");
             ++i;
@@ -493,6 +522,11 @@ void finish_content(Content& content) {
         w.put_i32(v.capacity);
         w.put_u8(v.cab);
         w.put_bool(v.stays_with_engine);
+        if (v.year_from != 0 || v.year_to != 0 || v.life_years != 30 || v.reliability != 900 || v.traction != 0 || v.needs != 0) { // (older rosters keep their hash)
+            for (const i32 f : {v.year_from, v.year_to, v.life_years, v.reliability}) w.put_i32(f);
+            w.put_u8(v.traction);
+            w.put_u8(v.needs);
+        }
     }
     w.put_u32(static_cast<u32>(content.cargo.size()));
     for (const CargoType& c : content.cargo) {
@@ -531,6 +565,7 @@ void finish_content(Content& content) {
             for (const i32 v : {t.build_permille, t.running_permille, t.upkeep_permille, t.income_permille, t.rating_start, t.rating_floor, t.natural_service}) w.put_i32(v);
             w.put_i32(t.recall_fee_permille);
             w.put_bool(t.auto_resolve);
+            w.put_u8(t.breakdowns);
         }
         w.put_i16(content.default_tier);
     }

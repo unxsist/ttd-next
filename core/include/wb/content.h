@@ -117,6 +117,7 @@ struct TierRules {
     i32 natural_service = 100; // how a town nobody serves grows (spec 08)
     i32 recall_fee_permille = 0; // lifting a stranded train back into a depot costs this share of its value (spec 10)
     bool auto_resolve = false;   // trains stuck waiting for each other are freed by the game itself (spec 04 4.9)
+    u8 breakdowns = 2;           // 0 off, 1 mild (an old train limps at half speed for a while), 2 on (it stops, then limps)
 };
 
 // ---- Vehicles ----------------------------------------------------------------
@@ -158,7 +159,17 @@ struct VehicleType {
     i32 capacity = 0;          // units of that cargo
     u8 cab = 0;                // 0 cannot lead a train, 1 can lead facing forward, 2 can lead either way
     bool stays_with_engine = false; // a tender: moves with its engine when the engine runs round
+    // Through time (docs/core/api.md 17.2):
+    i32 year_from = 0;         // first calendar year it is on sale (0: always)
+    i32 year_to = 0;           // last year (0: never withdrawn)
+    i32 life_years = 30;       // design life: value, reliability and running cost follow it
+    i32 reliability = 900;     // per mille, when new
+    u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
+    u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
+    bool on_sale(i32 year) const { return (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
+
+enum Traction : u8 { kTractionNone = 0, kTractionSteam = 1, kTractionDiesel = 2, kTractionElectric = 3, kTractionMaglev = 4 };
 
 struct Content {
     std::vector<ObjectType> objects;

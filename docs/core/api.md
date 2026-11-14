@@ -1112,7 +1112,48 @@ multiplayer exist. Nothing else of space is in the core: no rules, no content.
 Not done, though the design lists it: gravity as a per-world constant in train movement. It is a rule
 of later worlds, and the plan was to add none yet; the one literal is `kGradeMnPerKg` in `train.cpp`.
 
-## 17. Not there yet
+## 17. The decades
+
+the plan, "After M2: the decades, then space". Each part below is on main when it has a heading.
+
+### 17.1 Eras and the pace
+
+`content/eras.wbdata` (a content file `wb::load_content` reads after `tiers.wbdata`):
+
+- **Eras** by their first year: `victorian` 1850, `interwar` 1918, `cold_war` 1950,
+  `contemporary` 1990. The calendar year's era is `World::era()` and `Snapshot::era` (an index into
+  `Content::eras`); event `EraBegins` (`a` the era, `b` the year) on the 1st of January it begins.
+- **Paces**, chosen at a new game: `long` 36,000, `normal` 14,400, `saga` 5,400 ticks per calendar
+  year (`cmd::set_calendar_pace(content.paces[i].ticks_per_year)`). **The pace changes the calendar,
+  not the economy month**, which stays 3,000 ticks on every pace: the money keeps its feel (16.1's
+  balance holds on every pace), while the years, ageing, the eras and renewal go faster or slower.
+- **When things can first be built**: `available <what> <year>` (`Content::available_from`):
+  electric track 1895, high-speed 1964, maglev 2008; setts 1850, tarmac 1920, markings 1950.
+- **Start year**: `cmd::set_calendar_date(year, day)`, 1850 to 2050 (17.6 makes the county match).
+
+### 17.4 Roads (the network; growth and renewal follow in 17.5)
+
+One road per tile, in `Tile::road`: `road_edges` (the edges it leads out by: S 1, E 2, N 4, W 8),
+`road_class` (1 lane, 2 street, 3 main road, 4 arterial), `road_surface` (0 earth, 1 gravel, 2 setts,
+3 tarmac, 4 tarmac with markings and kerbs). A road follows the ground (it has no formation);
+squares and yards stay ground. The engine derives lights, kerbs, verges and traffic from class,
+surface, year and the town's size.
+
+- **Level crossings**: a road tile may carry one straight track piece at right angles to a straight
+  road (east-west track over a road with edges S+N, or north-south over E+W). Any other track on a
+  road tile is refused (`Err::TrackInTheWay`), and so is a building.
+- **Map making**: `cmd::set_road(x, y, class, edges, surface)` (class 0 removes), free when a map is
+  made; map line `road x y class edges surface`, after the ground and before the towns.
+- **A town's plan** (from the county generator): `cmd::plan_road(town, x, y, class, edges,
+  opens_at_population)`, `cmd::plan_block(town, x0, y0, x1, y1, kind)` (kind `PlotKind`: housing,
+  centre, industry, station_quarter, park), `cmd::plan_reserve(town, x0, y0, x1, y1, what)`
+  (`ReserveKind`: ring_road, growth, station_quarter). Map lines `plan road|block|reserve <town#>
+  ...`, after the town lines (towns are numbered from 1 in file order). They are kept in
+  `Town::plan_roads`, `plan_blocks`, `plan_reserves`; 17.5 opens and fills them.
+- **Buildings on a foundation**: a footprint may stand on land up to 2 m out of level
+  (`balance::kFoundationMax`); the engine draws the foundation from the corners under it.
+
+## 18. Not there yet
 
 - No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.

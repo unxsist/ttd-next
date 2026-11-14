@@ -24,6 +24,7 @@ constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this lon
 constexpr u32 kAutoResolveTicks = 600;  // on tiers that do, the game frees a ring this long after finding it
 
 // ---- Land and undo -----------------------------------------------------------
+constexpr i32 kFoundationMax = 2;       // a building's footprint may be this many metres out of level (a foundation)
 constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
 constexpr u32 kUndoKeep = 64;           // undo records kept per company
 

@@ -766,6 +766,47 @@ WB_TEST(eras_follow_the_calendar_at_the_chosen_pace) {
     WB_EXPECT_EQ(w.economy_month(), 3u); // the money's month is the same 3,000 ticks on every pace
 }
 
+WB_TEST(roads_and_town_plans_in_the_map) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    make_map(w, content, false);
+    w.companies[0].unlimited = true;
+    // A street running north-south through tile column 40, and a lane bend.
+    for (i32 y = 4; y <= 14; ++y) WB_MUST(w, cmd::set_road(40, y, kRoadStreet, (1 << kEdgeS) | (1 << kEdgeN), kSurfaceSetts));
+    WB_MUST(w, cmd::set_road(60, 30, kRoadLane, (1 << kEdgeS) | (1 << kEdgeE), kSurfaceEarth));
+    WB_EXPECT_EQ(road_class(w.map.tile(40, 9).road), kRoadStreet);
+    WB_EXPECT_EQ(road_surface(w.map.tile(40, 9).road), kSurfaceSetts);
+    // Track across the street at right angles is a level crossing; along it, or onto a bend, it is refused.
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{70, 19}, tool::Node{94, 19}, tool::DragOptions())).ok());
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{40, 9, kLayerSurface, kPieceNS, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{60, 30, kLayerSurface, kPieceEW, kFormFlat, kLand, 0}})).first_error() == Err::TrackInTheWay);
+    // No building on a road.
+    WB_EXPECT(w.plan(cmd::place_object(content->find_object("house_cottage_a"), 40 * kTileMm + kHalfTileMm, 9 * kTileMm + kHalfTileMm, 0, 1)).first_error() ==
+              Err::TrackInTheWay);
+    // A town's plan.
+    const u32 west = w.towns.id_at(0);
+    WB_MUST(w, cmd::plan_road(west, 30, 20, kRoadMain, (1 << kEdgeE) | (1 << kEdgeW), 2000));
+    WB_MUST(w, cmd::plan_block(west, 10, 10, 14, 14, kPlotCentre));
+    WB_MUST(w, cmd::plan_reserve(west, 2, 2, 40, 3, kReserveRingRoad));
+    WB_EXPECT(w.plan(cmd::plan_block(west, 10, 10, 14, 14, 9)).first_error() == Err::BadArgument);
+    // The map file carries it all, and loads to the same world.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find("road 40 9 2 5 2") != std::string::npos);
+    WB_EXPECT(text.find("plan road 1 30 20 3 10 2000") != std::string::npos);
+    WB_EXPECT(text.find("plan block 1 10 10 14 14 centre") != std::string::npos);
+    WB_EXPECT(text.find("plan reserve 1 2 2 40 3 ring_road") != std::string::npos);
+    World again;
+    std::string err;
+    const bool loaded = map_load_text(again, content, text, &err);
+    if (!loaded) std::printf("  %s\n", err.c_str());
+    WB_EXPECT(loaded);
+    std::string text2;
+    map_save_text(again, text2);
+    WB_EXPECT(text2 == text);
+    WB_EXPECT_EQ(again.towns.at(0).plan_roads.size(), 1);
+}
+
 // ---- Seeds for later worlds ---------------------------------------------------------
 
 WB_TEST(the_calendar_runs_on_past_2050) {

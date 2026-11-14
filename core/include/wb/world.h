@@ -64,6 +64,20 @@ struct TownMonth {
     u32 mail_carried = 0;
 };
 
+// The town's plan, from the map (the county generator): what it will build as it grows.
+enum PlotKind : u8 { kPlotHousing = 0, kPlotCentre = 1, kPlotIndustry = 2, kPlotStationQuarter = 3, kPlotPark = 4, kPlotKinds = 5 };
+enum ReserveKind : u8 { kReserveRingRoad = 0, kReserveGrowth = 1, kReserveStationQuarter = 2, kReserveKinds = 3 };
+struct PlanRoad {
+    i16 x = 0, y = 0;
+    u16 road = 0;        // as Tile::road (class, edges, surface)
+    u32 opens_at = 0;    // the population at which the town lays it
+    bool opened = false;
+};
+struct PlanArea {
+    i16 x0 = 0, y0 = 0, x1 = 0, y1 = 0; // tiles, inclusive
+    u8 kind = 0;                         // PlotKind for a block, ReserveKind for a reserve
+};
+
 struct Town {
     WorldId world = kHomeWorld; // the world it is on
     std::string name;
@@ -84,6 +98,9 @@ struct Town {
     bool no_room = false; // its last growth step found no plot
     u32 received_month[kMaxCargo] = {}; // deliveries to the town itself (not to an industry in it)
     u32 received_last[kMaxCargo] = {};
+    std::vector<PlanRoad> plan_roads;    // in the order it lays them
+    std::vector<PlanArea> plan_blocks;
+    std::vector<PlanArea> plan_reserves;
 };
 
 // ---- Industries ------------------------------------------------------------------

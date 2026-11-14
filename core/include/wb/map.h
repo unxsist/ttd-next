@@ -73,7 +73,21 @@ struct Tile {
     // piece, 7 the tunnel's. A signal stands at the exit node of its directed piece and faces
     // trains travelling that way (wb/track.h: signal_bit, piece_has_signal).
     u16 signals = 0;
+    // A road (docs/core/api.md 17.4): bits 0-3 the edges it leads out by (S 1, E 2, N 4, W 8),
+    // bits 4-6 its class (0 no road, 1 lane, 2 street, 3 main road, 4 arterial), bits 8-10 its
+    // surface (0 earth, 1 gravel, 2 setts, 3 tarmac, 4 tarmac with markings and kerbs). Under
+    // straight track at right angles it is a level crossing.
+    u16 road = 0;
 };
+
+constexpr u8 road_edges(u16 road) { return static_cast<u8>(road & 0xFu); }
+constexpr u8 road_class(u16 road) { return static_cast<u8>((road >> 4) & 7u); }
+constexpr u8 road_surface(u16 road) { return static_cast<u8>((road >> 8) & 7u); }
+constexpr u16 make_road(int cls, int edges, int surface) {
+    return static_cast<u16>((edges & 0xF) | ((cls & 7) << 4) | ((surface & 7) << 8));
+}
+enum RoadClass : u8 { kRoadNone = 0, kRoadLane = 1, kRoadStreet = 2, kRoadMain = 3, kRoadArterial = 4 };
+enum RoadSurface : u8 { kSurfaceEarth = 0, kSurfaceGravel = 1, kSurfaceSetts = 2, kSurfaceTarmac = 3, kSurfaceMarked = 4 };
 
 // A formation is level, or rises exactly one metre across the tile towards one side (under
 // one straight piece along the climb), or is tilted towards a corner, rising half a metre

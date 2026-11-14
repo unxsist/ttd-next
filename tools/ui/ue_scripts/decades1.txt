@@ -32,8 +32,9 @@ xkey Enter
 wait 20
 jshot d05_making_the_county
 wait 30
-# ---- the new world: 1955 ----
-wait 150
+# ---- the new world: 1955 (the county is made first, behind the curtain) ----
+waitfor ingame
+wait 120
 expect startscreen off
 expect year 1955
 expect era Cold_war_modern

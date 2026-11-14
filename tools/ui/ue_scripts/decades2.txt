@@ -23,7 +23,8 @@ wait 10
 xkey Enter
 # ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
 wait 30
-wait 300
+waitfor ingame
+wait 120
 expect startscreen off
 expect money 300000
 expect lines 0

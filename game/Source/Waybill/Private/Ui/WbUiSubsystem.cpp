@@ -887,6 +887,8 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
 		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		// waitfor ingame: until a game is running (after a new game, a load, or a county made in its year; at most 8000 frames)
+		if (Arg == TEXT("ingame") && (Ui->bStartScreen || Ui->bLoading || !Ui->Model.bFromSimulation) && ++WaitForFrames < 8000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor year N: until the calendar reaches that year (at most 40000 frames)
 		if (Arg == TEXT("year") && A.Num() > 2 && Ui->Model.Clock.Year < FCString::Atoi(*A[2]) && ++WaitForFrames < 40000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor stopped: until a train sent to a depot stands in it (at most 6000 frames)

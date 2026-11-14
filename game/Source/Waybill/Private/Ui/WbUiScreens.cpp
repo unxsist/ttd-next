@@ -901,6 +901,9 @@ void FWbUi::DrawNewGame()
 				if (!bBusy)
 				{
 					D.PushClip(Shot);
+					// Every town a dot; names in the order the map lists them (the market town first), each only where it
+					// does not cover a name already written (a busy 4 km county has more towns than its picture has room).
+					TArray<FWbRect> Placed;
 					for (const FNgTown& Town : NgTowns[i])
 					{
 						const float U = (Town.At.X - UV.Min.X) / (UV.Max.X - UV.Min.X), V = (Town.At.Y - UV.Min.Y) / (UV.Max.Y - UV.Min.Y);
@@ -913,6 +916,11 @@ void FWbUi::DrawNewGame()
 						const float Ly = Py + 5.0f + 14.0f > Floor ? FMath::Min(Py - 19.0f, Floor - 14.0f) : Py + 5.0f;
 						D.Fill(FWbRect(Px - 3.0f, Py - 3.0f, 6.0f, 6.0f), FWbCol(0.0f, 0.0f, 0.0f, 0.55f), 3.0f);
 						D.Fill(FWbRect(Px - 2.0f, Py - 2.0f, 4.0f, 4.0f), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), 2.0f);
+						const FWbRect Box(Lx - 2.0f, Ly - 2.0f, Tw + 12.0f, 18.0f);
+						bool bFree = true;
+						for (const FWbRect& Pr : Placed) { bFree &= Box.R() < Pr.X || Pr.R() < Box.X || Box.B() < Pr.Y || Pr.B() < Box.Y; }
+						if (!bFree) { continue; }
+						Placed.Add(Box);
 						D.Fill(FWbRect(Lx, Ly, Tw + 8.0f, 14.0f), P->OnImage, 2.0f);
 						D.TextBox(Lx + 4.0f, Ly, 14.0f, Town.Name, Fn, P->OnImageText);
 					}

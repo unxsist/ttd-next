@@ -124,7 +124,8 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
             problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
             return index;
         }
-        if (t.guide != 0 && t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level) < kGuideOverMm) { // under an elevated guideway
+        const i32 under = rail_wired(rail_of(t, kLayerSurface)) ? kGuideOverWiresMm : kGuideOverMm; // (joining wired track: its wires)
+        if (t.guide != 0 && t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level) < under) { // under an elevated guideway
             problem(plan, Err::NoClearance, x, y, index, max_of(0, (t.guide_level * kLevelMm - kGuideBeamMm - formation_top_mm(formation, level)) / kLevelMm));
             return index;
         }
@@ -498,9 +499,12 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
     const i32 low_mm = formation_low_mm(formation, in.level);
     const i32 ground = m.tile_high(x, y) * kLevelMm;
     i32 need = -1; // the lowest the beam's underside may be, or -1: free land
-    if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) need = max_of(ground, t.formation != kFormNone ? t.formation_level * kLevelMm : ground) + kGuideOverMm;
+    // Over wired track (electric, high speed) its catenary needs more room: kGuideOverWiresMm.
+    const bool wired = (t.track != 0 || t.station != 0) && rail_wired(rail_of(t, kLayerSurface));
+    const i32 rail_base = max_of(ground, t.formation != kFormNone ? t.formation_level * kLevelMm : ground);
+    if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) need = rail_base + (wired ? kGuideOverWiresMm : kGuideOverMm);
     if (t.formation != kFormNone && t.track == 0) need = max_of(need, t.formation_level * kLevelMm + kGuideOverMm);
-    if (t.bridge != kAxisNone) need = max_of(need, t.bridge_level * kLevelMm + kGuideOverMm);
+    if (t.bridge != kAxisNone) need = max_of(need, t.bridge_level * kLevelMm + (rail_wired(rail_of(t, kLayerBridge)) ? kGuideOverWiresMm : kGuideOverMm));
     if (t.ground == static_cast<u8>(Ground::Water)) need = max_of(need, t.water_level * kLevelMm + kLevelMm);
     if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
         i32 h = 10; // something stands here: as tall as it is
@@ -524,6 +528,10 @@ void plan_guide_piece(const World& w, Overlay& ov, Plan& plan, u8 company, const
         if ((t.road != 0 && !road_takes_pylon(t.road)) || (t.track != 0 && !lineside) || t.station != 0 || t.depot != 0 || (t.formation != kFormNone && !lineside) ||
             t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0) {
             problem(plan, Err::NoPylonHere, x, y, index); // on a road only at its verge: a straight lane, street or main road
+            return;
+        }
+        if (lineside && wired && low_mm - rail_base < kGuideLinesideWiresMm) { // its bracket over the wires
+            problem(plan, Err::NoClearance, x, y, index, max_of(0, (low_mm - kGuideBeamMm - rail_base) / kLevelMm), 2);
             return;
         }
         const i32 height = low_mm / kLevelMm - m.tile_low(x, y);
@@ -945,6 +953,17 @@ void plan_rail(const World& w, const Command& c, Plan& plan, Overlay& ov) {
             }
             if (in.layer == kLayerSurface && (t.road != 0 || t.station != 0 || t.depot != 0)) {
                 problem(plan, Err::StationInTheWay, in.x, in.y, index);
+                continue;
+            }
+        }
+        // Wires under an elevated guideway: only where its beam clears the catenary (and a lineside
+        // pylon's bracket on this tile clears it too).
+        if (rail_wired(in.kind) && !rail_wired(from) && t.guide != 0 && (in.layer == kLayerSurface || in.layer == kLayerBridge)) {
+            const i32 low = formation_low_mm(t.guide_form, t.guide_level);
+            const i32 base = in.layer == kLayerBridge ? t.bridge_level * kLevelMm : max_of(m.tile_high(in.x, in.y), t.formation != kFormNone ? static_cast<i32>(t.formation_level) : 0) * kLevelMm;
+            const bool pylon = in.layer == kLayerSurface && (t.flags & kTilePylon) != 0;
+            if (low - kGuideBeamMm - base < kGuideOverWiresMm || (pylon && low - base < kGuideLinesideWiresMm)) {
+                problem(plan, Err::NoClearance, in.x, in.y, index, max_of(0, (low - kGuideBeamMm - base) / kLevelMm), 3); // n2 3: wires under a guideway
                 continue;
             }
         }

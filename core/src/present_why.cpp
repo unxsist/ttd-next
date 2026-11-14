@@ -169,8 +169,12 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NotOwner: return "This belongs to another company.";
     case Err::NoClearance:
         if (n2 == 1) // a guideway's beam (plan_guide_piece)
-            return "The guideway's beam is too low here: it must clear a building by 3 m, and a road or track by 6 m" + (n1 > 0 ? std::string(" (there is ") + num(n1) + " m)." : std::string(".")) +
-                   " Start it higher, or go round.";
+            return "The guideway's beam is too low here: it must clear a building by 3 m, a road or track by 6 m, and wired track by 7.35 m (its overhead wires)" +
+                   (n1 > 0 ? std::string(" (there is ") + num(n1) + " m)." : std::string(".")) + " Start it higher, or go round.";
+        if (n2 == 2) // a lineside pylon over wired track
+            return "A pylon beside wired track needs the guideway at least 9.7 m up, so that its bracket clears the overhead wires. Start it higher, or put the pylon elsewhere.";
+        if (n2 == 3) // wiring track under a guideway
+            return "The overhead wires would not fit under the guideway here: its beam is " + num(n1) + " m above the track, and the wires and their masts need 7.35 m. Raise the guideway, or leave this track unwired.";
         return n1 > 0 ? "There is only " + num(n1) + " m of room here; a train needs 7 m to pass under a bridge." : std::string("There is not enough room above for a train to pass under.");
     case Err::NoCover:
         return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here."));

@@ -1964,6 +1964,53 @@ WB_TEST(a_guideway_passes_over_a_terrace_row_its_pylons_in_the_gardens) {
             ++lineside;
         }
     WB_EXPECT(lineside >= 5);
+    // Overhead wires need more room (docs/art/asset-contract.md): wiring the track under this
+    // guideway (9 m up: the beam 7.06 m over the rail) is refused, with its sentence.
+    w.companies[0].money = 10000000;
+    const Plan wire = w.plan(cmd::set_rail({RailItem{30, ry, kLayerSurface, kRailElectric}}));
+    WB_EXPECT(wire.first_error() == Err::NoClearance);
+    WB_EXPECT(!wire.problems.empty() && wire.problems[0].n2 == 3);
+    // Over wired track the drag lifts the guideway to 10 m (the beam 7.35 m over the wires' rail at
+    // least), its lineside pylons 9.7 m up at least; laid by hand at 9 m it is refused.
+    const i32 wy = ry - 6;
+    std::vector<TrackItem> wired_rail;
+    std::vector<RailItem> wires;
+    for (i32 x = 20; x <= 50; ++x) {
+        wired_rail.push_back(TrackItem{x, wy, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand), 0, kRailPlain});
+        wires.push_back(RailItem{x, wy, kLayerSurface, kRailElectric});
+    }
+    build(g, cmd::lay_track(wired_rail), "the wired railway");
+    w.cal.year = std::max(w.cal.year, 2030);
+    build(g, cmd::set_rail(wires), "its wires");
+    const Command over_wires = tool::drag_track(w.map, *content, tool::Node{2 * 18, 2 * wy + 1}, tool::Node{2 * 52, 2 * wy + 1}, high);
+    std::vector<TrackItem> ow;
+    track_items_of(over_wires, ow);
+    bool high_enough = !ow.empty();
+    int wired_pylons = 0;
+    for (const TrackItem& it : ow) {
+        if (w.map.tile(it.x, it.y).track == 0) continue;
+        high_enough = high_enough && it.level * kLevelMm - balance::kGuideBeamMm - kLand * kLevelMm >= balance::kGuideOverWiresMm;
+        if (it.bridge_kind != 0) {
+            ++wired_pylons;
+            high_enough = high_enough && (it.level - kLand) * kLevelMm >= balance::kGuideLinesideWiresMm;
+        }
+    }
+    WB_EXPECT(high_enough && wired_pylons >= 3);
+    build(g, over_wires, "the guideway over the wires");
+    TrackItem low_over{20, wy - 1, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 1, kRailMaglev};
+    WB_EXPECT(w.plan(cmd::lay_track({low_over})).ok()); // (beside it, on open land: fine)
+    std::vector<TrackItem> wired2;
+    for (i32 x = 56; x <= 58; ++x) wired2.push_back(TrackItem{x, wy, kLayerSurface, kPieceEW, kFormFlat, static_cast<i8>(kLand), 0, kRailPlain});
+    build(g, cmd::lay_track(wired2), "more wired track");
+    build(g, cmd::set_rail({RailItem{57, wy, kLayerSurface, kRailElectric}}), "its wires");
+    WB_EXPECT(w.plan(cmd::lay_track({TrackItem{57, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 0, kRailMaglev}})).first_error() == Err::NoClearance);
+    const auto clear = [&](const Plan& pl) { // (a lone piece lacks its supports: only the clearance is asked here)
+        for (const PlanProblem& pr : pl.problems)
+            if (pr.code == Err::NoClearance) return false;
+        return true;
+    };
+    WB_EXPECT(clear(w.plan(cmd::lay_track({TrackItem{57, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 10), 0, kRailMaglev}}))));
+    WB_EXPECT(clear(w.plan(cmd::lay_track({TrackItem{58, wy, kLayerGuide, kPieceEW, kFormFlat, static_cast<i8>(kLand + 9), 0, kRailMaglev}})))); // unwired: 6 m
 }
 
 // Near a guideway station its curves may be as tight as 200 m (trains are slowing for it there);

@@ -522,8 +522,10 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
         const Tile& t = map.tile(st.x, st.y);
         const i32 ground = map.tile_high(st.x, st.y);
         i32 below = -1000000; // mm the beam's underside must clear
-        if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0) below = max_of(ground, t.formation != kFormNone ? static_cast<i32>(t.formation_level) : ground) * kLevelMm + kGuideOverMm;
-        if (t.bridge != kAxisNone) below = max_of(below, t.bridge_level * kLevelMm + kGuideOverMm);
+        const bool wired = (t.track != 0 || t.station != 0) && balance::rail_wired(rail_of(t, kLayerSurface)); // its catenary: kGuideOverWiresMm
+        if (t.track != 0 || t.station != 0 || t.depot != 0 || t.road != 0)
+            below = max_of(ground, t.formation != kFormNone ? static_cast<i32>(t.formation_level) : ground) * kLevelMm + (wired ? kGuideOverWiresMm : kGuideOverMm);
+        if (t.bridge != kAxisNone) below = max_of(below, t.bridge_level * kLevelMm + (balance::rail_wired(rail_of(t, kLayerBridge)) ? kGuideOverWiresMm : kGuideOverMm));
         if (t.ground == static_cast<u8>(Ground::Water)) below = max_of(below, t.water_level * kLevelMm + kLevelMm);
         if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) {
             i32 h = 10;

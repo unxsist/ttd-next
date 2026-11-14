@@ -19,7 +19,13 @@ constexpr i64 kPriceGuidewayFactor = 4; // a maglev guideway costs this many tim
 // ---- The elevated guideway (docs/core/api.md 17.8; the era bible 7.6) ----------------------
 constexpr i32 kGuideHeightM = 9;         // its running surface stands this high where nothing below asks for more
 constexpr i32 kGuideBeamMm = 1940;       // the beam's depth below the running surface
-constexpr i32 kGuideOverMm = 6000;       // room under the beam over track (and its wires), roads and stations
+constexpr i32 kGuideOverMm = 6000;       // room under the beam over unwired track, roads and stations
+// Over wired track (electric and high speed): the catenary's messenger hangs at 6.75 m, its masts and
+// cantilevers reach 7.30 m (docs/art/asset-contract.md, the guideway): the beam's underside 7.35 m up,
+// a running surface of 9.3 m; where a lineside pylon stands there, 9.7 m (its bracket hangs 2.32 m).
+constexpr i32 kGuideOverWiresMm = 7350;
+constexpr i32 kGuideLinesideWiresMm = 9700; // running surface over the rail, a lineside pylon on wired track
+constexpr bool rail_wired(u8 kind) { return kind == 1 || kind == 2; } // kRailElectric, kRailHighSpeed
 constexpr i32 kGuidePylonMaxM = 28;      // a pylon carries the running surface at most this high above its foot
 constexpr i32 kGuidePylonBaseM = 10;     // ... and costs more for every metre above this
 constexpr i32 kGuideOverBuildingM = 3;   // room between the beam and a building it passes over

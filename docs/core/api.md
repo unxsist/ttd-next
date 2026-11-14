@@ -1572,6 +1572,14 @@ and the bore:
   something below needs room:
   - track, roads, stations and depots: 6 m under the beam (`kGuideOverMm`), the beam being 1.94 m
     deep (`kGuideBeamMm`);
+  - wired track (electric or high speed, on the ground, in a station or on a bridge): 7.35 m under
+    the beam (`kGuideOverWiresMm`; the catenary's messenger hangs at 6.75 m, its masts reach
+    7.30 m), so the running surface is 10 m up there (whole metres); a lineside pylon on wired
+    track needs 9.7 m (`kGuideLinesideWiresMm`: its bracket hangs 2.32 m below the top).
+    `Err::NoClearance` `n2` 2 for the pylon. Wiring track (`cmd::set_rail`, electric or high
+    speed) under a guideway without that room is refused: `Err::NoClearance`, `n2` 3, `n1` the
+    beam's height over the rail. Laying track under a guideway keeps its 6 m, 7.35 m on a wired
+    tile;
   - bridges and banks: 6 m over their deck;
   - water: 1 m;
   - a building: 3 m over its roof (`kGuideOverBuildingM`), as real elevated lines pass over houses,
@@ -1689,15 +1697,16 @@ back to open ground at the edge.
 - Its far end is the biggest town at least 150 tiles (1.2 km) from the biggest (a maglev is for
   distance; a near town has its railway), and it tries all four central station pairs and keeps
   the shortest route.
-- It opens Madderbridge to Elmby in 2008: 214 pieces (1,454 m) for a straight distance of 156
-  tiles, 1.3 times (it was 652 pieces for 151 tiles, 4.3 times, on 400 m curves round every
-  house). Curves of 400, 200, 550 and 200 m. It passes over 2 tiles of buildings, 6 of roads and
-  5 of track; 53 pylons, the tallest 15 m. Madderbridge's station stands 40 tiles from the centre,
-  Elmby's 23. The log prints these lines when a maglev opens, and at the end the biggest town's
+- It opens Madderbridge to Elmby in 2008: 282 pieces (1,869 m) for a straight distance of 197
+  tiles, 1.4 times (it was 652 pieces for 151 tiles, 4.3 times, on 400 m curves round every
+  house). Curves of 200, 550, 200, 300, 400 and 200 m. It passes over 7 tiles of roads; 70
+  pylons, the tallest 14 m. Madderbridge's station stands 41 tiles from the centre, Elmby's 18
+  (since the wired track's clearance its first central sites, over wired track at 9 m, no longer
+  fit). The log prints these lines when a maglev opens, and at the end the biggest town's
   models, its tall models' repeats, what stands round each guideway station and its era mix.
-- It cost ¤123,990 (was ¤285,789). It makes 13 trips a train-year (was 8) at 177 passengers a
-  trip, earns ¤57,037 a train-year after running costs, and pays back in 3 years 4 months. The
-  2050 balance is ¤1,500,124 (was about ¤1.13 million).
+- It cost ¤150,563 (was ¤285,789). It makes 12 trips a train-year (was 8) at 176 passengers a
+  trip, earns ¤60,508 a train-year after running costs, and pays back in 3 years 8 months. The
+  2050 balance is ¤1,496,521 (was about ¤1.13 million).
 - Fares stay by straight distance: a fare by line length would let players loop lines to farm it.
 - The Swift replaces the first maglev in 2045.
 

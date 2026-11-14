@@ -48,6 +48,19 @@ private:
 		double MaxSpeed = 13.0;       // metres a second
 		bool bBox = false;            // bus, lorry or van: the stand-in's cab is as long as its body
 		FLinearColor Colour = FLinearColor::Gray;
+		// The art, once imported (its sidecar's numbers replace the ones above).
+		bool bArt = false;
+		double Ahead = 2.0, Behind = 2.0; // how far it reaches before and behind its middle (a trailer behind)
+		FName PaintSlot;                  // the slot tinted per vehicle (sidecar paint_slot)
+		TArray<FLinearColor> Palette;     // the colours its kind is painted in, in its years
+		struct FWheel { FName Mesh; FVector At = FVector::ZeroVector; double Radius = 0.4; bool bSteer = false, bLeft = false; };
+		TArray<FWheel> Wheels;
+		double Wheelbase = 2.5;
+		// An articulated lorry's trailer: its asset, the tractor's hitch and the trailer's kingpin (asset metres).
+		FName Trailer;
+		FVector Hitch = FVector::ZeroVector, Kingpin = FVector::ZeroVector;
+		TArray<FWheel> TrailerWheels;
+		FName TrailerPaintSlot;
 	};
 	struct FCar
 	{
@@ -61,6 +74,10 @@ private:
 		bool bParked = false;
 		bool bWaiting = false;
 		FVector2D Pos = FVector2D::ZeroVector, Dir = FVector2D(1, 0), WasPos = FVector2D::ZeroVector, WasDir = FVector2D(1, 0);
+		uint8 Paint = 0;              // index into its kind's palette
+		double Rolled = 0.0, WasRolled = 0.0;   // metres run (its wheels turn by it)
+		float Steer = 0.0f;           // radians, the front wheels' turn
+		TArray<FVector2D> Trail;      // where it has been, every half metre, newest first (a trailer follows it)
 	};
 	struct FTown { FVector2D Centre = FVector2D::ZeroVector; double Radius = 100.0; int32 Moving = 0, Parked = 0; TArray<int32> Tiles, Kerbs; };
 
@@ -87,7 +104,10 @@ private:
 	int64 StepsDone = 0;
 	bool bBuilt = false;
 	// Drawing: stand-in boxes, two per vehicle (body and cab), one component for each kind's colour.
-	struct FDrawn { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; int32 Shown = 0; };
+	struct FDrawn { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; int32 Shown = 0; };
 	TArray<FDrawn> Drawn;                     // per kind
+	// The art: a component per mesh and paint (a body's paint slot tinted), wheels per mesh.
+	TMap<FString, FDrawn> ArtDrawn;
+	FDrawn& ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour);
 	FStats Stats;
 };

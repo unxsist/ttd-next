@@ -871,7 +871,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 		if (Band != RoadKitBand && Land)
 		{
 			RoadKitBand = Band;
-			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); });
+			RoadKit.Build(this, Traffic.GetNet(), Year, [Land](double X, double Y) { return Land->HeightAt(X, Y); }, FWbTune::Get().Has(TEXT("decade.year")));
 		}
 	}
 

@@ -176,7 +176,7 @@ FName FWbRoadKit::KindFor(uint8 Edges, int32& OutTurns)
 	return NAME_None;
 }
 
-void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt)
+void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves)
 {
 	FWbAssets& Assets = FWbAssets::Get();
 	TMap<FName, FWbRailBatch> Batches, Lamps;
@@ -190,7 +190,7 @@ void FWbRoadKit::Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFuncti
 		int32 Turns = 0;
 		const FName Kind = KindFor(T.Edges, Turns);
 		if (Kind.IsNone()) { continue; }
-		const FName Surface = SurfaceName(T, Year, Net.IsFromCore());
+		const FName Surface = SurfaceName(T, Year, Net.IsFromCore() && !bDecadePaves);
 		const FName Id(*FString::Printf(TEXT("road_%s_%s"), *Surface.ToString(), *Kind.ToString()));
 		const FWbAssetInfo* Info = Assets.Find(Id);
 		if (!Info) { ++MissingCount; continue; }

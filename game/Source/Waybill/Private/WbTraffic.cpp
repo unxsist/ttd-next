@@ -1,5 +1,7 @@
 #include "WbTraffic.h"
+#include "WbAssets.h"
 #include "WbCommon.h"
+#include "WbWeather.h"
 #include "WbMapData.h"
 #include "WbRailAssets.h"
 #include "WbTerrain.h"
@@ -10,6 +12,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Dom/JsonObject.h"
 
 using namespace WbRoad;
 
@@ -59,12 +62,13 @@ void FWbTraffic::BuildKinds()
 	K(TEXT("van_1930_a"), 4.4, 1.8, 2.2, 1925, 1958, 1.0f, 55.0, true, FLinearColor(0.30f, 0.22f, 0.12f));
 	K(TEXT("lorry_1930_a"), 6.6, 2.2, 2.7, 1925, 1960, 1.0f, 45.0, true, FLinearColor(0.15f, 0.22f, 0.15f));
 	K(TEXT("bus_1930_dd_a"), 8.4, 2.4, 4.3, 1925, 1962, 0.6f, 45.0, true, FLinearColor(0.55f, 0.08f, 0.06f));
-	K(TEXT("car_1960_a"), 3.1, 1.4, 1.35, 1958, 1995, 3.0f, 110.0, false, FLinearColor(0.70f, 0.66f, 0.55f));
-	K(TEXT("car_1960_b"), 4.3, 1.65, 1.45, 1955, 1992, 3.0f, 130.0, false, FLinearColor(0.25f, 0.35f, 0.40f));
-	K(TEXT("car_1960_estate_a"), 4.5, 1.7, 1.5, 1958, 1995, 1.5f, 130.0, false, FLinearColor(0.50f, 0.20f, 0.12f));
-	K(TEXT("van_1960_a"), 4.4, 1.8, 2.1, 1955, 1995, 1.0f, 100.0, true, FLinearColor(0.75f, 0.75f, 0.72f));
-	K(TEXT("lorry_1960_artic_a"), 15.0, 2.5, 3.8, 1960, 1998, 0.5f, 80.0, true, FLinearColor(0.20f, 0.30f, 0.45f));
-	K(TEXT("bus_1960_dd_a"), 9.5, 2.5, 4.4, 1955, 2005, 0.5f, 70.0, true, FLinearColor(0.60f, 0.08f, 0.06f));
+	K(TEXT("car_1965_a"), 3.7, 1.5, 1.4, 1956, 1988, 3.0f, 115.0, false, FLinearColor(0.70f, 0.66f, 0.55f));
+	K(TEXT("car_1972_a"), 4.2, 1.65, 1.4, 1968, 1994, 3.0f, 140.0, false, FLinearColor(0.25f, 0.35f, 0.40f));
+	K(TEXT("car_1972_b"), 4.4, 1.7, 1.45, 1968, 1994, 2.0f, 140.0, false, FLinearColor(0.50f, 0.20f, 0.12f));
+	K(TEXT("van_1968_a"), 4.5, 1.9, 2.1, 1962, 1992, 1.0f, 100.0, true, FLinearColor(0.75f, 0.75f, 0.72f));
+	K(TEXT("lorry_1972_artic_a"), 15.0, 2.5, 3.9, 1964, 1998, 0.5f, 80.0, true, FLinearColor(0.20f, 0.30f, 0.45f));
+	K(TEXT("bus_1958_dd_a"), 9.0, 2.5, 4.3, 1955, 1985, 0.4f, 70.0, true, FLinearColor(0.60f, 0.08f, 0.06f));
+	K(TEXT("bus_1970_dd_a"), 9.7, 2.5, 4.4, 1966, 2000, 0.4f, 75.0, true, FLinearColor(0.60f, 0.08f, 0.06f));
 	K(TEXT("car_1995_a"), 4.0, 1.75, 1.45, 1990, 2060, 3.0f, 150.0, false, FLinearColor(0.55f, 0.57f, 0.60f));
 	K(TEXT("car_1995_suv_a"), 4.6, 1.9, 1.7, 1995, 2060, 2.0f, 150.0, false, FLinearColor(0.12f, 0.12f, 0.13f));
 	K(TEXT("van_2020_e_a"), 5.0, 2.0, 2.5, 2015, 2100, 1.0f, 110.0, true, FLinearColor(0.85f, 0.85f, 0.85f));
@@ -72,6 +76,67 @@ void FWbTraffic::BuildKinds()
 	K(TEXT("bus_2000_a"), 12.0, 2.55, 3.1, 1998, 2100, 0.5f, 80.0, true, FLinearColor(0.15f, 0.35f, 0.25f));
 	K(TEXT("pod_2040_a"), 3.0, 1.5, 1.6, 2038, 2100, 2.0f, 60.0, false, FLinearColor(0.92f, 0.92f, 0.90f));
 	Drawn.SetNum(Kinds.Num());
+	// The art where it is imported: its own numbers, wheels, paint and trailer (docs/art/asset-contract.md, "Road vehicles").
+	const auto Srgb = [](uint8 R, uint8 G, uint8 B) { return FLinearColor::FromSRGBColor(FColor(R, G, B)); };
+	const TArray<FLinearColor> CarPalette = { Srgb(225, 222, 212), Srgb(196, 178, 140), Srgb(190, 145, 40), Srgb(205, 95, 30), Srgb(100, 65, 40),
+		Srgb(125, 165, 200), Srgb(165, 30, 25), Srgb(105, 108, 55), Srgb(35, 45, 85) };
+	const TArray<FLinearColor> BusPalette = { Srgb(160, 20, 15), Srgb(35, 65, 130), Srgb(185, 140, 35) };
+	const auto Wheels = [](const FWbAssetInfo& Info, TArray<FKind::FWheel>& Out)
+	{
+		for (const FWbAssetPart& P : Info.Parts)
+		{
+			if (P.Kind != TEXT("wheel")) { continue; }
+			FKind::FWheel W;
+			W.Mesh = P.Mesh;
+			W.At = P.At;
+			double R = 0.4;
+			if (P.Json.IsValid()) { P.Json->TryGetNumberField(TEXT("radius"), R); P.Json->TryGetBoolField(TEXT("steer"), W.bSteer); FString Side; W.bLeft = P.Json->TryGetStringField(TEXT("side"), Side) && Side == TEXT("left"); }
+			W.Radius = FMath::Max(R, 0.1);
+			Out.Add(W);
+		}
+	};
+	const auto Vec = [](const TSharedPtr<FJsonObject>& J, const TCHAR* Field, FVector& Out)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* A = nullptr;
+		if (J.IsValid() && J->TryGetArrayField(Field, A) && A->Num() >= 3) { Out = FVector((*A)[0]->AsNumber(), (*A)[1]->AsNumber(), (*A)[2]->AsNumber()); return true; }
+		return false;
+	};
+	int32 WithArt = 0;
+	for (FKind& Kind : Kinds)
+	{
+		Kind.Ahead = Kind.Behind = Kind.Length * 0.5;
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
+		if (!Info || !Info->Sidecar.IsValid()) { continue; }
+		const TSharedPtr<FJsonObject>& J = Info->Sidecar;
+		Kind.bArt = true;
+		++WithArt;
+		double V = 0.0;
+		if (J->TryGetNumberField(TEXT("length"), V)) { Kind.Length = V; }
+		if (J->TryGetNumberField(TEXT("width"), V)) { Kind.Width = V; }
+		if (J->TryGetNumberField(TEXT("height"), V)) { Kind.Height = V; }
+		if (J->TryGetNumberField(TEXT("wheelbase"), V)) { Kind.Wheelbase = V; }
+		if (J->TryGetNumberField(TEXT("max_speed_kmh"), V)) { Kind.MaxSpeed = V / 3.6; }
+		FString Slot;
+		if (J->TryGetStringField(TEXT("paint_slot"), Slot)) { Kind.PaintSlot = FName(*Slot); }
+		Kind.Palette = Kind.Asset.ToString().StartsWith(TEXT("bus_")) ? BusPalette : CarPalette;
+		Wheels(*Info, Kind.Wheels);
+		Kind.Ahead = Kind.Behind = Kind.Length * 0.5;
+		FString Trailer;
+		if (J->TryGetStringField(TEXT("trailer"), Trailer) && Vec(J, TEXT("hitch"), Kind.Hitch))
+		{
+			if (const FWbAssetInfo* T = FWbAssets::Get().Find(FName(*Trailer)); T && T->Sidecar.IsValid() && Vec(T->Sidecar, TEXT("hitch"), Kind.Kingpin))
+			{
+				Kind.Trailer = FName(*Trailer);
+				Wheels(*T, Kind.TrailerWheels);
+				if (T->Sidecar->TryGetStringField(TEXT("paint_slot"), Slot)) { Kind.TrailerPaintSlot = FName(*Slot); }
+				double TL = 10.0;
+				T->Sidecar->TryGetNumberField(TEXT("length"), TL);
+				// Behind the tractor's middle: to its hitch (asset +Y is the rear), then the trailer from its kingpin to its tail.
+				Kind.Behind = FMath::Max(Kind.Behind, Kind.Hitch.Y + (TL * 0.5 - Kind.Kingpin.Y));
+			}
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d kinds of road vehicle, %d drawn as their art (the others as boxes of their size)"), Kinds.Num(), WithArt);
 }
 
 void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
@@ -131,6 +196,7 @@ void FWbTraffic::Populate(const wb::Snapshot& Snapshot)
 			Car.Town = TownIndex;
 			Car.Rng = (uint32(S.id) * 2654435761u) ^ (uint32(N) * 2246822519u) ^ 0x9E3779B9u;
 			if (Car.Rng == 0) { Car.Rng = 1; }
+			Car.Paint = uint8(Rand01(Car.Rng) * 255.0f);
 			float Pick = Rand01(Car.Rng) * TotalWeight;
 			Car.Kind = Choice.Last();
 			for (int32 C = 0; C < Choice.Num(); ++C) { Pick -= ChoiceWeight[C]; if (Pick <= 0.0f) { Car.Kind = Choice[C]; break; } }
@@ -243,6 +309,7 @@ void FWbTraffic::Step(double Dt)
 		FCar& Car = Cars[I];
 		Car.WasPos = Car.Pos;
 		Car.WasDir = Car.Dir;
+		Car.WasRolled = Car.Rolled;
 		if (Car.bParked) { continue; }
 		const FKind& Kind = Kinds[Car.Kind];
 		const FWbRoadTile& T = Tiles[Car.Tile];
@@ -258,7 +325,7 @@ void FWbTraffic::Step(double Dt)
 			const FCar& Other = Cars[J];
 			if ((Other.In == Car.In || Other.Out == Car.Out) && Other.S > Car.S)
 			{
-				Gap = FMath::Min(Gap, Other.S - Car.S - (Kind.Length + Kinds[Other.Kind].Length) * 0.5);
+				Gap = FMath::Min(Gap, Other.S - Car.S - Kind.Ahead - Kinds[Other.Kind].Behind);
 			}
 		}
 		const double Left = Len - Car.S;
@@ -271,7 +338,7 @@ void FWbTraffic::Step(double Dt)
 			for (const int32 J : OnTile[Next])
 			{
 				const FCar& Other = Cars[J];
-				if (Other.In == NextIn) { Gap = FMath::Min(Gap, Left + Other.S - (Kind.Length + Kinds[Other.Kind].Length) * 0.5); }
+				if (Other.In == NextIn) { Gap = FMath::Min(Gap, Left + Other.S - Kind.Ahead - Kinds[Other.Kind].Behind); }
 				else if (N.Degree() >= 3) { bStop = true; }   // another is crossing the junction from another side
 			}
 			if (N.bCrossing)
@@ -281,7 +348,7 @@ void FWbTraffic::Step(double Dt)
 				bStop = bStop || bClosed;
 			}
 			// A vehicle already over the line goes on: only one that can still stop does.
-			if (bStop && Left - Kind.Length * 0.5 > 0.5) { Gap = FMath::Min(Gap, Left - Kind.Length * 0.5 - 1.0); }
+			if (bStop && Left - Kind.Ahead > 0.5) { Gap = FMath::Min(Gap, Left - Kind.Ahead - 1.0); }
 		}
 		const double Safe = Gap >= 1e8 ? Want : FMath::Sqrt(FMath::Max(0.0, 2.0 * 4.0 * (Gap - 1.5)));
 		const double Target = FMath::Min(Want, Safe);
@@ -290,6 +357,7 @@ void FWbTraffic::Step(double Dt)
 		Car.bWaiting = Car.Speed < 0.2 && Target < 0.5;
 		Waiting += Car.bWaiting ? 1 : 0;
 		Car.S += Car.Speed * Dt;
+		Car.Rolled += Car.Speed * Dt;
 		double Length = Len;
 		while (Car.S >= Length)
 		{
@@ -312,6 +380,21 @@ void FWbTraffic::Step(double Dt)
 	{
 		const FWbRoadTile& T = Tiles[Car.Tile];
 		Net.WayPoint(T, Car.In, Car.Out, Car.S, Car.Pos, Car.Dir);
+		if (!Car.bParked)
+		{
+			// The front wheels turn to the way's bend two metres on (as far as this tile goes), smoothly.
+			FVector2D P2, D2;
+			Net.WayPoint(T, Car.In, Car.Out, Car.S + 2.0, P2, D2);
+			const double Bend = FMath::Atan2(Car.Dir.X * D2.Y - Car.Dir.Y * D2.X, FVector2D::DotProduct(Car.Dir, D2)) / 2.0;
+			const float Want = float(FMath::Atan(Kinds[Car.Kind].Wheelbase * Bend));
+			Car.Steer += (Want - Car.Steer) * 0.35f;
+			// Where it has been, for a trailer to follow.
+			if (Car.Trail.Num() == 0 || FVector2D::DistSquared(Car.Trail[0], Car.Pos) > 0.25)
+			{
+				Car.Trail.Insert(Car.Pos, 0);
+				if (Car.Trail.Num() > 60) { Car.Trail.SetNum(60); }
+			}
+		}
 		if (Car.bParked)
 		{
 			// At the kerb: a lane's width further out than the moving traffic, on its own side.
@@ -369,20 +452,110 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	Stats.Moving = Cars.Num() - Parked;
 }
 
+FWbTraffic::FDrawn& FWbTraffic::ArtBatch(FName Mesh, FName PaintSlot, int32 Paint, const FLinearColor& Colour)
+{
+	const FString Key = PaintSlot.IsNone() ? Mesh.ToString() : FString::Printf(TEXT("%s#%d"), *Mesh.ToString(), Paint);
+	FDrawn& D = ArtDrawn.FindOrAdd(Key);
+	if (D.Component.IsValid() || !Owner) { return D; }
+	UInstancedStaticMeshComponent* C = WbRail::MakeInstances(Owner, Mesh, WbWeather::NumFloats, true);
+	if (!C) { return D; }
+	C->SetHasPerInstancePrevTransforms(true);
+	// The paint slot of this mesh tinted with the vehicle's colour (the slot carries only its dirt and detail).
+	if (!PaintSlot.IsNone())
+	{
+		if (UStaticMesh* M = C->GetStaticMesh())
+		{
+			const TArray<FStaticMaterial>& Slots = M->GetStaticMaterials();
+			for (int32 i = 0; i < Slots.Num(); ++i)
+			{
+				if (Slots[i].MaterialSlotName != PaintSlot && Slots[i].ImportedMaterialSlotName != PaintSlot) { continue; }
+				if (UMaterialInterface* Base = C->GetMaterial(i))
+				{
+					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Base, Owner);
+					Mid->SetVectorParameterValue(TEXT("Tint"), Colour);
+					C->SetMaterial(i, Mid);
+				}
+			}
+		}
+	}
+	D.Component = C;
+	return D;
+}
+
 void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 {
 	for (FDrawn& D : Drawn) { D.Xf.Reset(); }
+	for (TPair<FString, FDrawn>& A : ArtDrawn) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); }
+	const FVector Origin = WbRail::Origin();
+	const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
 	for (const FCar& Car : Cars)
 	{
 		const FKind& Kind = Kinds[Car.Kind];
 		const FVector2D P = FMath::Lerp(Car.WasPos, Car.Pos, Alpha);
 		FVector2D D = (Car.WasDir * (1.0 - Alpha) + Car.Dir * Alpha).GetSafeNormal();
 		if (D.IsNearlyZero()) { D = Car.Dir; }
-		const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
 		const double Half = Kind.Length * 0.5;
 		const double ZF = Ground(P + D * Half), ZB = Ground(P - D * Half);
 		const double Z = 0.5 * (ZF + ZB) + 0.05;
 		const FVector Forward = FVector(D.X, D.Y, (ZF - ZB) / FMath::Max(Kind.Length, 0.5)).GetSafeNormal();
+		if (Kind.bArt)
+		{
+			// The art: the body facing its way, its wheels rolled by the distance run and the front ones turned.
+			const FWbRailFrame Body = FWbRailFrame::Facing(FVector(P.X, P.Y, Z - 0.05) - Origin, Forward, FVector::UpVector);
+			const double Rolled = FMath::Lerp(Car.WasRolled, Car.Rolled, Alpha);
+			const int32 Paint = Kind.Palette.Num() ? Car.Paint % Kind.Palette.Num() : 0;
+			const FLinearColor Colour = Kind.Palette.Num() ? Kind.Palette[Paint] : FLinearColor::White;
+			float Weather[WbWeather::NumFloats];
+			const FWbAssetInfo* Info = FWbAssets::Get().Find(Kind.Asset);
+			WbWeather::Fill(Weather, 0.5f, 1.0f, Info ? WbWeather::ForVehicle(*Info, Car.Rng) : FWbWeatherInstance());
+			const auto Put = [&](FDrawn& Batch, const FTransform& Xf)
+			{
+				Batch.Xf.Add(Xf);
+				Batch.Custom.Append(Weather, WbWeather::NumFloats);
+			};
+			const auto PutWheels = [&](const FWbRailFrame& Frame, const TArray<FKind::FWheel>& Wheels)
+			{
+				for (const FKind::FWheel& W : Wheels)
+				{
+					FWbRailFrame F = Frame.Child(W.At);
+					if (W.bSteer) { F = F.AboutZ(-double(Car.Steer)); }
+					// A left wheel is the right one turned about Z: its own X runs the other way, so it turns back.
+					F = W.bLeft ? F.AboutZ(UE_DOUBLE_PI).AboutX(-Rolled / W.Radius) : F.AboutX(Rolled / W.Radius);
+					Put(ArtBatch(W.Mesh, NAME_None, 0, FLinearColor::White), F.ToUE());
+				}
+			};
+			Put(ArtBatch(Kind.Asset, Kind.PaintSlot, Paint, Colour), Body.ToUE());
+			PutWheels(Body, Kind.Wheels);
+			if (!Kind.Trailer.IsNone())
+			{
+				// The trailer: its kingpin on the tractor's hitch, its axles following the way the tractor has come.
+				const FVector Pin = Body.Point(Kind.Hitch) + Origin;
+				// The trailer's rear axle lies on the tractor's track (the trail of its middle): the hitch's distance behind the
+				// middle and the kingpin's to the rear axle, walked back along it.
+				const double Reach = Kind.TrailerWheels.Num() ? Kind.TrailerWheels.Last().At.Y - Kind.Kingpin.Y : 6.0;
+				const double Along = Kind.Hitch.Y + Reach;
+				FVector2D Back = P - D * Along;
+				double Walked = 0.0;
+				FVector2D Prev = P;
+				for (const FVector2D& T : Car.Trail)
+				{
+					const double Step = FVector2D::Distance(Prev, T);
+					if (Walked + Step >= Along && Step > 1e-6) { Back = FMath::Lerp(Prev, T, (Along - Walked) / Step); break; }
+					Walked += Step;
+					Prev = T;
+				}
+				FVector2D TD = (FVector2D(Pin.X, Pin.Y) - Back).GetSafeNormal();
+				if (TD.IsNearlyZero()) { TD = D; }
+				const double TZ = Ground(Back);
+				const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - TZ) / FMath::Max(Reach, 1.0)).GetSafeNormal();
+				FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
+				Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
+				const int32 TPaint = Paint;
+				Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, TPaint, Colour), Trailer.ToUE());
+				PutWheels(Trailer, Kind.TrailerWheels);
+			}
+			continue;
+		}
 		// The stand-in: a body box from 0.3 m up, and a cab on it (as long as the body for a bus, lorry or van).
 		const FVector ForwardUE(Forward.X, -Forward.Y, Forward.Z);
 		const FQuat Rot = FRotationMatrix::MakeFromXZ(ForwardUE, FVector::UpVector).ToQuat();
@@ -395,6 +568,23 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 		FDrawn& Out = Drawn[Car.Kind];
 		Out.Xf.Add(FTransform(Rot, Base + Up * (30.0 + BodyH * 50.0), FVector(Kind.Length, Kind.Width, BodyH)));
 		Out.Xf.Add(FTransform(Rot, Base + Up * (30.0 + BodyH * 100.0 + CabH * 50.0) - Fwd * (Kind.bBox ? 0.0 : Kind.Length * 8.0), FVector(CabL, Kind.Width * 0.94, CabH)));
+	}
+	for (TPair<FString, FDrawn>& Pair : ArtDrawn)
+	{
+		FDrawn& D = Pair.Value;
+		UInstancedStaticMeshComponent* C = D.Component.Get();
+		if (!C) { continue; }
+		if (C->GetInstanceCount() != D.Xf.Num())
+		{
+			C->ClearInstances();
+			if (D.Xf.Num() > 0) { C->AddInstances(D.Xf, false, true); }
+		}
+		else if (D.Xf.Num() > 0)
+		{
+			C->BatchUpdateInstancesTransforms(0, D.Xf, true, false, false);
+		}
+		for (int32 i = 0; i < D.Xf.Num(); ++i) { C->SetCustomData(i, MakeArrayView(&D.Custom[i * WbWeather::NumFloats], WbWeather::NumFloats), false); }
+		C->MarkRenderStateDirty();
 	}
 	static UStaticMesh* Cube = nullptr;
 	static UMaterialInterface* Marker = nullptr;

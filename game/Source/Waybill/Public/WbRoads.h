@@ -87,7 +87,8 @@ class WAYBILL_API FWbRoadKit
 {
 public:
 	/** Lays (or lays again) every module; cheap to call again when the decade or the roads change. */
-	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt);
+	/** bDecadePaves: the decade decides the surfaces (a map without roads, or a year tried with decade.year). */
+	void Build(AActor* Owner, const FWbRoadNet& Net, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, bool bDecadePaves = false);
 	/** The surface a tile shows in a year: the core's, or (until the core has roads) the decade's for its class. */
 	static FName SurfaceName(const FWbRoadTile& T, int32 Year, bool bFromCore);
 	/** The module for a tile's edges and the quarter turns (anticlockwise) that fit it; NAME_None when none does. */

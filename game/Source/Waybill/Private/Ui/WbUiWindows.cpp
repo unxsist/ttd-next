@@ -773,8 +773,9 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 1.0f;
 			const FString ReplaceLabel = TEXT("Replace with ") + V->ReplaceWith;
 			const float Bw = BtnWidth(ReplaceLabel, TEXT("replace"));
-			const FWbRect Br(X + Wd - 10.0f - Bw, Y + 6.0f, Bw, 26.0f);
-			RowText(D, L, Y + 3.0f, 32.0f, V->AgeYears > V->LifeYears ? FString(TEXT("Past its life, and a newer engine runs here.")) : FString(TEXT("A newer engine runs on this line's track.")), FWbFont::W(400, 12.0f), P->Text2);
+			// Two lines: why, then the action (a long engine name never runs under the sentence).
+			RowText(D, L, Y + 4.0f, 20.0f, V->AgeYears > V->LifeYears ? FString(TEXT("Past its life, and a newer engine runs on this line's track.")) : FString(TEXT("A newer engine runs on this line's track.")), FWbFont::W(400, 12.0f), P->Text2);
+			const FWbRect Br(L, Y + 26.0f, FMath::Min(Bw, Wd - 20.0f), 26.0f);
 			const FWbTip Tr{ ReplaceLabel, FString(), TEXT("Puts the same train with the new engine together in the depot for this line. Buy it, then send this one to the depot and sell it.") };
 			if (Btn(MakeId(Win.Id, 140), Br, ReplaceLabel, TEXT("replace"), EWbBtn::Default, &Tr) && Model.Depots.Num() > 0)
 			{
@@ -797,7 +798,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 				DraftLine = V->LineId;
 				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
 			}
-			Y += 38.0f;
+			Y += 60.0f;
 		}
 		// ---- route ----
 		HLine(X, Y, Wd, P->Line);

@@ -636,6 +636,7 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 	}
 	M.Clock.Speed = SimSpeed;
 	M.Clock.EraName.Reset();
+	if (Ui->AvailableFrom.Num() == 0 && S.map && S.map->content) { for (const auto& Av : S.map->content->available) { Ui->AvailableFrom.Add(Str(Av.first), Av.second); } }
 	if (S.map && S.map->content && S.era >= 0 && S.era < int32(S.map->content->eras.size())) { M.Clock.EraName = Str(S.map->content->eras[S.era].name); }
 	for (int32 i = 0; i < wb::kMaxCompanies; ++i)
 	{

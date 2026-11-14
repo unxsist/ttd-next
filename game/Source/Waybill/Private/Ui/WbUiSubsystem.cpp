@@ -505,6 +505,17 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 		const AWbBuild* Build = AWbBuild::Get(this);
 		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
 		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		// A kind of track refused for its year: say when it comes, not that a "model" is not on sale.
+		const TCHAR* Kind = Ui->Tool == TEXT("guideway") ? TEXT("track_maglev") : Ui->Tool == TEXT("upgrade") ? (Ui->ToolOption == 1 ? TEXT("track_highspeed") : Ui->ToolOption == 0 ? TEXT("track_electric") : nullptr) : nullptr;
+		if (Kind && !Ui->ToolWhyNot.IsEmpty())
+		{
+			if (const int32* From = Ui->AvailableFrom.Find(Kind); From && Ui->Model.Clock.Year < *From)
+			{
+				static const TCHAR* What[] = { TEXT("Overhead wires"), TEXT("High-speed track"), TEXT("A guideway") };
+				const int32 W = FCString::Strcmp(Kind, TEXT("track_electric")) == 0 ? 0 : FCString::Strcmp(Kind, TEXT("track_highspeed")) == 0 ? 1 : 2;
+				Ui->ToolWhyNot = FString::Printf(TEXT("%s can be built from %d."), What[W], *From);
+			}
+		}
 	}
 	StepSimulation(DeltaTime);
 	UpdateWorld();

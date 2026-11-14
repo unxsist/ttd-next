@@ -372,6 +372,11 @@ void FWbUi::DrawToolOptions()
 		else if (Cost > Model.Company.Balance && Model.Company.bMoneyKnown) { Runs.Add({ TEXT("  not enough money"), F4, P->Neg }); }
 	}
 	else if (T->Id == TEXT("upgrade") && ToolOption == 2) { Runs.Add({ TEXT("a fifth of the difference comes back"), F4, P->Text2 }); }
+	else if (const int32* From = AvailableFrom.Find(T->Id == TEXT("guideway") ? TEXT("track_maglev") : T->Id == TEXT("upgrade") ? (ToolOption == 1 ? TEXT("track_highspeed") : TEXT("track_electric")) : TEXT("")); From && Model.Clock.Year < *From)
+	{
+		// Not yet: when it can first be built, said before the drag.
+		Runs.Add({ FString::Printf(TEXT("can be built from %d"), *From), F4, P->Warn });
+	}
 	else if (T->Price > 0)
 	{
 		// The upgrade's price is the option's: wires 120 a tile, high speed 500 (wires included).

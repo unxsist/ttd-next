@@ -488,6 +488,7 @@ public:
 	FString UndoNote;                  // why not (the simulation's reason), or what it gives back
 	int64 ToolCost = 0;                // what that build costs, when the world's tool knows (else pieces times the tool's price)
 	FString ToolWhyNot;                // the plan in hand cannot be built: the first problem, in the world's own words
+	TMap<FString, int32> AvailableFrom;   // the decades: the year a kind of track can first be built ("track_highspeed", 1964)
 	int32 ToolCurveM = 0, ToolCurveKmh = 0;   // the big curve the drag makes: its radius and the speed it allows (0: none)
 	void SetTool(const FString& Id, int32 Option = 0);
 	/** Closes every window, toast, snack, menu and popover (scripts). */

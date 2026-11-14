@@ -1,6 +1,7 @@
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
+#include "WbBuild.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -291,7 +292,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	};
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
 	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
-	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool, Option); };
+	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool == TEXT("guideway") ? FString(TEXT("track")) : Tool, Tool == TEXT("guideway") ? 4 : Option); };
 	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.
 	Ui->OnSettings = [this](int32 Tab) { ApplySettings(Tab, false); SaveSettings(); };
 	LoadSettings();
@@ -388,8 +389,10 @@ void UWbUiSubsystem::Deinitialize()
 
 // ------------------------------------------------------------------------------------------------ for the world's build tools
 
-FString UWbUiSubsystem::GetTool() const { return Ui ? Ui->Tool : FString(); }
-int32 UWbUiSubsystem::GetToolOption() const { return Ui ? Ui->ToolOption : 0; }
+// ui (the decades): the guideway is a tool of its own on the bar; the world's tools lay it as the track tool's fifth option.
+FString UWbUiSubsystem::GetTool() const { return Ui ? (Ui->Tool == TEXT("guideway") ? FString(TEXT("track")) : Ui->Tool) : FString(); }
+int32 UWbUiSubsystem::GetToolOption() const { return Ui ? (Ui->Tool == TEXT("guideway") ? 4 : Ui->ToolOption) : 0; }
+void UWbUiSubsystem::SetToolCurve(int32 RadiusM, int32 SpeedKmh) { if (Ui) { Ui->ToolCurveM = RadiusM; Ui->ToolCurveKmh = SpeedKmh; } }
 void UWbUiSubsystem::SetTool(const FString& Tool, int32 Option) { if (Ui) { Ui->SetTool(Tool, Option); } }
 void UWbUiSubsystem::SetToolReadout(int32 Pieces, int64 Cost) { if (Ui) { Ui->ToolCount = Pieces; Ui->ToolCost = Cost; } }
 bool UWbUiSubsystem::IsPointerOverUi() const { return Ui && Ui->WantsMouse(Ui->In.Mouse * Ui->Scale); }
@@ -496,6 +499,13 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	if (!Ui) { return; }
 	++Frame;
 	TickMenus(DeltaTime);
+	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
+	if (!Ui->Tool.IsEmpty())
+	{
+		const AWbBuild* Build = AWbBuild::Get(this);
+		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
+		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+	}
 	StepSimulation(DeltaTime);
 	UpdateWorld();
 	UpdateLiveViews();

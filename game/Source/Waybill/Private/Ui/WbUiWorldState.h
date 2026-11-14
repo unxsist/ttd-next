@@ -34,6 +34,11 @@ struct FWbUiPreviewJob
 	TArray<TPair<FString, FVector2f>> Towns;   // name, where (0..1 from the north-west corner)
 	struct FTier { FString Id, Name; int64 Start = 0; int32 Build = 1000, Running = 1000, Upkeep = 1000, Income = 1000, Recall = 0; bool bAuto = false, bDefault = false; };
 	TArray<FTier> Tiers;                       // the difficulty tiers of the content
+	struct FEra { FString Id, Name; int32 From = 0; };
+	TArray<FEra> Eras;
+	struct FPace { FString Id, Name; int32 Ticks = 0; bool bDefault = false; };
+	TArray<FPace> Paces;
+	int32 Size = 0, Year = 0;                  // a county being made for a new game: its size in tiles (0: the generator's own) and year
 };
 
 /** One camera: enough to put a world point on the screen and a screen point into the world. */
@@ -156,6 +161,8 @@ struct FWbUiWorldState
 	int32 LinesSeen = 0, TrainsSeen = 0;
 	TMap<uint32, bool> TownVisited; // to tell the first train's arrival from a town that had one already
 	TSet<uint32> StoppedTrains;     // trains standing in a depot they were sent to (to say so once when one arrives)
+	TSet<int32> OnSaleEngines;      // the decades: engines on sale when last looked (a new one is said once, calmly)
+	int32 OnSaleYear = -1;
 	// A line that was asked for and has not appeared in a snapshot yet, and what to do with it when it does.
 	struct FPendingLine { bool bOn = false; TArray<int32> Types; uint32 Depot = 0xFFFFFFFFu; FString Name; double Since = 0.0; TSet<uint32> Known; };
 	FPendingLine Pending;
@@ -169,6 +176,7 @@ struct FWbUiWorldState
 
 	// ---- the menus ----
 	TMap<FString, TStrongObjectPtr<UTexture2D>> Thumbs;            // saved games' pictures, by file
-	TStrongObjectPtr<UTexture2D> Preview[2];                       // the new game screen's maps
-	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[2];
+	TStrongObjectPtr<UTexture2D> Preview[3];                       // the new game screen's maps: Marlvale, a county from a seed, the 4 km Marlvale
+	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[3];
+	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> MakeJob;     // the county of a new game, made as it stands in its starting year
 };

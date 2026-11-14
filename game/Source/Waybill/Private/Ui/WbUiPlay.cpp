@@ -163,11 +163,20 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	D.Text(L, Y + 14.0f, TEXT("On offer"), Head, P->Text2);
 	RowTextRight(D, Rr, Y, 20.0f, FString::FromInt(Model.Clock.Year), FWbFont::W(500, 11.0f, 0.01f), P->Text3);
 	Y += 22.0f;
+	// The decades: what is on sale this year, one row each; then what is coming, and what is no longer sold.
+	const int32 Year = Model.Clock.Year;
+	static const TCHAR* NeedsText[] = { TEXT(""), TEXT("needs wires"), TEXT("needs high-speed track"), TEXT("needs a guideway") };
+	auto Years = [](const FWbVmStock& St)
+	{
+		if (St.YearFrom == 0 && St.YearTo == 0) { return FString(); }
+		if (St.YearTo == 0) { return FString::Printf(TEXT("since %d"), St.YearFrom); }
+		return FString::Printf(TEXT("%d to %d"), St.YearFrom > 0 ? St.YearFrom : 1850, St.YearTo);
+	};
 	for (int32 i = 0; i < Model.Stock.Num(); ++i)
 	{
 		const FWbVmStock& St = Model.Stock[i];
-		if (St.bTender) { continue; }      // a tender comes with the engine that needs one
-		const FWbRect R(X, Y, Wd, 30.0f);
+		if (St.bTender || !St.OnSale(Year)) { continue; }      // a tender comes with the engine that needs one
+		const FWbRect R(X, Y, Wd, 40.0f);
 		bool bHover = false, bHeld = false;
 		Mark(TEXT("stock:") + St.Id, R);
 		const bool bAdd = Click(MakeId(Win.Id, 700 + i), R, &bHover, &bHeld);
@@ -175,20 +184,31 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (i > 0) { HLine(L, Y, Inner, P->Line); }
 		// An engine that cannot run backwards (a cab at one end) needs its tender: the two are bought together.
 		const FWbVmStock* Tender = nullptr;
-		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
+		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender && T.OnSale(Year)) { Tender = &T; break; } } }
+		if (St.bNeedsTender && !Tender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
 		const int64 Price = St.Price + (Tender ? Tender->Price : 0);
-		// The icon says what it carries: an engine, passengers, mail, or the goods of a wagon (coal, grain, flour).
-		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : St.Role == TEXT("wagon") ? St.Cargo : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
+		// The icon says what it carries: an engine by what drives it, passengers, mail, or the goods of a wagon.
+		const FString Icon = St.Role == TEXT("engine") ? (St.Traction == TEXT("electric") ? FString(TEXT("electric")) : St.Traction == TEXT("diesel") ? FString(TEXT("diesel")) : St.Traction == TEXT("maglev") ? FString(TEXT("maglev")) : FString(TEXT("steam")))
+			: St.Role == TEXT("van") ? FString(TEXT("mail")) : St.Role == TEXT("wagon") ? St.Cargo : FString(TEXT("passengers"));
+		Ico(Icon, L, Y + 6.0f, 16.0f, P->Text2);
 		float Tx = L + 24.0f;
-		Tx += RowText(D, Tx, Y, 30.0f, St.Name, Name, P->Text) + 10.0f;
+		Tx += RowText(D, Tx, Y + 1.0f, 20.0f, St.Name, Name, P->Text) + 10.0f;
 		FString What;
-		if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s · %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" · with tender") : TEXT("")); }
+		if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s \u00B7 %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" \u00B7 with tender") : TEXT("")); }
 		else if (St.Unit == TEXT("tonne")) { What = FString::Printf(TEXT("%d t of %s"), St.Capacity, *St.CargoName.ToLower()); }
 		else { What = FString::Printf(TEXT("%d %s"), St.Capacity, *(St.Unit + TEXT("s"))); }
-		RowText(D, Tx, Y, 30.0f, What, Small, P->Text2);
-		RowTextRight(D, Rr - 30.0f, Y, 30.0f, WbFmt::Money(Price), Name, P->Text);
-		Ico(TEXT("plus"), Rr - 18.0f, Y + 8.0f, 14.0f, bHover ? P->AccentText : P->Text3);
-		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), TEXT("Click to add it to the train."), TEXT("Running|") + WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year") }); }
+		RowText(D, Tx, Y + 1.0f, 20.0f, What, Small, P->Text2);
+		// The second line: its years on sale, the track it needs, what it costs to run.
+		TArray<FString> Bits;
+		const FString Yrs = Years(St);
+		if (!Yrs.IsEmpty()) { Bits.Add(Yrs); }
+		if (St.Needs > 0 && St.Needs < 4) { Bits.Add(NeedsText[St.Needs]); }
+		Bits.Add(WbFmt::Money(St.Running + (Tender ? Tender->Running : 0)) + TEXT(" a year to run"));
+		D.TextBox(L + 24.0f, Y + 21.0f, 15.0f, FString::Join(Bits, TEXT(" \u00B7 ")), FWbFont::W(400, 11.0f), P->Text3);
+		if (St.YearTo > 0 && St.YearTo - Year <= 2) { Badge(Rr - 30.0f - D.TextW(WbFmt::Money(Price), Name) - 10.0f - BadgeWidth(TEXT("last years")), Y + 13.0f, TEXT("last years"), 3); }
+		RowTextRight(D, Rr - 30.0f, Y, 40.0f, WbFmt::Money(Price), Name, P->Text);
+		Ico(TEXT("plus"), Rr - 18.0f, Y + 13.0f, 14.0f, bHover ? P->AccentText : P->Text3);
+		if (bHover) { Tip(R, FWbTip{ St.Name, FString(), TEXT("Click to add it to the train."), FString::Printf(TEXT("Lasts|%d years"), St.LifeYears) }); }
 		if (bAdd)
 		{
 			if (St.Role == TEXT("engine"))
@@ -201,7 +221,45 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			}
 			else { Draft.Add(St.Type); }
 		}
-		Y += 30.0f;
+		Y += 40.0f;
+	}
+	{
+		// Coming: the next engines and cars to go on sale, quietly; and what is no longer sold.
+		TArray<const FWbVmStock*> Coming, Gone;
+		for (const FWbVmStock& St : Model.Stock)
+		{
+			if (St.bTender) { continue; }
+			if (St.YearFrom > Year) { Coming.Add(&St); }
+			else if (St.YearTo > 0 && St.YearTo < Year) { Gone.Add(&St); }
+		}
+		Coming.Sort([](const FWbVmStock& A, const FWbVmStock& B) { return A.YearFrom < B.YearFrom; });
+		Gone.Sort([](const FWbVmStock& A, const FWbVmStock& B) { return A.YearTo > B.YearTo; });
+		if (Coming.Num() > 0)
+		{
+			HLine(L, Y, Inner, P->Line);
+			Y += 6.0f;
+			D.TextBox(L, Y, 18.0f, TEXT("Coming"), FWbFont::W(600, 11.0f, 0.01f), P->Text3);
+			Y += 20.0f;
+			for (int32 c = 0; c < Coming.Num() && c < 3; ++c)
+			{
+				const FWbVmStock& St = *Coming[c];
+				FString Line = FString::Printf(TEXT("%s, from %d"), *St.Name, St.YearFrom);
+				if (St.Needs > 0 && St.Needs < 4) { Line += TEXT(" \u00B7 ") + FString(NeedsText[St.Needs]); }
+				D.TextBox(L + 24.0f, Y, 18.0f, Line, FWbFont::W(400, 12.0f), P->Text3);
+				Y += 18.0f;
+			}
+			Y += 4.0f;
+		}
+		if (Gone.Num() > 0)
+		{
+			TArray<FString> Names;
+			for (int32 g = 0; g < Gone.Num() && g < 3; ++g) { Names.Add(Gone[g]->Name); }
+			const FString Line = FString::Printf(TEXT("No longer sold: %s%s"), *FString::Join(Names, TEXT(", ")), Gone.Num() > 3 ? *FString::Printf(TEXT(" and %d more"), Gone.Num() - 3) : TEXT(""));
+			HLine(L, Y, Inner, P->Line);
+			Y += 4.0f;
+			D.TextBox(L, Y, 18.0f, Line, FWbFont::W(400, 11.0f), P->Text3);
+			Y += 20.0f;
+		}
 	}
 	// ---- the train ----
 	Y += 8.0f;
@@ -210,6 +268,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	int64 Price = 0, Running = 0;
 	int32 Seats = 0, Bags = 0, LengthMm = 0, Top = 0;
 	TMap<FString, int32> Goods;     // tonnes of each goods cargo
+	FString NotSold;                // the decades: a vehicle of the design that is no longer (or not yet) on sale
 	bool bEngine = false;
 	for (int32 Type : Draft)
 	{
@@ -219,6 +278,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (St->Cargo == TEXT("passengers")) { Seats += St->Capacity; } else if (St->Cargo == TEXT("mail")) { Bags += St->Capacity; }
 		else if (St->Capacity > 0) { Goods.FindOrAdd(St->CargoName.ToLower()) += St->Capacity; }
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
+		if (!St->OnSale(Model.Clock.Year) && NotSold.IsEmpty()) { NotSold = St->Name; }
 	}
 	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
 	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
@@ -241,7 +301,13 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		RowText(D, L, Y, 20.0f, Sum, Small, P->Text);
 		RowTextRight(D, Rr, Y, 20.0f, TEXT("runs for ") + WbFmt::Money(Running) + TEXT(" a year"), Small, P->Text2);
 		Y += 20.0f;
-		if (!bEngine)
+		if (!NotSold.IsEmpty())
+		{
+			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, NotSold + TEXT(" is not on sale this year: click it in the train above to take it off."), Small, P->Warn);
+			Y += 20.0f;
+		}
+		else if (!bEngine)
 		{
 			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
 			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It has no engine yet."), Small, P->Warn);
@@ -562,8 +628,14 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 		if (bHover) { D.Fill(R, bHeld ? P->Hover : P->Raise); }
 		Ico(StateIcon(V.State), Lx, Y + 5.0f, 16.0f, StateColour(V.State));
 		const float Tx = Lx + 24.0f + RowText(D, Lx + 24.0f, Y, 26.0f, V.Name, FWbFont::W(500, 13.0f), P->Text) + 8.0f;
+		// Its age beside what it earns: amber once it is past its design life (it costs more to run from then on).
+		const FString Age = FString::Printf(TEXT("%d yr"), V.AgeYears);
+		const float AgeW = D.TextW(Age, Small);
+		const float MoneyW = D.TextW(WbFmt::Money(V.Income, true), Small);
 		RowText(D, Tx, Y, 26.0f, V.StateText, Small, P->Text2);
 		RowTextRight(D, Rr, Y, 26.0f, WbFmt::Money(V.Income, true), Small, V.Income > 0 ? P->Pos : P->Text3);
+		RowTextRight(D, Rr - MoneyW - 12.0f, Y, 26.0f, Age, Small, V.AgeYears > V.LifeYears ? P->Warn : P->Text3);
+		if (Hover(FWbRect(Rr - MoneyW - 12.0f - AgeW, Y, AgeW, 26.0f))) { Tip(FWbRect(Rr - MoneyW - 12.0f - AgeW, Y, AgeW, 26.0f), FWbTip{ TEXT("Age"), FString(), FString::Printf(TEXT("%d of %d years. Past its life it costs 3%% more to run every year."), V.AgeYears, V.LifeYears) }); }
 		Y += 26.0f;
 		++Row;
 	}

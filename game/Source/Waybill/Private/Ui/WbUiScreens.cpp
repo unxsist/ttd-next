@@ -164,6 +164,8 @@ void FWbUi::PushScreen(EWbScreen S)
 		if (!NgPreview[0].IsValid()) { OnAction(A, Unused); }
 		A.List = { NgSeed };
 		if (!NgPreview[1].IsValid()) { OnAction(A, Unused); }
+		A.List = { -1 };      // the 4 km Marlvale, the decades county
+		if (!NgPreview[2].IsValid()) { OnAction(A, Unused); }
 	}
 }
 
@@ -856,12 +858,15 @@ void FWbUi::DrawSettings()
 
 void FWbUi::DrawNewGame()
 {
+	// One screen: the company, the county (the 4 km decades county, Marlvale, or a county from a seed), when it
+	// begins (any year from 1850 to 2050, with the eras' presets), how it plays (the tier) and how fast its years go.
 	bool bClose = false;
-	const FWbRect Body = BeginModal(TEXT("New game"), TEXT("plus"), 860.0f, 382.0f, 45.0f, &bClose);
-	const FWbFont FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f), FT = FWbFont::W(600, 13.0f);
-	const float ColW = 429.0f;
+	const FWbRect Body = BeginModal(TEXT("New game"), TEXT("plus"), 1040.0f, 470.0f, 45.0f, &bClose);
+	const FWbFont FHead = FWbFont::W(600, 11.0f, 0.01f), FCap = FWbFont::W(400, 11.0f), FT = FWbFont::W(600, 13.0f), FBody = FWbFont::W(400, 13.0f);
+	const float ColW = 600.0f;
 	FWbUiAction Ask;
-	// ---- left: the company, the county, the year ----
+	NgYear = FMath::Clamp(NgYear, 1850, 2050);
+	// ---- left: the company, the county, when it begins ----
 	{
 		const float X = Body.X + 10.0f, Wd = ColW - 20.0f;
 		D.TextBox(X, Body.Y + 8.0f, 20.0f, TEXT("Your company"), FHead, P->Text2);
@@ -870,16 +875,18 @@ void FWbUi::DrawNewGame()
 		Field(MakeId(TEXT("ng.company")), NameR, NgCompany, TEXT("Name your company"), TEXT("edit"), false, 30);
 		HLine(Body.X, Body.Y + 64.0f, ColW, P->Line);
 		D.TextBox(X, Body.Y + 73.0f, 20.0f, TEXT("The county"), FHead, P->Text2);
-		for (int32 i = 0; i < 2; ++i)
+		static const int32 Order[3] = { 2, 0, 1 };      // the decades county first
+		const float CardW = (Wd - 16.0f) / 3.0f;
+		for (int32 k = 0; k < 3; ++k)
 		{
+			const int32 i = Order[k];
 			// .mapcard: the map's picture with its towns named, the county's name, a line about it
-			const FWbRect Card(X + 208.5f * i, Body.Y + 95.0f, 200.5f, 226.0f);
+			const FWbRect Card(X + (CardW + 8.0f) * k, Body.Y + 95.0f, CardW, 248.0f);
 			const uint32 Id = MakeId(MakeId(TEXT("ng.card")), uint32(i));
-			const FWbRect Shot(Card.X + 9.0f, Card.Y + 9.0f, 182.5f, 150.0f);
+			const FWbRect Shot(Card.X + 9.0f, Card.Y + 9.0f, Card.W - 18.0f, 150.0f);
 			const FWbRect SeedRow(Shot.X + 6.0f, Shot.B() - 36.0f, Shot.W - 12.0f, 30.0f);
 			bool bHover = false, bHeld = false;
-			Mark(i == 0 ? TEXT("card marlvale") : TEXT("card county"), Card);
-			// The seed's field and its button sit on the second card: a press on them is theirs, not the card's.
+			Mark(i == 0 ? TEXT("card marlvale") : i == 2 ? TEXT("card decades") : TEXT("card county"), Card);
 			const bool bOnSeed = i == 1 && SeedRow.Contains(In.Mouse);
 			if (!bOnSeed && Click(Id, Card, &bHover, &bHeld)) { NgMap = i; }
 			const bool bOn = NgMap == i;
@@ -896,14 +903,12 @@ void FWbUi::DrawNewGame()
 					D.PushClip(Shot);
 					for (const FNgTown& Town : NgTowns[i])
 					{
-						// Where the town is on the part of the picture that shows.
 						const float U = (Town.At.X - UV.Min.X) / (UV.Max.X - UV.Min.X), V = (Town.At.Y - UV.Min.Y) / (UV.Max.Y - UV.Min.Y);
 						if (U < 0.02f || U > 0.98f || V < 0.02f || V > 0.98f) { continue; }
 						const float Px = Shot.X + U * Shot.W, Py = Shot.Y + V * Shot.H;
 						const FWbFont Fn = FWbFont::W(600, 10.0f, 0.01f);
 						const float Tw = D.TextW(Town.Name, Fn);
 						const float Lx = FMath::Clamp(Px - Tw * 0.5f - 4.0f, Shot.X + 3.0f, Shot.R() - Tw - 11.0f);
-						// Under the dot, unless that runs off the picture or under the seed's row: then above it.
 						const float Floor = i == 1 ? SeedRow.Y - 2.0f : Shot.B() - 2.0f;
 						const float Ly = Py + 5.0f + 14.0f > Floor ? FMath::Min(Py - 19.0f, Floor - 14.0f) : Py + 5.0f;
 						D.Fill(FWbRect(Px - 3.0f, Py - 3.0f, 6.0f, 6.0f), FWbCol(0.0f, 0.0f, 0.0f, 0.55f), 3.0f);
@@ -916,17 +921,16 @@ void FWbUi::DrawNewGame()
 			}
 			if (bBusy)
 			{
-				// A county is being made: a few seconds, said plainly, with a line that moves.
 				D.TextBox(Shot.X, Shot.Y + 52.0f, 16.0f, TEXT("Making the county"), FWbFont::W(600, 11.0f), P->Text2, Shot.W, 0.5f);
-				const FWbRect Rail(Shot.X + 46.0f, Shot.Y + 74.0f, Shot.W - 92.0f, 3.0f);
+				const FWbRect Rail(Shot.X + 36.0f, Shot.Y + 74.0f, Shot.W - 72.0f, 3.0f);
 				D.Fill(Rail, P->LineStrong, 1.5f);
 				const float U = bCapture ? 0.5f : float(FMath::Fmod(Now, 1.2) / 1.2);
 				D.Fill(FWbRect(Rail.X + (Rail.W - 28.0f) * (0.5f - 0.5f * FMath::Cos(U * 2.0f * PI)), Rail.Y, 28.0f, 3.0f), P->Accent, 1.5f);
 			}
 			D.Stroke(Shot, P->LineStrong, 3.0f);
+			if (i == 2) { Badge(Shot.X + 6.0f, Shot.Y + 6.0f, TEXT("4 km"), 0); }
 			if (i == 1)
 			{
-				// .seed-row: the seed, typed or rolled
 				D.Fill(SeedRow, P->OnImage, 4.0f);
 				D.TextBox(SeedRow.X + 8.0f, SeedRow.Y + 7.5f, 15.0f, TEXT("Seed"), FCap, P->OnImageText);
 				const FWbRect SeedR(SeedRow.X + 38.0f, SeedRow.Y + 4.0f, SeedRow.W - 38.0f - 6.0f - 22.0f - 4.0f, 22.0f);
@@ -936,10 +940,9 @@ void FWbUi::DrawNewGame()
 				Field(SeedId, SeedR, NgSeedText, TEXT("1 to 9999"), nullptr, true, 6, true);
 				const FWbRect RollR(SeedR.R() + 6.0f, SeedRow.Y + 4.0f, 22.0f, 22.0f);
 				const FWbTip Tr{ TEXT("Another county"), FString(), TEXT("Rolls a new seed. The same seed always makes the same county.") };
-				bool bRoll = IconBtn(MakeId(TEXT("ng.roll")), RollR, TEXT("replace"), false, &Tr, true);
+				const bool bRoll = IconBtn(MakeId(TEXT("ng.roll")), RollR, TEXT("replace"), false, &Tr, true);
 				Mark(TEXT("roll"), RollR);
 				if (bRoll) { NgSeedText = FString::FromInt(FMath::RandRange(1, 9999)); }
-				// The seed is taken when the field is left or a new one is rolled.
 				const int32 Typed = FCString::Atoi(*NgSeedText);
 				if ((bRoll || (bWas && TextId != SeedId)) && Typed > 0 && Typed != NgSeed)
 				{
@@ -948,10 +951,11 @@ void FWbUi::DrawNewGame()
 				}
 				else if (bWas && TextId != SeedId && Typed <= 0) { NgSeedText = FString::FromInt(NgSeed); }
 			}
-			const FString Title = i == 0 ? FString(TEXT("Marlvale")) : NgCountyName.IsEmpty() ? FString(TEXT("A new county")) : NgCountyName;
+			const FString Title = i == 0 ? FString(TEXT("Marlvale")) : i == 2 ? FString(TEXT("Marlvale, the decades county")) : NgCountyName.IsEmpty() ? FString(TEXT("A new county")) : NgCountyName;
 			D.TextBox(Shot.X, Card.Y + 167.0f, 20.0f, Title, FT, P->Text);
 			float Ty = Card.Y + 187.0f;
-			const FString Note = !NgNote[i].IsEmpty() ? NgNote[i] : i == 0 ? FString(TEXT("Three towns on a river. Every first game starts here.")) : FString(TEXT("A new county, made from a seed."));
+			const FString Note = i == 2 ? FString(TEXT("Four kilometres across: room for a town to become a city over the decades."))
+				: !NgNote[i].IsEmpty() ? NgNote[i] : i == 0 ? FString(TEXT("Three towns on a river, two kilometres across. The first county.")) : FString(TEXT("A new county, made from a seed."));
 			for (const FString& Ln : WrapText(D, Note, FCap, Shot.W)) { D.TextBox(Shot.X, Ty, 15.0f, Ln, FCap, P->Text2); Ty += 15.0f; }
 		}
 		// The company's name follows the county until the player types one of their own.
@@ -959,25 +963,67 @@ void FWbUi::DrawNewGame()
 			const FString Want = NgMap == 1 && !NgCountyName.IsEmpty() ? NgCountyName + TEXT(" Railway") : FString(TEXT("Marlvale Railway"));
 			if (NgCompany == NgCompanyAuto && Want != NgCompanyAuto && TextId != MakeId(TEXT("ng.company"))) { NgCompany = Want; NgCompanyAuto = Want; }
 		}
-		HLine(Body.X, Body.Y + 329.0f, ColW, P->Line);
-		D.TextBox(X, Body.Y + 343.0f, 20.0f, TEXT("Starting year"), FT, P->Text);
-		D.TextBox(X, Body.Y + 363.0f, 15.0f, TEXT("Steam, gaslight and the penny post. Later years come with later builds."), FCap, P->Text3);
-		D.TextBox(X, Body.Y + 350.5f, 20.0f, TEXT("1905"), FWbFont::W(600, 16.0f), P->Text, Wd, 1.0f);
+		// ---- when it begins: any year, the eras' first years as presets, and what that era gives ----
+		HLine(Body.X, Body.Y + 351.0f, ColW, P->Line);
+		D.TextBox(X, Body.Y + 360.0f, 20.0f, TEXT("When it begins"), FHead, P->Text2);
+		static const TArray<FString> Presets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
+		int32 PresetAt = INDEX_NONE;
+		for (int32 p = 0; p < Presets.Num(); ++p) { if (FCString::Atoi(*Presets[p]) == NgYear) { PresetAt = p; } }
+		{
+			float Bx = X + 3.0f;
+			for (int32 p = 0; p < Presets.Num(); ++p)
+			{
+				const float Bw = FMath::Max(26.0f, 12.0f + D.TextW(Presets[p], FWbFont::W(p == PresetAt ? 600 : 500, 12.0f)));
+				Mark(TEXT("year:") + Presets[p], FWbRect(Bx, Body.Y + 385.0f, Bw, 22.0f));
+				Bx += Bw + 1.0f;
+			}
+		}
+		float SegW = 0.0f;
+		const int32 NewPreset = Seg(MakeId(TEXT("ng.year")), X, Body.Y + 382.0f, Presets, TArray<FString>(), PresetAt, true, &SegW);
+		if (NewPreset != PresetAt && Presets.IsValidIndex(NewPreset)) { NgYear = FCString::Atoi(*Presets[NewPreset]); NgYearText = Presets[NewPreset]; }
+		// Any other year, typed.
+		D.TextBox(X + SegW + 14.0f, Body.Y + 386.0f, 20.0f, TEXT("or"), FCap, P->Text3);
+		const FWbRect YearR(X + SegW + 34.0f, Body.Y + 383.0f, 64.0f, 26.0f);
+		Mark(TEXT("year"), YearR);
+		const uint32 YearId = MakeId(TEXT("ng.yearfield"));
+		const bool bYearWas = TextId == YearId;
+		if (!bYearWas && TextId != YearId) { NgYearText = FString::FromInt(NgYear); }
+		Field(YearId, YearR, NgYearText, TEXT("Year"), nullptr, true, 4);
+		if (bYearWas && TextId != YearId)
+		{
+			const int32 Typed = FCString::Atoi(*NgYearText);
+			if (Typed >= 1000) { NgYear = FMath::Clamp(Typed, 1850, 2050); }
+			NgYearText = FString::FromInt(NgYear);
+		}
+		// The era of that year, and what it gives.
+		int32 EraAt = INDEX_NONE;
+		for (int32 e = 0; e < Eras.Num(); ++e) { if (Eras[e].From <= NgYear) { EraAt = e; } }
+		const FString EraId = Eras.IsValidIndex(EraAt) ? Eras[EraAt].Id : FString();
+		FString Gives;
+		if (NgYear >= 2030) { Gives = TEXT("The quiet years: maglevs on white guideways, electric everything, towns of glass and white concrete."); }
+		else if (EraId == TEXT("contemporary")) { Gives = FString(TEXT("High-speed sets on relaid track, electric units, towns grown into cities.")) + (NgYear < 2008 ? TEXT(" Maglev guideways from 2008.") : TEXT(" Maglev guideways can be built.")); }
+		else if (EraId == TEXT("cold_war")) { Gives = FString(TEXT("Diesels take over from steam; concrete estates, motorways, sodium light.")) + (NgYear < 1964 ? TEXT(" High-speed track from 1964.") : TEXT("")); }
+		else if (EraId == TEXT("interwar")) { Gives = TEXT("Steam at its best, the first electric lines, buses and tarmac on the roads."); }
+		else { Gives = FString(TEXT("Steam on plain track and horses in the lanes.")) + (NgYear < 1895 ? TEXT(" Overhead wires for electric trains from 1895.") : TEXT(" Wires for electric trains can be put up.")); }
+		const FString EraName = Eras.IsValidIndex(EraAt) ? Eras[EraAt].Name : FString();
+		float Ey = Body.Y + 418.0f;
+		const float NameW = EraName.IsEmpty() ? 0.0f : D.TextBox(X, Ey, 19.0f, EraName + TEXT("."), FWbFont::W(600, 13.0f), P->Text) + 6.0f;
+		TArray<FString> GivesLines = WrapText(D, Gives, FBody, Wd - NameW);
+		if (GivesLines.Num() > 0) { D.TextBox(X + NameW, Ey, 19.0f, GivesLines[0], FBody, P->Text2); }
+		if (GivesLines.Num() > 1) { FString Rest; for (int32 g = 1; g < GivesLines.Num(); ++g) { Rest += (g > 1 ? TEXT(" ") : TEXT("")) + GivesLines[g]; } D.TextBox(X, Ey + 19.0f, 19.0f, Rest, FBody, P->Text2); }
 	}
-	// ---- right: how it plays (the tier), and what that means, from the tier's own numbers ----
+	// ---- right: how it plays (the tier), how fast its years go (the pace), and what that means ----
 	VLine(Body.X + ColW, Body.Y, Body.H, P->Line);
 	{
 		const float X0 = Body.X + ColW + 1.0f, X = X0 + 10.0f, Wd = Body.R() - X0 - 20.0f;
 		D.TextBox(X, Body.Y + 8.0f, 20.0f, TEXT("How it plays"), FHead, P->Text2);
-		if (Tiers.Num() == 0)
-		{
-			D.TextBox(X, Body.Y + 34.0f, 20.0f, TEXT("Reading the rules\u2026"), FCap, P->Text3);
-		}
+		const FWbVmTier* T = nullptr;
+		if (Tiers.Num() == 0) { D.TextBox(X, Body.Y + 34.0f, 20.0f, TEXT("Reading the rules…"), FCap, P->Text3); }
 		else
 		{
 			NgMode = FMath::Clamp(NgMode, 0, Tiers.Num() - 1);
 			TArray<FString> Names;
-			for (const FWbVmTier& T : Tiers) { Names.Add(T.Name); }
+			for (const FWbVmTier& Ti : Tiers) { Names.Add(Ti.Name); }
 			float Bx = X + 3.0f;
 			for (int32 i = 0; i < Names.Num(); ++i)
 			{
@@ -986,7 +1032,7 @@ void FWbUi::DrawNewGame()
 				Bx += Bw + 1.0f;
 			}
 			NgMode = Seg(MakeId(TEXT("ng.tier")), X, Body.Y + 30.0f, Names, TArray<FString>(), NgMode, false);
-			const FWbVmTier& T = Tiers[NgMode];
+			T = &Tiers[NgMode];
 			struct FSay { const TCHAR* Id; const TCHAR* Text; };
 			static const FSay Says[] = {
 				{ TEXT("sandbox"), TEXT("Money without end and nothing to pay for. For building the railway you have in mind and watching it run.") },
@@ -996,29 +1042,56 @@ void FWbUi::DrawNewGame()
 				{ TEXT("hard"), TEXT("Dearer to build and to run, thinner fares, and stations that start with little trust.") },
 				{ TEXT("godlike"), TEXT("Little money, high prices and nothing given back. For players who know the game well.") } };
 			FString Say;
-			for (const FSay& S2 : Says) { if (T.Id == S2.Id) { Say = S2.Text; } }
-			float Ty = Body.Y + 68.0f;
-			for (const FString& Ln : WrapText(D, Say, FWbFont::W(400, 13.0f), Wd)) { D.TextBox(X, Ty, 19.0f, Ln, FWbFont::W(400, 13.0f), P->Text2); Ty += 19.0f; }
-			HLine(X0, Body.Y + 122.0f, Body.R() - X0, P->Line);
-			D.TextBox(X, Body.Y + 131.0f, 20.0f, TEXT("What that means"), FHead, P->Text2);
+			for (const FSay& S2 : Says) { if (T->Id == S2.Id) { Say = S2.Text; } }
+			float Ty = Body.Y + 66.0f;
+			for (const FString& Ln : WrapText(D, Say, FBody, Wd)) { D.TextBox(X, Ty, 19.0f, Ln, FBody, P->Text2); Ty += 19.0f; }
+		}
+		// The pace: how long a year, and a decade, takes to play at normal speed.
+		HLine(X0, Body.Y + 114.0f, Body.R() - X0, P->Line);
+		D.TextBox(X, Body.Y + 123.0f, 20.0f, TEXT("How fast the years go"), FHead, P->Text2);
+		if (Paces.Num() > 0)
+		{
+			if (!Paces.IsValidIndex(NgPace)) { NgPace = 0; for (int32 p = 0; p < Paces.Num(); ++p) { if (Paces[p].bDefault) { NgPace = p; } } }
+			TArray<FString> Names;
+			for (const FNgPace& Pc : Paces) { Names.Add(Pc.Name); }
+			float Bx = X + 3.0f;
+			for (int32 i = 0; i < Names.Num(); ++i)
+			{
+				const float Bw = FMath::Max(26.0f, 12.0f + D.TextW(Names[i], FWbFont::W(i == NgPace ? 600 : 500, 12.0f)));
+				Mark(TEXT("pace:") + Names[i], FWbRect(Bx, Body.Y + 148.0f, Bw, 22.0f));
+				Bx += Bw + 1.0f;
+			}
+			NgPace = Seg(MakeId(TEXT("ng.pace")), X, Body.Y + 145.0f, Names, TArray<FString>(), NgPace, true);
+			// Thirty ticks a second at normal speed.
+			const int32 YearMin = FMath::RoundToInt(Paces[NgPace].Ticks / 30.0f / 60.0f);
+			const int32 DecadeMin = YearMin * 10;
+			auto Span = [](int32 Min) { return Min < 60 ? FString::Printf(TEXT("%d minutes"), Min) : Min % 60 == 0 ? FString::Printf(TEXT("%d hour%s"), Min / 60, Min >= 120 ? TEXT("s") : TEXT("")) : FString::Printf(TEXT("%d h %d min"), Min / 60, Min % 60); };
+			const FString PaceLine = FString::Printf(TEXT("A year takes about %s to play, a decade about %s. The money's months keep their length on every pace."), *Span(YearMin), *Span(DecadeMin));
+			float Ty = Body.Y + 180.0f;
+			for (const FString& Ln : WrapText(D, PaceLine, FBody, Wd)) { D.TextBox(X, Ty, 19.0f, Ln, FBody, P->Text2); Ty += 19.0f; }
+		}
+		HLine(X0, Body.Y + 226.0f, Body.R() - X0, P->Line);
+		D.TextBox(X, Body.Y + 235.0f, 20.0f, TEXT("What that means"), FHead, P->Text2);
+		if (T)
+		{
 			auto Share = [](int32 Pm, const TCHAR* Zero, const TCHAR* Listed)
 			{
 				if (Pm == 0) { return FString(Zero); }
 				if (Pm == 1000) { return FString(Listed); }
 				return FString::Printf(TEXT("%d%% of the list"), FMath::RoundToInt(Pm / 10.0f));
 			};
-			const bool bSand = T.Id == TEXT("sandbox");
+			const bool bSand = T->Id == TEXT("sandbox");
 			const FString Facts[6][2] = {
-				{ TEXT("Money to start"), bSand ? FString(TEXT("Unlimited")) : WbFmt::Money(T.StartMoney) },
-				{ TEXT("Track, stations and trains"), Share(T.Build, TEXT("Free"), TEXT("At list prices")) },
-				{ TEXT("Running a train"), Share(T.Running, TEXT("Free"), TEXT("At list prices")) },
-				{ TEXT("Upkeep of track and buildings"), Share(T.Upkeep, TEXT("None"), TEXT("At list prices")) },
-				{ TEXT("Fares and freight"), T.Income == 1000 ? FString(TEXT("As listed")) : FString::Printf(TEXT("%s%d%%"), T.Income > 1000 ? TEXT("+") : TEXT("\u2212"), FMath::Abs(T.Income - 1000) / 10) },
-				{ TEXT("Trains stuck for each other"), T.bAutoResolve ? FString(TEXT("The game frees them")) : T.RecallFee > 0 ? FString::Printf(TEXT("Yours to free; a recall costs %d%%"), T.RecallFee / 10) : FString(TEXT("Yours to free")) } };
+				{ TEXT("Money to start"), bSand ? FString(TEXT("Unlimited")) : WbFmt::Money(T->StartMoney) },
+				{ TEXT("Track, stations and trains"), Share(T->Build, TEXT("Free"), TEXT("At list prices")) },
+				{ TEXT("Running a train"), Share(T->Running, TEXT("Free"), TEXT("At list prices")) },
+				{ TEXT("Upkeep of track and buildings"), Share(T->Upkeep, TEXT("None"), TEXT("At list prices")) },
+				{ TEXT("Fares and freight"), T->Income == 1000 ? FString(TEXT("As listed")) : FString::Printf(TEXT("%s%d%%"), T->Income > 1000 ? TEXT("+") : TEXT("−"), FMath::Abs(T->Income - 1000) / 10) },
+				{ TEXT("Trains stuck for each other"), T->bAutoResolve ? FString(TEXT("The game frees them")) : T->RecallFee > 0 ? FString::Printf(TEXT("Yours to free; a recall costs %d%%"), T->RecallFee / 10) : FString(TEXT("Yours to free")) } };
 			for (int32 k = 0; k < 6; ++k)
 			{
-				const float Ry = Body.Y + 160.0f + 22.0f * k;
-				D.TextBox(X, Ry + 1.0f, 20.0f, Facts[k][0], FWbFont::W(400, 13.0f), P->Text2);
+				const float Ry = Body.Y + 262.0f + 22.0f * k;
+				D.TextBox(X, Ry + 1.0f, 20.0f, Facts[k][0], FBody, P->Text2);
 				D.TextBox(X, Ry + 1.0f, 20.0f, Facts[k][1], FWbFont::W(500, 13.0f), P->Text, Wd, 1.0f);
 			}
 		}
@@ -1032,7 +1105,10 @@ void FWbUi::DrawNewGame()
 	const FWbRect StartR(Foot.R() - 8.0f - StartW, Foot.Y + 7.0f, StartW, 32.0f);
 	const bool bStart = (Btn(MakeId(TEXT("ng.start")), StartR, TEXT("Start"), nullptr, EWbBtn::Primary, nullptr, TEXT("Enter"), 2, false, bNoCounty) || ListDo == 1) && !bNoCounty;
 	ListDo = 0;
-	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, NgMap == 1 ? TEXT("A new county takes a few seconds to make.") : TEXT("You can save at any time; the game also saves itself."), FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);
+	// A county is made as it stands in its year (the towns grown, the roads paved): that takes a moment, said here.
+	const FString FootNote = NgYear != 1905 ? FString::Printf(TEXT("The county is made as it stands in %d when you start: %s."), NgYear, NgMap == 2 ? TEXT("about half a minute") : TEXT("a few seconds"))
+		: NgMap == 1 ? FString(TEXT("A new county takes a few seconds to make.")) : FString(TEXT("You can save at any time; the game also saves itself."));
+	D.TextBox(Foot.X, Foot.Y + 15.0f, 16.0f, FootNote, FCap, P->Text3, StartR.X - 6.0f - Foot.X, 1.0f);
 	EndModal();
 	if (Ask.Type != EWbAct::None && OnAction) { FString Unused; OnAction(Ask, Unused); }
 	if (bStart)
@@ -1040,9 +1116,9 @@ void FWbUi::DrawNewGame()
 		FWbUiAction A;
 		A.Type = EWbAct::NewGame;
 		A.Text = NgCompany.TrimStartAndEnd().IsEmpty() ? FString(TEXT("Marlvale Railway")) : NgCompany.TrimStartAndEnd();
-		A.A = NgMap == 1 ? TEXT("county") : TEXT("marlvale");
+		A.A = NgMap == 1 ? TEXT("county") : NgMap == 2 ? TEXT("marlvale_512") : TEXT("marlvale");
 		A.B = Tiers.IsValidIndex(NgMode) ? Tiers[NgMode].Id : FString();
-		A.List = { NgSeed, NgMode };
+		A.List = { NgSeed, NgMode, NgYear, Paces.IsValidIndex(NgPace) ? Paces[NgPace].Ticks : 0 };
 		Act(A);
 	}
 	else if (bBack) { PopScreen(); }
@@ -1111,7 +1187,7 @@ void FWbUi::DrawLoading()
 	Ico(TEXT("logo"), FMath::RoundToFloat(W * 0.5f) - 18.0f, Cy - 66.0f, 36.0f, P->AccentText);
 	if (!LoadingWhat.IsEmpty())
 	{
-		D.TextBox(0.0f, Cy - 14.0f, 16.0f, TEXT("LOADING"), FWbFont::W(600, 11.0f, 0.14f), P->Text3, W, 0.5f);
+		D.TextBox(0.0f, Cy - 14.0f, 16.0f, LoadingCaption.IsEmpty() ? FString(TEXT("LOADING")) : LoadingCaption, FWbFont::W(600, 11.0f, 0.14f), P->Text3, W, 0.5f);
 		D.TextBox(0.0f, Cy + 4.0f, 24.0f, LoadingWhat, FWbFont::W(600, 18.0f), P->Text, W, 0.5f);
 	}
 	const FWbRect Rail(FMath::RoundToFloat(W * 0.5f) - 80.0f, Cy + 44.0f, 160.0f, 3.0f);

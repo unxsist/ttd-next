@@ -10,6 +10,8 @@
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
 #include "wb/balance.h"
+#include "wb/track.h"
+#include "wb/world.h"
 
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/Engine.h"
@@ -632,6 +634,8 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 		M.Clock.YearLength = FString::Printf(TEXT("%d %s"), Minutes, Minutes == 1 ? TEXT("minute") : TEXT("minutes"));
 	}
 	M.Clock.Speed = SimSpeed;
+	M.Clock.EraName.Reset();
+	if (S.map && S.map->content && S.era >= 0 && S.era < int32(S.map->content->eras.size())) { M.Clock.EraName = Str(S.map->content->eras[S.era].name); }
 	for (int32 i = 0; i < wb::kMaxCompanies; ++i)
 	{
 		const wb::CompanyView& C = S.companies[i];
@@ -702,6 +706,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer.") });
 		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
 		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Guideway"), TEXT("A maglev guideway: a network of its own that never joins ordinary track (from 2008).") });   // rail (the decades)
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
@@ -714,7 +719,23 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre.") });
 		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre.") });
 		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre.") });
+		// >>> rail (the decades): upgrading track in place (docs/core/api.md 17.3; AWbBuild draws the ghost and submits)
+		M.Tools.Add(Tool(TEXT("upgrade"), TEXT("7"), TEXT("Upgrade"), TEXT("Drag along track to wire it for electric trains or relay it for high speed. Old track keeps working meanwhile."), TEXT("tile"), 120));
+		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("Wires"), TEXT("Overhead wires: electric trains can run here (from 1895).") });
+		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("High speed"), TEXT("Relaid for high speed, wired too: up to 300 km/h (from 1964).") });
+		M.Tools.Last().Options.Add({ TEXT("upgrade"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back.") });
 		// <<< rail
+		// <<< rail
+		// >>> ui (the decades): the upgrade tool's icon, and the guideway as a tool of its own on the bar (the world lays it as
+		// the track tool's fifth option: UWbUiSubsystem::GetTool says "track", 4 while it is in hand)
+		for (FWbVmTool& T : M.Tools)
+		{
+			if (T.Id == TEXT("upgrade")) { T.Icon = TEXT("electric"); }
+			if (T.Id == TEXT("track") && T.Options.Num() > 4) { T.Options.SetNum(4); }
+		}
+		M.Tools.Add(Tool(TEXT("guideway"), TEXT("8"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320));
+		M.Tools.Last().Icon = TEXT("maglev");
+		// <<< ui
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
@@ -738,6 +759,9 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
+			St.YearFrom = Vt.year_from; St.YearTo = Vt.year_to; St.LifeYears = Vt.life_years; St.Reliability = Vt.reliability; St.Needs = Vt.needs;
+			static const TCHAR* Tractions[] = { TEXT(""), TEXT("steam"), TEXT("diesel"), TEXT("electric"), TEXT("maglev") };
+			St.Traction = Vt.traction < 5 ? Tractions[Vt.traction] : TEXT("");
 			if (bCarries)
 			{
 				const wb::CargoType& Ct = Content->cargo[Vt.cargo];
@@ -937,6 +961,41 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		// Slice 2: sent to a depot, standing there, and what it would fetch.
 		V.Value = T.value;
 		V.Fix = T.fix;
+		// Ageing (the decades): its years of its life, how reliable it is now, and what could replace its engine.
+		V.AgeYears = T.age_years; V.LifeYears = T.life_years; V.ReliabilityPm = T.reliability;
+		V.ReplaceWith.Reset(); V.ReplaceType = -1;
+		if (Content && T.vehicles.size() > 0 && T.vehicles[0] < Content->vehicles.size() && Content->vehicles[T.vehicles[0]].role == wb::VehicleRole::Loco)
+		{
+			const wb::VehicleType& LeadType = Content->vehicles[T.vehicles[0]];
+			// The track its line has: the least kind at its stations (a newer engine that cannot run there is no successor).
+			wb::u8 Kind = 0;
+			bool bAnyTile = false;
+			if (Line)
+			{
+				for (const FString& Sid : Line->StopIds)
+				{
+					const wb::u32 StationId = wb::u32(FCString::Atoi(*Sid.Mid(1)));
+					for (const wb::StationView& Sv : Ms.stations)
+					{
+						if (Sv.id != StationId) { continue; }
+						for (const wb::u32 Ti : Sv.tiles)
+						{
+							const wb::Tile& Tl = Ms.map.tile_at(Ti);
+							const wb::u8 K = wb::platform_layer(Tl) == 3 ? wb::u8(wb::kRailMaglev) : wb::rail_of(Tl, 0);
+							Kind = bAnyTile ? FMath::Min(Kind, K) : K;
+							bAnyTile = true;
+						}
+					}
+				}
+			}
+			int32 BestFrom = LeadType.year_from;
+			for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
+			{
+				const wb::VehicleType& Vt = Content->vehicles[i];
+				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
+				BestFrom = Vt.year_from; V.ReplaceType = i; V.ReplaceWith = Str(Vt.name);
+			}
+		}
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
 		// A train sent to a depot has arrived: said once, with what can be done with it there.
 		if (V.bStopped && !WS->StoppedTrains.Contains(T.id))
@@ -1126,6 +1185,33 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			M.RealNews.Picture = FString();
 			Ui->ShowNews();
 		}
+	}
+
+	// ---- the decades: a new engine on sale is said once, calmly (a toast, never a window) ----
+	if (Content && S.year != WS->OnSaleYear)
+	{
+		TSet<int32> Now;
+		TArray<FString> New;
+		for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
+		{
+			const wb::VehicleType& Vt = Content->vehicles[i];
+			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year)) { continue; }
+			Now.Add(i);
+			if (WS->OnSaleYear >= 0 && !WS->OnSaleEngines.Contains(i))
+			{
+				static const TCHAR* Needs[] = { TEXT(""), TEXT(", on wired track"), TEXT(", on high-speed track"), TEXT(", on a guideway") };
+				New.Add(FString::Printf(TEXT("%s (%d %s%s)"), *Str(Vt.name), FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()), *M.SpeedUnit, Vt.needs < 4 ? Needs[Vt.needs] : TEXT("")));
+			}
+		}
+		if (New.Num() > 0)
+		{
+			M.RealNews.Kicker = FString::Printf(TEXT("New on sale \u00B7 %d"), S.year);
+			M.RealNews.Headline = (New.Num() == 1 ? TEXT("Now on sale: ") : TEXT("Now on sale: ")) + FString::Join(New, TEXT(", "));
+			M.RealNews.Picture = FString();
+			Ui->ShowNews();
+		}
+		WS->OnSaleEngines = MoveTemp(Now);
+		WS->OnSaleYear = S.year;
 	}
 
 	// ---- a line asked for a moment ago has arrived: give it its train design, buy its train, ask for its stops ----

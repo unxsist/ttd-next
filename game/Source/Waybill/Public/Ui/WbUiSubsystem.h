@@ -6,6 +6,7 @@
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "Ui/WbUi.h"
 #include "WbUiSubsystem.generated.h"
 
 class FWbUi;
@@ -58,6 +59,8 @@ public:
 	void SetTool(const FString& Tool, int32 Option = 0);
 	/** While a tool is being dragged: how much it is building and what it costs, for the strip above the bar (0 pieces: at rest). */
 	void SetToolReadout(int32 Pieces, int64 Cost);
+	/** The decades: the big curve the drag in hand makes (Plan::curves, docs/core/api.md 8.1): radius in metres and the speed it allows in km/h; 0, 0: none. */
+	void SetToolCurve(int32 RadiusM, int32 SpeedKmh);
 	/** True while the pointer is over a pane of the interface or the interface holds the mouse: the tools must not act on that press. */
 	bool IsPointerOverUi() const;
 	/**
@@ -171,6 +174,7 @@ private:
 	FWbUiSimHost* Sim = nullptr;
 	// the menus
 	FString TravelOptions;
+	FWbUiAction PendingNewGame;   // a new game waiting for its county to be made in its year
 	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
 	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
 	double DriftT = 0.0;

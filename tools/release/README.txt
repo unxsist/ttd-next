@@ -18,10 +18,10 @@ HOW TO RUN
   Windows may refuse the file outright; there is no way round that from our side yet.
 
 WHAT YOU NEED
-  Windows 10 or 11, 64-bit, DirectX 12, 32 GB of memory and a recent dedicated graphics
-  card with at least 12 GB of video memory, 16 GB for the 4 km county (it uses about 21 GB
-  of memory and up to 12 GB of video memory there; the smaller maps about half). Built and
-  measured on a Radeon RX 9070 XT with 16 GB.
+  Windows 10 or 11, 64-bit, DirectX 12 and a recent dedicated graphics card with at least
+  12 GB of video memory (the 4 km county uses up to about 10 GB). Built and played on a PC
+  with 32 GB of memory and a Radeon RX 9070 XT with 16 GB; a PC with 16 GB of memory has
+  not been tried yet. The smaller maps need about half as much.
 
 A FIRST LINE
   1. Press 2 (Station) and drag a platform beside Madderbridge, the market town.

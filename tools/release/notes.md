@@ -15,7 +15,7 @@
 1. Download `{{ZIP}}` ({{SIZE}}) and unzip the whole folder.
 2. Double-click `Waybill.exe`; choose **New game** on the main menu.
 
-**You need** Windows 10 or 11 (64-bit), DirectX 12, **32 GB of memory** and a graphics card with at least **12 GB of video memory** (16 GB for the 4 km county): the game uses about 21 GB of memory and up to 12 GB of video memory there. The smaller maps need about half.
+**You need** Windows 10 or 11 (64-bit), DirectX 12 and a graphics card with at least 12 GB of video memory. Memory: built and played on a 32 GB PC, where the 4 km county takes up to about 10 GB of video memory; a 16 GB PC has not been tried yet, and the smaller maps need about half as much. Bringing the 4 km county within 16 GB is the next piece of work.
 
 The build is not signed, so Windows may show "Windows protected your PC": click **More info**, then **Run anyway**.
 

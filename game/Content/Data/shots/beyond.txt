@@ -31,7 +31,7 @@ shot valley dur=14 look=1350,985>1215,1010 dist=1150>1110 bearing=45>47 pitch=33
 segment station 1905>2050 dissolve=2.0,2.5
 shot station dur=13 look=1204,836 dist=440>400 bearing=74>86 pitch=29 fov=15 blur=1.6
 1905: clock=300
-2050: mt=-36
+2050: mt=-41
 
 segment speed 2050
 shot speed dur=8 cam=1470,390,6g track=m.1 lift=2 lag=3 fov=30 blur=0.6

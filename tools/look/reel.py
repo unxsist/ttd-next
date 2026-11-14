@@ -85,7 +85,7 @@ def assemble(path, take, capture, out_ps1, fps=60, res="2560x1440"):
     segs = parse(path)
     w, h = res.split("x")
     inputs, graph, total = [], [], 0.0
-    norm = f"fps={fps},scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1"
+    norm = f"fps={fps},scale={w}:{h}:flags=lanczos,format=yuv420p,setsar=1,settb=AVTB"
     seg_streams = []
     for i, seg in enumerate(segs):
         idx = []
@@ -111,7 +111,10 @@ def assemble(path, take, capture, out_ps1, fps=60, res="2560x1440"):
             cur_len += d
         else:
             x = float(join)
-            graph.append(f"[{cur}][{name}]xfade=transition=fade:duration={x:.4f}:offset={cur_len - x:.4f}[{outn}]")
+            # xfade wants both inputs on one time base; concat's output has its own.
+            graph.append(f"[{cur}]settb=AVTB,fps={fps}[{outn}a]")
+            graph.append(f"[{name}]settb=AVTB,fps={fps}[{outn}b]")
+            graph.append(f"[{outn}a][{outn}b]xfade=transition=fade:duration={x:.4f}:offset={cur_len - x:.4f}[{outn}]")
             cur_len += d - x
         cur = outn
     total = cur_len
@@ -124,7 +127,7 @@ def assemble(path, take, capture, out_ps1, fps=60, res="2560x1440"):
         "$ErrorActionPreference='Continue'",
         f"New-Item -ItemType Directory -Force '{folder}' | Out-Null",
         "& ffmpeg -y -loglevel error " + " ".join(f"-i '{p}'" for p in inputs)
-        + f" -filter_complex_script '{folder}/reel_filter.txt' -map '[v]' -c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 15 -qp_p 17 -qp_b 19"
+        + f" -/filter_complex '{folder}/reel_filter.txt' -map '[v]' -c:v h264_amf -usage transcoding -quality quality -rc cqp -qp_i 15 -qp_p 17 -qp_b 19"
         + f" -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an '{folder}/reel.mp4'",
         f"Get-Item '{folder}/reel.mp4' | ForEach-Object {{ $_.Name + '  ' + [int]($_.Length / 1MB) + ' MB  ' + (& ffprobe -v error -show_entries format=duration -of csv=p=0 $_.FullName) + ' s' }}",
     ]

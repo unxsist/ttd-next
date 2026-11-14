@@ -40,7 +40,8 @@ t0=$(date +%s)
 remote_take="$UE_CAPTURE_DIR/$take"
 ue_ps "New-Item -ItemType Directory -Force '$remote_take/shots' | Out-Null; exit 0" >/dev/null
 failed=""
-while read -r id year dur; do
+# The list is read on its own descriptor: ssh and the game runs inside the loop would swallow stdin.
+while read -r id year dur <&3; do
   [[ -z "$id" ]] && continue
   seg="${id#*_}"; seg="${seg%_*}"
   label="$take-$id"; remote="$UE_CAPTURE_DIR/$label"; f="$work/$id.txt"
@@ -76,7 +77,7 @@ while read -r id year dur; do
   step=$(awk -v d="$dur" 'BEGIN { printf "%.4f", d / 8 }')
   ue_ps "& ffmpeg -y -loglevel error -i '$remote/capture.mp4' -vf \"fps=1/$step,scale=640:360:flags=lanczos,tile=4x2\" -frames:v 1 -q:v 4 '$remote_take/shots/$id.jpg'; exit 0" >/dev/null
   scp -q "buildpc:$remote_take/shots/$id.jpg" "game/Saved/cycles/$take/shots/" 2>/dev/null || true
-done < "$work/clips.txt"
+done 3< "$work/clips.txt"
 [[ -n "$failed" ]] && { echo "not joined: these clips failed:$failed. Run again (finished clips are kept)."; exit 1; }
 python3 tools/look/reel.py assemble "$reel" "$take" "$UE_CAPTURE_DIR" "$work/assemble.ps1" --fps "$fps" --res "$res"
 scp -q "$work/reel_filter.txt" "buildpc:$remote_take/reel_filter.txt"

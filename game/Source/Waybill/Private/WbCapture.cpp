@@ -1,5 +1,6 @@
 #include "WbCapture.h"
 #include "EngineUtils.h"
+#include "WbBuild.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbFuture.h"
@@ -13,6 +14,8 @@
 #include "DynamicRHI.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/Runnable.h"
 #include "HAL/RunnableThread.h"
@@ -315,6 +318,20 @@ void AWbCapture::Tick(float DeltaTime)
 	if (bFinished)
 	{
 		return;
+	}
+	// A film without the interface carries no heads-up drawing. The build tools' HUD draws a scripted pointer's
+	// ring in every benchmark run whose viewport reports a pointer (AWbBuildHud::DrawHUD): it stood at one spot
+	// of the screen through a whole shot. A recording whose tools follow a script keeps it (it shows the hand).
+	if (bHaveDirector && FParse::Param(FCommandLine::Get(), TEXT("wbnoui")))
+	{
+		const AWbBuild* Build = AWbBuild::Get(this);
+		if (!Build || !Build->IsScripted())
+		{
+			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (APlayerController* PC = It->Get()) { if (AHUD* Hud = PC->GetHUD()) { Hud->bShowHUD = false; } }
+			}
+		}
 	}
 	AWbCameraPawn* Cam = AWbCameraPawn::Get(this);
 	auto Place = [&](double At, bool bCut)

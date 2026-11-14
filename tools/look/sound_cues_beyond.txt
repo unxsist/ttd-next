@@ -5,7 +5,7 @@
 # (bridge_rumble_01), low-passed so the wheels and joints are gone, and kept low.
 
 # ---- under everything: an evening in the country
-birdsong_01.flac   from 20   for 78   at open              gain 2    in 1.5  out 6
+birdsong_01.flac   from 20   for 80   at open              gain 2    in 1.5  out 6
 river_02.flac      from 5    for 24   at bridge-1          gain -11  in 2    out 4
 # ---- 1905: the express far off in the valley; it leaves Madderbridge; the clock strikes as the years turn
 loco_run_01.wav    from 50   for 9    at open              gain -14  in 2    out 2   lowpass 2500
@@ -14,8 +14,8 @@ church_bells_02.flac from 0  for 13   at town+3.5          gain -12  in 0.05 out
 # ---- the bridge: the stream, and in 2050 the maglev's sweep behind the old arch
 bridge_rumble_01.ogg from 14 for 10   at bridge+4.5        gain -14  in 2.5  out 3   lowpass 900
 # ---- the valley: 1905's exhaust across the water, 2050's sweep
-loco_run_01.wav    from 62   for 7    at valley            gain -12  in 1    out 2.5 lowpass 3000
-bridge_rumble_01.ogg from 16 for 8    at valley+5          gain -13  in 2    out 3   lowpass 900
+loco_run_01.wav    from 62   for 8.5  at valley            gain -12  in 1    out 3   lowpass 3000
+bridge_rumble_01.ogg from 16 for 7    at valley+7          gain -13  in 2    out 2.5   lowpass 900
 # ---- 2050: the maglev runs in and stops
 bridge_rumble_01.ogg from 30 for 14   at station+1         gain -10  in 2    out 4   lowpass 1100
 # ---- at speed

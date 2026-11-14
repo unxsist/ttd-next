@@ -36,18 +36,6 @@ struct AWbBuild::FPlanData
 	bool bRemove = false;
 };
 
-// rail (the decades): the strip's curve readout (UWbUiSubsystem::SetToolCurve). A bend too tight for its curve also
-// hands over the radius it needs (NeededM, 0 when it fits: "curve 260 m, too tight (400 m needed)") once the interface
-// takes a third argument; until then the radius and speed alone. When it does, call it directly again.
-namespace WbBuildUi
-{
-	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh, int32 NeededM)
-	{
-		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }) { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }
-		else { Ui->SetToolCurve(RadiusM, SpeedKmh); }
-	}
-}
-
 namespace
 {
 	const FLinearColor ColBuild(0.62f, 0.86f, 1.0f, 0.95f);
@@ -540,7 +528,7 @@ void AWbBuild::Tick(float DeltaTime)
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
 			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
-			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0, State.bHasPlan ? State.CurveNeededM : 0);   // the strip's curve readout
+			Ui->SetToolCurve(State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0, State.bHasPlan ? State.CurveNeededM : 0);   // the strip's curve readout
 		}
 		else
 		{

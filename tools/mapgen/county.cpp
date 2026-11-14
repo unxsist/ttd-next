@@ -30,12 +30,12 @@ using namespace wb;
 namespace {
 
 constexpr i64 kT = 8000;    // a tile, mm
-int N = 256;                // tiles per side: 256 (the quick county, 2 km) or 512 (the decades county, 4 km)
+int N = 256;                // tiles per side: 256 (the quick county, 2 km), 512 (the decades county, 4 km) or 1024 (8 km)
 int C = N + 1;              // corners per side
 i64 kSpan = N * kT;
 int S = 1;                  // N / 256: what the county's layout scales by
 void set_size(int n) {
-    N = n >= 512 ? 512 : 256;
+    N = n >= 1024 ? 1024 : (n >= 512 ? 512 : 256);
     C = N + 1;
     kSpan = N * kT;
     S = N / 256;
@@ -1701,7 +1701,7 @@ struct Build {
         for (std::size_t a = 0; a < from.size(); ++a)
             for (std::size_t b = 0; b < to.size(); ++b) {
                 const int d = manh(from[a], to[b]);
-                if (d < 60 || d > 140) continue;
+                if (S <= 2 ? (d < 60 || d > 140) : (d < 30 * S || d > 140 * S)) continue; // (the 8 km county: 120 to 560)
                 bool apart = true; // two station grounds and two yards do not overlap
                 for (int y = from[a].st.y0 - 1; y <= from[a].st.y1 + 1; ++y)
                     for (int x = from[a].st.x0 - 1; x <= from[a].st.x1 + 1; ++x)
@@ -3693,7 +3693,9 @@ struct Build {
         if (works.size() != 4) g.fail("the industries are not all there");
         if (static_cast<int>(g.w.industries.live_count()) != (g.year >= 1990 ? 3 : 4)) g.fail("the core has not the industries asked for");
         if (works.size() == 4) {
-            if (manh(works[0], works[1]) < 60 || manh(works[0], works[1]) > 140 || manh(works[2], works[3]) < 60 || manh(works[2], works[3]) > 140) g.fail("an industry chain is not 60 to 140 tiles long");
+            const int lo = S <= 2 ? 60 : 30 * S; // (the 8 km county: 120 to 560)
+            const int hi = S <= 2 ? 140 : 140 * S;
+            if (manh(works[0], works[1]) < lo || manh(works[0], works[1]) > hi || manh(works[2], works[3]) < lo || manh(works[2], works[3]) > hi) g.fail("an industry chain is not as long as its county asks");
             if (flour_points(strips[0]) < 100) g.fail("the market town does not take flour at its station ground");
             for (const Works& wk : works)
                 for (int y = wk.y; y < wk.y + wk.h && !guide_t.empty() && wk.open; ++y)

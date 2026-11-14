@@ -21,3 +21,11 @@ add_test(NAME county_2050_matches_its_seed
 #   build/core/mapgen/county --seed 5 --size 512 --out content/maps/marlvale_512.wbmap
 add_test(NAME county_512_matches_its_seed
   COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_512.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# An 8 km county (1,024 tiles) can be made and loads in the core. Its layout is still the 4 km
+# county's stretched; it is not shipped yet.
+add_test(NAME county_1024_is_made
+  COMMAND county --seed 5 --size 1024 --quiet --out ${CMAKE_BINARY_DIR}/marlvale_1024.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+add_test(NAME county_1024_loads
+  COMMAND wb_headless hash ${CMAKE_BINARY_DIR}/marlvale_1024.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+set_tests_properties(county_1024_is_made PROPERTIES FIXTURES_SETUP county_1024)
+set_tests_properties(county_1024_loads PROPERTIES FIXTURES_REQUIRED county_1024)

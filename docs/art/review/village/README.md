@@ -1,5 +1,41 @@
 # Village: review
 
+## The 2050 market town, 2026-11-14
+
+![The five 2050 buildings in the street beside the 1905 houses: game camera above, the corner near below](2050_sheet.jpg)
+
+All five buildings, as exported, in one street with the 1905 houses: real grass from the flora area's review ground,
+cobbles and flagged pavements, a low evening sun (22 degrees, from the west-north-west), the shared weathering preview at
+each asset's suggested age, neutral colour. From left to right: the market hall, cottage C, the infill house, cottage A,
+the terrace of three, the timber house, the side street, the corner building with the cafe, the apartment block,
+cottage B; behind them the church, the villa and the 1905 terrace. Rendered by `art/blender/village/town.py`.
+
+| Id | Tiles | Height | People |
+|---|---|---|---|
+| `building_2050_apartments_a` | 2 x 2 | 18.0 m | 22 |
+| `building_2050_corner_a` | 2 x 1 | 14.3 m | 12 |
+| `building_2050_terrace_a` | 2 x 1 | 11.8 m | 9 |
+| `building_2050_market_a` | 2 x 2 | 9.3 m | 0 (a workplace) |
+| `building_2050_infill_a` | 1 x 1 | 10.0 m | 4 |
+
+**What the importer must know.** The sidecars carry `era: 2050`, `population`, `height_m` and `footprint_m`, and the
+notes open with "People living here". New slots: `m_timber_clad` and `m_timber_new` (timber class), `m_stone_concrete`
+(ashlar class: rain streaks, algae), `m_sedum`, `m_solar`, `m_paving_gravel`, `m_sign_cafe`, `m_sign_shop`, `m_alu`,
+`m_zinc`, and `emit_room`, the ceiling of a lit room behind the glass, which is meant to glow at dusk. The plants on them
+are the flora area's real plants, joined into the mesh on their own `foliage_` slots. The terrace is 15.07 m wide on
+purpose: its end walls are party walls on the tile edge.
+
+**Verdict.** From the game camera they read as one town, grown rather than replaced. The boards read as boards. The
+windows now have rooms behind them, and some are lit. The roofs carry the life: solar, sedum, terraces, parasols,
+washing. Not good enough yet:
+- The weathering preview puts heavy, even rain streaks over the whole buff brick of the corner building, and blotches
+  the awnings into patches that look like camouflage close up.
+- The pale blinds read as flat white panels in some windows.
+- There are no people, no moving washing and no turning parasols: nothing moves.
+- The sedum mat is one texture, with no edges or bare patches.
+- The terrace roof gardens and the balconies are made of small parts that only resolve in the near view.
+- Nothing has been seen in the engine or in motion.
+
 ## Second pass, 2026-11-13: photographic textures, weathering classes, a history per house
 
 The first pass was built for the model-railway look that has since been rejected. This pass

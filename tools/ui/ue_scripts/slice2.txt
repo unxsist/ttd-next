@@ -9,7 +9,12 @@ expect startscreen on
 xkey N
 wait 60
 expect screen newgame
+# the default card is the 4 km decades county since the decades; this script's railway is laid out for Marlvale
+xmouse ui:card_marlvale
+xclick
+wait 10
 xkey Enter
+waitfor ingame
 # ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
 wait 30
 wait 300

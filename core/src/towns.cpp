@@ -159,7 +159,7 @@ u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
         if (s.active) any = min_of(any, d);
     }
     u8 c = 2;
-    if (good <= 6) c = t.population > 50000 ? 6 : 5;
+    if (good <= 10) c = t.population > 30000 ? 6 : 5; // (a city's high-rise by its station)
     else if (good <= 12) c = 5;
     else if (any <= 25) c = 4;
     else if (t.population > 10000) c = 3;
@@ -492,11 +492,11 @@ struct Fit {
 };
 
 // A building of type `ot` with its front on the road beyond edge `e` of tile (ax, ay), shifted
-// `o` tiles along the front. Tiles must be free land, or buildings it may replace (whole).
-bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay, int e, int o, bool renew, Fit& f) {
+// `o` tiles along the front (or turned a quarter, its end to the road). Tiles must be free land, or buildings it may replace (whole).
+bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay, int e, int o, bool renew, Fit& f, bool turned = false) {
     const Map& m = w.map;
-    const i32 W = ot.fp_w;
-    const i32 D = ot.fp_h;
+    const i32 W = turned ? ot.fp_h : ot.fp_w; // turned: its long side runs back from the street (an estate's block)
+    const i32 D = turned ? ot.fp_w : ot.fp_h;
     if (o >= W) return false;
     switch (e) {
     case kEdgeS: f.x0 = ax - o; f.x1 = f.x0 + W - 1; f.y0 = ay; f.y1 = ay + D - 1; break;
@@ -544,6 +544,13 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
         }
     return true;
 }
+
+// The modern blocks (class 3 and up, from 1950); of them the estates' blocks (1950 to 1989) and the
+// towers (class 5 and up) are set pieces with lawn between them, never rows.
+bool modern_block(const ObjectType& ot) { return ot.height_class >= 3 && ot.year_from >= 1950; }
+bool set_piece(const ObjectType& ot) { return modern_block(ot) && (ot.year_from < 1990 || ot.height_class >= 5); }
+// The post-war estates' long blocks (slabs, maisonettes): renewed by clearance from the 1990s on.
+bool estate_block(const ObjectType& ot) { return modern_block(ot) && ot.year_from < 1990 && ot.fp_w != ot.fp_h && ot.fp_w * ot.fp_h >= 8 && ot.per_people == 0; }
 
 bool suits_spot(const ObjectType& ot, u8 spot) {
     if (spot >= kSpotStreet || spot == kPlotPark) return false;
@@ -853,6 +860,7 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
     // the town's size bracket, whether it is under pressure, and the stations near it.
     u64 sig = static_cast<u64>(t.population < 2000 ? 0 : (t.population < 5000 ? 1 : (t.population <= 10000 ? 2 : (t.population <= 50000 ? 3 : 4))));
     sig = sig * 2 + (under_pressure(t) ? 1u : 0u);
+    sig = sig * 2 + (w.cal.year >= 1990 ? 1u : 0u); // (from 1990 the estates come down)
     for (const StopPoint& p : l.stops) sig = sig * 1000003u + static_cast<u64>(hash3(static_cast<u32>(p.x), static_cast<u32>(p.y), (p.good ? 2u : 0u) + (p.active ? 1u : 0u)));
     const int slot = step == Step::Densify ? 0 : (step == Step::Renew ? 1 : 2);
     if (l.renewal_sig[slot] == sig) return l.renewal[slot];
@@ -872,7 +880,10 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     if (maxc < hi.cls + (under_pressure(t) ? 1 : 2)) continue;
                     key = -100 * (maxc - hi.cls) + d;
                 } else if (step == Step::Renew) {
-                    if (!hi.outdated || hi.age < 50) continue;
+                    // An outdated building of 50; or, from 1990, a post-war estate block of 35.
+                    const MapObject* ob = m.objects.get(hi.object);
+                    const bool estate = ob != nullptr && estate_block(w.content->objects[ob->type]) && w.cal.year >= 1990 && hi.age >= 35;
+                    if (!estate && (!hi.outdated || hi.age < 50)) continue;
                     key = -hi.age * 4 + d;
                 } else {
                     if (hi.cls > maxc) key = -1000 * (hi.cls - maxc) - d;
@@ -920,6 +931,42 @@ bool town_step(World& w, u32 slot, Step step) {
     const u32 tries = min_of<u32>(256, static_cast<u32>(anchors.size()));
     bool counted = false;
     std::map<u32, u32> limited; // the types with a per-town limit: how many it has
+    // Variety and room for the tall buildings: an estate's block or a tower keeps a tile of lawn
+    // from any other of them (no rows); no building of class 3 and up touches one of its own model;
+    // and no model is more than four in ten of the tall buildings round it (25 by 25 tiles).
+    const auto type_at = [&](u32 h) -> i32 {
+        const MapObject* ob = w.map.objects.get(l.info[h].object);
+        return ob != nullptr ? static_cast<i32>(ob->type) : -1;
+    };
+    const auto varied = [&](const ObjectType& ot, u16 ti, const Fit& f, const Anchor& at) {
+        for (i32 y = f.y0 - 1; y <= f.y1 + 1; ++y)
+            for (i32 x = f.x0 - 1; x <= f.x1 + 1; ++x) {
+                if (!l.in(x, y) || (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1)) continue;
+                const std::size_t i = l.at(x, y);
+                if (l.spot[i] == kSpotSite) { // a building going up: what it will be
+                    if (set_piece(ot)) return false;
+                    for (const Site& st : t.sites)
+                        if (x >= st.x0 && x <= st.x1 && y >= st.y0 && y <= st.y1 && st.type == ti) return false;
+                }
+                if (l.house[i] == 0) continue;
+                const u32 h = l.house[i] - 1;
+                if (std::find(f.olds.begin(), f.olds.end(), h) != f.olds.end()) continue;
+                const i32 tp = type_at(h);
+                if (tp < 0) continue;
+                if (tp == static_cast<i32>(ti)) return false;
+                if (set_piece(ot) && set_piece(c.objects[static_cast<std::size_t>(tp)])) return false;
+            }
+        u32 same = 0;
+        u32 all = 0;
+        for (const HouseInfo& hi : l.info) {
+            if (!hi.alive || hi.cls < 3 || abs_of(hi.x0 - at.x) > 12 || abs_of(hi.y0 - at.y) > 12) continue;
+            const MapObject* ob = w.map.objects.get(hi.object);
+            if (ob == nullptr) continue;
+            ++all;
+            same += ob->type == ti ? 1u : 0u;
+        }
+        return same < 4 || same * 10 <= all * 4;
+    };
     for (u32 n = 0; n < tries; ++n) {
         const Anchor& a = anchors[(first + n) % anchors.size()];
         const u8 spot = spot_of(l, a.x, a.y);
@@ -967,10 +1014,17 @@ bool town_step(World& w, u32 slot, Step step) {
             for (std::size_t k = 0; k < types.size(); ++k) {
                 const u16 ti = types[(tk + k) % types.size()];
                 const ObjectType& ot = c.objects[ti];
-                for (int o = 0; o < ot.fp_w; ++o) {
-                    const int off = static_cast<int>((tk / 7 + static_cast<u32>(o)) % ot.fp_w);
+                const bool may_turn = modern_block(ot) && ot.fp_w != ot.fp_h;
+                for (int o = 0; o < 2 * ot.fp_w; ++o) {
+                    // Along the street, or (an estate's oblong block) turned, its end to the street:
+                    // the estates are staggered and turned, not rows.
+                    const bool turned = may_turn && ((o + static_cast<int>(tk >> 3)) & 1) != 0;
+                    if (!may_turn && o >= ot.fp_w) break;
+                    const int width = turned ? ot.fp_h : ot.fp_w;
+                    const int off = static_cast<int>((tk / 7 + static_cast<u32>(o / (may_turn ? 2 : 1))) % static_cast<u32>(width));
                     Fit f;
-                    if (!try_fit(w, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f)) continue;
+                    if (!try_fit(w, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f, turned)) continue;
+                    if (ot.height_class >= 3 && !varied(ot, ti, f, a)) continue;
                     const i32 people = ot.population;
                     if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4) && ot.per_people == 0) continue; // (an amenity: its limit decides)
                     if (ot.per_people != 0 && f.old_people > 4 * ot.fp_w * ot.fp_h) continue; // an amenity takes only thinly built land
@@ -978,9 +1032,27 @@ bool town_step(World& w, u32 slot, Step step) {
                     if (step == Step::Decline && people >= f.old_people) continue;
                     if (step != Step::Grow && f.olds.empty()) continue;
                     if (step == Step::Grow && a.key >= 0) w.towns.at(slot).grow_from = static_cast<u16>(max_of<i32>(0, a.key - 2));
-                    start_site(w, slot, f, ti, static_cast<u8>(a.e));
+                    start_site(w, slot, f, ti, static_cast<u8>((a.e + (turned ? 1 : 0)) & 3));
                     return true;
                 }
+            }
+        }
+        // A post-war estate block of 35 years from 1990 on: cleared (now and then) when nothing
+        // replaces it whole; the land is built again by the era's growth.
+        if (step == Step::Renew && l.house[l.at(a.x, a.y)] != 0) {
+            const u32 h = l.house[l.at(a.x, a.y)] - 1;
+            const HouseInfo& hi = l.info[h];
+            const MapObject* ob = w.map.objects.get(hi.object);
+            if (ob != nullptr && estate_block(c.objects[ob->type]) && w.cal.year >= 1990 && hi.age >= 35 && hash3(static_cast<u32>(w.seed), hi.object, static_cast<u32>(w.cal.year)) % 16 == 0) {
+                Fit f;
+                f.x0 = hi.x0;
+                f.y0 = hi.y0;
+                f.x1 = hi.x1;
+                f.y1 = hi.y1;
+                f.olds.push_back(h);
+                f.objects.push_back(hi.object);
+                start_site(w, slot, f, kSiteNoType, 0);
+                return true;
             }
         }
         if (step == Step::Decline) {

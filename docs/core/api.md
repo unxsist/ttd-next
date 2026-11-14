@@ -1350,8 +1350,8 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   population it has reached, and paves its roads.
 - **What it builds**: the content's buildings with a `class` (height class H1 to H6), `plot` and
   `years` (`content/objects.wbreg`; the bible's ids, drawn as stand-ins until the art exists). The
-  tallest class a tile may build is the bible's 6.2 table: within 6 tiles of a good station (its
-  passengers rated 60 % or more) H5, H6 in towns above 50,000; within 12, H5; within 25 of any
+  tallest class a tile may build is the bible's 6.2 table: within 10 tiles of a good station (its
+  passengers rated 60 % or more) H5, H6 in towns above 30,000; within 12, H5; within 25 of any
   served station, H4; in a town above 10,000, H3; else H2. Towns under 2,000 stop at H3, under 5,000
   at H4, and the edge of town at H2. Shops and offices (`plot centre`) stand in the centre and the
   station quarter; `plot station_quarter` only there.
@@ -1378,6 +1378,26 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   `old_cores_are_built_not_paved` checks it in 1905 and 1965. The rows give later eras plots four
   tiles deep to renew on: by 2050 the 4 km county's market town has 49 slabs, 104 maisonette
   blocks and 31 courts.
+- **Estates and variety** (`towns.cpp`, the choice of a building):
+  - The post-war estates' blocks (class 3 and up, 1950 to 1989) and the towers (class 5 and up)
+    are set pieces: each keeps at least a tile of lawn from any other, never a row. An oblong one
+    (a slab, a maisonette block) may stand turned a quarter, its end to the street, so the
+    estates are staggered and turned. Point blocks and walk-ups mix in among them.
+  - No building of class 3 and up touches one of its own model (going up or standing), and no
+    model is more than four in ten of the tall buildings within 12 tiles. Variants of an era and a
+    footprint take turns (`flats_1960_slab_a` and `_b`, `tower_1965_point_a` and `_b`,
+    `tower_2005_a` and `_b`); where a rule refuses, the town builds another type or a lower class.
+  - Test `late_eras_renew_the_town` checks that in 1975 and 2050 no estate block or tower touches
+    another and no model touches itself.
+- **Renewal through the late eras.** From 1990, a post-war estate's oblong block of 35 years may
+  come down (a clearance site, now and then: one chance in sixteen a year) when nothing replaces
+  it whole; the land is built again by the era's growth. Point blocks stay until their 50 years.
+  An outdated building of 50 is renewed as before.
+  - Madderbridge's buildings in 2050 by their type's era, with the share of the people they house
+    (4 km county): to 1917 2 %, 1918-49 2 %, 1950-89 7 % (it was 20 %), 1990-2029 59 %, 2030-50
+    30 % (it was 17 %).
+  - Most common: the 1990s and 2000s flats, then the 2035 flats. Some 1960s slabs and maisonette
+    blocks still stand among 2040 courts, 2035 mid-rises and 2045 timber towers.
 - **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
   engine to draw instead of the land's own ground (no pasture inside a town):
   - `kYardLawn` (estate green, a front lawn, the churchyard);
@@ -1459,9 +1479,9 @@ it as the bible's 6.2 table has them, and the player's first station there finds
 Sites still going up at the end are finished; the tick count and the pace are what they were; the
 calendar stands at `to_year`. Deterministic.
 
-Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge 8,270 people in
-1965 (5 point blocks, H5), 18,642 in 1995 (6), 46,616 in 2050 (8); the tallest class is H5: H6 needs
-a town above 50,000, which the default curve does not reach (a well-served player's city does).
+Measured on the 4 km county (`content/maps/marlvale_512.wbmap`, 1905): Madderbridge about 8,300
+people in 1965, 18,400 in 1995 and 44,600 in 2050, with H6 by its station from about 2025 (H6
+needs a town above 30,000).
 1905 to 2050 takes 2.6 s.
 
 The county generator writes the 1905 county with its plans, calls `advance_towns` for a later

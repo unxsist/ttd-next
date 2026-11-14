@@ -722,7 +722,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
     const Edge ey = dy >= 0 ? kEdgeN : kEdgeS;
     if (abs_of(dx) >= abs_of(dy)) fwds = {ex, ey};
     else fwds = {ey, ex};
-    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 30 : 14); // a guideway's station may stand further out
+    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 45 : 14); // a guideway's station may stand further out (a city's edge)
     std::vector<u8> tall;
     if (rail == kRailMaglev) tall = tall_for_guideway(m, *w.content);
     for (std::size_t fi = 0; fi < fwds.size(); ++fi) {

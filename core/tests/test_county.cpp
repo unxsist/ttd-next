@@ -574,3 +574,115 @@ WB_TEST(old_cores_are_built_not_paved) {
     }
     WB_EXPECT(core_roads(w, big, 12).share <= 0.20); // the market town's terraces
 }
+
+namespace {
+// A town's buildings by the era their type belongs to (its first year built): count and people.
+struct EraMix {
+    u32 n[5] = {};
+    u32 people[5] = {};
+    std::vector<std::pair<std::string, u32>> top; // the most common models
+};
+EraMix era_mix(const World& w, u32 town) {
+    EraMix e;
+    std::vector<std::pair<std::string, u32>> by;
+    for (const House& h : w.towns.at(town).houses) {
+        const MapObject* o = w.map.objects.get(h.object);
+        if (o == nullptr) continue;
+        const ObjectType& ot = w.content->objects[o->type];
+        const i32 y = ot.year_from != 0 ? ot.year_from : 1850;
+        const int k = y < 1918 ? 0 : (y < 1950 ? 1 : (y < 1990 ? 2 : (y < 2030 ? 3 : 4)));
+        ++e.n[k];
+        e.people[k] += ot.population;
+        bool seen = false;
+        for (auto& b : by)
+            if (b.first == ot.id) {
+                ++b.second;
+                seen = true;
+            }
+        if (!seen) by.push_back({ot.id, 1});
+    }
+    std::sort(by.begin(), by.end(), [](const auto& a, const auto& b) { return a.second != b.second ? a.second > b.second : a.first < b.first; });
+    e.top.assign(by.begin(), by.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(8, by.size())));
+    return e;
+}
+void print_mix(const char* label, const EraMix& e) {
+    const char* names[5] = {"to 1917", "1918-49", "1950-89", "1990-2029", "2030-50"};
+    u32 tn = 0, tp = 0;
+    for (int k = 0; k < 5; ++k) {
+        tn += e.n[k];
+        tp += e.people[k];
+    }
+    std::printf("  %s: %u buildings, %u people\n", label, tn, tp);
+    for (int k = 0; k < 5; ++k)
+        std::printf("    %-10s %5u buildings (%4.1f %%), %6u people (%4.1f %%)\n", names[k], e.n[k], 100.0 * e.n[k] / std::max(1u, tn), e.people[k], 100.0 * e.people[k] / std::max(1u, tp));
+    std::printf("    most common:");
+    for (const auto& t : e.top) std::printf(" %s %u,", t.first.c_str(), t.second);
+    std::printf("\n");
+}
+} // namespace
+
+// The modern town (docs/core/api.md 17.5): estates as set pieces, not walls; no model next to
+// itself; the late eras renew the town, so the newest layer shows by 2050.
+WB_TEST(late_eras_renew_the_town) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    u32 big = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(big).population) big = t;
+    // Touching pairs among the big town's buildings of class 3 and up: estate blocks or towers
+    // side by side, and a model beside itself.
+    const auto touching = [&](u32& rows, u32& twins) {
+        struct B {
+            i32 x0, y0, x1, y1;
+            u16 type;
+        };
+        std::vector<B> bs;
+        for (const House& h : w.towns.at(big).houses) {
+            const MapObject* o = w.map.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = content->objects[o->type];
+            if (ot.height_class < 3 || ot.fp_w == 0) continue;
+            const i32 fw = (o->rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+            const i32 fh = (o->rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+            const i32 x0 = (o->x_mm - fw * kHalfTileMm) / kTileMm;
+            const i32 y0 = (o->y_mm - fh * kHalfTileMm) / kTileMm;
+            bs.push_back(B{x0, y0, x0 + fw - 1, y0 + fh - 1, o->type});
+        }
+        const auto set_piece = [&](u16 t) { const ObjectType& ot = content->objects[t]; return ot.year_from >= 1950 && (ot.year_from < 1990 || ot.height_class >= 5); };
+        rows = twins = 0;
+        for (std::size_t a = 0; a < bs.size(); ++a)
+            for (std::size_t b = a + 1; b < bs.size(); ++b) {
+                const bool touch = bs[a].x0 <= bs[b].x1 + 1 && bs[b].x0 <= bs[a].x1 + 1 && bs[a].y0 <= bs[b].y1 + 1 && bs[b].y0 <= bs[a].y1 + 1;
+                if (!touch) continue;
+                if (set_piece(bs[a].type) && set_piece(bs[b].type)) ++rows;
+                if (bs[a].type == bs[b].type) ++twins;
+            }
+    };
+    u32 rows = 0;
+    u32 twins = 0;
+    advance_towns(w, 1975);
+    touching(rows, twins);
+    std::printf("  1975: estate blocks or towers side by side %u, a model beside itself %u\n", rows, twins);
+    WB_EXPECT_EQ(rows, 0);
+    WB_EXPECT_EQ(twins, 0);
+    advance_towns(w, 2050);
+    touching(rows, twins);
+    const EraMix mix = era_mix(w, big);
+    print_mix("Madderbridge 2050", mix);
+    std::printf("  2050: estate blocks or towers side by side %u, a model beside itself %u\n", rows, twins);
+    WB_EXPECT_EQ(rows, 0);
+    WB_EXPECT_EQ(twins, 0);
+    u32 people = 0;
+    for (const u32 p : mix.people) people += p;
+    WB_EXPECT(w.towns.at(big).population >= 38000);
+    WB_EXPECT(mix.people[4] * 5 >= people);  // the Quiet's buildings: a fifth of the people at least
+    WB_EXPECT(mix.people[2] * 2 <= people);  // the post-war estates are no longer half the town
+    WB_EXPECT(mix.people[2] > 0);            // ... but some stand
+}

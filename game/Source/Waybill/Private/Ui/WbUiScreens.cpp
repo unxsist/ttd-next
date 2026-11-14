@@ -966,21 +966,21 @@ void FWbUi::DrawNewGame()
 		// ---- when it begins: any year, the eras' first years as presets, and what that era gives ----
 		HLine(Body.X, Body.Y + 351.0f, ColW, P->Line);
 		D.TextBox(X, Body.Y + 360.0f, 20.0f, TEXT("When it begins"), FHead, P->Text2);
-		static const TArray<FString> Presets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
+		static const TArray<FString> YearPresets = { TEXT("1850"), TEXT("1905"), TEXT("1920"), TEXT("1955"), TEXT("1995"), TEXT("2030") };
 		int32 PresetAt = INDEX_NONE;
-		for (int32 p = 0; p < Presets.Num(); ++p) { if (FCString::Atoi(*Presets[p]) == NgYear) { PresetAt = p; } }
+		for (int32 p = 0; p < YearPresets.Num(); ++p) { if (FCString::Atoi(*YearPresets[p]) == NgYear) { PresetAt = p; } }
 		{
 			float Bx = X + 3.0f;
-			for (int32 p = 0; p < Presets.Num(); ++p)
+			for (int32 p = 0; p < YearPresets.Num(); ++p)
 			{
-				const float Bw = FMath::Max(26.0f, 12.0f + D.TextW(Presets[p], FWbFont::W(p == PresetAt ? 600 : 500, 12.0f)));
-				Mark(TEXT("year:") + Presets[p], FWbRect(Bx, Body.Y + 385.0f, Bw, 22.0f));
+				const float Bw = FMath::Max(26.0f, 12.0f + D.TextW(YearPresets[p], FWbFont::W(p == PresetAt ? 600 : 500, 12.0f)));
+				Mark(TEXT("year:") + YearPresets[p], FWbRect(Bx, Body.Y + 385.0f, Bw, 22.0f));
 				Bx += Bw + 1.0f;
 			}
 		}
 		float SegW = 0.0f;
-		const int32 NewPreset = Seg(MakeId(TEXT("ng.year")), X, Body.Y + 382.0f, Presets, TArray<FString>(), PresetAt, true, &SegW);
-		if (NewPreset != PresetAt && Presets.IsValidIndex(NewPreset)) { NgYear = FCString::Atoi(*Presets[NewPreset]); NgYearText = Presets[NewPreset]; }
+		const int32 NewPreset = Seg(MakeId(TEXT("ng.year")), X, Body.Y + 382.0f, YearPresets, TArray<FString>(), PresetAt, true, &SegW);
+		if (NewPreset != PresetAt && YearPresets.IsValidIndex(NewPreset)) { NgYear = FCString::Atoi(*YearPresets[NewPreset]); NgYearText = YearPresets[NewPreset]; }
 		// Any other year, typed.
 		D.TextBox(X + SegW + 14.0f, Body.Y + 386.0f, 20.0f, TEXT("or"), FCap, P->Text3);
 		const FWbRect YearR(X + SegW + 34.0f, Body.Y + 383.0f, 64.0f, 26.0f);

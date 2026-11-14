@@ -989,11 +989,11 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 				}
 			}
 			int32 BestFrom = LeadType.year_from;
-			for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
+			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
 			{
-				const wb::VehicleType& Vt = Content->vehicles[i];
+				const wb::VehicleType& Vt = Content->vehicles[Vi];
 				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
-				BestFrom = Vt.year_from; V.ReplaceType = i; V.ReplaceWith = Str(Vt.name);
+				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
 			}
 		}
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;

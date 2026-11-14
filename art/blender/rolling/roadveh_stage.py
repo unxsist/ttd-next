@@ -33,7 +33,7 @@ import roadveh as R  # noqa: E402
 CAT = "roadveh"
 # what I would have the shared recipe do with a road vehicle's slots (it has no rules for them yet: m_car_paint falls to
 # "matte", which streaks and greens it like a wall): painted vehicle metal, cleaned now and then, like the engines' paint
-CLASSES = {"m_car_paint": "loco_paint", "m_bus_paint": "loco_paint", "m_lorry_paint": "loco_paint", "m_bus_relief": "loco_paint", "m_wheel_paint": "underframe",
+CLASSES = {"m_car_paint": "road_paint", "m_bus_paint": "road_paint", "m_lorry_paint": "road_paint", "m_bus_relief": "road_paint", "m_wheel_paint": "road_wheel",
            "m_chrome": "steel_run", "m_car_trim": "underframe"}
 GZ = 0.0
 _cache = {}
@@ -47,7 +47,7 @@ def _lin(h):
 
 # era palettes for the tint (what the engine draws from per vehicle): muted, as paint looks after years in the sun
 PALETTE = {
-    "1965": ["#e9e6dc", "#d9cba4", "#c79a2c", "#c8642a", "#6b4a33", "#9cb7c9", "#b03a2e", "#e6e3d8", "#7f9a6a", "#4d6b8f", "#c8c3b4", "#a8482a"],
+    "1965": ["#e9e6dc", "#d9cba4", "#c79a2c", "#c8642a", "#6b4a33", "#5f8fb0", "#a8302a", "#2f6b4f", "#7f9a6a", "#2f4f7f", "#7a1f2a", "#a8482a"],
     "bus_1965": ["#a8362c", "#2f5f8a", "#c79a2c"],
     "1995": ["#c9ccce", "#e8e8e6", "#26292c", "#5b5f63", "#2c4a7a", "#9a2b2b", "#bfc3c0", "#3d5a4a", "#e9e7e2", "#7a7f84"],
     "2045": ["#ecebe6", "#c9cbc6", "#a9b8a4", "#dcd6c8"],
@@ -335,7 +335,7 @@ def cast_1965():
     """Who is in the street: [(id, x, y, yaw, tint)] (left-hand traffic: heading -Y keeps to +X)."""
     P = PALETTE["1965"]
     return [("bus_1970_dd_a", 1.85, -8.0, 0.0, PALETTE["bus_1965"][0]),
-            ("car_1972_a", -1.75, -16.0, 180.0, P[0]),
+            ("car_1972_a", -1.75, -16.0, 180.0, P[10]),
             ("lorry_1972_artic_a", -1.85, 14.0, 180.0, PALETTE["lorry_1965"][0]),
             ("van_1968_a", 2.95, 7.0, 0.0, P[1]),
             ("car_1965_a", 2.95, 13.6, 0.0, P[3]),
@@ -343,7 +343,7 @@ def cast_1965():
             ("car_1965_a", -1.75, -27.0, 180.0, P[2]),
             ("car_1972_a", -2.95, 30.0, 180.0, P[6]),
             ("car_1972_b", -2.95, 38.0, 180.0, P[4]),
-            ("car_1972_a", 1.80, 1.0, 0.0, P[9]),
+            ("car_1972_a", 1.80, 1.0, 0.0, P[7]),
             ("bus_1958_dd_a", -1.85, -40.0, 180.0, PALETTE["bus_1965"][1])]
 
 

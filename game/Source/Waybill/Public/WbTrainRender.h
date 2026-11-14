@@ -28,6 +28,7 @@ struct FWbTrainState
 	int32 FirstVehicle = 0;       // index into FWbTrainRender::GetBodies()
 	int32 NumVehicles = 0;
 	FName LocoAsset;
+	bool bInShed = false;         // rail (depot doors): its engine (the first vehicle) is inside its depot's shed: no steam is seen
 };
 
 class WAYBILL_API FWbTrainRender

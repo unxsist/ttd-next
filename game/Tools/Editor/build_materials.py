@@ -155,7 +155,9 @@ def build_asset(season_surface, weathering, name, snow, bend=False, fade=False):
         # 12 (after the weathering's twelve) is how much of it is there, 1 whole; a screen-space dither makes the cut-out.
         g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
         there = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=12, const_default_value=1.0)
-        mask = g.custom("float2 p = floor(Parameters.SvPosition.xy);\n"
+        # Interleaved gradient noise moved every frame, so the temporal upscaler resolves the cut-out into a smooth fade
+        # (a fixed pattern stays a speckle).
+        mask = g.custom("float2 p = floor(Parameters.SvPosition.xy) + float(View.StateFrameIndexMod8) * float2(5.588238, 5.588238);\n"
                         "float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));\n"
                         "return F >= 0.999 ? 1.0 : (F > n ? 1.0 : 0.0);",
                         [("F", there)], F1, "DoorDither")

@@ -406,6 +406,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		for (const TPair<double, int32>& N : Near)
 		{
 			const FWbTrainState& Train = Trains[N.Value];
+			if (Train.bInShed) { continue; }   // rail (depot doors): an engine inside its shed lets nothing out through the roof
 			FEmitter& E = Emitters.FindOrAdd(Train.Id);
 			if (E.Group == 0) { E.Group = NextGroup; NextGroup += 2; }
 			EmitTrain(Train, Bodies[Train.FirstVehicle], E, Dt);

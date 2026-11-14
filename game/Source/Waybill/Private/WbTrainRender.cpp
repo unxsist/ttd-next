@@ -197,6 +197,7 @@ void FWbTrainRender::PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, dou
 		for (const FPart& Part : Kind.Parts) { Batches[Part.Batch].Transforms[Layout.Slots[Slot++]] = Away; }
 	};
 	State.State = View.state;
+	State.bInShed = false;   // rail (depot doors): UpdateDoors says otherwise
 	if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty())
 	{
 		State.Speed = 0.0;
@@ -417,7 +418,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 	TSet<uint32> OnMap;
 	for (int32 t = 0; t < Layouts.Num() && Doors.Num() > 0; ++t)
 	{
-		const FWbTrainState& State = Trains[t];
+		FWbTrainState& State = Trains[t];
 		const FLayout& Layout = Layouts[t];
 		const wb::present::TrainView& View = Snapshot.trains[size_t(t)];
 		if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty()) { continue; }
@@ -437,6 +438,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			for (const FDoor& D : Doors) { bNear = bNear || (D.Id == DepotId && FVector2D::Distance(FVector2D(Centre.X, Centre.Y), D.At) < 40.0); }
 			// A vehicle the simulation has not let out yet is shown only by the door it is behind.
 			const float Shown = DepotId == wb::kNoId ? (VehicleOut[BodyIndex] ? 1.0f : 0.0f) : DoorFade(Centre, VehicleLength[BodyIndex], VehicleOut[BodyIndex] ? 1.0f : 0.0f, DepotId);
+			if (v == 0) { State.bInShed = Shown < 0.5f; }   // its steam would rise through the shed's roof
 			if (Shown >= 0.999f) { Slot += Count; continue; }
 			for (int32 k = 0; k < Count; ++k, ++Slot)
 			{

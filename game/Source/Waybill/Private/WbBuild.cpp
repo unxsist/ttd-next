@@ -522,8 +522,9 @@ void AWbBuild::Tick(float DeltaTime)
 	// A recording draws the pointer only once something has moved it: a capture without a hand shows no ring.
 	if (bHavePointer)
 	{
-		if (FirstPointer.X < -1.0e8) { FirstPointer = PointerScreen; }
+		if (FirstPointer.X < -1.0e8) { FirstPointer = LastPointer = PointerScreen; }
 		bPointerMoved = bPointerMoved || bScripted || FVector2D::Distance(FirstPointer, PointerScreen) > 2.0;
+		if (FVector2D::Distance(LastPointer, PointerScreen) > 2.0 || bDown) { LastPointer = PointerScreen; LastPointerMove = GetWorld()->GetTimeSeconds(); }
 	}
 	State.bPointerOnLand = false;
 	FVector Origin, Dir, Land;
@@ -990,6 +991,11 @@ void AWbBuild::BuildGhost()
 	FlushGhost();
 }
 
+double AWbBuild::SecondsSincePointerMoved() const
+{
+	return GetWorld() ? GetWorld()->GetTimeSeconds() - LastPointerMove : 0.0;
+}
+
 // ---- The labels (until the interface draws them) --------------------------------------------------
 
 void AWbBuildHud::DrawHUD()
@@ -1003,7 +1009,9 @@ void AWbBuildHud::DrawHUD()
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
-	if ((Build->IsScripted() || (FApp::IsBenchmarking() && Build->HasPointerMoved())) && bPointer)   // a recording has no cursor of its own
+	// A hand at rest with no tool in it (a film watching its train) is not drawn: it shows again when it moves.
+	const bool bHandAtWork = S.Tool != EWbBuildTool::None || Build->IsButtonDown() || Build->SecondsSincePointerMoved() < 2.5;
+	if ((Build->IsScripted() || (FApp::IsBenchmarking() && Build->HasPointerMoved())) && bPointer && bHandAtWork)   // a recording has no cursor of its own
 	{
 		const float R = 9.0f * Scale;
 		const FLinearColor Ring(1.0f, 1.0f, 1.0f, 0.95f);

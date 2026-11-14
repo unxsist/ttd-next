@@ -154,6 +154,8 @@ public:
 	bool IsScripted() const { return bScripted; }
 	bool IsButtonDown() const { return bDown; }
 	bool HasPointerMoved() const { return bPointerMoved; }
+	/** World time (in a recording, the film's): how long the pointer has rested. */
+	double SecondsSincePointerMoved() const;
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -195,6 +197,8 @@ private:
 	FVector2D PointerScreen = FVector2D::ZeroVector;
 	FVector2D FirstPointer = FVector2D(-1.0e9, -1.0e9);
 	bool bPointerMoved = false;
+	FVector2D LastPointer = FVector2D::ZeroVector;
+	double LastPointerMove = 0.0;
 	FVector2D RightDownAt = FVector2D::ZeroVector;
 	// The drag: where the button went down (node and tile) and where the pointer is now.
 	FIntPoint StartNode = FIntPoint(0, 0), EndNode = FIntPoint(0, 0), PlannedTo = FIntPoint(MIN_int32, 0);

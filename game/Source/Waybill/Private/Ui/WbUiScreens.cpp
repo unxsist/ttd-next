@@ -813,10 +813,10 @@ void FWbUi::DrawSettings()
 	{
 		bChanged |= SliderRow(TEXT("set.master"), TEXT("Everything"), nullptr, Set.Master, 0, 100, 5, TEXT("%"));
 		bChanged |= SliderRow(TEXT("set.music"), TEXT("Music"), nullptr, Set.Music, 0, 100, 5, TEXT("%"));
-		bChanged |= SliderRow(TEXT("set.effects"), TEXT("Effects"), TEXT("Trains, building, the interface."), Set.Effects, 0, 100, 5, TEXT("%"));
+		bChanged |= SliderRow(TEXT("set.effects"), TEXT("Effects"), TEXT("Trains, building and the interface."), Set.Effects, 0, 100, 5, TEXT("%"));
 		bChanged |= SliderRow(TEXT("set.ambience"), TEXT("Ambience"), TEXT("Towns, weather, birds."), Set.Ambience, 0, 100, 5, TEXT("%"));
 		HLine(Page.X, Y, Page.W, P->Line);
-		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("Everything sets the game's volume; music, effects and ambience take theirs as their sounds arrive."), FHint, P->Text3);
+		D.TextBox(Lx, Y + 12.0f, 16.0f, TEXT("100% is the mix as it was made. There is no music yet: its level is kept for it."), FHint, P->Text3);
 		Y += 40.0f;
 	}
 	SettingsContentH = Y + SettingsScroll - Page.Y;

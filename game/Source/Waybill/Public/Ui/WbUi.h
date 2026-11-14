@@ -204,7 +204,7 @@ struct FWbSettings
 	int32 AutosaveMonths = 3;      // 0 never
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
-	int32 Master = 80, Music = 70, Effects = 85, Ambience = 60;
+	int32 Master = 100, Music = 100, Effects = 100, Ambience = 100;   // 100: the mix as the sound designer tuned it (docs/audio.md)
 	int32 Chosen = 0;              // the tabs the player has changed something on (bit per tab): only those are applied as the game starts
 };
 /** Something the player can do with a key. The default is the design system's; Settings, Controls rebinds it. */

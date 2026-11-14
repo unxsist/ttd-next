@@ -4,6 +4,7 @@
 #include "Ui/WbUiSubsystem.h"
 #include "Ui/WbUi.h"
 #include "Ui/WbUiWorldState.h"
+#include "WbAudioEvents.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
 #include "WbGameMode.h"
@@ -358,10 +359,16 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		Ui->Model.SpeedUnit = S.Units == 1 ? TEXT("mph") : TEXT("km/h");
 		if (Mode == 2) { Ui->Model.Stock.Reset(); }      // the roster again, in the new unit
 	}
-	if (Tab == -1 || Tab == 5)
+	if (Wants(5))
 	{
-		// Everything: the engine's master volume. The other three are kept for the sounds that are coming.
-		FApp::SetVolumeMultiplier(FMath::Clamp(S.Master, 0, 100) / 100.0f);
+		// The sound's buses (docs/audio.md): Effects carries the interface's own sounds too. Left alone, the tune
+		// file's mix stands.
+		auto Level = [](int32 Pct) { return FMath::Clamp(Pct, 0, 100) / 100.0f; };
+		WbAudio::SetVolume(EWbAudioBus::Master, Level(S.Master));
+		WbAudio::SetVolume(EWbAudioBus::Music, Level(S.Music));
+		WbAudio::SetVolume(EWbAudioBus::Effects, Level(S.Effects));
+		WbAudio::SetVolume(EWbAudioBus::Interface, Level(S.Effects));
+		WbAudio::SetVolume(EWbAudioBus::Ambience, Level(S.Ambience));
 	}
 }
 

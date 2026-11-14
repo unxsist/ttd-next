@@ -1,0 +1,118 @@
+{
+ "id": "carpark_1968_a",
+ "category": "building",
+ "footprint_tiles": [
+  6,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -23.45,
+   -15.5,
+   -0.2457
+  ],
+  "max": [
+   23.45,
+   15.45,
+   18.1
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   -1.5,
+   -14.55,
+   0.0
+  ],
+  "deck_0": [
+   -7.175,
+   0.0,
+   0.08
+  ],
+  "deck_1": [
+   -7.175,
+   0.0,
+   3.0
+  ],
+  "deck_2": [
+   -7.175,
+   0.0,
+   6.0
+  ],
+  "deck_3": [
+   -7.175,
+   0.0,
+   9.0
+  ],
+  "deck_4": [
+   -7.175,
+   0.0,
+   12.0
+  ]
+ },
+ "tris": 7224,
+ "materials": [
+  "m_stone_precast",
+  "m_alu",
+  "m_stone_concrete",
+  "m_paint",
+  "m_matte",
+  "emit_window",
+  "nosnow_under",
+  "m_zinc",
+  "glass_window",
+  "nosnow_interior",
+  "m_paving_gravel",
+  "m_paving_slab"
+ ],
+ "vertex_color": true,
+ "textures": 12,
+ "bytes": 23347220,
+ "problems": [],
+ "notes": "Multi-storey car park on 6 x 4 tiles: four open decks and a roof deck behind continuous precast spandrels, columns on an 8 m grid, bay lines, oil stains and fluorescent fittings (emit_window) on the decks, roof-deck lamps; a helical ramp drum with its spiral parapet at the south-east; a stair and lift tower with a glazed slot at the north-east; a barrier, a pay kiosk and a blue sign panel with no letters at the entrance. The decks are empty: the engine parks cars on them (anchors deck_0..deck_4 at each deck's middle, on its surface). Anchor: door. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
+ "wmask": {
+  "file": "carpark_1968_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 5.9,
+  "coverage": 0.713,
+  "area_m2": 21364.98,
+  "borrowed_faces": 883,
+  "seconds": 11.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.392,
+   0.009,
+   0.049,
+   0.122
+  ]
+ },
+ "footprint_m": [
+  48.0,
+  32.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 18.1,
+ "era": "concrete_and_sodium",
+ "years": [
+  1960,
+  1989
+ ],
+ "floors": 5,
+ "height_class": 3,
+ "plot": "centre"
+}

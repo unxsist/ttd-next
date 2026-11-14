@@ -59,7 +59,7 @@
  ],
  "vertex_color": true,
  "textures": 19,
- "bytes": 34909188,
+ "bytes": 34908420,
  "problems": [],
  "notes": "Smithy: low brick forge with its doors folded back, the hearth glowing inside on slot emit_hearth (anchor light_hearth), a shoeing shelter on the east side, a broad stack (anchor chimney_a for smoke). Anchor: door. Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -71,8 +71,8 @@
   "coverage": 0.576,
   "area_m2": 312.91,
   "borrowed_faces": 1688,
-  "seconds": 6.9,
-  "device": "CPU",
+  "seconds": 6.5,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -84,10 +84,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.387,
-   0.026,
-   0.154,
-   0.418
+   0.358,
+   0.089,
+   0.152,
+   0.428
   ]
  },
  "footprint_m": [

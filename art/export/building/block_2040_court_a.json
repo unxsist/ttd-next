@@ -10,32 +10,187 @@
   "min": [
    -23.45,
    -23.45,
-   -0.21
+   -0.12
   ],
   "max": [
    23.45,
-   22.82,
+   22.88,
    25.0
   ]
  },
  "parts": [],
  "anchors": {
-  "tree_a": [
+  "shrub_01": [
+   -14.674,
+   -22.17,
+   7.62
+  ],
+  "shrub_02": [
+   -5.123,
+   -22.17,
+   7.62
+  ],
+  "shrub_03": [
+   -14.203,
+   -22.17,
+   13.72
+  ],
+  "shrub_04": [
+   -4.913,
+   -22.17,
+   13.72
+  ],
+  "shrub_05": [
+   9.986,
+   -22.17,
+   7.62
+  ],
+  "shrub_06": [
+   19.578,
+   -22.17,
+   7.62
+  ],
+  "shrub_07": [
+   10.836,
+   -22.17,
+   13.72
+  ],
+  "shrub_08": [
+   19.485,
+   -22.17,
+   13.72
+  ],
+  "shrub_09": [
+   8.916,
+   -11.33,
+   0.77
+  ],
+  "shrub_10": [
+   9.107,
+   -11.33,
+   10.67
+  ],
+  "shrub_11": [
+   -4.488,
+   -11.33,
+   0.77
+  ],
+  "shrub_12": [
+   -4.929,
+   -11.33,
+   10.67
+  ],
+  "shrub_13": [
+   0.646,
+   -22.17,
+   7.62
+  ],
+  "shrub_14": [
+   0.641,
+   -22.17,
+   13.72
+  ],
+  "shrub_15": [
+   0.935,
+   -11.33,
+   10.67
+  ],
+  "shrub_16": [
+   11.33,
+   8.133,
+   0.77
+  ],
+  "shrub_17": [
+   11.33,
+   -2.658,
+   0.77
+  ],
+  "shrub_18": [
+   11.33,
+   7.78,
+   10.67
+  ],
+  "shrub_19": [
+   11.33,
+   -2.612,
+   10.67
+  ],
+  "shrub_20": [
+   -11.33,
+   -7.963,
+   0.77
+  ],
+  "shrub_21": [
+   -11.33,
+   2.417,
+   0.77
+  ],
+  "shrub_22": [
+   -11.33,
+   -7.899,
+   10.67
+  ],
+  "shrub_23": [
+   -11.33,
+   2.193,
+   10.67
+  ],
+  "shrub_24": [
+   -8.992,
+   11.33,
+   0.77
+  ],
+  "shrub_25": [
+   -8.577,
+   11.33,
+   10.67
+  ],
+  "shrub_26": [
+   -8.693,
+   11.33,
+   19.82
+  ],
+  "shrub_27": [
+   4.406,
+   11.33,
+   0.77
+  ],
+  "shrub_28": [
+   4.6,
+   11.33,
+   10.67
+  ],
+  "shrub_29": [
+   4.62,
+   11.33,
+   19.82
+  ],
+  "shrub_30": [
+   -0.494,
+   11.33,
+   10.67
+  ],
+  "shrub_31": [
+   -0.684,
+   11.33,
+   19.82
+  ],
+  "tree_01": [
    -6.0,
    0.5,
    0.0
   ],
-  "tree_b": [
+  "tree_02": [
    6.5,
    0.5,
    0.0
   ],
-  "tree_c": [
+  "tree_03": [
    -6.0,
    -8.8,
    0.0
   ],
-  "tree_d": [
+  "tree_04": [
    7.0,
    8.8,
    0.0
@@ -46,17 +201,17 @@
    0.15
   ]
  },
- "tris": 53840,
+ "tris": 48348,
  "materials": [
   "m_stone_concrete",
   "m_stone_concrete_white",
-  "m_alu",
+  "m_timber_new",
   "glass_window",
+  "m_alu",
   "nosnow_interior",
   "emit_room",
   "m_timber_clad",
   "m_planting",
-  "m_timber_new",
   "m_zinc",
   "m_matte",
   "nosnow_under",
@@ -68,19 +223,19 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 48617664,
+ "bytes": 48045804,
  "problems": [],
- "notes": "People living here: 300. The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map should plant real trees in the court. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
+ "notes": "People living here: 300. The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map should plant real trees in the court. Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch). Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
   "file": "block_2040_court_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 3.7,
-  "coverage": 0.513,
-  "area_m2": 38689.52,
-  "borrowed_faces": 27883,
-  "seconds": 12.6,
+  "px_per_m": 3.5,
+  "coverage": 0.494,
+  "area_m2": 43218.64,
+  "borrowed_faces": 22201,
+  "seconds": 7.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -93,10 +248,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.282,
-   0.02,
-   0.053,
-   0.14
+   0.338,
+   0.018,
+   0.043,
+   0.131
   ]
  },
  "footprint_m": [

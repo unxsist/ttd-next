@@ -569,7 +569,9 @@ track, catenary, signals, viaducts, the guideway).
 | `emu_1970_a` | four-car electric multiple unit in blue | | 4 x 20 | | P2 |
 | `hst_1976_a` | **Harrier** diesel high-speed set: wedge-nosed power cars at both ends, eight coaches | | 2 x 18 + 8 x 23 | | P2 |
 | `wagon_container_1970_a` | flat wagon with two containers | | 20 | | P1 |
-| `wagon_tank_1965_a`, `wagon_hopper_1970_a` | oil tanks, coal hoppers | | 15 | | P2 |
+| `wagon_hopper_1970_a` | coal hopper (the core's coal wagon from 1975) | | 15 | | P1 |
+| `wagon_grain_1970_a` | covered grain hopper (the core's grain wagon from 1975) | | 15 | | P1 |
+| `wagon_tank_1965_a` | oil tanks | | 15 | | P2 |
 | `track_panel_1965_concrete` | flat-bottom welded rail on concrete sleepers, clean ballast | 1 | | | P1 |
 | `track_catenary_portal_1965_a` | steel portal spanning two to four tracks | | 9 m | | P1 |
 | `prop_rail_signal_colour_1965_a` | colour-light signal on a post; gantry variant | | 5 m | | P1 |

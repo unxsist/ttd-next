@@ -1,0 +1,128 @@
+{
+ "id": "industry_gasworks_1880_a",
+ "category": "building",
+ "footprint_tiles": [
+  5,
+  5
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -19.45,
+   -19.48,
+   -0.2
+  ],
+  "max": [
+   19.45,
+   19.45,
+   27.01
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "gasholder": [
+   -3.9,
+   3.9,
+   14.8153
+  ],
+  "chimney_a": [
+   17.6,
+   -15.6,
+   26.83
+  ],
+  "soot_retort_0": [
+   5.0,
+   -18.5,
+   9.0
+  ],
+  "soot_retort_1": [
+   9.0,
+   -18.5,
+   9.0
+  ],
+  "soot_retort_2": [
+   13.0,
+   -18.5,
+   9.0
+  ],
+  "soot_retort_3": [
+   17.0,
+   -18.5,
+   9.0
+  ],
+  "door": [
+   -3.5,
+   -20.0,
+   0.0
+  ]
+ },
+ "tris": 40481,
+ "materials": [
+  "m_brick_red",
+  "m_ashlar_trim",
+  "m_iron",
+  "m_timber_bare",
+  "glass_window",
+  "nosnow_interior",
+  "m_brick_buff",
+  "m_timber",
+  "emit_hearth",
+  "m_roof_slate",
+  "m_roof_slate_plain",
+  "m_paint",
+  "m_plaster",
+  "m_paving_cinder",
+  "glass_water_puddle",
+  "m_coal_spoil",
+  "m_corrugated"
+ ],
+ "vertex_color": true,
+ "textures": 31,
+ "bytes": 60828804,
+ "problems": [],
+ "notes": "The town gasworks on 5 x 5 tiles: a gasholder of 28 m in a two-tier guide frame of sixteen cast-iron columns with lattice girders, its riveted bell part-risen (anchor gasholder at the crown: the engine may move the bell up and down if it is ever split out), a brick retort house with round-headed windows, a louvred ridge and a glow at its open door (emit_hearth), a square stack of 27 m, coke heaps in a cinder yard, a purifier shed in corrugated iron, a brick yard wall with an iron gate. Anchors: chimney_a, gasholder, soot_retort_0..3, door. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
+ "wmask": {
+  "file": "industry_gasworks_1880_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 5.7,
+  "coverage": 0.206,
+  "area_m2": 6719.95,
+  "borrowed_faces": 8186,
+  "seconds": 18.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.127,
+   0.024,
+   0.2,
+   0.68
+  ]
+ },
+ "footprint_m": [
+  40.0,
+  40.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.8,
+ "suggested_age": 0.8,
+ "height_m": 27.01,
+ "era": "brick_and_steam",
+ "years": [
+  1860,
+  1960
+ ],
+ "height_class": 4,
+ "plot": "industry",
+ "landmark": true
+}

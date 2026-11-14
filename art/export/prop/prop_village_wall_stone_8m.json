@@ -24,7 +24,7 @@
  ],
  "vertex_color": true,
  "textures": 6,
- "bytes": 10929992,
+ "bytes": 10929864,
  "problems": [],
  "notes": "Rubble boundary wall, 8 m, 1.0 m high with stones on edge as coping. Runs along X from x = -4 to +4, origin in the middle on the ground; segments butt end to end and the corner piece covers the joint where two runs meet at a right angle.",
  "wmask": {
@@ -36,8 +36,8 @@
   "coverage": 0.492,
   "area_m2": 33.97,
   "borrowed_faces": 0,
-  "seconds": 1.1,
-  "device": "CPU",
+  "seconds": 2.2,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -49,10 +49,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.521,
-   0.002,
-   0.0,
-   0.0
+   0.194,
+   0.097,
+   0.42,
+   0.753
   ]
  },
  "footprint_m": null,

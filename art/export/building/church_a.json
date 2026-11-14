@@ -66,7 +66,7 @@
  ],
  "vertex_color": true,
  "textures": 22,
- "bytes": 46989464,
+ "bytes": 46989336,
  "problems": [],
  "notes": "Parish church: west tower with a slated octagonal spire toward the street (-Y), nave, chancel, porch on the -X side, walled churchyard with gravestones and yews. Spire tip about 29 m, top of the weathercock about 31.5 m. The weathercock is the rotor part church_a_weathercock: place it at 'at' and turn it about Z with the wind. Anchors: door (west door threshold), bell (belfry centre, for the bell sound). Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -78,7 +78,7 @@
   "coverage": 0.419,
   "area_m2": 2732.31,
   "borrowed_faces": 6810,
-  "seconds": 278.2,
+  "seconds": 7.0,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

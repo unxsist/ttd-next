@@ -35,7 +35,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 32716608,
+ "bytes": 32716224,
  "problems": [],
  "notes": "Open-fronted cart shed of three bays with a cart inside. The open side faces the street (-Y). Street side -Y. Vertex colour RGB is the tint and must multiply base colour.",
  "wmask": {
@@ -47,8 +47,8 @@
   "coverage": 0.621,
   "area_m2": 371.39,
   "borrowed_faces": 1802,
-  "seconds": 7.3,
-  "device": "CPU",
+  "seconds": 6.6,
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -60,10 +60,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.389,
-   0.02,
-   0.086,
-   0.317
+   0.345,
+   0.107,
+   0.079,
+   0.329
   ]
  },
  "footprint_m": [

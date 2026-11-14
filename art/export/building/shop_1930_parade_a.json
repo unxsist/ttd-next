@@ -1,0 +1,160 @@
+{
+ "id": "shop_1930_parade_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -16.0,
+   -3.49,
+   -0.37
+  ],
+  "max": [
+   16.0,
+   3.65,
+   9.3949
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "chimney_a": [
+   -11.8151,
+   2.9593,
+   9.3949
+  ],
+  "chimney_b": [
+   -6.4808,
+   2.9535,
+   9.3366
+  ],
+  "chimney_c": [
+   -1.1581,
+   2.9545,
+   9.3404
+  ],
+  "chimney_d": [
+   4.175,
+   2.9584,
+   9.2272
+  ],
+  "chimney_e": [
+   9.5228,
+   2.9445,
+   9.3324
+  ],
+  "chimney_f": [
+   14.8406,
+   2.9553,
+   9.3595
+  ],
+  "door_0": [
+   -13.3333,
+   -3.05,
+   0.0
+  ],
+  "door_1": [
+   -8.0,
+   -3.05,
+   0.0
+  ],
+  "door_2": [
+   -2.6667,
+   -3.05,
+   0.0
+  ],
+  "door_3": [
+   2.6667,
+   -3.05,
+   0.0
+  ],
+  "door_4": [
+   8.0,
+   -3.05,
+   0.0
+  ],
+  "door_5": [
+   13.3333,
+   -3.05,
+   0.0
+  ],
+  "door": [
+   -13.3333,
+   -3.05,
+   0.0
+  ]
+ },
+ "tris": 12840,
+ "materials": [
+  "m_brick_red",
+  "m_plaster_white",
+  "m_glazed_faience",
+  "m_paint",
+  "m_ashlar_trim",
+  "m_brass",
+  "glass_window",
+  "nosnow_interior",
+  "emit_room",
+  "m_matte",
+  "m_iron",
+  "m_timber_bare",
+  "m_paving_gravel",
+  "glass_water_puddle",
+  "m_roof_clay_plain",
+  "m_paving_slab"
+ ],
+ "vertex_color": true,
+ "textures": 22,
+ "bytes": 39481476,
+ "problems": [
+  "footprint: 32.00 x 7.14 m does not fit 4 x 1 tiles with 0.5 m margin (31.0 x 7.0 m)"
+ ],
+ "notes": "Two-storey shopping parade with flats over on 4 x 1 tiles: six shops (bronze-and-black fronts on black faience risers, cream fascias with no words) under a continuous steel canopy, brown brick flats over with steel windows in bands and a white rendered band, a raised white centre panel with three fins, a flat roof with stacks for the flats' fires. The end walls at x = +/-16 are on the tile edges so parades chain (strict=False). Anchors: door, door_0..door_5, chimney_a..f. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
+ "wmask": {
+  "file": "shop_1930_parade_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 17.8,
+  "coverage": 0.6,
+  "area_m2": 1985.57,
+  "borrowed_faces": 439,
+  "seconds": 15.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.339,
+   0.034,
+   0.218,
+   0.444
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  8.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.4,
+ "suggested_age": 0.4,
+ "height_m": 9.39,
+ "era": "deco_and_wire",
+ "years": [
+  1925,
+  1949
+ ],
+ "population": 8,
+ "floors": 2,
+ "height_class": 2,
+ "plot": "centre"
+}

@@ -1,0 +1,93 @@
+{
+ "id": "garage_1965_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.45,
+   -11.45,
+   -0.2
+  ],
+  "max": [
+   15.45,
+   11.45,
+   8.5
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door": [
+   8.0,
+   -9.6,
+   0.0
+  ]
+ },
+ "tris": 10066,
+ "materials": [
+  "m_stone_concrete",
+  "m_paint",
+  "m_brick_buff",
+  "m_alu",
+  "glass_water_puddle",
+  "m_paving_gravel",
+  "nosnow_under",
+  "emit_window",
+  "glass_window",
+  "m_iron",
+  "nosnow_interior",
+  "m_zinc",
+  "m_matte"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 17106736,
+ "problems": [],
+ "notes": "Filling station of the 1960s on 4 x 3 tiles: a broad flat canopy on slim columns over two islands of tall square pumps, its fascia banded red, white and blue (an oil company's colours, no words), fluorescent fittings in the soffit (emit_window), a glass sales kiosk, a buff-brick service building with two roller-shuttered bays (one half open), a concrete forecourt with oil stains, a sign pylon with a blank lightbox, an air line and a stack of tyres. Anchor: door (the kiosk). Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
+ "wmask": {
+  "file": "garage_1965_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 15.6,
+  "coverage": 0.66,
+  "area_m2": 2832.01,
+  "borrowed_faces": 0,
+  "seconds": 20.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.384,
+   0.017,
+   0.116,
+   0.382
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  24.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 8.5,
+ "era": "concrete_and_sodium",
+ "years": [
+  1958,
+  1989
+ ],
+ "height_class": 1,
+ "plot": "centre"
+}

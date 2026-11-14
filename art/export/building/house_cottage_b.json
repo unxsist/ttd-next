@@ -49,7 +49,7 @@
  ],
  "vertex_color": true,
  "textures": 19,
- "bytes": 35791400,
+ "bytes": 35791464,
  "problems": [],
  "notes": "Cream-plaster cottage with sage shutters and a half-hipped roof. Hedge boundary. Street side -Y. Anchors: chimney_a.. at the pot mouths (smoke), door at the front threshold. Vertex colour RGB is the tint (paint colours, small tone shifts on masonry and roofs): it must multiply base colour. No planting in the mesh: the map places real plants.",
  "wmask": {
@@ -61,7 +61,7 @@
   "coverage": 0.455,
   "area_m2": 375.54,
   "borrowed_faces": 2027,
-  "seconds": 29.3,
+  "seconds": 28.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

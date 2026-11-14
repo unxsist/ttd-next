@@ -36,6 +36,7 @@ using namespace wb;
 namespace {
 
 bool g_quiet = false;
+int g_until = 0; // --until: the decades game, played on the Saga pace to 1 January of this year (0: the economy-year game)
 
 #define SAY(...)                                    \
     do {                                            \
@@ -105,7 +106,7 @@ struct Router {
 
     explicit Router(const Map& map) : m(map) {}
 
-    void prepare(const std::vector<u32>& forbidden) {
+    void prepare(const std::vector<u32>& forbidden, bool maglev = false) {
         const u32 n = m.tile_count();
         tile_kind.assign(n, 0);
         near_water.assign(n, 0);
@@ -121,7 +122,7 @@ struct Router {
                 // Track crosses a road only square, over a straight road on flat ground.
                 const u8 e = road_edges(t.road);
                 const bool straight_road = e == ((1u << kEdgeS) | (1u << kEdgeN)) || e == ((1u << kEdgeE) | (1u << kEdgeW));
-                tile_kind[ti] = straight_road && m.tile_low(x, y) == m.tile_high(x, y) ? 3 : 1;
+                tile_kind[ti] = !maglev && straight_road && m.tile_low(x, y) == m.tile_high(x, y) ? 3 : 1; // a guideway crosses no road
             }
         }
         for (const u32 ti : forbidden) tile_kind[ti] = 1;
@@ -288,10 +289,12 @@ Piece piece_between(Edge a, Edge b) {
 }
 
 struct SiteCommands {
+    Command guide; // a maglev station: the guideway along its platforms first (has_guide)
+    bool has_guide = false;
     Command platform1, platform2, throat, depot;
 };
 
-SiteCommands site_commands(const Site& s) {
+SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
     SiteCommands c;
     const Axis axis = (s.fwd == kEdgeE || s.fwd == kEdgeW) ? kAxisEW : kAxisNS;
     const i32 fx = step_x(s.fwd);
@@ -304,6 +307,21 @@ SiteCommands site_commands(const Site& s) {
     c.platform1 = cmd::build_platform(bx, by, axis, kPlatformTiles, s.level);
     c.platform2 = cmd::build_platform(bx + sx, by + sy, axis, kPlatformTiles, s.level);
     const Piece along = axis == kAxisEW ? kPieceEW : kPieceNS;
+    if (rail != kRailPlain) { // a platform takes the kind of the track already there
+        std::vector<TrackItem> guide;
+        for (int row = 0; row < 2; ++row)
+            for (int k = 0; k < kPlatformTiles; ++k) {
+                TrackItem it;
+                it.x = bx + (axis == kAxisEW ? k : 0) + (row == 1 ? sx : 0);
+                it.y = by + (axis == kAxisNS ? k : 0) + (row == 1 ? sy : 0);
+                it.piece = along;
+                it.level = static_cast<i8>(s.level);
+                it.rail = rail;
+                guide.push_back(it);
+            }
+        c.guide = cmd::lay_track(guide);
+        c.has_guide = true;
+    }
     std::vector<TrackItem> items;
     for (int k = 1; k <= 2; ++k) {
         TrackItem it;
@@ -325,8 +343,9 @@ SiteCommands site_commands(const Site& s) {
     link.piece = piece_between(opposite_edge(s.side), opposite_edge(s.fwd));
     link.level = static_cast<i8>(s.level);
     items.push_back(link);
+    for (TrackItem& it : items) it.rail = rail;
     c.throat = cmd::lay_track(items);
-    c.depot = cmd::build_depot(s.ox - fx * kPlatformTiles, s.oy - fy * kPlatformTiles, s.fwd, s.level);
+    c.depot = cmd::build_depot(s.ox - fx * kPlatformTiles, s.oy - fy * kPlatformTiles, s.fwd, s.level, rail);
     return c;
 }
 
@@ -387,7 +406,7 @@ bool industry_in_reach(const World& w, const Site& s, u32 industry) {
 
 // The best site at a place for a line that leaves towards (tx, ty).
 // The best site at a place for a line towards tile (tx, ty), away from the sites already tried.
-bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}) {
+bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain) {
     const Map& m = w.map;
     bool any = false;
     const i32 dx = tx - p.cx;
@@ -397,7 +416,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
     const Edge ey = dy >= 0 ? kEdgeN : kEdgeS;
     if (abs_of(dx) >= abs_of(dy)) fwds = {ex, ey};
     else fwds = {ey, ex};
-    const i32 radius = p.industry != kNoId ? 10 : 14;
+    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 30 : 14); // a guideway's station may stand further out
     for (std::size_t fi = 0; fi < fwds.size(); ++fi) {
         const Edge fwd = fwds[fi];
         for (const Edge side : {static_cast<Edge>((fwd + 1) & 3), static_cast<Edge>((fwd + 3) & 3)}) {
@@ -452,11 +471,12 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         score = 1000 - 10 * max_of(abs_of(ox - p.cx), abs_of(oy - p.cy));
                     }
                     if (p.must_accept >= 0 && accept_points(w, s, p.must_accept) < 100) continue;
-                    const SiteCommands c = site_commands(s);
+                    const SiteCommands c = site_commands(s, rail);
+                    if (c.has_guide && !w.plan(c.guide).ok()) continue;
                     const Plan p1 = w.plan(c.platform1);
                     if (!p1.ok()) continue;
                     if (p.industry == kNoId) {
-                        if (p1.info[0] < 12) continue; // a station in the town, not beside it
+                        if (p1.info[0] < (rail == kRailMaglev ? 6 : 12)) continue; // a station in the town, not beside it
                         score = p1.info[0] * 10 - max_of(abs_of(ox - p.cx), abs_of(oy - p.cy));
                     }
                     if (fi > 0) score -= 200; // the line would have to turn at once
@@ -506,13 +526,17 @@ struct LineRec {
     i64 loaded_units = 0;        // what its trains delivered
     std::vector<PieceRef> route; // the line's track, from the first station's throat to the second's
     bool loop = false;           // it has a passing loop (two trains can run)
+    u8 rail = kRailPlain;        // the kind of its track (wired, high speed: upgraded in the decades game)
 };
 
 struct Project {
     Kind kind;
     Place a, b;
     std::vector<Place> other_b; // places to try instead of b, in order, when no line reaches b
+    u8 rail = kRailPlain;       // kRailMaglev: a guideway line
 };
+
+Place town_place(const World& w, u32 slot);
 
 struct Pilot {
     World w;
@@ -526,6 +550,22 @@ struct Pilot {
     i64 reserve = 0;
     bool failed_project = false;
     std::vector<std::string> log;
+    // The decades game: what happened since the last decade's line of the table.
+    i64 dec_income[4] = {};
+    i64 dec_rating[2] = {};
+    i32 dec_rating_n[2] = {};
+    std::vector<std::pair<std::string, int>> dec_bought; // engine id, how many
+    std::vector<std::string> dec_done;                    // track upgraded, lines built
+    bool maglev_tried = false;
+    i32 maglev_retry_year = 0;
+    void bought(const std::string& what) {
+        for (auto& b : dec_bought)
+            if (b.first == what) {
+                ++b.second;
+                return;
+            }
+        dec_bought.push_back({what, 1});
+    }
 
     // Builds and records; false when the plan has a problem (nothing is built then).
     bool build(const Command& c, i64* cost, u32* id) {
@@ -538,7 +578,65 @@ struct Pilot {
         return true;
     }
 
-    std::vector<i32> consist_for(Kind k) const {
+    // The decades game: the era's train for a line, from what is on sale this year and what its
+    // track allows; it fills an 8-tile platform (64 m).
+    std::vector<i32> era_consist(Kind k, u8 rail) const {
+        const i32 year = w.cal.year;
+        const auto id = [&](const char* name) { return content->find_vehicle(name); };
+        const auto sale = [&](int v) { return v >= 0 && content->vehicles[static_cast<std::size_t>(v)].on_sale(year); };
+        std::vector<i32> v;
+        if (k == Kind::Passengers && rail == kRailMaglev) {
+            if (sale(id("maglev_2045_lead_a")) && sale(id("maglev_2045_mid_a"))) return {id("maglev_2045_lead_a"), id("maglev_2045_mid_a")};
+            if (sale(id("maglev_car_a"))) return {id("maglev_car_a"), id("maglev_car_a")};
+            return v;
+        }
+        if (k == Kind::Passengers && rail == kRailHighSpeed && sale(id("hst_1995_a_power")) && sale(id("hst_1995_a_trailer")) && sale(id("hst_1995_a_power_rear")))
+            return {id("hst_1995_a_power"), id("hst_1995_a_trailer"), id("hst_1995_a_trailer"), id("hst_1995_a_power_rear")};
+        // An engine: the fastest for passengers, the strongest for freight, of those on sale that run on this track.
+        int loco = -1;
+        for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
+            const VehicleType& vt = content->vehicles[i];
+            if (vt.role != VehicleRole::Loco || vt.power_w <= 0 || vt.capacity > 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
+            if (loco < 0) {
+                loco = static_cast<int>(i);
+                continue;
+            }
+            const VehicleType& b = content->vehicles[static_cast<std::size_t>(loco)];
+            const bool better = k == Kind::Passengers ? (vt.max_speed_mm_s != b.max_speed_mm_s ? vt.max_speed_mm_s > b.max_speed_mm_s : vt.power_w > b.power_w)
+                                                      : (vt.power_w != b.power_w ? vt.power_w > b.power_w : vt.max_speed_mm_s > b.max_speed_mm_s);
+            if (better) loco = static_cast<int>(i);
+        }
+        if (loco < 0) return v;
+        v.push_back(loco);
+        i32 used = content->vehicles[static_cast<std::size_t>(loco)].length_mm;
+        const std::string& lid = content->vehicles[static_cast<std::size_t>(loco)].id;
+        const int tender = lid == "loco_express_a" ? id("tender_a") : (lid == "loco_stream_1937_a" ? id("tender_stream_1937_a") : -1);
+        if (tender >= 0) {
+            v.push_back(tender);
+            used += content->vehicles[static_cast<std::size_t>(tender)].length_mm;
+        }
+        // The cars: the newest kind on sale that carries the cargo, then a brake (and mail) if there is one.
+        const int cargo = k == Kind::Passengers ? content->passengers : content->find_cargo(kKindName[static_cast<int>(k)]);
+        int car = -1;
+        for (std::size_t i = 0; i < content->vehicles.size(); ++i) {
+            const VehicleType& vt = content->vehicles[i];
+            if (vt.role == VehicleRole::Loco || vt.cargo != cargo || vt.capacity <= 0 || !vt.on_sale(year) || !rail_allows(rail, vt.needs) || vt.needs == kRailHighSpeed) continue;
+            if (vt.role == VehicleRole::Brake) continue;
+            if (car < 0 || vt.year_from > content->vehicles[static_cast<std::size_t>(car)].year_from) car = static_cast<int>(i);
+        }
+        if (car < 0) return {};
+        const int brake = k == Kind::Passengers ? id("coach_brake_a") : id("wagon_brake_a");
+        const bool with_brake = sale(brake);
+        if (with_brake) used += content->vehicles[static_cast<std::size_t>(brake)].length_mm;
+        const i32 len = content->vehicles[static_cast<std::size_t>(car)].length_mm;
+        const int n = clamp_of<i32>((kPlatformTiles * 8000 - used) / max_of(1, len), 1, 8);
+        for (int i = 0; i < n; ++i) v.push_back(car);
+        if (with_brake) v.push_back(brake);
+        return v;
+    }
+
+    std::vector<i32> consist_for(Kind k, u8 rail = kRailPlain) const {
+        if (g_until > 0) return era_consist(k, rail);
         std::vector<i32> v;
         v.push_back(content->find_vehicle("loco_tank_a"));
         const char* wagon = k == Kind::Passengers ? "coach_a" : (k == Kind::Coal ? "wagon_coal_a" : (k == Kind::Grain ? "wagon_grain_a" : "wagon_van_a"));
@@ -548,9 +646,9 @@ struct Pilot {
         return v;
     }
 
-    i64 consist_price(Kind k) const {
+    i64 consist_price(Kind k, u8 rail = kRailPlain) const {
         i64 p = 0;
-        for (const i32 v : consist_for(k)) p += content->vehicles[static_cast<std::size_t>(v)].price;
+        for (const i32 v : consist_for(k, rail)) p += content->vehicles[static_cast<std::size_t>(v)].price;
         const TierRules* t = w.tier_rules();
         return t != nullptr ? p * t->build_permille / 1000 : p;
     }
@@ -598,30 +696,30 @@ struct Pilot {
         Site sa;
         Site sb;
         if (force_a != nullptr) sa = *force_a;
-        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a)) {
+        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail)) {
             log.push_back("no site at " + pr.a.name);
             return false;
         }
         const u32 undo_before = w.undo_seq;
         i64 cost = 0;
-        const SiteCommands ca = site_commands(sa);
+        const SiteCommands ca = site_commands(sa, pr.rail);
         u32 st_a = kNoId;
         u32 depot = kNoId;
-        bool ok = build(ca.platform1, &cost, &st_a);
+        bool ok = (!ca.has_guide || build(ca.guide, &cost, nullptr)) && build(ca.platform1, &cost, &st_a);
         Command p2 = ca.platform2;
         p2.a[5] = static_cast<i32>(st_a);
         ok = ok && build(p2, &cost, nullptr) && build(ca.throat, &cost, nullptr) && build(ca.depot, &cost, &depot);
         Site sb_found;
         if (ok && force_b != nullptr) sb_found = *force_b;
-        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b)) {
+        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail)) {
             log.push_back("no site at " + pr.b.name);
             ok = false;
         }
         sb = sb_found;
         u32 st_b = kNoId;
         if (ok) {
-            const SiteCommands cb = site_commands(sb);
-            ok = build(cb.platform1, &cost, &st_b);
+            const SiteCommands cb = site_commands(sb, pr.rail);
+            ok = (!cb.has_guide || build(cb.guide, &cost, nullptr)) && build(cb.platform1, &cost, &st_b);
             Command q2 = cb.platform2;
             q2.a[5] = static_cast<i32>(st_b);
             ok = ok && build(q2, &cost, nullptr) && build(cb.throat, &cost, nullptr);
@@ -634,7 +732,7 @@ struct Pilot {
             std::vector<u32> forbidden;
             bool laid = false;
             for (int attempt = 0; attempt < 10 && !laid; ++attempt) {
-                router.prepare(forbidden);
+                router.prepare(forbidden, pr.rail == kRailMaglev);
                 std::vector<PieceRef> route;
                 if (!router.route(ax, ay, heading_of_edge(sa.fwd), bx, by, heading_of_edge(opposite_edge(sb.fwd)), route)) {
                     for (const auto& [nx0, ny0] : {std::pair<i32, i32>{ax, ay}, std::pair<i32, i32>{bx, by}}) {
@@ -654,6 +752,7 @@ struct Pilot {
                     break;
                 }
                 tool::DragOptions opt;
+                opt.rail = pr.rail;
                 const Command lay = tool::lay_route(w.map, *content, route, opt);
                 const Plan plan = w.plan(lay);
                 if (plan.ok()) {
@@ -697,8 +796,9 @@ struct Pilot {
         w.execute(cmd::set_name(2, rec.line, rec.name.c_str()));
         w.execute(cmd::line_add_stop(rec.line, st_a, 0, 0));
         w.execute(cmd::line_add_stop(rec.line, st_b, 0, 0));
-        w.execute(cmd::line_set_consist(rec.line, consist_for(pr.kind)));
-        rec.train_price = consist_price(pr.kind);
+        rec.rail = pr.rail;
+        w.execute(cmd::line_set_consist(rec.line, consist_for(pr.kind, pr.rail)));
+        rec.train_price = consist_price(pr.kind, pr.rail);
         rec.route = laid_route;
         lines.push_back(rec);
         buy_train(lines.back());
@@ -770,6 +870,7 @@ struct Pilot {
                 }
                 if (!back) continue;
                 tool::DragOptions opt;
+                opt.rail = l.rail;
                 const Command lay = tool::lay_route(w.map, *content, loop, opt);
                 if (!w.plan(lay).ok()) continue;
                 const u32 undo_before = w.undo_seq;
@@ -802,7 +903,146 @@ struct Pilot {
         if (!r.ok()) return false;
         l.trains_bought += r.cost;
         ++l.trains;
+        if (const Line* line = w.lines.get(l.line); line != nullptr && !line->consist.empty()) bought(content->vehicles[line->consist[0]].id);
         return true;
+    }
+
+    // Every tile layer of a line's track (its stations, throats, loop, depot): from its first
+    // station along every piece joined to it.
+    std::vector<RailItem> line_track(const LineRec& l, u8 kind) const {
+        std::vector<RailItem> out;
+        const Station* st = w.stations.get(l.st_a);
+        if (st == nullptr) return out;
+        std::vector<PieceRef> todo;
+        std::vector<u64> seen;
+        for (const u32 ti : st->tiles)
+            for (int p = 0; p < kPieceCount; ++p)
+                if ((w.map.tile_at(ti).track & (1u << p)) != 0) todo.push_back(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0));
+        std::vector<std::pair<u32, u8>> tiles;
+        while (!todo.empty()) {
+            const PieceRef r = todo.back();
+            todo.pop_back();
+            const u64 key = static_cast<u64>(r) & ~1ull; // both directions alike
+            if (std::find(seen.begin(), seen.end(), key) != seen.end()) continue;
+            seen.push_back(key);
+            tiles.push_back({ref_tile(r), static_cast<u8>(ref_layer(r))});
+            for (const u32 dir : {0u, 1u}) {
+                RefList next;
+                successors(w.map, make_ref(ref_tile(r), ref_layer(r), ref_piece(r), dir), next);
+                for (int i = 0; i < next.n; ++i) todo.push_back(next.v[i]);
+            }
+        }
+        std::sort(tiles.begin(), tiles.end());
+        tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
+        for (const auto& [ti, layer] : tiles) out.push_back(RailItem{w.map.tile_x(ti), w.map.tile_y(ti), layer, kind});
+        if (const Depot* d = w.depots.get(l.depot); d != nullptr) out.push_back(RailItem{w.map.tile_x(d->tile), w.map.tile_y(d->tile), kLayerSurface, kind});
+        return out;
+    }
+
+    // Upgrades a line's track; false when it cannot (yet), or there is not the money.
+    bool upgrade(LineRec& l, u8 kind, const char* what) {
+        const Command c = cmd::set_rail(line_track(l, kind));
+        const Plan pl = w.plan(c);
+        if (!pl.ok() || w.companies[0].money < pl.cost + reserve) return false;
+        if (!w.execute(c).ok()) return false;
+        l.rail = kind;
+        char buf[160];
+        std::snprintf(buf, sizeof(buf), "%s %s (%lld)", l.name.c_str(), what, static_cast<long long>(pl.cost));
+        dec_done.push_back(buf);
+        SAY("  %d: %s\n", w.cal.year, buf);
+        return true;
+    }
+
+    // The decades game, every 300 ticks: the era's trains, old ones renewed, track wired and made
+    // fast, a maglev line when there can be one.
+    void decades_tick() {
+        Company& co = w.companies[0];
+        const i32 year = w.cal.year;
+        // Each line's train follows the era.
+        for (LineRec& l : lines) {
+            const std::vector<i32> want = era_consist(l.kind, l.rail);
+            Line* line = w.lines.get(l.line);
+            if (line == nullptr || want.empty()) continue;
+            std::vector<u16> now(want.begin(), want.end());
+            if (line->consist != now) {
+                w.execute(cmd::line_set_consist(l.line, want));
+                i64 price = 0;
+                for (const i32 v : want) price += content->vehicles[static_cast<std::size_t>(v)].price;
+                const TierRules* t = w.tier_rules();
+                l.train_price = t != nullptr ? price * t->build_permille / 1000 : price;
+            }
+        }
+        // One old train renewed at a time: past its life, or of an earlier era's make after 15 years.
+        for (LineRec& l : lines) {
+            const Line* line = w.lines.get(l.line);
+            if (line == nullptr || line->consist.empty() || co.money < l.train_price + reserve) continue;
+            for (u32 ti = 0; ti < w.trains.slot_count(); ++ti) {
+                if (!w.trains.alive_at(ti) || w.trains.at(ti).line != l.line) continue;
+                const Train& t = w.trains.at(ti);
+                // Its engine and the line's (the first powered vehicle: an engine that ran round is at the other end).
+                const auto engine_of = [&](const std::vector<u16>& vs) {
+                    for (const u16 v : vs)
+                        if (content->vehicles[v].power_w > 0) return static_cast<int>(v);
+                    return vs.empty() ? -1 : static_cast<int>(vs[0]);
+                };
+                const int mine = engine_of(t.vehicles);
+                if (mine < 0) continue;
+                const VehicleType& eng = content->vehicles[static_cast<std::size_t>(mine)];
+                const i32 age = year - t.built_year;
+                if (!(age >= eng.life_years || (mine != engine_of(line->consist) && age >= 15))) continue;
+                const u32 old = w.trains.id_at(ti);
+                if (!buy_train(l)) return;
+                w.execute(cmd::recall(old));
+                if (w.execute(cmd::sell_train(old)).ok()) --l.trains;
+                SAY("  %d: %s renewed (a %s of %d years)\n", year, l.name.c_str(), eng.id.c_str(), age);
+                return;
+            }
+        }
+        // Wires, when an electric engine beats the line's best on plain track.
+        const auto best_speed = [&](u8 rail) {
+            i32 v = 0;
+            for (const VehicleType& vt : content->vehicles)
+                if (vt.role == VehicleRole::Loco && vt.power_w > 0 && vt.capacity == 0 && vt.on_sale(year) && rail_allows(rail, vt.needs) && vt.needs != kRailHighSpeed)
+                    v = max_of(v, static_cast<i32>(vt.power_w / 1000));
+            return v;
+        };
+        if (year >= content->available_from("track_electric") && best_speed(kRailElectric) > best_speed(kRailPlain))
+            for (LineRec& l : lines)
+                if (l.rail == kRailPlain && upgrade(l, kRailElectric, "wired")) return;
+        // High speed for the busiest passenger line, once its trains are on sale.
+        const int hst = content->find_vehicle("hst_1995_a_power");
+        if (hst >= 0 && content->vehicles[static_cast<std::size_t>(hst)].on_sale(year) && year >= content->available_from("track_highspeed")) {
+            LineRec* best = nullptr;
+            bool have = false;
+            for (LineRec& l : lines) {
+                have = have || l.rail == kRailHighSpeed;
+                if (l.kind == Kind::Passengers && l.rail != kRailMaglev && (best == nullptr || l.income > best->income)) best = &l;
+            }
+            if (!have && best != nullptr && upgrade(*best, kRailHighSpeed, "made high-speed")) return;
+        }
+        // A maglev line between the two biggest towns, once guideways and their trains can be had.
+        const int mag = content->find_vehicle("maglev_car_a");
+        const int swift = content->find_vehicle("maglev_2045_lead_a");
+        const bool mag_sale = (mag >= 0 && content->vehicles[static_cast<std::size_t>(mag)].on_sale(year)) || (swift >= 0 && content->vehicles[static_cast<std::size_t>(swift)].on_sale(year));
+        if (!maglev_tried && mag_sale && year >= content->available_from("track_maglev") && year >= maglev_retry_year) {
+            std::vector<u32> towns;
+            for (u32 i = 0; i < w.towns.slot_count(); ++i)
+                if (w.towns.alive_at(i)) towns.push_back(i);
+            std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.at(a).population > w.towns.at(b).population; });
+            if (towns.size() < 2) return;
+            Project pr{Kind::Passengers, town_place(w, towns[0]), town_place(w, towns[1]), {}, kRailMaglev};
+            if (co.money < estimate(pr) + reserve) return;
+            const std::size_t before = lines.size();
+            if (build_line(pr)) {
+                maglev_tried = true;
+                dec_done.push_back("maglev " + lines.back().name);
+                SAY("  %d: maglev line %s opened\n", year, lines.back().name.c_str());
+            } else {
+                maglev_retry_year = year + 5;
+                dec_done.push_back("no maglev line yet (" + (log.empty() ? std::string("?") : log.back()) + ")");
+            }
+            (void)before;
+        }
     }
 
     std::string date() const {
@@ -817,7 +1057,7 @@ struct Pilot {
         const i64 tiles = max_of(abs_of(pr.a.cx - pr.b.cx), abs_of(pr.a.cy - pr.b.cy)) * 11 / 10;
         const i64 base = tiles * 260 + 2 * 9000 + 1500;
         const TierRules* t = w.tier_rules();
-        return (t != nullptr ? base * t->build_permille / 1000 : base) + consist_price(pr.kind);
+        return (t != nullptr ? base * t->build_permille / 1000 : base) * (pr.rail == kRailMaglev ? 4 : 1) + consist_price(pr.kind, pr.rail);
     }
 
     void monthly() {
@@ -828,6 +1068,7 @@ struct Pilot {
             if (line == nullptr) continue;
             l.income += line->last_month.income;
             l.running += line->last_month.cost;
+            dec_income[static_cast<int>(l.kind)] += line->last_month.income;
             l.year_income += line->last_month.income;
             l.year_running += line->last_month.cost;
             for (const u32 st : {l.st_a, l.st_b}) {
@@ -836,6 +1077,8 @@ struct Pilot {
                 if (s->cargo[l.cargo].active) {
                     l.rating_sum += s->cargo[l.cargo].rating;
                     ++l.rating_n;
+                    dec_rating[l.kind == Kind::Passengers ? 0 : 1] += s->cargo[l.cargo].rating;
+                    ++dec_rating_n[l.kind == Kind::Passengers ? 0 : 1];
                 }
             }
             if (l.paid_back_month < 0 && l.income - l.running >= l.construction + l.trains_bought)
@@ -882,7 +1125,7 @@ struct Pilot {
                 rating = min_of(rating, s->cargo[l.cargo].rating);
             }
             u32 capacity = 0;
-            for (const i32 v : consist_for(l.kind)) capacity += static_cast<u32>(content->vehicles[static_cast<std::size_t>(v)].capacity);
+            for (const i32 v : consist_for(l.kind, l.rail)) capacity += static_cast<u32>(content->vehicles[static_cast<std::size_t>(v)].capacity);
             const u32 need = l.kind == Kind::Passengers ? capacity : 2 * capacity; // freight: one train takes what a mine makes
             // The second train starts while the first stands at the far end: they then meet at the loop
             // rather than running one behind the other.
@@ -1011,6 +1254,7 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         return out;
     }
     w.execute(cmd::set_tier(tier_index));
+    if (g_until > 0) w.execute(cmd::set_calendar_pace(5400)); // the Saga pace: a year in three minutes
     w.companies[0].unlimited = false;
     w.companies[0].money = p.content->tiers[static_cast<std::size_t>(tier_index)].start_money;
     const i64 start = w.companies[0].money;
@@ -1080,10 +1324,18 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
     i32 rating_after = -1;
     bool books_ok = true;
     const u32 months = static_cast<u32>(years) * 12;
-    for (u32 month = 0; month < months; ++month) {
+    i32 next_decade = (w.cal.year / 10 + 1) * 10;
+    if (g_until > 0) {
+        OUT("\nthe decades: Saga pace, %d to %d\n", w.cal.year, g_until);
+        OUT("%5s %10s %10s %9s %9s %9s %6s %6s %6s  %-44s %s\n", "year", "balance", "pax", "coal", "grain", "flour", "r.pax", "r.frt", "trains", "towns (people, tallest class)", "bought; built");
+    }
+    for (u32 month = 0; g_until > 0 ? w.cal.year < g_until : month < months; ++month) {
         for (u32 k = 0; k < balance::kMonthTicks; ++k) {
             w.step();
-            if (k % 300 == 299) p.consider_trains();
+            if (k % 300 == 299) {
+                p.consider_trains();
+                if (g_until > 0) p.decades_tick();
+            }
             if ((k & 7) != 0) continue; // a sample every eighth tick
             for (LineRec& l : p.lines) {
                 for (u32 ti = 0; ti < w.trains.slot_count(); ++ti) {
@@ -1154,7 +1406,35 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
                 rating_after = after_sum / after_n;
             }
         }
-        if ((month + 1) % 12 == 0) {
+        if (g_until > 0 && (w.cal.year >= next_decade || w.cal.year >= g_until)) { // a line of the decades table
+            next_decade = (w.cal.year / 10 + 1) * 10;
+            i32 trains = 0;
+            for (const LineRec& l : p.lines) trains += l.trains;
+            std::string towns_s;
+            for (u32 ti = 0; ti < w.towns.slot_count() && ti < 3; ++ti) {
+                if (!w.towns.alive_at(ti)) continue;
+                const Town& t = w.towns.at(ti);
+                int tallest = 0;
+                for (const House& h : t.houses)
+                    if (const MapObject* o = w.map.objects.get(h.object); o != nullptr) tallest = max_of<int>(tallest, p.content->objects[o->type].height_class);
+                char tb[64];
+                std::snprintf(tb, sizeof(tb), "%s%s %u H%d", towns_s.empty() ? "" : ", ", t.name.substr(0, 5).c_str(), t.population, tallest);
+                towns_s += tb;
+            }
+            std::string bought_s;
+            for (const auto& b : p.dec_bought) bought_s += (bought_s.empty() ? "" : ", ") + std::to_string(b.second) + " " + b.first;
+            for (const std::string& d : p.dec_done) bought_s += "; " + d;
+            OUT("%5d %10lld %10lld %9lld %9lld %9lld %5d%% %5d%% %6d  %-44s %s\n", w.cal.year, static_cast<long long>(co.money), static_cast<long long>(p.dec_income[0]),
+                static_cast<long long>(p.dec_income[1]), static_cast<long long>(p.dec_income[2]), static_cast<long long>(p.dec_income[3]),
+                p.dec_rating_n[0] > 0 ? static_cast<int>(p.dec_rating[0] / p.dec_rating_n[0] / 10) : 0, p.dec_rating_n[1] > 0 ? static_cast<int>(p.dec_rating[1] / p.dec_rating_n[1] / 10) : 0,
+                trains, towns_s.c_str(), bought_s.c_str());
+            for (i64& v : p.dec_income) v = 0;
+            p.dec_rating[0] = p.dec_rating[1] = 0;
+            p.dec_rating_n[0] = p.dec_rating_n[1] = 0;
+            p.dec_bought.clear();
+            p.dec_done.clear();
+        }
+        if (g_until == 0 && (month + 1) % 12 == 0) {
             const u32 year = (month + 1) / 12;
             i64 by_kind[4] = {};
             i64 profit_kind[4] = {};
@@ -1288,11 +1568,13 @@ int main(int argc, char** argv) {
         else if (a == "--years" && i + 1 < argc) years = std::atoi(argv[++i]);
         else if (a == "--quiet") g_quiet = true;
         else if (a == "--check") check = true;
+        else if (a == "--until" && i + 1 < argc) g_until = std::atoi(argv[++i]);
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--quiet] [--check]\n");
             return 2;
         }
     }
+    if (g_until > 0) return run_game(content_dir, map_path, tier, years, false, 2, nullptr).status; // the decades game: no twin
     // The twin first, silently: one train a line at most.
     const bool quiet = g_quiet;
     g_quiet = true;

@@ -33,12 +33,12 @@
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 56.1,
+  "px_per_m": 56.0,
   "coverage": 0.471,
   "area_m2": 9.82,
   "borrowed_faces": 0,
   "seconds": 1.2,
-  "device": "CPU",
+  "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -50,8 +50,8 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.379,
-   0.124,
+   0.245,
+   0.256,
    0.0,
    1.0
   ]

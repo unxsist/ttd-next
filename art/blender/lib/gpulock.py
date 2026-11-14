@@ -17,7 +17,7 @@ On machines without the lock folder's drive (the small machine) it does nothing.
 the player plays the game on this machine. Cycles kernels on the display GPU stall a game's frames for seconds and the
 window goes black (found 2026-11-14), so before taking the lock a process also waits while the player is playing: while a
 Waybill.exe runs that is not one of the offscreen runs (no -RenderOffscreen on its command line), or while
-the file C:\ttd\locks\player.lock exists (the player can create it for any other game).
+the file player.lock next to the GPU lock exists (the player can create it for any other game).
 """
 import contextlib
 import os

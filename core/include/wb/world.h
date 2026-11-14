@@ -368,6 +368,7 @@ enum class EventType : u8 {
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
     HouseBuilt = 16,      // a town id, b the new house's map object id
+    EraBegins = 19,       // a the era (index into Content::eras), b the calendar year
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
 };
@@ -449,6 +450,7 @@ struct World {
     const TrackGraph& track_graph(); // rebuilds if needed
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
     u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
+    int era() const { return content != nullptr ? content->era_at(cal.year) : -1; } // the calendar's era
     const TierRules* tier_rules() const { return content != nullptr && tier < content->tiers.size() ? &content->tiers[tier] : nullptr; }
 };
 

@@ -85,6 +85,23 @@ struct IndustryType {
     std::vector<i16> accepts;         // consumer: what it takes in (processing takes its inputs)
 };
 
+// ---- Eras and paces (content/eras.wbdata) ---------------------------------------------
+// The calendar years fall into eras; each brings its own buildings, roads, track and trains
+// (the plan, "After M2: the decades"). Eras follow the calendar, never the economy month.
+struct EraDef {
+    std::string id;   // "victorian", "interwar", "cold_war", "contemporary"
+    std::string name;
+    i32 from_year = 0; // it begins on 1 January of this year and lasts until the next era begins
+};
+// How fast the calendar runs, chosen at a new game: ticks per calendar year. The economy month
+// stays 3,000 ticks on every pace, so money keeps its feel; the years, the ageing and the eras
+// go faster or slower.
+struct PaceDef {
+    std::string id;   // "long", "normal", "saga"
+    std::string name;
+    i32 ticks_per_year = 36000;
+};
+
 // ---- Difficulty tiers (spec 12 4.2, 06 4.8, 08 4.10) -------------------------------------
 // Prices in wb/balance.h are base prices: the Medium tier, factor 1000.
 struct TierRules {
@@ -150,6 +167,10 @@ struct Content {
     std::vector<BridgeKind> bridges;
     std::vector<IndustryType> industries;
     std::vector<TierRules> tiers;
+    std::vector<EraDef> eras;      // in order of their years
+    std::vector<PaceDef> paces;
+    i16 default_pace = -1;
+    std::vector<std::pair<std::string, i32>> available; // a thing and the year it can first be built ("track_electric", 1895)
     i16 default_tier = -1; // a new world's tier: the one marked 'default', or -1 when there are none
     i16 passengers = -1; // index of the cargo with id "passengers", or -1
     i16 mail = -1;       // index of the cargo with id "mail", or -1
@@ -161,6 +182,9 @@ struct Content {
     int find_bridge(std::string_view id) const;  // -1 if unknown
     int find_industry(std::string_view id) const; // -1 if unknown
     int find_tier(std::string_view id) const;     // -1 if unknown
+    int find_pace(std::string_view id) const;     // -1 if unknown
+    int era_at(i32 year) const;                   // the era a calendar year falls in, or -1 when there are no eras
+    i32 available_from(std::string_view what) const; // the first year it can be built; 0 when the content does not say
 };
 
 using ContentPtr = std::shared_ptr<const Content>;
@@ -172,6 +196,7 @@ bool load_cargo_text(std::string_view text, Content& content, std::string* err);
 bool load_bridges_text(std::string_view text, Content& content, std::string* err);
 bool load_industries_text(std::string_view text, Content& content, std::string* err); // after the cargo
 bool load_tiers_text(std::string_view text, Content& content, std::string* err);
+bool load_eras_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
 // The one way to load the game's content. The core knows which files there are and in which
@@ -182,7 +207,7 @@ void finish_content(Content& content);
 using ContentReadFn = bool (*)(void* user, const char* name, std::string& out);
 ContentPtr load_content(ContentReadFn read, void* user, std::string* err);
 int content_file_count();
-const char* content_file_name(int index); // "tiers.wbdata", "cargo.wbdata", "bridges.wbdata", "industries.wbdata", "objects.wbreg", "vehicles.wbveh"
+const char* content_file_name(int index); // "tiers.wbdata", "eras.wbdata", "cargo.wbdata", "bridges.wbdata", "industries.wbdata", "objects.wbreg", "vehicles.wbveh"
 
 // The same, from the files in directory `dir`.
 ContentPtr load_content_dir(const char* dir, std::string* err);

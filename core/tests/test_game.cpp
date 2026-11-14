@@ -736,6 +736,36 @@ WB_TEST(a_train_sent_back_runs_to_the_stop_before) {
     WB_EXPECT(arrived);
 }
 
+// ---- The decades ---------------------------------------------------------------------
+
+WB_TEST(eras_follow_the_calendar_at_the_chosen_pace) {
+    const ContentPtr content = wbt::game_content();
+    WB_EXPECT_EQ(content->eras.size(), 4);
+    WB_EXPECT(content->eras[static_cast<std::size_t>(content->era_at(1905))].id == "victorian");
+    WB_EXPECT(content->eras[static_cast<std::size_t>(content->era_at(1917))].id == "victorian");
+    WB_EXPECT(content->eras[static_cast<std::size_t>(content->era_at(1935))].id == "interwar");
+    WB_EXPECT(content->eras[static_cast<std::size_t>(content->era_at(1965))].id == "cold_war");
+    WB_EXPECT(content->eras[static_cast<std::size_t>(content->era_at(2050))].id == "contemporary");
+    WB_EXPECT_EQ(content->available_from("track_electric"), 1895);
+    const int saga = content->find_pace("saga");
+    WB_EXPECT(saga >= 0 && content->paces[static_cast<std::size_t>(saga)].ticks_per_year == 5400);
+    // A game started in 1917 at Saga pace: the interwar years begin a few seconds in.
+    World w;
+    w.init(content, 16, 16, 4, 1);
+    WB_MUST(w, cmd::set_calendar_pace(content->paces[static_cast<std::size_t>(saga)].ticks_per_year));
+    WB_MUST(w, cmd::set_calendar_date(1917, 300));
+    for (u32 i = 0; i < 2 * 5400; ++i) w.step();
+    int began = 0;
+    for (const Event& e : w.events)
+        if (e.type == EventType::EraBegins) {
+            ++began;
+            WB_EXPECT(content->eras[e.a].id == "interwar" && e.b == 1918);
+        }
+    WB_EXPECT_EQ(began, 1);
+    WB_EXPECT_EQ(w.cal.year, 1919);
+    WB_EXPECT_EQ(w.economy_month(), 3u); // the money's month is the same 3,000 ticks on every pace
+}
+
 // ---- Seeds for later worlds ---------------------------------------------------------
 
 WB_TEST(the_calendar_runs_on_past_2050) {

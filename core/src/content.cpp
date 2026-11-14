@@ -29,6 +29,25 @@ int Content::find_bridge(std::string_view id) const {
     return -1;
 }
 
+int Content::find_pace(std::string_view id) const {
+    for (std::size_t i = 0; i < paces.size(); ++i)
+        if (paces[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+int Content::era_at(i32 year) const {
+    int at = eras.empty() ? -1 : 0;
+    for (std::size_t i = 0; i < eras.size(); ++i)
+        if (year >= eras[i].from_year) at = static_cast<int>(i);
+    return at;
+}
+
+i32 Content::available_from(std::string_view what) const {
+    for (const auto& a : available)
+        if (a.first == what) return a.second;
+    return 0;
+}
+
 int Content::find_tier(std::string_view id) const {
     for (std::size_t i = 0; i < tiers.size(); ++i)
         if (tiers[i].id == id) return static_cast<int>(i);
@@ -284,6 +303,36 @@ bool load_bridges_text(std::string_view text, Content& content, std::string* err
     return true;
 }
 
+bool load_eras_text(std::string_view text, Content& content, std::string* err) {
+    // era <id> "<name>" from <year>  |  pace <id> "<name>" <ticks per year> [default]  |  available <what> <year>
+    TextScanner sc(text);
+    TextLine ln;
+    while (sc.next(ln)) {
+        if (ln.is("era")) {
+            EraDef e;
+            e.id = std::string(ln[1]);
+            e.name = std::string(ln[2]);
+            if (ln[3] != "from" || !parse_i32(ln[4], e.from_year)) return text_error(err, ln.line_no, "era needs: <id> \"name\" from <year>");
+            if (!content.eras.empty() && e.from_year <= content.eras.back().from_year) return text_error(err, ln.line_no, "eras must be in order of their years");
+            content.eras.push_back(std::move(e));
+        } else if (ln.is("pace")) {
+            PaceDef pc;
+            pc.id = std::string(ln[1]);
+            pc.name = std::string(ln[2]);
+            if (!parse_i32(ln[3], pc.ticks_per_year) || pc.ticks_per_year < 300) return text_error(err, ln.line_no, "pace needs: <id> \"name\" <ticks per year, 300 or more>");
+            if (ln[4] == "default") content.default_pace = static_cast<i16>(content.paces.size());
+            content.paces.push_back(std::move(pc));
+        } else if (ln.is("available")) {
+            i32 year = 0;
+            if (ln[1].empty() || !parse_i32(ln[2], year)) return text_error(err, ln.line_no, "available needs: <what> <year>");
+            content.available.emplace_back(std::string(ln[1]), year);
+        } else {
+            return text_error(err, ln.line_no, "expected era, pace or available");
+        }
+    }
+    return true;
+}
+
 bool load_tiers_text(std::string_view text, Content& content, std::string* err) {
     // tier <id> "<name>" [start_money <n>] [build <permille>] [running <permille>] [upkeep <permille>]
     //      [income <permille>] [rating_start <n>] [rating_floor <n>] [natural <permille>] [default]
@@ -485,6 +534,23 @@ void finish_content(Content& content) {
         }
         w.put_i16(content.default_tier);
     }
+    if (!content.eras.empty() || !content.paces.empty()) {
+        w.put_u32(static_cast<u32>(content.eras.size()));
+        for (const EraDef& e : content.eras) {
+            w.put_str(e.id);
+            w.put_i32(e.from_year);
+        }
+        w.put_u32(static_cast<u32>(content.paces.size()));
+        for (const PaceDef& pc : content.paces) {
+            w.put_str(pc.id);
+            w.put_i32(pc.ticks_per_year);
+        }
+        w.put_u32(static_cast<u32>(content.available.size()));
+        for (const auto& a : content.available) {
+            w.put_str(a.first);
+            w.put_i32(a.second);
+        }
+    }
     content.hash = h.finish();
 }
 
@@ -499,6 +565,7 @@ struct ContentFile {
 // one defines (the vehicles name their cargo). A new content file is added here and nowhere else.
 constexpr ContentFile kContentFiles[] = {
     {"tiers.wbdata", false, load_tiers_text},
+    {"eras.wbdata", false, load_eras_text},
     {"cargo.wbdata", false, load_cargo_text},
     {"bridges.wbdata", false, load_bridges_text},
     {"industries.wbdata", false, load_industries_text},

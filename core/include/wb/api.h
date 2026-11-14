@@ -153,6 +153,7 @@ struct Snapshot {
     u32 year_q16 = 0;      // fraction of the year elapsed, Q16 (0 = 1 January)
     u32 season_q16 = 0;    // 0 = start of spring (1 March), 0x4000 summer, 0x8000 autumn, 0xC000 winter
     u32 ticks_per_year = 0;
+    i32 era = -1;          // index into Content::eras of the calendar year's era, or -1 when the content has none
     bool calendar_frozen = false;
 
     std::shared_ptr<const MapSnapshot> map;

@@ -98,5 +98,6 @@ constexpr i32 kRunRoundCostMm = 160000;
 constexpr i32 kClaimCostMm = 24000;    // routing: a piece another train holds
 constexpr i32 kPlatformBusyMm = 400000; // routing: a platform another train stands at or is bound for
 constexpr i32 kDepotSpeedMmS = 4167;   // 15 km/h while leaving a depot
+constexpr i32 kDesignLifeYears = 30;   // economy years; a train's value falls to a tenth over this (spec 10 4.6)
 
 } // namespace wb::balance

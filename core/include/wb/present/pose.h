@@ -50,6 +50,9 @@ struct TrainView {
     // `wait_ref` is the piece it could not have.
     u32 held_idx = 0;
     PieceRef wait_ref = 0;
+    // Slice 2: depots and selling.
+    u32 depot_target = kNoId; // the depot it is running to, when it was sent to one
+    i64 value = 0;            // what it would fetch if sold now (it must be in a depot to be sold)
 };
 
 struct Xform {

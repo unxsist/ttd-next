@@ -685,7 +685,8 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |
 | Bridge speed limits (`BridgeKind::top_speed_mm_s`) | not enforced | enforced (03) |
 | A train with no way forward out on the line | reports `NoRoute` | may reverse (05, lost trains) |
-| Trains | cannot return to a depot or be sold | spec 10 |
+| Trains entering a depot | vanish when the head reaches the back wall; no recall of a stranded train | vehicle by vehicle at the door; `Recall` (spec 10) |
+| A train's value | by economy years and one design life for all | by calendar age and each model's design life |
 | Station spacing, station buildings, catchment by building | none: 12 tiles round every platform tile | 06 4.1 |
 | Terraforming | corners only (no level-area drag, no clearing command) | 01 4.6 |
 | Undo | always a full refund, records never expire | by tier (02 4.9) |
@@ -835,6 +836,33 @@ tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
   water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
   corner, `level` its new height, `d[0]` the change.
 - The M1 `Terraform` command still exists for map making; it refuses any tile with track.
+
+### 15.4 Depots, selling, another line
+
+```cpp
+sim.submit(cmd::send_to_depot(train));          // the depot it reaches soonest (Plan::id says which)
+sim.submit(cmd::send_to_depot(train, depot));   // that one
+sim.submit(cmd::sell_train(train));             // in a depot; Plan::cost is minus what it fetches
+sim.submit(cmd::train_set_line(train, line));   // onto another line; also sends a stopped train out again
+```
+
+- **`SendToDepot`** sends a train to a depot. It finishes boarding at once if it stands at a
+  platform, gives back the track it holds beyond where it can still stop (so it can take a
+  turnout it was about to pass), runs there (turning round if that is the shorter way), and goes
+  in: `TrainEnteredDepot`, `state == InDepot`, `reason == Stopped`. It disappears when its head
+  reaches the back of the depot; the engine may fade it in at the door. It stays there, holds no
+  track and costs no running costs, until it is sold or given a line. On its way,
+  `TrainView::depot_target` names the depot and `next_station` is `kNoId`. Refused with
+  `Err::NotConnected` when no track leads to that depot (or, with no depot named, to any).
+- **`SellTrain`** works only for a train in a depot. It fetches `TrainView::value`: what it cost if
+  it never left the depot it was bought in (so buying by mistake is undone by selling at once),
+  else falling in a straight line to a tenth over 30 economy years (spec 10 4.6;
+  `balance::kDesignLifeYears` until vehicles have a design life of their own). The money is booked
+  under `vehicles` (negative). Event `TrainSold`.
+- **`TrainSetLine`** on a running train switches it to the new line. It gives back the track
+  ahead beyond its braking distance and plans to the new line's next stop; standing at one of
+  the new line's stations, it goes on to the stop after that one. On a train stopped in a depot
+  it sends it out on that line. It also calls off a trip to a depot.
 
 ## 16. Not there yet
 

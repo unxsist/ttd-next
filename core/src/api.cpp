@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "sim_internal.h"
 #include "wb/mapfile.h"
 
 namespace wb {
@@ -239,6 +240,8 @@ void Sim::publish_locked() {
         v.station = t.last_station;
         v.vehicles = t.vehicles;
         v.reason = static_cast<u8>(t.reason);
+        v.depot_target = t.depot_target;
+        v.value = train_value(world_, t);
         v.blocked_by = t.blocked_by;
         v.depot = (in_depot || t.emerging) ? t.depot : kNoId;
         v.vehicle_flags = t.vflags;
@@ -254,8 +257,8 @@ void Sim::publish_locked() {
         v.odometer_mm = t.odometer_mm;
         v.length_mm = t.spec.length_mm;
         if (const Line* line = world_.lines.get(t.line); line != nullptr && !line->stops.empty()) {
-            const std::size_t stop = (t.leg_count > 0 ? t.legs[0].stop : t.next_stop) % line->stops.size();
-            v.next_station = line->stops[stop].station;
+            const std::size_t stop = (t.leg_count > 0 && t.legs[0].stop != kLegDepot ? t.legs[0].stop : t.next_stop) % line->stops.size();
+            if (!world_.depots.valid(t.depot_target)) v.next_station = line->stops[stop].station;
         }
         if (in_depot) { // not on the track yet: it has no place, only a state
             snap->trains.push_back(std::move(v));

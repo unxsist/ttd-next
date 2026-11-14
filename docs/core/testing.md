@@ -90,7 +90,6 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after slice 2: balance, "Why?", recall, world id): no warnings at `/W4`;
-65 of 65 tests pass; hashes identical; the autopilot built with MSVC plays twenty Cozy years on
-Marlvale to the same balance as on Linux (¤2,082,434). Send `content/tiers.wbdata` and
-`core/tools/autopilot.cpp` along.
+Last checked 2026-11-14 (after the decades: towns, compressed saves, chunked maps): no
+warnings at `/W4`; 75 of 75 tests pass; the golden replays give the same hashes as on Linux. Send
+`content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).

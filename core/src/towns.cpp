@@ -887,7 +887,7 @@ bool town_step(World& w, u32 slot, Step step) {
 
 // A new street: a road tile beside one of the town's roads, onto open land, near the centre.
 bool extend_street(World& w, u32 slot) {
-    Map& m = w.map;
+    const Map& m = w.map; // the search reads; the street is written through w.map
     Town& t = w.towns.at(slot);
     const u32 tid = w.towns.id_at(slot);
     const Land& l = town_land_cached(w, t, tid);
@@ -945,13 +945,13 @@ bool extend_street(World& w, u32 slot) {
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
     const Cand& p = cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];
     const int back = opposite_edge(static_cast<Edge>(p.e));
-    Tile& nt = m.tile(p.x, p.y);
+    Tile& nt = w.map.tile(p.x, p.y);
     nt.forest_type = 0;
     nt.forest_density = 0;
     nt.road = make_road(kRoadStreet, 1 << back, era_surface(w, kRoadStreet, true));
-    Tile& ft = m.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
+    Tile& ft = w.map.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
     ft.road = static_cast<u16>(ft.road | (1u << p.e));
-    world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+    world_event(w, EventType::RoadOpened, tid, w.map.tile_index(p.x, p.y));
     towns_changed(w, min_of(p.x, p.x + kEdgeDx[back]), min_of(p.y, p.y + kEdgeDy[back]), max_of(p.x, p.x + kEdgeDx[back]), max_of(p.y, p.y + kEdgeDy[back]), kNoId,
                   kNoId);
     return true;
@@ -1028,7 +1028,9 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
 
 // Roads renew before buildings: from the centre out, a few streets a month.
 void pave_roads(World& w, u32 slot) {
-    Map& m = w.map;
+    const Map& m = w.map;
+    u8 want_of[8];
+    for (u8 c = 0; c < 8; ++c) want_of[c] = era_surface(w, c, true);
     const Town& t = w.towns.at(slot);
     const i32 r = town_radius_of(t) + 8;
     struct Due {
@@ -1043,14 +1045,14 @@ void pave_roads(World& w, u32 slot) {
             const Tile& tile = m.tile(x, y);
             if (tile.road == 0) continue;
             ++roads;
-            const u8 want = era_surface(w, road_class(tile.road), true);
+            const u8 want = want_of[road_class(tile.road)];
             if (road_surface(tile.road) < want) due.push_back(Due{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), m.tile_index(x, y), want});
         }
     if (due.empty()) return;
     std::sort(due.begin(), due.end(), [](const Due& a, const Due& b) { return a.d != b.d ? a.d < b.d : a.tile < b.tile; });
     const std::size_t n = min_of<std::size_t>(due.size(), 6 + roads / 30);
     for (std::size_t i = 0; i < n; ++i) {
-        Tile& tile = m.tile_at(due[i].tile);
+        Tile& tile = w.map.tile_at(due[i].tile);
         tile.road = make_road(road_class(tile.road), road_edges(tile.road), due[i].surface);
     }
     towns_changed(w, 0, 0, -1, -1, kNoId, kNoId); // surfaces: no picture shows them
@@ -1058,16 +1060,17 @@ void pave_roads(World& w, u32 slot) {
 
 // Once a year: the roads out in the country, all at once (nobody watches them change).
 void pave_country(World& w) {
-    Map& m = w.map;
+    const Map& m = w.map; // read through a const map: only the tiles paved are written (and their chunks copied)
+    u8 want[8];
+    for (u8 c = 0; c < 8; ++c) want[c] = era_surface(w, c, false);
     bool changed = false;
-    for (u32 i = 0; i < m.tile_count(); ++i) {
-        Tile& tile = m.tile_at(i);
-        if (tile.road == 0) continue;
-        const u8 want = era_surface(w, road_class(tile.road), false);
-        if (road_surface(tile.road) >= want) continue;
-        tile.road = make_road(road_class(tile.road), road_edges(tile.road), want);
-        changed = true;
-    }
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x) {
+            const u16 road = m.tile(x, y).road;
+            if (road == 0 || road_surface(road) >= want[road_class(road)]) continue;
+            w.map.tile(x, y).road = make_road(road_class(road), road_edges(road), want[road_class(road)]);
+            changed = true;
+        }
     if (changed) towns_changed(w, 0, 0, -1, -1, kNoId, kNoId);
 }
 

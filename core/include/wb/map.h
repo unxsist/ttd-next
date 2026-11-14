@@ -5,6 +5,7 @@
 // corner (x, y) is its south-west corner. One tile is 8 m, one level is 1 m.
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -196,6 +197,12 @@ struct Backdrop {
     std::vector<u8> cover;      // Ground per sample (what the land looks like there)
 };
 
+// The map keeps its tiles and corners in chunks of kMapChunk x kMapChunk, shared between copies
+// until one of them writes (docs/core/api.md 12.1): a snapshot of the map costs a pointer a chunk,
+// and the engine can tell which chunks changed between two snapshots (Map::chunk_unchanged).
+constexpr i32 kMapChunkShift = 5;
+constexpr i32 kMapChunk = 1 << kMapChunkShift; // 32 tiles, 256 m
+
 class Map {
 public:
     void reset(i32 width, i32 height, i32 base_level);
@@ -207,16 +214,26 @@ public:
     bool has_tile(i32 x, i32 y) const { return x >= 0 && y >= 0 && x < w_ && y < h_; }
     bool has_corner(i32 x, i32 y) const { return x >= 0 && y >= 0 && x <= w_ && y <= h_; }
     u32 tile_index(i32 x, i32 y) const { return static_cast<u32>(y) * static_cast<u32>(w_) + static_cast<u32>(x); }
-    i32 tile_x(u32 index) const { return static_cast<i32>(index % static_cast<u32>(w_)); }
-    i32 tile_y(u32 index) const { return static_cast<i32>(index / static_cast<u32>(w_)); }
+    i32 tile_x(u32 index) const { return static_cast<i32>(wshift_ >= 0 ? index & static_cast<u32>(w_ - 1) : index % static_cast<u32>(w_)); }
+    i32 tile_y(u32 index) const { return static_cast<i32>(wshift_ >= 0 ? index >> wshift_ : index / static_cast<u32>(w_)); }
 
-    Tile& tile(i32 x, i32 y) { return tiles_[tile_index(x, y)]; }
-    const Tile& tile(i32 x, i32 y) const { return tiles_[tile_index(x, y)]; }
-    Tile& tile_at(u32 index) { return tiles_[index]; }
-    const Tile& tile_at(u32 index) const { return tiles_[index]; }
+    // Writing access copies the tile's chunk first when a snapshot still shares it: read through a
+    // const Map where nothing is written.
+    Tile& tile(i32 x, i32 y) { return own_tiles(x, y).t[in_chunk(x, y)]; }
+    const Tile& tile(i32 x, i32 y) const { return tile_chunks_[tile_chunk_index(x, y)]->t[in_chunk(x, y)]; }
+    Tile& tile_at(u32 index) { return tile(tile_x(index), tile_y(index)); }
+    const Tile& tile_at(u32 index) const { return tile(tile_x(index), tile_y(index)); }
 
-    i32 corner(i32 x, i32 y) const { return corners_[corner_index(x, y)]; }
-    void set_corner(i32 x, i32 y, i32 level) { corners_[corner_index(x, y)] = static_cast<i8>(level); }
+    i32 corner(i32 x, i32 y) const { return corner_chunks_[corner_chunk_index(x, y)]->c[in_chunk(x, y)]; }
+    void set_corner(i32 x, i32 y, i32 level) { own_corners(x, y).c[in_chunk(x, y)] = static_cast<i8>(level); }
+
+    // ---- Chunks: what changed between two copies of a map ----
+    i32 chunks_x() const { return tcx_; } // tile chunks along x (the last may be partly outside the map)
+    i32 chunks_y() const { return tcy_; }
+    // True when tile chunk (cx, cy) and the corners round it are the very same as in `older`, a
+    // copy of this map taken before (an earlier snapshot): nothing in it has changed since.
+    bool chunk_unchanged(const Map& older, i32 cx, i32 cy) const;
+    u64 chunk_copies() const { return copies_; } // chunks copied on write so far (a measure)
 
     TileSlope slope(i32 x, i32 y) const;
     bool tile_flat(i32 x, i32 y) const { return slope(x, y).kind == SlopeKind::Flat; }
@@ -239,13 +256,39 @@ public:
     Backdrop backdrop;
 
 private:
-    std::size_t corner_index(i32 x, i32 y) const {
-        return static_cast<std::size_t>(y) * static_cast<std::size_t>(w_ + 1) + static_cast<std::size_t>(x);
+    struct TileChunk {
+        Tile t[kMapChunk * kMapChunk];
+    };
+    struct CornerChunk {
+        i8 c[kMapChunk * kMapChunk];
+    };
+    static std::size_t in_chunk(i32 x, i32 y) { return static_cast<std::size_t>(((y & (kMapChunk - 1)) << kMapChunkShift) | (x & (kMapChunk - 1))); }
+    std::size_t tile_chunk_index(i32 x, i32 y) const { return static_cast<std::size_t>((y >> kMapChunkShift) * tcx_ + (x >> kMapChunkShift)); }
+    std::size_t corner_chunk_index(i32 x, i32 y) const { return static_cast<std::size_t>((y >> kMapChunkShift) * ccx_ + (x >> kMapChunkShift)); }
+    TileChunk& own_tiles(i32 x, i32 y) {
+        std::shared_ptr<TileChunk>& p = tile_chunks_[tile_chunk_index(x, y)];
+        if (p.use_count() > 1) {
+            p = std::make_shared<TileChunk>(*p);
+            ++copies_;
+        }
+        return *p;
+    }
+    CornerChunk& own_corners(i32 x, i32 y) {
+        std::shared_ptr<CornerChunk>& p = corner_chunks_[corner_chunk_index(x, y)];
+        if (p.use_count() > 1) {
+            p = std::make_shared<CornerChunk>(*p);
+            ++copies_;
+        }
+        return *p;
     }
     i32 w_ = 0;
     i32 h_ = 0;
-    std::vector<i8> corners_;
-    std::vector<Tile> tiles_;
+    i32 wshift_ = -1;       // log2 of the width when it is a power of two (every county), else -1
+    i32 tcx_ = 0, tcy_ = 0; // tile chunks per row and column
+    i32 ccx_ = 0, ccy_ = 0; // corner chunks (the corners run one further than the tiles)
+    std::vector<std::shared_ptr<TileChunk>> tile_chunks_;
+    std::vector<std::shared_ptr<CornerChunk>> corner_chunks_;
+    u64 copies_ = 0;
 };
 
 constexpr int kEdgeDx[4] = {0, 1, 0, -1};

@@ -443,6 +443,40 @@ Hollowbrook, has unlimited money.
 - Replays (`wb/replay.h`): a starting map plus the command log reproduces a game exactly.
   `wb_headless replay file.wbreplay` checks one.
 
+### 12.1 Map chunks and snapshots (for the engine)
+
+The map keeps its tiles and corners in chunks of 32 x 32 (`kMapChunk`, 256 m) that copies of the
+map share until one of them writes. `MapSnapshot::map` is such a copy: it costs a pointer a chunk
+and the objects (0.7 ms on an 8 km map with 315,000 objects, against 7 ms before), and only the
+chunks the simulation writes are copied (about two a snapshot in a growing county). Nothing was
+removed: `tile()`, `tile_at()`, `corner()`, `slope()`, `objects` read as before, and a snapshot is
+const, so reading it never copies.
+
+What the engine should switch to (each keeps the previous `std::shared_ptr<const MapSnapshot>`; holding
+it keeps its chunks alive, so comparing against it is exact):
+
+1. **Terrain** (`WbSimBridge.cpp`, where it calls `Terrain.build(Snap->map->map)` whenever the map
+   snapshot changes): call `Terrain.update(Snap->map->map, BuiltFrom->map)` instead. It works out
+   only the parts round the chunks that changed and gives bit for bit what `build` gives: 0.1 ms
+   against 34 ms on an 8 km map. The towns now change the land about 2,600 times a game year at the
+   Saga pace, so this matters.
+2. **Meshes and placed things by area** (`WbTerrain`, `WbLand`): rebuild only where
+   `!now.chunk_unchanged(old, cx, cy)` for `cx < chunks_x()`, `cy < chunks_y()`, instead of the whole
+   map. A chunk's tiles and the corners round it are covered; the smoothed terrain moves up to six
+   tiles beyond a changed chunk, so a terrain mesh section should also be rebuilt when a neighbouring
+   chunk changed. Sections of 32 tiles (or a multiple) line up with the chunks.
+3. **Track** (`WbRailWorld`, which rebuilds on `track_revision`): track lives in the tiles, so the
+   same test tells which chunks' track changed; building the geometry per area is the next step on
+   the core side when the engine wants it.
+4. **Objects** are still copied whole with each map snapshot and have no chunks yet; their ids are
+   stable, so a diff by id against the previous snapshot finds what was built or removed (a town's
+   new building, a site's stage). `Snapshot` and `MapSnapshot` lists (stations, lines, depots,
+   industries) are rebuilt when their revision changes, as before.
+
+Inside the simulation: read through a `const Map&` where nothing is written; a writing access
+copies a chunk that a snapshot still shares, even when the caller only reads (`Map::chunk_copies`
+counts them).
+
 ## 13. Cost
 
 Measured on the small machine (one core of an i5-12400, GCC -O2):
@@ -1312,8 +1346,8 @@ built [town#]`, docs/core/formats.md), and its town when that is not the nearest
 
 - No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
-- A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
-  large maps will need this to become incremental.
+- A map snapshot shares the tiles and corners in chunks (12.1), but still copies the objects
+  whole; the engine still rebuilds its meshes for the whole map until it switches to 12.1.
 - `LayTrack`, `BuildPlatform` and `BuildDepot` clear the trees, hedges and props that stand on
   the tiles they build on (and the scattered forest there). The M1 commands still do not.
 - Verified with GCC, Clang and MSVC.

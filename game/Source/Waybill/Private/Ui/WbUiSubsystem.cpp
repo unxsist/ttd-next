@@ -831,6 +831,11 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 		// settings reset: every setting at its default, and the file gone (the start of a test of keeping them)
 		if (Arg == TEXT("reset")) { Ui->Set = FWbSettings(); IFileManager::Get().Delete(*(FPaths::ProjectSavedDir() / TEXT("Ui") / TEXT("settings.script.json"))); LoadSettings(); ApplySettings(-1, false); }
 	}
+	else if (C == TEXT("setting") && A.Num() > 2)
+	{
+		// setting <name in the settings file> <value>: set and applied, as if chosen in Settings (not kept)
+		if (!SetSettingByName(Arg, FCString::Atoi(*A[2]))) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no setting %s"), *Arg); }
+	}
 	else if (C == TEXT("saves") && Arg == TEXT("clear"))
 	{
 		// saves clear: the saved games of this checkout gone, for a test that starts from none (scripts only)

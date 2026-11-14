@@ -208,6 +208,13 @@ bool WbUiTakeLoadedView(FWbCamPose& Pose)
 	return true;
 }
 
+bool UWbUiSubsystem::SetSettingByName(const FString& Name, int32 Value)
+{
+	for (const FIntField& F : IntFields) { if (Name == F.Name) { Ui->Set.*F.Field = Value; Ui->Set.Chosen |= 0x3F; ApplySettings(-1, false); return true; } }
+	for (const FBoolField& F : BoolFields) { if (Name == F.Name) { Ui->Set.*F.Field = Value != 0; Ui->Set.Chosen |= 0x3F; ApplySettings(-1, false); return true; } }
+	return false;
+}
+
 double UWbUiSubsystem::SpeedPerMs() const { return Ui && Ui->Set.Units == 1 ? 2.2369363 : 3.6; }
 
 void UWbUiSubsystem::MenuWorld(FString& InOutMap, FString& OutSave)

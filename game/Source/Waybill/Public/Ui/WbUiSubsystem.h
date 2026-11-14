@@ -120,6 +120,8 @@ private:
 	void DriftCamera(float DeltaTime);
 	void EdgeScroll(float DeltaTime);
 	void WriteThumb(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	/** Scripts: one setting by its name in the settings file, applied (measurements of the graphics switches). */
+	bool SetSettingByName(const FString& Name, int32 Value);
 	/** Speeds as the player reads them: km/h, or mph (Settings, Game). */
 	double SpeedPerMs() const;
 	/** Scripts play the part of the world's build tools: "core track|platform|depot ..." plans and submits a building command. */

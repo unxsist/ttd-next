@@ -433,7 +433,11 @@ Hollowbrook, has unlimited money.
 ## 12. Saving, hashing, replays
 
 - `save_state(bytes)` / `load_state(bytes, size, &err)`: a versioned binary snapshot of the whole
-  running game. Loading and continuing is identical to never having stopped.
+  running game. Loading and continuing is identical to never having stopped. A save is compressed
+  (`wb/compress.h`: our own LZ77, the same bytes on every machine, with the raw size and a hash of
+  the raw bytes in its header, so a damaged save is refused). `World::save_snapshot_raw` gives the
+  uncompressed bytes; `load_state` takes either. A 4 km county in 2050: 8.2 MB raw, 2.0 MB saved;
+  an 8 km map with 315,000 objects: 31.6 MB raw, 2.5 MB saved in about 0.2 s.
 - `state_hash()`: 64 bits over the whole state. Two machines that applied the same commands on
   the same ticks have the same hash; compare it every few seconds to catch divergence.
 - Replays (`wb/replay.h`): a starting map plus the command log reproduces a game exactly.

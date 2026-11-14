@@ -519,7 +519,8 @@ struct World {
 
     // ---- snapshots and hashing ----
     void save(Writer& w) const;                                   // the canonical state stream
-    void save_snapshot(std::vector<u8>& out) const;               // header + state
+    void save_snapshot(std::vector<u8>& out) const;               // header + state, compressed (wb/compress.h)
+    void save_snapshot_raw(std::vector<u8>& out) const;           // the same uncompressed
     bool load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, std::string* err);
     u64 hash() const;
 

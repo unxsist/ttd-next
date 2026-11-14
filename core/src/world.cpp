@@ -1,5 +1,7 @@
 #include "wb/world.h"
 
+#include "wb/compress.h"
+
 #include <algorithm>
 #include <utility>
 
@@ -865,6 +867,12 @@ u64 World::hash() const {
 }
 
 void World::save_snapshot(std::vector<u8>& out) const {
+    std::vector<u8> raw;
+    save_snapshot_raw(raw);
+    compress(raw.data(), raw.size(), out); // a save is compressed (wb/compress.h); the state hash is of the raw state
+}
+
+void World::save_snapshot_raw(std::vector<u8>& out) const {
     out.clear();
     Writer w(&out);
     w.put_u32(world_impl::kMagic);
@@ -892,6 +900,12 @@ void World::save_snapshot(std::vector<u8>& out) const {
 }
 
 bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, std::string* err) {
+    std::vector<u8> raw;
+    if (is_compressed(data, n)) { // (a raw snapshot, as saved before saves were compressed, loads too)
+        if (!decompress(data, n, raw, err)) return false;
+        data = raw.data();
+        n = raw.size();
+    }
     Reader r(data, n);
     if (r.get_u32() != world_impl::kMagic) return text_error(err, 0, "not a Waybill snapshot");
     const u32 version = r.get_u32();

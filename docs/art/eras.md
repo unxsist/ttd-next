@@ -605,8 +605,9 @@ track, catenary, signals, viaducts, the guideway).
 | `bus_2000_a` | low-floor single-deck bus | | 12 x 2.55 x 3.0 | | P1 |
 | `tram_2000_a` | **Sparrow** low-floor articulated tram | | 30 x 2.65 x 3.4 | | P2 |
 | `hst_1995_a` | **Peregrine** high-speed electric: power cars with long tapered noses, ten trailers, white with a coloured band (our own design: not TGV, ICE or Eurostar) | | 2 x 22 + 10 x 18.7 | | P1 |
-| `emu_2005_a` | **Linnet** regional electric unit, four cars | | 4 x 24 | | P1 |
-| `loco_electric_2000_a` | electric freight locomotive | | 19 x 3 x 4.2 | | P2 |
+| `emu_2005_a` | **Linnet** regional electric unit, four cars (`emu_2005_a_cab`, `_mid` x 2, `_cab_rear`) | | 4 x 24 | | P1 |
+| `loco_electric_2000_a` | **Shrike** electric locomotive, freight and passenger, raked cab ends | | 19 x 3 x 4.2 | | P1 |
+| `loco_diesel_2005_a` | **Curlew** modern diesel locomotive, raked cab ends, for the lines without wires | | 21 x 2.8 x 3.9 | | P1 |
 | `track_panel_1995_slab` | high-speed slab track (no ballast) | 1 | | | P1 |
 | `track_catenary_mast_1995_a` | tubular cantilever mast, 60 m spacing | | 8 m | | P1 |
 | `bridge_1995_viaduct_span_16m`, `..._pier` | concrete viaduct with oval piers | | | | P1 |
@@ -642,7 +643,8 @@ track, catenary, signals, viaducts, the guideway).
 | `lightrail_2045_a` | **Martin** two-car light railway on a slender white beam over the street | | 2 x 14 x 2.6 x 3.2 | | P2 |
 | `lightrail_2045_beam_16m`, `..._pylon` | its single tapering pylons with a curved head | | 7 m up | | P2 |
 | `loco_auto_2040_a` | **Rook** driverless electric freight locomotive, sensor nose, no cab windows | | 20 x 3 x 4.2 | | P2 |
-| `emu_2040_a` | regional electric unit, smooth, wide windows | | 4 x 25 | | P2 |
+| `emu_2040_a` | **Avocet** regional electric unit, smooth, wide windows (`emu_2040_a_cab`, `_mid` x 2, `_cab_rear`; the core's working name Wren is already the 1905 tank engine's class) | | 4 x 25 | | P2 |
+| `hst_2040_a` | **Tern** high-speed electric after the Peregrine: longer, smoother noses, white and dark grey (`hst_2040_a_power`, `_power_rear`, `_trailer`) | | 2 x 24 + 10 x 20 | | P2 |
 
 ### 7.6 The maglev: Swift class
 

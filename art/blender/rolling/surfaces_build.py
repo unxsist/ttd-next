@@ -26,7 +26,12 @@ import asset_textures as at  # noqa: E402
 SPECS = {
     "paint_enamel_worn": ("art/2d/rolling/paint_enamel_worn/albedo.png", 1.0, 0.22, (0.34, 0.10, 0.05),
                           "Worn engine enamel: every painted slot of the rolling stock (used as a gain on the slot's livery colour)"),
+    "film_aged": ("art/2d/rolling/film_aged/albedo.png", 1.0, 0.14, (0.36, 0.08, 0.05),
+                  "Fifteen-year-old livery film on aluminium (washing-plant scratches, traffic film, stone chips): the 2050 maglev's body slots, as a gain on the slot's colour"),
 }
+
+
+ROTATE = {"film_aged"}      # its washing-plant scratches are horizontal in the photograph
 
 
 def main():
@@ -40,6 +45,8 @@ def main():
             print("surfaces: no source for", name)
             continue
         rgb = img.load(p)[..., :3]
+        if name in ROTATE:      # so its direction runs along V, which is along the vehicle on side and top faces
+            rgb = np.ascontiguousarray(np.rot90(rgb))
         a, n, r, h, info = at.process_swatch(rgb, tile_m, 1024, nstr, rough, 0.125, "fine")
         d = os.path.join(lib, name)
         os.makedirs(d, exist_ok=True)

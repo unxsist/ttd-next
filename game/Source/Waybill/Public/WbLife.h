@@ -72,6 +72,10 @@ public:
 	struct FStats { int32 Agents = 0, Walking = 0, Hidden = 0, Far = 0; double StepMs = 0.0, DrawMs = 0.0, PushMs = 0.0; int32 Steps = 0; };
 	const FStats& GetStats() const { return Stats; }
 
+	// >>> sound: who and what near a point makes a sound, for the ear (defined in Audio/WbAudioLife.cpp; reads only)
+	void GetSoundSources(const FVector2D& Around, double Radius, TArray<struct FWbLifeSound>& Out) const;
+	// <<< sound
+
 private:
 	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider, Hen };
 	enum class EDo : uint8 { Stand, Walk, Inside };

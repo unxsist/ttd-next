@@ -113,6 +113,14 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
+	// >>> sound: what the ear needs of the railway (Audio/WbAudio.cpp)
+	const FWbTrainRender& GetTrainRender() const { return Trains; }
+	const wb::present::TrackGeometry* GetTrackGeometry() const { return bHaveGeometry ? &Geometry : nullptr; }
+	uint32 GetTrackRevision() const { return BuiltTrackRevision; }
+	/** A whistle the sound decided on (before a viaduct): the plume and the lineside's answer, as for the simulation's. */
+	void WhistleFx(uint32 TrainId) { Steam.Whistle(TrainId); Lineside.OnWhistle(TrainId); }
+	// <<< sound
+
 private:
 	TSharedRef<FWbMapData> MakeLand(const wb::Map& Map) const;
 	TSharedRef<FWbMapData> MakeFlatLand(int32 Level) const;

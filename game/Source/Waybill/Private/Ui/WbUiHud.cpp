@@ -7,6 +7,7 @@
 // small mini-map and nothing else. The goal chip, the bell's count, news and callouts are the prototype's
 // sample state and appear only in the showcase (bDemo: -wbdemo and the comparison captures).
 #include "Ui/WbUi.h"
+#include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
 #include "Engine/Texture2D.h"
@@ -455,6 +456,7 @@ void FWbUi::ShowNews()
 	FToast T;
 	T.At = Now;
 	Toasts.Insert(T, 0);
+	WbAudio::Ui(EWbSound::News);   // sound
 }
 
 void FWbUi::DrawToasts()
@@ -504,6 +506,7 @@ void FWbUi::DrawToasts()
 void FWbUi::ShowSnack(const FString& Icon, int32 IconKind, const FString& Text, const FString& Detail, const FString& Action, const FString& ActionKey, float Seconds)
 {
 	Snack.bOn = true; Snack.At = Now; Snack.LeaveAt = -1.0; Snack.Seconds = Seconds;
+	WbAudio::Ui(IconKind == 2 ? EWbSound::Confirm : (IconKind == 0 ? EWbSound::Warn : EWbSound::Tick));   // sound
 	Snack.Icon = Icon; Snack.IconKind = IconKind; Snack.Text = Text; Snack.Detail = Detail; Snack.Action = Action; Snack.ActionKey = ActionKey;
 }
 

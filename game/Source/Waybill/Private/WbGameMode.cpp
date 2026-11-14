@@ -1,4 +1,5 @@
 #include "WbGameMode.h"
+#include "WbAudio.h"   // sound
 #include "WbCamera.h"
 #include "WbCapture.h"
 #include "WbCommon.h"
@@ -259,5 +260,6 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	// <<< life
 	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);
+	World->SpawnActor<AWbAudio>(AWbAudio::StaticClass(), FTransform::Identity);   // sound: the world as the camera hears it
 }
 

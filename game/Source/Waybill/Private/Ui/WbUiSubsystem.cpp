@@ -877,6 +877,8 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
 		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		// waitfor stopped: until a train sent to a depot stands in it (at most 6000 frames)
+		if (Arg == TEXT("stopped") && !Ui->Model.Vehicles.ContainsByPredicate([](const FWbVmVehicle& V) { return V.bStopped; }) && ++WaitForFrames < 6000) { --ScriptAt; ScriptWait = 1; return true; }
 		WaitForFrames = 0;
 	}
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(GetWorld(), *Line.TrimStartAndEnd().Mid(8)); } }      // console <any console command>
@@ -1239,6 +1241,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		Found = Sv ? Sv->Name + TEXT(" | ") + Sv->Date + TEXT(" | ") + Sv->Company + TEXT(" | ") + WbFmt::Money(Sv->Money) + (Sv->Thumb.IsValid() ? TEXT(" | picture") : TEXT(" | no picture")) : FString(TEXT("none"));
 		bOk = Sv && Sv->Name == V2.Replace(TEXT("_"), TEXT(" ")) && (A.Num() < 5 || A[4] != TEXT("thumb") || Sv->Thumb.IsValid());
 	}
+	else if (What == TEXT("stopped")) { int32 N = 0; for (const FWbVmVehicle& V : Ui->Model.Vehicles) { N += V.bStopped ? 1 : 0; } Found = FString::FromInt(N); bOk = Found == V1; }      // expect stopped N: trains standing in the depot they were sent to
 	else if (What == TEXT("pick")) { Found = Ui->Saves.IsValidIndex(Ui->SavePick) ? Ui->Saves[Ui->SavePick].Name : FString(TEXT("none")); bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }      // expect pick <save name>: the row chosen on the saved games screen
 	else if (What == TEXT("company")) { Found = Ui->Model.Company.Name; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
 	else if (What == TEXT("county")) { Found = Ui->NgCountyName.IsEmpty() ? FString(TEXT("none")) : Ui->NgCountyName; bOk = V1 == TEXT("any") ? !Ui->NgCountyName.IsEmpty() : Found == V1; }

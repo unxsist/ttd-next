@@ -207,9 +207,12 @@ wait 20
 jshot s04_sent
 xkey Equals
 xkey Equals
-wait 900
+# until it stands in the depot (the way round the flour mill is long), however long that takes
+waitfor stopped
+wait 30
 xkey Hyphen
 xkey Hyphen
+expect stopped 1
 jshot s05_in_the_depot
 xmouse ui:sell
 xclick

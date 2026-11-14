@@ -1,0 +1,85 @@
+{
+ "id": "prop_site_crane_1960_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.7023,
+   -2.602,
+   -0.0024
+  ],
+  "max": [
+   2.7029,
+   2.6024,
+   30.027
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "prop_site_crane_1960_a_jib",
+   "kind": "rotor",
+   "at": [
+    0.0,
+    0.0,
+    30.0
+   ],
+   "axis": [
+    0,
+    0,
+    1
+   ]
+  }
+ ],
+ "anchors": {
+  "hook": [
+   0.0,
+   24.0,
+   11.4
+  ],
+  "exhaust": [
+   1.3,
+   1.0,
+   32.2
+  ]
+ },
+ "tris": 1568,
+ "materials": [
+  "m_stone_concrete",
+  "m_iron_paint"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5352260,
+ "problems": [],
+ "notes": "A tower crane about 35 m: the base, the mast; the jib, counter-jib, cab and hook are the rotor part. Origin on the ground at the slewing axis. Anchors hook (in the rotor's default pose) and exhaust. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_site_crane_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 33.9,
+  "coverage": 0.151,
+  "area_m2": 137.32,
+  "borrowed_faces": 0,
+  "seconds": 2.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.074,
+   0.14,
+   0.175,
+   0.598
+  ]
+ },
+ "age": 0.55
+}

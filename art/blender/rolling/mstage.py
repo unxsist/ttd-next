@@ -184,6 +184,11 @@ def _shoot(view, focus, target, args, name, tag):
     return None
 
 
+def use_set(ids):
+    """Which train the stage shows (default the 2050 proof kit's three cars)."""
+    SET[:] = list(ids)
+
+
 def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", "under", "dusk"), tag=""):
     want = args.get("shots")
     if want:

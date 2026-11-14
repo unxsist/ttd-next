@@ -112,6 +112,78 @@ bool dogleg(Node a, Node b, bool diagonal_first, std::vector<RouteStep>& out) {
     return at.hx == b.hx && at.hy == b.hy && !out.empty();
 }
 
+// Three runs from a to b: `form` 0 is straight (k pieces), all the diagonals, straight (the
+// rest); form 1 is diagonal (k), all the straights, diagonal (the rest). k = 0 or k = all give
+// the two doglegs. Used to bring the straight run onto a road, so that it crosses it square.
+bool three_runs(Node a, Node b, int form, i32 k, std::vector<RouteStep>& out) {
+    out.clear();
+    const i32 dx = b.hx - a.hx;
+    const i32 dy = b.hy - a.hy;
+    const bool along_x = abs_of(dx) >= abs_of(dy);
+    const i32 diagonals = along_x ? abs_of(dy) : abs_of(dx);
+    const i32 straights = (along_x ? abs_of(dx) - abs_of(dy) : abs_of(dy) - abs_of(dx)) / 2;
+    const i32 sx = dx > 0 ? 1 : -1;
+    const i32 sy = dy > 0 ? 1 : -1;
+    const i32 first = form == 0 ? straights : diagonals;
+    if (k < 0 || k > first) return false;
+    const struct {
+        bool diagonal;
+        i32 count;
+    } runs[3] = {{form != 0, k}, {form == 0, form == 0 ? diagonals : straights}, {form != 0, first - k}};
+    Node at = a;
+    for (const auto& run : runs) {
+        for (i32 i = 0; i < run.count; ++i) {
+            RouteStep st;
+            const bool fits = run.diagonal ? step_from(at, sx, sy, st) : step_from(at, along_x ? 2 * sx : 0, along_x ? 0 : 2 * sy, st);
+            if (!fits) return false;
+            out.push_back(st);
+            at = st.to;
+        }
+    }
+    return at.hx == b.hx && at.hy == b.hy && !out.empty();
+}
+
+// Does the route cross a road anywhere but square, on flat ground?
+bool crosses_road_badly(const Map& m, const std::vector<RouteStep>& steps) {
+    for (const RouteStep& st : steps) {
+        if (!m.has_tile(st.x, st.y)) continue;
+        const Tile& t = m.tile(st.x, st.y);
+        if (t.road == 0) continue;
+        if (!road_track_compatible(t.road, static_cast<u8>(t.track | piece_bit(st.piece))) || m.tile_low(st.x, st.y) != m.tile_high(st.x, st.y)) return true;
+    }
+    return false;
+}
+
+// When the dogleg crosses a road badly, the three-run shape nearest to it that crosses every
+// road square (the player drags across a street and the tool lays a level crossing).
+void square_to_roads(const Map& m, Node from, Node end, bool diagonal_first, std::vector<RouteStep>& steps) {
+    if (!crosses_road_badly(m, steps)) return;
+    const i32 dx = end.hx - from.hx;
+    const i32 dy = end.hy - from.hy;
+    const bool along_x = abs_of(dx) >= abs_of(dy);
+    const i32 diagonals = along_x ? abs_of(dy) : abs_of(dx);
+    const i32 straights = (along_x ? abs_of(dx) - abs_of(dy) : abs_of(dy) - abs_of(dx)) / 2;
+    // The wanted dogleg is form 0 with k = straights (straight first) or form 1 with k = diagonals.
+    const int form0 = diagonal_first ? 1 : 0;
+    const i32 k0 = diagonal_first ? diagonals : straights;
+    std::vector<RouteStep> trial;
+    const i32 most = max_of(straights, diagonals);
+    for (i32 off = 0; off <= most; ++off) {
+        for (int f = 0; f < 2; ++f) {
+            const int form = f == 0 ? form0 : 1 - form0;
+            const i32 kmax = form == 0 ? straights : diagonals;
+            const i32 kwant = form == form0 ? k0 : (form == 0 ? 0 : 0);
+            for (const i32 k : {kwant - off, kwant + off}) {
+                if (k < 0 || k > kmax || (off == 0 && k != kwant - off)) continue;
+                if (three_runs(from, end, form, k, trial) && !crosses_road_badly(m, trial)) {
+                    steps = trial;
+                    return;
+                }
+            }
+        }
+    }
+}
+
 // The dogleg in the wanted shape, else in the other; to `to`, else to the nearest node a dogleg reaches.
 bool route_between(Node from, Node to, bool diagonal_first, std::vector<RouteStep>& out, Node& reached) {
     if (!node_ok(from)) return false;
@@ -176,6 +248,8 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
     if (!m.has_tile(st.x, st.y) || a > 2 * kMaxHeight || a + d > 2 * kMaxHeight || !rules::formation_for_piece(st.piece, st.dir, a, a + d, formation, level)) return best;
     const Tile& t = m.tile(st.x, st.y);
     const bool straight = piece_is_straight(st.piece);
+    // A road: only a level crossing (straight, at right angles, flat, at the ground's level).
+    const bool road_ok = level_crossing_ok(m, st.x, st.y, t.road, static_cast<u8>(t.track | piece_bit(st.piece)), formation, level);
     const i32 base_mm = min_of(a, a + d) * 500;
     const i32 top_mm = max_of(a, a + d) * 500;
     const i64 piece = rules::piece_price(st.piece);
@@ -189,7 +263,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
     if (t.formation != kFormNone) {
         const bool have = (t.track & piece_bit(st.piece)) != 0;
         const bool fits = t.formation == formation && t.formation_level == level && rules::formation_carries(formation, static_cast<u8>(t.track | piece_bit(st.piece)));
-        if (fits && (have || (t.station == 0 && t.depot == 0))) {
+        if (fits && road_ok && (have || (t.station == 0 && t.depot == 0))) {
             best.cost = have ? 0 : piece;
             best.layer = kLayerSurface;
         }
@@ -199,7 +273,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
         const rules::Fit fit = rules::fit_ground(m, st.x, st.y, formation, level);
         const bool under = t.bridge == kAxisNone || t.bridge_level * kLevelMm - top_mm >= balance::kUnderRail * kLevelMm;
         const bool over = t.tunnel == kAxisNone || base_mm - t.tunnel_level * kLevelMm >= balance::kBoreHeadroom * kLevelMm;
-        if (fit.err == Err::Ok && under && over && !blocked) {
+        if (fit.err == Err::Ok && under && over && !blocked && road_ok) {
             best.cost = piece + fit.price;
             best.layer = kLayerSurface;
         }
@@ -253,6 +327,7 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
     std::vector<RouteStep> steps;
     Node end = from;
     if (!route_between(from, to, options.bend_late, steps, end) || steps.size() > 1024) return none;
+    square_to_roads(map, from, end, options.bend_late, steps);
     if (reached != nullptr) *reached = end;
     return profile_route(map, content, steps, from, end, options);
 }

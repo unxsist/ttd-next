@@ -34,6 +34,13 @@ struct ObjectType {
     u8 accept_mail = 0;       // in its reach add up to 100
     i16 accept_cargo = -1;    // one more cargo it takes in (a shop: flour), index into Content::cargo
     u8 accept_cargo_points = 0;
+    // What towns build (docs/core/api.md 17.5; the era bible, docs/art/eras.md 6):
+    u8 height_class = 0;  // 1 to 6 (H1 cottage .. H6 high-rise); 0: towns never build it
+    u8 plot = 0;          // PlotKind it suits: 0 housing, 1 centre, 2 industry, 3 station quarter
+    i16 year_from = 0;    // the calendar years towns build it in (0: no limit)
+    i16 year_to = 0;
+    bool keep = false;    // a survivor: never renewed (the church, the inn, the town hall)
+    bool built_in(i32 year) const { return height_class > 0 && (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
 
 // ---- Cargo -----------------------------------------------------------------------

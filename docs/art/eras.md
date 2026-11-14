@@ -32,7 +32,8 @@ culprits: roads (the colour and the markings), what moves on them, the roofline,
 
 **Era boundaries.** Each era's content is built from its first year; the look of the previous era
 lingers until renewal replaces it (section 6). The war years 1914–18 and 1939–45 build nothing
-new; the game never shows war.
+new; the game never shows war. These four names replace the seven working names for 1850–2060 in
+`docs/design/beyond.md` (Iron Road to The Quiet); its space eras from The Lift on are unchanged.
 
 ## 2. Brick and Steam, 1850–1917
 
@@ -442,7 +443,7 @@ section 8 shows exactly this, from the game camera.
 
 ## 7. What to build: buildings, roads, vehicles, trains
 
-Ids follow `asset-contract.md`: `<kind>_<design year>_<variant>`. One tile is 8 m. Footprints are
+Ids follow `asset-contract.md`: `<kind>_<design year>_<variant>`, except roads and street furniture, which use the contract's "Roads" ids (`road_<surface>_<kind>`, `prop_road_*`). One tile is 8 m. Footprints are
 tiles (x by y), sizes are metres (width x depth x height to the top). Kinds new to the contract:
 `flats_`, `tower_`, `shop_`, `office_`, `civic_`, `cinema_`, `carpark_`, `factory_`, `retail_`
 (buildings); `road_` (surfaces); `car_`, `van_`, `lorry_`, `bus_`, `tram_`, `pod_` (road
@@ -452,6 +453,25 @@ era: **never copy a real model's face or a real make**.
 
 **P1** is the minimum set that makes each era read in the first "decades" build; **P2** follows;
 **P3** is later. Existing assets are marked *(exists)*.
+
+P1 is about 75 models plus four outfits of people per era: some 19 each for four artists. If that
+is too much for the first build, start with the **signatures**, the models that carry the
+two-second read on their own, and fill in P1 behind them:
+
+| Era | Signatures (build these first) |
+|---|---|
+| Brick and Steam | `house_1890_terrace_a`, `shop_1890_a`, `industry_mill_1880_a`, `road_cobble_*` (straight, curve, t, x, end) |
+| Deco and Wire | `house_1930_semi_a`, `cinema_1935_a`, `road_tarred_*` with `prop_road_pole_power` and `prop_road_lamp_1930`, `bus_1932_dd_a`, `car_1936_a`, `loco_stream_1937_a` |
+| Concrete and Sodium | `tower_1965_point_a`, `flats_1960_slab_a`, `shop_1965_precinct_a`, `road_dual_straight` and `road_roundabout` with `prop_road_lamp_1960`, `car_1972_a`, `loco_diesel_1960_a`, `track_catenary_portal_1965_a` |
+| Contemporary | `office_1995_a`, `tower_1965_point_a_clad`, `car_1995_a`, `hst_1995_a` with `bridge_1995_viaduct_*` and `prop_rail_noisewall_8m` |
+| The Quiet | `tower_2045_timber_a`, `block_2040_court_a`, `road_boulevard_straight`, `pod_2045_a`, `maglev_2045_*`, `guideway_2045_*`, `station_2045_maglev_a` |
+
+A split that keeps each artist on one kind of thing across all eras, so each era's set comes out
+consistent: **houses and flats** (terraces, semis, estates, slabs, towers, courtyard blocks);
+**centre, civic, industry and stations** (shops, precinct, cinema, offices, mill, factories,
+station buildings and canopies); **road vehicles and street furniture** (cars, buses, lorries,
+trams, pods, lamps, poles, signs, road surfaces with the engine team); **railway** (trains,
+track, catenary, signals, viaducts, the guideway).
 
 ### 7.1 Brick and Steam (1850–1917)
 
@@ -468,7 +488,7 @@ era: **never copy a real model's face or a real make**.
 | `civic_1885_chapel_a` | nonconformist chapel, stone front | 2x3 | 14 x 22 x 13 | | P2 |
 | `market_1880_hall_a` | covered market hall, iron and glass | 4x3 | 32 x 24 x 12 | | P3 |
 | `station_1890_shed_a` | iron-and-glass train shed over two to four tracks | 8x4 (modular, 8 m bays) | 64 x 32 x 14 | | P2 |
-| `road_1880_setts` | setted street, granite kerbs, gutters | per tile | | | P1 |
+| `road_cobble_*` | setted street, granite kerbs, sett gutters, flagstone footways (built 2026-11-14) | per tile | | | P1 |
 | `tram_1905_a` | open-top double-deck electric tram, trolley pole | | 9 x 2.1 x 4.8 | | P2 |
 | `prop_tram_pole_a`, `prop_tram_wire_span` | tram poles and span wire | | pole 9 m | | P2 |
 
@@ -487,10 +507,10 @@ era: **never copy a real model's face or a real make**.
 | `civic_1935_exchange_a` | brick telephone exchange or school | 3x2 | 24 x 14 x 12 | | P3 |
 | `station_1935_deco_a` | deco booking hall: glazed drum, flat slab roof | 3x2 | 24 x 16 x 14 | | P1 |
 | `platform_canopy_1935_8m` | flat cantilevered concrete canopy on one central column | 1 | 8 x 6 x 4 | | P1 |
-| `road_1925_tarmac` | dark tarmac, granite or concrete kerbs, paved footway, setted tram strip variant | per tile | | | P1 |
-| `prop_lamp_1930_a` | tungsten lantern on a slender cast-iron column | | 6 m | | P1 |
-| `prop_pole_wires_a` | timber pole with crossarms, wires to the next | | 9 m | | P1 |
-| `prop_belisha_1935_a`, `prop_phonebox_1935_a`, `prop_busstop_1930_a`, `prop_petrol_pump_1930_a` | street furniture | | | | P2 |
+| `road_tarred_*` | dark tarmac, granite kerbs, flagstone footway, a stop line at junctions (built 2026-11-14; the setted tram strip variant is not built) | per tile | | | P1 |
+| `prop_road_lamp_1930` | tungsten lamp in an open bowl on a steel post with a swan neck (built) | | 6 m | | P1 |
+| `prop_road_pole_power` | timber pole with a cross arm and four insulators, anchors `wire_0..3` for the wires to the next (built) | | 9 m | | P1 |
+| `prop_road_beacon` (built), `prop_phonebox_1935_a`, `prop_road_bus_stop_1930` (built), `prop_petrol_pump_1930_a` | street furniture | | | | P2 |
 | `car_1928_a` | upright tourer, black, separate wings | | 3.8 x 1.6 x 1.8 | | P2 |
 | `car_1936_a` | rounded saloon, running boards, dark colours | | 4.1 x 1.6 x 1.6 | | P1 |
 | `van_1935_a` | small delivery van | | 4.3 x 1.7 x 2.1 | | P2 |
@@ -515,7 +535,7 @@ era: **never copy a real model's face or a real make**.
 | `tower_1965_point_a` | **the signature**: 20-storey point block, balcony stacks, roof plant, in lawns | 3x3 | 24 x 24 x 60 | 160 | P1 |
 | `tower_1972_brutal_a` | brutalist tower in board-marked concrete, 25 storeys | 3x3 | 22 x 22 x 75 | 180 | P3 |
 | `shop_1965_precinct_a` | two-storey precinct block, continuous concrete canopy, coloured fascias | 4x2 | 32 x 16 x 8 | | P1 |
-| `road_1965_precinct` | precinct paving, concrete planters and benches | per tile | | | P1 |
+| `road_precinct` | precinct paving with a concrete planter and a bench, one tile (built) | per tile | | | P1 |
 | `carpark_1968_a` | multi-storey car park, open decks, ramps | 6x4 | 48 x 32 x 15 | | P1 |
 | `office_1970_a` | 12-storey office slab, ribbon windows | 5x2 | 40 x 15 x 42 | | P2 |
 | `civic_1970_a` | brutalist civic centre or library, board-marked concrete | 6x5 | 48 x 40 x 18 | | P2 |
@@ -524,10 +544,10 @@ era: **never copy a real model's face or a real make**.
 | `garage_1965_a` | petrol station with flat canopy | 4x3 | 32 x 24 x 6 | | P2 |
 | `station_1965_a` | long flat-roofed concrete and glass concourse | 8x2 | 64 x 16 x 8 | | P1 |
 | `platform_canopy_1965_8m` | butterfly canopy on V-shaped concrete columns | 1 | 8 x 7 x 5 | | P1 |
-| `road_1955_asphalt` | grey asphalt with concrete kerbs, white and yellow markings by road class, tram scar variant | per tile | | | P1 |
-| `road_1965_dual`, `road_1965_roundabout`, `road_1965_flyover`, `road_1965_underpass` | ring road pieces | per tile | flyover deck 7 m up | | P1 (dual, roundabout), P2 |
-| `prop_lamp_1965_sodium_a` | tall slim column, curved head, sodium lantern | | 10 m | | P1 |
-| `prop_guardrail_1965_8m`, `prop_sign_1965_a`, `prop_busshelter_1970_a`, `prop_planter_1965_a`, `prop_signal_road_1965_a` | furniture | | | | P2 |
+| `road_tarmac_*`, `road_main_*`, `road_tarmac_straight_zebra` | grey asphalt with concrete kerbs and gullies, centre lines, double yellow lines, give-way lines; `main` 7.3 m with edge lines and no footway (built; the tram scar variant is not built) | per tile | | | P1 |
+| `road_dual_straight`, `road_roundabout` (built), `road_1965_flyover`, `road_1965_underpass` | ring road pieces | per tile | flyover deck 7 m up | | P1 (dual, roundabout), P2 |
+| `prop_road_lamp_1960` | precast concrete column, curved bracket, long sodium lantern (built) | | 8 m | | P1 |
+| `prop_guardrail_1965_8m`, `prop_sign_1965_a`, `prop_road_bus_stop_1960` (built), `prop_planter_1965_a`, `prop_road_traffic_light` (built) | furniture | | | | P2 |
 | `prop_pylon_1960_a` | power pylon and lines across the country | | 50 m | | P3 |
 | `car_1955_a` | rounded post-war saloon | | 4.2 x 1.6 x 1.5 | | P3 |
 | `car_1965_a` | small two-box car | | 3.5 x 1.5 x 1.4 | | P1 |
@@ -562,9 +582,9 @@ era: **never copy a real model's face or a real make**.
 | `retail_1995_shed_a` | big-box retail shed with car park | 10x8 | 80 x 64 x 10 | | P2 |
 | `station_1995_roof_a` | white steel arched glazed roof over an older station (modular, 8 m bays) | 8xN | 64 wide, 18 high | | P1 |
 | `road_1995_paved` | red brick paving for pedestrian streets, bollards | per tile | | | P2 |
-| `road_1990_asphalt` | asphalt with cycle lanes, bus lanes, speed humps, tactile paving | per tile | | | P1 |
-| `prop_lamp_1995_a` | slim steel column, flat white lantern (metal halide, then LED) | | 8 m | | P1 |
-| `prop_busshelter_1995_a`, `prop_bollard_1995_a`, `prop_cctv_a`, `prop_dish_a` | furniture | | | | P2 |
+| `road_cycle_*` | asphalt with red cycle lanes behind a white line (built; bus lanes, speed humps and tactile paving are not) | per tile | | | P1 |
+| `prop_road_lamp_led` | slim galvanised column, flat LED head (built) | | 8 m | | P1 |
+| `prop_road_bus_stop_2000`, `prop_road_bollard` (built), `prop_cctv_a`, `prop_dish_a` | furniture | | | | P2 |
 | `car_1995_a` | rounded hatchback | | 4.0 x 1.7 x 1.45 | | P1 |
 | `car_2012_a` | compact SUV | | 4.5 x 1.8 x 1.65 | | P1 |
 | `car_2025_a` | electric saloon, smooth | | 4.7 x 1.85 x 1.45 | | P2 |
@@ -592,9 +612,9 @@ era: **never copy a real model's face or a real make**.
 | `market_2040_hall_a` | timber market hall | 5x3 | 40 x 24 x 12 | | P3 |
 | `hub_2040_pods_a` | mobility hub: canopy, pod bays, bike parking | 4x3 | 32 x 24 x 6 | | P2 |
 | `station_2045_maglev_a` | **the maglev station**: elevated platforms, one long timber-ribbed roof, glass walls, white concrete piers, plaza below; modular in 16 m bays to fit the train | 4 x (bays) | 32 wide, roof 22 high, platforms at 10 | | P1 |
-| `road_2040_boulevard` | pale paving, slow lane, cycle track, two tree rows, planted beds | per tile | | | P1 |
-| `road_2040_street` | narrow shared street, pale stone, trees, water channel | per tile | | | P1 |
-| `prop_lamp_2040_a` | low slim LED lamp, warm white | | 5 m | | P1 |
+| `road_boulevard_straight` | two tiles: pod lane, planted beds with tree spots, red cycle tracks, pale footways (built) | per tile | | | P1 |
+| `road_shared_*` | shared street of pale paving, no kerbs, a stone rill each side, tree spots (built) | per tile | | | P1 |
+| `prop_road_lamp_2040` | low slim LED lamp, warm white | | 5 m | | P1 |
 | `prop_bench_2040_a`, `prop_raingarden_2040_a`, `prop_bikerack_2040_a` | furniture | | | | P2 |
 | `pod_2045_a` | **driverless pod**: four seats, rounded, glass top, white, grey or pale green | | 3.4 x 1.7 x 1.7 | | P1 |
 | `van_2045_a` | driverless delivery van, no cab | | 5.0 x 2.0 x 2.3 | | P2 |
@@ -655,5 +675,48 @@ beside each image in `art/2d/concept/eras/<job>/`. The town series is drawn from
 over the 2244 game frame (the village the player played), each image built on the previous one so that
 what survives stays in place; it stands in for Madderbridge.
 
-(Images and verdicts are added as the jobs finish; see the folder.)
+What each image is for, and what is wrong in it: the image is the target for mood, mix and
+density; where it copies a real vehicle, build our own.
+
+**The town series** (the game camera, the same frame in every year):
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `town_1935` | the interwar town: tarred main roads with poles and wires, the deco cinema on the square, a garage with pumps, semis with hipped roofs and long gardens, a deco factory, a double-deck bus, the doubled railway with semaphores | the centre is a little too tidy for 1935 |
+| `town_1965` | **the reference for cold-war modern**: two point blocks and a slab in lawns, council terraces, the precinct, a multi-storey car park, the ring road with roundabout and flyover, a demolition site with a crane, catenary portals and colour lights on the curve, the concrete station with a blue diesel and a container train; the church and the cinema survive in place | cars a little too clean |
+| `town_1995` | regeneration: towers overclad in terracotta and blue, a demolished tower's site as a park, glass offices by the station, the precinct as red-paved streets under a glazed arcade, a tram, the high-speed viaduct with noise walls on the curve, the mill as lofts, a supermarket | over-sharpened, slightly illustrated finish; the game's finish is softer |
+| `town_2050_b` | the city round the maglev: slim towers of white concrete, glass and timber by the new station (one of about 40 storeys), courtyard blocks with green and solar roofs, the slender white guideway sweeping along the curve into a timber-ribbed station, the old station building kept, light rail on pylons, the river rewilded; church, cinema, school and mill still in place | the finish is over-sharpened and illustrated (it built up along the chain of images: the game's finish is the soft one of 1905); no maglev train visible on the guideway; still more tan timber than white; the towers should be taller and more of them for 180,000 people. A first take (`town_2050`) had low towers and a heavy guideway |
+
+![1935](../../art/2d/concept/eras/town_1935/eras_town_1935.jpg)
+![1965](../../art/2d/concept/eras/town_1965/eras_town_1965.jpg)
+![1995](../../art/2d/concept/eras/town_1995/eras_town_1995.jpg)
+![2050](../../art/2d/concept/eras/town_2050_b/eras_town_2050_b.jpg)
+
+**Street level** (the closer game camera; the frame about 150 m across):
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `street_1905` | the Victorian town street the game lacks: setts with tram rails, an open-top electric tram, drays and cabs, gas lamps, awnings, a chapel, terraces with yards, smoke | very crowded (right for a market day, not for every street) |
+| `street_1935` | **the reference for the interwar street**: deco cinema, faience department store, shopping parade, garage with pumps, tram and double-deck bus, dark saloons, Belisha beacons, poles and wires | zebra stripes came in 1951: use the studded crossing for 1934–50 |
+| `street_1970` | **the reference for cold-war street life**: the concrete precinct with planters and a canopy, the ring road flyover, point blocks and deck-access flats, sodium lamp heads, boxy cars, a rear-engine double-deck | the cars and the van are close copies of real 1970s models: ours must be generic |
+| `street_2050` | the future street: a boulevard of trees, a cycle track, a light railway on white pylons, driverless pods, timber blocks with green roofs, a kept Victorian terrace, a timber market hall | edges toward an architect's rendering: more wear, more mess in the game |
+
+![1905](../../art/2d/concept/eras/street_1905/eras_street_1905.jpg)
+![1935](../../art/2d/concept/eras/street_1935/eras_street_1935.jpg)
+![1970](../../art/2d/concept/eras/street_1970/eras_street_1970.jpg)
+![2050](../../art/2d/concept/eras/street_2050/eras_street_2050.jpg)
+
+**The railway of each era:**
+
+| Image | Use it for | Wrong in it |
+|---|---|---|
+| `rail_1935` | the deco station (glazed drum with clock, flat cantilevered canopies, concrete footbridge), the streamliner's proportions, the green electric unit, the forecourt with a bus | the streamliner is very close to a real 1937 engine (blue with silver lines): the Hobby class needs its own nose and livery |
+| `rail_1970` | **the reference for the 1970s railway**: butterfly canopies on V-columns, catenary portals, colour lights, the power signal box, sodium light on wet concrete, a container train | the locomotive, unit and shunter copy real British designs closely: build our own Raven and Heron |
+| `rail_1995` | the high-speed line: concrete viaduct with round piers and noise walls, tubular masts, a long white train with a red band, a new station roof, regeneration round it | the regional unit copies a real one |
+| `rail_2050` | **the reference for the maglev, its guideway and its station**: needle nose, white and dark glass with a light strip, timber-ribbed roof over glass, the old station building as the entrance, pods and light rail below | the pylon is heavier than section 7.6 asks (keep the shape, halve the bulk) |
+
+![1935](../../art/2d/concept/eras/rail_1935/eras_rail_1935.jpg)
+![1970](../../art/2d/concept/eras/rail_1970/eras_rail_1970.jpg)
+![1995](../../art/2d/concept/eras/rail_1995/eras_rail_1995.jpg)
+![2050](../../art/2d/concept/eras/rail_2050/eras_rail_2050.jpg)
 

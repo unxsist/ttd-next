@@ -4,6 +4,17 @@ Everything the railway is built of around Hollowbrook, 1905. Scripted Blender on
 (`art/blender/railstruct/rs.py`); `build_all.py` rebuilds and exports all of it, `family.py` then loads the exported
 `.glb` files with their sidecars and weathering masks and renders the review scenes.
 
+## Foundations and renewal sites, 14 November
+
+![the two looks side by side from the game camera; houses on foundations in front](site_renewal_01_game.jpg)
+![1900: pole scaffolding, a boarded hoarding, a derrick and a steam navvy, a frame of brick piers and joists](site_renewal_02_1900.jpg)
+![1960: a tube scaffold, an excavator at the rubble, a concrete frame going up, the tower crane](site_renewal_03_1960.jpg)
+![foundations: stone, brick and concrete plinths with steps down to a street 1.6 m below](site_renewal_04_foundations.jpg)
+
+Not good enough yet: the rubble heap is a smooth mound under its loose bricks; the 1960 excavator and the steam navvy
+are blocky at close range (fine from the game camera); the derrick's guys are missing; the scaffold boards have no
+clutter on them; workers stand in frame 0 of one clip only.
+
 ## The 2050 station, night of 13 to 14 November: `guideway_station_a`
 
 One pass, for the 1905 / 2050 film. A regional station of 2050 on the maglev line at the edge of the old town,

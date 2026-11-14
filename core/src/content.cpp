@@ -142,6 +142,25 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 t.accept_passengers = static_cast<u8>(a);
                 t.accept_mail = static_cast<u8>(b);
                 i += 2;
+            } else if (k == "class") {
+                if (!parse_i32(ln[i + 1], a) || a < 1 || a > 6) return text_error(err, ln.line_no, "class needs a height class, 1 to 6");
+                t.height_class = static_cast<u8>(a);
+                i += 1;
+            } else if (k == "plot") {
+                const std::string_view p = ln[i + 1];
+                if (p == "housing") t.plot = 0;
+                else if (p == "centre") t.plot = 1;
+                else if (p == "industry") t.plot = 2;
+                else if (p == "station_quarter") t.plot = 3;
+                else return text_error(err, ln.line_no, "plot must be housing, centre, industry or station_quarter");
+                i += 1;
+            } else if (k == "years") {
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || (b != 0 && b < a)) return text_error(err, ln.line_no, "years needs: <first> <last, 0 = still built>");
+                t.year_from = static_cast<i16>(a);
+                t.year_to = static_cast<i16>(b);
+                i += 2;
+            } else if (k == "keep") {
+                t.keep = true;
             } else if (k == "accepts") {
                 // accepts <cargo id> <points>: one more cargo it takes in
                 const int cargo = content.find_cargo(ln[i + 1]);
@@ -489,6 +508,13 @@ void finish_content(Content& content) {
         if (t.accept_cargo >= 0) { // (absent from the hash when unused, so older content keeps its hash)
             w.put_i16(t.accept_cargo);
             w.put_u8(t.accept_cargo_points);
+        }
+        if (t.height_class != 0 || t.keep) {
+            w.put_u8(t.height_class);
+            w.put_u8(t.plot);
+            w.put_i16(t.year_from);
+            w.put_i16(t.year_to);
+            w.put_bool(t.keep);
         }
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));

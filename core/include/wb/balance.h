@@ -88,7 +88,7 @@ constexpr i32 kExpectedSpeedMmS = 20556; // 74 km/h: what customers expect of a 
 constexpr u32 kGenPeriod = 300;        // houses offer passengers and mail ten times a month
 constexpr i32 kPaxRate = 600;          // per mille per person per month
 constexpr i32 kMailRate = 150;
-constexpr i32 kTownReachTiles = 40;    // a house belongs to the nearest town within this distance
+constexpr i32 kTownReachTiles = 64;    // a house belongs to the nearest town within this distance (a town's plan reaches about 50)
 // Town growth (spec 08 4.4, 4.6, the Cozy tier).
 constexpr i32 kGrowUnit = 600;         // thousandths of a growth step a month, scaled by size and service
 constexpr i32 kNaturalService = 150;   // the service of a town nobody serves, per mille

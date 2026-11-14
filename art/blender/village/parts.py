@@ -284,10 +284,20 @@ def band(g, shell, z, h, proud, slot="m_ashlar_trim", col=None, walls=(0, 1, 2, 
 
 # ---------------------------------------------------------------- windows
 
+ROOMS = False          # the era buildings (eras.py) set this: a lit or daylit room behind every window instead of darkness
+LIT = 0.15
+ROOM_DEPTH = 2.6      # how deep the room behind a window goes (shallower in narrow wings)
+
+
 def _interior(g, w, h, rng, depth=0.3, mode=None):
-    """What you see through the glass: darkness, and curtains, a blind or lace in front of it."""
+    """What you see through the glass: darkness (or, with ROOMS, the room), and curtains, a blind or lace in front of it."""
     a, b, y_in = w / 2 + 0.02, h + 0.02, depth - 0.2
-    g.add([(-a, depth, -0.02), (a, depth, -0.02), (a, depth, b), (-a, depth, b), (-a, y_in, -0.02), (a, y_in, -0.02), (a, y_in, b), (-a, y_in, b)],
+    if ROOMS:
+        import t2050
+        t2050.room_behind(g, w, h, rng, depth - 0.12, floor_dz=-0.85, lit=rng.random() < LIT, room_w=(w / 2 + 0.4, w / 2 + 0.4),
+                          depth=ROOM_DEPTH if depth > 0.3 else 0.8, furniture=depth > 0.3)
+    else:
+      g.add([(-a, depth, -0.02), (a, depth, -0.02), (a, depth, b), (-a, depth, b), (-a, y_in, -0.02), (a, y_in, -0.02), (a, y_in, b), (-a, y_in, b)],
           [(0, 1, 2, 3), (4, 0, 3, 7), (1, 5, 6, 2), (4, 5, 1, 0), (3, 2, 6, 7)], "nosnow_interior", mats.DARK)
     mode = mode or rng.choices(["curtains", "blind", "lace", "none", "both"], [45, 15, 14, 8, 18])[0]
     col = np.array(rng.choice(mats.CURTAIN))

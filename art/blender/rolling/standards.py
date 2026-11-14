@@ -114,6 +114,8 @@ MATERIALS = {
     # ---- the 2050 maglev (maglev.py). Livery film on aluminium, in the county's colours: the 1905 engine's green and straw
     "m_paint_film_ivory": (_srgb(212, 207, 194), 0.36, 0.0),  # body: pale warm grey-white film, gone a little chalky
     "m_paint_film_green": (_srgb(17, 58, 36), 0.34, 0.0),     # lower body, doors: the county's bottle green
+    "m_paint_film_white": (_srgb(226, 222, 212), 0.30, 0.0),  # the Swift (2045): warm white, satin
+    "emit_strip":         (_srgb(214, 232, 255), 0.50, 0.0),  # the Swift's 2 cm light strip: white-blue, an accent
     "m_paint_film_grey":  (_srgb(112, 114, 112), 0.56, 0.0),  # roof and roof equipment
     "m_paint_film_black": (_srgb(13, 14, 15), 0.10, 0.0),     # the window band: black ceramic frit behind bonded glass
     "m_paint_film_dark":  (_srgb(50, 52, 54), 0.50, 0.0),     # levitation frame fairings, end walls: charcoal
@@ -127,6 +129,18 @@ MATERIALS = {
     "emit_cabin":         (_srgb(255, 226, 190), 0.50, 0.0),  # the saloon's ceiling light lines
     "emit_head":          (_srgb(255, 246, 232), 0.50, 0.0),  # LED head lamps
     "emit_display":       (_srgb(255, 150, 40), 0.50, 0.0),   # amber destination displays (no text)
+    # ---- road vehicles (roadveh.py). The paint slots are near-white: the engine tints them per vehicle from an era palette
+    "m_car_paint":        (_srgb(232, 232, 230), 0.32, 0.0),
+    "m_bus_paint":        (_srgb(232, 232, 230), 0.36, 0.0),
+    "m_lorry_paint":      (_srgb(232, 232, 230), 0.40, 0.0),
+    "m_bus_relief":       (_srgb(218, 206, 170), 0.40, 0.0),  # the cream relief band of a bus livery (fixed)
+    "m_chrome":           (_srgb(206, 208, 212), 0.16, 1.0),  # bumpers, grilles, hubcaps, trim: the shared layer dulls it
+    "m_car_trim":         (_srgb(28, 29, 30), 0.62, 0.0),     # black plastic and rubber trim on the body
+    "m_wheel_paint":      (_srgb(150, 150, 146), 0.45, 0.6),  # painted steel wheels
+    "m_canvas":           (_srgb(112, 108, 92), 0.88, 0.0),   # lorry tilts, tourer hoods: proofed canvas
+    "nosnow_rubber":      (_srgb(22, 22, 23), 0.86, 0.0),     # tyres
+    "glass_car":          (_srgb(22, 27, 31), 0.05, 0.0),     # car glass: a dark cabin behind it (no interior is modelled)
+    "emit_indicator":     (_srgb(255, 150, 30), 0.50, 0.0),   # amber indicators (dark unless lit: the engine switches them)
     # special
     "glass_window":       (_srgb(30, 40, 46), 0.06, 0.0),
     "emit_firebox":       (_srgb(255, 150, 50), 0.50, 0.0),

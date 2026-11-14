@@ -736,25 +736,27 @@ road transport as a business is M3). Many are on screen at once, seen from the g
   1995 to 2050: a hatchback, an SUV, an electric van, an articulated lorry, a modern single-deck bus, a
   low-floor tram, an autonomous pod.
 
-## Roads (track artist, 2026-11-14: the era road kit)
+## Roads (track artist, 2026-11-14: the era road kit; revised for the era bible)
 
 Streets and lanes of every era as modules on the 8 m tile grid, like track: the engine picks one module per road tile
 from which of its four edges have road beyond them, turns it, and lays it on the tile's formation. Built by
-`art/blender/track/roads.py`.
+`art/blender/track/roads.py`; review images in `docs/art/review/track/` (`road_*`).
 
-### Surfaces (one family each)
+### Surfaces (one family each; the era bible, `docs/art/eras.md` section 7, uses these ids)
 
-| Surface | Era | Cross-section, kerb to kerb across the 8 m tile (centre line at x = 0) |
+| Surface | Era | Cross-section across the 8 m tile (centre line at x = 0) |
 |---|---|---|
-| `lane` | 1850 on (country), towns until about 1914 | compacted earth 3.6 m wide (two wheel ruts at x = +-0.8 and a grassy crown), then worn grass verges to the tile edge |
-| `cobble` | 1890s to 1930s (towns) | granite setts 4.5 m, a sett gutter 0.30 m each side, granite kerbs 0.25 m, flagstone footways 1.20 m to the tile edge |
-| `tarmac` | 1930s on (towns) | asphalt 6.0 m with a dashed centre line, concrete kerbs 0.15 m with gully grates, concrete-slab footways 0.85 m |
-| `main` | 1950s on (through roads) | asphalt 7.3 m, dashed centre line, solid edge lines 0.30 m in, 0.35 m hard strips of concrete to the tile edge, no footway |
-| `dual` | 1960s on | two tiles across (16 m): two 7.3 m carriageways with edge lines and a 1.4 m central reserve with a steel safety barrier. Straight only in this kit |
+| `lane` | 1850 on (country), towns until about 1914 | a rutted cart track 2.4 m wide (the library photograph `lane_rutted`, ruts at x = +-0.6), worn grass verges to the tile edge |
+| `cobble` | 1880 to 1939 (towns) | granite setts 4.5 m, a sett gutter 0.30 m each side, granite kerbs 0.25 m, flagstone footways to the tile edge |
+| `tarred` | 1920 to 1959 | dark tarmac 5.5 m, granite kerbs 0.25 m, flagstone footways; no lines but a stop line at junctions |
+| `tarmac` | 1950 on | grey asphalt 6.0 m, dashed centre line, double yellow lines along the kerbs, concrete kerbs 0.15 m with gully grates, concrete-slab footways 0.85 m |
+| `cycle` | 1990 on | the `tarmac` street with a red-surfaced cycle lane 1.2 m wide along each kerb behind a solid white line |
+| `main` | 1950 on (through roads) | asphalt 7.3 m, dashed centre line, edge lines 0.30 m in, 0.35 m concrete hard strips, no footway |
+| `shared` | 2030 on | a shared street of pale paving wall to wall (the station's `floor_2050` photograph), no kerbs, a stone rill 0.3 m wide each side at x = +-2.5 to 2.8, tree spots |
 
-Heights above the terrain (z = 0 is the formation): carriageway edge +0.02, crown +0.06 (`lane`: +0.03, `main`:
-+0.08), footway and kerb top +0.14. Every module ends in a 10 cm skirt down to z = -0.10 along all four tile edges,
-so a module never floats over uneven ground beside it.
+Heights above the terrain (z = 0 is the formation): carriageway edge +0.02, crown +0.06 (`lane` +0.05, `main` +0.08),
+kerb top and footway +0.14 (`shared` +0.04 to +0.07). Every module ends in a 10 cm skirt down to z = -0.10 along its
+edges, so it never floats over uneven ground beside it.
 
 ### Modules and ids
 
@@ -765,65 +767,102 @@ so a module never floats over uneven ground beside it.
 |---|---|---|
 | `straight` | S, N | |
 | `curve` | S, E | the centre line is a quarter circle of 4 m radius about the tile's south-east corner (+4, -4) |
-| `t` | W, E, S | the through road runs W to E; the side road comes in from S and has the give-way line (`tarmac`, `main`) |
+| `t` | W, E, S | the through road runs W to E; the side road comes in from S and has the give-way (or 1920s stop) line |
 | `x` | all four | the W-E road has priority in the markings |
-| `end` | S | the street ends in a rounded head at the tile's middle; the N half is footway (`lane`: grass) |
+| `end` | S | the street ends in a rounded head at the tile's middle; beyond it footway (`lane`: grass) |
 
-Extras: `road_tarmac_straight_zebra` (a zebra crossing across the middle, with its zigzags), `road_dual_straight`
-(origin at the middle of the 16 x 8 m pair, both tiles turned together), and `road_<surface>_<kind>` with the
-same cross-section at every connected edge, so **any two modules of one surface meet without a step or seam**.
-Where two surfaces meet (a tarmac street joining a lane) the engine lays the newer one's `end` on the older tile,
-or simply butts the two; there is no transition module yet.
+Pieces bigger than a tile (origin at their middle):
 
-**Turning.** The engine rotates a module about Z by a multiple of 90 degrees (anticlockwise seen from above:
-+90 turns S, N into E, W). The connection masks of the five kinds turned four ways cover every road tile except
-a dead end turned, which `end` covers.
+| Id | Tiles | What |
+|---|---|---|
+| `road_tarmac_straight_zebra` | 1 x 1 | a `tarmac` straight with a zebra crossing across its middle (no zigzags yet) |
+| `road_dual_straight` | 2 x 1 | dual carriageway, 1960 on: two 7.3 m carriageways, edge and lane lines, a 1.4 m reserve with a steel barrier. Straight only |
+| `road_boulevard_straight` | 2 x 1 | boulevard, 2030 on: a pale pod lane 5 m wide in the middle, low granite kerbs, planted beds with tree spots, red cycle tracks, pale footways. Straight only |
+| `road_roundabout` | 3 x 3 | roundabout, 1960 on: a 7 m ring round a planted island of 4 m radius, four arms that meet `road_tarmac_*` at the middles of its edges, give-way lines on the entries. Traffic goes round clockwise (keep left) |
+| `road_precinct` | 1 x 1 | the 1960s pedestrian precinct: concrete slab paving with a concrete planter and a bench; lay it on every tile of a precinct, turned at random |
 
-**Slopes.** Every module has a vertex at least every 0.10 m across its whole area (it is a fine grid, kerbs and
-gutters snapped onto its rows), so the engine lays it on a sloping formation by adding the formation's plane to
-each vertex's z (in the vertex shader or once at placement). Do not scale it.
+Any two modules of one surface meet without a step or seam at a connected edge (the same cross-section there; wear
+fades out near tile edges). Where two surfaces meet the engine butts them; there is no transition module yet.
+
+**Turning.** The engine rotates a module about Z by a multiple of 90 degrees (anticlockwise seen from above: +90
+turns S, N into E, W). The five kinds turned four ways cover every road tile.
+
+**Slopes.** Every module has a vertex at least every 0.10 m across its area (0.20 m on the roundabout): a fine grid
+with kerbs, gutters and markings snapped onto its rows. The engine lays it on a sloping formation by adding the
+formation's plane to each vertex's z (in the vertex shader or once at placement). Do not scale it.
 
 ### Sidecar
 
 On top of the usual fields: `surface`, `kind`, `era_from` and `era_to` (years; the engine's eras file decides),
-`connects` (list of "S", "N", "E", "W" as modelled), `section` (the cross-section numbers above: `carriageway`,
-`gutter`, `kerb`, `footway`, heights), `lanes` (the lane centres for traffic on a straight, x in metres; traffic
-**keeps left**), `stop_lines` (for `t` and `x`: where a waiting vehicle stops, `[x, y, heading_deg]`), and
-`furniture` (spots on the footway or verge where street furniture may stand: `[x, y, rot_deg]`, rot 0 facing -Y;
-lamps go on every other tile's spots).
+`connects` (as modelled), `tiles`, `section` (`carriageway` width and the cross-section's lines), `lanes` (lane
+centres for traffic on a straight, x in metres; traffic **keeps left**), `stop_lines` (`t`, `x`: `[x, y,
+heading_deg]` where a waiting vehicle stops), `furniture` (spots on the footway or verge: `[x, y, rot_deg]`; a prop
+placed there and turned by rot faces the road with its front (-Y); lamps on every other tile's spots), and `trees`
+(`shared`, `boulevard`: `[x, y]` where a street tree stands).
 
-### Street furniture (category `prop`, origin on the ground, front to -Y facing the road)
+### Street furniture (category `prop`, origin on the ground at the foot, front to -Y facing the road)
 
 | Id | What |
 |---|---|
-| `prop_road_lamp_gas` | cast-iron gas lamp post with a four-sided lantern, about 3.6 m (1850 to 1930s) |
-| `prop_road_lamp_1930` | steel post with a swan neck and an open bowl, tungsten lamp, about 6 m (1920s to 1950s) |
-| `prop_road_lamp_1960` | precast concrete column with a bracket and a long sodium lantern, about 8 m (1950s to 1990s) |
-| `prop_road_lamp_led` | slim steel column with a flat LED head, 8 m (2000 on) |
-| `prop_road_pole_power` | wooden pole with insulators on a cross arm for low-voltage lines (1920s to 1970s; anchors `wire_*` as the telegraph pole) |
-| `prop_road_bus_stop_<era>` | 1930, 1960, 2000: a flag post; a concrete and steel shelter; a glass shelter |
-| `prop_road_traffic_light` | a three-aspect signal head on a post (1960 on), lamps on `emit_red`, `emit_amber`, `emit_green` |
+| `prop_road_lamp_gas` | cast-iron gas lamp post with a four-pane lantern and ladder bar, 3.7 m (1850 to 1935) |
+| `prop_road_lamp_1930` | steel post with a swan neck and an open glass bowl, tungsten lamp, 5.9 m (1925 to 1960) |
+| `prop_road_lamp_1960` | precast concrete column with a curved bracket and a long sodium lantern, 8 m (1955 to 1995) |
+| `prop_road_lamp_led` | slim galvanised column with a flat LED head, 8 m (2000 on) |
+| `prop_road_lamp_2040` | low slim column with a disc head, warm LED, 4.7 m (2030 on) |
+| `prop_road_pole_power` | timber pole, cross arm, four insulators, anchors `wire_0..3` for the wires to the next pole (1920 to 1980) |
+| `prop_road_bus_stop_1930`, `_1960`, `_2000` | a flag post (blank plate); a concrete and steel shelter with a bench; a glass shelter with a blank lit panel |
+| `prop_road_traffic_light` | three-aspect signal on a post (1960 on): `emit_red`, `emit_amber`, `emit_green`, anchors `light_red`, `light_amber`, `light_green` |
 | `prop_road_beacon` | the flashing amber globe on a black-and-white post at a zebra (`emit_beacon`) |
-| `prop_road_bollard` | a cast bollard (1930 on) |
+| `prop_road_bollard` | a cast-iron bollard, black with a white band |
 
-Lamps carry the anchor `light` (the lamp, for the engine's light) and an `emit_lamp` slot, dark by day.
+Lamps carry the anchor `light` and an `emit_lamp*` slot, dark by day. A lamp's head overhangs the road (-Y), so its
+origin is not the middle of its bounding box: the export notes that and it is meant.
 
 ### Slots and weathering
 
-`m_road_setts`, `m_road_earth`, `m_road_tarmac`, `m_road_paint` (markings), `m_paving_kerb`, `m_paving_footway`
-all weather as **paving** (worn, algae in the joints, no streaks); verges `m_road_verge` as matte. The modules carry
-their own wear in the vertex colour and the mesh: patched tarmac, potholes, oil down the lane centres, worn
-markings, weeds in the gutters, grass in the lane's crown. Masks are baked as for every category
-(`wmask_ground_z` 0). Budget: 40,000 triangles a module, two 2048 texture sets shared by the whole kit (named in
-`texture_sets`).
+Paving class (worn, algae and moss in the joints): `m_road_setts`, `m_road_earth`, `m_paving_kerb` (granite),
+`m_paving_kerb_concrete`, `m_paving_footway` (flags), `m_paving_footway_slabs`, `m_paving_hardstrip`, `m_paving_pale`.
+Matte class (dust, no growth: a carriageway does not grow moss): `m_tarmac_road`, `m_tarmac_paint`,
+`m_tarmac_paint_yellow`, `m_verge_grass`, `m_verge_beds`. Iron: `m_iron_road_gully`. Weeds in gutters:
+`foliage_weeds` (colour in the vertex colour). The modules carry their own wear in the vertex colour and the mesh:
+patched asphalt with sealed edges, potholes, oil down the lanes, damp gutters, ruts and puddles, the dark tar of the
+1920s, red cycle lanes, a pale pod lane. Masks are baked as for every category (`wmask_ground_z` 0). Budget: 40,000
+triangles (a tile module is about 13,500, the 2 x 1 pieces 27,000, the roundabout 30,000). Texture sets are 1024 and
+shared by the kit (`texture_sets` names them): `road_setts`, `road_earth`, `road_verge`, `road_flags`, `road_beds`
+(library photographs), `road_asphalt`, `road_slabs`, `road_kerb_granite`, `road_kerb_concrete`, `road_grate`,
+`road_pale` (GPT images), `road_paint`, `road_paint_yellow` (derived from the asphalt photograph).
 
 ### For the Unreal importer (category `road`, new)
 
 Import `C:\ttd\export\road\*.glb` like track parts: static meshes with their sidecars, vertex colour `COLOR_0`
-multiplying the base colour, the weathering mask as for track. The ground's own road splat (`WbGround`, the
-lanes drawn into the land's texture) stays underneath as the verge and dirt around a module; the module replaces
-it where it stands. Era to surface (`lane`, `cobble`, `tarmac`, `main`) is the eras file's business, not the mesh's.
-Tram rails in the street and their wire are not in this kit yet.
+multiplying the base colour, the weathering mask as for track. Each `.glb` embeds its texture sets (8 to 30 MB):
+load each set once and share it. The ground's road splat (`WbGround`, the lanes drawn into the land's texture)
+stays underneath as the verge and dirt round a module; the module replaces it where it stands. Era to surface is the
+eras file's business, not the mesh's. Not in this kit yet: tram rails in the street and their wires, bus lanes,
+speed humps, tactile paving, transition modules, curves and junctions of the dual carriageway and the boulevard.
+
+## Rail upgrades (track artist, 2026-11-14: the railway's later eras)
+
+Built by `art/blender/track/rail_upgrades.py`. Frame as the 1905 track (`docs/art/review/track/track-system.md`):
+along +Y, x = 0 the track centre, z = 0 the terrain, rail top 0.45.
+
+| Id | Cat. | What |
+|---|---|---|
+| `track_panel_concrete_2m` | track | 1955 on: flat-bottom continuous welded rail (canted 1 in 20) on concrete monobloc sleepers with steel clips, three per 2 m, on the plain ballast bed. y = 0 .. 2; tiles with itself (not with the bullhead panels: a transition is a plain joint) |
+| `track_panel_slab_2m` | track | 1990 on: slab track, no ballast: a concrete base layer 3.3 m wide (top 5 cm above the terrain), a slab 2.58 m wide, rails on fastening plates every 0.667 m. y = 0 .. 2 |
+| `track_catenary_wire_8m` | track | contact wire 5.1 m above the rail and the messenger 1.2 m above it, droppers every 4 m, for one tile (y = 0 .. 8), bent with the track |
+| `track_catenary_mast_1965_a` | track | H-section steel mast 3.1 m to the +X side of the track, cantilever and registration arm to the wires over x = 0. Origin on the ground at the track centre where it stands; one every six to eight tiles. Anchors `contact`, `messenger` |
+| `track_catenary_portal_1965_a` | track | steel lattice portal over two tracks 8 m apart (two tiles): origin at the -X track's centre, the other at x = 8 (`tracks_x`), columns 3.2 m outside each; a drop arm over each track. Anchors `contact_0/1`, `messenger_0/1` |
+| `track_catenary_mast_1995_a` | track | slim tubular mast 3.0 m to the +X side with a tubular cantilever (high-speed era) |
+| `prop_rail_signal_colour_1965` | prop | four-aspect colour light (yellow, green, red, yellow top to bottom, `light_0..3`) on a post with ladder and platform; faces -Y; stands 3.2 m left of its track as the semaphore |
+| `prop_rail_signal_colour_2000` | prop | compact LED three-aspect head (green, yellow, red, `light_0..2`) on a short galvanised post |
+| `prop_rail_noisewall_8m` | prop | 3 m noise wall, y = -4 .. 4, ribbed absorbent panels below and glazing above, its face to -X (the track); each length brings its posts at -4 and 0 |
+| `prop_rail_crossing_barrier_1965`, `_2000` | prop | the barrier machine (origin on the ground at the road's edge) with its light mast facing -Y (the road traffic): two red lamps (`light_red_l`, `light_red_r`, `emit_red`, flashing alternately) and an amber (`light_amber`). The boom is a moving part `<id>_boom`, kind `rotor` about Y at `boom_pivot` (1.05 m): 0 = down across the road toward +X, 85 = raised. The 2000 boom has a skirt |
+| `prop_rail_crossing_deck_concrete` | prop | a level crossing for tarmac roads, as `prop_rail_crossing_deck`: road along X from -4 to 4, 6 m wide; concrete panels with tarmac tops between and outside the rails, 7 cm flangeways, asphalt ramps to x = +-4 |
+
+Slots: rails as the 1905 track (`m_track_trim`, `nosnow_steel_track`), ballast `m_track_ballast`, sleepers
+`m_concrete_sleeper` (matte), concrete `m_stone_concrete_road` (ashlar), steel `m_galv_road` (matte), painted parts
+`m_paint_iron_road` (iron), lamps `emit_red`, `emit_amber`, `emit_green`.
 
 ## Foundations and renewal sites (traffic and renewal engineer, 2026-11-14)
 
@@ -867,3 +906,12 @@ Each comes in two looks where the eras differ: `_1900` (timber poles and boards,
 
 Budget as props (8,000 triangles), weathered as their materials. Dust and smoke are the engine's (anchors
 `dust_*` on the rubble and the crane's `exhaust`).
+
+**As built** (structures artist, 2026-11-14; `art/blender/railstruct/renewal.py`): every id above, plus
+`prop_foundation_<material>_corner_a` (the outer corner, origin on the corner at the top; walls run +X and +Y, faces
+-Y and -X) and `prop_site_machine_1900_a` (a steam navvy). The steps' landing is 0.9 m deep in front of the door
+(y = -0.9 .. 0), the flight runs on to y = -4.9. Scaffold standards sit at x = +/-1.0, so neighbouring bays share them
+exactly; frame bays share their corner columns the same way. The cranes' moving part is `prop_site_crane_<look>_a_jib`
+(kind `rotor`, axis [0, 0, 1], `at` the slewing ring: z = 30 for 1960, the mast's foot for 1900); `hook` is given in
+its rest pose. Sites with work going on carry anchors `worker_*` and a `people` block naming the life artist's
+`person_labourer_a` (clip `work_shovel`): stand one at each anchor. The hoardings' posters are colour blocks, no words.

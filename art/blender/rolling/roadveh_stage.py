@@ -1,0 +1,383 @@
+"""The road vehicles' review: a street of the era, the vehicles from their EXPORTED files (body, wheels from the sidecar,
+weathering mask), each tinted from an era palette the way the engine will, weathered by the shared preview, in low sun on a
+photographic ground, from the game camera (where a car is a few dozen pixels, and where it is 15 to 20) and close.
+
+    tools/buildpc/bl.sh rolling art/blender/rolling/roadveh_stage.py -- --era=1965 [--shots=tiny,far,near,close] [--samples=48]
+
+The street is review scaffolding (asphalt, kerbs, flagstone pavements, concrete lamp standards); the houses are the village
+area's exports, the trees the nature area's (instanced).
+"""
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+for p in (os.path.join(HERE, ".."), HERE):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+import bpy  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+from lib import shapes  # noqa: E402
+from ttd import wb  # noqa: E402
+import kit  # noqa: E402
+import rs  # noqa: E402
+import standards as S  # noqa: E402
+import stage  # noqa: E402
+import surf  # noqa: E402
+import roadveh as R  # noqa: E402
+
+CAT = "roadveh"
+# what I would have the shared recipe do with a road vehicle's slots (it has no rules for them yet: m_car_paint falls to
+# "matte", which streaks and greens it like a wall): painted vehicle metal, cleaned now and then, like the engines' paint
+CLASSES = {"m_car_paint": "loco_paint", "m_bus_paint": "loco_paint", "m_lorry_paint": "loco_paint", "m_bus_relief": "loco_paint", "m_wheel_paint": "underframe",
+           "m_chrome": "steel_run", "m_car_trim": "underframe"}
+GZ = 0.0
+_cache = {}
+
+
+def _lin(h):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+# era palettes for the tint (what the engine draws from per vehicle): muted, as paint looks after years in the sun
+PALETTE = {
+    "1965": ["#e9e6dc", "#d9cba4", "#c79a2c", "#c8642a", "#6b4a33", "#9cb7c9", "#b03a2e", "#e6e3d8", "#7f9a6a", "#4d6b8f", "#c8c3b4", "#a8482a"],
+    "bus_1965": ["#a8362c", "#2f5f8a", "#c79a2c"],
+    "1995": ["#c9ccce", "#e8e8e6", "#26292c", "#5b5f63", "#2c4a7a", "#9a2b2b", "#bfc3c0", "#3d5a4a", "#e9e7e2", "#7a7f84"],
+    "2045": ["#ecebe6", "#c9cbc6", "#a9b8a4", "#dcd6c8"],
+    "1935": ["#1d1e20", "#3a2a26", "#26342a", "#232a3a", "#6b5f4a", "#1d1e20", "#4a2228", "#d8ccaa"],
+    "1905": ["#2b3b2c", "#4a2026", "#1e1f22", "#5a4630"],
+    "lorry_1965": ["#2f4a6a", "#8a2a22", "#e2ddcc", "#c79a2c"],
+}
+
+
+def sidecar(vid):
+    with open(os.path.join(wb.export_dir(), CAT, vid + ".json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load(mid):
+    if mid in _cache:
+        return _cache[mid]
+    path = os.path.join(wb.export_dir(), CAT, mid + ".glb")
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path, merge_vertices=False)
+    new = [o for o in bpy.data.objects if o not in before]
+    ob = next(o for o in new if o.type == "MESH")
+    shapes.apply_transform(ob)
+    for o in new:
+        if o.type != "MESH":
+            bpy.data.objects.remove(o, do_unlink=True)
+    for i, m in enumerate(ob.data.materials):
+        base = m.name.split(".")[0]
+        if base in S.MATERIALS:
+            ob.data.materials[i] = rs.material(base)
+    me = ob.data
+    if len(me.color_attributes) and "Color" not in me.color_attributes:
+        me.color_attributes[0].name = "Color"
+    rs.white_vertex_colour(ob)
+    side = sidecar(mid)
+    wm = side.get("wmask")
+    if wm and len(me.uv_layers) > 1:
+        me.uv_layers[min(wm.get("texcoord", len(me.uv_layers) - 1), len(me.uv_layers) - 1)].name = "wmask"
+        me.uv_layers[0].active_render = True
+        me.uv_layers.active_index = 0
+    ob.hide_render = True
+    _cache[mid] = (ob, side)
+    return _cache[mid]
+
+
+def tint_paint():
+    """The paint slots take the object's colour (ob.color), as the engine's per-instance tint does."""
+    from weather.nodes import B
+    for slot in ("m_car_paint", "m_bus_paint", "m_lorry_paint"):
+        m = bpy.data.materials.get(slot)
+        if m is None:
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        s = bsdf.inputs["Base Color"]
+        src = s.links[0].from_socket if s.is_linked else None
+        b = B(nt)
+        oi = b.node("ShaderNodeObjectInfo")
+        out = b.mixc(src if src is not None else tuple(s.default_value), oi.outputs["Color"], 1.0, "MULTIPLY")
+        for ln in list(s.links):
+            nt.links.remove(ln)
+        nt.links.new(out, s)
+
+
+def lamps_off():
+    """Daylight: the lamps are unlit (the engine switches them); their lenses keep their colour."""
+    for slot in ("emit_head", "emit_indicator", "emit_tail"):
+        m = bpy.data.materials.get(slot)
+        if m:
+            m.node_tree.nodes.get("Principled BSDF").inputs["Emission Strength"].default_value = 0.0
+
+
+def glass_dark():
+    for slot in ("glass_car",):
+        m = bpy.data.materials.get(slot)
+        if m:
+            bsdf = m.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Alpha"].default_value = 1.0
+            bsdf.inputs["Base Color"].default_value = (0.012, 0.014, 0.016, 1.0)
+            bsdf.inputs["Roughness"].default_value = 0.04
+
+
+def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
+    """One vehicle at (x, y) heading yaw (0 = nose to -Y), its wheels from the sidecar. Returns (objects, sidecar)."""
+    from weather import preview
+    src, side = load(vid)
+    M = Matrix.Translation((x, y, GZ)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+    body = src.copy()
+    bpy.context.scene.collection.objects.link(body)
+    body.hide_render = False
+    body.matrix_world = M
+    body.color = (*_lin(tint), 1.0)
+    meshes = {e["mesh"]: load(e["mesh"])[0] for e in side["parts"]}
+    wheels = R.pose_wheels(meshes, side["parts"], origin=(x, y, GZ), yaw=yaw, angle=roll)
+    a = age if age is not None else side.get("age", 0.55)
+    for k, o in enumerate([body] + wheels):
+        o.data = o.data.copy() if False else o.data
+        s = side if o is body else sidecar(o.data.name.split(".")[0]) if False else None
+        wm = side.get("wmask") if o is body else None
+        mask = os.path.join(wb.export_dir(), CAT, wm["file"]) if wm else None
+        if mask and not os.path.exists(mask):
+            mask = None
+        try:
+            preview.apply(o, age=a, damp=0.1, soot=0.3, seed=seed * 5 + k, category=CAT, mask=mask if "wmask" in o.data.uv_layers else None, anchors=None, ground=0.0,
+                          classes=CLASSES)
+        except Exception as e:  # noqa: BLE001
+            print("roadveh_stage: weathering", vid, e)
+    stage._made.extend([body] + wheels)
+    return [body] + wheels, side
+
+
+def couple(tractor, x, y, yaw, tint, seed):
+    """A tractor and its trailer, the trailer's kingpin on the tractor's fifth wheel."""
+    out, side = place(tractor, x, y, yaw, tint, seed)
+    tid = side.get("trailer")
+    if tid:
+        th = side["hitch"]
+        ts = sidecar(tid)
+        k = ts["hitch"]
+        d = Vector((0, th[1] - k[1], 0))
+        d.rotate(Matrix.Rotation(math.radians(yaw), 3, "Z"))
+        o2, _ = place(tid, x + d.x, y + d.y, yaw, tint if tractor.startswith("tram_") else "#9a9a92", seed + 1)
+        out += o2
+    return out
+
+
+# ================================================================ the street (review scaffolding)
+
+def _mat(name, col, rough, tex=None, scale=1.0, dark=1.0):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    if tex:
+        d, e = surf.find(tex)
+        if d:
+            from weather.nodes import B
+            b = B(nt)
+            geo = b.node("ShaderNodeNewGeometry")
+            px, py, _ = b.sep(geo.outputs["Position"])
+            im = bpy.data.images.load(os.path.join(d, "albedo.png"), check_existing=True)
+            c, _ = b.image(im, b.xyz(b.div(px, e["covers_m"][0] * scale), b.div(py, e["covers_m"][1] * scale), 0.0))
+            nt.links.new(b.scalec(c, dark), bsdf.inputs["Base Color"])
+            nm_p = os.path.join(d, "normal.png")
+            if os.path.exists(nm_p):
+                nim = bpy.data.images.load(nm_p, check_existing=True)
+                nim.colorspace_settings.name = "Non-Color"
+                nc, _ = b.image(nim, b.xyz(b.div(px, e["covers_m"][0] * scale), b.div(py, e["covers_m"][1] * scale), 0.0))
+                nmn = b.node("ShaderNodeNormalMap")
+                nmn.inputs["Strength"].default_value = 0.8
+                nt.links.new(nc, nmn.inputs["Color"])
+                nt.links.new(nmn.outputs["Normal"], bsdf.inputs["Normal"])
+            return m
+    bsdf.inputs["Base Color"].default_value = (*col, 1)
+    return m
+
+
+ROADS = {"1905": ("cobblestone", 0.8, 1.0, False), "1935": ("cinder_ash", 0.45, 0.45, False), "1965": ("cinder_ash", 0.45, 0.62, True), "1995": ("cinder_ash", 0.4, 0.55, True)}
+HOUSES = {"1995": ["building_2050_terrace_a", "building_2050_infill_a", "building_2050_corner_a", "building_2050_market_a"]}
+
+
+def street(y0, y1, era="1965", seed=3):
+    """A two-lane town street along Y with kerbs and pavements, lamp standards, houses both sides, a few trees."""
+    objs = []
+    tex, sc, dk, lines = ROADS.get(era, ROADS["1965"])
+    road = _mat("_st_road_" + era, (0.05, 0.05, 0.05), 0.82, tex, sc, dk)
+    pave = _mat("_st_pavement", (0.3, 0.29, 0.27), 0.9, "paving_flagstone", 0.6, 0.9)
+    kerb = _mat("_st_kerb", (0.32, 0.31, 0.29), 0.85)
+    paint = _mat("_st_line", (0.62, 0.61, 0.56), 0.7)
+    conc = _mat("_st_concrete", (0.36, 0.355, 0.34), 0.9)
+
+    def slab(x0, x1, ya, yb, z0, z1, mat, name):
+        o = rs.box(x0, x1, ya, yb, z0, z1, "nosnow_black", 0.004, name)
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+        objs.append(o)
+        return o
+    slab(-3.65, 3.65, y0, y1, -0.05, 0.0, road, "_st_road")
+    for sx in (-1, 1):
+        ka, kb = sorted((sx * 3.65, sx * 3.80))
+        slab(ka, kb, y0, y1, -0.05, 0.13, kerb, "_st_kerb")
+        xa, xb = sorted((sx * 3.80, sx * 6.2))
+        slab(xa, xb, y0, y1, -0.05, 0.12, pave, "_st_pavement")
+    y = y0 + 1.0 if lines else y1
+    while y < y1 - 3.0:                                    # a dashed centre line
+        slab(-0.05, 0.05, y, y + 3.0, 0.0, 0.003, paint, "_st_dash")
+        y += 9.0
+    # concrete lamp standards with a swan neck and a lantern (from 1950)
+    for k, yy in enumerate(np.arange(y0 + 6.0, y1, 26.0) if era in ("1965", "1995") else []):
+        sx = 1 if k % 2 == 0 else -1
+        x = sx * 4.25
+        post = rs.tube([(x, yy, 0.12), (x, yy, 7.2), (x - sx * 0.35, yy, 7.75), (x - sx * 1.25, yy, 7.85)], 0.075, "nosnow_black", 10, fillet=0.4, name="_st_lamp")
+        post.data.materials.clear()
+        post.data.materials.append(conc)
+        objs.append(post)
+        lan = rs.box(x - sx * 1.25 - 0.25, x - sx * 1.25 + 0.25, yy - 0.12, yy + 0.12, 7.68, 7.86, "nosnow_black", 0.03, "_st_lantern")
+        lan.data.materials.clear()
+        lan.data.materials.append(conc)
+        objs.append(lan)
+    stage._made.extend(objs)
+    # houses: the village's exports, fronts to the street
+    ids = HOUSES.get(era, ["house_terrace_a", "shop_a", "house_terrace_b", "inn_a", "shop_b", "house_corner_a"])
+    rr = np.random.RandomState(seed)
+    for sx, rot in ((1, -90.0), (-1, 90.0)):
+        yy = y0 + 4.0
+        k = 0
+        while yy < y1 - 4.0:
+            aid = ids[(k + (0 if sx > 0 else 3)) % len(ids)]
+            try:
+                stage._made.extend(stage._wx(aid, (sx * 10.4, yy, 0.0), rot, age=0.55, seed=seed + k, world=False))
+            except Exception as e:  # noqa: BLE001
+                print("roadveh_stage: house", aid, e)
+            yy += 8.0
+            k += 1
+    stage.ground((0.0, (y0 + y1) / 2), cess_x=None, z=-0.02)
+    stage._made.extend(stage.backdrop(y0, y1, seed, near=[(6.6, y0 + 9.0), (-6.8, y0 + 33.0), (6.7, y1 - 16.0)], far_side=False, cam_side=False,
+                                      kinds=["tree_lime_b", "tree_birch_a", "tree_poplar_b"]))
+    return objs
+
+
+# ================================================================ the shots
+
+def cast_1965():
+    """Who is in the street: [(id, x, y, yaw, tint)] (left-hand traffic: heading -Y keeps to +X)."""
+    P = PALETTE["1965"]
+    return [("bus_1970_dd_a", 1.85, -8.0, 0.0, PALETTE["bus_1965"][0]),
+            ("car_1972_a", -1.75, -16.0, 180.0, P[0]),
+            ("lorry_1972_artic_a", -1.85, 14.0, 180.0, PALETTE["lorry_1965"][0]),
+            ("van_1968_a", 2.95, 7.0, 0.0, P[1]),
+            ("car_1965_a", 2.95, 13.6, 0.0, P[3]),
+            ("car_1972_b", 1.80, 24.0, 0.0, P[5]),
+            ("car_1965_a", -1.75, -27.0, 180.0, P[2]),
+            ("car_1972_a", -2.95, 30.0, 180.0, P[6]),
+            ("car_1972_b", -2.95, 38.0, 180.0, P[4]),
+            ("car_1972_a", 1.80, 2.5, 0.0, P[9]),
+            ("bus_1958_dd_a", -1.85, -40.0, 180.0, PALETTE["bus_1965"][1])]
+
+
+def cast_1995():
+    P, Q = PALETTE["1995"], PALETTE["2045"]
+    return [("bus_2000_a", 1.85, -10.0, 0.0, "#2f6f5a"),
+            ("car_1995_a", -1.75, -18.0, 180.0, P[4]),
+            ("lorry_2000_artic_a", -1.85, 16.0, 180.0, "#e8e8e4"),
+            ("van_2000_a", 2.95, 6.0, 0.0, P[1]),
+            ("car_2012_a", 2.95, 13.0, 0.0, P[2]),
+            ("pod_2045_a", 1.80, 22.0, 0.0, Q[0]),
+            ("car_1995_a", -2.95, 30.0, 180.0, P[5]),
+            ("car_2012_a", -1.75, -30.0, 180.0, P[0]),
+            ("pod_2045_a", -1.75, 38.0, 180.0, Q[2]),
+            ("car_1995_a", 1.80, 2.0, 0.0, P[3]),
+            ("tram_2000_a", 0.0, -40.0, 0.0, "#e4e2da")]
+
+
+def cast_1935():
+    P = PALETTE["1935"]
+    return [("bus_1932_dd_a", 1.85, -8.0, 0.0, "#5e1f26"),
+            ("car_1936_a", -1.75, -16.0, 180.0, P[0]),
+            ("lorry_1932_a", -1.85, 12.0, 180.0, "#3a4a3a"),
+            ("van_1935_a", 2.95, 6.0, 0.0, "#6a2a22"),
+            ("car_1932_a", 2.95, 13.0, 0.0, P[2]),
+            ("car_1936_a", 1.80, 22.0, 0.0, P[3]),
+            ("car_1932_a", -2.95, 30.0, 180.0, P[1]),
+            ("car_1936_a", 1.80, 2.0, 0.0, P[7])]
+
+
+def cast_1905():
+    P = PALETTE["1905"]
+    return [("tram_1905_a", 0.0, -6.0, 0.0, "#5e1f26"),
+            ("bus_1910_a", -1.85, 14.0, 180.0, "#6a2a22"),
+            ("car_1908_a", 2.95, 8.0, 0.0, P[0]),
+            ("lorry_1905_steam_a", 1.85, 24.0, 0.0, "#3a4a3a"),
+            ("car_1908_a", -1.75, -22.0, 180.0, P[1])]
+
+
+def main():
+    args = kit.args()
+    era = args.get("era", "1965")
+    rs.init()
+    stage.reset()
+    stage.init()
+    tint_paint()
+    glass_dark()
+    lamps_off()
+    cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905}[era]()
+    present = {c[0] for c in cast if os.path.exists(os.path.join(wb.export_dir(), CAT, c[0] + ".glb"))}
+    focus = []
+    for k, (vid, x, y, yaw, tint) in enumerate(cast):
+        if vid not in present:
+            print("roadveh_stage: missing", vid)
+            continue
+        objs = couple(vid, x, y, yaw, tint, 11 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
+        focus.append((vid, objs, x, y))
+    street(-48.0, 48.0, era)
+    samples = int(args.get("samples", 48))
+    res = tuple(int(v) for v in args.get("res", "1920x1080").split("x"))
+    sun = dict(sun_az=292.0, sun_el=33.0)
+    shots = args.get("shots", "tiny,far,near,close").split(",")
+
+    def shoot(name, shot, az, target, focus_objs):
+        wb.gamecam(focus_objs, wb.out("roadveh", f"street_{era}_{name}.jpg"), shot=shot, az=az, target=target, ground=False, figure=False, samples=samples, res=res,
+                   look=stage.LOOK, ground_z=0.0, **sun)
+    allobjs = [o for f in focus for o in f[1]]
+    if "tiny" in shots:      # the game camera far out: a car is about 18 pixels long
+        shoot("tiny", (1700.0, 135.0, 8.0, 40.0), 228.0, (0.0, 0.0, 0.5), allobjs)
+    if "far" in shots:
+        shoot("far", "far", 228.0, (0.0, 0.0, 0.8), allobjs)
+    if "near" in shots:
+        shoot("near", "near", 228.0, (0.5, 4.0, 1.0), allobjs)
+    if "close" in shots:            # each vehicle alone at the far end of the street, so nothing stands in the way
+        for _, objs, _, _ in focus:
+            for o in objs:
+                o.hide_render = True
+        seen = []
+        for k, (vid, x, y, yaw, tint) in enumerate(cast):
+            if vid in seen or vid not in present:
+                continue
+            seen.append(vid)
+            yy = -38.0
+            objs = couple(vid, 1.8, yy, 0.0, tint, 51 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, 1.8, yy, 0.0, tint, 51 + k)[0]
+            L = sidecar(vid)["length"]
+            for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
+                wb.gamecam(objs, wb.out("roadveh", f"{vid}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
+                           ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
+            for o in objs:
+                o.hide_render = True
+    print("ROADVEH_STAGE done")
+
+
+main()

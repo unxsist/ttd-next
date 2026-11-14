@@ -142,6 +142,10 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         problem(plan, Err::TrackInTheWay, x, y, index);
         return index;
     }
+    if (!level_crossing_ok(m, x, y, t.road, after, formation, level)) { // ... on flat ground, at its level
+        problem(plan, Err::NeedsFlatLand, x, y, index);
+        return index;
+    }
     // A one-metre climb carries one straight piece along it and nothing else; a tilt the
     // diagonals that run its way; a half level diagonals only.
     if (!rules::formation_carries(formation, after)) {
@@ -1528,6 +1532,7 @@ void town_adopt_object(World& w, u32 object_id) {
     h.object = object_id;
     h.tile = w.map.tile_index(tx, ty);
     h.population = type.population;
+    h.built = static_cast<i16>(w.tick == 0 ? 0 : w.cal.year); // the map's own: a year its type was built in (towns.cpp)
     // Kept in the order of the objects, so that a map loads to the same town however it was made.
     std::size_t pos = t->houses.size();
     while (pos > 0 && t->houses[pos - 1].object > object_id) --pos;

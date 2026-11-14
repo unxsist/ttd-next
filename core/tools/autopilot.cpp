@@ -92,7 +92,7 @@ bool piece_from(const Map& m, i32 hx, i32 hy, int h, PieceRef& out, i32& nx, i32
 // and few turns. The result is laid with tool::lay_route.
 struct Router {
     const Map& m;
-    std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only)
+    std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only), 3 a road (a level crossing only)
     std::vector<u8> near_water;
     // The search runs inside a box round the two ends: states (node, heading, straight run).
     static constexpr int kRun = 4; // pieces straight on before the next 45 degree turn: curves of 50 km/h
@@ -117,6 +117,12 @@ struct Router {
             else if ((t.flags & kTileBlocked) != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || t.tunnel != kAxisNone) tile_kind[ti] = 1;
             else if (t.track != 0) tile_kind[ti] = 1; // round other lines, not across them (a train holds a single line all the way)
             else if (t.ground == static_cast<u8>(Ground::Water)) tile_kind[ti] = 2;
+            else if (t.road != 0) {
+                // Track crosses a road only square, over a straight road on flat ground.
+                const u8 e = road_edges(t.road);
+                const bool straight_road = e == ((1u << kEdgeS) | (1u << kEdgeN)) || e == ((1u << kEdgeE) | (1u << kEdgeW));
+                tile_kind[ti] = straight_road && m.tile_low(x, y) == m.tile_high(x, y) ? 3 : 1;
+            }
         }
         for (const u32 ti : forbidden) tile_kind[ti] = 1;
         for (u32 ti = 0; ti < n; ++ti) {
@@ -221,6 +227,11 @@ struct Router {
                 const bool straight = piece_is_straight(ref_piece(r));
                 if (kind == 1) continue;
                 if (kind == 2 && (!straight || turn != 0)) continue;   // a bridge: straight on
+                if (kind == 3) {                                        // a level crossing: square to the road
+                    const u8 e = road_edges(m.tile_at(ti).road);
+                    const bool across = ref_piece(r) == kPieceEW ? e == ((1u << kEdgeS) | (1u << kEdgeN)) : (ref_piece(r) == kPieceNS && e == ((1u << kEdgeE) | (1u << kEdgeW)));
+                    if (!across) continue;
+                }
                 if (turn != 0 && near_water[ti] != 0) continue;         // room for the bridge's abutments
                 const int run2 = turn != 0 ? 0 : min_of(run + 1, kRun);
                 if (nx == bx && ny == by) {                             // arriving: it must join the throat
@@ -230,6 +241,7 @@ struct Router {
                 i32 c = cost[s] + ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
                 if (turn != 0) c += 12000;
                 if (kind == 2) c += 6000;
+                if (kind == 3) c += 4000; // few crossings
                 push(state(nx, ny, h2, run2), c, s, nx, ny);
             }
         }
@@ -374,7 +386,8 @@ bool industry_in_reach(const World& w, const Site& s, u32 industry) {
 }
 
 // The best site at a place for a line that leaves towards (tx, ty).
-bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best) {
+// The best site at a place for a line towards tile (tx, ty), away from the sites already tried.
+bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}) {
     const Map& m = w.map;
     bool any = false;
     const i32 dx = tx - p.cx;
@@ -412,6 +425,9 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best) {
                         }
                     }
                     if (!inside || hi - lo > 4) continue;
+                    bool near_tried = false;
+                    for (const Site& t : tried) near_tried = near_tried || (t.fwd == fwd && max_of(abs_of(t.ox - ox), abs_of(t.oy - oy)) <= 6);
+                    if (near_tried) continue;
                     // The line must be able to leave: open land straight on beyond the throat.
                     bool open = true;
                     for (int k = 3; k <= 6 && open; ++k) {
@@ -423,6 +439,10 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best) {
                         }
                         const Tile& t = m.tile(x, y);
                         open = (t.flags & kTileBlocked) == 0 && t.track == 0 && t.station == 0 && t.depot == 0 && t.ground != static_cast<u8>(Ground::Water);
+                        if (open && t.road != 0) { // a road there: only one it can cross square, on flat ground
+                            const u8 across = (fwd == kEdgeE || fwd == kEdgeW) ? static_cast<u8>((1u << kEdgeS) | (1u << kEdgeN)) : static_cast<u8>((1u << kEdgeE) | (1u << kEdgeW));
+                            open = road_edges(t.road) == across && m.tile_low(x, y) == m.tile_high(x, y);
+                        }
                     }
                     if (!open) continue;
                     s.level = (lo + hi + 1) / 2;
@@ -536,10 +556,49 @@ struct Pilot {
     }
 
     // Everything for one line: two stations, the track between, a depot, the line, one train.
+    // A line between two places: several pairs of sites are tried (in a town of narrow streets
+    // the best-placed station may have no way out), and the shortest line is built.
     bool build_line(const Project& pr) {
+        std::vector<Site> tried_a;
+        std::vector<Site> tried_b;
+        bool any = false;
+        Site best_a;
+        Site best_b;
+        std::size_t best_pieces = 0;
+        for (int attempt = 0; attempt < 6; ++attempt) {
+            Site sa;
+            Site sb;
+            std::size_t pieces = 0;
+            const bool routed = line_attempt(pr, tried_a, tried_b, nullptr, nullptr, false, sa, sb, pieces);
+            if (routed && (!any || pieces < best_pieces)) {
+                any = true;
+                best_a = sa;
+                best_b = sb;
+                best_pieces = pieces;
+            }
+            // Near enough the straight line: no need to look further.
+            i32 ax = 0, ay = 0, bx = 0, by = 0;
+            site_node(sa, ax, ay);
+            site_node(sb, bx, by);
+            if (routed) break; // the best-placed pair that has a way out
+            if (attempt % 2 == 0) tried_b.push_back(sb);
+            else tried_a.push_back(sa);
+        }
+        if (!any) return false;
+        Site a;
+        Site b;
+        std::size_t pieces = 0;
+        return line_attempt(pr, tried_a, tried_b, &best_a, &best_b, true, a, b, pieces);
+    }
+
+    // A line from a site at each end, or (keep false) only whether one can be built and how long
+    // it would be, everything built for it taken back again.
+    bool line_attempt(const Project& pr, const std::vector<Site>& tried_a, const std::vector<Site>& tried_b, const Site* force_a, const Site* force_b, bool keep,
+                      Site& out_a, Site& out_b, std::size_t& pieces) {
         Site sa;
         Site sb;
-        if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa)) {
+        if (force_a != nullptr) sa = *force_a;
+        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a)) {
             log.push_back("no site at " + pr.a.name);
             return false;
         }
@@ -553,7 +612,8 @@ struct Pilot {
         p2.a[5] = static_cast<i32>(st_a);
         ok = ok && build(p2, &cost, nullptr) && build(ca.throat, &cost, nullptr) && build(ca.depot, &cost, &depot);
         Site sb_found;
-        if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found)) {
+        if (ok && force_b != nullptr) sb_found = *force_b;
+        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b)) {
             log.push_back("no site at " + pr.b.name);
             ok = false;
         }
@@ -616,10 +676,13 @@ struct Pilot {
             if (!laid) log.push_back("no way from " + pr.a.name + " to " + pr.b.name);
             ok = laid;
         }
-        if (!ok) { // take it all back
+        out_a = sa;
+        out_b = sb;
+        pieces = laid_route.size();
+        if (!ok || !keep) { // take it all back
             while (w.undo_seq > undo_before && w.execute(cmd::undo()).ok()) {
             }
-            return false;
+            return ok;
         }
         LineRec rec;
         rec.kind = pr.kind;

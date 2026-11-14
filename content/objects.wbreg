@@ -21,6 +21,10 @@
 #   accept     <passenger points> <mail points>: a station accepts a cargo when the buildings
 #              within its reach add up to 100 points
 #   accepts    <cargo id> <points>: one more cargo the building takes in (shops and inns: flour)
+#   class      1 to 6: the height class towns build it as (docs/art/eras.md 6.2); without it towns never build it
+#   plot       housing | centre | industry | station_quarter: the kind of place it suits (housing)
+#   years      <first> <last>: the calendar years towns build it in (last 0 = still built)
+#   keep       a survivor: towns never replace it (church, inn, school, town hall)
 #   asset      asset id in art/export/, when it differs from the id (remap here, not in maps)
 #
 # Rotation 0 means the front of the asset (Blender -Y) faces south; each step turns it a
@@ -32,21 +36,45 @@
 # the "<id>_wood" mesh with its foliage part). Marked NO ASSET YET: nothing has been built.
 
 # ---- village --------------------------------------------------------------
-object house_cottage_a      building footprint 1 1 height 8 population 5 accept 8 4
-object house_cottage_b      building footprint 1 1 height 9 population 6 accept 8 4
-object house_cottage_c      building footprint 1 1 height 8 population 5 accept 8 4
-object house_terrace_a      building footprint 1 1 height 10 population 8 accept 10 5
-object house_terrace_b      building footprint 1 1 height 8 population 7 accept 10 5
-object house_timber_a       building footprint 1 1 height 10 population 6 accept 8 4
-object house_corner_a       building footprint 1 1 height 9 population 8 accept 10 5
-object house_villa_a        building footprint 2 1 height 10 population 7 accept 10 6
-object shop_a               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40
-object shop_b               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40
-object inn_a                building footprint 2 1 height 10 population 10 accept 25 8 accepts flour 30
-object school_a             building footprint 1 1 height 10 population 0 accept 10 4
+object house_cottage_a      building footprint 1 1 height 8 population 5 accept 8 4 class 1 years 1850 1917
+object house_cottage_b      building footprint 1 1 height 9 population 6 accept 8 4 class 1 years 1850 1917
+object house_cottage_c      building footprint 1 1 height 8 population 5 accept 8 4 class 1 years 1850 1917
+object house_terrace_a      building footprint 1 1 height 10 population 8 accept 10 5 class 2 years 1850 1917
+object house_terrace_b      building footprint 1 1 height 8 population 7 accept 10 5 class 2 years 1850 1917
+object house_timber_a       building footprint 1 1 height 10 population 6 accept 8 4 class 1 years 1850 1900
+object house_corner_a       building footprint 1 1 height 9 population 8 accept 10 5 class 2 years 1850 1917
+object house_villa_a        building footprint 2 1 height 10 population 7 accept 10 6 class 1 years 1850 1917
+object shop_a               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 class 2 plot centre years 1850 1917
+object shop_b               building footprint 1 1 height 10 population 4 accept 20 10 accepts flour 40 class 2 plot centre years 1850 1917
+object inn_a                building footprint 2 1 height 10 population 10 accept 25 8 accepts flour 30 keep
+object school_a             building footprint 1 1 height 10 population 0 accept 10 4 keep
 object smithy_a             building footprint 1 1 height 7 population 3 accept 6 3
-object church_a             building footprint 2 3 height 31 population 0 accept 15 2
+object church_a             building footprint 2 3 height 31 population 0 accept 15 2 keep
 object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
+
+# ---- what towns build through the decades: STAND-INS until the era bible's art exists ------
+# (docs/art/eras.md 7; each is drawn as a village model of about its size via asset). The ids,
+# footprints, heights and people are the bible's. class is the height class (H1 cottage to H6
+# high-rise), plot what kind of place it suits, years the calendar years towns build it in.
+object house_1890_terrace_a building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 asset house_terrace_a
+object house_1890_terrace_b building footprint 1 2 height 8  population 10 accept 10 5 class 2 years 1860 1917 asset house_terrace_b
+object shop_1890_a          building footprint 1 2 height 12 population 6  accept 20 10 accepts flour 40 class 3 plot centre years 1870 1917 asset shop_a
+object house_1930_semi_a    building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1918 1949 asset house_villa_a
+object house_1930_semi_b    building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1918 1949 asset house_cottage_b
+object flats_1935_deco_a    building footprint 4 2 height 14 population 32 accept 30 15 class 3 years 1930 1949 asset house_terrace_a
+object shop_1930_parade_a   building footprint 4 1 height 9  population 8  accept 40 20 accepts flour 60 class 2 plot centre years 1925 1949 asset shop_b
+object house_1960_estate_a  building footprint 3 2 height 7  population 14 accept 15 8 class 2 years 1950 1985 asset house_terrace_b
+object flats_1960_slab_a    building footprint 8 2 height 30 population 200 accept 60 30 class 4 years 1955 1980 asset house_terrace_a
+object tower_1965_point_a   building footprint 3 3 height 60 population 160 accept 50 25 class 5 years 1958 1980 asset house_corner_a
+object shop_1965_precinct_a building footprint 4 2 height 8  population 6  accept 60 30 accepts flour 80 class 2 plot centre years 1955 1989 asset shop_a
+object house_1995_a         building footprint 2 2 height 8  population 4  accept 8 4 class 1 years 1990 2029 asset house_villa_a
+object flats_1995_a         building footprint 4 2 height 18 population 40 accept 30 15 class 3 years 1990 2029 asset house_terrace_a
+object office_1995_a        building footprint 4 3 height 38 population 120 accept 80 60 class 4 plot centre years 1990 2029 asset shop_b
+object tower_2005_a         building footprint 3 3 height 90 population 220 accept 60 30 class 6 years 1998 2029 asset house_corner_a
+object house_2040_row_a     building footprint 3 2 height 11 population 10 accept 10 5 class 2 years 2030 0 asset house_terrace_b
+object block_2040_court_a   building footprint 6 6 height 24 population 300 accept 80 40 accepts flour 60 class 4 years 2030 0 asset house_terrace_a
+object tower_2045_timber_a  building footprint 3 3 height 90 population 250 accept 60 30 class 6 years 2030 0 asset house_corner_a
+object tower_2045_white_a   building footprint 4 4 height 150 population 400 accept 80 40 class 6 plot station_quarter years 2035 0 asset house_corner_a
 
 # ---- farms and landmarks ----------------------------------------------------
 object farmhouse_a          building footprint 1 1 height 9 population 6 accept 6 4

@@ -1,0 +1,61 @@
+{
+ "id": "prop_site_hoarding_gate_1960_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -2.024,
+   -0.3132,
+   -0.3
+  ],
+  "max": [
+   2.024,
+   0.9217,
+   2.5
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 538,
+ "materials": [
+  "m_steel",
+  "m_timber_boards",
+  "m_iron",
+  "m_paint_timber"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5462368,
+ "problems": [],
+ "notes": "The gate in the hoarding, 1960 look: 4.0 m along X, same frame as the hoarding. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_site_hoarding_gate_1960_a_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 82.3,
+  "coverage": 0.683,
+  "area_m2": 26.4,
+  "borrowed_faces": 0,
+  "seconds": 1.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.232,
+   0.396,
+   0.456,
+   0.836
+  ]
+ },
+ "age": 0.55
+}

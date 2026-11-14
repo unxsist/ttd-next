@@ -1614,14 +1614,15 @@ AGE = {"station_building_a": 0.45, "platform_canopy_8m": 0.5, "platform_canopy_e
        "bridge_road_stone_a": 0.7, "retaining_wall_8m": 0.65}        # suggested age for the weathering layer; platforms 0.5
 
 
-def export_asset(ob, asset_id, anchors=None, footprint=None, notes="", ground=True, extra=None, category="building", wmask_ground_z="auto", strict=True):
+def export_asset(ob, asset_id, anchors=None, footprint=None, notes="", ground=True, extra=None, category="building", wmask_ground_z="auto", strict=True,
+                 parts=None, part_kind=None):
     """wmask_ground_z: the ground the weathering mask measures contact dirt from: "auto" (z = 0), a height, or None for
     pieces that do not stand on anything at their own origin (viaduct, canopy end)."""
     preview_tints(False)
     extra = dict(extra or {})
     extra.setdefault("age", AGE.get(asset_id, 0.5))
     side = wb.export_asset(ob, asset_id, category, footprint_tiles=footprint, anchors=anchors or {}, notes=notes, vertex_color="ACTIVE",
-                           ground=ground, extra=extra, wmask_ground_z=wmask_ground_z, strict=strict)
+                           ground=ground, extra=extra, wmask_ground_z=wmask_ground_z, strict=strict, parts=parts, part_kind=part_kind)
     preview_tints(True)
     return side
 

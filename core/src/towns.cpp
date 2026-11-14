@@ -1,0 +1,849 @@
+// Towns through the decades (docs/core/api.md 17.5; the era bible, docs/art/eras.md 6):
+// a town follows the county's trend and grows past it with service; it builds the current
+// era's buildings, as tall as its stations allow; it replaces old buildings in stages the
+// player can watch; it opens the roads of its plan as it reaches them, lays new streets where
+// it has none, and paves its roads era by era from the centre out. No zoning, no councils.
+//
+// Everything here runs on calendar time (the pace), not on economy months: a 1905 start played
+// to 2050 gives the same towns on every pace, only sooner.
+#include <algorithm>
+#include <vector>
+
+#include "sim_internal.h"
+#include "wb/balance.h"
+
+namespace wb {
+
+namespace towns_impl {
+
+using namespace balance;
+
+// ---- The trend -------------------------------------------------------------------
+// A market town of the county without the player (Madderbridge): 1,200 in 1905, 3,000 in 1935,
+// 8,000 in 1965, 18,000 in 1995, 45,000 in 2050. Every town follows it from its own size.
+i64 trend_curve(i64 year_q16) {
+    static const i64 ys[6] = {1850, 1905, 1935, 1965, 1995, 2050};
+    static const i64 ps[6] = {500, 1200, 3000, 8000, 18000, 45000};
+    if (year_q16 <= (ys[0] << 16)) return ps[0];
+    for (int k = 0; k < 5; ++k)
+        if (year_q16 < (ys[k + 1] << 16)) return ps[k] + (ps[k + 1] - ps[k]) * (year_q16 - (ys[k] << 16)) / ((ys[k + 1] - ys[k]) << 16);
+    return ps[5] + ps[5] * (year_q16 - (ys[5] << 16)) / (100 << 16); // then a per cent a year
+}
+
+i64 now_q16(const World& w) { return (static_cast<i64>(w.cal.year) << 16) + static_cast<i64>(w.cal.year_q16()); }
+
+u32 trend_population(const World& w, const Town& t) {
+    if (t.trend_base == 0) return 0;
+    return static_cast<u32>(min_of<i64>(static_cast<i64>(t.trend_base) * trend_curve(now_q16(w)) / max_of<i64>(1, trend_curve(t.trend_q16)), 4000000));
+}
+
+u32 ticks_per_day(const World& w) { return max_of<u32>(1, w.cal.den / kDaysPerYear); }
+i32 cal_month_index(const World& w) { return w.cal.year * 12 + static_cast<i32>(static_cast<u64>(w.cal.num) * 12 / max_of<u32>(1, w.cal.den)); }
+
+bool town_road_at(const Tile& t) { return t.road != 0 || t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
+
+// Land a town may build on: nothing on it, not water, no track, no road.
+bool town_free_tile(const Tile& t) {
+    return (t.flags & kTileBlocked) == 0 && t.track == 0 && t.formation == kFormNone && t.bridge == kAxisNone && t.station == 0 && t.depot == 0 &&
+           t.ground != static_cast<u8>(Ground::Water) && !town_road_at(t) && t.owner == 0xFF;
+}
+
+u8 type_class(const ObjectType& ot) { return ot.height_class != 0 ? ot.height_class : static_cast<u8>(1); }
+
+// The tiles a building covers.
+bool building_rect(const Map& m, const ObjectType& ot, const MapObject& o, i32& x0, i32& y0, i32& x1, i32& y1) {
+    const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+    const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+    if (fw <= 0 || fh <= 0) return false;
+    x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+    y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+    x1 = x0 + fw - 1;
+    y1 = y0 + fh - 1;
+    return m.has_tile(x0, y0) && m.has_tile(x1, y1);
+}
+
+// ---- The roads, era by era ----------------------------------------------------------
+// What a road should be by now (the era bible 6.1, rule 5): lanes in town setted by 1880, main
+// roads tarred from 1920 and every town road by 1950, markings on main roads and arterials from
+// 1950. Country roads follow ten years behind. Renewal only raises a surface, never lowers it.
+u8 era_surface(const World& w, u8 cls, bool town) {
+    const Content& c = *w.content;
+    const i32 cob = c.available_from("road_cobbles");
+    const i32 tar = c.available_from("road_tarmac");
+    const i32 mark = c.available_from("road_markings");
+    const i32 setts = (cob != 0 ? cob : 1850) + 30;
+    const i32 tarmac = tar != 0 ? tar : 1920;
+    const i32 marked = mark != 0 ? mark : 1950;
+    const i32 lag = town ? 0 : 10;
+    const i32 y = w.cal.year - lag;
+    u8 s = cls >= kRoadMain ? kSurfaceGravel : kSurfaceEarth;
+    if (town && y >= setts) s = kSurfaceSetts;
+    if (!town && y >= setts && cls >= kRoadStreet) s = kSurfaceGravel;
+    if (y >= tarmac && cls >= kRoadMain) s = kSurfaceTarmac;
+    if (y >= marked && (town || cls >= kRoadStreet)) s = max_of<u8>(s, kSurfaceTarmac);
+    if (y >= marked && cls >= kRoadMain) s = kSurfaceMarked;
+    if (cls >= kRoadArterial) s = kSurfaceMarked;
+    return s;
+}
+
+// ---- The town's land, for one step ----------------------------------------------------
+enum : u8 {
+    kSpotStreet = 0xFD,  // kept open beyond the end of a street: it may go on (no building)
+    kSpotNoBuild = 0xFE, // nothing at all: a park, an industry's block, the ring road's line
+    kSpotSite = 0xFF,    // a building site
+};
+
+struct StopPoint {
+    i32 x, y;
+    bool good;   // passengers rated above 60 %
+    bool active; // passengers collected at all
+};
+
+struct HouseInfo {
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    u8 cls = 1;
+    bool keep = false;      // a survivor, the conservation core, or already a site
+    bool outdated = false;  // its type is no longer built
+    i32 age = 0;
+};
+
+struct Land {
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0, w = 0;
+    i32 r = 0;                 // the town's radius
+    std::vector<u32> house;    // per tile: index into Town::houses + 1, or 0
+    std::vector<u8> spot;      // per tile: PlotKind, or kSpotNoBuild / kSpotSite
+    std::vector<HouseInfo> info;
+    std::vector<StopPoint> stops;
+    bool has_roads = false;
+    bool in(i32 x, i32 y) const { return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
+    std::size_t at(i32 x, i32 y) const { return static_cast<std::size_t>((y - y0) * w + (x - x0)); }
+};
+
+i32 town_radius_of(const Town& t) { return 4 + 3 * static_cast<i32>(isqrt64(static_cast<i64>(t.houses.size()))) / 2; }
+
+// The tallest class a tile may build (the era bible 6.2): towers round a well-served station.
+u8 max_class_at(const Town& t, const Land& l, i32 x, i32 y) {
+    i32 good = 1 << 20;
+    i32 any = 1 << 20;
+    for (const StopPoint& s : l.stops) {
+        const i32 d = max_of(abs_of(s.x - x), abs_of(s.y - y));
+        if (s.good) good = min_of(good, d);
+        if (s.active) any = min_of(any, d);
+    }
+    u8 c = 2;
+    if (good <= 6) c = t.population > 50000 ? 6 : 5;
+    else if (good <= 12) c = 5;
+    else if (any <= 25) c = 4;
+    else if (t.population > 10000) c = 3;
+    // A small town does not build towers, however good its station.
+    if (t.population < 2000) c = min_of<u8>(c, 3);
+    else if (t.population < 5000) c = min_of<u8>(c, 4);
+    // The edge of town is houses with gardens.
+    const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
+    if (d > l.r * 3 / 4 && l.r > 6) c = min_of<u8>(c, 2);
+    return c;
+}
+
+Land town_land(const World& w, const Town& t, u32 town_id) {
+    const Map& m = w.map;
+    Land l;
+    l.r = town_radius_of(t);
+    // As far out as the roads of its plan it has opened.
+    for (const PlanRoad& p : t.plan_roads)
+        if (p.opened) l.r = max_of<i32>(l.r, max_of(abs_of(p.x - t.cx), abs_of(p.y - t.cy)) + 1);
+    const i32 reach = l.r + 8;
+    l.x0 = max_of(1, t.cx - reach);
+    l.y0 = max_of(1, t.cy - reach);
+    l.x1 = min_of(m.width() - 2, t.cx + reach);
+    l.y1 = min_of(m.height() - 2, t.cy + reach);
+    if (l.x1 < l.x0 || l.y1 < l.y0) {
+        l.x1 = l.x0 - 1;
+        l.y1 = l.y0 - 1;
+        return l;
+    }
+    l.w = l.x1 - l.x0 + 1;
+    const std::size_t n = static_cast<std::size_t>(l.w) * static_cast<std::size_t>(l.y1 - l.y0 + 1);
+    l.house.assign(n, 0);
+    l.spot.assign(n, kPlotHousing);
+    // Stations near it.
+    const i16 pax = w.content->passengers;
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i)) continue;
+        const Station& st = w.stations.at(i);
+        const i32 sx = m.tile_x(st.ref_tile);
+        const i32 sy = m.tile_y(st.ref_tile);
+        if (max_of(abs_of(sx - t.cx), abs_of(sy - t.cy)) > reach + 25) continue;
+        StopPoint p{sx, sy, false, false};
+        if (pax >= 0 && pax < kMaxCargo) {
+            p.active = st.cargo[pax].active;
+            p.good = st.cargo[pax].active && st.cargo[pax].rating >= 600;
+        }
+        l.stops.push_back(p);
+    }
+    // What kind of place each tile is: the plan's blocks, else by the station and the centre.
+    const i32 centre = max_of(2, l.r / 4);
+    for (i32 y = l.y0; y <= l.y1; ++y)
+        for (i32 x = l.x0; x <= l.x1; ++x) {
+            u8 k = kPlotHousing;
+            if (max_of(abs_of(x - t.cx), abs_of(y - t.cy)) <= centre) k = kPlotCentre;
+            for (const StopPoint& s : l.stops)
+                if (s.good && max_of(abs_of(s.x - x), abs_of(s.y - y)) <= 6) k = kPlotStationQuarter;
+            l.spot[l.at(x, y)] = k;
+        }
+    for (const PlanArea& b : t.plan_blocks)
+        for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
+            for (i32 x = max_of<i32>(b.x0, l.x0); x <= min_of<i32>(b.x1, l.x1); ++x)
+                l.spot[l.at(x, y)] = (b.kind == kPlotPark || b.kind == kPlotIndustry) ? static_cast<u8>(kSpotNoBuild) : b.kind;
+    for (const PlanArea& b : t.plan_reserves) {
+        if (b.kind == kReserveGrowth) continue;
+        for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
+            for (i32 x = max_of<i32>(b.x0, l.x0); x <= min_of<i32>(b.x1, l.x1); ++x)
+                l.spot[l.at(x, y)] = b.kind == kReserveRingRoad ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(kPlotStationQuarter);
+    }
+    // Its buildings: where they stand and whether they could be replaced.
+    l.info.resize(t.houses.size());
+    for (std::size_t i = 0; i < t.houses.size(); ++i) {
+        const House& h = t.houses[i];
+        const MapObject* o = m.objects.get(h.object);
+        HouseInfo& hi = l.info[i];
+        hi.keep = true;
+        if (o == nullptr) continue;
+        const ObjectType& ot = w.content->objects[o->type];
+        if (!building_rect(m, ot, *o, hi.x0, hi.y0, hi.x1, hi.y1)) {
+            hi.x0 = hi.x1 = m.tile_x(h.tile);
+            hi.y0 = hi.y1 = m.tile_y(h.tile);
+        }
+        hi.cls = type_class(ot);
+        hi.keep = ot.keep || (ot.flags & kObjBlocks) == 0 || max_of(abs_of(m.tile_x(h.tile) - t.cx), abs_of(m.tile_y(h.tile) - t.cy)) <= 3;
+        hi.outdated = !ot.built_in(w.cal.year);
+        hi.age = h.built != 0 ? w.cal.year - h.built : 0;
+        for (i32 y = max_of(hi.y0, l.y0); y <= min_of(hi.y1, l.y1); ++y)
+            for (i32 x = max_of(hi.x0, l.x0); x <= min_of(hi.x1, l.x1); ++x) l.house[l.at(x, y)] = static_cast<u32>(i + 1);
+    }
+    for (const Site& s : t.sites) {
+        for (i32 y = max_of<i32>(s.y0, l.y0); y <= min_of<i32>(s.y1, l.y1); ++y)
+            for (i32 x = max_of<i32>(s.x0, l.x0); x <= min_of<i32>(s.x1, l.x1); ++x) l.spot[l.at(x, y)] = kSpotSite;
+        for (const u32 old : s.old)
+            for (std::size_t i = 0; i < t.houses.size(); ++i)
+                if (t.houses[i].object == old) l.info[i].keep = true;
+    }
+    // The two tiles beyond the end of each street stay open, so that it can go on.
+    for (i32 y = l.y0; y <= l.y1; ++y)
+        for (i32 x = l.x0; x <= l.x1; ++x) {
+            const u16 road = m.tile(x, y).road;
+            const u8 e = road_edges(road);
+            if (road == 0 || (e != 1 && e != 2 && e != 4 && e != 8)) continue;
+            const int on = opposite_edge(static_cast<Edge>(e == 1 ? 0 : (e == 2 ? 1 : (e == 4 ? 2 : 3))));
+            for (int k = 1; k <= 2; ++k) {
+                const i32 nx = x + k * kEdgeDx[on];
+                const i32 ny = y + k * kEdgeDy[on];
+                if (l.in(nx, ny) && l.spot[l.at(nx, ny)] < kSpotStreet) l.spot[l.at(nx, ny)] = kSpotStreet;
+            }
+        }
+    for (i32 y = max_of(l.y0, t.cy - l.r); y <= min_of(l.y1, t.cy + l.r) && !l.has_roads; ++y)
+        for (i32 x = max_of(l.x0, t.cx - l.r); x <= min_of(l.x1, t.cx + l.r) && !l.has_roads; ++x) l.has_roads = town_road_at(m.tile(x, y));
+    (void)town_id;
+    return l;
+}
+
+// ---- Fitting a building -----------------------------------------------------------------
+struct Fit {
+    i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    std::vector<u32> olds; // indices into Town::houses
+    i32 old_people = 0;
+    bool all_outdated = true;
+};
+
+// A building of type `ot` with its front on the road beyond edge `e` of tile (ax, ay), shifted
+// `o` tiles along the front. Tiles must be free land, or buildings it may replace (whole).
+bool try_fit(const World& w, const Town& t, const Land& l, const ObjectType& ot, i32 ax, i32 ay, int e, int o, bool renew, Fit& f) {
+    const Map& m = w.map;
+    const i32 W = ot.fp_w;
+    const i32 D = ot.fp_h;
+    if (o >= W) return false;
+    switch (e) {
+    case kEdgeS: f.x0 = ax - o; f.x1 = f.x0 + W - 1; f.y0 = ay; f.y1 = ay + D - 1; break;
+    case kEdgeN: f.x0 = ax - o; f.x1 = f.x0 + W - 1; f.y1 = ay; f.y0 = ay - D + 1; break;
+    case kEdgeE: f.y0 = ay - o; f.y1 = f.y0 + W - 1; f.x1 = ax; f.x0 = ax - D + 1; break;
+    default: f.y0 = ay - o; f.y1 = f.y0 + W - 1; f.x0 = ax; f.x1 = ax + D - 1; break;
+    }
+    if (!l.in(f.x0, f.y0) || !l.in(f.x1, f.y1)) return false;
+    f.olds.clear();
+    f.old_people = 0;
+    f.all_outdated = true;
+    i32 lo = kMaxHeight;
+    i32 hi = 0;
+    for (i32 y = f.y0; y <= f.y1 + 1; ++y)
+        for (i32 x = f.x0; x <= f.x1 + 1; ++x) {
+            lo = min_of(lo, m.corner(x, y));
+            hi = max_of(hi, m.corner(x, y));
+        }
+    if (hi - lo > kFoundationMax) return false;
+    for (i32 y = f.y0; y <= f.y1; ++y)
+        for (i32 x = f.x0; x <= f.x1; ++x) {
+            const std::size_t i = l.at(x, y);
+            const u8 spot = l.spot[i];
+            if (spot >= kSpotStreet) return false;
+            if (l.house[i] != 0) {
+                if (!renew) return false;
+                const u32 h = l.house[i] - 1;
+                if (std::find(f.olds.begin(), f.olds.end(), h) != f.olds.end()) continue;
+                const HouseInfo& hi2 = l.info[h];
+                if (hi2.keep || hi2.age < 15 || hi2.x0 < f.x0 || hi2.x1 > f.x1 || hi2.y0 < f.y0 || hi2.y1 > f.y1) return false;
+                const Tile& tile = m.tile(x, y);
+                if (tile.track != 0 || tile.station != 0 || tile.depot != 0 || town_road_at(tile)) return false;
+                f.olds.push_back(h);
+                f.old_people += t.houses[h].population;
+                f.all_outdated = f.all_outdated && hi2.outdated && hi2.age >= 30;
+            } else if (!town_free_tile(m.tile(x, y))) {
+                return false;
+            }
+        }
+    return true;
+}
+
+bool suits_spot(const ObjectType& ot, u8 spot) {
+    if (spot >= kSpotStreet || spot == kPlotPark || spot == kPlotIndustry) return false;
+    switch (ot.plot) {
+    case kPlotHousing: return true;
+    case kPlotCentre: return spot == kPlotCentre || spot == kPlotStationQuarter;
+    case kPlotStationQuarter: return spot == kPlotStationQuarter;
+    default: return false;
+    }
+}
+
+// ---- Sites ---------------------------------------------------------------------------
+i32 rect_area(const Site& s) { return (s.x1 - s.x0 + 1) * (s.y1 - s.y0 + 1); }
+
+u32 stage_days(const World& w, const Site& s, u8 stage) {
+    const i32 area = rect_area(s);
+    const i32 height = s.type != kSiteNoType ? w.content->objects[s.type].height_m : 0;
+    switch (stage) {
+    case kSiteScaffold: return static_cast<u32>(10 + 2 * area);
+    case kSiteDemolish: return static_cast<u32>(7 + 2 * area);
+    case kSiteCleared: return static_cast<u32>(s.old.empty() ? 5 + area : 14);
+    default: return static_cast<u32>(20 + 4 * area + height); // a cottage a month, a tower a season
+    }
+}
+
+void enter_stage(World& w, Site& s, u8 stage) {
+    s.stage = stage;
+    s.stage_from = w.tick;
+    s.stage_to = w.tick + stage_days(w, s, stage) * ticks_per_day(w);
+}
+
+void start_site(World& w, u32 slot, const Fit& f, u16 type, u8 rot) {
+    Map& m = w.map;
+    Town& t = w.towns.at(slot);
+    Site s;
+    s.id = t.next_site++;
+    s.type = type;
+    s.rot = rot;
+    s.x0 = static_cast<i16>(f.x0);
+    s.y0 = static_cast<i16>(f.y0);
+    s.x1 = static_cast<i16>(f.x1);
+    s.y1 = static_cast<i16>(f.y1);
+    for (const u32 h : f.olds) s.old.push_back(t.houses[h].object);
+    s.people = type != kSiteNoType ? w.content->objects[type].population : 0;
+    enter_stage(w, s, s.old.empty() ? kSiteCleared : kSiteScaffold);
+    // The ground is cleared of trees and loose things, and closed off.
+    for (i32 y = f.y0; y <= f.y1; ++y)
+        for (i32 x = f.x0; x <= f.x1; ++x) {
+            Tile& tile = m.tile(x, y);
+            tile.forest_type = 0;
+            tile.forest_density = 0;
+            tile.flags = static_cast<u8>(tile.flags | kTileBlocked);
+        }
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& lo = m.objects.at(i);
+        if ((w.content->objects[lo.type].flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+        const i32 x = lo.x_mm / kTileMm;
+        const i32 y = lo.y_mm / kTileMm;
+        if (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) m.objects.destroy(m.objects.id_at(i));
+    }
+    world_event(w, EventType::SiteStarted, w.towns.id_at(slot), s.id, type, static_cast<u32>(s.old.size()));
+    t.sites.push_back(std::move(s));
+    ++w.land_revision;
+}
+
+void remove_building(World& w, u32 object_id) {
+    if (w.map.objects.get(object_id) == nullptr) return;
+    town_drop_object(w, object_id);
+    w.map.objects.destroy(object_id);
+}
+
+// A site's stage is over: the next one, or the new building.
+bool advance_site(World& w, u32 slot, std::size_t index) {
+    Map& m = w.map;
+    Town& t = w.towns.at(slot);
+    Site& s = t.sites[index];
+    switch (s.stage) {
+    case kSiteScaffold:
+        for (const u32 o : s.old) remove_building(w, o);
+        enter_stage(w, s, kSiteDemolish);
+        return false;
+    case kSiteDemolish:
+        enter_stage(w, s, kSiteCleared);
+        return false;
+    case kSiteCleared:
+        if (s.type != kSiteNoType) {
+            enter_stage(w, s, kSiteFrame);
+            return false;
+        }
+        break; // cleared and left
+    default: {
+        const ObjectType& ot = w.content->objects[s.type];
+        MapObject o;
+        o.type = s.type;
+        o.rot = s.rot;
+        o.x_mm = (s.x0 + s.x1 + 1) * kHalfTileMm;
+        o.y_mm = (s.y0 + s.y1 + 1) * kHalfTileMm;
+        o.variant = hash3(static_cast<u32>(w.seed), w.towns.id_at(slot), s.id);
+        const u32 id = m.objects.create(o);
+        House h;
+        h.object = id;
+        h.tile = m.tile_index(s.x0, s.y0);
+        h.population = ot.population;
+        h.built = static_cast<i16>(w.cal.year);
+        std::size_t pos = t.houses.size();
+        while (pos > 0 && t.houses[pos - 1].object > id) --pos;
+        t.houses.insert(t.houses.begin() + static_cast<std::ptrdiff_t>(pos), h);
+        t.population += ot.population;
+        ++t.grown;
+        t.no_room = false;
+        world_event(w, EventType::HouseBuilt, w.towns.id_at(slot), id);
+        return true;
+    }
+    }
+    for (i32 y = s.y0; y <= s.y1; ++y)
+        for (i32 x = s.x0; x <= s.x1; ++x) m.tile(x, y).flags = static_cast<u8>(m.tile(x, y).flags & ~kTileBlocked);
+    return true;
+}
+
+// ---- Steps ----------------------------------------------------------------------------
+enum class Step : u8 { Grow, Densify, Renew, Decline };
+
+struct Anchor {
+    i32 key; // smaller first
+    i32 x, y;
+    int e;   // the edge its road is on
+};
+
+// Tiles on a road (or, in a town without roads, beside its buildings), of the kind the step wants.
+std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, Step step) {
+    const Map& m = w.map;
+    std::vector<Anchor> out;
+    const i32 r = l.r + 2;
+    for (i32 y = max_of(l.y0, t.cy - r); y <= min_of(l.y1, t.cy + r); ++y)
+        for (i32 x = max_of(l.x0, t.cx - r); x <= min_of(l.x1, t.cx + r); ++x) {
+            const std::size_t i = l.at(x, y);
+            if (l.spot[i] >= kSpotStreet) continue;
+            const u32 h = l.house[i];
+            const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
+            i32 key = 0;
+            if (step == Step::Grow) {
+                if (h != 0 || !town_free_tile(m.tile(x, y))) continue;
+                key = d;
+            } else {
+                if (h == 0) continue;
+                const HouseInfo& hi = l.info[h - 1];
+                if (hi.keep || hi.age < 15) continue;
+                const u8 maxc = max_class_at(t, l, x, y);
+                if (step == Step::Densify) {
+                    if (maxc < hi.cls + 2) continue;
+                    key = -100 * (maxc - hi.cls) + d;
+                } else if (step == Step::Renew) {
+                    if (!hi.outdated || hi.age < 30) continue;
+                    key = -hi.age * 4 + d;
+                } else {
+                    if (hi.cls > maxc) key = -1000 * (hi.cls - maxc) - d;
+                    else if (hi.outdated && hi.age >= 30) key = -d;
+                    else continue;
+                }
+            }
+            for (const int e : {static_cast<int>(kEdgeS), static_cast<int>(kEdgeE), static_cast<int>(kEdgeN), static_cast<int>(kEdgeW)}) {
+                const i32 nx = x + kEdgeDx[e];
+                const i32 ny = y + kEdgeDy[e];
+                if (!m.has_tile(nx, ny)) continue;
+                bool by = false;
+                if (l.has_roads) by = town_road_at(m.tile(nx, ny));
+                else by = l.in(nx, ny) && l.house[l.at(nx, ny)] != 0 && step == Step::Grow;
+                if (!by) continue;
+                out.push_back(Anchor{key, x, y, e});
+                break;
+            }
+        }
+    std::sort(out.begin(), out.end(), [](const Anchor& a, const Anchor& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+    return out;
+}
+
+// One step: find a place and start a site there. Returns false when it found none.
+bool town_step(World& w, u32 slot, Step step) {
+    Town& t = w.towns.at(slot);
+    const u32 tid = w.towns.id_at(slot);
+    const Land l = town_land(w, t, tid);
+    if (l.w == 0) return false;
+    const std::vector<Anchor> anchors = anchors_for(w, t, l, step);
+    if (anchors.empty()) return false;
+    const u32 key = hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) * 4u + static_cast<u32>(step));
+    const Content& c = *w.content;
+    const u32 pick = min_of<u32>(static_cast<u32>(kGrowPlots), static_cast<u32>(anchors.size()));
+    const u32 first = key % pick;
+    // From one of the best few, on down the list until something fits (the nearest gaps may be
+    // too small for anything built now).
+    const u32 tries = min_of<u32>(256, static_cast<u32>(anchors.size()));
+    for (u32 n = 0; n < tries; ++n) {
+        const Anchor& a = anchors[(first + n) % anchors.size()];
+        const u8 spot = l.spot[l.at(a.x, a.y)];
+        const u8 maxc = max_class_at(t, l, a.x, a.y);
+        u8 cls_hi = maxc;
+        u8 cls_lo = 1;
+        i32 old_cls = 0;
+        if (step != Step::Grow) old_cls = l.info[l.house[l.at(a.x, a.y)] - 1].cls;
+        if (step == Step::Grow) {
+            // Mostly the tallest it may build, now and then a step or two lower: a mixed street.
+            const u32 roll = hash3(key, n, 7) % 10;
+            cls_hi = static_cast<u8>(max_of<i32>(1, maxc - (roll < 5 ? 0 : (roll < 8 ? 1 : 2))));
+        } else if (step == Step::Densify) {
+            cls_lo = static_cast<u8>(old_cls + 1);
+        } else if (step == Step::Renew) {
+            cls_lo = static_cast<u8>(max_of<i32>(1, min_of<i32>(old_cls, maxc)));
+        } else {
+            cls_hi = static_cast<u8>(min_of<i32>(maxc, max_of<i32>(1, old_cls - 1)));
+        }
+        for (i32 cls = cls_hi; cls >= cls_lo; --cls) {
+            std::vector<u16> types;
+            for (std::size_t i = 0; i < c.objects.size(); ++i) {
+                const ObjectType& ot = c.objects[i];
+                if (ot.height_class != cls || !ot.built_in(w.cal.year) || ot.category != ObjCategory::Building || ot.fp_w == 0) continue;
+                if (!suits_spot(ot, spot)) continue;
+                types.push_back(static_cast<u16>(i));
+            }
+            if (types.empty()) continue;
+            const u32 tk = hash3(key, n, static_cast<u32>(cls));
+            for (std::size_t k = 0; k < types.size(); ++k) {
+                const u16 ti = types[(tk + k) % types.size()];
+                const ObjectType& ot = c.objects[ti];
+                for (int o = 0; o < ot.fp_w; ++o) {
+                    const int off = static_cast<int>((tk / 7 + static_cast<u32>(o)) % ot.fp_w);
+                    Fit f;
+                    if (!try_fit(w, t, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f)) continue;
+                    const i32 people = ot.population;
+                    if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4)) continue;
+                    if (step == Step::Renew && (!f.all_outdated || people * 4 < f.old_people * 3)) continue;
+                    if (step == Step::Decline && people >= f.old_people) continue;
+                    if (step != Step::Grow && f.olds.empty()) continue;
+                    start_site(w, slot, f, ti, static_cast<u8>(a.e));
+                    return true;
+                }
+            }
+        }
+        if (step == Step::Decline) {
+            // Nothing smaller fits: the building is cleared and the land left.
+            const u32 h = l.house[l.at(a.x, a.y)] - 1;
+            const HouseInfo& hi = l.info[h];
+            Fit f;
+            f.x0 = hi.x0;
+            f.y0 = hi.y0;
+            f.x1 = hi.x1;
+            f.y1 = hi.y1;
+            f.olds.push_back(h);
+            start_site(w, slot, f, kSiteNoType, 0);
+            return true;
+        }
+    }
+    return false;
+}
+
+// A new street: a road tile beside one of the town's roads, onto open land, near the centre.
+bool extend_street(World& w, u32 slot) {
+    Map& m = w.map;
+    Town& t = w.towns.at(slot);
+    const u32 tid = w.towns.id_at(slot);
+    const Land l = town_land(w, t, tid);
+    if (l.w == 0 || !l.has_roads) return false;
+    struct Cand {
+        i32 key, x, y;
+        int e;
+    };
+    std::vector<Cand> cands;
+    const i32 r = l.r + 2;
+    for (i32 y = max_of(l.y0 + 1, t.cy - r); y <= min_of(l.y1 - 1, t.cy + r); ++y)
+        for (i32 x = max_of(l.x0 + 1, t.cx - r); x <= min_of(l.x1 - 1, t.cx + r); ++x) {
+            const Tile& from = m.tile(x, y);
+            if (from.road == 0 || from.track != 0) continue;
+            for (int e = 0; e < 4; ++e) {
+                const i32 nx = x + kEdgeDx[e];
+                const i32 ny = y + kEdgeDy[e];
+                const i32 bx = nx + kEdgeDx[e];
+                const i32 by = ny + kEdgeDy[e];
+                if (!l.in(bx, by) || !l.in(nx, ny)) continue;
+                const u8 spot = l.spot[l.at(nx, ny)];
+                if (spot == kSpotNoBuild || spot == kSpotSite || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m.tile(nx, ny))) continue;
+                if (m.tile_high(nx, ny) - m.tile_low(nx, ny) > 1) continue;
+                if (town_road_at(m.tile(bx, by))) continue;
+                // Not alongside another street: a street going on keeps a tile clear on each side,
+                // a new side street three (room for a building each side, back to back).
+                const bool straight = (road_edges(from.road) & (1u << opposite_edge(static_cast<Edge>(e)))) != 0;
+                const int s1 = (e + 1) & 3;
+                const int s2 = (e + 3) & 3;
+                bool crowded = false;
+                for (int k = 1; k <= (straight ? 1 : 3) && !crowded; ++k)
+                    for (const int sd : {s1, s2}) {
+                        const i32 sx = nx + k * kEdgeDx[sd];
+                        const i32 sy = ny + k * kEdgeDy[sd];
+                        crowded = crowded || (m.has_tile(sx, sy) && town_road_at(m.tile(sx, sy)));
+                    }
+                if (crowded) continue;
+                const i32 d = max_of(abs_of(nx - t.cx), abs_of(ny - t.cy));
+                cands.push_back(Cand{d * 2 + (straight ? 0 : 1), nx, ny, e});
+            }
+        }
+    if (cands.empty()) return false;
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.key != b.key ? a.key < b.key : (a.y != b.y ? a.y < b.y : (a.x != b.x ? a.x < b.x : a.e < b.e)); });
+    const Cand& p = cands[hash3(static_cast<u32>(w.seed), w.tick, pool_index(tid) + 99u) % min_of<u32>(6, static_cast<u32>(cands.size()))];
+    const int back = opposite_edge(static_cast<Edge>(p.e));
+    Tile& nt = m.tile(p.x, p.y);
+    nt.forest_type = 0;
+    nt.forest_density = 0;
+    nt.road = make_road(kRoadStreet, 1 << back, era_surface(w, kRoadStreet, true));
+    Tile& ft = m.tile(p.x + kEdgeDx[back], p.y + kEdgeDy[back]);
+    ft.road = static_cast<u16>(ft.road | (1u << p.e));
+    world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+    ++w.land_revision;
+    return true;
+}
+
+// The roads of its plan whose time has come (Town::plan_roads, in its order): when it reaches
+// their population, or sooner when it has no room left. Returns whether it opened any.
+bool open_plan_roads(World& w, u32 slot, bool need_room) {
+    Map& m = w.map;
+    Town& t = w.towns.at(slot);
+    const u32 tid = w.towns.id_at(slot);
+    u32 budget = need_room ? 4 : 8 + static_cast<u32>(t.plan_roads.size()) / 50;
+    bool changed = false;
+    std::vector<u32> clear; // buildings in the way (indices into Town::houses)
+    const Land l = town_land(w, t, tid);
+    for (PlanRoad& p : t.plan_roads) {
+        if (budget == 0) break;
+        if (p.opened || (p.opens_at > t.population && !need_room) || !m.has_tile(p.x, p.y)) continue;
+        Tile& tile = m.tile(p.x, p.y);
+        if (tile.station != 0 || tile.depot != 0 || tile.ground == static_cast<u8>(Ground::Water)) continue;
+        if ((tile.flags & kTileBlocked) != 0) {
+            // A building in the way goes first (the era bible 6.1, rule 4), unless it is a survivor.
+            if (l.in(p.x, p.y) && l.house[l.at(p.x, p.y)] != 0 && !l.info[l.house[l.at(p.x, p.y)] - 1].keep) clear.push_back(l.house[l.at(p.x, p.y)] - 1);
+            continue;
+        }
+        if (tile.track == 0 && (tile.formation != kFormNone || tile.bridge != kAxisNone)) continue;
+        // It joins the roads beside it that its plan joins it to (a crossing stays straight).
+        u8 edges = road_edges(tile.road);
+        for (int e = 0; e < 4; ++e) {
+            if ((road_edges(p.road) & (1u << e)) == 0) continue;
+            const i32 nx = p.x + kEdgeDx[e];
+            const i32 ny = p.y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0) continue;
+            const Tile& nb = m.tile(nx, ny);
+            if (road_track_compatible(static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e)))), nb.track)) edges = static_cast<u8>(edges | (1u << e));
+        }
+        const u8 cls = road_class(p.road);
+        const u16 road = make_road(cls, edges, max_of<u8>(road_surface(p.road), era_surface(w, cls, true)));
+        if (!road_track_compatible(road, tile.track)) continue;
+        for (int e = 0; e < 4; ++e) {
+            if ((edges & (1u << e)) == 0) continue;
+            Tile& nb = m.tile(p.x + kEdgeDx[e], p.y + kEdgeDy[e]);
+            nb.road = static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e))));
+        }
+        tile.forest_type = 0;
+        tile.forest_density = 0;
+        tile.road = road;
+        p.opened = true;
+        --budget;
+        changed = true;
+        world_event(w, EventType::RoadOpened, tid, m.tile_index(p.x, p.y));
+    }
+    if (!clear.empty()) {
+        std::sort(clear.begin(), clear.end());
+        clear.erase(std::unique(clear.begin(), clear.end()), clear.end());
+        std::vector<Fit> fits;
+        for (const u32 h : clear) {
+            const HouseInfo& hi = l.info[h];
+            Fit f;
+            f.x0 = hi.x0;
+            f.y0 = hi.y0;
+            f.x1 = hi.x1;
+            f.y1 = hi.y1;
+            f.olds.push_back(h);
+            fits.push_back(f);
+        }
+        for (const Fit& f : fits) start_site(w, slot, f, kSiteNoType, 0);
+    }
+    if (changed) ++w.land_revision;
+    return changed;
+}
+
+// Roads renew before buildings: from the centre out, a few streets a month.
+void pave_roads(World& w, u32 slot) {
+    Map& m = w.map;
+    const Town& t = w.towns.at(slot);
+    const i32 r = town_radius_of(t) + 8;
+    struct Due {
+        i32 d;
+        u32 tile;
+        u8 surface;
+    };
+    std::vector<Due> due;
+    u32 roads = 0;
+    for (i32 y = max_of(0, t.cy - r); y <= min_of(m.height() - 1, t.cy + r); ++y)
+        for (i32 x = max_of(0, t.cx - r); x <= min_of(m.width() - 1, t.cx + r); ++x) {
+            const Tile& tile = m.tile(x, y);
+            if (tile.road == 0) continue;
+            ++roads;
+            const u8 want = era_surface(w, road_class(tile.road), true);
+            if (road_surface(tile.road) < want) due.push_back(Due{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), m.tile_index(x, y), want});
+        }
+    if (due.empty()) return;
+    std::sort(due.begin(), due.end(), [](const Due& a, const Due& b) { return a.d != b.d ? a.d < b.d : a.tile < b.tile; });
+    const std::size_t n = min_of<std::size_t>(due.size(), 6 + roads / 30);
+    for (std::size_t i = 0; i < n; ++i) {
+        Tile& tile = m.tile_at(due[i].tile);
+        tile.road = make_road(road_class(tile.road), road_edges(tile.road), due[i].surface);
+    }
+    ++w.land_revision;
+}
+
+// Once a year: the roads out in the country, all at once (nobody watches them change).
+void pave_country(World& w) {
+    Map& m = w.map;
+    bool changed = false;
+    for (u32 i = 0; i < m.tile_count(); ++i) {
+        Tile& tile = m.tile_at(i);
+        if (tile.road == 0) continue;
+        const u8 want = era_surface(w, road_class(tile.road), false);
+        if (road_surface(tile.road) >= want) continue;
+        tile.road = make_road(road_class(tile.road), road_edges(tile.road), want);
+        changed = true;
+    }
+    if (changed) ++w.land_revision;
+}
+
+// The first time the calendar reaches a town: where it starts from, and the years of the
+// buildings the map gave it (a year its type was built in, before now).
+void town_begin(World& w, u32 slot) {
+    Town& t = w.towns.at(slot);
+    t.trend_base = max_of<u32>(t.population, 20);
+    t.trend_q16 = static_cast<i32>(now_q16(w));
+    t.fortune = 1000;
+    for (House& h : t.houses) {
+        if (h.built != 0) continue;
+        const MapObject* o = w.map.objects.get(h.object);
+        if (o == nullptr) continue;
+        const ObjectType& ot = w.content->objects[o->type];
+        const i32 year = w.cal.year;
+        i32 hi = ot.year_to != 0 ? min_of<i32>(ot.year_to, year) : year;
+        i32 lo = ot.year_from != 0 ? static_cast<i32>(ot.year_from) : year - 120;
+        lo = max_of(lo, year - 150);
+        if (lo > hi) lo = hi - 20;
+        h.built = static_cast<i16>(lo + static_cast<i32>(hash3(static_cast<u32>(w.seed), h.object, 0xB17u) % static_cast<u32>(hi - lo + 1)));
+    }
+}
+
+// The first tick of a calendar month: where the town is heading, and what it will do this month.
+void town_month(World& w, u32 slot) {
+    Town& t = w.towns.at(slot);
+    const i32 natural = w.tier_rules() != nullptr ? w.tier_rules()->natural_service : kNaturalService;
+    // Fortune follows service over a couple of years: up to three times the trend.
+    const i32 want = clamp_of(1000 + 3 * (t.service - natural), 1000, 3000);
+    const i32 gap = want - t.fortune;
+    t.fortune += gap / 24 + (gap > 0 ? 1 : (gap < 0 ? -1 : 0));
+    t.target = static_cast<u32>(static_cast<i64>(trend_population(w, t)) * t.fortune / 1000);
+    open_plan_roads(w, slot, false);
+    pave_roads(w, slot);
+    u32 pending = 0;
+    for (const Site& s : t.sites) pending += s.people;
+    const i64 have = static_cast<i64>(t.population) + pending;
+    const u32 houses = static_cast<u32>(t.houses.size());
+    u32 grow = 0;
+    if (have < t.target) grow = static_cast<u32>(min_of<i64>((t.target - have) / 12 + 1, 3 + houses / 30));
+    // Renewal: about one building in a hundred a year, two and a half with the best service.
+    t.budget = min_of(t.budget + static_cast<i32>(static_cast<i64>(houses) * t.fortune / 1200), 4000);
+    t.renew_left = static_cast<u16>(min_of<u32>(static_cast<u32>(t.budget / 1000), 1 + houses / 50));
+    t.budget -= 1000 * t.renew_left;
+    t.decline_left = static_cast<u16>(have > static_cast<i64>(t.target) * 5 / 4 + 20 ? 1 + houses / 200 : 0);
+    const u32 steps = min_of<u32>(grow + t.renew_left + t.decline_left, 60000);
+    const u32 month = max_of<u32>(1, w.cal.den / 12);
+    t.steps_left = static_cast<u16>(steps);
+    t.step_every = static_cast<u16>(min_of<u32>(65535, steps > 0 ? max_of<u32>(1, month / (steps + 1)) : 0));
+    t.step_wait = static_cast<u16>(t.step_every / 2);
+}
+
+void town_take_step(World& w, u32 slot) {
+    Town& t = w.towns.at(slot);
+    if (t.decline_left > 0) {
+        --t.decline_left;
+        town_step(w, slot, Step::Decline);
+        return;
+    }
+    if (t.renew_left > 0) {
+        --t.renew_left;
+        town_step(w, slot, Step::Renew);
+        return;
+    }
+    u32 pending = 0;
+    for (const Site& s : t.sites) pending += s.people;
+    if (static_cast<i64>(t.population) + pending >= t.target) return;
+    // Densify where a station allows it (half the time), else grow onto open land; else the other.
+    const bool dense_first = t.population >= 2000 && (hash3(static_cast<u32>(w.seed), w.tick, w.towns.id_at(slot)) & 1u) != 0;
+    if (dense_first && town_step(w, slot, Step::Densify)) return;
+    if (town_step(w, slot, Step::Grow)) return;
+    if (!dense_first && town_step(w, slot, Step::Densify)) return;
+    // No room: the next roads of its plan, or a new street; a house by it next time.
+    t.no_room = !open_plan_roads(w, slot, true) && !extend_street(w, slot);
+    if (t.no_room) t.steps_left = static_cast<u16>(t.renew_left + t.decline_left); // no more tries this month
+}
+
+} // namespace towns_impl
+
+void towns_step(World& w) {
+    using namespace towns_impl;
+    if (w.content == nullptr) return;
+    const i32 month = cal_month_index(w);
+    bool paved = false;
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        Town& t = w.towns.at(s);
+        if (t.cal_month != month) {
+            if (t.cal_month < 0) town_begin(w, s);
+            t.cal_month = month;
+            if (w.cal.frozen) continue;
+            if (month % 12 == 0 && !paved) pave_country(w);
+            paved = true;
+            town_month(w, s);
+        }
+        // Sites move on.
+        for (std::size_t i = 0; i < t.sites.size();) {
+            if (w.tick < t.sites[i].stage_to) {
+                ++i;
+                continue;
+            }
+            const bool done = advance_site(w, s, i);
+            Town& tt = w.towns.at(s);
+            if (done) tt.sites.erase(tt.sites.begin() + static_cast<std::ptrdiff_t>(i));
+            else ++i;
+            ++w.land_revision;
+        }
+        Town& t2 = w.towns.at(s);
+        if (t2.steps_left == 0) continue;
+        if (t2.step_wait > 0) {
+            --t2.step_wait;
+            continue;
+        }
+        t2.step_wait = t2.step_every;
+        --t2.steps_left;
+        town_take_step(w, s);
+    }
+}
+
+u32 town_trend_population(const World& w, const Town& t) { return towns_impl::trend_population(w, t); }
+
+} // namespace wb

@@ -242,6 +242,61 @@ of river that keeps one heading: 56 m at most over the thirty.
   generator does not have.
 - The relief asks little of a railway (kept so for a first game).
 
+## Roads and the towns' plans (the decades)
+
+![Madderbridge's plan (debug: `--roads`). Roads of 1905: main roads yellow, streets white, lanes brown, the bridge's two ends left open. Planned streets coloured by when they open (pale before 3,000 people, orange to 8,000, red to 18,000), the ring road magenta with its reserve outlined; blocks: centre red-brown, housing ochre, station quarter cyan (its reserve outlined), industry violet, parks green](marlvale_plan_town.jpg)
+
+For the decades (the plan, "After M2"; `docs/core/api.md` 17.4) the generator writes the
+county's **roads** into the core and gives every place a **plan** of what it may grow into. Both
+are written only with `--roads` for now: the core's autopilot cannot yet lay a line across roads,
+and its balance test runs on Marlvale. `county --check` reads from the file whether it has roads.
+
+**Roads.** Every lane, street, back lane and ford is a road tile: **class 3** where a main road
+between the places, over the bridge or out of the county runs (through a place it is its high
+street), **2** a town street, **1** a lane or back lane. A tile leads out to every road beside it;
+the two tiles at the stone bridge also lead out over the river (the bridge object joins them). A
+market place stays ground; where a street meets the rest of the town only across it, a road
+crosses it the shortest way. Surfaces in 1905: setts in the market town's middle and on its
+market place, gravel on the main roads and the market town's streets, earth on lanes; in 2050
+marked tarmac on main roads, tarmac elsewhere, setts kept in the old middle. Marlvale 1905: 633
+main road, 258 street and 133 lane tiles.
+
+**Level crossings.** The railway proof keeps the core's rule: track crosses a road only straight,
+at right angles, over a straight road, on level ground; never along a road or through a junction.
+Every station ground (and an industry's) keeps the **two tiles beyond each end** free of roads and
+buildings, so a line can always leave it; one seed had its station hemmed in by streets before.
+
+**The plan** (`plan road|block|reserve` lines after the towns; the core opens it as the town
+grows and decides how dense each block becomes by its stations' service):
+- Round the old place, which keeps its streets: a **net of streets** on the old streets' lines,
+  meshes of 15 tiles, in each mesh streets one way 5 tiles apart, so a block is two plots back to
+  back with room behind the frontages. It reaches 50 tiles from the market town's middle, 22
+  from a village's; the river's plain stays green and nothing is planned under the 2050
+  guideway. Streets open in the order they are reached from the old roads, spread from today's
+  population to the default curve's 1995 one (Madderbridge 18,000, a village 4,500).
+- Round the market town, the **ring road** (class 4) at 30 tiles, opening at 8,000 (the 1960s):
+  an octagon where there is land for it, going round a farm or a works on its line, its ends led
+  to the nearest road where the river's plain stops it.
+- **Blocks**: the old place's (centre); housing between the new streets; station quarter within
+  10 tiles of the station ground (6 at a village); industry west of the ring; a park in about one
+  block in ten, more by the river. A block needs a street to front on.
+- **Reserves**: the ring road's line, the station quarter round the station ground, the growth
+  land round the old place.
+- Farms and industries stand where they stood; the plan goes round them.
+
+| Marlvale | Plan road tiles | Ring | Last opens at | Blocks (centre, housing, station quarter, industry, park) | New block tiles |
+|---|---|---|---|---|---|
+| Madderbridge | 1,365 | 151 | 12,136 | 110, 120, 18, 28, 20 | 2,775 |
+| Elmby | 475 | | 4,126 | 29, 52, 9, 0, 9 | 1,190 |
+| Long Lingholt | 339 | | 4,107 | 35, 39, 13, 0, 8 | 1,047 |
+
+**Not good enough yet** (the plans): the net is a regular grid, planned-looking from above,
+with no crescents, closes or cul-de-sacs of the 1930s and 1960s estates. Nothing is planned north
+of the river at Madderbridge. The ring is a U, open to the river. The plan reaches 50 tiles but
+the core counts a house to a town only within 40. The 2050 county is not yet built from the plan.
+The 2 km county holds a town of about 30,000 at the era bible's densities: the city of 100,000
+and more needs the decades county of 512 tiles or larger.
+
 ## Industries and freight
 
 ![Marlvale 1905: the yards filled (red colliery, orange power station, blue farm, white flour mill by the river), their station grounds outlined, Madderbridge's in violet](marlvale_industries.jpg)

@@ -1,0 +1,59 @@
+{
+ "id": "prop_site_scaffold_1900_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.077,
+   -1.2,
+   0.0
+  ],
+  "max": [
+   1.077,
+   0.1,
+   2.0225
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 340,
+ "materials": [
+  "m_timber",
+  "m_timber_boards"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5435508,
+ "problems": [],
+ "notes": "One scaffold bay, 1900 look: 2.0 m along X (standards at x = +/-1.0, shared exactly with the next bay), 1.2 m out from the facade (y = 0 is the facade, the scaffold on -Y), one lift 2.0 m high with its boards at z = 1.98. Origin on the facade line at the foot; stack lifts every 2.0 m. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_site_scaffold_1900_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 59.7,
+  "coverage": 0.486,
+  "area_m2": 8.94,
+  "borrowed_faces": 0,
+  "seconds": 0.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.207,
+   0.144,
+   0.09,
+   0.453
+  ]
+ },
+ "age": 0.55
+}

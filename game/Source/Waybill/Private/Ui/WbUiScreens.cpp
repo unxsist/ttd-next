@@ -903,7 +903,9 @@ void FWbUi::DrawNewGame()
 						const FWbFont Fn = FWbFont::W(600, 10.0f, 0.01f);
 						const float Tw = D.TextW(Town.Name, Fn);
 						const float Lx = FMath::Clamp(Px - Tw * 0.5f - 4.0f, Shot.X + 3.0f, Shot.R() - Tw - 11.0f);
-						const float Ly = (i == 1 && Py > Shot.B() - 60.0f) ? Py - 20.0f : Py + 5.0f;
+						// Under the dot, unless that runs off the picture or under the seed's row: then above it.
+						const float Floor = i == 1 ? SeedRow.Y - 2.0f : Shot.B() - 2.0f;
+						const float Ly = Py + 5.0f + 14.0f > Floor ? FMath::Min(Py - 19.0f, Floor - 14.0f) : Py + 5.0f;
 						D.Fill(FWbRect(Px - 3.0f, Py - 3.0f, 6.0f, 6.0f), FWbCol(0.0f, 0.0f, 0.0f, 0.55f), 3.0f);
 						D.Fill(FWbRect(Px - 2.0f, Py - 2.0f, 4.0f, 4.0f), FWbCol(1.0f, 1.0f, 1.0f, 0.95f), 2.0f);
 						D.Fill(FWbRect(Lx, Ly, Tw + 8.0f, 14.0f), P->OnImage, 2.0f);

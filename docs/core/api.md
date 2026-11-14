@@ -1750,3 +1750,99 @@ back to open ground at the edge.
 - `LayTrack`, `BuildPlatform` and `BuildDepot` clear the trees, hedges and props that stand on
   the tiles they build on (and the scattered forest there). The M1 commands still do not.
 - Verified with GCC, Clang and MSVC.
+
+## 19. Destinations and transfers (night 3)
+
+Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
+Passengers, mail and freight go to **places** (towns and industries), choose their way over the
+company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
+Status: this section is the contract; what is on main is marked *(landed)*, the rest is the
+interface the engine and the interface can build against now.
+
+### 19.1 The rule
+
+```cpp
+sim.submit(cmd::set_demand(1));   // 1 destinations, 0 anywhere (slice 1). Map files: `rules destinations`
+```
+
+- `World::demand_rule`, `Snapshot::demand_rule`. **New county games use destinations**; old saves
+  and Hollowbrook stay on *anywhere* and play exactly as before (same hashes). Set it at the start
+  of a game; switching later works (waiting cargo becomes *anywhere* when switching off; when
+  switching on, what waits keeps going anywhere and new cargo gets destinations).
+- Command number 80 (`CmdType::SetDemand`). Core 2 owns 80 to 99.
+
+### 19.2 Places
+
+```cpp
+using PlaceRef = u32;                                   // wb/demand.h
+PlaceRef place_town(u32 town_id);                       // = town_id
+PlaceRef place_industry(u32 industry_id);               // = industry_id | kPlaceIndustryBit
+bool place_is_industry(PlaceRef p);  u32 place_id(PlaceRef p);
+constexpr PlaceRef kPlaceNone = 0xFFFFFFFF;             // "anywhere" for a packet's destination
+std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station"
+bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y_m); // for the overlay
+```
+
+### 19.3 What the screen reads
+
+**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), rebuilt each snapshot from
+the places' monthly tables; only flows with a potential or anything carried or waiting:
+
+| `FlowView` field | |
+|---|---|
+| `from`, `to` | places (`to` is never *anywhere*) |
+| `cargo` | index into `Content::cargo` |
+| `potential` | units a month that would travel if served (the gravity rule) |
+| `carried_month`, `carried_last_month` | units delivered at `to`, by every company |
+| `waiting` | units of it waiting at stations now |
+| `state` | `FlowState::Unserved` (nothing carried or waiting), `Served`, `Stuck` (some wait and cannot get there) |
+
+Draw `Served` flows in the network colour with a width from `carried_last_month`, `Unserved` ones
+as faint dashed arcs with a width from `potential`, `Stuck` ones in the warning colour. Hide flows
+with a potential under a few units a month at county zoom. `why_flow(snapshot, flow)` gives the
+sentence for the hover: "About 120 people a month would travel from Madderbridge to Elmby. You
+carry none of them: no line of yours connects the two."
+
+**The town window**: `TownStatus::destinations` (`std::vector<DestinationView>`), its top eight by
+potential plus any other place carried to, sorted by potential (then id). Fields: `to`, `cargo`,
+`potential`, `carried_month`, `carried_last_month`, `waiting`, `state` (as a flow). Industries have
+the same for their freight: `IndustryStatus::destinations`.
+
+**The station window**: per cargo, `CargoStatus::groups` (`std::vector<WaitingGroup>`), the
+waiting cargo grouped by destination and next stop, largest first:
+
+| `WaitingGroup` field | |
+|---|---|
+| `to` | the place they go to, or `kPlaceNone` (anywhere: no destination they can reach) |
+| `target` | the station of `to` they make for (`kNoId` for anywhere) |
+| `next` | the station where they next get off: a change or `target`; `kNoId` = they cannot get there |
+| `amount` | units |
+| `oldest_ticks` | how long the longest of them has waited here |
+
+`why_waiting(snapshot, station_id, cargo, group)`: "42 passengers for Elmby wait for a train to
+Madderbridge, where they change." / "8 passengers for Upper Lark cannot get there: none of your
+lines from here reaches a station in Upper Lark that takes passengers." `waiting` stays the
+total; `CargoStatus::transferred_last_month` counts units that changed here.
+
+**Money**: leg payments are income like any other (`Books::income`, the line's and the vehicle's
+income). `LineStatus::leg_income_month`, `leg_income_last_month` say how much of a line's income
+came from legs that ended in a change, for the line window's note ("¤1,240 of it from passengers
+who changed to other lines").
+
+**Events**: `CargoTransferred` (80): `a` vehicle id, `b` station, `c` cargo, `d` units, `value`
+the leg's money: show it as a floating number at the station like `CargoDelivered`. Event
+`mode` (core 1) says which pool the vehicle id is in.
+
+### 19.4 For vehicle pools of other modes (cores 1, 4, 5)
+
+A road vehicle, ship or aircraft at a stop calls `carrier_exchange(w, carrier, vehicle_id, mode,
+stop_index)` every `kLoadStep` exactly as a train does, and its line is an ordinary `Line`.
+Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`:
+add your pool's loop there (one line). Nothing else is mode-specific.
+
+### 19.5 Saving
+
+The destinations state (the rule, packets with destinations, link counts, the places' monthly
+tables) is written in a tagged block at the end of the state stream (`'DEST'`), only when the
+rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
+hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.

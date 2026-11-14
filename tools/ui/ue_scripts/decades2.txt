@@ -165,6 +165,22 @@ open vehicle:first
 wait 30
 expect open vehicle
 jshot d11_train_old_replace
+# ---- Replace with the newer engine: the depot opens with the line's train and the new engine; buy it; it runs ----
+xmouse ui:Replace_with_Hobby_class_4-6-2
+xclick
+wait 30
+expect open depot
+expect draft >0
+jshot d11c_replace_draft
+xmouse ui:buy
+xclick
+wait 60
+expect trains 2
+xkey Equals
+wait 600
+xkey Hyphen
+expect running 2
+jshot d11d_new_train_running
 xkey L
 wait 20
 xmouse win:lines 60 60

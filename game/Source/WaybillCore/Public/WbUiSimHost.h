@@ -50,6 +50,11 @@ public:
 	bool Save(std::vector<wb::u8>& Out) const;
 	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */
 	static const char* ErrText(wb::Err Code);
+	/** The core's plain sentence for a refusal, with its numbers (wb::why_problem). */
+	static std::string WhyProblem(const wb::PlanProblem& Problem);
+	/** The core's sentence for what a train is doing or why it stands (wb::why_train), and how it names a train there. */
+	static std::string WhyTrain(const wb::Snapshot& S, wb::u32 TrainId);
+	static std::string TrainName(const wb::Snapshot& S, wb::u32 TrainId);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.
@@ -57,6 +62,13 @@ public:
 	wb::Command DragTrack(int X0Mm, int Y0Mm, int X1Mm, int Y1Mm, bool bBendLate, bool bRemove) const;
 	wb::Command Platform(int TileX, int TileY, bool bNorthSouth, int Length) const;
 	wb::Command Depot(int TileX, int TileY, int EntryEdge) const;
+
+	/**
+	 * The county generator (tools/mapgen/county.cpp, compiled into this module by WbUiCounty.cpp): writes the map
+	 * a seed makes, for the new game screen. False when the generator finds problems with that seed (it then writes
+	 * nothing). One county at a time; any thread.
+	 */
+	static bool MakeCounty(unsigned long long Seed, const std::string& ContentDir, const std::string& OutFile, std::string& Err);
 
 	/** A point on the track under a train, BehindM metres behind its head: position and travel direction in map metres. */
 	static bool TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double BehindM, double OutPos[3], double OutDir[3]);

@@ -54,7 +54,7 @@ public:
 		const FString Args = FString::Printf(
 			TEXT("-y -loglevel error -f rawvideo -pix_fmt bgra -s %dx%d -r %d -i - ")
 			TEXT("-vf scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p %s ")
-			TEXT("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart \"%s\""),
+			TEXT("-colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +frag_keyframe+empty_moov+default_base_moof \"%s\""),   // rail: fragmented, so a run that dies (out of memory, a GPU reset) leaves a film that plays up to that point
 			Width, Height, Fps, *Codec, *OutFile);
 		if (!FPlatformProcess::CreatePipe(PipeRead, PipeWrite, true))
 		{

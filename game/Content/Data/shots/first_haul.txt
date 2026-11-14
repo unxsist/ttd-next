@@ -1,4 +1,6 @@
-# The camera for tools/rail/scripts/first_haul.txt (slice 1 by pointer and keys): where the hand is working.
+# The camera for tools/rail/scripts/first_haul.txt (slice 1 by pointer and keys): where the hand is working, then
+# with the train on its first journey. Times are the film's; the script's are the game's (a tenth of a second
+# later per cut, and three times as fast where the script fast-forwards).
 #   tools/rail/first_haul.sh
 shot platform dur=8 look=936,700 dist=190 bearing=20 pitch=45 fov=22 blur=0.2
 shot out_of_town dur=6.5 look=956,684 dist=170 bearing=20 pitch=50 fov=22 blur=0.2 cut=1
@@ -8,7 +10,12 @@ shot to_lingholt dur=6 look=1560,1060 dist=440 bearing=340 pitch=47 fov=26 blur=
 shot second_platform dur=5.5 look=1716,1140 dist=170 bearing=340 pitch=44 fov=22 blur=0.2 cut=1
 shot depot dur=5.5 look=926,704 dist=150 bearing=20 pitch=44 fov=22 blur=0.2 cut=1
 shot buy dur=10 look=930,700 dist=230 bearing=20 pitch=42 fov=24 blur=0.2 cut=1
-shot second_station dur=9 look=1716,1136 dist=230 bearing=340 pitch=42 fov=24 blur=0.2 cut=1
-shot leaves dur=16 look=936,696>960,690 dist=200 bearing=20 pitch=42 fov=24 blur=0.2 cut=1
-shot bridge dur=14 look=1414,880 dist=330 bearing=300 pitch=30 fov=26 blur=0.3 cut=1
-shot arrives dur=14 look=1700,1136 dist=230 bearing=340 pitch=40 fov=24 blur=0.2 cut=1
+shot second_station dur=5 look=1716,1136 dist=230 bearing=340 pitch=42 fov=24 blur=0.2 cut=1
+shot comes_out dur=16 look=918,704 dist=170 bearing=20 pitch=42 fov=24 blur=0.2 cut=1
+shot calls dur=19 look=930,706 dist=105 bearing=28 pitch=30 fov=26 blur=0.2 cut=1
+shot fields dur=13 look=1000,660 dist=400 bearing=25 pitch=40 fov=26 blur=0.2 track=1 mix=1 lag=3 cut=1
+shot to_the_river dur=12.1 look=1300,652 dist=430 bearing=50 pitch=38 fov=26 blur=0.2 track=1 mix=1 lag=3 cut=1
+shot bridge dur=18 look=1416,884 dist=280 bearing=300 pitch=28 fov=26 blur=0.3 cut=1
+shot diagonal dur=6.7 look=1500,1040 dist=380 bearing=330 pitch=40 fov=26 blur=0.2 track=1 mix=1 lag=3 cut=1
+shot arrives dur=16.2 look=1712,1136 dist=230 bearing=340 pitch=40 fov=24 blur=0.2 cut=1
+shot fares dur=14 look=1716,1138 dist=120 bearing=350 pitch=30 fov=26 blur=0.2 cut=1

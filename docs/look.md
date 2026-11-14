@@ -260,10 +260,11 @@ cp tools/look/reel.sh /tmp/r.sh && bash /tmp/r.sh <take> [--only "town valley"] 
   behind the subject (`air.high.start` 1.6), so distance only softens the far edge. Colour and
   contrast are a little fuller than the game's. 2050 differs only in having no coal smoke
   (`steam.chimneys 0`).
-- **Works smoke.** The colliery, the mill and the power station smoke from their assets'
-  `chimney_*` anchors (`AWbFuture::LightWorks`; a chimney of strength 2 or more is a works plume in
-  `FWbSteam`). The plume wind blows across the film's cameras, toward the south-east. Blowing away
-  from the lens, every plume foreshortened into a ball on its stack.
+- **Works smoke** is main's (`AWbRailWorld` lights every industry's `chimney_*` and `steam_*` anchors,
+  df2227a). The film's tune blows the plume wind across its cameras, toward the south-east
+  (`steam.wind.x/y`). Blowing away from the lens, every plume foreshortened into a ball on its stack.
+  The takes of 14 November were shot with this branch's own works plume, which was dropped at the
+  merge with main after v0.2.1.
 
 Timetables on main's map of 14 November:
 - **The 1905 express** loads at Madderbridge until clock ~350. It runs east along the fields
@@ -320,13 +321,13 @@ after `beyond1`, made four changes:
 - With the build PC's commit memory low, a game can die at startup with D3D12 E_OUTOFMEMORY. `reel.sh`
   waits for 6 GB free before each clip, and a rerun records only the failed clips.
 
-### Merging this branch into main (after v0.2.1)
+### Merged with main after v0.2.1
 
-1. **A normal game sees none of it.** `AWbFuture` builds the maglev only for a map with a `content/maps/<map>_guideway.txt` (only `marlvale_2050`). The film railway and `LightWorks` run only with `-wbfilmrail`. Dusk needs `future.dusk` > 0 (default 0). `tune_2050.txt` loads only for `*_2050` maps.
-2. **Capture changes are film-only.** `WbCapture` hides the HUD only in a director film with `-wbnoui`. `clock=`/`mt=`/`track=m` (`WbDirector`) and `WarpToClock` (`WbRailWorld`) act only when a shot list names them. `era_age` in `wb_weather.py` touches only imports of `era: 2050` assets.
-3. **Works smoke overlaps main's (earlier).** Main lights every industry's `chimney_*`/`steam_*` anchors in every game (`AWbRailWorld`, `FWbSteam::AddChimney(At, Strength, Kind)`). This branch does the same, in film runs only: `AWbFuture::LightWorks`, plus a "strength ≥ 2 is a works plume" path in `FWbSteam::AddChimney` and the chimney loop.
-4. **On merge:** keep main's `WbSteam.cpp`/`.h` and drop this branch's strength-≥-2 path. Delete `AWbFuture::LightWorks` and its call in `BeginPlay`, or the stacks smoke twice in film runs. Main's anchor placement (`Facing(Origin, -Y)`) is the same as this branch's.
-5. **Keep from this branch:** the film's crosswind (`steam.wind.x/y` in `game/Tune/film_beyond.txt`). It acts on main's plumes too, so they lean across the cameras instead of balling. Re-check the two 1905 shots with smoke (`open`, `valley`) once with main's plume.
+Main's head was merged in on 14 November, and main's `WbSteam` was kept. This branch's works-plume
+path (strength 2 and more) and `AWbFuture::LightWorks` were removed, so works smoke is main's alone.
+The film's crosswind stays. Nothing of this branch acts in a normal game: the maglev needs a
+`<map>_guideway.txt`; the film railway needs `-wbfilmrail`; dusk needs `future.dusk` > 0; the HUD is
+hidden only in a director film with `-wbnoui`.
 
 ## Files
 

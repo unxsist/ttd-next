@@ -60,6 +60,8 @@ public:
 	 * so the material and the ground cover grow it over down to the water. Elsewhere as Shore() and GroundAt().
 	 */
 	bool ShoreSeen(double X, double Y, float& OutDistance, float& OutWaterZ) const;
+	/** rail (river bed): the bed's height Out metres out from the shore under water whose surface is at WaterZ. */
+	static double RiverBed(double WaterZ, double Out);
 	void GroundSeen(double X, double Y, uint8& OutKind, uint8& OutVar) const;
 	/** 1 where the surface is held on the exact tile plane. */
 	float FlatWeight(double X, double Y) const;

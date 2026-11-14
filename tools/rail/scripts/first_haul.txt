@@ -1,13 +1,17 @@
-# Slice 1 with the world's own tools, by pointer and keys only: from the start screen to a train that runs.
+# Slice 1 with the world's own tools, by pointer and keys only: from the start screen to a train's first fares.
 # The interface's script language (game/Source/Waybill/Private/Ui/WbUiSubsystem.cpp, RunCommand) with the three
 # additions the tools brought: at <seconds of game time>, xmouse map:<x>,<y>, xdrag map:<a> map:<b> <frames>.
-# Recorded with the camera of game/Content/Data/shots/first_haul.txt:
+# Recorded with the camera of game/Content/Data/shots/first_haul.txt (their times belong together):
 #   tools/rail/first_haul.sh
 capture off
 mode real
 startscreen on
 wait 240
 xkey N
+# ui (interface engineer): N opens the new game screen (Marlvale, Cozy); Enter starts it
+wait 60
+xkey Enter
+wait 30
 # ---- the new game: Marlvale. Madderbridge's station ground lies between the houses (tiles 111..126, 87..89). ----
 at 3
 xkey Two
@@ -24,13 +28,15 @@ at 14
 xkey W
 at 15
 xdrag map:972,664 map:1416,652 170
-# ---- north over the river (a bridge where the water is), and on to Long Lingholt ----
+# ---- north over the river (a bridge where the water is), and on to Long Lingholt, round the flour mill (193, 136) ----
 at 20.5
 xkey Q
 at 21.5
 xdrag map:1416,652 map:1420,968 170
 at 27.5
-xdrag map:1420,968 map:1688,1140 170
+xdrag map:1420,968 map:1484,1048 80
+at 30.5
+xdrag map:1484,1048 map:1688,1140 120
 at 33.5
 xkey Two
 at 34.5
@@ -43,7 +49,8 @@ xmouse map:894.5,708
 wait 40
 xclick
 wait 50
-xkey Escape
+# ui (interface engineer): Escape with nothing left to put away opens the pause menu; the tool is put away directly
+tool none
 # ---- a train: the depot's window, a tank engine, two coaches and a brake, Buy; then its line, station by station ----
 at 44
 xkey V
@@ -65,19 +72,27 @@ wait 70
 xmouse @station:s0
 wait 20
 xclick
-at 55
+at 55.3
 xmouse @station:s1
 wait 20
 xclick
-wait 40
+# ---- back at the depot: Enter finishes the line, the train is bought and comes out (T, about 60.6 s) ----
+at 60.5
 xkey Enter
 wait 60
-xkey Escape
-wait 10
-xkey Escape
-# ---- it comes out of the depot, loads and goes; then faster, to see it cross the river and arrive ----
-at 70
+# ui (interface engineer): the windows closed directly (an Escape too many would open the pause menu)
+closeall
+tool none
+# ---- it calls at Madderbridge (T+22 to T+31); then three times as fast along the fields ----
+at 95.1
 xkey Equals
+# ---- at its own speed over the river (the bridge at T+121) ----
+at 171
+xkey Hyphen
+at 189.1
 xkey Equals
+# ---- and into Long Lingholt: it stops at T+167, and the first fares are paid ----
+at 209.5
+xkey Hyphen
 at 400
 quit

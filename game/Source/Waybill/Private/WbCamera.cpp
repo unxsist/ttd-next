@@ -92,10 +92,11 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	}
 	const FWbTune& T = FWbTune::Get();
 	auto Down = [PC](const FKey& K) { return PC->IsInputKeyDown(K); };
+	auto Key = [](int32 I, const FKey& Def) { return KeyFor ? KeyFor(I, Def) : Def; };   // ui (interface engineer): the player's keys
 
 	// Pan: W/S along the view, A/D across it. Speed follows the zoom so it feels the same at every height.
-	double Fwd = (Down(EKeys::W) || Down(EKeys::Up) ? 1.0 : 0.0) - (Down(EKeys::S) || Down(EKeys::Down) ? 1.0 : 0.0);
-	double Side = (Down(EKeys::D) || Down(EKeys::Right) ? 1.0 : 0.0) - (Down(EKeys::A) || Down(EKeys::Left) ? 1.0 : 0.0);
+	double Fwd = (Down(Key(0, EKeys::W)) || Down(EKeys::Up) ? 1.0 : 0.0) - (Down(Key(1, EKeys::S)) || Down(EKeys::Down) ? 1.0 : 0.0);
+	double Side = (Down(Key(3, EKeys::D)) || Down(EKeys::Right) ? 1.0 : 0.0) - (Down(Key(2, EKeys::A)) || Down(EKeys::Left) ? 1.0 : 0.0);
 	const double PanSpeed = Target.Dist * T.F(TEXT("cam.pan_speed"), 0.55f) * (Down(EKeys::LeftShift) ? 2.5 : 1.0);
 
 	float MouseX = 0.0f, MouseY = 0.0f;
@@ -123,18 +124,18 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 	Target.Look += FwdDir * (Fwd * PanSpeed * DeltaTime + DragFwd) + SideDir * (Side * PanSpeed * DeltaTime + DragSide);
 
 	// Rotate: Q/E. Tilt: R/F. Zoom: wheel, or Z/X.
-	const double Turn = (Down(EKeys::E) ? 1.0 : 0.0) - (Down(EKeys::Q) ? 1.0 : 0.0);
+	const double Turn = (Down(Key(5, EKeys::E)) ? 1.0 : 0.0) - (Down(Key(4, EKeys::Q)) ? 1.0 : 0.0);
 	Target.Bearing += Turn * T.F(TEXT("cam.rotate_speed"), 70.0f) * DeltaTime;
-	const double Tilt = (Down(EKeys::R) ? 1.0 : 0.0) - (Down(EKeys::F) ? 1.0 : 0.0);
+	const double Tilt = (Down(Key(6, EKeys::R)) ? 1.0 : 0.0) - (Down(Key(7, EKeys::F)) ? 1.0 : 0.0);
 	Target.Pitch += Tilt * 30.0 * DeltaTime;
 
 	const double WheelStep = T.F(TEXT("cam.zoom_step"), 0.84f);
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp)) { Target.Dist *= WheelStep; }
 	if (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown)) { Target.Dist /= WheelStep; }
-	const double KeyZoom = (Down(EKeys::X) ? 1.0 : 0.0) - (Down(EKeys::Z) ? 1.0 : 0.0);
+	const double KeyZoom = (Down(Key(9, EKeys::X)) ? 1.0 : 0.0) - (Down(Key(8, EKeys::Z)) ? 1.0 : 0.0);
 	Target.Dist *= FMath::Exp(KeyZoom * 1.2 * DeltaTime);
 
-	if (PC->WasInputKeyJustPressed(EKeys::Home))
+	if (PC->WasInputKeyJustPressed(Key(10, EKeys::Home)))
 	{
 		Target = DefaultPose();
 	}

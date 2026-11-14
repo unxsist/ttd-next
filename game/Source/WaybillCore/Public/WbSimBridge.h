@@ -32,6 +32,7 @@ struct FWbVehiclePose
 	TArray<FWbPose> Axles;      // one per frame-fixed axle: under the axle, at rail top
 	TArray<float> BogieRadius;  // wheel radius of each bogie's wheelsets, metres
 	TArray<float> AxleRadius;   // wheel radius of each fixed axle, metres
+	bool bVisible = true;       // rail (building): false while it is still inside the depot its train is leaving
 };
 
 struct FWbTrainPose
@@ -155,7 +156,7 @@ public:
 	/** Raise (+1) or lower (-1) a tile corner by a level. False if the rules forbid it there. */
 	bool Terraform(int32 CornerX, int32 CornerY, int32 Delta);
 
-	/** Every train on the map, placed for the current frame. */
+	/** Every train on the map, placed for the current frame. (A train that waits inside a depot is not on the map and is left out.) */
 	void GetTrains(TArray<FWbTrainPose>& Out);
 	void DrainEvents(TArray<FWbSimEvent>& Out);
 

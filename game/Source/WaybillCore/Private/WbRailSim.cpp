@@ -421,3 +421,37 @@ bool FWbRailSim::CommandByName(const std::string& Name, wb::CmdType& Out) const 
 wb::Command FWbRailSim::LayTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lay_track(Items); }
 wb::Command FWbRailSim::LiftTrack(const std::vector<wb::TrackItem>& Items) const { return wb::cmd::lift_track(Items); }
 void FWbRailSim::TrackItemsOf(const wb::Command& C, std::vector<wb::TrackItem>& Out) const { wb::track_items_of(C, Out); }
+
+// ---- Path signals ---------------------------------------------------------------------------
+
+wb::Command FWbRailSim::SignalsAlong(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, int Spacing, bool bBoth) const
+{
+	return wb::tool::signals_along(Map, From, To, Spacing, bBoth);
+}
+
+wb::Command FWbRailSim::SetSignals(const std::vector<wb::SignalItem>& Items) const { return wb::cmd::set_signals(Items); }
+void FWbRailSim::SignalItemsOf(const wb::Command& C, std::vector<wb::SignalItem>& Out) const { wb::signal_items_of(C, Out); }
+int FWbRailSim::StandingRoomMm(const wb::Map& Map, wb::PieceRef At) const { return wb::tool::standing_room_mm(Map, At); }
+
+int FWbRailSim::Signalling() const
+{
+	// Set when the map is loaded (or by a map maker's SetRules) and read here for presentation only.
+	return Sim_ ? int(Sim_->world().signalling) : 0;
+}
+
+void FWbRailSim::RouteLine(const wb::Map& Map, const wb::PathStep* Steps, size_t Count, double FromM, double StepM, std::vector<wb::present::RailSample>& Out) const
+{
+	Out.clear();
+	if (Count == 0 || StepM <= 0.0) { return; }
+	wb::present::RouteCurve Curve;
+	Curve.build(Map, Steps, Count);
+	const double End = Curve.logical_start(Count - 1) + Curve.base_len(Count - 1);
+	wb::present::RailSample Sample;
+	for (double S = FromM; S < End; S += StepM)
+	{
+		Curve.eval(S, Sample);
+		Out.push_back(Sample);
+	}
+	Curve.eval(End, Sample);
+	Out.push_back(Sample);
+}

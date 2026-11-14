@@ -21,6 +21,9 @@ public class Waybill : ModuleRules
 		// >>> rail (second engineer): the steam's sorted quads are one procedural mesh (WbSteam.cpp)
 		PublicDependencyModuleNames.Add("ProceduralMeshComponent");
 		// <<< rail
+		// >>> sound: the mixer's output is a synth component (Audio/WbAudio.cpp)
+		PrivateDependencyModuleNames.Add("AudioMixer");
+		// <<< sound
 		if (Target.bBuildEditor)
 		{
 			// Editor-only helpers called from the headless Python scripts (the Landscape spike).

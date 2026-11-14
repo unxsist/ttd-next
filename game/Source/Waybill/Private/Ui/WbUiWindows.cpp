@@ -1,6 +1,7 @@
 // The window manager and the contextual windows. Numbers are the prototype's (css/components.css,
 // css/screens.css, js/windows.js); tools/ui/ue_rects.sh prints the boxes they were checked against.
 #include "Ui/WbUi.h"
+#include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
 #include "Dom/JsonObject.h"
@@ -147,6 +148,18 @@ void FWbUi::RegisterWindows()
 		Kinds.Add(TEXT("depot"), K);
 	}
 	{
+		// An industry (slice 2): what it makes and takes, last month.
+		FWbWindowKind K;
+		K.Width = 380.0f;
+		K.Build = [](FWbUi& U, FWbWindow& Win, float X, float Y, float Wd) { return U.BuildIndustry(Win, X, Y, Wd); };
+		K.Head = [](FWbUi& U, FWbWindow& Win, FString& Title, FString& Icon, FString& LineId, bool& bCode, FString& Sub, bool& bWhy)
+		{
+			Icon = TEXT("industry");
+			if (const FWbVmIndustry* In = U.Model.Industry(Win.Key)) { Title = In->Name; Sub = In->TypeName.ToLower(); }
+		};
+		Kinds.Add(TEXT("industry"), K);
+	}
+	{
 		// The books: this month and last, as the simulation keeps them.
 		FWbWindowKind K;
 		K.Width = 400.0f;
@@ -229,6 +242,7 @@ FWbWindow* FWbUi::Open(const FString& Kind, const FString& Key, int32 Tab, bool 
 	else { New.Y = float(SameKind) * 24.0f; }
 	New.Z = ++NextZ;
 	Windows.Add(new FWbWindow(New));
+	WbAudio::Ui(EWbSound::Open);   // sound
 	return &Windows.Last();
 }
 
@@ -237,6 +251,7 @@ void FWbUi::Close(FWbWindow& Win)
 	if (Win.bClosing) { return; }
 	Win.bClosing = true;
 	Win.ClosedAt = Now;
+	WbAudio::Ui(EWbSound::Close);   // sound
 }
 
 void FWbUi::Toggle(const FString& Kind, const FString& Key)
@@ -710,11 +725,15 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const FString Su = TEXT(" ") + Model.SpeedUnit;
 			// A train of the running game: what it earned and cost by month, as the simulation keeps it (it keeps
 			// no reliability and no age yet, so those rows are not shown).
+			// The fourth row's right half: mail, or a goods train's second cargo.
+			const bool bSecond = V->MailCap <= 0 && V->Cargo.Num() > 1 && V->Unit != TEXT("passengers");
+			const FString K4 = bSecond ? V->Cargo[1].Name : FString(TEXT("Mail"));
+			const FString V4 = bSecond ? FString::Printf(TEXT("%d / %d%s"), V->Cargo[1].Amount, V->Cargo[1].Cap, V->Cargo[1].Unit == TEXT("tonne") ? TEXT(" t") : TEXT("")) : V->MailCap > 0 ? FString::Printf(TEXT("%d / %d"), V->Mail, V->MailCap) : FString(TEXT("\u2014"));
 			const FRow RealRows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
 				{ TEXT("Earned this month"), WbFmt::Money(V->Income, V->Income > 0), V->Income > 0 ? P->Pos : P->Text3, TEXT("Cost to run"), V->Costs > 0 ? WbFmt::Money(-V->Costs) : WbFmt::Money(0), V->Costs > 0 ? P->Text : P->Text3 },
 				{ TEXT("Last month"), WbFmt::Money(V->IncomeLast, V->IncomeLast > 0), V->IncomeLast > 0 ? P->Pos : P->Text3, TEXT("Earned in all"), WbFmt::Money(V->IncomeTotal), V->IncomeTotal > 0 ? P->Text : P->Text3 },
-				{ TEXT("Engine"), V->Model, P->Text, TEXT("Mail"), V->MailCap > 0 ? FString::Printf(TEXT("%d / %d"), V->Mail, V->MailCap) : FString(TEXT("\u2014")), V->MailCap > 0 ? P->Text : P->Text3 },
+				{ TEXT("Engine"), V->Model, P->Text, K4, V4, (V->MailCap > 0 || bSecond) ? P->Text : P->Text3 },
 			};
 			const FRow ProtoRows[4] = {
 				{ TEXT("Speed"), FString::FromInt(V->Speed) + Su, P->Text, TEXT("Top speed"), FString::FromInt(V->MaxSpeed) + Su, P->Text },
@@ -869,9 +888,12 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Ico(C.Cargo, L, Cy + (Ch - 16.0f) * 0.5f, 16.0f, P->Text2);
 			float Tx = L + 24.0f;
 			Tx += RowText(D, Tx, Cy, Ch, WbFmt::Int(C.Amount), FWbFont::W(500, 13.0f), P->Text) + 8.0f;
-			Tx += RowText(D, Tx, Cy, Ch, TEXT("for ") + C.To, Small, P->Text2) + 8.0f;
+			// Goods (the running game): how much of what, of the room there is; the prototype's: who it is for.
+			const FString What = C.To.IsEmpty() ? FString::Printf(TEXT("of %d%s %s"), C.Cap, C.Unit == TEXT("tonne") ? TEXT(" t") : TEXT(""), *C.Name.ToLower()) : TEXT("for ") + C.To;
+			Tx += RowText(D, Tx, Cy, Ch, What, Small, P->Text2) + 8.0f;
 			const float BarW = (Rr - Tx - 8.0f) * 0.5f;
-			Bar(FWbRect(Rr - BarW, Cy + (Ch - 4.0f) * 0.5f, BarW, 4.0f), V->Cap > 0 ? 100.0f * float(C.Amount) / float(V->Cap) : 0.0f);
+			const int32 Room = C.Cap > 0 ? C.Cap : V->Cap;
+			Bar(FWbRect(Rr - BarW, Cy + (Ch - 4.0f) * 0.5f, BarW, 4.0f), Room > 0 ? 100.0f * float(C.Amount) / float(Room) : 0.0f);
 			Y += 24.0f;
 		}
 		Y += 8.0f;
@@ -928,8 +950,87 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			Y += 24.0f;
 		}
 	}
-	// A train of the running game has no foot: sending to a depot, replacing and selling are not in the game yet.
-	if (V->bReal) { return Y - Y0; }
+	if (V->bReal)
+	{
+		// ---- .win-foot of a train of the running game: to the depot and back, sell, replace; its line ----
+		HLine(X, Y, Wd, P->Line);
+		float Bx = X + 8.0f;
+		const float By = Y + 8.0f;
+		FWbUiAction A;
+		A.A = V->Id;
+		if (V->Fix == 1 || V->Fix == 2)
+		{
+			// Stuck with other trains, each waiting for the next: the one move that frees them, first.
+			const bool bBack = V->Fix == 1;
+			const TCHAR* FixLabel = bBack ? TEXT("Send back") : TEXT("Recall to the depot");
+			const float W0 = BtnWidth(FixLabel, bBack ? TEXT("replace") : TEXT("depot"));
+			const FWbTip T0{ FixLabel, FString(), bBack ? TEXT("It turns round and runs back to an earlier stop; the trains it held can go on.") : TEXT("It is lifted off the track into the nearest depot at once, and the others can go on. On harder tiers this costs a share of its value.") };
+			if (Btn(MakeId(Win.Id, 134), FWbRect(Bx, By, W0, 26.0f), FixLabel, bBack ? TEXT("replace") : TEXT("depot"), EWbBtn::Primary, &T0)) { A.Type = bBack ? EWbAct::SendBack : EWbAct::Recall; }
+			Bx += W0 + 6.0f;
+		}
+		if (V->bStopped)
+		{
+			// Standing in the depot it was sent to: sold for what it is worth, or sent out again.
+			const bool bArmed = SellArm == V->Id && Now - SellArmAt < 4.0;
+			const FString Sell = bArmed ? TEXT("Sell for ") + WbFmt::Money(V->Value) : TEXT("Sell");
+			const float W1 = BtnWidth(Sell, TEXT("trash"));
+			Mark(TEXT("sell"), FWbRect(Bx, By, W1, 26.0f));
+			const FWbTip T1{ TEXT("Sell"), FString(), FString::Printf(TEXT("It fetches %s: what it cost if it never left the depot, less as it ages."), *WbFmt::Money(V->Value)) };
+			if (Btn(MakeId(Win.Id, 130), FWbRect(Bx, By, W1, 26.0f), Sell, TEXT("trash"), bArmed ? EWbBtn::Danger : EWbBtn::Default, &T1, nullptr, 1, bArmed))
+			{
+				if (!bArmed) { SellArm = V->Id; SellArmAt = Now; }
+				else { SellArm.Reset(); A.Type = EWbAct::SellTrain; }
+			}
+			Bx += W1 + 6.0f;
+			const float W2 = BtnWidth(TEXT("Send out"), TEXT("play"));
+			const FWbTip T2{ TEXT("Send out"), FString(), TEXT("Back to work on its line.") };
+			if (Btn(MakeId(Win.Id, 131), FWbRect(Bx, By, W2, 26.0f), TEXT("Send out"), TEXT("play"), EWbBtn::Default, &T2, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
+		}
+		else if (!V->DepotTarget.IsEmpty())
+		{
+			const float W1 = BtnWidth(TEXT("Back to its line"), TEXT("lines"));
+			const FWbTip T1{ TEXT("Back to its line"), FString(), TEXT("Calls off the trip to the depot.") };
+			if (Btn(MakeId(Win.Id, 132), FWbRect(Bx, By, W1, 26.0f), TEXT("Back to its line"), TEXT("lines"), EWbBtn::Default, &T1, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
+		}
+		else if (V->Fix == 0)
+		{
+			const float W1 = BtnWidth(TEXT("Send to depot"), TEXT("depot"));
+			const FWbTip T1{ TEXT("Send to depot"), FString(), TEXT("It runs to the nearest depot and stops there: no running costs. Sell it there, or send it out again.") };
+			if (Btn(MakeId(Win.Id, 120), FWbRect(Bx, By, W1, 26.0f), TEXT("Send to depot"), TEXT("depot"), EWbBtn::Default, &T1, nullptr, 1, false, V->bInDepot)) { A.Type = EWbAct::SendToDepot; }
+			Bx += W1 + 6.0f;
+			const float W2 = BtnWidth(TEXT("Replace"), TEXT("replace"));
+			const FWbTip T2{ TEXT("Replace"), FString(), TEXT("Puts a train for its line together in the depot. Buy it, then send this one to the depot and sell it.") };
+			if (Btn(MakeId(Win.Id, 121), FWbRect(Bx, By, W2, 26.0f), TEXT("Replace"), TEXT("replace"), EWbBtn::Default, &T2, nullptr, 1, false, Model.Depots.Num() == 0))
+			{
+				const FWbVmLine* ItsLine = Model.Line(V->LineId);
+				DraftLine = V->LineId;
+				if (ItsLine && ItsLine->Consist.Num() > 0) { Draft = ItsLine->Consist; }
+				Open(TEXT("depot"), V->DepotId.IsEmpty() ? Model.Depots[0].Id : V->DepotId);
+			}
+		}
+		// Its line: another one at any time (a stopped train goes out on it).
+		TArray<FString> Names;
+		int32 At = INDEX_NONE;
+		for (int32 i = 0; i < Model.Lines.Num(); ++i) { Names.Add(Model.Lines[i].Name); if (Model.Lines[i].Id == V->LineId) { At = i; } }
+		if (Names.Num() > 0)
+		{
+			float Lw = 0.0f;
+			for (const FString& N : Names) { Lw = FMath::Max(Lw, D.TextW(N, FWbFont::W(500, 12.0f))); }
+			Lw = FMath::Min(FMath::RoundToFloat(Lw + 9.0f + 8.0f + 12.0f + 9.0f), 170.0f);
+			const FWbRect Sr(X + Wd - 8.0f - Lw, By, Lw, 26.0f);
+			if (At == INDEX_NONE) { Names.Insert(TEXT("No line"), 0); At = 0; }
+			int32 Pick = At;
+			if (Select(MakeId(Win.Id, 133), Sr, Names, Pick) && Pick != At)
+			{
+				const FString Chosen = Names[Pick];
+				for (const FWbVmLine& Other : Model.Lines) { if (Other.Name == Chosen) { A.Type = EWbAct::TrainSetLine; A.B = Other.Id; } }
+			}
+			if (Hover(Sr)) { Tip(Sr, FWbTip{ TEXT("Its line"), FString(), TEXT("Move it to another line: it heads for that line's next stop.") }); }
+		}
+		if (A.Type != EWbAct::None) { Act(A); }
+		Y += 41.0f;
+		return Y - Y0;
+	}
 	// ---- .win-foot ----
 	HLine(X, Y, Wd, P->Line);
 	{
@@ -1173,7 +1274,7 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 			float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, C.Name, FWbFont::W(600, 13.0f), Ink) + 10.0f;
 			if (C.bActive)
 			{
-				Tx += RowText(D, Tx, Y, 26.0f, WbFmt::Int(C.Waiting), FWbFont::W(500, 13.0f), P->Text) + 5.0f;
+				Tx += RowText(D, Tx, Y, 26.0f, WbFmt::Int(C.Waiting) + (C.Unit == TEXT("tonne") ? TEXT(" t") : TEXT("")), FWbFont::W(500, 13.0f), P->Text) + 5.0f;
 				RowText(D, Tx, Y, 26.0f, TEXT("waiting"), FWbFont::W(400, 11.0f), P->Text3);
 				const float PctR = Rr, BarX = PctR - 34.0f - 8.0f - 64.0f;
 				Bar(FWbRect(BarX, Y + 11.0f, 64.0f, 4.0f), float(C.Rating), C.Rating < 50 ? 3 : C.Rating < 70 ? 4 : 2);
@@ -1183,7 +1284,9 @@ float FWbUi::BuildStationReal(FWbWindow& Win, const FWbVmStation& S, float X, fl
 			else { RowTextRight(D, Rr, Y, 26.0f, TEXT("no train calls for this yet"), FWbFont::W(400, 11.0f), P->Text3); }
 			Y += 26.0f;
 			// second line: is it accepted here, and last month's traffic
-			const FString Accept = C.bAccepted ? FString(TEXT("Deliveries here are paid")) : FString::Printf(TEXT("Not accepted here: too few buildings near (%d of 100)"), C.AcceptPoints);
+			// Goods are taken where an industry or enough shops stand near; passengers and mail by the houses.
+			const bool bGoods = C.Cargo != TEXT("passengers") && C.Cargo != TEXT("mail");
+			const FString Accept = C.bAccepted ? FString(TEXT("Deliveries here are paid")) : bGoods ? FString::Printf(TEXT("Not taken here: nothing near uses it (%d of 100)"), C.AcceptPoints) : FString::Printf(TEXT("Not accepted here: too few buildings near (%d of 100)"), C.AcceptPoints);
 			RowText(D, L + 28.0f, Y - 4.0f, 18.0f, Accept, FWbFont::W(400, 11.0f), C.bAccepted ? P->Text2 : P->Warn);
 			if (C.LoadedLast + C.DeliveredLast + C.LostLast > 0)
 			{

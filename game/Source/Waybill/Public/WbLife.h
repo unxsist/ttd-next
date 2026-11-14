@@ -59,11 +59,22 @@ public:
 	bool Claim(const FWbPlacement& Placement, double GroundZ);
 	/** Everything is placed, the railway is built: work out who does what. Review: the asset gallery (every clip in turn). */
 	void Begin(const AWbTerrain* Terrain, FWbSimBridge* Bridge, bool bReview);
+	/**
+	 * rail (building): the track changed while the game runs. When platforms were built or taken up, the walkable
+	 * world is worked out again, every station keeps its platform, and each new platform gets a few people to
+	 * wait on it (tune life.new_platform_crowd, 4, and two more who come off the first train): they board and
+	 * alight as the crowds the map placed do.
+	 */
+	void OnRailwayChanged();
 
 	virtual void Tick(float DeltaTime) override;
 
 	struct FStats { int32 Agents = 0, Walking = 0, Hidden = 0, Far = 0; double StepMs = 0.0, DrawMs = 0.0, PushMs = 0.0; int32 Steps = 0; };
 	const FStats& GetStats() const { return Stats; }
+
+	// >>> sound: who and what near a point makes a sound, for the ear (defined in Audio/WbAudioLife.cpp; reads only)
+	void GetSoundSources(const FVector2D& Around, double Radius, TArray<struct FWbLifeSound>& Out) const;
+	// <<< sound
 
 private:
 	enum class ERole : uint8 { Stand, Seated, Villager, Walker, Worker, Passenger, Porter, Guard, Herd, Tethered, Duck, Bird, Draught, Thing, Rider, Hen };
@@ -167,6 +178,7 @@ private:
 		TArray<int32> DoorTakers, DoorBusy;      // per door: how many have chosen it, who is on its step (-1 nobody)
 		FVector2D Van = FVector2D::ZeroVector;   // abreast of the last vehicle (luggage)
 		bool bGoing = false;
+		double TopUp = 0.0;                      // rail (building): seconds until its crowd is next held against the waiting count
 	};
 
 	// ---- WbLife.cpp: the clock, the roles, moving and standing ----
@@ -208,6 +220,7 @@ private:
 	// ---- WbLifeStation.cpp ----
 	void BuildStations();
 	void StepStations(double Dt);
+	void TopUpCrowds(double Dt);   // rail (building): a station's crowd follows the passengers the simulation has waiting there
 	void StepPassenger(FAgent& A, int32 Index, double Dt);
 	void StepPorter(FAgent& A, int32 Index, double Dt);
 	void StepGuard(FAgent& A, int32 Index, double Dt);
@@ -226,6 +239,7 @@ private:
 	struct FCart { int32 Body = -1, BodySlot = -1; TArray<int32> WheelKind, WheelSlot; TArray<FVector> WheelAt; TArray<double> WheelRadius; int32 Horse = -1, Carter = -1; FVector Hitch = FVector::ZeroVector, Seat = FVector::ZeroVector; bool bRider = false; double Rolled = 0.0; FVector2D Pos; double Yaw = 0.0, Z = 0.0; FVector2D Park; double ParkYaw = 0.0; int32 Stop = -1; };
 	TArray<FCart> Carts;
 	TArray<FVector3d> Still;                     // placed figures that cannot move: x, y, radius (they stand in the way)
+	uint64 PlatformsSeen = 0;                    // rail (building): the station tiles the world was last built from, as a number
 	TArray<FVector2D> CartStops;
 	TArray<double> CartStopYaw;
 

@@ -43,7 +43,6 @@ public:
 
 private:
 	void StepFilmRail();
-	void LightWorks();
 	void ApplyDusk();
 
 	FWbMaglev Maglev;

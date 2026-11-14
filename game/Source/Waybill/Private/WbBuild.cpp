@@ -47,6 +47,7 @@ namespace
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
 	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
+	const FLinearColor ColRibbon(0.45f, 1.0f, 0.62f, 0.62f);
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -131,6 +132,20 @@ void AWbBuild::Init(AWbRailWorld* InRail)
 	Ghost->SetTranslucentSortPriority(100);
 	Ghost->SetupAttachment(GetRootComponent());
 	Ghost->RegisterComponent();
+	Ribbon = NewObject<UInstancedStaticMeshComponent>(this);
+	Ribbon->SetMobility(EComponentMobility::Movable);
+	Ribbon->SetStaticMesh(Cube);
+	Ribbon->SetMaterial(0, GhostMaterial);
+	Ribbon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Ribbon->SetGenerateOverlapEvents(false);
+	Ribbon->SetCanEverAffectNavigation(false);
+	Ribbon->SetCastShadow(false);
+	Ribbon->bAffectDistanceFieldLighting = false;
+	Ribbon->bAffectDynamicIndirectLighting = false;
+	Ribbon->NumCustomDataFloats = 4;
+	Ribbon->SetTranslucentSortPriority(90);
+	Ribbon->SetupAttachment(GetRootComponent());
+	Ribbon->RegisterComponent();
 
 	if (Rail.IsValid()) { AddTickPrerequisiteActor(Rail.Get()); }
 	// The interface's build bar, when there is one, says which tool is in hand.
@@ -156,7 +171,9 @@ void AWbBuild::SetTool(EWbBuildTool Tool)
 void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 {
 	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
-		: Tool == TEXT("remove") ? EWbBuildTool::Remove : EWbBuildTool::None);
+		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
+	if (Tool == TEXT("signals")) { SetSignalBoth(Option == 1); }
+	if (Tool == TEXT("land")) { State.LandDelta = (Option % 2) == 0 ? 1 : -1; State.LandSize = Option >= 2 ? 1 : 0; bDirty = true; }
 	// The track tool's options (the strip above the bar): bend first, bend last, and the same two keeping level.
 	if (Tool == TEXT("track"))
 	{
@@ -188,6 +205,7 @@ void AWbBuild::ClearPlan()
 	State.Cost = State.CostTrack = State.CostEarth = State.CostBridge = State.CostTunnel = 0;
 	State.Problems.Reset();
 	State.bRouteCutShort = false;
+	State.StandingRoomM = 0.0;
 	for (int64& V : State.Info) { V = 0; }
 }
 
@@ -349,10 +367,12 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::Y)) { Toggle(EWbBuildTool::Remove); }
 			if (PC->WasInputKeyJustPressed(EKeys::N)) { Toggle(EWbBuildTool::Platform); }
 			if (PC->WasInputKeyJustPressed(EKeys::M)) { Toggle(EWbBuildTool::Depot); }
+			if (PC->WasInputKeyJustPressed(EKeys::G)) { Toggle(EWbBuildTool::Signal); }
+			if (PC->WasInputKeyJustPressed(EKeys::K)) { Toggle(EWbBuildTool::Land); }
 		}
 		if (State.Tool != EWbBuildTool::None && !bUiOn)
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); }
+			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); SetSignalBoth(!State.bSignalBoth); State.LandDelta = -State.LandDelta; bDirty = true; }
 			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetStayLevel(!State.bStayLevel); }
 			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
 			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
@@ -415,7 +435,8 @@ void AWbBuild::RunScript(double Seconds)
 		if (Step.Kind == 1)
 		{
 			SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
-				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : EWbBuildTool::None);
+				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
+				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
 		}
 		else if (Step.Kind == 5)
 		{
@@ -424,6 +445,8 @@ void AWbBuild::RunScript(double Seconds)
 			else if (Step.Arg == TEXT("longer")) { SetPlatformTiles(State.PlatformTiles + 1); }
 			else if (Step.Arg == TEXT("shorter")) { SetPlatformTiles(State.PlatformTiles - 1); }
 			else if (Step.Arg == TEXT("cancel")) { Cancel(); }
+			else if (Step.Arg == TEXT("lower")) { State.LandDelta = -State.LandDelta; bDirty = true; }   // land: raise or lower
+			else if (Step.Arg == TEXT("tile")) { State.LandSize = 1 - State.LandSize; bDirty = true; }   // land: a corner or a tile
 		}
 		else
 		{
@@ -496,6 +519,13 @@ void AWbBuild::Tick(float DeltaTime)
 			bDown = bLeft && (State.bDragging || (bHavePointer && !bPointerBlocked));
 		}
 	}
+	// A recording draws the pointer only once something has moved it: a capture without a hand shows no ring.
+	if (bHavePointer)
+	{
+		if (FirstPointer.X < -1.0e8) { FirstPointer = LastPointer = PointerScreen; }
+		bPointerMoved = bPointerMoved || bScripted || FVector2D::Distance(FirstPointer, PointerScreen) > 2.0;
+		if (FVector2D::Distance(LastPointer, PointerScreen) > 2.0 || bDown) { LastPointer = PointerScreen; LastPointerMove = GetWorld()->GetTimeSeconds(); }
+	}
 	State.bPointerOnLand = false;
 	FVector Origin, Dir, Land;
 	if (bHavePointer && RayAt(PointerScreen, Origin, Dir) && HitLand(Origin, Dir, Land))
@@ -505,6 +535,7 @@ void AWbBuild::Tick(float DeltaTime)
 	}
 
 	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
+	UpdateRibbon();
 	if (State.Tool == EWbBuildTool::None)
 	{
 		State.Hint.Reset();
@@ -545,6 +576,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
+		LastPainted = FIntPoint(MIN_int32, 0);
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : Tile;
@@ -557,12 +589,49 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		for (int32 e = 1; e < 4; ++e) { if (D[e] < D[Edge]) { Edge = e; } }
 		Key = FIntPoint(Tile.X * 4 + Edge, Tile.Y);
 	}
-	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Snap->map->track_revision;
+	// A signal: the piece of track under the pointer, and which of its ends the pointer is nearer to (the signal stands
+	// there, facing trains that run towards it); or, dragged on to another node, a row of them along the track.
+	int32 SigPiece = -1, SigLayer = 0, SigDir = 0;
+	if (State.Tool == EWbBuildTool::Signal)
+	{
+		const bool bRow = State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy);
+		if (bRow)
+		{
+			Key = FIntPoint(Node.hx + 1000000, Node.hy);
+		}
+		else if (Map.has_tile(Tile.X, Tile.Y))
+		{
+			const wb::Tile& Under = Map.tile(Tile.X, Tile.Y);
+			const FVector2D P(State.PointerMap.X - Tile.X * 8.0, State.PointerMap.Y - Tile.Y * 8.0);
+			double Best = 3.5;   // metres from the piece's line, at most
+			const auto Try = [&](int32 Layer, int32 Piece)
+			{
+				const FVector2D A(wb::kEdgeHx[wb::kPieceEndA[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndA[Piece]] * 4.0), B(wb::kEdgeHx[wb::kPieceEndB[Piece]] * 4.0, wb::kEdgeHy[wb::kPieceEndB[Piece]] * 4.0);
+				const FVector2D AB = B - A;
+				const double T = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / AB.SizeSquared(), 0.0, 1.0);
+				const double D = FVector2D::Distance(P, A + AB * T);
+				if (D < Best) { Best = D; SigPiece = Piece; SigLayer = Layer; SigDir = T >= 0.5 ? 0 : 1; }
+			};
+			if (Under.bridge != wb::kAxisNone) { Try(wb::kLayerBridge, wb::axis_piece(Under.bridge)); }
+			for (int32 Piece = 0; Piece < wb::kPieceCount; ++Piece) { if ((Under.track & (1u << Piece)) != 0) { Try(wb::kLayerSurface, Piece); } }
+			Key = FIntPoint(int32(Map.tile_index(Tile.X, Tile.Y)), 100 + (SigPiece + 1) * 8 + SigLayer * 2 + SigDir);
+		}
+	}
+	// The land tool: the corner under the pointer (or, for a tile, the tile's south-west corner).
+	int32 CornerX = 0, CornerY = 0;
+	if (State.Tool == EWbBuildTool::Land)
+	{
+		if (State.LandSize > 0) { CornerX = Tile.X; CornerY = Tile.Y; }
+		else { wb::tool::nearest_corner(FMath::RoundToInt32(State.PointerMap.X * 1000.0), FMath::RoundToInt32(State.PointerMap.Y * 1000.0), CornerX, CornerY); }
+		Key = FIntPoint(CornerX + 3000000, CornerY);
+	}
+	const uint32 Revision = Snap->map->track_revision * 2654435761u + Snap->map->land_revision;
+	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Revision;
 	if (bChanged)
 	{
 		bDirty = false;
 		PlannedTo = Key;
-		PlannedRevision = Snap->map->track_revision;
+		PlannedRevision = Revision;
 		ClearPlan();
 		PlannedTo = Key;
 		TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
@@ -609,10 +678,46 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, wb::Edge(Key.X - Tile.X * 4));
 			bHave = true;
 		}
+		else if (State.Tool == EWbBuildTool::Land)
+		{
+			Data->Command = wb::cmd::shape_land(CornerX, CornerY, State.LandDelta, State.LandSize);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Signal && Key.X >= 1000000)
+		{
+			wb::tool::Node From;
+			From.hx = StartNode.X;
+			From.hy = StartNode.Y;
+			Data->Command = Sim->SignalsAlong(Map, From, Node, FMath::Max(State.SignalSpacing, 1), State.bSignalBoth);
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Signal && SigPiece >= 0)
+		{
+			// What the piece has now, and what a click makes of it: the signal for this direction set or taken away
+			// (with "both ways": the pair set, or taken away).
+			const wb::Tile& Under = Map.tile(Tile.X, Tile.Y);
+			const int32 Slot = wb::signal_slot(wb::Layer(SigLayer), wb::Piece(SigPiece));
+			const int32 Has = (Under.signals >> (Slot * 2)) & 3;
+			wb::SignalItem Item;
+			Item.x = Tile.X;
+			Item.y = Tile.Y;
+			Item.layer = uint8(SigLayer);
+			Item.piece = uint8(SigPiece);
+			Item.directions = uint8(State.bSignalBoth ? (Has == 3 ? 0 : 3) : (Has ^ (1 << SigDir)));
+			Data->Command = Sim->SetSignals({ Item });
+			Data->bRemove = Item.directions < Has && (Item.directions & ~Has) == 0;
+			if (!Data->bRemove)
+			{
+				State.StandingRoomM = Sim->StandingRoomMm(Map, wb::make_ref(Map.tile_index(Tile.X, Tile.Y), wb::Layer(SigLayer), wb::Piece(SigPiece), uint32(SigDir))) / 1000.0;
+			}
+			bHave = true;
+		}
 		if (bHave)
 		{
+			const double Room = State.StandingRoomM;
 			Data->Plan = Sim->Plan(Data->Command);
 			Plan = Data;
+			State.StandingRoomM = Room;
 			const wb::Plan& P = Data->Plan;
 			State.bHasPlan = true;
 			State.bOk = P.ok() && !P.items.empty();
@@ -654,24 +759,30 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Remove: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on the track and drag along it"); break;
 	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
+	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
+	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
+		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
 	default: State.Hint.Reset(); break;
 	}
 
 	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
-	const bool bSubmit = (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && bReleased && State.bDragging);
+	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
+	const bool bSubmit = bLandPaint || (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
 	if (bReleased) { State.bDragging = false; }
 	if (bSubmit)
 	{
 		if (Plan.IsValid() && State.bOk)
 		{
 			Sim->Submit(Plan->Command);
+			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
-				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built") : TEXT("depot built"),
+				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
+					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
-			HoldGhost = 0.35;
-			PlannedRevision = Snap->map->track_revision;
+			HoldGhost = State.Tool == EWbBuildTool::Land ? 0.0 : 0.35;   // the land tool goes on painting
+			PlannedRevision = Revision;
 		}
-		else
+		else if (State.Tool != EWbBuildTool::Land)
 		{
 			for (const FWbBuildProblem& Problem : State.Problems) { UE_LOG(LogWb, Display, TEXT("LogWb: build: not built: %s at tile (%d, %d)"), *Problem.Text, Problem.TileX, Problem.TileY); }
 			ClearPlan();
@@ -753,7 +864,7 @@ void AWbBuild::BuildGhost()
 	const wb::Plan& P = Plan->Plan;
 	// Tiles of the plan that get a formation: earthworks are drawn round the lot, not between its tiles.
 	TSet<FIntPoint> Formed;
-	for (const wb::PlanItem& Item : P.items) { if (Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
+	for (const wb::PlanItem& Item : P.items) { if (Item.what != wb::PlanWhat::Land && Item.what != wb::PlanWhat::Signal && Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
 	const wb::Map& Map = Plan->Snapshot->map->map;
 	TSet<FIntPoint> PadDone;
 	for (const wb::PlanItem& Item : P.items)
@@ -765,8 +876,8 @@ void AWbBuild::BuildGhost()
 		if ((Item.what == wb::PlanWhat::Track || Item.what == wb::PlanWhat::Platform) && Item.piece < wb::kPieceCount)
 		{
 			const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
-			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EA) : Item.level;
-			const double ZB = Item.layer == wb::kLayerSurface ? wb::formation_edge_level(Item.formation, Item.level, EB) : Item.level;
+			const double ZA = Item.layer == wb::kLayerSurface ? wb::formation_edge_mm(Item.formation, Item.level, EA) / 1000.0 : Item.level;
+			const double ZB = Item.layer == wb::kLayerSurface ? wb::formation_edge_mm(Item.formation, Item.level, EB) / 1000.0 : Item.level;
 			const FVector A(X0 + wb::kEdgeHx[EA] * 4.0, Y0 + wb::kEdgeHy[EA] * 4.0, ZA), B(X0 + wb::kEdgeHx[EB] * 4.0, Y0 + wb::kEdgeHy[EB] * 4.0, ZB);
 			const FVector Dir = (B - A).GetSafeNormal();
 			const FVector Side(Dir.Y, -Dir.X, 0.0);
@@ -804,6 +915,42 @@ void AWbBuild::BuildGhost()
 				Box(A, B, 2.2, 1.0, Item.bad ? Faded(ColBad, 0.55f) : bRemove ? Faded(ColRemove, 0.55f) : ColPlatform);
 			}
 		}
+		if (Item.what == wb::PlanWhat::Land)
+		{
+			// A corner of the land, moved: a post from where the ground is to where it will be, and a plate there.
+			const double CX = Item.x * 8.0, CY = Item.y * 8.0;
+			const double To = Item.level, From = double(Item.level) - Item.d[0];
+			const FLinearColor Col = Item.bad ? ColBad : Item.d[0] > 0 ? FLinearColor(ColFill.R, ColFill.G, ColFill.B, 0.75f) : FLinearColor(0.80f, 0.55f, 0.32f, 0.75f);
+			const double Plate = FMath::Max(1.6, RailW * 10.0);
+			Box(FVector(CX, CY, FMath::Min(From, To)), FVector(CX, CY, FMath::Max(From, To) + 0.02), FMath::Max(0.25, RailW * 2.0), FMath::Max(0.25, RailW * 2.0), Col);
+			Box(FVector(CX - Plate * 0.5, CY, To), FVector(CX + Plate * 0.5, CY, To), Plate, 0.06, Faded(Col, 0.45f));
+			continue;
+		}
+		if (Item.what == wb::PlanWhat::Signal && Item.piece < wb::kPieceCount && Map.has_tile(Item.x, Item.y))
+		{
+			// A post at the exit end of the piece for each direction, on the left of the train it faces, with its arm,
+			// and a dart on the track that says which way that train runs.
+			const wb::Tile& Under = Map.tile(Item.x, Item.y);
+			int32 Bits = Item.signal;
+			if (Bits == 0) { Bits = (Under.signals >> (wb::signal_slot(wb::Layer(Item.layer), wb::Piece(Item.piece)) * 2)) & 3; }   // taken away: show which
+			for (int32 Dir = 0; Dir < 2; ++Dir)
+			{
+				if ((Bits & (1 << Dir)) == 0) { continue; }
+				const wb::Edge EA = wb::kPieceEndA[Item.piece], EB = wb::kPieceEndB[Item.piece];
+				const wb::Edge From = Dir ? EB : EA, To = Dir ? EA : EB;
+				const double Z = Item.layer == wb::kLayerBridge ? double(Under.bridge_level)
+					: Under.formation != wb::kFormNone ? wb::formation_edge_mm(Under.formation, Under.formation_level, To) / 1000.0 : GroundAt(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0);
+				const FVector A(X0 + wb::kEdgeHx[From] * 4.0, Y0 + wb::kEdgeHy[From] * 4.0, Z), B(X0 + wb::kEdgeHx[To] * 4.0, Y0 + wb::kEdgeHy[To] * 4.0, Z);
+				const FVector Travel = (B - A).GetSafeNormal();
+				const FVector LeftOf(-Travel.Y, Travel.X, 0.0);
+				const FVector Foot = B - Travel * 1.5 + LeftOf * 3.2;
+				const double Wide = FMath::Max(0.28, RailW * 2.2);
+				Box(Foot, Foot + FVector(0, 0, 6.2), Wide, Wide, Line);
+				Box(Foot + FVector(0, 0, 5.75), Foot + FVector(0, 0, 5.75) - LeftOf * 1.5, 0.12, FMath::Max(0.3, Wide), Line);
+				Box(B - Travel * 4.6 + FVector(0, 0, 0.5), B - Travel * 1.8 + FVector(0, 0, 0.5), FMath::Max(0.5, RailW * 3.0), 0.06, Line);
+				Box(B - Travel * 1.8 + FVector(0, 0, 0.5), B - Travel * 1.5 + FVector(0, 0, 0.5), FMath::Max(1.5, RailW * 7.0), 0.06, Line);
+			}
+		}
 		else if (Item.what == wb::PlanWhat::Depot)
 		{
 			// The shed, as a block over its tile.
@@ -818,10 +965,10 @@ void AWbBuild::BuildGhost()
 		const int32 Sum = Item.d[0] + Item.d[1] + Item.d[2] + Item.d[3];
 		const FLinearColor Earth = Item.bad ? Faded(ColBad, 0.35f) : Sum >= 0 ? ColFill : ColCut;
 		double F[4];   // the formation at the south-west, south-east, north-east and north-west corner
-		for (int32 c = 0; c < 4; ++c) { F[c] = wb::formation_corner_level(Item.formation, Item.level, c); }
+		for (int32 c = 0; c < 4; ++c) { F[c] = wb::formation_corner_mm(Item.formation, Item.level, c) / 1000.0; }   // exact: tilts and half levels under diagonals
 		static const double CX[4] = { 0.0, 8.0, 8.0, 0.0 }, CY[4] = { 0.0, 0.0, 8.0, 8.0 };
 		// The top, eight metres wide: along the way it rises, when it does.
-		if (Item.formation == wb::kFormRiseN || Item.formation == wb::kFormRiseS)
+		if (wb::form_kind(Item.formation) == wb::kFormRiseN || wb::form_kind(Item.formation) == wb::kFormRiseS)
 		{
 			Box(FVector(X0 + 4.0, Y0, 0.5 * (F[0] + F[1])), FVector(X0 + 4.0, Y0 + 8.0, 0.5 * (F[2] + F[3])), 8.0, 0.05, Faded(Earth, Earth.A * 0.7f));
 		}
@@ -844,6 +991,11 @@ void AWbBuild::BuildGhost()
 	FlushGhost();
 }
 
+double AWbBuild::SecondsSincePointerMoved() const
+{
+	return GetWorld() ? GetWorld()->GetTimeSeconds() - LastPointerMove : 0.0;
+}
+
 // ---- The labels (until the interface draws them) --------------------------------------------------
 
 void AWbBuildHud::DrawHUD()
@@ -857,7 +1009,9 @@ void AWbBuildHud::DrawHUD()
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
-	if ((Build->IsScripted() || FApp::IsBenchmarking()) && bPointer)   // a recording has no cursor of its own
+	// A hand at rest with no tool in it (a film watching its train) is not drawn: it shows again when it moves.
+	const bool bHandAtWork = S.Tool != EWbBuildTool::None || Build->IsButtonDown() || Build->SecondsSincePointerMoved() < 2.5;
+	if ((Build->IsScripted() || (FApp::IsBenchmarking() && Build->HasPointerMoved())) && bPointer && bHandAtWork)   // a recording has no cursor of its own
 	{
 		const float R = 9.0f * Scale;
 		const FLinearColor Ring(1.0f, 1.0f, 1.0f, 0.95f);
@@ -873,6 +1027,9 @@ void AWbBuildHud::DrawHUD()
 	{
 		float W = 0.0f, H = 0.0f;
 		GetTextSize(Text, W, H, Font, Scale);
+		// Never cut by the screen's edge (or under the top bar): a label whose place runs off is held inside.
+		X = FMath::Clamp(X, 10.0f * Scale, FMath::Max(10.0f * Scale, float(Canvas->SizeX) - W - 10.0f * Scale));
+		Y = FMath::Clamp(Y, 36.0f * Scale, FMath::Max(36.0f * Scale, float(Canvas->SizeY) - H - 10.0f * Scale));
 		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * Scale, Y - 3.0f * Scale, W + 12.0f * Scale, H + 6.0f * Scale);
 		DrawText(Text, Color, X, Y, Font, Scale);
 		return H + 8.0f * Scale;
@@ -901,6 +1058,82 @@ void AWbBuildHud::DrawHUD()
 		if (!Split.IsEmpty() && (S.CostEarth != 0 || S.CostBridge != 0 || S.CostTunnel != 0)) { Y += Label(Split, X, Y, Dim); }
 		if (S.Tool == EWbBuildTool::Platform && S.bOk) { Y += Label(FString::Printf(TEXT("%lld houses, %lld people in reach"), S.Info[0], S.Info[1]), X, Y, Dim); }
 		if (S.Tool == EWbBuildTool::Track && S.bRouteCutShort) { Y += Label(TEXT("The route ends where it can"), X, Y, Dim); }
+		if (S.Tool == EWbBuildTool::Signal && S.bOk && S.StandingRoomM > 0.5)
+		{
+			// A train waits at a signal only when all of it fits behind it clear of the last junction (3.5 m to spare).
+			Y += Label(S.StandingRoomM >= 1999.0 ? FString(TEXT("Room for any train to wait")) : FString::Printf(TEXT("Room for a train of %d m to wait"), FMath::Max(FMath::FloorToInt32(S.StandingRoomM - 3.5), 0)), X, Y, Dim);
+		}
 	}
 	if (!S.Hint.IsEmpty()) { Label(S.Hint, X, Y, Dim); }
+}
+
+// ---- The reserved path of the selected train ------------------------------------------------------
+
+void AWbBuild::UpdateRibbon()
+{
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	if (!Sim || !Ribbon) { return; }
+	// Whose: the train whose window is in front; else, with no tool in hand, the train under the pointer.
+	uint32 TrainId = 0xFFFFFFFFu;
+	const UWbUiSubsystem* Ui = bUiBound ? GetWorld()->GetSubsystem<UWbUiSubsystem>() : nullptr;
+	if (!(Ui && Ui->GetSelectedTrain(TrainId)) && State.Tool == EWbBuildTool::None && bHavePointer)
+	{
+		FWbPick Under;
+		if (PickAtPointer(Under) && Under.Kind == EWbPickKind::Train) { TrainId = Under.Id; }
+	}
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+	const wb::present::TrainView* View = nullptr;
+	if (Snap && Snap->map && TrainId != 0xFFFFFFFFu)
+	{
+		for (const wb::present::TrainView& V : Snap->trains) { if (V.id == TrainId) { View = &V; } }
+	}
+	const bool bShow = View && !View->path.empty() && View->held_idx >= View->head_idx && View->held_idx < View->path.size() && wb::TrainState(View->state) != wb::TrainState::InDepot;
+	if (!bShow)
+	{
+		if (RibbonShown > 0) { Ribbon->ClearInstances(); RibbonShown = 0; RibbonKey = 0; }
+		return;
+	}
+	// Drawn again when the train has run two metres on, or holds more or less track than it did.
+	const double HeadM = (double(View->head_off) + View->frac_q / 65536.0) / 1000.0;
+	const uint64 Key = (uint64(TrainId) << 40) ^ (uint64(View->path[View->held_idx].ref) << 12) ^ (uint64(View->head_idx) << 4) ^ uint64(FMath::FloorToInt32(HeadM / 2.0)) ^ (uint64(Snap->map->track_revision) << 52);
+	if (Key == RibbonKey) { return; }
+	RibbonKey = Key;
+	std::vector<wb::present::RailSample> Line;
+	const size_t Count = size_t(View->held_idx - View->head_idx) + 1;
+	double Total = -HeadM;
+	for (size_t i = 0; i < Count; ++i) { Total += View->path[View->head_idx + i].len / 1000.0; }
+	const double Step = FMath::Max(2.0, Total / 500.0);
+	Sim->RouteLine(Snap->map->map, &View->path[View->head_idx], Count, HeadM, Step, Line);
+	TArray<FTransform> Xf;
+	const auto Piece = [&Xf](const FVector& A, const FVector& B, double Width)
+	{
+		const FVector UA = Wb::ToUE(A), UB = Wb::ToUE(B);
+		const FVector Along = UB - UA;
+		const double Length = Along.Size();
+		if (Length < 1.0) { return; }
+		const FVector X = Along / Length;
+		FVector Y = FVector::CrossProduct(FVector::UpVector, X);
+		if (Y.SizeSquared() < 1e-6) { Y = FVector(0, 1, 0); }
+		Xf.Add(FTransform(FRotationMatrix::MakeFromXY(X, Y.GetSafeNormal()).ToQuat(), (UA + UB) * 0.5, FVector(Length, Width * 100.0, 4.0)));
+	};
+	const FVector Lift(0.0, 0.0, 0.45 + 0.22);   // over the rails
+	for (size_t i = 0; i + 1 < Line.size(); ++i)
+	{
+		Piece(FVector(Line[i].pos.x, Line[i].pos.y, Line[i].pos.z) + Lift, FVector(Line[i + 1].pos.x, Line[i + 1].pos.y, Line[i + 1].pos.z) + Lift, 0.42);
+	}
+	if (Line.size() >= 2)
+	{
+		// Where its authority ends: a bar across the track.
+		const wb::present::RailSample& End = Line.back();
+		const FVector E = FVector(End.pos.x, End.pos.y, End.pos.z) + Lift;
+		const FVector T = FVector(End.tangent.x, End.tangent.y, 0.0).GetSafeNormal();
+		const FVector Side(T.Y, -T.X, 0.0);
+		Piece(E - Side * 1.3, E + Side * 1.3, 0.42);
+	}
+	Ribbon->ClearInstances();
+	RibbonShown = Xf.Num();
+	if (Xf.Num() == 0) { return; }
+	Ribbon->AddInstances(Xf, false, true);
+	const float Data[4] = { ColRibbon.R, ColRibbon.G, ColRibbon.B, ColRibbon.A };
+	for (int32 i = 0; i < Xf.Num(); ++i) { Ribbon->SetCustomData(i, MakeArrayView(Data, 4), i + 1 == Xf.Num()); }
 }

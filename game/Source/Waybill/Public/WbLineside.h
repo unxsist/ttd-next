@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <vector>
 #include "WbObjects.h"
 #include "WbRailAssets.h"
 #include "WbRailSite.h"
@@ -28,6 +29,14 @@ public:
 	/** Moves the signal arms: a signal clears for a train that is about to pass it and goes back when it has. */
 	void Update(const FWbTrainRender& Trains, double DeltaSeconds);
 	/**
+	 * Path signals (docs/core/api.md, 15.1). bPathSignals: the map runs on station blocks and path signals, so the
+	 * signals drawn are the simulation's own (Tile::signals), each at the exit node of its directed piece, and no
+	 * starter is put at a platform's end for show. SetClearSignals: the ones that show clear this tick
+	 * (Snapshot::clear_signals); every other one shows stop.
+	 */
+	bool bPathSignals = false;
+	void SetClearSignals(const std::vector<wb::PieceRef>& Clear);
+	/**
 	 * The signals a map places itself are drawn by the game's object renderer (AWbObjects), which poses
 	 * their arms; this says where each arm should be: off for a train that is coming and moving (or about
 	 * to), back on once it has passed. The map does not say which direction a signal governs, so a train
@@ -51,7 +60,11 @@ private:
 		FVector ArmAt = FVector(0, -0.17, 5.75);
 		double ClearDeg = -50.0;
 		double Angle = 0.0, Rate = 0.0;       // degrees, degrees per second
+		uint32 Ref = 0xFFFFFFFFu;             // a path signal: its directed piece (wb::PieceRef); else a starter for show
 	};
+	bool AddPathSignal(const FVector& TrackPoint, const FVector& TravelDir, uint32 Ref, const FWbSite& Site);
+	TSet<uint32> ClearNow;                    // path signals showing clear
+	TMap<uint32, FVector2D> ArmWas;           // a path signal's arm (angle, rate) carried over a rebuild
 	/**
 	 * Station: the station that draws it (it must then stay on that station's tiles). bStands: it stands on the ground.
 	 * GroundAbove: where the ground or water it stands in is, metres above its origin, for its weathering (a bridge

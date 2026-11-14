@@ -61,6 +61,10 @@ public:
 		// sets Target from the trains; the others rest. Angles are degrees about the axis in the
 		// asset's own (Blender's, right-handed) sense, 0 = as modelled.
 		bool bPosed = false, bSignal = false, bVane = false;
+		// rail (industries): a colliery's sheave (a rotor with "spin" in its sidecar) turns only while the engine winds,
+		// one way and then the other, the two wheels of a headframe opposite ways (Spin +1 or -1).
+		bool bWinding = false;
+		double Spin = 1.0, WindRadius = 1.5;
 		double RestDeg = 0.0, ClearDeg = 0.0;
 		double Angle = 0.0, Rate = 0.0, Target = 0.0;
 		bool bApplied = false;
@@ -85,6 +89,10 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	TArray<FMovingPart>& GetMovingParts() { return MovingParts; }
+	/** rail (industries): the works standing here (map metres, their placement) do not wind: they have made nothing lately. */
+	void SetIdleAt(const TArray<FVector2D>& PosM) { IdleAt = PosM; }
+	/** rail (industries): how hard the winding engine of the works nearest a place works now, 0..1 (0: none within 40 m). */
+	float WindingNear(const FVector2D& PosM) const;
 
 	/**
 	 * rail (building): takes out of sight every instance (an object with its leaves and its collar) inside
@@ -93,6 +101,11 @@ public:
 	 * simulation does not (objects that block nothing are ignored when track is laid). Returns how many.
 	 */
 	int32 HideWhere(const FBox2D& AreaM, TFunctionRef<bool(FName Asset, const FVector2D& PosM, float Bearing)> Pred);
+	/**
+	 * rail (building): the land moved inside the rectangle (the terraform tool): whatever stands on the ground there
+	 * (not what the map gave a height of its own, not what floats) is lifted or lowered to the ground as it is now.
+	 */
+	int32 Reseat(const FBox2D& AreaM, TFunctionRef<double(double X, double Y)> GroundAt);
 
 	/**
 	 * The gallery: every imported asset (or those whose id starts with Filter) in rows on grass,
@@ -106,8 +119,9 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PartComponents;
 	TArray<FMovingPart> MovingParts;
 	// rail (building): where every instance is, by 32 m cell, for HideWhere
-	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; };
+	struct FPlaced { TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent> Component; int32 Index = 0; FVector2D Pos = FVector2D::ZeroVector; float Bearing = 0.0f; FName Owner; bool bHidden = false; float Ground = -1e9f; };
 	TMap<FIntPoint, TArray<FPlaced>> PlacedByCell;
 	bool bLeavesShown = true;
 	double Clock = 0.0;
+	TArray<FVector2D> IdleAt;   // rail (industries)
 };

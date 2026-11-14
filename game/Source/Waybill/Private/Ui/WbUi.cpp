@@ -1,4 +1,5 @@
 #include "Ui/WbUi.h"
+#include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
 #include "Dom/JsonObject.h"
@@ -326,6 +327,8 @@ bool FWbUi::Click(uint32 Id, const FWbRect& R, bool* bOutHover, bool* bOutHeld, 
 		}
 	}
 	if (bHover) { Cursor = EWbCursor::Hand; }
+	if (bHover) { WbAudio::Hover(Id); }              // sound
+	if (bClicked) { WbAudio::Ui(EWbSound::Click); }  // sound
 	if (bOutHover) { *bOutHover = bHover; }
 	if (bOutHeld) { *bOutHeld = bHeld && bOver; }
 	return bClicked;
@@ -394,14 +397,14 @@ float FWbUi::KeyChipWidth(const FString& Key) const
 	return FMath::Max(15.0f, D.TextW(Key, FWbFont::Tight(10.0f, 0.02f)) + 10.0f);
 }
 
-void FWbUi::KeyChip(float X, float Y, const FString& Key)
+void FWbUi::KeyChip(float X, float Y, const FString& Key, bool bOnAccent)
 {
 	const float Wd = KeyChipWidth(Key);
 	const FWbRect R(X, Y, Wd, 15.0f);
-	D.Fill(R, P->Well, 2.0f);
-	D.Stroke(R, P->Line, 2.0f);
+	D.Fill(R, bOnAccent ? FWbCol(0.0f, 0.0f, 0.0f, 0.16f) : P->Well, 2.0f);
+	if (!bOnAccent) { D.Stroke(R, P->Line, 2.0f); }
 	const FWbFont F = FWbFont::Tight(10.0f, 0.02f);
-	D.Text(X + Wd * 0.5f, Y + 11.5f, Key, F, P->Text2, 0.5f);
+	D.Text(X + Wd * 0.5f, Y + 11.5f, Key, F, bOnAccent ? P->TextOnAccent.MulA(0.8f) : P->Text2, 0.5f);
 }
 
 float FWbUi::BtnWidth(const FString& Label, const TCHAR* Icon, const TCHAR* Key, int32 Size) const
@@ -454,7 +457,7 @@ bool FWbUi::Btn(uint32 Id, const FWbRect& R, const FString& Label, const TCHAR* 
 	}
 	// line-height: 1: the line box is as high as the font size and centred in the control.
 	X += D.Text(X, FWbDraw::Baseline(B.Y + (B.H - Fs) * 0.5f, Fs, Fs), Label, F, Ink.MulA(Dim));
-	if (Key) { KeyChip(X + 6.0f, B.Y + (B.H - 15.0f) * 0.5f, Key); }
+	if (Key) { KeyChip(X + 6.0f, B.Y + (B.H - 15.0f) * 0.5f, Key, Style == EWbBtn::Primary && !bDisabled); }
 	return bClicked;
 }
 

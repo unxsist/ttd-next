@@ -97,6 +97,60 @@ namespace
 		{ 98, 98, 96 }, { 134, 126, 104 }, { 54, 86, 108 }, { 112, 108, 102 }, { 114, 102, 86 }, { 120, 116, 110 }, { 112, 110, 104 }, { 84, 104, 76 } };
 }
 
+void WbUiMapPixels(const wb::Map& Map, int32 K, TArray<uint8>& Px)
+{
+	// The land as a printed map: ground kinds, woods, light from the north-west; K pixels to a tile, BGRA, north up.
+	const int32 Tw = Map.width(), Th = Map.height(), Pw = Tw * K, Ph = Th * K;
+	Px.SetNumZeroed(Pw * Ph * 4);
+	for (int32 Ty = 0; Ty < Th; ++Ty)
+	{
+		for (int32 Tx = 0; Tx < Tw; ++Tx)
+		{
+			const wb::Tile& T = Map.tile(Tx, Ty);
+			const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
+			const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
+			const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
+			float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
+			if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
+			{
+				const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
+				R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
+			}
+			const uint8 Out[3] = { uint8(FMath::Min(B, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(R, 255.0f)) };
+			for (int32 y = 0; y < K; ++y)
+			{
+				for (int32 x = 0; x < K; ++x)
+				{
+					uint8* P = &Px[((Ph - 1 - (Ty * K + y)) * Pw + Tx * K + x) * 4];
+					P[0] = Out[0]; P[1] = Out[1]; P[2] = Out[2]; P[3] = 255;
+				}
+			}
+		}
+	}
+	// Tiles are squares; the land is not. One soft pass takes the staircase out of every boundary.
+	const int32 Soft = K / 2;      // half a tile: nothing at all on a large map, where a tile is one pixel
+	if (Soft == 0) { return; }
+	const TArray<uint8> Src = Px;
+	for (int32 y = 0; y < Ph; ++y)
+	{
+		for (int32 x = 0; x < Pw; ++x)
+		{
+			int32 Sum[3] = { 0, 0, 0 }, N = 0;
+			for (int32 dy = -Soft; dy <= Soft; ++dy)
+			{
+				for (int32 dx = -Soft; dx <= Soft; ++dx)
+				{
+					const int32 Sx = FMath::Clamp(x + dx, 0, Pw - 1), Sy = FMath::Clamp(y + dy, 0, Ph - 1);
+					const uint8* S0 = &Src[(Sy * Pw + Sx) * 4];
+					Sum[0] += S0[0]; Sum[1] += S0[1]; Sum[2] += S0[2]; ++N;
+				}
+			}
+			uint8* Dst = &Px[(y * Pw + x) * 4];
+			Dst[0] = uint8(Sum[0] / N); Dst[1] = uint8(Sum[1] / N); Dst[2] = uint8(Sum[2] / N);
+		}
+	}
+}
+
 // ------------------------------------------------------------------------------------------------ the camera of this frame
 
 void FWbUiViewExt::SetupView(FSceneViewFamily& InViewFamily, FSceneView& InView)
@@ -350,6 +404,38 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		WS->Places.Add(Place);
 	}
 
+	// ---- industries (slice 2): where they stand, their names; what they make comes with every snapshot ----
+	M.Industries.Reset();
+	for (const wb::IndustryView& Iv : Ms.industries)
+	{
+		if (Iv.type >= Content.industries.size()) { continue; }
+		const wb::IndustryType& It = Content.industries[Iv.type];
+		const uint32 Thing = ThingId(TEXT("industry"), Iv.id);
+		const FVector2D Pos((Iv.x + It.fp_w * 0.5) * 8.0, (Iv.y + It.fp_h * 0.5) * 8.0);
+		const double Z = Ground(Pos.X, Pos.Y);      // the levelled yard, as the land under it is drawn
+		AddBox(Thing, Pos, It.fp_w * 4.0, It.fp_h * 4.0, Z - 0.3, Z + 14.0);
+		FWbVmIndustry Vm;
+		Vm.Id = FString::Printf(TEXT("i%u"), Iv.id);
+		Vm.SimId = Iv.id;
+		Vm.Name = Str(Iv.name);
+		Vm.TypeName = Str(It.name);
+		Vm.Kind = int32(It.kind);
+		Vm.MapPos = FVector2f(float(Pos.X), float(Pos.Y));
+		if (Iv.town != wb::kNoId) { Vm.Town = FString::Printf(TEXT("w%u"), Iv.town); }
+		auto Unit = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content.cargo.size()) && Str(Content.cargo[Cargo].unit) == TEXT("tonne") ? FString(TEXT("t")) : FString(); };
+		auto CargoName = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content.cargo.size()) ? Str(Content.cargo[Cargo].name).ToLower() : FString(); };
+		if (It.kind == wb::IndustryKind::Processing && It.inputs.size() > 0 && It.outputs.size() > 0)
+		{
+			Vm.Recipe = FString::Printf(TEXT("%d %s of %s from %d %s of %s, up to %d times a month"), It.outputs[0].amount, *Unit(It.outputs[0].cargo), *CargoName(It.outputs[0].cargo),
+				It.inputs[0].amount, *Unit(It.inputs[0].cargo), *CargoName(It.inputs[0].cargo), It.capacity);
+		}
+		M.Industries.Add(Vm);
+		FWbUiPlace Place;
+		Place.Thing = Thing; Place.Type = 5; Place.Key = Vm.Id; Place.Name = Vm.Name;
+		Place.Anchor = Wb::ToUE(Pos.X, Pos.Y, Z + 10.0); Place.MapPos = Vm.MapPos;
+		WS->Places.Add(Place);
+	}
+
 	// ---- towns: the simulation's own (their people, houses and what they offer come with every snapshot) ----
 	for (const wb::TownStatus& Ts : S.towns)
 	{
@@ -473,56 +559,22 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		const int32 Tw = Map.width(), Th = Map.height(), K = FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);
 		const int32 Pw = Tw * K, Ph = Th * K;
 		TArray<uint8> Px;
-		Px.SetNumZeroed(Pw * Ph * 4);
+		WbUiMapPixels(Map, K, Px);
 		auto Put = [&](int32 X, int32 Y, uint8 R, uint8 G, uint8 B, float A)
 		{
 			if (X < 0 || Y < 0 || X >= Pw || Y >= Ph) { return; }
 			uint8* P = &Px[((Ph - 1 - Y) * Pw + X) * 4];     // row 0 is the north edge
 			P[0] = uint8(FMath::Lerp(float(P[0]), float(B), A)); P[1] = uint8(FMath::Lerp(float(P[1]), float(G), A)); P[2] = uint8(FMath::Lerp(float(P[2]), float(R), A)); P[3] = 255;
 		};
-		for (int32 Ty = 0; Ty < Th; ++Ty)
-		{
-			for (int32 Tx = 0; Tx < Tw; ++Tx)
-			{
-				const wb::Tile& T = Map.tile(Tx, Ty);
-				const uint8* C = GroundRgb[FMath::Min<int32>(T.ground, 15)];
-				// Light from the north-west, as on a printed map.
-				const float Slope = float(Map.corner(Tx, Ty + 1) - Map.corner(Tx + 1, Ty));
-				const float Shade = FMath::Clamp(1.0f + Slope * 0.07f, 0.78f, 1.2f);
-				float R = C[0] * Shade, G = C[1] * Shade, B = C[2] * Shade;
-				if (T.forest_type != 0 && T.ground != uint8(wb::Ground::Water))
-				{
-					const float F = FMath::Clamp(T.forest_density / 255.0f, 0.25f, 1.0f) * 0.7f;
-					R = FMath::Lerp(R, 44.0f * Shade, F); G = FMath::Lerp(G, 64.0f * Shade, F); B = FMath::Lerp(B, 52.0f * Shade, F);
-				}
-				for (int32 y = 0; y < K; ++y) { for (int32 x = 0; x < K; ++x) { Put(Tx * K + x, Ty * K + y, uint8(FMath::Min(R, 255.0f)), uint8(FMath::Min(G, 255.0f)), uint8(FMath::Min(B, 255.0f)), 1.0f); } }
-			}
-		}
-		{
-			// Tiles are squares; the land is not. One soft pass takes the staircase out of every boundary.
-			const TArray<uint8> Src = Px;
-			for (int32 y = 0; y < Ph; ++y)
-			{
-				for (int32 x = 0; x < Pw; ++x)
-				{
-					int32 Sum[3] = { 0, 0, 0 }, N = 0;
-					const int32 Soft = K / 2;      // half a tile: nothing at all on a large map, where a tile is one pixel
-					for (int32 dy = -Soft; dy <= Soft; ++dy)
-					{
-						for (int32 dx = -Soft; dx <= Soft; ++dx)
-						{
-							const int32 Sx = FMath::Clamp(x + dx, 0, Pw - 1), Sy = FMath::Clamp(y + dy, 0, Ph - 1);
-							const uint8* S0 = &Src[(Sy * Pw + Sx) * 4];
-							Sum[0] += S0[0]; Sum[1] += S0[1]; Sum[2] += S0[2]; ++N;
-						}
-					}
-					uint8* Dst = &Px[(y * Pw + x) * 4];
-					Dst[0] = uint8(Sum[0] / N); Dst[1] = uint8(Sum[1] / N); Dst[2] = uint8(Sum[2] / N);
-				}
-			}
-		}
 		for (const FBuilding& B : Village) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 206, 194, 178, 0.9f); } } }
 		for (const FBuilding& B : Others) { const int32 X = int32(B.Pos.X / 8.0 * K), Y = int32(B.Pos.Y / 8.0 * K); for (int32 y = -1; y < 1; ++y) { for (int32 x = -1; x < 1; ++x) { Put(X + x, Y + y, 196, 186, 172, 0.8f); } } }
+		// Industries: their yards, a dark slate block as a printed map draws works.
+		for (const wb::IndustryView& Iv : Ms.industries)
+		{
+			if (Iv.type >= Content.industries.size()) { continue; }
+			const wb::IndustryType& It = Content.industries[Iv.type];
+			for (int32 y = Iv.y * K; y < (Iv.y + It.fp_h) * K; ++y) { for (int32 x = Iv.x * K; x < (Iv.x + It.fp_w) * K; ++x) { Put(x, y, 92, 84, 80, 0.85f); } }
+		}
 		// The railway: every tile with track, joined to its neighbours that have track too.
 		auto HasTrack = [&](int32 X, int32 Y) { if (!Map.has_tile(X, Y)) { return false; } const wb::Tile& T = Map.tile(X, Y); return T.track != 0 || T.bridge != 0 || T.tunnel != 0; };
 		for (int32 Ty = 0; Ty < Th; ++Ty)
@@ -595,10 +647,25 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 namespace
 {
 	/** The simulation's reason as a sentence a player reads. */
+	/** The core's sentence for a plan's first problem, with its numbers ("The ground here is 5 m below the track ..."). */
+	FString ProblemText(const wb::Plan& Plan)
+	{
+		if (Plan.problems.empty()) { return FString(); }
+		if (Plan.problems[0].code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
+		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::WhyProblem(Plan.problems[0]).c_str());
+		Text.ReplaceInline(TEXT("\u00A4"), TEXT("\u00A3"));      // the interface's money is pounds
+		return Text;
+	}
 	FString Sentence(wb::Err Code)
 	{
 		if (Code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
 		if (Code == wb::Err::NotEnoughMoney) { return TEXT("There is not enough money for this."); }
+		// Undo's refusals, as the player reads them on the undo key.
+		if (Code == wb::Err::NothingToUndo) { return TEXT("Nothing to undo."); }
+		if (Code == wb::Err::UndoChanged) { return TEXT("Something was built or changed there since: undo that first."); }
+		if (Code == wb::Err::TrainInTheWay) { return TEXT("A train stands on that track: move it first."); }
+		if (Code == wb::Err::LineCallsHere) { return TEXT("A line still calls at that station: take it off the line first."); }
+		if (Code == wb::Err::NotConnected) { return TEXT("No track leads to a depot from there."); }
 		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::ErrText(Code));
 		return Text.Left(1).ToUpper() + Text.Mid(1) + TEXT(".");
 	}
@@ -607,6 +674,7 @@ namespace
 void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 {
 	FWbUiModel& M = Ui->Model;
+	M.SpeedUnit = Ui->Set.Units == 1 ? TEXT("mph") : TEXT("km/h");
 	const wb::MapSnapshot& Ms = *S.map;
 	const wb::Content* Content = Ms.content.get();
 	if (!M.bFromSimulation)
@@ -628,14 +696,25 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return T;
 		};
 		M.Tools.Add(Tool(TEXT("track"), TEXT("1"), TEXT("Track"), TEXT("Drag to lay track. Banks, cuttings, bridges and tunnels are added where the land needs them."), TEXT("tile"), wb::balance::kPriceStraight));
-		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index)
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend first"), TEXT("The route turns at once, then runs straight to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Bend last"), TEXT("The route runs straight on, then turns to the pointer.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
-		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, bend last"), TEXT("Keeps the starting level and turns last.") });
+		// rail (building): the two shapes a dragged route can take, and the level line (AWbBuild::OnUiTool reads the index;
+		// the core's bend_late is "the slant first")
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Straight first"), TEXT("The route runs straight on, then slants across to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Slant first"), TEXT("The route slants across at once, then runs straight to the pointer.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, straight first"), TEXT("Keeps the starting level: bridges and tunnels instead of gradients.") });
+		M.Tools.Last().Options.Add({ TEXT("track"), TEXT("Level, slant first"), TEXT("Keeps the starting level and slants first.") });
 		M.Tools.Add(Tool(TEXT("station"), TEXT("2"), TEXT("Station"), TEXT("Drag to build platforms. A station serves the houses within 12 tiles."), TEXT("platform tile"), wb::balance::kPricePlatformTile));
 		M.Tools.Add(Tool(TEXT("depot"), TEXT("3"), TEXT("Depot"), TEXT("Click beside the track to build a depot. Trains are bought there."), TEXT("depot"), wb::balance::kPriceDepot));
 		M.Tools.Add(Tool(TEXT("remove"), TEXT("4"), TEXT("Remove"), TEXT("Drag along track to take it up. A fifth of its price comes back."), TEXT(""), 0));
+		// >>> rail (signals): path signals (AWbBuild draws the ghost and submits; the option's index is read by AWbBuild::OnUiTool)
+		M.Tools.Add(Tool(TEXT("signals"), TEXT("5"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60));
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way.") });
+		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways.") });
+		M.Tools.Add(Tool(TEXT("land"), TEXT("6"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150));
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre.") });
+		// <<< rail
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("finances"), TEXT("B"), TEXT("Finances"), TEXT("What came in and what went out, this month and last."), TEXT(""), 0));
@@ -652,10 +731,10 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			if (!bEngine && !bTender && !bCarries) { continue; }
 			FWbVmStock St;
 			St.Type = i; St.Id = Str(Vt.id); St.Name = Str(Vt.name);
-			St.Role = bEngine ? TEXT("engine") : bTender ? TEXT("tender") : Vt.cargo == Content->passengers ? TEXT("coach") : TEXT("van");
+			St.Role = bEngine ? TEXT("engine") : bTender ? TEXT("tender") : Vt.cargo == Content->passengers ? TEXT("coach") : Vt.cargo == Content->mail ? TEXT("van") : TEXT("wagon");
 			St.Price = Vt.price; St.Running = Vt.running_cost;
 			St.LengthMm = Vt.length_mm;
-			St.TopSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * 3.6);
+			St.TopSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs());
 			St.PowerKw = FMath::RoundToInt(double(Vt.power_w) / 1000.0);
 			St.bCanLead = Vt.cab != 0; St.bTender = bTender;
 			St.bNeedsTender = bEngine && Vt.cab == 1;
@@ -742,6 +821,9 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			{
 				const wb::CargoStatus& Cs = Ss.cargo[c];
 				const wb::CargoType& Ct = Content->cargo[c];
+				// Passengers and mail always; goods once a train collects them here, they are taken here, or they moved.
+				const bool bGoods = c != Content->passengers && c != Content->mail;
+				if (bGoods && !Cs.active && !Cs.accepted && Cs.accept_points == 0 && Cs.waiting == 0 && Cs.loaded_last_month + Cs.delivered_last_month == 0) { continue; }
 				FWbVmStationCargo Row;
 				Row.Cargo = Str(Ct.id); Row.Name = Str(Ct.name); Row.Unit = Str(Ct.unit);
 				Row.Waiting = int32(Cs.waiting);
@@ -752,6 +834,35 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			}
 			break;
 		}
+	}
+
+	// ---- industries: last month's output, what stations took, what came in ----
+	for (int32 i = 0; i < M.Industries.Num() && Content; ++i)
+	{
+		FWbVmIndustry& In = M.Industries[i];
+		In.Flows.Reset();
+		int32 k = 0;
+		while (k < int32(Ms.industries.size()) && Ms.industries[k].id != In.SimId) { ++k; }
+		if (k >= int32(Ms.industries.size()) || Ms.industries[k].type >= Content->industries.size()) { continue; }
+		const wb::IndustryType& It = Content->industries[Ms.industries[k].type];
+		const wb::IndustryStatus* Is = k < int32(S.industries.size()) ? &S.industries[k] : nullptr;
+		auto Flow = [&](int32 Cargo) -> FWbVmIndustry::FFlow&
+		{
+			for (FWbVmIndustry::FFlow& F : In.Flows) { if (F.Cargo == Str(Content->cargo[Cargo].id)) { return F; } }
+			FWbVmIndustry::FFlow& F = In.Flows.AddDefaulted_GetRef();
+			F.Cargo = Str(Content->cargo[Cargo].id); F.Name = Str(Content->cargo[Cargo].name); F.Unit = Str(Content->cargo[Cargo].unit);
+			if (Is && Cargo < int32(Is->cargo.size()))
+			{
+				const wb::IndustryStatus::PerCargo& Pc = Is->cargo[Cargo];
+				F.Produced = int32(Pc.produced_last_month); F.Transported = int32(Pc.transported_last_month); F.Received = int32(Pc.received_last_month); F.Stock = int32(Pc.stock);
+			}
+			return F;
+		};
+		auto Valid = [&](int32 Cargo) { return Cargo >= 0 && Cargo < int32(Content->cargo.size()); };
+		for (const wb::CargoAmount& A : It.produce) { if (Valid(A.cargo)) { FWbVmIndustry::FFlow& F = Flow(A.cargo); F.bMakes = true; F.Base = A.amount; } }
+		for (const wb::CargoAmount& A : It.outputs) { if (Valid(A.cargo)) { FWbVmIndustry::FFlow& F = Flow(A.cargo); F.bMakes = true; F.Base = A.amount * It.capacity; } }
+		for (const wb::CargoAmount& A : It.inputs) { if (Valid(A.cargo)) { Flow(A.cargo).bTakes = true; } }
+		for (wb::i16 C : It.accepts) { if (Valid(C)) { Flow(C).bTakes = true; } }
 	}
 
 	// ---- trains ----
@@ -789,17 +900,58 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			Car.Load = k < int32(T.load.size()) ? int32(T.load[k]) : 0;
 			if (Vt.cargo >= 0 && Vt.cargo == Content->passengers) { V.Cap += Vt.capacity; V.Load += Car.Load; }
 			else if (Vt.cargo >= 0 && Vt.cargo == Content->mail) { V.MailCap += Vt.capacity; V.Mail += Car.Load; }
-			if (V.Model.IsEmpty() && Vt.role == wb::VehicleRole::Loco) { V.Model = Car.Name; V.MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * 3.6); }
+			else if (Vt.cargo >= 0 && Vt.cargo < int32(Content->cargo.size()) && Vt.capacity > 0)
+			{
+				// Goods (slice 2): coal, grain, flour, by the tonne.
+				const FString Cid = Str(Content->cargo[Vt.cargo].id);
+				FWbVmCargoOnBoard* Cg = V.Cargo.FindByPredicate([&](const FWbVmCargoOnBoard& X) { return X.Cargo == Cid; });
+				if (!Cg) { Cg = &V.Cargo.AddDefaulted_GetRef(); Cg->Cargo = Cid; Cg->Name = Str(Content->cargo[Vt.cargo].name); Cg->Unit = Str(Content->cargo[Vt.cargo].unit); }
+				Cg->Amount += Car.Load; Cg->Cap += Vt.capacity;
+			}
+			if (V.Model.IsEmpty() && Vt.role == wb::VehicleRole::Loco) { V.Model = Car.Name; V.MaxSpeed = FMath::RoundToInt(double(Vt.max_speed_mm_s) / 1000.0 * SpeedPerMs()); }
 			V.LengthM += Vt.length_mm;
 			V.Consist.Add(Car);
 		}
 		V.LengthM = FMath::RoundToInt(V.LengthM / 1000.0);
 		V.Unit = TEXT("passengers");
-		if (Line) { Line->Seats += V.Cap; Line->OnBoard += V.Load; }
+		if (V.Cap == 0 && V.Cargo.Num() > 0)
+		{
+			// A goods train: its load is its cargo's (the first it carries; the others are listed on its rows).
+			V.Cap = V.Cargo[0].Cap; V.Load = V.Cargo[0].Amount;
+			V.Unit = (V.Cargo[0].Unit == TEXT("tonne") ? FString(TEXT("t ")) : V.Cargo[0].Unit + TEXT(" ")) + V.Cargo[0].Name.ToLower();
+		}
+		if (Line)
+		{
+			if (V.Unit == TEXT("passengers")) { Line->Seats += V.Cap; Line->OnBoard += V.Load; }
+			for (const FWbVmCargoOnBoard& Cg : V.Cargo)
+			{
+				FWbVmCargoOnBoard* Lc = Line->Freight.FindByPredicate([&](const FWbVmCargoOnBoard& X) { return X.Cargo == Cg.Cargo; });
+				if (!Lc) { Lc = &Line->Freight.AddDefaulted_GetRef(); Lc->Cargo = Cg.Cargo; Lc->Name = Cg.Name; Lc->Unit = Cg.Unit; }
+				Lc->Amount += Cg.Amount; Lc->Cap += Cg.Cap;
+			}
+		}
 		V.Income = T.income_month; V.IncomeLast = T.income_last_month; V.IncomeTotal = T.income_total; V.Costs = T.cost_month; V.CostLast = T.cost_last_month;
 		const wb::TrainState State = wb::TrainState(T.state);
 		V.bInDepot = State == wb::TrainState::InDepot;
 		if (T.depot != wb::kNoId) { V.DepotId = FString::Printf(TEXT("d%u"), T.depot); }
+		// Slice 2: sent to a depot, standing there, and what it would fetch.
+		V.Value = T.value;
+		V.Fix = T.fix;
+		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
+		// A train sent to a depot has arrived: said once, with what can be done with it there.
+		if (V.bStopped && !WS->StoppedTrains.Contains(T.id))
+		{
+			WS->StoppedTrains.Add(T.id);
+			if (Ui->bCanSave) { Ui->ShowSnack(TEXT("depot"), 0, V.Name + TEXT(" is in the depot"), FString::Printf(TEXT("Sell it for %s, or send it out again"), *WbFmt::Money(V.Value)), FString(), FString(), 6.0f); }
+		}
+		else if (!V.bStopped) { WS->StoppedTrains.Remove(T.id); }
+		V.DepotTarget.Reset();
+		if (T.depot_target != wb::kNoId)
+		{
+			const FString Dk = FString::Printf(TEXT("d%u"), T.depot_target);
+			const FWbVmDepot* Dp = M.Depot(Dk);
+			V.DepotTarget = Dp && !Dp->Name.IsEmpty() ? Dp->Name : FString(TEXT("the depot"));
+		}
 		// Where it is and how fast: the train the player sees (the railway's), vehicle by vehicle. A train
 		// still in its depot is nowhere on the map.
 		bool bMoving = false;
@@ -821,7 +973,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			{
 				V.LabelAnchor = Pos + Up * 400.0;      // the top of the engine
 				V.MapPos = FVector2f(float(Info.Position.X), float(Info.Position.Y));
-				V.Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * 3.6);
+				V.Speed = FMath::RoundToInt(FMath::Abs(Info.Speed) * SpeedPerMs());
 				bMoving = FMath::Abs(Info.Speed) > 0.15;
 				V.bInWorld = true;
 				V.WorldPos = Pos; V.WorldDir = Fwd;
@@ -830,7 +982,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		if (!V.bInWorld && !V.bInDepot)
 		{
-			V.Speed = FMath::RoundToInt(double(T.speed_q) / 65536.0 * 30.0 / 1000.0 * 3.6);
+			V.Speed = FMath::RoundToInt(double(T.speed_q) / 65536.0 * 30.0 / 1000.0 * SpeedPerMs());
 			bMoving = T.speed_q != 0;
 			double Pos[3], Dir[3];
 			if (!T.path.empty() && FWbUiSimHost::TrainPoint(S, T.id, 6.0, Pos, Dir))
@@ -856,6 +1008,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		case wb::WaitReason::Turning: V.Reason = FString(TEXT("Turning round at ")) + At; break;
 		case wb::WaitReason::NoPower: V.Reason = TEXT("It has no engine"); break;
 		case wb::WaitReason::NoPlatform: V.Reason = TEXT("No platform on its line is free: a second train needs a second platform at each station"); break;
+		case wb::WaitReason::Stopped: V.Reason = TEXT("Stopped: it waits to be sold or given a line"); break;
 		default: break;
 		}
 		if (V.bInDepot)
@@ -869,7 +1022,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			V.State = TEXT("lost"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Cannot find a way to its next stop")) : V.Reason;
 			V.Alert = V.Name + TEXT(": ") + V.StateText.Left(1).ToLower() + V.StateText.Mid(1);
 		}
-		else if (bMoving) { V.State = TEXT("running"); V.StateText = V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
+		else if (bMoving) { V.State = TEXT("running"); V.StateText = !V.DepotTarget.IsEmpty() ? TEXT("Running to ") + V.DepotTarget : V.NextStop.IsEmpty() ? FString(TEXT("Running")) : TEXT("Running to ") + V.NextStop; V.Reason.Reset(); }
 		else if (State == wb::TrainState::Blocked || Reason == wb::WaitReason::TrackOccupied || Reason == wb::WaitReason::NoLine || Reason == wb::WaitReason::NoPower)
 		{
 			V.State = TEXT("waiting"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Waiting")) : V.Reason;
@@ -877,6 +1030,35 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		else if (State == wb::TrainState::Idle || State == wb::TrainState::Limbo) { V.State = TEXT("waiting"); V.StateText = TEXT("Standing without a line"); }
 		else { V.State = TEXT("loading"); V.StateText = V.Reason.IsEmpty() ? FString(TEXT("Standing at ")) + At : V.Reason; }
 		V.Eta = V.NextStop.IsEmpty() ? FString() : TEXT("Next stop ") + V.NextStop;
+		// The Why? panel: the core's own sentence (it names the other train as the interface does), and the one
+		// move that frees a stuck train.
+		{
+			FString Core = UTF8_TO_TCHAR(FWbUiSimHost::WhyTrain(S, T.id).c_str());
+			if (T.blocked_by != wb::kNoId && !Blocker.IsEmpty())
+			{
+				const FString CoreName = UTF8_TO_TCHAR(FWbUiSimHost::TrainName(S, T.blocked_by).c_str());
+				if (!CoreName.IsEmpty()) { Core.ReplaceInline(*CoreName, *Blocker, ESearchCase::CaseSensitive); }
+			}
+			Core.ReplaceInline(TEXT("\u00A4"), TEXT("\u00A3"));
+			V.Why = FWbVmWhy();
+			V.Why.Subject = V.Name;
+			V.Why.Cause = Core;
+			if (V.Reason.IsEmpty() && (Reason == wb::WaitReason::HeadOn || Reason == wb::WaitReason::Deadlocked)) { V.Reason = Core; V.StateText = Core; V.State = TEXT("waiting"); }
+			if (Reason == wb::WaitReason::Deadlocked && V.Alert.IsEmpty()) { V.Alert = V.Name + TEXT(" is stuck with ") + (Blocker.IsEmpty() ? FString(TEXT("another train")) : Blocker); }
+			if (T.fix == 1 || T.fix == 2)
+			{
+				FWbVmFix F;
+				F.Label = T.fix == 1 ? TEXT("Send it back") : TEXT("Recall it to the depot");
+				F.Icon = T.fix == 1 ? TEXT("replace") : TEXT("depot");
+				F.bPrimary = true;
+				F.Act = uint8(T.fix == 1 ? EWbAct::SendBack : EWbAct::Recall);
+				F.ActOn = V.Id;
+				V.Why.Fixes.Add(F);
+			}
+			FWbVmFix OpenIt;
+			OpenIt.Label = TEXT("Open its window"); OpenIt.Icon = TEXT("vehicles"); OpenIt.OpenKind = TEXT("vehicle"); OpenIt.OpenKey = V.Id;
+			V.Why.Fixes.Add(OpenIt);
+		}
 		if (WS->TestAlert == V.Id) { V.Alert = V.Name + TEXT(" cannot find a way to its next stop"); }
 		// How far along: learnt from one departure to the next arrival.
 		FWbUiWorldState::FLap& Lap = WS->Lap(T.id);
@@ -904,7 +1086,14 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		}
 		Vehicles.Add(V);
 	}
-	for (FWbVmLine& L : Lines) { L.Load = L.Seats > 0 ? 100.0f * float(L.OnBoard) / float(L.Seats) : 0.0f; }
+	for (FWbVmLine& L : Lines)
+	{
+		// How full: the seats; a goods line's wagons.
+		int32 Room = L.Seats, Aboard = L.OnBoard;
+		if (Room == 0) { for (const FWbVmCargoOnBoard& F : L.Freight) { Room += F.Cap; Aboard += F.Amount; } }
+		L.Load = Room > 0 ? 100.0f * float(Aboard) / float(Room) : 0.0f;
+		if (L.Seats == 0 && Room > 0) { L.Seats = Room; L.OnBoard = Aboard; }
+	}
 	M.Lines = MoveTemp(Lines);
 	M.Vehicles = MoveTemp(Vehicles);
 	for (FWbVmStation& St : M.Stations)
@@ -995,6 +1184,16 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 			}
 		}
 }
+	// The undo key: whether it can, and if not the simulation's reason (asked twice a second).
+	if (--UndoCheckIn <= 0)
+	{
+		UndoCheckIn = 15;
+		wb::Command Undo = wb::cmd::undo();
+		Undo.company = WS->Company;
+		const wb::Plan Plan = Sim->Plan(Undo);
+		Ui->bCanUndo = Plan.ok();
+		Ui->UndoNote = !Plan.ok() ? ProblemText(Plan) : Plan.cost < 0 ? FString::Printf(TEXT("Takes back the newest thing you built: %s back."), *WbFmt::Money(-Plan.cost)) : FString(TEXT("Takes back the newest thing you built."));
+	}
 }
 
 // ------------------------------------------------------------------------------------------------ what the player asks for
@@ -1002,7 +1201,8 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 
 bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem)
 {
-	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::Continue || Action.Type == EWbAct::Save || Action.Type == EWbAct::Load || Action.Type == EWbAct::Quit || Action.Type == EWbAct::MainMenu)
+	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::Continue || Action.Type == EWbAct::Save || Action.Type == EWbAct::Load || Action.Type == EWbAct::Quit || Action.Type == EWbAct::MainMenu
+		|| Action.Type == EWbAct::DeleteSave || Action.Type == EWbAct::QuickLoad || Action.Type == EWbAct::Preview)
 	{
 		return HandleGameAction(Action, OutProblem);
 	}
@@ -1014,7 +1214,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	{
 		Command.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Command);
-		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
 		Sim->Submit(Command);
 		return true;
 	};
@@ -1024,7 +1224,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		wb::Command Create = wb::cmd::create_line();
 		Create.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Create);
-		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
 		WS->Pending = FWbUiWorldState::FPendingLine();
 		WS->Pending.bOn = true; WS->Pending.Types = Types; WS->Pending.Depot = Depot; WS->Pending.Name = Name; WS->Pending.Since = FPlatformTime::Seconds();
 		for (const FWbVmLine& L : M.Lines) { WS->Pending.Known.Add(L.SimId); }
@@ -1075,6 +1275,41 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	}
 	case EWbAct::LineClearStops: { const FWbVmLine* Line = M.Line(Action.A); return Line && Do(wb::cmd::line_clear_stops(Line->SimId)); }
 	case EWbAct::DeleteLine: { const FWbVmLine* Line = M.Line(Action.A); return Line && Do(wb::cmd::delete_line(Line->SimId)); }
+	case EWbAct::Undo:
+	{
+		wb::Command C = wb::cmd::undo();
+		C.company = WS->Company;
+		const wb::Plan Plan = Sim->Plan(C);
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
+		Sim->Submit(C);
+		Ui->ShowSnack(TEXT("undo"), 0, TEXT("Undone"), Plan.cost < 0 ? WbFmt::Money(-Plan.cost) + TEXT(" back") : FString(), FString(), FString(), 3.0f);
+		UndoCheckIn = 0;
+		return true;
+	}
+	case EWbAct::SendToDepot:
+	{
+		if (!Do(wb::cmd::send_to_depot(IdOf(Action.A)))) { return false; }
+		if (const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A)) { Ui->ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" is on its way to the depot"), TEXT("Sell it there, or give it a line"), FString(), FString(), 4.0f); }
+		return true;
+	}
+	case EWbAct::SendBack:
+	case EWbAct::Recall:
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		if (!Do(Action.Type == EWbAct::SendBack ? wb::cmd::send_back(IdOf(Action.A)) : wb::cmd::recall(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(Action.Type == EWbAct::SendBack ? TEXT("replace") : TEXT("depot"), 0, Action.Type == EWbAct::SendBack ? Name + TEXT(" turns back to let the others through") : Name + TEXT(" is back in the depot"), FString(), FString(), FString(), 4.0f);
+		return true;
+	}
+	case EWbAct::SellTrain:
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		const int64 Fetch = V ? V->Value : 0;
+		if (!Do(wb::cmd::sell_train(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(TEXT("check"), 2, Name + TEXT(" sold"), WbFmt::Money(Fetch, true), FString(), FString(), 4.0f);
+		return true;
+	}
 	case EWbAct::TrainSetLine:
 	{
 		const FWbVmLine* Line = M.Line(Action.B);
@@ -1191,8 +1426,8 @@ void UWbUiSubsystem::UpdateThings()
 		{
 			if (Pl.Type == 3) { continue; }      // the simulation has no industries yet: a windmill is scenery
 			T.Text = Pl.Name;
-			T.Icon = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : TEXT("station");
-			T.OpenKind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : TEXT("station");
+			T.Icon = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : Pl.Type == 5 ? TEXT("industry") : TEXT("station");
+			T.OpenKind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 4 ? TEXT("depot") : Pl.Type == 5 ? TEXT("industry") : TEXT("station");
 			T.OpenKey = Pl.Key;
 			// A town reads from as far as the camera goes; a station only from nearer; a depot when pointed at or open.
 			T.ShowWithin = Pl.Type == 0 ? 0.0f : 1300.0f;
@@ -1206,7 +1441,7 @@ void UWbUiSubsystem::UpdateThings()
 		else
 		{
 			// The showcase: the prototype's sample labels, standing on the real things they name.
-			if (Pl.Type == 4) { continue; }
+			if (Pl.Type == 4 || Pl.Type == 5) { continue; }
 			const TCHAR* Kind = Pl.Type == 0 ? TEXT("town") : Pl.Type == 1 ? TEXT("station") : TEXT("industry");
 			const FWbVmLabel* L = M.Labels.FindByPredicate([&](const FWbVmLabel& X) { return X.Kind == Kind; });
 			if (!L) { continue; }
@@ -1290,6 +1525,7 @@ void UWbUiSubsystem::UpdateWorld()
 			FWbCamPose Pose = AWbCameraPawn::DefaultPose();
 			Pose.Look = WS->MainPlace;
 			Pose.Dist = 760.0;
+			WbUiTakeLoadedView(Pose);      // a saved game opens where the player was looking when it was saved
 			Cam->SetDirected(Pose, true);
 			Cam->ReleaseDirected();
 			Cam->SetTarget(Pose);
@@ -1400,6 +1636,17 @@ void UWbUiSubsystem::CoreCommand(const TArray<FString>& A)
 	if ((What == TEXT("track") || What == TEXT("remove")) && A.Num() >= 6) { Command = Sim->DragTrack(MmX(2), MmY(3), MmX(4), MmY(5), A.Contains(TEXT("late")), What == TEXT("remove")); }
 	else if (What == TEXT("platform") && A.Num() >= 6) { Command = Sim->Platform(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("ns"), FCString::Atoi(*A[5])); }
 	else if (What == TEXT("depot") && A.Num() >= 5) { Command = Sim->Depot(FCString::Atoi(*A[2]), FCString::Atoi(*A[3]), A[4] == TEXT("e") ? 1 : A[4] == TEXT("n") ? 2 : A[4] == TEXT("w") ? 3 : 0); }
+	else if (What == TEXT("industry") && A.Num() >= 5)
+	{
+		// core industry <type id> X Y: an industry with its south-west tile there (a test map's freight)
+		const std::shared_ptr<const wb::Snapshot> Snap = Sim->Snapshot();
+		const wb::Content* Content = Snap && Snap->map ? Snap->map->content.get() : nullptr;
+		int32 Type = -1;
+		for (int32 i = 0; Content && i < int32(Content->industries.size()); ++i) { if (Str(Content->industries[i].id) == A[2]) { Type = i; } }
+		if (Type < 0) { ExpectLog.Add(FString::Printf(TEXT("FAIL  line %d: core industry: no type %s"), ScriptLine, *A[2])); ++ExpectFailed; return; }
+		Command = wb::cmd::place_industry(Type, FCString::Atoi(*A[3]), FCString::Atoi(*A[4]));
+	}
+	else if (What == TEXT("undo")) { Command = wb::cmd::undo(); }
 	else { return; }
 	Command.company = WS->Company;
 	const wb::Plan Plan = Sim->Plan(Command);

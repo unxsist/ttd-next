@@ -6,7 +6,10 @@
 #include "WbRailSim.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
+#include "WbTune.h"
 #include "WbWeather.h"
+
+#include <algorithm>
 
 using namespace WbLife;
 
@@ -129,9 +132,231 @@ void AWbLife::BuildStations()
 	}
 }
 
+// >>> rail (building): stations a player builds
+void AWbLife::OnRailwayChanged()
+{
+	if (!bBegun || bOff || bReview || !Terrain || !Rail || Agents.Num() == 0) { return; }
+	const std::shared_ptr<const wb::Snapshot> Snap = Rail->Snapshot();
+	if (!Snap || !Snap->map) { return; }
+	const wb::Map& Map = Snap->map->map;
+	// The station tiles as a number: the walkable world is only worked out again when platforms came or went.
+	uint64 Seen = 1469598103934665603ull;
+	for (wb::u32 i = 0; i < Map.tile_count(); ++i)
+	{
+		const wb::Tile& T = Map.tile_at(i);
+		if (T.station != 0 && (T.flags & (wb::kTilePlatformA | wb::kTilePlatformB)) != 0) { Seen = (Seen ^ (uint64(i) * 8 + (T.flags & 6))) * 1099511628211ull; }
+	}
+	// The world as it stands knows World.Platforms: when their number and places match the tiles, nothing changed.
+	if (PlatformsSeen == 0)
+	{
+		// The first change of the track since the game began: what was there then is what World.Platforms holds.
+		int32 Tiles = 0;
+		for (const FWbLifePlatform& P : World.Platforms) { Tiles += FMath::RoundToInt32(P.Length / 8.0); }
+		int32 Now = 0;
+		for (wb::u32 i = 0; i < Map.tile_count(); ++i)
+		{
+			const wb::Tile& T = Map.tile_at(i);
+			if (T.station == 0) { continue; }
+			Now += (T.flags & wb::kTilePlatformA) ? 1 : 0;
+			Now += (T.flags & wb::kTilePlatformB) ? 1 : 0;
+		}
+		PlatformsSeen = Now == Tiles ? Seen : ~Seen;   // the same number of platform tiles: take it that nothing changed
+	}
+	if (Seen == PlatformsSeen) { return; }
+	PlatformsSeen = Seen;
+	const double T0 = FPlatformTime::Seconds();
+	// The walkable world again, with the new platforms in it; every station finds its platform in the new list.
+	const TArray<FWbLifePlatform> Old = World.Platforms;
+	World.Build(*Terrain, Rail.Get());
+	for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
+	World.MarkTight();
+	TArray<bool> Taken;
+	Taken.Init(false, World.Platforms.Num());
+	for (FStation& S : Stations)
+	{
+		int32 Now = -1;
+		if (Old.IsValidIndex(S.Platform))
+		{
+			for (int32 P = 0; P < World.Platforms.Num(); ++P)
+			{
+				if (!Taken[P] && World.Platforms[P].Start.Equals(Old[S.Platform].Start, 0.01) && World.Platforms[P].Side.Equals(Old[S.Platform].Side, 0.01)) { Now = P; break; }
+			}
+		}
+		if (Now >= 0) { Taken[Now] = true; S.Platform = Now; continue; }
+		// Its platform was taken up: whoever waited there stands where he is; the station keeps a platform to read
+		// (the first), and nobody is sent to it.
+		for (const int32 I : S.Crowd) { if (Agents.IsValidIndex(I)) { Agents[I].Role = ERole::Stand; } }
+		S.Crowd.Reset(); S.Places.Reset(); S.PlaceOf.Reset();
+		S.Platform = 0;
+	}
+	// New platforms: a station each, and a few travellers who wait.
+	static const TCHAR* Names[] = { TEXT("person_traveller_a"), TEXT("person_traveller_b"), TEXT("person_woman_a"), TEXT("person_man_a"), TEXT("person_woman_b"), TEXT("person_man_b") };
+	TArray<int32> Kinds;
+	TArray<FName> KindNames;
+	for (const TCHAR* Name : Names)
+	{
+		const int32 K = Render.KindOf(Name);
+		if (K >= 0 && Render.Kind(K).bVat && Render.Kind(K).Has(EWbClip::Walk)) { Kinds.Add(K); KindNames.Add(Name); }
+	}
+	const int32 Crowd = FMath::Clamp(FMath::RoundToInt32(FWbTune::Get().F(TEXT("life.new_platform_crowd"), 4.0f)), 0, 24);
+	int32 Added = 0, People = 0;
+	for (int32 P = 0; P < World.Platforms.Num(); ++P)
+	{
+		if (Taken[P] || World.Platforms.Num() == 0) { continue; }
+		const FWbLifePlatform& Pl = World.Platforms[P];
+		FStation S;
+		S.Platform = P;
+		const int32 StationIndex = Stations.Add(S);
+		++Added;
+		for (int32 E = 0; E < Crowd && Kinds.Num() > 0; ++E)
+		{
+			FAgent A;
+			A.Seed = uint32(FMath::RoundToInt32(Pl.Start.X * 7.0 + Pl.Start.Y * 13.0)) * 747796405u + uint32(E) * 2891336453u + uint32(P) * 977u + 11u;
+			A.Rng = A.Seed | 1u;
+			const int32 Pick = int32(Rand01(A.Rng) * Kinds.Num()) % Kinds.Num();
+			A.Kind = Kinds[Pick];
+			A.Placed = KindNames[Pick];
+			A.Scale = float(Range(A.Rng, 0.96, 1.04));
+			A.Role = ERole::Passenger;
+			A.Group = StationIndex;
+			// Along the level part of the platform, back from its edge, facing the track.
+			A.Home = Pl.At(Range(A.Rng, FMath::Min(9.5, Pl.Length * 0.5), FMath::Max(Pl.Length - 9.5, Pl.Length * 0.5)), Range(A.Rng, 2.3, 3.7));
+			A.HomeYaw = YawOf(-Pl.Side);
+			A.Cruise = Range(A.Rng, 1.1, 1.4);
+			A.Slot = Render.Add(A.Kind, A.Seed);
+			A.Now.Pos = A.Home;
+			A.Now.Z = World.SurfaceZ(A.Home.X, A.Home.Y);
+			A.Now.Yaw = A.HomeYaw;
+			const FWbLifeKind& K = Render.Kind(A.Kind);
+			A.Now.Anim.Play(K.Resolve(EWbClip::Idle), 0.0);
+			A.Now.Anim.Frame = Rand01(A.Rng) * K.Clips[A.Now.Anim.Clip].Frames;
+			A.Was = A.Now;
+			A.Stage = Waiting;
+			const int32 Index = Agents.Add(MoveTemp(A));
+			FAgent& Made = Agents[Index];
+			Made.Target = Stations[StationIndex].Places.Add(Made.Home);
+			Stations[StationIndex].PlaceOf.Add(Index);
+			Stations[StationIndex].Crowd.Add(Index);
+			StopAt(Made, Range(Made.Rng, 4.0, 40.0), EWbClip::Idle, true, Made.HomeYaw);
+			++People;
+		}
+		// And two who are on the first train to stop here: somebody gets off (as at the map's own stations).
+		for (int32 E = 0; E < FMath::Min(Crowd, 2) && Stations[StationIndex].Crowd.Num() > 0; ++E)
+		{
+			const FAgent Like = Agents[Stations[StationIndex].Crowd[E % Stations[StationIndex].Crowd.Num()]];
+			FAgent A;
+			A.Kind = Like.Kind;
+			A.Placed = Like.Placed;
+			A.Seed = Like.Seed * 747796405u + uint32(E) * 2891336453u + 11u;
+			A.Rng = A.Seed | 1u;
+			A.Scale = Like.Scale;
+			A.Role = ERole::Passenger;
+			A.Group = StationIndex;
+			A.Home = Like.Home;
+			A.HomeYaw = Like.HomeYaw;
+			A.Cruise = Like.Cruise * Range(A.Rng, 0.94, 1.06);
+			A.Side = Like.Side;
+			A.Slot = Render.Add(A.Kind, A.Seed);
+			A.Now = Like.Now;
+			A.Now.bHidden = true;
+			A.Was = A.Now;
+			A.Stage = Aboard;
+			A.Target = -1;
+			const int32 Index = Agents.Add(MoveTemp(A));
+			Stations[StationIndex].Crowd.Add(Index);
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: life: the railway changed: %d platforms now, %d new with %d people waiting; the walkable world rebuilt in %.0f ms"),
+		World.Platforms.Num(), Added, People, (FPlatformTime::Seconds() - T0) * 1000.0);
+}
+// <<< rail
+
 // What stands at each platform this step, where its doors are, and when it will go.
+// >>> rail (building): a station's crowd follows the passengers the simulation has waiting there: about one figure
+// for four waiting. Short of that, one who is indoors in the village comes out for the train; with nobody indoors,
+// somebody new sets out from a door near the station. The crowd thins again as trains take them away.
+void AWbLife::TopUpCrowds(double Dt)
+{
+	if (!Rail) { return; }
+	const std::shared_ptr<const wb::Snapshot> Snap = Rail->Snapshot();
+	if (!Snap || !Snap->map || !Snap->map->content || Snap->stations.size() != Snap->map->stations.size()) { return; }
+	int32 Pass = -1;
+	for (size_t c = 0; c < Snap->map->content->cargo.size(); ++c) { if (Snap->map->content->cargo[c].id == "passengers") { Pass = int32(c); break; } }
+	if (Pass < 0) { return; }
+	const float PerFigure = FWbTune::Get().F(TEXT("life.waiting_per_figure"), 4.0f);
+	for (int32 Si = 0; Si < Stations.Num(); ++Si)
+	{
+		FStation& S = Stations[Si];
+		S.TopUp -= Dt;
+		if (S.TopUp > 0.0 || !World.Platforms.IsValidIndex(S.Platform)) { continue; }
+		S.TopUp = 2.5;
+		const FWbLifePlatform& Pl = World.Platforms[S.Platform];
+		// Its station: the one whose tiles hold the platform's middle (a tile's station is a slot, not an id).
+		const FVector2D Mid = Pl.At(Pl.Length * 0.5, 0.0);
+		const int32 TX = FMath::FloorToInt32(Mid.X / 8.0), TY = FMath::FloorToInt32(Mid.Y / 8.0);
+		const wb::Map& Map = Snap->map->map;
+		if (TX < 0 || TY < 0 || TX >= Map.width() || TY >= Map.height()) { continue; }
+		const wb::u32 Tile = Map.tile_index(TX, TY);
+		int32 Waiting = -1;
+		for (size_t k = 0; k < Snap->map->stations.size(); ++k)
+		{
+			const std::vector<wb::u32>& Tiles = Snap->map->stations[k].tiles;
+			if (!std::binary_search(Tiles.begin(), Tiles.end(), Tile)) { continue; }
+			if (Pass < int32(Snap->stations[k].cargo.size())) { Waiting = int32(Snap->stations[k].cargo[size_t(Pass)].waiting); }
+			break;
+		}
+		if (Waiting < 0) { continue; }
+		const int32 Target = FMath::Clamp(FMath::RoundToInt32(float(Waiting) / FMath::Max(PerFigure, 1.0f)), 2, 18);
+		int32 There = 0, Home = -1;
+		for (const int32 I : S.Crowd)
+		{
+			if (!Agents.IsValidIndex(I) || Agents[I].Role != ERole::Passenger) { continue; }
+			const FAgent& A = Agents[I];
+			if (A.Stage == Waiting || A.Stage == Pacing || A.Stage == ToPlatform || A.Stage == OutOfDoor || A.Stage == BackToPlace) { ++There; }
+			else if (A.Stage == Indoors && (Home < 0 || A.Timer < Agents[Home].Timer)) { Home = I; }
+		}
+		if (There >= Target) { continue; }
+		if (Home >= 0) { FAgent& A = Agents[Home]; A.Timer = FMath::Min(A.Timer, Range(A.Rng, 0.5, 4.0)); continue; }
+		if (S.Crowd.Num() >= 40 || S.Crowd.Num() == 0) { continue; }
+		// Somebody new, like one of those who wait here, from a door near the station.
+		const FAgent Like = Agents[S.Crowd[(S.Crowd.Num() * 7 + Si) % S.Crowd.Num()]];
+		FAgent A;
+		A.Seed = Like.Seed * 2891336453u + uint32(S.Crowd.Num()) * 747796405u + 101u;
+		A.Rng = A.Seed | 1u;
+		A.Kind = Like.Kind;
+		A.Placed = Like.Placed;
+		A.Scale = float(Range(A.Rng, 0.96, 1.04));
+		A.Role = ERole::Passenger;
+		A.Group = Si;
+		A.Home = Pl.At(Range(A.Rng, FMath::Min(9.5, Pl.Length * 0.5), FMath::Max(Pl.Length - 9.5, Pl.Length * 0.5)), Range(A.Rng, 2.3, 3.7));
+		A.HomeYaw = YawOf(-Pl.Side);
+		A.Cruise = Range(A.Rng, 1.1, 1.4);
+		A.Now.Pos = Pl.At(Pl.Length * 0.5, 3.0);
+		const int32 Door = PickDoor(A, false);
+		if (Door < 0) { continue; }
+		A.Door = Door;
+		A.Slot = Render.Add(A.Kind, A.Seed);
+		A.Now.Pos = World.Doors[Door].In;
+		A.Now.Z = World.SurfaceZ(A.Now.Pos.X, A.Now.Pos.Y);
+		A.Now.Yaw = World.Doors[Door].YawOut;
+		A.Now.bHidden = true;
+		const FWbLifeKind& K = Render.Kind(A.Kind);
+		A.Now.Anim.Play(K.Resolve(EWbClip::Idle), 0.0);
+		A.Was = A.Now;
+		A.Stage = Indoors;
+		A.Timer = Range(A.Rng, 0.5, 4.0);
+		A.Target = -1;
+		const int32 Index = Agents.Add(MoveTemp(A));
+		S.Places.Add(Agents[Index].Home);
+		S.PlaceOf.Add(-1);
+		S.Crowd.Add(Index);
+	}
+}
+// <<< rail
+
 void AWbLife::StepStations(double Dt)
 {
+	TopUpCrowds(Dt);   // rail (building)
 	for (FStation& S : Stations)
 	{
 		const FWbLifePlatform& Pl = World.Platforms[S.Platform];

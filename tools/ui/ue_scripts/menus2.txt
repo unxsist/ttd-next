@@ -1,0 +1,167 @@
+# The menus, the restart: the settings menus1.txt changed are kept; a new game with a name of its own, a save
+# by name from the pause menu, a quick save, quit to the main menu, Continue, and load the named save.
+#   tools/ui/ue_run.sh menus2 tools/ui/ue_scripts/menus2.txt -wbplainstart -wbkeepsettings
+capture off
+mode real
+startscreen on
+wait 120
+expect screen main
+expect setting shadows 2
+expect setting cover 1
+expect setting labels 1
+expect setting units 1
+expect setting autosaveMonths 1
+expect setting invertZoom on
+expect binding win.lines K
+expect setting light off
+# kept; now off for the rest of the run, so that only the saves this script makes are counted
+setting autosaveMonths 0
+# ---- new game ----
+xmouse ui:New_game
+xclick
+wait 90
+expect screen newgame
+jshot m10_newgame_marlvale
+xmouse ui:card_county
+xclick
+wait 10
+waitfor preview
+wait 20
+expect county any
+jshot m11_newgame_county
+xmouse ui:roll
+xclick
+wait 10
+waitfor preview
+wait 20
+jshot m12_newgame_rolled
+xmouse ui:Sandbox
+xclick
+wait 10
+jshot m13_newgame_sandbox
+xmouse ui:Cozy
+xclick
+xmouse ui:card_marlvale
+xclick
+wait 10
+xmouse ui:company_name
+xclick
+wait 4
+xkey K shift
+xkey E
+xkey S
+xkey T
+xkey R
+xkey E
+xkey L
+xkey SpaceBar
+xkey L shift
+xkey I
+xkey N
+xkey E
+xkey S
+xkey Enter
+wait 10
+jshot m14_newgame_named
+xkey Enter
+wait 30
+# ---- the new world ----
+wait 100
+expect startscreen off
+expect company Kestrel_Lines
+expect accounts on
+expect money 300000
+expect speed 1
+jshot m15_in_game
+xkey L
+wait 10
+expect closed lines
+xkey K
+wait 10
+expect open lines
+xkey Escape
+wait 10
+# ---- a named save, from the pause menu ----
+xkey Escape
+wait 30
+expect screen pause
+expect speed 0
+jshot m16_pause
+xmouse ui:Save_game
+xclick
+wait 30
+expect screen save
+jshot m17_save
+xmouse ui:save_name
+xclick
+wait 4
+xkey F shift
+xkey I
+xkey R
+xkey S
+xkey T
+xkey SpaceBar
+xkey D
+xkey A
+xkey Y
+xkey Enter
+wait 30
+expect screen pause
+expect saves 1
+expect save 0 First_day thumb
+xkey Escape
+wait 10
+expect screen none
+expect speed 1
+# ---- quick save ----
+wait 120
+xkey F5
+wait 30
+expect saves 2
+expect save 0 Quick_save thumb
+jshot m18_quick_saved
+# ---- quit to the main menu (an autosave first) ----
+xkey Escape
+wait 20
+xmouse ui:Main_menu
+xclick
+wait 30
+wait 100
+expect screen main
+expect saves 3
+expect save 0 Autosave thumb
+jshot m19_main_with_saves
+# ---- Continue: the newest ----
+xkey Enter
+wait 30
+wait 100
+expect startscreen off
+expect company Kestrel_Lines
+jshot m20_continued
+# ---- back to the menu, and load the named save ----
+xkey Escape
+wait 20
+xmouse ui:Main_menu
+xclick
+wait 30
+wait 100
+expect screen main
+xmouse ui:Load_game
+xclick
+wait 30
+expect screen saves
+expect saves 4
+xkey Down
+xkey Down
+xkey Down
+wait 10
+expect pick First_day
+jshot m21_load
+xkey Enter
+wait 30
+wait 100
+expect startscreen off
+expect company Kestrel_Lines
+jshot m22_loaded_first_day
+settings reset
+quit

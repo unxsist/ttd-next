@@ -423,6 +423,32 @@ built in Slate to its boxes (`WbUiScreens.cpp`, the game side `WbUiMenus.cpp`).
 - **Credits**: who made it and with what, the AI-made content as Steam asks it to be disclosed, OpenTTD and
   the games before it thanked, trademarks.
 
+### 4.7 The decades
+
+One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/core/api.md 17).
+
+- **New game** adds two things and a map. *When it begins*: the eras' first years as a quiet row (1850, 1905,
+  1920, 1955, 1995, 2030) and a field for any other year, with the era's name and one sentence on what it
+  gives ("Diesels take over from steam; concrete estates, motorways, sodium light. High-speed track from
+  1964."). *How fast the years go*: Long, Normal, Saga, with how long a year and a decade take to play at
+  normal speed; the money's months keep their length on every pace. The **decades county** (Marlvale, 4 km)
+  is the first card, with a "4 km" chip. A start in another year than the map's makes the county as it
+  stands then, on Start, behind the curtain ("Making the county: Marlvale as it stands in 1955").
+- **The top bar** says the era beside the date, in the third text colour: no badge, no colour of its own.
+- **Buying**: the depot's roster is what is on sale this year, two lines a row (name and what it does; its
+  years on sale, the track it needs, what it costs a year to run), a "last years" badge for what is about
+  to go, then the next three to come ("Heron, from 1966 · needs wires") and one line for what is no longer
+  sold. A design with something no longer sold says so in the train's summary. A new engine on sale is one
+  toast ("Now on sale: Hobby (110 km/h)"), never a window.
+- **Ageing**: a train's window has a fifth row, its age of its design life and its reliability; past its
+  life the age turns amber with the extra running cost ("38 of 30 yrs, +24% to run"). A line's list shows
+  each train's age the same way. When a newer engine is on sale that runs on the track its line has, one
+  row offers "Replace with <engine>": it puts the line's train with the new engine together in the depot.
+- **Track**: the Upgrade tool (7: wires, high speed, take back) and the Guideway tool (8) drag along track
+  like the track tool; the strip above the bar names what is in hand, then while dragging the tiles, the
+  price (or what comes back), the big curve the drag makes ("curve 620 m, 220 km/h") and, when the plan
+  cannot be built, "Why not?" with the world's own sentence.
+
 ## 5. Input
 
 - **A hotkey for every tool and window**, shown in its tooltip and in the corner of build-bar buttons. Build

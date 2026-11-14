@@ -887,6 +887,8 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
 		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		// waitfor year N: until the calendar reaches that year (at most 40000 frames)
+		if (Arg == TEXT("year") && A.Num() > 2 && Ui->Model.Clock.Year < FCString::Atoi(*A[2]) && ++WaitForFrames < 40000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor stopped: until a train sent to a depot stands in it (at most 6000 frames)
 		if (Arg == TEXT("stopped") && !Ui->Model.Vehicles.ContainsByPredicate([](const FWbVmVehicle& V) { return V.bStopped; }) && ++WaitForFrames < 6000) { --ScriptAt; ScriptWait = 1; return true; }
 		WaitForFrames = 0;
@@ -1252,6 +1254,10 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		bOk = Sv && Sv->Name == V2.Replace(TEXT("_"), TEXT(" ")) && (A.Num() < 5 || A[4] != TEXT("thumb") || Sv->Thumb.IsValid());
 	}
 	else if (What == TEXT("stopped")) { int32 N = 0; for (const FWbVmVehicle& V : Ui->Model.Vehicles) { N += V.bStopped ? 1 : 0; } Found = FString::FromInt(N); bOk = Found == V1; }      // expect stopped N: trains standing in the depot they were sent to
+	else if (What == TEXT("year")) { Found = FString::FromInt(Ui->Model.Clock.Year); bOk = V1.StartsWith(TEXT(">")) ? Ui->Model.Clock.Year >= FCString::Atoi(*V1.Mid(1)) : Found == V1; }
+	else if (What == TEXT("era")) { Found = Ui->Model.Clock.EraName.IsEmpty() ? FString(TEXT("none")) : Ui->Model.Clock.EraName; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
+	else if (What == TEXT("replace")) { const FWbVmVehicle* V = Ui->Model.Vehicles.Num() > 0 ? &Ui->Model.Vehicles[0] : nullptr; Found = V ? (V->ReplaceWith.IsEmpty() ? FString(TEXT("none")) : V->ReplaceWith) : FString(TEXT("no train")); bOk = V1 == TEXT("any") ? (V && !V->ReplaceWith.IsEmpty()) : Found == V1.Replace(TEXT("_"), TEXT(" ")); }
+	else if (What == TEXT("age")) { const FWbVmVehicle* V = Ui->Model.Vehicles.Num() > 0 ? &Ui->Model.Vehicles[0] : nullptr; Found = V ? FString::Printf(TEXT("%d of %d"), V->AgeYears, V->LifeYears) : FString(TEXT("no train")); bOk = V && V->AgeYears >= FCString::Atoi(*V1); }
 	else if (What == TEXT("pick")) { Found = Ui->Saves.IsValidIndex(Ui->SavePick) ? Ui->Saves[Ui->SavePick].Name : FString(TEXT("none")); bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }      // expect pick <save name>: the row chosen on the saved games screen
 	else if (What == TEXT("company")) { Found = Ui->Model.Company.Name; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
 	else if (What == TEXT("county")) { Found = Ui->NgCountyName.IsEmpty() ? FString(TEXT("none")) : Ui->NgCountyName; bOk = V1 == TEXT("any") ? !Ui->NgCountyName.IsEmpty() : Found == V1; }

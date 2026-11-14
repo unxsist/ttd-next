@@ -123,6 +123,19 @@ public:
 	 * land which tiles to redo (AWbTerrain::OnTilesChanged), and the whole map need not be copied and compared.
 	 */
 	bool LandMatches(const FWbMapData& Drawn);
+	/**
+	 * rail (chunks): after ConsumeMapChange, the map's chunks (32 x 32 tiles, docs/core/api.md 12.1) that differ from
+	 * the map of the previous call, as tile rectangles [Min, Max) clipped to the map. A chunk the simulation copied but
+	 * left as it was is listed too: compare before redoing.
+	 */
+	const TArray<FIntRect>& GetChangedChunks() const { return ChangedChunks; }
+	/** rail (chunks): the simulation's land in a tile rectangle [Min, Max) into Into: the corners round it and its tiles, as MakeMapData. */
+	void CopyLand(FWbMapData& Into, const FIntRect& Tiles) const;
+	/**
+	 * rail (chunks): the objects built and removed between the map of the previous call to ConsumeMapChange and this
+	 * one (a diff by id; the objects are not chunked yet). Removed ones are given as they were (their SimId and place).
+	 */
+	void DiffObjects(TArray<FWbMapObject>& OutAdded, TArray<FWbMapObject>& OutRemoved) const;
 
 	// ---- The railway (game thread, before Start) ----
 	/**
@@ -176,4 +189,5 @@ private:
 	double LastAlpha = 0.0;
 	bool bHold = false;
 	bool bFromSave = false;
+	TArray<FIntRect> ChangedChunks;   // rail (chunks)
 };

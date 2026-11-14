@@ -116,6 +116,26 @@ ghost and hands it in on release. The world then redraws only what changed.
 | Scripts | `-railscript=<file>`: core commands at moments of game time (`$line`, `$station0`, `$depot0`, `$train0`, `veh:<id>`; `undo -1` takes back the newest). The interface's script language gained `at <seconds>`, `xmouse map:<x>,<y>` and `xdrag map:<a> map:<b> <frames>`; `tools/rail/first_haul.sh` records the slice played with them |
 | Measuring | `tools/rail/synth_county.py` makes a 256 x 256 test map out of Hollowbrook; every change of the track logs what it cost by part (`rail: track changed: ...`) |
 
+## The decades (roads, traffic, renewal, track kinds)
+
+Presentation of the plan, "After M2": the world changes with the year. Everything here is derived from the
+simulation's state and the year; nothing is game state.
+
+| | |
+|---|---|
+| Road net | `FWbRoadNet` (`WbRoads.h`): the simulation's road tiles (`Tile::road`, `docs/core/api.md` 17.4: edges, class, surface; a straight road with straight track across is a level crossing). A map without roads has its lanes and cobbled streets read from the ground's kinds instead. The ways through a tile keep left on the kit's lane centres |
+| Road kit | `FWbRoadKit`: one module per road tile (`road_<surface>_<kind>`: straight, curve, t, x, end, turned in quarter turns; `docs/art/asset-contract.md`, "Roads"), tilted onto the ground; the era's lamps on the furniture spots of every other street tile. Laid again when the year crosses 1925, 1950, 1955 or 2000, and when the towns build or pave streets (only the chunks whose modules changed are written). A module not imported yet is left out (the ground's lane shows) |
+| Traffic | `FWbTraffic` (`WbTraffic.h`): each town's cars, vans, lorries and buses of the year (the four eras' art, painted from the era's palette), moving and parked. As many moving as the core's busy-ness of its roads gives (`wb::present::road_traffic`, `docs/core/api.md` 17.7: vehicles an hour, the motor share of them, `traffic.dwell_s` seconds a tile), most on the busiest roads; parked ones per head. Fixed steps on the game clock; following, waiting at junctions and at level crossings while a train is near. When the towns change their streets the network is redone and the vehicles stay where they are. `-notraffic`, `traffic.on 0`, `traffic.scale` |
+| Trying a year | tune `decade.year = 1965` shows traffic, road kit and lamps of that year in any game |
+| Foundations | `AWbObjects::Build`: a building on land out of level stands at its highest corner; wall segments hung from the floor go along its sides where the land falls away, steps at its door (contract, "Foundations"). Only once `prop_foundation_*` is imported |
+| Renewal | `FWbRenewal` (`WbRenewal.h`): the simulation's building sites (`MapSnapshot::sites`, `docs/core/api.md` 17.5) drawn with the renewal-site kit by stage and progress: fenced (scaffold), coming down (machine, rubble), cleared, footings, the frame rising with a crane, the building in scaffolding; the 1900 or 1960 kit by the era. The old building goes and the new one appears with the objects (below). `-renewalscript=<file>` adds test sites (`renewal.stage_s` a stage) |
+| Era art over stand-ins | The registries still lend the era buildings (`content/objects.wbreg`) and trains (`content/vehicles.wbveh`) an older body through their `asset` lines; the game draws a type's own id as soon as its art is imported (`FWbMapObject::TypeId`, `FWbTrainRender::AssetOfVehicle`) |
+| Pantographs | A sidecar part of kind `pantograph` (lower arm; children the upper arm and the head): the stated two-link motion from the hinge to a level head, the rear one raised to the contact wire (`rail.contact_wire_m`, 5.5), the others folded; `flip` turns it half round |
+| Plants on buildings | A building sidecar's `shrub_NN` and `tree_NN` anchors (terraces, planters, a court) get a flora bush at planter size or a small tree, seeded per building, with the season (`objects.anchor_plants 0`: none) |
+| Building sites | Houses (under 12 m) rise in scaffolding without frame or crane; larger buildings get the frame and the crane. The kit is loaded ahead with the world |
+| A changing map | The simulation's map comes in chunks of 32 x 32 tiles shared between snapshots (`docs/core/api.md` 12.1). The bridge keeps the core terrain up with `Terrain::update`, lists the chunks that changed (`FWbSimBridge::GetChangedChunks`, `CopyLand`) and the objects built and taken down (`DiffObjects`, by id). The land redoes only those chunks (`AWbTerrain::OnLandChunks`: a town's house the ground round it; the land tool the land it moved), the objects add the new buildings and hide what went (`AWbObjects::ApplyChanges`) |
+| Track kinds | Overhead wires along wired and high-speed track (`FWbWires`, stand-ins until the overhead line kit); a guideway's tiles laid with the 2050 kit's beams and pylons (`FWbRailTrack`, variant guideway). The track tool's fifth option lays a guideway; Upgrade (7, U without the interface) wires, relays for high speed or takes back a dragged stretch (`tool::rail_along`) |
+
 ## Notes that save time
 
 - **Coordinates.** Map and Blender space are the same (metres, x east, y north, z up). Unreal is

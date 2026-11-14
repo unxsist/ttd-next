@@ -37,6 +37,9 @@
 //             tiles facing the way of the drag. With "both ways", two-way pairs. The label says how long a
 //             train may be to wait there.
 //
+//   Upgrade   the same drag along track: the stretch is wired for electric trains, relaid for high speed (wired too), or
+//             taken back to plain track; old track keeps working meanwhile. The price is the difference.
+//
 //   Land      click a corner of the land to raise it (or lower it) a metre, or the four corners of a tile;
 //             hold the button and draw over the land to do the same to every corner the pointer passes. The
 //             neighbours follow as far as the slopes need; track keeps its level, its banks and cuttings grow.
@@ -60,7 +63,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
 UENUM()
-enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land };
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land, Upgrade };
 
 /** One problem of the plan in hand, in words, where it is. */
 struct FWbBuildProblem
@@ -89,13 +92,17 @@ struct FWbBuildState
 	// Options of the tool in hand.
 	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
 	bool bStayLevel = false;     // track: keep the starting level
+	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
 	int32 PlatformTiles = 5;     // platform: length of a click without a drag
 	bool bSignalBoth = false;    // signal: two-way pairs
 	int32 LandDelta = 1;         // land: +1 raise, -1 lower
 	int32 LandSize = 0;          // land: 0 a corner, 1 the four corners of a tile
+	uint8 UpgradeKind = 1;       // upgrade (the decades): wb::RailKind the dragged track becomes (1 wires, 2 high speed, 0 plain again)
 	int32 SignalSpacing = 8;     // signal: a dragged row puts one every so many tiles
 	double StandingRoomM = 0.0;  // signal: how long a train may be to wait at the signal in hand (0: not known)
 	bool bRouteCutShort = false; // track: the route ends before the pointer's node (it cannot be reached exactly)
+	int32 CurveM = 0, CurveKmh = 0;   // rail (the decades): the tightest big curve of the plan (8.1): its radius and the speed it allows (0: none)
+	int64 ReadoutCost = 0;       // rail (the decades): the price the interface shows: the plan's, or for a refused kind change what it would cost (0: the tool's own price)
 };
 
 enum class EWbPickKind : uint8 { None, Track, Platform, Depot, Train };

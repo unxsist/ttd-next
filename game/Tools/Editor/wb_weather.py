@@ -153,7 +153,8 @@ def soot_sources(anchors):
 
 def chains(asset_id, category):
     """Pieces that are laid end to end weather as one thing: their overlays are laid out in world space."""
-    return (category == "track" or asset_id.startswith(("track_", "platform_", "viaduct_", "bridge_", "retaining_wall", "tunnel_"))
+    # rail (the decades): road modules chain tile to tile like track (docs/art/asset-contract.md, "Roads").
+    return (category in ("track", "road") or asset_id.startswith(("track_", "road_", "platform_", "viaduct_", "bridge_", "retaining_wall", "tunnel_"))
             or "fence" in asset_id or "_wall_" in asset_id)
 
 
@@ -169,7 +170,7 @@ def asset_parameters(asset_id, category, sidecar, part_of=None):
         kind, height, radius = part_of
         ground = -height                       # parts hang below their parent: measure from the rail top (proof.py)
         spin = -1.0                            # a moving part (rods, crossheads, bogies): marked, not spinning
-        if kind in ("wheelset", "rotor"):
+        if kind in ("wheelset", "rotor", "wheel"):   # rail (the decades): a road vehicle's wheel spins too
             spin = max(float(radius or 0.0), 0.01)
     elif zmin < -1.0:
         ground = zmin + 0.12                   # a viaduct arch hangs 17 m below its deck: measure from its lowest point
@@ -199,7 +200,10 @@ def suggested_age(asset_id, category):
     ages = recipe().get("instance_age", {})
     table = (("loco_express", "loco_express"), ("loco_", "loco_goods"), ("tender_", "loco_express"), ("coach_", "coach"), ("wagon_", "wagon"),
              ("track_", "track_main"), ("station_", "station"), ("platform_", "station"), ("viaduct_", "viaduct"), ("church", "church"),
-             ("farm", "farm"), ("barn", "farm"), ("house_", "house"), ("prop_", "prop"))
+             ("farm", "farm"), ("barn", "farm"), ("house_", "house"), ("prop_", "prop"),
+             # rail (the decades): road modules wear like the main line; road vehicles like coaches and wagons
+             ("road_", "track_main"), ("car_", "coach"), ("bus_", "coach"), ("tram_", "coach"), ("pod_", "coach"),
+             ("van_", "wagon"), ("lorry_", "wagon"))
     for prefix, key in table:
         if asset_id.startswith(prefix) and key in ages:
             return ages[key]

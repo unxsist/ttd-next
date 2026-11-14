@@ -41,7 +41,9 @@ namespace
 			Def.Mesh = FName(*P->GetStringField(TEXT("mesh")));
 			const FString Kind = P->GetStringField(TEXT("kind"));
 			Def.Kind = Kind == TEXT("wheelset") ? EWbRailPart::Wheelset : Kind == TEXT("coupling_rod") ? EWbRailPart::CouplingRod : Kind == TEXT("crosshead") ? EWbRailPart::Crosshead
-				: Kind == TEXT("connecting_rod") ? EWbRailPart::ConnectingRod : Kind == TEXT("bogie") ? EWbRailPart::Bogie : Kind == TEXT("rotor") ? EWbRailPart::Rotor : EWbRailPart::Other;
+				: Kind == TEXT("connecting_rod") ? EWbRailPart::ConnectingRod : Kind == TEXT("bogie") ? EWbRailPart::Bogie : Kind == TEXT("rotor") ? EWbRailPart::Rotor
+				: Kind == TEXT("pantograph") ? EWbRailPart::Pantograph : Kind == TEXT("pantograph_upper") ? EWbRailPart::PantographUpper : Kind == TEXT("pantograph_head") ? EWbRailPart::PantographHead
+				: EWbRailPart::Other;
 			Def.At = ReadVecField(P, TEXT("at"));
 			double Number = 0.0;
 			if (P->TryGetNumberField(TEXT("radius"), Number)) { Def.Radius = Number; }
@@ -51,6 +53,15 @@ namespace
 			if (Def.Kind == EWbRailPart::ConnectingRod && P->TryGetNumberField(TEXT("length"), Number)) { Def.RodLength = Number; }
 			Def.Axis = ReadVecField(P, TEXT("axis"), FVector(0, 0, 1));
 			if (P->TryGetNumberField(TEXT("rest_deg"), Number)) { Def.RestDeg = Number; }
+			if (Def.Kind == EWbRailPart::Pantograph)
+			{
+				if (P->TryGetNumberField(TEXT("l1"), Number)) { Def.PantoL1 = Number; }
+				if (P->TryGetNumberField(TEXT("l2"), Number)) { Def.PantoL2 = Number; }
+				if (P->TryGetNumberField(TEXT("head_dy"), Number)) { Def.PantoHeadDy = Number; }
+				if (P->TryGetNumberField(TEXT("head_top_dz"), Number)) { Def.PantoHeadTopDz = Number; }
+				if (P->TryGetNumberField(TEXT("rest_h"), Number)) { Def.PantoRestH = Number; }
+				P->TryGetBoolField(TEXT("flip"), Def.bPantoFlip);
+			}
 			Def.ActiveDeg = Def.RestDeg;
 			if (P->TryGetNumberField(TEXT("clear_deg"), Number) || P->TryGetNumberField(TEXT("thrown_deg"), Number)) { Def.ActiveDeg = Number; }
 			ReadParts(P, Def.Children);
@@ -118,6 +129,11 @@ UStaticMesh* WbRail::FindMesh(FName Id)
 	if (const TWeakObjectPtr<UStaticMesh>* Found = Cache.Find(Id); Found && Found->IsValid()) { return Found->Get(); }
 	if (Missing.Contains(Id)) { return nullptr; }
 	const FString Name = Id.ToString();
+	// rail (the decades): a plain box (1 m each way) for stand-ins drawn through the chunks until their art exists.
+	if (Name == TEXT("stand_in_box"))
+	{
+		if (UStaticMesh* Box = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"))) { Cache.Add(Id, Box); return Box; }
+	}
 	// The game's own import (Tools/Editor/import_assets.py), through its manifest: the asset masters, which
 	// weather (docs/art/weathering.md) and, for track parts, bend (M_AssetBend).
 	if (FWbAssets::Get().Find(Id))

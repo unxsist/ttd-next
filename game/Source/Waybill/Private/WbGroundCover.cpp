@@ -140,6 +140,13 @@ void AWbGroundCover::Build(AWbTerrain* InTerrain)
 	{
 		for (int32 I = 0; I < NX; ++I) { Chunks[J * NX + I].Origin = FVector2D(I * ChunkSize, J * ChunkSize); }
 	}
+	// rail (the decades): a large map grows its cover round the camera's view only (Tick), from the first frame.
+	bStream = Chunks.Num() > FMath::RoundToInt32(T.F(TEXT("cover.stream_from"), 1600.0f));
+	if (bStream)
+	{
+		UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks: grown round the camera's view as it goes"), Chunks.Num());
+		return;
+	}
 	TArray<FGrown> Grown;
 	Grown.SetNum(Chunks.Num());
 	ParallelFor(Chunks.Num(), [&](int32 C) { Grow(Chunks[C], Grown[C]); });
@@ -204,6 +211,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const float Wear = G.Wear[K], Building = G.Building[K], Track = G.Track[K], Barrier = G.Barrier[K], Wet = G.Wet[K], Tree = G.Tree[K];
 			if (Building < 0.25f || Track < 1.95f || Wear > 0.5f) { continue; }
 			uint8 Kind = M.Ground[M.TileIndex(TX, TY)];
+			Kind = Land.YardGround(TX, TY, Kind);   // rail (the decades): the town's yards (WbLand.h)
 			float SD = 16.0f, WZ = 0.0f;
 			Land.ShoreSeen(X, Y, SD, WZ);   // rail (site fit): a bank inside a water tile is bank, and grows (WbLand.h)
 			if (SD < -1.3f) { continue; }
@@ -244,7 +252,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 
 			// The margin: along a boundary, a hedge, a wall, a building, a lane's shoulder, the railway's bank.
 			const float VergeW = 0.7f + 1.9f * CoverNoise2(FX / 6.1f + 13.0f, FY / 6.1f + 13.0f) + 0.9f * (N2 - 0.5f);
-			float Verge = FMath::Max3(1.0f - CoverSmooth(VergeW * 0.55f, VergeW, Edge), 1.0f - CoverSmooth(0.7f, 1.7f + N5 * 0.9f, Barrier), (1.0f - CoverSmooth(0.7f, 1.4f + N5 * 0.9f, Building)) * 0.8f);
+			// rail (the decades): a town's yard has no fields in it, so no field margins (the parcels' edges) across its lawn.
+			const bool bInYard = Land.YardAt(TX, TY) != 0;
+			float Verge = FMath::Max3(bInYard ? 0.0f : 1.0f - CoverSmooth(VergeW * 0.55f, VergeW, Edge), 1.0f - CoverSmooth(0.7f, 1.7f + N5 * 0.9f, Barrier), (1.0f - CoverSmooth(0.7f, 1.4f + N5 * 0.9f, Building)) * 0.8f);
 			if (bLane) { Verge = FMath::Max(Verge, CoverSmooth(1.5f * LaneW, 2.2f * LaneW, Road) * 0.8f); }
 			if (Track < 6.2f && Track > 3.4f) { Verge = FMath::Max(Verge, 0.8f); }
 			if (Barrier < 0.35f) { Verge = 0.0f; }         // right under the hedge nothing grows
@@ -348,7 +358,7 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			}
 			else if (Pick < Tall + Short)
 			{
-				Look = (bLane || bStreet) ? 5.0f : (bPasture ? 2.0f : (bMeadow ? 3.0f : (bLushHere ? 1.0f : 0.0f)));
+				Look = (bStreet && Land.NearBuilding(TX, TY)) ? 1.0f : (bLane || bStreet) ? 5.0f : (bPasture ? 2.0f : (bMeadow ? 3.0f : (bLushHere ? 1.0f : 0.0f)));   // rail (the decades): a town street's verge is mown
 				Add(ShortGrass, X, Y, (bPasture ? 0.8f : 0.7f) + 0.6f * R5, (bPasture ? 0.9f : 0.7f) + 0.6f * R6, Base, 0.45f + 0.55f * R7, bMeadow ? 1.0f : 0.0f, Seed);
 			}
 			else if (Pick < Tall + Short + Herb)
@@ -414,6 +424,22 @@ void AWbGroundCover::Plant(FChunk& Chunk, FGrown& Grown)
 		Chunk.Instances += Count;
 	}
 	TotalInstances += Chunk.Instances;
+	Chunk.bGrown = true;   // rail (the decades)
+}
+
+void AWbGroundCover::Release(FChunk& Chunk)
+{
+	// rail (the decades): a chunk far out of view lets its plants go (they grow again when the view comes back).
+	for (int32 P = 0; P < PlantCount; ++P)
+	{
+		if (!Chunk.Components[P]) { continue; }
+		AllComponents.Remove(Chunk.Components[P]);
+		Chunk.Components[P]->DestroyComponent();
+		Chunk.Components[P] = nullptr;
+	}
+	TotalInstances -= Chunk.Instances;
+	Chunk.Instances = 0;
+	Chunk.bGrown = false;
 }
 
 double AWbGroundCover::RebuildArea(double MinX, double MinY, double MaxX, double MaxY)
@@ -461,7 +487,9 @@ void AWbGroundCover::Tick(float DeltaTime)
 	if (Queued.Num() > 0)
 	{
 		// rail (building): a few of the chunks that wait, grown side by side and planted here.
-		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("cover.regrow_per_frame"), 2.0f))));
+		// rail (the decades): streaming in as the view moves takes more a frame than a regrowth after building.
+		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f));
+		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, PerFrame));
 		TArray<FGrown> Grown;
 		Grown.SetNum(Count);
 		ParallelFor(Count, [&](int32 I) { Grow(Chunks[Queued[I]], Grown[I]); });
@@ -503,6 +531,43 @@ void AWbGroundCover::Tick(float DeltaTime)
 		}
 	}
 	const FVector Cam = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+	if (bStream && Terrain)
+	{
+		// >>> rail (the decades): the cover is grown only where it can be seen: within the distance from the camera at which
+		// the tall grass still covers a pixel (its MaxPx at this view's metres per pixel; cover.stream_px overrides), the box
+		// of a chunk measured as the drawing below measures it; let go 30 % further. Nothing beyond would ever be drawn.
+		const double StreamPx = FWbTune::Get().F(TEXT("cover.stream_px"), Plants[TallGrass].MaxPx);
+		const double Range = FMath::Clamp(StreamPx / FMath::Max(PxPerM, 1e-7), double(FWbTune::Get().F(TEXT("cover.stream_min_m"), 150.0f)), double(FWbTune::Get().F(TEXT("cover.stream_max_m"), 1000.0f)));
+		const FVector2D Look(Cam.X, Cam.Y);
+		TArray<int32> Want;
+		for (int32 C = 0; C < Chunks.Num(); ++C)
+		{
+			FChunk& Chunk = Chunks[C];
+			const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);
+			const double DY = FMath::Max3(Chunk.Origin.Y - Cam.Y, Cam.Y - (Chunk.Origin.Y + ChunkSize), 0.0);
+			const double DZ = FMath::Max3(Chunk.MinZ - Cam.Z, Cam.Z - Chunk.MaxZ, 0.0);
+			const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
+			if (!Chunk.bGrown && D < Range && !Queued.Contains(C)) { Want.Add(C); }
+			else if (Chunk.bGrown && D > Range * 1.3) { Release(Chunk); }
+		}
+		if (!bStreamStarted && Want.Num() > 0)
+		{
+			// The first frame: everything in view at once, so no recording opens on bare ground.
+			bStreamStarted = true;
+			TArray<FGrown> Grown;
+			Grown.SetNum(Want.Num());
+			ParallelFor(Want.Num(), [&](int32 I) { Grow(Chunks[Want[I]], Grown[I]); });
+			for (int32 I = 0; I < Want.Num(); ++I) { Plant(Chunks[Want[I]], Grown[I]); }
+			UE_LOG(LogWb, Display, TEXT("LogWb: ground cover: %d chunks grown round the first view (%.0f m), %d plants"), Want.Num(), Range, TotalInstances);
+		}
+		else
+		{
+			// The nearest first.
+			Want.Sort([&](int32 A, int32 B) { return FVector2D::DistSquared(Chunks[A].Origin, Look) < FVector2D::DistSquared(Chunks[B].Origin, Look); });
+			Queued.Append(Want);
+		}
+	}
+	// <<< rail
 	for (FChunk& Chunk : Chunks)
 	{
 		const double DX = FMath::Max3(Chunk.Origin.X - Cam.X, Cam.X - (Chunk.Origin.X + ChunkSize), 0.0);

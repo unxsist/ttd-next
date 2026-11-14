@@ -61,8 +61,11 @@ FWbTune& FWbTune::Get()
 float FWbTune::F(const TCHAR* Key, float Default) const
 {
 	const FName Name(Key);
-	const FVector4f* V = Values.Find(Name);
-	const float Result = V ? V->X : Default;
+	float Result = Default;
+	{
+		FReadScopeLock Read(ValuesLock);
+		if (const FVector4f* V = Values.Find(Name)) { Result = V->X; }
+	}
 	FScopeLock Lock(&SeenLock);
 	Seen.Add(Name, FVector4f(Result, 0, 0, -1.0f));
 	return Result;
@@ -71,23 +74,50 @@ float FWbTune::F(const TCHAR* Key, float Default) const
 FLinearColor FWbTune::C(const TCHAR* Key, const FLinearColor& Default) const
 {
 	const FName Name(Key);
-	const FVector4f* V = Values.Find(Name);
-	const FLinearColor Result = V ? FLinearColor(V->X, V->Y, V->Z, V->W) : Default;
+	FLinearColor Result = Default;
+	{
+		FReadScopeLock Read(ValuesLock);
+		if (const FVector4f* V = Values.Find(Name)) { Result = FLinearColor(V->X, V->Y, V->Z, V->W); }
+	}
 	FScopeLock Lock(&SeenLock);
 	Seen.Add(Name, FVector4f(Result.R, Result.G, Result.B, Result.A));
 	return Result;
 }
 
-void FWbTune::ForEachPrefixed(const TCHAR* Prefix, TFunctionRef<void(const FString&, float)> Fn) const
+void FWbTune::ForEachPrefixedText(const TCHAR* Prefix, TFunctionRef<void(const FString& Name, const FString& Text)> Fn) const
 {
-	for (const auto& Pair : Values)
+	TArray<TPair<FString, FString>> Found;
 	{
-		const FString Key = Pair.Key.ToString();
-		if (Key.StartsWith(Prefix))
+		FReadScopeLock Read(ValuesLock);
+		for (const auto& Pair : Texts)
 		{
-			Fn(Key.RightChop(FCString::Strlen(Prefix)), Pair.Value.X);
+			const FString Key = Pair.Key.ToString();
+			if (Key.StartsWith(Prefix)) { Found.Emplace(Key.RightChop(FCString::Strlen(Prefix)), Pair.Value); }
 		}
 	}
+	for (const TPair<FString, FString>& F : Found) { Fn(F.Key, F.Value); }
+}
+
+bool FWbTune::Text(const TCHAR* Key, FString& Out) const
+{
+	FReadScopeLock Read(ValuesLock);
+	if (const FString* T = Texts.Find(FName(Key))) { Out = *T; return true; }
+	return false;
+}
+
+void FWbTune::ForEachPrefixed(const TCHAR* Prefix, TFunctionRef<void(const FString&, float)> Fn) const
+{
+	// Gathered under the lock, handed out after it: a callback may set a value.
+	TArray<TPair<FString, float>> Found;
+	{
+		FReadScopeLock Read(ValuesLock);
+		for (const auto& Pair : Values)
+		{
+			const FString Key = Pair.Key.ToString();
+			if (Key.StartsWith(Prefix)) { Found.Emplace(Key.RightChop(FCString::Strlen(Prefix)), Pair.Value.X); }
+		}
+	}
+	for (const TPair<FString, float>& F : Found) { Fn(F.Key, F.Value); }
 }
 
 void FWbTune::Set(const FString& Key, const FString& Value)
@@ -106,7 +136,11 @@ void FWbTune::Set(const FString& Key, const FString& Value)
 		V.Z = FCString::Atof(*Parts[2]);
 		V.W = Parts.Num() >= 4 ? FCString::Atof(*Parts[3]) : 1.0f;
 	}
-	Values.Add(FName(*Key), V);
+	{
+		FWriteScopeLock Write(ValuesLock);
+		Values.Add(FName(*Key), V);
+		Texts.Add(FName(*Key), Parts[0]);
+	}
 	++Revision;
 }
 

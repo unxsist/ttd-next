@@ -1,4 +1,5 @@
 #include "WbRailTrack.h"
+#include "wb/present/vec.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SplineMeshComponent.h"
@@ -6,6 +7,7 @@
 #include "WbTune.h"
 
 #include "wb/track.h"
+#include "wb/world.h"   // rail (the decades): platform_layer
 
 namespace
 {
@@ -23,7 +25,15 @@ namespace
 	constexpr double ChairX = 0.7625;       // centre line to the middle of a rail foot
 	constexpr double SleeperPitch = 2.0 / 3.0;
 
-	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4, VarSiding = 5 };
+	enum : uint8 { VarPlain = 0, VarDeck = 1, VarPlatformRight = 2, VarPlatformLeft = 3, VarHidden = 4, VarSiding = 5, VarGuideway = 6 };
+	// rail (the decades): a maglev guideway (docs/core/api.md 17.3) is laid with the 2050 kit's beams and pylons.
+	const FName GuidewayBeam(TEXT("guideway_beam_8m")), GuidewayPylon(TEXT("guideway_pylon"));
+	// rail (the decades): the elevated guideway (docs/core/api.md 17.8): 16 m beams where the line is straight enough,
+	// the pylon's foot (pile cap and collar) on the ground, ivy up one pylon in four that stands 7.5 m or more.
+	const FName GuidewayBeam16(TEXT("guideway_beam_16m")), GuidewayFoot(TEXT("guideway_pylon_foot")), GuidewayIvy(TEXT("guideway_pylon_ivy"));
+	// From 2040 the 2045 Swift guideway: white 16 m beams joining without a joint, an oval pylon cupping the beam, a plinth.
+	const FName SwiftBeam(TEXT("guideway_2045_beam_16m")), SwiftPylon(TEXT("guideway_2045_pylon")), SwiftFoot(TEXT("guideway_2045_pylon_foot"));
+	const FName StandInBox(TEXT("stand_in_box"));
 
 	// The same rule as FWbLineside::PortalInset: where the portal face stands.
 	double PortalInset(double CorePortalM) { return FMath::Max(CorePortalM - 2.5, 0.5); }
@@ -192,6 +202,8 @@ uint8 FWbRailTrack::VariantAt(const wb::Map& Map, const FVector& Mid, const FVec
 		}
 		return VarPlain;
 	}
+	if (LayerA == wb::kLayerGuide || LayerB == wb::kLayerGuide) { return VarGuideway; }   // rail (the decades): the elevated guideway's own layer
+	if (wb::rail_of(Tile, LayerA) == wb::kRailMaglev) { return VarGuideway; }   // rail (the decades)
 	if ((LayerA == wb::kLayerBridge || LayerB == wb::kLayerBridge) && Tile.bridge != wb::kAxisNone) { return VarDeck; }
 	const uint8 Platforms = Tile.flags & (wb::kTilePlatformA | wb::kTilePlatformB);
 	// A station tile without a platform is a siding that trains stand on (the goods loop).
@@ -284,6 +296,59 @@ void FWbRailTrack::BuildPlain(const FWbRailCurve& Curve, double From, double To,
 	{
 		if (Span.Variant == VarHidden) { continue; }
 		Stats.Metres += Span.B - Span.A;
+		if (Span.Variant == VarGuideway)
+		{
+			// rail (the decades): 8 m beams as chords along the line, their running surface at the rail top; a pylon under
+			// every other joint where the guideway is on a bridge (its shaft runs on down into the ground).
+			const double Len = Span.B - Span.A;
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 8.0));
+			const FVector Lift(0.0, 0.0, wb::present::kRailTopM);
+			const bool bLong = WbRail::FindMesh(GuidewayBeam16) != nullptr;
+			if (IsSwiftYear(Year) && WbRail::FindMesh(SwiftBeam) != nullptr)
+			{
+				// The Swift's beams: 16 m chords along the line (a 400 m curve bows 8 cm from them).
+				const int32 N16 = FMath::Max(1, FMath::RoundToInt32(Len / 16.0));
+				for (int32 j = 0; j < N16; ++j)
+				{
+					FVector P0, T0, P1, T1;
+					double B0 = 0.0, B1 = 0.0;
+					Curve.At(Span.A + Len * j / N16, P0, T0, B0);
+					Curve.At(Span.A + Len * (j + 1) / N16, P1, T1, B1);
+					const double Stretch = FVector::Dist(P0, P1) / 16.0;
+					AddRigid(SwiftBeam, FWbRailFrame::Along((P0 + P1) * 0.5 + Lift, (P1 - P0).GetSafeNormal(), FVector::UpVector), false, Hash(PlaceKey(P0), 11u), FVector(1.0, Stretch, 1.0));
+				}
+				continue;
+			}
+			for (int32 j = 0; j < N; ++j)
+			{
+				FVector P0, T0, P1, T1;
+				double B0 = 0.0, B1 = 0.0;
+				Curve.At(Span.A + Len * j / N, P0, T0, B0);
+				Curve.At(Span.A + Len * (j + 1) / N, P1, T1, B1);
+				if (bLong && j + 1 < N)
+				{
+					// Two eighths in one 16 m beam where the line keeps within 4 cm of its chord.
+					FVector P2, T2, PM, TM;
+					double B2 = 0.0, BM = 0.0;
+					Curve.At(Span.A + Len * (j + 2) / N, P2, T2, B2);
+					Curve.At(Span.A + Len * (j + 1) / N, PM, TM, BM);
+					if (FMath::PointDistToSegment(PM, P0, P2) < 0.04)
+					{
+						AddRigid(GuidewayBeam16, FWbRailFrame::Along((P0 + P2) * 0.5 + Lift, (P2 - P0).GetSafeNormal(), FVector::UpVector), false, Hash(PlaceKey(P0), 11u));
+						++j;
+						continue;
+					}
+				}
+				const FVector Dir = (P1 - P0).GetSafeNormal();
+				AddRigid(GuidewayBeam, FWbRailFrame::Along((P0 + P1) * 0.5 + Lift, Dir, FVector::UpVector), false, Hash(PlaceKey(P0), 11u));
+				const int32 Tx = FMath::FloorToInt32(P0.X / 8.0), Ty = FMath::FloorToInt32(P0.Y / 8.0);
+				if ((j & 1) == 0 && Map.has_tile(Tx, Ty) && Map.tile(Tx, Ty).bridge != wb::kAxisNone)
+				{
+					AddRigid(GuidewayPylon, FWbRailFrame::Along(P0 + Lift, FVector(Dir.X, Dir.Y, 0.0).GetSafeNormal(), FVector::UpVector), false, Hash(PlaceKey(P0), 12u));
+				}
+			}
+			continue;
+		}
 		// Sidings (a line that ends at a buffer stop, a station road without a platform) are plain line laid with the siding panel.
 		const bool bSiding = bHaveSidingPanel && (bSidingLine || Span.Variant == VarSiding);
 		if (Span.Variant != VarPlain && Span.Variant != VarSiding)
@@ -611,11 +676,91 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 				const FVector Pos = End == 0 ? Curve.P[0] : Curve.P.Last();
 				bool bJoined = false;
 				for (const FVector& C : ConnEnds) { if (FVector::DistSquared(C, Pos) < 0.04) { bJoined = true; break; } }
-				if (!bJoined) { DeadEnds.Add({ Pos, End == 0 ? -Curve.T[0] : Curve.T.Last() }); bSidingLine = true; }
+				const bool bGuide = Curve.Layer.Num() > 0 && Curve.Layer[0] == wb::kLayerGuide;   // rail (the decades): no buffer stop up on a guideway
+				if (!bJoined && !bGuide) { DeadEnds.Add({ Pos, End == 0 ? -Curve.T[0] : Curve.T.Last() }); bSidingLine = true; }
 			}
 		}
 		BuildPlain(Curve, From, To, Map, Hash(uint32(Line.id), uint32(Line.id >> 32)));
 		++Stats.Lines;
+	}
+	// rail (the decades): the elevated guideway's pylons (docs/core/api.md 17.8): the pylon hangs from the running surface
+	// (its shaft runs down into the ground), its foot stands on the ground, ivy climbs one in four of the taller ones.
+	// rail (the decades): the Swift's station on a guide-layer platform run (docs/art/asset-contract.md, the 2045 maglev
+	// station): an end at each end (turned outward), the entry module (stairs, escalators, lifts, ticket hall) in the middle
+	// and bays between, along the run at its running surface; the guideway's beams run through it. A run beside one
+	// already laid (a second platform of the same station) is left to that one's roof: the kit is a whole station 32 m wide.
+	{
+		static const FName StBay(TEXT("station_2045_maglev_a")), StEntry(TEXT("station_2045_maglev_entry_a")), StEnd(TEXT("station_2045_maglev_end_a"));
+		if (WbRail::FindMesh(StBay) && WbRail::FindMesh(StEnd))
+		{
+			const auto GuideStation = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && Map.tile(X, Y).station != 0 && wb::platform_layer(Map.tile(X, Y)) == wb::kLayerGuide; };
+			TSet<FIntPoint> Laid;
+			for (int32 Y = 0; Y < Map.height(); ++Y)
+			{
+				for (int32 X = 0; X < Map.width(); ++X)
+				{
+					if (!GuideStation(X, Y) || Laid.Contains(FIntPoint(X, Y))) { continue; }
+					const bool bEW = GuideStation(X + 1, Y) || !GuideStation(X, Y + 1);
+					const FIntPoint Step = bEW ? FIntPoint(1, 0) : FIntPoint(0, 1), Side = bEW ? FIntPoint(0, 1) : FIntPoint(1, 0);
+					int32 N = 0;
+					bool bBeside = false;
+					while (GuideStation(X + Step.X * N, Y + Step.Y * N))
+					{
+						const FIntPoint T(X + Step.X * N, Y + Step.Y * N);
+						bBeside |= Laid.Contains(T - Side) || Laid.Contains(T + Side);
+						Laid.Add(T);
+						++N;
+					}
+					if (bBeside || N < 3) { continue; }
+					const wb::Tile& First = Map.tile(X, Y);
+					const double Z = First.guide_level + wb::present::kRailTopM;
+					const FVector Dir(Step.X, Step.Y, 0.0);
+					const FVector Start((X + 0.5) * 8.0 - Step.X * 4.0, (Y + 0.5) * 8.0 - Step.Y * 4.0, Z);
+					const double Length = N * 8.0;
+					const double Middle = Length - 16.0;   // between the ends
+					const bool bEntry = WbRail::FindMesh(StEntry) != nullptr && Middle >= 32.0;
+					const int32 Bays = FMath::Max(0, FMath::RoundToInt32((Middle - (bEntry ? 32.0 : 0.0)) / 16.0));
+					const double Stretch = (Middle - (bEntry ? 32.0 : 0.0)) / FMath::Max(Bays * 16.0, 1.0);
+					const uint32 Seed = Hash(PlaceKey(Start), 21u);
+					// The ends: origin on the joint with the last bay, +Y outward.
+					AddRigid(StEnd, FWbRailFrame::Along(Start + Dir * 8.0, -Dir, FVector::UpVector), false, Seed);
+					AddRigid(StEnd, FWbRailFrame::Along(Start + Dir * (Length - 8.0), Dir, FVector::UpVector), false, Hash(Seed, 1u));
+					double At = 8.0;
+					const int32 Before = Bays / 2;
+					for (int32 B = 0; B < Bays + (bEntry ? 1 : 0); ++B)
+					{
+						const bool bIsEntry = bEntry && B == Before;
+						const double Len = bIsEntry ? 32.0 : 16.0 * Stretch;
+						AddRigid(bIsEntry ? StEntry : StBay, FWbRailFrame::Along(Start + Dir * (At + Len * 0.5), Dir, FVector::UpVector), false, Hash(Seed, 2u + B), FVector(1.0, bIsEntry ? 1.0 : Stretch, 1.0));
+						At += Len;
+					}
+				}
+			}
+		}
+	}
+	const bool bSwift = IsSwiftYear(Year) && WbRail::FindMesh(SwiftPylon) != nullptr;
+	for (const wb::present::GuidePylon& Py : Geometry.pylons)
+	{
+		const FVector Top(Py.top.x, Py.top.y, Py.top.z + wb::present::kRailTopM);
+		const FVector Dir(FMath::Cos(Py.yaw), FMath::Sin(Py.yaw), 0.0);
+		const uint32 Seed = Hash(PlaceKey(Top), 12u);
+		// On a road the pylon stands at the verge (the core's foot) and its head reaches across to the beam: the shaft at
+		// the foot, and (until the kit has a reaching head) a plain arm from its head to under the beam.
+		const FVector Shaft = Py.on_road ? FVector(Py.foot_x, Py.foot_y, Top.Z) : Top;
+		AddRigid(bSwift ? SwiftPylon : GuidewayPylon, FWbRailFrame::Along(Shaft, Dir, FVector::UpVector), false, Seed);
+		const FWbRailFrame Foot = FWbRailFrame::Along(FVector(Shaft.X, Shaft.Y, Py.ground), Dir, FVector::UpVector);
+		AddRigid(bSwift ? SwiftFoot : GuidewayFoot, Foot, false, Hash(Seed, 13u));
+		if (!bSwift && Py.top.z - Py.ground >= 7.5 && (Hash(Seed, 14u) & 3u) == 0u) { AddRigid(GuidewayIvy, Foot, false, Hash(Seed, 15u)); }
+		if (Py.on_road)
+		{
+			const FVector Across = FVector(Top.X - Shaft.X, Top.Y - Shaft.Y, 0.0);
+			const double Reach = Across.Size();
+			if (Reach > 0.3)
+			{
+				const FVector Mid = (Shaft + Top) * 0.5 - FVector(0.0, 0.0, 2.6);
+				AddRigid(StandInBox, FWbRailFrame::Along(Mid, Across / Reach, FVector::UpVector), false, Hash(Seed, 16u), FVector(1.2, Reach + 1.2, 1.0));
+			}
+		}
 	}
 	Flush(Owner);
 	Stats.BuildMs = (FPlatformTime::Seconds() - T0) * 1000.0;

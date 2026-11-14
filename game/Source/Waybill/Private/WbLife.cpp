@@ -381,6 +381,17 @@ bool AWbLife::Stand(FAgent& A, double Dt)
 
 bool AWbLife::GoTo(FAgent& A, const FVector2D& To, bool bWide)
 {
+	// >>> rail (the decades): a route on a 4 km map costs about 2 ms to plan, and a whole county of people asked for
+	// some 270 a second: the frame time's spikes. A frame plans a few (life.routes_per_frame), and nobody far from
+	// the camera plans one at all (life.route_far_m): they keep their place a while and ask again, as when no way
+	// is found.
+	{
+		const FWbTune& Tune = FWbTune::Get();
+		if (bHaveEye && FVector2D::DistSquared(A.Now.Pos, EyeXY) > FMath::Square(double(Tune.F(TEXT("life.route_far_m"), 1200.0f)))) { return false; }
+		if (RoutesThisFrame >= FMath::RoundToInt32(Tune.F(TEXT("life.routes_per_frame"), 3.0f))) { return false; }
+		++RoutesThisFrame;
+	}
+	// <<< rail
 	TArray<FWbLifePathPoint> Path;
 	if (bWide)
 	{
@@ -773,6 +784,14 @@ void AWbLife::Tick(float DeltaTime)
 	// The game's clock where there is one (it pauses, speeds up and is warped with the game); the frame's otherwise.
 	const double Before = Clock;
 	Clock = Bridge ? Bridge->GetSimSeconds() : Clock + double(DeltaTime);
+	// rail (the decades): this frame's route budget, and where the camera is
+	RoutesThisFrame = 0;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		const FVector Eye = Wb::ToMap(PC->PlayerCameraManager->GetCameraLocation());
+		EyeXY = FVector2D(Eye.X, Eye.Y);
+		bHaveEye = true;
+	}
 	const int64 Target = FMath::FloorToInt64(Clock / StepSeconds);
 	int64 Due = Target - StepsDone;
 	// A hard cut (the film runs the world forward): live through the last stretch of what nobody saw, with

@@ -1357,6 +1357,13 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   served station, H4; in a town above 10,000, H3; else H2. Towns under 2,000 stop at H3, under 5,000
   at H4, and the edge of town at H2. Shops and offices (`plot centre`) stand in the centre and the
   station quarter; `plot station_quarter` only there.
+- **The maglev's quarter.** A guideway station (an elevated platform, on its own or joined to a
+  ground station) that collects passengers draws its own station quarter round it: the station
+  quarter within 12 tiles (`kGuideQuarterTiles`) and H6 within 16 (`kGuideSkylineTiles`; H5 in
+  towns of 5,000 to 10,000), at the edge of town too. The 2045 towers (`tower_2045_white_a`,
+  `tower_2045_timber_a`), 2035 mid-rises and 2040 courts gather there: transit-oriented growth.
+  Measured (decades game, 2050): 6 buildings of H6 within 16 tiles of each maglev station, 2 or 3
+  of them 2045 towers (before: 1 at Madderbridge, none at Elmby).
 - **Land pressure**: a town whose growth finds no plot comes under pressure (`Town::pressure`): it
   builds a class taller (H3, H4 above 10,000) anywhere, densifies before it sprawls, and reaches
   further out (`Town::spread`, up to 30 tiles). On a 2 km county a town stops when its land is full.
@@ -1386,19 +1393,33 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     (a slab, a maisonette block) may stand turned a quarter, its end to the street, so the
     estates are staggered and turned. Point blocks and walk-ups mix in among them.
   - No building of class 3 and up touches one of its own model (going up or standing), and no
-    model is more than four in ten of the tall buildings within 12 tiles. Variants of an era and a
+    model is more than four in ten of the tall buildings within 12 tiles.
+  - **Tall models apart.** A building of class 4 and up is a model with none of its own within 50
+    tiles (`kTallApartTiles`, about 400 m) where one of its class fits; failing that, one with none
+    within 25 tiles (`kTallNearTiles`, 200 m); never closer. Where the plan's station quarter
+    holds a plot for the tall classes and only a repeat would fit, a class 3 block goes there.
+    Measured on Madderbridge in 2050 (decades game): `office_1995_a` (the glass office with the
+    barrel-vaulted plant room) 3 (it was 20, with 167 pairs within 400 m); 15 pairs of one tall model within
+    400 m among 33 tall buildings on the 4 km county, none within 200 m. Variants of an era and a
     footprint take turns (`flats_1960_slab_a` and `_b`, `tower_1965_point_a` and `_b`,
     `tower_2005_a` and `_b`); where a rule refuses, the town builds another type or a lower class.
   - Test `late_eras_renew_the_town` checks that in 1975 and 2050 no estate block or tower touches
-    another and no model touches itself.
+    another and no model touches itself, and in 2050 that no two of one tall model stand within
+    200 m, that every parking court is one rectangle of 6 to 20 tiles, and that the newest layer
+    houses a third of Madderbridge at least.
 - **Renewal through the late eras.** From 1990, a post-war estate's oblong block of 35 years may
   come down (a clearance site, now and then: one chance in sixteen a year) when nothing replaces
   it whole; the land is built again by the era's growth. Point blocks stay until their 50 years.
   An outdated building of 50 is renewed as before.
-  - Madderbridge's buildings in 2050 by their type's era, with the share of the people they house
-    (4 km county): to 1917 2 %, 1918-49 2 %, 1950-89 7 % (it was 20 %), 1990-2029 59 %, 2030-50
-    30 % (it was 17 %).
-  - Most common: the 1990s and 2000s flats, then the 2035 flats. Some 1960s slabs and maisonette
+- **The newest layer** (2035 on, `kNewestLayerYear`): an outdated building is renewed at 25 years
+  (the 1990s and 2000s give way to the 2035-2050 models), the town renews twice as often, and a
+  renewal may put a smaller model of the newest layer in a larger old one's place (the rest of its
+  ground becomes yard; never where that ground touches a street or track).
+  - Madderbridge's people in 2050 by their building's era (4 km county, `advance_towns`): to 1917
+    2 %, 1918-49 2 %, 1950-89 7 %, 1990-2029 41 % (it was 57 %), 2030-50 46 % (it was 30 %); 42,507
+    people (45,246 before: fewer towers). In the decades game: 1990-2029 42 %, 2030-50 46 % (22 %),
+    50,777 people.
+  - Most common: the 2035 flats, then the 1990s and 2000s flats. Some 1960s slabs and maisonette
     blocks still stand among 2040 courts, 2035 mid-rises and 2045 timber towers.
 - **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
   engine to draw instead of the land's own ground (no pasture inside a town):
@@ -1416,8 +1437,12 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
       so it is bounded by the building and the street and follows the street line;
     - the yard behind a centre or works building: as wide as the building, as deep as its
       shallowest free column (at most 2);
-  - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats): parking courts beside a
-    road, lawn elsewhere;
+  - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats), or a works: lawn, and at
+    most one parking court: a single rectangle of 6 to 20 tiles behind it or beside it (reaching
+    at most 2 tiles past its corners), on its own ground, reached from a street along one of its
+    sides, and a tile clear of any other such building's ground, so courts never run together
+    (the 4 km county in 2050: 29 courts of 9 tiles on average; they were 115 strips of 2.3 tiles
+    in one town). The largest that fits is taken; a block with no room for one has none;
   - houses: back gardens behind, a lawn in front;
   - everything else round a centre, survivor or Quiet building: lawn.
 
@@ -1659,14 +1684,18 @@ back to open ground at the edge.
   curves down to 200 m near its stations, and prefers the company's own railway into a town
   (its lineside pieces cost the router 0.6 of a piece). The router's macros are 800, 550 and
   400 m, and 300 and 200 m within 1 km of either end.
-- It opens Madderbridge to Elmby in 2008: 189 pieces (1,296 m) for a straight distance of 139
+- Its far end is the biggest town at least 150 tiles (1.2 km) from the biggest (a maglev is for
+  distance; a near town has its railway), and it tries all four central station pairs and keeps
+  the shortest route.
+- It opens Madderbridge to Elmby in 2008: 214 pieces (1,454 m) for a straight distance of 156
   tiles, 1.3 times (it was 652 pieces for 151 tiles, 4.3 times, on 400 m curves round every
-  house). Curves of 400, 200, 300 and 200 m. It passes over 3 tiles of buildings, 5 of roads and
-  7 of track; 47 pylons, the tallest 17 m. Madderbridge's station stands 40 tiles from the centre,
-  Elmby's 21. The log prints these lines when a maglev opens.
-- It cost ¤127,479 (was ¤285,789). It makes 14 trips a train-year (was 8) at 176 passengers a
-  trip, earns ¤57,682 a train-year after running costs, and pays back in 3 years 5 months. The
-  2050 balance is ¤1,503,604 (was about ¤1.13 million).
+  house). Curves of 400, 200, 550 and 200 m. It passes over 2 tiles of buildings, 6 of roads and
+  5 of track; 53 pylons, the tallest 15 m. Madderbridge's station stands 40 tiles from the centre,
+  Elmby's 23. The log prints these lines when a maglev opens, and at the end the biggest town's
+  models, its tall models' repeats, what stands round each guideway station and its era mix.
+- It cost ¤123,990 (was ¤285,789). It makes 13 trips a train-year (was 8) at 177 passengers a
+  trip, earns ¤57,037 a train-year after running costs, and pays back in 3 years 4 months. The
+  2050 balance is ¤1,500,124 (was about ¤1.13 million).
 - Fares stay by straight distance: a fare by line length would let players loop lines to farm it.
 - The Swift replaces the first maglev in 2045.
 

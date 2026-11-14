@@ -63,6 +63,9 @@ public:
 	 * never from its line, so a line that grows leaves the parts it already had exactly as they were.
 	 */
 	void Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry);
+	/** rail (the decades): the game's year: from 2040 the guideway is laid with the 2045 Swift kit. */
+	void SetYear(int32 InYear) { Year = InYear; }
+	static bool IsSwiftYear(int32 InYear) { return InYear >= 2040; }
 	const TArray<FDeadEnd>& GetDeadEnds() const { return DeadEnds; }
 	const TArray<FTurnout>& GetTurnouts() const { return Turnouts; }
 	const FStats& GetStats() const { return Stats; }
@@ -95,4 +98,5 @@ private:
 	TArray<FTurnout> Turnouts;
 	TArray<wb::present::StructureRun> Tunnels;
 	FStats Stats;
+	int32 Year = 0;   // rail (the decades)
 };

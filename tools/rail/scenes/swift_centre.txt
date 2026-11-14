@@ -1,0 +1,29 @@
+# The Swift through Madderbridge in 2050: the decades game (the core's autopilot played from 1905, saved in 2050) with a
+# second Swift line across the town's north side, built with the player's own commands and plans (tools/rail/scene.cpp).
+# Made by tools/rail/swift_scene.sh: {base} is the autopilot's save, {out} the scene's.
+#
+# Findings on the way (reported 2026-11-14, first on the county before ebe0ac1): a guide-layer station may not stand over a street (the ground under it must
+# be free; refused as "Track or a building of the railway is already here"); the remove tool does not lift guideway
+# (tool::drag_remove ignores kLayerGuide); a drag the plan accepts off the end of a big curve's staircase (the Elmby
+# line's approach to Madderbridge 2) is not routed (trains stand with NoRoute); across x 236-240 on row 240 no pylon
+# finds a place among the railway, buildings and the main road.
+load {base}
+# On the terraced county (ebe0ac1) no row through the core takes a guideway (spans over 32 m among its long streets,
+# too low over its houses); rows 248 and 249, by the river north of the centre, do. Two stations at 18 m on row 249:
+# Madderbridge 3 west, Madderbridge 4 east by the main street.
+platform guide 211 249 ew 10 18
+platform guide 254 249 ew 10 18
+# The guideway between them, across the town's north side.
+drag guide 1768 1996 2032 1996
+# Its depot west of Madderbridge 3, on ground guideway, and the ramp up to the station.
+depot maglev 194 249 e
+drag maglev 1560 1996 1576 1996
+drag guide 1576 1996 1688 1996
+# The line and its Swift.
+line Madderbridge 3 / Madderbridge 4
+consist maglev_2045_lead_a maglev_2045_lead_a_rear
+buy 194 249
+# Out of the depot and into service.
+run 90
+where Line
+save {out}

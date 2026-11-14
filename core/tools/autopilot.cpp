@@ -1091,7 +1091,15 @@ struct Pilot {
             i32 ax = 0, ay = 0, bx = 0, by = 0;
             site_node(sa, ax, ay);
             site_node(sb, bx, by);
-            if (routed) break; // the best-placed pair that has a way out
+            // The best-placed pair that has a way out; a guideway tries each of its central pairs and
+            // keeps the shortest (one tower in the way can double a line that turns only on wide curves).
+            if (routed && (pr.rail != kRailMaglev || attempt >= 3)) break;
+            if (routed) {
+                if (attempt % 2 == 0) tried_b.push_back(sb);
+                else tried_a.push_back(sa);
+                continue;
+            }
+            if (pr.rail == kRailMaglev && any && attempt >= 3) break; // (past the central tries with one in hand)
             if (attempt % 2 == 0) tried_b.push_back(sb);
             else tried_a.push_back(sa);
         }
@@ -1488,7 +1496,19 @@ struct Pilot {
                 if (w.towns.alive_at(i)) towns.push_back(i);
             std::sort(towns.begin(), towns.end(), [&](u32 a, u32 b) { return w.towns.at(a).population > w.towns.at(b).population; });
             if (towns.size() < 2) return;
-            Project pr{Kind::Passengers, town_place(w, towns[0]), town_place(w, towns[1]), {}, kRailMaglev};
+            // Its far end: the biggest town at least kMaglevApartTiles (1.2 km) from the biggest (a
+            // maglev is for distance; a near town has its railway), else the second biggest.
+            constexpr i32 kMaglevApartTiles = 150;
+            std::size_t far = 1;
+            for (std::size_t k = 1; k < towns.size(); ++k) {
+                const Town& t0 = w.towns.at(towns[0]);
+                const Town& tk = w.towns.at(towns[k]);
+                if (max_of(abs_of(tk.cx - t0.cx), abs_of(tk.cy - t0.cy)) >= kMaglevApartTiles) {
+                    far = k;
+                    break;
+                }
+            }
+            Project pr{Kind::Passengers, town_place(w, towns[0]), town_place(w, towns[far]), {}, kRailMaglev};
             if (co.money < estimate(pr) + reserve) return;
             const std::size_t before = lines.size();
             if (build_line(pr)) {
@@ -1953,6 +1973,78 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
     }
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (g_until > 0) { // the biggest town as it stands: its models, the tall ones' repeats, its eras
+        u32 big = kNoId;
+        for (u32 s = 0; s < w.towns.slot_count(); ++s)
+            if (w.towns.alive_at(s) && (big == kNoId || w.towns.at(s).population > w.towns.at(big).population)) big = s;
+        if (big != kNoId) {
+            const Town& t = w.towns.at(big);
+            struct B {
+                u16 type;
+                i32 x, y;
+            };
+            std::vector<B> bs;
+            std::vector<u32> count(w.content->objects.size(), 0);
+            u32 people[5] = {0, 0, 0, 0, 0};
+            u32 all = 0;
+            for (const House& h : t.houses) {
+                const MapObject* o = w.map.objects.get(h.object);
+                if (o == nullptr) continue;
+                const ObjectType& ot = w.content->objects[o->type];
+                ++count[o->type];
+                bs.push_back(B{o->type, static_cast<i32>(o->x_mm / kTileMm), static_cast<i32>(o->y_mm / kTileMm)});
+                const i32 yf = ot.year_from;
+                people[yf < 1918 ? 0 : (yf < 1950 ? 1 : (yf < 1990 ? 2 : (yf < 2030 ? 3 : 4)))] += h.population;
+                all += h.population;
+            }
+            std::vector<u16> order;
+            for (std::size_t i = 0; i < count.size(); ++i)
+                if (count[i] > 0) order.push_back(static_cast<u16>(i));
+            std::sort(order.begin(), order.end(), [&](u16 a, u16 b) { return count[a] != count[b] ? count[a] > count[b] : a < b; });
+            OUT("%s in %d: %u people, %zu buildings; models:", t.name.c_str(), w.cal.year, t.population, bs.size());
+            for (const u16 i : order) OUT(" %s %u", w.content->objects[i].id.c_str(), count[i]);
+            OUT("\n  tall models (class 4 and up): pairs of one model within 50 tiles (400 m):");
+            for (const u16 i : order) {
+                if (w.content->objects[i].height_class < 4) continue;
+                u32 near = 0;
+                for (std::size_t a = 0; a < bs.size(); ++a)
+                    for (std::size_t b = a + 1; b < bs.size(); ++b)
+                        if (bs[a].type == i && bs[b].type == i && max_of(abs_of(bs[a].x - bs[b].x), abs_of(bs[a].y - bs[b].y)) <= 50) ++near;
+                OUT(" %s %u (%u pairs)", w.content->objects[i].id.c_str(), count[i], near);
+            }
+            // Round each guideway station: what stands within 16 tiles.
+            for (u32 si = 0; si < w.stations.slot_count(); ++si) {
+                if (!w.stations.alive_at(si)) continue;
+                const Station& st = w.stations.at(si);
+                u32 gt = ~0u;
+                for (const u32 ti : st.tiles)
+                    if (gt == ~0u && platform_layer(w.map.tile_at(ti)) == kLayerGuide) gt = ti;
+                if (gt == ~0u) continue;
+                const i32 sx = w.map.tile_x(gt);
+                const i32 sy = w.map.tile_y(gt);
+                u32 by_cls[7] = {0, 0, 0, 0, 0, 0, 0};
+                u32 late = 0, towers_2045 = 0, courts = 0;
+                for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
+                    if (!w.towns.alive_at(ts)) continue;
+                    for (const House& h : w.towns.at(ts).houses) {
+                        const MapObject* o = w.map.objects.get(h.object);
+                        if (o == nullptr || max_of(abs_of(static_cast<i32>(o->x_mm / kTileMm) - sx), abs_of(static_cast<i32>(o->y_mm / kTileMm) - sy)) > 16) continue;
+                        const ObjectType& ot = w.content->objects[o->type];
+                        ++by_cls[min_of<int>(6, ot.height_class)];
+                        late += ot.year_from >= 2030 ? 1u : 0u;
+                        towers_2045 += ot.id == "tower_2045_white_a" || ot.id == "tower_2045_timber_a" ? 1u : 0u;
+                        courts += ot.id == "block_2040_court_a" ? 1u : 0u;
+                    }
+                }
+                OUT("\n  round the guideway station %s (16 tiles): classes 1-6 %u %u %u %u %u %u; of 2030-50 %u; 2045 towers %u; 2040 courts %u", st.name.c_str(), by_cls[1], by_cls[2],
+                    by_cls[3], by_cls[4], by_cls[5], by_cls[6], late, towers_2045, courts);
+            }
+            const char* const eras[5] = {"to 1917", "1918-49", "1950-89", "1990-2029", "2030-50"};
+            OUT("\n  its people by their building's era:");
+            for (int e = 0; e < 5; ++e) OUT(" %s %u%%", eras[e], all > 0 ? people[e] * 100 / all : 0u);
+            OUT("\n");
+        }
+    }
     OUT("lines:\n");
     for (const LineRec& l : p.lines) {
         const u32 open_months = w.economy_month() - l.opened_month;

@@ -14,8 +14,10 @@ void FWbInstanceChunks::Clear()
 	Stats = FStats();
 }
 
-void FWbInstanceChunks::Commit(AActor* Owner, const TMap<FName, FWbRailBatch>& Batches, int32 DefaultFloats, bool bShadow, TMap<FName, TArray<FWhere>>* OutWhere)
+void FWbInstanceChunks::Commit(AActor* Owner, const TMap<FName, FWbRailBatch>& Batches, int32 DefaultFloats, bool bShadow, TMap<FName, TArray<FWhere>>* OutWhere, const TSet<FIntPoint>* Only)
 {
+	// rail (chunks): with Only, Batches hold the instances of those chunks alone: only they are compared and written, and
+	// only their components can be removed; the rest of the map is left as it is (a town's new street touches a chunk).
 	const double T0 = FPlatformTime::Seconds();
 	++Generation;
 	Stats.Changed = 0;
@@ -91,6 +93,7 @@ void FWbInstanceChunks::Commit(AActor* Owner, const TMap<FName, FWbRailBatch>& B
 	}
 	for (TMap<FKey, FEntry>::TIterator It(Entries); It; ++It)
 	{
+		if (Only && !Only->Contains(FIntPoint(It->Key.X, It->Key.Y))) { continue; }
 		if (It->Value.Seen != Generation)
 		{
 			if (It->Value.Component.IsValid()) { It->Value.Component->DestroyComponent(); }

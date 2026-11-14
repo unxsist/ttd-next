@@ -144,7 +144,10 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     wheels = R.pose_wheels(meshes, side["parts"], origin=(x, y, GZ), yaw=yaw, angle=roll)
     a = age if age is not None else side.get("age", 0.55)
     for k, o in enumerate([body] + wheels):
-        o.data = o.data.copy() if False else o.data
+        for sl in o.material_slots:      # weather per object: a mesh-linked slot would hand the weathered copy to every
+            m = sl.material              # instance sharing the mesh, and the next one would weather it again (beige wheels)
+            sl.link = "OBJECT"
+            sl.material = m
         s = side if o is body else sidecar(o.data.name.split(".")[0]) if False else None
         wm = side.get("wmask") if o is body else None
         mask = os.path.join(wb.export_dir(), CAT, wm["file"]) if wm else None

@@ -266,3 +266,216 @@ def build_gasworks(seed=1881):
     pt.iron_gate(g, (-5.5, -19.15), (-1.5, -19.15), h=2.0)
     g.anchor("door", (-3.5, -20.0, 0.0))
     return {"main": g, "parts": [], "age": 0.8}
+
+
+def _turret_face(g, c, phi, apo, side, z0, z1):
+    """The frame of one face of an octagonal turret: origin at the face's middle on the ground, x along it, y inward."""
+    n = np.array([math.cos(math.radians(phi)), math.sin(math.radians(phi))])
+    o = c + n * apo
+    return vg.frame((o[0], o[1], 0.0), (-n[1], n[0], 0.0), (-n[0], -n[1], 0.0))
+
+
+def build_corner(seed=1893):
+    """shop_1890_corner_a: the corner public house of 1890 on 2 x 2 tiles, four storeys: red brick with stone dressings,
+    a ground floor in dark green glazed faience with tall windows (frosted lower lights, plain glass above), an octagonal
+    corner turret over the corner door rising past the eaves to an ogee cap in lead with a finial, a blank sign hanging
+    from an iron bracket, a lantern over the door, the cellar flap in the footway with barrels by it, sash windows under
+    pediments and segmental heads, a slate roof gabled to the side street, stacks on the party wall, a back wing and a
+    yard of setts with empties. The corner is at -X/-Y: the front faces -Y, the side street -X; the +X wall stands on the
+    tile edge as a party wall (strict=False). Signs carry no lettering."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    brick, btint = "m_brick_red", (0.96, 0.92, 0.9)
+    st = jit(srgb("#B9B2A2"), rng, 0.03)
+    green = jit(srgb("#22382E"), rng, 0.03)
+    x0, x1, y0, y1 = -6.6, 8.0, -6.2, 2.4
+    zg, z1, z2, z3 = 4.3, 7.6, 10.6, 13.3            # pub storey top, first, second floor tops, eaves
+    roofp = rf.ridge_piece(x0, x1, y0, y1, z3, 32.0, "x", (0.0, 0.0), oh=0.1, verge=(0.15, 0.0), verge_kind=("plain", None), sag=0.0, seed=seed)
+    sh = pt.Shell(x0, y0, x1, y1, -0.2, roofp.z_ridge)
+    L0, L3 = x1 - x0, y1 - y0
+    TUR = 1.75                                      # how far along each street wall the turret takes
+    front = [s for s in (3.2, 5.7, 8.2, 10.7, 13.2)]
+    side = [1.6, 3.9]
+    pub0 = [sh.opening(0, s, 1.9, 0.75, 3.1, reveal=0.2) for s in front[:-1]]
+    door0 = sh.opening(0, front[-1], 1.3, 0.0, 2.75, reveal=0.25)
+    pub3 = [sh.opening(3, s, 1.9, 0.75, 3.1, reveal=0.2) for s in side]
+    up = [(k, s, zz, hh, sh.opening(k, s, 1.15, zz, hh, reveal=0.24)) for k, ss in ((0, front), (3, side + [6.1])) for s in ss
+          for (zz, hh) in ((z1 - 2.85, 2.2), (z2 - 2.6, 1.95), (z3 - 2.35, 1.6))]
+    back = [sh.opening(2, s, 1.0, zz, 1.6, reveal=0.22) for s in (6.0, 9.0, 12.0) for zz in (z1 - 2.6, z2 - 2.4)]
+    bdoor = sh.opening(2, 3.0, 1.1, 0.0, 2.2, reveal=0.22)
+    soot = lambda v: (0.8 + 0.2 * min(max(v[2] / 1.4, 0.0), 1.0)) * (1.0 - 0.14 * min(max((v[2] - 10.0) / 4.0, 0.0), 1.0))
+
+    def mat(k, s, z):
+        if z < zg + 0.05 and k in (0, 3):
+            return ("m_glazed_faience", green)
+        return (brick, btint if k in (0, 3) else tuple(c * 0.93 for c in btint))
+    sh.build(g, mat, clip=roofp.wall_clip(), zsplit=[zg + 0.05, z1, z2, z3], uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+    # the pub front: faience pilasters between the windows, a deep fascia with a blank gilt-edged board, a cornice
+    for k, ss, L in ((0, [TUR] + [(a + b) / 2 for a, b in zip(front, front[1:])] + [L0 - 0.3], L0), (3, [0.35] + [(side[0] + side[1]) / 2, L3 - TUR], L3)):
+        for s in ss:
+            g.push(sh.frame(k, s, 0.0))
+            g.box((-0.28, -0.12, 0.0), (0.28, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
+            g.box((-0.34, -0.2, zg - 0.95), (0.34, 0.02, zg - 0.7), "m_glazed_faience", jit(green, rng, 0.03), bevel=True)
+            g.pop()
+        g.push(sh.frame(k, L / 2, 0.0))
+        g.box((-L / 2, -0.24, zg - 0.7), (L / 2, 0.02, zg), "m_paint", jit(srgb("#1C2A24"), rng, 0.03), bevel=True)
+        g.box((-L / 2 + 0.5, -0.255, zg - 0.6), (L / 2 - 0.5, -0.24, zg - 0.1), "m_paint", jit(srgb("#2A1E18"), rng, 0.04))
+        for zz in (zg - 0.62, zg - 0.12):
+            g.box((-L / 2 + 0.48, -0.262, zz), (L / 2 - 0.48, -0.25, zz + 0.03), "m_brass", mats.BRASS)
+        g.box((-L / 2, -0.36, zg), (L / 2, 0.04, zg + 0.16), "m_ashlar_trim", st, bevel=True)
+        g.pop()
+    for f in pub0 + pub3:
+        g.push(f)
+        _pub_window(g, 1.9, 3.1, rng, green)
+        g.pop()
+    g.push(door0)
+    pt.door(g, 1.3, 2.4, rng, col=jit(srgb("#1C2A24"), rng, 0.04), frame_col=green, panels=4, fanlight=0.3, steps=1)
+    g.pop()
+    # the upper floors: sashes under pediments on the first floor, segmental heads above, a sill band, the cornice
+    for (k, s, zz, hh, f) in up:
+        g.push(f)
+        fl = 0 if zz < z1 else (1 if zz < z2 else 2)
+        pt.window(g, 1.15, hh, rng, kind="sash", panes=(1, 2) if fl < 2 else (2, 2), col=jit(mats.WHITE, rng, 0.04), head="keystone" if fl == 1 else "stone",
+                  interior=rng.choice(["curtains", "lace", "both", "blind", None]))
+        if fl == 0:
+            g.box((-0.74, -0.24, hh + 0.2), (0.74, 0.08, hh + 0.3), "m_ashlar_trim", st, bevel=True)
+            g.extrude([(-0.76, -0.24, hh + 0.3), (0.76, -0.24, hh + 0.3), (0.0, -0.24, hh + 0.58)], (0, 0.32, 0), "m_ashlar_trim", st, bevel=True)
+        g.pop()
+    for f in back:
+        g.push(f)
+        pt.window(g, 1.0, 1.6, rng, kind="sash", panes=(2, 2), col=jit(mats.WHITE, rng, 0.05), head="arch", worn=0.5)
+        g.pop()
+    g.push(bdoor)
+    pt.door(g, 1.1, 2.2, rng, col=jit(srgb("#3A3A30"), rng, 0.05), frame_col=jit(srgb("#3A3A30"), rng, 0.05), planks=True, steps=1, worn=0.4)
+    g.pop()
+    pt.band(g, sh, z1 - 3.0, 0.12, 0.05, "m_ashlar_trim", st, walls=(0, 3))
+    pt.band(g, sh, z2 - 2.75, 0.1, 0.05, "m_ashlar_trim", st, walls=(0, 3))
+    pt.band(g, sh, z3 - 0.36, 0.22, 0.12, "m_ashlar_trim", st, walls=(0, 3))
+    # the roof: slate courses, gabled to the side street, stacks on the party wall and the back wall
+    tk.course_roof(g, x0, x1 - 0.15, y0, y1, z3, 32.0, rng, col=(0.84, 0.84, 0.88), oh=0.18, verge=0.15)
+    ry = (y0 + y1) / 2
+    tk.stack(g, x1 - 0.35, ry, roofp.height(x1 - 0.35, ry) - 0.6, roofp.z_ridge + 1.0, rng, [roofp], w=0.6, d=1.3, slot=brick, pots=4, name="chimney_a")
+    tk.stack(g, 1.5, y1 - 0.35, roofp.height(1.5, y1 - 0.4) - 0.5, roofp.z_ridge + 0.6, rng, [roofp], w=1.1, d=0.55, slot=brick, pots=3, name="chimney_b")
+    # the corner turret: eight faces of brick on a faience ground storey, windows on the outer five, a lead ogee cap
+    c = np.array([x0 + 1.1, y0 + 1.1])
+    rv = 1.95
+    apo = rv * math.cos(math.radians(22.5))
+    side_len = 2 * rv * math.sin(math.radians(22.5))
+    zt = z3 + 2.4
+    for phi in (90.0, 135.0, 180.0, 225.0, 270.0, 315.0, 0.0, 45.0):
+        outer = phi in (135.0, 180.0, 225.0, 270.0, 315.0)
+        if not outer and phi in (90.0, 0.0, 45.0):
+            continue                                 # inside the block
+        g.push(_turret_face(g, c, phi, apo, side_len, 0.0, zt))
+        tsh = pt.Shell(-side_len / 2, 0.0, side_len / 2, 0.3, -0.2, zt)
+        ops = []
+        main = phi in (180.0, 225.0, 270.0)
+        if phi == 225.0:
+            ops.append(("door", tsh.opening(0, side_len / 2, 1.15, 0.0, 2.8, reveal=0.25)))
+        elif main:
+            ops.append(("pub", tsh.opening(0, side_len / 2, 1.0, 0.75, 3.1, reveal=0.2)))
+        if main:
+            for (zz, hh) in ((z1 - 2.85, 2.2), (z2 - 2.6, 1.95), (z3 - 2.35, 1.6), (z3 + 0.45, 1.3)):
+                ops.append((("win", hh), tsh.opening(0, side_len / 2, 0.8, zz, hh, reveal=0.2)))
+        tsh.build(g, lambda k, s, z: ("m_glazed_faience", green) if z < zg + 0.05 else (brick, btint), walls=(0,), zsplit=[zg + 0.05, z3],
+                  uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+        for kind, f in ops:
+            g.push(f)
+            if kind == "door":
+                pt.door(g, 1.15, 2.45, rng, col=jit(srgb("#1C2A24"), rng, 0.04), frame_col=green, panels=4, fanlight=0.32, steps=1, anchor="door")
+            elif kind == "pub":
+                _pub_window(g, 1.0, 3.1, rng, green)
+            else:
+                pt.window(g, 0.8, kind[1], rng, kind="sash", panes=(1, 2), col=jit(mats.WHITE, rng, 0.04), head="stone", interior=rng.choice(["curtains", "lace", None]))
+            g.pop()
+        g.pop()
+    ring = [(c[0] + rv * math.cos(math.radians(22.5 + 45 * k)), c[1] + rv * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+    big = [(c[0] + (rv + 0.18) * math.cos(math.radians(22.5 + 45 * k)), c[1] + (rv + 0.18) * math.sin(math.radians(22.5 + 45 * k))) for k in range(8)]
+    for zz, hh, pts in ((zg, 0.16, big), (z3 - 0.36, 0.22, big), (zt - 0.25, 0.3, big)):
+        g.prism(pts, zz, zz + hh, "m_ashlar_trim", st)
+    g.prism(ring, zt - 0.3, zt + 0.05, "m_ashlar_trim", st, cap_bottom=False)
+    g.push(vg.translate(c[0], c[1], zt + 0.05) @ vg.rot_z(22.5))
+    g.lathe([(rv + 0.1, 0.0), (rv + 0.1, 0.12), (rv * 0.86, 0.5), (rv * 0.55, 1.25), (rv * 0.32, 1.85), (rv * 0.14, 2.5), (rv * 0.07, 2.75), (0.0, 2.85)], 8, "m_zinc",
+            jit(srgb("#5A6062"), rng, 0.04), cap_ends=False)
+    g.pop()
+    g.lathe([(0.0, 0.0), (0.06, 0.0), (0.04, 0.5), (0.1, 0.6), (0.0, 0.75), (0.02, 1.3), (0.0, 1.35)], 8, "m_iron", ik.IRON, center=(c[0], c[1], zt + 2.85))
+    # the sign on its bracket from the turret (no words: a painted panel in a gilt frame), the lantern over the door
+    sp = c + np.array([-1.0, -1.0]) / math.sqrt(2) * (apo + 0.05)
+    dd = np.array([-1.0, -1.0]) / math.sqrt(2)
+    tip = sp + dd * 0.9
+    g.beam((sp[0], sp[1], z1 - 0.6), (tip[0], tip[1], z1 - 0.6), 0.05, 0.05, "m_iron", ik.IRON, up=Z)
+    mid = sp + dd * 0.6
+    g.beam((sp[0], sp[1], z1 - 1.2), (mid[0], mid[1], z1 - 0.62), 0.03, 0.03, "m_iron", ik.IRON, up=Z)
+    bc = sp + dd * 0.55
+    g.push(vg.translate(bc[0], bc[1], z1 - 0.62) @ vg.rot_z(225.0))
+    g.box((-0.36, -0.03, -1.1), (0.36, 0.03, -0.08), "m_paint", jit(srgb("#3A2A1E"), rng, 0.04), bevel=True)
+    g.box((-0.31, -0.035, -1.04), (0.31, 0.035, -0.14), "m_paint", jit(srgb("#7A2E22"), rng, 0.05))
+    g.box((-0.12, -0.04, -0.72), (0.12, 0.04, -0.44), "m_brass", mats.BRASS)
+    g.pop()
+    lp = c + np.array([-1.0, -1.0]) / math.sqrt(2) * (apo + 0.55)
+    g.beam((lp[0] + 0.35, lp[1] + 0.35, 3.3), (lp[0], lp[1], 3.3), 0.04, 0.04, "m_iron", ik.IRON, up=Z)
+    g.box((lp[0] - 0.17, lp[1] - 0.17, 2.85), (lp[0] + 0.17, lp[1] + 0.17, 3.25), "glass_window", (1, 1, 1))
+    g.box((lp[0] - 0.2, lp[1] - 0.2, 3.25), (lp[0] + 0.2, lp[1] + 0.2, 3.32), "m_iron", ik.IRON)
+    # the footways inside the plot, the cellar flap with barrels by it
+    pad = tk.lane(g, -7.45, -7.5, 7.95, y0 + 0.1, rng, slot="m_paving", col=(0.9, 0.88, 0.85), z=0.08, seed=seed + 4, puddles=1)
+    tk.lane(g, -7.45, y0 + 0.1, x0 + 0.1, 7.45, rng, slot="m_paving", col=(0.88, 0.86, 0.83), z=0.08, seed=seed + 5, puddles=0)
+    fx = x0 + 5.0
+    zz = pad.height(fx, -6.85)
+    for sx in (-1, 1):
+        g.box((fx + sx * 0.02 - (0.62 if sx < 0 else 0.0), -7.25, zz - 0.02), (fx + sx * 0.02 + (0.62 if sx > 0 else 0.0), -6.4, zz + 0.012), "m_timber_bare",
+              jit(srgb("#5A4E40"), rng, 0.08))
+    for k in range(3):
+        g.push(vg.translate(0.0, 0.0, zz))
+        more.barrel(g, fx + 1.3 + k * 0.66, -6.8 + (0.05 if k % 2 else -0.05), rng, h=0.82, r=0.29)
+        g.pop()
+    # the back wing on the side street, the yard with its wall, gate and empties
+    wx0, wx1, wy0, wy1, wz = x0, -1.0, y1, 7.2, 7.4
+    wing = rf.ridge_piece(wx0, wx1, wy0, wy1, wz, 35.0, "y", (0.0, 0.0), oh=0.2, verge=(0.0, 0.18), verge_kind=(None, "plain"), sag=0.04, seed=seed + 2)
+    wsh = pt.Shell(wx0, wy0, wx1, wy1, -0.2, wing.z_ridge)
+    wwin = [wsh.opening(3, s, 1.0, zz, 1.5, reveal=0.22) for s in (1.4, 3.4) for zz in (1.0, 4.4)]
+    wdoor = wsh.opening(1, 2.4, 1.0, 0.0, 2.15, reveal=0.22)
+    wsh.build(g, (brick, tuple(c * 0.9 for c in btint)), clip=wing.wall_clip(), walls=(1, 2, 3), zsplit=[wz], uvoff=(rng.uniform(0, 2), 0), shade=soot, cell=2.0)
+    for f in wwin:
+        g.push(f)
+        pt.window(g, 1.0, 1.5, rng, kind="sash", panes=(2, 2), col=jit(mats.WHITE, rng, 0.05), head="arch", worn=0.4)
+        g.pop()
+    g.push(wdoor)
+    pt.door(g, 1.0, 2.15, rng, col=jit(srgb("#3A4A3A"), rng, 0.05), frame_col=jit(srgb("#3A4A3A"), rng, 0.05), planks=True, steps=1, worn=0.5)
+    g.pop()
+    tk.course_roof_y(g, wx0, wx1, wy0, wy1, wz, 35.0, rng, col=(0.82, 0.82, 0.86), oh=0.2, verge=0.15)
+    pt.chimney(g, -3.8, wy1 - 0.4, wing.height(-3.8, wy1 - 0.5) - 0.5, wing.z_ridge + 0.6, 0.55, 0.5, brick, (0.86, 0.8, 0.78), 2, [wing], rng, "chimney_c")
+    tk.lane(g, wx1, y1, 7.95, 7.45, rng, slot="m_cobble", col=(0.86, 0.84, 0.8), z=0.05, seed=seed + 3, puddles=1)
+    pt.low_wall(g, (wx1, 7.3), (7.85, 7.3), rng, h=1.9, th=0.23, slot=brick, col=tuple(c * 0.9 for c in btint), coping=ik.STONE_GREY, gate=(4.0, 2.2), piers=False)
+    for k in range(5):
+        more.crate(g, 5.6 + (k % 3) * 0.6, 4.6 + (k // 3) * 0.45, 0.06 + 0.0, rng, w=0.5, d=0.36, h=0.3, rz=rng.uniform(-6, 6))
+    for k in range(4):
+        more.barrel(g, 1.0 + k * 0.7, 6.6, rng, h=0.8, r=0.28)
+    g.anchor("door_b", (3.0, y1 + 0.9, 0.0))
+    P = []
+    pr = random.Random(seed + 7)
+    ik.weeds_along(P, (wx1 + 0.2, 7.1), (7.7, 7.1), pr, lambda x, y: 0.05, every=1.4, off=(0.0, 0.2), side=1, big=0.0, skip=0.5)
+    return {"main": g, "parts": [], "plants": P, "age": 0.7}
+
+
+def _pub_window(g, w, h, rng, green):
+    """A public house window: a dark green frame, the lower lights frosted (a pale glass with a little pattern, no words),
+    clear glass above in small panes, a dark room behind."""
+    y0 = 0.08
+    g.box((-w / 2, y0 - 0.02, 0.0), (w / 2, y0 + 0.06, 0.07), "m_paint", green, skip=("y1",))
+    g.box((-w / 2, y0 - 0.02, h - 0.07), (w / 2, y0 + 0.06, h), "m_paint", green, skip=("y1",))
+    for x in (-w / 2 + 0.035, 0.0, w / 2 - 0.035):
+        g.box((x - 0.035, y0 - 0.02, 0.07), (x + 0.035, y0 + 0.06, h - 0.07), "m_paint", green, skip=("y1", "z0", "z1"))
+    zf = h * 0.55
+    g.box((-w / 2 + 0.07, y0 - 0.015, zf - 0.03), (w / 2 - 0.07, y0 + 0.05, zf + 0.03), "m_paint", green, skip=("y1",))
+    g.quad((-w / 2, y0 + 0.02, 0.07), (w / 2, y0 + 0.02, 0.07), (w / 2, y0 + 0.02, zf), (-w / 2, y0 + 0.02, zf), "m_matte", jit(srgb("#B8BEB4"), rng, 0.04))
+    for k in range(3):                                      # the etched pattern: a band and a border, a shade darker
+        zz = 0.25 + k * (zf - 0.5) / 2
+        g.quad((-w / 2 + 0.1, y0 + 0.015, zz), (w / 2 - 0.1, y0 + 0.015, zz), (w / 2 - 0.1, y0 + 0.015, zz + 0.05), (-w / 2 + 0.1, y0 + 0.015, zz + 0.05), "m_matte",
+               jit(srgb("#9AA298"), rng, 0.04))
+    for i in range(1, 4):
+        x = -w / 2 + w * i / 4
+        g.box((x - 0.012, y0, zf + 0.03), (x + 0.012, y0 + 0.04, h - 0.07), "m_paint", green, skip=("y1", "z0", "z1"))
+    g.box((-w / 2 + 0.07, y0, zf + (h - zf) * 0.5 - 0.012), (w / 2 - 0.07, y0 + 0.04, zf + (h - zf) * 0.5 + 0.012), "m_paint", green, skip=("y1", "x0", "x1"))
+    g.quad((-w / 2, y0 + 0.02, zf), (w / 2, y0 + 0.02, zf), (w / 2, y0 + 0.02, h), (-w / 2, y0 + 0.02, h), "glass_window")
+    t = rng.uniform(0.03, 0.06)
+    g.quad((-w / 2, y0 + 1.0, 0.0), (w / 2, y0 + 1.0, 0.0), (w / 2, y0 + 1.0, h), (-w / 2, y0 + 1.0, h), "nosnow_interior", (t, t * 0.96, t * 0.9))

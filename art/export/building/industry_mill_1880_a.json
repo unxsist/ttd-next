@@ -51,45 +51,42 @@
    39.88
   ]
  },
- "tris": 122425,
+ "tris": 56671,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
-  "m_matte",
-  "m_timber_bare",
-  "m_paint",
-  "m_brick_buff",
   "m_cobble",
   "glass_water_puddle",
   "m_iron",
+  "m_paint",
   "glass_window",
   "nosnow_interior",
   "m_brass",
   "m_roof_slate",
   "m_roof_slate_plain",
   "m_roof_clay_plain",
+  "m_matte",
+  "m_timber_bare",
   "m_timber",
-  "m_plaster",
+  "m_brick_buff",
   "emit_hearth",
   "foliage_grass"
  ],
  "vertex_color": true,
- "textures": 29,
- "bytes": 63168632,
- "problems": [
-  "122425 triangles, over the 60000 guideline for 'building'"
- ],
+ "textures": 28,
+ "bytes": 53435052,
+ "problems": [],
  "notes": "Five-storey brick spinning mill of the 1880s on 6 x 3 tiles: eleven bays of iron windows between brick piers, buff bands at the floors, a stone cornice, a long slate roof, the taking-in doors stacked in one bay with a jib and chain; the stair and water tower at the back east corner with its tank stage and pyramid roof; the engine house (tall round-headed windows, a round window in its gable), the boiler house with a firing door glowing (emit_hearth), the square chimney of 40 m; a setted yard behind gate piers with the timekeeper's lodge, cotton bales by the hoist, a cart, a gas lamp. In 1995 it becomes industry_mill_1880_a_loft on the same footprint. Anchors: chimney_a (40 m stack: heavy smoke), chimney_b (the lodge), steam_a, light_firing, door, door_tower. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
   "file": "industry_mill_1880_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 5.7,
-  "coverage": 0.264,
-  "area_m2": 8629.26,
-  "borrowed_faces": 36159,
-  "seconds": 7.6,
+  "px_per_m": 6.6,
+  "coverage": 0.337,
+  "area_m2": 8181.82,
+  "borrowed_faces": 17462,
+  "seconds": 17.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -102,10 +99,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.374,
-   0.068,
-   0.16,
-   0.486
+   0.301,
+   0.061,
+   0.154,
+   0.507
   ]
  },
  "footprint_m": [

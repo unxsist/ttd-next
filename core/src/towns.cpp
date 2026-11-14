@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #endif
+#include <map>
 #include <vector>
 
 #include "sim_internal.h"
@@ -94,7 +95,7 @@ u8 era_surface(const World& w, u8 cls, bool town) {
 enum : u8 {
     kSpotPlanned = 0x40, // a flag on a plot kind: the plan's block says so (no station quarter over it)
     kSpotStreet = 0xFD,  // kept open beyond the end of a street: it may go on (no building)
-    kSpotNoBuild = 0xFE, // nothing at all: a park, an industry's block, the ring road's line
+    kSpotNoBuild = 0xFE, // nothing at all: a park, the ring road's line
     kSpotSite = 0xFF,    // a building site
 };
 
@@ -228,7 +229,7 @@ Land town_land(const World& w, const Town& t, u32 town_id) {
     for (const PlanArea& b : t.plan_blocks)
         for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
             for (i32 x = max_of<i32>(b.x0, l.x0); x <= min_of<i32>(b.x1, l.x1); ++x)
-                l.spot[l.at(x, y)] = (b.kind == kPlotPark || b.kind == kPlotIndustry) ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(b.kind | static_cast<u8>(kSpotPlanned));
+                l.spot[l.at(x, y)] = b.kind == kPlotPark ? static_cast<u8>(kSpotNoBuild) : static_cast<u8>(b.kind | static_cast<u8>(kSpotPlanned)); // an industry block: for industry plots only
     for (const PlanArea& b : t.plan_reserves) {
         if (b.kind == kReserveGrowth) continue;
         for (i32 y = max_of<i32>(b.y0, l.y0); y <= min_of<i32>(b.y1, l.y1); ++y)
@@ -521,6 +522,7 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
             const std::size_t i = l.at(x, y);
             const u8 spot = l.spot[i];
             if (spot >= kSpotStreet) return false;
+            if (((spot & 0x3Fu) == kPlotIndustry) != (ot.plot == kPlotIndustry)) return false; // works on industry land, nothing else there
             if (l.house[i] != 0) {
                 if (!renew) return false;
                 const u32 h = l.house[i] - 1;
@@ -544,7 +546,8 @@ bool try_fit(const World& w, const Land& l, const ObjectType& ot, i32 ax, i32 ay
 }
 
 bool suits_spot(const ObjectType& ot, u8 spot) {
-    if (spot >= kSpotStreet || spot == kPlotPark || spot == kPlotIndustry) return false;
+    if (spot >= kSpotStreet || spot == kPlotPark) return false;
+    if (spot == kPlotIndustry || ot.plot == kPlotIndustry) return spot == kPlotIndustry && ot.plot == kPlotIndustry; // the plan's industry blocks: works only
     switch (ot.plot) {
     case kPlotHousing: return true;
     case kPlotCentre: return spot == kPlotCentre || spot == kPlotStationQuarter;
@@ -750,7 +753,8 @@ std::vector<Anchor> anchors_for(const World& w, const Town& t, const Land& l, St
                     // The plan's station quarter first, whenever its time comes (its tall buildings).
                     const bool quarter = l.spot[i] == static_cast<u8>(static_cast<u8>(kPlotStationQuarter) | static_cast<u8>(kSpotPlanned));
                     const i32 d = max_of(abs_of(x - t.cx), abs_of(y - t.cy));
-                    if (e >= 0) l.grow.push_back(Anchor{quarter ? d - 1000 : d, x, y, e});
+                    const bool works = (l.spot[i] & 0x3Fu) == kPlotIndustry; // the plan's industry land: only works go there, so last
+                    if (e >= 0) l.grow.push_back(Anchor{quarter ? d - 1000 : (works ? d + 100000 : d), x, y, e});
                 }
             std::sort(l.grow.begin(), l.grow.end(), anchor_before);
             l.grow_ready = true;
@@ -826,6 +830,8 @@ bool town_step(World& w, u32 slot, Step step) {
     // From one of the best few, on down the list until something fits (the nearest gaps may be
     // too small for anything built now).
     const u32 tries = min_of<u32>(256, static_cast<u32>(anchors.size()));
+    bool counted = false;
+    std::map<u32, u32> limited; // the types with a per-town limit: how many it has
     for (u32 n = 0; n < tries; ++n) {
         const Anchor& a = anchors[(first + n) % anchors.size()];
         const u8 spot = spot_of(l, a.x, a.y);
@@ -847,10 +853,27 @@ bool town_step(World& w, u32 slot, Step step) {
         }
         // The plan's station quarter is held for the tall buildings (yards and sidings until then).
         if (spot == kPlotStationQuarter && (l.spot[l.at(a.x, a.y)] & kSpotPlanned) != 0) cls_lo = max_of<u8>(cls_lo, 4);
+        // What faces the street here: a main road or an arterial (for a garage, a car park)?
+        bool main_road = spot == kPlotStationQuarter;
+        if (const i32 rx = a.x + kEdgeDx[a.e], ry = a.y + kEdgeDy[a.e]; w.map.has_tile(rx, ry)) main_road = main_road || road_class(w.map.tile(rx, ry).road) >= kRoadMain;
         for (i32 cls = cls_hi; cls >= cls_lo; --cls) {
             std::vector<u16> types;
-            for (const u16 i : by_class[cls])
-                if (suits_spot(c.objects[i], spot)) types.push_back(i);
+            for (const u16 i : by_class[cls]) {
+                const ObjectType& cand = c.objects[i];
+                if (!suits_spot(cand, spot) || (cand.main_road && !main_road)) continue;
+                if (cand.per_people != 0) { // at most one for every so many people
+                    if (!counted) { // (counted once a step: the types with a limit, standing or going up)
+                        counted = true;
+                        for (const House& h : t.houses)
+                            if (const MapObject* o = w.map.objects.get(h.object); o != nullptr && c.objects[o->type].per_people != 0) ++limited[o->type];
+                        for (const Site& st : t.sites)
+                            if (st.type != kSiteNoType && c.objects[st.type].per_people != 0) ++limited[st.type];
+                    }
+                    const auto it = limited.find(i);
+                    if ((it == limited.end() ? 0u : it->second) >= t.population / cand.per_people) continue;
+                }
+                types.push_back(i);
+            }
             if (types.empty()) continue;
             const u32 tk = hash3(key, n, static_cast<u32>(cls));
             for (std::size_t k = 0; k < types.size(); ++k) {
@@ -861,8 +884,9 @@ bool town_step(World& w, u32 slot, Step step) {
                     Fit f;
                     if (!try_fit(w, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f)) continue;
                     const i32 people = ot.population;
-                    if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4)) continue;
-                    if (step == Step::Renew && (!f.all_outdated || people * 4 < f.old_people * 3)) continue;
+                    if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4) && ot.per_people == 0) continue; // (an amenity: its limit decides)
+                    if (ot.per_people != 0 && f.old_people > 4 * ot.fp_w * ot.fp_h) continue; // an amenity takes only thinly built land
+                    if (step == Step::Renew && (!f.all_outdated || (people * 4 < f.old_people * 3 && ot.per_people == 0))) continue; // (an amenity may take fewer people's place)
                     if (step == Step::Decline && people >= f.old_people) continue;
                     if (step != Step::Grow && f.olds.empty()) continue;
                     if (step == Step::Grow && a.key >= 0) w.towns.at(slot).grow_from = static_cast<u16>(max_of<i32>(0, a.key - 2));
@@ -914,7 +938,7 @@ bool extend_street(World& w, u32 slot) {
                 const i32 by = ny + kEdgeDy[e];
                 if (!l.in(bx, by) || !l.in(nx, ny)) continue;
                 const u8 spot = l.spot[l.at(nx, ny)];
-                if (spot == kSpotNoBuild || spot == kSpotSite || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m.tile(nx, ny))) continue;
+                if (spot == kSpotNoBuild || spot == kSpotSite || (spot < kSpotStreet && (spot & 0x3Fu) == kPlotIndustry) || l.house[l.at(nx, ny)] != 0 || !town_free_tile(m.tile(nx, ny))) continue;
                 if (m.tile_high(nx, ny) - m.tile_low(nx, ny) > 1) continue;
                 if (town_road_at(m.tile(bx, by))) continue;
                 // Not alongside another street: a street going on keeps a tile clear on each side,
@@ -937,7 +961,8 @@ bool extend_street(World& w, u32 slot) {
                     for (int k = 1; k <= 3 && open; ++k) {
                         const i32 sx = nx + k * kEdgeDx[sd];
                         const i32 sy = ny + k * kEdgeDy[sd];
-                        open = l.in(sx, sy) && l.spot[l.at(sx, sy)] < kSpotStreet && l.house[l.at(sx, sy)] == 0 && town_free_tile(m.tile(sx, sy));
+                        open = l.in(sx, sy) && l.spot[l.at(sx, sy)] < kSpotStreet && (l.spot[l.at(sx, sy)] & 0x3Fu) != kPlotIndustry && l.house[l.at(sx, sy)] == 0 &&
+                               town_free_tile(m.tile(sx, sy));
                     }
                     plots = plots || open;
                 }

@@ -1245,14 +1245,12 @@ to 2045), the units `emu_2005_a_cab`, `_mid`, `_cab_rear` (Linnet, 2005 to 2045)
 electric ones needing wires, and the high-speed set after the Peregrine, `hst_2040_a_power`,
 `_power_rear` and `_trailer` (Tern, 2040 on). The 1970 unit is `emu_1970_a_cab`, `_mid`,
 `_cab_rear` (Kittiwake). The Swift is `maglev_2045_lead_a`, `maglev_2045_mid_a` and
-`maglev_2045_lead_a_rear`.
+`maglev_2045_lead_a_rear`. Every train has its own art now; nothing borrows another's body.
 
 Every vehicle with its own art takes its length, bogies, axles and guide points from its sidecar
 (`docs/art/review/rolling/eras/dimensions.md`). The coaches are 20 and 23 m, the Peregrine 22 m
-power cars and 18.7 m trailers, the Swift's lead cars 38 m and its middle cars 26 m. Only these
-still borrow another vehicle's look (`asset`):
-- the Tern's rear power car (its power car, turned) and its trailer (the Peregrine's);
-- the 1970 wagons and `wagon_grain_a`.
+power cars and 18.7 m trailers, the Swift's lead cars 38 m and its middle cars 26 m.  The Linnet's cars are 24 m, the Avocet's 25 m, the Tern's power cars 24 m and its trailers
+20 m, the 1970 wagons 15 and 20 m.
 
 `fare` (per mille, default 1000) is what a vehicle's passengers pay against an ordinary coach. The
 maglev cars charge a premium.
@@ -1360,8 +1358,19 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   era's); *decline* (a building above what its place now allows, given up or replaced smaller).
   The plan's station quarter is held for buildings of class 4 and up (yards and sidings until
   then), and its plots come first when their time comes.
-  Survivors (`keep`: church, inn, school), the conservation core (3 tiles round the centre) and
+  Survivors (`keep`: church, inn, school, cinema), the conservation core (3 tiles round the centre) and
   about one building in six (keyed) are never replaced, so every era leaves streets behind.
+- **Amenities and works.**
+  - An amenity (`per <people>` in the registry: the cinema, the civic centre, the car park and the
+    garages) is built at most once for every so many people in its town.
+  - It may take an old building's place in a densify or renew step without housing as many people,
+    but only on thinly built land (at most 4 people a tile).
+  - `main_road` types (the car park, the garages) stand where a main road or an arterial passes, or
+    in the station quarter.
+  - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
+    stands there, and no street runs into them. Their land is tried last.
+  - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.
+    Madderbridge reaches 46,370 people in 2050 (45k target).
 - **Building sites** (`Town::sites`, `Site`): every new building goes up in stages the engine
   draws from the asset contract's renewal kit: `kSiteScaffold` (the old buildings stand, fenced and
   scaffolded), `kSiteDemolish` (they come down: rubble, dust), `kSiteCleared` (mud, puddles,

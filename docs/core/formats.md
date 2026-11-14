@@ -9,9 +9,11 @@ blanks, `"double quotes"` round text with spaces, `#` starts a comment.
 object <id> <category> [footprint <w> <h>] [height <m>] [radius <dm>] [edge | edge_y] [water] [asset <id>]
        [population <n>] [accept <passenger points> <mail points>] [accepts <cargo> <points>]
        [class <1..6>] [plot housing|centre|industry|station_quarter] [years <first> <last>] [keep]
+       [main_road] [per <people>]
 ```
 
-`class`, `plot`, `years` and `keep` say what towns build through the decades (docs/core/api.md 17.5).
+`class`, `plot`, `years`, `keep`, `main_road` and `per` say what towns build through the decades
+(docs/core/api.md 17.5).
 
 Explained at the top of the file itself. Category is `building`, `nature`, `prop`, `life` or
 `structure`. The order of the lines is the type index the simulation uses; snapshots store the

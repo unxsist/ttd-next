@@ -169,7 +169,7 @@
   "coverage": 0.581,
   "area_m2": 61.6,
   "borrowed_faces": 360,
-  "seconds": 2.3,
+  "seconds": 7.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -307,11 +307,11 @@
   },
   "m_wheel_paint": {
    "base_color_linear": [
-    0.305,
-    0.305,
-    0.2874
+    0.117,
+    0.1195,
+    0.1144
    ],
-   "roughness": 0.45,
+   "roughness": 0.48,
    "metallic": 0.6
   },
   "nosnow_rubber": {

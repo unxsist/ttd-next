@@ -154,7 +154,6 @@ end
 # Stand-in: drawn as the covered van until a grain wagon of its own is made (docs/core/api.md, 15.5).
 vehicle wagon_grain_a
   name "Grain van"
-  asset wagon_van_a
   role wagon
   length 6000
   mass 11000
@@ -649,15 +648,14 @@ end
 # look until the art exists). wagon_grain_1970_a is NEW (proposed to the era bible).
 vehicle wagon_hopper_1970_a
   name "Bogie coal hopper"
-  asset wagon_coal_a
+  length 15000
+  bogie 2600 460 -915 915
+  bogie 12400 460 -915 915
+  guide 2600 12400
   role wagon
-  length 6000
   mass 22000
   max_speed 33300
   brake 800
-  axle 1550 475
-  axle 4450 475
-  guide 1550 4450
   price 1400
   running_cost 90
   capacity coal 40
@@ -667,15 +665,14 @@ end
 
 vehicle wagon_grain_1970_a
   name "Covered grain hopper"
-  asset wagon_grain_a
+  length 15000
+  bogie 2600 460 -915 915
+  bogie 12400 460 -915 915
+  guide 2600 12400
   role wagon
-  length 6000
   mass 22000
   max_speed 33300
   brake 800
-  axle 1550 475
-  axle 4450 475
-  guide 1550 4450
   price 1500
   running_cost 90
   capacity grain 38
@@ -685,15 +682,14 @@ end
 
 vehicle wagon_container_1970_a
   name "Container flat"
-  asset wagon_van_a
+  length 20000
+  bogie 3750 460 -915 915
+  bogie 16250 460 -915 915
+  guide 3750 16250
   role wagon
-  length 6000
   mass 20000
   max_speed 33300
   brake 800
-  axle 1550 475
-  axle 4450 475
-  guide 1550 4450
   price 1600
   running_cost 100
   capacity flour 32
@@ -727,7 +723,6 @@ end
 
 vehicle hst_2040_a_power_rear
   name "Tern power car (rear)"
-  asset hst_2040_a_power
   length 24000
   bogie 18250 460 -1250 1250
   bogie 5750 460 -1250 1250
@@ -750,11 +745,10 @@ end
 
 vehicle hst_2040_a_trailer
   name "Tern trailer"
-  asset hst_1995_a_trailer
-  length 18700
-  bogie 3350 460 -1250 1250
-  bogie 15350 460 -1250 1250
-  guide 3350 15350
+  length 20000
+  bogie 3750 460 -1250 1250
+  bogie 16250 460 -1250 1250
+  guide 3750 16250
   role coach
   mass 34000
   max_speed 83300

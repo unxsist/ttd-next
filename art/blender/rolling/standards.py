@@ -136,7 +136,7 @@ MATERIALS = {
     "m_bus_relief":       (_srgb(218, 206, 170), 0.40, 0.0),  # the cream relief band of a bus livery (fixed)
     "m_chrome":           (_srgb(206, 208, 212), 0.16, 1.0),  # bumpers, grilles, hubcaps, trim: the shared layer dulls it
     "m_car_trim":         (_srgb(28, 29, 30), 0.62, 0.0),     # black plastic and rubber trim on the body
-    "m_wheel_paint":      (_srgb(150, 150, 146), 0.45, 0.6),  # painted steel wheels
+    "m_wheel_paint":      (_srgb(96, 97, 95), 0.48, 0.6),    # painted steel wheels, bumpers and tanks: worn silver-grey, never white
     "m_canvas":           (_srgb(112, 108, 92), 0.88, 0.0),   # lorry tilts, tourer hoods: proofed canvas
     "nosnow_rubber":      (_srgb(22, 22, 23), 0.86, 0.0),     # tyres
     "glass_car":          (_srgb(22, 27, 31), 0.05, 0.0),     # car glass: a dark cabin behind it (no interior is modelled)

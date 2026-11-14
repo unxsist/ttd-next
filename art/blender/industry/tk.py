@@ -28,6 +28,10 @@ TK = {
     "m_stone_boardmark": dict(tex="concrete_boardmarked", tile=2.0, rough=(0.92, -0.04, 0.03), flat=srgb("#84827C"), normal=1.0),
     "glass_office": dict(tex=None, tile=1.0, rough=0.04, flat=srgb("#1D3436"), alpha=1.0),
     "emit_neon": dict(tex=None, tile=1.0, rough=0.4, flat=(0.35, 1.0, 0.75), emit=4.0),
+    # a lit shop window's display: Unreal's M_Emit glows at 14 x a sunlit white surface times base colour times vertex
+    # colour, so the tint sets the brightness (about 0.1: a lit room by day, not a lamp); the review matches it
+    # (era_review.fix_emit multiplies the vertex colour in, strength 14)
+    "emit_shop": dict(tex=None, tile=1.0, rough=0.6, flat=(1.0, 0.92, 0.8), emit=14.0),
 }
 for _k, _v in TK.items():
     mats.SLOTS.setdefault(_k, _v)
@@ -76,6 +80,13 @@ def flat_roof(g, x0, y0, x1, y1, z, rng, parapet=0.45, wall=0.25, parapet_slot="
             g.beam(m(a, wall * 0.5, z + parapet + 0.04), m(b, wall * 0.5, z + parapet + 0.04), wall + 0.08, 0.08, coping, jit(coping_col, rng, 0.03), up=Z,
                    ext=e2, bevel=True)
     return pad
+
+
+def course_roof_y(g, x0, x1, y0, y1, z_eave, pitch, rng, **kw):
+    """course_roof with its ridge along Y: built in a frame turned a quarter (x' = y, y' = -x)."""
+    g.push(vg.frame((0.0, 0.0, 0.0), (0, 1, 0), (-1, 0, 0)))
+    course_roof(g, y0, y1, -x1, -x0, z_eave, pitch, rng, **kw)
+    g.pop()
 
 
 def course_roof(g, x0, x1, y0, y1, z_eave, pitch, rng, slot="m_roof_slate", col=(0.86, 0.86, 0.9), oh=0.3, verge=0.2, ridge_col=None, gauge=None):
@@ -167,37 +178,42 @@ def aerial(g, x, y, z, rng, h=2.2):
 # ---------------------------------------------------------------- walls and openings
 
 def interior(g, w, h, depth, rng, tone=None, ceiling=True, lit=False):
-    """The room behind a big pane: a back, sides, floor and ceiling, its own tone (some rooms lit, some dark). lit: a shop
-    with its lights on: the shelving on the back wall glows (emit_room, which the engine dims by day and raises at dusk),
-    the room paler, so from the game camera the window reads as goods and light, not a black pane."""
+    """The room behind a big pane: a back, sides, floor and ceiling, its own tone (some rooms lit, some dark).
+    lit: a shop window with its lights on, with no glass in front of it (Unreal draws every glass_ slot opaque, a dark
+    room painted on the pane, so nothing behind glass ever shows in the game): a shallow display whose goods and back
+    panel are self-lit (emit_shop, tinted low), so from the game camera, under an awning, the window reads as lit goods
+    by day and glows at dusk."""
     t = tone if tone is not None else rng.uniform(0.012, 0.05)
     if lit:
-        t = max(t, rng.uniform(0.16, 0.26))
+        depth = min(depth, 0.9)
+        t = max(t, rng.uniform(0.1, 0.16))
     c = (t, t * 0.97, t * 0.93)
     a, y0, y1 = w / 2, 0.15, depth
     faces = [(0, 1, 2, 3), (4, 0, 3, 7), (1, 5, 6, 2), (4, 5, 1, 0)]
     if ceiling:
         faces.append((3, 2, 6, 7))
     g.add([(-a, y1, -0.02), (a, y1, -0.02), (a, y1, h), (-a, y1, h), (-a, y0, -0.02), (a, y0, -0.02), (a, y0, h), (-a, y0, h)], faces, "nosnow_interior", c)
-    if lit:
-        za, zb, yy = h * 0.3, h * 0.92, y1 - 0.02
-        g.add([(-a * 0.92, yy, za), (a * 0.92, yy, za), (a * 0.92, yy, zb), (-a * 0.92, yy, zb)], [(0, 1, 2, 3)], "emit_window", (1.0, 1.0, 1.0))
-        # the display just inside the glass, in daylight: what the game camera sees first when it looks down through a shop window
-        g.box((-a + 0.05, y0 + 0.02, 0.0), (a - 0.05, y0 + 0.6, 0.06), "m_matte", jit(rng.choice([srgb("#D8D0C0"), srgb("#B89A70"), srgb("#E4E0D8")]), rng, 0.05))
-        x = -a + 0.12
-        while x < a - 0.2:
-            ww, dd, hh = rng.uniform(0.12, 0.34), rng.uniform(0.12, 0.3), rng.uniform(0.1, 0.42)
-            yo = y0 + 0.08 + rng.uniform(0.0, 0.5 - dd)
-            g.box((x, yo, 0.06), (min(x + ww, a - 0.1), yo + dd, 0.06 + hh), "m_matte",
-                  jit(rng.choice([srgb("#E8E2D2"), srgb("#C8402E"), srgb("#2E5A8A"), srgb("#E0B83A"), srgb("#5A8A4A"), srgb("#F0EEE8"), srgb("#8A5A3A"),
-                                  srgb("#D8A0A0")]), rng, 0.08))
-            x += ww + rng.uniform(0.04, 0.2)
-        for k in range(int(a * 1.8 / 0.3)):      # goods on the shelves, dark against the light
-            x = -a * 0.9 + k * 0.3 + rng.uniform(0.0, 0.05)
-            for zz in (za + 0.05, (za + zb) / 2):
-                hh = rng.uniform(0.08, 0.22)
-                g.box((x, yy - 0.25, zz), (min(x + rng.uniform(0.1, 0.22), a * 0.9), yy - 0.04, zz + hh), "m_matte",
-                      jit(rng.choice([srgb("#6A5040"), srgb("#B8A888"), srgb("#4A5A40"), srgb("#8A3A30"), srgb("#D8D0B8"), srgb("#3A4A5A")]), rng, 0.1))
+    if not lit:
+        return
+    yy = y1 - 0.02
+    k = rng.uniform(0.08, 0.13)
+    g.add([(-a + 0.03, yy, 0.02), (a - 0.03, yy, 0.02), (a - 0.03, yy, h * 0.96), (-a + 0.03, yy, h * 0.96)], [(0, 1, 2, 3)], "emit_shop", (k, k * 0.96, k * 0.9))
+    # the display bed and its goods: bright, self-lit colours, set out from the front of the window to the back
+    g.box((-a + 0.03, y0 - 0.1, 0.0), (a - 0.03, yy - 0.01, 0.05), "m_matte", jit(rng.choice([srgb("#D8D0C0"), srgb("#B89A70"), srgb("#E4E0D8")]), rng, 0.05))
+    # tins, jars, bolts of cloth, boxes, loaves: worn period colours, mostly paper and card, a few labels of colour
+    GOODS = [srgb("#C8BCA4"), srgb("#A88E6A"), srgb("#8A3A2E"), srgb("#3E5266"), srgb("#B89A50"), srgb("#D8D0BC"), srgb("#6E5A44"), srgb("#5A6A4A"),
+             srgb("#C8BCA4"), srgb("#A88E6A")]
+    for row, (ya, yb, hmax) in enumerate(((y0 - 0.05, y0 + 0.25, 0.35), (y0 + 0.3, yy - 0.05, 0.8))):
+        x = -a + 0.08
+        while x < a - 0.15:
+            ww = rng.uniform(0.06, 0.22)
+            hh = rng.uniform(0.06, hmax)
+            dd = min(rng.uniform(0.1, 0.25), yb - ya)
+            yo = ya + rng.uniform(0.0, max(yb - ya - dd, 0.0))
+            gk = rng.uniform(0.035, 0.06)
+            gc = jit(rng.choice(GOODS), rng, 0.08)
+            g.box((x, yo, 0.05), (min(x + ww, a - 0.08), yo + dd, 0.05 + hh), "emit_shop", tuple(cc * gk for cc in gc), skip=("z0",))
+            x += ww + rng.uniform(0.03, 0.15)
 
 
 def ribbon(g, w, h, rng, bay=1.2, frame=ALU, slot="m_alu", glass="glass_window", depth=0.6, sill=True, sill_slot="m_ashlar_trim", tone=None, open_some=0.08,
@@ -305,8 +321,8 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
                 g.box((x - 0.035, y0 - 0.02, 0.68), (x + 0.035, y0 + 0.06, hs - 0.05), "m_paint", col)
             g.box((a, y0 - 0.02, hs - 0.55), (b, y0 + 0.06, hs - 0.48), "m_paint", col)
             g.box((a, y0 - 0.02, hs - 0.08), (b, y0 + 0.06, hs), "m_paint", col)
-            g.quad((a, y0 + 0.02, 0.68), (b, y0 + 0.02, 0.68), (b, y0 + 0.02, hs - 0.08), (a, y0 + 0.02, hs - 0.08), "glass_window")
-            # the display behind the glass: shelves of goods in the gloom, a little colour
+            if not shop_lit:
+                g.quad((a, y0 + 0.02, 0.68), (b, y0 + 0.02, 0.68), (b, y0 + 0.02, hs - 0.08), (a, y0 + 0.02, hs - 0.08), "glass_window")
             g.push(vg.translate((a + b) / 2, y0, 0.68))
             interior(g, b - a, hs - 0.76, 1.2, rng, rng.uniform(0.04, 0.09), lit=shop_lit)
             g.pop()
@@ -328,6 +344,7 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
         g.box((-w / 2 + 0.2, -0.14, hs + 0.12), (w / 2 - 0.2, -0.12, h - 0.12), "m_paint", jit(srgb("#D8D0B8"), rng, 0.04))
         nl = max(2, int(round(w / 1.8)))
         dl = rng.randrange(nl)
+        shop_lit = rng.random() < 0.85
         for i in range(nl):
             a, b = -w / 2 + w * i / nl, -w / 2 + w * (i + 1) / nl
             g.box((a - 0.03, y0 - 0.04, 0.55), (a + 0.03, y0 + 0.06, hs), "m_brass", srgb("#6A5A3A"))
@@ -337,15 +354,17 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
                 g.pop()
                 g.quad((a, y0 + 0.02, 2.4), (b, y0 + 0.02, 2.4), (b, y0 + 0.02, hs - 0.05), (a, y0 + 0.02, hs - 0.05), "glass_window")
                 continue
-            g.quad((a, y0 + 0.02, 0.55), (b, y0 + 0.02, 0.55), (b, y0 + 0.02, hs - 0.05), (a, y0 + 0.02, hs - 0.05), "glass_window")
+            if not shop_lit:
+                g.quad((a, y0 + 0.02, 0.55), (b, y0 + 0.02, 0.55), (b, y0 + 0.02, hs - 0.05), (a, y0 + 0.02, hs - 0.05), "glass_window")
             g.push(vg.translate((a + b) / 2, y0, 0.55))
-            interior(g, b - a, hs - 0.6, 1.4, rng, rng.uniform(0.05, 0.1), lit=rng.random() < 0.7)
+            interior(g, b - a, hs - 0.6, 1.4, rng, rng.uniform(0.05, 0.1), lit=shop_lit)
             g.pop()
         g.box((-w / 2, y0 - 0.04, hs - 0.06), (w / 2, y0 + 0.06, hs), "m_brass", srgb("#6A5A3A"))
     else:   # 1965
         g.box((-w / 2, -0.04, 0.0), (w / 2, y0 + 0.1, 0.35), "m_stone_precast", (0.7, 0.7, 0.7))
         nl = max(2, int(round(w / 2.2)))
         dl = 0 if door == "left" else nl - 1
+        shop_lit = rng.random() < 0.85
         for i in range(nl):
             a, b = -w / 2 + w * i / nl, -w / 2 + w * (i + 1) / nl
             g.box((a - 0.03, y0 - 0.03, 0.0), (a + 0.03, y0 + 0.06, hs), "m_alu", ALU)
@@ -353,13 +372,14 @@ def shopfront(g, w, h, rng, era="1890", col=None, door="left", fascia=0.7, glass
                 g.quad((a, y0 + 0.02, 0.0), (b, y0 + 0.02, 0.0), (b, y0 + 0.02, 2.2), (a, y0 + 0.02, 2.2), "glass_window")
                 g.box((a + 0.04, y0, 0.95), (b - 0.04, y0 + 0.05, 1.02), "m_alu", ALU)
                 g.push(vg.translate((a + b) / 2, y0, 0.0))
-                interior(g, b - a, hs, 3.0, rng, rng.uniform(0.05, 0.12), lit=rng.random() < 0.75)
+                interior(g, b - a, hs, 3.0, rng, rng.uniform(0.05, 0.12))
                 g.pop()
                 g.quad((a, y0 + 0.02, 2.2), (b, y0 + 0.02, 2.2), (b, y0 + 0.02, hs), (a, y0 + 0.02, hs), "glass_window")
                 continue
-            g.quad((a, y0 + 0.02, 0.35), (b, y0 + 0.02, 0.35), (b, y0 + 0.02, hs), (a, y0 + 0.02, hs), "glass_window")
+            if not shop_lit:
+                g.quad((a, y0 + 0.02, 0.35), (b, y0 + 0.02, 0.35), (b, y0 + 0.02, hs), (a, y0 + 0.02, hs), "glass_window")
             g.push(vg.translate((a + b) / 2, y0, 0.35))
-            interior(g, b - a, hs - 0.35, 3.0, rng, rng.uniform(0.06, 0.14), lit=rng.random() < 0.75)
+            interior(g, b - a, hs - 0.35, 3.0, rng, rng.uniform(0.06, 0.14), lit=shop_lit)
             g.pop()
         g.box((-w / 2, y0 - 0.03, hs - 0.06), (w / 2, y0 + 0.06, hs), "m_alu", ALU)
 

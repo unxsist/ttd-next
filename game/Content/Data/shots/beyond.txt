@@ -10,7 +10,7 @@
 # run on marlvale_2050 with its maglev; "2050: mt=" is seconds after the maglev leaves its station.
 
 segment open 1905
-shot open dur=9 look=1060,900 dist=2600>2300 bearing=40>44 pitch=36 fov=15 blur=3.4
+shot open dur=9 look=1230,965>1215,975 dist=2900>2550 bearing=40>44 pitch=36 fov=15 blur=3.4
 1905: clock=392
 
 segment town 1905>2050 dissolve=4.5,3.0
@@ -24,14 +24,14 @@ shot bridge dur=11 cam=868,918,7g>876,914,7g look=990,946,7 fov=26 blur=0.8
 2050: mt=-50
 
 segment valley 1905>2050 dissolve=7,2.5
-shot valley dur=14 look=1350,985>1215,1010 dist=1150>1110 bearing=45>47 pitch=33 fov=15 blur=2.6
+shot valley dur=14 look=1420,1050>1215,1010 dist=1150>1110 bearing=45>47 pitch=33 fov=15 blur=2.6
 1905: clock=440
 2050: mt=-54
 
-segment station 1905>2050 dissolve=2.0,2.5
-shot station dur=13 look=1204,836 dist=440>400 bearing=74>86 pitch=29 fov=15 blur=1.6
+segment station 1905>2050 dissolve=1.0,2.0
+shot station dur=13 look=1172,985>1204,838 dist=460>420 bearing=74>84 pitch=29 fov=15 blur=1.6
 1905: clock=300
-2050: mt=-41
+2050: mt=-44
 
 segment speed 2050
 shot speed dur=8 cam=1470,390,6g track=m.1 lift=2 lag=3 fov=30 blur=0.6

@@ -1,22 +1,30 @@
-# The film of two years (tools/look/reel.sh passes this to every clip, 1905 and 2050 alike): one grade for both,
-# moved toward the concept art (art/2d/concept/beyond/viaduct_2050, valley_2050): a soft, warm late afternoon,
-# rich but real. Lower, warmer sun; warm shadow fill instead of blue; colour a little fuller than the game's
-# daylight grade; the highlights roll off warm. The 2050 map adds its own air (Content/Data/tune_2050.txt).
+# The film of two years (tools/look/reel.sh passes this to every clip, 1905 and 2050 alike): one grade and one
+# air for both years, toward the concept art (docs/design/beyond_sheet.jpg): a clear, warm late afternoon, rich
+# but real. A low sun for long shadows; clear air with distance only softening the far edge of a high view (the
+# haze starts well behind the subject); colour and contrast a little fuller than the game's daylight grade.
+# Loaded after Content/Data/tune_2050.txt, so its air holds for 2050 too; 2050 keeps only its smokeless chimneys.
 sun.elev.spring = 17
-sun.color.spring = 1.0, 0.76, 0.52
-sun.lux = 9.0
-sky.intensity = 1.15
-atmo.sky_tint = 1.35, 1.65, 2.3
-haze.color.spring = 1.0, 0.82, 0.60
-air.high.top = 0.30
-grade.temp = 7300
-grade.saturation = 0.90
-grade.contrast = 1.08
-grade.shadow_gain = 1.04, 1.0, 0.94
-grade.highlight_gain = 1.02, 0.99, 0.95
-exposure = -0.55
+sun.color.spring = 1.0, 0.78, 0.55
+sun.lux = 9.5
+sky.intensity = 1.2
+atmo.sky_tint = 1.3, 1.6, 2.3
+atmo.mie = 0.005
+atmo.aerial = 0.6
+haze.density.spring = 0.6
+haze.color.spring = 1.0, 0.86, 0.66
+air.high.top = 0.10
+air.high.start = 1.6
+air.high.add = 0.015
+air.low.per_km = 1.2
+air.low.max = 0.6
+air.sun_glow = 0.08
+grade.temp = 7200
+grade.saturation = 1.03
+grade.contrast = 1.20
+grade.shadow_gain = 1.03, 1.0, 0.95
+grade.highlight_gain = 1.03, 1.0, 0.94
+exposure = -0.5
 cloud.cover.spring = -0.30
 cloud.shadow.strength = 0.30
-# rolling stock at half its weathering (game/Tune/film.txt)
 wx.vehicle_age = 0.5
 wx.vehicle_soot = 0.5

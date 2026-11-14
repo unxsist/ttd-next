@@ -3,6 +3,8 @@
 #include "WbCommon.h"
 #include "WbGameMode.h"
 #include "WbObjects.h"
+#include "WbRailAssets.h"
+#include "WbRailWorld.h"
 #include "WbSimBridge.h"
 #include "WbTerrain.h"
 #include "WbTune.h"
@@ -87,6 +89,37 @@ void AWbFuture::BeginPlay()
 		}
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: future: map %s is of %d; maglev %s; film railway %s"), *MapName, EraOfMap(MapName), Maglev.IsBuilt() ? TEXT("built") : TEXT("none"), FilmStep >= 0 ? TEXT("to be laid") : TEXT("no"));
+	LightWorks();
+}
+
+// The works smoke (the house chimneys are lit by the rail world; the industries are drawn by another path and
+// were not): every chimney_* anchor of an industry's asset gets a works plume, where the air has coal smoke in
+// it at all (steam.chimneys; the 2050 map has none). An industry stands on its levelled yard, its asset unturned
+// (the bridge hands it over at bearing 180: the asset's x is east, its y north) on the middle of its footprint.
+void AWbFuture::LightWorks()
+{
+	AWbRailWorld* Rail = AWbRailWorld::Get(this);
+	if (!Host || !Rail || FWbTune::Get().F(TEXT("steam.chimneys"), 1.0f) < 0.5f || FWbTune::Get().F(TEXT("steam.works"), 1.0f) < 0.5f) { return; }
+	const std::shared_ptr<const wb::Snapshot> Snap = Host->Snapshot();
+	if (!Snap || !Snap->map || !Snap->map->content) { return; }
+	const wb::MapSnapshot& Ms = *Snap->map;
+	int32 Stacks = 0;
+	for (const wb::IndustryView& Industry : Ms.industries)
+	{
+		if (Industry.type >= Ms.content->industries.size()) { continue; }
+		const wb::IndustryType& Type = Ms.content->industries[Industry.type];
+		const std::string Asset = Type.asset.empty() ? "industry_" + Type.id : Type.asset;
+		const FWbRailAssetDef& Def = WbRail::Asset(FName(UTF8_TO_TCHAR(Asset.c_str())));
+		if (!Def.bValid) { continue; }
+		const FVector Middle((Industry.x + Type.fp_w * 0.5) * 8.0, (Industry.y + Type.fp_h * 0.5) * 8.0, double(Industry.level));
+		for (const TPair<FName, FVector>& Anchor : Def.Anchors)
+		{
+			if (!Anchor.Key.ToString().StartsWith(TEXT("chimney"))) { continue; }
+			Rail->AddChimneySmoke(Middle + Anchor.Value + FVector(0, 0, 0.3), FWbTune::Get().F(TEXT("steam.works_strength"), 2.6f));
+			++Stacks;
+		}
+	}
+	UE_LOG(LogWb, Display, TEXT("LogWb: future: %d works chimneys smoking"), Stacks);
 }
 
 bool AWbFuture::GetMaglevCar(int32 Index, FVector& OutPos, FVector& OutForward, double& OutSpeed) const

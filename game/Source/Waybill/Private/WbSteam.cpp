@@ -99,8 +99,9 @@ void FWbSteam::Init(AActor* InOwner)
 
 int32 FWbSteam::AddChimney(const FVector& MapPos, float Strength)
 {
-	// Each hearth has its own rhythm, and its smoke meets the still air at its own height.
-	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++, RandRange(5.5f, 12.0f) });
+	// Each hearth has its own rhythm, and its smoke meets the still air at its own height. A strength of 2 or
+	// more is a works chimney (a colliery's, a mill's boiler stack): its coal smoke climbs much higher first.
+	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++, Strength >= 2.0f ? RandRange(22.0f, 38.0f) : RandRange(5.5f, 12.0f) });
 	return Chimneys.Num() - 1;
 }
 
@@ -394,6 +395,18 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 			while (Ch.Clock > ChimneyGap)
 			{
 				Ch.Clock -= ChimneyGap;
+				if (Ch.Strength >= 2.0f)
+				{
+					// A works stack: a thick column of coal smoke, brown-grey, that rises and then leans away on the wind.
+					FPuff& W = Spawn(Ch.Group, Ch.Pos + FVector(RandRange(-0.3f, 0.3f), RandRange(-0.3f, 0.3f), 0.0), FVector(RandRange(-0.2f, 0.2f), RandRange(-0.2f, 0.2f), RandRange(1.6f, 2.4f)),
+						RandRange(26.0f, 40.0f), RandRange(1.3f, 1.8f), RandRange(1.1f, 1.5f), RandRange(0.48f, 0.64f), 0.3f, 0.45f);
+					const float V = RandRange(0.24f, 0.38f);
+					W.Tint = FLinearColor(V * 1.03f, V * 0.99f, V * 0.94f);
+					W.Evaporate = 0.0f;
+					W.Turb = 0.45f;
+					W.Ceiling = Ch.Ceiling * RandRange(0.85f, 1.15f);
+					continue;
+				}
 				FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.12f, 0.12f), RandRange(-0.12f, 0.12f), RandRange(0.7f, 1.2f)), RandRange(13.0f, 21.0f), RandRange(0.36f, 0.5f), RandRange(0.55f, 0.85f),
 					RandRange(0.32f, 0.5f), 0.3f, 0.45f);
 				const float V = RandRange(0.40f, 0.62f);

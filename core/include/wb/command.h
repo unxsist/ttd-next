@@ -83,6 +83,7 @@ enum class CmdType : u8 {
 struct Command {
     u32 tick = 0;      // the tick this command applies on (0 = as soon as possible)
     u8 company = 0;
+    WorldId world = kHomeWorld; // the world it acts on
     CmdType type = CmdType::Nop;
     i32 a[6] = {0, 0, 0, 0, 0, 0};
     char text[32] = {}; // zero-terminated, only used by SetName and CreateTown

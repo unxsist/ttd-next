@@ -1088,6 +1088,30 @@ Left out: waiting at the place it was sent back to until the track it wanted has
 `SENDBACK_HOLD`); a train sent back simply goes on with its line, and on a busy line it may meet
 the same ring again.
 
+### 16.4 Seeds for later worlds
+
+From `docs/design/beyond.md` 4.4: the two changes that are cheap now and dear after saves and
+multiplayer exist. Nothing else of space is in the core: no rules, no content.
+
+- **A world id** (`wb::WorldId`, `kHomeWorld` = 0). Each of these says which world it is on, saved and hashed:
+  - the map (`Map::world`, so `Snapshot::map->map.world`);
+  - every command (`Command::world`, 0 unless set);
+  - everything placed on a map: stations, depots, towns, industries, trains;
+  - every event.
+
+  A command for any other world is refused (`Err::OutOfMap`): there is one world today.
+  The tick runs each world in id order (`World::step_world`). Replays write `world <n>` for a
+  command that is not on the home world. Track pieces and train paths stay within one map, since
+  no train runs from one world to another: a later world is a second map in the same game, not a
+  change of every record.
+- **A calendar that runs on.** Years are 32-bit and nothing stops at 2050: a test runs the calendar
+  from 2040 to 2240 and saves and loads there. `wb::date_text(year, month, day)` (and
+  `date_text(snapshot)`, in `wb/present/why.h`) writes "12 May 1905" for any year.
+  `cmd::set_calendar_date` takes years 1 to 9999.
+
+Not done, though the design lists it: gravity as a per-world constant in train movement. It is a rule
+of later worlds, and the plan was to add none yet; the one literal is `kGradeMnPerKg` in `train.cpp`.
+
 ## 17. Not there yet
 
 - No loans or AI yet (slice 3 and later).

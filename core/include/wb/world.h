@@ -65,6 +65,7 @@ struct TownMonth {
 };
 
 struct Town {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     i32 cx = 0; // centre tile
     i32 cy = 0;
@@ -98,6 +99,7 @@ struct IndustryCargo {
 };
 
 struct Industry {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u16 type = 0;  // index into Content::industries
     i32 x = 0;     // its south-west tile; the footprint is the type's
@@ -111,6 +113,7 @@ struct Industry {
 // ---- Depots --------------------------------------------------------------------
 // One tile with a stub of track. Trains are bought here and enter the network through `entry`.
 struct Depot {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     u32 tile = 0;
@@ -137,6 +140,7 @@ struct StationCargo {
 };
 
 struct Station {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     std::vector<u32> tiles; // station track tiles, ascending tile index
@@ -235,6 +239,7 @@ struct TrainSpec {
 };
 
 struct Train {
+    WorldId world = kHomeWorld; // the world it is on
     u8 owner = 0;
     TrainState state = TrainState::Limbo;
     u32 line = kNoId;
@@ -368,6 +373,7 @@ enum class EventType : u8 {
 };
 
 struct Event {
+    WorldId world = kHomeWorld; // the world it is on
     u32 tick = 0;
     EventType type = EventType::TrackChanged;
     u32 a = 0;
@@ -424,7 +430,8 @@ struct World {
 
     // ---- running ----
     void submit(const Command& c); // applies at tick max(c.tick, current tick)
-    void step();                   // one tick: due commands, trains, calendar
+    void step();                   // one tick: due commands, then each world (towns, industries, trains), then the calendar
+    void step_world();             // one world's part of a tick
     CmdResult validate(const Command& c) const; // what execute() would return, without changing anything
     CmdResult execute(const Command& c);        // apply now (map loading, tools, and step() itself)
     // Everything the command would build or remove, its price, and every problem with its

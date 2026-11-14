@@ -1178,6 +1178,7 @@ constexpr NameEntry kCmdNames[] = {
 
 CmdResult command_apply(World& w, const Command& c, bool exec) {
     if (c.company >= kMaxCompanies || !w.companies[c.company].active) return command_impl::fail(Err::BadArgument);
+    if (c.world != w.map.world) return command_impl::fail(Err::OutOfMap); // there is one world today
     if (build_handles(c.type)) {
         // These plan first; the result is the plan in short.
         const Plan plan = build_command(w, c, exec);

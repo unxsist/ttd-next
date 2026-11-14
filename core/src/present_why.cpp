@@ -72,6 +72,11 @@ std::string money_text(i64 amount) {
     return (amount < 0 ? "-\xC2\xA4" : "\xC2\xA4") + out;
 }
 
+std::string date_text(i32 year, i32 month, i32 day) {
+    static const char* const kMonths[12] = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+    return why_impl::num(day) + " " + kMonths[(month >= 1 && month <= 12) ? month - 1 : 0] + " " + why_impl::num(year);
+}
+
 std::string train_name(const Snapshot& s, u32 train_id) {
     using namespace why_impl;
     const present::TrainView* t = train_of(s, train_id);

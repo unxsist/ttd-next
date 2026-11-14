@@ -110,6 +110,7 @@ bool tile_equal(const Tile& a, const Tile& b) {
 
 void Map::save(Writer& w) const {
     w.put_str(name);
+    w.put_u8(world);
     w.put_i32(w_);
     w.put_i32(h_);
     w.put_bytes(corners_.data(), corners_.size());
@@ -132,6 +133,7 @@ void Map::save(Writer& w) const {
 
 bool Map::load(Reader& r) {
     name = r.get_str();
+    world = r.get_u8();
     const i32 width = r.get_i32();
     const i32 height = r.get_i32();
     if (!r.ok() || width < 1 || height < 1 || width > kMaxMapSize || height > kMaxMapSize) {

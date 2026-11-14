@@ -67,6 +67,7 @@ inline i32 tier_rating_start(const World& w) {
 inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
     Event e;
     e.tick = w.tick;
+    e.world = w.map.world;
     e.type = type;
     e.a = a;
     e.b = b;

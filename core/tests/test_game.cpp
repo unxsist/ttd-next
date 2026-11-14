@@ -736,6 +736,68 @@ WB_TEST(a_train_sent_back_runs_to_the_stop_before) {
     WB_EXPECT(arrived);
 }
 
+// ---- Seeds for later worlds ---------------------------------------------------------
+
+WB_TEST(the_calendar_runs_on_past_2050) {
+    const ContentPtr content = wbt::game_content();
+    Sim sim(content);
+    sim.new_world(16, 16, 4, 1);
+    sim.world().execute(cmd::set_calendar_date(2040, 0));
+    sim.world().execute(cmd::set_calendar_pace(300)); // a year in ten seconds
+    sim.step(200 * 300);
+    std::shared_ptr<const Snapshot> s = sim.snapshot();
+    WB_EXPECT_EQ(s->year, 2240);
+    WB_EXPECT(date_text(*s) == "1 January 2240");
+    sim.step(150);
+    s = sim.snapshot();
+    WB_EXPECT(date_text(*s) == "2 July 2240");
+    WB_EXPECT(date_text(1905, 5, 12) == "12 May 1905");
+    // A save in 2240 loads and goes on.
+    std::vector<u8> bytes;
+    sim.save_state(bytes);
+    Sim again(content);
+    std::string err;
+    WB_EXPECT(again.load_state(bytes.data(), bytes.size(), &err));
+    again.step(300);
+    WB_EXPECT_EQ(again.snapshot()->year, 2241);
+}
+
+WB_TEST(everything_is_on_a_world) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    WB_EXPECT_EQ(w.map.world, kHomeWorld);
+    // Every placed thing and every event names the home world.
+    for (u32 i = 0; i < w.stations.slot_count(); ++i)
+        if (w.stations.alive_at(i)) WB_EXPECT_EQ(w.stations.at(i).world, kHomeWorld);
+    WB_EXPECT_EQ(w.trains.get(g.train)->world, kHomeWorld);
+    WB_EXPECT_EQ(w.depots.get(g.depot)->world, kHomeWorld);
+    for (u32 i = 0; i < 300; ++i) w.step();
+    for (const Event& e : w.events) WB_EXPECT_EQ(e.world, kHomeWorld);
+    // A command for another world is refused: there is none yet.
+    Command c = cmd::place_signal(30, kRow, kLayerSurface, kPieceEW, 1);
+    c.world = 1;
+    WB_EXPECT(w.plan(c).first_error() == Err::OutOfMap);
+    WB_EXPECT(w.validate(c).err == Err::OutOfMap);
+    // Replays write a command's world when it is not the home world, and read it back.
+    Replay rp;
+    rp.width = 8;
+    rp.height = 8;
+    rp.commands.push_back(c);
+    Command named = cmd::create_town(3, 3, "Over There");
+    named.world = 2;
+    rp.commands.push_back(named);
+    std::string text;
+    replay_write(rp, text);
+    Replay back;
+    std::string err;
+    WB_EXPECT(replay_parse(text, back, &err));
+    WB_EXPECT(back.commands.size() == 2 && back.commands[0].world == 1 && back.commands[1].world == 2);
+    WB_EXPECT(std::string(back.commands[1].text) == "Over There");
+    WB_EXPECT(back.commands[0].ext == c.ext);
+}
+
 // ---- "Why?" -----------------------------------------------------------------------
 
 WB_TEST(why_sentences_say_what_and_how_much) {

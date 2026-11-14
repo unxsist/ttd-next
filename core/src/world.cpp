@@ -150,6 +150,13 @@ CmdResult World::validate(const Command& c) const {
 }
 
 Plan World::plan(const Command& c) const {
+    if (c.world != map.world) {
+        Plan p;
+        PlanProblem pr;
+        pr.code = Err::OutOfMap;
+        p.problems.push_back(pr);
+        return p;
+    }
     // Until a command has a planner of its own, its plan is its validation: the cost, or the
     // one problem found.
     if (c.company < kMaxCompanies && companies[c.company].active && build_handles(c.type))
@@ -200,6 +207,22 @@ void World::step() {
         queue.erase(queue.begin(), queue.begin() + static_cast<std::ptrdiff_t>(due));
         for (const Command& c : batch) execute(c);
     }
+    // Then each world in turn, in the order of their ids (one world today: this map's).
+    for (const WorldId world_now : {map.world}) {
+        (void)world_now;
+        step_world();
+    }
+    if (!cal.frozen) {
+        if (++cal.num >= cal.den) {
+            cal.num = 0;
+            ++cal.year;
+        }
+    }
+    ++tick;
+}
+
+// One world's tick: its towns, industries and stations, then its trains.
+void World::step_world() {
     economy_step(*this);
     const u32 n = trains.slot_count();
     if (signalling == 0) {
@@ -218,13 +241,6 @@ void World::step() {
         }
         if (tick % balance::kDeadlockCheck == 0) trains_check_deadlocks(*this);
     }
-    if (!cal.frozen) {
-        if (++cal.num >= cal.den) {
-            cal.num = 0;
-            ++cal.year;
-        }
-    }
-    ++tick;
 }
 
 // ---- Snapshots and hashing ---------------------------------------------------
@@ -236,6 +252,7 @@ constexpr u32 kMagic = 0x56534257u; // "WBSV"
 void save_command(Writer& w, const Command& c) {
     w.put_u32(c.tick);
     w.put_u8(c.company);
+    w.put_u8(c.world);
     w.put_u8(static_cast<u8>(c.type));
     for (const i32 v : c.a) w.put_i32(v);
     w.put_bytes(c.text, sizeof(c.text));
@@ -246,6 +263,7 @@ void save_command(Writer& w, const Command& c) {
 void load_command(Reader& r, Command& c) {
     c.tick = r.get_u32();
     c.company = r.get_u8();
+    c.world = r.get_u8();
     c.type = static_cast<CmdType>(r.get_u8());
     for (i32& v : c.a) v = r.get_i32();
     r.get_bytes(c.text, sizeof(c.text));
@@ -290,6 +308,7 @@ void load_town_month(Reader& r, TownMonth& m) {
 }
 
 void save_station(Writer& ww, const Station& s) {
+    ww.put_u8(s.world);
     ww.put_str(s.name);
     ww.put_u8(s.owner);
     ww.put_u32(static_cast<u32>(s.tiles.size()));
@@ -314,6 +333,7 @@ void save_station(Writer& ww, const Station& s) {
     }
 }
 void load_station(Reader& rr, Station& s) {
+    s.world = rr.get_u8();
     s.name = rr.get_str();
     s.owner = rr.get_u8();
     s.tiles.resize(rr.get_count(4));
@@ -376,6 +396,7 @@ void load_line(Reader& rr, Line& l) {
 }
 
 void save_town(Writer& ww, const Town& t) {
+    ww.put_u8(t.world);
     ww.put_str(t.name);
     ww.put_i32(t.cx);
     ww.put_i32(t.cy);
@@ -402,6 +423,7 @@ void save_town(Writer& ww, const Town& t) {
     for (const u32 v : t.received_last) ww.put_u32(v);
 }
 void load_town(Reader& rr, Town& t) {
+    t.world = rr.get_u8();
     t.name = rr.get_str();
     t.cx = rr.get_i32();
     t.cy = rr.get_i32();
@@ -429,6 +451,7 @@ void load_town(Reader& rr, Town& t) {
 }
 
 void save_industry(Writer& ww, const Industry& d) {
+    ww.put_u8(d.world);
     ww.put_str(d.name);
     ww.put_u16(d.type);
     ww.put_i32(d.x);
@@ -442,6 +465,7 @@ void save_industry(Writer& ww, const Industry& d) {
     }
 }
 void load_industry(Reader& rr, Industry& d) {
+    d.world = rr.get_u8();
     d.name = rr.get_str();
     d.type = rr.get_u16();
     d.x = rr.get_i32();
@@ -456,12 +480,14 @@ void load_industry(Reader& rr, Industry& d) {
 }
 
 void save_depot(Writer& ww, const Depot& d) {
+    ww.put_u8(d.world);
     ww.put_str(d.name);
     ww.put_u8(d.owner);
     ww.put_u32(d.tile);
     ww.put_u8(d.entry);
 }
 void load_depot(Reader& rr, Depot& d) {
+    d.world = rr.get_u8();
     d.name = rr.get_str();
     d.owner = rr.get_u8();
     d.tile = rr.get_u32();
@@ -541,6 +567,7 @@ void load_undo(Reader& r, UndoRecord& u) {
 }
 
 void save_train(Writer& w, const Train& t) {
+    w.put_u8(t.world);
     w.put_u8(t.owner);
     w.put_u8(static_cast<u8>(t.state));
     w.put_u32(t.line);
@@ -604,6 +631,7 @@ void save_train(Writer& w, const Train& t) {
 }
 
 void load_train(Reader& r, Train& t) {
+    t.world = r.get_u8();
     t.owner = r.get_u8();
     t.state = static_cast<TrainState>(r.get_u8());
     t.line = r.get_u32();

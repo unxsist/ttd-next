@@ -28,4 +28,9 @@ std::string train_name(const Snapshot& s, u32 train_id);
 // Money as the interface writes it: "¤12,345", "-¤600".
 std::string money_text(i64 amount);
 
+// A date as the interface writes it: "12 May 1905", "1 January 2240". Any year the calendar
+// reaches (it runs on past 2050 for as long as a game is played).
+std::string date_text(i32 year, i32 month, i32 day);
+inline std::string date_text(const Snapshot& s) { return date_text(s.year, s.month, s.day); }
+
 } // namespace wb

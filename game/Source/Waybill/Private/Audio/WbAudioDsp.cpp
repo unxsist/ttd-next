@@ -1219,6 +1219,7 @@ namespace wba
 			}
 		}
 		float windGust = 0.5f;
+		Biquad hpL1, hpL2, hpR1, hpR2;
 		float* stemFx = nullptr;
 		float* stemAmb = nullptr;
 		float tail[2 * kBlock] = {};
@@ -1285,8 +1286,9 @@ namespace wba
 			}
 			for (int i = 0; i < kBlock; ++i)
 			{
-				float L = eff[0][i] + amb[0][i] + rl[i] * wet;
-				float R = eff[1][i] + amb[1][i] + rr[i] * wet;
+				// Nothing below about 28 Hz: it cannot be heard, only takes headroom and muddies small speakers.
+				float L = hpL2.Run(hpL1.Run(eff[0][i] + amb[0][i] + rl[i] * wet));
+				float R = hpR2.Run(hpR1.Run(eff[1][i] + amb[1][i] + rr[i] * wet));
 				muffleL += (L - muffleL) * mc;
 				muffleR += (R - muffleR) * mc;
 				L = (pauseMix > 1e-3f ? muffleL : L) * mg + ui[0][i];
@@ -1345,6 +1347,7 @@ namespace wba
 			t.sched.reserve(64);
 		}
 		impl_->reverb.Init();
+		for (Biquad* b : { &impl_->hpL1, &impl_->hpL2, &impl_->hpR1, &impl_->hpR2 }) { b->Highpass(28.0, 0.707); }
 	}
 
 	Engine::~Engine() = default;

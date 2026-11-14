@@ -57,7 +57,7 @@ private:
 	bool bFilmDone = false;
 
 	// dusk
-	struct FLit { TWeakObjectPtr<UMaterialInstanceDynamic> Material; float Base = 1.0f; };
+	struct FLit { TWeakObjectPtr<UMaterialInstanceDynamic> Material; float Base = 1.0f; bool bWindow = false; };
 	TArray<FLit> Lit;
 	TArray<TWeakObjectPtr<UPointLightComponent>> Lamps;
 	float AppliedDusk = -1.0f;

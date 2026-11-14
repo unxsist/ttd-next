@@ -52,6 +52,20 @@ namespace
 		return Base && Base->GetName().Contains(TEXT("Bend"));
 	}
 
+	/** glass_clear (glass people see through: edge screens, balustrades, lift shafts) gets the look's translucent glass. */
+	int32 ClearGlass(UInstancedStaticMeshComponent* C)
+	{
+		static UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Look/M_WbLookGlassClear.M_WbLookGlassClear"));
+		const UStaticMesh* Mesh = C ? C->GetStaticMesh() : nullptr;
+		if (!Glass || !Mesh) { return 0; }
+		int32 Done = 0;
+		for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+		{
+			if (Mesh->GetStaticMaterials()[Slot].MaterialSlotName.ToString().StartsWith(TEXT("glass_clear"))) { C->SetMaterial(Slot, Glass); ++Done; }
+		}
+		return Done;
+	}
+
 	void AddOne(UInstancedStaticMeshComponent* C, const FTransform& Xf, const float* Custom)
 	{
 		const int32 Index = C->AddInstance(Xf, true);
@@ -405,6 +419,7 @@ UInstancedStaticMeshComponent* FWbMaglev::Instances(AActor* Owner, FName Id, USt
 	else { C->SetHasPerInstancePrevTransforms(true); }      // the renderer gets last frame's place: motion vectors for the anti-aliasing
 	C->SetupAttachment(Owner->GetRootComponent());
 	C->RegisterComponent();
+	ClearGlass(C);
 	return C;
 }
 
@@ -445,6 +460,9 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 	if (bBeamStandIn) { StandIns.Add(BeamId.ToString()); }
 	int32 Short = 0;
 	UInstancedStaticMeshComponent* Beams8 = Assets.Find(Beam8Id) ? Instances(Owner, Beam8Id, nullptr, false, Short) : nullptr;
+	// In the station the beam without its walkway and trays (the station's own platforms are there).
+	const FName BareId(TEXT("guideway_beam_16m_bare"));
+	UInstancedStaticMeshComponent* BeamsBare = Assets.Find(BareId) ? Instances(Owner, BareId, nullptr, false, Short) : nullptr;
 	const bool bBend = Beams && !bBeamStandIn && CanBend(Beams->GetStaticMesh()) && T.F(TEXT("maglev.bend"), 1.0f) > 0.5f;
 	int32 NumBeams = 0;
 	float Custom[WbWeather::NumFloats];
@@ -452,15 +470,16 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 	{
 		const double A = Joints[i], B = Joints[i + 1], L = B - A;
 		if (L < 0.5) { continue; }
-		if (StationAt >= 0.0 && A >= StationAt - StationHalf - 0.01 && B <= StationAt + StationHalf + 0.01 && T.F(TEXT("maglev.station_has_beams"), 1.0f) > 0.5f) { continue; }   // the station brings its own
+		const bool bInStation = StationAt >= 0.0 && A >= StationAt - StationHalf - 0.01 && B <= StationAt + StationHalf + 0.01;
+		if (bInStation && T.F(TEXT("maglev.station_has_beams"), 0.0f) > 0.5f) { continue; }   // a station that brings its own
 		FVector P0, T0, P1, T1, Pm, Tm;
 		At(A, P0, T0);
 		At(B, P1, T1);
 		At((A + B) * 0.5, Pm, Tm);
-		UInstancedStaticMeshComponent* Use = (Beams8 && L < 11.0) ? Beams8 : Beams;
+		UInstancedStaticMeshComponent* Use = (Beams8 && L < 11.0) ? Beams8 : (bInStation && BeamsBare) ? BeamsBare : Beams;
 		const double Unit = Use == Beams8 ? 8.0 : BeamLength;
 		if (!Use) { continue; }
-		Weathered(Use == Beams8 ? Beam8Id : BeamId, Pm, Mix(1905, uint32(i)), Custom);
+		Weathered(Use == Beams8 ? Beam8Id : Use == BeamsBare ? BareId : BeamId, Pm, Mix(1905, uint32(i)), Custom);
 		FTransform Xf;
 		if (bBend)
 		{
@@ -492,7 +511,7 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 	for (int32 i = 0; i < Joints.Num(); ++i)
 	{
 		const double S = Joints[i];
-		if (StationAt >= 0.0 && FMath::Abs(S - StationAt) < StationHalf - 0.5 + T.F(TEXT("maglev.station_end_pylons"), 0.0f)) { continue; }
+		if (StationAt >= 0.0 && FMath::Abs(S - StationAt) < StationHalf - 0.5 && T.F(TEXT("maglev.station_has_pylons"), 0.0f) > 0.5f) { continue; }
 		FVector P, Tn;
 		At(S, P, Tn);
 		const double G = Ground(P.X, P.Y);
@@ -543,18 +562,27 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 			{
 				// The art's track runs along its Y; a station built across (its long side along X) is turned to the line.
 				const FWbAssetInfo* Info = Assets.Find(StationId);
+				// The art's line runs along its Y, its forecourt at -Y. maglev.station_front = 1 puts the forecourt
+				// the way the route's points run (on Marlvale 2050: south-south-east, toward the town), -1 the other way.
 				const FVector Size = Info ? Info->BoundsM.GetSize() : FVector(1, 2, 1);
 				const double Turn = FMath::DegreesToRadians(double(T.F(TEXT("maglev.station_turn_deg"), Size.X > Size.Y * 1.2 ? 90.0f : 0.0f)));
 				const FVector Dir = Flat * FMath::Cos(Turn) + FVector(-Flat.Y, Flat.X, 0.0) * FMath::Sin(Turn);
-				AddOne(Station, FWbRailFrame::Along(P, Dir, FVector::UpVector).ToUE(), Custom);
+				const bool bFrontDown = T.F(TEXT("maglev.station_front"), 1.0f) > 0.0f;
+				AddOne(Station, (bFrontDown ? FWbRailFrame::Facing(P, Dir, FVector::UpVector) : FWbRailFrame::Along(P, Dir, FVector::UpVector)).ToUE(), Custom);
+				// Where the land lies under it (the art expects it 9 m down everywhere).
+				FVector E0, E1, Tn0;
+				At(StationAt - StationHalf, E0, Tn0);
+				At(StationAt + StationHalf, E1, Tn0);
+				UE_LOG(LogWb, Display, TEXT("LogWb: maglev: station at %.0f, %.0f, running surface %.1f; land under its ends %.1f and %.1f, under its middle %.1f; forecourt %s"),
+					P.X, P.Y, P.Z, Ground(E0.X, E0.Y), Ground(E1.X, E1.Y), Ground(P.X, P.Y), bFrontDown ? TEXT("down the line") : TEXT("up the line"));
 			}
 			Station->MarkRenderStateDirty();
 		}
 	}
-	for (UInstancedStaticMeshComponent* C : { Beams, Beams8, Pylons, Feet }) { if (C) { C->MarkRenderStateDirty(); } }
+	for (UInstancedStaticMeshComponent* C : { Beams, Beams8, BeamsBare, Pylons, Feet }) { if (C) { C->MarkRenderStateDirty(); } }
 
 	// ---- the train: lead car, middle cars, and the lead car again at the tail (turned, unless the art has a rear car)
-	const int32 Middle = FMath::Clamp(FMath::RoundToInt32(T.F(TEXT("maglev.middle_cars"), 2.0f)), 0, 6);
+	const int32 Middle = FMath::Clamp(FMath::RoundToInt32(T.F(TEXT("maglev.middle_cars"), 1.0f)), 0, 6);
 	const FName LeadId(TEXT("maglev_car_a")), MidId(TEXT("maglev_car_b")), RearId(TEXT("maglev_car_a_rear"));
 	const bool bRear = Assets.Find(RearId) != nullptr;
 	TArray<TPair<FName, bool>> Consist;

@@ -221,14 +221,19 @@ void AWbFuture::ApplyDusk()
 			{
 				UMaterialInterface* M = C->GetMaterial(Slot);
 				const UMaterial* Base = M ? M->GetMaterial() : nullptr;
-				if (!Base || Base->GetName() != TEXT("M_Emit")) { continue; }
+				const FString SlotName = C->GetStaticMesh() && C->GetStaticMesh()->GetStaticMaterials().IsValidIndex(Slot) ? C->GetStaticMesh()->GetStaticMaterials()[Slot].MaterialSlotName.ToString() : FString();
+				// Lamps and screens (M_Emit), and the glass of rooms lit from inside: the train's saloon (glass_saloon) and
+				// the windows of the 2050 buildings (their glass is the light inside, by the art's notes).
+				const bool bEmit = Base && Base->GetName() == TEXT("M_Emit");
+				const bool bWindow = Base && Base->GetName() == TEXT("M_Glass") && (SlotName.Contains(TEXT("saloon")) || (SlotName.Contains(TEXT("window")) && C->GetStaticMesh()->GetName().Contains(TEXT("2050"))));
+				if (!bEmit && !bWindow) { continue; }
 				UMaterialInstanceDynamic*& Mid = Made.FindOrAdd(M);
 				if (!Mid)
 				{
 					Mid = UMaterialInstanceDynamic::Create(M, this);
-					float Base0 = 14.0f;
-					M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Intensity")), Base0);
-					Lit.Add({ Mid, Base0 });
+					float Base0 = bEmit ? 14.0f : 0.0f;
+					M->GetScalarParameterValue(FHashedMaterialParameterInfo(bEmit ? TEXT("Intensity") : TEXT("Glow")), Base0);
+					Lit.Add({ Mid, Base0, bWindow });
 				}
 				C->SetMaterial(Slot, Mid);
 			}
@@ -237,9 +242,14 @@ void AWbFuture::ApplyDusk()
 	}
 	// By day a lit window is lost in the daylight (the art's own strength); at dusk it carries the picture.
 	const float Gain = FMath::Lerp(T.F(TEXT("future.emit_day"), 1.0f), T.F(TEXT("future.emit_dusk"), 6.0f), Dusk);
+	const float WindowGlow = FMath::Lerp(T.F(TEXT("future.window_day"), 0.0f), T.F(TEXT("future.window_dusk"), 3.0f), Dusk);
 	for (const FLit& L : Lit)
 	{
-		if (UMaterialInstanceDynamic* Mid = L.Material.Get()) { Mid->SetScalarParameterValue(TEXT("Intensity"), L.Base * Gain); }
+		if (UMaterialInstanceDynamic* Mid = L.Material.Get())
+		{
+			if (L.bWindow) { Mid->SetScalarParameterValue(TEXT("Glow"), FMath::Max(L.Base, WindowGlow)); }
+			else { Mid->SetScalarParameterValue(TEXT("Intensity"), L.Base * Gain); }
+		}
 	}
 	AppliedDusk = Dusk;
 }

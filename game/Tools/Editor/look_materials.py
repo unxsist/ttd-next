@@ -146,9 +146,31 @@ return cover > n ? 1.0 : 0.0;
     return g.finish()
 
 
+def build_glass_clear():
+    """glass_clear (docs/art/asset-contract.md, guideway_station_a): glass people see through. The imported meshes
+    are Nanite, and Nanite draws no translucent material (the mesh would fall back to its reduced form), so the pane
+    is masked: a stipple of Coverage, moved every frame, that the anti-aliasing resolves into faint glass. The pixels
+    that are drawn are a dark, glossy pane: what the eye takes from glass is its reflection."""
+    g = Graph(LOOK, "M_WbLookGlassClear", blend_mode=unreal.BlendMode.BLEND_MASKED, two_sided=True,
+              used_with_instanced_static_meshes=True, used_with_nanite=True)
+    g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+    stipple = r"""
+float2 p = Parameters.SvPosition.xy + 5.588238 * float(ResolvedView.StateFrameIndexMod8);
+float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
+return Cover > n ? 1.0 : 0.0;
+"""
+    g.out(g.custom(stipple, [("Cover", g.scalar("Coverage", 0.22))], F1, "Stipple"), "", MP.MP_OPACITY_MASK)
+    g.out(g.vector("Tint", (0.05, 0.065, 0.07, 1)), "", MP.MP_BASE_COLOR)
+    g.out(g.scalar("Roughness", 0.04), "", MP.MP_ROUGHNESS)
+    g.out(g.const(1.0), "", MP.MP_SPECULAR)
+    g.out(g.const(0.0), "", MP.MP_METALLIC)
+    return g.finish()
+
+
 def build_all():
     if not EAL.does_directory_exist(LOOK):
         EAL.make_directory(LOOK)
+    build_glass_clear()
     folder = os.path.join(TEXTURE_DIR, "look")
     tex_a = import_puffs(os.path.join(folder, "steam_rtf.png"), "T_WbLookSteamA")
     tex_b = import_puffs(os.path.join(folder, "steam_lbb.png"), "T_WbLookSteamB")

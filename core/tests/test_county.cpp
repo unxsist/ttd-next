@@ -232,8 +232,8 @@ WB_TEST(the_decades_county_has_room_for_a_city) {
 }
 
 // The same county a hundred and forty-five years on: content/maps/marlvale_2050.wbmap, from the
-// same seed with --era 2050 (docs/core/county.md, "2050"). The land and the river of 1905 to the
-// corner; the market town four times the size, built with the houses of 2050; no track.
+// same seed with --year 2050 (docs/core/county.md, "Any start year"): the 1905 county with its
+// plans, its towns run forward by the core. The land and the river of 1905 to the corner; no track.
 // (That the file and its guideway are exactly what the seed gives is `county_2050_matches_its_seed`.)
 WB_TEST(the_county_of_2050_is_the_same_land) {
     World then;
@@ -276,23 +276,21 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
         people_now = std::max<int>(people_now, now.towns.at(i).population);
     }
     WB_EXPECT(people_then > 1050 && people_then < 1400);
-    WB_EXPECT(people_now > 4800 && people_now < 6600); // asked for: about 6,000; the level ground carries a little over 5,000
-    // The houses of 2050 are there, each kind; the old church and the old bridge still stand.
-    int flats = 0, terraces = 0, corner_houses = 0, halls = 0, infill = 0, churches = 0, bridge = 0, figures = 0;
+    // The county's towns ran from 1905 to 2050 by the core's rules (advance_towns): on the 2 km
+    // county Madderbridge fills its land at about 10,000. Their buildings are of every era, the
+    // later ones taller; the old church and the old bridge still stand.
+    WB_EXPECT(people_now > 8000);
+    int taller = 0, later = 0, churches = 0, bridge = 0, figures = 0;
     for (u32 i = 0; i < now.map.objects.slot_count(); ++i) {
         if (!now.map.objects.alive_at(i)) continue;
-        const std::string& id = now.content->objects[now.map.objects.at(i).type].id;
-        flats += id == "building_2050_apartments_a" ? 1 : 0;
-        terraces += id == "building_2050_terrace_a" ? 1 : 0;
-        corner_houses += id == "building_2050_corner_a" ? 1 : 0;
-        halls += id == "building_2050_market_a" ? 1 : 0;
-        infill += id == "building_2050_infill_a" ? 1 : 0;
-        churches += id == "church_a" ? 1 : 0;
-        bridge += id == "bridge_road_stone_a" ? 1 : 0;
-        figures += id.rfind("person_", 0) == 0 ? 1 : 0;
+        const ObjectType& ot = now.content->objects[now.map.objects.at(i).type];
+        taller += ot.height_class >= 3 ? 1 : 0;
+        later += ot.year_from >= 1950 ? 1 : 0;
+        churches += ot.id == "church_a" ? 1 : 0;
+        bridge += ot.id == "bridge_road_stone_a" ? 1 : 0;
+        figures += ot.id.rfind("person_", 0) == 0 ? 1 : 0;
     }
-    WB_EXPECT(flats > 60 && terraces > 100 && corner_houses > 8 && infill > 40);
-    WB_EXPECT_EQ(halls, 1);
+    WB_EXPECT(taller > 200 && later > 200);
     WB_EXPECT(churches == 3 && bridge == 1);
     WB_EXPECT(figures > 1500); // about three times the people about in 1905
     // Its roads are tarmac now, the main roads marked.

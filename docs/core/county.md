@@ -2,9 +2,11 @@
 
 The map a new game starts on: 256 x 256 tiles (2,048 m square), spring 1905, **no railway**.
 It is made from a seed by `tools/mapgen/county.cpp`. The county that ships is **Marlvale**,
-seed 5: `content/maps/marlvale.wbmap`. The same county in 2050, from the same seed with
-`--era 2050`, is `content/maps/marlvale_2050.wbmap`, with the centre line of its maglev in
-`content/maps/marlvale_2050_guideway.txt` (section "2050" below).
+seed 5: `content/maps/marlvale.wbmap`. Any start year from 1850 to 2050 comes from the same
+seed with `--year`: the 1905 county, its towns run forward by the core (section "Any start
+year"); Marlvale in 2050 is `content/maps/marlvale_2050.wbmap`, with the centre line of its maglev
+in `content/maps/marlvale_2050_guideway.txt`. The decades county, Marlvale at 4 km, is
+`content/maps/marlvale_512.wbmap`.
 
 The pictures here are the debug viewer's (`simview`): simple solids at true size, for engineers.
 They judge layout, not the look.
@@ -374,25 +376,68 @@ on the ground the places grow over by 2050.
 In 2050 the colliery is **closed and grown over**: its yard is young wood and its station ground
 open land again. The power station, the farm and the mill stand where they did.
 
-## 2050
+## Any start year (and 2050)
 
-![Marlvale in 2050, north up; the white line is the maglev, the red dot its station's middle](marlvale_2050_map.jpg)
+![Madderbridge on the decades county, from the game camera (debug solids): 1935, 1965, 1995, 2050](marlvale_512_years.jpg)
 
-![Madderbridge in 2050: the old middle round the church, the new quarters, the station on the east edge](marlvale_2050_town.jpg)
+`county --year Y` (1850 to 2050; `--era` is the same option) writes the county as a game started in
+that year finds it. It is one generator, and the years are made the way the era bible asks
+(6.4): **the 1905 county is made with its towns' plans, and the core runs the towns forward**
+(`wb::advance_towns`, `docs/core/api.md` 17.5 and 17.6), by the default curve with nobody's
+railway. Then the generator reads the county back from the core (its streets, its buildings,
+gardens round them, the ground repainted where the towns took fields) and places the people,
+animals and things of that year. Before 1905 the places are smaller (Madderbridge 680 in 1850)
+and nothing runs on. `--check` reads the year from the file.
 
-The same county a hundred and forty-five years on. `--era 2050` is a setting, not a second
-generator: everything up to the farms runs exactly as for 1905, so **the land and the water are
-the same to the corner** (a test says so), and then the places grow, the country changes and the
-guideway is drawn.
+What the year changes besides the towns:
+- **The country**: fields grow larger from 1950 (the hedges grubbed out for machines), and from
+  2030 the country is rewilded as before: fields 1.7 times larger, wet woodland and wet meadow
+  along the river, young wood on far fields, hedges grown into tree lines.
+- **The colliery** closes in 1990: its yard is young wood and its station ground open land.
+- **Life**: carts until 1935, horse ploughs until 1950, people at the doors of blocks of flats
+  from 1950, a crowd on a busy town's square; the figures still wear 1905 clothes.
+- **The maglev** from 2045: its route file, its paved concourse, the 1905 houses under it gone.
 
-| Marlvale 2050 | |
-|---|---|
-| **Madderbridge** | **5,129 people in 543 houses** by the core's count (1,220 in 1905; 6,000 was asked, see below). The old middle is kept: church, inn, market place, the cottages round them, a gap here and there filled with a narrow new house (107 `building_2050_infill_a`). Round it, over the old fields, quarters on a net of streets 120 m apart laid on the lines of the old main streets; in each mesh streets one way 40 m apart, two rows of plots back to back with gardens between. **92 `building_2050_apartments_a`** (densest by the station), **161 `building_2050_terrace_a`**, **15 `building_2050_corner_a`** (each on a corner with a street on its café side, -X), **one `building_2050_market_a`** by the station, 69 tiles of small park. New streets nobody lives on are not laid |
-| **Elmby, Long Lingholt** | 521 people (326 in 1905) and 637 (378): their streets run on a little, built up two thirds with cottages as before, the rest with 2050 terraces and infill |
-| Country | fields 1.7 times larger and fewer (5,021 lengths of hedge, fence and wall against 10,520); **5,637 tiles of field gone back to wood** (8.6 % of the county): nearly half the old meadows on the river's plain are wet woodland now and the rest wet meadow without stock, and one field in seven far from the places is young wood. The hedges have grown into tree lines. Wood 37 % (28 % in 1905), crops 32 % |
-| **Figures** | **2,009** (685 in 1905): a crowd of 80 on the station's forecourt, 30 at the market, people at the doors of the blocks, in the parks and walking the wet meadows; fewer at work in the fields, no ploughs, no carts |
-| Objects | 34,580: 25,832 trees and bushes, 769 buildings, 232 animals; the check allows 64,000 |
-| Industries | the power station, the farm and the flour mill of 1905; the colliery closed and grown over |
+What no town may build on, in any year (parks in every town's plan, which the core never builds
+on): the 2050 guideway's corridor and its concourse, every station ground with its throats, and
+the routes of the railway proof between the places and of the freight lines. The proof is run on
+the 1905 county before the plans are drawn, so the plans' streets go round those corridors (the
+rings and arterials may cross them). A game started in 1965 can still lay its first line out of
+Madderbridge.
+
+| Madderbridge (Elmby, Long Lingholt) | 1850 | 1905 | 1935 | 1965 | 1995 | 2050 |
+|---|---|---|---|---|---|---|
+| Marlvale, 2 km | 681 | 1,223 | 3,001 | 6,314 | 7,551 | **9,618** (5,235, 4,251) |
+| Marlvale, 4 km | | 1,264 | 3,103 | 8,275 | 18,621 | **40,046** (villages 13,000 to 16,000) |
+| The default curve | | 1,200 | 3,000 | 8,000 | 18,000 | 45,000 |
+
+On the 2 km county Madderbridge fills its land after 1965: the river's plain, the old town, the
+kept corridors and the plan's parks leave it about 10,000 by 2050 at the heights a town without a
+station may build (H3, H4 when pressed). The 4 km county follows the curve. Making a county:
+1905 in 2 s (4 km: 20 s), 2050 in 8 s (4 km: 40 s).
+
+**Marlvale 2050** (`content/maps/marlvale_2050.wbmap`) is now made this way: the stopgap builder
+with its own quarters and the `building_2050_*` blocks is gone. Madderbridge has 9,618 people and
+the county 1,071 buildings of every era (the core picks the ids from the era bible by plot and
+class; stand-ins until the art exists), 2,128 figures, 36,046 objects. The land and the water are
+the 1905 county's to the corner (a test says so), the guideway file is unchanged, the colliery is
+closed, the country rewilded.
+
+**Against the era bible's town series** (`art/2d/concept/eras/town_*`):
+- **1935**: close in layout. Semis ribbon out along the main roads with gardens, the old middle
+  untouched, the main roads tarred. Missing: the cinema, the garage and the deco factory (the core
+  builds what the registry offers for a centre plot), and the railway.
+- **1965**: the estates and the ring road (opened at 8,000) are there; the point blocks, the slab,
+  the precinct and the multi-storey car park are not: nothing taller than H4 (5 storeys).
+- **1995**: the growth is there (18,621 on the 4 km county); the overclad towers and the glass
+  offices by the station are not.
+- **2050**: a dense town of blocks round the kept old middle, with the maglev's concourse; the
+  towers round the station are not.
+The towns grow as the bible says they spread, but not as they rise. Its height rule (6.2: H5 and
+H6 only near a well-served station) needs a station, and a county made for a start year has no
+railway. A way for the core engineer: let `advance_towns` treat each place's station ground as a
+station served at the default level, so the skyline rises where the bible puts it and the
+player's first station there finds the towers already round it.
 
 **The guideway** (`content/maps/marlvale_2050_guideway.txt`). The river lies north of the town
 here, so the line comes off the ridge in the north-west, **crosses the river at about
@@ -404,34 +449,17 @@ its station and leaves to the south-east, passing 230 m west of Elmby. Two curve
 clockwise from north the way the points run. **The town and its paved forecourt lie west of
 the line**, on the right looking the way the points run: the station's concourse front faces
 west. No building stands on a tile whose middle is within 9.4 m of the line (so no wall within
-3.7 m of it, clear of a 6 m corridor); no tree stands on a tile within 16 m.
+3.7 m of it, clear of a 6 m corridor): the corridor and the concourse are parks in every town's
+plan, in every year. No tree stands on a tile within 16 m.
 
 Format: `#` lines are comments; one `station x y bearing` line; then one `x y` per line, metres
 with three decimals in the map's own frame (x east, y north, the origin at the map's south-west
 corner). The running surface is 9 m above the ground under each point.
 
-**What was asked and is not there:**
-
-- **6,000 people: 5,129.** Buildings need a level tile, the land must be the 1905 land to the
-  corner, the river's plain north of the town is kept for the rewilding, and the core counts a
-  house to a town only within 40 tiles of its middle. On Marlvale the level ground on the town's
-  side of the line runs out at about 5,100. More would take terracing (then the land is no longer
-  the same), more blocks of flats in place of terraces, or a quarter east of the line.
-- **No solar field, no wind turbines, no dead trees standing in water**: the registry has no ids
-  for them, and none were invented. The beavers' backwaters are the 1905 backwaters.
-- **No heritage branch.** There is no old line to keep: in 1905 the county has no railway (the
-  player builds it), and laying one would bring banks and cuttings that change the ground the
-  test holds to the 1905 corners. A heritage line belongs on the player's own route, if a game
-  is ever carried from 1905 into 2050.
-- **The power station still stands in 2050 with no coal to burn** (the core has one power
-  station type). Nobody plays 2050 yet, so it costs nothing, but it is not a story.
-- **The figures wear 1905 clothes**; no new figures were made. No bicycles, cars or kiosks.
-- Some old fields are left inside the town between the quarters, where the ground slopes.
-  They read as allotments at best.
-- The quarters are a strict net: every street north-south or east-west, 120 m meshes.
-  Planned, as a 1960s or 2030s extension would be, but regular.
-- On 30 seeds, 26 pass every check in 2050; on four the town is short of 85 % of its people
-  (seeds 7, 15, 25, 27). Every seed passes in 1905, as before.
+**Not good enough yet** (start years): no towers in any year without a station (above); some
+fields stay inside the grown towns where the plan's corridors and parks cut them off; the 2 km
+county's town stops near 10,000; the figures wear 1905 clothes; two thirds of a 2050 county's
+buildings are stand-ins until the era art lands.
 
 ## Running it
 
@@ -440,10 +468,11 @@ cmake --build build/core --target county simview
 build/core/mapgen/county --seed 5 --out content/maps/marlvale.wbmap     # the county that ships; prints its numbers
 build/core/mapgen/county --seed 12 --out /tmp/c.wbmap --density 700     # another, thinner
 build/core/mapgen/county --check content/maps/marlvale.wbmap            # is the file what its seed gives?
-build/core/mapgen/county --seed 5 --era 2050 --out content/maps/marlvale_2050.wbmap \
+build/core/mapgen/county --seed 5 --year 2050 --out content/maps/marlvale_2050.wbmap \
     --guideway content/maps/marlvale_2050_guideway.txt                   # the same county in 2050, and the maglev's line
 build/core/mapgen/county --check content/maps/marlvale_2050.wbmap --guideway content/maps/marlvale_2050_guideway.txt
 build/core/mapgen/county --seed 5 --size 512 --out content/maps/marlvale_512.wbmap  # the decades county (4 km, density 500)
+build/core/mapgen/county --seed 5 --year 1965 --out /tmp/m1965.wbmap              # any start year, 1850 to 2050
 build/core/simview/simview content/maps/marlvale.wbmap --out /tmp/map.png --ppm 2 --margin 0
 build/core/simview/simview content/maps/marlvale.wbmap --oblique --out /tmp/oblique.png --ppm 1 --margin 20
 ctest --test-dir build/core        # county_matches_its_seed, county_2050_matches_its_seed, county_512_matches_its_seed,

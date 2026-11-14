@@ -500,11 +500,43 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	++Frame;
 	TickMenus(DeltaTime);
 	// The world's tool in hand: why its plan cannot be built, in its own words, for the strip above the bar.
+	if (AWbBuild* Labels = AWbBuild::Get(this)) { Labels->bDrawLabels = false; }   // ui: the interface draws them (DrawToolProblems, the strip)
+	Ui->ToolProblems.Reset();
+	Ui->ToolHint.Reset();
+	Ui->ToolNote.Reset();
 	if (!Ui->Tool.IsEmpty())
 	{
 		const AWbBuild* Build = AWbBuild::Get(this);
 		const FWbBuildState* St = Build ? &Build->GetState() : nullptr;
 		Ui->ToolWhyNot = St && St->bHasPlan && !St->bOk && St->Problems.Num() > 0 ? St->Problems[0].Text : FString();
+		if (St)
+		{
+			// Each problem where it is (a little above the ground of its tile), the hint, and the notes the world's own
+			// labels used to carry beside the pointer.
+			if (St->bHasPlan && !St->bOk)
+			{
+				for (const FWbBuildProblem& Pr : St->Problems) { Ui->ToolProblems.Add({ Pr.Text, Wb::ToUE(Pr.MapPos.X, Pr.MapPos.Y, Pr.MapPos.Z + 3.0) }); }
+			}
+			Ui->ToolHint = St->bHasPlan ? FString() : St->Hint;
+			if (St->bHasPlan && St->Items > 0)
+			{
+				TArray<FString> Notes;
+				const auto Part = [&Notes](const TCHAR* Name, int64 V) { if (V != 0) { Notes.Add(FString::Printf(TEXT("%s %s"), Name, *WbFmt::Money(V))); } };
+				if (St->CostEarth != 0 || St->CostBridge != 0 || St->CostTunnel != 0)
+				{
+					Part(TEXT("earthworks"), St->CostEarth);
+					Part(TEXT("bridge"), St->CostBridge);
+					Part(TEXT("tunnel"), St->CostTunnel);
+				}
+				if (St->Tool == EWbBuildTool::Platform && St->bOk) { Notes.Add(FString::Printf(TEXT("%s houses, %s people in reach"), *WbFmt::Int(St->Info[0]), *WbFmt::Int(St->Info[1]))); }
+				if (St->Tool == EWbBuildTool::Track && St->bRouteCutShort) { Notes.Add(TEXT("the route ends where it can")); }
+				if (St->Tool == EWbBuildTool::Signal && St->bOk && St->StandingRoomM > 0.5)
+				{
+					Notes.Add(St->StandingRoomM >= 1999.0 ? FString(TEXT("room for any train to wait")) : FString::Printf(TEXT("room for a train of %d m to wait"), FMath::Max(FMath::FloorToInt32(St->StandingRoomM - 3.5), 0)));
+				}
+				Ui->ToolNote = FString::Join(Notes, TEXT(" \u00B7 "));
+			}
+		}
 		// A kind of track refused for its year: say when it comes, not that a "model" is not on sale.
 		const TCHAR* Kind = Ui->Tool == TEXT("guideway") ? TEXT("track_maglev") : Ui->Tool == TEXT("upgrade") ? (Ui->ToolOption == 1 ? TEXT("track_highspeed") : Ui->ToolOption == 0 ? TEXT("track_electric") : nullptr) : nullptr;
 		if (Kind && !Ui->ToolWhyNot.IsEmpty())
@@ -1236,6 +1268,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("towns")) { Found = FString::FromInt(Ui->Model.Towns.Num()); bOk = Found == V1; }
 	else if (What == TEXT("news")) { Found = Ui->Model.RealNews.Headline.IsEmpty() ? FString(TEXT("none")) : Ui->Model.RealNews.Headline; bOk = (!Ui->Model.RealNews.Headline.IsEmpty()) == (V1 != TEXT("no")); }
 	else if (What == TEXT("stops")) { Found = Ui->Model.Lines.Num() > 0 ? FString::FromInt(Ui->Model.Lines.Last().Stops.Num()) : FString(TEXT("no line")); bOk = Found == V1; }
+	else if (What == TEXT("problems")) { Found = FString::FromInt(Ui->ToolProblemsDrawn); bOk = V1.StartsWith(TEXT(">")) ? Ui->ToolProblemsDrawn > FCString::Atoi(*V1.Mid(1)) : Found == V1; }
 	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = V1.StartsWith(TEXT(">")) ? Ui->Draft.Num() > FCString::Atoi(*V1.Mid(1)) : Found == V1; }
 	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }
 	else if (What == TEXT("startscreen")) { Found = OnOff(Ui->bStartScreen); bOk = Found == V1; }

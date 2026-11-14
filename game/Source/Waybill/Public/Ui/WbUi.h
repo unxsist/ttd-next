@@ -490,6 +490,12 @@ public:
 	FString ToolWhyNot;                // the plan in hand cannot be built: the first problem, in the world's own words
 	TMap<FString, int32> AvailableFrom;   // the decades: the year a kind of track can first be built ("track_highspeed", 1964)
 	int32 ToolCurveM = 0, ToolCurveKmh = 0;   // the big curve the drag makes: its radius and the speed it allows (0: none)
+	// The plan's problems, each pinned to its place in the world (the world's tool no longer draws its own labels),
+	// and the notes its labels carried: the hint, the price's split, what a platform reaches, a signal's room.
+	struct FWbToolProblem { FString Text; FVector World = FVector::ZeroVector; };
+	TArray<FWbToolProblem> ToolProblems;
+	FString ToolHint, ToolNote;
+	int32 ToolProblemsDrawn = 0;       // pinned this frame (scripts: expect problems)
 	void SetTool(const FString& Id, int32 Option = 0);
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
@@ -639,6 +645,7 @@ private:
 	void DrawToolOptions();
 	void DrawMiniMap();
 	void DrawWorld();
+	void DrawToolProblems();
 	void DrawProtoLabels();
 	void DrawEdgeArrow(const FWbWorldThing& T, const FVector2f& Toward);
 	void DrawToasts();

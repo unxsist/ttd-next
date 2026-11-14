@@ -336,6 +336,12 @@ thing in the world.
 - **Never overlapping.** When two labels would touch, the more important stays (under the pointer, then an
   alert, then selected, then town, station, vehicle) and the other is put away until there is clear room again.
 - **Fade, never pop.** A label comes and goes in 140 ms.
+- **A plan's problems** (why a drag cannot be built) are tags of the same kind, edged in the warning colour with
+  a warning dot, each pinned over the tile it is about: above it, else hanging left or right, else below. They
+  give way to world labels and to each other, keep off the bars, the tool strip and the small map, and are left
+  out when there is no clear room or their place is off screen (at most five; one sentence said once nearby;
+  cut to 360 px). The strip above the build bar says the first one whole ("Why not? ..."). The world's tool draws
+  no labels of its own; its hint, the price's split and its notes are in the strip.
 - **Part of the world for the mouse too.** A label is not a pane: it never takes the wheel or a drag, and a
   click on it is a click on the thing it names. A click on a thing (or its label) opens its window; a drag
   that starts on it is the camera's.

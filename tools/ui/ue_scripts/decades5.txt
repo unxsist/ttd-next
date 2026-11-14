@@ -24,6 +24,8 @@ wait 60
 # a bend with too little room (about 15 tiles of straight before the corner, 21 needed for 400 m): refused, Why not?
 xdrag map:980,700 map:1420,1020 160 hold
 jshot d30_guideway_curve
+# its problems' tiles are all off the screen here: no tags, none held at the edge
+expect problems 0
 xkey Escape
 xrelease
 wait 20
@@ -32,6 +34,7 @@ xkey Eight
 # bends with room for a 400 m curve: 200 m straight, then the slant (the readout: curve 400 m, 164 km/h)
 xdrag map:980,700 map:1330,850 160 hold
 jshot d30b_guideway_curve_fits
+expect problems >0
 xkey Escape
 xrelease
 wait 20
@@ -52,6 +55,8 @@ xkey Q
 expect tool track
 xdrag map:980,760 map:1420,1080 160 hold
 jshot d33_plain_track_bend
+# its problems' tiles are all off the screen here: no tags, none held at the edge
+expect problems 0
 xkey Escape
 wait 20
 tool none

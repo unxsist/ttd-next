@@ -329,12 +329,14 @@ void AWbRailWorld::ClearTheWay()
 		const bool bPoint = Id.StartsWith(TEXT("tree_")) || Id.StartsWith(TEXT("bush_")) || Id.StartsWith(TEXT("reeds_")) || Id.StartsWith(TEXT("rock_")) || Id.Contains(TEXT("_wood")) || Id.StartsWith(TEXT("shrub"));
 		if (!bLong && !bPoint) { return false; }
 		// A hedge, fence or wall piece is eight metres long, across the way its front faces: it goes when any of it
-		// comes within the track's width. A tree goes when its trunk stands that near.
+		// comes within the track's width. A bush or a stone goes when it stands that near; a tree when its trunk
+		// stands within 6 m, so its crown does not close over the line (a railway through a wood is cut a way wide).
 		const double Rad = FMath::DegreesToRadians(double(Bearing) + 90.0);
 		const FVector2D Along(FMath::Sin(Rad), FMath::Cos(Rad));
+		const double Reach = Id.StartsWith(TEXT("tree_")) ? 6.0 : 2.9;
 		for (const FSeg& S : Segs)
 		{
-			if (!bLong) { if (PointToSeg(Pos, S.A, S.B) < 2.9) { return true; } continue; }
+			if (!bLong) { if (PointToSeg(Pos, S.A, S.B) < Reach) { return true; } continue; }
 			for (double T = -4.0; T <= 4.01; T += 1.0) { if (PointToSeg(Pos + Along * T, S.A, S.B) < 2.3) { return true; } }
 		}
 		return false;
@@ -455,7 +457,37 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 				}
 			}
 		}
-		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d chimneys smoking"), Lit);
+		// >>> rail (industries): the works smoke all the time and hard: their stacks (chimney_*) thick coal smoke that
+		// climbs high, their steam vents (steam_*) white. The colliery's winding engine (its steam_a) puffs only while it
+		// winds, with the sheaves (AWbObjects); a power station's cooling tower (its other vents) plumes without pause.
+		int32 Works = 0;
+		WindingVents.Reset();
+		for (const wb::IndustryView& I : Snapshot.map->industries)
+		{
+			if (I.type >= Content.industries.size()) { continue; }
+			const wb::IndustryType& Type = Content.industries[I.type];
+			const FName Asset(UTF8_TO_TCHAR(Type.asset.empty() ? ("industry_" + Type.id).c_str() : Type.asset.c_str()));
+			const FWbRailAssetDef& Def = WbRail::Asset(Asset);
+			if (!Def.bValid) { continue; }
+			// As the object renderer stands it: at the footprint's middle on the yard, its front to the south.
+			const FVector Origin((I.x + Type.fp_w * 0.5) * 8.0, (I.y + Type.fp_h * 0.5) * 8.0, double(I.level));
+			const FWbRailFrame Frame = FWbRailFrame::Facing(Origin, FVector(0.0, -1.0, 0.0), FVector::UpVector);
+			const bool bColliery = Type.id == "colliery", bPower = Type.id == "power_station";
+			for (const TPair<FName, FVector>& Anchor : Def.Anchors)
+			{
+				const FString Name = Anchor.Key.ToString();
+				const FVector At = Frame.Point(Anchor.Value) + FVector(0, 0, 0.1);
+				if (Name.StartsWith(TEXT("chimney"))) { Steam.AddChimney(At, 1.0f, 1); ++Works; }
+				else if (Name.StartsWith(TEXT("steam")))
+				{
+					if (bColliery && Name == TEXT("steam_a")) { WindingVents.Add({ Steam.AddChimney(At, 0.0f, 2), FVector2D(Origin.X, Origin.Y) + FVector2D(WbRail::Origin()) }); }
+					else { Steam.AddChimney(At, bPower && Name != TEXT("steam_a") ? 1.6f : 0.45f, 2); }
+					++Works;
+				}
+			}
+		}
+		// <<< rail
+		UE_LOG(LogWb, Display, TEXT("LogWb: rail: %d chimneys smoking, %d on industries"), Lit, Works);
 	}
 	const FWbRailTrack::FStats& S = Track.GetStats();
 	UE_LOG(LogWb, Display, TEXT("LogWb: rail: track built in %.1f ms: %.0f m, %d plain lines, %d turnouts, %d instances in %d components, %d spline mesh components; lineside %d instances in %d components, %d signals"),
@@ -736,12 +768,13 @@ void AWbRailWorld::RunScript()
 				}
 				else if (Tok.StartsWith(TEXT("$")) && Now && Now->map)
 				{
-					const int32 Index = FCString::Atoi(*Tok.Mid(Tok.StartsWith(TEXT("$station")) ? 8 : Tok.StartsWith(TEXT("$depot")) ? 6 : Tok.StartsWith(TEXT("$line")) ? 5 : 1));
+					const int32 Index = FCString::Atoi(*Tok.Mid(Tok.StartsWith(TEXT("$station")) ? 8 : Tok.StartsWith(TEXT("$depot")) ? 6 : Tok.StartsWith(TEXT("$line")) ? 5 : Tok.StartsWith(TEXT("$train")) ? 6 : 1));
 					Value = -1;
 					if (Tok.StartsWith(TEXT("$station")) && Index < int32(Now->map->stations.size())) { Value = int32(Now->map->stations[size_t(Index)].id); }
 					else if (Tok.StartsWith(TEXT("$depot")) && Index < int32(Now->map->depots.size())) { Value = int32(Now->map->depots[size_t(Index)].id); }
 					else if (Tok == TEXT("$line") && !Now->map->lines.empty()) { Value = int32(Now->map->lines.back().id); }
 					else if (Tok.StartsWith(TEXT("$line")) && Index < int32(Now->map->lines.size())) { Value = int32(Now->map->lines[size_t(Index)].id); }
+					else if (Tok.StartsWith(TEXT("$train")) && Index < int32(Now->trains.size())) { Value = int32(Now->trains[size_t(Index)].id); }
 				}
 				if (bExt) { Entry.Command.ext.push_back(Value); }
 				else if (Arg < 6) { Entry.Command.a[Arg++] = Value; }
@@ -816,7 +849,30 @@ void AWbRailWorld::Tick(float DeltaTime)
 	Lineside.Update(Trains, Dt);
 	Weir.Update(this, SimSeconds + WarpTicks / 30.0);   // the game's clock: the water stops when the game is paused
 	if (!MapObjects.IsValid()) { MapObjects = AWbObjects::Get(this); }
-	if (AWbObjects* Objects = MapObjects.Get()) { Lineside.DriveMapSignals(Objects->GetMovingParts(), Trains); }
+	if (AWbObjects* Objects = MapObjects.Get())
+	{
+		Lineside.DriveMapSignals(Objects->GetMovingParts(), Trains);
+		// >>> rail (industries): a works that made nothing last month stands (in the first month every one works); the
+		// winding engine's exhaust puffs as hard as it winds.
+		if (Snap->economy_month != IdleMonth && Snap->industries.size() == Snap->map->industries.size())
+		{
+			IdleMonth = Snap->economy_month;
+			TArray<FVector2D> Idle;
+			const wb::Content& Content = Sim->Content();
+			for (size_t k = 0; k < Snap->industries.size(); ++k)
+			{
+				const wb::IndustryView& I = Snap->map->industries[k];
+				if (I.type >= Content.industries.size() || Content.industries[I.type].produce.empty()) { continue; }
+				wb::u32 Made = 0;
+				for (const wb::IndustryStatus::PerCargo& C : Snap->industries[k].cargo) { Made += C.produced_last_month; }
+				const wb::IndustryType& Type = Content.industries[I.type];
+				if (Made == 0 && Snap->economy_month > 0) { Idle.Add(FVector2D((I.x + Type.fp_w * 0.5) * 8.0, (I.y + Type.fp_h * 0.5) * 8.0) + FVector2D(WbRail::Origin())); }
+			}
+			Objects->SetIdleAt(Idle);
+		}
+		for (const FWindingVent& V : WindingVents) { Steam.SetChimneyStrength(V.Handle, 1.8f * Objects->WindingNear(V.At)); }
+		// <<< rail
+	}
 
 	FVector CamPos = FVector::ZeroVector;
 	FRotator CamRot = FRotator::ZeroRotator;

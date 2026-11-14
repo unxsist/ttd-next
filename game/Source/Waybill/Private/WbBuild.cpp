@@ -171,8 +171,9 @@ void AWbBuild::SetTool(EWbBuildTool Tool)
 void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 {
 	SetTool(Tool == TEXT("track") ? EWbBuildTool::Track : Tool == TEXT("station") ? EWbBuildTool::Platform : Tool == TEXT("depot") ? EWbBuildTool::Depot
-		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : EWbBuildTool::None);
+		: Tool == TEXT("remove") ? EWbBuildTool::Remove : Tool == TEXT("signals") ? EWbBuildTool::Signal : Tool == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
 	if (Tool == TEXT("signals")) { SetSignalBoth(Option == 1); }
+	if (Tool == TEXT("land")) { State.LandDelta = (Option % 2) == 0 ? 1 : -1; State.LandSize = Option >= 2 ? 1 : 0; bDirty = true; }
 	// The track tool's options (the strip above the bar): bend first, bend last, and the same two keeping level.
 	if (Tool == TEXT("track"))
 	{
@@ -367,10 +368,11 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::N)) { Toggle(EWbBuildTool::Platform); }
 			if (PC->WasInputKeyJustPressed(EKeys::M)) { Toggle(EWbBuildTool::Depot); }
 			if (PC->WasInputKeyJustPressed(EKeys::G)) { Toggle(EWbBuildTool::Signal); }
+			if (PC->WasInputKeyJustPressed(EKeys::K)) { Toggle(EWbBuildTool::Land); }
 		}
 		if (State.Tool != EWbBuildTool::None && !bUiOn)
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); SetSignalBoth(!State.bSignalBoth); }
+			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); SetSignalBoth(!State.bSignalBoth); State.LandDelta = -State.LandDelta; bDirty = true; }
 			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetStayLevel(!State.bStayLevel); }
 			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
 			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
@@ -433,7 +435,8 @@ void AWbBuild::RunScript(double Seconds)
 		if (Step.Kind == 1)
 		{
 			SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
-				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal : EWbBuildTool::None);
+				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
+				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : EWbBuildTool::None);
 		}
 		else if (Step.Kind == 5)
 		{
@@ -442,6 +445,8 @@ void AWbBuild::RunScript(double Seconds)
 			else if (Step.Arg == TEXT("longer")) { SetPlatformTiles(State.PlatformTiles + 1); }
 			else if (Step.Arg == TEXT("shorter")) { SetPlatformTiles(State.PlatformTiles - 1); }
 			else if (Step.Arg == TEXT("cancel")) { Cancel(); }
+			else if (Step.Arg == TEXT("lower")) { State.LandDelta = -State.LandDelta; bDirty = true; }   // land: raise or lower
+			else if (Step.Arg == TEXT("tile")) { State.LandSize = 1 - State.LandSize; bDirty = true; }   // land: a corner or a tile
 		}
 		else
 		{
@@ -514,6 +519,12 @@ void AWbBuild::Tick(float DeltaTime)
 			bDown = bLeft && (State.bDragging || (bHavePointer && !bPointerBlocked));
 		}
 	}
+	// A recording draws the pointer only once something has moved it: a capture without a hand shows no ring.
+	if (bHavePointer)
+	{
+		if (FirstPointer.X < -1.0e8) { FirstPointer = PointerScreen; }
+		bPointerMoved = bPointerMoved || bScripted || FVector2D::Distance(FirstPointer, PointerScreen) > 2.0;
+	}
 	State.bPointerOnLand = false;
 	FVector Origin, Dir, Land;
 	if (bHavePointer && RayAt(PointerScreen, Origin, Dir) && HitLand(Origin, Dir, Land))
@@ -564,6 +575,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
+		LastPainted = FIntPoint(MIN_int32, 0);
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : Tile;
@@ -604,12 +616,21 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Key = FIntPoint(int32(Map.tile_index(Tile.X, Tile.Y)), 100 + (SigPiece + 1) * 8 + SigLayer * 2 + SigDir);
 		}
 	}
-	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Snap->map->track_revision;
+	// The land tool: the corner under the pointer (or, for a tile, the tile's south-west corner).
+	int32 CornerX = 0, CornerY = 0;
+	if (State.Tool == EWbBuildTool::Land)
+	{
+		if (State.LandSize > 0) { CornerX = Tile.X; CornerY = Tile.Y; }
+		else { wb::tool::nearest_corner(FMath::RoundToInt32(State.PointerMap.X * 1000.0), FMath::RoundToInt32(State.PointerMap.Y * 1000.0), CornerX, CornerY); }
+		Key = FIntPoint(CornerX + 3000000, CornerY);
+	}
+	const uint32 Revision = Snap->map->track_revision * 2654435761u + Snap->map->land_revision;
+	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Revision;
 	if (bChanged)
 	{
 		bDirty = false;
 		PlannedTo = Key;
-		PlannedRevision = Snap->map->track_revision;
+		PlannedRevision = Revision;
 		ClearPlan();
 		PlannedTo = Key;
 		TSharedPtr<FPlanData> Data = MakeShared<FPlanData>();
@@ -654,6 +675,11 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else if (State.Tool == EWbBuildTool::Depot)
 		{
 			Data->Command = Sim->Depot(Map, Tile.X, Tile.Y, wb::Edge(Key.X - Tile.X * 4));
+			bHave = true;
+		}
+		else if (State.Tool == EWbBuildTool::Land)
+		{
+			Data->Command = wb::cmd::shape_land(CornerX, CornerY, State.LandDelta, State.LandSize);
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Signal && Key.X >= 1000000)
@@ -732,27 +758,30 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Remove: State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on the track and drag along it"); break;
 	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
+	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
 	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
 		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
 	default: State.Hint.Reset(); break;
 	}
 
 	// Handing it in: release ends a drag, a click builds a depot (and a platform that was not dragged).
-	const bool bSubmit = (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && bReleased && State.bDragging);
+	const bool bLandPaint = State.Tool == EWbBuildTool::Land && bDown && State.bPointerOnLand && Key != LastPainted && (bPressed || State.bDragging);
+	const bool bSubmit = bLandPaint || (State.Tool == EWbBuildTool::Depot && bPressed) || (State.Tool != EWbBuildTool::Depot && State.Tool != EWbBuildTool::Land && bReleased && State.bDragging);
 	if (bReleased) { State.bDragging = false; }
 	if (bSubmit)
 	{
 		if (Plan.IsValid() && State.bOk)
 		{
 			Sim->Submit(Plan->Command);
+			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
 				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
-					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : TEXT("depot built"),
+					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
-			HoldGhost = 0.35;
-			PlannedRevision = Snap->map->track_revision;
+			HoldGhost = State.Tool == EWbBuildTool::Land ? 0.0 : 0.35;   // the land tool goes on painting
+			PlannedRevision = Revision;
 		}
-		else
+		else if (State.Tool != EWbBuildTool::Land)
 		{
 			for (const FWbBuildProblem& Problem : State.Problems) { UE_LOG(LogWb, Display, TEXT("LogWb: build: not built: %s at tile (%d, %d)"), *Problem.Text, Problem.TileX, Problem.TileY); }
 			ClearPlan();
@@ -834,7 +863,7 @@ void AWbBuild::BuildGhost()
 	const wb::Plan& P = Plan->Plan;
 	// Tiles of the plan that get a formation: earthworks are drawn round the lot, not between its tiles.
 	TSet<FIntPoint> Formed;
-	for (const wb::PlanItem& Item : P.items) { if (Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
+	for (const wb::PlanItem& Item : P.items) { if (Item.what != wb::PlanWhat::Land && Item.what != wb::PlanWhat::Signal && Item.layer == wb::kLayerSurface && Item.action != wb::PlanAction::Remove) { Formed.Add(FIntPoint(Item.x, Item.y)); } }
 	const wb::Map& Map = Plan->Snapshot->map->map;
 	TSet<FIntPoint> PadDone;
 	for (const wb::PlanItem& Item : P.items)
@@ -884,6 +913,17 @@ void AWbBuild::BuildGhost()
 				const FVector B = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0 + 8.0, Z) : FVector(X0 + 8.0, Y0 + 4.0 + S * 2.9, Z);
 				Box(A, B, 2.2, 1.0, Item.bad ? Faded(ColBad, 0.55f) : bRemove ? Faded(ColRemove, 0.55f) : ColPlatform);
 			}
+		}
+		if (Item.what == wb::PlanWhat::Land)
+		{
+			// A corner of the land, moved: a post from where the ground is to where it will be, and a plate there.
+			const double CX = Item.x * 8.0, CY = Item.y * 8.0;
+			const double To = Item.level, From = double(Item.level) - Item.d[0];
+			const FLinearColor Col = Item.bad ? ColBad : Item.d[0] > 0 ? FLinearColor(ColFill.R, ColFill.G, ColFill.B, 0.75f) : FLinearColor(0.80f, 0.55f, 0.32f, 0.75f);
+			const double Plate = FMath::Max(1.6, RailW * 10.0);
+			Box(FVector(CX, CY, FMath::Min(From, To)), FVector(CX, CY, FMath::Max(From, To) + 0.02), FMath::Max(0.25, RailW * 2.0), FMath::Max(0.25, RailW * 2.0), Col);
+			Box(FVector(CX - Plate * 0.5, CY, To), FVector(CX + Plate * 0.5, CY, To), Plate, 0.06, Faded(Col, 0.45f));
+			continue;
 		}
 		if (Item.what == wb::PlanWhat::Signal && Item.piece < wb::kPieceCount && Map.has_tile(Item.x, Item.y))
 		{
@@ -963,7 +1003,7 @@ void AWbBuildHud::DrawHUD()
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
-	if ((Build->IsScripted() || FApp::IsBenchmarking()) && bPointer)   // a recording has no cursor of its own
+	if ((Build->IsScripted() || (FApp::IsBenchmarking() && Build->HasPointerMoved())) && bPointer)   // a recording has no cursor of its own
 	{
 		const float R = 9.0f * Scale;
 		const FLinearColor Ring(1.0f, 1.0f, 1.0f, 0.95f);
@@ -979,6 +1019,9 @@ void AWbBuildHud::DrawHUD()
 	{
 		float W = 0.0f, H = 0.0f;
 		GetTextSize(Text, W, H, Font, Scale);
+		// Never cut by the screen's edge (or under the top bar): a label whose place runs off is held inside.
+		X = FMath::Clamp(X, 10.0f * Scale, FMath::Max(10.0f * Scale, float(Canvas->SizeX) - W - 10.0f * Scale));
+		Y = FMath::Clamp(Y, 36.0f * Scale, FMath::Max(36.0f * Scale, float(Canvas->SizeY) - H - 10.0f * Scale));
 		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * Scale, Y - 3.0f * Scale, W + 12.0f * Scale, H + 6.0f * Scale);
 		DrawText(Text, Color, X, Y, Font, Scale);
 		return H + 8.0f * Scale;

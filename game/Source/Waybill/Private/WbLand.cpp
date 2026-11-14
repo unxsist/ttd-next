@@ -376,11 +376,22 @@ bool FWbLand::ShoreSeen(double X, double Y, float& OutDistance, float& OutWaterZ
 	return true;
 }
 
+double FWbLand::RiverBed(double WaterZ, double Out)
+{
+	// rail (river bed)
+	return WaterZ - 0.10 - 1.5 * FMath::SmoothStep(0.0, 2.0, Out) - 0.5 * FMath::SmoothStep(2.0, 9.0, Out);
+}
+
 void FWbLand::GroundSeen(double X, double Y, uint8& OutKind, uint8& OutVar) const
 {
 	GroundAt(X, Y, OutKind, OutVar);
-	if (OutKind != uint8(EWbGround::Water)) { return; }
 	float SD = 0.0f, WZ = 0.0f;
+	if (OutKind != uint8(EWbGround::Water))
+	{
+		// rail (river bed): a field's edge the rounded shore puts under the water is river bed (gravel and silt), not grass.
+		if (Shore(X, Y, SD, WZ) && SD < -0.4f && Height(X, Y) < double(WZ) - 0.1) { OutKind = uint8(EWbGround::Water); }
+		return;
+	}
 	if (Shore(X, Y, SD, WZ) && Height(X, Y) > double(WZ) + 0.25) { OutKind = uint8(EWbGround::Grass); }
 }
 // <<< rail
@@ -477,12 +488,23 @@ double FWbLand::Height(double X, double Y) const
 			else if (Fill > PadLevel || PadRise <= 0.0) { PadRise = FMath::SmoothStep(-4.0, 0.0, Along); PadLevel = Fill; }
 		}
 		// <<< rail
-		if (EdgeFade > 0.0 && Shore(X, Y, SD, WZ) && FMath::Abs(SD) < 5.5f)
+		const bool bShore = EdgeFade > 0.0 && Shore(X, Y, SD, WZ);   // rail (river bed)
+		if (bShore && FMath::Abs(SD) < 5.5f)
 		{
 			const double W = (1.0 - FMath::SmoothStep(1.2, 5.5, double(FMath::Abs(SD)))) * (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);   // rail: PadHold
 			const double Profile = WZ - 0.10 + (SD > 0.0f ? SD * 0.26 : SD * 0.34);
 			H = FMath::Lerp(H, Profile, W);
 		}
+		// >>> rail (river bed): under the drawn water the ground never comes back up. The simulation's surface is
+		// tile-shaped, so a few metres out from a rounded shore it is still the land of the bank's corners, and
+		// it rose there as a row of grassy humps just under the surface (the "brown eggs"). The bed falls away
+		// from the bank: 0.85 m down a metre out, 1.6 m at two, 2.1 m in mid-stream.
+		if (bShore && SD < 0.0f)
+		{
+			const double W = (1.0 - FlatWeight(X, Y)) * EdgeFade * (1.0 - PadHold);
+			H = FMath::Lerp(H, FMath::Min(H, RiverBed(WZ, -double(SD))), W);
+		}
+		// <<< rail
 		if (PadRise > 0.0) { H = FMath::Max(H, FMath::Lerp(H, PadLevel, PadRise)); }   // rail
 		return Earthworks(X, Y, FMath::Min(FMath::Max(H, PadZ), PadCut));   // rail
 	}
@@ -509,8 +531,7 @@ double FWbLand::Height(double X, double Y) const
 	const double Bank = 6.5;
 	if (Shore(X, Y, SD, WZ) && SD < Bank)
 	{
-		const double Depth = 2.1;
-		const double Bed = SD <= 0.0f ? WZ - 0.14 - Depth * FMath::SmoothStep(0.0, 9.0, double(-SD)) : WZ - 0.14 + SD * 0.21;
+		const double Bed = SD <= 0.0f ? RiverBed(WZ, -double(SD)) : WZ - 0.10 + SD * 0.21;   // rail (river bed): falls fast from the bank
 		const double K = FMath::SmoothStep(0.8, Bank, double(SD));
 		const double Carved = FMath::Lerp(Bed, FMath::Max(H, Bed), K);
 		H = FMath::Lerp(H, Carved, EdgeFade);

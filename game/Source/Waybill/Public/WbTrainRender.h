@@ -7,6 +7,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <memory>
 #include "WbRailAssets.h"
 
 #include "wb/api.h"
@@ -76,6 +77,7 @@ private:
 		TArray<float> Custom;            // per-instance custom data: the weathering of the vehicle each instance belongs to
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
+		TArray<TPair<int32, FTransform>> Hidden;   // rail (depot doors): slots drawn by the door layer this frame, where they really were
 	};
 	struct FLayout     // where one train writes its instances
 	{
@@ -83,6 +85,42 @@ private:
 	};
 
 	int32 BatchOf(FName Mesh);
+	/** The body and every part of one vehicle, posed: each instance handed to Out with its batch. */
+	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out) const;
+
+	// ---- rail (depot doors): a vehicle passing a depot's door dissolves into it, or out of it ----
+	// How much of a vehicle is there, 1 whole: by where its middle is against the doors of the depots' sheds (half its
+	// length outside: whole; half its length inside: gone). Vehicles below 1 are drawn by the door layer, a copy of the
+	// batches in a dithered master (M_AssetFade) whose custom float 12 is that amount.
+	struct FDoor { FVector2D At = FVector2D::ZeroVector; FVector2D In = FVector2D(1, 0); double Z = 0.0; };
+	struct FDoorBatch
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		TArray<FTransform> Xf, Prev;
+		TArray<float> Custom;
+		TArray<uint64> Keys;                // which part of which vehicle each instance is, for its previous place
+		TMap<uint64, FTransform> LastXf;    // last frame's, by key
+	};
+	/** A train near a depot door (FGhost::bLive), or one the simulation has just taken in, running on along its last path. */
+	struct FGhost
+	{
+		wb::present::TrainView View;
+		std::shared_ptr<const wb::MapSnapshot> Map;
+		double Alpha = 1.0;          // the frame's alpha when View was last drawn
+		double Rolled = 0.0, Speed = 0.0;   // metres, and metres per real second (as drawn, at any game speed)
+		double Ahead = 0.0, Age = 0.0;
+	};
+	/** How much of a vehicle is outside the depots' doors: 1 whole, 0 gone; Away when no door is near it. */
+	float DoorFade(const FVector& Centre, double Length, float Away) const;
+	void UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, double DeltaSeconds);
+	TArray<FDoor> Doors;
+	TArray<FDoorBatch> DoorBatches;
+	TObjectPtr<UMaterialInterface> FadeBase = nullptr;
+	bool bFadeLooked = false;
+	TArray<double> VehicleLength;     // per vehicle (as Bodies), metres
+	TArray<uint8> VehicleOut;         // per vehicle: 1 the simulation has it on the map, 0 it is still inside its depot
+	TMap<uint32, FGhost> Ghosts;
+	TMap<uint32, FGhost> NearDoor;    // trains on the map near a door last frame: the ghost of one starts from it
 	void BuildKinds(const wb::Content& Content);
 	void Rebuild(const wb::Snapshot& Snapshot);
 	void PoseOne(const wb::Snapshot& Snapshot, int32 TrainIndex, double Alpha);

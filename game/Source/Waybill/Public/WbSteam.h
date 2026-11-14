@@ -30,8 +30,14 @@ class WAYBILL_API FWbSteam
 {
 public:
 	void Init(AActor* InOwner);
-	/** Gentle smoke from a building's chimney (anchors named chimney_*). Map metres. Returns a handle. */
-	int32 AddChimney(const FVector& MapPos, float Strength = 1.0f);
+	/**
+	 * Smoke from a chimney (anchors named chimney_*). Map metres. Returns a handle. Kind (rail (industries)): 0 a house's
+	 * hearth, gentle, lying over the roofs; 1 a works' stack, heavy coal smoke that climbs high; 2 a steam vent (an
+	 * engine's exhaust, a cooling tower), white, gone into the air within seconds.
+	 */
+	int32 AddChimney(const FVector& MapPos, float Strength = 1.0f, uint8 Kind = 0);
+	/** rail (industries): how hard a chimney works now (0: it stands; a winding engine's exhaust follows its winding). */
+	void SetChimneyStrength(int32 Handle, float Strength) { if (Chimneys.IsValidIndex(Handle)) { Chimneys[Handle].Strength = Strength; } }
 	/** A train's whistle sounded: a short plume from its whistle anchor. */
 	void Whistle(uint32 TrainId) { WhistleTrains.Add(TrainId, 1.3f); }
 	/** Forget every puff and every engine's rhythm (the film's director jumps in time: see AWbRailWorld::WarpToLap). */
@@ -76,7 +82,7 @@ private:
 		FVector LastLoco = FVector::ZeroVector;   // rail (steam at speed): where the engine stood last frame
 		bool bHaveLoco = false;
 	};
-	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; };
+	struct FChimney { FVector Pos; float Strength; float Clock; uint16 Group; float Ceiling; uint8 Kind; };
 
 	FPuff& Spawn(uint16 Group, const FVector& Pos, const FVector& Vel, float Life, float Size0, float Grow, float Dens, float Lift, float Drag);
 	void EmitTrain(const FWbTrainState& Train, const FWbRailFrame& Loco, FEmitter& E, float Dt);

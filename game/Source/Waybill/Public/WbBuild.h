@@ -37,6 +37,10 @@
 //             tiles facing the way of the drag. With "both ways", two-way pairs. The label says how long a
 //             train may be to wait there.
 //
+//   Land      click a corner of the land to raise it (or lower it) a metre, or the four corners of a tile;
+//             hold the button and draw over the land to do the same to every corner the pointer passes. The
+//             neighbours follow as far as the slopes need; track keeps its level, its banks and cuttings grow.
+//
 // The reserved path of the selected train (its window in front, or the train under the pointer while no tool
 // is in hand) is drawn as a thin ribbon from its head to where its authority ends.
 //
@@ -56,7 +60,7 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 
 UENUM()
-enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal };
+enum class EWbBuildTool : uint8 { None, Track, Remove, Platform, Depot, Signal, Land };
 
 /** One problem of the plan in hand, in words, where it is. */
 struct FWbBuildProblem
@@ -87,6 +91,8 @@ struct FWbBuildState
 	bool bStayLevel = false;     // track: keep the starting level
 	int32 PlatformTiles = 5;     // platform: length of a click without a drag
 	bool bSignalBoth = false;    // signal: two-way pairs
+	int32 LandDelta = 1;         // land: +1 raise, -1 lower
+	int32 LandSize = 0;          // land: 0 a corner, 1 the four corners of a tile
 	int32 SignalSpacing = 8;     // signal: a dragged row puts one every so many tiles
 	double StandingRoomM = 0.0;  // signal: how long a train may be to wait at the signal in hand (0: not known)
 	bool bRouteCutShort = false; // track: the route ends before the pointer's node (it cannot be reached exactly)
@@ -147,6 +153,7 @@ public:
 	bool GetPointerScreen(FVector2D& Out) const { Out = PointerScreen; return bHavePointer; }
 	bool IsScripted() const { return bScripted; }
 	bool IsButtonDown() const { return bDown; }
+	bool HasPointerMoved() const { return bPointerMoved; }
 
 	virtual void Tick(float DeltaTime) override;
 
@@ -186,11 +193,14 @@ private:
 	bool bDown = false, bWasDown = false;
 	bool bRightWasDown = false;
 	FVector2D PointerScreen = FVector2D::ZeroVector;
+	FVector2D FirstPointer = FVector2D(-1.0e9, -1.0e9);
+	bool bPointerMoved = false;
 	FVector2D RightDownAt = FVector2D::ZeroVector;
 	// The drag: where the button went down (node and tile) and where the pointer is now.
 	FIntPoint StartNode = FIntPoint(0, 0), EndNode = FIntPoint(0, 0), PlannedTo = FIntPoint(MIN_int32, 0);
 	FIntPoint StartTile = FIntPoint(0, 0);
 	uint32 PlannedRevision = 0xFFFFFFFFu;
+	FIntPoint LastPainted = FIntPoint(MIN_int32, 0);   // land: the corner last raised or lowered in this drag
 	double HoldGhost = 0.0;           // seconds the ghost of a submitted plan is still shown (until the track appears)
 
 	// A scripted pointer.

@@ -142,13 +142,24 @@ def asset_inputs(g):
     return dict(col=col, nws=nws, rough=rough, metal=metal, ao=ao, vc=vc, rnd=rnd)
 
 
-def build_asset(season_surface, weathering, name, snow, bend=False):
+def build_asset(season_surface, weathering, name, snow, bend=False, fade=False):
     """Opaque surfaces: asset -> vertex-colour tint -> weathering -> snow (only where the sky can reach).
     bend: track parts, curved along the centre line in the vertex shader from per-instance custom data 2..6 (the
     railway's bend, rail_materials.py). The weathering reads the position before the bend, so a curved panel is
     weathered as the straight one its mask was baked on."""
-    g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True)
+    extra = {"blend_mode": unreal.BlendMode.BLEND_MASKED} if fade else {}
+    g = Graph(MAT, name, tangent_space_normal=False, used_with_instanced_static_meshes=True, used_with_nanite=True, **extra)
     i = asset_inputs(g)
+    if fade:
+        # rail (depot doors): a vehicle passing a depot's door dissolves into it (or out of it). Per-instance custom float
+        # 12 (after the weathering's twelve) is how much of it is there, 1 whole; a screen-space dither makes the cut-out.
+        g.mat.set_editor_property("opacity_mask_clip_value", 0.5)
+        there = g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=12, const_default_value=1.0)
+        mask = g.custom("float2 p = floor(Parameters.SvPosition.xy);\n"
+                        "float n = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));\n"
+                        "return F >= 0.999 ? 1.0 : (F > n ? 1.0 : 0.0);",
+                        [("F", there)], F1, "DoorDither")
+        g.out(mask, "", MP.MP_OPACITY_MASK)
     vn = g.node(unreal.MaterialExpressionVertexNormalWS)
     normal = i["nws"]
     if bend:
@@ -262,6 +273,7 @@ def main():
     build_asset(surface, weathering, "M_Asset", True)
     build_asset(surface, weathering, "M_AssetNoSnow", False)
     build_asset(surface, weathering, "M_AssetBend", True, bend=True)
+    build_asset(surface, weathering, "M_AssetFade", False, fade=True)   # rail (depot doors): rolling stock at a depot's door
     build_glass(weathering)
     build_emit()
     build_foliage(mpc, surface, foliage)

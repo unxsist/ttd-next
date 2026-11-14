@@ -108,10 +108,11 @@ void FWbSteam::Init(AActor* InOwner)
 	}
 }
 
-int32 FWbSteam::AddChimney(const FVector& MapPos, float Strength)
+int32 FWbSteam::AddChimney(const FVector& MapPos, float Strength, uint8 Kind)
 {
-	// Each hearth has its own rhythm, and its smoke meets the still air at its own height.
-	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++, RandRange(5.5f, 12.0f) });
+	// Each hearth has its own rhythm, and its smoke meets the still air at its own height (a works' far higher up).
+	const float Ceiling = Kind == 1 ? RandRange(26.0f, 42.0f) : Kind == 2 ? 0.0f : RandRange(5.5f, 12.0f);
+	Chimneys.Add({ MapPos, Strength, Rand() * 0.4f, NextGroup++, Ceiling, Kind });
 	return Chimneys.Num() - 1;
 }
 
@@ -415,6 +416,39 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 		for (FChimney& Ch : Chimneys)
 		{
 			Ch.Clock += Dt * Ch.Strength;
+			// >>> rail (industries): a works' stack and a steam vent
+			if (Ch.Kind == 1)
+			{
+				// Coal smoke from a tall stack: thick, brown-grey, let out fast; it climbs high before it spreads and lies.
+				while (Ch.Clock > ChimneyGap * 0.7f)
+				{
+					Ch.Clock -= ChimneyGap * 0.7f;
+					FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.2f, 0.2f), RandRange(-0.2f, 0.2f), RandRange(1.8f, 2.6f)), RandRange(24.0f, 36.0f), RandRange(1.0f, 1.4f), RandRange(1.1f, 1.5f),
+						RandRange(0.5f, 0.7f), 0.35f, 0.4f);
+					const float V = RandRange(0.20f, 0.32f);
+					P.Tint = FLinearColor(V * 1.04f, V, V * 0.93f);
+					P.Evaporate = 0.0f;
+					P.Turb = 0.6f;
+					P.Ceiling = Ch.Ceiling * RandRange(0.85f, 1.15f);
+				}
+				continue;
+			}
+			if (Ch.Kind == 2)
+			{
+				// Steam: white, quick, and gone into the air within a few seconds.
+				while (Ch.Clock > ChimneyGap * 0.5f)
+				{
+					Ch.Clock -= ChimneyGap * 0.5f;
+					FPuff& P = Spawn(Ch.Group, Ch.Pos, FVector(RandRange(-0.25f, 0.25f), RandRange(-0.25f, 0.25f), RandRange(2.2f, 3.2f)), RandRange(5.0f, 9.0f), RandRange(0.8f, 1.1f), RandRange(1.3f, 1.7f),
+						RandRange(0.65f, 0.85f), 0.6f, 0.5f);
+					const float V = RandRange(0.93f, 1.0f);
+					P.Tint = FLinearColor(V, V, V * 1.01f);
+					P.Evaporate = 1.0f;
+					P.Turb = 0.8f;
+				}
+				continue;
+			}
+			// <<< rail
 			while (Ch.Clock > ChimneyGap)
 			{
 				Ch.Clock -= ChimneyGap;

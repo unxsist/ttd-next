@@ -4,6 +4,7 @@
 #include "WbGameMode.h"
 #include "WbGroundCover.h"
 #include "WbMeshBuild.h"
+#include "WbObjects.h"
 #include "WbTune.h"
 
 #include "Components/StaticMeshComponent.h"
@@ -526,6 +527,7 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 	// What differs: the corner rectangle to rebuild, and whether the shore or the built-up masks moved.
 	int32 X0 = MAX_int32, Y0 = MAX_int32, X1 = MIN_int32, Y1 = MIN_int32;
 	bool bMasks = false;
+	bool bKinds = false;   // rail (building): ground kinds, water or flat flags changed (not only heights)
 	for (int32 Y = 0; Y <= Old.H; ++Y)
 	{
 		for (int32 X = 0; X <= Old.W; ++X)
@@ -546,10 +548,14 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 			{
 				X0 = FMath::Min(X0, X); Y0 = FMath::Min(Y0, Y); X1 = FMath::Max(X1, X + 1); Y1 = FMath::Max(Y1, Y + 1);
 				bMasks |= bWater;
+				bKinds = true;
 			}
 		}
 	}
+	// rail (building): the made ground (FWbPad) is the presentation's own and is not in the simulation's copy.
+	TArray<FWbPad> KeepPads = MoveTemp(Old.Pads);
 	Old = NewMap;
+	Old.Pads = MoveTemp(KeepPads);
 	int32 Count = 0;
 	if (X1 >= X0)
 	{
@@ -559,16 +565,18 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		}
 		// The smooth surface reaches three tiles from a changed corner.
 		const double MX0 = (X0 - 3) * 8.0, MY0 = (Y0 - 3) * 8.0, MX1 = (X1 + 3) * 8.0, MY1 = (Y1 + 3) * 8.0;
-		// Parcels, margins and damp follow the land. The whole (small) map is redone: about 0.1 s
-		// for Hollowbrook; a large map would redo only the chunks in reach (see WbGround.h).
-		BuildGround();
+		// Parcels, margins and damp follow the ground's kinds: redone (the whole map) only when kinds, water or flat
+		// flags changed. A change of heights alone (the terraform tool) leaves them be. rail (building)
+		if (bKinds) { BuildGround(); }
 		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
-		for (FChunk& Chunk : Chunks)
+		// rail (building): the chunks in reach a frame at a time (Tick), and the ground cover the same way.
+		for (int32 C = 0; C < Chunks.Num(); ++C)
 		{
+			const FChunk& Chunk = Chunks[C];
 			const double M = Chunk.Size / Chunk.Cells;
 			if (Chunk.Origin.X - M < MX1 && Chunk.Origin.X + Chunk.Size + M > MX0 && Chunk.Origin.Y - M < MY1 && Chunk.Origin.Y + Chunk.Size + M > MY0)
 			{
-				BuildChunk(Chunk);
+				DirtyChunks.AddUnique(C);
 				++Count;
 			}
 		}
@@ -578,7 +586,12 @@ double AWbTerrain::OnMapChanged(const FWbMapData& NewMap, int32* OutChunks)
 		}
 		if (Cover)
 		{
-			Cover->RebuildArea(MX0, MY0, MX1, MY1);
+			Cover->QueueArea(MX0, MY0, MX1, MY1);
+		}
+		// What stands on the ground follows it (rail (building)).
+		if (AWbObjects* Objects = AWbObjects::Get(this))
+		{
+			Objects->Reseat(FBox2D(FVector2D(MX0, MY0), FVector2D(MX1, MY1)), [this](double X, double Y) { return Land.Height(X, Y); });
 		}
 	}
 	if (OutChunks)

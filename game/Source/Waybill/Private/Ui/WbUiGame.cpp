@@ -641,6 +641,11 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		M.Tools.Add(Tool(TEXT("signals"), TEXT("5"), TEXT("Signals"), TEXT("Click track to set a signal where a train may wait; click again to take it away. Drag along track for one every few tiles."), TEXT("signal"), 60));
 		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("One way"), TEXT("Each signal faces trains running the way you point: the track becomes one-way.") });
 		M.Tools.Last().Options.Add({ TEXT("signals"), TEXT("Both ways"), TEXT("A pair of signals, one for each direction: the track stays open both ways.") });
+		M.Tools.Add(Tool(TEXT("land"), TEXT("6"), TEXT("Land"), TEXT("Click a corner of the land to raise or lower it, or draw over the land. Track keeps its level: its banks and cuttings grow."), TEXT("corner-metre"), 150));
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise"), TEXT("Raise a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower"), TEXT("Lower a corner of the land a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Raise a tile"), TEXT("Raise the four corners of a tile a metre.") });
+		M.Tools.Last().Options.Add({ TEXT("land"), TEXT("Lower a tile"), TEXT("Lower the four corners of a tile a metre.") });
 		// <<< rail
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));

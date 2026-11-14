@@ -160,9 +160,9 @@ def _wx(aid, at, rot_z=0.0, age=0.5, seed=1, world=True):
     return out
 
 
-def ground(centre=(0.0, 0.0), cess_x=2.5):
+def ground(centre=(0.0, 0.0), cess_x=2.5, z=None):
     """The photographic ground plane; cess_x None when the line is not straight along Y (no ash strip beside it)."""
-    bpy.ops.mesh.primitive_plane_add(size=1400.0, location=(centre[0], centre[1], GROUND_Z - 0.01))
+    bpy.ops.mesh.primitive_plane_add(size=1400.0, location=(centre[0], centre[1], (GROUND_Z if z is None else z) - 0.01))
     g = bpy.context.active_object
     g.name = "_stage_ground"
     try:
@@ -260,7 +260,7 @@ def scenery(y0, y1, platform=True, platform_y=None, trees=False, seed=5, station
     return objs
 
 
-def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0):
+def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0, z=None, near=None):
     """The nature area's exported trees beyond the platform and across the line, for the sky line and for something to
     reflect in the paint."""
     import random
@@ -274,7 +274,7 @@ def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0):
         rot = rnd.uniform(0, 360)
         for part in ("_wood", "_foliage"):
             try:
-                ob, side = assets.load(k + part, weathered=False, at=(x + x_off(y), y, GROUND_Z), rot_z=rot)
+                ob, side = assets.load(k + part, weathered=False, at=(x + x_off(y), y, GROUND_Z if z is None else z), rot_z=rot)
                 out.append(ob)
             except Exception as e:  # noqa: BLE001
                 print("stage: tree", k + part, e)
@@ -285,6 +285,8 @@ def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0):
         if rnd.random() < 0.6:
             plant(rnd.uniform(27.0, 40.0), y + rnd.uniform(-4, 4))
         y += rnd.uniform(6.5, 10.0)
+    for (tx, ty) in (near or []):
+        plant(tx, ty)
     y = y0 - 10.0
     while y < y1 + 10.0:      # a looser line on the camera's side, far enough to stay out of frame but in the reflections
         plant(rnd.uniform(-52.0, -34.0), y)

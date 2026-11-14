@@ -189,6 +189,40 @@ i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, 
 
 } // namespace route_impl
 
+PieceRef depot_entry_ref(const Depot& d) {
+    const Piece piece = (d.entry == kEdgeN || d.entry == kEdgeS) ? kPieceNS : kPieceEW;
+    return make_ref(d.tile, kLayerSurface, piece, kPieceEndA[piece] == d.entry ? 0u : 1u); // it enters by the door
+}
+
+namespace route_impl {
+void depot_goal(const World& w, u32 index, const Depot& d, std::vector<Goal>& goals) {
+    Goal g;
+    g.entry = depot_entry_ref(d);
+    g.tiles = 1;
+    node_of(w.map, g.entry, ref_entry_edge(g.entry), g.hx, g.hy);
+    const u32 holder = w.res.blocker(g.entry);
+    g.busy = holder != kNoId && holder != index;
+    goals.push_back(g);
+}
+} // namespace route_impl
+
+i64 route_cost_to_depot(World& w, u32 index, PieceRef start, u32 depot) {
+    const Depot* d = w.depots.get(depot);
+    if (d == nullptr) return -1;
+    std::vector<route_impl::Goal> goals;
+    route_impl::depot_goal(w, index, *d, goals);
+    return route_impl::search(w, index, start, goals, nullptr, nullptr);
+}
+
+i64 route_cost_target(World& w, u32 index, PieceRef start) {
+    const Train& t = w.trains.at(index);
+    if (w.depots.valid(t.depot_target)) return route_cost_to_depot(w, index, start, t.depot_target);
+    const Line* line = w.lines.get(t.line);
+    if (line == nullptr || line->stops.empty()) return -1;
+    const u16 stop = static_cast<u16>((t.leg_count > 0 && t.legs[0].stop != kLegDepot ? t.legs[0].stop : t.next_stop) % line->stops.size());
+    return route_cost(w, index, start, line->stops[stop], nullptr);
+}
+
 i64 route_cost(World& w, u32 index, PieceRef start, const LineStop& stop, std::vector<PieceRef>* refs) {
     std::vector<route_impl::Goal> goals;
     route_impl::collect_goals(w, index, stop, goals);
@@ -199,13 +233,15 @@ bool train_plan_leg(World& w, u32 index, i64* cost_out) {
     using namespace route_impl;
     Train& t = w.trains.at(index);
     if (t.leg_count >= 2 || t.path.empty()) return false;
+    if (t.leg_count > 0 && t.legs[t.leg_count - 1].stop == kLegDepot) return false; // nothing after the depot
     const Line* line = w.lines.get(t.line);
-    if (line == nullptr || line->stops.empty()) return false;
-    const u16 stop_index = static_cast<u16>(t.next_stop % line->stops.size());
-    const LineStop& stop = line->stops[stop_index];
+    const Depot* depot = w.depots.get(t.depot_target);
+    if (depot == nullptr && (line == nullptr || line->stops.empty())) return false;
+    const u16 stop_index = depot != nullptr ? kLegDepot : static_cast<u16>(t.next_stop % line->stops.size());
 
     std::vector<Goal> goals;
-    collect_goals(w, index, stop, goals);
+    if (depot != nullptr) depot_goal(w, index, *depot, goals);
+    else collect_goals(w, index, line->stops[stop_index], goals);
     if (goals.empty()) return false;
 
     const Map& m = w.map;
@@ -239,7 +275,7 @@ bool train_plan_leg(World& w, u32 index, i64* cost_out) {
     leg.stop = stop_index;
     leg.run_first = static_cast<u32>(run_first);
     leg.run_last = static_cast<u32>(t.path.size() - 1);
-    t.next_stop = static_cast<u16>((stop_index + 1u) % line->stops.size());
+    if (depot == nullptr) t.next_stop = static_cast<u16>((stop_index + 1u) % line->stops.size());
     train_update_stops(t);
     return true;
 }

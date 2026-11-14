@@ -542,6 +542,103 @@ WB_TEST(signals_are_placed_by_plan_and_make_track_one_way) {
     WB_EXPECT_EQ(w.plan(cmd::remove_signal(sx, 10, kLayerSurface, kPieceEW)).cost, -balance::kPriceSignal * balance::kSalvagePercent / 100);
 }
 
+// ---- Depots, selling, another line ------------------------------------------------
+
+WB_TEST(a_train_sold_before_it_leaves_returns_its_price) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    const i64 money = w.companies[0].money;
+    const u32 spare = WB_MUST(w, cmd::buy_train(g.line, g.depot)).id;
+    WB_EXPECT_EQ(w.companies[0].money, money - g.bought);
+    const Plan plan = w.plan(cmd::sell_train(spare));
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, -g.bought);
+    WB_EXPECT_EQ(plan.cost_vehicles, -g.bought);
+    WB_MUST(w, cmd::sell_train(spare));
+    WB_EXPECT(!w.trains.valid(spare));
+    WB_EXPECT_EQ(w.companies[0].money, money);
+    WB_EXPECT_EQ(w.companies[0].total.vehicles, g.bought); // the first train's purchase, and nothing for this one
+    // A train out on the line cannot be sold.
+    for (int i = 0; i < 30 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.plan(cmd::sell_train(g.train)).first_error() == Err::TrainNotReady);
+}
+
+WB_TEST(a_train_sent_to_the_depot_goes_in_stays_and_can_be_sold) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    for (int i = 0; i < 90 * kTicksPerSecond; ++i) w.step(); // out on the line, earning
+    Train& t = *w.trains.get(g.train);
+    WB_EXPECT(t.state != TrainState::InDepot && t.ever_left);
+    const CmdResult sent = WB_MUST(w, cmd::send_to_depot(g.train)); // the nearest: there is one
+    WB_EXPECT_EQ(sent.id, g.depot);
+    bool entered = false;
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond && !entered; ++i) {
+        w.step();
+        entered = w.trains.get(g.train)->state == TrainState::InDepot;
+    }
+    WB_EXPECT(entered);
+    int events = 0;
+    for (const Event& e : w.events) events += e.type == EventType::TrainEnteredDepot && e.a == g.train && e.b == g.depot ? 1 : 0;
+    WB_EXPECT_EQ(events, 1);
+    // It stays in, holds no track, and is not charged running costs while it stands there.
+    for (u32 i = 0; i < 2 * balance::kMonthTicks; ++i) w.step();
+    const Train& in = *w.trains.get(g.train);
+    WB_EXPECT(in.state == TrainState::InDepot && in.hold && in.reason == WaitReason::Stopped && in.path.empty());
+    WB_EXPECT_EQ(in.last_month.cost, 0);
+    for (u32 k = 0; k < w.map.tile_count(); ++k) WB_EXPECT(w.res.blocker(make_ref(k, kLayerSurface, kPieceEW, 0)) == kNoId);
+    // What it fetches: a little less than it cost, for it has run.
+    const i64 value = train_value(w, in);
+    WB_EXPECT(value < g.bought && value > g.bought * 9 / 10);
+    // Sent out again on its line, it runs and earns again.
+    const i64 earned = in.income_total;
+    WB_MUST(w, cmd::train_set_line(g.train, g.line));
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(g.train)->state != TrainState::InDepot);
+    WB_EXPECT(w.trains.get(g.train)->income_total > earned);
+    // Sent in again, and sold.
+    WB_MUST(w, cmd::send_to_depot(g.train, g.depot));
+    for (int i = 0; i < 4 * 60 * kTicksPerSecond && w.trains.get(g.train)->state != TrainState::InDepot; ++i) w.step();
+    const i64 money = w.companies[0].money;
+    const i64 vehicles = w.companies[0].total.vehicles;
+    const i64 fetched = train_value(w, *w.trains.get(g.train));
+    WB_MUST(w, cmd::sell_train(g.train));
+    WB_EXPECT_EQ(w.companies[0].money, money + fetched);
+    WB_EXPECT_EQ(w.companies[0].total.vehicles, vehicles - fetched);
+    WB_EXPECT_EQ(w.companies[0].money, kStart - w.companies[0].total.expenses() + w.companies[0].total.income); // the books still add up
+    bool sold = false;
+    for (const Event& e : w.events) sold = sold || (e.type == EventType::TrainSold && e.a == g.train && e.value == fetched);
+    WB_EXPECT(sold);
+}
+
+WB_TEST(a_train_moves_to_another_line) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    play(g, content);
+    World& w = g.w;
+    // A second line the other way round, from Eastbank.
+    const u32 other = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(other, g.east, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(other, g.west, 0, 0));
+    for (int i = 0; i < 70 * kTicksPerSecond; ++i) w.step(); // running, on its way
+    WB_MUST(w, cmd::train_set_line(g.train, other));
+    const u64 events_before = w.events.size();
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) w.step();
+    const Train& t = *w.trains.get(g.train);
+    const Line& was = *w.lines.get(g.line);
+    const Line& now = *w.lines.get(other);
+    std::printf("  new line: income %lld on it, state %d, reason %d\n", static_cast<long long>(now.month.income + now.last_month.income), static_cast<int>(t.state), static_cast<int>(t.reason));
+    int calls = 0;
+    for (std::size_t k = events_before; k < w.events.size(); ++k) calls += w.events[k].type == EventType::TrainArrived ? 1 : 0;
+    WB_EXPECT(calls >= 3);
+    WB_EXPECT(now.month.income + now.last_month.income > 0);
+    WB_EXPECT_EQ(was.month.income, 0);
+    WB_EXPECT(t.line == other && !t.deadlocked);
+}
+
 // ---- Undo and land ---------------------------------------------------------------
 
 WB_TEST(undo_takes_a_build_back_exactly) {

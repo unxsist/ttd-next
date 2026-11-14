@@ -151,7 +151,9 @@ Plan World::plan(const Command& c) const {
     const CmdResult r = validate(c);
     p.cost = r.cost;
     p.id = r.id;
-    if (c.type == CmdType::BuyTrain) {
+    if (c.type == CmdType::SellTrain) {
+        p.cost_vehicles = r.cost;
+    } else if (c.type == CmdType::BuyTrain) {
         // What the money buys: seats, room for mail, and how long a platform it wants.
         p.cost_vehicles = r.cost;
         if (const Line* line = lines.get(static_cast<u32>(c.a[0])); line != nullptr && content != nullptr) {
@@ -541,6 +543,10 @@ void save_train(Writer& w, const Train& t) {
     w.put_i64(t.income_total);
     w.put_u32(t.need_since);
     w.put_u32(t.wait_ref);
+    w.put_u32(t.depot_target);
+    w.put_u8(static_cast<u8>((t.hold ? 1 : 0) | (t.ever_left ? 2 : 0)));
+    w.put_i64(t.price_paid);
+    w.put_u32(t.built_tick);
 }
 
 void load_train(Reader& r, Train& t) {
@@ -605,6 +611,12 @@ void load_train(Reader& r, Train& t) {
     t.income_total = r.get_i64();
     t.need_since = r.get_u32();
     t.wait_ref = r.get_u32();
+    t.depot_target = r.get_u32();
+    const u8 more = r.get_u8();
+    t.hold = (more & 1) != 0;
+    t.ever_left = (more & 2) != 0;
+    t.price_paid = r.get_i64();
+    t.built_tick = r.get_u32();
     if (t.vflags.size() != t.vehicles.size()) t.vflags.assign(t.vehicles.size(), 0);
     // Reject states that would index outside the path.
     const u32 n = static_cast<u32>(t.path.size());

@@ -51,6 +51,13 @@ void trim_history(Train& t) {
 
 constexpr u32 kBlockRetryTicks = 30;   // station blocks: a waiting train looks again this often
 
+i64 value_of(const World& w, const Train& t) {
+    if (!t.ever_left) return t.price_paid;
+    const i64 life = static_cast<i64>(balance::kDesignLifeYears) * balance::kYearTicks;
+    const i64 age = static_cast<i64>(w.tick - t.built_tick);
+    return t.price_paid * max_of<i64>(100, 1000 - 900 * age / life) / 1000;
+}
+
 PieceRef depot_exit_ref(const Depot& d) {
     const Piece piece = (d.entry == kEdgeN || d.entry == kEdgeS) ? kPieceNS : kPieceEW;
     return make_ref(d.tile, kLayerSurface, piece, kPieceEndB[piece] == d.entry ? 0u : 1u);
@@ -148,7 +155,7 @@ void replan_ahead(World& w, u32 index) {
     const u16 stop = t.legs[0].stop;
     t.path.resize(static_cast<std::size_t>(t.res_idx) + 1);
     t.leg_count = 0;
-    t.next_stop = stop;
+    if (stop != kLegDepot) t.next_stop = stop;
     train_plan_leg(w, index);
 }
 
@@ -183,20 +190,21 @@ bool try_turn(World& w, u32 index, i64 forward_cost) {
     Train& t = w.trains.at(index);
     if (t.turned || t.emerging || t.vehicles.empty() || t.speed_q != 0) return false;
     const Line* line = w.lines.get(t.line);
-    if (line == nullptr || line->stops.empty()) return false;
+    if (!w.depots.valid(t.depot_target) && (line == nullptr || line->stops.empty())) return false;
     u32 ti = 0;
     i64 toff = 0;
     tail_position(t, t.spec.length_mm, ti, toff);
-    const u16 stop = static_cast<u16>((t.leg_count > 0 ? t.legs[0].stop : t.next_stop) % line->stops.size());
+    const bool to_depot = w.depots.valid(t.depot_target);
+    const u16 stop = to_depot ? t.next_stop : static_cast<u16>((t.leg_count > 0 && t.legs[0].stop != kLegDepot ? t.legs[0].stop : t.next_stop) % line->stops.size());
     for (u32 k = ti; k <= t.head_idx; ++k) // not against a signal that makes its own track one-way
         if (piece_one_way_against(w.map, ref_reverse(t.path[k].ref))) return false;
-    const i64 back = route_cost(w, index, ref_reverse(t.path[ti].ref), line->stops[stop], nullptr);
+    const i64 back = route_cost_target(w, index, ref_reverse(t.path[ti].ref));
     if (back < 0) return false;
     const bool run_round = needs_run_round(w, t);
     const i64 total = back + balance::kReverseCostMm + (run_round ? balance::kRunRoundCostMm : 0);
     if (forward_cost >= 0 && total >= forward_cost) return false;
     train_reset_route(w, index);
-    t.next_stop = stop;
+    if (!to_depot) t.next_stop = stop;
     t.state = TrainState::Turning;
     t.reason = WaitReason::Turning;
     t.turn_left = static_cast<u32>(run_round ? balance::kRunRoundTicks : balance::kReverseTicks);
@@ -295,7 +303,8 @@ bool depart(World& w, u32 index) {
     if (!planned) {
         if (t.reason != WaitReason::NoRoute) {
             const Line* line = w.lines.get(t.line);
-            world_event(w, EventType::TrainLost, w.trains.id_at(index), line->stops[t.next_stop % line->stops.size()].station);
+            const bool to_line = !w.depots.valid(t.depot_target) && line != nullptr && !line->stops.empty();
+            world_event(w, EventType::TrainLost, w.trains.id_at(index), to_line ? line->stops[t.next_stop % line->stops.size()].station : kNoId);
         }
         t.reason = WaitReason::NoRoute;
         t.blocked_by = kNoId;
@@ -319,6 +328,12 @@ bool depart(World& w, u32 index) {
 // A train in its depot comes out when it has somewhere to go and the way is clear.
 void depot_step(World& w, u32 index) {
     Train& t = w.trains.at(index);
+    if (t.hold) {
+        t.reason = WaitReason::Stopped;
+        t.blocked_by = kNoId;
+        t.need_since = 0xFFFFFFFFu;
+        return;
+    }
     if (t.retry_in > 0) {
         --t.retry_in;
         return;
@@ -370,6 +385,7 @@ void depot_step(World& w, u32 index) {
     }
     t.state = TrainState::Starting;
     t.emerging = true;
+    t.ever_left = true;
     t.at_stop = false;
     t.last_station = kNoId;
     note_granted(t);
@@ -395,6 +411,35 @@ void train_update_stops(Train& t) {
         l.stop_idx = idx;
         l.stop_off = static_cast<i32>(min_of<i64>(c, t.path[idx].len));
     }
+}
+
+i64 train_value(const World& w, const Train& t) { return train_impl::value_of(w, t); }
+
+u32 train_braking_step(const World& w, u32 index) {
+    const Train& t = w.trains.at(index);
+    if (t.path.empty()) return 0;
+    const i64 v = mm_s_from_speed_q(t.speed_q);
+    const i64 brake = max_of<i64>(1, static_cast<i64>(t.spec.brake_mm_s2) * train_impl::kBrakeCurvePercent / 100);
+    const i64 need = v * v / (2 * brake) + train_impl::kHeadGapMm;
+    i64 d = static_cast<i64>(t.path[t.head_idx].len) - t.head_off;
+    u32 k = t.head_idx;
+    while (d < need && k < t.res_idx) {
+        ++k;
+        d += t.path[k].len;
+    }
+    return k;
+}
+
+void train_trim_authority(World& w, u32 index, u32 keep) {
+    Train& t = w.trains.at(index);
+    if (t.state == TrainState::Limbo || t.state == TrainState::InDepot || t.path.empty()) return;
+    keep = max_of(keep, train_braking_step(w, index));
+    if (keep >= t.res_idx) return;
+    for (u32 k = keep + 1; k <= t.res_idx && k < t.path.size(); ++k) w.res.release(t.path[k].ref, index);
+    t.res_idx = keep;
+    t.leg_count = 0;
+    t.claimed = false;
+    if (t.path.size() > static_cast<std::size_t>(keep) + 1) t.path.resize(static_cast<std::size_t>(keep) + 1);
 }
 
 int train_claim_direction(const World& w, u32 index, PieceRef piece) {
@@ -453,7 +498,7 @@ void train_release_all(World& w, u32 index) {
 void train_reset_route(World& w, u32 index) {
     Train& t = w.trains.at(index);
     if (t.state == TrainState::Limbo || t.state == TrainState::InDepot) return;
-    if (t.leg_count > 0) t.next_stop = t.legs[0].stop;
+    if (t.leg_count > 0 && t.legs[0].stop != kLegDepot) t.next_stop = t.legs[0].stop;
     t.leg_count = 0;
     if (t.path.size() > static_cast<std::size_t>(t.res_idx) + 1) t.path.resize(static_cast<std::size_t>(t.res_idx) + 1);
     t.retry_in = 0;
@@ -476,6 +521,11 @@ void trains_on_track_change(World& w) {
         const Line* line = w.lines.get(t.line);
         for (u32 k = 0; k < t.leg_count && !broken; ++k) {
             const Leg& l = t.legs[k];
+            if (l.stop == kLegDepot) {
+                const Depot* d = w.depots.get(t.depot_target);
+                broken = d == nullptr || ref_key(t.path[l.run_last].ref) != ref_key(depot_entry_ref(*d)) || m.tile_at(d->tile).depot == 0;
+                continue;
+            }
             if (line == nullptr || l.stop >= line->stops.size() || !w.stations.valid(line->stops[l.stop].station)) {
                 broken = true;
                 break;
@@ -569,7 +619,8 @@ void train_step(World& w, u32 index) {
         return;
     }
     const Line* line = w.lines.get(t.line);
-    const bool has_line = line != nullptr && !line->stops.empty();
+    // Somewhere to go: the stops of its line, or the depot it is sent to.
+    const bool has_line = (line != nullptr && !line->stops.empty()) || w.depots.valid(t.depot_target);
     const u32 id = w.trains.id_at(index);
     const bool blocks = w.signalling != 0;
 
@@ -620,6 +671,10 @@ void train_step(World& w, u32 index) {
         // Standing out on the line with nowhere planned (its way was cut, or it was put there).
         if (!depart(w, index)) return;
         t.turned = false;
+    } else if (blocks && has_line && t.leg_count == 0) {
+        // Moving, and its plans have changed (another line, a depot): on from the end of what it holds.
+        if (t.retry_in > 0) --t.retry_in;
+        else if (!train_plan_leg(w, index)) t.retry_in = kBlockRetryTicks;
     }
 
     const TrainSpec& sp = t.spec;
@@ -756,7 +811,8 @@ void train_step(World& w, u32 index) {
         frac = 0;
         vq = 0;
     }
-    const bool arrived = has_leg && d_stop >= 0 && move >= d_stop && line != nullptr && t.legs[0].stop < line->stops.size();
+    const bool into_depot = has_leg && d_stop >= 0 && move >= d_stop && t.legs[0].stop == kLegDepot;
+    const bool arrived = !into_depot && has_leg && d_stop >= 0 && move >= d_stop && line != nullptr && t.legs[0].stop < line->stops.size();
     const i32 old_speed = t.speed_q;
     t.speed_q = static_cast<i32>(vq);
     t.frac_q = frac;
@@ -783,6 +839,29 @@ void train_step(World& w, u32 index) {
     }
     trim_history(t);
 
+    if (into_depot) {
+        // In it goes, and it is off the map.
+        train_release_all(w, index);
+        t.path.clear();
+        t.head_idx = t.head_off = 0;
+        t.tail_idx = t.res_idx = 0;
+        t.leg_count = 0;
+        t.speed_q = 0;
+        t.frac_q = 0;
+        t.depot = t.depot_target;
+        t.depot_target = kNoId;
+        t.state = TrainState::InDepot;
+        t.hold = true;
+        t.at_stop = false;
+        t.claimed = false;
+        t.emerging = false;
+        t.reason = WaitReason::Stopped;
+        t.blocked_by = kNoId;
+        t.need_since = 0xFFFFFFFFu;
+        t.last_station = kNoId;
+        world_event(w, EventType::TrainEnteredDepot, id, t.depot);
+        return;
+    }
     if (arrived) {
         const Leg leg = t.legs[0];
         const LineStop& stop = line->stops[leg.stop];

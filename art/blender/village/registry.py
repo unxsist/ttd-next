@@ -266,3 +266,16 @@ _era("tower_2005_b", lambda: eras.build_tower_2005_b(2006), [3, 3], [23.0, 23.0]
      "grid with a tight vertical glazing rhythm and open corner balconies, a two-storey glazed lobby, the top three floors set back behind a glazed "
      "terrace, and a crown of vertical aluminium fins screening the roof plant. Anchor: door.",
      cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 60.0))})
+_PL2 = (" Anchors shrub_NN mark planters for a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and roof gardens for a "
+        "small tree.")
+_era("office_2040_a", lambda: eras.build_office_2040(2040), [4, 3], [31.0, 23.0], 2040, 0, 10,
+     "The Quiet, class 4, centre plot (renews office_1995_a's plot): an office and mixed-use block of ten storeys. A two-storey lit glazed ground "
+     "floor of shops and a cafe under a timber soffit, white composite slab bands, floor-to-ceiling glass behind paired vertical larch louvres, a "
+     "planted loggia slot in each long face, the top two floors set back behind planted terraces, a white crown frame with solar glass over a roof "
+     "garden; cafe tables, bikes and a planter on the forecourt. Anchor: door." + _PL2,
+     cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 18.0)), "near": dict(shot=(130.0, 85.0, 2.0, 32.0), target=(0, -6.0, 18.0))})
+_era("tower_2040_terrace_a", lambda: eras.build_tower_terrace_2040(2041), [3, 3], [23.0, 23.0], 2040, 190, 22,
+     "The Quiet, class 5: a terraced residential tower of 22 storeys. Seven full floors, then the plan steps back 3 m every three floors, alternately "
+     "from the street face and the west face, so it climbs as a staircase of planted terraces to a slim top with a white solar crown. White composite "
+     "slab bands, larch panels (silvered low, honey high), corner loggias with planted edges, a lit ground floor. Anchor: door." + _PL2,
+     cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 32.0)), "near": dict(shot=(140.0, 85.0, 2.0, 34.0), target=(0, -4.0, 40.0))})

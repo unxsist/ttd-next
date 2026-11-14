@@ -2814,3 +2814,124 @@ def build_tower_2005_b(seed=2006):
     T.bike(g, -7.0, -10.75, rng.uniform(-3, 3), rng, lean=-6.0)
     g.anchor("door", (0.0, -R - 0.5, zf))
     return {"main": g, "plants": P, "age": 0.3}
+
+
+# ================================================================ 2030-2050: centre office block and terraced tower
+def _zones_rhythm(unit, pat, margin=0.5):
+    """Zones repeating a pattern [(width, kind)] across a face, scaled to fit."""
+    def z(L):
+        out, x = [(0.0, margin, "panel")], margin
+        u = sum(w for (w, k) in pat)
+        n = max(1, int(round((L - 2 * margin) / u)))
+        sc = (L - 2 * margin) / (n * u)
+        for _ in range(n):
+            for (w, k) in pat:
+                out.append((x, x + w * sc, k))
+                x += w * sc
+        out.append((x, L, "panel"))
+        return out
+    return z
+
+
+def build_office_2040(seed=2040):
+    """4x3 tiles, class 4, centre plot: an office and mixed-use block of the 2040s, ten storeys. A two-storey lit glazed
+    ground floor of shops and a cafe under a deep timber soffit; above, calm white slab bands with floor-to-ceiling glass
+    behind tall vertical larch louvres in pairs; a planted loggia slot cut into each long face every other floor; the
+    top two floors set back behind planted terraces; a solar-glass canopy on slim white columns over the roof garden."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    X, Y = 15.2, 9.6
+    zf, hl, hu = 0.15, 6.2, 3.6
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    louvres = _zones_rhythm(1, [(0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (4.0, "loggia")])
+    tm = lambda li, r: ("m_timber_new" if li > 3 else "m_timber_clad", vg.tint((1.0, 0.96, 0.9), r, 0.05, 0.02))
+    st = dict(zones=louvres, timber=tm, lit=0.4, life=0.3, shrub_every=2, shrub_upto=9, tufts_upto=-1, slab=0.42, mull=1.3)
+    sts = dict(st, zones=_zones_rhythm(1, [(0.22, "panel"), (1.3, "glass"), (0.22, "panel"), (1.3, "glass")]))
+    low = [(zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res") for i in range(0, 8)]
+    c = [(-X, -Y), (X, -Y), (X, Y), (-X, Y)]
+    for k in range(4):
+        sleek_face(g, P, A, rng, c[k], c[(k + 1) % 4], low, st if k in (0, 2) else sts, start=("pier", 0.7), end=("none", 0.0))
+    Xt, Yt = X - 3.2, Y - 2.6
+    top = [(zs(i), hu, "res") for i in range(8, 10)]
+    ct = [(-Xt, -Yt), (Xt, -Yt), (Xt, Yt), (-Xt, Yt)]
+    for k in range(4):
+        sleek_face(g, P, A, rng, ct[k], ct[(k + 1) % 4], top, dict(sts, life=0.0), start=("pier", 0.5), end=("none", 0.0), li0=8)
+    z8 = zs(8)
+    _terrace(g, P, A, rng, [(-X + 0.4, -Y + 0.4, X - 0.4, -Yt), (-X + 0.4, Yt, X - 0.4, Y - 0.4)], z8, None, trees=2,
+             edges=((-X + 0.4, -Y + 0.55, X - 0.4, -Y + 0.55), (-X + 0.4, Y - 0.55, X - 0.4, Y - 0.55)))
+    for (x0_, y0_, x1_, y1_) in ((-X + 0.4, -Yt, -Xt, Yt), (Xt, -Yt, X - 0.4, Yt)):
+        T.deck(g, rng, x0_, y0_, x1_, y1_, z8 + 0.02, along_x=False)
+    for (x, y) in ((-X + 1.6, 0.0), (X - 1.6, -2.0)):
+        A.append(("shrub", np.array([x, y, z8 + 0.06])))
+    _crown(g, P, A, rng, -Xt, -Yt, Xt, Yt, zs(10), h=3.6)
+    _street_floor(g, P, rng, -X + 0.3, -Y, X - 0.3, Y, zf + hl - 0.4, sides=("s",), dp=0.9)
+    T.paving(g, rng, -15.45, -11.45, 15.45, -Y, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(4):
+        table_light(g, -11.0 + k * 2.3, -10.6, rng, n=2, r=0.3)
+    T.parasol(g, -8.7, -10.6, 0.0, rng, r=0.8)
+    for k in range(4):
+        T.bike_stand(g, 4.0 + k * 1.6, -10.7, 0.0)
+        if k % 2 == 0:
+            T.bike(g, 4.0 + k * 1.6, -10.85, rng.uniform(-3, 3), rng, lean=-6.0)
+    T.planter(g, P, rng, 11.0, -11.3, 14.8, -10.8, h=0.5, kind="concrete", plants=("grass_tuft_a", "grass_tuft_b"), step=0.8)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -Y - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.25}
+
+
+def build_tower_terrace_2040(seed=2041):
+    """3x3 tiles, class 5, 22 storeys: a terraced residential tower of the 2040s. The plan steps back from the south-west
+    corner every three floors, alternately on the street face and the west face, so the tower climbs as a staircase of
+    planted terraces to a slim top; white composite slab bands, warm larch panels, corner loggias; each terrace has a
+    deck, a planted edge and a tree anchor; a solar crown on the last step; a lit ground floor."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    R = 10.8
+    zf, hl, hu = 0.15, 5.0, 3.15
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    tm = lambda li, r: ("m_timber_clad" if li < 7 else "m_timber_new", vg.tint((1.0, 0.98, 0.94), r, 0.05, 0.02))
+    st = dict(zones=_zones_tower(2, "panel", cw=4.2), timber=tm, lit=0.22, life=0.35, shrub_every=3, shrub_upto=20, tufts_upto=1, slab=0.3,
+              white=(0.93, 0.92, 0.89))
+    steps = [(0, 7, (-R, -R, R, R))]
+    x0, y0, x1, y1 = -R, -R, R, R
+    f = 7
+    k = 0
+    while f < 22:
+        if k % 2 == 0:
+            y0 += 3.0
+        else:
+            x0 += 3.0
+        k += 1
+        nf = min(3, 22 - f)
+        steps.append((f, f + nf, (x0, y0, x1, y1)))
+        f += nf
+    for si, (f0, f1, (ax0, ay0, ax1, ay1)) in enumerate(steps):
+        levels = [(zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res") for i in range(f0, f1)]
+        _rect_faces(g, P, A, rng, ax0, ay0, ax1, ay1, levels, st, corner="loggia", li0=f0)
+        if si + 1 < len(steps):
+            nx0, ny0, nx1, ny1 = steps[si + 1][2]
+            z = zs(f1)
+            if ny0 > ay0:
+                rect = (ax0 + 0.4, ay0 + 0.4, ax1 - 0.4, ny0)
+                edge = (ax0 + 0.4, ay0 + 0.55, ax1 - 0.4, ay0 + 0.55)
+            else:
+                rect = (ax0 + 0.4, ay0 + 0.4, nx0, ay1 - 0.4)
+                edge = (ax0 + 0.55, ay0 + 0.4, ax0 + 0.55, ay1 - 0.4)
+            _terrace(g, P, A, rng, [rect], z, None, trees=1, edges=(edge,))
+    ax0, ay0, ax1, ay1 = steps[-1][2]
+    _crown(g, P, A, rng, ax0, ay0, ax1, ay1, zs(22), h=3.2)
+    _street_floor(g, P, rng, -R + 0.3, -R, R - 0.3, R, zf + hl - 0.3, dp=0.6)
+    T.paving(g, rng, -11.45, -11.45, 11.45, -R, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    T.paving(g, rng, -11.45, -R, -R, 11.45, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(3):
+        table_light(g, -6.0 + k * 2.3, -10.5, rng, n=2, r=0.32)
+    for k in range(3):
+        T.bike_stand(g, 3.0 + k * 2.0, -10.9, 0.0)
+    T.bike(g, 3.0, -10.85, rng.uniform(-3, 3), rng, lean=-6.0)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -R - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.22}

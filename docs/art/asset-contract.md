@@ -690,3 +690,48 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   the mesh on their own `foliage_` slots, as on the 2050 buildings.
 - **`wagon_grain_a`** (rolling stock): the four-wheel kit's underframe and length (6.00 m over couplers), sharing
   `wagon_wheelset_a`; anchors `hatch_a..c` (grain pours in) and `outlet_a/b` (it runs out below).
+
+## Road vehicles (traffic engineer, 2026-11-14: what the ambient traffic needs)
+
+Cars, vans, lorries, buses and trams that drive the town's roads on their own (presentation only;
+road transport as a business is M3). Many are on screen at once, seen from the game camera at 100 to
+900 m and from close in the films, so they are built like rolling stock but lighter.
+
+- **Category and ids.** Category `roadveh`, exported to `C:\ttd\export\roadveh\`. Ids by kind and era:
+  `car_`, `van_`, `lorry_`, `bus_`, `tram_`, `pod_` (autonomous, 2040 on), then a short era tag and a
+  letter: `car_1930_a`, `bus_1960_dd_a` (double deck), `lorry_1995_artic_a`. Horse-drawn traffic stays
+  the life system's (`prop_life_cart_*` with their horses).
+- **Origin and axes.** As rolling stock: nose at Blender -Y, origin at the middle of the body's length
+  on the vehicle's centre line, **z = 0 where the tyres touch the road** (a tram: rail top). True scale.
+- **Sidecar numbers** (top level): `length` bumper to bumper, `width` over the body (mirrors out),
+  `height`, `wheelbase`, `front_axle_y` (the front axle's Y; the rear axle is `front_axle_y + wheelbase`;
+  a lorry with a third axle lists `axles` instead, a list of Y), `track` (wheel centre to wheel centre
+  across), `era` (first year it is seen on the road), `seats` (buses and trams: how many sit), and
+  `max_speed_kmh`. An articulated lorry or tram is two assets joined: the tractor (or leading car)
+  lists `trailer: "<id>"` and `hitch: [x, y, z]`; the trailer's own `hitch` is its pin.
+- **Wheels** are parts of kind `wheel` (spins about X by distance over `radius`). Front wheels add
+  `"steer": true` (they also turn about Z by the steering angle). One wheel mesh may serve all four
+  (`shared_part_meshes`); a left wheel is the right one turned 180 degrees about Z, so model the
+  wheel with its outer face toward +X and give left ones `"side": "left"`.
+- **Other parts:** a tram's or trolleybus's `pole` or `pantograph` (kind `rotor`, `axis` [1, 0, 0],
+  with `rest_deg` folded and `clear_deg` raised to the wire at 5.5 m above the road), bus and tram
+  doors (kind `rotor` with `rest_deg`/`clear_deg`, or leave them shut and give `door_*` anchors).
+- **Anchors:** `light_head_l`, `light_head_r`, `light_tail_l`, `light_tail_r`, `light_brake_l`,
+  `light_brake_r`, `indicator_fl`, `indicator_fr`, `indicator_rl`, `indicator_rr`, `exhaust` (where the
+  fumes leave; a steam waggon's `smoke`), `door_*` (where passengers step in, at the kerb side),
+  `driver` (the driver's head, for a figure later).
+- **Paint varies per vehicle.** Put the body colour on its own slot `m_car_paint` (or `m_bus_paint`,
+  `m_lorry_paint`) with a near-white base colour carrying only the dirt, decals and panel detail: the
+  engine tints it per instance from an era palette (custom data), so one car gives a street of cars.
+  Chrome, rubber, glass and lamps on their own slots: `m_chrome`, `nosnow_rubber`, `glass_car`,
+  `emit_head`, `emit_tail`, `emit_indicator` (dark unless lit: the engine switches them).
+- **Budget.** Many at once: car 12k triangles, van 15k, bus and lorry 25k, tram 35k, wheels
+  included; textures at most 1024 px for a car, 2048 for a bus or tram, one texture set. Nanite is
+  on, so bevels and panel lines in geometry, no interior. Weathering masks as rolling stock
+  (`part_kind="body"`), a suggested `age` in the sidecar.
+- **What each era needs first** (the smallest set that makes a street read as its decade):
+  1905: an open tourer, a steam waggon, an open-top motor bus, an open-top electric tram.
+  1935: two saloons, a delivery van, a flatbed lorry, a single-deck and a double-deck bus, an enclosed tram.
+  1965: a small car, a family saloon, an estate, a van, an articulated lorry, a double-deck bus.
+  1995 to 2050: a hatchback, an SUV, an electric van, an articulated lorry, a modern single-deck bus, a
+  low-floor tram, an autonomous pod.

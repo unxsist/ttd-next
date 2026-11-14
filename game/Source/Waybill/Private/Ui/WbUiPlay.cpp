@@ -177,11 +177,13 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbVmStock* Tender = nullptr;
 		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
 		const int64 Price = St.Price + (Tender ? Tender->Price : 0);
-		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
+		// The icon says what it carries: an engine, passengers, mail, or the goods of a wagon (coal, grain, flour).
+		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : St.Role == TEXT("wagon") ? St.Cargo : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
 		float Tx = L + 24.0f;
 		Tx += RowText(D, Tx, Y, 30.0f, St.Name, Name, P->Text) + 10.0f;
 		FString What;
 		if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s · %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" · with tender") : TEXT("")); }
+		else if (St.Unit == TEXT("tonne")) { What = FString::Printf(TEXT("%d t of %s"), St.Capacity, *St.CargoName.ToLower()); }
 		else { What = FString::Printf(TEXT("%d %s"), St.Capacity, *(St.Unit + TEXT("s"))); }
 		RowText(D, Tx, Y, 30.0f, What, Small, P->Text2);
 		RowTextRight(D, Rr - 30.0f, Y, 30.0f, WbFmt::Money(Price), Name, P->Text);

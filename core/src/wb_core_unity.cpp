@@ -14,6 +14,7 @@
 #include "mapfile.cpp"
 #include "present_pose.cpp"
 #include "present_terrain.cpp"
+#include "present_traffic.cpp"
 #include "present_track.cpp"
 #include "replay.cpp"
 #include "route.cpp"

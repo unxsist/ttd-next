@@ -8,6 +8,7 @@
 #include "wb/present/pose.h"
 #include "wb/present/terrain.h"
 #include "wb/present/track_geom.h"
+#include "wb/present/traffic.h"
 
 using namespace wb;
 using namespace wb::present;
@@ -400,4 +401,50 @@ WB_TEST(snapshots_show_buildings_and_building_sites) {
     }
     std::printf("  %u sites seen in 40 snapshots, %u of them with their frame going up\n", seen_sites, seen_frames);
     WB_EXPECT(seen_sites > 0 && seen_frames > 0);
+}
+
+// Ambient traffic (docs/core/api.md 17.7): busiest at a town's centre and on its main roads, and
+// busier in 2000 than in 1905.
+WB_TEST(road_traffic_follows_town_class_and_year) {
+    std::string text;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text));
+    const ContentPtr content = wbt::game_content();
+    Sim sim(content);
+    std::string err;
+    WB_EXPECT(sim.load_map(text, &err));
+    std::shared_ptr<const Snapshot> s = sim.snapshot();
+    std::vector<u16> v1905;
+    present::road_traffic(*s, v1905);
+    const Map& m = s->map->map;
+    const TownStatus& town = s->towns[0];
+    double near_sum = 0, far_sum = 0, cls_sum[5] = {}, cls_n[5] = {};
+    int near_n = 0, far_n = 0;
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x) {
+            const u16 road = m.tile(x, y).road;
+            const u16 v = v1905[m.tile_index(x, y)];
+            if (road == 0) {
+                WB_EXPECT_EQ(v, 0);
+                continue;
+            }
+            WB_EXPECT_EQ(v, present::road_traffic_per_hour(*s, x, y));
+            const i32 d = std::max(std::abs(x - town.cx), std::abs(y - town.cy));
+            if (d <= 6) near_sum += v, ++near_n;
+            if (d >= 40 && d <= 60) far_sum += v, ++far_n;
+            if (d <= 20) cls_sum[road_class(road)] += v, ++cls_n[road_class(road)];
+        }
+    WB_EXPECT(near_n > 0 && far_n > 0 && near_sum / near_n > 2.0 * far_sum / far_n);
+    WB_EXPECT(cls_n[kRoadMain] > 0 && cls_n[kRoadStreet] > 0 && cls_sum[kRoadMain] / cls_n[kRoadMain] > cls_sum[kRoadStreet] / cls_n[kRoadStreet]);
+    if (cls_n[kRoadLane] > 0) WB_EXPECT(cls_sum[kRoadStreet] / cls_n[kRoadStreet] > cls_sum[kRoadLane] / cls_n[kRoadLane]);
+    std::printf("  1905, %s (%u people): %.0f vehicles an hour round the centre, %.0f out at 40 to 60 tiles\n", town.name.c_str(), town.population,
+                near_sum / near_n, far_sum / far_n);
+    sim.world().execute(cmd::set_calendar_date(2000, 100));
+    sim.publish();
+    s = sim.snapshot();
+    std::vector<u16> v2000;
+    present::road_traffic(*s, v2000);
+    double a = 0, b = 0;
+    for (std::size_t i = 0; i < v1905.size(); ++i) a += v1905[i], b += v2000[i];
+    WB_EXPECT(b > 3.0 * a);
+    WB_EXPECT(present::motor_share_permille(1880) == 0 && present::motor_share_permille(1925) > 0 && present::motor_share_permille(1990) == 1000);
 }

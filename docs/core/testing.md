@@ -12,8 +12,9 @@ One optimised build (`-O2`, no debug info) with `-Wall -Wextra -Wpedantic -Wshad
 
 | Test | What it proves |
 |---|---|
-| `wb_tests` | 58 cases (slice 2 added path signals, a passing loop, four trains on a junction, a reported deadlock, the climbing diagonal, undo, land shaping, depots and selling, the freight game, town growth): foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
+| `wb_tests` | 65 cases (slice 2 added path signals, a passing loop, four trains on a junction, a reported deadlock, the climbing diagonal, undo, land shaping, depots and selling, the freight game, town growth): foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
 | `wb_tests_unity` | the same cases against the library compiled as one translation unit, the way Unreal builds it |
+| `autopilot_meets_the_balance_targets` | `wb_autopilot --years 6 --check` on Marlvale: the first line pays back within about two years on Cozy, a coal train earns about what a passenger train does, money never runs out, a second train raises the rating against a twin game, no deadlock, the books add up (docs/core/api.md 16.1) |
 | `wb_source_checks` | no floating point in the simulation, no presentation includes there, no exceptions / RTTI / iostream / macro-prone names, and every source file is in `wb_core_unity.cpp` |
 
 `build/core/wb_tests <part of a name>` runs only the matching cases.
@@ -89,6 +90,7 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (slice 2): no warnings at `/W4`; 58 of 58 tests pass; hashes identical,
-and the scripted games (passengers, freight, four trains on a junction, a growing town) end
-on the same numbers as on Linux.
+Last checked 2026-11-14 (after slice 2: balance, "Why?", recall, world id): no warnings at `/W4`;
+65 of 65 tests pass; hashes identical; the autopilot built with MSVC plays twenty Cozy years on
+Marlvale to the same balance as on Linux (¤2,082,434). Send `content/tiers.wbdata` and
+`core/tools/autopilot.cpp` along.

@@ -21,6 +21,8 @@ enum class PlanWhat : u8 {
     Track = 0,    // one track piece
     Platform = 1, // a platform tile (its track piece is a separate item when it is new)
     Depot = 2,
+    Signal = 3,   // signals on one piece: PlanItem::signal says for which directions
+    Land = 4,     // a corner of the land moved: x, y are the corner, level its new height, d[0] the change
 };
 
 struct PlanItem {
@@ -33,6 +35,7 @@ struct PlanItem {
     u8 formation = 0;   // Formation of a surface item (flat, or rising one level to a side)
     i8 level = 0;       // formation's low level, deck level or bore level, in metres
     u8 bridge_kind = 0; // index into Content::bridges, for bridge items
+    u8 signal = 0;      // signal items: bit 0 = a signal for direction 0 of the piece (A to B), bit 1 = for direction 1
     bool bad = false;   // some problem names this item: draw it red
     i32 cost = 0;       // this item's price: piece, earthworks and structure together
     i8 d[4] = {0, 0, 0, 0}; // surface items: formation minus ground at the SW, SE, NE, NW corner

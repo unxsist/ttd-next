@@ -45,6 +45,11 @@ struct TrainView {
     // While a train leaves a depot its rear is still inside: vehicles further back than this
     // many millimetres behind the head are not on the map yet. -1 when the whole train is out.
     i32 emerged_mm = -1;
+    // Path signals: the track the train holds ahead runs to the end of path[held_idx] (the ribbon
+    // of its reserved path); `path` reaches at least that far. When the train waits for track,
+    // `wait_ref` is the piece it could not have.
+    u32 held_idx = 0;
+    PieceRef wait_ref = 0;
 };
 
 struct Xform {

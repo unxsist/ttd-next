@@ -12,6 +12,20 @@ namespace wb::balance {
 // "Starting money": about three times what a first line between two towns costs.
 constexpr i64 kStartMoney = 150000;
 
+// ---- Path signals (spec 04) --------------------------------------------------
+constexpr i64 kPriceSignal = 60;        // per signal (a two-way pair is two)
+constexpr i64 kSignalMarginMm = 1500;   // a train held at a signal stops this far before its node
+constexpr i64 kFitMarginMm = 2000;      // ... and must stand this far clear of a junction behind it
+constexpr i64 kLeadTicks = 60;          // it asks for more track this long before its brakes would come on
+constexpr int kExtendSteps = 4;         // signals a fast train may take in one tick
+constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for a train coming the other way
+constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
+constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
+
+// ---- Land and undo -----------------------------------------------------------
+constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
+constexpr u32 kUndoKeep = 64;           // undo records kept per company
+
 // ---- Time ------------------------------------------------------------------
 constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them

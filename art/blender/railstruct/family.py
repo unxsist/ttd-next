@@ -11,6 +11,7 @@ first) assembled at the real spacings on photographed ground, from the game came
 Nothing is exported from here. The neutral look (no "Punchy") is on purpose: this is judged next to the photographs.
 """
 import math
+import re
 import os
 import sys
 
@@ -79,6 +80,12 @@ def ensure_tint(ob):
             mix.inputs[6].default_value = flat if max(flat[:3]) > 0.0 else (1.0, 1.0, 1.0, 1.0)
         nt.links.new(col.outputs["Color"], mix.inputs[7])
         nt.links.new(mix.outputs[2], sock)
+        spec = rs.MATS.get(re.sub(r"\.\d+$", "", m.name)) or {}
+        if spec.get("alpha") is not None:                  # see-through glass: its own alpha, never the mesh's sway alpha
+            a = b.inputs["Alpha"]
+            for l in list(a.links):
+                nt.links.remove(l)
+            a.default_value = spec["alpha"]
 
 
 def source(asset_id, ground=0.0, chain=False):

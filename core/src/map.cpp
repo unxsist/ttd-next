@@ -59,30 +59,61 @@ bool Map::heights_valid(i32* bad_x, i32* bad_y) const {
     return true;
 }
 
+void tile_save(Writer& w, const Tile& t) {
+    w.put_u8(t.ground);
+    w.put_u8(t.ground_var);
+    w.put_i8(t.water_level);
+    w.put_u8(t.track);
+    w.put_u8(t.flags);
+    w.put_u8(t.bridge);
+    w.put_i8(t.bridge_level);
+    w.put_u8(t.tunnel);
+    w.put_i8(t.tunnel_level);
+    w.put_u8(t.owner);
+    w.put_u16(t.station);
+    w.put_u8(t.forest_type);
+    w.put_u8(t.forest_density);
+    w.put_u8(t.formation);
+    w.put_i8(t.formation_level);
+    w.put_u8(t.bridge_kind);
+    w.put_u16(t.depot);
+    w.put_u16(t.signals);
+}
+
+void tile_load(Reader& r, Tile& t) {
+    t.ground = r.get_u8();
+    t.ground_var = r.get_u8();
+    t.water_level = r.get_i8();
+    t.track = r.get_u8();
+    t.flags = r.get_u8();
+    t.bridge = r.get_u8();
+    t.bridge_level = r.get_i8();
+    t.tunnel = r.get_u8();
+    t.tunnel_level = r.get_i8();
+    t.owner = r.get_u8();
+    t.station = r.get_u16();
+    t.forest_type = r.get_u8();
+    t.forest_density = r.get_u8();
+    t.formation = r.get_u8();
+    t.formation_level = r.get_i8();
+    t.bridge_kind = r.get_u8();
+    t.depot = r.get_u16();
+    t.signals = r.get_u16();
+}
+
+bool tile_equal(const Tile& a, const Tile& b) {
+    return a.ground == b.ground && a.ground_var == b.ground_var && a.water_level == b.water_level && a.track == b.track && a.flags == b.flags &&
+           a.bridge == b.bridge && a.bridge_level == b.bridge_level && a.tunnel == b.tunnel && a.tunnel_level == b.tunnel_level && a.owner == b.owner &&
+           a.station == b.station && a.forest_type == b.forest_type && a.forest_density == b.forest_density && a.formation == b.formation &&
+           a.formation_level == b.formation_level && a.bridge_kind == b.bridge_kind && a.depot == b.depot && a.signals == b.signals;
+}
+
 void Map::save(Writer& w) const {
     w.put_str(name);
     w.put_i32(w_);
     w.put_i32(h_);
     w.put_bytes(corners_.data(), corners_.size());
-    for (const Tile& t : tiles_) {
-        w.put_u8(t.ground);
-        w.put_u8(t.ground_var);
-        w.put_i8(t.water_level);
-        w.put_u8(t.track);
-        w.put_u8(t.flags);
-        w.put_u8(t.bridge);
-        w.put_i8(t.bridge_level);
-        w.put_u8(t.tunnel);
-        w.put_i8(t.tunnel_level);
-        w.put_u8(t.owner);
-        w.put_u16(t.station);
-        w.put_u8(t.forest_type);
-        w.put_u8(t.forest_density);
-        w.put_u8(t.formation);
-        w.put_i8(t.formation_level);
-        w.put_u8(t.bridge_kind);
-        w.put_u16(t.depot);
-    }
+    for (const Tile& t : tiles_) tile_save(w, t);
     objects.save(w, [](Writer& ww, const MapObject& o) {
         ww.put_u16(o.type);
         ww.put_u8(static_cast<u8>(o.rot | (o.fine << 2))); // one byte: unchanged for fine == 0
@@ -109,29 +140,11 @@ bool Map::load(Reader& r) {
     }
     reset(width, height, 0);
     r.get_bytes(corners_.data(), corners_.size());
-    if (r.remaining() < tiles_.size() * 19) {
+    if (r.remaining() < tiles_.size() * 21) {
         r.fail();
         return false;
     }
-    for (Tile& t : tiles_) {
-        t.ground = r.get_u8();
-        t.ground_var = r.get_u8();
-        t.water_level = r.get_i8();
-        t.track = r.get_u8();
-        t.flags = r.get_u8();
-        t.bridge = r.get_u8();
-        t.bridge_level = r.get_i8();
-        t.tunnel = r.get_u8();
-        t.tunnel_level = r.get_i8();
-        t.owner = r.get_u8();
-        t.station = r.get_u16();
-        t.forest_type = r.get_u8();
-        t.forest_density = r.get_u8();
-        t.formation = r.get_u8();
-        t.formation_level = r.get_i8();
-        t.bridge_kind = r.get_u8();
-        t.depot = r.get_u16();
-    }
+    for (Tile& t : tiles_) tile_load(r, t);
     objects.load(r, [](Reader& rr, MapObject& o) {
         o.type = rr.get_u16();
         const u8 turn = rr.get_u8();

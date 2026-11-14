@@ -15,6 +15,8 @@ void train_reset_route(World& w, u32 index);        // forget the planned legs, 
 void train_update_stops(Train& t);                  // recompute where each leg's stop lies on the path
 void trains_on_track_change(World& w);              // revalidate every planned path
 void train_release_all(World& w, u32 index);
+int train_claim_direction(const World& w, u32 index, PieceRef piece); // which way it holds the piece (0, 1), or -1
+void trains_check_deadlocks(World& w);              // finds rings of trains waiting for each other
 
 // route.cpp: plans one more leg at the end of the train's path.
 bool train_plan_leg(World& w, u32 index, i64* cost_out = nullptr);

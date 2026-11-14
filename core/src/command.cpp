@@ -384,6 +384,8 @@ CmdResult do_build_track(World& w, const Command& c, bool exec) {
     t.owner = c.company;
     t.formation = formation;
     t.formation_level = static_cast<i8>(level);
+    for (int p = 0; p < kPieceCount; ++p) // no signal stays on what has become a junction
+        if (surface_piece_in_conflict(t.track, static_cast<Piece>(p))) t.signals = static_cast<u16>(t.signals & ~(3u << (2 * p)));
     track_changed(w);
     return done(cost);
 }
@@ -405,6 +407,8 @@ CmdResult do_remove_track(World& w, const Command& c, bool exec) {
         if ((gone & (1u << p)) != 0) cost += kCostTrackRemove;
     if (!exec) return done(cost);
     t.track = static_cast<u8>(t.track & ~gone);
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((gone & (1u << p)) != 0) t.signals = static_cast<u16>(t.signals & ~(3u << (2 * p)));
     if (t.track == 0) {
         t.formation = kFormNone;
         t.formation_level = 0;
@@ -504,6 +508,7 @@ CmdResult do_remove_structure(World& w, const Command& c, bool exec, Layer layer
             Tile& t = m.tile(x, y);
             if (layer == kLayerBridge) t.bridge = kAxisNone;
             else t.tunnel = kAxisNone;
+            t.signals = static_cast<u16>(t.signals & ~(3u << (2 * (layer == kLayerBridge ? 6 : 7))));
             if (t.track == 0 && t.bridge == kAxisNone && t.tunnel == kAxisNone) t.owner = 0xFF;
         }
     }
@@ -1046,6 +1051,9 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::LineSetConsist, "line_set_consist"},
     {CmdType::BuyTrain, "buy_train"},
     {CmdType::SetRules, "set_rules"},
+    {CmdType::SetSignals, "set_signals"},
+    {CmdType::ShapeLand, "shape_land"},
+    {CmdType::Undo, "undo"},
 };
 
 } // namespace command_impl
@@ -1128,6 +1136,10 @@ const char* err_text(Err e) {
     case Err::NoPower: return "the train has no engine";
     case Err::NotConnected: return "no track leads there";
     case Err::LineIncomplete: return "a line needs at least two stops";
+    case Err::SignalOnJunction: return "a signal cannot stand on a turnout or a crossing";
+    case Err::NothingToUndo: return "there is nothing to undo";
+    case Err::UndoChanged: return "this cannot be undone: something was changed here afterwards";
+    case Err::LineCallsHere: return "a line still calls at this station";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }
@@ -1153,6 +1165,17 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
 Command lay_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LayTrack, items); }
 Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
 
+Command set_signals(const std::vector<SignalItem>& items) {
+    Command c = make(CmdType::SetSignals);
+    c.ext.reserve(items.size() * 3);
+    for (const SignalItem& it : items) {
+        c.ext.push_back(it.x);
+        c.ext.push_back(it.y);
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.directions & 3) << 8));
+    }
+    return c;
+}
+
 } // namespace cmd
 
 void track_items_of(const Command& c, std::vector<TrackItem>& out) {
@@ -1166,6 +1189,19 @@ void track_items_of(const Command& c, std::vector<TrackItem>& out) {
         it.formation = static_cast<u8>((c.ext[i + 2] >> 8) & 0xFF);
         it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
         it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
+        out.push_back(it);
+    }
+}
+
+void signal_items_of(const Command& c, std::vector<SignalItem>& out) {
+    out.clear();
+    for (std::size_t i = 0; i + 2 < c.ext.size(); i += 3) {
+        SignalItem it;
+        it.x = c.ext[i];
+        it.y = c.ext[i + 1];
+        it.layer = static_cast<u8>(c.ext[i + 2] & 0xF);
+        it.piece = static_cast<u8>((c.ext[i + 2] >> 4) & 0xF);
+        it.directions = static_cast<u8>((c.ext[i + 2] >> 8) & 3);
         out.push_back(it);
     }
 }

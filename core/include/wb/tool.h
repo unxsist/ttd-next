@@ -58,4 +58,24 @@ Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 statio
 // already at that node, else the ground.
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company = 0);
 
+// The corner of the land nearest to a point (millimetres): what cmd::shape_land raises or lowers.
+inline void nearest_corner(i32 x_mm, i32 y_mm, i32& corner_x, i32& corner_y) {
+    corner_x = (x_mm + kHalfTileMm) / kTileMm;
+    corner_y = (y_mm + kHalfTileMm) / kTileMm;
+}
+
+// Signals along existing track, from one node to another by the same dogleg as drag_track:
+// one every `spacing` tiles (the longest train that will run there, plus two, is a good
+// number), each facing a train that runs the way of the drag, so the track becomes one-way
+// that way. With `both`, two-way pairs: the track stays open both ways. Junction tiles are
+// skipped. A SetSignals command.
+Command signals_along(const Map& map, Node from, Node to, i32 spacing, bool both, u8 company = 0);
+
+// How long a train can be to stand at a signal on directed piece `at` (PieceRef) clear of the
+// junction behind it: the track back to the nearest turnout, crossing or signal facing the
+// same way, in millimetres (at most 2 km). A train waits at the signal only if it is shorter
+// than this by 3.5 m (balance::kSignalMarginMm + kFitMarginMm); a longer one is taken on to
+// the next signal.
+i32 standing_room_mm(const Map& map, PieceRef at);
+
 } // namespace wb::tool

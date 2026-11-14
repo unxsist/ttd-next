@@ -232,3 +232,13 @@ object rock_c3              nature height 1 radius 5 water
 # One clip, "lie", like the lying cows (animal_cow_c*). About one in six of a flock, together,
 # in the shade of a wall or a tree.
 object animal_sheep_c       life height 1
+
+# ---- 2050 (docs/art/asset-contract.md, "The 2050 proof kit") -----------------------------
+# Buildings of the town a hundred and forty-five years on. Front to -Y like every building.
+# building_2050_corner_a has a second front (the cafe) on its -X side: a map puts it on a
+# corner with a street on that side too.
+object building_2050_apartments_a building footprint 2 2 height 17 population 22 accept 30 14
+object building_2050_terrace_a    building footprint 2 1 height 11 population 9 accept 12 6
+object building_2050_corner_a     building footprint 2 1 height 14 population 12 accept 26 10
+object building_2050_market_a     building footprint 2 2 height 10 population 0 accept 40 12
+object building_2050_infill_a     building footprint 1 1 height 10 population 4 accept 8 4

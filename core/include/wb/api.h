@@ -110,6 +110,7 @@ struct CompanyView {
     Books month;      // income and expenses by kind: this economy month so far,
     Books last_month; // the month before,
     Books total;      // and since the game began
+    u32 undo_records = 0; // how many of its building commands can still be undone (cmd::undo takes the newest)
 };
 
 // The state of the world after `tick` ticks.
@@ -134,6 +135,10 @@ struct Snapshot {
     std::vector<StationStatus> stations; // same order as map->stations
     std::vector<TownStatus> towns;
     std::vector<LineStatus> lines;       // same order as map->lines
+    // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
+    // reserved path runs past and whose head has not yet passed. Every other signal on the map
+    // (Tile::signals) shows stop.
+    std::vector<PieceRef> clear_signals;
 
     double season() const { return season_q16 / 65536.0; }
     double year_fraction() const { return year_q16 / 65536.0; }

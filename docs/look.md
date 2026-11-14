@@ -298,8 +298,12 @@ Timetables on main's map of 14 November:
 - **The maglev at the platform.**
 
 **Found while shooting:**
-- Main's flour mill (tile 193,136) stands on the played game's drag to Long Lingholt
-  (`tools/rail/scripts/first_haul.txt`). The film's railway now runs on north first.
+- Main's flour mill (tile 193,136) stood on the played game's drag to Long Lingholt. The film's
+  railway now runs on north first; main's slice script goes round the mill in two legs
+  (earlier).
+- The take was built before main drew the industries (f26eaa9), so the 1905 county has no mill,
+  colliery or power station in it yet. A re-shoot of `open` and `valley` after a build picks them
+  up.
 - The build tools' HUD draws a scripted pointer's ring in every benchmark run whose viewport
   reports a pointer. Films without the interface now hide the HUD (`AWbCapture::Tick`).
 

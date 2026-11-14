@@ -1750,3 +1750,122 @@ back to open ground at the edge.
 - `LayTrack`, `BuildPlatform` and `BuildDepot` clear the trees, hedges and props that stand on
   the tiles they build on (and the scattered forest there). The M1 commands still do not.
 - Verified with GCC, Clang and MSVC.
+
+## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
+
+> **Status: draft interface, 2026-11-15.** Names below are what the code will use; the
+> code lands piece by piece (each piece's heading gets "(on main)" when it is). Rules in
+> `docs/mechanics/14-road-vehicles.md` section 7. Headers: `wb/station.h` (parts),
+> `wb/road.h` (roads, road vehicles), `wb/present/road_pose.h`.
+
+### 20.1 The shared model: modes, carriers, parts (agreed with cores 2, 4, 5)
+
+- **Modes**: `enum Mode : u8 { kModeRail = 0, kModeRoad = 1, kModeWater = 2, kModeAir = 3 }`.
+  `VehicleType::mode` (roster key `mode road|water|air`; default rail), `Line::mode` (set by
+  `LineSetConsist` from its vehicles; mixing modes is `Err::ModeMismatch`), `Depot::mode`,
+  `Event::mode` (which pool an event's vehicle id is from: train ids, road vehicle ids, ship and
+  aircraft ids are separate and may be equal).
+- **Carriers**: every vehicle that carries cargo derives from `struct Carrier` (owner, line,
+  vehicles, cargo loads, last_station, money this month and last, income total, built year,
+  price paid, ...). `Train : Carrier`, `RoadVehicle : Carrier` (`World::road_vehicles`), and
+  core 4's `Ship`, core 5's `Aircraft`. Loading, unloading, transfers and payment are one
+  function for every mode, `carrier_exchange(World&, Carrier&, id, mode, stop_index)` (core 2
+  owns what it does).
+- **Lines** are the same for every mode: stations in order, round and round. A non-rail line's
+  consist is exactly one vehicle type.
+- **Station parts** (`wb/station.h`):
+
+  ```cpp
+  enum StationPartKind : u8 { kPartRail = 0 /* views only: platforms stay Station::tiles */,
+                              kPartBusStop = 1, kPartLorryStop = 2,   // drive-through, on a straight road
+                              kPartBusBay = 3, kPartLorryBay = 4,     // off the road, opening onto it
+                              kPartQuay = 5 /* core 4 */, kPartAirport = 6 /* core 5 */ };
+  struct StationPart { u8 kind; i16 x0, y0; u8 w, h; u8 rot; i16 built_year; u32 extra; };
+  // Station::parts, in the order built
+  i32 part_reach_tiles(u8 kind);                       // road parts 8, quay 8, airport (core 5)
+  bool part_takes(const Content&, u8 kind, u32 cargo);  // bus parts: passengers, mail; lorry parts: freight, mail
+  ```
+
+  `rot`: drive-through stop 0 = the road runs north-south, 1 = east-west; a bay, a quay, a depot:
+  the edge its opening faces (0 S, 1 E, 2 N, 3 W, the `MapObject::rot` sense: the art's -Y
+  front faces that way). Every part tile has `Tile::station` = the station's slot + 1. A
+  drive-through stop's tile keeps its road (`Tile::road`, a straight); a bay's or a road depot's
+  tile has no road of its own: the road tile in front of it has an arm pointing in.
+- **Catchment** = the platform tiles' reach (12) united with each part's rectangle grown by
+  `part_reach_tiles`. `station_reaches(map, station, tile)` already answers for all of it.
+- **Joining**: every part-building command takes a station argument: `-1` joins the company's
+  station with a platform tile or part within 4 tiles (`kStationJoinTiles`, nearest first, from
+  the new part's rectangle), `-2` makes a new station, an id joins that station (it must be the
+  company's and within 16 tiles, `kStationJoinFarTiles`).
+- **Saving**: new state goes in tagged optional blocks at the end of the save stream (`u32 tag,
+  u32 byte_count, payload`, ascending tags, only when non-empty). Mine is `'ROAD'`: station
+  parts, line and depot modes, road vehicles. A game without them saves exactly as before.
+
+### 20.2 Commands (numbers 60-79)
+
+| Factory | Type | Does |
+|---|---|---|
+| `tool::drag_road(map, content, year, ax, ay, bx, by, opt)` | `BuildRoad` 60 | from tile a to tile b along the axes, one right-angle corner (`opt.bend_late`: the leg along y first), `opt.cls` 2 street (default) or 3 main road. ext: `x, y, arms` per tile. Plan items `PlanWhat::Road`: one per tile with `piece` = the arms it gains (S 1 E 2 N 4 W 8), `Keep` where it has them |
+| `tool::drag_road_remove(map, ax, ay, bx, by, opt)` | `RemoveRoad` 61 | the same route; takes the company's own arms away (a fifth back) |
+| `cmd::build_road_stop(x, y, kind, rot, station)` | `BuildRoadStop` 62 | a bus or lorry stop (kind 1, 2: on a straight road tile; rot ignored) or bay (kind 3, 4: on free land, opening to `rot`; the road tile in front gains the arm in). Result id = station |
+| `cmd::remove_road_stop(x, y)` | `RemoveRoadStop` 63 | the part goes (the road stays); the station goes with its last part. Refused while a vehicle stands there |
+| `cmd::build_road_depot(x, y, door)` | `BuildRoadDepot` 64 | a road depot opening to edge `door`. Result id = depot (`Depot::mode` 1). Removed with `cmd::remove_depot` |
+| `cmd::buy_road_vehicle(line, depot)` | `BuyRoadVehicle` 65 | builds the line's vehicle in the depot; it leaves when the door is clear. Result id = road vehicle. Plan: price, `info` capacity |
+| `cmd::sell_road_vehicle(v)` | `SellRoadVehicle` 66 | in a depot; the plan's cost is minus its value |
+| `cmd::road_vehicle_set_line(v, line)` | `RoadVehicleSetLine` 67 | onto another road line, or out of the depot again |
+| `cmd::road_vehicle_to_depot(v, depot)` | `RoadVehicleToDepot` 68 | `depot` -1: the nearest by road |
+
+`CreateLine`, `LineAddStop`, `LineSetConsist`, `LineClearStops`, `DeleteLine` are shared with
+trains. Every building command above has a plan (ghost, price, every problem with its tile and
+`err_text` sentence) and is undoable. New `Err`s: `ModeMismatch`, `NotARoad` (a drive-through
+stop needs a straight road), `RoadJunction`, `NoRoadAccess` (a bay or depot must open onto a
+road), `NoStopForCargo` (n1 = the line stop whose station has no part for the cargo),
+`TooSteep` (n1 = metres), `RoadNotOwned` (a town's road cannot be removed).
+
+### 20.3 Road vehicles in the snapshot
+
+`Snapshot::road_vehicles`: `std::vector<present::RoadVehicleView>`, one per road vehicle on the
+map and in depots:
+
+| Field | |
+|---|---|
+| `id`, `type`, `owner`, `line` | `type` indexes `Content::vehicles`; `VehicleType::asset` is the body's art id, `trailer_asset` / `trailer_length_mm` an articulated lorry's trailer |
+| `state` | `RoadState`: `InDepot`, `LeavingDepot`, `EnteringDepot`, `Driving`, `Braking`, `Starting`, `Queued` (waiting behind a vehicle at a stop or bay), `Loading` (at its place: doors open), `Crossing` (waiting at a level crossing), `BrokenDown`, `NoRoute`, `Idle` |
+| `station`, `next_station`, `depot`, `slot` | where it stands or last stood, where it goes; at a stop the place it uses (0, 1) |
+| `path`, `head_idx`, `head_off`, `frac_q`, `last_move_q`, `speed_q`, `odometer_mm`, `length_mm` | position, opaque: give the view to the pose functions |
+| `load`, income and cost this month and last, `age_years`, `life_years`, `reliability`, `value`, `reason` | as `TrainView` |
+
+**Placing it** (`wb/present/road_pose.h`), with `alpha` exactly as for trains:
+
+```cpp
+present::RoadVehiclePose pose;
+present::pose_road_vehicle(map, content, view, alpha, pose);
+// pose.body (Xform: mid-length, on the ground at the lane centre, forward, up with the gradient),
+// pose.has_trailer / pose.trailer, pose.rolled_m, pose.steer_rad, pose.lane_m, pose.visible
+present::RoadPlace at;
+present::road_place(view, alpha, behind_m, at);  // the raw placement `behind_m` behind the front:
+// at.x, at.y (tile), at.entry, at.exit (Edge: 0 S, 1 E, 2 N, 3 W; entry == exit: turning round),
+// at.along (0..1 along this tile's movement), at.kind (straight, left, right, turn round, bay, depot)
+```
+
+The engine may place vehicles on its own road geometry from `road_place` (the front, the middle
+and an articulated trailer's kingpin), the way ambient cars are placed; `pose_road_vehicle` is the
+reference. Keep left; `present::road_lane_offset_m(surface, cls, year)` gives the half-lane
+offset ambient traffic uses (earth or gravel lane 0.75 m, setts 1.15, tar before 1950 1.4,
+tarmac 1.5, a class 3 cycle street from 1990 0.9, a class 2 shared street from 2030 1.0, a marked
+main road 1.85). Queued vehicles keep at least 1.5 m between bumpers.
+
+**Events** (`Event::mode` 1): `RoadVehicleBought` (v, depot, value price), `RoadVehicleLeftDepot`
+(v, depot), `RoadVehicleArrived` (v, station), `RoadVehicleDeparted` (v, station),
+`RoadVehicleEnteredDepot` (v, depot), `RoadVehicleSold` (v, value), `RoadVehicleBrokeDown` (v),
+`RoadVehicleLost` (v, station); `CargoDelivered` with mode 1.
+
+**Stations**: `StationView::parts` (the `StationPart`s) and `StationStatus::slots` (per part, a
+bit per standing place that a vehicle holds now). Depots: `DepotView::mode`; a road depot's
+`entry` is its door.
+
+### 20.4 Roads for the engine
+
+Player roads are ordinary `Tile::road`; `Tile::owner` is the company on a road it built
+(0xFF a town's). Nothing else changes for drawing roads. Under a bay or a road depot there is no
+road; the road tile in front has an arm pointing at it (draw it as the entrance).

@@ -254,9 +254,16 @@ cp tools/look/reel.sh /tmp/r.sh && bash /tmp/r.sh <take> [--only "town valley"] 
     `maglev: timetable ...` once.
   - Check lists that show a camera at a chosen moment in both years: `beyond_cams*.txt`,
     `beyond_1905_probe.txt`, `beyond_2050_check.txt`.
-- **The grade is one for both years** (`film_beyond.txt`), moved toward the concept art's warm late
-  afternoon: a lower, warmer sun, warm shadow fill, colour a little fuller. 2050 adds only
-  cleaner air and no coal smoke (`Content/Data/tune_2050.txt`).
+- **The grade and the air are one for both years** (`game/Tune/film_beyond.txt`, loaded after
+  `Content/Data/tune_2050.txt`), toward the concept art (`docs/design/beyond_sheet.jpg`): a clear,
+  warm late afternoon. The sun is low for long shadows. In a high view the haze starts well
+  behind the subject (`air.high.start` 1.6), so distance only softens the far edge. Colour and
+  contrast are a little fuller than the game's. 2050 differs only in having no coal smoke
+  (`steam.chimneys 0`).
+- **Works smoke.** The colliery, the mill and the power station smoke from their assets'
+  `chimney_*` anchors (`AWbFuture::LightWorks`; a chimney of strength 2 or more is a works plume in
+  `FWbSteam`). The plume wind blows across the film's cameras, toward the south-east. Blowing away
+  from the lens, every plume foreshortened into a ball on its stack.
 
 Timetables on main's map of 14 November:
 - **The 1905 express** loads at Madderbridge until clock ~350. It runs east along the fields
@@ -267,45 +274,53 @@ Timetables on main's map of 14 November:
     from mt-24 to 0. It is at 1266,585 at mt+20 and at 1434,325 at mt+30 (135 km/h).
   - A round takes 319 s.
 
-### The take of 14 November (`beyond1`)
+### The takes of 14 November
+
+`beyond2` is the film. `beyond1`, the first cut, stays on the build PC in
+`C:\ttd\captures-look\beyond1\` as the fallback. The second round, asked for by the plan
+after `beyond1`, made four changes:
+- clear warm air instead of a grey-brown haze;
+- the drawn industries, with their smoke;
+- a station shot that opens on the maglev crossing the river on its approach;
+- with the clearer air, the 2050 quarter's warm brick and roof gardens read.
 
 **Files.** All are 80 s, 2560x1440, 60 fps.
 - On the build PC: `the desktop\Waybill - 1905 to 2050.mp4` (silent, the deliverable) and
   `Waybill - 1905 to 2050 (sound).mp4` (the same picture with the mix).
-- Copies of both in `./film/`. The take itself is in
-  `C:\ttd\captures-look\beyond1\`.
+- Copies of both in `./film/`.
 - One frame per moment: `docs/review/ue-look/beyond_frames.jpg`.
 
 **Checks.**
-- No pop in any shot. The frame-to-frame change stands out only at the five cuts, plus the speed
-  shot's fast tracking.
+- No pop: the frame-to-frame change stands out only at the cuts.
+- No overlay: an average of each clip's frames shows nothing fixed on the screen.
 - The mix is −19.8 LUFS with a −3.1 dBFS peak. Nobody has heard it (see "Sound" above).
 
 | Shot | Verdict |
 |---|---|
-| `open` (1905) | Holds: the county from the game camera, the express's plume crossing the fields |
+| `open` (1905) | Holds: the county from the game camera, the express's plume in the fields, the colliery and the mill smoking at the top |
 | `town` | The best dissolve: the church and the old streets stay, and the fields south of them become the 2050 quarter |
-| `bridge` | Holds: the guideway and the maglev rise behind the stone bridge. 1905's air is thick and brown here (coal smoke, by design), close to murky |
-| `valley` | Holds: the 1905 express steams over its river bridge, then the camera pans to the maglev crossing the river. The maglev is small in frame |
-| `station` | The maglev glides in from the game camera, but disappears once under the canopy: the platform's parapet and edge screens hide it from outside. The 1905 half is a plain meadow |
-| `speed` | Dynamic, backlit, golden haze; a tree whips past mid-shot. The only close shot of the train; the nose is kept out |
-| `pullout` | Holds: from the station and the new quarter out to the whole county with the guideway across it. The one-second dissolve in from `speed` is a busy double exposure |
+| `bridge` | Holds: blue sky, works smoke leaning over the trees; the guideway and the maglev rise behind the stone bridge |
+| `valley` | Holds: the express steams over its river bridge under the smoking colliery, and the pan ends on the maglev crossing the river. The maglev is small in frame |
+| `station` | Holds: the maglev crosses the river on its approach and glides in. Once under the canopy, the platform's parapet and screens hide it |
+| `speed` | Clear and golden; a tree whips past mid-shot. The only close shot of the train; the nose is kept out |
+| `pullout` | Holds: from the station and the warm brick quarter out to the whole county with the guideway across it. The one-second dissolve in from `speed` is a busy double exposure |
 
 **Not in the film, and why:**
 - **Dusk** (`future.dusk`: lit windows, street lamps) works in the engine, but close up the
   windows are flat glowing panels, and the sun does not go down with it.
 - **The 2050 people wear 1905 clothes.** Nothing is shot close enough to show it.
-- **The maglev at the platform.**
+- **The maglev standing at the platform.**
 
 **Found while shooting:**
 - Main's flour mill (tile 193,136) stood on the played game's drag to Long Lingholt. The film's
   railway now runs on north first; main's slice script goes round the mill in two legs
   (earlier).
-- The take was built before main drew the industries (f26eaa9), so the 1905 county has no mill,
-  colliery or power station in it yet. A re-shoot of `open` and `valley` after a build picks them
-  up.
 - The build tools' HUD draws a scripted pointer's ring in every benchmark run whose viewport
   reports a pointer. Films without the interface now hide the HUD (`AWbCapture::Tick`).
+- With the build PC's commit memory low, a game can die at startup with D3D12 E_OUTOFMEMORY. `reel.sh`
+  waits for 6 GB free before each clip, and a rerun records only the failed clips.
+
+## Files
 
 | | |
 |---|---|

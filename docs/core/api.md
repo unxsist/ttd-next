@@ -368,6 +368,12 @@ of any radius from 100 m (ordinary track, `kCurveMinRadiusMm`) or 400 m (a guide
   - The tiles hold these pieces like any track: the graph, reservations, signals and routing do not
     change.
   - `Map::curve_info` and `curve_at(map, piece)` say which curve a piece belongs to.
+- **The drag** (`DragOptions::curve_radius_m` 0 or more) fits a curve to each bend. Where track's
+  profile would put part of a curve on a bridge, in a tunnel or over water, that bend keeps its
+  kink and the route is laid again (a curve is surface track): the drag is never refused for a
+  curve off its own track. A curve under the least radius is refused `Err::CurveTooTight`, `n1`
+  the least radius here (100 m track; 400 m or 200 m guideway), `n2` the widest the bend has room
+  for (0: none); `why_problem` has a wording for track and for the maglev.
 - **Trains** run the curve's length, not the staircase's.
   - `CurveInfo::len_mm` is A to T1, the arc `R pi/4`, then T2 to B. It is spread over the curve's
     pieces by their base lengths (`curve_piece_len`).
@@ -1601,7 +1607,11 @@ and the bore:
   - It carries at most 28 m (`kGuidePylonMaxM`); over 10 m (`kGuidePylonBaseM`) it costs more for
     each metre.
   - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
-    metres). Seven arterials side by side, with no tile between them, cannot be crossed.
+    metres, 0 when no support stands within 128 m). Seven arterials side by side, with no tile
+    between them, cannot be crossed. Where the drag finds no tile for a pylon within a span, it
+    puts one on the next tile that can carry it, so the gap is as short as it can be.
+    A span is not reported where it ends at one of the plan's own refused pieces (that piece's
+    problem says why), nor a curve off its track there.
   - A pylon asked for where none may stand: `Err::NoPylonHere` (`n1` its height when it is too
     tall).
   - Each span needs a support at each end: a pylon, a station, a depot, or the ground (a ramp's foot
@@ -1610,9 +1620,13 @@ and the bore:
   Swift's minimum in the bible). Within 1 km (`kGuideNearStationTiles`, 125 tiles) of a guideway
   station the trains are slowing for it anyway, and a curve may be as tight as 200 m
   (`kGuideNearMinRadiusMm`, 116 km/h); the corner node decides. A turn anywhere else, or a curve
-  under the least radius there, is refused: `Err::CurveTooTight`, `n1` the least radius. The drag
+  under the least radius there, is refused: `Err::CurveTooTight`, `n1` the least radius, `n2` the
+  widest curve the bend has room for (the shorter straight run either side, as the tangent). The drag
   fits the widest curve its bend has room for; with less room than the least radius takes, the
   drag is refused. A curve laid near a station stays when the station goes.
+- **The drag's heights** never go above `kMaxHeight` (60 m) and are not lifted for a building
+  over 12 m (the plan refuses that one, `Err::ObjectInTheWay` `n1` 2, `n2` its height), so a drag
+  across a tower is refused for the tower, not as a bad argument with every span too long.
 - **Clearance.** A building may not rise within 3 m of its beam (towns stop a building too tall below it,
   `towns.cpp`'s `try_fit`; `place_object` refuses it, `Err::NoClearance`). Track laid beneath
   it must leave 6 m.

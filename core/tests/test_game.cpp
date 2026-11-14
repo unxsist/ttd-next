@@ -1874,7 +1874,11 @@ WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
     WB_EXPECT(!gp.curves.empty() && gp.curves[0].radius_mm >= balance::kGuideMinRadiusMm && gp.curves[0].layer == kLayerGuide);
     // Too little room for 400 m: refused, not kinked.
     const Command tight = tool::drag_track(w.map, *content, tool::Node{from.hx + 40, from.hy}, tool::Node{from.hx + 40 + 20, from.hy + 60}, up);
-    WB_EXPECT(w.plan(tight).first_error() == Err::CurveTooTight);
+    const Plan tight_plan = w.plan(tight);
+    WB_EXPECT(tight_plan.first_error() == Err::CurveTooTight);
+    // ... saying the least radius (n1) and the widest the bend has room for (n2).
+    WB_EXPECT(!tight_plan.problems.empty() && tight_plan.problems[0].n1 == 400 && tight_plan.problems[0].n2 > 100 && tight_plan.problems[0].n2 < 400);
+    if (!tight_plan.problems.empty()) std::printf("  %s\n", why_problem(Err::CurveTooTight, tight_plan.problems[0].n1, tight_plan.problems[0].n2).c_str());
     // The map file keeps the curves.
     std::string text;
     map_save_text(w, text);
@@ -1884,6 +1888,32 @@ WB_TEST(big_curves_carry_track_and_guideway_round_wide_bends) {
     if (!err.empty()) std::printf("  %s\n", err.c_str());
     WB_EXPECT_EQ(again.map.curves.size(), w.map.curves.size());
     for (std::size_t i = 0; i < again.map.curves.size() && i < w.map.curves.size(); ++i) WB_EXPECT(again.map.curves[i] == w.map.curves[i]);
+}
+
+// A big curve on track is surface track: where the drag's profile would put part of it on a bridge
+// or in a tunnel, that bend keeps its kink and the line builds (never refused as "off its curve").
+WB_TEST(a_curve_meeting_a_bridge_keeps_its_kink) {
+    const ContentPtr content = wbt::game_content();
+    Game g;
+    World& w = g.w;
+    make_map(w, content); // the river runs north to south through x 46 to 50
+    w.companies[0].money = 10000000;
+    tool::DragOptions opt;
+    opt.curve_radius_m = 0;
+    // 22 tiles east from x 30 (over the river), then 20 diagonal steps: the curve's lead-in would lie on the bridge.
+    const Command drag = tool::drag_track(w.map, *content, tool::Node{2 * 30, 2 * 6 + 1}, tool::Node{2 * 30 + 44 + 40, 2 * 6 + 1 + 40}, opt);
+    const Plan plan = w.plan(drag);
+    bool off = false;
+    for (const PlanProblem& pr : plan.problems) off = off || pr.code == Err::CurveOffTrack;
+    if (!plan.problems.empty()) std::printf("  %s at %d,%d\n", err_text(plan.problems[0].code), plan.problems[0].x, plan.problems[0].y);
+    WB_EXPECT(!off);
+    WB_EXPECT(plan.ok());
+    std::vector<TrackItem> items;
+    track_items_of(drag, items);
+    bool bridge = false;
+    for (const TrackItem& it : items) bridge = bridge || it.layer == kLayerBridge;
+    WB_EXPECT(bridge);
+    std::printf("  over the river: %zu curves (the bend by the bridge keeps its kink)\n", plan.curves.size());
 }
 
 // The guideway over a town as real elevated lines are built (docs/core/api.md 17.8): over a row of

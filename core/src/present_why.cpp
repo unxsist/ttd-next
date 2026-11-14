@@ -213,7 +213,13 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NoPylonHere:
         return n1 > 0 ? "A pylon can carry the guideway at most 28 m up, and it would have to be " + num(n1) + " m tall here."
                       : std::string("A pylon cannot stand where a building is, on a junction or a busy road, or on track other than your own straight line (it stands at the lineside).");
-    case Err::CurveTooTight: return "The maglev takes only wide curves: the guideway turns on curves of at least " + num(n1) + " m radius, with room for them on both sides.";
+    case Err::CurveTooTight: {
+        // n1 the least radius here, n2 the widest the bend has room for (0: none).
+        const std::string room = n2 > 0 ? " This bend has room for " + num(n2) + " m." : std::string();
+        if (n1 < 200) // ordinary track (kCurveMinRadiusMm)
+            return "A big curve on track has a radius of at least " + num(n1) + " m." + room + " Give it more room, or let the track bend in kinks.";
+        return "The maglev takes only wide curves: the guideway turns on curves of at least " + num(n1) + " m radius here (200 m within 1 km of its stations), with room for them on both sides." + room;
+    }
     case Err::CurveOffTrack: return "The track here does not follow the curve of " + num(n1) + " m it should make.";
     case Err::RoadInTheWay: return "A road is here. Track crosses a road only straight across it, on level ground; a guideway passes over it.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";

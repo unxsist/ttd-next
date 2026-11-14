@@ -317,7 +317,7 @@ Choice choose(const Map& m, const Content& content, const RouteStep& st, i32 a, 
 
 } // namespace
 
-std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm) {
+std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route, Layer layer, i32 radius_m, i32 least_mm, const std::vector<Node>* skip) {
     std::vector<TrackCurve> out;
     const std::size_t n = route.size();
     if (n < 2) return out;
@@ -348,6 +348,7 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
         i64 r_mm = radius_m > 0 ? static_cast<i64>(radius_m) * 1000 : min_of<i64>(kCurveMaxRadiusMm, t_max_um * 1000 / kTan22Ppm);
         if (radius_m == 0) r_mm = r_mm / 1000 * 1000; // whole metres
         const Node corner = node_of(route[k], false);
+        if (skip != nullptr && std::any_of(skip->begin(), skip->end(), [&](const Node& s) { return s.hx == corner.hx && s.hy == corner.hy; })) continue;
         const i32 least = least_mm > 0 ? least_mm : curve_least_radius_mm(map, layer, corner.hx, corner.hy);
         if (r_mm < least || r_mm * kTan22Ppm / 1000 > t_max_um) continue; // no room: the kink stays
         TrackCurve cv;
@@ -385,6 +386,8 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
 namespace {
 Command profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
+Command lay_route_once(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given,
+                       const std::vector<Node>& kinked);
 } // namespace
 
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached) {
@@ -411,14 +414,48 @@ Command lay_route(const Map& map, const Content& content, const std::vector<Piec
     Command none = cmd::lay_track({});
     none.company = options.company;
     if (route_in.empty() || route_in.size() > 4096) return none;
-    // Big curves at its bends (a guideway always: it takes no kinks).
+    // Big curves at its bends (a guideway always: it takes no kinks). Track whose profile puts part
+    // of a curve on a bridge or in a tunnel, or over water, keeps that bend's kink instead (a curve
+    // is surface track: docs/core/api.md 8.1), and the route is laid again.
+    std::vector<Node> kinked;
+    for (int again = 0; again < 8; ++again) {
+        Command c = lay_route_once(map, content, route_in, options, given, kinked);
+        if (given != nullptr || options.elevated || options.curve_radius_m < 0 || c.ext.empty()) return c;
+        std::vector<TrackItem> items;
+        std::vector<TrackCurve> curves;
+        track_items_of(c, items);
+        track_curves_of(c, curves);
+        bool whole = true;
+        for (const TrackCurve& cv : curves) {
+            CurveInfo info;
+            if (!curve_walk(map, cv, info)) continue;
+            for (const u32 r : info.pieces) {
+                const i32 px = map.tile_x(ref_tile(r));
+                const i32 py = map.tile_y(ref_tile(r));
+                const bool on = std::any_of(items.begin(), items.end(), [&](const TrackItem& it) { return it.x == px && it.y == py && it.piece == ref_piece(r) && it.layer == cv.layer; });
+                if (on && map.tile(px, py).ground != static_cast<u8>(Ground::Water)) continue; // (water: only a straight bridge crosses it)
+                kinked.push_back(Node{cv.hx, cv.hy});
+                whole = false;
+                break;
+            }
+        }
+        if (whole) return c;
+    }
+    return lay_route_once(map, content, route_in, options, given, kinked);
+}
+
+namespace {
+Command lay_route_once(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given,
+                       const std::vector<Node>& kinked) {
+    Command none = cmd::lay_track({});
+    none.company = options.company;
     std::vector<PieceRef> route = route_in;
     std::vector<TrackCurve> curves;
     if (given != nullptr) curves = *given;
     else if (options.elevated || options.curve_radius_m >= 0) {
         const Layer layer = options.elevated ? kLayerGuide : kLayerSurface;
         for (PieceRef& r : route) r = make_ref(ref_tile(r), layer, ref_piece(r), ref_dir(r));
-        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), 0);
+        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), 0, &kinked);
         if (route.size() > 4096) return none;
     }
     const auto with_curves = [&](Command c) {
@@ -453,8 +490,6 @@ Command lay_route(const Map& map, const Content& content, const std::vector<Piec
     if (options.elevated) return with_curves(profile_guide(map, content, steps, from, steps.back().to, options));
     return with_curves(profile_route(map, content, steps, from, steps.back().to, options));
 }
-
-namespace {
 
 
 // ---- The elevated guideway (docs/core/api.md 17.8) ---------------------------------------
@@ -531,7 +566,9 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
             i32 h = 10;
             for (const auto& [ti, ht] : tall)
                 if (ti == map.tile_index(st.x, st.y)) h = max_of(h, ht);
-            below = max_of(below, (ground + h + kGuideOverBuildingM) * kLevelMm); // over a house or a low block (a tall one: the plan refuses)
+            // Over a house or a low block. A taller one the plan refuses (its own sentence): the line is not
+            // lifted for it.
+            if (h <= kGuideOverBuildingMaxM) below = max_of(below, (ground + h + kGuideOverBuildingM) * kLevelMm);
         }
         hard[i] = below > -1000000 ? (below + kGuideBeamMm + kLevelMm - 1) / kLevelMm : map.tile_low(st.x, st.y);
         want[i] = max_of(hard[i], ground + kGuideHeightM);
@@ -580,7 +617,7 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
     }
     // The fixed ends hold: nothing rises faster than a ramp can from them (the slopes stay within
     // bounds). Where that leaves too little room below, the plan says so at that tile.
-    for (std::size_t k = 0; k <= n; ++k) h[k] = min_of(h[k], cap[k]);
+    for (std::size_t k = 0; k <= n; ++k) h[k] = min_of(min_of(h[k], cap[k]), kMaxHeight); // (never above the highest level: the plan says where it has too little room)
     // Pylons: every kGuideMaxSpanTiles tiles at most, as far apart as the ground lets them be.
     std::vector<u8> pylon(n, 0);
     const auto supported = [&](std::size_t i) {
@@ -614,7 +651,8 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
                 last = k;
                 break;
             }
-        if (last < static_cast<i32>(i) - kGuideMaxSpanTiles + 1) last = static_cast<i32>(i); // none: the plan says the span is too long
+        // None: the next tile that can carry one gets it (the gap as short as it can be; the plan
+        // says the span is too long).
     }
     if (guide_meets_at(map, end) < 0 && !supported(n - 1) && pylon[n - 1] == 0) // its far end stands on a pylon too
         for (i32 k = static_cast<i32>(n) - 1; k > last; --k)

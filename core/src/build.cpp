@@ -657,6 +657,14 @@ bool curve_whole(const Map& m, const Overlay& ov, const TrackCurve& cv, const Cu
     return true;
 }
 
+// Whether one of the plan's own pieces at this tile was refused (its problem says why; what follows
+// from the piece being missing, a span or a curve off its track, is not said again).
+bool item_refused_at(const Plan& plan, i32 x, i32 y) {
+    for (const PlanProblem& pr : plan.problems)
+        if (pr.item >= 0 && pr.x == x && pr.y == y) return true;
+    return false;
+}
+
 // Every big curve, the map's and the new ones, still whole after this plan.
 void check_curves(const World& w, const Overlay& ov, Plan& plan, const std::vector<TrackCurve>& adding, const std::vector<CurveInfo>& adding_info) {
     const Map& m = w.map;
@@ -669,8 +677,38 @@ void check_curves(const World& w, const Overlay& ov, Plan& plan, const std::vect
         Err why = Err::Ok;
         i32 x = 0;
         i32 y = 0;
-        if (!curve_whole(m, ov, cv, info, why, x, y)) problem(plan, why, x, y, -1, cv.radius_mm / 1000);
+        if (!curve_whole(m, ov, cv, info, why, x, y) && !(why == Err::CurveOffTrack && item_refused_at(plan, x, y))) problem(plan, why, x, y, -1, cv.radius_mm / 1000);
     }
+}
+
+// The widest big curve a kink in the guideway at this piece would have room for (metres, whole):
+// the straight runs either side of the bend, the shorter one the curve's tangent (as the drag's
+// fit_curves has it), 0 when there is none.
+i32 guide_kink_room_m(const Map& m, const Overlay& ov, u32 ti, Piece p) {
+    i32 best = 0;
+    for (u32 dir = 0; dir < 2; ++dir) {
+        GuideStep st{ti, p, dir};
+        GuideStep n{};
+        if (!guide_next(m, ov, st, n)) continue;
+        const u32 h_in = kPieceHeading[p][dir];
+        const u32 h_out = kPieceHeading[n.piece][n.dir];
+        if (h_in == h_out) continue;
+        const auto run = [&](GuideStep s, u32 h) { // pieces in a row with heading h, from s on
+            i64 um = 0;
+            for (int k = 0; k < 512; ++k) {
+                um += (h & 1u) != 0 ? 5656854 : 8000000;
+                GuideStep nx{};
+                if (!guide_next(m, ov, s, nx) || kPieceHeading[nx.piece][nx.dir] != h) break;
+                s = nx;
+            }
+            return um;
+        };
+        const i64 back = run(GuideStep{ti, p, dir ^ 1u}, kPieceHeading[p][dir ^ 1u]);
+        const i64 on = run(n, h_out);
+        const i64 r_mm = min_of(back, on) * 1000 / kTan22Ppm;
+        best = max_of(best, static_cast<i32>(min_of<i64>(r_mm / 1000, kCurveMaxRadiusMm / 1000)));
+    }
+    return best;
 }
 
 // Every guideway tile the plan touches: a support within the span either way, and wide curves.
@@ -688,10 +726,14 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 i32 reach[2] = {-1, -1};
                 for (u32 dir = 0; dir < 2; ++dir) {
                     GuideStep s{ch.first, static_cast<Piece>(p), dir};
-                    for (i32 k = 1; k <= kGuideMaxSpanTiles; ++k) {
+                    for (i32 k = 1; k <= 4 * kGuideMaxSpanTiles; ++k) { // (further than the span, to say how long it is)
                         GuideStep n{};
                         if (!guide_next(m, ov, s, n)) {
                             if (guide_meets_ground_track(m, ov, s)) reach[dir] = k; // it rests on the track it joins
+                            else { // a piece of the plan refused there: its own problem says why
+                                const Edge e = s.dir == 0 ? kPieceEndB[s.piece] : kPieceEndA[s.piece];
+                                if (item_refused_at(plan, m.tile_x(s.ti) + kEdgeDx[e], m.tile_y(s.ti) + kEdgeDy[e])) reach[dir] = 0;
+                            }
                             break;
                         }
                         if (guide_supported(m, ov, n.ti)) {
@@ -703,7 +745,7 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 }
                 if (reach[0] < 0 || reach[1] < 0 || reach[0] + reach[1] > kGuideMaxSpanTiles) {
                     problem(plan, Err::SpanTooLong, x, y, -1, kGuideMaxSpanTiles * kTileMm / 1000,
-                            reach[0] > 0 && reach[1] > 0 ? (reach[0] + reach[1]) * kTileMm / 1000 : 0);
+                            reach[0] >= 0 && reach[1] >= 0 ? (reach[0] + reach[1]) * kTileMm / 1000 : 0); // n2 0: no support within 128 m
                     break;
                 }
             }
@@ -720,7 +762,7 @@ void check_guide(const World& w, const Overlay& ov, Plan& plan, const std::vecto
                 const PieceRef next = make_ref(n.ti, kLayerGuide, n.piece, 0);
                 if (h_here != h_next && !std::binary_search(curve_keys.begin(), curve_keys.end(), ref_key(next))) tight = true;
             }
-            if (tight) problem(plan, Err::CurveTooTight, x, y, -1, kGuideMinRadiusMm / 1000);
+            if (tight) problem(plan, Err::CurveTooTight, x, y, -1, kGuideMinRadiusMm / 1000, guide_kink_room_m(m, ov, ch.first, static_cast<Piece>(p)));
         }
     }
 }
@@ -764,7 +806,7 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         const i32 least = curve_least_radius_mm(w.map, cv.layer, cv.hx, cv.hy); // a guideway: 200 m near its stations, 400 m elsewhere
         const i32 at_x = cv.hx / 2;
         const i32 at_y = cv.hy / 2;
-        if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000);
+        if (cv.radius_mm < least) problem(plan, Err::CurveTooTight, at_x, at_y, -1, least / 1000, cv.radius_mm / 1000); // n2: the curve's own radius
         else if (!curve_walk(w.map, cv, info)) problem(plan, Err::OutOfMap, at_x, at_y, -1);
         else {
             bool dup = false;

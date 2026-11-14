@@ -50,6 +50,8 @@ public:
 	bool Save(std::vector<wb::u8>& Out) const;
 	/** The simulation's sentence for a refusal (wb::err_text; the core's own functions are not exported from this module). */
 	static const char* ErrText(wb::Err Code);
+	/** The core's plain sentence for a refusal, with its numbers (wb::why_problem). */
+	static std::string WhyProblem(const wb::PlanProblem& Problem);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

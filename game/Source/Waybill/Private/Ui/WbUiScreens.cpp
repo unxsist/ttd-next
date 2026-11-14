@@ -962,43 +962,63 @@ void FWbUi::DrawNewGame()
 		D.TextBox(X, Body.Y + 363.0f, 15.0f, TEXT("Steam, gaslight and the penny post. Later years come with later builds."), FCap, P->Text3);
 		D.TextBox(X, Body.Y + 350.5f, 20.0f, TEXT("1905"), FWbFont::W(600, 16.0f), P->Text, Wd, 1.0f);
 	}
-	// ---- right: how it plays, and what that means ----
+	// ---- right: how it plays (the tier), and what that means, from the tier's own numbers ----
 	VLine(Body.X + ColW, Body.Y, Body.H, P->Line);
 	{
 		const float X0 = Body.X + ColW + 1.0f, X = X0 + 10.0f, Wd = Body.R() - X0 - 20.0f;
 		D.TextBox(X, Body.Y + 8.0f, 20.0f, TEXT("How it plays"), FHead, P->Text2);
-		static const TCHAR* TierName[2] = { TEXT("Cozy"), TEXT("Sandbox") };
-		static const TCHAR* TierText[2] = {
-			TEXT("A company with money to start and a county that is glad of a railway. Every pound is counted, and nothing hurries you."),
-			TEXT("Money without end and no accounts to keep. For building the railway you have in mind and watching it run.") };
-		for (int32 i = 0; i < 2; ++i)
+		if (Tiers.Num() == 0)
 		{
-			const FWbRect R(X0 + 6.0f, Body.Y + 30.0f + 64.0f * i, Body.R() - X0 - 12.0f, 62.0f);
-			const uint32 Id = MakeId(MakeId(TEXT("ng.tier")), uint32(i));
-			bool bHover = false, bHeld = false;
-			Mark(TierName[i], R);
-			if (Click(Id, R, &bHover, &bHeld)) { NgMode = i; }
-			const bool bOn = NgMode == i;
-			D.Fill(R, bOn ? P->Select : bHeld ? P->Press : P->Hover.MulA(Anim(Id, bHover ? 1.0f : 0.0f, 80.0f)), 4.0f);
-			// .radio
-			const FWbRect Dot(R.X + 8.0f, R.Y + 9.0f, 14.0f, 14.0f);
-			const float T = Anim(MakeId(Id, 5u), bOn ? 1.0f : 0.0f, 140.0f);
-			D.Fill(Dot, FWbCol::Mix(P->Well, P->Accent, T), 7.0f);
-			if (T < 1.0f) { D.Stroke(Dot, P->LineStrong.MulA(1.0f - T), 7.0f); }
-			if (T > 0.0f) { D.Fill(Dot.Inset(4.0f), P->TextOnAccent.MulA(T), 3.0f); }
-			D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, TierName[i], FT, P->Text);
-			float Ty = R.Y + 26.0f;
-			for (const FString& Ln : WrapText(D, TierText[i], FCap, R.W - 40.0f)) { D.TextBox(R.X + 32.0f, Ty, 15.0f, Ln, FCap, P->Text2); Ty += 15.0f; }
+			D.TextBox(X, Body.Y + 34.0f, 20.0f, TEXT("Reading the rules\u2026"), FCap, P->Text3);
 		}
-		HLine(X0, Body.Y + 164.0f, Body.R() - X0, P->Line);
-		D.TextBox(X, Body.Y + 173.0f, 20.0f, TEXT("What that means"), FHead, P->Text2);
-		static const TCHAR* FactName[3] = { TEXT("Money"), TEXT("Track, stations and trains"), TEXT("The books") };
-		static const TCHAR* FactText[2][3] = { { TEXT("£150,000 to start"), TEXT("At the listed prices"), TEXT("Kept, month by month") }, { TEXT("Unlimited"), TEXT("Free"), TEXT("Not kept") } };
-		for (int32 k = 0; k < 3; ++k)
+		else
 		{
-			const float Ty = Body.Y + 206.0f + 22.0f * k;
-			D.TextBox(X, Ty + 1.0f, 20.0f, FactName[k], FWbFont::W(400, 13.0f), P->Text2);
-			D.TextBox(X, Ty + 1.0f, 20.0f, FactText[FMath::Clamp(NgMode, 0, 1)][k], FWbFont::W(500, 13.0f), P->Text, Wd, 1.0f);
+			NgMode = FMath::Clamp(NgMode, 0, Tiers.Num() - 1);
+			TArray<FString> Names;
+			for (const FWbVmTier& T : Tiers) { Names.Add(T.Name); }
+			float Bx = X + 3.0f;
+			for (int32 i = 0; i < Names.Num(); ++i)
+			{
+				const float Bw = FMath::Max(26.0f, 12.0f + D.TextW(Names[i], FWbFont::W(i == NgMode ? 600 : 500, 12.0f)));
+				Mark(Names[i], FWbRect(Bx, Body.Y + 33.0f, Bw, 22.0f));
+				Bx += Bw + 1.0f;
+			}
+			NgMode = Seg(MakeId(TEXT("ng.tier")), X, Body.Y + 30.0f, Names, TArray<FString>(), NgMode, false);
+			const FWbVmTier& T = Tiers[NgMode];
+			struct FSay { const TCHAR* Id; const TCHAR* Text; };
+			static const FSay Says[] = {
+				{ TEXT("sandbox"), TEXT("Money without end and nothing to pay for. For building the railway you have in mind and watching it run.") },
+				{ TEXT("cozy"), TEXT("Generous money, cheap to build and run, and towns that are glad of a railway. Every pound is counted; nothing hurries you.") },
+				{ TEXT("easy"), TEXT("Still kind, but track and buildings cost their upkeep.") },
+				{ TEXT("medium"), TEXT("Prices and fares as listed. A railway has to pay its way.") },
+				{ TEXT("hard"), TEXT("Dearer to build and to run, thinner fares, and stations that start with little trust.") },
+				{ TEXT("godlike"), TEXT("Little money, high prices and nothing given back. For players who know the game well.") } };
+			FString Say;
+			for (const FSay& S2 : Says) { if (T.Id == S2.Id) { Say = S2.Text; } }
+			float Ty = Body.Y + 68.0f;
+			for (const FString& Ln : WrapText(D, Say, FWbFont::W(400, 13.0f), Wd)) { D.TextBox(X, Ty, 19.0f, Ln, FWbFont::W(400, 13.0f), P->Text2); Ty += 19.0f; }
+			HLine(X0, Body.Y + 122.0f, Body.R() - X0, P->Line);
+			D.TextBox(X, Body.Y + 131.0f, 20.0f, TEXT("What that means"), FHead, P->Text2);
+			auto Share = [](int32 Pm, const TCHAR* Zero, const TCHAR* Listed)
+			{
+				if (Pm == 0) { return FString(Zero); }
+				if (Pm == 1000) { return FString(Listed); }
+				return FString::Printf(TEXT("%d%% of the list"), FMath::RoundToInt(Pm / 10.0f));
+			};
+			const bool bSand = T.Id == TEXT("sandbox");
+			const FString Facts[6][2] = {
+				{ TEXT("Money to start"), bSand ? FString(TEXT("Unlimited")) : WbFmt::Money(T.StartMoney) },
+				{ TEXT("Track, stations and trains"), Share(T.Build, TEXT("Free"), TEXT("At list prices")) },
+				{ TEXT("Running a train"), Share(T.Running, TEXT("Free"), TEXT("At list prices")) },
+				{ TEXT("Upkeep of track and buildings"), Share(T.Upkeep, TEXT("None"), TEXT("At list prices")) },
+				{ TEXT("Fares and freight"), T.Income == 1000 ? FString(TEXT("As listed")) : FString::Printf(TEXT("%s%d%%"), T.Income > 1000 ? TEXT("+") : TEXT("\u2212"), FMath::Abs(T.Income - 1000) / 10) },
+				{ TEXT("Trains stuck for each other"), T.bAutoResolve ? FString(TEXT("The game frees them")) : T.RecallFee > 0 ? FString::Printf(TEXT("Yours to free; a recall costs %d%%"), T.RecallFee / 10) : FString(TEXT("Yours to free")) } };
+			for (int32 k = 0; k < 6; ++k)
+			{
+				const float Ry = Body.Y + 160.0f + 22.0f * k;
+				D.TextBox(X, Ry + 1.0f, 20.0f, Facts[k][0], FWbFont::W(400, 13.0f), P->Text2);
+				D.TextBox(X, Ry + 1.0f, 20.0f, Facts[k][1], FWbFont::W(500, 13.0f), P->Text, Wd, 1.0f);
+			}
 		}
 	}
 	// ---- foot ----
@@ -1019,6 +1039,7 @@ void FWbUi::DrawNewGame()
 		A.Type = EWbAct::NewGame;
 		A.Text = NgCompany.TrimStartAndEnd().IsEmpty() ? FString(TEXT("Marlvale Railway")) : NgCompany.TrimStartAndEnd();
 		A.A = NgMap == 1 ? TEXT("county") : TEXT("marlvale");
+		A.B = Tiers.IsValidIndex(NgMode) ? Tiers[NgMode].Id : FString();
 		A.List = { NgSeed, NgMode };
 		Act(A);
 	}

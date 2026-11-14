@@ -1,4 +1,5 @@
 #include "WbUiSimHost.h"
+#include "wb/present/why.h"
 
 #include "wb/present/pose.h"
 
@@ -106,3 +107,5 @@ bool FWbUiSimHost::TrainPoint(const wb::Snapshot& S, wb::u32 TrainId, double Beh
 	}
 	return false;
 }
+
+std::string FWbUiSimHost::WhyProblem(const wb::PlanProblem& Problem) { return wb::why_problem(Problem); }

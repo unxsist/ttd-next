@@ -500,7 +500,9 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
 	const bool bCounty = A.A == TEXT("county");
-	const bool bSandbox = A.List.IsValidIndex(1) && A.List[1] == 1;
+	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.
+	const FWbVmTier* Tier = Ui->Tiers.FindByPredicate([&](const FWbVmTier& T) { return T.Id == A.B; });
+	const bool bSandbox = A.B == TEXT("sandbox");
 	FString Source = Wb::DataDir() / TEXT("content") / TEXT("maps") / TEXT("marlvale.wbmap"), Name = TEXT("Marlvale");
 	if (bCounty)
 	{
@@ -522,11 +524,17 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		if (Q2 < 0) { continue; }
 		TArray<FString> Rest;
 		L.Mid(Q2 + 1).ParseIntoArrayWS(Rest);
-		const FString Money = Rest.Num() > 0 ? Rest[0] : FString(TEXT("150000"));
+		const FString Money = Tier ? FString::Printf(TEXT("%lld"), Tier->StartMoney) : Rest.Num() > 0 ? Rest[0] : FString(TEXT("300000"));
 		L = FString::Printf(TEXT("company 0 \"%s\" %s %s"), *Company, *Money, bSandbox ? TEXT("unlimited") : TEXT("limited"));
 		bFound = true;
 	}
 	if (!bFound) { OutProblem = TEXT("The county's map has no company in it."); return false; }
+	if (Tier)
+	{
+		// After the map's own rules: the core gives a tier named in the map the money its company line says.
+		int32 At = Lines.IndexOfByPredicate([](const FString& L) { return L.StartsWith(TEXT("rules ")); });
+		Lines.Insert(TEXT("rules tier ") + Tier->Id, At == INDEX_NONE ? Lines.Num() : At + 1);
+	}
 	const FString NewFile = UiDir() / TEXT("newgame.wbmap");
 	IFileManager::Get().MakeDirectory(*UiDir(), true);
 	if (!FFileHelper::SaveStringToFile(FString::Join(Lines, TEXT("\n")) + TEXT("\n"), *NewFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) { OutProblem = TEXT("The new game could not be written."); return false; }
@@ -538,7 +546,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	GWbMapName = Name;
 	GWbLoadedView.bOn = false;
 	Travel(TEXT("map=") + Rel, Company);
-	UE_LOG(LogWb, Display, TEXT("LogWb: interface: new game in %s for \"%s\" (%s), map %s"), *Name, *Company, bSandbox ? TEXT("sandbox") : TEXT("cozy"), *Rel);
+	UE_LOG(LogWb, Display, TEXT("LogWb: interface: new game in %s for \"%s\" (%s), map %s"), *Name, *Company, Tier ? *Tier->Name : TEXT("the map's tier"), *Rel);
 	return true;
 }
 
@@ -580,6 +588,18 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 		const std::shared_ptr<const wb::Snapshot> S = Host.Snapshot();
 		if (!S || !S->map) { Job->Error = TEXT("The county did not start."); Job->bDone = true; return; }
 		const wb::Map& Map = S->map->map;
+		if (const wb::Content* C = S->map->content.get())
+		{
+			for (int32 i = 0; i < int32(C->tiers.size()); ++i)
+			{
+				const wb::TierRules& R = C->tiers[i];
+				FWbUiPreviewJob::FTier T;
+				T.Id = UTF8_TO_TCHAR(R.id.c_str()); T.Name = UTF8_TO_TCHAR(R.name.c_str());
+				T.Start = R.start_money; T.Build = R.build_permille; T.Running = R.running_permille; T.Upkeep = R.upkeep_permille; T.Income = R.income_permille;
+				T.Recall = R.recall_fee_permille; T.bAuto = R.auto_resolve; T.bDefault = i == C->default_tier;
+				Job->Tiers.Add(T);
+			}
+		}
 		const int32 K = 2;
 		Job->W = Map.width() * K; Job->H = Map.height() * K;
 		WbUiMapPixels(Map, K, Job->Px);
@@ -637,6 +657,17 @@ void UWbUiSubsystem::PollPreview()
 			Ui->NgTowns[Slot].Reset();
 			for (const TPair<FString, FVector2f>& T : Job->Towns) { FWbUi::FNgTown Town; Town.Name = T.Key; Town.At = T.Value; Ui->NgTowns[Slot].Add(Town); }
 			Ui->NgNote[Slot] = Job->Note;
+			if (Ui->Tiers.Num() == 0 && Job->Tiers.Num() > 0)
+			{
+				for (const FWbUiPreviewJob::FTier& T : Job->Tiers)
+				{
+					FWbVmTier V;
+					V.Id = T.Id; V.Name = T.Name; V.StartMoney = T.Start; V.Build = T.Build; V.Running = T.Running; V.Upkeep = T.Upkeep; V.Income = T.Income;
+					V.RecallFee = T.Recall; V.bAutoResolve = T.bAuto; V.bDefault = T.bDefault;
+					if (V.bDefault) { Ui->NgMode = Ui->Tiers.Num(); }
+					Ui->Tiers.Add(V);
+				}
+			}
 			if (Slot == 1)
 			{
 				Ui->NgCountyName = Job->Name;

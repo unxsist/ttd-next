@@ -640,6 +640,15 @@ void UWbUiSubsystem::ApplyClock(const wb::Snapshot& S)
 namespace
 {
 	/** The simulation's reason as a sentence a player reads. */
+	/** The core's sentence for a plan's first problem, with its numbers ("The ground here is 5 m below the track ..."). */
+	FString ProblemText(const wb::Plan& Plan)
+	{
+		if (Plan.problems.empty()) { return FString(); }
+		if (Plan.problems[0].code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
+		FString Text = UTF8_TO_TCHAR(FWbUiSimHost::WhyProblem(Plan.problems[0]).c_str());
+		Text.ReplaceInline(TEXT("\u00A4"), TEXT("\u00A3"));      // the interface's money is pounds
+		return Text;
+	}
 	FString Sentence(wb::Err Code)
 	{
 		if (Code == wb::Err::NotImplemented) { return TEXT("The game cannot do this yet."); }
@@ -910,6 +919,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		if (T.depot != wb::kNoId) { V.DepotId = FString::Printf(TEXT("d%u"), T.depot); }
 		// Slice 2: sent to a depot, standing there, and what it would fetch.
 		V.Value = T.value;
+		V.Fix = T.fix;
 		V.bStopped = V.bInDepot && wb::WaitReason(T.reason) == wb::WaitReason::Stopped;
 		V.DepotTarget.Reset();
 		if (T.depot_target != wb::kNoId)
@@ -1129,7 +1139,7 @@ if (WS->BuyWhenReady.bOn && !WS->Pending.bOn)
 		Undo.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Undo);
 		Ui->bCanUndo = Plan.ok();
-		Ui->UndoNote = !Plan.ok() ? Sentence(Plan.first_error()) : Plan.cost < 0 ? FString::Printf(TEXT("Takes back the newest thing you built: %s back."), *WbFmt::Money(-Plan.cost)) : FString(TEXT("Takes back the newest thing you built."));
+		Ui->UndoNote = !Plan.ok() ? ProblemText(Plan) : Plan.cost < 0 ? FString::Printf(TEXT("Takes back the newest thing you built: %s back."), *WbFmt::Money(-Plan.cost)) : FString(TEXT("Takes back the newest thing you built."));
 	}
 }
 
@@ -1151,7 +1161,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	{
 		Command.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Command);
-		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
 		Sim->Submit(Command);
 		return true;
 	};
@@ -1161,7 +1171,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		wb::Command Create = wb::cmd::create_line();
 		Create.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(Create);
-		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
 		WS->Pending = FWbUiWorldState::FPendingLine();
 		WS->Pending.bOn = true; WS->Pending.Types = Types; WS->Pending.Depot = Depot; WS->Pending.Name = Name; WS->Pending.Since = FPlatformTime::Seconds();
 		for (const FWbVmLine& L : M.Lines) { WS->Pending.Known.Add(L.SimId); }
@@ -1217,7 +1227,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		wb::Command C = wb::cmd::undo();
 		C.company = WS->Company;
 		const wb::Plan Plan = Sim->Plan(C);
-		if (!Plan.ok()) { OutProblem = Sentence(Plan.first_error()); return false; }
+		if (!Plan.ok()) { OutProblem = ProblemText(Plan); return false; }
 		Sim->Submit(C);
 		Ui->ShowSnack(TEXT("undo"), 0, TEXT("Undone"), Plan.cost < 0 ? WbFmt::Money(-Plan.cost) + TEXT(" back") : FString(), FString(), FString(), 3.0f);
 		UndoCheckIn = 0;
@@ -1227,6 +1237,15 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 	{
 		if (!Do(wb::cmd::send_to_depot(IdOf(Action.A)))) { return false; }
 		if (const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A)) { Ui->ShowSnack(TEXT("depot"), 0, V->Name + TEXT(" is on its way to the depot"), TEXT("Sell it there, or give it a line"), FString(), FString(), 4.0f); }
+		return true;
+	}
+	case EWbAct::SendBack:
+	case EWbAct::Recall:
+	{
+		const FWbVmVehicle* V = Ui->Model.Vehicle(Action.A);
+		const FString Name = V ? V->Name : FString(TEXT("The train"));
+		if (!Do(Action.Type == EWbAct::SendBack ? wb::cmd::send_back(IdOf(Action.A)) : wb::cmd::recall(IdOf(Action.A)))) { return false; }
+		Ui->ShowSnack(Action.Type == EWbAct::SendBack ? TEXT("replace") : TEXT("depot"), 0, Action.Type == EWbAct::SendBack ? Name + TEXT(" turns back to let the others through") : Name + TEXT(" is back in the depot"), FString(), FString(), FString(), 4.0f);
 		return true;
 	}
 	case EWbAct::SellTrain:

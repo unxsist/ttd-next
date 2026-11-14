@@ -951,6 +951,16 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 		const float By = Y + 8.0f;
 		FWbUiAction A;
 		A.A = V->Id;
+		if (V->Fix == 1 || V->Fix == 2)
+		{
+			// Stuck with other trains, each waiting for the next: the one move that frees them, first.
+			const bool bBack = V->Fix == 1;
+			const TCHAR* FixLabel = bBack ? TEXT("Send back") : TEXT("Recall to the depot");
+			const float W0 = BtnWidth(FixLabel, bBack ? TEXT("replace") : TEXT("depot"));
+			const FWbTip T0{ FixLabel, FString(), bBack ? TEXT("It turns round and runs back to an earlier stop; the trains it held can go on.") : TEXT("It is lifted off the track into the nearest depot at once, and the others can go on. On harder tiers this costs a share of its value.") };
+			if (Btn(MakeId(Win.Id, 134), FWbRect(Bx, By, W0, 26.0f), FixLabel, bBack ? TEXT("replace") : TEXT("depot"), EWbBtn::Primary, &T0)) { A.Type = bBack ? EWbAct::SendBack : EWbAct::Recall; }
+			Bx += W0 + 6.0f;
+		}
 		if (V->bStopped)
 		{
 			// Standing in the depot it was sent to: sold for what it is worth, or sent out again.
@@ -974,7 +984,7 @@ float FWbUi::BuildVehicle(FWbWindow& Win, float X, float Y0, float Wd)
 			const FWbTip T1{ TEXT("Back to its line"), FString(), TEXT("Calls off the trip to the depot.") };
 			if (Btn(MakeId(Win.Id, 132), FWbRect(Bx, By, W1, 26.0f), TEXT("Back to its line"), TEXT("lines"), EWbBtn::Default, &T1, nullptr, 1, false, V->LineId.IsEmpty())) { A.Type = EWbAct::TrainSetLine; A.B = V->LineId; }
 		}
-		else
+		else if (V->Fix == 0)
 		{
 			const float W1 = BtnWidth(TEXT("Send to depot"), TEXT("depot"));
 			const FWbTip T1{ TEXT("Send to depot"), FString(), TEXT("It runs to the nearest depot and stops there: no running costs. Sell it there, or send it out again.") };

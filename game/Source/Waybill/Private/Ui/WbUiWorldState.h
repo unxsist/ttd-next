@@ -29,6 +29,8 @@ struct FWbUiPreviewJob
 	TArray<uint8> Px;
 	int32 W = 0, H = 0;
 	TArray<TPair<FString, FVector2f>> Towns;   // name, where (0..1 from the north-west corner)
+	struct FTier { FString Id, Name; int64 Start = 0; int32 Build = 1000, Running = 1000, Upkeep = 1000, Income = 1000, Recall = 0; bool bAuto = false, bDefault = false; };
+	TArray<FTier> Tiers;                       // the difficulty tiers of the content
 };
 
 /** One camera: enough to put a world point on the screen and a screen point into the world. */

@@ -68,7 +68,7 @@ wait 100
 expect startscreen off
 expect company Kestrel_Lines
 expect accounts on
-expect money 150000
+expect money 300000
 expect speed 1
 jshot m15_in_game
 xkey L

@@ -92,6 +92,7 @@ struct FWbVmVehicle
 	int64 Value = 0;                   // what it would fetch if sold now (in a depot)
 	FString DepotTarget;               // the depot it was sent to and is running to, or empty
 	bool bStopped = false;             // standing in a depot it was sent to: until it is sold or given a line
+	int32 Fix = 0;                     // stuck with others: 1 sending it back frees them, 2 recalling it does
 	int64 IncomeLast = 0, IncomeTotal = 0, CostLast = 0;   // Income and Costs are this economy month
 	int32 LengthM = 0;
 };
@@ -169,6 +170,8 @@ enum class EWbAct : uint8
 	Undo,            // the company's newest building command, taken back with its money
 	SendToDepot,     // A vehicle id
 	SellTrain,       // A vehicle id (in a depot)
+	SendBack,        // A vehicle id: it turns round and runs back to an earlier stop (the way out of a deadlock)
+	Recall,          // A vehicle id: lifted into the nearest depot at once, for the tier's fee
 	NewGame,         // Text the company's name, A "marlvale" or "county", List { seed, mode (0 Cozy, 1 Sandbox) }
 	Continue,        // the newest saved game
 	Save,            // Text the save's name; A "quick" or "auto" for those; B the file to write over, if any
@@ -209,6 +212,9 @@ struct FWbKeyDef { FName Id; const TCHAR* Label; const TCHAR* Group; FKey Defaul
 WAYBILL_API const TArray<FWbKeyDef>& WbKeyDefs();
 /** A key as a key chip shows it ("Space", "+", "F5"). */
 WAYBILL_API FString WbKeyLabel(const FKey& Key);
+
+/** A difficulty tier (content/tiers.wbdata) as the new game screen offers it. Permilles of the list prices. */
+struct FWbVmTier { FString Id, Name; int64 StartMoney = 0; int32 Build = 1000, Running = 1000, Upkeep = 1000, Income = 1000, RecallFee = 0; bool bAutoResolve = false, bDefault = false; };
 
 /** A saved game as the menus list it. */
 struct FWbSaveInfo
@@ -566,7 +572,8 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
-	int32 NgMap = 0, NgSeed = 7, NgMode = 0;
+	int32 NgMap = 0, NgSeed = 7, NgMode = 0;   // NgMode: the tier, an index into Tiers
+	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
 	TWeakObjectPtr<UTexture> NgPreview[2];
 	bool bNgBusy = false;               // a county is being made

@@ -250,3 +250,8 @@ _era("tower_2035_mid_a", lambda: eras.build_tower_2035_mid(2035), [3, 3], [23.0,
      "terraces, a green roof under solar glass in a white frame, a lit ground floor with a cafe. Anchor: door." + " Anchors shrub_NN mark planters where the map "
      "should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces for a small tree.",
      cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 26.0)), "near": dict(shot=(130.0, 85.0, 2.0, 32.0), target=(0, -6.0, 20.0))})
+_era("tower_1965_point_b", lambda: eras.build_point_b(1966), [3, 3], [23.0, 23.0], 1965, 160, 20,
+     "Concrete and Sodium: the second point block, to mix with tower_1965_point_a (same footprint and height class): vertical stripes of darker "
+     "exposed-aggregate panels between smooth ones, corner balconies that alternate left and right floor by floor with three tall windows between, a "
+     "middle balcony stack at the back, the stair and lift core with its sodium-lit landings on the west side, tank room and aerials elsewhere on the "
+     "roof. Anchor: door.", cam={"far": dict(shot=(260.0, 85.0, 2.4, 40.0), target=(0, 0, 25.0)), "near": dict(shot=(110.0, 85.0, 2.0, 32.0), target=(0, -6.0, 18.0))})

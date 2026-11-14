@@ -42,7 +42,7 @@ SCENES = {
         street=((170.0, 85.0, 2.2, 38.0), (6, -2, 5.0)), near=((60.0, 85.0, 2.0, 34.0), (-8, -4, 4.0))),
     "1965": dict(road=("m_paving_gravel", (0.5, 0.5, 0.51)), pave=(0.86, 0.86, 0.85), assets=[
         ("tower_1965_point_a", -36, 4), ("flats_1960_slab_a", 16, 0), ("house_1960_estate_a", 64, 0), ("house_1890_terrace_a", 80, 0), ("house_1890_terrace_a", 88, 0),
-        ("tower_1965_point_a", -36, 44), ("church_a", 16, 34), ("house_1960_estate_a", -68, 0), ("house_1975_semi_a", 120, 0), ("flats_1960_walkup_a", 104, 0), ("block_1965_maison_a", -96, 0)],
+        ("tower_1965_point_b", -36, 44), ("church_a", 16, 34), ("house_1960_estate_a", -68, 0), ("house_1975_semi_a", 120, 0), ("flats_1960_walkup_a", 104, 0), ("block_1965_maison_a", -96, 0)],
         street=((300.0, 85.0, 2.4, 40.0), (8, 6, 14.0)), near=((120.0, 85.0, 2.0, 34.0), (-36, -2, 20.0))),
     "1995": dict(road=("m_paving_gravel", (0.45, 0.45, 0.46)), pave=(0.9, 0.84, 0.8), assets=[
         ("tower_1965_point_a_clad", -36, 4), ("flats_1995_a", 0, 0), ("house_1995_a", 28, 0), ("house_1995_a", 44, 0), ("house_2005_town_a", 64, 0),
@@ -57,6 +57,7 @@ SCENES = {
 ERA = ARGS.get("era", "1890")
 TOWN = [(a, x, y, 0) for (a, x, y) in SCENES[ERA]["assets"]]
 VIEWS = {"street": SCENES[ERA]["street"], "near": SCENES[ERA]["near"]}
+VIEWS.update({"roof95": ((110.0, 85.0, 2.0, 40.0), (40, 44, 58.0)), "b65": ((120.0, 85.0, 2.0, 34.0), (-36, 40, 22.0))})
 SUN = dict(sun_az=292.0, sun_el=24.0)      # a spring evening: low, from the west-north-west
 
 

@@ -365,3 +365,152 @@ WB_TEST(the_county_advances_to_a_start_year) {
         WB_EXPECT(ya == yc); // (the objects are numbered afresh when the map loads)
     }
 }
+
+// Survivors (`keep` in the registry: church, inn, school, cinema) stand from the day they are
+// placed or built to 2050: no renewal, amenity, land pressure or plan road takes them.
+// advance_towns runs the towns' own monthly steps, the same as a game's.
+WB_TEST(survivors_stand_to_2050) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    struct Kept {
+        u32 id;
+        u16 type;
+        i32 x, y;
+    };
+    const auto survivors = [&]() {
+        std::vector<Kept> out;
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            if (content->objects[o.type].keep) out.push_back(Kept{w.map.objects.id_at(i), o.type, o.x_mm, o.y_mm});
+        }
+        return out;
+    };
+    // A cinema placed in 1905 near the biggest town's centre (it joins the town as one of its buildings).
+    const int cinema = content->find_object("cinema_1935_a");
+    u32 town = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(town).population) town = t;
+    const Town& big = w.towns.at(town);
+    w.companies[0].active = true;
+    w.companies[0].unlimited = true;
+    bool placed = false;
+    for (i32 r = 2; r <= 16 && !placed; ++r)
+        for (i32 dy = -r; dy <= r && !placed; ++dy)
+            for (i32 dx = -r; dx <= r && !placed; ++dx) {
+                if (max_of(abs_of(dx), abs_of(dy)) != r) continue;
+                const Command c = cmd::place_object(cinema, (2 * (big.cx + dx) + 3) * kHalfTileMm, (2 * (big.cy + dy) + 4) * kHalfTileMm, 0, 7);
+                if (w.plan(c).ok()) placed = w.execute(c).ok();
+            }
+    WB_EXPECT(placed);
+    advance_towns(w, 1950);
+    const std::vector<Kept> then = survivors();
+    std::size_t cinemas = 0;
+    for (const Kept& k : then) cinemas += k.type == cinema ? 1u : 0u;
+    advance_towns(w, 2050);
+    std::size_t standing = 0;
+    for (const Kept& k : then) {
+        const MapObject* o = w.map.objects.get(k.id);
+        const bool same = o != nullptr && o->type == k.type && o->x_mm == k.x && o->y_mm == k.y;
+        if (!same) std::printf("  lost: %s at %d,%d\n", content->objects[k.type].id.c_str(), k.x / kTileMm, k.y / kTileMm);
+        standing += same ? 1u : 0u;
+    }
+    std::printf("  survivors of 1950: %zu (%zu cinemas), standing in 2050: %zu\n", then.size(), cinemas, standing);
+    WB_EXPECT(cinemas >= 1);
+    WB_EXPECT(then.size() > 10);
+    WB_EXPECT_EQ(standing, then.size());
+}
+
+// Yards (Tile::yard, docs/core/api.md 17.5): the ground between a town's buildings, chosen from
+// the nearest building and its era; field hedges inside a block go when it is built; a map saved
+// and loaded again has the same yards.
+WB_TEST(towns_have_yards_not_fields) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    const Map& m = w.map;
+    const auto count = [&]() {
+        std::vector<u32> n(5, 0);
+        for (i32 y = 0; y < m.height(); ++y)
+            for (i32 x = 0; x < m.width(); ++x) ++n[m.tile(x, y).yard < 5 ? m.tile(x, y).yard : 0];
+        return n;
+    };
+    // The yards next to buildings of a kind: what kinds they are.
+    const auto beside = [&](const char* id) {
+        std::vector<u32> n(5, 0);
+        const int type = content->find_object(id);
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i) || m.objects.at(i).type != type) continue;
+            const MapObject& o = m.objects.at(i);
+            const ObjectType& ot = content->objects[o.type];
+            const i32 fw = (o.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+            const i32 fh = (o.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+            const i32 x0 = (o.x_mm - fw * kHalfTileMm) / kTileMm;
+            const i32 y0 = (o.y_mm - fh * kHalfTileMm) / kTileMm;
+            for (i32 y = y0 - 1; y <= y0 + fh; ++y)
+                for (i32 x = x0 - 1; x <= x0 + fw; ++x)
+                    if (m.has_tile(x, y) && (x < x0 || x >= x0 + fw || y < y0 || y >= y0 + fh)) ++n[m.tile(x, y).yard];
+        }
+        return n;
+    };
+    const std::vector<u32> y1905 = count();
+    std::printf("  1905: lawn %u, paving %u, parking %u, garden %u\n", y1905[1], y1905[2], y1905[3], y1905[4]);
+    WB_EXPECT(y1905[kYardGarden] > 500 && y1905[kYardLawn] > 100 && y1905[kYardPaving] > 20);
+    advance_towns(w, 1975);
+    const std::vector<u32> slab = beside("flats_1960_slab_a");
+    const std::vector<u32> point = beside("tower_1965_point_a");
+    std::printf("  1975 by the slabs and point blocks: lawn %u, parking %u, garden %u\n", slab[1] + point[1], slab[3] + point[3], slab[4] + point[4]);
+    // (the ring round a building also holds its neighbours' yards: the estate's own kinds must lead)
+    WB_EXPECT(slab[kYardLawn] + point[kYardLawn] > 0 && slab[kYardParking] + point[kYardParking] > 0);
+    WB_EXPECT((slab[kYardLawn] + point[kYardLawn] + slab[kYardParking] + point[kYardParking]) * 10 >=
+              (slab[1] + slab[2] + slab[3] + slab[4] + point[1] + point[2] + point[3] + point[4]) * 8);
+    // No field hedge on a yard round anything built since 1950.
+    u32 hedges = 0;
+    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
+        if (!w.towns.alive_at(ts)) continue;
+        for (const House& h : w.towns.at(ts).houses) {
+            if (h.built < 1950) continue;
+            const i32 hx = m.tile_x(h.tile);
+            const i32 hy = m.tile_y(h.tile);
+            for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+                if (!m.objects.alive_at(i)) continue;
+                const MapObject& o = m.objects.at(i);
+                const ObjectType& ot = content->objects[o.type];
+                if (ot.category != ObjCategory::Nature || (ot.flags & kObjEdge) == 0) continue;
+                const i32 ox = o.x_mm / kTileMm;
+                const i32 oy = o.y_mm / kTileMm;
+                if (abs_of(ox - hx) <= 3 && abs_of(oy - hy) <= 3 && m.tile(ox, oy).yard != kYardNone) ++hedges;
+            }
+            if (hedges > 0) break;
+        }
+        if (hedges > 0) break;
+    }
+    WB_EXPECT_EQ(hedges, 0);
+    // Saved and loaded again: the same yards.
+    std::string saved;
+    map_save_text(w, saved);
+    World again;
+    WB_EXPECT(map_load_text(again, content, saved, &err));
+    u32 differ = 0;
+    for (i32 y = 0; y < m.height(); ++y)
+        for (i32 x = 0; x < m.width(); ++x) differ += again.map.tile(x, y).yard != m.tile(x, y).yard ? 1u : 0u;
+    WB_EXPECT_EQ(differ, 0);
+    advance_towns(w, 2050);
+    const std::vector<u32> court = beside("block_2040_court_a");
+    std::printf("  2050 by the 2040 courts: lawn %u, paving %u, parking %u, garden %u\n", court[1], court[2], court[3], court[4]);
+    WB_EXPECT(court[kYardPaving] > 0 && court[kYardLawn] > 0);
+    WB_EXPECT((court[kYardPaving] + court[kYardLawn]) * 10 >= (court[1] + court[2] + court[3] + court[4]) * 8);
+}

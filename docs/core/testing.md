@@ -90,8 +90,8 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after the amenities and every train on its own art): no
-warnings at `/W4`; 82 of 82 tests pass; the golden replays give the same hashes as on Linux. Send
+Last checked 2026-11-14 (after the yards): no
+warnings at `/W4`; 84 of 84 tests pass; the golden replays give the same hashes as on Linux. Send
 `content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).
 
 ## The decades game

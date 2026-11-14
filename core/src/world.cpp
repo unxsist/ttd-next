@@ -1081,6 +1081,7 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     }
 
     std::vector<Command>* keep_log = log;
+    town_yards_all(tmp); // derived from the towns: not in the snapshot
     *this = std::move(tmp);
     log = keep_log;
     rebuild_derived();

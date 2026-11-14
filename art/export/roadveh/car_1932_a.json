@@ -168,11 +168,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 63.9,
-  "coverage": 0.516,
+  "px_per_m": 64.0,
+  "coverage": 0.517,
   "area_m2": 33.13,
   "borrowed_faces": 1268,
-  "seconds": 2.8,
+  "seconds": 2.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -187,8 +187,8 @@
   "mean": [
    0.278,
    0.084,
-   0.178,
-   0.512
+   0.18,
+   0.511
   ]
  },
  "width": 1.603,

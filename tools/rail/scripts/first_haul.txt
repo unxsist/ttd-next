@@ -1,7 +1,7 @@
-# Slice 1 with the world's own tools, by pointer and keys only: from the start screen to a train that runs.
+# Slice 1 with the world's own tools, by pointer and keys only: from the start screen to a train's first fares.
 # The interface's script language (game/Source/Waybill/Private/Ui/WbUiSubsystem.cpp, RunCommand) with the three
 # additions the tools brought: at <seconds of game time>, xmouse map:<x>,<y>, xdrag map:<a> map:<b> <frames>.
-# Recorded with the camera of game/Content/Data/shots/first_haul.txt:
+# Recorded with the camera of game/Content/Data/shots/first_haul.txt (their times belong together):
 #   tools/rail/first_haul.sh
 capture off
 mode real
@@ -65,19 +65,27 @@ wait 70
 xmouse @station:s0
 wait 20
 xclick
-at 55
+at 55.3
 xmouse @station:s1
 wait 20
 xclick
-wait 40
+# ---- back at the depot: Enter finishes the line, the train is bought and comes out (T, about 60.6 s) ----
+at 60.5
 xkey Enter
 wait 60
 xkey Escape
 wait 10
 xkey Escape
-# ---- it comes out of the depot, loads and goes; then faster, to see it cross the river and arrive ----
-at 70
+# ---- it calls at Madderbridge (T+22 to T+31); then three times as fast along the fields ----
+at 95.1
 xkey Equals
+# ---- at its own speed over the river (the bridge at T+121) ----
+at 171
+xkey Hyphen
+at 189.1
 xkey Equals
+# ---- and into Long Lingholt: it stops at T+167, and the first fares are paid ----
+at 209.5
+xkey Hyphen
 at 400
 quit

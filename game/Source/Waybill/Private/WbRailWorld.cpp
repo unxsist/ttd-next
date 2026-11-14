@@ -19,6 +19,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "WbLife.h"
 #include "WbMapData.h"
 #include "WbObjects.h"
 #include "WbRailSim.h"
@@ -460,6 +461,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		S.BuildMs, S.Metres, S.Lines, S.Junctions, S.Instances, S.Components, S.SplineComponents, Lineside.GetStats().Instances, Lineside.GetStats().Components, Lineside.GetStats().Signals);
 	if (BuiltMap)
 	{
+		if (AWbLife* Life = AWbLife::Get(this)) { Life->OnRailwayChanged(); }   // platforms a player built get their people
 		// What a change to the track cost this frame, by part (the terrain and the cover follow over the next frames).
 		const double T6 = FPlatformTime::Seconds();
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: track changed: %.1f ms (land %.2f, geometry %.2f, track %.2f with %d components written, lineside %.2f, site check %.2f, rest %.2f)"),

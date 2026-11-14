@@ -650,6 +650,7 @@ void AWbLife::ReadTrains()
 		T.Speed = FMath::Abs(P.SpeedMS);
 		for (const FWbVehiclePose& V : P.Vehicles)
 		{
+			if (!V.bVisible) { continue; }   // rail (building): still inside the depot
 			FTrainNow::FVehicle& Out = T.Vehicles.AddDefaulted_GetRef();
 			Out.Pos = V.Body.Pos;
 			Out.Fwd = V.Body.Forward;

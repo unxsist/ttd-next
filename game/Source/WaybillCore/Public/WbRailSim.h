@@ -133,6 +133,8 @@ public:
 	/** Applied by the simulation at the start of its next tick. */
 	void Submit(const wb::Command& C);
 	const char* ErrText(wb::Err E) const;
+	/** rail (the decades): the core's whole sentence for a refusal, with its numbers (wb::why_problem). */
+	static std::string WhyProblem(const wb::PlanProblem& Problem);
 	/** A command by its name (wb::cmd_name: "BuildTrack", "BuyTrain", ...). False when there is no such command. */
 	bool CommandByName(const std::string& Name, wb::CmdType& Out) const;
 

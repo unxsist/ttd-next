@@ -36,6 +36,18 @@ struct AWbBuild::FPlanData
 	bool bRemove = false;
 };
 
+// rail (the decades): the strip's curve readout (UWbUiSubsystem::SetToolCurve). A bend too tight for its curve also
+// hands over the radius it needs (NeededM, 0 when it fits: "curve 260 m, too tight (400 m needed)") once the interface
+// takes a third argument; until then the radius and speed alone. When it does, call it directly again.
+namespace WbBuildUi
+{
+	template <typename TUi> void SetToolCurve(TUi* Ui, int32 RadiusM, int32 SpeedKmh, int32 NeededM)
+	{
+		if constexpr (requires { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }) { Ui->SetToolCurve(RadiusM, SpeedKmh, NeededM); }
+		else { Ui->SetToolCurve(RadiusM, SpeedKmh); }
+	}
+}
+
 namespace
 {
 	const FLinearColor ColBuild(0.62f, 0.86f, 1.0f, 0.95f);
@@ -66,6 +78,11 @@ namespace
 
 	FString Sentence(const FWbRailSim& Sim, const wb::PlanProblem& P)
 	{
+		// rail (the decades): the core's own sentence with its numbers (wb::why_problem: "... at least 400 m radius ..."),
+		// where it has one; else its short reason with the numbers added here.
+		const std::string Why = FWbRailSim::WhyProblem(P);
+		if (!Why.empty() && Why != "This cannot be done.") { return UTF8_TO_TCHAR(Why.c_str()); }
+		if (P.code == wb::Err::BadArgument) { return TEXT("This cannot be built like this here."); }   // never the core's internal "bad argument"
 		FString Text = UTF8_TO_TCHAR(Sim.ErrText(P.code));
 		if (Text.Len() > 0) { Text[0] = FChar::ToUpper(Text[0]); }
 		switch (P.code)
@@ -212,7 +229,7 @@ void AWbBuild::ClearPlan()
 	State.Problems.Reset();
 	State.bRouteCutShort = false;
 	State.StandingRoomM = 0.0;
-	State.CurveM = State.CurveKmh = 0;
+	State.CurveM = State.CurveKmh = State.CurveNeededM = 0;
 	State.ReadoutCost = 0;
 	for (int64& V : State.Info) { V = 0; }
 }
@@ -399,7 +416,7 @@ void AWbBuild::ReadKeys()
 }
 
 // ---- A scripted pointer (-buildscript=<file>) -------------------------------------------------
-//   <seconds> tool track|remove|platform|depot|none
+//   <seconds> tool track|guideway|remove|platform|depot|signal|land|upgrade|none
 //   <seconds> drag <x0> <y0> <x1> <y1> <seconds it takes>     press at the first place (map metres), move, release
 //   <seconds> click <x> <y>
 //   <seconds> move <x> <y>                                      the pointer goes there, button up
@@ -443,7 +460,9 @@ void AWbBuild::RunScript(double Seconds)
 		const FScriptStep& Step = Script[ScriptNext];
 		if (Step.Kind == 1)
 		{
-			SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
+			State.bGuideway = Step.Arg == TEXT("guideway");   // rail (the decades): the track tool laying a guideway
+			if (State.bGuideway) { SetTool(EWbBuildTool::Track); bDirty = true; }
+			else SetTool(Step.Arg == TEXT("track") ? EWbBuildTool::Track : Step.Arg == TEXT("remove") ? EWbBuildTool::Remove
 				: Step.Arg == TEXT("platform") ? EWbBuildTool::Platform : Step.Arg == TEXT("depot") ? EWbBuildTool::Depot : Step.Arg == TEXT("signal") ? EWbBuildTool::Signal
 				: Step.Arg == TEXT("land") ? EWbBuildTool::Land : Step.Arg == TEXT("upgrade") ? EWbBuildTool::Upgrade : EWbBuildTool::None);
 		}
@@ -521,7 +540,7 @@ void AWbBuild::Tick(float DeltaTime)
 			bHavePointer = !bOver;
 			bDown = bUiLeft;
 			Ui->SetToolReadout(State.bHasPlan ? State.Items : 0, State.bHasPlan ? State.ReadoutCost : 0);
-			Ui->SetToolCurve(State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0);   // the strip's curve readout
+			WbBuildUi::SetToolCurve(Ui, State.bHasPlan ? State.CurveM : 0, State.bHasPlan ? State.CurveKmh : 0, State.bHasPlan ? State.CurveNeededM : 0);   // the strip's curve readout
 		}
 		else
 		{
@@ -668,12 +687,25 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Options.profile = State.bStayLevel ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
 			Options.rail = State.bGuideway ? wb::kRailMaglev : wb::kRailPlain;   // rail (the decades)
 			Options.elevated = State.bGuideway;   // the guideway on pylons, about 9 m up (docs/core/api.md 17.8)
-			if (State.bGuideway) { Options.curve_radius_m = 0; }   // the widest big curve that fits at each bend (8.1)
+			// rail (the decades): the widest big curve that fits at each bend (docs/core/api.md 8.1), for track as for the
+			// guideway: a bend with no room for one (100 m on track) keeps its 45 degree kinks. A high-speed line is
+			// relaid on the curves its track was laid with.
+			Options.curve_radius_m = 0;
 			wb::tool::Node From, Reached = Node;
 			From.hx = StartNode.X;
 			From.hy = StartNode.Y;
 			Data->bRemove = State.Tool == EWbBuildTool::Remove;
 			Data->Command = Data->bRemove ? Sim->DragRemove(Map, From, Node, Options) : Sim->DragTrack(Map, From, Node, Options, &Reached);
+			// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
+			// drag that builds without curves still builds. The guideway turns only on curves.
+			if (!Data->bRemove && !State.bGuideway && !Sim->Plan(Data->Command).ok())
+			{
+				wb::tool::DragOptions Kinks = Options;
+				Kinks.curve_radius_m = -1;
+				wb::tool::Node KinkReached = Node;
+				wb::Command KinkCommand = Sim->DragTrack(Map, From, Node, Kinks, &KinkReached);
+				if (Sim->Plan(KinkCommand).ok()) { Data->Command = MoveTemp(KinkCommand); Reached = KinkReached; }
+			}
 			State.bRouteCutShort = !Data->bRemove && (Reached.hx != Node.hx || Reached.hy != Node.hy);
 			bHave = true;
 		}
@@ -769,12 +801,19 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 				}
 				if (State.ReadoutCost == 0) { State.Items = 0; }   // nothing to price: the tool's own line, not the wires' sum
 			}
-			// rail (the decades): the tightest big curve the drag makes and the speed it allows (docs/core/api.md 8.1).
-			State.CurveM = State.CurveKmh = 0;
+			// rail (the decades): the tightest big curve the drag makes and the speed it allows (docs/core/api.md 8.1); a
+			// bend too tight for the curve it must make: the radius it needs (the core's n1) and the one it would get (n2).
+			State.CurveM = State.CurveKmh = State.CurveNeededM = 0;
+			for (const wb::PlanProblem& Problem : P.problems)
+			{
+				if (Problem.code != wb::Err::CurveTooTight || State.CurveNeededM > 0) { continue; }
+				State.CurveNeededM = Problem.n1;
+				State.CurveM = FMath::Max(Problem.n2, 0);
+			}
 			for (const wb::TrackCurve& C : P.curves)
 			{
 				const int32 M = FMath::RoundToInt32(C.radius_mm / 1000.0);
-				if (M <= 0 || (State.CurveM > 0 && M >= State.CurveM)) { continue; }
+				if (M <= 0 || State.CurveNeededM > 0 || (State.CurveM > 0 && M >= State.CurveM)) { continue; }
 				State.CurveM = M;
 				State.CurveKmh = FMath::RoundToInt32(wb::curve_speed_limit_mm_s(C.radius_mm) * 0.0036);
 			}
@@ -929,13 +968,39 @@ void AWbBuild::BuildGhost()
 		{
 			std::vector<wb::present::Vec2> Pts;
 			if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
+			// The arc's height from the plan's pieces under it: the tile's own, else the nearest piece's within a tile; where
+			// neither is, between the heights before and after along the arc (never the ground: a guideway's arc fell to it
+			// and back between its pieces).
 			TArray<FVector> Arc;
+			TArray<bool> Known;
 			for (const wb::present::Vec2& Q : Pts)
 			{
 				const FIntPoint T(FMath::FloorToInt32(Q.x / 8.0), FMath::FloorToInt32(Q.y / 8.0));
 				ArcTiles.Add(T);
-				const double* Z = TileZ.Find(T);
-				Arc.Add(FVector(Q.x, Q.y, Z ? *Z : GroundAt(Q.x, Q.y)));
+				const double* Own = TileZ.Find(T);
+				double Z = Own ? *Own : 0.0;
+				bool bFound = Own != nullptr;
+				double Best = 1e18;
+				for (int32 OY = -1; !Own && OY <= 1; ++OY)
+				{
+					for (int32 OX = -1; OX <= 1; ++OX)
+					{
+						const double* Near = TileZ.Find(T + FIntPoint(OX, OY));
+						const double D = FMath::Square(Q.x - (T.X + OX) * 8.0 - 4.0) + FMath::Square(Q.y - (T.Y + OY) * 8.0 - 4.0);
+						if (Near && D < Best) { Best = D; Z = *Near; bFound = true; }
+					}
+				}
+				Arc.Add(FVector(Q.x, Q.y, Z));
+				Known.Add(bFound);
+			}
+			for (int32 i = 0; i < Arc.Num(); ++i)
+			{
+				if (Known[i]) { continue; }
+				int32 Lo = i - 1, Hi = i + 1;
+				while (Lo >= 0 && !Known[Lo]) { --Lo; }
+				while (Hi < Arc.Num() && !Known[Hi]) { ++Hi; }
+				Arc[i].Z = Lo >= 0 && Hi < Arc.Num() ? FMath::Lerp(Arc[Lo].Z, Arc[Hi].Z, double(i - Lo) / double(Hi - Lo))
+					: Lo >= 0 ? Arc[Lo].Z : Hi < Arc.Num() ? Arc[Hi].Z : GroundAt(Arc[i].X, Arc[i].Y);
 			}
 			const FVector Up(0, 0, 1);
 			const double Half = FMath::Max(0.7175, RailW * 1.6);

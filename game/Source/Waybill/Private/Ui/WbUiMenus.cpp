@@ -535,7 +535,7 @@ void UWbUiSubsystem::Travel(const FString& Options, const FString& What)
 
 bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 {
-	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512");
+	const bool bCounty = A.A == TEXT("county"), bDecades = A.A == TEXT("marlvale_512"), bHollow = A.A == TEXT("hollowbrook");
 	// The tier the game is played at (A.B its id): its money goes on the company's line, and the map names it.
 	const FWbVmTier* Tier = Ui->Tiers.FindByPredicate([&](const FWbVmTier& T) { return T.Id == A.B; });
 	const bool bSandbox = A.B == TEXT("sandbox");
@@ -543,7 +543,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 	const int32 Year = A.List.IsValidIndex(2) ? FMath::Clamp(A.List[2], 1850, 2050) : 1905;
 	const int32 PaceTicks = A.List.IsValidIndex(3) ? A.List[3] : 0;
 	const FString MapsDir = Wb::DataDir() / TEXT("content") / TEXT("maps");
-	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : TEXT("marlvale.wbmap")), Name = TEXT("Marlvale");
+	FString Source = MapsDir / (bDecades ? TEXT("marlvale_512.wbmap") : bHollow ? TEXT("hollowbrook.wbmap") : TEXT("marlvale.wbmap")), Name = bHollow ? TEXT("Hollowbrook") : TEXT("Marlvale");
 	int32 Seed = 5;
 	if (bCounty)
 	{
@@ -560,7 +560,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 		const int32 At = Text.Find(TEXT("\ncalendar "));
 		if (At >= 0) { MapYear = FCString::Atoi(*Text.Mid(At + 10, 6)); }
 	}
-	if (Year != MapYear)
+	if (Year != MapYear && !bHollow)      // Hollowbrook is kept as it was made: spring 1905
 	{
 		const FString Counties = FPaths::ConvertRelativePathToFull(UiDir() / TEXT("counties"));
 		const FString Made = Counties / FString::Printf(TEXT("county_%d_%d_%d.wbmap"), Seed, bDecades ? 512 : 256, Year);
@@ -640,7 +640,7 @@ bool UWbUiSubsystem::StartNewGame(const FWbUiAction& A, FString& OutProblem)
 
 void UWbUiSubsystem::AskPreview(int32 Seed)
 {
-	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : 1;      // -1: the 4 km Marlvale, the decades county
+	const int32 Slot = Seed == 0 ? 0 : Seed == -1 ? 2 : Seed == -2 ? 3 : 1;      // -1: the 4 km Marlvale, the decades county; -2: Hollowbrook
 	if (!WS || (Slot != 1 && WS->Preview[Slot].IsValid())) { return; }
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job = MakeShared<FWbUiPreviewJob, ESPMode::ThreadSafe>();
 	Job->Slot = Slot; Job->Seed = Seed;
@@ -653,6 +653,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 		// The county a seed makes (cached: the same seed is the same county), or Marlvale as it ships.
 		if (Job->Slot == 0) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale.wbmap"); Job->UsedSeed = 0; }
 		else if (Job->Slot == 2) { Job->MapFile = Content / TEXT("maps") / TEXT("marlvale_512.wbmap"); Job->UsedSeed = 5; }
+		else if (Job->Slot == 3) { Job->MapFile = Content / TEXT("maps") / TEXT("hollowbrook.wbmap"); Job->UsedSeed = 0; }
 		else
 		{
 			IFileManager::Get().MakeDirectory(*Counties, true);
@@ -696,9 +697,10 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 				Job->Tiers.Add(T);
 			}
 		}
-		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile.
+		// The 4 km county is drawn a pixel a tile and halved (averaged) for its card; the 2 km ones at two pixels a tile,
+		// Hollowbrook (half a kilometre) at four.
 		const bool bBig = Map.width() > 300;
-		const int32 K = bBig ? 1 : 2;
+		const int32 K = bBig ? 1 : Map.width() <= 96 ? 4 : 2;
 		Job->W = Map.width() * K; Job->H = Map.height() * K;
 		WbUiMapPixels(Map, K, Job->Px, true);
 		// The buildings, as on the mini-map: a light speck each.
@@ -762,7 +764,7 @@ void UWbUiSubsystem::AskPreview(int32 Seed)
 void UWbUiSubsystem::PollPreview()
 {
 	if (!WS) { return; }
-	for (int32 Slot = 0; Slot < 3; ++Slot)
+	for (int32 Slot = 0; Slot < 4; ++Slot)
 	{
 		TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe>& Job = WS->Job[Slot];
 		if (!Job.IsValid() || !Job->bDone || Job->W == -1) { continue; }

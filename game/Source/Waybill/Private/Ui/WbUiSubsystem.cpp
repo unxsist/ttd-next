@@ -929,7 +929,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("waitfor"))
 	{
 		// waitfor preview: until the county of the new game screen is made (at most a minute)
-		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[0].IsValid() || !Ui->NgPreview[1].IsValid() || !Ui->NgPreview[2].IsValid() || !Ui->NgPreview[3].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }   // every card's picture
 		// waitfor ingame: until a game is running (after a new game, a load, or a county made in its year; at most 8000 frames)
 		if (Arg == TEXT("ingame") && (Ui->bStartScreen || Ui->bLoading || !Ui->Model.bFromSimulation) && ++WaitForFrames < 8000) { --ScriptAt; ScriptWait = 1; return true; }
 		// waitfor year N: until the calendar reaches that year (at most 40000 frames)

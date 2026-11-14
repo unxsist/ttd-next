@@ -308,8 +308,14 @@ void FWbUi::DrawToolProblems()
 		bool bSaid = false;
 		for (const FTag& Tg : Tags) { if (Tg.Text == Pr.Text && FVector2f::Distance(Tg.Foot, Foot) < 280.0f) { bSaid = true; break; } }
 		if (bSaid) { continue; }
-		// A long sentence is cut to the tag's width; the strip carries the first one whole.
+		// A long reason is cut at its first full stop when that sentence fits (it says what is in the way), else to the
+		// tag's width; the strip carries the first one whole.
 		FString Text = Pr.Text;
+		if (D.TextW(Text, Fn) > MaxW)
+		{
+			const int32 Stop = Text.Find(TEXT(". "));
+			if (Stop > 0 && D.TextW(Text.Left(Stop + 1), Fn) <= MaxW) { Text = Text.Left(Stop + 1); }
+		}
 		if (D.TextW(Text, Fn) > MaxW)
 		{
 			int32 Lo = 8, Hi = Text.Len();

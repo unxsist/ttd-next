@@ -780,6 +780,18 @@ def lamp(at, r=0.075, facing=-1, slot="emit_head", housing=NB, name="lamp", dept
     return o
 
 
+def lamp_on(p, normal, r=0.07, slot="emit_head", rim="nosnow_steel", name="lamp", depth=0.025):
+    """A round lamp set into a curved surface at p: a polished rim and a domed lens, its axis along the surface normal."""
+    prof_rim = [(r - 0.004, -0.02), (r + 0.016, -0.02), (r + 0.016, depth * 0.4), (r + 0.010, depth), (r - 0.004, depth), (r - 0.004, -0.02)]
+    prof_lens = [(0, -0.01), (r, -0.01), (r, depth * 0.8), (r * 0.7, depth * 1.3), (0, depth * 1.5)]
+    o = [rs.revolve(prof_rim, "Z", (0, 0, 0), 24, rim, name + "_rim", "lamps"), rs.revolve(prof_lens, "Z", (0, 0, 0), 24, slot, name + "_lens", "lamps")]
+    M = Matrix.Translation(Vector(tuple(p))) @ Vector((0, 0, 1)).rotation_difference(Vector(tuple(normal)).normalized()).to_matrix().to_4x4()
+    for q in o:
+        q.data.transform(M)
+        q.data.update()
+    return o
+
+
 def wiper(pivot, length, angle_deg, normal, slot=RB, name="wiper"):
     """A parked wiper on a pane: arm and blade from the pivot, in the plane whose normal is given."""
     p = np.asarray(pivot, np.float64)

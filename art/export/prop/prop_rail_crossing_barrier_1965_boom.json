@@ -1,0 +1,60 @@
+{
+ "id": "prop_rail_crossing_barrier_1965_boom",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.75,
+   -0.085,
+   -0.1
+  ],
+  "max": [
+   5.999,
+   0.08,
+   0.1228
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 736,
+ "materials": [
+  "m_paint_iron_road",
+  "emit_red"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5542228,
+ "problems": [],
+ "notes": "",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "prop_rail_crossing_barrier_1965_boom_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 119.0,
+  "coverage": 0.623,
+  "area_m2": 2.88,
+  "borrowed_faces": 0,
+  "seconds": 8.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.103,
+   0.246,
+   0.0,
+   1.0
+  ]
+ },
+ "age": 0.5
+}

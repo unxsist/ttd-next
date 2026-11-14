@@ -1,0 +1,94 @@
+{
+ "id": "road_main_curve",
+ "category": "road",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.0,
+   -0.1
+  ],
+  "max": [
+   4.0,
+   4.0,
+   0.08
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 13440,
+ "materials": [
+  "m_paving_hardstrip",
+  "m_tarmac_road",
+  "m_tarmac_paint"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 19197132,
+ "problems": [],
+ "notes": "Road module, surface main, curve: origin at the tile's middle on the formation; turn in 90 degree steps.",
+ "wmask": {
+  "file": "road_main_curve_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 117.6,
+  "coverage": 0.9,
+  "area_m2": 68.27,
+  "borrowed_faces": 0,
+  "seconds": 18.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.039,
+   0.003,
+   0.0,
+   0.937
+  ]
+ },
+ "surface": "main",
+ "kind": "curve",
+ "era_from": 1950,
+ "era_to": 2050,
+ "connects": [
+  "S",
+  "E"
+ ],
+ "section": {
+  "carriageway": 7.3,
+  "lines": [
+   0.05,
+   3.35,
+   3.45,
+   3.65
+  ]
+ },
+ "lanes": [
+  -1.85,
+  1.85
+ ],
+ "keep": "left",
+ "stop_lines": [],
+ "furniture": [],
+ "trees": [],
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.5,
+ "texture_sets": [
+  "road_asphalt",
+  "road_kerb_concrete",
+  "road_paint"
+ ]
+}

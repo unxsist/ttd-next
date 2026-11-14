@@ -1,0 +1,102 @@
+{
+ "id": "station_1935_deco_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.5029,
+   -7.983,
+   -0.2025
+  ],
+  "max": [
+   11.5017,
+   8.2026,
+   14.002
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "door_road": [
+   0.0,
+   7.4,
+   0.0
+  ],
+  "clock": [
+   0.0,
+   -3.3,
+   10.9
+  ],
+  "door": [
+   0.0,
+   -3.9,
+   1.4
+  ],
+  "chimney_a": [
+   -8.5,
+   3.0,
+   6.0
+  ]
+ },
+ "tris": 18238,
+ "materials": [
+  "m_brick",
+  "m_ashlar_trim",
+  "m_paving",
+  "glass_window",
+  "m_iron_paint",
+  "m_stone_concrete",
+  "m_plaster",
+  "m_gravel",
+  "m_paint_timber",
+  "m_steel",
+  "emit_lamp",
+  "m_timber_boards",
+  "foliage_weeds"
+ ],
+ "vertex_color": true,
+ "textures": 21,
+ "bytes": 39288676,
+ "problems": [
+  "footprint: 23.00 x 16.19 m does not fit 3 x 2 tiles with 0.5 m margin (23.0 x 15.0 m)"
+ ],
+ "notes": "Deco booking hall, 3 x 2 tiles (24 x 16 x 14 m): a glazed drum under a thin flat slab, a white render fin with a clock, brick wings with long steel windows and white bands, a cantilevered flat canopy over the platform side. Split level like station_building_a: the platform side's floor and apron at z = 1.40, the apron's coping reaching y = -7.98 to meet the back of a platform module in the track tile; the road side at z = 0. Origin at the footprint's centre on the terrain. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text anywhere: the clock has marks and hands, no numerals; boards and posters are colour blocks.",
+ "wmask": {
+  "file": "station_1935_deco_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 15.5,
+  "coverage": 0.569,
+  "area_m2": 2493.28,
+  "borrowed_faces": 4208,
+  "seconds": 15.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.256,
+   0.048,
+   0.21,
+   0.284
+  ]
+ },
+ "era": 1935,
+ "age": 0.45,
+ "floor_z": 1.4,
+ "platform_side": {
+  "apron_edge_y": -7.98,
+  "apron_top_z": 1.4
+ }
+}

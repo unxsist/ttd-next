@@ -203,8 +203,6 @@ def casing():
             return CRM
         if any(abs(sm - v) < 0.0045 for v in SEAMS) and r >= 1:
             return RB
-        if kd == "nose" and LAMP_S[0] < sm < LAMP_S[1] and r == I_BAND[0] - 1:
-            return "emit_lamp" if LAMP_S[0] + 0.03 < sm < LAMP_S[1] - 0.03 else NB
         if kd == "transition" and 0.22 < (sm - S_T0) / (S_T1 - S_T0) < 0.80 and I_CW[0] + 1 <= r < len(WALL) + len(UPPER_B) + 6:
             return "glass_window"
         if kd == "cab":
@@ -363,8 +361,19 @@ def casing_fittings():
     for sx in (-1, 1):
         sm = sum(LAMP_S) / 2
         f = (S_N0 - sm) / (S_N0 - S_TIP)
-        x, z = nose_xz(f, [(ROWS_A[I_BAND[0] - 1] + ROWS_A[I_BAND[0]]) / 2])
-        p = (sx * float(x[0]), Y(sm) - 0.02, float(z[0]))
+        sr = (ROWS_A[I_BAND[0] - 1] + ROWS_A[I_BAND[0]]) / 2
+        x, z = nose_xz(f, [sr])
+        p = np.array((sx * float(x[0]), Y(sm), float(z[0])))
+        # the surface's normal there, from its neighbours along the nose and round the section
+        df = 0.004
+        xa, za = nose_xz(f + df, [sr])
+        xb, zb = nose_xz(f, [sr + 0.004])
+        t1 = np.array((sx * float(xa[0]), Y(S_N0 - (f + df) * (S_N0 - S_TIP)), float(za[0]))) - p
+        t2 = np.array((sx * float(xb[0]), Y(sm), float(zb[0]))) - p
+        n = np.cross(t1, t2) * (1 if sx > 0 else -1)
+        if n[0] * sx < 0:
+            n = -n
+        o += E.lamp_on(tuple(p), tuple(n), 0.075, "emit_lamp", "nosnow_steel", "head_lamp")
         anchors[f"light_head_{'l' if sx < 0 else 'r'}"] = p
     return o, anchors
 

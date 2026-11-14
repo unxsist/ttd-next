@@ -1,0 +1,76 @@
+{
+ "id": "track_catenary_mast_1965_a",
+ "category": "track",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4504,
+   -0.35,
+   -0.175
+  ],
+  "max": [
+   3.45,
+   0.35,
+   7.3
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "contact": [
+   0.0,
+   0.0,
+   5.55
+  ],
+  "messenger": [
+   0.0,
+   0.0,
+   6.75
+  ]
+ },
+ "tris": 920,
+ "materials": [
+  "m_stone_concrete_road",
+  "m_galv_road",
+  "glass_road",
+  "m_paint_iron_road"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 16647196,
+ "problems": [
+  "origin: bounding box centre is at (1.50, 0.00), expected the footprint centre at (0, 0)"
+ ],
+ "notes": "Catenary mast of 1965: an H-section steel column 3.1 m to the +X side of the track centre, cantilever to the wires over x = 0. Origin on the ground at the track's centre line where the mast stands; one about every 48 to 64 m (six to eight tiles), wires between (track_catenary_wire_8m).",
+ "wmask": {
+  "file": "track_catenary_mast_1965_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 35.8,
+  "coverage": 0.299,
+  "area_m2": 15.26,
+  "borrowed_faces": 0,
+  "seconds": 20.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.336,
+   0.192,
+   0.187,
+   0.626
+  ]
+ },
+ "era_from": 1955,
+ "era_to": 1995,
+ "age": 0.5
+}

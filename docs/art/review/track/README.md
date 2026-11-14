@@ -117,3 +117,50 @@ Not yet as alive as the 1905 line.**
   the sidecars).
 - Not seen in motion or in the engine. Not rendered: the bare beam (the station artist has it in its station renders),
   the 8 m beam at close range, a joint seen from below.
+
+# The decades: roads, street furniture, rail upgrades (2026-11-14)
+
+The kits and their numbers are in the contract (`docs/art/asset-contract.md`, "Roads" and "Rail upgrades"). Every
+frame is of the exported files, laid out on the flora review ground with the weathering preview on, neutral look.
+
+![Electrified double track with a level crossing, 1965](rail_era_1_far.jpg)
+
+| Image | What |
+|---|---|
+| `rail_era_1_far` | the game camera: a 1965 double track on concrete sleepers under catenary (portal, masts, wires), a tarmac road crossing it with concrete decks and barriers |
+| `rail_era_2_portal_near`, `rail_era_3_crossing_near`, `rail_era_4_concrete_macro` | the portal and drop arms; the crossing deck and barrier; the concrete sleepers, clips and flat-bottom rail |
+| `rail_era_5_slab_near`, `rail_era_6_slab_macro` | slab track with the tubular masts, the 2000 colour light and the noise wall |
+| `street_1_all_mid` ... `street_5_today_near` | the street furniture of each era along its street (these streets are the road kit's first export, before the kerb and moss fixes below) |
+
+## Verdict
+
+**Roads: from the game camera the cobbled and tarmac streets read as real town streets.** Setts with sett gutters,
+granite kerbs and flag footways; patched grey asphalt with gullies, centre lines, double yellows, give-way lines and
+a zebra; the dual carriageway with its barrier. The fixes after the first look: the test layout was a solid block of
+road (now streets with plots between); the lane was a wide grey road (now the library's rutted cart track, warmer);
+moss grew over the asphalt (carriageway slots now weather as matte); weeds were black spikes; and every straight's
+kerbs bulged at mid-tile (two half-arms were blended as a junction; collinear arms are now one line).
+
+**Not good enough yet**
+
+- **No review frames of the newest road styles** (`tarred`, `cycle`, `shared`, the roundabout, boulevard and
+  precinct): they are exported, but the build PC was handed over to the engine's recordings before their frames were
+  rendered. Not seen, so not vouched for.
+- Kerbs on curves and junction fillets are slightly ragged up close (the snapped grid on a bend); fine from the game
+  camera.
+- Potholes read as dark smudges, not holes; asphalt patches are soft-edged.
+- The street's 8 m (footways included) meets a 6 m crossing deck: the footways stop at the track.
+- Not built: tram rails and wires, bus lanes, speed humps, tactile paving, transition modules, junctions of the dual
+  carriageway and boulevard, zebra zigzags, flyovers and underpasses.
+
+**Rail upgrades: good.** The concrete-sleeper track and the slab track read right at macro range; the portal, masts
+and wires read as overhead line; the crossing with its barriers reads as a crossing. The galvanised steel first
+rendered near black, and the crossing deck's tarmac skin fought its concrete: both fixed and seen again. The
+`track_catenary_wire_8m` is a constant height: real catenary sags between masts, which this kit does not show.
+
+**Street furniture: good in form.** Gas lamp, swan-neck lamp, concrete sodium column, LED column, power pole, three
+bus stops, traffic light, beacon, bollard. `prop_road_lamp_2040` is coded but not yet exported or seen.
+
+**The 2045 guideway** (`guideway2045.py`, for the Swift class) is coded to the bible and the Swift's skirt (beam 2.8 x
+1.8 m, rounded belly, slot on top; oval tapering pylons every 32 m whose heads cup the beam below the skirt) and waits
+for the build PC: not exported, not seen.

@@ -295,8 +295,9 @@ void close_month(World& w) {
         t.month = MoneyPair();
     }
     i64 upkeep[kMaxCompanies] = {};
-    for (u32 ti = 0; ti < w.map.tile_count(); ++ti) {
-        const Tile& t = w.map.tile_at(ti);
+    const Map& m = w.map; // read only: a writing access would copy every chunk a snapshot shares
+    for (u32 ti = 0; ti < m.tile_count(); ++ti) {
+        const Tile& t = m.tile_at(ti);
         if (t.owner >= kMaxCompanies) continue;
         i64 year = 0;
         const int pieces = piece_count_of(t.track);

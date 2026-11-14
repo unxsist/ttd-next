@@ -1,0 +1,77 @@
+{
+ "id": "wheel_steam_1905_f",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.069,
+   -0.4,
+   -0.4
+  ],
+  "max": [
+   0.069,
+   0.4,
+   0.4
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1528,
+ "materials": [
+  "nosnow_rubber",
+  "m_wheel_paint",
+  "nosnow_steel",
+  "nosnow_black"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 157716,
+ "problems": [],
+ "notes": "wheel of lorry_1905_steam_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_steam_1905_f_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 132.9,
+  "coverage": 0.483,
+  "area_m2": 1.79,
+  "borrowed_faces": 0,
+  "seconds": 12.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.476,
+   0.085,
+   0.386,
+   0.446
+  ]
+ },
+ "part_of": "lorry_1905_steam_a",
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "age": 0.6
+}

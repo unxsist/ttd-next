@@ -1,0 +1,64 @@
+{
+ "id": "prop_road_bus_stop_1960",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.65,
+   -0.625,
+   -0.3
+  ],
+  "max": [
+   2.1,
+   0.925,
+   2.62
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 700,
+ "materials": [
+  "m_stone_concrete_road",
+  "m_paint_iron_road",
+  "glass_road",
+  "m_timber_road"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 16573460,
+ "problems": [],
+ "notes": "Bus shelter of the 1960s: concrete base and roof slab, steel frame, glass back and ends, a timber bench; its flag post on the kerb side.",
+ "wmask": {
+  "file": "prop_road_bus_stop_1960_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 63.7,
+  "coverage": 0.726,
+  "area_m2": 46.97,
+  "borrowed_faces": 0,
+  "seconds": 1.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.127,
+   0.09,
+   0.171,
+   0.366
+  ]
+ },
+ "era_from": 1955,
+ "era_to": 1995,
+ "height": 2.62,
+ "age": 0.5
+}

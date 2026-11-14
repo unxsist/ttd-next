@@ -838,3 +838,21 @@ bool bless_golden_replay() {
 }
 
 } // namespace wbt
+
+// A month in which nothing on the land changes copies no chunk of the map (docs/core/api.md 12.1):
+// the simulation's monthly and per-tick reads go through a const map. (Found by the engine's probe:
+// the monthly upkeep once copied all 256 chunks of the 4 km county.)
+WB_TEST(a_month_without_land_changes_copies_no_chunk) {
+    World w;
+    if (!load_hollowbrook(w, nullptr)) return;
+    w.cal.frozen = true; // the towns do not plan months while the calendar stands
+    for (int i = 0; i < 3000; ++i) w.step(); // trains under way
+    const Map snapshot = w.map;               // what a published snapshot holds
+    const u64 copies = w.map.chunk_copies();
+    const u32 land = w.land_revision;
+    for (u32 i = 0; i < 6000; ++i) w.step(); // two month closings (3,000 ticks a month), trains running
+    WB_EXPECT_EQ(w.land_revision, land);
+    WB_EXPECT_EQ(w.map.chunk_copies(), copies);
+    for (i32 cy = 0; cy < w.map.chunks_y(); ++cy)
+        for (i32 cx = 0; cx < w.map.chunks_x(); ++cx) WB_EXPECT(w.map.chunk_unchanged(snapshot, cx, cy));
+}

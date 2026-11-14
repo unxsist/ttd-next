@@ -137,6 +137,42 @@ void Sim::publish_locked() {
             v.town = d.town;
             fresh->industries.push_back(std::move(v));
         }
+        for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
+            if (!world_.towns.alive_at(i)) continue;
+            const Town& t = world_.towns.at(i);
+            const u32 town = world_.towns.id_at(i);
+            for (const House& h : t.houses) {
+                BuildingView v;
+                v.object = h.object;
+                v.town = town;
+                v.built = h.built;
+                v.era = static_cast<i16>(world_.content != nullptr ? world_.content->era_at(h.built) : -1);
+                fresh->buildings.push_back(v);
+            }
+            for (const Site& s : t.sites) {
+                SiteView v;
+                v.town = town;
+                v.id = s.id;
+                v.type = s.type;
+                v.rot = s.rot;
+                v.x0 = s.x0;
+                v.y0 = s.y0;
+                v.x1 = s.x1;
+                v.y1 = s.y1;
+                v.x_mm = (s.x0 + s.x1 + 1) * kHalfTileMm;
+                v.y_mm = (s.y0 + s.y1 + 1) * kHalfTileMm;
+                for (i32 y = s.y0; y <= s.y1 + 1; ++y)
+                    for (i32 x = s.x0; x <= s.x1 + 1; ++x) v.level = max_of(v.level, world_.map.corner(x, y));
+                v.stage = s.stage;
+                v.stage_from = s.stage_from;
+                v.stage_to = s.stage_to;
+                v.started = s.started;
+                v.finishes = site_finishes(world_, s);
+                v.old = s.old;
+                v.era = static_cast<i16>(world_.era());
+                fresh->sites.push_back(std::move(v));
+            }
+        }
         for (u32 i = 0; i < world_.depots.slot_count(); ++i) {
             if (!world_.depots.alive_at(i)) continue;
             const Depot& d = world_.depots.at(i);

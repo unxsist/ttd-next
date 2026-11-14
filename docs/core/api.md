@@ -1308,6 +1308,15 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   country roads ten years behind, once a year.
 - **Houses** carry the year they were built (`House::built`); a map's own buildings get a keyed
   year their type was built in, before the map's year.
+- **For the engine** (`MapSnapshot`, renewed with `land_revision`): `buildings` (`BuildingView`:
+  the map object, its town, the year it went up and that year's era, for its weathering and
+  details) and `sites` (`SiteView`: town and id, what goes up (`type`, `kSiteNoType` when the land
+  is cleared and left), rotation, footprint tiles, the new building's centre `x_mm`/`y_mm` and
+  floor `level` (the highest corner), the stage with `stage_from`/`stage_to`, the whole site's
+  `started`/`finishes`, the buildings it replaces (`old`, standing until the demolition), and the
+  era now for the kit's look). Progress through a stage is `(Snapshot::tick - stage_from) /
+  (stage_to - stage_from)`: the frame rises storey by storey to the new type's height over
+  `kSiteFrame`, the crane works through it; `finishes` is the tick the building will stand.
 - `wb_headless towns <map> [--to year] [--pace ticks] [--every years]` runs a county without the
   player and prints its towns decade by decade (people, trend, buildings by class and by era, sites,
   road surfaces, tick time).

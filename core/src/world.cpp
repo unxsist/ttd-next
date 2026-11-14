@@ -459,6 +459,7 @@ void save_town(Writer& ww, const Town& t) {
         ww.put_u8(s.stage);
         ww.put_u32(s.stage_from);
         ww.put_u32(s.stage_to);
+        ww.put_u32(s.started);
         ww.put_u32(static_cast<u32>(s.old.size()));
         for (const u32 o : s.old) ww.put_u32(o);
         ww.put_u16(s.people);
@@ -521,7 +522,7 @@ void load_town(Reader& rr, Town& t) {
             a.kind = rr.get_u8();
         }
     }
-    t.sites.resize(rr.get_count(31));
+    t.sites.resize(rr.get_count(35));
     for (Site& s : t.sites) {
         s.id = rr.get_u32();
         s.type = rr.get_u16();
@@ -533,6 +534,7 @@ void load_town(Reader& rr, Town& t) {
         s.stage = rr.get_u8();
         s.stage_from = rr.get_u32();
         s.stage_to = rr.get_u32();
+        s.started = rr.get_u32();
         s.old.resize(rr.get_count(4));
         for (u32& o : s.old) o = rr.get_u32();
         s.people = rr.get_u16();

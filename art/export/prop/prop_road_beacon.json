@@ -1,0 +1,68 @@
+{
+ "id": "prop_road_beacon",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.1576,
+   -0.1576,
+   -0.1
+  ],
+  "max": [
+   0.1576,
+   0.1576,
+   2.66
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light": [
+   0.0,
+   0.0,
+   2.5
+  ]
+ },
+ "tris": 768,
+ "materials": [
+  "m_paint_iron_road",
+  "emit_beacon"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5522548,
+ "problems": [],
+ "notes": "The flashing amber globe of a zebra crossing on a black-and-white post (emit_beacon flashes about once a second).",
+ "wmask": {
+  "file": "prop_road_beacon_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 182.6,
+  "coverage": 0.634,
+  "area_m2": 1.24,
+  "borrowed_faces": 0,
+  "seconds": 0.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.306,
+   0.549,
+   0.466,
+   0.676
+  ]
+ },
+ "era_from": 1934,
+ "era_to": 2050,
+ "height": 2.66,
+ "age": 0.5
+}

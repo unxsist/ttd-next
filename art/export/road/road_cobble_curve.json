@@ -1,0 +1,96 @@
+{
+ "id": "road_cobble_curve",
+ "category": "road",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.0,
+   -0.1
+  ],
+  "max": [
+   4.0,
+   4.0,
+   0.1811
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 13493,
+ "materials": [
+  "m_paving_footway",
+  "m_paving_kerb",
+  "m_road_setts",
+  "foliage_weeds"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 18598516,
+ "problems": [],
+ "notes": "Road module, surface cobble, curve: origin at the tile's middle on the formation; turn in 90 degree steps.",
+ "wmask": {
+  "file": "road_cobble_curve_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 111.5,
+  "coverage": 0.852,
+  "area_m2": 71.83,
+  "borrowed_faces": 53,
+  "seconds": 4.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.072,
+   0.011,
+   0.0,
+   0.901
+  ]
+ },
+ "surface": "cobble",
+ "kind": "curve",
+ "era_from": 1880,
+ "era_to": 1939,
+ "connects": [
+  "S",
+  "E"
+ ],
+ "section": {
+  "carriageway": 4.5,
+  "lines": [
+   2.25,
+   2.55,
+   2.57,
+   2.62,
+   2.8
+  ]
+ },
+ "lanes": [
+  -1.2,
+  1.2
+ ],
+ "keep": "left",
+ "stop_lines": [],
+ "furniture": [],
+ "trees": [],
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.5,
+ "texture_sets": [
+  "road_flags",
+  "road_kerb_granite",
+  "road_setts"
+ ]
+}

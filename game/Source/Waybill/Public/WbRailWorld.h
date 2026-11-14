@@ -97,6 +97,8 @@ public:
 	 * the steam and smoke as if the time had passed. For hard cuts in the film.
 	 */
 	void WarpToLap(double LapSeconds);
+	/** The same for a moment of game time: seconds since the map was loaded (never back). For a railway laid after the game began. */
+	void WarpToClock(double GameSeconds);
 
 	virtual void Tick(float DeltaTime) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -146,6 +148,7 @@ private:
 
 	// look: when the express starts from its platform, in simulation ticks (read off a second copy of the simulation run ahead)
 	void ScanLaps(const FString& MapName);
+	void RunForwardTo(int64 TargetTick);
 	TArray<int64> LapStarts;
 
 	// running averages for the report

@@ -1,0 +1,14 @@
+# Bringing up the maglev and the film's 1905 railway (look engineer). Not a film.
+#   tools/look/stills.sh <label> --no-build --list future_test -map=marlvale -guideway=C:/ttd/tmp/test_guideway.txt -wbfilmrail -wbnoui
+shot mag_station   dur=1 mt=-6  look=952,716 dist=420 bearing=45 pitch=36 fov=15 blur=1.5
+shot mag_track     dur=1 mt=30  track=m.0 lead=-30 lift=0 dist=330 bearing=20 pitch=22 fov=15 blur=1.5
+shot mag_low       dur=1 mt=24  cam=1180,640,5g track=m.1 lift=1.5 fov=34 blur=0.6
+shot mag_valley    dur=1 mt=38  look=1500,930 dist=900 bearing=45 pitch=30 fov=15 blur=2
+shot rail_060      dur=1 clock=60  track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_120      dur=1 clock=120 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_180      dur=1 clock=180 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_240      dur=1 clock=240 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_300      dur=1 clock=300 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_360      dur=1 clock=360 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_420      dur=1 clock=420 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5
+shot rail_480      dur=1 clock=480 track=1 dist=300 bearing=45 pitch=36 fov=15 blur=1.5

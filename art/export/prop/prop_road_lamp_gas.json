@@ -1,0 +1,69 @@
+{
+ "id": "prop_road_lamp_gas",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.332,
+   -0.17,
+   -0.08
+  ],
+  "max": [
+   0.332,
+   0.17,
+   3.66
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light": [
+   0.0,
+   0.0,
+   2.99
+  ]
+ },
+ "tris": 820,
+ "materials": [
+  "m_paint_iron_road",
+  "glass_road",
+  "emit_lamp_gas"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5532616,
+ "problems": [],
+ "notes": "Cast-iron gas lamp: fluted column, ladder bar, four-pane lantern.",
+ "wmask": {
+  "file": "prop_road_lamp_gas_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 103.4,
+  "coverage": 0.51,
+  "area_m2": 3.12,
+  "borrowed_faces": 0,
+  "seconds": 0.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.379,
+   0.311,
+   0.407,
+   0.691
+  ]
+ },
+ "era_from": 1850,
+ "era_to": 1935,
+ "height": 3.66,
+ "age": 0.5
+}

@@ -1,0 +1,86 @@
+{
+ "id": "prop_rail_signal_colour_1965",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.4,
+   -0.37,
+   -0.15
+  ],
+  "max": [
+   0.4,
+   0.45,
+   5.435
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light_0": [
+   0.0,
+   -0.25,
+   5.11
+  ],
+  "light_1": [
+   0.0,
+   -0.25,
+   4.87
+  ],
+  "light_2": [
+   0.0,
+   -0.25,
+   4.63
+  ],
+  "light_3": [
+   0.0,
+   -0.25,
+   4.39
+  ]
+ },
+ "tris": 1592,
+ "materials": [
+  "m_stone_concrete_road",
+  "m_paint_iron_road",
+  "m_galv_road",
+  "emit_amber",
+  "emit_green",
+  "emit_red"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 16703860,
+ "problems": [],
+ "notes": "Four-aspect colour light signal (top to bottom: yellow, green, red, yellow; anchors light_0..3), facing -Y toward the approaching train, on a post with a ladder and platform. Stands 3.2 m left of its track's centre line, as the semaphore.",
+ "wmask": {
+  "file": "prop_rail_signal_colour_1965_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 52.4,
+  "coverage": 0.477,
+  "area_m2": 11.4,
+  "borrowed_faces": 0,
+  "seconds": 11.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.405,
+   0.237,
+   0.356,
+   0.613
+  ]
+ },
+ "era_from": 1955,
+ "era_to": 2050,
+ "age": 0.5
+}

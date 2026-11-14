@@ -1,0 +1,72 @@
+{
+ "id": "prop_road_lamp_1960",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.15,
+   -2.425,
+   -0.3
+  ],
+  "max": [
+   0.15,
+   0.1498,
+   8.02
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "light": [
+   0.0,
+   -1.95,
+   7.84
+  ]
+ },
+ "tris": 624,
+ "materials": [
+  "m_stone_concrete_road",
+  "m_paint_iron_road",
+  "glass_road",
+  "emit_lamp_sodium"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11158104,
+ "problems": [
+  "origin: bounding box centre is at (0.00, -1.14), expected the footprint centre at (0, 0)"
+ ],
+ "notes": "Precast concrete lamp column with a concrete bracket and a long sodium lantern over the road at -Y.",
+ "wmask": {
+  "file": "prop_road_lamp_1960_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 29.6,
+  "coverage": 0.114,
+  "area_m2": 8.52,
+  "borrowed_faces": 0,
+  "seconds": 0.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.167,
+   0.142,
+   0.168,
+   0.737
+  ]
+ },
+ "era_from": 1955,
+ "era_to": 1995,
+ "height": 8.05,
+ "age": 0.5
+}

@@ -1,0 +1,62 @@
+{
+ "id": "prop_rail_crossing_deck_concrete",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -3.0,
+   -0.12
+  ],
+  "max": [
+   4.0,
+   3.0,
+   0.446
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 1088,
+ "materials": [
+  "m_stone_concrete_road",
+  "m_tarmac_road",
+  "m_galv_road"
+ ],
+ "vertex_color": true,
+ "textures": 9,
+ "bytes": 17714580,
+ "problems": [],
+ "notes": "Level crossing deck for tarmac roads: lies over plain panels (they stay under it), road along X from -4 to 4, 6 m wide; concrete panels with tarmac tops between and outside the rails, flangeways 7 cm, asphalt ramps to the road at x = +-4.",
+ "wmask": {
+  "file": "prop_rail_crossing_deck_concrete_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 72.4,
+  "coverage": 0.787,
+  "area_m2": 157.42,
+  "borrowed_faces": 0,
+  "seconds": 15.4,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.36,
+   0.167,
+   0.027,
+   0.497
+  ]
+ },
+ "era_from": 1950,
+ "era_to": 2050,
+ "age": 0.5
+}

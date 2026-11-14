@@ -1,0 +1,116 @@
+{
+ "id": "road_tarmac_end",
+ "category": "road",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.0,
+   -0.1
+  ],
+  "max": [
+   4.0,
+   4.0,
+   0.1798
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 13489,
+ "materials": [
+  "m_paving_footway_slabs",
+  "m_paving_kerb_concrete",
+  "m_tarmac_road",
+  "m_iron_road_gully",
+  "m_tarmac_paint_yellow",
+  "m_tarmac_paint",
+  "foliage_weeds"
+ ],
+ "vertex_color": true,
+ "textures": 18,
+ "bytes": 35252140,
+ "problems": [],
+ "notes": "Road module, surface tarmac, end: origin at the tile's middle on the formation; turn in 90 degree steps.",
+ "wmask": {
+  "file": "road_tarmac_end_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 111.5,
+  "coverage": 0.857,
+  "area_m2": 72.32,
+  "borrowed_faces": 49,
+  "seconds": 6.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.077,
+   0.013,
+   0.0,
+   0.895
+  ]
+ },
+ "surface": "tarmac",
+ "kind": "end",
+ "era_from": 1950,
+ "era_to": 2050,
+ "connects": [
+  "S"
+ ],
+ "section": {
+  "carriageway": 6.0,
+  "lines": [
+   0.05,
+   2.6,
+   2.7,
+   2.75,
+   2.85,
+   3.0,
+   3.02,
+   3.05,
+   3.15
+  ]
+ },
+ "lanes": [
+  -1.5,
+  1.5
+ ],
+ "keep": "left",
+ "stop_lines": [],
+ "furniture": [
+  [
+   3.45,
+   -2.0,
+   -90.0
+  ],
+  [
+   -3.45,
+   -2.0,
+   90.0
+  ]
+ ],
+ "trees": [],
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.5,
+ "texture_sets": [
+  "road_asphalt",
+  "road_grate",
+  "road_kerb_concrete",
+  "road_paint",
+  "road_paint_yellow",
+  "road_slabs"
+ ]
+}

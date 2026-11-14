@@ -72,7 +72,18 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	int32 Year = 0;
 	for (int32 i = 0; i + 4 < New.Len(); ++i) { if (New[i] == TEXT('_') && FChar::IsDigit(New[i + 1]) && FChar::IsDigit(New[i + 4])) { Year = FCString::Atoi(*New.Mid(i + 1, 4)); break; } }
 	const TCHAR* Look = Year >= 1950 ? TEXT("1960") : TEXT("1900");
-	const auto Kit = [Look](const TCHAR* What) { return FName(*FString::Printf(TEXT("prop_site_%s_%s_a"), What, Look)); };
+	const auto Kit = [Look](const TCHAR* What)
+	{
+		// The kit's names: prop_site_<what>_<look>_a, and the scaffold's top lift prop_site_scaffold_<look>_top_a.
+		if (FCString::Strcmp(What, TEXT("scaffold_top")) == 0) { return FName(*FString::Printf(TEXT("prop_site_scaffold_%s_top_a"), Look)); }
+		return FName(*FString::Printf(TEXT("prop_site_%s_%s_a"), What, Look));
+	};
+	// A kit piece's size where its art exists (the frame's storey, the scaffold's bay), else the stand-in's.
+	const auto ArtSize = [](FName Id, const FVector& Else)
+	{
+		const FWbAssetInfo* Info = FWbAssets::Get().Find(Id);
+		return Info && Info->BoundsM.IsValid ? Info->BoundsM.GetSize() : Else;
+	};
 	// A piece: its kit id, where its origin goes in the plot's frame, its turn about Z (degrees, the asset's sense),
 	// and the size of the box that stands in for it until the art exists.
 	const auto Put = [&](FName Id, const FVector& At, double TurnDeg, const FVector& BoxSize, const FVector& Scale = FVector::OneVector)
@@ -118,13 +129,14 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	const auto Scaffold = [&](double Height)
 	{
 		const double SX = HalfX - 0.8, SY = HalfY - 0.8;
-		const int32 Lifts = FMath::Max(1, FMath::CeilToInt32(Height / 2.0));
+		const FVector Bay = ArtSize(Kit(TEXT("scaffold")), FVector(2.0, 1.2, 2.0));
+		const int32 Lifts = FMath::Max(1, FMath::CeilToInt32(Height / FMath::Max(Bay.Z, 1.0)));
 		struct FFace { FVector A, B; double Turn; };
 		const FFace Faces[4] = { { FVector(-SX, -SY, 0), FVector(SX, -SY, 0), 0.0 }, { FVector(SX, SY, 0), FVector(-SX, SY, 0), 180.0 },
 			{ FVector(SX, -SY, 0), FVector(SX, SY, 0), 90.0 }, { FVector(-SX, SY, 0), FVector(-SX, -SY, 0), -90.0 } };
 		for (const FFace& F : Faces)
 		{
-			const int32 Bays = FMath::Max(1, FMath::RoundToInt32(FVector::Dist(F.A, F.B) / 2.0));
+			const int32 Bays = FMath::Max(1, FMath::RoundToInt32(FVector::Dist(F.A, F.B) / FMath::Max(Bay.X, 1.0)));
 			for (int32 b = 0; b < Bays; ++b)
 			{
 				const FVector At = FMath::Lerp(F.A, F.B, (b + 0.5) / Bays);
@@ -132,8 +144,8 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 				{
 					const bool bTop = L == Lifts - 1;
 					// The stand-in is the bay's boards and its outer standard: a slab and a post, not a solid box.
-					Put(Kit(bTop ? TEXT("scaffold_top") : TEXT("scaffold")), At + FVector(0, 0, L * 2.0), F.Turn, FVector(2.0, 1.2, 0.08));
-					if (FWbAssets::Get().Find(Kit(TEXT("scaffold"))) == nullptr) { Put(Kit(TEXT("scaffold")), At + FVector(0, 0, L * 2.0), F.Turn, FVector(0.06, 0.06, 2.0)); }
+					Put(Kit(bTop ? TEXT("scaffold_top") : TEXT("scaffold")), At + FVector(0, 0, L * Bay.Z), F.Turn, FVector(2.0, 1.2, 0.08));
+					if (FWbAssets::Get().Find(Kit(TEXT("scaffold"))) == nullptr) { Put(Kit(TEXT("scaffold")), At + FVector(0, 0, L * Bay.Z), F.Turn, FVector(0.06, 0.06, 2.0)); }
 				}
 			}
 		}
@@ -148,6 +160,8 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 		// The heap, carted away over the stage.
 		const double Left = FMath::Lerp(1.0, 0.25, InStage);
 		Put(FName(TEXT("prop_site_rubble_a")), FVector::ZeroVector, 0.0, FVector(HalfX * 1.4, HalfY * 1.4, 2.0 * Left), FVector(HalfX / 3.0, HalfY / 3.0, Left));
+		// The machine at the heap, inside the gate, facing it.
+		Put(Kit(TEXT("machine")), FVector(0.0, -HalfY + 3.0, 0.0), 180.0, FVector(3.0, 8.0, 3.5));
 		break;
 	}
 	case Cleared:
@@ -164,8 +178,9 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 	// The frame rising storey by storey (stages 4 and 5), then the new building in scaffolding.
 	if (Stage == Rising || Stage == Rising + 1)
 	{
+		const double FloorH = ArtSize(Kit(TEXT("frame")), FVector(4.0, 4.0, Storey)).Z;
 		const double Up = Site.Height * FMath::Clamp((T - Rising) / 2.0, 0.0, 1.0);
-		const int32 Storeys = FMath::Max(1, FMath::CeilToInt32(Up / Storey));
+		const int32 Storeys = FMath::Max(1, FMath::CeilToInt32(Up / FloorH));
 		const int32 BX = FMath::Max(1, FMath::RoundToInt32((HalfX * 2.0 - 2.0) / 4.0)), BY = FMath::Max(1, FMath::RoundToInt32((HalfY * 2.0 - 2.0) / 4.0));
 		for (int32 S = 0; S < Storeys; ++S)
 		{
@@ -173,9 +188,9 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 			{
 				for (int32 Y = 0; Y < BY; ++Y)
 				{
-					const FVector At(((X + 0.5) / BX - 0.5) * (HalfX * 2.0 - 2.0), ((Y + 0.5) / BY - 0.5) * (HalfY * 2.0 - 2.0), S * Storey);
+					const FVector At(((X + 0.5) / BX - 0.5) * (HalfX * 2.0 - 2.0), ((Y + 0.5) / BY - 0.5) * (HalfY * 2.0 - 2.0), S * FloorH);
 					Put(Kit(TEXT("frame")), At, 0.0, FVector(4.0, 4.0, 0.25));
-					if (FWbAssets::Get().Find(Kit(TEXT("frame"))) == nullptr) { Put(Kit(TEXT("frame")), At + FVector(-1.9, -1.9, 0.25), 0.0, FVector(0.3, 0.3, Storey - 0.25)); }
+					if (FWbAssets::Get().Find(Kit(TEXT("frame"))) == nullptr) { Put(Kit(TEXT("frame")), At + FVector(-1.9, -1.9, 0.25), 0.0, FVector(0.3, 0.3, FloorH - 0.25)); }
 				}
 			}
 		}
@@ -190,7 +205,13 @@ void FWbRenewal::Lay(const FSite& Site, double T, double Ground, TArray<FPiece>&
 		const FVector Corner(-HalfX + 2.0, -HalfY + 2.0, 0.0);
 		const FName Crane = Kit(TEXT("crane"));
 		Put(Crane, Corner, 0.0, FVector(1.6, 1.6, Mast));
-		if (FWbAssets::Get().Find(Crane) == nullptr)
+		if (const FWbAssetInfo* CraneInfo = FWbAssets::Get().Find(Crane))
+		{
+			// The jib (a rotor about Z in the kit) slews to and fro over the plot.
+			const double Slew = 40.0 * FMath::Sin(T * 0.9) + 30.0 * T;
+			for (const FWbAssetPart& Part : CraneInfo->Parts) { if (Part.Kind == TEXT("rotor")) { Put(Part.Mesh, Corner + Part.At, Slew, FVector(1.0, 1.0, 1.0)); } }
+		}
+		else
 		{
 			const double Slew = 40.0 * FMath::Sin(T * 0.9) + 30.0 * T;
 			const double Jib = bTower ? 30.0 : 12.0;

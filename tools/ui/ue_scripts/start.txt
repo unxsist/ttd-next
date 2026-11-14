@@ -5,8 +5,9 @@ mode real
 startscreen on
 wait 300
 jshot s0_start_screen
+# the main menu takes every key: the camera behind it is the menu's
 xkey F
-expect key passed
+expect key used
 xkey N
 expect key used
 wait 60

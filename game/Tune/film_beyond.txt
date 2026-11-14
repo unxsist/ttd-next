@@ -28,3 +28,7 @@ cloud.cover.spring = -0.30
 cloud.shadow.strength = 0.30
 wx.vehicle_age = 0.5
 wx.vehicle_soot = 0.5
+# The plume wind blows across the film's cameras (toward the south-east), so works smoke leans and trails in
+# frame; blowing away from the lens (the default, toward east-north-east) it foreshortened into a ball on each stack.
+steam.wind.x = 0.85
+steam.wind.y = -0.85

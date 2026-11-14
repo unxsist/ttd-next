@@ -365,3 +365,65 @@ WB_TEST(the_county_advances_to_a_start_year) {
         WB_EXPECT(ya == yc); // (the objects are numbered afresh when the map loads)
     }
 }
+
+// Survivors (`keep` in the registry: church, inn, school, cinema) stand from the day they are
+// placed or built to 2050: no renewal, amenity, land pressure or plan road takes them.
+// advance_towns runs the towns' own monthly steps, the same as a game's.
+WB_TEST(survivors_stand_to_2050) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    struct Kept {
+        u32 id;
+        u16 type;
+        i32 x, y;
+    };
+    const auto survivors = [&]() {
+        std::vector<Kept> out;
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            if (content->objects[o.type].keep) out.push_back(Kept{w.map.objects.id_at(i), o.type, o.x_mm, o.y_mm});
+        }
+        return out;
+    };
+    // A cinema placed in 1905 near the biggest town's centre (it joins the town as one of its buildings).
+    const int cinema = content->find_object("cinema_1935_a");
+    u32 town = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(town).population) town = t;
+    const Town& big = w.towns.at(town);
+    w.companies[0].active = true;
+    w.companies[0].unlimited = true;
+    bool placed = false;
+    for (i32 r = 2; r <= 16 && !placed; ++r)
+        for (i32 dy = -r; dy <= r && !placed; ++dy)
+            for (i32 dx = -r; dx <= r && !placed; ++dx) {
+                if (max_of(abs_of(dx), abs_of(dy)) != r) continue;
+                const Command c = cmd::place_object(cinema, (2 * (big.cx + dx) + 3) * kHalfTileMm, (2 * (big.cy + dy) + 4) * kHalfTileMm, 0, 7);
+                if (w.plan(c).ok()) placed = w.execute(c).ok();
+            }
+    WB_EXPECT(placed);
+    advance_towns(w, 1950);
+    const std::vector<Kept> then = survivors();
+    std::size_t cinemas = 0;
+    for (const Kept& k : then) cinemas += k.type == cinema ? 1u : 0u;
+    advance_towns(w, 2050);
+    std::size_t standing = 0;
+    for (const Kept& k : then) {
+        const MapObject* o = w.map.objects.get(k.id);
+        const bool same = o != nullptr && o->type == k.type && o->x_mm == k.x && o->y_mm == k.y;
+        if (!same) std::printf("  lost: %s at %d,%d\n", content->objects[k.type].id.c_str(), k.x / kTileMm, k.y / kTileMm);
+        standing += same ? 1u : 0u;
+    }
+    std::printf("  survivors of 1950: %zu (%zu cinemas), standing in 2050: %zu\n", then.size(), cinemas, standing);
+    WB_EXPECT(cinemas >= 1);
+    WB_EXPECT(then.size() > 10);
+    WB_EXPECT_EQ(standing, then.size());
+}

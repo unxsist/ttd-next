@@ -735,3 +735,92 @@ road transport as a business is M3). Many are on screen at once, seen from the g
   1965: a small car, a family saloon, an estate, a van, an articulated lorry, a double-deck bus.
   1995 to 2050: a hatchback, an SUV, an electric van, an articulated lorry, a modern single-deck bus, a
   low-floor tram, an autonomous pod.
+
+## Roads (track artist, 2026-11-14: the era road kit)
+
+Streets and lanes of every era as modules on the 8 m tile grid, like track: the engine picks one module per road tile
+from which of its four edges have road beyond them, turns it, and lays it on the tile's formation. Built by
+`art/blender/track/roads.py`.
+
+### Surfaces (one family each)
+
+| Surface | Era | Cross-section, kerb to kerb across the 8 m tile (centre line at x = 0) |
+|---|---|---|
+| `lane` | 1850 on (country), towns until about 1914 | compacted earth 3.6 m wide (two wheel ruts at x = +-0.8 and a grassy crown), then worn grass verges to the tile edge |
+| `cobble` | 1890s to 1930s (towns) | granite setts 4.5 m, a sett gutter 0.30 m each side, granite kerbs 0.25 m, flagstone footways 1.20 m to the tile edge |
+| `tarmac` | 1930s on (towns) | asphalt 6.0 m with a dashed centre line, concrete kerbs 0.15 m with gully grates, concrete-slab footways 0.85 m |
+| `main` | 1950s on (through roads) | asphalt 7.3 m, dashed centre line, solid edge lines 0.30 m in, 0.35 m hard strips of concrete to the tile edge, no footway |
+| `dual` | 1960s on | two tiles across (16 m): two 7.3 m carriageways with edge lines and a 1.4 m central reserve with a steel safety barrier. Straight only in this kit |
+
+Heights above the terrain (z = 0 is the formation): carriageway edge +0.02, crown +0.06 (`lane`: +0.03, `main`:
++0.08), footway and kerb top +0.14. Every module ends in a 10 cm skirt down to z = -0.10 along all four tile edges,
+so a module never floats over uneven ground beside it.
+
+### Modules and ids
+
+`road_<surface>_<kind>`, for example `road_cobble_t`. Edges in the Blender frame: **S = -Y, N = +Y, E = +X, W = -X**
+(the map's south, north, east, west when the module is not turned).
+
+| Kind | Connects | Notes |
+|---|---|---|
+| `straight` | S, N | |
+| `curve` | S, E | the centre line is a quarter circle of 4 m radius about the tile's south-east corner (+4, -4) |
+| `t` | W, E, S | the through road runs W to E; the side road comes in from S and has the give-way line (`tarmac`, `main`) |
+| `x` | all four | the W-E road has priority in the markings |
+| `end` | S | the street ends in a rounded head at the tile's middle; the N half is footway (`lane`: grass) |
+
+Extras: `road_tarmac_straight_zebra` (a zebra crossing across the middle, with its zigzags), `road_dual_straight`
+(origin at the middle of the 16 x 8 m pair, both tiles turned together), and `road_<surface>_<kind>` with the
+same cross-section at every connected edge, so **any two modules of one surface meet without a step or seam**.
+Where two surfaces meet (a tarmac street joining a lane) the engine lays the newer one's `end` on the older tile,
+or simply butts the two; there is no transition module yet.
+
+**Turning.** The engine rotates a module about Z by a multiple of 90 degrees (anticlockwise seen from above:
++90 turns S, N into E, W). The connection masks of the five kinds turned four ways cover every road tile except
+a dead end turned, which `end` covers.
+
+**Slopes.** Every module has a vertex at least every 0.10 m across its whole area (it is a fine grid, kerbs and
+gutters snapped onto its rows), so the engine lays it on a sloping formation by adding the formation's plane to
+each vertex's z (in the vertex shader or once at placement). Do not scale it.
+
+### Sidecar
+
+On top of the usual fields: `surface`, `kind`, `era_from` and `era_to` (years; the engine's eras file decides),
+`connects` (list of "S", "N", "E", "W" as modelled), `section` (the cross-section numbers above: `carriageway`,
+`gutter`, `kerb`, `footway`, heights), `lanes` (the lane centres for traffic on a straight, x in metres; traffic
+**keeps left**), `stop_lines` (for `t` and `x`: where a waiting vehicle stops, `[x, y, heading_deg]`), and
+`furniture` (spots on the footway or verge where street furniture may stand: `[x, y, rot_deg]`, rot 0 facing -Y;
+lamps go on every other tile's spots).
+
+### Street furniture (category `prop`, origin on the ground, front to -Y facing the road)
+
+| Id | What |
+|---|---|
+| `prop_road_lamp_gas` | cast-iron gas lamp post with a four-sided lantern, about 3.6 m (1850 to 1930s) |
+| `prop_road_lamp_1930` | steel post with a swan neck and an open bowl, tungsten lamp, about 6 m (1920s to 1950s) |
+| `prop_road_lamp_1960` | precast concrete column with a bracket and a long sodium lantern, about 8 m (1950s to 1990s) |
+| `prop_road_lamp_led` | slim steel column with a flat LED head, 8 m (2000 on) |
+| `prop_road_pole_power` | wooden pole with insulators on a cross arm for low-voltage lines (1920s to 1970s; anchors `wire_*` as the telegraph pole) |
+| `prop_road_bus_stop_<era>` | 1930, 1960, 2000: a flag post; a concrete and steel shelter; a glass shelter |
+| `prop_road_traffic_light` | a three-aspect signal head on a post (1960 on), lamps on `emit_red`, `emit_amber`, `emit_green` |
+| `prop_road_beacon` | the flashing amber globe on a black-and-white post at a zebra (`emit_beacon`) |
+| `prop_road_bollard` | a cast bollard (1930 on) |
+
+Lamps carry the anchor `light` (the lamp, for the engine's light) and an `emit_lamp` slot, dark by day.
+
+### Slots and weathering
+
+`m_road_setts`, `m_road_earth`, `m_road_tarmac`, `m_road_paint` (markings), `m_paving_kerb`, `m_paving_footway`
+all weather as **paving** (worn, algae in the joints, no streaks); verges `m_road_verge` as matte. The modules carry
+their own wear in the vertex colour and the mesh: patched tarmac, potholes, oil down the lane centres, worn
+markings, weeds in the gutters, grass in the lane's crown. Masks are baked as for every category
+(`wmask_ground_z` 0). Budget: 40,000 triangles a module, two 2048 texture sets shared by the whole kit (named in
+`texture_sets`).
+
+### For the Unreal importer (category `road`, new)
+
+Import `C:\ttd\export\road\*.glb` like track parts: static meshes with their sidecars, vertex colour `COLOR_0`
+multiplying the base colour, the weathering mask as for track. The ground's own road splat (`WbGround`, the
+lanes drawn into the land's texture) stays underneath as the verge and dirt around a module; the module replaces
+it where it stands. Era to surface (`lane`, `cobble`, `tarmac`, `main`) is the eras file's business, not the mesh's.
+Tram rails in the street and their wire are not in this kit yet.

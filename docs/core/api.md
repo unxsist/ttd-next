@@ -1399,8 +1399,10 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
     within 25 tiles (`kTallNearTiles`, 200 m); never closer. Where the plan's station quarter
     holds a plot for the tall classes and only a repeat would fit, a class 3 block goes there.
     Measured on Madderbridge in 2050 (decades game): `office_1995_a` (the glass office with the
-    barrel-vaulted plant room) 3 (it was 20, with 167 pairs within 400 m); 15 pairs of one tall model within
-    400 m among 33 tall buildings on the 4 km county, none within 200 m. Variants of an era and a
+    barrel-vaulted plant room) 3 (it was 20, with 167 pairs within 400 m); 14 pairs of one tall model within
+    400 m among 35 tall buildings on the 4 km county, none within 200 m. From 2030 each tall class
+    has two models at least: H4 `block_2040_court_a` and `office_2040_a` (centre), H5
+    `tower_2035_mid_a` and `tower_2040_terrace_a`, H6 the two 2045 towers. Variants of an era and a
     footprint take turns (`flats_1960_slab_a` and `_b`, `tower_1965_point_a` and `_b`,
     `tower_2005_a` and `_b`); where a rule refuses, the town builds another type or a lower class.
   - Test `late_eras_renew_the_town` checks that in 1975 and 2050 no estate block or tower touches

@@ -90,7 +90,7 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after tall models apart and the maglev's quarter): no
+Last checked 2026-11-14 (after office_2040_a and tower_2040_terrace_a): no
 warnings at `/W4`; 90 of 90 tests pass; the golden replays give the same hashes as on Linux. Send
 `content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).
 

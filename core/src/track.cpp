@@ -1,5 +1,7 @@
 #include "wb/track.h"
 
+#include <algorithm>
+
 namespace wb {
 
 bool piece_present(const Map& map, PieceRef r) {
@@ -109,8 +111,10 @@ i32 run_length(const Map& map, PieceRef first, i32 cap) {
         pieces_from_edge(map, x, y, e, level, own);
         RefList beyond;
         pieces_from_edge(map, x + kEdgeDx[e], y + kEdgeDy[e], opposite_edge(e), level, beyond);
-        // The run continues only through a plain node: one piece on each side, straight on.
+        // The run continues only through a plain node: one piece on each side, straight on; and
+        // it ends where a big curve begins (its own smooth line).
         if (own.n != 1 || beyond.n != 1 || ref_heading(beyond.v[0]) != ref_heading(cur)) return len;
+        if (curve_at(map, beyond.v[0]) >= 0 && curve_at(map, beyond.v[0]) != curve_at(map, cur)) return len;
         cur = beyond.v[0];
     }
 }
@@ -124,11 +128,16 @@ i32 kink_spacing(const Map& map, PieceRef arriving, PieceRef departing) {
 void finish_path_steps(const Map& map, std::vector<PathStep>& steps, std::size_t from, std::size_t first_len) {
     const std::size_t n = steps.size();
     if (from >= n) return;
+    const bool any_curves = !map.curve_index.empty();
     for (std::size_t i = from; i < n; ++i) {
         steps[i].kink = 0;
+        steps[i].radius_m = 0;
+        const i32 ci = any_curves ? curve_at(map, steps[i].ref) : -1;
+        if (ci >= 0) steps[i].radius_m = static_cast<u16>(min_of<i32>(65535, map.curves[static_cast<std::size_t>(ci)].radius_mm / 1000));
         if (i == 0) continue;
         const PieceRef a = steps[i - 1].ref;
         const PieceRef b = steps[i].ref;
+        if (any_curves && (ci >= 0 || curve_at(map, a) >= 0)) continue; // a big curve's own line: no kinks in or at it
         if (ref_heading(a) != ref_heading(b)) steps[i].kink = static_cast<u16>(kink_spacing(map, a, b));
     }
     // A fillet reaches at most kKinkTangentCapMm from its node: three pieces.
@@ -153,6 +162,12 @@ void finish_path_steps(const Map& map, std::vector<PathStep>& steps, std::size_t
         }
     }
     for (std::size_t j = s0; j < n; ++j) {
+        i32 pos = 0;
+        const i32 ci = any_curves ? curve_at(map, steps[j].ref, &pos) : -1;
+        if (ci >= 0) { // on a big curve: its share of the curve's length
+            steps[j].len = static_cast<u16>(curve_piece_len(map.curve_info[static_cast<std::size_t>(ci)], static_cast<std::size_t>(pos)));
+            continue;
+        }
         const i64 cut = (static_cast<i64>(overlap[j - s0]) * kArcShortenPpm + 500000) / 1000000;
         steps[j].len = static_cast<u16>(ref_base_len(steps[j].ref) - static_cast<i32>(cut));
     }
@@ -294,6 +309,148 @@ u32 Reservations::holder(PieceRef ref) const {
         if (v != 0 && track_impl::slot_piece(v) == ref_piece(ref)) return track_impl::slot_train(v);
     }
     return kNoId;
+}
+
+} // namespace wb
+
+// ---- Big curves --------------------------------------------------------------
+
+namespace wb {
+
+namespace curve_impl {
+constexpr i64 kUx[8] = {0, 707107, 1000000, 707107, 0, -707107, -1000000, -707107}; // unit vectors, ppm
+constexpr i64 kUy[8] = {1000000, 707107, 0, -707107, -1000000, -707107, 0, 707107};
+constexpr i64 kPpm = 1000000;
+// Node to node along a heading, mm: the pieces' base lengths.
+constexpr i64 step_mm(int h) { return (h & 1) != 0 ? kDiagonalMm : kStraightMm; }
+// The same exactly, in millionths of a millimetre (a diagonal is 4 m times the root of 2).
+constexpr i64 step_nmm(int h) { return (h & 1) != 0 ? 5656854249LL : 8000000000LL; }
+// Can a piece leave node (hx, hy) with heading h? Straight north-south pieces leave the middle of a
+// south or north edge, east-west ones of an east or west edge; diagonals any node.
+constexpr bool leaves(i32 hx, int h) { return (h & 1) != 0 || ((h == 0 || h == 4) ? (hx & 1) != 0 : (hx & 1) == 0); }
+} // namespace curve_impl
+
+bool piece_between_nodes(const Map& map, Layer layer, i32 hx0, i32 hy0, i32 hx1, i32 hy1, PieceRef& out) {
+    const i32 sx = hx0 + hx1;
+    const i32 sy = hy0 + hy1;
+    if (sx < 0 || sy < 0) return false;
+    const i32 tx = sx / 4;
+    const i32 ty = sy / 4;
+    if (!map.has_tile(tx, ty)) return false;
+    const auto edge_at = [&](i32 hx, i32 hy, Edge& e) {
+        const i32 rx = hx - 2 * tx;
+        const i32 ry = hy - 2 * ty;
+        for (int k = 0; k < 4; ++k)
+            if (kEdgeHx[k] == rx && kEdgeHy[k] == ry) {
+                e = static_cast<Edge>(k);
+                return true;
+            }
+        return false;
+    };
+    Edge a = kEdgeS;
+    Edge b = kEdgeS;
+    if (!edge_at(hx0, hy0, a) || !edge_at(hx1, hy1, b) || a == b) return false;
+    for (int p = 0; p < kPieceCount; ++p) {
+        if (kPieceEndA[p] == a && kPieceEndB[p] == b) out = make_ref(map.tile_index(tx, ty), layer, static_cast<Piece>(p), 0);
+        else if (kPieceEndB[p] == a && kPieceEndA[p] == b) out = make_ref(map.tile_index(tx, ty), layer, static_cast<Piece>(p), 1);
+        else continue;
+        return true;
+    }
+    return false;
+}
+
+bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {
+    using namespace curve_impl;
+    out = CurveInfo();
+    if ((c.turn != 1 && c.turn != -1) || c.heading > 7 || c.radius_mm < 1000 || c.radius_mm > kCurveMaxRadiusMm) return false;
+    if (c.layer != kLayerSurface && c.layer != kLayerGuide) return false;
+    const int hin = c.heading;
+    const int hout = (hin + c.turn) & 7;
+    const i64 r = c.radius_mm;
+    const i64 t = r * kTan22Ppm / kPpm;
+    const i64 px = static_cast<i64>(c.hx) * kHalfTileMm;
+    const i64 py = static_cast<i64>(c.hy) * kHalfTileMm;
+    const i64 t1x = px - t * kUx[hin] / kPpm;
+    const i64 t1y = py - t * kUy[hin] / kPpm;
+    const i64 t2x = px + t * kUx[hout] / kPpm;
+    const i64 t2y = py + t * kUy[hout] / kPpm;
+    const int side = (hin + (c.turn > 0 ? 2 : 6)) & 7; // towards the centre
+    const i64 cx = t1x + r * kUx[side] / kPpm;
+    const i64 cy = t1y + r * kUy[side] / kPpm;
+    // How far a node lies from the smooth line (mm): the line in before the arc, the arc, the line out after it.
+    const auto off = [&](i32 hx, i32 hy) -> i64 {
+        const i64 x = static_cast<i64>(hx) * kHalfTileMm;
+        const i64 y = static_cast<i64>(hy) * kHalfTileMm;
+        if ((x - t1x) * kUx[hin] + (y - t1y) * kUy[hin] <= 0) return abs_of((x - t1x) * kUy[hin] - (y - t1y) * kUx[hin]) / kPpm;
+        if ((x - t2x) * kUx[hout] + (y - t2y) * kUy[hout] >= 0) return abs_of((x - t2x) * kUy[hout] - (y - t2y) * kUx[hout]) / kPpm;
+        return abs_of(isqrt64((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r);
+    };
+    // A: whole steps back from the corner along the line in, at least the tangent.
+    const i64 ka = (t * 1000000 + step_nmm(hin) - 1) / step_nmm(hin);
+    i32 x = c.hx - static_cast<i32>(ka) * kHeadingHx[hin];
+    i32 y = c.hy - static_cast<i32>(ka) * kHeadingHy[hin];
+    out.ahx = x;
+    out.ahy = y;
+    int hc = hin;
+    for (int n = 0; n < 4096; ++n) {
+        // B: on the line out, at least the tangent beyond the corner, arrived along it.
+        if (n > 0 && hc == hout) {
+            const i64 dx = x - c.hx;
+            const i64 dy = y - c.hy;
+            const bool on_line = dx * kHeadingHy[hout] - dy * kHeadingHx[hout] == 0;
+            const i64 along = dx * kHeadingHx[hout] + dy * kHeadingHy[hout]; // in units of half a step
+            const i64 kb = along / (kHeadingHx[hout] * kHeadingHx[hout] + kHeadingHy[hout] * kHeadingHy[hout]);
+            if (on_line && along > 0 && kb * step_nmm(hout) >= t * 1000000) {
+                out.bhx = x;
+                out.bhy = y;
+                out.tangent_mm = static_cast<i32>(t);
+                out.len_mm = static_cast<i32>(ka * step_mm(hin) - t + r * kQuarterPiPpm / kPpm + kb * step_mm(hout) - t);
+                out.cum.assign(1, 0);
+                for (const u32 p : out.pieces) out.cum.push_back(out.cum.back() + ref_base_len(p));
+                out.ok = true;
+                return true;
+            }
+        }
+        int best = -1;
+        i64 best_off = 0;
+        for (const int h : {hc, hc == hin ? hout : hin}) {
+            if (!leaves(x, h)) continue;
+            const i64 o = off(x + kHeadingHx[h], y + kHeadingHy[h]);
+            if (best < 0 || o < best_off) {
+                best = h;
+                best_off = o;
+            }
+        }
+        if (best < 0) return false;
+        PieceRef pr = 0;
+        const i32 nx = x + kHeadingHx[best];
+        const i32 ny = y + kHeadingHy[best];
+        if (!piece_between_nodes(map, static_cast<Layer>(c.layer), x, y, nx, ny, pr)) return false;
+        out.pieces.push_back(pr);
+        x = nx;
+        y = ny;
+        hc = best;
+    }
+    return false;
+}
+
+void Map::rebuild_curves() {
+    curve_info.assign(curves.size(), CurveInfo());
+    curve_index.clear();
+    for (std::size_t i = 0; i < curves.size(); ++i) {
+        if (!curve_walk(*this, curves[i], curve_info[i])) continue;
+        for (std::size_t k = 0; k < curve_info[i].pieces.size(); ++k) curve_index.push_back({ref_key(curve_info[i].pieces[k]), static_cast<u32>(i << 16 | k)});
+    }
+    std::sort(curve_index.begin(), curve_index.end());
+}
+
+i32 curve_at(const Map& map, PieceRef r, i32* pos) {
+    if (map.curve_index.empty()) return -1;
+    const u32 key = ref_key(r);
+    const auto it = std::lower_bound(map.curve_index.begin(), map.curve_index.end(), std::pair<u32, u32>{key, 0u});
+    if (it == map.curve_index.end() || it->first != key) return -1;
+    if (pos != nullptr) *pos = static_cast<i32>(it->second & 0xFFFFu);
+    return static_cast<i32>(it->second >> 16);
 }
 
 } // namespace wb

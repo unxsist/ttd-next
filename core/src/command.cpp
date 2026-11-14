@@ -1287,7 +1287,9 @@ const char* err_text(Err e) {
     case Err::RailKindDiffers: return "a guideway and ordinary track cannot share a tile";
     case Err::SpanTooLong: return "the guideway needs a pylon closer";
     case Err::NoPylonHere: return "a pylon cannot stand here";
-    case Err::CurveTooTight: return "the guideway cannot turn so soon again";
+    case Err::CurveTooTight: return "the curve is too tight";
+    case Err::CurveOffTrack: return "the track does not follow the curve";
+    case Err::CurveInTheWay: return "a curve is in the way";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }
@@ -1310,7 +1312,17 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
 }
 } // namespace
 
-Command lay_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LayTrack, items); }
+Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves) {
+    Command c = pack_items(CmdType::LayTrack, items);
+    c.a[0] = static_cast<i32>(curves.size());
+    for (const TrackCurve& cv : curves) {
+        c.ext.push_back(static_cast<i32>(cv.layer) | (static_cast<i32>(cv.heading) << 4) | ((cv.turn > 0 ? 1 : 0) << 8));
+        c.ext.push_back(cv.hx);
+        c.ext.push_back(cv.hy);
+        c.ext.push_back(cv.radius_mm);
+    }
+    return c;
+}
 Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
 
 Command set_rail(const std::vector<RailItem>& items) {
@@ -1336,9 +1348,32 @@ Command set_signals(const std::vector<SignalItem>& items) {
 
 } // namespace cmd
 
+namespace {
+std::size_t curve_count(const Command& c) {
+    if (c.type != CmdType::LayTrack || c.a[0] <= 0) return 0;
+    return min_of(static_cast<std::size_t>(c.a[0]), c.ext.size() / 4);
+}
+} // namespace
+
+void track_curves_of(const Command& c, std::vector<TrackCurve>& out) {
+    out.clear();
+    const std::size_t n = curve_count(c);
+    for (std::size_t i = c.ext.size() - 4 * n; i + 3 < c.ext.size(); i += 4) {
+        TrackCurve cv;
+        cv.layer = static_cast<u8>(c.ext[i] & 0xF);
+        cv.heading = static_cast<u8>((c.ext[i] >> 4) & 7);
+        cv.turn = static_cast<i8>(((c.ext[i] >> 8) & 1) != 0 ? 1 : -1);
+        cv.hx = c.ext[i + 1];
+        cv.hy = c.ext[i + 2];
+        cv.radius_mm = c.ext[i + 3];
+        out.push_back(cv);
+    }
+}
+
 void track_items_of(const Command& c, std::vector<TrackItem>& out) {
     out.clear();
-    for (std::size_t i = 0; i + 3 < c.ext.size(); i += 4) {
+    const std::size_t end = c.ext.size() - 4 * curve_count(c);
+    for (std::size_t i = 0; i + 3 < end; i += 4) {
         TrackItem it;
         it.x = c.ext[i];
         it.y = c.ext[i + 1];

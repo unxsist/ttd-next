@@ -20,6 +20,9 @@ void Map::reset(i32 width, i32 height, i32 base_level) {
     for (i32 i = 0; i < ccx_ * ccy_; ++i) corner_chunks_.push_back(std::make_shared<CornerChunk>(flat));
     objects.clear();
     backdrop = Backdrop();
+    curves.clear();
+    curve_info.clear();
+    curve_index.clear();
 }
 
 bool Map::chunk_unchanged(const Map& older, i32 cx, i32 cy) const {
@@ -165,6 +168,15 @@ void Map::save(Writer& w) const {
         ww.put_i32(o.y_mm);
         ww.put_u32(o.variant);
     });
+    w.put_u32(static_cast<u32>(curves.size()));
+    for (const TrackCurve& c : curves) {
+        w.put_u8(c.layer);
+        w.put_u8(c.heading);
+        w.put_i8(c.turn);
+        w.put_i32(c.hx);
+        w.put_i32(c.hy);
+        w.put_i32(c.radius_mm);
+    }
     w.put_i32(backdrop.cell_mm);
     w.put_i32(backdrop.origin_x_mm);
     w.put_i32(backdrop.origin_y_mm);
@@ -204,6 +216,17 @@ bool Map::load(Reader& r) {
         o.y_mm = rr.get_i32();
         o.variant = rr.get_u32();
     });
+    curves.resize(r.get_count(15));
+    for (TrackCurve& c : curves) {
+        c.layer = r.get_u8();
+        c.heading = r.get_u8();
+        c.turn = r.get_i8();
+        c.hx = r.get_i32();
+        c.hy = r.get_i32();
+        c.radius_mm = r.get_i32();
+    }
+    if (!r.ok()) return false;
+    rebuild_curves();
     backdrop.cell_mm = r.get_i32();
     backdrop.origin_x_mm = r.get_i32();
     backdrop.origin_y_mm = r.get_i32();

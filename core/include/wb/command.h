@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wb/track_curve.h"
 #include "wb/types.h"
 
 namespace wb {
@@ -49,6 +50,7 @@ enum class CmdType : u8 {
     // tools in wb/tool.h or the factories below.
     LayTrack = 28,       // ext: TrackItems (4 integers each). Every piece with its tile, layer and level:
                          // the command chooses nothing, so what is built is what the plan showed.
+                         // a0: how many big curves (TrackCurve, 4 integers each) follow the items in ext.
     LiftTrack = 29,      // ext: TrackItems. Removes those pieces; a layer left empty loses its formation.
     BuildPlatform = 30,  // a0 x, a1 y (first tile), a2 Axis, a3 length in tiles (the run goes east or north),
                          // a4 level, a5 station id to join or -1. Lays the track where there is none.
@@ -172,7 +174,9 @@ enum class Err : u16 {
     RailKindDiffers,   // a maglev guideway and ordinary track cannot share a tile layer
     SpanTooLong,       // an elevated guideway's beams need a pylon at least every n1 m (n2 = the span here, m)
     NoPylonHere,       // a guideway pylon cannot stand on this tile (a road, track, a building, or too tall: n1 = its height)
-    CurveTooTight,     // a guideway turns at most once in n1 pieces (it takes wide curves)
+    CurveTooTight,     // a guideway turns only on big curves of at least n1 m radius (docs/core/api.md 8.1)
+    CurveOffTrack,     // a big curve's staircase of pieces is not all there (n1 the radius in m)
+    CurveInTheWay,     // other track on a big curve's tiles, or joining it at its ends other than straight on
     NotImplemented,
     Count
 };
@@ -241,7 +245,7 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
 
 
 // ---- Slice 1 ----------------------------------------------------------------
-Command lay_track(const std::vector<TrackItem>& items);
+Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves = {});
 Command lift_track(const std::vector<TrackItem>& items);
 // layer kLayerGuide (3): a platform up on an elevated guideway at `level` (docs/core/api.md 17.8);
 // it travels in the axis argument (axis | layer << 4).
@@ -297,6 +301,7 @@ inline Command remove_signal(i32 x, i32 y, int layer, int piece) { return place_
 
 // The pieces listed in a LayTrack or LiftTrack command.
 void track_items_of(const Command& c, std::vector<TrackItem>& out);
+void track_curves_of(const Command& c, std::vector<TrackCurve>& out); // a LayTrack's big curves
 void signal_items_of(const Command& c, std::vector<SignalItem>& out);
 void rail_items_of(const Command& c, std::vector<RailItem>& out);
 

@@ -56,38 +56,38 @@ object house_watermill_a    building footprint 1 1 height 9    # NO ASSET YET
 # (docs/art/eras.md 7; each is drawn as a village model of about its size via asset). The ids,
 # footprints, heights and people are the bible's. class is the height class (H1 cottage to H6
 # high-rise), plot what kind of place it suits, years the calendar years towns build it in.
-object house_1890_terrace_a building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917 asset house_terrace_a
-object house_1890_terrace_b building footprint 1 2 height 8  population 10 accept 10 5 class 2 years 1860 1917 asset house_terrace_b
-object shop_1890_a          building footprint 1 2 height 12 population 6  accept 20 10 accepts flour 40 class 3 plot centre years 1870 1917 asset shop_a
-object house_1930_semi_a    building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1918 1949 asset house_villa_a
-object house_1930_semi_b    building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1918 1949 asset house_cottage_b
-object flats_1935_deco_a    building footprint 4 2 height 14 population 32 accept 30 15 class 3 years 1930 1949 asset house_terrace_a
-object shop_1930_parade_a   building footprint 4 1 height 9  population 8  accept 40 20 accepts flour 60 class 2 plot centre years 1925 1949 asset shop_b
-object house_1960_estate_a  building footprint 3 2 height 7  population 14 accept 15 8 class 2 years 1950 1985 asset house_terrace_b
-object flats_1960_slab_a    building footprint 8 2 height 30 population 200 accept 60 30 class 4 years 1955 1980 asset house_terrace_a
-object tower_1965_point_a   building footprint 3 3 height 60 population 160 accept 50 25 class 5 years 1958 1985 asset house_corner_a
-object shop_1965_precinct_a building footprint 4 2 height 8  population 6  accept 60 30 accepts flour 80 class 2 plot centre years 1955 1989 asset shop_a
-object house_1995_a         building footprint 2 2 height 8  population 4  accept 8 4 class 1 years 1990 2029 asset house_villa_a
-object flats_1995_a         building footprint 4 2 height 18 population 40 accept 30 15 class 3 years 1990 2029 asset house_terrace_a
-object office_1995_a        building footprint 4 3 height 38 population 120 accept 80 60 class 4 plot centre years 1990 2029 asset shop_b
-object tower_2005_a         building footprint 3 3 height 90 population 220 accept 60 30 class 6 years 1998 2029 asset house_corner_a
-object house_2040_row_a     building footprint 3 2 height 11 population 10 accept 10 5 class 2 years 2030 0 asset house_terrace_b
-object block_2040_court_a   building footprint 6 6 height 24 population 300 accept 80 40 accepts flour 60 class 4 years 2030 0 asset house_terrace_a
-object tower_2045_timber_a  building footprint 3 3 height 90 population 250 accept 60 30 class 6 years 2030 0 asset house_corner_a
-object tower_2045_white_a   building footprint 4 4 height 150 population 400 accept 80 40 class 6 plot station_quarter years 2035 0 asset house_corner_a
+object house_1890_terrace_a building footprint 1 2 height 10 population 10 accept 10 5 class 2 years 1860 1917
+object house_1890_terrace_b building footprint 1 2 height 9  population 10 accept 10 5 class 2 years 1860 1917
+object shop_1890_a          building footprint 1 2 height 15 population 6  accept 20 10 accepts flour 40 class 3 plot centre years 1870 1917
+object house_1930_semi_a    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
+object house_1930_semi_b    building footprint 2 2 height 11 population 8  accept 10 5 class 2 years 1918 1949
+object flats_1935_deco_a    building footprint 4 2 height 16 population 32 accept 30 15 class 3 years 1930 1949
+object shop_1930_parade_a   building footprint 4 1 height 9  population 8  accept 40 20 accepts flour 60 class 2 plot centre years 1925 1949
+object house_1960_estate_a  building footprint 3 2 height 8  population 14 accept 15 8 class 2 years 1950 1985
+object flats_1960_slab_a    building footprint 8 2 height 32 population 200 accept 60 30 class 4 years 1955 1980
+object tower_1965_point_a   building footprint 3 3 height 59 population 160 accept 50 25 class 5 years 1958 1985
+object shop_1965_precinct_a building footprint 4 2 height 12 population 6  accept 60 30 accepts flour 80 class 2 plot centre years 1955 1989
+object house_1995_a         building footprint 2 2 height 9  population 4  accept 8 4 class 1 years 1990 2029
+object flats_1995_a         building footprint 4 2 height 17 population 40 accept 30 15 class 3 years 1990 2029
+object office_1995_a        building footprint 4 3 height 44 population 120 accept 80 60 class 4 plot centre years 1990 2029
+object tower_2005_a         building footprint 3 3 height 93 population 220 accept 60 30 class 6 years 1998 2029
+object house_2040_row_a     building footprint 3 2 height 12 population 10 accept 10 5 class 2 years 2030 0
+object block_2040_court_a   building footprint 6 6 height 25 population 300 accept 80 40 accepts flour 60 class 4 years 2030 0
+object tower_2045_timber_a  building footprint 3 3 height 94 population 250 accept 60 30 class 6 years 2030 0
+object tower_2045_white_a   building footprint 4 4 height 148 population 400 accept 80 40 class 6 plot station_quarter years 2035 0
 # Building one old plot taller: the bible's P2 rows, and four ids it does not have yet (marked NEW:
 # proposed to the era bible) so that a town can densify plot by plot in every era.
 object shop_1890_corner_a   building footprint 2 2 height 14 population 16 accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917 asset house_corner_a
 object house_1925_council_a building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1919 1939 asset house_cottage_c
-object flats_1960_walkup_a  building footprint 3 2 height 13 population 36 accept 25 12 class 3 years 1950 1989 asset house_terrace_b    # NEW: four-storey walk-up flats
+object flats_1960_walkup_a  building footprint 3 2 height 14 population 36 accept 25 12 class 3 years 1950 1989
 object house_1975_semi_a    building footprint 2 2 height 7  population 7  accept 10 5 class 2 years 1965 1989 asset house_villa_a
-object office_1970_a        building footprint 5 2 height 42 population 100 accept 70 50 class 4 plot centre years 1965 1989 asset shop_b
+object office_1970_a        building footprint 5 2 height 54 population 100 accept 70 50 class 4 plot centre years 1965 1989
 object house_2005_town_a    building footprint 3 2 height 11 population 10 accept 10 5 class 2 years 2000 2029 asset house_terrace_a
-object flats_2000_infill_a  building footprint 2 2 height 16 population 20 accept 15 8 class 3 years 1995 2029 asset house_corner_a   # NEW: five-storey infill flats
-object flats_2035_infill_a  building footprint 2 2 height 18 population 24 accept 15 8 class 3 years 2030 0 asset house_corner_a      # NEW: timber infill flats
-object block_1965_maison_a  building footprint 4 2 height 20 population 60 accept 30 15 class 4 years 1958 1985 asset house_terrace_a   # NEW: six-storey maisonette block
-object flats_2000_row_a     building footprint 3 2 height 15 population 30 accept 20 10 class 3 years 1995 2029 asset house_terrace_a  # NEW: four-storey flats on a terrace plot
-object flats_2035_row_a     building footprint 3 2 height 17 population 36 accept 20 10 class 3 years 2030 0 asset house_terrace_a     # NEW: timber flats on a terrace plot
+object flats_2000_infill_a  building footprint 2 2 height 17 population 20 accept 15 8 class 3 years 1995 2029
+object flats_2035_infill_a  building footprint 2 2 height 19 population 24 accept 15 8 class 3 years 2030 0
+object block_1965_maison_a  building footprint 4 2 height 24 population 60 accept 30 15 class 4 years 1958 1985
+object flats_2000_row_a     building footprint 3 2 height 13 population 30 accept 20 10 class 3 years 1995 2029
+object flats_2035_row_a     building footprint 3 2 height 19 population 36 accept 20 10 class 3 years 2030 0
 object tower_1995_glass_a   building footprint 3 3 height 62 population 170 accept 70 40 class 5 years 1990 2029 asset house_corner_a  # NEW: 18-storey glass tower by the station
 object tower_2035_mid_a     building footprint 3 3 height 58 population 180 accept 70 40 class 5 years 2030 0 asset house_corner_a     # NEW: 16-storey timber mid-rise by the station
 

@@ -641,6 +641,16 @@ void save_undo(Writer& w, const UndoRecord& u) {
     }
     w.put_u32(u.station);
     w.put_u32(u.depot);
+    w.put_u8(u.has_curves ? 1 : 0);
+    w.put_u32(static_cast<u32>(u.curves.size()));
+    for (const TrackCurve& c : u.curves) {
+        w.put_u8(c.layer);
+        w.put_u8(c.heading);
+        w.put_i8(c.turn);
+        w.put_i32(c.hx);
+        w.put_i32(c.hy);
+        w.put_i32(c.radius_mm);
+    }
 }
 void load_undo(Reader& r, UndoRecord& u) {
     u.seq = r.get_u32();
@@ -668,6 +678,16 @@ void load_undo(Reader& r, UndoRecord& u) {
     }
     u.station = r.get_u32();
     u.depot = r.get_u32();
+    u.has_curves = r.get_u8() != 0;
+    u.curves.resize(r.get_count(15));
+    for (TrackCurve& c : u.curves) {
+        c.layer = r.get_u8();
+        c.heading = r.get_u8();
+        c.turn = r.get_i8();
+        c.hx = r.get_i32();
+        c.hy = r.get_i32();
+        c.radius_mm = r.get_i32();
+    }
     if (u.company >= kMaxCompanies) r.fail();
 }
 
@@ -683,6 +703,7 @@ void save_train(Writer& w, const Train& t) {
         w.put_u32(s.ref);
         w.put_u16(s.len);
         w.put_u16(s.kink);
+        w.put_u16(s.radius_m);
     }
     w.put_u32(t.head_idx);
     w.put_i32(t.head_off);
@@ -746,11 +767,12 @@ void load_train(Reader& r, Train& t) {
     t.line = r.get_u32();
     t.vehicles.resize(r.get_count(2));
     for (u16& v : t.vehicles) v = r.get_u16();
-    t.path.resize(r.get_count(8));
+    t.path.resize(r.get_count(10));
     for (PathStep& s : t.path) {
         s.ref = r.get_u32();
         s.len = r.get_u16();
         s.kink = r.get_u16();
+        s.radius_m = r.get_u16();
     }
     t.head_idx = r.get_u32();
     t.head_off = r.get_i32();

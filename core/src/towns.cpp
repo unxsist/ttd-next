@@ -907,6 +907,7 @@ bool extend_street(World& w, u32 slot) {
             const Tile& from = m.tile(x, y);
             if (from.road == 0 || from.track != 0) continue;
             for (int e = 0; e < 4; ++e) {
+                if ((from.flags & kTilePylon) != 0 && !road_takes_pylon(static_cast<u16>(from.road | (1u << e)))) continue; // a guideway pylon on its verge
                 const i32 nx = x + kEdgeDx[e];
                 const i32 ny = y + kEdgeDy[e];
                 const i32 bx = nx + kEdgeDx[e];
@@ -990,7 +991,8 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
             const i32 ny = p.y + kEdgeDy[e];
             if (!m.has_tile(nx, ny) || m.tile(nx, ny).road == 0) continue;
             const Tile& nb = m.tile(nx, ny);
-            if (road_track_compatible(static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e)))), nb.track)) edges = static_cast<u8>(edges | (1u << e));
+            const u16 joined = static_cast<u16>(nb.road | (1u << opposite_edge(static_cast<Edge>(e))));
+            if (road_track_compatible(joined, nb.track) && ((nb.flags & kTilePylon) == 0 || road_takes_pylon(joined))) edges = static_cast<u8>(edges | (1u << e));
         }
         const u8 cls = road_class(p.road);
         const u16 road = make_road(cls, edges, max_of<u8>(road_surface(p.road), era_surface(w, cls, true)));

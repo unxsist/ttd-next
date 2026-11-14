@@ -19,7 +19,7 @@
 
 namespace wb {
 
-constexpr u32 kSnapshotVersion = 5;
+constexpr u32 kSnapshotVersion = 6;
 constexpr int kMaxCompanies = 8;
 constexpr int kMaxCargo = 8; // cargo types a game can have (Content::cargo)
 
@@ -416,6 +416,8 @@ struct UndoRecord {
     std::vector<UndoObject> objects; // trees, hedges and props it cleared
     u32 station = kNoId;             // the station it created
     u32 depot = kNoId;               // the depot it created
+    bool has_curves = false;         // it changed the big curves: Map::curves as they were before
+    std::vector<TrackCurve> curves;
 };
 
 // ---- Events (output only, never read by the simulation) ----------------------

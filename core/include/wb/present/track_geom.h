@@ -79,7 +79,13 @@ struct GuidePylon {
     double ground = 0;  // the ground at its foot, metres (the lowest corner of its tile)
     double yaw = 0;     // the line's direction there, radians from +x
     i32 x = 0, y = 0;   // its tile
+    // Where its foot stands, metres: under `top`, or on a road tile at the road's verge
+    // (kGuideVergeM from the road's centre line, on the beam's side; east or north when the beam
+    // is over the middle), the head reaching across to the beam.
+    double foot_x = 0, foot_y = 0;
+    bool on_road = false;
 };
+constexpr double kGuideVergeM = 3.4;
 
 struct TrackGeometry {
     std::vector<CentreLine> lines;      // every layer's: a line on kLayerGuide (ref_layer of its pieces) is guideway beams
@@ -104,6 +110,11 @@ class Terrain;
 // used to find tunnel portals.
 void build_track_geometry(const Map& map, const Terrain* terrain, const GeometryOptions& options, TrackGeometry& out);
 
+// A big curve's centre line from its node A to its node B (docs/core/api.md 8.1), in plan metres,
+// a point every `step_m` or closer: for the ghost of a plan (Plan::curves) before it is built.
+// The heights come from the plan's items. False when the curve does not fit the map.
+bool curve_line(const Map& map, const TrackCurve& curve, double step_m, std::vector<Vec2>& out);
+
 // ---- Route curve: the smooth line along a sequence of pieces --------------------
 // Shared by the static geometry above and by the vehicle poses.
 class RouteCurve {
@@ -125,8 +136,25 @@ public:
     // Where the fillets begin and end (logical distances), and the step boundaries.
     void breakpoints(double s0, double s1, std::vector<double>& out) const;
     bool on_curve_or_grade(double s) const;
+    // The radius of the big curve (docs/core/api.md 8.1) at logical distance s, or 0.
+    double big_radius_at(double s) const;
 
 private:
+    // A big curve's smooth line, in plan metres: A straight to T1, the arc to T2, straight to B.
+    struct Arc {
+        Vec2 a, t1, centre, t2, din, dout;
+        double r = 0, side = 1, l1 = 0, larc = 0, len = 0;
+        std::vector<i32> cum; // the curve's pieces' base lengths, summed
+        void at(double u, Vec2& pos, Vec2& dir, double& bank) const;
+    };
+    struct OnArc {
+        i32 arc = -1;     // index into arcs_, or -1
+        i32 pos = 0;      // the piece's place along the curve
+        bool fwd = true;  // travelled from A towards B
+    };
+    std::vector<Arc> arcs_;
+    std::vector<OnArc> on_arc_; // per step
+    double arc_u(std::size_t i, double u) const; // curve distance for logical offset u into step i
     struct Profile {
         double z0 = 0; // level at the entry node, metres
         double z1 = 0;

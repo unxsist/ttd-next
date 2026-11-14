@@ -11,6 +11,7 @@
 
 #include "wb/pool.h"
 #include "wb/serial.h"
+#include "wb/track_curve.h"
 #include "wb/types.h"
 
 namespace wb {
@@ -102,6 +103,12 @@ constexpr u16 make_road(int cls, int edges, int surface) {
     return static_cast<u16>((edges & 0xF) | ((cls & 7) << 4) | ((surface & 7) << 8));
 }
 enum RoadClass : u8 { kRoadNone = 0, kRoadLane = 1, kRoadStreet = 2, kRoadMain = 3, kRoadArterial = 4 };
+// May a guideway pylon stand on this road's verge (docs/core/api.md 17.8)? A straight road (no
+// junction, no bend) of a lane, a street or a main road; never an arterial's carriageway. (A level
+// crossing is refused by its track.)
+constexpr bool road_takes_pylon(u16 road) {
+    return road_class(road) >= kRoadLane && road_class(road) <= kRoadMain && (road_edges(road) == 5 || road_edges(road) == 10);
+}
 enum RoadSurface : u8 { kSurfaceEarth = 0, kSurfaceGravel = 1, kSurfaceSetts = 2, kSurfaceTarmac = 3, kSurfaceMarked = 4 };
 
 // A formation is level, or rises exactly one metre across the tile towards one side (under
@@ -210,6 +217,17 @@ struct Backdrop {
 constexpr i32 kMapChunkShift = 5;
 constexpr i32 kMapChunk = 1 << kMapChunkShift; // 32 tiles, 256 m
 
+// What a curve is on the map (derived from TrackCurve by curve_walk; Map::rebuild_curves).
+struct CurveInfo {
+    bool ok = false;
+    std::vector<u32> pieces;  // directed pieces (PieceRef) from its first node A to its last node B
+    std::vector<i32> cum;     // their base lengths, summed (pieces.size() + 1 entries)
+    i32 len_mm = 0;           // along the smooth line from A to B: straight, the arc, straight
+    i32 tangent_mm = 0;       // from the corner to where the arc begins and ends
+    i32 ahx = 0, ahy = 0;     // node A
+    i32 bhx = 0, bhy = 0;     // node B
+};
+
 class Map {
 public:
     void reset(i32 width, i32 height, i32 base_level);
@@ -261,6 +279,11 @@ public:
     WorldId world = kHomeWorld; // which world this map is
     Pool<MapObject> objects;
     Backdrop backdrop;
+    // Big curves (docs/core/api.md 8.1), and what each is on the map (rebuild_curves() after a change).
+    std::vector<TrackCurve> curves;
+    std::vector<CurveInfo> curve_info;
+    std::vector<std::pair<u32, u32>> curve_index; // (piece key, curve << 16 | position along it), sorted
+    void rebuild_curves(); // (track.cpp)
 
 private:
     struct TileChunk {

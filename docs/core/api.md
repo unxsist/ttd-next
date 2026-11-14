@@ -345,6 +345,58 @@ each end the portal face stands: the first point where 6 m of ground covers the 
 bridge run: one `viaduct_arch_8m` per tile, deck at `level`, the ground below from
 `Terrain::height`.
 
+### 8.1 Big curves
+
+Kinks make curves of at most 30 m radius. For a fast line, a **big curve** is a 45 degree turn
+of any radius from 100 m (ordinary track, `kCurveMinRadiusMm`) or 400 m (a guideway) up to 4 km.
+It spans as many tiles as its radius needs.
+
+- **The record.** `TrackCurve` (`wb/track_curve.h`) holds:
+  - `layer` (surface or guideway);
+  - `heading` (the way in, 0 N to 7 NW);
+  - `turn` (+1 right, -1 left);
+  - the corner node `hx, hy` (where the straight lines in and out meet, in `tool::Node` half tiles);
+  - `radius_mm`.
+
+  The map keeps its curves in `Map::curves`, which are saved with the map.
+- **On the tiles.** `curve_walk` lays out its staircase. The pieces run from node A (whole steps
+  back from the corner, at least the tangent `R tan 22.5`) to node B (the same on the line out),
+  in the heading in or the heading out. At each node the walk takes the piece that stays closest
+  to the smooth line: straight, arc, straight. It is integer and deterministic.
+  - The tiles hold these pieces like any track: the graph, reservations, signals and routing do not
+    change.
+  - `Map::curve_info` and `curve_at(map, piece)` say which curve a piece belongs to.
+- **Trains** run the curve's length, not the staircase's.
+  - `CurveInfo::len_mm` is A to T1, the arc `R pi/4`, then T2 to B. It is spread over the curve's
+    pieces by their base lengths (`curve_piece_len`).
+  - There are no kinks in a curve or at its ends.
+  - The speed limit is `curve_speed_limit_mm_s(R)`: v squared = 5202 R mm/s squared, the kinks'
+    own rule. That is 164 km/h at 400 m and 300 km/h at 1.3 km.
+  - `PathStep::radius_m` carries it.
+- **The screen** draws the arc (`RouteCurve`). Samples come every R/200 metres, between 0.5 and
+  2 m. A train's pose follows it, and the drawn length equals the run length (the test checks
+  0.5 m in 864 m). Bank is at most 4 degrees.
+- **Building one.**
+  - `cmd::lay_track(items, curves)` carries curves after the items (`a0` their count). The plan
+    checks each curve:
+    - its staircase is all there, laid now or before (`Err::CurveOffTrack`);
+    - the radius is at least the least (`Err::CurveTooTight`).
+  - Every curve, old and new, must stay whole: no other piece on its tiles' layer, and nothing
+    joining it at A or B but straight track going on (`Err::CurveInTheWay`).
+  - Lifting a piece of a curve ends the curve (its pieces are kinks again). Undo puts it back.
+  - `Plan::curves` lists the ones a plan adds. `present::curve_line(map, curve, step, points)`
+    draws one for the ghost.
+- **The tools.**
+  - `DragOptions::curve_radius_m`: -1 keeps kinks; 0 gives the widest curve that fits at each bend;
+    a number gives that radius. An elevated guideway always takes curves.
+  - `tool::fit_curves(map, route, layer, radius_m, least)` fits curves to any route. `lay_route`
+    takes a route's curves as they are (its last argument) when the route was planned with
+    whole curves, as the autopilot's maglev router does.
+- **Map line**: `curve surface|guide hx hy heading left|right radius_mm`, before the guideway lines.
+
+High-speed track can take big curves too (`curve_radius_m` on an ordinary drag). The autopilot
+does not realign its old lines; it makes them high-speed in place.
+
 ## 9. Vehicles
 
 `snap->trains` has one `present::TrainView` per train on the map: `id`, `state`, `vehicles`
@@ -1187,9 +1239,23 @@ exists (each borrows an existing look via `asset`): `loco_stream_1937_a` (Hobby 
 wires), `hst_1995_a_power` and `hst_1995_a_power_rear` with `hst_1995_a_trailer` (Peregrine, 1995
 to 2045, high-speed track), `maglev_car_a` (the first maglev, the 2050 film's cars, 2008 to 2044)
 and `maglev_2045_lead_a` with `maglev_2045_mid_a` (Swift, 2045 on, the guideway). After them, from
-the bible's 7.4 and 7.5: `loco_electric_2000_a` (Shrike, 2000 to 2045), `emu_2005_a` (Linnet, 2005
-to 2045), `loco_auto_2040_a` (Rook, 2040 on) and `emu_2040_a` (Wren, 2040 on), all needing wires.
-No diesel is sold after 2005: an unwired line keeps its old engines from then on.
+the bible's 7.4 and 7.5: `loco_diesel_2005_a` (Curlew, 2005 on, any track), `loco_electric_2000_a` (Shrike, 2000
+to 2045), the units `emu_2005_a_cab`, `_mid`, `_cab_rear` (Linnet, 2005 to 2045) and
+`emu_2040_a_cab`, `_mid`, `_cab_rear` (Avocet, 2040 on), `loco_auto_2040_a` (Rook, 2040 on), all
+electric ones needing wires, and the high-speed set after the Peregrine, `hst_2040_a_power`,
+`_power_rear` and `_trailer` (Tern, 2040 on). The 1970 unit is `emu_1970_a_cab`, `_mid`,
+`_cab_rear` (Kittiwake). The Swift is `maglev_2045_lead_a`, `maglev_2045_mid_a` and
+`maglev_2045_lead_a_rear`.
+
+Every vehicle with its own art takes its length, bogies, axles and guide points from its sidecar
+(`docs/art/review/rolling/eras/dimensions.md`). The coaches are 20 and 23 m, the Peregrine 22 m
+power cars and 18.7 m trailers, the Swift's lead cars 38 m and its middle cars 26 m. Only these
+still borrow another vehicle's look (`asset`):
+- the Tern's rear power car (its power car, turned) and its trailer (the Peregrine's);
+- the 1970 wagons and `wagon_grain_a`.
+
+`fare` (per mille, default 1000) is what a vehicle's passengers pay against an ordinary coach. The
+maglev cars charge a premium.
 
 - **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
 - **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).
@@ -1402,18 +1468,21 @@ and the bore:
   Between its fixed ends the height eases up and down (the drag's profile: two relaxation passes,
   never below the clearance). It climbs as track does, one level a tile at most.
 - **Pylons.** At most 32 m apart (`kGuideMaxSpanTiles` 4), placed where they can stand. A pylon
-  never stands on a road, track, a station, a depot, a bank or cutting, a bridge, or a tile with a
-  building. It carries at most 18 m (`kGuidePylonMaxM`), and it may stand in water.
+  never stands on track, a station, a depot, a bank or cutting, a bridge, or a tile with a
+  building. On a road it stands only at the verge of a straight lane, street or main road
+  (`road_takes_pylon`): never on a junction, a bend, a level crossing or an arterial's
+  carriageway. Towns do not add a junction under a pylon. It carries at most 18 m
+  (`kGuidePylonMaxM`), and it may stand in water.
   - A span with no pylon tile in reach is refused: `Err::SpanTooLong` (`n1` 32, `n2` the span in
-    metres). Seven roads side by side, with no tile between them, cannot be crossed.
+    metres). Seven arterials side by side, with no tile between them, cannot be crossed.
   - A pylon asked for where none may stand: `Err::NoPylonHere` (`n1` its height when it is too
     tall).
   - Each span needs a support at each end: a pylon, a station, a depot, or the ground (a ramp's foot
     within 1 m of it, or ordinary track it rests on).
-- **Curves.** It turns at most once in four pieces (`kGuideRunPieces`), otherwise
-  `Err::CurveTooTight`. The grid can draw no 400 m radius (the Swift's minimum in the bible), so a
-  guideway curve is a run of 45-degree kinks four pieces apart. Its trains slow for them as for any
-  curve.
+- **Curves.** It turns only on big curves (8.1) of at least 400 m (`kGuideMinRadiusMm`, the
+  Swift's minimum in the bible). A turn anywhere else is refused: `Err::CurveTooTight`, `n1` 400.
+  The drag fits the widest curve its bend has room for; with less room than 400 m takes, the drag
+  is refused.
 - **Clearance.** A building may not rise into it (towns stop a building too tall below it,
   `towns.cpp`'s `try_fit`; `place_object` refuses it, `Err::NoClearance`). Track laid beneath
   it must leave 6 m.
@@ -1423,8 +1492,8 @@ and the bore:
   `cmd::lay_track` takes the same items (`TrackItem{x, y, kLayerGuide, piece, formation, level,
   bridge_kind = 1 for a pylon}`). A whole drag goes as one command, because spans are judged
   whole.
-- **Prices** (`balance.h`): beams 75,000 per km (600 a straight tile, six times plain track). A
-  pylon costs 1,200, or 3,000 in water. Upkeep is 16 a piece a year. Lifting pays the usual salvage,
+- **Prices** (`balance.h`): beams 40,000 per km (320 a straight tile, a little over three times
+  plain track). A pylon costs 700, or 1,800 in water. Upkeep is 16 a piece a year. Lifting pays the usual salvage,
   and the pylon goes with the tile's last piece.
 
 **Stations at 10 m.** `cmd::build_platform(x, y, axis, length, level, station, kLayerGuide)` (the
@@ -1436,7 +1505,8 @@ layer travels in the axis argument as `axis | layer << 4`; commands carry six nu
 - Twice the price of a ground platform.
 - `PlatformRun::layer` says which layer a station's platforms are on; `wb::platform_layer(tile)` and
   `platform_pieces(tile)` say it for one tile.
-- The station is a single platform road. A turnout's S-bend would break the curve rule.
+- The station is a single platform road. A turnout's S-bend would break the curve rule (no kinks
+  on a guideway).
 
 **Depots and ramps.** A maglev depot stands on a ground guideway (`build_depot(..., kRailMaglev)`).
 The elevated guideway comes down to it on a ramp. `DragOptions::elevated` from a fixed end at
@@ -1447,7 +1517,10 @@ ground track.
 - The centre lines of `kLayerGuide` pieces (`ref_layer` of a line's pieces) are the beams.
 - `TrackGeometry::pylons` holds one `GuidePylon` per pylon: `top` (the running surface over it;
   the pylon's head is 1.94 m below), `ground` (the foot), `yaw` (the line's direction) and its
-  tile.
+  tile. On a big curve, `top` is on the drawn arc, not the piece's chord.
+- `foot_x`, `foot_y` say where its foot stands: under `top`, or on a road at the verge,
+  `kGuideVergeM` (3.4 m) from the road's centre line on the beam's side (`on_road`). The head
+  reaches across to the beam (a cantilever or T head).
 - The art kit's beams are 16 m long (`guideway_2045_beam_16m`), and pylons stand up to 32 m apart.
   Between two pylons the engine lays two beams on a slim cross-head, or longer ones.
 
@@ -1460,16 +1533,21 @@ ground track.
 
 See formats.md.
 
-**Measured** (`wb_autopilot --until 2050`, 4 km county): the autopilot builds a maglev line
-Madderbridge to Wrenfield in 2008.
-- Size and cost: 195 pieces, with an elevated station at each end at the town's edge, a ramp
-  down to a depot, and ¤156,825 (more than five times the 1905 line between the same towns).
-- Use: one train, 10 trips a train-year, 121 passengers a trip, ¤108,515 earned by 2050. It does
-  not pay back by 2050.
-- Speed: on the kinks of a 45-degree curve it averages 54 km/h. Pylons may not stand on roads,
-  so it cannot cross a dense town. Its stations stand where open land begins, and the old line
-  into the centre stays the better earner.
-- The Swift replaces the first maglev car in 2045.
+**Fares.** A maglev's passengers pay a premium: `fare` in the roster, per mille (17.2). The first
+maglev car pays 1.3 times an ordinary coach, the Swift 1.6 times.
+
+**Measured** (`wb_autopilot --until 2050`, 4 km county, Cozy): the autopilot builds a maglev line
+Madderbridge to Elmby in 2008.
+- It routes with whole curves of 400, 550 and 800 m, and passes over houses away from its ends,
+  climbing over them (at most 14 m tall).
+- Size and cost: 246 pieces, with an elevated station of 10 tiles at each end, a ramp down to a
+  depot, and ¤109,763. The first maglev is three cars of 80 seats.
+- Use: one train, 12 trips a train-year, 176 passengers a trip, ¤442,782 earned by 2050.
+- It pays back in 2 years 11 months, against 2 years 5 months to 3 years 6 months for the other
+  lines. It earns ¤63.6k a train-year, against ¤8k to ¤18k for the others.
+- Before the curves it averaged 54 km/h while moving; now 83 km/h. The line is short (about
+  2 km), so it brakes half its running time.
+- The Swift replaces the first maglev in 2045.
 
 ## 18. Not there yet
 

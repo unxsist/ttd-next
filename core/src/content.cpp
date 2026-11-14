@@ -231,6 +231,8 @@ bool load_vehicles_text(std::string_view text, Content& content, std::string* er
                 return text_error(err, ln.line_no, "years needs: <first year on sale> <last year, 0 = still on sale>");
         } else if (k == "life") {
             if (!parse_i32(ln[1], v.life_years) || v.life_years < 1 || v.life_years > 200) return text_error(err, ln.line_no, "life needs years, 1 to 200");
+        } else if (k == "fare") {
+            if (!parse_i32(ln[1], v.fare_permille) || v.fare_permille < 100 || v.fare_permille > 10000) return text_error(err, ln.line_no, "fare needs per mille, 100 to 10000");
         } else if (k == "reliability") {
             if (!parse_i32(ln[1], v.reliability) || v.reliability < 100 || v.reliability > 1000) return text_error(err, ln.line_no, "reliability needs per mille, 100 to 1000");
         } else if (k == "traction") {
@@ -553,6 +555,7 @@ void finish_content(Content& content) {
             w.put_u8(v.traction);
             w.put_u8(v.needs);
         }
+        if (v.fare_permille != 1000) w.put_i32(v.fare_permille);
     }
     w.put_u32(static_cast<u32>(content.cargo.size()));
     for (const CargoType& c : content.cargo) {

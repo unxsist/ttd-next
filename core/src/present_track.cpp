@@ -101,7 +101,9 @@ void sample_range(const RouteCurve& rc, double s0, double s1, const GeometryOpti
         const double b = cuts[k + 1];
         const double mid = 0.5 * (a + b);
         const bool fine = rc.on_curve_or_grade(mid);
-        const double step = fine ? opt.curve_step_m : opt.straight_step_m;
+        double step = fine ? opt.curve_step_m : opt.straight_step_m;
+        const double big = rc.big_radius_at(mid);
+        if (big > 0.0) step = clamp_of(big / 200.0, opt.curve_step_m, opt.straight_step_m); // a big curve: a fine step for its radius
         const int n = max_of(1, static_cast<int>(std::ceil((b - a) / max_of(step, 0.05) - 1e-9)));
         for (int i = 0; i < n; ++i) {
             const double s = a + (b - a) * i / n;
@@ -156,6 +158,9 @@ void RouteCurve::build(const Map& map, const PathStep* steps, std::size_t count)
     t_.assign(count + 1, 0.0);
     prof_.assign(count, Profile());
     ref_.assign(count, 0);
+    arcs_.clear();
+    on_arc_.assign(count, OnArc());
+    std::vector<i32> arc_of_curve;
     for (std::size_t i = 0; i < count; ++i) {
         const PieceRef r = steps[i].ref;
         ref_[i] = r;
@@ -174,8 +179,50 @@ void RouteCurve::build(const Map& map, const PathStep* steps, std::size_t count)
         const double gradient = (p.z1 - p.z0) / len;
         p.m0 = end_gradient(map, r, ref_entry_edge(r), gradient);
         p.m1 = end_gradient(map, r, ref_exit_edge(r), gradient);
+        // On a big curve?
+        i32 pos = 0;
+        const i32 ci = map.curve_index.empty() ? -1 : curve_at(map, r, &pos);
+        if (ci < 0) continue;
+        if (arc_of_curve.empty()) arc_of_curve.assign(map.curves.size(), -1);
+        if (arc_of_curve[static_cast<std::size_t>(ci)] < 0) {
+            const TrackCurve& c = map.curves[static_cast<std::size_t>(ci)];
+            const CurveInfo& info = map.curve_info[static_cast<std::size_t>(ci)];
+            const int hout = (c.heading + c.turn) & 7;
+            const auto unit = [](int h) {
+                const double l = std::hypot(static_cast<double>(kHeadingHx[h]), static_cast<double>(kHeadingHy[h]));
+                return Vec2{kHeadingHx[h] / l, kHeadingHy[h] / l};
+            };
+            Arc arc;
+            arc.r = c.radius_mm / 1000.0;
+            arc.din = unit(c.heading);
+            arc.dout = unit(hout);
+            arc.side = (arc.din.x * arc.dout.y - arc.din.y * arc.dout.x) >= 0.0 ? 1.0 : -1.0;
+            const double t = arc.r * kTan22;
+            const Vec2 corner{c.hx * (kTileM / 2.0), c.hy * (kTileM / 2.0)};
+            arc.a = Vec2{info.ahx * (kTileM / 2.0), info.ahy * (kTileM / 2.0)};
+            arc.t1 = Vec2{corner.x - arc.din.x * t, corner.y - arc.din.y * t};
+            arc.t2 = Vec2{corner.x + arc.dout.x * t, corner.y + arc.dout.y * t};
+            arc.centre = Vec2{arc.t1.x - arc.din.y * arc.side * arc.r, arc.t1.y + arc.din.x * arc.side * arc.r};
+            const Vec2 bn{info.bhx * (kTileM / 2.0), info.bhy * (kTileM / 2.0)};
+            arc.l1 = std::hypot(arc.t1.x - arc.a.x, arc.t1.y - arc.a.y);
+            arc.larc = arc.r * kPiD / 4.0;
+            arc.len = arc.l1 + arc.larc + std::hypot(bn.x - arc.t2.x, bn.y - arc.t2.y);
+            arc.cum = info.cum;
+            arc_of_curve[static_cast<std::size_t>(ci)] = static_cast<i32>(arcs_.size());
+            arcs_.push_back(std::move(arc));
+        }
+        OnArc& o = on_arc_[i];
+        o.arc = arc_of_curve[static_cast<std::size_t>(ci)];
+        o.pos = pos;
+        o.fwd = map.curve_info[static_cast<std::size_t>(ci)].pieces[static_cast<std::size_t>(pos)] == r;
     }
     for (std::size_t i = 0; i < count; ++i) {
+        if (on_arc_[i].arc >= 0) { // a big curve's share of its smooth length
+            const Arc& a = arcs_[static_cast<std::size_t>(on_arc_[i].arc)];
+            const std::size_t p = static_cast<std::size_t>(on_arc_[i].pos);
+            smooth_[i] = a.len * (a.cum[p + 1] - a.cum[p]) / a.cum.back();
+            continue;
+        }
         double overlap = 0.0;
         const std::size_t j0 = i > 4 ? i - 4 : 1;
         for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j) {
@@ -201,9 +248,51 @@ std::size_t RouteCurve::step_at(double s) const {
     return lo;
 }
 
+void RouteCurve::Arc::at(double u, Vec2& pos, Vec2& dir, double& bank) const {
+    using namespace track_geom_impl;
+    bank = 0.0;
+    if (u <= l1) {
+        pos = Vec2{a.x + din.x * u, a.y + din.y * u};
+        dir = din;
+        return;
+    }
+    if (u >= l1 + larc) {
+        const double v = u - l1 - larc;
+        pos = Vec2{t2.x + dout.x * v, t2.y + dout.y * v};
+        dir = dout;
+        return;
+    }
+    const double frac = (u - l1) / larc;
+    const double phi = side * frac * (kPiD / 4.0);
+    const double c = std::cos(phi);
+    const double sn = std::sin(phi);
+    const double rx = t1.x - centre.x;
+    const double ry = t1.y - centre.y;
+    pos = Vec2{centre.x + rx * c - ry * sn, centre.y + rx * sn + ry * c};
+    dir = Vec2{din.x * c - din.y * sn, din.x * sn + din.y * c};
+    bank = side * min_of(kMaxBankRad, (60.0 / r) * kPiD / 180.0) * smoothstep01(frac / 0.15) * smoothstep01((1.0 - frac) / 0.15);
+}
+
+double RouteCurve::arc_u(std::size_t i, double u) const {
+    const OnArc& o = on_arc_[i];
+    const Arc& a = arcs_[static_cast<std::size_t>(o.arc)];
+    const std::size_t p = static_cast<std::size_t>(o.pos);
+    const double f = clamp_of(u / base_[i], 0.0, 1.0);
+    const double w = a.cum[p + 1] - a.cum[p];
+    const double c = o.fwd ? a.cum[p] + f * w : a.cum[p + 1] - f * w;
+    return a.len * c / a.cum.back();
+}
+
+double RouteCurve::big_radius_at(double s) const {
+    if (arcs_.empty() || base_.empty()) return 0.0;
+    const std::size_t i = step_at(s);
+    return on_arc_[i].arc >= 0 ? arcs_[static_cast<std::size_t>(on_arc_[i].arc)].r : 0.0;
+}
+
 double RouteCurve::logical_from_smooth(std::size_t i, double smooth_m) const {
     using namespace track_geom_impl;
     const std::size_t count = base_.size();
+    if (on_arc_[i].arc >= 0) return smooth_[i] > 0.0 ? clamp_of(smooth_m / smooth_[i], 0.0, 1.0) * base_[i] : 0.0;
     double pos = 0.0; // logical offset reached
     double acc = 0.0; // smooth length used
     if (smooth_m <= 0.0) return 0.0;
@@ -247,6 +336,20 @@ void RouteCurve::eval(double s, RailSample& out) const {
         dzds = (6.0 * tt * tt - 6.0 * tt) * (p.z0 - p.z1) / base_[i] + (3.0 * tt * tt - 4.0 * tt + 1.0) * p.m0 + (3.0 * tt * tt - 2.0 * tt) * p.m1;
     }
 
+    // On a big curve?
+    if (on_arc_[i].arc >= 0 && u >= 0.0 && u <= base_[i]) {
+        const Arc& a = arcs_[static_cast<std::size_t>(on_arc_[i].arc)];
+        Vec2 pos;
+        Vec2 dir;
+        double bank = 0.0;
+        a.at(arc_u(i, u), pos, dir, bank);
+        const double k = smooth_[i] / base_[i]; // plan metres per logical metre
+        const double sgn = on_arc_[i].fwd ? 1.0 : -1.0;
+        out.pos = Vec3{pos.x, pos.y, z};
+        out.tangent = unit3(Vec3{dir.x * k * sgn, dir.y * k * sgn, dzds});
+        out.bank = static_cast<float>(bank * sgn);
+        return;
+    }
     // Inside a fillet?
     const std::size_t j0 = i > 4 ? i - 4 : 1;
     for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j) {
@@ -300,11 +403,46 @@ bool RouteCurve::on_curve_or_grade(double s) const {
     const std::size_t count = base_.size();
     if (count == 0) return false;
     const std::size_t i = step_at(s);
-    if (prof_[i].z0 != prof_[i].z1) return true;
+    if (prof_[i].z0 != prof_[i].z1 || on_arc_[i].arc >= 0) return true;
     const std::size_t j0 = i > 4 ? i - 4 : 1;
     for (std::size_t j = max_of<std::size_t>(j0, 1); j < count && j <= i + 5; ++j)
         if (t_[j] > 0.0 && s > s_[j] - t_[j] && s < s_[j] + t_[j]) return true;
     return false;
+}
+
+bool curve_line(const Map& map, const TrackCurve& c, double step_m, std::vector<Vec2>& out) {
+    using namespace track_geom_impl;
+    out.clear();
+    CurveInfo info;
+    if (!curve_walk(map, c, info)) return false;
+    const auto unit = [](int h) {
+        const double l = std::hypot(static_cast<double>(kHeadingHx[h]), static_cast<double>(kHeadingHy[h]));
+        return Vec2{kHeadingHx[h] / l, kHeadingHy[h] / l};
+    };
+    const Vec2 din = unit(c.heading);
+    const Vec2 dout = unit((c.heading + c.turn) & 7);
+    const double r = c.radius_mm / 1000.0;
+    const double side = (din.x * dout.y - din.y * dout.x) >= 0.0 ? 1.0 : -1.0;
+    const double t = r * kTan22;
+    const Vec2 corner{c.hx * (kTileM / 2.0), c.hy * (kTileM / 2.0)};
+    const Vec2 a{info.ahx * (kTileM / 2.0), info.ahy * (kTileM / 2.0)};
+    const Vec2 b{info.bhx * (kTileM / 2.0), info.bhy * (kTileM / 2.0)};
+    const Vec2 t1{corner.x - din.x * t, corner.y - din.y * t};
+    const Vec2 t2{corner.x + dout.x * t, corner.y + dout.y * t};
+    const Vec2 centre{t1.x - din.y * side * r, t1.y + din.x * side * r};
+    out.push_back(a);
+    out.push_back(t1);
+    const double arc = r * kPiD / 4.0;
+    const int n = max_of(2, static_cast<int>(std::ceil(arc / max_of(step_m, 0.05))));
+    for (int i = 1; i < n; ++i) {
+        const double phi = side * (kPiD / 4.0) * i / n;
+        const double rx = t1.x - centre.x;
+        const double ry = t1.y - centre.y;
+        out.push_back(Vec2{centre.x + rx * std::cos(phi) - ry * std::sin(phi), centre.y + rx * std::sin(phi) + ry * std::cos(phi)});
+    }
+    out.push_back(t2);
+    out.push_back(b);
+    return true;
 }
 
 // ---- Whole-map geometry ------------------------------------------------------
@@ -476,8 +614,31 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
         }
     }
 
-    // The guideway's pylons.
+    // The guideway's pylons: under the drawn line at the middle of their piece (on a big curve the
+    // line runs off the piece's straight chord).
     out.pylons.clear();
+    std::map<u32, std::pair<double, double>> span; // pylon piece key -> (first, last) distance along its line
+    std::map<u32, std::size_t> line_of;
+    if (!map.curve_index.empty())
+        for (u32 ti = 0; ti < tiles; ++ti) {
+            const Tile& t = map.tile_at(ti);
+            if ((t.flags & kTilePylon) == 0 || t.guide == 0) continue;
+            int p = 0;
+            while ((t.guide & (1u << p)) == 0) ++p;
+            const PieceRef r = make_ref(ti, kLayerGuide, static_cast<Piece>(p), 0);
+            if (curve_at(map, r) >= 0) span[ref_key(r)] = {1e30, -1e30};
+        }
+    if (!span.empty()) {
+        for (std::size_t li = 0; li < out.lines.size(); ++li)
+            for (const RailSample& sm : out.lines[li].samples) {
+                const auto it = span.find(sm.piece);
+                if (it == span.end() || sm.layer != kLayerGuide) continue;
+                if (line_of.count(sm.piece) != 0 && line_of[sm.piece] != li) continue;
+                line_of[sm.piece] = li;
+                it->second.first = min_of(it->second.first, sm.dist);
+                it->second.second = max_of(it->second.second, sm.dist);
+            }
+    }
     for (u32 ti = 0; ti < tiles; ++ti) {
         const Tile& t = map.tile_at(ti);
         if ((t.flags & kTilePylon) == 0 || t.guide == 0) continue;
@@ -492,6 +653,24 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
         py.yaw = std::atan2(b.y - a.y, b.x - a.x);
         py.x = map.tile_x(ti);
         py.y = map.tile_y(ti);
+        if (const auto it = line_of.find(ref_key(r)); it != line_of.end()) { // on a big curve: the drawn line's middle over the piece
+            const double mid = 0.5 * (span[ref_key(r)].first + span[ref_key(r)].second);
+            const std::vector<RailSample>& sm = out.lines[it->second].samples;
+            std::size_t best = 0;
+            for (std::size_t k = 0; k < sm.size(); ++k)
+                if (std::abs(sm[k].dist - mid) < std::abs(sm[best].dist - mid)) best = k;
+            py.top = sm[best].pos;
+            py.yaw = std::atan2(sm[best].tangent.y, sm[best].tangent.x);
+        }
+        py.foot_x = py.top.x;
+        py.foot_y = py.top.y;
+        if (t.road != 0) { // at the verge of a straight road, beside the traffic
+            py.on_road = true;
+            const double cx = (py.x + 0.5) * kTileM;
+            const double cy = (py.y + 0.5) * kTileM;
+            if (road_edges(t.road) == 5) py.foot_x = cx + (py.top.x < cx - 0.01 ? -kGuideVergeM : kGuideVergeM); // a north-south road
+            else py.foot_y = cy + (py.top.y < cy - 0.01 ? -kGuideVergeM : kGuideVergeM);
+        }
         out.pylons.push_back(py);
     }
 

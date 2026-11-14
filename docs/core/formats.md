@@ -25,7 +25,8 @@ offsets...>`, `axle <position> <radius> [driver]`. Units and meaning are at the 
 
 The roster also says what a vehicle costs and carries: `price`, `running_cost` (per economy
 year), `capacity <cargo id> <units>`, `cab none|front|both` (which way it can lead a train) and
-`stays_with_engine` (a tender).
+`stays_with_engine` (a tender). Through time: `years`, `life`, `reliability`, `traction`, `needs`,
+and `fare <per mille>` (what its passengers pay against an ordinary coach; default 1000).
 
 ## Cargo: `content/cargo.wbdata`
 
@@ -90,6 +91,7 @@ track x y pieces flat 7         # ... on a formation of its own (a bank or a cut
 depot x y s|e|n|w level "Name" [maglev]   # a depot tile; its track leaves by that side (maglev: a guideway's)
 rail x y <surface> <deck> <bore>                # track kinds where not plain: 1 wired, 2 high-speed, 3 maglev guideway
 signal x y surface|bridge|tunnel|guide <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
+curve surface|guide hx hy heading left|right radius_mm   # a big curve (api.md 8.1): its corner node, the heading in; before the guideway
 bridge x0 y0 x1 y1 level ns|ew [bridge kind id]
 tunnel x0 y0 x1 y1 level ns|ew
 station "Name"                  # stations are numbered from 1 in the order they appear
@@ -152,13 +154,13 @@ that carry a list (`lay_track`, `lift_track`: four numbers per piece; `set_signa
 
 ```
 u32  magic "WBSV"
-u32  version (5)
+u32  version (6)
 u32  n, then n strings: object ids in content order       (lets a newer build remap indices)
 u32  n, then n strings: vehicle ids
 u32  n, then n strings: cargo ids                          (must be the same list on loading)
 u32  n, then n strings: bridge kind ids                    (the same)
      the state stream: content hash, seed, tick, random generator, calendar, map (name, size,
-     corners, tiles with their formations and guideways, objects, backdrop), stations with their cargo,
+     corners, tiles with their formations and guideways, objects, big curves, backdrop), stations with their cargo,
      lines, trains with what they carry, towns and their houses, depots, the block rule,
      companies with their books, pending commands
 ```

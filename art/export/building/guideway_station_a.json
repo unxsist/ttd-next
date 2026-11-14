@@ -8,14 +8,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -11.4528,
-   -47.5018,
-   -9.3681
+   -11.452,
+   -47.5019,
+   -9.3678
   ],
   "max": [
-   11.4522,
-   45.003,
-   8.2018
+   11.452,
+   45.0027,
+   9.2811
   ]
  },
  "parts": [],
@@ -48,6 +48,11 @@
   "gate_l_5": [
    -1.96,
    29.7,
+   1.0
+  ],
+  "bench_l": [
+   -5.88,
+   11.0,
    1.0
   ],
   "stair_foot_l": [
@@ -93,6 +98,11 @@
   "gate_r_5": [
    1.96,
    29.7,
+   1.0
+  ],
+  "bench_r": [
+   5.88,
+   11.0,
    1.0
   ],
   "stair_foot_r": [
@@ -146,11 +156,12 @@
    1.0
   ]
  },
- "tris": 52932,
+ "tris": 88963,
  "materials": [
   "m_stone_concrete",
   "m_paving_2050",
   "m_paint_timber",
+  "m_iron",
   "m_steel",
   "glass_clear",
   "m_iron_paint",
@@ -158,29 +169,32 @@
   "m_timber_boards",
   "emit_screen",
   "foliage_weeds",
+  "m_cloth",
   "foliage_roofgarden",
+  "m_gravel",
+  "m_earth",
+  "m_timber",
   "emit_lamp",
   "m_solar",
-  "m_road",
-  "m_cloth",
-  "m_iron",
-  "m_earth"
+  "m_road"
  ],
  "vertex_color": true,
- "textures": 15,
- "bytes": 34176052,
- "problems": [],
+ "textures": 18,
+ "bytes": 45232316,
+ "problems": [
+  "88963 triangles, over the 60000 guideline for 'building'"
+ ],
  "notes": "The 2050 station on the maglev line, fifteen years in use: 96 m of elevated side platforms under a canopy of glulam ribs and photovoltaic glass, a stair and a lift each side, two concourse pavilions with flowering roof gardens under the platforms and a forecourt in front (bicycle racks, shuttle bay, cafe tables). FRAME: the line runs along Y, x = 0 is the guideway's axis, z = 0 is the RUNNING SURFACE in the middle of the station; the ground is at z = -9.0 (ground_z); the concourse's front faces -Y; exported with ground=False. The guideway is NOT in this mesh: lay guideway_beam_16m_bare (six of them, y = -48 .. +48) and the pylons (y = -48, -32, ... +48) through it; the station's own columns stand at y = +/-8, +/-24, +/-40 and nothing of it is nearer the axis than 1.94 m except the platform nosing (1.80 m, z = 0.88 .. 1.00). Slot glass_clear is glass people see THROUGH (edge screens, balustrades, lift shafts, shelter, shop fronts, the canopy's crown): give it a translucent material; it is exported as alpha blend. Platform top z = +1.00 (the train's floor), gates at the train's six doors a side for a three-car set standing centred (platform.gates_y). Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage_weeds only. No text anywhere: the boards carry bars and lines.",
  "wmask": {
   "file": "guideway_station_a_wmask.png",
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 4.8,
-  "coverage": 0.361,
-  "area_m2": 16329.95,
-  "borrowed_faces": 24972,
-  "seconds": 5.4,
+  "px_per_m": 4.3,
+  "coverage": 0.306,
+  "area_m2": 17353.29,
+  "borrowed_faces": 63477,
+  "seconds": 510.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -193,10 +207,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.26,
-   0.046,
-   0.132,
-   0.186
+   0.297,
+   0.051,
+   0.126,
+   0.189
   ]
  },
  "era": 2050,
@@ -205,7 +219,7 @@
  "ground_z": -9.0,
  "running_height_m": 9.0,
  "length_m": 96.0,
- "height_m": 17.2,
+ "height_m": 18.28,
  "platform": {
   "floor_z": 1.0,
   "nosing_x": 1.8,

@@ -70,12 +70,20 @@ enum class CmdType : u8 {
     SendToDepot = 40,    // a0 train, a1 depot, or -1 = the one it reaches soonest. It runs there, goes in and stays.
                          // TrainSetLine sends it out again (or cancels the trip).
     SellTrain = 41,      // a0 train, in a depot. Result cost = minus what it fetches.
-    Count = 42
+    PlaceIndustry = 42,  // a0 type (index into Content::industries), a1 x, a2 y: its south-west tile. (Map making.)
+    SendBack = 44,       // a0 train, standing: it turns round and runs back to the nearest earlier stop it can
+                         // reach, and goes on with its line from there. The way out of a deadlock.
+    Recall = 45,         // a0 train: lifted off the track into the company's nearest depot at once, stopped.
+                         // Costs the tier's recall fee (a share of its value). For a stranded train.
+    SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.) At
+                         // tick 0, before anything is spent, it also gives every company the tier's start money.
+    Count = 46
 };
 
 struct Command {
     u32 tick = 0;      // the tick this command applies on (0 = as soon as possible)
     u8 company = 0;
+    WorldId world = kHomeWorld; // the world it acts on
     CmdType type = CmdType::Nop;
     i32 a[6] = {0, 0, 0, 0, 0, 0};
     char text[32] = {}; // zero-terminated, only used by SetName and CreateTown
@@ -236,6 +244,10 @@ inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, s
 inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
 inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType::SendToDepot, static_cast<i32>(train), static_cast<i32>(depot)); }
 inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
+inline Command place_industry(i32 type, i32 x, i32 y) { return make(CmdType::PlaceIndustry, type, x, y); }
+inline Command set_tier(i32 tier) { return make(CmdType::SetTier, tier); }
+inline Command send_back(u32 train) { return make(CmdType::SendBack, static_cast<i32>(train)); }
+inline Command recall(u32 train) { return make(CmdType::Recall, static_cast<i32>(train)); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 Command set_signals(const std::vector<SignalItem>& items);

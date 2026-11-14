@@ -346,7 +346,22 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
     }
 }
 
+// Base prices times the tier's factor, item by item and in each column.
+void scale_plan(const World& w, Plan& plan) {
+    const TierRules* t = w.tier_rules();
+    if (t == nullptr || t->build_permille == 1000) return;
+    const i32 f = t->build_permille;
+    for (PlanItem& it : plan.items) it.cost = static_cast<i32>(scale_permille(it.cost, f));
+    plan.cost_track = scale_permille(plan.cost_track, f);
+    plan.cost_earth = scale_permille(plan.cost_earth, f);
+    plan.cost_bridge = scale_permille(plan.cost_bridge, f);
+    plan.cost_tunnel = scale_permille(plan.cost_tunnel, f);
+    plan.cost_vehicles = scale_permille(plan.cost_vehicles, f);
+    plan.cost = plan.cost_track + plan.cost_earth + plan.cost_bridge + plan.cost_tunnel + plan.cost_vehicles;
+}
+
 void finish_money(const World& w, const Command& c, Plan& plan) {
+    if (c.type != CmdType::Undo) scale_plan(w, plan); // an undo gives back what was paid
     const Company& co = w.companies[c.company];
     plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
     if (co.unlimited) return;
@@ -1042,7 +1057,9 @@ bool build_handles(CmdType t) {
     case CmdType::RemoveDepot:
     case CmdType::CreateTown:
     case CmdType::SetSignals:
+    case CmdType::SetTier:
     case CmdType::ShapeLand:
+    case CmdType::PlaceIndustry:
     case CmdType::Undo:
     case CmdType::SetRules: return true;
     default: break;
@@ -1095,6 +1112,7 @@ Plan build_command(World& w, const Command& c, bool exec) {
     }
     case CmdType::LiftTrack: {
         plan_lift_track(w, c, plan, ov);
+        scale_plan(w, plan);
         plan.available = w.companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : w.companies[c.company].money;
         if (exec && plan.ok() && !ov.changed.empty()) {
             UndoRecord rec;
@@ -1126,7 +1144,7 @@ Plan build_command(World& w, const Command& c, bool exec) {
                 st.owner = c.company;
                 st.ref_tile = pp.tiles[0];
                 st.town = nearest_town(w, w.map.tile_x(pp.tiles[0]), w.map.tile_y(pp.tiles[0]), kTownReachTiles);
-                for (StationCargo& sc : st.cargo) sc.rating = kRatingStart;
+                for (StationCargo& sc : st.cargo) sc.rating = tier_rating_start(w);
                 // Named after its town; a second station there gets a number.
                 u32 same_town = 0;
                 for (u32 i = 0; i < w.stations.slot_count(); ++i)
@@ -1204,6 +1222,62 @@ Plan build_command(World& w, const Command& c, bool exec) {
         }
         break;
     }
+    case CmdType::PlaceIndustry: {
+        const Map& m = w.map;
+        const i32 type = c.a[0];
+        const i32 x0 = c.a[1];
+        const i32 y0 = c.a[2];
+        if (type < 0 || type >= static_cast<i32>(w.content->industries.size())) {
+            problem(plan, Err::UnknownType, x0, y0, -1);
+            break;
+        }
+        const IndustryType& it = w.content->industries[static_cast<std::size_t>(type)];
+        if (x0 < 1 || y0 < 1 || x0 + it.fp_w >= m.width() || y0 + it.fp_h >= m.height()) {
+            problem(plan, Err::OutOfMap, x0, y0, -1);
+            break;
+        }
+        i32 lo = kMaxHeight;
+        i32 hi = 0;
+        for (i32 y = y0; y <= y0 + it.fp_h; ++y)
+            for (i32 x = x0; x <= x0 + it.fp_w; ++x) {
+                lo = min_of(lo, m.corner(x, y));
+                hi = max_of(hi, m.corner(x, y));
+            }
+        for (i32 y = y0; y < y0 + it.fp_h; ++y) {
+            for (i32 x = x0; x < x0 + it.fp_w; ++x) {
+                const Tile& t = m.tile(x, y);
+                if ((t.flags & kTileBlocked) != 0) problem(plan, Err::ObjectInTheWay, x, y, -1);
+                else if (t.track != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone) problem(plan, Err::TrackInTheWay, x, y, -1);
+                else if (t.ground == static_cast<u8>(Ground::Water)) problem(plan, Err::WaterInTheWay, x, y, -1);
+            }
+        }
+        if (hi - lo > 3) problem(plan, Err::NeedsFlatLand, x0, y0, -1, hi - lo); // a yard levels up to 3 m
+        if (!plan.ok() || !exec) break;
+        Industry ind;
+        ind.type = static_cast<u16>(type);
+        ind.x = x0;
+        ind.y = y0;
+        ind.level = hi;
+        ind.town = nearest_town(w, x0 + it.fp_w / 2, y0 + it.fp_h / 2, 4 * kTownReachTiles);
+        const Town* town = w.towns.get(ind.town);
+        ind.name = town != nullptr ? town->name + " " + it.name : it.name;
+        plan.id = w.industries.create(std::move(ind));
+        std::vector<u32> tiles;
+        for (i32 y = y0; y < y0 + it.fp_h; ++y) {
+            for (i32 x = x0; x < x0 + it.fp_w; ++x) {
+                Tile& t = w.map.tile(x, y);
+                t.flags = static_cast<u8>(t.flags | kTileBlocked);
+                tiles.push_back(m.tile_index(x, y));
+            }
+        }
+        clear_loose_objects(w, tiles, nullptr);
+        for (u32 s = 0; s < w.stations.slot_count(); ++s)
+            if (w.stations.alive_at(s)) station_update_acceptance(w, s);
+        ++w.land_revision;
+        ++w.meta_revision;
+        world_event(w, EventType::LandChanged, 0, 0);
+        break;
+    }
     case CmdType::CreateTown: {
         if (!w.map.has_tile(c.a[0], c.a[1])) {
             problem(plan, Err::OutOfMap, c.a[0], c.a[1], -1);
@@ -1218,6 +1292,20 @@ Plan build_command(World& w, const Command& c, bool exec) {
             t.name.assign(c.text, n);
             plan.id = w.towns.create(std::move(t));
             ++w.meta_revision;
+        }
+        break;
+    }
+    case CmdType::SetTier: {
+        if (c.a[0] < 0 || c.a[0] >= static_cast<i32>(w.content->tiers.size())) {
+            problem(plan, Err::BadArgument, -1, -1, -1);
+            break;
+        }
+        if (exec) {
+            w.tier = static_cast<u8>(c.a[0]);
+            // At the start of a game (nothing spent yet) the companies get the tier's starting cash.
+            const TierRules* t = w.tier_rules();
+            for (Company& co : w.companies)
+                if (w.tick == 0 && co.active && !co.unlimited && co.total.expenses() == 0 && co.total.income == 0 && t != nullptr) co.money = t->start_money;
         }
         break;
     }

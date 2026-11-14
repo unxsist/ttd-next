@@ -45,6 +45,13 @@ struct DragOptions {
 // `reached`, when given, receives the node the route really ends at.
 Command drag_track(const Map& map, const Content& content, Node from, Node to, const DragOptions& options, Node* reached = nullptr);
 
+// Track along any route: consecutive directed surface pieces (PieceRef, direction of travel),
+// each starting where the last ended and at most 45 degrees round from it. The profile is
+// chosen as for drag_track (banks, cuttings, bridges and tunnels by arithmetic; the levels of
+// track already at either end). For tools that find their own way: the autopilot, a path tool.
+// An empty command when the route does not join up.
+Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route, const DragOptions& options);
+
 // The same route, as a LiftTrack command for the pieces that exist along it.
 Command drag_remove(const Map& map, Node from, Node to, const DragOptions& options);
 

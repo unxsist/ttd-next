@@ -29,24 +29,18 @@ SAMPLES = int(ARGS.get("samples", 40))
 
 # id, x, y, rotation about Z. The street runs along X; plots front it at y = -4 (a 2 x 2 building therefore sits at y = +4).
 TOWN = [
-    ("house_cottage_c", -44, 0, 0), ("building_2050_infill_a", -36, 0, 0), ("house_cottage_a", -28, 0, 0),
-    ("building_2050_apartments_a", -16, 4, 0), ("house_terrace_b", -4, 0, 0),
-    ("building_2050_corner_a", 14, 0, 0), ("house_timber_a", 26, 0, 0), ("building_2050_terrace_a", 38, 0, 0), ("house_cottage_b", 50, 0, 0),
-    ("building_2050_market_a", 62, 4, 0), ("church_a", -40, 30, 0), ("house_villa_a", 6, 24, 0), ("house_terrace_a", -6, 24, 0), ("shop_a", 22, 24, 0),
+    ("building_2050_market_a", -56, 4, 0), ("house_cottage_c", -44, 0, 0), ("building_2050_infill_a", -36, 0, 0), ("house_cottage_a", -28, 0, 0),
+    ("building_2050_terrace_a", -16, 0, 0), ("house_timber_a", -4, 0, 0), ("building_2050_corner_a", 14, 0, 0), ("building_2050_apartments_a", 30, 4, 0),
+    ("house_cottage_b", 42, 0, 0), ("church_a", -40, 32, 0), ("house_villa_a", -14, 26, 0), ("house_terrace_a", 2, 24, 0),
 ]
+# (distance, lens, f-stop, elevation), target. "street" is the game camera pulled back to hold the whole street; "near" the corner.
 VIEWS = {
+    "street": ((280.0, 85.0, 2.4, 38.0), (-13, 2, 5.0)),
+    "near": ((72.0, 85.0, 2.0, 32.0), (17, -2, 5.0)),
+    "near_west": ((60.0, 85.0, 2.0, 32.0), (-30, -1, 4.0)),
     "far": ((250.0, 135.0, 2.4, 38.0), (8, 4, 5.0)),
-    "apart": ((95.0, 85.0, 2.0, 30.0), (-17, 0, 7.0)),
-    "apart_close": ((48.0, 85.0, 2.0, 27.0), (-17, -4, 4.0)),
-    "roof": ((60.0, 85.0, 2.0, 50.0), (-16, 4, 15.0)),
-    "corner": ((80.0, 85.0, 2.0, 30.0), (16, -1, 5.5)),
-    "corner_close": ((42.0, 85.0, 2.0, 26.0), (9, -4, 2.5)),
-    "terrace": ((80.0, 85.0, 2.0, 30.0), (38, -1, 5.0)),
-    "market": ((90.0, 85.0, 2.0, 30.0), (60, 2, 4.5)),
-    "infill": ((70.0, 85.0, 2.0, 30.0), (-36, -1, 4.5)),
-    "west": ((150.0, 135.0, 2.4, 34.0), (-22, 2, 6.0)),
-    "east": ((150.0, 135.0, 2.4, 34.0), (36, 2, 5.0)),
 }
+SUN = dict(sun_az=292.0, sun_el=22.0)      # a spring evening: low, from the west-north-west
 
 
 def ground():
@@ -65,7 +59,7 @@ def ground():
     g.box((-70, -10.4, -0.1), (78, -5.4, 0.02), "m_cobble", one, skip=("z0",))                 # the street
     for (ya, yb) in ((-12.0, -10.4), (-5.4, -4.05)):                                             # flagged pavements, a kerb's height up
         g.box((-70, ya, -0.1), (78, yb, 0.1), "m_paving", (0.96, 0.96, 0.96), skip=("z0",))
-    g.box((0.4, -4.05, -0.1), (6.5, 40, 0.02), "m_cobble", (0.97, 0.97, 0.97), skip=("z0",))    # the side street beside the corner building
+    g.box((0.6, -4.05, -0.1), (6.4, 40, 0.02), "m_cobble", (0.97, 0.97, 0.97), skip=("z0",))    # the side street beside the corner building
     g.box((-70, 14.5, -0.1), (78, 17.0, 0.015), "m_review_lane", one, skip=("z0",))             # a back lane
     st = g.to_object("_town_street", bevel_width=0.0)
     return [gr, st]
@@ -95,8 +89,8 @@ def main():
     bpy.context.view_layer.update()
     print(f"town: loaded {len(placed)} objects in {time.time() - t0:.0f} s")
     objs = [p[0] for p in placed] + ground()
-    views = [v for v in ARGS.get("views", "far,apart").split(",") if v in VIEWS]
-    kw = dict(figure=False, ground=False, samples=SAMPLES, look="None")
+    views = [v for v in ARGS.get("views", "street,near").split(",") if v in VIEWS]
+    kw = dict(figure=False, ground=False, samples=SAMPLES, look="None", **SUN)
     if "clean" not in ARGS or "both" in ARGS:
         for i, (ob, side, path) in enumerate(placed):
             try:

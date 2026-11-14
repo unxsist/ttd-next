@@ -21,6 +21,7 @@ constexpr int kExtendSteps = 4;         // signals a fast train may take in one 
 constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for a train coming the other way
 constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
 constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
+constexpr u32 kAutoResolveTicks = 600;  // on tiers that do, the game frees a ring this long after finding it
 
 // ---- Land and undo -----------------------------------------------------------
 constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
@@ -68,7 +69,7 @@ constexpr i64 kProfileBendCost = 200;  // per change of gradient
 constexpr i32 kReachTiles = 12;        // how far a platform tile collects and delivers
 constexpr i32 kAcceptMin = 100;        // acceptance points a station needs to accept a cargo
 constexpr i32 kComfortBase = 100;      // units that can wait without anyone minding ...
-constexpr i32 kComfortPlatformTile = 20; // ... plus this per platform tile
+constexpr i32 kComfortPlatformTile = 40; // ... plus this per platform tile
 constexpr u32 kRatingPeriod = 150;
 constexpr i32 kRatingStep = 8;
 constexpr i32 kRatingStart = 700;      // Cozy; tiers arrive with slice 3
@@ -81,6 +82,15 @@ constexpr u32 kGenPeriod = 300;        // houses offer passengers and mail ten t
 constexpr i32 kPaxRate = 600;          // per mille per person per month
 constexpr i32 kMailRate = 150;
 constexpr i32 kTownReachTiles = 40;    // a house belongs to the nearest town within this distance
+// Town growth (spec 08 4.4, 4.6, the Cozy tier).
+constexpr i32 kGrowUnit = 600;         // thousandths of a growth step a month, scaled by size and service
+constexpr i32 kNaturalService = 150;   // the service of a town nobody serves, per mille
+constexpr i32 kServicePassengers = 600; // per mille, all its passengers carried
+constexpr i32 kServiceMail = 200;
+constexpr i32 kServiceWant = 150;      // its want met last month
+constexpr u32 kWantPopulation = 300;   // a town this big wants flour ...
+constexpr u32 kWantPeople = 20;        // ... a tonne a month for every this many people
+constexpr i32 kGrowPlots = 8;          // a house goes on one of the nearest this many plots
 
 // ---- Lines and loading (spec 11) -----------------------------------------------
 constexpr u32 kLoadStep = 30;

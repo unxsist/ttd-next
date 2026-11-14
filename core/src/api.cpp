@@ -124,6 +124,19 @@ void Sim::publish_locked() {
             v.town = s.town;
             fresh->stations.push_back(std::move(v));
         }
+        for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+            if (!world_.industries.alive_at(i)) continue;
+            const Industry& d = world_.industries.at(i);
+            IndustryView v;
+            v.id = world_.industries.id_at(i);
+            v.name = d.name;
+            v.type = d.type;
+            v.x = d.x;
+            v.y = d.y;
+            v.level = d.level;
+            v.town = d.town;
+            fresh->industries.push_back(std::move(v));
+        }
         for (u32 i = 0; i < world_.depots.slot_count(); ++i) {
             if (!world_.depots.alive_at(i)) continue;
             const Depot& d = world_.depots.at(i);
@@ -196,6 +209,20 @@ void Sim::publish_locked() {
         }
         snap->stations.push_back(std::move(v));
     }
+    for (u32 i = 0; i < world_.industries.slot_count(); ++i) {
+        if (!world_.industries.alive_at(i)) continue;
+        const Industry& d = world_.industries.at(i);
+        IndustryStatus v;
+        v.id = world_.industries.id_at(i);
+        v.cargo.resize(cargo_kinds);
+        for (std::size_t c = 0; c < cargo_kinds; ++c) {
+            v.cargo[c].produced_last_month = d.cargo[c].produced_last;
+            v.cargo[c].transported_last_month = d.cargo[c].transported_last;
+            v.cargo[c].received_last_month = d.cargo[c].received_last;
+            v.cargo[c].stock = d.cargo[c].stock;
+        }
+        snap->industries.push_back(std::move(v));
+    }
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
@@ -209,6 +236,11 @@ void Sim::publish_locked() {
         v.visited = town.visited;
         v.month = town.month;
         v.last_month = town.last_month;
+        v.service = town.service;
+        v.grown = town.grown;
+        v.no_room = town.no_room;
+        v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
+        if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
@@ -242,6 +274,7 @@ void Sim::publish_locked() {
         v.reason = static_cast<u8>(t.reason);
         v.depot_target = t.depot_target;
         v.value = train_value(world_, t);
+        v.fix = t.fix;
         v.blocked_by = t.blocked_by;
         v.depot = (in_depot || t.emerging) ? t.depot : kNoId;
         v.vehicle_flags = t.vflags;

@@ -144,11 +144,11 @@ def zone(i):
 
 def nose_shape(f):
     """(half-width factor, top, bottom, how far the section has gone from the saloon's towards an ellipse) at fraction f."""
-    w = (1.0 - f ** 2.6) ** (1.0 / 2.1)
-    zt = Z_TIP + (Z_TOP - Z_TIP) * (1.0 - f ** 1.9) ** (1.0 / 1.55)
-    zb = Z_TIP - (Z_TIP - Z_BOT) * (1.0 - f ** 3.2) ** (1.0 / 2.4)
+    w = (1.0 - f ** 1.9) ** (1.0 / 1.7)          # it tapers along its whole length, to a point, not a knob
+    zt = Z_TIP + (Z_TOP - Z_TIP) * (1.0 - f ** 1.5) ** (1.0 / 1.3)     # the roof line falls early, in one long curve
+    zb = Z_TIP - (Z_TIP - Z_BOT) * (1.0 - f ** 2.6) ** (1.0 / 2.2)
     t = min(max((f - 0.12) / 0.83, 0.0), 1.0)
-    return w, zt, zb, 0.86 * t * t * (3 - 2 * t)
+    return w, zt, zb, 0.62 * t * t * (3 - 2 * t)                       # the sides stay flat-ish: a wedge, not an egg
 
 
 def nose_rows(f):
@@ -709,19 +709,24 @@ def nose_fittings(car, rear=False):
     anchors.update({"light_head_l": (-float(xh[0]), yl, float(zh[0])), "light_head_r": (float(xh[0]), yl, float(zh[0])), "light_tail_l": (-float(xt[0]), yl, float(zt[0])),
                     "light_tail_r": (float(xt[0]), yl, float(zt[0]))})
     # the third head lamp, on the centre line above the windscreen
-    o += nose_patch(car, F_W0 - 0.035, F_W0 - 0.012, 0.955, 0.9999, 0.004, head, "head_lamp_top", 1, 4)
+    o += nose_patch(car, F_W0 - 0.05, F_W0 - 0.004, 0.935, 0.9999, 0.0025, "nosnow_lens_dark", "head_lamp_top_housing", 2, 4)
+    o += nose_patch(car, F_W0 - 0.035, F_W0 - 0.016, 0.955, 0.9999, 0.0045, head, "head_lamp_top", 1, 4)
     xt2, zt2 = nose_point(F_W0 - 0.024, np.array([1.0]))
     anchors["light_head_top"] = (0.0, car.y0 - (F_W0 - 0.024) * NOSE, float(zt2[0]))
-    # the coupler cover: its centre joint from the ring joint to the point, and the hinge fairings on the ring
-    o.append(bead([(0.0, p[1], p[2] + 0.001) for p in nose_line(car, F_HATCH, 0.985, 1.0, 1.0, 14, 0.0)], 0.005, name="cover_joint"))
-    for sx in (-1, 1):
-        x, z = nose_point(F_HATCH, np.array([0.80]))
-        o.append(rs.box(sx * float(x[0]) - 0.035, sx * float(x[0]) + 0.035, car.y0 - F_HATCH * NOSE - 0.02, car.y0 - F_HATCH * NOSE + 0.13, float(z[0]) - 0.012, float(z[0]) + 0.02, IV, 0.01, "cover_hinge", "seams"))
     # hatches low on the nose's sides
     side = []
     for (fa, fb, sa, sb) in ((0.50, 0.60, 0.07, 0.15), (0.30, 0.42, 0.06, 0.13)):
         loop = nose_line(car, fa, fb, sa, sa, 8)[:-1] + nose_line(car, fb, fb, sa, sb, 6)[:-1] + nose_line(car, fb, fa, sb, sb, 8)[:-1] + nose_line(car, fa, fa, sb, sa, 6)[:-1]
         side.append(bead(loop, 0.005, name="nose_hatch", closed=True))
+    # the crew's door on each side of the cab, round the cab's side window, and its grab handle
+    fa, fb = F_CAB0 - 0.014, F_CAB1 + 0.014
+    sa, sb = s_of_z(Z_FLOOR + 0.03), s_of_z(Z_B1 + 0.07)
+    loop = nose_line(car, fa, fb, sa, sa, 8)[:-1] + nose_line(car, fb, fb, sa, sb, 10)[:-1] + nose_line(car, fb, fa, sb, sb, 8)[:-1] + nose_line(car, fa, fa, sb, sa, 10)[:-1]
+    side.append(bead(loop, 0.006, name="cab_door", closed=True))
+    side.append(rs.tube(nose_line(car, fa - 0.022, fa - 0.022, s_of_z(1.30), s_of_z(2.05), 6, 0.045), 0.014, ST, 8, name="cab_handle", part="doors"))
+    for t_ in (s_of_z(1.30), s_of_z(2.05)):
+        x, z = nose_point(fa - 0.022, np.array([t_]))
+        side.append(rs.revolve(rs.disc_profile(0.02, -0.01, 0.046), "X", (float(x[0]), car.y0 - (fa - 0.022) * NOSE, float(z[0])), 10, ST, "cab_handle_foot", "doors"))
     # wipers, parked at the foot of the windscreen
     fw = F_B - 0.035
     wip = nose_line(car, fw, fw - 0.10, 0.90, 0.97, 10, 0.03)

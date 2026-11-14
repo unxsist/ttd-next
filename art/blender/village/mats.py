@@ -57,6 +57,7 @@ SLOTS = {
     "glass_window": dict(tex=None, tile=1.0, rough=0.06, flat=(0.04, 0.05, 0.06), alpha=0.3),
     "emit_hearth": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.42, 0.08), emit=6.0),
     "emit_window": dict(tex=None, tile=1.0, rough=0.5, flat=(1.0, 0.72, 0.38), emit=1.5),
+    "emit_room": dict(tex=None, tile=1.0, rough=0.9, flat=(1.0, 0.78, 0.52), emit=0.8),   # 2050: the ceiling of a room with the lights on, seen through the glass
     # ---- the 2050 town (t2050.py). Slot names choose the weathering class: m_stone_* weathers as ashlar (rain streaks, algae, moss),
     # m_timber_* as timber (silvers, damp at the foot), m_iron as iron (rust), m_paving_* as paving, everything else as plain grime
     "m_stone_concrete": dict(tex="concrete_2050", tile=2.4, rough=(0.86, -0.05, 0.03), flat=srgb("#8C8A84"), normal=0.35),   # the structures artist's photograph

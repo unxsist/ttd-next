@@ -1,6 +1,7 @@
 // Passengers and mail, what a station accepts and how well it is rated, loading and
 // unloading, payment, and the monthly books: docs/mechanics 06, 07, 08, 11 and 12 in the
 // simplest form that is still honest (docs/core/api.md, "Playing", lists what is left out).
+#include <algorithm>
 #include <vector>
 
 #include "sim_internal.h"
@@ -18,6 +19,228 @@ bool station_reaches(const Map& m, const Station& st, u32 tile) {
     for (const u32 ti : st.tiles)
         if (max_of(abs_of(m.tile_x(ti) - x), abs_of(m.tile_y(ti) - y)) <= kReachTiles) return true;
     return false;
+}
+
+// Does the station reach any tile of the rectangle x0..x1, y0..y1 (inclusive)?
+bool station_reaches_rect(const Map& m, const Station& st, i32 x0, i32 y0, i32 x1, i32 y1) {
+    for (const u32 ti : st.tiles) {
+        const i32 sx = m.tile_x(ti);
+        const i32 sy = m.tile_y(ti);
+        const i32 dx = sx < x0 ? x0 - sx : (sx > x1 ? sx - x1 : 0);
+        const i32 dy = sy < y0 ? y0 - sy : (sy > y1 ? sy - y1 : 0);
+        if (max_of(dx, dy) <= kReachTiles) return true;
+    }
+    return false;
+}
+
+bool station_reaches_industry(const World& w, const Station& st, const Industry& ind) {
+    const IndustryType& it = w.content->industries[ind.type];
+    return station_reaches_rect(w.map, st, ind.x, ind.y, ind.x + it.fp_w - 1, ind.y + it.fp_h - 1);
+}
+
+bool industry_accepts(const IndustryType& it, u32 cargo) {
+    for (const i16 c : it.accepts)
+        if (c >= 0 && static_cast<u32>(c) == cargo) return true;
+    return false;
+}
+
+// `units` of a cargo made at a place (houses, an industry) go to the best-rated station in
+// reach that collects it: the rating is the share that comes. Returns what came.
+template <class Reaches>
+u32 offer_cargo(World& w, u32 cargo, u32 units, Reaches reaches) {
+    StationCargo* best = nullptr;
+    for (u32 s = 0; s < w.stations.slot_count(); ++s) {
+        if (!w.stations.alive_at(s)) continue;
+        Station& st = w.stations.at(s);
+        StationCargo& sc = st.cargo[cargo];
+        if (!sc.active || !reaches(st)) continue;
+        if (best == nullptr || sc.rating > best->rating) best = &sc;
+    }
+    if (best == nullptr) return 0;
+    const u32 milli = best->carry + units * static_cast<u32>(max_of(best->rating, 0));
+    best->carry = static_cast<u16>(milli % 1000u);
+    best->waiting += milli / 1000u;
+    return milli / 1000u;
+}
+
+// An industry's production step, every balance::kGenPeriod ticks (spec 09 4.2, 4.4).
+void industry_produce(World& w, u32 slot) {
+    Industry& ind = w.industries.at(slot);
+    const IndustryType& it = w.content->industries[ind.type];
+    const auto reaches = [&](const Station& st) { return station_reaches_industry(w, st, ind); };
+    const auto make = [&](i16 cargo, u32 units) {
+        if (cargo < 0 || cargo >= kMaxCargo || units == 0) return;
+        IndustryCargo& ic = ind.cargo[cargo];
+        ic.produced_month += units;
+        ic.transported_month += offer_cargo(w, static_cast<u32>(cargo), units, reaches);
+    };
+    if (it.kind == IndustryKind::Primary) {
+        for (const CargoAmount& out : it.produce) { // a month's output in ten steps, the remainder carried
+            if (out.cargo < 0 || out.cargo >= kMaxCargo) continue;
+            IndustryCargo& ic = ind.cargo[out.cargo];
+            const u32 sum = ic.rem + static_cast<u32>(out.amount);
+            ic.rem = static_cast<u16>(sum % 10u);
+            make(out.cargo, sum / 10u);
+        }
+    } else if (it.kind == IndustryKind::Processing) {
+        const u32 cap = ind.cap_rem + static_cast<u32>(it.capacity);
+        u32 runs = cap / 10u;
+        for (const CargoAmount& in : it.inputs)
+            if (in.cargo >= 0 && in.cargo < kMaxCargo) runs = min_of(runs, ind.cargo[in.cargo].stock / static_cast<u32>(in.amount));
+        ind.cap_rem = static_cast<u16>(runs == cap / 10u ? cap % 10u : 0u); // unused capacity is not saved up
+        if (runs == 0) return;
+        for (const CargoAmount& in : it.inputs)
+            if (in.cargo >= 0 && in.cargo < kMaxCargo) ind.cargo[in.cargo].stock -= runs * static_cast<u32>(in.amount);
+        for (const CargoAmount& out : it.outputs) make(out.cargo, runs * static_cast<u32>(out.amount));
+    }
+}
+
+// Delivered cargo goes to the first industry in the station's reach that takes it in: into a
+// processing industry's stock, or a consumer's books; else to the station's town.
+void deliver_to_industry(World& w, const Station& st, u32 cargo, u32 units) {
+    if (Town* town = w.towns.get(st.town); town != nullptr) {
+        bool industry = false;
+        for (u32 i = 0; i < w.industries.slot_count() && !industry; ++i)
+            industry = w.industries.alive_at(i) && industry_accepts(w.content->industries[w.industries.at(i).type], cargo) &&
+                       station_reaches_industry(w, st, w.industries.at(i));
+        if (!industry) town->received_month[cargo] += units;
+    }
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        Industry& ind = w.industries.at(i);
+        const IndustryType& it = w.content->industries[ind.type];
+        if (!industry_accepts(it, cargo) || !station_reaches_industry(w, st, ind)) continue;
+        ind.cargo[cargo].received_month += units;
+        if (it.kind == IndustryKind::Processing) ind.cargo[cargo].stock += units;
+        return;
+    }
+}
+
+// ---- Town growth (spec 08 4.4) --------------------------------------------------
+
+i32 town_radius(const Town& t) { return 4 + 3 * static_cast<i32>(isqrt64(static_cast<i64>(t.houses.size()))) / 2; }
+
+// The cargo a town wants (flour, when an industry on the map makes it) and how much a month.
+i32 town_want(const World& w, const Town& t, u32& amount) {
+    amount = 0;
+    if (t.population < kWantPopulation) return -1;
+    const int flour = w.content->find_cargo("flour");
+    if (flour < 0 || flour >= kMaxCargo) return -1;
+    bool made = false;
+    for (u32 i = 0; i < w.industries.slot_count() && !made; ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        const IndustryType& it = w.content->industries[w.industries.at(i).type];
+        for (const CargoAmount& out : it.outputs) made = made || out.cargo == flour;
+        for (const CargoAmount& out : it.produce) made = made || out.cargo == flour;
+    }
+    if (!made) return -1;
+    amount = t.population / kWantPeople;
+    return flour;
+}
+
+// The first tick of a town's month: how well it was served, and how much it grows.
+void town_plan_growth(World& w, u32 slot) {
+    Town& t = w.towns.at(slot);
+    i64 service = w.tier_rules() != nullptr ? w.tier_rules()->natural_service : kNaturalService;
+    if (t.last_month.passengers_offered > 0) service += static_cast<i64>(kServicePassengers) * t.last_month.passengers_carried / t.last_month.passengers_offered;
+    if (t.last_month.mail_offered > 0) service += static_cast<i64>(kServiceMail) * t.last_month.mail_carried / t.last_month.mail_offered;
+    u32 amount = 0;
+    const i32 want = town_want(w, t, amount);
+    if (want >= 0 && amount > 0 && t.received_last[want] >= amount) service += kServiceWant;
+    t.service = static_cast<i32>(service);
+    const i64 size_term = 1000 + 250 * isqrt64(static_cast<i64>(t.houses.size()));
+    t.budget += static_cast<i32>(kGrowUnit * size_term / 1000 * service / 1000);
+    const i32 steps = t.budget / 1000;
+    t.budget %= 1000;
+    t.steps_left = static_cast<u16>(min_of(steps, 60));
+    t.step_every = static_cast<u16>(t.steps_left > 0 ? kMonthTicks / t.steps_left : 0);
+    t.step_wait = static_cast<u16>(t.step_every / 2);
+}
+
+bool is_road(const Tile& t) { return t.ground == static_cast<u8>(Ground::RoadCobble) || t.ground == static_cast<u8>(Ground::LaneDirt); }
+
+// One growth step: a house on one of the plots nearest the centre, by a road (or, in a town
+// that has none, by one of its houses), facing it. Keyed randomness: the same on every machine.
+void town_grow_step(World& w, u32 slot) {
+    Map& m = w.map;
+    Town& t = w.towns.at(slot);
+    const i32 r = town_radius(t);
+    bool roads = false;
+    for (i32 y = max_of(0, t.cy - r); y <= min_of(m.height() - 1, t.cy + r) && !roads; ++y)
+        for (i32 x = max_of(0, t.cx - r); x <= min_of(m.width() - 1, t.cx + r) && !roads; ++x) roads = is_road(m.tile(x, y));
+    std::vector<u32> own; // tiles of its houses
+    for (const House& h : t.houses) own.push_back(h.tile);
+    std::sort(own.begin(), own.end());
+    struct Plot {
+        i32 d, x, y;
+        u8 rot;
+    };
+    std::vector<Plot> plots;
+    for (i32 y = max_of(1, t.cy - r); y <= min_of(m.height() - 2, t.cy + r); ++y) {
+        for (i32 x = max_of(1, t.cx - r); x <= min_of(m.width() - 2, t.cx + r); ++x) {
+            const Tile& tile = m.tile(x, y);
+            if ((tile.flags & kTileBlocked) != 0 || tile.track != 0 || tile.formation != kFormNone || tile.bridge != kAxisNone || tile.station != 0 ||
+                tile.depot != 0 || tile.ground == static_cast<u8>(Ground::Water) || is_road(tile) || tile.owner != 0xFF)
+                continue;
+            if (m.tile_high(x, y) - m.tile_low(x, y) > 2) continue;
+            // Its front: towards the road (or the neighbour) it stands by; rot 0 faces south, 1 east, 2 north, 3 west.
+            int face = -1;
+            for (const int e : {static_cast<int>(kEdgeS), static_cast<int>(kEdgeE), static_cast<int>(kEdgeN), static_cast<int>(kEdgeW)}) {
+                const i32 nx = x + kEdgeDx[e];
+                const i32 ny = y + kEdgeDy[e];
+                if (!m.has_tile(nx, ny)) continue;
+                const bool by = roads ? is_road(m.tile(nx, ny)) : std::binary_search(own.begin(), own.end(), m.tile_index(nx, ny));
+                if (by) {
+                    face = e;
+                    break;
+                }
+            }
+            if (face < 0) continue;
+            const u8 rot = static_cast<u8>(face == kEdgeS ? 0 : (face == kEdgeE ? 1 : (face == kEdgeN ? 2 : 3)));
+            plots.push_back(Plot{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), x, y, rot});
+        }
+    }
+    if (plots.empty()) {
+        t.no_room = true;
+        return;
+    }
+    std::sort(plots.begin(), plots.end(), [](const Plot& a, const Plot& b) { return a.d != b.d ? a.d < b.d : (a.y != b.y ? a.y < b.y : a.x < b.x); });
+    const u32 key = static_cast<u32>(w.seed) ^ (w.tick * 2654435761u);
+    const u32 k = min_of<u32>(kGrowPlots, static_cast<u32>(plots.size()));
+    const Plot& p = plots[hash3(key, pool_index(w.towns.id_at(slot)), 1) % k];
+    // The kind of house: in the centre a terrace, a corner house or a shop; further out a cottage.
+    const bool centre = p.d <= r / 2;
+    std::vector<u16> kinds;
+    for (std::size_t i = 0; i < w.content->objects.size(); ++i) {
+        const ObjectType& ot = w.content->objects[i];
+        if (ot.population == 0 || ot.fp_w != 1 || ot.fp_h != 1 || ot.category != ObjCategory::Building) continue;
+        if ((ot.population >= 7 || ot.accept_cargo >= 0) != centre) continue;
+        kinds.push_back(static_cast<u16>(i));
+    }
+    if (kinds.empty()) return;
+    MapObject o;
+    o.type = kinds[hash3(key, pool_index(w.towns.id_at(slot)), 2) % kinds.size()];
+    o.rot = p.rot;
+    o.x_mm = p.x * kTileMm + kHalfTileMm;
+    o.y_mm = p.y * kTileMm + kHalfTileMm;
+    o.variant = hash3(key, pool_index(w.towns.id_at(slot)), 3);
+    // The plot is cleared of trees and loose things first.
+    Tile& tile = m.tile(p.x, p.y);
+    tile.forest_type = 0;
+    tile.forest_density = 0;
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& lo = m.objects.at(i);
+        if ((w.content->objects[lo.type].flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+        if (lo.x_mm / kTileMm == p.x && lo.y_mm / kTileMm == p.y) m.objects.destroy(m.objects.id_at(i));
+    }
+    const u32 id = m.objects.create(o);
+    tile.flags = static_cast<u8>(tile.flags | kTileBlocked);
+    town_adopt_object(w, id);
+    ++t.grown;
+    t.no_room = false;
+    ++w.land_revision;
+    world_event(w, EventType::HouseBuilt, w.towns.id_at(slot), id);
 }
 
 // `top` points up to x0, falling in a straight line to none at x1.
@@ -61,7 +284,7 @@ void update_rating(World& w, u32 slot) {
             target += static_cast<i32>(100 * clamp_of<i64>(2 * static_cast<i64>(sc.last_speed_mm_s) - expected, 0, span) / span);
             target += 50; // vehicles do not age yet
         }
-        target = clamp_of(target, static_cast<i32>(kRatingFloor), 1000);
+        target = clamp_of(target, w.tier_rules() != nullptr ? w.tier_rules()->rating_floor : static_cast<i32>(kRatingFloor), 1000);
         sc.rating += clamp_of(target - sc.rating, -static_cast<i32>(kRatingStep), static_cast<i32>(kRatingStep));
     }
 }
@@ -134,7 +357,8 @@ void close_month(World& w) {
         if (t.state != TrainState::Limbo && t.state != TrainState::InDepot && t.owner < kMaxCompanies) {
             i64 year = 0;
             for (const u16 v : t.vehicles) year += w.content->vehicles[v].running_cost;
-            const i64 cost = year / 12;
+            const TierRules* tr = w.tier_rules();
+            const i64 cost = (tr != nullptr ? scale_permille(year, tr->running_permille) : year) / 12;
             if (!w.companies[t.owner].unlimited) {
                 charge(w.companies[t.owner], cost, &Books::running);
                 t.month.cost += cost;
@@ -161,7 +385,8 @@ void close_month(World& w) {
         Company& co = w.companies[k];
         if (!co.active) continue;
         if (!co.unlimited) {
-            const i64 due = upkeep[k] + co.upkeep_carry;
+            const TierRules* tr = w.tier_rules();
+            const i64 due = (tr != nullptr ? scale_permille(upkeep[k], tr->upkeep_permille) : upkeep[k]) + co.upkeep_carry;
             co.upkeep_carry = due % 12;
             charge(co, due / 12, &Books::upkeep);
         }
@@ -195,6 +420,19 @@ void close_month(World& w) {
         Town& town = w.towns.at(i);
         town.last_month = town.month;
         town.month = TownMonth();
+        for (int c = 0; c < kMaxCargo; ++c) {
+            town.received_last[c] = town.received_month[c];
+            town.received_month[c] = 0;
+        }
+    }
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        for (IndustryCargo& ic : w.industries.at(i).cargo) {
+            ic.produced_last = ic.produced_month;
+            ic.transported_last = ic.transported_month;
+            ic.received_last = ic.received_month;
+            ic.produced_month = ic.transported_month = ic.received_month = 0;
+        }
     }
 }
 
@@ -210,15 +448,21 @@ i64 payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 des
         const i64 late = static_cast<i64>(transit) - ct.fast_ticks;
         f = (ct.slow_ticks <= 0 || late >= ct.slow_ticks) ? ct.floor_permille : 1000 - (1000 - ct.floor_permille) * late / ct.slow_ticks;
     }
-    return n * (d_m + ct.base_m) * ct.rate_milli / 1000 * f / 1000000;
+    const i64 pay = n * (d_m + ct.base_m) * ct.rate_milli / 1000 * f / 1000000;
+    const TierRules* tr = w.tier_rules();
+    return tr != nullptr ? pay * tr->income_permille / 1000 : pay;
 }
 
 } // namespace economy_impl
 
+i32 town_want_of(const World& w, const Town& t, u32& amount) { return economy_impl::town_want(w, t, amount); }
+
 void station_update_acceptance(World& w, u32 slot) {
     using namespace economy_impl;
     Station& st = w.stations.at(slot);
-    i64 points[2] = {0, 0};
+    i64 points[kMaxCargo] = {};
+    const i32 pax = w.content->passengers;
+    const i32 mail = w.content->mail;
     for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
         if (!w.towns.alive_at(ti)) continue;
         for (const House& h : w.towns.at(ti).houses) {
@@ -226,16 +470,24 @@ void station_update_acceptance(World& w, u32 slot) {
             const MapObject* o = w.map.objects.get(h.object);
             if (o == nullptr) continue;
             const ObjectType& type = w.content->objects[o->type];
-            points[0] += type.accept_passengers;
-            points[1] += type.accept_mail;
+            if (pax >= 0 && pax < kMaxCargo) points[pax] += type.accept_passengers;
+            if (mail >= 0 && mail < kMaxCargo) points[mail] += type.accept_mail;
+            if (type.accept_cargo >= 0 && type.accept_cargo < kMaxCargo) points[type.accept_cargo] += type.accept_cargo_points;
         }
     }
-    const i32 kinds[2] = {w.content->passengers, w.content->mail};
-    for (int k = 0; k < 2; ++k) {
-        if (kinds[k] < 0 || kinds[k] >= kMaxCargo) continue;
-        StationCargo& sc = st.cargo[kinds[k]];
-        sc.accept_points = static_cast<u16>(min_of<i64>(points[k], 65535));
-        sc.accepted = points[k] >= kAcceptMin;
+    // An industry gives 100 points for each cargo it takes in (spec 09 4.1).
+    for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+        if (!w.industries.alive_at(i)) continue;
+        const Industry& ind = w.industries.at(i);
+        if (!station_reaches_industry(w, st, ind)) continue;
+        for (const i16 c : w.content->industries[ind.type].accepts)
+            if (c >= 0 && c < kMaxCargo) points[c] += 100;
+    }
+    const std::size_t kinds = min_of<std::size_t>(w.content->cargo.size(), kMaxCargo);
+    for (std::size_t c = 0; c < kinds; ++c) {
+        StationCargo& sc = st.cargo[c];
+        sc.accept_points = static_cast<u16>(min_of<i64>(points[c], 65535));
+        sc.accepted = points[c] >= kAcceptMin;
     }
 }
 
@@ -250,6 +502,24 @@ void economy_step(World& w) {
     for (u32 s = 0; s < w.towns.slot_count(); ++s) {
         if (!w.towns.alive_at(s) || w.tick % static_cast<u32>(kGenPeriod) != (11u * s) % static_cast<u32>(kGenPeriod)) continue;
         town_produce(w, s);
+    }
+    for (u32 s = 0; s < w.industries.slot_count(); ++s) {
+        if (!w.industries.alive_at(s) || w.tick % static_cast<u32>(kGenPeriod) != (13u * s) % static_cast<u32>(kGenPeriod)) continue;
+        industry_produce(w, s);
+    }
+    // Towns grow, each from its own point in the month.
+    for (u32 s = 0; s < w.towns.slot_count(); ++s) {
+        if (!w.towns.alive_at(s)) continue;
+        if (w.tick >= kMonthTicks && w.tick % kMonthTicks == (37u * s) % kMonthTicks) town_plan_growth(w, s);
+        Town& t = w.towns.at(s);
+        if (t.steps_left == 0) continue;
+        if (t.step_wait > 0) {
+            --t.step_wait;
+            continue;
+        }
+        t.step_wait = t.step_every;
+        --t.steps_left;
+        town_grow_step(w, s);
     }
 }
 
@@ -345,6 +615,7 @@ void train_exchange(World& w, u32 index) {
             line->carried_month[c] += set_down[c];
         }
         world_event(w, EventType::CargoDelivered, train_id, t.last_station, c, set_down[c], paid[c]);
+        deliver_to_industry(w, *st, c, set_down[c]);
     }
     train_refresh_spec(w, t);
 }

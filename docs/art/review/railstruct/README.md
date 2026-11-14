@@ -33,20 +33,31 @@ with dead rows, a gate light and a length of lighting that have failed; photovol
 in thirty replaced by a bluer one; concrete green at the foot of the columns and on north faces; boarding silvered;
 fallen leaves in the corners; rust at the feet of the steel.
 
-**Not good enough yet (one pass, not a second):**
-- It is tidy. The wear is mostly tints and the engine's weathering; there is no graffiti, no sticker, no taped-up
-  notice, no broken pane, no puddle, and nobody in it. From the game camera it is a clean dark roof on a clean deck.
-- The canopy is one plain vault with an abrupt cut end and no fascia; the glulam is the library's grey boards
-  tinted warm, not laminated timber.
-- The pavilions are boxes: boarding on two sides, glass on two, a counter and benches inside. No signs, awnings or
-  shop fittings worth the name.
-- Roof garden: a meadow photograph with clumps of leaves on it. It reads as green roof from the game camera and as
-  a lawn with pompoms close to.
-- Stairs but no escalators; the stairs are open to the weather beyond the canopy's edge.
-- Everything of glass depends on the engine giving slot `glass_clear` a translucent material.
-- My concrete is my own swatch; the guideway's is the track artist's. They have not been seen side by side.
-- The mask is coarse (4.8 px/m for a 96 m asset), and `coplanar_faces` lists 5.3 m2 of hidden contact faces.
-- A four-car train (101.6 m) does not fit its 90 m platforms or its gates.
+**Second pass (14 November), on the plan's five points.** The canopy now reads from above in
+8 m bays: aluminium cover strips over every rib, modules of three ages (first fit, five re-fitted runs in a bluer
+glass, a scatter gone hazy), bird lime under the ridge walkway and along the eaves, moss where water stands, zinc
+fascias and open gutters with leaves and moss in them, arched fascias closing both ends, a galvanised walkway with a
+guard rail along the ridge and a roof ladder. The ribs are glulam: twelve lamellae each laid on its own photographed
+board, finger-jointed in different tones, end grain dark, dark and wet at the eaves, silvered on their sunny faces.
+The concrete is in cells so it can carry lime bloom below the deck joints, rust runs below every bearing and strut
+plate, and green damp at the columns' feet. Signs of people: posters (one torn), stickers on gate posts, screens,
+masts and the shelter, a knee-height scuff line along the screens, cups left on a bench and by a bin, a folded
+paper, cigarette ends where people wait, a delivery roll cage by the cafe door, pigeon spikes on the displays and
+the pavilion's edge, more leaves. The roof garden is sedum mats, three drifts of grasses, a small multi-stemmed tree
+in a timber planter, stepping slabs and a watering can. Each stair has a glass canopy of its own on steel posts.
+The guideway and the train in the new renders are the track and rolling stock artists' real exports.
+
+In the world the concourse faces west (the 2050 map puts the town on that side): that is the instance's rotation;
+the asset's own front stays -Y.
+
+**Still not good enough:**
+- From the game camera the canopy is still a big dark roof: the bays, cover strips and walkway read, the bird lime
+  and the moss only close to. Nothing about it is wrong, but it is calm where the town around it will be busy.
+- On the platform the stickers, posters and scuff line are small at this distance; the floor's wear is tint only.
+- The pavilions are still plain boxes inside; no shop fittings.
+- 88,600 triangles, over the 60,000 guideline for one building (it covers twelve tiles); exported with that noted.
+- The mask is coarse (4.3 px/m); `coplanar_faces` lists hidden contact faces.
+- A four-car train does not fit the platforms or the gates.
 
 ## Third pass, 2026-11-13 evening: structures that fit their sites
 

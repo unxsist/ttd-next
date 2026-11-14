@@ -111,8 +111,9 @@ def scenery(y0, y1, seed=7, old_line=True):
     objs, real = guideway(y0, y1)
     _scene.extend(objs)
     g = stage.ground((0.0, (y0 + y1) / 2), cess_x=None, z=-RUN_H)
-    near = [(-13.0, y0 + 18.0), (-19.0, -6.0), (-11.5, y1 - 22.0), (15.0, -20.0), (12.0, 14.0)]
-    stage._made.extend(stage.backdrop(y0, y1, seed, z=-RUN_H, near=near))
+    # a few trees where the cameras look past the train (instanced, lighter species): scale, and something for the glass to mirror
+    near = [(-13.0, y0 + 18.0), (-19.0, -6.0), (-11.5, y1 - 22.0), (15.0, -20.0), (12.0, 14.0), (17.0, -48.0), (21.0, 30.0), (14.0, 58.0), (-24.0, 40.0), (-16.0, -60.0)]
+    stage._made.extend(stage.backdrop(y0, y1, seed, z=-RUN_H, near=near, far_side=False, cam_side=False))
     if old_line:          # the 1905 line, passing under the guideway
         for i in range(-4, 5):
             stage._made.extend(stage._wx("track_panel_8m", (8.0 * i + 8.0, y0 + 40.0, -RUN_H), 90.0, age=0.6, seed=seed + 3))
@@ -155,6 +156,21 @@ def views(total):
     }
 
 
+def _shoot(view, focus, target, args, name, tag):
+    """One frame; when the shared GPU is full (HIP errors while the Unreal captures run) wait and try again, twice."""
+    import time
+    for attempt in range(3):
+        try:
+            p = stage.shoot("maglev", view, focus, target=target, args=args, name=name, tag=tag)
+            if os.path.exists(p) and os.path.getsize(p) > 20000:
+                return p
+            print(f"mstage: {name}: no image (attempt {attempt + 1})")
+        except Exception as e:  # noqa: BLE001
+            print(f"mstage: {name}: {type(e).__name__}: {e} (attempt {attempt + 1})")
+        time.sleep(45)
+    return None
+
+
 def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", "under", "dusk"), tag=""):
     want = args.get("shots")
     if want:
@@ -177,7 +193,7 @@ def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", 
         if name not in V or name == "dusk":
             continue
         view, target = V[name]
-        out.append(stage.shoot("maglev", view, focus, target=target, args=args, name=name, tag=tag))
+        out.append(_shoot(view, focus, target, args, name, tag))
     if "dusk" in shots:      # the same train with its saloon lit: the glass slot takes the colour of the light inside
         clear_cars()
         surf.GLOW = float(args.get("glow", 3.0))
@@ -185,7 +201,7 @@ def review(args, shots=("wide", "far", "near", "nose", "side", "joint", "roof", 
         vs, total = place_set()
         bpy.context.scene.view_settings.exposure = 1.6
         view, target = V["dusk"]
-        out.append(stage.shoot("maglev", view, vs[0]["objects"], target=target, args=args, name="dusk", tag=tag))
+        out.append(_shoot(view, vs[0]["objects"], target, args, "dusk", tag))
         bpy.context.scene.view_settings.exposure = 0.0
         surf.GLOW = 0.0
     return out

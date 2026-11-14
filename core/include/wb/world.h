@@ -65,6 +65,7 @@ struct TownMonth {
 };
 
 struct Town {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     i32 cx = 0; // centre tile
     i32 cy = 0;
@@ -73,11 +74,46 @@ struct Town {
     TownMonth month;      // the economy month so far
     TownMonth last_month;
     bool visited = false; // a train has called at a station of this town
+    // Slice 2: growth (spec 08 4.4) and its want (4.6).
+    i32 budget = 0;       // thousandths of a growth step
+    u16 steps_left = 0;   // growth steps still to take this month ...
+    u16 step_every = 0;   // ... one every this many ticks
+    u16 step_wait = 0;
+    i32 service = 0;      // per mille, worked out at the start of the month from last month
+    u32 grown = 0;        // houses it has built
+    bool no_room = false; // its last growth step found no plot
+    u32 received_month[kMaxCargo] = {}; // deliveries to the town itself (not to an industry in it)
+    u32 received_last[kMaxCargo] = {};
+};
+
+// ---- Industries ------------------------------------------------------------------
+struct IndustryCargo {
+    u32 produced_month = 0;    // what it made (primary, processing) ...
+    u32 produced_last = 0;
+    u32 transported_month = 0; // ... and what a station took
+    u32 transported_last = 0;
+    u32 received_month = 0;    // what was delivered to it
+    u32 received_last = 0;
+    u32 stock = 0;             // processing: delivered and not yet used
+    u16 rem = 0;               // tenths of a month's output not yet made
+};
+
+struct Industry {
+    WorldId world = kHomeWorld; // the world it is on
+    std::string name;
+    u16 type = 0;  // index into Content::industries
+    i32 x = 0;     // its south-west tile; the footprint is the type's
+    i32 y = 0;
+    i32 level = 0; // the height its yard stands at (the highest corner of the footprint)
+    u32 town = kNoId;
+    u16 cap_rem = 0; // processing: tenths of a month's capacity carried over
+    IndustryCargo cargo[kMaxCargo];
 };
 
 // ---- Depots --------------------------------------------------------------------
 // One tile with a stub of track. Trains are bought here and enter the network through `entry`.
 struct Depot {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     u32 tile = 0;
@@ -104,6 +140,7 @@ struct StationCargo {
 };
 
 struct Station {
+    WorldId world = kHomeWorld; // the world it is on
     std::string name;
     u8 owner = 0;
     std::vector<u32> tiles; // station track tiles, ascending tile index
@@ -202,6 +239,7 @@ struct TrainSpec {
 };
 
 struct Train {
+    WorldId world = kHomeWorld; // the world it is on
     u8 owner = 0;
     TrainState state = TrainState::Limbo;
     u32 line = kNoId;
@@ -241,6 +279,8 @@ struct Train {
     bool turned = false;        // it has changed direction at this stand (it does so once)
     bool claimed = false;       // it holds track ahead of it up to a signal or its platform
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
+    u32 deadlock_tick = 0;      // ... since when
+    u8 fix = 0;                 // the ring's way out, on the train it concerns: 1 send it back, 2 recall it to a depot
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
     // Slice 2: depots and selling.
@@ -327,9 +367,13 @@ enum class EventType : u8 {
                           // fewer), value = how many there are. Reported once per ring.
     TrainEnteredDepot = 14, // a train id, b depot id
     TrainSold = 15,       // a train id (gone now), value = what it fetched
+    HouseBuilt = 16,      // a town id, b the new house's map object id
+    TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
+    TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
 };
 
 struct Event {
+    WorldId world = kHomeWorld; // the world it is on
     u32 tick = 0;
     EventType type = EventType::TrackChanged;
     u32 a = 0;
@@ -352,7 +396,9 @@ struct World {
     Pool<Train> trains;
     Pool<Town> towns;
     Pool<Depot> depots;
+    Pool<Industry> industries;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    u8 tier = 0xFF;    // index into Content::tiers (SetTier), 0xFF: none (base prices, Medium's numbers)
     std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
     u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
@@ -384,7 +430,8 @@ struct World {
 
     // ---- running ----
     void submit(const Command& c); // applies at tick max(c.tick, current tick)
-    void step();                   // one tick: due commands, trains, calendar
+    void step();                   // one tick: due commands, then each world (towns, industries, trains), then the calendar
+    void step_world();             // one world's part of a tick
     CmdResult validate(const Command& c) const; // what execute() would return, without changing anything
     CmdResult execute(const Command& c);        // apply now (map loading, tools, and step() itself)
     // Everything the command would build or remove, its price, and every problem with its
@@ -402,6 +449,7 @@ struct World {
     const TrackGraph& track_graph(); // rebuilds if needed
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
     u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
+    const TierRules* tier_rules() const { return content != nullptr && tier < content->tiers.size() ? &content->tiers[tier] : nullptr; }
 };
 
 // What a train would fetch if it were sold now: what it cost if it has never left the depot it

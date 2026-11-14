@@ -81,7 +81,9 @@ enum class CmdType : u8 {
     PlanRoad = 47,       // a0 town, a1 x, a2 y, a3 class, a4 edges, a5 the population it opens at. (Map making.)
     PlanBlock = 48,      // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 PlotKind. (Map making.)
     PlanReserve = 49,    // a0 town, a1 x0, a2 y0, a3 x1, a4 y1, a5 ReserveKind. (Map making.)
-    Count = 50
+    SetRail = 50,        // ext: 3 numbers per tile: x, y, layer | kind << 4. Upgrades (or takes back) the track of a
+                         // tile in place: wires, relaying for high speed, a guideway. See RailItem.
+    Count = 51
 };
 
 struct Command {
@@ -112,6 +114,15 @@ struct TrackItem {
     u8 formation = 1;   // surface: Formation (flat, or rising to a side). Ignored on other layers and by LiftTrack.
     i8 level = 0;       // surface: the formation's low level. Bridge: deck level. Tunnel: track level.
     u8 bridge_kind = 0; // bridge: index into Content::bridges
+    u8 rail = 0;        // LayTrack: kRailPlain for ordinary track, kRailMaglev for a guideway
+};
+
+// One tile layer of a SetRail command: the rail kind its track shall have.
+struct RailItem {
+    i32 x = 0;
+    i32 y = 0;
+    u8 layer = 0; // Layer
+    u8 kind = 0;  // RailKind
 };
 
 enum class Err : u16 {
@@ -158,6 +169,7 @@ enum class Err : u16 {
     UndoChanged,       // it cannot be undone: something was changed here afterwards
     LineCallsHere,     // a line still calls at the station that would go
     NotOnSale,         // n1 = the year it comes on sale (or 0 when it has been withdrawn): not in this year
+    RailKindDiffers,   // a maglev guideway and ordinary track cannot share a tile layer
     NotImplemented,
     Count
 };
@@ -231,7 +243,7 @@ Command lift_track(const std::vector<TrackItem>& items);
 inline Command build_platform(i32 x, i32 y, i32 axis, i32 length, i32 level, u32 station = kNoId) {
     return make(CmdType::BuildPlatform, x, y, axis, length, level, static_cast<i32>(station));
 }
-inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level) { return make(CmdType::BuildDepot, x, y, entry_edge, level); }
+inline Command build_depot(i32 x, i32 y, i32 entry_edge, i32 level, i32 rail = 0) { return make(CmdType::BuildDepot, x, y, entry_edge, level, rail); }
 inline Command remove_depot(u32 depot) { return make(CmdType::RemoveDepot, static_cast<i32>(depot)); }
 inline Command create_town(i32 cx, i32 cy, std::string_view name) {
     Command c = set_name(0, 0, name);
@@ -262,6 +274,7 @@ inline Command recall(u32 train) { return make(CmdType::Recall, static_cast<i32>
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 Command set_signals(const std::vector<SignalItem>& items);
+Command set_rail(const std::vector<RailItem>& items);
 // One piece: directions 1 = a signal for trains running A to B (south to north, west to east, ...),
 // 2 = B to A, 3 = both (a two-way pair), 0 = none.
 inline Command place_signal(i32 x, i32 y, int layer, int piece, int directions) {
@@ -280,5 +293,6 @@ inline Command remove_signal(i32 x, i32 y, int layer, int piece) { return place_
 // The pieces listed in a LayTrack or LiftTrack command.
 void track_items_of(const Command& c, std::vector<TrackItem>& out);
 void signal_items_of(const Command& c, std::vector<SignalItem>& out);
+void rail_items_of(const Command& c, std::vector<RailItem>& out);
 
 } // namespace wb

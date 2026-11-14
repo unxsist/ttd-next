@@ -426,6 +426,7 @@ Command profile_route(const Map& map, const Content& content, const std::vector<
         it.formation = formation;
         it.level = static_cast<i8>(level);
         it.bridge_kind = made[at].kind;
+        it.rail = options.rail;
         const int ps = from_slope[at];
         li = static_cast<std::size_t>(enter - lo);
         s = ps;
@@ -469,6 +470,37 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
     }
     Command c = cmd::lift_track(items);
     c.company = options.company;
+    return c;
+}
+
+Command rail_along(const Map& map, Node from, Node to, u8 kind, u8 company) {
+    std::vector<RouteStep> steps;
+    std::vector<RailItem> items;
+    Node end = from;
+    if (route_between(from, to, false, steps, end)) {
+        for (const RouteStep& st : steps) {
+            if (!map.has_tile(st.x, st.y)) continue;
+            const Tile& t = map.tile(st.x, st.y);
+            RailItem it;
+            it.x = st.x;
+            it.y = st.y;
+            it.kind = kind;
+            const bool straight_axis = piece_is_straight(st.piece);
+            for (u8 layer = 0; layer < 3; ++layer) {
+                const bool has = layer == kLayerSurface ? (t.track & piece_bit(st.piece)) != 0
+                                                        : (straight_axis && (layer == kLayerBridge ? t.bridge != kAxisNone && axis_piece(t.bridge) == st.piece
+                                                                                                    : t.tunnel != kAxisNone && axis_piece(t.tunnel) == st.piece));
+                if (!has) continue;
+                bool seen = false;
+                for (const RailItem& o : items) seen = seen || (o.x == it.x && o.y == it.y && o.layer == layer);
+                if (seen) continue;
+                it.layer = layer;
+                items.push_back(it);
+            }
+        }
+    }
+    Command c = cmd::set_rail(items);
+    c.company = company;
     return c;
 }
 
@@ -551,7 +583,12 @@ Command platform(const Map& map, i32 x, i32 y, Axis axis, i32 length, u32 statio
 
 Command depot(const Map& map, i32 x, i32 y, Edge entry, u8 company) {
     const Node a{2 * x + kEdgeHx[entry], 2 * y + kEdgeHy[entry]};
-    Command c = cmd::build_depot(x, y, entry, flat_level_for(map, x, y, a, a));
+    // The kind of the track at its door: a maglev depot on a guideway.
+    u8 rail = kRailPlain;
+    const i32 nx = x + kEdgeDx[entry];
+    const i32 ny = y + kEdgeDy[entry];
+    if (map.has_tile(nx, ny) && map.tile(nx, ny).track != 0 && rail_of(map.tile(nx, ny), kLayerSurface) == kRailMaglev) rail = kRailMaglev;
+    Command c = cmd::build_depot(x, y, entry, flat_level_for(map, x, y, a, a), rail);
     c.company = company;
     return c;
 }

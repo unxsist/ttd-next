@@ -109,6 +109,7 @@ i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, 
     const i32 start_d = g.find(start);
     if (start_d < 0 || goals.empty()) return -1;
     const bool traffic = w.signalling != 0;
+    const u8 needs = w.trains.at(index).spec.needs;
 
     World::RouteScratch& sc = w.route;
     const u32 dn = g.directed_count();
@@ -139,6 +140,7 @@ i64 search(World& w, u32 index, PieceRef start, const std::vector<Goal>& goals, 
         for (u32 k = g.succ_first(d); k < g.succ_end(d); ++k) {
             const u32 nd = g.succ(k);
             const PieceRef nr = g.ref_at(nd);
+            if (!rail_allows(piece_rail(m, nr), needs)) continue; // track this train cannot run on
             i32 step = ref_base_len(nr) + (ref_heading(nr) != heading ? kTurnPenaltyMm : 0);
             if (traffic) {
                 const u32 holder = w.res.blocker(nr);

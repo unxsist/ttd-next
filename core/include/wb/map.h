@@ -78,7 +78,14 @@ struct Tile {
     // surface (0 earth, 1 gravel, 2 setts, 3 tarmac, 4 tarmac with markings and kerbs). Under
     // straight track at right angles it is a level crossing.
     u16 road = 0;
+    // The rail kind of each layer's track (docs/core/api.md 17.3): bits 0-1 surface, 2-3 deck,
+    // 4-5 bore; RailKind. All pieces of a layer of a tile share it.
+    u8 rail = 0;
 };
+
+enum RailKind : u8 { kRailPlain = 0, kRailElectric = 1, kRailHighSpeed = 2, kRailMaglev = 3 };
+constexpr u8 rail_of(const Tile& t, int layer) { return static_cast<u8>((t.rail >> (2 * layer)) & 3u); }
+constexpr u8 with_rail(u8 rail, int layer, u8 kind) { return static_cast<u8>((rail & ~(3u << (2 * layer))) | ((kind & 3u) << (2 * layer))); }
 
 constexpr u8 road_edges(u16 road) { return static_cast<u8>(road & 0xFu); }
 constexpr u8 road_class(u16 road) { return static_cast<u8>((road >> 4) & 7u); }

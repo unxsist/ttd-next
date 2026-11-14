@@ -12,6 +12,12 @@ namespace wb::balance {
 // "Starting money": about three times what a first line between two towns costs.
 constexpr i64 kStartMoney = 150000;
 
+// ---- Track kinds (docs/core/api.md 17.3) ----------------------------------------
+constexpr i64 kPriceWires = 120;        // per tile layer: overhead wires
+constexpr i64 kPriceHighSpeed = 500;    // per tile layer: relaid for high speed (wires included)
+constexpr i64 kPriceGuidewayFactor = 4; // a maglev guideway costs this many times ordinary track
+constexpr i32 kUpkeepRailPermille[4] = {1000, 1500, 2000, 3000}; // upkeep of track by its kind
+
 // ---- Path signals (spec 04) --------------------------------------------------
 constexpr i64 kPriceSignal = 60;        // per signal (a two-way pair is two)
 constexpr i64 kSignalMarginMm = 1500;   // a train held at a signal stops this far before its node

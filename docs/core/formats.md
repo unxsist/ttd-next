@@ -84,6 +84,7 @@ track x y pieces flat 7         # ... on a formation of its own (a bank or a cut
                                 #     rise_e | rise_s | rise_w | tilt_ne | tilt_se | tilt_sw | tilt_nw,
                                 #     then its level (the low edge's; a diagonal's may end in .5)
 depot x y s|e|n|w level "Name"  # a depot tile; its track leaves by that side
+rail x y <surface> <deck> <bore>                # track kinds where not plain: 1 wired, 2 high-speed, 3 maglev guideway
 signal x y surface|bridge|tunnel <piece> fwd|rev|both   # fwd faces trains running south to north or west to east
 bridge x0 y0 x1 y1 level ns|ew [bridge kind id]
 tunnel x0 y0 x1 y1 level ns|ew

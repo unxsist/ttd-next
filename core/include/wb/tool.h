@@ -34,6 +34,7 @@ struct DragOptions {
     i32 start_level = -1;    // level at the start when it is not on existing track; -1 = the ground there
     i32 end_level = -1;      // level at the end; -1 = whatever is cheapest (existing track there always wins)
     i32 bridge_kind = -1;    // index into Content::bridges; -1 = the cheapest kind that fits each bridge
+    u8 rail = 0;             // kRailPlain for ordinary track, kRailMaglev for a guideway (wires and high speed: rail_along)
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree
@@ -70,6 +71,11 @@ inline void nearest_corner(i32 x_mm, i32 y_mm, i32& corner_x, i32& corner_y) {
     corner_x = (x_mm + kHalfTileMm) / kTileMm;
     corner_y = (y_mm + kHalfTileMm) / kTileMm;
 }
+
+// Upgrade (or take back) the track along a drag in place: every tile of the route that has track
+// becomes `kind` (kRailElectric wires it, kRailHighSpeed relays it, kRailPlain takes it back). A
+// SetRail command; its plan prices each tile.
+Command rail_along(const Map& map, Node from, Node to, u8 kind, u8 company = 0);
 
 // Signals along existing track, from one node to another by the same dogleg as drag_track:
 // one every `spacing` tiles (the longest train that will run there, plus two, is a good

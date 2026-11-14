@@ -63,6 +63,7 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
         if (content == nullptr || vi >= content->vehicles.size()) continue;
         const VehicleType& v = content->vehicles[vi];
         s.length_mm += v.length_mm;
+        if (v.needs > s.needs) s.needs = v.needs;
         s.mass_kg += v.mass_kg;
         s.power_w += v.power_w;
         s.tractive_n += v.tractive_n;

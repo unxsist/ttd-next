@@ -65,7 +65,7 @@ i64 junction_price(u8 mask, Piece piece) {
 
 // One surface piece on a tile, with its formation. Adds the item to the plan; on success
 // changes the overlay. Returns the item's index.
-i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 x, i32 y, Piece piece, u8 formation, i32 level, PlanWhat what) {
+i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 x, i32 y, Piece piece, u8 formation, i32 level, PlanWhat what, u8 rail = kRailPlain) {
     const Map& m = w.map;
     PlanItem it;
     it.what = what;
@@ -130,6 +130,14 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
     }
     const u8 after = static_cast<u8>(t.track | piece_bit(piece));
+    if (t.track != 0 && (rail_of(t, kLayerSurface) == kRailMaglev) != (rail == kRailMaglev)) { // a guideway is a network of its own
+        problem(plan, Err::RailKindDiffers, x, y, index);
+        return index;
+    }
+    if (rail == kRailMaglev && (t.road != 0 || t.station != 0)) {
+        problem(plan, t.road != 0 ? Err::TrackInTheWay : Err::StationInTheWay, x, y, index);
+        return index;
+    }
     if (!road_track_compatible(t.road, after)) { // a road crosses here: only straight track at right angles
         problem(plan, Err::TrackInTheWay, x, y, index);
         return index;
@@ -145,11 +153,13 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         return index;
     }
     const i64 junction = junction_price(t.track, piece);
-    price += junction;
-    plan.cost_track += rules::piece_price(piece) + junction;
+    const i64 guideway = rail == kRailMaglev ? rules::piece_price(piece) * (kPriceGuidewayFactor - 1) : 0;
+    price += junction + guideway;
+    plan.cost_track += rules::piece_price(piece) + junction + guideway;
     item.cost = static_cast<i32>(price);
     plan.cost += price;
     Tile& e = ov.edit(ti);
+    if (t.track == 0) e.rail = with_rail(e.rail, kLayerSurface, rail); // new track on the tile: its kind (more track joins the tile's kind)
     e.track = after;
     e.formation = formation;
     e.formation_level = static_cast<i8>(level);
@@ -246,6 +256,7 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
         e.tunnel = axis;
         e.tunnel_level = in.level;
     }
+    e.rail = with_rail(e.rail, in.layer, static_cast<u8>(in.rail & 3));
     if (e.formation == kFormNone) e.owner = company;
 }
 
@@ -383,7 +394,14 @@ void plan_lay_track(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     }
     plan.items.reserve(items.size());
     for (const TrackItem& in : items) {
-        if (in.layer == kLayerSurface) plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track);
+        if ((in.rail & 3) == kRailMaglev) {
+            const i32 from = w.content->available_from("track_maglev");
+            if (from > 0 && w.cal.year < from) {
+                problem(plan, Err::NotOnSale, in.x, in.y, -1, from);
+                continue;
+            }
+        }
+        if (in.layer == kLayerSurface) plan_surface_piece(w, ov, plan, c.company, in.x, in.y, static_cast<Piece>(in.piece), in.formation, in.level, PlanWhat::Track, static_cast<u8>(in.rail & 3));
         else if (in.layer == kLayerBridge || in.layer == kLayerTunnel) plan_deck_or_bore(w, ov, plan, c.company, in);
         else problem(plan, Err::BadArgument, in.x, in.y, -1);
     }
@@ -457,6 +475,84 @@ void plan_lift_track(const World& w, const Command& c, Plan& plan, Overlay& ov) 
 }
 
 // ---- Signals -----------------------------------------------------------------
+
+// ---- Track kinds --------------------------------------------------------------
+
+i64 rail_price(u8 kind) { return kind == kRailElectric ? kPriceWires : (kind == kRailHighSpeed ? kPriceHighSpeed : 0); }
+
+void plan_rail(const World& w, const Command& c, Plan& plan, Overlay& ov) {
+    const Map& m = w.map;
+    std::vector<RailItem> items;
+    rail_items_of(c, items);
+    if (items.size() > 4096) {
+        problem(plan, Err::TooMany, -1, -1, -1);
+        return;
+    }
+    for (const RailItem& in : items) {
+        PlanItem it;
+        it.what = PlanWhat::Rail;
+        it.x = in.x;
+        it.y = in.y;
+        it.layer = in.layer;
+        it.rail = in.kind;
+        const i32 index = static_cast<i32>(plan.items.size());
+        plan.items.push_back(it);
+        if (!m.has_tile(in.x, in.y) || in.layer > kLayerTunnel) {
+            problem(plan, Err::OutOfMap, in.x, in.y, index);
+            continue;
+        }
+        const u32 ti = m.tile_index(in.x, in.y);
+        const Tile& t = ov.get(ti);
+        const bool has = in.layer == kLayerSurface ? t.track != 0 : (in.layer == kLayerBridge ? t.bridge != kAxisNone : t.tunnel != kAxisNone);
+        if (!has) {
+            problem(plan, Err::NothingThere, in.x, in.y, index);
+            continue;
+        }
+        if (t.owner != c.company) {
+            problem(plan, Err::NotOwner, in.x, in.y, index);
+            continue;
+        }
+        const u8 from = rail_of(t, in.layer);
+        if (from == in.kind) {
+            plan.items.back().action = PlanAction::Keep;
+            continue;
+        }
+        const char* what = in.kind == kRailElectric ? "track_electric" : (in.kind == kRailHighSpeed ? "track_highspeed" : (in.kind == kRailMaglev ? "track_maglev" : ""));
+        const i32 year = what[0] != 0 ? w.content->available_from(what) : 0;
+        if (in.kind > from && year > 0 && w.cal.year < year) {
+            problem(plan, Err::NotOnSale, in.x, in.y, index, year);
+            continue;
+        }
+        if (in.kind == kRailMaglev || from == kRailMaglev) {
+            // A guideway is a network of its own: not under a train, and the whole tile at once.
+            if (any_reserved(w, ti, static_cast<Layer>(in.layer))) {
+                problem(plan, Err::TrainInTheWay, in.x, in.y, index);
+                continue;
+            }
+            if (in.layer == kLayerSurface && (t.road != 0 || t.station != 0 || t.depot != 0)) {
+                problem(plan, Err::StationInTheWay, in.x, in.y, index);
+                continue;
+            }
+        }
+        // Upgrading pays the difference; taking back gives a fifth of it.
+        i64 cost = 0;
+        int pieces = 1;
+        if (in.layer == kLayerSurface) {
+            pieces = 0;
+            for (int p = 0; p < kPieceCount; ++p) pieces += (t.track & (1u << p)) != 0 ? 1 : 0;
+        }
+        if (in.kind == kRailMaglev) cost = kPriceStraight * (kPriceGuidewayFactor - 1) * pieces;
+        else if (from == kRailMaglev) cost = -kPriceStraight * (kPriceGuidewayFactor - 1) * pieces * kSalvagePercent / 100 + rail_price(in.kind);
+        else if (rail_price(in.kind) >= rail_price(from)) cost = rail_price(in.kind) - rail_price(from);
+        else cost = -(rail_price(from) - rail_price(in.kind)) * kSalvagePercent / 100;
+        plan.items.back().cost = static_cast<i32>(cost);
+        plan.items.back().action = PlanAction::Build;
+        plan.cost += cost;
+        plan.cost_track += cost;
+        Tile& e = ov.edit(ti);
+        e.rail = with_rail(e.rail, in.layer, in.kind);
+    }
+}
 
 void plan_signals(const World& w, const Command& c, Plan& plan, Overlay& ov) {
     const Map& m = w.map;
@@ -620,7 +716,8 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
             continue;
         }
         const i32 at = before.formation != kFormNone ? before.formation_level : level;
-        const i32 track_item = plan_surface_piece(w, ov, plan, c.company, x, y, piece, kFormFlat, at, PlanWhat::Platform);
+        const u8 kind = before.track != 0 ? rail_of(before, kLayerSurface) : static_cast<u8>(kRailPlain);
+        const i32 track_item = plan_surface_piece(w, ov, plan, c.company, x, y, piece, kFormFlat, at, PlanWhat::Platform, kind);
         if (plan.items[static_cast<std::size_t>(track_item)].bad) continue;
         plan.items[static_cast<std::size_t>(track_item)].action = PlanAction::Build;
         plan.items[static_cast<std::size_t>(track_item)].cost += static_cast<i32>(kPricePlatformTile);
@@ -677,7 +774,7 @@ void plan_depot(const World& w, const Command& c, Plan& plan, Overlay& ov) {
         return;
     }
     const Piece piece = (entry == kEdgeN || entry == kEdgeS) ? kPieceNS : kPieceEW;
-    const i32 item = plan_surface_piece(w, ov, plan, c.company, x, y, piece, kFormFlat, c.a[3], PlanWhat::Depot);
+    const i32 item = plan_surface_piece(w, ov, plan, c.company, x, y, piece, kFormFlat, c.a[3], PlanWhat::Depot, static_cast<u8>(c.a[4] & 3));
     if (plan.items[static_cast<std::size_t>(item)].bad) return;
     plan.items[static_cast<std::size_t>(item)].cost += static_cast<i32>(kPriceDepot);
     plan.cost += kPriceDepot;
@@ -1061,6 +1158,7 @@ bool build_handles(CmdType t) {
     case CmdType::RemoveDepot:
     case CmdType::CreateTown:
     case CmdType::SetSignals:
+    case CmdType::SetRail:
     case CmdType::SetTier:
     case CmdType::ShapeLand:
     case CmdType::SetRoad:
@@ -1122,6 +1220,17 @@ Plan build_command(World& w, const Command& c, bool exec) {
         plan_lift_track(w, c, plan, ov);
         scale_plan(w, plan);
         plan.available = w.companies[c.company].unlimited ? (static_cast<i64>(1) << 60) : w.companies[c.company].money;
+        if (exec && plan.ok() && !ov.changed.empty()) {
+            UndoRecord rec;
+            apply_overlay(w, ov, false, &rec);
+            book_construction(w, c.company, plan.cost);
+            keep_undo(w, rec, c, plan.cost);
+        }
+        break;
+    }
+    case CmdType::SetRail: {
+        plan_rail(w, c, plan, ov);
+        finish_money(w, c, plan);
         if (exec && plan.ok() && !ov.changed.empty()) {
             UndoRecord rec;
             apply_overlay(w, ov, false, &rec);

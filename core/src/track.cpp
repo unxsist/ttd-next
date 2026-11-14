@@ -78,8 +78,10 @@ void successors(const Map& map, PieceRef r, RefList& out) {
     RefList cand;
     pieces_from_edge(map, map.tile_x(ti) + kEdgeDx[e], map.tile_y(ti) + kEdgeDy[e], opposite_edge(e), level, cand);
     const u32 h = ref_heading(r);
+    const bool maglev = piece_rail(map, r) == kRailMaglev; // a guideway never joins ordinary track
     for (int i = 0; i < cand.n; ++i)
-        if (heading_turn(h, ref_heading(cand.v[i])) != 2 && !piece_one_way_against(map, cand.v[i])) out.add(cand.v[i]);
+        if (heading_turn(h, ref_heading(cand.v[i])) != 2 && !piece_one_way_against(map, cand.v[i]) && (piece_rail(map, cand.v[i]) == kRailMaglev) == maglev)
+            out.add(cand.v[i]);
 }
 
 i32 run_length(const Map& map, PieceRef first, i32 cap) {

@@ -685,6 +685,8 @@ void trains_on_track_change(World& w) {
         Train& t = w.trains.at(i);
         if (t.state == TrainState::Limbo || t.state == TrainState::InDepot) continue;
         bool broken = false;
+        for (std::size_t k = static_cast<std::size_t>(t.head_idx) + 1; k < t.path.size() && !broken; ++k)
+            broken = !rail_allows(piece_rail(m, t.path[k].ref), t.spec.needs); // the track ahead was converted
         for (std::size_t k = static_cast<std::size_t>(t.res_idx) + 1; k < t.path.size() && !broken; ++k) {
             RefList next;
             successors(m, t.path[k - 1].ref, next);
@@ -915,6 +917,10 @@ void train_step(World& w, u32 index) {
                 const i64 v = kink_speed_limit_mm_s(t.path[k].kink);
                 vmax2 = min_of(vmax2, v * v);
             }
+            if (behind <= length) { // the track's own limit
+                const i64 v = rail_speed_mm_s(piece_rail(w.map, t.path[k].ref));
+                vmax2 = min_of(vmax2, v * v);
+            }
             if (k == 0 || behind > length) break;
             behind += t.path[k - 1].len;
         }
@@ -932,6 +938,10 @@ void train_step(World& w, u32 index) {
         for (std::size_t k = static_cast<std::size_t>(t.head_idx) + 1; k < path_size && d <= horizon; ++k) {
             if (t.path[k].kink != 0) {
                 const i64 v = kink_speed_limit_mm_s(t.path[k].kink);
+                vmax2 = min_of(vmax2, v * v + 2 * brake * d);
+            }
+            {
+                const i64 v = rail_speed_mm_s(piece_rail(w.map, t.path[k].ref));
                 vmax2 = min_of(vmax2, v * v + 2 * brake * d);
             }
             if (has_leg && d_stop < 0 && k == t.legs[0].stop_idx) d_stop = d + t.legs[0].stop_off;

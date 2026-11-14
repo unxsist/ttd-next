@@ -1,0 +1,28 @@
+# The decades, 3: a 1995 start on the 4 km decades county (made as it stands then, about half a minute), the era.
+#   tools/ui/ue_run.sh decades3 tools/ui/ue_scripts/decades3.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+expect screen newgame
+xmouse ui:card_decades
+xclick
+xmouse ui:year:1995
+xclick
+wait 10
+jshot d20_newgame_decades_1995
+xkey Enter
+wait 20
+jshot d21_making_the_decades_county
+wait 30
+waitfor ingame
+wait 200
+expect startscreen off
+expect year 1995
+expect era Contemporary
+jshot d22_decades_county_1995
+xkey V
+wait 20
+quit

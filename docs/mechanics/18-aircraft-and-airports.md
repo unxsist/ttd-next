@@ -2,7 +2,7 @@
 
 Status: draft 1, night 3 (2026-11-15). Core 5 owns it. The core implements section 4; the numbers
 are starting values for balance (core 3) and play-test. The api for the engine and the
-interface is `docs/core/api.md` section 19.
+interface is `docs/core/api.md` section 21.
 
 ## 1. Purpose
 
@@ -258,7 +258,7 @@ to **4,096 x 4,096 tiles (32.8 km)**:
 
 - `kMaxMapSize` is 4,096. Tile and corner storage stays chunked (32 x 32), copy-on-write.
 - Memory, generator time, tick cost and save size are measured and reported in `docs/core/api.md`
-  19.6, with the big county preset `county --size 4096`.
+  21.5, with the big county preset `county --size 4096`.
 
 ## 6. Open questions
 

@@ -35,6 +35,16 @@ void FWbWires::Build(AActor* Owner, const wb::Map& Map, const wb::present::Track
 	TMap<FName, FWbRailBatch> Out;
 	Masts = 0;
 	Wired = 0.0;
+	// rail (the decades): the feet of the guideway's lineside pylons beside track (GuidePylon::on_track, 3.4 m out): a
+	// mast on that side would stand in one (docs/art/asset-contract.md), so it goes to the track's other side there.
+	TArray<FVector2D> PylonFeet;
+	for (const wb::present::GuidePylon& Py : Geometry.pylons) { if (Py.on_track) { PylonFeet.Add(FVector2D(Py.foot_x, Py.foot_y)); } }
+	const auto NearPylon = [&PylonFeet](const FVector& At)
+	{
+		for (const FVector2D& F : PylonFeet) { if (FVector2D::DistSquared(F, FVector2D(At.X, At.Y)) < 6.0 * 6.0) { return true; } }
+		return false;
+	};
+	int32 Moved = 0;
 	const auto KindOf = [&Map](const wb::present::RailSample& S) -> uint8
 	{
 		const wb::u32 Tile = wb::ref_tile(S.piece);
@@ -76,8 +86,9 @@ void FWbWires::Build(AActor* Owner, const wb::Map& Map, const wb::present::Track
 				InTunnel.Add(bTunnel);
 				if (!bTunnel)
 				{
-					// The mast beside the track and its arm out over the wires.
-					const FVector Foot = Pos + Right * MastSide;
+					// The mast beside the track and its arm out over the wires (on the far side from a guideway pylon's foot).
+					FVector Foot = Pos + Right * MastSide;
+					if (NearPylon(Foot)) { Foot = Pos - Right * MastSide; ++Moved; }
 					Bar(Out, Foot - FVector(0, 0, 0.5), Foot + FVector(0, 0, wb::present::kRailTopM + ContactZ + MessengerZ + 0.6), 0.28);
 					Bar(Out, Foot + FVector(0, 0, wb::present::kRailTopM + ContactZ + MessengerZ + 0.3), Wire.Last() + FVector(0, 0, MessengerZ), 0.08);
 					Bar(Out, Foot + FVector(0, 0, wb::present::kRailTopM + ContactZ - 0.2), Wire.Last(), 0.06);
@@ -94,5 +105,5 @@ void FWbWires::Build(AActor* Owner, const wb::Map& Map, const wb::present::Track
 		}
 	}
 	Chunks.Commit(Owner, Out, 0);
-	UE_LOG(LogWb, Display, TEXT("LogWb: rail: overhead wires: %.0f m wired, %d masts (stand-ins until the overhead line kit)"), Wired, Masts);
+	UE_LOG(LogWb, Display, TEXT("LogWb: rail: overhead wires: %.0f m wired, %d masts (stand-ins until the overhead line kit), %d moved across from a guideway pylon"), Wired, Masts, Moved);
 }

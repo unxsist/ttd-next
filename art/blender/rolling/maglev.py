@@ -769,6 +769,25 @@ def tell_story(car, skin):
         story.mark(skin, bugs, (0.50, 0.44, 0.35))
 
 
+def roof_dirt(car):
+    """Fifteen years on a roof: an even grey film, darker along the middle where the water does not run off, streaked fore
+    and aft by the air (the train runs both ways), and heavier for a few metres either side of the air-conditioning
+    units. For the skin's roof and for the equipment on it."""
+    units = (1.2, 9.3) if car.lead else (-6.6, 6.6)
+
+    def fn(P, N):
+        top = (N[:, 2] > 0.35) & (P[:, 2] > Z_CANT - 0.05)
+        mid = 1.0 - np.clip(np.abs(P[:, 0]) / X_CANT, 0.0, 1.0)
+        amt = 0.35 + 0.65 * mid ** 1.4
+        st = story.sample("streaks_rain", P[:, 0] / 1.3 + 0.21, (P[:, 1] / 6.5) % 1.0)
+        bl = story.sample("grunge_blotch", P[:, 0] / 3.0, P[:, 1] / 3.0)
+        near = np.zeros(len(P))
+        for yc in units:
+            near = np.maximum(near, np.exp(-np.maximum(np.abs(P[:, 1] - yc) - 1.55, 0.0) / 1.8) * (np.abs(P[:, 0]) < 1.05))
+        return np.clip(0.30 * amt + 0.55 * st * amt + 0.25 * bl + 0.35 * near, 0.0, 1.0) * top
+    return fn
+
+
 def build(cid, seed=3):
     """Returns (objects, anchors, car). maglev_car_a_rear is the lead car with its tail lamps lit, turned round afterwards."""
     car = Car(cid)
@@ -778,7 +797,13 @@ def build(cid, seed=3):
     tell_story(car, skin)
     o.append(skin)
     o += body_fittings(car)
-    o += roof_fittings(car, seed + (5 if car.lead else 9))
+    roof = roof_fittings(car, seed + (5 if car.lead else 9))
+    dirt = roof_dirt(car)
+    story.mark(skin, dirt, (0.60, 0.59, 0.57))
+    for q in roof:
+        if q.get("part") in ("hvac", "roof_trunking", "antennas") and q.data.materials and q.data.materials[0].name in (GY, IV, DK):
+            story.mark(q, dirt, (0.64, 0.63, 0.61))
+    o += roof
     o += scuffs(car, seed)
     o += levitation(car)
     o += gangway(car)

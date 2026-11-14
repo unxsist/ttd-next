@@ -17,3 +17,7 @@ add_test(NAME county_matches_its_seed
 add_test(NAME county_2050_matches_its_seed
   COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_2050.wbmap
           --guideway ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_2050_guideway.txt --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# The decades county: Marlvale at 4 km (512 tiles), roads and the towns' plans in it:
+#   build/core/mapgen/county --seed 5 --size 512 --out content/maps/marlvale_512.wbmap
+add_test(NAME county_512_matches_its_seed
+  COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_512.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)

@@ -134,6 +134,10 @@ struct Town {
     u32 target = 0;           // the population it heads for this month
     u16 renew_left = 0;       // renewals still to start this month
     u16 decline_left = 0;     // buildings it gives up this month
+    u16 pressure = 0;         // land pressure: growth steps that found no plot lately (an eighth forgotten a month)
+    u16 grow_from = 0;        // growth looks for plots this far from the centre on (where it last built); 0 each January
+    u16 spread = 0;           // tiles it reaches beyond its size's radius: three months out of room add one (to 30)
+    u16 streets_left = 0;     // new street tiles it may still lay this month
 };
 
 // ---- Industries ------------------------------------------------------------------

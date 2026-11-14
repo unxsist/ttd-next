@@ -469,6 +469,10 @@ void save_town(Writer& ww, const Town& t) {
     ww.put_u32(t.target);
     ww.put_u16(t.renew_left);
     ww.put_u16(t.decline_left);
+    ww.put_u16(t.pressure);
+    ww.put_u16(t.grow_from);
+    ww.put_u16(t.spread);
+    ww.put_u16(t.streets_left);
 }
 void load_town(Reader& rr, Town& t) {
     t.world = rr.get_u8();
@@ -539,6 +543,10 @@ void load_town(Reader& rr, Town& t) {
     t.target = rr.get_u32();
     t.renew_left = rr.get_u16();
     t.decline_left = rr.get_u16();
+    t.pressure = rr.get_u16();
+    t.grow_from = rr.get_u16();
+    t.spread = rr.get_u16();
+    t.streets_left = rr.get_u16();
 }
 
 void save_industry(Writer& ww, const Industry& d) {

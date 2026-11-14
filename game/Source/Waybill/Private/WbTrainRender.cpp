@@ -379,6 +379,11 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 	{
 		bFadeLooked = true;
 		FadeBase = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Generated/Materials/M_AssetFade.M_AssetFade"));
+		// >>> integration: FWbTrainRender is not a UObject, so nothing told the garbage collector about this material.
+		// The editor keeps every loaded asset alive anyway; a packaged game collected it and the first train at a depot
+		// door crashed in UMaterialInstanceDynamic::Create (14 Nov, v0.2.1 test package). Keep it for the game's life.
+		if (FadeBase) { FadeBase->AddToRoot(); }
+		// <<< integration
 		if (!FadeBase) { UE_LOG(LogWb, Display, TEXT("LogWb: rail: M_AssetFade is not built (Tools/Editor/build_materials.py): trains appear and vanish at depot doors without fading")); }
 	}
 	if (!FadeBase || !Snapshot.map) { return; }

@@ -1,0 +1,58 @@
+{
+ "id": "prop_foundation_concrete_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.5029,
+   -0.02,
+   -2.2015
+  ],
+  "max": [
+   0.503,
+   0.4518,
+   0.0
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 130,
+ "materials": [
+  "m_stone_concrete"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5161824,
+ "problems": [],
+ "notes": "Foundation wall, concrete (1950 on): 1.0 m along X, 0.45 m thick, HANGS FROM ITS TOP: z = 0 is the building's floor (the top of the plinth course), the wall runs down to z = -2.2; lay the top at the floor and let the ground hide the rest. Origin: the top's middle on the outer face; the face looks -Y; lay segments every 1.0 m along X. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_foundation_concrete_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 85.7,
+  "coverage": 0.698,
+  "area_m2": 6.23,
+  "borrowed_faces": 0,
+  "seconds": 0.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.082,
+   0.034,
+   0.343,
+   0.793
+  ]
+ },
+ "age": 0.55
+}

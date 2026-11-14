@@ -1,0 +1,73 @@
+{
+ "id": "prop_site_machine_1960_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.4379,
+   -6.7,
+   -0.12
+  ],
+  "max": [
+   1.65,
+   1.9019,
+   4.6
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "exhaust": [
+   0.4,
+   1.4,
+   2.9
+  ],
+  "dust_a": [
+   0.3,
+   -5.4,
+   0.4
+  ]
+ },
+ "tris": 930,
+ "materials": [
+  "m_iron",
+  "m_iron_paint",
+  "glass_clear",
+  "m_steel",
+  "m_earth"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5659504,
+ "problems": [],
+ "notes": "A 1960s tracked excavator digging toward -Y, origin on the ground under the slewing centre. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_site_machine_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 88.0,
+  "coverage": 0.75,
+  "area_m2": 101.45,
+  "borrowed_faces": 0,
+  "seconds": 4.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.232,
+   0.102,
+   0.246,
+   0.502
+  ]
+ },
+ "age": 0.55
+}

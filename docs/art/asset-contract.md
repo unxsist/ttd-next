@@ -867,3 +867,12 @@ Each comes in two looks where the eras differ: `_1900` (timber poles and boards,
 
 Budget as props (8,000 triangles), weathered as their materials. Dust and smoke are the engine's (anchors
 `dust_*` on the rubble and the crane's `exhaust`).
+
+**As built** (structures artist, 2026-11-14; `art/blender/railstruct/renewal.py`): every id above, plus
+`prop_foundation_<material>_corner_a` (the outer corner, origin on the corner at the top; walls run +X and +Y, faces
+-Y and -X) and `prop_site_machine_1900_a` (a steam navvy). The steps' landing is 0.9 m deep in front of the door
+(y = -0.9 .. 0), the flight runs on to y = -4.9. Scaffold standards sit at x = +/-1.0, so neighbouring bays share them
+exactly; frame bays share their corner columns the same way. The cranes' moving part is `prop_site_crane_<look>_a_jib`
+(kind `rotor`, axis [0, 0, 1], `at` the slewing ring: z = 30 for 1960, the mast's foot for 1900); `hook` is given in
+its rest pose. Sites with work going on carry anchors `worker_*` and a `people` block naming the life artist's
+`person_labourer_a` (clip `work_shovel`): stand one at each anchor. The hoardings' posters are colour blocks, no words.

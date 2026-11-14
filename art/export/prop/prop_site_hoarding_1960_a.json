@@ -1,0 +1,60 @@
+{
+ "id": "prop_site_hoarding_1960_a",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.024,
+   -0.3137,
+   -0.3
+  ],
+  "max": [
+   1.024,
+   0.9217,
+   2.5
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 404,
+ "materials": [
+  "m_steel",
+  "m_timber_boards",
+  "m_paint_timber"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5443104,
+ "problems": [],
+ "notes": "Site hoarding, 1960 look: 2.0 m along X, 2.4 m high, its face at y = 0 toward -Y (outward), posts and rails behind it. Origin on the ground at the face's middle. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "wmask": {
+  "file": "prop_site_hoarding_1960_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 48.7,
+  "coverage": 0.564,
+  "area_m2": 15.59,
+  "borrowed_faces": 4,
+  "seconds": 0.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.279,
+   0.376,
+   0.374,
+   0.835
+  ]
+ },
+ "age": 0.55
+}

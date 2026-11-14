@@ -1,0 +1,73 @@
+{
+ "id": "prop_site_crane_1960_a_jib",
+ "category": "prop",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.0018,
+   -11.021,
+   -19.6026
+  ],
+  "max": [
+   2.01,
+   40.021,
+   6.024
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "hook": [
+   0.0,
+   24.0,
+   -18.6
+  ],
+  "exhaust": [
+   1.3,
+   1.0,
+   2.2
+  ]
+ },
+ "tris": 2738,
+ "materials": [
+  "m_iron_paint",
+  "m_stone_concrete",
+  "m_steel",
+  "glass_clear"
+ ],
+ "vertex_color": true,
+ "textures": 3,
+ "bytes": 5515956,
+ "problems": [],
+ "notes": "The slewing part of prop_site_crane_1960_a (kind rotor, axis [0, 0, 1]): its origin is the pivot. Vertex colour RGB is tint and must multiply base colour; alpha is sway on foliage only. No text on anything: posters are colour blocks and bars.",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "prop_site_crane_1960_a_jib_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 23.9,
+  "coverage": 0.085,
+  "area_m2": 156.12,
+  "borrowed_faces": 0,
+  "seconds": 1.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.158,
+   0.186,
+   0.0,
+   1.0
+  ]
+ },
+ "age": 0.55
+}

@@ -452,7 +452,7 @@ def station_scene():
 
 def _find(aid):
     """The export category an id lives in, or None if it has not been exported yet."""
-    for cat in ("track", "rolling", "building", "prop"):
+    for cat in ("track", "rolling", "building", "prop", "life"):
         if os.path.exists(os.path.join(assets.EXPORT, cat, aid + ".glb")) and os.path.exists(os.path.join(assets.EXPORT, cat, aid + ".json")):
             return cat
     return None
@@ -532,7 +532,132 @@ def maglev_scene():
                      ("cafe", dict(shot=(19.0, 40.0, 4.0, 9.0), az=215.0, target=(-6.0, -41.0, 1.6), tilt_shift=False))], **kw)
 
 
-SCENES = {"pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene, "maglev": maglev_scene}
+_srcs = {}
+
+
+def put(category, aid, x=0.0, y=0.0, z=0.0, rot=0.0):
+    """A copy of an exported asset (any category), weathered later with its own mask; moving parts in their rest pose."""
+    if aid not in _srcs:
+        ob, side = load(category, aid, "_src_" + aid)
+        ob.hide_render = True
+        _srcs[aid] = (ob, side)
+    ob, side = _srcs[aid]
+    d = shapes.duplicate(ob, f"{aid}_{len(EXTRA)}")
+    M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+    d.matrix_world = M
+    d.hide_render = False
+    EXTRA.append((d, side, category))
+    for prt in side.get("parts") or []:
+        put(category, prt["mesh"], *(M @ __import__("mathutils").Vector(prt["at"])), rot=rot)
+    return d, side
+
+
+def people(side, M_xy, rot, n=None):
+    """Workers at an asset's worker_* anchors: the life artist's labourer, frame 0 of his clip (the engine plays it)."""
+    pid = (side.get("people") or {}).get("id")
+    if not pid or not _find(pid):
+        return
+    for k, (name, p) in enumerate(sorted((side.get("anchors") or {}).items())):
+        if name.startswith("worker"):
+            a = math.radians(rot)
+            x = M_xy[0] + p[0] * math.cos(a) - p[1] * math.sin(a)
+            y = M_xy[1] + p[0] * math.sin(a) + p[1] * math.cos(a)
+            put("life", pid, x, y, M_xy[2] + p[2], rot=rot + 70.0 * k + 25.0)
+
+
+def renewal_scene():
+    """The renewal kits in their two looks, on real ground in low sun, as the engine will lay them: west (x < 0) a 1900
+    street, east a 1960 one, each with a building in scaffolding, a demolition heap, a cleared plot, a frame going up, a
+    crane and a machine; in front, a cottage on a slope on its foundations."""
+    reset()
+    _srcs.clear()
+    for look, x0 in (("1900", -26.0), ("1960", 18.0)):
+        # a house in scaffolding: three bays, three lifts and the top, on its street face (-Y)
+        hid = "house_terrace_a" if look == "1900" else "shop_a"
+        put("building", hid, x0, 0.0)
+        for i in (-1, 0, 1):
+            for lift in range(3):
+                put("prop", f"prop_site_scaffold_{look}_a", x0 + 2.0 * i, -3.45, 2.0 * lift)
+            put("prop", f"prop_site_scaffold_{look}_top_a", x0 + 2.0 * i, -3.45, 6.0)
+        # the next plot: hoarding with its gate along the street, rubble, the machine digging
+        xp = x0 + 9.0
+        for k, xx in enumerate((xp - 3.0, xp + 3.0)):
+            put("prop", f"prop_site_hoarding_{look}_a", xx, -4.0)
+        put("prop", f"prop_site_hoarding_gate_{look}_a", xp, -4.0)
+        _, sd = put("prop", "prop_site_rubble_a", xp - 0.5, 1.0)
+        people(sd, (xp - 0.5, 1.0, 0.0), 0.0)
+        _, sd = put("prop", f"prop_site_machine_{look}_a", xp + 2.6, 5.5, rot=200.0)
+        people(sd, (xp + 2.6, 5.5, 0.0), 200.0)
+        # behind: a cleared tile and a frame going up two storeys, the crane beside it
+        xc = x0 + 4.0
+        _, sd = put("prop", "prop_site_cleared_a", xc, 12.0)
+        people(sd, (xc, 12.0, 0.0), 0.0)
+        for st in range(2 if look == "1900" else 3):
+            for bx in (-2.0, 2.0):
+                _, sd = put("prop", f"prop_site_frame_{look}_a", xc + 10.0 + bx, 12.0, 3.2 * st)
+                if st == (1 if look == "1900" else 2) and bx < 0:
+                    people(sd, (xc + 10.0 + bx, 12.0, 3.2 * st), 0.0)
+        put("prop", f"prop_site_crane_{look}_a", xc + 10.0, 19.0, rot=210.0 if look == "1960" else 160.0)
+    # foundations: a cottage on ground falling 1.6 m to the street, its plinth wall, corners and steps
+    from railstruct import renewal as RN
+    slope = lambda yy: 1.6 * np.clip((yy + 6.0) / 9.0, 0.0, 1.0)                                        # noqa: E731
+    put("building", "house_cottage_a", -3.0, -16.0, 1.6)
+    for kind, x0 in (("stone", -3.0),):
+        for k in range(7):
+            put("prop", f"prop_foundation_{kind}_a", x0 - 3.0 + k, -16.0 - 3.46, 1.6)
+        put("prop", f"prop_foundation_{kind}_corner_a", x0 - 3.48, -16.0 - 3.46, 1.6)
+        put("prop", f"prop_foundation_{kind}_corner_a", x0 + 3.48, -16.0 - 3.46, 1.6, rot=90.0)
+        for k in range(7):
+            put("prop", f"prop_foundation_{kind}_a", x0 - 3.48, -16.0 - 3.0 + k, 1.6, rot=-90.0)
+        put("prop", f"prop_foundation_steps_{kind}_a", x0 + 0.6, -16.0 - 3.46, 1.6)
+    put("building", "house_terrace_a", 7.5, -16.0, 1.6)
+    for k in range(8):
+        put("prop", "prop_foundation_brick_a", 7.5 - 3.5 + k, -16.0 - 3.44, 1.6)
+    put("prop", "prop_foundation_steps_brick_a", 7.5 - 1.6, -16.0 - 3.44, 1.6)
+    put("building", "building_2050_terrace_a", 17.5, -16.0, 1.6) if _find("building_2050_terrace_a") else None
+    if _find("building_2050_terrace_a"):
+        for k in range(8):
+            put("prop", "prop_foundation_concrete_a", 17.5 - 3.5 + k, -16.0 - 3.6, 1.6)
+        put("prop", "prop_foundation_steps_concrete_a", 17.5, -16.0 - 3.6, 1.6)
+
+    def ground(X, Y):
+        """The building plots stand 1.6 m above the street, held by the foundation walls along y = -19.45; to the west of
+        the cottage and behind the plots the ground falls back to the street's level."""
+        sm = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))                                   # noqa: E731
+        inx = sm((X + 10.5) / 4.0) * sm((25.5 - X) / 3.0)
+        iny = (Y > -19.40) * sm((-7.0 - Y) / 4.0)
+        return 1.6 * inx * iny + 0.015 * np.sin(X * 0.7) * np.sin(Y * 0.5)
+    gm = F.ground_mat("site_renewal_ground", ("grass_worn", "pasture"),
+                      layers=[("cobblestone", ("rect", -22.0, 16.0, -6.5, 1.7, 0.1, 0.1)), ("soil_lane", ("rect", 22.0, 16.0, -6.5, 1.7, 0.1, 0.1)),
+                              ("earth_path", ("rect", 0.0, 60.0, 8.0, 10.0, 1.0, 1.5)), ("cobblestone", ("rect", 0.0, 60.0, -24.5, 1.8, 0.1, 0.1))], vary=0.26)
+    F._grid("ground", ground, -160, 160, -160, 160, 0.5, gm)
+    kw = dict(sun_az=255.0, sun_el=17.0)
+    shoot_extra("renewal", [("game", dict(shot=(150.0, 76.0, 2.0, 36.0), az=200.0, target=(-2.0, 2.0, 3.0))),
+                            ("1900", dict(shot=(52.0, 50.0, 4.0, 20.0), az=210.0, target=(-18.0, 4.0, 4.0), tilt_shift=False)),
+                            ("1960", dict(shot=(58.0, 50.0, 4.0, 26.0), az=95.0, target=(27.0, 8.0, 5.0), tilt_shift=False)),
+                            ("foundations", dict(shot=(30.0, 40.0, 4.0, 10.0), az=200.0, target=(4.0, -18.5, 1.5), tilt_shift=False))], **kw)
+
+
+def shoot_extra(tag, cams, **common):
+    """Render scenes made only of EXTRA objects: as built, then with the shared weathering."""
+    states = rs.ARGS.get("states", "clean,weathered").split(",")
+    samples = int(rs.ARGS.get("samples", 40))
+    obs = [d for d, _, _ in EXTRA]
+    for state in ("clean", "weathered"):
+        if state == "weathered":
+            weather_extra()
+        if state not in states or "norender" in rs.ARGS:
+            continue
+        for cname, kw in cams:
+            if "cams" in rs.ARGS and cname not in rs.ARGS["cams"].split(","):
+                continue
+            k = dict(ground=False, figure=False, look=F.LOOK, samples=samples)
+            k.update(common)
+            k.update(kw)
+            wb.gamecam(obs, wb.out(f"site_{tag}_{cname}_{state}.jpg"), **k)
+
+
+SCENES = {"renewal": renewal_scene, "pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene, "maglev": maglev_scene}
 
 
 def main():

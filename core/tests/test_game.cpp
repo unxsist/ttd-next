@@ -818,6 +818,58 @@ WB_TEST(trains_come_and_go_with_the_years_and_age) {
     WB_EXPECT(st.cargo[content->passengers].last_age_permille > 1000);
 }
 
+WB_TEST(track_is_wired_relaid_and_guideways_are_their_own_network) {
+    const ContentPtr content = wbt::game_content();
+    Game g; // 1905, Medium
+    play(g, content);
+    World& w = g.w;
+    tool::DragOptions opt;
+    // High-speed track is not laid before 1964; wires are (from 1895).
+    const Command fast = tool::rail_along(w.map, tool::Node{36, kRowHx}, tool::Node{160, kRowHx}, kRailHighSpeed);
+    const Plan too_early = w.plan(fast);
+    WB_EXPECT(too_early.first_error() == Err::NotOnSale && too_early.problems[0].n1 == 1964);
+    // An electric train in 1930 cannot leave its depot on plain track.
+    WB_MUST(w, cmd::set_calendar_date(1930, 10));
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, g.west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, g.east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {content->find_vehicle("loco_electric_a"), content->find_vehicle("coach_steel_a"), content->find_vehicle("coach_steel_brake_a")}));
+    WB_MUST(w, cmd::remove_train(g.train)); // the steam train makes way
+    const u32 sparky = WB_MUST(w, cmd::buy_train(line, g.depot)).id;
+    for (int i = 0; i < 20 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(sparky)->state == TrainState::InDepot && w.trains.get(sparky)->reason == WaitReason::NoRoute);
+    // Wire the line, both stations and the depot: 120 a tile.
+    const Command wires = tool::rail_along(w.map, tool::Node{36, kRowHx}, tool::Node{160, kRowHx}, kRailElectric);
+    Plan plan = w.plan(wires);
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost, static_cast<i64>(plan.items.size()) * balance::kPriceWires);
+    WB_MUST(w, wires);
+    WB_MUST(w, cmd::set_rail({RailItem{30, kRow + 1, kLayerSurface, kRailElectric}}));
+    WB_EXPECT_EQ(rail_of(w.map.tile(40, kRow), kLayerSurface), kRailElectric);
+    for (int i = 0; i < 3 * 60 * kTicksPerSecond; ++i) w.step();
+    WB_EXPECT(w.trains.get(sparky)->odometer_mm > 1000000);
+    // A maglev guideway in 2020: four times the price of track, and no way onto it from rails.
+    WB_MUST(w, cmd::set_calendar_date(2020, 10));
+    opt.rail = kRailMaglev;
+    const Command guideway = tool::drag_track(w.map, *content, tool::Node{52, 2 * (kRow + 5) + 1}, tool::Node{88, 2 * (kRow + 5) + 1}, opt); // between the houses, short of the river
+    plan = w.plan(guideway);
+    WB_EXPECT(plan.ok());
+    WB_EXPECT_EQ(plan.cost_track, 18 * balance::kPriceStraight * balance::kPriceGuidewayFactor);
+    WB_MUST(w, guideway);
+    // A link from the guideway onto ordinary track is refused where they would share a tile, and
+    // where they only touch they do not join.
+    tool::DragOptions plain;
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, tool::Node{60, 2 * (kRow + 5) + 1}, tool::Node{63, 2 * (kRow + 5) + 4}, plain)).first_error() == Err::RailKindDiffers);
+    RefList next;
+    successors(w.map, make_ref(w.map.tile_index(29, kRow + 5), kLayerSurface, kPieceEW, 0), next);
+    WB_EXPECT(next.n == 1 && piece_rail(w.map, next.v[0]) == kRailMaglev);
+    // The map file keeps the kinds.
+    std::string text;
+    map_save_text(w, text);
+    WB_EXPECT(text.find("rail 40 24 1 0 0") != std::string::npos);
+    WB_EXPECT(text.find("rail 30 29 3 0 0") != std::string::npos);
+}
+
 WB_TEST(roads_and_town_plans_in_the_map) {
     const ContentPtr content = wbt::game_content();
     World w;

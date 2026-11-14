@@ -1186,6 +1186,7 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SetTier, "set_tier"},
     {CmdType::SendBack, "send_back"},
     {CmdType::SetRoad, "set_road"},
+    {CmdType::SetRail, "set_rail"},
     {CmdType::PlanRoad, "plan_road"},
     {CmdType::PlanBlock, "plan_block"},
     {CmdType::PlanReserve, "plan_reserve"},
@@ -1281,6 +1282,7 @@ const char* err_text(Err e) {
     case Err::UndoChanged: return "this cannot be undone: something was changed here afterwards";
     case Err::LineCallsHere: return "a line still calls at this station";
     case Err::NotOnSale: return "that model is not on sale this year";
+    case Err::RailKindDiffers: return "a guideway and ordinary track cannot share a tile";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }
@@ -1296,7 +1298,7 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
     for (const TrackItem& it : items) {
         c.ext.push_back(it.x);
         c.ext.push_back(it.y);
-        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8));
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.piece) << 4) | (static_cast<i32>(it.formation) << 8) | (static_cast<i32>(it.rail & 3) << 16));
         c.ext.push_back((static_cast<i32>(it.level) & 0xFF) | (static_cast<i32>(it.bridge_kind) << 8));
     }
     return c;
@@ -1305,6 +1307,16 @@ Command pack_items(CmdType type, const std::vector<TrackItem>& items) {
 
 Command lay_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LayTrack, items); }
 Command lift_track(const std::vector<TrackItem>& items) { return pack_items(CmdType::LiftTrack, items); }
+
+Command set_rail(const std::vector<RailItem>& items) {
+    Command c = make(CmdType::SetRail);
+    for (const RailItem& it : items) {
+        c.ext.push_back(it.x);
+        c.ext.push_back(it.y);
+        c.ext.push_back(static_cast<i32>(it.layer) | (static_cast<i32>(it.kind & 3) << 4));
+    }
+    return c;
+}
 
 Command set_signals(const std::vector<SignalItem>& items) {
     Command c = make(CmdType::SetSignals);
@@ -1330,6 +1342,19 @@ void track_items_of(const Command& c, std::vector<TrackItem>& out) {
         it.formation = static_cast<u8>((c.ext[i + 2] >> 8) & 0xFF);
         it.level = static_cast<i8>(static_cast<u8>(c.ext[i + 3] & 0xFF));
         it.bridge_kind = static_cast<u8>((c.ext[i + 3] >> 8) & 0xFF);
+        it.rail = static_cast<u8>((c.ext[i + 2] >> 16) & 3);
+        out.push_back(it);
+    }
+}
+
+void rail_items_of(const Command& c, std::vector<RailItem>& out) {
+    out.clear();
+    for (std::size_t i = 0; i + 2 < c.ext.size(); i += 3) {
+        RailItem it;
+        it.x = c.ext[i];
+        it.y = c.ext[i + 1];
+        it.layer = static_cast<u8>(c.ext[i + 2] & 0xF);
+        it.kind = static_cast<u8>((c.ext[i + 2] >> 4) & 3);
         out.push_back(it);
     }
 }

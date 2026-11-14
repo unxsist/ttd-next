@@ -348,6 +348,23 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             } else if (!ld.run(cmd::build_track(x, y, mask))) {
                 return false;
             }
+        } else if (k == "rail") {
+            i32 x = 0;
+            i32 y = 0;
+            i32 kinds[3] = {0, 0, 0};
+            if (!parse_i32(ln[1], x) || !parse_i32(ln[2], y) || !parse_i32(ln[3], kinds[0]) || !parse_i32(ln[4], kinds[1]) || !parse_i32(ln[5], kinds[2]))
+                return ld.fail("rail needs: x y surface-kind deck-kind bore-kind (0 plain 1 electric 2 high-speed 3 maglev)");
+            std::vector<RailItem> items;
+            for (u8 layer = 0; layer < 3; ++layer) {
+                if (kinds[layer] == 0) continue;
+                RailItem it;
+                it.x = x;
+                it.y = y;
+                it.layer = layer;
+                it.kind = static_cast<u8>(kinds[layer] & 3);
+                items.push_back(it);
+            }
+            if (!items.empty() && !ld.run(cmd::set_rail(items))) return false;
         } else if (k == "signal") {
             i32 x = 0;
             i32 y = 0;
@@ -774,6 +791,21 @@ void map_save_text(const World& world, std::string& out) {
         }
     }
 
+    bool rail_header = false;
+    for (i32 y = 0; y < h; ++y) {
+        for (i32 x = 0; x < w; ++x) {
+            const Tile& t = m.tile(x, y);
+            if (t.rail == 0) continue;
+            if (!rail_header) out += "\n# rail x y surface deck bore   (track kinds: 0 plain, 1 electrified, 2 high-speed, 3 maglev guideway)\n";
+            rail_header = true;
+            out += "rail ";
+            for (const i64 v : {static_cast<i64>(x), static_cast<i64>(y), static_cast<i64>(rail_of(t, 0)), static_cast<i64>(rail_of(t, 1)), static_cast<i64>(rail_of(t, 2))}) {
+                append_int(out, v);
+                out += " ";
+            }
+            out.back() = '\n';
+        }
+    }
     bool signal_header = false;
     for (i32 y = 0; y < h; ++y) {
         for (i32 x = 0; x < w; ++x) {

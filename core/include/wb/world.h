@@ -249,6 +249,7 @@ struct Leg {
 
 // Consist totals, derived from the vehicle list.
 struct TrainSpec {
+    u8 needs = 0;         // RailKind it must run on: the most demanding of its vehicles
     i32 length_mm = 0;
     i64 mass_kg = 0;
     i64 power_w = 0;

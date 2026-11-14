@@ -95,6 +95,12 @@ bool piece_present(const Map& map, PieceRef r);
 bool piece_has_signal(const Map& map, PieceRef r);    // a signal faces trains travelling along r
 bool piece_one_way_against(const Map& map, PieceRef r); // r's piece is signalled for the other direction only
 bool piece_in_conflict(const Map& map, PieceRef r);   // it shares its tile with a piece it crosses or joins
+inline u8 piece_rail(const Map& map, PieceRef r) { return rail_of(map.tile_at(ref_tile(r)), ref_layer(r)); }
+// May a train that needs `needs` (VehicleType::needs) run on track of `kind`? Maglevs only on
+// guideway, everything else never on it; electric trains need wires, high-speed sets high-speed track.
+constexpr bool rail_allows(u8 kind, u8 needs) { return needs == kRailMaglev ? kind == kRailMaglev : (kind != kRailMaglev && kind >= needs); }
+// The highest speed the track itself allows, mm/s: plain 120 km/h, wired 160, high-speed 300, maglev 450.
+constexpr i32 rail_speed_mm_s(u8 kind) { return kind == kRailPlain ? 33333 : (kind == kRailElectric ? 44444 : (kind == kRailHighSpeed ? 83333 : 125000)); }
 // Height in millimetres of the track node where the piece meets edge e of its tile. Nodes are
 // at whole metres, except along a climbing diagonal, where every other one is at a half.
 i32 ref_node_mm(const Map& map, PieceRef r, Edge e);

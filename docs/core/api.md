@@ -1166,6 +1166,34 @@ guideway; it already has its own model).
   1900, 110 in 1950, 150 in 2000, 200 in 2050 (spec 06 4.6).
 - Old trains can be kept for ever (heritage): nothing forces a replacement.
 
+### 17.3 Track kinds, upgraded in place
+
+Every tile layer's track has a kind (`Tile::rail`, `wb::rail_of(tile, layer)`, `RailKind`): `kRailPlain`,
+`kRailElectric` (overhead wires), `kRailHighSpeed` (relaid for high speed, wired too), `kRailMaglev`
+(a guideway). All pieces of one tile layer share it.
+
+- **Who runs where** (`wb::rail_allows(kind, needs)`; a train needs what its most demanding vehicle
+  needs, `TrainSpec::needs`): steam and diesel anywhere but on a guideway; electric trains on wired
+  or high-speed track; high-speed sets on high-speed track; maglevs only on guideways. Routing
+  leaves out track a train cannot use; a train whose way ahead is converted under it plans again.
+  An electric train in a depot on plain track waits there (`NoRoute`).
+- **A guideway is a network of its own**: it never joins ordinary track (`successors`), and the two
+  cannot share a tile (`Err::RailKindDiffers`). Lay it with `DragOptions::rail = kRailMaglev`
+  (four times the price of track, from 2008); `tool::platform` and `tool::depot` take the kind of
+  the track they stand on or face. No road crosses a guideway.
+- **Speed limits by kind**: plain 120 km/h, electrified 160, high-speed 300, maglev 450
+  (`wb::rail_speed_mm_s`); trains brake for a slower stretch ahead as for a curve.
+- **Upgrading in place**: `tool::rail_along(map, from, to, kind)` (the drag's route) or
+  `cmd::set_rail({RailItem{x, y, layer, kind}, ...})`. Each tile becomes `kind`; old track keeps
+  working meanwhile. Plan items `PlanWhat::Rail`.
+  - Prices per tile layer: wires 120, high speed 500 (wires included), paying the difference.
+  - Taking back pays a fifth of the difference.
+  - Converting to or from a guideway is refused under a train and on stations, roads and depots.
+  - Refused before the year the kind first appears (`Err::NotOnSale`, `n1` the year: 1895, 1964, 2008).
+  - Undoable.
+- **Upkeep** of track by kind: plain ×1, wired ×1.5, high-speed ×2, guideway ×3.
+- **Map line**: `rail x y <surface> <deck> <bore>` (kinds 0 to 3), after the track.
+
 ### 17.4 Roads (the network; growth and renewal follow in 17.5)
 
 One road per tile, in `Tile::road`: `road_edges` (the edges it leads out by: S 1, E 2, N 4, W 8),

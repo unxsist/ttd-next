@@ -167,7 +167,10 @@ enum class WaitReason : u8 {
     NoPlatform = 7,     // every platform it could use at its next station is taken
     HeadOn = 8,         // holding back to let a train through the single track ahead (blocked_by)
     Deadlocked = 9,     // it and the trains in its way are all waiting for each other (blocked_by is the next of them)
+    Stopped = 10,       // in a depot it was sent to: it stays until it is given a line (or sold)
 };
+
+constexpr u16 kLegDepot = 0xFFFF; // Leg::stop of a leg that ends in the depot the train is sent to
 
 // What a train carries: part of a vehicle's load, with where and when it boarded.
 struct CargoLoad {
@@ -181,7 +184,7 @@ struct CargoLoad {
 
 // One planned leg: the path leads to a stop at a platform.
 struct Leg {
-    u16 stop = 0;       // index into the line's stops
+    u16 stop = 0;       // index into the line's stops, or kLegDepot
     u32 run_first = 0;  // path index of the first platform piece
     u32 run_last = 0;   // path index of the last platform piece
     u32 stop_idx = 0;   // where the head stops: path index ...
@@ -240,6 +243,12 @@ struct Train {
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
+    // Slice 2: depots and selling.
+    u32 depot_target = kNoId;   // the depot it is sent to (SendToDepot), or kNoId
+    bool hold = false;          // InDepot: it was sent here and stays
+    bool ever_left = false;     // it has left the depot it was bought in (until then it sells for what it cost)
+    i64 price_paid = 0;
+    u32 built_tick = 0;
     MoneyPair month;            // this economy month: earned, and cost to run
     MoneyPair last_month;
     i64 income_total = 0;
@@ -268,6 +277,38 @@ struct Company {
     i64 upkeep_carry = 0;   // twelfths of a year's upkeep not yet charged
 };
 
+// ---- Undo ---------------------------------------------------------------------
+// What a building command changed, kept so that it can be taken back exactly: every tile it
+// touched as it was before and as it left it (a later change to one of them blocks the undo),
+// the corners it moved, the loose objects it cleared, what it created, and the money it moved.
+struct UndoTile {
+    u32 index = 0;
+    Tile before;
+    Tile after;
+};
+struct UndoCorner {
+    i16 x = 0;
+    i16 y = 0;
+    i8 before = 0;
+    i8 after = 0;
+};
+struct UndoObject {
+    u32 id = kNoId;
+    MapObject object;
+};
+struct UndoRecord {
+    u32 seq = 0;         // the number cmd::undo names
+    u8 company = 0;
+    u8 type = 0;         // CmdType of the command
+    u32 tick = 0;
+    i64 money = 0;       // what it cost (negative: what it paid out as salvage)
+    std::vector<UndoTile> tiles;
+    std::vector<UndoCorner> corners;
+    std::vector<UndoObject> objects; // trees, hedges and props it cleared
+    u32 station = kNoId;             // the station it created
+    u32 depot = kNoId;               // the depot it created
+};
+
 // ---- Events (output only, never read by the simulation) ----------------------
 enum class EventType : u8 {
     TrainDeparted = 1, // a train id, b station id
@@ -284,6 +325,8 @@ enum class EventType : u8 {
     MonthClosed = 12,     // a company, b the economy month that ended, value = its result (income minus expenses)
     Deadlock = 13,        // trains wait for each other in a ring: a, b, c, d = up to four of them (kNoId when
                           // fewer), value = how many there are. Reported once per ring.
+    TrainEnteredDepot = 14, // a train id, b depot id
+    TrainSold = 15,       // a train id (gone now), value = what it fetched
 };
 
 struct Event {
@@ -310,6 +353,8 @@ struct World {
     Pool<Town> towns;
     Pool<Depot> depots;
     u8 signalling = 0; // SetRules: 0 trains keep apart by braking distance, 1 station to station is one block
+    std::vector<UndoRecord> undo; // oldest first; balance::kUndoKeep per company
+    u32 undo_seq = 0;             // the newest record's number
     Company companies[kMaxCompanies];
     std::vector<Command> queue; // submitted, not yet applied; ordered by tick, then by arrival
 
@@ -358,6 +403,10 @@ struct World {
     TrainSpec make_spec(const std::vector<u16>& vehicles) const;
     u32 economy_month() const { return tick / 3000; } // balance::kMonthTicks
 };
+
+// What a train would fetch if it were sold now: what it cost if it has never left the depot it
+// was bought in, else that falling in a straight line to a tenth over balance::kDesignLifeYears.
+i64 train_value(const World& w, const Train& t);
 
 // Height of the track, in mm, `off` mm into a path step of length `len`.
 i32 path_height_mm(const Map& map, const PathStep& step, i32 off);

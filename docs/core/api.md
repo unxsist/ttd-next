@@ -685,9 +685,11 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |
 | Bridge speed limits (`BridgeKind::top_speed_mm_s`) | not enforced | enforced (03) |
 | A train with no way forward out on the line | reports `NoRoute` | may reverse (05, lost trains) |
-| Trains | cannot return to a depot or be sold | spec 10 |
+| Trains entering a depot | vanish when the head reaches the back wall; no recall of a stranded train | vehicle by vehicle at the door; `Recall` (spec 10) |
+| A train's value | by economy years and one design life for all | by calendar age and each model's design life |
 | Station spacing, station buildings, catchment by building | none: 12 tiles round every platform tile | 06 4.1 |
-| Terraforming | the M1 command; it refuses any tile with track | on formations (01) |
+| Terraforming | corners only (no level-area drag, no clearing command) | 01 4.6 |
+| Undo | always a full refund, records never expire | by tier (02 4.9) |
 | Balance numbers | `wb/balance.h` | content data, by difficulty tier (the Cozy values are used) |
 
 The M1 commands (`build_track`, `build_station`, `build_bridge`, `build_tunnel`) still exist
@@ -800,9 +802,71 @@ water or a ridge too high to cut: there the plan says so, tile by tile, and the 
 on a straight (the dogleg's straight part, or a short run of his own). Diagonal bridges would
 need a bridge kit for them.
 
+### 15.3 Undo and shaping the land
+
+```cpp
+sim.submit(cmd::undo());                    // the company's newest building command, taken back
+Plan p = sim.plan(cmd::undo());             // what it would remove (Remove) and put back (Build), and why not
+sim.submit(cmd::undo(seq));                 // a particular one (seq: Plan::id of the undo plan, or count back)
+sim.submit(cmd::shape_land(cx, cy, +1));    // raise the corner (cx, cy) a metre; -1 lowers it
+sim.submit(cmd::shape_land(cx, cy, +1, 1)); // ... the four corners of tile (cx, cy); size n: (n+1) x (n+1) corners
+tool::nearest_corner(x_mm, y_mm, cx, cy);   // the corner under the pointer
+```
+
+- **Undo.** Every slice-1 and slice-2 building command (`LayTrack`, `LiftTrack`, `SetSignals`,
+  `BuildPlatform`, `BuildDepot`, `ShapeLand`) keeps a record: every tile it touched as it was
+  before and as it left it, the corners it moved, the trees and props it cleared, the station or
+  depot it made, and the money. `cmd::undo()` takes back the newest; `cmd::undo(seq)` a given
+  one. It puts everything back exactly (the state hash is the one from before the command) and
+  returns the money in full (the Cozy tier; salvage that was paid out is paid back). The
+  company's last 64 records are kept, in the saved game too. `CompanyView::undo_records` says how
+  many there are (grey out the undo key at 0).
+- **When it is refused**, the plan says why, tile by tile: something was changed on one of its
+  tiles or corners afterwards (`Err::UndoChanged`: undo the later command first); a train holds
+  track it would change (`TrainInTheWay`); it would remove a station a line still calls at
+  (`LineCallsHere`) or a depot a train is in; there is nothing to undo (`NothingToUndo`). As the
+  spec says, the undo key reports the newest record's reason rather than skipping to an older one.
+- Not recorded: the M1 commands, buying a train (sell it instead, 15.4), lines and names. A
+  map's contents cannot be undone.
+- **Shaping the land.** `ShapeLand` raises or lowers corners by a metre; neighbours follow as far
+  as the steepest slope (4 m per tile edge) needs, breadth first. ¤150 per corner-metre moved.
+  Land under track may move as long as the track's bank stays within 3 m and its cutting within
+  6 m (the track never moves; the growing earthworks are paid for at ¤40 a corner-metre), and
+  under bridges and tunnels as long as they still stand. It is refused under buildings, in
+  water, at the map's edge and beyond height 0..60. Items are `PlanWhat::Land`: `x`, `y` the
+  corner, `level` its new height, `d[0]` the change.
+- The M1 `Terraform` command still exists for map making; it refuses any tile with track.
+
+### 15.4 Depots, selling, another line
+
+```cpp
+sim.submit(cmd::send_to_depot(train));          // the depot it reaches soonest (Plan::id says which)
+sim.submit(cmd::send_to_depot(train, depot));   // that one
+sim.submit(cmd::sell_train(train));             // in a depot; Plan::cost is minus what it fetches
+sim.submit(cmd::train_set_line(train, line));   // onto another line; also sends a stopped train out again
+```
+
+- **`SendToDepot`** sends a train to a depot. It finishes boarding at once if it stands at a
+  platform, gives back the track it holds beyond where it can still stop (so it can take a
+  turnout it was about to pass), runs there (turning round if that is the shorter way), and goes
+  in: `TrainEnteredDepot`, `state == InDepot`, `reason == Stopped`. It disappears when its head
+  reaches the back of the depot; the engine may fade it in at the door. It stays there, holds no
+  track and costs no running costs, until it is sold or given a line. On its way,
+  `TrainView::depot_target` names the depot and `next_station` is `kNoId`. Refused with
+  `Err::NotConnected` when no track leads to that depot (or, with no depot named, to any).
+- **`SellTrain`** works only for a train in a depot. It fetches `TrainView::value`: what it cost if
+  it never left the depot it was bought in (so buying by mistake is undone by selling at once),
+  else falling in a straight line to a tenth over 30 economy years (spec 10 4.6;
+  `balance::kDesignLifeYears` until vehicles have a design life of their own). The money is booked
+  under `vehicles` (negative). Event `TrainSold`.
+- **`TrainSetLine`** on a running train switches it to the new line. It gives back the track
+  ahead beyond its braking distance and plans to the new line's next stop; standing at one of
+  the new line's stations, it goes on to the stop after that one. On a train stopped in a depot
+  it sends it out on that line. It also calls off a trip to a depot.
+
 ## 16. Not there yet
 
-- No industries, town growth, loans, undo or AI yet (slices 2 and 3).
+- No industries, town growth, loans or AI yet (slices 2 and 3).
 - Trains in tunnels are posed like any other; the front end hides what is underground.
 - A new copy of the whole map is made when anything on it changes. Fine at Hollowbrook's size;
   large maps will need this to become incremental.

@@ -63,7 +63,14 @@ enum class CmdType : u8 {
     SetSignals = 37,     // ext: 3 numbers per piece: x, y, layer | piece << 4 | directions << 8, where
                          // directions is what the piece shall have afterwards: bit 0 a signal for
                          // direction 0 (A to B), bit 1 for direction 1; 0 removes them. See SignalItem.
-    Count = 38
+    ShapeLand = 38,      // a0 corner x, a1 corner y, a2 +1 raise | -1 lower, a3 size: 0 = that corner, n = the
+                         // square of (n + 1) x (n + 1) corners from it. Land under track may move as far as
+                         // the track's bank or cutting allows.
+    Undo = 39,           // a0 the sequence number of the record to undo, or -1 = the company's newest
+    SendToDepot = 40,    // a0 train, a1 depot, or -1 = the one it reaches soonest. It runs there, goes in and stays.
+                         // TrainSetLine sends it out again (or cancels the trip).
+    SellTrain = 41,      // a0 train, in a depot. Result cost = minus what it fetches.
+    Count = 42
 };
 
 struct Command {
@@ -135,6 +142,9 @@ enum class Err : u16 {
     NotConnected,      // no track leads there
     LineIncomplete,    // a line needs two stops
     SignalOnJunction,  // no signal stands on a piece of a turnout or a crossing
+    NothingToUndo,     // there is no such undo record
+    UndoChanged,       // it cannot be undone: something was changed here afterwards
+    LineCallsHere,     // a line still calls at the station that would go
     NotImplemented,
     Count
 };
@@ -224,6 +234,10 @@ inline Command line_set_consist(u32 line, const std::vector<i32>& vehicle_types)
 }
 inline Command buy_train(u32 line, u32 depot) { return make(CmdType::BuyTrain, static_cast<i32>(line), static_cast<i32>(depot)); }
 inline Command set_rules(i32 signalling) { return make(CmdType::SetRules, signalling); }
+inline Command send_to_depot(u32 train, u32 depot = kNoId) { return make(CmdType::SendToDepot, static_cast<i32>(train), static_cast<i32>(depot)); }
+inline Command sell_train(u32 train) { return make(CmdType::SellTrain, static_cast<i32>(train)); }
+inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
+inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
 Command set_signals(const std::vector<SignalItem>& items);
 // One piece: directions 1 = a signal for trains running A to B (south to north, west to east, ...),
 // 2 = B to A, 3 = both (a two-way pair), 0 = none.

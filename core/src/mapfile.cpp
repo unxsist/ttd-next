@@ -485,6 +485,8 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
     if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
     world.events.clear();
+    world.undo.clear(); // what a map contains is where the game starts: nothing to take back
+    world.undo_seq = 0;
     return true;
 }
 

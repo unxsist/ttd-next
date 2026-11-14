@@ -81,11 +81,9 @@ constexpr bool formation_carries(u8 formation, u8 pieces) {
 }
 
 // A formation on the ground: every corner within 3 m of fill and 6 m of cut, clear of water.
-inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
+// `h` are the heights of the land at the tile's four corners.
+inline Fit fit_ground_on(const Tile& t, const i32 h[4], u8 formation, i32 level) {
     Fit f;
-    i32 h[4];
-    corners_of(m, x, y, h);
-    const Tile& t = m.tile(x, y);
     const bool water = t.ground == static_cast<u8>(Ground::Water);
     int wet = 0;
     i32 worst_fill = 0;
@@ -116,6 +114,11 @@ inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
         f.n1 = t.water_level;
     }
     return f;
+}
+inline Fit fit_ground(const Map& m, i32 x, i32 y, u8 formation, i32 level) {
+    i32 h[4];
+    corners_of(m, x, y, h);
+    return fit_ground_on(m.tile(x, y), h, formation, level);
 }
 
 // A bridge deck at `level`: the ground at least a metre below it everywhere, clear of the

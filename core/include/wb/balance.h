@@ -22,6 +22,10 @@ constexpr u32 kHeadOnScan = 200;        // pieces looked at beyond a signal for 
 constexpr u32 kDeadlockCheck = 30;      // ticks between looks for trains waiting for each other
 constexpr u32 kDeadlockAfter = 300;     // ... all of them for at least this long
 
+// ---- Land and undo -----------------------------------------------------------
+constexpr i64 kTerraformUnit = 150;     // per corner moved one metre (spec 01)
+constexpr u32 kUndoKeep = 64;           // undo records kept per company
+
 // ---- Time ------------------------------------------------------------------
 constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them
@@ -94,5 +98,6 @@ constexpr i32 kRunRoundCostMm = 160000;
 constexpr i32 kClaimCostMm = 24000;    // routing: a piece another train holds
 constexpr i32 kPlatformBusyMm = 400000; // routing: a platform another train stands at or is bound for
 constexpr i32 kDepotSpeedMmS = 4167;   // 15 km/h while leaving a depot
+constexpr i32 kDesignLifeYears = 30;   // economy years; a train's value falls to a tenth over this (spec 10 4.6)
 
 } // namespace wb::balance

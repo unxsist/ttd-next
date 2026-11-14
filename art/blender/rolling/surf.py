@@ -24,10 +24,15 @@ TEX = os.environ.get("TTD_TEXTURES", r"C:\ttd\textures")
 #   rough spread  roughness = slot roughness + spread * (texture roughness - its mean)
 PAINT = "paint_enamel_worn"        # this area's photograph of worn engine enamel; falls back to the library's clean paint
 PAINT_FALLBACK = "wrought_iron_paint"
+FILM = "film_aged"                 # this area's photograph of fifteen-year-old livery film; falls back to the enamel
 SURFACES = {
     "m_paint_green": (PAINT, 0.85, 0.14, 1.0, False),
     "m_paint_black": (PAINT, 0.55, 0.18, 1.0, False),
     "m_paint_black_matt": ("cinder_ash", 0.55, 0.30, 0.6, False),
+    "m_paint_film_ivory": (FILM, 0.85, 0.12, 1.0, False),      # 2050: aged livery film (washing-plant scratches, traffic film)
+    "m_paint_film_green": (FILM, 0.70, 0.12, 1.0, False),
+    "m_paint_film_grey": (FILM, 0.70, 0.16, 1.0, False),
+    "m_paint_film_dark": (FILM, 0.55, 0.16, 1.0, False),
     "m_paint_red": (PAINT, 0.70, 0.14, 1.0, False),
     "m_paint_claret": ("sleeper_timber", 0.36, 0.30, 0.8, False),     # coach panels: the grain of the wood through paint and varnish
     "m_paint_cream": ("sleeper_timber", 0.26, 0.28, 0.8, False),
@@ -47,6 +52,7 @@ SURFACES = {
 
 _index = {}
 _stats = {}
+GLOW = 0.0                         # review renders: how strongly lit glass glows (0 by day; stage sets it for dusk)
 
 
 def _lib_index(lib):
@@ -78,6 +84,9 @@ def resolve(slot):
         return None
     name = spec[0]
     d, e = find(name)
+    if d is None and name == FILM:
+        name = PAINT
+        d, e = find(name)
     if d is None and name == PAINT:
         name = PAINT_FALLBACK
         d, e = find(name)
@@ -132,6 +141,12 @@ def dress(on=True, vertex_colour=True):
         col, rough, metal = S.MATERIALS[slot]
         bsdf.inputs["Base Color"].default_value = (*col, 1.0)
         bsdf.inputs["Roughness"].default_value = rough
+        if slot in getattr(S, "LIT_GLASS", {}):       # its exported colour is the light inside; by day it is a dark pane
+            dark = S.LIT_GLASS[slot]
+            bsdf.inputs["Base Color"].default_value = (*dark, 1.0)
+            bsdf.inputs["Emission Color"].default_value = (*col, 1.0)
+            bsdf.inputs["Emission Strength"].default_value = float(GLOW)
+            bsdf.inputs["Alpha"].default_value = 0.55       # tinted: the room behind it shows, not the far side's trees
         if not on or slot.startswith(("emit_", "glass_")):
             continue
         b = B(nt)

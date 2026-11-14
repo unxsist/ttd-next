@@ -139,6 +139,96 @@ WB_TEST(the_county_is_a_place_to_build_a_railway) {
         WB_EXPECT(apart(w, c.at[2], c.at[3]) >= 60 && apart(w, c.at[2], c.at[3]) <= 140);
         WB_EXPECT(c.at[0]->level >= 15); // the pit is on the ridge or its spur, the river's level is 3 and 4
     }
+    // Roads in the core: lanes, streets and the main roads between the places, earth to setts in
+    // 1905; every edge leads to another road (or over the stone bridge); no road on water.
+    int by_class[5] = {0, 0, 0, 0, 0};
+    int dangling = 0;
+    for (i32 y = 0; y < 256; ++y)
+        for (i32 x = 0; x < 256; ++x) {
+            const u16 r = m.tile(x, y).road;
+            if (r == 0) continue;
+            ++by_class[road_class(r)];
+            WB_EXPECT(static_cast<Ground>(m.tile(x, y).ground) != Ground::Water);
+            WB_EXPECT(road_surface(r) <= kSurfaceSetts);
+            const int dx[4] = {0, 1, 0, -1};
+            const int dy[4] = {-1, 0, 1, 0};
+            for (int e = 0; e < 4; ++e)
+                if ((road_edges(r) & (1 << e)) != 0 && (x + dx[e] < 0 || x + dx[e] > 255 || y + dy[e] < 0 || y + dy[e] > 255 || m.tile(x + dx[e], y + dy[e]).road == 0)) ++dangling;
+        }
+    WB_EXPECT(by_class[kRoadLane] > 50 && by_class[kRoadStreet] > 150 && by_class[kRoadMain] > 300 && by_class[kRoadArterial] == 0);
+    WB_EXPECT_EQ(dangling, 2); // the two ends of the stone bridge
+    // Every place has a plan; the market town's has a ring road. Planned roads open in order.
+    int rings = 0;
+    for (u32 i = 0; i < w.towns.slot_count(); ++i) {
+        if (!w.towns.alive_at(i)) continue;
+        const Town& tn = w.towns.at(i);
+        WB_EXPECT(!tn.plan_roads.empty() && !tn.plan_blocks.empty() && !tn.plan_reserves.empty());
+        int ring = 0;
+        u32 last = 0;
+        for (const PlanRoad& pr : tn.plan_roads) {
+            ring += road_class(pr.road) == kRoadArterial ? 1 : 0;
+            WB_EXPECT(pr.opens_at >= last);
+            last = pr.opens_at;
+        }
+        if (ring > 80) {
+            ++rings;
+            WB_EXPECT(tn.plan_blocks.size() > 100);
+        }
+    }
+    WB_EXPECT_EQ(rings, 1);
+}
+
+// The decades county: Marlvale at 4 km (content/maps/marlvale_512.wbmap, `county --size 512`),
+// with room round Madderbridge for a city: five villages, two ring roads in its plan, the two
+// freight chains, roads everywhere, and an object count the engine can carry.
+WB_TEST(the_decades_county_has_room_for_a_city) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    World w;
+    std::string err;
+    if (!map_load_text(w, wbt::game_content(), text, &err)) {
+        std::printf("  %s\n", err.c_str());
+        wbt::report_failure(__FILE__, __LINE__, "marlvale_512.wbmap does not load");
+        return;
+    }
+    const Map& m = w.map;
+    WB_EXPECT(m.width() == 512 && m.height() == 512 && m.heights_valid());
+    WB_EXPECT_EQ(w.trains.live_count(), 0);
+    WB_EXPECT(m.objects.live_count() > 60000 && m.objects.live_count() < 100000);
+    WB_EXPECT_EQ(industries_of(w).count, 4);
+    int towns = 0;
+    int big_plan = 0;
+    for (u32 i = 0; i < w.towns.slot_count(); ++i) {
+        if (!w.towns.alive_at(i)) continue;
+        const Town& tn = w.towns.at(i);
+        ++towns;
+        WB_EXPECT(!tn.plan_roads.empty() && !tn.plan_blocks.empty());
+        int ring = 0;
+        for (const PlanRoad& pr : tn.plan_roads) ring += road_class(pr.road) == kRoadArterial ? 1 : 0;
+        if (ring > 300) { // the inner and the outer ring
+            ++big_plan;
+            WB_EXPECT(tn.plan_roads.size() > 1500 && tn.plan_blocks.size() > 300);
+        }
+    }
+    WB_EXPECT_EQ(towns, 6);
+    WB_EXPECT_EQ(big_plan, 1);
+    int roads = 0;
+    int dangling = 0;
+    for (i32 y = 0; y < 512; ++y)
+        for (i32 x = 0; x < 512; ++x) {
+            const u16 r = m.tile(x, y).road;
+            if (r == 0) continue;
+            ++roads;
+            const int dx[4] = {0, 1, 0, -1};
+            const int dy[4] = {-1, 0, 1, 0};
+            for (int e = 0; e < 4; ++e)
+                if ((road_edges(r) & (1 << e)) != 0 && (x + dx[e] < 0 || x + dx[e] > 511 || y + dy[e] < 0 || y + dy[e] > 511 || m.tile(x + dx[e], y + dy[e]).road == 0)) ++dangling;
+        }
+    WB_EXPECT(roads > 4000);
+    WB_EXPECT_EQ(dangling, 2); // the stone bridge's two ends
 }
 
 // The same county a hundred and forty-five years on: content/maps/marlvale_2050.wbmap, from the
@@ -205,6 +295,17 @@ WB_TEST(the_county_of_2050_is_the_same_land) {
     WB_EXPECT_EQ(halls, 1);
     WB_EXPECT(churches == 3 && bridge == 1);
     WB_EXPECT(figures > 1500); // about three times the people about in 1905
+    // Its roads are tarmac now, the main roads marked.
+    int main_roads = 0;
+    int marked = 0;
+    for (i32 y = 0; y < 256; ++y)
+        for (i32 x = 0; x < 256; ++x) {
+            const u16 r = now.map.tile(x, y).road;
+            if (road_class(r) != kRoadMain) continue;
+            ++main_roads;
+            marked += road_surface(r) == kSurfaceMarked ? 1 : 0;
+        }
+    WB_EXPECT(main_roads > 300 && marked == main_roads);
     // The same industries where they stood, but the colliery: closed long ago and grown over.
     const Chains a = industries_of(then);
     const Chains b = industries_of(now);

@@ -169,16 +169,16 @@ _era("flats_1960_slab_a", lambda: eras.build_slab(1960), [8, 2], [63.0, 15.0], 1
      "front doors, kitchen windows and what people leave outside, two stair and lift towers glazed at the landings (sodium-lit, emit_sodium), a passage "
      "through the ground floor, stores behind painted doors, drying balconies on the back, tank room and aerials on the roof. Anchors: door, door_b "
      "(the two stair towers).", cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 12.0)), "near": dict(shot=(120.0, 85.0, 2.0, 32.0), target=(-12.0, -6.0, 12.0))})
-_era("tower_2045_timber_a", lambda: eras.build_tower_timber(2045), [3, 3], [23.0, 23.0], 2045, 250, 28,
-     "The Quiet, the signature: a timber-hybrid tower of 28 storeys: white concrete slab edges and piers, larch fins and panels (silvered low down, "
-     "honey high up), floor-to-ceiling glass, planted balconies that wind up the corners floor by floor, a double-height glazed lobby and cafe under a "
-     "timber canopy, a roof garden under a solar pergola, the window-cleaning crane. Anchor: door.",
+_era("tower_2045_timber_a", lambda: eras.build_tower_timber2(2045), [3, 3], [23.0, 23.0], 2045, 250, 28,
+     "The Quiet, the signature: a timber-hybrid tower of 28 storeys: a continuous white slab edge at every floor, floor-to-ceiling glass with slim "
+     "mullions, tall larch panels between, open corner loggias with planted edges and warm timber soffits, two stepped terraces near the top on the "
+     "street and east sides, a white crown frame over a roof garden with solar glass, a lit double-height ground floor with a cafe. Anchor: door." + " Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch).",
      cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 25.0))})
-_era("block_2040_court_a", lambda: eras.build_court(2040), [6, 6], [47.0, 47.0], 2040, 300, 7,
+_era("block_2040_court_a", lambda: eras.build_court2(2040), [6, 6], [47.0, 47.0], 2040, 300, 7,
      "The Quiet: a courtyard block of five to seven storeys round a garden (lower to the south): white concrete frames, larch, deep planted balconies, "
      "workshops and a cafe behind big glass on the street, a gate through the south and the north wing, green roofs, solar glass pergolas, a roof "
      "terrace and a rooftop greenhouse; in the court paths, raised beds, a play frame, benches and bikes. Anchors: door; tree_a..tree_d where the map "
-     "should plant real trees in the court.", cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 10.0)), "near": dict(shot=(120.0, 85.0, 2.0, 35.0), target=(0, 0, 8.0))})
+     "should plant real trees in the court." + " Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch).", cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 10.0)), "near": dict(shot=(120.0, 85.0, 2.0, 35.0), target=(0, 0, 8.0))})
 _era("house_1930_semi_b", eras.build_semi_1930_b, [2, 2], [15.0, 15.0], 1930, 8, 2,
      "Deco and Wire: the semi pair in red brick throughout, a gabled dormer rendered white over each bay, the same gardens as semi A.")
 _era("flats_1935_deco_a", lambda: eras.build_deco_flats(1935), [4, 2], [31.0, 15.0], 1935, 32, 4,
@@ -197,9 +197,10 @@ _era("house_2040_row_a", lambda: eras.build_row_2040(2041), [3, 2], [19.0, 15.0]
      "The Quiet: three townhouses of three storeys, each its own (larch, brick, silvered larch), white slab edges, floor-to-ceiling glass, a balcony each, "
      "roof terraces with solar panels behind, front gardens with planters, bikes and a green-roofed bin store. The end walls are clad: it stands alone or "
      "in a row with a gap.")
-_era("tower_2045_white_a", lambda: eras.build_tower_white(2046), [4, 4], [31.0, 31.0], 2046, 400, 42,
-     "The Quiet, the landmark by the station: 42 storeys of white concrete and glass, a white frame, two planted sky gardens, a crown of white fins over "
-     "the plant floor, a tall lobby with cafe tables and bikes in front. Anchor: door.",
+_era("tower_2045_white_a", lambda: eras.build_tower_white2(2046), [4, 4], [31.0, 31.0], 2046, 400, 42,
+     "The Quiet, the landmark by the station: 42 storeys of white concrete and glass: white slab bands and full-height white fins, open corner "
+     "loggias with planted edges, two sky-garden floors planted all round, a setback top with a terrace, a white crown frame over a roof garden, a "
+     "tall lit lobby with cafe tables and bikes in front. Anchor: door." + " Anchors shrub_NN mark planters where the map should place a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and courts for a small tree (apple-sized, or a young birch).",
      cam={"far": dict(shot=(480.0, 85.0, 2.4, 40.0), target=(0, 0, 60.0)), "near": dict(shot=(200.0, 85.0, 2.0, 32.0), target=(0, -8.0, 40.0))})
 _era("flats_1960_walkup_a", lambda: eras.build_walkup(1961), [3, 2], [23.0, 15.0], 1960, 36, 4,
      "Concrete and Sodium, renewal of an old plot: four-storey walk-up flats in buff brick with concrete floor bands, a flat roof with aerials, an open "

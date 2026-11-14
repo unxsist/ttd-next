@@ -1767,3 +1767,488 @@ def build_tower_2005(seed=2005):
     T.bike(g, 3.0, -11.1, rng.uniform(-3, 3), rng, lean=-6.0)
     g.anchor("door", (0.0, -R - 0.5, zf))
     return {"main": g, "plants": P, "age": 0.3}
+
+
+# ================================================================ The Quiet, second design: sleek and calm (plan, 2026-11-14)
+# Fewer, larger elements: a continuous white slab edge at every floor, floor-to-ceiling glass with slim mullions set back
+# behind it, deep loggias in a calm rhythm (at the corners of the towers), warm timber soffits, tall larch panels or white
+# fins as the verticals, planter edges along every loggia with dense planting, stepped terraces near the top, a crisp
+# white crown, a lit glazed ground floor with shops. Anchors shrub_* and tree_* mark where the map plants real shrubs and
+# small trees.
+LOGGIA_D = 1.8
+GLASS_R = 0.32
+
+
+def _q(g, p0, p1, p2, p3, slot, col, uv=None):
+    g.quad(p0, p1, p2, p3, slot, col, uv=uv)
+
+
+def sleek_face(g, P, A, rng, a, b, levels, st, start=("pier", 0.0), end=("pier", 0.0), face_id="f", li0=0):
+    """One face from a to b (outside on the right of a->b). levels [(z, h, kind)] (kind "lobby", "res", "sky").
+    st: zones(L) -> [(xa, xb, kind)] with kind "loggia" | "glass" | "panel" | "fin"; colours and options.
+    start/end: ("loggia", r) when the corner there is an open corner loggia whose neighbour recess is r; ("pier", w)
+    for a white pier of width w; ("none", 0)."""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    d = b - a
+    L = float(np.linalg.norm(d))
+    t = d / L
+    n_in = np.array([-t[1], t[0]])
+    g.push(vg.frame((a[0], a[1], 0.0), (t[0], t[1], 0.0), (n_in[0], n_in[1], 0.0), (0, 0, 1)))
+    sh = st.get("slab", 0.3)
+    W = st.get("white", (0.95, 0.95, 0.93))
+    SOFF = st.get("soffit", (0.98, 0.9, 0.8))
+    zones = st["zones"](L)
+    rs = start[1] if start[0] == "loggia" else 0.0
+    re_ = end[1] if end[0] == "loggia" else 0.0
+    life = st.get("life", 0.35)
+
+    def rec(kind, li_kind):
+        if li_kind == "lobby":
+            return 0.7
+        if li_kind == "sky":
+            return 3.2
+        return LOGGIA_D if kind == "loggia" else GLASS_R
+    for li_, (z, h, lk) in enumerate(levels):
+        li = li_ + li0
+        zc = z + h - sh                          # the ceiling: underside of the next slab
+        # the slab edge band under this level (a level on the ground has none)
+        if z > 0.5:
+            _q(g, (0, -0.02, z - sh), (L, -0.02, z - sh), (L, -0.02, z), (0, -0.02, z), "m_stone_concrete_white", vg.tint(W, rng, 0.015, 0.0))
+        for (xa, xb, kind) in zones:
+            r = rec(kind, lk)
+            xa_ = max(xa, rs) if xa <= 0.01 else xa
+            xb_ = min(xb, L - re_) if xb >= L - 0.01 else xb
+            xa_q = rs if (xa <= 0.01 and start[0] == "loggia") else xa       # the corner square at the start belongs to the face before
+            # deck (top of the slab) and the warm soffit (underside of the slab above), between the edge and the glass
+            if z > 0.5 or lk == "lobby":
+                _q(g, (xa_q, 0.0, z + 0.004), (xb, 0.0, z + 0.004), (xb, r, z + 0.004), (xa_q, r, z + 0.004), "m_timber_clad" if r > 1.0 else "m_stone_concrete_white",
+                   (0.9, 0.9, 0.9) if r > 1.0 else W)
+            _q(g, (xa_q, r, zc), (xb, r, zc), (xb, 0.0, zc), (xa_q, 0.0, zc), "m_timber_new", vg.tint(SOFF, rng, 0.03, 0.01))
+            # returns where the recess changes between zones
+            for (xe, side) in ((xa, -1), (xb, 1)):
+                if (side < 0 and xa <= 0.01) or (side > 0 and xb >= L - 0.01):
+                    continue
+                if r > GLASS_R + 0.05:
+                    p = [(xe, GLASS_R, z), (xe, r, z), (xe, r, zc), (xe, GLASS_R, zc)]
+                    g.add(p, [(0, 1, 2, 3) if side > 0 else (3, 2, 1, 0)], "m_stone_concrete_white", W)
+            # the glass wall with slim mullions, and the room behind it
+            gy = r
+            _q(g, (xa_, gy, z), (xb_, gy, z), (xb_, gy, zc), (xa_, gy, zc), "glass_window", (1, 1, 1))
+            step = st.get("mull", 1.5) if kind != "fin" else 99.0
+            nm = max(1, int(round((xb_ - xa_) / step)))
+            for k in range(nm + 1):
+                xm = xa_ + (xb_ - xa_) * k / nm
+                _q(g, (xm - 0.025, gy - 0.02, z), (xm + 0.025, gy - 0.02, z), (xm + 0.025, gy - 0.02, zc), (xm - 0.025, gy - 0.02, zc), "m_alu", st.get("frame", (0.66, 0.67, 0.68)))
+            # rooms: about one per 4.5 m; in a corner loggia only the far part (the neighbour's room fills the corner)
+            ra = xa_ + (2.6 if (xa <= 0.01 and start[0] == "loggia") else 0.0)
+            rb = xb_
+            nr = max(1, int(round((rb - ra) / st.get("room_w", 5.5))))
+            for k in range(nr):
+                c0, c1 = ra + (rb - ra) * k / nr, ra + (rb - ra) * (k + 1) / nr
+                if c1 - c0 < 0.8:
+                    continue
+                lit = rng.random() < (0.6 if lk == "lobby" else st.get("lit", 0.2))
+                g.push(vg.translate((c0 + c1) / 2, 0.0, z))
+                T.room_behind(g, c1 - c0 - 0.1, zc - z, rng, gy + 0.02, floor_dz=0.0, lit=lit, depth=2.5 if r > 1 else (5.0 if lk == "lobby" else 3.4),
+                              room_w=((c1 - c0) / 2 - 0.05, (c1 - c0) / 2 - 0.05), furniture=lk == "lobby" or (li < st.get("furnish_upto", 8) and rng.random() < 0.6),
+                              wall=mats.srgb("#D8C8AE") if lk == "lobby" else None)
+                m = rng.random()
+                if lk != "lobby" and m < 0.45:          # a curtain or a blind behind the glass
+                    cc = np.array(rng.choice(CURT_95)) * rng.uniform(0.7, 0.95)
+                    w_ = (c1 - c0) * rng.uniform(0.2, 0.45)
+                    x0c = c0 + 0.05 if rng.random() < 0.5 else c1 - 0.05 - w_
+                    zt_ = zc - 0.05 if m < 0.3 else zc - 0.05
+                    zb_ = z + 0.02 if m < 0.3 else zc - (zc - z) * rng.uniform(0.3, 0.6)
+                    g.add([(x0c - (c0 + c1) / 2, gy + 0.1, zb_ - z), (x0c + w_ - (c0 + c1) / 2, gy + 0.1, zb_ - z), (x0c + w_ - (c0 + c1) / 2, gy + 0.1, zt_ - z),
+                           (x0c - (c0 + c1) / 2, gy + 0.1, zt_ - z)], [(0, 1, 2, 3)], "nosnow_interior", np.array([cc * 0.8, cc, cc, cc * 0.8]))
+                g.pop()
+            if lk == "lobby":
+                continue
+            if kind == "panel":                     # a tall larch panel over the glass, storey after storey
+                tm = st["timber"](li, rng)
+                _q(g, (xa, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, z), (xb, GLASS_R - 0.06, zc), (xa, GLASS_R - 0.06, zc), tm[0], tm[1])
+            if r > 1.0:                             # a loggia: planter edge with dense planting, glass balustrade, life
+                pz = z
+                pc = vg.tint(W, rng, 0.02, 0.0)
+                px0 = xa_q if xa <= 0.01 and start[0] == "loggia" else xa
+                px1 = xb
+                g.box((px0, 0.02, pz), (px1, 0.6, pz + 0.55), "m_stone_concrete_white", pc, skip=("z0",))
+                T.grid(g, px0 + 0.06, 0.08, px1 - 0.06, 0.54, pz + 0.62, "m_planting", rng, cell=1.3, var=0.25, base=(0.72, 0.75, 0.62), warm=0.4)
+                g.box((px0 + 0.03, 0.04, pz + 0.55), (px1 - 0.03, 0.08, pz + 0.66), "m_planting", (0.62, 0.65, 0.54), skip=("y1", "z0", "z1"))
+                _q(g, (px0, 0.6, pz + 0.55), (px1, 0.6, pz + 0.55), (px1, 0.6, pz + 1.1), (px0, 0.6, pz + 1.1), "glass_window", (1, 1, 1))
+                _q(g, (px1, 0.61, pz + 0.55), (px0, 0.61, pz + 0.55), (px0, 0.61, pz + 1.1), (px1, 0.61, pz + 1.1), "glass_window", (1, 1, 1))
+                if xb >= L - 0.01 and end[0] == "loggia":         # the slim column at the open corner
+                    g.tube([(L - 0.35, 0.35, pz + 0.55), (L - 0.35, 0.35, zc)], 0.11, "m_stone_concrete_white", W, segs=8)
+                if lk == "sky":
+                    A.append(("tree", g.xf(((px0 + px1) / 2, 1.9, pz + 0.05))))
+                elif li % st.get("shrub_every", 2) == 0 and li <= st.get("shrub_upto", 99):
+                    A.append(("shrub", g.xf(((px0 + px1) / 2 + rng.uniform(-0.6, 0.6), 0.33, pz + 0.62))))
+                if li <= st.get("tufts_upto", 3):
+                    for k in range(2):
+                        T.plant(g, P, "grass_tuft_a", (px0 + 0.6 + k * (px1 - px0 - 1.2), 0.33, pz + 0.58), rng, 0.8)
+                lv = rng.random()
+                cx = (px0 + px1) / 2 + rng.uniform(-0.6, 0.6)
+                if lv < life * 0.45:
+                    table_light(g, cx, 1.25, rng, n=2, z=pz + 0.01, r=0.3)
+                elif lv < life * 0.7:
+                    T.parasol(g, cx, 1.2, pz + 0.01, rng, r=0.9, up=True)
+                elif lv < life * 0.85:
+                    T.airer(g, cx, 1.2, rng.uniform(-8, 8) + 0.0, rng, z=pz + 0.01)
+                elif lv < life:
+                    c = np.array(rng.choice(T.RUGS))
+                    _q(g, (cx - 0.8, 0.8, pz + 0.01), (cx + 0.8, 0.8, pz + 0.01), (cx + 0.8, 1.6, pz + 0.01), (cx - 0.8, 1.6, pz + 0.01), "m_matte", c)
+        # the white pier at the start corner
+        if start[0] == "pier" and start[1] > 0:
+            pw = start[1]
+            g.box((-0.02, -0.06, z - (sh if z > 0.5 else 0.0)), (pw, 0.4, zc), "m_stone_concrete_white", vg.tint(W, rng, 0.015, 0.0), skip=("y1", "x0", "z0", "z1"))
+    zl = levels[-1][0] + levels[-1][1]
+    _q(g, (0, -0.02, zl - sh), (L, -0.02, zl - sh), (L, -0.02, zl + 0.15), (0, -0.02, zl + 0.15), "m_stone_concrete_white", vg.tint(W, rng, 0.015, 0.0))
+    # white fins: full-height blades standing proud of the slab edges, each from the foot of its zone to the top
+    for (xa, xb, kind) in zones:
+        if kind == "fin":
+            nf = max(1, int(round((xb - xa) / st.get("fin_step", 1.6))))
+            for k in range(nf):
+                xf = xa + (xb - xa) * (k + 0.5) / nf
+                z0 = levels[1][0] - sh if levels[0][2] == "lobby" else levels[0][0]
+                g.box((xf - 0.09, -0.55, z0), (xf + 0.09, GLASS_R, zl), "m_stone_concrete_white", vg.tint(W, rng, 0.015, 0.0), skip=("y1", "z0"))
+    g.pop()
+
+
+def _rect_faces(g, P, A, rng, x0, y0, x1, y1, levels, st, corner="loggia", li0=0):
+    """Four sleek faces round a rectangle (counter-clockwise from the street side), corners all loggias or all piers."""
+    c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    for k in range(4):
+        if corner == "loggia":
+            s_, e_ = ("loggia", LOGGIA_D), ("loggia", LOGGIA_D)
+        else:
+            s_, e_ = ("pier", 0.6), ("none", 0.0)
+        sleek_face(g, P, A, rng, c[k], c[(k + 1) % 4], levels, st, start=s_, end=e_, face_id=str(k), li0=li0)
+
+
+def _terrace(g, P, A, rng, rects, z, keep_out, W=(0.95, 0.95, 0.93), trees=2, edges=()):
+    """The roof of a lower stage seen beside the stage above: a deck, planters along the open edges, tree anchors."""
+    for (x0, y0, x1, y1) in rects:
+        T.deck(g, rng, x0, y0, x1, y1, z + 0.02, along_x=(x1 - x0) > (y1 - y0))
+    for (ax, ay, bx, by) in edges:
+        lo, hi = (min(ax, bx), max(ax, bx)), (min(ay, by), max(ay, by))
+        if hi[0] - lo[0] > hi[1] - lo[1]:
+            yy = ay
+            g.box((lo[0], yy - 0.3, z), (hi[0], yy + 0.3, z + 0.65), "m_stone_concrete_white", W, skip=("z0",))
+            T.grid(g, lo[0] + 0.06, yy - 0.24, hi[0] - 0.06, yy + 0.24, z + 0.72, "m_planting", rng, cell=0.7, var=0.25, base=(0.72, 0.75, 0.62), warm=0.4)
+        else:
+            xx = ax
+            g.box((xx - 0.3, lo[1], z), (xx + 0.3, hi[1], z + 0.65), "m_stone_concrete_white", W, skip=("z0",))
+            T.grid(g, xx - 0.24, lo[1] + 0.06, xx + 0.24, hi[1] - 0.06, z + 0.72, "m_planting", rng, cell=0.7, var=0.25, base=(0.72, 0.75, 0.62), warm=0.4)
+    for (x0, y0, x1, y1) in rects[:trees]:
+        A.append(("tree", np.array([(x0 + x1) / 2, (y0 + y1) / 2, z + 0.05])))
+        T.plant(g, P, "grass_tuft_b", ((x0 + x1) / 2 + 0.6, (y0 + y1) / 2 + 0.4, z + 0.05), rng, 0.7)
+    if rects:
+        x0, y0, x1, y1 = rects[0]
+        table_light(g, x0 + 1.5 if x1 - x0 > 3 else (x0 + x1) / 2, y0 + 1.6 if y1 - y0 > 3 else (y0 + y1) / 2, rng, n=3, z=z + 0.06, r=0.4)
+
+
+def _crown(g, P, A, rng, x0, y0, x1, y1, z, W=(0.95, 0.95, 0.93), solar=True, h=3.4):
+    """The crown: a roof garden under a crisp white frame that continues the slab edges, solar glass over half of it."""
+    T.flat_roof(g, rng, x0, y0, x1, y1, z, z + 1.1, sedum=True, gravel=0.5, coping=W)
+    zt = z + h
+    for (xa, ya) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        g.box((xa - 0.18 if xa == x0 else xa - 0.36, ya - 0.18 if ya == y0 else ya - 0.36, z + 1.1), (xa + 0.18 if xa == x0 else xa, ya + 0.18 if ya == y0 else ya, zt), "m_stone_concrete_white", W, skip=("z0",))
+    for (p, q) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
+        lo = (min(p[0], q[0]), min(p[1], q[1]))
+        hi = (max(p[0], q[0]), max(p[1], q[1]))
+        g.box((lo[0] - 0.02, lo[1] - 0.02, zt - 0.45), (hi[0] + 0.02 if hi[0] > lo[0] else lo[0] + 0.36, hi[1] + 0.02 if hi[1] > lo[1] else lo[1] + 0.36, zt), "m_stone_concrete_white", W)
+    if solar:
+        nx, ny = int((x1 - x0 - 0.8) / 1.72), int((y1 - y0) * 0.5 / 1.06)
+        for ix in range(nx):
+            for iy in range(ny):
+                q = np.array([x0 + 0.4 + ix * 1.72, y1 - 0.4 - (iy + 1) * 1.06, zt - 0.3])
+                g.quad(q, q + (1.7, 0, 0), q + (1.7, 1.04, 0), q + (0, 1.04, 0), "m_solar", vg.tint((0.95, 0.95, 0.95), rng, 0.04, 0.0), uv=[(0, 0), (1.7, 0), (1.7, 1.04), (0, 1.04)])
+        g.quad((x0 + 0.4, y1 - 0.4, zt - 0.32), (x0 + 0.4 + nx * 1.72, y1 - 0.4, zt - 0.32), (x0 + 0.4 + nx * 1.72, y1 - 0.4 - ny * 1.06, zt - 0.32), (x0 + 0.4, y1 - 0.4 - ny * 1.06, zt - 0.32),
+               "nosnow_under", (0.4, 0.4, 0.4))
+    T.deck(g, rng, x0 + 0.6, y0 + 0.6, (x0 + x1) / 2, (y0 + y1) / 2, z + 0.1)
+    table_light(g, x0 + 2.2, y0 + 2.2, rng, n=4, z=z + 0.14, r=0.45)
+    T.parasol(g, x0 + 4.6, y0 + 2.0, z + 0.14, rng, r=1.2)
+    for (fx, fy) in ((0.75, 0.3), (0.3, 0.75), (0.75, 0.72)):
+        A.append(("tree", np.array([x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy, z + 0.08])))
+    T.plant(g, P, "grass_tuft_b", (x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.35, z + 0.08), rng, 0.8)
+
+
+def _street_floor(g, P, rng, x0, y0, x1, y1, z_canopy, W=(0.95, 0.95, 0.93), sides=("s", "w"), dp=2.6):
+    """In front of the lit ground floor: a deep canopy with a timber soffit on the street sides, tables, bikes, planters."""
+    for sd in sides:
+        if sd == "s":
+            g.box((x0 - 0.3, y0 - dp, z_canopy), (x1 + 0.3, y0, z_canopy + 0.35), "m_stone_concrete_white", W, skip=("z0",))
+            _q(g, (x0 - 0.3, y0, z_canopy), (x1 + 0.3, y0, z_canopy), (x1 + 0.3, y0 - dp, z_canopy), (x0 - 0.3, y0 - dp, z_canopy), "m_timber_new", (0.98, 0.9, 0.8))
+        else:
+            g.box((x0 - dp, y0 - 0.3, z_canopy), (x0, y1 + 0.3, z_canopy + 0.35), "m_stone_concrete_white", W, skip=("z0",))
+            _q(g, (x0, y0 - 0.3, z_canopy), (x0, y1 + 0.3, z_canopy), (x0 - dp, y1 + 0.3, z_canopy), (x0 - dp, y0 - 0.3, z_canopy), "m_timber_new", (0.98, 0.9, 0.8))
+
+
+def _anchors(g, A):
+    ks = {"shrub": 0, "tree": 0}
+    for (kind, p) in A:
+        ks[kind] += 1
+        g.anchors[f"{kind}_{ks[kind]:02d}"] = [round(float(v), 3) for v in p]
+
+
+def _zones_tower(n_panels=2, kind="panel", cw=5.2):
+    """Corner loggias at both ends, the middle: glass with tall panels (or fins) in a calm rhythm."""
+    def z(L):
+        mid0, mid1 = cw, L - cw
+        out = [(0.0, cw, "loggia")]
+        if kind == "fin":
+            out.append((mid0, mid1, "fin"))
+        else:
+            M = mid1 - mid0
+            pw = 1.6
+            gaps = n_panels + 1
+            gw = (M - n_panels * pw) / gaps
+            x = mid0
+            for k in range(n_panels):
+                out.append((x, x + gw, "glass"))
+                out.append((x + gw, x + gw + pw, "panel"))
+                x += gw + pw
+            out.append((x, mid1, "glass"))
+        out.append((L - cw, L, "loggia"))
+        return out
+    return z
+
+
+def build_tower_timber2(seed=2045):
+    """3x3 tiles, 28 storeys, 250 people: the timber-hybrid tower, second design. White slab bands at every floor, corner
+    loggias planted along their edges, tall larch panels between floor-to-ceiling glass, two stepped terraces near the
+    top on the street and east sides, a white crown frame over a roof garden, a lit double-height ground floor."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    R = 10.6
+    zf, hl, hu = 0.15, 5.2, 3.15
+    st = dict(zones=_zones_tower(2, "panel"), timber=lambda li, r: ("m_timber_new", vg.tint((1.0, 0.95, 0.9) if li > 8 else (0.92, 0.9, 0.88), r, 0.04, 0.02)),
+              lit=0.2, life=0.4, shrub_every=3, shrub_upto=12, tufts_upto=2)
+    groups = [((-R, -R, R, R), 0, 21), ((-R, -R + 3.6, R - 3.6, R), 21, 25), ((-R, -R + 7.2, R - 7.2, R), 25, 28)]
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    for gi, ((x0, y0, x1, y1), f0, f1) in enumerate(groups):
+        levels = [((zs(i)), (hl if i == 0 else hu), "lobby" if i == 0 else "res") for i in range(f0, f1)]
+        _rect_faces(g, P, A, rng, x0, y0, x1, y1, levels, st, corner="loggia", li0=f0)
+        if gi + 1 < len(groups):
+            nx0, ny0, nx1, ny1 = groups[gi + 1][0]
+            zt = zs(f1)
+            _terrace(g, P, A, rng, [(nx1, y0 + 0.4, x1 - 0.4, y1 - 0.4), (x0 + 0.4, y0 + 0.4, nx1, ny0)], zt, None,
+                     edges=((x1 - 0.5, y0 + 0.4, x1 - 0.5, y1 - 0.4), (x0 + 0.4, y0 + 0.5, x1 - 0.4, y0 + 0.5)))
+    x0, y0, x1, y1 = groups[-1][0]
+    _crown(g, P, A, rng, x0, y0, x1, y1, zs(28))
+    _street_floor(g, P, rng, -R + 0.3, -R, R - 0.3, R, zf + hl - 0.3, dp=0.8)
+    T.paving(g, rng, -11.45, -11.45, 11.45, -R, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    T.paving(g, rng, -11.45, -R, -R, 11.45, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(3):
+        table_light(g, -6.0 + k * 2.3, -10.5, rng, n=2, r=0.32)
+    for k in range(3):
+        T.bike_stand(g, 3.0 + k * 2.0, -10.9, 0.0)
+    for k in range(2):
+        T.bike(g, 3.0 + k * 2.0, -10.85, rng.uniform(-3, 3), rng, lean=-6.0)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -R - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.3}
+
+
+def build_tower_white2(seed=2046):
+    """4x4 tiles, 42 storeys, 400 people: the landmark by the station, second design. White slab bands and white fins,
+    corner loggias, two double-height sky gardens with trees, a setback top with a terrace, a white crown frame."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P, A = [], []
+    R = 14.4
+    zf, hl, hu = 0.15, 6.0, 3.35
+    st = dict(zones=_zones_tower(kind="fin", cw=6.4), fin_step=2.0, lit=0.18, life=0.2, shrub_every=4, shrub_upto=10, tufts_upto=1, white=(0.97, 0.97, 0.95))
+    sky = (14, 28)
+    zs = lambda i: zf + hl + (i - 1) * hu if i > 0 else zf
+    levels = []
+    for i in range(0, 37):
+        if i in sky:
+            levels.append((zs(i), hu * 2 if False else hu, "sky"))
+        else:
+            levels.append((zs(i), hl if i == 0 else hu, "lobby" if i == 0 else "res"))
+    _rect_faces(g, P, A, rng, -R, -R, R, R, levels, st, corner="loggia")
+    top = [(zs(i), hu, "res") for i in range(37, 42)]
+    _rect_faces(g, P, A, rng, -R, -R + 4.0, R - 4.0, R, top, st, corner="loggia", li0=37)
+    _terrace(g, P, A, rng, [(R - 4.0, -R + 0.4, R - 0.4, R - 0.4), (-R + 0.4, -R + 0.4, R - 4.0, -R + 4.0)], zs(37), None,
+             edges=((R - 0.5, -R + 0.4, R - 0.5, R - 0.4), (-R + 0.4, -R + 0.5, R - 0.4, -R + 0.5)))
+    _crown(g, P, A, rng, -R, -R + 4.0, R - 4.0, R, zs(42), h=4.5)
+    _street_floor(g, P, rng, -R + 0.3, -R, R - 0.3, R, zf + hl - 0.3, dp=1.0)
+    T.paving(g, rng, -15.45, -15.45, 15.45, -R, "m_paving", z=0.015, col=(1.03, 1.03, 1.0))
+    for k in range(3):
+        table_light(g, -8.0 + k * 2.4, -14.6, rng, n=2)
+    for k in range(3):
+        T.bike_stand(g, 4.0 + k * 2.0, -14.8, 0.0)
+    T.bike(g, 4.0, -14.75, rng.uniform(-3, 3), rng, lean=-6.0)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -R - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.22}
+
+
+
+def build_court2(seed=2040):
+    """6x6 tiles: the courtyard block of The Quiet. Four wings round a garden: five storeys to the south so the sun gets
+    in, six east and west, seven to the north; white concrete frames, larch panels and fins, deep planted balconies to
+    the court and the south; workshops and a cafe behind big glass on the street, a gate through each long wing; green
+    roofs with solar glass pergolas, a roof terrace and a rooftop greenhouse; in the court paths, raised beds, a timber
+    play frame, benches and bikes, and four spots for real trees (anchors tree_a..d). 300 people."""
+    _plants_on()
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    E, I = 22.5, 11.0
+    zf, hg, hu = 0.15, 3.8, 3.05
+    lv = lambda nf, ground="res": [(zf, hg, ground)] + [(zf + hg + i * hu, hu, "res") for i in range(nf - 1)]
+    top = lambda nf: zf + hg + (nf - 1) * hu
+    NS, NW, NN = 5, 6, 7
+
+    def bay_out(li, i, kind, rng_):
+        if kind == "shop":
+            return "shop"
+        return "glass" if rng_.random() < 0.45 else "timber"
+
+    def bay_court(li, i, kind, rng_):
+        if li == 0:
+            return "glass" if rng_.random() < 0.6 else "timber"
+        return "balcony" if (i + li) % 2 == 0 else ("glass" if rng_.random() < 0.5 else "timber")
+
+    def bay_south(li, i, kind, rng_):
+        if kind == "shop":
+            return "shop"
+        return "balcony" if (li > 0 and i % 3 == 1) else ("glass" if rng_.random() < 0.55 else "timber")
+    def zones_pattern(pat, margin=0.6):
+        def z(L):
+            out, x = [(0.0, margin, "glass")], margin
+            unit = sum(w for (w, k) in pat)
+            n = max(1, int((L - 2 * margin) / unit))
+            sc = (L - 2 * margin) / (n * unit)
+            for _ in range(n):
+                for (w, k) in pat:
+                    out.append((x, x + w * sc, k))
+                    x += w * sc
+            out[-1] = (out[-1][0], L - margin, out[-1][2])
+            out.append((L - margin, L, "glass"))
+            return out
+        return z
+    tm = lambda li, r: ("m_timber_new", vg.tint((1.0, 0.95, 0.9) if li > 1 else (0.92, 0.9, 0.88), r, 0.04, 0.02))
+    S_out = dict(zones=zones_pattern([(1.6, "panel"), (3.2, "glass"), (3.2, "loggia")]), timber=tm, lit=0.22, life=0.3, shrub_every=2, shrub_upto=4, tufts_upto=-1)
+    O_out = dict(zones=zones_pattern([(1.6, "panel"), (4.0, "glass")]), timber=tm, lit=0.22, life=0.3)
+    C_in = dict(zones=zones_pattern([(3.6, "loggia"), (1.6, "panel"), (2.4, "glass")]), timber=tm, lit=0.25, life=0.45, shrub_every=3, shrub_upto=6, tufts_upto=-1)
+    A = []
+    lvs = lambda nf, ground="res": [(zf, hg, "lobby" if ground == "shop" else "res")] + [(zf + hg + i * hu, hu, "res") for i in range(nf - 1)]
+    F = lambda a, b, levels, st_, li0=0: sleek_face(g, P, A, rng, a, b, levels, st_, start=("none", 0.0), end=("none", 0.0), li0=li0)
+    # the south wing: shops on the street, a gate in the middle
+    F((-E, -E), (-2.4, -E), lvs(NS, "shop"), S_out)
+    F((2.4, -E), (E, -E), lvs(NS, "shop"), S_out)
+    F((E, -E), (E, -I), lvs(NS), O_out)
+    F((-E, -I), (-E, -E), lvs(NS), O_out)
+    F((I, -I), (2.4, -I), lvs(NS), C_in)
+    F((-2.4, -I), (-I, -I), lvs(NS), C_in)
+    F((-2.4, -E), (2.4, -E), lvs(NS)[1:], S_out, 1)
+    F((2.4, -I), (-2.4, -I), lvs(NS)[1:], C_in, 1)
+    T.room(g, -2.4, -E, 2.4, -I, zf - 0.05, zf + hg - 0.32, wall=(0.6, 0.58, 0.54), ceil=(0.62, 0.5, 0.38), floor=("m_paving", (0.85, 0.85, 0.83)), walls=("x0", "x1"))
+    # east and west wings
+    F((E, -I), (E, I), lvs(NW), O_out)
+    F((I, I), (I, -I), lvs(NW), C_in)
+    F((-E, I), (-E, -I), lvs(NW, "shop"), O_out)
+    F((-I, -I), (-I, I), lvs(NW), C_in)
+    F((I, -I), (E, -I), [lvs(NW)[-1]], O_out, NW - 1)
+    F((-E, -I), (-I, -I), [lvs(NW)[-1]], O_out, NW - 1)
+    # the north wing, a gate through it too
+    F((E, E), (2.4, E), lvs(NN), O_out)
+    F((-2.4, E), (-E, E), lvs(NN), O_out)
+    F((2.4, E), (-2.4, E), lvs(NN)[1:], O_out, 1)
+    F((-E, E), (-E, I), lvs(NN), O_out)
+    F((E, I), (E, E), lvs(NN), O_out)
+    F((-I, I), (-2.4, I), lvs(NN), C_in)
+    F((2.4, I), (I, I), lvs(NN), C_in)
+    F((-2.4, I), (2.4, I), lvs(NN)[1:], C_in, 1)
+    T.room(g, -2.4, I, 2.4, E, zf - 0.05, zf + hg - 0.32, wall=(0.6, 0.58, 0.54), ceil=(0.62, 0.5, 0.38), floor=("m_paving", (0.85, 0.85, 0.83)), walls=("x0", "x1"))
+    F((-E, I), (-I, I), [lvs(NN)[-1]], O_out, NN - 1)
+    F((I, I), (E, I), [lvs(NN)[-1]], O_out, NN - 1)
+    # white piers at every corner, outer and inner, full height of the higher wing there
+    for (cx, cy, nf) in ((-E, -E, NS), (E, -E, NS), (E, E, NN), (-E, E, NN), (-I, -I, NW), (I, -I, NW), (I, I, NN), (-I, I, NN),
+                         (E, -I, NW), (-E, -I, NW), (E, I, NN), (-E, I, NN)):
+        ztop = zf + hg + (nf - 1) * hu + 0.15
+        g.box((cx - 0.38, cy - 0.38, -0.1), (cx + 0.38, cy + 0.38, ztop), "m_stone_concrete_white", (0.95, 0.95, 0.93), skip=("z0",))
+    for (gx, gy) in ((-2.4, -E), (2.4, -E), (-2.4, -I), (2.4, -I), (-2.4, E), (2.4, E), (-2.4, I), (2.4, I)):
+        g.box((gx - 0.3, gy - 0.3, -0.1), (gx + 0.3, gy + 0.3, zf + hg), "m_stone_concrete_white", (0.95, 0.95, 0.93), skip=("z0",))
+    # ---- the roofs
+    zs, zw, zn = top(NS), top(NW), top(NN)
+    T.flat_roof(g, rng, -E, -E, E, -I, zs, zs + 1.1, sedum=True, gravel=0.5, coping=(0.85, 0.85, 0.83))
+    T.flat_roof(g, rng, -E, -I, -I, I, zw, zw + 1.1, sedum=True, gravel=0.5, coping=(0.85, 0.85, 0.83))
+    T.flat_roof(g, rng, I, -I, E, I, zw, zw + 1.1, sedum=True, gravel=0.5, coping=(0.85, 0.85, 0.83))
+    T.flat_roof(g, rng, -E, I, E, E, zn, zn + 1.1, sedum=True, gravel=0.5, coping=(0.85, 0.85, 0.83))
+    # the south roof is the terrace everyone uses: deck, planters, tables, a parasol, washing
+    T.deck(g, rng, -12.0, -21.5, 12.0, -16.0, zs + 0.1)
+    for k in range(4):
+        table_light(g, -9.0 + k * 5.5, -18.5, rng, n=3, z=zs + 0.14, r=0.4)
+    T.parasol(g, -3.5, -18.5, zs + 0.14, rng, r=1.3)
+    T.parasol(g, 7.5, -18.5, zs + 0.14, rng, r=1.3)
+    T.planter(g, P, rng, -12.0, -15.9, 12.0, -15.4, h=0.55, kind="timber", z=zs + 0.14, plants=("grass_tuft_a",), step=1.6, scale=0.9)
+    airer_spots = ((14.0, -19.0), (-15.5, -18.0))
+    for (x, y) in airer_spots:
+        T.airer(g, x, y, rng.uniform(-10, 10), rng, z=zs + 0.08)
+    # solar glass pergolas on the north and east roofs, a greenhouse on the west roof
+    for (x0_, y0_, x1_, y1_, z_) in ((-20.0, 13.0, 20.0, 20.5, zn), (13.0, -9.0, 20.5, 9.0, zw)):
+        for x in np.arange(x0_, x1_ + 0.01, 4.0):
+            for y in (y0_, y1_):
+                g.beam((x, y, z_ + 0.1), (x, y, z_ + 2.7), 0.1, 0.1, "m_zinc", GALV, up=(1, 0, 0))
+        nx, ny = int((x1_ - x0_) / 1.72), int((y1_ - y0_) / 1.06)
+        for ix in range(nx):
+            for iy in range(ny):
+                if rng.random() < 0.04:
+                    continue
+                q = np.array([x0_ + ix * 1.72, y0_ + iy * 1.06, z_ + 2.75])
+                g.quad(q, q + (1.7, 0, 0), q + (1.7, 1.04, 0), q + (0, 1.04, 0), "m_solar", vg.tint((0.95, 0.95, 0.95), rng, 0.04, 0.0), uv=[(0, 0), (1.7, 0), (1.7, 1.04), (0, 1.04)])
+        g.quad((x0_, y1_, z_ + 2.73), (x1_, y1_, z_ + 2.73), (x1_, y0_, z_ + 2.73), (x0_, y0_, z_ + 2.73), "nosnow_under", (0.35, 0.35, 0.35))
+    gx0, gx1, gy0, gy1 = -20.5, -13.5, -6.0, 2.0
+    g.box((gx0, gy0, zw + 0.1), (gx1, gy1, zw + 0.5), "m_stone_concrete_white", (0.9, 0.9, 0.88), skip=("z0",))
+    for (p, q, r_, s_) in (((gx0, gy0), (gx1, gy0), (gx1, gy1), (gx0, gy1)),):
+        pass
+    for yy, order in ((gy0, (0, 1, 2, 3)), (gy1, (1, 0, 3, 2))):
+        g.add([(gx0, yy, zw + 0.5), (gx1, yy, zw + 0.5), (gx1, yy, zw + 2.6), (gx0, yy, zw + 2.6)], [order], "glass_window")
+    for xx, order in ((gx0, (1, 0, 3, 2)), (gx1, (0, 1, 2, 3))):
+        g.add([(xx, gy0, zw + 0.5), (xx, gy1, zw + 0.5), (xx, gy1, zw + 2.6), (xx, gy0, zw + 2.6)], [order], "glass_window")
+    for yy in (gy0, gy1):
+        g.add([(gx0, yy, zw + 2.6), (gx1, yy, zw + 2.6), (gx1, (gy0 + gy1) / 2, zw + 3.6), (gx0, (gy0 + gy1) / 2, zw + 3.6)], [(0, 1, 2, 3) if yy == gy0 else (1, 0, 3, 2)], "glass_window")
+    for x in np.arange(gx0, gx1 + 0.01, 1.0):
+        g.beam((x, gy0, zw + 0.5), (x, gy0, zw + 2.6), 0.04, 0.04, "m_alu", (0.85, 0.85, 0.83), up=(1, 0, 0))
+        g.beam((x, gy0, zw + 2.6), (x, (gy0 + gy1) / 2, zw + 3.6), 0.04, 0.04, "m_alu", (0.85, 0.85, 0.83), up=Z)
+    for k in range(3):
+        g.box((gx0 + 0.5 + k * 2.2, gy0 + 1.0, zw + 0.5), (gx0 + 2.2 + k * 2.2, gy1 - 1.0, zw + 1.2), "m_timber_new", (0.9, 0.88, 0.84))
+        g.quad((gx0 + 0.55 + k * 2.2, gy0 + 1.05, zw + 1.21), (gx0 + 2.15 + k * 2.2, gy0 + 1.05, zw + 1.21), (gx0 + 2.15 + k * 2.2, gy1 - 1.05, zw + 1.21), (gx0 + 0.55 + k * 2.2, gy1 - 1.05, zw + 1.21), "m_sedum", (0.8, 1.0, 0.75))
+    # ---- the court
+    T.paving(g, rng, -I, -I, I, -7.5, "m_paving", z=0.015, col=(0.92, 0.92, 0.9))
+    T.paving(g, rng, -1.2, -7.5, 1.2, I, "m_paving", z=0.015, col=(0.92, 0.92, 0.9))
+    T.paving(g, rng, -I, 7.5, I, I, "m_paving", z=0.015, col=(0.92, 0.92, 0.9))
+    for (x0_, y0_, x1_, y1_) in ((-9.5, -5.5, -3.0, -3.5), (3.0, 2.5, 9.5, 4.5), (-9.5, 2.5, -4.5, 4.5)):
+        T.planter(g, P, rng, x0_, y0_, x1_, y1_, h=0.45, kind="timber", plants=("grass_tuft_b", "grass_tuft_a", "grass_tuft_a"), step=1.6, scale=0.8)
+    # the play frame: posts, a platform, a slide
+    px, py = 5.5, -3.5
+    for (dx, dy) in ((-1.0, -0.8), (1.0, -0.8), (-1.0, 0.8), (1.0, 0.8)):
+        g.beam((px + dx, py + dy, 0.0), (px + dx, py + dy, 2.4), 0.12, 0.12, "m_timber_new", (0.9, 0.88, 0.84), up=(1, 0, 0))
+    g.box((px - 1.05, py - 0.85, 1.2), (px + 1.05, py + 0.85, 1.28), "m_timber_new", (0.9, 0.88, 0.84))
+    g.add([(px + 1.05, py - 0.35, 1.25), (px + 1.05, py + 0.35, 1.25), (px + 3.2, py + 0.35, 0.15), (px + 3.2, py - 0.35, 0.15)], [(0, 1, 2, 3), (3, 2, 1, 0)][:1], "m_alu", (0.75, 0.76, 0.75))
+    g.add([(px + 1.05, py - 0.35, 1.245), (px + 3.2, py - 0.35, 0.145), (px + 3.2, py + 0.35, 0.145), (px + 1.05, py + 0.35, 1.245)], [(0, 1, 2, 3)], "nosnow_under", (0.5, 0.5, 0.5))
+    g.box((px - 1.6, py - 1.4, -0.05), (px + 3.6, py + 1.4, 0.03), "m_paving_gravel", (0.85, 0.82, 0.76), skip=("z0",))
+    for (x, y, r) in ((-8.5, -1.0, 0.0), (8.5, 6.0, 180.0)):
+        T.bench(g, x, y, r, rng)
+    for k in range(5):
+        T.bike_stand(g, -9.5 + k * 0.85, 9.6, 90.0)
+        if k % 2 == 0:
+            T.bike(g, -9.35 + k * 0.85, 9.6, 90.0 + rng.uniform(-5, 5), rng, lean=6.0 * rng.choice((-1, 1)), crate=rng.random() < 0.3)
+    for (x, y) in ((-6.0, 0.5), (6.5, 0.5), (-6.0, -8.8), (7.0, 8.8)):
+        A.append(("tree", np.array([x, y, 0.0])))
+    # ---- the street: the cafe's tables, bikes, a bench
+    T.paving(g, rng, -23.45, -23.45, 23.45, -E, "m_paving", z=0.015, col=(0.9, 0.9, 0.88))
+    for k in range(3):            # the cafe's tables, in the court by the gate
+        table_light(g, -6.5 + k * 2.2, -9.0, rng, n=2, r=0.32)
+    for k in range(2):
+        T.bike(g, 9.0 + k * 1.8, -22.95, rng.uniform(-3, 3), rng, lean=-7.0)
+    _anchors(g, A)
+    g.anchor("door", (0.0, -E - 0.5, zf))
+    return {"main": g, "plants": P, "age": 0.3}

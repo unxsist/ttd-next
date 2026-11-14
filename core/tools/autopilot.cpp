@@ -216,7 +216,8 @@ struct Router {
             const std::vector<u8> tall = tall_for_guideway(m, *content);
             for (u32 ti = 0; ti < n; ++ti) {
                 if (tall[ti] > kGuideHighM) tile_kind[ti] = 1;
-                else if (tall[ti] > kGuideLowM && tile_kind[ti] == 5) tile_kind[ti] = 6; // only where the guideway has climbed
+                else if (tall[ti] > kGuideLowM + 4 && tile_kind[ti] == 5) tile_kind[ti] = 7; // only where the guideway has climbed far
+                else if (tall[ti] > kGuideLowM && tile_kind[ti] == 5) tile_kind[ti] = 6;     // ... or a little
             }
         }
         for (const u32 ti : forbidden) tile_kind[ti] = 1;
@@ -279,8 +280,9 @@ struct Router {
             hy = static_cast<i32>(s / static_cast<u32>(bw)) + by0;
         };
         const auto inside = [&](i32 hx, i32 hy) { return hx >= bx0 && hy >= by0 && hx < bx0 + bw && hy < by0 + bh; };
-        const auto near_ends = [&](i32 hx, i32 hy) { // within 8 tiles of a station end, where a guideway is still low
-            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= 16 || max_of(abs_of(hx - bx), abs_of(hy - by)) <= 16;
+        const auto near_ends = [&](i32 hx, i32 hy, u8 kind) { // near a station end, where a guideway is still low:
+            const i32 r = kind == 7 ? 16 : 8;                    // a metre a tile up from 9 m
+            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= r || max_of(abs_of(hx - bx), abs_of(hy - by)) <= r;
         };
         const auto push = [&](u32 s, i32 c, u32 from, i32 hx, i32 hy, u8 how = 0) {
             if (stamp[s] == gen && cost[s] <= c) return;
@@ -335,7 +337,7 @@ struct Router {
                                 break;
                             }
                             u8 kind = tile_kind[ref_tile(r)];
-                            if (kind == 6 && near_ends(nx, ny)) kind = 1;
+                            if (kind >= 6 && near_ends(nx, ny, kind)) kind = 1;
                             over = kind >= 4 ? over + 1 : 0;
                             if (kind == 1 || over > 2) {
                                 ++dbg[kind == 1 ? 4 : 5];
@@ -367,7 +369,7 @@ struct Router {
                 if (!piece_from(m, hx, hy, h2, r, nx, ny) || !inside(nx, ny)) continue;
                 const u32 ti = ref_tile(r);
                 u8 kind = tile_kind[ti];
-                if (kind == 6 && near_ends(nx, ny)) kind = 1;
+                if (kind >= 6 && near_ends(nx, ny, kind)) kind = 1;
                 const bool straight = piece_is_straight(ref_piece(r));
                 if (kind == 1) continue;
                 if (kind == 2 && (!straight || turn != 0)) continue;   // a bridge: straight on
@@ -411,8 +413,8 @@ struct Router {
                     u8* px = &img[static_cast<std::size_t>((th - 1 - ty) * tw + tx) * 3];
                     if (!m.has_tile(x, y)) continue;
                     const u8 k = tile_kind[m.tile_index(x, y)];
-                    const u8 col[7][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}};
-                    for (int c = 0; c < 3; ++c) px[c] = col[k < 7 ? k : 1][c];
+                    const u8 col[8][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}, {120, 60, 20}};
+                    for (int c = 0; c < 3; ++c) px[c] = col[k < 8 ? k : 1][c];
                 }
             for (u32 st = 0; st < stamp.size(); ++st) {
                 if (stamp[st] != gen) continue;
@@ -779,7 +781,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                             break;
                         }
                         const Tile& t = m.tile(x, y);
-                        open = tall[m.tile_index(x, y)] <= (k <= 14 ? kGuideLowM : kGuideHighM) && t.station == 0 && t.depot == 0 && t.guide == 0;
+                        open = tall[m.tile_index(x, y)] <= (k <= 6 ? kGuideLowM : (k <= 10 ? kGuideLowM + 4 : kGuideHighM)) && t.station == 0 && t.depot == 0 && t.guide == 0;
                     }
                     if (!open) continue;
                     s.level = (lo + hi + 1) / 2;
@@ -1225,7 +1227,7 @@ struct Pilot {
         });
         for (const Run& run : runs) {
             const i64 mid = static_cast<i64>(run.first + run.len / 2);
-            if (abs_of(mid - static_cast<i64>(n / 2)) > static_cast<i64>(n / 8)) break; // near the middle, or the trains still take turns
+            if (abs_of(mid - static_cast<i64>(n / 2)) > static_cast<i64>(n / 4)) break; // near the middle, or the trains still take turns
             const std::size_t len = min_of<std::size_t>(run.len, 22);
             const std::size_t a = run.first + (run.len - len) / 2 + 1; // the turnout tiles
             const std::size_t b = a + len - 3;

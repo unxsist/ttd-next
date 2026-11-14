@@ -80,7 +80,7 @@ object tower_2045_timber_a  building footprint 3 3 height 94 population 250 acce
 object tower_2045_white_a   building footprint 4 4 height 148 population 400 accept 80 40 class 6 plot station_quarter years 2035 0
 # Building one old plot taller: the bible's P2 rows, and four ids it does not have yet (marked NEW:
 # proposed to the era bible) so that a town can densify plot by plot in every era.
-object shop_1890_corner_a   building footprint 2 2 height 14 population 16 accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917 asset house_corner_a
+object shop_1890_corner_a   building footprint 2 2 height 20 population 8  accept 30 15 accepts flour 40 class 3 plot centre years 1870 1917
 object house_1925_council_a building footprint 2 2 height 9  population 8  accept 10 5 class 2 years 1919 1939
 object flats_1960_walkup_a  building footprint 3 2 height 14 population 36 accept 25 12 class 3 years 1950 1989
 object house_1975_semi_a    building footprint 2 2 height 7  population 7  accept 10 5 class 2 years 1965 1989

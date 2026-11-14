@@ -514,3 +514,63 @@ WB_TEST(towns_have_yards_not_fields) {
     WB_EXPECT(court[kYardPaving] > 0 && court[kYardLawn] > 0);
     WB_EXPECT((court[kYardPaving] + court[kYardLawn]) * 10 >= (court[1] + court[2] + court[3] + court[4]) * 8);
 }
+
+namespace {
+// The roads of a town's core: the share of its land tiles within `r` of the centre that are road,
+// and the share of those that are junctions, ends or bends.
+struct CoreRoads {
+    double share = 0;
+    double knots = 0;
+};
+CoreRoads core_roads(const World& w, u32 town, i32 r) {
+    const Map& m = w.map;
+    const Town& t = w.towns.at(town);
+    u32 land = 0, roads = 0, knots = 0;
+    for (i32 y = t.cy - r; y <= t.cy + r; ++y)
+        for (i32 x = t.cx - r; x <= t.cx + r; ++x) {
+            if (!m.has_tile(x, y) || (x - t.cx) * (x - t.cx) + (y - t.cy) * (y - t.cy) > r * r) continue;
+            const Tile& tile = m.tile(x, y);
+            if (tile.ground == static_cast<u8>(Ground::Water)) continue;
+            ++land;
+            if (tile.road == 0) continue;
+            ++roads;
+            const u8 e = road_edges(tile.road);
+            if (e != 5 && e != 10) ++knots;
+        }
+    CoreRoads c;
+    c.share = land > 0 ? static_cast<double>(roads) / land : 0;
+    c.knots = roads > 0 ? static_cast<double>(knots) / roads : 0;
+    return c;
+}
+} // namespace
+
+// An old core is built like a Victorian town (docs/core/api.md 17.5): terraces back to back
+// between long straight streets five tiles apart, T-junctions; roads at most a quarter of the land
+// within 12 tiles of the centre, few junctions, ends and bends. In 1905, and still in 1965.
+WB_TEST(old_cores_are_built_not_paved) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    u32 big = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(big).population) big = t;
+    for (const i32 year : {1905, 1965}) {
+        if (year > 1905) advance_towns(w, year);
+        for (u32 t = 0; t < w.towns.slot_count(); ++t) {
+            if (!w.towns.alive_at(t)) continue;
+            const CoreRoads c = core_roads(w, t, 12);
+            const CoreRoads c2 = core_roads(w, t, 24);
+            std::printf("  %d %-16s %6u people: roads %4.1f %% of the core (12), %4.1f %% (24); junctions, ends and bends %4.1f %%\n", year, w.towns.at(t).name.c_str(),
+                        w.towns.at(t).population, 100 * c.share, 100 * c2.share, 100 * c.knots);
+            WB_EXPECT(c.share <= 0.25);
+            WB_EXPECT(c.knots <= 0.40);
+        }
+    }
+    WB_EXPECT(core_roads(w, big, 12).share <= 0.20); // the market town's terraces
+}

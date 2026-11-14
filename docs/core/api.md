@@ -1360,6 +1360,18 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   then), and its plots come first when their time comes.
   Survivors (`keep`: church, inn, school, cinema), the conservation core (3 tiles round the centre) and
   about one building in six (keyed) are never replaced, so every era leaves streets behind.
+- **The old core** (the county generator, docs/core/county.md) is built like a Victorian
+  town:
+  - terraces back to back between long straight streets five tiles apart, at right angles to
+    the main streets (T-junctions);
+  - a cross street every sixteen tiles;
+  - back gardens meeting in the middle, so one street serves every two rows of houses.
+
+  Roads are at most a quarter of the land within 12 tiles of a town's centre (the market town
+  about 18 %, where it was 36 %), and at most 40 % of them are junctions, ends or bends; the test
+  `old_cores_are_built_not_paved` checks it in 1905 and 1965. The rows give later eras plots four
+  tiles deep to renew on: by 2050 the 4 km county's market town has 49 slabs, 104 maisonette
+  blocks and 31 courts.
 - **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
   engine to draw instead of the land's own ground (no pasture inside a town):
   - `kYardLawn` (estate green, a front lawn, the churchyard);

@@ -1,0 +1,69 @@
+// The roads in the world: the network the map's road tiles make, and the ways traffic drives through each tile.
+//
+// One road tile is what the simulation states (docs/core/api.md, roads: class, the edges it continues by, its
+// surface). Until the core's roads land, the map's ground kinds stand in: a dirt lane is a class 1 lane of earth,
+// cobbles a class 2 street of setts, paving and gravel a yard or square that traffic does not drive into.
+//
+// The ways through a tile follow the road kit's geometry (docs/art/asset-contract.md, "Roads"): a vehicle enters
+// by one edge and leaves by another, keeping left, on the lane centre its surface gives; a turn is a smooth curve
+// from one lane to the other, a dead end a turn on the spot. Everything is in map metres (x east, y north).
+#pragma once
+
+#include "CoreMinimal.h"
+
+struct FWbMapData;
+
+namespace WbRoad
+{
+	// Edges, as the core numbers them: S 1, E 2, N 4, W 8. Index 0..3 is S, E, N, W (bit = 1 << index).
+	constexpr int32 DX[4] = { 0, 1, 0, -1 };
+	constexpr int32 DY[4] = { -1, 0, 1, 0 };
+	inline int32 Opposite(int32 Edge) { return (Edge + 2) & 3; }
+	/** The middle of an edge, from the tile's centre. */
+	inline FVector2D EdgeMid(int32 Edge) { return FVector2D(DX[Edge] * 4.0, DY[Edge] * 4.0); }
+	/** Unit, from that edge into the tile. */
+	inline FVector2D Inward(int32 Edge) { return FVector2D(-DX[Edge], -DY[Edge]); }
+
+	enum class ESurface : uint8 { Earth = 0, Gravel = 1, Cobbles = 2, Tarmac = 3, Marked = 4 };
+}
+
+/** One road tile. */
+struct FWbRoadTile
+{
+	int32 X = 0, Y = 0;
+	uint8 Edges = 0;          // S 1, E 2, N 4, W 8: the neighbours the road continues to (or the map's edge)
+	uint8 Class = 1;          // 1 lane, 2 street, 3 main, 4 arterial
+	uint8 Surface = 0;        // WbRoad::ESurface
+	bool bCrossing = false;   // a level crossing: straight track across a straight road
+	int32 Degree() const { return FMath::CountBits(Edges); }
+	FVector2D Centre() const { return FVector2D(X * 8.0 + 4.0, Y * 8.0 + 4.0); }
+};
+
+class WAYBILL_API FWbRoadNet
+{
+public:
+	/** The road tiles of the map (until the core's roads: from its ground kinds). Track over a road makes a crossing. */
+	void Build(const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+	/** Track was laid or lifted: which road tiles are level crossings now. */
+	void MarkCrossings(TFunctionRef<bool(int32 X, int32 Y)> HasTrack);
+
+	const TArray<FWbRoadTile>& Tiles() const { return Roads; }
+	int32 IndexAt(int32 X, int32 Y) const { const int32* I = Index.Find(FIntPoint(X, Y)); return I ? *I : INDEX_NONE; }
+	/** The road tile beyond an edge of tile I, or INDEX_NONE (the map's edge, or no road there). */
+	int32 Beyond(int32 I, int32 Edge) const { const FWbRoadTile& T = Roads[I]; return IndexAt(T.X + WbRoad::DX[Edge], T.Y + WbRoad::DY[Edge]); }
+
+	/** Half the gap between the two lanes' centres: how far left of the centre line traffic keeps. */
+	static double LaneOffset(const FWbRoadTile& T);
+	/** The way through tile T from edge In to edge Out (Out == In: it turns round), keeping left. */
+	double WayLength(const FWbRoadTile& T, int32 In, int32 Out) const;
+	/** A point S metres along that way (map metres) and the heading there (unit). */
+	void WayPoint(const FWbRoadTile& T, int32 In, int32 Out, double S, FVector2D& OutPos, FVector2D& OutDir) const;
+
+private:
+	struct FWay { TArray<FVector2D> Points; TArray<double> Along; double Length = 0.0; };
+	const FWay& WayOf(int32 In, int32 Out, double Offset) const;
+
+	TArray<FWbRoadTile> Roads;
+	TMap<FIntPoint, int32> Index;
+	mutable TMap<uint32, FWay> Ways;   // local ways by (in, out, offset in centimetres)
+};

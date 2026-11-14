@@ -364,6 +364,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 		for (wb::u32 i = 0; i < Map.tile_count(); ++i) { if (Map.tile_at(i).track != 0) { ChangedTiles.Add(FIntPoint(Map.tile_x(i), Map.tile_y(i))); } }
 	}
 	ClearTheWay();
+	if (bTraffic) { const wb::Map& Rails = Map; Traffic.OnTrackChanged([&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; }); }   // rail (the decades)
 	const double T2 = FPlatformTime::Seconds();
 	Track.Build(this, Map, Geometry);
 	const double T3 = FPlatformTime::Seconds();
@@ -624,6 +625,19 @@ bool AWbRailWorld::BuildRailway(FWbSimBridge* GameSim)
 	RebuildFromMap(*Snap);
 	Trains.Init(this, Sim.Get());
 	Steam.Init(this);
+	// >>> rail (the decades): the towns' traffic on the map's roads (a game's map only; -notraffic or traffic.on 0: none)
+	bTraffic = Bridge && !FParse::Param(Cmd, TEXT("notraffic")) && FWbTune::Get().F(TEXT("traffic.on"), 1.0f) > 0.5f;
+	if (bTraffic)
+	{
+		if (const AWbTerrain* Land = AWbTerrain::Get(this); Land && Snap && Snap->map)
+		{
+			const wb::Map& Rails = Snap->map->map;
+			Traffic.Init(this);
+			Traffic.Rebuild(Land->GetLand().GetMap(), [&Rails](int32 X, int32 Y) { return Rails.tile(X, Y).track != 0; });
+		}
+		else { bTraffic = false; }
+	}
+	// <<< rail
 
 	// Where the clock starts: a shot knows which moment it wants (on the test layout, on Hollowbrook); -railwarp overrides.
 	const bool bOwnLayout = Mode == TEXT("test");
@@ -839,6 +853,7 @@ void AWbRailWorld::Tick(float DeltaTime)
 	const double Alpha = Bridge ? Bridge->AlphaForTick(Snap->tick)
 		: FMath::Clamp(SimSeconds * 30.0 - (double(Snap->tick) - double(TickAtStart)), 0.0, 1.0);
 	Trains.Update(*Snap, Alpha, Dt);
+	if (bTraffic) { Traffic.Update(*Snap, Trains, Bridge ? Bridge->GetSimSeconds() : SimSeconds, AWbTerrain::Get(this)); }   // rail (the decades)
 
 	std::vector<wb::Event> Events;
 	Sim->DrainEvents(Events);
@@ -911,6 +926,11 @@ void AWbRailWorld::Tick(float DeltaTime)
 		LogClock = 0.0;
 		UE_LOG(LogWb, Display, TEXT("LogWb: rail: t=%.1f s  %d trains, %d vehicles, %d instances; pose %.2f ms, push %.2f ms, steam %.2f ms (%d puffs), sim tick %.3f ms (worst %.2f)"),
 			SimSeconds + WarpTicks / 30.0, Ts.Trains, Ts.Vehicles, Ts.Instances, Ts.PoseMs, Ts.PushMs, Steam.GetUpdateMs(), Steam.NumPuffs(), TickMs, TickWorstMs);
+		if (bTraffic)   // rail (the decades)
+		{
+			const FWbTraffic::FStats& Tf = Traffic.GetStats();
+			UE_LOG(LogWb, Display, TEXT("LogWb: traffic: %d: %d moving (%d waiting), %d parked in %d towns; step %.2f ms, draw %.2f ms"), Tf.Year, Tf.Moving, Tf.Waiting, Tf.Parked, Tf.Towns, Tf.StepMs, Tf.DrawMs);
+		}
 	}
 }
 

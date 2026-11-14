@@ -10,6 +10,7 @@
 #include "WbRailWeir.h"
 #include "WbSimThread.h"
 #include "WbSteam.h"
+#include "WbTraffic.h"
 #include "WbTrainRender.h"
 #include "WbRailWorld.generated.h"
 
@@ -147,6 +148,8 @@ private:
 	FWbWeirWater Weir;   // the water falling over the weirs the map places
 	FWbTrainRender Trains;
 	FWbSteam Steam;
+	FWbTraffic Traffic;       // the decades: ambient road traffic (WbTraffic.h)
+	bool bTraffic = false;
 
 	// What the railway was last built from, to see what a change touched; and what the map places by the line
 	// (for the site check), gathered once per state of the land instead of from every object at every change.

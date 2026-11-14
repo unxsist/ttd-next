@@ -64,6 +64,9 @@ expect setting invertZoom on
 xmouse ui:set.invturn
 xwheel -16
 wait 6
+# the decades put four more tools in Building (signals, land, upgrade, guideway): scroll on until Lines is on the page
+xwheel -16
+wait 6
 xmouse ui:key:win.lines
 xclick
 wait 6

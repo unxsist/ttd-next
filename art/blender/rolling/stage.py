@@ -260,37 +260,64 @@ def scenery(y0, y1, platform=True, platform_y=None, trees=False, seed=5, station
     return objs
 
 
-def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0, z=None, near=None):
-    """The nature area's exported trees beyond the platform and across the line, for the sky line and for something to
-    reflect in the paint."""
-    import random
+TREE_KINDS = ["tree_lime_b", "tree_birch_a", "tree_poplar_a", "tree_poplar_b", "tree_oak_b", "tree_apple_b"]
+_tree_src = {}
+
+
+def _tree(kind, at, rot):
+    """One tree: the species is imported ONCE (wood and foliage), every further tree is a linked copy that shares its mesh
+    and textures. The nature area's trees are 50k to 700k triangles and up to 100 MB each: importing every tree afresh took
+    a review scene to 20 GB (2026-11-14)."""
     from weather import assets
+    out = []
+    for part in ("_wood", "_foliage"):
+        key = kind + part
+        if key not in _tree_src:
+            try:
+                ob, _ = assets.load(key, weathered=False)
+            except Exception as e:  # noqa: BLE001
+                print("stage: tree", key, e)
+                _tree_src[key] = None
+                continue
+            ob.hide_render = True
+            _tree_src[key] = ob
+        src = _tree_src[key]
+        if src is None:
+            continue
+        d = src.copy()                     # linked: the mesh data is shared
+        bpy.context.scene.collection.objects.link(d)
+        d.hide_render = False
+        d.matrix_world = Matrix.Translation(at) @ Matrix.Rotation(math.radians(rot), 4, "Z")
+        out.append(d)
+    return out
+
+
+def backdrop(y0, y1, seed=5, x_off=lambda y: 0.0, z=None, near=None, far_side=True, cam_side=True, kinds=None):
+    """The nature area's exported trees beyond the platform and across the line, for the sky line and for something to
+    reflect in the paint. Every species is loaded once and instanced (_tree)."""
+    import random
     rnd = random.Random(seed)
     out = []
-    kinds = ["tree_oak_a", "tree_oak_b", "tree_lime_a", "tree_beech_a", "tree_oak_c", "tree_lime_b", "tree_poplar_a", "tree_birch_a"]
+    kinds = kinds or TREE_KINDS
+    zg = GROUND_Z if z is None else z
 
     def plant(x, y):
-        k = rnd.choice(kinds)
-        rot = rnd.uniform(0, 360)
-        for part in ("_wood", "_foliage"):
-            try:
-                ob, side = assets.load(k + part, weathered=False, at=(x + x_off(y), y, GROUND_Z if z is None else z), rot_z=rot)
-                out.append(ob)
-            except Exception as e:  # noqa: BLE001
-                print("stage: tree", k + part, e)
+        out.extend(_tree(rnd.choice(kinds), (x + x_off(y), y, zg), rnd.uniform(0, 360)))
 
-    y = y0 - 14.0
-    while y < y1 + 20.0:
-        plant(rnd.uniform(17.0, 24.0), y)
-        if rnd.random() < 0.6:
-            plant(rnd.uniform(27.0, 40.0), y + rnd.uniform(-4, 4))
-        y += rnd.uniform(6.5, 10.0)
+    if far_side:
+        y = y0 - 14.0
+        while y < y1 + 20.0:
+            plant(rnd.uniform(17.0, 24.0), y)
+            if rnd.random() < 0.6:
+                plant(rnd.uniform(27.0, 40.0), y + rnd.uniform(-4, 4))
+            y += rnd.uniform(6.5, 10.0)
     for (tx, ty) in (near or []):
         plant(tx, ty)
-    y = y0 - 10.0
-    while y < y1 + 10.0:      # a looser line on the camera's side, far enough to stay out of frame but in the reflections
-        plant(rnd.uniform(-52.0, -34.0), y)
-        y += rnd.uniform(11.0, 18.0)
+    if cam_side:
+        y = y0 - 10.0
+        while y < y1 + 10.0:      # a looser line on the camera's side, far enough to stay out of frame but in the reflections
+            plant(rnd.uniform(-52.0, -34.0), y)
+            y += rnd.uniform(11.0, 18.0)
     return out
 
 
@@ -327,6 +354,7 @@ def reset():
     """After rs.init() emptied the scene: forget everything."""
     _cache.clear()
     _made.clear()
+    _tree_src.clear()
 
 
 def clear():

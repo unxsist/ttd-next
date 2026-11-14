@@ -1360,6 +1360,27 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   then), and its plots come first when their time comes.
   Survivors (`keep`: church, inn, school, cinema), the conservation core (3 tiles round the centre) and
   about one building in six (keyed) are never replaced, so every era leaves streets behind.
+- **Yards** (`Tile::yard`, `wb::Yard`): what the open ground between a town's buildings is, for the
+  engine to draw instead of the land's own ground (no pasture inside a town):
+  - `kYardLawn` (estate green, a front lawn, the churchyard);
+  - `kYardPaving` (forecourts, squares);
+  - `kYardParking` (parking courts);
+  - `kYardGarden` (back gardens);
+  - `kYardNone` (outside towns: the ground as it is).
+
+  Every tile within 4 tiles of a town building takes the yard of the nearest one (ties: the one
+  further south, then west). The kind follows the building, its era and the tile's side of it:
+  - a centre or station-quarter building: paving;
+  - the Quiet (2030 on): paving in front, lawn round it;
+  - a block of 1950 to 2029, class 3 and up (slabs, point blocks, flats): parking courts beside a
+    road, lawn elsewhere;
+  - houses: back gardens behind, a lawn in front;
+  - survivors and buildings without a class: lawn.
+
+  It is derived from the towns' buildings and roads alone. It is not saved or hashed, and is set
+  again after a map or a snapshot loads. A yard means nothing under a road, track, a station, a
+  building site or trees: draw those. When a building is finished, the old field hedges on the
+  yards round it go. Read it from the snapshot's map tiles like the ground.
 - **Amenities and works.**
   - An amenity (`per <people>` in the registry: the cinema, the civic centre, the car park and the
     garages) is built at most once for every so many people in its town.

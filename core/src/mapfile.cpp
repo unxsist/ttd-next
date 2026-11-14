@@ -658,6 +658,7 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
     if (!flush_guide()) return false;
     if (section != Section::None && row != rows_wanted) return ld.fail("data rows missing at the end of the file");
     if (!sized || !have_heights) return text_error(err, 0, "map has no size or no heights");
+    town_yards_all(world); // the ground between the towns' buildings (derived from them: not in the file)
     world.events.clear();
     for (int i = 0; i < kMaxCompanies; ++i) // the map's own money stands (a 'rules tier' line does not replace it)
         if (map_money[i] >= 0) world.companies[i].money = map_money[i];

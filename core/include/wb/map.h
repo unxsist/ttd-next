@@ -90,7 +90,14 @@ struct Tile {
     u8 guide_form = 0;      // its Formation: level, or climbing to a side as a surface formation does (no earthworks)
     i8 guide_level = 0;     // the running surface's level; for a climbing one, the level of its low edge
     u16 guide_signals = 0;  // signals on its pieces, as `signals` for the surface pieces
+    // In a town (docs/core/api.md 17.5): what the open ground between its buildings is, Yard (0
+    // none: the land's own ground). Derived from the towns' buildings and roads, not state: it is
+    // neither saved nor hashed, and is set again after loading. It means nothing under a road,
+    // track, a station, a building or a site.
+    u8 yard = 0;
 };
+
+enum Yard : u8 { kYardNone = 0, kYardLawn = 1, kYardPaving = 2, kYardParking = 3, kYardGarden = 4 };
 
 enum RailKind : u8 { kRailPlain = 0, kRailElectric = 1, kRailHighSpeed = 2, kRailMaglev = 3 };
 constexpr u8 rail_of(const Tile& t, int layer) { return static_cast<u8>((t.rail >> (2 * layer)) & 3u); }

@@ -92,7 +92,7 @@ private:
 	// How much of a vehicle is there, 1 whole: by where its middle is against the doors of the depots' sheds (half its
 	// length outside: whole; half its length inside: gone). Vehicles below 1 are drawn by the door layer, a copy of the
 	// batches in a dithered master (M_AssetFade) whose custom float 12 is that amount.
-	struct FDoor { FVector2D At = FVector2D::ZeroVector; FVector2D In = FVector2D(1, 0); double Z = 0.0; };
+	struct FDoor { FVector2D At = FVector2D::ZeroVector; FVector2D In = FVector2D(1, 0); double Z = 0.0; uint32 Id = 0; };
 	struct FDoorBatch
 	{
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
@@ -110,8 +110,11 @@ private:
 		double Rolled = 0.0, Speed = 0.0;   // metres, and metres per real second (as drawn, at any game speed)
 		double Ahead = 0.0, Age = 0.0;
 	};
-	/** How much of a vehicle is outside the depots' doors: 1 whole, 0 gone; Away when no door is near it. */
-	float DoorFade(const FVector& Centre, double Length, float Away) const;
+	/**
+	 * How much of a vehicle is outside its depot's door: 1 whole, 0 gone; Away when the door is not near it. Only the
+	 * depot its train is in, leaving or bound for (a train standing at a platform beside a shed is never faded).
+	 */
+	float DoorFade(const FVector& Centre, double Length, float Away, uint32 DepotId) const;
 	void UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, double DeltaSeconds);
 	TArray<FDoor> Doors;
 	TArray<FDoorBatch> DoorBatches;

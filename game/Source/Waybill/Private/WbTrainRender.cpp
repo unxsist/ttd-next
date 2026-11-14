@@ -352,7 +352,7 @@ const FWbTrainState* FWbTrainRender::FindTrain(uint32 Id) const
 
 // ---- rail (depot doors) ---------------------------------------------------------------------------
 
-float FWbTrainRender::DoorFade(const FVector& Centre, double Length, float Away) const
+float FWbTrainRender::DoorFade(const FVector& Centre, double Length, float Away, uint32 DepotId) const
 {
 	// The shed (the goods shed for now) is 15 m long, centred on the depot's tile: a vehicle whose middle is anywhere
 	// from half its length outside the door to the back of the shed and beyond is at that door.
@@ -360,6 +360,7 @@ float FWbTrainRender::DoorFade(const FVector& Centre, double Length, float Away)
 	bool bAtDoor = false;
 	for (const FDoor& D : Doors)
 	{
+		if (D.Id != DepotId) { continue; }
 		const FVector2D R(Centre.X - D.At.X, Centre.Y - D.At.Y);
 		const double Inside = FVector2D::DotProduct(R, D.In);
 		const double Aside = FMath::Abs(R.X * D.In.Y - R.Y * D.In.X);
@@ -391,6 +392,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		Door.In = (Centre - Edge).GetSafeNormal();
 		Door.At = Centre - Door.In * 7.5;
 		Door.Z = double(D.level) * wb::kLevelMm / 1000.0;
+		Door.Id = D.id;
 		Doors.Add(Door);
 	}
 	DoorBatches.SetNum(Batches.Num());
@@ -420,6 +422,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 		const wb::present::TrainView& View = Snapshot.trains[size_t(t)];
 		if (wb::TrainState(View.state) == wb::TrainState::InDepot || View.path.empty()) { continue; }
 		OnMap.Add(View.id);
+		const uint32 DepotId = View.depot != wb::kNoId ? View.depot : View.depot_target;   // in or leaving, else bound for
 		bool bNear = false;
 		int32 Slot = 0;
 		for (int32 v = 0; v < int32(View.vehicles.size()) && Slot < Layout.Slots.Num(); ++v)
@@ -431,9 +434,9 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			const int32 BodyIndex = State.FirstVehicle + v;
 			if (!Bodies.IsValidIndex(BodyIndex) || Bodies[BodyIndex].O.Z < -1.0e4) { Slot += Count; continue; }
 			const FVector Centre = Bodies[BodyIndex].O;
-			for (const FDoor& D : Doors) { bNear = bNear || FVector2D::Distance(FVector2D(Centre.X, Centre.Y), D.At) < 40.0; }
+			for (const FDoor& D : Doors) { bNear = bNear || (D.Id == DepotId && FVector2D::Distance(FVector2D(Centre.X, Centre.Y), D.At) < 40.0); }
 			// A vehicle the simulation has not let out yet is shown only by the door it is behind.
-			const float Shown = DoorFade(Centre, VehicleLength[BodyIndex], VehicleOut[BodyIndex] ? 1.0f : 0.0f);
+			const float Shown = DepotId == wb::kNoId ? (VehicleOut[BodyIndex] ? 1.0f : 0.0f) : DoorFade(Centre, VehicleLength[BodyIndex], VehicleOut[BodyIndex] ? 1.0f : 0.0f, DepotId);
 			if (Shown >= 0.999f) { Slot += Count; continue; }
 			for (int32 k = 0; k < Count; ++k, ++Slot)
 			{
@@ -505,7 +508,7 @@ void FWbTrainRender::UpdateDoors(const wb::Snapshot& Snapshot, double Alpha, dou
 			const FKind& Kind = Kinds[Vp.type];
 			const double Length = Vp.type < Content.vehicles.size() ? Content.vehicles[Vp.type].length_mm / 1000.0 : 12.0;
 			const FWbRailFrame Body = FWbRailFrame::Facing(V3(Vp.body.pos), V3(Vp.body.forward), V3(Vp.body.up));
-			const float Shown = DoorFade(Body.O, Length, 0.0f);
+			const float Shown = DoorFade(Body.O, Length, 0.0f, G.View.depot != wb::kNoId ? G.View.depot : G.View.depot_target);
 			if (Shown <= 0.001f) { continue; }
 			bAny = true;
 			float Data[WbWeather::NumFloats];

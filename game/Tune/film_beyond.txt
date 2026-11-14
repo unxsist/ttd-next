@@ -1,0 +1,22 @@
+# The film of two years (tools/look/reel.sh passes this to every clip, 1905 and 2050 alike): one grade for both,
+# moved toward the concept art (art/2d/concept/beyond/viaduct_2050, valley_2050): a soft, warm late afternoon,
+# rich but real. Lower, warmer sun; warm shadow fill instead of blue; colour a little fuller than the game's
+# daylight grade; the highlights roll off warm. The 2050 map adds its own air (Content/Data/tune_2050.txt).
+sun.elev.spring = 17
+sun.color.spring = 1.0, 0.76, 0.52
+sun.lux = 9.0
+sky.intensity = 1.15
+atmo.sky_tint = 1.35, 1.65, 2.3
+haze.color.spring = 1.0, 0.82, 0.60
+air.high.top = 0.30
+grade.temp = 7300
+grade.saturation = 0.90
+grade.contrast = 1.08
+grade.shadow_gain = 1.04, 1.0, 0.94
+grade.highlight_gain = 1.02, 0.99, 0.95
+exposure = -0.55
+cloud.cover.spring = -0.30
+cloud.shadow.strength = 0.30
+# rolling stock at half its weathering (game/Tune/film.txt)
+wx.vehicle_age = 0.5
+wx.vehicle_soot = 0.5

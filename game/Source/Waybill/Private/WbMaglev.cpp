@@ -208,7 +208,12 @@ bool FWbMaglev::Load(const FString& RouteFile, TFunctionRef<double(double, doubl
 	if (StationAt >= 0.0)
 	{
 		const int32 Mid = FMath::RoundToInt32(StationAt);
-		const double Level = G[Mid] + RunHeight;
+		// The station's art stands on level ground RunHeight below its platforms. Where the land slopes under it, it is
+		// seated by its concourse end (the -Y end, where the pavilions and the forecourt meet the ground): the other end
+		// then meets rising ground or stands on taller columns. maglev.station_level = 0 seats it by its middle instead.
+		const double FrontSign = T.F(TEXT("maglev.station_front"), -1.0f) > 0.0f ? 1.0 : -1.0;
+		const int32 Concourse = FMath::Clamp(Mid + FMath::RoundToInt32(FrontSign * T.F(TEXT("maglev.concourse_y_m"), 38.8f)), 0, N - 1);
+		const double Level = (T.F(TEXT("maglev.station_level"), 1.0f) > 0.5f ? G[Concourse] : G[Mid]) + RunHeight;
 		const double Flat0 = 62.0, Ramp = T.F(TEXT("maglev.station_ramp_m"), 140.0f);
 		for (int32 i = 0; i < N; ++i)
 		{
@@ -506,6 +511,11 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 	if (bPylonStandIn) { StandIns.Add(PylonId.ToString()); }
 	int32 FootStandIn = 0;
 	UInstancedStaticMeshComponent* Feet = Assets.Find(FootId) ? Instances(Owner, FootId, nullptr, false, FootStandIn) : nullptr;
+	// Fifteen years of use: ivy up one pylon in four, a tag on a foot now and then (the track artist's variants).
+	const FName IvyId(TEXT("guideway_pylon_ivy")), TagId(TEXT("guideway_pylon_foot_tag"));
+	UInstancedStaticMeshComponent* Ivy = Assets.Find(IvyId) ? Instances(Owner, IvyId, nullptr, false, FootStandIn) : nullptr;
+	UInstancedStaticMeshComponent* Tagged = Assets.Find(TagId) ? Instances(Owner, TagId, nullptr, false, FootStandIn) : nullptr;
+	const float IvyShare = T.F(TEXT("maglev.ivy_share"), 0.25f), TagShare = T.F(TEXT("maglev.tag_share"), 0.12f);
 	int32 NumPylons = 0;
 	double TallestPylon = 0.0;
 	for (int32 i = 0; i < Joints.Num(); ++i)
@@ -531,10 +541,18 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 			else { Xf = FWbRailFrame::Along(P, Flat, FVector::UpVector).ToUE(); }
 			AddOne(Pylons, Xf, Custom);
 		}
-		if (Feet)
+		const bool bInStation = StationAt >= 0.0 && FMath::Abs(S - StationAt) < StationHalf + 1.0;
+		const float Roll = U01(Mix(2052, uint32(i)));
+		UInstancedStaticMeshComponent* Foot = (Tagged && !bInStation && Roll < TagShare) ? Tagged : Feet;
+		if (Foot)
 		{
-			Weathered(FootId, FVector(P.X, P.Y, G), Mix(2051, uint32(i)), Custom);
-			AddOne(Feet, FWbRailFrame::Along(FVector(P.X, P.Y, G), Flat, FVector::UpVector).ToUE(), Custom);
+			Weathered(Foot == Tagged ? TagId : FootId, FVector(P.X, P.Y, G), Mix(2051, uint32(i)), Custom);
+			AddOne(Foot, FWbRailFrame::Along(FVector(P.X, P.Y, G), Flat, FVector::UpVector).ToUE(), Custom);
+		}
+		if (Ivy && !bInStation && U01(Mix(2053, uint32(i))) < IvyShare)
+		{
+			Weathered(IvyId, FVector(P.X, P.Y, G), Mix(2054, uint32(i)), Custom);
+			AddOne(Ivy, FWbRailFrame::Along(FVector(P.X, P.Y, G), Flat, FVector::UpVector).ToUE(), Custom);
 		}
 		++NumPylons;
 	}
@@ -562,12 +580,14 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 			{
 				// The art's track runs along its Y; a station built across (its long side along X) is turned to the line.
 				const FWbAssetInfo* Info = Assets.Find(StationId);
-				// The art's line runs along its Y, its forecourt at -Y. maglev.station_front = 1 puts the forecourt
-				// the way the route's points run (on Marlvale 2050: south-south-east, toward the town), -1 the other way.
+				// The art's line runs along its Y, its forecourt at -Y; it is symmetric across the line (a stair, a lift and a
+				// pavilion each side), so its west side faces the town whichever way it turns. maglev.station_front = 1 puts
+				// the forecourt the way the route's points run (on Marlvale 2050: south, where the land is 5 m higher and
+				// would bury the pavilions), -1 (the default) the other way, toward the river, where the land is lowest.
 				const FVector Size = Info ? Info->BoundsM.GetSize() : FVector(1, 2, 1);
 				const double Turn = FMath::DegreesToRadians(double(T.F(TEXT("maglev.station_turn_deg"), Size.X > Size.Y * 1.2 ? 90.0f : 0.0f)));
 				const FVector Dir = Flat * FMath::Cos(Turn) + FVector(-Flat.Y, Flat.X, 0.0) * FMath::Sin(Turn);
-				const bool bFrontDown = T.F(TEXT("maglev.station_front"), 1.0f) > 0.0f;
+				const bool bFrontDown = T.F(TEXT("maglev.station_front"), -1.0f) > 0.0f;
 				AddOne(Station, (bFrontDown ? FWbRailFrame::Facing(P, Dir, FVector::UpVector) : FWbRailFrame::Along(P, Dir, FVector::UpVector)).ToUE(), Custom);
 				// Where the land lies under it (the art expects it 9 m down everywhere).
 				FVector E0, E1, Tn0;
@@ -579,7 +599,7 @@ void FWbMaglev::Build(AActor* Owner, TFunctionRef<double(double, double)> Ground
 			Station->MarkRenderStateDirty();
 		}
 	}
-	for (UInstancedStaticMeshComponent* C : { Beams, Beams8, BeamsBare, Pylons, Feet }) { if (C) { C->MarkRenderStateDirty(); } }
+	for (UInstancedStaticMeshComponent* C : { Beams, Beams8, BeamsBare, Pylons, Feet, Ivy, Tagged }) { if (C) { C->MarkRenderStateDirty(); } }
 
 	// ---- the train: lead car, middle cars, and the lead car again at the tail (turned, unless the art has a rear car)
 	const int32 Middle = FMath::Clamp(FMath::RoundToInt32(T.F(TEXT("maglev.middle_cars"), 1.0f)), 0, 6);

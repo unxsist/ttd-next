@@ -1,0 +1,42 @@
+# Marlvale, 1905 to 2050: the film of two years (docs/look.md, "The film of two years").
+#   tools/look/reel.sh <take> [--rough]          format: tools/look/reel.py
+# The moments: the film's express (1905) stands at Madderbridge until about 350 s of game time, runs east along
+# the fields at 380 to 400 s, crosses the river at x 1420 at about 420 to 435 s and reaches Long Lingholt at 460 s
+# (c1905 probes, 14 November). The maglev (2050) crosses the river at (1170, 1000) at about mt -46 to -40 and
+# stands in the station from mt -24 to 0 (its timetable is in the game's log: "maglev: timetable").
+# The same county from the same cameras: the land, the river and the water are the 1905 county's to
+# the corner in 2050 (docs/core/county.md, "2050"). 1905 clips run with the film's railway laid at start
+# (the county ships without one); "1905: clock=" puts its express where the shot needs it. 2050 clips
+# run on marlvale_2050 with its maglev; "2050: mt=" is seconds after the maglev leaves its station.
+
+segment open 1905
+shot open dur=9 look=1060,900 dist=2600>2300 bearing=40>44 pitch=36 fov=15 blur=3.4
+1905: clock=392
+
+segment town 1905>2050 dissolve=4.5,3.0
+shot town dur=12 look=1000,800>1030,815 dist=700>620 bearing=40>46 pitch=36 fov=15 blur=2.6
+1905: clock=346
+2050: mt=-40
+
+segment bridge 1905>2050 dissolve=3.5,3.0
+shot bridge dur=11 cam=868,918,7g>876,914,7g look=990,946,7 fov=26 blur=0.8
+1905: clock=300
+2050: mt=-50
+
+segment valley 1905>2050 dissolve=5.5,2.5
+shot valley dur=12 look=1300,962>1284,960 dist=1180>1100 bearing=44>47 pitch=33 fov=15 blur=2.6
+1905: clock=420
+2050: mt=-52
+
+segment station 1905>2050 dissolve=2.0,2.5
+shot station dur=13 cam=1112,786,16g>1118,790,15g look=1204,832,12 fov=34 blur=0.7
+1905: clock=300
+2050: mt=-36
+
+segment speed 2050
+shot speed dur=8 cam=1470,390,6g track=m.1 lift=2 lag=3 fov=30 blur=0.6
+2050: mt=24
+
+segment pullout 2050 join=1.0
+shot pullout dur=14 look=1150,830>1024,1000 dist=520>3600 bearing=46>42 pitch=32>40 fov=15 blur=1.6>3.4
+2050: mt=-12

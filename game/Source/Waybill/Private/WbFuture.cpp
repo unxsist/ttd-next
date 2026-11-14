@@ -77,6 +77,14 @@ void AWbFuture::BeginPlay()
 		Host = new FWbUiSimHost();
 		Bridge->AttachUi(*Host);
 		FilmStep = Host->IsRunning() ? 0 : -1;
+		// Laid now, before anything can run the world forward (a film shot's clock=): the simulation is stepped
+		// here one tick at a time while the commands go in, about two seconds of game time.
+		const double TickSeconds = 1.0 / (30.0 * FMath::Max(Bridge->GetSpeed(), 1e-3));
+		for (int32 Guard = 0; FilmStep >= 0 && !bFilmDone && Guard < 600; ++Guard)
+		{
+			StepFilmRail();
+			Bridge->Advance(TickSeconds, true);
+		}
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: future: map %s is of %d; maglev %s; film railway %s"), *MapName, EraOfMap(MapName), Maglev.IsBuilt() ? TEXT("built") : TEXT("none"), FilmStep >= 0 ? TEXT("to be laid") : TEXT("no"));
 }

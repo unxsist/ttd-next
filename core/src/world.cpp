@@ -121,8 +121,8 @@ void World::station_runs(const Station& st, std::vector<PlatformRun>& out) const
 }
 
 i32 path_height_mm(const Map& map, const PathStep& step, i32 off) {
-    const i32 zin = ref_entry_level(map, step.ref) * kLevelMm;
-    const i32 zout = ref_exit_level(map, step.ref) * kLevelMm;
+    const i32 zin = ref_entry_mm(map, step.ref);
+    const i32 zout = ref_exit_mm(map, step.ref);
     if (zin == zout || step.len == 0) return zin;
     return zin + static_cast<i32>((static_cast<i64>(zout - zin) * off) / step.len);
 }

@@ -40,7 +40,10 @@ double end_gradient(const Map& m, PieceRef r, Edge e, double gradient) {
     const int nx = x + kEdgeDx[e];
     const int ny = y + kEdgeDy[e];
     if (!m.has_tile(nx, ny)) return 0.0;
-    if (m.tile(nx, ny).track != m.tile(x, y).track || m.slope(nx, ny).kind != m.slope(x, y).kind) return 0.0;
+    // The climb carries on where the next tile's formation climbs the same way: a ramp under a
+    // straight, or the tilt under a diagonal run (whose pieces alternate from tile to tile).
+    const u8 kind = form_kind(m.tile(x, y).formation);
+    if (kind <= kFormFlat || form_kind(m.tile(nx, ny).formation) != kind || m.tile(nx, ny).track == 0) return 0.0;
     return gradient;
 }
 
@@ -51,7 +54,7 @@ bool plain_next(const Map& m, PieceRef r, PieceRef& next) {
     const int x = m.tile_x(ti);
     const int y = m.tile_y(ti);
     const Edge e = ref_exit_edge(r);
-    const i32 level = ref_node_level(m, r, e);
+    const i32 level = ref_node_mm(m, r, e);
     RefList own;
     pieces_from_edge(m, x, y, e, level, own);
     RefList beyond;
@@ -66,7 +69,7 @@ bool exit_is_junction(const Map& m, PieceRef r) {
     const int x = m.tile_x(ti);
     const int y = m.tile_y(ti);
     const Edge e = ref_exit_edge(r);
-    const i32 level = ref_node_level(m, r, e);
+    const i32 level = ref_node_mm(m, r, e);
     RefList own;
     pieces_from_edge(m, x, y, e, level, own);
     RefList beyond;
@@ -166,8 +169,8 @@ void RouteCurve::build(const Map& map, const PathStep* steps, std::size_t count)
         s_[i + 1] = s_[i] + len;
         if (i > 0 && steps[i].kink != 0) t_[i] = kink_tangent_m(steps[i].kink);
         Profile& p = prof_[i];
-        p.z0 = ref_entry_level(map, r);
-        p.z1 = ref_exit_level(map, r);
+        p.z0 = ref_entry_mm(map, r) / 1000.0;
+        p.z1 = ref_exit_mm(map, r) / 1000.0;
         const double gradient = (p.z1 - p.z0) / len;
         p.m0 = end_gradient(map, r, ref_entry_edge(r), gradient);
         p.m1 = end_gradient(map, r, ref_exit_edge(r), gradient);
@@ -452,15 +455,16 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
                 const Edge e = ref_exit_edge(a);
                 const i32 hx = map.tile_x(ti) * 2 + kEdgeHx[e];
                 const i32 hy = map.tile_y(ti) * 2 + kEdgeHy[e];
-                const i32 level = ref_node_level(map, a, e);
-                const u64 node_key = (static_cast<u64>(hx) << 40) | (static_cast<u64>(hy) << 16) | static_cast<u64>(level & 0xFFFF);
+                const i32 level_mm = ref_node_mm(map, a, e);
+                const i32 level = level_mm / 1000;
+                const u64 node_key = (static_cast<u64>(hx) << 40) | (static_cast<u64>(hy) << 16) | static_cast<u64>(level_mm & 0xFFFF);
                 auto found = junction_index.find(node_key);
                 if (found == junction_index.end()) {
                     Junction j;
                     j.hx = hx;
                     j.hy = hy;
                     j.level = level;
-                    j.pos = Vec3{hx * (kTileM / 2.0), hy * (kTileM / 2.0), static_cast<double>(level)};
+                    j.pos = Vec3{hx * (kTileM / 2.0), hy * (kTileM / 2.0), level_mm / 1000.0};
                     found = junction_index.emplace(node_key, static_cast<u32>(out.junctions.size())).first;
                     out.junctions.push_back(std::move(j));
                 }

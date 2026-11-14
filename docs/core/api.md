@@ -528,9 +528,7 @@ if (ghost.ok()) sim.submit(lay);
   diagonal cannot climb) the route is still returned, on the ground there, and the plan names
   the tile and the reason. The command is empty only when there is no route at all, or the two
   ends are further apart in height than the track between them can climb.
-- **A limit worth knowing:** diagonal pieces cannot climb. A long diagonal across rolling land
-  therefore fails where the land leaves a 9 m band; the straight part of a dogleg does the
-  climbing. (See 14.8.)
+- Diagonal pieces climb too, half a metre a piece (15.2); bridges and tunnels are straight only.
 - **Turnouts** are not built: wherever two pieces of a tile share a node there is one, and the
   track geometry (section 8) shows it. A surcharge is in the price.
 - **Bridges** take the cheapest kind (`Content::bridges`) that can stand that tall, unless
@@ -676,7 +674,7 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | What | Now | Spec |
 |---|---|---|
 | Bridge decks and tunnel bores | level only | may incline one level (01) |
-| Diagonal track | level only | the same in 01; in rolling land this bites (see 14.2) |
+| Bridges and tunnels on diagonals | none: a diagonal cannot cross water | the same in 02 |
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
@@ -761,6 +759,46 @@ Simplified against spec 04: no automatic "send back" to clear a deadlock (it is 
 player cures it); the reasons `no_standing_room`, `one_way_ahead` and `track_closing` are not
 told apart (the train simply waits further back, or reports no route); no level crossings; a
 train whose line is changed keeps the track it holds.
+
+### 15.2 Diagonals that climb
+
+**The decision.** A long diagonal across rolling land could not be built: diagonal pieces
+were level, so the line had to stay within a 9 m band (3 m of bank, 6 m of cutting). Of the
+ways round that (routing the line somewhere else as a staircase of straights, or letting the
+diagonal itself climb) the core now lets the diagonal climb, by the means spec 02 names: **track
+nodes may lie at half metres along a diagonal run, and a diagonal piece climbs half a metre**
+(8.8 %, gentler than the 12.5 % of a straight). The line stays where the player drew it and keeps
+its speed. On Marlvale the 240-piece diagonal that failed on 154 tiles now fails on 4, all at
+the river.
+
+What changed:
+
+- **Formations.** Besides flat (1) and the one-metre rises (2..5) there are four **tilts**
+  (`kFormTiltNE` 6, `kFormTiltSE` 7, `kFormTiltSW` 8, `kFormTiltNW` 9): the tile leans towards
+  that corner, half a metre from the nodes of the two edges away from it to the nodes of the two
+  at it. A tilt carries the diagonal pieces that run its way (both of the parallel pair, so a
+  double diagonal climbs together) and nothing else. The bit `kFormHalf` (0x10) in
+  `Tile::formation` (and `PlanItem::formation`, `TrackItem::formation`) says the formation lies
+  half a metre above `formation_level`; only tiles with nothing but diagonal pieces are at a
+  half level, so straights, junctions, platforms, depots, bridges and tunnels are always at
+  whole metres. `wb::form_kind(f)` gives the kind without the bit.
+- **Heights.** `wb::formation_edge_mm(formation, level, edge)` and
+  `wb::formation_corner_mm(formation, level, corner)` give exact heights in millimetres for
+  every kind (a tilt's corners are at -0.25, +0.25, +0.25 and +0.75 m from its low nodes);
+  `formation_top_mm` the highest node. **Use these to draw ghosts and earthworks.** The older
+  `formation_edge_level` and `formation_corner_level` still work and round down to whole
+  metres: exact for the old kinds, up to 0.75 m low on tilted and half-level tiles. Track
+  geometry and train poses already use the exact heights (`ref_node_mm`).
+- **The tool.** `tool::drag_track` searches the profile in half-metre steps: a straight climbs
+  0 or 1 m, a diagonal 0 or 0.5 m, and a route always ends on a whole metre (unless it ends on
+  track that is there). Nothing changes for the caller. A 240-piece diagonal takes 1.7 ms, a
+  360-piece one 5 ms.
+- **Map files** write `tilt_ne`, `tilt_se`, `tilt_sw`, `tilt_nw` and levels ending in `.5`.
+
+Still true: **bridges and tunnels carry straight track only**, so a diagonal cannot cross open
+water or a ridge too high to cut: there the plan says so, tile by tile, and the player crosses
+on a straight (the dogleg's straight part, or a short run of his own). Diagonal bridges would
+need a bridge kit for them.
 
 ## 16. Not there yet
 

@@ -82,7 +82,8 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         problem(plan, Err::OutOfMap, x, y, index);
         return index;
     }
-    if (formation < kFormFlat || formation > kFormRiseW || level < 0 || level > kMaxHeight || piece >= kPieceCount) {
+    if (form_kind(formation) < kFormFlat || form_kind(formation) > kFormTiltNW || (formation & ~(kFormKindMask | kFormHalf)) != 0 || level < 0 || level > kMaxHeight ||
+        piece >= kPieceCount) {
         problem(plan, Err::BadArgument, x, y, index);
         return index;
     }
@@ -119,7 +120,7 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
         price += fit.price;
         plan.cost_earth += fit.price;
-        if (t.bridge != kAxisNone && t.bridge_level - (formation == kFormFlat ? level : level + 1) < kUnderRail) {
+        if (t.bridge != kAxisNone && t.bridge_level * kLevelMm - formation_top_mm(formation, level) < kUnderRail * kLevelMm) {
             problem(plan, Err::NoClearance, x, y, index, t.bridge_level - level);
             return index;
         }
@@ -129,13 +130,11 @@ i32 plan_surface_piece(const World& w, Overlay& ov, Plan& plan, u8 company, i32 
         }
     }
     const u8 after = static_cast<u8>(t.track | piece_bit(piece));
-    if (formation != kFormFlat) {
-        // A climbing tile carries one straight piece along its climb and nothing else.
-        const bool ns = formation == kFormRiseN || formation == kFormRiseS;
-        if (after != piece_bit(ns ? kPieceNS : kPieceEW)) {
-            problem(plan, Err::NeedsLevelTrack, x, y, index);
-            return index;
-        }
+    // A one-metre climb carries one straight piece along it and nothing else; a tilt the
+    // diagonals that run its way; a half level diagonals only.
+    if (!rules::formation_carries(formation, after)) {
+        problem(plan, Err::NeedsLevelTrack, x, y, index);
+        return index;
     }
     if (any_reserved(w, ti, kLayerSurface)) {
         problem(plan, Err::TrainInTheWay, x, y, index);
@@ -202,7 +201,7 @@ void plan_deck_or_bore(const World& w, Overlay& ov, Plan& plan, u8 company, cons
             return;
         }
         if (t.formation != kFormNone) {
-            const i32 top = t.formation == kFormFlat ? t.formation_level : t.formation_level + 1;
+            const i32 top = (formation_top_mm(t.formation, t.formation_level) + kLevelMm - 1) / kLevelMm;
             if (in.level - top < kUnderRail) {
                 problem(plan, Err::NoClearance, x, y, index, in.level - top, kUnderRail);
                 return;
@@ -290,18 +289,19 @@ void check_abutments(const World& w, const Overlay& ov, Plan& plan) {
     }
 }
 
-// Level of the layer's piece of tile `t` that ends at edge e, or -1000 when none does.
+// Height in millimetres of the layer's piece of tile `t` that ends at edge e, or kNoEnd when none does.
+constexpr i32 kNoEnd = -1000000;
 i32 end_level(const Tile& t, int layer, Edge e) {
     if (layer == kLayerSurface) {
         for (int p = 0; p < kPieceCount; ++p)
-            if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_level(t.formation, t.formation_level, e);
-        return -1000;
+            if ((t.track & (1u << p)) != 0 && (kPieceEndA[p] == e || kPieceEndB[p] == e)) return formation_edge_mm(t.formation, t.formation_level, e);
+        return kNoEnd;
     }
     const u8 axis = layer == kLayerBridge ? t.bridge : t.tunnel;
-    if (axis == kAxisNone) return -1000;
+    if (axis == kAxisNone) return kNoEnd;
     const Piece p = axis_piece(axis);
-    if (kPieceEndA[p] != e && kPieceEndB[p] != e) return -1000;
-    return layer == kLayerBridge ? t.bridge_level : t.tunnel_level;
+    if (kPieceEndA[p] != e && kPieceEndB[p] != e) return kNoEnd;
+    return (layer == kLayerBridge ? t.bridge_level : t.tunnel_level) * kLevelMm;
 }
 
 // Rails that meet must meet at one level. Two pieces that end at the same point from either
@@ -319,15 +319,15 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
             const Tile& n = ov.get(m.tile_index(nx, ny));
             for (int la = 0; la < 3; ++la) {
                 const i32 mine = end_level(ch.second, la, static_cast<Edge>(e));
-                if (mine <= -1000) continue;
+                if (mine == kNoEnd) continue;
                 bool joined = false;
                 i32 step = 0;
                 i32 other = 0;
                 for (int lb = 0; lb < 3; ++lb) {
                     const i32 theirs = end_level(n, lb, opposite_edge(static_cast<Edge>(e)));
-                    if (theirs <= -1000) continue;
+                    if (theirs == kNoEnd) continue;
                     if (theirs == mine) joined = true;
-                    else if (abs_of(theirs - mine) < kUnderRail && (step == 0 || abs_of(theirs - mine) < abs_of(step))) {
+                    else if (abs_of(theirs - mine) < kUnderRail * kLevelMm && (step == 0 || abs_of(theirs - mine) < abs_of(step))) {
                         step = theirs - mine;
                         other = theirs;
                     }
@@ -340,7 +340,7 @@ void check_joints(const World& w, const Overlay& ov, Plan& plan) {
                 i32 item = -1;
                 for (std::size_t i = 0; i < plan.items.size(); ++i)
                     if (plan.items[i].x == x && plan.items[i].y == y && plan.items[i].layer == la) item = static_cast<i32>(i);
-                problem(plan, Err::FormationDiffers, x, y, item, other, mine);
+                problem(plan, Err::FormationDiffers, x, y, item, other / kLevelMm, mine / kLevelMm);
             }
         }
     }

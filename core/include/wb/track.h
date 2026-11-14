@@ -95,13 +95,18 @@ bool piece_present(const Map& map, PieceRef r);
 bool piece_has_signal(const Map& map, PieceRef r);    // a signal faces trains travelling along r
 bool piece_one_way_against(const Map& map, PieceRef r); // r's piece is signalled for the other direction only
 bool piece_in_conflict(const Map& map, PieceRef r);   // it shares its tile with a piece it crosses or joins
-// Level of the track node where the piece meets edge e of its tile.
-i32 ref_node_level(const Map& map, PieceRef r, Edge e);
+// Height in millimetres of the track node where the piece meets edge e of its tile. Nodes are
+// at whole metres, except along a climbing diagonal, where every other one is at a half.
+i32 ref_node_mm(const Map& map, PieceRef r, Edge e);
+inline i32 ref_entry_mm(const Map& map, PieceRef r) { return ref_node_mm(map, r, ref_entry_edge(r)); }
+inline i32 ref_exit_mm(const Map& map, PieceRef r) { return ref_node_mm(map, r, ref_exit_edge(r)); }
+// The same in whole metres, rounded down.
+inline i32 ref_node_level(const Map& map, PieceRef r, Edge e) { return ref_node_mm(map, r, e) / 1000; }
 inline i32 ref_entry_level(const Map& map, PieceRef r) { return ref_node_level(map, r, ref_entry_edge(r)); }
 inline i32 ref_exit_level(const Map& map, PieceRef r) { return ref_node_level(map, r, ref_exit_edge(r)); }
 
-// Every piece of tile (x, y) with a node at edge e and the given level, directed away from that edge.
-void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 level, RefList& out);
+// Every piece of tile (x, y) with a node at edge e at height z_mm, directed away from that edge.
+void pieces_from_edge(const Map& map, i32 x, i32 y, Edge e, i32 z_mm, RefList& out);
 // The pieces a train on r can continue onto beyond r's exit node.
 void successors(const Map& map, PieceRef r, RefList& out);
 

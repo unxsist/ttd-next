@@ -450,7 +450,89 @@ def station_scene():
                       ("end_low", dict(shot=(26.0, 50.0, 4.0, 9.0), az=195.0, target=(2.5, 24.0, 0.8), tilt_shift=False))], **kw)
 
 
-SCENES = {"pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene}
+def _find(aid):
+    """The export category an id lives in, or None if it has not been exported yet."""
+    for cat in ("track", "rolling", "building", "prop"):
+        if os.path.exists(os.path.join(assets.EXPORT, cat, aid + ".glb")) and os.path.exists(os.path.join(assets.EXPORT, cat, aid + ".json")):
+            return cat
+    return None
+
+
+def maglev_scene():
+    """guideway_station_a (2050) in its site: on level ground, the running surface 9 m up, a lane in front of the
+    forecourt. The guideway and the train are the track and rolling stock artists' exports when they are there;
+    until then plain STAND-INS built to their published numbers (deck 2.80 m wide and 1.80 m deep, pylons every 16 m;
+    a three-car set of 26.0 + 24.8 + 26.0 m, 3.44 m wide, floor at +1.00)."""
+    reset()
+    H = 9.0
+    F.source("guideway_station_a", ground=-H)
+    F.place("guideway_station_a", z=H)
+    from railstruct import guideway as GW
+    real = []
+    bare, std, pyl = _find("guideway_beam_16m_bare"), _find("guideway_beam_16m"), _find("guideway_pylon")
+    g = rs.Geo(5)
+    if bare and pyl:
+        sb, sdb = load(bare, "guideway_beam_16m_bare", "_src_beam_bare")
+        ss, sds = load(std, "guideway_beam_16m", "_src_beam") if std else (sb, sdb)
+        sp, sdp = load(pyl, "guideway_pylon", "_src_pylon")
+        for k in range(-10, 10):
+            yc = 8.0 + 16.0 * k
+            src, sd = (sb, sdb) if -48.0 < yc < 48.0 else (ss, sds)
+            d = shapes.duplicate(src, f"beam_{k}")
+            d.matrix_world = Matrix.Translation((0.0, yc, H))
+            EXTRA.append((d, sd, "track"))
+        for k in range(-10, 11):
+            d = shapes.duplicate(sp, f"pylon_{k}")
+            d.matrix_world = Matrix.Translation((0.0, 16.0 * k, H))
+            EXTRA.append((d, sdp, "track"))
+        for o in {sb, ss, sp}:
+            o.hide_render = True
+        real.append("guideway")
+    else:
+        g.box(GW.C, (-1.40, -168.0, H - 0.30), (1.40, 168.0, H), tint=GW.CONC)
+        g.box(GW.C, (-0.70, -168.0, H - 1.80), (0.70, 168.0, H - 0.29), tint=GW.CONC)
+        for k in range(-10, 11):
+            g.box(GW.C, (-1.45, 16.0 * k - 0.95, H - 2.85), (1.45, 16.0 * k + 0.95, H - 1.80), ch=0.08, tint=GW.CONC)
+            g.box(GW.C, (-0.80, 16.0 * k - 0.60, -0.3), (0.80, 16.0 * k + 0.60, H - 2.84), ch=0.05, tint=GW.CONC)
+    car_a, car_b = _find("maglev_car_a"), _find("maglev_car_b")
+    if car_a and car_b:
+        for aid, yc, rot in (("maglev_car_a", -25.4, 0.0), ("maglev_car_b", 0.0, 0.0), ("maglev_car_a", 25.4, 180.0)):
+            for ob, sd, kind in assets.assemble(aid, at=(0.0, yc, H), rot_z=rot, weathered=False):
+                F.ensure_tint(ob)
+                w = sd.get("wmask")
+                if w:
+                    i = w.get("uv_index", len(ob.data.uv_layers) - 1)
+                    if 0 <= i < len(ob.data.uv_layers):
+                        ob.data.uv_layers[i].name = "wmask"
+                EXTRA.append((ob, sd, "rolling"))
+        real.append("train")
+    else:
+        g._iron = True
+        for (y0, y1) in ((-38.4, -12.45), (-12.35, 12.35), (12.45, 38.4)):
+            g.box("m_paint", (-1.72, y0, H + 0.28), (1.72, y1, H + 3.86), ch=0.45, tint=(0.62, 0.63, 0.64))
+            g.box("m_paint", (-1.78, y0 + 0.3, H - 0.82), (1.78, y1 - 0.3, H + 0.30), ch=0.05, tint=(0.05, 0.055, 0.06))
+            for sx in (-1, 1):
+                g.poly(GW.GL, [(sx * 1.726, y0 + 1.6, H + 1.95), (sx * 1.726, y1 - 1.6, H + 1.95), (sx * 1.726, y1 - 1.6, H + 2.95), (sx * 1.726, y0 + 1.6, H + 2.95)], (sx, 0, 0))
+        g._iron = False
+    print("sites: maglev scene uses the real", real or "nothing: both the guideway and the train are STAND-INS")
+    if g.faces:
+        so = g.to_object("standins")
+        so.data.color_attributes[0].name = F.SRC["guideway_station_a"]["ob"].data.color_attributes[0].name       # the imported materials read this name
+        F.ensure_tint(so)
+    gm = F.ground_mat("site_maglev_ground", ("grass_rough", "pasture"),
+                      layers=[("grass_worn", ("rect", 0.0, 16.0, 6.0, 44.0, 2.0, 2.0)), ("earth_path", ("patches", 0.0, 9.0, 12.0, 34.0, 1.5, 1.5, 0.09, 0.45, 0.62)),
+                              ("soil_lane", ("rect", 0.0, 300.0, -53.2, 4.4, 0.6, 0.7))], vary=0.26)
+    F._grid("ground", lambda X, Y: 0.02 * np.sin(X * 0.4) * np.sin(Y * 0.33), -420, 420, -420, 420, 6.0, gm)
+    kw = dict(sun_az=236.0, sun_el=31.0, ground_z=-H)
+    shoot("maglev", [("game", dict(shot=(215.0, 76.0, 2.0, 36.0), az=225.0, target=(0.0, -6.0, 6.0))),
+                     ("front", dict(shot=(62.0, 50.0, 4.0, 12.0), az=204.0, target=(0.0, -40.0, 4.6), tilt_shift=False)),
+                     ("platform", dict(shot=(22.0, 28.0, 4.0, 1.5), az=181.0, target=(-4.3, 4.0, 11.3), tilt_shift=False)),
+                     ("roof", dict(shot=(72.0, 60.0, 4.0, 40.0), az=250.0, target=(-6.0, -27.0, 5.5), tilt_shift=False)),
+                     ("side", dict(shot=(130.0, 76.0, 2.8, 18.0), az=272.0, target=(0.0, -8.0, 6.5), tilt_shift=False)),
+                     ("cafe", dict(shot=(19.0, 40.0, 4.0, 9.0), az=215.0, target=(-6.0, -41.0, 1.6), tilt_shift=False))], **kw)
+
+
+SCENES = {"pond": pond_scene, "river": river_scene, "valley": valley_scene, "road": road_scene, "weir": weir_scene, "station": station_scene, "maglev": maglev_scene}
 
 
 def main():

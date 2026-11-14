@@ -657,9 +657,66 @@ WB_TEST(late_eras_renew_the_town) {
     std::printf("  2050: estate blocks or towers side by side %u, a model beside itself %u\n", rows, twins);
     WB_EXPECT_EQ(rows, 0);
     WB_EXPECT_EQ(twins, 0);
+    // Parking courts: each one rectangle of 6 to 20 tiles (no strips or stair-steps).
+    {
+        const Map& m = w.map;
+        std::vector<u8> seen(m.tile_count(), 0);
+        u32 courts = 0, bad = 0, tiles = 0;
+        for (u32 ti = 0; ti < m.tile_count(); ++ti) {
+            if (seen[ti] != 0 || m.tile_at(ti).yard != kYardParking) continue;
+            std::vector<u32> todo{ti};
+            seen[ti] = 1;
+            i32 x0 = m.tile_x(ti), x1 = x0, y0 = m.tile_y(ti), y1 = y0;
+            u32 n = 0;
+            while (!todo.empty()) {
+                const u32 c = todo.back();
+                todo.pop_back();
+                ++n;
+                const i32 cx = m.tile_x(c), cy = m.tile_y(c);
+                x0 = std::min(x0, cx), x1 = std::max(x1, cx), y0 = std::min(y0, cy), y1 = std::max(y1, cy);
+                for (int e = 0; e < 4; ++e) {
+                    const i32 nx = cx + kEdgeDx[e], ny = cy + kEdgeDy[e];
+                    if (!m.has_tile(nx, ny)) continue;
+                    const u32 ni = m.tile_index(nx, ny);
+                    if (seen[ni] == 0 && m.tile_at(ni).yard == kYardParking) {
+                        seen[ni] = 1;
+                        todo.push_back(ni);
+                    }
+                }
+            }
+            ++courts;
+            tiles += n;
+            if (n != static_cast<u32>((x1 - x0 + 1) * (y1 - y0 + 1)) || n < 6 || n > 20) ++bad;
+        }
+        std::printf("  2050: %u parking courts, %.1f tiles each, %u not a rectangle of 6 to 20\n", courts, courts > 0 ? static_cast<double>(tiles) / courts : 0.0, bad);
+        WB_EXPECT(courts > 20);
+        WB_EXPECT_EQ(bad, 0);
+    }
+    // Tall models (class 4 and up) apart: no two of one model within 25 tiles (200 m).
+    {
+        struct T {
+            u16 type;
+            i32 x, y;
+        };
+        std::vector<T> ts;
+        for (const House& h : w.towns.at(big).houses)
+            if (const MapObject* o = w.map.objects.get(h.object); o != nullptr && content->objects[o->type].height_class >= 4)
+                ts.push_back(T{o->type, static_cast<i32>(o->x_mm / kTileMm), static_cast<i32>(o->y_mm / kTileMm)});
+        u32 pairs = 0, close = 0;
+        for (std::size_t a = 0; a < ts.size(); ++a)
+            for (std::size_t b = a + 1; b < ts.size(); ++b) {
+                const i32 d = std::max(std::abs(ts[a].x - ts[b].x), std::abs(ts[a].y - ts[b].y));
+                if (ts[a].type != ts[b].type) continue;
+                pairs += d <= 50 ? 1u : 0u;
+                close += d <= 25 ? 1u : 0u;
+            }
+        std::printf("  2050: %zu tall buildings, %u pairs of one model within 400 m, %u within 200 m\n", ts.size(), pairs, close);
+        WB_EXPECT_EQ(close, 0); // 400 m apart where another model of the class fits, never within 200 m
+    }
     u32 people = 0;
     for (const u32 p : mix.people) people += p;
     WB_EXPECT(w.towns.at(big).population >= 38000);
+    WB_EXPECT(mix.people[4] * 3 >= people);  // the newest layer: a third of the people at least (2035 on)
     WB_EXPECT(mix.people[4] * 5 >= people);  // the Quiet's buildings: a fifth of the people at least
     WB_EXPECT(mix.people[2] * 2 <= people);  // the post-war estates are no longer half the town
     WB_EXPECT(mix.people[2] > 0);            // ... but some stand

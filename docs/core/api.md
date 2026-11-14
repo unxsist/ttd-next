@@ -963,8 +963,8 @@ Each line has:
 Every 300 ticks it looks at buying a train. A line gets a second one when a full load is waiting
 (two for freight), and only once a passing loop near the middle with two one-way signals is
 built. It buys it while the first train stands at the far end, so the two meet at the loop.
-Marlvale has no industries yet, so it places the four itself (colliery 90 to 130 tiles from the
-power station, farm 70 to 110 from the mill).
+It uses the map's industries: on Marlvale the generator's colliery, power station, farm and mill
+(on a map with none it places stand-ins).
 
 Before the real game it silently plays a twin game with at most one train a line, to measure what a
 second train does to the ratings.
@@ -1032,8 +1032,13 @@ What the measuring also showed, for the interface and the tutorial:
   what the station is comfortable with, so the rating's "room" part falls as the "frequency"
   part rises. Measured against a twin game the second train is worth about ten points.
 
-Marlvale's industries are the autopilot's stand-ins until the county generator places them. When
-it does, the tables should be measured again (`wb_autopilot --years 20`).
+The tables are measured on Marlvale as the county generator makes it, with its own industries
+(868d32c). Run `wb_autopilot --years 20` again after any change to content, prices or the map.
+
+**Starting money.** A new game's cash is its tier's `start_money`: the county writes the default
+tier's (Cozy, ¤300,000), and `cmd::set_tier` at the start of a game (tick 0, nothing spent) gives
+every company the chosen tier's. Later it changes the rules, not the money. A map that names its
+tier keeps the money its `company` line says.
 
 ### 16.2 "Why?" sentences
 

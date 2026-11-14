@@ -1300,7 +1300,13 @@ Plan build_command(World& w, const Command& c, bool exec) {
             problem(plan, Err::BadArgument, -1, -1, -1);
             break;
         }
-        if (exec) w.tier = static_cast<u8>(c.a[0]);
+        if (exec) {
+            w.tier = static_cast<u8>(c.a[0]);
+            // At the start of a game (nothing spent yet) the companies get the tier's starting cash.
+            const TierRules* t = w.tier_rules();
+            for (Company& co : w.companies)
+                if (w.tick == 0 && co.active && !co.unlimited && co.total.expenses() == 0 && co.total.income == 0 && t != nullptr) co.money = t->start_money;
+        }
         break;
     }
     case CmdType::SetRules: {

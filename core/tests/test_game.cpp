@@ -641,6 +641,22 @@ WB_TEST(a_train_moves_to_another_line) {
     WB_EXPECT(t.line == other && !t.deadlocked);
 }
 
+WB_TEST(a_new_game_starts_with_its_tiers_money) {
+    const ContentPtr content = wbt::game_content();
+    std::string text;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale.wbmap").c_str(), text));
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    WB_EXPECT_EQ(w.companies[0].money, content->tiers[static_cast<std::size_t>(content->default_tier)].start_money); // the county is a Cozy game
+    WB_MUST(w, cmd::set_tier(content->find_tier("medium")));                                                     // chosen on the new-game screen
+    WB_EXPECT_EQ(w.companies[0].money, 120000);
+    WB_EXPECT_EQ(w.industries.live_count(), 4);
+    w.step();
+    WB_MUST(w, cmd::set_tier(content->find_tier("hard"))); // later it changes the rules, not the money
+    WB_EXPECT_EQ(w.companies[0].money, 120000);
+}
+
 // ---- "Why?" -----------------------------------------------------------------------
 
 WB_TEST(why_sentences_say_what_and_how_much) {

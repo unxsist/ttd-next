@@ -71,7 +71,8 @@ enum class CmdType : u8 {
                          // TrainSetLine sends it out again (or cancels the trip).
     SellTrain = 41,      // a0 train, in a depot. Result cost = minus what it fetches.
     PlaceIndustry = 42,  // a0 type (index into Content::industries), a1 x, a2 y: its south-west tile. (Map making.)
-    SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.)
+    SetTier = 43,        // a0 index into Content::tiers: the difficulty the game is played at. (Game setup.) At
+                         // tick 0, before anything is spent, it also gives every company the tier's start money.
     Count = 44
 };
 

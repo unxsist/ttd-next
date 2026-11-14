@@ -3489,7 +3489,10 @@ std::string generate(Gen& g, bool quiet) {
     Company& co = g.w.companies[0];
     co.active = true;
     co.name = g.w.map.name + " Railway";
-    co.money = balance::kStartMoney;
+    // A new game's cash is its tier's (content/tiers.wbdata): the default tier's here, and
+    // SetTier at the start of a game gives the chosen tier's.
+    const TierRules* tier = g.w.tier_rules();
+    co.money = tier != nullptr ? tier->start_money : balance::kStartMoney;
     co.unlimited = false;
     b.build_towns();
     b.boundaries();

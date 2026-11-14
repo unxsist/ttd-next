@@ -4,7 +4,7 @@ name "Marlvale"
 seed 5
 size 256 256
 calendar 2050 131 36000
-company 0 "Marlvale Railway" 150000 limited
+company 0 "Marlvale Railway" 300000 limited
 
 # Corner heights in levels (1 level = 1 m): 257 rows of 257.
 heights

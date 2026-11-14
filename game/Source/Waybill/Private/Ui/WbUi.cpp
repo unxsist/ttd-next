@@ -1,4 +1,5 @@
 #include "Ui/WbUi.h"
+#include "WbAudioEvents.h"   // sound
 #include "WbCommon.h"
 
 #include "Dom/JsonObject.h"
@@ -326,6 +327,8 @@ bool FWbUi::Click(uint32 Id, const FWbRect& R, bool* bOutHover, bool* bOutHeld, 
 		}
 	}
 	if (bHover) { Cursor = EWbCursor::Hand; }
+	if (bHover) { WbAudio::Hover(Id); }              // sound
+	if (bClicked) { WbAudio::Ui(EWbSound::Click); }  // sound
 	if (bOutHover) { *bOutHover = bHover; }
 	if (bOutHeld) { *bOutHeld = bHeld && bOver; }
 	return bClicked;

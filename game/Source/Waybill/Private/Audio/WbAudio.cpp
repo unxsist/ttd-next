@@ -96,6 +96,12 @@ int32 UWbAudioOut::OnGenerateAudio(float* OutAudio, int32 NumSamples)
 	}
 	if (M) { M->Render(OutAudio, NumSamples / 2); }
 	else { FMemory::Memzero(OutAudio, sizeof(float) * NumSamples); }
+	if (bTap)
+	{
+		FScopeLock Guard(&Lock);
+		if (Tap.Num() < wba::kRate * 2 * 10) { Tap.Append(OutAudio, NumSamples); }
+		++Pulls;
+	}
 	return NumSamples;
 }
 
@@ -172,6 +178,14 @@ void AWbAudio::BeginPlay()
 		Out->Mixer = Mixer;
 		Out->bAutoActivate = false;
 		Out->bAllowSpatialization = false;
+		FString TapFile;
+		if (FParse::Value(Cmd, TEXT("wbaudiotap="), TapFile))
+		{
+			// A check of the device's own path: what it pulls is written to a file; -wbaudioquiet plays it at -60 dB.
+			Out->bTap = true;
+			OpenWav(TapFile);
+			if (FParse::Param(Cmd, TEXT("wbaudioquiet"))) { Out->SetVolumeMultiplier(0.001f); }
+		}
 		Out->RegisterComponent();
 		Out->Start();
 		UE_LOG(LogWb, Display, TEXT("LogWb: audio: playing on the device"));
@@ -180,8 +194,6 @@ void AWbAudio::BeginPlay()
 	{
 		UE_LOG(LogWb, Display, TEXT("LogWb: audio: no audio device (-nosound?): nothing is heard"));
 	}
-	FString Extra;
-	if (!bOffline && FParse::Value(Cmd, TEXT("wbaudio="), Extra)) { OpenWav(Extra); }
 	bReady = true;
 }
 
@@ -438,17 +450,23 @@ void AWbAudio::Tick(float DeltaTime)
 			}
 		}
 	}
-	else if (Wav)
+	else if (Wav && Out && Out->bTap)
 	{
-		// (An interactive run with -wbaudio=: what the device plays is not reachable from here; the file is rendered alongside.)
+		TArray<float> Taken;
+		{
+			FScopeLock Guard(&Out->Lock);
+			Taken = MoveTemp(Out->Tap);
+			Out->Tap.Reset();
+		}
+		WriteWav(Taken.GetData(), Taken.Num() / 2);
 	}
 
 	if (Clock - LogClock > 10.0)
 	{
 		LogClock = Clock;
 		const wba::Engine::Stats S = Mixer->TakeStats();
-		UE_LOG(LogWb, Display, TEXT("LogWb: audio: %d voices, %d loops, %d trains; peak %.2f, limiter %.2f; ear %.0f m above the ground; %s"),
-			S.voices, S.loops, S.trains, S.peak, S.minLimiterGain, Height, *BedLog);
+		UE_LOG(LogWb, Display, TEXT("LogWb: audio: %d voices, %d loops, %d trains; peak %.2f, limiter %.2f; ear %.0f m above the ground; %s; %.0f s rendered%s"),
+			S.voices, S.loops, S.trains, S.peak, S.minLimiterGain, Height, *BedLog, S.renderedSeconds, Out ? *FString::Printf(TEXT(", device pulls %d"), Out->Pulls) : TEXT(""));
 	}
 }
 
@@ -618,10 +636,16 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 
 	wba::LoopIn Wind;
 	Wind.clip = "synth:wind";
-	Wind.gain = T.F(TEXT("audio.wind"), 1.0f) * (0.016f + 0.024f * High);
+	Wind.gain = T.F(TEXT("audio.wind"), 1.0f) * (0.012f + 0.018f * High);
 	Wind.width = 1.0f;
 	Wind.attack = 2.0f;
 	Mixer->SetLoop(Key(KWind, 0), Wind);
+	wba::LoopIn Air;
+	Air.clip = "world/wind_loop";
+	Air.gain = T.F(TEXT("audio.wind"), 1.0f) * (0.04f + 0.09f * High);
+	Air.width = 1.0f;
+	Air.attack = 2.0f;
+	Mixer->SetLoop(Key(KWind, 1), Air);
 
 	wba::LoopIn Birds;
 	Birds.clip = "world/country_day_loop";
@@ -632,7 +656,8 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 
 	wba::LoopIn Leaves;
 	Leaves.clip = "world/leaves_loop";
-	Leaves.gain = T.F(TEXT("audio.leaves"), 1.0f) * 0.17f * Tr * (1.0f - 0.7f * High);
+	// The leaves' recording has one gust in its cycle: a slow wander over it keeps the cycle from being heard.
+	Leaves.gain = T.F(TEXT("audio.leaves"), 1.0f) * 0.17f * Tr * (1.0f - 0.7f * High) * (0.75f + 0.25f * FMath::PerlinNoise1D(float(Clock) * 0.043f + 3.1f));
 	Leaves.width = 1.0f;
 	Mixer->SetLoop(Key(KLeaves, 0), Leaves);
 
@@ -640,13 +665,15 @@ void AWbAudio::Beds(const FVector& Ear, const FVector& Look, double Height)
 	Lark.clip = "world/skylark_loop";
 	Lark.gain = T.F(TEXT("audio.lark"), 1.0f) * 0.09f * FMath::Clamp(Op * 1.4f - Vi, 0.0f, 1.0f) * Smooth01(8.0f, 60.0f, H) * (1.0f - 0.6f * Smooth01(150.0f, 400.0f, H));
 	Lark.width = 0.7f;
+	Lark.lowpass = 6500.0f;    // one close bird in the recording: it sings high up and far off
+	Lark.send = 0.5f;
 	Mixer->SetLoop(Key(KLark, 0), Lark);
 
 	wba::LoopIn Murmur;
 	Murmur.clip = "world/village_loop";
 	Murmur.gain = T.F(TEXT("audio.village"), 1.0f) * 0.22f * Vi * (1.0f - 0.72f * Smooth01(20.0f, 260.0f, H));
 	Murmur.width = 0.8f;
-	Murmur.lowpass = 2500.0f + 9000.0f * (1.0f - High);
+	Murmur.lowpass = 1800.0f + 1400.0f * (1.0f - High);   // a crowd far enough off that no word comes through
 	Mixer->SetLoop(Key(KVillage, 0), Murmur);
 
 	// Running water from its nearest point, the weirs from where they are.
@@ -849,7 +876,7 @@ void AWbAudio::Life(const FVector& Ear, const FVector& Look, double Height, doub
 		Murmur.ref = 8.0f;
 		Murmur.width = 0.9f;
 		Murmur.maxDist = 220.0f;
-		Murmur.lowpass = 5000.0f;
+		Murmur.lowpass = 2400.0f;
 		Murmur.attack = 2.0f;
 		Murmur.release = 2.0f;
 		Mixer->SetLoop(Key(KCows, 1), Murmur);
@@ -861,7 +888,19 @@ void AWbAudio::Life(const FVector& Ear, const FVector& Look, double Height, doub
 		else
 		{
 			--AnvilLeft;
-			Shot("world/anvil_", SmithAt + FVector(0, 0, 0.0), T.F(TEXT("audio.anvil"), 1.0f) * 0.55f * FMath::Max(Near, 0.25f), 5.0f, 0.0f);
+			// Full blows and light taps between them, never twice the same.
+			const bool bTap = Rand() < 0.35f;
+			wba::ShotIn Blow;
+			Blow.group = "world/anvil_";
+			Blow.bus = wba::Bus::Ambience;
+			Blow.pos = V(SmithAt + FVector(0, 0, 1.0));
+			Blow.gain = T.F(TEXT("audio.anvil"), 1.0f) * 0.55f * FMath::Max(Near, 0.25f) * (bTap ? 0.3f : 1.0f);
+			Blow.pitch = bTap ? 1.06f : 1.0f;
+			Blow.pitchJitter = 0.05f;
+			Blow.gainJitter = 0.3f;
+			Blow.ref = 5.0f;
+			Blow.send = 0.3f;
+			Mixer->Shot(Blow);
 			AnvilClock = Clock + 0.42 + Rand() * 0.25;
 		}
 	}

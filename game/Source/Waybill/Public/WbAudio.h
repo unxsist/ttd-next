@@ -15,8 +15,8 @@
 // The recordings are game/Content/Sound/Source/**.ogg (committed, CC0 or public domain:
 // the working notes); staging decodes them to Content/Data/sound/**.wav (Tools/Pc/stage-sound.ps1).
 //
-// Command line: -nogamesound (silence, no device), -wbaudio=<file> (a capture also writes the mix to a WAV
-// in an interactive run). Tuning: audio.* keys (docs/audio.md), live with wb.Set.
+// Command line: -nogamesound (silence, no device), -wbaudiotap=<file> (what the device pulls is also written to a WAV;
+// -wbaudioquiet plays it at -60 dB: a check of the live path). Tuning: audio.* keys (docs/audio.md), live with wb.Set.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -38,6 +38,10 @@ class WAYBILL_API UWbAudioOut : public USynthComponent
 public:
 	TSharedPtr<wba::Engine, ESPMode::ThreadSafe> Mixer;   // read on the device's thread under Lock
 	FCriticalSection Lock;
+	/** -wbaudiotap=<file>: what the device pulls is also kept here (under Lock) for the game thread to write. */
+	bool bTap = false;
+	TArray<float> Tap;
+	int32 Pulls = 0;
 
 protected:
 	virtual bool Init(int32& SampleRate) override;

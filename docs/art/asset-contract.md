@@ -683,7 +683,8 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   `door_b`, `light_firing` (a firing door glowing on `emit_hearth`), `loading_a/b` (the colliery's chute mouths over
   the wagons), `hoist` (the mill's sack on its rope), `pump`, `hens` (where the engine's hens should scratch about).
 - **Slots new with the industries:** `m_coal`, `m_coal_spoil` (not weathered), `m_paving_cinder`, `m_paving_mud`,
-  `m_paving_setts` (paving class), `m_iron_corrugated` (iron class: rusts), `m_hay_rick`, `m_hay_thatch`, `m_hay_straw`
+  `m_paving_setts` (paving class), `m_corrugated` (corrugated iron: its photograph carries the rust, so it weathers as plain
+  grime; an `m_iron_*` name would rust it twice), `m_hay_rick`, `m_hay_thatch`, `m_hay_straw`
   (not weathered), `m_flour` (flour dust lying on things: matte), `nosnow_steel_track` (a rail's polished head), and
   the two water slots above. Plants on the yards are the flora area's `grass_tuft_*` / `flowers_patch_*` joined into
   the mesh on their own `foliage_` slots, as on the 2050 buildings.

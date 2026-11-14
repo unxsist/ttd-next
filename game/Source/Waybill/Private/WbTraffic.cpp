@@ -356,7 +356,7 @@ void FWbTraffic::BuildCourts(const wb::Map& Map)
 	};
 	const auto IsRoad = [&Map](int32 X, int32 Y) { return Map.has_tile(X, Y) && wb::road_class(Map.tile(X, Y).road) != 0; };
 	int32 Tiles = 0;
-	for (int32 Y = 0; Y < Map.height() && CourtCars.Num() < 3000; ++Y)
+	for (int32 Y = 0; Y < Map.height() && CourtCars.Num() < 8000; ++Y)   // a bound well above a 4 km county's 2050 courts (about 3,000 cars)
 	{
 		for (int32 X = 0; X < Map.width(); ++X)
 		{

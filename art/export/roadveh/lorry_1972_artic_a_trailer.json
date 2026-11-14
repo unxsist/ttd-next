@@ -111,7 +111,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 1021524,
+ "bytes": 1021504,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Trailer of lorry_1972_artic_a: its kingpin (hitch) sits on the tractor's fifth wheel (the tractor's hitch). No steering axles.",
  "wmask": {
@@ -123,7 +123,7 @@
   "coverage": 0.486,
   "area_m2": 202.7,
   "borrowed_faces": 560,
-  "seconds": 4.5,
+  "seconds": 4.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -230,8 +230,8 @@
     0.1195,
     0.1144
    ],
-   "roughness": 0.48,
-   "metallic": 0.6
+   "roughness": 0.55,
+   "metallic": 0.0
   },
   "emit_tail": {
    "base_color_linear": [

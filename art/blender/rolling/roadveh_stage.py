@@ -33,8 +33,8 @@ import roadveh as R  # noqa: E402
 CAT = "roadveh"
 # what I would have the shared recipe do with a road vehicle's slots (it has no rules for them yet: m_car_paint falls to
 # "matte", which streaks and greens it like a wall): painted vehicle metal, cleaned now and then, like the engines' paint
-CLASSES = {"m_car_paint": "loco_paint", "m_bus_paint": "loco_paint", "m_lorry_paint": "loco_paint", "m_bus_relief": "loco_paint", "m_wheel_paint": "steel_run",
-           "m_chrome": "steel_run", "m_car_trim": "underframe", "m_canvas": "coach_roof"}
+CLASSES = {"m_car_paint": "road_paint", "m_bus_paint": "road_paint", "m_lorry_paint": "road_paint", "m_bus_relief": "road_paint", "m_wheel_paint": "road_wheel",
+           "m_chrome": "steel_run", "m_car_trim": "underframe"}
 GZ = 0.0
 _cache = {}
 
@@ -47,7 +47,7 @@ def _lin(h):
 
 # era palettes for the tint (what the engine draws from per vehicle): muted, as paint looks after years in the sun
 PALETTE = {
-    "1965": ["#e9e6dc", "#d9cba4", "#c79a2c", "#c8642a", "#6b4a33", "#9cb7c9", "#b03a2e", "#e6e3d8", "#7f9a6a", "#4d6b8f", "#c8c3b4", "#a8482a"],
+    "1965": ["#e9e6dc", "#d9cba4", "#c79a2c", "#c8642a", "#6b4a33", "#5f8fb0", "#a8302a", "#2f6b4f", "#7f9a6a", "#2f4f7f", "#7a1f2a", "#a8482a"],
     "bus_1965": ["#a8362c", "#2f5f8a", "#c79a2c"],
     "1995": ["#c9ccce", "#e8e8e6", "#26292c", "#5b5f63", "#2c4a7a", "#9a2b2b", "#bfc3c0", "#3d5a4a", "#e9e7e2", "#7a7f84"],
     "2045": ["#ecebe6", "#c9cbc6", "#a9b8a4", "#dcd6c8"],
@@ -220,7 +220,7 @@ HOUSES = {"1965": (["house_terrace_a", "shop_a", "house_terrace_b", "inn_a", "sh
           "1905": (["house_1890_terrace_a", "shop_1890_a", "house_1890_terrace_b", "inn_a", "shop_1890_corner_a"],
                    ["house_1890_terrace_b", "house_cottage_a", "house_1890_terrace_a"])}
 FRONT_X = 7.6       # the house fronts: a strip of front garden behind the pavement (the street trees stand in it)
-NEAR_MAX_H = 10.0
+NEAR_MAX_H = 11.5
 
 
 def street(y0, y1, era="1965", seed=3):
@@ -245,6 +245,15 @@ def street(y0, y1, era="1965", seed=3):
         slab(ka, kb, y0, y1, -0.05, 0.13, kerb, "_st_kerb")
         xa, xb = sorted((sx * 3.80, sx * 6.2))
         slab(xa, xb, y0, y1, -0.05, 0.12, pave, "_st_pavement")
+    if era in ("1905", "1995"):                            # street tramway: grooved rails flush in the road, standard gauge
+        steel = _mat("_st_rail", (0.30, 0.29, 0.28), 0.35)
+        groove = _mat("_st_groove", (0.012, 0.011, 0.010), 0.9)
+        for sx in (-1, 1):
+            xr = sx * 0.7535
+            slab(xr - 0.032, xr + 0.032, y0, y1, -0.05, 0.003, steel, "_st_rail")
+            xg = xr - sx * 0.052
+            slab(xg - 0.02, xg + 0.02, y0, y1, -0.05, 0.001, groove, "_st_groove")
+        lines = False                                      # no centre line down a tramway
     y = y0 + 1.0 if lines else y1
     while y < y1 - 3.0:                                    # a dashed centre line
         slab(-0.05, 0.05, y, y + 3.0, 0.0, 0.003, paint, "_st_dash")
@@ -292,6 +301,7 @@ def street(y0, y1, era="1965", seed=3):
                     for ob, mw in zip(src, mws):
                         c = ob.copy()
                         c.parent = None
+                        c.hide_render = c.hide_viewport = False
                         c.matrix_world = m @ mw
                         bpy.context.scene.collection.objects.link(c)
                         obs.append(c)
@@ -303,8 +313,9 @@ def street(y0, y1, era="1965", seed=3):
             if sx < 0 and hi[2] > NEAR_MAX_H:
                 print("roadveh_stage: too tall for the camera side", aid, round(hi[2], 1))
             if hi[1] - lo[1] > 40.0 or (sx < 0 and hi[2] > NEAR_MAX_H):
-                for ob in roots:      # parked out of sight (an original keeps its data for the copies)
-                    ob.matrix_world = Matrix.Translation((sx * 400.0, 0.0, -50.0)) @ ob.matrix_world
+                for ob in obs:        # parked out of the render (an original keeps its data for the copies)
+                    ob.hide_render = True
+                    ob.hide_viewport = True
                 continue
             front = lo[0] if sx > 0 else hi[0]
             d = Vector((sx * FRONT_X - front, yy - lo[1], 0.0))
@@ -324,7 +335,7 @@ def cast_1965():
     """Who is in the street: [(id, x, y, yaw, tint)] (left-hand traffic: heading -Y keeps to +X)."""
     P = PALETTE["1965"]
     return [("bus_1970_dd_a", 1.85, -8.0, 0.0, PALETTE["bus_1965"][0]),
-            ("car_1972_a", -1.75, -16.0, 180.0, P[0]),
+            ("car_1972_a", -1.75, -16.0, 180.0, P[10]),
             ("lorry_1972_artic_a", -1.85, 14.0, 180.0, PALETTE["lorry_1965"][0]),
             ("van_1968_a", 2.95, 7.0, 0.0, P[1]),
             ("car_1965_a", 2.95, 13.6, 0.0, P[3]),
@@ -332,22 +343,22 @@ def cast_1965():
             ("car_1965_a", -1.75, -27.0, 180.0, P[2]),
             ("car_1972_a", -2.95, 30.0, 180.0, P[6]),
             ("car_1972_b", -2.95, 38.0, 180.0, P[4]),
-            ("car_1972_a", 1.80, 2.5, 0.0, P[9]),
+            ("car_1972_a", 1.80, 1.0, 0.0, P[7]),
             ("bus_1958_dd_a", -1.85, -40.0, 180.0, PALETTE["bus_1965"][1])]
 
 
 def cast_1995():
     P, Q = PALETTE["1995"], PALETTE["2045"]
     return [("bus_2000_a", 1.85, -10.0, 0.0, "#2f6f5a"),
-            ("car_1995_a", -1.75, -18.0, 180.0, P[4]),
+            ("car_1995_a", -1.75, -10.0, 180.0, P[4]),
             ("lorry_2000_artic_a", -1.85, 16.0, 180.0, "#e8e8e4"),
             ("van_2000_a", 2.95, 6.0, 0.0, P[1]),
             ("car_2012_a", 2.95, 13.0, 0.0, P[2]),
             ("pod_2045_a", 1.80, 22.0, 0.0, Q[0]),
             ("car_1995_a", -2.95, 30.0, 180.0, P[5]),
-            ("car_2012_a", -1.75, -30.0, 180.0, P[0]),
+            ("car_2012_a", -1.75, 24.0, 180.0, P[0]),
             ("pod_2045_a", -1.75, 38.0, 180.0, Q[2]),
-            ("car_1995_a", 1.80, 2.0, 0.0, P[3]),
+            ("car_1995_a", 1.80, -1.0, 0.0, P[3]),
             ("tram_2000_a", 0.0, -40.0, 0.0, "#e4e2da")]
 
 
@@ -360,7 +371,7 @@ def cast_1935():
             ("car_1932_a", 2.95, 13.0, 0.0, P[2]),
             ("car_1936_a", 1.80, 22.0, 0.0, P[3]),
             ("car_1932_a", -2.95, 30.0, 180.0, P[1]),
-            ("car_1936_a", 1.80, 2.0, 0.0, P[7])]
+            ("car_1936_a", 1.80, 0.5, 0.0, P[7])]
 
 
 def cast_1905():
@@ -388,6 +399,8 @@ def main():
         if vid not in present:
             print("roadveh_stage: missing", vid)
             continue
+        if abs(x) > 2.5:            # parked at the kerb (3.65 m out): 15 cm off it, by the vehicle's own width
+            x = math.copysign(3.65 - 0.15 - 0.5 * float(sidecar(vid).get("width") or 1.8), x)
         objs = couple(vid, x, y, yaw, tint, 11 + k) if vid.startswith(("lorry_", "tram_")) else place(vid, x, y, yaw, tint, 11 + k)[0]
         focus.append((vid, objs, x, y))
     street(-48.0, 48.0, era)
@@ -395,6 +408,20 @@ def main():
     res = tuple(int(v) for v in args.get("res", "1920x1080").split("x"))
     sun = dict(sun_az=292.0, sun_el=33.0)
     shots = args.get("shots", "tiny,far,near,close").split(",")
+    # memory: Cycles loads every texture whole; the street's houses are small in these frames (the build PC is shared)
+    sc = bpy.context.scene
+    sc.cycles.texture_limit_render = "2048" if shots == ["close"] else "1024"
+    if hasattr(sc.cycles, "feature_set"):           # no adaptive subdivision (Blender 5 has no such switch)
+        sc.cycles.feature_set = "SUPPORTED"
+    sc.render.use_simplify = True
+    sc.render.simplify_subdivision_render = 1
+    for m in bpy.data.materials:                    # bump only: true displacement dices whole houses at render time
+        for owner in (m, getattr(m, "cycles", None)):
+            if owner is not None and hasattr(owner, "displacement_method"):
+                try:
+                    owner.displacement_method = "BUMP"
+                except Exception:  # noqa: BLE001
+                    pass
 
     def shoot(name, shot, az, target, focus_objs):
         wb.gamecam(focus_objs, wb.out("roadveh", f"street_{era}_{name}.jpg"), shot=shot, az=az, target=target, ground=False, figure=False, samples=samples, res=res,
@@ -408,8 +435,14 @@ def main():
     if "near" in shots:
         shoot("near", "near", 228.0, (0.5, 4.0, 1.0), allobjs)
     if "close" in shots:            # each vehicle alone at the far end of the street, so nothing stands in the way
-        for _, objs, _, _ in focus:
+        def drop(objs):            # delete, not hide: every close-up loads another weathered vehicle (memory)
             for o in objs:
+                if o.name in bpy.data.objects:
+                    bpy.data.objects.remove(o, do_unlink=True)
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+        drop([o for f in focus for o in f[1]])
+        for o in bpy.data.objects:  # the side camera of a long vehicle stands 15-20 m out on the camera side: clear that side
+            if o.type == "MESH" and not o.hide_render and o.matrix_world.translation.x < -6.5:
                 o.hide_render = True
         seen = []
         only = [v for v in args.get("only", "").split(",") if v]
@@ -423,8 +456,7 @@ def main():
             for nm, az, dist, el in (("close", 214.0, 6.5 + 1.0 * L, 16.0), ("side", 262.0, 5.5 + 0.9 * L, 9.0)):
                 wb.gamecam(objs, wb.out("roadveh", f"{vid}_{nm}.jpg"), shot=(dist, 50.0, 5.6, el), az=az, target=(1.8, yy + (2.5 if vid.startswith("lorry_") else 0.0), 0.8 if "bus" not in vid else 1.9),
                            ground=False, figure=False, samples=samples, res=res, look=stage.LOOK, ground_z=0.0, **sun)
-            for o in objs:
-                o.hide_render = True
+            drop(objs)
     print("ROADVEH_STAGE done")
 
 

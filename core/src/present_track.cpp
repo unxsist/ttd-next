@@ -664,11 +664,13 @@ void build_track_geometry(const Map& map, const Terrain* terrain, const Geometry
         }
         py.foot_x = py.top.x;
         py.foot_y = py.top.y;
-        if (t.road != 0) { // at the verge of a straight road, beside the traffic
-            py.on_road = true;
+        if (t.road != 0 || t.track != 0) { // at the verge of a straight road, or the lineside of straight track, beside the traffic
+            py.on_road = t.road != 0;
+            py.on_track = t.road == 0;
             const double cx = (py.x + 0.5) * kTileM;
             const double cy = (py.y + 0.5) * kTileM;
-            if (road_edges(t.road) == 5) py.foot_x = cx + (py.top.x < cx - 0.01 ? -kGuideVergeM : kGuideVergeM); // a north-south road
+            const bool ns = t.road != 0 ? (road_edges(t.road) & 5) != 0 : (t.track & (1u << kPieceNS)) != 0;
+            if (ns) py.foot_x = cx + (py.top.x < cx - 0.01 ? -kGuideVergeM : kGuideVergeM); // a north-south road
             else py.foot_y = cy + (py.top.y < cy - 0.01 ? -kGuideVergeM : kGuideVergeM);
         }
         out.pylons.push_back(py);

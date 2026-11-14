@@ -196,8 +196,18 @@ def interior(g, w, h, depth, rng, tone=None, ceiling=True, lit=False):
     if not lit:
         return
     yy = y1 - 0.02
-    k = rng.uniform(0.08, 0.13)
+    k = rng.uniform(0.035, 0.055)                  # a lit room by day (x 14 in M_Emit): warm, never a white lamp
     g.add([(-a + 0.03, yy, 0.02), (a - 0.03, yy, 0.02), (a - 0.03, yy, h * 0.96), (-a + 0.03, yy, h * 0.96)], [(0, 1, 2, 3)], "emit_shop", (k, k * 0.96, k * 0.9))
+    # shelving across the back wall: dark boards, each with a row of goods standing on it against the light
+    for zs in np.linspace(h * 0.3, h * 0.82, 3):
+        g.box((-a + 0.05, yy - 0.3, zs - 0.03), (a - 0.05, yy - 0.01, zs), "m_matte", jit(srgb("#3A2E24"), rng, 0.08), skip=("y1",))
+        x = -a + 0.08
+        while x < a - 0.12:
+            ww, hh = rng.uniform(0.05, 0.16), rng.uniform(0.08, min(0.3, h * 0.2))
+            gk = rng.uniform(0.02, 0.04)
+            gc = jit(rng.choice([srgb("#C8BCA4"), srgb("#A88E6A"), srgb("#8A3A2E"), srgb("#3E5266"), srgb("#B89A50"), srgb("#6E5A44"), srgb("#5A6A4A")]), rng, 0.08)
+            g.box((x, yy - 0.26, zs), (min(x + ww, a - 0.06), yy - 0.06, zs + hh), "emit_shop", tuple(cc * gk for cc in gc), skip=("z0", "y1"))
+            x += ww + rng.uniform(0.01, 0.06)
     # the display bed and its goods: bright, self-lit colours, set out from the front of the window to the back
     g.box((-a + 0.03, y0 - 0.1, 0.0), (a - 0.03, yy - 0.01, 0.05), "m_matte", jit(rng.choice([srgb("#D8D0C0"), srgb("#B89A70"), srgb("#E4E0D8")]), rng, 0.05))
     # tins, jars, bolts of cloth, boxes, loaves: worn period colours, mostly paper and card, a few labels of colour

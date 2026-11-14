@@ -89,11 +89,19 @@ tiles and face one of four ways, so a place cannot turn off the grid; what makes
 not planned is everything else:
 
 - **The market town**: the roads that come in are its main streets and meet at an L of a
-  market place with one corner built on. Streets set out from it and dog-leg; side streets and
-  closes leave them at odd places and are of odd lengths; some join up, some stop; one in four
-  is a back lane of dirt.
+  market place with one corner built on. It is laid out as a Victorian town of terraces:
+  - long straight streets five tiles apart, running across the main streets and meeting them
+    in T-junctions;
+  - two rows of houses back to back between each pair, fronts on the street and back gardens
+    meeting in the middle (one street to every two rows);
+  - a cross street every sixteen tiles joins the streets' far ends;
+  - no street runs right beside another, and a street stops where it meets one.
+
+  Roads are about 18 % of the land within 12 tiles of the centre, where they were 36 %. Only
+  when the terraces give too few plots do side streets and back lanes come in as before
+  (docs/core/api.md 17.5).
 - **A street village** (the first village): the houses are strung along the road through it,
-  with a widening by the inn, a few closes and a back lane.
+  with a widening by the inn and terrace streets off it as the market town has (13 to 20 % road).
 - **A green village** (the second): a green of grass, four tiles by three less a corner, the
   road round it and the houses facing it.
 - In all three: the church in its yard on a street, the inn on the market place or the green, a
@@ -235,7 +243,8 @@ of river that keeps one heading: 56 m at most over the thirty.
 - **Lanes read as kinked in the engine** until corner tiles are drawn as chords (above). In the
   map they are as smooth as tiles allow, which on a 45 degree slant is one step a tile.
 - **A place is still on the grid.** Houses stand on whole tiles and face four ways, so every
-  street runs north-south or east-west between its dog-legs. It is irregular, not organic.
+  street runs north-south or east-west. Its terraces are regular, as a Victorian town's are;
+  only the main roads that come in, the market place and the edges are not.
 - **The river never turns back on itself**: its heading stays within 80 degrees of east, so
   there are meanders but no loops and no ox-bows.
 - The dark conifer blocks high on the ridge still have smooth outlines; only the wood's outer

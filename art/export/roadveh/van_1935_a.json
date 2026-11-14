@@ -5,12 +5,12 @@
  "length": 4.56,
  "bounds": {
   "min": [
-   -0.9015,
+   -0.875,
    -2.28,
    0.338
   ],
   "max": [
-   0.9015,
+   0.875,
    2.28,
    2.08
   ]
@@ -20,7 +20,7 @@
    "mesh": "wheel_car_1930_a",
    "kind": "wheel",
    "at": [
-    0.7565,
+    0.73,
     -1.55,
     0.34
    ],
@@ -32,7 +32,7 @@
    "mesh": "wheel_car_1930_a",
    "kind": "wheel",
    "at": [
-    -0.7565,
+    -0.73,
     -1.55,
     0.34
    ],
@@ -44,7 +44,7 @@
    "mesh": "wheel_car_1930_a",
    "kind": "wheel",
    "at": [
-    0.7565,
+    0.73,
     1.25,
     0.34
    ],
@@ -55,7 +55,7 @@
    "mesh": "wheel_car_1930_a",
    "kind": "wheel",
    "at": [
-    -0.7565,
+    -0.73,
     1.25,
     0.34
    ],
@@ -75,42 +75,42 @@
    1.13
   ],
   "light_tail_l": [
-   -0.7765,
+   -0.75,
    2.18,
    0.86
   ],
   "light_tail_r": [
-   0.7765,
+   0.75,
    2.18,
    0.86
   ],
   "light_brake_l": [
-   -0.6627,
+   -0.5727,
    2.18,
    0.74
   ],
   "light_brake_r": [
-   0.6627,
+   0.5727,
    2.18,
    0.74
   ],
   "indicator_fl": [
-   -0.6227,
+   -0.5327,
    -2.18,
    0.87
   ],
   "indicator_fr": [
-   0.6227,
+   0.5327,
    -2.18,
    0.87
   ],
   "indicator_rl": [
-   -0.6627,
+   -0.5727,
    2.18,
    0.71
   ],
   "indicator_rr": [
-   0.6627,
+   0.5727,
    2.18,
    0.71
   ],
@@ -125,22 +125,22 @@
    1.76
   ],
   "door_l_1": [
-   -0.828,
+   -0.738,
    -0.315,
    0.43
   ],
   "door_r_1": [
-   0.828,
+   0.738,
    -0.315,
    0.43
   ],
   "door_l_2": [
-   -0.828,
+   -0.738,
    1.1,
    0.43
   ],
   "door_r_2": [
-   0.828,
+   0.738,
    1.1,
    0.43
   ]
@@ -158,7 +158,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 882740,
+ "bytes": 882392,
  "problems": [],
  "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
  "wmask": {
@@ -166,11 +166,11 @@
   "size": 512,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 60.6,
-  "coverage": 0.553,
-  "area_m2": 39.51,
+  "px_per_m": 61.5,
+  "coverage": 0.541,
+  "area_m2": 37.48,
   "borrowed_faces": 1306,
-  "seconds": 2.8,
+  "seconds": 2.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -183,17 +183,17 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.215,
-   0.079,
-   0.172,
-   0.567
+   0.221,
+   0.08,
+   0.178,
+   0.573
   ]
  },
- "width": 1.803,
+ "width": 1.75,
  "height": 2.08,
  "wheelbase": 2.8,
  "front_axle_y": -1.55,
- "track": 1.513,
+ "track": 1.46,
  "era": 1933,
  "max_speed_kmh": 80,
  "paint_slot": "m_car_paint",

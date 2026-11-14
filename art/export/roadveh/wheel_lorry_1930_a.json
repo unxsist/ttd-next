@@ -25,7 +25,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 58112,
+ "bytes": 58092,
  "problems": [],
  "notes": "wheel of lorry_1932_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",

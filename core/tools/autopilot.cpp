@@ -87,10 +87,11 @@ bool piece_from(const Map& m, i32 hx, i32 hy, int h, PieceRef& out, i32& nx, i32
     return false;
 }
 
-// How tall the buildings on each tile are (metres, 0 none): a guideway 9 m up clears kGuideLowM; it
-// climbs over taller ones away from its stations, up to kGuideHighM.
-constexpr i32 kGuideLowM = balance::kGuideHeightM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 1;
-constexpr i32 kGuideHighM = balance::kGuidePylonMaxM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - 2;
+// How tall the buildings on each tile are (metres, 0 none): a guideway 9 m up clears kGuideLowM (3 m
+// under its beam); it climbs over taller ones away from its stations, up to kGuideHighM (houses,
+// terraces and low blocks; never towers).
+constexpr i32 kGuideLowM = balance::kGuideHeightM - (balance::kGuideBeamMm + kLevelMm - 1) / kLevelMm - balance::kGuideOverBuildingM;
+constexpr i32 kGuideHighM = balance::kGuideOverBuildingMaxM;
 std::vector<u8> tall_for_guideway(const Map& m, const Content& content) {
     std::vector<u8> out(m.tile_count(), 0);
     for (u32 i = 0; i < m.objects.slot_count(); ++i) {
@@ -116,7 +117,8 @@ std::vector<u8> tall_for_guideway(const Map& m, const Content& content) {
 struct Router {
     const Map& m;
     std::vector<u8> tile_kind; // 0 free, 1 never, 2 water (straight on only), 3 a road (a level crossing only), 4 a guideway over a road or
-                               // track, 5 a guideway over a low building (no pylon there), 6 over a taller one (away from its ends)
+                               // track, 5 a guideway over a low building (no pylon there), 6 over a taller one (away from its ends),
+                               // 7 a taller one still (farther from its ends), 8 a guideway along its own railway (pylons at the lineside)
     std::vector<u8> near_water;
     // The search runs inside a box round the two ends: states (node, heading, straight run).
     static constexpr int kRun = 4; // pieces straight on before the next 45 degree turn: curves of 50 km/h
@@ -137,8 +139,9 @@ struct Router {
 
     // A big curve as a move (wide): from its first node A, the node moves of its staircase, for a
     // heading in, a turn, a radius and the parity of A (the staircase is the same wherever A lies).
-    static constexpr int kRadiusCount = 3;
-    static constexpr i32 kRadii[kRadiusCount] = {800000, 550000, 400000};
+    static constexpr int kRadiusCount = 5;
+    static constexpr i32 kRadii[kRadiusCount] = {800000, 550000, 400000, 300000, 200000}; // under 400 m only near a station
+    static constexpr int kNearRadii = 3; // kRadii[kNearRadii..]: within kGuideNearStationTiles of an end
     struct Macro {
         bool ok = false;
         std::vector<std::pair<i8, i8>> moves; // half-tile moves, A to B
@@ -201,7 +204,9 @@ struct Router {
             else if (maglev) // up on pylons: over roads, track and water, but not over buildings (a 9 m beam clears hardly any);
                              // along a straight road too, its pylons on the verge
                 tile_kind[ti] = t.station != 0 || t.depot != 0 || t.guide != 0 ? 1
-                                : ((t.flags & kTileBlocked) != 0 ? 5 : (t.track != 0 || (t.road != 0 && !road_takes_pylon(t.road)) ? 4 : 0));
+                                : (t.flags & kTileBlocked) != 0                 ? 5
+                                : t.track != 0 && track_takes_pylon(t) && t.owner == 0 ? 8 // its own line: the old corridor into town
+                                : (t.track != 0 || (t.road != 0 && !road_takes_pylon(t.road)) ? 4 : 0);
             else if ((t.flags & kTileBlocked) != 0 || t.station != 0 || t.depot != 0 || t.bridge != kAxisNone || t.tunnel != kAxisNone) tile_kind[ti] = 1;
             else if (t.track != 0) tile_kind[ti] = 1; // round other lines, not across them (a train holds a single line all the way)
             else if (t.ground == static_cast<u8>(Ground::Water)) tile_kind[ti] = 2;
@@ -216,7 +221,8 @@ struct Router {
             const std::vector<u8> tall = tall_for_guideway(m, *content);
             for (u32 ti = 0; ti < n; ++ti) {
                 if (tall[ti] > kGuideHighM) tile_kind[ti] = 1;
-                else if (tall[ti] > kGuideLowM && tile_kind[ti] == 5) tile_kind[ti] = 6; // only where the guideway has climbed
+                else if (tall[ti] > kGuideLowM + 4 && tile_kind[ti] == 5) tile_kind[ti] = 7; // only where the guideway has climbed far
+                else if (tall[ti] > kGuideLowM && tile_kind[ti] == 5) tile_kind[ti] = 6;     // ... or a little
             }
         }
         for (const u32 ti : forbidden) tile_kind[ti] = 1;
@@ -248,7 +254,7 @@ struct Router {
     // heading within 45 degrees of hb.
     bool route(i32 ax, i32 ay, int ha, i32 bx, i32 by, int hb, std::vector<PieceRef>& out) {
         out.clear();
-        const i32 margin = wide ? 2 * 80 : 2 * 48; // (room for big curves)
+        const i32 margin = wide ? 2 * 120 : 2 * 48; // (room for big curves)
         bx0 = max_of(0, min_of(ax, bx) - margin);
         by0 = max_of(0, min_of(ay, by) - margin);
         bw = min_of(2 * m.width() + 1, max_of(ax, bx) + margin + 1) - bx0;
@@ -279,9 +285,16 @@ struct Router {
             hy = static_cast<i32>(s / static_cast<u32>(bw)) + by0;
         };
         const auto inside = [&](i32 hx, i32 hy) { return hx >= bx0 && hy >= by0 && hx < bx0 + bw && hy < by0 + bh; };
-        const auto near_ends = [&](i32 hx, i32 hy) { // within 8 tiles of a station end, where a guideway is still low
-            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= 16 || max_of(abs_of(hx - bx), abs_of(hy - by)) <= 16;
+        const auto near_ends = [&](i32 hx, i32 hy, u8 kind) { // near a station end, where a guideway is still low:
+            const i32 r = kind == 7 ? 16 : 8;                    // a metre a tile up from 9 m
+            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= r || max_of(abs_of(hx - bx), abs_of(hy - by)) <= r;
         };
+        const auto near_station = [&](i32 hx, i32 hy) { // a curve's corner within 1 km of either end's station (a little short: the throat)
+            const i32 r = 2 * (balance::kGuideNearStationTiles - 4);
+            return max_of(abs_of(hx - ax), abs_of(hy - ay)) <= r || max_of(abs_of(hx - bx), abs_of(hy - by)) <= r;
+        };
+        // A piece's length, cheaper along its own railway: the guideway follows the old corridor into town.
+        const auto corridor_len = [&](PieceRef r, u8 kind) { return kind == 8 ? ref_base_len(r) * 6 / 10 : ref_base_len(r); };
         const auto push = [&](u32 s, i32 c, u32 from, i32 hx, i32 hy, u8 how = 0) {
             if (stamp[s] == gen && cost[s] <= c) return;
             stamp[s] = gen;
@@ -321,6 +334,7 @@ struct Router {
                         if (!mc.ok) continue;
                         i32 cx = hx;
                         i32 cy = hy;
+                        if (ri >= kNearRadii && !near_station(hx + mc.ka * kHeadingHx[h], hy + mc.ka * kHeadingHy[h])) continue; // tight: near a station only
                         i32 c = cost[s] + 12000 + ri * 5000; // the wider, the better
                         int over = run; // tiles in a row where no pylon can stand (wide: the state's run)
                         bool fine = true;
@@ -335,14 +349,14 @@ struct Router {
                                 break;
                             }
                             u8 kind = tile_kind[ref_tile(r)];
-                            if (kind == 6 && near_ends(nx, ny)) kind = 1;
-                            over = kind >= 4 ? over + 1 : 0;
+                            if ((kind == 6 || kind == 7) && near_ends(nx, ny, kind)) kind = 1;
+                            over = kind >= 4 && kind <= 7 ? over + 1 : 0; // (8: a pylon at the lineside)
                             if (kind == 1 || over > 2) {
                                 ++dbg[kind == 1 ? 4 : 5];
                                 fine = false;
                                 break;
                             }
-                            c += ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(cx, cy)) + (kind == 4 ? 6000 : (kind >= 5 ? 9000 : 0));
+                            c += corridor_len(r, kind) + 1500 * abs_of(ground2(nx, ny) - ground2(cx, cy)) + (kind == 4 ? 6000 : (kind >= 5 && kind <= 7 ? 9000 : 0));
                             if (nx == bx && ny == by) { // arriving inside a curve: no
                                 fine = false;
                                 break;
@@ -367,11 +381,11 @@ struct Router {
                 if (!piece_from(m, hx, hy, h2, r, nx, ny) || !inside(nx, ny)) continue;
                 const u32 ti = ref_tile(r);
                 u8 kind = tile_kind[ti];
-                if (kind == 6 && near_ends(nx, ny)) kind = 1;
+                if ((kind == 6 || kind == 7) && near_ends(nx, ny, kind)) kind = 1;
                 const bool straight = piece_is_straight(ref_piece(r));
                 if (kind == 1) continue;
                 if (kind == 2 && (!straight || turn != 0)) continue;   // a bridge: straight on
-                if (wide && kind >= 4 && run >= 2) continue; // a guideway: at most three tiles in a row where no pylon stands
+                if (wide && kind >= 4 && kind <= 7 && run >= 2) continue; // a guideway: at most three tiles in a row where no pylon stands
                 if (kind == 4 && !wide) { // (unused: a guideway crosses at any angle, its spans counted)
                     const Tile& t4 = m.tile_at(ti);
                     const u8 e = t4.road != 0 ? road_edges(t4.road) : 0;
@@ -385,17 +399,17 @@ struct Router {
                     if (!across) continue;
                 }
                 if (turn != 0 && near_water[ti] != 0) continue;         // room for the bridge's abutments
-                const int run2 = wide ? (kind >= 4 ? run + 1 : 0) : (turn != 0 ? 0 : min_of(run + 1, kRun));
+                const int run2 = wide ? (kind >= 4 && kind <= 7 ? run + 1 : 0) : (turn != 0 ? 0 : min_of(run + 1, kRun));
                 if (nx == bx && ny == by) {                             // arriving: it must join the throat
                     const int d = (h2 - hb + 8) % 8;
                     if (d != 0 && (wide || (d != 1 && d != 7))) continue; // a guideway straight on
                 }
-                i32 c = cost[s] + ref_base_len(r) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
+                i32 c = cost[s] + corridor_len(r, kind) + 1500 * abs_of(ground2(nx, ny) - ground2(hx, hy));
                 if (turn != 0) c += 12000;
                 if (kind == 2) c += 6000;
                 if (kind == 3) c += 4000; // few crossings
                 if (kind == 4) c += 6000; // a guideway over a road or track: no pylon there, so across it rather than along it
-                if (kind >= 5) c += 9000; // over a building: rather not
+                if (kind >= 5 && kind <= 7) c += 9000; // over a building: rather not
                 push(state(nx, ny, h2, run2), c, s, nx, ny);
             }
         }
@@ -411,8 +425,8 @@ struct Router {
                     u8* px = &img[static_cast<std::size_t>((th - 1 - ty) * tw + tx) * 3];
                     if (!m.has_tile(x, y)) continue;
                     const u8 k = tile_kind[m.tile_index(x, y)];
-                    const u8 col[7][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}};
-                    for (int c = 0; c < 3; ++c) px[c] = col[k < 7 ? k : 1][c];
+                    const u8 col[9][3] = {{40, 90, 40}, {200, 40, 40}, {40, 40, 160}, {160, 160, 160}, {220, 200, 80}, {200, 120, 40}, {150, 90, 30}, {120, 60, 20}, {120, 120, 200}};
+                    for (int c = 0; c < 3; ++c) px[c] = col[k < 9 ? k : 1][c];
                 }
             for (u32 st = 0; st < stamp.size(); ++st) {
                 if (stamp[st] != gen) continue;
@@ -710,7 +724,10 @@ Command maglev_ramp(const World& w, const Site& s) {
 }
 
 // The best site at a place for a line towards tile (tx, ty), away from the sites already tried.
-bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain, i32 reserve = 0) {
+// `depot`: the site must have room for the line's depot (and, for a guideway, its ramp); the far
+// end of a line needs none, so a guideway's station there may stand in the middle of the town.
+bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain, i32 reserve = 0, bool depot = true,
+               i32 min_d = 0, bool buy = false) {
     const Map& m = w.map;
     bool any = false;
     const i32 dx = tx - p.cx;
@@ -720,7 +737,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
     const Edge ey = dy >= 0 ? kEdgeN : kEdgeS;
     if (abs_of(dx) >= abs_of(dy)) fwds = {ex, ey};
     else fwds = {ey, ex};
-    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 30 : 14); // a guideway's station may stand further out
+    const i32 radius = p.industry != kNoId ? 10 : (rail == kRailMaglev ? 45 : 14); // a guideway's station may stand further out (a city's edge)
     std::vector<u8> tall;
     if (rail == kRailMaglev) tall = tall_for_guideway(m, *w.content);
     for (std::size_t fi = 0; fi < fwds.size(); ++fi) {
@@ -750,6 +767,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         }
                     }
                     if (!inside || hi - lo > 4) continue;
+                    if (max_of(abs_of(ox - p.cx), abs_of(oy - p.cy)) < min_d) continue; // (further out, after a failure)
                     bool near_tried = false;
                     for (const Site& t : tried) near_tried = near_tried || (t.fwd == fwd && max_of(abs_of(t.ox - ox), abs_of(t.oy - oy)) <= 6);
                     if (near_tried) continue;
@@ -779,7 +797,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                             break;
                         }
                         const Tile& t = m.tile(x, y);
-                        open = tall[m.tile_index(x, y)] <= (k <= 14 ? kGuideLowM : kGuideHighM) && t.station == 0 && t.depot == 0 && t.guide == 0;
+                        open = tall[m.tile_index(x, y)] <= (k <= 6 ? kGuideLowM : (k <= 10 ? kGuideLowM + 4 : kGuideHighM)) && t.station == 0 && t.depot == 0 && t.guide == 0;
                     }
                     if (!open) continue;
                     s.level = (lo + hi + 1) / 2;
@@ -793,6 +811,11 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                     if ((c.has_guide && !w.plan(c.guide).ok()) || (c.has_reserve && !w.plan(c.reserve).ok())) continue;
                     const Plan p1 = w.plan(c.platform1);
                     if (!p1.ok()) continue;
+                    if (!buy) { // (not buying houses for its plaza)
+                        bool buys = false;
+                        for (const PlanItem& it : p1.items) buys = buys || it.what == PlanWhat::Building;
+                        if (buys) continue;
+                    }
                     if (p.industry == kNoId) {
                         if (p1.info[0] < (rail == kRailMaglev ? 6 : 12)) continue; // a station in the town, not beside it
                         score = p1.info[0] * 10 - max_of(abs_of(ox - p.cx), abs_of(oy - p.cy));
@@ -806,8 +829,8 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         throat_ok = true;
                         for (const PlanProblem& pr : throat.problems) throat_ok = throat_ok && pr.code == Err::SpanTooLong;
                     }
-                    if ((!c.single && !w.plan(c.platform2).ok()) || !throat_ok || !w.plan(c.depot).ok()) continue;
-                    if (rail == kRailMaglev) { // its ramp: only its top, which rests on the platform not built yet, may be missing a support
+                    if ((!c.single && !w.plan(c.platform2).ok()) || !throat_ok || (depot && !w.plan(c.depot).ok())) continue;
+                    if (rail == kRailMaglev && depot) { // its ramp: only its top, which rests on the platform not built yet, may be missing a support
                         const Plan ramp = w.plan(maglev_ramp(w, s));
                         bool ramp_ok = !ramp.problems.empty() || ramp.ok();
                         const i32 topx = ox - step_x(fwd) * platform_tiles(rail); // the ramp's top tile, next to the platform's back
@@ -879,6 +902,8 @@ struct Pilot {
     ContentPtr content;
     Router router{w.map};
     std::vector<LineRec> lines;
+    i32 site_min_d = 0;         // a guideway's stations: how far from the town's centre at least (it grows with failed attempts)
+    bool site_central = false;  // ... and whether a station may buy the houses under its plaza (and the far one go without a depot)
     std::vector<Project> projects;
     std::size_t next_project = 0;
     i64 min_balance = 0;
@@ -1044,10 +1069,17 @@ struct Pilot {
         Site best_a;
         Site best_b;
         std::size_t best_pieces = 0;
-        for (int attempt = 0; attempt < 6; ++attempt) {
+        const int attempts = pr.rail == kRailMaglev ? 10 : 6;
+        for (int attempt = 0; attempt < attempts; ++attempt) {
             Site sa;
             Site sb;
             std::size_t pieces = 0;
+            // A guideway's stations: as central as the line can still leave from (it turns only on
+            // wide curves, never through towers): each failure looks further out.
+            // The first tries as a player would: a station in the middle of the town over its streets (the
+            // plaza's houses bought), the far one without a depot. Then as before: open ground.
+            site_central = pr.rail == kRailMaglev && attempt < 4;
+            site_min_d = pr.rail == kRailMaglev && attempt < 4 ? (attempt < 2 ? 0 : 15) : 0;
             const bool routed = line_attempt(pr, tried_a, tried_b, nullptr, nullptr, false, sa, sb, pieces);
             if (routed && (!any || pieces < best_pieces)) {
                 any = true;
@@ -1063,6 +1095,8 @@ struct Pilot {
             if (attempt % 2 == 0) tried_b.push_back(sb);
             else tried_a.push_back(sa);
         }
+        site_min_d = 0;
+        site_central = false;
         if (!any) return false;
         Site a;
         Site b;
@@ -1080,7 +1114,7 @@ struct Pilot {
         Site sb;
         const i32 held = reserve_for(pr); // track kept behind the platforms
         if (force_a != nullptr) sa = *force_a;
-        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail, held)) {
+        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail, held, true, site_min_d, site_central)) {
             log.push_back("no site at " + pr.a.name);
             return false;
         }
@@ -1100,7 +1134,7 @@ struct Pilot {
         }
         Site sb_found;
         if (ok && force_b != nullptr) sb_found = *force_b;
-        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail, held)) {
+        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail, held, !site_central, site_min_d, site_central)) { // (central: its depot is at the first end)
             log.push_back("no site at " + pr.b.name);
             ok = false;
         }
@@ -1132,7 +1166,7 @@ struct Pilot {
                         for (i32 yy = cy0 + 4; yy >= cy0 - 4; --yy) {
                             pic += "\n      ";
                             for (i32 xx = cx0 - 6; xx <= cx0 + 6; ++xx)
-                                pic += w.map.has_tile(xx, yy) ? "0#~=XB"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
+                                pic += w.map.has_tile(xx, yy) ? "0#~=XBhH-"[router.tile_kind[w.map.tile_index(xx, yy)]] : ' ';
                         }
                         log.push_back("around node " + std::to_string(nx0) + "," + std::to_string(ny0) + ":" + pic);
                     }
@@ -1225,7 +1259,7 @@ struct Pilot {
         });
         for (const Run& run : runs) {
             const i64 mid = static_cast<i64>(run.first + run.len / 2);
-            if (abs_of(mid - static_cast<i64>(n / 2)) > static_cast<i64>(n / 8)) break; // near the middle, or the trains still take turns
+            if (abs_of(mid - static_cast<i64>(n / 2)) > static_cast<i64>(n / 4)) break; // near the middle, or the trains still take turns
             const std::size_t len = min_of<std::size_t>(run.len, 22);
             const std::size_t a = run.first + (run.len - len) / 2 + 1; // the turnout tiles
             const std::size_t b = a + len - 3;
@@ -1461,6 +1495,37 @@ struct Pilot {
                 maglev_tried = true;
                 dec_done.push_back("maglev " + lines.back().name);
                 SAY("  %d: maglev line %s opened\n", year, lines.back().name.c_str());
+                { // what it is like: its length against the straight distance, its stations, curves, what it passes over
+                    const LineRec& l = lines.back();
+                    const auto dist = [](i32 dx, i32 dy) { return static_cast<i32>(isqrt64(static_cast<i64>(dx) * dx + static_cast<i64>(dy) * dy)); };
+                    const Map& m = w.map;
+                    i64 len_mm = 0;
+                    int over_houses = 0, along_track = 0, over_roads = 0, pylons = 0, tallest = 0;
+                    std::vector<u32> seen;
+                    for (const PieceRef r : l.route) {
+                        len_mm += ref_base_len(r);
+                        const u32 ti = ref_tile(r);
+                        if (std::find(seen.begin(), seen.end(), ti) != seen.end()) continue;
+                        seen.push_back(ti);
+                        const Tile& t = m.tile_at(ti);
+                        if ((t.flags & kTilePylon) != 0) {
+                            ++pylons;
+                            tallest = max_of(tallest, t.guide_level - m.tile_low(m.tile_x(ti), m.tile_y(ti)));
+                        }
+                        if ((t.flags & (kTileBlocked | kTilePylon)) == kTileBlocked) ++over_houses;
+                        if (t.track != 0) ++along_track;
+                        if (t.road != 0) ++over_roads;
+                    }
+                    std::string radii;
+                    for (const TrackCurve& cv : m.curves)
+                        if (cv.layer == kLayerGuide) radii += (radii.empty() ? "" : " ") + std::to_string(cv.radius_mm / 1000);
+                    const i32 straight = dist(l.sa.ox - l.sb.ox, l.sa.oy - l.sb.oy);
+                    SAY("    %zu pieces (%lld m) over %d tiles straight (%d.%d x); stations %d and %d tiles from the centres; curves %s m;\n"
+                        "    over %d tiles of buildings, %d of roads, %d of track; %d pylons, the tallest %d m\n",
+                        l.route.size(), static_cast<long long>(len_mm / 1000), straight, straight > 0 ? static_cast<int>(l.route.size() / static_cast<std::size_t>(straight)) : 0,
+                        straight > 0 ? static_cast<int>((l.route.size() * 10 / static_cast<std::size_t>(straight)) % 10) : 0, dist(l.sa.ox - pr.a.cx, l.sa.oy - pr.a.cy),
+                        dist(l.sb.ox - pr.b.cx, l.sb.oy - pr.b.cy), radii.c_str(), over_houses, over_roads, along_track, pylons, tallest);
+                }
             } else {
                 maglev_retry_year = year + 5;
                 dec_done.push_back("no maglev line yet (" + (log.empty() ? std::string("?") : log.back()) + ")");

@@ -1297,15 +1297,64 @@ struct Build {
                     if (by) used(x, y) = uStreet;
                 }
         }
-        // Streets that set out from the middle, where no road leaves it yet.
-        if (kind == 0) {
-            for (int e = 0; e < 4; ++e) {
-                const int dx = (e == 0) - (e == 2);
-                const int dy = (e == 1) - (e == 3);
-                if (!street(tn.cx + dx, tn.cy + dy)) grow(tn, tn.cx, tn.cy, e, R / 2 + static_cast<int>(hash3(tn.cx, e, 80) % 6), uStreet, R - 3, 81 + static_cast<u32>(e));
+        // The streets (the market town's and a village's alike): a Victorian town of terraces. Long straight streets five tiles
+        // apart at right angles to the main streets (they meet them in T-junctions), two rows of
+        // houses back to back between each pair (fronts on the street, back gardens meeting in the
+        // middle), and now and then a cross street joining their far ends. No street runs right
+        // beside another; a street stops where it meets one.
+        {
+            int along_ew = 0; // the main streets: mostly east-west, or north-south?
+            for (int y = tn.cy - R; y <= tn.cy + R; ++y)
+                for (int x = tn.cx - R; x <= tn.cx + R; ++x) {
+                    if (!street(x, y)) continue;
+                    along_ew += (street(x - 1, y) || street(x + 1, y)) ? 1 : 0;
+                    along_ew -= (street(x, y - 1) || street(x, y + 1)) ? 1 : 0;
+                }
+            const auto lay_rows = [&](bool rows_x, int spacing, int phase, bool both_ends) {
+                // rows_x: the streets run east-west (a row is a y); each row at a = phase (mod spacing).
+                int laid = 0;
+                for (int a = -(R - 3); a <= R - 3; ++a) {
+                    if (((a - phase) % spacing + spacing) % spacing != 0) continue;
+                    int s0 = -(R - 3);
+                    while (s0 <= R - 3) {
+                        const auto at = [&](int q) { return rows_x ? std::pair<int, int>{tn.cx + q, tn.cy + a} : std::pair<int, int>{tn.cx + a, tn.cy + q}; };
+                        const auto fits = [&](int q) {
+                            const auto [x, y] = at(q);
+                            if (!inside(x, y, R - 3) || !free_flat(x, y, tn.level)) return false;
+                            // not right beside a street running the same way
+                            const int ox = rows_x ? 0 : 1;
+                            const int oy = rows_x ? 1 : 0;
+                            return !street(x + ox, y + oy) && !street(x - ox, y - oy);
+                        };
+                        if (!fits(s0)) {
+                            ++s0;
+                            continue;
+                        }
+                        int s1 = s0;
+                        while (s1 + 1 <= R - 3 && fits(s1 + 1)) ++s1;
+                        const auto [ax, ay] = at(s0 - 1);
+                        const auto [bx2, by2] = at(s1 + 1);
+                        const bool joins_a = street(ax, ay);
+                        const bool joins_b = street(bx2, by2);
+                        if (s1 - s0 + 1 >= 4 && (both_ends ? joins_a && joins_b : joins_a || joins_b)) {
+                            for (int q = s0; q <= s1; ++q) {
+                                const auto [x, y] = at(q);
+                                used(x, y) = uStreet;
+                            }
+                            ++laid;
+                        }
+                        s0 = s1 + 1;
+                    }
+                }
+                return laid;
+            };
+            const bool rows_x = along_ew < 0; // the terrace streets run across the main ones
+            const int phase = static_cast<int>(hash3(tn.cx, tn.cy, 80) % 5);
+            const int cross_phase = static_cast<int>(hash3(tn.cx, tn.cy, 81) % 16);
+            for (int pass = 0; pass < 3; ++pass) {
+                lay_rows(rows_x, 5, phase, false);       // terrace streets off the streets there are
+                lay_rows(!rows_x, 16, cross_phase, true); // cross streets joining them up
             }
-            grow(tn, tn.cx + qx * 2, tn.cy + qy * 3, qy > 0 ? 1 : 3, 7, uStreet, R - 3, 85);
-            grow(tn, tn.cx + qx * 3, tn.cy + qy, qx > 0 ? 0 : 2, 8, uStreet, R - 3, 86);
         }
         // Plots: every free tile beside a street or the square, facing it.
         struct Plot {
@@ -1351,13 +1400,14 @@ struct Build {
         }
         if (!church) g.fail("no room for the church");
         // Side streets and closes off the streets there are, at odd places and of odd lengths;
-        // the last ones are back lanes. A village has only a few.
+        // the last ones are back lanes. A village has only a few; the market town's terraces need
+        // them only when they give too few plots.
         const int need = tn.want * 10 / 52 + 10; // plots: a house holds six or so, and not every plot is built
         int stale = 0;
         for (int round = 0; round < 60 && stale < 9; ++round) {
             gather();
             const int before = static_cast<int>(plots.size());
-            if (before >= need && round >= (kind == 0 ? 4 : 1)) break;
+            if (before >= need) break;
             std::vector<std::pair<int, int>> from;
             for (int y = tn.cy - R; y <= tn.cy + R; ++y)
                 for (int x = tn.cx - R; x <= tn.cx + R; ++x)
@@ -4322,6 +4372,7 @@ std::string generate(Gen& g, bool quiet) {
     }
     b.verify();
     if (g.failures != 0 && !force) return std::string();
+    const u32 settled = town_yards_settle(g.w); // the towns' yards, and the old field boundaries inside them gone (docs/core/api.md 17.5)
     std::string text;
     map_save_text(g.w, text);
     std::string err;
@@ -4334,6 +4385,16 @@ std::string generate(Gen& g, bool quiet) {
     if (g.year > 1905) {
         // After the years from 1905 have run, the core holds town state a map file does not carry
         // (a town's fortune, its trend's start): the file must read back to what it says.
+        std::string again;
+        map_save_text(check, again);
+        if (again != text) {
+            std::fprintf(stderr, "county: the written map does not read back to itself\n");
+            ++g.failures;
+            return std::string();
+        }
+    } else if (settled > 0) {
+        // Field boundaries were taken out of the towns' yards: the objects' numbering has gaps a file
+        // does not keep, so the file must read back to itself.
         std::string again;
         map_save_text(check, again);
         if (again != text) {

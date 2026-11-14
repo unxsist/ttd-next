@@ -255,3 +255,14 @@ _era("tower_1965_point_b", lambda: eras.build_point_b(1966), [3, 3], [23.0, 23.0
      "exposed-aggregate panels between smooth ones, corner balconies that alternate left and right floor by floor with three tall windows between, a "
      "middle balcony stack at the back, the stair and lift core with its sodium-lit landings on the west side, tank room and aerials elsewhere on the "
      "roof. Anchor: door.", cam={"far": dict(shot=(260.0, 85.0, 2.4, 40.0), target=(0, 0, 25.0)), "near": dict(shot=(110.0, 85.0, 2.0, 32.0), target=(0, -6.0, 18.0))})
+_era("flats_1960_slab_b", lambda: eras.build_slab_b(1962), [8, 2], [63.0, 15.0], 1960, 200, 10,
+     "Concrete and Sodium: another estate's deck-access slab, to mix with flats_1960_slab_a (same footprint, height and people): warm buff precast "
+     "panels with dark exposed-aggregate spandrels, maisonettes on access decks every second floor, one lift tower off-centre, an exposed concrete stair "
+     "tower on the west gable with sodium-lit landings, a faded enamel-panel mural on the east gable, a balcony to every flat at the back, a long "
+     "louvred plant housing and brick flues on the roof. Anchors: door (the lift tower), door_b (the gable stair).",
+     cam={"far": dict(shot=(300.0, 85.0, 2.4, 40.0), target=(0, 0, 12.0)), "near": dict(shot=(120.0, 85.0, 2.0, 32.0), target=(12.0, -6.0, 12.0))})
+_era("tower_2005_b", lambda: eras.build_tower_2005_b(2006), [3, 3], [23.0, 23.0], 2005, 220, 28,
+     "Contemporary: the second residential tower of the 2000s, to mix with tower_2005_a (same footprint, height class and people): a charcoal spandrel "
+     "grid with a tight vertical glazing rhythm and open corner balconies, a two-storey glazed lobby, the top three floors set back behind a glazed "
+     "terrace, and a crown of vertical aluminium fins screening the roof plant. Anchor: door.",
+     cam={"far": dict(shot=(330.0, 85.0, 2.4, 40.0), target=(0, 0, 38.0)), "near": dict(shot=(140.0, 85.0, 2.0, 32.0), target=(0, -6.0, 60.0))})

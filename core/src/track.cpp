@@ -1,4 +1,5 @@
 #include "wb/track.h"
+#include "wb/balance.h"
 
 #include <algorithm>
 
@@ -357,6 +358,27 @@ bool piece_between_nodes(const Map& map, Layer layer, i32 hx0, i32 hy0, i32 hx1,
         return true;
     }
     return false;
+}
+
+bool near_guide_station(const Map& map, i32 hx, i32 hy) {
+    const i32 r = balance::kGuideNearStationTiles;
+    const i32 cx = hx / 2;
+    const i32 cy = hy / 2;
+    const i32 x0 = max_of(0, cx - r);
+    const i32 y0 = max_of(0, cy - r);
+    const i32 x1 = min_of(map.width() - 1, cx + r);
+    const i32 y1 = min_of(map.height() - 1, cy + r);
+    for (i32 y = y0; y <= y1; ++y)
+        for (i32 x = x0; x <= x1; ++x) {
+            const Tile& t = map.tile(x, y);
+            if (t.station != 0 && t.guide != 0) return true;
+        }
+    return false;
+}
+
+i32 curve_least_radius_mm(const Map& map, u8 layer, i32 hx, i32 hy) {
+    if (layer != kLayerGuide) return kCurveMinRadiusMm;
+    return near_guide_station(map, hx, hy) ? balance::kGuideNearMinRadiusMm : balance::kGuideMinRadiusMm;
 }
 
 bool curve_walk(const Map& map, const TrackCurve& c, CurveInfo& out) {

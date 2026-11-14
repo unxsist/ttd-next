@@ -347,12 +347,13 @@ std::vector<TrackCurve> fit_curves(const Map& map, std::vector<PieceRef>& route,
         const i64 t_max_um = min_of(room_in, room_out);
         i64 r_mm = radius_m > 0 ? static_cast<i64>(radius_m) * 1000 : min_of<i64>(kCurveMaxRadiusMm, t_max_um * 1000 / kTan22Ppm);
         if (radius_m == 0) r_mm = r_mm / 1000 * 1000; // whole metres
-        if (r_mm < least_mm || r_mm * kTan22Ppm / 1000 > t_max_um) continue; // no room: the kink stays
+        const Node corner = node_of(route[k], false);
+        const i32 least = least_mm > 0 ? least_mm : curve_least_radius_mm(map, layer, corner.hx, corner.hy);
+        if (r_mm < least || r_mm * kTan22Ppm / 1000 > t_max_um) continue; // no room: the kink stays
         TrackCurve cv;
         cv.layer = layer;
         cv.heading = static_cast<u8>(hin);
         cv.turn = static_cast<i8>(heading_turn(hin, hout));
-        const Node corner = node_of(route[k], false);
         cv.hx = corner.hx;
         cv.hy = corner.hy;
         cv.radius_mm = static_cast<i32>(r_mm);
@@ -417,7 +418,7 @@ Command lay_route(const Map& map, const Content& content, const std::vector<Piec
     else if (options.elevated || options.curve_radius_m >= 0) {
         const Layer layer = options.elevated ? kLayerGuide : kLayerSurface;
         for (PieceRef& r : route) r = make_ref(ref_tile(r), layer, ref_piece(r), ref_dir(r));
-        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), options.elevated ? balance::kGuideMinRadiusMm : kCurveMinRadiusMm);
+        curves = fit_curves(map, route, layer, max_of(0, options.curve_radius_m), 0);
         if (route.size() > 4096) return none;
     }
     const auto with_curves = [&](Command c) {
@@ -528,7 +529,7 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
             i32 h = 10;
             for (const auto& [ti, ht] : tall)
                 if (ti == map.tile_index(st.x, st.y)) h = max_of(h, ht);
-            below = max_of(below, (ground + h + 1) * kLevelMm);
+            below = max_of(below, (ground + h + kGuideOverBuildingM) * kLevelMm); // over a house or a low block (a tall one: the plan refuses)
         }
         hard[i] = below > -1000000 ? (below + kGuideBeamMm + kLevelMm - 1) / kLevelMm : map.tile_low(st.x, st.y);
         want[i] = max_of(hard[i], ground + kGuideHeightM);
@@ -586,8 +587,9 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
     };
     const auto can_stand = [&](std::size_t i) {
         const Tile& t = map.tile(steps[i].x, steps[i].y);
-        if ((t.road != 0 && !road_takes_pylon(t.road)) || t.track != 0 || t.station != 0 || t.depot != 0 || t.formation != kFormNone || t.bridge != kAxisNone ||
-            (t.flags & kTileBlocked) != 0)
+        const bool lineside = t.track != 0 && track_takes_pylon(t) && t.owner == options.company; // its own railway's lineside
+        if ((t.road != 0 && !road_takes_pylon(t.road)) || (t.track != 0 && !lineside) || t.station != 0 || t.depot != 0 || (t.formation != kFormNone && !lineside) ||
+            t.bridge != kAxisNone || (t.flags & kTileBlocked) != 0)
             return false;
         return min_of(h[i], h[i + 1]) - map.tile_low(steps[i].x, steps[i].y) <= kGuidePylonMaxM;
     };
@@ -818,6 +820,12 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
             if (t.tunnel != kAxisNone && axis_piece(t.tunnel) == st.piece) {
                 it.layer = kLayerTunnel;
                 it.level = t.tunnel_level;
+                items.push_back(it);
+            }
+            if ((t.guide & piece_bit(st.piece)) != 0) { // an elevated guideway (its pylon goes with its tile's last piece)
+                it.layer = kLayerGuide;
+                it.formation = t.guide_form;
+                it.level = t.guide_level;
                 items.push_back(it);
             }
         }

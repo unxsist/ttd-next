@@ -15,40 +15,40 @@
   "max": [
    16.0,
    3.3,
-   9.3515
+   9.3794
   ]
  },
  "parts": [],
  "anchors": {
   "chimney_a": [
-   -11.8099,
-   2.595,
-   9.3515
+   -11.8127,
+   2.615,
+   9.2181
   ],
   "chimney_b": [
-   -6.4929,
-   2.616,
-   9.333
+   -6.4706,
+   2.6144,
+   9.1701
   ],
   "chimney_c": [
-   -1.1561,
-   2.5967,
-   9.1503
+   -1.1498,
+   2.6001,
+   9.3794
   ],
   "chimney_d": [
-   4.1981,
-   2.6146,
-   9.141
+   4.1879,
+   2.6297,
+   9.2022
   ],
   "chimney_e": [
-   9.5238,
-   2.6226,
-   9.2498
+   9.5221,
+   2.5882,
+   9.3225
   ],
   "chimney_f": [
    14.8414,
-   2.5911,
-   9.1814
+   2.5994,
+   9.3493
   ],
   "door_0": [
    -13.3333,
@@ -86,7 +86,7 @@
    0.0
   ]
  },
- "tris": 13494,
+ "tris": 16906,
  "materials": [
   "m_brick_red",
   "m_plaster_white",
@@ -94,10 +94,10 @@
   "m_paint",
   "m_ashlar_trim",
   "m_brass",
-  "glass_window",
   "nosnow_interior",
-  "emit_window",
+  "emit_shop",
   "m_matte",
+  "glass_window",
   "m_iron",
   "m_timber_bare",
   "m_paving_gravel",
@@ -107,7 +107,7 @@
  ],
  "vertex_color": true,
  "textures": 22,
- "bytes": 39571140,
+ "bytes": 40007452,
  "problems": [
   "footprint: 32.00 x 6.79 m does not fit 4 x 1 tiles with 0.5 m margin (31.0 x 7.0 m)"
  ],
@@ -117,11 +117,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 17.6,
-  "coverage": 0.59,
-  "area_m2": 2001.69,
-  "borrowed_faces": 423,
-  "seconds": 6.6,
+  "px_per_m": 16.8,
+  "coverage": 0.545,
+  "area_m2": 2030.19,
+  "borrowed_faces": 751,
+  "seconds": 7.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -134,10 +134,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.313,
-   0.036,
-   0.206,
-   0.43
+   0.359,
+   0.041,
+   0.218,
+   0.418
   ]
  },
  "footprint_m": [
@@ -147,7 +147,7 @@
  "made_by": "art/blender/industry",
  "age": 0.4,
  "suggested_age": 0.4,
- "height_m": 9.35,
+ "height_m": 9.38,
  "era": "deco_and_wire",
  "years": [
   1925,

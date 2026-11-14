@@ -90,7 +90,7 @@ def car(vid, era, d):
     r, tw = d["r"], d["tw"]
     ya_f, ya_r = Y(d["fo"]), Y(d["fo"] + d["wb"])
     ar = r + d.get("arch_gap", 0.05)
-    track = 2 * (hw + d.get("bulge", 0.012) - tw * 0.45 - d.get("tuck", 0.025))
+    track = d.get("track") or 2 * (hw + d.get("bulge", 0.012) - tw * 0.45 - d.get("tuck", 0.025))   # 1930s: wheels wider than the body, under wings
     kind = d.get("kind", "saloon")
     sc0, sc1, rf1, rw1 = d["sc0"], d["sc1"], d["rf1"], d["rw1"]
     tail_top = d["tail"]
@@ -1079,18 +1079,18 @@ def lorry_1932(vid="lorry_1932_a", era=1930):
 def set_1935():
     out = []
     # a rounded saloon with running boards (4.1 m), and an upright square saloon (3.9 m)
-    out.append(car_1930s("car_1936_a", 1934, dict(C35, L=4.10, W=1.50, H=1.62, wb=2.75, fo=0.62, r=0.34, zb=0.36, hood0=1.12, hood1=1.18, belt0=1.18, belt1=1.12, sc0=1.42, sc1=1.62,
-                                                 rf1=3.05, rw1=3.85, tail=0.95, roof_w=0.62, rail=1.52, crown=0.08, kind="saloon", doors=[(1.62, 2.38), (2.38, 3.10)],
+    out.append(car_1930s("car_1936_a", 1934, dict(C35, L=4.10, W=1.30, track=1.42, H=1.62, wb=2.75, fo=0.62, r=0.34, zb=0.36, hood0=1.12, hood1=1.18, belt0=1.18, belt1=1.12, sc0=1.42, sc1=1.62,
+                                                 rf1=3.05, rw1=3.85, tail=0.95, roof_w=0.56, rail=1.52, crown=0.08, kind="saloon", doors=[(1.62, 2.38), (2.38, 3.10)],
                                                  windows=[(1.66, 2.33), (2.43, 2.98)], wheel_id="wheel_car_1930_a", rim_r=0.22, plan_r=0.20, sig={"top": 0.10, "rail": 0.08, "belt": 0.06,
                                                  "bot": 0.05, "wb": 0.06, "wt": 0.08}, vmax=105, x_in=0.5, rad_w=0.26, board_z=0.42)))
-    out.append(car_1930s("car_1932_a", 1930, dict(C35, L=3.90, W=1.48, H=1.72, wb=2.62, fo=0.55, r=0.34, zb=0.38, hood0=1.15, hood1=1.20, belt0=1.20, belt1=1.18, sc0=1.42, sc1=1.48,
-                                                 rf1=3.60, rw1=3.85, tail=1.05, roof_w=0.66, rail=1.62, crown=0.06, kind="saloon", doors=[(1.48, 2.30), (2.30, 3.10)],
+    out.append(car_1930s("car_1932_a", 1930, dict(C35, L=3.90, W=1.28, track=1.40, H=1.72, wb=2.62, fo=0.55, r=0.34, zb=0.38, hood0=1.15, hood1=1.20, belt0=1.20, belt1=1.18, sc0=1.42, sc1=1.48,
+                                                 rf1=3.60, rw1=3.85, tail=1.05, roof_w=0.57, rail=1.62, crown=0.06, kind="saloon", doors=[(1.48, 2.30), (2.30, 3.10)],
                                                  windows=[(1.52, 2.25), (2.35, 3.05), (3.12, 3.52)], wheel_id="wheel_car_1930_a", rim_r=0.22, wheel_style="artillery", plan_r=0.10,
                                                  sig={"top": 0.04, "rail": 0.03, "belt": 0.04, "bot": 0.04, "wb": 0.03, "wt": 0.03}, vmax=90, rad_w=0.24, board_z=0.44, roof_ex=4.0,
                                                  crease=30.0)))
     # a small delivery van on the saloon's front: a box body behind the cab
-    out.append(car_1930s("van_1935_a", 1933, dict(C35, L=4.30, W=1.68, H=2.08, wb=2.80, fo=0.60, r=0.34, zb=0.38, hood0=1.15, hood1=1.22, belt0=1.22, belt1=1.22, sc0=1.40, sc1=1.52,
-                                                 rf1=4.20, rw1=4.30, tail=1.2, roof_w=0.78, rail=1.62, crown=0.10, kind="estate", doors=[(1.52, 2.15), (2.30, 4.20)],
+    out.append(car_1930s("van_1935_a", 1933, dict(C35, L=4.30, W=1.50, track=1.46, H=2.08, wb=2.80, fo=0.60, r=0.34, zb=0.38, hood0=1.15, hood1=1.22, belt0=1.22, belt1=1.22, sc0=1.40, sc1=1.52,
+                                                 rf1=4.20, rw1=4.30, tail=1.2, roof_w=0.70, rail=1.62, crown=0.10, kind="estate", doors=[(1.52, 2.15), (2.30, 4.20)],
                                                  windows=[(1.56, 2.12)], wheel_id="wheel_car_1930_a", rim_r=0.22, plan_r=0.10, sig={"top": 0.05, "rail": 0.03, "belt": 0.04, "bot": 0.04,
                                                  "wb": 0.03, "wt": 0.03}, vmax=80, rad_w=0.26, board_z=0.44, roof_ex=3.2, spare=False, tail_drop=0.0)))
     out.append(lorry_1932())

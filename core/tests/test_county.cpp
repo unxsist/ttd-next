@@ -429,8 +429,7 @@ WB_TEST(survivors_stand_to_2050) {
 }
 
 // Yards (Tile::yard, docs/core/api.md 17.5): the ground between a town's buildings, chosen from
-// the nearest building and its era; field hedges inside a block go when it is built; a map saved
-// and loaded again has the same yards.
+// the nearest building and its era; a map saved and loaded again has the same yards.
 WB_TEST(towns_have_yards_not_fields) {
     std::string text;
     if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
@@ -477,28 +476,7 @@ WB_TEST(towns_have_yards_not_fields) {
     WB_EXPECT(slab[kYardLawn] + point[kYardLawn] > 0 && slab[kYardParking] + point[kYardParking] > 0);
     WB_EXPECT((slab[kYardLawn] + point[kYardLawn] + slab[kYardParking] + point[kYardParking]) * 10 >=
               (slab[1] + slab[2] + slab[3] + slab[4] + point[1] + point[2] + point[3] + point[4]) * 8);
-    // No field hedge on a yard round anything built since 1950.
-    u32 hedges = 0;
-    for (u32 ts = 0; ts < w.towns.slot_count(); ++ts) {
-        if (!w.towns.alive_at(ts)) continue;
-        for (const House& h : w.towns.at(ts).houses) {
-            if (h.built < 1950) continue;
-            const i32 hx = m.tile_x(h.tile);
-            const i32 hy = m.tile_y(h.tile);
-            for (u32 i = 0; i < m.objects.slot_count(); ++i) {
-                if (!m.objects.alive_at(i)) continue;
-                const MapObject& o = m.objects.at(i);
-                const ObjectType& ot = content->objects[o.type];
-                if (ot.category != ObjCategory::Nature || (ot.flags & kObjEdge) == 0) continue;
-                const i32 ox = o.x_mm / kTileMm;
-                const i32 oy = o.y_mm / kTileMm;
-                if (abs_of(ox - hx) <= 3 && abs_of(oy - hy) <= 3 && m.tile(ox, oy).yard != kYardNone) ++hedges;
-            }
-            if (hedges > 0) break;
-        }
-        if (hedges > 0) break;
-    }
-    WB_EXPECT_EQ(hedges, 0);
+    // (Field boundaries inside yards: yards_are_clear_and_square.)
     // Saved and loaded again: the same yards.
     std::string saved;
     map_save_text(w, saved);
@@ -513,4 +491,268 @@ WB_TEST(towns_have_yards_not_fields) {
     std::printf("  2050 by the 2040 courts: lawn %u, paving %u, parking %u, garden %u\n", court[1], court[2], court[3], court[4]);
     WB_EXPECT(court[kYardPaving] > 0 && court[kYardLawn] > 0);
     WB_EXPECT((court[kYardPaving] + court[kYardLawn]) * 10 >= (court[1] + court[2] + court[3] + court[4]) * 8);
+}
+
+namespace {
+// The roads of a town's core: the share of its land tiles within `r` of the centre that are road,
+// and the share of those that are junctions, ends or bends.
+struct CoreRoads {
+    double share = 0;
+    double knots = 0;
+};
+CoreRoads core_roads(const World& w, u32 town, i32 r) {
+    const Map& m = w.map;
+    const Town& t = w.towns.at(town);
+    u32 land = 0, roads = 0, knots = 0;
+    for (i32 y = t.cy - r; y <= t.cy + r; ++y)
+        for (i32 x = t.cx - r; x <= t.cx + r; ++x) {
+            if (!m.has_tile(x, y) || (x - t.cx) * (x - t.cx) + (y - t.cy) * (y - t.cy) > r * r) continue;
+            const Tile& tile = m.tile(x, y);
+            if (tile.ground == static_cast<u8>(Ground::Water)) continue;
+            ++land;
+            if (tile.road == 0) continue;
+            ++roads;
+            const u8 e = road_edges(tile.road);
+            if (e != 5 && e != 10) ++knots;
+        }
+    CoreRoads c;
+    c.share = land > 0 ? static_cast<double>(roads) / land : 0;
+    c.knots = roads > 0 ? static_cast<double>(knots) / roads : 0;
+    return c;
+}
+} // namespace
+
+// An old core is built like a Victorian town (docs/core/api.md 17.5): terraces back to back
+// between long straight streets five tiles apart, T-junctions; roads at most a quarter of the land
+// within 12 tiles of the centre, few junctions, ends and bends. In 1905, and still in 1965.
+WB_TEST(old_cores_are_built_not_paved) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    u32 big = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(big).population) big = t;
+    for (const i32 year : {1905, 1965}) {
+        if (year > 1905) advance_towns(w, year);
+        for (u32 t = 0; t < w.towns.slot_count(); ++t) {
+            if (!w.towns.alive_at(t)) continue;
+            const CoreRoads c = core_roads(w, t, 12);
+            const CoreRoads c2 = core_roads(w, t, 24);
+            std::printf("  %d %-16s %6u people: roads %4.1f %% of the core (12), %4.1f %% (24); junctions, ends and bends %4.1f %%\n", year, w.towns.at(t).name.c_str(),
+                        w.towns.at(t).population, 100 * c.share, 100 * c2.share, 100 * c.knots);
+            WB_EXPECT(c.share <= 0.25);
+            WB_EXPECT(c.knots <= 0.40);
+        }
+    }
+    WB_EXPECT(core_roads(w, big, 12).share <= 0.20); // the market town's terraces
+}
+
+namespace {
+// A town's buildings by the era their type belongs to (its first year built): count and people.
+struct EraMix {
+    u32 n[5] = {};
+    u32 people[5] = {};
+    std::vector<std::pair<std::string, u32>> top; // the most common models
+};
+EraMix era_mix(const World& w, u32 town) {
+    EraMix e;
+    std::vector<std::pair<std::string, u32>> by;
+    for (const House& h : w.towns.at(town).houses) {
+        const MapObject* o = w.map.objects.get(h.object);
+        if (o == nullptr) continue;
+        const ObjectType& ot = w.content->objects[o->type];
+        const i32 y = ot.year_from != 0 ? ot.year_from : 1850;
+        const int k = y < 1918 ? 0 : (y < 1950 ? 1 : (y < 1990 ? 2 : (y < 2030 ? 3 : 4)));
+        ++e.n[k];
+        e.people[k] += ot.population;
+        bool seen = false;
+        for (auto& b : by)
+            if (b.first == ot.id) {
+                ++b.second;
+                seen = true;
+            }
+        if (!seen) by.push_back({ot.id, 1});
+    }
+    std::sort(by.begin(), by.end(), [](const auto& a, const auto& b) { return a.second != b.second ? a.second > b.second : a.first < b.first; });
+    e.top.assign(by.begin(), by.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(8, by.size())));
+    return e;
+}
+void print_mix(const char* label, const EraMix& e) {
+    const char* names[5] = {"to 1917", "1918-49", "1950-89", "1990-2029", "2030-50"};
+    u32 tn = 0, tp = 0;
+    for (int k = 0; k < 5; ++k) {
+        tn += e.n[k];
+        tp += e.people[k];
+    }
+    std::printf("  %s: %u buildings, %u people\n", label, tn, tp);
+    for (int k = 0; k < 5; ++k)
+        std::printf("    %-10s %5u buildings (%4.1f %%), %6u people (%4.1f %%)\n", names[k], e.n[k], 100.0 * e.n[k] / std::max(1u, tn), e.people[k], 100.0 * e.people[k] / std::max(1u, tp));
+    std::printf("    most common:");
+    for (const auto& t : e.top) std::printf(" %s %u,", t.first.c_str(), t.second);
+    std::printf("\n");
+}
+} // namespace
+
+// The modern town (docs/core/api.md 17.5): estates as set pieces, not walls; no model next to
+// itself; the late eras renew the town, so the newest layer shows by 2050.
+WB_TEST(late_eras_renew_the_town) {
+    std::string text;
+    if (!read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text)) {
+        wbt::report_failure(__FILE__, __LINE__, "cannot read content/maps/marlvale_512.wbmap");
+        return;
+    }
+    const ContentPtr content = wbt::game_content();
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    u32 big = 0;
+    for (u32 t = 0; t < w.towns.slot_count(); ++t)
+        if (w.towns.alive_at(t) && w.towns.at(t).population > w.towns.at(big).population) big = t;
+    // Touching pairs among the big town's buildings of class 3 and up: estate blocks or towers
+    // side by side, and a model beside itself.
+    const auto touching = [&](u32& rows, u32& twins) {
+        struct B {
+            i32 x0, y0, x1, y1;
+            u16 type;
+        };
+        std::vector<B> bs;
+        for (const House& h : w.towns.at(big).houses) {
+            const MapObject* o = w.map.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& ot = content->objects[o->type];
+            if (ot.height_class < 3 || ot.fp_w == 0) continue;
+            const i32 fw = (o->rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+            const i32 fh = (o->rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+            const i32 x0 = (o->x_mm - fw * kHalfTileMm) / kTileMm;
+            const i32 y0 = (o->y_mm - fh * kHalfTileMm) / kTileMm;
+            bs.push_back(B{x0, y0, x0 + fw - 1, y0 + fh - 1, o->type});
+        }
+        const auto set_piece = [&](u16 t) { const ObjectType& ot = content->objects[t]; return ot.year_from >= 1950 && (ot.year_from < 1990 || ot.height_class >= 5); };
+        rows = twins = 0;
+        for (std::size_t a = 0; a < bs.size(); ++a)
+            for (std::size_t b = a + 1; b < bs.size(); ++b) {
+                const bool touch = bs[a].x0 <= bs[b].x1 + 1 && bs[b].x0 <= bs[a].x1 + 1 && bs[a].y0 <= bs[b].y1 + 1 && bs[b].y0 <= bs[a].y1 + 1;
+                if (!touch) continue;
+                if (set_piece(bs[a].type) && set_piece(bs[b].type)) ++rows;
+                if (bs[a].type == bs[b].type) ++twins;
+            }
+    };
+    u32 rows = 0;
+    u32 twins = 0;
+    advance_towns(w, 1975);
+    touching(rows, twins);
+    std::printf("  1975: estate blocks or towers side by side %u, a model beside itself %u\n", rows, twins);
+    WB_EXPECT_EQ(rows, 0);
+    WB_EXPECT_EQ(twins, 0);
+    advance_towns(w, 2050);
+    touching(rows, twins);
+    const EraMix mix = era_mix(w, big);
+    print_mix("Madderbridge 2050", mix);
+    std::printf("  2050: estate blocks or towers side by side %u, a model beside itself %u\n", rows, twins);
+    WB_EXPECT_EQ(rows, 0);
+    WB_EXPECT_EQ(twins, 0);
+    u32 people = 0;
+    for (const u32 p : mix.people) people += p;
+    WB_EXPECT(w.towns.at(big).population >= 38000);
+    WB_EXPECT(mix.people[4] * 5 >= people);  // the Quiet's buildings: a fifth of the people at least
+    WB_EXPECT(mix.people[2] * 2 <= people);  // the post-war estates are no longer half the town
+    WB_EXPECT(mix.people[2] > 0);            // ... but some stand
+}
+
+// Yards in every county, whatever year it starts in (docs/core/api.md 17.5): no field hedge, field
+// wall or gate inside a lawn, paving or parking court (yard on both sides); and paving only as a
+// building's own rectangles, never stepping where it meets open land.
+WB_TEST(yards_are_clear_and_square) {
+    const ContentPtr content = wbt::game_content();
+    const auto check = [&](const World& w, const char* what) {
+        const Map& m = w.map;
+        const int stone = content->find_object("prop_village_wall_stone_8m");
+        const int gate = content->find_object("prop_village_gate");
+        const auto inside = [&](i32 x, i32 y) {
+            if (!m.has_tile(x, y)) return false;
+            const u8 yd = m.tile(x, y).yard;
+            return yd == kYardLawn || yd == kYardPaving || yd == kYardParking;
+        };
+        u32 fences = 0;
+        for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+            if (!m.objects.alive_at(i)) continue;
+            const MapObject& o = m.objects.at(i);
+            const ObjectType& ot = content->objects[o.type];
+            if ((ot.flags & kObjEdge) == 0 || !(ot.category == ObjCategory::Nature || o.type == stone || o.type == gate)) continue;
+            const i32 hx = std::min(o.x_mm / kTileMm, m.width() - 1);
+            const i32 hy = std::min(o.y_mm / kTileMm, m.height() - 1);
+            bool both = inside(hx, hy);
+            if (o.x_mm % kTileMm == 0) both = both && inside(hx - 1, hy);
+            if (o.y_mm % kTileMm == 0) both = both && inside(hx, hy - 1);
+            fences += both ? 1u : 0u;
+        }
+        // Paving patches: a rectangle each.
+        std::vector<char> seen(static_cast<std::size_t>(m.width()) * m.height(), 0);
+        u32 patches = 0;
+        u32 crooked = 0;
+        for (i32 y = 0; y < m.height(); ++y)
+            for (i32 x = 0; x < m.width(); ++x) {
+                const std::size_t i = static_cast<std::size_t>(y) * m.width() + x;
+                if (seen[i] || m.tile(x, y).yard != kYardPaving || m.tile(x, y).road != 0) continue;
+                i32 x0 = x, x1 = x, y0 = y, y1 = y;
+                u32 n = 0; // (its size)
+                std::vector<std::pair<i32, i32>> todo = {{x, y}};
+                seen[i] = 1;
+                while (!todo.empty()) {
+                    const auto [cx, cy] = todo.back();
+                    todo.pop_back();
+                    ++n;
+                    x0 = std::min(x0, cx), x1 = std::max(x1, cx), y0 = std::min(y0, cy), y1 = std::max(y1, cy);
+                    for (int e = 0; e < 4; ++e) {
+                        const i32 nx = cx + kEdgeDx[e];
+                        const i32 ny = cy + kEdgeDy[e];
+                        if (!m.has_tile(nx, ny)) continue;
+                        const std::size_t j = static_cast<std::size_t>(ny) * m.width() + nx;
+                        if (seen[j] || m.tile(nx, ny).yard != kYardPaving || m.tile(nx, ny).road != 0) continue;
+                        seen[j] = 1;
+                        todo.push_back({nx, ny});
+                    }
+                }
+                ++patches;
+                // Where it meets open land (no yard, no road, no building, no water) its outline does not
+                // step: corners with open land on both sides, at most a rectangle's four.
+                const auto open_land = [&](i32 xx, i32 yy) {
+                    if (!m.has_tile(xx, yy)) return false;
+                    const Tile& tt = m.tile(xx, yy);
+                    return tt.yard == kYardNone && tt.road == 0 && (tt.flags & kTileBlocked) == 0 && tt.ground != static_cast<u8>(Ground::Water);
+                };
+                u32 corners = 0;
+                for (i32 yy = y0; yy <= y1; ++yy)
+                    for (i32 xx = x0; xx <= x1; ++xx) {
+                        if (m.tile(xx, yy).yard != kYardPaving || m.tile(xx, yy).road != 0) continue;
+                        for (const auto [ex, ey] : {std::pair<int, int>{1, 1}, {1, -1}, {-1, 1}, {-1, -1}})
+                            if (open_land(xx + ex, yy) && open_land(xx, yy + ey)) ++corners;
+                    }
+                if (corners > 4) std::printf("    a stepped edge in the open: patch %d..%d x %d..%d, %u tiles, %u corners\n", x0, x1, y0, y1, n, corners);
+                crooked += corners > 4 ? 1u : 0u;
+            }
+        std::printf("  %s: field boundaries inside yards %u; paving patches %u, stepped in the open %u\n", what, fences, patches, crooked);
+        WB_EXPECT_EQ(fences, 0);
+        WB_EXPECT_EQ(crooked, 0);
+    };
+    std::string text;
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale_512.wbmap").c_str(), text));
+    World w;
+    std::string err;
+    WB_EXPECT(map_load_text(w, content, text, &err));
+    check(w, "4 km county, 1905");
+    advance_towns(w, 1965);
+    check(w, "started in 1965");
+    advance_towns(w, 2050);
+    check(w, "started in 2050");
+    WB_EXPECT(read_file(wbt::content_path("maps/marlvale_2050.wbmap").c_str(), text));
+    World late;
+    WB_EXPECT(map_load_text(late, content, text, &err));
+    check(late, "the county of 2050 as shipped");
 }

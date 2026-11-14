@@ -5,8 +5,9 @@ signatures first, then the rest of P1, then five of P2. Every image is the **exp
 weathering mask, the shared weathering previewed at the sidecar's age, placed on the track artist's road modules for
 its era among the village's exported houses, in a low evening sun from the west-north-west, Cycles, neutral colour
 (`art/blender/industry/era_review.py`). Street lamps, poles and cars are the other areas' exports; the cars get one
-period colour per model here (the engine paints them). Lit shops have a glowing back wall (`emit_window`) behind a display
-of goods; the engine dims it by day and raises it at dusk.
+period colour per model here (the engine paints them). Lit shop windows have no glass in front of them (Unreal draws every `glass_` slot as an opaque dark room) and a shallow
+display of goods and shelves on `emit_shop`, tinted low: lit goods by day under the awnings, a glow at dusk. The
+review multiplies the vertex tint into that slot as Unreal's `M_Emit` does (`era_review.fix_emit`).
 
 The generators: `art/blender/industry/e1890.py` (shop, gasworks), `mill1880.py` (the mill and its lofts), `e1935.py`
 (cinema, parade, garage, factory), `e1965.py` (precinct, car park, cooling tower, office slab, civic centre, filling
@@ -15,9 +16,10 @@ periods of shop front, course roofs for big slate roofs, posters with no words) 
 
 | Id | Era | Tiles | Height | Triangles (exported) |
 |---|---|---|---|---|
-| `shop_1890_a` | Brick and Steam | 1 x 2 | 14.6 m | 19,910 |
-| `industry_mill_1880_a` | Brick and Steam | 6 x 3 | 18.6 m eaves, chimney 39.8 m | 122,425 (over the 60k guideline) |
-| `industry_mill_1880_a_loft` | Contemporary | 6 x 3 | as the mill | 139,533 (over the 60k guideline) |
+| `shop_1890_a` | Brick and Steam | 1 x 2 | 14.6 m | 20,744 |
+| `shop_1890_corner_a` | Brick and Steam | 2 x 2 | turret 19.9 m | 35,563 |
+| `industry_mill_1880_a` | Brick and Steam | 6 x 3 | 18.6 m eaves, chimney 39.8 m | 56,671 (was 122,425) |
+| `industry_mill_1880_a_loft` | Contemporary | 6 x 3 | as the mill | 53,251 (was 139,533) |
 | `industry_gasworks_1880_a` | Brick and Steam | 5 x 5 | 27.0 m | 40,481 |
 | `cinema_1935_a` | Deco and Wire | 3 x 4 | fin tower 22.1 m | 39,617 |
 | `shop_1930_parade_a` | Deco and Wire | 4 x 1 | 9.4 m | 13,494 |
@@ -31,7 +33,7 @@ periods of shop front, course roofs for big slate roofs, posters with no words) 
 | `industry_power_1965_tower_a` | Concrete and Sodium | 12 x 12 | 110.9 m | 14,968 |
 | `office_1995_a` | Contemporary | 4 x 3 | 44.3 m | 33,810 |
 
-The shop, the parade and the precinct block report a footprint overrun in their sidecars on purpose: their end walls
+The shop, the corner pub, the parade and the precinct block report a footprint overrun in their sidecars on purpose: their end walls
 stand on the tile edges so they chain into a continuous street (`strict=False`).
 
 ## What a review found and what changed
@@ -69,6 +71,9 @@ these scenes (the life area's), and the chimneys stand cold (smoke and steam are
 
 ### More close views
 
+![The corner pub of 1890 at a crossroads](corner_1890_game.jpg)
+![Its turret, faience ground floor and frosted windows](corner_1890_near.jpg)
+
 ![The mill of 1880 and its yard](mill_1880_near.jpg)
 ![The mill as lofts, 1995](mill_1880_loft_near.jpg)
 ![The parade of 1930](parade_1930_near.jpg)
@@ -77,12 +82,20 @@ these scenes (the life area's), and the chimneys stand cold (smoke and steam are
 
 ## Not good enough yet
 
-- **Shop windows read black** in every era from the game camera, behind awnings and canopies. They glow at dusk
-  (emit slots); by day the street would need goods and life outside the shops (the life area's) to read as busy.
-- **The mills are twice the building triangle guideline** (122k and 140k against 60k): bevels on the brick walls
-  round some 150 windows. They need a pass to drop the wall bevels and simplify the glazing bars.
+- **The 1960s precinct's shop fronts** stay hidden from the game camera under the 3 m canopy (the 1890 and 1930 shops
+  now show lit goods by day). The canopy's fluorescent soffit and coloured fascias carry the precinct by day and dusk.
 - **The office's curtain wall** wants lit floors and some variety in the glass, or it reads as a black box at dusk.
 - **The cinema's faience** should be warmer and less streaked (a glaze sheds dirt in sheets, not in drips).
 - The cooling towers and the 1970 office were reviewed only in tight first framings; their wider views are queued
   behind the game recordings on the build PC. The civic centre's fountain fix (darker basin, a smaller puddle) is in the code
   and waits for the same window.
+
+## Third pass (2026-11-14, evening)
+
+- **The mills cut to the building budget**: 122k to 57k and 140k to 53k triangles. Walls, quoins and reveals
+  unbevelled (below a pixel from the game camera), a lean fifteen-pane window (only the faces that can be seen),
+  course roofs on the engine and boiler houses, light plants. Silhouette, windows and chimney unchanged.
+- **Shop windows show by day**: see above.
+- **`shop_1890_corner_a`**, the corner public house, built to the 1890 set: four storeys, green glazed faience
+  ground floor with frosted lower lights, an octagonal corner turret with a lead ogee cap over the corner door, a
+  blank hanging sign, the cellar flap with barrels, a back wing and a yard with empties.

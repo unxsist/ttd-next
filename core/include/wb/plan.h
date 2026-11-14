@@ -24,6 +24,7 @@ enum class PlanWhat : u8 {
     Signal = 3,   // signals on one piece: PlanItem::signal says for which directions
     Land = 4,     // a corner of the land moved: x, y are the corner, level its new height, d[0] the change
     Rail = 5,     // a tile's track converted: PlanItem::rail is the kind it becomes (layer as given)
+    Building = 6, // a town's building cleared (an elevated station's plaza): x, y its south-west tile, cost what it takes
 };
 
 struct PlanItem {

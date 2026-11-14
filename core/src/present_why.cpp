@@ -156,7 +156,10 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NeedsFlatLand: return n1 > 0 ? "The ground here rises " + num(n1) + " m; it needs to be within 3 m of level." : std::string("This needs level ground.");
     case Err::SlopeNotAllowed: return "Track cannot lie on ground this steep or this uneven.";
     case Err::HeightLimit: return "The land cannot go any higher or lower here.";
-    case Err::ObjectInTheWay: return "Something is built here: a house, a farm or a works. Go round it.";
+    case Err::ObjectInTheWay:
+        if (n1 == 1) return "Something is built here, where the elevated station's roof and piers stand: it is 32 m wide and needs two tiles each side of the platform clear of buildings.";
+        if (n1 == 2) return "A building " + num(n2) + " m tall stands here. A guideway passes over houses, terraces and low blocks up to 12 m, never over towers: go round it.";
+        return "Something is built here: a house, a farm or a works. Go round it.";
     case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
     case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it.";
     case Err::StationInTheWay: return "A station or a depot is here. Take it away first, or build round it.";
@@ -165,6 +168,9 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::NothingThere: return "There is nothing here to take away.";
     case Err::NotOwner: return "This belongs to another company.";
     case Err::NoClearance:
+        if (n2 == 1) // a guideway's beam (plan_guide_piece)
+            return "The guideway's beam is too low here: it must clear a building by 3 m, and a road or track by 6 m" + (n1 > 0 ? std::string(" (there is ") + num(n1) + " m)." : std::string(".")) +
+                   " Start it higher, or go round.";
         return n1 > 0 ? "There is only " + num(n1) + " m of room here; a train needs 7 m to pass under a bridge." : std::string("There is not enough room above for a train to pass under.");
     case Err::NoCover:
         return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here."));
@@ -201,10 +207,11 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
         return "The guideway's beams reach " + num(n1) + " m between pylons" + (n2 > 0 ? ", and here they would have to span " + num(n2) + " m." : std::string(".")) +
                " Put a pylon where the ground is free.";
     case Err::NoPylonHere:
-        return n1 > 0 ? "A pylon can carry the guideway at most 18 m up, and it would have to be " + num(n1) + " m tall here."
-                      : std::string("A pylon cannot stand on a road, on track or where a building is.");
+        return n1 > 0 ? "A pylon can carry the guideway at most 28 m up, and it would have to be " + num(n1) + " m tall here."
+                      : std::string("A pylon cannot stand where a building is, on a junction or a busy road, or on track other than your own straight line (it stands at the lineside).");
     case Err::CurveTooTight: return "The maglev takes only wide curves: the guideway turns on curves of at least " + num(n1) + " m radius, with room for them on both sides.";
     case Err::CurveOffTrack: return "The track here does not follow the curve of " + num(n1) + " m it should make.";
+    case Err::RoadInTheWay: return "A road is here. Track crosses a road only straight across it, on level ground; a guideway passes over it.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
     default: break;
     }

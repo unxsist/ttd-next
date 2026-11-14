@@ -1170,7 +1170,7 @@ void FWbUi::DrawCredits()
 	// .brand.small
 	Ico(TEXT("logo"), X, Y + 4.0f, 36.0f, P->AccentText);
 	D.TextBox(X + 52.0f, Y, 28.0f, TEXT("WAYBILL"), FWbFont::W(600, 26.0f, 0.18f), P->Text);
-	D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Working title · version 0.2, First Haul"), FCap, P->Text3);
+	D.TextBox(X + 52.0f, Y + 28.0f, 16.0f, TEXT("Working title · version 0.3, The Decades"), FCap, P->Text3);
 	Y += 44.0f + 14.0f;
 	HLine(X, Y, Inner, P->Line);
 	Y += 1.0f;

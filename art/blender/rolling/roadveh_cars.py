@@ -120,7 +120,7 @@ def car(vid, era, d):
     glass_rear = None if kind in ("estate", "hatch", "suv") else (Y(rf1) + 0.03, Y(rw1) - 0.02)
     spec = dict(L=L, top=top, rail=rail, belt=belt, bot=bot, wb=wb_, wt=wt, sig=d.get("sig", {"top": 0.05, "rail": 0.04, "belt": 0.06, "bot": 0.05, "wb": 0.03, "wt": 0.05}),
                 bulge=d.get("bulge", 0.012), rs=d.get("rs", 0.05), arches=[(ya_f, r, ar), (ya_r, r, ar)], x_in=track / 2 - tw / 2 - 0.035,
-                up_f=[0.07, 0.5, 0.93], low_f=[0.3, 0.62], roof_n=5, roof_ex=d.get("roof_ex", 3.2), step=d.get("step", 0.135), arch_step=0.07,
+                up_f=[0.07, 0.5, 0.93], low_f=[0.3, 0.62], roof_n=5, roof_ex=d.get("roof_ex", 3.2), step=d.get("step", 0.135), arch_step=d.get("arch_step", 0.07),
                 glass_side=[(Y(a), Y(b)) for a, b in d["windows"]], glass_front=glass_front, glass_rear=glass_rear,
                 breaks=[Y(a) for a, b in d["doors"]] + [Y(b) for a, b in d["doors"]], crease=d.get("crease", 34.0))
     B = R.Body(spec)
@@ -920,11 +920,11 @@ def wing(ya, r, xc, w, y_front, y_back, z_front, z_back, slot="m_car_paint", nam
     it and down to z_back behind (onto a running board), centred at x = xc, w wide."""
     R_ = r + 0.10
     pts = [(xc, y_front, z_front)]
-    for t in np.linspace(168, 12, 15):
+    for t in np.linspace(168, 12, 10):
         a = math.radians(t)
         pts.append((xc, ya + R_ * math.cos(a), r + R_ * math.sin(a)))
     pts.append((xc, y_back, z_back))
-    pts = rs.fillet_path(pts, 0.25, 4)
+    pts = rs.fillet_path(pts, 0.25, 3)
     sec = [(-0.012, -w / 2), (0.0, -w / 2), (0.05, -w * 0.32), (0.075, 0.0), (0.05, w * 0.32), (0.0, w / 2), (-0.012, w / 2), (0.035, w * 0.30), (0.055, 0.0), (0.035, -w * 0.30)]
     rs.material(slot)
     ob = shapes.sweep(sec, pts, name=name, mat=slot, part="wings", up=(1, 0, 0))
@@ -936,7 +936,7 @@ def wing(ya, r, xc, w, y_front, y_back, z_front, z_back, slot="m_car_paint", nam
 def car_1930s(vid, era, d):
     """A car of the 1930s: car() makes the body (high, narrow, upright), then separate wings over the wheels joined by
     running boards, a tall chrome radiator shell, free-standing head lamps on a bar, a blade bumper, a spare wheel."""
-    v = car(vid, era, dict(d, style="1930", flank_strip=False))
+    v = car(vid, era, dict(d, style="1930", flank_strip=False, step=d.get("step", 0.18), arch_step=d.get("arch_step", 0.11)))
     B = v.B
     L = d["L"]
     y0 = -L / 2

@@ -1,0 +1,63 @@
+{
+ "id": "wheel_van_2000_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -0.105,
+   -0.35,
+   -0.35
+  ],
+  "max": [
+   0.105,
+   0.35,
+   0.35
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 784,
+ "materials": [
+  "nosnow_rubber",
+  "m_wheel_paint",
+  "m_chrome"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 52664,
+ "problems": [],
+ "notes": "wheel of van_2000_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "part_kind": "wheel",
+ "wmask": {
+  "file": "wheel_van_2000_a_wmask.png",
+  "size": 256,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 146.4,
+  "coverage": 0.535,
+  "area_m2": 1.64,
+  "borrowed_faces": 0,
+  "seconds": 13.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.354,
+   0.07,
+   0.321,
+   0.54
+  ]
+ },
+ "part_of": "van_2000_a",
+ "surfaces": {},
+ "age": 0.55
+}

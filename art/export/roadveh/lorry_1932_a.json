@@ -1,0 +1,285 @@
+{
+ "id": "lorry_1932_a",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 6.696,
+ "bounds": {
+  "min": [
+   -1.0874,
+   -3.41,
+   0.5736
+  ],
+  "max": [
+   1.0874,
+   3.286,
+   2.55
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_lorry_1930_a",
+   "kind": "wheel",
+   "at": [
+    0.85,
+    -2.45,
+    0.45
+   ],
+   "radius": 0.45,
+   "side": "right",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_lorry_1930_a",
+   "kind": "wheel",
+   "at": [
+    -0.85,
+    -2.45,
+    0.45
+   ],
+   "radius": 0.45,
+   "side": "left",
+   "steer": true
+  },
+  {
+   "mesh": "wheel_lorry_1930_a",
+   "kind": "wheel",
+   "at": [
+    0.85,
+    1.55,
+    0.45
+   ],
+   "radius": 0.45,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_lorry_1930_a",
+   "kind": "wheel",
+   "at": [
+    -0.85,
+    1.55,
+    0.45
+   ],
+   "radius": 0.45,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_head_l": [
+   -0.42,
+   -3.17,
+   1.45
+  ],
+  "light_head_r": [
+   0.42,
+   -3.17,
+   1.45
+  ],
+  "light_tail_l": [
+   -0.98,
+   3.3,
+   1.0
+  ],
+  "light_tail_r": [
+   0.98,
+   3.3,
+   1.0
+  ],
+  "exhaust": [
+   0.6,
+   1.75,
+   0.55
+  ],
+  "door_l_1": [
+   -0.98,
+   -1.25,
+   0.8
+  ],
+  "door_r_1": [
+   0.98,
+   -1.25,
+   0.8
+  ],
+  "driver": [
+   -0.45,
+   -1.25,
+   2.05
+  ]
+ },
+ "tris": 12730,
+ "materials": [
+  "m_car_paint",
+  "nosnow_black",
+  "glass_car",
+  "m_chrome",
+  "nosnow_steel",
+  "emit_head",
+  "m_lorry_paint",
+  "m_wood",
+  "m_canvas",
+  "emit_tail"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 852232,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ",
+ "wmask": {
+  "file": "lorry_1932_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 84.6,
+  "coverage": 0.617,
+  "area_m2": 90.49,
+  "borrowed_faces": 634,
+  "seconds": 9.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.456,
+   0.055,
+   0.154,
+   0.379
+  ]
+ },
+ "width": 2.175,
+ "height": 2.55,
+ "wheelbase": 4.0,
+ "front_axle_y": -2.45,
+ "track": 1.7,
+ "era": 1930,
+ "max_speed_kmh": 50,
+ "paint_slot": "m_car_paint",
+ "tris_all_parts_drawn": 16250,
+ "age": 0.65,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_wood": {
+   "texture": "timber_weathered",
+   "library": "world",
+   "covers_m": [
+    1.8006,
+    1.8006
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_lorry_1930_a"
+ ],
+ "material_params": {
+  "m_car_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.32,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_chrome": {
+   "base_color_linear": [
+    0.6172,
+    0.6308,
+    0.6584
+   ],
+   "roughness": 0.16,
+   "metallic": 1.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_lorry_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
+  "m_wood": {
+   "base_color_linear": [
+    0.15,
+    0.1022,
+    0.0648
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "m_canvas": {
+   "base_color_linear": [
+    0.162,
+    0.15,
+    0.107
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  }
+ }
+}

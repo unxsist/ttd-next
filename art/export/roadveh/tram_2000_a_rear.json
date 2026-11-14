@@ -1,0 +1,317 @@
+{
+ "id": "tram_2000_a_rear",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 15.012,
+ "bounds": {
+  "min": [
+   -1.337,
+   -7.5,
+   0.3
+  ],
+  "max": [
+   1.337,
+   7.5125,
+   3.62
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    -4.6,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    -4.6,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    -3.0,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    -3.0,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    3.0,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    3.0,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    0.7525,
+    4.6,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_tram_2000_a",
+   "kind": "wheel",
+   "at": [
+    -0.7525,
+    4.6,
+    0.33
+   ],
+   "radius": 0.33,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_head_l": [
+   -1.045,
+   7.53,
+   0.68
+  ],
+  "light_head_r": [
+   1.045,
+   7.53,
+   0.68
+  ],
+  "light_tail_l": [
+   -1.045,
+   7.53,
+   0.83
+  ],
+  "light_tail_r": [
+   1.045,
+   7.53,
+   0.83
+  ],
+  "hitch": [
+   0.0,
+   -7.58,
+   0.6
+  ],
+  "driver": [
+   -0.4,
+   6.6,
+   2.0
+  ],
+  "door_l_1": [
+   -1.325,
+   -1.6,
+   0.32
+  ],
+  "door_r_1": [
+   1.325,
+   -1.6,
+   0.32
+  ],
+  "door_l_2": [
+   -1.325,
+   2.3,
+   0.32
+  ],
+  "door_r_2": [
+   1.325,
+   2.3,
+   0.32
+  ]
+ },
+ "tris": 8288,
+ "materials": [
+  "m_bus_paint",
+  "nosnow_black",
+  "glass_car",
+  "nosnow_black_rubber",
+  "emit_display",
+  "emit_head",
+  "m_car_trim",
+  "emit_tail"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 527732,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Rear section of the Sparrow tram (tram_2000_a): its hitch meets the front section's.",
+ "wmask": {
+  "file": "tram_2000_a_rear_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 64.4,
+  "coverage": 0.804,
+  "area_m2": 203.2,
+  "borrowed_faces": 0,
+  "seconds": 9.3,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.155,
+   0.031,
+   0.063,
+   0.686
+  ]
+ },
+ "width": 2.674,
+ "height": 3.62,
+ "wheelbase": 7.6,
+ "front_axle_y": -4.6,
+ "axles": [
+  -4.6,
+  -3.0,
+  3.0,
+  4.6
+ ],
+ "track": 1.505,
+ "era": 1997,
+ "seats": 34,
+ "max_speed_kmh": 70,
+ "hitch": [
+  0.0,
+  -7.58,
+  0.6
+ ],
+ "paint_slot": "m_bus_paint",
+ "tris_all_parts_drawn": 12512,
+ "age": 0.4,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_tram_2000_a"
+ ],
+ "material_params": {
+  "m_bus_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "glass_car": {
+   "base_color_linear": [
+    0.008,
+    0.011,
+    0.0137
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_black_rubber": {
+   "base_color_linear": [
+    0.0065,
+    0.0065,
+    0.007
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "emit_display": {
+   "base_color_linear": [
+    1.0,
+    0.305,
+    0.0212
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_head": {
+   "base_color_linear": [
+    1.0,
+    0.9216,
+    0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_car_trim": {
+   "base_color_linear": [
+    0.0116,
+    0.0123,
+    0.013
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  }
+ }
+}

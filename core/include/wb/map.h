@@ -69,6 +69,10 @@ struct Tile {
     i8 formation_level = 0;  // its level; for a rising formation, the level of its low edge
     u8 bridge_kind = 0;      // index into Content::bridges of the deck above this tile
     u16 depot = 0;           // depot slot index + 1, or 0
+    // Path signals: bit (2 * slot + direction), slot 0..5 a surface piece, 6 the bridge deck's
+    // piece, 7 the tunnel's. A signal stands at the exit node of its directed piece and faces
+    // trains travelling that way (wb/track.h: signal_bit, piece_has_signal).
+    u16 signals = 0;
 };
 
 // A formation is level, or rises exactly one level across the tile towards one side.

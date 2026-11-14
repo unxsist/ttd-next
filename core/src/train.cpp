@@ -56,26 +56,116 @@ PieceRef depot_exit_ref(const Depot& d) {
     return make_ref(d.tile, kLayerSurface, piece, kPieceEndB[piece] == d.entry ? 0u : 1u);
 }
 
-// Station blocks: the whole way to the end of the next platform, or nothing. Path signals
-// (slice 2) will end the stretch at the next signal instead of the next platform.
-bool claim_leg(World& w, u32 index, u32& holder_out) {
+// ---- Movement authority (docs/mechanics/04) ---------------------------------------
+// With station blocks a train moves only over track it has been given: its authority, the
+// reserved steps of its path up to res_idx. An authority ends at a signal that faces the
+// train, where the train then fits clear of every junction, or at its platform. With no
+// signals on the way that is the whole stretch to the next platform.
+
+struct Grant {
+    bool ok = true;
+    WaitReason why = WaitReason::None;
+    u32 holder = kNoId; // index of the train in the way
+    PieceRef piece = 0; // the piece it could not have
+};
+
+// Held at the signal on path step k, would the train stand clear of every junction behind it?
+bool fits_at(const World& w, const Train& t, u32 k) {
+    i64 span = t.spec.length_mm + balance::kFitMarginMm + balance::kSignalMarginMm;
+    for (u32 j = k;; --j) {
+        if (piece_in_conflict(w.map, t.path[j].ref)) return false;
+        span -= t.path[j].len;
+        if (span <= 0 || j == 0) return true;
+    }
+}
+
+// The head-on rule. Beyond the signal on step k, as far as the next place where the train
+// has a choice of ways or could stop again, is any track held by a train coming towards it?
+// Then it must not go to that signal: the other train needs the way it would stand in.
+u32 head_on_holder(World& w, const Train& t, u32 index, u32 k) {
+    const TrackGraph& g = w.track_graph();
+    const u32 run_first = t.legs[0].run_first;
+    u32 seen = 0;
+    for (u32 j = k + 1; j < t.path.size() && j < run_first && seen < balance::kHeadOnScan; ++j, ++seen) {
+        const PieceRef r = t.path[j].ref;
+        const u32 holder = w.res.blocker(r);
+        if (holder != kNoId && holder != index) {
+            const int dir = train_claim_direction(w, holder, r);
+            if (dir >= 0 && dir != static_cast<int>(ref_dir(r))) return holder;
+        }
+        if (piece_has_signal(w.map, r)) break; // the next place it could wait
+        const i32 d = g.find(r);
+        if (d >= 0 && g.succ_end(static_cast<u32>(d)) - g.succ_first(static_cast<u32>(d)) > 1) break; // a way round begins here
+    }
+    return kNoId;
+}
+
+// More track for the train: from the end of what it holds to the next place it may stop.
+// All of it or none.
+Grant extend_authority(World& w, u32 index) {
     Train& t = w.trains.at(index);
-    u32 last = t.legs[0].run_last;
+    Grant g;
+    const Leg& leg = t.legs[0];
+    if (t.res_idx >= leg.run_last) return g;
+    u32 last = leg.run_last;
+    // A signal inside its own platform does not hold it: it stops at the platform.
+    for (u32 k = t.res_idx + 1; k < leg.run_first; ++k) {
+        if (!piece_has_signal(w.map, t.path[k].ref) || !fits_at(w, t, k)) continue;
+        const u32 coming = head_on_holder(w, t, index, k);
+        if (coming != kNoId) {
+            g.ok = false;
+            g.why = WaitReason::HeadOn;
+            g.holder = coming;
+            g.piece = t.path[k].ref;
+            return g;
+        }
+        last = k;
+        break;
+    }
     for (u32 k = t.res_idx + 1; k <= last; ++k) {
         const u32 holder = w.res.blocker(t.path[k].ref);
-        if (holder == index) { // it comes round to track it stands on itself: far enough
+        if (holder == kNoId) continue;
+        if (holder == index && k > t.res_idx + 1) { // it comes round to track it stands on itself: far enough
             last = k - 1;
             break;
         }
-        if (holder != kNoId) {
-            holder_out = holder;
-            return false;
-        }
+        g.ok = false;
+        g.why = k >= leg.run_first && holder != index ? WaitReason::NoPlatform : WaitReason::TrackOccupied;
+        g.holder = holder != index ? holder : kNoId; // (a train longer than the loop it runs round waits for itself)
+        g.piece = t.path[k].ref;
+        return g;
     }
     for (u32 k = t.res_idx + 1; k <= last; ++k) w.res.try_reserve(t.path[k].ref, index);
     t.res_idx = max_of(t.res_idx, last);
     t.claimed = true;
-    return true;
+    return g;
+}
+
+// The way beyond what it holds, planned again from there with the traffic as it is now: a
+// free platform, the other track of a loop.
+void replan_ahead(World& w, u32 index) {
+    Train& t = w.trains.at(index);
+    const u16 stop = t.legs[0].stop;
+    t.path.resize(static_cast<std::size_t>(t.res_idx) + 1);
+    t.leg_count = 0;
+    t.next_stop = stop;
+    train_plan_leg(w, index);
+}
+
+// It did not get the track it asked for: remember why, and since when (the longest wait is served first).
+void note_refusal(World& w, Train& t, const Grant& g) {
+    if (t.need_since == 0xFFFFFFFFu) t.need_since = w.tick;
+    t.reason = t.deadlocked ? WaitReason::Deadlocked : g.why;
+    t.blocked_by = g.holder != kNoId ? w.trains.id_at(g.holder) : kNoId;
+    t.wait_ref = g.piece;
+}
+
+void note_granted(Train& t) {
+    t.need_since = 0xFFFFFFFFu;
+    t.deadlocked = false;
+    t.reason = WaitReason::None;
+    t.blocked_by = kNoId;
+    t.wait_ref = 0;
 }
 
 // Does the engine have to run round when the train changes direction? Not when the vehicle
@@ -98,6 +188,8 @@ bool try_turn(World& w, u32 index, i64 forward_cost) {
     i64 toff = 0;
     tail_position(t, t.spec.length_mm, ti, toff);
     const u16 stop = static_cast<u16>((t.leg_count > 0 ? t.legs[0].stop : t.next_stop) % line->stops.size());
+    for (u32 k = ti; k <= t.head_idx; ++k) // not against a signal that makes its own track one-way
+        if (piece_one_way_against(w.map, ref_reverse(t.path[k].ref))) return false;
     const i64 back = route_cost(w, index, ref_reverse(t.path[ti].ref), line->stops[stop], nullptr);
     if (back < 0) return false;
     const bool run_round = needs_run_round(w, t);
@@ -184,8 +276,9 @@ bool depart(World& w, u32 index) {
         if (t.stood % kBlockRetryTicks == 0) try_turn(w, index, -1);
         return false;
     }
-    // Station blocks: with no signals the stretch to the next platform is one block. The
-    // train plans now, with the traffic as it is, and leaves only when the whole way is its own.
+    // Station blocks: the train plans now, with the traffic as it is, and leaves only when
+    // the way to the next signal (with none, to its next platform) is its own.
+    if (t.need_since == 0xFFFFFFFFu) t.need_since = w.tick;
     if (t.retry_in > 0) {
         --t.retry_in;
         return false;
@@ -205,21 +298,21 @@ bool depart(World& w, u32 index) {
             world_event(w, EventType::TrainLost, w.trains.id_at(index), line->stops[t.next_stop % line->stops.size()].station);
         }
         t.reason = WaitReason::NoRoute;
+        t.blocked_by = kNoId;
+        t.deadlocked = false;
         if (!t.at_stop) t.state = TrainState::NoRoute;
         return false;
     }
-    u32 holder = kNoId;
-    if (!claim_leg(w, index, holder)) {
+    const Grant grant = extend_authority(w, index);
+    if (!grant.ok) {
         train_reset_route(w, index);
         t.retry_in = kBlockRetryTicks;
-        t.reason = WaitReason::TrackOccupied;
-        t.blocked_by = w.trains.id_at(holder);
+        note_refusal(w, t, grant);
         if (!t.at_stop) t.state = TrainState::Blocked;
         return false;
     }
     t.retry_in = 0;
-    t.reason = WaitReason::None;
-    t.blocked_by = kNoId;
+    note_granted(t);
     return true;
 }
 
@@ -237,33 +330,8 @@ void depot_step(World& w, u32 index) {
         t.reason = WaitReason::NoLine;
         return;
     }
-    // With no signals, trains pass each other only at platforms. If every platform of the
-    // line's stations but one already has a train to itself, one more would leave them all
-    // standing face to face for good: it stays in until a platform is added.
-    {
-        u32 platforms = 0;
-        std::vector<PlatformRun> runs;
-        for (std::size_t k = 0; k < line->stops.size(); ++k) {
-            bool seen = false;
-            for (std::size_t j = 0; j < k; ++j) seen = seen || line->stops[j].station == line->stops[k].station;
-            const Station* st = w.stations.get(line->stops[k].station);
-            if (seen || st == nullptr) continue;
-            w.station_runs(*st, runs);
-            platforms += static_cast<u32>(runs.size());
-        }
-        u32 out_already = 0;
-        for (u32 i = 0; i < w.trains.slot_count(); ++i) {
-            if (!w.trains.alive_at(i) || i == index) continue;
-            const Train& other = w.trains.at(i);
-            if (other.line == t.line && other.state != TrainState::Limbo && other.state != TrainState::InDepot) ++out_already;
-        }
-        if (w.signalling != 0 && out_already + 1 >= platforms) {
-            t.reason = WaitReason::NoPlatform;
-            t.blocked_by = kNoId;
-            return;
-        }
-    }
     const PieceRef out = depot_exit_ref(*depot);
+    if (t.need_since == 0xFFFFFFFFu) t.need_since = w.tick;
     const u32 holder = w.res.blocker(out);
     if (holder != kNoId) { // another train is still coming out
         t.reason = WaitReason::TrackOccupied;
@@ -287,24 +355,24 @@ void depot_step(World& w, u32 index) {
         t.next_stop = static_cast<u16>(k);
         planned = train_plan_leg(w, index);
     }
-    u32 other = kNoId;
     w.res.try_reserve(out, index);
-    if (!planned || (w.signalling != 0 && !claim_leg(w, index, other))) {
+    Grant grant;
+    if (planned && w.signalling != 0) grant = extend_authority(w, index);
+    if (!planned || !grant.ok) {
         w.res.release(out, index);
         t.path.clear();
         t.leg_count = 0;
         t.next_stop = 0;
         t.claimed = false;
-        t.reason = planned ? WaitReason::TrackOccupied : WaitReason::NoRoute;
-        t.blocked_by = planned ? w.trains.id_at(other) : kNoId;
+        t.reason = planned ? grant.why : WaitReason::NoRoute;
+        t.blocked_by = planned && grant.holder != kNoId ? w.trains.id_at(grant.holder) : kNoId;
         return;
     }
     t.state = TrainState::Starting;
     t.emerging = true;
     t.at_stop = false;
     t.last_station = kNoId;
-    t.reason = WaitReason::None;
-    t.blocked_by = kNoId;
+    note_granted(t);
     t.retry_in = 0;
     world_event(w, EventType::TrainLeftDepot, w.trains.id_at(index), t.depot);
 }
@@ -326,6 +394,53 @@ void train_update_stops(Train& t) {
         }
         l.stop_idx = idx;
         l.stop_off = static_cast<i32>(min_of<i64>(c, t.path[idx].len));
+    }
+}
+
+int train_claim_direction(const World& w, u32 index, PieceRef piece) {
+    if (!w.trains.alive_at(index)) return -1;
+    const Train& t = w.trains.at(index);
+    for (u32 k = t.tail_idx; k <= t.res_idx && k < t.path.size(); ++k)
+        if (ref_key(t.path[k].ref) == ref_key(piece)) return static_cast<int>(ref_dir(t.path[k].ref));
+    return -1;
+}
+
+// Trains that wait for each other in a ring will wait for ever. Find such rings, in the same
+// order on every machine, mark their trains and report each ring once.
+void trains_check_deadlocks(World& w) {
+    const u32 n = w.trains.slot_count();
+    const auto waiting = [&](u32 i) {
+        if (i >= n || !w.trains.alive_at(i)) return false;
+        const Train& t = w.trains.at(i);
+        return t.need_since != 0xFFFFFFFFu && w.tick - t.need_since >= balance::kDeadlockAfter && t.speed_q == 0 &&
+               t.state != TrainState::InDepot && t.state != TrainState::Limbo && w.trains.valid(t.blocked_by);
+    };
+    std::vector<u32> ring;
+    for (u32 i = 0; i < n; ++i) {
+        if (!waiting(i) || w.trains.at(i).deadlocked) continue;
+        ring.clear();
+        bool closed = false;
+        for (u32 cur = i; ring.size() <= n;) {
+            ring.push_back(cur);
+            const u32 next = pool_index(w.trains.at(cur).blocked_by);
+            if (next == i) {
+                closed = true;
+                break;
+            }
+            bool seen = !waiting(next);
+            for (const u32 r : ring) seen = seen || r == next;
+            if (seen) break; // it waits for a train that moves, or for a ring it is not part of
+            cur = next;
+        }
+        if (!closed) continue;
+        u32 ids[4] = {kNoId, kNoId, kNoId, kNoId};
+        for (std::size_t k = 0; k < ring.size(); ++k) {
+            Train& t = w.trains.at(ring[k]);
+            t.deadlocked = true;
+            t.reason = WaitReason::Deadlocked;
+            if (k < 4) ids[k] = w.trains.id_at(ring[k]);
+        }
+        world_event(w, EventType::Deadlock, ids[0], ids[1], ids[2], ids[3], static_cast<i64>(ring.size()));
     }
 }
 
@@ -510,6 +625,37 @@ void train_step(World& w, u32 index) {
     const TrainSpec& sp = t.spec;
     const i64 length = sp.length_mm;
     const i64 brake = max_of<i64>(1, (static_cast<i64>(sp.brake_mm_s2) * kBrakeCurvePercent) / 100);
+
+    // Path signals: a running train asks for the next stretch before its brakes would have to
+    // come on for the end of what it holds. Refused, it keeps what it has and stops at that end.
+    Grant refused;
+    if (blocks && t.leg_count > 0) {
+        i64 top = sp.max_speed_mm_s;
+        if (line != nullptr && line->speed_limit_mm_s > 0) top = min_of<i64>(top, line->speed_limit_mm_s);
+        const i64 need = top * top / (2 * brake) + top * balance::kLeadTicks / kTicksPerSecond;
+        for (int step = 0; step < balance::kExtendSteps && t.leg_count > 0 && t.res_idx < t.legs[0].run_last; ++step) {
+            i64 held = static_cast<i64>(t.path[t.head_idx].len) - t.head_off;
+            for (u32 k = t.head_idx + 1; k <= t.res_idx; ++k) held += t.path[k].len;
+            if (held >= need) break;
+            Grant g = extend_authority(w, index);
+            if (!g.ok) {
+                if (t.retry_in > 0) {
+                    --t.retry_in;
+                } else { // look for another way at once, and then every second
+                    t.retry_in = kBlockRetryTicks;
+                    replan_ahead(w, index);
+                    if (t.leg_count == 0) break; // no way at all from here: it stops and thinks again
+                    g = extend_authority(w, index);
+                }
+            }
+            if (!g.ok) {
+                refused = g;
+                break;
+            }
+            t.retry_in = 0;
+            note_granted(t);
+        }
+    }
     const i64 v_now = mm_s_from_speed_q(t.speed_q);
     const i64 brake_dist = (v_now * v_now) / (2 * brake);
     const i64 tick_move = (t.speed_q >> 16) + 2;
@@ -560,7 +706,7 @@ void train_step(World& w, u32 index) {
     i64 want = has_leg ? horizon + kHeadGapMm : brake_dist + 2 * tick_move + kHeadGapMm;
     if (d_stop >= 0) want = min_of(want, d_stop);
     bool blocked = false;
-    while (frontier < want && static_cast<std::size_t>(t.res_idx) + 1 < path_size) {
+    while (!blocks && frontier < want && static_cast<std::size_t>(t.res_idx) + 1 < path_size) {
         if (!w.res.try_reserve(t.path[t.res_idx + 1].ref, index)) {
             blocked = true;
             break;
@@ -569,6 +715,9 @@ void train_step(World& w, u32 index) {
         frontier += t.path[t.res_idx].len;
     }
     i64 d_limit = blocked ? max_of<i64>(0, frontier - kHeadGapMm) : frontier;
+    // Held at a signal, it stands a little before it.
+    const bool short_of_way = blocks && has_leg && t.res_idx < t.legs[0].run_last;
+    if (short_of_way && piece_has_signal(w.map, t.path[t.res_idx].ref)) d_limit = max_of<i64>(0, frontier - balance::kSignalMarginMm);
     if (d_stop >= 0) d_limit = min_of(d_limit, d_stop);
     vmax2 = min_of(vmax2, 2 * brake * d_limit);
     if (!has_leg) vmax2 = 0; // nowhere to go: come to a stand
@@ -657,10 +806,13 @@ void train_step(World& w, u32 index) {
     }
     t.reason = WaitReason::None;
     t.blocked_by = kNoId;
+    if (!refused.ok) note_refusal(w, t, refused);
     if (t.speed_q == 0 && move == 0) {
         if (!has_leg) {
             t.state = has_line ? TrainState::NoRoute : TrainState::Idle;
             t.reason = has_line ? WaitReason::NoRoute : WaitReason::NoLine;
+        } else if (short_of_way) {
+            t.state = TrainState::Blocked; // at the end of its authority: the reason is the refusal's
         } else if (blocked) {
             t.state = TrainState::Blocked;
             t.reason = WaitReason::TrackOccupied;

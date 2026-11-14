@@ -12,7 +12,7 @@ One optimised build (`-O2`, no debug info) with `-Wall -Wextra -Wpedantic -Wshad
 
 | Test | What it proves |
 |---|---|
-| `wb_tests` | 45 cases: foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
+| `wb_tests` | 48 cases (and growing with slice 2: path signals, a passing loop, four trains on a junction, a reported deadlock): foundations, map and terraform rules, track, trains, determinism, snapshots, map files, presentation, the facade across threads, Hollowbrook, and slice 1 (`test_game.cpp`): plans, the drag tool, a scripted game on two towns and a river (money by the books, the same hash when replayed, and when saved half-way and continued), a recorded game replayed from its text, a second train waiting for the block, the snapshot the screen reads |
 | `wb_tests_unity` | the same cases against the library compiled as one translation unit, the way Unreal builds it |
 | `wb_source_checks` | no floating point in the simulation, no presentation includes there, no exceptions / RTTI / iostream / macro-prone names, and every source file is in `wb_core_unity.cpp` |
 

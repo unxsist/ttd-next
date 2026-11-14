@@ -16,6 +16,23 @@ bool piece_present(const Map& map, PieceRef r) {
     }
 }
 
+bool piece_has_signal(const Map& map, PieceRef r) {
+    const u32 ti = ref_tile(r);
+    return ti < map.tile_count() && (map.tile_at(ti).signals & signal_bit(r)) != 0;
+}
+
+bool piece_one_way_against(const Map& map, PieceRef r) {
+    const u32 ti = ref_tile(r);
+    if (ti >= map.tile_count()) return false;
+    const u16 s = map.tile_at(ti).signals;
+    return (s & signal_bit(ref_reverse(r))) != 0 && (s & signal_bit(r)) == 0;
+}
+
+bool piece_in_conflict(const Map& map, PieceRef r) {
+    if (ref_layer(r) != kLayerSurface) return false;
+    return surface_piece_in_conflict(map.tile_at(ref_tile(r)).track, ref_piece(r));
+}
+
 i32 ref_node_level(const Map& map, PieceRef r, Edge e) {
     const u32 ti = ref_tile(r);
     const Tile& t = map.tile_at(ti);
@@ -60,7 +77,7 @@ void successors(const Map& map, PieceRef r, RefList& out) {
     pieces_from_edge(map, map.tile_x(ti) + kEdgeDx[e], map.tile_y(ti) + kEdgeDy[e], opposite_edge(e), level, cand);
     const u32 h = ref_heading(r);
     for (int i = 0; i < cand.n; ++i)
-        if (heading_turn(h, ref_heading(cand.v[i])) != 2) out.add(cand.v[i]);
+        if (heading_turn(h, ref_heading(cand.v[i])) != 2 && !piece_one_way_against(map, cand.v[i])) out.add(cand.v[i]);
 }
 
 i32 run_length(const Map& map, PieceRef first, i32 cap) {

@@ -424,6 +424,60 @@ Command drag_remove(const Map& map, Node from, Node to, const DragOptions& optio
     return c;
 }
 
+Command signals_along(const Map& map, Node from, Node to, i32 spacing, bool both, u8 company) {
+    std::vector<RouteStep> steps;
+    std::vector<SignalItem> items;
+    Node end = from;
+    if (spacing < 1) spacing = 1;
+    if (route_between(from, to, false, steps, end)) {
+        i32 since = 0;
+        for (const RouteStep& st : steps) {
+            ++since;
+            if (since < spacing || !map.has_tile(st.x, st.y)) continue;
+            const Tile& t = map.tile(st.x, st.y);
+            SignalItem it;
+            it.x = st.x;
+            it.y = st.y;
+            it.piece = st.piece;
+            it.directions = static_cast<u8>(both ? 3 : (st.dir == 0 ? 1 : 2));
+            if ((t.track & piece_bit(st.piece)) != 0) {
+                if (surface_piece_in_conflict(t.track, st.piece)) continue; // not on a junction: the next plain piece
+                it.layer = kLayerSurface;
+            } else if (t.bridge != kAxisNone && axis_piece(t.bridge) == st.piece) {
+                it.layer = kLayerBridge;
+            } else if (t.tunnel != kAxisNone && axis_piece(t.tunnel) == st.piece) {
+                it.layer = kLayerTunnel;
+            } else {
+                continue;
+            }
+            items.push_back(it);
+            since = 0;
+        }
+    }
+    Command c = cmd::set_signals(items);
+    c.company = company;
+    return c;
+}
+
+i32 standing_room_mm(const Map& map, PieceRef at) {
+    if (!piece_present(map, at) || piece_in_conflict(map, at)) return 0;
+    i64 room = ref_base_len(at);
+    PieceRef cur = at;
+    for (int guard = 0; guard < 512 && room < 2000000; ++guard) {
+        RefList behind;
+        successors(map, ref_reverse(cur), behind);
+        if (behind.n != 1) break; // the end of the track, or a junction
+        const PieceRef prev = ref_reverse(behind.v[0]);
+        if (piece_in_conflict(map, prev) || piece_has_signal(map, prev)) break;
+        RefList onward;
+        successors(map, prev, onward);
+        if (onward.n != 1) break; // a trailing junction joins here
+        room += ref_base_len(prev);
+        cur = prev;
+    }
+    return static_cast<i32>(min_of<i64>(room, 2000000));
+}
+
 // The level a new flat formation on this tile would best have: the level of what is built
 // there or next to it along the track, else the ground's (the middle of its corners).
 static i32 flat_level_for(const Map& map, i32 x, i32 y, Node a, Node b) {

@@ -593,3 +593,30 @@ The rolling stock, track and building rules above apply in everything else (mate
 prefixes, weathering masks through `wb.export_asset`, texel density, triangle budgets of their
 kind, review renders on a realistic ground from the game camera).
 
+### The guideway's section (track artist, fixed 2026-11-14: the train and the station are built to these numbers)
+
+All in the beam's own frame: x across, y along, **z = 0 the running surface** (the top of the deck).
+
+```
+             x = -1.42                 0                 +1.42
+   z =  0.00   |=========================================|      deck top = running surface, 2.80 m wide
+   z = -0.40   |__ guidance rail (steel) on each side face, z -0.04 .. -0.34, outer face at |x| = 1.42
+        stator pack under each edge: |x| 1.06 .. 1.36, z -0.40 .. -0.56
+                    \_____          web           _____/        web: |x| <= 0.80 at z = -0.40, <= 0.60 at the soffit
+   z = -1.80             |________________________|             soffit
+   z = -1.80 .. -0.70    walkway on the +X side only: grating at z = -1.80 from x = 0.95 to 2.05, handrail at x = 2.05 up to z = -0.70
+   z = -1.95             top of the pylon head (bearings between it and the soffit)
+```
+
+| What | Number |
+|---|---|
+| Deck width, depth of the deck edge | 2.80 m, 0.40 m |
+| Beam depth (running surface to soffit) | 1.80 m |
+| Web half width | 0.80 m under the deck, 0.60 m at the soffit |
+| **Where a car may be** | anywhere above z = +0.02; beside the deck from \|x\| = 1.46 outward, down to z = -1.00; under the deck's edge in \|x\| 0.90 .. 1.46 between z = -0.60 and -1.00 (the levitation magnets, below the stator packs) |
+| **Where a car may not be** | inside \|x\| < 0.88 below the running surface; anywhere below z = -1.00; wider than \|x\| = 1.85 below z = -0.60 (the walkway's handrail stands at x = 2.05) |
+| Beam ends | at y = +-7.985 (16 m) and +-3.985 (8 m): a 30 mm expansion joint at every pylon |
+| Pylon | origin at the running surface on its axis; head top at z = -1.95, head 2.9 m across the line and 1.9 m along it; shaft 1.6 x 1.2 m down to z = -20 |
+| `guideway_pylon_foot` | origin on the ground on the pylon's axis: a pile cap 4.4 x 3.6 m showing 0.35 m, and a collar 1.9 x 1.5 m round the shaft up to 2.4 m (the graffiti and the damp are on it) |
+| Extra ids | `guideway_beam_16m_bare` (no walkway, trays or handrail: for stations and tight places), `guideway_pylon_foot_tag` (the foot with a graffiti tag), `guideway_pylon_ivy` (ivy for one pylon in four, origin on the ground on the pylon's axis) |
+

@@ -518,9 +518,15 @@ struct SiteCommands {
     bool has_guide = false;
     bool single = false; // one platform only (an elevated guideway's station: no S-bend turnout up there)
     Command platform1, platform2, throat, depot;
+    Command reserve; // the decades game's passenger stations: track behind both platforms, kept for lengthening them
+    bool has_reserve = false;
 };
 
-SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
+// The decades game's passenger stations start at 8 tiles with this many more held behind them as
+// plain track, and grow onto it when the era's trains would carry more (12 tiles in all).
+constexpr i32 kReserveTiles = 4;
+
+SiteCommands site_commands(const Site& s, u8 rail = kRailPlain, i32 reserve = 0) {
     SiteCommands c;
     const i32 pt = platform_tiles(rail);
     const Axis axis = (s.fwd == kEdgeE || s.fwd == kEdgeW) ? kAxisEW : kAxisNS;
@@ -597,8 +603,35 @@ SiteCommands site_commands(const Site& s, u8 rail = kRailPlain) {
     items.push_back(link);
     for (TrackItem& it : items) it.rail = rail;
     c.throat = cmd::lay_track(items);
-    c.depot = cmd::build_depot(s.ox - fx * pt, s.oy - fy * pt, s.fwd, s.level, rail);
+    c.depot = cmd::build_depot(s.ox - fx * (pt + reserve), s.oy - fy * (pt + reserve), s.fwd, s.level, rail);
+    if (reserve > 0) { // straight on behind both platforms
+        std::vector<TrackItem> back;
+        for (int row = 0; row < 2; ++row)
+            for (i32 k = pt; k < pt + reserve; ++k) {
+                TrackItem it;
+                it.x = s.ox - fx * k + (row == 1 ? sx : 0);
+                it.y = s.oy - fy * k + (row == 1 ? sy : 0);
+                it.piece = along;
+                it.level = static_cast<i8>(s.level);
+                it.rail = rail;
+                back.push_back(it);
+            }
+        c.reserve = cmd::lay_track(back);
+        c.has_reserve = true;
+    }
     return c;
+}
+
+// Platforms over a station's reserve: row 0 (the first platform) or 1, `reserve` tiles behind the first `pt`.
+Command lengthen_platform(const Site& s, i32 pt, i32 reserve, int row, u32 station) {
+    const Axis axis = (s.fwd == kEdgeE || s.fwd == kEdgeW) ? kAxisEW : kAxisNS;
+    const i32 fx = step_x(s.fwd);
+    const i32 fy = step_y(s.fwd);
+    const i32 ox = s.ox + (row == 1 ? step_x(s.side) : 0);
+    const i32 oy = s.oy + (row == 1 ? step_y(s.side) : 0);
+    const i32 x = min_of(ox - fx * pt, ox - fx * (pt + reserve - 1));
+    const i32 y = min_of(oy - fy * pt, oy - fy * (pt + reserve - 1));
+    return cmd::build_platform(x, y, axis, reserve, s.level, station);
 }
 
 // The node where the line starts: the outer end of the throat.
@@ -677,7 +710,7 @@ Command maglev_ramp(const World& w, const Site& s) {
 }
 
 // The best site at a place for a line towards tile (tx, ty), away from the sites already tried.
-bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain) {
+bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const std::vector<Site>& tried = {}, u8 rail = kRailPlain, i32 reserve = 0) {
     const Map& m = w.map;
     bool any = false;
     const i32 dx = tx - p.cx;
@@ -704,7 +737,7 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                     i32 lo = 1000;
                     i32 hi = -1000;
                     bool inside = true;
-                    for (int k = -platform_tiles(rail); k <= 2 && inside; ++k) {
+                    for (int k = -(platform_tiles(rail) + reserve); k <= 2 && inside; ++k) {
                         for (int j = 0; j <= 1; ++j) {
                             const i32 x = ox + step_x(fwd) * k + step_x(side) * j;
                             const i32 y = oy + step_y(fwd) * k + step_y(side) * j;
@@ -756,8 +789,8 @@ bool find_site(const World& w, const Place& p, i32 tx, i32 ty, Site& best, const
                         score = 1000 - 10 * max_of(abs_of(ox - p.cx), abs_of(oy - p.cy));
                     }
                     if (p.must_accept >= 0 && accept_points(w, s, p.must_accept) < 100) continue;
-                    const SiteCommands c = site_commands(s, rail);
-                    if (c.has_guide && !w.plan(c.guide).ok()) continue;
+                    const SiteCommands c = site_commands(s, rail, reserve);
+                    if ((c.has_guide && !w.plan(c.guide).ok()) || (c.has_reserve && !w.plan(c.reserve).ok())) continue;
                     const Plan p1 = w.plan(c.platform1);
                     if (!p1.ok()) continue;
                     if (p.industry == kNoId) {
@@ -800,6 +833,9 @@ const char* kKindName[4] = {"passengers", "coal", "grain", "flour"};
 
 struct LineRec {
     std::string name;
+    Site sa, sb;          // its two stations' sites
+    i32 tiles = 8;        // its platforms' length
+    i32 reserve = 0;      // track behind them to lengthen them onto (the decades game's passenger stations)
     Kind kind = Kind::Passengers;
     u32 line = kNoId;
     u32 depot = kNoId;
@@ -884,12 +920,12 @@ struct Pilot {
 
     // The decades game: the era's train for a line, from what is on sale this year and what its
     // track allows; it fills an 8-tile platform (64 m).
-    std::vector<i32> era_consist(Kind k, u8 rail) const {
+    std::vector<i32> era_consist(Kind k, u8 rail, i32 tiles = 0) const {
         const i32 year = w.cal.year;
         const auto id = [&](const char* name) { return content->find_vehicle(name); };
         const auto sale = [&](int v) { return v >= 0 && content->vehicles[static_cast<std::size_t>(v)].on_sale(year); };
         std::vector<i32> v;
-        const i32 room = platform_tiles(rail) * kTileMm; // what the platform takes
+        const i32 room = (tiles > 0 ? tiles : platform_tiles(rail)) * kTileMm; // what the platform takes
         const auto len_of = [&](int vi) { return content->vehicles[static_cast<std::size_t>(vi)].length_mm; };
         // A set: its two ends, and as many middle cars between them as the platform has room for.
         const auto set_of = [&](int head, int mid, int tail, int least_mids) {
@@ -1034,44 +1070,48 @@ struct Pilot {
         return line_attempt(pr, tried_a, tried_b, &best_a, &best_b, true, a, b, pieces);
     }
 
+    static i32 reserve_for(const Project& pr) { return g_until > 0 && pr.kind == Kind::Passengers && pr.rail != kRailMaglev ? kReserveTiles : 0; }
+
     // A line from a site at each end, or (keep false) only whether one can be built and how long
     // it would be, everything built for it taken back again.
     bool line_attempt(const Project& pr, const std::vector<Site>& tried_a, const std::vector<Site>& tried_b, const Site* force_a, const Site* force_b, bool keep,
                       Site& out_a, Site& out_b, std::size_t& pieces) {
         Site sa;
         Site sb;
+        const i32 held = reserve_for(pr); // track kept behind the platforms
         if (force_a != nullptr) sa = *force_a;
-        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail)) {
+        else if (!find_site(w, pr.a, pr.b.cx, pr.b.cy, sa, tried_a, pr.rail, held)) {
             log.push_back("no site at " + pr.a.name);
             return false;
         }
         const u32 undo_before = w.undo_seq;
         i64 cost = 0;
-        const SiteCommands ca = site_commands(sa, pr.rail);
+        const SiteCommands ca = site_commands(sa, pr.rail, held);
         u32 st_a = kNoId;
         u32 depot = kNoId;
         bool ok = (!ca.has_guide || build(ca.guide, &cost, nullptr)) && build(ca.platform1, &cost, &st_a);
         Command p2 = ca.platform2;
         p2.a[5] = static_cast<i32>(st_a);
-        ok = ok && (ca.single || build(p2, &cost, nullptr)) && build(ca.throat, &cost, nullptr) && build(ca.depot, &cost, &depot);
+        ok = ok && (ca.single || build(p2, &cost, nullptr)) && build(ca.throat, &cost, nullptr) && (!ca.has_reserve || build(ca.reserve, &cost, nullptr)) &&
+             build(ca.depot, &cost, &depot);
         if (ok && pr.rail == kRailMaglev) { // the ramp from the depot up to the back of the first platform
             ok = build(maglev_ramp(w, sa), &cost, nullptr);
             if (!ok) log.push_back("no ramp up to the guideway's station at " + pr.a.name + (log.empty() ? std::string() : " (" + log.back() + ")"));
         }
         Site sb_found;
         if (ok && force_b != nullptr) sb_found = *force_b;
-        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail)) {
+        else if (ok && !find_site(w, pr.b, pr.a.cx, pr.a.cy, sb_found, tried_b, pr.rail, held)) {
             log.push_back("no site at " + pr.b.name);
             ok = false;
         }
         sb = sb_found;
         u32 st_b = kNoId;
         if (ok) {
-            const SiteCommands cb = site_commands(sb, pr.rail);
+            const SiteCommands cb = site_commands(sb, pr.rail, held);
             ok = (!cb.has_guide || build(cb.guide, &cost, nullptr)) && build(cb.platform1, &cost, &st_b);
             Command q2 = cb.platform2;
             q2.a[5] = static_cast<i32>(st_b);
-            ok = ok && (cb.single || build(q2, &cost, nullptr)) && build(cb.throat, &cost, nullptr);
+            ok = ok && (cb.single || build(q2, &cost, nullptr)) && build(cb.throat, &cost, nullptr) && (!cb.has_reserve || build(cb.reserve, &cost, nullptr));
         }
         std::vector<PieceRef> laid_route;
         if (ok) {
@@ -1148,6 +1188,10 @@ struct Pilot {
         w.execute(cmd::line_add_stop(rec.line, st_a, 0, 0));
         w.execute(cmd::line_add_stop(rec.line, st_b, 0, 0));
         rec.rail = pr.rail;
+        rec.sa = sa;
+        rec.sb = sb;
+        rec.tiles = platform_tiles(pr.rail);
+        rec.reserve = reserve_for(pr);
         w.execute(cmd::line_set_consist(rec.line, consist_for(pr.kind, pr.rail)));
         rec.train_price = consist_price(pr.kind, pr.rail);
         rec.route = laid_route;
@@ -1310,9 +1354,33 @@ struct Pilot {
     void decades_tick() {
         Company& co = w.companies[0];
         const i32 year = w.cal.year;
+        // A station whose trains would carry more on longer platforms grows onto the track kept behind them.
+        const auto seats = [&](const std::vector<i32>& vs) {
+            i64 n = 0;
+            for (const i32 v : vs) n += content->vehicles[static_cast<std::size_t>(v)].capacity;
+            return n;
+        };
+        for (LineRec& l : lines) {
+            if (l.reserve <= 0 || seats(era_consist(l.kind, l.rail, l.tiles + l.reserve)) <= seats(era_consist(l.kind, l.rail, l.tiles))) continue;
+            i64 cost = 0;
+            const u32 undo_before = w.undo_seq;
+            bool ok = true;
+            for (const auto& [site, st] : {std::pair<const Site*, u32>{&l.sa, l.st_a}, std::pair<const Site*, u32>{&l.sb, l.st_b}})
+                for (int row = 0; row < 2 && ok; ++row) ok = build(lengthen_platform(*site, l.tiles, l.reserve, row, st), &cost, nullptr);
+            if (!ok) { // not now: take back what went up
+                while (w.undo_seq > undo_before && w.execute(cmd::undo()).ok()) {
+                }
+                continue;
+            }
+            l.construction += cost;
+            l.tiles += l.reserve;
+            l.reserve = 0;
+            dec_done.push_back(l.name + " platforms to " + std::to_string(l.tiles) + " tiles (" + std::to_string(cost) + ")");
+            SAY("  %d: %s: platforms lengthened to %d tiles (%lld)\n", year, l.name.c_str(), l.tiles, static_cast<long long>(cost));
+        }
         // Each line's train follows the era.
         for (LineRec& l : lines) {
-            const std::vector<i32> want = era_consist(l.kind, l.rail);
+            const std::vector<i32> want = era_consist(l.kind, l.rail, l.tiles);
             Line* line = w.lines.get(l.line);
             if (line == nullptr || want.empty()) continue;
             std::vector<u16> now(want.begin(), want.end());

@@ -90,14 +90,16 @@ there as well, write a `paths.h` defining `WB_TEST_DATA_DIR` and `WB_CONTENT_DIR
 `tests\*.cpp` with `src\wb_core_unity.cpp` (`/EHsc /O2 /FIpaths.h /I.`) and run the result: the
 golden replays must give the same hashes as on Linux. Remove `C:\ttd\ws\core-msvc` afterwards.
 
-Last checked 2026-11-14 (after big curves and the roster from the sidecars): no
+Last checked 2026-11-14 (after the amenities and every train on its own art): no
 warnings at `/W4`; 82 of 82 tests pass; the golden replays give the same hashes as on Linux. Send
 `content/eras.wbdata`, `content/tiers.wbdata` and every map the tests read (`content/maps/*.wbmap`).
 
 ## The decades game
 
 `wb_autopilot --map content/maps/marlvale_512.wbmap --until 2050` plays the 4 km county from 1905 on
-the Saga pace: the era's trains as they come on sale (steam, the Hobby, Raven, Heron, Shrike,
+the Saga pace. Passenger stations start at 8 tiles with 4 more held behind them as track, and
+grow onto it once the era's trains would carry more (at once, in 1905); freight stations stay at 8
+tiles. It runs the era's trains as they come on sale (steam, the Hobby, Raven, Heron, Shrike,
 Curlew, Peregrine, Linnet, Rook, Avocet, Tern, the first maglev, Swift), passenger lines turning to electric units
 once coaches are no longer sold,
 old trains renewed at the end of their life or when their make is an era behind (15 years on),

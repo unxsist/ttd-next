@@ -161,6 +161,12 @@ bool load_objects_text(std::string_view text, Content& content, std::string* err
                 i += 2;
             } else if (k == "keep") {
                 t.keep = true;
+            } else if (k == "main_road") {
+                t.main_road = true;
+            } else if (k == "per") {
+                if (!parse_i32(ln[i + 1], a) || a < 1 || a > 65535) return text_error(err, ln.line_no, "per needs people, 1 to 65535");
+                t.per_people = static_cast<u16>(a);
+                i += 1;
             } else if (k == "accepts") {
                 // accepts <cargo id> <points>: one more cargo it takes in
                 const int cargo = content.find_cargo(ln[i + 1]);
@@ -517,6 +523,10 @@ void finish_content(Content& content) {
             w.put_i16(t.year_from);
             w.put_i16(t.year_to);
             w.put_bool(t.keep);
+        }
+        if (t.main_road || t.per_people != 0) { // (absent when unused: older content keeps its hash)
+            w.put_bool(t.main_road);
+            w.put_u16(t.per_people);
         }
     }
     w.put_u32(static_cast<u32>(content.vehicles.size()));

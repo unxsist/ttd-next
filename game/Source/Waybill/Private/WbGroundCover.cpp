@@ -252,7 +252,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 
 			// The margin: along a boundary, a hedge, a wall, a building, a lane's shoulder, the railway's bank.
 			const float VergeW = 0.7f + 1.9f * CoverNoise2(FX / 6.1f + 13.0f, FY / 6.1f + 13.0f) + 0.9f * (N2 - 0.5f);
-			float Verge = FMath::Max3(1.0f - CoverSmooth(VergeW * 0.55f, VergeW, Edge), 1.0f - CoverSmooth(0.7f, 1.7f + N5 * 0.9f, Barrier), (1.0f - CoverSmooth(0.7f, 1.4f + N5 * 0.9f, Building)) * 0.8f);
+			// rail (the decades): a town's yard has no fields in it, so no field margins (the parcels' edges) across its lawn.
+			const bool bInYard = Land.YardAt(TX, TY) != 0;
+			float Verge = FMath::Max3(bInYard ? 0.0f : 1.0f - CoverSmooth(VergeW * 0.55f, VergeW, Edge), 1.0f - CoverSmooth(0.7f, 1.7f + N5 * 0.9f, Barrier), (1.0f - CoverSmooth(0.7f, 1.4f + N5 * 0.9f, Building)) * 0.8f);
 			if (bLane) { Verge = FMath::Max(Verge, CoverSmooth(1.5f * LaneW, 2.2f * LaneW, Road) * 0.8f); }
 			if (Track < 6.2f && Track > 3.4f) { Verge = FMath::Max(Verge, 0.8f); }
 			if (Barrier < 0.35f) { Verge = 0.0f; }         // right under the hedge nothing grows

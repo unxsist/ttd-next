@@ -267,7 +267,7 @@ def street(y0, y1, era="1965", seed=3):
             yy += 8.0
             k += 1
     stage.ground((0.0, (y0 + y1) / 2), cess_x=None, z=-0.02)
-    stage._made.extend(stage.backdrop(y0, y1, seed, near=[(6.6, y0 + 9.0), (-6.8, y0 + 33.0), (6.7, y1 - 16.0)], far_side=False, cam_side=False,
+    stage._made.extend(stage.backdrop(y0, y1, seed, near=[(6.6, y0 + 9.0), (-6.8, y1 - 5.0), (6.7, y1 - 16.0)], far_side=False, cam_side=False,
                                       kinds=["tree_lime_b", "tree_birch_a", "tree_poplar_b"]))
     return objs
 
@@ -354,8 +354,9 @@ def main():
         wb.gamecam(focus_objs, wb.out("roadveh", f"street_{era}_{name}.jpg"), shot=shot, az=az, target=target, ground=False, figure=False, samples=samples, res=res,
                    look=stage.LOOK, ground_z=0.0, **sun)
     allobjs = [o for f in focus for o in f[1]]
-    if "tiny" in shots:      # the game camera far out: a car is about 18 pixels long
-        shoot("tiny", (1700.0, 135.0, 8.0, 40.0), 228.0, (0.0, 0.0, 0.5), allobjs)
+    if "tiny" in shots:      # the game camera far out (1700 m, 135 mm at 1600 px), cropped to the street: same pixels per metre
+        wb.gamecam(allobjs, wb.out("roadveh", f"street_{era}_tiny.jpg"), shot=(1700.0, 135.0 * 1600.0 / 480.0, 8.0, 40.0), az=228.0, target=(0.0, 0.0, 0.5),
+                   ground=False, figure=False, samples=samples, res=(480, 270), look=stage.LOOK, ground_z=0.0, **sun)
     if "far" in shots:
         shoot("far", "far", 228.0, (0.0, 0.0, 0.8), allobjs)
     if "near" in shots:
@@ -365,8 +366,9 @@ def main():
             for o in objs:
                 o.hide_render = True
         seen = []
+        only = [v for v in args.get("only", "").split(",") if v]
         for k, (vid, x, y, yaw, tint) in enumerate(cast):
-            if vid in seen or vid not in present:
+            if vid in seen or vid not in present or (only and vid not in only):
                 continue
             seen.append(vid)
             yy = -38.0

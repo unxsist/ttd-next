@@ -1028,7 +1028,7 @@ def lorry_1932(vid="lorry_1932_a", era=1930):
     y0 = -L / 2
     o = []
     # bonnet and cab: a car() body cut short: the cab ends 1.9 m from the nose
-    cab = car(vid + "_cab", era, dict(C35, L=2.55, W=1.95, H=2.55, wb=1.0, fo=0.80, r=r, tw=tw, zb=0.70, zb_f=0.80, zb_r=0.70, hood0=1.55, hood1=1.62, belt0=1.62, belt1=1.62,
+    cab = car(vid + "_cab", era, dict(C35, L=2.55, W=1.95, H=2.55, fo=0.80, r=r, tw=tw, zb=0.70, zb_f=0.80, zb_r=0.70, hood0=1.55, hood1=1.62, belt0=1.62, belt1=1.62,
                                        sc0=1.30, sc1=1.42, rf1=2.50, rw1=2.55, tail=2.30, roof_w=0.88, rail=2.30, crown=0.06, kind="estate", doors=[(1.42, 2.30)], windows=[(1.48, 2.30)],
                                        wheel_id="wheel_lorry_1930_a", plan_r=0.10, roof_ex=3.0, lamp_z=1.45, spare=False, wb=4.0))
     shift = y0 + 2.55 / 2

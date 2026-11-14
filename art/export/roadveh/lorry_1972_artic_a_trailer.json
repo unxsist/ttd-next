@@ -1,0 +1,255 @@
+{
+ "id": "lorry_1972_artic_a_trailer",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": 10.015,
+ "bounds": {
+  "min": [
+   -1.2683,
+   -5.0,
+   0.22
+  ],
+  "max": [
+   1.2726,
+   5.015,
+   3.929
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    0.9,
+    2.55,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    -0.9,
+    2.55,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "left"
+  },
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    0.9,
+    3.85,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "right"
+  },
+  {
+   "mesh": "wheel_heavy_1960_dual_a",
+   "kind": "wheel",
+   "at": [
+    -0.9,
+    3.85,
+    0.5
+   ],
+   "radius": 0.5,
+   "side": "left"
+  }
+ ],
+ "anchors": {
+  "light_tail_l": [
+   -0.95,
+   5.03,
+   1.19
+  ],
+  "light_tail_r": [
+   0.95,
+   5.03,
+   1.19
+  ],
+  "light_brake_l": [
+   -0.95,
+   5.03,
+   1.15
+  ],
+  "light_brake_r": [
+   0.95,
+   5.03,
+   1.15
+  ],
+  "indicator_rl": [
+   -0.95,
+   5.03,
+   1.24
+  ],
+  "indicator_rr": [
+   0.95,
+   5.03,
+   1.24
+  ],
+  "hitch": [
+   0.0,
+   -4.0,
+   1.21
+  ]
+ },
+ "tris": 14696,
+ "materials": [
+  "m_lorry_paint",
+  "nosnow_black",
+  "nosnow_steel",
+  "m_canvas",
+  "m_car_trim",
+  "m_wheel_paint",
+  "emit_tail",
+  "nosnow_rubber"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 1021524,
+ "problems": [],
+ "notes": "Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Road vehicles'). Nose at -Y, origin at the middle of the body on the centre line, z = 0 where the tyres touch. Driving on the LEFT: the driver sits at -X, the kerb side (bus doors) is +X. Wheels are parts of kind 'wheel' (one mesh per family, outer face +X; a left wheel is turned 180 degrees about Z; front wheels steer). The body colour is the slot named in 'paint_slot' (near-white, tint it per vehicle). emit_head / emit_tail / emit_indicator are dark unless the engine lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. Trailer of lorry_1972_artic_a: its kingpin (hitch) sits on the tractor's fifth wheel (the tractor's hitch). No steering axles.",
+ "wmask": {
+  "file": "lorry_1972_artic_a_trailer_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 50.1,
+  "coverage": 0.486,
+  "area_m2": 202.7,
+  "borrowed_faces": 560,
+  "seconds": 4.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.387,
+   0.036,
+   0.093,
+   0.453
+  ]
+ },
+ "width": 2.541,
+ "height": 3.93,
+ "wheelbase": 1.3000000000000003,
+ "front_axle_y": 2.55,
+ "axles": [
+  2.55,
+  3.85
+ ],
+ "track": 1.8,
+ "era": 1966,
+ "max_speed_kmh": 80,
+ "hitch": [
+  0.0,
+  -4.0,
+  1.21
+ ],
+ "paint_slot": "m_lorry_paint",
+ "tris_all_parts_drawn": 23112,
+ "age": 0.7,
+ "surfaces": {
+  "nosnow_black": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "shared_part_meshes": [
+  "wheel_heavy_1960_dual_a"
+ ],
+ "material_params": {
+  "m_lorry_paint": {
+   "base_color_linear": [
+    0.807,
+    0.807,
+    0.7913
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
+  "nosnow_black": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_canvas": {
+   "base_color_linear": [
+    0.162,
+    0.15,
+    0.107
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "m_car_trim": {
+   "base_color_linear": [
+    0.0116,
+    0.0123,
+    0.013
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_wheel_paint": {
+   "base_color_linear": [
+    0.305,
+    0.305,
+    0.2874
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "nosnow_rubber": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  }
+ }
+}

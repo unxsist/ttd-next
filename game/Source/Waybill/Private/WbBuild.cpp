@@ -83,6 +83,7 @@ namespace
 		// where it has one; else its short reason with the numbers added here.
 		const std::string Why = FWbRailSim::WhyProblem(P);
 		if (!Why.empty() && Why != "This cannot be done.") { return UTF8_TO_TCHAR(Why.c_str()); }
+		if (P.code == wb::Err::BadArgument) { return TEXT("This cannot be built like this here."); }   // never the core's internal "bad argument"
 		FString Text = UTF8_TO_TCHAR(Sim.ErrText(P.code));
 		if (Text.Len() > 0) { Text[0] = FChar::ToUpper(Text[0]); }
 		switch (P.code)

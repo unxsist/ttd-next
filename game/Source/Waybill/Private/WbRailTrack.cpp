@@ -616,6 +616,16 @@ void FWbRailTrack::BuildJunction(const wb::Map& Map, const wb::present::TrackGeo
 
 // ---- The whole map --------------------------------------------------------------------------
 
+namespace WbGuide
+{
+	/** rail (the decades): a pylon whose foot stands beside track (the core's coming GuidePylon::on_track), false until the core has it. */
+	template <typename TPylon> bool OnTrack(const TPylon& Py)
+	{
+		if constexpr (requires { Py.on_track; }) { return Py.on_track; }
+		else { return false; }
+	}
+}
+
 void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::TrackGeometry& Geometry)
 {
 	const double T0 = FPlatformTime::Seconds();
@@ -739,11 +749,38 @@ void FWbRailTrack::Build(AActor* Owner, const wb::Map& Map, const wb::present::T
 		}
 	}
 	const bool bSwift = IsSwiftYear(Year) && WbRail::FindMesh(SwiftPylon) != nullptr;
+	// rail (the decades): the Swift's tall pylon (any height up to 30 m) and its lineside cantilever (a foot at a road's
+	// verge or beside track), placed by the running surface and buried, never stretched (docs/art/asset-contract.md,
+	// "Pylons over houses and beside the railway").
+	static const FName SwiftTall(TEXT("guideway_2045_pylon_tall")), SwiftTallFoot(TEXT("guideway_2045_pylon_tall_foot"));
+	static const FName SwiftSide(TEXT("guideway_2045_pylon_lineside")), SwiftSideFoot(TEXT("guideway_2045_pylon_lineside_foot"));
+	const bool bSwiftTall = bSwift && WbRail::FindMesh(SwiftTall) != nullptr, bSwiftSide = bSwift && WbRail::FindMesh(SwiftSide) != nullptr;
+	const double TallFromM = FWbTune::Get().F(TEXT("rail.swift_tall_from_m"), 18.0f);
 	for (const wb::present::GuidePylon& Py : Geometry.pylons)
 	{
 		const FVector Top(Py.top.x, Py.top.y, Py.top.z + wb::present::kRailTopM);
 		const FVector Dir(FMath::Cos(Py.yaw), FMath::Sin(Py.yaw), 0.0);
 		const uint32 Seed = Hash(PlaceKey(Top), 12u);
+		const bool bLineside = Py.on_road || WbGuide::OnTrack(Py);
+		if (bSwiftSide && bLineside)
+		{
+			// The cantilever: its origin over the beam's axis, its shaft 3.4 m to +X, turned about Z to the foot's side.
+			FWbRailFrame Head = FWbRailFrame::Along(Top, Dir, FVector::UpVector);
+			const FVector Across(Py.foot_x - Top.X, Py.foot_y - Top.Y, 0.0);
+			const bool bTurn = FVector::DotProduct(Head.X, Across) < 0.0;
+			if (bTurn) { Head = Head.AboutZ(UE_DOUBLE_PI); }
+			AddRigid(SwiftSide, Head, false, Seed);
+			FWbRailFrame Foot = FWbRailFrame::Along(FVector(Py.foot_x, Py.foot_y, Py.ground), Dir, FVector::UpVector);
+			if (bTurn) { Foot = Foot.AboutZ(UE_DOUBLE_PI); }
+			AddRigid(WbRail::FindMesh(SwiftSideFoot) ? SwiftSideFoot : SwiftFoot, Foot, false, Hash(Seed, 13u));
+			continue;
+		}
+		if (bSwiftTall && Top.Z - Py.ground > TallFromM)
+		{
+			AddRigid(SwiftTall, FWbRailFrame::Along(Top, Dir, FVector::UpVector), false, Seed);
+			AddRigid(WbRail::FindMesh(SwiftTallFoot) ? SwiftTallFoot : SwiftFoot, FWbRailFrame::Along(FVector(Top.X, Top.Y, Py.ground), Dir, FVector::UpVector), false, Hash(Seed, 13u));
+			continue;
+		}
 		// On a road the pylon stands at the verge (the core's foot) and its head reaches across to the beam: the shaft at
 		// the foot, and (until the kit has a reaching head) a plain arm from its head to under the beam.
 		const FVector Shaft = Py.on_road ? FVector(Py.foot_x, Py.foot_y, Top.Z) : Top;

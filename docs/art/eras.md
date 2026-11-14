@@ -454,7 +454,7 @@ era: **never copy a real model's face or a real make**.
 **P1** is the minimum set that makes each era read in the first "decades" build; **P2** follows;
 **P3** is later. Existing assets are marked *(exists)*.
 
-P1 is about 75 models plus four outfits of people per era: some 19 each for four artists. If that
+P1 is about 82 models plus four outfits of people per era: some 20 each for four artists. If that
 is too much for the first build, start with the **signatures**, the models that carry the
 two-second read on their own, and fill in P1 behind them:
 
@@ -465,6 +465,11 @@ two-second read on their own, and fill in P1 behind them:
 | Concrete and Sodium | `tower_1965_point_a`, `flats_1960_slab_a`, `shop_1965_precinct_a`, `road_dual_straight` and `road_roundabout` with `prop_road_lamp_1960`, `car_1972_a`, `loco_diesel_1960_a`, `track_catenary_portal_1965_a` |
 | Contemporary | `office_1995_a`, `tower_1965_point_a_clad`, `car_1995_a`, `hst_1995_a` with `bridge_1995_viaduct_*` and `prop_rail_noisewall_8m` |
 | The Quiet | `tower_2045_timber_a`, `block_2040_court_a`, `road_boulevard_straight`, `pod_2045_a`, `maglev_2045_*`, `guideway_2045_*`, `station_2045_maglev_a` |
+
+The infill and row flats of each era (`flats_1960_walkup_a`, `block_1965_maison_a`,
+`flats_2000_*`, `flats_2035_*`) are how the core makes a town denser one old plot at a time:
+they are the buildings a player sees going up most often, so they are P1 and must be as good as
+the towers.
 
 A split that keeps each artist on one kind of thing across all eras, so each era's set comes out
 consistent: **houses and flats** (terraces, semis, estates, slabs, towers, courtyard blocks);
@@ -481,7 +486,7 @@ track, catenary, signals, viaducts, the guideway).
 | `house_1890_terrace_a` | long-row town terrace, two houses per tile, bay fronts, yards behind | 1x2 | 8 x 16 x 9 | 10 | P1 |
 | `house_1890_terrace_b` | plain two-up two-down for the works streets | 1x2 | 8 x 14 x 8 | 10 | P1 |
 | `shop_1890_a` | three-storey shop with flats over, awning | 1x2 | 8 x 14 x 12 | 6 | P1 |
-| `shop_1890_corner_a` | corner shop or pub, four storeys | 2x2 | 16 x 16 x 14 | 8 | P2 |
+| `shop_1890_corner_a` | corner shop or pub, four storeys | 2x2 | 16 x 16 x 14 | 16 | P2 |
 | `industry_mill_1880_a` | five-storey brick mill with square chimney (becomes lofts in 1995) | 6x3 | 48 x 24 x 20, chimney 40 | | P1 |
 | `industry_gasworks_1880_a` | gasholder in a lattice frame, retort house | 5x5 | 40 x 40 x 25 | | P2 |
 | `civic_1880_townhall_a` | town hall with clock tower | 4x3 | 32 x 24 x 30 | | P2 |
@@ -533,11 +538,13 @@ track, catenary, signals, viaducts, the guideway).
 | `house_1975_semi_a` | 1970s private semi with picture window and open lawn | 2x2 | 13 x 8 x 7 | 7 | P2 |
 | `flats_1960_slab_a` | eight- to ten-storey deck-access slab, precast panels | 8x2 | 64 x 14 x 30 | 200 | P1 |
 | `tower_1965_point_a` | **the signature**: 20-storey point block, balcony stacks, roof plant, in lawns | 3x3 | 24 x 24 x 60 | 160 | P1 |
+| `flats_1960_walkup_a` | four-storey walk-up flats on an old plot: buff brick and concrete bands, flat roof, open stair, balconies; the everyday cold-war renewal of a terrace plot | 3x2 | 24 x 14 x 13 | 36 | P1 |
+| `block_1965_maison_a` | six-storey maisonette block: precast panels, two-storey flats reached from access decks on every second floor, a lift tower | 4x2 | 32 x 14 x 20 | 60 | P1 |
 | `tower_1972_brutal_a` | brutalist tower in board-marked concrete, 25 storeys | 3x3 | 22 x 22 x 75 | 180 | P3 |
 | `shop_1965_precinct_a` | two-storey precinct block, continuous concrete canopy, coloured fascias | 4x2 | 32 x 16 x 8 | | P1 |
 | `road_precinct` | precinct paving with a concrete planter and a bench, one tile (built) | per tile | | | P1 |
 | `carpark_1968_a` | multi-storey car park, open decks, ramps | 6x4 | 48 x 32 x 15 | | P1 |
-| `office_1970_a` | 12-storey office slab, ribbon windows | 5x2 | 40 x 15 x 42 | | P2 |
+| `office_1970_a` | 12-storey office slab, ribbon windows | 5x2 | 40 x 15 x 42 | 100 | P2 |
 | `civic_1970_a` | brutalist civic centre or library, board-marked concrete | 6x5 | 48 x 40 x 18 | | P2 |
 | `factory_1965_a` | steel shed with sawtooth roof, concrete office | 8x6 | 64 x 48 x 10 | | P2 |
 | `industry_power_1965_tower_a` | cooling tower (place three to six) | 12x12 | base 90, 110 high | | P2 |
@@ -575,10 +582,12 @@ track, catenary, signals, viaducts, the guideway).
 | `house_1995_a` | brick detached house, concrete tile roof, garage | 2x2 | 10 x 9 x 8 | 4 | P1 |
 | `house_2005_town_a` | three-storey townhouse row of three | 3x2 | 18 x 10 x 11 | 10 | P2 |
 | `flats_1995_a` | postmodern block of five storeys, brick and render, curved metal roof | 4x2 | 32 x 14 x 18 | 40 | P1 |
+| `flats_2000_infill_a` | five-storey infill flats on a single old plot between older buildings: brick with a rendered top floor set back, glass balconies, a shop on the ground floor | 2x2 | 16 x 14 x 16 | 20 | P1 |
+| `flats_2000_row_a` | four-storey flats on a terrace plot: brick and coloured render panels, a shallow curved metal roof, balconies to the street | 3x2 | 24 x 14 x 15 | 30 | P1 |
 | `industry_mill_1880_a_loft` | the 1880 mill as lofts: new windows, balconies, roof terrace | 6x3 | as the mill | 60 | P2 |
 | `tower_1965_point_a_clad` | the point block overclad in coloured panels | 3x3 | as the tower | 160 | P1 |
 | `office_1995_a` | glass office of ten storeys, granite base | 4x3 | 32 x 24 x 38 | | P1 |
-| `tower_2005_a` | 28-storey glass-balcony residential tower | 3x3 | 24 x 24 x 90 | 220 | P2 |
+| `tower_2005_a` | 28-storey glass-balcony residential tower: **the only high-rise of 1995–2029**, so the skyline shows service in that era | 3x3 | 24 x 24 x 90 | 220 | P1 |
 | `retail_1995_shed_a` | big-box retail shed with car park | 10x8 | 80 x 64 x 10 | | P2 |
 | `station_1995_roof_a` | white steel arched glazed roof over an older station (modular, 8 m bays) | 8xN | 64 wide, 18 high | | P1 |
 | `road_1995_paved` | red brick paving for pedestrian streets, bollards | per tile | | | P2 |
@@ -605,6 +614,8 @@ track, catenary, signals, viaducts, the guideway).
 | Id | What | Tiles | Metres | People | P |
 |---|---|---|---|---|---|
 | `house_2040_row_a` | three-storey townhouse row of three: timber, brick, solar roof, roof terrace | 3x2 | 18 x 10 x 11 | 10 | P1 |
+| `flats_2035_infill_a` | five-storey timber infill flats on a single old plot: a white concrete ground floor, timber above, deep planted balconies, a green roof with solar glass | 2x2 | 16 x 14 x 18 | 24 | P1 |
+| `flats_2035_row_a` | five-storey timber flats on a terrace plot: the same language as the infill, a roof terrace, bikes at the door | 3x2 | 24 x 14 x 17 | 36 | P1 |
 | `block_2040_court_a` | **courtyard block**, seven storeys, white concrete frame, timber, green roof, solar glass | 6x6 | 48 x 48 x 24 | 300 | P1 |
 | `tower_2045_timber_a` | **the signature**: timber-hybrid tower, 28 storeys, planted terraces | 3x3 | 24 x 24 x 90 | 250 | P1 |
 | `tower_2045_white_a` | landmark tower by the station, 42 storeys, white concrete and glass, sky gardens | 4x4 | 32 x 32 x 150 | 400 | P1 |

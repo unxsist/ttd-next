@@ -98,7 +98,20 @@ u32 head_on_holder(World& w, const Train& t, u32 index, u32 k) {
         const u32 holder = w.res.blocker(r);
         if (holder != kNoId && holder != index) {
             const int dir = train_claim_direction(w, holder, r);
-            if (dir >= 0 && dir != static_cast<int>(ref_dir(r))) return holder;
+            if (dir >= 0 && dir != static_cast<int>(ref_dir(r))) {
+                // It is coming. It is only in the way if it will need the track this train
+                // would stand on at the signal (it may pass by another track: a passing loop).
+                const Train& other = w.trains.at(holder);
+                i64 span = t.spec.length_mm + balance::kFitMarginMm;
+                bool needs = other.path.empty();
+                for (u32 s = k; !needs && span > 0; --s) {
+                    const PieceRef mine = ref_key(t.path[s].ref);
+                    for (u32 q = other.head_idx; q < other.path.size() && !needs; ++q) needs = ref_key(other.path[q].ref) == mine;
+                    span -= t.path[s].len;
+                    if (s == 0) break;
+                }
+                if (needs || other.leg_count == 0) return holder;
+            }
         }
         if (piece_has_signal(w.map, r)) break; // the next place it could wait
         const i32 d = g.find(r);

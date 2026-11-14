@@ -936,7 +936,106 @@ Left out: the street plan and new streets (the core has no road network yet, so 
 along the roads and lanes the map gives it), building time and scaffolding, landmarks, house types
 by era and zone from content data, renewal, decline, the council.
 
-## 16. Not there yet
+## 16. Balance, words, and seeds for later (after slice 2)
+
+### 16.1 Balance, measured
+
+`build/core/wb_autopilot [--tier cozy|medium|...] [--years 20] [--quiet] [--check]` plays Marlvale
+headless the way a careful beginner would, and `ctest` runs it for six years as
+`autopilot_meets_the_balance_targets`.
+
+**How it plays.** It builds lines in this order, each when it has the price and a tenth of its
+starting money in hand:
+1. a passenger line between the two nearest towns;
+2. a second passenger line;
+3. coal from a colliery to a power station;
+4. grain from a farm to the mill;
+5. flour from the mill to the nearest town that takes it;
+6. a third passenger line.
+
+Each line has:
+- a terminus at each end with two platforms of 8 tiles, a two-tile throat and a depot behind the
+  first platform;
+- single track between, routed round houses and other lines, over water straight on, and with
+  four straight pieces between turns out in the country;
+- a tank engine with three coaches and a brake coach, or eight wagons and a van.
+
+Every 300 ticks it looks at buying a train. A line gets a second one when a full load is waiting
+(two for freight), and only once a passing loop near the middle with two one-way signals is
+built. It buys it while the first train stands at the far end, so the two meet at the loop.
+Marlvale has no industries yet, so it places the four itself (colliery 90 to 130 tiles from the
+power station, farm 70 to 110 from the mill).
+
+Before the real game it silently plays a twin game with at most one train a line, to measure what a
+second train does to the ratings.
+
+**The targets, and what `--check` holds them to:**
+
+| Target | Measured on Cozy |
+|---|---|
+| The first line pays back its cost (stations, track, depot, first train) within about two game years | 1 year 9 months |
+| A coal train earns at least what a passenger train on a line of the same length does | ¤21,238 against ¤20,376 a train-year (126 and 150 pieces) |
+| Money never runs out for the beginner | lowest balance ¤96,604 (from ¤300,000) |
+| A second train visibly raises the ratings | 56 % against 46 % in the twin game (Medium: 58 % against 47 %) |
+| No deadlock, and the books add up every month | none in twenty years on either tier; they do |
+
+**Cozy, twenty years** (income per year by line kind, profit per train-year, ratings):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Profit per passenger train | Per freight train | Trains | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 146,386 | 34,226 | 11,186 | 9,376 | 0 | 10,456 | 6,195 | 6 | 68 % | 72 % |
+| 2 | 247,485 | 55,275 | 20,224 | 17,344 | 10,988 | 17,201 | 15,053 | 6 | 55 % | 68 % |
+| 5 | 548,027 | 52,917 | 25,280 | 17,344 | 14,424 | 16,415 | 17,884 | 6 | 51 % | 65 % |
+| 10 | 1,061,807 | 55,275 | 20,224 | 21,680 | 14,093 | 17,201 | 17,533 | 6 | 51 % | 64 % |
+| 15 | 1,570,458 | 52,906 | 25,280 | 17,344 | 13,666 | 16,411 | 17,631 | 6 | 51 % | 63 % |
+| 20 | 2,082,434 | 50,742 | 20,224 | 21,680 | 14,093 | 15,690 | 17,533 | 6 | 51 % | 63 % |
+
+**Medium, twenty years** (start ¤120,000; prices, running costs and upkeep at base, income at base):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Per passenger train | Per freight train | Trains | Passenger rating | Freight rating |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 35,480 | 27,075 | 0 | 0 | 0 | 7,982 | 0 | 3 | 63 % | – |
+| 2 | 9,065 | 48,383 | 0 | 0 | 0 | 14,495 | 0 | 4 | 50 % | 76 % |
+| 5 | 46,966 | 47,291 | 17,600 | 18,880 | 6,049 | 10,530 | 12,656 | 7 | 51 % | 68 % |
+| 10 | 497,992 | 67,518 | 22,000 | 15,104 | 6,688 | 15,247 | 13,077 | 7 | 50 % | 65 % |
+| 15 | 948,763 | 64,924 | 17,600 | 18,880 | 6,852 | 14,599 | 12,924 | 7 | 50 % | 64 % |
+| 20 | 1,396,162 | 65,447 | 22,000 | 18,880 | 6,239 | 14,729 | 14,186 | 7 | 50 % | 64 % |
+
+On Medium the first line pays back in 2 years 10 months and the balance falls to ¤5,198 in the
+second year, while the freight lines are being built: tight but never negative, which is what a
+middle tier should feel like.
+
+**What was tuned** (all in content data except two constants):
+
+| | Before | Now | Why |
+|---|---|---|---|
+| Passenger, mail rate (m¤ per unit-km) | 4,000; 5,500 | 12,000; 16,000 | A train makes only about nine trips a game year (a year is twenty minutes); at the old fares a line took twelve years to pay back |
+| Coal, grain, flour rate | 4,500; 4,800; 6,500 | 28,000; 26,000; 32,000 | Freight runs loaded one way only and a mine makes a fixed amount: per train it must match passengers |
+| Coal, grain wagon; flour van | 10 t; 10 t; 8 t | 20 t; 20 t; 16 t | Eight wagons fill an 8-tile platform; with 10 t a freight train carried less than a coach train |
+| Passenger, mail patience | 1,500; 3,000 ticks | 3,000; 4,500 | Trains call every 5,000 to 8,000 ticks; at 1,500 the frequency part of the rating was always nothing, so a second train could not raise it |
+| `balance::kComfortPlatformTile` | 20 | 40 | A second platform should leave room to wait |
+| Tiers | constants in code | `content/tiers.wbdata` | Spec 12's factors, spec 06's rating start and floor, spec 08's natural growth, per tier |
+
+Core changes the measuring showed were needed:
+- **The head-on rule** no longer holds a train at a signal for an oncoming train that will pass by
+  another track (a passing loop): it refuses only when the other train's planned way runs over
+  the stretch this one would stand on.
+- **`tool::lay_route`** lays any route the caller has found.
+
+What the measuring also showed, for the interface and the tutorial:
+- **A second train on a single track earns nothing** without a passing loop, and the loop must be
+  near the middle and longer than the train (a 9-piece loop is passed through: the train does not
+  fit at its signal).
+- **Two trains that end up at the same end run as a convoy for ever**, unless the second starts
+  when the first is at the other end. Timetables (M3) are the real cure.
+- **A town's growth eats the gain** of a second train's frequency: the crowd waiting grows past
+  what the station is comfortable with, so the rating's "room" part falls as the "frequency"
+  part rises. Measured against a twin game the second train is worth about ten points.
+
+Marlvale's industries are the autopilot's stand-ins until the county generator places them. When
+it does, the tables should be measured again (`wb_autopilot --years 20`).
+
+## 17. Not there yet
 
 - No loans or AI yet (slice 3 and later).
 - Trains in tunnels are posed like any other; the front end hides what is underground.

@@ -112,7 +112,7 @@ vehicle wagon_coal_a
   guide 1550 4450
   price 600
   running_cost 60
-  capacity coal 10
+  capacity coal 20
 end
 
 vehicle wagon_van_a
@@ -126,7 +126,7 @@ vehicle wagon_van_a
   guide 1550 4450
   price 700
   running_cost 70
-  capacity flour 8
+  capacity flour 16
 end
 
 # Stand-in: drawn as the covered van until a grain wagon of its own is made (docs/core/api.md, 15.5).
@@ -142,7 +142,7 @@ vehicle wagon_grain_a
   guide 1550 4450
   price 700
   running_cost 70
-  capacity grain 10
+  capacity grain 20
 end
 
 vehicle wagon_brake_a

@@ -357,7 +357,7 @@ WB_TEST(scripted_game_two_towns_and_a_river) {
     // One delivery, by hand: a full coach from Westbank to Eastbank in good time.
     const CargoType& ct = content->cargo[static_cast<std::size_t>(pax)];
     const i64 d_m = (72 - 18) * 8; // between the two stations' first tiles
-    WB_EXPECT_EQ(40 * (d_m + ct.base_m) * ct.rate_milli / 1000 * 1000 / 1000000, 40 * (432 + 250) * 4 / 1000);
+    WB_EXPECT_EQ(40 * (d_m + ct.base_m) * ct.rate_milli / 1000 * 1000 / 1000000, 40 * (432 + 250) * (ct.rate_milli / 1000) / 1000);
 
     // The same script again gives the same world, to the bit.
     Game again;

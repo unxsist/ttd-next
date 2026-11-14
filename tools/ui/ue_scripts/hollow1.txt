@@ -25,7 +25,8 @@ jshot h02_hollowbrook
 xkey One
 xkey Q
 expect tool track
-cam set 256 256 20 50 650
+# the whole valley in view (512 m), so every problem of the drag has its tag on the screen
+cam set 256 256 0 62 1000
 wait 60
 xdrag map:40,200 map:470,330 160 hold
 jshot h03_track_problems_tagged

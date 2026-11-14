@@ -24,6 +24,7 @@ bool FWbUi::Act(const FWbUiAction& Action)
 	FString Problem;
 	if (OnAction && OnAction(Action, Problem)) { return true; }
 	// The game said no: its reason, in its own sentence, where the player is looking.
+	if (MenuUp()) { ScreenNote = Problem.IsEmpty() ? FString(TEXT("The game cannot do this yet.")) : Problem; ScreenNoteAt = Now; return false; }
 	ShowSnack(TEXT("warning"), 0, Problem.IsEmpty() ? FString(TEXT("The game cannot do this yet.")) : Problem, FString(), FString(), FString(), 5.0f);
 	return false;
 }
@@ -176,11 +177,13 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		const FWbVmStock* Tender = nullptr;
 		if (St.bNeedsTender) { for (const FWbVmStock& T : Model.Stock) { if (T.bTender) { Tender = &T; break; } } }
 		const int64 Price = St.Price + (Tender ? Tender->Price : 0);
-		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
+		// The icon says what it carries: an engine, passengers, mail, or the goods of a wagon (coal, grain, flour).
+		Ico(St.Role == TEXT("engine") ? TEXT("steam") : St.Role == TEXT("van") ? TEXT("mail") : St.Role == TEXT("wagon") ? St.Cargo : TEXT("passengers"), L, Y + 7.0f, 16.0f, P->Text2);
 		float Tx = L + 24.0f;
 		Tx += RowText(D, Tx, Y, 30.0f, St.Name, Name, P->Text) + 10.0f;
 		FString What;
 		if (St.Role == TEXT("engine")) { What = FString::Printf(TEXT("%d %s · %d kW%s"), St.TopSpeed, *Model.SpeedUnit, St.PowerKw, Tender ? TEXT(" · with tender") : TEXT("")); }
+		else if (St.Unit == TEXT("tonne")) { What = FString::Printf(TEXT("%d t of %s"), St.Capacity, *St.CargoName.ToLower()); }
 		else { What = FString::Printf(TEXT("%d %s"), St.Capacity, *(St.Unit + TEXT("s"))); }
 		RowText(D, Tx, Y, 30.0f, What, Small, P->Text2);
 		RowTextRight(D, Rr - 30.0f, Y, 30.0f, WbFmt::Money(Price), Name, P->Text);
@@ -206,6 +209,7 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 	Y += 1.0f + 8.0f;
 	int64 Price = 0, Running = 0;
 	int32 Seats = 0, Bags = 0, LengthMm = 0, Top = 0;
+	TMap<FString, int32> Goods;     // tonnes of each goods cargo
 	bool bEngine = false;
 	for (int32 Type : Draft)
 	{
@@ -213,21 +217,26 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 		if (!St) { continue; }
 		Price += St->Price; Running += St->Running; LengthMm += St->LengthMm;
 		if (St->Cargo == TEXT("passengers")) { Seats += St->Capacity; } else if (St->Cargo == TEXT("mail")) { Bags += St->Capacity; }
+		else if (St->Capacity > 0) { Goods.FindOrAdd(St->CargoName.ToLower()) += St->Capacity; }
 		if (St->Role == TEXT("engine")) { bEngine = true; Top = Top == 0 ? St->TopSpeed : FMath::Min(Top, St->TopSpeed); }
 	}
 	D.Text(L, Y + 14.0f, TEXT("The train"), Head, P->Text2);
-	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f)), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
+	if (Draft.Num() > 0) { RowTextRight(D, Rr, Y, 20.0f, (Set.Units == 1 ? FString::Printf(TEXT("%d yd long"), FMath::RoundToInt(LengthMm / 914.4f)) : FString::Printf(TEXT("%d m long"), FMath::RoundToInt(LengthMm / 1000.0f))), FWbFont::W(500, 11.0f, 0.01f), P->Text3); }
 	Y += 22.0f;
 	if (Draft.Num() == 0)
 	{
-		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches and a mail van."), Small, P->Text3);
+		RowText(D, L, Y, 22.0f, TEXT("Click an engine above, then coaches, vans or wagons."), Small, P->Text3);
 		Y += 22.0f;
 	}
 	else
 	{
 		DrawConsist(MakeId(Win.Id, 800), L, Y, Inner, Draft, &Draft);
 		Y += 18.0f + 6.0f;
-		FString Sum = FString::Printf(TEXT("%d seats · %d mail bags"), Seats, Bags);
+		TArray<FString> Parts;
+		if (Seats > 0) { Parts.Add(FString::Printf(TEXT("%d seats"), Seats)); }
+		if (Bags > 0) { Parts.Add(FString::Printf(TEXT("%d mail bags"), Bags)); }
+		for (const auto& G : Goods) { Parts.Add(FString::Printf(TEXT("%d t of %s"), G.Value, *G.Key)); }
+		FString Sum = Parts.Num() > 0 ? FString::Join(Parts, TEXT(" \u00B7 ")) : FString(TEXT("nothing to carry"));
 		if (Top > 0) { Sum += FString::Printf(TEXT(" · %d %s"), Top, *Model.SpeedUnit); }
 		RowText(D, L, Y, 20.0f, Sum, Small, P->Text);
 		RowTextRight(D, Rr, Y, 20.0f, TEXT("runs for ") + WbFmt::Money(Running) + TEXT(" a year"), Small, P->Text2);
@@ -238,10 +247,10 @@ float FWbUi::BuildDepot(FWbWindow& Win, float X, float Y0, float Wd)
 			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It has no engine yet."), Small, P->Warn);
 			Y += 20.0f;
 		}
-		else if (Seats + Bags == 0)
+		else if (Seats + Bags == 0 && Goods.Num() == 0)
 		{
 			Ico(TEXT("warning"), L, Y + 3.0f, 14.0f, P->Warn);
-			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It carries nothing yet: add a coach or a mail van."), Small, P->Warn);
+			RowText(D, L + 20.0f, Y, 20.0f, TEXT("It carries nothing yet: add a coach, a van or a wagon."), Small, P->Warn);
 			Y += 20.0f;
 		}
 	}
@@ -584,8 +593,20 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 			{ TEXT("Passengers carried last month"), WbFmt::Int(L.CarriedLast), P->Text } };
 		for (const FKv& R : Rows)
 		{
+			if (FCString::Strcmp(R.K, TEXT("Passengers carried last month")) == 0 && L.CarriedLast == 0 && L.Freight.Num() > 0) { continue; }
 			D.Text(Lx, FWbDraw::Baseline(Y, 22.0f, 13.0f), R.K, FWbFont::W(400, 13.0f), P->Text2);
 			RowTextRight(D, Rr, Y, 22.0f, R.V, FWbFont::W(500, 13.0f), R.C, 22.0f);
+			Y += 22.0f;
+		}
+		// Goods aboard its trains now, by cargo (slice 2).
+		for (const FWbVmCargoOnBoard& F : L.Freight)
+		{
+			Ico(F.Cargo, Lx, Y + 3.0f, 16.0f, P->Text2);
+			D.Text(Lx + 22.0f, FWbDraw::Baseline(Y, 22.0f, 13.0f), F.Name + TEXT(" aboard"), FWbFont::W(400, 13.0f), P->Text2);
+			const FString Amount = FString::Printf(TEXT("%d / %d%s"), F.Amount, F.Cap, F.Unit == TEXT("tonne") ? TEXT(" t") : TEXT(""));
+			const float Aw = D.TextW(Amount, FWbFont::W(500, 13.0f));
+			Bar(FWbRect(Rr - Aw - 8.0f - 64.0f, Y + 9.0f, 64.0f, 4.0f), F.Cap > 0 ? 100.0f * float(F.Amount) / float(F.Cap) : 0.0f);
+			RowTextRight(D, Rr, Y, 22.0f, Amount, FWbFont::W(500, 13.0f), P->Text, 22.0f);
 			Y += 22.0f;
 		}
 	}
@@ -620,50 +641,63 @@ float FWbUi::BuildLineReal(FWbWindow& Win, const FWbVmLine& L, float X, float Y0
 	return Y - Y0;
 }
 
-// ------------------------------------------------------------------------------------------------ the start screen
+// ------------------------------------------------------------------------------------------------ an industry (slice 2)
 
-void FWbUi::DrawStartScreen()
+float FWbUi::BuildIndustry(FWbWindow& Win, float X, float Y0, float Wd)
 {
-	// One pane over the living diorama: start a game, pick one up, or leave. Nothing else on screen.
-	struct FItem { const TCHAR* Label; const TCHAR* Key; const TCHAR* Note; EWbAct What; bool bShow; };
-	const FString NewNote = TEXT("The county of ") + NewGameName + TEXT(": three towns and no railway yet.");
-	const FItem Items[4] = {
-		{ TEXT("New game"), TEXT("N"), *NewNote, EWbAct::NewGame, true },
-		{ TEXT("Continue"), TEXT("C"), TEXT("Where you left off."), EWbAct::Continue, bCanContinue },
-		{ TEXT("Load a game"), TEXT("L"), TEXT(""), EWbAct::Load, SaveNames.Num() > 0 },
-		{ TEXT("Quit"), TEXT("Q"), TEXT(""), EWbAct::Quit, true } };
-	int32 Shown = 0;
-	for (const FItem& It : Items) { Shown += It.bShow ? 1 : 0; }
-	const float Wd = 340.0f, Ht = 20.0f + 44.0f + 16.0f + 62.0f + 40.0f * (Shown - 1) + 14.0f;
-	const FWbRect R(FMath::RoundToFloat(W * 0.09f), FMath::RoundToFloat((H - Ht) * 0.46f), Wd, Ht);
-	BeginSurface(MakeId(TEXT("start")), R);
-	Pane(R);
-	const float L = R.X + 20.0f;
-	float Y = R.Y + 20.0f;
-	Ico(TEXT("logo"), L, Y + 6.0f, 32.0f, P->AccentText);
-	D.Text(L + 44.0f, FWbDraw::Baseline(Y, 44.0f, 28.0f), TEXT("Waybill"), FWbFont::W(600, 28.0f, -0.005f), P->Text);
-	Y += 44.0f + 16.0f;
-	bool bFirst = true;
-	for (int32 i = 0; i < 4; ++i)
+	// What it makes and takes, last month, as the simulation keeps it: how much a station took away, what came in.
+	const FWbVmIndustry* Ind = Model.Industry(Win.Key);
+	float Y = Y0 + 8.0f;
+	const float L = X + 10.0f, Inner = Wd - 20.0f, Rr = L + Inner;
+	const FWbFont Head = FWbFont::W(600, 11.0f, 0.01f), Small = FWbFont::W(400, 11.0f), Body = FWbFont::W(400, 13.0f);
+	if (!Ind) { RowText(D, L, Y, 22.0f, TEXT("This industry is gone."), Body, P->Text3); return 38.0f; }
+	auto Tonnes = [](int32 N, const FString& Unit) { return Unit == TEXT("tonne") ? FString::Printf(TEXT("%s t"), *WbFmt::Int(N)) : WbFmt::Int(N); };
+	bool bAny = false;
+	for (const FWbVmIndustry::FFlow& F : Ind->Flows)
 	{
-		const FItem& It = Items[i];
-		if (!It.bShow) { continue; }
-		const FWbRect B(L, Y, Wd - 40.0f, 34.0f);
-		if (Btn(MakeId(MakeId(TEXT("start.item")), uint32(i)), B, It.Label, nullptr, bFirst ? EWbBtn::Primary : EWbBtn::Default, nullptr, It.Key, 2))
-		{
-			FWbUiAction A;
-			A.Type = It.What;
-			if (It.What == EWbAct::Load) { A.Text = SaveNames[0]; }
-			Act(A);
-		}
-		Y += 34.0f;
-		if (bFirst)
-		{
-			D.Text(L + 2.0f, FWbDraw::Baseline(Y + 5.0f, 16.0f, 12.0f), It.Note, FWbFont::W(400, 12.0f), P->Text2);
-			Y += 22.0f;
-			bFirst = false;
-		}
-		Y += 6.0f;
+		if (!F.bMakes) { continue; }
+		if (!bAny) { D.Text(L, Y + 14.0f, TEXT("Makes"), Head, P->Text2); D.Text(Rr, Y + 14.0f, TEXT("last month"), FWbFont::W(500, 11.0f, 0.01f), P->Text3, 1.0f); Y += 22.0f; bAny = true; }
+		Ico(F.Cargo, L, Y + 3.0f, 20.0f, P->Text2);
+		float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, F.Name, FWbFont::W(600, 13.0f), P->Text) + 8.0f;
+		RowText(D, Tx, Y, 26.0f, Tonnes(F.Base, F.Unit) + (Ind->Kind == 1 ? TEXT(" a month at most") : TEXT(" a month")), Small, P->Text3);
+		RowTextRight(D, Rr, Y, 26.0f, Tonnes(F.Produced, F.Unit) + TEXT(" made"), FWbFont::W(500, 13.0f), F.Produced > 0 ? P->Text : P->Text3);
+		Y += 26.0f;
+		// How much of it a station took: the share is the station's rating at work.
+		const float Pct = F.Produced > 0 ? 100.0f * float(F.Transported) / float(F.Produced) : 0.0f;
+		Bar(FWbRect(L + 28.0f, Y + 6.0f, Inner - 28.0f - 150.0f, 4.0f), Pct, Pct > 0.0f ? 2 : 0);
+		RowTextRight(D, Rr, Y - 2.0f, 18.0f, F.Transported > 0 ? FString::Printf(TEXT("%s taken away, %s"), *Tonnes(F.Transported, F.Unit), *WbFmt::Pct(Pct)) : FString(TEXT("no station takes it away")), Small, F.Transported > 0 ? P->Text2 : P->Warn);
+		Y += 18.0f + 4.0f;
 	}
-	EndSurface();
+	bool bTakes = false;
+	for (const FWbVmIndustry::FFlow& F : Ind->Flows)
+	{
+		if (!F.bTakes) { continue; }
+		if (!bTakes)
+		{
+			if (bAny) { Y += 4.0f; HLine(X, Y, Wd, P->Line); Y += 1.0f + 8.0f; }
+			D.Text(L, Y + 14.0f, TEXT("Takes"), Head, P->Text2); D.Text(Rr, Y + 14.0f, TEXT("last month"), FWbFont::W(500, 11.0f, 0.01f), P->Text3, 1.0f); Y += 22.0f; bTakes = true;
+		}
+		Ico(F.Cargo, L, Y + 3.0f, 20.0f, P->Text2);
+		float Tx = L + 28.0f + RowText(D, L + 28.0f, Y, 26.0f, F.Name, FWbFont::W(600, 13.0f), P->Text) + 8.0f;
+		if (Ind->Kind == 1) { RowText(D, Tx, Y, 26.0f, Tonnes(F.Stock, F.Unit) + TEXT(" in the yard"), Small, P->Text3); }
+		RowTextRight(D, Rr, Y, 26.0f, F.Received > 0 ? Tonnes(F.Received, F.Unit) + TEXT(" came in") : FString(TEXT("none came in")), FWbFont::W(500, 13.0f), F.Received > 0 ? P->Text : P->Text3);
+		Y += 26.0f;
+	}
+	if (!Ind->Recipe.IsEmpty())
+	{
+		Y += 4.0f;
+		HLine(X, Y, Wd, P->Line);
+		Y += 1.0f + 6.0f;
+		const FString Recipe = Ind->Recipe.Left(1).ToUpper() + Ind->Recipe.Mid(1) + TEXT(".");
+		RowText(D, L, Y, 20.0f, Recipe, Small, P->Text2);
+		Y += 20.0f;
+	}
+	Y += 4.0f;
+	HLine(X, Y, Wd, P->Line);
+	Y += 1.0f + 6.0f;
+	// How freight reaches it: the one rule the player needs.
+	RowText(D, L, Y, 20.0f, TEXT("A station within 12 tiles collects and delivers, once a train for that cargo calls."), Small, P->Text3);
+	Y += 20.0f + 8.0f;
+	return Y - Y0;
 }
+

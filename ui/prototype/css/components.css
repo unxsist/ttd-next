@@ -73,6 +73,7 @@ button { cursor: inherit; }
 .btn[disabled], .btn.is-disabled { opacity: .38; pointer-events: none; }
 .btn.primary { background: var(--accent); border-color: transparent; color: var(--text-on-accent); font-weight: 600; }
 .btn.primary .i { color: var(--text-on-accent); }
+.btn.primary .key { background: rgba(0, 0, 0, .16); border-color: transparent; color: color-mix(in srgb, var(--text-on-accent) 80%, transparent); }
 .btn.primary:hover { background: var(--accent-hi); }
 .btn.primary:active { background: var(--accent); }
 .btn.ghost { background: transparent; border-color: transparent; }

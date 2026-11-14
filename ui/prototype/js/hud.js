@@ -227,10 +227,10 @@
     return el;
   }
   function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-  function drawMap(cv, mode) {
+  function drawMap(cv, mode, seed) {
     const c = cv.getContext("2d"), W = cv.width, H = cv.height, dark = Theme.get() === "dark", css = getComputedStyle(document.documentElement);
     const col = n => css.getPropertyValue("--ln-" + n).trim();
-    const r = rng(G.minimap.seed);
+    const r = rng(seed || G.minimap.seed);       // another seed: another county (the new game screen's previews)
     const layer = N => { const g = Array.from({ length: (N + 1) * (N + 1) }, () => r()); return (x, y) => {
       const gx = (x / W) * N, gy = (y / H) * N, x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
       const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), at = (i, j) => g[Math.min(N, j) * (N + 1) + Math.min(N, i)];
@@ -350,5 +350,5 @@
     Keys.on("p", "Postcard mode", () => window.Screens.postcard(), "General");
     if (!CAPTURE) setInterval(() => { if (Game.speed) for (let i = 0; i < [0, 1, 3, 9][Game.speed]; i++) tick(); }, 900);
   }
-  window.HUD = { build, setTool, setSpeed, money, undo, redo, TOOLS, PANELS, built, showCost, setWhyMode, worldPos };
+  window.HUD = { build, setTool, setSpeed, money, undo, redo, TOOLS, PANELS, built, showCost, setWhyMode, worldPos, drawMap };
 })();

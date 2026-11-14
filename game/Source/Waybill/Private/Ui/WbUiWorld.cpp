@@ -119,7 +119,9 @@ void FWbUi::DrawWorld()
 		// While a line is being drawn every station shows its name, however far: they are what is clicked.
 		const bool bLineStop = !LineEdit.IsEmpty() && T.Type == 1;
 		if (bLineStop) { if (const FWbVmLine* Editing = Model.Line(LineEdit)) { It.bSel = Editing->StopIds.Contains(T.OpenKey); } }
-		bool bWanted = bWorldLabels && (!T.bOnDemand || It.bHot || It.bSel || bAlert);
+		// Settings, Interface, Names in the world: towns and stations, towns only, or none (a tag under the pointer still comes).
+		const bool bNamed = T.bOnDemand || Set.Labels == 0 || (Set.Labels == 1 && T.Type == 0);
+		bool bWanted = bWorldLabels && (!T.bOnDemand || It.bHot || It.bSel || bAlert) && (bNamed || It.bHot || It.bSel || bAlert);
 		if (bWanted && T.ShowWithin > 0.0f && It.Dist > T.ShowWithin && !It.bHot && !It.bSel && !bAlert && !bLineStop) { bWanted = false; }
 		if (bLineStop) { bWanted = true; }
 		It.Target = bWanted ? 1.0f : 0.0f;

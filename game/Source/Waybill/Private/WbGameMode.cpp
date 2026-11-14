@@ -19,6 +19,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"   // ui: ParseOption, for the travel option above
+#include "Ui/WbUiSubsystem.h"          // ui: the main menu's world
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -186,9 +187,13 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			FParse::Value(Cmd, TEXT("map="), MapName);
 			// >>> ui (interface engineer): a new game, or the way back to the main menu, arrives as a travel option of
 			// this same level (UGameplayStatics::OpenLevel(..., "map=<name>")), and wins over the command line.
+			// A plain start of the game (no map named, no script, no showcase) opens on the main menu over the
+			// world of the newest saved game, or over Marlvale (UWbUiSubsystem::MenuWorld).
+			FString MenuSave;
 			{
 				const FString Travel = UGameplayStatics::ParseOption(Options, TEXT("map"));
 				if (!Travel.IsEmpty()) { MapName = Travel; }
+				else if (UGameplayStatics::ParseOption(Options, TEXT("load")).IsEmpty()) { UWbUiSubsystem::MenuWorld(MapName, MenuSave); }
 			}
 			// <<< ui
 			Sim = MakeUnique<FWbSimBridge>();
@@ -196,6 +201,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			FString SaveFile = UGameplayStatics::ParseOption(Options, TEXT("load"));
 			if (SaveFile.IsEmpty()) { FParse::Value(Cmd, TEXT("load="), SaveFile); }
 			// <<< rail
+			if (SaveFile.IsEmpty()) { SaveFile = MenuSave; }   // ui (interface engineer)
 			if (SaveFile.IsEmpty() ? Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error) : Sim->LoadSaved(Wb::DataDir() / TEXT("content"), SaveFile, Error))
 			{
 				MapPtr = Sim->MakeMapData();

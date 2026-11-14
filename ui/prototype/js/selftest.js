@@ -70,7 +70,7 @@
     });
     Screens.postcard(); dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   });
-  step("settings: key list", () => { Screens.settings("keys"); if (!$(".key-row")) throw new Error("no key list"); Modal.closeTop(); });
+  step("settings: key list", () => { Screens.settings("controls"); if (!$(".key-row")) throw new Error("no key list"); Modal.closeTop(); });
   step("prototype panel", () => { click($("#proto")); if (!Menu.el) throw new Error("no menu"); Menu.close(); });
   step("minimap modes", () => $$("#minimap .tab").forEach(click));
   step("close all again", closeAll);

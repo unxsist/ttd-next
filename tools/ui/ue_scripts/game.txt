@@ -11,35 +11,72 @@ wait 300
 expect startscreen on
 jshot g00_start
 xkey N
-# ---- the new game: Marlvale, three towns, no railway, 250,000 in the bank ----
-wait 420
+wait 60
+expect screen newgame
+jshot g00b_new_game_screen
+xkey Enter
+# ---- the new game: Marlvale, three towns, no railway, Cozy: 300,000 in the bank ----
+wait 30
+wait 300
 expect startscreen off
-expect money 250000
+expect money 300000
 expect lines 0
 expect trains 0
 expect towns 3
 jshot g01_new_game
+# ---- the railway, built by pointer and keys with the world's own tools (as tools/integration/first_haul_checked.txt):
+# Madderbridge's platforms, track east and north over the river to Long Lingholt, its platforms, a depot ----
+at 3
+xkey Two
+cam set 936 700 20 45 190
+wait 30
+at 4
+xdrag map:900,708 map:948,708 80
+# ---- track: out of the east end, a quarter turn south between the houses, east along the fields ----
+at 8
 xkey One
-expect tool track
-jshot g02_track_tool
-xkey Escape
-expect tool none
-# ---- the railway, as the tools will build it: Madderbridge to Elmby in two drags, a station at each end, a depot ----
-core track 122 86 136 72
-wait 6
-core track 136 72 194 40
-wait 6
-core platform 116 86 ew 6
-wait 6
-core platform 194 40 ew 6
-wait 6
-core depot 115 86 e
+cam set 956 684 20 50 170
+wait 30
+at 9
+xdrag map:952,708 map:972,704 40
+at 11.5
+xdrag map:972,704 map:972,664 50
+at 14
+xkey W
+cam set 1190 664 0 52 560
+wait 30
+at 15
+xdrag map:972,664 map:1416,652 170
+# ---- north over the river (a bridge where the water is), and on to Long Lingholt ----
+at 20.5
+xkey Q
+cam set 1410 830 300 40 430
+wait 30
+at 21.5
+xdrag map:1416,652 map:1420,968 170
+cam set 1560 1060 340 47 440
+wait 30
+at 27.5
+xdrag map:1420,968 map:1688,1140 170
+at 33.5
+xkey Two
+cam set 1716 1140 340 44 170
+wait 30
+at 34.5
+xdrag map:1692,1140 map:1740,1140 80
+# ---- the depot at the town end of the first platform; its track leaves by the edge the pointer is nearest ----
+at 39
+xkey Three
+cam set 926 704 20 44 150
+wait 30
+at 40
+xmouse map:894.5,708
 wait 40
+xclick
+wait 50
+tool none
 expect stations 2
 expect depots 1
-expect money 210748
-cam set 944 690 45 40 420
-wait 120
 jshot g03_station_built
 xkey B
 wait 20
@@ -72,7 +109,6 @@ wait 60
 # the game sells a train only for a line with two stops: the line is made first, the train is bought when it is finished
 expect trains 0
 expect lines 1
-expect money 210748
 expect open line
 expect lineedit on
 jshot g06_now_the_stops
@@ -83,7 +119,7 @@ expect hover station
 xclick
 wait 30
 expect stops 1
-cam set 1568 330 45 40 420
+cam set 1716 1140 340 44 420
 wait 90
 xmouse @station:s1
 wait 10
@@ -96,7 +132,6 @@ xkey Enter
 wait 40
 expect lineedit off
 expect trains 1
-expect money 193348
 jshot g07b_bought
 # its name
 xmouse ui:line_name
@@ -122,9 +157,8 @@ xkey y
 xkey Enter
 wait 40
 jshot g08_named
-xkey Escape
-wait 10
-xkey Escape
+closeall
+tool none
 wait 10
 # ---- watch it run and earn (three times speed) ----
 cam set 944 690 45 40 420
@@ -157,13 +191,8 @@ xkey Hyphen
 xkey Hyphen
 expect speed 1
 # the station and the town on real numbers
-xkey Escape
-wait 6
-xkey Escape
-wait 6
-xkey Escape
-wait 6
-xkey Escape
+closeall
+tool none
 wait 10
 cam set 944 690 45 40 420
 wait 90

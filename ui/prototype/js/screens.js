@@ -14,128 +14,200 @@
     return b;
   }));
 
-  /* ---------------- Main menu ---------------- */
+  /* ---------------- Saved games (sample rows: the game lists its own files) ---------------- */
+  const SAVES = [
+    { name: "Autosave", auto: true, date: "14 May 1905", company: G.company.name, money: G.company.balance, real: "Today, 23:40", map: "Marlvale" },
+    { name: "Before the viaduct", date: "2 Mar 1905", company: G.company.name, money: 61200, real: "Today, 22:15", map: "Marlvale" },
+    { name: "First line open", date: "19 Sep 1904", company: G.company.name, money: 38450, real: "Yesterday, 21:02", map: "Marlvale" },
+    { name: "Alderdale, a fresh start", date: "1 May 1905", company: "Alderdale Light Railway", money: 150000, real: "12 Nov, 19:30", map: "Alderdale" },
+  ];
+  const saveLine = s => s.date + " · " + s.company + " · " + fmt.money(s.money);
+
+  /* ---------------- Main menu: the first screen, over the living world ---------------- */
   Screens.menu = function () {
+    const last = SAVES[0];
     const m = Modal.open({ bare: true, body: h(".mainmenu.pane",
       h(".brand", icon("logo"), h(".col", h("span.wordmark", "Waybill"), h("span.caption", "Working title"))),
       h(".tagline", "A living model railway you run as a business, from 1850 to 2050."),
       BigList([
-        { label: "Continue", sub: G.company.name + " · " + fmt.date(G.date) + " · " + fmt.compact(G.company.balance), key: "Enter", primary: true, thumb: G.world, on: () => m.close() },
+        { label: "Continue", sub: saveLine(last), key: "Enter", primary: true, thumb: G.world, on: () => m.close() },
         { label: "New game", key: "N", on: () => { close(); document.body.classList.add("in-menu"); Screens.newgame(); } },
-        { label: "Load game", sub: "12 saved games", key: "L" },
-        { label: "Multiplayer", sub: "Comes later", disabled: true },
-        { label: "Postcards", sub: "Your album: 34 pictures", key: "P" },
+        { label: "Load game", sub: SAVES.length + " saved games", key: "L", on: () => Screens.saves("load") },
         "-",
         { label: "Settings", key: "S", on: () => Screens.settings() },
+        { label: "Credits", key: "C", on: () => Screens.credits() },
         { label: "Quit to desktop", key: "Q" },
       ]),
-      h(".grow"), h(".caption.ver", "Interface prototype · not the game")) });
+      h(".grow"), h(".caption.ver", "Version 0.2 · First Haul")) });
     m.el.classList.add("screen-left");
     document.body.classList.add("in-menu");       // no game is running behind the main menu: the HUD is gone
     const close = m.close; m.close = () => { document.body.classList.remove("in-menu"); close(); };
     return m;
   };
 
-  /* ---------------- New game ---------------- */
+  /* ---------------- New game: one screen ---------------- */
   Screens.newgame = function () {
-    let tier = "cozy";
+    let tier = "cozy", map = "marlvale", seed = 7;
+    /* The six tiers as content/tiers.wbdata has them (the game reads that file; these are its numbers). */
+    const RULES = [
+      { id: "sandbox", name: "Sandbox", money: 0, build: 0, run: 0, upkeep: 0, income: 1000, auto: true, say: "Money without end and nothing to pay for. For building the railway you have in mind and watching it run." },
+      { id: "cozy", name: "Cozy", money: 300000, build: 750, run: 750, upkeep: 0, income: 1150, auto: true, say: "Generous money, cheap to build and run, and towns that are glad of a railway. Every pound is counted; nothing hurries you." },
+      { id: "easy", name: "Easy", money: 200000, build: 900, run: 900, upkeep: 500, income: 1050, auto: true, say: "Still kind, but track and buildings cost their upkeep." },
+      { id: "medium", name: "Medium", money: 120000, build: 1000, run: 1000, upkeep: 1000, income: 1000, recall: 100, say: "Prices and fares as listed. A railway has to pay its way." },
+      { id: "hard", name: "Hard", money: 80000, build: 1150, run: 1150, upkeep: 1250, income: 950, recall: 200, say: "Dearer to build and to run, thinner fares, and stations that start with little trust." },
+      { id: "godlike", name: "Godlike", money: 50000, build: 1300, run: 1300, upkeep: 1500, income: 900, recall: 300, say: "Little money, high prices and nothing given back. For players who know the game well." },
+    ];
+    const share = (pm, zero, listed) => pm === 0 ? zero : pm === 1000 ? listed : Math.round(pm / 10) + "% of the list";
+    const NAMES = ["Alderdale", "Thornwick", "Marshby Vale", "Ashcombe", "Westmere", "Linfold"];
     const facts = { // the plan section 7
-      sandbox: ["Unlimited", "None", "Off", "Off", "Always friendly", "Full"], cozy: ["Generous, no interest", "None", "Off", "Off", "Forgiving", "Full"],
-      easy: ["Comfortable", "Bailout", "Off", "Passive", "Forgiving", "Full, short window"], medium: ["Standard", "Yes, slow", "Rare", "Competitive", "Normal", "Partial"],
-      hard: ["Tight", "Yes", "Normal", "Aggressive", "Strict", "Small"], godlike: ["Brutal", "Yes, fast", "Frequent", "Ruthless", "Hostile", "None"],
+      sandbox: ["Unlimited", "None", "Everything is free", "Always friendly"], cozy: ["£150,000 to start", "None", "All of it", "Forgiving"],
     };
-    const factBox = h("dl.kv.facts"), tiers = h(".tiers");
+    const factBox = h("dl.kv.facts"), tiers = h(".tier-pick"), cards = h(".mapcards");
+    const preview = s => { const cv = h("canvas", { width: 472, height: 400 }); setTimeout(() => HUD.drawMap(cv, "map", s)); return cv; };
     const draw = () => {
-      clear(tiers); add(tiers, TIERS.map(t => [t.sep && h(".sep-h", { style: "margin:4px 0" }), (() => {
-        const b = h("button.tier", { type: "button", cls: t.id === tier ? "is-on" : "" }, h("span.radio"), h(".col.grow", h("span.t", t.name), h("span.caption", t.text)));
-        b.addEventListener("click", () => { tier = t.id; sfx("ui.toggle.on"); draw(); });
-        return b; })()]));
-      clear(factBox); add(factBox, ["Money", "Bankruptcy", "Breakdowns", "Rival companies", "Town councils", "Undo refund"].map((k, i) => [h("dt", k), h("dd", facts[tier][i])]));
+      const r = RULES.find(t => t.id === tier);
+      clear(tiers); add(tiers, Seg(RULES.map(t => ({ id: t.id, label: t.name })), tier, v => { tier = v; draw(); }), h("p.tier-say", r.say));
+      clear(factBox); add(factBox, [
+        ["Money to start", r.id === "sandbox" ? "Unlimited" : fmt.money(r.money)], ["Track, stations and trains", share(r.build, "Free", "At list prices")],
+        ["Running a train", share(r.run, "Free", "At list prices")], ["Upkeep of track and buildings", share(r.upkeep, "None", "At list prices")],
+        ["Fares and freight", r.income === 1000 ? "As listed" : (r.income > 1000 ? "+" : "\u2212") + Math.abs(r.income - 1000) / 10 + "%"],
+        ["Trains stuck for each other", r.auto ? "The game frees them" : r.recall ? "Yours to free; a recall costs " + r.recall / 10 + "%" : "Yours to free"],
+      ].map(([k, v]) => [h("dt", k), h("dd", v)]));
+      clear(cards);
+      const card = (id, title, sub, body) => { const b = h("button.mapcard", { type: "button", cls: id === map ? "is-on" : "" }, body, h(".col", h("span.t", title), h("span.caption", sub)));
+        b.addEventListener("click", e => { if (e.target.closest(".field, .ibtn")) return; map = id; sfx("ui.toggle.on"); draw(); }); return b; };
+      const seedField = h("label.field", { style: "width:92px" }, h("input", { value: String(seed) }));
+      const roll = IBtn("replace", { cls: "sm", tip: { t: "Another county", d: "Rolls a new seed. The same seed always makes the same county." }, on: () => { seed = 1 + Math.floor(Math.random() * 9998); map = "county"; draw(); } });
+      add(cards,
+        card("marlvale", "Marlvale", "Three towns on a river. Every first game starts here.", h(".mapshot", preview(5))),
+        card("county", NAMES[seed % NAMES.length], "A new county, made from a seed.", h(".mapshot", preview(seed), h(".seed-row", h("span.caption", "Seed"), seedField, roll))));
     };
     draw();
-    const yearVal = h("span.strong.num", { style: "width:40px" }, "1905"), lenVal = h("span.strong.num", { style: "width:52px" }, "20 min");
     const m = Modal.open({ title: "New game", iconName: "plus", width: 860, cls: "newgame",
       body: h(".two-col",
-        h(".col", h(".sect", h(".sect-head", "Your company"), h(".row", h("label.field.grow", icon("edit"), h("input", { value: "Hollowbrook & Western" })), h("button.swatch", { type: "button", style: { "--c": "var(--ln-1)" }, tip: "Company colour" }))),
-          h(".sect.flush", h(".sect-head", "The world"),
-            Row("Map size", "Larger maps take longer to fill.", Seg([{ id: 0, label: "256" }, { id: 1, label: "512" }, { id: 2, label: "1024" }, { id: 3, label: "2048" }], 1, null, "quiet")),
-            Row("Landscape", null, sel(["Rolling river valleys", "Flat lowlands and lakes", "Hills and moors", "Mountains and passes"], null, 200)),
-            Row("Starting year", "Vehicles, buildings and music follow the year.", h(".row", { style: "width:200px" }, Slider({ min: 1850, max: 2040, step: 5, value: 1905, onInput: v => (yearVal.textContent = v) }), yearVal)),
-            Row("Towns", null, Seg([{ id: 0, label: "Few" }, { id: 1, label: "Normal" }, { id: 2, label: "Many" }], 1, null, "quiet")),
-            Row("Industries", null, Seg([{ id: 0, label: "Few" }, { id: 1, label: "Normal" }, { id: 2, label: "Many" }], 1, null, "quiet")),
-            Row("Length of a year", "How long a game year lasts at normal speed.", h(".row", { style: "width:200px" }, Slider({ min: 10, max: 60, step: 5, value: 20, onInput: v => (lenVal.textContent = v + " min") }), lenVal)),
-            Row("Seed", "The same seed makes the same world.", h(".row", h("label.field", { style: "width:136px" }, h("input", { value: "HOLLOW-1905" })), IBtn("replace", { tip: "Roll a new seed" }))))),
-        h(".col", h(".sect", h(".sect-head", "How hard", h("span.more", "You can change this later, except Godlike")), tiers), h(".sect", h(".sect-head", "What that means"), factBox))),
+        h(".col", h(".sect", h(".sect-head", "Your company"), h("label.field", icon("edit"), h("input", { value: "Marlvale Railway" }))),
+          h(".sect", h(".sect-head", "The county"), cards),
+          h(".sect.flush", Row("Starting year", "Steam, gaslight and the penny post. Later years come with later builds.", h("span.strong.num.year", "1905")))),
+        h(".col", h(".sect", h(".sect-head", "How it plays"), tiers), h(".sect", h(".sect-head", "What that means"), factBox))),
       onClose: () => document.body.classList.remove("in-menu"),
-      foot: [Btn("Back", { cls: "ghost", key: "Esc", on: () => { m.close(); Screens.menu(); } }), h(".spacer"), h("span.caption", "Making the world takes about ten seconds."), Btn("Start", { cls: "primary lg", key: "Enter", on: () => m.close() })] });
+      foot: [Btn("Back", { cls: "ghost", key: "Esc", on: () => { m.close(); Screens.menu(); } }), h(".spacer"), h("span.caption", "A new county takes a few seconds to make."), Btn("Start", { cls: "primary lg", key: "Enter", on: () => m.close() })] });
     if (q.get("screen") === "newgame") document.body.classList.add("in-menu");
     return m;
   };
 
-  /* ---------------- Settings ---------------- */
+  /* ---------------- Saved games: load, or save under a name ---------------- */
+  Screens.saves = function (mode) {
+    mode = mode === "save" ? "save" : "load";
+    let pick = 0;
+    const list = h(".save-list");
+    const draw = () => { clear(list); add(list, SAVES.map((s, i) => {
+      const b = h("button.save-row", { type: "button", cls: i === pick ? "is-on" : "" }, h("span.shot", { style: { "background-image": "url(" + G.world + ")", "background-position": (20 + i * 22) + "% " + (30 + i * 13) + "%" } }),
+        h(".col.grow", h(".row", h("span.t", s.name), s.auto && h("span.badge.quiet", "Auto")), h("span.caption", saveLine(s))),
+        h(".col.right", h("span.caption", s.real), h("span.caption.t3", s.map)));
+      b.addEventListener("click", () => { pick = i; sfx("ui.press"); draw(); });
+      return b; })); };
+    draw();
+    const nameField = h("label.field.grow", icon("save"), h("input", { value: "Madderbridge to Elmby", placeholder: "Name this save" }));
+    const m = Modal.open({ title: mode === "save" ? "Save game" : "Load game", iconName: mode === "save" ? "save" : "expand", width: 640, cls: "saves",
+      body: [mode === "save" && h(".sect.save-new", h(".row", nameField, Btn("Save", { cls: "primary", key: "Enter", on: () => { m.close(); Snack.show({ iconName: "save", text: "Game saved", detail: "Madderbridge to Elmby", ms: 2500 }); } })),
+        h("span.caption", "Or click a save below to write over it.")), list],
+      foot: [Btn("Back", { cls: "ghost", key: "Esc", on: () => m.close() }), Btn("Delete", { cls: "ghost", icon: "trash", key: "Del" }), h(".spacer"),
+        h("span.caption", mode === "save" ? "F5 saves at once, without asking." : "F9 loads the newest save at once."),
+        mode === "save" ? Btn("Write over", { on: () => m.close() }) : Btn("Load", { cls: "primary", key: "Enter", on: () => m.close() })] });
+    return m;
+  };
+
+  /* ---------------- Settings: applied at once, kept between runs ---------------- */
   Screens.settings = function (startTab) {
-    let tab = startTab || "interface";
+    let tab = startTab || "display";
     const scaleVal = h("span.strong.num", { style: "width:44px" }, Stage.user + "%");
-    const vol = (v) => { const out = h("span.strong.num", { style: "width:40px" }, v + "%"); return h(".row", { style: "width:220px" }, Slider({ value: v, onInput: x => (out.textContent = x + "%") }), out); };
+    const vol = (v, unit) => { const out = h("span.strong.num", { style: "width:44px" }, v + (unit || "%")); return h(".row", { style: "width:220px" }, Slider({ value: v, onInput: x => (out.textContent = x + (unit || "%")) }), out); };
+    const lvl = v => Seg([{ id: 0, label: "Low" }, { id: 1, label: "Medium" }, { id: 2, label: "High" }, { id: 3, label: "Ultra" }], v, null, "quiet");
     const pages = {
-      interface: () => [
-        Row("Theme", "Both themes are the same interface in different colours.", Seg([{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }], Theme.get(), t => Theme.set(t))),
-        Row("Interface size", "From 75% to 150%. 100% is tuned for a 1440p monitor.", h(".row", { style: "width:220px" }, Slider({ min: 75, max: 150, step: 5, value: Stage.user, ticks: 3, onInput: v => { scaleVal.textContent = v + "%"; Stage.setUser(v); } }), scaleVal)),
-        Row("Blur behind panels", "Turn off on slower graphics cards. Panels become solid.", Switch(!document.documentElement.classList.contains("no-blur"), on => document.documentElement.classList.toggle("no-blur", !on))),
-        Row("Hotkeys on buttons", "Show the key in the corner of each tool.", Switch(true, on => document.body.classList.toggle("no-keys", !on))),
-        Row("Tooltips", null, sel(["After a short pause", "At once", "Only while holding Alt"])),
-        Row("Line patterns", "Add dashes and dots to line colours on the map and in the diagram.", Switch(false)),
-        Row("Numbers and dates", null, sel(["1,234.50 · 14 May 1905", "1.234,50 · 14 mei 1905", "1 234,50 · 14.05.1905"])),
-        Row("Currency", null, sel(["Pound (£)", "Euro (€)", "Dollar ($)", "Follows the map"])),
-      ],
       display: () => [
-        Row("Resolution", null, sel(["2560 x 1440", "1920 x 1080", "3440 x 1440", "3840 x 2160"])),
         Row("Window", null, Seg([{ id: 0, label: "Full screen" }, { id: 1, label: "Borderless" }, { id: 2, label: "Window" }], 1, null, "quiet")),
-        Row("Picture quality", null, sel(["High", "Medium", "Low", "Custom"])),
-        Row("Tilt-shift", "The miniature blur at the top and bottom of the view.", vol(60)),
-        Row("Frame rate limit", null, sel(["Match the monitor", "60", "120", "No limit"])),
-        Row("Extra live views", "How many pinned live views may update at once.", sel(["4", "2", "8"])),
+        Row("Resolution", "In a borderless window the game uses the monitor's own.", sel(["2560 x 1440", "1920 x 1080", "3440 x 1440", "3840 x 2160"])),
+        Row("Frame rate limit", null, sel(["Match the monitor", "30", "60", "120", "144", "No limit"])),
+        Row("Vertical sync", "No tearing; a little more delay between the mouse and the picture.", Switch(true)),
       ],
-      sound: () => [Row("Everything", null, vol(80)), Row("Music", "Jazz that follows the year.", vol(70)), Row("World", "Trains, towns, weather of the season.", vol(85)), Row("Interface", null, vol(50)), Row("Play sound when the game is in the background", null, Switch(false))],
-      game: () => [
-        Row("Save automatically", null, sel(["Every 5 minutes", "Every 15 minutes", "Every game year", "Never"])),
-        Row("Pause when news arrives", "For important news only.", Switch(false)),
-        Row("Ask before removing", "A confirmation for anything that costs more than a month of income.", Switch(true)),
-        Row("Edge scrolling", "Move the view when the pointer touches the screen edge.", Switch(true)),
-        Row("Language", null, sel(["English", "Nederlands", "Deutsch", "Français"])),
+      graphics: () => [
+        Row("Overall", "Sets everything below. Change one and this reads Custom.", Seg([{ id: 0, label: "Low" }, { id: 1, label: "Medium" }, { id: 2, label: "High" }, { id: 3, label: "Ultra" }, { id: 4, label: "Custom" }], 2, null, "quiet")),
+        Row("Shadows", "Sharper and further shadows cost the most of anything here.", lvl(2)),
+        Row("Global illumination", "Light that bounces: the glow under trees and in station roofs.", lvl(2)),
+        Row("Ground cover", "Grass, crops and wild flowers. Low leaves the fields nearly bare.", lvl(3)),
+        Row("Life", "People, animals and birds about the county.", lvl(2)),
+        Row("Anti-aliasing", "Smooth edges on rails, fences and roofs.", lvl(2)),
+        Row("View distance", "How far away trees, houses and trains are still drawn.", lvl(3)),
       ],
-      keys: () => {
+      interface: () => [
+        Row("Interface size", "From 75% to 150%. 100% is tuned for a 1440p monitor.", h(".row", { style: "width:220px" }, Slider({ min: 75, max: 150, step: 5, value: Stage.user, ticks: 3, onInput: v => { scaleVal.textContent = v + "%"; Stage.setUser(v); } }), scaleVal)),
+        Row("Names in the world", "Towns read from far, stations from nearer. H hides them all for a moment.", Seg([{ id: 0, label: "Towns and stations" }, { id: 1, label: "Towns only" }, { id: 2, label: "None" }], 0, null, "quiet")),
+        Row("Theme", "Both themes are the same interface in different colours.", Seg([{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }], Theme.get(), t => Theme.set(t))),
+        Row("Blur behind panels", "Turn off on slower graphics cards. Panels become solid.", Switch(!document.documentElement.classList.contains("no-blur"), on => document.documentElement.classList.toggle("no-blur", !on))),
+      ],
+      controls: () => {
         const groups = {};
         Keys.list.forEach(k => (groups[k.group] = groups[k.group] || []).push(k));
-        return Object.entries(groups).map(([g, list]) => [h(".keys-head", g), list.map(k => h(".set-row.key-row", h("span.grow", k.label), h("button.keycap", { type: "button", tip: { t: "Change key", d: "Click, then press the new key." } }, (k.combo === "+" ? ["+"] : k.combo.split("+")).map(s => h("span.key", s.length === 1 ? s.toUpperCase() : s[0].toUpperCase() + s.slice(1))))))]);
+        const cam = [["Pan forward", "W"], ["Pan back", "S"], ["Pan left", "A"], ["Pan right", "D"], ["Turn left", "Q"], ["Turn right", "E"], ["Tilt up", "R"], ["Tilt down", "F"], ["Zoom in", "Z"], ["Zoom out", "X"], ["Default view", "Home"]];
+        const cap = (label, combo) => h(".set-row.key-row", h("span.grow", label), h("button.keycap", { type: "button", tip: { t: "Change key", d: "Click, then press the new key. Esc keeps the old one." } }, (combo === "+" ? ["+"] : combo.split("+")).map(s => h("span.key", s))));
+        return [
+          Row("Edge scrolling", "Move the view when the pointer touches the screen edge.", Switch(false)),
+          Row("Pan speed", null, vol(100)), Row("Turn speed", null, vol(100)), Row("Zoom speed", null, vol(100)),
+          Row("Invert turning", "Dragging right turns the view left.", Switch(false)),
+          Row("Invert zoom", "Wheel up moves away.", Switch(false)),
+          h(".keys-head", "Camera"), cam.map(([l, k]) => cap(l, k)),
+          Object.entries(groups).map(([g, list]) => [h(".keys-head", g), list.map(k => cap(k.label, k.combo))]),
+        ];
       },
+      game: () => [
+        Row("Save automatically", "Autosaves are kept apart from your own saves; the last three stay.", sel(["Every month", "Every 3 months", "Every 6 months", "Every year", "Never"], "Every 3 months")),
+        Row("Speed when a game opens", null, Seg([{ id: 0, label: "Paused" }, { id: 1, label: "Normal" }, { id: 2, label: "Fast" }], 1, null, "quiet")),
+        Row("Speeds and distances", null, Seg([{ id: 0, label: "km/h, metres" }, { id: 1, label: "mph, yards" }], 0, null, "quiet")),
+      ],
+      audio: () => [Row("Everything", null, vol(80)), Row("Music", null, vol(70)), Row("Effects", "Trains, building, the interface.", vol(85)), Row("Ambience", "Towns, weather, birds.", vol(60))],
     };
+    if (!pages[tab]) tab = "display";
     const page = h(".set-page");
     const show = () => { clear(page); add(page, pages[tab]()); page.scrollTop = 0; };
-    const nav = h(".set-nav", [["interface", "Interface", "eye"], ["display", "Display", "monitor"], ["sound", "Sound", "sound"], ["game", "Game", "settings"], ["keys", "Keys", "keyboard"]].map(([id, label, ic]) => {
+    const nav = h(".set-nav", [["display", "Display", "monitor"], ["graphics", "Graphics", "eye"], ["interface", "Interface", "select"], ["controls", "Controls", "keyboard"], ["game", "Game", "settings"], ["audio", "Audio", "sound"]].map(([id, label, ic]) => {
       const b = h("button.big-item", { type: "button", cls: id === tab ? "is-on" : "" }, icon(ic), h("span.t.grow", label));
       b.addEventListener("click", () => { tab = id; [...nav.children].forEach(c => c.classList.toggle("is-on", c === b)); sfx("ui.tab"); show(); });
       return b;
     }));
     show();
-    const m = Modal.open({ title: "Settings", iconName: "settings", width: 720, cls: "settings", body: h(".set-grid", nav, page),
-      foot: [Btn("Restore defaults", { cls: "ghost", icon: "undo" }), h(".spacer"), h("span.caption", "Changes apply at once."), Btn("Done", { cls: "primary", key: "Esc", on: () => m.close() })] });
+    const m = Modal.open({ title: "Settings", iconName: "settings", width: 760, cls: "settings", body: h(".set-grid", nav, page),
+      foot: [Btn("Reset this tab", { cls: "ghost", icon: "undo" }), h(".spacer"), h("span.caption", "Changes apply at once and are kept."), Btn("Done", { cls: "primary", key: "Esc", on: () => m.close() })] });
     return m;
   };
 
-  /* ---------------- Pause menu ---------------- */
+  /* ---------------- Pause menu: Esc with nothing else open; the game stands still behind a blur ---------------- */
   Screens.pause = function () {
     const was = Game.speed; HUD.setSpeed(0);
     const m = Modal.open({ title: "Paused", iconName: "pause", width: 300, cls: "pausemenu", onClose: () => HUD.setSpeed(was || 1),
       body: BigList([
         { label: "Resume", key: "Esc", primary: true, on: () => m.close() },
-        { label: "Save game", sub: "Last saved 3 minutes ago", key: "F5", on: () => { m.close(); Snack.show({ iconName: "save", text: "Game saved", ms: 2500 }); } },
-        { label: "Load game", key: "F9" },
+        { label: "Save game", sub: "Last saved 3 minutes ago", key: "F5", on: () => Screens.saves("save") },
+        { label: "Load game", key: "F9", on: () => Screens.saves("load") },
         { label: "Settings", key: "S", on: () => Screens.settings() },
         "-",
         { label: "Main menu", on: () => { m.close(); Screens.menu(); } },
         { label: "Quit to desktop" },
       ]) });
+    return m;
+  };
+
+  /* ---------------- Credits: short and plain ---------------- */
+  Screens.credits = function () {
+    const P = (head, text) => h(".credit", h("span.sect-head", head), h("p", text));
+    const m = Modal.open({ title: "Credits", iconName: "info", width: 520, cls: "credits",
+      body: h(".credits-body",
+        h(".brand.small", icon("logo"), h(".col", h("span.wordmark", "Waybill"), h("span.caption", "Working title · version 0.2, First Haul"))),
+        P("Made by", "Directed and playtested by unxsist. Designed, written, modelled and programmed with Claude, an AI model made by Anthropic."),
+        P("Made with", "Unreal Engine. The world is modelled with scripts in Blender. The typeface is Barlow, by Jeremy Tribby, under the SIL Open Font License."),
+        P("Generated content", "Textures, icons, illustrations and concept pictures in this game were made with an AI image model, and the code and the 3D models were written with an AI model, under the direction of the people above. Nothing here is taken from another game."),
+        P("With thanks", "To OpenTTD and the transport games before it, for decades of inspiration. Waybill is its own game: it shares none of their code, graphics, sounds or names."),
+        h("p.caption.legal", "Unreal Engine is a trademark of Epic Games, Inc. Blender is a trademark of the Blender Foundation.")),
+      foot: [h(".spacer"), Btn("Done", { cls: "primary", key: "Esc", on: () => m.close() })] });
     return m;
   };
 

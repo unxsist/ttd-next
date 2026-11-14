@@ -70,6 +70,14 @@ public:
 	void Paint(FSlateWindowElementList& Out, int32& Layer, const FGeometry& Geometry);
 	TSharedPtr<SWidget> GetRoot() const { return Root; }
 
+	// ---- the menus (WbUiMenus.cpp) ----
+	/**
+	 * For the game mode, before a plain start builds its world: the main menu stands over the world of the newest
+	 * saved game (OutSave), else over Marlvale (OutMap). Leaves both alone for a start that names a map, runs a
+	 * script or the showcase. Also hands the player's settings that are read while a world is built (ground cover).
+	 */
+	static void MenuWorld(FString& InOutMap, FString& OutSave);
+
 private:
 	struct FLive { FString Id; int32 W = 0, H = 0; uint64 LastAsked = 0; uint64 LastRendered = 0; int32 Phase = 0; };
 
@@ -95,6 +103,27 @@ private:
 	/** What the player asked for, as commands to the simulation. False with a sentence when it cannot be done. */
 	bool HandleAction(const struct FWbUiAction& Action, FString& OutProblem);
 	bool HandleGameAction(const struct FWbUiAction& Action, FString& OutProblem);
+	// ---- the menus (WbUiMenus.cpp) ----
+	void LoadSettings();
+	void SaveSettings() const;
+	/** Applies a tab of the settings (-1: all of them, as a world starts). */
+	void ApplySettings(int32 Tab, bool bStart);
+	void ListSaves();
+	bool SaveGame(const FString& Name, const FString& Kind, const FString& Over, FString& OutProblem);
+	bool DeleteSave(const FString& File, FString& OutProblem);
+	/** Leaves this world for another: the curtain is drawn first, the level opens two frames later. */
+	void Travel(const FString& Options, const FString& What);
+	bool StartNewGame(const struct FWbUiAction& Action, FString& OutProblem);
+	void AskPreview(int32 Seed);
+	void PollPreview();
+	void TickMenus(float DeltaTime);
+	void DriftCamera(float DeltaTime);
+	void EdgeScroll(float DeltaTime);
+	void WriteThumb(int32 Width, int32 Height, const TArray<FColor>& Pixels);
+	/** Scripts: one setting by its name in the settings file, applied (measurements of the graphics switches). */
+	bool SetSettingByName(const FString& Name, int32 Value);
+	/** Speeds as the player reads them: km/h, or mph (Settings, Game). */
+	double SpeedPerMs() const;
 	/** Scripts play the part of the world's build tools: "core track|platform|depot ..." plans and submits a building command. */
 	void CoreCommand(const TArray<FString>& A);
 	UTexture* LiveTextureFor(const FString& VehicleId, int32 W, int32 H);
@@ -138,6 +167,14 @@ private:
 
 	// the simulation's reader (the game's one simulation; a copy of its own only where there is no game map)
 	FWbUiSimHost* Sim = nullptr;
+	// the menus
+	FString TravelOptions;
+	int32 TravelIn = -1;          // frames until the level opens (the curtain is drawn first)
+	int32 AutosaveMonth = -1;     // the economy month the last autosave (or the start) was at
+	double DriftT = 0.0;
+	FString ThumbFor;             // the saved game whose picture the next screenshot is (no interface on it)
+	bool bThumbPending = false;
+	bool bDirectedByMenu = false;
 	double SimDebt = 0.0;
 	int32 SimSpeed = 1;
 
@@ -163,6 +200,8 @@ private:
 	bool MapToRef(const FVector2D& MapM, FVector2f& OutRefPx) const;
 	void StepDrag();
 	int32 XClickRelease = 0;
+	int32 WaitForFrames = 0;
+	int32 UndoCheckIn = 0;        // frames until the undo key's plan is asked again
 	FKey XClickButton;
 	FString PerfName;
 	double PerfUntil = 0.0;

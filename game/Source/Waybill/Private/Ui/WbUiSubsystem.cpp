@@ -33,11 +33,7 @@
 
 namespace
 {
-	// What carries over a change of world (a new game travels to the same level with another map): whether
-	// the player is past the start screen. A process-wide flag, because every world gets a new subsystem.
-	bool GWbUiInGame = false;
-	const TCHAR* GWbNewGameMap = TEXT("marlvale");
-	// A script that started a new game goes on in the new world (each world has its own subsystem).
+// A script that started a new game goes on in the new world (each world has its own subsystem).
 	struct FWbScriptCarry { bool bOn = false; TArray<FString> Script; int32 At = 0; TArray<FString> Log; int32 Failed = 0; };
 	FWbScriptCarry GWbScriptCarry;
 }
@@ -296,6 +292,27 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Ui->OnGoTo = [this](const FVector2f& MapM) { GoTo(MapM); };
 	Ui->OnAction = [this](const FWbUiAction& Action, FString& OutProblem) { return HandleAction(Action, OutProblem); };
 	Ui->OnTool = [this](const FString& Tool, int32 Option) { OnToolChanged.Broadcast(Tool, Option); };
+	// The player's settings (WbUiMenus.cpp): read for every world, applied at once when changed, and kept.
+	Ui->OnSettings = [this](int32 Tab) { ApplySettings(Tab, false); SaveSettings(); };
+	LoadSettings();
+	ApplySettings(-1, true);
+	ListSaves();
+	// A saved game the simulation could not read leaves the world without one: back to the main menu over
+	// Marlvale, with a sentence, instead of a game on the stand-in.
+	{
+		FString Named;
+		const bool bPlain = !bScript || FParse::Param(Cmd, TEXT("wbplainstart"));
+		const bool bNoGame = AWbGameMode::GetSim(this) == nullptr && !FParse::Param(Cmd, TEXT("wbdemo")) && !FParse::Value(Cmd, TEXT("map="), Named);
+		if (bNoGame && bPlain && !GWbUiMenuFellBack)
+		{
+			GWbUiMenuFellBack = true;
+			if (GWbUiInGame) { GWbUiNote = TEXT("That saved game could not be read: it was made by another version of the game."); }
+			GWbUiInGame = false;
+			Ui->bStartScreen = true;
+			Travel(TEXT("map=marlvale"), FString());
+		}
+		if (!GWbUiNote.IsEmpty() && !bNoGame) { Ui->ScreenNote = GWbUiNote; Ui->ScreenNoteAt = 0.5; GWbUiNote.Reset(); }
+	}
 	Root = SNew(SWbUiRoot, this);
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 100);
 	Input = MakeShared<FWbUiInputProcessor>(this);
@@ -312,7 +329,7 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		ScriptWait = 60;
 		Mode = 2;
 		Ui->bDemo = false;
-		Ui->bStartScreen = false;
+		Ui->bStartScreen = !GWbUiInGame;      // a new game or a load arrives in the game; the way back arrives on the main menu
 		UpdateWorld();
 	}
 	else if (bScript)
@@ -342,6 +359,8 @@ void UWbUiSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		Ui->bStartScreen = !bShowcase && !GWbUiInGame && !FParse::Value(Cmd, TEXT("map="), NamedMap) && !FParse::Param(Cmd, TEXT("wbnostart"));
 		if (!Sim && !bShowcase) { Ui->Model.Company.bMoneyKnown = false; }
 		UpdateWorld();
+		// A game that was just started or loaded opens at the speed the player chose (Settings, Game).
+		if (GWbUiInGame && !bShowcase) { Ui->SetSpeed(FMath::Clamp(Ui->Set.StartSpeed, 0, 2)); }
 		if (bShowcase) { OpenDemoLayout(); }
 	}
 	UE_LOG(LogWb, Display, TEXT("LogWb: interface started (%s, %d icons, script %s)"), *Ui->Theme.GetThemeName(), Ui->Theme.IconNames().Num(), bScript ? *ScriptFile : TEXT("none"));
@@ -415,47 +434,6 @@ void UWbUiSubsystem::StepDrag()
 }
 // <<< rail
 
-bool UWbUiSubsystem::HandleGameAction(const FWbUiAction& Action, FString& OutProblem)
-{
-	UWorld* World = GetWorld();
-	if (Action.Type == EWbAct::Quit)
-	{
-		FPlatformMisc::RequestExit(false);
-		return true;
-	}
-	if (Action.Type == EWbAct::NewGame || Action.Type == EWbAct::MainMenu)
-	{
-		// The world is built by the game mode from a map: a new game is the same level again with the
-		// county's map as a travel option (AWbGameMode::InitGame reads "map="); the main menu is the
-		// diorama again with the start screen up.
-		const bool bNew = Action.Type == EWbAct::NewGame;
-		if (bNew && !FPaths::FileExists(Wb::DataDir() / TEXT("content") / TEXT("maps") / (FString(GWbNewGameMap) + TEXT(".wbmap"))))
-		{
-			OutProblem = TEXT("The county's map is not in this build.");
-			return false;
-		}
-		GWbUiInGame = bNew;
-		if (!World) { return false; }
-		const FString Level = UGameplayStatics::GetCurrentLevelName(World, true);
-		UGameplayStatics::OpenLevel(World, FName(*Level), true, bNew ? FString::Printf(TEXT("map=%s"), GWbNewGameMap) : FString(TEXT("map=hollowbrook")));
-		return true;
-	}
-	if (Action.Type == EWbAct::Save)
-	{
-		// The whole game as the simulation writes it (wb::Sim::save_state), under Saved/Games.
-		std::vector<wb::u8> Bytes;
-		if (!Sim || !Sim->Save(Bytes)) { OutProblem = TEXT("There is no game to save."); return false; }
-		const FString File = FPaths::ProjectSavedDir() / TEXT("Games") / TEXT("autosave.wbsave");
-		if (!FFileHelper::SaveArrayToFile(TArrayView<const uint8>(Bytes.data(), int32(Bytes.size())), *File)) { OutProblem = TEXT("The saved game could not be written."); return false; }
-		UE_LOG(LogWb, Display, TEXT("LogWb: interface: game saved to %s (%d bytes)"), *File, int32(Bytes.size()));
-		return true;
-	}
-	// Continue and Load: starting a world from a saved game is the simulation bridge's part (FWbSimBridge reads
-	// only maps today). Until it can, the menu and the start screen do not offer them (FWbUi::bCanSave).
-	OutProblem = TEXT("Loading a saved game is not in the game yet.");
-	return false;
-}
-
 void UWbUiSubsystem::OpenDemoLayout()
 {
 	// The showcase: the lines manager, the express, a pinned live view of the goods train, the Gazette's toast.
@@ -503,6 +481,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (!Ui) { return; }
 	++Frame;
+	TickMenus(DeltaTime);
 	StepSimulation(DeltaTime);
 	UpdateWorld();
 	UpdateLiveViews();
@@ -769,6 +748,7 @@ void UWbUiSubsystem::UpdateLiveViews()
 
 void UWbUiSubsystem::OnScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels)
 {
+	if (bThumbPending) { bThumbPending = false; if (!ThumbFor.IsEmpty()) { WriteThumb(Width, Height, Pixels); } return; }   // a saved game's picture
 	if (!bShotPending) { return; }
 	bShotPending = false;
 	TArray<FColor> Opaque(Pixels);
@@ -846,6 +826,45 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 	else if (C == TEXT("demolayout")) { OpenDemoLayout(); }
 	else if (C == TEXT("ui")) { bUiOff = !On(); }
 	else if (C == TEXT("startscreen")) { Ui->bStartScreen = On(); }
+	else if (C == TEXT("settings"))
+	{
+		// settings reset: every setting at its default, and the file gone (the start of a test of keeping them)
+		if (Arg == TEXT("reset")) { Ui->Set = FWbSettings(); IFileManager::Get().Delete(*(FPaths::ProjectSavedDir() / TEXT("Ui") / TEXT("settings.script.json"))); LoadSettings(); ApplySettings(-1, false); }
+	}
+	else if (C == TEXT("setting") && A.Num() > 2)
+	{
+		// setting <name in the settings file> <value>: set and applied, as if chosen in Settings (not kept)
+		if (!SetSettingByName(Arg, FCString::Atoi(*A[2]))) { UE_LOG(LogWb, Warning, TEXT("LogWb: ui script: no setting %s"), *Arg); }
+	}
+	else if (C == TEXT("saves") && Arg == TEXT("clear"))
+	{
+		// saves clear: the saved games of this checkout gone, for a test that starts from none (scripts only)
+		TArray<FString> Files;
+		IFileManager::Get().FindFiles(Files, *(FWbSimBridge::SaveDir() / TEXT("*.*")), true, false);
+		for (const FString& F : Files) { if (F.EndsWith(TEXT(".wbsave")) || F.EndsWith(TEXT(".json")) || F.EndsWith(TEXT(".jpg"))) { IFileManager::Get().Delete(*(FWbSimBridge::SaveDir() / F)); } }
+		ListSaves();
+	}
+	else if (C == TEXT("screen"))
+	{
+		// screen main|newgame|pause|saves|save|settings[:tab]|credits|off
+		FString Name = Arg, Tab;
+		Arg.Split(TEXT(":"), &Name, &Tab);
+		if (Name == TEXT("off")) { while (Ui->Screens.Num() > 0) { Ui->PopScreen(); } }
+		else if (Name == TEXT("main")) { Ui->bStartScreen = true; Ui->MainAt = -100.0; }
+		else
+		{
+			const EWbScreen S = Name == TEXT("newgame") ? EWbScreen::NewGame : Name == TEXT("pause") ? EWbScreen::Pause : (Name == TEXT("saves") || Name == TEXT("save")) ? EWbScreen::Saves : Name == TEXT("settings") ? EWbScreen::Settings : EWbScreen::Credits;
+			Ui->bSavesSaving = Name == TEXT("save");
+			if (S == EWbScreen::Settings && !Tab.IsEmpty()) { Ui->SettingsTab = FCString::Atoi(*Tab); }
+			Ui->PushScreen(S);
+		}
+	}
+	else if (C == TEXT("waitfor"))
+	{
+		// waitfor preview: until the county of the new game screen is made (at most a minute)
+		if (Arg == TEXT("preview") && (Ui->bNgBusy || !Ui->NgPreview[1].IsValid()) && ++WaitForFrames < 3600) { --ScriptAt; ScriptWait = 1; return true; }
+		WaitForFrames = 0;
+	}
 	else if (C == TEXT("console")) { if (GEngine) { GEngine->Exec(GetWorld(), *Line.TrimStartAndEnd().Mid(8)); } }      // console <any console command>
 	else if (C == TEXT("core")) { CoreCommand(A); }
 	else if (C == TEXT("fps") && Arg == TEXT("free"))
@@ -890,7 +909,7 @@ bool UWbUiSubsystem::RunCommand(const FString& Line)
 			{
 				FString Kind = Arg.Mid(1), Key;
 				Kind.Split(TEXT(":"), &Kind, &Key);
-				const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
+				const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : Kind == TEXT("industry") ? 5 : 2;
 				for (const FWbWorldThing& T : Ui->Things)
 				{
 					if (T.Type != Type || (!Key.IsEmpty() && T.OpenKey != Key)) { continue; }
@@ -1073,7 +1092,7 @@ void UWbUiSubsystem::RunScript()
 		const FVector2D Screen = FVector2D(G.LocalToAbsolute(FVector2f(XMouse * Ui->Scale / FMath::Max(G.Scale, 0.01f))));
 		Input->HandleMouseButtonUpEvent(FSlateApplication::Get(), FPointerEvent(0, Screen, Screen, TSet<FKey>(), XClickButton, 0.0f, FModifierKeysState()));
 	}
-	if (bShotPending || FilmLeft > 0 || !PerfName.IsEmpty()) { return; }      // the shot, the run of frames or the measurement in progress finishes first
+	if (bShotPending || FilmLeft > 0 || !PerfName.IsEmpty() || bThumbPending || !ThumbFor.IsEmpty() || TravelIn > 0) { return; }      // the shot, the run of frames, the measurement, a save's picture or a change of world finishes first
 	if (ScriptWait > 0) { --ScriptWait; return; }
 	while (ScriptAt < Script.Num())
 	{
@@ -1148,7 +1167,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("hover"))
 	{
 		const FWbWorldThing* T = Ui->Thing(Ui->HoverThing);
-		Found = !T ? TEXT("none") : T->Type == 0 ? TEXT("town") : T->Type == 1 ? TEXT("station") : T->Type == 2 ? TEXT("vehicle") : TEXT("landmark");
+		Found = !T ? TEXT("none") : T->Type == 0 ? TEXT("town") : T->Type == 1 ? TEXT("station") : T->Type == 2 ? TEXT("vehicle") : T->Type == 5 ? TEXT("industry") : TEXT("landmark");
 		bOk = Found == V1;
 	}
 	else if (What == TEXT("label"))
@@ -1156,7 +1175,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		// expect label town|station|vehicle[:<id>] on|off: a label of that kind (of that one thing) is up
 		FString Kind = V1, Key;
 		V1.Split(TEXT(":"), &Kind, &Key);
-		const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : 2;
+		const uint8 Type = Kind == TEXT("town") ? 0 : Kind == TEXT("station") ? 1 : Kind == TEXT("industry") ? 5 : 2;
 		bool bUp = false;
 		for (const FWbWorldThing& T : Ui->Things) { bUp |= T.Type == Type && (Key.IsEmpty() || T.OpenKey == Key) && Ui->LabelShown(T.Id); }
 		Found = OnOff(bUp); bOk = Found == V2;
@@ -1176,6 +1195,39 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 	else if (What == TEXT("draft")) { Found = FString::FromInt(Ui->Draft.Num()); bOk = Found == V1; }
 	else if (What == TEXT("lineedit")) { Found = OnOff(!Ui->LineEdit.IsEmpty()); bOk = Found == V1; }
 	else if (What == TEXT("startscreen")) { Found = OnOff(Ui->bStartScreen); bOk = Found == V1; }
+	// ---- the menus ----
+	else if (What == TEXT("screen"))
+	{
+		const EWbScreen S = Ui->TopScreen();
+		Found = S == EWbScreen::NewGame ? TEXT("newgame") : S == EWbScreen::Pause ? TEXT("pause") : S == EWbScreen::Saves ? (Ui->bSavesSaving ? TEXT("save") : TEXT("saves")) : S == EWbScreen::Settings ? TEXT("settings") : S == EWbScreen::Credits ? TEXT("credits") : Ui->bStartScreen ? TEXT("main") : TEXT("none");
+		bOk = Found == V1;
+	}
+	else if (What == TEXT("setting"))
+	{
+		// expect setting <name in the settings file> <value>
+		const FWbSettings& St = Ui->Set;
+		const TMap<FString, int32> Ints = { { TEXT("scale"), St.ScalePct }, { TEXT("labels"), St.Labels }, { TEXT("shadows"), St.Shadows }, { TEXT("gi"), St.Gi }, { TEXT("cover"), St.Cover },
+			{ TEXT("life"), St.Life }, { TEXT("aa"), St.Aa }, { TEXT("viewDistance"), St.ViewDist }, { TEXT("autosaveMonths"), St.AutosaveMonths }, { TEXT("units"), St.Units },
+			{ TEXT("panSpeed"), St.PanPct }, { TEXT("master"), St.Master }, { TEXT("windowMode"), St.WindowMode }, { TEXT("startSpeed"), St.StartSpeed } };
+		const TMap<FString, bool> Bools = { { TEXT("light"), St.bLight }, { TEXT("blur"), St.bBlur }, { TEXT("edgeScroll"), St.bEdgeScroll }, { TEXT("invertZoom"), St.bInvertZoom }, { TEXT("vsync"), St.bVSync } };
+		if (const int32* I = Ints.Find(V1)) { Found = FString::FromInt(*I); }
+		else if (const bool* B = Bools.Find(V1)) { Found = OnOff(*B); }
+		else { Found = TEXT("no such setting"); }
+		bOk = Found == V2;
+	}
+	else if (What == TEXT("binding")) { Found = WbKeyLabel(Ui->KeyOf(FName(*V1))); bOk = Found == V2; }      // expect binding <action> <key as a chip shows it>
+	else if (What == TEXT("saves")) { Found = FString::FromInt(Ui->Saves.Num()); bOk = V1.StartsWith(TEXT(">")) ? Ui->Saves.Num() > FCString::Atoi(*V1.Mid(1)) : Found == V1; }
+	else if (What == TEXT("save"))
+	{
+		// expect save <index, newest first> <name, underscores for spaces> [thumb]
+		const int32 I = FCString::Atoi(*V1);
+		const FWbSaveInfo* Sv = Ui->Saves.IsValidIndex(I) ? &Ui->Saves[I] : nullptr;
+		Found = Sv ? Sv->Name + TEXT(" | ") + Sv->Date + TEXT(" | ") + Sv->Company + TEXT(" | ") + WbFmt::Money(Sv->Money) + (Sv->Thumb.IsValid() ? TEXT(" | picture") : TEXT(" | no picture")) : FString(TEXT("none"));
+		bOk = Sv && Sv->Name == V2.Replace(TEXT("_"), TEXT(" ")) && (A.Num() < 5 || A[4] != TEXT("thumb") || Sv->Thumb.IsValid());
+	}
+	else if (What == TEXT("company")) { Found = Ui->Model.Company.Name; bOk = Found == V1.Replace(TEXT("_"), TEXT(" ")); }
+	else if (What == TEXT("county")) { Found = Ui->NgCountyName.IsEmpty() ? FString(TEXT("none")) : Ui->NgCountyName; bOk = V1 == TEXT("any") ? !Ui->NgCountyName.IsEmpty() : Found == V1; }
+	else if (What == TEXT("accounts")) { Found = OnOff(Ui->Model.Company.bMoneyKnown); bOk = Found == V1; }
 	else if (What == TEXT("running"))
 	{
 		// expect running N: that many trains are out on the line (not in a depot)

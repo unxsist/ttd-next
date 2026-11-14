@@ -12,3 +12,8 @@ target_compile_options(county PRIVATE ${WB_WARNINGS})
 #   build/core/mapgen/county --seed 5 --out content/maps/marlvale.wbmap
 add_test(NAME county_matches_its_seed
   COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale.wbmap --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)
+# The same county in 2050 (the same seed, --era 2050), with the centre line of its maglev guideway:
+#   build/core/mapgen/county --seed 5 --era 2050 --out content/maps/marlvale_2050.wbmap --guideway content/maps/marlvale_2050_guideway.txt
+add_test(NAME county_2050_matches_its_seed
+  COMMAND county --check ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_2050.wbmap
+          --guideway ${CMAKE_CURRENT_SOURCE_DIR}/../../content/maps/marlvale_2050_guideway.txt --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)

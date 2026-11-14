@@ -162,6 +162,8 @@ private:
         double z1 = 0;
         double m0 = 0; // gradient at the entry node, metres per metre
         double m1 = 0;
+        bool ramp = false; // a guideway piece on a smoothed ramp: its height at u = 0, 1/4 .. 1 of its length
+        double rz[5] = {0, 0, 0, 0, 0};
     };
     std::size_t step_at(double s) const;
     std::vector<Vec2> node_;     // count + 1 nodes

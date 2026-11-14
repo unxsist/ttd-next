@@ -818,6 +818,8 @@ CmdResult do_train(World& w, const Command& c, bool exec) {
         Train t;
         t.owner = c.company;
         t.line = line;
+        t.built_year = w.cal.year;
+        t.built_q16 = w.cal.year_q16();
         return done(0, w.trains.create(std::move(t)));
     }
     if (c.type == CmdType::PlaceTrain) return do_place_train(w, c, exec);
@@ -979,6 +981,8 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     if (w.trains.slot_count() >= 1000000) return fail(Err::TooMany);
     const TrainSpec spec = w.make_spec(line->consist);
     if (spec.power_w <= 0) return fail(Err::NoPower, dx, dy);
+    for (const u16 v : line->consist)
+        if (!w.content->vehicles[v].on_sale(w.cal.year)) return fail(Err::NotOnSale, dx, dy);
     i64 price = 0;
     for (const u16 v : line->consist) price += w.content->vehicles[v].price;
     price = tier_price(w, price);
@@ -994,6 +998,8 @@ CmdResult do_buy_train(World& w, const Command& c, bool exec) {
     t.reason = WaitReason::TrackOccupied;
     t.price_paid = price;
     t.built_tick = w.tick;
+    t.built_year = w.cal.year;
+    t.built_q16 = w.cal.year_q16();
     const u32 id = w.trains.create(std::move(t));
     // The timetable is posted: people and mail for this train start to gather at its stations.
     for (const LineStop& stop : line->stops) {
@@ -1274,6 +1280,7 @@ const char* err_text(Err e) {
     case Err::NothingToUndo: return "there is nothing to undo";
     case Err::UndoChanged: return "this cannot be undone: something was changed here afterwards";
     case Err::LineCallsHere: return "a line still calls at this station";
+    case Err::NotOnSale: return "that model is not on sale this year";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

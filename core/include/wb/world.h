@@ -146,6 +146,7 @@ struct StationCargo {
     i32 rating = 0;        // 0..1000
     u32 since = 0;         // ticks since a train that carries it last stood here (as of the last rating update)
     u32 served_tick = 0;   // when a train that carries it last stood here
+    i32 last_age_permille = 0; // how far through its design life the last train that loaded some was
     u16 carry = 0;         // thousandths of a unit offered by the houses and not yet a whole one
     i32 last_speed_mm_s = 0; // top speed of the last train that loaded some
     u32 loaded_month = 0;  // statistics, this economy month and last
@@ -222,6 +223,7 @@ enum class WaitReason : u8 {
     HeadOn = 8,         // holding back to let a train through the single track ahead (blocked_by)
     Deadlocked = 9,     // it and the trains in its way are all waiting for each other (blocked_by is the next of them)
     Stopped = 10,       // in a depot it was sent to: it stays until it is given a line (or sold)
+    BrokenDown = 11,    // a fault: it stands, then limps at half speed (old trains break down more often)
 };
 
 constexpr u16 kLegDepot = 0xFFFF; // Leg::stop of a leg that ends in the depot the train is sent to
@@ -297,6 +299,11 @@ struct Train {
     bool claimed = false;       // it holds track ahead of it up to a signal or its platform
     bool deadlocked = false;    // found waiting in a ring of trains that wait for each other
     u32 deadlock_tick = 0;      // ... since when
+    // Through time (docs/core/api.md 17.2).
+    i32 built_year = 0;         // the calendar date it was built: year ...
+    u32 built_q16 = 0;          // ... and fraction of the year
+    u32 breakdown_stop = 0;     // ticks it still stands after a fault
+    u32 breakdown_slow = 0;     // ticks it still runs at half speed
     u8 fix = 0;                 // the ring's way out, on the train it concerns: 1 send it back, 2 recall it to a depot
     u32 need_since = 0xFFFFFFFFu; // the tick it first asked for track it has not got yet (the longest wait goes first)
     PieceRef wait_ref = 0;      // the piece it could not have, when it waits for track
@@ -386,6 +393,7 @@ enum class EventType : u8 {
     TrainSold = 15,       // a train id (gone now), value = what it fetched
     HouseBuilt = 16,      // a town id, b the new house's map object id
     EraBegins = 19,       // a the era (index into Content::eras), b the calendar year
+    TrainBrokeDown = 20,  // a train id, c 1 = it stopped, 0 = it limps on
     TrainSentBack = 17,   // a train id, b the station it now runs back to, c 1 = the game did it to free a ring
     TrainRecalled = 18,   // a train id, b the depot it was lifted into, value = the fee, c 1 = the game did it
 };

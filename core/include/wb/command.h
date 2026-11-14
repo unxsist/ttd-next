@@ -157,6 +157,7 @@ enum class Err : u16 {
     NothingToUndo,     // there is no such undo record
     UndoChanged,       // it cannot be undone: something was changed here afterwards
     LineCallsHere,     // a line still calls at the station that would go
+    NotOnSale,         // n1 = the year it comes on sale (or 0 when it has been withdrawn): not in this year
     NotImplemented,
     Count
 };

@@ -766,6 +766,58 @@ WB_TEST(eras_follow_the_calendar_at_the_chosen_pace) {
     WB_EXPECT_EQ(w.economy_month(), 3u); // the money's month is the same 3,000 ticks on every pace
 }
 
+WB_TEST(trains_come_and_go_with_the_years_and_age) {
+    const ContentPtr content = wbt::game_content();
+    Game g; // 1905, Medium (breakdowns on)
+    play(g, content);
+    World& w = g.w;
+    // What is on sale follows the calendar: no maglev in 1905.
+    const u32 future = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(future, g.west, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(future, g.east, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(future, {content->find_vehicle("maglev_car_a")}));
+    WB_EXPECT(w.plan(cmd::buy_train(future, g.depot)).first_error() == Err::NotOnSale);
+    WB_EXPECT(!content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_tank_a"))].on_sale(1950));
+    WB_EXPECT(content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_diesel_a"))].on_sale(1950));
+    // A new train: reliable, worth what it cost once it has run.
+    for (int i = 0; i < 60 * kTicksPerSecond; ++i) w.step();
+    Train& t = *w.trains.get(g.train);
+    const i32 fresh = content->vehicles[static_cast<std::size_t>(content->find_vehicle("loco_tank_a"))].reliability;
+    WB_EXPECT(w.cal.year == 1905);
+    const i64 value_new = train_value(w, t);
+    // Forty-five years on (the tank engine's life is 35): worn, worth a tenth, dearer to run.
+    i64 year = 0;
+    for (const u16 v : t.vehicles) year += content->vehicles[v].running_cost;
+    WB_MUST(w, cmd::set_calendar_date(1950, 100));
+    WB_EXPECT_EQ(train_value(w, t), g.bought / 10);
+    WB_EXPECT(value_new > train_value(w, t) * 9);
+    Sim sim(content);
+    std::vector<u8> bytes;
+    w.save_snapshot(bytes);
+    std::string err;
+    WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+    sim.step(1);
+    const present::TrainView& tv = sim.snapshot()->trains[0];
+    WB_EXPECT(tv.age_years == 45 && tv.life_years == 35);
+    WB_EXPECT_EQ(tv.reliability, fresh * 300 / 1000);
+    // Running costs: ten years past its life, 30 % more.
+    const u32 next_month = (w.tick / balance::kMonthTicks + 1) * balance::kMonthTicks;
+    while (w.tick <= next_month) w.step();
+    WB_EXPECT_EQ(w.trains.get(g.train)->last_month.cost, year * 1300 / 1000 / 12);
+    // An old train breaks down: on Medium it stops, then limps.
+    int stops = 0;
+    for (int i = 0; i < 6 * 60 * kTicksPerSecond; ++i) {
+        const std::size_t seen = w.events.size();
+        w.step();
+        for (std::size_t k = seen; k < w.events.size(); ++k) stops += w.events[k].type == EventType::TrainBrokeDown && w.events[k].c == 1 ? 1 : 0;
+    }
+    std::printf("  ageing: %d breakdowns in six minutes at 45 years\n", stops);
+    WB_EXPECT(stops >= 1);
+    // Passengers notice: the station's rating counts the train's age against it.
+    const Station& st = *w.stations.get(g.east);
+    WB_EXPECT(st.cargo[content->passengers].last_age_permille > 1000);
+}
+
 WB_TEST(roads_and_town_plans_in_the_map) {
     const ContentPtr content = wbt::game_content();
     World w;

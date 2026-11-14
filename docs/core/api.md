@@ -1131,6 +1131,41 @@ the plan, "After M2: the decades, then space". Each part below is on main when i
   electric track 1895, high-speed 1964, maglev 2008; setts 1850, tarmac 1920, markings 1950.
 - **Start year**: `cmd::set_calendar_date(year, day)`, 1850 to 2050 (17.6 makes the county match).
 
+### 17.2 Vehicles through time
+
+Each roster entry may say (`content/vehicles.wbveh`):
+- `years <first> <last>`: the calendar years it is on sale (`VehicleType::on_sale(year)`);
+- `life` (design years, 30 by default) and `reliability` (per mille when new, 900);
+- `traction` (steam, diesel, electric, maglev: for sound, smoke and looks);
+- `needs` (electric, highspeed, maglev: the track it must run on, enforced from 17.3).
+
+The steam stock now leaves the shops between 1935 and 1945.
+
+**Stand-ins** for the later eras, until the art exists (each borrows a steam-era look via `asset`):
+`loco_diesel_a` (1950 to 2005), `loco_electric_a` (1925 to 1995, needs wires),
+`coach_steel_a` and `coach_steel_brake_a` (1930 to 1995), `coach_modern_a` (1965 on),
+`hst_power_a` with `hst_coach_a` (1976 on, high-speed track), `maglev_car_a` (2015 on, the
+guideway; it already has its own model).
+
+- **Buying** refuses a consist with a model not on sale this year (`Err::NotOnSale`).
+- **Age** is calendar years since it was built (`TrainView::age_years`, `life_years`).
+- **Reliability** (`TrainView::reliability`) falls from the engine's new value to 30 % of it at the
+  end of its life.
+- **Breakdowns:** every 10 s a running train may fail, with a chance of a tenth of its
+  unreliability (keyed randomness). A new train fails about once a game year; a 45-year-old one
+  about once every six minutes. The tier says what follows (`breakdowns` in `tiers.wbdata`):
+  - off on Sandbox, and for any unlimited company (Hollowbrook);
+  - mild on Cozy and Easy: it limps at half speed for 30 s;
+  - on, from Medium up: it stands for 15 s first.
+
+  Event `TrainBrokeDown` (`c` 1 when it stopped); reason `BrokenDown` while it stands.
+- **Running cost** rises 3 % for every year past the design life, at most double (spec 10 4.4).
+- **Value** falls in a straight line to a tenth over the train's own life (spec 10 4.6).
+- **Passengers prefer newer trains**: the rating's vehicle part counts the age of the last train
+  that loaded, and the speed customers expect rises with the calendar year: 40 km/h in 1850, 70 in
+  1900, 110 in 1950, 150 in 2000, 200 in 2050 (spec 06 4.6).
+- Old trains can be kept for ever (heritage): nothing forces a replacement.
+
 ### 17.4 Roads (the network; growth and renewal follow in 17.5)
 
 One road per tile, in `Tile::road`: `road_edges` (the edges it leads out by: S 1, E 2, N 4, W 8),

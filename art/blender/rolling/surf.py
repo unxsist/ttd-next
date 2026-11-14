@@ -31,6 +31,7 @@ SURFACES = {
     "m_paint_black_matt": ("cinder_ash", 0.55, 0.30, 0.6, False),
     "m_paint_film_ivory": (FILM, 0.85, 0.12, 1.0, False),      # 2050: aged livery film (washing-plant scratches, traffic film)
     "m_paint_film_green": (FILM, 0.70, 0.12, 1.0, False),
+    "m_paint_film_white": (FILM, 0.45, 0.08, 0.8, False),
     "m_paint_film_grey": (FILM, 0.70, 0.16, 1.0, False),
     "m_paint_film_dark": (FILM, 0.55, 0.16, 1.0, False),
     "m_paint_red": (PAINT, 0.70, 0.14, 1.0, False),

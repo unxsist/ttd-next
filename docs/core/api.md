@@ -2374,9 +2374,21 @@ Not good enough yet, said plainly:
 - **Save and load take seconds** at 4,096 (the raw stream is every tile's record); a save should
   write a chunk's tiles as a run and the compressor should see runs of equal tiles.
 - **A town's monthly planning** costs 5-15 ms on the big map, one town a tick (towns.cpp).
-- **Far-field queries for Engine B** (`summarize_chunk`, `height_grid`, `town_footprints`,
-  `objects_in_chunk`) are proposed, not built: no request came back. `chunk_version`,
-  `chunk_unchanged` and the object pool's `chunk_unchanged` are there for change tracking.
+- `height_grid` is not built (the game keeps its own heights; ask if it should stop doing so).
+
+**For the engine's streaming** (`wb/present/farfield.h`, on main):
+
+| Call | Gives |
+|---|---|
+| `present::ObjectChunks oc; oc.update(snap->map->map)` | the map's objects by tile chunk (32 x 32 tiles): `oc.in_chunk(cx, cy)` the object ids standing in it, `oc.revision(cx, cy)` a number that changes whenever an object in it appears, goes or moves. Keep one `ObjectChunks` and call `update` with each new map snapshot: it re-reads only the object pool's slot chunks that changed (they are shared between snapshots), so it costs what changed, not the map |
+| `present::summarize_chunk(map, cx, cy, summary, &oc)` | a chunk from afar: lowest, highest and mean level; the commonest ground; water, forest, field, built-up, road and track per mille; mean forest density; objects in it |
+| `present::town_footprints(*snap->map, out)` | per town: the rectangle of its buildings, centre, people, buildings by height class, the tallest, the level: for impostors |
+| `Map::chunk_version(cx, cy)`, `Map::chunk_unchanged(older, cx, cy)` | tile chunks, as before: which changed |
+
+Woods on the region are tile forest (`forest_type`, `forest_density` on `ForestFloor`), not tree
+objects. A 4,096 map to load: `build/core/mapgen/region --seed 3 --size 4096 --year 1935 --out
+Region.wbsave` (`Sim::load_state`). The simulation's tiles are 33 bytes each at 4,096 (531 MB); a
+copy the game keeps per tile adds its own.
 
 ## 22. Water: canals, locks, quays, ships (night 3, core 4)
 

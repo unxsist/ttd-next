@@ -140,7 +140,7 @@
    0.55
   ]
  },
- "tris": 70072,
+ "tris": 68928,
  "materials": [
   "m_paint_black",
   "m_paint_green",
@@ -162,11 +162,11 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 6392324,
+ "bytes": 6260788,
  "problems": [],
  "notes": "Plover class 2-4-0 (1865): passenger engine. Steam kit (steam_kit.py). Kinematics, sides and material notes as loco_express_a: left = -X, right = +X leads by 90 deg; coupling rod origin = the LEADING crank pin when straight down; position = at + (0, r sin(a+p), r - r cos(a+p)). Carrying wheels are plain wheelsets; trucks are kind bogie (a pony truck has one wheelset). Inside cylinders: only the coupling rods move outside. Runs with its tender tender_1865_a: couple the tender's coupler_front to this coupler_rear. Flat PBR factors per slot (material_params), no textures. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 8.7,
- "tris_all_parts_drawn": 104044,
+ "tris_all_parts_drawn": 102900,
  "material_params": {
   "m_paint_black": {
    "base_color_linear": [
@@ -484,11 +484,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 109.7,
-  "coverage": 0.614,
-  "area_m2": 213.92,
-  "borrowed_faces": 9990,
-  "seconds": 32.8,
+  "px_per_m": 109.8,
+  "coverage": 0.615,
+  "area_m2": 213.9,
+  "borrowed_faces": 8846,
+  "seconds": 28.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

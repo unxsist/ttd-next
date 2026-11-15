@@ -525,7 +525,7 @@ The county that ships is **Sallowwold**, seed 9: `content/maps/sallowwold.wbmap`
 - **The sea** is at the lower river's level (3 m), a metre deep at the shore, 2 m a tile out and
   3 m from three tiles out (`water_class` sea). Its tiles carry `kWorkSea` (`wb/water.h`), written in
   the map as `water x0 y0 x1 y1 3 sea`.
-- **The estuary**: the river widens over its last 50 tiles to the sea, to 70 or 80 m at the mouth,
+- **The estuary**: the river widens over its last 50 tiles to the sea, to about 100 m at the mouth,
   2 m deep in the middle (river class), so a coaster can come up it.
 - **The shore**: where the coast is low (most of it), a coastal plain a metre over the sea behind a
   beach of sand; on stretches away from the estuary the land runs to the sea as it lies and the

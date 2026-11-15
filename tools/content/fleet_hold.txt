@@ -25,3 +25,11 @@ ship_waterbus_1998_a
 van_2045_a
 ship_hydrofoil_1965_a
 ship_pushconvoy_2025_a
+bus_1850_horse_a
+lorry_1850_horse_a
+van_1850_horse_a
+lorry_1905_steam_box_a
+lorry_1905_steam_bulk_a
+lorry_1905_steam_tanker_a
+lorry_1905_steam_timber_a
+lorry_1905_steam_tipper_a

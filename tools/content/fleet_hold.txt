@@ -33,3 +33,9 @@ lorry_1905_steam_bulk_a
 lorry_1905_steam_tanker_a
 lorry_1905_steam_timber_a
 lorry_1905_steam_tipper_a
+lorry_2045_a
+lorry_2045_tipper_trailer
+lorry_2045_bulk_trailer
+lorry_2045_tanker_trailer
+lorry_2045_timber_trailer
+lorry_2045_flat_trailer

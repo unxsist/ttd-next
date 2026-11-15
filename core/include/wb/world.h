@@ -864,6 +864,7 @@ struct World {
     struct RoadSurfaceCache {
         std::vector<u64> version; // + 1 (0: none)
         std::vector<u8> lowest;   // per chunk, 8 classes; 0xFF no road of that class
+        std::vector<u32> roads;   // per chunk, its road tiles
     } road_surface_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {

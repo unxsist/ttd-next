@@ -55,6 +55,7 @@ i64 tile_upkeep(const Tile& t);                         // a year's upkeep of wh
 void upkeep_by_chunk(World& w, i64* upkeep);           // a year's upkeep per company (kMaxCompanies), by chunk, cached                          // once a tick, before the trains
 void industries_month(World& w);                      // once an economy month: service, closing, opening (industries.cpp)
 void station_update_acceptance(World& w, u32 slot);   // which cargo the buildings in reach want
+void stations_update_acceptance(World& w);             // every station's at once
 void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
 // One loading step (a second) of any vehicle standing at a stop of its line (docs/core/api.md 20.1):
 // `id` is its id in the pool of its `mode`, `stop_index` the line stop it stands at.
@@ -111,6 +112,7 @@ void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std:
                   std::vector<std::vector<DestinationView>>* industry_dest);
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);
+void towns_step(World& w, bool spread_months); // false: every town's month on the calendar's tick (map making)
 void towns_warm_caches(World& w); // fill the by-chunk caches at load, so no year's end reads the whole map
 
 

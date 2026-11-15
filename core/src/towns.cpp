@@ -1594,6 +1594,8 @@ bool open_plan_roads(World& w, u32 slot, bool need_room) {
     return changed;
 }
 
+const u8* road_lowest(World& w, i32 cx, i32 cy);
+
 // Roads renew before buildings: from the centre out, a few streets a month.
 void pave_roads(World& w, u32 slot) {
     const Map& m = w.map;
@@ -1608,13 +1610,31 @@ void pave_roads(World& w, u32 slot) {
     };
     std::vector<Due> due;
     u32 roads = 0;
-    for (i32 y = max_of(0, t.cy - r); y <= min_of(m.height() - 1, t.cy + r); ++y)
-        for (i32 x = max_of(0, t.cx - r); x <= min_of(m.width() - 1, t.cx + r); ++x) {
-            const Tile& tile = m.tile(x, y);
-            if (tile.road == 0) continue;
-            ++roads;
-            const u8 want = want_of[road_class(tile.road)];
-            if (road_surface(tile.road) < want) due.push_back(Due{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), m.tile_index(x, y), want});
+    const i32 x0 = max_of(0, t.cx - r), x1 = min_of(m.width() - 1, t.cx + r), y0 = max_of(0, t.cy - r), y1 = min_of(m.height() - 1, t.cy + r);
+    if (x0 > x1 || y0 > y1) return;
+    // By tile chunk: a chunk wholly inside with nothing due is counted from road_lowest's cache, not read
+    // (a big town's square is some 170,000 tiles; the month took 4 ms on the 32 km region).
+    for (i32 cy = y0 / kMapChunk; cy <= y1 / kMapChunk; ++cy)
+        for (i32 cx = x0 / kMapChunk; cx <= x1 / kMapChunk; ++cx) {
+            const i32 tx0 = cx * kMapChunk, ty0 = cy * kMapChunk;
+            const i32 tx1 = min_of(m.width(), tx0 + kMapChunk) - 1, ty1 = min_of(m.height(), ty0 + kMapChunk) - 1;
+            if (tx0 >= x0 && tx1 <= x1 && ty0 >= y0 && ty1 <= y1) {
+                const u8* lowest = road_lowest(w, cx, cy);
+                bool any = false;
+                for (int k = 0; k < 8 && !any; ++k) any = lowest[k] != 0xFF && lowest[k] < want_of[k];
+                if (!any) {
+                    roads += w.road_surface_cache.roads[static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx)];
+                    continue;
+                }
+            }
+            for (i32 y = max_of(y0, ty0); y <= min_of(y1, ty1); ++y)
+                for (i32 x = max_of(x0, tx0); x <= min_of(x1, tx1); ++x) {
+                    const Tile& tile = m.tile(x, y);
+                    if (tile.road == 0) continue;
+                    ++roads;
+                    const u8 want = want_of[road_class(tile.road)];
+                    if (road_surface(tile.road) < want) due.push_back(Due{max_of(abs_of(x - t.cx), abs_of(y - t.cy)), m.tile_index(x, y), want});
+                }
         }
     if (due.empty()) return;
     std::sort(due.begin(), due.end(), [](const Due& a, const Due& b) { return a.d != b.d ? a.d < b.d : a.tile < b.tile; });
@@ -1634,17 +1654,22 @@ const u8* road_lowest(World& w, i32 cx, i32 cy) {
     if (rc.version.size() != nchunks) {
         rc.version.assign(nchunks, 0);
         rc.lowest.assign(nchunks * 8, 0xFF);
+        rc.roads.assign(nchunks, 0);
     }
     const std::size_t ci = static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx);
     u8* lowest = &rc.lowest[ci * 8];
     if (rc.version[ci] != m.chunk_version(cx, cy) + 1) {
         for (int k = 0; k < 8; ++k) lowest[k] = 0xFF;
+        u32 roads = 0;
         const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
         for (i32 y = cy * kMapChunk; y < y1; ++y)
             for (i32 x = cx * kMapChunk; x < x1; ++x) {
                 const u16 road = m.tile(x, y).road;
-                if (road != 0) lowest[road_class(road)] = min_of(lowest[road_class(road)], road_surface(road));
+                if (road == 0) continue;
+                ++roads;
+                lowest[road_class(road)] = min_of(lowest[road_class(road)], road_surface(road));
             }
+        rc.roads[ci] = roads;
         rc.version[ci] = m.chunk_version(cx, cy) + 1;
     }
     return lowest;
@@ -1780,15 +1805,26 @@ void towns_warm_caches(World& w) {
         for (i32 cx = 0; cx < w.map.chunks_x(); ++cx) towns_impl::road_lowest(w, cx, cy);
 }
 
-void towns_step(World& w) {
+constexpr u32 kTownMonthSpread = 32;
+
+void towns_step(World& w) { towns_step(w, true); }
+
+void towns_step(World& w, bool spread_months) {
     using namespace towns_impl;
     if (w.content == nullptr) return;
     const i32 month = cal_month_index(w);
+    // The year's work (paving, the motorway plans) comes with the first town whose January begins: with the
+    // months spread, only in the tick where no town is in the new month yet.
     bool paved = false;
+    if (month % 12 == 0)
+        for (u32 s = 0; s < w.towns.slot_count() && !paved; ++s) paved = w.towns.alive_at(s) && w.towns.at(s).cal_month == month;
     for (u32 s = 0; s < w.towns.slot_count(); ++s) {
         if (!w.towns.alive_at(s)) continue;
         Town& t = w.towns.at(s);
-        if (t.cal_month != month) {
+        // A town's month begins in one of the 32 ticks after the calendar's, by its slot: the towns' months
+        // (their roads paved, their plans opened) are spread over a second instead of one tick (152 towns
+        // in one tick took 6 ms on the 32 km region). A town's first month begins at once.
+        if (t.cal_month != month && (t.cal_month < 0 || !spread_months || w.tick % kTownMonthSpread == s % kTownMonthSpread)) {
             if (t.cal_month < 0) town_begin(w, s);
             t.cal_month = month;
             if (w.cal.frozen) continue;
@@ -1886,7 +1922,7 @@ void advance_towns(World& w, i32 to_year, i32 service_per_mille) {
     while (w.cal.year < to_year) {
         for (u32 s = 0; s < w.towns.slot_count(); ++s)
             if (w.towns.alive_at(s)) w.towns.at(s).service = service;
-        towns_step(w);
+        towns_step(w, false); // (a map made: every town's month at once, as the maps were made)
         if (++w.cal.num >= w.cal.den) {
             w.cal.num = 0;
             ++w.cal.year;

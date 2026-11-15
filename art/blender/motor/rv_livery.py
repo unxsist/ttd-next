@@ -109,6 +109,12 @@ def attach(v):
         gen = max(k for k in ERA_VANS if k <= max(v.era + 3, 1905))
         (x, yc, zc), (mw, mh) = sg["side_r"], sg["size"]
         picks = [(p, x + 0.004, yc, zc, mw, mh) for p in _cuts(*ERA_VANS[gen])]
+    if getattr(v, "blind", None):             # the destination blind over the screen: one of 2d's fourteen places
+        x, y, z, w, h = v.blind
+        for png in _cuts("blinds"):
+            name = os.path.splitext(os.path.basename(png))[0]
+            ww, hh = fit_size(png, w, h)
+            v.liveries.append({"name": name, "png": png, "places": [((x, y - 0.006, z), "-Y")], "size": (ww, hh), "group": "blind"})
     for (png, x, yc, zc, mw, mh) in picks:
         w, h = fit_size(png, mw, mh)
         name = os.path.splitext(os.path.basename(png))[0]

@@ -291,23 +291,7 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
         const int first = lay_polyline(a, cls, surface, laid); // (in this order on every compiler)
         return first + lay_polyline(b, cls, surface, laid);
     }
-    // A single leg the tool refuses: the routed road tool between its ends (round what is in the way), else
-    // the leg as a path with low decks; never in part: a road with holes in it is no road.
-    tool::RoadDragOptions ro;
-    ro.route = true;
-    ro.bridges = true;
-    ro.cls = cls;
-    ro.surface = surface;
-    ro.curve_radius_m = road_curves ? 0 : -1;
-    Command d = tool::drag_road(w->map, line.front().first, line.front().second, line.back().first, line.back().second, ro);
-    if (!d.ext.empty() && w->plan(d).ok() && w->execute(d).ok()) {
-        std::vector<RoadItem> items;
-        road_items_of(d, items);
-        if (laid != nullptr)
-            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
-        return static_cast<int>(items.size());
-    }
-    // Then as an L either way (square across a river where the straight leg crossed it aslant).
+    // A single leg the tool refuses: as an L either way (square across a river where the straight leg crossed it aslant).
     for (int way = 0; way < 2; ++way) {
         const std::pair<i32, i32> a = line.front(), b = line.back();
         if (a.first == b.first || a.second == b.second) break;
@@ -323,10 +307,27 @@ int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int
             return static_cast<int>(items.size());
         }
     }
-    // Last, the path tile by tile in eight headings with low decks across the water, laid only if all of it fits.
+    // Then the path tile by tile in eight headings with low decks across the water, laid only if all of it fits.
     const int n = lay_path(octi_path(line), cls, surface, laid);
-    if (n == 0) ++legs_dropped;
-    return n;
+    if (n > 0) return n;
+    // Last, the routed road tool between its ends (round what is in the way: dear, so only for the few legs
+    // nothing else lays). Never in part: a road with holes in it is no road.
+    tool::RoadDragOptions ro;
+    ro.route = true;
+    ro.bridges = true;
+    ro.cls = cls;
+    ro.surface = surface;
+    ro.curve_radius_m = road_curves ? 0 : -1;
+    Command d = tool::drag_road(w->map, line.front().first, line.front().second, line.back().first, line.back().second, ro);
+    if (!d.ext.empty() && w->plan(d).ok() && w->execute(d).ok()) {
+        std::vector<RoadItem> items;
+        road_items_of(d, items);
+        if (laid != nullptr)
+            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
+        return static_cast<int>(items.size());
+    }
+    ++legs_dropped;
+    return 0;
 }
 
 // A motorway is laid whole or not at all (a hole in one strands every car on it): its route's own corners
@@ -667,6 +668,7 @@ void Gen::plan_motorways() {
                 const std::size_t nc = cid(ni, nj);
                 const i32 cc = cost[nc];
                 if (cc < 0 || taken[nc] != 0) continue;
+                if ((nh & 1) != 0 && taken[cid(i + hdx[nh], j)] != 0 && taken[cid(i, j + hdy[nh])] != 0) continue; // (nor across one between cells)
                 const bool ends = (abs_of(ni - si) <= 2 && abs_of(nj - sj) <= 2) || (abs_of(ni - ei) <= 2 && abs_of(nj - ej) <= 2);
                 const i32 climb = abs_of(hgt[nc] - hgt[c]);
                 const i32 step = (nh % 2 == 0 ? 20 : 28) * min_of(cc, 400) / 16 + climb * climb * 20 + wet_step[c * 8 + static_cast<std::size_t>(nh)] * 150 + (ends ? 0 : avoid[nc]) + (turn != 0 ? 40 : 0) + (ends ? 0 : beside[nc] * 400);

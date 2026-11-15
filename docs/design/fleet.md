@@ -13,6 +13,23 @@ All names are our own: invented classes, makers and places with the flavour of r
 real maker's or operator's name, and nothing from Transport Tycoon or OpenTTD (their lists, names and
 numbers are off limits: hard rule 1). Real history only tells us what existed when.
 
+## 0. Status (2026-11-15)
+
+On main and in the v0.5b build: 269 rows, 108 models, 125 bodies (morning: 193 rows, 70 models, 78 bodies). With
+the import batch 5 rows released (on hold until imported, section 4): 322 rows, 126 models, 148 bodies, tested.
+
+Landed: Lapwing, Dunlin, Plover, Dotterel, Osprey, Bittern, Goshawk, Redstart, Fieldfare (steam, each with its own
+tender), Jackdaw, Moorhen, Buzzard (diesel), Dipper (railcar), Starling (electric unit), the four-wheel carriages, the
+intercity coach, the bogie mail van; Ibis, Bustard, Chough, Fulmar, Gannet, Puffin, Pelican, Kite, Shearwater, Swallow
+aircraft; steam collier, river steamer, bulk coaster and product tanker, tanker hulls for the motor barges and the
+coaster, water bus, container barge, hydrofoil, push convoy; Pelham, Hallam, Dunmore, Brackley, Sorrel lorries,
+every cargo body of the 1932 rigid and the 1972, 2000 and 2045 artics, Selwood saloon bus, charabanc, Penrose and
+Orwell coaches, Fenwold articulated and electric buses, the driverless bus and van.
+
+Still to come: Grebe, Harrier, Sanderling, Wagtail, saloon car, steel mineral wagon (art-trains); the driverless
+lorry's tractor, the horse-drawn trio, 1905 steam lorry bodies (art-road); the electric ferry (art-ships); the
+Skimmer (art-air, overnight). Not planned today: modern wagons 2005-.
+
 ## 1. What exists today (main of 2026-11-15)
 
 193 rows: 58 rail, 57 road, 72 water, 6 air. One row is one buyable thing; road vehicles and ships have
@@ -353,6 +370,10 @@ Cut first if time runs short: the scenery cars before any of 1 to 6, then 12, 11
   ferry, packet and container feeder rebuilt. New hulls take 2-3 h, variants under an hour.
 - `art-air`: (1) the livery system on the six; (2) Kite; (3) the 2042 airliner rebuilt; (4) Fulmar; (5) Puffin;
   (6) Shearwater; (7) the 1953 and 1934 rebuilt; (8) Ibis; (9) Pelican; (10) Swallow; (11) airports; (12) the rest.
+
+**Only imported meshes in a build**: a row whose sidecar is on main but whose mesh the integrator has not yet
+imported waits in `tools/content/fleet_hold.txt` (both generators skip it; a held variant puts its borrow back).
+`tools/content/fleet_imported.py` checks the roster against the build checkout's `import_state.json`.
 
 **How a body becomes a model**: `tools/content/fleet_rows.py` holds every new model's numbers and writes its row into
 `content/vehicles.wbveh` (between `# ---- fleet ----` markers) once its sidecar is in `art/export/`, with the

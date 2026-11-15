@@ -222,6 +222,7 @@ CmdResult World::execute(const Command& c) {
     Command applied = c;
     applied.tick = tick;
     if (log != nullptr) log->push_back(applied);
+    ++commands_done;
     return command_apply(*this, applied, true);
 }
 

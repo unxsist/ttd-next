@@ -28,7 +28,7 @@
  "textures": 0,
  "bytes": 157700,
  "problems": [],
- "notes": "wheel of lorry_1905_steam_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "notes": "wheel of lorry_1905_steam_tipper_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",
  "wmask": {
   "file": "wheel_steam_1905_f_wmask.png",
@@ -39,7 +39,7 @@
   "coverage": 0.483,
   "area_m2": 1.79,
   "borrowed_faces": 0,
-  "seconds": 52.3,
+  "seconds": 1.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -58,7 +58,7 @@
    0.446
   ]
  },
- "part_of": "lorry_1905_steam_a",
+ "part_of": "lorry_1905_steam_tipper_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",

@@ -106,8 +106,12 @@ struct Sampler {
     void stop_and_report(int top) {
         run = false;
         th.join();
-        SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
-        SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+        static bool sym_ready = false;
+        if (!sym_ready) {
+            SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+            SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+            sym_ready = true;
+        }
         for (std::size_t i = 0; i < count; ++i) stacks.emplace_back(frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth), frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth + depth[i]));
         std::map<std::string, std::pair<u32, u32>> fn; // inclusive, self
         std::map<DWORD64, std::string> names;
@@ -362,6 +366,8 @@ int main(int argc, char** argv) {
     const auto t0 = Clock::now();
     double worst = 0;
     double cpu_total = 0, cpu_worst = 0;
+    Sampler sim_sampler;
+    if (std::getenv("TICKPROF_SAMPLE") != nullptr) sim_sampler.start();
     for (int i = 0; i < ticks; ++i) {
         const auto ts = Clock::now();
         const u64 c0 = cycles_now();
@@ -370,6 +376,10 @@ int main(int argc, char** argv) {
         cpu_total += cpu;
         cpu_worst = std::max(cpu_worst, cpu);
         worst = std::max(worst, std::chrono::duration<double, std::milli>(Clock::now() - ts).count());
+    }
+    if (std::getenv("TICKPROF_SAMPLE") != nullptr) {
+        std::printf("Sim::step (the world and the snapshot it publishes):\n");
+        sim_sampler.stop_and_report(40);
     }
     std::printf("through Sim::step, CPU time: %.3f ms a tick, worst %.1f ms\n", cpu_total / ticks, cpu_worst);
     std::printf("through Sim::step (world and the published snapshot): %.3f ms a tick, worst %.1f ms\n",

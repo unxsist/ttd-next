@@ -28,7 +28,7 @@
  ],
  "vertex_color": true,
  "textures": 18,
- "bytes": 35228320,
+ "bytes": 35409136,
  "problems": [],
  "notes": "Road module, surface tarmac, straight with a zebra crossing: origin at the tile's middle on the formation; turn in 90 degree steps.",
  "wmask": {
@@ -40,8 +40,8 @@
   "coverage": 0.847,
   "area_m2": 71.43,
   "borrowed_faces": 0,
-  "seconds": 3.9,
-  "device": "GPU",
+  "seconds": 6.3,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -54,7 +54,7 @@
   },
   "mean": [
    0.069,
-   0.004,
+   0.005,
    0.0,
    0.905
   ]

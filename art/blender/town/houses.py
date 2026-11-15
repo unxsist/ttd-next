@@ -73,8 +73,8 @@ def build_detached_1930(seed=1932):
 
 def build_prefab_1950(seed=1948):
     rng = random.Random(seed)
-    yf = -1.6
-    p = dict(age=0.45, w=6.2, d=5.4, x=0.0, y_front=yf, floor=0.25, storeys=1, h_ground=2.45, knee=0.0, pitch=14.0, axis="x",
+    yf = -2.3
+    p = dict(age=0.45, w=6.0, d=4.8, x=0.0, y_front=yf, floor=0.25, storeys=1, h_ground=2.45, knee=0.0, pitch=14.0, axis="x",
              roof="clay", plot=(7.0, 7.0), party=False, wall="m_plaster", wall_tint=(1.0, 1.0, 1.0), plinth=None,
              ground=("w", "d", "w"), win=dict(kind="casement", panes=(2, 1), w=1.4, h=1.1, head=None), sill_h=0.9, win_col=mats.srgb("#3E5A4A"),
              trim=mats.srgb("#D8D4CA"), door=dict(col="cream", panels=0, fanlight=0.0, hood="flat"), flowerboxes=0.0, side_windows=1, gable_win=False,
@@ -85,9 +85,9 @@ def build_prefab_1950(seed=1948):
     def extra(g, rng_, info):
         y1 = info["y1"]
         for k in range(3):        # the vegetable patch behind (beans and greens) and flowers by the door
-            g.box((-2.8, y1 + 0.4 + k * 0.45, -0.05), (0.8, y1 + 0.62 + k * 0.45, 0.25), "m_planting", (0.62, 0.72, 0.45))
-        T.plant(g, P, "flowers_patch_b", (1.6, yf - 0.6, 0.0), rng, 0.55)
-        T.plant(g, P, "flowers_patch_a", (-2.2, yf - 0.6, 0.0), rng, 0.5)
+            g.box((-2.8, y1 + 0.25 + k * 0.38, -0.05), (0.8, y1 + 0.45 + k * 0.38, 0.25), "m_planting", (0.62, 0.72, 0.45))
+        T.plant(g, P, "flowers_patch_b", (1.6, yf - 0.55, 0.0), rng, 0.45)
+        T.plant(g, P, "flowers_patch_a", (-2.2, yf - 0.55, 0.0), rng, 0.4)
 
     p["extra"] = extra
     g, info = house.build_house(seed, **p)
@@ -128,8 +128,8 @@ def build_detached_1975(seed=1976):
 
 def build_detached_2005(seed=2006):
     rng = random.Random(seed)
-    yf = -1.4
-    p = dict(age=0.12, w=5.6, d=5.6, x=0.0, y_front=yf, floor=0.25, storeys=2, h_ground=2.5, h_upper=2.45, pitch=35.0, axis="x",
+    yf = -1.8
+    p = dict(age=0.12, w=5.6, d=5.0, x=0.0, y_front=yf, floor=0.25, storeys=2, h_ground=2.5, h_upper=2.45, pitch=35.0, axis="x",
              roof="clay", plot=(7.0, 7.0), party=False, wall="m_brick_red_stock", wall_tint=(1.0, 1.0, 1.0), upper=("m_plaster", vg.paint_ref("1995", "render")),
              plinth=None, ground=("w", "d"), upper_cols=("w", "w"),
              win=dict(kind="casement", panes=(1, 1), w=1.2, h=1.25, head=None), win_up=dict(w=1.1, h=1.15), sill_h=0.9, win_col=(0.86, 0.86, 0.84),

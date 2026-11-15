@@ -20,11 +20,12 @@
  "tris": 5260,
  "materials": [
   "m_timber_tar_cloth",
+  "m_timber_tar_tarp",
   "m_rope_white"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 317132,
+ "bytes": 319924,
  "problems": [],
  "notes": "moving part of ship_narrowboat_1850_a; its origin is its pivot",
  "part_kind": "cargo",

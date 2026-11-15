@@ -83,7 +83,7 @@
    9.6172
   ]
  },
- "tris": 115150,
+ "tris": 116494,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -94,8 +94,8 @@
   "m_ship_white",
   "m_timber_tar_tarp",
   "m_iron",
-  "m_ship_buff",
   "m_ship_black",
+  "m_ship_buff",
   "m_rope_dark",
   "m_ship_green",
   "m_ship_grey",
@@ -112,7 +112,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 8040764,
+ "bytes": 8147836,
  "problems": [],
  "notes": "Riveted motor coaster of about 1937. Diesel smoke from funnel_main (grey, thin; black when starting). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 9.5,
@@ -241,18 +241,6 @@
    "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_ship_buff": {
-   "texture": "paint_white_superstructure",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.5,
-   "normal_strength": 0.25,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
-  },
   "m_ship_black": {
    "texture": "hull_steel_painted",
    "library": "ships",
@@ -262,6 +250,18 @@
    ],
    "albedo_gain": 0.5,
    "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_buff": {
+   "texture": "paint_white_superstructure",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.25,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -392,11 +392,11 @@
   },
   "m_timber_deck": {
    "base_color_linear": [
-    0.2874,
-    0.2462,
-    0.1746
+    0.2016,
+    0.1274,
+    0.0648
    ],
-   "roughness": 0.82,
+   "roughness": 0.8,
    "metallic": 0.0
   },
   "m_ship_deck": {
@@ -444,15 +444,6 @@
    "roughness": 0.62,
    "metallic": 0.0
   },
-  "m_ship_buff": {
-   "base_color_linear": [
-    0.4342,
-    0.2623,
-    0.0844
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
-  },
   "m_ship_black": {
    "base_color_linear": [
     0.0091,
@@ -460,6 +451,15 @@
     0.0097
    ],
    "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_ship_buff": {
+   "base_color_linear": [
+    0.4342,
+    0.2623,
+    0.0844
+   ],
+   "roughness": 0.5,
    "metallic": 0.0
   },
   "m_rope_dark": {
@@ -585,11 +585,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 24.4,
-  "coverage": 0.518,
-  "area_m2": 3652.55,
+  "px_per_m": 24.3,
+  "coverage": 0.517,
+  "area_m2": 3662.74,
   "borrowed_faces": 11344,
-  "seconds": 21.7,
+  "seconds": 15.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -602,10 +602,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.221,
+   0.223,
    0.02,
    0.159,
-   0.394
+   0.393
   ]
  }
 }

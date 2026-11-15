@@ -63,7 +63,7 @@
   "coverage": 0.452,
   "area_m2": 24075.13,
   "borrowed_faces": 10564,
-  "seconds": 7.2,
+  "seconds": 15.1,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,

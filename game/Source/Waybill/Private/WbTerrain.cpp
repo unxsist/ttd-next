@@ -870,8 +870,24 @@ void AWbTerrain::BuildWater()
 		Lookup.Add(Key, Index);
 		return Index;
 	};
+	// perf-cpu: the weirs' cuts by 256 m cell (a 32 km map has hundreds, and every water cell of the sea looked at all of
+	// them: 3 s of the region's load)
+	TMap<FIntPoint, TArray<int32>> PadCells;
+	for (int32 K = 0; K < Map->Pads.Num(); ++K)
+	{
+		const FWbPad& Pad = Map->Pads[K];
+		if (!Pad.bCut || Pad.WaterUpper <= Pad.WaterLower) { continue; }
+		const double R = FMath::Abs(double(Pad.Crest)) + 2.0 * Pad.HalfWidth + 16.0;   // (the test below reaches that far from the line)
+		const double X0 = FMath::Min(Pad.From.X, Pad.To.X) - R, X1 = FMath::Max(Pad.From.X, Pad.To.X) + R;
+		const double Y0 = FMath::Min(Pad.From.Y, Pad.To.Y) - R, Y1 = FMath::Max(Pad.From.Y, Pad.To.Y) + R;
+		for (int32 GY = FMath::FloorToInt32(Y0 / 256.0); GY <= FMath::FloorToInt32(Y1 / 256.0); ++GY)
+		{
+			for (int32 GX = FMath::FloorToInt32(X0 / 256.0); GX <= FMath::FloorToInt32(X1 / 256.0); ++GX) { PadCells.FindOrAdd(FIntPoint(GX, GY)).Add(K); }
+		}
+	}
 	for (int32 J = 0; J < N; ++J)
 	{
+		if ((J & 63) == 0) { WbLoad::Pump(); }
 		for (int32 I = 0; I < N; ++I)
 		{
 			float MinSD = 1000.0f, MinWZ = 1e9f, MaxWZ = -1e9f;
@@ -894,9 +910,11 @@ void AWbTerrain::BuildWater()
 				const double CX = FWbLand::DetailMin + (I + 0.5) * Cell, CY = FWbLand::DetailMin + (J + 0.5) * Cell;
 				float WeirLevel = 0.0f;
 				bool bByWeir = false;
-				for (const FWbPad& Pad : Map->Pads)
+				static const TArray<int32> NoPads;
+				const TArray<int32>* Near = PadCells.Find(FIntPoint(FMath::FloorToInt32(CX / 256.0), FMath::FloorToInt32(CY / 256.0)));
+				for (const int32 PadIndex : Near ? *Near : NoPads)
 				{
-					if (!Pad.bCut || Pad.WaterUpper <= Pad.WaterLower) { continue; }
+					const FWbPad& Pad = Map->Pads[PadIndex];
 					const FVector2D Along = Pad.To - Pad.From;
 					const double Length = Along.Size();
 					if (Length < 0.1) { continue; }

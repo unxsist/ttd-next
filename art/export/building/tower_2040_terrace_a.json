@@ -207,32 +207,32 @@
   ],
   "shrub_35": [
    10.47,
-   -2.097,
+   -1.59,
    49.87
   ],
   "shrub_36": [
    10.47,
-   8.392,
+   8.21,
    49.87
   ],
   "shrub_37": [
-   7.711,
+   7.266,
    10.47,
    49.87
   ],
   "shrub_38": [
-   -5.646,
+   -6.035,
    10.47,
    49.87
   ],
   "shrub_39": [
    -7.47,
-   7.787,
+   7.486,
    49.87
   ],
   "shrub_40": [
    -7.47,
-   -3.015,
+   -3.274,
    49.87
   ],
   "tree_04": [
@@ -241,43 +241,43 @@
    52.45
   ],
   "shrub_41": [
-   -2.359,
+   -1.975,
    -4.47,
    59.32
   ],
   "shrub_42": [
-   8.342,
+   8.302,
    -4.47,
    59.32
   ],
   "shrub_43": [
    10.47,
-   -2.388,
+   -1.653,
    59.32
   ],
   "shrub_44": [
    10.47,
-   8.304,
+   8.524,
    59.32
   ],
   "shrub_45": [
-   8.146,
+   7.758,
    10.47,
    59.32
   ],
   "shrub_46": [
-   -3.062,
+   -2.298,
    10.47,
    59.32
   ],
   "shrub_47": [
    -4.47,
-   8.31,
+   8.211,
    59.32
   ],
   "shrub_48": [
    -4.47,
-   -2.43,
+   -2.383,
    59.32
   ],
   "tree_05": [
@@ -306,7 +306,7 @@
    0.15
   ]
  },
- "tris": 45318,
+ "tris": 44848,
  "materials": [
   "m_stone_concrete_white",
   "m_timber_new",
@@ -328,7 +328,7 @@
  ],
  "vertex_color": true,
  "textures": 26,
- "bytes": 47786100,
+ "bytes": 47901676,
  "problems": [],
  "notes": "People living here: 190. The Quiet, class 5: a terraced residential tower of 22 storeys. Seven full floors, then the plan steps back 3 m every three floors, alternately from the street face and the west face, so it climbs as a staircase of planted terraces to a slim top with a white solar crown. White composite slab bands, larch panels (silvered low, honey high), corner loggias with planted edges, a lit ground floor. Anchor: door. Anchors shrub_NN mark planters for a real shrub (bush_a or bush_b, scale 0.6 to 0.9); tree_NN mark terraces and roof gardens for a small tree. Front to the street (-Y), origin at the middle of the footprint on the ground; the walls go 0.5 m below the ground so it can stand on a slope (the foundation kit does the rest). Vertex colour RGB is the tint and must multiply base colour. Every window has a room behind it (nosnow_interior; some ceilings on emit_room, lit). Plants on it are the flora area's, joined in on foliage_ slots.",
  "wmask": {
@@ -338,10 +338,10 @@
   "uv_index": 1,
   "px_per_m": 3.9,
   "coverage": 0.506,
-  "area_m2": 35475.34,
-  "borrowed_faces": 21545,
-  "seconds": 31.1,
-  "device": "GPU",
+  "area_m2": 35435.79,
+  "borrowed_faces": 21280,
+  "seconds": 12.8,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -353,8 +353,8 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.319,
-   0.009,
+   0.316,
+   0.003,
    0.033,
    0.085
   ]
@@ -365,6 +365,9 @@
  ],
  "made_by": "art/blender/village",
  "suggested_age": 0.22,
+ "paint": {
+  "era": 4
+ },
  "height_m": 74.5,
  "era": 2040,
  "population": 190,

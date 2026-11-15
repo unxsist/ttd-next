@@ -34,12 +34,13 @@ def table():
     if _P is None:
         with open(RECIPE, encoding="utf-8") as f:
             p = json.load(f)["paint"]
-        pal = np.ones((len(ERAS), 16, 8, 3))
+        pal = np.ones((len(ERAS), 32, 8, 3))
         for ei, e in enumerate(ERAS):
             for gi, g in enumerate(p["groups"]):
-                pal[ei, gi + 1] = [_lin(h) for h in p["eras"][e][g]]
+                if g in p["eras"][e]:          # a group missing from an era keeps its authored colour (ratio 1)
+                    pal[ei, gi + 1] = [_lin(h) for h in p["eras"][e][g]]
         _P = dict(groups=p["groups"], repaint={p["groups"].index(g) + 1 for g in p["repaint"]}, lag=float(p["lag_years"]),
-                  years=[p["era_years"][e] for e in ERAS], pal=pal)
+                  years=[p["era_years"][e] for e in ERAS], pal=pal, step=int(p.get("step", 2)))
     return _P
 
 
@@ -63,11 +64,24 @@ def ref(era, group, scheme=0):
     return tuple(float(x) for x in t["pal"][era_index(era), t["groups"].index(group) + 1, scheme])
 
 
+def step():
+    """The code spacing: 2 (byte = 255 - 2 (8 g + u), groups 1..15) until the import keeps bytes exactly, then 1 (byte = 255 -
+    (8 g + u), groups 1..30). recipe.json "paint" "step" switches both the writer (vg.paint_alpha) and the readers."""
+    try:
+        return table()["step"]
+    except Exception:  # noqa: BLE001
+        return 2
+
+
 def decode(alpha):
     """Vertex alphas to (paint mask, group, unit)."""
     b = np.round(np.asarray(alpha) * 255.0)
-    m = (b >= 15) & (b <= 239)
-    k = np.round((255.0 - b) * 0.5).astype(int)
+    if step() == 1:
+        m = (b >= 8) & (b <= 247)
+        k = (255.0 - b).astype(int)
+    else:
+        m = (b >= 15) & (b <= 239)
+        k = np.round((255.0 - b) * 0.5).astype(int)
     return m, np.where(m, k // 8, 0), np.where(m, k % 8, 0)
 
 

@@ -379,13 +379,13 @@
  ],
  "class_name": "Avocet",
  "traction": "electric",
- "needs": "electric",
  "lit_glass": {
   "glass_saloon": {
    "how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside",
    "glow": 2.5
   }
  },
+ "needs": "electric",
  "age": 0.3,
  "surfaces": {
   "m_paint_film_white": {
@@ -442,11 +442,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 64.8,
-  "coverage": 0.767,
-  "area_m2": 767.09,
+  "px_per_m": 63.5,
+  "coverage": 0.737,
+  "area_m2": 767.08,
   "borrowed_faces": 904,
-  "seconds": 28.8,
+  "seconds": 24.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -459,10 +459,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.217,
-   0.031,
-   0.167,
-   0.261
+   0.222,
+   0.03,
+   0.175,
+   0.262
   ]
  }
 }

@@ -643,7 +643,7 @@ namespace {
 
 constexpr i32 kWayMoveX[8] = {0, 1, 2, 1, 0, -1, -2, -1}; // the move of each heading (0 N .. 7 NW), half tiles
 constexpr i32 kWayMoveY[8] = {2, 1, 0, -1, -2, -1, 0, 1};
-constexpr i64 kWayBend = 150;       // per 45 degree change of heading
+constexpr i64 kWayBend = 400;       // per 45 degree change of heading: a bend must pay for itself (four tiles of track)
 constexpr i64 kWayCrossing = 200;   // a level crossing (or a bridge) over a road at right angles
 constexpr i64 kWayRoadBridge = 1200; // a bridge over a road it cannot cross on the level
 constexpr i64 kWayWater = 900;      // a bridge over water, per tile
@@ -673,6 +673,20 @@ i64 way_cost(const Map& m, const RouteStep& st, u8 company, bool at_end) {
     if (t.ground == static_cast<u8>(Ground::Water)) {
         if (!straight) return -1;
         c += kWayWater;
+    }
+    // Alongside a line or a road on the next tile over, running the same way: where a person would lay it.
+    if (straight) {
+        const Edge side_a = st.piece == kPieceEW ? kEdgeN : kEdgeE;
+        for (const Edge e : {side_a, opposite_edge(side_a)}) {
+            const i32 nx = st.x + kEdgeDx[e], ny = st.y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const Tile& nb = m.tile(nx, ny);
+            const u8 along = st.piece == kPieceEW ? static_cast<u8>((1u << kEdgeE) | (1u << kEdgeW)) : static_cast<u8>((1u << kEdgeN) | (1u << kEdgeS));
+            if ((nb.track & piece_bit(st.piece)) != 0 || (nb.road != 0 && (road_edges(nb.road) & along) == along)) {
+                c = c * 4 / 5;
+                break;
+            }
+        }
     }
     if (t.road != 0) {
         if (!straight) return -1;

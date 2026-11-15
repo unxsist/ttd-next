@@ -26,7 +26,7 @@
  ],
  "vertex_color": true,
  "textures": 9,
- "bytes": 18601520,
+ "bytes": 18896352,
  "problems": [],
  "notes": "Road module, surface cobble, end: origin at the tile's middle on the formation; turn in 90 degree steps.",
  "wmask": {
@@ -38,8 +38,8 @@
   "coverage": 0.833,
   "area_m2": 72.76,
   "borrowed_faces": 48,
-  "seconds": 22.9,
-  "device": "GPU",
+  "seconds": 5.5,
+  "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
   "sky_dist_m": 12.0,
@@ -52,7 +52,7 @@
   },
   "mean": [
    0.079,
-   0.01,
+   0.012,
    0.0,
    0.896
   ]

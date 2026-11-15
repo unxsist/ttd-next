@@ -245,6 +245,7 @@ struct StepInfo {
     i32 par_out = -1;       // entry and exit, half metres; -1 none
     i32 h[4] = {0, 0, 0, 0}; // the land at its corners
     bool flat = false;       // all four corners at one height (a level crossing needs it)
+    u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
 };
 
 struct Choice {
@@ -290,6 +291,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         const bool have = (t.track & piece_bit(st.piece)) != 0;
         const bool fits = t.formation == formation && t.formation_level == level && rules::formation_carries(formation, static_cast<u8>(t.track | piece_bit(st.piece)));
         if (fits && road_ok && (have || (t.station == 0 && t.depot == 0))) surface = have ? 0 : piece;
+        if (si.abut != kAxisNone && (t.track | piece_bit(st.piece)) != piece_bit(axis_piece(si.abut))) surface = kBadCost; // a bridge's abutment: straight on only
         too_low = base_mm - formation_top_mm(t.formation, t.formation_level) >= balance::kUnderRail * kLevelMm; // it can cross over what is there
         too_high = t.formation_level * kLevelMm - top_mm >= balance::kBoreHeadroom * kLevelMm;                  // ... or under it
     } else {
@@ -297,6 +299,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         const bool under = t.bridge == kAxisNone || t.bridge_level * kLevelMm - top_mm >= balance::kUnderRail * kLevelMm;
         const bool over = t.tunnel == kAxisNone || base_mm - t.tunnel_level * kLevelMm >= balance::kBoreHeadroom * kLevelMm;
         if (fit.err == Err::Ok && under && over && !si.blocked && road_ok) surface = piece + fit.price;
+        if (si.abut != kAxisNone && st.piece != axis_piece(si.abut)) surface = kBadCost;
         const bool road_blocks = t.road != 0 && !road_ok; // a road it cannot cross on the level
         too_low = fit.err == Err::GroundTooLow || fit.err == Err::WaterInTheWay || fit.err == Err::BankInWater || road_blocks;
         too_high = fit.err == Err::GroundTooHigh || si.blocked || road_blocks;
@@ -910,6 +913,17 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
     const i32 g = clamp_of(options.grade_tiles, 1, 8);
     const std::size_t cools = static_cast<std::size_t>(g);
 
+    // A bridge may end at the route's own end only where nothing but the same straight goes on beyond it.
+    const auto open_beyond = [&](const RouteStep& st, bool exit_node) {
+        const Edge e = (st.dir == 0) == exit_node ? kPieceEndB[st.piece] : kPieceEndA[st.piece];
+        const i32 bx = st.x + kEdgeDx[e];
+        const i32 by = st.y + kEdgeDy[e];
+        if (!map.has_tile(bx, by)) return true;
+        const u8 t = map.tile(bx, by).track;
+        return t == 0 || t == piece_bit(st.piece);
+    };
+    open_start = open_start && open_beyond(steps[0], false);
+    open_end = open_end && open_beyond(steps[n - 1], true);
     // How much straight track of the same line lies on either side of each step: a bridge
     // needs that much for its abutments.
     std::vector<i32> straight_before(n, 0);
@@ -932,6 +946,26 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         si.blocked = (si.t->flags & kTileBlocked) != 0;
         si.road_deck = (si.t->flags & kTileRoadDeck) != 0;
         rules::corners_of(map, st.x, st.y, si.h);
+        // Within an abutment's reach beyond the end of a bridge that is there.
+        for (const u8 axis : {static_cast<u8>(kAxisNS), static_cast<u8>(kAxisEW)}) {
+            const i32 dx = axis == kAxisEW ? 1 : 0;
+            const i32 dy = axis == kAxisNS ? 1 : 0;
+            for (const i32 sgn : {-1, 1})
+                for (i32 k = 1; k <= 3 && si.abut == kAxisNone; ++k) {
+                    const i32 bx = st.x + sgn * dx * k;
+                    const i32 by = st.y + sgn * dy * k;
+                    if (!map.has_tile(bx, by)) break;
+                    const Tile& b = map.tile(bx, by);
+                    if (b.bridge != axis) continue;
+                    if (k > rules::abutment_tiles(content, b.bridge_kind)) break;
+                    // An end: the tile beyond it, towards this one, is not the same deck.
+                    const i32 nx = bx - sgn * dx;
+                    const i32 ny = by - sgn * dy;
+                    const Tile& nb = map.tile(nx, ny);
+                    if (nb.bridge == axis && nb.bridge_level == b.bridge_level) break;
+                    si.abut = axis;
+                }
+        }
         si.flat = si.h[0] == si.h[1] && si.h[1] == si.h[2] && si.h[2] == si.h[3];
         for (const ForceStretch& f : options.force)
             if (st.x >= min_of(f.x0, f.x1) && st.x <= max_of(f.x0, f.x1) && st.y >= min_of(f.y0, f.y1) && st.y <= max_of(f.y0, f.y1)) si.force = static_cast<u8>(f.kind);

@@ -137,8 +137,10 @@ budget goes up (`terrain.build_ms_burst`, 12 ms) until the view is whole.
   allowed 4,096 by hand it did not finish in 15 minutes on the small machine). Measured instead: the core's own 4,096-tile world
   (flat, no objects) for the size-bound parts, and 8 and 16 km counties for what scales with the content.
 - **Objects by region.** Every map object is one instance, all loaded, all in ray tracing. From the 8 and 16 km counties:
-  about 2 KB of RAM and 1 KB of video memory per placed object; a 32 km county with ~3 M objects would add ~6 GB RAM and
-  ~3 GB video memory to the numbers above. The answer is the terrain's: objects in region chunks round the camera, far
+  about 2.7 KB of RAM and 2 KB of video memory per placed object (8 to 16 km: +474,000 objects, +1.3 GB RAM, +0.95 GB
+  video). A 32 km county at the 16 km county's density (~2.8 M placed) would come to roughly 11 GB of RAM and 11 GB of
+  video memory at Ultra: inside 16 GB of RAM, not inside a 12 GB card at High with room to spare, and not 8 GB at Medium.
+  So 32 km meets the target only with fewer objects (the generator's density) or with this next step. The answer is the terrain's: objects in region chunks round the camera, far
   regions as merged impostors (one mesh a town block), small things (hedges, props) out of ray tracing.
 - The walking grid's rebuild when the ground window moves is 50 to 65 ms on the game thread (once per ~800 m of panning).
 - Kind map past 8 km at 4 m: 660 MB of video memory at 32 km (two textures); a near window at 2 m and a far map at 8 m

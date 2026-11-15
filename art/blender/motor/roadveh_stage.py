@@ -113,6 +113,22 @@ def tint_paint():
         for ln in list(s.links):
             nt.links.remove(ln)
         nt.links.new(out, s)
+    for slot in ("m_car_paint2", "m_bus_paint2", "m_lorry_paint2"):      # the second tone: the object's "tint2"
+        m = bpy.data.materials.get(slot)
+        if m is None:
+            continue
+        nt = m.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        s = bsdf.inputs["Base Color"]
+        src = s.links[0].from_socket if s.is_linked else None
+        b = B(nt)
+        at = nt.nodes.new("ShaderNodeAttribute")
+        at.attribute_type = "OBJECT"
+        at.attribute_name = "tint2"
+        out = b.mixc(src if src is not None else tuple(s.default_value), at.outputs["Color"], 1.0, "MULTIPLY")
+        for ln in list(s.links):
+            nt.links.remove(ln)
+        nt.links.new(out, s)
 
 
 def lamps_off():
@@ -142,7 +158,9 @@ def place(vid, x, y, yaw=0.0, tint="#888888", seed=1, age=None, roll=0.0):
     bpy.context.scene.collection.objects.link(body)
     body.hide_render = False
     body.matrix_world = M
-    body.color = (*_lin(tint), 1.0)
+    t1, _, t2 = tint.partition("/")
+    body.color = (*_lin(t1), 1.0)
+    body["tint2"] = (*_lin(t2 or ("#262626" if vid.startswith(("lorry_", "van_")) else "#e2d6b4")), 1.0)
     # the wheels, one load (the first cargo part, by the seed) and one sign of each livery group, as the engine shows them
     parts, groups = [], set()
     cargos = [e for e in side["parts"] if e.get("kind") == "cargo"]
@@ -188,7 +206,7 @@ def couple(tractor, x, y, yaw, tint, seed, trailer=None):
         k = ts["hitch"]
         d = Vector((0, th[1] - k[1], 0))
         d.rotate(Matrix.Rotation(math.radians(yaw), 3, "Z"))
-        o2, _ = place(tid, x + d.x, y + d.y, yaw, tint if tractor.startswith("tram_") else "#9a9a92", seed + 1)
+        o2, _ = place(tid, x + d.x, y + d.y, yaw, tint, seed + 1)          # the company colour on the trailer too
         out += o2
     return out
 
@@ -425,6 +443,35 @@ def cast_trailers_1995():
     return out
 
 
+CARPARK = {"1935": (1936, ["car_1932_a", "car_1936_a"]), "1965": (1968, ["car_1965_a", "car_1972_a", "car_1972_b"]),
+           "1975": (1976, ["car_1965_a", "car_1972_a", "car_1972_b"]), "1995": (1997, ["car_1995_a", "car_1972_a"]),
+           "2015": (2016, ["car_1995_a", "car_2012_a"]), "2045": (2046, ["pod_2045_a", "car_2012_a", "pod_2045_a"])}
+
+
+def palette_tint(vid, year, rr):
+    """A colour from the vehicle's own sidecar palette for the year (weighted), as the engine picks it: '#rrggbb'."""
+    pal = [e for e in sidecar(vid).get("palette", []) if e["from"] <= year <= e["to"]]
+    if not pal:
+        return "#888888"
+    w = np.array([e["weight"] for e in pal], np.float64)
+    e = pal[int(rr.choice(len(pal), p=w / w.sum()))]
+    return "/".join("#%02x%02x%02x" % tuple(c) for c in e["pair"])
+
+
+def cast_carpark(key):
+    """Cars of a year parked nose to tail down both kerbs and queued in both lanes, each in a colour from its palette."""
+    year, ids = CARPARK[key]
+    rr = np.random.RandomState(year)
+    out = []
+    for lane, x, yaw in ((0, 2.95, 0.0), (1, -2.95, 180.0), (2, 1.80, 0.0), (3, -1.75, 180.0)):
+        y = -44.0 + rr.uniform(0, 3)
+        while y < 44.0:
+            vid = ids[rr.randint(len(ids))]
+            out.append((vid, x, y, yaw, palette_tint(vid, year, rr)))
+            y += float(sidecar(vid)["length"]) + (rr.uniform(0.6, 1.4) if lane < 2 else rr.uniform(4.0, 9.0))
+    return out
+
+
 def main():
     args = kit.args()
     era = args.get("era", "1965")
@@ -434,8 +481,12 @@ def main():
     tint_paint()
     glass_dark()
     lamps_off()
-    cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905, "lorries_1935": cast_lorries_1935, "trailers_1995": cast_trailers_1995}[era]()
-    era_street = {"lorries_1935": "1935", "trailers_1995": "1995"}.get(era, era)
+    if era.startswith("carpark_"):
+        cast = cast_carpark(era.split("_")[1])
+        era_street = {"1935": "1935", "1965": "1965", "1975": "1965", "1995": "1995", "2015": "1995", "2045": "1995"}[era.split("_")[1]]
+    else:
+        cast = {"1965": cast_1965, "1995": cast_1995, "1935": cast_1935, "1905": cast_1905, "lorries_1935": cast_lorries_1935, "trailers_1995": cast_trailers_1995}[era]()
+        era_street = {"lorries_1935": "1935", "trailers_1995": "1995"}.get(era, era)
     present = {c[0] for c in cast if os.path.exists(os.path.join(wb.export_dir(), CAT, c[0] + ".glb"))}
     focus = []
     for k, c in enumerate(cast):

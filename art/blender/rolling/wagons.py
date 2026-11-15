@@ -40,7 +40,7 @@ Z0 = S.FLOOR_Z - 0.03                                 # bottom edge of the body 
 WHEEL_ID = "wagon_wheelset_a"
 GR, NB, ST, WD, K = "m_wood_grey", "nosnow_black", "nosnow_steel", "m_wood", "m_paint_black"
 IR = "m_iron"                                         # body ironwork: it rusts (the underframe stays nosnow_black: dusty and oily)
-AGE = {"wagon_coal_a": 0.8, "wagon_van_a": 0.65, "wagon_brake_a": 0.7}      # suggested weathering ages: nobody cleans a wagon
+AGE = {"wagon_coal_a": 0.65, "wagon_van_a": 0.65, "wagon_brake_a": 0.7}      # coal: 0.8 streaked the owners' lettering away (quality pass)      # suggested weathering ages: nobody cleans a wagon
 MARKED = {}
 
 

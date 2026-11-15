@@ -123,7 +123,7 @@
    4.18
   ]
  },
- "tris": 57642,
+ "tris": 61162,
  "materials": [
   "m_paint_green",
   "m_paint_deco_cream",
@@ -140,15 +140,17 @@
   "nosnow_skin",
   "nosnow_cloth",
   "nosnow_interior",
-  "m_brass"
+  "m_brass",
+  "m_paint_crest_red",
+  "m_paint_crest_blue"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3627132,
+ "bytes": 4120244,
  "problems": [],
  "notes": "Deco steel open coach (1935). Two bogies; each bogie entry lists its two wheelsets, positions relative to the pivot. glass_saloon: the saloon windows (base colour is the light inside: raise Glow at dusk), glass_window: the doors' droplights. Doors: one at each end on both sides, anchors door_l_n (-X) and door_r_n (+X) on the floor line. left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 102634,
+ "tris_all_parts_drawn": 106154,
  "material_params": {
   "m_paint_green": {
    "base_color_linear": [
@@ -170,9 +172,9 @@
   },
   "m_roof": {
    "base_color_linear": [
-    0.4125,
-    0.4125,
-    0.3813
+    0.1559,
+    0.1559,
+    0.1441
    ],
    "roughness": 0.75,
    "metallic": 0.0
@@ -293,6 +295,24 @@
    ],
    "roughness": 0.22,
    "metallic": 1.0
+  },
+  "m_paint_crest_red": {
+   "base_color_linear": [
+    0.4452,
+    0.0212,
+    0.0144
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
+  },
+  "m_paint_crest_blue": {
+   "base_color_linear": [
+    0.0194,
+    0.0545,
+    0.2307
+   ],
+   "roughness": 0.34,
+   "metallic": 0.0
   },
   "m_wood": {
    "base_color_linear": [
@@ -430,6 +450,30 @@
    "normal_strength": 0.8,
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_crest_red": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_crest_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
   }
  },
  "wmask": {
@@ -437,11 +481,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 65.0,
-  "coverage": 0.777,
-  "area_m2": 771.43,
-  "borrowed_faces": 1424,
-  "seconds": 22.5,
+  "px_per_m": 64.9,
+  "coverage": 0.775,
+  "area_m2": 772.09,
+  "borrowed_faces": 4924,
+  "seconds": 33.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -454,8 +498,8 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.338,
-   0.088,
+   0.339,
+   0.089,
    0.156,
    0.201
   ]

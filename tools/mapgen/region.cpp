@@ -17,6 +17,7 @@
 #include "wb/command.h"
 #include "wb/mapfile.h"
 #include "wb/region.h"
+#include "wb/road.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -88,7 +89,7 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
     for (int py = 0; py < W; ++py)
         for (int px = 0; px < W; ++px) {
             int r = 0, gg = 0, b = 0, n = 0;
-            bool road = false, house = false, hedge = false;
+            bool road = false, house = false, hedge = false, motorway = false;
             for (int j = 0; j < scale; ++j)
                 for (int i = 0; i < scale; ++i) {
                     const i32 x = wx + px * scale + i, y = wy + (W - 1 - py) * scale + j;
@@ -107,11 +108,13 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
                     }
                     r += cr; gg += cg; b += cb; ++n;
                     road = road || t.road != 0;
+                    motorway = motorway || road_class(t.road) == kRoadMotorway;
                     house = house || (t.flags & kTileBlocked) != 0;
                     hedge = hedge || t.hedge != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
-            if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
+            if (motorway) { p[0] = 250; p[1] = 140; p[2] = 30; }
+            else if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
             else if (road && !g_relief) { p[0] = 232; p[1] = 226; p[2] = 214; }
             else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / max_of(n, 1) / 2); p[1] = static_cast<u8>(gg / max_of(n, 1) / 2 + 10); p[2] = static_cast<u8>(b / max_of(n, 1) / 2); }
             else { p[0] = static_cast<u8>(r / max_of(n, 1)); p[1] = static_cast<u8>(gg / max_of(n, 1)); p[2] = static_cast<u8>(b / max_of(n, 1)); }
@@ -325,10 +328,15 @@ int main(int argc, char** argv) {
     struct Timer {
         std::chrono::steady_clock::time_point t0;
         std::vector<std::pair<std::string, double>> times;
-    } timer{std::chrono::steady_clock::now(), {}};
+        World* w;
+        bool hashes;
+    } timer{std::chrono::steady_clock::now(), {}, &w, false};
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stagehash") == 0) timer.hashes = true;
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
+        if (t.hashes) std::printf("  stage %-24s hash %016llx\n", name, static_cast<unsigned long long>(t.w->hash()));
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };
@@ -343,6 +351,16 @@ int main(int argc, char** argv) {
         if (p.rank <= 1) {
             const Town* t = w.towns.get(p.town);
             std::printf("  %s %s at (%d, %d): %u people\n", p.rank == 0 ? "city" : "town", p.name.c_str(), p.x, p.y, t != nullptr ? t->population : 0u);
+        }
+    // --twice: the same seed and year make the same world (determinism); prints both hashes.
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--twice") == 0) {
+            World w2;
+            std::string err2;
+            const bool ok2 = generate_region(prm, content, w2, nullptr, &err2, nullptr);
+            const u64 h1 = w.hash(), h2 = w2.hash();
+            std::printf("  twice: %s (%016llx, %016llx)\n", ok2 && h1 == h2 ? "the same world" : "DIFFERENT", static_cast<unsigned long long>(h1), static_cast<unsigned long long>(h2));
+            if (!ok2 || h1 != h2) return 1;
         }
     if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {

@@ -82,7 +82,7 @@ DEFAULTS = dict(
     cab="full", s_cab=(6.95, 8.40), Z_EAVES=3.25, Z_CROWN=3.50,
     s_end=None, brakes=True, vacuum=True, sandboxes=True, lamps=1,
     body=K, line="red", wheel=NB, beam=RD, smokebox=KM, roof=KM,
-    tender=None, initials=False, spec_x=0.74, drive=None, fall=True, deflectors=False, plate=None, plate_field="m_paint_vermilion", painted_number=None,
+    tender=None, front=None, initials=False, spec_x=0.74, drive=None, fall=True, deflectors=False, plate=None, plate_field="m_paint_vermilion", painted_number=None,
     hood_w=1.90, s_hood=(0.75, 5.55), hood_top=2.95, s_cab2=None, wasp=True, ends=True, bogie_y=None, axles=None, R=0.50, z_bot=1.20, hb=None,
     # tender
     t_axles=(1.15, 2.95, 4.75), t_D=1.12, t_tank=(0.70, 5.60), t_deck=2.35, t_coping="flare", t_frames="outside", X_TANK=1.12,
@@ -842,8 +842,10 @@ def _hood_cab(c, Y, s_c0, s_c1, door_at_front=True):
     zc = c.Z_EAVES
     win = (zc - 0.78, zc - 0.12)
     holes = [(-xs + 0.16, -0.12, win[0], win[1]), (0.12, xs - 0.16, win[0], win[1])]
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
+    outer = getattr(c, "front", None) or c.body          # the outer end's paint (warning yellow on the 1970s engines)
+    fa, fb = (outer, c.body) if s_c0 < c.L / 2 else (c.body, outer)
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, fa, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, fb, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
     for yy, sg, fr in ((ca, 1, "-Y"), (cb, -1, "+Y")):
         for (xa, xb, za, zb) in holes:
             for (p0, q0, p1, q1) in ((xa - 0.03, za - 0.03, xb + 0.03, za), (xa - 0.03, zb, xb + 0.03, zb + 0.03), (xa - 0.03, za, xa, zb), (xb, za, xb + 0.03, zb)):
@@ -1322,11 +1324,12 @@ SPECS = {
                                     bogie_y=4.40, axles=(-1.10, 1.10), R=0.545, z_bot=1.24, wasp=False, ends=False,
                                     body="m_paint_green_dark", roof="m_paint_green_dark", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
     # Buzzard: the Co-Co heavy freight diesel of 1976. A cab at each end and a narrow bonnet between them with walkways down
-    # both sides: from above, two blocks joined by a slim spine, unlike every box-bodied engine. Freight grey, yellow ends.
+    # both sides: from above, two blocks joined by a slim spine, unlike every box-bodied engine. Rail blue with yellow ends
+    # (colour.md 4, Concrete and Sodium; it was a pale freight grey that read as primer).
     "loco_diesel_1976_heavy_a": Spec(id="loco_diesel_1976_heavy_a", kind="hood", cls="Buzzard class Co-Co diesel", name="heavy freight diesel", era=1976, years=(1976, 2030), age=0.65,
                                      L=19.40, Z_RP=1.34, X_RP=1.38, X_SIDE=1.38, hood_w=1.80, s_hood=(2.75, 16.65), hood_top=3.40, s_cab=(16.65, 18.95), s_cab2=(0.45, 2.75),
                                      s_end=18.95, Z_EAVES=3.76, bogie_y=6.10, axles=(-1.90, 0.0, 1.90), R=0.56, z_bot=1.26, wasp=False, ends=False,
-                                     body="m_paint_coach_grey", roof="m_paint_coach_grey", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
+                                     body="m_paint_rail_blue", roof="m_paint_roof_grey", front="m_paint_warn_yellow", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
 }
 
 

@@ -177,12 +177,24 @@ def story_piece(ob, kind, role=None, W=8.0):
         story.mark(ob, P.scuffs(0.22, 3.0, 0.61, "grunge_blotch"), (0.62, 0.60, 0.57))
     if kind == "runway" and role == "end":
         story.mark(ob, P.scuffs(0.35, 8.0, 0.3, "grunge_blotch"), (0.55, 0.52, 0.48))
+    if kind == "taxi" and "corner" in ob.name:     # tyre scrub where nose wheels turn on the curve
+        def scrub(Pp, N):
+            r = np.hypot(Pp[:, 0] - T / 2, Pp[:, 1] + T / 2)
+            return np.clip(0.45 * np.exp(-((r - T / 2) / 0.8) ** 2) * (0.4 + story.sample("streaks_rain", r / 3.0, np.arctan2(Pp[:, 1], Pp[:, 0]))), 0, 0.6)
+        story.mark(ob, scrub, (0.28, 0.27, 0.26))
     if kind == "taxi":
         def line(Pp, N):
             return np.clip(0.35 * np.exp(-(Pp[:, 0] / 0.9) ** 2) * (0.5 + story.sample("streaks_rain", Pp[:, 0] / 6.0, Pp[:, 1] / 5.0)), 0, 0.6)
         story.mark(ob, line, (0.35, 0.34, 0.33))
     if kind == "apron":
         story.mark(ob, P.scuffs(0.6, 5.0, 0.17), (0.36, 0.33, 0.29))
+        if "stand" in ob.name:                    # where the nose wheel stops and the engines idle: oil, tyre scrub, hydraulic drips
+            def stand(Pp, N):
+                stop = np.exp(-((Pp[:, 0] / 0.9) ** 2 + ((Pp[:, 1] + 2.4) / 1.6) ** 2))
+                lead = np.exp(-(Pp[:, 0] / 0.7) ** 2) * (Pp[:, 1] > -2.6) * 0.5
+                drip = story.ss(0.45, 0.85, story.sample("oil_grease", Pp[:, 0] / 3.0 + 0.4, Pp[:, 1] / 3.0)) * 0.8
+                return np.clip(0.75 * stop + 0.35 * lead * story.sample("streaks_rain", Pp[:, 0] / 2.0, Pp[:, 1] / 4.0) + drip, 0, 0.85)
+            story.mark(ob, stand, (0.30, 0.28, 0.25))
     if kind == "runway" and role and "grass" in ob.name:
         story.mark(ob, P.scuffs(0.3, 9.0, 0.5, "grunge_blotch"), (0.75, 0.72, 0.55))
     story.bake_into_colour(ob)

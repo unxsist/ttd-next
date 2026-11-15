@@ -2944,12 +2944,29 @@ for (const ProfilePoint& pt : plan.profile) { ... }  // one point per node: item
 Suggested strip text from a part: "Embankment, 12 tiles, up to 5 m: ¤1,840", "Masonry arches, 9 tiles,
 14 m tall: ¤18,600", "Tunnel, 23 tiles: ¤25,800". `why_problem` for each problem as before.
 
-### 25.3 Stations and depots on a slope
+### 25.3 Stations and depots on a slope, and relaying track that climbs
 
 `tool::platform` and `tool::depot` pick the flat level that moves the least earth over the whole
 site (or the level of track already at its ends). The plan prices the earthworks (`cost_earth`,
 `d[4]` per item, a `Site` part). More than 9 m of relief along the site is refused at the worst
 tile with the numbers.
+
+**Relaying.** `TrackItem::relay`: the company's own surface track on that tile is lifted and laid
+again on the item's formation (all its pieces; the item's piece is added when it is not there).
+Half the pieces' price (`balance::kRelayPercent`) plus the new earthworks. Refused under a train
+(`TrainInTheWay`), on a station or depot, on another company's track. Undo puts the old levels back.
+
+- `tool::platform` over the company's track that climbs (or lies at more than one level) relays it
+  level under the platform and re-profiles the ramps either side within the gradient, at the level
+  that relays fewest tiles: `cmd::build_platform_relaying` (one command, one undo). Its plan has a
+  `Site` part and a `PartKind::Relaid` part (the ramps; items before the platform's).
+- `tool::drag_track` that branches from (or joins onto) a tile of a climbing line levels that tile at
+  the height the line meets it with, and re-profiles the line either side: its first (or last)
+  item has `relay`, and relay items for the ramps follow the line's own items (`Command::a[3]` = the
+  line's own item count; `Plan::parts` ends with a `Relaid` part).
+- Where the ramps cannot meet the old line within 48 tiles at the steepest gradient (a line that
+  climbs at the limit throughout, a junction, a bridge or tunnel at another level), nothing is relaid
+  and the plan says what is in the way, as before (`NeedsLevelTrack` / `FormationDiffers`).
 
 ### 25.4 Sentences with the place
 

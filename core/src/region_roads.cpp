@@ -308,6 +308,33 @@ int Gen::lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int sur
     return built;
 }
 
+// Lays a polyline (tiles) with the road model's own tool (eight headings, big curves at its bends, bridges
+// over water); a line the tool refuses is laid in halves, and a single leg it refuses by lay_path.
+int Gen::lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid) {
+    if (line.size() < 2) return 0;
+    std::vector<std::pair<i32, i32>> mm;
+    for (const auto& t : line) mm.emplace_back(t.first * kTileMm, t.second * kTileMm + kHalfTileMm); // west edge midpoints: they snap exactly
+    tool::RoadDragOptions opt;
+    opt.cls = cls;
+    opt.surface = surface;
+    opt.bridges = true;
+    opt.curve_radius_m = road_curves ? 0 : -1;
+    Command c = tool::road_polyline(w->map, mm, opt);
+    if (!c.ext.empty() && w->plan(c).ok() && w->execute(c).ok()) {
+        std::vector<RoadItem> items;
+        road_items_of(c, items);
+        if (laid != nullptr)
+            for (const RoadItem& it : items) laid->emplace_back(it.x, it.y);
+        return static_cast<int>(items.size());
+    }
+    if (line.size() >= 3) {
+        const std::size_t mid = line.size() / 2;
+        std::vector<std::pair<i32, i32>> a(line.begin(), line.begin() + static_cast<std::ptrdiff_t>(mid) + 1), b(line.begin() + static_cast<std::ptrdiff_t>(mid), line.end());
+        return lay_polyline(a, cls, surface, laid) + lay_polyline(b, cls, surface, laid);
+    }
+    return lay_path(octi_path(line), cls, surface, laid);
+}
+
 // ---- Motorways (from 1960): routed first, so every other road meets them at a bridge or an interchange ----
 // The cities joined (the nearest pair from 1960, all of them from 1975, each to its biggest town from 2000),
 // over 64 m cells that keep well clear of every other place, climb little and cross rivers where narrow;
@@ -434,7 +461,7 @@ void Gen::plan_motorways() {
     i64 tiles = 0;
     for (const auto& line : motorway_lines) {
         std::vector<std::pair<i32, i32>> laid;
-        tiles += lay_path(octi_path(line), kRoadArterial, kSurfaceMarked, &laid); // (its cells are not made cheap: no road runs along a motorway)
+        tiles += lay_polyline(line, kRoadArterial, kSurfaceMarked, &laid); // (its cells are not made cheap: no road runs along a motorway)
     }
     note("motorways: " + std::to_string(motorway_lines.size()) + " routes, " + std::to_string(tiles) + " tiles (as arterials until the motorway class lands)");
 }
@@ -495,13 +522,12 @@ void Gen::road_network() {
             ++failed;
             continue;
         }
-        // Straightened where the land lets it: main roads sweep, lanes wander.
-        const i32 tol = e.cls >= kRoadArterial ? 5 : e.cls == kRoadMain ? 4 : e.cls == kRoadStreet ? 3 : 2;
+        // Straightened where the land lets it: each leg becomes a run and a run at 45 degrees joined by a big curve.
+        const i32 tol = e.cls >= kRoadArterial ? 8 : e.cls == kRoadMain ? 6 : e.cls == kRoadStreet ? 4 : 3;
         const std::vector<std::pair<i32, i32>> line = simplify(cells, tol);
-        const std::vector<std::pair<i32, i32>> path = octi_path(line);
         const int surface = e.cls >= kRoadMain ? (year >= 1925 ? kSurfaceTarmac : kSurfaceSetts) : (e.cls == kRoadStreet ? (year >= 1935 ? kSurfaceTarmac : kSurfaceGravel) : (year >= 1960 ? kSurfaceGravel : kSurfaceEarth));
         std::vector<std::pair<i32, i32>> laid;
-        const int t = lay_path(path, e.cls, e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface, &laid);
+        const int t = lay_polyline(line, e.cls, e.cls == kRoadArterial && year >= 1950 ? kSurfaceMarked : surface, &laid);
         cells_take_road(laid);
         tiles += t;
         if (t > 0) ++built;

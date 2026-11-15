@@ -1,4 +1,5 @@
 #include "WbLife.h"
+#include "Async/Async.h"
 #include "WbLifeShared.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
@@ -793,14 +794,37 @@ void AWbLife::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	if (!bBegun || bOff || Agents.Num() == 0) { return; }
 	// big maps and memory: the walking grid covers the ground's window round the camera; when that moves, so does the grid.
-	if (!bReview && Terrain && World.IsValid() && Terrain->GetGroundRevision() != GroundRevision)
+	// It is built on a worker thread from the people's kept lists, with the terrain's ground pinned meanwhile, and swapped in
+	// when done (the grid's rebuild was 50 to 65 ms on the game thread on the 32 km region).
+	if (NextWorld.IsValid() && bNextWorldDone.load())
+	{
+		const double W0 = FPlatformTime::Seconds();
+		for (const FVector3d& S : Still) { if (S.Z > 0.0) { NextWorld->AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
+		NextWorld->MarkTight();
+		World = MoveTemp(*NextWorld);
+		NextWorld.Reset();
+		if (Terrain) { Terrain->UnpinGround(); }
+		UE_LOG(LogWb, Display, TEXT("LogWb: life: the walking grid followed the ground to (%d, %d), %dx%d m, built off the game thread in %.0f ms, %.1f ms here"),
+			World.OX, World.OY, World.NX, World.NY, NextWorldMs, (FPlatformTime::Seconds() - W0) * 1000.0);
+	}
+	if (!bReview && Terrain && World.IsValid() && !NextWorld.IsValid() && Terrain->GetGroundRevision() != GroundRevision)
 	{
 		GroundRevision = Terrain->GetGroundRevision();
-		const double W0 = FPlatformTime::Seconds();
-		World.Build(*Terrain, Rail.Get(), true);
-		for (const FVector3d& S : Still) { if (S.Z > 0.0) { World.AddObstacle(FVector2D(S.X, S.Y), S.Z); } }
-		World.MarkTight();
-		UE_LOG(LogWb, Display, TEXT("LogWb: life: the walking grid followed the ground to (%d, %d), %dx%d m, %.0f ms"), World.OX, World.OY, World.NX, World.NY, (FPlatformTime::Seconds() - W0) * 1000.0);
+		TSharedPtr<FWbLifeWorld, ESPMode::ThreadSafe> Next = MakeShared<FWbLifeWorld, ESPMode::ThreadSafe>();
+		Next->bThingsMove = World.bThingsMove;
+		Next->Links = World.Links; Next->Doors = World.Doors; Next->Platforms = World.Platforms;
+		NextWorld = Next;
+		bNextWorldDone.store(false);
+		Terrain->PinGround();
+		const AWbTerrain* T = Terrain;
+		std::shared_ptr<const wb::Snapshot> Snap = Rail ? Rail->Snapshot() : nullptr;
+		Async(EAsyncExecution::ThreadPool, [this, Next, T, Snap]()
+		{
+			const double W0 = FPlatformTime::Seconds();
+			Next->BuildFrom(*T, Snap, true);
+			NextWorldMs = (FPlatformTime::Seconds() - W0) * 1000.0;
+			bNextWorldDone.store(true);
+		});
 	}
 	// The game's clock where there is one (it pauses, speeds up and is warped with the game); the frame's otherwise.
 	const double Before = Clock;
@@ -853,4 +877,16 @@ void AWbLife::Tick(float DeltaTime)
 			World.Searches, World.Searches ? World.SearchMs / World.Searches : 0.0, *Where.Left(160));
 		LogClock = 0.0; SumStep = SumDraw = SumPush = 0.0; LogFrames = 0;
 	}
+}
+
+void AWbLife::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// big maps and memory: a walking grid still being built off the thread reads the terrain and writes here; wait for it.
+	if (NextWorld.IsValid())
+	{
+		while (!bNextWorldDone.load()) { FPlatformProcess::Sleep(0.0f); }
+		NextWorld.Reset();
+		if (Terrain) { Terrain->UnpinGround(); }
+	}
+	Super::EndPlay(Reason);
 }

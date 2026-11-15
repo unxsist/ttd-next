@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <atomic>
 #include "GameFramework/Actor.h"
 #include "WbLifeRender.h"
 #include "WbLifeWorld.h"
@@ -230,6 +231,10 @@ private:
 	FWbLifeRender Render;
 	FWbLifeWorld World;
 	uint32 GroundRevision = 0;   // big maps and memory: the terrain's ground window this grid was built for
+	TSharedPtr<FWbLifeWorld, ESPMode::ThreadSafe> NextWorld;   // the next grid, being built on a worker thread
+	std::atomic<bool> bNextWorldDone { false };
+	double NextWorldMs = 0.0;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	TArray<FAgent> Agents;
 	TArray<FHerd> Herds;
 	TArray<FStation> Stations;

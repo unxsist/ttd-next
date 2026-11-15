@@ -409,6 +409,7 @@ void AWbTerrain::EndPlay(const EEndPlayReason::Type Reason)
 
 void AWbTerrain::WaitGround()
 {
+	while (GroundReaders.load() > 0) { FPlatformProcess::Sleep(0.0f); }   // the life's grid being built off the thread
 	if (Jobs.Num() > 0) { WaitChunkJobs(); }
 	if (!NextGround.IsValid()) { return; }
 	GroundTask.Wait();
@@ -435,7 +436,7 @@ void AWbTerrain::FollowGround()
 {
 	if (NextGround.IsValid())
 	{
-		if (GroundTask.IsReady()) { FinishGround(); }
+		if (GroundTask.IsReady() && GroundReaders.load() == 0) { FinishGround(); }
 		return;
 	}
 	if (!Ground.IsValid() || !Map.IsValid()) { return; }

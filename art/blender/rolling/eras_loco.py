@@ -73,7 +73,7 @@ def heron():
     c.well = (3.05, 13.19, 3.62)          # the roof well (s0, s1, floor z) the pantographs and breakers sit in
     c.pantos = (3.95, 12.29)              # hinge s of the two pantographs (arms reach towards the middle)
     c.mark = ("union_mark", 7.45, 8.80, 1.70, 2.36, "m_paint_po_letter")
-    c.number = ("E3019", 2.02, 2.17, "m_paint_po_letter")
+    c.number = ("E3019", 2.02, 2.17, "m_paint_charcoal")       # on the yellow cab side
     return c
 
 

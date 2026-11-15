@@ -485,12 +485,18 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ) {
         if (d == nullptr) return;
         u32 front = 0;
         if (!neighbour(w.map, d->tile, d->entry, front)) return;
-        // The door is clear when nobody is on the tile in front of it.
-        for (const Occ& o : occ)
-            if ((o.key >> 3) == front) {
-                v.reason = WaitReason::TrackOccupied;
-                return;
-            }
+        // The door is clear when nobody is on the tile in front of it, and nobody else is coming out.
+        bool busy = false;
+        for (const Occ& o : occ) busy = busy || (o.key >> 3) == front;
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && !busy; ++i) {
+            if (i == slot || !w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& o = w.road_vehicles.at(i);
+            busy = o.state != RoadState::InDepot && !o.path.empty() && o.head_idx <= 1 && o.path[0].tile == d->tile && o.path[0].move == kMoveDepotOut;
+        }
+        if (busy) {
+            v.reason = WaitReason::TrackOccupied;
+            return;
+        }
         v.path.clear();
         v.path.push_back(make_step(d->tile, d->entry, d->entry, kMoveDepotOut));
         v.head_idx = 0;

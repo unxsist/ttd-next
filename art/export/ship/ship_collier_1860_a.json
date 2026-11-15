@@ -107,7 +107,7 @@
    10.2224
   ]
  },
- "tris": 86344,
+ "tris": 89396,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -137,7 +137,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 5149596,
+ "bytes": 5678384,
  "problems": [],
  "notes": "Iron screw collier of about 1870 (1860-1935): coal smoke from funnel_main, thick and dark under way, a white plume from the whistle. Cargo parts by cargo id: _coal, _ore (open hatches, fill scale_z), _covers for every other load. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 7.2,
@@ -605,10 +605,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 35.0,
-  "coverage": 0.507,
-  "area_m2": 1732.54,
-  "borrowed_faces": 32,
-  "seconds": 36.8,
+  "coverage": 0.508,
+  "area_m2": 1736.93,
+  "borrowed_faces": 3052,
+  "seconds": 463.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -621,9 +621,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.191,
-   0.036,
-   0.233,
+   0.192,
+   0.037,
+   0.232,
    0.53
   ]
  }

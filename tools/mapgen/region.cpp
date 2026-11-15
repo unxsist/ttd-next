@@ -404,6 +404,12 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("  saved %s: %.1f MB in %.1f s\n", out.c_str(), static_cast<double>(bytes.size()) / 1048576.0, since(ts));
+        // It loads as the game loads it (Sim::load_state), to the same state.
+        Sim back(content);
+        std::string lerr;
+        const bool lok = back.load_state(bytes.data(), bytes.size(), &lerr);
+        std::printf("  loads: %s\n", lok ? "yes" : lerr.c_str());
+        if (!lok) return 1;
     }
     if (!wbmap.empty()) {
         std::string text;

@@ -1,6 +1,7 @@
 // Night 3, core 1: roads the player builds, road stops and depots, road vehicles on lines
 // (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7).
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 
@@ -541,4 +542,40 @@ WB_TEST(road_vehicles_say_why) {
     }
     WB_EXPECT(loading);
     WB_EXPECT(road_vehicle_name(*s, s->road_vehicles[0].id).find("bus") != std::string::npos);
+}
+
+WB_TEST(forty_buses_cost_little) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    w.companies[0].unlimited = true;
+    for (int k = 0; k < 39; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 200; ++t) w.step(); // all out of the depot
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int t = 0; t < 30 * 100; ++t) w.step();
+    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / (30 * 100);
+    u32 out = 0, queued = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        out += w.road_vehicles.at(i).state != RoadState::InDepot ? 1u : 0u;
+        queued += w.road_vehicles.at(i).state == RoadState::Queued ? 1u : 0u;
+    }
+    std::printf("  40 buses on one road: %.1f microseconds a tick; %u out of the depot, %u queued\n", us, out, queued);
+    WB_EXPECT(us < 2000.0);
+}
+
+WB_TEST(stops_and_depots_face_the_road_by_themselves) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // On the road: a drive-through stop. Beside it, north of the road: a bay opening south.
+    Command c = tool::road_stop(w.map, 40, kRow, false);
+    WB_EXPECT_EQ(c.a[2], kPartBusStop);
+    c = tool::road_stop(w.map, 40, kRow + 1, true);
+    WB_EXPECT_EQ(c.a[2], kPartLorryBay);
+    WB_EXPECT_EQ(c.a[3], kEdgeS);
+    WB_EXPECT(w.plan(c).ok());
+    c = tool::road_depot(w.map, 41, kRow - 1);
+    WB_EXPECT_EQ(c.a[2], kEdgeN);
+    WB_EXPECT(w.plan(c).ok());
 }

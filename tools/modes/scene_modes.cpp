@@ -32,6 +32,7 @@
 #include "wb/plan.h"
 #if __has_include("wb/station.h")
 #include "wb/station.h"
+#include "wb/road.h"
 #define SCENE_ROADS 1
 #endif
 

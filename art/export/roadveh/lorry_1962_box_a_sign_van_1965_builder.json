@@ -1,0 +1,32 @@
+{
+ "id": "lorry_1962_box_a_sign_van_1965_builder",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.25,
+   -0.155,
+   2.209
+  ],
+  "max": [
+   1.25,
+   1.935,
+   3.007
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 4,
+ "materials": [
+  "m_sign_van_1965_builder"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 455176,
+ "problems": [],
+ "notes": "signwriting of lorry_1962_box_a (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "lorry_1962_box_a",
+ "group": "side"
+}

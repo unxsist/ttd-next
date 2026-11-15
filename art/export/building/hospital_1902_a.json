@@ -1,0 +1,126 @@
+{
+ "id": "hospital_1902_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.445,
+   -11.445,
+   -0.54
+  ],
+  "max": [
+   15.445,
+   8.58,
+   16.11
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "bell": [
+   0.0,
+   3.0,
+   12.71
+  ],
+  "chimney_a": [
+   -3.2,
+   4.8,
+   13.2
+  ],
+  "chimney_b": [
+   3.2,
+   4.8,
+   13.2
+  ],
+  "door": [
+   0.0,
+   -3.2,
+   0.0
+  ],
+  "tree_0": [
+   -12.0,
+   -7.0,
+   0.0
+  ],
+  "tree_1": [
+   12.0,
+   -7.0,
+   0.0
+  ],
+  "tree_2": [
+   -14.0,
+   10.0,
+   0.0
+  ],
+  "tree_3": [
+   14.0,
+   10.0,
+   0.0
+  ]
+ },
+ "tris": 13029,
+ "materials": [
+  "m_brick_red",
+  "m_plaster",
+  "m_paint",
+  "m_ashlar_trim",
+  "m_roof_clay_b",
+  "m_iron",
+  "nosnow_interior",
+  "m_matte",
+  "m_brass",
+  "glass_window",
+  "m_civic_1905",
+  "m_paving",
+  "m_paving_gravel",
+  "glass_water_puddle",
+  "m_lawn"
+ ],
+ "vertex_color": true,
+ "textures": 22,
+ "bytes": 36894984,
+ "problems": [],
+ "notes": "Cottage hospital of 1902 on 4 x 3 tiles (front -Y): Arts and Crafts, roughcast ('render') over a brick plinth, a two-storey centre under a hipped clay roof with a white cupola, single-storey ward wings with tall sashes and glazed verandas with beds wheeled out, a lawn, a drive, a flag. Anchors: door, chimney_a, chimney_b, bell, tree_0..3. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
+ "wmask": {
+  "file": "hospital_1902_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 16.0,
+  "coverage": 0.521,
+  "area_m2": 2133.0,
+  "borrowed_faces": 1008,
+  "seconds": 91.1,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.275,
+   0.031,
+   0.122,
+   0.51
+  ]
+ },
+ "footprint_m": [
+  31.0,
+  23.0
+ ],
+ "made_by": "art/blender/civic",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 16.11,
+ "paint": {
+  "era": 0
+ }
+}

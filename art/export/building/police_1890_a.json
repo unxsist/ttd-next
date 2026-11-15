@@ -50,8 +50,8 @@
   "m_paving"
  ],
  "vertex_color": true,
- "textures": 18,
- "bytes": 33752088,
+ "textures": 21,
+ "bytes": 34992048,
  "problems": [],
  "notes": "Police station of 1891 on 2 x 2 tiles (front -Y): red brick with stone bands, a street gable, a stone doorcase with the blue lamp (emit_window, anchor light_blue: lit at dusk), a single-storey cell block with barred windows, a walled yard with a van gate, a noticeboard. Anchors: door, light_blue. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -63,7 +63,7 @@
   "coverage": 0.556,
   "area_m2": 1358.11,
   "borrowed_faces": 384,
-  "seconds": 19.9,
+  "seconds": 118.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

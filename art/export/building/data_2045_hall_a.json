@@ -26,7 +26,7 @@
    0.0
   ]
  },
- "tris": 13458,
+ "tris": 13460,
  "materials": [
   "m_stone_concrete_white",
   "m_clad_alu",
@@ -38,14 +38,15 @@
   "m_matte",
   "glass_water_puddle",
   "m_sedum",
+  "m_civic_1995",
   "m_paving_gravel",
   "m_solar",
   "nosnow_under",
   "emit_window"
  ],
  "vertex_color": true,
- "textures": 12,
- "bytes": 19531188,
+ "textures": 15,
+ "bytes": 20645584,
  "problems": [],
  "notes": "Data hall of 2045 on 6 x 4 tiles (front -Y): a long pale ribbed box (paint group 'panel_a'), an office end in dark glass, dry coolers with fans on the roof (spin them: anchor-free, the grilles are geometry), half the roof planted, a fenced substation, a car park under solar canopies with charging posts. Anchors: door. Front (street side) to -Y. Vertex colour RGB is the tint (multiplies base colour); vertex alpha carries paint codes (docs/art/town-colour.md 3): the sidecar's paint era picks the palette.",
  "wmask": {
@@ -55,9 +56,9 @@
   "uv_index": 1,
   "px_per_m": 9.5,
   "coverage": 0.501,
-  "area_m2": 5768.46,
+  "area_m2": 5770.46,
   "borrowed_faces": 767,
-  "seconds": 10.3,
+  "seconds": 28.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -70,10 +71,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.351,
+   0.352,
    0.017,
-   0.119,
-   0.522
+   0.117,
+   0.521
   ]
  },
  "footprint_m": [

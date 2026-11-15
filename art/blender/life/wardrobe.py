@@ -31,7 +31,7 @@ import motion2 as m2  # noqa: E402
 # ---------------------------------------------------------------- cuts (standard 1.72 m coordinates; the knee is at z 0.50, the ankle 0.085)
 
 SLIM = (0.084, 0.062, 0.058, 0.046)          # 1960s and 2010s trousers, jeans, leggings
-FLARE = (0.090, 0.066, 0.064, 0.100)         # 1970s bell-bottoms
+FLARE = (0.088, 0.064, 0.060, 0.080)         # 1970s bell-bottoms
 WIDE = (0.097, 0.081, 0.080, 0.078)          # 1930s and 1940s trousers; the loose cut of the 2040s
 STRAIGHT = (0.090, 0.070, 0.068, 0.064)
 LEGS = (0.084, 0.058, 0.054, 0.037, 0.060)   # a woman's legs below a skirt (thigh, knee, knee, ankle, calf)

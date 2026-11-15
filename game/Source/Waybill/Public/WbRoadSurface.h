@@ -30,8 +30,9 @@ public:
 	struct FSample { FVector P = FVector::ZeroVector; FVector2D D = FVector2D(1, 0); double Dist = 0.0; };   // map metres; P.Z the road's height when on a deck
 	struct FLine { TArray<FSample> S; uint8 Cls = 2, Surface = 3; bool bDeck = false; bool bTown = false; };
 	/** Where a road meets a junction: the end of its centre line (at the junction's edge), pointing out of the junction. */
-	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; };
-	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; };
+	struct FArm { FVector2D P = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bToJunction = false; };
+	/** RoadAround: bit k set when the neighbour tile in the k-th of eight directions (0 east, anticlockwise) is road. */
+	struct FJunction { FVector2D Centre = FVector2D::ZeroVector; TArray<FArm> Arms; bool bTown = false; double Reach = 4.0; uint8 RoadAround = 0; };
 	struct FDeadEnd { FVector2D Centre = FVector2D::ZeroVector; FVector2D Out = FVector2D(1, 0); uint8 Cls = 2, Surface = 3; bool bTown = false; };
 	struct FInput { TArray<FLine> Lines; TArray<FJunction> Junctions; TArray<FDeadEnd> Ends; };
 

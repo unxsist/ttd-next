@@ -198,6 +198,12 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 		FJunction Junc;
 		Junc.Centre = FVector2D(J.centre.x, J.centre.y);
 		Junc.bTown = InTown(J.x, J.y);
+		static const int32 ODX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, ODY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+		for (int32 K = 0; K < 8; ++K)
+		{
+			const int32 NX = J.x + ODX[K], NY = J.y + ODY[K];
+			if (Map.has_tile(NX, NY) && wb::road_class(Map.tile(NX, NY).road) != 0) { Junc.RoadAround |= uint8(1u << K); }
+		}
 		for (int32 E = 0; E < 4; ++E)
 		{
 			if ((J.arms & (1 << E)) == 0) { continue; }
@@ -207,6 +213,7 @@ bool FWbRoadSurface::FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, 
 			const wb::u16 Road = Map.has_tile(J.x + DX[E], J.y + DY[E]) ? Map.tile(J.x + DX[E], J.y + DY[E]).road : Map.tile(J.x, J.y).road;
 			A.Cls = wb::road_class(Road) != 0 ? wb::road_class(Road) : wb::road_class(Map.tile(J.x, J.y).road);
 			A.Surface = wb::road_surface(Road);
+			A.bToJunction = Map.has_tile(J.x + DX[E], J.y + DY[E]) && wb::road_is_junction(Map.tile(J.x + DX[E], J.y + DY[E]).road);
 			// The run that ends at this edge: its heading there (pointing away from the junction).
 			for (const FEnd& End : Ends)
 			{
@@ -869,10 +876,20 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			FCorner Corner;
 			Corner.Cls = Ai.Cls; Corner.Surface = Ai.Surface;
 			Corner.Pts.Add(Pa);
-			// The two kerb lines, from the mouths inward: where they meet, a fillet of the corner's radius.
+			// The two kerb lines, from the mouths inward: where they meet, a fillet of the corner's radius. Where the tile beyond
+			// the corner is road too (a paved square, a grid of junctions) the pad runs out to the tile's corner instead.
 			const FVector2D Da = -Ai.Out, Db = -Aj.Out;
 			const double Den = Da.X * Db.Y - Da.Y * Db.X;
-			if (FMath::Abs(Den) > 1e-3)
+			const FVector2D Bis = (Ai.Out + Aj.Out);
+			int32 CornerOct = -1;
+			if (Bis.SizeSquared() > 0.01) { CornerOct = (FMath::RoundToInt32(FMath::Atan2(Bis.Y, Bis.X) / (UE_DOUBLE_PI / 4.0)) % 8 + 8) % 8; }
+			const bool bOpenCorner = CornerOct >= 0 && (CornerOct & 1) == 1 && (J.RoadAround & (1u << CornerOct)) != 0;
+			if (bOpenCorner)
+			{
+				static const double OX[8] = { 1, 1, 0, -1, -1, -1, 0, 1 }, OY[8] = { 0, 1, 1, 1, 0, -1, -1, -1 };
+				Corner.Pts.Add(J.Centre + FVector2D(OX[CornerOct], OY[CornerOct]) * 4.0);
+			}
+			else if (FMath::Abs(Den) > 1e-3)
 			{
 				const FVector2D W = Pb - Pa;
 				const double T = (W.X * Db.Y - W.Y * Db.X) / Den;
@@ -933,7 +950,7 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 		for (const FArm& Arm : Arms)
 		{
 			const FMarks M = MarksOf(Arm.Cls, Arm.Surface, Year, J.bTown);
-			if (!M.bStopLines) { continue; }
+			if (!M.bStopLines || Arm.bToJunction) { continue; }   // (none between two junctions side by side)
 			FBucket* PB = Bucket(Arm.Cls, Arm.Surface, Year, EPart::Paint);
 			const double H = ProfileOf(Arm.Cls, Arm.Surface, Year, J.bTown).Half;
 			TArray<FSample> Line;
@@ -963,6 +980,13 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 				if (K > 0) { Dist += FVector2D::Distance(C.Pts[K - 1], C.Pts[K]); }
 				Sm.Dist = Dist;
 				S.Add(Sm);
+			}
+			// No kerb where the corner opens onto road (a city's grid of junctions, a paved square): only a corner with land
+			// beyond it has a kerb and a footway. Which neighbour is beyond: the corner's middle, seen from the junction's.
+			{
+				const FVector2D Away = C.Pts[C.Pts.Num() / 2] - J.Centre;
+				const int32 Oct = (FMath::RoundToInt32(FMath::Atan2(Away.Y, Away.X) / (UE_DOUBLE_PI / 4.0)) % 8 + 8) % 8;
+				if (J.RoadAround & (1u << Oct)) { continue; }
 			}
 			const FProfile P = ProfileOf(C.Cls, C.Surface, Year, J.bTown);
 			// Only the outward side (to the right of the outline, -left).

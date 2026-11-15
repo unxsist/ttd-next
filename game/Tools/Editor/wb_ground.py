@@ -190,7 +190,7 @@ for (int a = 1; a < 4; a++)
 if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
-float shp = lerp(4.0, 1.6, farF);          // far up, borders blend over more of the kind map
+float shp = lerp(4.0, 1.0, farF);          // far up, borders blend over more of the kind map (colour: softer, so a field edge at an angle does not show the 8 m tiles from 1 to 3 km)
 float wGs = pow(max(wG, 0.0), shp);
 float wsum = wGs;
 for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), shp); wsum += lw[q2]; }
@@ -463,7 +463,8 @@ for (int L = 0; L < 4; L++)
         float2 pN = WB_N(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float3 pO = WB_O(uvr / cvP, S_PLOUGHED, qx / cvP, qy / cvP);
         float dry = saturate(tone * 0.65 + (n17 - 0.5) * 0.9 + (n47 - 0.5) * 0.6 + 0.12 - wetF * 0.7);
-        float3 soil = pD * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25);
+        // colour: the photograph averages a grey #6E6154; turned earth from the air is brown (docs/art/colour.md, the land)
+        float3 soil = pD * float3(0.97, 0.86, 0.72) * lerp(float3(0.80, 0.66, 0.56), float3(1.22, 1.10, 0.98), dry) * Tune2.rgb * clamp(mottle9, 0.75, 1.25);
         ln = pN.x * ax - pN.y * ay;
         if (wDet > 0.01)
         {
@@ -477,7 +478,7 @@ for (int L = 0; L < 4; L++)
         if (cutStub > 0.01)
         {
             float2 cvS = COVER[S_STUBBLE];
-            float3 sD = WB_D(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
+            float3 sD = WB_D(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS) * float3(1.25, 1.20, 1.04);   // colour: stubble is pale straw from the air, not grey
             float2 sN = WB_N(uvr / cvS, S_STUBBLE, qx / cvS, qy / cvS);
             float2 sNm = sN.x * ax - sN.y * ay;
             if (wDet > 0.01)
@@ -499,7 +500,8 @@ for (int L = 0; L < 4; L++)
                 float2 cvA = COVER[S_RAPESEED];
                 float3 aD = WB_D(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
                 float2 aN = WB_N(uvr / cvA, S_RAPESEED, qx / cvA, qy / cvA);
-                crop = lerp(dot(aD, LUM) * float3(0.84, 0.94, 0.48), aD, bloom);
+                // colour: in flower, the acid yellow a field of rape is from the air (the photograph averages olive)
+                crop = lerp(dot(aD, LUM) * float3(0.84, 0.94, 0.48), aD * float3(1.35, 1.22, 0.55), bloom);
                 cn = aN.x * ax - aN.y * ay;
                 if (wDet > 0.01)
                 {
@@ -538,11 +540,11 @@ for (int L = 0; L < 4; L++)
                 else
                 {
                     // cereal: blue-green when young (each field sown on its own day), yellow-green as it turns, then the ripe photograph
-                    crop = lerp(dot(aD, LUM), aD, 1.22) * lerp(float3(0.82, 1.00, 1.04), float3(1.06, 1.04, 0.84), saturate(date * 0.8 + (n47 - 0.5) * 0.5));
+                    crop = lerp(dot(aD, LUM), aD, 1.45) * lerp(float3(0.82, 1.00, 1.04), float3(1.06, 1.04, 0.84), saturate(date * 0.8 + (n47 - 0.5) * 0.5));   // colour: 1.22 -> 1.45, young corn is a clear blue-green
                     if (ripe > 0.02)
                     {
                         float2 cvY = COVER[S_WHEAT_GOLD];
-                        float3 yD = WB_D(uvr / cvY, S_WHEAT_GOLD, qx / cvY, qy / cvY);
+                        float3 yD = WB_D(uvr / cvY, S_WHEAT_GOLD, qx / cvY, qy / cvY) * float3(1.12, 1.08, 0.94);   // colour: ripe corn gold, not khaki
                         float3 turning = crop * float3(1.50, 1.28, 0.80);
                         crop = lerp(lerp(crop, turning, smoothstep(0.0, 0.5, ripe)), yD * cropDet, smoothstep(0.45, 0.9, ripe));
                     }

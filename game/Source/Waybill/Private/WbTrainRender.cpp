@@ -213,6 +213,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 		const wb::present::TrainView& View = Snapshot.trains[size_t(t)];
 		FLayout& Layout = Layouts[t];
 		Layout.Slots.Reset();
+		Layout.SlotBatch.Reset();
 		FWbTrainState& State = Trains[t];
 		State = FWbTrainState();
 		State.Id = View.id;
@@ -236,6 +237,7 @@ void FWbTrainRender::Rebuild(const wb::Snapshot& Snapshot)
 				B.Custom.SetNumZeroed((B.Count + 1) * WbWeather::NumFloats);
 				FMemory::Memcpy(&B.Custom[B.Count * WbWeather::NumFloats], Data, sizeof(Data));
 				Layout.Slots.Add(B.Count++);
+				Layout.SlotBatch.Add(BatchIndex);
 			};
 			// Lamps (M_Emit, custom floats 12 and 13; slots emit_head and emit_tail): the white head lamps at the leading end
 			// of the first vehicle only, the red tail lamps at the trailing end of the last only (the art's Y of that end:
@@ -486,19 +488,38 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 	if (!bKindsBuilt) { BuildKinds(Sim->Content()); }
 	// The instance layout only changes when trains or consists do.
 	uint64 Sig = Snapshot.trains.size();
+	TMap<uint32, uint64> NewTrainSigs;
+	NewTrainSigs.Reserve(int32(Snapshot.trains.size()));
 	for (const wb::present::TrainView& View : Snapshot.trains)
 	{
-		Sig = Sig * 1099511628211ull + View.id;
-		for (const wb::u16 Type : View.vehicles) { Sig = Sig * 1099511628211ull + Type; }
-		for (const wb::u8 Flag : View.vehicle_flags) { Sig = Sig * 1099511628211ull + Flag; }   // which way each faces: its lamps
+		uint64 T = 1469598103934665603ull;
+		for (const wb::u16 Type : View.vehicles) { T = T * 1099511628211ull + Type; }
+		for (const wb::u8 Flag : View.vehicle_flags) { T = T * 1099511628211ull + Flag; }   // which way each faces: its lamps
+		NewTrainSigs.Add(View.id, T);
+		Sig = (Sig * 1099511628211ull + View.id) * 1099511628211ull + T;
 	}
 	bool bRebuilt = false;
+	// vehicles-engine (night 4): a rebuild (any train's consist changed: every turn-round) used to give every train one frame
+	// without motion (its previous place = its new place), and the upscaler smeared the moving ones. A train whose own consist
+	// is unchanged keeps last frame's transforms as its previous ones.
+	TMap<uint32, TArray<FTransform>> KeepPrev;
 	if (Sig != Signature)
 	{
+		for (int32 t = 0; t < Layouts.Num() && t < Trains.Num(); ++t)
+		{
+			const FLayout& L = Layouts[t];
+			const uint64* Old = TrainSigs.Find(Trains[t].Id);
+			const uint64* Now = NewTrainSigs.Find(Trains[t].Id);
+			if (!Old || !Now || *Old != *Now || L.SlotBatch.Num() != L.Slots.Num()) { continue; }
+			TArray<FTransform>& K = KeepPrev.Add(Trains[t].Id);
+			K.Reserve(L.Slots.Num());
+			for (int32 i = 0; i < L.Slots.Num(); ++i) { K.Add(Batches[L.SlotBatch[i]].Transforms.IsValidIndex(L.Slots[i]) ? Batches[L.SlotBatch[i]].Transforms[L.Slots[i]] : FTransform::Identity); }
+		}
 		Signature = Sig;
 		Rebuild(Snapshot);
 		bRebuilt = true;
 	}
+	TrainSigs = MoveTemp(NewTrainSigs);
 	const double T0 = FPlatformTime::Seconds();
 	// Every slot is written afresh each frame, so last frame's array simply becomes the previous one.
 	for (FBatch& Batch : Batches)
@@ -509,8 +530,20 @@ void FWbTrainRender::Update(const wb::Snapshot& Snapshot, double Alpha, double D
 		for (const TPair<int32, FTransform>& H : Batch.Hidden) { if (Batch.Previous.IsValidIndex(H.Key)) { Batch.Previous[H.Key] = H.Value; } }
 		Batch.Hidden.Reset();
 	}
-	const bool bFirst = bRebuilt;   // nothing has a previous place on the frame it appears
+	bool bFirst = bRebuilt;   // nothing has a previous place on the frame it appears
 	ParallelFor(Layouts.Num(), [&](int32 TrainIndex) { PoseOne(Snapshot, TrainIndex, Alpha); });
+	if (bRebuilt && KeepPrev.Num() > 0)
+	{
+		for (FBatch& Batch : Batches) { Batch.Previous = Batch.Transforms; }
+		for (int32 t = 0; t < Layouts.Num() && t < Trains.Num(); ++t)
+		{
+			const TArray<FTransform>* K = KeepPrev.Find(Trains[t].Id);
+			const FLayout& L = Layouts[t];
+			if (!K || K->Num() != L.Slots.Num()) { continue; }
+			for (int32 i = 0; i < L.Slots.Num(); ++i) { Batches[L.SlotBatch[i]].Previous[L.Slots[i]] = (*K)[i]; }
+		}
+		bFirst = false;
+	}
 	for (FWbTrainState& State : Trains)
 	{
 		double& Last = LastSpeed.FindOrAdd(State.Id, State.Speed);

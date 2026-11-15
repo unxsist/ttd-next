@@ -266,7 +266,7 @@ def van_2000(vid="van_2000_a", era=1998):
         o_ = rs.bar([(sx * 1.003, y, 1.66) for y in np.linspace(-L / 2 + 2.6, L / 2 - 0.4, 6)], 0.012, 0.03, TR, 0.003, "door_rail", "trim", up=(0, 0, 1))
         v.objs.append(o_)
     v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.62), (0.0, L / 2 + 0.004, 2.30)], 0.006, NB, 5, name="rear_door_split", part="seams"))
-    v.sign = {"side_r": (1.0, 0.95, 1.62), "side_l": (-1.0, 0.95, 1.62), "size": (2.70, 1.05)}
+    v.sign = {"side_r": (0.966, 0.95, 1.62), "side_l": (-0.966, 0.95, 1.62), "size": (2.70, 1.05)}   # the side above the waist stands 3 cm in
     v.info["height"] = 2.52
     return v
 

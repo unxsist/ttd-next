@@ -91,6 +91,11 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
 void World::rebuild_derived() {
     graph_dirty = true;
     res.reset(map.tile_count());
+    upkeep_cache = UpkeepCache();
+    if (content != nullptr) { // fill the cache now, so that the first month's end does not read the whole map
+        i64 warm[kMaxCompanies] = {};
+        upkeep_by_chunk(*this, warm);
+    }
     for (u32 i = 0; i < road_vehicles.slot_count(); ++i)
         if (road_vehicles.alive_at(i)) road_vehicle_refresh(*this, road_vehicles.at(i));
     for (u32 i = 0; i < trains.slot_count(); ++i) {

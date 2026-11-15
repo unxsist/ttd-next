@@ -233,19 +233,22 @@ constexpr u32 slot_train(u32 v) { return (v & 0x0FFFFFFFu) - 1u; }
 
 } // namespace track_impl
 
-void Reservations::reset(u32 tile_count) { slots_.assign(static_cast<std::size_t>(tile_count) * kSlotsPerTile, 0); }
+void Reservations::reset(u32 tile_count) {
+    pages_.clear();
+    pages_.resize((static_cast<std::size_t>(tile_count) + (1u << kPageShift) - 1) >> kPageShift);
+}
 
 bool Reservations::can_reserve(PieceRef ref) const {
     const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     switch (ref_layer(ref)) {
-    case kLayerBridge: return slots_[base + 2] == 0;
-    case kLayerTunnel: return slots_[base + 3] == 0;
+    case kLayerBridge: return get(base + 2) == 0;
+    case kLayerTunnel: return get(base + 3) == 0;
     default: break;
     }
     const Piece p = ref_piece(ref);
     const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0; // the guideway's own pair
     for (std::size_t k = pair; k < pair + 2; ++k) {
-        const u32 v = slots_[base + k];
+        const u32 v = get(base + k);
         if (v != 0 && !track_impl::pieces_disjoint(track_impl::slot_piece(v), p)) return false;
     }
     return true;
@@ -256,13 +259,13 @@ bool Reservations::try_reserve(PieceRef ref, u32 train_index) {
     const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     const u32 v = track_impl::slot_value(ref_piece(ref), train_index);
     switch (ref_layer(ref)) {
-    case kLayerBridge: slots_[base + 2] = v; return true;
-    case kLayerTunnel: slots_[base + 3] = v; return true;
+    case kLayerBridge: set(base + 2, v); return true;
+    case kLayerTunnel: set(base + 3, v); return true;
     default: break;
     }
     const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0;
-    if (slots_[base + pair] == 0) slots_[base + pair] = v;
-    else slots_[base + pair + 1] = v;
+    if (get(base + pair) == 0) set(base + pair, v);
+    else set(base + pair + 1, v);
     return true;
 }
 
@@ -275,8 +278,8 @@ void Reservations::release(PieceRef ref, u32 train_index) {
     else if (ref_layer(ref) == kLayerTunnel) { lo = 3; hi = 4; }
     else if (ref_layer(ref) == kLayerGuide) { lo = 4; hi = 6; }
     for (std::size_t k = lo; k < hi; ++k) {
-        if (slots_[base + k] == v) {
-            slots_[base + k] = 0;
+        if (get(base + k) == v) {
+            set(base + k, 0);
             return;
         }
     }
@@ -285,14 +288,14 @@ void Reservations::release(PieceRef ref, u32 train_index) {
 u32 Reservations::blocker(PieceRef ref) const {
     const std::size_t base = static_cast<std::size_t>(ref_tile(ref)) * kSlotsPerTile;
     switch (ref_layer(ref)) {
-    case kLayerBridge: return slots_[base + 2] != 0 ? track_impl::slot_train(slots_[base + 2]) : kNoId;
-    case kLayerTunnel: return slots_[base + 3] != 0 ? track_impl::slot_train(slots_[base + 3]) : kNoId;
+    case kLayerBridge: return get(base + 2) != 0 ? track_impl::slot_train(get(base + 2)) : kNoId;
+    case kLayerTunnel: return get(base + 3) != 0 ? track_impl::slot_train(get(base + 3)) : kNoId;
     default: break;
     }
     const Piece p = ref_piece(ref);
     const std::size_t pair = ref_layer(ref) == kLayerGuide ? 4 : 0;
     for (std::size_t k = pair; k < pair + 2; ++k) {
-        const u32 v = slots_[base + k];
+        const u32 v = get(base + k);
         if (v != 0 && !track_impl::pieces_disjoint(track_impl::slot_piece(v), p)) return track_impl::slot_train(v);
     }
     return kNoId;
@@ -306,7 +309,7 @@ u32 Reservations::holder(PieceRef ref) const {
     else if (ref_layer(ref) == kLayerTunnel) { lo = 3; hi = 4; }
     else if (ref_layer(ref) == kLayerGuide) { lo = 4; hi = 6; }
     for (std::size_t k = lo; k < hi; ++k) {
-        const u32 v = slots_[base + k];
+        const u32 v = get(base + k);
         if (v != 0 && track_impl::slot_piece(v) == ref_piece(ref)) return track_impl::slot_train(v);
     }
     return kNoId;

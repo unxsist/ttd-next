@@ -84,6 +84,28 @@ traffic); the steady cost is the traffic (7-8 ms), the interface (4 ms: `UiApply
 (3.4-4.8), audio (2.3, all in the ambient beds); the render thread is now as big as the game thread (19-29 ms mean,
 spikes of 300-600 ms) and is next; at the fastest speed the simulation's thread itself (`build-core` has it).
 
+### With `roads-engine`'s traffic rewrite (15 November)
+
+This branch merged with `pass5/roads-engine` `earlier` (a town's road patches the net in place; only vehicles
+within 3.5 km are stepped and drawn), the **new** busy 1965 save (world's generator: 35,000 objects, hedges as tile bits),
+the build PC quiet:
+
+| View | fps | frame mean / p99 / max (ms) | game thread mean / p99 | render thread mean | GPU | frames > 25 ms |
+|---|---|---|---|---|---|---|
+| Opening view | **56.1** | 17.8 / 35.2 / 63 | 17.5 / 34.6 | 14.1 | 13.9 | 107 of 1,116 |
+| Biggest town, 300 m | **54.2** | 18.5 / 37.3 / 82 | 18.2 / 36.5 | 14.1 | 13.2 | 116 of 1,078 |
+| Whole region, 20 km | **56.3** | 17.8 / 33.6 / 181 | 13.8 / 32.9 | 16.8 | 16.1 | 88 of 1,122 |
+| Following a train | 52.3 | 19.1 / 51.5 / 194 | 18.4 / 61.8 | 15.4 | 14.5 | 150 of 1,037 |
+| Fastest speed | 19.4 | 51.6 / 173 / 1,622 | 47.9 / 169 | 25.9 | 14.7 | 319 of 385 |
+| Opening view, road surfaces as geometry (`roads.surface 1`) | 46.0 | 21.7 / 48.3 / 143 | 21.5 / 47.4 | 13.8 | 14.6 | 223 of 916 |
+
+Memory peaks: working set 6.2 GB, commit 14.9 GB, video 8.9 GB. A town's road now costs nothing (RoadsChanged 0.0 ms).
+**Left on the game thread:** steam 4-4.6 ms (5,200 puffs, its cap, all the time: self-shadow 2-2.5, mesh 1.5), the
+interface 4 ms with 18-20 ms p99 spikes (ApplyReal), the traffic 1-3.4 ms, the rest of the rail world ~1.5 ms; ground cover
+streams 88-176 ms frames while following a train fast; the simulation's own thread at the fastest speed (20 ms a frame,
+`build-core`). Hedges drawn from the bits along the field edges: the working notes
+(December: bare wood). **Loading** the save: 37 s, the terrain's kind map alone 14.7 s.
+
 ## 3. Fixed
 
 | When | What | Before | After |

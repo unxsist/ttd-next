@@ -473,11 +473,16 @@ void Gen::plan_motorways() {
         if (motorway_years[k] > year) continue; // a plan for later (roads-core lays it in its year)
         const auto& line = motorway_lines[k];
         std::vector<std::pair<i32, i32>> laid;
-        tiles += lay_polyline(line, kRoadArterial, kSurfaceMarked, &laid); // (its cells are not made cheap: no road runs along a motorway)
+        tiles += lay_polyline(line, kRoadMotorway, road_era_surface(kRoadMotorway, year), &laid);
+        // No road runs along a motorway: its cells cost a road eight times as much (it still crosses, on a bridge).
+        for (const auto& t : laid) {
+            const std::size_t c = static_cast<std::size_t>(t.second / 4) * static_cast<std::size_t>(N / 4) + static_cast<std::size_t>(t.first / 4);
+            if (c < cell_cost.size() && cell_cost[c] > 0) cell_cost[c] = static_cast<i16>(min_of<i32>(cell_cost[c] * 8, 30000));
+        }
     }
     int open_now = 0;
     for (const i32 y : motorway_years) open_now += y <= year ? 1 : 0;
-    note("motorways: " + std::to_string(motorway_lines.size()) + " links planned, " + std::to_string(open_now) + " open by the start year, " + std::to_string(tiles) + " tiles (as arterials until the motorway class and its bridges land)");
+    note("motorways: " + std::to_string(motorway_lines.size()) + " links planned, " + std::to_string(open_now) + " open by the start year, " + std::to_string(tiles) + " tiles");
 }
 
 // ---- The network ----

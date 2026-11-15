@@ -38,7 +38,7 @@ void Gen::industries() {
         std::vector<u32> q;
         for (i32 y = 0; y < N; ++y)
             for (i32 x = 0; x < N; ++x)
-                if (w->map.tile(x, y).road != 0) {
+                if (joinable_road(w->map.tile(x, y))) {
                     road_d[ti(x, y)] = 0;
                     q.push_back(static_cast<u32>(ti(x, y)));
                 }

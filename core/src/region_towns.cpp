@@ -123,7 +123,7 @@ void Gen::build_places() {
             std::vector<std::pair<i32, i32>> q;
             for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
                 for (i32 x = p.x - g.E; x <= p.x + g.E; ++x)
-                    if (in_map(x, y) && cm.tile(x, y).road != 0 && (cm.tile(x, y).flags & kTileRoadDeck) == 0) {
+                    if (in_map(x, y) && joinable_road(cm.tile(x, y))) {
                         road_d[g.at(x, y)] = 0;
                         q.emplace_back(x, y);
                     }
@@ -147,7 +147,8 @@ void Gen::build_places() {
                 }
                 const Tile& t = cm.tile(x, y);
                 const u8 mk = mark[ti(x, y)];
-                if (t.road != 0 && (t.flags & kTileRoadDeck) == 0) g.st[a] = 1;
+                if (joinable_road(t)) g.st[a] = 1;
+                else if (t.road != 0) g.st[a] = 2; // a motorway's corridor, a bridge
                 else if ((mk & (kMarkWater | kMarkTown)) != 0 || (t.flags & kTileBlocked) != 0 || t.station != 0 || t.track != 0 || (t.flags & kTileRoadDeck) != 0 ||
                          cm.tile_high(x, y) - cm.tile_low(x, y) > 2)
                     g.st[a] = 2;
@@ -503,7 +504,7 @@ void Gen::build_places() {
             std::vector<std::pair<i32, i32>> q;
             for (i32 y = p.y - g.E; y <= p.y + g.E; ++y)
                 for (i32 x = p.x - g.E; x <= p.x + g.E; ++x)
-                    if (in_map(x, y) && cm.tile(x, y).road != 0) {
+                    if (in_map(x, y) && joinable_road(cm.tile(x, y))) {
                         reach[g.at(x, y)] = 1;
                         q.emplace_back(x, y);
                     }
@@ -628,7 +629,7 @@ void Gen::build_places() {
                 bool by_road = false;
                 for (int e = 0; e < 4 && !by_road; ++e) {
                     const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
-                    by_road = in_map(nx, ny) && cm.tile(nx, ny).road != 0 && (cm.tile(nx, ny).flags & kTileRoadDeck) == 0;
+                    by_road = in_map(nx, ny) && joinable_road(cm.tile(nx, ny));
                 }
                 if (!by_road) continue;
                 plots.push_back(Plot{static_cast<i64>(x - p.x) * (x - p.x) + static_cast<i64>(y - p.y) * (y - p.y), x, y});
@@ -643,7 +644,7 @@ void Gen::build_places() {
             int face = -1;
             for (int e = 0; e < 4 && face < 0; ++e) {
                 const Tile& nt = cm.tile(x + kEdgeDx[e], y + kEdgeDy[e]);
-                if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) face = e;
+                if (joinable_road(nt)) face = e;
             }
             if (face < 0) continue;
             const i32 b = g.built[g.at(x, y)];
@@ -753,7 +754,7 @@ void Gen::build_places() {
                     const Tile& t = cm.tile(x, y);
                     const u32 key = h3(x, y, 211);
                     const u8 arms = road_edges(t.road);
-                    if (t.road != 0 && (t.flags & kTileRoadDeck) == 0) {
+                    if (joinable_road(t)) {
                         const bool high = road_class(t.road) >= kRoadMain && (arms == 5 || arms == 10);
                         // Bunting over the high street in market towns of 2,000 and more, a line every 3 to 5 tiles.
                         if (high && bunting >= 0 && p.rank <= 1 && p.people > 2000 && year >= 1890 && year <= 2049 && key % 4 == 0)
@@ -800,7 +801,7 @@ void Gen::build_places() {
                             const bool inner = i >= cx0 && j >= cy0 && i < cx0 + aw && j < cy0 + ah;
                             if (!g.in(i, j) || !in_map(i, j)) { ok = false; break; }
                             if (inner && (!free_at(i, j) || (cm.tile(i, j).flags & kTileBlocked) != 0 || (mark[ti(i, j)] & (kMarkWater | kMarkRoad)) != 0)) ok = false;
-                            if (!inner && cm.tile(i, j).road != 0) road = true;
+                            if (!inner && joinable_road(cm.tile(i, j))) road = true;
                         }
                     if (ok && road) {
                         ox = cx0;

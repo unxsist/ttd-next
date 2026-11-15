@@ -17,6 +17,7 @@
 #include "wb/command.h"
 #include "wb/mapfile.h"
 #include "wb/region.h"
+#include "wb/road.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -88,7 +89,7 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
     for (int py = 0; py < W; ++py)
         for (int px = 0; px < W; ++px) {
             int r = 0, gg = 0, b = 0, n = 0;
-            bool road = false, house = false, hedge = false;
+            bool road = false, house = false, hedge = false, motorway = false;
             for (int j = 0; j < scale; ++j)
                 for (int i = 0; i < scale; ++i) {
                     const i32 x = wx + px * scale + i, y = wy + (W - 1 - py) * scale + j;
@@ -107,11 +108,13 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
                     }
                     r += cr; gg += cg; b += cb; ++n;
                     road = road || t.road != 0;
+                    motorway = motorway || road_class(t.road) == kRoadMotorway;
                     house = house || (t.flags & kTileBlocked) != 0;
                     hedge = hedge || t.hedge != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
-            if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
+            if (motorway) { p[0] = 250; p[1] = 140; p[2] = 30; }
+            else if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
             else if (road && !g_relief) { p[0] = 232; p[1] = 226; p[2] = 214; }
             else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / max_of(n, 1) / 2); p[1] = static_cast<u8>(gg / max_of(n, 1) / 2 + 10); p[2] = static_cast<u8>(b / max_of(n, 1) / 2); }
             else { p[0] = static_cast<u8>(r / max_of(n, 1)); p[1] = static_cast<u8>(gg / max_of(n, 1)); p[2] = static_cast<u8>(b / max_of(n, 1)); }

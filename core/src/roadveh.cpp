@@ -78,7 +78,7 @@ void register_boxes(const World& w, const RoadVehicle& v, u32 slot, std::vector<
     for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
         const RoadStep& s = v.path[k];
         left -= k == v.head_idx ? v.head_off : s.len;
-        if (in_lanes(s.move) && is_junction(w.map, s.tile)) out.push_back(Box{s.tile, s.entry, s.exit, s.move, slot});
+        if (in_lanes(s.move) && s.bridge == 0 && is_junction(w.map, s.tile)) out.push_back(Box{s.tile, s.entry, s.exit, s.move, slot});
     }
 }
 
@@ -95,7 +95,7 @@ void register_wait(const World& w, const RoadVehicle& v, u32 slot, std::vector<W
     if (v.state == RoadState::InDepot || v.at_stop || v.head_idx + 1 >= v.path.size()) return;
     const RoadStep& h = v.path[v.head_idx];
     const RoadStep& n = v.path[v.head_idx + 1];
-    if (h.len - v.head_off > kLineMm || !in_lanes(n.move) || !is_junction(w.map, n.tile)) return;
+    if (h.len - v.head_off > kLineMm || !in_lanes(n.move) || n.bridge != 0 || !is_junction(w.map, n.tile)) return;
     out.push_back(Wait{n.tile, n.entry, n.exit, v.still, slot});
 }
 
@@ -281,6 +281,7 @@ RoadStep make_step(const World& w, u32 tile, u8 entry, u8 exit, u8 move) {
 
 // Does the step still lead where it did (the road, the stop, the depot is there)?
 bool step_valid(const World& w, const RoadStep& s) {
+    if (s.bridge != 0) return s.bridge <= w.map.road_bridges.size(); // on a bridge's deck (docs/core/api.md 24.5)
     const Tile& t = w.map.tile_at(s.tile);
     switch (s.move) {
     case kMoveBay: {
@@ -330,6 +331,8 @@ struct Node {
     u32 parent = 0xFFFFFFFFu; // the state it came from
     u8 out = 0;               // the edge it left the parent's tile by
     bool closed = false;
+    u16 bridge = 0;           // it came over this road bridge (index + 1) from the parent's exit node
+    bool rev = false;         // from the bridge's B end to its A
 };
 
 constexpr u32 kGoalBit = 0x80000000u;
@@ -368,13 +371,15 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     const u32 start = (start_tile << 6) | (static_cast<u32>(start_entry) << 4) | min_of<u32>(start_heading, 8u);
     nodes[start] = Node();
     open.push(Item{estimate(start_tile), start});
-    const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile) {
+    const auto push = [&](u32 key, i64 cost, u32 parent, u8 out, u32 est_tile, u16 bridge = 0, bool rev = false) {
         auto it = nodes.find(key);
         if (it != nodes.end() && (it->second.closed || it->second.cost <= cost)) return;
         Node n;
         n.cost = cost;
         n.parent = parent;
         n.out = out;
+        n.bridge = bridge;
+        n.rev = rev;
         nodes[key] = n;
         open.push(Item{cost + estimate(est_tile), key});
     };
@@ -442,6 +447,27 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
             if (move == kMoveStraight && p != nullptr && part_is_drive_through(p->kind) && sid != goal.station) c += kStopPassedCost;
             u32 nb = 0;
             if (!neighbour(m, ti, o, nb)) continue;
+            // A road bridge leaving the node it is going out by, in line: over it to the bank at its far end.
+            if (!m.road_bridges.empty() && hout < 8) {
+                bool from_b = false;
+                const i32 bi = road_bridge_from(m, 2 * m.tile_x(ti) + kEdgeHx[o], 2 * m.tile_y(ti) + kEdgeHy[o], hout, &from_b);
+                if (bi >= 0) {
+                    const RoadBridge& br = m.road_bridges[static_cast<std::size_t>(bi)];
+                    i32 ex = 0, ey = 0;
+                    road_bridge_node(br, from_b ? 0 : br.pieces, ex, ey);
+                    // the tile beyond its far end, and the edge it comes in by
+                    const i32 fx = (2 * ex + kHeadingHx[hout]) / 4, fy = (2 * ey + kHeadingHy[hout]) / 4;
+                    if (!m.has_tile(fx, fy)) continue;
+                    u8 fe = 0;
+                    for (u8 e2 = 0; e2 < 4; ++e2)
+                        if (kEdgeHx[e2] == ex - 2 * fx && kEdgeHy[e2] == ey - 2 * fy) fe = e2;
+                    const u32 ft = m.tile_index(fx, fy);
+                    if ((arms_at(w, ft) & (1u << fe)) == 0) continue;
+                    const i64 bc = c + move_cost(road_bridge_len_mm(br), road_speed_mm_s(br.road));
+                    push((ft << 6) | (static_cast<u32>(fe) << 4) | hout, bc, key, o, ft, static_cast<u16>(bi + 1), from_b);
+                    continue;
+                }
+            }
             const u8 back = static_cast<u8>((o + 2) & 3u);
             const Tile& n = m.tile_at(nb);
             (void)n;
@@ -479,6 +505,32 @@ bool find_route(const World& w, u32 self, const RoadVehicle& v, u32 start_tile, 
     while (nodes[k].parent != 0xFFFFFFFFu) {
         const Node& n = nodes[k];
         const u32 pk = n.parent;
+        if (n.bridge != 0) { // the bridge's pieces, last first
+            const RoadBridge& br = m.road_bridges[n.bridge - 1u];
+            const i32 step = (br.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
+            for (i32 q = br.pieces; q-- > 0;) {
+                const i32 piece = n.rev ? br.pieces - 1 - q : q; // index from A of the piece travelled q-th
+                i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+                road_bridge_node(br, piece, x0, y0);
+                road_bridge_node(br, piece + 1, x1, y1);
+                if (n.rev) {
+                    std::swap(x0, x1);
+                    std::swap(y0, y1);
+                }
+                const i32 tx = (x0 + x1) / 4, ty = (y0 + y1) / 4;
+                RoadStep bs;
+                bs.tile = m.tile_index(tx, ty);
+                for (u8 e2 = 0; e2 < 4; ++e2) {
+                    if (kEdgeHx[e2] == x0 - 2 * tx && kEdgeHy[e2] == y0 - 2 * ty) bs.entry = e2;
+                    if (kEdgeHx[e2] == x1 - 2 * tx && kEdgeHy[e2] == y1 - 2 * ty) bs.exit = e2;
+                }
+                bs.move = road_move_of(bs.entry, bs.exit);
+                bs.len = static_cast<u16>(step);
+                bs.bridge = n.bridge;
+                bs.deck_mm = road_bridge_z_mm(br, piece * step + step / 2);
+                rev.push_back(bs);
+            }
+        }
         rev.push_back(make_step(w, pk >> 6, static_cast<u8>((pk >> 4) & 3u), n.out, road_move_of(static_cast<u8>((pk >> 4) & 3u), n.out)));
         k = pk;
     }
@@ -737,14 +789,14 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                 hard = min_of(hard, dist);
                 held_by_vehicle = true;
             }
-            if (w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
+            if (s.bridge == 0 && w.map.tile_at(s.tile).track != 0 && crossing_closed(w, s.tile)) {
                 hard = min_of(hard, dist - 500);
                 held_by_crossing = true;
             }
             // A junction (the box rule, docs/mechanics/14 8.3): it waits at the line while another is in it on a
             // movement that crosses its own, while another waiting at a line for a crossing movement came first,
             // and while there is no room beyond the box for all of it.
-            if (k == v.head_idx + 1 && in_lanes(s.move) && is_junction(w.map, s.tile)) {
+            if (k == v.head_idx + 1 && in_lanes(s.move) && s.bridge == 0 && is_junction(w.map, s.tile)) {
                 bool wait = false;
                 const u16 road = w.map.tile_at(s.tile).road;
                 if (v.still < kJamTicks) {

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "wb/command.h"
+#include "wb/road.h"
 #include "wb/region.h"
 #include "wb/world.h"
 
@@ -55,6 +56,7 @@ struct Gen {
     i32 year = 1935;
     u64 seed = 3;
     i32 hedge_share = 100;
+    bool road_curves = true;
     u64 gseed = 1;
     World* w = nullptr;
     RegionProgress* prog = nullptr;
@@ -85,6 +87,8 @@ struct Gen {
     std::size_t ci(i32 x, i32 y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(N + 1) + static_cast<std::size_t>(x); }
     std::size_t ti(i32 x, i32 y) const { return static_cast<std::size_t>(y) * static_cast<std::size_t>(N) + static_cast<std::size_t>(x); }
     bool in_map(i32 x, i32 y) const { return x >= 0 && y >= 0 && x < N && y < N; }
+    // A road a street, a lane or a house can join (not a motorway's corridor, not a bridge deck).
+    static bool joinable_road(const Tile& t) { return t.road != 0 && road_class(t.road) != kRoadMotorway && (t.flags & kTileRoadDeck) == 0; }
 
     // Keyed randomness
     u32 h3(i64 a, i64 b, i64 c) const;
@@ -102,6 +106,8 @@ struct Gen {
     i64 land_dm(i32 x, i32 y) const;
     void shape_land();
     void lay_sea();
+    void measure_shore();
+    void make_spit();
     void find_rivers();
     void carve_rivers();
     void settle_heights();
@@ -116,12 +122,14 @@ struct Gen {
     void road_network();
     void plan_motorways();
     std::vector<std::vector<std::pair<i32, i32>>> motorway_lines; // tiles: the motorways' routes, simplified
+    std::vector<i32> motorway_years; // the year each link opens
     std::vector<std::pair<i32, i32>> coarse_way(i32 ax, i32 ay, i32 bx, i32 by) const;
     std::vector<std::pair<i32, i32>> way_search(i32 ax, i32 ay, i32 bx, i32 by, int cls) const;
     void prepare_ways();
     void cells_take_road(const std::vector<std::pair<i32, i32>>& tiles);
     std::vector<std::pair<i32, i32>> octi_path(const std::vector<std::pair<i32, i32>>& pts) const;
     std::vector<std::pair<i32, i32>> simplify(const std::vector<std::pair<i32, i32>>& pts, i32 tol) const;
+    int lay_polyline(const std::vector<std::pair<i32, i32>>& line, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     int lay_path(const std::vector<std::pair<i32, i32>>& path, int cls, int surface, std::vector<std::pair<i32, i32>>* laid);
     std::vector<i16> cell_cost, cell_h; // the way search's cells (4 tiles)
     // (region_towns.cpp)

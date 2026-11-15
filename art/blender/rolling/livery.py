@@ -44,6 +44,10 @@ LIVERY_MATERIALS = {
     # Concrete and Sodium: the first diesels' two-tone green (colour.md 4: #2F5A3F / #6E9A6C)
     "m_paint_green_dark":    (_s(47, 90, 63), 0.40, 0.0),
     "m_paint_green_light":   (_s(110, 154, 108), 0.40, 0.0),
+    # Glass and Current: Vale Connect's teal, purple and yellow; the Quiet's one clear accent is the same teal
+    "m_paint_vc_teal":       (_s(26, 108, 114), 0.32, 0.0),
+    "m_paint_vc_purple":     (_s(94, 46, 128), 0.32, 0.0),
+    "m_paint_vc_yellow":     (_s(226, 190, 52), 0.32, 0.0),
 }
 S.MATERIALS.update(LIVERY_MATERIALS)
 try:

@@ -105,6 +105,7 @@ enum class CmdType : u8 {
     RoadVehicleToDepot = 68, // a0 road vehicle, a1 depot or -1 the nearest
     SetRoadCurve = 69,   // a0 hx, a1 hy (the corner node), a2 heading in (0..7), a3 turn (+1 right, -1 left), a4 radius mm (0 removes the
                          // curve at that corner). A big road curve (docs/core/api.md 24.2); map making, free
+    RemoveRoadBridge = 70, // a0 hx, a1 hy: the road bridge with an end at that node goes whole (a fifth of its price back)
     // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
     SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
     // Water (night 3, core 4: docs/core/api.md 22). Numbers 120-139.

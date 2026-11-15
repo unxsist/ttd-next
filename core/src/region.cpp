@@ -38,7 +38,7 @@ void Gen::industries() {
         std::vector<u32> q;
         for (i32 y = 0; y < N; ++y)
             for (i32 x = 0; x < N; ++x)
-                if (w->map.tile(x, y).road != 0) {
+                if (joinable_road(w->map.tile(x, y))) {
                     road_d[ti(x, y)] = 0;
                     q.push_back(static_cast<u32>(ti(x, y)));
                 }
@@ -113,6 +113,7 @@ void Gen::finish() {
     w->execute(cmd::set_calendar_pace(36000));
     w->execute(cmd::set_rules(1));
     w->execute(cmd::set_demand(kDemandDestinations));
+    w->defer_yards = false;
     town_yards_settle(*w);
     Company& co = w->companies[0];
     co.active = true;
@@ -121,6 +122,9 @@ void Gen::finish() {
     co.money = tier != nullptr ? tier->start_money : balance::kStartMoney;
     co.unlimited = false;
     w->rebuild_derived();
+    // The generator's own commands are not the player's to take back.
+    w->undo.clear();
+    w->events.clear();
 }
 
 } // namespace region_impl
@@ -138,12 +142,14 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     g.year = clamp_of(p.year, 1850, 2050);
     g.seed = p.seed;
     g.hedge_share = clamp_of(p.hedge_share, 0, 100);
+    g.road_curves = p.road_curves;
     g.gseed = rg_mix(p.seed * 0x2545F4914F6CDD1Dull + 0x9E3779B97F4A7C15ull);
     g.w = &out;
     g.prog = progress;
     g.rep = report;
     out = World();
     out.init(content, g.N, g.N, 10, p.seed);
+    out.defer_yards = true; // (settled once in finish)
     out.execute(cmd::set_calendar_date(g.year, 131));
     g.mark.assign(static_cast<std::size_t>(g.N) * static_cast<std::size_t>(g.N), 0);
     u32 base = 0;
@@ -169,6 +175,7 @@ bool generate_region(const RegionParams& p, ContentPtr content, World& out, Regi
     if (!next("land")) return false;
     g.lay_sea();
     g.find_rivers();
+    g.make_spit();
     if (!next("rivers found")) return false;
     g.carve_rivers();
     if (!next("rivers carved")) return false;

@@ -228,3 +228,29 @@ def set_modern():
 
 
 C.SETS["modern"] = set_modern
+
+
+def van_2000(vid="van_2000_a", era=1998):
+    """A high-roof panel van: a short bonnet under a steep screen, near-vertical sides, a sliding side door, two rear doors
+    with windows; a signwriting panel on each side (2d's 1995 vans)."""
+    v = modern_car(vid, era, dict(L=5.90, W=2.00, H=2.52, wb=3.62, fo=0.98, r=0.35, tw=0.22, rim=0.23, zb=0.24, zb_f=0.36, zb_r=0.42, hood0=0.98, hood1=1.22,
+                                  sc0=0.82, sc1=1.62, rf1=5.80, tail=2.42, belt0=1.20, belt1=1.22, tumble=0.04, bulge=0.025, plan_f=0.36, plan_r=0.10, dome_f=0.20,
+                                  dome_r=0.06, crown=0.05, rt=0.12, kind="van", windows=[(1.66, 2.32)], doors=[(0.98, 2.38), (2.50, 3.80)], lamp_z=1.00, lamp_w=0.42,
+                                  grille_w=0.36, wheel_id="wheel_van_2000_b", vmax=150, plate_z_r=0.62, age=0.5, dirt=1.0))
+    v.kind = "van"
+    # the sliding door's rail, the rear doors' split
+    L = 5.90
+    for sx in (-1, 1):
+        o_ = rs.bar([(sx * 1.003, y, 1.66) for y in np.linspace(-L / 2 + 2.6, L / 2 - 0.4, 6)], 0.012, 0.03, TR, 0.003, "door_rail", "trim", up=(0, 0, 1))
+        v.objs.append(o_)
+    v.objs.append(rs.tube([(0.0, L / 2 + 0.004, 0.62), (0.0, L / 2 + 0.004, 2.30)], 0.006, NB, 5, name="rear_door_split", part="seams"))
+    v.sign = {"side_r": (1.0, 0.95, 1.62), "side_l": (-1.0, 0.95, 1.62), "size": (2.70, 1.05)}
+    v.info["height"] = 2.52
+    return v
+
+
+def set_vans():
+    return [van_2000()]
+
+
+C.SETS["vans"] = set_vans

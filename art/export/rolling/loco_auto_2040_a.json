@@ -188,7 +188,7 @@
    3.4
   ]
  },
- "tris": 58154,
+ "tris": 58610,
  "materials": [
   "m_paint_charcoal",
   "m_paint_pale_grey",
@@ -197,19 +197,19 @@
   "nosnow_black",
   "nosnow_black_rubber",
   "emit_head",
-  "nosnow_steel",
   "emit_tail",
+  "nosnow_steel",
   "nosnow_insulator",
   "nosnow_panto",
   "m_copper"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3929904,
+ "bytes": 3991048,
  "problems": [],
  "notes": "Rook class (2040), electric, driverless (no cab, a sensor nose at each end). Bogies: one mesh used twice, each entry lists its wheelsets. Lamps: the -Y end's head lamps lit (emit_head), the +Y end's tail lamps (emit_tail); swap per instance when the +Y end leads. left = -X, right = +X. pantograph: a single-arm pantograph in three meshes. The entry's mesh is the LOWER ARM, origin at its hinge (at), modelled level along +Y (knee at y = +l1). parts: the UPPER ARM (origin at the knee, modelled level along -Y, head pivot at y = -l2) and the HEAD (origin at the head pivot, modelled level; the contact strips' top is head_top_dz above it). To raise the head to a height h above the hinge (contact wire height minus at.z minus head_top_dz), with the head pivot staying head_dy ahead of the hinge (d): D = sqrt(d^2 + h^2), alpha = atan2(h, d), gamma = acos((l1^2 + D^2 - l2^2) / (2 l1 D)); lower arm: rotate about +X by t1 = alpha - gamma; knee K = (0, l1 cos t1, l1 sin t1); upper arm: place at K, rotate about +X by -b with b = atan2(h - K.z, K.y - d); head: place at (0, d, h), never rotated. Folded: h = rest_h. Raised: the wire's height; the strips press up (no sag modelled). kit-style reference: eras_kit.pose_pantograph(). Both pantographs share one set of meshes; the entry with flip true is mirrored in Y. Raise the trailing one only. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 153786,
+ "tris_all_parts_drawn": 154242,
  "material_params": {
   "m_paint_charcoal": {
    "base_color_linear": [
@@ -240,9 +240,9 @@
   },
   "m_paint_roof_grey": {
    "base_color_linear": [
-    0.0762,
-    0.0802,
-    0.0802
+    0.2542,
+    0.2623,
+    0.2705
    ],
    "roughness": 0.62,
    "metallic": 0.0
@@ -274,15 +274,6 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "nosnow_steel": {
-   "base_color_linear": [
-    0.552,
-    0.5647,
-    0.5906
-   ],
-   "roughness": 0.28,
-   "metallic": 1.0
-  },
   "emit_tail": {
    "base_color_linear": [
     1.0,
@@ -291,6 +282,15 @@
    ],
    "roughness": 0.5,
    "metallic": 0.0
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
   },
   "nosnow_insulator": {
    "base_color_linear": [
@@ -454,11 +454,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 76.2,
+  "px_per_m": 76.1,
   "coverage": 0.654,
-  "area_m2": 472.11,
-  "borrowed_faces": 544,
-  "seconds": 17.0,
+  "area_m2": 473.29,
+  "borrowed_faces": 916,
+  "seconds": 28.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -471,10 +471,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.242,
-   0.167,
+   0.246,
+   0.165,
    0.091,
-   0.386
+   0.387
   ]
  }
 }

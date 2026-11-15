@@ -757,7 +757,7 @@ def box_trailer(vid, era, L=13.6, kp=None, curtain=True, axles=(3.95, 5.25, 6.55
     story.mark(body, dirt, (0.66, 0.64, 0.60))
     mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "guards", "legs")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.3, 1.2, P[:, 2])), (0.58, 0.52, 0.45))])
     v.objs = o
-    wr = wheel("wheel_heavy_2000_a", r, tw, "truck", 0.33)
+    wr = wheel("wheel_trailer_2000_a", r, tw, "truck", 0.33)          # its own id: the tractor's wheel_heavy_2000_a is larger
     v.wheels = {wr.name: wr}
     v.entries = R.wheel_entries(wr.name, [(a, False) for a in axles], 2.04, r)
     v.anchors = {"light_tail_l": (-1.05, L / 2 + 0.1, 0.75), "light_tail_r": (1.05, L / 2 + 0.1, 0.75), "light_brake_l": (-1.05, L / 2 + 0.1, 0.70), "light_brake_r": (1.05, L / 2 + 0.1, 0.70),

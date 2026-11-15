@@ -32,6 +32,7 @@ import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery  # noqa: E402,F401  (the quality pass slots)
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 RED, CH, RG, WH = "m_paint_band_red", "m_paint_charcoal", "m_paint_roof_grey", "m_paint_white"
@@ -62,6 +63,7 @@ def shrike():
     c.pantos = (2.95, 15.09)
     c.sensor = False
     c.fans = [(8.4, 0.62), (9.64, 0.62)]
+    c.mark = ("ferroline", (0.0, 1.0, 0.0, 0.45), 7.45, 10.6, 1.62, 2.02, "m_paint_po_letter")       # FERROLINE, white on the red
     return c
 
 
@@ -80,6 +82,7 @@ def curlew():
     c.pantos = ()
     c.sensor = False
     c.fans = [(15.0, 0.70), (16.5, 0.70)]
+    c.mark = ("ferroline", (0.0, 1.0, 0.0, 0.45), 6.0, 13.8, 1.70, 2.14, "m_paint_po_letter")         # FERROLINE, white on the charcoal
     return c
 
 
@@ -98,6 +101,7 @@ def rook():
     c.pantos = (2.85, 16.19)
     c.sensor = True
     c.fans = []
+    c.mark = ("ferroline", (0.0, 1.0, 0.55, 1.0), 7.8, 11.3, 1.66, 2.10, CH)                          # the later F ferroline, charcoal on the pale grey
     return c
 
 
@@ -258,7 +262,23 @@ def body(c):
             o.append(rs.box(-0.60, -0.10, ys_ - 0.25, ys_ + 0.25, 1.75, 1.88, "nosnow_seat", 0.03, "cab_seat", "cab"))
             yw = Y(s0_ + sg * (c.cab - 0.03))
             o.append(rs.box(-c.x_max + 0.08, c.x_max - 0.08, yw - 0.02, yw + 0.02, 1.38, c.z_cant, "nosnow_floor_dark", 0.0, "cab_back", "cab"))
+    o += markings(c, sec, Y)
     return o, sk, Y
+
+
+def markings(c, sec, Y):
+    """The operator's mark along each side (2d's ferroline: the heavy wordmark, or the later F mark), traced into thin painted
+    pieces on the skin, built for each side."""
+    import livery as LV
+    mk = getattr(c, "mark", None)
+    if not mk:
+        return []
+    job, crop, s0, s1, z0, z1, slot = mk
+    m = LV.mask(job, cols=260)
+    if crop:
+        m = LV.crop_mask(m, *crop)
+    xo = lambda y, z: sec.x_of_z(z)      # noqa: E731
+    return LV.side_decal(m, ["white"], 0.0, Y(s0), Y(s1), z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=xo)
 
 
 def front_fittings(c, yf_front, yf_rear, win):

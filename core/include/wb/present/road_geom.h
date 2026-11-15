@@ -52,8 +52,23 @@ struct RoadDeadEnd {
     float head_radius_m = 6;  // the turning head (a three-point turn fits it)
 };
 
+// A road bridge (docs/core/api.md 24.5): a straight deck from bank A to bank B in one of the eight headings,
+// its road climbing a metre per 8 m from each bank to its top (draw the low ends as banks or as a viaduct;
+// RoadLine::deck samples carry the heights, eased).
+struct RoadBridgeView {
+    u32 index = 0;          // in Map::road_bridges
+    Vec3 a, b;              // its ends at the road's height (the banks)
+    u8 heading = 0;         // 0 N .. 7 NW, from A to B
+    i32 pieces = 0;
+    double top_m = 0;       // its deck's highest
+    u8 kind = 0;            // Content::bridges: its look
+    u8 cls = 0, surface = 0;
+    u32 line = 0;           // its RoadLine (deck true)
+};
+
 struct RoadGeometry {
     std::vector<RoadLine> lines;
+    std::vector<RoadBridgeView> bridges;
     std::vector<RoadJunctionView> junctions;
     std::vector<RoadDeadEnd> dead_ends;
 };

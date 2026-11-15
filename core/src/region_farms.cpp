@@ -127,7 +127,7 @@ void Gen::farms_and_fields() {
                             const i32 i = x + kEdgeDx[e] * d, j = y + kEdgeDy[e] * d;
                             if (!in_map(i, j)) break;
                             const Tile& nt = cm.tile(i, j);
-                            if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                            if (joinable_road(nt)) {
                                 best_len = d;
                                 best_e = e;
                                 break;
@@ -155,7 +155,7 @@ void Gen::farms_and_fields() {
                         const i32 nx = cx + ddx[e], ny = cy + ddy[e];
                         if (abs_of(nx - x) > R2 || abs_of(ny - y) > R2 || !in_map(nx, ny) || from[li(nx, ny)] != -2) continue;
                         const Tile& nt = cm.tile(nx, ny);
-                        if (nt.road != 0 && (nt.flags & kTileRoadDeck) == 0) {
+                        if (joinable_road(nt)) {
                             from[li(nx, ny)] = static_cast<i32>(li(cx, cy));
                             hit_x = nx;
                             hit_y = ny;
@@ -393,26 +393,19 @@ void Gen::farms_and_fields() {
                 const int crook = (z == kZoneVale || z == kZoneMoor || z == kZoneHeath) ? ((kk >> 4) % 3 != 0 ? 1 : 0) : ((kk >> 4) % 4 == 0 ? 1 : 0);
                 const int nd = ((along_a ? r.lie : r.lie + 8) + static_cast<int>((kk >> 8) % static_cast<u32>(2 * crook + 1)) - crook + 32) & 15;
                 const i64 n1c = kDirC[nd], n1s = kDirS[nd];
-                // The tiles' spread along the line's normal.
-                i64 p0 = 1LL << 60, p1 = -(1LL << 60);
-                for (std::size_t k = r.lo; k < r.hi; ++k) {
-                    const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
-                    const i64 p = (2 * x + 1) * n1c + (2 * y + 1) * n1s;
-                    p0 = min_of(p0, p);
-                    p1 = max_of(p1, p);
-                }
-                const i64 cut = p0 + (p1 - p0) * (34 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
+                // The tiles' spread along the line's normal, and along the line (for where it turns).
                 const u32 kink_pct = z == kZoneVale || z == kZoneHeath ? 32u : z == kZoneMoor || z == kZoneScarp ? 25u : z == kZoneDowns ? 10u : 6u;
                 const bool kink = (kk >> 12) % 100 < kink_pct && n > 300;
-                // Along the line: t = (-n1s, n1c); where it turns (q_k), and its second normal.
-                i64 qmin = 1LL << 60, qmax = -(1LL << 60);
-                if (kink)
-                    for (std::size_t k = r.lo; k < r.hi; ++k) {
-                        const i64 x = idx[k] % static_cast<u32>(N), y = idx[k] / static_cast<u32>(N);
-                        const i64 qq = -(2 * x + 1) * n1s + (2 * y + 1) * n1c;
-                        qmin = min_of(qmin, qq);
-                        qmax = max_of(qmax, qq);
-                    }
+                i64 p0 = 1LL << 60, p1 = -(1LL << 60), qmin = 1LL << 60, qmax = -(1LL << 60);
+                for (std::size_t k = r.lo; k < r.hi; ++k) {
+                    const i64 x2 = 2 * static_cast<i64>(idx[k] % static_cast<u32>(N)) + 1, y2 = 2 * static_cast<i64>(idx[k] / static_cast<u32>(N)) + 1;
+                    const i64 pp = x2 * n1c + y2 * n1s, qq = -x2 * n1s + y2 * n1c;
+                    p0 = min_of(p0, pp);
+                    p1 = max_of(p1, pp);
+                    qmin = min_of(qmin, qq);
+                    qmax = max_of(qmax, qq);
+                }
+                const i64 cut = p0 + (p1 - p0) * (34 + static_cast<i64>(h3(static_cast<i64>(r.key), r.depth, 335) % 33)) / 100;
                 const i64 qk = kink ? qmin + (qmax - qmin) * (35 + static_cast<i64>((kk >> 20) % 30)) / 100 : 0;
                 const int turn = 2 + static_cast<int>((kk >> 24) % 3); // 22.5 to 45 degrees
                 const int nd2 = (nd + (((kk >> 27) & 1) != 0 ? turn : -turn) + 16) & 15;

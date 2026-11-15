@@ -539,6 +539,7 @@ WB_TEST(destinations_with_buses_save_load_and_continue_is_identical) {
         again.step();
     }
     WB_EXPECT(again.hash() == r.w.hash());
+    std::printf("  end state hash %016llx (compare across compilers)\n", static_cast<unsigned long long>(r.w.hash()));
     u32 aboard = 0;
     for (u32 i = 0; i < r.w.road_vehicles.slot_count(); ++i)
         if (r.w.road_vehicles.alive_at(i))

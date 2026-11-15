@@ -777,7 +777,7 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
 | What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
-| Waiting cargo | a count per station and cargo | batches with origin and age, transfers (06 4.5, 07 4.4) |
+| Waiting cargo | a count per station and cargo under the anywhere rule; under `rules destinations` (new county games) packets with origin, destination, next stop and age, changes and leg payment (section 19) | batches with origin and age, transfers (06 4.5, 07 4.4; 15) |
 | Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
 | Vehicle age in the rating | always new | by age (06, 10) |
 | Tunnel price | a portal per open end of each new stretch | by length and portals (02 4.8) |

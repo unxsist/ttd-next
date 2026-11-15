@@ -1,6 +1,7 @@
 // Roads the player builds, road stops and depots, and road vehicles (docs/core/api.md 20,
 // docs/mechanics/14-road-vehicles.md section 7). Keep left.
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <vector>
 
@@ -68,9 +69,106 @@ void road_route(i32 ax, i32 ay, i32 bx, i32 by, bool bend_late, std::vector<Road
 }
 } // namespace
 
+// May a road run through tile t, coming in by `in` (4: it starts here) and leaving by `out` (4: it ends here)?
+bool road_may_pass(const Map& m, i32 x, i32 y, int in, int out) {
+    if (!m.has_tile(x, y)) return false;
+    const Tile& t = m.tile(x, y);
+    u16 want = t.road;
+    if (in < 4) want = static_cast<u16>(want | (1u << in));
+    if (out < 4) want = static_cast<u16>(want | (1u << out));
+    if (want == t.road && t.road != 0) return true; // a road that is there (a town's bridge too)
+    if (t.ground == static_cast<u8>(Ground::Water) || t.depot != 0) return false;
+    if ((t.flags & kTileBlocked) != 0 && (t.flags & kTilePylon) == 0) return false;
+    if (want != t.road && road_class(t.road) == 0) want = static_cast<u16>(want | make_road(kRoadStreet, 0, 0));
+    if (t.station != 0) return false;
+    if ((t.flags & kTilePylon) != 0 && !road_takes_pylon(want)) return false;
+    if (t.track != 0 && !level_crossing_ok(m, x, y, want, t.track, t.formation, t.formation_level)) return false;
+    if (t.track == 0 && t.formation != kFormNone) return false;
+    return m.tile_high(x, y) - m.tile_low(x, y) <= road_balance::kMaxClimbM;
+}
+
+bool find_road_way(const Map& m, i32 ax, i32 ay, i32 bx, i32 by, std::vector<RoadItem>& out) {
+    // States: tile and the edge it was entered by (4: the start). A* on tiles, a bend costs half a tile,
+    // a tile with a road already a third of one.
+    const auto key = [&](i32 x, i32 y, int e) { return (static_cast<u64>(m.tile_index(x, y)) << 3) | static_cast<u64>(e); };
+    struct N {
+        i64 g = 0;
+        u64 parent = ~0ull;
+        bool closed = false;
+    };
+    std::map<u64, N> nodes;
+    using Item = std::pair<i64, u64>;
+    std::vector<Item> heap;
+    const auto h = [&](i32 x, i32 y) { return static_cast<i64>(abs_of(x - bx) + abs_of(y - by)) * 6; };
+    const u64 start = key(ax, ay, 4);
+    nodes[start] = N();
+    heap.emplace_back(h(ax, ay), start);
+    u64 found = ~0ull;
+    u32 looked = 0;
+    while (!heap.empty() && looked < 200000) {
+        std::pop_heap(heap.begin(), heap.end(), std::greater<Item>());
+        const u64 k = heap.back().second;
+        heap.pop_back();
+        N& n = nodes[k];
+        if (n.closed) continue;
+        n.closed = true;
+        ++looked;
+        const u32 ti = static_cast<u32>(k >> 3);
+        const int in = static_cast<int>(k & 7u);
+        const i32 x = m.tile_x(ti), y = m.tile_y(ti);
+        if (x == bx && y == by) {
+            if (road_may_pass(m, x, y, in, 4)) {
+                found = k;
+                break;
+            }
+            continue;
+        }
+        for (int e = 0; e < 4; ++e) {
+            if (e == in) continue;
+            if (!road_may_pass(m, x, y, in, e)) continue;
+            const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+            if (!m.has_tile(nx, ny)) continue;
+            const int back = (e + 2) & 3;
+            if (!road_may_pass(m, nx, ny, back, 4)) continue;
+            const bool has = (road_edges(m.tile(nx, ny).road) & (1u << back)) != 0;
+            const i64 g = n.g + (has ? 2 : 6) + (in < 4 && e != ((in + 2) & 3) ? 3 : 0);
+            const u64 nk = key(nx, ny, back);
+            auto it = nodes.find(nk);
+            if (it != nodes.end() && (it->second.closed || it->second.g <= g)) continue;
+            N fresh;
+            fresh.g = g;
+            fresh.parent = k;
+            nodes[nk] = fresh;
+            heap.emplace_back(g + h(nx, ny), nk);
+            std::push_heap(heap.begin(), heap.end(), std::greater<Item>());
+        }
+    }
+    if (found == ~0ull) return false;
+    std::vector<u32> tiles;
+    for (u64 k = found; k != ~0ull; k = nodes[k].parent) tiles.push_back(static_cast<u32>(k >> 3));
+    std::reverse(tiles.begin(), tiles.end());
+    out.clear();
+    for (std::size_t i = 0; i < tiles.size(); ++i) {
+        RoadItem it;
+        it.x = m.tile_x(tiles[i]);
+        it.y = m.tile_y(tiles[i]);
+        for (int d = -1; d <= 1; d += 2) {
+            const std::size_t j = i + static_cast<std::size_t>(d);
+            if (j >= tiles.size()) continue;
+            const i32 dx = m.tile_x(tiles[j]) - it.x, dy = m.tile_y(tiles[j]) - it.y;
+            for (u8 e = 0; e < 4; ++e)
+                if (kEdgeDx[e] == dx && kEdgeDy[e] == dy) it.arms = static_cast<u8>(it.arms | (1u << e));
+        }
+        out.push_back(it);
+    }
+    return true;
+}
+
 Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
     std::vector<RoadItem> items;
-    if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) road_route(ax, ay, bx, by, opt.bend_late, items);
+    if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) {
+        if (!opt.route || !find_road_way(map, ax, ay, bx, by, items)) road_route(ax, ay, bx, by, opt.bend_late, items);
+    }
     return cmd::build_road(items, opt.cls, opt.surface);
 }
 

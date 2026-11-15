@@ -1,0 +1,58 @@
+{
+ "id": "wind_turbine_2025_a_rotor",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -53.8486,
+   -6.195,
+   -31.2685
+  ],
+  "max": [
+   53.8486,
+   0.0,
+   62.0
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 240,
+ "materials": [
+  "m_alu"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 34128,
+ "problems": [],
+ "notes": "moving part of wind_turbine_2025_a: rotor",
+ "part_kind": "rotor",
+ "wmask": {
+  "file": "wind_turbine_2025_a_rotor_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 25.0,
+  "coverage": 0.51,
+  "area_m2": 853.07,
+  "borrowed_faces": 0,
+  "seconds": 3.5,
+  "device": "CPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": true,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.407,
+   0.399,
+   0.0,
+   1.0
+  ]
+ }
+}

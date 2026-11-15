@@ -49,9 +49,11 @@ private:
 
     int w_ = 0;
     int h_ = 0;
-    std::vector<double> z_;  // smoothed corner heights, metres
-    std::vector<double> gx_; // corner gradients, metres per metre
-    std::vector<double> gy_;
+    // Kept as floats (micrometres at these heights): 12 bytes a corner, not 24 (a 4,096 map: 200 MB
+    // instead of 400; docs/core/api.md 21.5).
+    std::vector<float> z_;  // smoothed corner heights, metres
+    std::vector<float> gx_; // corner gradients, metres per metre
+    std::vector<float> gy_;
     std::vector<u8> tunnel_axis_; // per tile
     std::vector<i8> tunnel_level_;
     Backdrop backdrop_;

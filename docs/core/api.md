@@ -2399,6 +2399,11 @@ Not good enough yet, said plainly:
   write a chunk's tiles as a run and the compressor should see runs of equal tiles.
 - **A town's monthly planning** costs 5-15 ms on the big map, one town a tick (towns.cpp).
 - `height_grid` is not built (the game keeps its own heights; ask if it should stop doing so).
+- `present::Terrain` holds the whole map at full resolution: since 15 November in floats, about
+  14 bytes a tile (230 MB at 4,096; it was 436 MB in doubles). A Terrain that only computes a
+  window round the camera is the next step if the game streams far terrain from chunk summaries.
+- `present::road_traffic` walks every tile and fills a u16 per tile (33 MB at 4,096): call it
+  rarely.
 
 **For the engine's streaming** (`wb/present/farfield.h`, on main):
 

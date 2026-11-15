@@ -335,6 +335,15 @@ i32 free_berth(const World& w, u32 station, u8 part, i32 len, u32 me, i32 prefer
     return -1;
 }
 
+// A ship gives up what it holds ahead (a lock it called, a place at a quay) when its plans change.
+void release_claims(World& w, Ship& s, u32 me) {
+    if (s.state == ShipState::InLock) return; // a ship in the chamber goes out first
+    for (Lock& l : w.locks)
+        if (l.ship == me) l.ship = kNoId;
+    s.lock_wait = kNoId;
+    if (s.state != ShipState::Berthed) s.berth_claimed = false;
+}
+
 bool quay_held_by_other(const World& w, u32 station, u8 part, u32 me) {
     for (u32 i = 0; i < w.ships.slot_count(); ++i) {
         if (!w.ships.alive_at(i) || w.ships.id_at(i) == me) continue;
@@ -1534,6 +1543,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
         s->hold = false;
         s->retry_in = 0;
         if (s->state != ShipState::InDepot && s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute; // it looks for its way at once
         }
@@ -1572,6 +1582,7 @@ Plan ship_command(World& w, const Command& c, bool exec) {
                 s->hold = true;
             }
         } else if (s->state != ShipState::Berthed && s->state != ShipState::InLock) {
+            release_claims(w, *s, static_cast<u32>(c.a[0]));
             s->quay_station = kNoId;
             s->state = ShipState::NoRoute;
             s->retry_in = 0;

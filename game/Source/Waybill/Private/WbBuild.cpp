@@ -1129,7 +1129,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			else { Sim->Submit(Plan->Command); }
 			if (State.Tool == EWbBuildTool::Land) { LastPainted = Key; }
 			UE_LOG(LogWb, Display, TEXT("LogWb: build: %s: %d pieces for %lld (track %lld, earth %lld, bridge %lld, tunnel %lld)"),
-				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("track taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
+				State.Tool == EWbBuildTool::Track ? TEXT("track laid") : State.Tool == EWbBuildTool::Remove ? TEXT("taken up") : State.Tool == EWbBuildTool::Platform ? TEXT("platform built")
+					: State.Tool == EWbBuildTool::Road ? TEXT("road built") : State.Tool == EWbBuildTool::RoadStop ? TEXT("road stop built") : State.Tool == EWbBuildTool::RoadDepot ? TEXT("road depot built")
+					: State.Tool == EWbBuildTool::Canal ? TEXT("canal dug") : State.Tool == EWbBuildTool::Lock ? TEXT("lock built") : State.Tool == EWbBuildTool::Quay ? TEXT("quay built")
+					: State.Tool == EWbBuildTool::Shipyard ? TEXT("shipyard built")
 					: State.Tool == EWbBuildTool::Signal ? TEXT("signals set") : State.Tool == EWbBuildTool::Land ? TEXT("land shaped") : State.Tool == EWbBuildTool::Upgrade ? TEXT("track converted") : TEXT("depot built"),
 				State.Items, State.Cost, State.CostTrack, State.CostEarth, State.CostBridge, State.CostTunnel);
 			HoldGhost = State.Tool == EWbBuildTool::Land || bLay ? 0.0 : 0.35;   // the land tool goes on painting
@@ -1249,8 +1252,9 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 	// The railway's tools, and the shared ones. Road, water and air join this list as their world side lands
 	// (each needs its core's commands on main first).
 	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove"),
-		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot"),
-		TEXT("water.canal"), TEXT("water.lock"), TEXT("water.quay"), TEXT("water.shipyard") };
+		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
+	// Water's tools are in (Canal, Lock, Quay, Shipyard) and say yes here once they are seen working in game.
+	if (FWbTune::Get().F(TEXT("build.water_tools"), 0.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }
@@ -1499,7 +1503,7 @@ void AWbBuild::BuildGhost()
 			MinX = FMath::Min(MinX, It.x); MaxX = FMath::Max(MaxX, It.x); MinY = FMath::Min(MinY, It.y); MaxY = FMath::Max(MaxY, It.y);
 			bBad |= It.bad;
 		}
-		if (MinX <= MaxX)
+		if (MinX <= MaxX && !bBad && State.bOk)   // a refused place draws no reach (a red frame over the view said nothing)
 		{
 			const int32 Reach = ReachTiles;
 			const double X0 = (MinX - Reach) * 8.0, X1 = (MaxX + Reach + 1) * 8.0, Y0 = (MinY - Reach) * 8.0, Y1 = (MaxY + Reach + 1) * 8.0;
@@ -1695,7 +1699,7 @@ void AWbBuild::BuildGhost()
 					const double Off = 2.0 * S2;
 					const FVector A2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 1.2, Z + 0.05) : FVector(X0 + 1.2, Y0 + 4.0 + Off, Z + 0.05);
 					const FVector B2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 6.8, Z + 0.05) : FVector(X0 + 6.8, Y0 + 4.0 + Off, Z + 0.05);
-					Box(A2, B2, 2.2, 0.06, Faded(Col, 0.35f));
+					Box(A2, B2, 2.2, 0.04, Faded(Col, 0.18f));
 				}
 			}
 			else
@@ -1937,7 +1941,17 @@ void AWbBuild::BuildGhost()
 				if (Laid < 1.0) { Box(FVector(X0 + 0.2, Y0 + 4.0, Z + 0.3), FVector(X0 + 7.8, Y0 + 4.0, Z + 0.3), 7.6, 0.5, Faded(ColHead, 0.8f * float(1.0 - Laid))); }
 				continue;
 			}
-			Box(FVector(X0 + 0.6, Y0 + 4.0, Z + 2.6), FVector(X0 + 7.4, Y0 + 4.0, Z + 2.6), 6.8, 5.2, Item.bad ? Faded(ColBad, 0.45f) : Faded(ColPlatform, 0.40f));
+			// Engine A: as an outline like the rest of the ghost: its footprint on the ground, its eaves, and the ridge.
+			{
+				const FLinearColor Shed = Item.bad ? ColBad : State.bOk ? FLinearColor(0.96f, 0.96f, 0.90f, 0.85f) : ColWarn;
+				const double EWd = FMath::Max(0.09, RailW * 0.8);
+				for (const double Zl : { Z + 0.15, Z + 4.2 })
+				{
+					const FVector2D Q[4] = { FVector2D(X0 + 0.6, Y0 + 1.0), FVector2D(X0 + 7.4, Y0 + 1.0), FVector2D(X0 + 7.4, Y0 + 7.0), FVector2D(X0 + 0.6, Y0 + 7.0) };
+					for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Zl), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Zl), EWd, 0.05, Zl < Z + 1.0 ? Shed : Faded(Shed, 0.5f)); }
+				}
+				Box(FVector(X0 + 0.6, Y0 + 4.0, Z + 5.6), FVector(X0 + 7.4, Y0 + 4.0, Z + 5.6), EWd, 0.05, Faded(Shed, 0.6f));
+			}
 			// Engine A: which way its track leaves: an arrow on the ground out of the door (R turns it).
 			if (State.Tool == EWbBuildTool::Depot && PlannedTo.X != MIN_int32)
 			{

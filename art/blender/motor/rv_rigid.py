@@ -199,7 +199,7 @@ def lorry_1962(vid="lorry_1962_a", era=1962, body="dropside"):
     C.mark_dirt([q for q in o if q.get("part") in ("chassis", "wings", "bumpers")], [(lambda P, N: 0.3 + 0.5 * (1 - story.ss(0.3, 1.4, P[:, 2])), (0.58, 0.52, 0.45))])
     RL.dirt(cb.objs)
     v.objs = o
-    wf = C.wheel("wheel_heavy_1960_a", r, tw, "truck", 0.30)
+    wf = C.wheel("wheel_heavy_1962_a", r, tw, "truck", 0.30)            # its own id: the 1972 tractor's wheel_heavy_1960_a is larger
     wr = C.wheel("wheel_heavy_1960_dual_a", 0.50, 0.24, "truck", 0.30, dual=True)
     v.wheels = {wf.name: wf, wr.name: wr}
     v.entries = R.wheel_entries(wf.name, [(yfa, True)], track_f, r) + R.wheel_entries(wr.name, [(yra, False)], track_r, 0.50)

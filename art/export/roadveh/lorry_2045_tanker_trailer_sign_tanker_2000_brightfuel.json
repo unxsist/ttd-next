@@ -1,0 +1,32 @@
+{
+ "id": "lorry_2045_tanker_trailer_sign_tanker_2000_brightfuel",
+ "category": "roadveh",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -1.252,
+   -0.6321,
+   1.7953
+  ],
+  "max": [
+   1.252,
+   0.6821,
+   2.1047
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 240,
+ "materials": [
+  "m_sign_tanker_2000_brightfuel"
+ ],
+ "vertex_color": false,
+ "textures": 1,
+ "bytes": 200896,
+ "problems": [],
+ "notes": "signwriting of lorry_2045_tanker_trailer (kind livery, group side): same origin as the body",
+ "part_kind": "livery",
+ "part_of": "lorry_2045_tanker_trailer",
+ "group": "side"
+}

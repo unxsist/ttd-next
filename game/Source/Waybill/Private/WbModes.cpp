@@ -723,7 +723,7 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		if (!A.bOnGround)
 		{
 			WantPitch = A.CorePitch;
-			WantBank = A.CoreBank;
+			WantBank = FMath::Clamp(A.CoreBank, -30.0, 30.0);   // an airliner's turn: never steeper than 30 degrees (the demo asked 55)
 			if ((A.Phase == 9 || A.Phase == 10) && A.AboveGround < FlareH)
 			{
 				WantPitch = FMath::Lerp(WantPitch, Flare, double(Smooth01(1.0 - A.AboveGround / FlareH)));

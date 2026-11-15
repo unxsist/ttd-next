@@ -1726,13 +1726,12 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 	const wb::Content& C = *Snap.map->content;
 	// Where each industry's art stands: the map object of its kind inside its footprint (looked for again when the
 	// industries change, or every half minute: an era's new art).
-	uint32 Sig = uint32(Snap.map->industries.size());
+	// (only when the industries change or a new year may bring a new era's art: walking every map object is a hitch on a big map)
+	uint32 Sig = HashCombine(uint32(Snap.map->industries.size()), uint32(Snap.year));
 	for (const wb::IndustryView& I : Snap.map->industries) { Sig = HashCombine(Sig, I.id); }
-	const double Now = FPlatformTime::Seconds();
-	if (Sig != WorksSig || Now - WorksAt > 30.0)
+	if (Sig != WorksSig)
 	{
 		WorksSig = Sig;
-		WorksAt = Now;
 		Works.Reset();
 		TMap<FIntPoint, int32> ByTile;   // every tile of an industry's footprint -> its index
 		for (int32 k = 0; k < int32(Snap.map->industries.size()); ++k)

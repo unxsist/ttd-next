@@ -130,7 +130,8 @@ namespace
 	const FLinearColor ColBridgeLine(0.34f, 0.52f, 0.76f, 0.95f);
 	const FLinearColor ColTunnelLine(0.50f, 0.38f, 0.80f, 0.95f);
 	const FLinearColor ColContour(0.09f, 0.075f, 0.06f, 0.40f);   // dark, like a map's contours (white ones read as stray wires)
-	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);  // the track bed under the ghost's rails: a band, not four hairlines
+	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);
+	const FLinearColor ColRoadFill(0.26f, 0.26f, 0.27f, 0.72f);   // the road to be: asphalt grey, translucent  // the track bed under the ghost's rails: a band, not four hairlines
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -2583,6 +2584,7 @@ void AWbBuild::BuildGhost()
 					A.Z = GroundAt(A.X, A.Y) + 0.2;
 					B.Z = GroundAt(B.X, B.Y) + 0.2;
 					const FVector Side = FVector((B - A).GetSafeNormal2D().Y, -(B - A).GetSafeNormal2D().X, 0.0);
+					Box(A - FVector(0, 0, 0.05), B - FVector(0, 0, 0.05), HalfW * 2.0, 0.12, ColRoadFill);
 					Box(A + Side * HalfW, B + Side * HalfW, EWr, 0.05, Kerb);
 					Box(A - Side * HalfW, B - Side * HalfW, EWr, 0.05, Kerb);
 					if ((i % 3) == 0) { Box(A, FMath::Lerp(A, B, 0.6), EWr * 0.9, 0.05, Faded(Kerb, 0.7f)); }
@@ -2920,7 +2922,7 @@ void AWbBuild::BuildGhost()
 			const uint8 Had = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
 			const uint8 Arms = bKeep ? 0 : uint8(Item.piece & 15);
 			const double HalfW = bDeck ? 2.2 : State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7;
-			const double EW = FMath::Max(0.09, RailW * 0.8);
+			const double EW = FMath::Max(0.12, MetresPerPixel() * 2.2);   // build-lead: kerbs that read from the default camera
 			if (bDeck && !(Laid > 0.0 && !bRemove))
 			{
 				const bool bAlongX = ((Arms | Had) & (2 | 8)) != 0;
@@ -2958,6 +2960,7 @@ void AWbBuild::BuildGhost()
 				for (int32 E = 0; E < 4; ++E) { if (AllArms & (1 << E)) { (E1 < 0 ? E1 : E2) = E; } }
 				const FVector2D P0 = C + Dir4[E1] * 4.0, P1 = C + Dir4[E2] * 4.0;
 				const FVector2D Dd = (P1 - P0).GetSafeNormal(), L(-Dd.Y, Dd.X);
+				Box(FVector(P0.X, P0.Y, GroundAt(P0.X, P0.Y) + 0.15), FVector(P1.X, P1.Y, GroundAt(P1.X, P1.Y) + 0.15), HalfW * 2.0, 0.12, Item.bad ? Faded(ColBad, 0.5f) : ColRoadFill);
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
 					const FVector2D K0 = P0 + L * (HalfW * S2), K1 = P1 + L * (HalfW * S2);
@@ -2982,6 +2985,8 @@ void AWbBuild::BuildGhost()
 				}
 				if (bNew && Laid > 0.0 && bRemove) { if (Laid >= 1.0) { continue; } }
 				const FLinearColor Col = bNew ? (Laid > 0.0 ? Faded(Line, float(1.0 - Laid)) : Line) : Faded(ColKeep, 0.5f);
+				// build-lead: the road to be, solid: an asphalt band under its kerbs (a wireframe vanished at the default camera).
+				if (bNew && !bRemove && Laid <= 0.0) { Box(FVector(P0.X, P0.Y, Z - 0.05), FVector(P1.X, P1.Y, Z - 0.05), HalfW * 2.0, 0.12, Item.bad ? Faded(ColBad, 0.5f) : ColRoadFill); }
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
 					Box(FVector(P0.X + L.X * HalfW * S2, P0.Y + L.Y * HalfW * S2, Z), FVector(P1.X + L.X * HalfW * S2, P1.Y + L.Y * HalfW * S2, Z), EW, 0.05, bNew ? Col : Faded(Col, 0.4f));
@@ -3540,7 +3545,8 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 				const double T = double(h) / NH;
 				const FVector Pt = FMath::Lerp(A, B, T);
 				const double Height = Pt.Z - FMath::Lerp(GA, GB, T);
-				const int32 Sign = FMath::Abs(Height) < 0.5 ? 0 : Height > 0.0 ? 1 : -1;
+				// A refused piece draws its red bed only: its slopes (often of an impossible height) painted red slabs over towns.
+				const int32 Sign = FMath::Abs(Height) < 0.5 || It.bad ? 0 : Height > 0.0 ? 1 : -1;
 				const FVector In = Pt + Side * (Shoulder * Sgn) + Up * 0.2;
 				const FVector OutXY = Pt + Side * ((Shoulder + 1.5 * FMath::Abs(Height)) * Sgn);
 				const FVector Out(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.15);

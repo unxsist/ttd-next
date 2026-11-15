@@ -257,6 +257,46 @@ for _id, _rn in (("industry_sawmill_1890_a", _SAW), ("industry_sawmill_1975_a", 
         ASSETS[_id]["build"] = _cargo_piles(ASSETS[_id]["build"], _rn)
 
 
+# Night 3: the 1905 industries leaner (they were 74k to 92k triangles against the 60k building guideline, and a county
+# holds many): no edge bevels (below a pixel from the game camera) and a third of the merged weed tufts, the big clumps
+# dropped. Their look from the game camera is unchanged.
+def _lean(build):
+    def run():
+        oadd = vg.Geo.add
+
+        def add(self, verts, faces, mat, col=(1, 1, 1), uv=None, bevel=False, *a, **kw):
+            return oadd(self, verts, faces, mat, col, uv, False, *a, **kw)
+        osb = pt.Shell.build
+
+        def sbuild(self, g, mat, *a, **kw):
+            kw["bevel"] = False
+            return osb(self, g, mat, *a, **kw)
+        vg.Geo.add = add
+        pt.Shell.build = sbuild
+        try:
+            b = build()
+        finally:
+            vg.Geo.add = oadd
+            pt.Shell.build = osb
+        P = b.get("plants") or []
+        keep = []
+        for i, p in enumerate(P):
+            if p[0] == "grass_tuft_b":
+                continue
+            if p[0] == "grass_tuft_a" and i % 3:
+                continue
+            keep.append(p)
+        b["plants"] = keep
+        return b
+    return run
+
+
+import vg  # noqa: E402
+import parts as pt  # noqa: E402
+
+for _id in ("industry_colliery", "industry_power_station", "industry_farm", "industry_flour_mill"):
+    ASSETS[_id]["build"] = _lean(ASSETS[_id]["build"])
+
 # Night 3: every industry's struggling and closed overlays (n3_decay.py)
 import n3_decay  # noqa: E402
 

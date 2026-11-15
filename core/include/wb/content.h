@@ -110,6 +110,7 @@ struct IndustryType {
     i32 density = 0;                  // target count per 1,000,000 land tiles (0: placed by the map only)
     // Placement rule (7.6): -1 where it does not apply.
     i32 town_min = -1, town_max = -1, apart = -1, near_water = -1, woods = -1;
+    i32 supply_min = -1, supply_max = -1; // a works: an industry making each of its inputs this far off (tiles)
     bool hills = false;
 };
 // An industry type's era factor (per mille) and look in a year.

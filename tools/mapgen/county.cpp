@@ -2144,10 +2144,30 @@ struct Build {
             if (it.density <= 0 || (it.year_from != 0 && g.year < it.year_from) || (it.year_to != 0 && g.year > it.year_to)) continue;
             const i64 target = std::max<i64>(1, it.density * area / 1000000);
             i64 placed = 0;
+            // A works is looked for round the makers of its first input (the supply rule's band).
+            std::vector<std::pair<int, int>> feeders;
+            if (it.supply_min >= 0 && !it.inputs.empty())
+                for (u32 i = 0; i < g.w.industries.slot_count(); ++i) {
+                    if (!g.w.industries.alive_at(i)) continue;
+                    const Industry& o = g.w.industries.at(i);
+                    const IndustryType& ot = g.content->industries[o.type];
+                    bool makes = false;
+                    for (const CargoAmount& p : ot.produce) makes = makes || p.cargo == it.inputs.front().cargo;
+                    for (const CargoAmount& p : ot.outputs) makes = makes || p.cargo == it.inputs.front().cargo;
+                    if (makes) feeders.push_back({o.x + ot.fp_w / 2, o.y + ot.fp_h / 2});
+                }
+            if (it.supply_min >= 0 && feeders.empty()) continue; // nothing to feed it
             for (u32 k = 0; k < 6000 && placed < target; ++k) {
                 const u32 h = wb::hash3(static_cast<u32>(g.seed), static_cast<u32>(t) * 7919u + 17u, k);
-                const int x = 4 + static_cast<int>(h % static_cast<u32>(N - 8 - it.fp_w));
-                const int y = 4 + static_cast<int>((h >> 16) % static_cast<u32>(N - 8 - it.fp_h));
+                int x = 4 + static_cast<int>(h % static_cast<u32>(N - 8 - it.fp_w));
+                int y = 4 + static_cast<int>((h >> 16) % static_cast<u32>(N - 8 - it.fp_h));
+                if (!feeders.empty()) {
+                    const auto& f = feeders[h % static_cast<u32>(feeders.size())];
+                    const int span = 2 * it.supply_max + 1;
+                    x = f.first - it.supply_max + static_cast<int>((h >> 4) % static_cast<u32>(span)) - it.fp_w / 2;
+                    y = f.second - it.supply_max + static_cast<int>((h >> 18) % static_cast<u32>(span)) - it.fp_h / 2;
+                    if (x < 4 || y < 4 || x > N - 8 - it.fp_w || y > N - 8 - it.fp_h) continue;
+                }
                 bool free = true;
                 for (int yy = y - 1; yy <= y + it.fp_h && free; ++yy)
                     for (int xx = x - 1; xx <= x + it.fp_w && free; ++xx)

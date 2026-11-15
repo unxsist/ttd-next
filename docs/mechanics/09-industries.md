@@ -425,7 +425,8 @@ of 150 ‰, then up to 40 keyed tries for a site that keeps the type's placement
 | `apart <tiles>` | from the nearest industry of the same type |
 | `near_water <tiles>` | river or sea water (`wb::water_class(map, x, y) >= kWaterRiver`, core 4) within this many tiles of the yard (4: a quay there reaches the yard) |
 | `hills` | the site at least 3 m above the lowest land within 16 tiles (iron mine, colliery) |
-| `woods <n>` | at least n tree objects within 6 tiles (forest) |
+| `woods <n>` | at least n tiles of woodland within 6 tiles (forest) |
+| `supply <min> <max>` | a works: for each input, an industry making it this many tiles off (so chains are short enough to pay; none opens without its suppliers) |
 
 The county generator places the starting industries by the same rules (`tools/mapgen/county.cpp`),
 those of types open in the start year.

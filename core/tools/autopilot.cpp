@@ -1840,10 +1840,36 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
             }
             return pr;
         };
+        // The nearest pair of a maker and a works (at least 20 tiles apart: a line worth building).
         const auto both = [&](Kind k, const char* a, const char* b) {
-            const Place pa = industry_place(w, a);
-            const Place pb = industry_place(w, b);
-            if (pa.industry != kNoId && pb.industry != kNoId) p.projects.push_back(Project{k, pa, pb, {}});
+            const int ta = w.content->find_industry(a);
+            const int tb = w.content->find_industry(b);
+            u32 best_a = kNoId, best_b = kNoId;
+            i32 best = 1 << 30;
+            for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+                if (!w.industries.alive_at(i) || w.industries.at(i).type != ta) continue;
+                for (u32 j = 0; j < w.industries.slot_count(); ++j) {
+                    if (!w.industries.alive_at(j) || w.industries.at(j).type != tb) continue;
+                    const i32 d = max_of(abs_of(w.industries.at(i).x - w.industries.at(j).x), abs_of(w.industries.at(i).y - w.industries.at(j).y));
+                    if (d >= 20 && d < best) {
+                        best = d;
+                        best_a = i;
+                        best_b = j;
+                    }
+                }
+            }
+            if (best_a == kNoId) return;
+            const auto place_of = [&](u32 slot) {
+                Place pl;
+                const Industry& ind = w.industries.at(slot);
+                const IndustryType& it = w.content->industries[ind.type];
+                pl.name = ind.name;
+                pl.cx = ind.x + it.fp_w / 2;
+                pl.cy = ind.y + it.fp_h / 2;
+                pl.industry = w.industries.id_at(slot);
+                return pl;
+            };
+            p.projects.push_back(Project{k, place_of(best_a), place_of(best_b), {}});
         };
         both(Kind::Wood, "forest", "sawmill");
         both(Kind::IronOre, "iron_mine", "steel_mill");

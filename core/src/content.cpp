@@ -559,6 +559,11 @@ bool load_industries_text(std::string_view text, Content& content, std::string* 
                 if (!parse_i32(ln[i + 1], a) || a < 0) return text_error(err, ln.line_no, "needs a number");
                 (k == "density" ? t.density : (k == "apart" ? t.apart : (k == "near_water" ? t.near_water : t.woods))) = a;
                 i += 1;
+            } else if (k == "supply") { // supply <min> <max>: a maker of each input this far off
+                if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 0 || b < a) return text_error(err, ln.line_no, "supply needs a least and a most");
+                t.supply_min = a;
+                t.supply_max = b;
+                i += 2;
             } else if (k == "town_dist") {
                 if (!parse_i32(ln[i + 1], a) || !parse_i32(ln[i + 2], b) || a < 0 || b < a) return text_error(err, ln.line_no, "town_dist needs a least and a most");
                 t.town_min = a;
@@ -711,7 +716,7 @@ void finish_content(Content& content) {
             w.put_i32(t.capacity);
             w.put_u32(static_cast<u32>(t.accepts.size()));
             for (const i16 c : t.accepts) w.put_i16(c);
-            for (const i32 f : {static_cast<i32>(t.year_from), static_cast<i32>(t.year_to), t.density, t.town_min, t.town_max, t.apart, t.near_water, t.woods}) w.put_i32(f);
+            for (const i32 f : {static_cast<i32>(t.year_from), static_cast<i32>(t.year_to), t.density, t.town_min, t.town_max, t.apart, t.near_water, t.woods, t.supply_min, t.supply_max}) w.put_i32(f);
             w.put_bool(t.hills);
             w.put_u32(static_cast<u32>(t.era.size()));
             for (const auto& e : t.era) {

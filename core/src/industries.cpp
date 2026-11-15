@@ -6,6 +6,7 @@
 
 #include "wb/balance.h"
 #include "wb/rng.h"
+#include "wb/water.h"
 
 #include <algorithm>
 #include <vector>
@@ -193,11 +194,29 @@ bool site_ok(const World& w, const IndustryType& it, i32 x0, i32 y0) {
             const Industry& o = w.industries.at(i);
             if (&w.content->industries[o.type] == &it && max_of(abs_of(o.x - x0), abs_of(o.y - y0)) < it.apart) return false;
         }
+    if (it.supply_min >= 0) // a works near what feeds it: a maker of its first input this far off, of the others twice as far at most
+        for (std::size_t n = 0; n < it.inputs.size(); ++n) {
+            const CargoAmount& in = it.inputs[n];
+            const i32 lo = n == 0 ? it.supply_min : 0;
+            const i32 hi = n == 0 ? it.supply_max : 2 * it.supply_max;
+            bool fed = false;
+            for (u32 i = 0; i < w.industries.slot_count() && !fed; ++i) {
+                if (!w.industries.alive_at(i)) continue;
+                const Industry& o = w.industries.at(i);
+                const IndustryType& ot = w.content->industries[o.type];
+                bool makes = false;
+                for (const CargoAmount& p : ot.produce) makes = makes || p.cargo == in.cargo;
+                for (const CargoAmount& p : ot.outputs) makes = makes || p.cargo == in.cargo;
+                const i32 d = max_of(abs_of(o.x + ot.fp_w / 2 - cx), abs_of(o.y + ot.fp_h / 2 - cy));
+                fed = makes && d >= lo && d <= hi;
+            }
+            if (!fed) return false;
+        }
     if (it.near_water >= 0) {
         bool wet = false;
         for (i32 y = y0 - it.near_water; y < y0 + it.fp_h + it.near_water && !wet; ++y)
             for (i32 x = x0 - it.near_water; x < x0 + it.fp_w + it.near_water && !wet; ++x)
-                wet = m.has_tile(x, y) && m.tile(x, y).ground == static_cast<u8>(Ground::Water);
+                wet = m.has_tile(x, y) && water_class(m, x, y) >= kWaterRiver; // a river's channel or the sea (core 4), not a pond or canal
         if (!wet) return false;
     }
     if (it.hills) { // above the lowest land within 16 tiles by 3 m or more

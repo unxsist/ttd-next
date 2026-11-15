@@ -1,9 +1,8 @@
-"""Devbox shape checks for the road vehicles (Blender 4.5 on the CPU, no export, no weathering): builds the vehicles of a
+"""Shape checks for the road vehicles on the build PC (GPU through the shared lock; no export, no weathering): builds the vehicles of a
 set, poses the wheels from their entries, tints the paint slots, and renders a few views on a dark asphalt ground in a low
 west-north-west sun. Shapes only: the real reviews are rv_stage on the build PC.
 
-    S=<scratch>; TTD_WEATHER=$S/weather RV_OUT=$S/out blender -b --factory-startup --python art/blender/motor/rv_local.py -- \
-        --set=1995 [--only=car_1995_a] [--views=game,q,side,front,rear] [--samples=10] [--res=900x520]
+    tools/buildpc/bl.sh motor art/blender/motor/rv_local.py -- --set=1995 [--only=car_1995_a] [--views=game,q,side,front,rear] [--samples=10] [--res=900x520]
 """
 import math
 import os
@@ -35,7 +34,8 @@ TINTS = [(0.42, 0.05, 0.04), (0.05, 0.16, 0.34), (0.55, 0.40, 0.08), (0.07, 0.20
 def scene(samples, res):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    from lib import compat
+    compat.setup_hip(sc, True)
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
     sc.render.resolution_x, sc.render.resolution_y = res
@@ -109,7 +109,9 @@ def shoot(sc, cam, vid, objs, views, out):
         cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
         f = os.path.join(out, f"{vid}_{v}.png")
         sc.render.filepath = f
-        bpy.ops.render.render(write_still=True)
+        from lib.gpulock import gpu_lock
+        with gpu_lock():
+            bpy.ops.render.render(write_still=True)
         files.append(f)
         print("RVLOCAL", f)
     return files
@@ -119,7 +121,7 @@ def main():
     a = kit.args()
     import roadveh_cars as C
     sets = getattr(C, "SETS")
-    out = os.environ.get("RV_OUT", "/tmp")
+    out = os.path.join(os.environ.get("TTD_OUT", "/tmp"), "local")
     os.makedirs(out, exist_ok=True)
     views = a.get("views", "game,q,side,front,rear").split(",")
     res = tuple(int(x) for x in a.get("res", "900x520").split("x"))

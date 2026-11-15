@@ -1,0 +1,33 @@
+# Night 3, the new game screen: Marlvale and Sallowwold (the coast), each with its 2 km / 4 km switch, Hollowbrook and
+# a seed's county; Sallowwold 2 km chosen and started in 1905: the coast in the game.
+#   tools/ui/ue_run.sh ng1 tools/ui/ue_scripts/ng1.txt --res 1920x1080 -wbplainstart
+capture off
+mode real
+startscreen on
+wait 120
+xkey N
+wait 90
+expect screen newgame
+waitfor preview
+wait 30
+jshot n00_cards
+xmouse ui:card_sallowwold
+xclick
+wait 20
+jshot n01_sallowwold_2km
+xmouse ui:card_sallowwold_4km
+xclick
+wait 20
+jshot n02_sallowwold_4km
+xmouse ui:card_sallowwold
+xclick
+wait 10
+xkey Enter
+waitfor ingame
+wait 200
+expect startscreen off
+jshot n03_sallowwold_in_game
+xkey I
+wait 20
+jshot n04_water_mode
+quit

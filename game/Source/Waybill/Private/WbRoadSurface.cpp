@@ -16,6 +16,8 @@
 #include "Materials/MaterialInterface.h"
 #include "wb/map.h"
 #include "wb/api.h"   // the map snapshot the chunks are made from
+#include "wb/plan.h"
+#include "wb/track.h"
 #include "WbRailSim.h"   // the core's road geometry, through its module (WB_HAVE_ROAD_GEOM)
 #if __has_include("wb/road.h")
 #include "wb/road.h"   // the motorway's cross-section (constants)
@@ -158,6 +160,74 @@ UMaterialInterface* FWbRoadSurface::KitMaterial(uint8 Cls, uint8 Surface, int32 
 	}
 	Cache.Add(Key, Mat);
 	return Mat;
+}
+
+// ---- The road ghost's line --------------------------------------------------------------------------------------------
+
+bool FWbRoadSurface::PlanCentreLine(const wb::Plan& Plan, TFunctionRef<double(double X, double Y)> GroundAt, TArray<FVector>& Out, double CapM)
+{
+	Out.Reset();
+	// The road tiles in route order (each once), and the decks' levels.
+	TArray<FIntPoint> Tiles;
+	TMap<FIntPoint, double> Deck;
+	for (const wb::PlanItem& It : Plan.items)
+	{
+		if (It.what != wb::PlanWhat::Road) { continue; }
+		const FIntPoint T(It.x, It.y);
+		if (It.layer == wb::kLayerBridge) { Deck.Add(T, double(It.level)); }
+		if (Tiles.Num() == 0 || Tiles.Last() != T) { Tiles.Add(T); }
+	}
+	if (Tiles.Num() < 2) { return false; }
+	const auto Centre = [](const FIntPoint& T) { return FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0); };
+	// The nodes: the first tile's middle, the middle of each edge between two tiles in turn, the last tile's middle.
+	TArray<FVector2D> P;
+	P.Add(Centre(Tiles[0]));
+	for (int32 I = 0; I + 1 < Tiles.Num(); ++I) { P.Add((Centre(Tiles[I]) + Centre(Tiles[I + 1])) * 0.5); }
+	P.Add(Centre(Tiles.Last()));
+	// Straight runs: drop the nodes where the way does not turn.
+	TArray<FVector2D> R;
+	R.Add(P[0]);
+	for (int32 I = 1; I + 1 < P.Num(); ++I)
+	{
+		const FVector2D A = (P[I] - R.Last()).GetSafeNormal(), B = (P[I + 1] - P[I]).GetSafeNormal();
+		if (FVector2D::DotProduct(A, B) < 0.999) { R.Add(P[I]); }
+	}
+	R.Add(P.Last());
+	// The kinks rounded: an arc tangent to both runs, its tangent half the shorter run, at most CapM.
+	TArray<FVector2D> L;
+	L.Add(R[0]);
+	for (int32 I = 1; I + 1 < R.Num(); ++I)
+	{
+		const FVector2D In = R[I] - R[I - 1], OutV = R[I + 1] - R[I];
+		const double LIn = In.Size(), LOut = OutV.Size();
+		const FVector2D A = In / FMath::Max(LIn, 1e-6), B = OutV / FMath::Max(LOut, 1e-6);
+		const double Theta = FMath::Acos(FMath::Clamp(FVector2D::DotProduct(A, B), -1.0, 1.0));
+		const double T = FMath::Min(CapM, 0.5 * FMath::Min(LIn, LOut));
+		if (Theta < 0.01 || T < 0.2) { L.Add(R[I]); continue; }
+		const double Rad = T / FMath::Tan(Theta * 0.5);
+		const FVector2D T0 = R[I] - A * T, T1 = R[I] + B * T;
+		const double Turn = (A.X * B.Y - A.Y * B.X) >= 0.0 ? 1.0 : -1.0;
+		const FVector2D C = T0 + FVector2D(-A.Y, A.X) * (Rad * Turn);
+		const FVector2D V0 = T0 - C;
+		const int32 N = FMath::Clamp(FMath::CeilToInt32(Theta * Rad / 0.5), 2, 64);
+		for (int32 K = 0; K <= N; ++K) { L.Add(C + V0.GetRotated(FMath::RadiansToDegrees(Turn * Theta * double(K) / N))); }
+		(void)T1;
+	}
+	L.Add(R.Last());
+	// Every metre or so, on the land (or the deck).
+	for (int32 I = 0; I < L.Num(); ++I)
+	{
+		const FVector2D From = L[I];
+		const FVector2D To = I + 1 < L.Num() ? L[I + 1] : L[I];
+		const int32 N = FMath::Max(1, FMath::CeilToInt32(FVector2D::Distance(From, To) / 1.0));
+		for (int32 K = 0; K < (I + 1 < L.Num() ? N : 1); ++K)
+		{
+			const FVector2D Q = FMath::Lerp(From, To, double(K) / N);
+			const double* Dz = Deck.Find(FIntPoint(FMath::FloorToInt32(Q.X / 8.0), FMath::FloorToInt32(Q.Y / 8.0)));
+			Out.Add(FVector(Q.X, Q.Y, Dz ? *Dz : GroundAt(Q.X, Q.Y)));
+		}
+	}
+	return Out.Num() >= 2;
 }
 
 // ---- Input from the simulation's road geometry --------------------------------------------------------------------

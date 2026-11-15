@@ -22,7 +22,7 @@ class UPrimitiveComponent;
 class UMaterialInterface;
 class UStaticMesh;
 struct FWbRoadTile;
-namespace wb { class Map; struct MapSnapshot; }
+namespace wb { class Map; struct MapSnapshot; struct Plan; }
 
 class WAYBILL_API FWbRoadSurface
 {
@@ -43,6 +43,13 @@ public:
 	 * directions their roads come in at (a chord meets an edge at 45 degrees), dead ends. False when the core has none.
 	 */
 	static bool FromCore(const wb::Map& Map, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
+	/**
+	 * For the road ghost (build-lead): a drag's planned road (its PlanWhat::Road items in route order) as the surface will
+	 * draw it: through the middles of the edges between its tiles (straights, and 45-degree chords for a diagonal), the kinks
+	 * rounded as the core rounds them (the fillet's tangent half the shorter run, at most CapM). Map metres; Z on the land,
+	 * or the deck's level on bridge items. False when the plan has fewer than two road tiles.
+	 */
+	static bool PlanCentreLine(const wb::Plan& Plan, TFunctionRef<double(double X, double Y)> GroundAt, TArray<FVector>& OutMapMetres, double CapM = 12.4);
 	/** The road net of four headings as input, for the tiles in [X0, X1) x [Y0, Y1). */
 	static void FromNet(const FWbRoadNet& Net, int32 X0, int32 Y0, int32 X1, int32 Y1, TFunctionRef<bool(int32 X, int32 Y)> InTown, FInput& Out);
 

@@ -572,9 +572,12 @@ void Gen::plan_motorways() {
             cost[cid(i, j)] = sea ? -1 : c;
             hgt[cid(i, j)] = h / 16;
         }
+    const Map& lm = w->map;
     for (i32 y = 0; y < N; ++y)
-        for (i32 x = 0; x < N; ++x)
+        for (i32 x = 0; x < N; ++x) {
             if ((mark[ti(x, y)] & kMarkWater) != 0) wet[cid(x / C, y / C)] = 1;
+            else if (lm.tile_high(x, y) - lm.tile_low(x, y) > road_balance::kMaxClimbM) cost[cid(x / C, y / C)] = -1; // too steep for a road anywhere in it
+        }
     for (i32 j = 0; j < G; ++j)
         for (i32 i = 0; i < G; ++i)
             for (i32 oj = -2; oj <= 2; ++oj)
@@ -683,12 +686,12 @@ void Gen::plan_motorways() {
             }
         }
         if (goal < 0) continue;
-        // A motorway that has to wander (half as long again as the way, or crossing itself) is not built.
+        // A motorway that has to wander (nearly twice as long as the way, or crossing itself) is not built.
         {
             i32 n = 0;
             for (i64 st = goal; st >= 0; st = from[static_cast<std::size_t>(st)]) ++n;
             const i32 dx = abs_of(ei - si), dy = abs_of(ej - sj);
-            if (n > (max_of(dx, dy) * 3) / 2 + 4) continue;
+            if (n > (max_of(dx, dy) * 9) / 5 + 4) continue;
         }
         // The cells, and the corners: where the heading changes.
         std::vector<std::pair<i32, i32>> cells, corners;

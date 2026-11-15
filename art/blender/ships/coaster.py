@@ -163,7 +163,7 @@ def structures(H):
     o += sk.funnel(0.0, fy, zp + 0.1, zp + 6.0, 1.05, 1.5, rake=9.0, slot=P1, top_slot=BLK, band=0.7, name="funnel")
     tr = math.tan(math.radians(9.0))
     band = []
-    for zz0, zz1, sl in ((zp + 3.5, zp + 4.3, P2),):
+    for zz0, zz1, sl in ((zp + 3.2, zp + 4.7, P2),):
         n = 28
         V, F = [], []
         for zz in (zz0, zz1):
@@ -196,6 +196,11 @@ def structures(H):
     o.append(sk.coil(2.0, 26.0, float(H.sheer(26.0)), r=0.35, turns=4, rr=0.025, slot="m_rope"))
     o.append(sk.coil(-1.8, -24.0, float(H.sheer(-24.0)), r=0.35, turns=4, rr=0.025, slot="m_rope"))
     o += H.strake_bar(-26.0, 27.5, WELL_Z - 0.35, r=0.07, slot=P2, name="rubbing")
+    # the house mark on the band (2d's funnel_1935, item 1), the name at the bow, name and port at the stern
+    o += sk.funnel_mark("funnel_1935", (0.0, 0.0, 0.5, 0.5), 0.0, fy, zp + 3.95, 1.075, 1.525, 9.0, 1.25, z0=zp + 0.1)
+    nm = NAMES[VID]
+    o += sk.hull_name(H, "names_coaster1935", nm[0], -25.2, WELL_Z + STEP - 0.55, 2.8, 0.45)
+    o += sk.hull_name(H, "names_coaster1935", nm[1], 25.6, WELL_Z + STEP - 0.6, 2.2, 0.7)
     return o
 
 
@@ -260,6 +265,7 @@ def deck_timber(H, seed=4):
     return o
 
 
+NAMES = {"ship_coaster_1935_a": ((0.0, 0.1, 0.55, 0.38), (0.55, 0.1, 1.0, 0.38)), "ship_coaster_1935_tank_a": ((0.0, 0.38, 0.55, 0.62), (0.55, 0.38, 1.0, 0.62))}
 VARIANTS = {
     "ship_coaster_1935_a": dict(tank=False, paint="#1c1d1f", notes="Riveted motor coaster of about 1937. Diesel smoke from funnel_main (grey, thin; black when starting)."),
     "ship_coaster_1935_tank_a": dict(tank=True, paint="#1c1d1f",

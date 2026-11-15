@@ -1396,6 +1396,12 @@ void AWbTerrain::Tick(float DeltaTime)
 		LastEyeHeight = Height;
 		ZoomRate = FMath::Lerp(ZoomRate, Rate, 0.3);
 		if (FirstViewClock >= 8.0 && ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_zooming"), 1.5f))); }
+		// perf-cpu: and while it pans fast (over its own height of ground every 1.25 s or faster: 5.8 ms a frame of chunks
+		// at 1.2 km/s): the land it crosses is drawn coarse until the pan slows (the coarse chunks stay till the fine ones exist)
+		const double Pan = DeltaTime > 0.0 ? FVector2D::Distance(FVector2D(Eye.X, Eye.Y), FVector2D(LastPanEye.X, LastPanEye.Y)) / (Height * DeltaTime) : 0.0;
+		LastPanEye = Eye;
+		PanRate = FMath::Lerp(PanRate, FMath::Min(Pan, 20.0), 0.3);
+		if (FirstViewClock >= 8.0 && PanRate > T.F(TEXT("terrain.panning_rate"), 0.8f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_panning"), 2.0f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }

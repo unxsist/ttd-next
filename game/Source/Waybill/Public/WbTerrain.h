@@ -161,6 +161,8 @@ private:
 	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
 	double FinishMsAvg = 4.0;
 	double LastEyeHeight = 0.0, ZoomRate = 0.0;
+	FVector LastPanEye = FVector::ZeroVector;   // perf-cpu: panning fast (heights of ground crossed a second): the same smaller budget
+	double PanRate = 0.0;
 	TArray<struct FWbTrackLine> PlacesLines;   // perf-cpu: the track's lines for redoing places, of revision PlacesTrackRev
 	uint32 PlacesTrackRev = 0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */

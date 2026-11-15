@@ -25,7 +25,8 @@ extern bool GWbUiMenuFellBack;
 /** A county being made and drawn for the new game screen, on a thread of its own. */
 struct FWbUiPreviewJob
 {
-	int32 Slot = 0, Seed = 0, UsedSeed = 0;    // slot 0 Marlvale, 1 the county of a seed
+	int32 Slot = 0, Seed = 0, UsedSeed = 0;
+	bool bCoast = false;          // night 3: a coastal county (Sallowwold)    // slot 0 Marlvale, 1 the county of a seed
 	std::atomic<bool> bDone{ false };
 	bool bOk = false;
 	FString Name, Note, Error, MapFile;
@@ -178,7 +179,7 @@ struct FWbUiWorldState
 
 	// ---- the menus ----
 	TMap<FString, TStrongObjectPtr<UTexture2D>> Thumbs;            // saved games' pictures, by file
-	TStrongObjectPtr<UTexture2D> Preview[4];                       // the new game screen's maps: Marlvale, a county from a seed, the 4 km Marlvale, Hollowbrook
-	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[4];
+	TStrongObjectPtr<UTexture2D> Preview[6];                       // the new game screen's maps: Marlvale, a county from a seed, the 4 km Marlvale, Hollowbrook
+	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> Job[6];
 	TSharedPtr<FWbUiPreviewJob, ESPMode::ThreadSafe> MakeJob;     // the county of a new game, made as it stands in its starting year
 };

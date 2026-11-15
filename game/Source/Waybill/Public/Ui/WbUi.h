@@ -635,13 +635,14 @@ public:
 double SavedAt = -1.0;              // when the game was last saved (Now), -1: not in this sitting
 	FString Version = TEXT("Version 0.3 \u00B7 The Decades");
 	struct FNgTown { FString Name; FVector2f At = FVector2f::ZeroVector; };   // a town on a preview: where it is, 0..1 from the north-west corner
-	TArray<FNgTown> NgTowns[4];
-	FString NgNote[4];
+	TArray<FNgTown> NgTowns[6];
+	FString NgNote[6];
 	void SettingsChanged(int32 Tab) { Set.Chosen |= 1 << Tab; if (Tab == 2) { ApplyInterfaceSettings(); } if (OnSettings) { OnSettings(Tab); } }
 	bool KeyIs(const FKey& Key, const TCHAR* Action) const { return Key.IsValid() && Key == KeyOf(FName(Action)); }
 	FString KeyText(const TCHAR* Action) const { return WbKeyLabel(KeyOf(FName(Action))); }
 	// the new game form
 	FString NgCompany = TEXT("Marlvale Railway");
+	int32 NgCardSlot[2] = { 2, 4 };   // night 3: the size last chosen on the Marlvale and Sallowwold cards (their NgMap slots)
 	int32 NgMap = 2, NgSeed = 7, NgMode = 0;   // NgMap: 0 Marlvale (2 km), 1 a county from a seed, 2 Marlvale (4 km, the decades county); NgMode: the tier, an index into Tiers
 	// The decades: when a game begins, and how fast its years go (content/eras.wbdata).
 	struct FNgEra { FString Id, Name; int32 From = 1850; };
@@ -653,7 +654,7 @@ double SavedAt = -1.0;              // when the game was last saved (Now), -1: n
 	FString LoadingCaption;             // the curtain's small line ("Loading", "Making the county")
 	TArray<FWbVmTier> Tiers;
 	FString NgSeedText = TEXT("7"), NgCountyName, NgCountyNote, NgCompanyAuto = TEXT("Marlvale Railway");
-	TWeakObjectPtr<UTexture> NgPreview[4];
+	TWeakObjectPtr<UTexture> NgPreview[6];
 	bool bNgBusy = false;               // a county is being made
 	double MainAt = -100.0, ScreenAt = -100.0;
 	bool bStartScreen = false;

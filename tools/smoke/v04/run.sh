@@ -46,10 +46,11 @@ if [[ "$what" == saves || "$what" == all ]]; then
       [[ -z "$follow" ]] && { echo "cam set $x $y 30 42 $d"; echo "wait 300"; }
       echo "jshot ${name}_a"
       echo "perf ${name} 12"
+      # the take from the first camera (on the stop or bay), long enough for vehicles to come and go
+      if [[ "$name" == *airport* ]]; then echo "film ${name}_take 48 30"; echo "wait 1500"     # a landing comes seldom: ~24 s
+      else echo "film ${name}_take 32 25"; echo "wait 850"; fi
       [[ -z "$follow" ]] && { echo "cam set $x $y 120 34 $(( d * 6 / 10 ))"; echo "wait 300"; }
       echo "jshot ${name}_b"
-      if [[ "$name" == *airport* ]]; then echo "film ${name}_take 48 30"; echo "wait 1500"     # a landing comes seldom: ~24 s
-      else echo "film ${name}_take 16 20"; echo "wait 400"; fi
       echo "wait 300"
       proof=$(grep -o '`[^`]*`' <<< "$proof" | tr -d '`' | tr '\n' ';')     # only the checks in backticks
       IFS=';' read -ra checks <<< "$proof"

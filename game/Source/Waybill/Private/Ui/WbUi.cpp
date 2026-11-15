@@ -394,7 +394,7 @@ void FWbUi::Pane(const FWbRect& R, bool bOver, float Radius, bool bDeepShadow)
 
 float FWbUi::KeyChipWidth(const FString& Key) const
 {
-	return FMath::Max(15.0f, D.TextW(Key, FWbFont::Tight(10.0f, 0.02f)) + 10.0f);
+	return FMath::Max(16.0f, D.TextW(Key, Key.Len() == 1 ? FWbFont::W(700, 11.0f) : FWbFont::Tight(10.0f, 0.02f)) + 10.0f);
 }
 
 void FWbUi::KeyChip(float X, float Y, const FString& Key, bool bOnAccent)
@@ -404,7 +404,7 @@ void FWbUi::KeyChip(float X, float Y, const FString& Key, bool bOnAccent)
 	D.Fill(R, bOnAccent ? FWbCol(0.0f, 0.0f, 0.0f, 0.16f) : P->Well, 2.0f);
 	if (!bOnAccent) { D.Stroke(R, P->Line, 2.0f); }
 	// Barlow, not the condensed face: at 10 px the condensed Q loses its tail and reads as a nought.
-	const FWbFont F = Key.Len() == 1 ? FWbFont::W(600, 10.0f) : FWbFont::Tight(10.0f, 0.02f);
+	const FWbFont F = Key.Len() == 1 ? FWbFont::W(700, 11.0f) : FWbFont::Tight(10.0f, 0.02f);
 	D.Text(X + Wd * 0.5f, Y + 11.5f, Key, F, bOnAccent ? P->TextOnAccent.MulA(0.8f) : P->Text2, 0.5f);
 }
 

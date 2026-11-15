@@ -705,7 +705,7 @@ void UWbUiSubsystem::Tick(float DeltaTime)
 	Ui->ToolProblems.Reset();
 	Ui->ToolHint.Reset();
 	Ui->ToolNote.Reset();
-	Ui->ToolLine.bOn = false;
+	if (!bToolLineSample) { Ui->ToolLine.bOn = false; }
 	if (!Ui->Tool.IsEmpty())
 	{
 		const AWbBuild* Build = AWbBuild::Get(this);

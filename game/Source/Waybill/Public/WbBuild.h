@@ -214,7 +214,7 @@ public:
 	void SetSignalBoth(bool bBoth) { State.bSignalBoth = bBoth; bDirty = true; }
 	/** build-lead: follow the land, keep level (bridges and tunnels hold the start's height), or no bridges or tunnels (E cycles). */
 	void SetHeightMode(EWbHeightMode Mode) { if (State.HeightMode != Mode) { State.HeightMode = Mode; State.bStayLevel = Mode == EWbHeightMode::Level; bDirty = true; } }
-	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 2)); }   // (NoStructures joins with build-core's force)
+	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 3)); }
 	/** build-lead: raise (+1) or lower (-1) the end of the drag in hand by a metre (PgUp, PgDn); reset when a new drag starts. */
 	void NudgeEndLevel(int32 Metres) { if (State.bDragging) { State.EndNudge = FMath::Clamp(State.EndNudge + Metres, -40, 40); bDirty = true; } }
 	/** build-lead: the steepest gradient: 1 (1 in 8), 2 (1 in 16), 4 (1 in 32). G cycles. */
@@ -225,7 +225,7 @@ public:
 #define WB_BUILD_APPLYFIX 1
 	/** build-lead: the road drag's shape: the way round obstacles (false, the default) or one corner (true). W toggles. */
 	void SetRoadDirect(bool bDirect) { if (State.bRoadDirect != bDirect) { State.bRoadDirect = bDirect; bDirty = true; } }
-	void ToggleRoadShape() { SetRoadDirect(!State.bRoadDirect); }
+	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }   // the road's shape is the track's: straight first or slant first (W)
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */

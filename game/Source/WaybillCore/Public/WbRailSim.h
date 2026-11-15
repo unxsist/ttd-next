@@ -124,6 +124,8 @@ public:
 	wb::Command RoadDepot(const wb::Map& Map, int X, int Y, int XMm, int YMm) const;
 	/** Engine A (night 3): the same route taken up (the company's own arms; wb::tool::drag_road_remove). */
 	wb::Command DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const;
+	/** build-lead: the road drag node to node in eight headings with curves (roads-core, docs/core/api.md 24.4). */
+	wb::Command DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached = nullptr) const;
 	/** Engine A (night 3): the core's waterway drag, a straight run or an L that climbs through its own locks (wb::tool::drag_waterway, docs/core/api.md 22.2). */
 	wb::Command DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const;
 	/** Engine A (night 3): the best lock through or next to a tile, or an empty command (wb::tool::suggest_lock, 22.3). */

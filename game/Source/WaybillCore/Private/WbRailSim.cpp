@@ -460,6 +460,15 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
 }
 
+wb::Command FWbRailSim::DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached) const
+{
+	wb::tool::RoadDragOptions O;
+	O.bend_late = bBendLate;
+	O.cls = Cls;
+	O.curve_radius_m = 0;   // the widest curve that fits the bend
+	return wb::tool::drag_road(Map, From, To, O, Reached);
+}
+
 wb::Command FWbRailSim::RoadStop(const wb::Map& Map, int X, int Y, bool bLorry, int XMm, int YMm) const
 {
 	return wb::tool::road_stop(Map, X, Y, bLorry, XMm, YMm, -1);

@@ -130,20 +130,20 @@ jshot s06_town_3_drag
 xrelease
 wait 150
 jshot s06_town_4_built
-cam set 1124 744 90 50 1100
+cam set 1444 660 90 50 1500
 wait 90
-xmouse map:1124,364
+xmouse map:1444,196
 wait 20
 jshot s07_hill_river_0_point
 xpress
 wait 6
-xmouse map:1124,630
+xmouse map:1444,520
 wait 30
 jshot s07_hill_river_1_drag
-xmouse map:1124,896
+xmouse map:1444,845
 wait 30
 jshot s07_hill_river_2_drag
-xmouse map:1124,1124
+xmouse map:1444,1124
 wait 30
 jshot s07_hill_river_3_drag
 xrelease

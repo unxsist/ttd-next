@@ -2550,7 +2550,10 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 ### 22.10 Not there yet
 
 - No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
-  houses; passengers by sea or by the river launch need buses feeding them at shared stations.
+  houses; passengers by sea or by the river launch come by bus: a bus stop on the port's lane joined
+  to the quay's station, a bus line from the village. Tested: on Sallowwold two bus lines and a paddle
+  packet between the ports move over 100 changing passengers in two years
+  (`water_buses_feed_a_packet_between_sallowwolds_ports`).
 - Ships age (running cost) but do not break down.
 - `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.

@@ -1300,6 +1300,10 @@ bool town_step(World& w, u32 slot, Step step) {
                     const int off = static_cast<int>((tk / 7 + static_cast<u32>(o / (may_turn ? 2 : 1))) % static_cast<u32>(width));
                     Fit f;
                     if (!try_fit(w, l, ot, a.x, a.y, a.e, off, step != Step::Grow, f, turned)) continue;
+                    if (cls >= 4) { // measured from where it would stand, not only from the plot's road edge
+                        const Anchor mid{0, (f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2, a.e};
+                        if (near_same(ti, mid, apart == 0 ? kTallApartTiles : kTallNearTiles)) continue;
+                    }
                     if (ot.height_class >= 3 && !varied(ot, ti, f, a)) continue;
                     const i32 people = ot.population;
                     if (step == Step::Densify && people < f.old_people + max_of(4, f.old_people / 4) && ot.per_people == 0) continue; // (an amenity: its limit decides)

@@ -343,7 +343,7 @@ inflation (spec 12).
 | Name | Start value | Reasoning |
 |---|---|---|
 | `SLOPE_MAX` | 4 levels per edge | 1 in 2, the steepest hillside OpenTTD can show, so hills can be as dramatic. |
-| `FILL_MAX` | 3 | A 3 m wall or bank still reads as earthworks at model scale. |
+| `FILL_MAX` | 6 (3 until 2026-11-15) | Raised by spec 19: real lines cross floodplains on 5 to 8 m banks, and a 3 m limit put viaducts over fields. The first 0.5 m at a corner is not charged (topsoil and ballast). |
 | `CUT_MAX` | 6 | One less than the 7 m a tunnel needs, so there is never a gap. |
 | `BORE_COVER_MIN` | 3 | Lets a portal start in a hillside without a deep approach cutting. |
 | `UNDER_RAIL`, `UNDER_ROAD`, `UNDER_WATER` | 7, 6, 2 | 6 m and 5 m of vehicle clearance plus 1 m of bridge structure. |

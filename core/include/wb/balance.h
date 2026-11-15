@@ -72,11 +72,12 @@ constexpr u32 kMonthTicks = 3000;  // an economy month: 100 s
 constexpr u32 kYearTicks = 36000;  // twelve of them
 
 // ---- Earthworks, bridges, tunnels (spec 01) -----------------------------------
-constexpr i32 kFillMax = 3;        // a formation may stand this far above the ground at a corner
+constexpr i32 kFillMax = 6;        // a formation may stand this far above the ground at a corner
 constexpr i32 kCutMax = 6;         // ... or this far below it
 constexpr i32 kBoreCoverMin = 3;   // ground over a tunnel floor, at every corner
 constexpr i32 kDeckHeightMax = 40;
 constexpr i32 kUnderRail = 7;      // a deck over track on the ground
+constexpr i32 kUnderRoad = 6;      // a deck over a road (docs/mechanics/19 4.1)
 constexpr i32 kUnderWater = 2;     // a deck over water
 constexpr i32 kBoreHeadroom = 7;   // a bore under anything built on the ground
 

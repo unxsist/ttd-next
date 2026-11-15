@@ -57,8 +57,23 @@ ao = bake.vertex_ao(cube, samples=16)
 print(f"TEST vertex bake: {len(ao)} vertices, mean {ao.mean():.3f}, min {ao.min():.3f}  {time.time() - t:.1f} s")
 v3 = vram("after child vertex bake")
 
+# three bakes as separate children, then three in one turn (one child for all)
+t = time.time()
+for _ in range(3):
+    bake.bake_one(cube, [], "AO", 128, 16, 0.0, 0.0)
+t_sep = time.time() - t
+t = time.time()
+with gpulock.turn(label="(test turn)"):
+    outs = [bake.bake_one(cube, [], "AO", 128, 16, 0.0, 0.0) for _ in range(3)]
+    gpulock.render(label="(test turn still)")
+t_turn = time.time() - t
+same = all(np.allclose(o, a, atol=0.02) for o in outs)
+print(f"TEST turn: 3 bakes separately {t_sep:.1f} s, 3 bakes + a still in one turn {t_turn:.1f} s, same result {same}")
+v5 = vram("after a turn")
+ok_turn = same and v5 < 100
+
 # the old way, for comparison
 os.environ["TTD_GPU_CHILD"] = "0"
 gpulock.render(label="(test in-process)")
 v4 = vram("after an in-process render (the old way)")
-print("TEST RESULT", "PASS" if ok_still and max(v1, v2, v3) < 100 and 0.05 < a[..., 0].mean() < 1.0 else "FAIL")
+print("TEST RESULT", "PASS" if ok_still and ok_turn and max(v1, v2, v3) < 100 and 0.05 < a[..., 0].mean() < 1.0 else "FAIL")

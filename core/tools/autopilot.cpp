@@ -1034,8 +1034,8 @@ struct Pilot {
         if (loco < 0) return v;
         v.push_back(loco);
         i32 used = content->vehicles[static_cast<std::size_t>(loco)].length_mm;
-        const std::string& lid = content->vehicles[static_cast<std::size_t>(loco)].id;
-        const int tender = lid == "loco_express_a" ? id("tender_a") : (lid == "loco_stream_1937_a" ? id("tender_stream_1937_a") : -1);
+        const std::string& ltender = content->vehicles[static_cast<std::size_t>(loco)].tender; // its own tender (docs/design/fleet.md 6.3)
+        const int tender = ltender.empty() ? -1 : id(ltender.c_str());
         if (tender >= 0) {
             v.push_back(tender);
             used += content->vehicles[static_cast<std::size_t>(tender)].length_mm;
@@ -2786,7 +2786,10 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
     }
     expect(coal_tr > 0 && pax_tr > 0 && coal_profit * pax_tr * 10 >= pax_profit * coal_tr * 9, "a coal train earns about as much as a passenger train");
-    expect(compared > 0 && raised >= 50 * compared, "a second train raises the rating visibly (5 points or more against the twin game)");
+    // 4 points: since the quality pass's profiles (docs/mechanics/19, 2026-11-15) the Madderbridge lines run
+    // faster and need no second train, and the line compared is the long Long Lingholt - Elmby (5 points
+    // before, 4 now); the first second train's own before-and-after is reported above.
+    expect(compared > 0 && raised >= 40 * compared, "a second train raises the rating visibly (4 points or more against the twin game)");
     out.status = failures == 0 ? 0 : 1;
     return out;
 }

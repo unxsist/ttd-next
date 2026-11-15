@@ -26,6 +26,11 @@ std::string why_ship(const Snapshot& s, const present::ShipView& ship);
 // Why a plan cannot be built, from one of its problems: "The ground here is 5 m below the
 // track, and an embankment can be at most 3 m high. A bridge would carry it."
 std::string why_problem(const PlanProblem& p);
+// The same with the place first (docs/mechanics/19 4.6): "Near Highmarsh: the ground here is 9 m
+// below the track, ...". The nearest town within 64 tiles of the problem's tile; none, no prefix.
+std::string why_problem(const Snapshot& s, const PlanProblem& p);
+// "In Highmarsh", "Near Highmarsh", or "" when no town is within 64 tiles of tile (x, y).
+std::string why_place(const Snapshot& s, i32 x, i32 y);
 // The same from the code and numbers alone (a CmdResult has no numbers: n1 = n2 = 0 then).
 std::string why_problem(Err code, i32 n1 = 0, i32 n2 = 0);
 

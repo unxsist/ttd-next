@@ -56,6 +56,7 @@ struct FWbLifeKind
 	int32 Floats = 0;
 	int32 Count = 0;
 	int32 Built = 0;                         // instances the component has
+	TArray<int32> Free;                      // slots given back (Release), handed out again by Add
 	bool bFresh = true;                      // nothing has a previous place yet
 };
 
@@ -97,6 +98,8 @@ public:
 	void SetTransform(int32 KindIndex, int32 Slot, const FTransform& Transform);
 	/** Out of sight (indoors, aboard): drawn nowhere. */
 	void Hide(int32 KindIndex, int32 Slot);
+	/** Hidden for good and its slot given back, so a person who changes figure (a recast, the clothes of a new era) leaves nothing behind. */
+	void Release(int32 KindIndex, int32 Slot);
 
 	/** Once a frame, after every Set: hands the frame to the renderer. bCut: nothing keeps its previous place. */
 	void Push(bool bCut);

@@ -11,6 +11,8 @@ they queue instead. Held only for the render or bake itself, never for a whole s
     gpulock.render(animation=True)                        # frames to scene.render.filepath
     a = gpulock.bake(kw, image="_bake_ao_1024")           # bpy.ops.object.bake(**kw) into an image: its pixels
     v = gpulock.bake(kw, vertex=(obj, "_ao"))              # ... into a colour attribute: its values per element
+    with gpulock.turn(label="(nine bakes)"):              # several in a row: the lock once, ONE child for all of them
+        ...                                                # (any render(), bake(), lib.bake call inside)
 
 A Blender process that has rendered on the GPU once keeps about 2.5 GB of video memory until it exits (the HIP
 context; measured 15 November: 2,464 MB after one 320 x 180 Cycles render, 2,781 MB after Eevee as well, and nothing
@@ -49,6 +51,9 @@ CHILD_DIR = os.environ.get("TTD_GPU_CHILD_DIR", r"C:\ttd\tmp\gpuchild")
 
 _last_release = 0.0
 _child_count = 0
+_held = False        # this process holds the lock (gpu_lock is re-entrant: an inner one is a no-op)
+_session = None      # the child Blender of an open turn()
+_in_turn = False     # a turn() is open in this process
 PLAYER_FLAG = os.path.join(os.path.dirname(LOCK_PATH), "player.lock")
 PLAYER_POLL = 20.0   # seconds between checks while the player plays
 
@@ -102,9 +107,12 @@ def gpu_lock(timeout=1200.0, poll=0.2, label=""):
     """Blocks until this process holds the GPU, for at most `timeout` seconds of waiting on other jobs (then goes ahead
     anyway; time spent waiting for the game does not count). Yields True if the lock was taken. Released on exit, and by
     Windows if the process dies."""
-    global _last_release
+    global _last_release, _held
     if os.name != "nt":
         yield False
+        return
+    if _held:            # already ours (a turn, or an outer lock): nothing to take
+        yield True
         return
     try:
         import msvcrt
@@ -145,8 +153,10 @@ def gpu_lock(timeout=1200.0, poll=0.2, label=""):
         waited = time.time() - t0
         if waited > 2.0:
             print(f"gpu_lock: waited {waited:.1f} s for the GPU {label}", flush=True)
+        _held = got
         yield got
     finally:
+        _held = False
         if got:
             try:
                 f.seek(0)
@@ -176,6 +186,57 @@ def _pack_memory_images(bpy, skip=()):
                 print(f"gpulock: could not pack image {im.name} for the child ({e})")
 
 
+@contextlib.contextmanager
+def turn(label=""):
+    """One turn at the GPU for several renders and bakes: the lock is taken once, and on the build PC one child Blender does
+    every render() and bake() inside (it opens each scene copy in turn and exits when the turn ends: its video memory
+    is held only during the turn). Re-entrant: a turn or gpu_lock inside a turn is a no-op."""
+    global _in_turn
+    if _held:
+        yield
+        return
+    with gpu_lock(label=label):
+        _in_turn = _use_child()
+        try:
+            yield
+        finally:
+            _in_turn = False
+            _stop_session()
+
+
+def _stop_session():
+    global _session
+    if _session is None:
+        return
+    p, _session = _session, None
+    try:
+        p.stdin.close()
+        p.wait(timeout=60)
+    except Exception:  # noqa: BLE001
+        p.kill()
+
+
+def _session_job(job_path, label):
+    """Runs one job in the turn's child (started on first use). Returns (ok, output lines)."""
+    import bpy
+    global _session
+    if _session is None or _session.poll() is not None:
+        cmd = [bpy.app.binary_path, "-b", "--factory-startup", "--python", os.path.abspath(__file__), "--", "--serve"]
+        _session = subprocess.Popen(cmd, cwd=os.getcwd(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1)
+    p = _session
+    p.stdin.write(job_path + "\n")
+    p.stdin.flush()
+    lines = []
+    for line in p.stdout:
+        line = line.rstrip("\n")
+        if line.startswith("gpuchild-done "):
+            return line.endswith(" ok"), lines
+        lines.append(line)
+    _session = None
+    return False, lines + ["(the turn's child Blender ended)"]
+
+
 def _run_child(job, label=""):
     """Saves a copy of the open file, runs this module in a child Blender on it with `job`, and returns the job's
     result (dict). Raises RuntimeError when the child fails."""
@@ -185,7 +246,7 @@ def _run_child(job, label=""):
     os.makedirs(CHILD_DIR, exist_ok=True)
     stem = os.path.join(CHILD_DIR, f"{os.getpid()}_{_child_count}")
     blend, job_path, result_path = stem + ".blend", stem + ".json", stem + ".result.json"
-    job = dict(job, result=result_path, scene=job.get("scene") or bpy.context.scene.name)
+    job = dict(job, result=result_path, blend=blend, scene=job.get("scene") or bpy.context.scene.name)
     if job["kind"] == "bake":
         job["npy"] = stem + ".npy"
     sc = bpy.data.scenes[job["scene"]]
@@ -196,20 +257,26 @@ def _run_child(job, label=""):
     with open(job_path, "w", encoding="utf-8") as f:
         json.dump(job, f)
     t_save = time.time() - t0
-    cmd = [bpy.app.binary_path, "-b", blend, "--factory-startup", "--python-exit-code", "1",
-           "--python", os.path.abspath(__file__), "--", job_path]
     try:
-        p = subprocess.run(cmd, cwd=os.getcwd(), capture_output=True, text=True, errors="replace")
-        ok = p.returncode == 0 and os.path.exists(result_path)
+        if _in_turn:
+            ok, out = _session_job(job_path, label)
+            how = "the turn's child"
+        else:
+            cmd = [bpy.app.binary_path, "-b", blend, "--factory-startup", "--python-exit-code", "1",
+                   "--python", os.path.abspath(__file__), "--", job_path]
+            p = subprocess.run(cmd, cwd=os.getcwd(), capture_output=True, text=True, errors="replace")
+            ok, out = p.returncode == 0, (p.stdout + p.stderr).splitlines()
+            how = "a child"
+        ok = ok and os.path.exists(result_path)
         if not ok:
-            tail = "\n".join((p.stdout + p.stderr).splitlines()[-25:])
-            raise RuntimeError(f"gpu child {job['kind']} failed (exit {p.returncode}) {label}:\n{tail}")
+            tail = "\n".join(out[-25:])
+            raise RuntimeError(f"gpu child {job['kind']} failed {label}:\n{tail}")
         with open(result_path, encoding="utf-8") as f:
             res = json.load(f)
-        for line in p.stdout.splitlines():
+        for line in out:
             if line.startswith(("gpuchild:", "Error", "Warning: ")):
                 print("  " + line)
-        print(f"gpulock: {job['kind']} in a child {time.time() - t0:.1f} s (copy {t_save:.1f} s) {label}", flush=True)
+        print(f"gpulock: {job['kind']} in {how} {time.time() - t0:.1f} s (copy {t_save:.1f} s) {label}", flush=True)
         return res
     finally:
         for path in (blend, blend + "1", job_path, result_path):
@@ -281,9 +348,31 @@ def bake(kw, image=None, vertex=None, label=""):
 # ---------------------------------------------------------------- the child's side
 
 def _child_main():
+    arg = sys.argv[sys.argv.index("--") + 1]
+    if arg != "--serve":
+        _child_job(arg)
+        return
+    import bpy
+    for line in sys.stdin:          # a turn's child: one job path a line, until the parent closes stdin
+        path = line.strip()
+        if not path:
+            continue
+        ok = False
+        try:
+            with open(path, encoding="utf-8") as f:
+                blend = json.load(f)["blend"]
+            bpy.ops.wm.open_mainfile(filepath=blend, load_ui=False)
+            ok = _child_job(path, exit_on_fail=False)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+            print(f"gpuchild: {e}")
+        print(f"gpuchild-done {path} {'ok' if ok else 'fail'}", flush=True)
+
+
+def _child_job(job_path, exit_on_fail=True):
     import bpy
     import numpy as np
-    job_path = sys.argv[sys.argv.index("--") + 1]
     with open(job_path, encoding="utf-8") as f:
         job = json.load(f)
     sc = bpy.data.scenes[job["scene"]]
@@ -300,7 +389,9 @@ def _child_main():
             res = bpy.ops.object.bake(**job["kw"])
     if res != {"FINISHED"}:
         print(f"gpuchild: {job['kind']} returned {res}")
-        sys.exit(1)
+        if exit_on_fail:
+            sys.exit(1)
+        return False
     if job["kind"] == "bake":
         if job.get("image"):
             im = bpy.data.images[job["image"]]
@@ -313,6 +404,7 @@ def _child_main():
         np.save(job["npy"], a)
     with open(job["result"], "w", encoding="utf-8") as f:
         json.dump({"ok": True, "npy": job.get("npy")}, f)
+    return True
 
 
 if __name__ == "__main__":

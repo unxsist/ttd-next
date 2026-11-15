@@ -73,6 +73,51 @@ struct FWbBuildProblem
 	int32 TileX = -1, TileY = -1;
 };
 
+/**
+ * build-lead (quality pass): what a linear plan is made of, from start to end (docs/ui/building.md 3.2): the line on the
+ * ground, on a bank, in a cutting, over a bridge, through a tunnel. The interface shows them as chips in the strip and
+ * as tags at MapPos; the ghost draws each as what it will be.
+ */
+enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Road };
+
+struct FWbBuildPart
+{
+	EWbPartKind Kind = EWbPartKind::Ground;
+	FString Label;               // in words, for the tag: "Masonry arches · 230 m · 14 m tall", "Tunnel · 184 m", "Cutting · 5 m deep"
+	FString Why;                 // why the tool chose it, when it is a structure ("the land is 5 m below; a bank stands 3 m at most"), or empty
+	int32 Tiles = 0;
+	double LengthM = 0.0;
+	double ExtentM = 0.0;        // tallest bank, deepest cutting, tallest pier, deepest cover
+	int64 Cost = 0;
+	int32 TopSpeedKmh = 0;       // a bridge kind that holds trains to a speed (0: none)
+	bool bBad = false;           // refused somewhere in it: its tag is red
+	bool bTag = false;           // worth a tag in the world (structures; banks and cuttings over 4 m); chips show all but Ground
+	double FromM = 0.0, ToM = 0.0;   // along the route from its start
+	FVector MapPos = FVector::ZeroVector;   // the tag's anchor: the part's middle, on top of what will stand there (map metres)
+};
+
+/** build-lead: one node of the line's side profile (the interface draws the land, water and the line over it). */
+struct FWbProfilePoint
+{
+	float DistM = 0.0f;          // along the route from its start
+	float GroundM = 0.0f;
+	float WaterM = -1.0e9f;      // the water surface here, or below -1e8 when dry
+	float TrackM = 0.0f;         // the rail base
+	uint8 Layer = 0;             // of the piece leading here: 0 ground (bank, cutting), 1 bridge, 2 tunnel
+	bool bBad = false;
+};
+
+/** build-lead: a fix the tool found for a refused plan (docs/ui/building.md 3.5): the key that takes it, and what it does. */
+struct FWbBuildFix
+{
+	FString Key;                 // "F" (ApplyFix(0)); the interface shows it in the problem's tag and the strip
+	FString Text;                // "Stop before the house: 31 tiles, £3,100", "Slant first builds it: £12,400"
+	int64 Cost = 0;
+};
+
+/** build-lead: how the track tool solves height (docs/ui/building.md 3.3). */
+enum class EWbHeightMode : uint8 { Follow, Level, NoStructures };
+
 /** What the interface shows about the tool in hand. Read it every frame. */
 struct FWbBuildState
 {
@@ -112,6 +157,19 @@ struct FWbBuildState
 	int32 RoadClass = 2;         // road: wb::RoadClass the drag lays (2 a street, 3 a main road)
 	uint8 RoadStopKind = 1;      // road.stop / road.bay: wb::StationPartKind (1 bus stop, 2 lorry stop, 3 bus bay, 4 lorry bay)
 	int32 AirportLayout = 0;     // air.airport: the layout (index into Content::airports; the bar's option); R turns it (DepotTurn)
+	// build-lead (quality pass): the line in hand, for the strip, the side profile and the tags (docs/ui/building.md 3.2)
+	TArray<FWbBuildPart> Parts;  // in order from the start; empty for tools that are not linear
+	TArray<FWbProfilePoint> Profile;   // one point per node of the route
+	double LengthM = 0.0;        // along the route
+	double StartM = 0.0, EndM = 0.0;   // the rail base at the two ends
+	double RiseM = 0.0, FallM = 0.0;   // metres climbed and descended along the way
+	int32 SteepestOneIn = 0;     // the steepest stretch as "1 in N" (0: level all the way)
+	EWbHeightMode HeightMode = EWbHeightMode::Follow;
+	int32 GradeTiles = 1;        // the gradient asked for: 1 = 1 in 8 (the steepest), 2 = 1 in 16, 4 = 1 in 32
+	int32 EndNudge = 0;          // metres the player raised (+) or lowered (-) the end with PgUp / PgDn; 0: the tool's choice
+	FString Joins;               // how the drag meets what is there: "continues the line", "branches off", "joins the line", or empty
+	TArray<FWbBuildFix> Fixes;   // when !bOk: what would build instead, the first is the one to offer
+	bool bPlanning = false;      // the newest pointer's plan is still being worked out (the ghost shows the one before)
 };
 
 /** Engine A: one piece of a plan being laid or lifted, for the sound (a thump per piece, in time with the picture). */
@@ -154,6 +212,16 @@ public:
 	void SetStayLevel(bool bLevel) { State.bStayLevel = bLevel; bDirty = true; }
 	void SetPlatformTiles(int32 Tiles) { State.PlatformTiles = FMath::Clamp(Tiles, 1, 24); bDirty = true; }
 	void SetSignalBoth(bool bBoth) { State.bSignalBoth = bBoth; bDirty = true; }
+	/** build-lead: follow the land, keep level (bridges and tunnels hold the start's height), or no bridges or tunnels (E cycles). */
+	void SetHeightMode(EWbHeightMode Mode) { if (State.HeightMode != Mode) { State.HeightMode = Mode; State.bStayLevel = Mode == EWbHeightMode::Level; bDirty = true; } }
+	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 3)); }
+	/** build-lead: raise (+1) or lower (-1) the end of the drag in hand by a metre (PgUp, PgDn); reset when a new drag starts. */
+	void NudgeEndLevel(int32 Metres) { if (State.bDragging) { State.EndNudge = FMath::Clamp(State.EndNudge + Metres, -40, 40); bDirty = true; } }
+	/** build-lead: the steepest gradient: 1 (1 in 8), 2 (1 in 16), 4 (1 in 32). G cycles. */
+	void SetGrade(int32 Tiles) { Tiles = FMath::Clamp(Tiles, 1, 8); if (State.GradeTiles != Tiles) { State.GradeTiles = Tiles; bDirty = true; } }
+	void CycleGrade() { SetGrade(State.GradeTiles >= 4 ? 1 : State.GradeTiles * 2); }
+	/** build-lead: take fix i of State.Fixes: the plan in hand becomes that one (F takes the first). */
+	void ApplyFix(int32 Index = 0);
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */

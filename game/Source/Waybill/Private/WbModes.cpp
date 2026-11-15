@@ -370,10 +370,10 @@ void FWbShips::Update(const TArray<FWbShipView>& Ships, double GameSeconds, cons
 					FFunnel& F = Funnels.FindOrAdd((uint64(S.Id) << 8) | uint64(K++));
 					// (a motor's exhaust is the vent kind, a breath gone in seconds: the hearth kind settled into a layer just over
 					// the water and trailed behind the boat as a dotted row of grey blobs)
-					if (F.Handle == INDEX_NONE) { const uint8 Kind = bFunnel ? 1 : 2; F.Kind = Kind; F.Handle = SpareFunnels[Kind].Num() ? SpareFunnels[Kind].Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, Kind); }
+					if (F.Handle == INDEX_NONE) { const uint8 Kind = bFunnel ? 1 : 3; F.Kind = Kind; F.Handle = SpareFunnels[Kind].Num() ? SpareFunnels[Kind].Pop() : Steam->AddChimney(Body.Point(Anchor.Value), 0.0f, Kind); }
 					F.bUsed = true;
 					Steam->MoveChimney(F.Handle, Body.Point(Anchor.Value));   // rail space, as the steam draws it
-					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.12 + 0.12 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
+					Steam->SetChimneyStrength(F.Handle, bFunnel ? float(0.55 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)) : float(0.35 + 0.45 * FMath::Clamp(Speed / 3.0, 0.0, 1.0)));
 				}
 			}
 			// A hydrofoil on its foils throws a white plume of spray from its stern (the steam's vent kind: white, gone in seconds).

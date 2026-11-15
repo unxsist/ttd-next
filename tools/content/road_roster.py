@@ -57,7 +57,8 @@ vehicle("pod_2045_a", "Glide autonomous pod", "pod_2045_a", (2040, 0), 15, 60, 1
 # Mail vans.
 vehicle("van_1935_mail", "Barlow mail van", "van_1935_a", (1930, 1969), 15, 60, 2000, 25000, 7000, 1800, 1300, 350, "mail", 20, "diesel", maker="Barlow", successor="van_1968_mail")
 vehicle("van_1968_mail", "Dunmore mail van", "van_1968_a", (1965, 1999), 15, 90, 2400, 45000, 9000, 2200, 2100, 450, "mail", 30, "diesel", maker="Dunmore", successor="van_2000_mail")
-vehicle("van_2000_mail", "Meridian mail van", "van_2000_a", (1995, 0), 15, 110, 3200, 80000, 12000, 2600, 2900, 520, "mail", 40, "diesel", maker="Meridian")
+vehicle("van_2000_mail", "Meridian mail van", "van_2000_a", (1995, 0), 15, 110, 3200, 80000, 12000, 2600, 2900, 520, "mail", 40, "diesel", maker="Meridian",
+        successor="van_2045_mail" if landed("van_2045_a") else None)
 # The new models of docs/design/fleet.md 3.4, each written once its body has landed (never name a mesh the game does not have).
 def later(vid, *a, successor=None, **k):
     if landed(a[1]):
@@ -83,6 +84,11 @@ later("coach_1988_a", "Orwell express coach", "coach_1988_a", (1985, 2035), 20, 
       maker="Orwell", duty="coach_road", fare=1150)
 later("bus_1998_artic_a", "Fenwold articulated bus", "bus_1998_artic_a", (1998, 2040), 18, 80, 16000, 220000, 50000, 2200, 14000, 2200, "passengers", 100,
       "diesel", trailer="bus_1998_artic_a_rear", maker="Fenwold")
+later("bus_2045_a", "Glide driverless bus", "bus_2045_a", (2040, 0), 15, 90, 12000, 250000, 50000, 2400, 15000, 500, "passengers", 60, "electric",
+      maker="Glide")
+planned["van_2045_mail"] = "van_2045_a"
+later("van_2045_mail", "Meridian driverless van", "van_2045_a", (2040, 0), 12, 100, 3000, 90000, 12000, 2600, 6000, 300, "mail", 60, "electric",
+      maker="Meridian")
 later("bus_2024_ev_a", "Fenwold electric bus", "bus_2024_ev_a", (2024, 0), 15, 90, 13000, 250000, 50000, 2400, 13000, 700, "passengers", 70, "electric",
       maker="Fenwold")
 # Lorries: one row per cargo, sharing the art of their generation.
@@ -99,7 +105,9 @@ gens = [  # id, name, asset, trailer, years, life, km/h, mass, power, tractive, 
     ("lorry_1962", "Dunmore cab-over lorry", "lorry_1962_a", None, (1960, 1990), 18, 80, 9000, 120000, 40000, 1800, 5000, 700, 10, "diesel", "lorry_1985"),
     ("lorry_1972", "Carrow articulated lorry", "lorry_1972_artic_a", "lorry_1972_artic_a_trailer", (1966, 2004), 18, 80, 32000, 220000, 90000, 1800, 8500, 950, 22, "diesel", "lorry_2000"),
     ("lorry_1985", "Brackley rigid lorry", "lorry_1985_a", None, (1984, 2015), 18, 90, 12000, 180000, 50000, 2000, 7500, 850, 14, "diesel", "lorry_2022"),
-    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 11000, 1150, 30, "diesel", None),
+    ("lorry_2000", "Meridian articulated lorry", "lorry_2000_artic_a", "lorry_2000_artic_a_trailer", (1995, 0), 18, 90, 40000, 330000, 120000, 2200, 11000, 1150, 30, "diesel", "lorry_2045"),
+    # The driverless tractor takes the body trailers; piece goods ride the 2000 curtain-sider (trailers outlive tractors).
+    ("lorry_2045", "Meridian driverless lorry", "lorry_2045_a", "lorry_2000_artic_a_trailer", (2040, 0), 15, 100, 40000, 400000, 140000, 2400, 18000, 600, 32, "electric", None),
     ("lorry_2022", "Sorrel electric lorry", "lorry_2022_ev_a", None, (2022, 0), 12, 90, 14000, 250000, 60000, 2200, 14000, 500, 12, "electric", None),
 ]
 gen_landed = {g[0]: landed(g[2]) for g in gens}

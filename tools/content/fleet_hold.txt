@@ -1,7 +1,10 @@
 # Bodies whose sidecar is on main but whose mesh is not yet imported into the build being made: their roster rows wait.
 # fleet_rows.py and road_roster.py read this; take an id out once the integrator has imported it (docs/design/fleet.md 4).
+aircraft_1932_large_a
+aircraft_1933_feeder_a
 aircraft_1958_quadjet_a
 bus_2024_ev_a
+bus_2045_a
 coach_1995_a
 coach_mail_1935_a
 dmu_1936_a
@@ -14,7 +17,9 @@ lorry_1962_a
 lorry_1962_box_a
 lorry_1985_a
 lorry_1985_tipper_a
+lorry_2022_ev_a
 ship_coaster_1935_tank_a
+ship_containerbarge_1990_a
 ship_steamer_1895_a
 ship_waterbus_1998_a
-ship_containerbarge_1990_a
+van_2045_a

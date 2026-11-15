@@ -105,7 +105,8 @@ def main():
         ok = s['p99'] <= 1000.0 / TARGET_FPS and s['over25'] == 0
         g = f'{game:8.2f}' if game is not None else ' ' * 8
         p = f'{pct:6.0f}' if pct is not None else ' ' * 6
-        print(f'  {name:9s} {s["fps"]:6.1f} {s["low1"]:6.1f} {s["p99"]:6.1f} {s["worst"]:7.1f} {s["over25"]:6d} {s["under48"]:6d} {s["under60"]:5d} {gpu:7.2f} {g} {p}  {"pass" if ok else "FAIL"}')
+        lim = '' if game is None else ('  (limit: GPU)' if gpu > game else '  (limit: game thread)')
+        print(f'  {name:9s} {s["fps"]:6.1f} {s["low1"]:6.1f} {s["p99"]:6.1f} {s["worst"]:7.1f} {s["over25"]:6d} {s["under48"]:6d} {s["under60"]:5d} {gpu:7.2f} {g} {p}  {"pass" if ok else "FAIL"}{lim if not ok else ""}')
     for k, G in groups.items():
         s = stats(G['ft'])
         if s:

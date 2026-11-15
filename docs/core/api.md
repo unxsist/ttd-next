@@ -1932,6 +1932,51 @@ tables) is written in a tagged block at the end of the state stream (`'DEST'`), 
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
 hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
 
+### 19.6 Balance under destinations (re-measured 2026-11-15, on main with core 3's chains)
+
+New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
+`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
+plays the map's; `--demand` prints what the overlay and the windows would show at the end. The
+same games, both rules (the build PC, MSVC build, Cozy, after core 3's autopilot fix 4dc047ac):
+
+| Game | Anywhere | Destinations |
+|---|---|---|
+| Marlvale 256, 20 years: balance at the end | ¤1,822,024 | ¤1,804,990 (-0.9 %) |
+| First line pays back | 1 y 9 m | 1 y 10 m |
+| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,892,423 | ¤2,042,901 (+8 %) |
+| Passengers a year in 2050 | 242,478 | 248,539 |
+| Maglev Madderbridge - Elmby pays back | 3 y 0 m (243 pieces, ¤117,806) | 4 y 8 m (332 pieces, ¤161,000) |
+
+The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale, 172 to 175
+of the maglev's), so where people go changes little of the money. The maglev's slower payback
+comes from its route: in both measurements the route finder laid a longer, dearer guideway under
+destinations (the towns grow a little differently); per trip it earns the same.
+
+The decades game under destinations, Cozy (units a year by cargo; ratings):
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Wood | Iron | Road | Passenger rating | Freight rating | Trains |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 79 % | 81 % | 8 |
+| 1930 | 323,171 | 99,004 | 15,288 | 20,952 | 20,022 | 14,280 | 26,418 | 0 | 56 % | 71 % | 12 |
+| 1950 | 572,258 | 150,158 | 21,840 | 25,608 | 27,072 | 15,708 | 30,192 | 34,595 | 57 % | 74 % | 12 |
+| 1970 | 793,419 | 145,751 | 24,024 | 24,444 | 27,072 | 18,564 | 33,966 | 31,951 | 56 % | 72 % | 13 |
+| 1990 | 1,254,517 | 183,796 | 18,928 | 16,214 | 17,670 | 14,980 | 28,360 | 35,105 | 58 % | 73 % | 13 |
+| 2010 | 1,193,169 | 178,381 | 29,848 | 26,532 | 22,560 | 14,980 | 38,286 | 35,369 | 59 % | 73 % | 14 |
+| 2030 | 1,677,834 | 262,709 | 28,392 | 28,278 | 27,072 | 14,980 | 42,540 | 36,554 | 55 % | 72 % | 14 |
+| 2050 | 2,042,901 | 248,539 | 21,112 | 17,688 | 27,072 | 16,050 | 28,360 | 36,056 | 56 % | 73 % | 14 |
+
+The autopilot builds only direct lines, so it never changes trains: transfers are measured by
+`core/tests/test_demand.cpp` (a two-line chain with changes at the middle station, each leg paid;
+a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus; a bus across one
+town; an overloaded express spilling onto the way through a change).
+
+**Cost** (measured on the small machine under load, a 1,024-tile world with 300 towns, 147 stations, 73
+lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule adds about
+0.1 ms a tick to the simulation (offers, re-planning, routes cached until the lines change or the
+month turns). Gathering the overlay and the places' destinations costs 0.8 ms and is done once a
+second of game time (`Sim` keeps it between snapshots, and gathers afresh after a load or
+`publish`); the station windows' groups cost 0.1 ms a snapshot.
+
 ## 20. Roads, road vehicles, and stations made of parts (night 3, core 1)
 
 > **Status (2026-11-15): on main and tested** (`core/tests/test_road.cpp`): the shared

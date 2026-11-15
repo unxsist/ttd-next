@@ -1,0 +1,497 @@
+{
+ "id": "aircraft_1934_twin_a",
+ "category": "aircraft",
+ "footprint_tiles": null,
+ "length": 19.5,
+ "bounds": {
+  "min": [
+   -14.2022,
+   -9.2272,
+   -0.0032
+  ],
+  "max": [
+   14.2022,
+   10.2565,
+   5.0424
+  ]
+ },
+ "parts": [
+  {
+   "mesh": "aircraft_1934_twin_a_prop",
+   "kind": "rotor",
+   "at": [
+    3.75,
+    -6.2231,
+    2.5917
+   ],
+   "axis": [
+    0.0,
+    -0.9848,
+    0.1734
+   ],
+   "blades": 3,
+   "rpm_hint": 1900,
+   "radius": 1.52,
+   "note": "three-bladed metal propeller"
+  },
+  {
+   "mesh": "aircraft_1934_twin_a_prop_disc",
+   "kind": "rotor_disc",
+   "at": [
+    3.75,
+    -6.2231,
+    2.5917
+   ],
+   "axis": [
+    0.0,
+    -0.9848,
+    0.1734
+   ],
+   "radius": 1.52
+  },
+  {
+   "mesh": "aircraft_1934_twin_a_gear_main_r",
+   "kind": "gear",
+   "at": [
+    3.75,
+    -2.5332,
+    1.2311
+   ],
+   "retract_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "retract_deg": -80.0,
+   "note": "the wheel swings forward and up into the nacelle and stays half out, as on the real types"
+  },
+  {
+   "mesh": "aircraft_1934_twin_a_prop",
+   "kind": "rotor",
+   "at": [
+    -3.75,
+    -6.2231,
+    2.5917
+   ],
+   "axis": [
+    0.0,
+    -0.9848,
+    0.1734
+   ],
+   "blades": 3,
+   "rpm_hint": 1900,
+   "radius": 1.52,
+   "spin": 1
+  },
+  {
+   "mesh": "aircraft_1934_twin_a_prop_disc",
+   "kind": "rotor_disc",
+   "at": [
+    -3.75,
+    -6.2231,
+    2.5917
+   ],
+   "axis": [
+    0.0,
+    -0.9848,
+    0.1734
+   ],
+   "radius": 1.52
+  },
+  {
+   "mesh": "aircraft_1934_twin_a_gear_main_l",
+   "kind": "gear",
+   "at": [
+    -3.75,
+    -2.5332,
+    1.2311
+   ],
+   "retract_axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "retract_deg": -80.0,
+   "note": "the wheel swings forward and up into the nacelle and stays half out, as on the real types"
+  }
+ ],
+ "anchors": {
+  "door_l1": [
+   -1.1,
+   5.6147,
+   0.5069
+  ],
+  "door_mail": [
+   1.2,
+   -5.436,
+   2.91
+  ],
+  "engine_2": [
+   3.75,
+   -6.3512,
+   2.6142
+  ],
+  "engine_1": [
+   -3.75,
+   -6.3512,
+   2.6142
+  ],
+  "wingtip_r": [
+   14.0651,
+   0.4156,
+   2.0063
+  ],
+  "wingtip_l": [
+   -14.0651,
+   0.4156,
+   2.0063
+  ],
+  "tail": [
+   0.0,
+   10.1735,
+   1.0241
+  ],
+  "light_nav_r": [
+   14.0651,
+   0.4156,
+   2.0063
+  ],
+  "light_nav_l": [
+   -14.0651,
+   0.4156,
+   2.0063
+  ],
+  "cg": [
+   0.0,
+   -1.3635,
+   2.3958
+  ]
+ },
+ "tris": 42490,
+ "materials": [
+  "m_air_alu",
+  "m_air_livery",
+  "m_air_paint_dark",
+  "glass_cabin",
+  "m_air_seam",
+  "glass_cockpit",
+  "nosnow_air_chrome",
+  "m_air_fabric",
+  "nosnow_air_intake",
+  "m_air_engine",
+  "nosnow_steel",
+  "m_air_metal_hot",
+  "emit_landing",
+  "nosnow_tyre",
+  "nosnow_air_wheel",
+  "nosnow_air_gear",
+  "emit_nav_green",
+  "emit_nav_red",
+  "emit_strobe"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 2728520,
+ "problems": [],
+ "notes": "All-metal low-wing twin of the mid 1930s: bare polished aluminium with a company cheatline, two nine-cylinder radials in long-chord cowls, three-bladed metal propellers, fabric-covered control surfaces, main wheels that fold forward into the nacelles and a fixed tail wheel. Built in its ground attitude, tail down. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
+ "wmask": {
+  "file": "aircraft_1934_twin_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 36.6,
+  "coverage": 0.563,
+  "area_m2": 441.15,
+  "borrowed_faces": 957,
+  "seconds": 4.2,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.121,
+   0.017,
+   0.029,
+   0.486
+  ]
+ },
+ "span": 28.23,
+ "era": 1933,
+ "era_end": 1960,
+ "max_speed_kmh": 300,
+ "jet": false,
+ "seats": 16,
+ "mail_t": 1.0,
+ "paint_slot": "m_air_livery",
+ "runway": "grass",
+ "runway_tiles": 48,
+ "engines": 2,
+ "ground_pitch_deg": 9.987730877328964,
+ "pitch_pivot": [
+  0.0,
+  -2.75,
+  0.0
+ ],
+ "height": 5.04,
+ "bounds_note": "z = 0 is the ground under the wheels, gear down",
+ "surfaces": {
+  "m_air_alu": {
+   "texture": "alu_skin_weathered",
+   "library": "aircraft",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.1,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_livery": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.1,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_paint_dark": {
+   "texture": "film_aged",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.12,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_fabric": {
+   "texture": "doped_fabric",
+   "library": "aircraft",
+   "covers_m": [
+    0.5,
+    0.5
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 0.25,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_engine": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_air_metal_hot": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_air_alu": {
+   "base_color_linear": [
+    0.4452,
+    0.4564,
+    0.4678
+   ],
+   "roughness": 0.3,
+   "metallic": 1.0
+  },
+  "m_air_livery": {
+   "base_color_linear": [
+    0.8388,
+    0.8388,
+    0.807
+   ],
+   "roughness": 0.36,
+   "metallic": 0.0
+  },
+  "m_air_paint_dark": {
+   "base_color_linear": [
+    0.0252,
+    0.0284,
+    0.0343
+   ],
+   "roughness": 0.45,
+   "metallic": 0.0
+  },
+  "glass_cabin": {
+   "base_color_linear": [
+    0.008,
+    0.0103,
+    0.013
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_air_seam": {
+   "base_color_linear": [
+    0.1384,
+    0.1441,
+    0.15
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "glass_cockpit": {
+   "base_color_linear": [
+    0.0116,
+    0.016,
+    0.0212
+   ],
+   "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "nosnow_air_chrome": {
+   "base_color_linear": [
+    0.7157,
+    0.7157,
+    0.7305
+   ],
+   "roughness": 0.12,
+   "metallic": 1.0
+  },
+  "m_air_fabric": {
+   "base_color_linear": [
+    0.552,
+    0.491,
+    0.3515
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_air_intake": {
+   "base_color_linear": [
+    0.0103,
+    0.011,
+    0.0123
+   ],
+   "roughness": 0.5,
+   "metallic": 0.3
+  },
+  "m_air_engine": {
+   "base_color_linear": [
+    0.0296,
+    0.0296,
+    0.0319
+   ],
+   "roughness": 0.48,
+   "metallic": 0.6
+  },
+  "nosnow_steel": {
+   "base_color_linear": [
+    0.552,
+    0.5647,
+    0.5906
+   ],
+   "roughness": 0.28,
+   "metallic": 1.0
+  },
+  "m_air_metal_hot": {
+   "base_color_linear": [
+    0.0545,
+    0.0423,
+    0.0343
+   ],
+   "roughness": 0.55,
+   "metallic": 0.8
+  },
+  "emit_landing": {
+   "base_color_linear": [
+    1.0,
+    0.9387,
+    0.7913
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "nosnow_tyre": {
+   "base_color_linear": [
+    0.0103,
+    0.0103,
+    0.011
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "nosnow_air_wheel": {
+   "base_color_linear": [
+    0.1878,
+    0.1946,
+    0.2016
+   ],
+   "roughness": 0.4,
+   "metallic": 0.7
+  },
+  "nosnow_air_gear": {
+   "base_color_linear": [
+    0.3515,
+    0.3613,
+    0.3712
+   ],
+   "roughness": 0.4,
+   "metallic": 0.4
+  },
+  "emit_nav_green": {
+   "base_color_linear": [
+    0.0212,
+    1.0,
+    0.1022
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_nav_red": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.013
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  },
+  "emit_strobe": {
+   "base_color_linear": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "roughness": 0.3,
+   "metallic": 0.0
+  }
+ },
+ "shared_part_meshes": [
+  "aircraft_1934_twin_a_prop",
+  "aircraft_1934_twin_a_prop_disc"
+ ],
+ "age": 0.55,
+ "tris_all_parts_drawn": 48298
+}

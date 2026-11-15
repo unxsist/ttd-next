@@ -205,7 +205,12 @@ WB_TEST(destinations_people_change_between_lines_and_each_leg_is_paid) {
     // Westbank's people reach Eastholm, and the town knows it.
     const Town& west = *w.towns.get(r.town_west);
     const PlaceFlow* to_east = flow_of(west, r.town_east, pax);
-    WB_EXPECT(to_east != nullptr && to_east->carried_month + to_east->carried_last > 0);
+    // With one train a line the queues are long: Westbank's people for Eastholm have changed at
+    // Midford and wait there for line B, or have already arrived.
+    u32 changed_for_east = 0;
+    for (const CargoPacket& p : w.stations.get(r.mid)->cargo[pax].packets)
+        changed_for_east += p.from == place_town(r.town_west) && p.to == place_town(r.town_east) && p.next == r.east && p.transit > 0 ? p.amount : 0;
+    WB_EXPECT(to_east != nullptr && (to_east->carried_month + to_east->carried_last > 0 || changed_for_east > 0));
     const PlaceFlow* to_mid = flow_of(west, r.town_mid, pax);
     WB_EXPECT(to_mid != nullptr && to_mid->carried_month + to_mid->carried_last > 0);
     // The nearer, equal town draws more than the farther one.
@@ -539,4 +544,70 @@ WB_TEST(destinations_with_buses_save_load_and_continue_is_identical) {
         if (r.w.road_vehicles.alive_at(i))
             for (const CargoLoad& l : r.w.road_vehicles.at(i).cargo) aboard += l.to.none() ? 0 : l.amount;
     WB_EXPECT(aboard > 0 || r.w.stations.get(r.up_stop)->cargo[content->passengers].loaded_last > 0);
+}
+
+WB_TEST(destinations_a_lorry_brings_coal_to_the_train) {
+    // A colliery 20 tiles from the railway; steam wagons bring its coal by road to a lorry bay of
+    // the railway's station, and a coal train takes it on to the power station.
+    const ContentPtr content = wbt::game_content();
+    World w;
+    w.init(content, 120, 60, kLand, 9);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].active = true;
+    w.companies[0].money = 2000000;
+    const int coal = content->find_cargo("coal");
+    const u32 pit = WB_MUST(w, cmd::place_industry(content->find_industry("colliery"), 6, 44)).id;
+    const u32 plant = WB_MUST(w, cmd::place_industry(content->find_industry("power_station"), 100, 21)).id;
+    WB_MUST(w, cmd::set_rules(1));
+    WB_MUST(w, cmd::set_demand(1));
+    // The railway: a station by the road's end, one by the power station, a depot, a coal train.
+    const u32 a = build_id(w, tool::platform(w.map, 30, 20, kAxisEW, 6), "rail a");
+    const u32 b = build_id(w, tool::platform(w.map, 92, 20, kAxisEW, 6), "rail b");
+    lay(w, content, tool::Node{72, 41}, tool::Node{184, 41});
+    const u32 rail_depot = build_id(w, tool::depot(w.map, 50, 21, kEdgeS), "rail depot");
+    lay(w, content, tool::Node{101, 42}, tool::Node{102, 41});
+    const u32 coal_line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(coal_line, a, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(coal_line, b, 0, 0));
+    std::vector<i32> consist{content->find_vehicle("loco_tank_a")};
+    for (int k = 0; k < 5; ++k) consist.push_back(content->find_vehicle("wagon_coal_a"));
+    consist.push_back(content->find_vehicle("wagon_brake_a"));
+    WB_MUST(w, cmd::line_set_consist(coal_line, consist));
+    WB_MUST(w, cmd::buy_train(coal_line, rail_depot));
+    // The road: from the pit east, then north to a lorry bay beside the platforms.
+    WB_MUST(w, tool::drag_road(w.map, 4, 42, 40, 42));
+    WB_MUST(w, tool::drag_road(w.map, 40, 42, 40, 22));
+    const u32 pit_bay = WB_MUST(w, cmd::build_road_stop(9, 43, kPartLorryBay, kEdgeS, -2)).id;
+    WB_EXPECT_EQ(WB_MUST(w, cmd::build_road_stop(41, 22, kPartLorryBay, kEdgeW, static_cast<i32>(a))).id, a);
+    const u32 road_depot = WB_MUST(w, cmd::build_road_depot(20, 43, kEdgeS)).id;
+    const u32 lorry_line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(lorry_line, pit_bay, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(lorry_line, a, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(lorry_line, {content->find_vehicle("lorry_1905_coal")}));
+    for (int k = 0; k < 3; ++k) WB_MUST(w, cmd::buy_road_vehicle(lorry_line, road_depot));
+    u32 off_lorries = 0, by_train = 0;
+    i64 lorry_legs = 0, train_pay = 0;
+    for (u32 i = 0; i < 8 * balance::kMonthTicks; ++i) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type == EventType::CargoTransferred && e.mode == kModeRoad && e.c == static_cast<u32>(coal)) {
+                off_lorries += e.d;
+                lorry_legs += e.value;
+            }
+            if (e.type == EventType::CargoDelivered && e.mode == kModeRail && e.c == static_cast<u32>(coal)) {
+                by_train += e.d;
+                train_pay += e.value;
+            }
+        }
+        w.events.clear();
+    }
+    u32 carried = 0;
+    for (const PlaceFlow& f : w.industries.get(pit)->flows)
+        if (f.to == place_industry(plant) && f.cargo == coal) carried = f.carried_month + f.carried_last;
+    const Industry& ps = *w.industries.get(plant);
+    std::printf("  coal off the lorries at the railway: %u t (legs %lld); by train to the power station: %u t (%lld); its table %u t; received %u t\n", off_lorries,
+                static_cast<long long>(lorry_legs), by_train, static_cast<long long>(train_pay), carried, ps.cargo[coal].received_month + ps.cargo[coal].received_last);
+    WB_EXPECT(off_lorries > 30 && lorry_legs > 0);
+    WB_EXPECT(by_train > 30 && train_pay > 0);
+    WB_EXPECT(carried > 0);
 }

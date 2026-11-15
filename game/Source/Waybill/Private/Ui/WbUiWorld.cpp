@@ -367,7 +367,8 @@ void FWbUi::DrawCursorChip()
 {
 	// The price at the pointer while a plan is in hand (night 3): what it costs (red when it cannot be built or paid), and
 	// the big curve it makes. The strip above the bar says the same and why not; this is the glance at the work itself.
-	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || HotSurface != 0) { return; }
+	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || Pointer.X < 0.0f) { return; }
+	for (const FSurface& Sf : PrevSurfaces) { if (Sf.R.Contains(Pointer)) { return; } }      // over a pane: the strip says it
 	const FWbVmTool* T = nullptr;
 	for (const FWbVmTool& Tl : Model.Tools) { if (Tl.Id == Tool) { T = &Tl; } }
 	if (!T) { return; }
@@ -381,9 +382,9 @@ void FWbUi::DrawCursorChip()
 	else if (ToolCurveM > 0) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
 	const float PriceW = D.TextW(Price, F6), CurveW = Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4);
 	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
-	FWbRect R(FMath::RoundToFloat(In.Mouse.X + 18.0f), FMath::RoundToFloat(In.Mouse.Y + 18.0f), Wd, 20.0f);
-	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(In.Mouse.X - 12.0f - Wd); }
-	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(In.Mouse.Y - 12.0f - R.H); }
+	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, 20.0f);
+	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
+	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
 	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
 	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
 	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }

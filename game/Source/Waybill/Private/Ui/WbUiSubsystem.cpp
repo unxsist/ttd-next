@@ -129,6 +129,7 @@ public:
 		const bool bWorldHeld = bWorld[0] || bWorld[1] || bWorld[2];
 		if (bWorldHeld) { PressMoved = FMath::Max(PressMoved, FVector2f::Distance(P, PressPos)); }
 		Ui->In.Mouse = (bWorldHeld && PressMoved > ClickSlop) ? FVector2f(-1000.0f, -1000.0f) : P / FMath::Max(Ui->Scale, 0.01f);
+		Ui->Pointer = P / FMath::Max(Ui->Scale, 0.01f);      // where it really is, for the price at the pointer while dragging
 		Ui->In.bAlt = E.IsAltDown(); Ui->In.bCtrl = E.IsControlDown(); Ui->In.bShift = E.IsShiftDown();
 		return false;
 	}

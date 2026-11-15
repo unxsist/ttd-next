@@ -514,6 +514,7 @@ public:
 	void NextStep(FString& OutText, FString& OutKey, FString& OutDo) const;
 	void DrawNextStep(float BarTop);
 	bool bHintDismissed = false;
+	FVector2f Pointer = FVector2f(-1000.0f, -1000.0f);   // the pointer even while a drag on the world hides it from hovering
 	/** Closes every window, toast, snack, menu and popover (scripts). */
 	void ResetTransient();
 	void SetSpeed(int32 Speed);

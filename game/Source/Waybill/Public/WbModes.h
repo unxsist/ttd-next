@@ -1,0 +1,156 @@
+// The new modes on screen (night 3): ships on the water, aircraft in the air, the player's buses and lorries on the roads.
+//
+// Presentation only, like the traffic and the life: nothing here is game state. Each mode reads plain views, one per
+// vehicle, placed for the frame being drawn (map metres, x east, y north, z up). The views come from the simulation's
+// snapshot once the core has the mode (docs/core/api.md); until then, or to judge the look on its own, -modesdemo
+// feeds made-up ones (FWbModesDemo): ships on the map's own water, an aircraft flying circuits, buses on the roads.
+//
+//   Ships     the hull at the waterline, pitching and rolling a little with its speed and the water (more at sea); a
+//             bow wave that grows with the square of the speed; the wake as foam that stays where the water was
+//             churned (it is drawn in the water's own place, not dragged with the hull): the propeller's wash down
+//             the middle, the two arms of the wedge spreading at 19.5 degrees, breaking into patches and gone.
+//   Aircraft  the airframe on its path with its pitch and bank; gear down below 150 m; contrails from the engines of a
+//             jet at cruise, spreading and drifting with the wind and thinning out over a minute.
+//   Fleet     the player's road vehicles are drawn by the traffic (FWbTraffic::SetFleet), in the company's colour.
+#pragma once
+
+#include "CoreMinimal.h"
+
+class AActor;
+class AWbTerrain;
+class FWbTraffic;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class UInstancedStaticMeshComponent;
+struct FWbMapData;
+
+/** A ship as the screen needs it. */
+struct FWbShipView
+{
+	uint32 Id = 0;
+	FName Asset;                         // art/export/ships id; none or missing: a stand-in hull of Length x Beam
+	FVector2D Pos = FVector2D::ZeroVector;   // mid-length on the centre line, map metres
+	FVector2D Dir = FVector2D(0, 1);     // unit, the way the bow points
+	double WaterZ = 0.0;                 // the surface it floats on, metres (a lock chamber's while it rises)
+	double Speed = 0.0;                  // m/s through the water (negative: going astern)
+	double Length = 20.0, Beam = 4.0, Draught = 1.2;   // used when there is no art
+	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
+	bool bVisible = true;
+	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f);
+};
+
+/** An aircraft as the screen needs it. */
+struct FWbAircraftView
+{
+	uint32 Id = 0;
+	FName Asset;
+	FVector Pos = FVector::ZeroVector;   // map metres: the airframe's origin (mid-length, on the centre line, at the wheels' contact)
+	FVector Forward = FVector(0, 1, 0);  // unit
+	FVector Up = FVector(0, 0, 1);       // unit (pitch and bank)
+	double Speed = 0.0;                  // m/s
+	double Length = 30.0, Span = 28.0;   // used when there is no art
+	bool bJet = false;                   // contrails at cruise
+	bool bGearDown = true;
+	bool bVisible = true;
+	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f);
+};
+
+class WAYBILL_API FWbShips
+{
+public:
+	void Init(AActor* InOwner);
+	/** Every frame with the ships placed for it. GameSeconds: the game's clock (the foam ages with it and stops when paused). */
+	void Update(const TArray<FWbShipView>& Ships, double GameSeconds, const FVector& CameraMap);
+	int32 NumFoamVerts() const { return FoamVerts; }
+
+private:
+	struct FTrailPoint { FVector2D Pos, Dir; double Z = 0.0, Born = 0.0, Speed = 0.0, Dist = 0.0; };
+	struct FHistory { TArray<FTrailPoint> Points; double Beam = 4.0, Length = 20.0; double Seen = 0.0; uint8 Water = 0; double Rolled = 0.0; FVector2D Last = FVector2D::ZeroVector; bool bHave = false; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
+	FBatch& Hulls(FName Mesh);
+	void BuildFoam(const TArray<FWbShipView>& Ships, double Now);
+
+	AActor* Owner = nullptr;
+	TMap<uint32, FHistory> Histories;
+	TMap<FName, FBatch> Batches;
+	FBatch Stand;                        // stand-in hulls (boxes)
+	TWeakObjectPtr<UProceduralMeshComponent> Foam;
+	UMaterialInterface* FoamMaterial = nullptr;
+	int32 FoamVerts = 0;
+	double Clock = 0.0;
+};
+
+class WAYBILL_API FWbAir
+{
+public:
+	void Init(AActor* InOwner);
+	void Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds, const FVector& CameraMap);
+
+	/** A runway to light (from the 1950s): threshold to threshold, map metres, and its width. */
+	struct FRunway { FVector A, B; double Width = 45.0; int32 Year = 1950; };
+	void SetRunways(const TArray<FRunway>& InRunways) { Runways = InRunways; bRunwaysDirty = true; }
+	double GroundZ = 0.0;   // the ground the heights are counted from (under the camera)
+
+private:
+	struct FPuff { FVector Pos; double Born = 0.0; };
+	struct FTrail { TArray<FPuff> Left, Right; FVector LastL = FVector::ZeroVector; bool bHave = false; double Seen = 0.0; };
+	struct FBatch { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; TArray<float> Custom; };
+	FBatch& Bodies(FName Mesh);
+	void BuildTrails(double Now, const FVector& CameraMap);
+	void BuildLights(const FVector& CameraMap);
+
+	AActor* Owner = nullptr;
+	TMap<uint32, FTrail> Trails;
+	TMap<FName, FBatch> Batches;
+	FBatch Stand;
+	TWeakObjectPtr<UProceduralMeshComponent> Contrails;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Lights;
+	UMaterialInterface* TrailMaterial = nullptr;
+	TArray<FRunway> Runways;
+	bool bRunwaysDirty = false;
+	double Clock = 0.0;
+	FVector Wind = FVector(3.0, 1.0, 0.0);   // m/s at height
+};
+
+/**
+ * Made-up traffic for the new modes, to judge the look before the simulation has them (-modesdemo). Deterministic
+ * from the map and the game clock.
+ */
+class WAYBILL_API FWbModesDemo
+{
+public:
+	void Build(const FWbMapData& Map, const AWbTerrain* Terrain);
+	void Ships(double T, TArray<FWbShipView>& Out) const;
+	void Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAir::FRunway>& OutRunways) const;
+	bool IsBuilt() const { return bBuilt; }
+
+private:
+	struct FRoute { TArray<FVector2D> Points; TArray<double> Along; double Length = 0.0; double WaterZ = 0.0; uint8 Water = 0; };
+	static void Sample(const FRoute& R, double S, FVector2D& OutPos, FVector2D& OutDir);
+	TArray<FRoute> Rivers;
+	FVector RunwayA = FVector::ZeroVector, RunwayB = FVector::ZeroVector;
+	double GroundZ = 0.0;
+	bool bBuilt = false;
+};
+
+/** Owns the modes' drawing; AWbRailWorld calls Update once a frame. */
+class WAYBILL_API FWbModes
+{
+public:
+	void Init(AActor* InOwner, bool bDemo);
+	void Update(const FWbMapData* Map, const AWbTerrain* Terrain, double GameSeconds, const FVector& CameraMap);
+
+	FWbShips& GetShips() { return Ships; }
+	FWbAir& GetAir() { return Air; }
+	/** The views the simulation's snapshot gives (filled by whoever reads the snapshot before Update; the demo adds its own). */
+	TArray<FWbShipView> ShipViews;
+	TArray<FWbAircraftView> AircraftViews;
+
+private:
+	AActor* Owner = nullptr;
+	FWbShips Ships;
+	FWbAir Air;
+	FWbModesDemo Demo;
+	bool bDemo = false;
+	bool bInit = false;
+};

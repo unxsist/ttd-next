@@ -69,6 +69,32 @@ int main(int argc, char** argv) {
         if (w.road_vehicles.alive_at(i)) rv_id = w.road_vehicles.id_at(i);
     for (u32 i = 0; i < w.ships.slot_count() && ship_id == 0; ++i)
         if (w.ships.alive_at(i)) ship_id = w.ships.id_at(i);
+    // The busiest station (most passengers waiting) at the middle of its tiles, and the biggest town's main street: the road
+    // tile nearest its middle (perf-gpu's crowded platform and busy high street).
+    i32 plat_x = -1, plat_y = -1, street_x = -1, street_y = -1;
+    {
+        u32 most = 0;
+        for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+            if (!w.stations.alive_at(i)) continue;
+            const Station& st = w.stations.at(i);
+            if (st.tiles.empty()) continue;
+            u32 waiting = 0;
+            for (const StationCargo& c : st.cargo) waiting += c.waiting;
+            if (waiting < most && plat_x >= 0) continue;
+            most = waiting;
+            i64 sx = 0, sy = 0;
+            for (const u32 t : st.tiles) { sx += w.map.tile_x(t); sy += w.map.tile_y(t); }
+            plat_x = static_cast<i32>(sx * 8 / static_cast<i64>(st.tiles.size())) + 4;
+            plat_y = static_cast<i32>(sy * 8 / static_cast<i64>(st.tiles.size())) + 4;
+        }
+        const Town& bt = w.towns.at(big);
+        for (i32 r = 0; r < 40 && street_x < 0; ++r)
+            for (i32 dy = -r; dy <= r && street_x < 0; ++dy)
+                for (i32 dx = -r; dx <= r; ++dx) {
+                    if (std::max(std::abs(dx), std::abs(dy)) != r || !w.map.has_tile(bt.cx + dx, bt.cy + dy)) continue;
+                    if (w.map.tile(bt.cx + dx, bt.cy + dy).road != 0) { street_x = (bt.cx + dx) * 8 + 4; street_y = (bt.cy + dy) * 8 + 4; break; }
+                }
+    }
     std::FILE* f = std::fopen(argv[4], "w");
     if (f == nullptr) return 1;
     const Town& t = w.towns.at(big);
@@ -77,6 +103,7 @@ int main(int argc, char** argv) {
     std::fprintf(f, "  \"year\": %d,\n  \"map_tiles\": %d,\n  \"biggest_town\": {\"name\": \"%s\", \"tile\": [%d, %d], \"people\": %u},\n", w.cal.year, w.map.width(),
                  t.name.c_str(), t.cx, t.cy, t.population);
     std::fprintf(f, "  \"trains\": %u, \"road_vehicles\": %u, \"ships\": %u, \"aircraft\": %u, \"lines\": %u, \"stations\": %u,\n", n_tr, n_rv, n_sh, n_ac, n_ln, n_st);
+    std::fprintf(f, "  \"platform\": [%d, %d], \"street\": [%d, %d],\n", plat_x, plat_y, street_x, street_y);
     std::fprintf(f, "  \"train_id\": %u, \"plane_id\": %u, \"road_vehicle_id\": %u, \"ship_id\": %u,\n", train_id, plane_id, rv_id, ship_id);
     std::fprintf(f, "  \"towns\": %u, \"objects\": %u\n}\n", w.towns.live_count(), w.map.objects.live_count());
     std::fclose(f);

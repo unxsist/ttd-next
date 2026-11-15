@@ -1105,6 +1105,7 @@ void FWbModes::Update(const FWbMapData* Map, const AWbTerrain* Terrain, double G
 	Ships.Update(AllShips, GameSeconds, CameraMap);
 	DrawCranes(AllShips, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	DrawCrew(AllShips, Terrain, GameSeconds, FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
+	DrawCrowd(FMath::Clamp(GameSeconds - CraneClock, 0.0, 0.5));
 	CraneClock = GameSeconds;
 	if (!FollowWhat.IsEmpty())
 	{
@@ -1261,6 +1262,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 {
 	Lamps.Reset();   // this frame's moving and flickering lamps: the works' here, the ships' and aircraft's in Update
 	Cranes.Reset();
+	CrowdSpots.Reset();
 	ShipViews.Reset();
 	AircraftViews.Reset();
 	if (!Snap.map || !Snap.map->content) { return; }
@@ -1393,6 +1395,28 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 					: Part.kind == wb::kPartBusBay ? TEXT("stop_bus_bay") : TEXT("stop_lorry");
 				I.Asset = EraAsset(Family, { 1910, 1930, 1965, 1995, 2045 });
 				Placed.Add(I);
+				// A bus stop's people: a few on the pavement by where the bus's front door stops, as many as wait (to four a side).
+				if ((Part.kind == wb::kPartBusStop || Part.kind == wb::kPartBusBay) && StIndex < int32(Snap.stations.size()) && C.passengers >= 0)
+				{
+					const wb::StationStatus& Status = Snap.stations[size_t(StIndex)];
+					const wb::u32 Waiting = size_t(C.passengers) < Status.cargo.size() ? Status.cargo[size_t(C.passengers)].waiting : 0;
+					const int32 N = FMath::Min(8, int32((Waiting + 9) / 10));
+					const double Yaw = FMath::DegreesToRadians(180.0 - I.Bearing);
+					const auto Local = [&](double LX, double LY) { return I.Pos + FVector(LX * FMath::Cos(Yaw) - LY * FMath::Sin(Yaw), LX * FMath::Sin(Yaw) + LY * FMath::Cos(Yaw), 0.0); };
+					for (int32 n = 0; n < N; ++n)
+					{
+						const uint32 H = HashCombine(GetTypeHash(StIndex), GetTypeHash(n));
+						const bool bRight = Part.kind == wb::kPartBusStop && (n & 1);   // a drive-through stop has a kerb each side
+						const double Side = bRight ? 1.0 : -1.0;
+						const double LX = Part.kind == wb::kPartBusBay ? 1.9 + double(H % 7) * 0.08 : Side * (3.45 + double(H % 5) * 0.12);
+						const double LY = (bRight ? -1.0 : 1.0) * (2.6 - double(n / 2) * 1.25 - double((H >> 4) % 10) * 0.05);
+						FSpot Sp;
+						Sp.Pos = Local(LX, LY);
+						Sp.Pos.Z = GroundAt(Sp.Pos.X, Sp.Pos.Y) + 0.12;   // on the kerb
+						Sp.Bearing = I.Bearing + (LX < 0.0 ? 90.0 : -90.0) + double(int32((H >> 8) % 50) - 25);   // facing the road, more or less
+						CrowdSpots.Add(Sp);
+					}
+				}
 				// A lorry bay's dock: the freight waiting there, as short loads laid across it (pile_0, pile_1).
 				if (Part.kind == wb::kPartLorryBay && StIndex < int32(Snap.stations.size()))
 				{
@@ -1947,7 +1971,6 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		if (It.Value().Boy >= 0) { Life.Hide(BoyKind, It.Value().Boy); }
 		It.RemoveCurrent();
 	}
-	Life.Push(false);
 	// the ropes: thin dark cylinders (the engine's 1 m cylinder, scaled)
 	if (RopeXf.Num() && !Ropes.IsValid())
 	{
@@ -1972,4 +1995,26 @@ void FWbModes::DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Te
 		if (C->GetInstanceCount() != RopeXf.Num()) { C->ClearInstances(); if (RopeXf.Num()) { C->AddInstances(RopeXf, false, true); } }
 		else if (RopeXf.Num()) { C->BatchUpdateInstancesTransforms(0, RopeXf, true, true, false); }
 	}
+}
+
+void FWbModes::DrawCrowd(double Dt)
+{
+	static const TCHAR* People[6] = { TEXT("person_man_a"), TEXT("person_woman_a"), TEXT("person_man_b"), TEXT("person_woman_b"), TEXT("person_man_c"), TEXT("person_woman_c") };
+	const FVector Origin = WbRail::Origin();
+	for (int32 i = 0; i < CrowdSpots.Num(); ++i)
+	{
+		if (!Crowd.IsValidIndex(i)) { Crowd.AddDefaulted(); }
+		FCrowdFig& F = Crowd[i];
+		if (F.Kind < 0) { F.Kind = Life.KindOf(People[(i * 7 + 3) % 6]); }
+		if (F.Kind < 0) { continue; }
+		if (F.Slot < 0) { F.Slot = Life.Add(F.Kind, uint32(i) * 2654435761u); }
+		const FWbLifeKind& K = Life.Kind(F.Kind);
+		const int32 Clip = K.Resolve((i % 5) == 2 ? EWbClip::Talk : EWbClip::Idle);
+		if (Clip >= 0 && F.Anim.Clip != Clip) { F.Anim.Play(Clip, double(i * 17 % 60)); }
+		F.Anim.Advance(Dt * K.Fps, Dt * K.Fps, Dt);
+		const FTransform Xf(FRotator(0.0, FWbAssets::YawForBearing(CrowdSpots[i].Bearing), 0.0), WbRail::ToUE(CrowdSpots[i].Pos - Origin));
+		if (K.bVat) { Life.Set(F.Kind, F.Slot, Xf, F.Anim); } else { Life.SetTransform(F.Kind, F.Slot, Xf); }
+	}
+	for (int32 i = CrowdSpots.Num(); i < Crowd.Num(); ++i) { if (Crowd[i].Slot >= 0) { Life.Hide(Crowd[i].Kind, Crowd[i].Slot); } }
+	Life.Push(false);
 }

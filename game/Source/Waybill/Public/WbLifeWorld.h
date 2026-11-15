@@ -107,6 +107,7 @@ public:
 	TArray<FWbLifeDoor> Doors;
 	TArray<FWbLifePlatform> Platforms;
 	int32 NX = 0, NY = 0;
+	int32 OX = 0, OY = 0;        // big maps and memory: the grid's south-west corner, map metres (the ground's window)
 	int32 Searches = 0;
 	double SearchMs = 0.0;
 
@@ -124,7 +125,7 @@ private:
 	};
 	int32 CellOf(double X, double Y) const
 	{
-		const int32 Cx = FMath::FloorToInt32(X), Cy = FMath::FloorToInt32(Y);
+		const int32 Cx = FMath::FloorToInt32(X) - OX, Cy = FMath::FloorToInt32(Y) - OY;
 		return (Cx >= 0 && Cy >= 0 && Cx < NX && Cy < NY) ? Cy * NX + Cx : -1;
 	}
 	void AddDeck(const FDeck& D);

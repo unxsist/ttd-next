@@ -84,6 +84,8 @@ public:
 	int32 NumQueuedChunks() const { return DirtyChunks.Num(); }
 	/** Chunks drawn now, and wanted but not built yet. */
 	int32 NumLiveChunks() const { return Live.Num(); }
+	/** Goes up each time the ground's fine fields move or are rebuilt (the life's walking grid follows them). */
+	uint32 GetGroundRevision() const { return GroundRevision; }
 	int32 NumMissingChunks() const;
 
 	UMaterialInstanceDynamic* GetTerrainMaterial() const { return TerrainMaterial; }
@@ -156,6 +158,7 @@ private:
 	TSharedPtr<FNextGround> NextGround;
 	TFuture<void> GroundTask;
 	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
+	uint32 GroundRevision = 1;
 	FBox2D GroundWindowAt(const FVector2D& Focus) const;
 	FVector2D FocusNow() const;
 	void SetGroundParams();

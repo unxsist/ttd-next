@@ -101,8 +101,15 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 	const FWbMapData& Map = Land.GetMap();
 	const FWbGround& Ground = InTerrain.GetGround();
 	FWbAssets& Assets = FWbAssets::Get();
-	NX = Map.W * 8;
-	NY = Map.H * 8;
+	// big maps and memory: 1 m cells over the ground's window round the camera (rebuilt when it moves, AWbLife::Tick),
+	// not the whole map (a 32 km map would be 19 GB). Outside it nobody plans a route.
+	OX = 0; OY = 0; NX = Map.W * 8; NY = Map.H * 8;
+	if (Ground.IsValid() && Ground.bWindowed)
+	{
+		const int32 X0 = FMath::Clamp(FMath::FloorToInt32(Ground.Min), 0, NX), Y0 = FMath::Clamp(FMath::FloorToInt32(Ground.MinYM), 0, NY);
+		const int32 X1 = FMath::Clamp(FMath::FloorToInt32(Ground.Min + Ground.Size()), 0, NX), Y1 = FMath::Clamp(FMath::FloorToInt32(Ground.MinYM + Ground.Size()), 0, NY);
+		OX = X0; OY = Y0; NX = FMath::Max(0, X1 - X0); NY = FMath::Max(0, Y1 - Y0);
+	}
 	Flag.Init(0, NX * NY);
 	Cost.Init(22, NX * NY);
 	CellLift.Init(0.0f, NX * NY);
@@ -194,9 +201,9 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 	{
 		for (int32 Cx = 0; Cx < NX; ++Cx)
 		{
-			const double X = Cx + 0.5, Y = Cy + 0.5;
+			const double X = Cx + OX + 0.5, Y = Cy + OY + 0.5;
 			const int32 C = Cy * NX + Cx;
-			const int32 Tx = Cx / 8, Ty = Cy / 8;
+			const int32 Tx = (Cx + OX) / 8, Ty = (Cy + OY) / 8;
 			const uint8 Kind = Map.Ground[Map.TileIndex(Tx, Ty)];
 			const float L = float(Lift(X, Y));
 			CellLift[C] = L;
@@ -252,10 +259,11 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		{
 			for (int32 Cx = FMath::FloorToInt32(Box.Min.X); Cx <= FMath::FloorToInt32(Box.Max.X); ++Cx)
 			{
-				if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY) { continue; }
+				const int32 Lx = Cx - OX, Ly = Cy - OY;
+				if (Lx < 0 || Ly < 0 || Lx >= NX || Ly >= NY) { continue; }
 				const FVector2D R(Cx + 0.5 - Pos.X, Cy + 0.5 - Pos.Y);
 				const FVector2D Lp(R.X * Cs - R.Y * Sn, R.X * Sn + R.Y * Cs);      // back into the object's space
-				if (Lp.X >= Min.X && Lp.X <= Max.X && Lp.Y >= Min.Y && Lp.Y <= Max.Y) { Flag[Cy * NX + Cx] |= Bits; }
+				if (Lp.X >= Min.X && Lp.X <= Max.X && Lp.Y >= Min.Y && Lp.Y <= Max.Y) { Flag[Ly * NX + Lx] |= Bits; }
 			}
 		}
 	};
@@ -265,8 +273,9 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 		{
 			for (int32 Cx = FMath::FloorToInt32(Pos.X - R); Cx <= FMath::FloorToInt32(Pos.X + R); ++Cx)
 			{
-				if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY) { continue; }
-				if (FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), Pos) <= R * R) { Flag[Cy * NX + Cx] |= Bits; }
+				const int32 Lx = Cx - OX, Ly = Cy - OY;
+				if (Lx < 0 || Ly < 0 || Lx >= NX || Ly >= NY) { continue; }
+				if (FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), Pos) <= R * R) { Flag[Ly * NX + Lx] |= Bits; }
 			}
 		}
 	};
@@ -412,6 +421,7 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail)
 	{
 		Links[I].CellA = CellOf(Links[I].A.X, Links[I].A.Y);
 		Links[I].CellB = CellOf(Links[I].B.X, Links[I].B.Y);
+		if (Links[I].CellA < 0 || Links[I].CellB < 0) { continue; }   // big maps: an end outside the grid's window
 		CellLinks.Add(Links[I].CellA, I);
 		CellLinks.Add(Links[I].CellB, I);
 	}
@@ -430,8 +440,9 @@ void FWbLifeWorld::AddObstacle(const FVector2D& Pos, double Radius)
 	{
 		for (int32 Cx = FMath::FloorToInt32(Pos.X - Radius); Cx <= FMath::FloorToInt32(Pos.X + Radius); ++Cx)
 		{
-			if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY) { continue; }
-			if (FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), Pos) <= Radius * Radius) { Flag[Cy * NX + Cx] |= Blocked | Soft; }
+			const int32 Lx = Cx - OX, Ly = Cy - OY;
+			if (Lx < 0 || Ly < 0 || Lx >= NX || Ly >= NY) { continue; }
+			if (FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), Pos) <= Radius * Radius) { Flag[Ly * NX + Lx] |= Blocked | Soft; }
 		}
 	}
 }
@@ -444,9 +455,10 @@ void FWbLifeWorld::TempBlock(const TArray<FVector3d>& Discs)
 		{
 			for (int32 Cx = FMath::FloorToInt32(D.X - D.Z); Cx <= FMath::FloorToInt32(D.X + D.Z); ++Cx)
 			{
-				if (Cx < 0 || Cy < 0 || Cx >= NX || Cy >= NY || FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), FVector2D(D.X, D.Y)) > D.Z * D.Z) { continue; }
-				Saved.Emplace(Cy * NX + Cx, Flag[Cy * NX + Cx]);
-				Flag[Cy * NX + Cx] |= Blocked | Tight;
+				const int32 Lx = Cx - OX, Ly = Cy - OY;
+				if (Lx < 0 || Ly < 0 || Lx >= NX || Ly >= NY || FVector2D::DistSquared(FVector2D(Cx + 0.5, Cy + 0.5), FVector2D(D.X, D.Y)) > D.Z * D.Z) { continue; }
+				Saved.Emplace(Ly * NX + Lx, Flag[Ly * NX + Lx]);
+				Flag[Ly * NX + Lx] |= Blocked | Tight;
 			}
 		}
 	}
@@ -481,7 +493,7 @@ void FWbLifeWorld::MarkTight()
 bool FWbLifeWorld::NearestFree(FVector2D& InOut, double MaxR) const
 {
 	if ((Flags(InOut.X, InOut.Y) & Avoid) == 0) { return true; }
-	const int32 Cx = FMath::FloorToInt32(InOut.X), Cy = FMath::FloorToInt32(InOut.Y), R = FMath::CeilToInt32(MaxR);
+	const int32 Cx = FMath::FloorToInt32(InOut.X) - OX, Cy = FMath::FloorToInt32(InOut.Y) - OY, R = FMath::CeilToInt32(MaxR);
 	double Best = MaxR * MaxR;
 	bool bFound = false;
 	FVector2D Out = InOut;
@@ -493,7 +505,7 @@ bool FWbLifeWorld::NearestFree(FVector2D& InOut, double MaxR) const
 			const int32 X = Cx + Dx, Y = Cy + Dy;
 			if (X < 0 || Y < 0 || X >= NX || Y >= NY || (Flag[Y * NX + X] & Avoid)) { continue; }
 			if (FMath::Abs(CellLift[Y * NX + X] - Level) > 0.5) { continue; }      // not down off the platform
-			const FVector2D P(X + 0.5, Y + 0.5);
+			const FVector2D P(X + OX + 0.5, Y + OY + 0.5);
 			const double D = FVector2D::DistSquared(P, InOut);
 			if (D < Best) { Best = D; Out = P; bFound = true; }
 		}
@@ -597,7 +609,7 @@ bool FWbLifeWorld::FindPath(const FVector2D& From, const FVector2D& To, TArray<F
 	for (int32 I = 0; I < Cells.Num(); ++I)
 	{
 		FWbLifePathPoint P;
-		P.P = FVector2D(Cells[I] % NX + 0.5, Cells[I] / NX + 0.5);
+		P.P = FVector2D(Cells[I] % NX + OX + 0.5, Cells[I] / NX + OY + 0.5);
 		if (I + 1 < Cells.Num())
 		{
 			const int32 A = Cells[I], B = Cells[I + 1];

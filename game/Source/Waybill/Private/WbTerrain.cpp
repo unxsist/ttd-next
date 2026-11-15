@@ -333,6 +333,7 @@ void AWbTerrain::FinishGround()
 	GroundPixelsA = MoveTemp(Next->PixelsA);
 	GroundPixelsB = MoveTemp(Next->PixelsB);
 	UploadGround();
+	++GroundRevision;
 	UE_LOG(LogWb, Display, TEXT("LogWb: ground: the fine fields moved to (%.0f, %.0f) .. (%.0f, %.0f), built off the game thread in %.0f ms"),
 		Ground.Min, Ground.MinYM, Ground.Min + Ground.Size(), Ground.MinYM + Ground.Size(), Next->Ms);
 }
@@ -615,7 +616,9 @@ void AWbTerrain::BuildWater()
 	// One mesh: 4 m cells wherever there is water or bank in the detail region, and the backdrop's
 	// water cells beyond it. The surface height comes from the land's water-level field, so a
 	// weir is simply a step in it.
-	const double Cell = 4.0;
+	// big maps and memory: twice the land masks' cells (4 m up to 8 km, 16 m on a 32 km map: a sheet that big at 4 m
+	// would be tens of millions of cells looked at).
+	const double Cell = FMath::Max(4.0, FWbLand::DetailCell * 2.0);
 	const int32 N = int32(FWbLand::DetailSize / Cell);
 	TArray<FWbMeshVertex> Vertices;
 	TArray<uint32> Indices;

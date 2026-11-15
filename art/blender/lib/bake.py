@@ -232,12 +232,9 @@ def bake_one(low, highs, kind, size, samples, extrusion, ray, margin=16, cage=No
         kw.update(normal_space=normal_space, normal_r="POS_X", normal_g="POS_Y", normal_b="POS_Z")
     if pass_filter:
         kw["pass_filter"] = pass_filter
-    from .gpulock import gpu_lock
-    with gpu_lock(label="(bake)"):
-        res = bpy.ops.object.bake(**kw)
-    if res != {"FINISHED"}:
-        raise RuntimeError(f"bake {kind} returned {res}")
-    a = _read(im)
+    from . import gpulock      # in a child Blender on the build PC: this process holds no video memory (gpulock.py)
+    w, h = im.size
+    a = gpulock.bake(kw, image=im.name, label=f"(bake {kind})").reshape(h, w, 4)[::-1].copy()
     if extra:
         high_materials.node_tree.nodes.remove(extra)
     for me, mats, idx in saved:
@@ -425,19 +422,15 @@ def vertex_ao(ob, samples=64, name="Color", tint=(1.0, 1.0, 1.0), sway=0.0, grou
     compat.select_only(ob)
     sc.render.bake.target = "VERTEX_COLORS"
     try:
-        from .gpulock import gpu_lock
-        with gpu_lock(label="(vertex bake)"):
-            res = bpy.ops.object.bake(type="AO", use_selected_to_active=False, target="VERTEX_COLORS", margin=0)
+        from . import gpulock      # in a child Blender on the build PC: this process holds no video memory (gpulock.py)
+        rgba = gpulock.bake(dict(type="AO", use_selected_to_active=False, target="VERTEX_COLORS", margin=0),
+                            vertex=(ob, "_ao"), label="(vertex bake)")
     finally:
         sc.render.bake.target = "IMAGE_TEXTURES"
         if g:
             shapes.remove(g)
-    if res != {"FINISHED"}:
-        raise RuntimeError(f"vertex AO bake returned {res}")
     n = len(me.vertices)
-    rgba = np.empty(n * 4, np.float32)
     attr = me.color_attributes["_ao"]
-    attr.data.foreach_get("color", rgba)
     ao = rgba.reshape(-1, 4)[:, 0].astype(np.float32)
     ao = np.maximum(1.0 - np.clip((1.0 - ao) * strength, 0.0, 1.0), floor)
     me.color_attributes.remove(attr)

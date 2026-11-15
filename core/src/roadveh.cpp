@@ -163,7 +163,8 @@ i32 obstacle_ahead(const Map& m, const RoadVehicle& v, u32 self, const std::vect
 // The towns' road bridges (objects whose id starts "bridge_road"): their footprint tiles carry a
 // straight road along the object at the level of the land at its ends.
 void refresh_bridges(World& w) {
-    if (w.road_cache.revision == w.land_revision) return;
+    // The towns' bridges are the map's: looked for again when the land has changed, at most every 30 s (a scan of every object).
+    if (w.road_cache.revision == w.land_revision || (w.road_cache.revision != 0xFFFFFFFFu && w.tick % 900u != 0)) return;
     w.road_cache.revision = w.land_revision;
     w.road_cache.bridges.clear();
     const Map& m = w.map;
@@ -851,6 +852,10 @@ bool plan_ahead(World& w, u32 slot, u32 avoid = kNoId) {
 
 i64 q_of_mm_s(i64 v) { return v * 65536 / kTicksPerSecond; }
 i64 allow_q(i64 brake_q, i64 dist_mm, i64 cap_q) { return isqrt64(cap_q * cap_q + 2 * brake_q * max_of<i64>(0, dist_mm) * 65536); }
+// The same squared: the caps are folded as squares and rooted once a vehicle a tick.
+i64 allow_sq(i64 brake_q, i64 dist_mm, i64 cap_q) { return cap_q * cap_q + 2 * brake_q * max_of<i64>(0, dist_mm) * 65536; }
+// An arc's cap, squared, in Q16 mm a tick: lat * r (mm^2/s^2) in those units.
+i64 arc_cap_sq(i32 lat_acc, i32 radius_mm) { return static_cast<i64>(lat_acc) * max_of(radius_mm, 500) * 65536 / (kTicksPerSecond * kTicksPerSecond) * 65536; }
 
 void arrive(World& w, u32 slot) {
     RoadVehicle& v = w.road_vehicles.at(slot);
@@ -1100,7 +1105,7 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
         --v.breakdown_slow;
     }
     const i64 v_now = v.speed_q;
-    i64 allow = q_of_mm_s(vmax);
+    i64 allow_s = q_of_mm_s(vmax) * q_of_mm_s(vmax); // squared until the end
     i64 hard = 1LL << 40; // never move further than this (mm)
     bool held_by_vehicle = false, held_by_crossing = false;
     // Caps of the steps ahead, the goal, the end of the plan, a full bay, a closed crossing.
@@ -1141,13 +1146,13 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
                 }
             }
         }
-        allow = min_of(allow, allow_q(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
+        allow_s = min_of(allow_s, allow_sq(brake_q, dist, q_of_mm_s(step_cap_mm_s(w, s))));
         if (s.rmin_mm > 0) { // its arcs, where they are
             i32 in_end = 0, out_start = 0;
             step_arcs(s, in_end, out_start);
-            const i64 cap = q_of_mm_s(arc_cap_mm_s(lat, s.rmin_mm));
-            if (in_end > from) allow = min_of(allow, allow_q(brake_q, dist, cap));
-            if (out_start < s.len) allow = min_of(allow, allow_q(brake_q, dist + max_of<i64>(0, out_start - from), cap));
+            const i64 cap2 = arc_cap_sq(lat, s.rmin_mm);
+            if (in_end > from) allow_s = min_of(allow_s, cap2 + 2 * brake_q * dist * 65536);
+            if (out_start < s.len) allow_s = min_of(allow_s, cap2 + 2 * brake_q * (dist + max_of<i64>(0, out_start - from)) * 65536);
         }
         if (v.goal_idx == k) hard = min_of<i64>(hard, dist + v.goal_off - from);
         dist += s.len - from;
@@ -1165,10 +1170,11 @@ void step_one(World& w, u32 slot, const std::vector<Occ>& occ, const std::vector
             hard = max_of<i64>(0, room);
             held_by_vehicle = true;
         }
-        allow = min_of(allow, allow_q(brake_q, max_of<i64>(0, ob - kRoadMinGapMm), max_of<i64>(0, lead_q)));
+        allow_s = min_of(allow_s, allow_sq(brake_q, max_of<i64>(0, ob - kRoadMinGapMm), max_of<i64>(0, lead_q)));
     }
     hard = clamp_of<i64>(hard, 0, 1 << 20); // (a kilometre: the square root below stays in range)
-    allow = min_of(allow, allow_q(brake_q, hard, 0));
+    allow_s = min_of(allow_s, allow_sq(brake_q, hard, 0));
+    const i64 allow = isqrt64(allow_s);
     // Power: the tractive effort, then the power at speed.
     const i64 v_mm_s = v_now * kTicksPerSecond / 65536;
     const i64 mass = max_of(vt->mass_kg, 500);

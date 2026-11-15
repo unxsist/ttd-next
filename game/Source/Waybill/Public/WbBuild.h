@@ -91,6 +91,7 @@ struct FWbBuildState
 	FVector PointerMap = FVector::ZeroVector;   // where the pointer meets the land, map metres
 	// Options of the tool in hand.
 	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
+	bool bRoadDirect = false;    // Engine A (night 3): road: Alt held, the one-corner shape instead of the way round (core 1's route)
 	bool bStayLevel = false;     // track: keep the starting level
 	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
 	int32 PlatformTiles = 5;     // platform: length of a click without a drag

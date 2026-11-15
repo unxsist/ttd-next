@@ -569,6 +569,11 @@ void AWbBuild::ReadKeys()
 			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
 		}
 	}
+	// Engine A (night 3): Alt held: the road drag takes the one-corner shape instead of finding its way round.
+	{
+		const bool bDirect = PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt);
+		if (bDirect != State.bRoadDirect) { State.bRoadDirect = bDirect; if (State.Tool == EWbBuildTool::Road) { bDirty = true; } }
+	}
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -857,7 +862,10 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
 	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
-	if (bRoadPlace) { Key = FIntPoint(PlaceTile.X * 4 + PlaceDoor, PlaceTile.Y); }
+	// Engine A (night 3): a stop or road depot not turned by R is the core's one click (it picks the stop or bay and its door).
+	const bool bSmartPlace = bRoadPlace && (State.DepotTurn & 3) == 0;
+	const int32 PointerMmX = FMath::RoundToInt32(State.PointerMap.X * 1000.0), PointerMmY = FMath::RoundToInt32(State.PointerMap.Y * 1000.0);
+	if (bRoadPlace) { Key = bSmartPlace ? FIntPoint(Tile.X * 4 + DoorEdge(Map, Tile, PointerXY), Tile.Y) : FIntPoint(PlaceTile.X * 4 + PlaceDoor, PlaceTile.Y); }
 	if (State.Tool == EWbBuildTool::Shipyard || State.Tool == EWbBuildTool::Quay) { Key = FIntPoint(Tile.X * 4 + WaterDoor, Tile.Y); }
 	// Engine A (night 3): an airport is placed with its footprint's middle at the pointer, turned by R, of the layout in hand.
 	int32 AirX = 0, AirY = 0, AirRot = 0, AirLayout = -1;
@@ -984,17 +992,21 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartTile != RoadTile)
 		{
-			Data->Command = Sim->DragRoad(Map, StartTile.X, StartTile.Y, RoadTile.X, RoadTile.Y, State.bBendLate, State.RoadClass);
+			Data->Command = Sim->DragRoad(Map, StartTile.X, StartTile.Y, RoadTile.X, RoadTile.Y, State.bBendLate, State.RoadClass, !State.bRoadDirect);
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::RoadStop)
 		{
-			Data->Command = wb::cmd::build_road_stop(PlaceTile.X, PlaceTile.Y, State.RoadStopKind, PlaceDoor, -1);
+			// Core 1's one click (api.md 20): on a road a drive-through stop, on free land a bay facing the road nearest the
+			// pointer. Turned with R: the kind in hand with its door turned from there.
+			const bool bLorry = State.RoadStopKind == wb::kPartLorryStop || State.RoadStopKind == wb::kPartLorryBay;
+			Data->Command = bSmartPlace ? Sim->RoadStop(Map, Tile.X, Tile.Y, bLorry, PointerMmX, PointerMmY)
+				: wb::cmd::build_road_stop(PlaceTile.X, PlaceTile.Y, State.RoadStopKind, PlaceDoor, -1);
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::RoadDepot)
 		{
-			Data->Command = wb::cmd::build_road_depot(PlaceTile.X, PlaceTile.Y, PlaceDoor);
+			Data->Command = bSmartPlace ? Sim->RoadDepot(Map, Tile.X, Tile.Y, PointerMmX, PointerMmY) : wb::cmd::build_road_depot(PlaceTile.X, PlaceTile.Y, PlaceDoor);
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::Canal && State.bDragging && StartTile != Tile)
@@ -2405,7 +2417,7 @@ void AWbBuildHud::DrawHUD()
 		Part(TEXT("bridge"), S.CostBridge);
 		Part(TEXT("tunnel"), S.CostTunnel);
 		if (!Split.IsEmpty() && (S.CostEarth != 0 || S.CostBridge != 0 || S.CostTunnel != 0)) { Y += Label(Split, X, Y, Dim); }
-		if (S.Tool == EWbBuildTool::Platform && S.bOk) { Y += Label(FString::Printf(TEXT("%lld houses, %lld people in reach"), S.Info[0], S.Info[1]), X, Y, Dim); }
+		if ((S.Tool == EWbBuildTool::Platform || S.Tool == EWbBuildTool::RoadStop) && S.bOk) { Y += Label(FString::Printf(TEXT("%lld houses, %lld people in reach"), S.Info[0], S.Info[1]), X, Y, Dim); }
 		if (S.Tool == EWbBuildTool::Track && S.bRouteCutShort) { Y += Label(TEXT("The route ends where it can"), X, Y, Dim); }
 		if (S.Tool == EWbBuildTool::Signal && S.bOk && S.StandingRoomM > 0.5)
 		{

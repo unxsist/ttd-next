@@ -11,6 +11,7 @@
 #include "WbCommon.h"
 #include "WbRailWorld.h"
 #include "WbUiSimHost.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "wb/balance.h"
 #include "wb/road.h"
 #include "wb/track.h"
@@ -29,6 +30,16 @@
 #include "UnrealClient.h"
 
 #include <string>
+
+// Night 3: the places' per-chunk cache (FWbUiWorldState::PlaceChunks): core 5's object chunks, and per chunk what was
+// read from it at which revision.
+struct FWbUiPlaceChunks
+{
+	wb::present::ObjectChunks Chunks;
+	struct FCell { bool bValid = false; wb::u32 Rev = 0; TArray<FWbUiBuilding> Village, Others; TArray<FWbUiOccluder> Occluders; };
+	TArray<FCell> Cells;
+	const void* Content = nullptr;
+};
 
 namespace
 {
@@ -356,40 +367,69 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	if (!Ms.content) { return; }
 	const wb::Content& Content = *Ms.content;
 
-	struct FBuilding { FVector2D Pos; double HalfX, HalfY, Height; int32 Kind; FString Id; int32 People = 0; };
-	TArray<FBuilding> Village, Others;
-	for (wb::u32 I = 0; I < Map.objects.slot_count(); ++I)
+	// The map's buildings and what can hide a train, by tile chunk (night 3, big maps: a region has over half a million
+	// objects). Core 5's ObjectChunks says which chunks changed since the last rebuild; only those are read again, with
+	// their ground heights; the rest come from the cache.
+	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces);
+	TArray<FWbUiBuilding> Village, Others;
 	{
-		if (!Map.objects.alive_at(I)) { continue; }
-		const wb::MapObject& O = Map.objects.at(I);
-		if (O.type >= Content.objects.size()) { continue; }
-		const wb::ObjectType& Type = Content.objects[O.type];
-		// Night 3 (big maps: hundreds of thousands of objects): only buildings are places, and only buildings and what
-		// stands 10 m or more can hide a train from a live view; everything else (trees, hedges) is passed over before
-		// its ground is asked for.
-		const bool bBuilding = Type.category == wb::ObjCategory::Building;
-		const bool bOccludes = (bBuilding ? Type.height_m >= 3 : Type.height_m >= 10) && (Type.flags & wb::kObjEdge) == 0;
-		if (!bBuilding && !bOccludes) { continue; }
-		const FVector2D Pos(O.x_mm / 1000.0, O.y_mm / 1000.0);
-		const bool bTurned = (O.rot & 1) != 0;
-		const bool bFoot = Type.fp_w > 0 && Type.fp_h > 0;
-		const double HalfX = bFoot ? (bTurned ? Type.fp_h : Type.fp_w) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
-		const double HalfY = bFoot ? (bTurned ? Type.fp_w : Type.fp_h) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
-		const double Z = Ground(Pos.X, Pos.Y);
-		if (bOccludes)
+		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Objects);
+		if (!WS->PlaceChunks) { WS->PlaceChunks = std::make_shared<FWbUiPlaceChunks>(); }
+		FWbUiPlaceChunks& Pc = *static_cast<FWbUiPlaceChunks*>(WS->PlaceChunks.get());
+		FWbUiSimHost::UpdateObjectChunks(Pc.Chunks, Map);
+		const int32 Cx = Pc.Chunks.chunks_x(), Cy = Pc.Chunks.chunks_y();
+		if (Pc.Cells.Num() != Cx * Cy || Pc.Content != &Content) { Pc.Cells.Reset(); Pc.Cells.SetNum(Cx * Cy); Pc.Content = &Content; }
+		int32 Redone = 0;
+		for (int32 y = 0; y < Cy; ++y)
 		{
-			// Anything this tall can stand between a live view's camera and its train.
-			FWbUiOccluder Occ;
-			Occ.Min = FVector((Pos.X - HalfX) * 100.0, -(Pos.Y + HalfY) * 100.0, (Z - 1.0) * 100.0);
-			Occ.Max = FVector((Pos.X + HalfX) * 100.0, -(Pos.Y - HalfY) * 100.0, (Z + Type.height_m) * 100.0);
-			WS->Occluders.Add(Occ);
+			for (int32 x = 0; x < Cx; ++x)
+			{
+				FWbUiPlaceChunks::FCell& Cell = Pc.Cells[y * Cx + x];
+				const wb::u32 Rev = Pc.Chunks.revision(x, y);
+				if (Cell.bValid && Cell.Rev == Rev) { continue; }
+				Cell = FWbUiPlaceChunks::FCell();
+				Cell.bValid = true; Cell.Rev = Rev;
+				++Redone;
+				for (const wb::u32 Id : Pc.Chunks.in_chunk(x, y))
+				{
+					const wb::MapObject* Op = Map.objects.get(Id);
+					if (!Op) { continue; }
+					const wb::MapObject& O = *Op;
+					if (O.type >= Content.objects.size()) { continue; }
+					const wb::ObjectType& Type = Content.objects[O.type];
+					// Only buildings are places, and only buildings and what stands 10 m or more can hide a train from a
+					// live view; trees and hedges are passed over before their ground is asked for.
+					const bool bBuilding = Type.category == wb::ObjCategory::Building;
+					const bool bOccludes = (bBuilding ? Type.height_m >= 3 : Type.height_m >= 10) && (Type.flags & wb::kObjEdge) == 0;
+					if (!bBuilding && !bOccludes) { continue; }
+					const FVector2D Pos(O.x_mm / 1000.0, O.y_mm / 1000.0);
+					const bool bTurned = (O.rot & 1) != 0;
+					const bool bFoot = Type.fp_w > 0 && Type.fp_h > 0;
+					const double HalfX = bFoot ? (bTurned ? Type.fp_h : Type.fp_w) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
+					const double HalfY = bFoot ? (bTurned ? Type.fp_w : Type.fp_h) * 4.0 : FMath::Max(Type.radius_dm / 10.0, 1.0);
+					const double Z = Ground(Pos.X, Pos.Y);
+					if (bOccludes)
+					{
+						// Anything this tall can stand between a live view's camera and its train.
+						FWbUiOccluder Occ;
+						Occ.Min = FVector((Pos.X - HalfX) * 100.0, -(Pos.Y + HalfY) * 100.0, (Z - 1.0) * 100.0);
+						Occ.Max = FVector((Pos.X + HalfX) * 100.0, -(Pos.Y - HalfY) * 100.0, (Z + Type.height_m) * 100.0);
+						Cell.Occluders.Add(Occ);
+					}
+					if (!bBuilding) { continue; }
+					const FString TypeId = Str(Type.id);
+					int32 Kind = INDEX_NONE;
+					for (int32 k = 0; k < UE_ARRAY_COUNT(VillageKinds); ++k) { if (TypeId.StartsWith(VillageKinds[k].Prefix)) { Kind = k; break; } }
+					(Kind != INDEX_NONE ? Cell.Village : Cell.Others).Add(FWbUiBuilding{ Pos, HalfX, HalfY, double(Type.height_m), Kind, TypeId, int32(Type.population), Z });
+				}
+			}
 		}
-		if (Type.category != wb::ObjCategory::Building) { continue; }
-		const FString Id = Str(Type.id);
-		int32 Kind = INDEX_NONE;
-		for (int32 k = 0; k < UE_ARRAY_COUNT(VillageKinds); ++k) { if (Id.StartsWith(VillageKinds[k].Prefix)) { Kind = k; break; } }
-		(Kind != INDEX_NONE ? Village : Others).Add(FBuilding{ Pos, HalfX, HalfY, double(Type.height_m), Kind, Id, int32(Type.population) });
+		for (const FWbUiPlaceChunks::FCell& Cell : Pc.Cells) { Village.Append(Cell.Village); Others.Append(Cell.Others); WS->Occluders.Append(Cell.Occluders); }
+		UE_LOG(LogWb, Verbose, TEXT("LogWb: interface: places read %d of %d chunks again"), Redone, Cx * Cy);
 	}
+	using FBuilding = FWbUiBuilding;
+	TArray<const FBuilding*> StationBuildings;      // the station houses, found once rather than per station
+	for (const FBuilding& B : Others) { if (B.Id.StartsWith(TEXT("station_building"))) { StationBuildings.Add(&B); } }
 	auto AddBox = [this](uint32 Thing, const FVector2D& Pos, double HalfX, double HalfY, double Z0, double Z1)
 	{
 		FWbUiPickBox B;
@@ -435,22 +475,23 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		FVector Anchor = Wb::ToUE(Mid.X, Mid.Y, Ground(Mid.X, Mid.Y) + 3.0);
 		FVector2D At = Mid;
 		double BestD = 70.0 * 70.0;
-		for (const FBuilding& B : Others)
+		for (const FBuilding* Sb : StationBuildings)
 		{
-			if (!B.Id.StartsWith(TEXT("station_building"))) { continue; }
+			const FBuilding& B = *Sb;
 			const double Dd = FVector2D::DistSquared(B.Pos, Mid);
 			if (Dd < BestD)
 			{
 				BestD = Dd; At = B.Pos;
-				const double Z = Ground(B.Pos.X, B.Pos.Y);
+				const double Z = B.Z;
 				Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Z + B.Height * RoofShare);
 			}
 		}
-		for (const FBuilding& B : Others)
+		for (const FBuilding* Sb : StationBuildings)
 		{
-			if (B.Id.StartsWith(TEXT("station_building")) && FVector2D::DistSquared(B.Pos, Mid) < 70.0 * 70.0)
+			const FBuilding& B = *Sb;
+			if (FVector2D::DistSquared(B.Pos, Mid) < 70.0 * 70.0)
 			{
-				const double Z = Ground(B.Pos.X, B.Pos.Y);
+				const double Z = B.Z;
 				AddBox(Thing, B.Pos, B.HalfX, B.HalfY, Z, Z + B.Height);
 			}
 		}
@@ -529,6 +570,37 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	}
 
 	// ---- towns: the simulation's own (their people, houses and what they offer come with every snapshot) ----
+	TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_Towns);
+	TMap<wb::u32, TArray<const FBuilding*>> TownHouses;
+	{
+		// Each house to its nearest town within 320 m, in one pass (towns by 256 m chunk, so only the near ones are asked).
+		TMap<int64, TArray<int32>> TownCells;
+		auto CellKey = [](double X, double Y) { return (int64(FMath::FloorToInt32(X / 256.0)) << 32) ^ int64(uint32(FMath::FloorToInt32(Y / 256.0))); };
+		for (int32 t = 0; t < int32(S.towns.size()); ++t) { TownCells.FindOrAdd(CellKey((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0)).Add(t); }
+		for (const TArray<FBuilding>* List : { &Village, &Others })
+		{
+			for (const FBuilding& B : *List)
+			{
+				if (B.People <= 0 && B.Kind == INDEX_NONE) { continue; }
+				int32 BestTown = INDEX_NONE;
+				double BestDd = 320.0 * 320.0;
+				for (int32 dy = -2; dy <= 2; ++dy)
+				{
+					for (int32 dx = -2; dx <= 2; ++dx)
+					{
+						const TArray<int32>* Near = TownCells.Find(CellKey(B.Pos.X + dx * 256.0, B.Pos.Y + dy * 256.0));
+						if (!Near) { continue; }
+						for (const int32 t : *Near)
+						{
+							const double Dd = FVector2D::DistSquared(B.Pos, FVector2D((S.towns[t].cx + 0.5) * 8.0, (S.towns[t].cy + 0.5) * 8.0));
+							if (Dd < BestDd) { BestDd = Dd; BestTown = t; }
+						}
+					}
+				}
+				if (BestTown != INDEX_NONE) { TownHouses.FindOrAdd(S.towns[BestTown].id).Add(&B); }
+			}
+		}
+	}
 	for (const wb::TownStatus& Ts : S.towns)
 	{
 		const uint32 Thing = ThingId(TEXT("town"), Ts.id);
@@ -537,27 +609,14 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		Town.bReal = true;
 		Town.Id = FString::Printf(TEXT("w%u"), Ts.id);
 		Town.Name = Str(Ts.name);
-		// A house belongs to the nearest town (within 40 tiles, as the simulation counts them): pointing at it is pointing at its town.
+		// A house belongs to the nearest town (within 40 tiles, as the simulation counts them): pointing at it is pointing
+		// at its town. Every house was given its town once, above (TownOf), not once per town.
 		const FBuilding* Near = nullptr;
-		auto Mine = [&](const FBuilding& B)
+		for (const FBuilding* Bp : TownHouses.FindOrAdd(Ts.id))
 		{
-			const double Dd = FVector2D::DistSquared(B.Pos, Centre);
-			if (Dd > 320.0 * 320.0) { return false; }
-			for (const wb::TownStatus& Other : S.towns)
-			{
-				if (Other.id != Ts.id && FVector2D::DistSquared(B.Pos, FVector2D((Other.cx + 0.5) * 8.0, (Other.cy + 0.5) * 8.0)) < Dd) { return false; }
-			}
-			return true;
-		};
-		for (const TArray<FBuilding>* List : { &Village, &Others })
-		{
-			for (const FBuilding& B : *List)
-			{
-				if ((B.People <= 0 && B.Kind == INDEX_NONE) || !Mine(B)) { continue; }
-				const double Z = Ground(B.Pos.X, B.Pos.Y);
-				AddBox(Thing, B.Pos, B.HalfX, B.HalfY, Z, Z + B.Height);
-				if (B.Kind != 5 && (!Near || FVector2D::DistSquared(B.Pos, Centre) < FVector2D::DistSquared(Near->Pos, Centre))) { Near = &B; }
-			}
+			const FBuilding& B = *Bp;
+			AddBox(Thing, B.Pos, B.HalfX, B.HalfY, B.Z, B.Z + B.Height);
+			if (B.Kind != 5 && (!Near || FVector2D::DistSquared(B.Pos, Centre) < FVector2D::DistSquared(Near->Pos, Centre))) { Near = &B; }
 		}
 		for (const wb::StationView& St : Ms.stations) { if (St.town == Ts.id) { Town.Stations.Add(FString::Printf(TEXT("s%u"), St.id)); } }
 		M.Towns.Add(Town);
@@ -611,7 +670,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		{
 			Sum += B.Pos;
 			++Count[B.Kind];
-			const double Z = Ground(B.Pos.X, B.Pos.Y);
+			const double Z = B.Z;
 			AddBox(Thing, B.Pos, B.HalfX, B.HalfY, Z, Z + B.Height);
 		}
 		for (int32 k = 0; k < UE_ARRAY_COUNT(VillageKinds); ++k)
@@ -639,7 +698,7 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 		{
 			FWbUiPlace Place;
 			Place.Thing = ThingId(TEXT("landmark"), 0); Place.Type = 3; Place.Key = TEXT("mill"); Place.Name = TEXT("Windmill");
-			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, Ground(B.Pos.X, B.Pos.Y) + B.Height * RoofShare);
+			Place.Anchor = Wb::ToUE(B.Pos.X, B.Pos.Y, B.Z + B.Height * RoofShare);
 			Place.MapPos = FVector2f(float(B.Pos.X), float(B.Pos.Y));
 			WS->Places.Add(Place);
 			break;
@@ -647,7 +706,12 @@ void UWbUiSubsystem::BuildPlaces(const wb::Snapshot& S)
 	}
 
 	// ---- the mini-map picture: the simulation's map, north up, four pixels to a tile ----
+	// Night 3: drawn again when the track changes, else at most every 60 s on a big map (every 5 s on a county).
+	const bool bBigMap = Map.width() > 1024;
+	if (!WS->MiniTexture.IsValid() || Ms.track_revision != WS->MiniTrackRev || FPlatformTime::Seconds() - WS->MiniAt > (bBigMap ? 60.0 : 5.0))
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(WbUi_BuildPlaces_MiniMap);
+		WS->MiniTrackRev = Ms.track_revision; WS->MiniAt = FPlatformTime::Seconds();
 		// Night 3: a region (4,096 tiles) is drawn a pixel for every few tiles: never more than 1,024 px across.
 		const int32 St = FMath::Max(1, FMath::Max(Map.width(), Map.height()) / 1024);
 		const int32 Tw = Map.width(), Th = Map.height(), K = St > 1 ? 1 : FMath::Clamp(256 / FMath::Max(1, FMath::Max(Tw, Th)), 1, 8);

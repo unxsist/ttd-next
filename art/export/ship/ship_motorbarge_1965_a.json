@@ -138,7 +138,7 @@
   "nosnow_hull_under",
   "m_hull_boot",
   "m_ship_deck",
-  "m_hull_black",
+  "m_ship_oxide",
   "m_hull_paint2",
   "m_ship_cream",
   "m_ship_hatch",
@@ -164,7 +164,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3929112,
+ "bytes": 3929124,
  "problems": [],
  "notes": "Welded motor barge of about 1968 (the same 38.5 x 5.05 m, so it fits the 6 m locks), a family aboard: the wheelhouse on its hydraulic column, radar, two exhausts. Anchor `car`: stand the skipper's car (car_1965_a or later) on the aft deck there, facing +X, when the engine likes; diesel exhaust at exhaust_main. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 5.05,
@@ -247,15 +247,15 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_hull_black": {
-   "texture": "hull_steel_painted",
+  "m_ship_oxide": {
+   "texture": "hull_steel_rusty",
    "library": "ships",
    "covers_m": [
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.35,
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -465,13 +465,13 @@
    "roughness": 0.78,
    "metallic": 0.0
   },
-  "m_hull_black": {
+  "m_ship_oxide": {
    "base_color_linear": [
-    0.0103,
-    0.0103,
-    0.011
+    0.162,
+    0.0319,
+    0.016
    ],
-   "roughness": 0.5,
+   "roughness": 0.6,
    "metallic": 0.0
   },
   "m_hull_paint2": {
@@ -682,7 +682,7 @@
   "coverage": 0.487,
   "area_m2": 1255.36,
   "borrowed_faces": 1440,
-  "seconds": 18.3,
+  "seconds": 16.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

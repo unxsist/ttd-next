@@ -479,26 +479,7 @@ struct ShipPoint {
     u32 lock = kNoId; // kPointLockWait, kPointChamber: the lock
 };
 
-struct Ship {
-    // (What every carrier has; becomes the shared Carrier base when it lands: docs/core/api.md 20.1.)
-    WorldId world = kHomeWorld;
-    u8 owner = 0;
-    u32 line = kNoId;
-    std::vector<u16> vehicles; // one: the ship's type
-    std::vector<CargoLoad> cargo;
-    u32 last_station = kNoId;
-    u32 depot = kNoId;         // the shipyard it was bought at or stands in
-    WaitReason reason = WaitReason::None;
-    bool loaded_last_step = false;
-    i32 built_year = 0;
-    u32 built_q16 = 0;
-    bool ever_left = false;
-    i64 price_paid = 0;
-    u32 built_tick = 0;
-    MoneyPair month;
-    MoneyPair last_month;
-    i64 income_total = 0;
-
+struct Ship : Carrier {
     ShipState state = ShipState::InDepot;
     std::vector<ShipPoint> route; // the leg: route[0] where it set out; it moves from route[seg] to route[seg + 1]
     u32 seg = 0;

@@ -104,6 +104,17 @@ void for_each_line_vehicle(const World& w, Fn fn) {
         }
         fn(v);
     }
+    for (u32 i = 0; i < w.ships.slot_count(); ++i) { // ships (docs/core/api.md 22)
+        if (!w.ships.alive_at(i)) continue;
+        const Ship& sh = w.ships.at(i);
+        if (sh.line == kNoId || sh.hold || sh.depot_target != kNoId || sh.vehicles.empty() || sh.vehicles[0] >= w.content->vehicles.size()) continue;
+        const VehicleType& type = w.content->vehicles[sh.vehicles[0]];
+        LineVehicle v;
+        v.line = sh.line;
+        v.speed_mm_s = type.max_speed_mm_s;
+        if (type.cargo >= 0 && type.cargo < kMaxCargo && type.capacity > 0) v.cap[type.cargo] += static_cast<u32>(type.capacity);
+        fn(v);
+    }
 }
 
 i64 tile_distance_mm(const Map& m, u32 a, u32 b) {
@@ -671,6 +682,15 @@ void demand_set_rule(World& w, u8 rule) {
             l.paid = 0;
         }
     }
+    for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+        if (!w.ships.alive_at(i)) continue;
+        for (CargoLoad& l : w.ships.at(i).cargo) {
+            l.from = l.to = kPlaceNone;
+            l.target = l.next = kNoId;
+            l.transit = 0;
+            l.paid = 0;
+        }
+    }
     for (u32 i = 0; i < w.lines.slot_count(); ++i)
         if (w.lines.alive_at(i)) w.lines.at(i).leg_income_month = w.lines.at(i).leg_income_last = 0;
     for (u32 i = 0; i < w.towns.slot_count(); ++i)
@@ -1056,6 +1076,17 @@ void demand_save(const World& w, Writer& o) {
             o.put_i64(l.paid);
         }
     }
+    for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+        if (!w.ships.alive_at(i)) continue;
+        for (const CargoLoad& l : w.ships.at(i).cargo) {
+            put_place(o, l.from);
+            put_place(o, l.to);
+            o.put_u32(l.target);
+            o.put_u32(l.next);
+            o.put_u32(l.transit);
+            o.put_i64(l.paid);
+        }
+    }
     for (u32 i = 0; i < w.towns.slot_count(); ++i)
         if (w.towns.alive_at(i)) put_flows(o, w.towns.at(i).flows);
     for (u32 i = 0; i < w.industries.slot_count(); ++i)
@@ -1115,6 +1146,17 @@ bool demand_load(World& w, Reader& r) {
     for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
         if (!w.road_vehicles.alive_at(i)) continue;
         for (CargoLoad& l : w.road_vehicles.at(i).cargo) {
+            l.from = get_place(r);
+            l.to = get_place(r);
+            l.target = r.get_u32();
+            l.next = r.get_u32();
+            l.transit = r.get_u32();
+            l.paid = r.get_i64();
+        }
+    }
+    for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+        if (!w.ships.alive_at(i)) continue;
+        for (CargoLoad& l : w.ships.at(i).cargo) {
             l.from = get_place(r);
             l.to = get_place(r);
             l.target = r.get_u32();

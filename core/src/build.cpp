@@ -1635,6 +1635,7 @@ void apply_undo(World& w, i32 which) {
         std::vector<u32> back; // the locks the tiles made or took away
         for (const UndoTile& ut : rec.tiles) back.push_back(ut.index);
         water_sync_locks(w, back);
+        water_sync_parts(w);
     }
     for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
         u32 id = rec.objects[k].id;

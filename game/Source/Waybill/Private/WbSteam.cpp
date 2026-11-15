@@ -540,11 +540,15 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 	for (auto& Pair : Groups)
 	{
 		const auto& Ids = Pair.Value;
+		// perf-cpu: a plume over 500 m from the camera updates a quarter of its puffs a frame (the shading is eased in, and
+		// at that distance a puff is a few pixels): the chimneys of a whole town kept 5,200 puffs at 2-2.5 ms a frame.
+		const bool bFar = Ids.Num() > 0 && FVector::DistSquared(WbRail::ToUE(Puffs[Ids[0]].Pos), CameraUE) > FMath::Square(50000.0);
+		const uint32 Stride = bFar ? 4u : (Ids.Num() > 90 ? 3u : 1u);
 		for (const int32 i : Ids)
 		{
 			FPuff& P = Puffs[i];
 			const bool bNew = P.Age < Dt * 1.5f;
-			if (!bNew && Ids.Num() > 90 && uint32(i) % 3u != Phase % 3u) { continue; }
+			if (!bNew && Stride > 1u && uint32(i) % Stride != Phase % Stride) { continue; }
 			float Sum = 0.0f;
 			for (const int32 j : Ids)
 			{
@@ -559,7 +563,7 @@ void FWbSteam::Update(const FWbTrainRender& TrainRender, double DeltaSeconds, co
 				Sum += OpacityOf(Q) * float(FMath::Exp(-Perp2 / (R * R * 1.1))) * FMath::Min(1.0f, float(Along) / FMath::Max(R, 0.05f));
 			}
 			const float Target = FMath::Exp(-ShadowStrength * Sum);
-			P.Shadow = bNew ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * (Ids.Num() > 90 ? 21.0f : 7.0f)));
+			P.Shadow = bNew ? Target : FMath::Lerp(P.Shadow, Target, 1.0f - FMath::Exp(-Dt * (Stride > 1u ? 7.0f * float(Stride) : 7.0f)));
 		}
 	}
 

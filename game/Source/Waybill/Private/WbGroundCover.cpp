@@ -519,7 +519,11 @@ void AWbGroundCover::Tick(float DeltaTime)
 		// rail (building): a few of the chunks that wait, grown side by side and planted here.
 		// rail (the decades): streaming in as the view moves takes more a frame than a regrowth after building.
 		const int32 PerFrame = FMath::RoundToInt32(FWbTune::Get().F(bStream ? TEXT("cover.stream_per_frame") : TEXT("cover.regrow_per_frame"), bStream ? 8.0f : 2.0f));
-		const int32 Count = FMath::Min(Queued.Num(), FMath::Max(1, PerFrame));
+		// perf-cpu: as many as fit the frame's budget (cover.stream_ms, 3 ms) by what a chunk has cost lately: following a train
+		// fast, eight chunks a frame made frames of 90-180 ms.
+		const double Budget = FWbTune::Get().F(TEXT("cover.stream_ms"), 3.0f);
+		const int32 Count = FMath::Min3(Queued.Num(), FMath::Max(1, PerFrame), FMath::Max(1, FMath::FloorToInt32(Budget / FMath::Max(ChunkMsAvg, 0.2))));
+		const double C0 = FPlatformTime::Seconds();
 		TArray<FGrown> Grown;
 		Grown.SetNum(Count);
 		ParallelFor(Count, [&](int32 I) { Grow(Chunks[Queued[I]], Grown[I]); });
@@ -528,6 +532,7 @@ void AWbGroundCover::Tick(float DeltaTime)
 			TotalInstances -= Chunks[Queued[I]].Instances;
 			Plant(Chunks[Queued[I]], Grown[I]);
 		}
+		ChunkMsAvg = FMath::Lerp(ChunkMsAvg, (FPlatformTime::Seconds() - C0) * 1000.0 / Count, 0.25);
 		Queued.RemoveAt(0, Count, EAllowShrinking::No);
 	}
 	if (TuneRevision != FWbTune::Get().Revision)

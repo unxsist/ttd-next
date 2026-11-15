@@ -1186,6 +1186,52 @@ if (WeirC.w > 0.01 && Sheet < 0.5)
     OBright = 0.84 + 0.50 * weBoil + 0.16 * weStreak;
     OLift = max(weBoil * 0.70, weStreak * 0.40);
 }
+// >>> the sea (engine C, night 3). Where the water lies at the county's sea level (SeaLevel, metres; set by the game when the
+// map has a sea, far below everything otherwise): a long swell rolling in on the wind, and the surf. The kind map's blue is
+// the distance to the shore (metres, negative in the water, out to 16 m): crests run in toward the beach, steepen and break
+// white over the last ten metres, and the swash laps at the waterline.
+OSea = 0.0;
+if (SeaLevel > -100.0 && abs(hz - SeaLevel) < 0.12)
+{
+    OSea = 1.0;
+    // the swell: two long-crested trains, a little apart in heading, and a short chop on top
+    float2 sw1 = normalize(float2(wd.x, wd.y) + float2(0.25, 0.1));
+    float2 sw2 = normalize(float2(wd.x, wd.y) - float2(0.2, 0.3));
+    float k1 = 6.2832 / 34.0, k2 = 6.2832 / 21.0;
+    float w1 = sqrt(9.81 * k1), w2 = sqrt(9.81 * k2);
+    g -= sw1 * (0.055 * cos(dot(m, sw1) * k1 - w1 * WindTime));
+    g -= sw2 * (0.035 * cos(dot(m, sw2) * k2 - w2 * WindTime + 1.7));
+    // the shore: the distance, smoothed between the kind map's 2 m texels, and the way to the beach
+    int smax = int(KindRect.w) - 1;
+    float2 st = (WP.xy - KindRect.xy) * KindRect.z * KindRect.w - 0.5;
+    int2 s0 = clamp(int2(floor(st)), 0, smax), s1 = clamp(s0 + 1, 0, smax);
+    float2 sf = frac(st);
+    float b00 = KindMap.Load(int3(s0.x, s0.y, 0)).b, b10 = KindMap.Load(int3(s1.x, s0.y, 0)).b;
+    float b01 = KindMap.Load(int3(s0.x, s1.y, 0)).b, b11 = KindMap.Load(int3(s1.x, s1.y, 0)).b;
+    float sb = lerp(lerp(b00, b10, sf.x), lerp(b01, b11, sf.x), sf.y);
+    float sd = max(-(sb * 255.0 - 128.0) / 7.9, 0.0);             // metres out from the waterline
+    float2 sgr = float2(b10 - b00 + b11 - b01, -(b01 - b00 + b11 - b10));   // toward the land, map axes (the texture's rows run south)
+    float2 toShore = normalize(sgr + float2(1e-5, 0.0));
+    if (sd < 15.5)
+    {
+        // breakers: crests parallel to the beach, coming in every eight seconds, broken by noise along their length
+        float along = dot(m, float2(-toShore.y, toShore.x));
+        float wob = (fn.noise(float2(along * 0.07, Time * 0.05)) - 0.5) * 6.0 + (fn.noise(float2(along * 0.31, 3.0)) - 0.5) * 1.5;
+        float ph = (sd + wob) * 0.42 + Time * 0.78;
+        float crest = smoothstep(0.80, 0.97, sin(ph));
+        float breaking = smoothstep(11.0, 4.0, sd) * smoothstep(0.0, 1.2, sd);
+        float spill = smoothstep(0.55, 0.62, fn.noise(m * 1.7 + float2(Time * 0.3, -Time * 0.2)) * 0.6 + fn.noise(m * 5.3) * 0.4);
+        float surf = crest * breaking * (0.55 + 0.45 * spill);
+        // behind each breaker a sheet of spent foam, thinning; the swash: a lace edge sliding up and back at the waterline
+        float spent = smoothstep(0.2, 0.95, sin(ph - 0.9)) * breaking * 0.45 * smoothstep(0.52, 0.66, fn.noise(m * 2.4 + Time * 0.1));
+        float swash = (1.0 - smoothstep(0.2, 1.6 + 0.8 * sin(Time * 0.78 + along * 0.05), sd)) * smoothstep(0.45, 0.62, fn.noise(m * 3.1 + float2(0.0, Time * 0.4)));
+        OFoam = saturate(max(OFoam, max(surf, max(spent, swash))));
+        g += toShore * crest * breaking * 0.25;                  // the steep face of the wave as it stands up
+        OBright = max(OBright, 1.0 + 0.25 * surf);
+        OLift = max(OLift, surf * 0.5);
+    }
+}
+// <<< the sea
 // >>> ships (engine C, night 3: Source/Waybill/Public/WbModes.h). The waves a moving hull makes, in the surface itself, so the
 // sky's reflection breaks behind and beside it: transverse waves across its track (their length is set by its speed:
 // 2 pi v^2 / g) curving back to the two arms of the 19.5 degree wedge, and short divergent crests along the arms. ShipP0..3:
@@ -1284,8 +1330,8 @@ def build_water(mpc, index, world_dir):
     ripples = import_texture(os.path.join(world_dir, "water_ripples", "normal.png"), f"{TEX}/World/water_ripples", "T_water_ripples_N", "normal", flip_green=False)
     cover = float(index["water_ripples"]["covers_m"][0]) if "water_ripples" in index else 3.12
     black = unreal.load_asset("/Engine/EngineResources/Black")
-    g.tex_object("KindMap", black, S.SAMPLERTYPE_LINEAR_COLOR)       # set by the game; kept for the shore distance
-    g.vector("KindRect", (0, 0, 1e-6, 2048))
+    kindmap = g.tex_object("KindMap", black, S.SAMPLERTYPE_LINEAR_COLOR)       # set by the game: the shore distance (the sea's surf)
+    g.node_kindrect = g.vector("KindRect", (0, 0, 1e-6, 2048))
     c = g.custom(WATER, [("WP", g.node(unreal.MaterialExpressionWorldPosition)), ("Time", g.node(unreal.MaterialExpressionTime)),
                          ("Ripples", g.tex_object("Ripples", ripples, S.SAMPLERTYPE_NORMAL)), ("Cover", g.scalar("RippleCover", cover)),
                          ("Flow", g.vector("Flow", (1.0, 0.05, 0.22, 0)), "RGBA"), ("Ripple", g.scalar("Ripple", 1.0)), ("Rough", g.scalar("Roughness", 0.045)),
@@ -1297,9 +1343,11 @@ def build_water(mpc, index, world_dir):
                          ("ShipP0", g.vector("ShipP0", (0, 0, 1, 0)), "RGBA"), ("ShipP1", g.vector("ShipP1", (0, 0, 1, 0)), "RGBA"),
                          ("ShipP2", g.vector("ShipP2", (0, 0, 1, 0)), "RGBA"), ("ShipP3", g.vector("ShipP3", (0, 0, 1, 0)), "RGBA"),
                          ("ShipS", g.vector("ShipS", (0, 0, 0, 0)), "RGBA"), ("ShipL", g.vector("ShipL", (0, 0, 0, 0)), "RGBA"),
+                         # the sea (engine C): the county's sea level, and the shore distance in the kind map
+                         ("SeaLevel", g.scalar("SeaLevel", -1000.0)), ("KindMap", kindmap), ("KindRect", g.node_kindrect),
                          ("UV", g.node(unreal.MaterialExpressionTextureCoordinate)), ("VC", g.node(unreal.MaterialExpressionVertexColor)),
                          ("VN", g.node(unreal.MaterialExpressionVertexNormalWS))],
-                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1)])
+                 F1, "Water", outputs=[("ONormal", F3), ("OFoam", F1), ("OBright", F1), ("OLift", F1), ("OSea", F1)])
     g.out(c, "ONormal", MP.MP_NORMAL)
     g.out(c, "return", MP.MP_ROUGHNESS)
     # the foam's colour; whiter where the weir churns air into it (OBright)
@@ -1329,8 +1377,13 @@ return float3(0.0, 0.0, h * k);
     g.out(c, "OFoam", MP.MP_OPACITY)          # the coverage of a lit layer on top of the water: foam at the weir
     slw = g.node(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, x=200)
     # Per centimetre. Peat and silt: blue is swallowed first, then red; what comes back out is a green-brown.
-    g.link(g.vector("Absorption", (0.0240, 0.0170, 0.0420)), "", slw, "AbsorptionCoefficients")
-    g.link(g.vector("Scattering", (0.0034, 0.0036, 0.0016)), "", slw, "ScatteringCoefficients")
+    # The sea (engine C): clearer water, grey-green over depth, turquoise over sand in the shallows.
+    absn = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Absorption", (0.0240, 0.0170, 0.0420))),
+                    ("S", g.vector("SeaAbsorption", (0.0062, 0.0021, 0.0034))), ("K", c, "OSea")], F3, "AbsorptionMix")
+    scat = g.custom("return lerp(R.rgb, S.rgb, saturate(K));", [("R", g.vector("Scattering", (0.0034, 0.0036, 0.0016))),
+                    ("S", g.vector("SeaScattering", (0.0016, 0.0030, 0.0026))), ("K", c, "OSea")], F3, "ScatteringMix")
+    g.link(absn, "", slw, "AbsorptionCoefficients")
+    g.link(scat, "", slw, "ScatteringCoefficients")
     g.link(g.scalar("PhaseG", 0.5), "", slw, "PhaseG")
     g.link(g.scalar("ColorScaleBehindWater", 1.0), "", slw, "ColorScaleBehindWater")
     return g.finish()
@@ -1339,9 +1392,9 @@ return float3(0.0, 0.0, h * k);
 def check_others():
     """The water and the ground cover as stand-alone functions, for the same syntax check."""
     return "\n".join([
-        "Texture2D Ripples; SamplerState RipplesSampler;",
+        "Texture2D Ripples; SamplerState RipplesSampler; Texture2D KindMapT;",
         "float WaterFn(float3 WP, float Time, float Cover, float4 Flow, float Ripple, float Rough, float4 WindDir, float WindTime,"
-        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float4 ShipP0, float4 ShipP1, float4 ShipP2, float4 ShipP3, float4 ShipS, float4 ShipL, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright, out float OLift)\n{\n" + WATER + "\n}",
+        " float4 WeirA, float4 WeirB, float4 WeirC, float WeirTime, float Sheet, float4 ShipP0, float4 ShipP1, float4 ShipP2, float4 ShipP3, float4 ShipS, float4 ShipL, float SeaLevel, Texture2D KindMap, float4 KindRect, float2 UV, float3 VC, float3 VN, out float3 ONormal, out float OFoam, out float OBright, out float OLift, out float OSea)\n{\n" + WATER + "\n}",
         "Texture2D BaseTex; SamplerState BaseTexSampler; Texture2DArray TexD; SamplerState TexDSampler;",
         "\n".join(f"#define S_{d} {i}" for i, (d, _) in enumerate(TERRAIN_SLICES)),
         "float3 CoverColourFn(float2 UV, float3 WP, float3 VC, float A, float TR, float TG, float TB, float Look, float Herb, float OwnColour, float Brightness, float Occlusion, float FlowerTint,"
@@ -1350,7 +1403,7 @@ def check_others():
         "float3 CoverWpoFn(float3 WP, float3 Cam, float3 Local, float A, float Rnd, float Limit, float ScaleZ, float Kind, float Date, float Herb, float GroundPx, float WindTime,"
         " float4 WindDir, float WindStrength, float Flowers, float Snow, float Season, float CropGrowth)\n{\n" + COVER_WPO + "\n}",
         "float4 main2(float4 p : SV_Position, float3 wp : TEXCOORD0) : SV_Target\n{\n    float3 n; float f;\n"
-        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, wp.xy, 1, 1, n, f, f, f);\n"
+        "    float r = WaterFn(wp, 1, 3, 1, 1, 0.05, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, KindMapT, 1, wp.xy, 1, 1, n, f, f, f, f);\n"
         "    float3 c = CoverColourFn(wp.xy, wp, 1, 1, 1, 1, 1, 0, 0, 0.7, 1, 0.6, 0, 1, 1, 0, 0) + CoverWpoFn(wp, 0, wp, 1, 0.5, 0.1, 1, 0, 0.5, 0, 0.0001, 1, 1, 1, 1, 0, 0, 1);\n"
         "    return float4(c + n + r + f, 1);\n}",
     ])

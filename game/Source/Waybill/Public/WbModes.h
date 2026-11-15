@@ -200,6 +200,7 @@ private:
 	void ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out);
 	TMap<int32, TArray<FWbPlaced::FItem>> CanalChunks;
 	const void* CanalMapSeen = nullptr;
+	double SeaLevel = -1000.0, SeaLevelSet = -2000.0;   // the county's sea (M_Water's SeaLevel: swell and surf)
 	std::shared_ptr<const void> CanalMapHeld;   // the snapshot's map the chunks were read from (kept alive to compare against)
 	struct FGateSet { TWeakObjectPtr<UInstancedStaticMeshComponent> Component; TArray<FTransform> Xf; };
 	TMap<FName, FGateSet> Gates;

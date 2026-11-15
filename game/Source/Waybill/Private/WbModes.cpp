@@ -1317,6 +1317,7 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 			for (int32 X = X0; X < X1; ++X)
 			{
 				const wb::Tile& T = M.tile(X, Y);
+				if (T.ground == uint8(wb::Ground::Water) && wb::water_work(T) == wb::kWorkSea) { SeaLevel = double(T.water_level); }
 				if (T.ground != uint8(wb::Ground::Water) || wb::water_work(T) != wb::kWorkCanal) { continue; }
 				int32 Ways = 0;
 				for (int32 E = 0; E < 4; ++E)
@@ -1361,6 +1362,11 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 		}
 		CanalMapSeen = Snap.map.get();
 		CanalMapHeld = std::static_pointer_cast<const void>(Snap.map);
+	}
+	if (SeaLevel != SeaLevelSet)
+	{
+		if (const AWbTerrain* Terrain = AWbTerrain::Get(Owner)) { if (UMaterialInstanceDynamic* W = Terrain->GetWaterMaterial()) { W->SetScalarParameterValue(TEXT("SeaLevel"), float(SeaLevel)); SeaLevelSet = SeaLevel; } }
+		UE_LOG(LogWb, Display, TEXT("LogWb: modes: the sea at %.1f m (swell and surf)"), SeaLevel);
 	}
 	TArray<FWbPlaced::FItem> All;
 	for (const TPair<int32, TArray<FWbPlaced::FItem>>& C : CanalChunks) { All.Append(C.Value); }

@@ -1415,9 +1415,10 @@ bool AWbBuild::SupportsTool(const FString& Id) const
 	// (each needs its core's commands on main first).
 	static const TCHAR* Known[] = { TEXT("track"), TEXT("station"), TEXT("depot"), TEXT("signals"), TEXT("upgrade"), TEXT("guideway"), TEXT("land"), TEXT("remove"),
 		TEXT("road"), TEXT("road.stop"), TEXT("road.bay"), TEXT("road.depot") };
-	// Water's tools are in (Canal, Lock, Quay, Shipyard) and say yes here once they are seen working in game.
-	if (FWbTune::Get().F(TEXT("build.water_tools"), 0.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
-	if (FWbTune::Get().F(TEXT("build.air_tools"), 0.0f) > 0.5f && Id == TEXT("air.airport")) { return true; }
+	// Water's tools (canal, lock, quay, shipyard) and the airport: seen working in game on 15 November (the showcase take,
+	// Marlvale 1965). Tune build.water_tools / build.air_tools 0 turn them off again.
+	if (FWbTune::Get().F(TEXT("build.water_tools"), 1.0f) > 0.5f && Id.StartsWith(TEXT("water."))) { return true; }
+	if (FWbTune::Get().F(TEXT("build.air_tools"), 1.0f) > 0.5f && Id == TEXT("air.airport")) { return true; }
 	for (const TCHAR* K : Known) { if (Id == K) { return true; } }
 	return false;
 }

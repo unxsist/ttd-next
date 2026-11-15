@@ -38,6 +38,7 @@ import fit  # noqa: E402
 import story  # noqa: E402
 import livery as LV  # noqa: E402
 import loco_express_a as ex  # noqa: E402  (the lamp, the saddle bend)
+import eras_kit  # noqa: E402,F401  (the later eras' slots: warning yellow, coach grey)
 
 NB, ST, BR, CU, RD = "nosnow_black", "nosnow_steel", "m_brass", "m_copper", "m_paint_red"
 K, KM = "m_paint_black", "m_paint_black_matt"
@@ -181,7 +182,7 @@ def platework(c, Y):
             o += rs.both(rs.revolve([(0, zr + 0.33), (0.065, zr + 0.33), (0.065, zr + 0.352), (0.05, zr + 0.366), (0.02, zr + 0.37), (0.02, zr + 0.39), (0, zr + 0.392)], "Z", (c.X_SIDE - 0.17, y1 - 0.2, 0), 14,
                                     BR, "sandbox_lid"))
         else:
-            sb = rs.box(0.66, 0.92, y1 - 0.40, y1, zr - 0.62, zr - 0.052, NB, 0.012, "sandbox", "sandboxes")
+            sb = rs.box(0.66, 0.92, y1 - 0.40, y1, zr - 0.62, zr - 0.035, NB, 0.012, "sandbox", "sandboxes")
             o += rs.both(sb)
         o += rs.both(rs.tube([(0.90, y1 - 0.10, zr - 0.02), (0.90, y1 - 0.10, 1.05), (0.78, y1 + 0.04, 0.5), (S.TREAD_X, y1 + 0.04, 0.14)], 0.016, NB, 8, fillet=0.12, name="sand_pipe"))
     anchors.update({"coupler_front": (0, -c.L / 2, S.COUPLER_Z), "coupler_rear": (0, c.L / 2, S.COUPLER_Z)})

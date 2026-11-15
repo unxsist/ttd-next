@@ -1,0 +1,115 @@
+"""Night 3 reviews: the road parts of a station in their era's street, and the new industries at a country crossroads,
+all from the exported .glb files with sidecars and masks, the shared weathering previewed, on the review ground in the
+low evening sun, from the game camera and close.
+
+    tools/buildpc/bl.sh industry art/blender/industry/n3_review.py -- --stops=1910,1930 --inds=industry_sawmill_1890_a,... [--cams=game,near] [--samples=40]
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, ".."))
+sys.path.append(HERE)
+
+import review as R  # noqa: E402
+import era_review as E  # noqa: E402
+import era_sheets  # noqa: E402,F401  (its period paint for the vehicles)
+
+SURF = {1905: "cobble", 1910: "cobble", 1930: "tarred", 1965: "tarmac", 1995: "cycle", 2045: "shared"}
+HOUSES = {1910: ("house_1890_terrace_a", "house_1890_terrace_b"), 1930: ("house_1930_semi_a", "house_1930_semi_b"),
+          1965: ("house_1960_estate_a", "house_1960_estate_a"), 1995: ("house_1995_a", "house_1995_a"), 2045: ("house_2040_row_a", "house_2040_row_a")}
+CARS = {1910: ("bus_1910_a", "lorry_1905_steam_a"), 1930: ("bus_1932_dd_a", "lorry_1932_a"), 1965: ("bus_1970_dd_a", "lorry_1972_artic_a"),
+        1995: ("bus_2000_a", "van_2000_a"), 2045: ("pod_2045_a", "bus_2000_a")}
+DEPOT = {1910: 1905, 1930: 1930, 1965: 1965, 1995: 1995, 2045: 2045}
+LAMP = {1910: "prop_road_lamp_gas", 1930: "prop_road_lamp_1930", 1965: "prop_road_lamp_1960", 1995: "prop_road_lamp_led", 2045: "prop_road_lamp_led"}
+
+
+def road_y(surface, x, y0, y1):
+    """Straight road modules along Y (their own orientation) at x."""
+    y = y0
+    while y <= y1 + 1e-6:
+        E.opt(f"road_{surface}_straight", x, y, 0.0, category="road")
+        y += 8.0
+
+
+def stops(era):
+    """The stop on the road with a bus at it; the lorry bays and the depot on the -X side (toward the game camera),
+    houses on the +X side."""
+    R.reset()
+    surf = SURF[era]
+    road_y(surf, 0.0, -32.0, 32.0)
+    E.opt(f"stop_bus_{era}_a", 0.0, 0.0, 0.0)
+    for y in (-8.0, -16.0):
+        E.opt(f"stop_lorry_{era}_a", -8.0, y, 90.0)
+    for y in (8.0, 16.0):
+        E.opt(f"depot_road_{DEPOT[era]}_a", -8.0, y, 90.0)
+    h = HOUSES[era]
+    off = 8.0 if "1890" in h[0] else 12.0
+    for i, y in enumerate((-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)):
+        E.opt(h[i % 2], off, y, -90.0)
+    E.opt(h[0], -off, -28.0 if off == 8.0 else -30.0, 90.0)
+    import json
+
+    def length(aid):
+        try:
+            return json.load(open(os.path.join(R.assets.EXPORT, "roadveh", aid + ".json"))).get("length", 8.0)
+        except Exception:  # noqa: BLE001
+            return 8.0
+    bus, lorry = CARS[era]
+    E.opt(bus, -1.75, 2.4 - length(bus) / 2, 180.0, category="roadveh", z=0.06)          # going +Y, its front at stop_l
+    E.opt(lorry, -10.0 + length(lorry) / 2, -9.9, 90.0, category="roadveh", z=0.1)       # backed up to a bay's dock, nose to the road
+    for y in (-28.0, -12.0, 4.0, 20.0):
+        E.opt(LAMP[era], 3.6, y, -90.0, category="prop")
+    R.ground(f"n3stops{era}", [], flat_r=60.0)
+    R.shoot(f"n3_stops_{era}", [("game", dict(shot=(120.0, 135.0, 1.4, 40.0), az=225.0, target=(-3.0, 0.0, 2.0))),
+                                ("near", dict(shot=(26.0, 85.0, 2.0, 26.0), az=235.0, target=(0.5, 0.5, 1.4))),
+                                ("depot", dict(shot=(34.0, 85.0, 2.0, 26.0), az=60.0, target=(-7.5, 12.0, 2.5))),
+                                ("bays", dict(shot=(34.0, 85.0, 2.0, 30.0), az=110.0, target=(-8.0, -12.0, 1.8)))])
+
+
+def industry(aid, surface="tarred"):
+    """One industry at a country crossroads: its front on a road along X at its -Y edge, a lane up its side, a farm and
+    cottages round about, the flora area's trees on its tree_* anchors."""
+    R.reset()
+    s = R.source(aid)
+    fw, fd = s["side"]["footprint_tiles"]
+    W, D = fw * 8.0, fd * 8.0
+    R.place(aid, 0.0, 0.0)
+    yr = -D / 2 - 4.0
+    x = -W / 2 - 24.0
+    while x <= W / 2 + 24.0 + 1e-6:
+        E.opt(f"road_{surface}_straight", x + 4.0, yr, 90.0, category="road")
+        x += 8.0
+    for i, x in enumerate((-W / 2 - 20.0, W / 2 + 12.0)):
+        E.opt("house_cottage_a" if i else "house_cottage_b", x, yr - 12.0, 180.0)
+    E.opt("farmhouse_a", W / 2 + 18.0, 4.0, -90.0)
+    import random
+    pr = random.Random(7)
+    for name, p in (s["side"].get("anchors") or {}).items():
+        if name.startswith("tree_"):
+            kind = pr.choice(("tree_spruce_a", "tree_spruce_b", "tree_spruce_c", "tree_pine_a"))
+            for part in ("_wood", "_foliage"):
+                E.opt(kind + part, p[0], p[1], pr.uniform(0, 360), category="nature")
+    R.ground("n3_" + aid, [], size=max(170.0, W * 2.5), flat_r=max(60.0, W))
+    big = max(W, D)
+    R.shoot("n3_" + aid, [("game", dict(shot=(max(140.0, big * 4.5), 135.0, 1.4, 40.0), az=225.0, target=(0.0, 0.0, 4.0))),
+                          ("near", dict(shot=(max(50.0, big * 1.6), 85.0, 2.0, 24.0), az=210.0, target=(0.0, -D / 4, 5.0)))])
+
+
+def main():
+    for e in [int(v) for v in R.ARGS.get("stops", "").split(",") if v]:
+        try:
+            stops(e)
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+    for aid in [v for v in R.ARGS.get("inds", "").split(",") if v]:
+        try:
+            industry(aid, R.ARGS.get("surface", "tarred"))
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+
+
+if __name__ == "__main__":
+    main()

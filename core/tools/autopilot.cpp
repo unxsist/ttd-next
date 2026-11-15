@@ -673,14 +673,14 @@ i32 accept_points(const World& w, const Site& s, int cargo) {
             const MapObject* o = w.map.objects.get(h.object);
             if (o == nullptr) continue;
             const ObjectType& ot = w.content->objects[o->type];
-            if (ot.accept_cargo != cargo) continue;
+            if (ot.accepts_points(static_cast<int>(cargo)) == 0) continue;
             const i32 hx = w.map.tile_x(h.tile);
             const i32 hy = w.map.tile_y(h.tile);
             for (int k = 0; k < kPlatformTiles; ++k) {
                 const i32 px = s.ox - step_x(s.fwd) * k;
                 const i32 py = s.oy - step_y(s.fwd) * k;
                 if (max_of(abs_of(px - hx), abs_of(py - hy)) <= balance::kReachTiles) {
-                    pts += ot.accept_cargo_points;
+                    pts += ot.accepts_points(static_cast<int>(cargo));
                     break;
                 }
             }

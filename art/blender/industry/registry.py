@@ -217,3 +217,17 @@ ASSETS["shop_1890_corner_a"] = dict(
           "the footway with barrels, sashes under pediments and segmental heads, a slate roof gabled to the side street, stacks on the party wall, a "
           "back wing on the side street and a yard of setts with empties. The corner is at -X/-Y (front -Y, side street -X); the +X wall stands "
           "on the tile edge as a party wall so the street chains on (strict=False). Anchors: door (the corner), door_b (the yard), chimney_a..c." + _E)
+
+
+# Night 3 (2026-11-15): the new chains and the road stops, each in its own module with its own ASSETS dict
+# (n3_wood.py, n3_steel.py, n3_oil.py, n3_stops.py), so they can be written side by side.
+import importlib  # noqa: E402
+
+for _m in ("n3_wood", "n3_steel", "n3_oil", "n3_stops", "n3_loads"):
+    try:
+        _mod = importlib.import_module(_m)
+    except ModuleNotFoundError as _e:
+        if _e.name != _m:
+            raise
+        continue
+    ASSETS.update(_mod.ASSETS)

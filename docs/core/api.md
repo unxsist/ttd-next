@@ -1005,6 +1005,66 @@ Simplified against spec 09: no fields (a farm always makes its base), no level c
 closures or new industries (M3), one cargo per wagon (no refitting), deliveries go to one
 industry even if two in reach take the cargo.
 
+### 15.7 The cargo web and industries through time (night 3, core 3)
+
+The spec is docs/mechanics/09-industries.md section 7. This is what other code builds against.
+
+**Cargo ids** (`content/cargo.wbdata`, in this order; `kMaxCargo` is 16): `passengers`,
+`mail`, `coal`, `grain`, `flour`, `wood`, `planks`, `pulp`, `paper`, `iron_ore`, `steel`,
+`goods`, `oil`, `fuel`. Look them up by id (`Content::find_cargo`), never by number. New per
+cargo: `class` (`passengers`, `mail`, `bulk`, `piece`, `liquid`, `timber`: `CargoDef::cls`), what
+kind of vehicle carries it. Lorries and ships may name a class in `capacity` and be offered for
+every cargo of it; each bought vehicle carries one cargo.
+
+**Industry type ids** (`content/industries.wbdata`): `colliery`, `power_station`, `farm`,
+`flour_mill`, `forest`, `sawmill`, `paper_mill`, `printing_works`, `iron_mine`, `steel_mill`,
+`factory`, `oil_wells`, `refinery`, `fuel_depot`. New attributes:
+
+| Attribute | Meaning |
+|---|---|
+| `years <first> <last>` | none placed or opened outside; past the last, standing ones close with notice |
+| `era <year> <permille>...` | production (primary) or capacity (processing) through the years, straight between points |
+| `asset <id> from <year>` | a second look the works takes on in that year (`IndustryType::assets`: `(from_year, id)`, the first from 0); `industry_asset(type, year)` picks |
+| `density <n>` | target count per 1,000,000 land tiles (at least one while its chain has a taker) |
+| `town_dist <min> <max>`, `apart <n>`, `near_water <n>`, `hills`, `woods <n>` | placement rule (spec 7.6) |
+
+Recipes may have several inputs (the steel mill: 10 t of ore and 5 t of coal a run, both needed)
+and several outputs (the sawmill: planks and pulp).
+
+**State** (`Industry`, saved and hashed):
+
+- `IndustryCargo::level`: the production level of a primary output, units per economy month
+  before the era curve (starts at the type's base);
+- `IndustryCargo::good_month`: the last month its share was 60 % or more;
+- `Industry::state`: `kIndustryOpen`, `kIndustryClosing` (notice given; `closes_month` the economy
+  month it goes), and `failing_months`;
+- `Industry::opened_month`, `Industry::last_change` (the cause of the last level change, a
+  `wb::IndustryChange`: `well_served`, `served`, `dropped`, `unserved`, `era`).
+
+**Events** (`Snapshot::events`): `IndustryOpened`, `IndustryClosing` (`a` industry, `b` the
+month it closes), `IndustryClosed`, `IndustryChanged` (`a` industry, `b` cargo, `c` new level,
+`d` cause) when a level crosses a quarter of its base. The Gazette and the industry window read
+them.
+
+**What the screen reads**: `IndustryView` adds per output cargo the level and this month's
+production (era applied), the share carried over three months, the state and closing month,
+and `why` (a `wb::IndustryWhy`: `unserved`, `rising`, `steady`, `falling_dropped`,
+`falling_unserved`, `closing`, `idle_works`, `waiting_for_input`, `at_capacity`) with
+`why_industry(snapshot, industry)` giving the sentence (spec 4.10). The asset to draw is
+`industry_asset(content.industries[type], year)`.
+
+**Towns take**: `accepts <cargo> <points>` may now be given several times on one building
+type (`ObjectType::accepts`, a list); shops take flour, goods and planks; offices goods and a
+little paper; garages and car parks fuel. A town building site in a station's reach accepts
+planks while it is going up.
+
+**Rail wagons** for the new cargoes (`content/vehicles.wbveh`, spec 7.7): `wagon_timber_a`,
+`wagon_plank_a`, `wagon_pulp_a`, `wagon_paper_a`, `wagon_ore_a`, `wagon_steel_a`,
+`wagon_goods_a`, `wagon_tank_a` (oil), `wagon_fuel_a` (1860 to 1975), and from 1965
+`wagon_timber_1970_a`, `wagon_plank_1970_a`, `wagon_pulp_1970_a`, `wagon_paper_1970_a`,
+`wagon_ore_1970_a`, `wagon_steel_1970_a`, `wagon_goods_1970_a`, `wagon_tank_1970_a`,
+`wagon_fuel_1970_a`. Until their art exists each names an existing wagon's look in `asset`.
+
 ### 15.6 Towns grow
 
 Spec 08 4.4 in its simplest form, at the Cozy tier's numbers.
@@ -2107,3 +2167,179 @@ regions, a coast when Core 4's coast is in).
 | `town_footprints(snap, out)` | per town: bounding rectangle of its buildings, centre, population, buildings by height class, tallest, its level: for town impostors |
 | `objects_in_chunk(map, cx, cy, out)` | the object ids standing in a chunk (an index the core keeps), so the near field streams objects by chunk instead of walking the whole pool |
 | `Map::chunk_unchanged` (12.1) | as before: rebuild a chunk only when it changed |
+## 22. Water: canals, locks, quays, ships (night 3, core 4)
+
+The rules are `docs/mechanics/15-water.md`. Headers: `wb/water.h` (tiles, classes, locks),
+`wb/present/ship.h` (ship and lock views and poses), the factories in `wb/command.h`, the tools
+in `wb/tool.h`. **Status: draft interface, published before the code (15 Nov).** Names
+and fields below are what lands; anything marked *later* is not there tonight.
+
+### 22.1 Water on the map
+
+Water is what it was: `Tile::ground == Water`, surface at `Tile::water_level` (metres). Draw the
+water plane there; the terrain is below it. New: **what kind of water** a tile is, in the low
+bits of `Tile::ground_var` on water tiles (the bits were always 0 on water, so every existing map
+and golden is unchanged):
+
+```cpp
+#include "wb/water.h"
+u8 k = wb::water_work(tile);        // kWorkNone (natural: river, pond, sea), kWorkCanal, kWorkLock
+wb::Edge e = wb::water_work_edge(tile); // canal: the side its towpath is on; lock: towards the high end
+u8 c = wb::water_class(map, x, y);  // kWaterNone 0, kWaterCanal 1, kWaterRiver 2, kWaterSea 3 (derived)
+bool sea = wb::water_is_sea(map, x, y); // natural water at the county's sea level and joined to the map's sea edge
+```
+
+- **Canal tiles**: ground Water, `water_level` = the canal's surface; copings 1 m above it; 6 m of
+  water centred in the tile along the canal's way; towpath (1.6 m) on edge `water_work_edge`. Its
+  ways out: every neighbour that is water at the same level and not a lock's side (a canal draws
+  straight, corner, T, cross and end pieces from that). The land's corners are unchanged (a
+  canal is a cut and a bank, like track's formation): draw the cut walls down from the land to
+  the copings, or the embankment up to them.
+- **Lock tiles**: ground Water, `water_level` = the lock's **low** level; the row's axis is
+  `water_work_edge`'s. Its live state (chamber level, gates) is in the snapshot (22.5).
+- **Sea**: natural water whose `water_is_sea` is true (surf, swell, the coast line on screen).
+  The coastline is where sea tiles meet land; beaches are `Sand` tiles a metre above the sea,
+  cliffs are land that rises 3 to 4 m an edge from the water.
+
+### 22.2 Canals
+
+```cpp
+wb::Command c = wb::tool::drag_canal(map, content, x0, y0, x1, y1, bend_late); // a straight run or an L
+wb::Plan p = sim.plan(c);   // items: one per tile (Build / Keep), d[4] = land minus copings per corner
+if (p.ok()) sim.submit(c);
+```
+
+`CmdType::BuildCanal` (120): `a0` level of the water, `ext` the tiles in order (x, y pairs).
+`RemoveCanal` (121): `a0..a3` a tile rectangle. Prices: `balance::kCanalTile` 450 and earthworks
+as for track; salvage 20 %.
+
+### 22.3 Locks
+
+```cpp
+wb::Command c = wb::tool::lock(map, x, y, up_edge, length);     // (x, y) the low end tile; length 3..6
+wb::Command s = wb::tool::suggest_lock(map, x, y);              // the best lock through or next to that tile, or an empty command
+```
+
+`BuildLock` (122): `a0 x, a1 y, a2 up Edge, a3 length`. Result id = lock. `RemoveLock` (123):
+`a0` lock id. Price `kLockBase` 2,500 + `kLockPerMetre` 900 x rise + `kLockTile` 300 a tile.
+`World::locks` is a `Pool<Lock>` (`wb/water.h`): `x, y, up, length, low, rise` and its cycle.
+
+### 22.4 Quays and shipyards
+
+A quay is a station part (`StationPart`, kind `kPartQuay` 5, core 1's section 20): a row of 1 to 8
+tiles, one deep, `rot` = the edge its front faces (towards the water; 0 S, 1 E, 2 N, 3 W).
+
+```cpp
+wb::Command q = wb::tool::quay(map, x, y, rot, length, station);   // station: -1 nearest of the company, -2 new, or an id
+wb::Command d = wb::tool::shipyard(map, x, y, rot);
+```
+
+`BuildQuay` (124): `a0 x, a1 y` (first tile; the row runs east for `rot` S/N, north for E/W),
+`a2 rot, a3 length, a4 station`. `RemoveQuay` (125): `a0..a3` rectangle. `BuildShipyard` (126):
+`a0 x, a1 y, a2 rot`: a `Depot` with `mode` 2, `entry` = rot. `RemoveShipyard` (127): `a0` depot.
+A quay tile's ground becomes `Paving`, `Tile::station` = station slot + 1; a shipyard's tile
+`Tile::depot`. Draw the quay edge at the tile's front edge, its top at the tile's land height
+(1 to 3 m over the water in front). Catchment 8 tiles round a quay tile.
+
+### 22.5 Ships and locks in the snapshot
+
+```cpp
+for (const wb::present::ShipView& s : snap->ships) {
+    wb::present::ShipPose pose;
+    wb::present::pose_ship(map, content, s, alpha, pose);
+    // content.vehicles[s.type].asset is the mesh; pose.pos (x, y, z: middle of the hull, at the waterline),
+    // pose.forward (unit, horizontal), pose.up (0, 0, 1), pose.speed_m_s, pose.visible
+}
+for (const wb::present::LockView& l : snap->locks) {
+    wb::present::LockPose lp;
+    wb::present::pose_lock(l, alpha, lp);   // lp.chamber_z (m), lp.gate_low_open, lp.gate_high_open (0 shut .. 1 open)
+}
+```
+
+`ShipView`: `id` (stable), `type` (index into `Content::vehicles`; `asset` is the mesh id),
+`owner`, `line`, `state` (`ShipState`), `reason` (`WaitReason`), `station` (the station whose quay
+it is berthed at, else kNoId), `quay` (that part's index), `lock` (the lock it waits for or is in),
+`speed_q`, `load` (units aboard) and `capacity`, `income_month`, `income_last_month`, and opaque
+path fields for the pose. Ships waiting inside a shipyard are listed with state `InDepot` and
+`pose.visible == false`.
+
+`ShipState`:
+
+| State | Meaning | On screen |
+|---|---|---|
+| `InDepot` | bought, in the shipyard | hidden |
+| `Leaving` | sliding out of the shipyard onto the water | launch |
+| `UnderWay` | moving along its route | bow wave and wake by speed |
+| `Slowing` | braking for a berth, a lock or a held berth | |
+| `Turning` | turning on the spot (at a berth or before reversing its way) | slow rotation, stern wash |
+| `WaitingLock` | holding at a lock's gate | idle |
+| `InLock` | in the chamber; its z follows the chamber's water | |
+| `WaitingBerth` | holding off a quay another ship holds | |
+| `Berthed` | alongside a quay, loading and unloading | cranes, mooring lines |
+| `NoRoute`, `Idle` | no water leads to its next stop / no line | |
+
+**The pose is continuous.** The simulation moves a ship along straight lines between waypoints
+(tile middles where the heading changes, a lock's gates and middle, the berth point); `pose_ship`
+rounds every corner with a circular arc (the arc starts up to 40 m before the corner, never more
+than half of either straight), so the heading changes smoothly. `alpha` interpolates between
+ticks exactly as for trains (section 4). A ship turning on the spot rotates about its middle.
+`pose.z` is the water surface under the ship (in a lock, the chamber's level as it moves).
+
+`LockView`: `id`, `x, y, up, length, low, rise` (static), `phase` (`LockPhase`: `RestLow`,
+`RestHigh`, `Closing`, `Filling`, `Emptying`, `Opening`), the phase's start and end tick, the
+`ship` in it (kNoId). `pose_lock` turns that into the chamber's water height and both gate pairs'
+opening (0..1); swing the gate leaves by it.
+
+### 22.6 Lines and ships
+
+```cpp
+sim.submit(wb::cmd::create_line());
+sim.submit(wb::cmd::line_add_stop(line, station_a, 0, 0));   // stations with a quay
+sim.submit(wb::cmd::line_add_stop(line, station_b, 0, 0));
+sim.submit(wb::cmd::line_set_consist(line, {barge_coal}));    // one ship type: the line becomes mode 2
+sim.submit(wb::cmd::buy_ship(line, shipyard));                // BuyShip (128); result id = ship, event ShipBought
+```
+
+`SellShip` (129, `a0` ship, in its shipyard), `ShipSetLine` (130, `a0` ship, `a1` line or -1),
+`ShipToDepot` (131, `a0` ship, `a1` shipyard or -1). The plan of `buy_ship` gives price,
+capacity and whether the ship can reach the line's quays from the shipyard (`Err::NoWaterRoute`,
+`Err::ShipTooBig` with the tile of the lock or canal in the way).
+
+Events (`Event::mode` 2): `ShipBought` (ship, shipyard, value price), `ShipLeftDepot`, `ShipArrived`
+(ship, station), `ShipDeparted`, `ShipEnteredDepot`, `ShipSold` (value), `ShipLost` (ship, station);
+`CargoDelivered` with mode 2; and `LockCycle` (a lock, b `LockPhase`, c ship): a gate's creak, the
+rush of water; `ShipHorn` (a ship) as it leaves a berth or calls at a lock.
+
+### 22.7 What a ship's numbers are
+
+Roster rows (`content/vehicles.wbveh`, `mode water`): `length`, `beam` (mm), `waters canal|river|sea`,
+`max_speed`, `capacity <cargo> <units>`, `price`, `running_cost`, `life`, `years`. One row per
+asset and cargo (`barge_coal`, `barge_grain` ... asset `ship_barge_1850_a`); the buy window groups
+by `asset`.
+
+### 22.8 Why not (`wb::Err`, sentence from `err_text`, numbers in `n1`, `n2`)
+
+| Err | Sentence (n1, n2) |
+|---|---|
+| `CanalLandTooHigh` | The land here is n1 m above the canal's banks (a cutting can be 3 m): a lock lifts the canal |
+| `CanalLandTooLow` | The land here is n1 m below the canal's banks (a bank can be 1 m): a lock lowers it |
+| `WaterLevelDiffers` | The water beside this is at n1 m and the canal at n2 m: a lock joins them |
+| `LockNoWaterBelow` / `LockNoWaterAbove` | A lock needs open water or a canal beyond its low / high end |
+| `LockRiseTooHigh` | A lock rises 4 m at most (n1 m here) |
+| `LockRiseNone` | The water is at the same level at both ends: no lock is needed |
+| `QuayNoWater` | A quay needs open water in front of it (canal, river or sea) |
+| `QuayTooHigh` | The quay would stand n1 m above the water (3 m at most) |
+| `ShipTooBig` | This ship is too big for the canal or lock here (n1 m long, n2 m wide) |
+| `ShipTooDeep` | This ship needs river (2 m) or sea (3 m) water; this is shallower |
+| `NoWaterRoute` | No water leads from here to that quay |
+| `ShipInTheWay` | A ship is on this tile |
+| `NotAShipyard` | Ships are bought at a shipyard |
+
+### 22.9 The county's water
+
+Inland counties: the river's middle channel is at least 2 m deep (river class) from edge to edge
+on both sides of the weir, and the map names the **lock site** beside the weir:
+`water lock_site x y up length` (the lock `suggest_lock` would build there). Coastal counties
+(`county --coast east|west|north|south`): one edge is the sea at the lower river's level (3 m),
+3 m deep from a few tiles out, with beaches, cliffs and an estuary, and the port town's **quay
+ground** (`water quay_site x y rot length`). See `docs/core/county.md`, "The coast".

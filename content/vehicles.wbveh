@@ -1537,3 +1537,97 @@ vehicle cargo2040_oil
   life 40
   asset ship_cargo_2040_a
 end
+
+# ---- Aircraft (docs/mechanics/18-aircraft-and-airports.md 4.3) ----
+# air: approach speed mm/s, cruise level m (game altitude), runway surface and tiles needed, landing fee.
+# The ids are the art ids (art/export/aircraft). max_speed is the cruise speed.
+vehicle aircraft_1922_biplane_a
+  name "Wren biplane"
+  mode air
+  role coach
+  length 10500
+  mass 2400
+  max_speed 44444
+  price 3000
+  running_cost 600
+  capacity passengers 4
+  capacity2 mail 10
+  air approach 25000 cruise_level 150 runway grass 40 fee 150
+  years 1919 1940
+  life 20
+end
+vehicle aircraft_1934_twin_a
+  name "Merlin twin"
+  mode air
+  role coach
+  length 19500
+  mass 8000
+  max_speed 83333
+  price 9000
+  running_cost 1500
+  capacity passengers 16
+  capacity2 mail 30
+  air approach 38889 cruise_level 250 runway grass 48 fee 600
+  years 1933 1960
+  life 25
+end
+vehicle aircraft_1953_turboprop_a
+  name "Corvid turboprop"
+  mode air
+  role coach
+  length 33000
+  mass 40000
+  max_speed 155556
+  price 30000
+  running_cost 4500
+  capacity passengers 76
+  capacity2 mail 80
+  air approach 58333 cruise_level 350 runway paved 100 fee 2000
+  years 1952 1980
+  life 25
+end
+vehicle aircraft_1966_jet_a
+  name "Swift jet"
+  mode air
+  role coach
+  length 33000
+  mass 50000
+  max_speed 236111
+  price 60000
+  running_cost 9000
+  capacity passengers 110
+  capacity2 mail 120
+  air approach 72222 cruise_level 450 runway paved 180 fee 3000
+  years 1965 2000
+  life 30
+end
+vehicle aircraft_1994_widebody_a
+  name "Albatross widebody"
+  mode air
+  role coach
+  length 64000
+  mass 200000
+  max_speed 250000
+  price 140000
+  running_cost 18000
+  capacity passengers 300
+  capacity2 mail 300
+  air approach 75000 cruise_level 500 runway paved 250 fee 8000
+  years 1993 2045
+  life 30
+end
+vehicle aircraft_2042_clean_a
+  name "Petrel clean airliner"
+  mode air
+  role coach
+  length 40000
+  mass 60000
+  max_speed 211111
+  price 90000
+  running_cost 9000
+  capacity passengers 180
+  capacity2 mail 150
+  air approach 63889 cruise_level 450 runway paved 100 fee 4000
+  years 2040 0
+  life 30
+end

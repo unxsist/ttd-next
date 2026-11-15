@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "air_internal.h"
 #include "sim_internal.h"
 #include "water_internal.h"
 #include "wb/balance.h"
@@ -349,6 +350,7 @@ void close_month(World& w) {
         t.last_month = t.month;
         t.month = MoneyPair();
     }
+    air_close_month(w); // aircraft running costs, airport upkeep (docs/mechanics/18)
     road_vehicles_close_month(w);
     ships_close_month(w);
     i64 upkeep[kMaxCompanies] = {};
@@ -557,10 +559,13 @@ void carrier_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_inde
     Line* line = w.lines.get(t.line);
     i64 paid[kMaxCargo] = {};
     u32 set_down[kMaxCargo] = {};
-    for (std::size_t vi = 0; vi < t.vehicles.size(); ++vi) {
+    for (std::size_t hv = 0; hv < 2 * t.vehicles.size(); ++hv) { // each vehicle's hold, and an aircraft's second hold (mail)
+        const std::size_t vi = hv / 2;
         const VehicleType& vt = w.content->vehicles[t.vehicles[vi]];
-        if (vt.cargo < 0 || vt.cargo >= kMaxCargo || vt.capacity <= 0) continue;
-        const u8 c = static_cast<u8>(vt.cargo);
+        const i16 hold_cargo = hv % 2 == 0 ? vt.cargo : vt.cargo2;
+        const i32 hold_cap = hv % 2 == 0 ? vt.capacity : vt.capacity2;
+        if (hold_cargo < 0 || hold_cargo >= kMaxCargo || hold_cap <= 0) continue;
+        const u8 c = static_cast<u8>(hold_cargo);
         const CargoType& ct = w.content->cargo[c];
         StationCargo& sc = st->cargo[c];
         sc.active = true;
@@ -594,8 +599,8 @@ void carrier_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_inde
         // Count what the loop above did not reach.
         aboard = 0;
         for (const CargoLoad& load : t.cargo)
-            if (load.vehicle == vi) aboard += load.amount;
-        const i64 take = min_of(min_of<i64>(budget, vt.capacity - aboard), static_cast<i64>(sc.waiting));
+            if (load.vehicle == vi && load.cargo == c) aboard += load.amount;
+        const i64 take = min_of(min_of<i64>(budget, hold_cap - aboard), static_cast<i64>(sc.waiting));
         if (take > 0) {
             CargoLoad* into = nullptr;
             for (CargoLoad& load : t.cargo)

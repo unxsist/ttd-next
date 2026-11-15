@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "wb/air.h"
 #include "wb/types.h"
 
 namespace wb {
@@ -208,6 +209,11 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // Aircraft (docs/mechanics/18): a second hold (mail), and the flight figures.
+    i16 cargo2 = -1;           // index into Content::cargo of the second hold's cargo, or -1
+    i32 capacity2 = 0;
+    AirSpec air;               // air.runway_tiles > 0 marks an aircraft
+    bool is_aircraft() const { return air.runway_tiles > 0; }
     // Other modes (docs/core/api.md 20): a road vehicle, a ship, an aircraft is one row, bought on its own.
     u8 mode = kModeRail;       // Mode
     std::string trailer_asset; // an articulated lorry: its trailer's art, drawn behind the tractor (asset is the tractor)
@@ -231,6 +237,7 @@ struct Content {
     std::vector<TierRules> tiers;
     std::vector<EraDef> eras;      // in order of their years
     std::vector<PaceDef> paces;
+    std::vector<AirportLayout> airports; // content/airports.wbdata (docs/mechanics/18 4.1)
     i16 default_pace = -1;
     std::vector<std::pair<std::string, i32>> available; // a thing and the year it can first be built ("track_electric", 1895)
     i16 default_tier = -1; // a new world's tier: the one marked 'default', or -1 when there are none
@@ -245,6 +252,7 @@ struct Content {
     int find_industry(std::string_view id) const; // -1 if unknown
     int find_tier(std::string_view id) const;     // -1 if unknown
     int find_pace(std::string_view id) const;     // -1 if unknown
+    int find_airport(std::string_view id) const;  // -1 if unknown
     int era_at(i32 year) const;                   // the era a calendar year falls in, or -1 when there are no eras
     i32 available_from(std::string_view what) const; // the first year it can be built; 0 when the content does not say
 };
@@ -259,6 +267,7 @@ bool load_bridges_text(std::string_view text, Content& content, std::string* err
 bool load_industries_text(std::string_view text, Content& content, std::string* err); // after the cargo
 bool load_tiers_text(std::string_view text, Content& content, std::string* err);
 bool load_eras_text(std::string_view text, Content& content, std::string* err);
+bool load_airports_text(std::string_view text, Content& content, std::string* err);
 void finish_content(Content& content);
 
 // The one way to load the game's content. The core knows which files there are and in which

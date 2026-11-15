@@ -16,6 +16,7 @@
 #include "wb/command.h"
 #include "wb/content.h"
 #include "wb/map.h"
+#include "wb/present/air.h"
 #include "wb/present/pose.h"
 #include "wb/present/ship.h"
 #include "wb/world.h"
@@ -227,6 +228,9 @@ struct Snapshot {
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.
     std::vector<PieceRef> clear_signals;
+    // Aircraft and airports (docs/core/api.md 21).
+    std::vector<present::AircraftView> aircraft;
+    std::vector<present::AirportView> airports;
     // Water (docs/core/api.md 22.5): every ship (those in shipyards too, not visible), every lock.
     std::vector<present::ShipView> ships;
     std::vector<present::LockView> locks;
@@ -276,6 +280,11 @@ private:
     std::shared_ptr<const MapSnapshot> map_snapshot_;
     std::vector<Event> events_;
     std::vector<Command> inbox_;
+    // The demand overlay and the places' destinations (docs/core/api.md 19.3), gathered once a
+    // second of game time and shared by the snapshots between (simulation thread only).
+    std::vector<FlowView> flows_cache_;
+    std::vector<std::vector<DestinationView>> town_dest_cache_, industry_dest_cache_;
+    u32 flows_tick_ = 0xFFFFFFFFu;
 };
 
 } // namespace wb

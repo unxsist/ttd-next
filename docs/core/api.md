@@ -1817,7 +1817,9 @@ Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinat
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
 Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
-for trains; road vehicles join through 19.4 when core 1's carriers land.
+for trains and road vehicles (a bus from a village out of the railway's reach feeds the train at a
+bus stop of the same station: 362 changes in eight months, the bus paid its legs). Ships and
+aircraft join through 19.4.
 
 ### 19.1 The rule
 
@@ -2380,7 +2382,7 @@ The decades game under destinations, Cozy:
 
 The autopilot builds only direct lines, so it never changes trains: transfers are measured by
 `core/tests/test_demand.cpp` (a two-line chain: 282 changes at the middle station in six months,
-each paid its leg) until road feeders land.
+each paid its leg; a bus feeding a train: 362 changes in eight months, legs of ¤1,774 to the bus).
 
 **Cost** (measured 2026-11-15 on the small machine under load, a 1,024-tile world with 300 towns, 147
 stations, 73 lines of 2 to 4 stops and 292 vehicles, 3,000 packets waiting): the destinations rule

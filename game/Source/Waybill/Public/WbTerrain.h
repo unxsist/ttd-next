@@ -159,6 +159,7 @@ private:
 	void FinishChunk(FChunk& Chunk, const TArray<struct FWbMeshVertex>& Vertices, const TArray<uint32>& Indices);
 	void AttachChunkMesh(FChunk& Chunk, class UStaticMesh* Mesh);
 	double FinishMsAvg = 4.0;
+	double LastEyeHeight = 0.0, ZoomRate = 0.0;   // perf-cpu: how fast the camera's height above the land changes (share a second)
 	/** A chunk being made off the game thread (StreamChunks). */
 	struct FChunkJob
 	{

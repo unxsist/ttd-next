@@ -1324,8 +1324,15 @@ void AWbTerrain::Tick(float DeltaTime)
 		// After a cut (a shot list, a jump on the minimap) much of the view is coarse at once: spend more of the frame then,
 		// so the land is whole within a few frames rather than refining for seconds on screen.
 		const int32 Behind = NumMissingChunks();
-		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
+		double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
 			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 5.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		// perf-cpu: while the camera's height changes fast (a zoom), the land refines a moment later instead of in the
+		// zooming frames (the chunks it has stay until their replacements are made, so nothing opens up)
+		const double Height = FMath::Max(10.0, Eye.Z - Land.Height(Eye.X, Eye.Y));
+		const double Rate = DeltaTime > 0.0 ? FMath::Abs(Height - LastEyeHeight) / (Height * DeltaTime) : 0.0;
+		LastEyeHeight = Height;
+		ZoomRate = FMath::Lerp(ZoomRate, Rate, 0.3);
+		if (FirstViewClock >= 8.0 && ZoomRate > T.F(TEXT("terrain.zooming_rate"), 0.4f)) { Budget = FMath::Min(Budget, double(T.F(TEXT("terrain.build_ms_zooming"), 1.5f))); }
 		const double S0 = FPlatformTime::Seconds();
 		int32 Built = 0;
 		{ WB_SCOPE(TerrainStream); Built = StreamChunks(Budget, 1); }

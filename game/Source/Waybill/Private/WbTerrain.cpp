@@ -1351,9 +1351,14 @@ void AWbTerrain::Tick(float DeltaTime)
 	{
 		// rail (building): a place or two a frame (tune terrain.places_per_frame, 2): its ground maps, then its chunks and cover are queued.
 		WB_SCOPE(TerrainPlaces);
-		TArray<FWbTrackLine> Lines;
-		TArray<FWbTrackStructure> Structures;
-		if (SimBridge) { SimBridge->GetTrack(Lines, Structures); }
+		// perf-cpu: the track's lines kept here per track revision (copying them every frame a place was redone: 0.7 ms)
+		if (SimBridge && (PlacesTrackRev == 0 || SimBridge->GetTrackRevision() != PlacesTrackRev))
+		{
+			TArray<FWbTrackStructure> Structures;
+			SimBridge->GetTrack(PlacesLines, Structures);
+			PlacesTrackRev = SimBridge->GetTrackRevision();
+		}
+		const TArray<FWbTrackLine>& Lines = PlacesLines;
 		const int32 Count = FMath::Min(DirtyPlaces.Num(), FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.places_per_frame"), 2.0f))));
 		for (int32 I = 0; I < Count; ++I) { RedoPlace(DirtyPlaces[I], Lines); }
 		DirtyPlaces.RemoveAt(0, Count, EAllowShrinking::No);

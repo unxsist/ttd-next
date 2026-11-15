@@ -598,3 +598,36 @@ WB_TEST(relief_no_cutting_on_level_land_to_tunnel_under_something_built) {
     const Plan s = w.plan(tool::drag_track(w.map, *content, south_node(80, 5), south_node(80, 40), t));
     WB_EXPECT(has_part(s, PartKind::Tunnel));
 }
+
+WB_TEST(relief_houses_in_the_way_can_be_bought) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A real house of the town's in the line's way.
+    WB_MUST(w, cmd::create_town(40, 40, "Ashby"));
+    i32 house = -1;
+    for (std::size_t k = 0; k < content->objects.size(); ++k)
+        if (content->objects[k].population > 0 && content->objects[k].fp_w == 1 && content->objects[k].fp_h == 1 && !content->objects[k].keep &&
+            content->objects[k].category == ObjCategory::Building && content->objects[k].per_people == 0) {
+            house = static_cast<i32>(k);
+            break;
+        }
+    WB_EXPECT(house >= 0);
+    WB_MUST(w, cmd::place_object(house, 40 * kTileMm + kHalfTileMm, 30 * kTileMm + kHalfTileMm, 0, 1));
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileBlocked) != 0);
+    const Plan no = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(50, 30), tool::DragOptions{}));
+    WB_EXPECT(no.first_error() == Err::ObjectInTheWay);
+    tool::DragOptions buy;
+    buy.buy_buildings = true;
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(50, 30), buy);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Cleared));
+    const u64 before = w.hash();
+    const u32 objects = w.map.objects.live_count();
+    WB_EXPECT(w.execute(c).ok());
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects - 1);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+}

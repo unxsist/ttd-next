@@ -3004,6 +3004,14 @@ Command c = tool::route_track(map, content, a, b, opt, &reached);   // same opti
 - Deterministic; reads the map only. Measured on the 32 km region (the build PC, 600 drags of 20 to 400 tiles):
   544 buildable against 506 for the dogleg, median 1.8 ms, p99 15 ms (plan p99 2.5 ms).
 
+**Buying houses in the way.** `DragOptions::buy_buildings`: the town's houses, shops and the like on the
+line's tiles are bought and cleared (not industries, works, survivors or buildings a town keeps), at
+¤60 a resident plus ¤250 a tile of footprint (`kPriceClearPerson`, `kPriceClearTile`, as an elevated
+station's plaza). The command carries it (`LayTrack` `a[4]` bit 0); the plan lists each building as a
+`PlanWhat::Building` item (`Remove`, after the line's items) and one `PartKind::Cleared` part (`tiles`:
+how many buildings, `cost`). Undo puts them back in their town. Offer it as the fix for "a building is
+in the way" with its price from the plan.
+
 **What a structure is for** (both tools): a tunnel only where the land itself stands too high for a
 cutting (more than 6 m over the track at a corner). Never a cutting dug on level land to pass under a
 house, a road or a line: the drag says what is in the way, `route_track` goes round or crosses on the

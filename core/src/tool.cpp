@@ -322,6 +322,7 @@ struct StepInfo {
     i32 h[4] = {0, 0, 0, 0}; // the land at its corners
     bool flat = false;       // all four corners at one height (a level crossing needs it)
     u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
+    i64 buy = 0;             // buy_buildings: the price of the town's building on this tile (0: none, or not buyable)
     i32 relay_h2 = -1;       // the company's climbing track here is relaid level at this height (half metres) for
                              // the route's first or last piece (a branch from it, a join onto it); -1 no
 };
@@ -386,7 +387,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         const rules::Fit fit = rules::fit_ground_on(t, si.h, formation, level);
         const bool under = t.bridge == kAxisNone || t.bridge_level * kLevelMm - top_mm >= balance::kUnderRail * kLevelMm;
         const bool over = t.tunnel == kAxisNone || base_mm - t.tunnel_level * kLevelMm >= balance::kBoreHeadroom * kLevelMm;
-        if (fit.err == Err::Ok && under && over && !si.blocked && road_ok) surface = piece + fit.price;
+        if (fit.err == Err::Ok && under && over && (!si.blocked || si.buy > 0) && road_ok) surface = piece + fit.price + si.buy;
         if (si.abut != kAxisNone && st.piece != axis_piece(si.abut)) surface = kBadCost;
         const bool road_blocks = t.road != 0 && !road_ok; // a road it cannot cross on the level
         too_low = fit.err == Err::GroundTooLow || fit.err == Err::WaterInTheWay || fit.err == Err::BankInWater || road_blocks;
@@ -608,6 +609,7 @@ Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep>
             c.a[1] = first.c.a[1];
             c.a[2] = first.c.a[2];
             c.a[3] = first.c.a[3];
+            c.a[4] = first.c.a[4];
             first.c = c;
         }
         if (options.curve_radius_m < 0) return first.c;
@@ -1033,6 +1035,7 @@ Command lay_route_once(const Map& map, const Content& content, const std::vector
         d.a[1] = c.a[1]; // the far end asked for, and the climb the route has (ClimbTooSteep)
         d.a[2] = c.a[2];
         d.a[3] = c.a[3]; // the line's own items (the rest relay track that is there)
+        d.a[4] = c.a[4]; // buy the buildings in the way
         return d;
     };
     std::vector<RouteStep> steps;
@@ -1441,6 +1444,40 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         hi = max_of(hi, static_cast<i32>(map.tile_high(st.x, st.y)));
     }
     // It starts on the track that is there, else at the level asked for, else on the ground.
+    // Buildings to buy (buy_buildings): one pass over the objects, only when the route meets one. A building
+    // is priced on the first of its tiles the route crosses (the plan prices it once); its other tiles 1.
+    if (options.buy_buildings) {
+        std::vector<std::pair<u32, std::size_t>> want; // tile, step
+        for (std::size_t i = 0; i < n; ++i)
+            if (info[i].blocked && (info[i].t->flags & kTilePylon) == 0) want.push_back({map.tile_index(steps[i].x, steps[i].y), i});
+        std::sort(want.begin(), want.end());
+        if (!want.empty())
+            for (u32 o = 0; o < map.objects.slot_count(); ++o) {
+                if (!map.objects.alive_at(o)) continue;
+                const MapObject& mo = map.objects.at(o);
+                const ObjectType& ot = content.objects[mo.type];
+                if (ot.fp_w == 0 || (ot.flags & kObjBlocks) == 0) continue;
+                const bool buyable = !ot.keep && ot.plot != 2 /* industry */ && ot.category == ObjCategory::Building && ot.per_people == 0;
+                const i32 fw = (mo.rot & 1) != 0 ? ot.fp_h : ot.fp_w;
+                const i32 fh = (mo.rot & 1) != 0 ? ot.fp_w : ot.fp_h;
+                const i32 x0 = (mo.x_mm - fw * kHalfTileMm) / kTileMm;
+                const i32 y0 = (mo.y_mm - fh * kHalfTileMm) / kTileMm;
+                std::size_t first = n;
+                for (i32 y = y0; y < y0 + fh; ++y)
+                    for (i32 x = x0; x < x0 + fw; ++x) {
+                        if (!map.has_tile(x, y)) continue;
+                        auto it = std::lower_bound(want.begin(), want.end(), std::pair<u32, std::size_t>{map.tile_index(x, y), 0});
+                        for (; it != want.end() && it->first == map.tile_index(x, y); ++it) {
+                            if (!buyable) info[it->second].buy = -1;
+                            else if (info[it->second].buy == 0) info[it->second].buy = 1;
+                            first = min_of(first, it->second);
+                        }
+                    }
+                if (buyable && first < n) info[first].buy = balance::kPriceClearPerson * ot.population + balance::kPriceClearTile * fw * fh;
+            }
+        for (StepInfo& si : info)
+            if (si.buy < 0) si.buy = 0;
+    }
     // A route whose first or last tile is built on already (a branch from the side of a line's tile, a
     // join onto one): that tile's formation sets the level at the node.
     const auto formation_h2 = [&](const RouteStep& st, bool exit_node) {
@@ -1647,7 +1684,8 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
     items.insert(items.end(), ramps.begin(), ramps.end());
     out.c = cmd::lay_track(items);
     out.c.company = options.company;
-    if (!ramps.empty()) out.c.a[3] = static_cast<i32>(route_items); // the line's own items; the rest relay what is there
+    if (!ramps.empty()) out.c.a[3] = static_cast<i32>(route_items);
+    if (options.buy_buildings) out.c.a[4] = 1; // the line's own items; the rest relay what is there
     if (finish >= 0) { // the far end asked for: the plan checks the line gets there (ClimbTooSteep)
         i32 can = 0;   // half metres the route can climb at this gradient
         i32 cool = 0;

@@ -56,6 +56,9 @@ struct DragOptions {
     std::vector<ForceStretch> force; // stretches the player wants bridged, tunnelled or kept on the ground
     bool match_parallel = true; // keep level with parallel track on the next tile over (a double track
                                 // reads as one line), where that costs little more
+    bool buy_buildings = false; // buy and clear the town's houses, shops and the like that stand in the way
+                                // (not industries, works or buildings a town keeps): priced in the plan
+                                // (a Cleared part), put back by undo
 };
 
 // Track from one node to another: a run in one of the eight headings, at most one 45 degree

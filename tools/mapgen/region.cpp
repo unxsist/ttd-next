@@ -46,6 +46,7 @@ double peak_mb() {
 
 // A picture, north up: one pixel for every `scale` tiles; the ground in colours near the game's,
 // shaded by the slope (light from the north-west), roads, buildings, and at scale 1 the hedges.
+bool g_relief = false;
 bool write_preview(const World& w, const char* path, int scale, int wx = 0, int wy = 0, int wsize = 0) {
     const Map& m = w.map;
     const int N = wsize > 0 ? wsize : m.width();
@@ -95,11 +96,12 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
                     const Tile& t = m.tile(x, y);
                     int cr, cg, cb;
                     colour(t, cr, cg, cb);
+                    if (g_relief) { cr = t.ground == static_cast<u8>(Ground::Water) ? 60 : 150; cg = t.ground == static_cast<u8>(Ground::Water) ? 90 : 150; cb = t.ground == static_cast<u8>(Ground::Water) ? 130 : 150; }
                     if (t.ground != static_cast<u8>(Ground::Water)) {
                         // Hill shading: the slope towards the light (north-west) brightens, away darkens.
                         const i32 dzx = m.corner(x + 1, y) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x, y + 1);
                         const i32 dzy = m.corner(x, y + 1) + m.corner(x + 1, y + 1) - m.corner(x, y) - m.corner(x + 1, y);
-                        const int s = std::clamp((-dzx + dzy) * 9, -60, 60);
+                        const int s = std::clamp((-dzx + dzy) * (g_relief ? 14 : 9), -90, 90);
                         const int hh = m.corner(x, y);
                         cr = std::clamp(cr + s + hh / 2, 0, 255); cg = std::clamp(cg + s + hh / 2, 0, 255); cb = std::clamp(cb + s + hh / 3, 0, 255);
                     }
@@ -109,8 +111,8 @@ bool write_preview(const World& w, const char* path, int scale, int wx = 0, int 
                     hedge = hedge || t.hedge != 0;
                 }
             u8* p = &img[(static_cast<std::size_t>(py) * static_cast<std::size_t>(W) + static_cast<std::size_t>(px)) * 3];
-            if (house) { p[0] = 160; p[1] = 70; p[2] = 56; }
-            else if (road) { p[0] = 232; p[1] = 226; p[2] = 214; }
+            if (house && !g_relief) { p[0] = 160; p[1] = 70; p[2] = 56; }
+            else if (road && !g_relief) { p[0] = 232; p[1] = 226; p[2] = 214; }
             else if (hedge && scale <= 2) { p[0] = static_cast<u8>(r / max_of(n, 1) / 2); p[1] = static_cast<u8>(gg / max_of(n, 1) / 2 + 10); p[2] = static_cast<u8>(b / max_of(n, 1) / 2); }
             else { p[0] = static_cast<u8>(r / max_of(n, 1)); p[1] = static_cast<u8>(gg / max_of(n, 1)); p[2] = static_cast<u8>(b / max_of(n, 1)); }
         }
@@ -306,6 +308,8 @@ int main(int argc, char** argv) {
     }
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--kinks") == 0) prm.road_curves = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--relief") == 0) g_relief = true;
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
     std::string err;

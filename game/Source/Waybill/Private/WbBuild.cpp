@@ -73,6 +73,7 @@ struct AWbBuild::FPlanData
 	TArray<FIntPoint> RouteHalf;  // the same nodes in half tiles
 	TArray<float> RouteGround;    // the land at each node (the mean of the edge's two corners), metres
 	TArray<int32> RouteItems;     // the plan item of each step (RouteNodes[k] to RouteNodes[k + 1])
+	int32 LineItems = 0;          // the line's own items; after them the company's track relaid for the ramps (build-core 25.3)
 	TArray<FWbBuildPart> Parts;
 	TArray<FWbProfilePoint> Profile;
 	double LengthM = 0.0, StartM = 0.0, EndM = 0.0, RiseM = 0.0, FallM = 0.0;
@@ -362,7 +363,8 @@ namespace
 		FIntPoint Cur = D.Ask.From;
 		struct FStep { int32 Item; EWbPartKind Kind; double Len; double Fill; double Cut; };
 		TArray<FStep> Steps;
-		for (int32 i = 0; i < int32(P.items.size()); ++i)
+		D.LineItems = D.Command.type == wb::CmdType::LayTrack && D.Command.a[3] > 0 ? FMath::Min(int32(D.Command.a[3]), int32(P.items.size())) : int32(P.items.size());
+		for (int32 i = 0; i < D.LineItems; ++i)
 		{
 			const wb::PlanItem& It = P.items[size_t(i)];
 			if (It.what != wb::PlanWhat::Track || It.piece >= wb::kPieceCount || It.action == wb::PlanAction::Remove) { continue; }
@@ -481,7 +483,9 @@ namespace
 				default: break;
 				}
 			}
-			Part.bTag = Part.Kind == EWbPartKind::Bridge || Part.Kind == EWbPartKind::Tunnel || ((Part.Kind == EWbPartKind::Embankment || Part.Kind == EWbPartKind::Cutting) && Part.ExtentM >= 4.0 && Part.LengthM >= 24.0);
+			// Tags only for the big things (the plan: too many small tags at once); the rest is in the strip.
+			Part.bTag = ((Part.Kind == EWbPartKind::Bridge || Part.Kind == EWbPartKind::Tunnel) && Part.LengthM >= 16.0)
+				|| ((Part.Kind == EWbPartKind::Embankment || Part.Kind == EWbPartKind::Cutting) && Part.ExtentM >= 6.0 && Part.LengthM >= 80.0);
 		};
 		for (const FRun& R : Runs)
 		{
@@ -544,7 +548,20 @@ namespace
 				const int32 S0 = D.RouteItems.Find(CP.first_item), S1 = D.RouteItems.Find(CP.last_item);
 				if (S0 == INDEX_NONE || S1 == INDEX_NONE || S1 < S0) { continue; }
 				FWbBuildPart Part;
-				Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Site)));
+				Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Relaid)));
+				if (Part.Kind == EWbPartKind::Relaid)
+				{
+					// The ramps: the company's own track relaid at new levels, after the line's items (not on its route).
+					Part.Tiles = CP.tiles;
+					Part.LengthM = CP.length_m;
+					Part.Cost = CP.cost;
+					Part.bBad = CP.bad;
+					Part.Label = FString::Printf(TEXT("Line relaid to meet it · %s"), *Metres(Part.LengthM));
+					if (P.items.size() > size_t(CP.first_item)) { const wb::PlanItem& It = P.items[size_t(CP.first_item)]; Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, It.level + 2.0); }
+					Part.bTag = true;
+					Core.Add(MoveTemp(Part));
+					continue;
+				}
 				Part.Tiles = CP.tiles;
 				Part.LengthM = CP.length_m;
 				Part.ExtentM = CP.extent_m;
@@ -2383,7 +2400,7 @@ void AWbBuild::BuildGhost()
 		}
 	}
 	// build-lead (quality pass): a track drag's line as what it will be, and the land's height round it.
-	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); }
+	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); DrawRelaid(*Plan, RailW); }
 	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
 	{
 		TSet<FIntPoint> Corridor;
@@ -3153,10 +3170,43 @@ double AWbBuild::SecondsSincePointerMoved() const
 
 // ---- build-lead (quality pass): the line as what it will be ------------------------------------------------------------
 //
-// docs/ui/building.md 3.2. Each piece of the drag's route, walked from its start: rails and the bed's edges on the land;
-// on a bank or in a cutting its sides as hachures from the bed's edge to where they meet the land, with the toe (or the
-// crest) as a line; a bridge's deck with a pier under every tile and its shadow on the ground; a tunnel's rails dashed
-// with its trace dashed on the land above, and a portal at each mouth. No depth test: a tunnel shows through its hill.
+// docs/ui/building.md 3.2. The railway the player is about to get, as solid translucent preview geometry shaded by a fixed
+// sun, with a bright outline that reads from the default camera and from far out: the ballast bed with its rails, a bank's
+// and a cutting's slopes as earth surfaces out to where they meet the land, a bridge's deck and piers, over a tunnel the
+// hill darkened along the bore and a portal at each mouth. No depth test: a cutting's new faces lie inside today's land.
+
+void AWbBuild::Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color)
+{
+	// A box of any orientation (map metres): X along AxisX, Y along AxisY (made square to X), Z the third way.
+	FVector X = Wb::ToUE(Center + AxisX) - Wb::ToUE(Center), Y = Wb::ToUE(Center + AxisY) - Wb::ToUE(Center);
+	if (!X.Normalize() || LX < 0.01) { return; }
+	Y = Y - X * FVector::DotProduct(X, Y);
+	if (!Y.Normalize()) { Y = FVector::CrossProduct(FVector::UpVector, X).GetSafeNormal(); }
+	FGhostBox G;
+	G.Xf = FTransform(FRotationMatrix::MakeFromXY(X, Y).ToQuat(), Wb::ToUE(Center), FVector(LX * 100.0, LY * 100.0, LZ * 100.0));
+	G.Color = Color;
+	Boxes.Add(G);
+}
+
+namespace
+{
+	/** The preview's light: a fixed low sun from the south-west, so slopes read as slopes (the material is unlit). */
+	FLinearColor Shaded(const FLinearColor& C, const FVector& NormalMap)
+	{
+		static const FVector Sun = FVector(-0.45, -0.55, 0.70).GetSafeNormal();
+		const FVector N = NormalMap.Z < 0.0 ? -NormalMap : NormalMap;
+		const float K = float(0.55 + 0.6 * FMath::Max(0.0, FVector::DotProduct(N.GetSafeNormal(), Sun)));
+		return FLinearColor(C.R * K, C.G * K, C.B * K, C.A);
+	}
+
+	const FLinearColor ColBallastFill(0.34f, 0.33f, 0.31f, 0.78f);
+	const FLinearColor ColRailSteel(0.80f, 0.82f, 0.84f, 1.0f);
+	const FLinearColor ColFillEarth(0.50f, 0.37f, 0.20f, 0.62f);
+	const FLinearColor ColCutEarth(0.42f, 0.30f, 0.21f, 0.66f);
+	const FLinearColor ColDeck(0.40f, 0.50f, 0.62f, 0.72f);
+	const FLinearColor ColBore(0.0f, 0.0f, 0.02f, 0.42f);
+	const FLinearColor ColPortal(0.46f, 0.42f, 0.40f, 0.85f);
+}
 
 void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles)
 {
@@ -3165,117 +3215,145 @@ void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSe
 	const wb::Plan& P = D.Plan;
 	const wb::Map& Map = D.Snapshot->map->map;
 	const double Px = MetresPerPixel();
-	const double EW = FMath::Clamp(Px * 1.7, 0.08, 3.0);       // a line about two pixels wide
-	const double Half = FMath::Max(0.7175, RailW * 1.6);
-	const double Shoulder = FMath::Max(3.0, BedW * 0.5 + 0.3);  // the bed's edge, from the middle
-	const double HachureStep = FMath::Max(2.0, Px * 9.0);      // hachures about nine pixels apart, at least 2 m
+	const double EW = FMath::Clamp(Px * 2.2, 0.10, 4.0);              // the outline: about two pixels
+	const double Shoulder = FMath::Max(1.7, Px * 9.0);                 // half the bed: 3.4 m, or 18 pixels from far out
+	const double Gauge = FMath::Max(0.7175, Px * 2.6);
+	const double RailT = FMath::Max(0.12, Px * 1.3);
+	const double SlopeStep = FMath::Max(2.0, Px * 12.0);
 	const FVector Up(0, 0, 1);
 	const int32 Steps = D.RouteItems.Num();
-	FVector PrevToe[2];
-	bool bPrevToe[2] = { false, false };
-	FLinearColor PrevToeCol[2];
-	const auto Portal = [&](const FVector& At, const FVector& Facing, const FLinearColor& Col)
+	FVector PrevIn[2], PrevOut[2];
+	int32 PrevSign[2] = { 0, 0 };
+	const auto Portal = [&](const FVector& At, const FVector& Facing, bool bBad)
 	{
+		// A portal face square to the line: a stone wall 9 m wide and 7 m high with the dark arch in it.
 		const FVector Side(Facing.Y, -Facing.X, 0.0);
-		const double W = 3.0, H = 5.6, T = EW * 1.8;
-		Box(At + Side * W, At + Side * W + Up * H, T, T, Col);
-		Box(At - Side * W, At - Side * W + Up * H, T, T, Col);
-		Box(At + Side * W + Up * H, At + Up * (H + 1.4), T, T, Col);
-		Box(At - Side * W + Up * H, At + Up * (H + 1.4), T, T, Col);
-		Box(At + Side * (W + 2.0) + Up * (H + 1.8), At - Side * (W + 2.0) + Up * (H + 1.8), T * 1.2, T, Col);   // the parapet over the face
+		const FLinearColor Stone = bBad ? Faded(ColBad, 0.6f) : Shaded(ColPortal, -Facing);
+		Slab(At + Up * 3.6 + Facing * 0.6, Side, Up, 9.0, 7.2, 1.0, Stone);
+		Slab(At + Up * 2.6 + Facing * 0.0, Side, Up, 5.0, 5.2, 1.3, FLinearColor(0.01f, 0.01f, 0.012f, 0.9f));
+		Box(At + Side * 4.5 + Up * 7.2, At - Side * 4.5 + Up * 7.2, EW, EW, bBad ? ColBad : ColTunnelLine);
 	};
 	for (int32 k = 0; k < Steps; ++k)
 	{
 		const int32 ItemIndex = D.RouteItems[k];
-		if (ItemIndex < 0) { bPrevToe[0] = bPrevToe[1] = false; continue; }
+		if (ItemIndex < 0) { PrevSign[0] = PrevSign[1] = 0; continue; }
 		const wb::PlanItem& It = P.items[size_t(ItemIndex)];
 		const bool bKeep = It.action == wb::PlanAction::Keep;
 		const FVector A = D.RouteNodes[k], B = D.RouteNodes[k + 1];
 		const double GA = D.RouteGround[k], GB = D.RouteGround[k + 1];
-		const FVector Dir = (B - A).GetSafeNormal2D();
+		const FVector Along = B - A;
+		const FVector Dir = Along.GetSafeNormal2D();
 		const FVector Side(Dir.Y, -Dir.X, 0.0);
+		const double Len = Along.Size();
 		const bool bArc = ArcTiles.Contains(FIntPoint(It.x, It.y));
-		const FLinearColor Line = It.bad ? ColBad : bKeep ? ColKeep : State.bOk ? ColBuild : ColWarn;
-		const auto Rails = [&](const FLinearColor& C, double T0, double T1)
+		const FLinearColor Edge = It.bad ? ColBad : bKeep ? ColKeep : State.bOk ? ColBuild : ColWarn;
+		const auto Track = [&](double Lift)
 		{
-			const FVector R0 = FMath::Lerp(A, B, T0), R1 = FMath::Lerp(A, B, T1);
-			Box(R0 + Side * Half + Up * 0.45, R1 + Side * Half + Up * 0.45, RailW, 0.11, C);
-			Box(R0 - Side * Half + Up * 0.45, R1 - Side * Half + Up * 0.45, RailW, 0.11, C);
-		};
-		if (bKeep) { Rails(Line, 0.0, 1.0); bPrevToe[0] = bPrevToe[1] = false; continue; }
-		if (It.layer == wb::kLayerBridge)
-		{
-			const FLinearColor Col = It.bad ? ColBad : ColBridgeLine;
-			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (2.4 * S) - Up * 0.1, B + Side * (2.4 * S) - Up * 0.1, EW, 0.06, Col); }
-			Box(A - Up * 0.35, B - Up * 0.35, 4.8, 0.05, Faded(Col, 0.14f));   // the deck, faint
-			// A pier under the tile's middle, down to the ground or the water, with its cap across under the deck.
-			const FVector Mid = (A + B) * 0.5;
-			double Foot = GroundAt(Mid.X, Mid.Y);
-			if (Map.has_tile(It.x, It.y) && Map.tile(It.x, It.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(It.x, It.y).water_level)); }
-			if (Mid.Z - 0.9 - Foot > 0.8)
-			{
-				for (int32 S = -1; S <= 1; S += 2) { const FVector Pp = Mid + Side * (1.7 * S); Box(FVector(Pp.X, Pp.Y, Foot), FVector(Pp.X, Pp.Y, Mid.Z - 0.9), EW * 1.6, EW * 1.6, Faded(Col, 0.75f)); }
-				Box(Mid + Side * 2.4 - Up * 0.9, Mid - Side * 2.4 - Up * 0.9, EW * 1.6, 0.4, Faded(Col, 0.75f));
-			}
-			// Its shadow on the land: where the bridge stands, read from straight above.
-			Box(FVector(A.X, A.Y, GroundAt(A.X, A.Y) + 0.15), FVector(B.X, B.Y, GroundAt(B.X, B.Y) + 0.15), 4.4, 0.02, Faded(Col, 0.10f));
-			Rails(Line, 0.0, 1.0);
-			bPrevToe[0] = bPrevToe[1] = false;
-		}
-		else if (It.layer == wb::kLayerTunnel)
-		{
-			const FLinearColor Col = It.bad ? ColBad : ColTunnelLine;
-			// Rails dashed, and the bore's trace dashed on the land above it.
-			for (const double T0 : { 0.05, 0.40, 0.75 })
-			{
-				Rails(Faded(Col, 0.9f), T0, T0 + 0.2);
-				for (int32 S = -1; S <= 1; S += 2)
-				{
-					const FVector Q0 = FMath::Lerp(A, B, T0) + Side * (3.0 * S), Q1 = FMath::Lerp(A, B, T0 + 0.2) + Side * (3.0 * S);
-					Box(FVector(Q0.X, Q0.Y, GroundAt(Q0.X, Q0.Y) + 0.3), FVector(Q1.X, Q1.Y, GroundAt(Q1.X, Q1.Y) + 0.3), EW, 0.05, Faded(Col, 0.7f));
-				}
-			}
-			// A portal where the line goes in, and where it comes out.
-			const bool bInBefore = k > 0 && D.RouteItems[k - 1] >= 0 && P.items[size_t(D.RouteItems[k - 1])].layer == wb::kLayerTunnel;
-			const bool bInAfter = k + 1 < Steps && D.RouteItems[k + 1] >= 0 && P.items[size_t(D.RouteItems[k + 1])].layer == wb::kLayerTunnel;
-			if (!bInBefore) { Portal(A, Dir, Col); }
-			if (!bInAfter) { Portal(B, -Dir, Col); }
-			bPrevToe[0] = bPrevToe[1] = false;
-		}
-		else
-		{
-			// On the land: the bed's two edges faint and the rails; a bank's or a cutting's sides as hachures.
+			// The bed (solid, shaded by its own slope), its bright edges, and the two rails.
+			const FVector M = (A + B) * 0.5 + Up * (Lift + 0.2);
+			if (!bArc) { Slab(M, Along, Side, Len, Shoulder * 2.0, 0.4, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColBallastFill, FVector::CrossProduct(Along, Side))); }
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * (Lift + 0.45), B + Side * (Shoulder * S) + Up * (Lift + 0.45), EW, 0.1, Faded(Edge, 0.9f)); }
 			if (!bArc)
 			{
-				Box(A + Up * 0.1, B + Up * 0.1, Shoulder * 2.0, 0.04, It.bad ? Faded(ColBad, 0.22f) : ColBedBand);
-				Rails(Line, 0.0, 1.0);
+				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * (Lift + 0.55), B + Side * (Gauge * S) + Up * (Lift + 0.55), RailT, 0.15, It.bad ? ColBad : ColRailSteel); }
 			}
-			const double Len = FVector::Dist2D(A, B);
-			const int32 NH = FMath::Max(1, FMath::RoundToInt32(Len / HachureStep));
-			for (int32 S = 0; S < 2; ++S)
+		};
+		if (bKeep) { for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * 0.5, B + Side * (Gauge * S) + Up * 0.5, RailT, 0.12, ColKeep); } PrevSign[0] = PrevSign[1] = 0; continue; }
+		if (It.layer == wb::kLayerBridge)
+		{
+			// The deck as a girder under the track, a pier under each tile down to the ground or the water, and its shadow.
+			const FVector M = (A + B) * 0.5;
+			Slab(M - Up * 0.6, Along, Side, Len, 5.4, 1.2, It.bad ? Faded(ColBad, 0.6f) : Shaded(ColDeck, Side));
+			double Foot = GroundAt(M.X, M.Y);
+			if (Map.has_tile(It.x, It.y) && Map.tile(It.x, It.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(It.x, It.y).water_level)); }
+			const double PierTop = M.Z - 1.2;
+			if (PierTop - Foot > 0.8)
 			{
-				const double Sgn = S == 0 ? 1.0 : -1.0;
-				for (int32 h = 0; h <= NH; ++h)
+				Slab(FVector(M.X, M.Y, (Foot + PierTop) * 0.5), Side, Dir, 4.4, 1.6, PierTop - Foot, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColDeck, Dir));
+				Slab(FVector(M.X, M.Y, (Foot + PierTop) * 0.5), Side, Dir, 4.4, 1.6, PierTop - Foot, Faded(ColBridgeLine, 0.18f));
+			}
+			Slab(FVector(M.X, M.Y, GroundAt(M.X, M.Y) + 0.1), Along, Side, Len, 5.4, 0.02, FLinearColor(0.0f, 0.0f, 0.0f, 0.22f));
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (2.7 * S) + Up * 0.2, B + Side * (2.7 * S) + Up * 0.2, EW, 0.1, It.bad ? ColBad : ColBridgeLine); }
+			Track(0.0);
+			PrevSign[0] = PrevSign[1] = 0;
+			continue;
+		}
+		if (It.layer == wb::kLayerTunnel)
+		{
+			// Over the bore the hill is darkened on the land, its edges and middle dashed; a portal where it goes in and out.
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 2.0));
+			for (int32 h = 0; h < N; ++h)
+			{
+				const FVector Q0 = FMath::Lerp(A, B, double(h) / N), Q1 = FMath::Lerp(A, B, double(h + 1) / N);
+				const FVector G0(Q0.X, Q0.Y, GroundAt(Q0.X, Q0.Y) + 0.2), G1(Q1.X, Q1.Y, GroundAt(Q1.X, Q1.Y) + 0.2);
+				Slab((G0 + G1) * 0.5, G1 - G0, Side, FVector::Dist(G0, G1), 6.4, 0.05, It.bad ? Faded(ColBad, 0.4f) : ColBore);
+				if ((h & 1) == 0)
 				{
-					if (h == NH && k + 1 < Steps) { continue; }   // the next piece starts here
-					const double T = double(h) / NH;
-					const FVector Pt = FMath::Lerp(A, B, T);
-					const double Height = Pt.Z - FMath::Lerp(GA, GB, T);
-					if (FMath::Abs(Height) < 0.5) { bPrevToe[S] = false; continue; }
-					const FLinearColor Col = It.bad ? ColBad : Height > 0.0 ? ColBankLine : ColCutLine;
-					const FVector Inner = Pt + Side * (Shoulder * Sgn);
-					const FVector OutXY = Pt + Side * ((Shoulder + 1.5 * FMath::Abs(Height)) * Sgn);
-					const FVector Outer(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.1);
-					// Long and short hachures by turns, from the bed's edge (the top of a bank, the foot of a cutting's side).
-					const FVector From = Height > 0.0 ? Inner : Outer, To = Height > 0.0 ? Outer : Inner;
-					Box(From, (h & 1) == 0 ? To : FMath::Lerp(From, To, 0.55), EW * 1.1, 0.04, Faded(Col, 0.9f));
-					if (bPrevToe[S] && PrevToeCol[S] == Col) { Box(PrevToe[S], Outer, EW * 1.3, 0.05, Col); }
-					PrevToe[S] = Outer;
-					PrevToeCol[S] = Col;
-					bPrevToe[S] = true;
+					for (int32 S = -1; S <= 1; S += 2) { Box(G0 + Side * (3.2 * S), G1 + Side * (3.2 * S), EW, 0.1, It.bad ? ColBad : ColTunnelLine); }
+					Box(G0, G1, EW * 0.8, 0.1, Faded(It.bad ? ColBad : ColTunnelLine, 0.7f));
 				}
 			}
+			const bool bInBefore = k > 0 && D.RouteItems[k - 1] >= 0 && P.items[size_t(D.RouteItems[k - 1])].layer == wb::kLayerTunnel;
+			const bool bInAfter = k + 1 < Steps && D.RouteItems[k + 1] >= 0 && P.items[size_t(D.RouteItems[k + 1])].layer == wb::kLayerTunnel;
+			if (!bInBefore) { Portal(A, Dir, It.bad); }
+			if (!bInAfter) { Portal(B, -Dir, It.bad); }
+			PrevSign[0] = PrevSign[1] = 0;
+			continue;
 		}
+		// On the land, a bank or a cutting: the bed, and each side's slope as an earth surface from the bed's edge to the land.
+		Track(0.0);
+		const int32 NH = FMath::Max(1, FMath::RoundToInt32(Len / SlopeStep));
+		for (int32 S = 0; S < 2; ++S)
+		{
+			const double Sgn = S == 0 ? 1.0 : -1.0;
+			for (int32 h = (k == 0 ? 0 : 1); h <= NH; ++h)
+			{
+				const double T = double(h) / NH;
+				const FVector Pt = FMath::Lerp(A, B, T);
+				const double Height = Pt.Z - FMath::Lerp(GA, GB, T);
+				const int32 Sign = FMath::Abs(Height) < 0.5 ? 0 : Height > 0.0 ? 1 : -1;
+				const FVector In = Pt + Side * (Shoulder * Sgn) + Up * 0.2;
+				const FVector OutXY = Pt + Side * ((Shoulder + 1.5 * FMath::Abs(Height)) * Sgn);
+				const FVector Out(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.15);
+				if (Sign != 0 && PrevSign[S] == Sign)
+				{
+					// The slope between the last sample and this one: a surface in earth, shaded; its toe (or crest) bright.
+					const FVector C = (PrevIn[S] + In + PrevOut[S] + Out) * 0.25;
+					const FVector AxisX = (In + Out) * 0.5 - (PrevIn[S] + PrevOut[S]) * 0.5;
+					const FVector AxisY = (Out + PrevOut[S]) * 0.5 - (In + PrevIn[S]) * 0.5;
+					const FVector Normal = FVector::CrossProduct(AxisX, AxisY);
+					const FLinearColor Earth = It.bad ? Faded(ColBad, 0.45f) : Shaded(Sign > 0 ? ColFillEarth : ColCutEarth, Normal);
+					Slab(C, AxisX, AxisY, AxisX.Size() + 0.15, AxisY.Size(), 0.05, Earth);
+					Box(PrevOut[S], Out, EW * 1.1, 0.1, It.bad ? ColBad : Sign > 0 ? ColBankLine : ColCutLine);
+				}
+				PrevIn[S] = In;
+				PrevOut[S] = Out;
+				PrevSign[S] = Sign;
+			}
+		}
+	}
+}
+
+void AWbBuild::DrawRelaid(const FPlanData& D, double RailW)
+{
+	// build-core 25.3: the company's track relaid at new levels to meet a branch, a join or a station: its rails where they
+	// will lie, teal, so the player sees that the old line moves too.
+	const wb::Plan& P = D.Plan;
+	const FLinearColor ColRelay(0.16f, 0.55f, 0.52f, 0.95f);
+	const double Half = FMath::Max(0.7175, RailW * 1.6);
+	const FVector Up(0, 0, 1);
+	for (int32 i = D.LineItems; i < int32(P.items.size()); ++i)
+	{
+		const wb::PlanItem& It = P.items[size_t(i)];
+		if (It.what != wb::PlanWhat::Track || It.piece >= wb::kPieceCount || It.layer != wb::kLayerSurface) { continue; }
+		const wb::Edge EA = wb::kPieceEndA[It.piece], EB = wb::kPieceEndB[It.piece];
+		const FVector A(It.x * 8.0 + wb::kEdgeHx[EA] * 4.0, It.y * 8.0 + wb::kEdgeHy[EA] * 4.0, wb::formation_edge_mm(It.formation, It.level, EA) / 1000.0);
+		const FVector B(It.x * 8.0 + wb::kEdgeHx[EB] * 4.0, It.y * 8.0 + wb::kEdgeHy[EB] * 4.0, wb::formation_edge_mm(It.formation, It.level, EB) / 1000.0);
+		const FVector Dir = (B - A).GetSafeNormal2D();
+		const FVector Side(Dir.Y, -Dir.X, 0.0);
+		const FLinearColor C = It.bad ? ColBad : ColRelay;
+		Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, C);
+		Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, C);
 	}
 }
 
@@ -3378,6 +3456,7 @@ void AWbBuildHud::DrawHUD()
 	FVector2D Pointer;
 	const bool bPointer = Build->GetPointerScreen(Pointer);
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
+	const float BaseScale = Scale;
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
 	// A hand at rest with no tool in it (a film watching its train) is not drawn: it shows again when it moves.
@@ -3400,13 +3479,14 @@ void AWbBuildHud::DrawHUD()
 	const auto Label = [&](const FString& Text, float X, float Y, const FLinearColor& Color)
 	{
 		float W = 0.0f, H = 0.0f;
-		GetTextSize(Text, W, H, Font, Scale);
+		const float TagScale = BaseScale * 1.3f;   // build-lead: tags that read on a 3440 wide screen
+		GetTextSize(Text, W, H, Font, TagScale);
 		// Never cut by the screen's edge (or under the top bar): a label whose place runs off is held inside.
-		X = FMath::Clamp(X, 10.0f * Scale, FMath::Max(10.0f * Scale, float(Canvas->SizeX) - W - 10.0f * Scale));
-		Y = FMath::Clamp(Y, 36.0f * Scale, FMath::Max(36.0f * Scale, float(Canvas->SizeY) - H - 10.0f * Scale));
-		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * Scale, Y - 3.0f * Scale, W + 12.0f * Scale, H + 6.0f * Scale);
-		DrawText(Text, Color, X, Y, Font, Scale);
-		return H + 8.0f * Scale;
+		X = FMath::Clamp(X, 10.0f * TagScale, FMath::Max(10.0f * TagScale, float(Canvas->SizeX) - W - 10.0f * TagScale));
+		Y = FMath::Clamp(Y, 36.0f * TagScale, FMath::Max(36.0f * TagScale, float(Canvas->SizeY) - H - 10.0f * TagScale));
+		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * TagScale, Y - 3.0f * TagScale, W + 12.0f * TagScale, H + 6.0f * TagScale);
+		DrawText(Text, Color, X, Y, Font, TagScale);
+		return H + 8.0f * TagScale;
 	};
 	const FLinearColor White(0.95f, 0.96f, 0.98f), Dim(0.68f, 0.72f, 0.78f), Red(1.0f, 0.42f, 0.36f), Green(0.55f, 0.92f, 0.62f);
 	if (bLineTags && S.bHasPlan)

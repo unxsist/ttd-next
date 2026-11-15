@@ -78,7 +78,7 @@ struct FWbBuildProblem
  * ground, on a bank, in a cutting, over a bridge, through a tunnel. The interface shows them as chips in the strip and
  * as tags at MapPos; the ghost draws each as what it will be.
  */
-enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Road };
+enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Road };   // the core's wb::PartKind, then Road
 
 struct FWbBuildPart
 {
@@ -315,6 +315,8 @@ private:
 	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
 	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);
 	void DrawContours(const TSet<FIntPoint>& Tiles);
+	void Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color);
+	void DrawRelaid(const FPlanData& D, double RailW);
 	void DrawSnapMarks();
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void StartLaying(const TSharedPtr<FPlanData>& Laying);   // Engine A: lay (or lift) the plan along its route, then submit it

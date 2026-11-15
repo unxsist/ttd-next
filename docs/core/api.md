@@ -1867,10 +1867,10 @@ back to open ground at the edge.
 Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
-Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
-for trains and road vehicles (a bus from a village out of the railway's reach feeds the train at a
-bus stop of the same station: 362 changes in eight months, the bus paid its legs). Ships and
-aircraft join through 19.4.
+Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`,
+15 tests; GCC at the project's warnings, MSVC /W4, ASan and UBSan) for every mode: trains, buses and
+lorries, ships and aircraft (19.4). A bus from a village out of the railway's reach feeds the train
+at a bus stop of the same station; a lorry brings coal to a train; each leg is paid.
 
 ### 19.1 The rule
 
@@ -1896,8 +1896,10 @@ bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y
 
 ### 19.3 What the screen reads
 
-**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), rebuilt each snapshot from
-the places' monthly tables; only flows with a potential or anything carried or waiting:
+**The demand overlay**: `Snapshot::flows` (`std::vector<FlowView>`), gathered once a second of game
+time from the places' monthly tables (present from the first tick of a game); only flows with a
+potential or anything carried or waiting. Potentials are for passengers and freight; mail flows
+appear once mail is carried, with a potential of 0:
 
 | `FlowView` field | |
 |---|---|
@@ -1931,10 +1933,13 @@ waiting cargo grouped by destination and next stop, largest first:
 | `amount` | units |
 | `oldest_ticks` | how long the longest of them has waited here |
 
-`why_waiting(snapshot, station_id, cargo, group)`: "42 passengers for Elmby wait for a train to
-Madderbridge, where they change." / "8 passengers for Upper Lark cannot get there: none of your
-lines from here reaches a station in Upper Lark that takes passengers." `waiting` stays the
-total; `CargoStatus::transferred_last_month` counts units that changed here.
+`why_waiting(snapshot, station_id, cargo, group)`: "74 passengers for Eastholm wait for the Westbank
+- Midford line to Midford, where they change." / "1,518 passengers for Elmby wait for the
+Madderbridge - Elmby line to Elmby. The first of them have waited 3 months: the line carries too
+few." / "8 passengers for Upper Lark cannot get there: none of your lines from Westbank reaches a
+station of Upper Lark that takes passengers." `waiting` stays the total;
+`CargoStatus::transferred_last_month` counts units that changed here. Groups, like the flows, are
+gathered once a second.
 
 **Money**: leg payments are income like any other (`Books::income`, the line's and the vehicle's
 income). `LineStatus::leg_income_month`, `leg_income_last_month` say how much of a line's income
@@ -1955,15 +1960,18 @@ the player built it for.
 
 A road vehicle, ship or aircraft at a stop calls `carrier_exchange(w, carrier, vehicle_id, mode,
 stop_index)` every `kLoadStep` exactly as a train does, and its line is an ordinary `Line`.
-Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`:
-add your pool's loop there (one line). Nothing else is mode-specific.
+Routing counts vehicles per line through `for_each_line_vehicle` in `core/src/demand.cpp`, and the
+'DEST' block saves each vehicle's cargo journey fields: trains, road vehicles (core 1), ships
+(core 4) and aircraft (core 5, with a second hold for mail) are all in. Nothing else is
+mode-specific.
 
 ### 19.5 Saving
 
 The destinations state (the rule, packets with destinations, link counts, the places' monthly
 tables) is written in a tagged block at the end of the state stream (`'DEST'`), only when the
 rule is on or anything of it exists, so games on the anywhere rule keep their exact stream and
-hash. Tagged blocks (core 1's helper): `u32 tag, u32 byte_count, payload`, ascending tags.
+hash. Tagged blocks: `u32 tag, u32 byte_count, payload`, ascending tags ('ROAD', 'WATR', 'AIRS',
+then 'DEST', so the vehicles exist when their cargo's journeys load).
 
 ### 19.6 Balance under destinations (final measurement 2026-11-15, main)
 
@@ -1979,16 +1987,17 @@ games, both rules (the build PC, MSVC build, Cozy):
 | First line pays back | 1 y 9 m | 1 y 10 m |
 | Passenger rating in year 20 | 49 % | 58 % (crowds give up after four patiences instead of growing old) |
 | `--check` (payback, coal against passengers, money, a second train's rating) | passes | passes |
-| Decades game (4 km, 1905 to 2050, all modes, the road company's buses joined to railway stations): balance in 2050 | ¤1,627,756 | ¤1,815,839 (+12 %) |
-| Passengers a year in 2050 | 243,710 | 243,405 |
-| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 254 pieces, ¤122,153; ¤60,044 a train-year; pays back in 3 y 3 m | Madderbridge - Elmby: 302 pieces, ¤146,291; ¤56,160 a train-year; pays back in 3 y 10 m |
+| Decades game (4 km, 1905 to 2050, all modes, the road company's buses joined to railway stations): balance in 2050 | ¤1,515,527 | ¤1,710,451 (+13 %) |
+| Passengers a year in 2050 | 218,595 | 221,336 |
+| The maglev the autopilot builds in 2008 | Madderbridge - Long Lingholt: 448 pieces, ¤200,882; ¤44,236 a train-year; **not paid back by 2050** | Madderbridge - Elmby: 354 pieces, ¤159,527; ¤38,055 a train-year; **not paid back by 2050** |
 
-The decades game gains under destinations where the road company's town buses stop at railway
-stations: they feed the trains (each destination brings its own people) instead of splitting what
-the station already had. The maglev earns the same a trip under either rule (174 to 176); the two
-games build it between different towns because they have diverged by 2008 (the anywhere game's 1930s
-airfield went to Long Lingholt, which then grew faster), and the Elmby guideway is longer. Payback is
-counted in economy months: on the Saga pace 2008 to 2050 is about 6.4 economy years.
+**The maglev, plainly.** In this last measurement neither rule's maglev pays back by 2050 (payback
+is counted in economy months, and on the Saga pace 2008 to 2050 is about 6.4 economy years). Both
+earn the same a trip (172 to 174 passengers); what changed earlier that day is the
+autopilot's choice of route (core 3's pick by expected return, merged), which laid much
+longer guideways under both rules: the same games built 254 and 302 pieces and paid back
+in 3 y 3 m (anywhere) and 3 y 10 m (destinations). Destinations do not make the maglev worse; the
+autopilot's guideway routes do. For core 3.
 
 The decades game under destinations, Cozy (units a year by cargo; ship and air together):
 
@@ -1996,12 +2005,12 @@ The decades game under destinations, Cozy (units a year by cargo; ship and air t
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 0 | 0 | 0 | 0 | 0 | 79 % | 81 % |
 | 1930 | 236,604 | 111,523 | 19,656 | 20,952 | 23,406 | 16,560 | 33,054 | 17,206 | 1,586 | 0 | 70 % | 72 % |
-| 1950 | 433,100 | 146,718 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,073 | 5,549 | 65 % | 73 % |
-| 1970 | 596,530 | 136,076 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 23,887 | 5,875 | 61 % | 72 % |
-| 1990 | 1,025,567 | 168,540 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 24,888 | 6,190 | 60 % | 73 % |
-| 2010 | 942,796 | 163,672 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 27,672 | 6,111 | 61 % | 73 % |
-| 2030 | 1,472,603 | 255,919 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 27,473 | 4,837 | 58 % | 73 % |
-| 2050 | 1,815,839 | 243,405 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 30,109 | 5,703 | 57 % | 74 % |
+| 1950 | 438,294 | 146,712 | 21,840 | 25,608 | 27,072 | 18,216 | 37,776 | 22,080 | 9,026 | 12,902 | 65 % | 73 % |
+| 1970 | 609,981 | 136,316 | 24,024 | 24,444 | 27,072 | 21,528 | 42,498 | 24,840 | 23,967 | 12,426 | 62 % | 72 % |
+| 1990 | 1,042,320 | 165,940 | 18,928 | 16,214 | 17,670 | 17,388 | 35,400 | 24,620 | 24,555 | 9,097 | 61 % | 73 % |
+| 2010 | 947,571 | 162,214 | 29,848 | 26,532 | 22,560 | 17,388 | 47,790 | 39,392 | 28,663 | 11,610 | 61 % | 73 % |
+| 2030 | 1,418,593 | 224,715 | 28,392 | 28,743 | 27,072 | 17,388 | 53,100 | 40,623 | 27,803 | 9,612 | 57 % | 73 % |
+| 2050 | 1,710,451 | 221,336 | 18,928 | 17,688 | 24,249 | 18,630 | 35,400 | 28,313 | 31,066 | 9,798 | 57 % | 74 % |
 
 The autopilot builds direct railway lines; its road company joins town buses to railway stations
 (the v0.4 smoke's `bus_feeds_train`: about 100 people a month change at Madderbridge's station after
@@ -2542,7 +2551,10 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 ### 22.10 Not there yet
 
 - No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
-  houses; passengers by sea or by the river launch need buses feeding them at shared stations.
+  houses; passengers by sea or by the river launch come by bus: a bus stop on the port's lane joined
+  to the quay's station, a bus line from the village. Tested: on Sallowwold two bus lines and a paddle
+  packet between the ports move over 100 changing passengers in two years
+  (`water_buses_feed_a_packet_between_sallowwolds_ports`).
 - Ships age (running cost) but do not break down.
 - `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.

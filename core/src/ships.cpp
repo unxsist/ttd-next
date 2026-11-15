@@ -985,7 +985,7 @@ bool route_still_good(const World& w, const Ship& s) {
         const ShipPoint& b = s.route[k + 1];
         const i32 ax = k == s.seg ? px : s.route[k].x, ay = k == s.seg ? py : s.route[k].y;
         const i32 len = static_cast<i32>(isqrt64(static_cast<i64>(b.x - ax) * (b.x - ax) + static_cast<i64>(b.y - ay) * (b.y - ay)));
-        for (i32 d = 0; d <= len; d += 2000) {
+        for (i32 d = 0; d <= len; d += kHalfTileMm) {
             const i32 x = ax + static_cast<i32>(static_cast<i64>(b.x - ax) * d / max_of(len, 1));
             const i32 y = ay + static_cast<i32>(static_cast<i64>(b.y - ay) * d / max_of(len, 1));
             const i32 tx = tile_of_mm(x), ty = tile_of_mm(y);

@@ -189,7 +189,7 @@
    5.4
   ]
  },
- "tris": 110254,
+ "tris": 107220,
  "materials": [
   "m_air_paint_black",
   "m_air_paint_grey",
@@ -214,7 +214,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 7047444,
+ "bytes": 6400888,
  "problems": [],
  "notes": "Four-engine widebody of 1970 (the Pelican): a 6.5 m main deck with the flight deck and upper deck in a hump over the front, a 37.5-degree wing with four big fans, sixteen main wheels on four bogies, a very tall fin. 1970s colour top: the primary owns the hump, crown, fin and fan cowls; the secondary is the broad cheatline. COLOR_0 (linear, grey only) = baked ambient occlusion times the story (soot, belly film, oil, rain); multiply base colour by its RGB; A is 0 and is not opacity. Parts are modelled at their pivots (at); a gear part retracts by turning retract_deg about retract_axis through its pivot; hide it once retracted.",
  "wmask": {
@@ -222,11 +222,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 11.2,
-  "coverage": 0.518,
-  "area_m2": 4328.54,
-  "borrowed_faces": 16308,
-  "seconds": 17.1,
+  "px_per_m": 11.3,
+  "coverage": 0.523,
+  "area_m2": 4331.53,
+  "borrowed_faces": 12380,
+  "seconds": 12.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -241,7 +241,7 @@
   "mean": [
    0.105,
    0.011,
-   0.037,
+   0.038,
    0.432
   ]
  },
@@ -428,11 +428,11 @@
   },
   "glass_cabin": {
    "base_color_linear": [
-    0.008,
-    0.0103,
-    0.013
+    0.0144,
+    0.0212,
+    0.0319
    ],
-   "roughness": 0.05,
+   "roughness": 0.06,
    "metallic": 0.0
   },
   "m_air_seam": {
@@ -446,9 +446,9 @@
   },
   "glass_cockpit": {
    "base_color_linear": [
-    0.0116,
-    0.016,
-    0.0212
+    0.0176,
+    0.0273,
+    0.0423
    ],
    "roughness": 0.05,
    "metallic": 0.0
@@ -564,5 +564,5 @@
  },
  "shared_part_meshes": [],
  "age": 0.5,
- "tris_all_parts_drawn": 122918
+ "tris_all_parts_drawn": 119884
 }

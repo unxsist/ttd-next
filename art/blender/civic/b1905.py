@@ -92,7 +92,7 @@ def build_station_hotel(seed=1888):
 
     def mat(k, s, z):
         return ("m_stone_ashlar", st) if z < floors[1] else (brick, bt)
-    sh.build(g, mat, zsplit=floors[1:], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=ze + 5.0, top_dark=0.12), cell=2.0)
+    sh.build(g, mat, zsplit=floors[1:], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=ze + 5.0, top_dark=0.12), cell=2.0, bevel=False)
     for zf in floors[1:]:
         pt.band(g, sh, zf - 0.3, 0.3, 0.12, "m_ashlar_trim", PORTLAND)
     pt.band(g, sh, ze - 0.5, 0.5, 0.35, "m_ashlar_trim", PORTLAND)
@@ -405,3 +405,82 @@ def build_police_station(seed=1891):
                jit(srgb("#D8D0BC"), rng, 0.05))
     g.pop()
     return {"main": g, "plants": P, "age": 0.65}
+
+
+def build_cottage_hospital(seed=1902):
+    """hospital_1902_a, 4 x 3 tiles (32 x 24 m), at the edge of the better side of town (front -Y): a cottage hospital of
+    1902 in the Arts and Crafts manner. A central two-storey block with a big hipped clay roof and a white cupola, single-
+    storey ward wings either side with tall sash windows and open verandas for the patients' beds on the south, roughcast
+    over brick, tall stacks, the name carved over the door, a lawn with a drive and a flagpole. From above: three red roofs
+    in a shallow U round a lawn, a cupola, verandas."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1890"
+    P = []
+    ren = "m_plaster"
+    rc = (1.08, 1.06, 1.0)
+
+    def rmat(k, s, z):
+        return ("m_brick_red", (0.95, 0.9, 0.88)) if z < 0.7 else (ren, rc, vg.paint_alpha("render", 0))
+    # the central block
+    cx0, cx1, cy0, cy1, cz = -5.0, 5.0, -2.0, 8.0, 6.6
+    csh = pt.Shell(cx0, cy0, cx1, cy1, -0.25, cz)
+    cops = [csh.opening(0, s, 1.2, zz, 1.9, reveal=0.25) for s in (2.0, 8.0) for zz in (1.0, 4.0)] + [csh.opening(0, 5.0, 1.6, 4.0, 1.9, reveal=0.25)]
+    cdoor = csh.opening(0, 5.0, 1.6, 0.0, 2.5, arch="round", rise=0.8, reveal=0.35)
+    csh.build(g, rmat, zsplit=[0.7], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=cz + 3, top_dark=0.05), cell=2.0)
+    zr = cv.hipped_roof(g, cx0, cx1, cy0, cy1, cz, 45.0, rng, slot="m_roof_clay_b", col=(1.0, 0.97, 0.95), oh=0.45)
+    import b1880
+    b1880._cupola(g, 0.0, (cy0 + cy1) / 2, zr - 0.6, rng, w=1.5)
+    for (sx, nm) in ((-1, "chimney_a"), (1, "chimney_b")):
+        x = sx * 3.2
+        g.box((x - 0.4, 4.2, cz + 1.0), (x + 0.4, 5.4, zr + 1.2), "m_brick_red", (0.95, 0.9, 0.88), bevel=True)
+        g.anchor(nm, (x, 4.8, zr + 1.6))
+    sash = mats.WHITE
+    for f in cops:
+        g.push(f)
+        pt.window(g, 1.2 if f is not cops[-1] else 1.6, 1.9, rng, kind="sash", panes=(2, 2), col=sash, head=None, interior=rng.choice(["blind", None]))
+        g.pop()
+    g.push(cdoor)
+    pt.door(g, 1.6, 2.5, rng, col=jit(srgb("#2F4A3C"), rng, 0.05), frame_col=sash, panels=4, steps=2)
+    g.pop()
+    try:
+        import civic_signs
+        civic_signs.board(g, "civic_1905", 3, 0.0, cy0 - 0.03, 3.45, 0.42, w=3.4)
+    except Exception:  # noqa: BLE001
+        pass
+    g.anchor("door", (0.0, cy0 - 1.2, 0.0))
+    # the ward wings, single storey, verandas on the street side
+    for sgn in (-1, 1):
+        wx0, wx1 = (-14.6, cx0) if sgn < 0 else (cx1, 14.6)
+        wy0, wy1, wz = 0.0, 7.4, 4.0
+        wsh = pt.Shell(wx0, wy0, wx1, wy1, -0.25, wz)
+        L = wx1 - wx0
+        wins = [wsh.opening(k, s, 1.3, 0.9, 2.6, reveal=0.25) for k in (0, 2) for s in np.arange(1.4, L - 0.8, 2.4)]
+        wsh.build(g, rmat, walls=(0, 2, 3) if sgn < 0 else (0, 1, 2), zsplit=[0.7], uvoff=(rng.uniform(0, 2), 0), shade=cv.soot(z_top=wz + 3, top_dark=0.05), cell=2.0)
+        cv.hipped_roof(g, wx0 - (0.0 if sgn < 0 else 1.0), wx1 + (1.0 if sgn < 0 else 0.0), wy0, wy1, wz, 42.0, rng, slot="m_roof_clay_b", col=(1.0, 0.97, 0.95),
+                       oh=0.4, hips=(sgn < 0, sgn > 0))
+        for f in wins:
+            g.push(f)
+            pt.window(g, 1.3, 2.6, rng, kind="sash", panes=(2, 3), col=sash, head=None, interior=rng.choice(["blind", None, "curtains"]))
+            g.pop()
+        # the veranda: a lean-to of glass on white posts, beds wheeled out under it
+        vy = wy0 - 2.4
+        wc = jit(srgb("#E8E4DA"), rng, 0.03)
+        with g.paint("joinery", base=wc, slots=("m_paint",)):
+            for x in np.arange(wx0 + 0.3, wx1 - 0.2, 2.4):
+                g.box((x - 0.07, vy - 0.07, 0.0), (x + 0.07, vy + 0.07, 2.7), "m_paint", wc)
+            g.beam((wx0 + 0.2, vy, 2.7), (wx1 - 0.2, vy, 2.7), 0.14, 0.2, "m_paint", wc, up=Z)
+        g.add([(wx0 + 0.2, vy - 0.2, 2.75), (wx1 - 0.2, vy - 0.2, 2.75), (wx1 - 0.2, wy0, 3.3), (wx0 + 0.2, wy0, 3.3)], [(0, 1, 2, 3)], "glass_window")
+        g.box((wx0 + 0.2, vy, -0.1), (wx1 - 0.2, wy0, 0.12), "m_paving", (0.9, 0.88, 0.85))
+        for x in np.arange(wx0 + 1.4, wx1 - 1.0, 2.4):
+            g.box((x - 0.45, vy + 0.4, 0.12), (x + 0.45, vy + 2.2, 0.6), "m_matte", (0.95, 0.94, 0.9))
+            g.box((x - 0.45, vy + 1.9, 0.6), (x + 0.45, vy + 2.2, 0.85), "m_matte", (0.95, 0.94, 0.9))
+    # the lawn, the drive, the flagpole, the boundary wall
+    tk.lane(g, -2.0, -11.4, 2.0, cy0 - 0.4, rng, slot="m_paving_gravel", col=(0.95, 0.9, 0.82), z=0.03, seed=seed + 1, puddles=1)
+    g.add([(-15.4, -10.8, 0.04), (-2.0, -10.8, 0.04), (-2.0, -2.6, 0.04), (-15.4, -2.6, 0.04)], [(0, 1, 2, 3)], "m_lawn", (1.0, 1.04, 0.95))
+    g.add([(2.0, -10.8, 0.04), (15.4, -10.8, 0.04), (15.4, -2.6, 0.04), (2.0, -2.6, 0.04)], [(0, 1, 2, 3)], "m_lawn", (1.0, 1.04, 0.95))
+    cv.flag(g, (-8.0, -8.0, 0.0), 8.0, rng, col=jit(srgb("#7A1E22"), rng, 0.04))
+    pt.low_wall(g, (-15.4, -11.2), (15.4, -11.2), rng, h=0.9, th=0.3, slot="m_brick_red", col=(0.95, 0.9, 0.88), coping=ik.STONE_GREY, gate=(13.6, 17.8), piers=True)
+    for i, (x, y) in enumerate(((-12.0, -7.0), (12.0, -7.0), (-14.0, 10.0), (14.0, 10.0))):
+        g.anchor(f"tree_{i}", (x, y, 0.0))
+    return {"main": g, "plants": P, "age": 0.55}

@@ -223,12 +223,15 @@ bool road_load_block(World& w, const u8* data, std::size_t size, const std::vect
     return true;
 }
 
+constexpr u32 kRoadGeoVersion = 0xFFFF0001u; // 'RGEO' layout 1 (the high half marks a versioned block)
+
 // ---- 'RGEO' (docs/core/api.md 24.8): road curves and the geometry of the road vehicles' steps ----------
 void road_geo_save_block(const World& w, std::vector<u8>& out) {
     bool any = !w.map.road_curves.empty() || !w.map.road_bridges.empty() || !w.motorway_plans.empty() || !w.map.road_links.empty();
     for (u32 i = 0; i < w.road_vehicles.slot_count() && !any; ++i) any = w.road_vehicles.alive_at(i);
     if (!any) return;
     Writer o(&out);
+    o.put_u32(kRoadGeoVersion); // (the block's own layout: later changes stay readable)
     o.put_u32(static_cast<u32>(w.map.road_curves.size()));
     for (const TrackCurve& c : w.map.road_curves) {
         o.put_u8(c.heading);
@@ -271,6 +274,8 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
             o.put_u8(st.lane);
             o.put_u16(st.bridge);
         }
+        o.put_u32(static_cast<u32>(v.later.size()));
+        for (const u64 f : v.later) o.put_u64(f);
         o.put_i64(v.kerb_odo);
         o.put_u8(v.mlane);
         o.put_u8(v.mlane_from);
@@ -311,6 +316,7 @@ void road_geo_save_block(const World& w, std::vector<u8>& out) {
 
 bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
     Reader r(data, size);
+    if (r.get_u32() != kRoadGeoVersion) return false; // a layout from before 2026-11-15 (only test saves of that day): make it again
     w.map.road_curves.resize(r.get_count(14));
     for (TrackCurve& c : w.map.road_curves) {
         c.layer = static_cast<u8>(kRoadCurveLayer);
@@ -355,6 +361,8 @@ bool road_geo_load_block(World& w, const u8* data, std::size_t size) {
             st.bridge = r.get_u16();
             if (st.bridge > w.map.road_bridges.size()) return false;
         }
+        v->later.resize(r.get_count(8));
+        for (u64& f : v->later) f = r.get_u64();
         v->kerb_odo = r.get_i64();
         v->mlane = r.get_u8();
         v->mlane_from = r.get_u8();

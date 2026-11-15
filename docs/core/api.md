@@ -1696,7 +1696,8 @@ says how busy each road is. `present::road_traffic_per_hour(snapshot, x, y)` and
 `present::road_traffic(snapshot, per_tile)` (every tile, row by row) give vehicles an hour on a road
 tile, both ways together, 0 off the road. It follows the calendar year (carts and a few motors in
 1850, rising to its height about 1990, a little less from 2030), the road's class (in a town of
-10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900), the town it
+10,000 in 1990, at its centre: lane 20, street 70, main road 320, arterial 900; a motorway 2,400 both ways,
+and at least 60 % of that out in the country: through traffic; its corridor none), the town it
 belongs to (the nearest within 64 tiles: by the square root of its people), and where it lies in it
 (full at the centre, a third at its edge, falling to a tenth of that in the country).
 `present::motor_share_permille(year)` is how much of it is motor traffic (none before 1895, all
@@ -3079,3 +3080,27 @@ real world when it runs. Planners on several threads take turns on the copy.
 `build/core/wb_drag_probe --state region.wbsave --drags 600` drags between random points of a
 map and prints how many plans are buildable, why the others are not, and the time of
 `drag_track` and `plan`. Measured figures are below as each piece lands.
+
+### 25.6 Double track and signals in one drag
+
+```cpp
+tool::DragOptions o;
+o.tracks = 2;          // a second line a track over, on the left of the drag's direction (o.twin_right: the right)
+o.signal_every = 8;    // signals every 8 pieces (0: none)
+o.signals_one_way = false;
+Command c = tool::drag_track(map, content, a, b, o);   // or route_track
+```
+
+- **The second line** follows the first a tile over on straights and on the parallel diagonal of the same
+  tiles on diagonals, joined node to node through the bends (shorter on the inside of a bend, longer on
+  the outside). It is profiled to the first line's level tile by tile, so it shares its structures: twin
+  decks over a valley, twin bores, banks and cuttings side by side. Its items follow the first line's in
+  the command: `Command::a[3]` the first line's item count, `a[5]` the second's. `Plan::parts` and
+  `Plan::profile` describe the first line. A double drag lays kinks, not big curves.
+- **Signals** come with the track in the same command (`TrackItem::signals`: bit 0 for a train running the
+  piece from its end A to B, bit 1 the other way; `PlanItem::signal` in the plan; ¤60 a signal). One every
+  `signal_every` pieces, never on a turnout, a crossing, a bridge's end tile or the line's last piece.
+  Single track: a pair at each place (the track stays two-way), or one-way in the drag's direction.
+  Double track: each line one-way, left-hand running (trains in the drag's direction on the left line;
+  with `twin_right`, on the right).
+- One command, one undo: the double line with its signals.

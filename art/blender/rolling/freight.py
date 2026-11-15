@@ -40,6 +40,7 @@ import story  # noqa: E402
 import wagons as W  # noqa: E402
 import eras_wagons as EW  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST = "nosnow_black", "nosnow_steel"
 GR, WD, IR = W.GR, W.WD, W.IR
@@ -355,18 +356,33 @@ def ladder(x, y0, y1, z0, z1, slot=NB, step=0.30, name="ladder"):
     return o
 
 
-def body_tank():
+# the early tank wagon's owners (2d's masks, art/2d/pass5/trains/): barrel paint, mask, (key, slot) layers. The first is the
+# id the simulation knows; the others are body variants of it, picked per wagon by the engine.
+TANK_OWNERS = {
+    "wagon_tank_a": (TBLACK, "tank_petrolea", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter"))),
+    "wagon_tank_a_v2": (TBLACK, "tank_gaslight", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter"))),
+    "wagon_tank_a_v3": ("m_paint_tank_white", "tank_dairies", (("red", "m_paint_po_shade_red"), ("white", "m_paint_crest_blue"))),
+}
+TANK_VARIANTS = list(TANK_OWNERS)
+
+
+def body_tank(owner="wagon_tank_a"):
     o = []
     R, yl = 0.98, 4.30
     zc = DECK + 0.10 + R
-    o.append(tank_barrel(yl, R, zc, TBLACK))
+    paint, job, layers = TANK_OWNERS[owner]
+    o.append(tank_barrel(yl, R, zc, paint))
+    # the name along the barrel's upper flank, between the bands (seen from the game camera above)
+    m = LV.mask(job, cols=300)
+    o += LV.side_decal(m, [k for k, _ in layers], R, -1.30, 1.30, zc - 0.02, zc + 0.50, dict(layers), off=0.004, name="tank_lettering",
+                       x_of=lambda y, z: math.sqrt(max(R * R - (z - zc) ** 2, 0.0)), max_h=0.03)
     for yy in (-1.45, 1.45):
         o.append(band(yy, R, zc))
         o.append(rs.box(-0.90, 0.90, yy - 0.13, yy + 0.13, DECK - 0.02, DECK + 0.30, WD, 0.01, "saddle", "tank"))
     o.append(rs.box(-1.0, 1.0, W.YA + 0.05, W.YB - 0.05, DECK - 0.04, DECK, NB, 0.006, "underframe_top", "tank"))
     # dome with its cover, valve wheel and a filler
     zt = zc + R
-    o.append(rs.revolve([(0, zt - 0.10), (0.34, zt - 0.10), (0.34, zt + 0.32), (0.36, zt + 0.33), (0.36, zt + 0.37), (0.26, zt + 0.42), (0, zt + 0.44)], "Z", (0, 0, 0), 24, TBLACK, "dome", "tank"))
+    o.append(rs.revolve([(0, zt - 0.10), (0.34, zt - 0.10), (0.34, zt + 0.32), (0.36, zt + 0.33), (0.36, zt + 0.37), (0.26, zt + 0.42), (0, zt + 0.44)], "Z", (0, 0, 0), 24, paint, "dome", "tank"))
     o.append(rs.revolve(rs.disc_profile(0.035, zt + 0.43, zt + 0.58), "Z", (0.0, 0.0, 0.0), 10, NB, "valve_spindle", "tank"))
     o.append(rs.revolve([(0.12, -0.01), (0.15, -0.01), (0.15, 0.01), (0.12, 0.01), (0.12, -0.01)], "Z", (0.0, 0.0, zt + 0.58), 16, NB, "valve_wheel", "tank"))
     # bottom outlet with its valve and cap, at the middle under the barrel
@@ -379,11 +395,16 @@ def body_tank():
     o += ladder(1.12, -0.22, 0.22, DECK - 0.1, zt + 0.1, name="ladder")
     o.append(rs.tube([(1.12, -0.22, zt + 0.1), (0.60, -0.22, zt + 0.25)], 0.016, NB, 6, name="ladder_top", part="ladder"))
     o.append(rs.tube([(1.12, 0.22, zt + 0.1), (0.60, 0.22, zt + 0.25)], 0.016, NB, 6, name="ladder_top", part="ladder"))
-    oil_stain(o, zt)
+    if paint == TBLACK:
+        oil_stain(o, zt)
     return o, [], {"dome": (0.0, 0.0, zt + 0.44), "outlet": (0.0, 0.0, zc - R - 0.46)}
 
 
-EARLY_BODIES = {"wagon_timber_a": body_timber, "wagon_plank_a": body_plank, "wagon_ore_a": body_ore, "wagon_steel_a": body_steel, "wagon_tank_a": body_tank}
+EARLY_BODIES = {"wagon_timber_a": body_timber, "wagon_plank_a": body_plank, "wagon_ore_a": body_ore, "wagon_steel_a": body_steel}
+for _v in TANK_VARIANTS:
+    EARLY_BODIES[_v] = (lambda v: lambda: body_tank(v))(_v)
+    AGE.setdefault(_v, AGE["wagon_tank_a"] + {"wagon_tank_a_v2": 0.1, "wagon_tank_a_v3": -0.2}.get(_v, 0.0))
+EARLY = EARLY + tuple(TANK_VARIANTS[1:])
 
 
 # ---------------------------------------------------------------- the 1970 wagons (eras_wagons.py kit)
@@ -548,7 +569,9 @@ NOTES = {
     "wagon_plank_a": "Four-wheel stake wagon with four strapped packs of sawn planks (load: part wagon_plank_a_load, kind cargo).",
     "wagon_ore_a": "Four-wheel steel ore hopper with a bottom pocket; load: a heap of iron ore (part wagon_ore_a_load, kind cargo).",
     "wagon_steel_a": "Four-wheel plate wagon with three chained stacks of steel plate on dunnage (load: part wagon_steel_a_load, kind cargo).",
-    "wagon_tank_a": "Four-wheel tank wagon for crude oil: black barrel on timber saddles, dome with valve, ladder, end stays. No load part (a tank looks the same full).",
+    "wagon_tank_a": "Four-wheel tank wagon for crude oil of the Petrolea Oil Co (white lettering shaded red): black barrel on timber saddles, dome with valve, ladder, end stays. No load part (a tank looks the same full).",
+    "wagon_tank_a_v2": "Four-wheel tar tank wagon of the Marlvale Gas Light Co: black barrel lettered in white with red shading; body variant of wagon_tank_a.",
+    "wagon_tank_a_v3": "Four-wheel milk tank wagon of Vale Dairies: white barrel lettered in blue with red shading; body variant of wagon_tank_a.",
     "wagon_timber_1970_a": "20 m bogie log wagon: steel deck, end bulkheads, tall stanchions; three chained log bundles (part wagon_timber_1970_a_load, kind cargo).",
     "wagon_ore_1970_a": "15 m bogie ore hopper with a low body; load: an ore heap (part wagon_ore_1970_a_load, kind cargo).",
     "wagon_steel_1970_a": "20 m bogie coil and plate carrier: timber-lined coil cradles; four coils and two plate stacks (part wagon_steel_1970_a_load, kind cargo).",
@@ -573,6 +596,10 @@ def main():
             shared = [W.WHEEL_ID]
             soot = W.grime(3.0)
             extra = {"era": 1860, "years_on_sale": [1860, 1975]}
+            if cid == "wagon_tank_a":
+                extra["body_variants"] = TANK_VARIANTS
+            elif cid in TANK_VARIANTS:
+                extra["variant_of"] = "wagon_tank_a"
         else:
             objs, load, anchors = LATE_BODIES[cid](cid)
             L = LEN[cid]

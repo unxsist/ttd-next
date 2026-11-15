@@ -36,13 +36,15 @@
    0.0
   ]
  },
- "tris": 12720,
+ "tris": 12808,
  "materials": [
   "m_stone_concrete",
   "glass_window",
   "m_paint_steel",
   "m_paint_steel_light",
-  "m_roof_felt",
+  "m_paint_steel_blue",
+  "m_roof_gravel",
+  "m_paint_steel_orange",
   "m_plaster_white",
   "nosnow_air_intake",
   "m_timber_board",
@@ -50,7 +52,7 @@
  ],
  "vertex_color": false,
  "textures": 0,
- "bytes": 1350892,
+ "bytes": 1360184,
  "problems": [],
  "notes": "Concrete terminal of the 1960s: a glazed ground floor under a curtain wall between board-marked concrete fins and a deep fascia, a spectators' deck, a landside canopy, two covered walkways to the gates. Airside (apron) at -Y.",
  "wmask": {
@@ -59,10 +61,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 8.9,
-  "coverage": 0.444,
-  "area_m2": 5886.35,
+  "coverage": 0.445,
+  "area_m2": 5880.28,
   "borrowed_faces": 678,
-  "seconds": 5.0,
+  "seconds": 7.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -75,9 +77,9 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.609,
-   0.063,
-   0.086,
+   0.608,
+   0.062,
+   0.106,
    0.146
   ]
  },
@@ -119,16 +121,40 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_roof_felt": {
+  "m_paint_steel_blue": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_roof_gravel": {
    "texture": "cinder_ash",
    "library": "world",
    "covers_m": [
     1.0804,
     1.0804
    ],
-   "albedo_gain": 0.4,
-   "normal_strength": 0.3,
+   "albedo_gain": 0.5,
+   "normal_strength": 0.4,
    "roughness_spread": 0.5,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_steel_orange": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.2,
+   "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_plaster_white": {
@@ -207,14 +233,32 @@
    "roughness": 0.5,
    "metallic": 0.2
   },
-  "m_roof_felt": {
+  "m_paint_steel_blue": {
    "base_color_linear": [
-    0.0343,
-    0.0319,
-    0.0296
+    0.0212,
+    0.107,
+    0.2542
    ],
-   "roughness": 0.9,
+   "roughness": 0.45,
+   "metallic": 0.1
+  },
+  "m_roof_gravel": {
+   "base_color_linear": [
+    0.305,
+    0.2623,
+    0.1946
+   ],
+   "roughness": 0.95,
    "metallic": 0.0
+  },
+  "m_paint_steel_orange": {
+   "base_color_linear": [
+    0.6038,
+    0.1329,
+    0.0176
+   ],
+   "roughness": 0.45,
+   "metallic": 0.1
   },
   "m_plaster_white": {
    "base_color_linear": [

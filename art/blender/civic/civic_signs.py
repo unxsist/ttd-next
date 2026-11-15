@@ -74,6 +74,10 @@ def board(g, name, i, cx, y, z0, h, w=None):
         return town_signs.board(g, name, "name", i, cx, y, z0, h, w=w, slot=slot)
 
 
+# the slots exist from import on, so mats.prepare_textures (run once at the start of a build) loads their atlases
+for _name in ATLASES:
+    mats.SLOTS.setdefault("m_" + _name, dict(tex=_name, tile=1.0, rough=0.6, flat=mats.srgb("#8A8072"), raw=True))
+
 _mats_source = mats._source
 
 

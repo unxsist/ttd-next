@@ -101,23 +101,23 @@
    11.8007
   ]
  },
- "tris": 56766,
+ "tris": 62810,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
   "m_hull_boot",
-  "m_ship_deck",
+  "m_ship_green",
+  "m_hull_paint2",
   "m_ship_grey",
-  "m_ship_white",
   "glass_ship",
+  "m_ship_white",
   "m_solar",
   "m_ship_yellow",
-  "m_ship_dark",
-  "m_ship_blue"
+  "m_ship_dark"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3489076,
+ "bytes": 4164112,
  "problems": [],
  "notes": "Hydrogen-electric cargo ship of about 2042. No smoke: a thin plume of water vapour from vent_main, only in cold air. The two rotor sails share the part ship_cargo_2040_a_rotor (rotor, axis Z): spin them (up to 180 rpm) when under way. Part _boxes is the deck load (kind cargo). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 17.0,
@@ -142,6 +142,8 @@
  "paint_default": "#c9ccca",
  "fuel": "hydrogen",
  "paint_slot": "m_hull_paint",
+ "paint_slot2": "m_hull_paint2",
+ "paint2_default": "#e6dcc4",
  "age": 0.3,
  "surfaces": {
   "m_hull_paint": {
@@ -180,15 +182,27 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_ship_deck": {
-   "texture": "hull_steel_rusty",
+  "m_ship_green": {
+   "texture": "hull_steel_painted",
    "library": "ships",
    "covers_m": [
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.45,
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_hull_paint2": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.35,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -227,18 +241,6 @@
    "normal_strength": 0.3,
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
-  },
-  "m_ship_blue": {
-   "texture": "hull_steel_painted",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.45,
-   "normal_strength": 0.3,
-   "roughness_spread": 1.0,
-   "uv": "TEXCOORD_0 in metres"
   }
  },
  "material_params": {
@@ -253,11 +255,11 @@
   },
   "nosnow_hull_under": {
    "base_color_linear": [
-    0.107,
-    0.0176,
-    0.011
+    0.2159,
+    0.0232,
+    0.0144
    ],
-   "roughness": 0.72,
+   "roughness": 0.7,
    "metallic": 0.0
   },
   "m_hull_boot": {
@@ -269,13 +271,22 @@
    "roughness": 0.55,
    "metallic": 0.0
   },
-  "m_ship_deck": {
+  "m_ship_green": {
    "base_color_linear": [
-    0.107,
     0.0319,
-    0.0194
+    0.1022,
+    0.0452
    ],
-   "roughness": 0.78,
+   "roughness": 0.55,
+   "metallic": 0.0
+  },
+  "m_hull_paint2": {
+   "base_color_linear": [
+    0.7605,
+    0.7305,
+    0.6584
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "m_ship_grey": {
@@ -287,15 +298,6 @@
    "roughness": 0.55,
    "metallic": 0.0
   },
-  "m_ship_white": {
-   "base_color_linear": [
-    0.6724,
-    0.6445,
-    0.5647
-   ],
-   "roughness": 0.45,
-   "metallic": 0.0
-  },
   "glass_ship": {
    "base_color_linear": [
     0.0044,
@@ -303,6 +305,15 @@
     0.007
    ],
    "roughness": 0.05,
+   "metallic": 0.0
+  },
+  "m_ship_white": {
+   "base_color_linear": [
+    0.6724,
+    0.6445,
+    0.5647
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   },
   "m_solar": {
@@ -331,15 +342,6 @@
    ],
    "roughness": 0.6,
    "metallic": 0.0
-  },
-  "m_ship_blue": {
-   "base_color_linear": [
-    0.0116,
-    0.0343,
-    0.0931
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
   }
  },
  "wmask": {
@@ -348,10 +350,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 15.1,
-  "coverage": 0.605,
-  "area_m2": 11177.45,
-  "borrowed_faces": 12096,
-  "seconds": 13.1,
+  "coverage": 0.608,
+  "area_m2": 11251.87,
+  "borrowed_faces": 16344,
+  "seconds": 46.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -364,10 +366,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.287,
+   0.292,
    0.006,
-   0.076,
-   0.35
+   0.077,
+   0.352
   ]
  }
 }

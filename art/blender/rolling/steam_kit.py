@@ -82,7 +82,7 @@ DEFAULTS = dict(
     cab="full", s_cab=(6.95, 8.40), Z_EAVES=3.25, Z_CROWN=3.50,
     s_end=None, brakes=True, vacuum=True, sandboxes=True, lamps=1,
     body=K, line="red", wheel=NB, beam=RD, smokebox=KM, roof=KM,
-    tender=None, initials=False, spec_x=0.74, drive=None, fall=True, deflectors=False,
+    tender=None, front=None, initials=False, spec_x=0.74, drive=None, fall=True, deflectors=False, plate=None, plate_field="m_paint_vermilion", painted_number=None,
     hood_w=1.90, s_hood=(0.75, 5.55), hood_top=2.95, s_cab2=None, wasp=True, ends=True, bogie_y=None, axles=None, R=0.50, z_bot=1.20, hb=None,
     # tender
     t_axles=(1.15, 2.95, 4.75), t_D=1.12, t_tank=(0.70, 5.60), t_deck=2.35, t_coping="flare", t_frames="outside", X_TANK=1.12,
@@ -785,9 +785,26 @@ def build_parts(c, Y):
 
 # ================================================================ lettering
 
+PLATES = {"27": (0.0, 0.0, 0.5, 0.5), "112": (0.5, 0.0, 1.0, 0.5), "318": (0.0, 0.5, 0.5, 1.0), "506": (0.5, 0.5, 1.0, 1.0)}
+
+
 def lettering(c, Y):
-    """Tank and tender sides: the company's initials (H & M R, 2d's hmr_initials, the small item) or nothing."""
+    """The cab sides: the old company's cast oval numberplate (2d's hmr_numberplates: brass rim and figures on a vermilion
+    or black field, standing proud of the sheet), or a painted number for the later companies' engines."""
     o = []
+    if c.cab not in ("full", "window"):
+        return o
+    s_mid = c.s_cab[0] + 0.42
+    zc = c.Z_RP + 0.62
+    if getattr(c, "plate", None):
+        m = LV.mask("hmr_numberplates", cols=120, crop=PLATES[c.plate])
+        field = getattr(c, "plate_field", "m_paint_vermilion")
+        o += LV.side_decal(m, ["red", "white"], c.X_SIDE, Y(s_mid - 0.30), Y(s_mid + 0.30), zc - 0.18, zc + 0.18, {"red": field, "white": BR}, off=0.006, step=0.004,
+                           name="numberplate", part="lettering")
+    elif getattr(c, "painted_number", None):
+        m = LV.number(c.painted_number)
+        o += LV.side_decal(m, ["white"], c.X_SIDE, Y(s_mid - 0.36), Y(s_mid + 0.36), zc - 0.08, zc + 0.08, {"white": "m_paint_po_letter"}, off=0.004,
+                           name="cab_number", part="lettering")
     return o
 
 
@@ -825,8 +842,10 @@ def _hood_cab(c, Y, s_c0, s_c1, door_at_front=True):
     zc = c.Z_EAVES
     win = (zc - 0.78, zc - 0.12)
     holes = [(-xs + 0.16, -0.12, win[0], win[1]), (0.12, xs - 0.16, win[0], win[1])]
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
-    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, c.body, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
+    outer = getattr(c, "front", None) or c.body          # the outer end's paint (warning yellow on the 1970s engines)
+    fa, fb = (outer, c.body) if s_c0 < c.L / 2 else (c.body, outer)
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, fa, "-Y", ca, back_slot="nosnow_interior", name="cab_front", part="cab"))
+    o.append(rs.holed_plate(-xs, xs, zr - 0.01, zc, holes, 0.04, fb, "+Y", cb, back_slot="nosnow_interior", name="cab_back", part="cab"))
     for yy, sg, fr in ((ca, 1, "-Y"), (cb, -1, "+Y")):
         for (xa, xb, za, zb) in holes:
             for (p0, q0, p1, q1) in ((xa - 0.03, za - 0.03, xb + 0.03, za), (xa - 0.03, zb, xb + 0.03, zb + 0.03), (xa - 0.03, za, xa, zb), (xb, za, xb + 0.03, zb)):
@@ -1184,7 +1203,7 @@ SPECS = {
     "loco_goods_1880_a": Spec(id="loco_goods_1880_a", cls="Dotterel class 0-6-0", name="goods tender engine", era=1880, years=(1878, 1930), age=0.72,
                               L=8.40, coupled=(1.95, 4.15, 6.35), D=1.50, crank=0.30, Z_B=2.20, R_B=0.64, R_SB=0.69, s_sb=(0.85, 1.85), s_fb=(5.30, 6.90), R_FB=0.67,
                               s_chim=1.35, h_chim=0.86, s_dome=3.55, s_cab=(6.85, 8.20), s_end=8.20, cab="full", Z_EAVES=3.22, Z_CROWN=3.46,
-                              body=K, line="red", wheel=NB, tender="tender_early_a", lamps=1),
+                              body=K, line="red", wheel=NB, tender="tender_early_a", lamps=1, plate="318", plate_field=K),
     "tender_early_a": Spec(id="tender_early_a", kind="tender", cls="Six-wheel tender, 1878", name="the goods engines' tender", era=1880, years=(1878, 1930), age=0.72,
                            L=5.90, t_axles=(1.05, 2.75, 4.45), t_D=1.12, t_tank=(0.62, 5.25), t_deck=2.30, t_coping="flare", t_frames="outside", X_TANK=1.10,
                            body=K, line="red", wheel=NB, initials=True),
@@ -1234,7 +1253,7 @@ SPECS = {
                               chimney="plain", s_chim=1.70, h_chim=0.60, dome="paint", s_dome=5.10, safety="columns", s_safety=7.95,
                               platform="high", splashers=False, Z_RP=1.90, X_RP=1.32, X_SIDE=1.30,
                               cab="window", s_cab=(9.80, 11.60), s_end=11.60, Z_EAVES=3.72, Z_CROWN=3.98, spec_x=0.98,
-                              body="m_paint_green", line="lining", wheel="nosnow_wheel_green", lamps=2, tender="tender_large_a"),
+                              body="m_paint_green", line="lining", wheel="nosnow_wheel_green", lamps=2, tender="tender_large_a", plate="506"),
     "tender_large_a": Spec(id="tender_large_a", kind="tender", cls="Six-wheel tender, 1906", name="the big engines' tender", era=1906, years=(1906, 1960), age=0.5,
                            L=7.40, t_axles=(1.25, 3.45, 5.65), t_D=1.25, t_tank=(0.75, 6.70), t_deck=2.75, t_coping="flare", t_frames="outside", X_TANK=1.22, X_RP=1.32,
                            body="m_paint_green", line="lining", wheel="nosnow_wheel_green", initials=True),
@@ -1247,7 +1266,7 @@ SPECS = {
                               chimney="copper", s_chim=1.55, h_chim=0.62, dome="brass", s_dome=4.90, safety="columns", s_safety=8.25,       # the old company's brass
                               platform="high", splashers=False, Z_RP=1.66, X_RP=1.32, X_SIDE=1.30,
                               cab="window", s_cab=(10.10, 11.90), s_end=11.90, Z_EAVES=3.70, Z_CROWN=3.96, spec_x=0.98,
-                              body=K, line="red", wheel=NB, lamps=2, tender="tender_large_b"),
+                              body=K, line="red", wheel=NB, lamps=2, tender="tender_large_b", plate="112", plate_field=K),
     "tender_large_b": Spec(id="tender_large_b", kind="tender", cls="Six-wheel tender, 1911", name="the heavy goods engines' tender", era=1911, years=(1911, 1965), age=0.8,
                            L=7.40, t_axles=(1.25, 3.45, 5.65), t_D=1.25, t_tank=(0.75, 6.70), t_deck=2.75, t_coping="flare", t_frames="outside", X_TANK=1.22, X_RP=1.32,
                            body=K, line="red", wheel=NB, initials=True),
@@ -1260,12 +1279,13 @@ SPECS = {
                                 chimney="plain", s_chim=1.80, h_chim=0.46, dome="paint", s_dome=5.50, safety="columns", s_safety=8.50,
                                 platform="high", splashers=False, Z_RP=2.07, X_RP=1.34, X_SIDE=1.32,
                                 cab="window", s_cab=(10.50, 12.40), s_end=12.40, Z_EAVES=3.82, Z_CROWN=4.06, spec_x=1.0,
-                                body="m_paint_claret", line="straw", wheel="nosnow_wheel_crimson", lamps=2, tender="tender_large_c"),
+                                body="m_paint_claret", line="straw", wheel="nosnow_wheel_crimson", lamps=2, tender="tender_large_c", painted_number="2318"),
     "tender_large_c": Spec(id="tender_large_c", kind="tender", cls="Six-wheel tender, 1922", name="the Goshawk's tender", era=1922, years=(1922, 1958), age=0.42,
                            L=7.60, t_axles=(1.25, 3.55, 5.85), t_D=1.25, t_tank=(0.75, 6.90), t_deck=2.85, t_coping="flare", t_frames="outside", X_TANK=1.24, X_RP=1.34,
                            body="m_paint_claret", line="straw", wheel="nosnow_wheel_crimson"),
     # Redstart: the 2-6-0 mixed-traffic engine of 1946 (the last steam, Union Railways). Pony truck, three coupled 1.6 m
-    # wheels, a high running plate, round-top boiler, outside cylinders, side-window cab. Black, lined.
+    # wheels, a high running plate, round-top boiler, outside cylinders, side-window cab. The Union's dark green (the Raven's),
+    # lined red: the one big engine of the three that is not black.
     "loco_mixed_1946_a": Spec(id="loco_mixed_1946_a", cls="Redstart class 2-6-0", name="mixed traffic", era=1946, years=(1946, 1968), age=0.7,
                               L=11.20, lead=("pony", 1.70, 0.96), coupled=(3.75, 5.65, 7.55), D=1.60, crank=0.33,
                               cylinders="outside", x_cyl=1.06, s_cyl=(1.35, 2.25), r_cyl=0.26, s_xhead=3.05,
@@ -1273,7 +1293,7 @@ SPECS = {
                               chimney="plain", s_chim=1.65, h_chim=0.50, dome=None, s_dome=4.80, safety="pop", s_safety=7.60,       # domeless: a clean boiler top
                               platform="high", splashers=False, Z_RP=1.80, X_RP=1.34, X_SIDE=1.32,
                               cab="window", s_cab=(9.25, 11.00), s_end=11.00, Z_EAVES=3.74, Z_CROWN=3.98, spec_x=1.0,
-                              body=K, line="red", wheel=NB, lamps=2, tender="tender_late_a"),
+                              body="m_paint_green_dark", line="red", wheel=NB, lamps=2, tender="tender_late_a", painted_number="81204"),
     # Fieldfare: the 2-10-0 heavy freight engine of 1954. Pony truck, five coupled 1.5 m wheels driven on the middle one,
     # a big round-top boiler, a side-window cab. Black.
     "loco_heavy_1954_a": Spec(id="loco_heavy_1954_a", cls="Fieldfare class 2-10-0", name="heavy freight", era=1954, years=(1954, 1968), age=0.85,
@@ -1283,13 +1303,13 @@ SPECS = {
                               chimney="plain", s_chim=1.60, h_chim=0.46, dome="paint", s_dome=5.30, safety="pop", s_safety=9.10,
                               platform="high", splashers=False, Z_RP=1.74, X_RP=1.36, X_SIDE=1.34,
                               cab="window", s_cab=(11.35, 13.20), s_end=13.20, Z_EAVES=3.78, Z_CROWN=4.02, spec_x=1.02,
-                              body=K, line=None, wheel=NB, lamps=2, tender="tender_late_b", deflectors=True),
+                              body=K, line=None, wheel=NB, lamps=2, tender="tender_late_b", deflectors=True, painted_number="97335"),
     "tender_late_b": Spec(id="tender_late_b", kind="tender", cls="Six-wheel high-sided tender, 1954", name="the Fieldfare's tender", era=1954, years=(1954, 1968), age=0.85,
                           L=8.70, t_axles=(1.30, 4.10, 6.90), t_D=1.20, t_tank=(0.60, 8.10), t_deck=3.32, t_coping="plain", t_frames="inside", X_TANK=1.36, X_RP=1.38,
                           body=K, line=None, wheel=NB),
     "tender_late_a": Spec(id="tender_late_a", kind="tender", cls="Six-wheel tender, 1946", name="the last steam engines' tender", era=1946, years=(1946, 1968), age=0.8,
                           L=8.10, t_axles=(1.30, 3.80, 6.30), t_D=1.20, t_tank=(0.70, 7.45), t_deck=3.00, t_coping="plain", t_frames="inside", X_TANK=1.32, X_RP=1.36,
-                          body=K, line=None, wheel=NB),
+                          body="m_paint_green_dark", line="red", wheel=NB),
     # Moorhen: the 0-6-0 diesel shunter of 1952. The steam engines' frames, wheels and outside coupling rods under a long
     # louvred bonnet and a tall cab; green, with yellow and black warning stripes on the buffer beams. In every yard.
     "loco_shunter_1952_a": Spec(id="loco_shunter_1952_a", kind="shunter", cls="Moorhen class 0-6-0 diesel shunter", name="yard shunter", era=1952, years=(1952, 2000), age=0.75,
@@ -1304,11 +1324,12 @@ SPECS = {
                                     bogie_y=4.40, axles=(-1.10, 1.10), R=0.545, z_bot=1.24, wasp=False, ends=False,
                                     body="m_paint_green_dark", roof="m_paint_green_dark", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
     # Buzzard: the Co-Co heavy freight diesel of 1976. A cab at each end and a narrow bonnet between them with walkways down
-    # both sides: from above, two blocks joined by a slim spine, unlike every box-bodied engine. Freight grey, yellow ends.
+    # both sides: from above, two blocks joined by a slim spine, unlike every box-bodied engine. Rail blue with yellow ends
+    # (colour.md 4, Concrete and Sodium; it was a pale freight grey that read as primer).
     "loco_diesel_1976_heavy_a": Spec(id="loco_diesel_1976_heavy_a", kind="hood", cls="Buzzard class Co-Co diesel", name="heavy freight diesel", era=1976, years=(1976, 2030), age=0.65,
                                      L=19.40, Z_RP=1.34, X_RP=1.38, X_SIDE=1.38, hood_w=1.80, s_hood=(2.75, 16.65), hood_top=3.40, s_cab=(16.65, 18.95), s_cab2=(0.45, 2.75),
                                      s_end=18.95, Z_EAVES=3.76, bogie_y=6.10, axles=(-1.90, 0.0, 1.90), R=0.56, z_bot=1.26, wasp=False, ends=False,
-                                     body="m_paint_coach_grey", roof="m_paint_coach_grey", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
+                                     body="m_paint_rail_blue", roof="m_paint_roof_grey", front="m_paint_warn_yellow", line=None, wheel=NB, beam="m_paint_warn_yellow", lamps=0),
 }
 
 

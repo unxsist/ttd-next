@@ -57,7 +57,7 @@ namespace
 	const FLinearColor ColCut(0.42f, 0.27f, 0.13f, 0.50f);
 	const FLinearColor ColBridge(0.78f, 0.82f, 0.90f, 0.55f);
 	const FLinearColor ColTunnel(0.72f, 0.56f, 1.0f, 0.90f);
-	const FLinearColor ColPlatform(0.93f, 0.91f, 0.84f, 0.36f);
+	const FLinearColor ColPlatform(0.30f, 0.26f, 0.21f, 0.36f);   // Engine A: what rises while it is built (platforms, sheds, stops, quays, lock walls): fresh stone and timber, dark like the ballast (pale glowed as a white block)
 	const FLinearColor ColMarker(1.0f, 1.0f, 1.0f, 0.85f);
 	// Engine A: the construction animation (ballast and rails going down behind a warm laying front) and a snapped node.
 	// (the ghost's material is unlit: these are the colours as seen, so darker than the real stone and steel)
@@ -1991,12 +1991,20 @@ void AWbBuild::BuildGhost()
 				// The road runs north-south or east-west through it; a place at each kerb.
 				const uint8 Ed = Map.has_tile(Item.x, Item.y) ? wb::road_edges(Map.tile(Item.x, Item.y).road) : 0;
 				const bool bNS = (Ed & 5) != 0;
+				// Each place outlined where a vehicle stands (a filled slab read as an editor's block), and the stop's post
+				// with its sign at the kerb beside it.
 				for (int32 S2 = -1; S2 <= 1; S2 += 2)
 				{
-					const double Off = 2.0 * S2;
-					const FVector A2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 1.2, Z + 0.05) : FVector(X0 + 1.2, Y0 + 4.0 + Off, Z + 0.05);
-					const FVector B2 = bNS ? FVector(X0 + 4.0 + Off, Y0 + 6.8, Z + 0.05) : FVector(X0 + 6.8, Y0 + 4.0 + Off, Z + 0.05);
-					Box(A2, B2, 2.2, 0.04, Faded(Col, 0.18f));
+					const double In = 2.0 * S2 - 1.1, Outer = 2.0 * S2 + 1.1;
+					const FVector2D Q[4] = {
+						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + In),
+						bNS ? FVector2D(X0 + 4.0 + In, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + In),
+						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 6.8) : FVector2D(X0 + 6.8, Y0 + 4.0 + Outer),
+						bNS ? FVector2D(X0 + 4.0 + Outer, Y0 + 1.2) : FVector2D(X0 + 1.2, Y0 + 4.0 + Outer) };
+					for (int32 i = 0; i < 4; ++i) { Box(FVector(Q[i].X, Q[i].Y, Z + 0.05), FVector(Q[(i + 1) & 3].X, Q[(i + 1) & 3].Y, Z + 0.05), EW * 0.8, 0.04, Faded(Col, 0.55f)); }
+					const FVector2D Post = bNS ? FVector2D(X0 + 4.0 + 3.6 * S2, Y0 + 1.6) : FVector2D(X0 + 1.6, Y0 + 4.0 + 3.6 * S2);
+					Box(FVector(Post.X, Post.Y, Z), FVector(Post.X, Post.Y, Z + 2.6), EW * 1.2, EW * 1.2, Faded(Col, 0.8f));
+					Box(FVector(Post.X, Post.Y, Z + 2.3), FVector(Post.X, Post.Y, Z + 2.9), 0.6, 0.6, Faded(Col, 0.8f));
 				}
 			}
 			else

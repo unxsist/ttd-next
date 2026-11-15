@@ -632,6 +632,27 @@ void FWbAir::Update(const TArray<FWbAircraftView>& InAircraft, double GameSecond
 		}
 		else { T.bHave = false; }
 	}
+	// Touchdown: the main wheels meet the runway at speed and smoke for a moment.
+	if (Steam)
+	{
+		for (FTouch& T : Touches) { if (T.Handle != INDEX_NONE && GameSeconds > T.Until) { Steam->SetChimneyStrength(T.Handle, 0.0f); } }
+		for (const FWbAircraftView& A : Aircraft)
+		{
+			double* Was = WasAbove.Find(A.Id);
+			if (Was && *Was > 0.4 && A.AboveGround <= 0.05 && A.Speed > 20.0)
+			{
+				FTouch* Free = Touches.FindByPredicate([GameSeconds](const FTouch& T) { return GameSeconds > T.Until + 2.0; });
+				if (!Free) { Free = &Touches.AddDefaulted_GetRef(); }
+				const FVector Right = FVector::CrossProduct(A.Forward, A.Up).GetSafeNormal();
+				const FVector At = A.Pos - Origin + FVector(0, 0, 0.3) + Right * 0.0;
+				if (Free->Handle == INDEX_NONE) { Free->Handle = Steam->AddChimney(At, 0.0f, 2); }
+				Steam->MoveChimney(Free->Handle, At);
+				Steam->SetChimneyStrength(Free->Handle, 6.0f);
+				Free->Until = GameSeconds + 0.7;
+			}
+			WasAbove.Add(A.Id, A.AboveGround);
+		}
+	}
 	for (auto It = Trails.CreateIterator(); It; ++It) { if (GameSeconds - It.Value().Seen > 90.0 || GameSeconds < It.Value().Seen - 1.0) { It.RemoveCurrent(); } }
 	for (TPair<FString, FBatch>& B : Batches) { Flush(B.Value, WbWeather::NumFloats); }
 	if (Stand.Xf.Num() > 0 && !Stand.Component.IsValid()) { Stand.Component = MakeStandIns(Owner, FLinearColor(0.80f, 0.80f, 0.78f)); }
@@ -1038,6 +1059,7 @@ void FWbModes::Init(AActor* InOwner, bool bInDemo, FWbSteam* Steam)
 	Air.Init(Owner);
 	Ships.Lamps = &Lamps;
 	Air.Lamps = &Lamps;
+	Air.Steam = Steam;
 	Parts.Init(Owner, TEXT("station parts, depots, airports and piles"));
 	Apron.Init(Owner, TEXT("the stands' ground equipment"));
 	Canals.Init(Owner, TEXT("canals and locks"));

@@ -101,6 +101,7 @@ public:
 	void Init(AActor* InOwner);
 	void Update(const TArray<FWbAircraftView>& Aircraft, double GameSeconds, const FVector& CameraMap);
 	TArray<FWbLamp>* Lamps = nullptr;
+	FWbSteam* Steam = nullptr;          // a puff of tyre smoke at touchdown
 
 	/** A runway to light (from the 1950s): threshold to threshold, map metres, and its width. */
 	struct FRunway { FVector A, B; double Width = 45.0; int32 Year = 1950; };
@@ -129,6 +130,9 @@ private:
 	TArray<FVector> EdgeLamps, ApproachLamps;
 	uint32 LampSig = 0;
 	TMap<uint32, double> GearNow;             // the gear eased over eight seconds (the core says up or down)
+	TMap<uint32, double> WasAbove;            // last frame's height over the ground (a touchdown is the step to zero)
+	struct FTouch { int32 Handle = INDEX_NONE; double Until = 0.0; };
+	TArray<FTouch> Touches;                   // the tyre-smoke vents, reused
 	double Clock = 0.0;
 	FVector Wind = FVector(3.0, 1.0, 0.0);   // m/s at height
 };

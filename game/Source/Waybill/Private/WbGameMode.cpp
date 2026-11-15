@@ -94,8 +94,9 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.SceneColorFringeQuality"), 0.0f },
 		{ TEXT("r.Tonemapper.Sharpen"), 0.35f },
 		{ TEXT("r.LensFlareQuality"), 0.0f },
-		// Temporal super resolution at native resolution, history at 200 %: crisp and stable.
-		{ TEXT("r.TSR.History.ScreenPercentage"), 200.0f },
+		// Temporal super resolution, history at the screen's own size (perf-gpu, 15 November: 200 % cost 0.8 to 2.7 ms at
+		// 3440 x 1440 for nothing seen from the game camera; docs/perf/README.md, A/B 1).
+		{ TEXT("r.TSR.History.ScreenPercentage"), 100.0f },
 		{ TEXT("r.TSR.ShadingRejection.Flickering"), 1.0f },
 		// The long lens looks at things 0.3 to 2 km away: nothing may be culled or coarsened for distance.
 		{ TEXT("r.RayTracing.Culling"), 0.0f },

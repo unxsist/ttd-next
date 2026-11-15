@@ -1363,7 +1363,13 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 	const FVector2D A(RunwayA.X, RunwayA.Y), B(RunwayB.X, RunwayB.Y);
 	const FVector2D D = (B - A).GetSafeNormal(), N(-D.Y, D.X);
 	const double Rw_ = FVector2D::Distance(A, B);
-	const double Rad = 1100.0, Out_ = 2600.0;   // the turn's radius, how far the straights reach past the runway's ends
+	// the turn's radius, how far the straights reach past the runway's ends; -modesaircircuit=small: a tight, low pattern
+	// that stays over the map and comes round to a touch and go about every two minutes (review captures)
+	FString Circuit;
+	FParse::Value(FCommandLine::Get(), TEXT("modesaircircuit="), Circuit);
+	const bool bSmall = Circuit == TEXT("small");
+	const double Rad = bSmall ? 450.0 : 1100.0, Out_ = bSmall ? 900.0 : 2600.0;
+	const double CruiseCap = bSmall ? 160.0 : 1e9;
 	// The racetrack: the runway's line from A - D*Out_ to B + D*Out_ (south side of it), the turn, the far leg back, the turn.
 	const double Straight = Rw_ + 2.0 * Out_;
 	const double Turn = UE_DOUBLE_PI * Rad;
@@ -1442,7 +1448,7 @@ void FWbModesDemo::Aircraft(double T, TArray<FWbAircraftView>& Out, TArray<FWbAi
 		Place(S, P, Dir);
 		Place(S + 30.0, P2, Dir2);
 		(void)Lap_T;
-		const double Hz = Height(S, Kind.Cruise), Hz2 = Height(S + 30.0, Kind.Cruise);
+		const double Hz = Height(S, FMath::Min(Kind.Cruise, CruiseCap)), Hz2 = Height(S + 30.0, FMath::Min(Kind.Cruise, CruiseCap));
 		const double Ground = GroundZ;
 		FWbAircraftView V;
 		V.Id = Id++;

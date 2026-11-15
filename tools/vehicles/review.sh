@@ -24,9 +24,9 @@ for w in $want; do
             tools/rail/frames.sh ve_${tag}_trains 4 10 18 24 32 40 ;;
     parade) tools/rail/run.sh ve_${tag}_parade capture 40 --shots tools/vehicles/parade_shots.txt --res $res -map=marlvale -modesdemo -modesships=${SHIPS:-ship_motorbarge_1905_a,ship_narrowboat_1850_a,ship_barge_1850_a} ${FOLLOW:+-modesfollow=$FOLLOW}
             tools/rail/frames.sh ve_${tag}_parade 4 10 16 22 28 35 ;;
-    takeoff) tools/rail/run.sh ve_${tag}_takeoff capture 60 --shots tools/vehicles/air_shots.txt --res $res -map=marlvale -modesdemo -modesships=ship_motorbarge_1905_a -modesair=${AIR:-aircraft_1966_jet_a,aircraft_1934_twin_a} -modesairat=${AIRAT:--600} -modesfollow=air:${DIST:-120}
-            tools/rail/frames.sh ve_${tag}_takeoff 4 8 11 14 16 18
-            tools/rail/frames.sh ve_${tag}_takeoff 20 22 24 27 31 36 ;;
+    takeoff) tools/rail/run.sh ve_${tag}_takeoff capture 115 --shots tools/vehicles/air_shots.txt --res $res -map=marlvale -modesdemo -modesships=ship_motorbarge_1905_a -modesair=${AIR:-aircraft_1966_jet_a,aircraft_1934_twin_a} -modesaircircuit=small -modesfollow=air:${DIST:-120}
+            tools/rail/frames.sh ve_${tag}_takeoff --sheet 6x4 10 20 30 40 50 60
+            tools/rail/frames.sh ve_${tag}_takeoff 70 80 90 100 108 112 ;;
     air)    tools/rail/run.sh ve_${tag}_air capture 50 --shots tools/vehicles/air_shots.txt --res $res -load=$S\\two_airports.wbsave -modesfollow=air:250
             tools/rail/frames.sh ve_${tag}_air 5 12 20 28 36 45 ;;
   esac

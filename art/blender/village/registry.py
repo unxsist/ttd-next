@@ -150,6 +150,14 @@ _era("house_1890_terrace_a", lambda: eras.build_terrace_1890("a"), [1, 2], [8.0,
 _era("house_1890_terrace_b", lambda: eras.build_terrace_1890("b", seed=1891), [1, 2], [8.0, 14.0], 1890, 10, 2,
      "Brick and Steam: two plain two-up two-down houses of the works streets, doors and whitened steps straight onto the pavement, darker sooted brick, "
      "single-storey sculleries and yards with privies behind. Party walls at x = +/-4 as the terrace above (strict=False).", strict=False)
+_era("house_1890_terrace_c", lambda: eras.build_terrace_1890("a", seed=1892, wall="m_brick_yellow", roof=("clay", "m_roof_clay_b")), [1, 2], [8.0, 15.0], 1890, 10, 2,
+     "Brick and Steam: house_1890_terrace_a in yellow stock brick under orange-red plain tile (a street mixes the clays and roofs row by row). "
+     "Party walls at x = +/-4 (strict=False).", strict=False)
+_era("house_1890_terrace_d", lambda: eras.build_terrace_1890("b", seed=1893, wall="m_brick_red_deep", roof=("clay", "m_roof_clay_c")), [1, 2], [8.0, 14.0], 1890, 10, 2,
+     "Brick and Steam: house_1890_terrace_b in deep red pressed brick under old red-brown tile. Party walls at x = +/-4 (strict=False).", strict=False)
+_era("house_1890_terrace_e", lambda: eras.build_terrace_1890("a", seed=1894, wall="m_plaster", roof=("slate", "m_roof_slate_b")), [1, 2], [8.0, 15.0], 1890, 10, 2,
+     "Brick and Steam: house_1890_terrace_a with a stuccoed front, each house's render its own tone per instance (cream, ochre, limewash, pink), "
+     "under dark blue-grey slate. Party walls at x = +/-4 (strict=False).", strict=False)
 _era("house_1930_semi_a", lambda: eras.build_semi_1930("a"), [2, 2], [15.0, 15.0], 1930, 8, 2,
      "Deco and Wire: a pair of semis under one hipped red tile roof, two-storey canted bays, pebbledash over a red brick ground floor, casements, a "
      "shared chimney stack; low brick front walls with gates and paths, concrete wheel strips of a drive, sheds, a washing line and a close-boarded fence "

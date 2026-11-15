@@ -1410,8 +1410,8 @@ def set_1905():
 
 TRAILER_GEN = {   # half width, wheel radius, tyre width, wheel id, dual, track, axle spacing, axles, beams (bottom, top), kingpin z, kingpin from front
     1972: dict(hw=1.24, r=0.50, tw=0.24, wid="wheel_heavy_1960_dual_a", dual=True, track=1.80, sp=1.30, n=2, beam=(1.00, 1.30), kz=1.21, kp=1.2, rim=0.30),
-    2000: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_heavy_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
-    2045: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_heavy_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
+    2000: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_trailer_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
+    2045: dict(hw=1.27, r=0.48, tw=0.30, wid="wheel_trailer_2000_a", dual=False, track=2.04, sp=1.31, n=3, beam=(0.92, 1.30), kz=1.16, kp=1.5, rim=0.33),
 }
 TRAILER_LEN = {"tipper": {1972: 8.6, 2000: 10.2}, "bulk": {1972: 9.2, 2000: 10.8}, "tanker": {1972: 10.0, 2000: 12.2}, "timber": {1972: 10.0, 2000: 13.0},
                "flat": {1972: 10.0, 2000: 13.6}}

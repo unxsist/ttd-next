@@ -55,8 +55,8 @@
   ],
   "helm": [
    0.0,
-   8.95,
-   1.27
+   8.89,
+   0.24
   ],
   "door": [
    0.0,
@@ -64,25 +64,27 @@
    0.3
   ]
  },
- "tris": 18954,
+ "tris": 20998,
  "materials": [
   "m_timber_tar",
-  "m_timber_deck",
-  "m_timber_oak",
-  "m_timber_dark",
   "m_paint_boat_green",
-  "m_paint_boat_cream",
-  "m_paint_boat_livery",
+  "m_timber_dark",
+  "m_timber_oak",
   "m_paint_boat_red",
+  "m_paint_boat_yellow",
+  "m_paint_boat_livery",
   "m_brass",
+  "m_paint_boat_cream",
   "m_paint_boat_black",
   "m_rope",
+  "m_rope_white",
   "m_iron",
+  "m_paint_boat_blue",
   "m_rope_dark"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 1140340,
+ "bytes": 1326736,
  "problems": [],
  "notes": "Horse-drawn wooden narrowboat of about 1860, 20.5 m hull + rudder = 21.2 m overall, 2.1 m beam. The horse walks the towpath (life system); its line ties to the towing mast (anchor towline). Part _cloths (kind cargo) is the sheeted hold: show it when loaded. Cabin livery slot m_paint_boat_livery is near-white. Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "wmask": {
@@ -90,11 +92,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 49.0,
-  "coverage": 0.511,
-  "area_m2": 223.26,
+  "px_per_m": 47.3,
+  "coverage": 0.498,
+  "area_m2": 232.97,
   "borrowed_faces": 120,
-  "seconds": 9.4,
+  "seconds": 5.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -107,10 +109,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.224,
-   0.038,
-   0.272,
-   0.506
+   0.243,
+   0.04,
+   0.267,
+   0.492
   ]
  },
  "beam": 2.1,
@@ -133,9 +135,9 @@
  ],
  "horse_drawn": true,
  "paint_slot": "m_paint_boat_livery",
- "paint_default": "#2b4a6e",
+ "paint_default": "#1f4d8c",
  "hull_length": 20.5,
- "age": 0.6,
+ "age": 0.45,
  "surfaces": {
   "m_timber_tar": {
    "texture": "timber_tarred",
@@ -146,42 +148,6 @@
    ],
    "albedo_gain": 0.8,
    "normal_strength": 1.0,
-   "roughness_spread": 0.8,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_deck": {
-   "texture": "deck_planks",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.85,
-   "normal_strength": 1.0,
-   "roughness_spread": 0.8,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_oak": {
-   "texture": "lock_gate_timber",
-   "library": "ships",
-   "covers_m": [
-    2.0,
-    2.0
-   ],
-   "albedo_gain": 0.8,
-   "normal_strength": 1.0,
-   "roughness_spread": 0.8,
-   "uv": "TEXCOORD_0 in metres"
-  },
-  "m_timber_dark": {
-   "texture": "timber_tarred",
-   "library": "ships",
-   "covers_m": [
-    1.5,
-    1.5
-   ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -197,14 +163,38 @@
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_boat_cream": {
-   "texture": "planks_painted_cream",
+  "m_timber_dark": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_oak": {
+   "texture": "lock_gate_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_boat_red": {
+   "texture": "planks_painted_green",
    "library": "world",
    "covers_m": [
-    1.7512,
+    1.8006,
     1.8006
    ],
-   "albedo_gain": 0.5,
+   "albedo_gain": 0.35,
    "normal_strength": 0.6,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
@@ -221,14 +211,14 @@
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_boat_red": {
-   "texture": "planks_painted_green",
+  "m_paint_boat_cream": {
+   "texture": "planks_painted_cream",
    "library": "world",
    "covers_m": [
-    1.8006,
+    1.7512,
     1.8006
    ],
-   "albedo_gain": 0.35,
+   "albedo_gain": 0.5,
    "normal_strength": 0.6,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
@@ -256,22 +246,13 @@
    "roughness": 0.62,
    "metallic": 0.0
   },
-  "m_timber_deck": {
+  "m_paint_boat_green": {
    "base_color_linear": [
-    0.2874,
-    0.2462,
-    0.1746
+    0.0091,
+    0.0931,
+    0.0343
    ],
-   "roughness": 0.82,
-   "metallic": 0.0
-  },
-  "m_timber_oak": {
-   "base_color_linear": [
-    0.1384,
-    0.0887,
-    0.0482
-   ],
-   "roughness": 0.8,
+   "roughness": 0.38,
    "metallic": 0.0
   },
   "m_timber_dark": {
@@ -283,22 +264,31 @@
    "roughness": 0.8,
    "metallic": 0.0
   },
-  "m_paint_boat_green": {
+  "m_timber_oak": {
    "base_color_linear": [
-    0.013,
-    0.0545,
-    0.0252
+    0.1384,
+    0.0887,
+    0.0482
    ],
-   "roughness": 0.42,
+   "roughness": 0.8,
    "metallic": 0.0
   },
-  "m_paint_boat_cream": {
+  "m_paint_boat_red": {
    "base_color_linear": [
-    0.5647,
-    0.4452,
-    0.2232
+    0.314,
+    0.016,
+    0.0103
    ],
-   "roughness": 0.42,
+   "roughness": 0.38,
+   "metallic": 0.0
+  },
+  "m_paint_boat_yellow": {
+   "base_color_linear": [
+    0.6445,
+    0.3515,
+    0.0343
+   ],
+   "roughness": 0.38,
    "metallic": 0.0
   },
   "m_paint_boat_livery": {
@@ -306,15 +296,6 @@
     0.5776,
     0.552,
     0.491
-   ],
-   "roughness": 0.42,
-   "metallic": 0.0
-  },
-  "m_paint_boat_red": {
-   "base_color_linear": [
-    0.1878,
-    0.013,
-    0.0103
    ],
    "roughness": 0.42,
    "metallic": 0.0
@@ -327,6 +308,15 @@
    ],
    "roughness": 0.22,
    "metallic": 1.0
+  },
+  "m_paint_boat_cream": {
+   "base_color_linear": [
+    0.6584,
+    0.5149,
+    0.2623
+   ],
+   "roughness": 0.4,
+   "metallic": 0.0
   },
   "m_paint_boat_black": {
    "base_color_linear": [
@@ -346,6 +336,15 @@
    "roughness": 0.9,
    "metallic": 0.0
   },
+  "m_rope_white": {
+   "base_color_linear": [
+    0.6724,
+    0.6172,
+    0.4793
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
   "m_iron": {
    "base_color_linear": [
     0.0212,
@@ -353,6 +352,15 @@
     0.0144
    ],
    "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_paint_boat_blue": {
+   "base_color_linear": [
+    0.013,
+    0.0545,
+    0.2307
+   ],
+   "roughness": 0.38,
    "metallic": 0.0
   },
   "m_rope_dark": {

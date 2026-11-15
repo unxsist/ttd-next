@@ -47,6 +47,9 @@ NOTES = ("Road vehicle for the ambient traffic (docs/art/asset-contract.md, 'Roa
          "lights them. COLOR_0 = occlusion times road film, spray behind the wheels and (older cars) rust at the arches; it must multiply base colour. ")
 
 
+T0 = __import__("time").time() - 2.0
+
+
 def main():
     args = kit.args()
     eras = [args["era"]] if args.get("era") else list(C.SETS)
@@ -111,7 +114,7 @@ def main():
                 f = os.path.join(wb.export_dir(), "roadveh", v.id + ".json")
                 d = json.load(open(f))
                 d["parts"] = d.get("parts", []) + [e for e in entries if e.get("kind") == "livery"]
-                with open(f, "w", encoding="utf-8") as fh:
+                with open(f, "w", encoding="utf-8", newline="\n") as fh:
                     json.dump(d, fh, indent=1)
             body.hide_render = True
     # the movement numbers and the palettes (rv_numbers.py) on every sidecar this run wrote
@@ -119,11 +122,11 @@ def main():
     import json
     from ttd import wb
     for f in glob.glob(os.path.join(wb.export_dir(), "roadveh", "*.json")):
-        d = json.load(open(f))
-        if only and d.get("id") not in only:
+        if os.path.getmtime(f) < T0:              # only the sidecars this run wrote (others are someone else's or older)
             continue
+        d = json.load(open(f))
         rv_numbers.extend(d)
-        with open(f, "w", encoding="utf-8") as fh:
+        with open(f, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(d, fh, indent=1)
     print("ROADVEH_BUILD OK")
 

@@ -130,7 +130,7 @@ def palette_for(vid, slots):
 def extend(d):
     """Adds the movement numbers and the palette to a sidecar dict (in place) and returns it."""
     vid = d["id"]
-    if vid.startswith("wheel_") or vid.endswith("_load") or d.get("category") != "roadveh":
+    if vid.startswith("wheel_") or "_load" in vid or "_sign_" in vid or d.get("part_of") or d.get("category") != "roadveh" or not d.get("length"):
         return d
     k = kind_of(vid)
     L = d["length"]

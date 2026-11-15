@@ -705,8 +705,9 @@ sim.submit(cmd::buy_train(line, depot));
 
 - Houses (`ObjectType::population > 0`) belong to the nearest **town** (`cmd::create_town`, or
   the map's `town` lines, which come before the objects). Ten times a month each offers
-  passengers and mail to the best-rated station that reaches it; the station's rating is the
-  share that comes, the rest stays at home.
+  passengers and mail to the stations that reach it: the best rating among them is the share
+  that comes (the rest stays at home), and the stations share it in proportion to their ratings
+  (spec 06 4.4; since 2026-11-15, before that the best-rated took all).
 - A station **collects** a cargo from the moment a train that carries it is bought for a line
   that calls there (so people are waiting when the first train arrives), and **accepts** a
   cargo when the buildings in reach add up to 100 acceptance points
@@ -776,7 +777,6 @@ Everything above works. Against the mechanics specs, slice 1 leaves out or simpl
 | Where a train stops | centred on the platform (as in M1) | far end by default (06 4.3) |
 | Vehicles beyond the platform | load all the same | do not load (06, 11) |
 | Lines | stations in order, round and round | orders with load and unload flags (11) |
-| What houses offer | all to the best-rated station in reach | split between stations by rating (06 4.4) |
 | Waiting cargo | a count per station and cargo under the anywhere rule; under `rules destinations` (new county games) packets with origin, destination, next stop and age, changes and leg payment (section 19) | batches with origin and age, transfers (06 4.5, 07 4.4; 15) |
 | Frequency in the rating | since a train that carries the cargo last stood there | since one last loaded some (06 4.6) |
 | Vehicle age in the rating | always new | by age (06, 10) |
@@ -986,8 +986,9 @@ flour (three shops in a station's reach are enough).
   the type's ("Westbank Colliery"). Map files: `industry <type id> x y`, after the towns.
 - **Production** (spec 09 4.2, 4.4): every 300 ticks an industry makes a tenth of its month.
   A primary industry makes its base output; a processing one makes as many runs as its stock and
-  capacity allow. It offers that to the best-rated station whose reach (12 tiles) touches its
-  footprint and that collects the cargo, which gets the rating's share. A station collects a
+  capacity allow. It offers that to the stations whose reach (12 tiles) touches its footprint and
+  that collect the cargo: the best rating is the share that comes, and they share it by rating
+  (spec 06 4.4), so a lorry bay or a quay beside a railway station gets its part. A station collects a
   freight cargo once a train that carries it is bought for a line calling there.
 - **Acceptance**: an industry gives 100 points for each cargo it takes in; buildings with
   `accepts` add theirs. Delivered cargo is paid as in spec 07 (coal, grain and flour have their
@@ -2350,15 +2351,15 @@ builds, so times are on the slow side), region seed 3 at 4,096 tiles, 1935:
 
 | | |
 |---|---|
-| The region | 150 places (3 cities of 8,000-9,000, 11 market towns, villages, hamlets: 58,600 people), 8,400 buildings, 557,000 objects (550,000 hedge lengths), 1,218 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % |
-| Generating it | 6 to 10 s (18 s with the machine loaded); 640 MB at the peak |
+| The region | 150 places (3 cities of 20,000-24,000, 11 market towns, 46 villages, 90 hamlets), 14,800 buildings, 712,000 objects (690,000 hedge lengths on parcel boundaries and roadsides), 1,255 industries (core 3's placement), 49 rivers, woods 16 %, fields 68 % in parcels of 2-10 ha |
+| Generating it | 6 to 10 s on a quiet small machine, 17-26 s with the machine busy; 645 MB at the peak |
 | Memory per tile | 33 bytes (the 32-byte `Tile` and a corner): 531 MB for the tiles of a bare 4,096 map, before objects |
 | The game holding it | about 580 MB resident (world and its first snapshot) |
 | Save | 27.6 MB compressed; 5.5 to 17 s to write, 3.7 to 9 s to load (500 MB of raw stream: too slow, see below) |
 | A tick, a game year with 150 towns growing, 1,218 industries and four aircraft | 0.07 ms on average without industries, 0.6-0.7 ms with them; the worst ticks 10-35 ms (a town's monthly planning, one town a tick), once 64 ms on the loaded machine; month ends no longer show |
 | Publishing a snapshot | under 5 ms (was 5-7 ms on every land change) |
 | `state_hash` | 0.8 s at 4,096 (it streams the whole state): fine for a save check, too slow for a lockstep check every few seconds |
-| Aircraft on it | two 1930s airports 35 km apart (cities of 8,000 and a town of 1,600), four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains |
+| Aircraft on it | two 1930s airports 32-35 km apart by a city and a market town, four twins: 8 take-offs and 4 landings a game year (35 km at 300 km/h is seven minutes a leg), fares 9,500 against 1,800 in landing fees; the company gains. `tools/smoke/v04/two_airports.sh` saves this at the first fare |
 
 Not good enough yet, said plainly:
 
@@ -2500,7 +2501,7 @@ The buy's plan checks that the ship reaches the line's quays from the yard (`Err
 `Err::ShipTooBig`); `info[0]` capacity, `info[2]` length. `SellShip` (129, in its yard),
 `ShipSetLine` (130), `ShipToDepot` (131, -1 the nearest). Routing: the shortest way over water the
 ship may use (class, beam and lock length, room under bridges: 2 m for a canal boat, 7 m for bigger
-ships), recomputed for every leg. One boat lies at a quay at a time; others hold off.
+ships), recomputed for every leg. A quay takes as many boats alongside as fit along it (2 m apart); the others hold off.
 Events (`Event::mode` 2): `ShipBought`, `ShipLeftDepot`, `ShipArrived`, `ShipDeparted`,
 `ShipEnteredDepot`, `ShipSold`, `ShipLost`, `LockCycle` (a lock, b phase, c ship), `ShipHorn`, and
 `CargoDelivered` from the shared exchange.
@@ -2547,7 +2548,6 @@ length m, n2 beam m), `ShipTooDeep`, `NoWaterRoute`, `ShipInTheWay`, `NotAShipya
 
 - No real port town: the villages keep 17 tiles or more off the coast, so a port's quay reaches no
   houses; passengers by sea or by the river launch need buses feeding them at shared stations.
-- One boat at a quay at a time, however long the quay.
 - Ships age (running cost) but do not break down.
 - `drag_waterway` puts locks only on straight stretches of three tiles; no aqueducts.
 - The 4 km maps' industries stand away from the water: the pilot finds no ship line there.

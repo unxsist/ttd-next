@@ -43,3 +43,6 @@ set_tests_properties(county_1024_loads PROPERTIES FIXTURES_REQUIRED county_1024)
 add_executable(region region.cpp)
 target_link_libraries(region PRIVATE wb_core Threads::Threads)
 target_compile_options(region PRIVATE ${WB_WARNINGS})
+# A small region is made and played: two airports, a line, a game year; it must earn and save/load exactly.
+add_test(NAME region_1024_is_made_and_flown
+  COMMAND region --seed 3 --size 1024 --year 1935 --play --content ${CMAKE_CURRENT_SOURCE_DIR}/../../content)

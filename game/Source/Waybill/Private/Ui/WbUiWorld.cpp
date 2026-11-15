@@ -534,7 +534,7 @@ void FWbUi::DrawDemand()
 	};
 	int32 Best = INDEX_NONE;
 	float BestD = 1e9f;
-	constexpr int32 MaxArcs = 240;
+	constexpr int32 MaxArcs = 150;      // measured on the busy region: 240 dashed arcs were 30,000 draw commands, 6 to 7 ms a frame
 	TArray<int32, TInlineAllocator<512>> Order;
 	for (int32 f = 0; f < Flows.Num(); ++f) { if ((Flows[f].Cargo == TEXT("passengers")) != bDemandFreight) { Order.Add(f); } }
 	Order.Sort([this](int32 X, int32 Y) { return Flows[X].Potential > Flows[Y].Potential; });
@@ -591,7 +591,7 @@ void FWbUi::DrawDemand()
 	Arcs.Sort([](const FArc& X, const FArc& Y) { return X.Band < Y.Band; });
 	auto Dashed = [this](const TArray<FVector2f>& Pts, const FWbCol& C, float Wd)
 	{
-		const float On = 2.0f * Wd + 8.0f, Off = Wd + 6.0f, Period = On + Off;
+		const float On = 3.0f * Wd + 14.0f, Off = Wd + 8.0f, Period = On + Off;      // longer dashes: fewer pieces to draw
 		float Run = 0.0f;
 		TArray<FVector2f> Seg;
 		for (int32 k = 1; k < Pts.Num(); ++k)

@@ -85,7 +85,7 @@ const AWbWoods::FKind* AWbWoods::KindFor(uint8 Type)
 	return &K;
 }
 
-void AWbWoods::Grow(const FChunk& Chunk, FGrown& Out) const
+void AWbWoods::Grow(const FChunk& Chunk, float Share, FGrown& Out) const
 {
 	// Pure: reads the map, the land and the kinds already made (the game thread makes the kinds first).
 	const FWbMapData& M = Terrain->GetLand().GetMap();
@@ -121,6 +121,7 @@ void AWbWoods::Grow(const FChunk& Chunk, FGrown& Out) const
 			const int32 Count = FMath::FloorToInt32(Want) + (WoodRand(Seed, 1) < FMath::Frac(Want) ? 1 : 0);
 			for (int32 N = 0; N < Count; ++N)
 			{
+				if (WoodRand(Seed, 70 + N) > Share) { continue; }   // towards the edge of the range the wood thins into the canopy
 				const double X = TX * 8.0 + 0.6 + 6.8 * WoodRand(Seed, 10 + N), Y = TY * 8.0 + 0.6 + 6.8 * WoodRand(Seed, 20 + N);
 				const double Z = Terrain->HeightAt(X, Y) - 0.05;
 				const float Scale = 0.82f + 0.42f * WoodRand(Seed, 30 + N);
@@ -221,8 +222,11 @@ void AWbWoods::Tick(float DeltaTime)
 		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
 		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
 		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
-		if (!C.bGrown && D < Range) { Want.Emplace(D, I); }
-		else if (C.bGrown && D > Range * 1.3) { Release(C); }
+		// The outer quarter of the range thins out (a share of the trees), so the wood fades into the canopy the ground
+		// draws beyond it instead of stopping at a line; a chunk that comes nearer is grown again fuller.
+		const float Share = 1.0f - 0.85f * float(FMath::SmoothStep(Range * 0.7, Range * 1.05, D));
+		if (C.bGrown && (D > Range * 1.3 || Share > C.Share + 0.2f)) { Release(C); }
+		if (!C.bGrown && D < Range * 1.05) { C.Share = Share; Want.Emplace(D, I); }
 	}
 	int32 Planted = 0;
 	if (Want.Num() > 0)
@@ -244,7 +248,7 @@ void AWbWoods::Tick(float DeltaTime)
 		}
 		TArray<FGrown> Grown;
 		Grown.SetNum(Count);
-		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Grown[K]); });
+		ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Chunks[Want[K].Value].Share, Grown[K]); });
 		for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
 		Planted = Count;
 	}

@@ -37,12 +37,13 @@ private:
 		int32 Trees = 0;            // forest tiles in it (0: never grown)
 		double MinZ = 0.0, MaxZ = 0.0;
 		bool bGrown = false;
+		float Share = 0.0f;         // the share of its trees grown (fewer towards the edge of the range)
 		TArray<TObjectPtr<UInstancedStaticMeshComponent>> Components;
 	};
 	struct FGrown { TMap<UStaticMesh*, TArray<FTransform>> Xf; TMap<UStaticMesh*, TArray<float>> Data; TMap<UStaticMesh*, uint8> Flags; };
 
 	const FKind* KindFor(uint8 Type);
-	void Grow(const FChunk& Chunk, FGrown& Out) const;
+	void Grow(const FChunk& Chunk, float Share, FGrown& Out) const;
 	void Plant(FChunk& Chunk, FGrown& Grown);
 	void Release(FChunk& Chunk);
 

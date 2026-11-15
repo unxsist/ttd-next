@@ -2146,7 +2146,10 @@ bool g_print = true;
 struct Outcome {
     int status = 0;
     std::vector<std::pair<std::string, i32>> late_ratings; // passenger lines: name, average rating after the second year
+    i32 raised = 0, compared = 0, worst = 1 << 30;          // a second train against the twin: the rises summed, the lines, the least rise
 };
+// The second-train comparison of other maps (--twin-maps), added to this game's before it is judged.
+i32 g_more_raised = 0, g_more_compared = 0, g_more_worst = 1 << 30, g_more_maps = 0, g_more_maps_asked = 0;
 
 // What the demand overlay, the town window and the station window would show now (docs/core/api.md 19.3).
 void demand_report(const World& w) {
@@ -2773,9 +2776,12 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
                 OUT("  %-40s %d%% with two trains, %d%% with one\n", l.name.c_str(), mine / 10, t.second / 10);
                 raised += mine - t.second;
                 ++compared;
+                out.worst = min_of(out.worst, mine - t.second);
             }
         }
     }
+    out.raised = raised;
+    out.compared = compared;
     if (g_demand_report && g_print) demand_report(w);
     if (!g_save_path.empty() && g_print) {
         std::vector<u8> bytes;
@@ -2813,10 +2819,17 @@ Outcome run_game(const std::string& content_dir, const std::string& map_path, co
         }
     }
     expect(coal_tr > 0 && pax_tr > 0 && coal_profit * pax_tr * 10 >= pax_profit * coal_tr * 9, "a coal train earns about as much as a passenger train");
-    // 4 points: since the quality pass's profiles (docs/mechanics/19, 2026-11-15) the Madderbridge lines run
-    // faster and need no second train, and the line compared is the long Long Lingholt - Elmby (5 points
-    // before, 4 now); the first second train's own before-and-after is reported above.
-    expect(compared > 0 && raised >= 40 * compared, "a second train raises the rating visibly (4 points or more against the twin game)");
+    // A second train must visibly help: 4 points or more on average over every line that got one, on this map and
+    // the --twin-maps (at least three maps with such a line), and no line worse off. (Until 2026-11-15 this was one
+    // line on Marlvale, Long Lingholt - Elmby, standing exactly on 4: any change to the towns, even the order of
+    // the registry's terraces, tipped it to 3 or 5. The mean over ~7 lines on 4 maps is about 6.)
+    const i32 all_raised = raised + g_more_raised, all_compared = compared + g_more_compared;
+    const i32 maps_with = (compared > 0 ? 1 : 0) + g_more_maps;
+    const i32 worst = min_of(out.worst, g_more_worst);
+    if (all_compared > 0)
+        OUT("a second train: %d lines on %d maps, mean rise %.1f points, least %.1f\n", all_compared, maps_with, static_cast<double>(all_raised) / all_compared / 10.0, static_cast<double>(worst) / 10.0);
+    expect(all_compared > 0 && maps_with >= (g_more_maps_asked > 0 ? 3 : 1) && all_raised >= 40 * all_compared && worst >= 0,
+           "a second train raises the rating visibly (4 points or more on average against the twin game, over the maps' lines; none worse)");
     out.status = failures == 0 ? 0 : 1;
     return out;
 }
@@ -2827,6 +2840,7 @@ int main(int argc, char** argv) {
     std::string tier = "cozy";
     int years = 20;
     bool check = false;
+    std::vector<std::string> twin_maps;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--map" && i + 1 < argc) map_path = argv[++i];
@@ -2842,8 +2856,19 @@ int main(int argc, char** argv) {
         else if (a == "--save" && i + 1 < argc) g_save_path = argv[++i];
         else if (a == "--anywhere") g_destinations = 0;
         else if (a == "--busy" && i + 1 < argc) g_busy = std::atoi(argv[++i]);
+        else if (a == "--twin-maps" && i + 1 < argc) { // more maps for the second-train comparison, comma-separated
+            std::string list = argv[++i];
+            std::size_t at = 0;
+            while (at <= list.size()) {
+                const std::size_t comma = list.find(',', at);
+                const std::string one = list.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
+                if (!one.empty()) twin_maps.push_back(one);
+                if (comma == std::string::npos) break;
+                at = comma + 1;
+            }
+        }
         else {
-            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--busy n] [--quiet] [--check]\n");
+            std::fprintf(stderr, "usage: wb_autopilot [--map file] [--content dir] [--tier id] [--years n | --until year] [--destinations | --anywhere] [--demand] [--save file] [--busy n] [--twin-maps a,b,c] [--quiet] [--check]\n");
             return 2;
         }
     }
@@ -2856,5 +2881,20 @@ int main(int argc, char** argv) {
     g_quiet = quiet;
     g_print = true;
     if (twin.status != 0) return twin.status;
+    // The other maps' second trains, each against its own twin, silently.
+    g_more_maps_asked = static_cast<i32>(twin_maps.size());
+    for (const std::string& tm : twin_maps) {
+        g_quiet = true;
+        g_print = false;
+        const Outcome t1 = run_game(content_dir, tm, tier, years, false, 1, nullptr);
+        const Outcome t2 = t1.status == 0 ? run_game(content_dir, tm, tier, years, false, 2, &t1.late_ratings) : t1;
+        g_quiet = quiet;
+        g_print = true;
+        if (t2.status != 0 || t2.compared == 0) continue;
+        g_more_raised += t2.raised;
+        g_more_compared += t2.compared;
+        g_more_worst = min_of(g_more_worst, t2.worst);
+        ++g_more_maps;
+    }
     return run_game(content_dir, map_path, tier, years, check, 2, &twin.late_ratings).status;
 }

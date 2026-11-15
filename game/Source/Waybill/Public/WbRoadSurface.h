@@ -12,6 +12,9 @@
 
 #include "CoreMinimal.h"
 
+#include <atomic>
+#include <memory>
+
 class AActor;
 class FWbRoadNet;
 class UInstancedStaticMeshComponent;
@@ -19,7 +22,7 @@ class UPrimitiveComponent;
 class UMaterialInterface;
 class UStaticMesh;
 struct FWbRoadTile;
-namespace wb { class Map; }
+namespace wb { class Map; struct MapSnapshot; }
 
 class WAYBILL_API FWbRoadSurface
 {
@@ -42,10 +45,10 @@ public:
 
 	/**
 	 * Every frame: the chunks near the camera (CamMap, map metres) that are not made yet, or whose roads changed (Dirty
-	 * tiles), are made, a few a frame; far ones are dropped. MakeInput fills a chunk's input.
+	 * tiles), are made from the map snapshot on worker threads (a few at a time) and put on screen a couple a frame; far
+	 * ones are dropped. GroundAt is called from those threads (the land's heights, read only).
 	 */
-	void Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt,
-		TFunctionRef<void(int32 X0, int32 Y0, int32 X1, int32 Y1, FInput& Out)> MakeInput);
+	void Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunction<double(double X, double Y)> GroundAt, std::shared_ptr<const wb::MapSnapshot> Map);
 	/** The roads changed on these tiles (their chunks are made again), or everywhere (Tiles null: a new era, a new map). */
 	void MarkDirty(const TSet<FIntPoint>* Tiles);
 	void Reset();
@@ -57,10 +60,21 @@ public:
 
 private:
 	enum class EPart : uint8 { Carriage, Kerb, Foot, Paint, Hard, Verge, Num };
-	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; };
+	struct FChunk { TArray<TWeakObjectPtr<UPrimitiveComponent>> Parts; int32 Year = 0; bool bDirty = false; bool bInFlight = false; int32 Gen = 0; };
 	/** One material's triangles in a chunk, its vertices in Unreal centimetres about the chunk's origin. */
-	struct FBucket { UMaterialInterface* Material = nullptr; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
-	void MakeChunk(AActor* Owner, const FIntPoint& Key, FChunk& Chunk, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In);
+	struct FBucket { UMaterialInterface* Material = nullptr; uint8 Cls = 0, Surface = 0; int32 Year = 0; EPart Part = EPart::Carriage; TArray<struct FWbMeshVertex> V; TArray<uint32> I; };
+	/** A chunk's geometry, made off the game thread. */
+	struct FGeom
+	{
+		FIntPoint Key = FIntPoint::ZeroValue; int32 Year = 0;
+		FVector OriginMap = FVector::ZeroVector, OriginUE = FVector::ZeroVector;
+		TMap<uint32, FBucket> Buckets; TArray<FTransform> Lamps; FName LampId;
+		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0;
+	};
+	struct FJob { FIntPoint Key = FIntPoint::ZeroValue; int32 Gen = 0; std::atomic<bool> bDone{ false }; FGeom Geom; double Ms = 0.0; };
+	TArray<TSharedPtr<FJob, ESPMode::ThreadSafe>> Jobs;
+	static void Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<double(double X, double Y)> GroundAt, const FInput& In, FGeom& Out);
+	void Upload(AActor* Owner, FChunk& Chunk, FGeom& G);
 	void DropChunk(FChunk& Chunk);
 	static UMaterialInterface* KitMaterial(uint8 Cls, uint8 Surface, int32 Year, EPart Part);
 

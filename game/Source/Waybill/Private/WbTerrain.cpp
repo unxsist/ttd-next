@@ -484,6 +484,9 @@ void AWbTerrain::ApplyTune()
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune4"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.saturation"), 1.0f)));
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune5"), FLinearColor(T.F(TEXT("ground.debug"), 0.0f), T.F(TEXT("ground.lane_width"), 1.0f),
 		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
+	// big maps and memory: the aerial look from far up (wb_ground.py, farF): strength, from (metres a pixel), over (metres a pixel).
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune6"), FLinearColor(T.F(TEXT("ground.far_soft"), 1.0f), T.F(TEXT("ground.far_from_mpp"), 0.5f),
+		T.F(TEXT("ground.far_over_mpp"), 2.0f), 0.0f));
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)

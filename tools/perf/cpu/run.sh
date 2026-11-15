@@ -4,7 +4,7 @@
 # region save, the views of the performance gate, a CSV profile per view (CsvProfile Start/Stop around each "perf"),
 # the game's own perf rows, memory every 2 s. With --trace an Unreal Insights trace of the whole run instead of numbers.
 #
-#   tools/perf/cpu/run.sh <label> <year> [--game C:/Games/WaybillPerfCpu] [--trace] [--plane] [--res 3440x1440] [game args]
+#   tools/perf/cpu/run.sh <label> <year> [--game C:/Games/WaybillPerfCpu] [--trace] [--plane] [--roads] [--res 3440x1440] [game args]
 #
 # <year> picks C:\ttd\perf\saves\busy_<year>.wbsave and its .json (tools/perf/saves/make.sh). --plane follows the first
 # aircraft for the whole run (-modesfollow=air:600) instead of the view list. Holds both of the build PC's Unreal slots and
@@ -13,10 +13,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 label="${1:?label}"; year="${2:?year}"; shift 2
-game="C:/Games/WaybillPerfCpu"; res=3440x1440; trace=0; plane=0; extra=""
+game="C:/Games/WaybillPerfCpu"; res=3440x1440; trace=0; plane=0; roads=0; extra=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --game) game="$2"; shift ;; --res) res="$2"; shift ;; --trace) trace=1 ;; --plane) plane=1 ;;
+    --game) game="$2"; shift ;; --res) res="$2"; shift ;; --trace) trace=1 ;; --plane) plane=1 ;; --roads) roads=1 ;;
     *) extra="$extra $1" ;;
   esac; shift
 done
@@ -29,7 +29,7 @@ saves='C:\ttd\perf\saves'
 if [[ "$year" == */* ]]; then saves="$saves\\${year%/*}"; year="${year#*/}"; fi
 targets=$(ssh_ "type $saves\\busy_$year.json") || { echo "no targets for $year: make the saves (tools/perf/saves/make.sh)"; exit 1; }
 echo "$targets" > "$out/targets.json"
-read -r cx cy tid <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); print(t["city"][0], t["city"][1], t.get("train_id",0))' "$out/targets.json")"
+read -r cx cy tid px py sx sy <<< "$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1])); c=t["city"]; p=t.get("platform",c); s=t.get("street",c); print(c[0], c[1], t.get("train_id",0), p[0], p[1], s[0], s[1])' "$out/targets.json")"
 half=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["map_m"]//2)' "$out/targets.json")
 
 # The views. Each: a CSV profile around the game's own perf row of 20 s, after the view has settled.
@@ -42,9 +42,18 @@ script="$out/script.txt"
   else
     echo "jshot s_default"; view c_default
     echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close"; view c_close
+    echo "cam set $px $py 35 38 160"; echo "wait 600"; echo "jshot s_platform"; view c_platform
+    echo "cam set $sx $sy 20 32 140"; echo "wait 600"; echo "jshot s_street"; view c_street
     echo "console wb.Set cam.dist.max 20000"; echo "cam set $half $half 45 60 20000"; echo "wait 900"; echo "jshot s_out"; view c_out
     echo "cam set $cx $cy 30 42 760"; echo "wait 600"; echo "speed 3"; echo "wait 300"; view c_fast; echo "speed 1"
     [[ "$tid" != "0" ]] && { echo "cam follow t$tid"; echo "wait 600"; view c_train; echo "cam follow off"; }
+    # Open country round the biggest town (2 km out each way, 450 m): the fields' hedges and walls.
+    for d in "2000 0" "0 2000" "-2000 0" "0 -2000"; do read -r dx dy <<< "$d"; echo "cam set $((cx + dx)) $((cy + dy)) 30 38 450"; echo "wait 400"; echo "jshot s_fields_${dx}_${dy}"; done
+    # --roads: the same two views with the road surfaces as geometry (roads-engine's roads.surface)
+    if [[ $roads == 1 ]]; then
+      echo "console wb.Set roads.surface 1"; echo "cam set $cx $cy 30 42 760"; echo "wait 900"; view c_default_surf
+      echo "cam set $cx $cy 30 40 300"; echo "wait 600"; echo "jshot s_close_surf"; view c_close_surf
+    fi
   fi
   echo "wait 60"; echo "quit"
 } > "$script"

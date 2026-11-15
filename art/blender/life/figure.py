@@ -989,6 +989,38 @@ def build_person(spec, voxel=0.0045):
                 F.local(lambda P: sdf.capsule(P, (sd * 0.13, 0.0, 1.41), (-sd * 0.17, -0.03, 0.98), 0.024, 0.024),
                         (-0.24, -0.16, 0.90), (0.24, 0.16, 1.46), col, frame=T)
                 F.local(lambda P: sdf.box(P, (-sd * 0.205, -0.02, 0.92), (0.035, 0.120, 0.095), 0.025), (-0.30, -0.20, 0.78), (0.30, 0.16, 1.05), col, frame=T)
+        elif kind == "pram":       # a pram pushed in front (1920s on): body, hood, handle on the bone "truck", rear wheels "truck_wheel", front "pram_wheel_f"
+            col = item[2] if len(item) > 2 else "navy"
+            style = item[3] if len(item) > 3 else "coach"
+            r_w = 0.17 if style == "coach" else 0.085
+            ry_, fy = -0.56, (-1.14 if style == "coach" else -1.00)
+            F.skin = "truck"
+            if style == "coach":     # the high coach-built pram: a deep boat of a body on C-springs, a folding hood at the back
+                F.box((0, -0.85, 0.62), (0.23, 0.38, 0.15), 0.07, col)
+                F.local(lambda P: np.maximum(sdf.ellipsoid(P, (0, -0.58, 0.74), (0.235, 0.19, 0.20)), 0.735 - P[:, 2]), (-0.3, -0.85, 0.7), (0.3, -0.35, 0.98), "black_tech")
+                for sx in (-0.2, 0.2):
+                    for ay in (ry_, fy):
+                        F.cap(np.array([sx, ay, r_w]), np.array([sx, ay * 0.55 + -0.85 * 0.45, 0.48]), 0.010, 0.010, "steel")
+                bar_z, bar_y = 1.00, -0.30
+                F.cap(np.array([-0.21, -0.50, 0.70]), np.array([-0.21, bar_y, bar_z]), 0.012, 0.012, "steel")
+                F.cap(np.array([0.21, -0.50, 0.70]), np.array([0.21, bar_y, bar_z]), 0.012, 0.012, "steel")
+            else:                    # a pushchair: a light frame, a slung seat and a hood
+                F.box((0, -0.78, 0.50), (0.17, 0.15, 0.16), 0.05, col)
+                F.local(lambda P: np.maximum(sdf.ellipsoid(P, (0, -0.70, 0.68), (0.19, 0.15, 0.16)), 0.66 - P[:, 2]), (-0.25, -0.9, 0.6), (0.25, -0.5, 0.86), col)
+                bar_z, bar_y = 0.98, -0.32
+                for sx in (-0.17, 0.17):
+                    F.cap(np.array([sx, ry_, r_w]), np.array([sx, bar_y, bar_z]), 0.011, 0.011, "black_tech")
+                    F.cap(np.array([sx, fy, r_w]), np.array([sx, -0.70, 0.55]), 0.010, 0.010, "black_tech")
+            F.cap(np.array([-0.23, bar_y, bar_z]), np.array([0.23, bar_y, bar_z]), 0.016, 0.016, "black_tech")
+            for bone, ay in (("truck_wheel", ry_), ("pram_wheel_f", fy)):
+                F.skin = bone
+                for sx in ((-0.25, 0.25) if style == "coach" else (-0.19, 0.19)):
+                    cw = np.array([sx, ay, r_w], np.float32)
+                    F.add(lambda P, cw=cw, rw=r_w: np.minimum(sdf.torus(P, cw, rw - 0.014, 0.014, axis=(1, 0, 0)),
+                                                              sdf.cylinder(P, cw - np.array([0.008, 0, 0], np.float32), cw + np.array([0.008, 0, 0], np.float32), rw - 0.02) - 0.002),
+                          cw - r_w - 0.03, cw + r_w + 0.03, "black_tech")
+            info["truck"] = {"axle": np.array([0.0, ry_, r_w]), "handle": np.array([0.0, bar_y, bar_z]), "wheel_r": r_w}
+            info.setdefault("extra_joints", {})["pram_front"] = np.array([0.0, fy, r_w])
         elif kind == "reins":
             pass
     # the ground: flat soles

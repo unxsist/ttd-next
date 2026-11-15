@@ -1626,7 +1626,50 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		const double D[4] = { V, 1.0 - U, 1.0 - V, U };   // south, east, north, west
 		int32 Edge = 0;
 		for (int32 e = 1; e < 4; ++e) { if (D[e] < D[Edge]) { Edge = e; } }
-		Edge = (Edge + State.DepotTurn) & 3;   // Engine A: R turns it on from there
+		// build-lead (night 4): "depot placement orientation is tricky": the door faces the track by itself. A neighbour whose
+		// track ends at (or passes through) the shared edge's middle first, an end of track before a through line; else the
+		// nearest node of track within four tiles; else the edge nearest the pointer. T turns it on from there.
+		{
+			int32 BestScore = MAX_int32;
+			for (int32 e = 0; e < 4; ++e)
+			{
+				const FIntPoint N(2 * Tile.X + wb::kEdgeHx[e], 2 * Tile.Y + wb::kEdgeHy[e]);
+				int32 Pieces = 0;
+				for (int32 TY = (N.Y - 1) / 2; TY <= N.Y / 2; ++TY)
+				{
+					for (int32 TX = (N.X - 1) / 2; TX <= N.X / 2; ++TX)
+					{
+						if ((TX == Tile.X && TY == Tile.Y) || !Map.has_tile(TX, TY)) { continue; }
+						const uint32 Bits = Map.tile(TX, TY).track;
+						for (int32 Pc = 0; Pc < wb::kPieceCount && Bits; ++Pc)
+						{
+							if ((Bits & (1u << Pc)) == 0) { continue; }
+							for (const wb::Edge E2 : { wb::kPieceEndA[Pc], wb::kPieceEndB[Pc] }) { Pieces += FIntPoint(2 * TX + wb::kEdgeHx[E2], 2 * TY + wb::kEdgeHy[E2]) == N ? 1 : 0; }
+						}
+					}
+				}
+				if (Pieces == 0) { continue; }
+				const int32 Score = (Pieces == 1 ? 0 : 10) + (e == Edge ? 0 : 1);
+				if (Score < BestScore) { BestScore = Score; Edge = e; }
+			}
+			if (BestScore == MAX_int32)
+			{
+				double BestD = 4.5 * 8.0;
+				for (int32 TY = Tile.Y - 4; TY <= Tile.Y + 4; ++TY)
+				{
+					for (int32 TX = Tile.X - 4; TX <= Tile.X + 4; ++TX)
+					{
+						if (!Map.has_tile(TX, TY) || Map.tile(TX, TY).track == 0 || (TX == Tile.X && TY == Tile.Y)) { continue; }
+						const double Dist = FVector2D::Distance(FVector2D(TX, TY), FVector2D(Tile.X, Tile.Y)) * 8.0;
+						if (Dist >= BestD) { continue; }
+						BestD = Dist;
+						const int32 DX = TX - Tile.X, DY = TY - Tile.Y;
+						Edge = FMath::Abs(DX) > FMath::Abs(DY) ? (DX > 0 ? 1 : 3) : (DY > 0 ? 2 : 0);   // east, west, north, south
+					}
+				}
+			}
+		}
+		Edge = (Edge + State.DepotTurn) & 3;   // T turns it on from there
 		Key = FIntPoint(Tile.X * 4 + Edge, Tile.Y);
 	}
 	// A signal: the piece of track under the pointer, and which of its ends the pointer is nearer to (the signal stands

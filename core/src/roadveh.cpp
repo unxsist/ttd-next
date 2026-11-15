@@ -3,6 +3,7 @@
 // Keep left. Ambient town traffic is scenery and never holds a vehicle up.
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <memory>
 #include <map>
 #include <queue>
@@ -26,7 +27,7 @@ constexpr i32 kPlaceTakenCost = 120000;
 constexpr u32 kSearchLimit = 60000;       // states looked at in one route search at most
 constexpr u64 kTickStates = 40000;        // route-search states a tick may spend: past it, vehicles wait a tick for their turn
 constexpr i64 kEstimateWeight = 5;        // the estimate counts x 5 / 2: a good way (a few per cent longer at worst in practice), found many times sooner
-constexpr i64 kGuideWeight = 3;           // the guide's distance (at the roads' own speeds already) x 3 / 2
+constexpr i64 kGuideWeight = 5;           // the guide's distance (at the roads' own speeds already) x 5 / 2, as the straight estimate
 constexpr u32 kRetryTicks = 900;            // no way to its stop: it looks again in 30 s, or at once when a road changes
 constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
 constexpr u32 kDwellMax = 600;            // ... at most 20 s
@@ -955,22 +956,28 @@ void nets_build(World& w) {
     const auto chunk_of = [&](u32 ti) {
         return static_cast<std::size_t>(m.tile_y(ti) >> kMapChunkShift) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(m.tile_x(ti) >> kMapChunkShift);
     };
-    std::vector<u32> tiles;
-    tiles.reserve(known.size() + 1024);
+    // (the kept tiles are in order already: the new ones and the bridges are sorted on their own and merged in)
+    std::vector<u32> kept, fresh;
+    kept.reserve(known.size());
     for (const u32 ti : known)
-        if (changed[chunk_of(ti)] == 0) tiles.push_back(ti);
+        if (changed[chunk_of(ti)] == 0) kept.push_back(ti);
     for (i32 cy = 0; cy < m.chunks_y(); ++cy)
         for (i32 cx = 0; cx < m.chunks_x(); ++cx) {
             if (changed[static_cast<std::size_t>(cy) * static_cast<std::size_t>(m.chunks_x()) + static_cast<std::size_t>(cx)] == 0) continue;
             const i32 x1 = min_of(m.width(), (cx + 1) * kMapChunk), y1 = min_of(m.height(), (cy + 1) * kMapChunk);
             for (i32 y = cy * kMapChunk; y < y1; ++y)
                 for (i32 x = cx * kMapChunk; x < x1; ++x)
-                    if (m.tile(x, y).road != 0) tiles.push_back(m.tile_index(x, y));
+                    if (m.tile(x, y).road != 0) fresh.push_back(m.tile_index(x, y));
         }
-    std::sort(tiles.begin(), tiles.end());
-    known = tiles;
-    for (const u64 b : w.road_cache.bridges) tiles.push_back(static_cast<u32>(b >> 16));
-    std::sort(tiles.begin(), tiles.end());
+    std::sort(fresh.begin(), fresh.end());
+    known.clear();
+    std::merge(kept.begin(), kept.end(), fresh.begin(), fresh.end(), std::back_inserter(known));
+    std::vector<u32> extra;
+    for (const u64 b : w.road_cache.bridges) extra.push_back(static_cast<u32>(b >> 16));
+    std::sort(extra.begin(), extra.end());
+    std::vector<u32> tiles;
+    tiles.reserve(known.size() + extra.size());
+    std::merge(known.begin(), known.end(), extra.begin(), extra.end(), std::back_inserter(tiles));
     tiles.erase(std::unique(tiles.begin(), tiles.end()), tiles.end());
     std::vector<u32> parent(tiles.size());
     for (u32 i = 0; i < parent.size(); ++i) parent[i] = i;
@@ -983,12 +990,27 @@ void nets_build(World& w) {
         const u32 ra = net_find(parent, static_cast<u32>(a)), rb = net_find(parent, static_cast<u32>(b));
         if (ra != rb) parent[max_of(ra, rb)] = min_of(ra, rb);
     };
-    for (u32 i = 0; i < tiles.size(); ++i) {
-        const u8 a = arms_at(w, tiles[i]);
-        for (u8 e = 0; e < 4; ++e) {
-            u32 nb = 0;
-            if ((a & (1u << e)) == 0 || !neighbour(m, tiles[i], e, nb)) continue;
-            if ((arms_at(w, nb) & (1u << ((e + 2) & 3u))) != 0) join(i, idx(nb));
+    // Each tile with its neighbours that come later in tile order (two pointers walk the sorted tiles: no search).
+    {
+        std::vector<u8> arms(tiles.size());
+        for (u32 i = 0; i < tiles.size(); ++i) arms[i] = arms_at(w, tiles[i]);
+        std::size_t far_i = 0; // (the next row's pointer)
+        for (u32 i = 0; i < tiles.size(); ++i) {
+            const u32 ti = tiles[i];
+            for (u8 e = 0; e < 4; ++e) {
+                u32 nb = 0;
+                if ((arms[i] & (1u << e)) == 0 || !neighbour(m, ti, e, nb) || nb < ti) continue;
+                std::size_t j = 0;
+                if (nb == ti + 1) {
+                    if (i + 1 >= tiles.size() || tiles[i + 1] != nb) continue;
+                    j = i + 1;
+                } else {
+                    while (far_i < tiles.size() && tiles[far_i] < nb) ++far_i;
+                    if (far_i >= tiles.size() || tiles[far_i] != nb) continue;
+                    j = far_i;
+                }
+                if ((arms[j] & (1u << ((e + 2) & 3u))) != 0) join(static_cast<i64>(i), static_cast<i64>(j));
+            }
         }
     }
     // Bridges and slip-road links join the tiles beyond their ends.

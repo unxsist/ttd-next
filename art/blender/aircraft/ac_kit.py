@@ -1220,6 +1220,7 @@ def fus_decal(fus, mask, y0, y1, z0, h, slot="m_air_livery", sides=(1, -1), off=
         ob = patch(lambda a, b, s=side: fus.on_side(a, b, s, off), outl, slot, name=name, rings=(0.0, 1.0), step=max(0.08, h * 0.25))
         orient_out(ob, lambda c: fus.normal(c))
         _skin_normals(ob, lambda c: fus.normal(c))
+        tag_decal(ob)
         obs.append(ob)
     return obs
 
@@ -1251,6 +1252,7 @@ def fin_decal(fin, mask, s0, s1, xc0, xc1, slot="m_air_paint", off=0.006, name="
         ob = patch(where, outl, slot, name=name, rings=(0.0, 1.0), step=0.15)
         orient_out(ob, lambda c, up=up: Vector((1 if up else -1, 0, 0)))
         ob.data.shade_flat()
+        tag_decal(ob)
         obs.append(ob)
     return obs
 
@@ -1300,3 +1302,43 @@ def _skin_normals(ob, normal_fn):
         me.normals_split_custom_set(ns)
     except Exception:  # noqa: BLE001
         me.shade_flat()
+
+
+def tag_decal(ob):
+    """Marks a decal's vertices (float point attribute "decal" = 1): after the occlusion bake they take the skin's colour."""
+    me = ob.data
+    a = me.attributes.get("decal") or me.attributes.new("decal", "FLOAT", "POINT")
+    a.data.foreach_set("value", np.ones(len(me.vertices), np.float32))
+    return ob
+
+
+def decal_colours_from_skin(body):
+    """Gives every decal vertex the vertex colour of the nearest skin vertex (a raised decal's own occlusion reads as stripes)."""
+    from mathutils import kdtree
+    me = body.data
+    if "decal" not in me.attributes or "Color" not in me.color_attributes:
+        return 0
+    n = len(me.vertices)
+    tag = np.zeros(n, np.float32)
+    me.attributes["decal"].data.foreach_get("value", tag)
+    dec = np.where(tag > 0.5)[0]
+    skin = np.where(tag <= 0.5)[0]
+    if not len(dec) or not len(skin):
+        return 0
+    co = np.empty(n * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    kd = kdtree.KDTree(len(skin))
+    for i, k in enumerate(skin):
+        kd.insert(co[k], i)
+    kd.balance()
+    ca = me.color_attributes["Color"]
+    col = np.empty(n * 4, np.float32)
+    ca.data.foreach_get("color", col)
+    col = col.reshape(-1, 4)
+    for k in dec:
+        _, i, _ = kd.find(co[k])
+        col[k] = col[skin[i]]
+    ca.data.foreach_set("color", col.ravel())
+    me.update()
+    return len(dec)

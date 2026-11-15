@@ -384,7 +384,7 @@ class Field:
                 q = Q[near] * p["cloth_f"]
                 d[near] += p["cloth"] * self.noise.fbm(q, 2).astype(np.float32)
                 if CREASE > 0.0:      # creases: narrow ridges across the long axis of a sleeve or leg, drapes down a coat (the bake carries them)
-                    d[near] -= p["cloth"] * CREASE * (self.noise.ridged(q * np.float32(2.6), 2).astype(np.float32) - 0.35)
+                    d[near] -= p["cloth"] * CREASE * (self.noise.ridged(q * np.float32(1.7), 1).astype(np.float32) - 0.35)
         return d
 
     def __call__(self, P):
@@ -766,21 +766,11 @@ def _weather(lin, rough, pos, nrm, cls, ao, wear, valid, strength, foot, seed):
 
 @contextlib.contextmanager
 def gpu_turn(label="(life bakes)"):
-    """One turn at the build PC's shared GPU for all the bakes of one asset. lib.bake takes the lock per bake; an asset here needs nine small bakes, and
-    queueing nine times behind other renders made a 3 s job take a minute. So take the lock once, let lib.bake's own lock be a no-op
-    while it is held, and give it back before any numpy work. A turn is a few seconds, about one render's worth."""
+    """One turn at the build PC's shared GPU for all the bakes of a batch: lib.gpulock.turn takes the lock once and one child Blender does every
+    bake inside it (integrator, 2026-11-15), so nine bakes are not nine queues and nine Blender starts."""
     import lib.gpulock as gl
-    real = gl.gpu_lock
-
-    @contextlib.contextmanager
-    def held(*a, **k):
-        yield True
-    with real(label=label):
-        gl.gpu_lock = held
-        try:
-            yield
-        finally:
-            gl.gpu_lock = real
+    with gl.turn(label=label):
+        yield
 
 
 def _compose(asset_id, low, highs, tex, sculpt, wash, edge, extrusion, ray, prefix="m_", weather=1.0, foot="ground"):
@@ -807,6 +797,113 @@ def _prep(asset_id, low, sculpt, tex):
     return st, grain
 
 
+EMIT_NUMPY = False      # the attribute and position bakes in numpy instead of five Cycles bakes (wardrobe.py sets it: each GPU bake is a child Blender now)
+
+
+def _emit_numpy(low, highs, tex):
+    """What the five EMIT bakes give, without the GPU: the low mesh's UV triangles rasterised in numpy (world position and normal
+    per texel, linear, top row first), and the high sculpt's paint, surf and aux read at the nearest point of its surface (BVH).
+    Texels outside the islands are filled from their neighbours as the bake's margin would. Returns {name: [tex, tex, 4]}."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    me = low.data
+    me.calc_loop_triangles()
+    nt = len(me.loop_triangles)
+    tri_loops = np.empty(nt * 3, np.int32)
+    me.loop_triangles.foreach_get("loops", tri_loops)
+    tri_loops = tri_loops.reshape(nt, 3)
+    li = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", li)
+    uvl, _ = compat.active_uv_data(low)
+    uvl = np.asarray(uvl, np.float64).reshape(-1, 2)
+    V = shapes.verts_of(low).astype(np.float64)
+    mw = np.array(low.matrix_world, np.float64)
+    V = V @ mw[:3, :3].T + mw[:3, 3]
+    VN = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("normal", VN)
+    VN = VN.reshape(-1, 3).astype(np.float64) @ mw[:3, :3].T
+    pos = np.zeros((tex, tex, 3), np.float64)
+    nrm = np.zeros((tex, tex, 3), np.float64)
+    cov = np.zeros((tex, tex), np.float32)
+    for t in range(nt):
+        lo3 = tri_loops[t]
+        uv3 = uvl[lo3] * tex
+        x = uv3[:, 0]
+        y = (1.0 - uvl[lo3][:, 1]) * tex                 # row 0 at the top
+        x0, x1 = int(max(np.floor(x.min()), 0)), int(min(np.ceil(x.max()), tex - 1))
+        y0, y1 = int(max(np.floor(y.min()), 0)), int(min(np.ceil(y.max()), tex - 1))
+        if x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        den = (y[1] - y[2]) * (x[0] - x[2]) + (x[2] - x[1]) * (y[0] - y[2])
+        if abs(den) < 1e-12:
+            continue
+        a = ((y[1] - y[2]) * (gx - x[2]) + (x[2] - x[1]) * (gy - y[2])) / den
+        b = ((y[2] - y[0]) * (gx - x[2]) + (x[0] - x[2]) * (gy - y[2])) / den
+        c = 1.0 - a - b
+        inside = (a >= -1e-4) & (b >= -1e-4) & (c >= -1e-4)
+        if not inside.any():
+            continue
+        vi = li[lo3]
+        w = np.stack([a[inside], b[inside], c[inside]], 1)
+        rr, cc = (gy[inside] - 0.5).astype(np.int64), (gx[inside] - 0.5).astype(np.int64)
+        pos[rr, cc] = w @ V[vi]
+        nrm[rr, cc] = w @ VN[vi]
+        cov[rr, cc] = 1.0
+    n_ = np.linalg.norm(nrm, axis=-1, keepdims=True)
+    nrm = np.where(n_ > 1e-8, nrm / np.maximum(n_, 1e-8), 0.0)
+    out = {"position": np.clip(pos * 0.08 + 0.5, 0.0, 1.0), "normal": nrm * 0.5 + 0.5}
+    # the high's attributes at the nearest point of its surface
+    trees = []
+    for h in highs:
+        hm = h.data
+        hm.calc_loop_triangles()
+        HV = shapes.verts_of(h).astype(np.float64)
+        hw = np.array(h.matrix_world, np.float64)
+        HV = HV @ hw[:3, :3].T + hw[:3, 3]
+        ht = np.empty(len(hm.loop_triangles) * 3, np.int32)
+        hm.loop_triangles.foreach_get("vertices", ht)
+        ht = ht.reshape(-1, 3)
+        attrs = {}
+        for name in ("paint", "surf", "aux"):
+            col = np.empty(len(hm.vertices) * 4, np.float32)
+            hm.color_attributes[name].data.foreach_get("color", col)
+            attrs[name] = col.reshape(-1, 4)
+        trees.append((BVHTree.FromPolygons([Vector(v) for v in HV], ht.tolist()), HV, ht, attrs))
+    rows, cols = np.nonzero(cov > 0.5)
+    P = pos[rows, cols]
+    res = {name: np.zeros((tex, tex, 4), np.float32) for name in ("paint", "surf", "aux")}
+    best = np.full(len(P), 1e9)
+    pick = [None] * len(P)
+    for ti, (tree, HV, ht, attrs) in enumerate(trees):
+        for i, p in enumerate(P):
+            loc, _n, fi, dist = tree.find_nearest(Vector(p))
+            if fi is not None and dist < best[i]:
+                best[i] = dist
+                pick[i] = (ti, fi, loc)
+    vals = {name: np.zeros((len(P), 4), np.float32) for name in res}
+    for i, pk in enumerate(pick):
+        if pk is None:
+            continue
+        ti, fi, loc = pk
+        _t, HV, ht, attrs = trees[ti]
+        tv = ht[fi]
+        k = tv[int(np.argmin(((HV[tv] - np.array(loc)) ** 2).sum(1)))]      # the face's nearest vertex: paints are per vertex, so no blending across a boundary
+        for name in vals:
+            vals[name][i] = attrs[name][k]
+    for name in res:
+        res[name][rows, cols] = vals[name]
+    out.update(res)
+    for name in list(out):
+        a = out[name].astype(np.float32)
+        if a.shape[-1] == 3:
+            a = np.concatenate([a, np.ones(a.shape[:2] + (1,), np.float32)], -1)
+        if name in ("position", "normal"):          # fill as the bake's margin does: from the neighbours (the paints keep their misses at 0: _paint fills them)
+            a[..., :3] = img.bleed(a[..., :3], cov)
+        out[name] = a
+    return out
+
+
 def _bakes(asset_id, low, highs, tex, sculpt, extrusion, ray, grain):
     """Every Cycles bake of one asset. Call it inside gpu_turn()."""
     d = os.path.join(WORK, asset_id)
@@ -814,6 +911,14 @@ def _bakes(asset_id, low, highs, tex, sculpt, extrusion, ray, grain):
     srcs = highs if sculpt else None
     geo, coords = {}, None
     baked = bake.bake_maps(low, srcs, tex, maps, d, asset_id, ao_samples=48, extrusion=extrusion, ray=ray, margin=8, bevel_radius=0.012)
+    if EMIT_NUMPY and sculpt and srcs:
+        t0 = time.time()
+        geo = _emit_numpy(low, srcs, tex)
+        geo["position"], geo["normal"] = geo["position"][..., :3], geo["normal"][..., :3]
+        print(f"LIFE emit in numpy {asset_id}: {time.time() - t0:.1f} s", flush=True)
+        if grain:
+            coords = bake.uv_coords(low, "metres", tex, margin=8)
+        return baked, geo, coords
     for name in ("paint", "surf", "aux"):
         em = bake.emit_attribute_material(name)
         geo[name] = bake.bake_one(low, srcs or [], "EMIT", tex, 1, extrusion, ray, 8, None, high_materials=em)

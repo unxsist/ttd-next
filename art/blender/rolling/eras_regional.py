@@ -27,10 +27,13 @@ import kit  # noqa: E402
 import story  # noqa: E402
 import surf  # noqa: E402
 import eras_kit as E  # noqa: E402
+import livery as LV  # noqa: E402
 
 NB, ST, RB = "nosnow_black", "nosnow_steel", "nosnow_black_rubber"
 GW, GS, FRIT = "glass_window", "glass_saloon", "m_paint_film_black"
-for _k, _v in (("m_paint_company_green", S._srgb(34, 104, 64)), ("m_paint_sage", S._srgb(122, 146, 118))):
+for _k, _v in (("m_paint_company_green", S._srgb(34, 104, 64)), ("m_paint_sage", S._srgb(122, 146, 118)),
+               # quality pass (colour.md 4, Glass and Current: regional units in bold liveries): Vale Connect's teal and purple
+               ("m_paint_vc_teal", S._srgb(26, 108, 114)), ("m_paint_vc_purple", S._srgb(94, 46, 128)), ("m_paint_vc_yellow", S._srgb(226, 190, 52))):
     S.MATERIALS.setdefault(_k, (_v, 0.32, 0.0))
     surf.SURFACES.setdefault(_k, (surf.PAINT, 0.70, 0.14, 1.0, False))
 
@@ -44,7 +47,7 @@ def linnet():
     c.base, c.cls, c.era, c.years, c.age = "emu_2005_a", "Linnet", 2005, (2003, 2045), 0.45
     c.L, c.hb = 24.0, 11.62
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.08, 1.41, 3.12, 1.33, 3.86
-    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_white", "m_paint_charcoal", "m_paint_company_green", "m_paint_company_green", "m_paint_roof_grey", FRIT
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_vc_teal", "m_paint_charcoal", "m_paint_vc_yellow", "m_paint_vc_purple", "m_paint_vc_teal", FRIT   # Vale Connect
     c.win = (1.98, 2.78)
     c.line_z = (1.72, 1.86)
     c.doors, c.door_w = (-6.0, 6.0), 1.30
@@ -52,6 +55,7 @@ def linnet():
     c.bogie_y, c.wb, c.R = 6.25, 2.5, 0.43
     c.rc, c.rake_top, c.rake_mid = 0.42, 0.95, 0.28
     c.well = (-3.2, 3.2, 3.62)
+    c.mark = ("vale_connect", 1.30, 1.62, "m_paint_po_letter")
     return c
 
 
@@ -60,7 +64,7 @@ def avocet():
     c.base, c.cls, c.era, c.years, c.age = "emu_2040_a", "Avocet", 2040, (2038, 0), 0.30
     c.L, c.hb = 25.0, 12.12
     c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.00, 1.42, 3.05, 1.30, 3.84
-    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_film_white", "m_paint_film_white", "m_paint_sage", "m_paint_film_white", "m_paint_film_white", FRIT
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_film_white", "m_paint_film_white", "m_paint_vc_teal", "m_paint_vc_teal", "m_paint_film_white", FRIT   # one clear accent
     c.win = (1.86, 2.86)
     c.line_z = (1.56, 1.64)
     c.doors, c.door_w = (-6.3, 6.3), 1.40
@@ -68,10 +72,51 @@ def avocet():
     c.bogie_y, c.wb, c.R = 6.25, 2.5, 0.43
     c.rc, c.rake_top, c.rake_mid = 0.62, 1.05, 0.45
     c.well = (-3.2, 3.2, 3.60)
+    c.mark = ("vale_connect", 1.16, 1.46, "m_paint_vc_teal")
     return c
 
 
-SPECS = {"emu_2005_a": linnet, "emu_2040_a": avocet}
+def grebe():
+    """The Grebe class two-car diesel unit of 1956: a flat-faced cab with no dark visor, slim pillars, slam-door widths,
+    green with a pale green line under the windows and yellow warning panels low on the cab fronts; a roof of grey
+    canvas. Two cars (cab + cab_rear), no motor car with a pantograph: the engines are under the floor."""
+    c = Spec()
+    c.base, c.cls, c.era, c.years, c.age = "dmu_1956_a", "Grebe", 1956, (1956, 2000), 0.55
+    c.L, c.hb = 18.4, 8.82
+    c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.10, 1.40, 3.06, 1.36, 3.80
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_green_dark", "nosnow_black", "m_paint_green_light", "m_paint_green_dark", "m_roof", "m_paint_green_dark"
+    c.win = (2.08, 2.80)
+    c.line_z = (1.96, 2.02)
+    c.doors, c.door_w = (-4.4, 4.4), 0.92
+    c.pillar = 0.24
+    c.bogie_y, c.wb, c.R = 5.85, 2.6, 0.45
+    c.rc, c.rake_top, c.rake_mid = 0.16, 0.30, 0.04
+    c.well = (-3.2, 3.2, 3.62)
+    c.diesel = True
+    return c
+
+
+def sanderling():
+    """The Sanderling class two-car diesel unit of 1985: long 23 m cars with their doors near the ends, a gently raked cab,
+    the regional railway's pale grey with a dark blue window band and blue doors."""
+    c = Spec()
+    c.base, c.cls, c.era, c.years, c.age = "dmu_1985_a", "Sanderling", 1985, (1985, 2030), 0.5
+    c.L, c.hb = 23.0, 11.12
+    c.z_bot, c.x_max, c.z_cant, c.x_cant, c.z_crown = 1.08, 1.40, 3.10, 1.33, 3.84
+    c.body, c.skirt, c.line, c.door_col, c.roof, c.mask = "m_paint_coach_grey", "m_paint_charcoal", "m_paint_rail_blue", "m_paint_rail_blue", "m_paint_roof_grey", "m_paint_rail_blue"
+    c.win = (2.02, 2.76)
+    c.line_z = (1.80, 1.88)
+    c.doors, c.door_w = (-6.6, 6.6), 1.10
+    c.pillar = 0.16
+    c.bogie_y, c.wb, c.R = 7.6, 2.6, 0.42
+    c.rc, c.rake_top, c.rake_mid = 0.30, 0.62, 0.16
+    c.well = (-3.2, 3.2, 3.62)
+    c.diesel = True
+    c.mark = ("union_mark", 1.30, 1.62, "m_paint_rail_blue")
+    return c
+
+
+SPECS = {"emu_2005_a": linnet, "emu_2040_a": avocet, "dmu_1956_a": grebe, "dmu_1985_a": sanderling}
 
 
 def section(c):
@@ -203,14 +248,20 @@ def car(c, kind, rear=False):
             if zc < 1.32:
                 return c.skirt
             if ax < 1.12 and c.win[0] + 0.02 < zc < c.win[1] + 0.12:
+                if c.era < 1970 and 0.35 < ax < 0.45:
+                    return c.body                               # the 1950s cab: three windscreens between pillars
                 return GW
+            if c.era < 1970 and ax < 0.75 and 1.40 < zc < c.win[0] - 0.10:
+                return "m_paint_warn_yellow"                    # the small yellow warning panel
             if c.win[0] - 0.08 < zc < c.win[1] + 0.25 or (c.era >= 2040 and zc >= c.win[1]):
                 return c.mask                                   # (Avocet: the dark glass runs on up over the cab's dome)
             if c.line_z[0] <= zc < c.line_z[1]:
                 return c.line
             return c.body
-        o.append(E.front_face(fx, fz, j_cant, yf_front, fslot, 1, cols=(1.12, 0.5), rows=(c.win[0] + 0.02, c.win[1] + 0.12, c.win[1] + 0.25, 1.40), dome=5, name="cab_front"))
-        head, tail = ("nosnow_lens_dark", "emit_tail") if rear else ("emit_head", "nosnow_lens_dark")
+        cols_ = (1.12, 0.5) if c.era >= 1970 else (1.12, 0.75, 0.45, 0.35)
+        rows_ = (c.win[0] + 0.02, c.win[1] + 0.12, c.win[1] + 0.25, 1.40) + ((c.win[0] - 0.10,) if c.era < 1970 else ())
+        o.append(E.front_face(fx, fz, j_cant, yf_front, fslot, 1, cols=cols_, rows=rows_, dome=5, name="cab_front"))
+        head, tail = "emit_head", "emit_tail"      # both at every cab end (the engine lights them by direction)
         for sx in (-1, 1):            # lamp clusters in the lower front corners: a head lamp and a tail lamp behind one dark cover
             for (xx, slot_, r) in ((0.86, head, 0.07), (1.06, tail, 0.045)):
                 zz = 1.58
@@ -256,6 +307,12 @@ def car(c, kind, rear=False):
     for k, yd in enumerate(sorted(c.doors)):
         anchors[f"door_l_{k + 1}"] = (-c.x_max, yd, 1.20)
         anchors[f"door_r_{k + 1}"] = (c.x_max, yd, 1.20)
+    mk = getattr(c, "mark", None)
+    if mk:          # the operator's wordmark low on each side between the doors (2d's vale_connect), built for each side
+        job, z0, z1, slot = mk
+        m = LV.mask(job, cols=240)
+        d0 = min(abs(d) for d in c.doors) - c.door_w / 2 - 0.35
+        o += LV.side_decal(m, ["white"], 0.0, -d0, -d0 + 3.0, z0, z1, {"white": slot}, off=0.003, name="mark", part="markings", x_of=lambda y, z: sec.x_of_z(z), align="left")
     pb, pm, pe = [], {}, None
     if not cab:
         hz = c.well[2] + 0.24
@@ -292,7 +349,7 @@ def main():
     only = args.get("only", "").split(",") if args.get("only") else None
     for base, fn in SPECS.items():
         c = fn()
-        for vid in (base + "_cab", base + "_cab_rear", base + "_mid"):
+        for vid in (base + "_cab", base + "_cab_rear") + (() if getattr(c, "diesel", False) else (base + "_mid",)):
             if only and vid not in only and base not in only:
                 continue
             rs.init()
@@ -315,8 +372,12 @@ def main():
             if "noreport" not in args:
                 kit.report(vid, objs, {k: v for k, v in meshes.items() if "panto" not in k}, [e for e in ents if e["kind"] == "bogie"], budget=150000)
             body = rs.finish(objs, vid)
-            extra = {"era": c.era, "years_on_sale": list(c.years), "class_name": c.cls, "traction": "electric", "needs": "electric",
+            extra = {"era": c.era, "years_on_sale": list(c.years), "class_name": c.cls, "traction": "diesel" if getattr(c, "diesel", False) else "electric",
                      "lit_glass": {"glass_saloon": {"how": "raise the Glow of this slot's glass material instance for dusk; its base colour is the light inside", "glow": 2.5}}}
+            if not getattr(c, "diesel", False):
+                extra["needs"] = "electric"
+            else:
+                notes = notes.replace("four-car regional electric unit", "two-car diesel unit").replace(f" + {base}_mid + {base}_mid", "")
             if "local" in args:
                 import eras_local
                 for o_ in meshes.values():

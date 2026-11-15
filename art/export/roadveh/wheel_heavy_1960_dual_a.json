@@ -28,7 +28,7 @@
  "textures": 0,
  "bytes": 187760,
  "problems": [],
- "notes": "wheel of lorry_1972_artic_a_trailer and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
+ "notes": "wheel of lorry_1972_artic_a and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
  "part_kind": "wheel",
  "wmask": {
   "file": "wheel_heavy_1960_dual_a_wmask.png",
@@ -39,7 +39,7 @@
   "coverage": 0.499,
   "area_m2": 4.88,
   "borrowed_faces": 0,
-  "seconds": 5.3,
+  "seconds": 1.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -58,7 +58,7 @@
    0.434
   ]
  },
- "part_of": "lorry_1972_artic_a_trailer",
+ "part_of": "lorry_1972_artic_a",
  "surfaces": {
   "nosnow_black": {
    "texture": "paint_enamel_worn",
@@ -73,5 +73,5 @@
    "uv": "TEXCOORD_0 in metres"
   }
  },
- "age": 0.7
+ "age": 0.6
 }

@@ -7,6 +7,7 @@
 #include "sim_internal.h"
 #include "water_internal.h"
 #include "wb/mapfile.h"
+#include "wb/road.h"
 
 namespace wb {
 
@@ -28,6 +29,7 @@ bool Sim::load_map(std::string_view map_text, std::string* err) {
     world_ = std::move(loaded);
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
     return true;
 }
@@ -37,6 +39,7 @@ bool Sim::load_state(const u8* data, std::size_t size, std::string* err) {
     if (!world_.load_snapshot(data, size, content_, err)) return false;
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
     return true;
 }
@@ -46,6 +49,7 @@ void Sim::new_world(i32 width, i32 height, i32 base_level, u64 seed) {
     world_.init(content_, width, height, base_level, seed);
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
 }
 
@@ -65,14 +69,35 @@ void Sim::submit(const Command& c) {
     inbox_.push_back(c);
 }
 
+// The world plans read: a copy, refreshed only when the world lock is free at the moment (a tick
+// that runs long holds the ghost up no longer), and only when it is out of date. Called with
+// plan_mutex_ held: planners take turns on the copy (a plan reads it through the command code).
+std::shared_ptr<const World> Sim::plan_world() const {
+    constexpr u32 kStaleTicks = 15; // half a second of game time: money and reservations move on
+    std::unique_lock<std::mutex> lock(world_mutex_, std::try_to_lock);
+    if (!lock.owns_lock() && plan_world_ == nullptr) lock.lock(); // the first time: wait once
+    if (lock.owns_lock()) {
+        const World* w = plan_world_.get();
+        const bool stale = w == nullptr || plan_dirty_.exchange(false) || w->track_revision != world_.track_revision || w->land_revision != world_.land_revision ||
+                           w->meta_revision != world_.meta_revision || world_.tick - w->tick >= kStaleTicks || world_.tick < w->tick;
+        if (stale) {
+            auto copy = std::make_shared<World>(world_);
+            copy->log = nullptr;
+            copy->events.clear();
+            plan_world_ = std::move(copy);
+        }
+    }
+    return plan_world_;
+}
+
 CmdResult Sim::validate(const Command& c) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.validate(c);
+    std::lock_guard<std::mutex> turn(plan_mutex_);
+    return plan_world()->validate(c);
 }
 
 Plan Sim::plan(const Command& c) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.plan(c);
+    std::lock_guard<std::mutex> turn(plan_mutex_);
+    return plan_world()->plan(c);
 }
 
 std::shared_ptr<const Snapshot> Sim::snapshot() const {
@@ -178,6 +203,7 @@ void publish_air(const World& w, Snapshot& snap) {
 void Sim::publish() {
     std::lock_guard<std::mutex> lock(world_mutex_);
     flows_tick_ = 0xFFFFFFFFu; // the world was changed directly: gather the demand afresh
+    plan_dirty_ = true;
     publish_locked();
 }
 
@@ -513,8 +539,28 @@ void Sim::publish_locked() {
         v.at_stop = r.at_stop;
         if (const Line* line = world_.lines.get(r.line); line != nullptr && !line->stops.empty() && r.depot_target == kNoId)
             v.next_station = line->stops[(r.at_stop ? r.next_stop + 1u : r.next_stop) % line->stops.size()].station;
-        v.path = r.path;
-        v.head_idx = r.head_idx;
+        // The steps the screen needs: from one behind its tail to some 100 m ahead (not the whole route).
+        {
+            i64 left = r.length_mm - r.head_off;
+            u32 k0 = r.head_idx;
+            while (left > 0 && k0 > 0) left -= r.path[--k0].len;
+            if (k0 > 0) --k0;
+            u32 k1 = r.head_idx + 1;
+            i64 ahead = r.head_idx < r.path.size() ? r.path[r.head_idx].len - r.head_off : 0;
+            while (k1 < r.path.size() && ahead < 100000) ahead += r.path[k1++].len;
+            if (!r.path.empty()) v.path.assign(r.path.begin() + k0, r.path.begin() + min_of<u32>(k1, static_cast<u32>(r.path.size())));
+            v.head_idx = r.head_idx - k0;
+        }
+        if (r.goal_idx != kNoId && r.goal_idx < r.path.size() && road_step_on_piece(r.path[r.goal_idx]) && !r.at_stop) {
+            i64 d = r.goal_off - (r.goal_idx == r.head_idx ? r.head_off : 0);
+            for (u32 k = r.head_idx; k < r.goal_idx && d < 50000; ++k) d += k == r.head_idx ? r.path[k].len - r.head_off : r.path[k].len;
+            if (r.goal_idx >= r.head_idx && d >= 0 && d < 50000) v.kerb_ahead_mm = static_cast<i32>(d);
+        }
+        if (r.at_stop && !r.path.empty() && road_step_on_piece(r.path[r.head_idx])) v.kerb_ahead_mm = 0;
+        if (r.kerb_odo >= 0 && r.odometer_mm - r.kerb_odo < 50000) v.kerb_behind_mm = static_cast<i32>(r.odometer_mm - r.kerb_odo);
+        v.mlane = r.mlane;
+        v.mlane_from = r.mlane_from;
+        v.mlane_t = r.mlane_t;
         v.head_off = r.head_off;
         v.last_move_q = r.last_move_q;
         v.speed_q = r.speed_q;

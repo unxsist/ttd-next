@@ -252,7 +252,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
         if (n1 == 2) return "A building " + num(n2) + " m tall stands here. A guideway passes over houses, terraces and low blocks up to 12 m, never over towers: go round it.";
         return "Something is built here: a house, a farm or a works. Go round it.";
     case Err::TrackInTheWay: return "Track or a building of the railway is already here.";
-    case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it.";
+    case Err::WaterInTheWay: return "This is water. Only a straight bridge can cross it: cross it square, on a straight stretch of track.";
     case Err::StationInTheWay: return "A station or a depot is here. Take it away first, or build round it.";
     case Err::TrainInTheWay: return "A train is on this track or about to use it. Wait until it has passed.";
     case Err::AlreadyBuilt: return "This is already built.";
@@ -266,9 +266,15 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
             return "A pylon beside wired track needs the guideway at least 9.7 m up, so that its bracket clears the overhead wires. Start it higher, or put the pylon elsewhere.";
         if (n2 == 3) // wiring track under a guideway
             return "The overhead wires would not fit under the guideway here: its beam is " + num(n1) + " m above the track, and the wires and their masts need 7.35 m. Raise the guideway, or leave this track unwired.";
+        if (n2 == 6) // a deck over a road (docs/mechanics/19 4.1)
+            return "The road below needs 6 m of headroom; the bridge here gives " + num(max_of<i32>(n1, 0)) + " m. Lead the line higher here, or cross the road square on the level.";
         return n1 > 0 ? "There is only " + num(n1) + " m of room here; a train needs 7 m to pass under a bridge." : std::string("There is not enough room above for a train to pass under.");
     case Err::NoCover:
-        return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here."));
+        if (n2 == 7) // under a road, a building, water or track
+            return "A tunnel under a road, a building, track or water needs 7 m of ground above it" +
+                   (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here.")) + " Lead the line lower, or go round.";
+        return "A tunnel needs at least 3 m of ground above it" + (n1 > 0 ? ", and there is only " + num(n1) + " m here." : std::string(" here.")) +
+               " Lead the line lower, or let it run in a cutting.";
     case Err::NotAligned: return "This must line up with the tiles of the map.";
     case Err::NotStraight: return "This must be built in a straight line.";
     case Err::NotEnoughMoney:
@@ -277,7 +283,7 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::TrainNotReady: return "The train must stand in a depot for that.";
     case Err::TooMany: return "That is too much in one go.";
     case Err::GroundTooLow:
-        return "The ground here is " + num(n1) + " m below the track, and an embankment can be at most 3 m high. A bridge would carry it, or lead the track lower.";
+        return "The ground here is " + num(n1) + " m below the track, and an embankment can be at most 6 m high. A bridge would carry it, or lead the track lower.";
     case Err::GroundTooHigh:
         return "The ground here is " + num(n1) + " m above the track, and a cutting can be at most 6 m deep. A tunnel would take it, or lead the track higher.";
     case Err::GroundUneven: return "Neither an embankment, a cutting, a bridge nor a tunnel fits here.";
@@ -287,7 +293,8 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
                    " m. A station needs the guideway level along the whole platform: build it where the guideway is level, or lay that stretch level first.";
         return "Turnouts, platforms, depots and bridges need level track; this track climbs here.";
     case Err::FormationDiffers:
-        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) + " m. Rails must meet at the same height.";
+        return "The track already here is at " + num(n1) + " m and this would be at " + num(n2) +
+               " m. Rails must meet at the same height: join it where the line can reach its level, or cross it on a bridge or in a tunnel.";
     case Err::BridgeTooHigh: return "A bridge here would stand " + num(n1) + " m tall, and the tallest kind stands " + num(n2) + " m. Lead the track lower.";
     case Err::BridgeNeedsStraight:
         return "Track must run straight on for " + num(n1) + (n1 == 1 ? " tile" : " tiles") + " beyond the end of a bridge, where the bridge rests on the bank.";
@@ -334,6 +341,11 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::AirportsTooClose: return "The airports of an air line must be at least 2 km apart: for a shorter hop a train or a bus does better.";
     case Err::AircraftUsingIt: return "An aircraft is on this airport or on its way to it. Send it elsewhere first.";
     case Err::NotAnAirport: return "That station has no airport.";
+    case Err::ClimbTooSteep:
+        return "The two ends are " + num(n1) + " m apart in height; this route can climb at most " + num(n2) +
+               " m at this gradient. Make the route longer, or start or end it at a level it can reach.";
+    case Err::MotorwayInTheWay: return "A motorway runs here, with its verges and banks: nothing crosses it on the level. Take the road or the railway over it on a bridge, or join the motorway at an interchange.";
+    case Err::MotorwayJunction: return "A motorway has no junctions on the level and no sharp corners: join it at an interchange, and bend it on a wide curve (400 m or more).";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";
@@ -363,6 +375,31 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
 }
 
 std::string why_problem(const PlanProblem& p) { return why_problem(p.code, p.n1, p.n2); }
+
+std::string why_place(const Snapshot& s, i32 x, i32 y) {
+    // The nearest town within 64 tiles of the place (docs/mechanics/19 4.6), by its centre.
+    if (x < 0 || y < 0) return std::string();
+    const TownStatus* best = nullptr;
+    i64 best_d = 0;
+    for (const TownStatus& t : s.towns) {
+        const i64 dx = t.cx - x;
+        const i64 dy = t.cy - y;
+        const i64 d = dx * dx + dy * dy;
+        if (d > 64 * 64 || (best != nullptr && d >= best_d)) continue;
+        best = &t;
+        best_d = d;
+    }
+    if (best == nullptr) return std::string();
+    return (best_d <= 12 * 12 ? "In " : "Near ") + best->name;
+}
+
+std::string why_problem(const Snapshot& s, const PlanProblem& p) {
+    const std::string place = why_place(s, p.x, p.y);
+    std::string text = why_problem(p);
+    if (place.empty() || text.empty()) return text;
+    if (text[0] >= 'A' && text[0] <= 'Z') text[0] = static_cast<char>(text[0] - 'A' + 'a'); // (the sentences begin with a common word)
+    return place + ": " + text;
+}
 
 } // namespace wb
 

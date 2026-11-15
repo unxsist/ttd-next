@@ -20,6 +20,10 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "HAL/PlatformTime.h"
+#include "Tasks/Task.h"
+
+#include <atomic>
 
 #include <algorithm>
 
@@ -32,6 +36,27 @@
 #include "wb/track.h"
 #include "wb/track_curve.h"
 
+// build-lead (quality pass): what the track tool asks the core for: the drag and the player's choices. Planned on a
+// worker (AWbBuild::FAsyncPlan), so the game thread never waits for a long drag (docs/ui/building.md 6).
+struct FWbTrackAsk
+{
+	FIntPoint From = FIntPoint(0, 0), To = FIntPoint(0, 0);   // nodes, half tiles
+	bool bBendLate = false;
+	EWbHeightMode Mode = EWbHeightMode::Follow;
+	int32 Grade = 1;
+	int32 EndLevel = -1;          // metres; -1 the tool's choice
+	bool bGuideway = false;
+	bool bFindWay = false;        // route_track: round what is in the way
+	bool bBuy = false;            // buy and clear the town's houses on the line
+	uint64 Hash(uint32 Revision) const
+	{
+		uint64 H = uint64(uint32(From.X)) * 0x9E3779B97F4A7C15ull ^ uint64(uint32(From.Y)) * 0xC2B2AE3D27D4EB4Full;
+		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
+		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
+		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
+	}
+};
+
 // The command and the plan in hand, in the core's own types.
 struct AWbBuild::FPlanData
 {
@@ -40,6 +65,33 @@ struct AWbBuild::FPlanData
 	std::shared_ptr<const wb::Snapshot> Snapshot;   // the map the plan was made on
 	bool bRemove = false;
 	FIntRect Area = FIntRect(0, 0, -1, -1);   // Engine A: what a removal without items takes away (an airport's footprint), tiles
+	// build-lead: a linear plan's line, worked out with the plan (on the worker): its route node by node, its parts and
+	// side profile, and when it is refused the fixes that build.
+	FWbTrackAsk Ask;
+	wb::tool::Node Reached;
+	bool bLine = false;
+	bool bRoadLine = false;       // a road drag's line: parts and profile for the strip, contours along it (its ghost is the road's own)
+	TArray<FVector> RouteNodes;   // map metres at the rail base, one per node in route order
+	TArray<FIntPoint> RouteHalf;  // the same nodes in half tiles
+	TArray<float> RouteGround;    // the land at each node (the mean of the edge's two corners), metres
+	TArray<int32> RouteItems;     // the plan item of each step (RouteNodes[k] to RouteNodes[k + 1])
+	int32 LineItems = 0;          // the line's own items; after them the company's track relaid for the ramps (build-core 25.3)
+	TArray<FWbBuildPart> Parts;
+	TArray<FWbProfilePoint> Profile;
+	double LengthM = 0.0, StartM = 0.0, EndM = 0.0, RiseM = 0.0, FallM = 0.0;
+	int32 SteepestOneIn = 0;
+	TArray<FWbBuildFix> Fixes;
+	TArray<FWbTrackAsk> FixAsks;
+	double Ms = 0.0;              // how long the worker took (drag, plan, line, fixes)
+};
+
+// build-lead: the worker's plan of the newest drag (one at a time; the game thread looks at it each frame).
+struct AWbBuild::FAsyncPlan
+{
+	std::atomic<bool> bDone{ false };
+	uint64 Key = 0;
+	TSharedPtr<AWbBuild::FPlanData> Result;
+	UE::Tasks::FTask Task;
 };
 
 namespace
@@ -67,6 +119,18 @@ namespace
 	const FLinearColor ColHead(1.0f, 0.72f, 0.32f, 0.95f);
 	const FLinearColor ColSnap(1.0f, 0.86f, 0.42f, 0.95f);
 	const FLinearColor ColRibbon(0.45f, 1.0f, 0.62f, 0.62f);
+	// build-lead (quality pass): the line's structures, each its own colour (the material brightens them 1.6 times, so they
+	// are given darker than seen): a bank amber, a cutting rust, a bridge steel blue, a tunnel violet; the land's contours
+	// a cool grey (docs/ui/building.md 3.2, 3.4). The interface's chips use the same colours as seen.
+	// The interface's part colours (embankment #C8964A, cutting #9C7653, bridge #7FA7CF, tunnel #9B87D6), in linear light
+	// and divided by the material's 1.6.
+	// (Brighter than the chips: thin lines over sunlit fields need it. Linear values of #C8964A and kin read as mud.)
+	const FLinearColor ColBankLine(0.66f, 0.46f, 0.16f, 0.95f);
+	const FLinearColor ColCutLine(0.58f, 0.34f, 0.20f, 0.95f);
+	const FLinearColor ColBridgeLine(0.34f, 0.52f, 0.76f, 0.95f);
+	const FLinearColor ColTunnelLine(0.50f, 0.38f, 0.80f, 0.95f);
+	const FLinearColor ColContour(0.09f, 0.075f, 0.06f, 0.40f);   // dark, like a map's contours (white ones read as stray wires)
+	const FLinearColor ColBedBand(0.03f, 0.03f, 0.035f, 0.30f);  // the track bed under the ghost's rails: a band, not four hairlines
 
 	FLinearColor Faded(const FLinearColor& C, float Alpha) { return FLinearColor(C.R, C.G, C.B, Alpha); }
 
@@ -128,6 +192,35 @@ namespace
 				const double D = FVector2D::Distance(Pointer, FVector2D(T.X * 8.0 + 4.0, T.Y * 8.0 + 4.0));
 				if (D < Best) { Best = D; Out = T; bOutSnapped = true; }
 			}
+		}
+		return Out;
+	}
+
+	/**
+	 * build-lead: the road drag's node (an edge's middle) drawn to the roads that are there within Radius metres, the ends
+	 * of a road first, as the track tool's: a road continues, branches or joins where the pointer shows it will.
+	 */
+	wb::tool::Node SnapToRoadNode(const wb::Map& Map, const FVector2D& Pointer, const wb::tool::Node& Raw, double Radius, bool& bOutSnapped)
+	{
+		bOutSnapped = false;
+		TMap<FIntPoint, int32> Degree;
+		const int32 TX0 = FMath::FloorToInt32((Pointer.X - Radius) / 8.0) - 1, TX1 = FMath::FloorToInt32((Pointer.X + Radius) / 8.0) + 1;
+		const int32 TY0 = FMath::FloorToInt32((Pointer.Y - Radius) / 8.0) - 1, TY1 = FMath::FloorToInt32((Pointer.Y + Radius) / 8.0) + 1;
+		for (int32 TY = TY0; TY <= TY1; ++TY)
+		{
+			for (int32 TX = TX0; TX <= TX1; ++TX)
+			{
+				if (!HasRoad(Map, TX, TY)) { continue; }
+				const uint8 Arms = wb::road_edges(Map.tile(TX, TY).road);
+				for (int32 E = 0; E < 4; ++E) { if (Arms & (1 << E)) { ++Degree.FindOrAdd(FIntPoint(2 * TX + wb::kEdgeHx[E], 2 * TY + wb::kEdgeHy[E])); } }
+			}
+		}
+		double Best = Radius;
+		wb::tool::Node Out = Raw;
+		for (const TPair<FIntPoint, int32>& N : Degree)
+		{
+			const double D = FVector2D::Distance(Pointer, NodeXY(N.Key.X, N.Key.Y)) * (N.Value == 1 ? 0.55 : 1.0);
+			if (D < Best) { Best = D; Out.hx = N.Key.X; Out.hy = N.Key.Y; bOutSnapped = true; }
 		}
 		return Out;
 	}
@@ -245,6 +338,510 @@ namespace
 		}
 		return Text;
 	}
+
+	// ---- build-lead (quality pass): the line of a track plan, and the worker that plans it ----------------------------
+
+	/** The land at a node (the middle of a tile edge): the mean of that edge's two corners, as the core measures it. */
+	double NodeGround(const wb::Map& Map, int32 Hx, int32 Hy)
+	{
+		int32 AX, AY, BX, BY;
+		if ((Hx & 1) == 0) { AX = BX = Hx / 2; AY = (Hy - 1) / 2; BY = (Hy + 1) / 2; }
+		else { AY = BY = Hy / 2; AX = (Hx - 1) / 2; BX = (Hx + 1) / 2; }
+		const auto C = [&Map](int32 X, int32 Y) { return double(Map.corner(FMath::Clamp(X, 0, Map.width()), FMath::Clamp(Y, 0, Map.height()))); };
+		return 0.5 * (C(AX, AY) + C(BX, BY));
+	}
+
+	FString Metres(double M) { return FString::Printf(TEXT("%d m"), FMath::Max(0, FMath::RoundToInt32(M))); }
+
+	/**
+	 * The plan's track items walked from the drag's start, node by node: the route, its parts (on the land, bank,
+	 * cutting, bridge, tunnel, level crossing) and its side profile (docs/ui/building.md 3.2). The core's own parts
+	 * (spec 19, Plan::parts) replace the grouping here once they are on main; the walk stays for the ghost.
+	 */
+	void ComputeLine(AWbBuild::FPlanData& D, const wb::Content& Content)
+	{
+		const wb::Plan& P = D.Plan;
+		const wb::Map& Map = D.Snapshot->map->map;
+		FIntPoint Cur = D.Ask.From;
+		struct FStep { int32 Item; EWbPartKind Kind; double Len; double Fill; double Cut; };
+		TArray<FStep> Steps;
+		D.LineItems = D.Command.type == wb::CmdType::LayTrack && D.Command.a[3] > 0 ? FMath::Min(int32(D.Command.a[3]), int32(P.items.size())) : int32(P.items.size());
+		for (int32 i = 0; i < D.LineItems; ++i)
+		{
+			const wb::PlanItem& It = P.items[size_t(i)];
+			if (It.what != wb::PlanWhat::Track || It.piece >= wb::kPieceCount || It.action == wb::PlanAction::Remove) { continue; }
+			const wb::Edge EA = wb::kPieceEndA[It.piece], EB = wb::kPieceEndB[It.piece];
+			const FIntPoint NA(2 * It.x + wb::kEdgeHx[EA], 2 * It.y + wb::kEdgeHy[EA]), NB(2 * It.x + wb::kEdgeHx[EB], 2 * It.y + wb::kEdgeHy[EB]);
+			bool bA = NA == Cur;
+			if (!bA && NB != Cur) { bA = (NA - Cur).SizeSquared() <= (NB - Cur).SizeSquared(); }
+			const FIntPoint In = bA ? NA : NB, Out = bA ? NB : NA;
+			const wb::Edge EIn = bA ? EA : EB, EOut = bA ? EB : EA;
+			const double ZIn = It.layer == wb::kLayerSurface ? wb::formation_edge_mm(It.formation, It.level, EIn) / 1000.0 : double(It.level);
+			const double ZOut = It.layer == wb::kLayerSurface ? wb::formation_edge_mm(It.formation, It.level, EOut) / 1000.0 : double(It.level);
+			if (D.RouteHalf.Num() == 0 || D.RouteHalf.Last() != In)
+			{
+				if (D.RouteHalf.Num() > 0) { D.RouteItems.Add(INDEX_NONE); Steps.Add({ INDEX_NONE, EWbPartKind::Ground, 0.0, 0.0, 0.0 }); }   // a gap (not in a drag)
+				D.RouteHalf.Add(In);
+				D.RouteNodes.Add(FVector(In.X * 4.0, In.Y * 4.0, ZIn));
+			}
+			D.RouteHalf.Add(Out);
+			D.RouteNodes.Add(FVector(Out.X * 4.0, Out.Y * 4.0, ZOut));
+			D.RouteItems.Add(i);
+			EWbPartKind Kind = EWbPartKind::Ground;
+			double Fill = 0.0, Cut = 0.0;
+			if (It.layer == wb::kLayerBridge) { Kind = EWbPartKind::Bridge; }
+			else if (It.layer == wb::kLayerTunnel) { Kind = EWbPartKind::Tunnel; }
+			else if (It.layer == wb::kLayerSurface)
+			{
+				for (int32 c = 0; c < 4; ++c) { Fill = FMath::Max(Fill, double(It.d[c])); Cut = FMath::Max(Cut, -double(It.d[c])); }
+				Kind = HasRoad(Map, It.x, It.y) ? EWbPartKind::Crossing : Cut > 1.0 ? EWbPartKind::Cutting : Fill > 1.0 ? EWbPartKind::Embankment : EWbPartKind::Ground;
+			}
+			Steps.Add({ i, Kind, wb::piece_is_straight(wb::Piece(It.piece)) ? 8.0 : 5.657, Fill, Cut });
+			Cur = Out;
+		}
+		const int32 N = D.RouteNodes.Num();
+		if (N < 2) { return; }
+		D.bLine = true;
+		for (int32 k = 0; k < N; ++k) { D.RouteGround.Add(float(NodeGround(Map, D.RouteHalf[k].X, D.RouteHalf[k].Y))); }
+		// The profile, and the line's figures.
+		TArray<double> Dist;
+		Dist.Add(0.0);
+		for (const FStep& St : Steps) { Dist.Add(Dist.Last() + St.Len); }
+		D.LengthM = Dist.Last();
+		D.StartM = D.RouteNodes[0].Z;
+		D.EndM = D.RouteNodes.Last().Z;
+		double Steepest = 0.0;
+		for (int32 k = 0; k < N; ++k)
+		{
+			const int32 S = FMath::Max(k - 1, 0);   // the step leading here (the first node: the first step)
+			const wb::PlanItem* It = Steps[S].Item >= 0 ? &P.items[size_t(Steps[S].Item)] : nullptr;
+			FWbProfilePoint Pt;
+			Pt.DistM = float(Dist[k]);
+			Pt.GroundM = D.RouteGround[k];
+			Pt.TrackM = float(D.RouteNodes[k].Z);
+			Pt.Layer = It ? uint8(FMath::Min<int32>(It->layer, 2)) : 0;
+			Pt.bBad = It && It->bad;
+			if (It && Map.has_tile(It->x, It->y) && Map.tile(It->x, It->y).water_level != wb::kNoWater) { Pt.WaterM = float(Map.tile(It->x, It->y).water_level); }
+			D.Profile.Add(Pt);
+			if (k > 0)
+			{
+				const double Dz = D.RouteNodes[k].Z - D.RouteNodes[k - 1].Z;
+				(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+				if (FMath::Abs(Dz) > 0.01 && Steps[k - 1].Len > 0.0) { Steepest = FMath::Max(Steepest, FMath::Abs(Dz) / Steps[k - 1].Len); }
+			}
+		}
+		D.SteepestOneIn = Steepest > 0.0 ? FMath::RoundToInt32(1.0 / Steepest) : 0;
+		// The parts: runs of one kind; a run on the land of a tile between two of the same kind belongs to them.
+		struct FRun { EWbPartKind Kind; int32 First, Last; };
+		TArray<FRun> Runs;
+		for (int32 k = 0; k < Steps.Num(); ++k)
+		{
+			if (Runs.Num() > 0 && Runs.Last().Kind == Steps[k].Kind) { Runs.Last().Last = k; }
+			else { Runs.Add({ Steps[k].Kind, k, k }); }
+		}
+		for (int32 r = 1; r + 1 < Runs.Num(); )
+		{
+			if (Runs[r].Kind == EWbPartKind::Ground && Runs[r].Last - Runs[r].First < 1 && Runs[r - 1].Kind == Runs[r + 1].Kind
+				&& (Runs[r - 1].Kind == EWbPartKind::Embankment || Runs[r - 1].Kind == EWbPartKind::Cutting))
+			{
+				Runs[r - 1].Last = Runs[r + 1].Last;
+				Runs.RemoveAt(r, 2);
+			}
+			else { ++r; }
+		}
+		// A part's tag: what, how big, and for a structure why the tool chose it (the core's reason, PlanPart::why).
+		const auto Describe = [&D](FWbBuildPart& Part, int32 First, int32 Last, wb::Err Why)
+		{
+			// Its place: the part's middle, on top of what will stand there (over a tunnel: on the land above it).
+			const int32 Mid = (First + Last + 1) / 2;
+			const FVector M = D.RouteNodes[Mid];
+			Part.MapPos = FVector(M.X, M.Y, FMath::Max(M.Z, double(D.RouteGround[Mid])) + (Part.Kind == EWbPartKind::Bridge ? 2.0 : 1.5));
+			const FString Len = Metres(Part.LengthM), Ext = Metres(Part.ExtentM);
+			const bool bOver = Part.Kind == EWbPartKind::Bridge;
+			switch (Part.Kind)
+			{
+			case EWbPartKind::Ground: Part.Label = FString::Printf(TEXT("On the land · %s"), *Len); break;
+			case EWbPartKind::Embankment: Part.Label = FString::Printf(TEXT("Embankment · %s · up to %s high"), *Len, *Ext); break;
+			case EWbPartKind::Cutting: Part.Label = FString::Printf(TEXT("Cutting · %s · %s deep"), *Len, *Ext); break;
+			case EWbPartKind::Crossing: Part.Label = TEXT("Level crossing"); break;
+			case EWbPartKind::Site: Part.Label = FString::Printf(TEXT("Levelled site · %s"), *Len); break;
+			case EWbPartKind::Bridge:
+				Part.Label = FString::Printf(TEXT("%s · %s · %s tall"), Part.Label.IsEmpty() ? TEXT("Bridge") : *Part.Label, *Len, *Ext);
+				if (Part.TopSpeedKmh > 0) { Part.Label += FString::Printf(TEXT(" · %d km/h"), Part.TopSpeedKmh); }
+				break;
+			case EWbPartKind::Tunnel: Part.Label = FString::Printf(TEXT("Tunnel · %s · %s under"), *Len, *Ext); break;
+			default: break;
+			}
+			if (Part.Kind == EWbPartKind::Bridge || Part.Kind == EWbPartKind::Tunnel)
+			{
+				switch (Why)
+				{
+				case wb::Err::WaterInTheWay: Part.Why = bOver ? TEXT("over the water") : TEXT("under the water"); break;
+				case wb::Err::TrackInTheWay: Part.Why = bOver ? TEXT("over the line") : TEXT("under the line"); break;
+				case wb::Err::RoadInTheWay: Part.Why = bOver ? TEXT("over the road") : TEXT("under the road"); break;
+				case wb::Err::ObjectInTheWay: Part.Why = TEXT("under the buildings"); break;
+				case wb::Err::GroundTooLow: Part.Why = TEXT("the land is too far below for a bank (6 m at most)"); break;
+				case wb::Err::GroundTooHigh: Part.Why = TEXT("the land is too high for a cutting (6 m at most)"); break;
+				default: break;
+				}
+			}
+			// Tags only for the big things (the plan: too many small tags at once); the rest is in the strip.
+			Part.bTag = ((Part.Kind == EWbPartKind::Bridge || Part.Kind == EWbPartKind::Tunnel) && Part.LengthM >= 16.0)
+				|| ((Part.Kind == EWbPartKind::Embankment || Part.Kind == EWbPartKind::Cutting) && Part.ExtentM >= 6.0 && Part.LengthM >= 80.0);
+		};
+		for (const FRun& R : Runs)
+		{
+			FWbBuildPart Part;
+			Part.Kind = R.Kind;
+			Part.FromM = Dist[R.First];
+			Part.ToM = Dist[R.Last + 1];
+			Part.LengthM = Part.ToM - Part.FromM;
+			bool bWater = false, bRoadUnder = false, bTrackUnder = false;
+			for (int32 k = R.First; k <= R.Last; ++k)
+			{
+				const FStep& St = Steps[k];
+				if (St.Item < 0) { continue; }
+				const wb::PlanItem& It = P.items[size_t(St.Item)];
+				++Part.Tiles;
+				Part.Cost += It.cost;
+				Part.bBad |= It.bad;
+				const double Z0 = D.RouteNodes[k].Z, Z1 = D.RouteNodes[k + 1].Z;
+				const double G0 = D.RouteGround[k], G1 = D.RouteGround[k + 1];
+				switch (R.Kind)
+				{
+				case EWbPartKind::Embankment: Part.ExtentM = FMath::Max(Part.ExtentM, St.Fill); break;
+				case EWbPartKind::Cutting: Part.ExtentM = FMath::Max(Part.ExtentM, St.Cut); break;
+				case EWbPartKind::Bridge:
+				{
+					double Foot = FMath::Min(G0, G1);
+					if (Map.has_tile(It.x, It.y))
+					{
+						const wb::Tile& T = Map.tile(It.x, It.y);
+						if (T.water_level != wb::kNoWater) { bWater = true; Foot = FMath::Max(Foot, double(T.water_level)); }
+						bRoadUnder |= HasRoad(Map, It.x, It.y);
+						bTrackUnder |= T.track != 0;
+					}
+					Part.ExtentM = FMath::Max(Part.ExtentM, FMath::Max(Z0, Z1) - Foot);
+					if (It.bridge_kind >= 0 && It.bridge_kind < int32(Content.bridges.size()) && Part.Label.IsEmpty())
+					{
+						const wb::BridgeKind& B = Content.bridges[size_t(It.bridge_kind)];
+						Part.Label = UTF8_TO_TCHAR(B.name.c_str());
+						Part.TopSpeedKmh = B.top_speed_mm_s > 0 ? FMath::RoundToInt32(B.top_speed_mm_s * 0.0036) : 0;
+					}
+					break;
+				}
+				case EWbPartKind::Tunnel:
+					Part.ExtentM = FMath::Max(Part.ExtentM, FMath::Max(G0 - Z0, G1 - Z1));
+					if (Map.has_tile(It.x, It.y)) { bRoadUnder |= HasRoad(Map, It.x, It.y); bTrackUnder |= Map.tile(It.x, It.y).track != 0; bWater |= Map.tile(It.x, It.y).water_level != wb::kNoWater; }
+					break;
+				default: break;
+				}
+			}
+			Describe(Part, R.First, R.Last, bWater ? wb::Err::WaterInTheWay : bTrackUnder ? wb::Err::TrackInTheWay : bRoadUnder ? wb::Err::RoadInTheWay
+				: R.Kind == EWbPartKind::Bridge ? wb::Err::GroundTooLow : R.Kind == EWbPartKind::Tunnel ? wb::Err::GroundTooHigh : wb::Err::Ok);
+			D.Parts.Add(MoveTemp(Part));
+		}
+		// The core's own parts (spec 19, 4.3), when it gives them: its grouping, extents, prices and reasons win.
+		if (!P.parts.empty())
+		{
+			TArray<FWbBuildPart> Core;
+			for (const wb::PlanPart& CP : P.parts)
+			{
+				const int32 S0 = D.RouteItems.Find(CP.first_item), S1 = D.RouteItems.Find(CP.last_item);
+				if (S0 == INDEX_NONE || S1 == INDEX_NONE || S1 < S0) { continue; }
+				FWbBuildPart Part;
+				Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Cleared)));
+				if (Part.Kind == EWbPartKind::Cleared)
+				{
+					Part.Tiles = CP.tiles;
+					Part.Cost = CP.cost;
+					Part.Label = FString::Printf(TEXT("%d building%s bought and cleared"), CP.tiles, CP.tiles == 1 ? TEXT("") : TEXT("s"));
+					if (P.items.size() > size_t(CP.first_item)) { const wb::PlanItem& It = P.items[size_t(CP.first_item)]; Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, It.level + 6.0); }
+					Part.bTag = true;
+					Core.Add(MoveTemp(Part));
+					continue;
+				}
+				if (Part.Kind == EWbPartKind::Relaid)
+				{
+					// The ramps: the company's own track relaid at new levels, after the line's items (not on its route).
+					Part.Tiles = CP.tiles;
+					Part.LengthM = CP.length_m;
+					Part.Cost = CP.cost;
+					Part.bBad = CP.bad;
+					Part.Label = FString::Printf(TEXT("Line relaid to meet it · %s"), *Metres(Part.LengthM));
+					if (P.items.size() > size_t(CP.first_item)) { const wb::PlanItem& It = P.items[size_t(CP.first_item)]; Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, It.level + 2.0); }
+					Part.bTag = true;
+					Core.Add(MoveTemp(Part));
+					continue;
+				}
+				Part.Tiles = CP.tiles;
+				Part.LengthM = CP.length_m;
+				Part.ExtentM = CP.extent_m;
+				Part.Cost = CP.cost;
+				Part.bBad = CP.bad;
+				Part.FromM = Dist[S0];
+				Part.ToM = Dist[S1 + 1];
+				if (Part.Kind == EWbPartKind::Bridge && CP.bridge_kind < Content.bridges.size())
+				{
+					const wb::BridgeKind& B = Content.bridges[CP.bridge_kind];
+					Part.Label = UTF8_TO_TCHAR(B.name.c_str());
+					Part.TopSpeedKmh = B.top_speed_mm_s > 0 ? FMath::RoundToInt32(B.top_speed_mm_s * 0.0036) : 0;
+				}
+				Describe(Part, S0, S1, CP.why);
+				Core.Add(MoveTemp(Part));
+			}
+			if (Core.Num() > 0) { D.Parts = MoveTemp(Core); }
+		}
+		if (int32(P.profile.size()) == N)
+		{
+			for (int32 k = 0; k < N; ++k)
+			{
+				const wb::ProfilePoint& Q = P.profile[size_t(k)];
+				FWbProfilePoint& Pt = D.Profile[k];
+				Pt.DistM = Q.dist_mm / 1000.0f;
+				Pt.GroundM = Q.ground_mm / 1000.0f;
+				Pt.WaterM = Q.water_mm == wb::kNoWaterMm ? -1.0e9f : Q.water_mm / 1000.0f;
+				Pt.TrackM = Q.track_mm / 1000.0f;
+				Pt.Layer = FMath::Min<uint8>(Q.layer, 2);
+				Pt.bBad = Q.bad;
+			}
+		}
+	}
+
+	/**
+	 * A road drag's line (docs/ui/building.md 4): tile by tile along its route, on the land, over a bridge or across a
+	 * line, with its side profile, so the strip says the same of a road as of track. Until roads-core's plan parts.
+	 */
+	void ComputeRoadLine(AWbBuild::FPlanData& D)
+	{
+		const wb::Plan& P = D.Plan;
+		const wb::Map& Map = D.Snapshot->map->map;
+		TArray<EWbPartKind> Kinds;
+		TArray<int32> Items;
+		for (int32 i = 0; i < int32(P.items.size()); ++i)
+		{
+			const wb::PlanItem& It = P.items[size_t(i)];
+			if (It.what != wb::PlanWhat::Road || It.action == wb::PlanAction::Remove || !Map.has_tile(It.x, It.y)) { continue; }
+			const double G = 0.25 * (Map.corner(It.x, It.y) + Map.corner(It.x + 1, It.y) + Map.corner(It.x + 1, It.y + 1) + Map.corner(It.x, It.y + 1));
+			const bool bDeck = It.layer == wb::kLayerBridge;
+			D.RouteNodes.Add(FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, bDeck ? double(It.level) : G));
+			D.RouteGround.Add(float(G));
+			D.RouteHalf.Add(FIntPoint(It.x * 2 + 1, It.y * 2 + 1));
+			D.RouteItems.Add(i);
+			Kinds.Add(bDeck ? EWbPartKind::Bridge : Map.tile(It.x, It.y).track != 0 ? EWbPartKind::Crossing : EWbPartKind::Road);
+			Items.Add(i);
+		}
+		const int32 N = D.RouteNodes.Num();
+		if (N < 2) { return; }
+		D.bRoadLine = true;
+		TArray<double> Dist;
+		Dist.Add(0.0);
+		double Steepest = 0.0;
+		for (int32 k = 1; k < N; ++k)
+		{
+			const double Len = FVector::Dist2D(D.RouteNodes[k], D.RouteNodes[k - 1]);
+			Dist.Add(Dist.Last() + Len);
+			const double Dz = D.RouteNodes[k].Z - D.RouteNodes[k - 1].Z;
+			(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+			if (Len > 0.1 && FMath::Abs(Dz) > 0.01) { Steepest = FMath::Max(Steepest, FMath::Abs(Dz) / Len); }
+		}
+		D.LengthM = Dist.Last();
+		D.StartM = D.RouteNodes[0].Z;
+		D.EndM = D.RouteNodes.Last().Z;
+		D.SteepestOneIn = Steepest > 0.0 ? FMath::RoundToInt32(1.0 / Steepest) : 0;
+		for (int32 k = 0; k < N; ++k)
+		{
+			const wb::PlanItem& It = P.items[size_t(Items[k])];
+			FWbProfilePoint Pt;
+			Pt.DistM = float(Dist[k]);
+			Pt.GroundM = D.RouteGround[k];
+			Pt.TrackM = float(D.RouteNodes[k].Z);
+			Pt.Layer = Kinds[k] == EWbPartKind::Bridge ? 1 : 0;
+			Pt.bBad = It.bad;
+			if (Map.tile(It.x, It.y).water_level != wb::kNoWater) { Pt.WaterM = float(Map.tile(It.x, It.y).water_level); }
+			D.Profile.Add(Pt);
+		}
+		for (int32 k = 0; k < N; )
+		{
+			int32 e = k;
+			while (e + 1 < N && Kinds[e + 1] == Kinds[k]) { ++e; }
+			FWbBuildPart Part;
+			Part.Kind = Kinds[k];
+			Part.FromM = Dist[k];
+			Part.ToM = Dist[e];
+			Part.LengthM = FMath::Max(8.0, Part.ToM - Part.FromM + 8.0);
+			Part.Tiles = e - k + 1;
+			for (int32 j = k; j <= e; ++j)
+			{
+				const wb::PlanItem& It = P.items[size_t(Items[j])];
+				Part.Cost += It.cost;
+				Part.bBad |= It.bad;
+				if (Part.Kind == EWbPartKind::Bridge) { Part.ExtentM = FMath::Max(Part.ExtentM, D.RouteNodes[j].Z - D.RouteGround[j]); }
+			}
+			const FVector M = D.RouteNodes[(k + e) / 2];
+			Part.MapPos = FVector(M.X, M.Y, M.Z + 2.0);
+			Part.Label = Part.Kind == EWbPartKind::Bridge ? FString::Printf(TEXT("Road bridge · %s · %s tall"), *Metres(Part.LengthM), *Metres(Part.ExtentM))
+				: Part.Kind == EWbPartKind::Crossing ? FString(TEXT("Level crossing")) : FString::Printf(TEXT("Road · %s"), *Metres(Part.LengthM));
+			Part.bTag = Part.Kind == EWbPartKind::Bridge;
+			D.Parts.Add(MoveTemp(Part));
+			k = e + 1;
+		}
+		// roads-core's own parts and profile (docs/core/api.md 24, on main since 234ebe64) win where it gives them.
+		if (!P.parts.empty())
+		{
+			TArray<FWbBuildPart> Core;
+			double At = 0.0;
+			for (const wb::PlanPart& CP : P.parts)
+			{
+				FWbBuildPart Part;
+				Part.Kind = CP.kind == wb::PartKind::Bridge ? EWbPartKind::Bridge : CP.kind == wb::PartKind::Crossing ? EWbPartKind::Crossing : EWbPartKind::Road;
+				Part.Tiles = CP.tiles;
+				Part.LengthM = CP.length_m;
+				Part.ExtentM = CP.extent_m;
+				Part.Cost = CP.cost;
+				Part.bBad = CP.bad;
+				Part.FromM = At;
+				Part.ToM = At + CP.length_m;
+				At = Part.ToM;
+				const int32 S0 = Items.Find(CP.first_item), S1 = Items.Find(CP.last_item);
+				const FVector M = S0 != INDEX_NONE && S1 != INDEX_NONE ? D.RouteNodes[(S0 + S1) / 2] : D.RouteNodes[0];
+				Part.MapPos = FVector(M.X, M.Y, M.Z + 2.0);
+				const FString Len = Metres(Part.LengthM), Ext = Metres(Part.ExtentM);
+				Part.Label = Part.Kind == EWbPartKind::Bridge ? FString::Printf(TEXT("Road bridge · %s · %s tall"), *Len, *Ext)
+					: Part.Kind == EWbPartKind::Crossing ? FString(TEXT("Level crossing")) : FString::Printf(TEXT("Road · %s"), *Len);
+				Part.Why = CP.why == wb::Err::WaterInTheWay ? TEXT("over the water") : CP.why == wb::Err::TrackInTheWay ? TEXT("over the line") : CP.why == wb::Err::RoadInTheWay ? TEXT("over the road") : TEXT("");
+				Part.bTag = Part.Kind == EWbPartKind::Bridge;
+				Core.Add(MoveTemp(Part));
+			}
+			D.Parts = MoveTemp(Core);
+		}
+		if (P.profile.size() >= 2)
+		{
+			D.Profile.Reset();
+			double CoreSteepest = 0.0;
+			D.RiseM = D.FallM = 0.0;
+			for (size_t k = 0; k < P.profile.size(); ++k)
+			{
+				const wb::ProfilePoint& Q = P.profile[k];
+				FWbProfilePoint Pt;
+				Pt.DistM = Q.dist_mm / 1000.0f;
+				Pt.GroundM = Q.ground_mm / 1000.0f;
+				Pt.WaterM = Q.water_mm == wb::kNoWaterMm ? -1.0e9f : Q.water_mm / 1000.0f;
+				Pt.TrackM = Q.track_mm / 1000.0f;
+				Pt.Layer = Q.layer == wb::kLayerBridge ? 1 : 0;
+				Pt.bBad = Q.bad;
+				if (k > 0)
+				{
+					const double Dz = (Q.track_mm - P.profile[k - 1].track_mm) / 1000.0, Dd = (Q.dist_mm - P.profile[k - 1].dist_mm) / 1000.0;
+					(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
+					if (Dd > 0.1 && FMath::Abs(Dz) > 0.01) { CoreSteepest = FMath::Max(CoreSteepest, FMath::Abs(Dz) / Dd); }
+				}
+				D.Profile.Add(Pt);
+			}
+			D.LengthM = D.Profile.Last().DistM;
+			D.StartM = D.Profile[0].TrackM;
+			D.EndM = D.Profile.Last().TrackM;
+			D.SteepestOneIn = CoreSteepest > 0.0 ? FMath::RoundToInt32(1.0 / CoreSteepest) : 0;
+		}
+	}
+
+	wb::tool::DragOptions TrackOptions(const FWbTrackAsk& Ask)
+	{
+		wb::tool::DragOptions O;
+		O.bend_late = Ask.bBendLate;
+		O.profile = Ask.Mode == EWbHeightMode::Level ? wb::tool::Profile::StayLevel : wb::tool::Profile::FollowGround;
+		O.rail = Ask.bGuideway ? wb::kRailMaglev : wb::kRailPlain;   // rail (the decades)
+		O.elevated = Ask.bGuideway;   // the guideway on pylons, about 9 m up (docs/core/api.md 17.8)
+		// rail (the decades): the widest big curve that fits at each bend (docs/core/api.md 8.1): a bend with no room for one
+		// (100 m on track) keeps its 45 degree kinks.
+		O.curve_radius_m = 0;
+		O.end_level = Ask.EndLevel;
+		O.buy_buildings = Ask.bBuy;
+		O.grade_tiles = FMath::Clamp(Ask.Grade, 1, 8);   // build-core's spec 19 (docs/core/api.md 25)
+		if (Ask.Mode == EWbHeightMode::NoStructures)
+		{
+			wb::tool::ForceStretch All;   // the whole route on the land: banks and cuttings only
+			All.x0 = 0; All.y0 = 0; All.x1 = 1 << 20; All.y1 = 1 << 20;
+			All.kind = wb::tool::Force::Ground;
+			O.force.push_back(All);
+		}
+		return O;
+	}
+
+	/** One plan of a track drag, with its line; when refused and asked, the fixes that build (docs/ui/building.md 3.5). Any thread. */
+	TSharedPtr<AWbBuild::FPlanData> PlanTrack(const FWbRailSim& Sim, const std::shared_ptr<const wb::Snapshot>& Snap, const FWbTrackAsk& Ask, bool bFixes)
+	{
+		const double T0 = FPlatformTime::Seconds();
+		TSharedPtr<AWbBuild::FPlanData> D = MakeShared<AWbBuild::FPlanData>();
+		D->Snapshot = Snap;
+		D->Ask = Ask;
+		const wb::Map& Map = Snap->map->map;
+		wb::tool::Node From, To;
+		From.hx = Ask.From.X; From.hy = Ask.From.Y;
+		To.hx = Ask.To.X; To.hy = Ask.To.Y;
+		const wb::tool::DragOptions O = TrackOptions(Ask);
+		D->Reached = To;
+		D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
+		D->Plan = Sim.Plan(D->Command);
+		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
+		// drag that builds without curves still builds. The guideway turns only on curves.
+		if (!Ask.bGuideway && !Ask.bFindWay && !D->Plan.ok())
+		{
+			wb::tool::DragOptions Kinks = O;
+			Kinks.curve_radius_m = -1;
+			wb::tool::Node KinkReached = To;
+			wb::Command KinkCommand = Sim.DragTrack(Map, From, To, Kinks, &KinkReached);
+			wb::Plan KinkPlan = Sim.Plan(KinkCommand);
+			if (KinkPlan.ok()) { D->Command = MoveTemp(KinkCommand); D->Plan = MoveTemp(KinkPlan); D->Reached = KinkReached; }
+		}
+		ComputeLine(*D, Sim.Content());
+		if (bFixes && !D->Plan.ok() && D->bLine)
+		{
+			// The alternatives in the order of docs/ui/building.md 3.5: the other bend, keeping level, back to the tool's
+			// own end height; then stopping before the first piece that cannot be built.
+			TArray<TPair<FWbTrackAsk, FString>> Tries;
+			FWbTrackAsk A = Ask;
+			if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
+			A.bBendLate = !Ask.bBendLate;
+			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
+			if (Ask.Mode != EWbHeightMode::Level) { A = Ask; A.Mode = EWbHeightMode::Level; Tries.Add({ A, TEXT("Keep level") }); }
+			if (Ask.EndLevel >= 0) { A = Ask; A.EndLevel = -1; Tries.Add({ A, TEXT("The tool's end height") }); }
+			const bool bHouses = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::ObjectInTheWay; });
+			if (bHouses && !Ask.bBuy) { A = Ask; A.bBuy = true; Tries.Add({ A, TEXT("Buying the houses") }); }
+			int32 Found = 0;
+			for (const TPair<FWbTrackAsk, FString>& Try : Tries)
+			{
+				TSharedPtr<AWbBuild::FPlanData> Alt = PlanTrack(Sim, Snap, Try.Key, false);
+				if (!Alt->Plan.ok() || Alt->Plan.items.empty()) { continue; }
+				D->Fixes.Add({ Found == 0 ? TEXT("F") : TEXT(""), FString::Printf(TEXT("%s builds it · %s"), *Try.Value, *Money(Alt->Plan.cost)), Alt->Plan.cost });
+				D->FixAsks.Add(Try.Key);
+				if (++Found >= 2) { break; }
+			}
+			// Stop before the first piece that cannot be built.
+			int32 FirstBad = MAX_int32;
+			for (const wb::PlanProblem& Pr : D->Plan.problems)
+			{
+				// ClimbTooSteep: the core names the last node the line can keep (PlanProblem::node); cut there.
+				const int32 Step = Pr.code == wb::Err::ClimbTooSteep && Pr.node >= 0 ? Pr.node : D->RouteItems.Find(Pr.item);
+				if (Step != INDEX_NONE) { FirstBad = FMath::Min(FirstBad, Step); }
+			}
+			for (int32 k = 0; k < D->RouteItems.Num() && FirstBad == MAX_int32; ++k) { if (D->RouteItems[k] >= 0 && D->Plan.items[size_t(D->RouteItems[k])].bad) { FirstBad = k; } }
+			if (FirstBad != MAX_int32 && FirstBad >= 2)
+			{
+				A = Ask;
+				A.To = D->RouteHalf[FirstBad];
+				A.EndLevel = -1;
+				TSharedPtr<AWbBuild::FPlanData> Alt = PlanTrack(Sim, Snap, A, false);
+				if (Alt->Plan.ok() && !Alt->Plan.items.empty())
+				{
+					D->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("Stop before it · %s · %s"), *Metres(Alt->LengthM), *Money(Alt->Plan.cost)), Alt->Plan.cost });
+					D->FixAsks.Add(A);
+				}
+			}
+		}
+		D->Ms = (FPlatformTime::Seconds() - T0) * 1000.0;
+		return D;
+	}
 }
 
 AWbBuild::AWbBuild()
@@ -359,8 +956,8 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 	{
 		// rail (the decades): the fifth option lays a maglev guideway (straight first, keeping no level: the core decides).
 		State.bGuideway = Option == 4;
-		SetBendLate(Option < 4 && (Option & 1) != 0);
-		SetStayLevel(Option >= 2 && Option < 4);
+		SetBendLate(Option == 1 || Option == 3);   // build-lead: the options are the shape only; height is SetHeightMode (E)
+		State.bFindWay = Option == 2;              // 2: find a way round (route_track)
 	}
 }
 
@@ -391,6 +988,11 @@ void AWbBuild::ClearPlan()
 	State.CurveM = State.CurveKmh = State.CurveNeededM = 0;
 	State.ReadoutCost = 0;
 	for (int64& V : State.Info) { V = 0; }
+	State.Parts.Reset();
+	State.Profile.Reset();
+	State.Fixes.Reset();
+	State.LengthM = State.StartM = State.EndM = State.RiseM = State.FallM = 0.0;
+	State.SteepestOneIn = 0;
 }
 
 // ---- The pointer -----------------------------------------------------------------------------
@@ -564,18 +1166,23 @@ void AWbBuild::ReadKeys()
 		if (State.Tool != EWbBuildTool::None && !bUiOn)
 		{
 			if (PC->WasInputKeyJustPressed(EKeys::B)) { SetBendLate(!State.bBendLate); SetSignalBoth(!State.bSignalBoth); State.LandDelta = -State.LandDelta; bDirty = true; }
-			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetStayLevel(!State.bStayLevel); }
+			if (PC->WasInputKeyJustPressed(EKeys::L)) { SetHeightMode(State.HeightMode == EWbHeightMode::Level ? EWbHeightMode::Follow : EWbHeightMode::Level); }
 			if (PC->WasInputKeyJustPressed(EKeys::LeftBracket)) { SetPlatformTiles(State.PlatformTiles - 1); }
 			if (PC->WasInputKeyJustPressed(EKeys::RightBracket)) { SetPlatformTiles(State.PlatformTiles + 1); }
 		}
 	}
-	// Engine A (night 3): Shift held (key index 13, "tool.straight"): the road drag takes the one-corner shape instead of
-	// finding its way round.
+	// build-lead (quality pass): during a track drag the end goes up or down a metre (PgUp, PgDn), and F takes the fix the
+	// tool offers for a refused plan (docs/ui/building.md 3.3, 3.5); without the interface E cycles the height mode.
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bUiOn)   // with the interface on, its keys call the setters
 	{
-		const FKey Straight = AWbCameraPawn::KeyFor ? AWbCameraPawn::KeyFor(13, EKeys::LeftShift) : FKey(EKeys::LeftShift);
-		const bool bDirect = PC->IsInputKeyDown(Straight) || (Straight == EKeys::LeftShift && PC->IsInputKeyDown(EKeys::RightShift));
-		if (bDirect != State.bRoadDirect) { State.bRoadDirect = bDirect; if (State.Tool == EWbBuildTool::Road) { bDirty = true; } }
+		if (PC->WasInputKeyJustPressed(EKeys::PageUp)) { NudgeEndLevel(+1); }
+		if (PC->WasInputKeyJustPressed(EKeys::PageDown)) { NudgeEndLevel(-1); }
+		if (PC->WasInputKeyJustPressed(EKeys::F) && !State.bOk && State.Fixes.Num() > 0) { ApplyFix(0); }
+		if (PC->WasInputKeyJustPressed(EKeys::E)) { CycleHeightMode(); }
 	}
+	// build-lead: the road's shape (one corner, or the way round) is a named choice the interface toggles (W:
+	// ToggleRoadShape), no longer a hidden Shift; without the interface W toggles it here.
+	if (!bUiOn && State.Tool == EWbBuildTool::Road && PC->WasInputKeyJustPressed(EKeys::W)) { ToggleRoadShape(); }
 	if (bUiOn) { return; }
 	if (PC->WasInputKeyJustPressed(EKeys::Escape) && State.Tool != EWbBuildTool::None) { Cancel(); }
 	// A right click (not a right drag, which turns the camera) puts the drag or the tool away.
@@ -842,10 +1449,16 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	// 16 pixels; a bay or a road depot opens onto the road beside it (R turns it on from there).
 	const FVector2D PointerXY(State.PointerMap.X, State.PointerMap.Y);
 	FIntPoint RoadTile = Tile;
-	const bool bRoadSnap = State.Tool == EWbBuildTool::Road || (State.Tool == EWbBuildTool::RoadStop && wb::part_is_drive_through(State.RoadStopKind));
+	const bool bRoadSnap = State.Tool == EWbBuildTool::RoadStop && wb::part_is_drive_through(State.RoadStopKind);
 	if (bRoadSnap)
 	{
 		RoadTile = SnapToRoad(Map, PointerXY, Tile, FMath::Clamp(MetresPerPixel() * 16.0, 5.0, 40.0), State.bSnapped);
+	}
+	if (State.Tool == EWbBuildTool::Road)
+	{
+		// build-lead: the road drag runs node to node in eight headings, like track (roads-core, docs/core/api.md 24.4).
+		Node = SnapToRoadNode(Map, PointerXY, Node, FMath::Clamp(MetresPerPixel() * 16.0, 4.0, 32.0), State.bSnapped);
+		EndNode = FIntPoint(Node.hx, Node.hy);
 	}
 	const bool bRoadPlace = State.Tool == EWbBuildTool::RoadStop || State.Tool == EWbBuildTool::RoadDepot;
 	// Engine A (night 3): water. A shipyard opens onto the water beside it (R turns it); a quay's front faces the water
@@ -860,10 +1473,38 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		StartNode = FIntPoint(Node.hx, Node.hy);
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
+		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
+		bBuyHouses = false;   // and buys nothing until the player takes that fix
+		FixEnd = FixEndFor = FIntPoint(MIN_int32, 0);
+		PressMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
+		bStartOnTrack = State.bSnapped;
 		LastPainted = FIntPoint(MIN_int32, 0);
 	}
+	// build-lead: a drag that starts on open land starts from the edge of the pressed tile that suits the way it goes (a
+	// node is an edge's middle, and the nearest one to the press may face the wrong way: a north-south drag from an east
+	// edge cannot run straight and was cut short). On track it starts where it snapped.
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road) && State.bDragging && !bStartOnTrack)
+	{
+		const FVector2D Dir = FVector2D(State.PointerMap.X, State.PointerMap.Y) - PressMap;
+		if (Dir.Size() > 6.0)
+		{
+			const FVector2D U = Dir.GetSafeNormal();
+			const FIntPoint T(FMath::FloorToInt32(PressMap.X / 8.0), FMath::FloorToInt32(PressMap.Y / 8.0));
+			FIntPoint Best = StartNode;
+			double BestScore = 1e18;
+			for (int32 E = 0; E < 4; ++E)
+			{
+				const FIntPoint N(2 * T.X + wb::kEdgeHx[E], 2 * T.Y + wb::kEdgeHy[E]);
+				const FVector2D Off = NodeXY(N.X, N.Y) - PressMap;
+				const double Along = FVector2D::DotProduct(Off, U), Across = FMath::Abs(Off.X * U.Y - Off.Y * U.X);
+				const double Score = Across + (Along > 0.0 ? Along * 0.6 : 0.0);
+				if (Score < BestScore) { BestScore = Score; Best = N; }
+			}
+			if (Best != StartNode) { StartNode = Best; bDirty = true; }
+		}
+	}
 	// What the pointer asks for now, as one key: plan again only when it changes (or the track did, or an option).
-	FIntPoint Key = bTrackTool ? FIntPoint(Node.hx, Node.hy) : State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
+	FIntPoint Key = bTrackTool || State.Tool == EWbBuildTool::Road ? FIntPoint(Node.hx, Node.hy) : Tile;
 	// Engine A (night 3): a stop or road depot not turned by R is the core's one click (it picks the stop or bay and its door).
 	const bool bSmartPlace = bRoadPlace && (State.DepotTurn & 3) == 0;
 	const int32 PointerMmX = FMath::RoundToInt32(State.PointerMap.X * 1000.0), PointerMmY = FMath::RoundToInt32(State.PointerMap.Y * 1000.0);
@@ -932,7 +1573,29 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		Key = FIntPoint(CornerX + 3000000, CornerY);
 	}
 	const uint32 Revision = Snap->map->track_revision * 2654435761u + Snap->map->land_revision;
-	const bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Revision;
+	bool bChanged = Key != PlannedTo || bDirty || PlannedRevision != Revision;
+	// build-lead (quality pass): the track drag is planned on a worker (docs/ui/building.md 6). Until its plan for the newest
+	// pointer is in, the ghost keeps the last one; a release waits for it (a few milliseconds at most).
+	TSharedPtr<FPlanData> TrackReady;
+	State.bPlanning = false;
+	if (bChanged && State.Tool == EWbBuildTool::Track && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
+	{
+		const FWbTrackAsk Ask = MakeTrackAsk(FIntPoint(Node.hx, Node.hy));
+		const uint64 Want = Ask.Hash(Revision);
+		if (Async.IsValid() && Async->bDone.load(std::memory_order_acquire) && Async->Key == Want) { TrackReady = Async->Result; }
+		else if (bReleased || FWbTune::Get().F(TEXT("build.async"), 1.0f) < 0.5f)
+		{
+			if (Async.IsValid() && !Async->bDone.load(std::memory_order_acquire)) { Async->Task.Wait(); }
+			if (Async.IsValid() && Async->Key == Want) { TrackReady = Async->Result; }
+			else { TrackReady = PlanTrack(*Sim, Snap, Ask, true); }
+		}
+		else
+		{
+			if (!Async.IsValid() || Async->bDone.load(std::memory_order_acquire)) { LaunchTrackPlan(Ask, Want); }
+			State.bPlanning = true;
+			bChanged = false;   // keep the ghost in hand; PlannedTo and bDirty stay, so the next frame asks again
+		}
+	}
 	if (bChanged)
 	{
 		bDirty = false;
@@ -998,9 +1661,19 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			Data->bRemove = true;
 			bHave = true;
 		}
-		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartTile != RoadTile)
+		else if (State.Tool == EWbBuildTool::Road && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
 		{
-			Data->Command = Sim->DragRoad(Map, StartTile.X, StartTile.Y, RoadTile.X, RoadTile.Y, State.bBendLate, State.RoadClass, !State.bRoadDirect);
+			// build-lead: the player's dogleg in eight headings with a curve at the bend; it ends short of a house.
+			wb::tool::Node From, To = Node;
+			From.hx = StartNode.X;
+			From.hy = StartNode.Y;
+			if (FixEndFor == FIntPoint(Node.hx, Node.hy) && FixEnd.X != MIN_int32) { To.hx = FixEnd.X; To.hy = FixEnd.Y; }   // a fix's end
+			wb::tool::Node Reached = To;
+			Data->Command = Sim->DragRoadNodes(Map, From, To, State.bBendLate, State.RoadClass, &Reached);
+			Data->Ask.From = StartNode;
+			Data->Ask.To = FIntPoint(To.hx, To.hy);
+			Data->Ask.bBendLate = State.bBendLate;
+			State.bRouteCutShort = Reached.hx != Node.hx || Reached.hy != Node.hy;
 			bHave = true;
 		}
 		else if (State.Tool == EWbBuildTool::RoadStop)
@@ -1046,6 +1719,13 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			const int32 Len = FMath::Clamp(FMath::Abs(A1 - A0) + 1, 1, 8);
 			const int32 First = A1 >= A0 ? A0 : A0 - (Len - 1);
 			Data->Command = wb::cmd::build_quay(bAlongX ? First : From.X, bAlongX ? From.Y : First, WaterDoor, Len, -1);
+			bHave = true;
+		}
+		else if (TrackReady.IsValid())
+		{
+			// build-lead: the worker's plan of this drag, its line and its fixes.
+			Data = TrackReady;
+			State.bRouteCutShort = Data->Reached.hx != Data->Ask.To.X || Data->Reached.hy != Data->Ask.To.Y;
 			bHave = true;
 		}
 		else if (bTrackTool && State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy))
@@ -1143,7 +1823,46 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		if (bHave)
 		{
 			const double Room = State.StandingRoomM;
-			Data->Plan = Sim->Plan(Data->Command);
+			if (!TrackReady.IsValid()) { Data->Plan = Sim->Plan(Data->Command); }
+			if (State.Tool == EWbBuildTool::Road && !Data->bRemove)
+			{
+				// build-lead: the road's line, and when refused the same fixes as track's: the other bend, or stop before it.
+				ComputeRoadLine(*Data);
+				if (!Data->Plan.ok() && Data->bRoadLine && Data->Command.type == wb::CmdType::BuildRoad)
+				{
+					wb::tool::Node From, To;
+					From.hx = Data->Ask.From.X; From.hy = Data->Ask.From.Y;
+					To.hx = Data->Ask.To.X; To.hy = Data->Ask.To.Y;
+					const wb::Plan Other = Sim->Plan(Sim->DragRoadNodes(Map, From, To, !Data->Ask.bBendLate, State.RoadClass));
+					if (Other.ok() && !Other.items.empty())
+					{
+						FWbTrackAsk A = Data->Ask;
+						A.bBendLate = !A.bBendLate;
+						Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("%s builds it · %s"), A.bBendLate ? TEXT("Slant first") : TEXT("Straight first"), *Money(Other.cost)), Other.cost });
+						Data->FixAsks.Add(A);
+					}
+					int32 FirstBad = INDEX_NONE;
+					for (int32 k = 0; k < Data->RouteItems.Num() && FirstBad == INDEX_NONE; ++k) { if (Data->Plan.items[size_t(Data->RouteItems[k])].bad) { FirstBad = k; } }
+					if (FirstBad >= 2)
+					{
+						// The node on the edge between the last good tile and the first bad one.
+						const FIntPoint T0((Data->RouteHalf[FirstBad - 1].X - 1) / 2, (Data->RouteHalf[FirstBad - 1].Y - 1) / 2), T1((Data->RouteHalf[FirstBad].X - 1) / 2, (Data->RouteHalf[FirstBad].Y - 1) / 2);
+						if (FMath::Abs(T0.X - T1.X) + FMath::Abs(T0.Y - T1.Y) == 1)
+						{
+							To.hx = T0.X + T1.X + 1;
+							To.hy = T0.Y + T1.Y + 1;
+							const wb::Plan Short = Sim->Plan(Sim->DragRoadNodes(Map, From, To, Data->Ask.bBendLate, State.RoadClass));
+							if (Short.ok() && !Short.items.empty())
+							{
+								FWbTrackAsk A = Data->Ask;
+								A.To = FIntPoint(To.hx, To.hy);
+								Data->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("Stop before it · %s"), *Money(Short.cost)), Short.cost });
+								Data->FixAsks.Add(A);
+							}
+						}
+					}
+				}
+			}
 			Plan = Data;
 			State.StandingRoomM = Room;
 			const wb::Plan& P = Data->Plan;
@@ -1189,6 +1908,46 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			}
 			State.Available = P.available;
 			for (int32 i = 0; i < 4; ++i) { State.Info[i] = P.info[i]; }
+			// build-lead: the line in words and numbers for the strip, the side profile and the tags.
+			if (!Data->bLine && !Data->bRoadLine && !P.parts.empty())
+			{
+				// build-lead: a station's or a depot's plan on a slope: the levelled site and the line relaid to meet it
+				// (build-core 25.3), for the strip and a tag.
+				State.Parts.Reset();
+				for (const wb::PlanPart& CP : P.parts)
+				{
+					FWbBuildPart Part;
+					Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Relaid)));
+					Part.Tiles = CP.tiles;
+					Part.LengthM = CP.length_m;
+					Part.ExtentM = CP.extent_m;
+					Part.Cost = CP.cost;
+					Part.bBad = CP.bad;
+					if (P.items.size() > size_t(CP.first_item))
+					{
+						const wb::PlanItem& It = P.items[size_t(CP.first_item)];
+						Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, double(It.level) + 3.0);
+					}
+					Part.Label = Part.Kind == EWbPartKind::Relaid ? FString::Printf(TEXT("Line relaid level to meet it · %d m"), CP.length_m)
+						: Part.Kind == EWbPartKind::Site ? (CP.extent_m > 0 ? FString::Printf(TEXT("Site levelled · up to %d m of earth"), CP.extent_m) : FString(TEXT("Level site")))
+						: FString();
+					Part.bTag = Part.Kind == EWbPartKind::Relaid || (Part.Kind == EWbPartKind::Site && CP.extent_m >= 2);
+					if (!Part.Label.IsEmpty()) { State.Parts.Add(MoveTemp(Part)); }
+				}
+			}
+			if (Data->bLine || Data->bRoadLine)
+			{
+				State.Parts = Data->Parts;
+				State.Profile = Data->Profile;
+				State.LengthM = Data->LengthM;
+				State.StartM = Data->StartM;
+				State.EndM = Data->EndM;
+				State.RiseM = Data->RiseM;
+				State.FallM = Data->FallM;
+				State.SteepestOneIn = Data->SteepestOneIn;
+				State.Fixes = Data->Fixes;
+				UE_LOG(LogWb, Verbose, TEXT("LogWb: build: planned %d pieces in %.2f ms on the worker"), State.Items, Data->Ms);
+			}
 			const AWbTerrain* Terrain = AWbTerrain::Get(this);
 			for (const wb::PlanProblem& Problem : P.problems)
 			{
@@ -1210,11 +1969,45 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		}
 		BuildGhost();
 	}
+	// build-lead: how a press here (or the drag) meets the track that is there (docs/ui/building.md 3.1, 3.6).
+	State.Joins.Reset();
+	if (State.Tool == EWbBuildTool::Track && Snap && Snap->map)
+	{
+		const auto Degree = [&Map](const FIntPoint& N)
+		{
+			int32 Count = 0;
+			for (int32 TY = (N.Y - 1) / 2; TY <= N.Y / 2; ++TY)
+			{
+				for (int32 TX = (N.X - 1) / 2; TX <= N.X / 2; ++TX)
+				{
+					if (!Map.has_tile(TX, TY)) { continue; }
+					const uint32 Bits = Map.tile(TX, TY).track;
+					for (int32 Pc = 0; Pc < wb::kPieceCount && Bits; ++Pc)
+					{
+						if ((Bits & (1u << Pc)) == 0) { continue; }
+						for (const wb::Edge E : { wb::kPieceEndA[Pc], wb::kPieceEndB[Pc] }) { Count += FIntPoint(2 * TX + wb::kEdgeHx[E], 2 * TY + wb::kEdgeHy[E]) == N ? 1 : 0; }
+					}
+				}
+			}
+			return Count;
+		};
+		const int32 AtStart = Degree(State.bDragging ? StartNode : FIntPoint(Node.hx, Node.hy));
+		const int32 AtEnd = State.bDragging && StartNode != FIntPoint(Node.hx, Node.hy) ? Degree(FIntPoint(Node.hx, Node.hy)) : 0;
+		const FString From = AtStart == 1 ? TEXT("continues the line") : AtStart > 1 ? TEXT("branches off the line") : FString();
+		const FString To = AtEnd > 0 ? TEXT("joins the line") : FString();
+		State.Joins = From.IsEmpty() ? To : To.IsEmpty() ? From : From + TEXT(", ") + To;
+	}
 
 	// What the pointer does now, in a line.
 	switch (State.Tool)
 	{
-	case EWbBuildTool::Track: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build") : TEXT("Cannot be built like this")) : TEXT("Drag to where the track should go")) : TEXT("Press where the track starts and drag"); break;
+	case EWbBuildTool::Track:
+		// build-lead: what a press or a release does here, in the words of docs/ui/building.md 3.1.
+		if (!State.bDragging) { State.Hint = State.Joins.StartsWith(TEXT("continues")) ? TEXT("Press to continue the line and drag") : State.Joins.StartsWith(TEXT("branches")) ? TEXT("Press to branch off and drag") : TEXT("Press where the line starts and drag to where it goes"); }
+		else if (!State.bHasPlan) { State.Hint = TEXT("Drag to where the line goes"); }
+		else if (State.bOk) { State.Hint = TEXT("Release to build"); }
+		else { State.Hint = State.Fixes.Num() > 0 ? FString::Printf(TEXT("F: %s"), *State.Fixes[0].Text) : FString(TEXT("Cannot be built like this")); }
+		break;
 	case EWbBuildTool::Remove:
 	{
 		// Engine A (night 3): what a click takes away, by the command in hand; else the track's or the road's drag.
@@ -1232,7 +2025,15 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = State.bDragging ? (State.bOk ? TEXT("Release to take up the track") : TEXT("Drag along the track to take up")) : TEXT("Press on track or a road and drag along it, or click what to take away"); }
 		break;
 	}
-	case EWbBuildTool::Platform: State.Hint = State.bOk ? (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length")) : TEXT("A platform needs straight level track"); break;
+	case EWbBuildTool::Platform:
+	{
+		// build-lead: on a slope the core levels the site and relays the line to meet it; the hint says so.
+		const bool bRelaid = State.Parts.ContainsByPredicate([](const FWbBuildPart& Pt) { return Pt.Kind == EWbPartKind::Relaid; });
+		State.Hint = !State.bOk ? (State.Problems.Num() > 0 ? State.Problems[0].Text : FString(TEXT("The station cannot stand here")))
+			: bRelaid ? (State.bDragging ? TEXT("Release to build: the line is relaid level under the platform") : TEXT("Click to build: the line is relaid level under the platform"))
+			: (State.bDragging ? TEXT("Release to build the platform") : TEXT("Click to build, or drag for the length"));
+		break;
+	}
 	case EWbBuildTool::Depot: State.Hint = State.bOk ? TEXT("Click to build the depot") : TEXT("The depot cannot stand here"); break;
 	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))
 		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;
@@ -1250,7 +2051,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
 		break;
 	// Engine A (night 3)
-	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : TEXT("The road cannot be built like this")) : TEXT("Drag to where the road should go"))
+	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : State.Fixes.Num() > 0 ? FString::Printf(TEXT("F: %s"), *State.Fixes[0].Text) : FString(TEXT("The road cannot be built like this"))) : TEXT("Drag to where the road should go"))
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;
 	case EWbBuildTool::RoadStop: State.Hint = State.bOk ? TEXT("Click to build the stop") : wb::part_is_drive_through(State.RoadStopKind) ? TEXT("A stop stands on a straight road") : TEXT("A bay opens onto a road beside it"); break;
 	case EWbBuildTool::RoadDepot: State.Hint = State.bOk ? TEXT("Click to build the road depot") : TEXT("A road depot opens onto a road beside it"); break;
@@ -1309,6 +2110,61 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			FlushGhost();
 		}
 	}
+}
+
+// ---- build-lead (quality pass): the track drag's worker, its fixes ----------------------------------------------------
+
+FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
+{
+	FWbTrackAsk Ask;
+	Ask.From = StartNode;
+	Ask.To = FixEndFor == To && FixEnd.X != MIN_int32 ? FixEnd : To;   // a fix's end, while the pointer stays where it was taken
+	Ask.bBendLate = State.bBendLate;
+	Ask.Mode = State.HeightMode;
+	Ask.Grade = State.GradeTiles;
+	Ask.bGuideway = State.bGuideway;
+	Ask.bFindWay = State.bFindWay;
+	Ask.bBuy = bBuyHouses;
+	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
+	{
+		// The end the player raised or lowered: metres over (or under) the land at the end node.
+		Ask.EndLevel = FMath::Max(0, FMath::RoundToInt32(NodeGround(Plan->Snapshot->map->map, Ask.To.X, Ask.To.Y)) + State.EndNudge);
+	}
+	return Ask;
+}
+
+void AWbBuild::LaunchTrackPlan(const FWbTrackAsk& Ask, uint64 Key)
+{
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim ? Sim->Snapshot() : nullptr;
+	if (!Sim || !Snap || !Snap->map) { return; }
+	TSharedPtr<FAsyncPlan> Job = MakeShared<FAsyncPlan>();
+	Job->Key = Key;
+	Async = Job;
+	Job->Task = UE::Tasks::Launch(TEXT("WbPlanTrack"), [Job, Sim, Snap, Ask]()
+	{
+		Job->Result = PlanTrack(*Sim, Snap, Ask, true);
+		Job->bDone.store(true, std::memory_order_release);
+	});
+}
+
+void AWbBuild::ApplyFix(int32 Index)
+{
+	if (!Plan.IsValid() || !Plan->FixAsks.IsValidIndex(Index)) { return; }
+	const FWbTrackAsk A = Plan->FixAsks[Index];
+	State.bBendLate = A.bBendLate;
+	State.bFindWay = A.bFindWay;
+	bBuyHouses = A.bBuy;
+	SetHeightMode(A.Mode);
+	if (A.EndLevel < 0) { State.EndNudge = 0; }
+	if (A.To != Plan->Ask.To) { FixEnd = A.To; FixEndFor = EndNode; }   // held while the pointer stays on its node
+	bDirty = true;
+}
+
+void AWbBuild::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Async.IsValid()) { Async->Task.Wait(); }   // the worker reads the simulation
+	Super::EndPlay(Reason);
 }
 
 // ---- Engine A: laying, undo, focus ---------------------------------------------------------------
@@ -1506,7 +2362,7 @@ void AWbBuild::BuildGhost()
 	}
 	// Engine A: the drag's handles. A ring on the node a press would start from (or the drag started from), and while
 	// dragging one on the node it would end at; drawn to existing track (snapped), the ring is larger and warm.
-	if (bTrackTool && (State.bPointerOnLand || State.bDragging) && !State.bLaying)
+	if ((bTrackTool || State.Tool == EWbBuildTool::Road) && (State.bPointerOnLand || State.bDragging) && !State.bLaying)
 	{
 		const double Px = MetresPerPixel();
 		const double W = FMath::Max(0.22, Px * 2.5), S = FMath::Max(1.6, Px * 14.0);   // about 14 pixels across, 2.5 thick
@@ -1539,7 +2395,7 @@ void AWbBuild::BuildGhost()
 			const FVector2D K[4] = { FVector2D(Size, 0.0), FVector2D(0.0, Size), FVector2D(-Size, 0.0), FVector2D(0.0, -Size) };
 			for (int32 i = 0; i < 4; ++i) { Box(FVector(P0.X + K[i].X, P0.Y + K[i].Y, Z), FVector(P0.X + K[(i + 1) & 3].X, P0.Y + K[(i + 1) & 3].Y, Z), W, 0.14, C); }
 		};
-		if (State.Tool == EWbBuildTool::Road)
+		if (false)   // build-lead: the road drag's handles are nodes now, drawn with the track's above
 		{
 			if (State.bDragging) { TileRing(StartTile, S, ColMarker); }
 			if (!State.bDragging || PlannedTo != StartTile) { TileRing(PlannedTo, S * (State.bSnapped ? 1.25 : 1.0), State.bSnapped ? ColSnap : ColMarker); }
@@ -1556,6 +2412,19 @@ void AWbBuild::BuildGhost()
 		}
 	}
 	const auto LaidOf = [&](int32 Rank) { return FMath::Clamp(LayFront - double(Rank), 0.0, 1.0); };
+	// build-lead: before the press, the land's height round the pointer and the ends of track it could continue.
+	if ((State.Tool == EWbBuildTool::Track || State.Tool == EWbBuildTool::Road || State.Tool == EWbBuildTool::Canal || State.Tool == EWbBuildTool::Platform)
+		&& !State.bDragging && !State.bLaying && State.bPointerOnLand)
+	{
+		if (State.Tool == EWbBuildTool::Track) { DrawSnapMarks(); }
+		if (FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
+		{
+			TSet<FIntPoint> Around;
+			const FIntPoint T(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+			for (int32 Y = -5; Y <= 5; ++Y) { for (int32 X = -5; X <= 5; ++X) { if (X * X + Y * Y <= 26) { Around.Add(T + FIntPoint(X, Y)); } } }
+			DrawContours(Around);
+		}
+	}
 	if (!Plan.IsValid())
 	{
 		FlushGhost();
@@ -1576,7 +2445,27 @@ void AWbBuild::BuildGhost()
 		for (const wb::TrackCurve& C : P.curves)
 		{
 			std::vector<wb::present::Vec2> Pts;
-			if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
+			if (C.layer == 7)
+			{
+				// build-lead: a road's curve (roads-core, layer 7) from its record: the arc between the tangent points, as the
+				// core lays it out (track.cpp curve_walk), since the track's curve line does not draw roads.
+				const auto U = [](int32 H) { return FVector2D(wb::kHeadingHx[H & 7], wb::kHeadingHy[H & 7]).GetSafeNormal(); };
+				const int32 Hin = C.heading, Hout = (C.heading + C.turn) & 7, SideH = (C.heading + (C.turn > 0 ? 2 : 6)) & 7;
+				const double R = C.radius_mm / 1000.0, T = R * FMath::Tan(FMath::DegreesToRadians(22.5));
+				const FVector2D Corner(C.hx * 4.0, C.hy * 4.0);
+				const FVector2D T1 = Corner - U(Hin) * T, Centre = T1 + U(SideH) * R;
+				const double A0 = FMath::Atan2(T1.Y - Centre.Y, T1.X - Centre.X), Sweep = -double(C.turn) * PI / 4.0;
+				const int32 N = FMath::Clamp(FMath::RoundToInt32(R * PI / 4.0 / 2.0), 4, 400);
+				for (int32 k = 0; k <= N; ++k)
+				{
+					const double A = A0 + Sweep * k / N;
+					wb::present::Vec2 V;
+					V.x = Centre.X + R * FMath::Cos(A);
+					V.y = Centre.Y + R * FMath::Sin(A);
+					Pts.push_back(V);
+				}
+			}
+			else if (!FWbRailSim::CurveLine(Map, C, 1.0, Pts) || Pts.size() < 2) { continue; }
 			// The arc's height from the plan's pieces under it: the tile's own, else the nearest piece's within a tile; where
 			// neither is, between the heights before and after along the arc (never the ground: a guideway's arc fell to it
 			// and back between its pieces).
@@ -1613,6 +2502,23 @@ void AWbBuild::BuildGhost()
 			}
 			const FVector Up(0, 0, 1);
 			const double Half = FMath::Max(0.7175, RailW * 1.6);
+			if (C.layer == 7)
+			{
+				// build-lead: a road's curve (roads-core, layer 7): its kerbs and a dashed middle along the arc, on the land.
+				const double HalfW = State.RoadClass >= wb::kRoadMain ? 3.4 : 2.7, EWr = FMath::Max(0.09, RailW * 0.8);
+				const FLinearColor Kerb = State.bOk ? ColBuild : ColWarn;
+				for (int32 i = 0; i + 1 < Arc.Num(); ++i)
+				{
+					FVector A = Arc[i], B = Arc[i + 1];
+					A.Z = GroundAt(A.X, A.Y) + 0.2;
+					B.Z = GroundAt(B.X, B.Y) + 0.2;
+					const FVector Side = FVector((B - A).GetSafeNormal2D().Y, -(B - A).GetSafeNormal2D().X, 0.0);
+					Box(A + Side * HalfW, B + Side * HalfW, EWr, 0.05, Kerb);
+					Box(A - Side * HalfW, B - Side * HalfW, EWr, 0.05, Kerb);
+					if ((i % 3) == 0) { Box(A, FMath::Lerp(A, B, 0.6), EWr * 0.9, 0.05, Faded(Kerb, 0.7f)); }
+				}
+				continue;
+			}
 			for (int32 i = 0; i + 1 < Arc.Num(); ++i)
 			{
 				const FVector A = Arc[i], B = Arc[i + 1];
@@ -1651,6 +2557,22 @@ void AWbBuild::BuildGhost()
 				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ArcLine);
 			}
 		}
+	}
+	// build-lead (quality pass): a track drag's line as what it will be, and the land's height round it.
+	if (Plan->bLine && !bLayingNow) { DrawLine(*Plan, RailW, BedW, ArcTiles); DrawRelaid(*Plan, RailW); }
+	if ((Plan->bLine || Plan->bRoadLine) && !bLayingNow && FWbTune::Get().F(TEXT("build.contours"), 1.0f) > 0.5f)
+	{
+		TSet<FIntPoint> Corridor;
+		const int32 R = FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.contour_tiles"), 6.0f));
+		FIntPoint Last(MIN_int32, 0);
+		for (const FIntPoint& H : Plan->RouteHalf)
+		{
+			const FIntPoint T(H.X / 2, H.Y / 2);
+			if (T == Last) { continue; }
+			Last = T;
+			for (int32 Y = -R; Y <= R; ++Y) { for (int32 X = -R; X <= R; ++X) { Corridor.Add(T + FIntPoint(X, Y)); } }
+		}
+		DrawContours(Corridor);
 	}
 	// Engine A: the station's catchment while a platform is in hand: the core's reach (balance::kReachTiles, counted from
 	// every platform tile, the larger of the two distances) as a soft line on the ground round the platform.
@@ -1956,6 +2878,25 @@ void AWbBuild::BuildGhost()
 			}
 			static const FVector2D Dir4[4] = { FVector2D(0, -1), FVector2D(1, 0), FVector2D(0, 1), FVector2D(-1, 0) };
 			const FLinearColor Asphalt(0.17f, 0.17f, 0.18f, 0.95f);
+			// build-lead: a road on a curve is drawn by its arc; two neighbouring arms are a chord at 45 degrees (roads-core,
+			// docs/core/api.md 24), drawn straight from edge to edge, not as an L through the tile's middle.
+			if (!bRemove && Laid <= 0.0 && Arms != 0 && ArcTiles.Contains(FIntPoint(Item.x, Item.y))) { continue; }
+			const uint8 AllArms = uint8(Had | Arms);
+			if (!bRemove && Laid <= 0.0 && Arms != 0 && !bDeck && (AllArms == 3 || AllArms == 6 || AllArms == 12 || AllArms == 9))
+			{
+				int32 E1 = -1, E2 = -1;
+				for (int32 E = 0; E < 4; ++E) { if (AllArms & (1 << E)) { (E1 < 0 ? E1 : E2) = E; } }
+				const FVector2D P0 = C + Dir4[E1] * 4.0, P1 = C + Dir4[E2] * 4.0;
+				const FVector2D Dd = (P1 - P0).GetSafeNormal(), L(-Dd.Y, Dd.X);
+				for (int32 S2 = -1; S2 <= 1; S2 += 2)
+				{
+					const FVector2D K0 = P0 + L * (HalfW * S2), K1 = P1 + L * (HalfW * S2);
+					Box(FVector(K0.X, K0.Y, GroundAt(K0.X, K0.Y) + 0.2), FVector(K1.X, K1.Y, GroundAt(K1.X, K1.Y) + 0.2), EW, 0.05, Line);
+				}
+				const FVector2D M0 = FMath::Lerp(P0, P1, 0.2), M1 = FMath::Lerp(P0, P1, 0.6);
+				Box(FVector(M0.X, M0.Y, GroundAt(M0.X, M0.Y) + 0.2), FVector(M1.X, M1.Y, GroundAt(M1.X, M1.Y) + 0.2), EW * 0.9, 0.05, Faded(Line, 0.7f));
+				continue;
+			}
 			for (int32 E = 0; E < 4; ++E)
 			{
 				const bool bNew = (Arms & (1 << E)) != 0, bOld = (Had & (1 << E)) != 0;
@@ -2133,6 +3074,8 @@ void AWbBuild::BuildGhost()
 				}
 				continue;
 			}
+			// build-lead: a track drag's line draws its own pieces as structures (DrawLine); only the guideway's are drawn here.
+			if (Plan->bLine && Item.what == wb::PlanWhat::Track && Item.layer != wb::kLayerGuide && !bRemove) { continue; }
 			if (Item.layer == wb::kLayerGuide && !bRemove && !bKeep)
 			{
 				// rail (the decades): the elevated guideway: its beam under the running surface, and a pylon down to the
@@ -2384,6 +3327,283 @@ double AWbBuild::SecondsSincePointerMoved() const
 	return GetWorld() ? GetWorld()->GetTimeSeconds() - LastPointerMove : 0.0;
 }
 
+// ---- build-lead (quality pass): the line as what it will be ------------------------------------------------------------
+//
+// docs/ui/building.md 3.2. The railway the player is about to get, as solid translucent preview geometry shaded by a fixed
+// sun, with a bright outline that reads from the default camera and from far out: the ballast bed with its rails, a bank's
+// and a cutting's slopes as earth surfaces out to where they meet the land, a bridge's deck and piers, over a tunnel the
+// hill darkened along the bore and a portal at each mouth. No depth test: a cutting's new faces lie inside today's land.
+
+void AWbBuild::Slab(const FVector& Center, const FVector& AxisX, const FVector& AxisY, double LX, double LY, double LZ, const FLinearColor& Color)
+{
+	// A box of any orientation (map metres): X along AxisX, Y along AxisY (made square to X), Z the third way.
+	FVector X = Wb::ToUE(Center + AxisX) - Wb::ToUE(Center), Y = Wb::ToUE(Center + AxisY) - Wb::ToUE(Center);
+	if (!X.Normalize() || LX < 0.01) { return; }
+	Y = Y - X * FVector::DotProduct(X, Y);
+	if (!Y.Normalize()) { Y = FVector::CrossProduct(FVector::UpVector, X).GetSafeNormal(); }
+	FGhostBox G;
+	G.Xf = FTransform(FRotationMatrix::MakeFromXY(X, Y).ToQuat(), Wb::ToUE(Center), FVector(LX * 100.0, LY * 100.0, LZ * 100.0));
+	G.Color = Color;
+	Boxes.Add(G);
+}
+
+namespace
+{
+	/** The preview's light: a fixed low sun from the south-west, so slopes read as slopes (the material is unlit). */
+	FLinearColor Shaded(const FLinearColor& C, const FVector& NormalMap)
+	{
+		static const FVector Sun = FVector(-0.45, -0.55, 0.70).GetSafeNormal();
+		const FVector N = NormalMap.Z < 0.0 ? -NormalMap : NormalMap;
+		const float K = float(0.55 + 0.6 * FMath::Max(0.0, FVector::DotProduct(N.GetSafeNormal(), Sun)));
+		return FLinearColor(C.R * K, C.G * K, C.B * K, C.A);
+	}
+
+	const FLinearColor ColBallastFill(0.34f, 0.33f, 0.31f, 0.78f);
+	const FLinearColor ColRailSteel(0.80f, 0.82f, 0.84f, 1.0f);
+	const FLinearColor ColFillEarth(0.50f, 0.37f, 0.20f, 0.62f);
+	const FLinearColor ColCutEarth(0.42f, 0.30f, 0.21f, 0.66f);
+	const FLinearColor ColDeck(0.40f, 0.50f, 0.62f, 0.72f);
+	const FLinearColor ColBore(0.0f, 0.0f, 0.02f, 0.42f);
+	const FLinearColor ColPortal(0.46f, 0.42f, 0.40f, 0.85f);
+}
+
+void AWbBuild::DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles)
+{
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	const auto GroundAt = [Terrain](double X, double Y) { return Terrain ? Terrain->HeightAt(X, Y) : 0.0; };
+	const wb::Plan& P = D.Plan;
+	const wb::Map& Map = D.Snapshot->map->map;
+	const double Px = MetresPerPixel();
+	const double EW = FMath::Clamp(Px * 2.2, 0.10, 4.0);              // the outline: about two pixels
+	const double Shoulder = FMath::Max(1.7, Px * 9.0);                 // half the bed: 3.4 m, or 18 pixels from far out
+	const double Gauge = FMath::Max(0.7175, Px * 2.6);
+	const double RailT = FMath::Max(0.12, Px * 1.3);
+	const double SlopeStep = FMath::Max(2.0, Px * 12.0);
+	const FVector Up(0, 0, 1);
+	const int32 Steps = D.RouteItems.Num();
+	FVector PrevIn[2], PrevOut[2];
+	int32 PrevSign[2] = { 0, 0 };
+	const auto Portal = [&](const FVector& At, const FVector& Facing, bool bBad)
+	{
+		// A portal face square to the line: a stone wall 9 m wide and 7 m high with the dark arch in it.
+		const FVector Side(Facing.Y, -Facing.X, 0.0);
+		const FLinearColor Stone = bBad ? Faded(ColBad, 0.6f) : Shaded(ColPortal, -Facing);
+		Slab(At + Up * 3.6 + Facing * 0.6, Side, Up, 9.0, 7.2, 1.0, Stone);
+		Slab(At + Up * 2.6 + Facing * 0.0, Side, Up, 5.0, 5.2, 1.3, FLinearColor(0.01f, 0.01f, 0.012f, 0.9f));
+		Box(At + Side * 4.5 + Up * 7.2, At - Side * 4.5 + Up * 7.2, EW, EW, bBad ? ColBad : ColTunnelLine);
+	};
+	for (int32 k = 0; k < Steps; ++k)
+	{
+		const int32 ItemIndex = D.RouteItems[k];
+		if (ItemIndex < 0) { PrevSign[0] = PrevSign[1] = 0; continue; }
+		const wb::PlanItem& It = P.items[size_t(ItemIndex)];
+		const bool bKeep = It.action == wb::PlanAction::Keep;
+		const FVector A = D.RouteNodes[k], B = D.RouteNodes[k + 1];
+		const double GA = D.RouteGround[k], GB = D.RouteGround[k + 1];
+		const FVector Along = B - A;
+		const FVector Dir = Along.GetSafeNormal2D();
+		const FVector Side(Dir.Y, -Dir.X, 0.0);
+		const double Len = Along.Size();
+		const bool bArc = ArcTiles.Contains(FIntPoint(It.x, It.y));
+		const FLinearColor Edge = It.bad ? ColBad : bKeep ? ColKeep : State.bOk ? ColBuild : ColWarn;
+		const auto Track = [&](double Lift)
+		{
+			// The bed (solid, shaded by its own slope), its bright edges, and the two rails.
+			const FVector M = (A + B) * 0.5 + Up * (Lift + 0.2);
+			if (!bArc) { Slab(M, Along, Side, Len, Shoulder * 2.0, 0.4, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColBallastFill, FVector::CrossProduct(Along, Side))); }
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Shoulder * S) + Up * (Lift + 0.45), B + Side * (Shoulder * S) + Up * (Lift + 0.45), EW, 0.1, Faded(Edge, 0.9f)); }
+			if (!bArc)
+			{
+				for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * (Lift + 0.55), B + Side * (Gauge * S) + Up * (Lift + 0.55), RailT, 0.15, It.bad ? ColBad : ColRailSteel); }
+			}
+		};
+		if (bKeep) { for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (Gauge * S) + Up * 0.5, B + Side * (Gauge * S) + Up * 0.5, RailT, 0.12, ColKeep); } PrevSign[0] = PrevSign[1] = 0; continue; }
+		if (It.layer == wb::kLayerBridge)
+		{
+			// The deck as a girder under the track, a pier under each tile down to the ground or the water, and its shadow.
+			const FVector M = (A + B) * 0.5;
+			Slab(M - Up * 0.6, Along, Side, Len, 5.4, 1.2, It.bad ? Faded(ColBad, 0.6f) : Shaded(ColDeck, Side));
+			double Foot = GroundAt(M.X, M.Y);
+			if (Map.has_tile(It.x, It.y) && Map.tile(It.x, It.y).water_level != wb::kNoWater) { Foot = FMath::Max(Foot, double(Map.tile(It.x, It.y).water_level)); }
+			const double PierTop = M.Z - 1.2;
+			if (PierTop - Foot > 0.8)
+			{
+				Slab(FVector(M.X, M.Y, (Foot + PierTop) * 0.5), Side, Dir, 4.4, 1.6, PierTop - Foot, It.bad ? Faded(ColBad, 0.55f) : Shaded(ColDeck, Dir));
+				Slab(FVector(M.X, M.Y, (Foot + PierTop) * 0.5), Side, Dir, 4.4, 1.6, PierTop - Foot, Faded(ColBridgeLine, 0.18f));
+			}
+			Slab(FVector(M.X, M.Y, GroundAt(M.X, M.Y) + 0.1), Along, Side, Len, 5.4, 0.02, FLinearColor(0.0f, 0.0f, 0.0f, 0.22f));
+			for (int32 S = -1; S <= 1; S += 2) { Box(A + Side * (2.7 * S) + Up * 0.2, B + Side * (2.7 * S) + Up * 0.2, EW, 0.1, It.bad ? ColBad : ColBridgeLine); }
+			Track(0.0);
+			PrevSign[0] = PrevSign[1] = 0;
+			continue;
+		}
+		if (It.layer == wb::kLayerTunnel)
+		{
+			// Over the bore the hill is darkened on the land, its edges and middle dashed; a portal where it goes in and out.
+			const int32 N = FMath::Max(1, FMath::RoundToInt32(Len / 2.0));
+			for (int32 h = 0; h < N; ++h)
+			{
+				const FVector Q0 = FMath::Lerp(A, B, double(h) / N), Q1 = FMath::Lerp(A, B, double(h + 1) / N);
+				const FVector G0(Q0.X, Q0.Y, GroundAt(Q0.X, Q0.Y) + 0.2), G1(Q1.X, Q1.Y, GroundAt(Q1.X, Q1.Y) + 0.2);
+				Slab((G0 + G1) * 0.5, G1 - G0, Side, FVector::Dist(G0, G1), 6.4, 0.05, It.bad ? Faded(ColBad, 0.4f) : ColBore);
+				if ((h & 1) == 0)
+				{
+					for (int32 S = -1; S <= 1; S += 2) { Box(G0 + Side * (3.2 * S), G1 + Side * (3.2 * S), EW, 0.1, It.bad ? ColBad : ColTunnelLine); }
+					Box(G0, G1, EW * 0.8, 0.1, Faded(It.bad ? ColBad : ColTunnelLine, 0.7f));
+				}
+			}
+			const bool bInBefore = k > 0 && D.RouteItems[k - 1] >= 0 && P.items[size_t(D.RouteItems[k - 1])].layer == wb::kLayerTunnel;
+			const bool bInAfter = k + 1 < Steps && D.RouteItems[k + 1] >= 0 && P.items[size_t(D.RouteItems[k + 1])].layer == wb::kLayerTunnel;
+			if (!bInBefore) { Portal(A, Dir, It.bad); }
+			if (!bInAfter) { Portal(B, -Dir, It.bad); }
+			PrevSign[0] = PrevSign[1] = 0;
+			continue;
+		}
+		// On the land, a bank or a cutting: the bed, and each side's slope as an earth surface from the bed's edge to the land.
+		Track(0.0);
+		const int32 NH = FMath::Max(1, FMath::RoundToInt32(Len / SlopeStep));
+		for (int32 S = 0; S < 2; ++S)
+		{
+			const double Sgn = S == 0 ? 1.0 : -1.0;
+			for (int32 h = (k == 0 ? 0 : 1); h <= NH; ++h)
+			{
+				const double T = double(h) / NH;
+				const FVector Pt = FMath::Lerp(A, B, T);
+				const double Height = Pt.Z - FMath::Lerp(GA, GB, T);
+				const int32 Sign = FMath::Abs(Height) < 0.5 ? 0 : Height > 0.0 ? 1 : -1;
+				const FVector In = Pt + Side * (Shoulder * Sgn) + Up * 0.2;
+				const FVector OutXY = Pt + Side * ((Shoulder + 1.5 * FMath::Abs(Height)) * Sgn);
+				const FVector Out(OutXY.X, OutXY.Y, GroundAt(OutXY.X, OutXY.Y) + 0.15);
+				if (Sign != 0 && PrevSign[S] == Sign)
+				{
+					// The slope between the last sample and this one: a surface in earth, shaded; its toe (or crest) bright.
+					const FVector C = (PrevIn[S] + In + PrevOut[S] + Out) * 0.25;
+					const FVector AxisX = (In + Out) * 0.5 - (PrevIn[S] + PrevOut[S]) * 0.5;
+					const FVector AxisY = (Out + PrevOut[S]) * 0.5 - (In + PrevIn[S]) * 0.5;
+					const FVector Normal = FVector::CrossProduct(AxisX, AxisY);
+					const FLinearColor Earth = It.bad ? Faded(ColBad, 0.45f) : Shaded(Sign > 0 ? ColFillEarth : ColCutEarth, Normal);
+					Slab(C, AxisX, AxisY, AxisX.Size() + 0.15, AxisY.Size(), 0.05, Earth);
+					Box(PrevOut[S], Out, EW * 1.1, 0.1, It.bad ? ColBad : Sign > 0 ? ColBankLine : ColCutLine);
+				}
+				PrevIn[S] = In;
+				PrevOut[S] = Out;
+				PrevSign[S] = Sign;
+			}
+		}
+	}
+}
+
+void AWbBuild::DrawRelaid(const FPlanData& D, double RailW)
+{
+	// build-core 25.3: the company's track relaid at new levels to meet a branch, a join or a station: its rails where they
+	// will lie, teal, so the player sees that the old line moves too.
+	const wb::Plan& P = D.Plan;
+	const FLinearColor ColRelay(0.16f, 0.55f, 0.52f, 0.95f);
+	const double Half = FMath::Max(0.7175, RailW * 1.6);
+	const FVector Up(0, 0, 1);
+	for (int32 i = D.LineItems; i < int32(P.items.size()); ++i)
+	{
+		const wb::PlanItem& It = P.items[size_t(i)];
+		if (It.what != wb::PlanWhat::Track || It.piece >= wb::kPieceCount || It.layer != wb::kLayerSurface) { continue; }
+		const wb::Edge EA = wb::kPieceEndA[It.piece], EB = wb::kPieceEndB[It.piece];
+		const FVector A(It.x * 8.0 + wb::kEdgeHx[EA] * 4.0, It.y * 8.0 + wb::kEdgeHy[EA] * 4.0, wb::formation_edge_mm(It.formation, It.level, EA) / 1000.0);
+		const FVector B(It.x * 8.0 + wb::kEdgeHx[EB] * 4.0, It.y * 8.0 + wb::kEdgeHy[EB] * 4.0, wb::formation_edge_mm(It.formation, It.level, EB) / 1000.0);
+		const FVector Dir = (B - A).GetSafeNormal2D();
+		const FVector Side(Dir.Y, -Dir.X, 0.0);
+		const FLinearColor C = It.bad ? ColBad : ColRelay;
+		Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, C);
+		Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, C);
+	}
+}
+
+void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
+{
+	// docs/ui/building.md 3.4: the land's height where it matters, every 2 m and every 10 m stronger, from the map's corner
+	// heights (marching squares), draped at their height. They are what makes a hill a hill from the game's camera.
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim ? Sim->Snapshot() : nullptr;
+	if (!Snap || !Snap->map) { return; }
+	const wb::Map& Map = Snap->map->map;
+	const double EW = FMath::Clamp(MetresPerPixel() * 1.6, 0.07, 2.5);
+	const double Every = MetresPerPixel() < 0.45 ? 1.0 : 2.0;   // a metre apart close in, two further out; every 5th (10th) stronger
+	const double Major = Every * 5.0;
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	if (!Terrain) { return; }
+	// The land as it is drawn (smooth, not the tiles' whole-metre corners, whose contours run as staircases), sampled
+	// every 4 m: a tile's 3 x 3 points, four cells.
+	for (const FIntPoint& T : Tiles)
+	{
+		if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed
+		double H[3][3];
+		for (int32 J = 0; J < 3; ++J) { for (int32 I = 0; I < 3; ++I) { H[J][I] = Terrain->HeightAt(T.X * 8.0 + I * 4.0, T.Y * 8.0 + J * 4.0); } }
+		for (int32 CJ = 0; CJ < 2; ++CJ)
+		{
+			for (int32 CI = 0; CI < 2; ++CI)
+			{
+				const double C[4] = { H[CJ][CI], H[CJ][CI + 1], H[CJ + 1][CI + 1], H[CJ + 1][CI] };
+				const double X0 = T.X * 8.0 + CI * 4.0, Y0 = T.Y * 8.0 + CJ * 4.0;
+				const FVector2D Q[4] = { FVector2D(X0, Y0), FVector2D(X0 + 4.0, Y0), FVector2D(X0 + 4.0, Y0 + 4.0), FVector2D(X0, Y0 + 4.0) };
+				const double Lo = FMath::Min(FMath::Min(C[0], C[1]), FMath::Min(C[2], C[3])), Hi = FMath::Max(FMath::Max(C[0], C[1]), FMath::Max(C[2], C[3]));
+				for (double Z = FMath::CeilToDouble(Lo / Every) * Every; Z < Hi; Z += Every)
+				{
+					FVector2D Cross[4];
+					int32 N = 0;
+					for (int32 e = 0; e < 4 && N < 4; ++e)
+					{
+						const double A = C[e], B = C[(e + 1) & 3];
+						if ((A < Z) == (B < Z)) { continue; }
+						Cross[N++] = FMath::Lerp(Q[e], Q[(e + 1) & 3], (Z - A) / (B - A));
+					}
+					const bool bMajor = FMath::IsNearlyZero(FMath::Fmod(Z, Major), 0.01);
+					const FLinearColor Col = bMajor ? Faded(ColContour, 0.72f) : ColContour;
+					for (int32 k = 0; k + 1 < N; k += 2) { Box(FVector(Cross[k].X, Cross[k].Y, Z + 0.15), FVector(Cross[k + 1].X, Cross[k + 1].Y, Z + 0.15), bMajor ? EW * 1.7 : EW, 0.04, Col); }
+				}
+			}
+		}
+	}
+}
+
+void AWbBuild::DrawSnapMarks()
+{
+	// docs/ui/building.md 3.1: the ends of track near the pointer, as small warm rings: where a drag would continue a line.
+	FWbRailSim* Sim = Rail.IsValid() ? Rail->GetRailSim() : nullptr;
+	const std::shared_ptr<const wb::Snapshot> Snap = Sim ? Sim->Snapshot() : nullptr;
+	if (!Snap || !Snap->map) { return; }
+	const wb::Map& Map = Snap->map->map;
+	const AWbTerrain* Terrain = AWbTerrain::Get(this);
+	const FIntPoint C(FMath::FloorToInt32(State.PointerMap.X / 8.0), FMath::FloorToInt32(State.PointerMap.Y / 8.0));
+	TMap<FIntPoint, TPair<int32, double>> Nodes;   // node -> pieces touching it, their height there
+	for (int32 TY = C.Y - 8; TY <= C.Y + 8; ++TY)
+	{
+		for (int32 TX = C.X - 8; TX <= C.X + 8; ++TX)
+		{
+			if (!Map.has_tile(TX, TY)) { continue; }
+			const wb::Tile& T = Map.tile(TX, TY);
+			if (T.track == 0) { continue; }
+			for (int32 Pc = 0; Pc < wb::kPieceCount; ++Pc)
+			{
+				if ((T.track & (1u << Pc)) == 0) { continue; }
+				for (const wb::Edge E : { wb::kPieceEndA[Pc], wb::kPieceEndB[Pc] })
+				{
+					TPair<int32, double>& N = Nodes.FindOrAdd(FIntPoint(2 * TX + wb::kEdgeHx[E], 2 * TY + wb::kEdgeHy[E]));
+					++N.Key;
+					N.Value = T.formation != wb::kFormNone ? wb::formation_edge_mm(T.formation, T.formation_level, E) / 1000.0 : (Terrain ? Terrain->HeightAt(TX * 8.0 + 4.0, TY * 8.0 + 4.0) : 0.0);
+				}
+			}
+		}
+	}
+	const double Px = MetresPerPixel();
+	const double W = FMath::Max(0.18, Px * 2.0), S = FMath::Max(1.2, Px * 8.0);
+	for (const TPair<FIntPoint, TPair<int32, double>>& N : Nodes)
+	{
+		if (N.Value.Key != 1) { continue; }
+		const FVector2D P = NodeXY(N.Key.X, N.Key.Y);
+		const double Z = N.Value.Value + 0.5;
+		const FVector2D K[4] = { FVector2D(S, 0.0), FVector2D(0.0, S), FVector2D(-S, 0.0), FVector2D(0.0, -S) };
+		for (int32 i = 0; i < 4; ++i) { Box(FVector(P.X + K[i].X, P.Y + K[i].Y, Z), FVector(P.X + K[(i + 1) & 3].X, P.Y + K[(i + 1) & 3].Y, Z), W, 0.12, Faded(ColSnap, 0.7f)); }
+	}
+}
+
 // ---- The labels (until the interface draws them) --------------------------------------------------
 
 void AWbBuildHud::DrawHUD()
@@ -2395,6 +3615,7 @@ void AWbBuildHud::DrawHUD()
 	FVector2D Pointer;
 	const bool bPointer = Build->GetPointerScreen(Pointer);
 	const float Scale = FMath::Max(Canvas->SizeY / 1080.0f, 1.0f);
+	const float BaseScale = Scale;
 	UFont* Font = GEngine->GetMediumFont();
 	// A scripted pointer is shown, so a recording says where the hand is: a ring, filled while the button is down.
 	// A hand at rest with no tool in it (a film watching its train) is not drawn: it shows again when it moves.
@@ -2410,19 +3631,53 @@ void AWbBuildHud::DrawHUD()
 		}
 		if (Build->IsButtonDown()) { DrawRect(Ring, Pointer.X - 3.0f * Scale, Pointer.Y - 3.0f * Scale, 6.0f * Scale, 6.0f * Scale); }
 	}
-	if (!Build->bDrawLabels || S.Tool == EWbBuildTool::None) { return; }
+	// build-lead: the line's tags (structures at their place, the line in figures by the pointer) are drawn here too while the
+	// interface does not draw them yet (build.part_tags 1), in the same plain style as the rest.
+	const bool bLineTags = Build->bDrawLabels || FWbTune::Get().F(TEXT("build.part_tags"), 0.0f) > 0.5f;
+	if (!bLineTags || S.Tool == EWbBuildTool::None) { return; }
 	const auto Label = [&](const FString& Text, float X, float Y, const FLinearColor& Color)
 	{
 		float W = 0.0f, H = 0.0f;
-		GetTextSize(Text, W, H, Font, Scale);
+		const float TagScale = BaseScale * 1.3f;   // build-lead: tags that read on a 3440 wide screen
+		GetTextSize(Text, W, H, Font, TagScale);
 		// Never cut by the screen's edge (or under the top bar): a label whose place runs off is held inside.
-		X = FMath::Clamp(X, 10.0f * Scale, FMath::Max(10.0f * Scale, float(Canvas->SizeX) - W - 10.0f * Scale));
-		Y = FMath::Clamp(Y, 36.0f * Scale, FMath::Max(36.0f * Scale, float(Canvas->SizeY) - H - 10.0f * Scale));
-		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * Scale, Y - 3.0f * Scale, W + 12.0f * Scale, H + 6.0f * Scale);
-		DrawText(Text, Color, X, Y, Font, Scale);
-		return H + 8.0f * Scale;
+		X = FMath::Clamp(X, 10.0f * TagScale, FMath::Max(10.0f * TagScale, float(Canvas->SizeX) - W - 10.0f * TagScale));
+		Y = FMath::Clamp(Y, 36.0f * TagScale, FMath::Max(36.0f * TagScale, float(Canvas->SizeY) - H - 10.0f * TagScale));
+		DrawRect(FLinearColor(0.03f, 0.04f, 0.05f, 0.78f), X - 6.0f * TagScale, Y - 3.0f * TagScale, W + 12.0f * TagScale, H + 6.0f * TagScale);
+		DrawText(Text, Color, X, Y, Font, TagScale);
+		return H + 8.0f * TagScale;
 	};
 	const FLinearColor White(0.95f, 0.96f, 0.98f), Dim(0.68f, 0.72f, 0.78f), Red(1.0f, 0.42f, 0.36f), Green(0.55f, 0.92f, 0.62f);
+	if (bLineTags && S.bHasPlan)
+	{
+		// Each structure's tag at its place: what it is, how big, its price, and why the tool chose it.
+		for (const FWbBuildPart& Part : S.Parts)
+		{
+			if (!Part.bTag) { continue; }
+			const FVector Screen = Project(Wb::ToUE(Part.MapPos.X, Part.MapPos.Y, Part.MapPos.Z + 2.0), false);
+			if (Screen.Z <= 0.0) { continue; }
+			const FLinearColor Col = Part.bBad ? Red : Part.Kind == EWbPartKind::Bridge ? FLinearColor(0.62f, 0.80f, 1.0f) : Part.Kind == EWbPartKind::Tunnel ? FLinearColor(0.80f, 0.66f, 1.0f)
+				: Part.Kind == EWbPartKind::Embankment ? FLinearColor(1.0f, 0.78f, 0.36f) : FLinearColor(0.95f, 0.58f, 0.36f);
+			const float H = Label(FString::Printf(TEXT("%s · %s"), *Part.Label, *Money(Part.Cost)), float(Screen.X) - 60.0f * Scale, float(Screen.Y) - 34.0f * Scale, Col);
+			if (!Part.Why.IsEmpty()) { Label(Part.Why, float(Screen.X) - 60.0f * Scale, float(Screen.Y) - 34.0f * Scale + H, Dim); }
+		}
+	}
+	if (!Build->bDrawLabels)
+	{
+		// Only the line's figures by the pointer: its length, climb, steepest gradient and the fix, under the interface's chip.
+		if (bPointer && S.bHasPlan && S.Profile.Num() > 1)
+		{
+			float LX = float(Pointer.X) + 22.0f * Scale, LY = float(Pointer.Y) + 64.0f * Scale;
+			const double Climb = S.EndM - S.StartM;
+			FString Fig = FString::Printf(TEXT("%d m · %s %d m"), FMath::RoundToInt32(S.LengthM), Climb >= 0.0 ? TEXT("climbs") : TEXT("falls"), FMath::RoundToInt32(FMath::Abs(Climb)));
+			if (S.SteepestOneIn > 0) { Fig += FString::Printf(TEXT(" · steepest 1 in %d"), S.SteepestOneIn); }
+			if (S.EndNudge != 0) { Fig += FString::Printf(TEXT(" · end %+d m"), S.EndNudge); }
+			if (S.HeightMode == EWbHeightMode::Level) { Fig += TEXT(" · keeping level"); }
+			LY += Label(Fig, LX, LY, Dim);
+			if (!S.bOk && S.Fixes.Num() > 0) { Label(FString::Printf(TEXT("F  %s"), *S.Fixes[0].Text), LX, LY, Green); }
+		}
+		return;
+	}
 	// The problems, each at its place.
 	for (const FWbBuildProblem& Problem : S.Problems)
 	{

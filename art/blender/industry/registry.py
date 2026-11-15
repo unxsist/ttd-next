@@ -86,6 +86,10 @@ ASSETS["shop_1890_a"] = dict(
           "with a privy and wash-house, washing on a line, a wall and gate to the back alley. The side walls at x = +/-4 are party walls on the tile "
           "edges (blank brick gables, a ghost advertisement on the west one) so shops chain into a street; exported strict=False for that. "
           "Anchors: door, chimney_a..c." + _E)
+for _v, _sfx, _what in ((1, "b", "buff brick under old red-brown tile"), (2, "c", "darker red brick under slate")):
+    ASSETS[f"shop_1890_{_sfx}"] = dict(ASSETS["shop_1890_a"], build=(lambda v=_v: e1890.build_shop(1890, v)),
+                                        notes=f"shop_1890_a in {_what}, its own trade on the fascia, its own awning and projecting sign (a high street mixes "
+                                              "a, b and c; every one repaints per instance)." + _E)
 ASSETS["industry_mill_1880_a"] = dict(
     build=lambda: mill1880.build(False), category="building", footprint=[6, 3], footprint_m=[48.0, 24.0], age=0.75, bevel=0.008, strict=False,
     extra=dict(era="brick_and_steam", years=[1860, 1917], floors=5, height_class=4, plot="industry", variant_of=None, becomes="industry_mill_1880_a_loft"),

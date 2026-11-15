@@ -1,0 +1,188 @@
+// wb_drag_probe: how the track drag tool fares on a real map (docs/mechanics/19-earthworks.md). Many
+// drags between random nodes, each planned as the game would: how many come back buildable, why the
+// others do not, what structures they used, and what drag_track and plan cost.
+//
+//   wb_drag_probe [--content dir] (--map file.wbmap | --state file.wbsave) [--drags 500] [--seed 1]
+//                 [--min 20] [--max 400] [--show 5]
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "wb/api.h"
+#include "wb/rng.h"
+#include "wb/text.h"
+#include "wb/tool.h"
+#include "wb/world.h"
+
+using namespace wb;
+
+namespace {
+double ms_since(std::chrono::steady_clock::time_point t0) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
+} // namespace
+
+int main(int argc, char** argv) {
+    std::string content_dir = "content";
+    std::string map_file;
+    std::string state_file;
+    int drags = 500;
+    u64 seed = 1;
+    int min_len = 20;
+    int max_len = 400;
+    int show = 5;
+    bool stay = false;
+    bool kinks = false;
+    bool route = false; // tool::route_track instead of drag_track // the game asks for the widest big curves (curve_radius_m 0); --kinks keeps 45 degree kinks
+    for (int i = 1; i < argc; ++i) {
+        const bool more = i + 1 < argc;
+        if (std::strcmp(argv[i], "--content") == 0 && more) content_dir = argv[++i];
+        else if (std::strcmp(argv[i], "--map") == 0 && more) map_file = argv[++i];
+        else if (std::strcmp(argv[i], "--state") == 0 && more) state_file = argv[++i];
+        else if (std::strcmp(argv[i], "--drags") == 0 && more) drags = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--seed") == 0 && more) seed = static_cast<u64>(std::atoll(argv[++i]));
+        else if (std::strcmp(argv[i], "--min") == 0 && more) min_len = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--max") == 0 && more) max_len = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--show") == 0 && more) show = std::atoi(argv[++i]);
+        else if (std::strcmp(argv[i], "--stay") == 0) stay = true;
+        else if (std::strcmp(argv[i], "--kinks") == 0) kinks = true;
+        else if (std::strcmp(argv[i], "--route") == 0) route = true;
+    }
+    std::string err;
+    const ContentPtr content = load_content_dir(content_dir.c_str(), &err);
+    if (content == nullptr) {
+        std::fprintf(stderr, "%s\n", err.c_str());
+        return 1;
+    }
+    Sim sim(content);
+    std::string bytes;
+    if (!map_file.empty()) {
+        if (!read_file(map_file.c_str(), bytes) || !sim.load_map(bytes, &err)) {
+            std::fprintf(stderr, "cannot load %s: %s\n", map_file.c_str(), err.c_str());
+            return 1;
+        }
+    } else if (!state_file.empty()) {
+        if (!read_file(state_file.c_str(), bytes) || !sim.load_state(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), &err)) {
+            std::fprintf(stderr, "cannot load %s: %s\n", state_file.c_str(), err.c_str());
+            return 1;
+        }
+    } else {
+        std::fprintf(stderr, "--map or --state\n");
+        return 1;
+    }
+    bytes.clear();
+    bytes.shrink_to_fit();
+    World& w = const_cast<World&>(sim.world());
+    w.companies[0].unlimited = true;
+    const Map& m = w.map;
+    Rng rng;
+    rng.seed(seed);
+    int empty = 0, ok = 0, bad = 0, short_of = 0;
+    i64 bends = 0, pieces = 0;
+    std::map<std::string, int> first_codes;
+    std::map<std::string, int> all_codes;
+    std::vector<double> t_drag, t_plan;
+    i64 bridges = 0, tunnels = 0, cut_tiles = 0, fill_tiles = 0;
+    int shown = 0;
+    for (int k = 0; k < drags; ++k) {
+        const i32 len = min_len + static_cast<i32>(rng.below(static_cast<u32>(max_len - min_len + 1)));
+        const i32 x0 = 8 + static_cast<i32>(rng.below(static_cast<u32>(m.width() - 16)));
+        const i32 y0 = 8 + static_cast<i32>(rng.below(static_cast<u32>(m.height() - 16)));
+        const int heading = static_cast<int>(rng.below(8));
+        static const int kDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+        static const int kDy[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+        // A pointer roughly `len` tiles away, a little off the heading.
+        const i32 x1 = clamp_of(x0 + kDx[heading] * len + static_cast<i32>(rng.below(9)) - 4, 4, m.width() - 5);
+        const i32 y1 = clamp_of(y0 + kDy[heading] * len + static_cast<i32>(rng.below(9)) - 4, 4, m.height() - 5);
+        // Starts and ends out at sea are not drags anyone makes.
+        if (m.tile(x0, y0).ground == static_cast<u8>(Ground::Water) || m.tile(x1, y1).ground == static_cast<u8>(Ground::Water)) {
+            --k;
+            continue;
+        }
+        const tool::Node a = tool::nearest_node(x0 * kTileMm + kHalfTileMm, y0 * kTileMm + 1000);
+        const tool::Node b = tool::nearest_node(x1 * kTileMm + kHalfTileMm, y1 * kTileMm + 1000);
+        tool::DragOptions opt;
+        if (stay) opt.profile = tool::Profile::StayLevel;
+        opt.curve_radius_m = kinks ? -1 : 0;
+        auto t0 = std::chrono::steady_clock::now();
+        tool::Node got = b;
+        const Command c = route ? tool::route_track(m, *content, a, b, opt, &got) : tool::drag_track(m, *content, a, b, opt, &got);
+        if (got.hx != b.hx || got.hy != b.hy) ++short_of;
+        t_drag.push_back(ms_since(t0));
+        std::vector<TrackItem> items;
+        track_items_of(c, items);
+        if (items.empty()) {
+            ++empty;
+            first_codes["(empty command)"]++;
+            if (shown < show) {
+                std::printf("empty: (%d,%d) -> (%d,%d) len %d, ground %d..%d\n", x0, y0, x1, y1, len, m.tile_low(x0, y0), m.tile_low(x1, y1));
+                ++shown;
+            }
+            continue;
+        }
+        // Bends: changes of heading along the route (a diagonal run alternates two pieces: no bend).
+        for (std::size_t i = 2; i < items.size(); ++i) {
+            const bool s0 = piece_is_straight(static_cast<Piece>(items[i].piece));
+            const bool s1 = piece_is_straight(static_cast<Piece>(items[i - 1].piece));
+            const bool s2 = piece_is_straight(static_cast<Piece>(items[i - 2].piece));
+            if (s0 != s1 || (s0 && items[i].piece != items[i - 1].piece) || (!s0 && !s1 && !s2 && items[i].piece != items[i - 2].piece)) ++bends;
+        }
+        pieces += static_cast<i64>(items.size());
+        t0 = std::chrono::steady_clock::now();
+        const Plan p = w.plan(c);
+        t_plan.push_back(ms_since(t0));
+        for (const TrackItem& it : items) {
+            if (it.layer == kLayerBridge) ++bridges;
+            if (it.layer == kLayerTunnel) ++tunnels;
+        }
+        for (const PlanItem& pi : p.items) {
+            if (pi.layer != kLayerSurface) continue;
+            const i8 lo = std::min({pi.d[0], pi.d[1], pi.d[2], pi.d[3]});
+            const i8 hi = std::max({pi.d[0], pi.d[1], pi.d[2], pi.d[3]});
+            if (lo < -1) ++cut_tiles;
+            if (hi > 1) ++fill_tiles;
+        }
+        if (p.ok()) {
+            ++ok;
+            continue;
+        }
+        ++bad;
+        first_codes[err_text(p.problems[0].code)]++;
+        std::vector<Err> seen;
+        for (const PlanProblem& pr : p.problems)
+            if (std::find(seen.begin(), seen.end(), pr.code) == seen.end()) {
+                seen.push_back(pr.code);
+                all_codes[err_text(pr.code)]++;
+            }
+        if (shown < show) {
+            const PlanProblem& pr = p.problems[0];
+            std::printf("bad: (%d,%d) -> (%d,%d), %zu pieces, %zu problems, first %s at (%d,%d) n1 %d n2 %d", x0, y0, x1, y1, items.size(), p.problems.size(),
+                        err_text(pr.code), pr.x, pr.y, pr.n1, pr.n2);
+            if (pr.item >= 0) {
+                const PlanItem& it = p.items[static_cast<std::size_t>(pr.item)];
+                const Tile& t = m.tile(it.x, it.y);
+                std::printf(" | item %d/%zu piece %d layer %d level %d form %d; ground %d..%d road %x blocked %d water %d track %x", pr.item, p.items.size(), it.piece, it.layer, it.level,
+                            it.formation, m.tile_low(it.x, it.y), m.tile_high(it.x, it.y), t.road, (t.flags & kTileBlocked) != 0, t.ground == static_cast<u8>(Ground::Water), t.track);
+            }
+            std::printf("\n");
+            ++shown;
+        }
+    }
+    std::sort(t_drag.begin(), t_drag.end());
+    std::sort(t_plan.begin(), t_plan.end());
+    const auto pct = [](const std::vector<double>& v, double q) { return v.empty() ? 0.0 : v[std::min(v.size() - 1, static_cast<std::size_t>(q * static_cast<double>(v.size())))]; };
+    std::printf("\n%d drags of %d to %d tiles on %s: %d buildable, %d with problems, %d empty\n", drags, min_len, max_len, m.name.c_str(), ok, bad, empty);
+    std::printf("ended short of the pointer: %d; %.2f bends a route, %.0f pieces a route\n", short_of, static_cast<double>(bends) / drags, static_cast<double>(pieces) / drags);
+    std::printf("bridge tiles %lld, tunnel tiles %lld, tiles with >1 m cut %lld, >1 m fill %lld\n", static_cast<long long>(bridges), static_cast<long long>(tunnels),
+                static_cast<long long>(cut_tiles), static_cast<long long>(fill_tiles));
+    std::printf("first problem:\n");
+    for (const auto& [k, v] : first_codes) std::printf("  %5d  %s\n", v, k.c_str());
+    std::printf("any problem:\n");
+    for (const auto& [k, v] : all_codes) std::printf("  %5d  %s\n", v, k.c_str());
+    std::printf("drag_track ms: median %.3f, 90%% %.3f, 99%% %.3f, max %.3f\n", pct(t_drag, 0.5), pct(t_drag, 0.9), pct(t_drag, 0.99), t_drag.empty() ? 0 : t_drag.back());
+    std::printf("plan ms:       median %.3f, 90%% %.3f, 99%% %.3f, max %.3f\n", pct(t_plan, 0.5), pct(t_plan, 0.9), pct(t_plan, 0.99), t_plan.empty() ? 0 : t_plan.back());
+    return 0;
+}

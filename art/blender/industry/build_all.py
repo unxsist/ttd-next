@@ -27,6 +27,14 @@ import mats  # noqa: E402
 import registry  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _geo(part):
@@ -65,6 +73,8 @@ def make(asset_id, shots=("far", "near"), do_export=True):
         age = built.get("age", spec.get("age", 0.6))
         extra = {"footprint_m": spec.get("footprint_m"), "made_by": "art/blender/industry", "age": age, "suggested_age": age, "height_m": round(float(hi[2]), 2)}
         extra.update(spec.get("extra", {}))
+        if getattr(main, "painted", False):      # paint schemes per instance (docs/art/town-colour.md 3)
+            extra["paint"] = {"era": ("1890", "1930", "1965", "1995", "2045").index(main.era)}
         if len(made) < len(part_obs):
             extra["shared_part_meshes"] = sorted(made)
         side = wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=main.anchors, parts=parts_meta, notes=spec.get("notes", ""),

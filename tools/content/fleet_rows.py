@@ -52,30 +52,41 @@ def rail_geometry(d):
 #     extra keys (cab, capacity, tender, successor, needs, fare, stays_with_engine)
 RAIL = [
     # The early tender engines and their tender.
-    ('tender_early_a', 'Four- and six-wheel tender', 'tender', 'Ashby & Kell', 'tender', (1850, 1930), 0, 0, 0, 22, 900, 80, 40, 0, None,
+    # Each engine has its own tender (it wears the engine's livery).
+    ('tender_1850_a', 'Lapwing four-wheel tender', 'tender', 'Ashby & Kell', 'tender', (1850, 1885), 0, 0, 0, 16, 700, 60, 35, 0, None,
+     dict(stays_with_engine=True)),
+    ('tender_1850_b', 'Dunlin six-wheel tender', 'tender', 'Northgate Works', 'tender', (1850, 1890), 0, 0, 0, 20, 800, 70, 35, 0, None,
+     dict(stays_with_engine=True)),
+    ('tender_1865_a', 'Plover six-wheel tender', 'tender', 'Ashby & Kell', 'tender', (1865, 1905), 0, 0, 0, 22, 900, 80, 35, 0, None,
+     dict(stays_with_engine=True)),
+    ('tender_early_a', 'Dotterel six-wheel tender', 'tender', 'Calderbank Foundry', 'tender', (1878, 1930), 0, 0, 0, 24, 1000, 80, 40, 0, None,
      dict(stays_with_engine=True)),
     ('loco_single_1850_a', 'Lapwing class 2-2-2', 'express', 'Ashby & Kell', 'loco', (1850, 1885), 80, 220, 32, 28, 4800, 800, 35, 880, 'steam',
-     dict(cab='front', tender='tender_early_a', successor='loco_express_a')),
+     dict(cab='front', tender='tender_1850_a', successor='loco_express_a')),
     ('loco_early_1850_a', 'Dunlin class 0-4-2', 'mixed', 'Northgate Works', 'loco', (1850, 1890), 50, 200, 48, 30, 3800, 650, 35, 920, 'steam',
-     dict(cab='front', tender='tender_early_a', successor='loco_goods_1880_a')),
-    ('loco_2_4_0_1865_a', 'Plover class 2-4-0', 'mixed', 'Ashby & Kell', 'loco', (1865, 1905), 85, 320, 50, 34, 5600, 950, 35, 900, 'steam',
-     dict(cab='front', tender='tender_early_a', successor='loco_mixed_1906_a')),
+     dict(cab='front', tender='tender_1850_b', successor='loco_goods_1880_a')),
+    ('loco_passenger_1865_a', 'Plover class 2-4-0', 'mixed', 'Ashby & Kell', 'loco', (1865, 1905), 85, 320, 50, 34, 5600, 950, 35, 900, 'steam',
+     dict(cab='front', tender='tender_1865_a', successor='loco_mixed_1906_a')),
     ('loco_goods_1880_a', 'Dotterel class 0-6-0 goods', 'freight', 'Calderbank Foundry', 'loco', (1878, 1930), 55, 380, 80, 38, 6000, 950, 40, 930, 'steam',
      dict(cab='front', tender='tender_early_a', successor='loco_heavy_1911_a')),
     # The big steam of 1906-1968.
-    ('tender_large_a', 'Large six-wheel tender', 'tender', 'Northgate Works', 'tender', (1906, 1965), 0, 0, 0, 46, 2000, 120, 40, 0, None,
+    ('tender_large_a', 'Osprey large tender', 'tender', 'Northgate Works', 'tender', (1906, 1965), 0, 0, 0, 46, 2000, 120, 40, 0, None,
      dict(stays_with_engine=True)),
     ('loco_mixed_1906_a', 'Osprey class 4-6-0', 'mixed', 'Northgate Works', 'loco', (1906, 1960), 105, 900, 110, 70, 11000, 1700, 40, 920, 'steam',
-     dict(cab='front', tender='tender_large_a', successor='loco_standard_1946_a')),
+     dict(cab='front', tender='tender_large_a', successor='loco_mixed_1946_a')),
+    ('tender_large_b', 'Bittern large tender', 'tender', 'Calderbank Foundry', 'tender', (1911, 1965), 0, 0, 0, 48, 2000, 120, 40, 0, None,
+     dict(stays_with_engine=True)),
     ('loco_heavy_1911_a', 'Bittern class 2-8-0', 'freight', 'Calderbank Foundry', 'loco', (1911, 1965), 70, 1000, 160, 72, 12500, 1900, 40, 920, 'steam',
-     dict(cab='front', tender='tender_large_a', successor='loco_heavy_1952_a')),
+     dict(cab='front', tender='tender_large_b', successor='loco_heavy_1954_a')),
+    ('tender_large_c', 'Goshawk large tender', 'tender', 'Ashby & Kell', 'tender', (1922, 1958), 0, 0, 0, 50, 2200, 120, 35, 0, None,
+     dict(stays_with_engine=True)),
     ('loco_express_1922_a', 'Goshawk class 4-6-0 express', 'express', 'Ashby & Kell', 'loco', (1922, 1958), 135, 1300, 120, 80, 14000, 2200, 35, 890, 'steam',
-     dict(cab='front', tender='tender_large_a', successor='loco_stream_1937_a')),
+     dict(cab='front', tender='tender_large_c', successor='loco_stream_1937_a')),
     ('tender_late_a', 'High-sided tender', 'tender', 'Northgate Works', 'tender', (1946, 1968), 0, 0, 0, 50, 2200, 120, 30, 0, None,
      dict(stays_with_engine=True)),
-    ('loco_standard_1946_a', 'Redstart class 2-6-0', 'mixed', 'Northgate Works', 'loco', (1946, 1966), 100, 950, 125, 60, 12000, 1500, 30, 950, 'steam',
+    ('loco_mixed_1946_a', 'Redstart class 2-6-0', 'mixed', 'Northgate Works', 'loco', (1946, 1966), 100, 950, 125, 60, 12000, 1500, 30, 950, 'steam',
      dict(cab='front', tender='tender_late_a', successor='loco_diesel_1959_bobo_a')),
-    ('loco_heavy_1952_a', 'Fieldfare class 2-10-0', 'freight', 'Calderbank Foundry', 'loco', (1952, 1968), 80, 1500, 200, 88, 17000, 2300, 30, 920, 'steam',
+    ('loco_heavy_1954_a', 'Fieldfare class 2-10-0', 'freight', 'Calderbank Foundry', 'loco', (1952, 1968), 80, 1500, 200, 88, 17000, 2300, 30, 920, 'steam',
      dict(cab='front', tender='tender_late_a', successor='loco_diesel_1976_heavy_a')),
     # Units and railcars.
     ('emu_1932_a_cab', 'Starling cab car', 'suburban', 'Harrowfield Electric', 'loco', (1930, 1975), 90, 250, 40, 38, 6000, 600, 35, 920, 'electric',
@@ -127,13 +138,16 @@ RAIL = [
 # ---- Water (3.5): id, asset, name, years, waters, km/h, cargo rows {cargo: units}, price, running cost, life ----------
 BULK = ('coal', 'grain', 'iron_ore', 'pulp', 'wood', 'planks', 'flour', 'goods', 'paper', 'steel')
 WATER = [
-    ('collier', 'ship_collier_1860_a', 'Steam collier', (1860, 1935), 'river', 15, {c: 300 for c in BULK}, 5000, 900, 35),
+    ('collier', 'ship_collier_1860_a', 'Steam collier', (1860, 1935), 'river', 15,
+     {c: 300 for c in ('coal', 'iron_ore', 'grain', 'goods', 'steel', 'wood', 'planks')}, 5000, 900, 35),
     ('steamer', 'ship_steamer_1895_a', 'River steamer', (1895, 1960), 'river', 20, {'passengers': 400}, 12000, 2000, 35),
     ('bulk1960', 'ship_bulk_1960_a', 'Bulk coaster', (1960, 2040), 'river', 22, {c: 1500 for c in BULK}, 26000, 4200, 35),
-    ('tanker1960', 'ship_bulk_1960_tank_a', 'Product tanker', (1960, 2040), 'river', 22, {'oil': 1200, 'fuel': 1200}, 26000, 4000, 35),
+    ('tanker1960', 'ship_bulk_1960_tank_a', 'Product tanker', (1960, 2040), 'river', 22, {'oil': 1400, 'fuel': 1400}, 26000, 4000, 35),
     ('hydrofoil', 'ship_hydrofoil_1965_a', 'Hydrofoil', (1965, 2010), 'river', 60, {'passengers': 150}, 24000, 4500, 25),
     ('containerbarge', 'ship_containerbarge_1990_a', 'Container barge', (1990, 0), 'canal', 14, {'goods': 600}, 14000, 1500, 40),
     ('waterbus', 'ship_waterbus_1998_a', 'Water bus', (1998, 0), 'canal', 20, {'passengers': 100}, 6000, 700, 30),
+    ('pushconvoy', 'ship_pushconvoy_2025_a', 'Electric push convoy', (2025, 0), 'canal', 12, {c: 800 for c in BULK}, 20000, 1100, 40),
+    ('eferry', 'ship_eferry_2035_a', 'Electric ferry', (2035, 0), 'sea', 35, {'passengers': 800}, 45000, 3500, 35),
 ]
 
 # ---- Air (3.6): id, name, years, seats, bags, km/h cruise, approach km/h, cruise level m, runway, tiles, fee, price, running, life
@@ -153,7 +167,8 @@ def roster_ids():
     if '# ---- fleet ----' in s:
         s = s[:s.index('# ---- fleet ----')] + s[s.index('# ---- end fleet ----'):]
     ids = set(re.findall(r'^vehicle (\S+)$', s, re.M))
-    ids |= {r[0] for r in RAIL if sidecar('rolling', r[0]) is not None}
+    landed = {r[0] for r in RAIL if sidecar('rolling', r[0]) is not None}
+    ids |= {r[0] for r in RAIL if r[0] in landed and (not r[15].get('tender') or r[15]['tender'] in landed)}  # an engine waits for its tender
     return ids
 
 def rail_rows():
@@ -192,7 +207,7 @@ def water_rows():
         if d is None:
             waiting.append(asset)
             continue
-        beam = mm(d['bounds']['max'][0] - d['bounds']['min'][0])
+        beam = mm(d['beam']) if 'beam' in d else mm(d['bounds']['max'][0] - d['bounds']['min'][0])
         for c, units in cargo.items():
             label = {'iron_ore': 'ore'}.get(c, c)
             duty = 'passenger' if c == 'passengers' else ('mail' if c == 'mail' else 'freight_water')

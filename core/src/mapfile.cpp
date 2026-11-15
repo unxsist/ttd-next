@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "sim_internal.h"
+#include "wb/road.h"
 #include "wb/text.h"
 
 namespace wb {
@@ -507,6 +508,31 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
             for (int i = 0; i < 5; ++i)
                 if (!parse_i32(ln[static_cast<std::size_t>(i) + 1], a[i])) return ld.fail("road needs: x y class edges surface");
             if (!ld.run(cmd::set_road(a[0], a[1], a[2], a[3], a[4]))) return false;
+        } else if (k == "roadcurve") {
+            // roadcurve hx hy heading left|right radius_mm: a big road curve (docs/core/api.md 24.2)
+            i32 hx = 0, hy = 0, heading = -1, radius = 0;
+            if (!parse_i32(ln[1], hx) || !parse_i32(ln[2], hy) || !parse_i32(ln[3], heading) || heading < 0 || heading > 7 || (ln[4] != "left" && ln[4] != "right") ||
+                !parse_i32(ln[5], radius))
+                return ld.fail("roadcurve needs: hx hy heading left|right radius_mm");
+            if (!ld.run(cmd::set_road_curve(hx, hy, heading, ln[4] == "right" ? 1 : -1, radius))) return false;
+        } else if (k == "plan" && ln[1] == "motorway") {
+            // plan motorway <year> <gen|-1> <x y (mm) ...> [interchange <hx hy> ...]: the road authority lays it that year (docs/core/api.md 24.6)
+            i32 year = 0, gen = -1;
+            if (!parse_i32(ln[2], year) || !parse_i32(ln[3], gen)) return ld.fail("plan motorway needs: year gen x0 y0 x1 y1 ... [interchange hx hy ...]");
+            std::vector<std::pair<i32, i32>> pts, ics;
+            bool ic = false;
+            for (std::size_t i = 4; i < ln.size();) {
+                if (ln[i] == "interchange") {
+                    ic = true;
+                    ++i;
+                    continue;
+                }
+                i32 a = 0, b = 0;
+                if (!parse_i32(ln[i], a) || !parse_i32(ln[i + 1], b)) return ld.fail("plan motorway: points come in pairs");
+                (ic ? ics : pts).push_back({a, b});
+                i += 2;
+            }
+            if (!ld.run(cmd::plan_motorway(year, gen, pts, ics))) return false;
         } else if (k == "plan") {
             i32 n = 0;
             if (!parse_i32(ln[2], n) || n < 1 || n > static_cast<i32>(town_ids.size())) return ld.fail("plan refers to an unknown town number");
@@ -726,8 +752,12 @@ void map_save_text(const World& world, std::string& out) {
     }
 
     out += "\n# Ground per tile:";
+    bool ground_used[static_cast<int>(Ground::Count)] = {};
+    for (u32 i = 0; i < m.tile_count(); ++i)
+        if (m.tile_at(i).ground < static_cast<u8>(Ground::Count)) ground_used[m.tile_at(i).ground] = true;
     for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
         if (static_cast<Ground>(g) == Ground::Water) continue;
+        if (g > static_cast<int>(Ground::Garden) && !ground_used[g]) continue; // (the kinds of api.md 23.2 only when used: older maps keep their text)
         out += " ";
         out.push_back(ground_code(static_cast<Ground>(g)));
         out += "=";
@@ -837,6 +867,42 @@ void map_save_text(const World& world, std::string& out) {
             append_int(out, road_surface(t.road));
             out += "\n";
         }
+    }
+    for (std::size_t i = 0; i < world.motorway_plans.size(); ++i) {
+        const MotorwayPlan& p = world.motorway_plans[i];
+        if (p.state != 0) continue; // a laid one is on the map
+        if (i == 0) out += "\n# plan motorway year gen x y ... [interchange hx hy ...]   (the road authority lays it that year)\n";
+        out += "plan motorway ";
+        append_int(out, p.opens);
+        out += " ";
+        append_int(out, p.gen);
+        for (const auto& q : p.points) {
+            out += " ";
+            append_int(out, q.first);
+            out += " ";
+            append_int(out, q.second);
+        }
+        if (!p.interchanges.empty()) out += " interchange";
+        for (const auto& q : p.interchanges) {
+            out += " ";
+            append_int(out, q.first);
+            out += " ";
+            append_int(out, q.second);
+        }
+        out += "\n";
+    }
+    for (std::size_t i = 0; i < m.road_curves.size(); ++i) {
+        const TrackCurve& cv = m.road_curves[i];
+        if (i == 0) out += "\n# roadcurve hx hy heading left|right radius_mm   (a big road curve: its corner node, the heading in)\n";
+        out += "roadcurve ";
+        append_int(out, cv.hx);
+        out += " ";
+        append_int(out, cv.hy);
+        out += " ";
+        append_int(out, cv.heading);
+        out += cv.turn > 0 ? " right " : " left ";
+        append_int(out, cv.radius_mm);
+        out += "\n";
     }
 
     out += "\n# track x y pieces\n";

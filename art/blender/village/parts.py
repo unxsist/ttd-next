@@ -98,6 +98,8 @@ class Shell:
             zz += [a + (z - a) * (i + 1) / nsub for i in range(nsub)]
         zs = zz
         verts, index, faces, uvs, cols, slots = [], {}, [], [], [], []
+        alphas = []
+        cur_pa = [1.0]      # mat may return (slot, tint, paint alpha): a paint cell of the wall (vg.paint_alpha; docs/art/town-colour.md)
         perim = 0.0
 
         def vid(p, key):
@@ -110,7 +112,7 @@ class Shell:
         def emit(pts3, uv, slot, col):
             if len(pts3) < 3:
                 return
-            key = (slot, tuple(round(c, 3) for c in col))
+            key = (slot, tuple(round(c, 3) for c in col), cur_pa[0])
             ids = [vid(p, key) for p in pts3]
             clean, cuv = [], []
             for i, q in zip(ids, uv):
@@ -127,6 +129,7 @@ class Shell:
             uvs.append(cuv)
             while len(cols) < len(verts):
                 cols.append(col)
+                alphas.append(cur_pa[0])
 
         for k in walls:
             w = self.walls[k]
@@ -166,7 +169,11 @@ class Shell:
                 for j in range(len(zs) - 1):
                     sa, sb, za, zb = ss[i], ss[i + 1], zs[j], zs[j + 1]
                     sm, zm = (sa + sb) / 2, (za + zb) / 2
-                    slot, col = mat(k, sm, zm) if callable(mat) else mat
+                    r_ = mat(k, sm, zm) if callable(mat) else mat
+                    slot, col = r_[0], r_[1]
+                    cur_pa[0] = (r_[2] if len(r_) > 2 and r_[2] is not None and g.era is not None else 1.0)
+                    if cur_pa[0] < 1.0:
+                        g.painted = True
                     o = opening_at(sm, zm)
                     if o is not None:
                         # reveal faces where this hole cell touches wall
@@ -229,16 +236,17 @@ class Shell:
             perim += L
         while len(cols) < len(verts):
             cols.append((1, 1, 1))
+            alphas.append(1.0)
         if shade is not None:
             # an airbrush pass: a little darker toward the ground, where rain splashes
             cols = [tuple(c * shade(v) for c in col) for col, v in zip(cols, verts)]
         # one piece per slot would split the weld; keep one piece with a slot per face
         allf = [f for f, _ in faces]
         alluv = [q for uv in uvs for q in uv]
-        _add_multi(g, verts, allf, [s for _, s in faces], cols, alluv, bevel, uvoff)
+        _add_multi(g, verts, allf, [s for _, s in faces], cols, alluv, bevel, uvoff, alphas=alphas if any(a < 1.0 for a in alphas) else None)
 
 
-def _add_multi(g, verts, faces, slots, cols, uvs, bevel, uvoff):
+def _add_multi(g, verts, faces, slots, cols, uvs, bevel, uvoff, alphas=None):
     """Geo.add for a welded piece whose faces use different slots."""
     b = g.bufs[bool(bevel)]
     v = np.asarray(verts, np.float64).reshape(-1, 3)
@@ -249,8 +257,12 @@ def _add_multi(g, verts, faces, slots, cols, uvs, bevel, uvoff):
         b.F.append(tuple(int(i) + base for i in f))
         b.M.append(s)
     b.UV.append(np.asarray(uvs, np.float64).reshape(-1, 2) + np.asarray(uvoff, np.float64))
-    b.C.append(np.asarray(cols, np.float64).reshape(-1, 3))
-    b.A.append(np.full(len(v), g._paint[-1]))
+    alpha, f, sl = g._paint[-1]
+    if sl is not None and not set(slots) <= set(sl):
+        alpha, f = 1.0, None
+    c = np.asarray(cols, np.float64).reshape(-1, 3)
+    b.C.append(np.clip(c * f, 0.0, 1.0) if f is not None else c)
+    b.A.append(np.asarray(alphas, np.float64) if alphas is not None else np.full(len(v), alpha))
     b.n += len(v)
 
 
@@ -382,6 +394,11 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
     """A complete window in its opening. kind "sash": two sashes, the lower one set back; "casement": two leaves and a top light;
     "fixed": one frame with bars (shop fronts, dormers). panes: (across, up) per sash or leaf."""
     col = col or mats.WHITE
+    with g.paint("joinery", base=col, slots=("m_paint",)):
+        _window(g, w, h, rng, kind, panes, col, sill_col, head, brick, shutters, flowerbox, interior, set_back, lit, with_sill, worn, damage)
+
+
+def _window(g, w, h, rng, kind, panes, col, sill_col, head, brick, shutters, flowerbox, interior, set_back, lit, with_sill, worn, damage):
     t = 0.055
     y0 = set_back
     if with_sill:
@@ -438,6 +455,15 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
             g.beam((cx, y0 + 0.06, cz), (cx + dx, y0 + 0.06, cz + dz), 0.004, 0.002, "m_matte", (0.75, 0.78, 0.8), up=(0, 1, 0))
     _interior(g, w, h, rng, depth=set_back + 0.26, mode=interior)
     if shutters is not None:
+        with g.paint("door", base=shutters, slots=("m_paint",)):
+            _shutters(g, w, h, rng, shutters)
+    if flowerbox:
+        with g.paint(None):
+            flower_box(g, w, rng)
+
+
+def _shutters(g, w, h, rng, shutters):
+    if True:
         sw = w / 2 + 0.01
         for sgn in (-1, 1):
             xa = sgn * (w / 2 + 0.035)
@@ -451,8 +477,6 @@ def window(g, w, h, rng, kind="sash", panes=(2, 2), col=None, sill_col=None, hea
             # strap hinges in black iron
             for zb in (h * 0.16 + 0.02, h * 0.8 + 0.02):
                 g.box((min(xa, xa - sgn * 0.03), -0.064, zb), (max(xa, xa + sgn * 0.16), -0.058, zb + 0.03), "m_iron", mats.IRON)
-    if flowerbox:
-        flower_box(g, w, rng)
 
 
 def flower_box(g, w, rng, z=-0.1):
@@ -476,11 +500,17 @@ def flower_box(g, w, rng, z=-0.1):
 
 # ---------------------------------------------------------------- doors
 
-def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1, step_h=0.17, step_col=None, hood=None, knob=True, with_steps=True, planks=False, anchor=None, worn=0.0):
+def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1, step_h=0.17, step_col=None, hood=None, knob=True, with_steps=True, planks=False, anchor=None, worn=0.0,
+         paint=("joinery", "door")):
     """A panelled front door in its opening, with stone steps below. h is the door leaf's height; a fanlight adds to it above
     (the opening must be h + fanlight tall). The origin is the threshold's centre."""
     col = col or mats.DOOR["green"]
     frame_col = frame_col or mats.WHITE
+    with g.paint(paint[0], base=frame_col, slots=("m_paint",)):
+        _door(g, w, h, rng, col, frame_col, panels, fanlight, steps, step_h, step_col, hood, knob, with_steps, planks, anchor, worn, paint[1])
+
+
+def _door(g, w, h, rng, col, frame_col, panels, fanlight, steps, step_h, step_col, hood, knob, with_steps, planks, anchor, worn, leaf_group="door"):
     t = 0.07
     y0 = 0.06
     H = h + fanlight
@@ -497,6 +527,8 @@ def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1
         top = h - t
     x0, x1, z0, z1 = -w / 2 + t, w / 2 - t, 0.02, top
     yd = y0 + 0.035
+    leaf = g.paint(leaf_group, base=col, slots=("m_paint",))
+    leaf.__enter__()
     g.box((x0, yd, z0), (x1, yd + 0.05, z1), "m_paint", tuple(c * 0.82 for c in col))
     if planks:
         nb = 5
@@ -517,6 +549,7 @@ def door(g, w, h, rng, col=None, frame_col=None, panels=4, fanlight=0.0, steps=1
             hh = s * (1.6 if i == 0 else 1.0)
             g.box((x0 + s, yy, zr), (-s / 2, yd, zr + hh), "m_paint", col)
             g.box((s / 2, yy, zr), (x1 - s, yd, zr + hh), "m_paint", col)
+    leaf.__exit__()
     if worn > 0:
         # the paint has gone at the foot, where rain splashes and boots scuff: bare grey wood in ragged steps
         nseg = 5

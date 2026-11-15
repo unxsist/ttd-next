@@ -23,6 +23,14 @@ import mats  # noqa: E402
 import vg  # noqa: E402
 
 ARGS = dict(a[2:].split("=", 1) if "=" in a else (a[2:], "1") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []))
+if "cpumask" in ARGS:
+    # --cpumask: bake the weathering masks on the CPU at below-normal priority (the mask baker's switch for a long GPU queue)
+    os.environ["TTD_WMASK_DEVICE"] = "CPU"
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def build_paint_test():
@@ -45,8 +53,204 @@ def build_paint_test():
                                  "code k = 8 + 12 r + c: alpha byte 255 - 2 k for k < 128; k = 128 and 129 are alpha 1 (not paint)."}
 
 
+# ---------------------------------------------------------------- street pieces (docs/art/town-colour.md 5); placed by the map generator
+import math  # noqa: E402
+import random  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+FLAG = [mats.srgb(h) for h in ("#B8342A", "#E2DCCB", "#2F4E86", "#D9A52E", "#3E7A4A", "#C8642A", "#B8342A", "#E2DCCB", "#2F4E86")]   # faded cotton bunting
+
+
+def build_bunting(seed=1):
+    """prop_town_bunting_a: bunting across a high street. Two slim painted poles at the kerbs (y = +/-4.6, 5.6 m high), three
+    sagging strings of small triangular cotton flags between them, a little wind in each. X runs along the street; the
+    whole thing spans the road in Y. About 1,500 triangles."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1890"
+    pc = vg.tint(mats.srgb("#2B4A3C"), rng, 0.05, 0.01)
+    for sy in (-4.6, 4.6):
+        with g.paint("iron", base=pc, slots=("m_paint",)):
+            g.tube([(0.0, sy, -0.3), (0.0, sy, 5.6)], 0.045, "m_paint", pc, segs=8)
+            g.lathe([(0.0, 0.0), (0.07, 0.0), (0.05, 0.12), (0.0, 0.2)], 8, "m_paint", pc, center=(0.0, sy, 5.6))
+        g.box((-0.12, sy - 0.12, -0.3), (0.12, sy + 0.12, 0.05), "m_stone_concrete", (0.75, 0.74, 0.72), skip=("z0",))
+    for k, (z_top, sag, dx) in enumerate(((5.35, 0.85, -0.15), (4.95, 1.0, 0.1), (5.15, 0.7, 0.3))):
+        n = 34
+        pts = []
+        for i in range(n + 1):
+            t = i / n
+            y = -4.55 + 9.1 * t
+            z = z_top - sag * 4 * t * (1 - t)
+            pts.append((dx + 0.08 * math.sin(t * 9 + k), y, z))
+        g.tube(pts, 0.006, "m_matte", (0.55, 0.52, 0.46), segs=3)
+        for i in range(1, n):
+            p = np.array(pts[i])
+            q = np.array(pts[i + 1])
+            c = vg.tint(FLAG[(i + k * 3) % len(FLAG)], rng, 0.08, 0.03)
+            sw = rng.uniform(-0.06, 0.06)
+            tip = (p + q) / 2 + np.array([sw, 0.0, -0.26])
+            g.add([tuple(p), tuple(q), tuple(tip)], [(0, 1, 2)], "m_matte", c)
+            g.add([tuple(q), tuple(p), tuple(tip + np.array([0.004, 0, 0]))], [(0, 1, 2)], "nosnow_under", tuple(v * 0.8 for v in c))
+    return {"main": g, "notes": "Bunting across a high street (free object): X along the street, the two poles at the kerbs y = +/-4.6 m. "
+                                 "Place one every 3 to 5 tiles in market towns. Flags colour baked; the poles repaint per instance (iron group)."}
+
+
+def build_planter_1965(seed=3):
+    """prop_town_planter_1965_a: a precinct planter of the 1960s, a hexagon of exposed-aggregate concrete 2.2 m across and
+    0.55 m high with a seat edge, earth to near the rim and bedding plants (the flora area's flowers) in it."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    r0, r1, h = 1.1, 0.92, 0.55
+    ring = [(r0 * math.cos(math.radians(30 + 60 * i)), r0 * math.sin(math.radians(30 + 60 * i))) for i in range(6)]
+    inner = [(r1 * math.cos(math.radians(30 + 60 * i)), r1 * math.sin(math.radians(30 + 60 * i))) for i in range(6)]
+    for i in range(6):
+        a, b = ring[i], ring[(i + 1) % 6]
+        c, d = inner[(i + 1) % 6], inner[i]
+        g.add([(a[0], a[1], -0.1), (b[0], b[1], -0.1), (b[0], b[1], h), (a[0], a[1], h)], [(0, 1, 2, 3)], "m_stone_concrete", vg.tint((0.86, 0.85, 0.82), rng, 0.04, 0.01))
+        g.add([(a[0], a[1], h), (b[0], b[1], h), (c[0], c[1], h), (d[0], d[1], h)], [(0, 1, 2, 3)], "m_stone_concrete", (0.9, 0.89, 0.86))
+        g.add([(d[0], d[1], h), (c[0], c[1], h), (c[0], c[1], h - 0.08), (d[0], d[1], h - 0.08)], [(0, 1, 2, 3)], "m_stone_concrete", (0.7, 0.7, 0.68))
+    g.add([(p[0], p[1], h - 0.08) for p in inner], [tuple(range(6))], "m_matte", mats.srgb("#3E3226"))
+    for k in range(5):
+        a = rng.uniform(0, 2 * math.pi)
+        rr = rng.uniform(0.0, 0.55)
+        T.plant(g, P, rng.choice(("flowers_patch_a", "flowers_patch_b", "flowers_patch_a")), (rr * math.cos(a), rr * math.sin(a), h - 0.08), rng, 0.55)
+    return {"main": g, "plants": P, "notes": "Precinct planter of the 1960s (free object), 2.2 m across, bedding plants in flower."}
+
+
+def build_bikes(seed=5):
+    """prop_town_bikes_a: three bicycles left against a Sheffield-style hoop stand (two hoops), 2.4 m along X, front -Y."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    for x in (-0.6, 0.6):
+        g.tube([(x - 0.35, 0.0, -0.15), (x - 0.35, 0.0, 0.62), (x - 0.25, 0.0, 0.8), (x + 0.25, 0.0, 0.8), (x + 0.35, 0.0, 0.62), (x + 0.35, 0.0, -0.15)], 0.024, "m_zinc", T.GALV, segs=6)
+    for i, x in enumerate((-0.95, -0.25, 0.75)):
+        T.bike(g, x, -0.32 if i % 2 == 0 else 0.32, 90 + rng.uniform(-6, 6) + (180 if i == 1 else 0), rng, lean=rng.uniform(4, 9))
+    return {"main": g, "notes": "Three parked bicycles at a hoop stand (free object), 2.4 m along X."}
+
+
+def build_kiosk_1935(seed=7):
+    """prop_town_kiosk_1935_a: a street telephone kiosk of 1935 to 1985, our own design: a cast-iron box 0.95 m square and
+    2.5 m high, painted signal red (faded), glazed on three sides in small panes, the door on the -Y side, a stepped
+    flat top with an illuminated name band (blank glass), on a concrete plinth. Every era from 1930 to the 1980s."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    red = vg.tint(mats.srgb("#A8302A"), rng, 0.03, 0.01)
+    w, h = 0.95, 2.28
+    g.box((-0.56, -0.56, -0.2), (0.56, 0.56, 0.08), "m_stone_concrete", (0.8, 0.79, 0.76), skip=("z0",))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            g.box((sx * w / 2 - 0.07 * (sx > 0), sy * w / 2 - 0.07 * (sy > 0), 0.08), (sx * w / 2 + 0.07 * (sx < 0), sy * w / 2 + 0.07 * (sy < 0), h), "m_iron", red, bevel=True)
+    for k, (n, o) in enumerate((((0, -1), (1, 0)), ((1, 0), (0, 1)), ((0, 1), (-1, 0)), ((-1, 0), (0, -1)))):
+        nx, ny = n
+        g.push(vg.frame((nx * w / 2, ny * w / 2, 0.08), (o[0], o[1], 0), (-nx, -ny, 0)))
+        L = w - 0.14
+        g.box((-L / 2, -0.01, 0.0), (L / 2, 0.03, 0.42), "m_iron", red)
+        if k == 2:      # the back: solid with a shelf panel
+            g.box((-L / 2, -0.01, 0.42), (L / 2, 0.03, h - 0.3), "m_iron", tuple(c * 0.95 for c in red))
+        else:
+            g.quad((-L / 2, 0.02, 0.42), (L / 2, 0.02, 0.42), (L / 2, 0.02, h - 0.4), (-L / 2, 0.02, h - 0.4), "glass_window")
+            for i in range(4):
+                x = -L / 2 + L * i / 3
+                g.box((x - 0.018, -0.01, 0.42), (x + 0.018, 0.015, h - 0.4), "m_iron", red)
+            for j in range(9):
+                z = 0.42 + (h - 0.82) * j / 8
+                g.box((-L / 2, -0.01, z - 0.015), (L / 2, 0.015, z + 0.015), "m_iron", red)
+        g.box((-L / 2, -0.015, h - 0.4), (L / 2, 0.03, h - 0.3), "m_iron", red)
+        g.quad((-L / 2 + 0.06, -0.02, h - 0.28), (L / 2 - 0.06, -0.02, h - 0.28), (L / 2 - 0.06, -0.02, h - 0.12), (-L / 2 + 0.06, -0.02, h - 0.12), "m_matte", (0.85, 0.83, 0.76))
+        g.pop()
+    for (dz, ins) in ((0.0, 0.0), (0.09, 0.05), (0.16, 0.11)):
+        g.box((-w / 2 - 0.03 + ins, -w / 2 - 0.03 + ins, h - 0.1 + dz), (w / 2 + 0.03 - ins, w / 2 + 0.03 - ins, h - 0.02 + dz), "m_iron", red, bevel=True)
+    g.box((-0.14, -0.04, 1.02), (0.14, 0.0, 1.06), "m_brass", mats.BRASS)
+    return {"main": g, "notes": "Telephone kiosk 1935-1985 (free object), our own design: 1.1 m square plinth, 2.5 m high, the door side -Y. Place at corners and squares."}
+
+
+def build_playground_1965(seed=11):
+    """prop_town_playground_1965_a: a playground on one tile (7 x 7 m inside the margin): a tarmac pad, a swing frame of
+    painted steel tube with two seats on chains, a steel slide with its ladder, a roundabout, a rocking horse on springs,
+    a bench and a litter bin. The steel is the iron group: each playground its own colours per instance (1965 palette:
+    orange, mustard, teal, sky blue, red)."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    g.era = "1965"
+    g.box((-3.4, -3.4, -0.1), (3.4, 3.4, 0.02), "m_paving_gravel", (0.42, 0.42, 0.42), skip=("z0",))
+    c1 = vg.paint_ref("1965", "iron")
+    with g.paint("iron", unit=1, base=c1, slots=("m_paint",)):       # the swings
+        for sx in (-1.6, 1.6):
+            for sy in (-0.7, 0.7):
+                g.tube([(sx + 0.1 * (sx > 0) - 0.1 * (sx < 0), sy, 0.0), (sx, 0.0, 2.3)], 0.04, "m_paint", c1, segs=8)
+        g.tube([(-1.75, 0.0, 2.3), (1.75, 0.0, 2.3)], 0.045, "m_paint", c1, segs=8)
+    for x in (-0.7, 0.7):
+        for dx in (-0.22, 0.22):
+            g.tube([(x + dx, 0.0, 2.28), (x + dx, rng.uniform(-0.05, 0.05), 0.45)], 0.006, "m_zinc", T.GALV, segs=3)
+        g.box((x - 0.24, -0.1, 0.42), (x + 0.24, 0.1, 0.46), "m_matte", (0.08, 0.08, 0.08))
+    c2 = vg.paint_ref("1965", "garage")
+    with g.paint("garage", unit=2, base=c2, slots=("m_paint",)):      # the slide's frame and ladder
+        g.push(vg.translate(-1.6, 2.2, 0.0))
+        for sx in (-0.25, 0.25):
+            g.tube([(sx, 0.0, 0.0), (sx, 0.0, 1.9)], 0.03, "m_paint", c2, segs=6)
+        for k in range(6):
+            g.tube([(-0.25, 0.0, 0.3 * (k + 1)), (0.25, 0.0, 0.3 * (k + 1))], 0.018, "m_paint", c2, segs=6)
+        g.box((-0.3, 0.0, 1.85), (0.3, 0.45, 1.9), "m_paint", c2)
+        g.pop()
+    g.add([(-1.88, 2.65, 1.88), (-1.32, 2.65, 1.88), (-1.32, 5.1 - 1.9, 0.25), (-1.88, 5.1 - 1.9, 0.25)], [(0, 1, 2, 3)], "m_zinc", (0.75, 0.76, 0.77))
+    c3 = vg.paint_ref("1965", "accent")
+    with g.paint("accent", unit=3, base=c3, slots=("m_paint",)):      # the roundabout and the rocking horse
+        g.lathe([(0.0, 0.32), (1.2, 0.32), (1.2, 0.38), (0.0, 0.4)], 16, "m_paint", c3, center=(1.7, -1.9, 0.0))
+        for a in range(0, 360, 90):
+            ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
+            g.tube([(1.7 + 0.2 * ca, -1.9 + 0.2 * sa, 0.4), (1.7 + 1.0 * ca, -1.9 + 1.0 * sa, 0.95), (1.7 + 1.0 * ca, -1.9 + 1.0 * sa, 0.4)], 0.02, "m_paint", c3, segs=6)
+        g.box((1.0, 1.4, 0.55), (2.4, 1.8, 0.9), "m_paint", c3, bevel=True)
+        g.box((2.3, 1.45, 0.9), (2.6, 1.75, 1.3), "m_paint", c3, bevel=True)
+    for x in (1.2, 2.2):
+        g.tube([(x, 1.6, 0.0), (x, 1.6, 0.55)], 0.05, "m_zinc", T.GALV, segs=6)
+    g.box((-3.0, -3.2, 0.0), (-1.2, -2.8, 0.45), "m_timber_bare", (0.8, 0.74, 0.66))
+    g.lathe([(0.0, 0.0), (0.22, 0.0), (0.24, 0.85), (0.0, 0.85)], 10, "m_zinc", mats.srgb("#4A4E50"), center=(-0.6, -3.1, 0.0))
+    return {"main": g, "notes": "Playground of 1955-1999 on one tile (footprint 1 x 1): swings, slide, roundabout, rocking horse, bench, bin; "
+                                 "the painted steel repaints per instance (iron, garage and accent groups)."}
+
+
+def build_allotment(seed=13):
+    """prop_town_allotment_a: an allotment plot on one tile: rows of vegetables and beans on canes, a painted timber shed
+    with a felt roof, a water butt, a compost bin, a barrow; the shed repaints per instance (garage group), and keeps up
+    with the decades (an 1890 green shed is blue or cream by 1965)."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = []
+    g.era = "1890"
+    g.box((-3.45, -3.45, -0.1), (3.45, 3.45, 0.0), "m_matte", mats.srgb("#4A3A2A"), skip=("z0",))
+    for i in range(7):
+        y = -3.0 + i * 0.75
+        if i in (2, 5):
+            for k in range(9):
+                x = -3.0 + k * 0.42
+                g.tube([(x, y - 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
+                g.tube([(x, y + 0.12, 0.0), (x + 0.02, y, 1.9)], 0.012, "m_timber_bare", (0.75, 0.68, 0.55), segs=4)
+            g.box((-3.0, y - 0.15, 0.0), (0.5, y + 0.15, 1.6), "m_planting", (0.6, 0.72, 0.42))
+        else:
+            for k in range(8):
+                T.plant(g, P, "grass_tuft_b" if (i + k) % 3 else "flowers_patch_a", (-3.0 + k * 0.45, y, 0.0), rng, 0.35 if (i + k) % 3 else 0.3)
+    sc = vg.paint_ref("1890", "garage")
+    with g.paint("garage", base=sc, slots=("m_paint",)):
+        g.box((1.4, 0.8, -0.05), (3.2, 3.2, 2.0), "m_paint", sc, bevel=True)
+    g.box((1.3, 0.7, 2.0), (3.3, 3.3, 2.08), "m_matte", (0.08, 0.08, 0.08))
+    g.box((1.9, 0.78, 0.0), (2.6, 0.8, 1.85), "m_timber_bare", (0.7, 0.65, 0.6))
+    g.lathe([(0.0, 0.0), (0.32, 0.0), (0.35, 0.95), (0.0, 0.95)], 12, "m_matte", mats.srgb("#2E3A30"), center=(1.0, 2.9, 0.0))
+    g.box((-3.3, 2.6, -0.05), (-2.3, 3.4, 0.9), "m_timber_bare", (0.6, 0.55, 0.48))
+    return {"main": g, "plants": P, "notes": "Allotment plot on one tile (footprint 1 x 1): crops in rows, beans on canes, a painted shed that repaints per instance."}
+
+
+import t2050 as T  # noqa: E402
+
 ASSETS = {
     "prop_town_paint_test": dict(build=build_paint_test, category="prop", wmask=False),
+    "prop_town_bunting_a": dict(build=build_bunting, category="prop"),
+    "prop_town_planter_1965_a": dict(build=build_planter_1965, category="prop", strict=False),      # the plants can push the bounds off centre
+    "prop_town_bikes_a": dict(build=build_bikes, category="prop"),
+    "prop_town_kiosk_1935_a": dict(build=build_kiosk_1935, category="prop"),
+    "prop_town_playground_1965_a": dict(build=build_playground_1965, category="prop", footprint=[1, 1], strict=False),
+    "prop_town_allotment_a": dict(build=build_allotment, category="prop", footprint=[1, 1], strict=False),
 }
 
 
@@ -57,10 +261,14 @@ def make(asset_id, do_export=True, shots=()):
     spec = ASSETS[asset_id]
     built = spec["build"]()
     ob = built["main"].to_object(asset_id, bevel_width=spec.get("bevel", 0.0))
+    if built.get("plants"):
+        import t2050
+        ob = t2050.merge_plants(ob, built["plants"])
     if do_export:
         wb.export_asset(ob, asset_id, spec["category"], footprint_tiles=spec.get("footprint"), anchors=built["main"].anchors, notes=built.get("notes", ""),
                         vertex_color="ACTIVE", strict=spec.get("strict", True), wmask=spec.get("wmask"),
-                        extra={"made_by": "art/blender/town", **spec.get("extra", {})})
+                        extra={"made_by": "art/blender/town", **spec.get("extra", {}),
+                               **({"paint": {"era": ("1890", "1930", "1965", "1995", "2045").index(built["main"].era)}} if built["main"].painted else {})})
     for shot in shots:
         wb.gamecam([ob], wb.out(f"{asset_id}_{shot}.jpg"), shot=shot)
     print(f"{asset_id}: {shapes.tri_count(ob)} tris, done in {time.time() - t0:.1f} s")

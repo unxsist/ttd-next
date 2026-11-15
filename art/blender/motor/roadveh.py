@@ -484,20 +484,24 @@ def export(vid, body, wheels, entries, anchors, info, notes, dry=False, age=0.55
     import surf
     from ttd import wb
     parts = {k: v for k, v in wheels.items() if not v.get("exported")}
-    if cargo:
-        parts[cargo[0]] = cargo[1]
+    cargos = cargo if isinstance(cargo, list) else ([cargo] if cargo else [])
+    for c in cargos:
+        parts[c[0]] = c[1]
     kit.weather(body, parts, [], None, strength=0.5, floor=0.5, samples=24)
     if dry:
         return None
-    if cargo:                       # the visible load: same origin as the body, shown when the vehicle carries something
-        wb.export_asset(cargo[1], cargo[0], CATEGORY, ground=False, notes=f"the load of {vid} (kind cargo): same origin as the body; hide it when the vehicle is empty",
-                        extra={"part_of": vid, "surfaces": surf.table([m.name for m in cargo[1].data.materials if m]), "age": age}, vertex_color="ACTIVE", part_kind="cargo",
-                        wmask_ground_z=None)
+    for c in cargos:                # the visible loads: same origin as the body, shown when the vehicle carries something (the one whose cargo ids match)
+        wb.export_asset(c[1], c[0], CATEGORY, ground=False, notes=f"a load of {vid} (kind cargo): same origin as the body; hide it when the vehicle is empty",
+                        extra={"part_of": vid, "surfaces": surf.table([m.name for m in c[1].data.materials if m]), "age": age, **({"cargo": c[2]} if len(c) > 2 else {})},
+                        vertex_color="ACTIVE", part_kind="cargo", wmask_ground_z=None)
     for mid, ob in wheels.items():
         if not ob.get("exported"):
-            wb.export_asset(ob, mid, CATEGORY, ground=False, notes=f"wheel of {vid} and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z",
-                            extra={"part_of": vid, "surfaces": surf.table([m.name for m in ob.data.materials if m]), "age": age}, vertex_color="ACTIVE", part_kind="wheel",
-                            wmask_ground_z=None)
+            pole = mid.endswith("_pole")
+            wb.export_asset(ob, mid, CATEGORY, ground=False,
+                            notes=(f"the shafts or pole of {vid}: origin at the turntable's pivot, yaws with the front wheels" if pole else
+                                   f"wheel of {vid} and its family: axle along X through the origin, outer face toward +X; a left wheel is this turned 180 degrees about Z"),
+                            extra={"part_of": vid, "surfaces": surf.table([m.name for m in ob.data.materials if m]), "age": age}, vertex_color="ACTIVE",
+                            part_kind="pole" if pole else "wheel", wmask_ground_z=None)
             ob["exported"] = 1
     extra = dict(info)
     extra.update({"age": age, "surfaces": surf.table([m.name for m in body.data.materials if m]), "shared_part_meshes": sorted(wheels.keys()),

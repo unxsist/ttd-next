@@ -48,6 +48,7 @@ struct ObjectType {
     i16 year_to = 0;
     bool keep = false;    // a survivor: never renewed (the church, the inn, the town hall)
     bool main_road = false; // it stands on a main road or an arterial, or in the station quarter (a garage, a car park)
+    u16 weight = 100;     // how often towns and the generator pick it among types that fit the same plot (docs/core/api.md 17.5)
     u16 per_people = 0;   // a town has at most one for every this many people (a cinema, a civic centre); 0 no limit
     bool built_in(i32 year) const { return height_class > 0 && (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };

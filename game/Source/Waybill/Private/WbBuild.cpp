@@ -959,6 +959,12 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 			for (const wb::Command& Try : Removals) { if (Sim->Plan(Try).ok()) { Data->Command = Try; break; } }
 			Data->bRemove = true;
 			bHave = true;
+			// A removal by id (a depot, a shipyard, a lock, a stop) plans no tiles: what goes is shown by its area, and the
+			// plan counts as buildable by it. A rectangle's is the drag's.
+			{
+				const FIntPoint From = State.bDragging ? StartTile : Tile;
+				Data->Area = FIntRect(FMath::Min(From.X, Tile.X), FMath::Min(From.Y, Tile.Y), FMath::Max(From.X, Tile.X), FMath::Max(From.Y, Tile.Y));
+			}
 			if (Data->Command.type == wb::CmdType::RemoveAirport)
 			{
 				// Its plan lists no tiles: the footprint is the station's tiles round the pointer (a runway is at most 284 long).
@@ -1231,8 +1237,18 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 	case EWbBuildTool::Upgrade: State.Hint = State.bDragging ? (State.bOk ? (State.UpgradeKind == wb::kRailPlain ? TEXT("Release to take the track back to plain") : TEXT("Release to convert the track")) : TEXT("Cannot be converted like this"))
 		: State.UpgradeKind == wb::kRailElectric ? TEXT("Press on the track and drag along it to wire it") : State.UpgradeKind == wb::kRailHighSpeed ? TEXT("Press on the track and drag along it to relay it for high speed") : TEXT("Press on the track and drag along it to take it back to plain"); break;
 	case EWbBuildTool::Land: State.Hint = !State.bOk ? TEXT("The land cannot be moved here") : State.LandDelta > 0 ? TEXT("Click to raise the land, or draw over it") : TEXT("Click to lower the land, or draw over it"); break;
-	case EWbBuildTool::Signal: State.Hint = !State.bHasPlan ? TEXT("Point at track: a signal stands at the nearer end of the piece")
-		: !State.bOk ? TEXT("No signal can stand here") : (Plan.IsValid() && Plan->bRemove) ? TEXT("Click to take the signal away") : State.bDragging && Key.X >= 1000000 ? TEXT("Release to set the signals") : TEXT("Click to set the signal, or drag along the track for a row"); break;
+	case EWbBuildTool::Signal:
+		if (!State.bHasPlan) { State.Hint = TEXT("Point at track: a signal stands at the nearer end of the piece"); }
+		else if (!State.bOk && State.bDragging && Key.X >= 1000000 && Plan.IsValid() && Plan->Plan.ok() && Plan->Plan.items.empty())
+		{
+			// Engine A (night 3): a row shorter than its spacing places nothing: say so, not "no signal can stand here".
+			State.Hint = FString::Printf(TEXT("Drag further: a signal every %d tiles"), FMath::Max(State.SignalSpacing, 1));
+		}
+		else if (!State.bOk) { State.Hint = TEXT("No signal can stand here"); }
+		else if (Plan.IsValid() && Plan->bRemove) { State.Hint = TEXT("Click to take the signal away"); }
+		else if (State.bDragging && Key.X >= 1000000) { State.Hint = TEXT("Release to set the signals"); }
+		else { State.Hint = TEXT("Click to set the signal, or drag along the track for a row"); }
+		break;
 	// Engine A (night 3)
 	case EWbBuildTool::Road: State.Hint = State.bDragging ? (State.bHasPlan ? (State.bOk ? TEXT("Release to build the road") : TEXT("The road cannot be built like this")) : TEXT("Drag to where the road should go"))
 		: TEXT("Press where the road starts and drag: it joins the town's streets"); break;

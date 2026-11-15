@@ -18,7 +18,7 @@ own core**, so its format always matches the package.
 
 | Save | Owner | Shows | Camera (tile x y, metres) | Proof |
 |---|---|---|---|---|
-| `bus_feeds_train` | core 2 | a bus line feeding a train at a shared station, people changing | | |
+| `bus_feeds_train` | core 2 | Marlvale (destinations) after three autopilot years: town buses feeding Madderbridge's railway station (a bus stop that is part of it), people changing between bus and train; the maker fails unless people changed there | 104 104 260 | `expect earned yes` (the maker itself checks the changes: "changed there last month 24") |
 | `road_lorries` | core 3 (with core 1) | lorries on a new chain (wood, iron and steel, or oil), loading at a bay | 190 206 260 | `expect earned yes; expect lines 2` |
 | `canal_lock` | core 4 | barges through the lock in Marlvale's weir line (coal, paid), and a canal with its own lock off the lower river | 113 116 250 | `expect earned yes; expect lines 4` |
 | `coastal_ship` | core 4 | two coasters at sea between quays on Sallowwold's coast (coal, paid; 1950) | 241 6 300 | `expect earned yes; expect lines 1` |

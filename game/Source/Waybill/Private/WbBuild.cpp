@@ -1455,6 +1455,8 @@ void AWbBuild::Tick(float DeltaTime)
 
 	const bool bPressed = bDown && !bWasDown, bReleased = !bDown && bWasDown;
 	UpdateRibbon();
+	// build-lead: contours still to fill in round the plan or the pointer: the ghost again this frame (cheap with them cached).
+	if (bContoursPending && LayT < 0.0 && State.Tool != EWbBuildTool::None) { bContoursPending = false; BuildGhost(); }
 	// Engine A: a plan being laid: the front runs along its route; a press (the next drag) finishes it at once.
 	if (LayT >= 0.0)
 	{
@@ -3812,11 +3814,16 @@ void AWbBuild::DrawContours(const TSet<FIntPoint>& Tiles)
 	// moves samples only the tiles it has not seen.
 	const uint32 LandRev = Snap->map->land_revision;
 	if (LandRev != ContourRevision || Every != ContourEvery || ContourCache.Num() > 20000) { ContourCache.Reset(); ContourRevision = LandRev; ContourEvery = Every; }
+	// At most so many new tiles sampled a frame (the region's land costs about 3 us a sample): the rest fill in over the
+	// next frames, so a drag never makes a frame late for its contours.
+	int32 NewBudget = FMath::Max(8, FMath::RoundToInt32(FWbTune::Get().F(TEXT("build.contour_tiles_per_frame"), 48.0f)));
 	for (const FIntPoint& T : Tiles)
 	{
 		const TArray<FVector4>* Lines = ContourCache.Find(T);
+		if (!Lines && NewBudget <= 0) { bContoursPending = true; continue; }
 		if (!Lines)
 		{
+			--NewBudget;
 			TArray<FVector4>& Made = ContourCache.Add(T);
 			Lines = &Made;
 			if (!Map.has_tile(T.X, T.Y) || Map.tile(T.X, T.Y).water_level != wb::kNoWater) { continue; }   // no lines on a river's bed

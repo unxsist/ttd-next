@@ -956,7 +956,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 	if (!S.flows.empty() && Content && FPlatformTime::Seconds() - FlowsReadAt > 2.0)
 	{
 		FlowsReadAt = FPlatformTime::Seconds();
-		auto Key = [](wb::PlaceRef P) { return FString::Printf(P.kind == wb::PlaceKind::Industry ? TEXT("i%u") : TEXT("w%u"), P.id); };
+		auto Key = [](wb::PlaceRef P) { return P.kind == wb::PlaceKind::Industry ? FString::Printf(TEXT("i%u"), P.id) : FString::Printf(TEXT("w%u"), P.id); };
 		auto At = [&S](wb::PlaceRef P, FVector& Out)
 		{
 			double X = 0.0, Y = 0.0;

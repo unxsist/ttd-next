@@ -1893,7 +1893,7 @@ void FWbTraffic::ShowParked(FCar& Car, const AWbTerrain* Terrain)
 	{
 		const FVector Pin = Body.Point(Kind.Hitch) + Origin;
 		const FVector2D TB = Car.TPos - Car.TDir * Kind.TrailerRearY;
-		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+		const FVector TForward = FVector(Car.TDir.X, Car.TDir.Y, (Pin.Z - Kind.Kingpin.Z - Ground(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 		FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 		Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 		Put(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, Trailer);
@@ -2080,7 +2080,7 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 			FVector2D TD = (Car.WasTDir * (1.0 - A) + Car.TDir * A).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = D; }
 			const FVector2D TB = FVector2D(Pin.X, Pin.Y) - TD * (Kind.TrailerRearY - Kind.Kingpin.Y);
-			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB)) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
+			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - GroundCar(TB) - FWbRoadKit::RideLift()) / FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0)).GetSafeNormal();
 			Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;
 			Put(ArtBatch(Kind.Trailer, Kind.TrailerPaintSlot, Kind.TrailerPaintSlot2, PaintKey, CA, CB), Trailer);
@@ -2304,7 +2304,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			FVector2D TD = (FVector2D(Pin.X, Pin.Y) - St.TRear).GetSafeNormal();
 			if (TD.IsNearlyZero()) { TD = Body2; }
 			const double Reach = FMath::Max(Kind.TrailerRearY - Kind.Kingpin.Y, 1.0);
-			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach);
+			const double TZ = Ground2(FVector2D(Pin.X, Pin.Y) - TD * Reach) + FWbRoadKit::RideLift();
 			const FVector TForward = FVector(TD.X, TD.Y, (Pin.Z - Kind.Kingpin.Z - TZ) / Reach).GetSafeNormal();
 			FWbRailFrame Trailer = FWbRailFrame::Facing(Pin - Origin, TForward, FVector::UpVector);
 			Trailer.O = Trailer.O - Trailer.X * Kind.Kingpin.X - Trailer.Y * Kind.Kingpin.Y - Trailer.Z * Kind.Kingpin.Z;

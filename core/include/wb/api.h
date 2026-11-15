@@ -29,6 +29,7 @@ struct StationView {
     std::vector<u32> tiles; // tile indices, ascending
     u32 ref_tile = 0;       // the tile distances are paid from
     u32 town = kNoId;       // its town
+    std::vector<StationPart> parts; // its road stops and bays, quays, airport (docs/core/api.md 20.1)
 };
 
 struct DepotView {
@@ -37,7 +38,8 @@ struct DepotView {
     u8 owner = 0;
     i32 x = 0;     // tile
     i32 y = 0;
-    u8 entry = 0;  // Edge its track leaves by
+    u8 entry = 0;  // Edge its track leaves by (a road depot: its door)
+    u8 mode = 0;   // Mode: rail, road (docs/core/api.md 20)
     i32 level = 0; // track level
 };
 
@@ -58,6 +60,7 @@ struct LineView {
     i32 speed_limit_mm_s = 0;
     std::vector<LineStop> stops;
     std::vector<u16> consist; // vehicle type indices
+    u8 mode = 0;              // Mode (docs/core/api.md 20.1)
 };
 
 // The slowly changing part of the world. A new copy is made only when the

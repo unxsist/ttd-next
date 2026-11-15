@@ -316,7 +316,9 @@ def body_ore():
         o += rs.both(q)
     for sg in (-1, 1):
         o.append(rs.box(-xs - 0.06, xs + 0.06, sg * yt - 0.05, sg * yt + 0.05, zt - 0.08, zt + 0.015, STEEL, 0.006, "end_rail", "stanchions"))
-    load = [ore_heap(-xs + 0.05, xs - 0.05, -yt + 0.12, yt - 0.12, zt - 0.38, 0.30, 51, density=18.0)]
+    zb = zt - 0.38
+    yh = yf + (zb - zf) / (zt - zf) * (yt - yf) - 0.10        # where the sloping end is at the heap's foot
+    load = [ore_heap(-xs + 0.05, xs - 0.05, -yh, yh, zb, 0.30, 51, density=18.0)]
     ore_dust(o, 0.9)
     return o, load, {"load": (0.0, 0.0, zt + 0.1)}
 
@@ -456,7 +458,9 @@ def body_ore_1970(cid):
         o.append(rs.tube([(sx, y_top + 0.12, 1.20), (sx, y_top + 0.12, zt + 0.12)], 0.016, NB, 8, name="ladder_rail", part="ladder"))
     for zz in np.arange(1.45, zt, 0.32):
         o.append(rs.tube([(-0.30, y_top + 0.12, zz), (0.30, y_top + 0.12, zz)], 0.013, NB, 6, name="ladder_rung", part="ladder"))
-    load = [ore_heap(-xs + 0.08, xs - 0.08, -y_top + 0.5, y_top - 0.5, zt - 0.42, 0.34, 81, density=11.0)]
+    zb = zt - 0.42
+    yh = y_bot + (zb - zd - 0.15) / (zt - zd - 0.15) * (y_top - y_bot) - 0.12
+    load = [ore_heap(-xs + 0.08, xs - 0.08, -yh, yh, zb, 0.34, 81, density=11.0)]
     ore_dust(o, 1.0)
     o += EW.ends(L)
     o += EW.brake_gear(L, BOGIE[cid])

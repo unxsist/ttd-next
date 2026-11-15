@@ -869,7 +869,7 @@ void demand_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index
             bool final = false, change = false;
             if (load.to.none()) {
                 final = load.origin_station != sid && sc.accepted; // anywhere: as in slice 1
-            } else if (sc.accepted && (sid == load.target || serves_place(w, *st, load.to))) {
+            } else if (sc.accepted && (sid == load.target || (sid != load.origin_station && serves_place(w, *st, load.to)))) { // never back where it began
                 final = true;
             } else if (sid == load.next || load.next == kNoId || !line_calls_at(line, load.next)) {
                 change = true;

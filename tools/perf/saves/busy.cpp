@@ -5,6 +5,7 @@
 // paths: the biggest town, a train, a plane, a ship, a road vehicle, as JSON beside the save.
 //
 //   busy <start.wbsave> <until year> <out.wbsave> <out.json>
+//   busy --targets <save.wbsave> - <out.json>       (the summary of a save already made)
 //
 // The autopilot reads a text map; here it reads the region's snapshot instead (map_load_text is redirected below).
 #include <cstdio>
@@ -34,14 +35,15 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "usage: busy <start.wbsave> <until year> <out.wbsave> <out.json>\n");
         return 2;
     }
+    const bool targets_only = std::strcmp(argv[1], "--targets") == 0; // busy --targets <save> - <out.json>: the summary only
     char* args[] = {argv[0], const_cast<char*>("--map"), argv[1], const_cast<char*>("--until"), argv[2], const_cast<char*>("--destinations"), const_cast<char*>("--busy"), const_cast<char*>("12"),
                     const_cast<char*>("--save"), argv[3]};
-    const int rc = autopilot_main(10, args);
+    const int rc = targets_only ? 0 : autopilot_main(10, args);
     if (rc != 0) std::printf("(the autopilot said %d; carrying on: the save is what matters)\n", rc);
     std::string err, bytes;
     ContentPtr content = load_content_dir("content", &err);
     World w;
-    if (content == nullptr || !read_file(argv[3], bytes) || !w.load_snapshot(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), content, &err)) {
+    if (content == nullptr || !read_file(targets_only ? argv[2] : argv[3], bytes) || !w.load_snapshot(reinterpret_cast<const u8*>(bytes.data()), bytes.size(), content, &err)) {
         std::fprintf(stderr, "the save does not load: %s\n", err.c_str());
         return 1;
     }
@@ -58,6 +60,15 @@ int main(int argc, char** argv) {
     for (u32 i = 0; i < w.aircraft.slot_count(); ++i) n_ac += w.aircraft.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.lines.slot_count(); ++i) n_ln += w.lines.alive_at(i) ? 1u : 0u;
     for (u32 i = 0; i < w.stations.slot_count(); ++i) n_st += w.stations.alive_at(i) ? 1u : 0u;
+    u32 train_id = 0, plane_id = 0, rv_id = 0, ship_id = 0; // the first of each (the interface's script follows "t<id>")
+    for (u32 i = 0; i < w.trains.slot_count() && train_id == 0; ++i)
+        if (w.trains.alive_at(i)) train_id = w.trains.id_at(i);
+    for (u32 i = 0; i < w.aircraft.slot_count() && plane_id == 0; ++i)
+        if (w.aircraft.alive_at(i)) plane_id = w.aircraft.id_at(i);
+    for (u32 i = 0; i < w.road_vehicles.slot_count() && rv_id == 0; ++i)
+        if (w.road_vehicles.alive_at(i)) rv_id = w.road_vehicles.id_at(i);
+    for (u32 i = 0; i < w.ships.slot_count() && ship_id == 0; ++i)
+        if (w.ships.alive_at(i)) ship_id = w.ships.id_at(i);
     std::FILE* f = std::fopen(argv[4], "w");
     if (f == nullptr) return 1;
     const Town& t = w.towns.at(big);
@@ -66,6 +77,7 @@ int main(int argc, char** argv) {
     std::fprintf(f, "  \"year\": %d,\n  \"map_tiles\": %d,\n  \"biggest_town\": {\"name\": \"%s\", \"tile\": [%d, %d], \"people\": %u},\n", w.cal.year, w.map.width(),
                  t.name.c_str(), t.cx, t.cy, t.population);
     std::fprintf(f, "  \"trains\": %u, \"road_vehicles\": %u, \"ships\": %u, \"aircraft\": %u, \"lines\": %u, \"stations\": %u,\n", n_tr, n_rv, n_sh, n_ac, n_ln, n_st);
+    std::fprintf(f, "  \"train_id\": %u, \"plane_id\": %u, \"road_vehicle_id\": %u, \"ship_id\": %u,\n", train_id, plane_id, rv_id, ship_id);
     std::fprintf(f, "  \"towns\": %u, \"objects\": %u\n}\n", w.towns.live_count(), w.map.objects.live_count());
     std::fclose(f);
     std::printf("busy: %d, biggest town %s (%d, %d) %u people; %u trains, %u road vehicles, %u ships, %u aircraft, %u lines\n", w.cal.year, t.name.c_str(), t.cx, t.cy, t.population, n_tr,

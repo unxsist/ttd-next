@@ -164,7 +164,12 @@ struct IndustryCargo {
     u32 prod3[3] = {0, 0, 0};
     u32 trans3[3] = {0, 0, 0};
 };
-enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1 };
+// Closed: it stands derelict for kIndustryDerelictMonths (makes and takes nothing), then its yard is cleared.
+enum IndustryState : u8 { kIndustryOpen = 0, kIndustryClosing = 1, kIndustryClosed = 2 };
+constexpr i32 kIndustryDerelictMonths = 60;
+// How an industry looks (the art's overlays, docs/core/api.md 15.7): running, struggling (its
+// service falling, idle, or under notice), closed (derelict).
+enum IndustryLook : u8 { kLookRunning = 0, kLookStruggling = 1, kLookClosed = 2 };
 // The one thing an industry's window says about it (docs/mechanics/09-industries.md 4.10).
 enum IndustryWhy : u8 {
     kWhyIndSteady = 0, kWhyIndUnserved = 1, kWhyIndRising = 2, kWhyIndFallingDropped = 3, kWhyIndFallingUnserved = 4,
@@ -747,6 +752,7 @@ struct World {
     bool graph_dirty = true;
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
+    u32 ships_checked_revision = 0xFFFFFFFFu; // the land_revision the ships' routes were last checked against (ships.cpp)
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // bumped when lines or names change
     std::vector<Event> events;       // appended by step(); the player drains it

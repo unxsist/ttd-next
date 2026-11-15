@@ -1,0 +1,81 @@
+{
+ "id": "industry_oilwells_1900_a_closed",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -14.8792,
+   -14.8747,
+   -0.1877
+  ],
+  "max": [
+   15.443,
+   14.2944,
+   5.0853
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 36551,
+ "materials": [
+  "m_matte",
+  "nosnow_interior",
+  "m_timber_bare",
+  "m_timber",
+  "m_paint",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 8,
+ "bytes": 15723272,
+ "problems": [],
+ "notes": "Overlay for industry_oilwells_1900_a when the industry is closed: drawn on top of it at the same origin and rotation. Most panes boarded or broken, weeds, willowherb and saplings on the yard, rust bloom on the steel, the gate shut with a hoarding or temporary mesh fencing, a blank agent's board. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (closed) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_oilwells_1900_a_closed_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 40.6,
+  "coverage": 0.527,
+  "area_m2": 334.9,
+  "borrowed_faces": 35719,
+  "seconds": 14.9,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.23,
+   0.016,
+   0.061,
+   0.942
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  32.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.85,
+ "suggested_age": 0.85,
+ "height_m": 5.09,
+ "overlay_of": "industry_oilwells_1900_a",
+ "industry_state": "closed",
+ "era": "brick_and_steam",
+ "years": [
+  1880,
+  1960
+ ]
+}

@@ -207,7 +207,7 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 			Live.Add(Job->Key, Job->Chunk);
 			++Built;
 		}
-		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f)));
+		const int32 MaxJobs = FMath::Max(1, FMath::RoundToInt32(FWbTune::Get().F(TEXT("terrain.jobs"), 12.0f))) * (Missing.Num() > 48 ? 2 : 1);
 		for (const TPair<double, uint64>& M : Missing)
 		{
 			if (Jobs.Num() >= MaxJobs) { break; }
@@ -484,6 +484,9 @@ void AWbTerrain::ApplyTune()
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune4"), FLinearColor(C.R, C.G, C.B, T.F(TEXT("ground.saturation"), 1.0f)));
 	TerrainMaterial->SetVectorParameterValue(TEXT("Tune5"), FLinearColor(T.F(TEXT("ground.debug"), 0.0f), T.F(TEXT("ground.lane_width"), 1.0f),
 		T.F(TEXT("ground.warp"), 1.0f), T.F(TEXT("ground.flowers"), 1.0f)));
+	// big maps and memory: the aerial look from far up (wb_ground.py, farF): strength, from (metres a pixel), over (metres a pixel).
+	TerrainMaterial->SetVectorParameterValue(TEXT("Tune6"), FLinearColor(T.F(TEXT("ground.far_soft"), 1.0f), T.F(TEXT("ground.far_from_mpp"), 0.5f),
+		T.F(TEXT("ground.far_over_mpp"), 2.0f), 0.0f));
 }
 
 void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<double(double, double)> CoreHeight, FWbSimBridge* Bridge)
@@ -1170,7 +1173,11 @@ void AWbTerrain::Tick(float DeltaTime)
 		}
 		FirstViewClock += DeltaTime;
 		const FWbTune& T = FWbTune::Get();
-		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
+		// After a cut (a shot list, a jump on the minimap) much of the view is coarse at once: spend more of the frame then,
+		// so the land is whole within a few frames rather than refining for seconds on screen.
+		const int32 Behind = NumMissingChunks();
+		const double Budget = FirstViewClock < 8.0 ? T.F(TEXT("terrain.build_ms_first"), 30.0f)
+			: Behind > 48 ? T.F(TEXT("terrain.build_ms_burst"), 12.0f) : T.F(TEXT("terrain.build_ms"), 3.0f);
 		const double S0 = FPlatformTime::Seconds();
 		const int32 Built = StreamChunks(Budget, 1);
 		if (Built > 0) { StreamBuilt += Built; StreamMs += (FPlatformTime::Seconds() - S0) * 1000.0; }

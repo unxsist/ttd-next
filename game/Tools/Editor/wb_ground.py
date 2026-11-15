@@ -67,6 +67,9 @@ float invDet = abs(jdet) > 1e-12 ? 1.0 / jdet : 0.0;
 float tMottle = Tune0.a, tVergeW = Tune1.x, tVergeDark = Tune1.y, tHeadland = Tune1.z, tLines = Tune1.w;
 float tWetDark = Tune2.a, tDetail = Tune3.x, tRelief = Tune3.y, tPuddles = Tune3.z, tWear = Tune3.w;
 float tSat = Tune4.a, tDebug = Tune5.x, tLaneW = Tune5.y, tWarp = Tune5.z, tFlowers = Tune5.w;
+// big maps and memory: from far up (past Tune6.y metres a pixel, fully Tune6.z further) the land reads as an aerial photograph
+// does: field borders blend wider and wander off the 8 m tile steps, and neighbouring fields differ less in tone and colour.
+float farF = saturate((px - Tune6.y) / max(Tune6.z, 0.01)) * Tune6.x;
 
 // slow noises everything shares
 float n150 = fn.noise(m / 151.0 + 3.1);
@@ -117,6 +120,7 @@ float2 away = float2(GroundA.SampleLevel(GroundASampler, guv + float2(mstep, 0.0
 float awayLen = length(away);
 float2 push = awayLen > 0.05 ? away / awayLen * ((1.0 - smoothstep(0.0, 5.5, barrier)) * 5.0) : float2(0.0, 0.0);
 warp += push;
+warp += (warpLow * 7.0 + warpMid * 2.5) * farF;          // far up: no stair-steps of tiles along a field's border
 // Beyond the map's edge the land is known only as coarse squares: their borders wander widely, and a square's own tone counts for little.
 float outside = saturate(max(max(-m.x, m.x - MapSize), max(-m.y, m.y - MapSize)) / 40.0);
 warp += ((float2(fn.noise(m / 61.0 + 3.0), fn.noise(m / 61.0 + 19.0)) - 0.5) * 38.0 + (float2(fn.noise(m / 19.0 + 7.0), fn.noise(m / 19.0 + 23.0)) - 0.5) * 11.0) * outside;
@@ -176,9 +180,10 @@ for (int a = 1; a < 4; a++)
 if (wG > 1e-4) { gp /= wG; gTone /= wG; gDate /= wG; gPasture /= wG; gMeadow /= wG; gStreet /= wG; }
 gTone = lerp(gTone, 0.5, outside * 0.75);
 gDate = lerp(gDate, 0.5, outside * 0.75);
-float wGs = pow(max(wG, 0.0), 4.0);
+float shp = lerp(4.0, 1.6, farF);          // far up, borders blend over more of the kind map
+float wGs = pow(max(wG, 0.0), shp);
 float wsum = wGs;
-for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), 4.0); wsum += lw[q2]; }
+for (int q2 = 0; q2 < 4; q2++) { lw[q2] = pow(max(lw[q2], 0.0), shp); wsum += lw[q2]; }
 wGs /= wsum;
 for (int q3 = 0; q3 < 4; q3++) { lw[q3] /= wsum; }
 
@@ -871,6 +876,10 @@ float shelter = max(max(treeC * (0.45 + 0.35 * n5), 1.0 - smoothstep(0.2, 1.3, b
 float snowLie = 1.0 - smoothstep(0.30, 0.75, shelter * 0.95 + (n2 - 0.5) * 0.7 + (n06 - 0.5) * 0.35 + (fn.noise(m / 3.3 + 17.0) - 0.5) * 0.5);
 snowLie *= 1.0 - saturate(rutW * 0.95 + w2 * 0.85 + bedW * 0.9 + settW * (0.35 + 0.5 * smoothstep(0.3, 0.6, grunge)) + puddle);
 OSnowScale = saturate(sd * 2.5 + 0.1) * saturate(snowLie);          // and none under the water
+// big maps and memory: far up, a quieter patchwork: less colour, and tones drawn a third of the way to the land's middle.
+float farLum = dot(col, LUM);
+col = lerp(col, lerp(float3(farLum, farLum, farLum), col, 0.72), farF);
+col *= lerp(1.0, lerp(farLum, 0.10, 0.33) / max(farLum, 1e-4), farF);
 return saturate(col);
 """
 
@@ -890,7 +899,7 @@ TERRAIN_INPUTS = [
     ("Wx", "Texture2D"), ("KindRect", "float4"), ("GroundRect", "float4"), ("TexD", "Texture2DArray"), ("TexN", "Texture2DArray"), ("TexO", "Texture2DArray"),
     ("GrassTint", "float3"), ("GrassDry", "float"), ("CropGrowth", "float"), ("CropRipe", "float"), ("Stubble", "float"), ("RapeBloom", "float"),
     ("Flowers", "float"), ("Snow", "float"), ("Leaf", "float"), ("Season", "float"), ("NormalStrength", "float"), ("MapSize", "float"),
-    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"),
+    ("Tune0", "float4"), ("Tune1", "float4"), ("Tune2", "float4"), ("Tune3", "float4"), ("Tune4", "float4"), ("Tune5", "float4"), ("Tune6", "float4"),
 ]
 TERRAIN_OUTPUTS = [("ONormal", "float3"), ("ORough", "float"), ("OAO", "float"), ("OVeg", "float"), ("OSnowScale", "float")]
 
@@ -987,7 +996,7 @@ def build_terrain(mpc, season_surface, arrays, covers, means, weather_dir):
     }
     for name in ("GrassTint", "GrassDry", "CropGrowth", "CropRipe", "Stubble", "RapeBloom", "Flowers", "Snow", "Leaf", "Season"):
         nodes[name] = g.mpc(mpc, name)
-    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1)}
+    defaults = {"Tune0": (1, 1, 1, 1), "Tune1": (1, 1, 1, 1), "Tune2": (1, 1, 1, 1), "Tune3": (1, 1, 1, 1), "Tune4": (1, 1, 1, 1), "Tune5": (0, 1, 1, 1), "Tune6": (1, 0.5, 2.0, 0)}
     for name, value in defaults.items():
         nodes[name] = (g.vector(name, value), "RGBA")
     inputs = []

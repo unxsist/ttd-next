@@ -286,6 +286,48 @@ void FWbLineside::Build(AActor* Owner, const wb::Map& Map, const wb::present::Tr
 		}
 	}
 
+	// ---- Engine A (night 3): road bridges (docs/core/api.md 20.4b). Each run of road deck tiles along its road (one level)
+	// stands on the bridge kit its clearance asks for, laid as a railway's run is; the road kit lays the carriageway on it.
+	{
+		TSet<FIntPoint> InRun;
+		int32 RoadRuns = 0;
+		for (wb::u32 i = 0; i < Map.tile_count(); ++i)
+		{
+			const wb::Tile& Deck = Map.tile_at(i);
+			if ((Deck.flags & wb::kTileRoadDeck) == 0) { continue; }
+			const int32 X = Map.tile_x(i), Y = Map.tile_y(i);
+			if (InRun.Contains(FIntPoint(X, Y))) { continue; }
+			// Tiles are visited west to east, south to north: this is the run's west (or south) end.
+			const bool bAlongX = (wb::road_edges(Deck.road) & (2 | 8)) != 0;
+			int32 Tiles = 0;
+			for (;; ++Tiles)
+			{
+				const int32 NX = X + (bAlongX ? Tiles : 0), NY = Y + (bAlongX ? 0 : Tiles);
+				if (!Map.has_tile(NX, NY)) { break; }
+				const wb::Tile& Next = Map.tile(NX, NY);
+				if ((Next.flags & wb::kTileRoadDeck) == 0 || Next.bridge_level != Deck.bridge_level) { break; }
+				InRun.Add(FIntPoint(NX, NY));
+			}
+			if (Tiles == 0) { continue; }
+			wb::present::StructureRun Run;
+			Run.layer = wb::kLayerBridge;
+			Run.axis = bAlongX ? wb::kAxisEW : wb::kAxisNS;
+			Run.x = X;
+			Run.y = Y;
+			Run.tiles = Tiles;
+			Run.level = Deck.bridge_level;
+			const FWbBridgePlan Plan = WbBridge::Plan(Run, Site);
+			for (const FWbBridgePlan::FPiece& Piece : Plan.Pieces)
+			{
+				const float Line = float(Site.SurfaceAt(Piece.Frame.O.X, Piece.Frame.O.Y) - Piece.Frame.O.Z);
+				Add(Piece.Id, Piece.Frame, false, 0, false, Site.IsWet(Piece.Frame.O.X, Piece.Frame.O.Y) ? Line + 2000.0f : Line);
+			}
+			++RoadRuns;
+			UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: road %s"), *Plan.Summary);
+		}
+		if (RoadRuns > 0) { UE_LOG(LogWb, Display, TEXT("LogWb: sitefit: %d road bridge(s) on decks"), RoadRuns); }
+	}
+
 	// ---- Buffer stops where a line ends: the red beam toward the train.
 	for (const FWbRailTrack::FDeadEnd& End : Track.GetDeadEnds())
 	{

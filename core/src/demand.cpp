@@ -394,7 +394,7 @@ struct Candidate {
     i64 weight = 0;
 };
 
-bool industry_takes_cargo(const World& w, const Industry& ind, u32 cargo) { return industry_takes(w.content->industries[ind.type], cargo); }
+bool industry_takes_cargo(const World& w, const Industry& ind, u32 cargo) { return ind.state != kIndustryClosed && industry_takes(w.content->industries[ind.type], cargo); } // (a derelict works takes nothing: core 3)
 
 // For each place a reachable station serves: its cheapest such station. Sorted by place.
 void reachable_places(World& w, const Station& here, u32 here_id, u8 cargo, std::vector<Candidate>& out) {
@@ -496,6 +496,31 @@ bool plan_packet(World& w, u32 here_id, u8 cargo, CargoPacket& p) {
         p.target = c.target;
         p.next = c.next;
         return true;
+    }
+    // Its industry closed (or is gone): freight goes to the most attractive place it can reach that
+    // takes it instead, or anywhere that does.
+    if (p.to.kind == PlaceKind::Industry) {
+        const Industry* ind = w.industries.get(p.to.id);
+        if (ind == nullptr || !industry_takes_cargo(w, *ind, cargo)) {
+            const Candidate* best = nullptr;
+            i64 best_a = -1;
+            for (const Candidate& c : places) {
+                const i64 a = attraction(w, p.from.none() ? c.place : p.from, c.place, true);
+                if (a > best_a) {
+                    best_a = a;
+                    best = &c;
+                }
+            }
+            if (best != nullptr) {
+                p.to = best->place;
+                p.target = best->target;
+                p.next = best->next;
+            } else {
+                p.to = kPlaceNone;
+                p.target = p.next = kNoId;
+            }
+            return true;
+        }
     }
     p.next = kNoId;
     return false;
@@ -829,11 +854,14 @@ void demand_station_update(World& w, u32 station_slot) {
         StationCargo& sc = st.cargo[c];
         if (sc.packets.empty()) continue;
         bool changed = false;
-        // Those who could not get there for longer than the cargo's patience give up.
+        // Those who could not get there for longer than the cargo's patience give up, and so does
+        // anyone who has waited several times that long for a vehicle with room.
         const u32 patience = c < w.content->cargo.size() ? static_cast<u32>(max_of(w.content->cargo[c].patience_ticks, 1)) : 3000u;
         for (std::size_t k = 0; k < sc.packets.size();) {
             const CargoPacket& p = sc.packets[k];
-            if (!p.to.none() && p.next == kNoId && w.tick - p.since > patience) {
+            const bool stranded = !p.to.none() && p.next == kNoId && w.tick - p.since > patience;
+            const bool too_long = w.tick - p.since > static_cast<u32>(kGiveUpPatiences) * patience; // nobody waits for ever
+            if (stranded || too_long) {
                 sc.waiting -= min_of(sc.waiting, p.amount);
                 sc.lost_month += p.amount;
                 sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(k));

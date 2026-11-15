@@ -266,14 +266,19 @@ WB_TEST(water_a_coaster_sails_between_the_ports_of_sallowwold) {
     WB_EXPECT(map_load_text(w, wbt::game_content(), text, &err));
     w.companies[0].unlimited = true;
     w.cal.year = 1950;
-    // The generator's ports: quay ground at x 210, y 135..140 and x 238, y 21..26, fronts east.
-    const Plan qa = w.plan(cmd::build_quay(210, 135, kEdgeE, 5, -2));
+    // The generator's two ports: quay ground on a straight shore, the sea dredged deep in front.
+    const std::vector<std::pair<i32, i32>> ports = find_ports(w.map);
+    WB_EXPECT_EQ(ports.size(), static_cast<std::size_t>(2));
+    if (ports.size() < 2) return;
+    const i32 px = ports[0].first, py = ports[0].second;
+    const Plan qa = w.plan(cmd::build_quay(px, py, kEdgeE, 5, -2));
     if (!qa.ok()) std::printf("  quay: %s at %d,%d\n", why_problem(qa.problems[0]).c_str(), qa.problems[0].x, qa.problems[0].y);
     WB_EXPECT(qa.ok());
-    const u32 a = WB_MUST(w, cmd::build_quay(210, 135, kEdgeE, 5, -2)).id;
-    const u32 b = WB_MUST(w, cmd::build_quay(238, 21, kEdgeE, 6, -2)).id;
-    const u32 yard = WB_MUST(w, cmd::build_shipyard(210, 140, kEdgeE)).id;
-    WB_EXPECT_EQ(water_class(w.map, 211, 137), kWaterSea); // dredged
+    const u32 a = WB_MUST(w, cmd::build_quay(px, py, kEdgeE, 5, -2)).id;
+    const u32 b = WB_MUST(w, cmd::build_quay(ports[1].first, ports[1].second, kEdgeE, 6, -2)).id;
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(px, py + 5, kEdgeE)).id;
+    WB_EXPECT_EQ(water_class(w.map, px + 1, py + 2), kWaterSea); // dredged
+    // The port town takes goods (its houses within the quay's reach).
     ShipRun r = ship_line(w, a, b, yard, "coaster_goods");
     run_ships(w, r, 60000);
     WB_EXPECT(r.arrived_a >= 1);
@@ -381,4 +386,43 @@ WB_TEST(water_a_waterway_puts_its_own_locks_in) {
     // And it all comes back with one undo.
     WB_EXPECT(w.execute(cmd::undo()).ok());
     WB_EXPECT(w.locks.empty());
+}
+
+WB_TEST(water_a_boat_never_sails_over_land_when_its_canal_goes) {
+    // A canal is cut ahead of a narrowboat: it stops and finds no way (it does not sail over the
+    // land); when the canal is dug again it carries on.
+    World w;
+    make_water_world(w);
+    w.companies[0].unlimited = true;
+    WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 39, 20, 21, 20)).ok());
+    const u32 a = WB_MUST(w, cmd::build_quay(24, 21, kEdgeS, 2, -2)).id; // on the canal
+    const u32 b = WB_MUST(w, cmd::build_quay(39, 5, kEdgeE, 3, -2)).id;  // on the river
+    const u32 yard = WB_MUST(w, cmd::build_shipyard(44, 20, kEdgeW)).id;
+    ShipRun r = ship_line(w, a, b, yard, "narrowboat_coal");
+    bool cut = false, stood = false, over_land = false;
+    int after = 0;
+    for (u32 t = 0; t < 40000; ++t) {
+        w.step();
+        const Ship* s = w.ships.get(r.ship);
+        if (s == nullptr) break;
+        for (const Event& e : w.events)
+            if (e.type == EventType::ShipArrived && e.a == r.ship && cut) ++after;
+        w.events.clear();
+        if (!s->route.empty() && s->state != ShipState::InDepot && s->state != ShipState::Leaving) {
+            const ShipPoint& p = s->route[min_of<std::size_t>(s->seg, s->route.size() - 1)];
+            const Tile& tile = w.map.tile(p.x / kTileMm, p.y / kTileMm);
+            over_land = over_land || (!is_water(tile) && tile.depot == 0);
+        }
+        // Once it heads up the canal, take three tiles of it away; give it back a while later.
+        if (!cut && s->state == ShipState::UnderWay && s->quay_station == a) {
+            WB_EXPECT(w.execute(cmd::remove_canal(28, 20, 30, 20)).ok());
+            cut = true;
+            t = 30000; // a little while of trying in vain
+        }
+        if (cut && s->state == ShipState::NoRoute) stood = true;
+        if (cut && stood && t == 30600) WB_EXPECT(w.execute(tool::drag_canal(w.map, *w.content, 31, 20, 27, 20)).ok());
+    }
+    WB_EXPECT(cut && stood);
+    WB_EXPECT(!over_land);
+    WB_EXPECT(after >= 1); // dug again, it got there
 }

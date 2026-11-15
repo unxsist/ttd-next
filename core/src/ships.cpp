@@ -872,8 +872,58 @@ void ship_step(World& w, u32 index) {
     }
 }
 
+namespace ships_impl {
+
+// Is the rest of the ship's leg still water it may use (a canal or lock taken away, a quay gone)?
+bool route_still_good(const World& w, const Ship& s) {
+    const Map& m = w.map;
+    if (s.route.size() < 2) return true;
+    if (s.route.back().kind == kPointBerth && s.quay_station == kNoId) return false; // its quay was taken away
+    const Hull h = hull_of(ship_type(w, s));
+    i32 px = 0, py = 0;
+    ship_pos(s, px, py);
+    for (u32 k = s.seg; k + 1 < s.route.size(); ++k) {
+        const ShipPoint& b = s.route[k + 1];
+        const i32 ax = k == s.seg ? px : s.route[k].x, ay = k == s.seg ? py : s.route[k].y;
+        const i32 len = static_cast<i32>(isqrt64(static_cast<i64>(b.x - ax) * (b.x - ax) + static_cast<i64>(b.y - ay) * (b.y - ay)));
+        for (i32 d = 0; d <= len; d += 2000) {
+            const i32 x = ax + static_cast<i32>(static_cast<i64>(b.x - ax) * d / max_of(len, 1));
+            const i32 y = ay + static_cast<i32>(static_cast<i64>(b.y - ay) * d / max_of(len, 1));
+            const i32 tx = tile_of_mm(x), ty = tile_of_mm(y);
+            if (!m.has_tile(tx, ty)) return false;
+            if (b.kind == kPointDepot && k + 2 == s.route.size() && m.tile(tx, ty).depot != 0) continue; // up the slipway
+            if (s.state == ShipState::Leaving && k == 0) continue;
+            if (!is_water(m.tile(tx, ty))) return false;
+            if (water_work(m.tile(tx, ty)) == kWorkLock && lock_index_at(w, tx, ty) < 0) return false;
+            if (!clears_deck(m.tile(tx, ty), h)) return false;
+        }
+        if ((b.kind == kPointLockWait || b.kind == kPointChamber) && find_lock(const_cast<World&>(w), b.lock) == nullptr) return false;
+    }
+    return true;
+}
+
+} // namespace ships_impl
+
 void ships_step(World& w) {
-    ships_impl::locks_step(w);
+    using namespace ships_impl;
+    locks_step(w);
+    if (w.ships_checked_revision != w.land_revision) { // the water changed: every boat looks at its way again
+        w.ships_checked_revision = w.land_revision;
+        for (u32 i = 0; i < w.ships.slot_count(); ++i) {
+            if (!w.ships.alive_at(i)) continue;
+            Ship& s = w.ships.at(i);
+            const bool moving = s.state == ShipState::UnderWay || s.state == ShipState::Slowing || s.state == ShipState::WaitingLock || s.state == ShipState::WaitingBerth;
+            if (!moving || route_still_good(w, s)) continue;
+            if (s.lock_wait != kNoId)
+                if (Lock* l = find_lock(w, s.lock_wait); l != nullptr && l->ship == w.ships.id_at(i)) l->ship = kNoId;
+            s.lock_wait = kNoId;
+            s.berth_claimed = false;
+            s.quay_station = kNoId;
+            s.speed_q = 0;
+            s.state = ShipState::NoRoute; // it finds its way again from where it is, next tick
+            s.retry_in = 0;
+        }
+    }
     for (u32 i = 0; i < w.ships.slot_count(); ++i)
         if (w.ships.alive_at(i)) ship_step(w, i);
 }

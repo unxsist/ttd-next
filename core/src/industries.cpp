@@ -291,6 +291,53 @@ bool industry_site_ok(const World& w, u16 type, i32 x, i32 y) {
     return industries_impl::site_ok(w, w.content->industries[type], x, y);
 }
 
+i32 industries_place_start(World& w, i32 year, u64 seed, TileFree free, const void* ctx, const std::vector<std::string>& skip) {
+    const Map& m = w.map;
+    const i32 N = m.width();
+    const i64 area = static_cast<i64>(m.width()) * m.height();
+    i32 placed_all = 0;
+    for (std::size_t t = 0; t < w.content->industries.size(); ++t) {
+        const IndustryType& it = w.content->industries[t];
+        if (std::find(skip.begin(), skip.end(), it.id) != skip.end()) continue;
+        if (it.density <= 0 || (it.year_from != 0 && year < it.year_from) || (it.year_to != 0 && year > it.year_to)) continue;
+        const i64 target = max_of<i64>(1, it.density * area / 1000000);
+        // A works is looked for round the makers of its first input (the supply rule's band).
+        std::vector<std::pair<i32, i32>> feeders;
+        if (it.supply_min >= 0 && !it.inputs.empty())
+            for (u32 i = 0; i < w.industries.slot_count(); ++i) {
+                if (!w.industries.alive_at(i)) continue;
+                const Industry& o = w.industries.at(i);
+                const IndustryType& ot = w.content->industries[o.type];
+                bool makes = false;
+                for (const CargoAmount& p : ot.produce) makes = makes || p.cargo == it.inputs.front().cargo;
+                for (const CargoAmount& p : ot.outputs) makes = makes || p.cargo == it.inputs.front().cargo;
+                if (makes) feeders.push_back({o.x + ot.fp_w / 2, o.y + ot.fp_h / 2});
+            }
+        if (it.supply_min >= 0 && feeders.empty()) continue; // nothing to feed it
+        i64 placed = 0;
+        for (u32 k = 0; k < 6000 && placed < target; ++k) {
+            const u32 h = hash3(static_cast<u32>(seed), static_cast<u32>(t) * 7919u + 17u, k);
+            i32 x = 4 + static_cast<i32>(h % static_cast<u32>(max_of(1, N - 8 - it.fp_w)));
+            i32 y = 4 + static_cast<i32>((h >> 16) % static_cast<u32>(max_of(1, m.height() - 8 - it.fp_h)));
+            if (!feeders.empty()) {
+                const auto& f = feeders[h % static_cast<u32>(feeders.size())];
+                const i32 span = 2 * it.supply_max + 1;
+                x = f.first - it.supply_max + static_cast<i32>((h >> 4) % static_cast<u32>(span)) - it.fp_w / 2;
+                y = f.second - it.supply_max + static_cast<i32>((h >> 18) % static_cast<u32>(span)) - it.fp_h / 2;
+                if (x < 4 || y < 4 || x > N - 8 - it.fp_w || y > m.height() - 8 - it.fp_h) continue;
+            }
+            bool ok = true;
+            for (i32 yy = y - 1; yy <= y + it.fp_h && ok; ++yy)
+                for (i32 xx = x - 1; xx <= x + it.fp_w && ok; ++xx) ok = m.has_tile(xx, yy) && (free == nullptr || free(ctx, xx, yy));
+            if (!ok || !industries_impl::site_ok(w, it, x, y)) continue;
+            if (!w.execute(cmd::place_industry(static_cast<i32>(t), x, y)).ok()) continue;
+            ++placed;
+            ++placed_all;
+        }
+    }
+    return placed_all;
+}
+
 i32 industry_share3(const IndustryCargo& ic) { return industries_impl::share3(ic); }
 
 u8 industry_why(const World& w, const Industry& ind, i32& cargo) {

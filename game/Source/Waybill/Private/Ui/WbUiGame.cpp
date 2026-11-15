@@ -809,7 +809,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		Opt(TEXT("undo"), TEXT("Take back"), TEXT("Back to plain track: a fifth of the difference is paid back."));
 		Add(TEXT("rail"), TEXT("guideway"), TEXT("Guideway"), TEXT("Drag to lay a maglev guideway on pylons, about 9 m up, over roads, track and buildings. It turns only on wide curves, from 400 m, and never joins ordinary track. From 2008."), TEXT("tile"), 320, TEXT("maglev"));
 		// ---- road (docs/core/api.md 20.2) ----
-		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from tile to tile, with one corner at most. Its ends join the towns' streets: your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
+		Add(TEXT("road"), TEXT("road"), TEXT("Road"), TEXT("Drag from where it starts to where it goes: it finds its way round houses and water, with bridges where it must, and joins the towns' streets. Your buses and lorries use both."), TEXT("tile"), 0, TEXT("road_piece"));
 		Opt(TEXT("road_piece"), TEXT("Street"), TEXT("A street: what towns build, fine for buses and lorries."));
 		Opt(TEXT("road"), TEXT("Main road"), TEXT("A wider main road between towns."));
 		Add(TEXT("road"), TEXT("road.stop"), TEXT("Bus stop"), TEXT("Click near a road: a stop goes onto the nearest straight road, a bay opens onto the road beside it. It joins a station within reach, or starts one."), TEXT("stop"), 0, TEXT("bus_stop_b"));

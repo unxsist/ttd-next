@@ -915,3 +915,52 @@ WB_TEST(the_node_drag_lays_a_run_a_bend_on_a_big_curve_and_a_diagonal) {
     WB_EXPECT_EQ(curves.size(), 2u);
     WB_MUST(w, pl);
 }
+
+WB_TEST(queues_and_junctions_move_without_jitter) {
+    // The crossroads of crossing_streams_take_turns_at_a_junction, busier: eight buses each way.
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_MUST(w, tool::drag_road(w.map, 30, 2, 30, 30));
+    const u32 south = WB_MUST(w, cmd::build_road_stop(30, 4, kPartBusStop, 0, -2)).id;
+    const u32 north = WB_MUST(w, cmd::build_road_stop(30, 28, kPartBusStop, 0, -2)).id;
+    const u32 depot = WB_MUST(w, cmd::build_road_depot(31, 6, kEdgeW)).id;
+    const u32 line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::line_add_stop(line, south, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(line, north, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(line, {w.content->find_vehicle("test_bus")}));
+    for (int k = 0; k < 7; ++k) {
+        WB_MUST(w, cmd::buy_road_vehicle(line, depot));
+        WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    }
+    // Per vehicle: when it last started moving; a start followed by a stop within a second is jitter.
+    std::vector<i32> started(64, -1000), last_speed(64, 0);
+    u32 jitter = 0, stops = 0, arrivals = 0, backwards = 0;
+    std::vector<i64> odo(64, 0);
+    for (int t = 0; t < 30 * 900; ++t) {
+        w.step();
+        for (const Event& e : w.events) arrivals += e.type == EventType::RoadVehicleArrived ? 1u : 0u;
+        w.events.clear();
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && i < 64; ++i) {
+            if (!w.road_vehicles.alive_at(i)) continue;
+            const RoadVehicle& v = w.road_vehicles.at(i);
+            if (v.odometer_mm < odo[i]) ++backwards;
+            odo[i] = v.odometer_mm;
+            if (v.state == RoadState::InDepot || v.at_stop) {
+                last_speed[i] = 0;
+                continue;
+            }
+            if (last_speed[i] == 0 && v.speed_q > 0) started[i] = t;
+            if (last_speed[i] > 0 && v.speed_q == 0) {
+                ++stops;
+                if (t - started[i] < 30) ++jitter;
+            }
+            last_speed[i] = v.speed_q;
+        }
+    }
+    std::printf("  14 buses, 15 minutes: %u arrivals, %u stops in the street, %u of them within a second of starting, %u ticks going backwards\n", arrivals, stops,
+                jitter, backwards);
+    WB_EXPECT(arrivals > 40);
+    WB_EXPECT_EQ(backwards, 0u);
+    WB_EXPECT(jitter * 20 <= stops); // at most one stop in twenty comes right after a start
+}

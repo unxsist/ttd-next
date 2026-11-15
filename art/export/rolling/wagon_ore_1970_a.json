@@ -120,7 +120,7 @@
  "problems": [],
  "notes": "15 m bogie ore hopper with a low body; load: an ore heap (part wagon_ore_1970_a_load, kind cargo). left = -X, right = +X. COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 15.0,
- "tris_all_parts_drawn": 99112,
+ "tris_all_parts_drawn": 99050,
  "material_params": {
   "m_paint_wagon_grey": {
    "base_color_linear": [
@@ -301,7 +301,7 @@
   "coverage": 0.68,
   "area_m2": 296.73,
   "borrowed_faces": 1344,
-  "seconds": 27.6,
+  "seconds": 6.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,

@@ -1,5 +1,7 @@
 #include "wb/api.h"
 
+#include "air_internal.h"
+
 #include <utility>
 
 #include "sim_internal.h"
@@ -25,6 +27,7 @@ bool Sim::load_map(std::string_view map_text, std::string* err) {
     loaded.log = world_.log;
     world_ = std::move(loaded);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -33,6 +36,7 @@ bool Sim::load_state(const u8* data, std::size_t size, std::string* err) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     if (!world_.load_snapshot(data, size, content_, err)) return false;
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
     return true;
 }
@@ -41,6 +45,7 @@ void Sim::new_world(i32 width, i32 height, i32 base_level, u64 seed) {
     std::lock_guard<std::mutex> lock(world_mutex_);
     world_.init(content_, width, height, base_level, seed);
     map_snapshot_.reset();
+    flows_tick_ = 0xFFFFFFFFu;
     publish_locked();
 }
 
@@ -96,8 +101,77 @@ u32 Sim::tick() const {
     return snapshot_ != nullptr ? snapshot_->tick : 0;
 }
 
+// Aircraft and airports for the screen (docs/core/api.md 21).
+void publish_air(const World& w, Snapshot& snap) {
+    snap.airports.reserve(w.airports.live_count());
+    for (u32 k = 0; k < w.airports.slot_count(); ++k) {
+        if (!w.airports.alive_at(k)) continue;
+        const AirportState& ap = w.airports.at(k);
+        present::AirportView v;
+        v.station = ap.station;
+        v.layout = ap.layout;
+        v.x0 = ap.x0;
+        v.y0 = ap.y0;
+        if (ap.layout < w.content->airports.size()) airport_extent(w.content->airports[ap.layout], ap.rot, v.w, v.h);
+        v.rot = ap.rot;
+        v.level = ap.level;
+        v.built_year = ap.built_year;
+        v.lights = w.cal.year >= 1950;
+        v.wind_end = ap.wind_end;
+        v.wind_heading_deg = static_cast<double>(static_cast<u16>(wind_heading(w, w.economy_month()))) * 360.0 / 65536.0;
+        v.runway_busy = ap.runway != kNoId;
+        v.stands = static_cast<u16>(ap.stands.size());
+        for (const u32 s : ap.stands) v.stands_taken = static_cast<u16>(v.stands_taken + (s != kNoId ? 1 : 0));
+        snap.airports.push_back(v);
+    }
+    snap.aircraft.reserve(w.aircraft.live_count());
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        const Aircraft& a = w.aircraft.at(i);
+        present::AircraftView v;
+        v.id = w.aircraft.id_at(i);
+        v.type = a.type;
+        v.owner = a.owner;
+        v.line = a.line;
+        v.phase = static_cast<u8>(a.phase);
+        v.station = a.airport;
+        v.next_station = a.dest;
+        v.stand = a.stand;
+        v.runway_end = a.runway_end;
+        v.gear_down = a.gear_down;
+        v.on_ground = a.airport != kNoId;
+        v.px = a.px;
+        v.py = a.py;
+        v.pz = a.pz;
+        v.prev_px = a.prev_px;
+        v.prev_py = a.prev_py;
+        v.prev_pz = a.prev_pz;
+        v.heading = a.heading;
+        v.prev_heading = a.prev_heading;
+        v.speed_q = a.speed_q;
+        v.climb_q = a.climb_q;
+        v.turn = a.turn;
+        v.rolled_mm = a.rolled_mm;
+        const VehicleType* vt = aircraft_type(w, a);
+        for (const CargoLoad& l : a.cargo) {
+            if (vt != nullptr && l.cargo == vt->cargo) v.load_passengers += l.amount;
+            else v.load_mail += l.amount;
+        }
+        v.income_month = a.month.income;
+        v.income_last_month = a.last_month.income;
+        v.income_total = a.income_total;
+        v.cost_month = a.month.cost;
+        v.cost_last_month = a.last_month.cost;
+        v.value = aircraft_value(w, a);
+        v.age_years = w.cal.year - a.built_year;
+        v.to_hangar = a.to_hangar;
+        snap.aircraft.push_back(v);
+    }
+}
+
 void Sim::publish() {
     std::lock_guard<std::mutex> lock(world_mutex_);
+    flows_tick_ = 0xFFFFFFFFu; // the world was changed directly: gather the demand afresh
     publish_locked();
 }
 
@@ -264,12 +338,35 @@ void Sim::publish_locked() {
             v.cargo[c].received_last_month = d.cargo[c].received_last;
             v.cargo[c].stock = d.cargo[c].stock;
         }
+        const IndustryType& itype = world_.content->industries[d.type];
+        if (itype.kind == IndustryKind::Primary)
+            for (const CargoAmount& out : itype.produce) {
+                if (out.cargo < 0 || static_cast<std::size_t>(out.cargo) >= cargo_kinds) continue;
+                IndustryStatus::PerCargo& pc = v.cargo[static_cast<std::size_t>(out.cargo)];
+                pc.level = industry_level_of(d, itype, out.cargo);
+                pc.made_month = static_cast<i32>(static_cast<i64>(pc.level) * industry_era_permille(itype, world_.cal.year) / 1000);
+                pc.share3 = industry_share3(d.cargo[out.cargo]);
+            }
+        v.state = d.state;
+        v.closes_month = d.closes_month;
+        v.last_change = d.last_change;
+        i32 why_cargo = -1;
+        v.why = industry_why(world_, d, why_cargo);
+        v.why_cargo = static_cast<i16>(why_cargo);
         snap->industries.push_back(std::move(v));
     }
     snap->demand_rule = world_.demand_rule;
-    std::vector<std::vector<DestinationView>> town_dest, industry_dest;
-    demand_flows(world_, snap->flows, &town_dest, &industry_dest);
-    for (std::size_t k = 0; k < industry_dest.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = std::move(industry_dest[k]);
+    if (flows_tick_ == 0xFFFFFFFFu || world_.tick < flows_tick_ || world_.tick - flows_tick_ >= static_cast<u32>(kTicksPerSecond) ||
+        (world_.demand_rule == kDemandAnywhere) != flows_cache_.empty()) {
+        flows_cache_.clear();
+        town_dest_cache_.clear();
+        industry_dest_cache_.clear();
+        demand_flows(world_, flows_cache_, &town_dest_cache_, &industry_dest_cache_);
+        flows_tick_ = world_.tick;
+    }
+    snap->flows = flows_cache_;
+    const std::vector<std::vector<DestinationView>>& town_dest = town_dest_cache_;
+    for (std::size_t k = 0; k < industry_dest_cache_.size() && k < snap->industries.size(); ++k) snap->industries[k].destinations = industry_dest_cache_[k];
     for (u32 i = 0; i < world_.towns.slot_count(); ++i) {
         if (!world_.towns.alive_at(i)) continue;
         const Town& town = world_.towns.at(i);
@@ -288,7 +385,7 @@ void Sim::publish_locked() {
         v.no_room = town.no_room;
         v.want_cargo = static_cast<i16>(town_want_of(world_, town, v.want_amount));
         if (v.want_cargo >= 0) v.want_received_last_month = town.received_last[v.want_cargo];
-        if (snap->towns.size() < town_dest.size()) v.destinations = std::move(town_dest[snap->towns.size()]);
+        if (snap->towns.size() < town_dest.size()) v.destinations = town_dest[snap->towns.size()];
         snap->towns.push_back(std::move(v));
     }
     for (u32 i = 0; i < world_.lines.slot_count(); ++i) {
@@ -374,6 +471,8 @@ void Sim::publish_locked() {
         v.length_mm = t.spec.length_mm;
         snap->trains.push_back(std::move(v));
     }
+
+    publish_air(world_, *snap);
 
     std::lock_guard<std::mutex> lock(out_mutex_);
     snapshot_ = std::move(snap);

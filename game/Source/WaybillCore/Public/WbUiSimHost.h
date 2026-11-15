@@ -19,6 +19,7 @@
 #endif
 
 #include "wb/api.h"
+#include "wb/demand.h"
 #include "wb/tool.h"
 
 #if !defined(WAYBILLCORE_API)
@@ -55,6 +56,12 @@ public:
 	/** The core's sentence for what a train is doing or why it stands (wb::why_train), and how it names a train there. */
 	static std::string WhyTrain(const wb::Snapshot& S, wb::u32 TrainId);
 	static std::string TrainName(const wb::Snapshot& S, wb::u32 TrainId);
+	// Night 3, destinations (docs/core/api.md 19.3): a place's name, the sentences of a flow and of a waiting group, and
+	// where a place's centre is (map metres; false when it has none).
+	static std::string PlaceName(const wb::Snapshot& S, wb::PlaceRef P);
+	static std::string WhyFlow(const wb::Snapshot& S, const wb::FlowView& F);
+	static std::string WhyWaiting(const wb::Snapshot& S, wb::u32 StationId, wb::u8 Cargo, const wb::WaitingGroup& G);
+	static bool PlaceCentre(const wb::Snapshot& S, wb::PlaceRef P, double& OutX, double& OutY);
 	/**
 	 * The core's building tools on the current map (wb/tool.h), for scripted games: track dragged from one
 	 * point to another (map millimetres), a row of platform tiles, a depot. Each returns the command to plan and submit.

@@ -39,7 +39,7 @@
   "coverage": 0.549,
   "area_m2": 230.76,
   "borrowed_faces": 0,
-  "seconds": 3.1,
+  "seconds": 3.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -61,14 +61,14 @@
  "part_of": "wagon_steel_1970_a",
  "surfaces": {
   "m_load_coil": {
-   "texture": "steel_plate_stack",
+   "texture": "tank_paint",
    "library": "rolling",
    "covers_m": [
-    1.4,
-    1.4
+    3.0,
+    3.0
    ],
-   "albedo_gain": 0.75,
-   "normal_strength": 0.5,
+   "albedo_gain": 0.9,
+   "normal_strength": 0.3,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   },
@@ -85,14 +85,14 @@
    "uv": "TEXCOORD_0 in metres"
   },
   "m_load_plate": {
-   "texture": "steel_plate_stack",
+   "texture": "tank_paint",
    "library": "rolling",
    "covers_m": [
-    1.4,
-    1.4
+    3.0,
+    3.0
    ],
-   "albedo_gain": 0.95,
-   "normal_strength": 0.8,
+   "albedo_gain": 0.9,
+   "normal_strength": 0.3,
    "roughness_spread": 0.8,
    "uv": "TEXCOORD_0 in metres"
   }

@@ -18,6 +18,20 @@ namespace
 	{
 		return D.Text(X, FWbDraw::Baseline(RowY + (RowH - LineH) * 0.5f, LineH, F.Size), S, F, C);
 	}
+	TArray<FString> WrapWords(FWbDraw& Dl, const FString& Text, const FWbFont& F, float MaxW)
+	{
+		TArray<FString> Words, Out;
+		Text.ParseIntoArray(Words, TEXT(" "), true);
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			const FString Try = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+			if (!Line.IsEmpty() && Dl.TextW(Try, F) > MaxW) { Out.Add(Line); Line = Word; }
+			else { Line = Try; }
+		}
+		if (!Line.IsEmpty()) { Out.Add(Line); }
+		return Out;
+	}
 	bool Overlap(const FWbRect& A, const FWbRect& B, float Gap)
 	{
 		return A.X < B.R() + Gap && B.X < A.R() + Gap && A.Y < B.B() + Gap && B.Y < A.B() + Gap;
@@ -361,4 +375,239 @@ void FWbUi::DrawToolProblems()
 		RowText(D, R.X + 18.0f, R.Y, TagH, Tg.Text, Fn, P->Text);
 	}
 	ToolProblemsDrawn = Tags.Num();
+}
+
+void FWbUi::DrawCursorChip()
+{
+	// The price at the pointer while a plan is in hand (night 3): what it costs (red when it cannot be built or paid), and
+	// the big curve it makes. The strip above the bar says the same and why not; this is the glance at the work itself.
+	if (Tool.IsEmpty() || ToolCount <= 0 || bDemo || Pointer.X < 0.0f) { return; }
+	for (const FSurface& Sf : PrevSurfaces) { if (Sf.R.Contains(Pointer)) { return; } }      // over a pane: the strip says it
+	const FWbVmTool* T = nullptr;
+	for (const FWbVmTool& Tl : Model.Tools) { if (Tl.Id == Tool) { T = &Tl; } }
+	if (!T) { return; }
+	const int64 Cost = ToolCost != 0 ? ToolCost : T->Price * ToolCount;
+	const bool bRefused = !ToolWhyNot.IsEmpty(), bShort = Cost > Model.Company.Balance && Model.Company.bMoneyKnown;
+	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 11.0f);
+	const FString Price = Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost);
+	FString Curve;
+	bool bTight = false;
+	if (ToolCurveNeedM > ToolCurveM) { Curve = FString::Printf(TEXT("curve too tight, %s m needed"), *WbFmt::Int(ToolCurveNeedM)); bTight = true; }
+	else if (ToolCurveM > 0) { Curve = FString::Printf(TEXT("%s m, %d %s"), *WbFmt::Int(ToolCurveM), ToolCurveKmh, *Model.SpeedUnit); }
+	if (bToolJoins && !bRefused) { Curve = Curve.IsEmpty() ? FString(TEXT("joins")) : TEXT("joins \u00B7 ") + Curve; }
+	const float PriceW = D.TextW(Price, F6), CurveW = Curve.IsEmpty() ? 0.0f : 8.0f + D.TextW(Curve, F4);
+	const float Wd = FMath::CeilToFloat(8.0f + (bRefused ? 12.0f : 0.0f) + PriceW + CurveW + 8.0f);
+	FWbRect R(FMath::RoundToFloat(Pointer.X + 18.0f), FMath::RoundToFloat(Pointer.Y + 18.0f), Wd, 20.0f);
+	if (R.R() > W - 8.0f) { R.X = FMath::RoundToFloat(Pointer.X - 12.0f - Wd); }
+	if (R.B() > H - 104.0f) { R.Y = FMath::RoundToFloat(Pointer.Y - 12.0f - R.H); }
+	D.Shadow(R, FWbShadowLayer{ 0.0f, 2.0f, 6.0f, FWbCol(0, 0, 0, 0.25f) });
+	D.Stroke(R.Inset(-1.0f), P->EdgeLo, 4.0f, 1.0f, false);
+	if (bBlur) { D.Blur(R, 3.0f, 8.0f); }
+	D.Fill(R, P->WorldLabel, 3.0f);
+	if (bRefused || bShort) { D.Stroke(R, P->Neg.MulA(0.6f), 3.0f, 1.0f, false); }
+	float X = R.X + 8.0f;
+	if (bRefused) { D.Fill(FWbRect(X, R.Y + 7.0f, 6.0f, 6.0f), P->Neg, 3.0f); X += 12.0f; }
+	X += RowText(D, X, R.Y, 20.0f, Price, F6, bRefused || bShort ? P->Neg : Cost < 0 ? P->Pos : P->Text);
+	if (!Curve.IsEmpty()) { RowText(D, X + 8.0f, R.Y, 20.0f, Curve, F4, bTight ? P->Warn : P->Text2); }
+}
+
+void FWbUi::RefreshDemandStandIn()
+{
+	// Until core 2's flows land (Snapshot::flows, docs/core/api.md 19.3), the overlay reads demand the way the core will:
+	// bigger and nearer towns more (a gravity rule), served where a line of yours stops in both, carried as those lines
+	// carried last month. A stand-in, named in the report; the drawing is the one the real flows will use.
+	if (bFlowsReal) { return; }
+	Flows.Reset();
+	struct FTownAt { FString Id, Name; FVector A; FVector2f Map; int32 People = 0; };
+	TArray<FTownAt> Towns;
+	for (const FWbWorldThing& T : Things)
+	{
+		if (T.Type != 0 || T.OpenKind != TEXT("town")) { continue; }
+		const FWbVmTown* Tv = nullptr;
+		for (const FWbVmTown& Tw : Model.Towns) { if (Tw.Id == T.OpenKey) { Tv = &Tw; } }
+		if (!Tv || !Tv->bReal) { continue; }
+		Towns.Add({ Tv->Id, Tv->Name, T.Anchor, T.MapPos, Tv->Population });
+	}
+	auto TownOf = [this](const FString& StationId) { const FWbVmStation* S = Model.RealStation(StationId); return S ? S->Town : FString(); };
+	for (int32 i = 0; i < Towns.Num(); ++i)
+	{
+		for (int32 j = 0; j < Towns.Num(); ++j)
+		{
+			if (i == j) { continue; }
+			const float Km = FMath::Max(0.5f, FVector2f::Distance(Towns[i].Map, Towns[j].Map) / 1000.0f);
+			const int32 Potential = FMath::RoundToInt32(0.0009f * float(Towns[i].People) * float(Towns[j].People) / FMath::Pow(Km, 1.4f) / FMath::Max(1.0f, float(Towns[i].People) / 400.0f));
+			if (Potential < 3) { continue; }
+			FWbVmFlow F;
+			F.From = Towns[i].Id; F.To = Towns[j].Id; F.FromName = Towns[i].Name; F.ToName = Towns[j].Name;
+			F.A = Towns[i].A; F.B = Towns[j].A; F.Potential = Potential;
+			for (const FWbVmLine& L : Model.Lines)
+			{
+				bool bFrom = false, bTo = false;
+				for (const FString& S : L.StopIds) { const FString Tw = TownOf(S); bFrom |= Tw == F.From; bTo |= Tw == F.To; }
+				if (bFrom && bTo && L.Vehicles > 0) { F.State = 1; F.CarriedLast += FMath::Min(Potential, L.CarriedLast / 2); }
+			}
+			F.CarriedLast = FMath::Min(F.CarriedLast, Potential);
+			F.Why = F.State == 1
+				? FString::Printf(TEXT("About %s people a month would travel from %s to %s. You carried %s of them last month."), *WbFmt::Int(Potential), *F.FromName, *F.ToName, *WbFmt::Int(F.CarriedLast))
+				: FString::Printf(TEXT("About %s people a month would travel from %s to %s. You carry none of them: no line of yours connects the two."), *WbFmt::Int(Potential), *F.FromName, *F.ToName);
+			Flows.Add(F);
+		}
+	}
+}
+
+void FWbUi::DrawDemand()
+{
+	// The demand overlay: an arc from each place to each place people would travel to, anchored to the world and projected
+	// every frame like a label. Served: the network colour, as wide as what is carried; not served: faint and dashed, as
+	// wide as what would travel; stuck: the warning colour. Each direction its own arc, a little to its right, with an
+	// arrow. Under the pointer an arc lights and its tag says it in a sentence. N puts it away.
+	HoverFlow = INDEX_NONE;
+	if (!bDemand || !Project || bDemo) { return; }
+	if (Now - FlowsAt > 2.0) { RefreshDemandStandIn(); FlowsAt = Now; }
+	struct FArc { TArray<FVector2f> Pts; int32 Flow = 0; float Width = 1.0f; };
+	TArray<FArc> Arcs;
+	int32 Best = INDEX_NONE;
+	float BestD = 9.0f;
+	for (int32 f = 0; f < Flows.Num(); ++f)
+	{
+		const FWbVmFlow& Fl = Flows[f];
+		const FVector Ab = Fl.B - Fl.A;
+		const double Len = Ab.Size2D();
+		if (Len < 1.0) { continue; }
+		// bowed to its right on the ground (the two directions of a pair make a lens: readable from straight above), a
+		// little lifted so it clears roofs between
+		const FVector Side = FVector(Ab.Y, -Ab.X, 0.0).GetSafeNormal() * Len * 0.12;
+		const FVector Mid = (Fl.A + Fl.B) * 0.5 + FVector(0.0, 0.0, Len * 0.05) + Side;
+		FArc Arc;
+		Arc.Flow = f;
+		Arc.Width = Fl.State == 1 ? FMath::Clamp(1.5f + FMath::Sqrt(float(FMath::Max(Fl.CarriedLast, 1))) * 0.45f, 1.5f, 7.0f) : FMath::Clamp(1.0f + FMath::Sqrt(float(Fl.Potential)) * 0.22f, 1.0f, 4.0f);
+		bool bOk = true;
+		for (int32 k = 0; k <= 28 && bOk; ++k)
+		{
+			const double U = k / 28.0;
+			const FVector Pw = Fl.A * (1.0 - U) * (1.0 - U) + Mid * 2.0 * U * (1.0 - U) + Fl.B * U * U;
+			FVector2f Px;
+			bOk = Project(Pw, Px);
+			Arc.Pts.Add(Px);
+		}
+		if (!bOk) { continue; }
+		// Under the pointer: the nearest arc within a few pixels.
+		for (int32 k = 1; k < Arc.Pts.Num(); ++k)
+		{
+			const FVector2f P0 = Arc.Pts[k - 1], P1 = Arc.Pts[k], Dv = P1 - P0;
+			const float T = FMath::Clamp(FVector2f::DotProduct(In.Mouse - P0, Dv) / FMath::Max(Dv.SizeSquared(), 1.0f), 0.0f, 1.0f);
+			const float Dist = FVector2f::Distance(In.Mouse, P0 + Dv * T);
+			if (Dist < BestD + Arc.Width * 0.5f) { BestD = Dist; Best = f; }
+		}
+		Arcs.Add(MoveTemp(Arc));
+	}
+	// Faint ones first, served on top, the one under the pointer last.
+	Arcs.Sort([this](const FArc& X, const FArc& Y) { return Flows[X.Flow].State != Flows[Y.Flow].State ? Flows[X.Flow].State < Flows[Y.Flow].State : X.Width < Y.Width; });
+	const int32 HoverF = Best;
+	for (const FArc& Arc : Arcs)
+	{
+		const FWbVmFlow& Fl = Flows[Arc.Flow];
+		const bool bHot = HoverF != INDEX_NONE && Arc.Flow == HoverF;
+		const FWbCol C = Fl.State == 2 ? P->Neg : Fl.State == 1 ? P->Accent : P->Text.MulA(bHot ? 0.9f : 0.55f);
+		const float Wd = Arc.Width + (bHot ? 1.5f : 0.0f);
+		// a dark edge under every arc so it reads on grass, water and roofs alike
+		if (Fl.State == 0)
+		{
+			// dashed: 9 px on, 6 px off, along the projected arc
+			float Run = 0.0f;
+			TArray<FVector2f> Seg;
+			for (int32 k = 1; k < Arc.Pts.Num(); ++k)
+			{
+				const FVector2f P0 = Arc.Pts[k - 1], P1 = Arc.Pts[k];
+				const float L = FVector2f::Distance(P0, P1);
+				float S0 = 0.0f;
+				while (S0 < L)
+				{
+					const float Phase = FMath::Fmod(Run + S0, 15.0f);
+					const bool bOn = Phase < 9.0f;
+					const float Step = FMath::Min(L - S0, bOn ? 9.0f - Phase : 15.0f - Phase);
+					const FVector2f Q0 = P0 + (P1 - P0) * (S0 / FMath::Max(L, 0.001f)), Q1 = P0 + (P1 - P0) * ((S0 + Step) / FMath::Max(L, 0.001f));
+					if (bOn) { if (Seg.Num() == 0) { Seg.Add(Q0); } Seg.Add(Q1); }
+					else if (Seg.Num() > 1) { D.Lines(Seg, C, Wd); Seg.Reset(); }
+					else { Seg.Reset(); }
+					S0 += FMath::Max(Step, 0.01f);
+				}
+				Run += L;
+			}
+			if (Seg.Num() > 1) { D.Lines(Seg, C, Wd); }
+		}
+		else
+		{
+			D.Lines(Arc.Pts, P->EdgeLo.MulA(0.45f), Wd + 2.0f);
+			D.Lines(Arc.Pts, C, Wd);
+		}
+		// the arrow, two thirds of the way, pointing where they go
+		const int32 K = Arc.Pts.Num() * 2 / 3;
+		if (K > 0 && K < Arc.Pts.Num())
+		{
+			const FVector2f Dir = (Arc.Pts[K] - Arc.Pts[K - 1]).GetSafeNormal(), Sd(-Dir.Y, Dir.X);
+			const float S = 4.0f + Wd;
+			D.Lines({ Arc.Pts[K] - Dir * S + Sd * S * 0.7f, Arc.Pts[K], Arc.Pts[K] - Dir * S - Sd * S * 0.7f }, C, FMath::Max(1.5f, Wd * 0.6f));
+		}
+	}
+	// A ring at each place the arcs leave from or go to, so the ends read as places.
+	{
+		TArray<FVector> Seen;
+		for (const FWbVmFlow& Fl : Flows)
+		{
+			for (const FVector& Pw : { Fl.A, Fl.B })
+			{
+				bool bDone = false;
+				for (const FVector& Sw : Seen) { bDone |= FVector::DistSquared(Sw, Pw) < 1.0; }
+				if (bDone) { continue; }
+				Seen.Add(Pw);
+				FVector2f Px;
+				if (!Project(Pw, Px)) { continue; }
+				D.Fill(FWbRect(Px.X - 6.0f, Px.Y - 6.0f, 12.0f, 12.0f), P->EdgeLo.MulA(0.6f), 6.0f);
+				D.Fill(FWbRect(Px.X - 4.0f, Px.Y - 4.0f, 8.0f, 8.0f), P->Text, 4.0f);
+			}
+		}
+	}
+	// The tag of the arc under the pointer, at the pointer: from, to, how many, and the sentence.
+	if (HoverF != INDEX_NONE)
+	{
+		HoverFlow = HoverF;
+		const FWbVmFlow& Fl = Flows[HoverF];
+		const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 11.0f);
+		const FString Head = Fl.FromName + TEXT("  →  ") + Fl.ToName;
+		const FString Fig = Fl.State == 1 ? FString::Printf(TEXT("%s a month would travel, %s carried"), *WbFmt::Int(Fl.Potential), *WbFmt::Int(Fl.CarriedLast)) : FString::Printf(TEXT("%s a month would travel"), *WbFmt::Int(Fl.Potential));
+		TArray<FString> WhyLines = WrapWords(D, Fl.Why, F4, 320.0f);
+		const float Wd = FMath::CeilToFloat(FMath::Max(D.TextW(Head, F6) + 16.0f + D.TextW(Fig, F4), 336.0f) + 20.0f);
+		FWbRect R(FMath::RoundToFloat(In.Mouse.X + 16.0f), FMath::RoundToFloat(In.Mouse.Y + 16.0f), Wd, 28.0f + 16.0f * WhyLines.Num() + 6.0f);
+		if (R.R() > W - 8.0f) { R.X = In.Mouse.X - 12.0f - Wd; }
+		if (R.B() > H - 70.0f) { R.Y = In.Mouse.Y - 12.0f - R.H; }
+		for (const FWbShadowLayer& L : P->Shadow) { D.Shadow(R, L); }
+		D.Stroke(R.Inset(-1.0f), P->EdgeLo, 7.0f, 1.0f, false);
+		if (bBlur) { D.Blur(R, 6.0f, Theme.Px(TEXT("blur"), 22.0f)); }
+		D.Fill(R, bBlur ? P->Pane : P->PaneFlat, 6.0f);
+		D.Stroke(R, Fl.State == 2 ? P->Neg : Fl.State == 1 ? P->Accent.MulA(0.6f) : P->LineStrong, 6.0f, 1.0f, false);
+		const float Hw = RowText(D, R.X + 10.0f, R.Y + 4.0f, 20.0f, Head, F6, P->Text);
+		RowText(D, R.X + 10.0f + Hw + 16.0f, R.Y + 4.0f, 20.0f, Fig, F4, Fl.State == 1 ? P->AccentText : P->Text2);
+		float Ty = R.Y + 28.0f;
+		for (const FString& Ln : WhyLines) { D.TextBox(R.X + 10.0f, Ty, 16.0f, Ln, F4, P->Text2); Ty += 16.0f; }
+	}
+	// The legend, quiet, under the top bar on the left: what the three kinds of arc mean, and the key that hides them.
+	{
+		const FWbFont F6 = FWbFont::W(600, 11.0f), F4 = FWbFont::W(400, 11.0f);
+		const FWbRect R(12.0f, 44.0f, 214.0f, 92.0f);
+		BeginSurface(MakeId(TEXT("demand.legend")), R);
+		Pane(R);
+		Ico(TEXT("demand"), R.X + 10.0f, R.Y + 8.0f, 16.0f, P->Text);
+		D.TextBox(R.X + 32.0f, R.Y + 6.0f, 20.0f, bFlowsReal ? TEXT("Demand") : TEXT("Demand (an estimate)"), F6, P->Text);
+		KeyChip(R.R() - 10.0f - KeyChipWidth(KeyText(TEXT("view.demand"))), R.Y + 8.0f, KeyText(TEXT("view.demand")));
+		const struct { const TCHAR* Name; FWbCol C; bool bDash; } Rows[3] = { { TEXT("Carried by your lines"), P->Accent, false }, { TEXT("Would travel, not served"), P->Text.MulA(0.6f), true }, { TEXT("Waiting, cannot get there"), P->Neg, false } };
+		for (int32 r = 0; r < 3; ++r)
+		{
+			const float Y = R.Y + 34.0f + 18.0f * r;
+			if (Rows[r].bDash) { D.Lines({ { R.X + 10.0f, Y + 9.0f }, { R.X + 18.0f, Y + 9.0f } }, Rows[r].C, 2.0f); D.Lines({ { R.X + 22.0f, Y + 9.0f }, { R.X + 30.0f, Y + 9.0f } }, Rows[r].C, 2.0f); }
+			else { D.Lines({ { R.X + 10.0f, Y + 9.0f }, { R.X + 30.0f, Y + 9.0f } }, Rows[r].C, 3.0f); }
+			D.TextBox(R.X + 40.0f, Y, 18.0f, Rows[r].Name, F4, P->Text2);
+		}
+		EndSurface();
+	}
 }

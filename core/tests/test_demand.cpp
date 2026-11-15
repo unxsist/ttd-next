@@ -7,6 +7,7 @@
 #include "wb/api.h"
 #include "wb/balance.h"
 #include "wb/present/why.h"
+#include "wb/road.h"
 #include "wb/tool.h"
 
 using namespace wb;
@@ -59,19 +60,48 @@ u32 make_line(World& w, const ContentPtr& content, const char* name, u32 a, u32 
     return line;
 }
 
+// The game content with a test bus (core 1's tests do the same until content has buses).
+ContentPtr bus_content() {
+    static ContentPtr content;
+    if (content != nullptr) return content;
+    auto c = std::make_shared<Content>(*wbt::game_content());
+    VehicleType bus;
+    bus.id = "test_bus";
+    bus.name = "Test bus";
+    bus.asset = "bus_1932_dd_a";
+    bus.mode = kModeRoad;
+    bus.role = VehicleRole::Coach;
+    bus.length_mm = 8565;
+    bus.mass_kg = 7000;
+    bus.power_w = 60000;
+    bus.tractive_n = 25000;
+    bus.max_speed_mm_s = 13889;
+    bus.brake_mm_s2 = 1500;
+    bus.guide_front_mm = 1200;
+    bus.guide_rear_mm = 6200;
+    bus.price = 3500;
+    bus.running_cost = 900;
+    bus.cargo = static_cast<i16>(c->passengers);
+    bus.capacity = 48;
+    c->vehicles.push_back(bus);
+    content = c;
+    return content;
+}
+
 struct Row {
     World w;
     u32 west = kNoId, mid = kNoId, east = kNoId; // stations
     u32 line_a = kNoId, line_b = kNoId;
     u32 town_west = kNoId, town_mid = kNoId, town_east = kNoId;
+    u32 town_up = kNoId, up_stop = kNoId, bus_line = kNoId; // the feeder (make_row's `feeder`)
 };
 
 // 176 x 48 tiles of plain; Westbank at x 20, Midford at x 88, Eastholm at x 156.
 // Line A: Westbank (18..25) to Midford's west part (72..79), a terminus at each end.
 // Line B: Midford's east part (98..105, the same station) to Eastholm (150..157).
-void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b = true) {
+void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b = true, bool feeder = false) {
     World& w = r.w;
-    w.init(content, 176, 48, kLand, 11);
+    w.init(content, 176, feeder ? 80 : 48, kLand, 11);
     w.tier = static_cast<u8>(content->find_tier("medium"));
     w.companies[0].active = true;
     w.companies[0].name = "Test Railway";
@@ -96,6 +126,22 @@ void make_row(Row& r, const ContentPtr& content, bool destinations, bool line_b 
     lay(w, content, tool::Node{241, 2 * kRow + 2}, tool::Node{242, 2 * kRow + 1});
     r.line_a = make_line(w, content, "Westbank - Midford", r.west, r.mid, depot_a);
     if (line_b) r.line_b = make_line(w, content, "Midford - Eastholm", r.mid, r.east, depot_b);
+    if (!feeder) return;
+    // Upton, a village 38 tiles south of Westbank, out of the railway's reach; a road from it to a bus
+    // stop beside Westbank's platforms (a part of the same station), and a bus.
+    add_town(w, "Upton", 20, 62);
+    r.town_up = w.towns.id_at(3);
+    WB_MUST(w, tool::drag_road(w.map, 28, 26, 28, 64));
+    WB_EXPECT_EQ(WB_MUST(w, cmd::build_road_stop(28, 27, kPartBusStop, 0, static_cast<i32>(r.west))).id, r.west);
+    r.up_stop = WB_MUST(w, cmd::build_road_stop(28, 61, kPartBusStop, 0, -2)).id;
+    const u32 bus_depot = WB_MUST(w, cmd::build_road_depot(29, 44, kEdgeW)).id;
+    r.bus_line = WB_MUST(w, cmd::create_line()).id;
+    WB_MUST(w, cmd::set_name(2, r.bus_line, "Upton bus"));
+    WB_MUST(w, cmd::line_add_stop(r.bus_line, r.up_stop, 0, 0));
+    WB_MUST(w, cmd::line_add_stop(r.bus_line, r.west, 0, 0));
+    WB_MUST(w, cmd::line_set_consist(r.bus_line, {content->find_vehicle("test_bus")}));
+    WB_MUST(w, cmd::buy_road_vehicle(r.bus_line, bus_depot));
+    WB_MUST(w, cmd::buy_road_vehicle(r.bus_line, bus_depot));
 }
 
 struct Sums {
@@ -216,6 +262,11 @@ WB_TEST(destinations_a_feeder_adds_traffic_and_a_lost_line_strands_them) {
         }
     }
     WB_EXPECT(said);
+    // Past their patience they give up and go home: the platform empties.
+    for (u32 i = 0; i < static_cast<u32>(content->cargo[static_cast<std::size_t>(pax)].patience_ticks) + 2 * balance::kRatingPeriod; ++i) w.step();
+    u32 still = 0;
+    for (const CargoPacket& p : w.stations.get(both.mid)->cargo[pax].packets) still += p.to == place_town(both.town_east) && p.next == kNoId ? p.amount : 0;
+    WB_EXPECT(still < stuck / 4);
 }
 
 WB_TEST(destinations_save_load_and_continue_is_identical) {
@@ -292,4 +343,40 @@ WB_TEST(destinations_snapshot_shows_flows_destinations_and_groups) {
         }
     }
     WB_EXPECT(grouped);
+}
+
+WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
+    const ContentPtr content = bus_content();
+    Row r;
+    make_row(r, content, true, true, true);
+    World& w = r.w;
+    const int pax = content->passengers;
+    u32 bus_changes = 0, rail_changes = 0;
+    i64 bus_legs = 0;
+    for (u32 i = 0; i < 8 * balance::kMonthTicks; ++i) {
+        w.step();
+        for (const Event& e : w.events) {
+            if (e.type != EventType::CargoTransferred) continue;
+            if (e.mode == kModeRoad) {
+                bus_changes += e.d;
+                bus_legs += e.value;
+            } else {
+                rail_changes += e.d;
+            }
+        }
+        w.events.clear();
+    }
+    const Line& bus = *w.lines.get(r.bus_line);
+    std::printf("  people off the bus to change: %u (legs paid %lld); off a train to change: %u; bus line income last month %lld (legs %lld)\n", bus_changes,
+                static_cast<long long>(bus_legs), rail_changes, static_cast<long long>(bus.last_month.income), static_cast<long long>(bus.leg_income_last));
+    WB_EXPECT(bus_changes > 50);     // Upton's people for Midford and Eastholm change from the bus to the train at Westbank
+    WB_EXPECT(bus_legs > 0);         // and the bus is paid its leg when they get off
+    WB_EXPECT(bus.leg_income_last > 0 || bus.leg_income_month > 0);
+    // Upton's people arrive in Midford, two modes and one change later.
+    const PlaceFlow* up_mid = flow_of(*w.towns.get(r.town_up), r.town_mid, pax);
+    WB_EXPECT(up_mid != nullptr && up_mid->carried_month + up_mid->carried_last > 0);
+    // At Westbank's bus stop people from the trains wait for the bus to Upton.
+    bool for_upton = false;
+    for (const CargoPacket& p : w.stations.get(r.west)->cargo[pax].packets) for_upton = for_upton || (p.to == place_town(r.town_up) && p.next == r.up_stop);
+    WB_EXPECT(for_upton);
 }

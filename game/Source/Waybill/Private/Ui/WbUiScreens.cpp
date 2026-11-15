@@ -48,6 +48,9 @@ namespace
 	{
 		const FString Sa = A.ToString(), Sb = B.ToString();
 		const bool bCamA = Sa.StartsWith(TEXT("cam.")), bCamB = Sb.StartsWith(TEXT("cam.")), bOptA = Sa.StartsWith(TEXT("opt.")), bOptB = Sb.StartsWith(TEXT("opt."));
+		// Turning a station or depot shares its key with the camera and with the fourth option (those tools have fewer).
+		const bool bRot = Sa == TEXT("opt.rotate") || Sb == TEXT("opt.rotate");
+		if (bRot && bOptA && bOptB) { return false; }
 		return !((bCamA && bOptB) || (bOptA && bCamB));
 	}
 }
@@ -68,27 +71,36 @@ const TArray<FWbKeyDef>& WbKeyDefs()
 		{ FName(TEXT("cam.zoom_in")), TEXT("Zoom in"), TEXT("Camera"), EKeys::Z },
 		{ FName(TEXT("cam.zoom_out")), TEXT("Zoom out"), TEXT("Camera"), EKeys::X },
 		{ FName(TEXT("cam.home")), TEXT("Default view"), TEXT("Camera"), EKeys::Home },
+		{ FName(TEXT("cam.focus")), TEXT("Go to the selection or the drag in hand"), TEXT("Camera"), EKeys::G },
 		{ FName(TEXT("game.pause")), TEXT("Pause or run"), TEXT("Game"), EKeys::SpaceBar },
 		{ FName(TEXT("game.faster")), TEXT("Faster"), TEXT("Game"), EKeys::Equals },
 		{ FName(TEXT("game.slower")), TEXT("Slower"), TEXT("Game"), EKeys::Hyphen },
 		{ FName(TEXT("game.quicksave")), TEXT("Quick save"), TEXT("Game"), EKeys::F5 },
 		{ FName(TEXT("game.quickload")), TEXT("Quick load"), TEXT("Game"), EKeys::F9 },
-		{ FName(TEXT("tool.1")), TEXT("Build tool 1"), TEXT("Building"), EKeys::One },
-		{ FName(TEXT("tool.2")), TEXT("Build tool 2"), TEXT("Building"), EKeys::Two },
-		{ FName(TEXT("tool.3")), TEXT("Build tool 3"), TEXT("Building"), EKeys::Three },
-		{ FName(TEXT("tool.4")), TEXT("Build tool 4"), TEXT("Building"), EKeys::Four },
-		{ FName(TEXT("tool.5")), TEXT("Build tool 5"), TEXT("Building"), EKeys::Five },
-		{ FName(TEXT("tool.6")), TEXT("Build tool 6"), TEXT("Building"), EKeys::Six },
-		{ FName(TEXT("tool.7")), TEXT("Build tool 7"), TEXT("Building"), EKeys::Seven },
-		{ FName(TEXT("tool.8")), TEXT("Build tool 8"), TEXT("Building"), EKeys::Eight },
+		{ FName(TEXT("tool.1")), TEXT("Tool 1 of the mode"), TEXT("Building"), EKeys::One },
+		{ FName(TEXT("tool.2")), TEXT("Tool 2 of the mode"), TEXT("Building"), EKeys::Two },
+		{ FName(TEXT("tool.3")), TEXT("Tool 3 of the mode"), TEXT("Building"), EKeys::Three },
+		{ FName(TEXT("tool.4")), TEXT("Tool 4 of the mode"), TEXT("Building"), EKeys::Four },
+		{ FName(TEXT("tool.5")), TEXT("Tool 5 of the mode"), TEXT("Building"), EKeys::Five },
+		{ FName(TEXT("tool.6")), TEXT("Tool 6 of the mode"), TEXT("Building"), EKeys::Six },
+		{ FName(TEXT("tool.7")), TEXT("Tool 7 of the mode"), TEXT("Building"), EKeys::Seven },
+		{ FName(TEXT("tool.8")), TEXT("Tool 8 of the mode"), TEXT("Building"), EKeys::Eight },
+		{ FName(TEXT("tool.land")), TEXT("Land (every mode)"), TEXT("Building"), EKeys::Nine },
+		{ FName(TEXT("tool.remove")), TEXT("Remove (every mode)"), TEXT("Building"), EKeys::Zero },
+		{ FName(TEXT("mode.rail")), TEXT("Rail"), TEXT("Building"), EKeys::Y },
+		{ FName(TEXT("mode.road")), TEXT("Road"), TEXT("Building"), EKeys::U },
+		{ FName(TEXT("mode.water")), TEXT("Water"), TEXT("Building"), EKeys::I },
+		{ FName(TEXT("mode.air")), TEXT("Air"), TEXT("Building"), EKeys::O },
 		{ FName(TEXT("opt.1")), TEXT("Option 1 of the tool in hand"), TEXT("Building"), EKeys::Q },
 		{ FName(TEXT("opt.2")), TEXT("Option 2 of the tool in hand"), TEXT("Building"), EKeys::W },
 		{ FName(TEXT("opt.3")), TEXT("Option 3 of the tool in hand"), TEXT("Building"), EKeys::E },
 		{ FName(TEXT("opt.4")), TEXT("Option 4 of the tool in hand"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("opt.5")), TEXT("Option 5 of the tool in hand"), TEXT("Building"), EKeys::T },
+		{ FName(TEXT("opt.rotate")), TEXT("Turn a station or depot before placing it"), TEXT("Building"), EKeys::R },
 		{ FName(TEXT("win.trains")), TEXT("Buy trains"), TEXT("Windows"), EKeys::V },
 		{ FName(TEXT("win.lines")), TEXT("Lines"), TEXT("Windows"), EKeys::L },
 		{ FName(TEXT("win.books")), TEXT("Finances"), TEXT("Windows"), EKeys::B },
+		{ FName(TEXT("view.demand")), TEXT("Demand: who wants to go where"), TEXT("Windows"), EKeys::N },
 		{ FName(TEXT("view.labels")), TEXT("Names in the world"), TEXT("Windows"), EKeys::H },
 		{ FName(TEXT("view.follow")), TEXT("Follow the train"), TEXT("Windows"), EKeys::C },
 		{ FName(TEXT("view.why")), TEXT("Why? mode"), TEXT("Windows"), EKeys::F1 },

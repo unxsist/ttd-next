@@ -23,7 +23,8 @@ VID = "ship_cargo_2040_a"
 L = 100.0
 DZ = 3.9
 BAYS = [(-24.0 + k * 13.0, -24.0 + k * 13.0 + 12.4) for k in range(4)]
-WHITE, BLK, DECK, GREY, DARK, YEL, SOLAR = "m_ship_white", "m_ship_black", "m_ship_deck", "m_ship_grey", "m_ship_dark", "m_ship_yellow", "m_solar"
+WHITE, BLK, DECK, GREY, DARK, YEL, SOLAR = "m_ship_white", "m_ship_black", "m_ship_green", "m_ship_grey", "m_ship_dark", "m_ship_yellow", "m_solar"
+P2 = "m_hull_paint2"     # the company's secondary colour: the house's lowest tier and the fuel-cell house
 BOXES = ["m_box_red", "m_box_blue", "m_box_green", "m_box_grey", "m_box_orange", "m_box_white", "m_box_brown"]
 CW, CH, CL = 2.44, 2.59, 12.19
 ROTORS = [(5.9, -17.5), (5.9, 9.0)]
@@ -96,7 +97,7 @@ def structures(H):
     # the forward house: three decks, rounded front, glazed bridge with wraparound windows, solar roof
     y0, y1 = -40.0, -29.0
     z = float(H.sheer(-33.0))
-    tiers = [(7.4, 3.0, WHITE), (7.0, 2.9, WHITE), (6.6, 3.2, WHITE)]
+    tiers = [(7.4, 3.0, P2), (7.0, 2.9, WHITE), (6.6, 3.2, WHITE)]
     for k, (w, h, sl) in enumerate(tiers):
         pts = []
         for t in np.linspace(math.pi, 0, 15):
@@ -147,7 +148,7 @@ def structures(H):
         for dy in (-1.6, 1.6):
             o.append(sk.box(tx - 1.3, tx + 1.3, ty + dy - 0.15, ty + dy + 0.15, za - 0.02, za + 0.9, YEL, 0.02, "cradle", "h2"))
         o.append(rs.tube([(tx, ty - 2.6, za + 2.0), (tx, ty - 3.2, za + 2.0), (0.0, 28.0, za + 1.0)], 0.07, YEL, 6, name="h2_pipe", part="h2"))
-    o.append(sk.box(-5.5, 5.5, 41.5, 47.0, za, za + 3.4, WHITE, 0.05, "fc_house", "h2"))
+    o.append(sk.box(-5.5, 5.5, 41.5, 47.0, za, za + 3.4, P2, 0.05, "fc_house", "h2"))
     o.append(sk.box(-0.6, 0.6, 44.0, 45.2, za + 3.4, za + 9.5, GREY, 0.03, "vent_mast", "h2"))
     o.append(rs.revolve([(0, 0), (0.5, 0), (0.5, 0.4), (0, 0.4)], "Z", (0.0, 44.6, za + 9.5), 16, DARK, "vent_cap", "h2"))
     for k in range(5):

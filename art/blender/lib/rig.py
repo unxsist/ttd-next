@@ -280,9 +280,8 @@ class _Rig:
     def _write(self, tag):
         p = self._path(tag)
         self.scene.render.filepath = p
-        from .gpulock import gpu_lock
-        with gpu_lock(label="(rig)"):
-            bpy.ops.render.render(write_still=True)
+        from . import gpulock      # in a child Blender on the build PC: this process holds no video memory (gpulock.py)
+        gpulock.render(scene=self.scene, label="(rig)")
         return img.load(p)
 
     def workbench(self, res, mode="clay", tag="wb"):

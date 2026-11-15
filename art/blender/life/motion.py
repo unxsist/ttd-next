@@ -294,6 +294,11 @@ def idle(H, n, seed=0, gesture=None, look=1.0, shifts=2, arms=None, restless=1.0
                 tgt = L["pelvis"] + L["Rp"] @ np.array([g_side * 0.185 * k, 0.03 * k, 0.07 * k])
                 pole = np.array([g_side * 1.0, 0.9, 0.2])
                 p["chest"] = p["chest"] @ rx(-3.0 * g)
+            elif gesture == "phone":                     # the phone comes up before the chest and is read a long while, head bowed (2005 on)
+                g = bump(u, g_at * 0.4, 0.05, 0.45, 0.06)
+                tgt = L["chest"] + L["Rc"] @ np.array([g_side * 0.045 * k, -0.25 * k, 0.04 * k])
+                pole = np.array([g_side * 1.0, 0.5, -0.6])
+                p["head"] = p["head"] @ rx(22.0 * g) @ rz(-g_side * 4.0 * g)
             elif gesture == "coat":                      # straightens the coat front
                 g = bump(u, g_at, 0.05, 0.05, 0.06)
                 tgt = L["chest"] + L["Rc"] @ np.array([g_side * 0.03 * k, -0.17 * k, -0.10 * k])

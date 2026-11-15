@@ -90,6 +90,18 @@ def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery", "m_car_paint")):
         nt.links.new(out, s)
 
 
+def secondary(hexcol="#e6dcc4"):
+    """The company's secondary colour on the paint_slot2 slots (review: company pair 1's cream unless told)."""
+    for slot in ("m_hull_paint2", "m_paint_boat_livery2"):
+        m = bpy.data.materials.get(slot)
+        if m is None:
+            continue
+        b = m.node_tree.nodes.get("Principled BSDF")
+        s_ = b.inputs["Base Color"]
+        if not s_.is_linked:
+            s_.default_value = (*_lin(hexcol), 1.0)
+
+
 def daylight():
     for slot in [k for k in sk.MATS if k.startswith("emit_")]:
         m = bpy.data.materials.get(slot)
@@ -102,7 +114,7 @@ def daylight():
         b.inputs["Roughness"].default_value = 0.03
 
 
-def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None):
+def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None, cargo=None, moving=None):
     """One exported asset with its parts at (x, y, z), heading yaw degrees (0 = nose to -Y). Returns its objects."""
     from weather import preview
     import time as _t
@@ -117,6 +129,16 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
     for e in side.get("parts") or []:
         if e["kind"] == "cargo" and not loaded:
             continue
+        if e["kind"] == "sail":      # set under way, furled at rest (review: the loaded one sails, the empty one lies still)
+            mv = loaded if moving is None else moving
+            if (e.get("show") == "moving") != bool(mv):
+                continue
+        if e["kind"] == "cargo":     # the engine's rule: the part for this cargo, else the "*" parts (a part without a list is "*")
+            want = cargo or str(sk.ARGS.get("cargo", "")) or None
+            ids = e.get("cargo") or ["*"]
+            match = [p for p in side.get("parts") or [] if p["kind"] == "cargo" and want in (p.get("cargo") or [])]
+            if want and (want not in ids if match else "*" not in ids):
+                continue
         psrc, pside = load(cat, e["mesh"])
         d = shapes.duplicate(psrc, f"{e['mesh']}_{len(PLACED)}")
         d.hide_render = False
@@ -205,6 +227,7 @@ def init():
     import surf
     surf.dress(True, True)
     tint_paint()
+    secondary(str(sk.ARGS.get("secondary", "#e6dcc4")))
     daylight()
 
 
@@ -378,6 +401,46 @@ def quay_scene(era=1850):
                                ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5) if era == 1850 else (-19.0, 9.0, 4.0)))], target=tgt)
 
 
+# the company pairs of docs/art/colour.md section 5 (primaries), for review scenes with several owners
+COMPANY = ["#9E2A2B", "#1F2F55", "#2E5A3F", "#1F6E72", "#2A4FA0", "#D2662A", "#6B1F28", "#6F9FC7", "#C99A2E", "#4E8A3A", "#5C2D7E", "#E8E6E0"]
+
+
+def harbour_scene():
+    """A working stone quay of about 1930 with several owners' vessels: berthed, rafted outside, and under way."""
+    lib_reset()
+    init()
+    objs = []
+    wz = -2.0
+    for k, x in enumerate(np.arange(-52.0, 53.0, 8.0)):
+        objs += place("building", "quay_stone_1850_a", x=float(x), seed=50 + k)
+    objs += place("building", "crane_dock_1880_a", x=-28.0, y=-1.4, seed=55, spin=-30.0)
+    rng = np.random.default_rng(11)
+    for k in range(14):
+        pid = "prop_quay_barrels_a" if k % 2 else "prop_quay_crates_a"
+        try:
+            objs += place("prop", pid, x=float(rng.uniform(-50, 50)), y=float(rng.uniform(0.5, 3.2)), yaw=float(rng.uniform(0, 360)), seed=90 + k)
+        except Exception as e:  # noqa: BLE001
+            print("harbour: no", pid, e)
+    harbour_ground(wz, x0=-110.0, x1=110.0, land_z=-0.03)
+    e = -3.92
+    fleet = [  # (id, x, y, yaw, loaded, cargo, company)
+        ("ship_coaster_1935_a", -20.0, e - 4.75 - 0.3, 90.0, True, "planks", 0),
+        ("ship_collier_1860_a", -22.0, e - 9.5 - 0.6 - 3.6, 90.0, False, None, 2),
+        ("ship_motorbarge_1905_a", 30.0, e - 2.53 - 0.3, 270.0, True, "coal", 4),
+        ("ship_motorbarge_1965_tank_a", 30.0, e - 5.05 - 0.5 - 2.53, 270.0, True, None, 1),
+        ("ship_steamer_1895_a", 10.0, -40.0, 96.0, True, None, 3),
+        ("ship_narrowboat_1850_a", -55.0, -27.0, 268.0, True, None, 5),
+        ("ship_coaster_1935_tank_a", 70.0, -48.0, 80.0, True, None, 6),
+    ]
+    for (vid, x, y, yaw, loaded, cargo, co) in fleet:
+        try:
+            objs += place("ship", vid, x=x, y=y, z=wz, yaw=yaw, loaded=loaded, seed=70 + co, tint=COMPANY[co], cargo=cargo)
+        except Exception as ex:  # noqa: BLE001
+            print("harbour:", vid, ex)
+    shoot("harbour_1930" + str(sk.ARGS.get("tag", "")), objs, [("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)), ("far", dict(shot=(170.0, 100.0, 2.2, 40.0), az=225.0)),
+                                                             ("mid", dict(shot=(85.0, 85.0, 2.6, 36.0), az=215.0))], target=(0.0, -14.0, 0.0))
+
+
 def boatyard_scene(aid="boatyard_a"):
     lib_reset()
     init()
@@ -453,6 +516,8 @@ def main():
             lock_scene(int(vid[6:]))
         elif vid == "motion":
             motion_scene()
+        elif vid == "harbour":
+            harbour_scene()
         elif vid == "fleet":
             fleet_scene()
         elif vid == "canals":

@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(HERE)
 import sk  # noqa: E402
 
-VESSELS = ["narrowboat", "barge", "launch", "packet", "motorbarge", "coaster", "ferry", "container", "cargo2040"]
+VESSELS = ["narrowboat", "barge", "launch", "packet", "steamer", "collier", "motorbarge", "coaster", "bulk", "ferry", "container", "cargo2040", "waterbus", "containerbarge", "hydrofoil"]
 WATERWAYS = ["canal", "lock", "quay", "cranes", "sts", "terminal", "boatyard"]
 
 

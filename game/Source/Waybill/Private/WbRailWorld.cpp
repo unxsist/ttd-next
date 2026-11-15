@@ -319,6 +319,20 @@ void AWbRailWorld::ClearTheWay()
 	}
 	if (Segs.Num() == 0) { return; }
 	Area = Area.ExpandBy(8.0);
+	// perf-cpu: the segments by 16 m cell (each in every cell its box, widened by 8 m, touches), so an object is tested
+	// against the track near it only. A saved game clears the way along all its track at load: on the 32 km region that
+	// was ~700,000 objects against every segment of every line, and the load hung for minutes.
+	constexpr double GridM = 16.0;
+	TMap<FIntPoint, TArray<int32>> SegGrid;
+	for (int32 k = 0; k < Segs.Num(); ++k)
+	{
+		const FVector2D Lo(FMath::Min(Segs[k].A.X, Segs[k].B.X) - 8.0, FMath::Min(Segs[k].A.Y, Segs[k].B.Y) - 8.0);
+		const FVector2D Hi(FMath::Max(Segs[k].A.X, Segs[k].B.X) + 8.0, FMath::Max(Segs[k].A.Y, Segs[k].B.Y) + 8.0);
+		for (int32 GY = FMath::FloorToInt32(Lo.Y / GridM); GY <= FMath::FloorToInt32(Hi.Y / GridM); ++GY)
+		{
+			for (int32 GX = FMath::FloorToInt32(Lo.X / GridM); GX <= FMath::FloorToInt32(Hi.X / GridM); ++GX) { SegGrid.FindOrAdd(FIntPoint(GX, GY)).Add(k); }
+		}
+	}
 	const auto PointToSeg = [](const FVector2D& P, const FVector2D& A, const FVector2D& B)
 	{
 		const FVector2D AB = B - A;
@@ -328,6 +342,8 @@ void AWbRailWorld::ClearTheWay()
 	};
 	const int32 Hidden = Objects->HideWhere(Area, [&](FName Asset, const FVector2D& Pos, float Bearing)
 	{
+		const TArray<int32>* Near = SegGrid.Find(FIntPoint(FMath::FloorToInt32(Pos.X / GridM), FMath::FloorToInt32(Pos.Y / GridM)));
+		if (!Near) { return false; }
 		const FString Id = Asset.ToString();
 		const bool bLong = Id.StartsWith(TEXT("hedge_")) || Id.Contains(TEXT("fence")) || Id.Contains(TEXT("wall")) || Id.Contains(TEXT("gate"));
 		const bool bPoint = Id.StartsWith(TEXT("tree_")) || Id.StartsWith(TEXT("bush_")) || Id.StartsWith(TEXT("reeds_")) || Id.StartsWith(TEXT("rock_")) || Id.Contains(TEXT("_wood")) || Id.StartsWith(TEXT("shrub"));
@@ -338,8 +354,9 @@ void AWbRailWorld::ClearTheWay()
 		const double Rad = FMath::DegreesToRadians(double(Bearing) + 90.0);
 		const FVector2D Along(FMath::Sin(Rad), FMath::Cos(Rad));
 		const double Reach = Id.StartsWith(TEXT("tree_")) ? 6.0 : 2.9;
-		for (const FSeg& S : Segs)
+		for (const int32 k : *Near)
 		{
+			const FSeg& S = Segs[k];
 			if (!bLong) { if (PointToSeg(Pos, S.A, S.B) < Reach) { return true; } continue; }
 			for (double T = -4.0; T <= 4.01; T += 1.0) { if (PointToSeg(Pos + Along * T, S.A, S.B) < 2.3) { return true; } }
 		}

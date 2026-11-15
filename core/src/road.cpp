@@ -1238,7 +1238,7 @@ void motorway_corridor_of(const Map& m, const std::vector<RoadItem>& items, std:
 
 // The plan's named parts in route order and its side profile, one point a node (docs/core/api.md 25, as the track
 // drag's): Ground runs, a Crossing per level crossing, a Bridge per bridge. Only for commands that carry their route.
-void road_plan_parts(const World& w, const Command& c, std::size_t n_items, const std::vector<RoadBridge>& bridges, Plan& plan) {
+void road_plan_parts(const World& w, const Command& c, std::size_t n_items, const std::vector<RoadBridge>& bridges, const std::vector<i32>& bridge_first, Plan& plan) {
     const Map& m = w.map;
     tool::RoadRoute rr;
     if (!road_route_of(c, rr) || rr.heads.empty()) return;
@@ -1251,8 +1251,6 @@ void road_plan_parts(const World& w, const Command& c, std::size_t n_items, cons
         if (pr.item >= 0 && static_cast<std::size_t>(pr.item) < bad.size()) bad[static_cast<std::size_t>(pr.item)] = 1;
     // which bridge each piece is on, and its plan item
     i32 hx = rr.hx, hy = rr.hy, dist = 0;
-    std::vector<i32> bridge_first(bridges.size(), 0);
-    for (std::size_t j = 0, k = n_items; j < bridges.size(); k += bridges[j].pieces, ++j) bridge_first[j] = static_cast<i32>(k);
     i32 on_bridge = -1, bridge_piece = 0, prev_item = -1;
     const auto push_point = [&](i32 x, i32 y, u8 layer, i32 road_mm, bool is_bad) {
         ProfilePoint pt;
@@ -1281,7 +1279,8 @@ void road_plan_parts(const World& w, const Command& c, std::size_t n_items, cons
         i32 item = -1;
         if (on_bridge >= 0) {
             kind = PartKind::Bridge;
-            item = bridge_first[static_cast<std::size_t>(on_bridge)] + bridge_piece;
+            item = bridge_first[static_cast<std::size_t>(on_bridge)] < 0 ? -1 : bridge_first[static_cast<std::size_t>(on_bridge)] + bridge_piece;
+            if (item >= static_cast<i32>(plan.items.size())) item = -1;
         } else if (m.has_tile(tx, ty)) {
             const auto it = std::lower_bound(at_tile.begin(), at_tile.end(), std::pair<u32, i32>{m.tile_index(tx, ty), -1});
             if (it != at_tile.end() && it->first == m.tile_index(tx, ty)) item = it->second;
@@ -1559,7 +1558,9 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
     // Bridges laid with it (docs/core/api.md 24.5): each piece's clearance over what lies under it, its look and price.
     std::vector<RoadBridge> bridges;
     road_bridges_of(c, bridges);
-    for (RoadBridge& b : bridges) {
+    std::vector<i32> bridge_first(bridges.size(), -1); // each bridge's first plan item (-1: refused before it had any)
+    for (std::size_t bj = 0; bj < bridges.size(); ++bj) {
+        RoadBridge& b = bridges[bj];
         b.road = make_road(cls, 0, surface);
         b.owner = c.company;
         i32 ex = 0, ey = 0;
@@ -1570,6 +1571,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
             continue;
         }
         const i32 step = (b.heading & 1) != 0 ? kDiagonalMm : kStraightMm;
+        bridge_first[bj] = static_cast<i32>(plan.items.size());
         i32 kind = -1;
         i64 kind_price = 0;
         i32 tallest = 0;
@@ -1625,7 +1627,7 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         if (b.kind == 0xFF) b.kind = static_cast<u8>(max_of(kind, 0));
     }
     plan.cost = plan.cost_track + plan.cost_bridge;
-    road_plan_parts(w, c, items.size(), bridges, plan);
+    road_plan_parts(w, c, items.size(), bridges, bridge_first, plan);
     finish(w, c, plan);
     if (exec && plan.ok() && (!ch.empty() || !bridges.empty())) {
         for (const TrackCurve& cv : curves) { // (they apply as the tiles change: apply_changes rebuilds them)

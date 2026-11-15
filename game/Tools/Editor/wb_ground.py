@@ -419,19 +419,26 @@ if (gGarden > 0.01)
         float row = smoothstep(0.25, 0.55, abs(frac(m.x / 0.6 + gh * 9.0) - 0.5) * 2.0);     // vegetables in rows
         gm = lerp(bed, gCol * float3(0.70, 0.95, 0.68), row * 0.85);
     }
-    else if (gh < 0.31)
+    else if (gh < 0.40)
     {
-        float pk = fn.hash(floor(m * 2.4) + 3.0) * 5.0;                                       // flowers over earth and leaf
-        float3 fc = pk < 1.0 ? float3(0.55, 0.05, 0.04) : pk < 2.0 ? float3(0.72, 0.55, 0.04) : pk < 3.0 ? float3(0.70, 0.28, 0.40)
-                  : pk < 4.0 ? float3(0.70, 0.68, 0.62) : float3(0.30, 0.12, 0.45);
-        gm = lerp(lerp(bed, gCol * 0.85, 0.5), fc, 0.55 * smoothstep(0.35, 0.6, fn.noise(m * 3.3 + 7.0)) * Flowers);
+        // a lawn edged with borders: about a metre of leaf along the plot's sides, flecked with flowers (small and sparse,
+        // a few colours per border, never solid blocks of colour)
+        float2 pf = frac(m / float2(5.0, 3.5)) * float2(5.0, 3.5);
+        float border = 1.0 - smoothstep(0.7, 1.1, min(min(pf.x, 5.0 - pf.x), min(pf.y, 3.5 - pf.y)) + (n06 - 0.5) * 0.3);
+        float3 leaf = lerp(bed, gCol * float3(0.70, 0.85, 0.62), 0.75);
+        float pk = fn.hash(floor(m * 6.5) + 3.0 + gh * 17.0);
+        float fleck = step(0.70, pk) * smoothstep(0.45, 0.7, fn.noise(m * 1.7 + gh * 31.0));
+        float pc = fn.hash(gc + floor(pk * 3.0) + 41.0) * 5.0;
+        float3 fc = pc < 1.0 ? float3(0.42, 0.06, 0.05) : pc < 2.0 ? float3(0.55, 0.42, 0.06) : pc < 3.0 ? float3(0.52, 0.24, 0.32)
+                  : pc < 4.0 ? float3(0.55, 0.53, 0.48) : float3(0.24, 0.12, 0.34);
+        gm = lerp(gm, lerp(leaf, fc, fleck * Flowers), border);
     }
-    else if (gh < 0.37)
+    else if (gh < 0.45)
     {
         gm = float3(0.30, 0.27, 0.23) * (0.9 + 0.2 * n06);                                    // a path, a yard of flags or concrete
     }
     gCol = lerp(gCol, gm, gGarden);
-    gVeg *= 1.0 - gGarden * step(gh, 0.37) * 0.8;
+    gVeg *= 1.0 - gGarden * step(gh, 0.20) * 0.8;
 }
 
 // ================================================================ fields and hard ground, layer by layer

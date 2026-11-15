@@ -1829,8 +1829,8 @@ back to open ground at the edge.
 Spec: [docs/mechanics/15-destinations-and-transfers.md](../mechanics/15-destinations-and-transfers.md).
 Passengers, mail and freight go to **places** (towns and industries), choose their way over the
 company's lines of every mode, **change** at stations, and each leg is **paid** when it ends.
-Status: this section is the contract; what is on main is marked *(landed)*, the rest is the
-interface the engine and the interface can build against now.
+Status (night 3): everything below is on main and tested (`core/tests/test_demand.cpp`)
+for trains; road vehicles join through 19.4 when core 1's carriers land.
 
 ### 19.1 The rule
 
@@ -1847,12 +1847,10 @@ sim.submit(cmd::set_demand(1));   // 1 destinations, 0 anywhere (slice 1). Map f
 ### 19.2 Places
 
 ```cpp
-using PlaceRef = u32;                                   // wb/demand.h
-PlaceRef place_town(u32 town_id);                       // = town_id
-PlaceRef place_industry(u32 industry_id);               // = industry_id | kPlaceIndustryBit
-bool place_is_industry(PlaceRef p);  u32 place_id(PlaceRef p);
-constexpr PlaceRef kPlaceNone = 0xFFFFFFFF;             // "anywhere" for a packet's destination
-std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station"
+struct PlaceRef { PlaceKind kind; u32 id; };            // wb/demand.h; kind Town, Industry or None
+PlaceRef place_town(u32 town_id);  PlaceRef place_industry(u32 industry_id);
+constexpr PlaceRef kPlaceNone{};                        // "anywhere" for a packet's destination; p.none()
+std::string wb::place_name(const Snapshot&, PlaceRef);  // "Elmby", "Northfield Power Station" (wb/present/why.h)
 bool wb::present::place_centre(const Snapshot&, PlaceRef, double& x_m, double& y_m); // for the overlay
 ```
 
@@ -2356,3 +2354,42 @@ on both sides of the weir, and the map names the **lock site** beside the weir:
 (`county --coast east|west|north|south`): one edge is the sea at the lower river's level (3 m),
 3 m deep from a few tiles out, with beaches, cliffs and an estuary, and the port town's **quay
 ground** (`water quay_site x y rot length`). See `docs/core/county.md`, "The coast".
+
+### 19.6 Balance under destinations (measured 2026-11-15)
+
+New county games use destinations (`tools/mapgen/county.cpp` and the three Marlvale maps say
+`rules destinations`). `wb_autopilot --destinations` / `--anywhere` force a rule; without either it
+plays the map's. The same games, both rules (the build PC, MSVC build, Cozy):
+
+| Game | Anywhere | Destinations |
+|---|---|---|
+| Marlvale 256, 20 years: balance at the end | ¤1,746,562 | ¤1,738,945 (-0.4 %) |
+| First line pays back | 1 y 9 m | 1 y 10 m |
+| Lowest balance | ¤101,278 | ¤100,113 |
+| Second train's rating (with / twin without) | 52 % / 45 % | 53 % / 45 % |
+| Decades game (4 km, 1905 to 2050): balance in 2050 | ¤1,445,231 | ¤1,463,963 (+1.3 %) |
+| Passengers a year in 2050 | 238,633 | 246,281 |
+| Maglev Madderbridge - Elmby pays back | 3 y 8 m (282 pieces, ¤150,143) | 5 y 1 m (368 pieces, ¤171,149) |
+
+The passenger trains run full under either rule (117 to 119 a trip of 120 on Marlvale), so where
+people go changes little of the money; what it changes is who rides with whom and that changes
+pay each leg. The maglev's slower payback comes from its route: the route finder laid a longer,
+dearer guideway in that game (the towns grew a little differently); per trip it earns the same.
+
+The decades game under destinations, Cozy:
+
+| Year | Balance | Passengers | Coal | Grain | Flour | Passenger rating | Freight rating | Trains |
+|---|---|---|---|---|---|---|---|---|
+| 1910 | 58,404 | 17,229 | 5,130 | 2,831 | 387 | 79 % | 81 % | 8 |
+| 1920 | 195,130 | 109,457 | 19,656 | 20,952 | 21,679 | 67 % | 77 % | 9 |
+| 1930 | 350,900 | 110,814 | 19,656 | 20,952 | 23,406 | 56 % | 73 % | 9 |
+| 1950 | 545,521 | 150,151 | 21,840 | 25,608 | 27,072 | 57 % | 76 % | 9 |
+| 1970 | 701,529 | 145,754 | 24,024 | 24,444 | 27,072 | 56 % | 75 % | 10 |
+| 1990 | 1,049,240 | 183,829 | 18,928 | 16,214 | 17,633 | 58 % | 75 % | 10 |
+| 2010 | 893,960 | 178,505 | 29,848 | 26,532 | 22,560 | 59 % | 78 % | 11 |
+| 2030 | 1,200,488 | 262,325 | 12,581 | 28,743 | 27,072 | 54 % | 79 % | 11 |
+| 2050 | 1,463,963 | 246,281 | 8,503 | 17,688 | 27,037 | 55 % | 81 % | 11 |
+
+The autopilot builds only direct lines, so it never changes trains: transfers are measured by
+`core/tests/test_demand.cpp` (a two-line chain: 282 changes at the middle station in six months,
+each paid its leg) until road feeders land.

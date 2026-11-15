@@ -1,6 +1,7 @@
 // Command validation and execution. Every command is one function that first
 // checks everything and prices the work, and only then, when `exec` is set,
 // changes the world. Validation and execution therefore cannot disagree.
+#include <algorithm>
 #include "wb/command.h"
 
 #include <string>
@@ -632,6 +633,10 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
             if (t.station == 0) continue;
             const u32 slot = static_cast<u32>(t.station - 1);
             const u32 ti = m.tile_index(x, y);
+            if (w.stations.alive_at(slot)) { // only platform tiles: a station's other parts have their own commands
+                const Station& sp = w.stations.at(slot);
+                if (std::find(sp.tiles.begin(), sp.tiles.end(), ti) == sp.tiles.end()) continue;
+            }
             t.station = 0;
             t.flags = static_cast<u8>(t.flags & ~(kTilePlatformA | kTilePlatformB));
             if (!w.stations.alive_at(slot)) continue;
@@ -642,8 +647,8 @@ CmdResult do_remove_station(World& w, const Command& c, bool exec) {
                     break;
                 }
             }
-            if (st.tiles.empty()) w.stations.destroy(w.stations.id_at(slot));
-            else if (st.ref_tile == ti) st.ref_tile = st.tiles[0];
+            if (st.tiles.empty() && st.parts.empty()) w.stations.destroy(w.stations.id_at(slot));
+            else if (st.ref_tile == ti) st.ref_tile = !st.tiles.empty() ? st.tiles[0] : m.tile_index(st.parts[0].x0, st.parts[0].y0);
         }
     }
     track_changed(w);
@@ -712,9 +717,22 @@ CmdResult do_line(World& w, const Command& c, bool exec) {
         if (c.ext.size() > kMaxTrainVehicles) return fail(Err::TooMany);
         for (const i32 v : c.ext)
             if (w.content == nullptr || v < 0 || v >= static_cast<i32>(w.content->vehicles.size())) return fail(Err::UnknownType);
+        // One mode for the whole consist; a road, water or air line's consist is one vehicle (docs/core/api.md 20.1).
+        const u8 mode = c.ext.empty() ? line->mode : w.content->vehicles[static_cast<std::size_t>(c.ext[0])].mode;
+        for (const i32 v : c.ext)
+            if (w.content->vehicles[static_cast<std::size_t>(v)].mode != mode) return fail(Err::ModeMismatch);
+        if (mode != kModeRail && c.ext.size() > 1) return fail(Err::TooMany);
+        if (mode != line->mode) { // no vehicle of the old mode may still run it
+            const u32 lid = static_cast<u32>(c.a[0]);
+            for (u32 i = 0; i < w.trains.slot_count(); ++i)
+                if (w.trains.alive_at(i) && w.trains.at(i).line == lid) return fail(Err::ModeMismatch);
+            for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i)
+                if (w.road_vehicles.alive_at(i) && w.road_vehicles.at(i).line == lid) return fail(Err::ModeMismatch);
+        }
         if (!exec) return done();
         line->consist.clear();
         for (const i32 v : c.ext) line->consist.push_back(static_cast<u16>(v));
+        line->mode = mode;
         return done();
     }
     default: break;
@@ -1133,6 +1151,11 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
+    case CmdType::SetDemand: {
+        if (c.a[0] != kDemandAnywhere && c.a[0] != kDemandDestinations) return fail(Err::BadArgument);
+        if (exec) demand_set_rule(w, static_cast<u8>(c.a[0]));
+        return done();
+    }
     case CmdType::LineSetConsist: return do_line(w, c, exec);
     case CmdType::BuyTrain: return do_buy_train(w, c, exec);
     default: break; // the building commands of slice 1 never come here: see command_apply
@@ -1196,6 +1219,28 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::PlanBlock, "plan_block"},
     {CmdType::PlanReserve, "plan_reserve"},
     {CmdType::Recall, "recall"},
+    {CmdType::BuildRoad, "build_road"},
+    {CmdType::RemoveRoad, "remove_road"},
+    {CmdType::BuildRoadStop, "build_road_stop"},
+    {CmdType::RemoveRoadStop, "remove_road_stop"},
+    {CmdType::BuildRoadDepot, "build_road_depot"},
+    {CmdType::BuyRoadVehicle, "buy_road_vehicle"},
+    {CmdType::SellRoadVehicle, "sell_road_vehicle"},
+    {CmdType::RoadVehicleSetLine, "road_vehicle_set_line"},
+    {CmdType::RoadVehicleToDepot, "road_vehicle_to_depot"},
+    {CmdType::SetDemand, "set_demand"},
+    {CmdType::BuildCanal, "build_canal"},
+    {CmdType::RemoveCanal, "remove_canal"},
+    {CmdType::BuildLock, "build_lock"},
+    {CmdType::RemoveLock, "remove_lock"},
+    {CmdType::BuildQuay, "build_quay"},
+    {CmdType::RemoveQuay, "remove_quay"},
+    {CmdType::BuildShipyard, "build_shipyard"},
+    {CmdType::RemoveShipyard, "remove_shipyard"},
+    {CmdType::BuyShip, "buy_ship"},
+    {CmdType::SellShip, "sell_ship"},
+    {CmdType::ShipSetLine, "ship_set_line"},
+    {CmdType::ShipToDepot, "ship_to_depot"},
 };
 
 } // namespace command_impl
@@ -1294,6 +1339,28 @@ const char* err_text(Err e) {
     case Err::CurveOffTrack: return "the track does not follow the curve";
     case Err::CurveInTheWay: return "a curve is in the way";
     case Err::RoadInTheWay: return "a road is in the way";
+    case Err::ModeMismatch: return "these vehicles do not run on this line";
+    case Err::NotARoad: return "a stop stands on a straight road";
+    case Err::RoadJunction: return "a stop cannot stand on a junction, a bend or a dead end";
+    case Err::NoRoadAccess: return "it must open onto a road";
+    case Err::NoStopForCargo: return "a station on this line has no stop for this vehicle";
+    case Err::TooSteep: return "too steep for a road";
+    case Err::RoadNotOwned: return "this road is not yours to remove";
+    case Err::VehicleInTheWay: return "a vehicle stands there";
+    case Err::CanalLandTooHigh: return "the land is too high for the canal";
+    case Err::CanalLandTooLow: return "the land is too low for the canal";
+    case Err::WaterLevelDiffers: return "the water here is at another level";
+    case Err::LockNoWaterBelow: return "no water at the lock's low end";
+    case Err::LockNoWaterAbove: return "no water at the lock's high end";
+    case Err::LockRiseTooHigh: return "a lock rises 4 m at most";
+    case Err::LockRiseNone: return "the water is not higher at the lock's high end";
+    case Err::QuayNoWater: return "a quay needs open water in front";
+    case Err::QuayTooHigh: return "the quay would stand too high over the water";
+    case Err::ShipTooBig: return "the ship is too big for a canal or lock on the way";
+    case Err::ShipTooDeep: return "the ship needs deeper water";
+    case Err::NoWaterRoute: return "no water leads there";
+    case Err::ShipInTheWay: return "a ship is in the way";
+    case Err::NotAShipyard: return "ships are bought at a shipyard";
     case Err::NotImplemented: return "not implemented yet";
     default: break;
     }

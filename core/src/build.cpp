@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "build_rules.h"
+#include "water_internal.h"
 #include "sim_internal.h"
 
 namespace wb {
@@ -1617,6 +1618,11 @@ void apply_undo(World& w, i32 which) {
                     st.tiles.erase(st.tiles.begin() + static_cast<std::ptrdiff_t>(k));
                     break;
                 }
+                for (std::size_t k = 0; k < st.parts.size(); ++k) { // a road stop or bay it built
+                    if (!st.parts[k].contains(m.tile_x(ut.index), m.tile_y(ut.index))) continue;
+                    st.parts.erase(st.parts.begin() + static_cast<std::ptrdiff_t>(k));
+                    break;
+                }
                 bool seen = false;
                 for (const u32 s : stations_touched) seen = seen || s == slot;
                 if (!seen) stations_touched.push_back(slot);
@@ -1625,6 +1631,11 @@ void apply_undo(World& w, i32 which) {
         m.tile_at(ut.index) = ut.before;
     }
     for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
+    {
+        std::vector<u32> back; // the locks the tiles made or took away
+        for (const UndoTile& ut : rec.tiles) back.push_back(ut.index);
+        water_sync_locks(w, back);
+    }
     for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
         u32 id = rec.objects[k].id;
         if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) id = m.objects.create(rec.objects[k].object);
@@ -1639,7 +1650,7 @@ void apply_undo(World& w, i32 which) {
     for (const u32 slot : stations_touched) {
         if (!w.stations.alive_at(slot)) continue;
         Station& st = w.stations.at(slot);
-        if (st.tiles.empty()) w.stations.destroy(w.stations.id_at(slot));
+        if (st.tiles.empty() && st.parts.empty()) w.stations.destroy(w.stations.id_at(slot));
         else station_update_acceptance(w, slot);
     }
     Company& co = w.companies[rec.company];
@@ -1653,6 +1664,7 @@ void apply_undo(World& w, i32 which) {
     ++w.land_revision;
     ++w.meta_revision;
     trains_on_track_change(w);
+    road_vehicles_on_road_change(w);
     world_event(w, EventType::TrackChanged, 0, 0);
     world_event(w, EventType::LandChanged, 0, 0);
 }
@@ -1791,7 +1803,7 @@ bool build_handles(CmdType t) {
     case CmdType::SetRules: return true;
     default: break;
     }
-    return false;
+    return road_handles(t) || water_handles(t);
 }
 
 Plan build_command_inner(World& w, const Command& c, bool exec);
@@ -1844,6 +1856,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         problem(plan, Err::BadArgument, -1, -1, -1);
         return plan;
     }
+    if (water_handles(c.type)) return water_command(w, c, exec);
     Overlay ov{w.map, {}};
     switch (c.type) {
     case CmdType::LayTrack: {
@@ -1997,6 +2010,9 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         bool busy = any_reserved(w, d->tile, kLayerSurface);
         for (u32 i = 0; i < w.trains.slot_count() && !busy; ++i)
             busy = w.trains.alive_at(i) && w.trains.at(i).state == TrainState::InDepot && w.trains.at(i).depot == id;
+        for (u32 i = 0; i < w.road_vehicles.slot_count() && !busy; ++i) // a road depot: vehicles inside, or one bound for it
+            busy = w.road_vehicles.alive_at(i) && (w.road_vehicles.at(i).depot == id || w.road_vehicles.at(i).depot_target == id) &&
+                   (w.road_vehicles.at(i).state == RoadState::InDepot || w.road_vehicles.at(i).depot_target == id);
         if (busy) {
             problem(plan, Err::TrainInTheWay, x, y, -1);
             break;
@@ -2173,6 +2189,15 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         }
         break;
     }
+    case CmdType::BuildRoad:
+    case CmdType::RemoveRoad:
+    case CmdType::BuildRoadStop:
+    case CmdType::RemoveRoadStop:
+    case CmdType::BuildRoadDepot:
+    case CmdType::BuyRoadVehicle:
+    case CmdType::SellRoadVehicle:
+    case CmdType::RoadVehicleSetLine:
+    case CmdType::RoadVehicleToDepot: road_command(w, c, exec, plan); break;
     case CmdType::SetRules: {
         if (c.a[0] < 0 || c.a[0] > 1) {
             problem(plan, Err::BadArgument, -1, -1, -1);
@@ -2187,6 +2212,8 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
 }
 
 u32 town_nearest(const World& w, i32 x, i32 y) { return build_impl::nearest_town(w, x, y, balance::kTownReachTiles); }
+void build_keep_undo(World& w, UndoRecord& rec, const Command& c, i64 money) { build_impl::keep_undo(w, rec, c, money); }
+void build_clear_loose(World& w, std::vector<u32> tiles, UndoRecord* rec) { build_impl::clear_loose_objects(w, std::move(tiles), rec); }
 
 // A house joins the nearest town when it is placed, and leaves it when it is removed.
 void town_adopt_object(World& w, u32 object_id, i32 reach) {

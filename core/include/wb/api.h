@@ -17,6 +17,7 @@
 #include "wb/content.h"
 #include "wb/map.h"
 #include "wb/present/pose.h"
+#include "wb/present/ship.h"
 #include "wb/world.h"
 
 namespace wb {
@@ -28,6 +29,7 @@ struct StationView {
     std::vector<u32> tiles; // tile indices, ascending
     u32 ref_tile = 0;       // the tile distances are paid from
     u32 town = kNoId;       // its town
+    std::vector<StationPart> parts; // its road stops and bays, quays, airport (docs/core/api.md 20.1)
 };
 
 struct DepotView {
@@ -36,7 +38,8 @@ struct DepotView {
     u8 owner = 0;
     i32 x = 0;     // tile
     i32 y = 0;
-    u8 entry = 0;  // Edge its track leaves by
+    u8 entry = 0;  // Edge its track leaves by (a road depot: its door)
+    u8 mode = 0;   // Mode: rail, road (docs/core/api.md 20)
     i32 level = 0; // track level
 };
 
@@ -57,6 +60,7 @@ struct LineView {
     i32 speed_limit_mm_s = 0;
     std::vector<LineStop> stops;
     std::vector<u16> consist; // vehicle type indices
+    u8 mode = 0;              // Mode (docs/core/api.md 20.1)
 };
 
 // The slowly changing part of the world. A new copy is made only when the
@@ -116,6 +120,9 @@ struct CargoStatus {
     u32 loaded_last_month = 0;
     u32 delivered_last_month = 0;
     u32 lost_last_month = 0;
+    // Destinations (docs/core/api.md 19.3): what waits, by destination and next stop, largest first.
+    std::vector<WaitingGroup> groups;
+    u32 transferred_last_month = 0; // units that changed here
 };
 
 struct StationStatus {
@@ -140,6 +147,8 @@ struct TownStatus {
     i16 want_cargo = -1;  // what it would like (flour), or -1 ...
     u32 want_amount = 0;  // ... how much a month ...
     u32 want_received_last_month = 0; // ... and what it got last month
+    // Destinations (docs/core/api.md 19.3): its top places by potential, and any other carried to.
+    std::vector<DestinationView> destinations;
 };
 
 struct IndustryStatus {
@@ -160,6 +169,7 @@ struct IndustryStatus {
     u8 last_change = 0;    // IndustryChange: why its level last moved
     u8 why = 0;            // IndustryWhy: the one thing to say about it (why_industry gives the sentence) ...
     i16 why_cargo = -1;    // ... and the cargo it is about
+    std::vector<DestinationView> destinations; // where its freight goes (docs/core/api.md 19.3)
 };
 
 struct LineStatus {
@@ -171,6 +181,8 @@ struct LineStatus {
     i64 cost_last_month = 0;
     std::vector<u32> carried_month;      // units delivered, per Content::cargo
     std::vector<u32> carried_last_month;
+    i64 leg_income_month = 0;      // of its income: legs that ended in a change (docs/core/api.md 19.3)
+    i64 leg_income_last_month = 0;
 };
 
 struct CompanyView {
@@ -208,10 +220,16 @@ struct Snapshot {
     std::vector<TownStatus> towns;
     std::vector<LineStatus> lines;       // same order as map->lines
     std::vector<IndustryStatus> industries; // same order as map->industries
+    // Destinations and transfers (docs/core/api.md 19).
+    u8 demand_rule = 0;                  // kDemandAnywhere or kDemandDestinations
+    std::vector<FlowView> flows;         // the demand overlay
     // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.
     std::vector<PieceRef> clear_signals;
+    // Water (docs/core/api.md 22.5): every ship (those in shipyards too, not visible), every lock.
+    std::vector<present::ShipView> ships;
+    std::vector<present::LockView> locks;
 
     double season() const { return season_q16 / 65536.0; }
     double year_fraction() const { return year_q16 / 65536.0; }

@@ -1,0 +1,126 @@
+{
+ "id": "industry_oilwells_1900_a",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -15.45,
+   -15.45,
+   -0.1526
+  ],
+  "max": [
+   15.45,
+   15.45,
+   25.5042
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "chimney_a": [
+   3.4,
+   10.2,
+   10.75
+  ],
+  "chimney_b": [
+   12.4,
+   -0.5,
+   10.75
+  ],
+  "steam_a": [
+   1.0,
+   7.0,
+   2.6
+  ],
+  "steam_b": [
+   10.0,
+   -3.7,
+   2.6
+  ],
+  "light_firing": [
+   1.85,
+   9.7,
+   0.45
+  ],
+  "chimney_c": [
+   13.6,
+   -6.9,
+   5.05
+  ],
+  "door": [
+   5.0,
+   -15.8,
+   0.0
+  ]
+ },
+ "tris": 40646,
+ "materials": [
+  "m_paint",
+  "m_paving_mud",
+  "glass_water_puddle",
+  "m_timber_bare",
+  "m_iron",
+  "m_timber",
+  "nosnow_interior",
+  "m_corrugated",
+  "nosnow_under",
+  "m_matte",
+  "emit_hearth",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 13,
+ "bytes": 26744916,
+ "problems": [],
+ "notes": "An oil field of about 1900 on 4 x 4 tiles: three timber cable-tool derricks (about 23 m to the crown block) on their derrick floors, two drilling with a walking beam on its samson post, the band wheel and its belt from a weatherboarded engine house with a guyed stovepipe, one idle over a capped well with casing pipe stacked by it; three wooden stave tanks with iron hoops near the road, flow lines on low timber trestles, a timber loading stage with filling pipes and barrels by the gate, sludge pits of black oil, oil-soaked earth, a tool house, a cart, a post-and-rail fence. Anchors: chimney_a, chimney_b (the engine houses' stovepipes), chimney_c (the tool house stove), steam_a, steam_b (exhaust beside the engine houses), light_firing (a boiler fire), door. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_oilwells_1900_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 9.2,
+  "coverage": 0.303,
+  "area_m2": 3757.49,
+  "borrowed_faces": 6723,
+  "seconds": 6.5,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.245,
+   0.069,
+   0.119,
+   0.439
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  32.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.75,
+ "suggested_age": 0.75,
+ "height_m": 25.5,
+ "industry": "oil_wells",
+ "era": "brick_and_steam",
+ "years": [
+  1880,
+  1960
+ ],
+ "cargo": {
+  "produces": [
+   "oil"
+  ]
+ }
+}

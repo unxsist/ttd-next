@@ -54,33 +54,76 @@ void economy_step(World& w);                          // once a tick, before the
 void industries_month(World& w);                      // once an economy month: service, closing, opening (industries.cpp)
 void station_update_acceptance(World& w, u32 slot);   // which cargo the buildings in reach want
 void train_exchange(World& w, u32 index);             // one loading step of a train at a platform
+// One loading step (a second) of any vehicle standing at a stop of its line (docs/core/api.md 20.1):
+// `id` is its id in the pool of its `mode`, `stop_index` the line stop it stands at.
+void carrier_exchange(World& w, Carrier& c, u32 id, u8 mode, u16 stop_index);
+i32 carrier_top_speed_mm_s(const World& w, const Carrier& c, u8 mode); // for the rating's speed term
 void train_called_at(World& w, u32 index, u32 station_id); // it has come to a stand there
 void train_refresh_spec(const World& w, Train& t);    // consist totals, with what it carries
 i32 town_want_of(const World& w, const Town& t, u32& amount); // the cargo it wants (or -1) and how much a month
 
+// road_save.cpp: the 'ROAD' block at the end of a save (docs/core/api.md 20.1). Empty when the game has no
+// road parts, road lines or road vehicles. The loader gets the save's vehicle type remapping.
+constexpr u32 kSaveBlockRoad = 0x44414F52u; // "ROAD"
+void road_save_block(const World& w, std::vector<u8>& out);
+bool road_load_block(World& w, const u8* data, std::size_t size, const std::vector<u16>& vehicle_map);
+
+// road.cpp: road vehicles (docs/core/api.md 20)
+void road_vehicle_refresh(const World& w, RoadVehicle& v); // derived fields from its type
+i64 road_vehicle_value(const World& w, const RoadVehicle& v); // what it would fetch if sold now
+bool road_handles(CmdType t);                                // the commands of docs/core/api.md 20.2
+void road_command(World& w, const Command& c, bool exec, Plan& plan); // plans them, and applies when exec and ok
+// roadveh.cpp
+void road_vehicles_step(World& w);                          // every road vehicle, once a tick, after the trains
+void road_vehicles_on_road_change(World& w);                // roads or stops changed: routes that run over what is gone are planned again
+void road_vehicles_close_month(World& w);                   // running costs, the month's books roll over
+// build.cpp, for road.cpp
+void build_keep_undo(World& w, UndoRecord& rec, const Command& c, i64 money);
+void build_clear_loose(World& w, std::vector<u32> tiles, UndoRecord* rec);
+
+// economy.cpp, shared with demand.cpp
+i64 cargo_payment(const World& w, const CargoType& ct, i64 n, u32 origin_tile, u32 dest_tile, u32 transit); // spec 07 4.1
+void cargo_deliver(World& w, const Station& st, u32 cargo, u32 units, PlaceRef to); // to an industry in reach (`to` first), else the town
+bool station_reaches_industry_of(const World& w, const Station& st, const Industry& ind);
+bool industry_takes(const IndustryType& it, u32 cargo);
+// demand.cpp: destinations and transfers (docs/core/api.md 19)
+void demand_set_rule(World& w, u8 rule);
+// A station receives `n` whole units from a place; under the destinations rule they get
+// destinations (and passengers and mail the volume factor). Returns the units that now wait.
+u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n);
+void demand_remove_waiting(StationCargo& sc, u32 n); // losses: the newest packets first
+void demand_station_update(World& w, u32 station_slot); // at each rating update: re-plan
+void demand_exchange(World& w, Carrier& c, u32 id, u8 mode, u16 stop_index); // a vehicle's loading step under destinations (any mode)
+void demand_close_month(World& w);
+void demand_step(World& w);                              // the places' monthly tables, each at its tick
+void demand_save(const World& w, Writer& out);           // the 'DEST' block's payload
+bool demand_load(World& w, Reader& r);
+void demand_station_groups(const World& w, const StationCargo& sc, std::vector<WaitingGroup>& out);
+void demand_flows(const World& w, std::vector<FlowView>& flows, std::vector<std::vector<DestinationView>>* town_dest,
+                  std::vector<std::vector<DestinationView>>* industry_dest);
 // towns.cpp: towns through the decades (docs/core/api.md 17.5), once a tick
 void towns_step(World& w);
 
 
 // ---- Through time (docs/core/api.md 17.2) ----
 // A train's age in calendar years, Q16.
-inline i64 train_age_q16(const World& w, const Train& t) {
+inline i64 train_age_q16(const World& w, const Carrier& t) {
     return max_of<i64>(0, (static_cast<i64>(w.cal.year - t.built_year) << 16) + static_cast<i64>(w.cal.year_q16()) - static_cast<i64>(t.built_q16));
 }
 // The design life and new reliability of a train: its engine's (the first powered vehicle).
-inline const VehicleType* train_engine(const World& w, const Train& t) {
+inline const VehicleType* train_engine(const World& w, const Carrier& t) {
     for (const u16 v : t.vehicles)
         if (v < w.content->vehicles.size() && w.content->vehicles[v].power_w > 0) return &w.content->vehicles[v];
     return t.vehicles.empty() || t.vehicles[0] >= w.content->vehicles.size() ? nullptr : &w.content->vehicles[t.vehicles[0]];
 }
 // How far through its design life it is, per mille (1000 at the end, more beyond it).
-inline i32 train_life_permille(const World& w, const Train& t) {
+inline i32 train_life_permille(const World& w, const Carrier& t) {
     const VehicleType* e = train_engine(w, t);
     const i64 life = e != nullptr ? e->life_years : 30;
     return static_cast<i32>(min_of<i64>(4000, train_age_q16(w, t) * 1000 / (life << 16)));
 }
 // Per mille: the engine's when new, falling to 30 % of it at the end of its life.
-inline i32 train_reliability(const World& w, const Train& t) {
+inline i32 train_reliability(const World& w, const Carrier& t) {
     const VehicleType* e = train_engine(w, t);
     const i32 fresh = e != nullptr ? e->reliability : 900;
     return fresh * max_of(300, 1000 - 700 * min_of(train_life_permille(w, t), 1000) / 1000) / 1000;
@@ -97,7 +140,7 @@ inline i32 tier_rating_start(const World& w) {
     return t != nullptr ? t->rating_start : balance::kRatingStart;
 }
 
-inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0) {
+inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d = 0, i64 value = 0, u8 mode = kModeRail) {
     Event e;
     e.tick = w.tick;
     e.world = w.map.world;
@@ -107,6 +150,7 @@ inline void world_event(World& w, EventType type, u32 a, u32 b, u32 c = 0, u32 d
     e.c = c;
     e.d = d;
     e.value = value;
+    e.mode = mode;
     if (w.events.size() >= 200000) w.events.clear(); // nobody is draining them
     w.events.push_back(e);
 }

@@ -1,0 +1,98 @@
+{
+ "id": "stop_bus_2045_a",
+ "category": "building",
+ "footprint_tiles": [
+  1,
+  1
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -3.97,
+   -3.95,
+   -0.008
+  ],
+  "max": [
+   3.97,
+   3.95,
+   3.062
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "stop_l": [
+   -1.75,
+   2.4,
+   0.0
+  ],
+  "stop_r": [
+   1.75,
+   -2.4,
+   0.0
+  ]
+ },
+ "tris": 1260,
+ "materials": [
+  "m_paint",
+  "m_zinc",
+  "m_timber_bare",
+  "emit_shop",
+  "m_alu",
+  "glass_window",
+  "m_paving_mud",
+  "m_paint_road",
+  "m_paving_tactile",
+  "m_matte"
+ ],
+ "vertex_color": true,
+ "textures": 6,
+ "bytes": 11632976,
+ "problems": [
+  "footprint: 7.94 x 7.90 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+ ],
+ "notes": "Drive-through bus stop of about 2045: a post with a lit display, a timber shelter with a planted roof and glass sides each side, timber benches, pale edge marks. Drawn ON TOP of the straight road module of its tile (road along Y, origin at the tile centre on the formation, z = 0): the furniture stands on both footways (|x| 3.15 to 3.95), so the footway and kerb under it are the road module's. Traffic keeps left: the -X kerb serves vehicles going +Y. Anchors stop_l (a bus going +Y stops with its front here) and stop_r (going -Y). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
+ "wmask": {
+  "file": "stop_bus_2045_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 80.1,
+  "coverage": 0.666,
+  "area_m2": 109.02,
+  "borrowed_faces": 0,
+  "seconds": 9.8,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.373,
+   0.069,
+   0.184,
+   0.419
+  ]
+ },
+ "footprint_m": [
+  8.0,
+  8.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.5,
+ "suggested_age": 0.5,
+ "height_m": 3.06,
+ "station_part": "bus_stop",
+ "drive_through": true,
+ "era": "the_quiet",
+ "years": [
+  2030,
+  2100
+ ],
+ "overlay_on": "road_straight"
+}

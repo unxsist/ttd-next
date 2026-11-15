@@ -1,0 +1,886 @@
+// Roads the player builds, road stops and depots, and road vehicles (docs/core/api.md 20,
+// docs/mechanics/14-road-vehicles.md section 7). Keep left.
+#include <algorithm>
+#include <map>
+#include <vector>
+
+#include "sim_internal.h"
+#include "wb/road.h"
+
+namespace wb {
+
+void road_items_of(const Command& c, std::vector<RoadItem>& out) {
+    out.clear();
+    for (std::size_t i = 0; i + 2 < c.ext.size(); i += 3) {
+        RoadItem it;
+        it.x = c.ext[i];
+        it.y = c.ext[i + 1];
+        it.arms = static_cast<u8>(c.ext[i + 2] & 0xF);
+        out.push_back(it);
+    }
+}
+
+namespace cmd {
+Command build_road(const std::vector<RoadItem>& items, i32 cls, i32 surface) {
+    Command c = make(CmdType::BuildRoad, cls, surface);
+    for (const RoadItem& it : items) {
+        c.ext.push_back(it.x);
+        c.ext.push_back(it.y);
+        c.ext.push_back(it.arms);
+    }
+    return c;
+}
+Command remove_road(const std::vector<RoadItem>& items) {
+    Command c = build_road(items, 0, 0);
+    c.type = CmdType::RemoveRoad;
+    return c;
+}
+} // namespace cmd
+
+namespace tool {
+namespace {
+// The tiles from a to b along the axes, with one corner.
+void road_route(i32 ax, i32 ay, i32 bx, i32 by, bool bend_late, std::vector<RoadItem>& out) {
+    out.clear();
+    i32 x = ax;
+    i32 y = ay;
+    RoadItem first;
+    first.x = x;
+    first.y = y;
+    out.push_back(first);
+    const auto walk = [&](bool along_x) {
+        const i32 to = along_x ? bx : by;
+        i32& v = along_x ? x : y;
+        while (v != to) {
+            const i32 step = to > v ? 1 : -1;
+            const u8 e_out = static_cast<u8>(along_x ? (step > 0 ? kEdgeE : kEdgeW) : (step > 0 ? kEdgeN : kEdgeS));
+            out.back().arms = static_cast<u8>(out.back().arms | (1u << e_out));
+            v += step;
+            RoadItem it;
+            it.x = x;
+            it.y = y;
+            it.arms = static_cast<u8>(1u << opposite_edge(static_cast<Edge>(e_out)));
+            out.push_back(it);
+        }
+    };
+    walk(!bend_late);
+    walk(bend_late);
+}
+} // namespace
+
+Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
+    std::vector<RoadItem> items;
+    if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) road_route(ax, ay, bx, by, opt.bend_late, items);
+    return cmd::build_road(items, opt.cls, opt.surface);
+}
+
+Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
+    std::vector<RoadItem> items;
+    if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) road_route(ax, ay, bx, by, opt.bend_late, items);
+    std::vector<RoadItem> there;
+    for (RoadItem& it : items) {
+        it.arms = static_cast<u8>(it.arms & road_edges(map.tile(it.x, it.y).road));
+        if (it.arms != 0) there.push_back(it);
+    }
+    return cmd::remove_road(there);
+}
+} // namespace tool
+
+namespace road_impl {
+
+using namespace road_balance;
+
+constexpr i32 kNoPlace = -1;
+constexpr u32 kTicksPerSecond30 = 30;
+constexpr i32 kTurnPenaltyStreet = 30000; // turning round in the street (a three-point turn): avoided where a block goes round
+constexpr i32 kJunctionCost = 8000;
+constexpr i32 kStopPassedCost = 24000;
+constexpr i32 kPlaceTakenCost = 120000;
+constexpr u32 kSearchLimit = 400000;      // states looked at in one route search at most
+constexpr u32 kRetryTicks = 150;
+constexpr u32 kDwellMin = 150;            // at least 5 s at a stop ...
+constexpr u32 kDwellMax = 600;            // ... at most 20 s
+
+void problem(Plan& p, Err code, i32 x, i32 y, i32 item = -1, i32 n1 = 0, i32 n2 = 0) {
+    PlanProblem pr;
+    pr.code = code;
+    pr.x = x;
+    pr.y = y;
+    pr.item = item;
+    pr.n1 = n1;
+    pr.n2 = n2;
+    p.problems.push_back(pr);
+    if (item >= 0 && static_cast<std::size_t>(item) < p.items.size()) p.items[static_cast<std::size_t>(item)].bad = true;
+}
+
+int arm_count(u8 arms) { return ((arms >> 0) & 1) + ((arms >> 1) & 1) + ((arms >> 2) & 1) + ((arms >> 3) & 1); }
+
+// The road part of a station on this tile, or nullptr.
+const StationPart* part_at(const World& w, u32 ti, u32* station_id = nullptr) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.station == 0) return nullptr;
+    const u32 slot = t.station - 1u;
+    if (!w.stations.alive_at(slot)) return nullptr;
+    const Station& st = w.stations.at(slot);
+    const i32 x = w.map.tile_x(ti);
+    const i32 y = w.map.tile_y(ti);
+    for (const StationPart& p : st.parts)
+        if (p.contains(x, y)) {
+            if (station_id != nullptr) *station_id = w.stations.id_at(slot);
+            return &p;
+        }
+    return nullptr;
+}
+
+// The road depot on this tile, or nullptr.
+const Depot* road_depot_at(const World& w, u32 ti, u32* id = nullptr) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.depot == 0 || !w.depots.alive_at(t.depot - 1u)) return nullptr;
+    const Depot& d = w.depots.at(t.depot - 1u);
+    if (d.mode != kModeRoad) return nullptr;
+    if (id != nullptr) *id = w.depots.id_at(t.depot - 1u);
+    return &d;
+}
+
+bool neighbour(const Map& m, u32 ti, u8 e, u32& out) {
+    const i32 x = m.tile_x(ti) + kEdgeDx[e];
+    const i32 y = m.tile_y(ti) + kEdgeDy[e];
+    if (!m.has_tile(x, y)) return false;
+    out = m.tile_index(x, y);
+    return true;
+}
+
+// Is the crossing on this tile closed: does a train hold or have reserved any of its track?
+bool crossing_closed(const World& w, u32 ti) {
+    const Tile& t = w.map.tile_at(ti);
+    if (t.track == 0) return false;
+    for (int p = 0; p < kPieceCount; ++p)
+        if ((t.track & (1u << p)) != 0 && w.res.blocker(make_ref(ti, kLayerSurface, static_cast<Piece>(p), 0)) != kNoId) return true;
+    return false;
+}
+
+i64 value_of(const World& w, const RoadVehicle& v) {
+    if (!v.ever_left) return v.price_paid;
+    return v.price_paid * max_of<i64>(100, 1000 - 900 * min_of(train_life_permille(w, v), 1000) / 1000) / 1000;
+}
+
+const VehicleType* type_of(const World& w, const RoadVehicle& v) {
+    return v.vehicles.empty() || v.vehicles[0] >= w.content->vehicles.size() ? nullptr : &w.content->vehicles[v.vehicles[0]];
+}
+
+// ---- Stations ---------------------------------------------------------------------
+
+// The distance in tiles (Chebyshev) from a tile to a station's platforms and parts.
+i32 station_distance(const World& w, const Station& st, i32 x, i32 y) {
+    i32 best = 1 << 30;
+    for (const u32 ti : st.tiles) best = min_of(best, max_of(abs_of(w.map.tile_x(ti) - x), abs_of(w.map.tile_y(ti) - y)));
+    for (const StationPart& p : st.parts) {
+        const i32 dx = x < p.x0 ? p.x0 - x : (x >= p.x0 + p.w ? x - (p.x0 + p.w - 1) : 0);
+        const i32 dy = y < p.y0 ? p.y0 - y : (y >= p.y0 + p.h ? y - (p.y0 + p.h - 1) : 0);
+        best = min_of(best, max_of(dx, dy));
+    }
+    return best;
+}
+
+// Which station a new part at (x, y) joins: kNoId for a new one. False when the named one cannot be joined.
+bool choose_station(const World& w, u8 company, i32 x, i32 y, i32 arg, u32& out) {
+    out = kNoId;
+    if (arg == -2) return true;
+    if (arg >= 0) {
+        const Station* st = w.stations.get(static_cast<u32>(arg));
+        if (st == nullptr || st->owner != company || station_distance(w, *st, x, y) > kStationJoinFarTiles) return false;
+        out = static_cast<u32>(arg);
+        return true;
+    }
+    i32 best = kStationJoinTiles + 1;
+    for (u32 i = 0; i < w.stations.slot_count(); ++i) {
+        if (!w.stations.alive_at(i) || w.stations.at(i).owner != company) continue;
+        const i32 d = station_distance(w, w.stations.at(i), x, y);
+        if (d < best) {
+            best = d;
+            out = w.stations.id_at(i);
+        }
+    }
+    return true;
+}
+
+std::string numbered(const std::string& base, u32 n) {
+    std::string digits;
+    do {
+        digits.insert(digits.begin(), static_cast<char>('0' + n % 10));
+        n /= 10;
+    } while (n != 0);
+    return base + digits;
+}
+
+u32 new_station(World& w, u8 company, u32 ti) {
+    Station st;
+    st.owner = company;
+    st.ref_tile = ti;
+    st.town = town_nearest(w, w.map.tile_x(ti), w.map.tile_y(ti));
+    for (StationCargo& sc : st.cargo) sc.rating = tier_rating_start(w);
+    u32 same_town = 0;
+    for (u32 i = 0; i < w.stations.slot_count(); ++i)
+        if (w.stations.alive_at(i) && w.stations.at(i).town == st.town && st.town != kNoId) ++same_town;
+    const Town* town = w.towns.get(st.town);
+    const u32 id = w.stations.create(st);
+    Station* made = w.stations.get(id);
+    if (town != nullptr) made->name = same_town == 0 ? town->name : numbered(town->name + " ", same_town + 1);
+    else made->name = numbered("Station ", pool_index(id) + 1);
+    return id;
+}
+
+// ---- Building ---------------------------------------------------------------------
+
+i64 scaled(const World& w, i64 v) { return tier_price(w, v); }
+
+void finish(const World& w, const Command& c, Plan& plan) {
+    const Company& co = w.companies[c.company];
+    plan.available = co.unlimited ? (static_cast<i64>(1) << 60) : co.money;
+    if (!co.unlimited && plan.cost > co.money)
+        problem(plan, Err::NotEnoughMoney, -1, -1, -1, static_cast<i32>(min_of<i64>(plan.cost, 0x7FFFFFFF)), static_cast<i32>(clamp_of<i64>(co.money, 0, 0x7FFFFFFF)));
+}
+
+void book(World& w, u8 company, i64 cost, i64 Books::*column) {
+    Company& co = w.companies[company];
+    if (co.unlimited) return;
+    co.money -= cost;
+    co.month.*column += cost;
+    co.total.*column += cost;
+}
+
+// May a road tile hold these arms (with what is on it)? Err::Ok when it may.
+Err road_fits(const World& w, i32 x, i32 y, u16 road, i32& n1, i32& n2) {
+    const Map& m = w.map;
+    const Tile& t = m.tile(x, y);
+    n1 = n2 = 0;
+    if (t.ground == static_cast<u8>(Ground::Water)) return Err::WaterInTheWay;
+    if ((t.flags & kTilePylon) != 0) {
+        if (!road_takes_pylon(road)) return Err::ObjectInTheWay;
+    } else if ((t.flags & kTileBlocked) != 0) {
+        return Err::ObjectInTheWay;
+    }
+    if (t.depot != 0) return Err::ObjectInTheWay;
+    if (t.station != 0) {
+        const StationPart* p = part_at(w, m.tile_index(x, y));
+        if (p == nullptr || !part_is_drive_through(p->kind)) return Err::StationInTheWay;
+        if (road_edges(road) != road_edges(t.road)) return Err::RoadJunction;
+    }
+    if (t.track != 0 && !level_crossing_ok(m, x, y, road, t.track, t.formation, t.formation_level)) return Err::TrackInTheWay;
+    if (t.track == 0 && t.formation != kFormNone) return Err::TrackInTheWay;
+    const i32 climb = m.tile_high(x, y) - m.tile_low(x, y);
+    if (climb > kMaxClimbM) {
+        n1 = kMaxClimbM;
+        n2 = climb;
+        return Err::TooSteep;
+    }
+    return Err::Ok;
+}
+
+struct TileChange {
+    u32 index = 0;
+    Tile after;
+};
+
+void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c, i64 cost, bool clear, u32 made_station, u32 made_depot) {
+    UndoRecord rec;
+    std::vector<u32> cleared;
+    for (const TileChange& tc : ch) {
+        UndoTile ut;
+        ut.index = tc.index;
+        ut.before = w.map.tile_at(tc.index);
+        if (clear && ut.before.road == 0) cleared.push_back(tc.index);
+        w.map.tile_at(tc.index) = tc.after;
+        ut.after = tc.after;
+        rec.tiles.push_back(ut);
+    }
+    if (clear) build_clear_loose(w, cleared, &rec);
+    for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
+    rec.station = made_station;
+    rec.depot = made_depot;
+    book(w, c.company, cost, &Books::construction);
+    build_keep_undo(w, rec, c, cost);
+    ++w.land_revision;
+    ++w.track_revision;
+    world_event(w, EventType::LandChanged, 0, 0);
+    road_vehicles_on_road_change(w);
+}
+
+void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
+    const Map& m = w.map;
+    std::vector<RoadItem> items;
+    road_items_of(c, items);
+    const i32 cls = c.a[0];
+    if (cls < kRoadLane || cls > kRoadArterial || c.a[1] > kSurfaceMarked) {
+        problem(plan, Err::BadArgument, -1, -1);
+        return;
+    }
+    const u8 surface = c.a[1] < 0 ? road_era_surface(cls, w.cal.year) : static_cast<u8>(c.a[1]);
+    std::vector<TileChange> ch;
+    for (const RoadItem& it : items) {
+        PlanItem pi;
+        pi.what = PlanWhat::Road;
+        pi.x = it.x;
+        pi.y = it.y;
+        const i32 at = static_cast<i32>(plan.items.size());
+        if (!m.has_tile(it.x, it.y)) {
+            plan.items.push_back(pi);
+            problem(plan, Err::OutOfMap, it.x, it.y, at);
+            continue;
+        }
+        const Tile& t = m.tile(it.x, it.y);
+        const u8 has = road_edges(t.road);
+        const u8 adds = static_cast<u8>(it.arms & ~has);
+        pi.piece = adds != 0 ? adds : it.arms;
+        pi.level = static_cast<i8>(m.tile_low(it.x, it.y));
+        if (adds == 0) {
+            pi.action = PlanAction::Keep;
+            plan.items.push_back(pi);
+            continue;
+        }
+        const u8 old_cls = road_class(t.road);
+        const u16 road = make_road(max_of<i32>(old_cls, cls), has | adds, t.road != 0 ? max_of<u8>(road_surface(t.road), surface) : surface);
+        i64 cost = arm_count(adds) * kPriceArm[cls];
+        if (t.track != 0 && t.road == 0) cost += kPriceCrossing;
+        pi.cost = static_cast<i32>(scaled(w, cost));
+        plan.items.push_back(pi);
+        plan.cost_track += pi.cost;
+        i32 n1 = 0, n2 = 0;
+        const Err e = road_fits(w, it.x, it.y, road, n1, n2);
+        if (e != Err::Ok) {
+            problem(plan, e, it.x, it.y, at, n1, n2);
+            continue;
+        }
+        // An arm must lead somewhere it may: onto the map, and not into a building.
+        for (u8 k = 0; k < 4; ++k) {
+            if ((adds & (1u << k)) == 0) continue;
+            const i32 nx = it.x + kEdgeDx[k];
+            const i32 ny = it.y + kEdgeDy[k];
+            if (!m.has_tile(nx, ny)) problem(plan, Err::OutOfMap, it.x, it.y, at);
+        }
+        TileChange tc;
+        tc.index = m.tile_index(it.x, it.y);
+        tc.after = t;
+        tc.after.road = road;
+        if (t.road == 0 && t.track == 0) tc.after.owner = c.company;
+        tc.after.forest_type = 0;
+        tc.after.forest_density = 0;
+        ch.push_back(tc);
+    }
+    plan.cost = plan.cost_track;
+    finish(w, c, plan);
+    if (exec && plan.ok() && !ch.empty()) apply_changes(w, ch, c, plan.cost, true, kNoId, kNoId);
+}
+
+bool vehicle_on_tile(const World& w, u32 ti) {
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        const RoadVehicle& v = w.road_vehicles.at(i);
+        if (v.state == RoadState::InDepot) continue;
+        i64 left = v.length_mm;
+        for (u32 k = v.head_idx + 1; k-- > 0 && left > 0;) {
+            if (v.path[k].tile == ti) return true;
+            left -= k == v.head_idx ? v.head_off : v.path[k].len;
+        }
+    }
+    return false;
+}
+
+void plan_remove_road(World& w, const Command& c, bool exec, Plan& plan) {
+    const Map& m = w.map;
+    std::vector<RoadItem> items;
+    road_items_of(c, items);
+    std::vector<TileChange> ch;
+    for (const RoadItem& it : items) {
+        PlanItem pi;
+        pi.what = PlanWhat::Road;
+        pi.action = PlanAction::Remove;
+        pi.x = it.x;
+        pi.y = it.y;
+        pi.piece = it.arms;
+        const i32 at = static_cast<i32>(plan.items.size());
+        if (!m.has_tile(it.x, it.y)) {
+            plan.items.push_back(pi);
+            problem(plan, Err::OutOfMap, it.x, it.y, at);
+            continue;
+        }
+        const Tile& t = m.tile(it.x, it.y);
+        const u8 takes = static_cast<u8>(it.arms & road_edges(t.road));
+        pi.piece = takes;
+        const i32 cls = road_class(t.road);
+        pi.cost = -static_cast<i32>(scaled(w, arm_count(takes) * kPriceArm[cls] * kSalvagePercent / 100));
+        plan.items.push_back(pi);
+        plan.cost_track += pi.cost;
+        if (takes == 0) {
+            problem(plan, Err::NothingThere, it.x, it.y, at);
+            continue;
+        }
+        if (t.owner != c.company) {
+            problem(plan, Err::RoadNotOwned, it.x, it.y, at);
+            continue;
+        }
+        if (t.station != 0) {
+            problem(plan, Err::StationInTheWay, it.x, it.y, at);
+            continue;
+        }
+        bool cuts_off = false; // an arm into a bay or a depot
+        for (u8 k = 0; k < 4; ++k) {
+            u32 nb = 0;
+            if ((takes & (1u << k)) == 0 || !neighbour(m, m.tile_index(it.x, it.y), k, nb)) continue;
+            const StationPart* p = part_at(w, nb);
+            cuts_off = cuts_off || (p != nullptr && part_is_bay(p->kind) && p->rot == opposite_edge(static_cast<Edge>(k)));
+            const Depot* d = road_depot_at(w, nb);
+            cuts_off = cuts_off || (d != nullptr && d->entry == opposite_edge(static_cast<Edge>(k)));
+        }
+        if (cuts_off) {
+            problem(plan, Err::NoRoadAccess, it.x, it.y, at);
+            continue;
+        }
+        if (vehicle_on_tile(w, m.tile_index(it.x, it.y))) {
+            problem(plan, Err::VehicleInTheWay, it.x, it.y, at);
+            continue;
+        }
+        TileChange tc;
+        tc.index = m.tile_index(it.x, it.y);
+        tc.after = t;
+        const u8 left = static_cast<u8>(road_edges(t.road) & ~takes);
+        tc.after.road = left == 0 ? static_cast<u16>(0) : make_road(cls, left, road_surface(t.road));
+        if (left == 0 && t.track == 0) tc.after.owner = 0xFF;
+        ch.push_back(tc);
+    }
+    plan.cost = plan.cost_track;
+    finish(w, c, plan);
+    if (exec && plan.ok() && !ch.empty()) apply_changes(w, ch, c, plan.cost, false, kNoId, kNoId);
+}
+
+// A bay or a depot: a free tile beside a road, opening onto it by edge `rot`.
+bool off_road_fits(const World& w, Plan& plan, i32 x, i32 y, u8 rot, i32 item, u16& front_road) {
+    const Map& m = w.map;
+    if (!m.has_tile(x, y) || rot > 3) {
+        problem(plan, Err::OutOfMap, x, y, item);
+        return false;
+    }
+    const Tile& t = m.tile(x, y);
+    Err e = Err::Ok;
+    if (t.ground == static_cast<u8>(Ground::Water)) e = Err::WaterInTheWay;
+    else if ((t.flags & kTileBlocked) != 0) e = Err::ObjectInTheWay;
+    else if (t.road != 0) e = Err::RoadInTheWay;
+    else if (t.track != 0 || t.formation != kFormNone || t.bridge != kAxisNone) e = Err::TrackInTheWay;
+    else if (t.station != 0) e = Err::StationInTheWay;
+    else if (t.depot != 0) e = Err::ObjectInTheWay;
+    else if (m.tile_high(x, y) - m.tile_low(x, y) > balance::kFoundationMax) e = Err::NeedsFlatLand;
+    if (e != Err::Ok) {
+        problem(plan, e, x, y, item);
+        return false;
+    }
+    const i32 fx = x + kEdgeDx[rot];
+    const i32 fy = y + kEdgeDy[rot];
+    if (!m.has_tile(fx, fy) || m.tile(fx, fy).road == 0) {
+        problem(plan, Err::NoRoadAccess, x, y, item);
+        return false;
+    }
+    const Tile& f = m.tile(fx, fy);
+    front_road = static_cast<u16>(f.road | (1u << opposite_edge(static_cast<Edge>(rot))));
+    if (front_road != f.road) {
+        i32 n1 = 0, n2 = 0;
+        const Err fe = road_fits(w, fx, fy, front_road, n1, n2);
+        if (fe != Err::Ok) {
+            problem(plan, fe == Err::RoadJunction ? Err::RoadJunction : Err::NoRoadAccess, fx, fy, item, n1, n2);
+            return false;
+        }
+    }
+    return true;
+}
+
+void plan_build_stop(World& w, const Command& c, bool exec, Plan& plan) {
+    const Map& m = w.map;
+    const i32 x = c.a[0];
+    const i32 y = c.a[1];
+    const i32 kind = c.a[2];
+    PlanItem pi;
+    pi.what = PlanWhat::RoadStop;
+    pi.x = x;
+    pi.y = y;
+    pi.piece = static_cast<u8>(kind);
+    plan.items.push_back(pi);
+    if (kind < kPartBusStop || kind > kPartLorryBay) {
+        problem(plan, Err::BadArgument, x, y, 0);
+        return;
+    }
+    if (!m.has_tile(x, y)) {
+        problem(plan, Err::OutOfMap, x, y, 0);
+        return;
+    }
+    const Tile& t = m.tile(x, y);
+    u8 rot = 0;
+    u16 front_road = 0;
+    i64 cost = 0;
+    if (part_is_drive_through(static_cast<u8>(kind))) {
+        const u8 e = road_edges(t.road);
+        if (t.road == 0) problem(plan, Err::NotARoad, x, y, 0);
+        else if (e != 5 && e != 10) problem(plan, Err::RoadJunction, x, y, 0);
+        else if (t.track != 0) problem(plan, Err::TrackInTheWay, x, y, 0);
+        else if (t.station != 0) problem(plan, Err::StationInTheWay, x, y, 0);
+        else if ((t.flags & kTileBlocked) != 0 && (t.flags & kTilePylon) == 0) problem(plan, Err::ObjectInTheWay, x, y, 0);
+        rot = e == 10 ? 1 : 0;
+        cost = kPriceDriveThrough;
+    } else {
+        rot = static_cast<u8>(c.a[3] & 3);
+        if (!off_road_fits(w, plan, x, y, rot, 0, front_road)) return;
+        cost = kPriceBay + (front_road != m.tile(x + kEdgeDx[rot], y + kEdgeDy[rot]).road ? kPriceArm[kRoadStreet] : 0);
+    }
+    plan.items[0].level = static_cast<i8>(rot);
+    plan.items[0].cost = static_cast<i32>(scaled(w, cost));
+    plan.cost_track = plan.items[0].cost;
+    plan.cost = plan.cost_track;
+    u32 join = kNoId;
+    if (!choose_station(w, c.company, x, y, c.a[4], join)) problem(plan, Err::NoSuchEntity, x, y, 0);
+    plan.id = join;
+    // What it would reach: houses and people, like a platform's plan.
+    finish(w, c, plan);
+    if (!exec || !plan.ok()) return;
+    const u32 ti = m.tile_index(x, y);
+    const bool fresh = join == kNoId;
+    const u32 id = fresh ? new_station(w, c.company, ti) : join;
+    Station* st = w.stations.get(id);
+    StationPart part;
+    part.kind = static_cast<u8>(kind);
+    part.x0 = static_cast<i16>(x);
+    part.y0 = static_cast<i16>(y);
+    part.rot = rot;
+    part.built_year = static_cast<i16>(w.cal.year);
+    st->parts.push_back(part);
+    if (st->tiles.empty() && st->parts.size() == 1) st->ref_tile = ti;
+    std::vector<TileChange> ch;
+    TileChange tc;
+    tc.index = ti;
+    tc.after = t;
+    tc.after.station = static_cast<u16>(pool_index(id) + 1);
+    if (!part_is_drive_through(static_cast<u8>(kind))) tc.after.owner = c.company;
+    ch.push_back(tc);
+    if (front_road != 0) {
+        const u32 fi = m.tile_index(x + kEdgeDx[rot], y + kEdgeDy[rot]);
+        TileChange f;
+        f.index = fi;
+        f.after = m.tile_at(fi);
+        if (f.after.road != front_road) {
+            f.after.road = front_road;
+            ch.push_back(f);
+        }
+    }
+    apply_changes(w, ch, c, plan.cost, !part_is_drive_through(static_cast<u8>(kind)), fresh ? id : kNoId, kNoId);
+    station_update_acceptance(w, pool_index(id));
+    ++w.meta_revision;
+    plan.id = id;
+}
+
+void plan_remove_stop(World& w, const Command& c, bool exec, Plan& plan) {
+    const Map& m = w.map;
+    const i32 x = c.a[0];
+    const i32 y = c.a[1];
+    PlanItem pi;
+    pi.what = PlanWhat::RoadStop;
+    pi.action = PlanAction::Remove;
+    pi.x = x;
+    pi.y = y;
+    plan.items.push_back(pi);
+    if (!m.has_tile(x, y)) {
+        problem(plan, Err::OutOfMap, x, y, 0);
+        return;
+    }
+    const u32 ti = m.tile_index(x, y);
+    u32 sid = kNoId;
+    const StationPart* p = part_at(w, ti, &sid);
+    if (p == nullptr || !part_is_road(p->kind)) {
+        problem(plan, Err::NothingThere, x, y, 0);
+        return;
+    }
+    Station* st = w.stations.get(sid);
+    if (st->owner != c.company) {
+        problem(plan, Err::NotOwner, x, y, 0);
+        return;
+    }
+    plan.items[0].piece = p->kind;
+    const i64 price = part_is_bay(p->kind) ? kPriceBay : kPriceDriveThrough;
+    plan.items[0].cost = -static_cast<i32>(scaled(w, price * kSalvagePercent / 100));
+    plan.cost_track = plan.items[0].cost;
+    plan.cost = plan.cost_track;
+    if (vehicle_on_tile(w, ti)) problem(plan, Err::VehicleInTheWay, x, y, 0);
+    if (st->tiles.empty() && st->parts.size() == 1)
+        for (u32 i = 0; i < w.lines.slot_count(); ++i) {
+            if (!w.lines.alive_at(i)) continue;
+            for (const LineStop& s : w.lines.at(i).stops)
+                if (s.station == sid) {
+                    problem(plan, Err::LineCallsHere, x, y, 0);
+                    i = w.lines.slot_count();
+                    break;
+                }
+        }
+    finish(w, c, plan);
+    if (!exec || !plan.ok()) return;
+    for (std::size_t k = 0; k < st->parts.size(); ++k)
+        if (st->parts[k].contains(x, y)) {
+            st->parts.erase(st->parts.begin() + static_cast<std::ptrdiff_t>(k));
+            break;
+        }
+    Tile& t = w.map.tile_at(ti);
+    t.station = 0;
+    if (t.road == 0 && t.track == 0) t.owner = 0xFF;
+    book(w, c.company, plan.cost, &Books::construction);
+    if (st->tiles.empty() && st->parts.empty()) w.stations.destroy(sid);
+    else station_update_acceptance(w, w.map.tile_at(ti).station == 0 ? pool_index(sid) : pool_index(sid));
+    ++w.land_revision;
+    ++w.track_revision;
+    ++w.meta_revision;
+    world_event(w, EventType::LandChanged, 0, 0);
+    road_vehicles_on_road_change(w);
+}
+
+void plan_build_depot(World& w, const Command& c, bool exec, Plan& plan) {
+    const Map& m = w.map;
+    const i32 x = c.a[0];
+    const i32 y = c.a[1];
+    const u8 rot = static_cast<u8>(c.a[2] & 3);
+    PlanItem pi;
+    pi.what = PlanWhat::RoadStop;
+    pi.x = x;
+    pi.y = y;
+    pi.piece = 0;
+    pi.level = static_cast<i8>(rot);
+    plan.items.push_back(pi);
+    u16 front_road = 0;
+    if (!off_road_fits(w, plan, x, y, rot, 0, front_road)) return;
+    const u32 fi = m.tile_index(x + kEdgeDx[rot], y + kEdgeDy[rot]);
+    const i64 cost = kPriceRoadDepot + (front_road != m.tile_at(fi).road ? kPriceArm[kRoadStreet] : 0);
+    plan.items[0].cost = static_cast<i32>(scaled(w, cost));
+    plan.cost_track = plan.items[0].cost;
+    plan.cost = plan.cost_track;
+    finish(w, c, plan);
+    if (!exec || !plan.ok()) return;
+    Depot d;
+    d.owner = c.company;
+    d.tile = m.tile_index(x, y);
+    d.entry = rot;
+    d.mode = kModeRoad;
+    const u32 id = w.depots.create(d);
+    w.depots.get(id)->name = numbered("Road depot ", pool_index(id) + 1);
+    std::vector<TileChange> ch;
+    TileChange tc;
+    tc.index = d.tile;
+    tc.after = m.tile_at(d.tile);
+    tc.after.depot = static_cast<u16>(pool_index(id) + 1);
+    tc.after.owner = c.company;
+    ch.push_back(tc);
+    if (front_road != m.tile_at(fi).road) {
+        TileChange f;
+        f.index = fi;
+        f.after = m.tile_at(fi);
+        f.after.road = front_road;
+        ch.push_back(f);
+    }
+    apply_changes(w, ch, c, plan.cost, true, kNoId, id);
+    ++w.meta_revision;
+    plan.id = id;
+}
+
+// ---- Vehicles: buying, selling, lines ---------------------------------------------------
+
+// The stop index of a line whose station has no road part for this vehicle's cargo, or -1.
+i32 stop_without_part(const World& w, const Line& line, const VehicleType& vt) {
+    for (std::size_t k = 0; k < line.stops.size(); ++k) {
+        const Station* st = w.stations.get(line.stops[k].station);
+        bool ok = false;
+        if (st != nullptr)
+            for (const StationPart& p : st->parts) ok = ok || (part_is_road(p.kind) && part_takes(*w.content, p.kind, vt.cargo));
+        if (!ok) return static_cast<i32>(k);
+    }
+    return -1;
+}
+
+void plan_buy(World& w, const Command& c, bool exec, Plan& plan) {
+    const u32 line_id = static_cast<u32>(c.a[0]);
+    const u32 depot_id = static_cast<u32>(c.a[1]);
+    const Line* line = w.lines.get(line_id);
+    const Depot* depot = w.depots.get(depot_id);
+    if (line == nullptr || depot == nullptr) {
+        problem(plan, Err::NoSuchEntity, -1, -1);
+        return;
+    }
+    const i32 dx = w.map.tile_x(depot->tile);
+    const i32 dy = w.map.tile_y(depot->tile);
+    if (line->owner != c.company || depot->owner != c.company) {
+        problem(plan, Err::NotOwner, dx, dy);
+        return;
+    }
+    if (line->consist.empty()) {
+        problem(plan, Err::NoConsist, dx, dy);
+        return;
+    }
+    if (line->mode != kModeRoad || depot->mode != kModeRoad) {
+        problem(plan, Err::ModeMismatch, dx, dy);
+        return;
+    }
+    const VehicleType& vt = w.content->vehicles[line->consist[0]];
+    plan.cost_vehicles = tier_price(w, vt.price);
+    plan.cost = plan.cost_vehicles;
+    if (vt.cargo >= 0 && vt.cargo == w.content->passengers) plan.info[0] = vt.capacity;
+    if (vt.cargo >= 0 && vt.cargo == w.content->mail) plan.info[1] = vt.capacity;
+    plan.info[2] = vt.length_mm;
+    if (line->stops.size() < 2) problem(plan, Err::LineIncomplete, dx, dy);
+    if (!vt.on_sale(w.cal.year)) problem(plan, Err::NotOnSale, dx, dy, -1, w.cal.year < vt.year_from ? vt.year_from : 0);
+    const i32 bad = stop_without_part(w, *line, vt);
+    if (bad >= 0) problem(plan, Err::NoStopForCargo, dx, dy, -1, bad);
+    finish(w, c, plan);
+    if (!exec || !plan.ok()) return;
+    RoadVehicle v;
+    v.owner = c.company;
+    v.line = line_id;
+    v.vehicles = line->consist;
+    v.state = RoadState::InDepot;
+    v.depot = depot_id;
+    v.price_paid = plan.cost;
+    v.built_tick = w.tick;
+    v.built_year = w.cal.year;
+    v.built_q16 = w.cal.year_q16();
+    road_vehicle_refresh(w, v);
+    const u32 id = w.road_vehicles.create(std::move(v));
+    for (const LineStop& stop : line->stops) { // the timetable is posted: people start to gather
+        Station* st = w.stations.get(stop.station);
+        if (st == nullptr || vt.cargo < 0 || vt.cargo >= kMaxCargo) continue;
+        StationCargo& sc = st->cargo[vt.cargo];
+        if (!sc.active) sc.served_tick = w.tick;
+        sc.active = true;
+    }
+    book(w, c.company, plan.cost, &Books::vehicles);
+    world_event(w, EventType::RoadVehicleBought, id, depot_id, 0, 0, plan.cost, kModeRoad);
+    ++w.meta_revision;
+    plan.id = id;
+}
+
+void forget_route(RoadVehicle& v) {
+    if (!v.path.empty() && v.head_idx + 1 < v.path.size()) v.path.resize(v.head_idx + 1);
+    v.goal_idx = kNoId;
+    v.retry_in = 0;
+}
+
+void plan_vehicle(World& w, const Command& c, bool exec, Plan& plan) {
+    const u32 id = static_cast<u32>(c.a[0]);
+    RoadVehicle* v = w.road_vehicles.get(id);
+    if (v == nullptr) {
+        problem(plan, Err::NoSuchEntity, -1, -1);
+        return;
+    }
+    if (v->owner != c.company) {
+        problem(plan, Err::NotOwner, -1, -1);
+        return;
+    }
+    switch (c.type) {
+    case CmdType::SellRoadVehicle: {
+        if (v->state != RoadState::InDepot) {
+            problem(plan, Err::TrainNotReady, -1, -1);
+            return;
+        }
+        plan.cost_vehicles = -value_of(w, *v);
+        plan.cost = plan.cost_vehicles;
+        finish(w, c, plan);
+        if (!exec || !plan.ok()) return;
+        book(w, c.company, plan.cost, &Books::vehicles);
+        world_event(w, EventType::RoadVehicleSold, id, v->depot, 0, 0, -plan.cost, kModeRoad);
+        w.road_vehicles.destroy(id);
+        ++w.meta_revision;
+        return;
+    }
+    case CmdType::RoadVehicleSetLine: {
+        const u32 line_id = static_cast<u32>(c.a[1]);
+        if (c.a[1] != -1) {
+            const Line* line = w.lines.get(line_id);
+            if (line == nullptr) {
+                problem(plan, Err::NoSuchEntity, -1, -1);
+                return;
+            }
+            if (line->owner != c.company) {
+                problem(plan, Err::NotOwner, -1, -1);
+                return;
+            }
+            if (line->mode != kModeRoad || line->consist.empty() || line->consist[0] != v->vehicles[0]) {
+                // the same vehicle type, or at least one that serves its stops
+                const VehicleType* vt = type_of(w, *v);
+                if (line->mode != kModeRoad || vt == nullptr) {
+                    problem(plan, Err::ModeMismatch, -1, -1);
+                    return;
+                }
+            }
+        }
+        if (!exec) return;
+        v->line = c.a[1] == -1 ? kNoId : line_id;
+        v->next_stop = 0;
+        v->depot_target = kNoId;
+        v->hold = false;
+        forget_route(*v);
+        ++w.meta_revision;
+        return;
+    }
+    case CmdType::RoadVehicleToDepot: {
+        u32 target = static_cast<u32>(c.a[1]);
+        if (c.a[1] == -1) {
+            target = kNoId;
+            i64 best = 0;
+            const u32 at = v->path.empty() ? (v->depot != kNoId && w.depots.get(v->depot) ? w.depots.get(v->depot)->tile : 0) : v->path[v->head_idx].tile;
+            for (u32 i = 0; i < w.depots.slot_count(); ++i) {
+                if (!w.depots.alive_at(i)) continue;
+                const Depot& d = w.depots.at(i);
+                if (d.mode != kModeRoad || d.owner != c.company) continue;
+                const i64 dx = w.map.tile_x(d.tile) - w.map.tile_x(at);
+                const i64 dy = w.map.tile_y(d.tile) - w.map.tile_y(at);
+                const i64 dd = dx * dx + dy * dy;
+                if (target == kNoId || dd < best) {
+                    best = dd;
+                    target = w.depots.id_at(i);
+                }
+            }
+        }
+        const Depot* d = w.depots.get(target);
+        if (d == nullptr || d->mode != kModeRoad || d->owner != c.company) {
+            problem(plan, d == nullptr ? Err::NotConnected : Err::ModeMismatch, -1, -1);
+            return;
+        }
+        plan.id = target;
+        if (!exec) return;
+        v->depot_target = target;
+        if (v->state == RoadState::InDepot && v->depot == target) v->hold = true;
+        else forget_route(*v);
+        return;
+    }
+    default: break;
+    }
+}
+
+} // namespace road_impl
+
+void road_vehicle_refresh(const World& w, RoadVehicle& v) {
+    v.length_mm = 0;
+    for (const u16 t : v.vehicles)
+        if (t < w.content->vehicles.size()) v.length_mm += w.content->vehicles[t].length_mm;
+}
+
+i64 road_vehicle_value(const World& w, const RoadVehicle& v) { return road_impl::value_of(w, v); }
+
+bool road_handles(CmdType t) { return static_cast<int>(t) >= static_cast<int>(CmdType::BuildRoad) && static_cast<int>(t) <= static_cast<int>(CmdType::RoadVehicleToDepot); }
+
+void road_command(World& w, const Command& c, bool exec, Plan& plan) {
+    using namespace road_impl;
+    switch (c.type) {
+    case CmdType::BuildRoad: plan_build_road(w, c, exec, plan); break;
+    case CmdType::RemoveRoad: plan_remove_road(w, c, exec, plan); break;
+    case CmdType::BuildRoadStop: plan_build_stop(w, c, exec, plan); break;
+    case CmdType::RemoveRoadStop: plan_remove_stop(w, c, exec, plan); break;
+    case CmdType::BuildRoadDepot: plan_build_depot(w, c, exec, plan); break;
+    case CmdType::BuyRoadVehicle: plan_buy(w, c, exec, plan); break;
+    case CmdType::SellRoadVehicle:
+    case CmdType::RoadVehicleSetLine:
+    case CmdType::RoadVehicleToDepot: plan_vehicle(w, c, exec, plan); break;
+    default: problem(plan, Err::UnknownCommand, -1, -1); break;
+    }
+}
+
+} // namespace wb

@@ -348,6 +348,9 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 if (!parse_i32(ln[i + 1], a[i])) return ld.fail("bad number");
             if (k == "water") {
                 if (!ld.run(cmd::set_water(a[0], a[1], a[2], a[3], a[4]))) return false;
+                if (ln.size() > 6 && ln[6] == "sea") // the sea (wb/water.h kWorkSea)
+                    for (i32 y = a[1]; y <= a[3]; ++y)
+                        for (i32 x = a[0]; x <= a[2]; ++x) m.tile(x, y).ground_var = static_cast<u8>((m.tile(x, y).ground_var & 0xF0u) | 3u);
             } else if (k == "forest") {
                 const int type = content->find_object(ln[5]);
                 i32 density = 0;
@@ -493,7 +496,11 @@ bool map_load_text(World& world, ContentPtr content, std::string_view text, std:
                 if (!ld.run(cmd::set_tier(tier))) return false;
                 continue;
             }
-            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free or tier <id>");
+            if (ln[1] == "destinations" || ln[1] == "anywhere") { // docs/core/api.md 19.1
+                if (!ld.run(cmd::set_demand(ln[1] == "destinations" ? kDemandDestinations : kDemandAnywhere))) return false;
+                continue;
+            }
+            if (ln[1] != "station_blocks" && ln[1] != "free") return ld.fail("rules must be station_blocks, free, destinations, anywhere or tier <id>");
             if (!ld.run(cmd::set_rules(ln[1] == "station_blocks" ? 1 : 0))) return false;
         } else if (k == "road") {
             i32 a[5] = {0, 0, 0, 0, 0};
@@ -757,7 +764,10 @@ void map_save_text(const World& world, std::string& out) {
             const Tile& t = m.tile(x, y);
             if (t.ground != static_cast<u8>(Ground::Water)) continue;
             i32 x1 = x;
-            while (x1 + 1 < w && m.tile(x1 + 1, y).ground == static_cast<u8>(Ground::Water) && m.tile(x1 + 1, y).water_level == t.water_level) ++x1;
+            const bool sea = (t.ground_var & 3u) == 3u; // the sea (wb/water.h kWorkSea): " sea" after the level
+            while (x1 + 1 < w && m.tile(x1 + 1, y).ground == static_cast<u8>(Ground::Water) && m.tile(x1 + 1, y).water_level == t.water_level &&
+                   ((m.tile(x1 + 1, y).ground_var & 3u) == 3u) == sea)
+                ++x1;
             out += "water ";
             append_int(out, x);
             out += " ";
@@ -768,6 +778,7 @@ void map_save_text(const World& world, std::string& out) {
             append_int(out, y);
             out += " ";
             append_int(out, t.water_level);
+            if (sea) out += " sea";
             out += "\n";
             x = x1;
         }
@@ -799,6 +810,7 @@ void map_save_text(const World& world, std::string& out) {
     }
 
     if (world.signalling != 0) out += "\n# With no signals the track from one station to the next is one block.\nrules station_blocks\n";
+    if (world.demand_rule == kDemandDestinations) out += "# People and goods go to particular places and change between lines.\nrules destinations\n";
     if (world.tier != 0xFF && world.content->default_tier != world.tier) {
         out += "rules tier ";
         out += world.content->tiers[world.tier].id;

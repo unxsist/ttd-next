@@ -268,12 +268,172 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     }
     case Err::CurveOffTrack: return "The track here does not follow the curve of " + num(n1) + " m it should make.";
     case Err::RoadInTheWay: return "A road is here. Track crosses a road only straight across it, on level ground; a guideway passes over it.";
+    case Err::ModeMismatch: return "These vehicles do not run on this line: a line is all trains, all road vehicles, all ships or all aircraft, and a road line runs one kind of vehicle.";
+    case Err::NotARoad: return "A bus or lorry stop stands on a straight piece of road. Build the road first.";
+    case Err::RoadJunction: return "A stop cannot stand on a junction, a bend or a dead end: put it on a straight piece of road.";
+    case Err::NoRoadAccess: return "It must open onto a road: build it beside one, facing it.";
+    case Err::NoStopForCargo: return "A station on this line has no stop for this vehicle: buses call at bus stops, lorries at lorry stops and bays.";
+    case Err::TooSteep: return "Too steep for a road here: smooth the land first.";
+    case Err::RoadNotOwned: return "This road belongs to the town (or another company): only your own roads can be taken away.";
+    case Err::VehicleInTheWay: return "A vehicle stands there. Wait until it has gone.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
+    // Water (docs/core/api.md 22.8)
+    case Err::CanalLandTooHigh:
+        return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";
+    case Err::CanalLandTooLow:
+        return "The land here is " + num(n1) + " m below the canal's banks, and an embankment can make up at most " + num(n2) + " m. A lock would lower the canal, or lead it round higher ground.";
+    case Err::WaterLevelDiffers:
+        return "The water here is at " + num(n1) + " m and the canal at " + num(n2) + " m. A lock joins water at two levels.";
+    case Err::LockNoWaterBelow: return "A lock needs a canal or open water beyond its low end. Dig the canal up to it first.";
+    case Err::LockNoWaterAbove: return "A lock needs a canal or open water beyond its high end. Dig the canal up to it first.";
+    case Err::LockRiseTooHigh:
+        return "The water rises " + num(n1) + " m here, and one lock lifts at most " + num(n2) + " m. Build two locks with a stretch of canal between them.";
+    case Err::LockRiseNone:
+        return n1 < 0 ? std::string("The water is lower at this end: turn the lock round.") : std::string("The water is at the same level at both ends: no lock is needed, a canal joins them.");
+    case Err::QuayNoWater: return "A quay needs open water in front of it, deep enough for a boat: a canal, a river's channel or the sea.";
+    case Err::QuayTooHigh:
+        return "The quay would stand " + num(n1) + " m above the water, and boats load from a quay at most " + num(n2) + " m high. Build it nearer the water.";
+    case Err::ShipTooBig:
+        return "This ship is " + num(n1) + " m long and " + num(n2) + " m wide: too big for a canal or a lock on the way. Choose a smaller boat, or a longer lock.";
+    case Err::ShipTooDeep:
+        return n1 >= 3 ? std::string("This ship needs the sea's deep water; the water here is too shallow.") : std::string("This ship needs a river's deep channel; a canal or shallow water is too shallow.");
+    case Err::NoWaterRoute: return "No water leads from here to there. A canal, or a lock where the water steps, would join them.";
+    case Err::ShipInTheWay: return "A boat is here. Wait until it has passed.";
+    case Err::NotAShipyard: return "Ships are bought at a shipyard on the water.";
     default: break;
     }
     return "This cannot be done.";
 }
 
 std::string why_problem(const PlanProblem& p) { return why_problem(p.code, p.n1, p.n2); }
+
+} // namespace wb
+
+// ---- Destinations and transfers (docs/core/api.md 19.3) ----------------------------------------
+
+namespace wb {
+
+namespace why_impl {
+
+// "42 passengers", "1 bag of mail", "30 t of coal"
+std::string amount_of(const Snapshot& s, u8 cargo, i64 n) {
+    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return num(n) + " units";
+    const CargoType& ct = s.map->content->cargo[cargo];
+    if (ct.id == "passengers") return num(n) + (n == 1 ? " passenger" : " passengers");
+    if (ct.id == "mail") return num(n) + (n == 1 ? " bag of mail" : " bags of mail");
+    std::string name = ct.name;
+    for (char& ch : name) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+    return num(n) + " t of " + name;
+}
+
+std::string cargo_name(const Snapshot& s, u8 cargo) {
+    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return "it";
+    std::string name = s.map->content->cargo[cargo].name;
+    for (char& ch : name) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
+    return name;
+}
+
+bool is_people(const Snapshot& s, u8 cargo) {
+    return s.map != nullptr && s.map->content != nullptr && cargo < s.map->content->cargo.size() && s.map->content->cargo[cargo].id == "passengers";
+}
+
+// The first line (by id) that calls at both stations.
+const LineView* line_between(const Snapshot& s, u32 a, u32 b) {
+    if (s.map == nullptr) return nullptr;
+    for (const LineView& l : s.map->lines) {
+        bool has_a = false, has_b = false;
+        for (const LineStop& st : l.stops) {
+            has_a = has_a || st.station == a;
+            has_b = has_b || st.station == b;
+        }
+        if (has_a && has_b) return &l;
+    }
+    return nullptr;
+}
+
+} // namespace why_impl
+
+std::string place_name(const Snapshot& s, PlaceRef p) {
+    if (p.kind == PlaceKind::Town) {
+        for (const TownStatus& t : s.towns)
+            if (t.id == p.id) return t.name;
+        return "a town";
+    }
+    if (p.kind == PlaceKind::Industry) {
+        if (s.map != nullptr)
+            for (const IndustryView& v : s.map->industries)
+                if (v.id == p.id) return v.name;
+        return "an industry";
+    }
+    return "anywhere";
+}
+
+std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const WaitingGroup& g) {
+    using namespace why_impl;
+    const std::string what = amount_of(s, cargo, g.amount);
+    if (g.to.none())
+        return what + " wait with nowhere particular to go: none of your lines from here reaches a station that takes " + cargo_name(s, cargo) +
+               ". They board any vehicle and get off where " + cargo_name(s, cargo) + " is taken.";
+    const std::string to = place_name(s, g.to);
+    const char* verb = g.amount == 1 ? " waits" : " wait";
+    if (g.next == kNoId)
+        return what + " for " + to + (g.amount == 1 ? " cannot" : " cannot") + " get there: none of your lines from " + station_name(s, station_id) +
+               " reaches a station of " + to + " that takes " + cargo_name(s, cargo) + ".";
+    const LineView* line = line_between(s, station_id, g.next);
+    const std::string by = line != nullptr ? "the " + line->name + " line" : "a vehicle";
+    if (g.next == g.target) return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ".";
+    return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ", where they change.";
+}
+
+std::string why_flow(const Snapshot& s, const FlowView& f) {
+    using namespace why_impl;
+    const bool people = is_people(s, f.cargo);
+    const std::string from = place_name(s, f.from);
+    const std::string to = place_name(s, f.to);
+    std::string out;
+    if (f.potential > 0)
+        out = people ? "About " + num(f.potential) + " people a month would travel from " + from + " to " + to + "."
+                     : "About " + amount_of(s, f.cargo, f.potential) + " a month could go from " + from + " to " + to + ".";
+    else
+        out = (people ? "People travel from " : amount_of(s, f.cargo, f.carried_last_month) + " went from ") + from + " to " + to + ".";
+    if (f.state == FlowState::Unserved) return out + " You carry none of " + (people ? "them" : "it") + ": no line of yours connects the two.";
+    if (f.carried_last_month > 0) {
+        out += " You carried " + amount_of(s, f.cargo, f.carried_last_month) + " last month";
+        if (f.waiting > 0) out += ", and " + num(f.waiting) + " more " + (f.waiting == 1 ? "is" : "are") + " on the way";
+        out += ".";
+    } else if (f.waiting > 0) {
+        out += " " + amount_of(s, f.cargo, f.waiting) + (f.waiting == 1 ? " is" : " are") + " on the way; none arrived last month.";
+    } else {
+        out += " You carried " + amount_of(s, f.cargo, f.carried_month) + " so far this month.";
+    }
+    if (f.state == FlowState::Stuck) out += " Some of them cannot get there from where they wait: a line they need is gone.";
+    return out;
+}
+
+namespace present {
+
+bool place_centre(const Snapshot& s, PlaceRef p, double& x_m, double& y_m) {
+    if (p.kind == PlaceKind::Town) {
+        for (const TownStatus& t : s.towns)
+            if (t.id == p.id) {
+                x_m = (t.cx + 0.5) * 8.0;
+                y_m = (t.cy + 0.5) * 8.0;
+                return true;
+            }
+        return false;
+    }
+    if (p.kind == PlaceKind::Industry && s.map != nullptr && s.map->content != nullptr) {
+        for (const IndustryView& v : s.map->industries)
+            if (v.id == p.id && v.type < s.map->content->industries.size()) {
+                const IndustryType& it = s.map->content->industries[v.type];
+                x_m = (v.x + it.fp_w * 0.5) * 8.0;
+                y_m = (v.y + it.fp_h * 0.5) * 8.0;
+                return true;
+            }
+    }
+    return false;
+}
+
+} // namespace present
 
 } // namespace wb

@@ -1804,7 +1804,7 @@ struct Pilot {
         }
         // A road project now and then (from 1926: the lorries of the 1930s), when the railway's
         // next project waits for money anyway.
-        if (g_until > 0 && w.cal.year >= 1926 && next_road < road_projects.size() && co.money >= 30000 + reserve && w.economy_month() % 4 == 2) {
+        if (g_until > 0 && !g_roads && w.cal.year >= 1926 && next_road < road_projects.size() && co.money >= 30000 + reserve && w.economy_month() % 4 == 2) { // (core 1's road company runs the roads when it is on)
             const RoadProject& rp = road_projects[next_road++];
             if (!build_road_line(rp))
                 SAY("  %s: could not build the road line %s - %s (%s)\n", date().c_str(), rp.a.name.c_str(), rp.b.name.c_str(), log.empty() ? "?" : log.back().c_str());
@@ -1846,7 +1846,7 @@ struct Pilot {
                     log.empty() ? "?" : log.back().c_str());
                 failed_project = true;
                 // Freight the railway cannot reach goes by road instead, when the road is in the game.
-                if (g_until > 0 && projects[next_project].kind != Kind::Passengers && projects[next_project].rail != kRailMaglev) {
+                if (g_until > 0 && !g_roads && projects[next_project].kind != Kind::Passengers && projects[next_project].rail != kRailMaglev) {
                     road_projects.insert(road_projects.begin() + static_cast<std::ptrdiff_t>(next_road), RoadProject{projects[next_project].kind, projects[next_project].a, projects[next_project].b});
                     SAY("  %s: %s - %s goes by road instead\n", date().c_str(), projects[next_project].a.name.c_str(), projects[next_project].b.name.c_str());
                 }

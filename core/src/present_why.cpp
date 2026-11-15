@@ -125,6 +125,7 @@ std::string why_industry(const Snapshot& s, u32 industry_id) {
         return name + " is cutting back: only " + num(share) + " % of its " + cargo + " has been carried lately. Above 60 % it grows again.";
     case kWhyIndFallingUnserved: return name + " is running down for want of customers: only " + num(share) + " % of its " + cargo + " is carried.";
     case kWhyIndClosing: {
+        if (st->state == kIndustryClosed) return name + " has closed. Its yard stands empty until it is cleared.";
         const i32 left = static_cast<i32>(st->closes_month) - static_cast<i32>(s.economy_month);
         return name + " will close in " + num(max_of(0, left)) + (left == 1 ? " month" : " months") + " unless its " + cargo +
                " is carried again for three months running.";

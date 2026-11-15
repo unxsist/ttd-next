@@ -389,6 +389,9 @@ CAST = [
 ]
 
 
+OLD_CAST = {spec["id"]: spec for spec in CAST}
+
+
 def main():
     C.reset()
     done = []

@@ -27,6 +27,11 @@ import common as C  # noqa: E402
 import actors as A  # noqa: E402
 from actors import clip, idle_c, walk_c, talk_c, step_c, SIT_A, SIT_B, SEAT_NOTE  # noqa: E402
 import motion2 as m2  # noqa: E402
+import figure  # noqa: E402
+
+C.CREASE = 1.0              # creases in the cloth and combed, broken hair: the close camera (plan, 12:50: "smooth clay dolls with helmet hair")
+figure.HAIR_DETAIL = 1.0
+figure.BAG_BOX = True
 
 # ---------------------------------------------------------------- cuts (standard 1.72 m coordinates; the knee is at z 0.50, the ankle 0.085)
 
@@ -238,11 +243,11 @@ def era_1972():
     brown and denim blue."""
     y = "person_1972_"
     return [
-        walker(y + "man_a", "m", 1.78, 1301, "a man in a brown suit with wide lapels and flares, a moustache and hair over the collar",
-               look(top="jacket", top_paint="brown70", top_cfg=dict(BLAZER, vee=(1.43, 1.14, 0.085)), shirt="mustard", tie="rust", lower_paint="brown70", trouser_r=FLARE,
-                    hair="shoulder", hair_paint="hair_brown", beard="moustache", shoes="black")),
-        walker(y + "man_b", "m", 1.74, 1302, "a man in a khaki parka with its hood down and flared jeans",
-               look(top="jacket", top_paint="khaki_green", top_cfg=PARKA, zip="olive", hood="khaki_green", lower_paint="denim", trouser_r=FLARE, hair="shoulder",
+        walker(y + "man_a", "m", 1.78, 1301, "a man in a brown suit with wide lapels and a moustache",
+               look(top="jacket", top_paint="brown70", top_cfg=dict(BLAZER, vee=(1.43, 1.14, 0.085)), shirt="cream", tie="rust", lower_paint="brown70", trouser_r=STRAIGHT,
+                    hair_paint="hair_brown", beard="moustache", shoes="black")),
+        walker(y + "man_b", "m", 1.74, 1302, "a man in a khaki parka with its hood down and jeans",
+               look(top="jacket", top_paint="khaki_green", top_cfg=PARKA, zip="olive", hood="khaki_green", lower_paint="denim", trouser_r=STRAIGHT, hair="short",
                     hair_paint="hair_fair", skin="skin_fair", sleeve_grow=0.006, shoes="brown")),
         walker(y + "man_c", "m", 1.80, 1303, "a young man in a denim jacket and jeans with long hair and a beard",
                look(top="jacket", top_paint="denim_light", top_cfg=dict(hem=0.90, vee=(1.43, 1.20, 0.07)), shirt="orange70", lower_paint="denim", trouser_r=FLARE,
@@ -253,9 +258,9 @@ def era_1972():
         walker(y + "woman_a", "f", 1.66, 1305, "a young woman in a mustard mini dress with long fair hair",
                look(top="dress", top_paint="mustard", lower_paint="mustard", **skirt(0.66, (0.215, 0.20), fold=0.006), legs_paint="skin_fair", hair="long",
                     hair_paint="hair_blonde", skin="skin_fair", shoes="brown70"), carry=[("bag", 1, "brown70")], gesture="hip"),
-        walker(y + "woman_b", "f", 1.64, 1306, "a woman in a long orange-and-brown maxi dress with long hair",
-               look(top="dress", top_paint="orange70", lower="skirt", lower_paint="rust", skirt_cfg=dict(hem=0.05, r_hip=(0.197, 0.163), r_hem=(0.25, 0.25), fold_amp=0.014),
-                    hair="long", hair_paint="hair_dark", sleeve_len="short", skin="skin_olive", show_shoes=True, shoes="brown70")),
+        walker(y + "woman_b", "f", 1.64, 1306, "a woman in a mustard coat to below the knee with a shopping basket",
+               look(top="frock", top_paint="mustard", top_cfg=dict(LONGCOAT, hem=0.40), shirt="rust", button_paint="brown", **skirt(0.36, (0.23, 0.22)), lower_paint="brown70",
+                    legs_paint="skin_tan", hair="bob", hair_paint="hair_dark", skin="skin_olive", shoes="brown70"), carry=[("basket", 1, "oatmeal")], gesture="coat"),
         walker(y + "woman_c", "f", 1.68, 1307, "a woman in brown flared trousers and a cream polo-neck with a shoulder bag",
                look(top="jumper", top_paint="cream", top_grow=0.010, collar="cream", collar_h=0.05, lower="trousers", lower_paint="brown70", trouser_r=FLARE, hair="bob",
                     hair_paint="hair_auburn", shoes="brown70"), carry=[("shoulderbag", 1, "leather")], gesture="hat"),
@@ -266,11 +271,11 @@ def era_1972():
         child(y + "girl_a", "f", 1.27, 1309, "a girl in a red pinafore over a mustard jumper",
               look(top="dress", top_paint="red_bright", lower_paint="red_bright", **skirt(0.55, (0.23, 0.22)), legs_paint="brown70", sleeve="mustard", hair="plaits",
                    hair_paint="hair_brown", skin="skin_fair")),
-        child(y + "boy_a", "m", 1.36, 1310, "a boy in a teal T-shirt and flared jeans",
-              look(top="jumper", top_paint="teal", sleeve_len="short", lower="trousers", lower_paint="denim", trouser_r=FLARE, hair="bob", hair_paint="hair_fair",
+        child(y + "boy_a", "m", 1.36, 1310, "a boy in a teal T-shirt and jeans",
+              look(top="jumper", top_paint="teal", sleeve_len="short", lower="trousers", lower_paint="denim", trouser_r=(0.074, 0.056, 0.054, 0.050), hair="bob", hair_paint="hair_fair",
                    skin="skin_fair", shoes="brown70")),
-        traveller(y + "traveller_m_a", "m", 1.77, 1311, "a man in a grey suit with sideburns and a suitcase",
-                  look(top="jacket", top_paint="grey", top_cfg=BLAZER, shirt="pastel_blue", tie="navy", lower_paint="grey", trouser_r=FLARE, hair="shoulder",
+        traveller(y + "traveller_m_a", "m", 1.77, 1311, "a man in a grey suit and a moustache with a suitcase",
+                  look(top="jacket", top_paint="grey", top_cfg=BLAZER, shirt="pastel_blue", tie="navy", lower_paint="grey", trouser_r=STRAIGHT, hair="short",
                        hair_paint="hair_dark", beard="moustache", skin="skin_brown", shoes="black"), ("suitcase", 1, "brown70")),
         traveller(y + "traveller_f_a", "f", 1.66, 1312, "a woman in a cherry-red knee-length coat with long hair and a bag",
                   look(top="coat", top_paint="cherry", shirt="cream", button_paint="black", **skirt(0.48, (0.24, 0.23)), lower_paint="cherry", legs_paint="skin_tan",
@@ -320,8 +325,8 @@ def era_1992():
         child(y + "girl_a", "f", 1.28, 1409, "a girl in a pink T-shirt, purple leggings and trainers with a ponytail",
               look(top="jumper", top_paint="pastel_pink", sleeve_len="short", lower="trousers", lower_paint="purple", trouser_r=(0.072, 0.052, 0.050, 0.040),
                    hair="ponytail", hair_paint="hair_brown", shoes="sole_white", soles="sole_white")),
-        child(y + "boy_a", "m", 1.36, 1410, "a boy in a royal-blue shell suit, trainers and a baseball cap",
-              look(top="jacket", top_paint="blue_bright", top_cfg=dict(hem=0.86, vee=None, grow=0.016), zip="yellow_bright", lower="trousers", lower_paint="blue_bright",
+        child(y + "boy_a", "m", 1.36, 1410, "a boy in a royal-blue sweatshirt, jeans, trainers and a baseball cap",
+              look(top="jumper", top_paint="blue_bright", top_grow=0.012, lower="trousers", lower_paint="denim",
                    hat="baseball", hat_paints=("yellow_bright", "blue_bright", "red"), hair_paint="hair_dark", skin="skin_olive", shoes="sole_white", soles="sole_white")),
         traveller(y + "traveller_m_a", "m", 1.77, 1411, "a man in a navy anorak and jeans with a backpack and a suitcase",
                   look(top="jacket", top_paint="navy", top_cfg=PARKA, zip="grey_light", lower_paint="denim", trouser_r=STRAIGHT, hair_paint="hair_fair", skin="skin_fair",
@@ -447,6 +452,48 @@ def era_2045():
     ]
 
 
+def staff(base, aid, about, outfit, **more):
+    """A working figure of the 1905 cast (its tools, its clips) in the clothes of another era."""
+    sp = dict(A.OLD_CAST[base])
+    sp.update(id=aid, about=about, outfit=outfit, **more)
+    return sp
+
+
+def era_staff():
+    """Railway staff and workers: 1955 (dark uniform, peaked cap; overalls), 1992 (hi-vis orange over navy; hard hats on site),
+    2045 (hi-vis yellow over grey). The 1905 cast covers the years before 1930."""
+    out = []
+    for y, uni, vest, cap, skin in (("1955", "ink", None, ("ink", "black", "red"), "skin_tan"), ("1992", "navy", "hivis_orange", None, "skin_brown"),
+                                    ("2045", "grey", "hivis_yellow", None, "skin_olive")):
+        p = f"person_{y}_"
+        hatted = dict(hat="peaked", hat_paints=cap) if cap else dict(hair="short")
+        out += [
+            staff("person_guard_a", p + "guard_a", f"a railway guard of {y} with his flag",
+                  look(top="jacket", top_paint=uni, top_cfg=dict(hem=0.82, vee=(1.43, 1.24, 0.05)), shirt="white", tie="black", collar="white", lower_paint=uni,
+                       trouser_r=STRAIGHT, hair_paint="hair_dark", shoes="black", button_paint="steel" if y != "1955" else "brass", **hatted,
+                       **({"vest": vest} if vest else {}))),
+            staff("person_porter_a", p + "porter_a", f"a station porter of {y} with a sack truck",
+                  look(top="jacket", top_paint=uni, top_cfg=dict(hem=0.84, vee=None, grow=0.016), zip="grey", lower_paint=uni, trouser_r=STRAIGHT,
+                       hair_paint="hair_brown", skin=skin, shoes="black", **({"vest": vest} if vest else {"hat": "peaked", "hat_paints": cap}))),
+            staff("person_stationmaster_a", p + "stationmaster_a", f"the station manager of {y}",
+                  look(top="jacket", top_paint="black" if y == "1955" else uni, top_cfg=BLAZER, shirt="white", tie="black" if y == "1955" else "red_bright",
+                       collar="white", lower_paint="charcoal", trouser_r=STRAIGHT, hair_paint="hair_grey", shoes="black", button_paint="brass",
+                       **(dict(hat="peaked", hat_paints=("black", "ochre", "red")) if y == "1955" else {}))),
+            staff("person_labourer_a", p + "labourer_a", f"a labourer of {y} with a shovel",
+                  look(top="jacket", top_paint="ink" if y == "1955" else uni, top_cfg=dict(hem=0.84, vee=(1.43, 1.30, 0.05)), shirt="grey_light", lower_paint="brown" if y == "1955" else "navy",
+                       trouser_r=STRAIGHT, hair_paint="hair_brown", skin=skin, shoes="leather_dark",
+                       **(dict(hat="flatcap", hat_paints=("grey", "grey", "red")) if y == "1955" else dict(hat="hardhat", hat_paints=("offwhite" if y == "1992" else "yellow_bright", "red", "red"), vest=vest)))),
+            staff("person_farmhand_a", p + "farmhand_a", f"a farm hand of {y} with a hoe",
+                  look(top="jumper", top_paint={"1955": "khaki", "1992": "navy", "2045": "sage"}[y], top_grow=0.012, lower_paint={"1955": "brown", "1992": "denim", "2045": "olive"}[y],
+                       lower="trousers", trouser_r=STRAIGHT, hair_paint="hair_fair", skin="skin_tan", shoes="leather_dark",
+                       **({"hat": "flatcap", "hat_paints": ("tweed", "tweed", "red")} if y == "1955" else {"hat": "baseball", "hat_paints": ("forest", "forest", "red")} if y == "1992" else {}))),
+            staff("person_angler_a", p + "angler_a", f"an angler of {y} with his rod",
+                  look(top="jacket", top_paint={"1955": "khaki_green", "1992": "forest", "2045": "olive"}[y], top_cfg=PARKA, zip="brown", lower_paint="khaki" if y == "1955" else "grey",
+                       trouser_r=STRAIGHT, hair_paint="hair_grey", shoes="leather_dark", **({"hat": "flatcap", "hat_paints": ("khaki", "khaki", "red")} if y != "2045" else {"hat": "beanie", "hat_paints": ("rust45", "rust45", "red")}))),
+        ]
+    return out
+
+
 ERAS = {"1930": era_1930, "1955": era_1955, "1972": era_1972, "1992": era_1992, "2015": era_2015, "2045": era_2045}
 
 
@@ -455,6 +502,8 @@ def cast(years=None):
     for y, fn in ERAS.items():
         if years is None or y in years:
             out += fn()
+    if years is None or "staff" in years:
+        out += era_staff()
     for sp in out:
         sp.setdefault("lods", A.LODS)
     return out

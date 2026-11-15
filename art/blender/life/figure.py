@@ -185,14 +185,38 @@ def face_paint(skin, hair):
 
 def _face_cut(P, d, brow=1.650, front=-0.030):
     """Keeps hair off the face: removes what lies in front of the face below the brow."""
+    if HAIR_DETAIL > 0.0:       # a fringe that is not ruled
+        brow = brow + HAIR_DETAIL * (0.006 * np.sin(P[:, 0] * 120.0 + 0.7) + 0.003 * np.sin(P[:, 0] * 260.0)).astype(np.float32)
     return np.maximum(d, -np.maximum(P[:, 1] - front, P[:, 2] - brow))
+
+
+BAG_BOX = False     # bags with flat sides (wardrobe.py sets it)
+HAIR_DETAIL = 0.0   # strands and a broken hairline (wardrobe.py sets it; the 1905 cast was built without)
+
+
+def _strands(P, d, kind):
+    """Combed strands (grooves front to back, about 2 cm apart) and a broken edge, so hair is not a helmet."""
+    if HAIR_DETAIL <= 0.0 or kind in ("bald",):
+        return d
+    a = HAIR_DETAIL
+    if kind == "curly":
+        return d
+    g = 0.0016 * np.sin(P[:, 0] * 310.0 + 2.0 * np.sin(P[:, 1] * 40.0)) + 0.0012 * np.sin(P[:, 0] * 170.0 + P[:, 2] * 60.0)
+    return d - a * g.astype(np.float32)
+
+
+def _ragged(P, line):
+    """A hairline that is not a cut: a few millimetres in and out along it."""
+    if HAIR_DETAIL <= 0.0:
+        return line
+    return line + HAIR_DETAIL * (0.0045 * np.sin(P[:, 0] * 95.0 + 1.3) + 0.0025 * np.sin(P[:, 0] * 230.0)).astype(np.float32)
 
 
 def hair_fn(kind, hatted=False):
     """short (men), full (a 1905 pompadour), bun (full with a knot on top), nape (full with a knot low at the back), plaits (a girl).
     The decades (2026-11-15): bob (to the jaw, a fringe), long (loose to the shoulders), ponytail, bald (a fringe of hair round the
     back and sides), curly (full, close curls), shoulder (a man's 1970s hair over the collar)."""
-    def fn(P):
+    def fn0(P):
         if kind in ("bob", "long", "shoulder"):
             d = sdf.ellipsoid(P, (0, 0.016, 1.630), (0.097, 0.110, 0.104))
             if kind == "long":
@@ -221,10 +245,10 @@ def hair_fn(kind, hatted=False):
             return np.maximum(_face_cut(P, d, brow=1.652), 1.56 - P[:, 2])
         if kind == "short":
             d = sdf.ellipsoid(P, (0, 0.013, 1.630), (0.082, 0.099, 0.096))
-            line = (P[:, 2] - (1.625 if hatted else 1.598)) * 0.67 + (P[:, 1] + 0.036) * 0.74
+            line = _ragged(P, (P[:, 2] - (1.625 if hatted else 1.598)) * 0.67 + (P[:, 1] + 0.036) * 0.74)
         else:
             d = sdf.ellipsoid(P, (0, 0.018, 1.650), (0.096, 0.108, 0.086))
-            line = (P[:, 2] - 1.588) * 0.67 + (P[:, 1] + 0.042) * 0.74
+            line = _ragged(P, (P[:, 2] - 1.588) * 0.67 + (P[:, 1] + 0.042) * 0.74)
             if kind == "bun":
                 d = sdf.smin(d, sdf.sphere(P, (0, 0.050, 1.735), 0.045), 0.02)
             elif kind == "nape":
@@ -233,6 +257,9 @@ def hair_fn(kind, hatted=False):
                 for s in (-1, 1):
                     d = sdf.smin(d, sdf.capsule(P, (0.07 * s, 0.03, 1.58), (0.085 * s, -0.01, 1.36), 0.022, 0.017), 0.015)
         return np.maximum(d, -line)
+
+    def fn(P):
+        return _strands(P, fn0(P), kind)
     return fn
 
 
@@ -384,6 +411,13 @@ def hat_parts(kind, c1="black", c2="black", c3="red"):
             brim = np.maximum((br - 1.0) * 0.136, np.abs(Q[:, 2] - zb) - 0.006)
             return sdf.smin(crown, brim, 0.008) - 0.002
         out.append((fn, (-0.15, -0.17, -0.03), (0.15, 0.17, 0.19), paint_where((lambda Q: (Q[:, 2] > 0.010) & (Q[:, 2] < 0.036) & (_ellr(Q, a, b) < 1.2), c2), default=c1)))
+    elif kind == "hardhat":          # a safety helmet with a short peak (1980s on, on site and on the track)
+        def fn(Q):
+            shell = np.maximum(sdf.ellipsoid(Q, (0, 0.004, -0.006), (a + 0.022, b + 0.022, 0.112)), -(Q[:, 2] + 0.014))
+            rib = np.maximum(sdf.ellipsoid(Q, (0, 0.004, -0.004), (0.012, b + 0.030, 0.120)), -(Q[:, 2] - 0.02))
+            peak = np.maximum(sdf.ellipsoid(Q, (0, -0.105, -0.012), (0.085, 0.060, 0.008)), Q[:, 1] + 0.07)
+            return np.minimum(np.minimum(shell, rib), peak) - 0.001
+        out.append((fn, (-0.14, -0.18, -0.04), (0.14, 0.15, 0.13), c1))
     elif kind == "headphones":       # over-ear headphones on bare hair (2000s on)
         def fn(Q):
             band = np.maximum(sdf.torus(Q, (0, 0.012, -0.040), 0.112, 0.009, axis=(0, 1, 0)), -(Q[:, 2] + 0.020))
@@ -840,9 +874,16 @@ def build_person(spec, voxel=0.0045):
                 F.box(c + np.array([0, dy, 0]), (0.067, 0.014, 0.149), 0.005, "leather_dark", R=rz(4 * sd), frame=fr)
             F.cap(h + np.array([0, -0.05, -0.065]), h + np.array([0, 0.05, -0.065]), 0.012, 0.012, "leather_dark", frame=fr)
         elif kind == "bag":
-            c = h + np.array([0.0, 0.0, -0.17])
-            F.ell(c, (0.060, 0.13, 0.10), item[2] if len(item) > 2 else "leather", k=0.0, frame=fr)
-            F.cap(h + np.array([0, -0.06, -0.08]), h + np.array([0, 0.06, -0.08]), 0.012, 0.012, "leather_dark", frame=fr)
+            if BAG_BOX:          # a handbag or briefcase with flat sides, a top and a handle in the hand (the decades; 1905 kept its round bag)
+                c = h + np.array([0.0, 0.0, -0.165])
+                F.box(c, (0.040, 0.140, 0.105), 0.022, item[2] if len(item) > 2 else "leather", frame=fr)
+                F.box(c + np.array([0, 0, 0.098]), (0.042, 0.142, 0.010), 0.006, "leather_dark", frame=fr)
+                for dy in (-0.045, 0.045):
+                    F.cap(h + np.array([0, dy * 0.6, -0.005]), c + np.array([0, dy, 0.105]), 0.007, 0.007, "leather_dark", frame=fr)
+            else:
+                c = h + np.array([0.0, 0.0, -0.17])
+                F.ell(c, (0.060, 0.13, 0.10), item[2] if len(item) > 2 else "leather", k=0.0, frame=fr)
+                F.cap(h + np.array([0, -0.06, -0.08]), h + np.array([0, 0.06, -0.08]), 0.012, 0.012, "leather_dark", frame=fr)
         elif kind == "umbrella":
             tip = np.array([h[0] + sd * 0.02, h[1] - 0.05, 0.0])
             F.cap(h + np.array([0, 0, 0.03]), tip + (h - tip) * 0.12, 0.024, 0.016, "black", cloth=0.003, frame=fr)

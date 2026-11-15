@@ -77,7 +77,7 @@
  ],
  "vertex_color": true,
  "textures": 19,
- "bytes": 34301628,
+ "bytes": 34301640,
  "problems": [],
  "notes": "A road fuel depot of about 1980 on 3 x 3 tiles: three white welded tanks with cone roofs, handrails and caged ladders (tank_a..c at their roofs) in a concrete bund wall with a stile, a walkway between the two big roofs; a pump slab and pipe track to a covered road tanker gantry: a flat steel canopy with a profiled-cladding fascia and lights in its soffit (emit_window) over two drive-through bays along X either side of a raised loading island with its stair and eight top-loading arms (loading_a, loading_b over the bays); oil-stained bays with drain channels; a one-storey office of buff brick with a flat roof and ribbon windows (door_office); a red foam monitor; a chain-link fence with barbed-wire arms, the gate on the road (door). The gantry's bays run along X: tankers drive in from the gate side and stop under the arms. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -87,9 +87,9 @@
   "uv_index": 1,
   "px_per_m": 13.0,
   "coverage": 0.45,
-  "area_m2": 2808.66,
+  "area_m2": 2805.02,
   "borrowed_faces": 2979,
-  "seconds": 29.3,
+  "seconds": 5.2,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -102,10 +102,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.317,
+   0.316,
    0.026,
-   0.086,
-   0.426
+   0.085,
+   0.427
   ]
  },
  "footprint_m": [

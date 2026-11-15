@@ -14,7 +14,7 @@
   ],
   "max": [
    7.45,
-   7.25,
+   7.15,
    9.8
   ]
  },
@@ -48,7 +48,7 @@
  ],
  "vertex_color": true,
  "textures": 12,
- "bytes": 21860040,
+ "bytes": 21860052,
  "problems": [],
  "notes": "Rendered garage of the 1930s on 2 x 2 tiles: a white workshop with green-painted folding doors (one bay open, a car up on the ramp inside), a showroom window, a stepped tower over the corner with fins and a blank name panel lined in neon (emit_neon, dusk only), a flat roof; a concrete forecourt with three kerbside pumps (glass globes lit as emit_window) on an island, an air and water stand, an oil cabinet, oil stains. Anchors: door, light_neon_sign. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -56,11 +56,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 25.0,
-  "coverage": 0.656,
-  "area_m2": 1097.54,
+  "px_per_m": 25.1,
+  "coverage": 0.655,
+  "area_m2": 1093.37,
   "borrowed_faces": 0,
-  "seconds": 6.1,
+  "seconds": 12.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -73,10 +73,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.266,
+   0.263,
    0.03,
-   0.251,
-   0.538
+   0.254,
+   0.542
   ]
  },
  "footprint_m": [

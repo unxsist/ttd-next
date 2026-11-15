@@ -8,12 +8,12 @@
  "length": null,
  "bounds": {
   "min": [
-   -3.99,
+   -4.05,
    -3.95,
    -0.1
   ],
   "max": [
-   3.99,
+   4.05,
    3.97,
    5.34
   ]
@@ -64,7 +64,7 @@
  "textures": 12,
  "bytes": 20500196,
  "problems": [
-  "footprint: 7.98 x 7.92 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+  "footprint: 8.10 x 7.92 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
  "notes": "Lorry loading bay of about 1930: a concrete yard, a brick loading dock with buffers and two goods doors (one shutter up), a flat canopy on steel columns, pallets and crates. A tile of its own beside the road, entered from -Y; its yard is in the mesh, 8 cm proud. Anchors bay_0, bay_1 (where a lorry's tail stands, backed up to the dock, nose toward -Y; a lorry over about 5 m reaches onto the road's footway), door (the entrance on the -Y edge), pile_0 and pile_1 (the centre of a short load waiting on the 2.4 m deep dock, laid ACROSS the bay, along X: extra.pile_axis). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
  "wmask": {
@@ -72,11 +72,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 35.5,
-  "coverage": 0.624,
-  "area_m2": 520.84,
+  "px_per_m": 35.7,
+  "coverage": 0.633,
+  "area_m2": 520.61,
   "borrowed_faces": 0,
-  "seconds": 26.2,
+  "seconds": 7.9,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -89,10 +89,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.407,
-   0.029,
-   0.123,
-   0.297
+   0.408,
+   0.03,
+   0.125,
+   0.298
   ]
  },
  "footprint_m": [

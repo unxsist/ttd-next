@@ -44,7 +44,7 @@
  ],
  "vertex_color": true,
  "textures": 14,
- "bytes": 28047092,
+ "bytes": 28044660,
  "problems": [],
  "notes": "Glass office of ten storeys on 4 x 3 tiles: a two-storey base of polished granite piers with tall glazing and a glass entrance canopy on steel arms, eight floors of blue-green curtain wall with spandrels, mullions and blinds at all heights behind, a glass drum the full height on the front-west corner, a granite core tower on the east side above the roof, a barrel-vaulted standing-seam plant enclosure on top, a window-cleaning rail and a flagpole; a forecourt of granite paving with bollards, planters and three flagpoles. Glass is the slot glass_office (tinted blue-green, reflective). Anchor: door. Front (-Y) to the street; origin at the middle of the footprint on the ground. Vertex colour RGB is the tint and must multiply base colour. The paved apron in front is in the mesh and stands 0.1 m proud, flush with the road kit's footways.",
  "wmask": {
@@ -53,10 +53,10 @@
   "uv": "wmask",
   "uv_index": 1,
   "px_per_m": 5.7,
-  "coverage": 0.488,
-  "area_m2": 15555.64,
+  "coverage": 0.487,
+  "area_m2": 15544.62,
   "borrowed_faces": 20227,
-  "seconds": 7.2,
+  "seconds": 6.4,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -69,10 +69,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.306,
-   0.019,
-   0.157,
-   0.273
+   0.309,
+   0.018,
+   0.156,
+   0.27
   ]
  },
  "footprint_m": [

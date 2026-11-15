@@ -594,6 +594,8 @@ public:
 	/** Scripts and the settings switch: the guide on or off for good, and back to its first step. */
 	void SetGuideOn(bool bOn);
 	bool GuideOn() const;
+	/** The step the guide shows now ("track", "station.a" ...), "tip:<id>" for an answer, "none" when it is quiet. */
+	FString GuideStepId() const;
 	FString RosterCargo;                // night 3: the cargo whose lorries (ships ...) a non-rail depot lists
 	// quality pass (fleet): the buy window's duty chip, sort and toggles (WbUiPlay.cpp)
 	FString RosterDuty, RosterDutyFor;

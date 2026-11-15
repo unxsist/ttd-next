@@ -1549,6 +1549,7 @@ bool UWbUiSubsystem::Expect(const TArray<FString>& A)
 		Found = Win ? FString::Printf(TEXT("%.0f %.0f %.0f %.0f on %.0f x %.0f"), Win->X, Win->Y, Win->W, Win->H, Ui->W, Ui->H) : FString(TEXT("no window"));
 	}
 	else if (What == TEXT("scroll")) { const FWbWindow* Win = Find(V1); bOk = Win && (V2 == TEXT("on")) == (Win->Scroll > 0.5f); Found = Win ? FString::Printf(TEXT("%.0f"), Win->Scroll) : FString(TEXT("no window")); }
+	else if (What == TEXT("guide")) { Found = Ui->GuideStepId(); bOk = Found == V1; }   // guide: the step the guide shows ("none" when quiet)
 	else if (What == TEXT("tool")) { Found = Ui->Tool.IsEmpty() ? FString(TEXT("none")) : Ui->Tool; bOk = Found == V1; }
 	else if (What == TEXT("speed")) { Found = FString::FromInt(Ui->Model.Clock.Speed); bOk = Found == V1; }
 	else if (What == TEXT("labels")) { Found = OnOff(Ui->bWorldLabels); bOk = Found == V1; }

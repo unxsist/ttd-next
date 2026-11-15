@@ -153,7 +153,7 @@ struct FWbGuide
 	FString Game;                       // the game the skips belong to (company and towns)
 	TSet<FString> Skipped, Seen;        // steps skipped in this game; tips put away for good
 	FString TownA, TownB;               // town ids (Model.Towns, the things' OpenKey)
-	FString IndustryId;
+	FString IndustryId, LoggedTowns;
 	int32 Step = -2;                    // the step shown last frame (-2: none yet)
 	FString DoneText;                   // the step just finished, said for a moment
 	double DoneAt = -100.0;
@@ -215,6 +215,13 @@ namespace
 bool FWbUi::GuideOn() const
 {
 	return GuideSettingOn(Set) && !(Guide.IsValid() && Guide->bOff);
+}
+
+FString FWbUi::GuideStepId() const
+{
+	if (!Guide.IsValid() || !GuideOn()) { return TEXT("none"); }
+	if (!Guide->Tip.IsEmpty()) { return TEXT("tip:") + Guide->Tip; }
+	return GuideSteps().IsValidIndex(Guide->Step) ? FString(GuideSteps()[Guide->Step].Id) : FString(TEXT("none"));
 }
 
 void FWbUi::SetGuideOn(bool bOn)
@@ -395,6 +402,12 @@ void FWbUi::DrawGuide(float BarTop)
 		}
 	}
 	const FString NameA = TownName(G.TownA), NameB = TownName(G.TownB);
+	if (G.TownA + G.TownB != G.LoggedTowns)
+	{
+		G.LoggedTowns = G.TownA + G.TownB;
+		const FWbWorldThing* La = TownThing(G.TownA); const FWbWorldThing* Lb = TownThing(G.TownB);
+		UE_LOG(LogWb, Log, TEXT("WbGuide: towns %s (%.0f, %.0f) and %s (%.0f, %.0f)"), *NameA, La ? La->MapPos.X : -1.0f, La ? La->MapPos.Y : -1.0f, *NameB, Lb ? Lb->MapPos.X : -1.0f, Lb ? Lb->MapPos.Y : -1.0f);
+	}
 
 	// ---- which steps the world can do: a goal of a mode with no tool on the bar is left out ----
 	auto HasTool = [&](const FString& Id) { for (const FWbVmTool& T : Model.Tools) { if (T.Id == Id) { return T.bReady; } } return false; };

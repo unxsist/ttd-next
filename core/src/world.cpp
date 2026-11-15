@@ -7,6 +7,7 @@
 
 #include "air_internal.h"
 #include "sim_internal.h"
+#include "water_internal.h"
 #include "wb/balance.h"
 #include "wb/text.h"
 
@@ -49,9 +50,13 @@ void World::init(ContentPtr content_in, i32 width, i32 height, i32 base_level, u
     industries.clear();
     airports.clear();
     aircraft.clear();
+    locks.clear();
     undo.clear();
     undo_seq = 0;
     signalling = 0;
+    demand_rule = 0;
+    link_counts.clear();
+    demand_cache.p.reset();
     tier = content != nullptr && content->default_tier >= 0 ? static_cast<u8>(content->default_tier) : static_cast<u8>(0xFF);
     for (Company& c : companies) c = Company();
     companies[0].active = true;
@@ -260,6 +265,18 @@ void World::step_world() {
 namespace world_impl {
 
 constexpr u32 kMagic = 0x56534257u; // "WBSV"
+
+constexpr u32 kTagDest = 0x54534544u; // 'DEST': destinations and transfers (demand.cpp)
+
+template <class Fn>
+void save_block(Writer& w, u32 tag, Fn fn) {
+    std::vector<u8> buf;
+    Writer o(&buf);
+    fn(o);
+    w.put_u32(tag);
+    w.put_u32(static_cast<u32>(buf.size()));
+    w.put_bytes(buf.data(), buf.size());
+}
 
 void save_command(Writer& w, const Command& c) {
     w.put_u32(c.tick);
@@ -888,8 +905,19 @@ void World::save(Writer& w) const {
     }
     w.put_u32(static_cast<u32>(queue.size()));
     for (const Command& c : queue) world_impl::save_command(w, c);
-    // Tagged blocks, ascending tags, each only when it has anything (docs/core/api.md 20.1).
-    air_save(w, *this);
+    // Tagged blocks (u32 tag, u32 byte count, payload) in ascending tag order, each only when it
+    // has something to say: a game without them keeps its exact stream and hash.
+    if (demand_rule != 0) world_impl::save_block(w, world_impl::kTagDest, [&](Writer& o) { demand_save(*this, o); });
+    {
+        std::vector<u8> block;
+        water_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockWater, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
+    {
+        std::vector<u8> block;
+        air_save_block(*this, block);
+        if (!block.empty()) world_impl::save_block(w, kSaveBlockAir, [&](Writer& o) { o.put_bytes(block.data(), block.size()); });
+    }
 }
 
 u64 World::hash() const {
@@ -1010,10 +1038,18 @@ bool World::load_snapshot(const u8* data, std::size_t n, ContentPtr content_in, 
     for (Command& c : tmp.queue) world_impl::load_command(r, c);
     while (r.ok() && !r.at_end()) { // tagged blocks
         const u32 tag = r.get_u32();
-        if (tag == 0x20524941u) {
-            if (!air_load(r, tmp)) r.fail();
+        std::vector<u8> block(r.get_count(1));
+        r.get_bytes(block.data(), block.size());
+        if (!r.ok()) break;
+        Reader br(block.data(), block.size());
+        if (tag == world_impl::kTagDest) {
+            if (!demand_load(tmp, br) || !br.at_end()) return text_error(err, 0, "snapshot is damaged (destinations)");
+        } else if (tag == kSaveBlockWater) {
+            if (!water_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (water)");
+        } else if (tag == kSaveBlockAir) {
+            if (!air_load_block(tmp, block.data(), block.size())) return text_error(err, 0, "snapshot is damaged (aircraft)");
         } else {
-            r.fail();
+            return text_error(err, 0, "snapshot has a part this version does not know");
         }
     }
     if (!r.ok() || !r.at_end()) return text_error(err, 0, "snapshot is damaged");

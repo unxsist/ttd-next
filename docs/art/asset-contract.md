@@ -33,7 +33,7 @@ Blender runs on the build PC. Exports go to `%TTD_EXPORT%` (`C:\ttd\export`):
 <category>/<asset_id>.json     the sidecar (pulled back to art/export/ and committed)
 ```
 
-Categories: `rolling`, `track`, `road`, `building`, `nature`, `prop`, `life`. Asset ids are
+Categories: `rolling`, `roadveh`, `ship`, `track`, `road`, `building`, `nature`, `prop`, `life`. Asset ids are
 `snake_case`, unique across categories, prefixed by kind: `loco_`, `tender_`, `wagon_`, `coach_`,
 `track_`, `road_`, `house_`, `station_`, `tree_`, `bush_`, `prop_`, `animal_`, `person_`.
 
@@ -973,3 +973,110 @@ its rest pose. Sites with work going on carry anchors `worker_*` and a `people` 
   stand at x = +/-11.3 (bays) and +/-14.0 (entry), clear of the guideway's axial pylons. Sidecar block `station_kit`
   (`module_m`, `role`, `floor_z`, `ground_z`, `platform_edge_x`, `edge_doors_x`, `roof_crown_z`).
 
+## Ships and waterways (ships artist, 2026-11-15; core: docs/mechanics/15-water.md)
+
+Vessels are their own category, built like road vehicles; locks, canals, quays, cranes and boatyards are `building`
+pieces in the manner of the weir ("Structures that stand in water"). Generators: `art/blender/ships/` (`build_all.py`).
+
+### Vessels: category `ship`, ids `ship_<kind>_<year>_a`
+
+- **Origin and axes.** Nose at Blender -Y, origin at the middle of the hull's length on the centre line, **z = 0 at the
+  LOADED waterline**: the engine floats z = 0 on the water surface and the hull below it goes under. True scale, true length
+  (no cap: a 125 m ship is 16 tiles).
+- **Sidecar numbers** (top level): `length` overall, `beam`, `draught` (loaded, below z = 0), `draught_empty` (lift the hull by
+  `draught - draught_empty` when empty), `freeboard`, `max_speed_kmh`, `era` and `era_to`, `capacity_t` or `passengers` or
+  `teu`, `cargo` (kinds), `waters` (`canal`, `river`, `sea`: the sim's three water classes), `paint_slot` and `paint_default`.
+- **Livery.** The slot named by `paint_slot` (`m_hull_paint` on steel ships, `m_paint_boat_livery` on the narrowboat's cabin) is
+  near-white with the dirt baked in: the engine tints it per company. `paint_default` is the colour the review used.
+- **Slots and weathering classes** (`recipe.json`): `m_hull_*` painted hull plating (class `hull_paint`: rust runs from
+  fixings and scuppers, scuffs, a salt film); `m_ship_*` and `m_box_*` painted steel superstructure, funnels, masts, deck
+  machinery and containers (class `ship_paint`); `nosnow_hull_under` the antifouling under the waterline (not weathered);
+  `m_timber_*` deck, tarred and bare timber (class `timber`); `m_paint_boat_*` painted timber (class `paint_timber`);
+  `glass_ship`, `emit_nav_red/green/white`, `emit_cabin`. The waterline is the asset's "ground" for the mask (`ground_z` 0):
+  the damp, green band belongs there.
+- **Anchors:** `bow` (the stem at the waterline), `stern` (where the wash starts), `funnel_*` (steam or diesel smoke),
+  `exhaust_*`, `prop_*` (screws: under water, anchors only), `light_mast`, `light_port` (+X, red), `light_starboard` (-X, green),
+  `towline` (the horse's line on a horse-drawn boat), `helm`, `door`.
+- **Parts:** paddle wheels (kind `rotor`, `axis` [1, 0, 0], `radius`: turn by distance / radius), rotor sails and radar
+  scanners (kind `rotor`, `axis` [0, 0, 1], `rpm`), the visible load (kind `cargo`, same origin: shown when loaded, hidden
+  when empty: a narrowboat's sheeted hold, a coal heap, containers). Each part is its own `.glb`, origin at its pivot.
+- **Budget:** 150k triangles for the biggest ships with every part drawn; a narrowboat about 40k. One texture set; flat
+  factor slots, the surfaces listed in the sidecar's `surfaces` like the rolling stock's.
+
+### Waterways: category `building`
+
+Canal and lock widths follow the sim: **6.0 m of water** between the copings in a one-tile (8 m) cut; a lock is a straight
+row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 m at each end.
+
+- `canal_straight_a`, `canal_corner_a`, `canal_end_a`, `canal_t_a`, `canal_cross_a`: one tile each, origin at the tile's centre
+  at the **water level** (z = 0), the cut running along Y, a 1.6 m towpath on the +X side. The water surface is the engine's;
+  the faces it covers are in `_wet` slots and the sidecar's `water` block gives `water_z`, the bed and the channel's x extent.
+- `lock_head_a` (one end tile with its gate pair, paddle gear, copings and bollards; walls tall enough for a 4 m rise) and
+  `lock_chamber_a` (one repeatable 8 m middle segment). Origin at the tile centre, z = 0 at the **lower** water; the
+  chamber's water rises from `lower_z` to `upper_z` (given per placement, 1 to 4 m). `lock_gate_a`: one mitre leaf with its
+  balance beam, kind `gate`, origin = the heel-post hinge, swings about Z; the head's sidecar lists the two leaves with `at`,
+  `closed_deg`, `open_deg` (open lies in the wall recess).
+- Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top
+  1.0 to 3.0 m above the water (`water_z` per placement; the wall reaches 4 m below the top), anchors `berth_*`, `pile_*`,
+  `crane_*`. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
+  trolley. `boatyard_a`: one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
+  behind, never onto the neighbours.
+
+## Aircraft and airports (aircraft artist, 2026-11-15; `art/blender/aircraft/`, game numbers in `docs/mechanics/18-aircraft-and-airports.md`)
+
+**Aircraft**, category `aircraft` (`C:\ttd\export\aircraft\`), 150k triangles at most (they are seen mostly from far; the
+biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_1922_biplane_a`, `aircraft_1934_twin_a`,
+`aircraft_1953_turboprop_a`, `aircraft_1966_jet_a`, `aircraft_1994_widebody_a`, `aircraft_2042_clean_a`.
+
+- **Origin and axes.** The nose is at -Y. The origin is at the middle of the length on the centre line, with z = 0 the
+  ground under the wheels, gear down. **Taildraggers** (the biplane and the 1934 twin) are exported in their ground
+  attitude, sitting nose-up on wheels and tail wheel or skid. The sidecar's `ground_pitch_deg` and `pitch_pivot` (the
+  main axle's contact) give the level attitude: turn by -ground_pitch_deg about X through the pivot. Every part's `at`
+  and `axis` are in the exported (ground) frame.
+- **Sidecar numbers:** `length`, `span`, `height`, `era`, `era_end`, `max_speed_kmh`, `jet`, `seats`, `engines`, `runway`
+  (`grass` / `paved`), `runway_tiles`, and `paint_slot`. `paint_slot` is the company colour: a near-white slot the engine
+  tints per company. It is `m_air_livery` on metal aircraft (cheatline, fin, fan cowls or belly) and `m_air_livery_fabric`
+  on the biplane's fabric.
+- **Parts:**
+  - `rotor`: propellers and open rotors, with `axis` [0, -1, 0], `blades`, `radius`, `rpm_hint`, and `spin` (-1 on the
+    2042 aircraft's rear row). One mesh is used at every engine; the extra uses are entries whose `mesh` names the shared
+    mesh (`shared_part_meshes`).
+  - `rotor_disc`: a flat disc to show instead of the blades at speed.
+  - `gear`: each leg with its wheels, from the 1934 twin onward. It carries `retract_axis` and `retract_deg`; hide it
+    once retracted. The biplane's gear is fixed and part of the body.
+- **Anchors:** `engine_1..n` (prop centre or exhaust), `wingtip_l` (-X), `wingtip_r`, `tail`, `light_nav_*`,
+  `beacon_top`, `beacon_bottom`, `landing_*`, `door_*` at sill height, and `cg`. Nav lights, strobes and beacons are
+  `emit_nav_red`, `emit_nav_green`, `emit_strobe` and `emit_beacon`, dark until switched.
+- **Slots:** `m_air_paint`, `m_air_livery`, `m_air_paint_grey`, `m_air_paint_dark`, `m_air_alu`, `m_air_alu_dull`,
+  `m_air_composite`, `m_air_fabric*`, `m_air_deice`, `m_air_prop*`, `m_air_engine`, `m_air_metal_hot`, `m_air_seam`,
+  `nosnow_air_*`, `nosnow_tyre`, `glass_cockpit` and `glass_cabin`. The weathering recipe maps them to existing classes.
+  Their surfaces come from this area's texture library `C:\ttd\textures\aircraft\` (`index.json`, built by
+  `ac_surfaces_build.py` from `art/2d/night3/aircraft/`), named in each sidecar's `surfaces`. COLOR_0 is the baked
+  occlusion times the story: exhaust soot, oil under radial cowls, belly film, rain, leading-edge grime and faded panels.
+
+**Airport pieces**, category `airport`.
+
+- **Ground pieces** lie on the tile grid, origin on the ground at the footprint's centre, with the slab top at 4 cm and
+  a skirt sunk to -12 cm. The sidecar's `tiles` gives [across, along]; `footprint_tiles` is null, as for track.
+  - **Runway pieces** are one tile along Y and the runway's whole width across: grass 3 tiles (24 m), paved 4 (32 m,
+    30 m of concrete), jet 6 (48 m, 45 m of asphalt). In a piece's own frame the runway's **end is toward -Y**, so turn
+    it 180 degrees at the far end. Ids are `airport_rwy_{paved,jet}_{end,threshold,tdz,aim,mid,gap}`. Grass has only
+    `airport_rwy_grass_threshold` (white boundary boards) and `airport_rwy_grass_plain` for every other role.
+  - **Lights:** jet pieces carry edge-light fittings (red on `_end`, green on `_threshold`) with anchors `light_edge_l`
+    and `light_edge_r`. They also carry `light_threshold_*`, `light_approach_0` on `_end`, and `light_centre`.
+  - **Taxiway pieces** (1 x 1): `airport_taxi_{straight,corner,tee,cross,hold}`. The corner joins -Y to +X and the tee
+    branches to +X. On the hold piece the runway is toward -Y: the dashed lines are on its side.
+  - **Apron pieces:** `airport_apron` and `airport_apron_stand`. On the stand, the yellow lead-in runs from +Y, the nose
+    stops at the bar near -Y, and the anchor is `stand_stop`.
+- **Buildings** follow the building rules (whole tiles, 0.5 m margin, sunk 10 cm). **Their -Y side faces the apron**
+  (sidecar `airside: "-Y"`): hangar doors, gates, the tower's view.
+  - **Grass field:** `airport_shed_1920_a` (1x1), `airport_windsock_a` (1x1), and `hangar_1920_a` (2x2).
+  - **1930s:** `terminal_1930_a` (3x2, tower included) and `hangar_1930_a` (3x3).
+  - **1960s:** `terminal_1960_a` (4x2), `tower_1960_a` (1x1), and `hangar_1960_a` (4x4).
+  - **1990s on:** `terminal_2000_a` (6x3), `tower_2000_a` (1x1), and `hangar_2000_a` (5x5).
+  - **Moving parts:**
+    - `airport_windsock_a_sock`: kind `rotor`, axis Z; it yaws to stream downwind, along -Y at 0 degrees.
+    - `tower_1960_a_radar`: kind `rotor`, axis Z.
+    - `terminal_2000_a_bridge`: kind `jet_bridge`, used twice. Its pivot is the rotunda, it swings about Z, and it
+      telescopes along its own -Y over `reach_m`.
+  - **Anchors:** `door` (landside), `gate_*` (airside), `aircraft_in` (the hangar floor), `cab`, and `beacon`.

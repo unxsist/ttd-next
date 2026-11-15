@@ -49,6 +49,20 @@ SURFACES = {
     "nosnow_interior": ("timber_dark", 0.60, 0.8, 0.6, False),
     "m_coal": ("coal", 0.90, 1.6, 0.6, False),
     "m_coal_bright": ("coal", 0.90, 1.2, 0.6, False),
+    # night 3 freight (sources: GPT image, art/2d/night3/industry_*, built by surfaces_build.py; bark from the world library)
+    "m_paint_black_tank": ("tank_paint", 0.80, 0.18, 1.0, False),
+    "m_paint_tank_grey": ("tank_paint", 0.85, 0.18, 1.0, False),
+    "m_paint_bauxite": (PAINT, 0.80, 0.16, 1.0, False),
+    "m_paint_wagon_steel": (PAINT, 0.80, 0.20, 1.0, False),
+    "m_load_bark": ("bark_conifer", 0.95, 1.2, 0.6, False),
+    "m_load_logend": ("log_ends", 0.95, 0.8, 0.6, False),
+    "m_load_plank": ("timber_stack", 0.70, 0.6, 0.6, False),
+    "m_load_plank_end": ("timber_stack", 0.95, 0.8, 0.6, False),
+    "m_load_sticker": ("timber_weathered", 0.80, 0.8, 0.6, False),
+    "m_load_ore": ("ore_heap", 0.95, 1.4, 0.6, False),
+    "m_load_ore_bright": ("ore_heap", 0.80, 1.2, 0.6, False),
+    "m_load_plate": ("steel_plate_stack", 0.95, 0.8, 0.8, True),
+    "m_load_coil": ("steel_plate_stack", 0.75, 0.5, 0.8, False),     # mill scale and flash rust (the coil-ends scan would print eyes on every coil)
 }
 
 _index = {}

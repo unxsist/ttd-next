@@ -117,6 +117,9 @@ struct CargoStatus {
     u32 loaded_last_month = 0;
     u32 delivered_last_month = 0;
     u32 lost_last_month = 0;
+    // Destinations (docs/core/api.md 19.3): what waits, by destination and next stop, largest first.
+    std::vector<WaitingGroup> groups;
+    u32 transferred_last_month = 0; // units that changed here
 };
 
 struct StationStatus {
@@ -141,6 +144,8 @@ struct TownStatus {
     i16 want_cargo = -1;  // what it would like (flour), or -1 ...
     u32 want_amount = 0;  // ... how much a month ...
     u32 want_received_last_month = 0; // ... and what it got last month
+    // Destinations (docs/core/api.md 19.3): its top places by potential, and any other carried to.
+    std::vector<DestinationView> destinations;
 };
 
 struct IndustryStatus {
@@ -152,6 +157,7 @@ struct IndustryStatus {
         u32 stock = 0;                  // processing: delivered, waiting to be used
     };
     std::vector<PerCargo> cargo; // one per Content::cargo
+    std::vector<DestinationView> destinations; // where its freight goes (docs/core/api.md 19.3)
 };
 
 struct LineStatus {
@@ -163,6 +169,8 @@ struct LineStatus {
     i64 cost_last_month = 0;
     std::vector<u32> carried_month;      // units delivered, per Content::cargo
     std::vector<u32> carried_last_month;
+    i64 leg_income_month = 0;      // of its income: legs that ended in a change (docs/core/api.md 19.3)
+    i64 leg_income_last_month = 0;
 };
 
 struct CompanyView {
@@ -200,6 +208,9 @@ struct Snapshot {
     std::vector<TownStatus> towns;
     std::vector<LineStatus> lines;       // same order as map->lines
     std::vector<IndustryStatus> industries; // same order as map->industries
+    // Destinations and transfers (docs/core/api.md 19).
+    u8 demand_rule = 0;                  // kDemandAnywhere or kDemandDestinations
+    std::vector<FlowView> flows;         // the demand overlay
     // Signals showing clear at this tick: the directed pieces (PieceRef) whose signal a train's
     // reserved path runs past and whose head has not yet passed. Every other signal on the map
     // (Tile::signals) shows stop.

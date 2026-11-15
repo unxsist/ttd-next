@@ -44,7 +44,7 @@ void book_income(World& w, Aircraft& a, u32 id, Station& st, u32 cargo, u32 unit
     e.value = paid;
     e.mode = 3;
     w.events.push_back(e);
-    cargo_to_industry(w, st, cargo, units);
+    cargo_deliver(w, st, cargo, units, PlaceRef());
 }
 
 } // namespace air_impl
@@ -103,6 +103,7 @@ void aircraft_exchange(World& w, Aircraft& a, u32 id) {
                 into = &a.cargo.back();
             }
             into->amount = static_cast<u16>(into->amount + take);
+            if (w.demand_rule == kDemandDestinations) demand_remove_waiting(sc, static_cast<u32>(take)); // (until the shared carrier exchange: they board whatever their destination)
             sc.waiting -= static_cast<u32>(take);
             sc.loaded_month += static_cast<u32>(take);
             sc.last_speed_mm_s = vt->max_speed_mm_s;

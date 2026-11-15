@@ -57,8 +57,9 @@ Plan air_command(World& w, const Command& c, bool exec);
 bool air_undo_blocked(const World& w, const UndoRecord& rec);  // an aircraft is on the airport the record built
 void air_undo(World& w, const UndoRecord& rec);                // takes back the airport the record built
 
-// world.cpp: the air state in the save stream (a tagged block, only when there is any)
-void air_save(Writer& out, const World& w);
-bool air_load(Reader& in, World& w);
+// air_state.cpp: the air state in the save stream, a tagged block (only when there is any)
+constexpr u32 kSaveBlockAir = 0x59524941u; // 'AIRY': after 'DEST' and 'WATR' in tag order
+void air_save_block(const World& w, std::vector<u8>& out);
+bool air_load_block(World& w, const u8* data, std::size_t n);
 
 } // namespace wb

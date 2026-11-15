@@ -142,23 +142,16 @@ void load_aircraft(Reader& r, Aircraft& a) {
 
 } // namespace air_impl
 
-void air_save(Writer& out, const World& w) {
+void air_save_block(const World& w, std::vector<u8>& out) {
+    out.clear();
     if (w.airports.live_count() == 0 && w.aircraft.live_count() == 0) return;
-    std::vector<u8> body;
-    Writer b(&body);
+    Writer b(&out);
     w.airports.save(b, save_airport);
     w.aircraft.save(b, save_aircraft);
-    out.put_u32(0x20524941u); // "AIR "
-    out.put_u32(static_cast<u32>(body.size()));
-    out.put_bytes(body.data(), body.size());
 }
 
-bool air_load(Reader& in, World& w) {
-    const u32 n = in.get_u32();
-    if (!in.ok() || n > in.remaining()) return false;
-    std::vector<u8> body(n);
-    if (!in.get_bytes(body.data(), n)) return false;
-    Reader b(body.data(), body.size());
+bool air_load_block(World& w, const u8* data, std::size_t n) {
+    Reader b(data, n);
     w.airports.load(b, load_airport);
     w.aircraft.load(b, load_aircraft);
     // Each airport is a part of its station: put it back when the station parts were not saved

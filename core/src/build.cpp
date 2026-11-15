@@ -7,6 +7,7 @@
 
 #include "build_rules.h"
 #include "air_internal.h"
+#include "water_internal.h"
 #include "sim_internal.h"
 
 namespace wb {
@@ -1628,6 +1629,11 @@ void apply_undo(World& w, i32 which) {
     }
     for (const UndoCorner& uc : rec.corners) m.set_corner(uc.x, uc.y, uc.before);
     air_undo(w, rec); // an airport it built (docs/core/api.md 21.4)
+    {
+        std::vector<u32> back; // the locks the tiles made or took away
+        for (const UndoTile& ut : rec.tiles) back.push_back(ut.index);
+        water_sync_locks(w, back);
+    }
     for (std::size_t k = rec.objects.size(); k-- > 0;) { // back under the ids they had, when those are still free
         u32 id = rec.objects[k].id;
         if (!m.objects.restore(rec.objects[k].id, rec.objects[k].object)) id = m.objects.create(rec.objects[k].object);
@@ -1794,7 +1800,7 @@ bool build_handles(CmdType t) {
     case CmdType::SetRules: return true;
     default: break;
     }
-    return false;
+    return water_handles(t);
 }
 
 Plan build_command_inner(World& w, const Command& c, bool exec);
@@ -1847,6 +1853,7 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
         problem(plan, Err::BadArgument, -1, -1, -1);
         return plan;
     }
+    if (water_handles(c.type)) return water_command(w, c, exec);
     Overlay ov{w.map, {}};
     switch (c.type) {
     case CmdType::LayTrack: {

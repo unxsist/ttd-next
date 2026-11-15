@@ -1,0 +1,123 @@
+{
+ "id": "industry_fueldepot_1920_a",
+ "category": "building",
+ "footprint_tiles": [
+  3,
+  3
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -11.45,
+   -11.45,
+   -0.37
+  ],
+  "max": [
+   11.45,
+   11.45,
+   8.7861
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "tank_a": [
+   -5.0,
+   5.2,
+   7.9662
+  ],
+  "tank_b": [
+   5.2,
+   5.2,
+   7.9841
+  ],
+  "loading_a": [
+   4.0,
+   -8.8,
+   2.2
+  ],
+  "chimney_a": [
+   10.2049,
+   -8.0072,
+   5.1059
+  ],
+  "door": [
+   4.0,
+   -12.0,
+   0.0
+  ]
+ },
+ "tris": 27637,
+ "materials": [
+  "m_brick_red",
+  "m_ashlar_trim",
+  "m_paving_oily",
+  "glass_water_puddle",
+  "m_stone_concrete",
+  "m_iron_tank",
+  "nosnow_under",
+  "m_iron",
+  "m_paint",
+  "m_timber_bare",
+  "m_brass",
+  "nosnow_interior",
+  "m_corrugated",
+  "glass_window",
+  "m_roof_slate",
+  "m_roof_slate_plain",
+  "m_roof_clay_plain",
+  "m_matte",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 31,
+ "bytes": 55230460,
+ "problems": [],
+ "notes": "A fuel depot of about 1920 on 3 x 3 tiles: two riveted storage tanks of 8.4 m on concrete rings inside a grassed earth bund, a catwalk between their roofs, caged ladders, a small brick pump house in the bund's front, a smaller paraffin tank, a road tanker stand of timber with a swing pipe over a concrete apron (anchor loading_a at the pipe's mouth), a drum-filling shed of brick and corrugated iron with drums stacked by its open door, a small brick office with a hipped slate roof, pipes on trestles, a post-and-rail fence with the gate on the road. Anchors: tank_a, tank_b (roof centres), chimney_a (the office stove), loading_a, door. Front (-Y) is the road side with the gate (anchor door). Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; oil puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
+ "wmask": {
+  "file": "industry_fueldepot_1920_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 14.7,
+  "coverage": 0.363,
+  "area_m2": 1769.64,
+  "borrowed_faces": 10462,
+  "seconds": 9.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.175,
+   0.03,
+   0.145,
+   0.56
+  ]
+ },
+ "footprint_m": [
+  24.0,
+  24.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 8.79,
+ "industry": "fuel_depot",
+ "era": "deco_and_wire",
+ "years": [
+  1905,
+  1975
+ ],
+ "cargo": {
+  "accepts": [
+   "fuel"
+  ]
+ }
+}

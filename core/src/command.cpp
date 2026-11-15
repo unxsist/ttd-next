@@ -1134,6 +1134,11 @@ CmdResult dispatch(World& w, const Command& c, bool exec) {
     case CmdType::SetCalendarPace:
     case CmdType::SetCalendarDate:
     case CmdType::SetName: return do_world(w, c, exec);
+    case CmdType::SetDemand: {
+        if (c.a[0] != kDemandAnywhere && c.a[0] != kDemandDestinations) return fail(Err::BadArgument);
+        if (exec) demand_set_rule(w, static_cast<u8>(c.a[0]));
+        return done();
+    }
     case CmdType::LineSetConsist: return do_line(w, c, exec);
     case CmdType::BuyTrain: return do_buy_train(w, c, exec);
     default: break; // the building commands of slice 1 never come here: see command_apply
@@ -1203,6 +1208,19 @@ constexpr NameEntry kCmdNames[] = {
     {CmdType::SellAircraft, "sell_aircraft"},
     {CmdType::AircraftToHangar, "aircraft_to_hangar"},
     {CmdType::AircraftSetLine, "aircraft_set_line"},
+    {CmdType::SetDemand, "set_demand"},
+    {CmdType::BuildCanal, "build_canal"},
+    {CmdType::RemoveCanal, "remove_canal"},
+    {CmdType::BuildLock, "build_lock"},
+    {CmdType::RemoveLock, "remove_lock"},
+    {CmdType::BuildQuay, "build_quay"},
+    {CmdType::RemoveQuay, "remove_quay"},
+    {CmdType::BuildShipyard, "build_shipyard"},
+    {CmdType::RemoveShipyard, "remove_shipyard"},
+    {CmdType::BuyShip, "buy_ship"},
+    {CmdType::SellShip, "sell_ship"},
+    {CmdType::ShipSetLine, "ship_set_line"},
+    {CmdType::ShipToDepot, "ship_to_depot"},
 };
 
 } // namespace command_impl
@@ -1301,6 +1319,20 @@ const char* err_text(Err e) {
     case Err::CurveOffTrack: return "the track does not follow the curve";
     case Err::CurveInTheWay: return "a curve is in the way";
     case Err::RoadInTheWay: return "a road is in the way";
+    case Err::CanalLandTooHigh: return "the land is too high for the canal";
+    case Err::CanalLandTooLow: return "the land is too low for the canal";
+    case Err::WaterLevelDiffers: return "the water here is at another level";
+    case Err::LockNoWaterBelow: return "no water at the lock's low end";
+    case Err::LockNoWaterAbove: return "no water at the lock's high end";
+    case Err::LockRiseTooHigh: return "a lock rises 4 m at most";
+    case Err::LockRiseNone: return "the water is not higher at the lock's high end";
+    case Err::QuayNoWater: return "a quay needs open water in front";
+    case Err::QuayTooHigh: return "the quay would stand too high over the water";
+    case Err::ShipTooBig: return "the ship is too big for a canal or lock on the way";
+    case Err::ShipTooDeep: return "the ship needs deeper water";
+    case Err::NoWaterRoute: return "no water leads there";
+    case Err::ShipInTheWay: return "a ship is in the way";
+    case Err::NotAShipyard: return "ships are bought at a shipyard";
     case Err::NotImplemented: return "not implemented yet";
     case Err::AirportTooSteep: return "the land is too steep for an airport here";
     case Err::TownRefusesNoise: return "the town refuses an airport this close: too noisy";

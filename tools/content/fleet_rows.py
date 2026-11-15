@@ -10,9 +10,14 @@ import json, os, re, sys
 
 ART = 'art/export'
 
+# Bodies whose sidecar has landed but whose mesh is not yet imported into the build being made (the integrator's import
+# batches): their rows wait, so the build never names a mesh it does not have. One id a line; '#' comments.
+HOLD_FILE = 'tools/content/fleet_hold.txt'
+HOLD = {l.split('#')[0].strip() for l in open(HOLD_FILE)} - {''} if os.path.exists(HOLD_FILE) else set()
+
 def sidecar(cat, aid):
     p = f'{ART}/{cat}/{aid}.json'
-    return json.load(open(p)) if os.path.exists(p) else None
+    return json.load(open(p)) if os.path.exists(p) and aid not in HOLD else None
 
 def kmh(v): return int(round(v * 1000 / 3.6))
 def mm(m): return int(round(m * 1000))
@@ -240,24 +245,42 @@ def air_rows():
     return rows, waiting
 
 # Existing rows that move to a variant body once it lands: row ids -> (sidecar category, variant asset).
+# (rows) -> (sidecar category, variant asset, the body they use until it is in).
 RETARGET = {
-    ('motorbarge_oil', 'motorbarge_fuel'): ('ship', 'ship_motorbarge_1905_tank_a'),
-    ('motorbarge1965_oil', 'motorbarge1965_fuel'): ('ship', 'ship_motorbarge_1965_tank_a'),
-    ('coaster_oil', 'coaster_fuel'): ('ship', 'ship_coaster_1935_tank_a'),
+    ('motorbarge_oil', 'motorbarge_fuel'): ('ship', 'ship_motorbarge_1905_tank_a', 'ship_motorbarge_1905_a'),
+    ('motorbarge1965_oil', 'motorbarge1965_fuel'): ('ship', 'ship_motorbarge_1965_tank_a', 'ship_motorbarge_1965_a'),
+    ('coaster_oil', 'coaster_fuel'): ('ship', 'ship_coaster_1935_tank_a', 'ship_coaster_1935_a'),
 }
+
+def set_keys(s, vid, keys):
+    """Sets (or with None removes) keys of an existing row; returns the text and whether it changed."""
+    m = re.search(r'^vehicle ' + vid + r'\n(.*?)^end$', s, re.M | re.S)
+    if m is None:
+        return s, False
+    body = m.group(1)
+    for k, v in keys.items():
+        line = re.search(r'^  ' + k + r' .*\n', body, re.M)
+        new = f'  {k} {v}\n' if v is not None else ''
+        if line:
+            body = body[:line.start()] + new + body[line.end():]
+        elif v is not None:  # a new key goes after the maker (or the name)
+            at = re.search(r'^  (maker|name) .*\n', body, re.M)
+            body = body[:at.end()] + new + body[at.end():]
+    return s[:m.start(1)] + body + s[m.end(1):], body != m.group(1)
 
 def retarget(s):
     moved = []
-    for rows, (cat, asset) in RETARGET.items():
-        if sidecar(cat, asset) is None:
-            continue
+    for rows, (cat, asset, base) in RETARGET.items():
+        use = asset if sidecar(cat, asset) is not None else base
         for vid in rows:
-            m = re.search(r'^vehicle ' + vid + r'\n(.*?)^end$', s, re.M | re.S)
-            if m is None or f'  asset {asset}\n' in m.group(1):
-                continue
-            body = re.sub(r'^  asset \S+$', f'  asset {asset}', m.group(1), flags=re.M)
-            s = s[:m.start(1)] + body + s[m.end(1):]
-            moved.append(vid)
+            s, changed = set_keys(s, vid, {'asset': use})
+            if changed:
+                moved.append(f'{vid}->{use}')
+    # Borrows paid back once their replacement is in (docs/design/fleet.md 5).
+    ic = sidecar('rolling', 'coach_1995_a') is not None
+    s, changed = set_keys(s, 'coach_1970_a', {'years': '1966 2025' if ic else '1966 2035', 'successor': 'coach_1995_a' if ic else None})
+    if changed:
+        moved.append('coach_1970_a years')
     return s, moved
 
 def main():
@@ -281,7 +304,7 @@ def main():
         s = s.rstrip('\n') + '\n\n' + block
     s, moved = retarget(s)
     if moved:
-        print('moved to their variant bodies:', ' '.join(moved))
+        print('retargeted:', ' '.join(moved))
     open(p, 'w').write(s)
     print(f'wrote {sum(len(r) for r, _ in parts)} rows')
     return 0

@@ -217,9 +217,11 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			if (SaveFile.IsEmpty()) { FParse::Value(Cmd, TEXT("load="), SaveFile); }
 			// <<< rail
 			if (SaveFile.IsEmpty()) { SaveFile = MenuSave; }   // ui (interface engineer)
-			if (SaveFile.IsEmpty() ? Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error) : Sim->LoadSaved(Wb::DataDir() / TEXT("content"), SaveFile, Error))
+			bool bLoaded = false;
+			{ WB_SCOPE(LoadSim); bLoaded = SaveFile.IsEmpty() ? Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error) : Sim->LoadSaved(Wb::DataDir() / TEXT("content"), SaveFile, Error); }
+			if (bLoaded)
 			{
-				MapPtr = Sim->MakeMapData();
+				{ WB_SCOPE(LoadMapData); MapPtr = Sim->MakeMapData(); }
 				FWbSimBridge* Bridge = Sim.Get();
 				CoreHeight = [Bridge](double X, double Y) { return Bridge->TerrainHeight(X, Y); };
 			}
@@ -239,7 +241,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	WbSite::AddPads(*Map);   // rail (site fit): made ground for the lane between a bank and a road bridge's end, before the land is built
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get());   // ground: the land reads the track lines (cess, cinder strip)
+	{ WB_SCOPE(LoadTerrain); Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get()); }   // ground: the land reads the track lines (cess, cinder strip)
 	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
 	{
 		Sky->SetSeason(Map->StartSeason);
@@ -257,15 +259,18 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	}
 	else
 	{
-		TArray<FWbPlacement> Placements = AWbObjects::FromMap(*Map);
+		TArray<FWbPlacement> Placements;
+		{ WB_SCOPE(LoadPlacements); Placements = AWbObjects::FromMap(*Map); }
 		WbSite::SeatMapStructures(Placements, *Map);   // rail (site fit): a road bridge stands at its approaches' level, a weir with its crest at the upper water
 		AWbObjects::AddBackdropTrees(*Map, Placements);
-		Objects->Build(Placements, Terrain);
+		{ WB_SCOPE(LoadObjects); Objects->Build(Placements, Terrain); }
 	}
 	// >>> rail: track, structures, lineside, trains and steam. For a map loaded above the railway reads the
 	// bridge's simulation (one world, stepped by the bridge); it then draws the trains, and AWbTrains only
 	// answers the follow camera. Before Bridge->Start(): a rail shot may run the world on to its moment.
-	if (!bGallery && Rail->BuildRailway(GetSim())) { FCommandLine::Append(TEXT(" -notrains")); }
+	bool bRailBuilt = false;
+	{ WB_SCOPE(LoadRail); bRailBuilt = !bGallery && Rail->BuildRailway(GetSim()); }
+	if (bRailBuilt) { FCommandLine::Append(TEXT(" -notrains")); }
 	// <<< rail
 	if (FWbSimBridge* Bridge = GetSim())
 	{
@@ -277,7 +282,7 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		Bridge->Start();
 	}
 	// >>> life: the land, the objects, the railway and the clock are there: everybody finds something to do.
-	Life->Begin(Terrain, GetSim(), bGallery);
+	{ WB_SCOPE(LoadLife); Life->Begin(Terrain, GetSim(), bGallery); }
 	// <<< life
 	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);

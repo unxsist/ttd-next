@@ -20,6 +20,8 @@ constexpr u8 kObjOnWater = 2;  // may stand on water tiles (bridges, boats, weir
 constexpr u8 kObjEdge = 4;     // an 8 m length of boundary (hedge, fence, wall): runs east-west at rotation 0
 constexpr u8 kObjEdgeAssetY = 8; // with kObjEdge: the asset runs along its Y axis at rotation 0 (else along X)
 
+enum ObjSite : u8 { kSiteNone = 0, kSiteSquare = 1, kSiteCorner = 2, kSiteWater = 3, kSiteGreen = 4, kSiteEdge = 5 };
+
 struct ObjectType {
     std::string id;       // registry id, used in map files
     std::string asset;    // asset id for the renderer (defaults to id)
@@ -49,6 +51,7 @@ struct ObjectType {
     bool keep = false;    // a survivor: never renewed (the church, the inn, the town hall)
     bool main_road = false; // it stands on a main road or an arterial, or in the station quarter (a garage, a car park)
     u16 weight = 100;     // how often towns and the generator pick it among types that fit the same plot (docs/core/api.md 17.5)
+    u8 site = 0;          // ObjSite: where a town's generator sets it (the market square, a corner, the water, a green, the edge); 0 by plot
     u16 per_people = 0;   // a town has at most one for every this many people (a cinema, a civic centre); 0 no limit
     bool built_in(i32 year) const { return height_class > 0 && (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };

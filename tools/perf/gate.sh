@@ -24,7 +24,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown option $1"; exit 2 ;;
   esac; shift
 done
-export UE_SLOT_LABEL="${UE_SLOT_LABEL:-perf-gpu}"
+export UE_SLOT_LABEL="${UE_SLOT_LABEL:-perf-gpu}-$label"   # its own label: a release of one run never drops another run's place (prefix keeps the perf priority)
 ssh_() { ssh -n -o ConnectTimeout=10 -o ServerAliveInterval=30 -o LogLevel=ERROR buildpc "$@"; }
 ps_() { local enc; enc=$(printf '%s' "\$ProgressPreference='SilentlyContinue'; $1" | iconv -t UTF-16LE | base64 -w0); ssh_ "powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc" 2>&1 | grep -v -i "post-quantum\|store now\|server may need\|CLIXML\|Objs Version"; }
 gwin="${game//\//\\}"
@@ -94,7 +94,7 @@ for row in "${rows[@]}"; do
   for f in report.json frames.csv present.csv mem.csv timeline.txt profile.csv presentmon.out.txt presentmon.err.txt; do scp -q "buildpc:$rf/$f" "$o/" 2>/dev/null; done
   scp -q -r "buildpc:$rf/ui" "$o/" 2>/dev/null
   ps_ "if (Test-Path '$r\\Waybill.log') { Get-Content '$r\\Waybill.log' | Select-String -Pattern 'LogWb: (graphics|interface: (settings|display|graphics)|run |ui perf|run finished)|Error:|Fatal|Ensure|map did not load|stand-in' | ForEach-Object { \$_.Line.Substring(0, [Math]::Min(400, \$_.Line.Length)) } | Select-Object -Last 40 }" > "$o/summary.txt"
-  grep -q "map did not load\|stand-in" "$o/summary.txt" && noise="${noise:+$noise; }THE MAP DID NOT LOAD (stand-in): numbers are void"
+  grep -q "map did not load\|source: stand-in" "$o/summary.txt" && noise="${noise:+$noise; }THE MAP DID NOT LOAD (stand-in): numbers are void"
   q2=$(others)
   { python3 "$here/report.py" "$o" "$name" "$here/$targets"; echo "  others' video memory: before ${q%% *} MB, after ${q2%% *} MB${noise:+  ** $noise **}"; } | tee "$o/numbers.txt"
   [[ -f "$o/profile.csv" ]] && gzip -f "$o/profile.csv"

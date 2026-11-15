@@ -96,7 +96,7 @@
   "coverage": 0.67,
   "area_m2": 709.25,
   "borrowed_faces": 48,
-  "seconds": 7.2,
+  "seconds": 13.3,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -131,7 +131,9 @@
    "m_ashlar_wet",
    "m_silt_wet"
   ],
-  "note": "z = 0 is the low water; the chamber's water rises from low_z to high_z"
+  "note": "z = 0 is the low water; the chamber's water rises from low_z to high_z",
+  "outside_water_z": 0.0,
+  "outside_bed_z": -2.0
  },
  "rise": 3,
  "module": "lock",

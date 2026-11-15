@@ -1232,6 +1232,14 @@ struct Build {
             if (!is_water(bx, by)) lane(sx, sy, bx, by);
         }
         lane_cls = kRoadLane;
+        // A lane down to each port's quay ground, from the nearest place (docs/core/county.md, "The coast").
+        for (const Port& pt : port_list) {
+            const int px = pt.x - 1, py = pt.y0 + pt.len / 2;
+            std::size_t best = 0;
+            for (std::size_t k = 1; k < g.towns.size(); ++k)
+                if (std::abs(g.towns[k].cx - px) + std::abs(g.towns[k].cy - py) < std::abs(g.towns[best].cx - px) + std::abs(g.towns[best].cy - py)) best = k;
+            lane(g.towns[best].cx, g.towns[best].cy, px, py);
+        }
         if (S > 1) {
             // The decades county: lanes over the country between the places, a point about every
             // 48 tiles joined to the nearest road and to its nearest neighbour, so farms have lanes

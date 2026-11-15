@@ -124,7 +124,7 @@ namespace
 		{ TEXT("panSpeed"), &FWbSettings::PanPct }, { TEXT("turnSpeed"), &FWbSettings::TurnPct }, { TEXT("zoomSpeed"), &FWbSettings::ZoomPct },
 		{ TEXT("autosaveMonths"), &FWbSettings::AutosaveMonths }, { TEXT("startSpeed"), &FWbSettings::StartSpeed }, { TEXT("units"), &FWbSettings::Units },
 		{ TEXT("master"), &FWbSettings::Master }, { TEXT("music"), &FWbSettings::Music }, { TEXT("effects"), &FWbSettings::Effects }, { TEXT("ambience"), &FWbSettings::Ambience },
-		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct } };
+		{ TEXT("chosen"), &FWbSettings::Chosen }, { TEXT("minScreen"), &FWbSettings::MinScreenPct }, { TEXT("lineBuilds"), &FWbSettings::LineBuilds } };
 	const FBoolField BoolFields[] = {
 		{ TEXT("vsync"), &FWbSettings::bVSync }, { TEXT("light"), &FWbSettings::bLight }, { TEXT("blur"), &FWbSettings::bBlur }, { TEXT("edgeScroll"), &FWbSettings::bEdgeScroll },
 		{ TEXT("invertTurn"), &FWbSettings::bInvertTurn }, { TEXT("invertZoom"), &FWbSettings::bInvertZoom }, { TEXT("holdRefresh"), &FWbSettings::bHoldRefresh } };

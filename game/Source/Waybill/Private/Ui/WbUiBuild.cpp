@@ -88,12 +88,13 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 			TEXT("Steepest gradient"), TEXT("How steep the line may climb: 1 in 8 is the steepest a train manages, 1 in 16 gentler, 1 in 32 gentle enough for any train at speed."), TEXT("grade") });
 	}
 	// ---- the readout as runs of text
-	struct FRun { FString S; FWbFont F; FWbCol C; float Dot = 0.0f; FWbCol DotC; };
+	struct FRun { FString S; FWbFont F; FWbCol C; float Dot = 0.0f; FWbCol DotC; uint8 Kind = 0; };
 	TArray<FRun> Runs;
 	const auto Sep = [&]() { Runs.Add({ TEXT(" · "), F4, P->Text3 }); };
 	int64 PartsCost = 0;
 	for (const FWbToolPart& Pt : L.Parts) { PartsCost += Pt.Cost; }
 	const int64 Cost = ToolCost != 0 ? ToolCost : ToolCount > 0 ? T.Price * ToolCount : PartsCost;
+	if (!L.bDragging) { bTeachDrag = false; }
 	if (L.bOn)
 	{
 		// What it is: "Track 640 m · climbs 29 m · steepest 1 in 11"
@@ -117,7 +118,26 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 			if (K == 2 && Sum[K].Ext >= 1.0) { S += FString::Printf(TEXT(", %d m deep"), FMath::RoundToInt32(Sum[K].Ext)); }
 			if (K == 5) { S = Sum[K].N > 1 ? FString::Printf(TEXT("%d level crossings"), Sum[K].N) : FString(TEXT("level crossing")); }
 			Runs.Add({ TEXT("   "), F4, P->Text3 });
-			Runs.Add({ S, F4, Sum[K].bBad ? P->Neg : P->Text2, 6.0f, PartColour(K) });
+			Runs.Add({ S, F4, Sum[K].bBad ? P->Neg : P->Text2, 6.0f, PartColour(K), K });
+		}
+		// The first builds teach: the first bank, cutting, bridge or tunnel of a drag says why the tool chose it (its dot
+		// pulses once), until three lines have been built.
+		if (Set.LineBuilds < 3 && ToolWhyNot.IsEmpty())
+		{
+			if (!bTeachDrag) { for (double& T0 : TeachSeen) { T0 = -1.0; } bTeachDrag = true; }
+			for (const FWbToolPart& Pt : L.Parts)
+			{
+				if (Pt.Kind < 1 || Pt.Kind > 4 || Pt.bBad) { continue; }
+				if (TeachSeen[Pt.Kind] < 0.0) { TeachSeen[Pt.Kind] = Now; }
+				const FString Because = !Pt.Why.IsEmpty() ? Pt.Why
+					: Pt.Kind == 1 ? FString(TEXT("the land falls away here: a bank keeps the line on its gradient"))
+					: Pt.Kind == 2 ? FString(TEXT("the land rises here: a cutting keeps the line on its gradient"))
+					: Pt.Kind == 3 ? FString(TEXT("the land is too low for a bank here"))
+					: FString(TEXT("the land is too high for a cutting here"));
+				Runs.Add({ TEXT("    "), F4, P->Text3 });
+				Runs.Add({ FString::Printf(TEXT("%s: %s"), *FString(PartName(Pt.Kind)).Left(1).ToUpper().Append(FString(PartName(Pt.Kind)).Mid(1)), *Because), F4, P->Text2 });
+				break;
+			}
 		}
 		Runs.Add({ TEXT("    "), F4, P->Text3 });
 		Runs.Add({ Cost < 0 ? WbFmt::Money(-Cost) + TEXT(" back") : WbFmt::Money(Cost), F6, !ToolWhyNot.IsEmpty() ? P->Neg : P->AccentText });
@@ -186,7 +206,18 @@ FWbRect FWbUi::DrawLineStrip(const FWbVmTool& T, float Show)
 	float Tx = X;
 	for (const FRun& Ru : Runs)
 	{
-		if (Ru.Dot > 0.0f) { D.Fill(FWbRect(Tx, R.Y + (R.H - Ru.Dot) * 0.5f, Ru.Dot, Ru.Dot), Ru.DotC, Ru.Dot * 0.5f); Tx += Ru.Dot + 5.0f; }
+		if (Ru.Dot > 0.0f)
+		{
+			const FWbRect Dot(Tx, R.Y + (R.H - Ru.Dot) * 0.5f, Ru.Dot, Ru.Dot);
+			D.Fill(Dot, Ru.DotC, Ru.Dot * 0.5f);
+			// The first-time pulse: a ring that grows and fades once (900 ms) when this kind first shows in a drag.
+			if (Ru.Kind > 0 && Ru.Kind < 8 && TeachSeen[Ru.Kind] >= 0.0 && !bCapture)
+			{
+				const float U = float((Now - TeachSeen[Ru.Kind]) / 0.9);
+				if (U < 1.0f) { const float G = 2.0f + 7.0f * U; D.Stroke(Dot.Inset(-G), Ru.DotC.MulA(1.0f - U), Ru.Dot * 0.5f + G, 1.5f, true); }
+			}
+			Tx += Ru.Dot + 5.0f;
+		}
 		Tx += LineRowText(D, Tx, R.Y, R.H, Ru.S, Ru.F, Ru.C);
 	}
 	if (bFix)

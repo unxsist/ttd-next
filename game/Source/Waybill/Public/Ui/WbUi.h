@@ -228,6 +228,7 @@ struct FWbSettings
 	TMap<FName, FKey> Keys;        // only the keys the player changed
 	// Game
 	int32 AutosaveMonths = 3;      // 0 never
+	int32 LineBuilds = 0;          // quality pass: lines built with the line tools, up to 3: the first-time hints teach until then
 	int32 StartSpeed = 1, Units = 0;   // 0 km/h and metres, 1 mph and yards
 	// Audio
 	int32 Master = 100, Music = 100, Effects = 100, Ambience = 100;   // 100: the mix as the sound designer tuned it (docs/audio.md)
@@ -555,6 +556,8 @@ public:
 	/** The world's tool takes a building key (W shape, E height, G gradient, PgUp/PgDn the end, F the fix): "shape", "height",
 	 *  "grade", "raise", "lower", "fix". Set by the subsystem. */
 	TFunction<void(const FString& What)> OnBuildKey;
+	double TeachSeen[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };   // when a kind of part first showed in this drag (the first-time pulse)
+	bool bTeachDrag = false;
 	bool BuildKey(const FKey& Key);
 	void DrawToolProfile(const FWbRect& Strip);
 	FWbRect DrawLineStrip(const FWbVmTool& T, float Show);

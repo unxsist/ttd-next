@@ -1,5 +1,6 @@
 # Quality pass: the line tools' strip, the side profile and the tags (docs/ui/building.md 3.2 to 3.5), with a stand-in line
-# down the Marlvale escarpment until the world's tool fills them; then the loading curtain with an era's picture.
+# down the Marlvale escarpment until the world's tool fills them; then the loading curtain with an era's picture; then
+# Settings (Display: the governor; Graphics: presets).
 #   tools/ui/ue_run.sh strip1 tools/ui/ue_scripts/strip1.txt --res 3440x1440 -wbplainstart
 capture off
 mode real
@@ -42,5 +43,15 @@ curtain on era:2030 0.8 Waking the world
 wait 30
 jshot s05_curtain_2030
 curtain off
-wait 10
+wait 20
+# Settings over the game: Esc opens the pause menu, S its settings
+xkey Escape
+wait 30
+xkey S
+wait 60
+jshot s06_settings_display
+xmouse ui:Graphics
+xclick
+wait 30
+jshot s07_settings_graphics
 quit

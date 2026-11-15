@@ -633,6 +633,9 @@ void UWbUiSubsystem::CopyToolLine(const FWbBuildState& St)
 	// The line in hand, for the strip and its side profile: copied only while a linear plan is shown (a few hundred points
 	// at most), so a frame with no drag costs nothing.
 	FWbUi::FWbToolLine& L = Ui->ToolLine;
+	// The first builds teach (docs/ui/building.md 5): a line that goes in counts, until three have.
+	if (St.bLaying && !bWasLaying && Ui->Set.LineBuilds < 3) { ++Ui->Set.LineBuilds; SaveSettings(); }
+	bWasLaying = St.bLaying;
 	L.bDragging = St.bDragging;
 	L.HeightMode = uint8(St.HeightMode);
 	L.GradeTiles = St.GradeTiles;

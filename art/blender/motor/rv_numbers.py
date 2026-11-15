@@ -26,8 +26,9 @@ EXPORT = os.path.join(HERE, "..", "..", "export", "roadveh")
 
 
 def H(h):
+    """sRGB 0-255, held inside the albedo limits of docs/art/colour.md (#161616 to #EBEBEB): authored clean, the recipe ages it."""
     h = h.lstrip("#")
-    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+    return [min(max(int(h[i:i + 2], 16), 0x16), 0xEB) for i in (0, 2, 4)]
 
 
 def P(fr, to, w, *cols):
@@ -49,11 +50,12 @@ CARS = [
     P(1948, 1966, 1.4, "#e7dfc8", "#7a2230"), P(1948, 1966, 1.2, "#9cbcc4", "#ece7da"), P(1948, 1966, 1.0, "#9fae8a", "#e6dfc8"),
     P(1948, 1966, 1.0, "#8a8f94", "#a8302a"), P(1948, 1966, 1.2, "#1b1c1e", "#1b1c1e"), P(1948, 1966, 0.8, "#2f4f3f", "#e2dcc6"),
     P(1950, 1966, 0.8, "#b8452f", "#efe8d6"), P(1950, 1966, 0.7, "#24345a", "#d9d4c4"), P(1952, 1966, 0.6, "#d9b84a", "#efe8d6"),
-    # the 1960s and 1970s: white, beige, mustard, orange, brown, avocado, light blue, red
-    P(1962, 1984, 1.4, "#ece8dc"), P(1962, 1984, 1.0, "#d6c49a"), P(1964, 1984, 1.1, "#c99a2c"), P(1966, 1984, 1.1, "#c8642a"),
-    P(1966, 1984, 0.9, "#6b4a33"), P(1966, 1984, 0.8, "#7f8a4a"), P(1962, 1984, 1.0, "#6f9cbf"), P(1962, 1984, 1.2, "#a8302a"),
-    P(1962, 1980, 0.7, "#2f6b4f"), P(1962, 1980, 0.6, "#2f4f7f"), P(1968, 1984, 0.6, "#8a5a2a"), P(1962, 1976, 0.5, "#e2c23a"),
-    P(1970, 1984, 0.5, "#4a6b2f"),
+    # the 1960s and 1970s, the most colourful decades on the road (colour.md 4): white, beige, mustard, orange, brown, light blue,
+    # red, bottle green, avocado
+    P(1962, 1984, 1.4, "#e8e6de"), P(1962, 1984, 1.0, "#cdbb8f"), P(1964, 1984, 1.1, "#c99a2e"), P(1966, 1984, 1.1, "#d2662a"),
+    P(1966, 1984, 0.9, "#6b4a2e"), P(1966, 1984, 0.8, "#7e8a3a"), P(1962, 1984, 1.0, "#8fb3cf"), P(1962, 1984, 1.2, "#b8312a"),
+    P(1962, 1980, 0.8, "#2f4c3a"), P(1962, 1980, 0.6, "#2f4f7f"), P(1968, 1984, 0.6, "#8a5a2a"), P(1962, 1976, 0.5, "#e2c23a"),
+    P(1970, 1984, 0.5, "#2f7f86"),
     # the 1980s: red, white, silver, dark blue, maroon, beige, black
     P(1980, 1996, 1.4, "#b02a26"), P(1980, 1996, 1.3, "#eceae4"), P(1980, 1996, 1.2, "#a9adb1"), P(1980, 1996, 1.0, "#22325a"),
     P(1980, 1996, 0.8, "#5a1f2a"), P(1980, 1996, 0.6, "#cfc3a4"), P(1980, 1996, 0.7, "#1c1d1f"), P(1982, 1996, 0.5, "#3f6f9f"),

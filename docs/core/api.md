@@ -2404,6 +2404,12 @@ Not good enough yet, said plainly:
   window round the camera is the next step if the game streams far terrain from chunk summaries.
 - `present::road_traffic` walks every tile and fills a u16 per tile (33 MB at 4,096): call it
   rarely.
+- **Saving without a stall.** `Sim::save_state` and `Sim::state_hash` work on a capture: the
+  world lock is held only while the world is copied (0.2 ms at 2,048: its map chunks and objects are
+  shared), so the simulation runs on while the bytes are made. The caller still waits for the
+  encoding (seconds at 4,096). For an autosave on a big map: `auto c = sim.capture();` on the game
+  thread, then `wb::encode_state(*c, bytes)` (and `c->hash()`) on a worker thread, and write the file
+  there; the capture holds the old state for as long as it is kept.
 
 **For the engine's streaming** (`wb/present/farfield.h`, on main):
 

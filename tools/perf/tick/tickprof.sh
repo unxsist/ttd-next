@@ -10,4 +10,5 @@ tar -cf - core/include core/src core/tools tools/perf/tick/tickprof.cpp content 
   | ssh buildpc "powershell -NoProfile -Command \"Remove-Item -Recurse -Force $ws -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $ws | Out-Null\" && tar -xf - -C $ws" 2>/dev/null
 vc='call ""C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"" >nul 2>&1'
 runs=""; for s in "$@"; do runs+="& .\\tickprof.exe '$s' $ticks; "; done
-tools/buildpc/brun.sh "cd $ws; cmd /c \"$vc && cl /nologo /O2 /std:c++20 /EHsc /permissive- /w /Icore\include /Icore\src tools\perf\tick\tickprof.cpp /Fetickprof.exe >build.txt 2>&1\"; if (-not (Test-Path tickprof.exe)) { Get-Content build.txt | Select-Object -Last 20; exit 1 }; (Get-Process -Id \$PID).PriorityClass = 'BelowNormal'; $runs" 2>&1 | grep -v -i "quantum\|store now\|server may"
+[[ -n "${TICKPROF_SAMPLE:-}" ]] && runs="\$env:TICKPROF_SAMPLE='1'; $runs"
+tools/buildpc/brun.sh "cd $ws; cmd /c \"$vc && cl /nologo /O2 /Zi /std:c++20 /EHsc /permissive- /w /Icore\include /Icore\src tools\perf\tick\tickprof.cpp /Fetickprof.exe >build.txt 2>&1\"; if (-not (Test-Path tickprof.exe)) { Get-Content build.txt | Select-Object -Last 20; exit 1 }; (Get-Process -Id \$PID).PriorityClass = 'BelowNormal'; $runs" 2>&1 | grep -v -i "quantum\|store now\|server may"

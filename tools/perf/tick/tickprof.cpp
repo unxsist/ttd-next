@@ -11,6 +11,13 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <dbghelp.h>
+#include <atomic>
+#include <map>
+#include <thread>
+#pragma comment(lib, "dbghelp.lib")
+#pragma comment(lib, "winmm.lib")
+#include <timeapi.h>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -48,6 +55,93 @@ Part parts[] = {{"month close"}, {"stations"}, {"town produce"}, {"industry prod
                 {" towns: month"}, {" towns: sites"}, {" towns: yards"}, {" towns: changed"}, {" towns: take step"}, {" towns: pave/motorway"}};
 enum { kMonth, kStations, kTownProd, kIndProd, kGrowth, kDemand, kTowns, kAir, kTrains, kRoad, kShips, kWhole,
        kTMonth, kTSites, kTYards, kTChanged, kTStep, kTPave };
+// A sampling profiler: every millisecond the main thread is stopped and its stack walked; at the end
+// each function is credited with the samples it was on the stack for (inclusive) and on top of (self).
+struct Sampler {
+    HANDLE target = nullptr;
+    std::atomic<bool> run{false};
+    std::thread th;
+    // Fixed buffers, filled while the target is stopped: nothing here may allocate then (the target may
+    // hold the heap's lock).
+    static constexpr std::size_t kDepth = 40;
+    std::vector<DWORD64> frames;
+    std::vector<u8> depth;
+    std::size_t count = 0;
+    std::vector<std::vector<DWORD64>> stacks;
+    void start() {
+        HANDLE me = GetCurrentThread();
+        DuplicateHandle(GetCurrentProcess(), me, GetCurrentProcess(), &target, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        frames.assign(400000 * kDepth, 0);
+        depth.assign(400000, 0);
+        run = true;
+        timeBeginPeriod(1); // sleeps of a millisecond, not the default 15.6 ms
+        th = std::thread([this] {
+            while (run && count < depth.size()) {
+                Sleep(1);
+                if (SuspendThread(target) == static_cast<DWORD>(-1)) continue;
+                CONTEXT ctx{};
+                ctx.ContextFlags = CONTEXT_FULL;
+                if (GetThreadContext(target, &ctx)) {
+                    DWORD64* out = &frames[count * kDepth];
+                    std::size_t k = 0;
+                    while (k < kDepth && ctx.Rip != 0) {
+                        out[k++] = ctx.Rip;
+                        DWORD64 base = 0;
+                        PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(ctx.Rip, &base, nullptr);
+                        if (fe == nullptr) { // a leaf: its return address is on top of the stack
+                            ctx.Rip = *reinterpret_cast<DWORD64*>(ctx.Rsp);
+                            ctx.Rsp += 8;
+                        } else {
+                            void* handler = nullptr;
+                            DWORD64 frame = 0;
+                            RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fe, &ctx, &handler, &frame, nullptr);
+                        }
+                    }
+                    depth[count++] = static_cast<u8>(k);
+                }
+                ResumeThread(target);
+            }
+        });
+    }
+    void stop_and_report(int top) {
+        run = false;
+        th.join();
+        SymSetOptions(SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS);
+        SymInitialize(GetCurrentProcess(), nullptr, TRUE);
+        for (std::size_t i = 0; i < count; ++i) stacks.emplace_back(frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth), frames.begin() + static_cast<std::ptrdiff_t>(i * kDepth + depth[i]));
+        std::map<std::string, std::pair<u32, u32>> fn; // inclusive, self
+        std::map<DWORD64, std::string> names;
+        const auto name_of = [&](DWORD64 a) -> std::string {
+            auto it = names.find(a);
+            if (it != names.end()) return it->second;
+            char buf[sizeof(SYMBOL_INFO) + 256] = {};
+            SYMBOL_INFO* si = reinterpret_cast<SYMBOL_INFO*>(buf);
+            si->SizeOfStruct = sizeof(SYMBOL_INFO);
+            si->MaxNameLen = 255;
+            DWORD64 disp = 0;
+            std::string n = SymFromAddr(GetCurrentProcess(), a, &disp, si) ? std::string(si->Name) : std::string("?");
+            names[a] = n;
+            return n;
+        };
+        for (const auto& st : stacks) {
+            std::vector<std::string> seen;
+            for (std::size_t k = 0; k < st.size(); ++k) {
+                const std::string n = name_of(st[k]);
+                if (k == 0) fn[n].second++;
+                if (std::find(seen.begin(), seen.end(), n) != seen.end()) continue;
+                seen.push_back(n);
+                fn[n].first++;
+            }
+        }
+        std::vector<std::pair<u32, std::string>> order;
+        for (const auto& [n, c] : fn) order.push_back({c.first, n});
+        std::sort(order.rbegin(), order.rend());
+        std::printf("sampled %zu stacks: inclusive %% / self %% by function\n", stacks.size());
+        for (int k = 0; k < top && k < static_cast<int>(order.size()); ++k)
+            std::printf("  %5.1f%% %5.1f%%  %s\n", 100.0 * order[k].first / stacks.size(), 100.0 * fn[order[k].second].second / stacks.size(), order[k].second.c_str());
+    }
+};
+
 u32 g_worst_train = 0;
 double g_worst_train_ms = 0;
 u32 g_ticks_over5 = 0;
@@ -252,7 +346,10 @@ int main(int argc, char** argv) {
             const double again = static_cast<double>(cycles_now() - c0) / g_cycles_per_ms;
             std::printf("track graph: %u pieces; built after a load %.2f ms, after a change to one chunk %.2f ms\n", w.track_graph().piece_count(), first, again);
         }
+        Sampler sampler;
+        if (std::getenv("TICKPROF_SAMPLE") != nullptr) sampler.start();
         for (int i = 0; i < ticks; ++i) step_timed(w);
+        if (std::getenv("TICKPROF_SAMPLE") != nullptr) sampler.stop_and_report(60);
         std::printf("%d ticks of %s (year %d), CPU time of this thread (%.0f cycles a ms): mean ms a tick, worst ms, share\n", ticks, argv[1], w.cal.year, g_cycles_per_ms);
         std::printf("  %u trains, %u road vehicles, %u ships, %u towns; ticks over 5 ms: %u; costliest train step %.2f ms (train slot %u)\n", w.trains.live_count(),
                     w.road_vehicles.live_count(), w.ships.live_count(), w.towns.live_count(), g_ticks_over5, g_worst_train_ms, g_worst_train);

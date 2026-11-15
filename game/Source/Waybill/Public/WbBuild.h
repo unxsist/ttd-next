@@ -214,7 +214,7 @@ public:
 	void SetSignalBoth(bool bBoth) { State.bSignalBoth = bBoth; bDirty = true; }
 	/** build-lead: follow the land, keep level (bridges and tunnels hold the start's height), or no bridges or tunnels (E cycles). */
 	void SetHeightMode(EWbHeightMode Mode) { if (State.HeightMode != Mode) { State.HeightMode = Mode; State.bStayLevel = Mode == EWbHeightMode::Level; bDirty = true; } }
-	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 3)); }
+	void CycleHeightMode() { SetHeightMode(EWbHeightMode((uint8(State.HeightMode) + 1) % 2)); }   // (NoStructures joins with build-core's force)
 	/** build-lead: raise (+1) or lower (-1) the end of the drag in hand by a metre (PgUp, PgDn); reset when a new drag starts. */
 	void NudgeEndLevel(int32 Metres) { if (State.bDragging) { State.EndNudge = FMath::Clamp(State.EndNudge + Metres, -40, 40); bDirty = true; } }
 	/** build-lead: the steepest gradient: 1 (1 in 8), 2 (1 in 16), 4 (1 in 32). G cycles. */
@@ -222,6 +222,10 @@ public:
 	void CycleGrade() { SetGrade(State.GradeTiles >= 4 ? 1 : State.GradeTiles * 2); }
 	/** build-lead: take fix i of State.Fixes: the plan in hand becomes that one (F takes the first). */
 	void ApplyFix(int32 Index = 0);
+#define WB_BUILD_APPLYFIX 1
+	/** build-lead: the road drag's shape: the way round obstacles (false, the default) or one corner (true). W toggles. */
+	void SetRoadDirect(bool bDirect) { if (State.bRoadDirect != bDirect) { State.bRoadDirect = bDirect; bDirty = true; } }
+	void ToggleRoadShape() { SetRoadDirect(!State.bRoadDirect); }
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
@@ -298,8 +302,21 @@ private:
 	int32 RibbonShown = 0;
 
 	FWbBuildState State;
+public:
 	struct FPlanData;                 // the core's command and plan in hand (WbBuild.cpp)
+	struct FAsyncPlan;                // build-lead: the worker planning the newest drag (WbBuild.cpp)
+private:
 	TSharedPtr<FPlanData> Plan;
+	// build-lead (quality pass): the track drag planned on a worker; a fix's end held while the pointer stays on its node;
+	// the line's drawing (structures, contours, snap marks).
+	TSharedPtr<FAsyncPlan> Async;
+	FIntPoint FixEnd = FIntPoint(MIN_int32, 0), FixEndFor = FIntPoint(MIN_int32, 0);
+	void LaunchTrackPlan(const struct FWbTrackAsk& Ask, uint64 Key);
+	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
+	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);
+	void DrawContours(const TSet<FIntPoint>& Tiles);
+	void DrawSnapMarks();
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void StartLaying(const TSharedPtr<FPlanData>& Laying);   // Engine A: lay (or lift) the plan along its route, then submit it
 	TSharedPtr<FPlanData> LayPlan;    // Engine A: the plan being laid (handed in when the front reaches its end)
 	bool bDirty = false;              // an option changed: plan again

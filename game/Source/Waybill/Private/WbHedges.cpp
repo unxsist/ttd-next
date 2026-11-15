@@ -233,7 +233,7 @@ void AWbHedges::Tick(float DeltaTime)
 			if (C.Rev == M.HedgeRev[I]) { continue; }
 			C.Rev = M.HedgeRev[I];
 			C.bAny = true;
-			if (C.bGrown) { Release(C); bChanged = true; }
+			if (C.bGrown) { C.bStale = true; bChanged = true; }
 		}
 	}
 	if (FVector::DistSquared(Cam, LastCam) < 256.0 && !bPending && !bChanged) { return; }
@@ -242,7 +242,9 @@ void AWbHedges::Tick(float DeltaTime)
 	// perf-cpu: zooming out lets hundreds of chunks go at once (thousands of components): a few dozen a frame
 	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.release_per_frame"), 24.0f)));
 	int32 Released = 0;
-	bool bMoreToRelease = false;
+	bool bMoreToRelease = false, bKept = false;
+	const double Now = FPlatformTime::Seconds();
+	const double KeepS = T.F(TEXT("hedges.keep_s"), 6.0f);
 	for (int32 I = 0; I < Chunks.Num(); ++I)
 	{
 		FChunk& C = Chunks[I];
@@ -251,13 +253,23 @@ void AWbHedges::Tick(float DeltaTime)
 		const double DX = FMath::Max3(X0 - Cam.X, Cam.X - (X0 + ChunkM), 0.0), DY = FMath::Max3(Y0 - Cam.Y, Cam.Y - (Y0 + ChunkM), 0.0);
 		const double DZ = FMath::Max3(C.MinZ - Cam.Z, Cam.Z - C.MaxZ, 0.0);
 		const double D = FMath::Sqrt(DX * DX + DY * DY + DZ * DZ);
-		if (C.bGrown && D > Range * 1.3) { if (Released < MaxRelease) { Release(C); ++Released; } else { bMoreToRelease = true; } }
+		// Kept a few seconds out of range before they go
+		if (C.bGrown && D > Range * 1.3)
+		{
+			if (C.FarSince < 0.0) { C.FarSince = Now; }
+			if (Now - C.FarSince < KeepS) { bKept = true; }
+			else if (Released < MaxRelease) { Release(C); ++Released; }
+			else { bMoreToRelease = true; }
+			continue;
+		}
+		C.FarSince = -1.0;
 		if (!C.bGrown && D < Range) { Want.Emplace(D, I); }
+		else if (C.bGrown && C.bStale && D < Range) { Want.Emplace(D + Range, I); }
 	}
 	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (hedges.plant_ms, 3 ms; at least one)
 	int32 Planted = 0;
 	{
-		const double Budget = T.F(TEXT("hedges.plant_ms"), 3.0f);
+		const double Budget = T.F(TEXT("hedges.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 ? 1.7 : 1.0);   // perf-cpu: more while catching up
 		const double P0 = FPlatformTime::Seconds();
 		for (int32 J = 0; J < Jobs.Num();)
 		{
@@ -266,7 +278,8 @@ void AWbHedges::Tick(float DeltaTime)
 			const TSharedPtr<FJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			FChunk& C = Chunks[Job->Chunk];
-			if (C.bGrown) { continue; }
+			if (C.bGrown && !Job->bSwap) { continue; }
+			if (C.bGrown) { Release(C); }   // perf-cpu: the changed hedges take the old ones' place in the same frame
 			Plant(C, Job->Grown);
 			++Planted;
 		}
@@ -288,20 +301,22 @@ void AWbHedges::Tick(float DeltaTime)
 		else
 		{
 			// perf-cpu: then grown on worker threads, a few at a time, the nearest first (zooming asked for dozens a frame)
-			const int32 InFlight = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.chunks_per_frame"), 6.0f)));
+			const int32 InFlight = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("hedges.chunks_per_frame"), 6.0f))) * (Want.Num() > 16 ? 2 : 1);
 			for (const TPair<double, int32>& W : Want)
 			{
 				if (Jobs.Num() >= InFlight) { break; }
 				if (Jobs.ContainsByPredicate([&W](const TSharedPtr<FJob, ESPMode::ThreadSafe>& J) { return J->Chunk == W.Value; })) { continue; }
 				TSharedPtr<FJob, ESPMode::ThreadSafe> Job = MakeShared<FJob, ESPMode::ThreadSafe>();
 				Job->Chunk = W.Value;
+				Job->bSwap = Chunks[W.Value].bGrown;
+				Chunks[W.Value].bStale = false;
 				Jobs.Add(Job);
 				const AWbHedges* Self = this;
 				Async(EAsyncExecution::ThreadPool, [Self, Job]() { Self->Grow(Self->Chunks[Job->Chunk], Job->Grown); Job->bDone.store(true); });
 			}
 		}
 	}
-	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease;
+	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease || bKept;
 	WB_COUNT(HedgeChunksPlanted, Planted);
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)

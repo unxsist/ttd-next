@@ -238,7 +238,9 @@ void AWbWoods::Tick(float DeltaTime)
 	// perf-cpu: zooming lets hundreds of chunks go (or thins them) at once: a few dozen a frame
 	const int32 MaxRelease = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.release_per_frame"), 24.0f)));
 	int32 Released = 0;
-	bool bMoreToRelease = false;
+	bool bMoreToRelease = false, bKept = false;
+	const double Now = FPlatformTime::Seconds();
+	const double KeepS = T.F(TEXT("woods.keep_s"), 6.0f);
 	for (int32 I = 0; I < Chunks.Num(); ++I)
 	{
 		FChunk& C = Chunks[I];
@@ -250,13 +252,31 @@ void AWbWoods::Tick(float DeltaTime)
 		// The outer quarter of the range thins out (a share of the trees), so the wood fades into the canopy the ground
 		// draws beyond it instead of stopping at a line; a chunk that comes nearer is grown again fuller.
 		const float Share = 1.0f - 0.85f * float(FMath::SmoothStep(Range * 0.7, Range * 1.05, D));
-		if (C.bGrown && (D > Range * 1.3 || FMath::Abs(Share - C.Share) > 0.25f)) { if (Released < MaxRelease) { Release(C); ++Released; } else { bMoreToRelease = true; } }   // fuller as it nears, thinner as it goes
-		if (!C.bGrown && D < Range * 1.05) { C.Share = Share; Want.Emplace(D, I); }
+		// A chunk out of range is kept woods.keep_s (6 s) before it goes, so zooming out and in again finds its trees still
+		// there; one whose share changes is grown again and swapped when the new one is ready (it was let go first: a hole
+		// in the wood until it grew back)
+		if (C.bGrown)
+		{
+			if (D > Range * 1.3)
+			{
+				if (C.FarSince < 0.0) { C.FarSince = Now; }
+				if (Now - C.FarSince < KeepS) { bKept = true; }
+				else if (Released < MaxRelease) { Release(C); ++Released; }
+				else { bMoreToRelease = true; }
+			}
+			else
+			{
+				C.FarSince = -1.0;
+				if (FMath::Abs(Share - C.Share) > 0.25f && D < Range * 1.05) { C.WantShare = Share; Want.Emplace(D + Range, I); }   // (after the bare ones)   // fuller as it nears, thinner as it goes
+			}
+		}
+		if (!C.bGrown && D < Range * 1.05) { C.WantShare = Share; C.FarSince = -1.0; Want.Emplace(D, I); }
 	}
 	// perf-cpu: the grown ones planted first, as many as fit the frame's budget (woods.plant_ms, 3 ms; at least one)
 	int32 Planted = 0;
 	{
-		const double Budget = T.F(TEXT("woods.plant_ms"), 3.0f);
+		// (perf-cpu: more while many wait, as after a zoom: the frame time the fixes won goes to filling the wood sooner)
+		const double Budget = T.F(TEXT("woods.plant_ms"), 3.0f) * (Jobs.Num() + Want.Num() > 16 ? 1.7 : 1.0);
 		const double P0 = FPlatformTime::Seconds();
 		for (int32 J = 0; J < Jobs.Num();)
 		{
@@ -265,7 +285,8 @@ void AWbWoods::Tick(float DeltaTime)
 			const TSharedPtr<FJob, ESPMode::ThreadSafe> Job = Jobs[J];
 			Jobs.RemoveAt(J);
 			FChunk& C = Chunks[Job->Chunk];
-			if (C.bGrown) { continue; }
+			if (C.bGrown && FMath::Abs(C.Share - Job->Share) < 0.01f) { continue; }
+			if (C.bGrown) { Release(C); }   // perf-cpu: the new share takes the old one's place in the same frame
 			C.Share = Job->Share;
 			Plant(C, Job->Grown);
 			++Planted;
@@ -278,7 +299,7 @@ void AWbWoods::Tick(float DeltaTime)
 		// The first view all at once (no recording opens on bare woods), then grown on worker threads a few at a time, the
 		// nearest first (perf-cpu: zooming asked for dozens a frame, grown and planted here).
 		const bool bFirst = Live == 0 && Jobs.Num() == 0;
-		const int32 InFlight = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.chunks_per_frame"), 4.0f)));
+		const int32 InFlight = FMath::Max(1, FMath::RoundToInt32(T.F(TEXT("woods.chunks_per_frame"), 4.0f))) * (Want.Num() > 16 ? 3 : 1);   // perf-cpu: catching up after a zoom
 		if (!bFirst)
 		{
 			Want.RemoveAll([this](const TPair<double, int32>& W) { return Jobs.ContainsByPredicate([&W](const TSharedPtr<FJob, ESPMode::ThreadSafe>& J) { return J->Chunk == W.Value; }); });
@@ -299,6 +320,7 @@ void AWbWoods::Tick(float DeltaTime)
 		{
 			TArray<FGrown> Grown;
 			Grown.SetNum(Count);
+			for (int32 K = 0; K < Count; ++K) { Chunks[Want[K].Value].Share = Chunks[Want[K].Value].WantShare; }
 			ParallelFor(Count, [&](int32 K) { Grow(Chunks[Want[K].Value], Chunks[Want[K].Value].Share, Grown[K]); });
 			for (int32 K = 0; K < Count; ++K) { Plant(Chunks[Want[K].Value], Grown[K]); }
 			Planted += Count;
@@ -309,14 +331,14 @@ void AWbWoods::Tick(float DeltaTime)
 			{
 				TSharedPtr<FJob, ESPMode::ThreadSafe> Job = MakeShared<FJob, ESPMode::ThreadSafe>();
 				Job->Chunk = Want[K].Value;
-				Job->Share = Chunks[Job->Chunk].Share;
+				Job->Share = Chunks[Job->Chunk].WantShare;
 				Jobs.Add(Job);
 				const AWbWoods* Self = this;
 				Async(EAsyncExecution::ThreadPool, [Self, Job]() { Self->Grow(Self->Chunks[Job->Chunk], Job->Share, Job->Grown); Job->bDone.store(true); });
 			}
 		}
 	}
-	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease;
+	bPending = Want.Num() > 0 || Jobs.Num() > 0 || bMoreToRelease || bKept;
 	LogClock += DeltaTime;
 	if (LogClock > 10.0)
 	{

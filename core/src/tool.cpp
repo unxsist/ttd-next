@@ -2,6 +2,7 @@
 #include "wb/tool.h"
 
 #include <algorithm>
+#include <functional>
 #include <queue>
 #include <vector>
 
@@ -309,7 +310,8 @@ bool level_tile(const Map& m, i32 x, i32 y, i32 h2, u8 company, std::vector<Trac
 }
 
 constexpr i64 kBadCost = 100000000; // a tile nothing fits on: the route still comes out, and the plan says why
-constexpr i64 kParallelCost = 250;  // a tile off the level of the parallel track beside it (match_parallel)
+constexpr i64 kParallelCost = 250;
+constexpr i64 kTwinCost = 20000;    // the double track's second line off the first one's level  // a tile off the level of the parallel track beside it (match_parallel)
 
 // What the profile needs to know of each step's tile, gathered once.
 struct StepInfo {
@@ -323,6 +325,7 @@ struct StepInfo {
     bool flat = false;       // all four corners at one height (a level crossing needs it)
     u8 abut = kAxisNone;     // an existing bridge's abutment stands here: only straight track along its axis
     i64 buy = 0;             // buy_buildings: the price of the town's building on this tile (0: none, or not buyable)
+    bool twin = false;       // par_in/out are the double track's first line: keeping level with it matters much more
     i32 relay_h2 = -1;       // the company's climbing track here is relaid level at this height (half metres) for
                              // the route's first or last piece (a branch from it, a join onto it); -1 no
 };
@@ -393,7 +396,7 @@ Choice choose(const Map& /*m*/, const Content& content, const RouteStep& st, con
         too_low = fit.err == Err::GroundTooLow || fit.err == Err::WaterInTheWay || fit.err == Err::BankInWater || road_blocks;
         too_high = fit.err == Err::GroundTooHigh || si.blocked || road_blocks;
     }
-    if (surface < kBadCost && si.par_in >= 0 && (si.par_in != a || si.par_out != a + d)) surface += kParallelCost;
+    if (surface < kBadCost && !si.twin && si.par_in >= 0 && (si.par_in != a || si.par_out != a + d)) surface += kParallelCost;
     if (force != Force::Bridge && force != Force::Tunnel) {
         best.cost = surface;
         best.layer = kLayerSurface;
@@ -524,10 +527,11 @@ namespace {
 // metres; -1: as for a drag). open_start, open_end: a bridge may begin at that end without track
 // beyond it (the route's own end), not so in the middle of a line.
 Profiled profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options, i32 start_h2 = -1,
-                       i32 finish_h2 = -1, bool open_start = true, bool open_end = true);
+                       i32 finish_h2 = -1, bool open_start = true, bool open_end = true, const std::vector<std::pair<i32, i32>>* twin_of = nullptr);
 Command profile_route_cmd(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 std::vector<std::vector<RouteStep>> bend_candidates(Node from, Node end, const std::vector<RouteStep>& steps, i32 bad_first, i32 bad_last);
 Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options);
+Command lay_steps_one(const Map& map, const Content& content, std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 Command profile_guide(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options);
 Command lay_route_once(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given,
                        const std::vector<Node>& kinked);
@@ -547,7 +551,8 @@ Command drag_track(const Map& map, const Content& content, Node from, Node to, c
 
 namespace {
 // A route's pieces as a LayTrack: bends for what only a straight structure carries, the profile, big curves.
-Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options) {
+// `steps` comes back as laid (bent where it had to be).
+Command lay_steps_one(const Map& map, const Content& content, std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options) {
     Command none = cmd::lay_track({});
     none.company = options.company;
     // A diagonal that only a bridge or a tunnel could carry: bend the route to cross on a straight,
@@ -1013,6 +1018,190 @@ Command route_track(const Map& map, const Content& content, Node from, Node to, 
     return lay_steps(map, content, std::move(best), from, end, options);
 }
 
+
+namespace {
+
+// ---- Double track and signals along a drag (docs/core/api.md 25.6) ------------------------------
+
+constexpr i32 kTwinX[8] = {0, 1, 2, 1, 0, -1, -2, -1}; // the move of each heading, half tiles
+constexpr i32 kTwinY[8] = {2, 1, 0, -1, -2, -1, 0, 1};
+
+int move_heading(Node a, Node b) {
+    for (int h = 0; h < 8; ++h)
+        if (b.hx - a.hx == kTwinX[h] && b.hy - a.hy == kTwinY[h]) return h;
+    return -1;
+}
+
+// The second line of a double track: a track over from `steps` (on the left of its direction, or the
+// right), joined node to node through the bends. False when it cannot be made (a bend too sharp for it).
+bool twin_route(const std::vector<RouteStep>& steps, Node from, bool left, std::vector<RouteStep>& out, Node& twin_from) {
+    out.clear();
+    const std::size_t n = steps.size();
+    if (n == 0) return false;
+    std::vector<Node> node(n + 1);
+    node[0] = from;
+    for (std::size_t i = 0; i < n; ++i) node[i + 1] = steps[i].to;
+    std::vector<int> head(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        head[i] = move_heading(node[i], node[i + 1]);
+        if (head[i] < 0) return false;
+    }
+    const auto off = [&](Node p, int h) {
+        const int side = left ? (h + 6) & 7 : (h + 2) & 7; // a quarter turn to that side: a tile over on a straight, the parallel piece on a diagonal
+        return Node{p.hx + kTwinX[side], p.hy + kTwinY[side]};
+    };
+    // The twin's nodes: each node offset for the piece arriving and the piece leaving; on the inside of a
+    // bend (it turns towards the twin's side) the twin's own bend comes sooner: the leaving offset is behind.
+    std::vector<Node> u;
+    const auto add = [&](Node p) {
+        if (u.empty() || u.back().hx != p.hx || u.back().hy != p.hy) u.push_back(p);
+    };
+    for (std::size_t i = 0; i <= n; ++i) {
+        if (i > 0) add(off(node[i], head[i - 1]));
+        if (i == n) continue;
+        const int turn = i == 0 ? 0 : (((head[i] - head[i - 1] + 8) & 7) == 1 ? 1 : (((head[i - 1] - head[i] + 8) & 7) == 1 ? -1 : 0)); // +1 right, -1 left
+        const bool inside = turn != 0 && (turn < 0) == left;
+        if (!inside) add(off(node[i], head[i]));
+    }
+    if (u.size() < 2) return false;
+    twin_from = u[0];
+    std::vector<RouteStep> part;
+    int last = -1;
+    for (std::size_t k = 1; k < u.size(); ++k) {
+        bool ok = false;
+        for (const bool diag_first : {false, true}) {
+            if (!dogleg(u[k - 1], u[k], diag_first, part)) continue;
+            int h0 = move_heading(u[k - 1], part.front().to);
+            if (last >= 0 && ((h0 - last + 8) & 7) > 1 && ((last - h0 + 8) & 7) > 1) continue; // no turn over 45 degrees
+            ok = true;
+            break;
+        }
+        if (!ok) return false;
+        Node at = u[k - 1];
+        for (const RouteStep& st : part) {
+            last = move_heading(at, st.to);
+            at = st.to;
+            out.push_back(st);
+        }
+    }
+    return !out.empty();
+}
+
+// Which way each item of a chain runs (0: from its end A to B), the chain starting at node `from`.
+std::vector<u32> chain_dirs(const std::vector<TrackItem>& items, std::size_t first, std::size_t count, Node from) {
+    std::vector<u32> dirs(count, 0);
+    Node at = from;
+    for (std::size_t k = 0; k < count; ++k) {
+        const TrackItem& it = items[first + k];
+        const Edge a = kPieceEndA[it.piece];
+        const Node na{it.x * 2 + kEdgeHx[a], it.y * 2 + kEdgeHy[a]};
+        dirs[k] = na.hx == at.hx && na.hy == at.hy ? 0u : 1u;
+        const Edge ex = dirs[k] == 0 ? kPieceEndB[it.piece] : a;
+        at = Node{it.x * 2 + kEdgeHx[ex], it.y * 2 + kEdgeHy[ex]};
+    }
+    return dirs;
+}
+
+// Signals on a chain of items, one every `every` pieces where a signal may stand: `bits(dir)` says which
+// directions for an item running `dir`.
+void signal_chain(const Map& map, std::vector<TrackItem>& items, std::size_t first, std::size_t count, Node from, i32 every, const std::function<u8(u32)>& bits) {
+    if (every <= 0 || count == 0) return;
+    const std::vector<u32> dirs = chain_dirs(items, first, count, from);
+    i32 since = 0;
+    for (std::size_t k = 0; k < count; ++k) {
+        ++since;
+        if (since < every) continue;
+        TrackItem& it = items[first + k];
+        const bool end_of_deck = it.layer == kLayerBridge && ((k > 0 && items[first + k - 1].layer != kLayerBridge) || (k + 1 < count && items[first + k + 1].layer != kLayerBridge));
+        if (end_of_deck || k + 1 == count) continue; // (not at a bridge's end, nor at the line's own end)
+        if (it.layer == kLayerSurface && map.has_tile(it.x, it.y) && surface_piece_in_conflict(map.tile(it.x, it.y).track, static_cast<Piece>(it.piece))) continue;
+        bool shared = false; // a turnout the command itself makes
+        for (std::size_t j = 0; j < items.size() && !shared; ++j)
+            shared = j != first + k && items[j].x == it.x && items[j].y == it.y && items[j].layer == it.layer && pieces_conflict(static_cast<Piece>(items[j].piece), static_cast<Piece>(it.piece));
+        if (shared) continue;
+        it.signals = bits(dirs[k]);
+        since = 0;
+    }
+}
+
+} // namespace
+
+namespace {
+// lay_steps: the route laid, a double track's second line beside it, and signals along both.
+Command lay_steps(const Map& map, const Content& content, std::vector<RouteStep> steps, Node from, Node end, const DragOptions& options) {
+    DragOptions o = options;
+    if (o.tracks >= 2) o.curve_radius_m = -1;
+    Command c = lay_steps_one(map, content, steps, from, end, o);
+    if ((o.tracks < 2 && o.signal_every <= 0) || c.ext.empty()) return c;
+    std::vector<TrackItem> items;
+    track_items_of(c, items);
+    std::vector<TrackCurve> curves;
+    track_curves_of(c, curves);
+    const std::size_t main_n = c.a[3] > 0 ? static_cast<std::size_t>(c.a[3]) : items.size();
+    std::vector<TrackItem> line(items.begin(), items.begin() + static_cast<std::ptrdiff_t>(main_n));
+    std::vector<TrackItem> rest(items.begin() + static_cast<std::ptrdiff_t>(main_n), items.end()); // ramps relaid
+    std::size_t twin_n = 0;
+    Node twin_from = from;
+    if (o.tracks >= 2) {
+        std::vector<RouteStep> tw;
+        if (twin_route(steps, from, !o.twin_right, tw, twin_from)) {
+            // Each twin piece's partner on the first line: the same straight a tile over, or the parallel
+            // diagonal on the same tile; its heights at the twin's ends.
+            std::vector<std::pair<i32, i32>> target(tw.size(), {-1, -1});
+            for (std::size_t i = 0; i < tw.size(); ++i) {
+                const RouteStep& st = tw[i];
+                const bool straight = piece_is_straight(st.piece);
+                for (const TrackItem& m : line) {
+                    const bool partner = straight ? (m.piece == st.piece && abs_of(m.x - st.x) + abs_of(m.y - st.y) == 1 &&
+                                                     ((st.piece == kPieceEW && m.x == st.x) || (st.piece == kPieceNS && m.y == st.y)))
+                                                  : (m.x == st.x && m.y == st.y && !pieces_conflict(static_cast<Piece>(m.piece), st.piece) && m.piece != st.piece);
+                    if (!partner) continue;
+                    const Edge in = st.dir == 0 ? kPieceEndA[st.piece] : kPieceEndB[st.piece];
+                    const Edge ex = st.dir == 0 ? kPieceEndB[st.piece] : kPieceEndA[st.piece];
+                    const u8 form = m.layer == kLayerSurface ? m.formation : static_cast<u8>(kFormFlat);
+                    target[i] = {formation_edge_mm(form, m.level, in) / 500, formation_edge_mm(form, m.level, ex) / 500};
+                    break;
+                }
+            }
+            DragOptions t = o;
+            t.match_parallel = false;
+            t.start_level = -1;
+            t.end_level = -1;
+            Profiled tp = profile_route(map, content, tw, twin_from, tw.back().to, t, -1, -1, true, true, &target);
+            std::vector<TrackItem> twin;
+            track_items_of(tp.c, twin);
+            const std::size_t own = tp.c.a[3] > 0 ? static_cast<std::size_t>(tp.c.a[3]) : twin.size();
+            twin_n = own;
+            line.insert(line.end(), twin.begin(), twin.begin() + static_cast<std::ptrdiff_t>(own));
+            rest.insert(rest.end(), twin.begin() + static_cast<std::ptrdiff_t>(own), twin.end());
+        }
+    }
+    if (o.signal_every > 0) {
+        const bool twin_drag_way = !o.twin_right; // left-hand running: the line on the left carries the drag's direction
+        signal_chain(map, line, 0, main_n, from, o.signal_every, [&](u32 dir) -> u8 {
+            const u8 drag = static_cast<u8>(1u << dir), back = static_cast<u8>(1u << (1u - dir));
+            if (twin_n == 0) return o.signals_one_way ? drag : static_cast<u8>(drag | back);
+            return twin_drag_way ? back : drag;
+        });
+        if (twin_n > 0)
+            signal_chain(map, line, main_n, twin_n, twin_from, o.signal_every, [&](u32 dir) -> u8 {
+                const u8 drag = static_cast<u8>(1u << dir), back = static_cast<u8>(1u << (1u - dir));
+                return twin_drag_way ? drag : back;
+            });
+    }
+    std::vector<TrackItem> all = line;
+    all.insert(all.end(), rest.begin(), rest.end());
+    Command d = cmd::lay_track(all, curves);
+    d.company = c.company;
+    d.a[1] = c.a[1];
+    d.a[2] = c.a[2];
+    d.a[3] = static_cast<i32>(main_n);
+    d.a[4] = c.a[4];
+    d.a[5] = static_cast<i32>(twin_n);
+    return d;
+}
+} // namespace
+
 Command lay_route(const Map& map, const Content& content, const std::vector<PieceRef>& route_in, const DragOptions& options, const std::vector<TrackCurve>* given) {
     Command none = cmd::lay_track({});
     none.company = options.company;
@@ -1395,7 +1584,7 @@ Command profile_guide(const Map& map, const Content& content, const std::vector<
 i32 cool_after(Piece p, i32 g) { return piece_is_straight(p) ? g - 1 : max_of(0, (707 * g + 999) / 1000 - 1); }
 
 Profiled profile_route(const Map& map, const Content& content, const std::vector<RouteStep>& steps, Node from, Node end, const DragOptions& options, i32 start_h2,
-                       i32 finish_h2, bool open_start, bool open_end) {
+                       i32 finish_h2, bool open_start, bool open_end, const std::vector<std::pair<i32, i32>>* twin_of) {
     Profiled out;
     out.c = cmd::lay_track({});
     out.c.company = options.company;
@@ -1437,6 +1626,11 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
         si.blocked = (si.t->flags & kTileBlocked) != 0;
         si.road_deck = (si.t->flags & kTileRoadDeck) != 0;
         rules::corners_of(map, st.x, st.y, si.h);
+        if (twin_of != nullptr && i < twin_of->size() && (*twin_of)[i].first >= 0) { // the double track's first line beside it: its heights here
+            si.par_in = (*twin_of)[i].first;
+            si.par_out = (*twin_of)[i].second;
+            si.twin = true;
+        }
         // Within an abutment's reach beyond the end of a bridge that is there.
         for (const u8 axis : {static_cast<u8>(kAxisNS), static_cast<u8>(kAxisEW)}) {
             const i32 dx = axis == kAxisEW ? 1 : 0;
@@ -1616,7 +1810,8 @@ Profiled profile_route(const Map& map, const Content& content, const std::vector
                 const std::size_t lo_out = static_cast<std::size_t>(leave - lo);
                 made[(i * levels + lo_out) * 3 + static_cast<std::size_t>(s)] =
                     static_cast<u8>(ch.layer | ((ch.kind & 15u) << 2) | (ch.cost >= kBadCost ? 0x40u : 0u) | (ch.wants_structure ? 0x80u : 0u));
-                const i64 here = ch.cost + balance::kProfileLevelCost * abs_of(d) / 2;
+                i64 here = ch.cost + balance::kProfileLevelCost * abs_of(d) / 2;
+                if (info[i].twin && (a != info[i].par_in || leave != info[i].par_out)) here += kTwinCost; // the double track's lines level with each other
                 const auto relax = [&](i64 before, int ps, std::size_t pc) {
                     if (before < 0) return;
                     std::size_t c = 0;

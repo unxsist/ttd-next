@@ -639,3 +639,59 @@ WB_TEST(relief_houses_in_the_way_can_be_bought) {
     WB_MUST(w, cmd::undo());
     WB_EXPECT(w.hash() == before);
 }
+
+WB_TEST(relief_double_track_in_one_drag_with_signals) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    ridge(w, 64, kBase - 20, 2); // a deep, steep valley: both lines on twin decks
+    tool::DragOptions o;
+    o.tracks = 2;
+    o.signal_every = 6;
+    // A straight run east, then a bend to the north-east, over rolling land and the valley.
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 20), tool::Node{2 * 100, 2 * 40 + 1}, o);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(c.a[5] > 0);
+    // The second line runs a tile to the left (north) of the first on the straight, at the same level.
+    std::vector<TrackItem> items;
+    track_items_of(c, items);
+    const std::size_t n = static_cast<std::size_t>(c.a[3]);
+    i32 beside = 0, decks = 0;
+    for (std::size_t i = n; i < n + static_cast<std::size_t>(c.a[5]); ++i) {
+        const TrackItem& t = items[i];
+        if (t.layer == kLayerBridge) ++decks;
+        for (std::size_t j = 0; j < n; ++j)
+            if (items[j].piece == t.piece && items[j].x == t.x && items[j].y == t.y - 1 && piece_is_straight(static_cast<Piece>(t.piece))) {
+                ++beside;
+                WB_EXPECT_EQ(items[j].level, t.level);
+                WB_EXPECT_EQ(items[j].layer, t.layer);
+            }
+    }
+    WB_EXPECT(beside > 20);
+    i32 main_decks = 0;
+    for (std::size_t j = 0; j < n; ++j) main_decks += items[j].layer == kLayerBridge;
+    WB_EXPECT(main_decks > 3);
+    WB_EXPECT_EQ(decks, main_decks);
+    // Signals: each line one-way, left-hand running.
+    i32 sig_main = 0, sig_twin = 0;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (items[i].signals == 0) continue;
+        WB_EXPECT(items[i].signals == 1 || items[i].signals == 2);
+        (i < n ? sig_main : sig_twin)++;
+    }
+    WB_EXPECT(sig_main >= 5 && sig_twin >= 5);
+    WB_EXPECT(w.execute(c).ok());
+    // The two lines are joined nowhere: two tracks. A single drag with signals keeps the track two-way.
+    tool::DragOptions single;
+    single.signal_every = 8;
+    const Command s1 = tool::drag_track(w.map, *content, west_node(30, 50), west_node(90, 50), single);
+    const Plan q = w.plan(s1);
+    WB_EXPECT(q.ok());
+    std::vector<TrackItem> si;
+    track_items_of(s1, si);
+    i32 pairs = 0;
+    for (const TrackItem& t : si) pairs += t.signals == 3;
+    WB_EXPECT(pairs >= 6);
+}

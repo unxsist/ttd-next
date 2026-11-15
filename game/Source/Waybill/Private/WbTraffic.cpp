@@ -877,7 +877,7 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 		}
 		// On the drawn land, except where the core has it well above the land (a bridge's deck): then the core's own height.
 		const double CoreZ = Car.Pos.Z;
-		const bool bDeck = Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0;
+		const bool bDeck = Car.Middle.DeckM >= 0.0 || (Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0);
 		const auto Ground = [Terrain, bDeck, CoreZ](const FVector& Q) { return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ; };
 		const FVector P = Car.Pos + Shift;
 		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();

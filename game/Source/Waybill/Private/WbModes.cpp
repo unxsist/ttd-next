@@ -1247,6 +1247,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 			wb::present::RoadPlace At;
 			FWbRailSim::RoadPlace(M, V, Alpha, double(V.length_mm) * 0.0005, At);
 			F.Middle.X = At.x; F.Middle.Y = At.y; F.Middle.Entry = int32(At.entry); F.Middle.Exit = int32(At.exit); F.Middle.Along = At.along; F.Middle.bValid = At.valid;
+			if constexpr (requires { At.deck_m; }) { F.Middle.DeckM = At.deck_m; }   // on a bridge: the core's road height
 			// what it carries, on its bed
 			if (V.load > 0 && V.type < C.vehicles.size() && C.vehicles[V.type].cargo >= 0 && size_t(C.vehicles[V.type].cargo) < C.cargo.size())
 			{

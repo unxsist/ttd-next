@@ -45,7 +45,7 @@ public:
 	// >>> modes (engine C, night 3): the player's road vehicles (docs/core/api.md 20.3), drawn as the traffic is, in the
 	// company's colour. The core's pose places them; the raw placement (road_place) puts the middle on exactly the lane the
 	// ambient cars use here (the kit's lane, narrowed streets and all), and the whole vehicle is moved by that difference.
-	struct FFleetPlace { int32 X = 0, Y = 0, Entry = 0, Exit = 0; double Along = 0.0; bool bValid = false; };   // Along 0..1
+	struct FFleetPlace { int32 X = 0, Y = 0, Entry = 0, Exit = 0; double Along = 0.0; bool bValid = false; double DeckM = -1.0; };   // Along 0..1; DeckM: on a bridge, the road's height
 	struct FFleetCar
 	{
 		uint32 Id = 0;

@@ -25,6 +25,26 @@ game thread, the render thread's submission, streaming, hitches and loading.
   its own CSV column (`WB_SCOPE`, `game/Source/WaybillCore/Public/WbProfile.h`); `tools/perf/cpu/report.py` prints
   mean / p99 / max per system and what filled each slow frame. Memory every 2 s (`tools/mem/mem_watch.ps1`).
 
+## The repeatable measurement (for the integrator's smoke test)
+
+From the repository root on the small machine, the build PC awake; each command waits for the build PC's slots and holds them itself.
+
+```sh
+tools/perf/saves/make.sh                       # the busy saves 1905 / 1965 / 2030 on the build PC (once per core change of the save format)
+tools/perf/saves/targets.sh                    # their camera targets again (city, platform, street, first train / plane)
+UE_SLOT_LABEL=perf-cpu-<label> tools/perf/cpu/run.sh <label> 1965 [--game C:/Games/WaybillTest] [--plane] [--roads]
+python3 tools/perf/cpu/report.py art/out/perf/<label>      # the table again from a finished run
+tools/perf/cpu/relink.sh                       # a C++-only change into C:/Games/WaybillPerfCpu without a cook (build slot only)
+tools/perf/saves/tickprof.sh 3000 'C:\ttd\perf\saves\busy_1965.wbsave'   # the simulation's tick by part (build-core's)
+```
+
+`run.sh` prints, per view (opening, biggest town, busiest platform, high street, whole region, fastest speed, following a
+train; `--plane` follows an aircraft instead), fps, frame / game / render / RHI / GPU mean, p99 and max, frames over 25 ms,
+every `Wb/*` system column and what filled each slow frame, then the memory peaks; stills of the views and of the fields
+round the town go to `art/out/perf/<label>/`. A smoke passes when every view is over 60 fps with no frame over 25 ms in
+steady play (the gate); today's numbers are below. Busier still: `C:\ttd\perf\saves\busy_swarm` (build-core: 280 trains,
+1,306 road vehicles, 2030).
+
 ## 1. Before (15 November): v0.4's game code on main, busy region 1965
 
 Commit `6243acea` (main's game code with the profiling scopes and the load fix in section 2). 36 trains, 36 road

@@ -176,13 +176,13 @@ its climb or sink rate. The same inputs give the same flight on every machine.
 |---|---|---|
 | `InHangar` | bought, waiting for a free stand | a stand is free: taxis out of the hangar door to it |
 | `AtStand` | parked, unloading then loading (the shared loading rules, as trains) | loaded: asks for a taxi route to the departure hold point |
-| `TaxiOut` | follows the taxi route at 8 m/s (stand to hold point; 4 m/s in turns) | at the hold point |
+| `TaxiOut` | follows the taxi route at 18 m/s (stand to hold point; 6 m/s in turns; brisk on purpose, so ground time stays a fraction of a flight) | at the hold point |
 | `HoldShort` | waits at the hold line | the runway is given to it |
 | `TakeoffRoll` | lines up and accelerates along the runway | rotation speed reached |
 | `Climb` | climbs at its climb gradient (1 in 8) straight out, then turns for its destination | cruise level |
 | `Cruise` | straight line towards the destination airport's entry point | top of descent |
 | `Descent` | sinks at 1 in 12 towards the approach level (120 m), slowing to approach speed | at the entry point |
-| `Holding` | circles the hold fix (a 2.5 km circle off the approach end), stacked 60 m apart | cleared: runway and a stand are free |
+| `Holding` | circles the hold fix (a circle tangent to the extended centre line, flown with left turns), stacked 60 m apart | cleared (a stand, and its place in the sequence): it turns onto the approach from the near side of the circle |
 | `Approach` | follows the extended centre line from the final fix (12 x approach level out) down a 1 in 12 glide | over the threshold |
 | `Landing` | flare, touch down, brake along the runway | at the exit (taxi speed) |
 | `TaxiIn` | to its stand | parked: `AtStand` |
@@ -191,12 +191,13 @@ The **wind** decides the runway direction. It changes each economy month, from a
 the world seed and the month (no random stream): each airport lands and takes off into it. An
 aircraft keeps the direction it was cleared with.
 
-**Runway occupancy.** One aircraft holds a runway at a time. An arriving aircraft asks at its
-entry point (the start of its approach) for the runway **and** a stand; it gets both or holds.
-It keeps the runway until it has left it at the taxiway exit. A departing aircraft asks at the
-hold point and keeps the runway until it is 300 m past the far end. Requests are served first
-come, first served by the tick they were made, arrivals before departures on the same tick.
-No clearance is ever given while another aircraft holds the runway, so aircraft never meet.
+**Runway occupancy.** One aircraft holds a runway at a time. An arrival is **sequenced** (a
+stand reserved, its place in line) while it descends or holds: several may be, each at least 45 s
+behind the one before by its estimated time to the threshold. It takes the runway only 1.2 km
+before the threshold and keeps it until it has left it at a taxiway exit; if the runway is still
+held then, it goes round. A departure gets the runway when it is free and the next sequenced
+arrival is at least 70 s from the threshold, and keeps it until 100 m up. Requests are served
+first come, first served; aircraft never meet on a runway.
 
 **Take-off and landing rolls** use an acceleration that fits the roll into 70 % of the
 runway the type needs (rotation at 1.25 x approach speed), so a type always fits the runway it
@@ -206,8 +207,16 @@ is allowed on.
 levels off where the two meet. Airports of the same station or under 2 km apart cannot both be
 stops of an air line (`Err::AirportsTooClose`).
 
-**Turns**: rate one, 3 degrees a second, at most 30 degrees of bank on screen; slow types turn
-tighter (the turn radius is speed over turn rate).
+**Turns**: 5 degrees a second (tighter than a real rate-one turn, so holding circles stay small),
+at most 30 degrees of bank on screen; slow types turn tighter (the radius is speed over turn rate).
+
+**Throughput, measured** (core 3's run, `region --play`): on a 6 km hop four 1966 jets made 10
+landings a game year at first, holding 32 % and taxiing 31 % of their time; after the changes above
+(faster ground handling, late runway occupancy, several sequenced arrivals, turning in from the
+near side of the circle) three twins on a 4.3 km test line went from 11 to 17 landings. Jets on short
+hops are still runway- and ground-bound: about 2.5 legs a game year each, where 4 to 6 is the aim.
+The next steps are parallel taxiways with more exits on the long layouts, intersection departures,
+and a second runway for the international airport.
 
 ### 4.5 Money and cargo
 

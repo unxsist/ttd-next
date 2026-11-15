@@ -1361,7 +1361,7 @@ bool airport_site(Sim& sim, i32 layout, i32 cx, i32 cy, i32& ox, i32& oy, i32& o
     return best >= 0;
 }
 
-int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g, const std::string& save_at_first_fare) {
+int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& g, const std::string& save_at_first_fare, const std::string& want_plane, const std::string& want_layout) {
     const double rss0 = rss_mb();
     auto t0 = std::chrono::steady_clock::now();
     Sim sim(content);
@@ -1389,8 +1389,9 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
         }
     if (a < 0) return 1;
     w.companies[0].money = 2000000;
-    const i32 layout = w.content->find_airport(w.cal.year >= 1932 ? "airport_1930" : "airfield");
-    const char* plane = w.cal.year >= 1933 ? "aircraft_1934_twin_a" : "aircraft_1922_biplane_a";
+    const i32 layout = w.content->find_airport(!want_layout.empty() ? want_layout.c_str() : (w.cal.year >= 1932 ? "airport_1930" : "airfield"));
+    const std::string plane_id = !want_plane.empty() ? want_plane : (w.cal.year >= 1933 ? "aircraft_1934_twin_a" : "aircraft_1922_biplane_a");
+    const char* plane = plane_id.c_str();
     u32 st[2] = {kNoId, kNoId};
     for (int k = 0; k < 2; ++k) {
         const Place& p = g.places[static_cast<std::size_t>(k == 0 ? a : b)];
@@ -1431,6 +1432,7 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
     t0 = std::chrono::steady_clock::now();
     const int ticks = 36000;
     std::vector<Event> ev;
+    u64 phase_ticks[static_cast<int>(AirPhase::Count)] = {};
     int slow = 0;
     for (int t = 0; t < ticks; ++t) {
         const auto ts = std::chrono::steady_clock::now();
@@ -1438,6 +1440,8 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
         const double dt = since(ts);
         worst = std::max(worst, dt);
         if (dt > 0.010 && slow++ < 12) std::printf("    slow tick %d: %.1f ms\n", t, dt * 1000.0);
+        for (u32 i = 0; i < w.aircraft.slot_count(); ++i)
+            if (w.aircraft.alive_at(i)) ++phase_ticks[static_cast<int>(w.aircraft.at(i).phase)];
         sim.drain_events(ev);
         for (const Event& e : ev) {
             if (e.type == EventType::AircraftTookOff) ++takeoffs;
@@ -1464,6 +1468,15 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
     const double run = since(t0);
     std::printf("  a game year: %d take-offs, %d landings, %d holds; fares %lld, landing fees %lld; money %lld -> %lld\n", takeoffs, landings, holds, static_cast<long long>(income),
                 static_cast<long long>(fees), static_cast<long long>(money0), static_cast<long long>(w.companies[0].money));
+    {
+        static const char* names[] = {"InHangar", "AtStand", "TaxiOut", "HoldShort", "TakeoffRoll", "Climb", "Cruise", "Descent", "Holding", "Approach", "Landing", "TaxiIn"};
+        u64 all = 0;
+        for (const u64 v : phase_ticks) all += v;
+        std::printf("  time by phase:");
+        for (int k = 0; k < static_cast<int>(AirPhase::Count); ++k)
+            if (phase_ticks[k] > 0) std::printf(" %s %.0f%%", names[k], 100.0 * static_cast<double>(phase_ticks[k]) / static_cast<double>(std::max<u64>(all, 1)));
+        std::printf("\n");
+    }
     std::printf("  ticks: %.3f ms on average, %.1f ms the worst, with %u towns (%u people) growing; %.0f MB resident\n", run * 1000.0 / ticks, worst * 1000.0, w.towns.live_count(),
                 [&] { u32 n = 0; for (u32 i = 0; i < w.towns.slot_count(); ++i) if (w.towns.alive_at(i)) n += w.towns.at(i).population; return n; }(), rss_mb() - rss0);
     std::vector<u8> save;
@@ -1482,7 +1495,7 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
 int main(int argc, char** argv) {
     std::string content_dir = "content", out, preview;
     bool do_play = false;
-    std::string play_save;
+    std::string play_save, play_plane, play_layout;
     Region g;
     int scale = 4;
     for (int i = 1; i + 1 < argc; ++i) {
@@ -1494,6 +1507,8 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--preview") == 0) preview = argv[i + 1];
         if (std::strcmp(argv[i], "--scale") == 0) scale = std::max(1, std::atoi(argv[i + 1]));
         if (std::strcmp(argv[i], "--play-save") == 0) play_save = argv[i + 1];
+        if (std::strcmp(argv[i], "--play-plane") == 0) play_plane = argv[i + 1];
+        if (std::strcmp(argv[i], "--play-layout") == 0) play_layout = argv[i + 1];
     }
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
@@ -1541,7 +1556,7 @@ int main(int argc, char** argv) {
         gr.hd.shrink_to_fit();
         gr.mark.clear();
         gr.mark.shrink_to_fit();
-        return play(content, bytes, gr, play_save);
+        return play(content, bytes, gr, play_save, play_plane, play_layout);
     }
     return ok ? 0 : 1;
 }

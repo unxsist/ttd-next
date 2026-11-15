@@ -14,22 +14,24 @@ namespace wb {
 
 namespace air_impl {
 
-constexpr i32 kTaxiMmS = 12000;     // taxi speed (43 km/h)
-constexpr i32 kTaxiTurnMmS = 4000;  // through a sharp turn
-constexpr i32 kPushMmS = 2500;      // pushback
-constexpr i32 kGroundBrakeMmS2 = 1500;
+constexpr i32 kTaxiMmS = 18000;     // taxi speed (65 km/h: brisk, so ground time stays a fraction of a flight)
+constexpr i32 kTaxiTurnMmS = 6000;  // through a sharp turn
+constexpr i32 kPushMmS = 4000;      // pushback
+constexpr i32 kGroundBrakeMmS2 = 2500;
 constexpr i32 kAirAccMmS2 = 1500;
-constexpr i32 kGroundTurn = 180;    // binary angle a tick on the ground (30 degrees a second)
+constexpr i32 kGroundTurn = 270;    // binary angle a tick on the ground (45 degrees a second)
 constexpr i32 kPivotAngle = 6000;   // a heading error beyond this stops it to turn on the spot (33 degrees)
 constexpr i64 kHoldBaseMm = 120000; // the lowest holding level and the start of the approach
 constexpr i64 kHoldStepMm = 60000;
 constexpr i64 kLeadMm = 300000;     // level flight on the centre line before the glide
 constexpr i64 kReleaseAglMm = 100000;
 constexpr i64 kStraightOutMm = 150000;
-constexpr u32 kStandMinTicks = 20 * kTicksPerSecond;
+constexpr u32 kStandMinTicks = 15 * kTicksPerSecond;
 constexpr u32 kStandMaxTicks = 90 * kTicksPerSecond;
 constexpr i64 kLookAheadMm = 500000; // pursuit along the approach
-constexpr u32 kDepartTicks = 50 * kTicksPerSecond; // a departure is off the runway in this time
+constexpr u32 kDepartTicks = 70 * kTicksPerSecond; // a departure is off the runway well before the next landing needs it
+constexpr i64 kRunwayAtMm = 1200000;               // an arrival takes the runway this far before the threshold
+constexpr u32 kLandingGapTicks = 45 * kTicksPerSecond; // sequenced arrivals at least this far apart
 
 inline i64 q8(i64 mm) { return mm * 256; }
 inline i64 mm_of(i64 v) { return v >> 8; }
@@ -648,13 +650,13 @@ void aircraft_step(World& w, u32 slot) {
         // Turn onto the approach near the entry point (after this tick's move): low enough, heading
         // within 45 degrees of the runway, close to the centre line, not past the entry point by
         // more than a fifth of the circle. The approach's pursuit lines it up.
-        if (a.phase == AirPhase::Holding && a.cleared && mm_of(a.pz) <= level_to + kHoldBaseMm + 20000 && abs_of(angle_diff(a.heading, rg.heading)) < 8192) {
+        if (a.phase == AirPhase::Holding && a.cleared && mm_of(a.pz) <= level_to + kHoldBaseMm + 20000 && abs_of(angle_diff(a.heading, rg.heading)) < 16384) {
             i64 along, across;
             runway_frame(rg, mm_of(a.px), mm_of(a.py), along, across);
-            if (abs_of(across) < hg.r * 2 / 5 && along < hg.p_along + hg.r / 5 && along > hg.p_along - hg.r && to->runway == kNoId) {
-                to->runway = id;
-                a.has_runway = true;
-                a.phase = AirPhase::Approach;
+            // Anywhere on the near side of the circle, heading roughly down the approach: the
+            // approach's pursuit turns it onto the centre line from there.
+            if (abs_of(across) < hg.r * 2 && along < hg.p_along + hg.r / 2 && along > hg.p_along - hg.r * 2) {
+                a.phase = AirPhase::Approach; // it takes the runway near the threshold (kRunwayAtMm)
                 a.gear_down = true;
             }
         }
@@ -670,6 +672,23 @@ void aircraft_step(World& w, u32 slot) {
         const RunwayGeo rg = runway_geo(*tl, *to, a.runway_end);
         i64 along, across;
         runway_frame(rg, mm_of(a.px), mm_of(a.py), along, across);
+        // Near the threshold it takes the runway; if something still holds it, it goes round.
+        if (!a.has_runway && along >= -kRunwayAtMm) {
+            if (to->runway == kNoId) {
+                to->runway = id;
+                a.has_runway = true;
+            } else {
+                release_runway(w, a, a.dest);
+                if (a.stand >= 0 && static_cast<std::size_t>(a.stand) < to->stands.size()) to->stands[static_cast<std::size_t>(a.stand)] = kNoId;
+                a.stand = -1;
+                a.cleared = false;
+                a.phase = AirPhase::Holding;
+                a.asked_tick = w.tick;
+                a.gear_down = false;
+                world_event(w, EventType::AircraftHolding, id, a.dest, 1, 0, 0, kModeAir);
+                break;
+            }
+        }
         i64 tx, ty;
         runway_point(rg, along + kLookAheadMm, 0, tx, ty);
         turn_towards(a, iatan2(tx - mm_of(a.px), ty - mm_of(a.py)), sp.turn_rate);
@@ -795,7 +814,7 @@ u32 arrival_ticks(const World& w, const Aircraft& a) {
     return static_cast<u32>(min_of<i64>(dist * kTicksPerSecond / v, 1000000));
 }
 
-// An aircraft holding is cleared only in the last half of its circle before the entry point,
+// An aircraft holding is cleared only in the last three quarters of its circle before the entry point,
 // so that it holds the runway for as short a time as it can.
 bool in_gate(const World& w, const Aircraft& a) {
     const AirportState* to = airport_of_station(w, a.dest);
@@ -805,7 +824,7 @@ bool in_gate(const World& w, const Aircraft& a) {
     const HoldGeo hg = hold_geo(rg, *vt);
     const Angle th = iatan2((a.px >> 8) - hg.cx, (a.py >> 8) - hg.cy);
     const i32 d = angle_diff(th, static_cast<Angle>(rg.heading + 16384));
-    return d > 0 && d <= 32768;
+    return d > 0 && d <= 49152;
 }
 
 // May an aircraft on its descent go straight onto the approach? It must be on the approach side
@@ -820,8 +839,8 @@ bool straight_in(const World& w, const Aircraft& a) {
     i64 along, across;
     runway_frame(rg, a.px >> 8, a.py >> 8, along, across);
     if (along > hg.p_along) return false;
-    if (abs_of(across) * 3 > -along) return false;
-    if (abs_of(angle_diff(a.heading, rg.heading)) > 8192) return false;
+    if (abs_of(across) > -along) return false;                       // within 45 degrees of the centre line
+    if (abs_of(angle_diff(a.heading, rg.heading)) > 16384) return false; // heading within 90 degrees of it
     const i64 height = (a.pz >> 8) - rg.level_mm;
     return height <= kHoldBaseMm + (hg.p_along - along) * vt->air.sink_permille / 1000;
 }
@@ -835,6 +854,7 @@ void air_grant_runways(World& w) {
     };
     const u32 na = w.airports.slot_count();
     std::vector<Best> arr(na), dep(na);
+    std::vector<u32> soonest(na, 0xFFFFFFFFu), latest(na, 0); // the sequenced arrivals' times to the threshold
     const auto airport_slot = [&](u32 station) {
         for (u32 k = 0; k < na; ++k)
             if (w.airports.alive_at(k) && w.airports.at(k).station == station) return k;
@@ -843,22 +863,32 @@ void air_grant_runways(World& w) {
     for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
         if (!w.aircraft.alive_at(i)) continue;
         const Aircraft& a = w.aircraft.at(i);
+        if (!a.cleared || (a.phase != AirPhase::Holding && a.phase != AirPhase::Approach)) continue;
+        const u32 k = airport_slot(a.dest);
+        if (k == kNoId) continue;
+        const u32 t = arrival_ticks(w, a);
+        soonest[k] = min_of(soonest[k], t);
+        latest[k] = max_of(latest[k], t);
+    }
+    for (u32 i = 0; i < w.aircraft.slot_count(); ++i) {
+        if (!w.aircraft.alive_at(i)) continue;
+        const Aircraft& a = w.aircraft.at(i);
         const u64 key = (static_cast<u64>(a.asked_tick) << 32) | i;
         if (a.phase == AirPhase::HoldShort) {
             const u32 k = airport_slot(a.airport);
             if (k != kNoId && key < dep[k].key) dep[k] = Best{key, i};
-        } else if (!a.cleared && ((a.phase == AirPhase::Holding && in_gate(w, a)) || (a.phase == AirPhase::Descent && straight_in(w, a)))) {
+        } else if (!a.cleared && (a.phase == AirPhase::Holding || (a.phase == AirPhase::Descent && straight_in(w, a)))) {
             const u32 k = airport_slot(a.dest);
             if (k == kNoId) continue;
             const AirportState& ap = w.airports.at(k);
-            if (ap.arrival != kNoId || free_stand(ap) < 0) continue;
-            if (a.phase == AirPhase::Descent && ap.runway != kNoId) continue; // straight in needs the runway now
+            if (free_stand(ap) < 0) continue;
+            // Sequenced behind the arrivals already cleared, a landing's length apart.
+            if (latest[k] > 0 && arrival_ticks(w, a) < latest[k] + kLandingGapTicks) continue;
             if (key < arr[k].key) arr[k] = Best{key, i};
         }
     }
     for (u32 k = 0; k < na; ++k) {
         AirportState& ap = w.airports.at(k);
-        // The next landing: a stand, and its place in the sequence.
         if (arr[k].slot != kNoId) {
             Aircraft& a = w.aircraft.at(arr[k].slot);
             const u32 id = w.aircraft.id_at(arr[k].slot);
@@ -867,18 +897,15 @@ void air_grant_runways(World& w) {
             ap.arrival = id;
             a.stand = static_cast<i16>(s);
             a.cleared = true;
-            if (a.phase == AirPhase::Descent) { // straight in: the runway now
+            if (a.phase == AirPhase::Descent) { // straight in (it takes the runway near the threshold)
                 a.runway_end = ap.wind_end;
                 a.phase = AirPhase::Approach;
                 a.gear_down = true;
-                ap.runway = id;
-                a.has_runway = true;
             }
+            soonest[k] = min_of(soonest[k], arrival_ticks(w, a));
         }
         // A departure, when the runway is free and it will be off it before the next landing.
-        if (dep[k].slot != kNoId && ap.runway == kNoId) {
-            const Aircraft* next = w.aircraft.get(ap.arrival);
-            if (next != nullptr && arrival_ticks(w, *next) < kDepartTicks) continue;
+        if (dep[k].slot != kNoId && ap.runway == kNoId && soonest[k] >= kDepartTicks) {
             Aircraft& a = w.aircraft.at(dep[k].slot);
             ap.runway = w.aircraft.id_at(dep[k].slot);
             a.has_runway = true;

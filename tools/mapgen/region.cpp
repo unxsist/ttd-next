@@ -25,6 +25,7 @@
 #include "wb/api.h"
 #include "wb/balance.h"
 #include "wb/command.h"
+#include "wb/mapfile.h"
 #include "wb/road.h"
 #include "wb/text.h"
 #include "wb/water.h"
@@ -118,6 +119,7 @@ struct River {
 struct Region {
     i32 N = 4096;
     i32 year = 1930;
+    i32 hedge_share = 100; // per cent of the hedges a full region has (--hedges)
     u64 seed = 3;
     World w;
     std::vector<i16> hd;    // corner heights, decimetres, (N+1)^2
@@ -1158,7 +1160,7 @@ struct Region {
                     bool want = false;
                     if (other != 0xFFFFFFFFu) {
                         const u32 pair = h3(std::min(here, other), std::max(here, other), 156);
-                        want = pair % 100 < 62;
+                        want = static_cast<i32>(pair % 100) < 62 * hedge_share / 100;
                         if (pair % 100 < 4) { // a shelterbelt: trees along this side of the boundary
                             Tile& t = m.tile(x, y);
                             t.ground = static_cast<u8>(Ground::ForestFloor);
@@ -1169,7 +1171,7 @@ struct Region {
                             want = false;
                         }
                     } else if ((omk & kMarkRoad) != 0) {
-                        want = h3(x, y, 157) % 100 < 70; // the roadside hedge
+                        want = static_cast<i32>(h3(x, y, 157) % 100) < 70 * hedge_share / 100; // the roadside hedge
                     }
                     if (want) hedge_at(x, y, side == 0 ? 0 : 1);
                 }
@@ -1495,7 +1497,7 @@ int play(const ContentPtr& content, const std::vector<u8>& bytes, const Region& 
 int main(int argc, char** argv) {
     std::string content_dir = "content", out, preview;
     bool do_play = false;
-    std::string play_save, play_plane, play_layout;
+    std::string play_save, play_plane, play_layout, wbmap;
     Region g;
     int scale = 4;
     for (int i = 1; i + 1 < argc; ++i) {
@@ -1509,6 +1511,8 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--play-save") == 0) play_save = argv[i + 1];
         if (std::strcmp(argv[i], "--play-plane") == 0) play_plane = argv[i + 1];
         if (std::strcmp(argv[i], "--play-layout") == 0) play_layout = argv[i + 1];
+        if (std::strcmp(argv[i], "--hedges") == 0) g.hedge_share = std::clamp(std::atoi(argv[i + 1]), 0, 100);
+        if (std::strcmp(argv[i], "--wbmap") == 0) wbmap = argv[i + 1];
     }
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "--play") == 0 || std::strcmp(argv[i], "--play-save") == 0) do_play = true;
@@ -1545,6 +1549,16 @@ int main(int argc, char** argv) {
             return 1;
         }
         std::printf("  saved %s: %.1f MB in %.1f s\n", out.c_str(), static_cast<double>(bytes.size()) / 1048576.0, since(ts));
+    }
+    if (!wbmap.empty()) { // the map as a text map file (-map= in the game); big: every tile is a line's worth
+        std::string text;
+        const auto ts = std::chrono::steady_clock::now();
+        map_save_text(g.w, text);
+        if (!write_file(wbmap.c_str(), text.data(), text.size())) {
+            std::fprintf(stderr, "cannot write %s\n", wbmap.c_str());
+            return 1;
+        }
+        std::printf("  wrote %s: %.0f MB of text in %.1f s\n", wbmap.c_str(), static_cast<double>(text.size()) / 1048576.0, since(ts));
     }
     if (do_play) {
         std::vector<u8> bytes;

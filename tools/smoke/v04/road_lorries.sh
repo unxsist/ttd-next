@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The v0.4 smoke's road_lorries save (core 3): iron-ore lorries on core 1's roads from Marlvale's mine to the steel
-# mill, loading at a lorry bay, paid at least once. Main's core only, on the small machine, from the repository root.
+# The v0.4 smoke's road_lorries save (core 3): oil lorries on core 1's roads from Marlvale's oil wells to the
+# refinery (the nearest new-chain pair), loading at a lorry bay, paid at least once. Main's core only, on the small machine, from the repository root.
 #   tools/smoke/v04/road_lorries.sh <out dir>        writes <out dir>/road_lorries.wbsave
 set -euo pipefail
 out="${1:?out dir}"

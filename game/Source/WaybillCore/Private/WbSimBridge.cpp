@@ -96,6 +96,12 @@ struct FWbSimBridge::FImpl
 	TUniquePtr<wb::Sim> Sim;
 	wb::present::Terrain Terrain;
 	std::shared_ptr<const wb::MapSnapshot> BuiltFrom;     // what Terrain was built from
+	// perf-cpu: the track's centre lines, worked out once per track revision. GetTrack was asked for them every frame a
+	// town built somewhere (the ground of that place) and made the whole map's geometry each time: 200-300 ms on the region.
+	TArray<FWbTrackLine> TrackLines;
+	TArray<FWbTrackStructure> TrackStructures;
+	uint32 TrackRev = 0;
+	bool bHaveTrack = false;
 	// rail (chunks): the map at the last ConsumeMapChange, and the one before it (what DiffObjects compares). Holding
 	// them keeps their chunks alive, so comparing against them is exact (docs/core/api.md 12.1).
 	std::shared_ptr<const wb::MapSnapshot> SeenMap, PrevSeenMap;
@@ -365,9 +371,16 @@ double FWbSimBridge::TerrainHeight(double X, double Y) const
 
 void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStructure>& OutStructures)
 {
+	WB_SCOPE(GetTrack);
+	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
+	if (Impl->bHaveTrack && Snap && Snap->map && Snap->map->track_revision == Impl->TrackRev)
+	{
+		OutLines = Impl->TrackLines;
+		OutStructures = Impl->TrackStructures;
+		return;
+	}
 	OutLines.Reset();
 	OutStructures.Reset();
-	const std::shared_ptr<const wb::Snapshot> Snap = Impl->Refresh();
 	wb::present::TrackGeometry Geo;
 	wb::present::build_track_geometry(Snap->map->map, &Impl->Terrain, wb::present::GeometryOptions(), Geo);
 	OutLines.Reserve(int32(Geo.lines.size()));
@@ -397,6 +410,10 @@ void FWbSimBridge::GetTrack(TArray<FWbTrackLine>& OutLines, TArray<FWbTrackStruc
 		S.X = R.x; S.Y = R.y; S.Tiles = R.tiles; S.Level = R.level;
 		S.PortalA = R.portal_a_m; S.PortalB = R.portal_b_m;
 	}
+	Impl->TrackLines = OutLines;
+	Impl->TrackStructures = OutStructures;
+	Impl->TrackRev = Snap->map->track_revision;
+	Impl->bHaveTrack = true;
 }
 
 bool FWbSimBridge::ConsumeMapChange(bool& bOutLand, bool& bOutTrack)

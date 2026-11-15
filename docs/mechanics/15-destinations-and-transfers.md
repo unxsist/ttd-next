@@ -228,7 +228,9 @@ At a stop, for each vehicle (spec 11 4.4), in this order:
 `next` can no longer be reached by a direct ride from this station, or whose `next` is *none*,
 are planned again. A line removed or a bus taken off therefore re-routes the waiting crowd within
 seconds; those who still cannot get there stay *none* and the station says why. They give up
-and go home once they have waited so for longer than the cargo's patience (counted as lost).
+and go home once they have waited so for longer than the cargo's patience (counted as lost). Freight
+whose industry closes (or goes) makes for the most attractive place it can still reach that takes
+it, or, with none, for anywhere that takes it.
 
 ### 4.7 Payment by leg (replaces 07 4.4)
 

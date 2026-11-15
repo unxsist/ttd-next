@@ -8,6 +8,9 @@ startscreen on
 wait 120
 xkey N
 wait 90
+xmouse ui:card_region
+xclick
+wait 30
 xmouse ui:year:2030
 xclick
 wait 30

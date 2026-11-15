@@ -77,7 +77,10 @@ private:
 		FVector OriginMap = FVector::ZeroVector, OriginUE = FVector::ZeroVector;
 		TMap<uint32, FBucket> Buckets; TArray<FTransform> Lamps; FName LampId;
 		int32 Tris = 0, Lines = 0, Junctions = 0, Ends = 0, Motorway = 0;
-		// Put on screen a section a frame: the components made so far (hidden until the last is up), what comes next.
+		// The sections as the procedural mesh takes them, a material's triangles cut into pieces of a few thousand (one goes
+		// up a frame); the components made so far (hidden until the last is up), what comes next.
+		struct FSec { uint32 Key = 0; TArray<FVector> Pos, Normals; TArray<FVector2D> UV; TArray<struct FProcMeshTangent> Tangents; TArray<int32> Tris; };
+		TArray<FSec> Secs;
 		TArray<uint32> Order; int32 Next = -1; TArray<TWeakObjectPtr<UPrimitiveComponent>> NewParts; TWeakObjectPtr<class UProceduralMeshComponent> PM;
 	};
 	struct FJob { FIntPoint Key = FIntPoint::ZeroValue; int32 Gen = 0; std::atomic<bool> bDone{ false }; FGeom Geom; double Ms = 0.0; };
@@ -91,6 +94,7 @@ private:
 
 	TMap<FIntPoint, FChunk> Chunks;
 	bool bOn = false;
+	bool bPreloaded = false;
 	int32 LastYear = 0;
 	int32 StatMade = 0;
 	double StatInputMs = 0.0, StatMeshMs = 0.0, StatWorstMs = 0.0, StatAt = 0.0;

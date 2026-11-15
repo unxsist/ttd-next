@@ -389,6 +389,14 @@ namespace
 void FWbRoadSurface::Update(AActor* Owner, const FVector& CamMap, int32 Year, TFunction<double(double X, double Y)> GroundAt, std::shared_ptr<const wb::MapSnapshot> Map)
 {
 	if (!bOn || !Owner || !Map) { return; }
+	if (!bPreloaded)
+	{
+		// Every material the surfaces can use, loaded now (the game is starting) rather than the first time a chunk needs it.
+		bPreloaded = true;
+		for (uint8 C = 1; C <= 5; ++C) { for (uint8 Sf = 0; Sf <= 4; ++Sf) { for (int32 P = 0; P < int32(EPart::Sign); ++P) { for (const int32 Y : { Year, 1900, 1970 }) { KitMaterial(C, Sf, Y, EPart(P)); } } } }
+		for (uint8 Sh = 0; Sh < 5; ++Sh) { KitMaterial(0, Sh, Year, EPart::Sign); }
+		KitMaterial(0, 0, Year, EPart::Steel);
+	}
 	// A new era's surfaces or widths (the kit's families change at 1925, 1950, 1990, 2030): everything again.
 	const int32 Band = Year < 1925 ? 0 : Year < 1950 ? 1 : Year < 1990 ? 2 : Year < 2030 ? 3 : 4;
 	const int32 WasBand = LastYear < 1925 ? 0 : LastYear < 1950 ? 1 : LastYear < 1990 ? 2 : LastYear < 2030 ? 3 : 4;
@@ -1065,23 +1073,42 @@ void FWbRoadSurface::Geometry(const FIntPoint& Key, int32 Year, TFunctionRef<dou
 			if (P.Foot > 0.0) { Strip(Bucket(E.Cls, E.Surface, Year, EPart::Foot), S, false, -P.Kerb, -(P.Kerb + P.Foot), P.KerbH, P.KerbH, 1, -1.0); }
 		}
 	}
-	// The buffers as the procedural mesh takes them. The triangles were wound for the static mesh builder (its mesh
-	// description); a procedural mesh takes its index buffer as it is and faces the other way: each one reversed.
+	// The buffers as the procedural mesh takes them, in pieces of at most 6,000 triangles (a piece goes up in a frame).
+	// The triangles were wound for the static mesh builder (its mesh description); a procedural mesh takes its index buffer
+	// as it is and faces the other way: each one reversed.
+	constexpr int32 PieceTris = 6000;
 	for (TPair<uint32, FBucket>& Pair : Buckets)
 	{
 		FBucket& B = Pair.Value;
-		Out.Tris += B.I.Num() / 3;
-		B.Pos.Reserve(B.V.Num()); B.Normals.Reserve(B.V.Num()); B.UV.Reserve(B.V.Num()); B.Tangents.Reserve(B.V.Num());
-		for (const FWbMeshVertex& X : B.V)
+		const int32 NTris = B.I.Num() / 3;
+		Out.Tris += NTris;
+		TArray<int32> Remap;
+		for (int32 T0 = 0; T0 < NTris; T0 += PieceTris)
 		{
-			B.Pos.Add(FVector(X.Position));
-			B.Normals.Add(FVector(X.Normal));
-			B.UV.Add(FVector2D(X.UV));
-			const FVector T = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
-			B.Tangents.Add(FProcMeshTangent(T, false));
+			FGeom::FSec& Sec = Out.Secs.AddDefaulted_GetRef();
+			Sec.Key = Pair.Key;
+			Remap.Init(INDEX_NONE, B.V.Num());
+			const int32 T1 = FMath::Min(NTris, T0 + PieceTris);
+			Sec.Tris.Reserve((T1 - T0) * 3);
+			for (int32 T = T0; T < T1; ++T)
+			{
+				for (const int32 Corner : { 0, 2, 1 })
+				{
+					const int32 Old = int32(B.I[T * 3 + Corner]);
+					int32& New = Remap[Old];
+					if (New == INDEX_NONE)
+					{
+						const FWbMeshVertex& X = B.V[Old];
+						New = Sec.Pos.Add(FVector(X.Position));
+						Sec.Normals.Add(FVector(X.Normal));
+						Sec.UV.Add(FVector2D(X.UV));
+						const FVector Tg = (FVector(1, 0, 0) - FVector(X.Normal) * double(X.Normal.X)).GetSafeNormal(1e-6, FVector(0, 1, 0));
+						Sec.Tangents.Add(FProcMeshTangent(Tg, false));
+					}
+					Sec.Tris.Add(New);
+				}
+			}
 		}
-		B.Tris.Reserve(B.I.Num());
-		for (int32 T = 0; T + 2 < B.I.Num(); T += 3) { B.Tris.Add(int32(B.I[T])); B.Tris.Add(int32(B.I[T + 2])); B.Tris.Add(int32(B.I[T + 1])); }
 		B.V.Empty(); B.I.Empty();
 	}
 	Out.Lines = In.Lines.Num(); Out.Junctions = In.Junctions.Num(); Out.Ends = In.Ends.Num();
@@ -1100,7 +1127,7 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 			UE_LOG(LogWb, Display, TEXT("LogWb: roads: surfaces: chunk (%d, %d): %d lines (%d of motorway), %d junctions, %d dead ends; %d materials, %d triangles"),
 				G.Key.X, G.Key.Y, G.Lines, G.Motorway, G.Junctions, G.Ends, G.Buckets.Num(), G.Tris);
 		}
-		G.Buckets.GenerateKeyArray(G.Order);
+		G.Order.Reset();
 		G.Next = 0;
 		if (G.Lamps.Num() > 0)
 		{
@@ -1119,12 +1146,13 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 		}
 		return false;
 	}
-	// A material's section a step.
-	while (G.Next < G.Order.Num())
+	// A piece of a material's triangles a step.
+	while (G.Next < G.Secs.Num())
 	{
-		FBucket& B = G.Buckets.FindChecked(G.Order[G.Next++]);
-		if (B.Tris.Num() == 0) { continue; }
-		B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part);
+		FGeom::FSec& Sec = G.Secs[G.Next++];
+		if (Sec.Tris.Num() == 0) { continue; }
+		FBucket& B = G.Buckets.FindChecked(Sec.Key);
+		if (!B.Material) { B.Material = KitMaterial(B.Cls, B.Surface, B.Year, B.Part); }
 		if (!B.Material) { continue; }
 		UProceduralMeshComponent* PM = G.PM.Get();
 		if (!PM)
@@ -1145,10 +1173,10 @@ bool FWbRoadSurface::Upload(AActor* Owner, FChunk& Chunk, FGeom& G)
 		}
 		const TArray<FLinearColor> NoColours;
 		const int32 Section = PM->GetNumSections();
-		PM->CreateMeshSection_LinearColor(Section, B.Pos, B.Tris, B.Normals, B.UV, NoColours, B.Tangents, false);
+		PM->CreateMeshSection_LinearColor(Section, Sec.Pos, Sec.Tris, Sec.Normals, Sec.UV, NoColours, Sec.Tangents, false);
 		PM->SetMaterial(Section, B.Material);
-		B.Pos.Empty(); B.Tris.Empty(); B.Normals.Empty(); B.UV.Empty(); B.Tangents.Empty();
-		return G.Next >= G.Order.Num() ? FinishChunk(Chunk, G) : false;
+		Sec = FGeom::FSec();
+		return G.Next >= G.Secs.Num() ? FinishChunk(Chunk, G) : false;
 	}
 	return FinishChunk(Chunk, G);
 }

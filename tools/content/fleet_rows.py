@@ -129,10 +129,13 @@ RAIL = [
      dict(capacity=('mail', 10), successor='coach_brake_a')),
     ('coach_saloon_1905_a', 'Saloon car', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1905, 1960), 0, 0, 0, 30, 3200, 300, 40, 0, None,
      dict(capacity=('passengers', 28), fare=1400)),
-    ('van_mail_1935_a', 'Bogie mail van', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1935, 2015), 0, 0, 0, 30, 2600, 200, 40, 0, None,
+    ('coach_mail_1935_a', 'Bogie mail van', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1935, 2015), 0, 0, 0, 30, 2600, 200, 40, 0, None,
      dict(capacity=('mail', 60))),
-    ('coach_ic_1998_a', 'Intercity coach', 'coach', 'Vale Traction', 'coach', (1998, 0), 200, 0, 0, 40, 8000, 500, 35, 0, None,
-     dict(capacity=('passengers', 76))),
+    ('coach_1995_a', 'Intercity coach', 'coach', 'Saltmarsh Carriage & Wagon', 'coach', (1976, 0), 200, 0, 0, 36, 8000, 500, 35, 0, None,
+     dict(capacity=('passengers', 76))),  # also the Harrier's trailers
+    # Wagons.
+    ('wagon_mineral_1930_a', 'Steel mineral wagon', 'wagon', 'Saltmarsh Carriage & Wagon', 'wagon', (1925, 1985), 0, 0, 0, 30, 900, 70, 40, 0, None,
+     dict(capacity=('coal', 24), successor='wagon_hopper_1970_a')),
 ]
 
 # ---- Water (3.5): id, asset, name, years, waters, km/h, cargo rows {cargo: units}, price, running cost, life ----------
@@ -187,7 +190,7 @@ def rail_rows():
         r.append(f'  mass {t * 1000}')
         if kw: r += [f'  power {kw * 1000}', f'  tractive {kn * 1000}']
         if speed: r.append(f'  max_speed {kmh(speed)}')
-        r.append(f'  brake {800 if role == "loco" else 800}')
+        r.append(f'  brake {550 if role == "wagon" else 800}')
         r += [f'  price {price}', f'  running_cost {run}']
         if 'capacity' in x: r.append(f'  capacity {x["capacity"][0]} {x["capacity"][1]}')
         if 'fare' in x: r.append(f'  fare {x["fare"]}')

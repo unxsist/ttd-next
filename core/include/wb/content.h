@@ -198,6 +198,10 @@ struct VehicleType {
     u8 traction = 0;           // Traction: what drives it (sound, smoke, looks)
     u8 needs = 0;              // RailKind it must run on: 0 any rail, 1 electrified, 2 high-speed, 3 maglev guideway
     i32 fare_permille = 1000;  // what its passengers pay against an ordinary coach's fare (a premium service: more)
+    // A ship (docs/core/api.md 22.7): its beam, and the shallowest water it may use (WaterClass:
+    // 1 canal, 2 river, 3 sea; 0 not a ship). Roster keys `beam <mm>`, `waters canal|river|sea`.
+    i32 beam_mm = 0;
+    u8 waters = 0;
     bool on_sale(i32 year) const { return (year_from == 0 || year >= year_from) && (year_to == 0 || year <= year_to); }
 };
 

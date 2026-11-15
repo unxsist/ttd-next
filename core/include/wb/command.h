@@ -87,7 +87,20 @@ enum class CmdType : u8 {
                          // tile in place: wires, relaying for high speed, a guideway. See RailItem.
     // Core 2, destinations and transfers (docs/core/api.md 19): numbers 80 to 99.
     SetDemand = 80,      // a0 the demand rule: 0 anywhere (slice 1), 1 destinations. (Game setup.)
-    Count = 81
+    // Water (night 3, core 4: docs/core/api.md 22). Numbers 120-139.
+    BuildCanal = 120,    // a0 water level; ext: x, y per tile, in order (wb::tool::drag_canal)
+    RemoveCanal = 121,   // a0..a3 tile rectangle: the company's canal tiles in it
+    BuildLock = 122,     // a0 x, a1 y (the low end tile), a2 Edge towards the high end, a3 length in tiles (3..6). Result id = lock
+    RemoveLock = 123,    // a0 lock id
+    BuildQuay = 124,     // a0 x, a1 y (first tile), a2 rot (the Edge its front faces), a3 length (1..8), a4 station (-1 near, -2 new, id)
+    RemoveQuay = 125,    // a0..a3 tile rectangle
+    BuildShipyard = 126, // a0 x, a1 y, a2 rot (the Edge facing the water). Result id = depot
+    RemoveShipyard = 127,// a0 depot
+    BuyShip = 128,       // a0 line, a1 shipyard (depot). Result id = ship
+    SellShip = 129,      // a0 ship (in a shipyard)
+    ShipSetLine = 130,   // a0 ship, a1 line or -1
+    ShipToDepot = 131,   // a0 ship, a1 shipyard or -1 (the nearest)
+    Count = 160
 };
 
 struct Command {
@@ -180,6 +193,21 @@ enum class Err : u16 {
     CurveOffTrack,     // a big curve's staircase of pieces is not all there (n1 the radius in m)
     CurveInTheWay,     // other track on a big curve's tiles, or joining it at its ends other than straight on, or ending against it
     RoadInTheWay,      // a road is here (track crosses one only straight across, on level ground)
+    // Water (core 4)
+    CanalLandTooHigh,  // n1 = metres the land stands above the canal's copings (n2 = the most a cutting takes)
+    CanalLandTooLow,   // n1 = metres the land lies below the copings (n2 = the most a bank makes up)
+    WaterLevelDiffers, // n1 = the water's level here, n2 = the canal's
+    LockNoWaterBelow,  // no open water or canal beyond the lock's low end
+    LockNoWaterAbove,  // ... beyond its high end
+    LockRiseTooHigh,   // n1 = the rise, n2 = the most a lock lifts
+    LockRiseNone,      // n1 = the rise (0 or less): the water is not higher at the high end
+    QuayNoWater,       // no open water in front of the quay tile
+    QuayTooHigh,       // n1 = metres the quay would stand over the water (n2 the most)
+    ShipTooBig,        // n1 = the ship's length in m, n2 its beam in m: a canal or lock on the way is too small
+    ShipTooDeep,       // n1 = the water class it needs (2 river, 3 sea)
+    NoWaterRoute,      // no water leads there
+    ShipInTheWay,      // a ship is on this tile
+    NotAShipyard,      // ships are bought at a shipyard
     NotImplemented,
     Count
 };
@@ -286,6 +314,18 @@ inline Command send_back(u32 train) { return make(CmdType::SendBack, static_cast
 inline Command recall(u32 train) { return make(CmdType::Recall, static_cast<i32>(train)); }
 inline Command shape_land(i32 corner_x, i32 corner_y, i32 delta, i32 size = 0) { return make(CmdType::ShapeLand, corner_x, corner_y, delta, size); }
 inline Command undo(i32 sequence = -1) { return make(CmdType::Undo, sequence); }
+// Water (docs/core/api.md 22). Canals come from wb::tool::drag_canal (wb/water.h).
+inline Command remove_canal(i32 x0, i32 y0, i32 x1, i32 y1) { return make(CmdType::RemoveCanal, x0, y0, x1, y1); }
+inline Command build_lock(i32 x, i32 y, i32 up, i32 length) { return make(CmdType::BuildLock, x, y, up, length); }
+inline Command remove_lock(u32 lock) { return make(CmdType::RemoveLock, static_cast<i32>(lock)); }
+inline Command build_quay(i32 x, i32 y, i32 rot, i32 length, i32 station = -1) { return make(CmdType::BuildQuay, x, y, rot, length, station); }
+inline Command remove_quay(i32 x0, i32 y0, i32 x1, i32 y1) { return make(CmdType::RemoveQuay, x0, y0, x1, y1); }
+inline Command build_shipyard(i32 x, i32 y, i32 rot) { return make(CmdType::BuildShipyard, x, y, rot); }
+inline Command remove_shipyard(u32 depot) { return make(CmdType::RemoveShipyard, static_cast<i32>(depot)); }
+inline Command buy_ship(u32 line, u32 depot) { return make(CmdType::BuyShip, static_cast<i32>(line), static_cast<i32>(depot)); }
+inline Command sell_ship(u32 ship) { return make(CmdType::SellShip, static_cast<i32>(ship)); }
+inline Command ship_set_line(u32 ship, i32 line) { return make(CmdType::ShipSetLine, static_cast<i32>(ship), line); }
+inline Command ship_to_depot(u32 ship, i32 depot = -1) { return make(CmdType::ShipToDepot, static_cast<i32>(ship), depot); }
 Command set_signals(const std::vector<SignalItem>& items);
 Command set_rail(const std::vector<RailItem>& items);
 // One piece: directions 1 = a signal for trains running A to B (south to north, west to east, ...),

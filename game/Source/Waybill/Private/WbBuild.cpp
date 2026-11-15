@@ -46,11 +46,13 @@ struct FWbTrackAsk
 	int32 Grade = 1;
 	int32 EndLevel = -1;          // metres; -1 the tool's choice
 	bool bGuideway = false;
+	bool bFindWay = false;        // route_track: round what is in the way
+	bool bBuy = false;            // buy and clear the town's houses on the line
 	uint64 Hash(uint32 Revision) const
 	{
 		uint64 H = uint64(uint32(From.X)) * 0x9E3779B97F4A7C15ull ^ uint64(uint32(From.Y)) * 0xC2B2AE3D27D4EB4Full;
 		H ^= (uint64(uint32(To.X)) << 1) * 0x165667B19E3779F9ull ^ uint64(uint32(To.Y)) * 0x27D4EB2F165667C5ull;
-		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57;
+		H ^= uint64(bBendLate) << 61 ^ uint64(Mode) << 58 ^ uint64(Grade) << 50 ^ uint64(uint32(EndLevel + 1000)) << 32 ^ uint64(bGuideway) << 57 ^ uint64(bFindWay) << 63 ^ uint64(bBuy) << 62;
 		return H ^ uint64(Revision) * 0x94D049BB133111EBull;
 	}
 };
@@ -548,7 +550,17 @@ namespace
 				const int32 S0 = D.RouteItems.Find(CP.first_item), S1 = D.RouteItems.Find(CP.last_item);
 				if (S0 == INDEX_NONE || S1 == INDEX_NONE || S1 < S0) { continue; }
 				FWbBuildPart Part;
-				Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Relaid)));
+				Part.Kind = EWbPartKind(FMath::Min<uint8>(uint8(CP.kind), uint8(EWbPartKind::Cleared)));
+				if (Part.Kind == EWbPartKind::Cleared)
+				{
+					Part.Tiles = CP.tiles;
+					Part.Cost = CP.cost;
+					Part.Label = FString::Printf(TEXT("%d building%s bought and cleared"), CP.tiles, CP.tiles == 1 ? TEXT("") : TEXT("s"));
+					if (P.items.size() > size_t(CP.first_item)) { const wb::PlanItem& It = P.items[size_t(CP.first_item)]; Part.MapPos = FVector(It.x * 8.0 + 4.0, It.y * 8.0 + 4.0, It.level + 6.0); }
+					Part.bTag = true;
+					Core.Add(MoveTemp(Part));
+					continue;
+				}
 				if (Part.Kind == EWbPartKind::Relaid)
 				{
 					// The ramps: the company's own track relaid at new levels, after the line's items (not on its route).
@@ -706,7 +718,7 @@ namespace
 		if (P.profile.size() >= 2)
 		{
 			D.Profile.Reset();
-			double Steepest = 0.0;
+			double CoreSteepest = 0.0;
 			D.RiseM = D.FallM = 0.0;
 			for (size_t k = 0; k < P.profile.size(); ++k)
 			{
@@ -722,14 +734,14 @@ namespace
 				{
 					const double Dz = (Q.track_mm - P.profile[k - 1].track_mm) / 1000.0, Dd = (Q.dist_mm - P.profile[k - 1].dist_mm) / 1000.0;
 					(Dz > 0.0 ? D.RiseM : D.FallM) += FMath::Abs(Dz);
-					if (Dd > 0.1 && FMath::Abs(Dz) > 0.01) { Steepest = FMath::Max(Steepest, FMath::Abs(Dz) / Dd); }
+					if (Dd > 0.1 && FMath::Abs(Dz) > 0.01) { CoreSteepest = FMath::Max(CoreSteepest, FMath::Abs(Dz) / Dd); }
 				}
 				D.Profile.Add(Pt);
 			}
 			D.LengthM = D.Profile.Last().DistM;
 			D.StartM = D.Profile[0].TrackM;
 			D.EndM = D.Profile.Last().TrackM;
-			D.SteepestOneIn = Steepest > 0.0 ? FMath::RoundToInt32(1.0 / Steepest) : 0;
+			D.CoreSteepestOneIn = CoreSteepest > 0.0 ? FMath::RoundToInt32(1.0 / CoreSteepest) : 0;
 		}
 	}
 
@@ -744,6 +756,7 @@ namespace
 		// (100 m on track) keeps its 45 degree kinks.
 		O.curve_radius_m = 0;
 		O.end_level = Ask.EndLevel;
+		O.buy_buildings = Ask.bBuy;
 		O.grade_tiles = FMath::Clamp(Ask.Grade, 1, 8);   // build-core's spec 19 (docs/core/api.md 25)
 		if (Ask.Mode == EWbHeightMode::NoStructures)
 		{
@@ -768,11 +781,11 @@ namespace
 		To.hx = Ask.To.X; To.hy = Ask.To.Y;
 		const wb::tool::DragOptions O = TrackOptions(Ask);
 		D->Reached = To;
-		D->Command = Sim.DragTrack(Map, From, To, O, &D->Reached);
+		D->Command = Ask.bFindWay && !Ask.bGuideway ? Sim.RouteTrack(Map, From, To, O, &D->Reached) : Sim.DragTrack(Map, From, To, O, &D->Reached);
 		D->Plan = Sim.Plan(D->Command);
 		// Track with a curve that cannot be built (its tiles differ from the kinks') is tried again with its kinks, so a
 		// drag that builds without curves still builds. The guideway turns only on curves.
-		if (!Ask.bGuideway && !D->Plan.ok())
+		if (!Ask.bGuideway && !Ask.bFindWay && !D->Plan.ok())
 		{
 			wb::tool::DragOptions Kinks = O;
 			Kinks.curve_radius_m = -1;
@@ -788,17 +801,21 @@ namespace
 			// own end height; then stopping before the first piece that cannot be built.
 			TArray<TPair<FWbTrackAsk, FString>> Tries;
 			FWbTrackAsk A = Ask;
+			if (!Ask.bFindWay && !Ask.bGuideway) { A.bFindWay = true; Tries.Add({ A, TEXT("Going round") }); A = Ask; }   // build-core's route_track first
 			A.bBendLate = !Ask.bBendLate;
 			Tries.Add({ A, A.bBendLate ? TEXT("Slant first") : TEXT("Straight first") });
 			if (Ask.Mode != EWbHeightMode::Level) { A = Ask; A.Mode = EWbHeightMode::Level; Tries.Add({ A, TEXT("Keep level") }); }
 			if (Ask.EndLevel >= 0) { A = Ask; A.EndLevel = -1; Tries.Add({ A, TEXT("The tool's end height") }); }
+			const bool bHouses = D->Plan.problems.end() != std::find_if(D->Plan.problems.begin(), D->Plan.problems.end(), [](const wb::PlanProblem& Pr) { return Pr.code == wb::Err::ObjectInTheWay; });
+			if (bHouses && !Ask.bBuy) { A = Ask; A.bBuy = true; Tries.Add({ A, TEXT("Buying the houses") }); }
+			int32 Found = 0;
 			for (const TPair<FWbTrackAsk, FString>& Try : Tries)
 			{
 				TSharedPtr<AWbBuild::FPlanData> Alt = PlanTrack(Sim, Snap, Try.Key, false);
 				if (!Alt->Plan.ok() || Alt->Plan.items.empty()) { continue; }
-				D->Fixes.Add({ TEXT("F"), FString::Printf(TEXT("%s builds it · %s"), *Try.Value, *Money(Alt->Plan.cost)), Alt->Plan.cost });
+				D->Fixes.Add({ Found == 0 ? TEXT("F") : TEXT(""), FString::Printf(TEXT("%s builds it · %s"), *Try.Value, *Money(Alt->Plan.cost)), Alt->Plan.cost });
 				D->FixAsks.Add(Try.Key);
-				break;
+				if (++Found >= 2) { break; }
 			}
 			// Stop before the first piece that cannot be built.
 			int32 FirstBad = MAX_int32;
@@ -939,7 +956,8 @@ void AWbBuild::OnUiTool(const FString& Tool, int32 Option)
 	{
 		// rail (the decades): the fifth option lays a maglev guideway (straight first, keeping no level: the core decides).
 		State.bGuideway = Option == 4;
-		SetBendLate(Option < 4 && (Option & 1) != 0);   // build-lead: the options are the shape only; height is SetHeightMode (E)
+		SetBendLate(Option == 1 || Option == 3);   // build-lead: the options are the shape only; height is SetHeightMode (E)
+		State.bFindWay = Option == 2;              // 2: find a way round (route_track)
 	}
 }
 
@@ -1456,6 +1474,7 @@ void AWbBuild::UpdatePlan(bool bPressed, bool bReleased)
 		StartTile = State.Tool == EWbBuildTool::Road ? RoadTile : Tile;
 		PlannedTo = FIntPoint(MIN_int32, 0);
 		State.EndNudge = 0;   // build-lead: a new drag starts at the tool's own heights
+		bBuyHouses = false;   // and buys nothing until the player takes that fix
 		FixEnd = FixEndFor = FIntPoint(MIN_int32, 0);
 		PressMap = FVector2D(State.PointerMap.X, State.PointerMap.Y);
 		bStartOnTrack = State.bSnapped;
@@ -2104,6 +2123,8 @@ FWbTrackAsk AWbBuild::MakeTrackAsk(const FIntPoint& To) const
 	Ask.Mode = State.HeightMode;
 	Ask.Grade = State.GradeTiles;
 	Ask.bGuideway = State.bGuideway;
+	Ask.bFindWay = State.bFindWay;
+	Ask.bBuy = bBuyHouses;
 	if (State.EndNudge != 0 && Plan.IsValid() && Plan->Snapshot && Plan->Snapshot->map)
 	{
 		// The end the player raised or lowered: metres over (or under) the land at the end node.
@@ -2132,6 +2153,8 @@ void AWbBuild::ApplyFix(int32 Index)
 	if (!Plan.IsValid() || !Plan->FixAsks.IsValidIndex(Index)) { return; }
 	const FWbTrackAsk A = Plan->FixAsks[Index];
 	State.bBendLate = A.bBendLate;
+	State.bFindWay = A.bFindWay;
+	bBuyHouses = A.bBuy;
 	SetHeightMode(A.Mode);
 	if (A.EndLevel < 0) { State.EndNudge = 0; }
 	if (A.To != Plan->Ask.To) { FixEnd = A.To; FixEndFor = EndNode; }   // held while the pointer stays on its node

@@ -460,6 +460,11 @@ wb::Command FWbRailSim::DragRoad(const wb::Map& Map, int AX, int AY, int BX, int
 	return wb::tool::drag_road(Map, AX, AY, BX, BY, O);
 }
 
+wb::Command FWbRailSim::RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached) const
+{
+	return Content_ ? wb::tool::route_track(Map, *Content_, From, To, Options, Reached) : wb::Command();
+}
+
 wb::Command FWbRailSim::DragRoadNodes(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, bool bBendLate, int Cls, wb::tool::Node* Reached) const
 {
 	wb::tool::RoadDragOptions O;

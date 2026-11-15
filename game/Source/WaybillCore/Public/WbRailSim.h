@@ -114,6 +114,8 @@ public:
 	// ---- Building (any thread): the core's tools, plans and commands, forwarded (docs/core/api.md, section 14) ----
 	wb::tool::Node NearestNode(int XMm, int YMm) const;
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
+	/** build-lead: the track drag that finds a way round what is in the dogleg's way (build-core, docs/core/api.md 25). */
+	wb::Command RouteTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
 	/** Engine A (night 3): the core's road drag from tile to tile, one corner at most (wb::tool::drag_road, docs/core/api.md 20.2). */
 	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls, bool bRoute = true) const;

@@ -78,7 +78,7 @@ struct FWbBuildProblem
  * ground, on a bank, in a cutting, over a bridge, through a tunnel. The interface shows them as chips in the strip and
  * as tags at MapPos; the ghost draws each as what it will be.
  */
-enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Road };   // the core's wb::PartKind, then Road
+enum class EWbPartKind : uint8 { Ground, Embankment, Cutting, Bridge, Tunnel, Crossing, Site, Relaid, Cleared, Road };   // the core's wb::PartKind, then Road
 
 struct FWbBuildPart
 {
@@ -136,6 +136,7 @@ struct FWbBuildState
 	FVector PointerMap = FVector::ZeroVector;   // where the pointer meets the land, map metres
 	// Options of the tool in hand.
 	bool bBendLate = false;      // track: the slant first, then the straight (the core's bend_late); else the straight first
+	bool bFindWay = false;       // build-lead: track: the shape is the core's way round what is in the way (route_track), not the dogleg
 	bool bRoadDirect = false;    // Engine A (night 3): road: Shift held (key 13), the one-corner shape instead of the way round (core 1's route)
 	bool bStayLevel = false;     // track: keep the starting level
 	bool bGuideway = false;      // track (the decades): a maglev guideway, a network of its own (from 2008)
@@ -225,7 +226,10 @@ public:
 #define WB_BUILD_APPLYFIX 1
 	/** build-lead: the road drag's shape: the way round obstacles (false, the default) or one corner (true). W toggles. */
 	void SetRoadDirect(bool bDirect) { if (State.bRoadDirect != bDirect) { State.bRoadDirect = bDirect; bDirty = true; } }
-	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }   // the road's shape is the track's: straight first or slant first (W)
+	void ToggleRoadShape() { SetBendLate(!State.bBendLate); }
+	/** build-lead: the track's shape: 0 straight first, 1 slant first, 2 find a way (round houses and works). W cycles. */
+	void SetTrackShape(int32 Shape) { State.bFindWay = Shape == 2; State.bBendLate = Shape == 1; bDirty = true; }
+	void CycleTrackShape() { SetTrackShape(State.bFindWay ? 0 : State.bBendLate ? 2 : 1); }   // the road's shape is the track's: straight first or slant first (W)
 	/** While true the pointer is not the tool's (it is over a window): no ghost follows it and a press starts nothing. */
 	void SetPointerBlocked(bool bBlocked) { bPointerBlocked = bBlocked; }
 	/** True while a tool is in hand: the left button is the tool's, not the camera's. */
@@ -313,6 +317,7 @@ private:
 	FIntPoint FixEnd = FIntPoint(MIN_int32, 0), FixEndFor = FIntPoint(MIN_int32, 0);
 	FVector2D PressMap = FVector2D::ZeroVector;   // where the drag's button went down (map metres)
 	bool bStartOnTrack = false;                   // the drag started on track or road it snapped to (its node stays)
+	bool bBuyHouses = false;                      // the player took the "buy the houses" fix for this drag
 	void LaunchTrackPlan(const struct FWbTrackAsk& Ask, uint64 Key);
 	struct FWbTrackAsk MakeTrackAsk(const FIntPoint& To) const;
 	void DrawLine(const FPlanData& D, double RailW, double BedW, const TSet<FIntPoint>& ArcTiles);

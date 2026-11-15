@@ -264,8 +264,7 @@ def body(c):
 def front_fittings(c, yf_front, yf_rear, win):
     o = []
     for end, yf, sg in (("front", yf_front, -1), ("rear", yf_rear, 1)):
-        head = "emit_head" if sg < 0 else "nosnow_lens_dark"
-        tail = "emit_tail" if sg > 0 else "nosnow_lens_dark"
+        head, tail = "emit_head", "emit_tail"      # every cab end carries both: the engine lights the leading head and the trailing tail lamps
         for sx in (-1, 1):                                   # LED clusters low on the front: head lamp and tail lamp side by side
             for (xx, slot_, r) in ((0.82, head, 0.075), (1.06, tail, 0.05)):
                 zz = 1.62

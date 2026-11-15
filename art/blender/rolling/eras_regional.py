@@ -210,7 +210,7 @@ def car(c, kind, rear=False):
                 return c.line
             return c.body
         o.append(E.front_face(fx, fz, j_cant, yf_front, fslot, 1, cols=(1.12, 0.5), rows=(c.win[0] + 0.02, c.win[1] + 0.12, c.win[1] + 0.25, 1.40), dome=5, name="cab_front"))
-        head, tail = ("nosnow_lens_dark", "emit_tail") if rear else ("emit_head", "nosnow_lens_dark")
+        head, tail = "emit_head", "emit_tail"      # both at every cab end (the engine lights them by direction)
         for sx in (-1, 1):            # lamp clusters in the lower front corners: a head lamp and a tail lamp behind one dark cover
             for (xx, slot_, r) in ((0.86, head, 0.07), (1.06, tail, 0.045)):
                 zz = 1.58

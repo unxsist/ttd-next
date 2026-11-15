@@ -19,6 +19,7 @@ for p in (os.path.join(HERE, ".."), HERE):
         sys.path.insert(0, p)
 
 import numpy as np  # noqa: E402
+from mathutils import Matrix  # noqa: E402
 
 from lib import shapes  # noqa: E402
 import rs  # noqa: E402
@@ -26,6 +27,7 @@ import standards as S  # noqa: E402
 import kit  # noqa: E402
 import fit  # noqa: E402
 import story  # noqa: E402
+import livery as LV  # noqa: E402
 
 L = 6.00
 BODY = L - 2 * (S.BUFFER_CLEAR + S.BUFFER_LENGTH)     # 4.98: the headstock faces
@@ -44,7 +46,7 @@ MARKED = {}
 
 def _board_slot(rng, slot, mix):
     """Most boards keep their paint; some have lost it; one in a dozen was replaced and never painted."""
-    if slot != GR or not mix:
+    if not mix or slot in (WD, "m_wood_bare"):
         return slot
     q = rng.rand()
     return WD if q < mix[0] else ("m_wood_bare" if q < mix[0] + mix[1] else slot)
@@ -175,14 +177,36 @@ def chalk(x, y, z, seed=1, size=0.26):
     return rs.join(o, "chalk", "chalk")
 
 
-def body_coal(seed=2):
+# The private owners' coal wagons (1860-1940): one body, painted and lettered per owner. wagon_coal_a is the type the
+# simulation knows; the others are body variants of it (sidecar "body_variants"), picked per wagon by the engine.
+# (paint slot, 2d job, layers of the mask in order from the plank outwards with their slots, lettering box (y0, y1, z0, z1)
+# relative to the side, replaced-plank mix)
+OWNERS = {
+    "wagon_coal_a": ("m_paint_po_red", "po_ashcombe", (("red", "m_paint_po_shade_black"), ("white", "m_paint_po_letter")), (0.16, 0.16, 0.10, 0.07), (0.10, 0.05)),
+    "wagon_coal_a_v2": ("m_paint_po_black", "po_pellow", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter")), (0.16, 0.16, 0.08, 0.06), (0.08, 0.04)),
+    "wagon_coal_a_v3": ("m_paint_po_ochre", "po_brennock", (("red", "m_paint_po_shade_red"), ("white", "m_paint_po_letter_dark")), (0.16, 0.16, 0.10, 0.07), (0.10, 0.05)),
+    "wagon_coal_a_v4": ("m_paint_goods_grey", "hmr_initials", (("red", "m_paint_po_shade_black"), ("white", "m_paint_po_letter")), (0.40, 0.40, 0.20, 0.14), (0.14, 0.06)),
+}
+
+
+def lettering(owner, z1):
+    """the lettering traced from 2d's mask onto both sides of the planks (the straps and corner plates lie over it,
+    as they did over the painted letters)."""
+    slot, job, layers, (m0, m1, b0, b1), _ = OWNERS[owner]
+    crop = (0.0, 0.0, 1.0, 0.55) if job == "hmr_initials" else None      # the sheet's first (large) item
+    m = LV.mask(job, cols=300, crop=crop)
+    return LV.side_decal(m, [k for k, _ in layers], X_BODY, YA + m0, YB - m1, Z0 + b0, z1 - b1, dict(layers), name="lettering")
+
+
+def body_coal(seed=2, owner="wagon_coal_a"):
     o = []
     planks, h = 5, 0.90
     z1 = Z0 + h
-    side = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", GR, 0.065, name="side_planks", seed=seed)
+    paint, mix = OWNERS[owner][0], OWNERS[owner][4]
+    side = boards("+X", X_BODY, YA, YB, Z0, z1, h / planks, "a", paint, 0.065, name="side_planks", seed=seed, mix=mix)
     o += rs.both(side)
     for sy, fr in ((-1, "-Y"), (1, "+Y")):
-        o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.05, X_BODY - 0.05, Z0, z1, h / planks, "a", GR, 0.065, name="end_planks", seed=seed + 3 + sy))
+        o.append(boards(fr, sy * BODY / 2, -X_BODY + 0.05, X_BODY - 0.05, Z0, z1, h / planks, "a", paint, 0.065, name="end_planks", seed=seed + 3 + sy, mix=mix))
         for x in (-0.55, 0.55):   # end stanchions
             o += strap(fr, sy * BODY / 2, x - 0.045, Z0 - 0.25, x + 0.045, z1 + 0.02, proud=0.05, name="end_stanchion", bolts=5)
         o += strap(fr, sy * BODY / 2, -X_BODY, z1 - 0.07, X_BODY, z1 + 0.012, proud=0.012, name="end_capping", bolts=0)
@@ -197,7 +221,8 @@ def body_coal(seed=2):
     iron.append(rs.box(X_BODY + 0.005, X_BODY + 0.05, -0.10, 0.10, Z0 + 0.36, Z0 + 0.44, IR, 0.006, "door_banger", "ironwork", frame="+X"))
     for q in iron:
         o += rs.both(q)
-    o.append(fit.coal_load(-X_BODY + 0.067, X_BODY - 0.067, YA + 0.067, YB - 0.067, z1 - 0.18, 0.40, seed, "coal", edge_drop=0.12))
+    load = fit.coal_load(-X_BODY + 0.067, X_BODY - 0.067, YA + 0.067, YB - 0.067, z1 - 0.18, 0.40, seed, "coal", edge_drop=0.12)
+    o += lettering(owner, z1)
     for sx in (-1, 1):       # lumps left on the capping and the curb rail after loading
         o.append(fit.spill(sx * (X_BODY - 0.05), sx * (X_BODY + 0.005), YA + 0.2, YB - 0.2, z1 + 0.012, 16, seed=seed + 2 + sx, size=(0.012, 0.04), name="capping_coal", part="spilt_coal"))
         o.append(fit.spill(sx * (X_BODY - 0.10), sx * (X_BODY - 0.01), YA + 0.2, YB - 0.2, Z0 + 0.012, 9, seed=seed + 5 + sx, size=(0.01, 0.03), name="curb_coal", part="spilt_coal"))
@@ -210,8 +235,8 @@ def body_coal(seed=2):
             for dy in (-0.05, 0.05):
                 story.mark(sd, story.run_down_flat(yh + dy, z1 - 0.02, 0.85, 0.022, 0.03, seed=k * 7 + int(yh * 10) + int(dy * 100), strength=0.9, sign=sg), (0.50, 0.30, 0.17))
         story.mark(sd, story.wash(z1, Z0 + 0.25, "soot", 1.3, seed=k + 2, strength=0.8, sign=sg), (0.22, 0.22, 0.23))
-    o += rs.both(chalk(X_BODY + 0.0006, -1.75, Z0 + 0.42, seed + 11))
-    return o, {"load": (0, 0, z1 + 0.2)}
+    o += rs.both(chalk(X_BODY + 0.0038, -1.75, Z0 + 0.42, seed + 11))
+    return o, {"load": (0, 0, z1 + 0.2)}, [load]
 
 
 def _roof(o, z_cant, rise=0.36, a=1.25, ribs=(-1.6, 0.0, 1.6), over=0.07):
@@ -372,9 +397,17 @@ def body_brake(seed=6):
     return o, {"chimney_a": (xs, ys, zr + 0.47), "light_rear_left": (-(X_BODY + 0.085), YB - 0.05, Z0 + 1.40), "light_rear_right": (X_BODY + 0.085, YB - 0.05, Z0 + 1.40), "verandah": (0, yv + 0.7, S.FLOOR_Z)}
 
 
-BODIES = {"wagon_coal_a": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake}
+BODIES = {"wagon_coal_a": body_coal, "wagon_coal_a_v2": body_coal, "wagon_coal_a_v3": body_coal, "wagon_coal_a_v4": body_coal, "wagon_van_a": body_van, "wagon_brake_a": body_brake}
+COAL_VARIANTS = ["wagon_coal_a", "wagon_coal_a_v2", "wagon_coal_a_v3", "wagon_coal_a_v4"]
+for _v in COAL_VARIANTS[1:]:
+    AGE[_v] = AGE["wagon_coal_a"] + {"wagon_coal_a_v2": -0.1, "wagon_coal_a_v3": 0.05, "wagon_coal_a_v4": -0.05}[_v]
 NOTES = {
-    "wagon_coal_a": "Five-plank open wagon with a coal load (the load is part of the mesh: slot m_coal). ",
+    "wagon_coal_a": ("Five-plank open wagon, a private owner's (Ashcombe Colliery, red oxide, white letters shaded black). Its coal is the cargo "
+                     "part wagon_coal_a_load (origin at the floor, shown when loaded). Body variants: wagon_coal_a_v2 (T. Pellow & Sons, black), "
+                     "_v3 (Brennock Lime & Stone, ochre), _v4 (the railway's own, lead grey, H & M R): same dimensions, parts and anchors; pick one per wagon. "),
+    "wagon_coal_a_v2": "Body variant of wagon_coal_a (T. Pellow & Sons, coal and coke merchants: black, white letters shaded red). ",
+    "wagon_coal_a_v3": "Body variant of wagon_coal_a (Brennock Lime & Stone: ochre, black letters shaded red). ",
+    "wagon_coal_a_v4": "Body variant of wagon_coal_a (the railway's own: lead grey, H & M R in white shaded black). ",
     "wagon_van_a": "Covered van; the sliding doors are modelled closed and do not move. ",
     "wagon_brake_a": "Goods brake van: cabin at -Y, open verandah at +Y; red side lamps (emit_tail) by the verandah, a stove chimney (anchor chimney_a) for smoke. ",
 }
@@ -384,29 +417,48 @@ COMMON = ("Four-wheel goods wagon. All wagons share ONE wheelset mesh (wagon_whe
 
 def main():
     args = kit.args()
-    only = args.get("only")
+    only = [v for v in args.get("only", "").split(",") if v]
     for variant, fn in BODIES.items():
-        if only and variant != only:
+        if only and variant not in only:
             continue
         rs.init()
-        body_objs, anchors = fn()
+        res = fn(owner=variant) if fn is body_coal else fn()
+        body_objs, anchors = res[0], res[1]
+        load = res[2] if len(res) > 2 else None
         body_objs += underframe()
         anchors.update({"coupler_front": (0, -L / 2, S.COUPLER_Z), "coupler_rear": (0, L / 2, S.COUPLER_Z)})
         meshes = {WHEEL_ID: rs.finish([rs.wheelset(D_W, S.WHEEL_SPOKES["wagon"], WHEEL_ID, NB)], WHEEL_ID)}
         entries = [{"mesh": WHEEL_ID, "kind": "wheelset", "at": [0, sy * AXLE_Y, R_W], "radius": R_W} for sy in (-1, 1)]
-        rep = None
+        shared_owner = variant == "wagon_coal_a" or (only and variant in ("wagon_van_a", "wagon_brake_a") and "wagon_coal_a" not in only)
+        exp = dict(meshes) if shared_owner else {}
+        all_meshes = dict(meshes)
+        extra = {"shared_part_meshes": [WHEEL_ID]}
+        if load:
+            lid = "wagon_coal_a_load"                 # one heap for every owner's wagon
+            lo = rs.finish(load, lid)
+            lo.data.transform(Matrix.Translation((0.0, 0.0, -S.FLOOR_Z)))
+            lo.data.update()
+            all_meshes[lid] = lo
+            if variant == "wagon_coal_a":
+                exp[lid] = lo
+            entries.append({"mesh": lid, "kind": "cargo", "at": [0.0, 0.0, S.FLOOR_Z]})
+            extra["shared_part_meshes"] = [WHEEL_ID, lid]
+        if variant == "wagon_coal_a":
+            extra["body_variants"] = COAL_VARIANTS
+        if variant in COAL_VARIANTS[1:]:
+            extra["variant_of"] = "wagon_coal_a"
         if "noreport" not in args:
-            rep = kit.report(variant, body_objs, meshes, entries, budget=80000)
+            kit.report(variant, body_objs, meshes, entries[:2], budget=80000)
         story.oil_running_gear(meshes, R_W)
         ob = rs.finish(body_objs, variant)
-        exp = meshes if (variant == "wagon_coal_a" or only) else {}
-        kit.export_vehicle(variant, ob, exp, entries, anchors, L, NOTES[variant] + COMMON, axles=kit.axle_table(entries), dry="noexport" in args, extra={"shared_part_meshes": [WHEEL_ID]}, all_meshes=meshes, soot=grime(),
+        kit.export_vehicle(variant, ob, exp, entries, anchors, L, NOTES[variant] + COMMON, axles=kit.axle_table(entries[:2]), dry="noexport" in args, extra=extra, all_meshes=all_meshes, soot=grime(),
                            age=AGE[variant])
-        for o_ in [ob] + list(meshes.values()):
+        print(f"WAGON {variant}: {len(ob.data.polygons)} tris", flush=True)
+        for o_ in [ob] + list(all_meshes.values()):
             o_.hide_render = True
-        if "noexport" not in args:
+        if "review" in args and "noexport" not in args:
             import stage
-            stage.review(variant, args, shots=("far", "near"), targets={"near": (-0.3, 0.0, 1.6), "macro": (-1.2, -0.6, 1.7)}, angle=30.0, seed={"wagon_coal_a": 13, "wagon_van_a": 17, "wagon_brake_a": 19}[variant])
+            stage.review(variant, args, shots=("far", "near"), targets={"near": (-0.3, 0.0, 1.6), "macro": (-1.2, -0.6, 1.7)}, angle=30.0, seed=13)
             stage._cache.clear()
 
 

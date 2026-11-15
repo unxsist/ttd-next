@@ -87,7 +87,7 @@ MATERIALS = {
     "m_paint_cream":      (_srgb(236, 220, 176), 0.36, 0.0),  # coach upper panels
     "m_paint_grey":       (_srgb(122, 122, 116), 0.55, 0.0),  # goods wagon bodies: lead grey
     "m_lining":           (_srgb(204, 172, 92), 0.34, 0.0),   # straw lining (second pass: paler, less gold)
-    "m_roof":             (_srgb(172, 172, 166), 0.75, 0.0),  # coach and van roofs: white lead gone grey
+    "m_roof":             (_srgb(110, 110, 106), 0.75, 0.0),  # coach and van roofs: white lead gone grey under the smoke (quality pass: was 172, read as white from above)
     "m_wood":             (_srgb(108, 90, 72), 0.78, 0.0),    # bare old timber: footboards, wagon floors, boards whose paint has gone
     "m_wood_grey":        (_srgb(104, 104, 98), 0.72, 0.0),   # goods wagon boards and framing in lead grey paint. Named m_wood_* so the shared
                                                              # layer weathers it as wagon timber, not as engine enamel (second pass)

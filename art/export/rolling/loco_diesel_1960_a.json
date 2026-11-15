@@ -178,30 +178,32 @@
    1.2
   ]
  },
- "tris": 62516,
+ "tris": 65856,
  "materials": [
   "nosnow_black",
-  "m_paint_warn_yellow",
+  "m_paint_green_light",
+  "m_paint_green_dark",
   "m_paint_roof_grey",
   "glass_window",
   "nosnow_black_rubber",
-  "m_paint_rail_blue",
   "nosnow_floor_dark",
+  "m_paint_warn_yellow",
   "emit_head",
+  "emit_tail",
   "nosnow_lens_dark",
   "nosnow_steel",
-  "emit_tail",
   "m_paint_black_matt",
   "nosnow_carbon",
-  "nosnow_seat"
+  "nosnow_seat",
+  "m_paint_po_letter"
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 4226032,
+ "bytes": 4691824,
  "problems": [],
  "notes": "Raven class (1960), diesel, cabs at both ends. Bogies: one mesh used twice, each entry lists its wheelsets (positions relative to the pivot). Lamps: the -Y end's head lamps are lit (emit_head) and the +Y end's tail lamps (emit_tail); a train led by the +Y end should swap them (or show the vehicle turned round). glass_window: cab windows. left = -X, right = +X.  COLOR_0 (linear, grey only) = baked ambient occlusion times a soot airbrush; multiply base colour by its RGB; its A is 0 and is not opacity.",
  "length_over_couplers": 20.0,
- "tris_all_parts_drawn": 190260,
+ "tris_all_parts_drawn": 193600,
  "material_params": {
   "nosnow_black": {
    "base_color_linear": [
@@ -212,20 +214,29 @@
    "roughness": 0.5,
    "metallic": 0.0
   },
-  "m_paint_warn_yellow": {
+  "m_paint_green_light": {
    "base_color_linear": [
-    0.7305,
-    0.4125,
-    0.013
+    0.1559,
+    0.3231,
+    0.15
    ],
-   "roughness": 0.44,
+   "roughness": 0.4,
+   "metallic": 0.0
+  },
+  "m_paint_green_dark": {
+   "base_color_linear": [
+    0.0284,
+    0.1022,
+    0.0497
+   ],
+   "roughness": 0.4,
    "metallic": 0.0
   },
   "m_paint_roof_grey": {
    "base_color_linear": [
-    0.0762,
-    0.0802,
-    0.0802
+    0.2542,
+    0.2623,
+    0.2705
    ],
    "roughness": 0.62,
    "metallic": 0.0
@@ -248,15 +259,6 @@
    "roughness": 0.82,
    "metallic": 0.0
   },
-  "m_paint_rail_blue": {
-   "base_color_linear": [
-    0.0176,
-    0.0482,
-    0.1119
-   ],
-   "roughness": 0.42,
-   "metallic": 0.0
-  },
   "nosnow_floor_dark": {
    "base_color_linear": [
     0.0395,
@@ -266,11 +268,29 @@
    "roughness": 0.72,
    "metallic": 0.0
   },
+  "m_paint_warn_yellow": {
+   "base_color_linear": [
+    0.7305,
+    0.4125,
+    0.013
+   ],
+   "roughness": 0.44,
+   "metallic": 0.0
+  },
   "emit_head": {
    "base_color_linear": [
     1.0,
     0.9216,
     0.807
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "emit_tail": {
+   "base_color_linear": [
+    1.0,
+    0.0212,
+    0.0091
    ],
    "roughness": 0.5,
    "metallic": 0.0
@@ -292,15 +312,6 @@
    ],
    "roughness": 0.28,
    "metallic": 1.0
-  },
-  "emit_tail": {
-   "base_color_linear": [
-    1.0,
-    0.0212,
-    0.0091
-   ],
-   "roughness": 0.5,
-   "metallic": 0.0
   },
   "m_paint_black_matt": {
    "base_color_linear": [
@@ -327,6 +338,15 @@
     0.1384
    ],
    "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "m_paint_po_letter": {
+   "base_color_linear": [
+    0.807,
+    0.7605,
+    0.6308
+   ],
+   "roughness": 0.45,
    "metallic": 0.0
   }
  },
@@ -414,7 +434,19 @@
    "roughness_spread": 1.2,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_warn_yellow": {
+  "m_paint_green_light": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_green_dark": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -438,7 +470,7 @@
    "roughness_spread": 1.0,
    "uv": "TEXCOORD_0 in metres"
   },
-  "m_paint_rail_blue": {
+  "m_paint_warn_yellow": {
    "texture": "paint_enamel_worn",
    "library": "rolling",
    "covers_m": [
@@ -461,6 +493,18 @@
    "normal_strength": 0.3,
    "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paint_po_letter": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.14,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
   }
  },
  "wmask": {
@@ -468,11 +512,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 74.2,
-  "coverage": 0.705,
-  "area_m2": 537.69,
-  "borrowed_faces": 544,
-  "seconds": 97.1,
+  "px_per_m": 73.3,
+  "coverage": 0.689,
+  "area_m2": 538.27,
+  "borrowed_faces": 3852,
+  "seconds": 23.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -485,10 +529,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.271,
-   0.146,
-   0.123,
-   0.328
+   0.272,
+   0.147,
+   0.121,
+   0.327
   ]
  }
 }

@@ -23,6 +23,7 @@ FASCIA = [srgb("#C2602E"), srgb("#D8D4C8"), srgb("#6B4A35"), srgb("#C99A3A"), sr
 def build_precinct(seed=1965):
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1965"      # paint schemes per instance: each shop's fascia and infill panels its own (docs/art/town-colour.md)
     x0, x1, y0, y1 = -16.0, 16.0, -4.4, 6.6
     zg, zu = 3.7, 7.1                       # shop storey top, roof
     sh = pt.Shell(x0, y0, x1, y1, -0.2, zu)
@@ -51,7 +52,9 @@ def build_precinct(seed=1965):
     empty = 2
     for i, f in enumerate(fronts):
         g.push(f)
+        g.unit = 1 + i % 7
         tk.shopfront(g, sw - 0.5, zg - 0.45, rng, era="1965", door="left" if i % 2 else "right", fascia=0.01)
+        g.unit = 0
         if i == empty:
             # an empty unit: the glass whitewashed in swirls, a letting board with no words
             g.quad((-(sw - 0.5) / 2 + 0.05, 0.075, 0.4), ((sw - 0.5) / 2 - 0.05, 0.075, 0.4), ((sw - 0.5) / 2 - 0.05, 0.075, zg - 0.55), (-(sw - 0.5) / 2 + 0.05, 0.075, zg - 0.55),
@@ -69,7 +72,8 @@ def build_precinct(seed=1965):
     for i in range(nb):
         xa = -(W - 1.6) / 2 + i * bw + 0.03
         shop = min(int((xa + (W - 1.6) / 2) / (W - 1.6) * nshop), nshop - 1)
-        g.box((xa, 0.075, 0.03), (xa + bw - 0.06, 0.098, 0.72), "m_paint", jit(PANEL[shop], rng, 0.04))
+        with g.paint("panel_a", unit=1 + shop % 7, base=PANEL[shop]):
+            g.box((xa, 0.075, 0.03), (xa + bw - 0.06, 0.098, 0.72), "m_paint", jit(PANEL[shop], rng, 0.04))
     g.pop()
     for f in back_d:
         g.push(f)
@@ -89,7 +93,17 @@ def build_precinct(seed=1965):
     for i in range(nshop * 2):
         xa, xb = x0 + W * i / (nshop * 2) + 0.012, x0 + W * (i + 1) / (nshop * 2) - 0.012
         c = jit(FASCIA[(i // 2 + (i % 2) * 3) % len(FASCIA)] if i % 2 == 0 else FASCIA[(i // 2) % len(FASCIA)], rng, 0.05)
-        g.box((xa, yc - 0.12, cz0 - 0.08), (xb, yc + 0.02, cz1 + 0.5), "m_paint", c, bevel=True)
+        with g.paint("fascia", unit=1 + (i // 2) % 7, base=c, slots=("m_paint",)):      # each shop's panels its own colour, per instance
+            g.box((xa, yc - 0.12, cz0 - 0.08), (xb, yc + 0.02, cz1 + 0.5), "m_paint", c, bevel=True)
+    # each shop's lit plastic box sign across its two panels (2d's 1965 fascias; the empty unit has none)
+    import town_signs
+    k0 = rng.randrange(1000)
+    for i in range(nshop):
+        if i == empty:
+            continue
+        cx = x0 + (i + 0.5) * sw
+        hb = min(0.62, (sw - 0.5) / 8.0)
+        town_signs.board(g, "signs_1965", "fascia", k0 + i, cx, yc - 0.125, (cz0 + cz1 + 0.42) / 2 - hb / 2, hb, w=hb * 8.0)
     g.box((x0 + 0.02, yc - 0.14, cz1 + 0.5), (x1 - 0.02, yc + 0.3, cz1 + 0.6), "m_alu", tk.ALU)
     g.box((x0 + 0.02, yc - 0.13, cz0 - 0.12), (x1 - 0.02, yc + 0.2, cz0 - 0.06), "m_alu", tk.ALU)
     for i in range(16):
@@ -477,6 +491,7 @@ def build_filling_station(seed=1967):
     lightbox, an air line and a tyre rack."""
     rng = random.Random(seed)
     g = vg.Geo(seed)
+    g.era = "1965"
     band = [srgb("#C83A2A"), srgb("#E8E4D8"), srgb("#2A4A8A")]
     pad = tk.lane(g, -15.45, -11.45, 15.45, 11.45, rng, slot="m_stone_concrete", col=(0.8, 0.8, 0.78), z=0.1, seed=seed, puddles=2)
     # the canopy: a slab on six slim columns, a deep fascia in three bands, fittings in its soffit

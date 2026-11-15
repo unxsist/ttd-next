@@ -43,6 +43,8 @@ def stops(era):
         E.opt(f"stop_lorry_{era}_a", -8.0, y, 90.0)
     for y in (8.0, 16.0):
         E.opt(f"depot_road_{DEPOT[era]}_a", -8.0, y, 90.0)
+    E.opt(f"stop_bus_bay_{era}_a", -8.0, 0.0, 90.0)          # beside the drive-through stop, opening onto the road
+    E.opt(f"stop_lorry_kerb_{era}_a", 0.0, -24.0, 0.0)       # a goods stop on the road further down
     h = HOUSES[era]
     off = 8.0 if "1890" in h[0] else 12.0
     for i, y in enumerate((-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0)):
@@ -64,7 +66,9 @@ def stops(era):
     R.shoot(f"n3_stops_{era}", [("game", dict(shot=(120.0, 135.0, 1.4, 40.0), az=225.0, target=(-3.0, 0.0, 2.0))),
                                 ("near", dict(shot=(26.0, 85.0, 2.0, 26.0), az=235.0, target=(0.5, 0.5, 1.4))),
                                 ("depot", dict(shot=(34.0, 85.0, 2.0, 26.0), az=60.0, target=(-7.5, 12.0, 2.5))),
-                                ("bays", dict(shot=(34.0, 85.0, 2.0, 30.0), az=110.0, target=(-8.0, -12.0, 1.8)))])
+                                ("bays", dict(shot=(34.0, 85.0, 2.0, 30.0), az=110.0, target=(-8.0, -12.0, 1.8))),
+                                ("kerb", dict(shot=(26.0, 85.0, 2.0, 28.0), az=235.0, target=(0.0, -24.0, 1.2))),
+                                ("busbay", dict(shot=(24.0, 85.0, 2.0, 30.0), az=120.0, target=(-7.0, 0.0, 1.2)))])
 
 
 def industry(aid, surface="tarred"):

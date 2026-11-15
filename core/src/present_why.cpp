@@ -277,6 +277,14 @@ std::string why_problem(Err code, i32 n1, i32 n2) {
     case Err::RoadNotOwned: return "This road belongs to the town (or another company): only your own roads can be taken away.";
     case Err::VehicleInTheWay: return "A vehicle stands there. Wait until it has gone.";
     case Err::CurveInTheWay: return "A wide curve passes here: no other track on its tiles, and nothing joining it but straight track at its ends.";
+    // Aircraft and airports (docs/mechanics/18).
+    case Err::AirportTooSteep: return "The land here would have to move " + num(n1) + " m to make the field level (12 m at most). Find flatter ground.";
+    case Err::TownRefusesNoise:
+        return "The town will not have it: " + num(n2) + " of its houses lie under the take-offs and landings. Move the airport further out, turn it so the runway points away from the town, or build a smaller field.";
+    case Err::RunwayTooShort: return "That aircraft needs a runway of " + num(n2) + " tiles (" + num(n2 * 8) + " m), and one airport of the line has a shorter one (or grass, where it needs a paved runway).";
+    case Err::AirportsTooClose: return "The airports of an air line must be at least 2 km apart: for a shorter hop a train or a bus does better.";
+    case Err::AircraftUsingIt: return "An aircraft is on this airport or on its way to it. Send it elsewhere first.";
+    case Err::NotAnAirport: return "That station has no airport.";
     // Water (docs/core/api.md 22.8)
     case Err::CanalLandTooHigh:
         return "The land here is " + num(n1) + " m above the canal's banks, and a cutting can be at most " + num(n2) + " m deep. A lock would lift the canal, or lead it round lower ground.";
@@ -315,15 +323,31 @@ namespace wb {
 
 namespace why_impl {
 
+// 1234567 as "1,234,567"
+std::string count(i64 n) {
+    const std::string digits = num(n < 0 ? -n : n);
+    std::string out = n < 0 ? "-" : "";
+    for (std::size_t i = 0; i < digits.size(); ++i) {
+        if (i > 0 && (digits.size() - i) % 3 == 0) out += ',';
+        out += digits[i];
+    }
+    return out;
+}
+
+std::string capital(std::string t) {
+    if (!t.empty() && t[0] >= 'a' && t[0] <= 'z') t[0] = static_cast<char>(t[0] - 'a' + 'A');
+    return t;
+}
+
 // "42 passengers", "1 bag of mail", "30 t of coal"
 std::string amount_of(const Snapshot& s, u8 cargo, i64 n) {
-    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return num(n) + " units";
+    if (s.map == nullptr || s.map->content == nullptr || cargo >= s.map->content->cargo.size()) return count(n) + " units";
     const CargoType& ct = s.map->content->cargo[cargo];
-    if (ct.id == "passengers") return num(n) + (n == 1 ? " passenger" : " passengers");
-    if (ct.id == "mail") return num(n) + (n == 1 ? " bag of mail" : " bags of mail");
+    if (ct.id == "passengers") return count(n) + (n == 1 ? " passenger" : " passengers");
+    if (ct.id == "mail") return count(n) + (n == 1 ? " bag of mail" : " bags of mail");
     std::string name = ct.name;
     for (char& ch : name) ch = (ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch;
-    return num(n) + " t of " + name;
+    return count(n) + " t of " + name;
 }
 
 std::string cargo_name(const Snapshot& s, u8 cargo) {
@@ -391,20 +415,24 @@ std::string why_flow(const Snapshot& s, const FlowView& f) {
     const std::string from = place_name(s, f.from);
     const std::string to = place_name(s, f.to);
     std::string out;
-    if (f.potential > 0)
-        out = people ? "About " + num(f.potential) + " people a month would travel from " + from + " to " + to + "."
+    if (f.from == f.to)
+        out = people ? "About " + count(f.potential) + " people a month would travel within " + from + "."
+                     : "About " + amount_of(s, f.cargo, f.potential) + " a month could go about " + from + ".";
+    else if (f.potential > 0)
+        out = people ? "About " + count(f.potential) + " people a month would travel from " + from + " to " + to + "."
                      : "About " + amount_of(s, f.cargo, f.potential) + " a month could go from " + from + " to " + to + ".";
     else
-        out = (people ? "People travel from " : amount_of(s, f.cargo, f.carried_last_month) + " went from ") + from + " to " + to + ".";
-    if (f.state == FlowState::Unserved) return out + " You carry none of " + (people ? "them" : "it") + ": no line of yours connects the two.";
+        out = (people ? std::string("People travel") : capital(cargo_name(s, f.cargo)) + " goes") + " from " + from + " to " + to + ".";
+    if (f.state == FlowState::Unserved)
+        return out + " You carry none of " + (people ? "them" : "it") + (f.from == f.to ? ": no line of yours runs within it." : ": no line of yours connects the two.");
     if (f.carried_last_month > 0) {
         out += " You carried " + amount_of(s, f.cargo, f.carried_last_month) + " last month";
-        if (f.waiting > 0) out += ", and " + num(f.waiting) + " more " + (f.waiting == 1 ? "is" : "are") + " on the way";
+        if (f.waiting > 0) out += ", and " + count(f.waiting) + " more " + (f.waiting == 1 ? "is" : "are") + " waiting at your stations";
         out += ".";
     } else if (f.waiting > 0) {
-        out += " " + amount_of(s, f.cargo, f.waiting) + (f.waiting == 1 ? " is" : " are") + " on the way; none arrived last month.";
-    } else {
-        out += " You carried " + amount_of(s, f.cargo, f.carried_month) + " so far this month.";
+        out += " " + capital(amount_of(s, f.cargo, f.waiting)) + (f.waiting == 1 ? " is" : " are") + " waiting at your stations; none arrived last month.";
+    } else if (f.carried_month > 0) {
+        out += " You have carried " + amount_of(s, f.cargo, f.carried_month) + " so far this month.";
     }
     if (f.state == FlowState::Stuck) out += " Some of them cannot get there from where they wait: a line they need is gone.";
     return out;

@@ -52,9 +52,12 @@ namespace
 	FLoadedView GWbLoadedView;
 	FString GWbMapName = TEXT("Marlvale");      // the county of the game being played, as the saves name it
 
-	FKey* CamKeys() { static FKey Keys[11]; return Keys; }
-	const TCHAR* const CamKeyIds[11] = { TEXT("cam.fwd"), TEXT("cam.back"), TEXT("cam.left"), TEXT("cam.right"), TEXT("cam.turn_left"), TEXT("cam.turn_right"),
-		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home") };
+	FKey* CamKeys() { static FKey Keys[13]; return Keys; }      // NumWorldKeys
+	// The world's keys, by the index the world reads them with (AWbCameraPawn::KeyFor(i, default)): 11 and 12 are the
+	// building engineer's (night 3): go to the selection, and turn a station or depot before placing it.
+	constexpr int32 NumWorldKeys = 13;
+	const TCHAR* const CamKeyIds[NumWorldKeys] = { TEXT("cam.fwd"), TEXT("cam.back"), TEXT("cam.left"), TEXT("cam.right"), TEXT("cam.turn_left"), TEXT("cam.turn_right"),
+		TEXT("cam.tilt_up"), TEXT("cam.tilt_down"), TEXT("cam.zoom_in"), TEXT("cam.zoom_out"), TEXT("cam.home"), TEXT("cam.focus"), TEXT("opt.rotate") };
 
 	bool IsScriptRun() { FString V; return FParse::Value(FCommandLine::Get(), TEXT("wbuiscript="), V); }
 	/** A scripted run starts from the default settings unless it is the test of keeping them (-wbkeepsettings). */
@@ -416,8 +419,8 @@ void UWbUiSubsystem::ApplySettings(int32 Tab, bool bStart)
 		const float Step = FMath::Pow(TuneBase(TEXT("cam.zoom_step"), 0.84f), S.ZoomPct / 100.0f);
 		SetTune(TEXT("cam.zoom_step"), S.bInvertZoom ? 1.0f / Step : Step);
 		FKey* Keys = CamKeys();
-		for (int32 i = 0; i < 11; ++i) { Keys[i] = Ui->KeyOf(FName(CamKeyIds[i])); }
-		AWbCameraPawn::KeyFor = [](int32 I, const FKey& Def) { const FKey* K = CamKeys(); return I >= 0 && I < 11 && K[I].IsValid() ? K[I] : Def; };
+		for (int32 i = 0; i < NumWorldKeys; ++i) { Keys[i] = Ui->KeyOf(FName(CamKeyIds[i])); }
+		AWbCameraPawn::KeyFor = [](int32 I, const FKey& Def) { const FKey* K = CamKeys(); return I >= 0 && I < NumWorldKeys && K[I].IsValid() ? K[I] : Def; };
 	}
 	if (Tab == -1 || Tab == 4)
 	{

@@ -231,3 +231,27 @@ for _m in ("n3_wood", "n3_steel", "n3_oil", "n3_stops", "n3_loads"):
             raise
         continue
     ASSETS.update(_mod.ASSETS)
+
+
+# The pile anchors carry the simulation's cargo ids (content/cargo.wbdata, core 3): the sawmill makes planks and pulp, the
+# mine iron_ore. The generators name some by their look; rename them here as the asset is built.
+def _cargo_piles(build, rename):
+    def run():
+        b = build()
+        a = b["main"].anchors
+        for old in sorted(k for k in list(a) if k.startswith("pile_")):
+            for frm, to in rename:
+                if old.startswith(frm + "_") and old[len(frm) + 1:].isdigit():
+                    n = int(old[len(frm) + 1:])
+                    new = to(n) if callable(to) else f"{to}_{n}"
+                    a[new] = a.pop(old)
+                    break
+        return b
+    return run
+
+
+_SAW = [("pile_timber", lambda n: f"pile_planks_{n}" if n < 4 else f"pile_pulp_{n - 4}")]
+for _id, _rn in (("industry_sawmill_1890_a", _SAW), ("industry_sawmill_1975_a", _SAW),
+                 ("industry_ironmine_1890_a", [("pile_ore", "pile_iron_ore")]), ("industry_ironmine_1970_a", [("pile_ore", "pile_iron_ore")])):
+    if _id in ASSETS:
+        ASSETS[_id]["build"] = _cargo_piles(ASSETS[_id]["build"], _rn)

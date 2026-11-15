@@ -38,7 +38,7 @@
   "coverage": 0.651,
   "area_m2": 79.55,
   "borrowed_faces": 0,
-  "seconds": 77.7,
+  "seconds": 5.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -69,5 +69,5 @@
   6.0,
   2.4
  ],
- "cargo": "timber"
+ "cargo": "planks"
 }

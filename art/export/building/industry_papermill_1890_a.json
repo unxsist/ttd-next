@@ -50,13 +50,43 @@
    11.0,
    32.1
   ],
+  "pile_paper_0": [
+   3.4,
+   -13.4,
+   0.129
+  ],
+  "pile_paper_1": [
+   5.8,
+   -13.4,
+   0.13
+  ],
+  "pile_paper_2": [
+   8.2,
+   -13.4,
+   0.13
+  ],
+  "pile_paper_3": [
+   3.4,
+   -10.0,
+   0.13
+  ],
+  "pile_paper_4": [
+   5.8,
+   -10.0,
+   0.13
+  ],
+  "pile_paper_5": [
+   8.2,
+   -10.0,
+   0.131
+  ],
   "door": [
    -2.8,
    -15.95,
    0.0
   ]
  },
- "tris": 45247,
+ "tris": 45243,
  "materials": [
   "m_ashlar_trim",
   "m_matte",
@@ -85,7 +115,7 @@
  ],
  "vertex_color": true,
  "textures": 40,
- "bytes": 76941912,
+ "bytes": 76936428,
  "problems": [],
  "notes": "A brick paper mill of about 1890 on 4 x 4 tiles: a long machine house with round-headed iron windows, a louvred ridge lantern and a door open on the dark (the paper machines steam all the time: anchors steam_a..c on the ridge); a three-storey finishing house with sash windows, stone bands and a hoist over its loading doors, bales of rags and pulp below; a boiler house with its firing door open (emit_hearth, anchor light_firing) and a 32 m round chimney; a riveted sectional water tank on a brick tower; a stone-kerbed settling pond; a wood yard of pulpwood bolts in long ricks, the cut ends showing; a timber carriage on the setted lane from the gate in a low brick wall. Anchors: chimney_a, chimney_b (the finishing house fire), steam_a..c, light_firing, door. Front (-Y) is the gate and road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on glass_water_puddle set into hollows of it.",
  "wmask": {
@@ -93,11 +123,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 10.4,
-  "coverage": 0.455,
-  "area_m2": 4381.61,
-  "borrowed_faces": 12113,
-  "seconds": 11.2,
+  "px_per_m": 10.8,
+  "coverage": 0.486,
+  "area_m2": 4342.72,
+  "borrowed_faces": 12017,
+  "seconds": 31.5,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -110,10 +140,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.278,
-   0.028,
-   0.156,
-   0.574
+   0.282,
+   0.029,
+   0.162,
+   0.558
   ]
  },
  "footprint_m": [

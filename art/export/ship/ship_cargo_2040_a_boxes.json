@@ -41,7 +41,7 @@
   "coverage": 0.705,
   "area_m2": 4230.28,
   "borrowed_faces": 2400,
-  "seconds": 13.4,
+  "seconds": 8.6,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -70,9 +70,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_orange": {
@@ -82,9 +82,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_green": {
@@ -94,9 +94,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_red": {
@@ -106,9 +106,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_blue": {
@@ -118,9 +118,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   },
   "m_box_brown": {
@@ -130,9 +130,9 @@
     2.0,
     2.0
    ],
-   "albedo_gain": 0.6,
-   "normal_strength": 0.8,
-   "roughness_spread": 1.0,
+   "albedo_gain": 0.3,
+   "normal_strength": 0.35,
+   "roughness_spread": 0.6,
    "uv": "TEXCOORD_0 in metres"
   }
  }

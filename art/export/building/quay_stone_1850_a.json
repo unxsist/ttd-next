@@ -1,0 +1,337 @@
+{
+ "id": "quay_stone_1850_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -4.52,
+   -6.5
+  ],
+  "max": [
+   4.0,
+   4.0,
+   1.15
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "berth_centre": [
+   0.0,
+   -3.92,
+   -2.0
+  ],
+  "pile_0": [
+   -1.5,
+   0.8,
+   0.0
+  ],
+  "pile_1": [
+   1.8,
+   0.8,
+   0.0
+  ],
+  "crane_0": [
+   -2.0,
+   -1.4,
+   0.0
+  ],
+  "lamp": [
+   3.6,
+   -2.72,
+   0.0
+  ]
+ },
+ "tris": 5008,
+ "materials": [
+  "m_ashlar",
+  "m_ashlar_wet",
+  "m_ashlar_trim",
+  "m_cobble",
+  "m_iron_paint",
+  "m_iron",
+  "m_timber_pile",
+  "m_timber_dark",
+  "m_timber_oak",
+  "m_canvas",
+  "m_rope_dark",
+  "m_rope"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 446488,
+ "problems": [],
+ "notes": "granite quay of about 1860: a station part (quay), one tile. Front (the water) at -Y. Origin on the quay surface at the tile centre.",
+ "wmask": {
+  "file": "quay_stone_1850_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 45.4,
+  "coverage": 0.771,
+  "area_m2": 391.89,
+  "borrowed_faces": 0,
+  "seconds": 5.7,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.309,
+   0.024,
+   0.164,
+   0.371
+  ]
+ },
+ "water": {
+  "water_z": -2.0,
+  "water_z_range": [
+   -3.0,
+   -1.0
+  ],
+  "water_edge_y": -3.92,
+  "wall_bottom_z": -6.5,
+  "wet_slots": [
+   "m_ashlar_wet"
+  ],
+  "note": "z = 0 is the quay's surface; the water stands 1 to 3 m below it (water_z per placement)"
+ },
+ "water_edge_y": -3.92,
+ "water_z": -2.0,
+ "module": "quay",
+ "era": 1850,
+ "crane_rails_y": null,
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.75,
+ "surfaces": {
+  "m_ashlar": {
+   "texture": "limestone_ashlar",
+   "library": "world",
+   "covers_m": [
+    2.3678,
+    2.5938
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.9,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ashlar_wet": {
+   "texture": "stone_wet_algae",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.9,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ashlar_trim": {
+   "texture": "limestone_ashlar",
+   "library": "world",
+   "covers_m": [
+    2.3678,
+    2.5938
+   ],
+   "albedo_gain": 0.7,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_cobble": {
+   "texture": "cobblestone",
+   "library": "world",
+   "covers_m": [
+    1.8789,
+    2.095
+   ],
+   "albedo_gain": 0.9,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_pile": {
+   "texture": "quay_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_dark": {
+   "texture": "timber_tarred",
+   "library": "ships",
+   "covers_m": [
+    1.5,
+    1.5
+   ],
+   "albedo_gain": 0.6,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_timber_oak": {
+   "texture": "lock_gate_timber",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.8,
+   "normal_strength": 1.0,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_canvas": {
+   "texture": "cinder_ash",
+   "library": "world",
+   "covers_m": [
+    1.0804,
+    1.0804
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_ashlar": {
+   "base_color_linear": [
+    0.305,
+    0.2705,
+    0.2086
+   ],
+   "roughness": 0.82,
+   "metallic": 0.0
+  },
+  "m_ashlar_wet": {
+   "base_color_linear": [
+    0.0612,
+    0.0648,
+    0.0452
+   ],
+   "roughness": 0.35,
+   "metallic": 0.0
+  },
+  "m_ashlar_trim": {
+   "base_color_linear": [
+    0.3515,
+    0.314,
+    0.2462
+   ],
+   "roughness": 0.78,
+   "metallic": 0.0
+  },
+  "m_cobble": {
+   "base_color_linear": [
+    0.1812,
+    0.162,
+    0.1384
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_iron_paint": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "m_timber_pile": {
+   "base_color_linear": [
+    0.0887,
+    0.0648,
+    0.0423
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_timber_dark": {
+   "base_color_linear": [
+    0.0423,
+    0.0273,
+    0.0176
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_timber_oak": {
+   "base_color_linear": [
+    0.1384,
+    0.0887,
+    0.0482
+   ],
+   "roughness": 0.8,
+   "metallic": 0.0
+  },
+  "m_canvas": {
+   "base_color_linear": [
+    0.162,
+    0.15,
+    0.107
+   ],
+   "roughness": 0.88,
+   "metallic": 0.0
+  },
+  "m_rope_dark": {
+   "base_color_linear": [
+    0.0452,
+    0.0343,
+    0.0212
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  },
+  "m_rope": {
+   "base_color_linear": [
+    0.2159,
+    0.15,
+    0.0762
+   ],
+   "roughness": 0.9,
+   "metallic": 0.0
+  }
+ }
+}

@@ -69,6 +69,7 @@ MATS = {
     "m_ship_buff": (_s(176, 140, 82), 0.50, 0.0),     # masts, derricks, ventilators of the 1930s
     "m_ship_black": (_s(24, 24, 25), 0.55, 0.0),
     "m_ship_red": (_s(140, 34, 26), 0.50, 0.0),
+    "m_ship_oxide": (_s(88, 40, 30), 0.55, 0.0),      # red oxide on old ironwork (cranes)
     "m_ship_grey": (_s(108, 112, 112), 0.55, 0.0),
     "m_ship_deck": (_s(92, 50, 38), 0.78, 0.0),       # red-brown steel deck paint, walked on
     "m_ship_green": (_s(38, 70, 48), 0.55, 0.0),      # deck green (hatch coamings, winches)
@@ -127,16 +128,16 @@ SURF_SHIPS = {      # the same slots on the ships' own swatches, once surfaces_b
     "m_hull_paint": ("hull_steel_painted", 0.55, 0.35, 1.0, False), "m_hull_black": ("hull_steel_painted", 0.6, 0.35, 1.0, False),
     "m_hull_boot": ("hull_steel_painted", 0.45, 0.3, 1.0, False), "nosnow_hull_under": ("hull_steel_red", 0.6, 0.35, 1.0, False),
     "m_ship_white": ("paint_white_superstructure", 0.5, 0.25, 1.0, False), "m_ship_cream": ("paint_white_superstructure", 0.5, 0.25, 1.0, False),
-    "m_ship_buff": ("paint_white_superstructure", 0.5, 0.25, 1.0, False), "m_ship_red": ("hull_steel_painted", 0.45, 0.3, 1.0, False),
+    "m_ship_buff": ("paint_white_superstructure", 0.5, 0.25, 1.0, False), "m_ship_red": ("hull_steel_painted", 0.45, 0.3, 1.0, False), "m_ship_oxide": ("hull_steel_rusty", 0.5, 0.4, 1.0, False),
     "m_ship_black": ("hull_steel_painted", 0.5, 0.3, 1.0, False), "m_ship_green": ("hull_steel_painted", 0.45, 0.3, 1.0, False),
     "m_ship_grey": ("hull_steel_painted", 0.5, 0.3, 1.0, False), "m_ship_blue": ("hull_steel_painted", 0.45, 0.3, 1.0, False),
     "m_ship_deck": ("hull_steel_rusty", 0.6, 0.45, 1.0, False), "m_ship_dark": ("hull_steel_painted", 0.5, 0.3, 1.0, False),
     "m_timber_tar": ("timber_tarred", 0.8, 1.0, 0.8, False), "m_timber_deck": ("deck_planks", 0.85, 1.0, 0.8, False),
     "m_timber_oak": ("lock_gate_timber", 0.8, 1.0, 0.8, False), "m_timber_dark": ("timber_tarred", 0.6, 0.8, 0.8, False),
-    "m_box_red": ("container_side", 0.6, 0.8, 1.0, False), "m_box_blue": ("container_side", 0.6, 0.8, 1.0, False),
-    "m_box_green": ("container_side", 0.6, 0.8, 1.0, False), "m_box_grey": ("container_side", 0.6, 0.8, 1.0, False),
-    "m_box_orange": ("container_side", 0.6, 0.8, 1.0, False), "m_box_white": ("container_side", 0.6, 0.8, 1.0, False),
-    "m_box_brown": ("container_side", 0.6, 0.8, 1.0, False),
+    "m_box_red": ("container_side", 0.3, 0.35, 0.6, False), "m_box_blue": ("container_side", 0.3, 0.35, 0.6, False),
+    "m_box_green": ("container_side", 0.3, 0.35, 0.6, False), "m_box_grey": ("container_side", 0.3, 0.35, 0.6, False),
+    "m_box_orange": ("container_side", 0.3, 0.35, 0.6, False), "m_box_white": ("container_side", 0.3, 0.35, 0.6, False),
+    "m_box_brown": ("container_side", 0.3, 0.35, 0.6, False),
 }
 try:
     import surf as _surf

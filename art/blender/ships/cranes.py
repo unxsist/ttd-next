@@ -54,6 +54,32 @@ def lattice(p0, p1, w, h, slot, bays=10, name="lattice", up=(0, 0, 1)):
     return o
 
 
+def taper_box(pts, w0, w1, h0, h1, slot, name="girder", part=None):
+    """A box girder swept along a 3D path in the YZ plane, tapering from (w0, h0) to (w1, h1); w across X, h in the plane."""
+    P = np.array(pts, float)
+    n = len(P)
+    V, F = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        T = P[min(i + 1, n - 1)] - P[max(i - 1, 0)]
+        T /= np.linalg.norm(T)
+        X = np.array([1.0, 0.0, 0.0])
+        N = np.cross(T, X)
+        w, h = w0 + (w1 - w0) * t, h0 + (h1 - h0) * t
+        for (a, b) in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            V.append(tuple(P[i] + X * a * w / 2 + N * b * h / 2))
+    for i in range(n - 1):
+        for k in range(4):
+            k1 = (k + 1) % 4
+            F.append((4 * i + k, 4 * i + k1, 4 * (i + 1) + k1, 4 * (i + 1) + k))
+    F.append((3, 2, 1, 0))
+    F.append(tuple(4 * (n - 1) + k for k in range(4)))
+    ob = rs.mesh(name, V, F, slot, part or name, True)
+    rs.recalc(ob)
+    rs.sharp(ob, 30.0)
+    return ob
+
+
 def hook(x, y, z_top, drop, slot=BLK):
     o = [rs.tube([(x, y, z_top), (x, y, z_top - drop)], 0.025, sk.IRON, 4, name="hook_chain", part="hook")]
     o.append(sk.box(x - 0.18, x + 0.18, y - 0.12, y + 0.12, z_top - drop - 0.5, z_top - drop, slot, 0.02, "hook_block", "hook", grid=0))
@@ -75,17 +101,29 @@ def crane_1880():
     slew.append(sk.box(0.2, 1.0, 2.6, 2.62, 0.7, 1.9, "m_timber_oak", 0.01, "door", "house", grid=0))
     slew.append(rs.revolve([(0, 0), (0.16, 0), (0.15, 2.6), (0.2, 2.65), (0.2, 2.75), (0, 2.75)], "Z", (0.6, 1.8, 2.6), 12, BLK, "chimney", "house"))
     slew.append(sk.box(-1.1, 1.1, 2.6, 3.4, 0.0, 1.4, IRONP, 0.04, "counterweight", "house", grid=0.6))
-    # the jib: a riveted box of plates curving up from the house's front and out over the water
-    pts = []
-    for t in np.linspace(0, 1, 18):
-        a = math.radians(-20 + 115 * t)
-        pts.append((0.0, -0.4 - 8.2 * (1 - math.cos(a * 0.62)) - 2.0 * t, 0.6 + 9.0 * math.sin(min(a, math.radians(85))) * 0.95 - 1.0 * t * t))
-    pts = [(0.0, -0.3, 0.2)] + pts[1:]
+    # the jib: a riveted box girder of plates, rising from the slewing frame in front of the house and curving out over the
+    # water (a quarter ellipse), tapering toward its head; flanges and rivet strips along its edges
+    JIB = "m_ship_oxide"
+    pts = [(0.0, -0.75 - 8.6 * (1 - math.cos(t)), -0.2 + 9.2 * math.sin(t)) for t in np.linspace(0.0, math.pi / 2 * 0.97, 24)]
     tip = pts[-1]
-    slew.append(rs.bar(pts, 0.72, 0.95, IRONP, 0.02, "jib", "jib", up=(1, 0, 0)))
-    for sx in (-0.37, 0.37):
-        slew.append(rs.bar([(sx, p[1], p[2]) for p in pts], 0.03, 1.05, IRONP, 0.004, "jib_flange", "jib", up=(1, 0, 0)))
-    slew.append(rs.revolve([(0, -0.2), (0.35, -0.2), (0.35, 0.2), (0, 0.2)], "X", (0.0, tip[1] - 0.25, tip[2] - 0.1), 16, IRONP, "jib_sheave", "jib"))
+    slew.append(taper_box(pts, 0.62, 0.34, 1.15, 0.5, JIB, "jib", "jib"))
+    for sx in (-1, 1):
+        for sb in (-1, 1):
+            edge = []
+            for i, p in enumerate(pts):
+                t = i / (len(pts) - 1)
+                P = np.array(p)
+                T = np.array(pts[min(i + 1, len(pts) - 1)]) - np.array(pts[max(i - 1, 0)])
+                T /= np.linalg.norm(T)
+                N = np.cross(T, np.array([1.0, 0.0, 0.0]))
+                w, h = 0.62 + (0.34 - 0.62) * t, 1.15 + (0.5 - 1.15) * t
+                edge.append(tuple(P + np.array([sx * (w / 2 + 0.012), 0, 0]) + N * sb * (h / 2 - 0.03)))
+            slew.append(rs.tube(edge, 0.025, JIB, 5, name="jib_angle", part="jib"))
+    # the frame that carries the jib's foot, the tie back to the house, the head's sheave
+    slew.append(sk.box(-0.55, 0.55, -1.4, 0.2, -0.3, 0.5, JIB, 0.02, "jib_foot", "jib", grid=0))
+    slew.append(rs.tube([(0.0, 0.2, 1.2), (0.0, -2.6, 6.0)], 0.06, sk.IRON, 6, name="tie", part="jib"))
+    slew.append(rs.revolve([(0, -0.18), (0.32, -0.18), (0.32, 0.18), (0, 0.18)], "X", (0.0, tip[1] - 0.15, tip[2] - 0.05), 16, IRONP, "jib_sheave", "jib"))
+    tip = (tip[0], tip[1] + 0.35, tip[2] + 0.4)
     slew += hook(0.0, tip[1] - 0.6, tip[2] - 0.4, 6.0)
     return body, slew, {"axis": [0, 0, 1], "at": [0.0, 0.0, zs]}, None, {"smoke": [0.6, 1.8, zs + 5.35], "hook": [0.0, tip[1] - 0.6, tip[2] - 7.2]}
 

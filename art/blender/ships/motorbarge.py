@@ -181,6 +181,10 @@ def gear(H):
     o.append(sk.coil(-1.2, 18.2, float(H.sheer(18.2)) + 0.02, r=0.28, turns=4, rr=0.018, slot="m_rope"))
     o += H.strake_bar(-18.4, 18.8, 0.45, r=0.05, slot=BLK, name="rubbing_low")
     o += H.strake_bar(-17.0, 18.6, float(H.sheer(0.0)) - 0.12, r=0.045, slot="m_hull_paint2", name="rubbing_high")
+    # the name on the bow and the home port on the stern, in the company's secondary (2d's names_barge1905 / 1965)
+    job, (nm, port) = NAMES[VID]
+    o += sk.hull_name(H, job, nm, -16.2, 0.64, 1.7, 0.28)
+    o += sk.hull_name(H, job, port, 17.4, 0.64, 1.2, 0.17)
     # the house pennant on its staff at the stern (two colours, swallowtail), a little wind in it
     zs_ = float(H.sheer(19.0))
     o.append(rs.tube([(0.0, 19.05, zs_), (0.0, 19.25, zs_ + 2.4)], 0.025, VARN, 8, name="ensign_staff", part="aft"))
@@ -348,6 +352,10 @@ def cargo_parts(H):
     return parts, entries
 
 
+NAMES = {"ship_motorbarge_1905_a": ("names_barge1905", ((0.0, 0.12, 0.58, 0.38), (0.58, 0.12, 1.0, 0.38))),
+         "ship_motorbarge_1905_tank_a": ("names_barge1905", ((0.0, 0.38, 0.58, 0.62), (0.58, 0.38, 1.0, 0.62))),
+         "ship_motorbarge_1965_a": ("names_barge1965", ((0.0, 0.12, 0.6, 0.38), (0.6, 0.12, 1.0, 0.38))),
+         "ship_motorbarge_1965_tank_a": ("names_barge1965", ((0.0, 0.38, 0.6, 0.62), (0.6, 0.38, 1.0, 0.62)))}
 VARIANTS = {
     "ship_motorbarge_1905_tank_a": dict(modern=False, tank=True, deck="m_ship_green", era=1910, era_to=1965, speed=14, cap=330, paint="#3a2a24", age=0.7,
                                         notes="Riveted tank barge of about 1915 for oil and fuel (the 1905 motor barge's hull with a tank deck): expansion trunk, domes, "

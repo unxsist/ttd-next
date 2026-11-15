@@ -1047,8 +1047,8 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
   LOW water**, copings at N + 1. In a head -Y is the outer end and +Y the chamber; the gates hang at y = -3 (a metre in
   from the outer edge). The upper head has the breast wall and its sill at +N. Gate leaves are parts listed in each head's
   sidecar: `lock_gate_lower_a_rN_r` / `_l` (lower heads, at.z = 0) and `lock_gate_upper_a_r` / `_l` (upper heads, at.z =
-  N): kind `gate`, axis Z, `at` = the heel post's axis (x = +-3.12, y = -3), `closed_deg` -18 / +18 (the mitre points into
-  the chamber), `open_deg` -88 / +88 (folded into the wall recesses on the chamber side), `swing_s` 6. The `water` block
+  N): kind `gate`, axis Z, `at` = the heel post's axis (x = +-3.12, y = -3), `closed_deg` (right/left leaf) -18 / +18 in a lower head and +18 / -18 in an upper head (the mitre always points
+  upstream: into the chamber at the low end, out to the upper pound at the high end), `open_deg` -88 / +88 (folded into the wall recesses on the chamber side), `swing_s` 6. The `water` block
   gives `low_z`, `high_z`, `bed_z`, `coping_z`, `chamber_x`, `gate_y`. Exported without a footprint (like the weir: they
   run to the tile's edges and the towpath over them).
 - Quays (station parts): `quay_stone_1850_a`, `quay_concrete_1950_a`, one tile, the water edge at -Y (`water_edge_y`), top

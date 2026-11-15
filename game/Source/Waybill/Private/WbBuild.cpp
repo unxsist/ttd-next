@@ -39,7 +39,10 @@ struct AWbBuild::FPlanData
 
 namespace
 {
-	const FLinearColor ColBuild(0.62f, 0.86f, 1.0f, 0.95f);
+	// Engine A: the ghost is track to be: thin bright rails, green-white where it can be built, amber where the plan is held
+	// up elsewhere, red where this piece is refused; the formation's edges and sleeper ticks faint under them.
+	const FLinearColor ColBuild(0.74f, 1.0f, 0.80f, 0.95f);
+	const FLinearColor ColWarn(1.0f, 0.74f, 0.28f, 0.95f);
 	const FLinearColor ColBed(0.62f, 0.86f, 1.0f, 0.30f);
 	const FLinearColor ColKeep(0.85f, 0.90f, 1.0f, 0.16f);
 	const FLinearColor ColRemove(1.0f, 0.55f, 0.15f, 0.95f);
@@ -1024,7 +1027,7 @@ void AWbBuild::StartLaying(const TSharedPtr<FPlanData>& Laying)
 	State.bLaying = true;
 	if (LayCount == 0) { LayT = 0.0; LayDur = 0.0; FinishLaying(); return; }
 	const FWbTune& T = FWbTune::Get();
-	LayDur = FMath::Clamp(double(T.F(TEXT("build.lay_s_per_piece"), 0.03f)) * LayCount, 0.3, double(T.F(TEXT("build.lay_max_s"), 1.1f)));
+	LayDur = FMath::Clamp(double(T.F(TEXT("build.lay_s_per_piece"), 0.025f)) * LayCount, 0.25, double(T.F(TEXT("build.lay_max_s"), 0.9f)));   // under a second
 	LayT = 0.0;
 	LayFront = 0.0;
 	const int32 Step = FMath::Max(1, FMath::CeilToInt32(LayCount / 18.0));
@@ -1271,9 +1274,18 @@ void AWbBuild::BuildGhost()
 					if (ArcLaid < 1.0) { Box(A + Up * 0.6, B + Up * 0.6, BedW * 1.15, 0.06, Faded(ColHead, 0.9f * float(1.0 - ArcLaid))); }
 					continue;
 				}
+				const FLinearColor ArcLine = State.bOk ? ColBuild : ColWarn;
 				if (C.layer == wb::kLayerGuide) { Box(A - Up * 0.97, B - Up * 0.97, 2.9, 1.94, ColBridge); }
-				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
-				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ColBuild);
+				else
+				{
+					// Engine A: the formation's faint edges along the arc, and a sleeper tick every two metres.
+					const double EdgeOff = FMath::Max(1.4, BedW * 0.5), EW = FMath::Max(0.07, RailW * 0.55);
+					Box(A + Side * EdgeOff + Up * 0.12, B + Side * EdgeOff + Up * 0.12, EW, 0.04, Faded(ArcLine, 0.38f));
+					Box(A - Side * EdgeOff + Up * 0.12, B - Side * EdgeOff + Up * 0.12, EW, 0.04, Faded(ArcLine, 0.38f));
+					if (RailW <= 0.45 && (i & 1) == 0) { Box(A - Side * 1.25 + Up * 0.2, A + Side * 1.25 + Up * 0.2, EW * 1.6, 0.05, Faded(ArcLine, 0.5f)); }
+				}
+				Box(A + Side * Half + Up * 0.45, B + Side * Half + Up * 0.45, RailW, 0.11, ArcLine);
+				Box(A - Side * Half + Up * 0.45, B - Side * Half + Up * 0.45, RailW, 0.11, ArcLine);
 			}
 		}
 	}
@@ -1319,7 +1331,7 @@ void AWbBuild::BuildGhost()
 		// Engine A: how far this piece is laid (or lifted) while the plan goes down: -1 not being laid, 0 not yet, 1 done.
 		const int32* LayRankOf = bLayingNow ? LayRank.Find(ItemIndex) : nullptr;
 		const double Laid = LayRankOf ? LaidOf(*LayRankOf) : -1.0;
-		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : ColBuild;
+		FLinearColor Line = Item.bad ? ColBad : bRemove ? ColRemove : bKeep ? ColKeep : Item.layer == wb::kLayerTunnel ? ColTunnel : State.bOk ? ColBuild : ColWarn;
 		if (Item.what == wb::PlanWhat::Rail && Map.has_tile(Item.x, Item.y))
 		{
 			// rail (the decades): a converted tile: its pieces in the kind's colour (wires blue-white with the contact
@@ -1442,9 +1454,22 @@ void AWbBuild::BuildGhost()
 					if (Mid.Z - 0.4 - Foot > 1.0) { Box(FVector(Mid.X, Mid.Y, Foot), FVector(Mid.X, Mid.Y, Mid.Z - 0.4), bEW ? 3.6 : 1.4, bEW ? 1.4 : 3.6, Item.bad ? Faded(ColBad, 0.5f) : ColBridge); }
 				}
 			}
-			else if (!bKeep)
+			else if (!bKeep && !bOnArc)
 			{
-				Box(A + Up * 0.15, B + Up * 0.15, BedW, 0.06, Faded(Line, 0.30f));
+				// Engine A: the formation as two faint edges with sleeper ticks across, not a slab.
+				const double EdgeOff = FMath::Max(1.4, BedW * 0.5), EW = FMath::Max(0.07, RailW * 0.55);
+				const FLinearColor Faint = Faded(Line, 0.38f);
+				Box(A + Side * EdgeOff + Up * 0.12, B + Side * EdgeOff + Up * 0.12, EW, 0.04, Faint);
+				Box(A - Side * EdgeOff + Up * 0.12, B - Side * EdgeOff + Up * 0.12, EW, 0.04, Faint);
+				if (RailW <= 0.45)
+				{
+					const int32 N = FMath::Max(1, FMath::RoundToInt32(FVector::Dist2D(A, B) / 1.6));
+					for (int32 k = 0; k < N; ++k)
+					{
+						const FVector Pk = A + (B - A) * ((k + 0.5) / N) + Up * 0.2;
+						Box(Pk - Side * 1.25, Pk + Side * 1.25, EW * 1.6, 0.05, Faded(Line, 0.5f));
+					}
+				}
 			}
 			const double Half = FMath::Max(0.7175, RailW * 1.6);
 			if (!bOnArc || Item.bad || bRemove)
@@ -1455,14 +1480,35 @@ void AWbBuild::BuildGhost()
 		}
 		if (Item.what == wb::PlanWhat::Platform)
 		{
-			// A platform tile is its track (drawn above) and a slab either side of it (the core builds both sides).
+			// A platform tile is its track (drawn above) and a platform either side of it (the core builds both sides). Engine A:
+			// drawn as outlines: the platform's edge along the track bright (where people will stand), its back edge faint,
+			// and the ends of the run closed.
 			const bool bNS = Item.piece == wb::kPieceNS;
-			const double Z = Item.level + 0.5;
+			const double Z = Item.level + 1.0;
+			const FLinearColor Edge = Item.bad ? ColBad : bRemove ? ColRemove : State.bOk ? FLinearColor(0.96f, 0.96f, 0.90f, 0.9f) : ColWarn;
+			const double EW = FMath::Max(0.09, RailW * 0.8);
+			const auto Along = [&](double Off, const FLinearColor& C)
+			{
+				const FVector PA = bNS ? FVector(X0 + 4.0 + Off, Y0, Z) : FVector(X0, Y0 + 4.0 + Off, Z);
+				const FVector PB = bNS ? FVector(X0 + 4.0 + Off, Y0 + 8.0, Z) : FVector(X0 + 8.0, Y0 + 4.0 + Off, Z);
+				Box(PA, PB, EW, 0.06, C);
+			};
 			for (int32 S = -1; S <= 1; S += 2)
 			{
-				const FVector A = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0, Z) : FVector(X0, Y0 + 4.0 + S * 2.9, Z);
-				const FVector B = bNS ? FVector(X0 + 4.0 + S * 2.9, Y0 + 8.0, Z) : FVector(X0 + 8.0, Y0 + 4.0 + S * 2.9, Z);
-				Box(A, B, 2.2, 1.0, Item.bad ? Faded(ColBad, 0.55f) : bRemove ? Faded(ColRemove, 0.55f) : ColPlatform);
+				Along(S * 1.8, Edge);                    // the coping, by the track
+				Along(S * 4.0, Faded(Edge, 0.4f));       // the back of the platform
+				// The run's ends: where the next tile along is not a platform tile of this plan, close the outline.
+				for (int32 End = 0; End < 2; ++End)
+				{
+					const int32 NX = bNS ? Item.x : Item.x + (End == 0 ? -1 : 1), NY = bNS ? Item.y + (End == 0 ? -1 : 1) : Item.y;
+					bool bNext = false;
+					for (const wb::PlanItem& O : P.items) { if (O.what == wb::PlanWhat::Platform && O.x == NX && O.y == NY) { bNext = true; break; } }
+					if (bNext) { continue; }
+					const double At = End == 0 ? 0.0 : 8.0;
+					const FVector PA = bNS ? FVector(X0 + 4.0 + S * 1.8, Y0 + At, Z) : FVector(X0 + At, Y0 + 4.0 + S * 1.8, Z);
+					const FVector PB = bNS ? FVector(X0 + 4.0 + S * 4.0, Y0 + At, Z) : FVector(X0 + At, Y0 + 4.0 + S * 4.0, Z);
+					Box(PA, PB, EW, 0.06, Faded(Edge, 0.7f));
+				}
 			}
 		}
 		if (Item.what == wb::PlanWhat::Land)

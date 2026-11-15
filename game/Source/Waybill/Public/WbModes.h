@@ -54,6 +54,8 @@ struct FWbAircraftView
 	double Length = 30.0, Span = 28.0;   // used when there is no art
 	bool bJet = false;                   // contrails at cruise
 	bool bGearDown = true;
+	double Gear = 1.0;                   // 0 up .. 1 down (the legs fold through their retract angle)
+	double AboveGround = 0.0;            // metres: a taildragger flies level only once it is off the ground
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.85f, 0.85f, 0.85f, -1.0f);   // alpha below 0: the art's own paint_default
 };

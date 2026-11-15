@@ -44,10 +44,33 @@ namespace
 		P.Out = Out;
 		for (const FString& Pt : P.Parts) { for (TCHAR C : Pt) { P.Literal += FChar::IsAlpha(C) ? 1 : 0; } }
 		// A pattern with almost no words of its own would match anything: not kept.
-		return P.Holes.Num() > 0 && P.Literal >= 3;
+		return P.Holes.Num() > 0 && P.Literal >= 2;
 	}
 
-	bool MatchPattern(const FPattern& P, const FString& S, FString& Out)
+	bool Lookup(const FString& S, FString& Out, int32 Depth = 0);
+
+	/** A hole's text in the language in use: "coal" in "Nobody carries Marlvale Colliery's coal" is the table's "Coal". */
+	FString HoleText(const FString& Hole, int32 Depth)
+	{
+		if (Depth >= 2) { return Hole; }
+		FString Tr;
+		if (Lookup(Hole, Tr, Depth + 1)) { return Tr; }
+		if (Hole.Len() > 1 && FChar::IsLower(Hole[0]))
+		{
+			FString Cap = Hole;
+			Cap[0] = FChar::ToUpper(Cap[0]);
+			if (Lookup(Cap, Tr, Depth + 1) && Tr.Len() > 0)
+			{
+				// Dutch keeps nouns in lower case inside a sentence too ("IJzererts" -> "ijzererts")
+				Tr[0] = FChar::ToLower(Tr[0]);
+				if (Tr.Len() > 1 && Tr[0] == TEXT('i') && Tr[1] == TEXT('J')) { Tr[1] = TEXT('j'); }
+				return Tr;
+			}
+		}
+		return Hole;
+	}
+
+	bool MatchPattern(const FPattern& P, const FString& S, FString& Out, int32 Depth)
 	{
 		if (!S.StartsWith(P.Parts[0], ESearchCase::CaseSensitive)) { return false; }
 		int32 At = P.Parts[0].Len();
@@ -70,16 +93,28 @@ namespace
 			}
 			if (End <= At) { return false; }      // a hole holds something
 			Caught[FMath::Clamp(P.Holes[h], 0, 9)] = S.Mid(At, End - At);
+			// a hole holds a name or a number, never a following sentence (the core appends sentences)
+			const FString& Got = Caught[FMath::Clamp(P.Holes[h], 0, 9)];
+			if (Got.Contains(TEXT(". "), ESearchCase::CaseSensitive)) { return false; }
+			// a hole at an open end ("{1} of {2}") holds a few words at most, or "Click to build the airport" would read
+			// as "{1} to {2}"
+			if ((h == 0 && P.Parts[0].IsEmpty()) || (h + 1 == P.Holes.Num() && Next.IsEmpty()))
+			{
+				int32 Spaces = 0;
+				for (TCHAR C : Got) { Spaces += C == TEXT(' ') ? 1 : 0; }
+				FString Whole;
+				if (Spaces > 4 && (Depth >= 1 || !Lookup(Got, Whole, Depth + 1))) { return false; }   // unless it is a sentence of its own ("In Marlvale: The ground here rises 4 m ...")
+			}
 			At = End + Next.Len();
 		}
 		if (P.Holes.Num() == 0 || At != S.Len()) { if (At != S.Len()) { return false; } }
 		Out = P.Out;
-		for (int32 n = 1; n <= 9; ++n) { if (!Caught[n].IsEmpty()) { Out.ReplaceInline(*FString::Printf(TEXT("{%d}"), n), *Caught[n], ESearchCase::CaseSensitive); } }
+		for (int32 n = 1; n <= 9; ++n) { if (!Caught[n].IsEmpty()) { Out.ReplaceInline(*FString::Printf(TEXT("{%d}"), n), *HoleText(Caught[n], Depth), ESearchCase::CaseSensitive); } }
 		return true;
 	}
 
 	/** The translation of S with its leading and trailing spaces kept; false when there is none. */
-	bool Lookup(const FString& S, FString& Out)
+	bool Lookup(const FString& S, FString& Out, int32 Depth)
 	{
 		if (GTable.Code == TEXT("en") || S.IsEmpty()) { return false; }
 		bool bWord = false;
@@ -94,7 +129,27 @@ namespace
 		else
 		{
 			bool bHit = false;
-			for (const FPattern& P : GTable.Patterns) { if (MatchPattern(P, Core, Tr)) { bHit = true; break; } }
+			for (const FPattern& P : GTable.Patterns) { if (MatchPattern(P, Core, Tr, Depth)) { bHit = true; break; } }
+			if (!bHit && Depth == 0 && Core.Contains(TEXT(". "), ESearchCase::CaseSensitive))
+			{
+				// Several sentences: each on its own ("About 300 people a month would travel ... You carry none of them ...")
+				TArray<FString> Sentences;
+				int32 From = 0;
+				for (int32 i = 0; i + 1 < Core.Len(); ++i)
+				{
+					if (Core[i] == TEXT('.') && Core[i + 1] == TEXT(' ')) { Sentences.Add(Core.Mid(From, i + 1 - From)); From = i + 2; ++i; }
+				}
+				Sentences.Add(Core.Mid(From));
+				int32 Hits = 0;
+				for (FString& One : Sentences)
+				{
+					FString OneTr;
+					if (Lookup(One, OneTr, 1)) { One = MoveTemp(OneTr); ++Hits; }
+				}
+				if (Hits == 0) { return false; }
+				Tr = FString::Join(Sentences, TEXT(" "));
+				bHit = true;
+			}
 			if (!bHit) { return false; }
 		}
 		// The holes may themselves be texts the table knows (a cargo's name in a sentence).

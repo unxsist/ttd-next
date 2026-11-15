@@ -780,7 +780,17 @@ Command suggest_lock(const Map& m, i32 px, i32 py) {
                             }
                         }
             }
-    return best;
+    if (best.type == CmdType::BuildLock) return best;
+    // None fits: a lock at the pointer along the way to the nearest water, so that its plan says why.
+    i32 up = kEdgeN;
+    for (i32 r = 1; r <= 8; ++r)
+        for (i32 e = 0; e < 4; ++e)
+            if (joinable_level(m, px + r * kEdgeDx[e], py + r * kEdgeDy[e]) != kNoWater) {
+                up = (e + 2) & 3; // the water found lies below: the lock climbs away from it
+                r = 9;
+                break;
+            }
+    return lock(px, py, up, kLockMinTiles);
 }
 
 } // namespace tool

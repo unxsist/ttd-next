@@ -2386,7 +2386,7 @@ Price `kCanalTile` 450 + 40 a corner-metre of earthworks; salvage 20 %; upkeep 6
 ### 22.3 Locks
 
 ```cpp
-wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y), or Nop
+wb::Command s = wb::tool::suggest_lock(map, x, y);         // the best lock through or beside (x, y); none fits: one there whose plan says why
 wb::Command l = wb::cmd::build_lock(x, y, up_edge, length); // (x, y) the low end tile, length 3..6
 ```
 

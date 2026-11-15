@@ -465,8 +465,9 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   a tool of another mode; Land and Remove stay in hand.
   - Rail: track, station, depot, signals, upgrade, guideway. Road: road (street, main road), bus stop and lorry stop
     (on the road, or a bay beside it), road depot. Water: canal, lock, quay, shipyard. Air: airport.
-  - A tool the world cannot use yet in this build is on the bar dimmed. Its tooltip says when it comes, and taking
-    it says so in a snack instead of taking it. The world says which it can use (`AWbBuild::SupportsTool`).
+  - A tool the world cannot build yet is not on the bar, nor a mode without one; the screen never promises
+    what is coming. Taking one by its key says "Not available yet". The world says what it can build
+    (`AWbBuild::SupportsTool`).
 - **Tooltips** of every bar button: the name, the key, one line on what it does, and the price per unit.
 - **The strip above the bar is the single source of truth while dragging**: the option in hand, pieces, price, the
   big curve ("curve 482 m, 180 km/h"; too tight in the warning tone with the radius needed), the price's split
@@ -477,7 +478,8 @@ One long game from any year between 1850 and 2050 (the plan, "After M2"; docs/co
   hides it from hovering, and is not drawn over a pane. The world draws no text at all.
 - **The next thing to do**: one calm line above the bar (and above the strip), a bulb, "Next", a sentence and its
   key: lay track, a station at each end, a depot, buy a train, give it its stops. A click does it; the cross hides
-  hints for the game. Quiet once a train runs a line of two stops.
+  hints for the game. It steps aside while a tooltip is up or a plan is in hand, and is quiet once a train runs a
+  line of two stops.
 - **Keys** (Settings, Controls): tool 1-8 of the mode, Land 9, Remove 0, modes Y U I O, Demand N, go to the selection
   G, turn a station or depot R (shares R with the camera and the fourth option; those tools have three at most).
 - **The demand overlay (N)**: an arc from each town to each town people would travel to, anchored to the world and

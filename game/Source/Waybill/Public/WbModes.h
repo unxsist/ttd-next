@@ -191,6 +191,12 @@ private:
 	// Canals and locks (docs/core/api.md 22): the canal's pieces by chunk (32 x 32 tiles), found again only where the map
 	// changed; the locks' heads and chambers; the gate leaves and the chamber's water, which move.
 	FWbPlaced Canals;
+	// Cargo piles (night 3): each industry's art and where it stands, found again when the industries change
+	struct FWorks { uint32 Id = 0; FName Asset; FVector Pos = FVector::ZeroVector; double Yaw = 0.0; };   // yaw: counter-clockwise degrees (object_yaw_deg)
+	TArray<FWorks> Works;
+	uint32 WorksSig = 0;
+	double WorksAt = -1e9;
+	void ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out);
 	TMap<int32, TArray<FWbPlaced::FItem>> CanalChunks;
 	const void* CanalMapSeen = nullptr;
 	std::shared_ptr<const void> CanalMapHeld;   // the snapshot's map the chunks were read from (kept alive to compare against)

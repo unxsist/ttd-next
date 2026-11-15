@@ -21,6 +21,7 @@
 
 #include "wb/api.h"
 #include "wb/map.h"
+#include "wb/present/object.h"
 // The modes' presentation in the core switches each part on by itself as it lands (docs/core/api.md 20, 21, 22).
 #if __has_include("wb/present/road_pose.h")
 #include "wb/present/road_pose.h"
@@ -1117,6 +1118,7 @@ void FWbModes::ReadSnapshot(const wb::Snapshot& Snap, double Alpha, FWbTraffic* 
 		for (const auto& O : D.objects) { FWbPlaced::FItem I; I.Asset = FName(UTF8_TO_TCHAR(O.asset.c_str())); I.Pos = V3(O.pos); I.Bearing = 180.0 - O.yaw_deg; Placed.Add(I); }
 	}
 #endif
+	ReadPiles(Snap, Placed);
 	Parts.Set(Placed);
 #if WB_MODES_SHIPS
 	ReadWaterworks(Snap, Alpha);
@@ -1321,3 +1323,98 @@ void FWbModes::ReadWaterworks(const wb::Snapshot& Snap, double Alpha)
 	(void)Origin;
 }
 #endif
+
+void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out)
+{
+	if (!Snap.map || !Snap.map->content) { return; }
+	const wb::Map& M = Snap.map->map;
+	const wb::Content& C = *Snap.map->content;
+	// Where each industry's art stands: the map object of its kind inside its footprint (looked for again when the
+	// industries change, or every half minute: an era's new art).
+	uint32 Sig = uint32(Snap.map->industries.size());
+	for (const wb::IndustryView& I : Snap.map->industries) { Sig = HashCombine(Sig, I.id); }
+	const double Now = FPlatformTime::Seconds();
+	if (Sig != WorksSig || Now - WorksAt > 30.0)
+	{
+		WorksSig = Sig;
+		WorksAt = Now;
+		Works.Reset();
+		TMap<FIntPoint, int32> ByTile;   // every tile of an industry's footprint -> its index
+		for (int32 k = 0; k < int32(Snap.map->industries.size()); ++k)
+		{
+			const wb::IndustryView& I = Snap.map->industries[size_t(k)];
+			if (I.type >= C.industries.size()) { continue; }
+			const wb::IndustryType& T = C.industries[I.type];
+			for (int32 dy = 0; dy < T.fp_h; ++dy) for (int32 dx = 0; dx < T.fp_w; ++dx) { ByTile.Add(FIntPoint(I.x + dx, I.y + dy), k); }
+			FWorks W;
+			W.Id = I.id;
+			Works.Add(W);
+		}
+		if (ByTile.Num() > 0)
+		{
+			for (const wb::MapObject& O : M.objects)
+			{
+				if (O.type >= C.objects.size()) { continue; }
+				const wb::ObjectType& Type = C.objects[O.type];
+				if (Type.id.rfind("industry_", 0) != 0 && Type.asset.rfind("industry_", 0) != 0) { continue; }
+				const int32* K = ByTile.Find(FIntPoint(O.x_mm / 8000, O.y_mm / 8000));
+				if (!K) { continue; }
+				FWorks& W = Works[*K];
+				const FName Own(UTF8_TO_TCHAR(Type.id.c_str()));
+				W.Asset = FWbAssets::Get().Find(Own) ? Own : FName(UTF8_TO_TCHAR(Type.asset.c_str()));
+				W.Pos = FVector(O.x_mm * 0.001, O.y_mm * 0.001, double(Snap.map->industries[size_t(*K)].level));
+				W.Yaw = wb::present::object_yaw_deg(O, Type);
+			}
+		}
+	}
+	const auto LoadFor = [](const std::string& Cargo) -> FName
+	{
+		if (Cargo == "wood" || Cargo == "pulp") { return TEXT("load_logs_a"); }
+		if (Cargo == "planks") { return TEXT("load_timber_a"); }
+		if (Cargo == "paper") { return TEXT("load_paper_a"); }
+		if (Cargo == "steel") { return TEXT("load_coils_a"); }
+		if (Cargo == "iron_ore") { return TEXT("load_ore"); }
+		if (Cargo == "oil" || Cargo == "fuel") { return TEXT("load_drums_a"); }
+		return NAME_None;
+	};
+	const int32 NI = FMath::Min(int32(Works.Num()), int32(Snap.industries.size()));
+	for (int32 k = 0; k < NI; ++k)
+	{
+		const FWorks& W = Works[k];
+		const FWbAssetInfo* Info = W.Asset.IsNone() ? nullptr : FWbAssets::Get().Find(W.Asset);
+		if (!Info || Info->Anchors.Num() == 0) { continue; }
+		const wb::IndustryStatus& St = Snap.industries[size_t(k)];
+		const double Yaw = FMath::DegreesToRadians(W.Yaw);
+		for (int32 c = 0; c < int32(St.cargo.size()) && c < int32(C.cargo.size()); ++c)
+		{
+			const wb::IndustryStatus::PerCargo& PC = St.cargo[size_t(c)];
+			const FName Load = LoadFor(C.cargo[size_t(c)].id);
+			if (Load.IsNone()) { continue; }
+			// How full the yard is: what it made and nobody fetched (a well served works keeps a small stock), or what was
+			// delivered and waits to be used.
+			double Fill = 0.0;
+			if (PC.produced_last_month > 0)
+			{
+				const double Left = 1.0 - 0.75 * FMath::Clamp(double(PC.transported_last_month) / double(PC.produced_last_month), 0.0, 1.0);
+				Fill = FMath::Clamp(double(PC.produced_last_month) / 140.0, 0.25, 1.0) * Left;
+			}
+			Fill = FMath::Max(Fill, FMath::Clamp(double(PC.stock) / 80.0, 0.0, 1.0));
+			if (Fill <= 0.0) { continue; }
+			const FString Prefix = FString::Printf(TEXT("pile_%s_"), UTF8_TO_TCHAR(C.cargo[size_t(c)].id.c_str()));
+			TArray<FVector> Spots;
+			for (const TPair<FName, FVector>& A : Info->Anchors) { if (A.Key.ToString().StartsWith(Prefix)) { Spots.Add(A.Value); } }
+			Spots.Sort([](const FVector& A, const FVector& B) { return A.Y < B.Y || (A.Y == B.Y && A.X < B.X); });
+			const int32 Show = FMath::Clamp(FMath::RoundToInt32(Fill * Spots.Num()), 1, Spots.Num());
+			for (int32 i = 0; i < Show; ++i)
+			{
+				const FVector& A = Spots[i];
+				FWbPlaced::FItem It;
+				It.Asset = Load;
+				It.Pos = W.Pos + FVector(A.X * FMath::Cos(Yaw) - A.Y * FMath::Sin(Yaw), A.X * FMath::Sin(Yaw) + A.Y * FMath::Cos(Yaw), A.Z);
+				It.Bearing = 180.0 - W.Yaw;
+				Out.Add(It);
+			}
+		}
+	}
+	(void)M;
+}

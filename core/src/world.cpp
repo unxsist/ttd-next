@@ -91,6 +91,7 @@ TrainSpec World::make_spec(const std::vector<u16>& vehicles) const {
 
 void World::rebuild_derived() {
     graph_dirty = true;
+    graph.forget();
     res.reset(map.tile_count());
     upkeep_cache = UpkeepCache();
     road_surface_cache = RoadSurfaceCache();

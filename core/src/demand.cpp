@@ -599,8 +599,8 @@ void prune_flows(std::vector<PlaceFlow>& flows) {
     std::size_t keep = 0;
     for (std::size_t i = 0; i < flows.size(); ++i) {
         PlaceFlow& f = flows[i];
-        const bool live = f.potential > 0 || f.carried_month > 0 || f.carried_last > 0;
-        f.idle = live ? 0 : static_cast<u8>(min_of(f.idle + 1, 200));
+        const bool live = f.potential > 0 || f.carried_month > 0 || f.carried_last > 0 || f.reached;
+        f.idle = live ? 0 : static_cast<u8>(min_of(f.idle + 1, 100));
         if (f.idle >= 2) continue;
         flows[keep++] = f;
     }
@@ -886,7 +886,17 @@ void demand_exchange(World& w, Carrier& t, u32 train_id, u8 mode, u16 stop_index
                 paid_final[c] += money;
                 delivered[c] += static_cast<u32>(n);
                 if (!load.from.none() && !load.to.none())
-                    if (std::vector<PlaceFlow>* flows = flows_of(w, load.from)) flow_entry(*flows, load.to, c)->carried_month += static_cast<u32>(n);
+                    if (std::vector<PlaceFlow>* flows = flows_of(w, load.from)) {
+                        PlaceFlow* f = flow_entry(*flows, load.to, c);
+                        f->carried_month += static_cast<u32>(n);
+                        if (!f->reached && load.from != load.to) { // news: the first of them got there
+                            f->reached = true;
+                            const u32 bits = (load.from.kind == PlaceKind::Industry ? 1u : 0u) | (load.to.kind == PlaceKind::Industry ? 2u : 0u) |
+                                             (load.transit > 0 || load.paid > 0 ? 4u : 0u);
+                            world_event(w, EventType::FirstArrival, load.from.id, load.to.id, c, bits, train_id);
+                            w.events.back().mode = mode;
+                        }
+                    }
                 cargo_deliver(w, *st, c, static_cast<u32>(n), load.to);
             } else {
                 const i64 money = max_of<i64>(0, progress * kLegSharePermille / 1000 - paid_part);
@@ -1046,7 +1056,7 @@ void put_flows(Writer& o, const std::vector<PlaceFlow>& flows) {
         o.put_u32(f.potential);
         o.put_u32(f.carried_month);
         o.put_u32(f.carried_last);
-        o.put_u8(f.idle);
+        o.put_u8(static_cast<u8>(f.idle | (f.reached ? 0x80 : 0)));
     }
 }
 void get_flows(Reader& r, std::vector<PlaceFlow>& flows) {
@@ -1057,7 +1067,9 @@ void get_flows(Reader& r, std::vector<PlaceFlow>& flows) {
         f.potential = r.get_u32();
         f.carried_month = r.get_u32();
         f.carried_last = r.get_u32();
-        f.idle = r.get_u8();
+        const u8 bits = r.get_u8();
+        f.idle = static_cast<u8>(bits & 0x7F);
+        f.reached = (bits & 0x80) != 0;
         if (f.cargo >= kMaxCargo) r.fail();
     }
 }

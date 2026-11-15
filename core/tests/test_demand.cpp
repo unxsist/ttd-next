@@ -352,11 +352,16 @@ WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
     make_row(r, content, true, true, true);
     World& w = r.w;
     const int pax = content->passengers;
-    u32 bus_changes = 0, rail_changes = 0;
+    u32 bus_changes = 0, rail_changes = 0, firsts = 0;
     i64 bus_legs = 0;
+    std::vector<Event> news;
     for (u32 i = 0; i < 8 * balance::kMonthTicks; ++i) {
         w.step();
         for (const Event& e : w.events) {
+            if (e.type == EventType::FirstArrival) {
+                ++firsts;
+                if (e.a == r.town_up && (e.d & 4) != 0) news.push_back(e);
+            }
             if (e.type != EventType::CargoTransferred) continue;
             if (e.mode == kModeRoad) {
                 bus_changes += e.d;
@@ -370,7 +375,19 @@ WB_TEST(destinations_a_bus_feeds_the_train_and_each_leg_is_paid) {
     const Line& bus = *w.lines.get(r.bus_line);
     std::printf("  people off the bus to change: %u (legs paid %lld); off a train to change: %u; bus line income last month %lld (legs %lld)\n", bus_changes,
                 static_cast<long long>(bus_legs), rail_changes, static_cast<long long>(bus.last_month.income), static_cast<long long>(bus.leg_income_last));
-    WB_EXPECT(bus_changes > 50);     // Upton's people for Midford and Eastholm change from the bus to the train at Westbank
+    WB_EXPECT(bus_changes > 50);
+    // The news says when Upton's people first got somewhere by changing.
+    WB_EXPECT(!news.empty());
+    if (!news.empty()) {
+        std::vector<u8> bytes;
+        w.save_snapshot(bytes);
+        Sim sim(content);
+        std::string err;
+        WB_EXPECT(sim.load_state(bytes.data(), bytes.size(), &err));
+        const std::string text = news_first_arrival(*sim.snapshot(), news[0]);
+        std::printf("  %s (%u first arrivals in all)\n", text.c_str(), firsts);
+        WB_EXPECT(text.find("The first passengers from Upton have arrived in") == 0 && text.find("changing on the way") != std::string::npos);
+    }     // Upton's people for Midford and Eastholm change from the bus to the train at Westbank
     WB_EXPECT(bus_legs > 0);         // and the bus is paid its leg when they get off
     WB_EXPECT(bus.leg_income_last > 0 || bus.leg_income_month > 0);
     // Upton's people arrive in Midford, two modes and one change later.

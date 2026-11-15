@@ -13,10 +13,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
 label="${1:?label}"; year="${2:?year}"; shift 2
-game="C:/Games/WaybillPerfCpu"; res=3440x1440; trace=0; plane=0; roads=0; extra=""
+game="C:/Games/WaybillPerfCpu"; res=3440x1440; trace=0; plane=0; roads=0; place=0; extra=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --game) game="$2"; shift ;; --res) res="$2"; shift ;; --trace) trace=1 ;; --plane) plane=1 ;; --roads) roads=1 ;;
+    --game) game="$2"; shift ;; --res) res="$2"; shift ;; --trace) trace=1 ;; --plane) plane=1 ;; --roads) roads=1 ;; --place) place=1 ;;
     *) extra="$extra $1" ;;
   esac; shift
 done
@@ -41,7 +41,21 @@ script="$out/script.txt"
   # rows per leg (z_out_N, z_in_N, p_N)
   zoom() { echo "console CsvProfile Start"; for k in 1 2 3; do echo "cam to $cx $cy 30 40 18000"; echo "perf z_out_$k 3"; echo "cam to $cx $cy 30 40 120"; echo "perf z_in_$k 3"; done; echo "console CsvProfile Stop"; echo "wait 60"; echo "c_zoom" >> "$out/views.txt"; }
   pan() { echo "cam set $cx $cy 30 42 900"; echo "wait 300"; echo "console CsvProfile Start"; for k in 1 2 3 4; do d=$(( k % 2 == 1 ? 3000 : -3000 )); echo "cam to $((cx + d)) $cy 30 42 900"; echo "perf p_$k 2.5"; done; echo "console CsvProfile Stop"; echo "wait 60"; echo "c_pan" >> "$out/views.txt"; }
-  if [[ $plane == 1 ]]; then
+  # --place: a station of 48 m, then 300 m of track out of its end, at each of four places, all in one profile with a
+  # perf row per placing (pl_N);
+  if [[ $place == 1 ]]; then
+    echo "console wb.Set build.log_cost 1"
+    k=0
+    for d in "2000 0" "0 2000" "-2000 0" "0 -2000"; do
+      read -r dx dy <<< "$d"; k=$((k + 1)); x=$((cx + dx)); y=$((cy + dy))
+      echo "cam set $x $y 30 45 300"; echo "wait 400"
+      echo "console CsvProfile Start"
+      echo "tool station"; echo "wait 20"; echo "xdrag map:$((x - 48)),$y map:$x,$y 40"; echo "perf pl_${k}_station 3"
+      echo "tool track"; echo "wait 20"; echo "xdrag map:$x,$y map:$((x + 300)),$y 60"; echo "perf pl_${k}_track 3"
+      echo "tool none"; echo "jshot s_place_$k"
+      echo "console CsvProfile Stop"; echo "wait 60"; echo "c_place_$k" >> "$out/views.txt"
+    done
+  elif [[ $plane == 1 ]]; then
     view c_plane; echo "wait 300"; view c_plane2
   else
     echo "jshot s_default"; view c_default

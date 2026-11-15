@@ -385,7 +385,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	{ WB_SCOPE(RailTellLand); TellLand(Map); }
 	Stage(TEXT("tell land"));
 	const double T1 = FPlatformTime::Seconds();
-	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry); bHaveGeometry = true; }   // the first time CreateWorld() may already have
+	if (!bHaveGeometry || BuiltTrackRevision != 0xFFFFFFFFu) { Sim->BuildGeometry(Map, Geometry, BuiltMap ? &BuiltMap->map : nullptr); bHaveGeometry = true; }   // the first time CreateWorld() may already have
 	BuiltTrackRevision = Snapshot.map->track_revision;
 	if (!BuiltMap && Bridge && Bridge->IsFromSave())
 	{
@@ -447,7 +447,7 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	}
 	Stage(TEXT("placed things"));
 	Lineside.bPathSignals = Bridge != nullptr && Sim->Signalling() != 0;   // new games: the simulation's own signals are drawn
-	{ WB_SCOPE(RailLineside); Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site); }
+	{ WB_SCOPE(RailLineside); Lineside.Build(this, Map, Geometry, Track, PlacedTypes, Site, BuiltMap ? &BuiltMap->map : nullptr); }
 	Stage(TEXT("lineside"));
 	const double T4 = FPlatformTime::Seconds();
 
@@ -456,7 +456,9 @@ void AWbRailWorld::RebuildFromMap(const wb::Snapshot& Snapshot)
 	// again whenever the track changes, so a line the player builds is checked like the map's own.
 	FWbSiteFit& Fit = Lineside.GetFit();
 	for (const FPlacedThing& Thing : PlacedThings) { Fit.Add(Thing.Id, Thing.Frame, 0, Thing.bStands, true); }
-	{ WB_SCOPE(RailSiteFit); SiteProblems = Fit.Run(Map, Site); }
+	// perf-cpu: the check only logs (nothing reads its count); on the busy region it took 0.45 s at every change of the
+	// track: it runs on the railway's first build, and at changes only with rail.site_fit_changes 1
+	if (!BuiltMap || FWbTune::Get().F(TEXT("rail.site_fit_changes"), 0.0f) > 0.5f) { WB_SCOPE(RailSiteFit); SiteProblems = Fit.Run(Map, Site); }
 	Stage(TEXT("site fit"));
 	const double T5 = FPlatformTime::Seconds();
 	if (!bSceneryBuilt)

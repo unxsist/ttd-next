@@ -67,7 +67,7 @@ for row in "${rows[@]}"; do
       scp -q "$tmp/$name.shots.txt" "buildpc:$rf/shots.txt"
       # the whole run must fit the 15-minute hold: quiet wait (3 min at most), load (about 2), the paths, the exit
       if (( secs > 540 )); then echo "$name: $secs s of paths does not fit a 15-minute hold (540 s at most); fewer paths or --seconds"; continue; fi
-      args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $(( mode == shots ? 240 + 15 * $(grep -c '^shot ' "$tmp/$name.shots.txt") : secs + 210 ))" ;;
+      args="$args -Mode $mode -Shots '$r\\shots.txt' -Seconds $secs -TimeoutSec $( [[ $mode == shots ]] && echo $(( 240 + 15 * $(grep -c '^shot ' "$tmp/$name.shots.txt") )) || echo $(( secs + 210 )) )" ;;
     plane)
       printf '%s\n' "# perf gate: the camera follows the first aircraft" "capture off" "mode real" "waitfor ingame" "wait 600" "perf plane_1 30" "quit" > "$tmp/$name.script.txt"
       scp -q "$tmp/$name.script.txt" "buildpc:$rf/script.txt"

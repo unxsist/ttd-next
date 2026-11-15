@@ -128,7 +128,7 @@ def modern_car(vid, era, d):
                 return pill if any(abs(y - b) < 0.12 for a, b in windows[:-1]) else P1
         if n.y < -0.25 and z > wst + 0.03 and Y(sc0) - 0.05 < y < Y(sc1) + 0.12 and abs(n.x) < 0.55:
             return GLC                                                # the screen
-        if kind == "pod" and z > wst + 0.02 and n.z > 0.3:
+        if kind == "pod" and d.get("glass_roof", True) and z > wst + 0.02 and n.z > 0.3:
             return GLC                                                # a pod's glass roof
         if kind == "saloon" and n.y > 0.2 and abs(n.x) < 0.55 and z > wst + 0.06 and Y(rf1) - 0.15 < y < Y(tail_y) + 0.05:
             return GLC                                                # a saloon's back window, on the slope down to the boot

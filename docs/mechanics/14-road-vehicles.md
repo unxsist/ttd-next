@@ -347,3 +347,103 @@ tier (4.3). Road kinds and their speeds are content; a starting set: cart track 
    and need the no-U-turn pathfinder to plan loops. Later.
 6. **Level-crossing accidents** as an optional hazard on harsh tiers: see spec 04,
    question 2.
+
+## 7. Night 3: what is built now (decided 2026-11-14)
+
+the player's decisions for the transport company (the plan, "Night 3") narrow this spec to
+what a player needs to run buses and lorries as a business tonight. Where this section and 4
+differ, this section is what the core does; 4 stays the direction for later.
+
+### 7.1 Roads the player builds
+
+- **The road network is the one towns already have** (`Tile::road`, api 17.4: arms, class,
+  surface). A player's road is the same thing with an owner: towns pave it, may lay side
+  streets from it, and every vehicle drives on it. There are no road kinds in content; class
+  and surface carry the look and the speed.
+- **The drag** goes from one tile to another along the axes with at most one right-angle
+  corner (which leg comes first is the player's choice, as with track). Each tile of the route
+  gains the arms that join it to the tiles before and after it; tiles that already have them
+  are kept and cost nothing. The player picks the class (a street, or a main road for the
+  country between towns); the surface is the era's: gravel before 1920, tarmac from 1920, a
+  main road marked and kerbed from 1950.
+- **Where a road may go:** any land tile that is not built on (a building, an industry, a
+  station other than a drive-through stop, a depot, a pylon), not water, and not track,
+  except that a straight road may cross one straight track piece at right angles on level
+  ground (a level crossing, the 17.4 rule, both ways round: road over track and track over
+  road). Trees, hedges and props on the way are cleared. Roads follow the ground: there is no
+  formation and no earthworks; a tile whose corners differ by more than 2 m is too steep.
+- **Prices** (Medium base): ¤40 per arm of a street, ¤70 per arm of a main road, so a straight
+  tile is ¤80 or ¤140; ¤150 more for a level crossing. Upkeep ¤2 per arm a year. Removal pays
+  back a fifth. A player may remove only the company's own arms, never a town's, and never
+  under a stop or beside a depot or bay that would be cut off.
+- **Plans and undo**: the drag returns a plan like track (items per tile, cost, every problem
+  with the tile and a sentence); the build and the removal are undo records like track.
+- **No road bridges or tunnels tonight.** A river stops a player's road (the plan says so); the
+  towns' own bridges are crossed as before.
+
+### 7.2 Stops, bays and depots: parts of a station
+
+A station is one thing with **parts**: its platforms (as before) and now its road stops, and
+later quays and an airport. Catchment, acceptance, ratings, waiting cargo and the name belong
+to the station; transfers between its parts are transfers at one station.
+
+| Part | Where | Places | Takes |
+|---|---|---|---|
+| Bus stop (drive-through) | a straight road tile, any owner's, no track, no junction | 2: one per direction, at the kerb | passengers, mail |
+| Lorry stop (drive-through) | the same | 2 | freight, mail |
+| Bus bay | a free land tile beside a road, opening onto it | 2, side by side | passengers, mail |
+| Lorry bay | the same | 2 | freight, mail |
+| Road depot | a free land tile beside a road, door onto it | (vehicles inside are off the road) | |
+
+- A drive-through stop leaves the road as it was; through traffic passes when its lane's place
+  is free, and queues behind a vehicle standing there. A bay is off the road: a vehicle turns
+  in, stands, turns round inside and leaves the way it came, so it never blocks the street.
+- **Joining:** a new part joins the company's station that has a platform tile or part within
+  4 tiles of it (the nearest), unless the player names a station (within 16 tiles) or asks for
+  a new one. A part's reach is 8 tiles round its tiles (a platform's stays 12); the station's
+  catchment is the union.
+- **Comfort** (the rating's room-to-wait term): +30 per standing place of a road part.
+- **Prices**: drive-through stop ¤300, bay ¤900, depot ¤1,200. Upkeep ¤20, ¤40, ¤150 a year.
+
+### 7.3 Road vehicles
+
+- **Content**: buses, coaches, lorries and vans are rows of the one vehicle roster with
+  `mode road`. One row is one vehicle you can buy: it carries one cargo (a coal lorry and a
+  grain lorry are two rows that may share their art). An articulated lorry is one row whose
+  trailer is drawn behind its tractor (`trailer` art id and length).
+- **Lines are the same lines** as trains: stations in order, round and round; the consist of a
+  road line is exactly one vehicle type, which also fixes the line's mode. A road line may call
+  only at stations with a part that takes its cargo.
+- **Life and money exactly as trains**: price, running cost per year, design life, value
+  falling over it, reliability falling with age and breakdowns by tier (a road vehicle that
+  breaks down stands 10 s and limps), running cost rising past its life. Bought in a road
+  depot; sold there.
+- **Movement:** keep left. A vehicle follows a chain of movements through tiles (straight on,
+  a tight left turn, a wide right turn, turning round). Physics are simple: it accelerates by
+  its power and tractive effort, brakes at its own rate, and keeps below the lowest of its own
+  top speed, the road's (earth 30 km/h, gravel 50, setts 50, tarmac 80, a marked main road
+  100, an arterial 110), 15 km/h in a left turn, 20 in a right turn, 8 turning round.
+- **Following:** a vehicle never comes closer than 1.5 m to the tail of a vehicle ahead in its
+  own lane, and brakes for it as for a stop. Vehicles going the other way are in the other
+  lane and never hold it up. **Ambient town traffic never holds it up** (the player's decision).
+  No overtaking. Junctions have no box rule tonight: crossing streams pass through each other.
+- **At a stop:** it stands at its place, the cargo is exchanged exactly as for a train (one
+  rule for every mode: transfers, leg payment), and it leaves when loading is done. When its
+  place is taken it waits behind the vehicle standing there (`Queued`).
+- **Routes:** the cheapest way over the road graph to any free place of a part of the next
+  station that takes its cargo, both directions of every road. Costs: length; a junction
+  passed 8 m; a stop of another station passed in the same lane 24 m; a taken place at the
+  goal 120 m; turning round: free at a dead end or inside a bay or depot, 15 m at a stop it
+  just served (a terminus), 60 m anywhere else (a three-point turn in the street, which it
+  avoids when there is a block to go round).
+- **Level crossings:** a vehicle does not enter a crossing whose track a train holds or has
+  reserved; it waits at the edge.
+- **No route:** it stands where it is and reports `NoRoute` with the stop it cannot reach;
+  it retries every 5 s.
+
+### 7.4 Left for later (said plainly)
+
+One-way roads and passing, the junction box rule, trams, road bridges and tunnels, the
+council's permission for town roads, road works, roadside stops holding up ambient traffic,
+rows of stop tiles used furthest-first (each tile is its own place), and the "Why?" sentences
+of 4.10 beyond `NoRoute`, `Queued` and `LevelCrossing`.

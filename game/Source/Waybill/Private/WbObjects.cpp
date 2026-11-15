@@ -1,4 +1,5 @@
 #include "WbObjects.h"
+#include "WbLoadSteps.h"
 #include "WbProfile.h"
 #include "WbAssets.h"
 #include "WbCommon.h"
@@ -206,8 +207,10 @@ void AWbObjects::Build(const TArray<FWbPlacement>& Placements, const AWbTerrain*
 		for (int32 Y = TY0; Y < TY0 + H + 2; ++Y) { for (int32 X = TX0; X < TX0 + W + 2; ++X) { BigPlots.Add(FIntPoint(X, Y)); } }
 	}
 	int32 HedgesOff = 0;
+	int32 Pumped = 0;
 	for (const FWbPlacement& Given : Placements)
 	{
+		if ((++Pumped & 2047) == 0) { WbLoad::Pump(); }   // perf-cpu: the window keeps answering while a big map's objects are placed
 		if (BigPlots.Num() > 0 && Given.FootW == 0)
 		{
 			const FString Id = Given.Asset.ToString();

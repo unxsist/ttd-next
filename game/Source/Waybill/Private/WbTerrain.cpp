@@ -1,4 +1,5 @@
 #include "WbTerrain.h"
+#include "WbLoadSteps.h"
 #include "WbProfile.h"
 #include "WbCamera.h"
 #include "WbCommon.h"
@@ -242,6 +243,7 @@ int32 AWbTerrain::StreamChunks(double BudgetMs, int32 MinBuilds)
 	}
 	while (Next < Missing.Num())
 	{
+		WbLoad::Pump();   // perf-cpu: the first build of a big map's land is seconds of this
 		if (Built >= MinBuilds && (FPlatformTime::Seconds() - T0) * 1000.0 >= BudgetMs) { break; }
 		// A batch: the geometry of several chunks worked out at once on the worker threads (the land's heights and
 		// normals), then each made into a mesh here. As many as the time left is expected to hold.
@@ -395,8 +397,10 @@ void AWbTerrain::BuildGround()
 	{
 		SimBridge->GetTrack(Lines, Structures);
 	}
-	Ground.Build(Land, Lines, GroundWindowAt(FocusNow()));
-	Ground.Encode(GroundPixelsA, GroundPixelsB);
+	// perf-cpu: built on a worker while the window keeps answering (seconds on a big map); the land does not change meanwhile.
+	const FBox2D Window = GroundWindowAt(FocusNow());
+	WbLoad::Step(TEXT("Laying the ground"), 0.4f);
+	WbLoad::OffThread([this, &Lines, Window]() { Ground.Build(Land, Lines, Window); Ground.Encode(GroundPixelsA, GroundPixelsB); });
 	UploadGround();
 }
 

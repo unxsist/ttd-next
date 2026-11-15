@@ -12,6 +12,12 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#endif
 
 #include "wb/api.h"
 #include "wb/command.h"
@@ -35,6 +41,11 @@ double rss_mb() {
     return n == 2 ? static_cast<double>(resident) * 4096.0 / 1048576.0 : 0;
 }
 double peak_mb() {
+#ifdef _WIN32
+    PROCESS_MEMORY_COUNTERS pmc{};
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &pmc, sizeof pmc)) return static_cast<double>(pmc.PeakWorkingSetSize) / 1048576.0;
+    return 0;
+#endif
     FILE* f = std::fopen("/proc/self/status", "r");
     if (f == nullptr) return 0;
     char line[256];
@@ -336,7 +347,7 @@ int main(int argc, char** argv) {
     rep.ctx = &timer;
     rep.stage_done = [](void* ctx, u32, const char* name) {
         Timer& t = *static_cast<Timer*>(ctx);
-        if (t.hashes) std::printf("  stage %-24s hash %016llx\n", name, static_cast<unsigned long long>(t.w->hash()));
+        if (t.hashes) std::printf("  stage %-24s hash %016llx  rss %.0f MB peak %.0f MB\n", name, static_cast<unsigned long long>(t.w->hash()), rss_mb(), peak_mb());
         t.times.emplace_back(name, since(t.t0));
         t.t0 = std::chrono::steady_clock::now();
     };
@@ -361,6 +372,27 @@ int main(int argc, char** argv) {
             const u64 h1 = w.hash(), h2 = w2.hash();
             std::printf("  twice: %s (%016llx, %016llx)\n", ok2 && h1 == h2 ? "the same world" : "DIFFERENT", static_cast<unsigned long long>(h1), static_cast<unsigned long long>(h2));
             if (!ok2 || h1 != h2) return 1;
+        }
+    // --stats: the land's covers, per cent of all land and of the farmland (fields, pasture, meadow).
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--stats") == 0) {
+            std::vector<i64> n(static_cast<std::size_t>(Ground::Count), 0);
+            i64 land = 0, farm = 0;
+            for (u32 t = 0; t < w.map.tile_count(); ++t) {
+                const u8 g = w.map.tile_at(t).ground;
+                if (g >= static_cast<u8>(Ground::Count) || g == static_cast<u8>(Ground::Water)) continue;
+                ++n[g];
+                ++land;
+                if (ground_is_field(g) || g == static_cast<u8>(Ground::Pasture) || g == static_cast<u8>(Ground::Meadow)) ++farm;
+            }
+            std::printf("  covers (%% of land / %% of farmland):");
+            for (int g = 0; g < static_cast<int>(Ground::Count); ++g) {
+                if (n[static_cast<std::size_t>(g)] == 0) continue;
+                const bool fa = ground_is_field(static_cast<u8>(g)) || g == static_cast<int>(Ground::Pasture) || g == static_cast<int>(Ground::Meadow);
+                std::printf(" %s %.1f", ground_name(static_cast<Ground>(g)), 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(land, 1)));
+                if (fa) std::printf("/%.1f", 100.0 * static_cast<double>(n[static_cast<std::size_t>(g)]) / static_cast<double>(std::max<i64>(farm, 1)));
+            }
+            std::printf("\n");
         }
     if (!preview.empty() && !write_preview(w, preview.c_str(), win_size > 0 ? 1 : scale, win_x, win_y, win_size)) std::fprintf(stderr, "cannot write %s\n", preview.c_str());
     if (!out.empty()) {

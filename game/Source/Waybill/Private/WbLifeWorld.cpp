@@ -96,6 +96,11 @@ bool FWbLifeWorld::StockFree(double X, double Y) const
 
 void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKeepPlaces)
 {
+	BuildFrom(InTerrain, Rail ? Rail->Snapshot() : nullptr, bKeepPlaces);
+}
+
+void FWbLifeWorld::BuildFrom(const AWbTerrain& InTerrain, std::shared_ptr<const wb::Snapshot> Snap, bool bKeepPlaces)
+{
 	const double T0 = FPlatformTime::Seconds();
 	Terrain = &InTerrain;
 	const FWbLand& Land = InTerrain.GetLand();
@@ -120,7 +125,6 @@ void FWbLifeWorld::Build(const AWbTerrain& InTerrain, FWbRailSim* Rail, bool bKe
 	if (bKeepPlaces) { KeptLinks = MoveTemp(Links); KeptDoors = MoveTemp(Doors); KeptPlatforms = MoveTemp(Platforms); }
 	Decks.Reset(); TileDecks.Reset(); Links.Reset(); Doors.Reset(); Platforms.Reset(); CellLinks.Reset();
 
-	const std::shared_ptr<const wb::Snapshot> Snap = Rail ? Rail->Snapshot() : nullptr;
 	const wb::Map* Core = (Snap && Snap->map) ? &Snap->map->map : nullptr;
 
 	// ---- Platforms and their end ramps, from the station tiles.

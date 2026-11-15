@@ -1,0 +1,2 @@
+# perf-gpu: Ultra as made, the governor off (uncapped: what the card costs)
+perf.governor = 0

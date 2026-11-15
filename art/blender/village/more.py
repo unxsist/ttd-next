@@ -46,7 +46,7 @@ def awning(g, x0, x1, y_wall, z_top, rng, colours, out=1.25, drop=0.55, stays=Tr
         v = [(xa, y_wall, z_top), (xb, y_wall, z_top), (xa, ym, zm), (xb, ym, zm), (xa, y1, z1), (xb, y1, z1), (xa, y1 - 0.005, z1 - 0.16), (xb, y1 - 0.005, z1 - 0.16),
              ((xa + xb) / 2, y1 - 0.005, z1 - 0.23)]
         f = [(0, 2, 3, 1), (2, 4, 5, 3), (4, 6, 7, 5), (6, 8, 7)]
-        with g.paint("canvas" if i % 2 == 0 else None, base=a):      # the coloured stripes repaint per instance; the cream ones stay
+        with g.paint("canvas" if (i % 2 == 0 or plain) else None, base=a):      # the coloured stripes repaint per instance; the cream ones stay
             g.add(v, f, "m_matte", c)
             g.add([(p[0], p[1] + 0.008, p[2] - 0.008) for p in v], [tuple(reversed(q)) for q in f], "nosnow_under", tuple(q * 0.7 for q in c))
     g.beam((x0 - 0.03, y1, z1), (x1 + 0.03, y1, z1), 0.03, 0.03, "m_iron", mats.IRON, up=Z)

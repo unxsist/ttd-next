@@ -296,7 +296,7 @@ def _yard_house(g, P, rng, info, xa, xb, side, y_back, z_eave, kind):
         pt.barrel(g, bx + side * -0.0, oy0 + 0.5, rng, h=0.8, r=0.26)
 
 
-def build_terrace_1890(kind="a", seed=1890, wall=None, roof=None):
+def build_terrace_1890(kind="a", seed=1890, wall=None, roof=None, tall=False):
     """1x2 tiles, two houses: long-row town terrace with bay fronts and front yards behind railings ("a"), or the plain
     two-up two-down of the works streets with its doorsteps on the pavement ("b"). Outriggers, yards, privies behind."""
     _plants_on()
@@ -320,6 +320,10 @@ def build_terrace_1890(kind="a", seed=1890, wall=None, roof=None):
         if p["bay"]:
             for bb in p["bay"]:
                 bb["mat"] = (wall, bb["mat"][1])
+    if tall:      # the better street: lofty rooms, tall sashes, a steeper roof (rows of different heights street to street)
+        p["h_ground"], p["h_upper"], p["pitch"] = 3.5, 3.3, 40.0
+        p["win"] = dict(p["win"], h=2.05)
+        p["win_up"] = dict(h=1.85)
     roof = roof or (("slate", "m_roof_slate_b") if a else ("clay", "m_roof_clay_pantile"))     # the darker slate; pantile on the works houses
     if roof:          # and another roof: (style, slot), e.g. ("clay", "m_roof_clay_b")
         p["roof"] = roof[0]
@@ -1397,7 +1401,10 @@ def build_deco_flats(seed=1935):
         for k_ in (1, 3):
             W(k_, LY / 2 + 1.5, z + 0.85, 1.6, 1.45)
     tint = panel_grid(rng)
-    sh.build(g, lambda k, s, z: ("m_plaster_white", tint(k, int(s / 4.0), int(z / 1.5), (0.97, 0.96, 0.93), 0.025)) if z > 0.4 else ("m_brick_red", (0.5, 0.42, 0.4)),
+    g.era = "1930"      # the render repaints per instance (white, cream, eau de nil, pale pink: docs/art/town-colour.md)
+    REF = np.asarray(vg.paint_ref("1930", "render"))
+    sh.build(g, lambda k, s, z: ("m_plaster_white", tuple(REF * np.asarray(tint(k, int(s / 4.0), int(z / 1.5), (0.97, 0.96, 0.93), 0.025)) / 0.97), vg.paint_alpha("render"))
+             if z > 0.4 else ("m_brick_red", (0.5, 0.42, 0.4)),
              zsplit=[0.4] + floors + [zt], uvoff=(rng.uniform(0, 2), 0.0), cell=4.0)
     for z in floors[1:]:
         T.band(g, sh, z + 0.77, h=0.07, proud=0.05, slot="m_plaster_white", col=(0.93, 0.93, 0.9))

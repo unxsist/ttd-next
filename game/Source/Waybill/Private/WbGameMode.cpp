@@ -1,4 +1,8 @@
 #include "WbGameMode.h"
+#include "WbLoadSteps.h"
+#include "PipelineStateCache.h"
+#include "WbGraphics.h"
+#include "WbProfile.h"
 #include "WbAudio.h"   // sound
 #include "WbFuture.h"   // future (look)
 #include "WbCamera.h"
@@ -43,10 +47,26 @@ FWbSimBridge* AWbGameMode::GetSim(const UObject* WorldContext)
 void AWbGameMode::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	// perf-cpu: the loading curtain comes down when the first view is whole: the land's chunks round the camera built and
+	// the pipeline states precached (else the first frames hitch on shader compiles), at most 10 s after the world is made.
+	if (LoadedAt > 0.0)
+	{
+		const AWbTerrain* Land = AWbTerrain::Get(this);
+		const bool bLand = !Land || Land->NumMissingChunks() == 0;
+		const bool bShaders = PipelineStateCache::NumActivePrecacheRequests() == 0;
+		if ((bLand && bShaders) || FPlatformTime::Seconds() - LoadedAt > 10.0)
+		{
+			UE_LOG(LogWb, Display, TEXT("LogWb: load: the world is ready %.1f s after it was made (land %s, shaders %s)"), FPlatformTime::Seconds() - LoadedAt, bLand ? TEXT("whole") : TEXT("not yet"), bShaders ? TEXT("ready") : TEXT("still compiling"));
+			LoadedAt = -1.0;
+			WbLoad::End();
+		}
+		else { WbLoad::Step(TEXT("Waking the world"), 0.95f); }
+	}
+	WB_SCOPE(GameMode);
 	if (FWbSimBridge* Bridge = GetSim())
 	{
 		// In a fixed-step run (capture, stills) every frame waits for its ticks: repeatable.
-		Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep());
+		{ WB_SCOPE(SimAdvance); Bridge->Advance(DeltaTime, FApp::UseFixedTimeStep()); }
 		// The land changed in the simulation (a terraform command): redraw what differs.
 		bool bLand = false, bTrack = false;
 		if (Bridge->ConsumeMapChange(bLand, bTrack) && bLand)
@@ -57,14 +77,14 @@ void AWbGameMode::Tick(float DeltaTime)
 			AWbTerrain* Terrain = AWbTerrain::Get(this);
 			if (Terrain && Bridge->GetChangedChunks().Num() > 0)
 			{
-				Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); });
+				{ WB_SCOPE(LandChunks); Terrain->OnLandChunks(Bridge->GetChangedChunks(), [Bridge](FWbMapData& M, const FIntRect& R) { Bridge->CopyLand(M, R); }); }
 			}
 			// The towns' new buildings appear, and what they took down goes.
 			if (AWbObjects* Objects = AWbObjects::Get(this))
 			{
 				TArray<FWbMapObject> Added, Removed;
-				Bridge->DiffObjects(Added, Removed);
-				if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); }
+				{ WB_SCOPE(DiffObjects); Bridge->DiffObjects(Added, Removed); }
+				{ WB_SCOPE(ApplyObjects); if (Added.Num() > 0 || Removed.Num() > 0) { Objects->ApplyChanges(Added, Removed, Terrain); } }
 			}
 		}
 	}
@@ -91,8 +111,9 @@ void AWbGameMode::ApplyRendererSettings()
 		{ TEXT("r.SceneColorFringeQuality"), 0.0f },
 		{ TEXT("r.Tonemapper.Sharpen"), 0.35f },
 		{ TEXT("r.LensFlareQuality"), 0.0f },
-		// Temporal super resolution at native resolution, history at 200 %: crisp and stable.
-		{ TEXT("r.TSR.History.ScreenPercentage"), 200.0f },
+		// Temporal super resolution, history at the screen's own size (perf-gpu, 15 November: 200 % cost 0.8 to 2.7 ms at
+		// 3440 x 1440 for nothing seen from the game camera; docs/perf/README.md, A/B 1).
+		{ TEXT("r.TSR.History.ScreenPercentage"), 100.0f },
 		{ TEXT("r.TSR.ShadingRejection.Flickering"), 1.0f },
 		// The long lens looks at things 0.3 to 2 km away: nothing may be culled or coarsened for distance.
 		{ TEXT("r.RayTracing.Culling"), 0.0f },
@@ -142,6 +163,12 @@ void AWbGameMode::ApplyRendererSettings()
 			UE_LOG(LogWb, Warning, TEXT("LogWb: tune file names an unknown console variable: %s"), *Name);
 		}
 	});
+	// The frame-time governor (perf-gpu): on by default, holding the display's refresh, unless the player's settings
+	// already said otherwise. Tune perf.governor 0 turns it off (the gate's uncapped measurements).
+	if (!WbGraphics::GovernorWasSet())
+	{
+		WbGraphics::SetGovernor(T.F(TEXT("perf.governor"), 1.0f) > 0.5f, T.F(TEXT("perf.governor_hz"), 0.0f), int32(T.F(TEXT("perf.governor_min_pct"), 60.0f)));
+	}
 }
 
 void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
@@ -215,9 +242,20 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 			if (SaveFile.IsEmpty()) { FParse::Value(Cmd, TEXT("load="), SaveFile); }
 			// <<< rail
 			if (SaveFile.IsEmpty()) { SaveFile = MenuSave; }   // ui (interface engineer)
-			if (SaveFile.IsEmpty() ? Sim->Load(Wb::DataDir() / TEXT("content"), MapName, Error) : Sim->LoadSaved(Wb::DataDir() / TEXT("content"), SaveFile, Error))
+			bool bLoaded = false;
+			// perf-cpu: the map or save is read and decoded on a worker while this thread keeps the window answering (a
+			// 32 km region is seconds of it), and so is the drawing's copy of the map.
+			WbLoad::Step(TEXT("Reading the map"), 0.02f);
 			{
-				MapPtr = Sim->MakeMapData();
+				WB_SCOPE(LoadSim);
+				FWbSimBridge* Loading = Sim.Get();
+				const FString ContentDir = Wb::DataDir() / TEXT("content");
+				WbLoad::OffThread([&bLoaded, &Error, Loading, ContentDir, SaveFile, MapName]() { bLoaded = SaveFile.IsEmpty() ? Loading->Load(ContentDir, MapName, Error) : Loading->LoadSaved(ContentDir, SaveFile, Error); });
+			}
+			if (bLoaded)
+			{
+				WbLoad::Step(TEXT("Reading the map"), 0.15f);
+				{ WB_SCOPE(LoadMapData); FWbSimBridge* Loading = Sim.Get(); TSharedPtr<FWbMapData> Made; WbLoad::OffThread([&Made, Loading]() { Made = Loading->MakeMapData(); }); MapPtr = Made; }
 				FWbSimBridge* Bridge = Sim.Get();
 				CoreHeight = [Bridge](double X, double Y) { return Bridge->TerrainHeight(X, Y); };
 			}
@@ -237,7 +275,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		Map->W, Map->H, Map->Objects.Num(), Map->BackW, Map->BackH, Map->BackCell, *Map->Source);
 	WbSite::AddPads(*Map);   // rail (site fit): made ground for the lane between a bank and a road bridge's end, before the land is built
 	AWbTerrain* Terrain = World->SpawnActor<AWbTerrain>(AWbTerrain::StaticClass(), FTransform::Identity);
-	Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get());   // ground: the land reads the track lines (cess, cinder strip)
+	WbLoad::Step(TEXT("Shaping the land"), 0.25f);
+	{ WB_SCOPE(LoadTerrain); Terrain->BuildWorld(Map, MoveTemp(CoreHeight), Sim.Get()); }   // ground: the land reads the track lines (cess, cinder strip)
+	WbLoad::Step(TEXT("Building the towns"), 0.5f);
 	if (AWbSky* Sky = AWbSky::Get(this); Sky && !FParse::Param(Cmd, TEXT("season")) && FCString::Strifind(Cmd, TEXT("-season=")) == nullptr)
 	{
 		Sky->SetSeason(Map->StartSeason);
@@ -255,15 +295,19 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 	}
 	else
 	{
-		TArray<FWbPlacement> Placements = AWbObjects::FromMap(*Map);
+		TArray<FWbPlacement> Placements;
+		{ WB_SCOPE(LoadPlacements); Placements = AWbObjects::FromMap(*Map); }
 		WbSite::SeatMapStructures(Placements, *Map);   // rail (site fit): a road bridge stands at its approaches' level, a weir with its crest at the upper water
 		AWbObjects::AddBackdropTrees(*Map, Placements);
-		Objects->Build(Placements, Terrain);
+		{ WB_SCOPE(LoadObjects); Objects->Build(Placements, Terrain); }
 	}
 	// >>> rail: track, structures, lineside, trains and steam. For a map loaded above the railway reads the
 	// bridge's simulation (one world, stepped by the bridge); it then draws the trains, and AWbTrains only
 	// answers the follow camera. Before Bridge->Start(): a rail shot may run the world on to its moment.
-	if (!bGallery && Rail->BuildRailway(GetSim())) { FCommandLine::Append(TEXT(" -notrains")); }
+	WbLoad::Step(TEXT("Laying track and roads"), 0.75f);
+	bool bRailBuilt = false;
+	{ WB_SCOPE(LoadRail); bRailBuilt = !bGallery && Rail->BuildRailway(GetSim()); }
+	if (bRailBuilt) { FCommandLine::Append(TEXT(" -notrains")); }
 	// <<< rail
 	if (FWbSimBridge* Bridge = GetSim())
 	{
@@ -275,7 +319,9 @@ void AWbGameMode::InitGame(const FString& MapName, const FString& Options, FStri
 		Bridge->Start();
 	}
 	// >>> life: the land, the objects, the railway and the clock are there: everybody finds something to do.
-	Life->Begin(Terrain, GetSim(), bGallery);
+	WbLoad::Step(TEXT("Waking the world"), 0.9f);
+	{ WB_SCOPE(LoadLife); Life->Begin(Terrain, GetSim(), bGallery); }
+	LoadedAt = FPlatformTime::Seconds();   // perf-cpu: the curtain goes once the view is whole (Tick)
 	// <<< life
 	World->SpawnActor<AWbWeather>(AWbWeather::StaticClass(), FTransform::Identity);
 	World->SpawnActor<AWbCapture>(AWbCapture::StaticClass(), FTransform::Identity);

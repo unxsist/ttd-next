@@ -41,7 +41,7 @@
    9.116
   ]
  },
- "tris": 20784,
+ "tris": 21650,
  "materials": [
   "m_brick_red",
   "m_ashlar_trim",
@@ -57,17 +57,18 @@
   "nosnow_under",
   "m_iron",
   "m_timber_bare",
-  "m_roof_slate",
+  "m_roof_slate_b",
   "m_roof_slate_plain",
   "m_plaster",
   "m_roof_clay_plain",
   "glass_water_puddle",
   "m_paving",
+  "m_roof_clay_pantile",
   "m_timber"
  ],
  "vertex_color": true,
- "textures": 34,
- "bytes": 63406440,
+ "textures": 37,
+ "bytes": 68824660,
  "problems": [
   "footprint: 8.20 x 15.35 m does not fit 1 x 2 tiles with 0.5 m margin (7.0 x 15.0 m)"
  ],
@@ -77,11 +78,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 20.6,
-  "coverage": 0.504,
-  "area_m2": 1249.82,
-  "borrowed_faces": 2168,
-  "seconds": 6.2,
+  "px_per_m": 20.5,
+  "coverage": 0.502,
+  "area_m2": 1251.61,
+  "borrowed_faces": 2403,
+  "seconds": 8.9,
   "device": "CPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -95,9 +96,9 @@
   },
   "mean": [
    0.397,
-   0.019,
+   0.02,
    0.195,
-   0.532
+   0.533
   ]
  },
  "footprint_m": [

@@ -67,12 +67,18 @@ private:
 		bool bFlip = false;
 		FVector Offset = FVector::ZeroVector;
 		double AngleX = 0.0;
+		FVector OffsetDown = FVector::ZeroVector;   // a pantograph folded (Offset and AngleX: raised to the wire)
+		double AngleXDown = 0.0;
+		int8 PantoEnd = 0;           // a pantograph: 0 always up (a lone one), -1 / +1 the vehicle's end it stands at (up when that end trails)
+		double Height = 1.0;         // a load (kind cargo): its own height, by which it sinks into the wagon as it empties
 	};
 	struct FKind
 	{
 		FName Asset;
 		int32 BodyBatch = -1;
+		TArray<int32> BodyBatches;   // the body and its variants (body_variants x colour variants), one picked per vehicle
 		double DriverRadius = 0.5;
+		double Capacity = 0.0;       // units the vehicle carries (its load's fill is load / capacity)
 		TArray<FPart> Parts;
 	};
 	struct FBatch
@@ -81,6 +87,8 @@ private:
 		TArray<FTransform> Transforms;
 		TArray<FTransform> Previous;     // last frame's, handed to the renderer for motion vectors
 		TArray<float> Custom;            // per-instance custom data: the weathering of the vehicle each instance belongs to
+		TMap<int32, FVector2f> Lamps;
+		TArray<TPair<FName, FLinearColor>> Tints;   // a colour variant: slots painted in its colours    // body instances with lamps lit: head end, tail end (the art's Y: -1 front, +1 back; 0 off)
 		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
 		int32 Count = 0;
 		TArray<TPair<int32, FTransform>> Hidden;   // rail (depot doors): slots drawn by the door layer this frame, where they really were
@@ -90,9 +98,12 @@ private:
 		TArray<int32> Slots;         // one per part instance, in the order PoseOne produces them
 	};
 
-	int32 BatchOf(FName Mesh);
+	int32 BatchOf(FName Mesh, const TArray<TPair<FName, FLinearColor>>& Tints = TArray<TPair<FName, FLinearColor>>(), int32 Look = 0);
+	void SetLampRoles(class UInstancedStaticMeshComponent* C) const;
 	/** The body and every part of one vehicle, posed: each instance handed to Out with its batch. */
-	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out) const;
+	void PoseVehicle(const FKind& Kind, const wb::present::VehiclePose& Vp, const FWbRailFrame& Body, double RolledM, TFunctionRef<void(int32 Batch, const FTransform& Xf)> Out, int32 BodyBatch = -1) const;
+	/** The body batch of vehicle V of a train: the kind's own, or one of its body_variants, the same for that wagon always. */
+	int32 BodyBatchFor(const FKind& Kind, const wb::present::TrainView& View, int32 V) const;
 
 	// ---- rail (depot doors): a vehicle passing a depot's door dissolves into it, or out of it ----
 	// How much of a vehicle is there, 1 whole: by where its middle is against the doors of the depots' sheds (half its

@@ -1620,6 +1620,12 @@ played 1905 to 2050 gives the same towns on every pace, only sooner. No zoning, 
   - `weight <n>` in the registry (default 100): how often a type is picked among the types that fit the
     same plot, class and years (variants of a terrace: slate 60, tile 40). The region generator honours it
     (section 23); town growth does not yet.
+  - `site <square|corner|water|green|edge>` in the registry (ObjectType::site, default none): where the region
+    generator sets a town's landmark rather than by plot: fronting the market square, on a street corner, beside
+    the water (a quay, the river front), inside a park it laid out, or at the town's edge (a cleared site by a
+    road). How many: `per <people>` (up to 3), else one in each market town and city. Types with a site are never
+    picked as ordinary plot buildings. Its years apply whether or not it has a height class; a `keep` type
+    stands on after its last year.
   - The plan's industry blocks take industry-plot buildings only (the 1935 factory). Nothing else
     stands there, and no street runs into them. Their land is tried last.
   - Measured on the 4 km county: by 1975 a cinema, a civic centre, a factory and a 1960s garage.
@@ -2687,8 +2693,10 @@ u8 hedge_on_edge(const Map& m, i32 x, i32 y, Edge e);   // the kind on any edge 
 u8 hedge_diagonal(const Tile& t, bool* nw_se);           // the diagonal's kind and direction
 ```
 
-Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place), so the engine and
-the core agree without storing them. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
+Where a hedgerow's trees stand is keyed (`hedge_tree_at(x, y, edge)`: a hash of the place). The region generator
+already stands those trees as sparse tile forest on the hedge's own tile (an oak, now and then a lime or beech,
+density 55-85), so **the engine draws no extra trees for kHedgeRow**: the hedge itself, and the tile's forest as
+everywhere. Changes are found per 32-tile chunk with `Map::chunk_version` (as every tile
 field).
 
 **Draw with `hedge_drawn(map, x, y, edge)` and `hedge_diagonal_drawn(map, x, y)`**, not the raw bits: a hedge
@@ -2848,7 +2856,7 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
 - The old straight water bridges of the tile drag (`kTileRoadDeck`) stay as they were; the node drag makes
   records.
 
-### 24.6 Motorways (on main; interchanges not yet)
+### 24.6 Motorways (on main)
 
 - **The class.** `kRoadMotorway` (5), from 1960 (`NotOnSale` before).
   - One path of tiles with two arms each: straights and chords, and big curves of 400 m or more. No
@@ -2864,8 +2872,25 @@ road (class, surface), kind (Content::bridges: its look), owner }`, kept in the 
   - Nothing else may be built there (`Err::MotorwayInTheWay`); towns keep off it.
   - Roads and railways cross it on bridges (24.5); the drags do that by themselves.
   - Taking a motorway away takes its corridor.
-- **Joining it.** An ordinary road joins a motorway only end-on: lay an arterial or main road up to the
-  motorway's end node, in line. Interchanges (diamonds) come later.
+- **Joining it.** An ordinary road joins a motorway end-on (an arterial or main road laid up to the
+  motorway's end node, in line), or at an **interchange**.
+- **A diamond interchange**: `cmd::build_interchange(hx, hy, heading, slip_cls)` (72), where a road crosses the
+  motorway (over it on a bridge, or under it).
+  - `(hx, hy)` is the motorway's centre-line node where the crossing road's tile column (or row) begins; `heading`
+    is the motorway's (0, 2, 4, 6: axis motorways for now).
+  - It needs the motorway straight for 20 tiles either side, and the crossing road on the ground within 16 tiles
+    on both sides.
+  - It lays four slip roads, 3 tiles out from the centre line, beside the corridor. Each runs along its line and
+    then diagonally out to a T junction where the crossing road is first on the ground.
+  - Four **links** join them to the motorway: `Map::road_links` (`RoadLink`: from node A to node B in a heading, the
+    lane easing sideways from the motorway's outer lane to the slip road's over 80 m, 70 km/h). They are saved in
+    'RGEO'.
+  - Vehicles route over the links. Their steps are `kMoveLink` (`RoadStep::bridge` is then the link's index + 1),
+    and `road_lane_at` places them on the taper. `road_next_steps` offers the links to ambient traffic too.
+  - For the engine: draw each link as a slip lane from A's lane to B's along `road_lane_at` (a step with
+    `move = kMoveLink`). The slip roads themselves are ordinary road runs.
+- **Joining the ends of a drag**: a node drag or polyline that ends (or starts) at the edge of a road tile joins
+  it: that tile gains the arm.
 - **Building.** `RoadDragOptions::cls = 5` on the node drag or `road_polyline`. It costs ¤600 per tile
   per generation, corridor included. It upgrades an ordinary road in line in place.
 - **Lanes.** Vehicles keep to the outer lane.

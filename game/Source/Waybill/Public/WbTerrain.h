@@ -155,6 +155,7 @@ private:
 	struct FNextGround { FWbGround Ground; TArray<FWbTrackLine> Lines; TArray<FColor> PixelsA, PixelsB; double Ms = 0.0; };
 	TSharedPtr<FNextGround> NextGround;
 	TFuture<void> GroundTask;
+	bool bGroundDirty = false;   // the ground's kinds changed: build the fields again (off the game thread)
 	FBox2D GroundWindowAt(const FVector2D& Focus) const;
 	FVector2D FocusNow() const;
 	void SetGroundParams();

@@ -347,10 +347,14 @@ void AWbTerrain::FollowGround()
 	if (!Ground.IsValid() || !Map.IsValid()) { return; }
 	const FVector2D Focus = FocusNow();
 	const FBox2D Want = GroundWindowAt(Focus);
-	if (!Want.bIsValid) { return; }
-	// Move when the camera's look-at point leaves the middle half of the square.
-	const double Size = Ground.Size(), Q = Size * 0.25;
-	if (Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
+	if (!bGroundDirty)
+	{
+		if (!Want.bIsValid) { return; }
+		// Move when the camera's look-at point leaves the middle half of the square.
+		const double Size = Ground.Size(), Q = Size * 0.25;
+		if (Ground.bWindowed && Focus.X > Ground.Min + Q && Focus.X < Ground.Min + Size - Q && Focus.Y > Ground.MinYM + Q && Focus.Y < Ground.MinYM + Size - Q) { return; }
+	}
+	bGroundDirty = false;
 	TSharedPtr<FNextGround> Next = MakeShared<FNextGround>();
 	if (SimBridge) { TArray<FWbTrackStructure> Structures; SimBridge->GetTrack(Next->Lines, Structures); }
 	NextGround = Next;
@@ -370,6 +374,7 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	const double T0 = FPlatformTime::Seconds();
 	Map = InMap;
 	SimBridge = Bridge;
+	MapSizeM = FMath::Max(InMap->SizeX(), InMap->SizeY());
 	Land.Build(InMap, MoveTemp(CoreHeight));
 	BuildGround();
 	AWbCameraPawn::GroundHeight = [this](double X, double Y) { return Land.Height(X, Y); };
@@ -396,7 +401,6 @@ void AWbTerrain::BuildWorld(const TSharedRef<FWbMapData>& InMap, TFunction<doubl
 	ApplyTune();
 
 	// The quadtree's root covers the map and its scenery (the kind map's square), in 64 m chunks times a power of two.
-	MapSizeM = FMath::Max(Map->SizeX(), Map->SizeY());
 	RootMin = KindMin;
 	RootLevel = 0;
 	while (NodeSize(RootLevel) < KindSize - 1e-3) { ++RootLevel; }
@@ -832,7 +836,8 @@ int32 AWbTerrain::RedoLandRect(int32 X0, int32 Y0, int32 X1, int32 Y1, bool bMas
 		const double MX0 = (X0 - 3) * 8.0, MY0 = (Y0 - 3) * 8.0, MX1 = (X1 + 3) * 8.0, MY1 = (Y1 + 3) * 8.0;
 		// Parcels, margins and damp follow the ground's kinds: redone (the whole map) only when kinds, water or flat
 		// flags changed. A change of heights alone (the terraform tool) leaves them be. rail (building)
-		if (bKinds) { BuildGround(); }
+		// big maps and memory: redone on a worker thread (FollowGround); the old fields show until it is done.
+		if (bKinds) { bGroundDirty = true; }
 		UpdateKindMapRegion(MX0, MY0, MX1, MY1);
 		// rail (building): the chunks in reach a frame at a time (Tick), and the ground cover the same way.
 		ForEachLiveIn(MX0, MY0, MX1, MY1, [&](uint64 K) { DirtyChunks.AddUnique(K); ++Count; });

@@ -144,7 +144,9 @@ void AWbCameraPawn::ReadInput(float DeltaTime)
 void AWbCameraPawn::ClampTarget()
 {
 	const FWbTune& T = FWbTune::Get();
-	Target.Dist = FMath::Clamp(Target.Dist, double(T.F(TEXT("cam.dist.min"), 28.0f)), double(T.F(TEXT("cam.dist.max"), 2300.0f)));
+	// big maps and memory: on a map past 4 km the camera draws back further, in proportion, to see a region (20 km at most).
+	const double FarDefault = FMath::Clamp(2300.0 * MapSizeM / 4096.0, 2300.0, 20000.0);
+	Target.Dist = FMath::Clamp(Target.Dist, double(T.F(TEXT("cam.dist.min"), 28.0f)), double(T.F(TEXT("cam.dist.max"), float(FarDefault))));
 	Target.Pitch = FMath::Clamp(Target.Pitch, double(T.F(TEXT("cam.pitch.min"), 18.0f)), double(T.F(TEXT("cam.pitch.max"), 78.0f)));
 	const double Margin = T.F(TEXT("cam.pan_margin"), 40.0f);
 	const double Size = T.F(TEXT("map.size_m"), float(MapSizeM));   // rail (building): the map's own size

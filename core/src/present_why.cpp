@@ -454,8 +454,14 @@ std::string why_waiting(const Snapshot& s, u32 station_id, u8 cargo, const Waiti
                " reaches a station of " + to + " that takes " + cargo_name(s, cargo) + ".";
     const LineView* line = line_between(s, station_id, g.next);
     const std::string by = line != nullptr ? "the " + line->name + " line" : "a vehicle";
-    if (g.next == g.target) return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ".";
-    return what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + ", where they change.";
+    std::string out = what + " for " + to + verb + " for " + by + " to " + station_name(s, g.next) + (g.next == g.target ? "." : ", where they change.");
+    // A long wait is worth saying: more vehicles on that line would carry them.
+    constexpr u32 kMonth = 3000; // ticks in an economy month (balance::kMonthTicks)
+    if (g.oldest_ticks >= 2 * kMonth)
+        out += " The first of them have waited " + count(g.oldest_ticks / kMonth) + " months: the line carries too few.";
+    else if (g.oldest_ticks >= kMonth)
+        out += " The first of them have waited a month.";
+    return out;
 }
 
 std::string why_flow(const Snapshot& s, const FlowView& f) {
@@ -566,7 +572,7 @@ std::string why_ship(const Snapshot& s, const present::ShipView& v) {
         if (lock != nullptr && lock->phase == LockPhase::Filling) return "In the lock, rising " + num(lock->rise) + " m.";
         if (lock != nullptr && lock->phase == LockPhase::Emptying) return "In the lock, going down " + num(lock->rise) + " m.";
         return "In the lock while the gates are worked.";
-    case ShipState::WaitingBerth: return "Holding off the quay at " + next + " while another boat lies alongside. A second quay there would take it.";
+    case ShipState::WaitingBerth: return "Holding off the quay at " + next + ": the boats alongside fill it. A longer quay, or a second one there, would take it.";
     case ShipState::Berthed: return "Alongside at " + here + ": " + num(v.load) + " " + unit + " aboard of " + num(v.capacity) + ".";
     case ShipState::NoRoute:
         return "No water this boat can use leads from here to " + next + ". A canal, or a lock where the water steps, would join them; a canal or lock may be too small for it, or a bridge too low (a boat needs 2 m under a deck, a ship 7 m).";

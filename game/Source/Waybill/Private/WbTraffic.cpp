@@ -153,6 +153,7 @@ void FWbTraffic::BuildKinds()
 
 void FWbTraffic::Rebuild(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	bBusyDirty = true;
 	Net.Build(Rails, Map, HasTrack);
 	OnTile.SetNum(Net.Tiles().Num());
 	Cars.Reset();
@@ -186,6 +187,7 @@ void FWbTraffic::FindTownTiles(FTown& Town) const
 
 void FWbTraffic::OnRoadsChanged(const wb::Map& Rails, const FWbMapData& Map, TFunctionRef<bool(int32 X, int32 Y)> HasTrack)
 {
+	bBusyDirty = true;
 	// rail (chunks)
 	if (!bBuilt) { return; }
 	const double T0 = FPlatformTime::Seconds();
@@ -601,9 +603,13 @@ void FWbTraffic::Update(const wb::Snapshot& Snapshot, const FWbTrainRender& Trai
 	uint32 Sig = uint32(Year) * 2654435761u;
 	for (const wb::TownStatus& T : Snapshot.towns) { Sig = Sig * 16777619u + (T.population / 1000u) + T.id; }
 	// rail (the decades): how busy each road is (the core's, docs/core/api.md 17.7), again when the map or the year changes.
-	if (Snapshot.map.get() != BusySeen || Year != BusyYear)
+	// (only when the roads changed, a new year, or once an economy month: road_traffic walks every tile of the map, 16 ms on a
+	// 16 km county, and a growing town hands over a new map snapshot several times a second)
+	if (bBusyDirty || Year != BusyYear || int32(Snapshot.economy_month) != BusyMonth || BusyW == 0)
 	{
 		BusySeen = Snapshot.map.get();
+		bBusyDirty = false;
+		BusyMonth = int32(Snapshot.economy_month);
 		BusyYear = Year;
 		std::vector<wb::u16> PerTile;
 		FWbRailSim::RoadTraffic(Snapshot, PerTile);
@@ -694,7 +700,8 @@ void FWbTraffic::Draw(double Alpha, const AWbTerrain* Terrain)
 	StaticDirtyFrames = FMath::Max(StaticDirtyFrames - 1, 0);
 	for (TPair<FString, FDrawn>& A : ArtDrawn) { if (!A.Value.bStatic || bStaticToo) { A.Value.Xf.Reset(); A.Value.Custom.Reset(); } }
 	const FVector Origin = WbRail::Origin();
-	const auto Ground = [Terrain](const FVector2D& Q) { return Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
+	// Engine A (night 3): on a road bridge's deck the traffic drives at the deck, not on the river under it.
+	const auto Ground = [Terrain, this](const FVector2D& Q) { double Deck = 0.0; return Net.DeckAt(Q.X, Q.Y, Deck) ? Deck : Terrain ? Terrain->HeightAt(Q.X, Q.Y) : 0.0; };
 	for (const TArray<FCar>* List : { &Cars, &CourtCars })   // rail (the decades): the streets' vehicles, then the courts' cars
 	for (const FCar& Car : *List)
 	{
@@ -876,9 +883,15 @@ void FWbTraffic::DrawFleet(const AWbTerrain* Terrain)
 			}
 		}
 		// On the drawn land, except where the core has it well above the land (a bridge's deck): then the core's own height.
+		// Engine A: a road bridge's deck tiles (FWbRoadNet::DeckAt) first, as the ambient traffic drives them.
 		const double CoreZ = Car.Pos.Z;
 		const bool bDeck = Car.Middle.DeckM >= 0.0 || (Terrain && CoreZ - Terrain->HeightAt(Car.Pos.X, Car.Pos.Y) > 1.0);
-		const auto Ground = [Terrain, bDeck, CoreZ](const FVector& Q) { return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ; };
+		const auto Ground = [Terrain, bDeck, CoreZ, this](const FVector& Q)
+		{
+			double Deck = 0.0;
+			if (Net.DeckAt(Q.X, Q.Y, Deck)) { return Deck; }
+			return (Terrain && !bDeck) ? Terrain->HeightAt(Q.X, Q.Y) : CoreZ;
+		};
 		const FVector P = Car.Pos + Shift;
 		FVector F = FVector(Car.Forward.X, Car.Forward.Y, 0.0).GetSafeNormal();
 		if (F.IsNearlyZero()) { F = FVector(0, 1, 0); }

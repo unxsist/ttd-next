@@ -636,7 +636,7 @@ def blast_furnace(g, rng, cx, cy, tag, dust_dx):
         p = (dx + 1.45 * math.cos(a), dy + 1.45 * math.sin(a))
         g.beam((p[0], p[1], -0.1), (p[0], p[1], 4.4), 0.26, 0.26, "m_iron", ik.SOOT, up=(1, 0, 0))
     # the taphole glowing at the foot, toward the cast house
-    g.box((cx - 0.5, cy - 3.55, 0.95), (cx + 0.5, cy - 3.3, 1.45), "emit_hearth", (1.0, 1.0, 1.0))
+    g.box((cx - 0.5, cy - 3.55, 0.95), (cx + 0.5, cy - 3.3, 1.45), "emit_hearth", (0.4, 0.3, 0.25))
     g.anchor(f"light_tap_{tag}", (cx, cy - 3.8, 1.2))
     g.anchor(f"smoke_top_{tag}", (cx, cy, Z_DECK + 4.2))
 
@@ -722,14 +722,20 @@ def cast_house(g, rng, x0, x1, y0, y1, zp=7.6):
         g.box((x - 0.12, y0 + 0.9, 0.25), (x + 0.12, y1 - 1.5, 0.36), "m_paving_mud", (0.5, 0.42, 0.36))
     g.add([(x0 + 0.3, y1 - 0.1, zp - 0.2), (x1 - 0.3, y1 - 0.1, zp - 0.2), (x1 - 0.3, y0 + 0.3, zp - 0.2), (x0 + 0.3, y0 + 0.3, zp - 0.2)], [(0, 1, 2, 3)],
           "nosnow_interior", (0.03, 0.028, 0.026))
-    # a cast running: the main runner from each furnace and the glowing beds in front of the left one
+    # a cast running: the main runner from each furnace and the beds in front of the left one, some still bright, some
+    # cooling dull red, some crusted grey. The engine multiplies emit_ tints by 14 (orange base), so a floor of beds at
+    # tints near 1 blows out white; these stay at 0.01-0.24 (night 3, seen in the v0.4 game frames).
+    cr = random.Random(7071)
+    hot = lambda k: tuple(k * c for c in (1.0, 0.62, 0.5))
     for fx in (FURN[0][0], FURN[1][0]):
-        g.box((fx - 0.22, y0 + 1.6, 0.27), (fx + 0.22, y1 + 0.6, 0.34), "emit_hearth", (0.9, 0.7, 0.6) if fx < 0 else (0.25, 0.14, 0.1))
+        g.box((fx - 0.22, y0 + 1.6, 0.27), (fx + 0.22, y1 + 0.6, 0.34), "emit_hearth", hot(0.24) if fx < 0 else hot(0.012))
     xa, xb = FURN[0][0] - 5.6, FURN[0][0] + 5.6
-    g.box((xa, y0 + 1.5, 0.27), (xb, y0 + 1.75, 0.33), "emit_hearth", (0.85, 0.65, 0.55))
+    g.box((xa, y0 + 1.5, 0.27), (xb, y0 + 1.75, 0.33), "emit_hearth", hot(0.2))
     for k in range(int((xb - xa) / 0.7)):
         x = xa + 0.35 + k * 0.7
-        g.box((x - 0.08, y0 + 1.75, 0.27), (x + 0.08, y1 - 1.5, 0.31), "emit_hearth", (0.6, 0.42, 0.34) if k % 3 else (0.85, 0.62, 0.5))
+        u = cr.random()
+        t = cr.uniform(0.12, 0.2) if u < 0.35 else (cr.uniform(0.035, 0.07) if u < 0.7 else cr.uniform(0.006, 0.016))
+        g.box((x - 0.08, y0 + 1.75, 0.27), (x + 0.08, y1 - 1.5, 0.31), "emit_hearth", hot(t))
     g.anchor("light_cast_a", (FURN[0][0], (y0 + y1) / 2, 0.8))
     g.anchor("light_cast_b", (FURN[1][0], (y0 + y1) / 2, 0.8))
     g.anchor("smoke_cast", ((x0 + x1) / 2, (y0 + y1) / 2, roofp.z_ridge + 1.2))
@@ -1812,7 +1818,7 @@ def modern_furnace(g, rng, cx, cy):
         g.anchor(f"steam_bleeder_{'abcd'[k]}", (ups[k][0], ups[k][1], zu + 3.6))
     g.anchor("smoke_top", (cx, cy, BF_TOP + 6.5))
     for sx in (-1.5, 1.5):
-        g.box((cx + sx - 0.5, cy - 5.6, 1.1), (cx + sx + 0.5, cy - 5.35, 1.7), "emit_hearth", (1.0, 1.0, 1.0))
+        g.box((cx + sx - 0.5, cy - 5.6, 1.1), (cx + sx + 0.5, cy - 5.35, 1.7), "emit_hearth", (0.4, 0.3, 0.25))
     g.anchor("light_tap", (cx, cy - 6.0, 1.4))
 
 
@@ -1948,8 +1954,8 @@ def build_steelworks_modern(seed=1970):
     clad_shed(g, rng, -17.4, -9.2, 0.2, -1.8, 9.0, 8.0, (0.95, 0.8, 0.68), ops=[(3, 3.7, 5.0, 6.0, "shutter_up"), (0, 4.0, 4.0, 5.0, "shutter_up"),
                                                                           (0, 12.0, 3.0, 2.0, "louvre")], dado=1.5, dado_slot="m_stone_concrete", rooflights=0,
               seed=seed + 1, monitor=True)
-    g.box((-15.6, -8.6, 0.25), (-12.0, -7.2, 0.35), "emit_hearth", (0.6, 0.42, 0.34))
-    g.box((-15.4, -8.4, 0.35), (-14.6, -2.4, 0.42), "emit_hearth", (0.9, 0.7, 0.6))
+    g.box((-15.6, -8.6, 0.25), (-12.0, -7.2, 0.35), "emit_hearth", (0.1, 0.062, 0.05))
+    g.box((-15.4, -8.4, 0.35), (-14.6, -2.4, 0.42), "emit_hearth", (0.24, 0.15, 0.12))
     g.anchor("light_cast", (-14.0, -6.0, 1.0))
     g.anchor("smoke_cast", (-8.6, -5.5, 13.0))
     # the stock house and the skip incline rising to the furnace top over the cast house

@@ -70,7 +70,7 @@ def load(cat, mid):
     return _cache[(cat, mid)]
 
 
-def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery")):
+def tint_paint(slots=("m_hull_paint", "m_paint_boat_livery", "m_car_paint")):
     """The livery slots take the object's colour (ob.color), as the engine's per-instance tint does."""
     from weather.nodes import B
     for slot in slots:
@@ -105,6 +105,8 @@ def daylight():
 def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, loaded=True, damp=0.35, soot=0.4, weathered=True, spin=0.0, gate_deg=None):
     """One exported asset with its parts at (x, y, z), heading yaw degrees (0 = nose to -Y). Returns its objects."""
     from weather import preview
+    import time as _t
+    _t0 = _t.time()
     src, side = load(cat, vid)
     M = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
     objs = []
@@ -123,9 +125,13 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             ax = e.get("axis", [0, 0, 1])
             R = Matrix.Rotation(math.radians(spin), 4, "X" if ax[0] else ("Y" if ax[1] else "Z"))
         if e["kind"] == "gate":
-            R = Matrix.Rotation(math.radians(e.get("open_deg" if gate_deg == "open" else "closed_deg", 0.0)), 4, "Z")
+            c_, o_ = e.get("closed_deg", 0.0), e.get("open_deg", 0.0)
+            f_ = 1.0 if gate_deg == "open" else 0.0 if gate_deg in (None, "closed") else float(gate_deg)
+            R = Matrix.Rotation(math.radians(c_ + (o_ - c_) * f_), 4, "Z")
         if e.get("mirror"):
             R = R @ Matrix.Scale(-1, 4, (1, 0, 0))
+        if e["kind"] == "wheel" and e.get("side") == "left":
+            R = R @ Matrix.Rotation(math.pi, 4, "Z")
         d.matrix_world = M @ Matrix.Translation(e["at"]) @ R
         objs.append((d, pside))
     if not loaded and side.get("draught_empty") is not None:
@@ -148,6 +154,7 @@ def place(cat, vid, x=0.0, y=0.0, z=0.0, yaw=0.0, tint=None, seed=1, age=None, l
             preview.apply(o, age=a, damp=damp, soot=soot, seed=seed * 7 + k, category=cat, mask=mp, anchors=sd.get("anchors"),
                           ground=0.0 if cat == "ship" else sd.get("ground_z", 0.0))
     PLACED.extend(o for o, _ in objs)
+    print(f"PLACE {vid} {_t.time() - _t0:.1f}s", flush=True)
     return [o for o, _ in objs]
 
 
@@ -224,6 +231,15 @@ def ship_scene(vid, loaded=True, empty_too=True, river=True):
     objs = place("ship", vid, x=-half * 0.25, y=0.0, yaw=8.0, loaded=loaded, seed=3, weathered=wx)
     if empty_too and any(e["kind"] == "cargo" for e in side.get("parts") or []):
         objs += place("ship", vid, x=half * 0.45, y=-L * 0.35, yaw=180.0 - 4.0, loaded=False, seed=11, age=min(0.9, side.get("age", 0.55) + 0.15), weathered=wx)
+    car = side.get("anchors", {}).get("car")
+    if car:
+        try:
+            yaw0 = 8.0
+            M_ = Matrix.Translation((-half * 0.25, 0.0, 0.0)) @ Matrix.Rotation(math.radians(yaw0), 4, "Z")
+            p_ = M_ @ __import__("mathutils").Vector(car)
+            objs += place("roadveh", "car_1965_a", x=p_.x, y=p_.y, z=p_.z, yaw=yaw0 + 90.0, tint="#9a2b2b", seed=5)
+        except Exception as e:  # noqa: BLE001
+            print("ship_scene: no car", e)
     tgt = (0.0, -L * 0.1, 0.6)
     shoot(vid + str(sk.ARGS.get("tag", "")), objs, CAMS_SHIP(L), target=tgt)
 
@@ -334,13 +350,24 @@ def quay_scene(era=1850):
             except Exception as e:  # noqa: BLE001
                 print("quay_scene: no", pid, e)
     else:
-        for k, x in enumerate(np.arange(-64.0, 81.0, 8.0)):
-            objs += place("building", "quay_concrete_1950_a", x=float(x), seed=60 + k)
-        objs += place("building", "crane_dock_1955_a", x=-56.0, seed=65, spin=15.0)
+        wz = -2.5
+        rng = np.random.default_rng(1975)
+        xs = np.arange(-40.0, 57.0, 8.0)
+        for k, x in enumerate(xs):
+            objs += place("building", "quay_container_1975_a", x=float(x), seed=60 + k)
+            objs += place("building", "container_apron_1975_a", x=float(x), y=8.0, seed=80 + k, weathered=False)
+            for j, y in enumerate((16.0, 24.0)):
+                objs += place("building", "container_stack_1975_a" if rng.random() < 0.5 else "container_stack_1975_b", x=float(x), y=y, yaw=float(rng.choice([0.0, 180.0])),
+                              seed=100 + 3 * k + j, weathered=False)
+            objs += place("prop", "prop_fence_palisade_a", x=float(x), y=30.6, seed=200 + k, weathered=False)
+        for x in (-36.0, 4.0, 36.0):
+            objs += place("building", "prop_light_mast_1975_a", x=x, y=12.3, seed=300 + int(x), weathered=False)
+        for (x, y, yaw) in ((-30.0, 6.0, 90.0), (44.0, 9.3, -90.0)):
+            objs += place("building", "prop_straddle_carrier_1975_a", x=x, y=y, yaw=yaw, seed=310 + int(x), weathered=False)
         objs += place("building", "crane_container_1975_a", x=-12.0, seed=66)
         objs += place("building", "crane_container_1975_a", x=20.0, seed=67)
         ships = [("ship_container_1975_a", 4.0, -3.92 - 10.0 - 0.3, True)]
-    harbour_ground(wz, x0=-90.0, x1=90.0)
+    harbour_ground(wz, x0=-90.0, x1=90.0, land_z=-0.03)
     for (vid, x, y, loaded) in ships:
         try:
             objs += place("ship", vid, x=x, y=y, z=wz, yaw=90.0, loaded=loaded, seed=70)
@@ -348,7 +375,7 @@ def quay_scene(era=1850):
             print("quay_scene:", vid, e)
     tgt = (0.0, -6.0, 0.0)
     shoot(f"quay_{era}", objs, [("wide", dict(shot=(320.0, 70.0, 2.0, 40.0), az=225.0)), ("far", dict(shot=(150.0, 100.0, 2.2, 40.0), az=225.0)), ("mid", dict(shot=(75.0, 85.0, 2.6, 36.0), az=215.0)),
-                               ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5)))], target=tgt)
+                               ("near", dict(shot=(32.0, 70.0, 2.8, 30.0), az=210.0, target=(-6.0, -3.0, 0.5) if era == 1850 else (-19.0, 9.0, 4.0)))], target=tgt)
 
 
 def boatyard_scene(aid="boatyard_a"):
@@ -384,6 +411,29 @@ def fleet_scene():
                           ("modern", dict(shot=(230.0, 80.0, 2.2, 38.0), az=225.0, target=(10.0, 40.0, 4.0)))], target=(-10.0, -20.0, 2.0))
 
 
+def motion_scene():
+    """Moving parts at several poses, side by side: lower and upper lock heads with their leaves shut, half open and open;
+    the packet with its wheels turned 0 and 18 degrees (a float's spacing is 36)."""
+    from railstruct import family as F
+    lib_reset()
+    init()
+    objs = []
+    for k, f in enumerate((0.0, 0.5, 1.0)):
+        objs += place("building", "lock_head_lower_a_r2", x=-16.0 + 16.0 * k, y=0.0, gate_deg=f, seed=200 + k, weathered=False)
+        objs += place("building", "lock_head_upper_a_r2", x=-16.0 + 16.0 * k, y=-14.0, yaw=180.0, gate_deg=f, seed=210 + k, weathered=False)
+    wm = F.water_mat()
+    F._grid("water_low", lambda X, Y: np.zeros_like(X), -60.0, 60.0, -2.0, 30.0, 2.0, wm)
+    F._grid("water_high", lambda X, Y: np.full_like(X, 2.0), -60.0, 60.0, -40.0, -9.0, 2.0, wm)
+    shoot("motion_gates", objs, [("top", dict(shot=(70.0, 60.0, 4.0, 62.0), az=200.0))], target=(0.0, -7.0, 1.0))
+    lib_reset()
+    init()
+    water()
+    objs = place("ship", "ship_packet_1850_a", x=0.0, y=0.0, spin=0.0, seed=220, weathered=False)
+    objs += place("ship", "ship_packet_1850_a", x=30.0, y=0.0, spin=18.0, seed=221, weathered=False)
+    shoot("motion_paddles", objs, [("side", dict(shot=(26.0, 60.0, 4.0, 8.0), az=95.0, target=(4.6, -1.5, 1.6))),
+                                    ("side2", dict(shot=(26.0, 60.0, 4.0, 8.0), az=95.0, target=(34.6, -1.5, 1.6)))], target=(4.6, -1.5, 1.6))
+
+
 def lib_reset():
     import lib
     lib.reset()
@@ -401,6 +451,8 @@ def main():
             ship_scene(vid)
         elif vid.startswith("lock_r"):
             lock_scene(int(vid[6:]))
+        elif vid == "motion":
+            motion_scene()
         elif vid == "fleet":
             fleet_scene()
         elif vid == "canals":

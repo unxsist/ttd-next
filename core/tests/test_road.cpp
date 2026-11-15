@@ -1,6 +1,7 @@
 // Night 3, core 1: roads the player builds, road stops and depots, road vehicles on lines
 // (docs/core/api.md 20, docs/mechanics/14-road-vehicles.md section 7).
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <memory>
 
@@ -541,4 +542,113 @@ WB_TEST(road_vehicles_say_why) {
     }
     WB_EXPECT(loading);
     WB_EXPECT(road_vehicle_name(*s, s->road_vehicles[0].id).find("bus") != std::string::npos);
+}
+
+WB_TEST(forty_buses_cost_little) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    w.companies[0].unlimited = true;
+    for (int k = 0; k < 39; ++k) WB_MUST(w, cmd::buy_road_vehicle(g.line, g.depot));
+    for (int t = 0; t < 30 * 200; ++t) w.step(); // all out of the depot
+    const auto t0 = std::chrono::steady_clock::now();
+    for (int t = 0; t < 30 * 100; ++t) w.step();
+    const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count() / (30 * 100);
+    u32 out = 0, queued = 0;
+    for (u32 i = 0; i < w.road_vehicles.slot_count(); ++i) {
+        if (!w.road_vehicles.alive_at(i)) continue;
+        out += w.road_vehicles.at(i).state != RoadState::InDepot ? 1u : 0u;
+        queued += w.road_vehicles.at(i).state == RoadState::Queued ? 1u : 0u;
+    }
+    std::printf("  40 buses on one road: %.1f microseconds a tick; %u out of the depot, %u queued\n", us, out, queued);
+    WB_EXPECT(us < 2000.0);
+}
+
+WB_TEST(stops_and_depots_face_the_road_by_themselves) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    // On the road: a drive-through stop. Beside it, north of the road: a bay opening south.
+    Command c = tool::road_stop(w.map, 40, kRow, false);
+    WB_EXPECT_EQ(c.a[2], kPartBusStop);
+    c = tool::road_stop(w.map, 40, kRow + 1, true);
+    WB_EXPECT_EQ(c.a[2], kPartLorryBay);
+    WB_EXPECT_EQ(c.a[3], kEdgeS);
+    WB_EXPECT(w.plan(c).ok());
+    c = tool::road_depot(w.map, 41, kRow - 1);
+    WB_EXPECT_EQ(c.a[2], kEdgeN);
+    WB_EXPECT(w.plan(c).ok());
+}
+
+WB_TEST(a_main_road_dragged_over_a_street_upgrades_it) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    WB_EXPECT_EQ(road_class(w.map.tile(40, kRow).road), kRoadStreet);
+    tool::RoadDragOptions main;
+    main.cls = kRoadMain;
+    const Command up = tool::drag_road(w.map, 36, kRow, 44, kRow, main);
+    const Plan p = expect_plan_ok(w, up, "upgrade");
+    WB_EXPECT_EQ(p.cost, 9 * 2 * (road_balance::kPriceArm[kRoadMain] - road_balance::kPriceArm[kRoadStreet]) - 0);
+    WB_MUST(w, up);
+    WB_EXPECT_EQ(road_class(w.map.tile(40, kRow).road), kRoadMain);
+    WB_EXPECT_EQ(road_edges(w.map.tile(40, kRow).road), 2 | 8);
+}
+
+WB_TEST(a_platform_beside_a_bus_stop_joins_its_station) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const u32 stop = WB_MUST(w, cmd::build_road_stop(26, kRow, kPartBusStop, 0, -2)).id;
+    const Plan p = w.plan(tool::platform(w.map, 24, kRow + 3, kAxisEW, 6));
+    if (!p.ok()) std::printf("  platform: %s at %d,%d\n", err_text(p.problems[0].code), p.problems[0].x, p.problems[0].y);
+    WB_EXPECT_EQ(p.id, stop);
+    const u32 st = WB_MUST(w, tool::platform(w.map, 24, kRow + 3, kAxisEW, 6)).id;
+    WB_EXPECT_EQ(st, stop);
+    WB_EXPECT_EQ(w.stations.get(stop)->tiles.size(), 6u);
+    WB_EXPECT_EQ(w.stations.get(stop)->parts.size(), 1u);
+}
+
+WB_TEST(a_road_clears_the_hedge_across_it_and_undo_plants_it_again) {
+    ContentPtr content = road_content();
+    World w;
+    w.init(content, 48, 32, kLand, 3);
+    w.tier = static_cast<u8>(content->find_tier("medium"));
+    w.companies[0].money = 100000;
+    w.companies[0].unlimited = false;
+    // A hedge running north-south on the boundary between tiles 20 and 21 (rotation 1), across row 10.
+    const int hedge = content->find_object("hedge_8m_a");
+    WB_MUST(w, cmd::place_object(hedge, 21 * kTileMm, 10 * kTileMm + kHalfTileMm, 1, 0));
+    // A field under the road's line.
+    WB_MUST(w, cmd::set_ground(10, 10, 30, 10, static_cast<i32>(Ground::FieldCereal), 0));
+    const u32 before = w.map.objects.live_count();
+    const u64 h0 = w.hash();
+    WB_MUST(w, tool::drag_road(w.map, 10, 10, 30, 10));
+    WB_EXPECT_EQ(w.map.objects.live_count(), before - 1);
+    WB_EXPECT_EQ(w.map.tile(20, 10).ground, static_cast<u8>(Ground::Grass));
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), before);
+    WB_EXPECT_EQ(w.hash(), h0);
+}
+
+WB_TEST(a_depot_clears_the_trees_round_it_and_undo_plants_them_again) {
+    RoadGame g;
+    make_road_game(g);
+    World& w = g.w;
+    const ContentPtr& content = w.content;
+    // A pine on the tile, one 5 m off its south edge (crown over the yard), one 20 m off (it stays).
+    const int pine = content->find_object("tree_pine_a");
+    WB_EXPECT(pine >= 0);
+    const i32 cx = 44 * kTileMm + kHalfTileMm, cy = (kRow + 3) * kTileMm + kHalfTileMm;
+    WB_MUST(w, cmd::place_object(pine, cx + 1000, cy, 0, 1));
+    WB_MUST(w, cmd::place_object(pine, cx, (kRow + 3) * kTileMm + kTileMm + 5000, 0, 2));
+    WB_MUST(w, cmd::place_object(pine, cx, (kRow + 3) * kTileMm + kTileMm + 20000, 0, 3));
+    WB_MUST(w, tool::drag_road(w.map, 44, kRow, 44, kRow + 2));
+    const u32 before = w.map.objects.live_count();
+    const u64 h0 = w.hash();
+    WB_MUST(w, tool::road_depot(w.map, 44, kRow + 3));
+    WB_EXPECT_EQ(w.map.objects.live_count(), before - 2);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT_EQ(w.map.objects.live_count(), before);
+    WB_EXPECT_EQ(w.hash(), h0);
 }

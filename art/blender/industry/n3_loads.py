@@ -7,7 +7,8 @@ about 3.2 x 2.2 m. Nothing overhangs the bed and nothing is a baseplate, so copi
     logs     spruce logs, some peeled, chained, their ends sawn with rings (pith, heartwood, sapwood, bark)
     drums    200-litre steel drums on pallets (lorry: loose), faded paint, a few dented
     timber   strapped packs of sawn boards on bearers, the board ends showing
-    coils    hot-rolled steel coils in timber cradles, mill scale and rust, banded
+    coils    hot-rolled steel coils in timber cradles, mill scale and rust, banded (steel from about 1950)
+    bar      bundles of round bar, plates and steel joists on bearers (steel in any year; before coil, about 1950)
     paper    paper reels on end, wrapped in kraft paper, the headers on top, strapped by rows
     ore      a heap of red-brown iron ore, lumps on it
     tank     a 6 m skid tank, welded, on skids, with a manhole, a ladder and a valve
@@ -453,6 +454,96 @@ def build_coils(seed=41, short=False):
     return {"main": g, "parts": [], "age": 0.5}
 
 
+# ---------------------------------------------------------------- steel bar and plate
+def rod(g, x, zc, r, y0, y1, col, rng, segs=6):
+    """One round bar along Y (a six-sided prism: at a load's size the facets do not show), its cut ends a shade
+    brighter, the mill scale streaked with rust along it."""
+    g.push(vg.frame((x, y0, zc), (1, 0, 0), (0, 0, -1), (0, 1, 0)))
+    a0 = rng.uniform(0, math.pi)
+    L = y1 - y0
+    rust = srgb("#6A4A36")
+    rings, cols = [], []
+    for zz in (0.0, L * 0.5, L):
+        pts, th, _ = _ring(r, segs, zz, a0)
+        rings.append(pts)
+        m = rng.uniform(0.0, 0.45)
+        cols.append([tuple(c * (1 - m) + q * m for c, q in zip(col, rust))] * segs)
+    _side(g, rings, "m_iron_coil", cols)
+    end = tuple(min(c * 1.35, 1.0) for c in col)
+    _rings_cap(g, 0.0, r, segs, [(0.0, 1.0, end)], "m_iron_coil", up=False, a0=a0)
+    _rings_cap(g, L, r, segs, [(0.0, 1.0, end)], "m_iron_coil", up=True, a0=a0)
+    g.pop()
+
+
+def bar_bundle(g, xc, z, y0, y1, n_across, n_high, r, rng):
+    """Round bars packed in a bundle (alternate rows set into the gaps), tied with wire at three places."""
+    col = jit(srgb("#4C5058"), rng, 0.05)
+    top = z
+    for j in range(n_high):
+        k = n_across - (j % 2)
+        off = r if j % 2 else 0.0
+        for i in range(k):
+            x = xc - (n_across - 1) * r + off + i * 2 * r
+            zc = z + r + j * r * 1.73
+            dy = rng.uniform(-0.04, 0.04)
+            rod(g, x, zc, r * 0.97, y0 + dy, y1 + dy, jit(col, rng, 0.06), rng)
+            top = max(top, zc + r)
+    hw = n_across * r + 0.006
+    wc = jit(srgb("#3A3C3E"), rng, 0.06)
+    for f in (0.12, 0.5, 0.88):
+        y = y0 + (y1 - y0) * f
+        g.box((xc - hw, y - 0.008, top), (xc + hw, y + 0.008, top + 0.006), "m_iron", wc, skip=("z0",))
+        for sx in (-1, 1):
+            g.box((xc + sx * hw - 0.003, y - 0.008, z + r * 0.6), (xc + sx * hw + 0.003, y + 0.008, top), "m_iron", wc, skip=("z0", "z1"))
+    return top
+
+
+def plate_stack(g, x0, x1, y0, y1, z, n, t, rng):
+    """Steel plates stacked flat, each a little off the one below, mill scale with rust blooms on the top one."""
+    for k in range(n):
+        dx, dy = rng.uniform(-0.03, 0.03), rng.uniform(-0.05, 0.05)
+        col = jit(srgb("#4E5258"), rng, 0.07)
+        if k == n - 1:
+            col = tuple(c * 0.75 + q * 0.25 for c, q in zip(col, srgb("#6A4A36")))
+        g.box((x0 + dx, y0 + dy, z), (x1 + dx, y1 + dy, z + t), "m_iron_coil", col, skip=("z0",) if k == 0 else ())
+        z += t
+    return z
+
+
+def joist(g, xc, z, y0, y1, rng, d=0.3, b=0.15, tf=0.018, tw=0.011):
+    """A rolled steel joist (I-section) lying along Y: two flanges and the web, mill scale with a little rust."""
+    col = jit(srgb("#4A4E54"), rng, 0.06)
+    col = tuple(c * 0.85 + q * 0.15 for c, q in zip(col, srgb("#6A4A36")))
+    g.box((xc - b / 2, y0, z), (xc + b / 2, y1, z + tf), "m_iron_coil", col, skip=("z0",))
+    g.box((xc - tw / 2, y0, z + tf), (xc + tw / 2, y1, z + d - tf), "m_iron_coil", col, skip=("z0", "z1"))
+    g.box((xc - b / 2, y0, z + d - tf), (xc + b / 2, y1, z + d), "m_iron_coil", col)
+
+
+def build_bars(seed=121, short=False):
+    """Steel as the works sent it before coil: bundles of round bar, a stack of plates and rolled steel joists, all
+    along Y on timber bearers."""
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    if not short:
+        L = 5.7
+        z = bearers(g, -1.16, 1.16, (-2.2, -0.75, 0.75, 2.2), SINK, rng, h=0.1)
+        t1 = bar_bundle(g, -0.78, z, -L / 2, L / 2, 7, 4, 0.04, rng)
+        plate_stack(g, -0.3, 0.42, -L / 2 + 0.1, L / 2 - 0.1, z, 9, 0.025, rng)
+        for xc in (0.7, 0.87, 1.04):            # rolled steel joists side by side
+            dy = rng.uniform(-0.05, 0.05)
+            joist(g, xc, z, -L / 2 + 0.05 + dy, L / 2 - 0.05 + dy, rng, b=0.15)
+        t2 = bearers(g, -1.08, -0.48, (-2.0, 0.0, 2.0), t1 - 0.01, rng, h=0.05)   # spacers on the first bundle
+        bar_bundle(g, -0.78, t2, -L / 2 + 0.3, L / 2 - 0.3, 5, 2, 0.05, rng)
+    else:
+        L = 3.05
+        z = bearers(g, -1.06, 1.06, (-1.15, 0.0, 1.15), SINK, rng, h=0.1)
+        bar_bundle(g, -0.62, z, -L / 2, L / 2, 6, 4, 0.04, rng)
+        plate_stack(g, -0.08, 0.5, -L / 2 + 0.05, L / 2 - 0.05, z, 8, 0.025, rng)
+        for xc in (0.7, 0.92):
+            joist(g, xc, z, -L / 2 + 0.05, L / 2 - 0.05, rng, d=0.25, b=0.13)
+    return {"main": g, "parts": [], "age": 0.5}
+
+
 # ---------------------------------------------------------------- paper reels
 def reel(g, x, y, z, R, H, rng):
     """A paper reel on end: kraft wrap with creases, folded over the top edge, a round header, the core's plug."""
@@ -538,6 +629,50 @@ def build_ore(seed=61, short=False):
         g.blob((u * W / 2, v * L / 2, zz), (s, s * rng.uniform(0.7, 1.0), s * rng.uniform(0.5, 0.8)), "m_ore_load",
                jit((1.0, 0.95, 0.92), rng, 0.15, 0.03), seed=rng.randrange(99999), detail=0, lump=0.35)
     return {"main": g, "parts": [], "age": 0.5}
+
+
+# ---------------------------------------------------------------- coal: a heap like the ore, on the 1905 kit's coal photograph
+def build_coal(seed=101, short=True):
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    L, W, h = (5.9, 2.36, 1.1) if not short else (3.15, 2.16, 0.82)
+    hf = _heap(g, -W / 2, W / 2, -L / 2, L / 2, SINK, h, "m_coal", seed=seed, n=14 if not short else 11, rough=0.16, p=1.5)
+    for k in range(70 if not short else 40):           # lumps lying on it, a few catching the light
+        u, v = rng.uniform(-0.82, 0.82), rng.uniform(-0.86, 0.86)
+        zz = hf(u * W / 2, v * L / 2) - 0.03
+        sz = rng.uniform(0.05, 0.14)
+        g.blob((u * W / 2, v * L / 2, zz), (sz, sz * rng.uniform(0.7, 1.0), sz * rng.uniform(0.5, 0.8)), "m_coal",
+               jit((0.9, 0.9, 0.9), rng, 0.15, 0.03), seed=rng.randrange(99999), detail=0, lump=0.4)
+    return {"main": g, "parts": [], "age": 0.5}
+
+
+# ---------------------------------------------------------------- sacks: filled sacks stacked on pallets (grain, flour)
+def build_sacks(seed=111, short=True):
+    """Filled sacks laid in courses on two pallets, alternate courses turned across (as a stack is built so it holds),
+    a few slumped, the top course part-taken; dusty hessian and paper sacks."""
+    from parts import sack
+    rng = random.Random(seed)
+    g = vg.Geo(seed)
+    P = 1.05
+    cols = [srgb("#8A7658"), srgb("#9A8664"), srgb("#B8AC94"), srgb("#C8C0AC")]
+    for iy in range(2 if short else 4):
+        y0 = -(2 if short else 4) * (P + 0.04) / 2 + iy * (P + 0.04)
+        for ix in range(2):
+            x0 = -P - 0.02 + ix * (P + 0.04)
+            zt = pallet(g, x0, x0 + P, y0, y0 + P, SINK, rng)
+            courses = rng.randint(3, 4)
+            for c in range(courses):
+                along = c % 2 == 0
+                z = zt + c * 0.2
+                for k in range(3):
+                    if c == courses - 1 and rng.random() < 0.3:
+                        continue
+                    t = (k + 0.5) / 3
+                    if along:
+                        sack(g, x0 + P * t, y0 + P / 2, 90.0 + rng.uniform(-4, 4), rng, L=0.92, r=0.2, col=rng.choice(cols), z=z)
+                    else:
+                        sack(g, x0 + P / 2, y0 + P * t, rng.uniform(-4, 4), rng, L=0.92, r=0.2, col=rng.choice(cols), z=z)
+    return {"main": g, "parts": [], "age": 0.45}
 
 
 # ---------------------------------------------------------------- goods: cartons and crates on pallets, a sheet over some
@@ -699,6 +834,11 @@ ASSETS = {
                            "wraps, steel bands round and through the eye."),
     "load_coils_short_a": _entry(lambda: build_coils(seed=42, short=True), "steel", "lorry", (3.2, 2.2),
                                  "Two hot-rolled steel coils in timber cradles, eye along Y, mill scale and rust, banded."),
+    "load_bar_a": _entry(lambda: build_bars(seed=121), "steel", "wagon", (6.0, 2.4),
+                         "Steel as the works sent it before coil (any year): two tied bundles of round bar, a stack of plates and three rolled "
+                         "steel joists, 5.7 m long, along Y on four timber bearers; blue-grey mill scale with rust.", age=0.5),
+    "load_bar_short_a": _entry(lambda: build_bars(seed=122, short=True), "steel", "lorry", (3.2, 2.2),
+                               "A lorry's steel: a tied bundle of round bar, a stack of plates and two steel joists, 3 m long, on bearers.", age=0.5),
     "load_paper_a": _entry(lambda: build_paper(seed=51), "paper", "wagon", (6.0, 2.4),
                            "Ten paper reels on end, two across and five along, wrapped in kraft paper with the headers on top, a webbing strap over "
                            "each row.", age=0.3),
@@ -719,6 +859,13 @@ ASSETS = {
                            "the lower part.", age=0.3),
     "load_chips_short_a": _entry(lambda: build_chips(seed=92, short=True), "pulp", "lorry", (3.2, 2.2),
                                  "A heaped load of pulp wood chips for a tipper or walking-floor body, about 1 m high.", age=0.3),
+    "load_coal_short_a": _entry(lambda: build_coal(seed=101, short=True), "coal", "lorry", (3.2, 2.2),
+                                "A heaped load of coal for a tipper body, about 0.8 m high, lumps lying on it (the 1905 kit's coal photograph)."),
+    "load_coal_a": _entry(lambda: build_coal(seed=102, short=False), "coal", "wagon", (6.0, 2.4),
+                          "A heaped load of coal filling the bed's rectangle, about 1.1 m high; in an open wagon its sides hide the lower part."),
+    "load_sacks_short_a": _entry(lambda: build_sacks(seed=111, short=True), "grain", "lorry", (3.2, 2.2),
+                                 "Filled sacks (grain or flour) laid in three or four courses on four pallets, alternate courses turned across, "
+                                 "the top course part-taken; dusty hessian and paper sacks.", age=0.45),
     "load_tank_a": _entry(lambda: build_tank(seed=71), "oil", "wagon", (6.0, 2.4),
                           "A 6 m skid tank: a welded horizontal cylinder (2.04 m across) in faded dark green with rust streaks, dished heads, two "
                           "I-section skids and three saddles, a manhole and lid on top, a vent, a valve and pipe at one end, a ladder at the other.",

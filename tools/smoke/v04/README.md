@@ -18,8 +18,9 @@ own core**, so its format always matches the package.
 
 | Save | Owner | Shows | Camera (tile x y, metres) | Proof |
 |---|---|---|---|---|
-| `bus_feeds_train` | core 2 | a bus line feeding a train at a shared station, people changing | | |
-| `road_lorries` | core 3 (with core 1) | lorries on a new chain (wood, iron and steel, or oil), loading at a bay | | |
-| `canal_lock` | core 4 | a barge through a lock on a canal | | |
-| `coastal_ship` | core 4 | a ship between two sea ports on a coastal county | | |
-| `two_airports` | core 5 | two airports and a plane flying between them on a big map (8 km or more) | | |
+| `bus_feeds_train` | core 2 | Marlvale (destinations) after three autopilot years: town buses feeding Madderbridge's railway station (a bus stop that is part of it), people changing between bus and train; the maker fails unless people changed there | 104 104 260 | `expect earned yes` (the maker itself checks the changes: "changed there last month 99") |
+| `road_buses` | core 1 | buses across Madderbridge (two drive-through stops, a road depot) and to Elmby; steam lorries over a player road bridge | 116 98 300 | `expect earned yes; expect lines 3` |
+| `road_lorries` | core 3 (with core 1) | lorries on a new chain (wood, iron and steel, or oil), loading at a bay | 236 111 260 | `expect earned yes; expect lines 1` |
+| `canal_lock` | core 4 | barges through the lock in Marlvale's weir line (coal, paid; the save opens with a barge at the lock's gates), and a canal with its own lock off the lower river | 113 119 200 | `expect earned yes; expect lines 4` |
+| `coastal_ship` | core 4 | two coasters at sea between quays on Sallowwold's coast (coal, paid; 1950) | 241 6 300 | `expect earned yes; expect lines 1` |
+| `two_airports` | core 5 | the 32 km region (seed 3, 1935): two 1930s airports 32 km apart (Highmarsh, a city of 20,000, and Goldwick, a market town), four twins on the line, saved at the first fare with three in the air; one lands about every 7 game minutes | 3668 3316 700 | `expect earned yes; expect lines 1; expect stations 2` |

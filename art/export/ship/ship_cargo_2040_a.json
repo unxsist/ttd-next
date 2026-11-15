@@ -101,7 +101,7 @@
    11.8007
   ]
  },
- "tris": 58178,
+ "tris": 56766,
  "materials": [
   "m_hull_paint",
   "nosnow_hull_under",
@@ -117,7 +117,7 @@
  ],
  "vertex_color": true,
  "textures": 0,
- "bytes": 3706832,
+ "bytes": 3489076,
  "problems": [],
  "notes": "Hydrogen-electric cargo ship of about 2042. No smoke: a thin plume of water vapour from vent_main, only in cold air. The two rotor sails share the part ship_cargo_2040_a_rotor (rotor, axis Z): spin them (up to 180 rpm) when under way. Part _boxes is the deck load (kind cargo). Ship contract (docs/art/asset-contract.md, 'Ships'): nose at -Y, origin at mid-length on the centre line, z = 0 at the LOADED waterline; float z = 0 on the water (draught_empty < draught: lift the hull by the difference when empty). Slot m_hull_paint is near-white: tint it per company (paint_default is the livery the review used). nosnow_hull_under is the antifouling below the waterline. COLOR_0 RGB multiplies base colour (baked occlusion and the hull's own story: rust runs, scuffs, the waterline slime); A is 0, never opacity. light_port is +X (red), light_starboard -X (green).",
  "beam": 17.0,
@@ -347,11 +347,11 @@
   "size": 2048,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 15.4,
-  "coverage": 0.581,
-  "area_m2": 10220.71,
-  "borrowed_faces": 8640,
-  "seconds": 19.1,
+  "px_per_m": 15.1,
+  "coverage": 0.605,
+  "area_m2": 11177.45,
+  "borrowed_faces": 12096,
+  "seconds": 13.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -364,10 +364,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.238,
-   0.008,
-   0.084,
-   0.39
+   0.287,
+   0.006,
+   0.076,
+   0.35
   ]
  }
 }

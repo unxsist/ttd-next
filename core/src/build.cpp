@@ -1357,6 +1357,19 @@ void plan_platform(const World& w, const Command& c, Plan& plan, Overlay& ov, Pl
             }
         }
     }
+    // No station of the company beside it: a station of road stops, quays or an airport (no platforms yet)
+    // within kStationJoinTiles of its tiles takes it as one more part (docs/core/api.md 20.1).
+    if (pp.station == kNoId && c.a[5] == -1)
+        for (u32 s = 0; s < w.stations.slot_count() && pp.station == kNoId; ++s) {
+            if (!w.stations.alive_at(s) || w.stations.at(s).owner != c.company || !w.stations.at(s).tiles.empty()) continue;
+            for (const StationPart& part : w.stations.at(s).parts)
+                for (const u32 ti : pp.tiles) {
+                    const i32 tx = m.tile_x(ti), ty = m.tile_y(ti);
+                    const i32 gx = tx < part.x0 ? part.x0 - tx : (tx >= part.x0 + part.w ? tx - (part.x0 + part.w - 1) : 0);
+                    const i32 gy = ty < part.y0 ? part.y0 - ty : (ty >= part.y0 + part.h ? ty - (part.y0 + part.h - 1) : 0);
+                    if (max_of(gx, gy) <= kStationJoinTiles) pp.station = w.stations.id_at(s);
+                }
+        }
     std::vector<u32> all = pp.tiles;
     if (pp.station != kNoId) {
         const Station* st = w.stations.get(pp.station);
@@ -2086,6 +2099,24 @@ Plan build_command_inner(World& w, const Command& c, bool exec) {
             }
         }
         clear_loose_objects(w, tiles, nullptr);
+        // A tile round the yard: trees and bushes go too (no crown over the yard's fence), and the
+        // forest's own trees on those tiles (docs/core/api.md 15.7).
+        const i32 mx0 = max_of(0, x0 - 1), my0 = max_of(0, y0 - 1);
+        const i32 mx1 = min_of(m.width() - 1, x0 + it.fp_w), my1 = min_of(m.height() - 1, y0 + it.fp_h);
+        for (i32 y = my0; y <= my1; ++y)
+            for (i32 x = mx0; x <= mx1; ++x) {
+                Tile& t = w.map.tile(x, y);
+                t.forest_type = 0;
+                t.forest_density = 0;
+            }
+        for (u32 i = 0; i < w.map.objects.slot_count(); ++i) {
+            if (!w.map.objects.alive_at(i)) continue;
+            const MapObject& o = w.map.objects.at(i);
+            const ObjectType& ot = w.content->objects[o.type];
+            if (ot.category != ObjCategory::Nature || (ot.flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+            const i32 tx = o.x_mm / kTileMm, ty = o.y_mm / kTileMm;
+            if (tx >= mx0 && tx <= mx1 && ty >= my0 && ty <= my1) w.map.objects.destroy(w.map.objects.id_at(i));
+        }
         for (u32 s = 0; s < w.stations.slot_count(); ++s)
             if (w.stations.alive_at(s)) station_update_acceptance(w, s);
         ++w.land_revision;

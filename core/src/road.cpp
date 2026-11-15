@@ -249,6 +249,46 @@ Command drag_road(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDrag
     return cmd::build_road(items, opt.cls, opt.surface);
 }
 
+namespace {
+// The edge of tile (x, y) a bay or depot should open by: towards a road beside it; straight roads
+// first (a junction or a bend beside gets a fourth arm or a third), then the edge nearest the pointer.
+int facing_road(const Map& map, i32 x, i32 y, i32 x_mm, i32 y_mm) {
+    int best = -1;
+    i64 score = 0;
+    for (int e = 0; e < 4; ++e) {
+        const i32 nx = x + kEdgeDx[e], ny = y + kEdgeDy[e];
+        if (!map.has_tile(nx, ny)) continue;
+        const Tile& n = map.tile(nx, ny);
+        if (n.road == 0 || n.track != 0 || n.station != 0 || (n.flags & kTileRoadDeck) != 0) continue;
+        const u8 a = road_edges(n.road);
+        const bool across = a == ((1u << ((e + 1) & 3)) | (1u << ((e + 3) & 3))); // a straight running past the tile
+        i64 sc = across ? 0 : 1000000;
+        if (x_mm >= 0 && y_mm >= 0) {
+            const i64 ex = static_cast<i64>(x) * kTileMm + kHalfTileMm + kEdgeDx[e] * kHalfTileMm;
+            const i64 ey = static_cast<i64>(y) * kTileMm + kHalfTileMm + kEdgeDy[e] * kHalfTileMm;
+            sc += abs_of(ex - x_mm) + abs_of(ey - y_mm);
+        }
+        if (best < 0 || sc < score) {
+            best = e;
+            score = sc;
+        }
+    }
+    return best;
+}
+} // namespace
+
+Command road_stop(const Map& map, i32 x, i32 y, bool lorry, i32 x_mm, i32 y_mm, i32 station) {
+    if (!map.has_tile(x, y)) return cmd::build_road_stop(x, y, lorry ? kPartLorryStop : kPartBusStop, 0, station);
+    if (map.tile(x, y).road != 0) return cmd::build_road_stop(x, y, lorry ? kPartLorryStop : kPartBusStop, 0, station);
+    const int e = facing_road(map, x, y, x_mm, y_mm);
+    return cmd::build_road_stop(x, y, lorry ? kPartLorryBay : kPartBusBay, e < 0 ? 0 : e, station);
+}
+
+Command road_depot(const Map& map, i32 x, i32 y, i32 x_mm, i32 y_mm) {
+    const int e = map.has_tile(x, y) ? facing_road(map, x, y, x_mm, y_mm) : 0;
+    return cmd::build_road_depot(x, y, e < 0 ? 0 : e);
+}
+
 Command drag_road_remove(const Map& map, i32 ax, i32 ay, i32 bx, i32 by, const RoadDragOptions& opt) {
     std::vector<RoadItem> items;
     if (map.has_tile(ax, ay) && map.has_tile(bx, by) && (ax != bx || ay != by)) road_route(ax, ay, bx, by, opt.bend_late, items);
@@ -476,19 +516,71 @@ struct TileChange {
     Tile after;
 };
 
+// Hedges, walls, gates and props lying within `margin` mm of a tile built on go too (an edge object sits
+// on a tile's boundary, often counted to the neighbour), so nothing runs across a road or a yard.
+void clear_margin(World& w, const std::vector<u32>& tiles, i32 margin, UndoRecord& rec, i32 crown_mm = -1) {
+    if (tiles.empty()) return;
+    Map& m = w.map;
+    std::vector<u32> sorted = tiles;
+    std::sort(sorted.begin(), sorted.end());
+    for (u32 i = 0; i < m.objects.slot_count(); ++i) {
+        if (!m.objects.alive_at(i)) continue;
+        const MapObject& o = m.objects.at(i);
+        const ObjectType& type = w.content->objects[o.type];
+        if ((type.flags & (kObjBlocks | kObjOnWater)) != 0) continue;
+        bool close_by = false;
+        for (i32 dy = -1; dy <= 1 && !close_by; ++dy)
+            for (i32 dx = -1; dx <= 1 && !close_by; ++dx) {
+                const i32 tx = (o.x_mm + dx * margin) / kTileMm, ty = (o.y_mm + dy * margin) / kTileMm;
+                close_by = m.has_tile(tx, ty) && std::binary_search(sorted.begin(), sorted.end(), m.tile_index(tx, ty));
+            }
+        if (!close_by && crown_mm >= 0 && type.radius_dm > 0) { // a tree or bush whose crown would reach over the building
+            for (const u32 ti : sorted) {
+                const i64 x0 = static_cast<i64>(m.tile_x(ti)) * kTileMm, y0 = static_cast<i64>(m.tile_y(ti)) * kTileMm;
+                const i64 ddx = o.x_mm < x0 ? x0 - o.x_mm : (o.x_mm > x0 + kTileMm ? o.x_mm - x0 - kTileMm : 0);
+                const i64 ddy = o.y_mm < y0 ? y0 - o.y_mm : (o.y_mm > y0 + kTileMm ? o.y_mm - y0 - kTileMm : 0);
+                const i64 reach = static_cast<i64>(type.radius_dm) * 100 + crown_mm;
+                if (ddx * ddx + ddy * ddy <= reach * reach) {
+                    close_by = true;
+                    break;
+                }
+            }
+        }
+        if (!close_by) continue;
+        UndoObject gone;
+        gone.id = m.objects.id_at(i);
+        gone.object = o;
+        rec.objects.push_back(gone);
+        m.objects.destroy(m.objects.id_at(i));
+    }
+}
+
 void apply_changes(World& w, const std::vector<TileChange>& ch, const Command& c, i64 cost, bool clear, u32 made_station, u32 made_depot) {
     UndoRecord rec;
     std::vector<u32> cleared;
+    std::vector<u32> yards;
     for (const TileChange& tc : ch) {
         UndoTile ut;
         ut.index = tc.index;
         ut.before = w.map.tile_at(tc.index);
-        if (clear && ut.before.road == 0) cleared.push_back(tc.index);
-        w.map.tile_at(tc.index) = tc.after;
-        ut.after = tc.after;
+        Tile after = tc.after;
+        if (clear && ut.before.road == 0) {
+            cleared.push_back(tc.index);
+            // No crop under a road or a yard: grass under a road (its verges), gravel in a bay's or depot's yard.
+            const u8 g = after.ground;
+            if (g >= static_cast<u8>(Ground::FieldCereal) && g <= static_cast<u8>(Ground::FieldPloughed))
+                after.ground = static_cast<u8>(after.road != 0 ? Ground::Grass : Ground::Gravel);
+            if (after.road == 0) yards.push_back(tc.index);
+        }
+        w.map.tile_at(tc.index) = after;
+        ut.after = after;
         rec.tiles.push_back(ut);
     }
-    if (clear) build_clear_loose(w, cleared, &rec);
+    if (clear) {
+        build_clear_loose(w, cleared, &rec);
+        clear_margin(w, cleared, 1000, rec);          // a road: what lies on its tiles' edges
+        clear_margin(w, yards, kTileMm, rec, 3000);   // a bay or a depot: a tile round its yard, and any crown within 3 m of it
+    }
     for (UndoTile& ut : rec.tiles) ut.after = w.map.tile_at(ut.index);
     rec.station = made_station;
     rec.depot = made_depot;
@@ -586,6 +678,20 @@ void plan_build_road(World& w, const Command& c, bool exec, Plan& plan) {
         pi.piece = adds != 0 ? adds : it.arms;
         pi.level = static_cast<i8>(m.tile_low(it.x, it.y));
         if (adds == 0) {
+            // A better road over one that is there: its class raised (lanes and streets to a main road), for the difference.
+            if (cls > road_class(t.road) && (t.flags & kTileRoadDeck) == 0) {
+                const i64 diff = arm_count(has) * (kPriceArm[cls] - kPriceArm[road_class(t.road)]);
+                pi.cost = static_cast<i32>(scaled(w, diff));
+                pi.piece = has;
+                plan.items.push_back(pi);
+                plan.cost_track += pi.cost;
+                TileChange tc;
+                tc.index = m.tile_index(it.x, it.y);
+                tc.after = t;
+                tc.after.road = make_road(cls, has, max_of<u8>(road_surface(t.road), surface));
+                ch.push_back(tc);
+                continue;
+            }
             pi.action = PlanAction::Keep;
             plan.items.push_back(pi);
             continue;
@@ -806,7 +912,20 @@ void plan_build_stop(World& w, const Command& c, bool exec, Plan& plan) {
     u32 join = kNoId;
     if (!choose_station(w, c.company, x, y, c.a[4], join)) problem(plan, Err::NoSuchEntity, x, y, 0);
     plan.id = join;
-    // What it would reach: houses and people, like a platform's plan.
+    // What it would reach: houses and people within its reach, like a platform's plan.
+    for (u32 ti = 0; ti < w.towns.slot_count(); ++ti) {
+        if (!w.towns.alive_at(ti)) continue;
+        for (const House& h : w.towns.at(ti).houses) {
+            if (max_of(abs_of(m.tile_x(h.tile) - x), abs_of(m.tile_y(h.tile) - y)) > part_reach_tiles(static_cast<u8>(kind))) continue;
+            const MapObject* o = m.objects.get(h.object);
+            if (o == nullptr) continue;
+            const ObjectType& type = w.content->objects[o->type];
+            ++plan.info[0];
+            plan.info[1] += h.population;
+            plan.info[2] += type.accept_passengers;
+            plan.info[3] += type.accept_mail;
+        }
+    }
     finish(w, c, plan);
     if (!exec || !plan.ok()) return;
     const u32 ti = m.tile_index(x, y);

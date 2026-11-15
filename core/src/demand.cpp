@@ -497,6 +497,31 @@ bool plan_packet(World& w, u32 here_id, u8 cargo, CargoPacket& p) {
         p.next = c.next;
         return true;
     }
+    // Its industry closed (or is gone): freight goes to the most attractive place it can reach that
+    // takes it instead, or anywhere that does.
+    if (p.to.kind == PlaceKind::Industry) {
+        const Industry* ind = w.industries.get(p.to.id);
+        if (ind == nullptr || !industry_takes_cargo(w, *ind, cargo)) {
+            const Candidate* best = nullptr;
+            i64 best_a = -1;
+            for (const Candidate& c : places) {
+                const i64 a = attraction(w, p.from.none() ? c.place : p.from, c.place, true);
+                if (a > best_a) {
+                    best_a = a;
+                    best = &c;
+                }
+            }
+            if (best != nullptr) {
+                p.to = best->place;
+                p.target = best->target;
+                p.next = best->next;
+            } else {
+                p.to = kPlaceNone;
+                p.target = p.next = kNoId;
+            }
+            return true;
+        }
+    }
     p.next = kNoId;
     return false;
 }
@@ -579,9 +604,9 @@ struct Ranked {
     i64 a = 0;
 };
 
-void keep_top(std::vector<Ranked>& v) {
+void keep_top(std::vector<Ranked>& v, std::size_t keep = static_cast<std::size_t>(kTopDestinations)) {
     std::sort(v.begin(), v.end(), [](const Ranked& x, const Ranked& y) { return x.a != y.a ? x.a > y.a : x.to < y.to; });
-    if (v.size() > static_cast<std::size_t>(kTopDestinations)) v.resize(kTopDestinations);
+    if (v.size() > keep) v.resize(keep);
 }
 
 // Each destination's potential: for people, its share of what the houses offer, the shares
@@ -594,11 +619,9 @@ void refresh_flows(std::vector<PlaceFlow>& flows, const std::vector<Ranked>& top
     if (shares)
         for (const Ranked& r : top) share_sum += share_of(r.a);
     const i64 capped = min_of<i64>(share_sum, kDemandMaxShare);
-    i64 a_sum = 0;
-    for (const Ranked& r : top) a_sum += r.a;
     for (const Ranked& r : top) {
         PlaceFlow* f = flow_entry(flows, r.to, cargo);
-        const i64 pot = shares ? (a_sum > 0 ? base * capped / 1000 * r.a / a_sum : 0) : (total > 0 ? base * r.a / total : 0);
+        const i64 pot = shares ? (share_sum > 0 ? base * share_of(r.a) / 1000 * capped / share_sum : 0) : (total > 0 ? base * r.a / total : 0);
         f->potential = static_cast<u32>(clamp_of<i64>(pot, 0, 0x7FFFFFFF));
     }
 }
@@ -662,7 +685,7 @@ void industry_month(World& w, u32 slot) {
             const PlaceRef to = place_town(w.towns.id_at(i));
             top.push_back(Ranked{to, attraction(w, from, to, true)});
         }
-        keep_top(top);
+        keep_top(top, static_cast<std::size_t>(kTopIndustryDestinations));
         i64 total = 0;
         for (const Ranked& r : top) total += r.a;
         i64 made = ind.cargo[c].produced_last;
@@ -769,13 +792,15 @@ u32 demand_receive(World& w, u32 station_slot, u32 cargo, PlaceRef from, u32 n) 
     const bool freight = !is_town_cargo(w, cargo);
     std::vector<Candidate> places;
     if (n > 0) reachable_places(w, st, here_id, c, places);
-    // Each unit's destination is drawn by attraction (bigger and nearer more); for people the
-    // shares, each capped at a full one, say how many come at all.
+    // People: each destination brings its own share (bigger and nearer more, at most a full
+    // one), so a destination added never takes people from another unless all of them together
+    // pass MAX_SHARE. Freight is drawn by attraction.
     i64 total = 0, shares = 0;
     for (Candidate& cand : places) {
-        cand.weight = attraction(w, from, cand.place, freight);
+        const i64 a = attraction(w, from, cand.place, freight);
+        cand.weight = freight ? a : share_of(a);
         total += cand.weight;
-        shares += share_of(cand.weight);
+        shares += share_of(a);
     }
     CargoPacket p;
     p.from = from;
@@ -829,11 +854,14 @@ void demand_station_update(World& w, u32 station_slot) {
         StationCargo& sc = st.cargo[c];
         if (sc.packets.empty()) continue;
         bool changed = false;
-        // Those who could not get there for longer than the cargo's patience give up.
+        // Those who could not get there for longer than the cargo's patience give up, and so does
+        // anyone who has waited several times that long for a vehicle with room.
         const u32 patience = c < w.content->cargo.size() ? static_cast<u32>(max_of(w.content->cargo[c].patience_ticks, 1)) : 3000u;
         for (std::size_t k = 0; k < sc.packets.size();) {
             const CargoPacket& p = sc.packets[k];
-            if (!p.to.none() && p.next == kNoId && w.tick - p.since > patience) {
+            const bool stranded = !p.to.none() && p.next == kNoId && w.tick - p.since > patience;
+            const bool too_long = w.tick - p.since > static_cast<u32>(kGiveUpPatiences) * patience; // nobody waits for ever
+            if (stranded || too_long) {
                 sc.waiting -= min_of(sc.waiting, p.amount);
                 sc.lost_month += p.amount;
                 sc.packets.erase(sc.packets.begin() + static_cast<std::ptrdiff_t>(k));

@@ -242,6 +242,9 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const bool bSand = Kind == uint8(EWbGround::Sand);
 			const bool bForest = Kind == uint8(EWbGround::ForestFloor);
 			if (Kind == uint8(EWbGround::Paving) || Kind == uint8(EWbGround::Rock)) { continue; }
+			// Nothing grows on a station's parts (runways, taxiways, aprons, stops, bays, quays, platforms): an airfield's grass
+			// is the ground's own, mown (the core's station tiles, FWbMapData::Station).
+			if (M.Station.Num() == M.W * M.H && M.Station[M.TileIndex(TX, TY)] != 0) { continue; }
 			if (bStreet && Road < 3.0f) { continue; }
 			if (bLane && Road < 1.55f * LaneW && !(Road < 0.30f)) { continue; }       // the trodden width, but for the strip between the ruts
 
@@ -272,7 +275,22 @@ void AWbGroundCover::Grow(const FChunk& Chunk, FGrown& Out) const
 			const uint32 Seed = CoverMix(UI * 7919u + UJ * 104729u);
 
 			// ---- reeds: where the land meets the water, in reaches, thick in the backwaters
-			if (SD > -1.2f && SD < 0.9f && Built < 0.3f)
+			// Fresh, still water only: not by the sea (the core marks sea tiles, docs/core/api.md 22), nor beyond the map.
+			bool bFresh = SD > -1.2f && SD < 0.9f && Built < 0.3f;
+			if (bFresh)
+			{
+				const int32 RTX = FMath::FloorToInt32(X / 8.0), RTY = FMath::FloorToInt32(Y / 8.0);
+				for (int32 DY = -3; DY <= 3 && bFresh; ++DY)
+				{
+					for (int32 DX = -3; DX <= 3 && bFresh; ++DX)
+					{
+						if (!M.HasTile(RTX + DX, RTY + DY)) { bFresh = false; break; }
+						const int32 RI = M.TileIndex(RTX + DX, RTY + DY);
+						if (M.Ground[RI] == uint8(EWbGround::Water) && (M.GroundVar[RI] & 0x03) == 3) { bFresh = false; }   // wb::kWorkSea
+					}
+				}
+			}
+			if (bFresh)
 			{
 				const float Reach = CoverSmooth(0.42f, 0.62f, CoverNoise2(FX / 14.0f + 40.0f, FY / 14.0f + 40.0f) * 0.7f + N5 * 0.3f);
 				if (R4 < 0.07f * Reach * Density)

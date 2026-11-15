@@ -1,0 +1,81 @@
+{
+ "id": "industry_refinery_1910_a_struggling",
+ "category": "building",
+ "footprint_tiles": [
+  5,
+  5
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -18.0803,
+   -18.5956,
+   0.02
+  ],
+  "max": [
+   18.724,
+   17.85,
+   5.1885
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 9252,
+ "materials": [
+  "nosnow_interior",
+  "m_matte",
+  "m_overgrowth",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 5,
+ "bytes": 7942076,
+ "problems": [
+  "origin: lowest point is 0.020 m above the ground; sink it 5 to 15 cm below z = 0"
+ ],
+ "notes": "Overlay for industry_refinery_1910_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_refinery_1910_a_struggling_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 50.7,
+  "coverage": 0.572,
+  "area_m2": 58.18,
+  "borrowed_faces": 8136,
+  "seconds": 1.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.208,
+   0.023,
+   0.002,
+   0.952
+  ]
+ },
+ "footprint_m": [
+  40.0,
+  40.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 5.19,
+ "overlay_of": "industry_refinery_1910_a",
+ "industry_state": "struggling",
+ "era": "brick_and_steam",
+ "years": [
+  1890,
+  1955
+ ]
+}

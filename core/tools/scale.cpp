@@ -10,6 +10,8 @@
 #include <string>
 
 #include "wb/api.h"
+#include "wb/compress.h"
+#include "wb/present/traffic.h"
 #include "wb/text.h"
 #include "wb/world.h"
 
@@ -75,6 +77,12 @@ int main(int argc, char** argv) {
     std::printf("map %d x %d (%.1f km), %u objects, %u towns, %u industries: loaded in %.2f s\n", w.map.width(), w.map.height(), w.map.width() * 0.008,
                 w.map.objects.live_count(), w.towns.live_count(), w.industries.live_count(), load_s);
     std::printf("memory: %.0f MB resident for the world and its first snapshot (%.1f bytes a tile)\n", rss1 - rss0, (rss1 - rss0) * 1048576.0 / tiles);
+    {
+        t0 = std::chrono::steady_clock::now();
+        std::vector<u16> per_tile;
+        present::road_traffic(*sim.snapshot(), per_tile);
+        std::printf("road_traffic (the game calls it when the map snapshot changes): %.0f ms\n", seconds_since(t0) * 1000.0);
+    }
     // A tick, and an economy month.
     t0 = std::chrono::steady_clock::now();
     double worst = 0;
@@ -94,7 +102,15 @@ int main(int argc, char** argv) {
     sim.save_state(save);
     const double save_s = seconds_since(t0);
     std::vector<u8> raw;
+    t0 = std::chrono::steady_clock::now();
     sim.world().save_snapshot_raw(raw);
+    std::printf("raw stream: %.2f s\n", seconds_since(t0));
+    t0 = std::chrono::steady_clock::now();
+    {
+        std::vector<u8> packed;
+        compress(raw.data(), raw.size(), packed);
+        std::printf("compressing it: %.2f s\n", seconds_since(t0));
+    }
     std::printf("save: %.1f MB raw, %.1f MB compressed, %.2f s\n", static_cast<double>(raw.size()) / 1048576.0, static_cast<double>(save.size()) / 1048576.0, save_s);
     t0 = std::chrono::steady_clock::now();
     const u64 h = sim.state_hash();

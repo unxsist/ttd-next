@@ -527,8 +527,8 @@ def window_row(x_face, y0, y1, z0, z1, n, side=1, frame="m_ship_white", gap=0.12
         a = y0 + k * (w + gap)
         fr = "+X" if side > 0 else "-X"
         at = x_face * side if side > 0 else -abs(x_face)
-        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.02, "glass_ship", fr, at - side * 0.006, name=name, part="windows", chamfer=0.003, grid=0.0))
-        o.append(rs.tube([(at + side * 0.004, a, z0), (at + side * 0.004, a + w, z0), (at + side * 0.004, a + w, z1), (at + side * 0.004, a, z1)], 0.016, frame, 5,
+        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.03, "glass_ship", fr, at + side * 0.005, name=name, part="windows", chamfer=0.003, grid=0.0))
+        o.append(rs.tube([(at + side * 0.012, a, z0), (at + side * 0.012, a + w, z0), (at + side * 0.012, a + w, z1), (at + side * 0.012, a, z1)], 0.016, frame, 5,
                          name=name + "_frame", part="windows", closed=True))
     return o
 
@@ -540,8 +540,8 @@ def window_row_y(y_face, x0, x1, z0, z1, n, toward=-1, frame="m_ship_white", gap
     fr = "-Y" if toward < 0 else "+Y"
     for k in range(n):
         a = x0 + k * (w + gap)
-        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.02, "glass_ship", fr, y_face - toward * 0.006, name=name, part="windows", chamfer=0.003, grid=0.0))
-        yy = y_face + toward * 0.004
+        o.append(rs.plate(rs.rect(a, z0, a + w, z1, r), 0.03, "glass_ship", fr, y_face + toward * 0.005, name=name, part="windows", chamfer=0.003, grid=0.0))
+        yy = y_face + toward * 0.012
         o.append(rs.tube([(a, yy, z0), (a + w, yy, z0), (a + w, yy, z1), (a, yy, z1)], 0.016, frame, 5, name=name + "_frame", part="windows", closed=True))
     return o
 
@@ -997,3 +997,17 @@ def tufts(points, h=0.22, seed=1, slot="foliage_weeds", blades=(5, 10), spread=0
     a.data.foreach_set("value", np.array(tone, np.float32))
     ob.data.update()
     return ob
+
+
+def funnel_band(x, y, z_base, za, zb, a, b, rake, slot, grow=0.006, n=32, name="funnel_band"):
+    """A painted band round an elliptical raked funnel (sk.funnel's shape), standing a hair proud of it."""
+    tr = math.tan(math.radians(rake))
+    V, F = [], []
+    for zz in (za, zb):
+        for k in range(n):
+            t = 2 * math.pi * k / n
+            V.append((x + (a + grow) * math.cos(t), y + (b + grow) * math.sin(t) + (zz - z_base) * tr, zz))
+    for k in range(n):
+        k1 = (k + 1) % n
+        F.append((k, k1, n + k1, n + k))
+    return rs.mesh(name, V, F, slot, "funnel", True)

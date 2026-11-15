@@ -116,10 +116,15 @@ public:
 	wb::Command DragTrack(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options, wb::tool::Node* Reached = nullptr) const;
 	wb::Command DragRemove(const wb::Map& Map, wb::tool::Node From, wb::tool::Node To, const wb::tool::DragOptions& Options) const;
 	/** Engine A (night 3): the core's road drag from tile to tile, one corner at most (wb::tool::drag_road, docs/core/api.md 20.2). */
-	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls) const;
+	wb::Command DragRoad(const wb::Map& Map, int AX, int AY, int BX, int BY, bool bBendLate, int Cls, bool bRoute = true) const;
+	/** Engine A (night 3): a stop where the pointer is, the way a player means it (wb::tool::road_stop, api.md 20): on a road a
+	 *  drive-through stop, on free land a bay facing the road (nearest the pointer, map mm). */
+	wb::Command RoadStop(const wb::Map& Map, int X, int Y, bool bLorry, int XMm, int YMm) const;
+	/** Engine A (night 3): a road depot at (X, Y), its door to the road beside it (wb::tool::road_depot). */
+	wb::Command RoadDepot(const wb::Map& Map, int X, int Y, int XMm, int YMm) const;
 	/** Engine A (night 3): the same route taken up (the company's own arms; wb::tool::drag_road_remove). */
 	wb::Command DragRoadRemove(const wb::Map& Map, int AX, int AY, int BX, int BY) const;
-	/** Engine A (night 3): the core's canal drag, a straight run or an L (wb::tool::drag_canal, docs/core/api.md 22.2). */
+	/** Engine A (night 3): the core's waterway drag, a straight run or an L that climbs through its own locks (wb::tool::drag_waterway, docs/core/api.md 22.2). */
 	wb::Command DragCanal(const wb::Map& Map, int X0, int Y0, int X1, int Y1, bool bBendLate) const;
 	/** Engine A (night 3): the best lock through or next to a tile, or an empty command (wb::tool::suggest_lock, 22.3). */
 	wb::Command SuggestLock(const wb::Map& Map, int X, int Y) const;

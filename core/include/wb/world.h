@@ -570,6 +570,7 @@ struct Ship : Carrier {
     u32 quay_station = kNoId;     // the quay it holds (berthed, or heading for): its station ...
     u8 quay_part = 0;             // ... and part index
     bool berth_claimed = false;   // it lies alongside that quay or is coming in to it: other ships hold off
+    i32 berth_off = 0;            // where along the quay it lies: its middle, mm from the quay's first tile's end
     u16 heading = 0;              // 65536ths of a turn, counter-clockwise from east
     u16 turn_from = 0;            // Turning: from this heading ...
     i32 turn_by = 0;              // ... by this much (signed) ...
@@ -752,6 +753,7 @@ struct World {
     bool graph_dirty = true;
     Reservations res;
     u32 land_revision = 0;  // bumped when heights, ground, water or objects change
+    u32 ships_checked_revision = 0xFFFFFFFFu; // the land_revision the ships' routes were last checked against (ships.cpp)
     u32 track_revision = 0; // bumped when track, bridges, tunnels or stations change
     u32 meta_revision = 0;  // bumped when lines or names change
     std::vector<Event> events;       // appended by step(); the player drains it
@@ -788,6 +790,12 @@ struct World {
         std::vector<u64> version; // per chunk: the version the sums are of, + 1 (0: none)
         std::vector<i64> sums;    // per chunk, kMaxCompanies each
     } upkeep_cache;
+    // The towns' yearly paving of country roads: per tile chunk, the lowest road surface of each
+    // class, kept while the chunk's version stays (towns.cpp pave_country).
+    struct RoadSurfaceCache {
+        std::vector<u64> version; // + 1 (0: none)
+        std::vector<u8> lowest;   // per chunk, 8 classes; 0xFF no road of that class
+    } road_surface_cache;
     // demand.cpp's line graph and route searches (derived; rebuilt when its inputs change).
     struct DemandCache {
         std::shared_ptr<void> p;

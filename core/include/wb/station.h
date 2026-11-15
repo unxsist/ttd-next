@@ -48,7 +48,7 @@ constexpr i32 part_reach_tiles(u8 kind) {
     case kPartBusBay:
     case kPartLorryBay: return 8;
     case kPartQuay: return 8;
-    case kPartAirport: return 16;
+    case kPartAirport: return 40; // an airport draws on a wide area (320 m round its whole field): people come to it from the town
     default: return 12;
     }
 }

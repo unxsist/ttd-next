@@ -14,7 +14,7 @@
   ],
   "max": [
    3.95,
-   3.715,
+   3.64,
    6.75
   ]
  },
@@ -50,7 +50,7 @@
  "textures": 13,
  "bytes": 23890716,
  "problems": [
-  "footprint: 7.90 x 7.66 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
+  "footprint: 7.90 x 7.59 m does not fit 1 x 1 tiles with 0.5 m margin (7.0 x 7.0 m)"
  ],
  "notes": "Road depot of about 2045: a timber-clad depot with a planted roof and roof lights, a dark roller shutter. Door on -Y onto the road in front; anchors door (in the doorway on the ground) and inside (where a vehicle vanishes). One tile (8 x 8 m). Vertex colour RGB is the tint and must multiply base colour. No lettering anywhere.",
  "wmask": {
@@ -58,11 +58,11 @@
   "size": 1024,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 39.0,
-  "coverage": 0.605,
-  "area_m2": 416.85,
+  "px_per_m": 39.2,
+  "coverage": 0.609,
+  "area_m2": 414.5,
   "borrowed_faces": 2388,
-  "seconds": 38.0,
+  "seconds": 12.1,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -75,10 +75,10 @@
    "a": "sky (0 sheltered, 1 open)"
   },
   "mean": [
-   0.206,
+   0.201,
    0.037,
-   0.198,
-   0.583
+   0.195,
+   0.587
   ]
  },
  "footprint_m": [

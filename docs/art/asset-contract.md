@@ -748,8 +748,11 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   on both footways), anchors `stop_l` (a vehicle going +Y stops with its front here, keeping left) and `stop_r`.
   `stop_bus_bay_<era>_a` (bus bay) and `stop_lorry_<era>_a` (lorry bay) stand on their own tile, opening to -Y onto the
   road in front: anchors `bay_0` (`bay_1`), `door`; a lorry bay has `pile_0`, `pile_1` on its dock with
-  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Road depots `depot_road_<year>_a` (1905, 1930,
-  1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
+  `extra.pile_axis = "x"` (the waiting freight lies across the bay). Lengths in the 8 m tile: a lorry's tail stands at
+  `bay_*` (y = 0.9) against the 2.4 m dock, so a lorry up to about 4.9 m stands fully inside and a 6.7 m one overhangs
+  the approach by 1.8 m; a bus's front stands at `bay_0` (y = 2.9), so a 12 m bus overhangs by about 5 m, like an
+  artic (raised with core 1, 2026-11-15: a 1x2 bus bay or a shallow lorry dock if they want full fits). Road depots
+  `depot_road_<year>_a` (1905, 1930, 1965, 1995, 2045): door on -Y, anchors `door` and `inside`.
 - **An industry failing:** every industry asset has two overlays, `<asset>_struggling` and `<asset>_closed` (category
   `building`, `extra.overlay_of`, `extra.industry_state`), drawn over the industry at the same origin and rotation
   when its state says so. Struggling: a few panes broken and boarded, slipped slates, weeds at the walls' feet, rust
@@ -760,8 +763,9 @@ are the village's plus a few (below). Sidecars carry `industry`, `cargo` (`produ
   anchors, and raises the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed).
   Machines' cab glass is on its own slot `glass_cab` (glass for the engine; the overlays leave it alone).
 - **Cargo loads** (category `prop`): `load_<what>_a` for a wagon's bed (about 6 x 2.4 m) and `load_<what>_short_a` for a
-  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), `coils`
-  (steel), `goods`, `drums` and the skid `tank_a` (oil, fuel). Origin at the middle of the bed, z = 0 the bed's top,
+  lorry's (about 3.2 x 2.2 m): `logs` (wood), `timber` (planks), `chips` (pulp), `paper`, `ore` (iron_ore), steel as
+  `bar` (round bar, plate and joists: any year, the only steel load before about 1950) or `coils` (from about 1950),
+  `goods`, `drums` and the skid `tank_a` (oil, fuel), `coal` and `sacks` (grain, flour). Origin at the middle of the bed, z = 0 the bed's top,
   length along Y, nothing overhanging, so copies stand side by side; `extra.cargo` names the cargo, `extra.bed_m` the bed.
 
 ## Road vehicles (traffic engineer, 2026-11-14: what the ambient traffic needs)
@@ -1065,6 +1069,16 @@ row of 3 to 6 tiles, gates at its two outer edges, chamber = row length minus 1 
   `crane_*`. Clutter is separate (`prop_quay_barrels_a`, `prop_quay_crates_a`, category `prop`): scatter it, turned and mixed, so a row of quay tiles never repeats. Cranes are their own assets with a slewing part (kind `rotor`, axis Z) and, for the container crane, a
   trolley. `boatyard_a` (about 1870, timber) and `boatyard_1960_a` (steel, from 1950): one tile, the slipway into the water at -Y, the shed behind; may overhang 1 to 2 m onto the land
   behind, never onto the neighbours.
+- The container terminal (from 1970): `quay_container_1975_a` (the mooring edge: deep concrete wall to -9, cope with a
+  yellow kerb, a cone fender, two tee bollards, the waterside crane rail at y = -2.6; water_z default -2.5),
+  `container_apron_1975_a` (the tile behind it: lanes, and the cranes' landside rail at local y = +3.4),
+  `container_stack_1975_a` / `_b` (yard tiles of stacked twenty-foot containers: mix them, turn them 0 or 180 degrees), and
+  the props `prop_straddle_carrier_1975_a` (category building; it may be driven along the apron lanes),
+  `prop_light_mast_1975_a` (27 m, building) and `prop_fence_palisade_a` (an 8 m run along X, prop). All tiles: origin at
+  the tile centre on the yard surface, water toward -Y. `crane_container_1975_a` stands on a container quay tile and the
+  apron tile behind it: rail gauge 14 m (quay y -2.6, apron +3.4 one tile back = +11.4 in the crane's frame), legs at
+  x = +-7; parts `_boom` (kind `luff`, axis X, origin on the hinge, `raise_deg` 80) and `_trolley` (kind `slide`, axis Y,
+  `travel` along the boom).
 
 ## Aircraft and airports (aircraft artist, 2026-11-15; `art/blender/aircraft/`, game numbers in `docs/mechanics/18-aircraft-and-airports.md`)
 
@@ -1094,6 +1108,9 @@ biggest is about 70k with every part drawn). Ids are the vehicle ids: `aircraft_
 - **Slots:** `m_air_paint`, `m_air_livery`, `m_air_paint_grey`, `m_air_paint_dark`, `m_air_alu`, `m_air_alu_dull`,
   `m_air_composite`, `m_air_fabric*`, `m_air_deice`, `m_air_prop*`, `m_air_engine`, `m_air_metal_hot`, `m_air_seam`,
   `nosnow_air_*`, `nosnow_tyre`, `glass_cockpit` and `glass_cabin`. The weathering recipe maps them to existing classes.
+  Airline wordmarks are geometry on `m_air_livery`, so they take the company tint. Fin emblems are geometry on
+  `m_air_emblem`: plain paint, never tinted. Both are traced from the GPT-image marks in `art/2d/night3/airlines/` and
+  stand a few millimetres proud of the skin.
   Their surfaces come from this area's texture library `C:\ttd\textures\aircraft\` (`index.json`, built by
   `ac_surfaces_build.py` from `art/2d/night3/aircraft/`), named in each sidecar's `surfaces`. COLOR_0 is the baked
   occlusion times the story: exhaust soot, oil under radial cowls, belly film, rain, leading-edge grime and faded panels.

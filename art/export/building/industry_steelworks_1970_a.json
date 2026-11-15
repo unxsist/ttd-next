@@ -156,12 +156,12 @@
   "m_timber",
   "nosnow_steel_track",
   "m_plate_stack",
-  "glass_window",
+  "glass_cab",
   "foliage_grass"
  ],
  "vertex_color": true,
  "textures": 28,
- "bytes": 52045232,
+ "bytes": 52045228,
  "problems": [],
  "notes": "Integrated steelworks of about 1970 on 5 x 5 tiles: one big blast furnace in its four-column steel tower (36 m to the top floor, four uptakes and bleeders to 48 m: steam_bleeder_a..d, smoke_top; the downcomer to a dust catcher), three hot-blast stoves 32 m high with their main, a 62 m concrete stack banded red and white (chimney_a), the cast house in rust-brown cladding with a roof monitor (its open end glows: light_cast, smoke_cast), a stock house and the skip incline climbing over the cast house to the furnace top, the BOS steel plant in blue-grey cladding (a tall converter aisle and a charging aisle, the converter's glow at its open door: light_bos) with two 48 m fume stacks behind (chimney_b, chimney_c), a waterless gas holder 26 m high with the gas main to it on trestles, the hot-metal line from the cast house to the steel plant with a torpedo ladle car (its mouth glows: light_torpedo), a pipe rack, the coil yard in front, where the engine lays out the coils (pile_steel_0..7), with a goliath crane parked at the east end of its rails, a stack of plate: loading_a. Gate at the front (door). Front (-Y) is the gate and the road or siding side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk 7 cm below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it.",
  "wmask": {

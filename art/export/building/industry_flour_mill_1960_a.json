@@ -1,0 +1,140 @@
+{
+ "id": "industry_flour_mill_1960_a",
+ "category": "building",
+ "footprint_tiles": [
+  2,
+  2
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -7.5022,
+   -7.45,
+   -0.15
+  ],
+  "max": [
+   7.45,
+   7.45,
+   30.43
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "loading_b": [
+   -3.6,
+   -3.6,
+   0.0
+  ],
+  "door": [
+   7.35,
+   2.6,
+   0.0
+  ],
+  "vent_a": [
+   5.4,
+   3.0,
+   28.95
+  ],
+  "loading_a": [
+   3.8,
+   -0.5,
+   0.0
+  ],
+  "pile_flour_0": [
+   2.55,
+   -5.4,
+   0.109
+  ],
+  "pile_flour_1": [
+   4.95,
+   -5.4,
+   0.099
+  ],
+  "pile_flour_2": [
+   2.55,
+   -2.0,
+   0.109
+  ],
+  "pile_flour_3": [
+   4.95,
+   -2.0,
+   0.103
+  ]
+ },
+ "tris": 20106,
+ "materials": [
+  "m_alu",
+  "m_stone_concrete",
+  "m_matte",
+  "glass_water_puddle",
+  "nosnow_interior",
+  "m_galv_bin",
+  "m_iron",
+  "m_clad_farm",
+  "glass_window",
+  "m_paving_gravel",
+  "nosnow_under",
+  "m_grain_bulk",
+  "m_brick_buff",
+  "m_zinc",
+  "m_paint",
+  "emit_window",
+  "m_timber_bare",
+  "foliage_grass"
+ ],
+ "vertex_color": true,
+ "textures": 22,
+ "bytes": 39435624,
+ "problems": [],
+ "notes": "Flour mill of about 1960 on 2 x 2 tiles: four slipformed concrete grain silos (26 m) on a podium with its discharge bays, the top slab with a handrail and a clad head house with its windows and flat roof; a clad elevator tower from the lorry intake up past the slab; the intake bay under a steel canopy with its grate and spilt grain (loading_b); a seven-storey concrete-framed mill block (floor bands and columns proud of buff brick, ribbon windows on the front and side), a stair and lift tower on its roof joined to the head house by a clad gallery, a dust cyclone on legs with its fan and ducts (vent_a); a bagging dock along the front with buffers and a yellow nosing, two roller-shuttered dock doors, a canopy with a green fascia and soffit lamps (loading_a), pallets of flour sacks and a forklift on the dock; a personnel door on the side (door); the canopies dusted pale and the yard whitened round the dock and the intake; bollards; the stock ground in front of the dock where the engine stacks flour (pile_flour_0..3). Front (-Y) is the gate and the road side. Origin at the middle of the footprint on the levelled yard (z = 0). Vertex colour RGB is the tint and must multiply base colour. The yard's own ground is part of the mesh and covers the whole footprint a few cm proud, its rim sunk below z = 0; puddles are flat sheets on slot glass_water_puddle set into hollows of it. Stock places (pile_<cargo>_<n>) are clear level yard, each the centre of one short load (3.2 m along Y x 2.2 m), the load laid along Y.",
+ "wmask": {
+  "file": "industry_flour_mill_1960_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 11.6,
+  "coverage": 0.5,
+  "area_m2": 3926.84,
+  "borrowed_faces": 2437,
+  "seconds": 6.0,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.26,
+   0.03,
+   0.238,
+   0.371
+  ]
+ },
+ "footprint_m": [
+  16.0,
+  16.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.55,
+ "suggested_age": 0.55,
+ "height_m": 30.43,
+ "industry": "flour_mill",
+ "era": "concrete_and_sodium",
+ "years": [
+  1955,
+  2100
+ ],
+ "cargo": {
+  "accepts": [
+   "grain"
+  ],
+  "produces": [
+   "flour"
+  ]
+ }
+}

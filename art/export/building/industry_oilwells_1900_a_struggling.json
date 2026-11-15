@@ -1,0 +1,80 @@
+{
+ "id": "industry_oilwells_1900_a_struggling",
+ "category": "building",
+ "footprint_tiles": [
+  4,
+  4
+ ],
+ "length": null,
+ "bounds": {
+  "min": [
+   -10.7484,
+   -14.6856,
+   0.02
+  ],
+  "max": [
+   14.6817,
+   14.6619,
+   4.4068
+  ]
+ },
+ "parts": [],
+ "anchors": {},
+ "tris": 9206,
+ "materials": [
+  "m_matte",
+  "m_overgrowth",
+  "foliage_grass",
+  "foliage_herbs"
+ ],
+ "vertex_color": true,
+ "textures": 5,
+ "bytes": 7942248,
+ "problems": [
+  "origin: lowest point is 0.020 m above the ground; sink it 5 to 15 cm below z = 0"
+ ],
+ "notes": "Overlay for industry_oilwells_1900_a when the industry is struggling: drawn on top of it at the same origin and rotation. A few panes broken and boarded, weeds at the walls' feet and in the yard, rust starting on the steel. With it, the engine should stop the smoke and steam on the industry's anchors and the glow of its fire doors (fewer puffs while struggling) and raise the weathering age it passes the industry's materials (about +0.15 struggling, +0.3 closed). Vertex colour RGB is the tint and must multiply base colour.",
+ "wmask": {
+  "file": "industry_oilwells_1900_a_struggling_wmask.png",
+  "size": 512,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 59.1,
+  "coverage": 0.619,
+  "area_m2": 46.42,
+  "borrowed_faces": 8664,
+  "seconds": 1.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.181,
+   0.019,
+   0.001,
+   0.96
+  ]
+ },
+ "footprint_m": [
+  32.0,
+  32.0
+ ],
+ "made_by": "art/blender/industry",
+ "age": 0.7,
+ "suggested_age": 0.7,
+ "height_m": 4.41,
+ "overlay_of": "industry_oilwells_1900_a",
+ "industry_state": "struggling",
+ "era": "brick_and_steam",
+ "years": [
+  1880,
+  1960
+ ]
+}

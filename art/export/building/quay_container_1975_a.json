@@ -1,0 +1,271 @@
+{
+ "id": "quay_container_1975_a",
+ "category": "building",
+ "footprint_tiles": null,
+ "length": null,
+ "bounds": {
+  "min": [
+   -4.0,
+   -5.32,
+   -9.0
+  ],
+  "max": [
+   4.0,
+   4.0,
+   1.3
+  ]
+ },
+ "parts": [],
+ "anchors": {
+  "berth_centre": [
+   0.0,
+   -3.92,
+   -2.5
+  ],
+  "crane_0": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "pile_0": [
+   -2.0,
+   1.5,
+   0.0
+  ]
+ },
+ "tris": 2360,
+ "materials": [
+  "m_stone_concrete_quay",
+  "m_ship_yellow",
+  "m_paving_quay",
+  "m_ship_dark",
+  "m_rail_trim",
+  "m_iron",
+  "nosnow_rubber",
+  "m_iron_paint",
+  "m_ship_red",
+  "m_road_marking_yellow"
+ ],
+ "vertex_color": true,
+ "textures": 0,
+ "bytes": 223904,
+ "problems": [],
+ "notes": "Container quay of about 1975: the mooring edge of a container berth. One tile, origin at its centre on the yard surface, water toward -Y.",
+ "wmask": {
+  "file": "quay_container_1975_a_wmask.png",
+  "size": 1024,
+  "uv": "wmask",
+  "uv_index": 1,
+  "px_per_m": 38.7,
+  "coverage": 0.757,
+  "area_m2": 530.69,
+  "borrowed_faces": 0,
+  "seconds": 4.6,
+  "device": "GPU",
+  "version": 9,
+  "run_max_m": 2.5,
+  "sky_dist_m": 12.0,
+  "spin": false,
+  "channels": {
+   "r": "grime",
+   "g": "edge",
+   "b": "runoff = 1 - distance / run_max_m",
+   "a": "sky (0 sheltered, 1 open)"
+  },
+  "mean": [
+   0.462,
+   0.018,
+   0.085,
+   0.451
+  ]
+ },
+ "water": {
+  "water_z": -2.5,
+  "water_z_range": [
+   -3.0,
+   -1.0
+  ],
+  "water_edge_y": -3.92,
+  "wall_bottom_z": -9.0,
+  "wet_slots": []
+ },
+ "water_edge_y": -3.92,
+ "water_z": -2.5,
+ "module": "quay",
+ "era": 1970,
+ "crane_rails_y": [
+  -2.6
+ ],
+ "behind": "container_apron_1975_a",
+ "tiles": [
+  1,
+  1
+ ],
+ "age": 0.55,
+ "surfaces": {
+  "m_stone_concrete_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.85,
+   "normal_strength": 0.8,
+   "roughness_spread": 0.8,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_paving_quay": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_dark": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.5,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_iron": {
+   "texture": "paint_enamel_worn",
+   "library": "rolling",
+   "covers_m": [
+    1.0,
+    1.0
+   ],
+   "albedo_gain": 0.55,
+   "normal_strength": 0.35,
+   "roughness_spread": 1.2,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_ship_red": {
+   "texture": "hull_steel_painted",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.45,
+   "normal_strength": 0.3,
+   "roughness_spread": 1.0,
+   "uv": "TEXCOORD_0 in metres"
+  },
+  "m_road_marking_yellow": {
+   "texture": "concrete_quay",
+   "library": "ships",
+   "covers_m": [
+    2.0,
+    2.0
+   ],
+   "albedo_gain": 0.4,
+   "normal_strength": 0.5,
+   "roughness_spread": 0.6,
+   "uv": "TEXCOORD_0 in metres"
+  }
+ },
+ "material_params": {
+  "m_stone_concrete_quay": {
+   "base_color_linear": [
+    0.305,
+    0.2961,
+    0.2623
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_ship_yellow": {
+   "base_color_linear": [
+    0.552,
+    0.305,
+    0.013
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_paving_quay": {
+   "base_color_linear": [
+    0.2623,
+    0.2542,
+    0.2232
+   ],
+   "roughness": 0.85,
+   "metallic": 0.0
+  },
+  "m_ship_dark": {
+   "base_color_linear": [
+    0.0343,
+    0.0395,
+    0.0423
+   ],
+   "roughness": 0.6,
+   "metallic": 0.0
+  },
+  "m_rail_trim": {
+   "base_color_linear": [
+    0.0802,
+    0.0723,
+    0.0648
+   ],
+   "roughness": 0.45,
+   "metallic": 0.6
+  },
+  "m_iron": {
+   "base_color_linear": [
+    0.0212,
+    0.0168,
+    0.0144
+   ],
+   "roughness": 0.62,
+   "metallic": 0.0
+  },
+  "nosnow_rubber": {
+   "base_color_linear": [
+    0.008,
+    0.008,
+    0.0086
+   ],
+   "roughness": 0.86,
+   "metallic": 0.0
+  },
+  "m_iron_paint": {
+   "base_color_linear": [
+    0.016,
+    0.016,
+    0.016
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_ship_red": {
+   "base_color_linear": [
+    0.2623,
+    0.016,
+    0.0103
+   ],
+   "roughness": 0.5,
+   "metallic": 0.0
+  },
+  "m_road_marking_yellow": {
+   "base_color_linear": [
+    0.552,
+    0.3515,
+    0.0319
+   ],
+   "roughness": 0.75,
+   "metallic": 0.0
+  }
+ }
+}

@@ -28,6 +28,11 @@ struct ShipView {
     i64 income_month = 0;
     i64 income_last_month = 0;
     i64 cost_month = 0;
+    i64 cost_last_month = 0;
+    i64 income_total = 0;
+    i32 age_years = 0;
+    i32 life_years = 0;
+    i64 value = 0;          // what it would fetch if sold now
     // Opaque: for pose_ship.
     std::vector<ShipPoint> points; // the route from one point before where it is to a few beyond
     u32 seg = 0;                   // it moves from points[seg] to points[seg + 1] ...

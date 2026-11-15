@@ -486,7 +486,7 @@ def still(g, x, y, L, r, rng, fire=False, setting_col=(0.82, 0.74, 0.68)):
     g.box((x - L / 2 - 0.45, y - w / 2 - 0.05, zc - 0.12), (x + L / 2 + 0.45, y + w / 2 + 0.05, zc + 0.02), "m_brick_red", _darken(setting_col, 0.75), skip=("z0",))
     g.push(fd)
     if fire:
-        g.box((-0.3, 0.25, 0.0), (0.3, 0.3, 0.55), "emit_hearth", (1.0, 1.0, 1.0))
+        g.box((-0.3, 0.25, 0.0), (0.3, 0.3, 0.55), "emit_hearth", (0.35, 0.27, 0.22))
         g.box((-0.36, -0.06, 0.62), (0.3, -0.03, 0.66), "m_iron", srgb("#2A2826"))
         g.push(vg.translate(-0.35, -0.04, 0.0) @ vg.rot_z(-70))
         g.box((0.0, -0.03, 0.0), (0.7, 0.0, 0.6), "m_iron", srgb("#2C2A28"))

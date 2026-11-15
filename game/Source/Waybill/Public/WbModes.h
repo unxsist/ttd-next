@@ -16,6 +16,7 @@
 
 #include "CoreMinimal.h"
 #include <memory>
+#include "WbLifeRender.h"
 
 class AActor;
 class AWbTerrain;
@@ -42,6 +43,8 @@ struct FWbShipView
 	double Length = 20.0, Beam = 4.0, Draught = 1.2;   // used when there is no art
 	uint8 Water = 0;                     // 0 river or canal, 1 sea (rolls more, wake lasts longer)
 	bool bLoaded = true;                 // its cargo part (sheeted hold, containers) is drawn
+	bool bBerthed = false;               // alongside a quay: the cranes there work
+	double TowSide = 1.0;                // the towpath's side of a horse-drawn boat: +1 left of its way, -1 right
 	bool bVisible = true;
 	FLinearColor Livery = FLinearColor(0.08f, 0.10f, 0.14f, -1.0f);   // alpha below 0: the art's own paint_default
 };
@@ -145,7 +148,7 @@ private:
 class WAYBILL_API FWbPlaced
 {
 public:
-	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };   // map metres; compass bearing the art's front (-Y) faces
+	struct FItem { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; bool bNoRotors = false; };   // bNoRotors: its rotor parts are drawn by someone else (they move)   // map metres; compass bearing the art's front (-Y) faces
 	void Init(AActor* InOwner, const TCHAR* InLabel = TEXT("station parts")) { Owner = InOwner; Label = InLabel; }
 	void Set(const TArray<FItem>& Items);
 	int32 Num() const { return Shown; }
@@ -206,6 +209,32 @@ private:
 	FWbAir Air;
 	FWbPlaced Parts;
 	FWbPlaced Apron;                          // what stands round an aircraft at its stand
+	// Dock cranes: their jibs slew to and fro while a ship lies berthed near them
+	struct FCrane { FName Asset; FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };
+	TArray<FCrane> Cranes;
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> JibComponents;
+	TArray<double> JibAngle;
+	double CraneClock = 0.0;
+	void DrawCranes(const TArray<FWbShipView>& InShips, double GameSeconds, double Dt);
+	// Crew: a helmsman at each ship's helm; a horse-drawn boat's horse on the towpath with a boy beside it, roped to its
+	// towline anchor (the ambient life's figures, drawn by a renderer of our own)
+	FWbLifeRender Life;
+	struct FCrew { int32 Helm = -1, Horse = -1, Boy = -1; FWbLifeAnim HelmAnim, HorseAnim, BoyAnim; double Seen = 0.0; };
+	TMap<uint32, FCrew> Crews;
+	int32 HelmKind = -1, HorseKind = -1, BoyKind = -1;
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Ropes;
+	void DrawCrew(const TArray<FWbShipView>& InShips, const AWbTerrain* Terrain, const FWbMapData* Map, double GameSeconds, double Dt);
+	// People waiting at the bus stops: as many as the station has passengers waiting (a few), on the pavement by the stop
+	struct FSpot { FVector Pos = FVector::ZeroVector; double Bearing = 0.0; };
+	TArray<FSpot> CrowdSpots;
+	struct FCrowdFig { int32 Kind = -1, Slot = -1; FWbLifeAnim Anim; };
+	TArray<FCrowdFig> Crowd;
+	void DrawCrowd(double Dt);
+	// Jet bridges: a terminal's telescoping bridges swing, tilt and reach out to the front door of an aircraft at its stand
+	TArray<FCrane> Terminals;                 // (asset, place, bearing) of every terminal that has bridges
+	TMap<FName, TWeakObjectPtr<UInstancedStaticMeshComponent>> BridgeComponents;
+	TMap<uint64, FVector> BridgeNow;          // per bridge: yaw (rad), pitch (rad), slide (m), eased
+	void DrawBridges(const TArray<FWbAircraftView>& InAir, double Dt);
 	TArray<FWbLamp> Lamps;                    // every moving lamp this frame
 	TWeakObjectPtr<UInstancedStaticMeshComponent> LampComponent;
 	void DrawLamps();

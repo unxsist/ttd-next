@@ -752,8 +752,8 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			return T;
 		};
 		// >>> ui (night 3): the build bar by mode. Each mode's tools take the digits 1, 2, 3 ... in this order; land (9) and
-		// remove (0) are in every mode. The ids are the world's (AWbBuild::OnUiTool); a tool the world does not know yet is
-		// on the bar, dimmed, saying when it comes (bReady, refreshed by UWbUiSubsystem from AWbBuild::SupportsTool).
+		// remove (0) are in every mode. The ids are the world's (AWbBuild::OnUiTool); a tool the world cannot build yet is
+		// not on the bar (bReady, refreshed by UWbUiSubsystem from AWbBuild::SupportsTool).
 		auto Add = [&M, &Tool](const TCHAR* Mode, const TCHAR* Id, const TCHAR* Name, const TCHAR* Desc, const TCHAR* Unit, int64 Price, const TCHAR* Icon = nullptr)
 		{
 			M.Tools.Add(Tool(Id, TEXT(""), Name, Desc, Unit, Price));
@@ -808,7 +808,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		static const TCHAR* const Coming[] = { TEXT("road"), TEXT("water"), TEXT("air") };
 		for (FWbVmTool& T : M.Tools)
 		{
-			for (const TCHAR* C : Coming) { if (T.Mode == C) { T.bReady = false; T.Later = FString::Printf(TEXT("Arrives with the %s update tonight."), C); } }
+			for (const TCHAR* C : Coming) { if (T.Mode == C) { T.bReady = false; } }
 		}
 		M.Panels.Add(Tool(TEXT("vehicles"), TEXT("V"), TEXT("Buy a train"), TEXT("Put a train together in a depot and buy it."), TEXT(""), 0));
 		M.Panels.Add(Tool(TEXT("lines"), TEXT("L"), TEXT("Lines"), TEXT("Every line with its trains, how full they run and what they earn."), TEXT(""), 0));
@@ -1137,7 +1137,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 			for (int32 Vi = 0; Vi < int32(Content->vehicles.size()); ++Vi)
 			{
 				const wb::VehicleType& Vt = Content->vehicles[Vi];
-				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
+				if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != LeadType.mode || !Vt.on_sale(S.year) || Vt.year_from <= BestFrom || !wb::rail_allows(Kind, Vt.needs)) { continue; }
 				BestFrom = Vt.year_from; V.ReplaceType = Vi; V.ReplaceWith = Str(Vt.name);
 			}
 		}
@@ -1340,7 +1340,7 @@ void UWbUiSubsystem::ApplyReal(const wb::Snapshot& S)
 		for (int32 i = 0; i < int32(Content->vehicles.size()); ++i)
 		{
 			const wb::VehicleType& Vt = Content->vehicles[i];
-			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || !Vt.on_sale(S.year)) { continue; }
+			if (Vt.role != wb::VehicleRole::Loco || Vt.cab == 0 || Vt.mode != wb::kModeRail || !Vt.on_sale(S.year)) { continue; }      // the trains' notice; the other modes' depots say theirs
 			Now.Add(i);
 			if (WS->OnSaleYear >= 0 && !WS->OnSaleEngines.Contains(i))
 			{
@@ -1475,7 +1475,7 @@ bool UWbUiSubsystem::HandleAction(const FWbUiAction& Action, FString& OutProblem
 		for (int32 Type : Action.List) { if (const FWbVmStock* St = M.StockOf(Type)) { bEngine |= St->bCanLead; Price += St->Price; } }
 		if (Action.List.Num() == 0) { OutProblem = Depot->Mode != 0 ? FString(TEXT("Choose one above first.")) : FString(TEXT("Put a train together first: an engine and something for it to pull.")); return false; }
 		if (!bEngine) { OutProblem = TEXT("The train has no engine."); return false; }
-		if (Depot->Mode == 1 || Depot->Mode == 3) { OutProblem = Depot->Mode == 1 ? TEXT("Buses and lorries can be bought once the road update is in this build.") : TEXT("Aircraft can be bought once the air update is in this build."); return false; }
+		if (Depot->Mode == 1 || Depot->Mode == 3) { OutProblem = TEXT("Not available yet."); return false; }
 		if (M.Company.bMoneyKnown && Price > M.Company.Balance) { OutProblem = FString::Printf(TEXT("This train costs %s and the company has %s."), *WbFmt::Money(Price), *WbFmt::Money(M.Company.Balance)); return false; }
 		// The game must be able to buy at all before a line is made for the train.
 		{

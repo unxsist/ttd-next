@@ -252,6 +252,7 @@ void FWbUi::DrawTopBar()
 void FWbUi::SetBuildMode(const FString& Mode)
 {
 	if (Mode == BuildMode) { return; }
+	if (ModeTools(Mode).Num() == 0) { ShowSnack(TEXT("info"), 0, TEXT("Not available yet"), FString(), FString(), FString(), 2.5f); return; }
 	BuildMode = Mode;
 	// A tool of another mode is put away; land and remove stay in hand.
 	for (const FWbVmTool& T : Model.Tools) { if (T.Id == Tool && T.Mode != TEXT("shared") && T.Mode != Mode) { SetTool(FString()); } }
@@ -259,8 +260,9 @@ void FWbUi::SetBuildMode(const FString& Mode)
 
 TArray<int32> FWbUi::ModeTools(const FString& Mode) const
 {
+	// Only what the world can build in this game: a tool that is not ready is not on the bar and takes no key.
 	TArray<int32> Out;
-	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Mode == Mode) { Out.Add(i); } }
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (Model.Tools[i].Mode == Mode && (Model.Tools[i].bReady || bDemo)) { Out.Add(i); } }
 	return Out;
 }
 
@@ -281,7 +283,7 @@ void FWbUi::SetTool(const FString& Id, int32 Option)
 	for (const FWbVmTool& T : Model.Tools)
 	{
 		if (T.Id != Id) { continue; }
-		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not in this build yet"), T.Later, FString(), FString(), 3.0f); return; }
+		if (!T.bReady) { ShowSnack(T.Icon, 0, T.Name + TEXT(": not available yet"), FString(), FString(), FString(), 2.5f); return; }
 		if (T.Mode != TEXT("shared")) { BuildMode = T.Mode; }
 	}
 	const bool bChanged = Tool != Id || ToolOption != Option;
@@ -330,11 +332,13 @@ void FWbUi::DrawBuildBar()
 		TEXT("Airports: planes for long distances on big maps.") };
 	const TArray<int32> Mine = bDemo ? TArray<int32>() : ModeTools(BuildMode);
 	TArray<int32> Shared;
-	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (bDemo || Model.Tools[i].Mode == TEXT("shared")) { Shared.Add(i); } }
+	for (int32 i = 0; i < Model.Tools.Num(); ++i) { if (bDemo || (Model.Tools[i].Mode == TEXT("shared") && Model.Tools[i].bReady)) { Shared.Add(i); } }
 	const float ModeW = 50.0f;
 	const int32 NBtn = 1 + Mine.Num() + Shared.Num() + Model.Panels.Num() + (bUndo ? 1 : 0);
 	const int32 NSep = bDemo ? 2 : 4;
-	const float Wd = 8.0f + 42.0f * NBtn + (bDemo ? 0.0f : 4.0f * (ModeW + 2.0f)) + 9.0f * NSep;
+	int32 NModes = 0;
+	for (const TCHAR* Mo : Modes) { NModes += ModeTools(Mo).Num() > 0 ? 1 : 0; }
+	const float Wd = 8.0f + 42.0f * NBtn + (bDemo ? 0.0f : NModes * (ModeW + 2.0f)) + 9.0f * NSep;
 	const FWbRect R(FMath::RoundToFloat((W - Wd) * 0.5f), H - 8.0f - 48.0f, Wd, 48.0f);
 	BeginSurface(MakeId(TEXT("toolbar")), R);
 	Pane(R);
@@ -362,7 +366,6 @@ void FWbUi::DrawBuildBar()
 	auto TipOf = [&](const FWbVmTool& T, const FString& Key)
 	{
 		FString Desc = T.Desc;
-		if (!T.bReady && !T.Later.IsEmpty()) { Desc += TEXT(" ") + T.Later; }
 		return FWbTip{ T.Name, Key, Desc, T.bReady && T.Price > 0 ? TEXT("Cost|") + WbFmt::Money(T.Price) + TEXT(" per ") + T.Unit : FString(), 1 };
 	};
 	auto ToolsOf = [&](const TArray<int32>& List)
@@ -382,6 +385,7 @@ void FWbUi::DrawBuildBar()
 		// The modes: a tab each, its icon over its name; the one in use is lit and its tools follow.
 		for (int32 m = 0; m < 4; ++m)
 		{
+			if (ModeTools(Modes[m]).Num() == 0) { continue; }      // a mode the world cannot build yet is not offered
 			const FWbRect B(X, Y, ModeW, 40.0f);
 			const uint32 Id = MakeId(MakeId(TEXT("mode")), uint32(m));
 			bool bHover = false, bHeld = false;
@@ -390,7 +394,7 @@ void FWbUi::DrawBuildBar()
 			for (const FWbVmTool& T : Model.Tools) { bAny |= T.Mode == Modes[m] && T.bReady; }
 			const FString Key = KeyText(*(FString(TEXT("mode.")) + Modes[m]));
 			const bool bClicked = Click(Id, B, &bHover, &bHeld);
-			if (bHover) { Tip(B, FWbTip{ ModeNames[m], Key, FString(ModeDesc[m]) + (bAny ? FString() : FString(TEXT(" Arrives tonight."))), FString(), 1 }); }
+			if (bHover) { Tip(B, FWbTip{ ModeNames[m], Key, FString(ModeDesc[m]), FString(), 1 }); }
 			const bool bOn = BuildMode == Modes[m];
 			const float Hv = Anim(Id, bHover ? 1.0f : 0.0f, 80.0f);
 			FWbRect Bd = B;
@@ -494,7 +498,9 @@ void FWbUi::DrawNextStep(float BarTop)
 	FString Text, Key, Do;
 	NextStep(Text, Key, Do);
 	const uint32 AnimId = MakeId(TEXT("next.anim"));
-	const float Show = Anim(AnimId, !Text.IsEmpty() && !bHintDismissed && LineEdit.IsEmpty() ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
+	// Out of the way while a tooltip is up or a plan is in hand (the strip and the tooltip say what matters then).
+	const bool bBusy = bTipVisible || ToolCount > 0;
+	const float Show = Anim(AnimId, !Text.IsEmpty() && !bHintDismissed && LineEdit.IsEmpty() && !bBusy ? 1.0f : 0.0f, Theme.Ms(TEXT("t-open"), 140.0f));
 	if (Show <= 0.01f || Text.IsEmpty()) { return; }
 	const FWbFont F6 = FWbFont::W(600, 12.0f), F4 = FWbFont::W(400, 12.0f);
 	const FString Lead = TEXT("Next");
@@ -519,7 +525,6 @@ void FWbUi::DrawNextStep(float BarTop)
 	X += D.TextBox(X, R.Y + 5.0f, 20.0f, Text, F4, P->Text) + 8.0f;
 	if (!Key.IsEmpty()) { KeyChip(X, R.Y + 7.0f, Key); }
 	Ico(TEXT("close"), Close.X + 2.0f, Close.Y + 2.0f, 12.0f, bOnClose ? P->Text : P->Text3);
-	if (bHover) { Tip(R, FWbTip{ TEXT("The next thing to do"), Key, TEXT("Click to start it. The cross hides these hints for this game."), FString(), 1 }); }
 	EndSurface();
 	if (Show < 1.0f) { D.PopXf(); }
 	if (bClicked)

@@ -3,7 +3,7 @@
 Status: draft 1, night 3 (2026-11-15). Owner: core 4 (water). the player's decision (the plan,
 "Night 3"): **rivers, canals and locks inland, and coastal counties with sea ports**, playable
 tonight, rough where needed. The integration side (structs, commands, what the screen reads)
-is `docs/core/api.md` section 20.
+is `docs/core/api.md` section 22.
 
 ## 1. Purpose
 
@@ -136,7 +136,7 @@ its high end (the tile beyond its high edge, at `low + rise`), **rise 1 to 4 m**
   Upkeep as 6 canal tiles.
 - **At the weir.** The county keeps a **lock site** beside each weir: a row of bank tiles from the
   water below the weir to the water above it, free of trees and buildings, so that the first
-  lock costs one click (the generator records it; api.md 20.9).
+  lock costs one click (the generator records it; api.md 22.9).
 
 **The cycle.** A lock is at rest **low** (chamber at `low`, low gates open) or **high** (chamber
 at `high`, high gates open). To pass a ship it: lets the ship in (the ship slows to 1 m/s and
@@ -195,7 +195,7 @@ and slow; the numbers are balanced with the autopilot (section 6).
 both side tiles are open to it too, so it never cuts a shore). The simulation keeps the route as
 **waypoints** in millimetres: the middle of every tile where the heading changes, the lock's
 gates and middle, and at the end the berth point. A ship moves along the straight lines between
-waypoints at its speed; the screen rounds every corner with an arc (api.md 20.6). Speed: it
+waypoints at its speed; the screen rounds every corner with an arc (api.md 22.6). Speed: it
 accelerates at 0.1 m/s² and brakes at 0.2 m/s² to stop at the berth, at the lock gate or behind
 a ship that holds its berth; 8 km/h at most on canal and lock tiles, 1 m/s into a lock chamber.
 Ships **pass through one another** (no collisions on water); only berths and locks are held.
@@ -215,7 +215,7 @@ its heading) turns on the spot over 12 s (30 s for a ship over 60 m) before movi
 
 ### 4.7 Why-not sentences
 
-Every refusal has its own `Err` and sentence (api.md 20.8), with the tile and numbers: canal
+Every refusal has its own `Err` and sentence (api.md 22.8), with the tile and numbers: canal
 on track, on a road, on a building; land too high (n m) or too low; water at another level
 beside it; lock ends without water; rise more than 4 m; lock across a junction; quay with no
 open water in front; quay too high above the water; ship too big for the canal or lock on its

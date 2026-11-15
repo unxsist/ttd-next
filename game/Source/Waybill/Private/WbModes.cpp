@@ -1695,7 +1695,7 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 			const auto Place = [&](const FVector& A) { return W.Pos + FVector(A.X * FMath::Cos(Yw) - A.Y * FMath::Sin(Yw), A.X * FMath::Sin(Yw) + A.Y * FMath::Cos(Yw), A.Z); };
 			bool bWorking = false;
 			for (const wb::IndustryStatus::PerCargo& PC : Snap.industries[size_t(k)].cargo) { bWorking = bWorking || PC.produced_last_month > 0 || PC.stock > 0; }
-			bWorking = (bWorking || Snap.economy_month == 0) && Snap.industries[size_t(k)].state != 1;   // closing: cold
+			bWorking = (bWorking || Snap.economy_month == 0) && Snap.industries[size_t(k)].state != 2 && Works[k].Fail != 2;   // closed: cold
 			const uint64 Key = (uint64(W.Id) << 32) ^ uint64(GetTypeHash(W.Asset));
 			const bool bLight = !WorksSmoking.Contains(Key);
 			if (bLight) { WorksSmoking.Add(Key); }
@@ -1726,7 +1726,13 @@ void FWbModes::ReadPiles(const wb::Snapshot& Snap, TArray<FWbPlaced::FItem>& Out
 		const double Yaw = FMath::DegreesToRadians(W.Yaw);
 		// Failing: notice given (closing) is the closed look; a level falling (dropped or unserved) the struggling one. The art's
 		// overlay on top, the smoke damped, and nothing in the yard once it has closed.
-		const uint8 Fail = St.state == 1 ? 2 : (St.why == 3 || St.why == 4) ? 1 : 0;
+		// core 3's look (IndustryStatus::look: 0 running, 1 struggling, 2 closed) once it is there; until then from its state and why
+		const auto LookOf = [](const auto& Status) -> uint8
+		{
+			if constexpr (requires { Status.look; }) { return uint8(Status.look); }
+			else { return Status.state >= 1 ? 2 : (Status.why == 3 || Status.why == 4) ? 1 : 0; }
+		};
+		const uint8 Fail = FMath::Min<uint8>(LookOf(St), 2);
 		if (Fail != W.Fail && SteamRef)
 		{
 			const FVector2D Mid(W.Pos.X - WbRail::Origin().X, W.Pos.Y - WbRail::Origin().Y);

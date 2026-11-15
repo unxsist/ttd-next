@@ -77,8 +77,8 @@ void Gen::industries() {
             const u8 z = g.zone[g.ti(x, y)];
             switch (c.rule) {
             case 1: return z == kZoneMoor || (z == kZoneVale && x < g.moor_x(y) + g.sc(420));
-            case 2: return z == kZonePlain || (g.shore_d[g.ti(x, y)] < g.sc(260) && z != kZoneDowns);
-            case 3: return g.shore_d[g.ti(x, y)] < g.sc(200) || (g.mouth_x >= 0 && max_of(abs_of(x - g.mouth_x), abs_of(y - g.mouth_y)) < g.sc(500));
+            case 2: return z == kZonePlain || (g.shore_d[g.ti(x, y)] < min_of<i64>(g.sc(260), 250) && z != kZoneDowns);
+            case 3: return g.shore_d[g.ti(x, y)] < min_of<i64>(g.sc(200), 250) || (g.mouth_x >= 0 && max_of(abs_of(x - g.mouth_x), abs_of(y - g.mouth_y)) < g.sc(500));
             case 4: return z == kZoneVale || z == kZoneDowns || z == kZonePlain;
             case 5: return z != kZoneMoor && z != kZoneHeath;
             default: return z != kZoneScarp;
@@ -109,6 +109,13 @@ void Gen::industries() {
 }
 
 void Gen::finish() {
+    // The generator's own maps go before the core rebuilds what it derives (that is the run's highest point).
+    std::vector<u8>().swap(mark);
+    std::vector<u8>().swap(zone);
+    std::vector<u8>().swap(seam);
+    std::vector<u8>().swap(shore_d);
+    std::vector<i16>().swap(cell_cost);
+    std::vector<i16>().swap(cell_h);
     w->map.name = rg_place_name(seed * 31 + 5, gseed) + " Region";
     w->execute(cmd::set_calendar_pace(36000));
     w->execute(cmd::set_rules(1));

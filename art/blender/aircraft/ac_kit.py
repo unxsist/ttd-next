@@ -382,7 +382,7 @@ def orient_out(ob, out_fn):
     return ob
 
 
-def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.006, frame=0.012, name="windows"):
+def side_windows(fus, ys, z0, z1, wdt, r, slot="glass_cabin", frame_slot="m_air_seam", off=0.012, frame=0.012, name="windows"):
     """Rows of windows on both sides of a fuselage at stations ys, from z0 to z1, each wdt wide: glass on a dark frame."""
     out = []
     # as few triangles as the skin's curvature allows: a fan where its chord stays above the skin, rings where it would dip
@@ -434,7 +434,7 @@ def _nearest_normal(P, N, c):
     return N[int(np.argmin(d))]
 
 
-def fus_line(fus, pts_yz, side, width=0.012, slot="m_air_seam", off=0.0025, name="seam"):
+def fus_line(fus, pts_yz, side, width=0.012, slot="m_air_seam", off=0.0055, name="seam"):
     """A seam on the fuselage side through [(y, z)]."""
     P = [fus.on_side(y, z, side) for y, z in pts_yz]
     N = [fus.normal(p) for p in P]
@@ -607,7 +607,7 @@ class Wing:
             n = -n
         return p, n
 
-    def line_chord(self, s0, s1, xc, upper=True, width=0.014, slot="m_air_seam", off=0.002, n=12, name="hinge", mirror=None):
+    def line_chord(self, s0, s1, xc, upper=True, width=0.014, slot="m_air_seam", off=0.0045, n=12, name="hinge", mirror=None):
         P, N = [], []
         for k in range(n + 1):
             p, nn = self.surface(s0 + (s1 - s0) * k / n, xc, upper)
@@ -619,7 +619,7 @@ class Wing:
             out.append(rs.mirror_x(ob, name + "_l"))
         return out
 
-    def line_span(self, s, x0c, x1c, upper=True, width=0.014, slot="m_air_seam", off=0.002, n=10, name="rib", mirror=None):
+    def line_span(self, s, x0c, x1c, upper=True, width=0.014, slot="m_air_seam", off=0.0045, n=10, name="rib", mirror=None):
         P, N = [], []
         for k in range(n + 1):
             p, nn = self.surface(s, x0c + (x1c - x0c) * k / n, upper)
@@ -949,6 +949,9 @@ def at_origin(ob, pivot):
 
 # ================================================================ small things that sell it
 
+SEAM_OFF = 0.0055     # seams, door gaps and hinge lines sit above the 4 mm paint bands (ac_livery)
+
+
 def ring_seam(fus, y, f0=-0.98, f1=0.98, sides=(1, -1), width=0.008, slot="m_air_seam", n=22, name="ring_seam"):
     """A circumferential lap joint round the fuselage at y, between fractions f0 and f1."""
     out = []
@@ -957,7 +960,7 @@ def ring_seam(fus, y, f0=-0.98, f1=0.98, sides=(1, -1), width=0.008, slot="m_air
         x, z = fus.section(y, F)
         P = [Vector((fus.x0 + side * xi, y, zi)) for xi, zi in zip(x, z)]
         N = [fus.normal(p) for p in P]
-        out.append(ribbon(P, N, width, slot, 0.002, name))
+        out.append(ribbon(P, N, width, slot, SEAM_OFF, name))
     return out
 
 
@@ -971,7 +974,7 @@ def long_seam(fus, ya, yb, f, sides=(1, -1), width=0.008, slot="m_air_seam", n=4
             p = Vector((fus.x0 + side * float(x[0]), y, float(z[0])))
             P.append(p)
             N.append(fus.normal(p))
-        out.append(ribbon(P, N, width, slot, 0.002, name))
+        out.append(ribbon(P, N, width, slot, SEAM_OFF, name))
     return out
 
 
@@ -1059,7 +1062,7 @@ def code(seed, n=4, prefix="W"):
 
 
 # the companies of the eras (invented, place-like, after the game's own counties): one title per era
-COMPANY = {"1930": "HOLLOWBROOK AIR", "1955": "MARLVALE AIRWAYS", "1995": "ALDERMERE"}
+COMPANY = {"1925": "VALE AIR MAIL", "1930": "HOLLOWBROOK AIR", "1955": "MARLVALE AIRWAYS", "1995": "ALDERMERE", "2040": "FERNWAY"}
 
 
 def word(seed, n=7):

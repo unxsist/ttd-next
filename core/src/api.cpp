@@ -29,6 +29,7 @@ bool Sim::load_map(std::string_view map_text, std::string* err) {
     world_ = std::move(loaded);
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
     return true;
 }
@@ -38,6 +39,7 @@ bool Sim::load_state(const u8* data, std::size_t size, std::string* err) {
     if (!world_.load_snapshot(data, size, content_, err)) return false;
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
     return true;
 }
@@ -47,6 +49,7 @@ void Sim::new_world(i32 width, i32 height, i32 base_level, u64 seed) {
     world_.init(content_, width, height, base_level, seed);
     map_snapshot_.reset();
     flows_tick_ = 0xFFFFFFFFu;
+    plan_dirty_ = true;
     publish_locked();
 }
 
@@ -66,14 +69,35 @@ void Sim::submit(const Command& c) {
     inbox_.push_back(c);
 }
 
+// The world plans read: a copy, refreshed only when the world lock is free at the moment (a tick
+// that runs long holds the ghost up no longer), and only when it is out of date. Called with
+// plan_mutex_ held: planners take turns on the copy (a plan reads it through the command code).
+std::shared_ptr<const World> Sim::plan_world() const {
+    constexpr u32 kStaleTicks = 15; // half a second of game time: money and reservations move on
+    std::unique_lock<std::mutex> lock(world_mutex_, std::try_to_lock);
+    if (!lock.owns_lock() && plan_world_ == nullptr) lock.lock(); // the first time: wait once
+    if (lock.owns_lock()) {
+        const World* w = plan_world_.get();
+        const bool stale = w == nullptr || plan_dirty_.exchange(false) || w->track_revision != world_.track_revision || w->land_revision != world_.land_revision ||
+                           w->meta_revision != world_.meta_revision || world_.tick - w->tick >= kStaleTicks || world_.tick < w->tick;
+        if (stale) {
+            auto copy = std::make_shared<World>(world_);
+            copy->log = nullptr;
+            copy->events.clear();
+            plan_world_ = std::move(copy);
+        }
+    }
+    return plan_world_;
+}
+
 CmdResult Sim::validate(const Command& c) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.validate(c);
+    std::lock_guard<std::mutex> turn(plan_mutex_);
+    return plan_world()->validate(c);
 }
 
 Plan Sim::plan(const Command& c) const {
-    std::lock_guard<std::mutex> lock(world_mutex_);
-    return world_.plan(c);
+    std::lock_guard<std::mutex> turn(plan_mutex_);
+    return plan_world()->plan(c);
 }
 
 std::shared_ptr<const Snapshot> Sim::snapshot() const {
@@ -179,6 +203,7 @@ void publish_air(const World& w, Snapshot& snap) {
 void Sim::publish() {
     std::lock_guard<std::mutex> lock(world_mutex_);
     flows_tick_ = 0xFFFFFFFFu; // the world was changed directly: gather the demand afresh
+    plan_dirty_ = true;
     publish_locked();
 }
 

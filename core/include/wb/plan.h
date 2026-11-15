@@ -76,6 +76,7 @@ enum class PartKind : u8 {
     Crossing = 5,   // a level crossing over a road
     Site = 6,       // a levelled station or depot site
     Relaid = 7,     // the company's own track lifted and laid again at a new level (ramps to a site or a branch)
+    Cleared = 8,    // the town's buildings bought and cleared for the line (tiles: how many buildings)
 };
 
 struct PlanPart {

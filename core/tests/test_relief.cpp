@@ -525,3 +525,109 @@ WB_TEST(relief_a_branch_from_a_climbing_tile_levels_it) {
     WB_EXPECT_EQ(turnouts, 1);
     WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(20, 30), west_node(100, 30), tool::DragOptions{})).ok());
 }
+
+WB_TEST(relief_route_track_goes_round_houses_and_ends_beside_them) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // Nothing in the way: the route is the drawn line, the same as drag_track's.
+    {
+        const Command a = tool::route_track(w.map, *content, west_node(10, 10), west_node(60, 20), tool::DragOptions{});
+        const Command b = tool::drag_track(w.map, *content, west_node(10, 10), west_node(60, 20), tool::DragOptions{});
+        WB_EXPECT(a.ext == b.ext);
+    }
+    // A row of houses across the line: the route goes round them, all of it buildable, to the pointer.
+    for (i32 y = 26; y <= 34; ++y)
+        for (i32 x = 60; x <= 62; ++x) w.map.tile(x, y).flags |= kTileBlocked;
+    WB_EXPECT(w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(90, 30), tool::DragOptions{})).first_error() == Err::ObjectInTheWay);
+    tool::Node reached;
+    const Command c = tool::route_track(w.map, *content, west_node(30, 30), west_node(90, 30), tool::DragOptions{}, &reached);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(reached.hx == 2 * 90 && reached.hy == 2 * 30 + 1);
+    for (const PlanItem& it : p.items) WB_EXPECT((w.map.tile(it.x, it.y).flags & kTileBlocked) == 0);
+    // The same twice: the search is deterministic.
+    WB_EXPECT(tool::route_track(w.map, *content, west_node(30, 30), west_node(90, 30), tool::DragOptions{}).ext == c.ext);
+    // Ending on a house: the route ends at the nearest node it can reach, buildable.
+    const Plan q = w.plan(tool::route_track(w.map, *content, west_node(30, 30), west_node(61, 30), tool::DragOptions{}, &reached));
+    WB_EXPECT(q.ok());
+    WB_EXPECT(!(reached.hx == 2 * 61 && reached.hy == 2 * 30 + 1));
+    WB_EXPECT(abs_of(reached.hx - 2 * 61) + abs_of(reached.hy - (2 * 30 + 1)) <= 6);
+}
+
+WB_TEST(relief_route_track_crosses_a_river_and_a_road_square) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    column(w, 61, 64, kBase - 3);
+    WB_MUST(w, cmd::set_water(60, 0, 64, 63, kBase - 1));
+    for (i32 y = 0; y < 64; ++y) w.map.tile(40, y).road = make_road(kRoadStreet, (1 << kEdgeN) | (1 << kEdgeS), 1);
+    // A diagonal drag across both: crossed on straights (a level crossing, a bridge).
+    const Plan p = w.plan(tool::route_track(w.map, *content, south_node(20, 4), south_node(84, 60), tool::DragOptions{}));
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Bridge));
+    WB_EXPECT(has_part(p, PartKind::Crossing));
+}
+
+WB_TEST(relief_no_cutting_on_level_land_to_tunnel_under_something_built) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A line on a 2 m bank across the plain; a house beside it.
+    tool::DragOptions bank;
+    bank.profile = tool::Profile::StayLevel;
+    bank.start_level = kBase + 2;
+    WB_MUST(w, tool::drag_track(w.map, *content, west_node(10, 30), west_node(110, 30), bank));
+    w.map.tile(80, 20).flags |= kTileBlocked;
+    // Crossing the line: on the level (a diamond on the bank's level), never under it in a tunnel.
+    const Plan p = w.plan(tool::drag_track(w.map, *content, south_node(60, 5), south_node(60, 55), tool::DragOptions{}));
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(!has_part(p, PartKind::Tunnel));
+    // Through the house on level land: refused (go round: route_track does), not tunnelled under.
+    const Plan q = w.plan(tool::drag_track(w.map, *content, south_node(80, 5), south_node(80, 25), tool::DragOptions{}));
+    WB_EXPECT(q.first_error() == Err::ObjectInTheWay);
+    WB_EXPECT(!has_part(q, PartKind::Tunnel));
+    const Plan r = w.plan(tool::route_track(w.map, *content, south_node(80, 5), south_node(80, 25), tool::DragOptions{}));
+    WB_EXPECT(r.ok());
+    // The player may still ask for the tunnel.
+    tool::DragOptions t;
+    t.force.push_back({80, 18, 80, 22, tool::Force::Tunnel});
+    const Plan s = w.plan(tool::drag_track(w.map, *content, south_node(80, 5), south_node(80, 40), t));
+    WB_EXPECT(has_part(s, PartKind::Tunnel));
+}
+
+WB_TEST(relief_houses_in_the_way_can_be_bought) {
+    const ContentPtr content = wbt::game_content();
+    World w;
+    plain(w, content);
+    // A real house of the town's in the line's way.
+    WB_MUST(w, cmd::create_town(40, 40, "Ashby"));
+    i32 house = -1;
+    for (std::size_t k = 0; k < content->objects.size(); ++k)
+        if (content->objects[k].population > 0 && content->objects[k].fp_w == 1 && content->objects[k].fp_h == 1 && !content->objects[k].keep &&
+            content->objects[k].category == ObjCategory::Building && content->objects[k].per_people == 0) {
+            house = static_cast<i32>(k);
+            break;
+        }
+    WB_EXPECT(house >= 0);
+    WB_MUST(w, cmd::place_object(house, 40 * kTileMm + kHalfTileMm, 30 * kTileMm + kHalfTileMm, 0, 1));
+    WB_EXPECT((w.map.tile(40, 30).flags & kTileBlocked) != 0);
+    const Plan no = w.plan(tool::drag_track(w.map, *content, west_node(30, 30), west_node(50, 30), tool::DragOptions{}));
+    WB_EXPECT(no.first_error() == Err::ObjectInTheWay);
+    tool::DragOptions buy;
+    buy.buy_buildings = true;
+    const Command c = tool::drag_track(w.map, *content, west_node(30, 30), west_node(50, 30), buy);
+    const Plan p = w.plan(c);
+    show(p);
+    WB_EXPECT(p.ok());
+    WB_EXPECT(has_part(p, PartKind::Cleared));
+    const u64 before = w.hash();
+    const u32 objects = w.map.objects.live_count();
+    WB_EXPECT(w.execute(c).ok());
+    WB_EXPECT_EQ(w.map.objects.live_count(), objects - 1);
+    WB_MUST(w, cmd::undo());
+    WB_EXPECT(w.hash() == before);
+}

@@ -327,6 +327,9 @@ inline Command set_name(i32 kind, u32 id, std::string_view name) {
 
 
 // ---- Slice 1 ----------------------------------------------------------------
+// a[1], a[2]: the far end's wanted level + 1 and the climb the route has (ClimbTooSteep); a[3]: the line's own
+// item count when relay items follow; a[4] bit 0: buy and clear the town's buildings on its tiles
+// (docs/core/api.md 25). The tools set them.
 Command lay_track(const std::vector<TrackItem>& items, const std::vector<TrackCurve>& curves = {});
 Command lift_track(const std::vector<TrackItem>& items);
 // layer kLayerGuide (3): a platform up on an elevated guideway at `level` (docs/core/api.md 17.8);

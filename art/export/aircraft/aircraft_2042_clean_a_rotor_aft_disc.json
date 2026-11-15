@@ -5,14 +5,14 @@
  "length": null,
  "bounds": {
   "min": [
-   -1.7,
+   -1.72,
    0.0,
-   -1.7
+   -1.72
   ],
   "max": [
-   1.7,
+   1.72,
    0.0,
-   1.7
+   1.72
   ]
  },
  "parts": [],
@@ -32,11 +32,11 @@
   "size": 256,
   "uv": "wmask",
   "uv_index": 1,
-  "px_per_m": 74.5,
-  "coverage": 0.63,
-  "area_m2": 7.43,
+  "px_per_m": 73.7,
+  "coverage": 0.661,
+  "area_m2": 7.98,
   "borrowed_faces": 0,
-  "seconds": 10.7,
+  "seconds": 3.8,
   "device": "GPU",
   "version": 9,
   "run_max_m": 2.5,
@@ -57,5 +57,5 @@
  },
  "part_of": "aircraft_2042_clean_a",
  "surfaces": {},
- "age": 0.35
+ "age": 0.3
 }
